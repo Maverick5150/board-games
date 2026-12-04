@@ -500,7 +500,7 @@ function tvOn(){ const B=BG(); return !!(B&&B.focus&&B.focus.enabled&&onTV()); }
 function icon(n){ const B=BG(); return B&&B.icon?B.icon(n):""; }
 function seatIn(teams,i){ return teams?(i%2?2:1):(SEATS[i]||1); }   // partners share their team's seat colour
 function seatOf(i){ return seatIn(!!(G&&G.o.teams),i); }
-function viewG(){ return {o:G.o,colors:G.players.map((p,i)=>SEAT_HEX[seatOf(i)])}; }   // meld owners in the Luxe seat colours (cards.js colorOf reads .colors)
+function viewG(){ return {o:G.o,players:G.players,colors:G.players.map((p,i)=>SEAT_HEX[seatOf(i)])}; }   // meld owners in the Luxe seat colours (cards.js colorOf reads .colors)
 function initials(name){ const m=/^(You|Player|CPU)\s*(\d*)$/.exec(String(name)); return m?(m[1]==="You"?"Y":m[1].charAt(0)+m[2]):String(name).charAt(0); }
 function hubHref(){ const B=BG(); return B&&B.back&&B.back.hub?B.back.hub():"../index.html"; }
 function setupShown(){ return $("setup").style.display!=="none"; }
