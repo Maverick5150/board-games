@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en" data-game="connect4">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Connect 4</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-connect4-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-connect4-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Connect 4 on the shared Midnight Luxe system (ui/theme.css). Page layout only (c4- prefix); every control is a bg- class; the board is
+     connect4/board.js. Accent: ultramarine violet #8c86fc (LCh 61/66/298) on a deep royal blue #0c1c86; the board plate is the lapis blue of the
+     box, the discs are red and yellow. The wheel is full of blues (Sorry, Egyptian War) and violets (Scatter), so this is the best that is left:
+     a search of every colour on a 4-step RGB grid for the farthest from all 14 shipped accents (theme.css's 8, War, Snakes, Candy Land, Egyptian
+     War, Motocross War and the house gold) gave a hue-restricted best of CIEDE2000 13.4 (BG_audit/games/connect4/page/accent-search.js, accent-refine.js).
+     Chosen #8c86fc: CIEDE2000 13.1 to Sorry #5c9cff, 13.3 to Scatterbrain #c9a5ff, 23.3 to Motocross War, 24.0 to Egyptian War, 25.9 to Party, >= 33.9 to
+     all the rest (Candy Land 33.9, Rummy 500 38.9, Uno 41.4, War 50.0, Risk 51.4, house gold 52.9, Monopoly 50.4, Trouble 72.7, Snakes 65.7).
+     The deep #0c1c86: 9.1 to Sorry's and Scatter's deeps (a blue deep cannot be farther: the same search), 11.6 to Egyptian War, >= 16.9 to the rest.
+     Contrast: accent text on the page 8.5:1, on a lit panel 6.8:1, on the felt 7.5:1, ink on the accent 6.4:1, the paper accent 5.3:1, ivory on the
+     deep 12.0:1. ui/theme.css has no [data-game="connect4"] block, so the page brings it (BGUI.stage.register in game.js). */
+  [data-game="connect4"] { --accent: #8c86fc; --accent-bright: #c3bfff; --accent-deep: #0c1c86; --accent-ink: #0b0a24; --accent-text: #a5a0ff; --accent-paper: #3f3aa6;
+    --accent-glow: rgba(140, 134, 252, .3); --felt: #0e1446; --felt-deep: #06081f; --felt-lite: #1c2766; --board: #2450c8; --board-lite: #4a7bff;
+    --c4-plate-lo: #14307f; }
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:6.5rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+  /* the two disc colours, the same in the art, the board, the chips and the Party game */
+  .is-r{--d:#e5372b; --d-hi:#ff9d8e; --d-lo:#9c150c; --d-ring:#7d0f08}
+  .is-y{--d:#ffc61a; --d-hi:#fff6b8; --d-lo:#c98306; --d-ring:#a76a04}
+  .c4-sw{position:relative; display:inline-block; flex:none; width:1.5rem; height:1.5rem; border-radius:50%; background:radial-gradient(circle at 38% 32%,var(--d-hi) 0%,var(--d) 46%,var(--d-lo) 100%);
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.18)}
+  .c4-sw::after{content:""; position:absolute; left:22%; top:18%; width:22%; height:22%; border-radius:50%; background:rgba(255,255,255,.34)}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .c4-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .c4-col{display:contents}
+  .c4-hero{order:1} .c4-sec--version{order:2} .c4-sec--players{order:3} .c4-sec--names{order:4} .c4-sec--speed{order:5}
+  .c4-sec--rules{order:6} .c4-sec--save{order:7} .c4-homelink{order:8} .c4-dock{order:9}
+  .c4-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:54%; border-radius:0; background:transparent}
+  .c4-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-connect4.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .c4-hero .bg-hero__shade{display:none}
+  .c4-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .c4-hero .bg-hero__pitch{max-width:30rem}
+  .c4-sec{min-width:0}
+  .c4-subhead{margin-top:1.25rem}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  #versions .bg-version__meta{text-transform:none; letter-spacing:0; font-weight:var(--fw-ui); color:var(--text-2); font-size:var(--fs-xs); line-height:1.3}
+  .c4-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .c4-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .c4-card{display:grid; gap:.75rem}
+  .c4-seat{display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; padding:.5rem .75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .c4-seat .c4-sw{width:1.75rem; height:1.75rem}
+  .c4-seat__txt{display:grid; gap:.1rem; flex:1 1 7rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .c4-seat__txt b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); color:var(--text-1)}
+  .c4-seat .bg-seg{flex:0 1 15rem; min-width:0}
+  .c4-seat .bg-seg button{min-width:0; white-space:normal}
+  .c4-note{margin:0; font:var(--fw-ui-strong) var(--fs-sm)/1.4 var(--font-ui); color:var(--accent-text)}
+  .c4-note:empty{display:none}
+  .c4-autorow{margin-top:.25rem}
+  .c4-disclose .c4-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .c4-disclose[aria-expanded="true"] .c4-chev{transform:rotate(90deg)}
+  .c4-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .c4-rules{margin-top:.75rem}
+  .c4-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .c4-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .c4-rules .bg-select{flex:0 1 auto; max-width:100%}
+  .c4-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .c4-homelink{margin-top:var(--sp-6)}
+  .c4-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .c4-dock #startBtn{flex:1 1 0; min-width:0}
+  .c4-dock.has-resume #startBtn{padding-inline:.75rem}
+  .c4-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .c4-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem; min-width:0; max-width:100%}
+  .c4-resume .bg-btn__sub, .c4-dock #startBtn .bg-btn__sub{white-space:normal; text-align:center; max-width:100%}
+  .c4-resume.bg-btn--secondary .bg-btn__sub, .c4-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .c4-nw{white-space:nowrap}
+
+  /* ---------- in game: the board fills the screen and never scrolls; whose turn, what is awaited and the move controls are always on screen ----------
+     Upright phone: the players on top, the board nearly edge to edge, the controls under it (the thumb). The page is one screen tall. */
+  .c4-game{--c4-pad:.5rem; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto auto; grid-template-areas:"stand" "top" "area" "ctl" "info";
+    row-gap:.3rem; width:min(100%,46rem); margin:0 auto; height:calc(100vh - var(--c4-barh,3.75rem)); height:calc(100dvh - var(--c4-barh,3.75rem)); overflow:hidden;
+    padding:.25rem var(--c4-pad) calc(env(safe-area-inset-bottom,0px) + .5rem)}
+  body.c4-in-setup .c4-game{display:none !important}
+  .c4-side{display:contents}
+  .c4-stand{grid-area:stand} .c4-top{grid-area:top} .c4-area{grid-area:area} .c4-ctl{grid-area:ctl} .c4-info{grid-area:info}
+  .c4-stand{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; margin:0; padding:.35rem 0 0; list-style:none}
+  .c4-stand .bg-player{padding:.3rem .5rem .3rem .3rem; border-radius:var(--r-md); gap:.45rem; min-height:2.75rem}
+  .c4-stand .bg-token{width:2rem; height:2rem; font-size:var(--fs-sm)}
+  .c4-stand .bg-player__cpu{left:1.45rem; bottom:.05rem}
+  .c4-stand .bg-player.is-turn::before{top:-.55rem}
+  .c4-pl[data-seat="1"]{--seat:#e5372b; --seat-hi:#ff9d8e; --seat-lo:#9c150c; --seat-ink:#fff7f2; --seat-text:#ff8e82; --seat-tint:#43212e; --seat-ring:#772120}
+  .c4-pl[data-seat="4"]{--seat:#ffc61a; --seat-hi:#fff6b8; --seat-lo:#c98306; --seat-ink:#1b1204; --seat-text:#ffc61a; --seat-tint:#493d2b; --seat-ring:#836818}
+  .c4-top{position:relative; min-width:0; min-height:2.6rem; display:grid; place-items:center; text-align:center}
+  .c4-turn{display:flex; align-items:center; justify-content:center; gap:.5rem; max-width:100%; margin:0; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); white-space:nowrap}
+  .c4-turn #c4TurnT{overflow:hidden; text-overflow:ellipsis}
+  .c4-turn .c4-sw{width:1.25rem; height:1.25rem}
+  .c4-banner{position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; border-radius:var(--r-md); padding:0 .75rem;
+    background:linear-gradient(180deg,#121c4c,#080c22); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .6rem 1.6rem rgba(0,0,0,.55);
+    text-align:center; pointer-events:none; opacity:0; visibility:hidden; overflow:hidden}
+  .c4-banner.is-on{opacity:1; visibility:visible}
+  .c4-banner b{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#ffe6a8}
+  .c4-banner span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:#f6e9cf}
+  .c4-banner span:empty{display:none}
+  .c4-banner.is-win{background:linear-gradient(180deg,#543a0a,#1e1404)}
+  .c4-banner.is-calm{background:linear-gradient(180deg,#0e1128,#080a18); box-shadow:inset 0 0 0 1px var(--line-2), 0 .5rem 1.2rem rgba(0,0,0,.45)}
+  .c4-banner.is-calm b{color:var(--gold-100)}
+  .c4-area{position:relative; min-height:0; min-width:0}
+  /* the board: everything is sized from --cs (one cell, set by board.js layout()), --W and --H (columns, rows) */
+  .c4-frame{position:absolute; inset:0; margin:auto; user-select:none; -webkit-user-select:none; width:calc(var(--cs,40px) * (var(--W,7) + .6)); height:calc(var(--cs,40px) * (var(--H,6) + 1.85))}
+  .c4-strip{position:absolute; left:calc(var(--cs) * .3); top:0; width:calc(var(--cs) * var(--W)); height:var(--cs)}
+  .c4-well{position:absolute; left:calc(var(--cs) * .3); top:calc(var(--cs) * 1.3); width:calc(var(--cs) * var(--W)); height:calc(var(--cs) * var(--H))}
+  .c4-wellbg{position:absolute; inset:0; background:#070920}
+  .c4-discs{position:absolute; inset:0; z-index:1}
+  .c4-plate{position:absolute; left:0; top:var(--cs); width:calc(var(--cs) * (var(--W) + .6)); height:calc(var(--cs) * (var(--H) + .6)); z-index:2; pointer-events:none; display:block;
+    border-radius:calc(var(--cs) * .38)}
+  .c4-plate.bg-frame{border-radius:calc(var(--cs) * .38)}
+  .c4-disc, .c4-ghost{position:relative; border-radius:50%; background:radial-gradient(circle at 38% 32%,var(--d-hi) 0%,var(--d) 46%,var(--d-lo) 100%)}
+  .c4-disc::before, .c4-ghost::before{content:""; position:absolute; inset:17%; border-radius:50%; border:max(2px,calc(var(--cs,40px) * .045)) solid var(--d-ring); opacity:.4}
+  .c4-disc::after, .c4-ghost::after{content:""; position:absolute; left:21%; top:17%; width:22%; height:22%; border-radius:50%; background:rgba(255,255,255,.34)}
+  .c4-disc{position:absolute; width:calc(var(--cs) * .8); height:calc(var(--cs) * .8); left:calc((var(--dc) + .1) * var(--cs)); top:calc((var(--dr) + .1) * var(--cs)); will-change:transform}
+  .c4-disc.is-last{box-shadow:0 0 0 calc(var(--cs) * .045) rgba(255,255,255,.7)}
+  .c4-frame.has-win .c4-disc:not(.is-win){opacity:.55}
+  .c4-ghost{position:absolute; width:calc(var(--cs) * .8); height:calc(var(--cs) * .8); top:calc(var(--cs) * .1); left:calc((var(--gc) + .1) * var(--cs)); opacity:.62; transition:left .12s ease-out;
+    box-shadow:0 0 calc(var(--cs) * .3) rgba(255,255,255,.35)}
+  .c4-ghost.is-cpu{opacity:.85; animation:c4think 1s ease-in-out infinite alternate}
+  .c4-ghost[hidden]{display:none}
+  .c4-ghost.is-held{opacity:1; box-shadow:0 0 0 calc(var(--cs) * .05) #fff6c4, 0 0 calc(var(--cs) * .35) rgba(255,236,150,.7); transition:none}
+  .c4-colhl{position:absolute; z-index:3; top:0; height:100%; left:calc(var(--gc) * var(--cs)); width:var(--cs); background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07));
+    border-radius:calc(var(--cs) * .12); pointer-events:none; transition:left .12s ease-out}
+  .c4-colhl[hidden]{display:none}
+  .c4-rings{position:absolute; inset:0; z-index:4; pointer-events:none}
+  .c4-ring{position:absolute; box-sizing:border-box; width:calc(var(--cs) * .92); height:calc(var(--cs) * .92); left:calc((var(--dc) + .04) * var(--cs)); top:calc((var(--dr) + .04) * var(--cs)); border-radius:50%;
+    border:calc(var(--cs) * .07) solid #fff6c4; box-shadow:0 0 calc(var(--cs) * .3) calc(var(--cs) * .06) rgba(255,236,150,.85); animation:c4pulse .9s ease-in-out 6}
+  .c4-ring.is-pop{border-color:#cfe0ff; box-shadow:0 0 calc(var(--cs) * .25) rgba(160,200,255,.8); animation:none}
+  .c4-ring.is-canmark{border-width:calc(var(--cs) * .05); border-color:rgba(207,224,255,.8); box-shadow:0 0 calc(var(--cs) * .2) rgba(160,200,255,.5)}
+  @keyframes c4pulse{0%,100%{transform:scale(1)} 50%{transform:scale(1.13)}}
+  @keyframes c4think{from{transform:translateY(0)} to{transform:translateY(calc(var(--cs) * .06))}}
+  .c4-foot{position:absolute; top:calc(var(--cs) * (var(--H) + 1.55)); width:calc(var(--cs) * .5); height:calc(var(--cs) * .3); border-radius:0 0 calc(var(--cs) * .1) calc(var(--cs) * .1);
+    background:linear-gradient(180deg,var(--c4-plate-lo),#0a1a52); z-index:1}
+  .c4-foot--l{left:calc(var(--cs) * .5)}
+  .c4-foot--r{left:calc(var(--cs) * (var(--W) + .6 - 1))}
+  .c4-hit{position:absolute; z-index:8; left:calc(var(--cs) * .3); top:0; width:calc(var(--cs) * var(--W)); height:calc(var(--cs) * (var(--H) + 1.3)); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+  /* the controls */
+  .c4-ctl{display:grid; gap:.4rem; min-width:0}
+  .c4-stat{margin:0; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1); min-height:1.3em; overflow-wrap:anywhere}
+  .c4-say{display:flex; align-items:center; justify-content:center; gap:.4rem; margin:0; min-height:1.3em; font:italic 400 var(--fs-md)/1.25 var(--font-display); color:var(--text-2); text-align:center; overflow-wrap:anywhere}
+  .c4-modes{justify-self:center; max-width:100%}
+  .c4-modes button{white-space:normal}
+  .c4-drop{display:flex; align-items:stretch; gap:.5rem; padding:var(--focus-room); margin:calc(-1 * var(--focus-room)); min-width:0}
+  .c4-arrow{flex:none; width:3.5rem; min-height:3.5rem; padding:0}
+  .c4-go{flex:1 1 0; min-width:0; min-height:3.5rem}
+  .c4-go .bg-btn__label, .c4-go .bg-btn__sub{white-space:normal; text-align:center}
+  .c4-go[aria-disabled="true"], .c4-arrow[aria-disabled="true"]{opacity:.5}
+  .c4-modes button[aria-disabled="true"]{opacity:.45}
+  #c4GoS:empty{display:none}
+  #c4Left .bg-ico{transform:scaleX(-1)}
+  .c4-dots::after{content:"..."; display:inline-block; width:1.1em; text-align:left; animation:c4dots 1.2s steps(1) infinite}
+  @keyframes c4dots{0%{content:"."} 34%{content:".."} 67%{content:"..."}}
+  html[data-motion="reduce"] .c4-dots::after, html[data-effects="reduced"] .c4-dots::after{animation:none}
+  .c4-info{display:grid; gap:.3rem; min-width:0}
+  .c4-meta{display:flex; flex-wrap:wrap; justify-content:center; gap:.3rem .5rem}
+  .c4-chip{display:inline-flex; align-items:center; padding:.2rem .65rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1); white-space:nowrap; font-variant-numeric:tabular-nums}
+  .c4-chip--v{color:var(--gold-100)}
+  .c4-chip:empty{display:none}
+  .c4-log{margin:0; padding:0; list-style:none; display:grid; gap:.1rem; text-align:center; font:var(--fw-body) var(--fs-xs)/1.35 var(--font-ui); color:var(--text-2)}
+  .c4-log li:last-child{color:var(--text-1)}
+  .c4-log li:nth-last-child(n+3){display:none}
+  html:not([data-tv]) .c4-hints{display:none}
+  html[data-effects="reduced"] .c4-ghost.is-cpu, html[data-motion="reduce"] .c4-ghost.is-cpu{animation:none}
+  html[data-effects="reduced"] .c4-ring, html[data-motion="reduce"] .c4-ring{animation:none}
+  @media (prefers-reduced-motion: reduce){ .c4-ring, .c4-ghost.is-cpu, .c4-disclose .c4-chev{animation:none; transition:none} }
+
+  /* ---------- Victory, sheets ---------- */
+  .c4-final{display:grid; gap:.35rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,22rem); text-align:left}
+  .c4-final li{display:flex; align-items:center; gap:.55rem; padding:.35rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .c4-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .c4-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-micro); flex:none}
+  .c4-final .c4-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .c4-final .c4-fc{flex:none; font-variant-numeric:tabular-nums; color:var(--text-2)}
+  .c4-final .c4-fr{flex:none; min-width:1.2rem; font-weight:800; color:var(--accent-text)}
+  html[data-tv] .c4-final{width:min(100%,24rem)}
+  .c4-winhome{margin-top:.75rem}
+  .bg-fp__face .c4-coin{display:grid; place-items:center; width:100%; height:100%; font:400 var(--fs-xl)/1 var(--font-display); color:#1d1a2a}
+  /* fallbacks when ui/ui.js is missing */
+  .c4-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .c4-toast.show{opacity:1}
+  .c4-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .c4-svtoast.show{opacity:1}
+  html.c4-luxe .c4-toast, html.c4-luxe .c4-svtoast{display:none}
+  html:not(.c4-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+
+  /* ---------- phone upright: the board runs nearly edge to edge (8px gutters) ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .c4-game{--c4-pad:.5rem; width:100%}
+    html:not([data-tv]) .c4-stand .bg-player__meta{font-size:var(--fs-micro)}
+    html:not([data-tv]) .c4-info .c4-meta{display:none}
+    html:not([data-tv]) .c4-log li:nth-last-child(n+2){display:none}
+  }
+  @media (orientation: portrait) and (max-width: 36em) and (min-height: 50em){
+    html:not([data-tv]) .c4-info .c4-meta{display:flex}
+  }
+
+  /* ---------- phone sideways: the board on the left at the full height, the panel on the right in its own scroll; the page never scrolls ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-h:100vh; --ls-pad:.5rem; --ls-panel:clamp(15rem,40vw,23rem)}
+    @supports (height:100dvh){ html:not([data-tv]){--ls-h:100dvh} }
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .c4-game{grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:minmax(0,1fr); grid-template-areas:"area side"; column-gap:.75rem; row-gap:.15rem; width:auto;
+      height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .c4-side{display:flex; flex-direction:column; grid-area:side; gap:.4rem; min-height:0; overflow:hidden auto; overscroll-behavior:contain; padding:.3rem .25rem .25rem}
+    html:not([data-tv]) .c4-stand{grid-template-columns:minmax(0,1fr); padding-top:.45rem}
+    html:not([data-tv]) .c4-stat{text-align:left; min-height:0}
+    html:not([data-tv]) .c4-say{justify-content:flex-start; text-align:left}
+    html:not([data-tv]) .c4-modes{justify-self:stretch}
+    html:not([data-tv]) .c4-info .c4-meta{display:flex; justify-content:flex-start}
+    html:not([data-tv]) .c4-log{text-align:left}
+    html:not([data-tv]) .c4-log li:nth-last-child(n+2){display:none}
+    html:not([data-tv]) .c4-top{grid-area:area; align-self:start; min-height:0; height:2.6rem; z-index:6; pointer-events:none}
+    html:not([data-tv]) .c4-turn{display:none}
+    html:not([data-tv]) .c4-banner b{font-size:var(--fs-lg)}
+    html:not([data-tv]) .c4-frame{margin-left:0}
+    html:not([data-tv]) body:not(.c4-in-setup) .bg-toast{left:calc(100vw - max(var(--gutter), env(safe-area-inset-right,0px)) - var(--ls-panel) / 2); max-width:calc(var(--ls-panel) + 1rem)}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,44rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 7; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .c4-final{margin:.1rem auto .4rem; gap:.25rem}
+    html:not([data-tv]) .c4-final li{padding:.2rem .5rem}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .c4-hero{padding-top:5.5rem}
+    html:not([data-tv]) .c4-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+  }
+
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p): the board on the left, the players and the controls in a column on the right ---------- */
+  html[data-tv] .c4-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .c4-col{display:block; min-width:0}
+  html[data-tv] .c4-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .c4-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0;
+    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    mask-composite:intersect}
+  html[data-tv] .c4-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .c4-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .c4-col--b{display:flex; flex-direction:column}
+  html[data-tv] .c4-sec--players{order:1} html[data-tv] .c4-dock{order:2} html[data-tv] .c4-sec--save{order:3} html[data-tv] .c4-homelink{order:4}
+  html[data-tv] .c4-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg, html[data-tv] #skillSeg, html[data-tv] .c4-seat .bg-seg{gap:1.5rem}
+  html[data-tv] .c4-seat .bg-seg{flex-basis:19rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] #tapRow{display:none}
+  html[data-tv] .c4-game{--c4-pad:var(--gutter); grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"top side" "area side"; column-gap:2rem; row-gap:.4rem; width:auto;
+    height:calc(100vh - var(--c4-barh,4.75rem)); padding:.5rem var(--gutter) 2.25rem}
+  html[data-tv] .c4-side{display:flex; flex-direction:column; grid-area:side; gap:1rem; min-height:0; overflow:hidden; padding-top:.5rem}
+  html[data-tv] .c4-stand{grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.4rem 0 0}
+  html[data-tv] .c4-stand .bg-player{padding:.85rem .9rem .55rem .5rem}
+  html[data-tv] .c4-stand .bg-token{width:2.25rem; height:2.25rem}
+  html[data-tv] .c4-stand .bg-player__cpu{left:2rem}
+  html[data-tv] .c4-top{min-height:4.1rem}
+  html[data-tv] .c4-turn{font-size:var(--fs-2xl)}
+  html[data-tv] .c4-banner b{font-size:var(--fs-xl)}
+  html[data-tv] .c4-banner span{font-size:var(--fs-sm)}
+  html[data-tv] .c4-stat{text-align:left; font-size:var(--fs-md)}
+  html[data-tv] .c4-say{justify-content:flex-start; text-align:left}
+  html[data-tv] .c4-modes{justify-self:stretch; gap:1rem}
+  html[data-tv] .c4-arrow{display:none}
+  html[data-tv] .c4-go{min-height:4.25rem}
+  html[data-tv] .c4-info{flex:1; min-height:0; align-content:end}
+  html[data-tv] .c4-meta{justify-content:flex-start}
+  html[data-tv] .c4-log{text-align:left}
+  html[data-tv] .c4-log li:nth-last-child(n+3){display:block}
+  html[data-tv] .c4-log li:nth-last-child(n+4){display:none}
+  html[data-tv] .c4-hints{justify-content:flex-start; margin:0}
+  html[data-tv] body:not(.c4-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene c4-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Connect 4</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="c4-setup" id="setup" aria-label="New game">
+    <div class="c4-col c4-col--a">
+      <section class="bg-hero c4-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Drop · connect · win</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Connect 4</h1>
+          <p class="bg-hero__pitch" data-stage-text>Drop your discs into the grid and line up four before your opponent does. Block them, set a trap, and in PopOut pull your own discs out from the bottom.</p>
+        </div>
+      </section>
+      <section class="c4-sec c4-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="c4-vdesc" id="versionDesc" aria-live="polite"></p>
+      </section>
+      <section class="c4-sec c4-sec--names" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card c4-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. The computer gets its own name.</p></div>
+      </section>
+      <section class="c4-sec c4-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="c4-legend" id="speedNote" data-stage-text>How quickly the discs fall and the computer answers.</p>
+        <div class="bg-section c4-subhead"><h2 class="bg-eyebrow" id="skillHead" data-stage-text>Computer skill</h2></div>
+        <div class="bg-seg bg-seg--text" id="skillSeg" role="group" aria-labelledby="skillHead"><button type="button" data-k="easy" aria-pressed="false">Easy</button><button type="button" data-k="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-k="hard" aria-pressed="false">Hard</button><button type="button" data-k="expert" aria-pressed="false">Expert</button></div>
+        <p class="c4-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="c4-sec c4-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row c4-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">Rules and house rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="c4-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows c4-rules" id="houseRules" hidden></div>
+        <p class="c4-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> a rule of the game's published sheets · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="c4-col c4-col--b">
+      <section class="c4-sec c4-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card c4-card">
+          <div class="c4-seat" id="seat0"><span class="c4-sw is-r" aria-hidden="true"></span><span class="c4-seat__txt"><b>Red</b><span id="seatSub0">Player 1</span></span>
+            <div class="bg-seg bg-seg--text" id="who0" role="group" aria-label="Who plays Red"><button type="button" data-w="p" aria-pressed="true" class="on">Person</button><button type="button" data-w="c" aria-pressed="false">Computer</button></div></div>
+          <div class="c4-seat" id="seat1"><span class="c4-sw is-y" aria-hidden="true"></span><span class="c4-seat__txt"><b>Yellow</b><span id="seatSub1">Player 2</span></span>
+            <div class="bg-seg bg-seg--text" id="who1" role="group" aria-label="Who plays Yellow"><button type="button" data-w="p" aria-pressed="false">Person</button><button type="button" data-w="c" aria-pressed="true" class="on">Computer</button></div></div>
+          <p class="c4-note" id="seatNote"></p>
+          <div class="c4-seat c4-young" id="youngRow" hidden><span class="c4-seat__txt"><b>Who is the youngest?</b><span>The youngest player starts (a rule of the 2018 and later sheets).</span></span>
+            <div class="bg-seg bg-seg--text" id="youngSeg" role="group" aria-label="Who is the youngest"></div></div>
+          <div class="bg-rows c4-autorow" id="tapRow">
+            <button class="bg-row" id="tapBtn" type="button" role="switch" aria-checked="false">
+              <span class="bg-row__main"><span class="bg-row__title">Tap once to drop</span><span class="bg-row__desc">Off: a tap on a column picks it, a second tap on the same column (or the Drop button) drops the disc, so a slip of the finger costs nothing. On: one tap drops at once.</span></span>
+              <span class="bg-toggle" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="c4-sec c4-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block c4-homelink" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="c4-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary c4-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Connect 4</span><span class="bg-btn__sub" id="startSub">Classic</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="c4-game" id="game" aria-label="Connect 4 board">
+    <div class="c4-side">
+      <ul class="bg-players c4-stand" id="c4Stand" aria-label="Players"></ul>
+      <div class="c4-ctl" id="c4Ctl" data-toast-avoid>
+        <p class="c4-stat" id="c4Stat" data-stage-text role="status" aria-live="polite"></p>
+        <p class="c4-say" id="c4Say" data-stage-text></p>
+        <div class="bg-seg bg-seg--text c4-modes" id="c4Modes" role="group" aria-label="What to do" hidden></div>
+        <div class="c4-drop" id="c4Drop">
+          <button class="bg-btn bg-btn--secondary c4-arrow" id="c4Left" type="button" aria-label="Move one column left" data-icon="chevron"></button>
+          <button class="bg-btn bg-btn--primary bg-btn--lg c4-go" id="c4Go" type="button" data-focus-first><span class="bg-btn__label" id="c4GoL">Drop</span><span class="bg-btn__sub" id="c4GoS"></span></button>
+          <button class="bg-btn bg-btn--secondary c4-arrow" id="c4Right" type="button" aria-label="Move one column right" data-icon="chevron"></button>
+        </div>
+      </div>
+      <div class="c4-info">
+        <div class="c4-meta"><span class="c4-chip c4-chip--v" id="c4Ver"></span><span class="c4-chip" id="c4Rule"></span><span class="c4-chip" id="c4Move"></span></div>
+        <ol class="c4-log" id="c4Log" aria-label="What happened" data-stage-text></ol>
+        <div class="bg-hintbar c4-hints" data-stage-text><span><span class="bg-key">&#9664; &#9654;</span> Column</span><span><span class="bg-key">OK</span> <span id="hintOk">Drop</span></span><span><span class="bg-key">Back</span> Menu</span></div>
+      </div>
+    </div>
+    <div class="c4-top" id="c4Top">
+      <p class="c4-turn" id="c4Turn" data-stage-text role="status"><span class="c4-sw is-r" id="c4Sw" aria-hidden="true"></span><span id="c4TurnT"></span></p>
+      <div class="c4-banner" id="c4Banner" aria-live="polite"><b id="c4BannerT"></b><span id="c4BannerS"></span></div>
+    </div>
+    <div class="c4-area" id="c4Area">
+      <div class="c4-frame" id="c4Frame" data-stage-solid data-toast-avoid>
+        <div class="c4-strip"><div class="c4-ghost is-r" hidden></div><div class="c4-ghost is-held is-r" hidden></div></div>
+        <div class="c4-well"><div class="c4-wellbg"></div><div class="c4-discs" id="c4Discs"></div><div class="c4-colhl" hidden></div><div class="c4-rings" id="c4Rings"></div></div>
+        <svg class="c4-plate" id="c4Plate" aria-hidden="true" viewBox="0 0 7.6 6.6"></svg>
+        <div class="c4-foot c4-foot--l"></div><div class="c4-foot c4-foot--r"></div>
+        <div class="c4-hit" id="c4Hit" role="presentation"></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="c4-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <a class="bg-btn bg-btn--ghost bg-btn--block c4-winhome" href="../index.html" id="winHome">All games</a>
+    </div>
+  </div>
+
+  <div class="c4-toast" id="toast" aria-hidden="true"></div>
+  <div class="c4-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

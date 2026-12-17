@@ -219,3 +219,60 @@ attrs, color)` (a seat-coloured button), `api.afkHTML(id)` (the "computer is pla
   race's world is built while a panel shows: `rv.prepare`), then its riders; the view compiles and first-uses its shaders while nothing draws. Meanwhile the
   race HOLDS (`rv.holding()`): the race clock does not run, the gate does not drop and no lap's cards turn; a card over the picture says "The riders roll up to
   the gate". Tests: BG_audit/sprint/mxlive/fix/.
+
+## 10. Notes from the Egyptian War plugin (games/egyptian.js + games/egyptian-phone.js: a slap race over the network, judged fairly)
+- Files: the TV plugin `games/egyptian.js` and the phone view `games/egyptian-phone.js` (registry `files.tv`: `../egyptian/engine.js`, `brain.js`, `cards.js`, then the plugin;
+  `files.phone`: `../egyptian/cards.js`, then the phone view). The pure engine and the computers (Brain) are the solo game's, untouched; the plugin only drives them.
+  The lobby shows all 5 Versions and every House row (the rows the Version already fixes are hidden) with a one-line description each.
+- SLAP FAIRNESS. The TV is the table: the moment a card is fully on the screen is T0 (`landAt`). A slap that reaches the TV later is not "slower", it only travelled
+  further, so every slap is brought back to the TV's clock before anyone is compared:
+  1. The TV pings every phone (a tiny `pgs` snapshot `{v:1,ping:id}`; the phone answers with `api.view({pong,pt,sid})` and does not redraw) and keeps the last 9 samples
+     per phone: RTT, and the clock offset theta of the minimum-RTT sample (NTP style).
+  2. PRIMARY: the phone stamps the tap with its own clock (`pt`, from the pointerdown `e.timeStamp`); the TV maps it with theta. The assumption is a symmetric path
+     (the error is half the up/down difference, measured about +-3 ms on the real relays, 207-228 ms RTT, uplink ~101-111 ms).
+  3. FALLBACK (no stamp, an old phone, no sample yet): `arrival - T0 - RTT/2` with the median RTT of the samples (the brief's formula; the same assumption).
+  4. A tap stamped more than 60 ms BEFORE T0 (it reacted to the old card) is stale and free: no burn, no win.
+  5. One record per seat per window; the phone sends its taps as ONE `{t:"slaps", v:[...]}` batch per window and the engine rejects a batch that repeats a seat.
+  6. WINDOW `ARB_WINDOW_MS = 250` (`EgyptianParty.WINDOW_MS`): 130 ms human spread + 2 x 40 ms relay jitter + 40 ms margin. The first tap opens the window; when it closes
+     the earliest corrected time wins (an exact tie goes clockwise from the card's player), the others are "late" (free), no pattern at all is a false slap (burn).
+     The next card is held until the window is flushed plus the slowest uplink, so nobody is cut off by a fast card. Protected while the uplink difference is <= the window
+     (an RTT difference up to ~500 ms); beyond that a slower line can lose a very close race. A late straggler on an emptied pile is forwarded to the engine only
+     within `G.won.ms + E.LATE (400)`.
+  7. Computers: `Brain.react(...)` is on the same millisecond scale (Easy ~1000, Normal ~610, Hard ~470 median) and enters the same window as one more record.
+- The arbitration is a pure function (`window.EgyptianParty`, also `module.exports`): `newLink/addSample/rttOf/thetaOf/uplinkOf/tapOf/judge/order/groups/collector`.
+  Tests: BG_audit/games/egyptian/party/arb.test.js (node, simulated latencies) and the real-Edge runs party-a..d.js there (TV 1920x1080 `?tv=1` + 2 phones over the public relays).
+- Slap on a just-taken pile is "late" and free. A Version that has no slapping (Beggar) greys the phone's Slap and says so.
+- Take over: the House row "Next player takes over" is asked as an in-view Yes/No on the phone (`H.turn` kind "takeover"), not `H.ask`, so Slap stays live while the question is open.
+  Auto sends Play for you; the phone re-sends it every 2 s until the TV confirms. An away phone (`api.afkHTML`) shows Take over (`api.take()`); a Time limit rings a bell and
+  the standings (places 1..N) go through `H.standings`.
+- The phone's main column has fixed heights (title, last-event banner, pile line): a text that grows or wraps never moves Play or Slap under a thumb.
+- Test hooks (never used by players): `window.__egyptianp` (TV: stats counters, `G`, `links`, `lands`, `slapLog`, `batchLog`, `lastBatch`, `rig(r)` (= `E._rig`), `bell(ms)`,
+  `state()`, `arb`), `window.__egph` (phone: `sid`, `shows`, `slaps`, `pongs`, `slap()`, `raw(d)`), `window.__egyptianTO` (ms for the ask timeout).
+
+## 11. Notes from the Connect 4 plugin (games/connect4.js + games/connect4-phone.js: two seats, a Brain-driven computer, Pop and Swap on a phone)
+- Two seats, `colors:["red","yellow"]` (seat 0 = red, seat 1 = yellow). The TV loads `../connect4/engine.js` and `../connect4/brain.js` before the plugin (the same ES5 files as the solo page);
+  the phone loads only `connect4-phone.js`, no engine. The TV is authoritative: the phone gets a compact view (`phoneSt`: its own seat, the display board, the legal columns per kind `lg:{drop,pop,swap}`,
+  the last event, hold / kept / hand) and answers with one `act("move",{t:"drop"|"pop"|"swap",c})`.
+- Lobby: the four Versions (Classic, PopOut, Pop 10, 5-in-a-Row) are `api.rules({versions})`, the engine's own House rows (`E.houseRows`) are `api.rules({house})` with the engine's `HDESC` line under each
+  title; rows that do nothing in the chosen Version are hidden. The engine marks `1` = House in its row's index 4; `api.rules` wants the opposite (`official`), so the plugin passes `h[4]?0:1`.
+  Two rows are the plugin's own, inserted after the Version section: **Expert computer** (a switch: the host's Computer skill row stops at Easy / Normal / Hard, the engine's Brain has a fourth tier) and,
+  when "Who starts" is "the youngest player", **Youngest player** (cycles the seated phones; OK picks). Start's line says "custom rules" and "Expert computer" when they are on.
+- Skills: Easy / Normal / Hard = the Brain's easy / medium / hard (Normal maps to medium); Expert (the plugin's switch) = expert. A computer that plays an away person's seat is never Easy (it plays Medium).
+  On start the plugin times `Brain.search` against a 40 ms reference and calls `Brain.setScale` only when the machine is slower (a Fire TV stick), so the node limits and the time per move stay about the same.
+  The computer's "thinking" beat (dots in the turn line, the phone's "The computer is playing.") is `H.sleep`-paced, so the host's Pace row (fast / medium / slow) works.
+- Who goes first: the engine's `firstPlayer()` decides; mode `coin` (only the House rule "a coin toss") goes through `H.first({mode:"flip"})` (the shared TV show and the phones' own bar); every other rule is a banner on the board.
+- Phone: select, then confirm. A tap on a column (or one of the two 56 px arrows) only moves a ghost disc over the board and tells the TV (`api.view({hv,k,m})`, the TV draws the same ghost and a column highlight); the one big
+  button (Drop in column N / Pop column N / Put it back in N / Swap) is the only thing that calls `api.act`. Why: a wrong column can lose the game, and seven columns on a 390 px phone are about 49 px wide (nine in
+  5-in-a-Row: 38 px), so a single tap that plays would be too easy to get wrong. A Drop | Pop | Swap row appears only when the game has pop or swap. The board has no fixed height budget: `fit()` narrows the BOARD (never the
+  controls) until the big button is on the screen, so the host's 6 s "You go first" bar, the away box, a 360 x 640 phone and the PopOut mode row never push Drop under the thumb.
+- Pop 10: the fill phase is Drop only, the pop phase Pop only (a keeper: the disc flies to the player's tray and the same player pops again; a non-keeper is held and the phone's Put back picks a different column).
+  The phone's counter reads "N kept of 10". 5-in-a-Row: the two outer slider columns are drawn as fixed and cannot be selected on the phone.
+- The result is held back until the last animation ends (`shownOver`): the top bar, the side chips and the phones never say who won before the disc lands. A draw is shared: `H.standings` rows have equal keys, then
+  `at` = who started, then `k`. A Victory row says "Connected four", "Kept N", "Draw" or "Best line N".
+- Getting back in (section 8) needs nothing more than `onLeave` / `onTakeOver` / `onReconnect` re-reading `H.isHuman` / `H.isPhone`; a reloaded phone gets the whole view at once (`H.pushAll` on reconnect), and a
+  new phone that takes a seat with a seat code is the same.
+- Deviations: no felt colour and no thumb field in the registry (the default `ui/art/thumb-connect4.svg` is used; `ui/art/hero-connect4.svg` is a poster that nothing loads yet); `H.music("rummy500")` is the closest of
+  the existing styles (a Connect 4 style of its own is a follow-up for sound.js); the two own lobby rows above; select-then-confirm instead of one-tap.
+- Test hooks (never used by players): `window.__c4p` (TV: counters, `G`, `rig(r)` = `E._setBoard`, `state()` busy / thinking / hover, `thinkMs`, `scale`), `window.__c4ph` (phone: `shows`, `last`, `sent`, `pick(c)`,
+  `mode(m)`, `confirm()`, `state()`), `window.__c4TO` (ms for the ask timeout, to test away / Take over). Tests: BG_audit/games/connect4/party/ (party-a.js, party-b.js, party-c.js; real Edge, TV 1920x1080 `?tv=1`
+  + 2 phones 390x844 over the public relays).

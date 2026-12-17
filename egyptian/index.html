@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en" data-game="egyptian">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Egyptian War</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-egyptian-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-egyptian-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Egyptian War on the shared Midnight Luxe system (ui/theme.css). Page layout only (eg- prefix); every control is a bg- class; the cards are
+     egyptian/cards.js. The accent (wave 1, the last free corner of the wheel): ice lapis, a pale blue-white (#c0e8ff, LCh 90/17/243) on a deep
+     lapis (#0f2433), with the sand-gold the system already has for the frames. ui/theme.css has no [data-game="egyptian"] block, so the page
+     brings it (BGUI.stage.register). Checked with BG_audit/games/egyptian/page_accent.js + page_deep.js against the shipped accents and deeps:
+     CIEDE2000 >= 19.0 to every accent (Rummy 500 19.0, Scatter 19.6, Sorry 21.4, Motocross War 21.6), >= 10.3 between the deeps (Sorry);
+     accent text on the page 15.2:1, accent text on the deep 12.3:1, ink on the accent 14.1:1, ivory on the deep 14.1:1. */
+  [data-game="egyptian"] { --accent: #c0e8ff; --accent-bright: #e2f4ff; --accent-deep: #0f2433; --accent-ink: #0b1620; --accent-text: #c0e8ff; --accent-paper: #2c5578;
+    --accent-glow: rgba(192, 232, 255, .28); --felt: #0c2c40; --felt-deep: #04121c; --felt-lite: #1b5572; --board: #0f3550; --board-lite: #25607f;
+    --eg-num: #d6ff3c; --eg-num-glow: rgba(214, 255, 60, .38); }
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:6.5rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .eg-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .eg-col{display:contents}
+  .eg-hero{order:1} .eg-sec--version{order:2} .eg-sec--players{order:3} .eg-sec--names{order:4} .eg-sec--speed{order:5}
+  .eg-sec--rules{order:6} .eg-sec--save{order:7} .eg-back{order:8} .eg-dock{order:9}
+  .eg-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:46%; border-radius:0; background:transparent}
+  .eg-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-egyptian.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .eg-hero .bg-hero__shade{display:none}
+  .eg-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .eg-hero .bg-hero__pitch{max-width:30rem}
+  .eg-sec{min-width:0}
+  .eg-subhead{margin-top:1.25rem}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  .eg-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .eg-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .eg-card{display:grid; gap:.75rem}
+  .eg-field{display:grid; gap:.15rem}
+  .eg-field .bg-row__desc{margin-top:0}
+  .eg-seats{display:flex; flex-wrap:wrap; align-items:center; gap:.625rem .875rem; padding:.625rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .eg-seats__tokens{display:flex; flex:none; flex-wrap:wrap; max-width:100%; row-gap:.25rem; padding-left:.4rem}
+  .eg-seats__tokens .bg-token{width:2rem; height:2rem; margin-left:-.4rem; font-size:var(--fs-micro)}
+  .eg-seats__txt{display:grid; gap:.1rem; flex:1 1 10rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .eg-seats__txt b{font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .eg-deck{font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--accent-text)}
+  .eg-deck:empty{display:none}
+  .eg-step{gap:.75rem}
+  .eg-step .bg-stepper__val{min-width:3.25rem}
+  .eg-autorow{margin-top:.25rem}
+  .eg-disclose .eg-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .eg-disclose[aria-expanded="true"] .eg-chev{transform:rotate(90deg)}
+  .eg-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .eg-rules{margin-top:.75rem}
+  .eg-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .eg-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .eg-rules .bg-select{flex:0 1 auto; max-width:100%}
+  .eg-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .eg-back{margin-top:var(--sp-6)}
+  .eg-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .eg-dock #startBtn{flex:1 1 0; min-width:0}
+  .eg-dock.has-resume #startBtn{padding-inline:.75rem}
+  .eg-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .eg-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem}
+  .eg-resume.bg-btn--secondary .bg-btn__sub, .eg-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .eg-nw{white-space:nowrap}
+
+  /* ---------- in game: the felt table is the hero; whose turn and what is on the pile are on the table itself ---------- */
+  .eg-game{display:flex; flex-direction:column; align-items:stretch; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter) 1rem}
+  body.eg-in-setup .eg-game{display:none !important}
+  .eg-stand{padding:.625rem 0 .5rem}
+  .eg-stand .bg-player{padding-right:.6rem}
+  .eg-stand .eg-rk{flex:none; min-width:1.1rem; font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui); text-align:center}
+  .eg-stand .eg-bar{position:absolute; left:.9rem; right:.9rem; bottom:.2rem; height:.1875rem; border-radius:2px; background:rgba(255,255,255,.08); overflow:hidden}
+  .eg-stand .eg-bar > i{display:block; height:100%; background:var(--seat); transform-origin:0 50%; transform:scaleX(0); transition:transform var(--dur-med,.35s) var(--ease-out)}
+  .eg-stand .bg-player.is-out{opacity:.62}
+  html:not([data-tv]) .eg-game.is-multi .eg-stand{grid-template-columns:repeat(4,minmax(0,1fr)); gap:.35rem}
+  html:not([data-tv]) .eg-game.is-multi .eg-stand .bg-player{gap:.3rem; padding:.35rem .45rem .5rem .4rem; border-radius:var(--r-md)}
+  html:not([data-tv]) .eg-game.is-multi .eg-stand .bg-token, html:not([data-tv]) .eg-game.is-multi .eg-stand .bg-player__cpu, html:not([data-tv]) .eg-game.is-multi .eg-stand .eg-rk{display:none}
+  html:not([data-tv]) .eg-game.is-multi .eg-stand .bg-player__meta{font:400 var(--fs-lg)/1.1 var(--font-display)}
+  html:not([data-tv]) .eg-game.is-multi .eg-stand .eg-bar{left:.4rem; right:.4rem}
+  .eg-table{position:relative; height:clamp(22rem,calc(100svh - 21.5rem),40rem); border-radius:var(--r-xl); overflow:hidden; touch-action:manipulation; user-select:none; -webkit-user-select:none}
+  .eg-cards{position:absolute; inset:0; pointer-events:none; z-index:3}
+  .eg-seat{position:absolute; z-index:2; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:.5rem; padding:.3rem .55rem .3rem .35rem;
+    border-radius:var(--r-md); background:rgba(5,12,24,.72); box-shadow:inset 0 0 0 1px rgba(231,202,144,.2), inset 0 3px 0 var(--seat); cursor:default}
+  .eg-seat.is-me{cursor:pointer}
+  .eg-seat.is-turn{background:linear-gradient(180deg,var(--seat-tint),rgba(5,12,24,.86) 130%); box-shadow:inset 0 0 0 2px var(--seat-ring), inset 0 3px 0 var(--seat), 0 0 1.2rem .1rem rgba(192,232,255,.22)}
+  .eg-seat.is-answer{box-shadow:inset 0 0 0 2px #e8775a, inset 0 3px 0 var(--seat), 0 0 1.2rem .1rem rgba(232,119,90,.3)}
+  .eg-seat.is-owner{box-shadow:inset 0 0 0 1.5px var(--gold-200), inset 0 3px 0 var(--seat)}
+  .eg-seat.is-win{box-shadow:inset 0 0 0 2px var(--gold-200), inset 0 3px 0 var(--seat), 0 0 1.4rem .2rem rgba(231,202,144,.4)}
+  .eg-seat.is-bad{box-shadow:inset 0 0 0 2px #ff6a5a, inset 0 3px 0 var(--seat)}
+  .eg-seat.is-out{opacity:.55}
+  .eg-stk{position:relative; display:block; flex:none; width:var(--sw); height:calc(var(--sw) * 1.42)}
+  .eg-stk::before{content:""; position:absolute; inset:0; transform:translate(.2rem,.16rem); border-radius:calc(var(--sw) * .115); background:#0a1f38; box-shadow:inset 0 0 0 1px rgba(231,202,144,.55)}
+  .eg-stk > .ef{--cw:var(--sw); position:absolute; left:0; top:0}
+  .eg-n{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); min-width:1.5rem; padding:.05rem .35rem; border-radius:var(--r-pill); text-align:center;
+    background:rgba(4,10,20,.86); box-shadow:0 0 0 1px rgba(231,202,144,.35); font:400 var(--fs-md)/1.15 var(--font-display); font-variant-numeric:tabular-nums}
+  .eg-who{display:grid; gap:.12rem; min-width:0}
+  .eg-nm{display:flex; align-items:center; gap:.3rem; min-width:0}
+  .eg-nm .bg-token{flex:none; width:1.45rem; height:1.45rem; font-size:var(--fs-micro)}
+  .eg-name{min-width:0; font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .eg-cpu{display:inline-grid; place-items:center; flex:none; width:.95rem; height:.95rem; color:var(--text-3)}
+  .eg-cpu .bg-ico{width:.95rem; height:.95rem}
+  .eg-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .eg-sub:empty{display:none}
+  .eg-seat.is-answer .eg-sub{color:#ffc9b8}
+  .eg-tkm{display:none}
+  .eg-seat:not(.is-mini) .eg-nm .bg-token{display:none}   /* a full plate gives that room to the name (the colour bar on top still tells the seat) */
+  .eg-seat.is-mini{grid-template-columns:auto; padding:.25rem .3rem .3rem .25rem}
+  .eg-seat.is-mini .eg-who{display:none}
+  .eg-seat.is-mini .eg-tkm{display:grid; position:absolute; right:-.3rem; top:-.5rem; width:1.4rem; height:1.4rem; font-size:var(--fs-micro); box-shadow:0 0 0 2px rgba(5,12,24,.9)}
+  .eg-chal{position:absolute; z-index:2; transform:translateX(-50%); max-width:96%; padding:.2rem .7rem; border-radius:var(--r-pill); background:rgba(5,12,24,.82);
+    box-shadow:inset 0 0 0 1.5px #e8775a; font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:#ffd9cc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none}
+  .eg-chal:empty{display:none}
+  .eg-pinfo{position:absolute; z-index:2; transform:translateX(-50%); white-space:nowrap; pointer-events:none; font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2)}
+  .eg-pinfo:empty{display:none}
+  .eg-hit{position:absolute; z-index:4; border-radius:var(--r-lg); cursor:pointer; -webkit-tap-highlight-color:transparent; outline:none}
+  .eg-hit.is-off{cursor:default}
+  .eg-rip{position:absolute; left:50%; top:50%; width:6rem; height:6rem; margin:-3rem 0 0 -3rem; border-radius:50%; opacity:0; pointer-events:none;
+    background:radial-gradient(closest-side,rgba(255,236,170,.75),rgba(255,236,170,0) 72%)}
+  .eg-banner{position:absolute; left:50%; top:50%; z-index:6; display:grid; justify-items:center; gap:.2rem; width:max-content; max-width:92%; padding:.45rem 1rem .55rem; transform:translate(-50%,-50%);
+    border-radius:var(--r-lg); background:linear-gradient(180deg,rgba(16,44,76,.96),rgba(6,18,34,.96)); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .8rem 2rem rgba(0,0,0,.6);
+    text-align:center; pointer-events:none; opacity:0; visibility:hidden}
+  .eg-banner.is-on{opacity:1; visibility:visible}
+  .eg-banner b{font:400 min(var(--fs-2xl), max(1.1rem, calc(var(--bw, 16rem) / 10)))/1.05 var(--font-display); color:#ffe6a8; letter-spacing:.01em}
+  .eg-banner span{font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui); color:#f6e9cf}
+  .eg-banner span:empty{display:none}
+  .eg-banner.is-bad{background:linear-gradient(180deg,rgba(78,16,18,.96),rgba(30,6,8,.96)); box-shadow:inset 0 0 0 1.5px #ff8a78, 0 .8rem 2rem rgba(0,0,0,.6)}
+  .eg-banner.is-bad b{color:#ffc4b6}
+  .eg-banner.is-calm{background:linear-gradient(180deg,rgba(14,17,33,.95),rgba(8,10,21,.95)); box-shadow:inset 0 0 0 1px var(--line-2), 0 .6rem 1.4rem rgba(0,0,0,.5)}
+  .eg-banner.is-calm b{font-size:var(--fs-xl); color:var(--gold-100)}
+  .eg-flash{position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0;
+    background:radial-gradient(60% 55% at 50% 50%,rgba(255,236,170,.5),rgba(192,232,255,.22) 45%,rgba(20,60,100,0) 75%)}
+  .ecard.is-hit .ef-face{box-shadow:0 0 0 3px #f0d48a, 0 0 1rem .2rem rgba(240,212,138,.7)}
+  .ecard.is-wild.is-up{border-radius:calc(var(--cw)*.115); box-shadow:0 0 0 2px var(--accent), 0 0 .75rem .1rem var(--accent-glow)}
+  .eg-side{display:grid; gap:.5rem; margin-top:.6rem}
+  .eg-stat{margin:0; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.4 var(--font-ui); color:var(--text-1); min-height:2.8em}
+  .eg-acts{display:flex; flex-wrap:wrap; justify-content:center; align-items:stretch; gap:.625rem; margin:0 calc(-1 * var(--focus-room)); padding:var(--focus-room)}
+  .eg-slap{flex:1 1 100%; min-width:0; min-height:4.5rem; font:400 var(--fs-3xl)/1 var(--font-display); letter-spacing:.08em; text-transform:uppercase; color:#1b1204; border-radius:var(--r-xl);
+    background:linear-gradient(180deg,#f8e2a4,#d2a860 55%,#b78a45); box-shadow:inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(107,81,36,.65), 0 .5rem 1.2rem rgba(0,0,0,.45)}
+  .eg-slap:active{transform:scale(.985)}
+  .eg-slap small{display:block; margin-top:.2rem; font:var(--fw-ui-strong) var(--fs-micro)/1 var(--font-ui); letter-spacing:.02em; text-transform:none; opacity:.8}
+  .eg-slap.is-idle{opacity:.55}
+  .eg-slap.is-spent{color:var(--text-2); background:var(--control-fill); box-shadow:inset 0 0 0 1px var(--line-2)}
+  .eg-pads{flex:1 1 100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7.25rem),1fr)); gap:.5rem}
+  .eg-pad{display:grid; align-content:center; justify-items:center; gap:.1rem; min-width:0; min-height:3.75rem; padding:.35rem .5rem; border:0; border-radius:var(--r-lg); cursor:pointer;
+    color:var(--seat-ink); background:var(--seat); box-shadow:inset 0 -.25rem 0 rgba(0,0,0,.25), 0 .3rem .8rem rgba(0,0,0,.4); font:var(--fw-ui-strong) var(--fs-sm)/1.1 var(--font-ui)}
+  .eg-pad b{font:400 var(--fs-xl)/1 var(--font-display); letter-spacing:.05em; text-transform:uppercase}
+  .eg-pad span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .eg-pad small{font:var(--fw-ui) var(--fs-micro)/1 var(--font-ui); opacity:.85}
+  .eg-pad:active{transform:scale(.97)}
+  .eg-pad.is-idle{opacity:.55}
+  .eg-pad.is-spent{opacity:.4; filter:saturate(.4)}
+  #playBtn{flex:1 1 11rem; min-width:0; min-height:3.5rem; font-size:var(--fs-xl)}
+  #playBtn .bg-btn__label{white-space:normal; text-align:center}
+  .eg-auto{flex:0 0 auto; width:auto; min-height:3.5rem; padding:.4rem .9rem; gap:.75rem; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  .eg-auto .bg-row__title{font-size:var(--fs-md)}
+  .eg-meta{display:flex; flex-wrap:wrap; justify-content:center; gap:.4rem .6rem}
+  .eg-chip{display:inline-flex; align-items:center; gap:.35rem; padding:.25rem .65rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1); font-variant-numeric:tabular-nums}
+  .eg-chip:empty{display:none}
+  .eg-chip.is-hot{box-shadow:inset 0 0 0 1.5px var(--gold-200); color:var(--gold-100)}
+  .eg-log{margin:0; padding:0; list-style:none; display:grid; gap:.15rem; text-align:center; font:var(--fw-body) var(--fs-xs)/1.4 var(--font-ui); color:var(--text-2)}
+  .eg-log li:last-child{color:var(--text-1)}
+  .eg-log li:nth-last-child(n+4){display:none}
+  html:not([data-tv]) .eg-hints{display:none}
+  /* fallback numbers: the lime with a dark edge (the CEO, 2026-10-16: numbers read on the TV across the room, never dark text) */
+  .eg-n, .eg-stand .bg-player__meta, .eg-stand .eg-rk, .eg-final .eg-fr, .eg-final .eg-fc{color:var(--eg-num) !important; text-shadow:0 0 .3em var(--eg-num-glow), 0 1px 1px rgba(0,0,0,.9)}
+  .eg-stand .eg-rk, .eg-final .eg-fr{font-weight:800}
+
+  /* ---------- sheets, the who-goes-first cards, Victory ---------- */
+  .eg-shead{display:grid; gap:.25rem; margin-bottom:1rem}
+  .eg-shead .bg-sheet__sub{margin:0}
+  .bg-fp__face{--cw:3.6rem} html[data-tv] .bg-fp__face{--cw:4.4rem}
+  .bg-fp__face .ef{position:absolute; inset:0; width:100%; height:100%; border-radius:inherit}
+  .bg-fp__back .ef{position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; --cw:3.6rem} html[data-tv] .bg-fp__back .ef{--cw:4.4rem}
+  .eg-final{display:grid; gap:.35rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,22rem); text-align:left}
+  .eg-final li{display:flex; align-items:center; gap:.55rem; padding:.35rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .eg-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .eg-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-micro); flex:none}
+  .eg-final .eg-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .eg-final .eg-fc{flex:none; font-variant-numeric:tabular-nums}
+  .eg-final .eg-fr{flex:none; min-width:1.2rem}
+  .eg-final.is-grid{grid-template-columns:repeat(2,minmax(0,1fr)); width:min(100%,30rem)}
+  html[data-tv] .eg-final{width:min(100%,24rem)}
+  html[data-tv] .eg-final.is-grid{width:min(100%,34rem)}
+  .eg-winhome{margin-top:.75rem}
+  /* fallbacks when ui/ui.js is missing */
+  .eg-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .eg-toast.show{opacity:1}
+  .eg-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .eg-svtoast.show{opacity:1}
+  html.eg-luxe .eg-toast, html.eg-luxe .eg-svtoast{display:none}
+  html:not(.eg-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+  html[data-effects="reduced"] .eg-stand .eg-bar > i, html[data-motion="reduce"] .eg-stand .eg-bar > i{transition:none}
+  @media (prefers-reduced-motion: reduce){ .eg-stand .eg-bar > i, .eg-disclose .eg-chev{transition:none} }
+
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
+  html[data-tv] .eg-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .eg-col{display:block; min-width:0}
+  html[data-tv] .eg-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .eg-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0;
+    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    mask-composite:intersect}
+  html[data-tv] .eg-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .eg-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .eg-col--b{display:flex; flex-direction:column}
+  html[data-tv] .eg-sec--players{order:1} html[data-tv] .eg-dock{order:2} html[data-tv] .eg-sec--save{order:3} html[data-tv] .eg-back{order:4}
+  html[data-tv] .eg-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg, html[data-tv] #skillSeg{gap:1.5rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] .eg-step{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] .eg-autorow{margin-top:.75rem}
+  /* TV in game: the table fills the left of the stage; the standings, the status, the Slap and Play controls, the clock, the log and the remote's
+     keys stand in a column on the right. Exactly one screen tall */
+  html[data-tv] .eg-game{display:grid; grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"table stand" "table side";
+    column-gap:2rem; width:auto; height:calc(100vh - 4.75rem); padding:.75rem var(--gutter) 1rem}
+  html[data-tv] .eg-tablewrap{grid-area:table; min-height:0; display:flex}
+  html[data-tv] .eg-table{flex:1; height:auto}
+  html[data-tv] .eg-stand{grid-area:stand; grid-template-columns:minmax(0,1fr); gap:.75rem; padding:0 0 1rem}
+  html[data-tv] .eg-stand .bg-player{padding:.55rem .9rem .7rem .5rem}
+  html[data-tv] .eg-stand .bg-token{width:2.25rem; height:2.25rem}
+  html[data-tv] .eg-stand .bg-player__cpu{left:2.75rem}
+  html[data-tv] .eg-game.is-big .eg-stand{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; padding:.2rem 0 .75rem}
+  html[data-tv] .eg-game.is-big .eg-stand .bg-player{gap:.4rem; padding:.2rem .55rem .4rem .3rem; border-radius:var(--r-md)}
+  html[data-tv] .eg-game.is-big .eg-stand .bg-token{width:1.4rem; height:1.4rem; font-size:var(--fs-micro)}
+  html[data-tv] .eg-game.is-big .eg-stand .bg-player__cpu{display:none}
+  html[data-tv] .eg-game.is-big .eg-stand .bg-player__txt{display:flex; align-items:baseline; justify-content:space-between; gap:.4rem}
+  html[data-tv] .eg-game.is-big .eg-stand .bg-player__meta{flex:none; font:400 var(--fs-lg)/1 var(--font-display)}
+  html[data-tv] .eg-side{grid-area:side; display:flex; flex-direction:column; gap:1rem; margin:0; min-height:0}
+  html[data-tv] .eg-stat{text-align:left; font-size:var(--fs-md); min-height:0}
+  html[data-tv] .eg-acts{justify-content:flex-start; gap:1.25rem}
+  html[data-tv] #playBtn{flex:1 1 0}
+  html[data-tv] .eg-auto{flex:0 0 auto}
+  html[data-tv] .eg-meta{justify-content:flex-start}
+  html[data-tv] .eg-log{flex:1; min-height:0; overflow:hidden; align-content:end; text-align:left}
+  html[data-tv] .eg-log li:nth-last-child(n+4){display:block}
+  html[data-tv] .eg-log li:nth-last-child(n+6){display:none}
+  html[data-tv] .eg-hints{justify-content:flex-start; margin:0}
+  html[data-tv] .eg-banner b{font-size:var(--fs-3xl)}
+  html[data-tv] .eg-banner span{font-size:var(--fs-sm)}
+  html[data-tv] #takeBox{top:5.25rem; bottom:auto; left:auto; right:var(--gutter); width:28rem; max-height:calc(100vh - 6rem); margin:0; padding-left:1.5rem; padding-right:1.5rem; padding-top:1.25rem; border-radius:var(--r-xl); overflow-y:auto}
+  html[data-tv] #takeBox .bg-sheet__grip{display:none}
+  html[data-tv] #takeBox .bg-sheet__options{gap:1.5rem}
+  html[data-tv] body:not(.eg-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+  html[data-tv] #winBox.eg-many .bg-win__card{width:min(100%,62rem)}
+  html[data-tv] .eg-final.is-many{grid-template-columns:repeat(4,minmax(0,1fr)); width:min(100%,60rem)}
+  /* ---------- phone upright: the table runs nearer the edges, the standings give way to the plates on the table, and the Slap row sticks to the bottom
+     so it is always in reach ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .eg-game{padding-inline:.75rem}
+    html:not([data-tv]) .eg-stand{display:none}
+    html:not([data-tv]) .eg-table{height:clamp(21rem,calc(100svh - 21.75rem),42rem)}
+    html:not([data-tv]) .eg-acts{position:sticky; bottom:0; z-index:5; padding-top:.5rem; padding-bottom:calc(env(safe-area-inset-bottom,0px) + .5rem);
+      background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 22%)}
+    html:not([data-tv]) .eg-slap{min-height:4rem}
+  }
+  /* ---------- phone sideways: a short landscape screen gets the TV's layout, phone sized: a slim bar, the felt table on the left at the full height,
+     and on the right the standings, whose turn, Slap and Play, the clock and the log in their own scroll area. The table is pinned (sticky) so
+     only the right-hand column ever scrolls; the page never scrolls. game.js lays the seats out again on every resize ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-h:100vh; --ls-pad:.5rem; --ls-panel:clamp(15rem,34vw,18rem);
+      --ls-game:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px) - 2 * var(--ls-pad))}
+    @supports (height:100dvh){ html:not([data-tv]){--ls-h:100dvh} }
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .eg-game{display:grid; grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:max-content max-content 1fr; grid-template-areas:"table stand" "table side" "table .";
+      column-gap:1rem; align-items:start; align-content:start; width:auto; height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); overflow:hidden auto; overscroll-behavior:contain;
+      padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .eg-tablewrap{grid-area:table; position:sticky; top:0; height:var(--ls-game)}
+    html:not([data-tv]) .eg-table{height:var(--ls-game)}
+    html:not([data-tv]) .eg-stand{grid-area:stand; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.375rem; padding:.2rem 0 .25rem}
+    html:not([data-tv]) .eg-side{grid-area:side; margin-top:.25rem}
+    html:not([data-tv]) .eg-stat{text-align:left; min-height:0}
+    html:not([data-tv]) .eg-acts{justify-content:flex-start}
+    html:not([data-tv]) .eg-slap{min-height:3.25rem; font-size:var(--fs-2xl)}
+    html:not([data-tv]) #playBtn{flex:1 1 7.5rem; min-height:3rem}
+    html:not([data-tv]) .eg-auto{flex:0 0 auto; min-height:3rem; padding:.3rem .7rem; gap:.5rem}
+    html:not([data-tv]) .eg-pads{grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr)); gap:.4rem}
+    html:not([data-tv]) .eg-pad{min-height:3rem; padding:.25rem .3rem}
+    html:not([data-tv]) .eg-pad b{font-size:var(--fs-lg)}
+    html:not([data-tv]) .eg-meta{justify-content:flex-start}
+    html:not([data-tv]) .eg-log{text-align:left}
+    html:not([data-tv]) body:not(.eg-in-setup) .bg-toast{left:calc(100vw - max(var(--gutter), env(safe-area-inset-right,0px)) - var(--ls-panel) / 2); max-width:calc(var(--ls-panel) + 1rem)}
+    html:not([data-tv]) #takeBox{left:auto; right:0; width:calc(var(--ls-panel) + max(var(--gutter), env(safe-area-inset-right,0px)) + 3rem); margin:0}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,44rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 7; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .eg-final{margin:.1rem auto .4rem; gap:.25rem}
+    html:not([data-tv]) .eg-final li{padding:.2rem .5rem}
+    html:not([data-tv]) #winBox.eg-many .bg-win__stats{display:none}
+    html:not([data-tv]) #winBox.eg-many .bg-win__title{font-size:var(--fs-2xl)}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .eg-hero{padding-top:5.5rem}
+    html:not([data-tv]) .eg-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+  }
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene eg-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Egyptian War</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="eg-setup" id="setup" aria-label="New game">
+    <div class="eg-col eg-col--a">
+      <section class="bg-hero eg-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Slap · burn · win the pile</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Egyptian War</h1>
+          <p class="bg-hero__pitch" data-stage-text>Everyone plays a card onto the pile. Slap a Double or a Sandwich to win it, and answer a face card or lose the pile. A wrong slap costs you a card.</p>
+        </div>
+      </section>
+      <section class="eg-sec eg-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="eg-vdesc" id="versionDesc" aria-live="polite"></p>
+      </section>
+      <section class="eg-sec eg-sec--names" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card eg-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. The computers get their own names.</p></div>
+      </section>
+      <section class="eg-sec eg-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="eg-legend" id="speedNote" data-stage-text>How quickly the cards come. The computers' reflexes are the same at every speed.</p>
+        <div class="bg-section eg-subhead"><h2 class="bg-eyebrow" id="skillHead" data-stage-text>Computer skill</h2></div>
+        <div class="bg-seg bg-seg--text" id="skillSeg" role="group" aria-labelledby="skillHead"><button type="button" data-k="easy" aria-pressed="false">Easy</button><button type="button" data-k="normal" class="on" aria-pressed="true">Normal</button><button type="button" data-k="hard" aria-pressed="false">Hard</button></div>
+        <p class="eg-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="eg-sec eg-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row eg-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">Rules and house rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="eg-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows eg-rules" id="houseRules" hidden></div>
+        <p class="eg-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> an option on the rule source's own page · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="eg-col eg-col--b">
+      <section class="eg-sec eg-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card eg-card">
+          <div class="eg-field"><span class="bg-row__title" id="humansTitle">Players on this phone</span><span class="bg-row__desc" id="humansDesc">0 = watch the computers play.</span></div>
+          <div class="bg-stepper eg-step" id="humanSeg" role="group" aria-label="Players on this phone"></div>
+          <div class="eg-field"><span class="bg-row__title">Computer players</span><span class="bg-row__desc" id="cpuDesc">2 to 8 players in all.</span></div>
+          <div class="bg-stepper eg-step" id="cpuSeg" role="group" aria-label="Computer players"></div>
+          <div class="eg-seats" id="seatPreview"><span class="eg-seats__tokens" id="seatTokens"></span><span class="eg-seats__txt"><b id="seatHead"></b><span class="eg-deck" id="deckLine"></span><span id="seatNote"></span><span id="lenNote"></span></span></div>
+          <div class="bg-rows eg-autorow">
+            <button class="bg-row" id="autoRow" type="button" role="switch" aria-checked="false">
+              <span class="bg-row__main"><span class="bg-row__title">Auto-play</span><span class="bg-row__desc">Your cards are played for you at the game speed, so you only have to slap. Switch it off any time.</span></span>
+              <span class="bg-toggle" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="eg-sec eg-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block eg-back" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="eg-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary eg-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Egyptian War</span><span class="bg-btn__sub" id="startSub">3 players</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="eg-game" id="game" aria-label="Egyptian War table">
+    <ul class="bg-players eg-stand" id="estand" aria-label="Standings, most cards first"></ul>
+    <div class="eg-tablewrap"><div class="eg-table bg-surface--felt" id="etable" data-stage-solid aria-label="The table">
+      <div class="eg-chal" id="echal" aria-live="polite"></div>
+      <div class="eg-pinfo" id="epinfo"></div>
+      <div class="eg-cards" id="ecards"></div>
+      <div class="eg-hit" id="ehit" role="button" tabindex="-1" aria-label="Slap the pile"><span class="eg-rip" id="erip" aria-hidden="true"></span></div>
+      <div class="eg-flash" id="eflash" aria-hidden="true"></div>
+      <div class="eg-banner" id="ebanner" aria-live="polite"><b id="ebannerT"></b><span id="ebannerS"></span></div>
+    </div></div>
+    <div class="eg-side">
+      <p class="eg-stat" id="estat" data-stage-text aria-live="polite"></p>
+      <div class="eg-acts" id="eacts" data-toast-avoid>
+        <button class="bg-btn bg-btn--lg eg-slap" id="slapBtn" type="button" data-focus-first><span id="slapLabel">Slap</span></button>
+        <div class="eg-pads" id="epads" hidden></div>
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" id="playBtn" type="button"><span class="bg-btn__label" id="playLabel">Play a card</span></button>
+        <button class="bg-row eg-auto" id="autoBtn" type="button" role="switch" aria-checked="false"><span class="bg-row__main"><span class="bg-row__title">Auto</span></span><span class="bg-toggle" aria-hidden="true"></span></button>
+      </div>
+      <div class="eg-meta"><span class="eg-chip" id="eclock"></span><span class="eg-chip" id="epile"></span><span class="eg-chip is-hot" id="erules"></span></div>
+      <ol class="eg-log" id="elog" aria-label="What happened" data-stage-text></ol>
+      <div class="bg-hintbar eg-hints" data-stage-text><span><span class="bg-key">OK</span> <span id="hintOk">Slap</span></span><span><span class="bg-key">Back</span> Menu</span></div>
+    </div>
+  </main>
+
+  <section class="bg-sheet" id="takeBox" aria-labelledby="takeTitle"><div id="takeSheet"></div></section>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="eg-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <a class="bg-btn bg-btn--ghost bg-btn--block eg-winhome" href="../index.html" id="winHome">All games</a>
+    </div>
+  </div>
+
+  <div class="eg-toast" id="toast" aria-hidden="true"></div>
+  <div class="eg-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="cards.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

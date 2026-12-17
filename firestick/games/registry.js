@@ -17,6 +17,8 @@
      colors:["red","blue","green","yellow","orange","purple","teal","pink","black","brown","lime","sky","magenta","cream","mint","coral"],
      palette:{lime:["#b6e04e","Lime",3], sky:["#7cc8ff","Sky",2], magenta:["#ea6fe0","Magenta",8], cream:["#eadcb4","Cream",4], mint:["#86ecc4","Mint",6], coral:["#ff8f80","Coral",1]},   /* war/index.html's seats 11-16 */
      files:{tv:["../war/engine.js","../war/brain.js","../war/cards.js","games/war.js"], phone:["../war/cards.js","games/war-phone.js"]}},
+    {id:"egyptian", title:"Egyptian War", n:"2-8", min:2, max:8, meta:"Slap the pile", thumb:"../ui/art/hero-egyptian.svg", felt:true, colors:["red","blue","green","yellow","orange","purple","teal","pink"], files:{tv:["../egyptian/engine.js","../egyptian/brain.js","../egyptian/cards.js","games/egyptian.js"], phone:["../egyptian/cards.js","games/egyptian-phone.js"]}},
+    {id:"connect4", title:"Connect 4", n:"2", min:2, max:2, meta:"Four in a row", colors:["red","yellow"], files:{tv:["../connect4/engine.js","../connect4/brain.js","games/connect4.js"], phone:["games/connect4-phone.js"]}},
     {id:"mxwar", title:"Motocross War", n:"1-16", min:1, max:16, meta:"A real season, every lap a War flip",
      colors:["red","blue","green","yellow","orange","purple","teal","pink","black","brown","lime","sky","magenta","cream","mint","coral"],
      palette:{lime:["#b6e04e","Lime",3], sky:["#7cc8ff","Sky",2], magenta:["#ea6fe0","Magenta",8], cream:["#eadcb4","Cream",4], mint:["#86ecc4","Mint",6], coral:["#ff8f80","Coral",1]},   /* seats 11-16 as War */
