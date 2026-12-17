@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en" data-game="mancala">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Mancala</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-mancala-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-mancala-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Mancala on the shared Midnight Luxe system (ui/theme.css). Page layout only (mk- prefix); every control is a bg- class; the board is
+     mancala/board.js. Accent: terracotta #c97d5a (LCh 60/41/50) on a deep mahogany #3d1f12, the colour of the clay and wood of a real board.
+     CIEDE2000 to the shipped accents: 13.2 to Uno #ff5e4e, 13.8 to Risk #ea9a4a, 24.6 to Candy Land and the house gold, 25.0 to Motocross War,
+     >= 31.1 to all the rest (BG_audit/games/mancala/page/accent.js). The deep is 3.3 from Risk's deep (a dark brown cannot be farther; recorded).
+     Contrast (accent.js): accent text on the page 8.9:1, on a lit panel 7.1:1, on the felt 7.7:1, ink on the accent 5.9:1, ivory on the paper
+     accent 6.4:1, ivory on the deep 13.1:1, the seed count cream on the cup brown 15.6:1. Seats as the Party game: seat 0 blue, seat 1 yellow
+     (the theme's seat 2 and seat 4). ui/theme.css has no [data-game="mancala"] block, so the page brings it (BGUI.stage.register in game.js). */
+  [data-game="mancala"] { --accent: #c97d5a; --accent-bright: #e6b394; --accent-deep: #3d1f12; --accent-ink: #1c0e06; --accent-text: #dba184; --accent-paper: #7a4a2e;
+    --accent-glow: rgba(201, 125, 90, .3); --felt: #2a1710; --felt-deep: #0f0805; --felt-lite: #4a2a1a; --board: #3d1f12; --board-lite: #5c3320;
+    --mk-wood-hi: #b27c3f; --mk-wood: #8a5a2b; --mk-wood-lo: #5e3a1a; --mk-s0: var(--seat-2); --mk-s1: var(--seat-4); }
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:6.5rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+  /* the two seat colours (the theme's blue and yellow), the same in the chips, the board rings and the Party game */
+  .mk-sw{position:relative; display:inline-block; flex:none; width:1.5rem; height:1.5rem; border-radius:50%; background:radial-gradient(circle at 38% 32%,var(--sw-hi) 0%,var(--sw) 52%,var(--sw-lo) 100%);
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.18)}
+  .mk-sw.is-s0{--sw:var(--seat-2); --sw-hi:var(--seat-2-hi); --sw-lo:var(--seat-2-lo)}
+  .mk-sw.is-s1{--sw:var(--seat-4); --sw-hi:var(--seat-4-hi); --sw-lo:var(--seat-4-lo)}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .mk-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .mk-col{display:contents}
+  .mk-hero{order:1} .mk-sec--version{order:2} .mk-sec--players{order:3} .mk-sec--names{order:4} .mk-sec--speed{order:5}
+  .mk-sec--rules{order:6} .mk-sec--save{order:7} .mk-homelink{order:8} .mk-dock{order:9}
+  .mk-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:54%; border-radius:0; background:transparent}
+  .mk-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-mancala.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .mk-hero .bg-hero__shade{display:none}
+  .mk-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .mk-hero .bg-hero__pitch{max-width:30rem}
+  .mk-sec{min-width:0}
+  .mk-subhead{margin-top:1.25rem}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  #versions .bg-version__meta{text-transform:none; letter-spacing:0; font-weight:var(--fw-ui); color:var(--text-2); font-size:var(--fs-xs); line-height:1.3}
+  .mk-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .mk-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .mk-vdesc + .mk-vdesc{margin-top:.5rem}
+  .mk-card{display:grid; gap:.75rem}
+  .mk-seat{display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; padding:.5rem .75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .mk-seat .mk-sw{width:1.75rem; height:1.75rem}
+  .mk-seat__txt{display:grid; gap:.1rem; flex:1 1 7rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .mk-seat__txt b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); color:var(--text-1)}
+  .mk-seat .bg-seg{flex:0 1 15rem; min-width:0}
+  .mk-seat .bg-seg button{min-width:0; white-space:normal}
+  .mk-note{margin:0; font:var(--fw-ui-strong) var(--fs-sm)/1.4 var(--font-ui); color:var(--accent-text)}
+  .mk-note:empty{display:none}
+  .mk-autorow{margin-top:.25rem}
+  .mk-disclose .mk-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .mk-disclose[aria-expanded="true"] .mk-chev{transform:rotate(90deg)}
+  .mk-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .mk-rules{margin-top:.75rem}
+  .mk-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .mk-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .mk-rules .bg-select{flex:1 1 100%; width:100%; max-width:100%; min-width:0}
+  .mk-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .mk-homelink{margin-top:var(--sp-6)}
+  .mk-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .mk-dock #startBtn{flex:1 1 0; min-width:0}
+  .mk-dock.has-resume #startBtn{padding-inline:.75rem}
+  .mk-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .mk-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem; min-width:0; max-width:100%}
+  .mk-resume .bg-btn__sub, .mk-dock #startBtn .bg-btn__sub{white-space:normal; text-align:center; max-width:100%}
+  .mk-resume.bg-btn--secondary .bg-btn__sub, .mk-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .mk-nw{white-space:nowrap}
+
+  /* ---------- in game: the board fills the screen and never scrolls; whose turn, what the house will do and the Sow button are always on screen ----------
+     Upright phone: the players on top, the board nearly edge to edge, the controls under it (the thumb). The page is one screen tall. */
+  .mk-game{--mk-pad:.5rem; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto auto; grid-template-areas:"stand" "top" "area" "ctl" "info";
+    row-gap:.3rem; width:min(100%,46rem); margin:0 auto; height:calc(100vh - var(--mk-barh,3.75rem)); height:calc(100dvh - var(--mk-barh,3.75rem)); overflow:hidden;
+    padding:.25rem var(--mk-pad) calc(env(safe-area-inset-bottom,0px) + .5rem)}
+  body.mk-in-setup .mk-game{display:none !important}
+  .mk-side{display:contents}
+  .mk-stand{grid-area:stand} .mk-top{grid-area:top} .mk-area{grid-area:area} .mk-ctl{grid-area:ctl} .mk-info{grid-area:info}
+  .mk-stand{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; margin:0; padding:.35rem 0 0; list-style:none}
+  .mk-stand .bg-player{padding:.3rem .5rem .3rem .3rem; border-radius:var(--r-md); gap:.45rem; min-height:2.75rem}
+  .mk-stand .bg-token{width:2rem; height:2rem; font-size:var(--fs-sm)}
+  .mk-stand .bg-player__cpu{left:1.45rem; bottom:.05rem}
+  .mk-stand .bg-player__meta{white-space:normal; line-height:1.2}
+  .mk-stand .bg-player.is-turn::before{top:-.55rem}
+  .mk-top{position:relative; min-width:0; min-height:2.6rem; display:grid; place-items:center; text-align:center}
+  .mk-turn{display:flex; align-items:center; justify-content:center; gap:.5rem; max-width:100%; margin:0; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); white-space:nowrap}
+  .mk-turn #mkTurnT{overflow:hidden; text-overflow:ellipsis}
+  .mk-turn .mk-sw{width:1.25rem; height:1.25rem}
+  .mk-banner{position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; border-radius:var(--r-md); padding:0 .75rem;
+    background:linear-gradient(180deg,#3a1e0c,#180c04); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .6rem 1.6rem rgba(0,0,0,.55);
+    text-align:center; pointer-events:none; opacity:0; visibility:hidden; overflow:hidden}
+  .mk-banner.is-on{opacity:1; visibility:visible}
+  .mk-banner b{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#ffe6a8}
+  .mk-banner span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:#f6e9cf}
+  .mk-banner span:empty{display:none}
+  .mk-banner.is-win{background:linear-gradient(180deg,#543a0a,#1e1404)}
+  .mk-banner.is-calm{background:linear-gradient(180deg,#241810,#0e0a08); box-shadow:inset 0 0 0 1px var(--line-2), 0 .5rem 1.2rem rgba(0,0,0,.45)}
+  .mk-banner.is-calm b{color:var(--gold-100)}
+  .mk-area{position:relative; min-height:0; min-width:0}
+
+  /* ---------- the board: everything is sized from --cs (one cell, set by board.js fit()) and --P (houses a side); the positions are in units of --cs ---------- */
+  .mk-frame{position:absolute; inset:0; margin:auto; user-select:none; -webkit-user-select:none; width:calc(var(--cs,40px) * (var(--P,6) + 3.6)); height:calc(var(--cs,40px) * 3.1);
+    border-radius:calc(var(--cs,40px) * .46); background:linear-gradient(180deg,var(--mk-wood-hi) 0%,var(--mk-wood) 40%,var(--mk-wood-lo) 100%);
+    box-shadow:inset 0 calc(var(--cs,40px) * .035) 0 rgba(255,225,170,.5), inset 0 calc(var(--cs,40px) * -.07) calc(var(--cs,40px) * .14) rgba(40,18,4,.65), 0 calc(var(--cs,40px) * .16) calc(var(--cs,40px) * .45) rgba(0,0,0,.6)}
+  .mk-frame::before{content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background:repeating-linear-gradient(92deg,rgba(60,30,8,0) 0,rgba(60,30,8,0) 9px,rgba(60,30,8,.12) 10px,rgba(60,30,8,0) 12px,rgba(255,220,160,.05) 17px,rgba(255,220,160,0) 20px)}
+  .mk-frame[data-lay="tall"]{width:calc(var(--cs,40px) * var(--pw,6.3)); height:calc(var(--cs,40px) * 4.4); border-radius:calc(var(--cs,40px) * .3)}
+  .mk-frame[data-lay="tall"].is-tight{border-radius:calc(var(--cs,40px) * .18)}
+  .mk-cup, .mk-store{--ring:var(--mk-s0); position:absolute; left:calc(var(--wx) * var(--cs)); top:calc(var(--wy) * var(--cs)); box-sizing:border-box; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+    background:radial-gradient(circle at 50% 38%,#2a1608 0%,#3b2110 58%,#5a3517 100%);
+    box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .03) rgba(255,215,150,.3), 0 calc(var(--cs) * .02) 0 calc(var(--cs) * .03) rgba(255,230,180,.15)}
+  .mk-cup[data-sd="1"], .mk-store[data-sd="1"]{--ring:var(--mk-s1)}
+  .mk-cup{width:calc(var(--cs) * .9); height:calc(var(--cs) * .9); border-radius:50%; cursor:default}
+  .mk-cup::after{content:""; position:absolute; inset:calc(var(--cs) * -.2) calc(var(--cs) * -.05)}   /* the tap area is a full cell, taller than the cup */
+  .mk-store{width:calc(var(--cs) * 1.3); height:calc(var(--cs) * 2.3); border-radius:calc(var(--cs) * .62)}
+  .mk-cup svg, .mk-store svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none}
+  .mk-cup.is-can{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .05) var(--ring), 0 0 calc(var(--cs) * .22) var(--ring); cursor:pointer}
+  .mk-frame[data-turn="0"] .mk-store[data-sd="0"], .mk-frame[data-turn="1"] .mk-store[data-sd="1"]{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .045) var(--ring)}
+  .mk-cup.is-from{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .05) rgba(255,246,196,.65)}
+  .mk-cup.is-to, .mk-store.is-to{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .06) #fff6c4, 0 0 calc(var(--cs) * .3) rgba(255,236,150,.7)}
+  .mk-cup.is-sel, .mk-cup.is-hover{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .07) #fff6c4, 0 0 calc(var(--cs) * .4) rgba(255,236,150,.85); transform:translateY(calc(var(--cs) * -.03))}
+  .mk-cup.is-land, .mk-store.is-land{outline:calc(var(--cs) * .05) dashed #fff6c4; outline-offset:calc(var(--cs) * .04)}
+  .mk-cup.is-cap, .mk-store.is-cap{box-shadow:inset 0 0 calc(var(--cs) * .3) rgba(255,90,60,.7), 0 0 0 calc(var(--cs) * .07) #ff9f7a, 0 0 calc(var(--cs) * .4) rgba(255,120,80,.8)}
+  .mk-cup.is-bad, .mk-store.is-bad{box-shadow:inset 0 0 calc(var(--cs) * .3) rgba(120,120,255,.6), 0 0 0 calc(var(--cs) * .06) #b9b9ff}
+  .mk-store.is-win{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .08) #fff6c4, 0 0 calc(var(--cs) * .5) rgba(255,230,120,.9)}
+  .mk-n{position:absolute; right:calc(var(--cs) * -.05); bottom:calc(var(--cs) * -.05); min-width:calc(var(--cs) * .36); padding:0 calc(var(--cs) * .08); height:calc(var(--cs) * .36); display:grid; place-items:center; box-sizing:border-box;
+    border-radius:calc(var(--cs) * .18); background:rgba(24,12,4,.88); box-shadow:inset 0 0 0 calc(var(--cs) * .025) rgba(255,230,180,.55); font:700 max(1rem,calc(var(--cs) * .24))/1 var(--font-ui); color:#fff3d2; font-variant-numeric:tabular-nums; pointer-events:none}
+  .mk-store .mk-n{right:auto; left:50%; bottom:calc(var(--cs) * .12); transform:translateX(-50%); min-width:calc(var(--cs) * .78); height:calc(var(--cs) * .5); border-radius:calc(var(--cs) * .25); font-size:max(1.1rem,calc(var(--cs) * .34))}
+  .mk-plate{position:absolute; z-index:2; left:calc(var(--cs) * .06); right:calc(var(--cs) * .06); top:calc(var(--cs) * .1); height:calc(var(--cs) * .38); display:flex; align-items:center; justify-content:center; gap:.3rem; border-radius:calc(var(--cs) * .19);
+    background:rgba(24,12,4,.86); box-shadow:inset 0 0 0 calc(var(--cs) * .03) var(--ring); overflow:hidden; white-space:nowrap; font:var(--fw-ui-strong) max(.875rem,calc(var(--cs) * .17))/1 var(--font-ui); color:#fff3d2; pointer-events:none}
+  .mk-frame.is-narrow .mk-plate span{display:none}
+  .mk-frame.is-narrow .mk-plate i{width:calc(var(--cs) * .2); height:calc(var(--cs) * .2)}
+  .mk-plate i{flex:none; width:calc(var(--cs) * .13); height:calc(var(--cs) * .13); border-radius:50%; background:var(--ring)}
+  .mk-plate span{min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .mk-hn{position:absolute; left:calc(var(--cs) * -.06); top:calc(var(--cs) * -.06); z-index:2; display:none; place-items:center; min-width:calc(var(--cs) * .3); padding:.05em .2em; border-radius:999px; background:rgba(24,12,4,.9);
+    box-shadow:inset 0 0 0 1px rgba(255,230,180,.45); font:700 max(.9rem,calc(var(--cs) * .2))/1.1 var(--font-ui); color:#fff3d2; pointer-events:none}
+  .mk-frame[data-turn="0"] .mk-cup[data-sd="0"] .mk-hn, .mk-frame[data-turn="1"] .mk-cup[data-sd="1"] .mk-hn{display:grid}
+  .mk-hand{position:absolute; left:0; top:0; z-index:12; width:calc(var(--cs) * .62); height:calc(var(--cs) * .62); border-radius:50%; display:grid; place-items:center; pointer-events:none; will-change:transform;
+    background:radial-gradient(circle at 35% 30%,#fff3c4,#f0b84a 55%,#b6741a); box-shadow:0 calc(var(--cs) * .06) calc(var(--cs) * .16) rgba(0,0,0,.55), inset 0 0 0 calc(var(--cs) * .03) rgba(255,255,255,.5);
+    font:700 max(1rem,calc(var(--cs) * .27))/1 var(--font-ui); color:#2a1604; font-variant-numeric:tabular-nums}
+  .mk-dir{display:none}
+  /* the phone board: the stores are bars above and under the two rows (the rows are as wide as the screen allows, so the houses are as big as possible) */
+  .mk-frame[data-lay="tall"] .mk-cup{left:calc((var(--c) + var(--g,.2)) * var(--cs)); top:calc(var(--ty) * var(--cs))}
+  .mk-frame[data-lay="tall"] .mk-cup::after{inset:calc(var(--cs) * -.07) calc(var(--cs) * -.05)}
+  .mk-frame[data-lay="tall"] .mk-cup svg{opacity:.85}
+  .mk-frame[data-lay="tall"] .mk-cup .mk-n{right:auto; bottom:auto; left:50%; top:50%; transform:translate(-50%,-50%); min-width:0; height:auto; padding:0; background:none; box-shadow:none;
+    font-size:max(1rem,calc(var(--cs) * .36)); color:#fff; text-shadow:0 1px 3px #000, 0 0 5px #000, 0 0 2px #000}
+  .mk-frame[data-lay="tall"] .mk-cup[data-n="0"] .mk-n{color:#cdb48f; text-shadow:none; font-weight:400}
+  .mk-frame[data-lay="tall"] .mk-hn{left:calc(var(--cs) * -.03); top:calc(var(--cs) * -.03)}
+  .mk-frame[data-lay="tall"] .mk-store{display:flex; align-items:center; gap:calc(var(--cs) * .12); width:calc(var(--cs) * var(--pw) * .58); height:calc(var(--cs) * .95); padding:0 calc(var(--cs) * .3) 0 calc(var(--cs) * .12); border-radius:calc(var(--cs) * .475);
+    left:calc(var(--cs) * .15); top:calc(var(--cs) * .12)}
+  .mk-frame[data-lay="tall"] .mk-store[data-side="own"]{left:calc(var(--cs) * (var(--pw) * .42 - .15)); top:calc(var(--cs) * 3.33)}
+  .mk-frame[data-lay="tall"] .mk-store .mk-plate{position:static; flex:0 1 46%; min-width:0; height:calc(var(--cs) * .5); padding:0 calc(var(--cs) * .12); border-radius:calc(var(--cs) * .25)}
+  .mk-frame[data-lay="tall"] .mk-store svg{position:static; flex:1 1 0; min-width:0; height:100%; width:auto}
+  .mk-frame[data-lay="tall"] .mk-store .mk-n{position:static; transform:none; flex:none; min-width:calc(var(--cs) * .6); height:calc(var(--cs) * .6); font-size:max(1.1rem,calc(var(--cs) * .38)); border-radius:calc(var(--cs) * .3)}
+  .mk-frame[data-lay="tall"] .mk-dir{position:absolute; display:flex; align-items:center; height:calc(var(--cs) * .95); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:var(--fw-ui) .75rem/1.2 var(--font-ui); color:#f6e9cf; opacity:.9; pointer-events:none}
+  .mk-frame[data-lay="tall"] .mk-dir--opp{top:calc(var(--cs) * .12); left:calc(var(--cs) * (var(--pw) * .58 + .3)); right:calc(var(--cs) * .15)}
+  .mk-frame[data-lay="tall"] .mk-dir--own{top:calc(var(--cs) * 3.33); left:calc(var(--cs) * .15); width:calc(var(--cs) * (var(--pw) * .42 - .45)); justify-content:flex-end}
+  html[data-tv] .mk-frame[data-lay="tall"] .mk-dir{font-size:.875rem}
+
+  /* ---------- the controls ---------- */
+  .mk-ctl{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; min-width:0}
+  .mk-stat{margin:0; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1); min-height:2.6em; overflow-wrap:anywhere; display:flex; align-items:center; justify-content:center}
+  .mk-stat > span{display:block}
+  .mk-say{display:flex; align-items:center; justify-content:center; gap:.4rem; margin:0; min-height:1.3em; font:italic 400 var(--fs-md)/1.25 var(--font-display); color:var(--text-2); text-align:center; overflow-wrap:anywhere}
+  .mk-say:empty{display:none}
+  .mk-pick{display:flex; align-items:stretch; gap:.5rem; padding:var(--focus-room); margin:calc(-1 * var(--focus-room)); min-width:0}
+  .mk-arrow{flex:none; width:3.5rem; min-height:3.5rem; padding:0}
+  .mk-go{flex:1 1 0; min-width:0; min-height:3.5rem}
+  .mk-gocol{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1rem; min-width:0; max-width:100%}
+  .mk-go .bg-btn__label, .mk-go .bg-btn__sub{white-space:normal; text-align:center; max-width:100%}
+  .mk-go[aria-disabled="true"], .mk-arrow[aria-disabled="true"]{opacity:.5}
+  #mkGoS:empty{display:none}
+  #mkLeft .bg-ico{transform:scaleX(-1)}
+  .mk-swap{width:100%; min-height:3rem; padding:.45rem .75rem}
+  .mk-swap .bg-btn__sub{white-space:normal}
+  .mk-swap.is-armed{box-shadow:inset 0 0 0 3px var(--accent-bright)}
+  .mk-dots::after{content:"..."; display:inline-block; width:1.1em; text-align:left; animation:mkdots 1.2s steps(1) infinite}
+  @keyframes mkdots{0%{content:"."} 34%{content:".."} 67%{content:"..."}}
+  html[data-motion="reduce"] .mk-dots::after, html[data-effects="reduced"] .mk-dots::after{animation:none}
+  .mk-info{display:grid; gap:.3rem; min-width:0}
+  .mk-meta{display:flex; flex-wrap:wrap; justify-content:center; gap:.3rem .5rem}
+  .mk-chip{display:inline-flex; align-items:center; padding:.2rem .65rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1); white-space:nowrap; font-variant-numeric:tabular-nums}
+  .mk-chip--v{color:var(--gold-100)}
+  .mk-chip:empty{display:none}
+  .mk-log{margin:0; padding:0; list-style:none; display:grid; gap:.1rem; text-align:center; font:var(--fw-body) var(--fs-xs)/1.35 var(--font-ui); color:var(--text-2)}
+  .mk-log li:last-child{color:var(--text-1)}
+  .mk-log li:nth-last-child(n+3){display:none}
+  html:not([data-tv]) .mk-hints{display:none}
+  @media (prefers-reduced-motion: reduce){ .mk-disclose .mk-chev{animation:none; transition:none} .mk-dots::after{animation:none} }
+
+  /* ---------- Victory, sheets ---------- */
+  .mk-final{display:grid; gap:.35rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,22rem); text-align:left}
+  .mk-final li{display:flex; align-items:center; gap:.55rem; padding:.35rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .mk-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .mk-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-micro); flex:none}
+  .mk-final .mk-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mk-final .mk-fc{flex:none; font-variant-numeric:tabular-nums; color:var(--text-2)}
+  .mk-final .mk-fr{flex:none; min-width:1.2rem; font-weight:800; color:var(--accent-text)}
+  html[data-tv] .mk-final{width:min(100%,24rem)}
+  .mk-winhome{margin-top:.75rem}
+  .bg-fp__face .mk-coin{display:grid; place-items:center; width:100%; height:100%; font:400 var(--fs-xl)/1 var(--font-display); color:#1d1a2a}
+  /* fallbacks when ui/ui.js is missing */
+  .mk-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .mk-toast.show{opacity:1}
+  .mk-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .mk-svtoast.show{opacity:1}
+  html.mk-luxe .mk-toast, html.mk-luxe .mk-svtoast{display:none}
+  html:not(.mk-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+  html[data-effects="reduced"] .mk-frame *, html[data-motion="reduce"] .mk-frame *{animation:none !important}
+
+  /* ---------- phone upright: the board runs nearly edge to edge (8px gutters); eight houses a side bleed to the screen edges ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .mk-game{--mk-pad:.5rem; width:100%}
+    html:not([data-tv]) .mk-stand .bg-player__meta{font-size:var(--fs-micro)}
+    html:not([data-tv]) .mk-info .mk-meta{display:none}
+    html:not([data-tv]) .mk-log li:nth-last-child(n+2){display:none}
+    html:not([data-tv]) .mk-game[data-p="8"] .mk-area{margin-left:calc(-1 * var(--mk-pad)); margin-right:calc(-1 * var(--mk-pad))}
+    html:not([data-tv]) .mk-game[data-p="8"] .mk-frame[data-lay="tall"]{border-radius:calc(var(--cs,40px) * .18)}
+  }
+  @media (orientation: portrait) and (max-width: 36em) and (min-height: 50em){
+    html:not([data-tv]) .mk-info .mk-meta{display:flex}
+  }
+
+  /* ---------- phone sideways: the board on the left at the full height, the panel on the right in its own scroll; the page never scrolls ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-h:100vh; --ls-pad:.5rem; --ls-panel:clamp(15rem,40vw,23rem)}
+    @supports (height:100dvh){ html:not([data-tv]){--ls-h:100dvh} }
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .mk-game{grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:minmax(0,1fr); grid-template-areas:"area side"; column-gap:.75rem; row-gap:.15rem; width:auto;
+      height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .mk-side{display:flex; flex-direction:column; grid-area:side; gap:.4rem; min-height:0; overflow:hidden auto; overscroll-behavior:contain; padding:.3rem .25rem .25rem}
+    html:not([data-tv]) .mk-stand{grid-template-columns:minmax(0,1fr); padding-top:.45rem}
+    html:not([data-tv]) .mk-stat{justify-content:flex-start; text-align:left; min-height:0}
+    html:not([data-tv]) .mk-say{justify-content:flex-start; text-align:left}
+    html:not([data-tv]) .mk-info .mk-meta{display:flex; justify-content:flex-start}
+    html:not([data-tv]) .mk-log{text-align:left}
+    html:not([data-tv]) .mk-log li:nth-last-child(n+2){display:none}
+    html:not([data-tv]) .mk-top{grid-area:area; align-self:start; min-height:0; height:2.6rem; z-index:6; pointer-events:none}
+    html:not([data-tv]) .mk-turn{display:none}
+    html:not([data-tv]) .mk-banner b{font-size:var(--fs-lg)}
+    html:not([data-tv]) .mk-frame{margin-left:0}
+    html:not([data-tv]) body:not(.mk-in-setup) .bg-toast{left:calc(100vw - max(var(--gutter), env(safe-area-inset-right,0px)) - var(--ls-panel) / 2); max-width:calc(var(--ls-panel) + 1rem)}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,44rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 7; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .mk-final{margin:.1rem auto .4rem; gap:.25rem}
+    html:not([data-tv]) .mk-final li{padding:.2rem .5rem}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .mk-hero{padding-top:5.5rem}
+    html:not([data-tv]) .mk-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+  }
+
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p): the board on the left, the players and the controls in a column on the right ---------- */
+  html[data-tv] .mk-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .mk-col{display:block; min-width:0}
+  html[data-tv] .mk-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .mk-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0;
+    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    mask-composite:intersect}
+  html[data-tv] .mk-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .mk-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .mk-col--b{display:flex; flex-direction:column}
+  html[data-tv] .mk-sec--players{order:1} html[data-tv] .mk-dock{order:2} html[data-tv] .mk-sec--save{order:3} html[data-tv] .mk-homelink{order:4}
+  html[data-tv] .mk-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg, html[data-tv] #skillSeg, html[data-tv] .mk-seat .bg-seg{gap:1.5rem}
+  html[data-tv] .mk-seat .bg-seg{flex-basis:19rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] #tapRow{display:none}
+  html[data-tv] .mk-game{--mk-pad:var(--gutter); grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"top side" "area side"; column-gap:2rem; row-gap:.4rem; width:auto;
+    height:calc(100vh - var(--mk-barh,4.75rem)); padding:.5rem var(--gutter) 2.25rem}
+  html[data-tv] .mk-side{display:flex; flex-direction:column; grid-area:side; gap:.9rem; min-height:0; overflow:hidden; padding-top:.5rem}
+  html[data-tv] .mk-stand{grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.4rem 0 0}
+  html[data-tv] .mk-stand .bg-player{padding:.85rem .9rem .55rem .5rem}
+  html[data-tv] .mk-stand .bg-token{width:2.25rem; height:2.25rem}
+  html[data-tv] .mk-stand .bg-player__cpu{left:2rem}
+  html[data-tv] .mk-top{min-height:4.1rem}
+  html[data-tv] .mk-turn{font-size:var(--fs-2xl)}
+  html[data-tv] .mk-banner b{font-size:var(--fs-xl)}
+  html[data-tv] .mk-banner span{font-size:var(--fs-sm)}
+  html[data-tv] .mk-stat{justify-content:flex-start; text-align:left; font-size:var(--fs-md); min-height:3.6em}
+  html[data-tv] .mk-say{justify-content:flex-start; text-align:left}
+  html[data-tv] .mk-arrow{display:none}
+  html[data-tv] .mk-go{min-height:4.25rem}
+  html[data-tv] .mk-info{flex:1; min-height:0; align-content:end}
+  html[data-tv] .mk-meta{justify-content:flex-start}
+  html[data-tv] .mk-log{text-align:left}
+  html[data-tv] .mk-log li:nth-last-child(n+3){display:block}
+  html[data-tv] .mk-log li:nth-last-child(n+4){display:none}
+  html[data-tv] .mk-hints{justify-content:flex-start; margin:0}
+  html[data-tv] body:not(.mk-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene mk-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Mancala</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="mk-setup" id="setup" aria-label="New game">
+    <div class="mk-col mk-col--a">
+      <section class="bg-hero mk-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Sow · capture · go again</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Mancala</h1>
+          <p class="bg-hero__pitch" data-stage-text>Pick up a house, sow its seeds one by one around the board, and take your opponent's seeds. Two games on one wooden board: Kalah, the one from the shops, and Oware, the one from West Africa.</p>
+        </div>
+      </section>
+      <section class="mk-sec mk-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="mk-vdesc" id="versionDesc" aria-live="polite"></p>
+        <p class="mk-vdesc" id="versionHow"></p>
+      </section>
+      <section class="mk-sec mk-sec--names" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card mk-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. The computer gets its own name.</p></div>
+      </section>
+      <section class="mk-sec mk-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="mk-legend" id="speedNote" data-stage-text>How quickly the seeds are sown and the computer answers.</p>
+        <div class="bg-section mk-subhead"><h2 class="bg-eyebrow" id="skillHead" data-stage-text>Computer skill</h2></div>
+        <div class="bg-seg bg-seg--text" id="skillSeg" role="group" aria-labelledby="skillHead"><button type="button" data-k="easy" aria-pressed="false">Easy</button><button type="button" data-k="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-k="hard" aria-pressed="false">Hard</button><button type="button" data-k="expert" aria-pressed="false">Expert</button></div>
+        <p class="mk-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="mk-sec mk-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row mk-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">Rules and house rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="mk-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows mk-rules" id="houseRules" hidden></div>
+        <p class="mk-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> a rule of the game's published sheets · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="mk-col mk-col--b">
+      <section class="mk-sec mk-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card mk-card">
+          <div class="mk-seat" id="seat0"><span class="mk-sw is-s0" aria-hidden="true"></span><span class="mk-seat__txt"><b>Blue</b><span id="seatSub0">Player 1</span></span>
+            <div class="bg-seg bg-seg--text" id="who0" role="group" aria-label="Who plays Blue"><button type="button" data-w="p" aria-pressed="true" class="on">You</button><button type="button" data-w="c" aria-pressed="false">Computer</button></div></div>
+          <div class="mk-seat" id="seat1"><span class="mk-sw is-s1" aria-hidden="true"></span><span class="mk-seat__txt"><b>Yellow</b><span id="seatSub1">Player 2</span></span>
+            <div class="bg-seg bg-seg--text" id="who1" role="group" aria-label="Who plays Yellow"><button type="button" data-w="p" aria-pressed="false">Friend</button><button type="button" data-w="c" aria-pressed="true" class="on">Computer</button></div></div>
+          <p class="mk-note" id="seatNote"></p>
+          <div class="mk-seat mk-young" id="youngRow" hidden><span class="mk-seat__txt"><b>Who is the youngest?</b><span>The youngest player starts (a rule of the Regal sheet).</span></span>
+            <div class="bg-seg bg-seg--text" id="youngSeg" role="group" aria-label="Who is the youngest"></div></div>
+          <div class="bg-rows mk-autorow" id="tapRow">
+            <button class="bg-row" id="tapBtn" type="button" role="switch" aria-checked="false">
+              <span class="bg-row__main"><span class="bg-row__title">Tap once to sow</span><span class="bg-row__desc">Off: a tap on a house picks it and shows where its last seed lands; a second tap on the same house (or the Sow button) sows. On: one tap sows at once.</span></span>
+              <span class="bg-toggle" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="mk-sec mk-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block mk-homelink" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="mk-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary mk-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Mancala</span><span class="bg-btn__sub" id="startSub">Kalah</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="mk-game" id="game" aria-label="Mancala board">
+    <div class="mk-side">
+      <ul class="bg-players mk-stand" id="mkStand" aria-label="Players"></ul>
+      <div class="mk-ctl" id="mkCtl" data-toast-avoid>
+        <p class="mk-stat" id="mkStat" data-stage-text role="status" aria-live="polite"></p>
+        <p class="mk-say" id="mkSay" data-stage-text></p>
+        <div class="mk-pick" id="mkPick">
+          <button class="bg-btn bg-btn--secondary mk-arrow" id="mkLeft" type="button" aria-label="Previous house" data-icon="chevron"></button>
+          <button class="bg-btn bg-btn--primary bg-btn--lg mk-go" id="mkGo" type="button" data-focus-first><span class="mk-gocol"><span class="bg-btn__label" id="mkGoL">Sow</span><span class="bg-btn__sub" id="mkGoS"></span></span></button>
+          <button class="bg-btn bg-btn--secondary mk-arrow" id="mkRight" type="button" aria-label="Next house" data-icon="chevron"></button>
+        </div>
+        <button class="bg-btn bg-btn--secondary mk-swap" id="mkSwap" type="button" hidden><span class="bg-btn__label" id="mkSwapL">Swap sides</span><span class="bg-btn__sub" id="mkSwapS">The pie rule: instead of sowing</span></button>
+      </div>
+      <div class="mk-info">
+        <div class="mk-meta"><span class="mk-chip mk-chip--v" id="mkVer"></span><span class="mk-chip" id="mkRule"></span><span class="mk-chip" id="mkMove"></span></div>
+        <ol class="mk-log" id="mkLog" aria-label="What happened" data-stage-text></ol>
+        <div class="bg-hintbar mk-hints" data-stage-text><span><span class="bg-key">&#9664; &#9654;</span> House</span><span><span class="bg-key">1-6</span> Pick</span><span><span class="bg-key">OK</span> <span id="hintOk">Sow</span></span><span><span class="bg-key">Back</span> Menu</span></div>
+      </div>
+    </div>
+    <div class="mk-top" id="mkTop">
+      <p class="mk-turn" id="mkTurn" data-stage-text role="status"><span class="mk-sw is-s0" id="mkSw" aria-hidden="true"></span><span id="mkTurnT"></span></p>
+      <div class="mk-banner" id="mkBanner" aria-live="polite"><b id="mkBannerT"></b><span id="mkBannerS"></span></div>
+    </div>
+    <div class="mk-area" id="mkArea">
+      <div class="mk-frame" id="mkFrame" data-stage-solid data-toast-avoid role="group" aria-label="The Mancala board"></div>
+    </div>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="mk-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <a class="bg-btn bg-btn--ghost bg-btn--block mk-winhome" href="../index.html" id="winHome">All games</a>
+    </div>
+  </div>
+
+  <div class="mk-toast" id="toast" aria-hidden="true"></div>
+  <div class="mk-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
