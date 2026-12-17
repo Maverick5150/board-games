@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en" data-game="yahtzee">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Yahtzee</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-yahtzee-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-yahtzee-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Yahtzee (and Yatzy) on the shared Midnight Luxe system (ui/theme.css). Page layout only (yz- prefix); every control is a bg- class; the dice and the scorecard are yahtzee/board.js.
+     Accent: cerulean on a teal felt (the Party game's pick). ui/theme.css has no [data-game="yahtzee"] block, so the page brings it (BGUI.stage.register in game.js).
+     Contrast numbers: BG_audit/games/yahtzee/page/accent.js. Seats: the Party game's eight colours (blue, orange, pink, yellow, purple, bronze, green, red) = the theme's seats 2, 7, 8, 4, 5, 10, 3, 1. */
+  [data-game="yahtzee"]{--accent:#1ea0c4; --accent-bright:#61c8e3; --accent-deep:#06222e; --accent-ink:#04141b; --accent-text:#4cb8da; --accent-paper:#1f5d78;
+    --accent-glow:rgba(30, 160, 196, .3); --felt:#0c3b4a; --felt-deep:#06222e; --felt-lite:#1a6179; --yz-gold:#ffe28a; --yz-ivory:#f4ecd4}
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:6.5rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+  /* the die face (the setup page never shows one; the table, the roll-off and the card do): ivory with dark pips, a die not yet rolled is a faint dashed outline */
+  .yz-d{display:block; width:100%; height:100%}
+  .yz-df{fill:#f6efd9; stroke:#b9ad86; stroke-width:2.2}
+  .yz-df.is-blank{fill:rgba(246,239,217,.1); stroke:rgba(246,239,217,.35); stroke-dasharray:7 6}
+  .yz-dp circle{fill:#0b2733}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .yz-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .yz-col{display:contents}
+  .yz-hero{order:1} .yz-sec--version{order:2} .yz-sec--players{order:3} .yz-sec--names{order:4} .yz-sec--speed{order:5} .yz-sec--how{order:6}
+  .yz-sec--rules{order:7} .yz-sec--save{order:8} .yz-homelink{order:9} .yz-dock{order:10}
+  .yz-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:54%; border-radius:0; background:transparent}
+  .yz-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-yahtzee.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .yz-hero .bg-hero__shade{display:none}
+  .yz-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .yz-hero .bg-hero__pitch{max-width:30rem}
+  .yz-sec{min-width:0}
+  .yz-subhead{margin-top:1.25rem}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  #versions .bg-version__meta{text-transform:none; letter-spacing:0; font-weight:var(--fw-ui); color:var(--text-2); font-size:var(--fs-xs); line-height:1.3}
+  .yz-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .yz-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .yz-vdesc + .yz-vdesc{margin-top:.5rem}
+  .yz-pcard{display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem}
+  .yz-field{display:grid; gap:.15rem}
+  .yz-field .bg-row__desc{margin-top:0}
+  .yz-step{gap:.75rem}
+  .yz-step .bg-stepper__val{min-width:3.25rem}
+  .yz-seatlist{display:grid; gap:.5rem; margin:0; padding:0; list-style:none}
+  .yz-srow{display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.4rem .625rem; padding:.5rem .625rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .yz-srow .bg-token{width:2rem; height:2rem; font-size:var(--fs-micro)}
+  .yz-slab{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .yz-slab small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); overflow:hidden; text-overflow:ellipsis}
+  .yz-srow .bg-seg{grid-column:1 / -1}
+  .yz-srow .bg-seg button{min-height:var(--tap)}
+  .yz-skill{grid-column:1 / -1; display:flex; align-items:center; gap:.625rem; min-width:0}
+  .yz-skill > span{flex:none; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
+  .yz-skill .bg-select{flex:1 1 auto; min-width:0; min-height:var(--tap)}
+  .yz-skill[hidden]{display:none}
+  .yz-seats{display:flex; flex-wrap:wrap; align-items:center; gap:.625rem .875rem; padding:.625rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .yz-seats__tokens{display:flex; flex:none; flex-wrap:wrap; max-width:100%; row-gap:.25rem; padding-left:.4rem}
+  .yz-seats__tokens .bg-token{width:2rem; height:2rem; margin-left:-.4rem; font-size:var(--fs-micro)}
+  .yz-seats__txt{display:grid; gap:.1rem; flex:1 1 10rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .yz-seats__txt b{font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .yz-sel{display:flex; align-items:center; gap:.75rem; flex-wrap:wrap}
+  .yz-sel .bg-select{flex:1 1 12rem; min-width:0; min-height:var(--tap)}
+  .yz-tagline{display:inline-flex; gap:.4rem; align-items:center}
+  .yz-disclose .yz-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .yz-disclose[aria-expanded="true"] .yz-chev{transform:rotate(90deg)}
+  .yz-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .yz-rules{margin-top:.75rem}
+  .yz-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .yz-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .yz-rules .bg-select{flex:1 1 100%; width:100%; max-width:100%; min-width:0}
+  .yz-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  .yz-how-list{margin:0; padding:.75rem .875rem .75rem 1.75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .yz-how-list li{margin:.15rem 0}
+  .yz-how-list b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .yz-homelink{margin-top:var(--sp-6)}
+  .yz-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .yz-dock #startBtn{flex:1 1 0; min-width:0}
+  .yz-dock.has-resume #startBtn{padding-inline:.75rem}
+  .yz-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .yz-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem; min-width:0; max-width:100%}
+  .yz-resume .bg-btn__sub, .yz-dock #startBtn .bg-btn__sub{white-space:normal; text-align:center; max-width:100%}
+  .yz-resume.bg-btn--secondary .bg-btn__sub, .yz-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .yz-nw{white-space:nowrap}
+
+  /* ---------- in game: one screen tall, the page never scrolls. Left: whose turn, the message, the dice, the buttons. Right: the scorecard (it scrolls inside its own box on a phone). ---------- */
+  .yz-game{--yz-pad:.5rem; --yz-rowh:2.75rem; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); grid-template-areas:"left" "right"; row-gap:.35rem;
+    width:min(100%,46rem); margin:0 auto; height:calc(100vh - var(--yz-bar,3.75rem)); height:calc(100dvh - var(--yz-bar,3.75rem)); overflow:hidden;
+    padding:.25rem var(--yz-pad) calc(env(safe-area-inset-bottom,0px) + .4rem)}
+  body.yz-in-setup .yz-game{display:none !important}
+  .yz-left{grid-area:left; display:flex; flex-direction:column; gap:.35rem; min-width:0; min-height:0}
+  .yz-right{grid-area:right; display:flex; flex-direction:column; gap:.35rem; min-width:0; min-height:0}
+  .yz-top{display:flex; align-items:center; gap:.6rem; min-width:0; min-height:2.75rem}
+  .yz-top .bg-token{flex:none; width:2.25rem; height:2.25rem; font-size:var(--fs-sm)}
+  .yz-turn{flex:1 1 auto; min-width:0; display:grid; gap:.05rem}
+  .yz-turn b{display:block; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .yz-turn span{display:block; font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .yz-chips{display:none; flex-wrap:wrap; gap:.3rem; justify-content:flex-end}
+  .yz-chip{display:inline-flex; align-items:center; padding:.15rem .65rem; border-radius:var(--r-pill); background:rgba(4,20,27,.88); box-shadow:inset 0 0 0 1.5px rgba(97,200,227,.45);
+    font:var(--fw-ui-strong) var(--fs-micro)/1.35 var(--font-ui); color:#e8f6fb; white-space:nowrap}
+  .yz-chip--v{background:var(--accent-paper); box-shadow:inset 0 0 0 1.5px var(--accent-bright)}
+  .yz-msg{margin:0; min-height:1.35em; max-height:2.7em; overflow:hidden; font:var(--fw-ui-strong) var(--fs-sm)/1.35 var(--font-ui); color:var(--text-1); overflow-wrap:anywhere}
+  .yz-msg.is-win{color:var(--yz-gold)}
+  .yz-msg.is-bad{color:#ffb3a6}
+  .yz-msg:empty{min-height:0}
+  /* the tray: five dice on the felt. A held die is RAISED, RINGED in gold and LABELLED "HELD" (never colour alone). */
+  .yz-tray{position:relative; display:grid; gap:.3rem; padding:.55rem .6rem .5rem; border-radius:var(--r-lg);
+    background:radial-gradient(120% 120% at 50% 30%,var(--felt-lite) 0%,var(--felt) 58%,var(--felt-deep) 100%); box-shadow:inset 0 0 0 2px rgba(97,200,227,.4),0 .5rem 1.2rem rgba(0,0,0,.42)}
+  .yz-dice{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.4rem; padding-top:.7rem; align-items:end; width:min(100%,28rem); margin:0 auto}
+  .yz-slot{position:relative; display:grid; justify-items:center; gap:.05rem; min-width:0}
+  .yz-die{position:relative; display:block; width:100%; aspect-ratio:1; min-width:0; padding:0; margin:0; border:0; border-radius:24%; background:none; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent}
+  .yz-die:disabled{opacity:1; cursor:default}
+  .yz-face{display:block; width:100%; height:100%; transition:transform .18s ease-out; will-change:transform}
+  .yz-face .yz-d{filter:drop-shadow(0 .22rem .18rem rgba(0,0,0,.5))}
+  .yz-slot.is-held .yz-face{transform:translateY(-.5rem)}
+  .yz-slot.is-held .yz-die::after{content:""; position:absolute; inset:-.2rem; border-radius:28%; box-shadow:0 0 0 .18rem var(--yz-gold),0 0 .8rem .1rem rgba(255,226,138,.55); transform:translateY(-.5rem); pointer-events:none}
+  .yz-hold{display:block; height:1.3em; font:700 var(--fs-micro)/1.3 var(--font-ui); letter-spacing:.1em; color:var(--yz-gold); visibility:hidden}
+  .yz-slot.is-held .yz-hold{visibility:visible}
+  .yz-rolls{display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:1.2rem; font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:#e8f6fb}
+  .yz-rp{display:inline-block; flex:none; width:1rem; height:1rem; border-radius:50%; box-shadow:inset 0 0 0 2px var(--yz-gold); background:var(--yz-gold)}
+  .yz-rp.is-used{background:transparent}
+  .yz-cue{position:absolute; inset:0; display:grid; place-content:center; gap:.15rem; text-align:center; border-radius:inherit; pointer-events:none; opacity:0;
+    background:radial-gradient(70% 60% at 50% 50%,rgba(4,20,27,.9),rgba(4,20,27,0) 100%)}
+  .yz-cue b{font:400 var(--fs-2xl)/1.05 var(--font-display); color:var(--yz-gold); text-shadow:0 0 .6rem rgba(255,226,138,.5)}
+  .yz-cue span{font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); color:#fff}
+  .yz-cue.is-bad b{color:#ffb3a6; text-shadow:none}
+  .yz-cue.is-calm b{color:#bfe8f5; text-shadow:none}
+  .yz-ctl{display:grid; gap:.3rem; min-width:0}
+  .yz-hint{margin:0; min-height:1.3em; text-align:center; font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui); color:var(--accent-text); overflow-wrap:anywhere}
+  .yz-hint:empty{display:none}
+  .yz-pick{display:flex; align-items:stretch; gap:.5rem; padding:var(--focus-room); margin:calc(-1 * var(--focus-room)); min-width:0}
+  .yz-side-btn{flex:0 0 auto; min-width:4.5rem; min-height:3.5rem; padding:.25rem .625rem}
+  .yz-side-btn .bg-btn__label{white-space:normal; text-align:center; line-height:1.15}
+  .yz-go{flex:1 1 0; min-width:0; min-height:3.5rem}
+  .yz-gocol{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1rem; min-width:0; max-width:100%}
+  .yz-go .bg-btn__label, .yz-go .bg-btn__sub{white-space:normal; text-align:center; max-width:100%}
+  .yz-go[aria-disabled="true"], .yz-side-btn[aria-disabled="true"]{opacity:.5}
+  .yz-go.is-zero{background:linear-gradient(180deg,#8a3a2e,#5e2018); color:#fff}
+  .yz-go.is-zero .bg-btn__label{color:#fff}
+  .yz-go.is-zero .bg-btn__sub{color:#ffe2db; opacity:1}   /* 7:1 on the red: the warning line must be readable */
+  #yzGoS:empty{display:none}
+  .yz-log{display:none; margin:0; padding:.3rem .7rem; list-style:none; gap:.15rem; border-radius:var(--r-md); background:rgba(4,20,27,.82); box-shadow:inset 0 0 0 1px rgba(97,200,227,.3)}
+  .yz-log:empty{display:none !important}
+  .yz-log li{font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui); color:#cfe9f3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .yz-log li:last-child{color:#fff; font-weight:var(--fw-ui-strong)}
+  .yz-log li.is-win{color:var(--yz-gold)}
+  .yz-log li.is-bad{color:#ffb3a6}
+  html:not([data-tv]) .yz-hints{display:none}
+  /* the players' strip (a phone: one scorecard at a time, the strip picks whose) */
+  .yz-strip{display:none; flex:none; gap:.35rem; overflow-x:auto; padding:.1rem .1rem .15rem; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+  .yz-strip::-webkit-scrollbar{display:none}
+  .yz-cmp .yz-strip{display:flex}
+  .yz-pill{flex:1 0 4.6rem; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:.35rem; min-height:2.75rem; padding:.2rem .5rem .2rem .3rem; border:0; border-radius:var(--r-md);
+    background:var(--ink-3); color:var(--text-1); box-shadow:inset 0 0 0 1px var(--line-1); text-align:left; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); cursor:pointer}
+  .yz-pill .bg-token{width:1.75rem; height:1.75rem; font-size:var(--fs-micro); grid-row:1 / span 2}
+  .yz-pill__n{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .yz-pill__t{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:var(--fw-body); color:var(--text-2)}
+  .yz-pill.is-view{background:var(--accent-paper); box-shadow:inset 0 0 0 2px var(--accent-bright)}
+  .yz-pill.is-view .yz-pill__t{color:#e8f6fb}
+  .yz-pill.is-turn .yz-pill__t::before{content:""; display:inline-block; margin-right:.3em; border-left:.5em solid var(--yz-gold); border-top:.32em solid transparent; border-bottom:.32em solid transparent}
+  .yz-pill.is-focus, .yz-pill:focus-visible{outline:none; box-shadow:var(--focus-ring); position:relative; z-index:2}
+  /* the scorecard: one grid, a label column and a column a player; the rows are the boxes */
+  .yz-cardbox{flex:1 1 auto; min-height:0; overflow:auto; scroll-padding-top:3.4rem; overscroll-behavior:contain; border-radius:var(--r-lg); background:rgba(4,20,27,.9); box-shadow:inset 0 0 0 2px rgba(97,200,227,.4),0 .5rem 1.2rem rgba(0,0,0,.4); -webkit-overflow-scrolling:touch}
+  .yz-card{--lw:9rem; --yzf:var(--fs-sm); display:grid; grid-template-rows:repeat(var(--rows),minmax(calc(var(--yz-rowh) + 3px),auto));   /* +3px: a row loses 1 px to its bottom border and the first lower row 2 px more to its separator, the box button keeps the full height */
+   min-width:0; min-height:100%; font:var(--fw-ui) var(--yzf)/1.15 var(--font-ui); color:#e8f6fb}
+  .yz-r{display:grid; grid-template-columns:var(--lw) repeat(var(--n),minmax(0,1fr)); min-width:0; min-height:0; border-bottom:1px solid rgba(97,200,227,.16)}
+  .yz-card.is-one .yz-r{grid-template-columns:minmax(0,1fr) minmax(5.5rem,9rem)}
+  .yz-card.is-one [data-s]:not(.yz-bx):not(.is-view){display:none}
+  .yz-r--hd{position:sticky; top:0; z-index:3; background:#04141b}
+  .yz-r--sep{border-top:2px solid rgba(97,200,227,.5)}
+  .yz-l{display:flex; flex-direction:column; justify-content:center; min-width:0; padding:.2rem .6rem; font:var(--fw-ui-strong) var(--yzf)/1.2 var(--font-ui); color:#cfe9f3}
+  .yz-l .yz-ln{display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .yz-how{display:none; margin-top:.05rem; font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui); color:#b6d6e2}
+  .yz-cmp .yz-how{display:block}
+  .yz-cmp .yz-l .yz-ln{white-space:normal}
+  .yz-r--sum .yz-l{color:var(--accent-bright)}
+  .yz-r--tot .yz-l{color:#fff}
+  .yz-h{position:relative; display:flex; align-items:center; justify-content:center; gap:.3rem; min-width:0; padding:.5rem .25rem .25rem; font:var(--fw-ui-strong) var(--yzf)/1.1 var(--font-ui); color:#fff; border-bottom:2px solid rgba(97,200,227,.5)}
+  .yz-h::before{content:""; position:absolute; left:.25rem; right:.25rem; top:0; height:.28rem; border-radius:.14rem; background:var(--seat,#888)}
+  .yz-nm{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .yz-h.is-cur .yz-tn{flex:none; display:inline-block; border-left:.55em solid var(--accent-bright); border-top:.36em solid transparent; border-bottom:.36em solid transparent}
+  .yz-c{position:relative; display:flex; min-width:0; min-height:0; border-left:1px solid rgba(97,200,227,.1); font-variant-numeric:tabular-nums}
+  .yz-c.is-cur, .yz-h.is-cur{background:rgba(30,160,196,.2)}
+  .yz-bx{flex:1 1 auto; display:flex; align-items:center; justify-content:flex-end; gap:.4rem; min-width:0; margin:0; padding:0 .45rem; border:.15rem solid transparent; background:none; background-clip:padding-box; color:inherit; font:inherit; text-align:right; cursor:default; border-radius:.5rem}
+  .yz-bx:not(:disabled){cursor:pointer}
+  .yz-bx:disabled{color:inherit; opacity:1}
+  .yz-v{min-width:0; white-space:nowrap}
+  .yz-w{display:none; order:-1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); font-style:normal; color:#b6d6e2}
+  .yz-cmp .yz-w{display:block}
+  .yz-c--sum .yz-v{flex:1; align-self:center; text-align:right; padding:0 .6rem}
+  .yz-c--sum{color:#cfe9f3}
+  .yz-r--tot .yz-c .yz-v{font-weight:700; color:var(--yz-gold)}
+  .yz-c.is-done .yz-v{color:#fff; font-weight:var(--fw-ui-strong)}
+  .yz-c.is-zero .yz-v{color:#ffb3a6; text-decoration:line-through; text-decoration-thickness:.14em}
+  .yz-c.is-prev .yz-bx{color:#8fd9ee; font-style:italic; background:rgba(97,200,227,.12); box-shadow:inset 0 0 0 1px rgba(143,217,238,.55)}
+  .yz-c.is-prev:not(.is-cur) .yz-bx{background:none; box-shadow:none}
+  .yz-c.is-prev .yz-v{text-decoration:underline dotted rgba(143,217,238,.8); text-underline-offset:.2em}
+  .yz-c.is-prev.is-joker .yz-v::before{content:"J "; font-style:normal; font-weight:700; color:var(--yz-gold)}
+  .yz-c.is-sel .yz-bx{color:#fff; font-style:normal; font-weight:700; background:var(--accent-paper); box-shadow:inset 0 0 0 .18rem var(--yz-gold)}
+  .yz-c.is-sel .yz-v{text-decoration:none}
+  .yz-c.is-no .yz-bx{color:#8fb1be}
+  .yz-c.is-no .yz-v{font-style:italic}
+  .yz-c.is-hv .yz-bx{background:rgba(97,200,227,.28); box-shadow:inset 0 0 0 .14rem var(--accent-bright)}
+  .yz-c .yz-bx.is-focus, .yz-c .yz-bx:focus-visible{outline:none; position:relative; z-index:2; box-shadow:inset 0 0 0 .1875rem var(--focus-gap), inset 0 0 0 .375rem var(--focus-ivory); background:rgba(97,200,227,.3)}
+  .yz-c.is-new{animation:yzpop .9s ease-out 1}
+  @keyframes yzpop{0%{background:rgba(255,226,138,.75); color:#04141b}60%{background:rgba(255,226,138,.35)}100%{background:transparent}}
+  .yz-r--tot{background:rgba(4,20,27,.6)}
+  @media (prefers-reduced-motion: reduce){ .yz-face{transition:none} .yz-c.is-new{animation:none} .yz-disclose .yz-chev{transition:none} }
+  html[data-effects="reduced"] .yz-c.is-new, html[data-motion="reduce"] .yz-c.is-new{animation:none}
+  html[data-effects="reduced"] .yz-face, html[data-motion="reduce"] .yz-face{transition:none}
+
+  /* ---------- Victory, sheets ---------- */
+  .yz-final{display:grid; gap:.35rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,24rem); text-align:left; max-height:min(38vh,17rem); overflow:auto}
+  .yz-final li{display:flex; align-items:center; gap:.55rem; padding:.35rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .yz-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .yz-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-micro); flex:none}
+  .yz-final .yz-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .yz-final .yz-fc{flex:none; font-variant-numeric:tabular-nums; color:var(--text-2)}
+  .yz-final .yz-fr{flex:none; min-width:1.5rem; font-weight:800; color:var(--accent-text)}
+  .yz-winhome{margin-top:.75rem}
+  .yz-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .yz-toast.show{opacity:1}
+  .yz-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .yz-svtoast.show{opacity:1}
+  html.yz-luxe .yz-toast, html.yz-luxe .yz-svtoast{display:none}
+  html:not(.yz-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+
+  /* ---------- a tablet or a window in between: everything stacked, every player's column on the card ---------- */
+  html:not(.yz-cmp):not([data-tv]) .yz-game{width:min(100%,52rem)}
+  html:not(.yz-cmp):not([data-tv]) .yz-card{--lw:11rem}
+  html:not(.yz-cmp):not([data-tv]) .yz-card[data-n="1"], html:not(.yz-cmp):not([data-tv]) .yz-card[data-n="2"], html:not(.yz-cmp):not([data-tv]) .yz-card[data-n="3"]{--yzf:var(--fs-md)}
+  html:not(.yz-cmp):not([data-tv]) .yz-card[data-n="6"], html:not(.yz-cmp):not([data-tv]) .yz-card[data-n="7"], html:not(.yz-cmp):not([data-tv]) .yz-card[data-n="8"]{--yzf:var(--fs-xs); --lw:8rem}
+
+  /* ---------- phone upright: the card runs edge to edge under the dice and the buttons ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .yz-game{width:100%}
+    html:not([data-tv]) .yz-turn b{font-size:var(--fs-lg)}
+  }
+  @media (orientation: portrait) and (max-width: 36em) and (max-height: 45em){   /* a short upright phone (360 x 640): everything round the dice shrinks so the card keeps its rows */
+    html:not([data-tv]) .yz-game{row-gap:.2rem}
+    html:not([data-tv]) .yz-left{gap:.25rem}
+    html:not([data-tv]) .yz-top{min-height:2.25rem}
+    html:not([data-tv]) .yz-top .bg-token{width:2rem; height:2rem}
+    html:not([data-tv]) .yz-tray{padding:.3rem .5rem .3rem}
+    html:not([data-tv]) .yz-dice{padding-top:.55rem}
+    html:not([data-tv]) .yz-rolls{display:none}
+    html:not([data-tv]) .yz-hint{display:none}
+    html:not([data-tv]) .yz-side-btn, html:not([data-tv]) .yz-go{min-height:3rem}
+    html:not([data-tv]) .yz-pill{min-height:2.75rem}
+    html:not([data-tv]) .yz-msg{max-height:1.35em; white-space:nowrap; text-overflow:ellipsis}
+  }
+
+  /* ---------- phone sideways: the dice and the buttons on the left, the card in its own scroll on the right ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-h:100vh; --ls-pad:.4rem; --ls-left:clamp(21rem,46vw,26rem)}
+    @supports (height:100dvh){ html:not([data-tv]){--ls-h:100dvh} }
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .yz-game{grid-template-columns:var(--ls-left) minmax(0,1fr); grid-template-rows:minmax(0,1fr); grid-template-areas:"left right"; column-gap:.75rem; row-gap:0; width:auto;
+      height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .yz-left{gap:.25rem; overflow:hidden auto}
+    html:not([data-tv]) .yz-top{min-height:2.25rem}
+    html:not([data-tv]) .yz-top .bg-token{width:2rem; height:2rem}
+    html:not([data-tv]) .yz-turn b{font-size:var(--fs-lg)}
+    html:not([data-tv]) .yz-tray{padding:.3rem .5rem .3rem}
+    html:not([data-tv]) .yz-dice{padding-top:.55rem}
+    html:not([data-tv]) .yz-rolls{display:none}
+    html:not([data-tv]) .yz-hint{display:none}
+    html:not([data-tv]) .yz-msg{max-height:2.7em}
+    html:not([data-tv]) .yz-side-btn, html:not([data-tv]) .yz-go{min-height:3rem}
+    html:not([data-tv]) body:not(.yz-in-setup) .bg-toast{left:calc(100vw - max(var(--gutter), env(safe-area-inset-right,0px)) - var(--ls-left) / 2); max-width:calc(var(--ls-left) + 1rem)}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,44rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 7; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .yz-final{margin:.1rem auto .4rem; gap:.25rem; max-height:7.5rem}
+    html:not([data-tv]) .yz-final li{padding:.2rem .5rem}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .yz-hero{padding-top:5.5rem}
+    html:not([data-tv]) .yz-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+  }
+
+  /* ---------- a wide window (desktop): the dice and the buttons on the left, the whole scorecard on the right ---------- */
+  @media (min-width: 64em) and (orientation: landscape) and (min-height: 31.3em){
+    html:not([data-tv]) .yz-game{width:min(100%,82rem); grid-template-columns:minmax(23rem,30rem) minmax(0,1fr); grid-template-rows:minmax(0,1fr); grid-template-areas:"left right"; column-gap:1.25rem; row-gap:0; padding:.75rem var(--gutter) 1rem; --yz-rowh:1.75rem}
+    html:not([data-tv]) .yz-chips{display:flex}
+    html:not([data-tv]) .yz-log{display:grid}
+    html:not([data-tv]) .yz-card{--lw:10.5rem}
+    html:not([data-tv]) .yz-left{overflow:auto}
+  }
+  @media (min-width: 64em) and (orientation: landscape) and (min-height: 31.3em) and (pointer: coarse){ html:not([data-tv]) .yz-game{--yz-rowh:2.75rem} }
+
+  /* ---------- wider screens (a tablet, a desktop window): the Versions side by side with a little more room ---------- */
+  @media (min-width: 30em){ #versions{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p): the dice and the buttons on the left, the whole scorecard on the right; nothing scrolls ---------- */
+  html[data-tv] .yz-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .yz-col{display:block; min-width:0}
+  html[data-tv] .yz-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .yz-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0; bottom:auto; height:auto; aspect-ratio:16/9; background-size:100% auto; background-position:50% 0; -webkit-mask-image:none; mask-image:none}
+  html[data-tv] .yz-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .yz-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .yz-col--b{display:flex; flex-direction:column}
+  html[data-tv] .yz-sec--players{order:1} html[data-tv] .yz-sec--names{order:2} html[data-tv] .yz-sec--how{order:3} html[data-tv] .yz-dock{order:4} html[data-tv] .yz-sec--save{order:5} html[data-tv] .yz-homelink{order:6}
+  html[data-tv] .yz-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg, html[data-tv] #skillSeg{gap:1.5rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] .yz-step{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] .yz-game{--yz-rowh:0px; width:auto; height:calc(100vh - var(--yz-bar,4.75rem)); grid-template-columns:minmax(0,27rem) minmax(0,1fr); grid-template-rows:minmax(0,1fr); grid-template-areas:"left right"; column-gap:2rem; row-gap:0;
+    padding:.5rem var(--gutter) 1.6rem}
+  html[data-tv] .yz-left{gap:.6rem; overflow:visible}
+  html[data-tv] .yz-chips{display:flex}
+  html[data-tv] .yz-top{min-height:3.6rem}
+  html[data-tv] .yz-top .bg-token{width:2.6rem; height:2.6rem}
+  html[data-tv] .yz-turn b{font-size:var(--fs-2xl)}
+  html[data-tv] .yz-msg{max-height:none; min-height:2.7em}
+  html[data-tv] .yz-dice{padding-top:1rem; gap:.6rem}
+  html[data-tv] .yz-slot.is-held .yz-face{transform:translateY(-.85rem)}
+  html[data-tv] .yz-slot.is-held .yz-die::after{transform:translateY(-.85rem)}
+  html[data-tv] .yz-hold{margin-top:.5rem}   /* the focus ring of a die must not cover its HELD label */
+  html[data-tv] .yz-log{display:grid}
+  html[data-tv] .yz-log li:nth-last-child(n+4){display:none}
+  html[data-tv] .yz-pick{gap:1.5rem}
+  html[data-tv] .yz-go, html[data-tv] .yz-side-btn{min-height:4.25rem}
+  html[data-tv] .yz-hint{text-align:left; font-size:var(--fs-sm); min-height:2.6em}
+  html[data-tv] .yz-hints{justify-content:flex-start; margin:0}
+  html[data-tv] .yz-cardbox{overflow:visible}
+  html[data-tv] .yz-card{height:100%; --lw:9rem; grid-template-rows:repeat(var(--rows),minmax(0,1fr))}
+  html[data-tv] .yz-card[data-n="1"], html[data-tv] .yz-card[data-n="2"], html[data-tv] .yz-card[data-n="3"]{--yzf:var(--fs-lg); --lw:11rem}
+  html[data-tv] .yz-card[data-n="4"], html[data-tv] .yz-card[data-n="5"]{--yzf:var(--fs-md); --lw:10rem}
+  html[data-tv] .yz-card[data-n="6"], html[data-tv] .yz-card[data-n="7"], html[data-tv] .yz-card[data-n="8"]{--yzf:var(--fs-micro); --lw:8.6rem}
+  html[data-tv] .yz-bx{padding:0 .5rem}
+  html[data-tv] .yz-final{width:min(100%,26rem); max-height:none}
+  html[data-tv] body:not(.yz-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene yz-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Yahtzee</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="yz-setup" id="setup" aria-label="New game">
+    <div class="yz-col yz-col--a">
+      <section class="bg-hero yz-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Roll · hold · score</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Yahtzee</h1>
+          <p class="bg-hero__pitch" data-stage-text>Roll five dice up to three times, hold the ones you like and write the result in a box on your scorecard. Fill every box and add it up. Two Versions, Yahtzee and the Scandinavian Yatzy, alone, with friends or against computers.</p>
+        </div>
+      </section>
+      <section class="yz-sec yz-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="yz-vdesc" id="versionDesc" aria-live="polite"></p>
+        <p class="yz-vdesc" id="versionHow"></p>
+      </section>
+      <section class="yz-sec yz-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="yz-legend" id="speedNote" data-stage-text>How quickly the dice tumble and the computers play.</p>
+        <p class="yz-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="yz-sec yz-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row yz-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">Rules and house rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="yz-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows yz-rules" id="houseRules" hidden></div>
+        <p class="yz-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> a rule of the published rule sheets · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="yz-col yz-col--b">
+      <section class="yz-sec yz-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card yz-pcard">
+          <div class="yz-field"><span class="bg-row__title">Players at the table</span><span class="bg-row__desc" id="seatDesc">1 to 8 players. Each seat is you, a friend on this device, or a computer. One player plays a solitaire game.</span></div>
+          <div class="bg-stepper yz-step" id="seatSeg" role="group" aria-label="Players at the table"></div>
+          <ol class="yz-seatlist" id="seatList" aria-label="Who sits where"></ol>
+          <div class="yz-seats" id="seatPreview"><span class="yz-seats__tokens" id="seatTokens"></span><span class="yz-seats__txt"><b id="seatHead"></b><span id="seatNote"></span></span></div>
+          <div id="firstBox" class="yz-pcard">
+            <div class="yz-field"><span class="bg-row__title" id="firstTitle">Who goes first</span><span class="bg-row__desc" id="firstDesc"></span></div>
+            <div class="yz-sel"><select class="bg-select" id="firstSel" aria-labelledby="firstTitle"></select></div>
+          </div>
+        </div>
+      </section>
+      <section class="yz-sec yz-sec--names" id="namesSec" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card yz-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Friends sharing this device get their own names; the computers get theirs.</p></div>
+      </section>
+      <section class="yz-sec yz-sec--how" aria-labelledby="howHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="howHead" data-stage-text>How it plays</h2></div>
+        <ul class="yz-how-list" id="howList"></ul>
+      </section>
+      <section class="yz-sec yz-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block yz-homelink" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="yz-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary yz-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Yahtzee</span><span class="bg-btn__sub" id="startSub">1 player</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="yz-game" id="game" aria-label="Yahtzee table">
+    <div class="yz-left">
+      <div class="yz-top" id="yzTop">
+        <span class="bg-token" id="yzTok" data-seat="2" aria-hidden="true"></span>
+        <div class="yz-turn" role="status" aria-live="polite"><b id="yzTurnT"></b><span id="yzTurnS"></span></div>
+        <div class="yz-chips"><span class="yz-chip yz-chip--v" id="yzVer"></span><span class="yz-chip" id="yzRnd"></span></div>
+      </div>
+      <p class="yz-msg" id="yzMsg" data-stage-text role="status" aria-live="polite"></p>
+      <section class="yz-tray" id="yzTray" data-stage-solid data-toast-avoid aria-label="The dice">
+        <div class="yz-dice" id="yzDice" role="group" aria-label="The five dice"></div>
+        <div class="yz-rolls" id="yzRolls"></div>
+        <div class="yz-cue" id="yzCue" aria-live="polite"><b id="yzCueT"></b><span id="yzCueS"></span></div>
+      </section>
+      <div class="yz-ctl" id="yzCtl" data-toast-avoid>
+        <p class="yz-hint" id="yzHint" data-stage-text></p>
+        <div class="yz-pick" id="yzPick">
+          <button class="bg-btn bg-btn--secondary yz-side-btn" id="yzCancel" type="button" aria-disabled="true"><span class="bg-btn__label">Cancel</span></button>
+          <button class="bg-btn bg-btn--primary bg-btn--lg yz-go" id="yzGo" type="button" data-focus-first><span class="yz-gocol"><span class="bg-btn__label" id="yzGoL">Roll the dice</span><span class="bg-btn__sub" id="yzGoS"></span></span></button>
+        </div>
+      </div>
+      <ol class="yz-log" id="yzLog" aria-label="What happened" data-stage-text></ol>
+      <div class="bg-hintbar yz-hints" data-stage-text><span><span class="bg-key">&#9664; &#9650; &#9660; &#9654;</span> Move</span><span><span class="bg-key">OK</span> <span id="hintOk">Roll</span></span><span><span class="bg-key">Back</span> <span id="hintBack">Menu</span></span></div>
+    </div>
+    <section class="yz-right" aria-label="Scorecards">
+      <div class="yz-strip" id="yzStrip" role="group" aria-label="Whose scorecard to show"></div>
+      <div class="yz-cardbox" id="yzCardBox" data-stage-solid data-toast-avoid><div class="yz-card" id="yzCard" role="table" aria-label="Scorecard"></div></div>
+    </section>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="yz-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <a class="bg-btn bg-btn--ghost bg-btn--block yz-winhome" href="../index.html" id="winHome">All games</a>
+    </div>
+  </div>
+
+  <div class="yz-toast" id="toast" aria-hidden="true"></div>
+  <div class="yz-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

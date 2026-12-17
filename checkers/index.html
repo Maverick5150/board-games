@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en" data-game="checkers">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Checkers</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-checkers-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-checkers-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Checkers on the shared Midnight Luxe system (ui/theme.css). Page layout only (ck- prefix); every control is a bg- class; the board is checkers/board.js.
+     Accent: olive gold #9a9330 on a deep olive #2a2608 (the Party game's pick). The felt and the board plane are a darker olive built from it; the wooden frame
+     and the squares are the Party game's own browns and creams, so the pieces read the same on the TV, the phone and here. Contrast numbers: BG_audit/games/checkers/page/accent.js.
+     ui/theme.css has no [data-game="checkers"] block, so the page brings it (BGUI.stage.register in game.js). Seats: seat 0 blue, seat 1 orange (the theme's seat 2 and seat 7) as in the Party game;
+     the pieces are Light = ivory and Dark = crimson (English "Red") or charcoal (Russian, Brazilian "Black"), each with a crown mark AND a double rim on a king. */
+  [data-game="checkers"] { --accent: #9a9330; --accent-bright: #c9c15a; --accent-deep: #2a2608; --accent-ink: #14130a; --accent-text: #b9b248; --accent-paper: #5c5a1c;
+    --accent-glow: rgba(154, 147, 48, .3); --felt: #2e2c0f; --felt-deep: #100f04; --felt-lite: #424016; --board: #36330f; --board-lite: #444218;
+    --ck-lt: #dccfa6; --ck-dk: #5b4222; --ck-dk2: #4a341a; --ck-l: #f4ecd2; --ck-lr: #a99a6e; --ck-d: #b8232f; --ck-dr: #f2d9d0; --ck-s0: var(--seat-2); --ck-s1: var(--seat-7); }
+  [data-game="checkers"].ck-black { --ck-d: #2c2c34; --ck-dr: #d5d8e0; }
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:6.5rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+  /* the two seat colours (the theme's blue and orange), the same in the chips, the last-move tint and the Party game */
+  .ck-sw{position:relative; display:inline-block; flex:none; width:1.5rem; height:1.5rem; border-radius:50%; background:radial-gradient(circle at 38% 32%,var(--sw-hi) 0%,var(--sw) 52%,var(--sw-lo) 100%);
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.18)}
+  .ck-sw.is-s0{--sw:var(--seat-2); --sw-hi:var(--seat-2-hi); --sw-lo:var(--seat-2-lo)}
+  .ck-sw.is-s1{--sw:var(--seat-7); --sw-hi:var(--seat-7-hi); --sw-lo:var(--seat-7-lo)}
+  /* the pieces: Light = ivory, Dark = crimson / charcoal, both with a bright rim; a king has a crown mark and a double rim */
+  .ck-pc svg, .ck-tok svg{display:block; width:100%; height:100%; overflow:visible}
+  .is-l .rim{fill:var(--ck-lr)} .is-l .top{fill:var(--ck-l)} .is-l .inr{stroke:#c9b98a; stroke-width:3} .is-l .hi{fill:#fff; opacity:.55} .is-l .crown{fill:#8a5f10; stroke:#4a3206; stroke-width:2.5} .is-l .rim2{stroke:#8a5f10; stroke-width:4}
+  .is-d .rim{fill:var(--ck-dr)} .is-d .top{fill:var(--ck-d)} .is-d .inr{stroke:rgba(255,255,255,.28); stroke-width:3} .is-d .hi{fill:#fff; opacity:.22} .is-d .crown{fill:#f6d768; stroke:#6b4a06; stroke-width:2.5} .is-d .rim2{stroke:#f6d768; stroke-width:4}
+  .ck-tok{display:inline-block; flex:none; width:1.35rem; height:1.35rem; vertical-align:-.3em}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .ck-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .ck-col{display:contents}
+  .ck-hero{order:1} .ck-sec--version{order:2} .ck-sec--players{order:3} .ck-sec--names{order:4} .ck-sec--speed{order:5}
+  .ck-sec--rules{order:6} .ck-sec--save{order:7} .ck-homelink{order:8} .ck-dock{order:9}
+  .ck-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:54%; border-radius:0; background:transparent}
+  .ck-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-checkers.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .ck-hero .bg-hero__shade{display:none}
+  .ck-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .ck-hero .bg-hero__pitch{max-width:30rem}
+  .ck-sec{min-width:0}
+  .ck-subhead{margin-top:1.25rem}
+  #versions{grid-template-columns:repeat(1,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  #versions .bg-version__meta{text-transform:none; letter-spacing:0; font-weight:var(--fw-ui); color:var(--text-2); font-size:var(--fs-xs); line-height:1.3}
+  .ck-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .ck-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .ck-vdesc + .ck-vdesc{margin-top:.5rem}
+  .ck-card{display:grid; gap:.75rem}
+  .ck-seat{display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; padding:.5rem .75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .ck-seat .ck-sw{width:1.75rem; height:1.75rem}
+  .ck-seat__txt{display:grid; gap:.1rem; flex:1 1 7rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .ck-seat__txt b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); color:var(--text-1)}
+  .ck-seat .bg-seg{flex:0 1 15rem; min-width:0}
+  .ck-seat .bg-seg button{min-width:0; white-space:normal}
+  .ck-note{margin:0; font:var(--fw-ui-strong) var(--fs-sm)/1.4 var(--font-ui); color:var(--accent-text)}
+  .ck-note:empty{display:none}
+  .ck-autorow{margin-top:.25rem}
+  .ck-switches{display:grid; gap:.25rem}
+  .ck-disclose .ck-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .ck-disclose[aria-expanded="true"] .ck-chev{transform:rotate(90deg)}
+  .ck-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .ck-rules{margin-top:.75rem}
+  .ck-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .ck-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .ck-rules .bg-select{flex:1 1 100%; width:100%; max-width:100%; min-width:0}
+  .ck-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .ck-homelink{margin-top:var(--sp-6)}
+  .ck-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .ck-dock #startBtn{flex:1 1 0; min-width:0}
+  .ck-dock.has-resume #startBtn{padding-inline:.75rem}
+  .ck-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .ck-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem; min-width:0; max-width:100%}
+  .ck-resume .bg-btn__sub, .ck-dock #startBtn .bg-btn__sub{white-space:normal; text-align:center; max-width:100%}
+  .ck-resume.bg-btn--secondary .bg-btn__sub, .ck-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .ck-nw{white-space:nowrap}
+
+  /* ---------- in game: the board fills the width and never scrolls; whose turn, the status line and the Move button are always on screen ----------
+     Upright phone: the players on top, the board edge to edge, the controls under it (the thumb). The page is one screen tall. */
+  .ck-game{--ck-pad:.5rem; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto auto; grid-template-areas:"stand" "top" "area" "ctl" "info";
+    row-gap:.3rem; width:min(100%,46rem); margin:0 auto; height:calc(100vh - var(--ck-barh,3.75rem)); height:calc(100dvh - var(--ck-barh,3.75rem)); overflow:hidden;
+    padding:.25rem var(--ck-pad) calc(env(safe-area-inset-bottom,0px) + .5rem)}
+  body.ck-in-setup .ck-game{display:none !important}
+  .ck-side{display:contents}
+  .ck-stand{grid-area:stand} .ck-top{grid-area:top} .ck-area{grid-area:area} .ck-ctl{grid-area:ctl} .ck-info{grid-area:info}
+  .ck-stand{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; margin:0; padding:.35rem 0 0; list-style:none}
+  .ck-stand .bg-player{padding:.3rem .5rem .3rem .3rem; border-radius:var(--r-md); gap:.45rem; min-height:2.75rem}
+  .ck-stand .bg-token{width:2rem; height:2rem; font-size:var(--fs-sm)}
+  .ck-stand .bg-player__cpu{left:1.45rem; bottom:.05rem}
+  .ck-stand .bg-player__meta{white-space:normal; line-height:1.2}
+  .ck-stand .bg-player__meta .ck-tok{width:1rem; height:1rem; margin-right:.2rem; vertical-align:-.2em}
+  .ck-stand .bg-player.is-turn::before{top:-.55rem}
+  .ck-top{position:relative; min-width:0; min-height:2.6rem; display:grid; place-items:center; text-align:center}
+  .ck-turn{display:flex; align-items:center; justify-content:center; gap:.5rem; max-width:100%; margin:0; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); white-space:nowrap}
+  .ck-turn #ckTurnT{overflow:hidden; text-overflow:ellipsis}
+  .ck-turn .ck-tok{width:1.6rem; height:1.6rem; vertical-align:middle}
+  .ck-banner{position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; border-radius:var(--r-md); padding:0 .75rem;
+    background:linear-gradient(180deg,#36310c,#15130a); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .6rem 1.6rem rgba(0,0,0,.55);
+    text-align:center; pointer-events:none; opacity:0; visibility:hidden; overflow:hidden}
+  .ck-banner.is-on{opacity:1; visibility:visible}
+  .ck-banner b{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#fff0b8}
+  .ck-banner span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:#f6efd6}
+  .ck-banner span:empty{display:none}
+  .ck-banner.is-win{background:linear-gradient(180deg,#54460a,#1e1804)}
+  .ck-banner.is-calm{background:linear-gradient(180deg,#221f10,#0e0d08); box-shadow:inset 0 0 0 1px var(--line-2), 0 .5rem 1.2rem rgba(0,0,0,.45)}
+  .ck-banner.is-calm b{color:var(--gold-100)}
+  .ck-area{position:relative; min-height:0; min-width:0}
+
+  /* ---------- the board: the wooden frame (--pad round the squares), 64 squares in a grid (--bs wide), the pieces on their own layer moved by transforms ---------- */
+  .ck-frame{position:absolute; inset:0; margin:auto; user-select:none; -webkit-user-select:none; outline:none; width:calc(var(--bs,320px) + var(--pad,0px) * 2); height:calc(var(--bs,320px) + var(--pad,0px) * 2); padding:var(--pad,0px);
+    border-radius:calc(var(--pad,0px) * .8); background:linear-gradient(180deg,#6a4e29 0%,#4a341a 55%,#33230f 100%); touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+    box-shadow:inset 0 2px 0 rgba(255,230,170,.35), inset 0 -.3rem .7rem rgba(20,10,0,.55), 0 .6rem 1.6rem rgba(0,0,0,.6), 0 0 0 max(2px,.14rem) var(--accent)}
+  .ck-bd{position:relative; width:var(--bs,320px); height:var(--bs,320px); display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+  .ck-sq{position:relative; min-width:0; min-height:0; background:var(--ck-lt)}
+  .ck-sq.is-dk{background:linear-gradient(135deg,var(--ck-dk),var(--ck-dk2)); cursor:pointer}
+  .ck-sq .ck-n{position:absolute; left:.2rem; top:0; font-style:normal; font:var(--fw-ui) max(.75rem,calc(var(--bs,320px) * .027))/1.1 var(--font-ui); color:#f1e3b6; opacity:.7; pointer-events:none}
+  html[data-tv] .ck-sq .ck-n{font-size:max(.875rem,calc(var(--bs,320px) * .027))}
+  .ck-pcs{position:absolute; inset:0; pointer-events:none; z-index:3}
+  .ck-pc{position:absolute; left:0; top:0; width:12.5%; height:12.5%; padding:1.5%; box-sizing:border-box; will-change:transform}
+  .ck-num .ck-pc{padding:2.5% 1.5% 1.5% 2.5%}
+  .ck-pc svg{filter:drop-shadow(0 .18rem .14rem rgba(0,0,0,.55))}
+  .ck-pc.is-fly{z-index:5}
+  .ck-pc.is-lift svg{filter:drop-shadow(0 .5rem .4rem rgba(0,0,0,.55)); transform:scale(1.07)}
+  .ck-pc.ck-ghost{opacity:.6; z-index:3} .ck-pc.ck-ghost svg{filter:none}
+  .ck-pc.is-jp svg{filter:drop-shadow(0 0 .3rem #ff9f7a) drop-shadow(0 .18rem .14rem rgba(0,0,0,.55))}
+  .ck-pc.is-jp::after{content:""; position:absolute; inset:24%; z-index:4; border-radius:50%; background:
+    linear-gradient(45deg,transparent 43%,#ff9f7a 43% 57%,transparent 57%), linear-gradient(-45deg,transparent 43%,#ff9f7a 43% 57%,transparent 57%); filter:drop-shadow(0 0 2px #000)}
+  .ck-burst{position:absolute; left:0; top:0; width:12.5%; height:12.5%; z-index:7; pointer-events:none; border-radius:50%; box-shadow:0 0 0 .22rem #fff0b8, 0 0 1rem 0 #f6d768}
+  .ck-files, .ck-ranks{position:absolute; display:grid; pointer-events:none; z-index:8; color:#fff6d6; font:var(--fw-ui-strong) max(.75rem,calc(var(--bs,320px) * .027))/1 var(--font-ui);
+    text-shadow:0 0 2px #000, 0 0 3px #000, 0 1px 2px #000}
+  html[data-tv] .ck-files, html[data-tv] .ck-ranks{font-size:max(.875rem,calc(var(--bs,320px) * .027))}
+  .ck-files{left:0; right:0; bottom:0; height:12.5%; grid-template-columns:repeat(8,1fr)}
+  .ck-ranks{top:0; bottom:0; right:0; width:12.5%; grid-template-rows:repeat(8,1fr)}
+  .ck-files i{display:flex; align-items:flex-end; justify-content:flex-start; padding:0 0 .12rem .2rem; font-style:normal}
+  .ck-ranks i{display:flex; align-items:flex-start; justify-content:flex-end; padding:.05rem .2rem 0 0; font-style:normal}
+  /* square marks. The last move takes the mover's seat colour (--lm*, set by game.js); a piece that can move has a gold rim, pulsing when a jump is compulsory */
+  .ck-sq.is-from{box-shadow:inset 0 0 0 .2rem var(--lm,#fff); background:linear-gradient(var(--lm28,rgba(255,255,255,.28)),var(--lm28,rgba(255,255,255,.28))),linear-gradient(135deg,var(--ck-dk),var(--ck-dk2))}
+  .ck-sq.is-via{box-shadow:inset 0 0 0 .14rem var(--lm70,rgba(255,255,255,.7))}
+  .ck-sq.is-to{box-shadow:inset 0 0 0 .3rem var(--lm,#fff), inset 0 0 1.4rem rgba(255,255,255,.28); background:linear-gradient(var(--lm38,rgba(255,255,255,.38)),var(--lm38,rgba(255,255,255,.38))),linear-gradient(135deg,var(--ck-dk),var(--ck-dk2))}
+  .ck-sq.is-mov{box-shadow:inset 0 0 0 max(2px,.12rem) rgba(255,224,138,.62)}
+  .ck-frame.is-must .ck-sq.is-mov{animation:ckjmp 1.3s ease-in-out infinite}
+  @keyframes ckjmp{0%,100%{box-shadow:inset 0 0 0 .1rem rgba(255,224,138,.4)}50%{box-shadow:inset 0 0 0 .3rem rgba(255,224,138,.98),inset 0 0 1.2rem rgba(255,224,138,.4)}}
+  .ck-sq.is-pt{box-shadow:inset 0 0 0 .22rem #fff6c4; background:linear-gradient(135deg,#7a6330,#5a4620)}
+  .ck-sq.is-sel{box-shadow:inset 0 0 0 .3rem #fff6c4, inset 0 0 1.2rem rgba(255,236,150,.6); background:linear-gradient(135deg,#7a6330,#5a4620)}
+  .ck-sq.is-nx::after{content:""; position:absolute; left:28%; top:28%; width:44%; height:44%; border-radius:50%; background:radial-gradient(circle,#fff6c4 0 38%,rgba(255,246,196,.35) 40% 100%); box-shadow:0 0 .9rem rgba(255,236,150,.85)}
+  .ck-sq.is-nx.is-hv::after{left:20%; top:20%; width:60%; height:60%}
+  .ck-sq.is-hv{box-shadow:inset 0 0 0 .3rem #fff6c4, inset 0 0 1.2rem rgba(255,236,150,.6)}
+  .ck-sq.is-cap{box-shadow:inset 0 0 0 .26rem #ff9f7a, inset 0 0 1.4rem rgba(255,90,60,.55)}
+  .ck-sq.is-bad{box-shadow:inset 0 0 0 .26rem #ff9f7a, inset 0 0 1.4rem rgba(255,90,60,.45)}
+  .ck-frame.has-cur .ck-sq.is-cur{box-shadow:inset 0 0 0 .34rem #fff3d1, inset 0 0 0 .5rem rgba(8,10,21,.85), 0 0 1.1rem rgba(255,243,209,.9); z-index:2}
+  .ck-frame.has-cur .ck-sq.is-cur.is-nx::after{width:50%; height:50%; left:25%; top:25%}
+  .ck-frame.is-bump{animation:ckbump .22s ease-in-out 1}
+  @keyframes ckbump{0%,100%{transform:translateX(0)}30%{transform:translateX(-.25rem)}65%{transform:translateX(.25rem)}}
+
+  /* ---------- the controls ---------- */
+  .ck-ctl{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; min-width:0}
+  .ck-stat{margin:0; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1); min-height:2.6em; overflow-wrap:anywhere; display:flex; align-items:center; justify-content:center}
+  .ck-stat > span{display:block}
+  .ck-stat.is-must > span{color:#ffe08a}
+  .ck-say{display:flex; align-items:center; justify-content:center; gap:.4rem; margin:0; min-height:1.3em; font:italic 400 var(--fs-md)/1.25 var(--font-display); color:var(--text-2); text-align:center; overflow-wrap:anywhere}
+  .ck-say:empty{display:none}
+  .ck-pick{display:flex; align-items:stretch; gap:.5rem; padding:var(--focus-room); margin:calc(-1 * var(--focus-room)); min-width:0}
+  .ck-side-btn{flex:0 0 auto; min-width:4.75rem; min-height:3.5rem; padding:.25rem .625rem}
+  .ck-side-btn .bg-btn__label{white-space:normal; text-align:center; line-height:1.15}
+  .ck-go{flex:1 1 0; min-width:0; min-height:3.5rem}
+  .ck-gocol{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1rem; min-width:0; max-width:100%}
+  .ck-go .bg-btn__label, .ck-go .bg-btn__sub{white-space:normal; text-align:center; max-width:100%}
+  .ck-go[aria-disabled="true"], .ck-side-btn[aria-disabled="true"]{opacity:.5}
+  #ckGoS:empty{display:none}
+  .ck-dots::after{content:"..."; display:inline-block; width:1.1em; text-align:left; animation:ckdots 1.2s steps(1) infinite}
+  @keyframes ckdots{0%{content:"."} 34%{content:".."} 67%{content:"..."}}
+  html[data-motion="reduce"] .ck-dots::after, html[data-effects="reduced"] .ck-dots::after{animation:none}
+  .ck-info{display:grid; gap:.3rem; min-width:0}
+  .ck-meta{display:flex; flex-wrap:wrap; justify-content:center; gap:.3rem .5rem}
+  .ck-chip{display:inline-flex; align-items:center; padding:.2rem .65rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1); white-space:nowrap; font-variant-numeric:tabular-nums}
+  .ck-chip--v{color:var(--gold-100)}
+  .ck-chip:empty{display:none}
+  .ck-log{margin:0; padding:0; list-style:none; display:grid; gap:.1rem; text-align:center; font:var(--fw-body) var(--fs-xs)/1.35 var(--font-ui); color:var(--text-2)}
+  .ck-log li:last-child{color:var(--text-1)}
+  .ck-log li:nth-last-child(n+3){display:none}
+  html:not([data-tv]) .ck-hints{display:none}
+  @media (prefers-reduced-motion: reduce){ .ck-disclose .ck-chev{animation:none; transition:none} .ck-dots::after{animation:none} .ck-frame.is-must .ck-sq.is-mov{animation:none; box-shadow:inset 0 0 0 .26rem rgba(255,224,138,.95)} .ck-frame.is-bump{animation:none} }
+  html[data-effects="reduced"] .ck-frame.is-must .ck-sq.is-mov, html[data-motion="reduce"] .ck-frame.is-must .ck-sq.is-mov{animation:none; box-shadow:inset 0 0 0 .26rem rgba(255,224,138,.95)}
+
+  /* ---------- Victory, sheets ---------- */
+  .ck-final{display:grid; gap:.35rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,22rem); text-align:left}
+  .ck-final li{display:flex; align-items:center; gap:.55rem; padding:.35rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .ck-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .ck-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-micro); flex:none}
+  .ck-final .ck-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .ck-final .ck-fc{flex:none; font-variant-numeric:tabular-nums; color:var(--text-2)}
+  .ck-final .ck-fr{flex:none; min-width:1.2rem; font-weight:800; color:var(--accent-text)}
+  html[data-tv] .ck-final{width:min(100%,24rem)}
+  .ck-winhome{margin-top:.75rem}
+  .bg-fp__face .ck-coin{display:grid; place-items:center; width:100%; height:100%; font:400 var(--fs-xl)/1 var(--font-display); color:#1d1a2a}
+  /* fallbacks when ui/ui.js is missing */
+  .ck-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .ck-toast.show{opacity:1}
+  .ck-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .ck-svtoast.show{opacity:1}
+  html.ck-luxe .ck-toast, html.ck-luxe .ck-svtoast{display:none}
+  html:not(.ck-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+  html[data-effects="reduced"] .ck-frame *, html[data-motion="reduce"] .ck-frame *{animation:none !important}
+
+  /* ---------- phone upright: the board runs edge to edge (the area bleeds into the 8px gutters); at 360 px that is 45 px squares ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .ck-game{--ck-pad:.5rem; width:100%}
+    html:not([data-tv]) .ck-stand .bg-player__meta{font-size:var(--fs-micro)}
+    html:not([data-tv]) .ck-info .ck-meta{display:none}
+    html:not([data-tv]) .ck-log li:nth-last-child(n+2){display:none}
+    html:not([data-tv]) .ck-area{margin-left:calc(-1 * var(--ck-pad)); margin-right:calc(-1 * var(--ck-pad))}
+  }
+  @media (orientation: portrait) and (max-width: 36em) and (min-height: 50em){
+    html:not([data-tv]) .ck-info .ck-meta{display:flex}
+  }
+  @media (orientation: portrait) and (max-width: 36em) and (max-height: 45em){   /* a short upright phone (360 x 640): everything round the board shrinks so the board keeps its width */
+    html:not([data-tv]) .ck-game{row-gap:.2rem}
+    html:not([data-tv]) .ck-stand{padding-top:.2rem}
+    html:not([data-tv]) .ck-stand .bg-player{min-height:2.25rem; padding-block:.15rem}
+    html:not([data-tv]) .ck-stand .bg-token{width:1.75rem; height:1.75rem}
+    html:not([data-tv]) .ck-top{min-height:1.9rem}
+    html:not([data-tv]) .ck-turn{font-size:var(--fs-lg)}
+    html:not([data-tv]) .ck-stat{min-height:2.3em}
+    html:not([data-tv]) .ck-side-btn, html:not([data-tv]) .ck-go{min-height:3rem}
+    html:not([data-tv]) .ck-log{display:none}
+  }
+
+  /* ---------- phone sideways: the board on the left at the full height, the panel on the right in its own scroll; the page never scrolls ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-h:100vh; --ls-pad:.5rem; --ls-panel:clamp(15rem,40vw,23rem)}
+    @supports (height:100dvh){ html:not([data-tv]){--ls-h:100dvh} }
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .ck-game{grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:minmax(0,1fr); grid-template-areas:"area side"; column-gap:.75rem; row-gap:.15rem; width:auto;
+      height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .ck-side{display:flex; flex-direction:column; grid-area:side; gap:.4rem; min-height:0; overflow:hidden auto; overscroll-behavior:contain; padding:.3rem .25rem .25rem}
+    html:not([data-tv]) .ck-stand{grid-template-columns:minmax(0,1fr); padding-top:.45rem}
+    html:not([data-tv]) .ck-stat{justify-content:flex-start; text-align:left; min-height:0}
+    html:not([data-tv]) .ck-say{justify-content:flex-start; text-align:left}
+    html:not([data-tv]) .ck-info .ck-meta{display:flex; justify-content:flex-start}
+    html:not([data-tv]) .ck-log{text-align:left}
+    html:not([data-tv]) .ck-log li:nth-last-child(n+2){display:none}
+    html:not([data-tv]) .ck-top{grid-area:area; align-self:start; min-height:0; height:2.6rem; z-index:6; pointer-events:none}
+    html:not([data-tv]) .ck-turn{display:none}
+    html:not([data-tv]) .ck-banner b{font-size:var(--fs-lg)}
+    html:not([data-tv]) body:not(.ck-in-setup) .bg-toast{left:calc(100vw - max(var(--gutter), env(safe-area-inset-right,0px)) - var(--ls-panel) / 2); max-width:calc(var(--ls-panel) + 1rem)}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,44rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 7; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .ck-final{margin:.1rem auto .4rem; gap:.25rem}
+    html:not([data-tv]) .ck-final li{padding:.2rem .5rem}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .ck-hero{padding-top:5.5rem}
+    html:not([data-tv]) .ck-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+  }
+
+  /* ---------- wider screens (a tablet, a desktop window): the three Versions side by side ---------- */
+  @media (min-width: 30em){ #versions{grid-template-columns:repeat(3,minmax(0,1fr))} }
+
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p): the board on the left, the players and the controls in a column on the right ---------- */
+  html[data-tv] .ck-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .ck-col{display:block; min-width:0}
+  html[data-tv] .ck-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .ck-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0;
+    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
+    mask-composite:intersect}
+  html[data-tv] .ck-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem; grid-template-columns:repeat(1,minmax(0,1fr))}
+  html[data-tv] .ck-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .ck-col--b{display:flex; flex-direction:column}
+  html[data-tv] .ck-sec--players{order:1} html[data-tv] .ck-dock{order:2} html[data-tv] .ck-sec--save{order:3} html[data-tv] .ck-homelink{order:4}
+  html[data-tv] .ck-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg, html[data-tv] #skillSeg, html[data-tv] .ck-seat .bg-seg{gap:1.5rem}
+  html[data-tv] .ck-seat .bg-seg{flex-basis:19rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] #tapRow{display:none}
+  html[data-tv] .ck-switches{gap:1.5rem}
+  html[data-tv] .ck-game{--ck-pad:var(--gutter); grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"top side" "area side"; column-gap:2rem; row-gap:.4rem; width:auto;
+    height:calc(100vh - var(--ck-barh,4.75rem)); padding:.5rem var(--gutter) 2.25rem}
+  html[data-tv] .ck-side{display:flex; flex-direction:column; grid-area:side; gap:.9rem; min-height:0; overflow:hidden; padding-top:.5rem}
+  html[data-tv] .ck-stand{grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.4rem 0 0}
+  html[data-tv] .ck-stand .bg-player{padding:.85rem .9rem .55rem .5rem}
+  html[data-tv] .ck-stand .bg-token{width:2.25rem; height:2.25rem}
+  html[data-tv] .ck-stand .bg-player__cpu{left:2rem}
+  html[data-tv] .ck-top{min-height:4.1rem}
+  html[data-tv] .ck-turn{font-size:var(--fs-2xl)}
+  html[data-tv] .ck-banner b{font-size:var(--fs-xl)}
+  html[data-tv] .ck-banner span{font-size:var(--fs-sm)}
+  html[data-tv] .ck-stat{justify-content:flex-start; text-align:left; font-size:var(--fs-md); min-height:3.6em}
+  html[data-tv] .ck-say{justify-content:flex-start; text-align:left}
+  html[data-tv] .ck-pick{gap:1.5rem}
+  html[data-tv] .ck-go{min-height:4.25rem}
+  html[data-tv] .ck-side-btn{min-height:4.25rem}
+  html[data-tv] .ck-info{flex:1; min-height:0; align-content:end}
+  html[data-tv] .ck-meta{justify-content:flex-start}
+  html[data-tv] .ck-log{text-align:left}
+  html[data-tv] .ck-log li:nth-last-child(n+3){display:block}
+  html[data-tv] .ck-log li:nth-last-child(n+4){display:none}
+  html[data-tv] .ck-hints{justify-content:flex-start; margin:0}
+  html[data-tv] body:not(.ck-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene ck-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Checkers</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="ck-setup" id="setup" aria-label="New game">
+    <div class="ck-col ck-col--a">
+      <section class="bg-hero ck-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Jump · crown · win</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Checkers</h1>
+          <p class="bg-hero__pitch" data-stage-text>Step diagonally, jump your opponent's pieces and crown a king on the far row. Three classic versions on one board: English, Russian and Brazilian draughts, with house rules you can change.</p>
+        </div>
+      </section>
+      <section class="ck-sec ck-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="ck-vdesc" id="versionDesc" aria-live="polite"></p>
+        <p class="ck-vdesc" id="versionHow"></p>
+      </section>
+      <section class="ck-sec ck-sec--names" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card ck-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. The computer gets its own name.</p></div>
+      </section>
+      <section class="ck-sec ck-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="ck-legend" id="speedNote" data-stage-text>How quickly the pieces hop and the computer answers.</p>
+        <div class="bg-section ck-subhead"><h2 class="bg-eyebrow" id="skillHead" data-stage-text>Computer skill</h2></div>
+        <div class="bg-seg bg-seg--text" id="skillSeg" role="group" aria-labelledby="skillHead"><button type="button" data-k="easy" aria-pressed="false">Easy</button><button type="button" data-k="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-k="hard" aria-pressed="false">Hard</button><button type="button" data-k="expert" aria-pressed="false">Expert</button></div>
+        <p class="ck-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="ck-sec ck-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row ck-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">Rules and house rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="ck-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows ck-rules" id="houseRules" hidden></div>
+        <p class="ck-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> a rule of the game's published sheets · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="ck-col ck-col--b">
+      <section class="ck-sec ck-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card ck-card">
+          <div class="ck-seat" id="seat0"><span class="ck-sw is-s0" aria-hidden="true"></span><span class="ck-seat__txt"><b>Player 1</b><span id="seatSub0"></span></span>
+            <div class="bg-seg bg-seg--text" id="who0" role="group" aria-label="Who plays Player 1"><button type="button" data-w="p" aria-pressed="true" class="on">You</button><button type="button" data-w="c" aria-pressed="false">Computer</button></div></div>
+          <div class="ck-seat" id="seat1"><span class="ck-sw is-s1" aria-hidden="true"></span><span class="ck-seat__txt"><b>Player 2</b><span id="seatSub1"></span></span>
+            <div class="bg-seg bg-seg--text" id="who1" role="group" aria-label="Who plays Player 2"><button type="button" data-w="p" aria-pressed="false">Friend</button><button type="button" data-w="c" aria-pressed="true" class="on">Computer</button></div></div>
+          <p class="ck-note" id="seatNote"></p>
+          <div class="ck-seat ck-young" id="youngRow" hidden><span class="ck-seat__txt"><b>Who is the youngest?</b><span>The youngest player starts and so moves first.</span></span>
+            <div class="bg-seg bg-seg--text" id="youngSeg" role="group" aria-label="Who is the youngest"></div></div>
+          <div class="bg-rows ck-autorow ck-switches" id="switchRows">
+            <button class="bg-row" id="tapRow" type="button" role="switch" aria-checked="false">
+              <span class="bg-row__main"><span class="bg-row__title">Tap once to move</span><span class="bg-row__desc">Off: tap a piece, tap where it goes, then press Move. On: the move is played as soon as the last square is tapped.</span></span>
+              <span class="bg-toggle" aria-hidden="true"></span>
+            </button>
+            <button class="bg-row" id="numRow" type="button" role="switch" aria-checked="false">
+              <span class="bg-row__main"><span class="bg-row__title">Square numbers</span><span class="bg-row__desc" id="numDesc">Shows the standard numbers 1 to 32 on the dark squares.</span></span>
+              <span class="bg-toggle" aria-hidden="true"></span>
+            </button>
+            <button class="bg-row" id="flipRow" type="button" role="switch" aria-checked="false" hidden>
+              <span class="bg-row__main"><span class="bg-row__title">Turn the board each move</span><span class="bg-row__desc">Two people on one screen: the side to move sits at the bottom. Off: White stays at the bottom.</span></span>
+              <span class="bg-toggle" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="ck-sec ck-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block ck-homelink" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="ck-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary ck-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Checkers</span><span class="bg-btn__sub" id="startSub">English draughts</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="ck-game" id="game" aria-label="Checkers board">
+    <div class="ck-side">
+      <ul class="bg-players ck-stand" id="ckStand" aria-label="Players"></ul>
+      <div class="ck-ctl" id="ckCtl" data-toast-avoid>
+        <p class="ck-stat" id="ckStat" data-stage-text role="status" aria-live="polite"></p>
+        <p class="ck-say" id="ckSay" data-stage-text></p>
+        <div class="ck-pick" id="ckPick">
+          <button class="bg-btn bg-btn--secondary ck-side-btn" id="ckUndo" type="button" aria-disabled="true"><span class="bg-btn__label">Undo step</span></button>
+          <button class="bg-btn bg-btn--primary bg-btn--lg ck-go" id="ckGo" type="button" data-focus-first><span class="ck-gocol"><span class="bg-btn__label" id="ckGoL">Move</span><span class="bg-btn__sub" id="ckGoS"></span></span></button>
+          <button class="bg-btn bg-btn--secondary ck-side-btn" id="ckCancel" type="button" aria-disabled="true"><span class="bg-btn__label">Cancel</span></button>
+        </div>
+      </div>
+      <div class="ck-info">
+        <div class="ck-meta"><span class="ck-chip ck-chip--v" id="ckVer"></span><span class="ck-chip" id="ckRule"></span><span class="ck-chip" id="ckMove"></span></div>
+        <ol class="ck-log" id="ckLog" aria-label="What happened" data-stage-text></ol>
+        <div class="bg-hintbar ck-hints" data-stage-text><span><span class="bg-key">&#9664; &#9650; &#9660; &#9654;</span> Cursor</span><span><span class="bg-key">OK</span> <span id="hintOk">Select</span></span><span><span class="bg-key">Back</span> <span id="hintBack">Menu</span></span></div>
+      </div>
+    </div>
+    <div class="ck-top" id="ckTop">
+      <p class="ck-turn" id="ckTurn" data-stage-text role="status"><span class="ck-tok is-l" id="ckSw" aria-hidden="true"></span><span id="ckTurnT"></span></p>
+      <div class="ck-banner" id="ckBanner" aria-live="polite"><b id="ckBannerT"></b><span id="ckBannerS"></span></div>
+    </div>
+    <div class="ck-area" id="ckArea">
+      <div class="ck-frame" id="ckFrame" tabindex="0" data-stage-solid data-toast-avoid role="group" aria-label="The Checkers board"></div>
+    </div>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="ck-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <a class="bg-btn bg-btn--ghost bg-btn--block ck-winhome" href="../index.html" id="winHome">All games</a>
+    </div>
+  </div>
+
+  <div class="ck-toast" id="toast" aria-hidden="true"></div>
+  <div class="ck-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

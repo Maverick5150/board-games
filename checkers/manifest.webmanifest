@@ -1,0 +1,16 @@
+{
+  "name": "Checkers",
+  "short_name": "Checkers",
+  "description": "Checkers (draughts): jump, crown and win. English, Russian and Brazilian draughts, with house rules, against the computer or a friend.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080a15",
+  "theme_color": "#080a15",
+  "icons": [
+    { "src": "../ui/art/icon-checkers-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../ui/art/icon-checkers-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../ui/art/icon-checkers-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
