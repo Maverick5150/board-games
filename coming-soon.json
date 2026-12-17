@@ -3,11 +3,8 @@
   "updated": "2026-12-17",
   "items": [
     { "name": "Bingo",              "status": "Next up",     "eta": "Oct 18" },
-    { "name": "Crazy 8s",           "status": "Next up",     "eta": "Oct 18" },
     { "name": "Golf",               "status": "Next up",     "eta": "Oct 19" },
     { "name": "Trash",              "status": "Next up",     "eta": "Oct 19" },
-    { "name": "Yahtzee",            "status": "Next up",     "eta": "Oct 20" },
-    { "name": "Checkers",           "status": "Next up",     "eta": "Oct 20" },
     { "name": "Battleship",         "status": "Next up",     "eta": "Oct 21" },
     { "name": "Guess Who",          "status": "Next up",     "eta": "Oct 21" }
   ]
