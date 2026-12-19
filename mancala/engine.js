@@ -12,9 +12,9 @@
              opponent house to 2 or 3 captures it and the houses before it that are also 2 or 3, a grand slam captures nothing, you must feed an empty
              opponent, 25 captured seeds win, 24 each is a draw.
    Not built (RULES.md says why): Ayo(ayo), Congkak, Bao, Oh-Wah-Ree as a named Version (Oware's House rows reach it: Grand slam = captures, Feeding = off).
-   House rows (default off): who starts, pie (swap) rule, houses 4..8, seeds 3..6, capture even if the opposite house is empty or never, who takes the
+   House rows (default off): who starts (default: each player draws a card, the high card starts, a tie draws again; or Player 1, youngest, take turns, loser, coin), pie (swap) rule, houses 4..8, seeds 3..6, capture even if the opposite house is empty or never, who takes the
    seeds when a side is empty, ends when the player to move has no seeds; Oware: five grand slam treatments, feeding on/off, cycle handling, few-seeds end.
-   State G is plain JSON (saves + Party); G.v is the save-shape version; the RNG state is G.rs (mulberry32): it only draws a random starter.
+   State G is plain JSON (saves + Party); G.v is the save-shape version; the RNG state is G.rs (mulberry32): it only draws the starter (the card draw or a coin toss).
    BOARD: one flat array G.b of 2P+2 counts (P = houses a side), in SOWING ORDER (counter-clockwise = increasing index, wrapping):
      b[0 .. P-1]       seat 0's houses, left to right as seat 0 sees them (house p of seat 0 is index p)
      b[P]              seat 0's store (Kalah: the store; Oware: the seeds seat 0 has captured)  - to seat 0's right
@@ -37,7 +37,7 @@
 "use strict";
 var MC=g.Mancala=g.Mancala||{};
 var VER=1, MINP=2, MAXP=2, CAP=600;
-var FIRSTS=["seat0","youngest","alternate","loser","random"];
+var FIRSTS=["draw","seat0","youngest","alternate","loser","random"], DRAWMAX=5;
 var CAPTURES=["opp","empty","none"], SWEEPS=["owner","empty","mover","none"], ENDS=["empty","turn"];
 var GRANDS=["none","illegal","awari","capture","ivory","remain"], FEEDS=["must","off"], CYCLES=["twice","three","off"];
 var WHYS=["","empty","majority","stuck","cycle","cap","few","slam"];
@@ -50,7 +50,7 @@ function rint(G,n){ return Math.floor(rnd(G)*n); }
 function defaultOpts(){
   return {
     version:"kalah",
-    first:"seat0",      // seat0 = the players decide | youngest | alternate | loser | random
+    first:"draw",       // draw = each player draws a card, the high card starts | seat0 = the players decide | youngest | alternate | loser | random
     youngest:-1,        // the seat of the youngest human when first = "youngest"
     swap:false,         // Kalah, House: the pie rule
     pits:6,             // Kalah: houses a side (6 published; 4..8 House; 1..8 accepted for the tests of solved boards)
@@ -75,7 +75,7 @@ var VERSIONS=[
 ];
 /* [key, label, type, choices, house (1 = tag "House"), versions it applies to (null = all), minimum players, needs (a key that must be on), tag text] */
 var HOUSE=[
-  ["first","Who starts","choice",[["seat0","Player 1 (the players decide)"],["youngest","The youngest player (Regal sheet)"],["alternate","Take turns starting (House)"],["loser","The loser starts (House)"],["random","A coin toss (Smithsonian sheet)"]],0,null,0,null,"Published, plus House choices"],
+  ["first","Who starts","choice",[["draw","Draw a card (high card starts)"],["seat0","Player 1 (the players decide)"],["youngest","The youngest player (Regal sheet)"],["alternate","Take turns starting (House)"],["loser","The loser starts (House)"],["random","A coin toss (Smithsonian sheet)"]],0,null,0,null,"Published, plus House choices"],
   ["swap","Pie rule: the second player may swap sides after the first turn","bool",null,1,["kalah"],0,null,"House"],
   ["pits","Houses on each side","choice",[[6,"6 (standard)"],[4,"4"],[5,"5"],[7,"7"],[8,"8"]],1,["kalah"],0,null,"House"],
   ["seeds","Seeds in each house","choice",[[4,"4 (standard)"],[3,"3"],[5,"5"],[6,"6"]],1,["kalah"],0,null,"House"],
@@ -88,7 +88,7 @@ var HOUSE=[
   ["few","Few seeds left","choice",[["off","Off"],[3,"The game ends when 3 or fewer seeds are left"]],0,["oware"],0,null,"Published (a school exam's rule)"]
 ];
 var HDESC={
-  first:"The Regal sheet says the youngest player goes first, the Smithsonian sheet says toss a coin. House: take turns starting, or the loser of the last game starts. Kalah is a first-player game: the first player wins the standard 6 x 4 board with best play.",
+  first:"By default each player draws a card and the highest card starts (a tie draws again): nobody has to argue about it. The Regal sheet says the youngest player goes first, the Smithsonian sheet says toss a coin. House: Player 1 simply starts, you take turns starting, or the loser of the last game starts. Kalah is a first-player game: the first player wins the standard 6 x 4 board with best play.",
   swap:"A fairness rule of our own (it is common online): after the first player's turn the second player may take over that side instead of moving.",
   pits:"Kalah(6,4) is the standard board; 4 to 8 houses are common house sizes.",
   seeds:"Kalah is sold with 4 seeds a house; 3, 5 and 6 are common house rules.",
@@ -122,7 +122,7 @@ function maxPlayers(){ return MAXP; }
 function normalize(o,n){
   var v=versionOf(o.version); if(!v){ o.version="kalah"; v=VERSIONS[0]; }
   var d=defaultOpts(), id=o.version;
-  if(FIRSTS.indexOf(o.first)<0) o.first="seat0";
+  if(FIRSTS.indexOf(o.first)<0) o.first="draw";
   var y=Math.floor(+o.youngest); o.youngest=(o.first==="youngest"&&y>=0&&y<2)?y:-1;
   if(o.first==="youngest"&&o.youngest<0) o.first="seat0";
   if(id==="kalah"){
@@ -279,9 +279,30 @@ function clone(G){
 }
 
 /* ---------------- who goes first (RULES.md D3) ---------------- */
+/* The card draw (the default): next() hands out {rank 2..14 (ace high), suit 0..3} and the HIGHEST RANK starts; the suit is for show and never ranks.
+   Players who tie on the top rank draw again, among themselves only, for up to maxr rounds; if the last round still ties the lowest seat starts
+   (deterministic). Returns {winner, rounds:[{who:[seats], vals:[ranks], suits:[suits], top:the top rank}]}. Pure: the engine, the tests and a page replay all use it. */
+function drawFirst(next,maxr,seats){
+  var who=(seats||[0,1]).slice(), rounds=[], r, k, cs, best, tops;
+  for(r=0;r<maxr;r++){
+    cs=who.map(function(){ return next(); }); best=0; tops=[];
+    cs.forEach(function(c){ if(c.rank>best) best=c.rank; });
+    who.forEach(function(s,i){ if(cs[i].rank===best) tops.push(s); });
+    rounds.push({who:who.slice(),vals:cs.map(function(c){ return c.rank; }),suits:cs.map(function(c){ return c.suit; }),top:best});
+    if(tops.length===1) return {winner:tops[0],rounds:rounds};
+    who=tops;
+  }
+  return {winner:who[0],rounds:rounds};
+}
 function pickFirst(G,o,prev){
   var f=o.first, w=0, rule="decide", rounds=[];
-  if(f==="youngest"&&G.players[o.youngest]&&G.players[o.youngest].human){ w=o.youngest; rule="youngest"; }
+  if(f==="draw"){
+    var deck=[], di, dr;
+    for(di=0;di<52;di++) deck.push(di);
+    dr=drawFirst(function(){ var c=deck.splice(rint(G,deck.length),1)[0]; return {rank:2+c%13,suit:Math.floor(c/13)}; },DRAWMAX,[0,1]);
+    w=dr.winner; rule="draw"; rounds=dr.rounds;
+  }
+  else if(f==="youngest"&&G.players[o.youngest]&&G.players[o.youngest].human){ w=o.youngest; rule="youngest"; }
   else if(f==="alternate"){ w=prev&&(prev.first===0||prev.first===1)?1-prev.first:0; rule="alternate"; }
   else if(f==="loser"){ rule="loser"; if(prev&&(prev.winner===0||prev.winner===1)) w=1-prev.winner; else if(prev&&(prev.first===0||prev.first===1)) w=1-prev.first; }
   else if(f==="random"){ var a=rint(G,2); w=a; rule="random"; rounds=[{who:[0,1],vals:a===0?[2,1]:[1,2],top:2}]; }
@@ -290,12 +311,53 @@ function pickFirst(G,o,prev){
 }
 function firstPlayer(G){
   var f=G.fp||{rule:"decide",winner:0,rounds:[]};
-  var why={decide:"The players decide who starts: the first seat goes first, then you take turns.",
+  var why={draw:"The highest card starts. A tie draws again.",
+    decide:"The players decide who starts: the first seat goes first, then you take turns.",
     youngest:"The youngest player goes first, then you take turns.",
     alternate:"House rule: the player who did not start last game starts, then you take turns.",
     loser:"House rule: the loser of the last game starts, then you take turns.",
     random:"A coin toss decides who starts, then you take turns."}[f.rule]||"";
-  return {rule:f.rule,mode:f.rule==="random"?"coin":"none",winner:f.winner,rounds:(f.rounds||[]).map(function(r){ return {who:r.who.slice(),vals:r.vals.slice(),top:r.top}; }),why:why};
+  return {rule:f.rule,mode:f.rule==="random"?"coin":f.rule==="draw"?"card":"none",winner:f.winner,why:why,
+    rounds:(f.rounds||[]).map(function(r){ var q={who:r.who.slice(),vals:r.vals.slice(),top:r.top}; if(r.suits) q.suits=r.suits.slice(); return q; })};
+}
+/* ---- the card draw as words and as the shared show (pure strings: the solo page and the Party TV both use these, so they read the same) ---- */
+var RANKN=["","","2","3","4","5","6","7","8","9","10","Jack","Queen","King","Ace"], SUITN=["Spades","Hearts","Diamonds","Clubs"];
+var PIPS=[   // spade, heart, diamond, club on a 24 x 24 grid
+  '<path d="M12 2c4 4.5 8 7.2 8 11a4.2 4.2 0 0 1-7 3.1c.2 2 .9 3.6 2.3 4.9H8.7c1.4-1.3 2.1-2.9 2.3-4.9A4.2 4.2 0 0 1 4 13c0-3.8 4-6.5 8-11z"/>',
+  '<path d="M12 21.5S3.5 16 3.5 9.8A4.8 4.8 0 0 1 12 6.9a4.8 4.8 0 0 1 8.5 2.9C20.5 16 12 21.5 12 21.5z"/>',
+  '<path d="M12 1.5 20 12l-8 10.5L4 12z"/>',
+  '<circle cx="12" cy="7.2" r="4.4"/><circle cx="6.6" cy="14.2" r="4.4"/><circle cx="17.4" cy="14.2" r="4.4"/><path d="M10.8 13h2.4l1.7 8.5H9.1z"/>'];
+function cardName(rank){ return (rank===14||rank===8?"an ":"a ")+(RANKN[rank]||String(rank)); }
+function cardLong(rank,suit){ return (RANKN[rank]||String(rank))+" of "+(SUITN[suit]||""); }
+function cardRed(suit){ return suit===1||suit===2; }
+/* "Mia drew a King, Max drew a 7" (the last round; names = the two display names) */
+function drawLine(fp,names,all){
+  if(!fp||fp.rule!=="draw"||!fp.rounds||!fp.rounds.length) return "";
+  var line=function(r){ return r.who.map(function(s,i){ return names[s]+" drew "+cardName(r.vals[i]); }).join(", "); };
+  if(!all) return line(fp.rounds[fp.rounds.length-1]);
+  return fp.rounds.map(line).join(". Tied, so they drew again: ");
+}
+/* the one-line note for a banner or a result: the last round's cards, "(after a tie)" when there was one, and the rule */
+function drawNote(fp,names){
+  if(!fp||fp.rule!=="draw"||!fp.rounds||!fp.rounds.length) return "";
+  var last=fp.rounds[fp.rounds.length-1], tied=last.vals.filter(function(v){ return v===last.top; }).length>1, w=names[fp.winner];
+  return drawLine(fp,names)+(fp.rounds.length>1?" (after a tie)":"")+(tied?". Still tied, so "+w+(w==="You"?" start":" starts")+".":". The highest card starts.");
+}
+/* the options of BGUI.firstPlayer({mode:"card"}) for a result of firstPlayer(G): the page adds players:[{name, seat, token}] (and focus). The card faces are inline-styled
+   (rank + a drawn suit pip, red suits red, spades and clubs near black) so the page needs no extra CSS. */
+function cardShow(fp,names){
+  var rounds=fp.rounds.map(function(r){
+    var vals={}, top=[]; r.who.forEach(function(s,i){ vals[s]={rank:r.vals[i],suit:r.suits?r.suits[i]:0}; if(r.vals[i]===r.top) top.push(s); });
+    return {who:r.who.slice(),vals:vals,top:top};
+  });
+  return {mode:"card",layout:"peek",eyebrow:"Who goes first?",title:"Draw a card for the first turn",rounds:rounds,winner:fp.winner,
+    face:function(v){
+      var c=cardRed(v.suit)?"#c8161d":"#1d1a2a", r=v.rank>10?RANKN[v.rank].charAt(0):String(v.rank);
+      return '<span style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;width:100%;height:100%;color:'+c+';font:400 '+(r.length>1?"1.85rem":"2.2rem")+'/1 var(--font-display,Georgia,serif)" role="img" aria-label="'+cardLong(v.rank,v.suit)+'">'+r+
+        '<svg viewBox="0 0 24 24" width="28" height="28" style="width:1.9rem;height:1.9rem;display:block" fill="'+c+'" aria-hidden="true">'+PIPS[v.suit]+"</svg></span>";
+    },
+    label:function(v){ return cardLong(v.rank,v.suit); },
+    result:function(w){ return {title:names[w]+(names[w]==="You"?" go first":" goes first"),sub:drawNote(fp,names)}; }};
 }
 
 /* ---------------- a new game ---------------- */
@@ -310,7 +372,7 @@ function newGame(opts,players,seed,prev){
   pickFirst(G,o,prev);
   G.cur=G.first;
   G.seen[posKey(G.b,G.cur)]=1;
-  log(G,G.fp.rule==="random"?nm(G,G.first)+" wins the toss and starts.":G.fp.rule==="decide"?nm(G,G.first)+" starts.":nm(G,G.first)+" starts ("+G.fp.rule+").","first",G.first);
+  log(G,G.fp.rule==="random"?nm(G,G.first)+" wins the toss and starts.":G.fp.rule==="draw"?nm(G,G.first)+" wins the card draw and starts.":G.fp.rule==="decide"?nm(G,G.first)+" starts.":nm(G,G.first)+" starts ("+G.fp.rule+").","first",G.first);
   return G;
 }
 
@@ -532,7 +594,7 @@ function _setBoard(G,b,x){
 MC.Engine={VER:VER,MINP:MINP,MAXP:MAXP,CAP:CAP,WHYS:WHYS,
   VERSIONS:VERSIONS,HOUSE:HOUSE,HDESC:HDESC,houseFor:houseFor,houseRows:houseRows,
   defaultOpts:defaultOpts,mergeOpts:mergeOpts,versionOf:versionOf,versionOpts:versionOpts,normalize:normalize,maxPlayers:maxPlayers,describe:describe,
-  newGame:newGame,legal:legal,legalPits:legalPits,apply:apply,need:needList,turnOf:turnOf,defaultMove:defaultMove,firstPlayer:firstPlayer,standings:standings,snapshot:snapshot,check:check,
+  newGame:newGame,legal:legal,legalPits:legalPits,apply:apply,need:needList,turnOf:turnOf,defaultMove:defaultMove,firstPlayer:firstPlayer,drawLine:drawLine,drawNote:drawNote,cardShow:cardShow,cardName:cardName,drawFirst:drawFirst,DRAWMAX:DRAWMAX,standings:standings,snapshot:snapshot,check:check,
   cfgFor:cfgFor,cfgOf:cfgOf,play:play,gen:gen,after:after,sweepOwn:sweepOwn,sideSum:sideSum,newRes:newRes,posKey:posKey,
   storeIdx:storeIdx,houseIdx:houseIdx,opposite:opposite,sideOf:sideOf,scores:scores,winnerOf:winnerOf,canSwap:canSwap,clone:clone,_setBoard:_setBoard,_rnd:rnd};
 if(typeof module!=="undefined"&&module.exports) module.exports=MC.Engine;
