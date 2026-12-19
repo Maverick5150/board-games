@@ -29,6 +29,10 @@ var TIER={
   hard:  {depth:63,nodes:50000,  noise:0,  blunder:0},
   expert:{depth:63,nodes:300000, noise:0,  blunder:0}
 };
+/* the bigger boards (International 10 x 10, Canadian 12 x 12): a node costs more there (a longer evaluation, longer king lines), so the Hard and Expert budgets are multiplied by SIZEF to keep the same milliseconds a move;
+   the king is worth more on a big board where it flies the whole diagonal: KINGW (units of 1/100 man). 8 x 8 keeps the original numbers exactly. Both are measured in BG_audit/games/checkers (speed.js, tournament.js). */
+var SIZEF={8:1,10:0.72,12:0.60};
+var KINGW={8:160,10:250,12:250};
 var scale=1;
 var stats={calls:0,maxMs:0,totalMs:0,over10:0,over150:0,errors:0,lastError:"",nodes:0,by:{}};
 var store=null, storeSet=false;
@@ -47,14 +51,18 @@ function searcherFor(cf){ return cf._S||(cf._S=makeSearcher(cf)); }
 var ADV=[0,1,2,4,6,9,13,20,26,30];
 
 function makeSearcher(cf){
-  var N=cf.N, W=cf.W, SL=cf.SL, MAXP=64, CAPM=80, i, X=cf.X, Y=cf.Y, SB=cf.SL;
+  var N=cf.N, W=cf.W, SL=cf.SL, MAXP=64, CAPM=(W>8?600:80), i, X=cf.X, Y=cf.Y, SB=cf.SL;   // CAPM: moves kept per ply (a flying king on a 10 x 10 / 12 x 12 board has many more than on 8 x 8)
   var BD=[], MB=[], MS=[], DC=[], HP1=new Int32Array(MAXP+2), HP2=new Int32Array(MAXP+2), IRR=new Int16Array(MAXP+2);
   for(i=0;i<MAXP+2;i++){ BD.push(new Int8Array(N)); MB.push(new Int8Array(CAPM*SL)); MS.push(new Int32Array(CAPM)); DC.push(new Int16Array(5)); }
   var rf=mul32(0x43484B+N*977+(cf.fly?1:0)), z1=new Int32Array(N*5), z2=new Int32Array(N*5), S1, S2;
   for(i=0;i<N*5;i++){ z1[i]=rf(); z2[i]=rf(); } S1=rf(); S2=rf();
   var R=E.newRes(), nodes=0, limit=0, aborted=false, qmax=8, killer=new Int32Array((MAXP+2)*2), hist=new Int32Array(N*N), rootRep=null, useRep=cf.reps>0;
-  var wAdv=3, wBack=7, wCentre=4, wMob=2, wKing=160, tmpDC=new Int16Array(5);
-  var centreLo=(W>>1)-2, centreHi=(W>>1)+1;
+  var wAdv=3, wBack=7, wCentre=4, wMob=2, wKing=KINGW[W]||160, tmpDC=new Int16Array(5);
+  var centreLo=(W>>1)-2, centreHi=(W>>1)+1;      // the 4 x 4 centre block, whatever the board size
+  var mateAdj=(W>8);                              // the 8 x 8 search keeps its original transposition-table behaviour exactly (a transposed mate may then be reported a few plies off; the win itself is real); the big boards store mate distances properly
+  var BKC=(W===8)?2:Math.round(W/4);              // back-row men that count for the guard: 2 on 8 x 8, 3 on 10 x 10 and 12 x 12
+  var advT=new Int16Array(W);                     // advancement value by rows advanced: the 8 x 8 table as it was; a bigger board stretches the same curve over its rows (the last row is worth the same)
+  for(i=0;i<W;i++){ if(W===8) advT[i]=ADV[i]; else { var ap=i*7/(W-1), alo=Math.floor(ap), ahi=alo<7?alo+1:7; advT[i]=Math.round(ADV[alo]+(ADV[ahi]-ADV[alo])*(ap-alo)); } }
 
   function hashOf(b,c){ var h1=0,h2=0,j,p; for(j=0;j<N;j++){ p=b[j]; if(p){ h1^=z1[j*5+p]; h2^=z2[j*5+p]; } } if(c){ h1^=S1; h2^=S2; } return [h1,h2]; }
   /* the static evaluation for colour c to move, in units of 1/100 man */
@@ -66,7 +74,7 @@ function makeSearcher(cf){
       centre=(x>=centreLo&&x<=centreHi&&y>=centreLo&&y<=centreHi);
       if(p<3){
         r=pc===0?y:(W-1-y);
-        v+=sgn*(100+wAdv*ADV[r<ADV.length?r:ADV.length-1]);
+        v+=sgn*(100+wAdv*advT[r]);
         if(r===W-1) v+=sgn*0;
         if(pc===0?y===0:y===W-1) backC[pc]++;
         if(centre) v+=sgn*wCentre;
@@ -80,7 +88,7 @@ function makeSearcher(cf){
         for(d=0;d<4;d++){ t=cf.NB[d][j]; if(t>=0&&b[t]===0) mob+=sgn; }
       }
     }
-    v+=wBack*((backC[c]>2?2:backC[c])-(backC[1-c]>2?2:backC[1-c]));
+    v+=wBack*((backC[c]>BKC?BKC:backC[c])-(backC[1-c]>BKC?BKC:backC[1-c]));
     v+=wMob*mob;
     return v;
   }
@@ -106,6 +114,7 @@ function makeSearcher(cf){
     slot=(h1>>>0)&TM;
     if(tg[slot]===gen&&tk[slot]===h2){
       var tv=tvv[slot], fl=tf[slot];
+      if(mateAdj){ if(tv>WIN-200) tv-=ply; else if(tv<-WIN+200) tv+=ply; }   // a mate score is stored as a distance from the stored node, read back as a distance from this root
       if(td[slot]>=depth&&depth>0){
         if(fl===0) return tv;
         if(fl===1){ if(tv>alpha) alpha=tv; } else if(tv<beta) beta=tv;
@@ -152,7 +161,7 @@ function makeSearcher(cf){
         if(buf[off+1]===0){ pm=packMove(buf,off); if(killer[ply*2]!==pm){ killer[ply*2+1]=killer[ply*2]; killer[ply*2]=pm; } hist[buf[off+2]*N+buf[off+1+buf[off]]]+=depth*depth; }
         break; } } }
     }
-    slot=(h1>>>0)&TM; tg[slot]=gen; tk[slot]=h2; td[slot]=depth>127?127:(depth<0?0:depth); tvv[slot]=best; tf[slot]=best<=oa?2:best>=ob?1:0; tm[slot]=bi>=0?packMove(buf,bi*SL):-1;
+    slot=(h1>>>0)&TM; tg[slot]=gen; tk[slot]=h2; td[slot]=depth>127?127:(depth<0?0:depth); tvv[slot]=(mateAdj&&best>WIN-200)?best+ply:(mateAdj&&best<-WIN+200)?best-ply:best; tf[slot]=best<=oa?2:best>=ob?1:0; tm[slot]=bi>=0?packMove(buf,bi*SL):-1;
     return best;
   }
   /* run(state, opt): iterative deepening over the root moves. state = {b (array), c (colour to move), dc, seen (key -> count), L (the legal list [{path}])}.
@@ -160,7 +169,7 @@ function makeSearcher(cf){
      Returns {score (for the mover, 1/100 man), move (index in L), ties [indexes], scores [per move], depth, nodes, proof}. */
   function run(st,opt){
     gen++; nodes=0; aborted=false; limit=opt.nodes; killer.fill?killer.fill(0):0; hist.fill?hist.fill(0):0;
-    var w=opt.w||{}; wAdv=w.adv==null?3:w.adv; wBack=w.back==null?7:w.back; wCentre=w.centre==null?4:w.centre; wMob=w.mob==null?2:w.mob; wKing=w.king==null?160:w.king;
+    var w=opt.w||{}; wAdv=w.adv==null?3:w.adv; wBack=w.back==null?7:w.back; wCentre=w.centre==null?4:w.centre; wMob=w.mob==null?2:w.mob; wKing=w.king==null?(KINGW[W]||160):w.king;
     var c=st.c, L=st.L, nL=L.length, root=BD[0], j, d, ci, res={score:0,move:0,ties:[0],scores:[],depth:0,nodes:0,proof:false}, order=[], buf=MB[0];
     for(j=0;j<N;j++) root[j]=st.b[j];
     for(j=0;j<5;j++) DC[0][j]=st.dc[j];
@@ -198,7 +207,7 @@ function makeSearcher(cf){
     res.nodes=nodes; stats.nodes+=nodes;
     return res;
   }
-  function evalBoard(b,c,w){ w=w||{}; wAdv=w.adv==null?3:w.adv; wBack=w.back==null?7:w.back; wCentre=w.centre==null?4:w.centre; wMob=w.mob==null?2:w.mob; wKing=w.king==null?160:w.king; return evalPos(b,c); }
+  function evalBoard(b,c,w){ w=w||{}; wAdv=w.adv==null?3:w.adv; wBack=w.back==null?7:w.back; wCentre=w.centre==null?4:w.centre; wMob=w.mob==null?2:w.mob; wKing=w.king==null?(KINGW[W]||160):w.king; return evalPos(b,c); }
   return {run:run,evalBoard:evalBoard};
 }
 
@@ -244,7 +253,7 @@ function observe(snap,b){
 function readStyle(snap,b){
   var m=b.om, agg=m.n>=3?(m.jumps+m.kings)/m.n:0.3;
   var mood=b.sc>=150?"reserved":b.sc<=-150?"bold":"balanced"; b.mood=mood;
-  var w={adv:3,back:7,centre:4,mob:2,king:160};
+  var w={adv:3,back:7,centre:4,mob:2,king:KINGW[snap.W]||160};
   if(b.t===1){ w.adv=4; w.back=5; w.centre=5; w.mob=2; } else if(b.t===2){ w.adv=2; w.back=9; w.centre=4; w.mob=3; }
   if(mood==="bold"){ w.adv+=1; w.back-=2; } else if(mood==="reserved"){ w.back+=2; }
   if(agg>0.45) w.mob+=1;
@@ -262,7 +271,7 @@ function timed(f,skill){
 function samePath(a,b){ if(a.length!==b.length) return false; for(var i=0;i<a.length;i++) if(a[i]!==b[i]) return false; return true; }
 function inList(L,m){ for(var i=0;i<L.length;i++) if(L[i].t===m.t&&L[i].s===m.s&&samePath(L[i].path,m.path)) return true; return false; }
 /* a rule set with flying kings costs about 20% more time per node (long diagonal scans), so the Hard and Expert budgets are smaller by that much (Medium's 4000 are a cap it rarely meets): the same milliseconds a move in every Version */
-function budget(T,cf){ return Math.max(300,Math.round(T.nodes*scale*((cf&&cf.fly&&T.nodes>=20000)?0.82:1))); }
+function budget(T,cf){ return Math.max(300,Math.round(T.nodes*scale*((cf&&cf.fly&&T.nodes>=20000)?0.82:1)*((cf&&T.nodes>=20000)?(SIZEF[cf.W]||1):1))); }
 function stateOf(snap){
   var cf=E.cfgFor(snap.o), b=new Int8Array(snap.N), i; for(i=0;i<snap.N;i++) b[i]=snap.b[i];
   return {cf:cf,b:b,c:snap.col[snap.me],dc:snap.dc,seen:snap.seen,L:snap.legal};
@@ -393,7 +402,7 @@ function finish(G){
 function records(){ var t=readTable(); return {games:t.games,biggest:t.rec.biggest,longest:t.rec.longest,humanMoves:t.hm.moves,humanGreedy:t.hm.greedy}; }
 function hasDecisions(){ return true; }
 
-CK.Brain={NOTE:NOTE,SKILL:SKILL,TEMPER:TEMPER,TIER:TIER,KEY:KEY,LINES:LINES,WIN:WIN,stats:stats,
+CK.Brain={NOTE:NOTE,SKILL:SKILL,TEMPER:TEMPER,TIER:TIER,KEY:KEY,LINES:LINES,WIN:WIN,SIZEF:SIZEF,KINGW:KINGW,stats:stats,
   decide:decide,baseline:baseline,seedBaseline:seedBaseline,search:search,evaluate:evaluate,think:think,react:react,line:line,finish:finish,records:records,
   hasDecisions:hasDecisions,setStore:setStore,setScale:setScale,readTable:readTable,brainOf:brainOf,observe:observe,readStyle:readStyle,skillOf:skillOf,_searcherFor:searcherFor};
 if(typeof module!=="undefined"&&module.exports) module.exports=CK.Brain;
