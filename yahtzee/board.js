@@ -1,14 +1,16 @@
-/* YAHTZEE (and the Scandinavian Yatzy): the page's pure helpers and its drawing. No rules here (engine.js), no pace and no page flow (game.js).
+/* YAHTZEE (the Scandinavian Yatzy and Triple Yahtzee too): the page's pure helpers and its dice. No rules here (engine.js), no pace and no page flow (game.js), the score sheet is sheet.js.
    window.YahtzeePage = { Pure, Board }
    Pure  (no DOM; the tests run it against the engine): the display state of the table while a move is replayed (publicOf / applyStep / stepsFor / pubDiff), the plain-words lines
-         for a move (lineFor), the scorecard as data (cardModel), the facts for the end (factsFor), the die face (dieSVG) and the INPUT STATE MACHINE of a person's turn:
-         S = { holds: [bool x 5], pick: box id | null }
+         for a move (lineFor), the model the paper sheet draws (sheetModel / prevCells), the facts for the end (factsFor), the die face (dieSVG) and the INPUT STATE MACHINE of a person's turn:
+         S = { holds: [bool x 5], pick: box id | null, col: column 0..2 | null }
            - tapping a die flips its hold (only while there are rolls left and a roll has been made); a hold change clears the picked box;
            - "Roll again" sends keep = the held indexes (never all five: then the button is off and the hint says to pick a box);
            - a box is PICKED first (it lights up, the big button reads "Score 25 in Full House", a zero warns); a second tap on it (touch, mouse) clears it, the button writes it in;
+             Triple Yahtzee: the pick is a box IN A COLUMN ("Score 40 in Large Straight, column 2"); tapping the same box in another column moves the pick;
            - boxes the Joker rule forbids are off, with a short reason ("Joker: use Ones").
-   Board (DOM): dice(box, n, onTap) builds the five die buttons, card(el, o) builds the scorecard grid (a column per player, a row per box) as real buttons for the open boxes of
-         the player on turn; both only draw what game.js tells them (nothing here decides anything). */
+         Display state D = { dice, rolled, left, rolls, cur, round, R, n, version, ncols, cols:[per seat: [per column: {card, up, ub, yb, tot}]], card (the same card objects: the card for one column,
+         an array of three for Triple), tot / up / ub / yb per seat (the grand numbers), over, held }.
+   Board (DOM): dice(box, n, onTap) builds the five die buttons. */
 (function (g) {
 "use strict";
 var YZ = g.Yahtzee, E = YZ && YZ.Engine;
@@ -20,7 +22,13 @@ function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
 function allSame(d) { var i; if (!d.length || !(d[0] > 0)) return false; for (i = 1; i < d.length; i++) if (d[i] !== d[0]) return false; return true; }
 function boxName(version, id) { return (E.NAMES[version] || E.NAMES.yahtzee)[id] || id; }
 function initials(name) { var m = /^(You|Player|CPU|Computer)\s*(\d*)$/.exec(String(name)); return m ? (m[1] === "You" ? "Y" : m[1].charAt(0) + m[2]) : String(name).charAt(0).toUpperCase(); }
-PU.plural = plural; PU.allSame = allSame; PU.boxName = boxName; PU.initials = initials;
+function wordOf(version) { return version === "yatzy" ? "Yatzy" : "Yahtzee"; }
+function isTriple(version) { return version === E.TRIPLE; }
+PU.plural = plural; PU.allSame = allSame; PU.boxName = boxName; PU.initials = initials; PU.wordOf = wordOf;
+/* the key of one cell of a card: "box|column" (column 0 for the Versions with a single card) */
+PU.pk = function (c, col) { return c + "|" + (col || 0); };
+PU.cardOf = function (G, s, col) { var x = G.card[s]; return Array.isArray(x) ? x[col || 0] : x; };
+PU.colText = function (version, col) { return isTriple(version) && col != null ? ", column " + (col + 1) : ""; };
 
 var PIPS = { 0: [], 1: [[50, 50]], 2: [[29, 29], [71, 71]], 3: [[27, 27], [50, 50], [73, 73]], 4: [[29, 29], [71, 29], [29, 71], [71, 71]], 5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]], 6: [[29, 25], [71, 25], [29, 50], [71, 50], [29, 75], [71, 75]] };
 /* a die face: an ivory rounded square with its pips; the colours come from CSS (.yz-df, .yz-dp); a die that has not been rolled is a faint dashed outline */
@@ -34,31 +42,43 @@ PU.PIPS = PIPS;
 
 /* ---------- the display state of the table (what the page shows while a move is replayed): everything is public ---------- */
 function cp(o) { var q = {}, k; for (k in o) q[k] = o[k]; return q; }
+function colsOfG(G, s) {
+  if (G.colTot) return [0, 1, 2].map(function (c) { return { card: cp(G.card[s][c]), up: G.colUp[s][c], ub: G.colUb[s][c], yb: G.colYb[s][c], tot: G.colTot[s][c] }; });
+  return [{ card: cp(G.card[s]), up: G.up[s], ub: G.ub[s], yb: G.yb[s], tot: G.tot[s] }];
+}
+function cardsFrom(cols) { return cols.map(function (cs) { return cs.length > 1 ? cs.map(function (c) { return c.card; }) : cs[0].card; }); }
 PU.publicOf = function (G) {
+  var cols = G.card.map(function (x, s) { return colsOfG(G, s); });
   return { dice: G.dice.slice(), rolled: G.rolled, left: G.o.rolls - G.rolled, rolls: G.o.rolls, cur: G.over ? -1 : G.turn, round: G.round, R: G.R, n: G.n, version: G.o.version,
-    card: G.card.map(cp), tot: G.tot.slice(), up: G.up.slice(), ub: G.ub.slice(), yb: G.yb.slice(), over: !!G.over, held: [] };
+    ncols: cols[0].length, cols: cols, card: cardsFrom(cols), tot: G.tot.slice(), up: G.up.slice(), ub: G.ub.slice(), yb: G.yb.slice(), over: !!G.over, held: [] };
 };
 PU.copyPub = function (D) {
+  var cols = D.cols.map(function (cs) { return cs.map(function (c) { return { card: cp(c.card), up: c.up, ub: c.ub, yb: c.yb, tot: c.tot }; }); });
   return { dice: D.dice.slice(), rolled: D.rolled, left: D.left, rolls: D.rolls, cur: D.cur, round: D.round, R: D.R, n: D.n, version: D.version,
-    card: D.card.map(cp), tot: D.tot.slice(), up: D.up.slice(), ub: D.ub.slice(), yb: D.yb.slice(), over: D.over, held: (D.held || []).slice() };
+    ncols: D.ncols, cols: cols, card: cardsFrom(cols), tot: D.tot.slice(), up: D.up.slice(), ub: D.ub.slice(), yb: D.yb.slice(), over: D.over, held: (D.held || []).slice() };
 };
 /* what differs between two display states (the held marks are display only and never compared) */
 PU.pubDiff = function (a, b) {
-  var out = [], i, k;
+  var out = [], i, j, k;
   function cmp(name, x, y) { if (JSON.stringify(x) !== JSON.stringify(y)) out.push(name + ": " + JSON.stringify(x) + " vs " + JSON.stringify(y)); }
   cmp("dice", a.dice, b.dice); cmp("rolled", a.rolled, b.rolled); cmp("left", a.left, b.left); cmp("cur", a.cur, b.cur); cmp("round", a.round, b.round); cmp("over", a.over, b.over);
   cmp("tot", a.tot, b.tot); cmp("up", a.up, b.up); cmp("ub", a.ub, b.ub); cmp("yb", a.yb, b.yb);
-  for (i = 0; i < a.card.length; i++) for (k in a.card[i]) if (a.card[i][k] !== b.card[i][k]) out.push("card " + i + "." + k + ": " + a.card[i][k] + " vs " + b.card[i][k]);
+  for (i = 0; i < a.cols.length; i++) for (j = 0; j < a.cols[i].length; j++) {
+    var x = a.cols[i][j], y = b.cols[i] && b.cols[i][j];
+    if (!y) { out.push("col " + i + "." + j + " missing"); continue; }
+    for (k in x.card) if (x.card[k] !== y.card[k]) out.push("card " + i + (a.ncols > 1 ? "/" + j : "") + "." + k + ": " + x.card[k] + " vs " + y.card[k]);
+    ["up", "ub", "yb", "tot"].forEach(function (f) { if (x[f] !== y[f]) out.push("col " + i + "/" + j + " " + f + ": " + x[f] + " vs " + y[f]); });
+  }
   return out;
 };
 /* one step of the replay changes the display state; the engine's events map one to one (roll, score, yb, ub, turn, over) */
 PU.applyStep = function (D, st) {
-  var i;
+  var i, cd;
   switch (st.k) {
     case "roll": D.dice = st.dice.slice(); D.rolled = st.n; D.left = st.left; break;
-    case "score": D.card[st.s][st.c] = st.pts; D.tot[st.s] += st.pts; if (E.isUpper(st.c)) D.up[st.s] += st.pts; break;
-    case "yb": D.yb[st.s] = st.n; D.tot[st.s] += st.pts; break;
-    case "ub": D.ub[st.s] = st.pts; D.tot[st.s] += st.pts; break;
+    case "score": cd = D.cols[st.s][st.col || 0]; cd.card[st.c] = st.pts; cd.tot += st.pts; D.tot[st.s] += st.pts; if (E.isUpper(st.c)) { cd.up += st.pts; D.up[st.s] += st.pts; } break;
+    case "yb": cd = D.cols[st.s][st.col || 0]; cd.yb++; cd.tot += st.pts; D.yb[st.s] = st.n; D.tot[st.s] += st.pts; break;
+    case "ub": cd = D.cols[st.s][st.col || 0]; cd.ub = st.pts; cd.tot += st.pts; D.ub[st.s] += st.pts; D.tot[st.s] += st.pts; break;
     case "turn":
       D.cur = st.s; D.round = st.round; D.rolled = st.rolled; D.left = D.rolls - st.rolled;
       if (!st.rolled) { for (i = 0; i < D.dice.length; i++) D.dice[i] = 0; D.held = []; }
@@ -71,20 +91,20 @@ PU.stepsFor = function (ev) {
   var out = [];
   ev.forEach(function (e) {
     if (e.k === "roll") out.push({ k: "roll", s: e.s, dice: e.dice.slice(), kept: e.kept.slice(), rolled: e.rolled.slice(), n: e.n, left: e.left, first: e.n === 1, five: allSame(e.dice) });
-    else if (e.k === "score") out.push({ k: "score", s: e.s, c: e.c, pts: e.pts, joker: !!e.joker, zero: !!e.zero, dice: e.dice.slice() });
-    else if (e.k === "yahtzeeBonus") out.push({ k: "yb", s: e.s, pts: e.pts, n: e.n });
-    else if (e.k === "upperBonus") out.push({ k: "ub", s: e.s, pts: e.pts });
+    else if (e.k === "score") out.push({ k: "score", s: e.s, c: e.c, col: e.col, pts: e.pts, joker: !!e.joker, zero: !!e.zero, dice: e.dice.slice() });
+    else if (e.k === "yahtzeeBonus") out.push({ k: "yb", s: e.s, col: e.col, pts: e.pts, n: e.n });
+    else if (e.k === "upperBonus") out.push({ k: "ub", s: e.s, col: e.col, pts: e.pts });
     else if (e.k === "turn") out.push({ k: "turn", s: e.s, round: e.round, rolled: e.rolled });
     else if (e.k === "over") out.push({ k: "over", winner: e.winner, winners: e.winners.slice(), places: e.places.slice() });
   });
   return out;
 };
 
-/* ---------- the move as plain words: {t, s, k}. The lone person is "You" (the verb changes). ---------- */
+/* ---------- the move as plain words: {t, s, k}. The lone person is "You" (the verb changes). Triple Yahtzee names the column. ---------- */
 PU.lineFor = function (ev, nm, version) {
   var roll = null, sc = null, yb = null, ub = null, over = null, t, subs = [];
   var vb = function (s, plain, third) { return nm(s) === "You" ? plain : third; };
-  var word = version === "yatzy" ? "Yatzy" : "Yahtzee";
+  var word = wordOf(version);
   ev.forEach(function (e) { if (e.k === "roll") roll = e; else if (e.k === "score") sc = e; else if (e.k === "yahtzeeBonus") yb = e; else if (e.k === "upperBonus") ub = e; else if (e.k === "over") over = e; });
   if (roll) {
     var kept = roll.kept.map(function (i) { return roll.dice[i]; }).sort(function (a, b) { return a - b; }), who = nm(roll.s);
@@ -95,36 +115,39 @@ PU.lineFor = function (ev, nm, version) {
     return { t: t, s: "", k: "" };
   }
   if (sc) {
-    var bx = boxName(version, sc.c), w2 = nm(sc.s);
-    t = sc.zero ? w2 + " " + vb(sc.s, "scratch", "scratches") + " " + bx + ": 0 points." : w2 + " " + vb(sc.s, "score", "scores") + " " + sc.pts + " in " + bx + ".";
+    var bx = boxName(version, sc.c), w2 = nm(sc.s), ct = sc.col != null ? ", column " + (sc.col + 1) : "";
+    t = sc.zero ? w2 + " " + vb(sc.s, "scratch", "scratches") + " " + bx + ct + ": 0 points." : w2 + " " + vb(sc.s, "score", "scores") + " " + sc.pts + " in " + bx + ct + ".";
     if (sc.joker) t = "Joker: " + t;
-    if (yb) subs.push(word + " bonus +" + yb.pts + ".");
-    if (ub) subs.push("Upper bonus +" + ub.pts + ".");
+    if (yb) subs.push(word + " bonus +" + yb.pts + (yb.col != null ? " (column " + (yb.col + 1) + ")" : "") + ".");
+    if (ub) subs.push("Upper bonus +" + ub.pts + (ub.col != null ? " (column " + (ub.col + 1) + ")" : "") + ".");
     if (over) subs.push(over.winners.length > 1 ? "A tie at the top." : nm(over.winner) + " " + vb(over.winner, "win", "wins") + ".");
     return { t: t, s: subs.join(" "), k: over ? "win" : sc.zero ? "bad" : yb || ub ? "win" : "" };
   }
   return null;
 };
 
-/* ---------- the scorecard as data: rows (a box each) x cells (a seat each). prev = the points the seat on turn could write, by box (null = hide) ---------- */
-PU.cardModel = function (cats, D, o) {
-  o = o || {};
-  var rows = cats.map(function (ct) {
-    return { id: ct.id, name: ct.name, sec: ct.sec, how: ct.how, cells: D.card.map(function (cd, s) {
-      var v = cd[ct.id];
-      if (v !== null && v !== undefined) return { k: v === 0 ? "zero" : "done", v: v };
-      var pv = o.prev && s === D.cur ? o.prev[ct.id] : null;
-      if (pv) return pv.ok ? { k: "prev", v: pv.pts, joker: !!pv.joker, pick: o.pick === ct.id } : { k: "no", v: pv.pts, why: pv.why || "" };
-      return { k: "open", v: null };
-    }) };
-  });
-  return { rows: rows, up: D.up.slice(), ub: D.ub.slice(), yb: D.yb.slice(), tot: D.tot.slice(), n: D.card.length, cur: D.cur };
+/* ---------- what the paper sheet draws (sheet.js): the display state plus the points the seat on turn could write now ---------- */
+/* prevCells: the cells of seat s that the engine's potential() lists, as {"box|col": {pts, ok, joker, why, pick}} */
+PU.prevCells = function (G, s, pot, S) {
+  var out = {}, k, p, why = PU.jokerWhy(G, s);
+  for (k in pot) {
+    p = pot[k];
+    out[k] = { pts: p.pts, ok: !!p.ok, joker: !!p.joker, why: p.ok ? "" : why, pick: !!(S && S.pick && p.ok && S.pick === p.c && (S.col || 0) === (p.col || 0)) };
+  }
+  return out;
+};
+/* o = { view, how, fit, G, pot (PU.potMap or null), S, on (a person may tap now), newCell } */
+PU.sheetModel = function (D, o) {
+  var m = { cur: D.cur, view: o.view == null ? -1 : o.view, how: o.how || "full", fit: !!o.fit, newCell: o.newCell || null, prev: null,
+    players: D.cols.map(function (cs, s) { return { tot: D.tot[s], cols: cs }; }) };
+  if (o.G && o.pot && D.cur >= 0 && !D.over) m.prev = { seat: D.cur, on: !!o.on, cells: PU.prevCells(o.G, D.cur, o.pot, o.S) };
+  return m;
 };
 /* the end of the game: a few plain facts from the engine's standings rows */
 PU.factsFor = function (G) {
   var rows = E.standings(G), out = [], best = 0, nm = function (r) { return r.name; };
   var yz = rows.filter(function (r) { return r.yahtzees > 0; }), ubw = rows.filter(function (r) { return r.upperBonus; }), z = rows.slice().sort(function (a, b) { return b.zeros - a.zeros || a.s - b.s; });
-  var word = G.o.version === "yatzy" ? "Yatzy" : "Yahtzee";
+  var word = wordOf(G.o.version);
   rows.forEach(function (r) { if (r.yahtzees > best) best = r.yahtzees; });
   if (best > 0) out.push("Most " + word + "s: " + yz.filter(function (r) { return r.yahtzees === best; }).map(nm).join(" & ") + " (" + best + ")");
   else out.push("Nobody rolled a " + word);
@@ -132,21 +155,25 @@ PU.factsFor = function (G) {
   if (z[0] && z[0].zeros > 0) out.push("Most zeros: " + z.filter(function (r) { return r.zeros === z[0].zeros; }).map(nm).join(" & ") + " (" + z[0].zeros + ")");
   return out;
 };
+/* Victory: "124 + 131 + 98 = 353" for Triple Yahtzee (the three column totals), the plain total otherwise */
+PU.totalsText = function (r) { return r.cols ? r.cols.map(function (c) { return c.total; }).join(" + ") + " = " + r.total : String(r.total); };
 
-/* ---------- a person's turn: holds, the picked box, the big button ---------- */
-PU.fresh = function (nd) { var h = [], i; for (i = 0; i < (nd || 5); i++) h.push(false); return { holds: h, pick: null }; };
+/* ---------- a person's turn: holds, the picked box (and column), the big button ---------- */
+PU.fresh = function (nd) { var h = [], i; for (i = 0; i < (nd || 5); i++) h.push(false); return { holds: h, pick: null, col: null }; };
 PU.nHeld = function (S) { var n = 0; S.holds.forEach(function (x) { if (x) n++; }); return n; };
 PU.keepList = function (S) { var k = []; S.holds.forEach(function (x, i) { if (x) k.push(i); }); return k; };
 PU.canToggle = function (G, s) { return !!G && !G.over && G.turn === s && G.rolled > 0 && G.rolled < G.o.rolls; };
 PU.toggle = function (S, G, s, i) {
   if (!PU.canToggle(G, s) || !(i >= 0 && i < S.holds.length)) return false;
-  S.holds[i] = !S.holds[i]; S.pick = null; return true;
+  S.holds[i] = !S.holds[i]; S.pick = null; S.col = null; return true;
 };
 PU.clearHolds = function (S) { var had = PU.nHeld(S) > 0; S.holds = S.holds.map(function () { return false; }); return had; };
 PU.setHolds = function (S, list) { S.holds = S.holds.map(function (x, i) { return list.indexOf(i) >= 0; }); };
 PU.rollAllowed = function (S, G, s) { return !!G && !G.over && G.turn === s && G.rolled < G.o.rolls && (G.rolled === 0 || PU.nHeld(S) < G.nd); };
 PU.rollMove = function (S, G, s) { return G.rolled === 0 ? { t: "roll", s: s } : { t: "roll", s: s, keep: PU.keepList(S) }; };
-PU.potMap = function (G, s) { var m = {}; E.potential(G, s).forEach(function (p) { m[p.c] = p; }); return m; };
+PU.potMap = function (G, s) { var m = {}; E.potential(G, s).forEach(function (p) { m[PU.pk(p.c, p.col)] = p; }); return m; };
+/* the move that writes the picked box: Triple names the column */
+PU.scoreMove = function (G, s, c, col) { var m = { t: "score", s: s, c: c }; if (isTriple(G.o.version)) m.col = col || 0; return m; };
 /* why a box is off while the Joker rule limits the choice: a short phrase */
 PU.jokerWhy = function (G, s) {
   var jk = E.jokerInfo(G, s), v = G.o.version;
@@ -156,25 +183,42 @@ PU.jokerWhy = function (G, s) {
   if (jk.mode === "zero") return "Joker: use an upper box";
   return "";
 };
-/* the state of one box of seat s (the seat on turn; pot = PU.potMap): done / zero / ok (can be picked) / no (the rules forbid it now) / open (no dice yet) */
-PU.boxState = function (G, s, c, pot) {
-  var v = G.card[s][c];
+/* the plain-words explanation of five alike (a Yahtzee roll) for the page: Triple Yahtzee uses the engine's own sentence (jokerInfo.why); Yahtzee gets the same kind of sentence */
+PU.jokerNote = function (G, s) {
+  if (!G || G.over || G.turn !== s || G.rolled < 1) return "";
+  var jk = E.jokerInfo(G, s), v = G.o.version; if (!jk.five || v === "yatzy") return "";
+  if (jk.why) return jk.why;
+  var card = G.card[s], face = boxName(v, E.UPPER[jk.face - 1]), bon = jk.bonus ? "It earns the 100-point Yahtzee bonus. " : "";
+  if (card.yahtzee === null) return "Five alike! The Yahtzee box is open: score 50 there, or write the dice in any other box as usual.";
+  var head = "Another Yahtzee: it is a Joker. " + bon;
+  if (jk.mode === "upper") return head + "Joker rule: it must go in the " + face + " box.";
+  if (jk.mode === "lower") return head + "Joker rule: the " + face + " box is filled, so it must go in an open lower box. Full House counts 25, Small Straight 30, Large Straight 40.";
+  if (jk.mode === "zero") return head + "Joker rule: the " + face + " box and every lower box are filled, so you must write a 0 in an open upper box.";
+  if (jk.mode === "free") return head + "Free choice: any open box. Full House 25, Small Straight 30 and Large Straight 40 count in full once the " + face + " box is filled.";
+  return head + "There is no Joker rule here: it scores as the dice are.";
+};
+/* the state of one cell of seat s (the seat on turn; pot = PU.potMap): done / zero / ok (can be picked) / no (the rules forbid it now) / open (no dice yet) */
+PU.boxState = function (G, s, c, pot, col) {
+  var v = PU.cardOf(G, s, col)[c];
   if (v !== null) return { k: v === 0 ? "zero" : "done", v: v };
-  var p = pot && pot[c];
+  var p = pot && pot[PU.pk(c, col)];
   if (!p) return { k: "open" };
   if (!p.ok) return { k: "no", v: p.pts, w: PU.jokerWhy(G, s) };
   return { k: "ok", v: p.pts, j: p.joker, zero: p.pts === 0 };
 };
-PU.select = function (S, G, s, c, pot) {
-  var b = PU.boxState(G, s, c, pot);
+PU.select = function (S, G, s, c, pot, col) {
+  col = col || 0;
+  var b = PU.boxState(G, s, c, pot, col);
   if (G.over || G.turn !== s || b.k !== "ok") return false;
-  S.pick = S.pick === c ? null : c; return true;
+  if (S.pick === c && (S.col || 0) === col) { S.pick = null; S.col = null; } else { S.pick = c; S.col = col; }
+  return true;
 };
+PU.isPicked = function (S, c, col) { return !!S.pick && S.pick === c && (S.col || 0) === (col || 0); };
 PU.pickInfo = function (S, G, s, pot) {
   if (!S.pick || G.over || G.turn !== s) return null;
-  var p = pot && pot[S.pick]; if (!p || !p.ok) return null;
-  var name = boxName(G.o.version, S.pick);
-  return { c: S.pick, name: name, pts: p.pts, zero: p.pts === 0, joker: !!p.joker, text: "Score " + p.pts + " in " + name, warn: p.pts === 0 ? "That box will get 0 points." : "" };
+  var p = pot && pot[PU.pk(S.pick, S.col)]; if (!p || !p.ok) return null;
+  var name = boxName(G.o.version, S.pick), ct = PU.colText(G.o.version, S.col || 0);
+  return { c: S.pick, col: S.col || 0, name: name, pts: p.pts, zero: p.pts === 0, joker: !!p.joker, text: "Score " + p.pts + " in " + name + ct, warn: p.pts === 0 ? "That box will get 0 points." : "" };
 };
 /* the big button: o = { act (a person may act now), name (who is on turn), busy, intro } -> { mode, label, sub, on, warn } */
 PU.goState = function (S, G, o) {
@@ -200,20 +244,19 @@ PU.hintFor = function (S, G, o) {
   if (o.intro) return "Deciding who goes first.";
   if (!o.act) return o.busy ? "" : o.name + (o.name === "You" ? " are" : " is") + " playing.";
   var s = G.turn, left = G.o.rolls - G.rolled, who = o.hot ? o.name + ": " : "", tap = o.tap || "tap", pot = G.rolled > 0 ? PU.potMap(G, s) : null, pi = PU.pickInfo(S, G, s, pot), h = PU.nHeld(S), t;
+  var tri = isTriple(G.o.version), pickA = tri ? "pick a box in any column" : "pick a box";
   if (pi) t = pi.zero ? "Careful: this scratches the box for 0 points. Press the button to write it in, or Cancel." : "Press the button to write it in, or Cancel.";
   else if (G.rolled === 0) t = "Press Roll to throw the five dice.";
-  else if (left > 0 && h >= G.nd) t = "All five held: pick a box to score.";
+  else if (left > 0 && h >= G.nd) t = "All five held: " + pickA + " to score.";
   else if (left > 0) {
-    if (h) t = "Holding " + (h === 1 ? "1 die" : h + " dice") + ". Roll the others, or pick a box.";
-    else t = tap.charAt(0).toUpperCase() + tap.slice(1) + " dice to hold them, then roll again, or pick a box.";
+    if (h) t = "Holding " + (h === 1 ? "1 die" : h + " dice") + ". Roll the others, or " + pickA + ".";
+    else t = tap.charAt(0).toUpperCase() + tap.slice(1) + " dice to hold them, then roll again, or " + pickA + ".";
   }
-  else t = "No rolls left: pick a box to score.";
+  else t = "No rolls left: " + pickA + " to score.";
   return who + t;
 };
 
 /* ================= drawing ================= */
-function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-
 /* the five dice: a button each (tap to hold), the face inside it (the tumble turns the face, never the button), a HELD label under it */
 PB.dice = function (box, nd, onTap) {
   box.innerHTML = ""; var els = [], i;
@@ -231,56 +274,6 @@ PB.dice = function (box, nd, onTap) {
     held: function (i, b) { var d = els[i]; if (!d || d.held === !!b) return; d.held = !!b; d.slot.classList.toggle("is-held", d.held); d.btn.setAttribute("aria-pressed", String(d.held)); label(i); },
     enabled: function (i, b) { var d = els[i]; if (!d) return; b = !!b; if (d.on === b && d.btn.disabled === !b) return; d.on = b; d.btn.disabled = !b; label(i); }
   };
-};
-
-/* the scorecard: a header row (a column per player), a row per box, the sums. o = { cats, n, version, yBonus, seatNo(s) }. Open boxes are buttons (disabled unless the player on
-   turn may pick them), so the D-pad can land on them. Returns { rows, sums, heads, el, one(view) }. */
-PB.card = function (el, o, onBox) {
-  var n = o.n, html = "", s, upCount = o.cats.filter(function (c) { return c.sec === "upper"; }).length, extra = [["up", "Upper total"], ["ub", "Upper bonus"]];
-  if (o.version === "yahtzee" && o.yBonus) extra.push(["yb", "Yahtzee bonus"]);
-  extra.push(["tot", "Total"]);
-  html += '<div class="yz-r yz-r--hd" role="row"><div class="yz-l" role="columnheader"><span>Box</span></div>';
-  for (s = 0; s < n; s++) html += '<div class="yz-h" data-s="' + s + '" data-seat="' + o.seatNo(s) + '" role="columnheader"><span class="yz-tn" aria-hidden="true"></span><span class="yz-nm"></span></div>';
-  html += "</div>";
-  o.cats.forEach(function (c, ri) {
-    html += '<div class="yz-r' + (ri === upCount ? " yz-r--sep" : "") + '" data-r="' + c.id + '" role="row"><div class="yz-l" role="rowheader" title="' + esc(c.how) + '"><span class="yz-ln">' + esc(c.name) + '</span><small class="yz-how">' + esc(c.how) + "</small></div>";
-    for (s = 0; s < n; s++) html += '<div class="yz-c" data-s="' + s + '" data-seat="' + o.seatNo(s) + '" role="cell"><button type="button" class="yz-bx" data-r="' + c.id + '" data-s="' + s + '" disabled><span class="yz-v"></span><small class="yz-w"></small></button></div>';
-    html += "</div>";
-  });
-  extra.forEach(function (x, xi) {
-    html += '<div class="yz-r yz-r--sum' + (xi === 0 ? " yz-r--sep" : "") + (x[0] === "tot" ? " yz-r--tot" : "") + '" data-r="' + x[0] + '" role="row"><div class="yz-l" role="rowheader"><span class="yz-ln">' + x[1] + '</span><small class="yz-how"></small></div>';
-    for (s = 0; s < n; s++) html += '<div class="yz-c yz-c--sum" data-s="' + s + '" data-seat="' + o.seatNo(s) + '" role="cell"><span class="yz-v"></span></div>';
-    html += "</div>";
-  });
-  el.innerHTML = html; el.style.setProperty("--n", n); el.style.setProperty("--rows", 1 + o.cats.length + extra.length);
-  var rows = {}, sums = {}, heads = [];
-  Array.prototype.forEach.call(el.querySelectorAll(".yz-r"), function (r) {
-    var id = r.getAttribute("data-r"), cells = [];
-    if (!id) return;
-    Array.prototype.forEach.call(r.querySelectorAll(".yz-c"), function (c) { cells[+c.getAttribute("data-s")] = { cell: c, base: c.className, btn: c.querySelector(".yz-bx"), v: c.querySelector(".yz-v"), w: c.querySelector(".yz-w"), sig: "" }; });
-    var ref = { row: r, id: id, label: r.querySelector(".yz-ln"), how: r.querySelector(".yz-how"), cells: cells };
-    if (r.classList.contains("yz-r--sum")) sums[id] = ref; else rows[id] = ref;
-  });
-  Array.prototype.forEach.call(el.querySelectorAll(".yz-h"), function (h) { heads[+h.getAttribute("data-s")] = { el: h, nm: h.querySelector(".yz-nm"), sig: "" }; });
-  if (el._yzc) el.removeEventListener("click", el._yzc);
-  el._yzc = function (e) { var b = e.target.closest ? e.target.closest(".yz-bx") : null; if (b && !b.disabled) onBox(b.getAttribute("data-r"), +b.getAttribute("data-s"), e); };
-  el.addEventListener("click", el._yzc);
-  el.setAttribute("data-n", n);
-  return { el: el, rows: rows, sums: sums, heads: heads, n: n,
-    one: function (view) {   // compact: only the viewed player's column (view < 0: all of them)
-      el.classList.toggle("is-one", view >= 0);
-      Array.prototype.forEach.call(el.querySelectorAll("[data-s]"), function (c) { if (c.classList.contains("yz-bx")) return; c.classList.toggle("is-view", view >= 0 && +c.getAttribute("data-s") === view); });
-    } };
-};
-/* set one cell (cheap when nothing changed): st = { cls, text, label, on (button enabled), sel, w } */
-PB.setCell = function (ref, st) {
-  var sig = st.cls + "|" + st.text + "|" + st.label + "|" + st.on + "|" + st.sel + "|" + (st.w || "");
-  if (ref.sig === sig) return; ref.sig = sig;
-  ref.cell.className = ref.base + (st.cls ? " " + st.cls : "") + (ref.cell.classList.contains("is-view") ? " is-view" : "");
-  if (ref.btn) {
-    ref.btn.disabled = !st.on; ref.btn.setAttribute("aria-label", st.label); ref.btn.setAttribute("aria-pressed", String(!!st.sel));
-    ref.v.innerHTML = st.text; ref.w.textContent = st.w || "";
-  } else { ref.v.innerHTML = st.text; ref.cell.setAttribute("aria-label", st.label); }
 };
 
 g.YahtzeePage = { Pure: PU, Board: PB };

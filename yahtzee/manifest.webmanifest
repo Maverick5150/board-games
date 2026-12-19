@@ -1,7 +1,7 @@
 {
   "name": "Yahtzee",
   "short_name": "Yahtzee",
-  "description": "Yahtzee and Yatzy: roll five dice, hold the ones you like and fill your scorecard. One to eight players, alone, with friends or against computers.",
+  "description": "Yahtzee, Yatzy and Triple Yahtzee: roll five dice, hold the ones you like and fill your scorecard. One to eight players, alone, with friends or against computers.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

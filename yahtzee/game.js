@@ -1,18 +1,20 @@
-/* YAHTZEE (and the Scandinavian Yatzy): the page controller: setup, the table, the pace of every move, the computers' beat, Menu, saves, TV and the Victory screen.
-   The rules live in engine.js (pure: no DOM, no clock), the computers' play in brain.js and the drawing in board.js; this file drives them.
+/* YAHTZEE (the Scandinavian Yatzy and Triple Yahtzee too): the page controller: setup, the table, the pace of every move, the computers' beat, Menu, saves, TV and the Victory screen.
+   The rules live in engine.js (pure: no DOM, no clock), the computers' play in brain.js, the dice and the pure helpers in board.js and the paper score sheet in sheet.js; this file drives them.
    TURN INPUT (one rule, written down). A turn is: Roll, then up to (rolls - 1) more rolls keeping the dice you hold, then one box of the scorecard.
    - HOLD: tap a die (click it, press 1 to 5, or OK on it on the TV) to hold it: a held die is raised, ringed in gold AND labelled "HELD". Holds are local until "Roll again", which sends keep = the held dice.
      All five held: the button is off ("Pick a box"); a hold change clears the picked box.
    - SCORE: tap a box (a click, OK on the TV) and it LIGHTS UP and the big button reads "Score 25 in Full House" (a zero warns: "Score 0 in Ones", red); the button writes it in (a double click on the box,
      OK on the lit box on the TV, Enter on a desktop do the same). Another tap on a box moves the pick, a tap on the lit box (a touch) or Cancel clears it. A box the Joker rule forbids is off and says why.
+     Triple Yahtzee: the same, with the box IN A COLUMN ("Score 40 in Large Straight, column 2"); the move carries the column (col 0..2).
    - Desktop: Space or R rolls, 1-5 hold, Enter scores the picked box, hovering a box marks it and tells its points. TV: the D-pad moves between the dice, the buttons and the open boxes; Back = undo the pick,
      then clear the holds, then Menu.
    - Phones show one scorecard at a time (the player on turn) with a strip of everybody's totals above it; tap a name to look at another card (the turn does not change).
+     The same goes for Triple Yahtzee with more than three players on a window that is not the TV (three columns each).
    - play(move): apply to the engine, save, replay the engine's events on the display state (the rolled dice tumble, a score pops in), redraw everything from G (sync()), then drive(). A reload or Continue draws the same table.
    - The computers: a visible thinking beat (the search runs after a short delay so the indicator paints first), then the kept dice are marked HELD, then they roll. */
 (function () {
 "use strict";
-var YZ = window.Yahtzee, E = YZ.Engine, YP = window.YahtzeePage, PU = YP.Pure, PB = YP.Board;
+var YZ = window.Yahtzee, E = YZ.Engine, YP = window.YahtzeePage, PU = YP.Pure, PB = YP.Board, SH = YZ.Sheet;
 function BR() { return YZ.Brain || null; }
 var $ = function (id) { return document.getElementById(id); };
 var GAME = "yahtzee", CFGKEY = "yahtzee_cfg";
@@ -53,7 +55,7 @@ var ROLES = ["you", "friend", "cpu"], SKILLS = ["easy", "medium", "hard", "exper
 function defaults() { return { version: "yahtzee", over: {}, n: 2, roles: ["you", "cpu", "cpu", "cpu", "cpu", "cpu", "cpu", "cpu"], skills: ["medium", "medium", "medium", "medium", "medium", "medium", "medium", "medium"], speed: "medium" }; }
 var cfg = defaults();
 var G = null, D = null, gen = 0, timer = null, busy = false;
-var ui = { intro: false, finished: -1, winShown: -1, result: false, cont: false, rulesOpen: false, S: PU.fresh(5), held: [], view: 0, viewKey: "", hv: "", ptr: "mouse", fpClosedAt: 0, log: [], msg: { t: "", k: "" },
+var ui = { intro: false, finished: -1, winShown: -1, result: false, cont: false, rulesOpen: false, S: PU.fresh(5), held: [], view: 0, viewKey: "", hv: "", ptr: "mouse", one: false, jk: "", fpClosedAt: 0, log: [], msg: { t: "", k: "" },
   say: null, sayT: 0, cpuRun: false, thinking: -1, turnKey: "", cmp: false, humanActed: false, confirmAt: 0, tapAt: 0, hint: null, newCell: null, anim: false, cueTok: 0, tableWait: false, cat: [], pot: null, potKey: "", lastFocusKey: "" };
 var dice = null, card = null, cats = [], mismatch = 0, mmText = "", counters = { steps: 0, plays: 0, taps: 0 }, stats = { ms: 0, maxThink: 0 }, clock0 = 0, nameUI = null, lastRolls = -1;
 
@@ -93,6 +95,8 @@ function nm(s) { return (G && G.players[s] && G.players[s].name) || "Player " + 
 function you(s) { return nm(s) === "You"; }
 function vb(s, plain, third) { return you(s) ? plain : third; }
 function word() { return G && G.o.version === "yatzy" ? "Yatzy" : "Yahtzee"; }
+function isTriple() { return !!(G && G.o.version === E.TRIPLE); }
+function nCols() { return G && G.o.version === E.TRIPLE ? E.NCOLS : 1; }
 function humanToAct() { return !!(G && !G.over && !ui.intro && !busy && !paused() && isHuman(G.turn)); }
 
 /* the play clock (Victory's time): it runs while the table is on screen */
@@ -182,12 +186,12 @@ function drawSeats() {
   $("seatTokens").innerHTML = labels.map(function (x, i) { return '<span class="bg-token" data-seat="' + SEATNO[i] + '" aria-hidden="true">' + esc(initials(x)) + "</span>"; }).join("");
   var o = curOpts();
   $("seatHead").textContent = n === 1 ? "Solitaire: one player" : n + " at the table" + (nh === 0 ? " · watch mode" : nh > 1 ? " · " + nh + " share this " + (tv ? "TV" : "device") : "");
-  $("seatNote").textContent = (n === 1 ? "You play alone and try to beat your best score. " : "") + plural(E.categories(o.version).length, "round") + " · " + plural(o.rolls, "roll") + " a turn" + (nh > 1 ? " · pass the " + (tv ? "remote" : "device") + " on each turn" : "");
+  $("seatNote").textContent = (n === 1 ? "You play alone and try to beat your best score. " : "") + plural(E.versionInfo(o.version).rounds, "round") + " · " + plural(o.rolls, "roll") + " a turn" + (nh > 1 ? " · pass the " + (tv ? "remote" : "device") + " on each turn" : "");
   $("seatDesc").textContent = "1 to 8 players. Each seat is you, a friend on this " + (tv ? "TV" : "device") + ", or a computer. 0 people = watch the computers play.";
   drawFirst();
   var nc = n - nh;
   $("skillNote").hidden = !nc;
-  $("skillNote").textContent = nc ? ((YZ.Brain && YZ.Brain.NOTE) || "Skill sets how well the computer plays.") + (o.version === "yatzy" ? " In Yatzy, Expert plays like Hard." : "") : "";
+  $("skillNote").textContent = nc ? ((YZ.Brain && YZ.Brain.NOTE) || "Skill sets how well the computer plays.") + (o.version === "yatzy" ? " In Yatzy, Expert plays like Hard." : "") + (o.version === E.TRIPLE ? " In Triple Yahtzee the computers choose the column too." : "") : "";
   syncStart();
 }
 var FIRSTDESC = { roll: "Everyone rolls all five dice and the highest total goes first (a tie is rolled again by the tied players). Play then passes to the left.", seat0: "Player 1 goes first and play passes to the left.", rotate: "The start passes to the next player each game." };
@@ -205,13 +209,14 @@ function drawFirst() {
 }
 /* a short rules reminder, from the options in force */
 function drawHow() {
-  var o = curOpts(), v = o.version, y = v === "yatzy", nb = E.categories(v).length, ub = E.ubValue(o), h = [];
-  h.push("<b>A turn:</b> roll the five dice. Tap dice to <b>hold</b> them and roll the rest again, up to " + plural(o.rolls, "roll") + " in all. Then write the dice in <b>one box</b> of your scorecard.");
-  h.push("<b>Boxes:</b> " + nb + " boxes, one a turn, " + nb + " rounds. A box can only be used once; if nothing fits you must <b>scratch</b> a box for 0.");
-  h.push("<b>Upper section:</b> Ones to Sixes count the dice of that number. " + E.UPPER_AT + " or more there earns a <b>" + ub + "-point bonus</b>.");
-  if (y) h.push("<b>" + "Yatzy:" + "</b> five of a kind is 50. One Pair and Two Pairs add up the pairs. Small Straight is 1-2-3-4-5 (15), Large Straight 2-3-4-5-6 (20). No Jokers and no extra bonus.");
+  var o = curOpts(), v = o.version, y = v === "yatzy", t3 = v === E.TRIPLE, vi = E.versionInfo(v), nb = vi.boxes, ub = E.ubValue(o), h = [];
+  h.push("<b>A turn:</b> roll the five dice. Tap dice to <b>hold</b> them and roll the rest again, up to " + plural(o.rolls, "roll") + " in all. Then write the dice in <b>one box</b> of your score card" + (t3 ? ", in any of its three columns" : "") + ".");
+  h.push("<b>Boxes:</b> " + nb + " boxes, one a turn, " + vi.rounds + " rounds. A box can only be used once; if nothing fits you must <b>scratch</b> a box for 0.");
+  h.push("<b>Upper section:</b> Ones to Sixes count the dice of that number. " + E.UPPER_AT + " or more there earns a <b>" + ub + "-point bonus</b>" + (t3 ? " in that column" : "") + ".");
+  if (t3) h.push("<b>Three columns:</b> every column is a whole Yahtzee card at face value, with its own total and its own upper bonus. You add the three totals for your grand total. The three Yahtzee boxes are your three Yahtzees" + (o.yBonus ? "; after all three are filled each extra Yahtzee is a <b>Joker</b> and earns <b>100 more</b> when " + (o.ybWhen === "any" ? "at least one of them holds 50" : "all three hold 50") : "") + ".");
+  else if (y) h.push("<b>" + "Yatzy:" + "</b> five of a kind is 50. One Pair and Two Pairs add up the pairs. Small Straight is 1-2-3-4-5 (15), Large Straight 2-3-4-5-6 (20). No Jokers and no extra bonus.");
   else h.push("<b>Yahtzee:</b> five of a kind is 50" + (o.yBonus ? ", and <b>100 more</b> for every extra Yahtzee" : "") + (o.joker === "forced" ? ". A second Yahtzee is a <b>Joker</b> and must go where the rules say." : o.joker === "free" ? ". A second Yahtzee is a Joker you may place in any open box." : ".") + "");
-  h.push("<b>The end:</b> after the last round the highest total wins" + (cfg.n > 1 ? "; ties share a place." : "."));
+  h.push("<b>The end:</b> after the last round the highest " + (t3 ? "grand total" : "total") + " wins" + (cfg.n > 1 ? "; ties share a place." : "."));
   $("howList").innerHTML = h.map(function (x) { return "<li>" + x + "</li>"; }).join("");
 }
 function noopRow(h, o, n) {
@@ -225,7 +230,7 @@ function drawHouse() {
   keepFocus(box, "data-k", function () {
     box.innerHTML = "";
     houseList(o, n).forEach(function (h) {
-      var key = h[0], tag = tagHTML(h[4]), row, ds = E.HDESC[key] || "";
+      var key = h[0], tag = tagHTML(h[4]), row, ds = E.houseDesc(o.version, key) || "";
       if (h[2] === "bool") {
         row = document.createElement("label"); row.className = "bg-row";
         row.innerHTML = '<span class="bg-row__main"><span class="bg-row__title">' + esc(h[1]) + " " + tag + "</span>" + (ds ? '<span class="bg-row__desc">' + esc(ds) + "</span>" : "") + '</span><input type="checkbox" class="bg-toggle" data-k="' + key + '"' + (o[key] ? " checked" : "") + ">";
@@ -390,35 +395,40 @@ function startGame(prev) {
   G = E.newGame(curOpts(), players, null, prev || null);
   stats = { ms: 0, maxThink: 0 }; clock0 = 0; ui.winShown = -1; ui.result = false; ui.finished = -1; ui.intro = true;
   var br = BR();
-  if (br && br.preload && G.o.version === "yahtzee" && players.some(function (p) { return !p.human && p.skill === "expert"; })) { try { br.preload(); } catch (e) { } }
+  if (br && br.preload && (G.o.version === "yahtzee" || G.o.version === E.TRIPLE) && players.some(function (p) { return !p.human && p.skill === "expert"; })) { try { br.preload(); } catch (e) { } }
   startUI(); save();
 }
 function startUI() {
   Sound.music("rummy500");
   cats = E.categories(G.o.version);
   dice = PB.dice($("yzDice"), G.nd, function (i) { tapDie(i); });
-  card = PB.card($("yzCard"), { cats: cats, n: G.n, version: G.o.version, yBonus: G.o.yBonus, seatNo: function (s) { return SEATNO[s]; } }, tapBox);
-  card._view = -2;
-  card.heads.forEach(function (h, s) { h.nm.textContent = nm(s); h.el.setAttribute("title", nm(s)); });
-  var ubv = E.ubValue(G.o);
-  if (card.sums.up) card.sums.up.how.textContent = "Needs " + E.UPPER_AT + " for the bonus";
-  if (card.sums.ub) card.sums.ub.how.textContent = "+" + ubv + " at " + E.UPPER_AT + " or more";
-  if (card.sums.yb) card.sums.yb.how.textContent = "+" + E.YB + " for each extra " + word();
+  updateCmp();
+  card = SH.render($("yzCard"), { version: G.o.version, cats: cats, nCols: nCols(), players: G.players.map(function (p, s) { return { name: p.name, seat: SEATNO[s] }; }), ubAt: E.UPPER_AT, ubVal: E.ubValue(G.o), ybVal: E.YB,
+    showYb: G.o.version !== "yatzy" && !!G.o.yBonus }, { onPick: function (s, id, col) { tapBox(id, s, col); } });
+  card._key = "";
   D = PU.publicOf(G); ui.S = PU.fresh(G.nd); ui.held = []; lastRolls = -1;
-  buildStrip(); buildRolls(); updateCmp();
+  buildStrip(); buildRolls();
   $("yzVer").textContent = versionOf(G.o.version).name;
   renderAll();
 }
 
 /* ================= layout ================= */
+/* cmp = a phone (upright or sideways): one scorecard at a time under a strip of players. one = the same on a window that is not a phone when Triple Yahtzee has too many columns (more than three players) */
 function updateCmp() {
   var c = false; try { c = !onTV() && !!(window.matchMedia && matchMedia("(max-width: 36em), (max-height: 31.25em)").matches); } catch (e) { c = false; }
-  var ch = c !== ui.cmp; ui.cmp = c; document.documentElement.classList.toggle("yz-cmp", c);
+  var one = c;
+  if (!one && !onTV() && G) {   // a window that is not a phone: one sheet at a time when every column would not fit the card box
+    var cells = nCols() * G.n, bw = $("yzCardBox").clientWidth, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    var need = (cells <= 2 ? 16 : cells <= 3 ? 12 : 9.5) + cells * (nCols() > 1 ? 3.4 : 4.2) + .6;
+    one = bw > 0 ? bw < need * rem : cells > 9;
+  }
+  var ch = c !== ui.cmp || one !== ui.one; ui.cmp = c; ui.one = one;
+  document.documentElement.classList.toggle("yz-cmp", c); document.documentElement.classList.toggle("yz-one", one);
   return ch;
 }
 function layoutPage() {
   var bar = document.querySelector(".bg-topbar"); if (bar) { var h = bar.getBoundingClientRect().height; if (h > 0) document.documentElement.style.setProperty("--yz-bar", Math.round(h) + "px"); }
-  if (updateCmp() && G && card) { card._view = -2; renderCard(); renderStrip(); }
+  if (updateCmp() && G && card) { card._key = ""; renderCard(); renderStrip(); }
 }
 var rafT = 0;
 function relayout() { if (rafT) return; rafT = requestAnimationFrame(function () { rafT = 0; layoutPage(); }); }
@@ -481,7 +491,7 @@ function hintText() {
   var act = humanToAct();
   if (!G.over && ui.tableWait) return "Loading the Expert brain...";
   if (!G.over && ui.thinking >= 0 && !busy) return nm(ui.thinking) + (you(ui.thinking) ? " are" : " is") + " thinking...";
-  if (act && ui.hv && !ui.S.pick) { var pot = curPot(), p = pot && pot[ui.hv]; if (p && p.ok) return PU.boxName(G.o.version, ui.hv) + ": " + p.pts + (p.pts === 1 ? " point" : " points") + (p.pts === 0 ? " (this scratches the box)" : "") + (p.joker ? " (Joker)" : ""); }
+  if (act && ui.hv && !ui.S.pick) { var pot = curPot(), p = pot && pot[ui.hv]; if (p && p.ok) return PU.boxName(G.o.version, p.c) + (isTriple() ? ", column " + ((p.col || 0) + 1) : "") + ": " + p.pts + (p.pts === 1 ? " point" : " points") + (p.pts === 0 ? " (this scratches the box)" : "") + (p.joker ? " (Joker)" : ""); }
   var tap = (onTV() || ui.ptr === "key") ? "press OK on" : ui.ptr === "mouse" ? "click" : "tap";
   var t = PU.hintFor(ui.S, G, { act: act, name: nm(G.turn), busy: busy, intro: ui.intro, hot: hotSeat(), tap: tap });
   if (act && G.rolled > 0) { var jw = PU.jokerWhy(G, G.turn); if (jw) t = jw + ". " + t; }
@@ -498,13 +508,13 @@ function renderCtl() {
   if (S.textContent !== gs.sub) S.textContent = gs.sub;
   go.setAttribute("aria-disabled", String(!gs.on)); go.classList.toggle("is-zero", !!gs.warn); go.setAttribute("data-mode", gs.mode);
   $("yzCancel").setAttribute("aria-disabled", String(!(act && ui.S.pick)));
-  renderHint(); hintBar();
+  renderHint(); hintBar(); renderJoker();
 }
 function hintBar() {
   var a = document.activeElement, ok = "Select", back = "Menu", act = humanToAct();
   if (a && a.classList && a.classList.contains("yz-die")) ok = ui.S.holds[+a.getAttribute("data-i")] ? "Release" : "Hold";
   else if (a && a.id === "yzGo") { var m = a.getAttribute("data-mode"); ok = m === "score" ? "Score it" : m === "roll" || m === "again" ? "Roll" : "Wait"; }
-  else if (a && a.classList && a.classList.contains("yz-bx")) ok = ui.S.pick === a.getAttribute("data-r") ? "Score it" : "Pick box";
+  else if (a && a.classList && a.classList.contains("ys-bx")) ok = PU.isPicked(ui.S, a.getAttribute("data-r"), +a.getAttribute("data-col")) ? "Score it" : "Pick box";
   else if (a && a.id === "yzCancel") ok = "Cancel";
   if (!setupShown() && act) back = ui.S.pick ? "Undo pick" : PU.nHeld(ui.S) ? "Clear holds" : "Menu";
   var o1 = $("hintOk"), o2 = $("hintBack"); if (o1.textContent !== ok) o1.textContent = ok; if (o2.textContent !== back) o2.textContent = back;
@@ -514,7 +524,7 @@ function buildStrip() {
   var el = $("yzStrip");
   el.innerHTML = G.players.map(function (p, s) { return '<button type="button" class="yz-pill" data-s="' + s + '"><span class="bg-token" data-seat="' + SEATNO[s] + '" aria-hidden="true">' + esc(initials(p.name)) + '</span><span class="yz-pill__n">' + esc(p.name) + '</span><span class="yz-pill__t"></span></button>'; }).join("");
   el.hidden = G.n < 2;
-  el.querySelectorAll(".yz-pill").forEach(function (b) { b.addEventListener("click", function () { ui.view = +b.dataset.s; ui.viewKey = dKey(); Sound.sfx("tick"); card._view = -2; renderCard(); renderStrip(); }); });
+  el.querySelectorAll(".yz-pill").forEach(function (b) { b.addEventListener("click", function () { ui.view = +b.dataset.s; ui.viewKey = dKey(); Sound.sfx("tick"); renderCard(); renderStrip(); }); });
 }
 function renderStrip() {
   if (!G || !D) return;
@@ -532,51 +542,40 @@ function renderStrip() {
     if (pr.left < sr.left) strip.scrollLeft += pr.left - sr.left - 6; else if (pr.right > sr.right) strip.scrollLeft += pr.right - sr.right + 6;
   }
 }
-function cellState(ct, s, pot, act) {
-  var v = D.card[s][ct.id], cur = !D.over && s === D.cur, c = cur ? " is-cur" : "";
-  if (v !== null && v !== undefined) {
-    var nw = ui.newCell && ui.newCell.s === s && ui.newCell.c === ct.id;
-    return { cls: (v === 0 ? "is-zero" : "is-done") + c + (nw ? " is-new" : ""), text: String(v), label: ct.name + ": " + (v === 0 ? "scratched, 0 points" : v + " points"), on: false, sel: false, w: "" };
+/* the sheet layout for this window: the TV fits every player's columns on one screen (rows share the height, how-to-score lines left out unless there is room); a phone shows one player;
+   a wide window shows everybody and scrolls inside the sheet box when it must */
+function sheetLayout() {
+  var NC = nCols(), n = G.n, cells = NC * n, tv = onTV(), one = ui.one, how, lwTv = 0;
+  if (tv) {   // the sheet is about 46rem wide beside the dice: the how-to-score words only where the label column can be about 19.5rem or more
+    var room = 46 - cells * (NC > 1 ? 2.95 : 4.4) - .5;
+    how = room >= 19.5 ? "inline" : "off"; lwTv = how === "inline" ? Math.min(22, room) : Math.max(9, Math.min(13, room));
   }
-  var p = cur && pot ? pot[ct.id] : null;
-  if (p) {
-    if (p.ok) {
-      var sel = !!(act && ui.S.pick === ct.id);
-      return { cls: "is-prev" + (p.joker ? " is-joker" : "") + (sel ? " is-sel" : "") + c, text: String(p.pts), label: ct.name + ": " + p.pts + (p.pts === 1 ? " point" : " points") + (p.pts === 0 ? ", scratches the box" : "") + (p.joker ? ", Joker" : "") + (sel ? ", picked" : (act ? ", press to pick" : "")), on: act, sel: sel, w: p.joker ? "Joker" : p.pts === 0 ? "scratch" : "" };
-    }
-    var why = PU.jokerWhy(G, s).replace(/^Joker: /, "");
-    return { cls: "is-no" + c, text: "&ndash;", label: ct.name + ": not allowed now" + (why ? ", Joker: " + why : ""), on: false, sel: false, w: why };
-  }
-  return { cls: "is-open" + c, text: "", label: ct.name + ": empty", on: false, sel: false, w: "" };
+  else if (one) how = NC > 1 ? "short" : "full";
+  else how = cells <= 2 ? "inline" : NC > 1 || n > 4 ? "off" : "inline";
+  return { view: one ? viewSeat() : -1, how: how, fit: tv, lwTv: lwTv };
 }
-function sumText(id, s) {
-  if (id === "up") return D.up[s] + (G.n <= 4 || ui.cmp ? '<small class="yz-of">/' + E.UPPER_AT + "</small>" : "");
-  if (id === "ub") { if (D.ub[s]) return "+" + D.ub[s]; var all = cats.filter(function (c) { return c.sec === "upper"; }).every(function (c) { return D.card[s][c.id] !== null; }); return all ? "0" : ""; }
-  if (id === "yb") return D.yb[s] ? "+" + (D.yb[s] * E.YB) : "";
-  return String(D.tot[s]);
-}
-function sumLabel(id, s) {
-  var nmx = nm(s), v = id === "up" ? D.up[s] : id === "ub" ? D.ub[s] : id === "yb" ? D.yb[s] * E.YB : D.tot[s];
-  return (id === "up" ? "Upper total" : id === "ub" ? "Upper bonus" : id === "yb" ? word() + " bonus" : "Total") + ", " + nmx + ": " + v;
+function sheetFont(lay) {
+  var NC = nCols(), n = G.n, tv = onTV(), f;
+  if (tv) f = n * NC <= 3 ? "var(--fs-lg)" : n * NC <= 6 ? "var(--fs-md)" : n * NC <= 12 ? "var(--fs-sm)" : "var(--fs-micro)";
+  else if (ui.one) f = NC > 1 ? "14px" : "14.5px";
+  else f = n * NC <= 3 ? "var(--fs-md)" : n * NC <= 5 ? "var(--fs-sm)" : "var(--fs-xs)";
+  var st = $("yzCard").style, cw = tv ? (NC > 1 ? "2.95rem" : "0px") : (ui.one ? (NC > 1 ? "0px" : "5.5rem") : (NC > 1 ? "3.4rem" : "0px"));
+  var lw = tv ? lay.lwTv + "rem" : ui.one ? (NC > 1 ? "6.4rem" : "") : (lay.how === "inline" ? "16rem" : n * NC <= 3 ? "12rem" : "9.5rem");
+  st.setProperty("--ys-f", f); st.setProperty("--ys-cw", cw); if (lw) st.setProperty("--ys-lw", lw); else st.removeProperty("--ys-lw");
+  if (tv) st.setProperty("--ys-rowh", "0px"); else st.removeProperty("--ys-rowh");
 }
 function renderCard() {
   if (!G || !D || !card) return;
-  var view = ui.cmp ? viewSeat() : -1, act = humanToAct(), pot = curPot(), s;
-  if (card._view !== view) { card.one(view); card._view = view; }
-  for (s = 0; s < G.n; s++) {
-    var hd = card.heads[s], on = !D.over && s === D.cur;
-    hd.el.classList.toggle("is-cur", on);
-  }
-  cats.forEach(function (ct) {
-    var row = card.rows[ct.id]; if (!row) return;
-    for (var q = 0; q < G.n; q++) PB.setCell(row.cells[q], cellState(ct, q, pot, act));
-  });
-  ["up", "ub", "yb", "tot"].forEach(function (id) {
-    var row = card.sums[id]; if (!row) return;
-    for (var q = 0; q < G.n; q++) PB.setCell(row.cells[q], { cls: (!D.over && q === D.cur ? "is-cur" : ""), text: sumText(id, q), label: sumLabel(id, q), on: false, sel: false });
-  });
+  var act = humanToAct(), pot = curPot(), lay = sheetLayout();
+  sheetFont(lay);
+  card.update(PU.sheetModel(D, { view: lay.view, how: lay.how, fit: lay.fit, G: G, pot: pot, S: ui.S, on: act, newCell: ui.newCell }));
 }
-function renderAll() { if (!G || !D) return; renderTop(); renderMsg(); renderDice(); renderRolls(); renderCtl(); renderStrip(); renderCard(); }
+function renderJoker() {
+  var el = $("yzJoker"), t = humanToAct() && G.rolled > 0 ? PU.jokerNote(G, G.turn) : "";
+  if (el.textContent !== t) { el.textContent = t; }
+  el.hidden = !t;
+}
+function renderAll() { if (!G || !D) return; renderTop(); renderMsg(); renderDice(); renderRolls(); renderCtl(); renderJoker(); renderStrip(); renderCard(); }
 function ensureTurn() {
   var k = gen + ":" + G.round + ":" + G.turn + ":" + (G.over ? 1 : 0);
   if (k !== ui.turnKey) { ui.turnKey = k; ui.S = PU.fresh(G.nd); ui.hv = ""; ui.held = []; }
@@ -600,7 +599,7 @@ function tvFocus(force) {
   if (!force && !bad) return;
   var go = $("yzGo"), t = null;
   if (go.getAttribute("aria-disabled") !== "true") t = go;
-  else t = document.querySelector("#yzDice .yz-die:not(:disabled)") || document.querySelector("#yzCard .yz-bx:not(:disabled)") || $("yzCancel");
+  else t = document.querySelector("#yzDice .yz-die:not(:disabled)") || document.querySelector("#yzCard .ys-bx:not(:disabled)") || $("yzCancel");
   focusTV(t);
 }
 
@@ -613,34 +612,35 @@ function tapDie(i) {
   if (G.rolled >= G.o.rolls) { bump(); hint("No rolls left: pick a box to score."); return; }
   if (PU.toggle(ui.S, G, G.turn, i)) { counters.taps++; ui.held = ui.S.holds.slice(); Sound.sfx("tick"); renderDice(); renderCtl(); renderCard(); }
 }
-function tapBox(id, s) {
+function tapBox(id, s, col) {
   if (!G || G.over || ui.intro || setupShown() || paused()) return;
+  col = isTriple() ? (col || 0) : 0;
   if (!humanToAct()) { bump(); hint("Wait for " + nm(G.turn) + "."); return; }
   if (s !== G.turn) { bump(); hint("That is " + nm(s) + "'s scorecard."); return; }
   if (now() - ui.confirmAt < 300) return;   // a double tap right after the score just written
-  var pot = curPot(), b = PU.boxState(G, s, id, pot);
+  var pot = curPot(), b = PU.boxState(G, s, id, pot, col);
   if (b.k === "no") { bump(); hint(b.w || "The rules do not allow that box now."); return; }
   if (b.k !== "ok") return;
   counters.taps++;
-  if (ui.S.pick === id && (ui.ptr === "key" || (ui.ptr === "mouse" && now() - ui.tapAt < 450))) { humanGo(); return; }   // OK on the lit box / a double click scores it
-  PU.select(ui.S, G, s, id, pot); ui.tapAt = now(); ui.hint = null; Sound.sfx("tick");
-  renderCtl(); renderCard();
+  if (PU.isPicked(ui.S, id, col) && (ui.ptr === "key" || (ui.ptr === "mouse" && now() - ui.tapAt < 450))) { humanGo(); return; }   // OK on the lit box / a double click scores it
+  PU.select(ui.S, G, s, id, pot, col); ui.tapAt = now(); ui.hint = null; Sound.sfx("tick");
+  renderCtl(); renderCard(); renderJoker();
 }
 function humanGo() {
   if (!humanToAct()) return false;
   var s = G.turn, st = PU.goState(ui.S, G, { act: true, name: nm(s) });
   if (!st.on) { bump(); hint(st.mode === "pickonly" ? "Pick a box to score." : "Nothing to do yet."); return false; }
   ui.confirmAt = now(); ui.humanActed = true; ui.hint = null; ui.hv = ""; ui.viewKey = "";
-  if (st.mode === "score") { var c = ui.S.pick; ui.S.pick = null; play({ t: "score", s: s, c: c }); return true; }
-  var m = PU.rollMove(ui.S, G, s); ui.S.pick = null; play(m); return true;
+  if (st.mode === "score") { var c = ui.S.pick, cl = ui.S.col; ui.S.pick = null; ui.S.col = null; play(PU.scoreMove(G, s, c, cl)); return true; }
+  var m = PU.rollMove(ui.S, G, s); ui.S.pick = null; ui.S.col = null; play(m); return true;
 }
 function rollKey() {   // Space or R on a desktop: roll (a picked box is let go)
   if (!humanToAct()) return false;
   if (!PU.rollAllowed(ui.S, G, G.turn)) { bump(); hint(G.rolled >= G.o.rolls ? "No rolls left: pick a box to score." : "All five held: pick a box to score."); return true; }
   ui.confirmAt = now(); ui.humanActed = true; ui.hint = null; ui.hv = ""; ui.viewKey = "";
-  var m = PU.rollMove(ui.S, G, G.turn); ui.S.pick = null; play(m); return true;
+  var m = PU.rollMove(ui.S, G, G.turn); ui.S.pick = null; ui.S.col = null; play(m); return true;
 }
-function cancelPick() { if (!humanToAct() || !ui.S.pick) return false; ui.S.pick = null; ui.hint = null; Sound.sfx("tick"); renderCtl(); renderCard(); return true; }
+function cancelPick() { if (!humanToAct() || !ui.S.pick) return false; ui.S.pick = null; ui.S.col = null; ui.hint = null; Sound.sfx("tick"); renderCtl(); renderCard(); return true; }
 $("yzGo").addEventListener("click", function () {
   if ($("yzGo").getAttribute("aria-disabled") === "true") { if (humanToAct()) { bump(); hint(G.rolled > 0 ? "Pick a box to score." : "Nothing to do yet."); } return; }
   humanGo();
@@ -669,13 +669,13 @@ window.addEventListener("keydown", function (e) {
 /* hover: a box lights up and its points are told (desktop) */
 $("yzCard").addEventListener("mouseover", function (e) {
   if (ui.ptr === "touch") return;
-  var b = e.target.closest ? e.target.closest(".yz-bx") : null, id = b && !b.disabled ? b.getAttribute("data-r") : "";
+  var b = e.target.closest ? e.target.closest(".ys-bx") : null, id = b && !b.disabled ? PU.pk(b.getAttribute("data-r"), +b.getAttribute("data-col")) : "";
   if (id === ui.hv) return;
-  ui.hv = id; $("yzCard").querySelectorAll(".yz-c.is-hv").forEach(function (c) { c.classList.remove("is-hv"); });
+  ui.hv = id; $("yzCard").querySelectorAll(".ys-c.is-hv").forEach(function (c) { c.classList.remove("is-hv"); });
   if (b && id) b.parentNode.classList.add("is-hv");
   renderHint();
 });
-$("yzCard").addEventListener("mouseleave", function () { if (!ui.hv) return; ui.hv = ""; $("yzCard").querySelectorAll(".yz-c.is-hv").forEach(function (c) { c.classList.remove("is-hv"); }); renderHint(); });
+$("yzCard").addEventListener("mouseleave", function () { if (!ui.hv) return; ui.hv = ""; $("yzCard").querySelectorAll(".ys-c.is-hv").forEach(function (c) { c.classList.remove("is-hv"); }); renderHint(); });
 document.addEventListener("focusin", hintBar);
 
 /* ================= the turn: pace the computers ================= */
@@ -711,7 +711,7 @@ async function cpuTurn(my, s) {
     ui.thinking = s; renderHint();
     var f = speedFactor(), tf = thinkOf(s), quick = ui.humanActed ? 0.8 : 1; ui.humanActed = false;
     var br = BR();
-    if (G.players[s].skill === "expert" && G.o.version === "yahtzee" && br && br.ready && !br.ready() && br.info && br.info().table !== "error") {
+    if (G.players[s].skill === "expert" && (G.o.version === "yahtzee" || G.o.version === E.TRIPLE) && br && br.ready && !br.ready() && br.info && br.info().table !== "error") {
       ui.tableWait = true; renderHint(); await waitTable(9000); ui.tableWait = false; if (my !== gen) return;
     }
     await sleep(Math.round(220 * f)); if (my !== gen) return;
@@ -791,22 +791,23 @@ async function doStep(my, st, line) {
       return;
     }
     case "score": {
-      PU.applyStep(D, st); ui.newCell = { s: st.s, c: st.c }; ui.held = [];
+      PU.applyStep(D, st); ui.newCell = { s: st.s, c: st.c, col: st.col || 0 }; ui.held = [];
       if (line) { ui.msg = { t: line.t, k: line.k }; }
       renderAll(); Sound.sfx(st.zero ? "tick" : "coin");
-      if (st.joker) await cue("JOKER!", PU.boxName(G.o.version, st.c) + ": " + st.pts, "", sp(900, 160));
-      else if (st.zero) await cue("0 in " + PU.boxName(G.o.version, st.c), "Scratched", "bad", sp(700, 140));
+      var ctx = isTriple() && st.col != null ? ", column " + (st.col + 1) : "";
+      if (st.joker) await cue("JOKER!", PU.boxName(G.o.version, st.c) + ctx + ": " + st.pts, "", sp(900, 160));
+      else if (st.zero) await cue("0 in " + PU.boxName(G.o.version, st.c) + ctx, "Scratched", "bad", sp(700, 140));
       else await sleep(dl(260));
       return;
     }
     case "yb": {
       PU.applyStep(D, st); renderAll(); Sound.sfx("bell");
-      await cue(word().toUpperCase() + " BONUS", "+" + st.pts + " points", "", sp(1100, 200));
+      await cue(word().toUpperCase() + " BONUS", "+" + st.pts + " points" + (isTriple() && st.col != null ? " · column " + (st.col + 1) : ""), "", sp(1100, 200));
       return;
     }
     case "ub": {
       PU.applyStep(D, st); renderAll(); Sound.sfx("bell");
-      await cue("UPPER BONUS", "+" + st.pts + " points · " + E.UPPER_AT + " reached", "calm", sp(1100, 200));
+      await cue("UPPER BONUS", "+" + st.pts + " points · " + E.UPPER_AT + " reached" + (isTriple() && st.col != null ? " · column " + (st.col + 1) : ""), "calm", sp(1100, 200));
       return;
     }
     case "turn": {
@@ -831,7 +832,7 @@ async function doStep(my, st, line) {
 document.addEventListener("bgui:firstplayer", function (e) { if (e.detail && e.detail.open === false) ui.fpClosedAt = Date.now(); });
 document.addEventListener("click", function (e) {   // the OK / tap that closes the show must not also press the control that gets the focus under it
   if (!ui.fpClosedAt || Date.now() - ui.fpClosedAt > 450) return;
-  var t = e.target && e.target.closest ? e.target.closest("#menuBtn, #homeBtn, #yzGo, #yzCancel, .yz-bx, .yz-die, .yz-pill") : null;
+  var t = e.target && e.target.closest ? e.target.closest("#menuBtn, #homeBtn, #yzGo, #yzCancel, .ys-bx, .yz-die, .yz-pill") : null;
   if (t) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 function diceShow(f) {
@@ -870,9 +871,10 @@ function openWin() {
   $("winEyebrow").textContent = "Game over · " + (min < 1 ? "under a minute" : min === 1 ? "1 minute" : min + " minutes");
   $("winTitle").textContent = G.n === 1 ? "Final score " + G.tot[0] : tied ? "A tie at the top" : (isHuman(G.winner) && single) ? "Victory" : nm(G.winner) + vb(G.winner, " win", " wins");
   $("winSub").textContent = "All " + G.R + " boxes are filled" + (G.n === 1 ? ". " + nm(0) + vb(0, " scored ", " scored ") + G.tot[0] + "." : ": the highest total wins. " + resultLine());
+  $("winList").classList.toggle("is-t3", isTriple());
   $("winList").innerHTML = rows.map(function (r) {
     var shared = rows.filter(function (x) { return x.place === r.place; }).length > 1, mark = r.place + (shared ? "=" : "");
-    return '<li class="' + (r.win ? "is-lead" : "") + '" data-s="' + r.s + '"><span class="yz-fr">' + mark + '</span><span class="bg-token" data-seat="' + SEATNO[r.s] + '" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="yz-fn">' + esc(r.name) + '</span><span class="yz-fc">' + r.total + " pts</span></li>";
+    return '<li class="' + (r.win ? "is-lead" : "") + '" data-s="' + r.s + '"><span class="yz-fr">' + mark + '</span><span class="bg-token" data-seat="' + SEATNO[r.s] + '" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="yz-fn">' + esc(r.name) + '</span><span class="yz-fc">' + (r.cols ? esc(PU.totalsText(r)).replace(/ = (\d+)$/, ' = <b>$1</b>') : r.total + " pts") + "</span></li>";
   }).join("");
   var yz = 0, ubn = 0, zr = 0; rows.forEach(function (r) { yz += r.yahtzees; if (r.upperBonus) ubn++; zr += r.zeros; });
   $("winStats").innerHTML = '<li class="bg-stat"><b>' + G.R + "</b><span>rounds</span></li>" + '<li class="bg-stat"><b>' + fmtTime(ms) + "</b><span>time</span></li>" +
@@ -938,14 +940,17 @@ if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").ca
 function domCard() {
   var out = { rows: {}, sums: {}, heads: [] };
   if (!card) return out;
-  Object.keys(card.rows).forEach(function (id) { out.rows[id] = card.rows[id].cells.map(function (c) { return c.v.textContent; }); });
-  Object.keys(card.sums).forEach(function (id) { out.sums[id] = card.sums[id].cells.map(function (c) { return c.v.textContent; }); });
+  Object.keys(card.rows).forEach(function (id) {
+    var flat = [];
+    card.rows[id].cells.forEach(function (cs) { if (cs) cs.forEach(function (c) { flat.push(c.v ? c.v.textContent : c.amt ? c.amt.textContent : ""); }); });
+    (card.rows[id].sum ? out.sums : out.rows)[id] = flat;
+  });
   out.heads = card.heads.map(function (h) { return h.nm.textContent; });
   return out;
 }
 window.__yahtzee = {
   get G() { return G; }, get D() { return D; }, cfg: cfg, ui: ui, play: play, drive: drive, startGame: startGame, intro: intro, counters: counters, domCard: domCard,
-  tapDie: tapDie, tapBox: function (id, s) { return tapBox(id, s == null && G ? G.turn : s); }, go: humanGo, cancel: cancelPick, roll: rollKey, sync: function () { if (!busy && G) sync(); },
+  tapDie: tapDie, tapBox: function (id, s, col) { return tapBox(id, s == null && G ? G.turn : s, col || 0); }, go: humanGo, cancel: cancelPick, roll: rollKey, sync: function () { if (!busy && G) sync(); },
   get stats() { return stats; }, mismatches: function () { return mismatch; }, mismatchText: function () { return mmText; }, cards: function () { return { dice: dice, card: card }; },
   state: function () {
     return { busy: busy, intro: ui.intro, gen: gen, cmp: ui.cmp, ptr: ui.ptr, thinking: ui.thinking, cpuRun: ui.cpuRun, over: !!(G && G.over), winShown: ui.winShown, finished: ui.finished, setup: setupShown(),
