@@ -483,6 +483,18 @@
     return '<div class="bg-seg mxp-seg mxp-aseg" role="group" aria-label="Announcers">' + [["voice", "Announcers on"], ["captions", "Captions only"], ["off", "Off"]].map(function (s) { var on = s[0] === m; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxa="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc"><b>Announcers:</b> two commentators (both men) call every race on the TV, out loud and in captions. A TV with no male voice installed shows captions only. The phones stay silent.</p>';
   }
+  /* fix2: the Party TV's Graphics (kept on this TV only, never the phone game's choice): Auto = FIRE TV, stepping down to FIRE TV LITE by itself on a slow TV (it
+     never leaves the 3D race because it is slow); Classic 2D only when picked here, or when the TV has no WebGL2 at all. The line under it says what the 3D view did
+     the last time (raceView diag) */
+  var TVGFXK = "bg_mxwar_tvgfx", TVGFX = [["auto", "Auto"], ["lite", "Fire TV Lite"], ["firetv", "Fire TV"], ["balanced", "Balanced"], ["high", "High"], ["2d", "Classic 2D"]];
+  function tvGfx() { try { var v = localStorage.getItem(TVGFXK); return /^(2d|lite|firetv|balanced|high)$/.test(v || "") ? v : "auto"; } catch (e) { return "auto"; } }
+  function graphicsRow() {
+    var g = tvGfx(), last = null; try { last = JSON.parse(localStorage.getItem("bg_mxwar_tvdiag") || "null"); } catch (e) { last = null; }
+    var nogl = !window.WebGL2RenderingContext;
+    return '<div class="bg-seg mxp-seg mxp-gseg" role="group" aria-label="Graphics">' + TVGFX.map(function (s) { var on = s[0] === g; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxg="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
+      '<p class="ps-vdesc" id="mxpGfxWhy"><b>Graphics:</b> ' + (nogl ? "this TV's browser has no WebGL2, so the race is drawn as the 2D track map." : g === "2d" ? "Classic 2D: the race is drawn as the 2D track map (chosen on this TV)." : "the 3D race. Auto starts at Fire TV and steps down to Fire TV Lite by itself if this TV is slow; it never drops to the 2D map for being slow.") +
+      (last && last.text ? " Last race: " + esc(last.text) + "." : "") + "</p>";
+  }
   /* [bcast] the broadcast's music (mxshow S0): the lobby's Music credits row and its sheet (the tracks, their authors and licences: MXWar.Music, mxwar/mxmusic.js) */
   var bcRuns = 0;
   function bcCredRow() {
@@ -505,7 +517,7 @@
   /* [/bcast] */
   function lobby(api, cfg, el) {
     fixSeason(cfg); keep(cfg);
-    var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : null);
+    var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : null);
     var sv = savedGame(); if (!sv) cfg.resume = false;
     api.rules({ versions: VERS, house: rows(), opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0];
@@ -521,9 +533,10 @@
         esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "<p class=\"ps-vdesc\">No season for this series.</p>") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the cards, banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every lap is one War flip on every phone, and the cards decide the lap times: the first rider across the line after the last lap wins. The season saves after every lap.</p>" +
-      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
+      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + graphicsRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
     if (vsec) vsec.insertAdjacentHTML("afterend", ssec); else el.insertAdjacentHTML("beforeend", ssec);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (sv) {
       var sh = sv.G.humans.length, ok = sh === n, names = sv.G.humans.map(function (h) { return sv.G.riders[h].name; });
@@ -573,13 +586,33 @@
   function raceView(host, host3) {
     var T = null, nop = function () { };
     try { T = MX.Track ? MX.Track.create(host) : null; } catch (e) { T = null; }
-    if (!T) return { ok: false, kind: "none", is3D: function () { return false; }, holding: function () { return false; }, gateWait: function () { return 0; }, onRelease: nop, prepare: nop, race3D: nop, hold: nop, onShown: nop, onMode: nop, camNext: function () { return null; }, setModel: nop, modelOn: function () { return false; }, rows: function () { return null; }, onEvent: nop, setRate: nop, setWait: nop, setTrack: nop, setHole: nop, size: nop, setRiders: nop, pace: nop, gate: nop, gateRect: function () { return null; }, drop: nop, resume: nop, standings: nop, lap: nop, crash: nop, yellow: nop, yellowOn: function () { return false; }, flag: nop, setRed: nop, ready: function () { return -1; }, untilLine: function () { return 0; }, onLap: nop, live: nop, destroy: nop, noHold: nop, running: function () { return false; }, onLive: nop, tick: function () { return 0; } };
+    if (!T) return { ok: false, kind: "none", is3D: function () { return false; }, holding: function () { return false; }, gateWait: function () { return 0; }, onRelease: nop, prepare: nop, race3D: nop, hold: nop, onShown: nop, onMode: nop, camNext: function () { return null; }, setModel: nop, modelOn: function () { return false; }, rows: function () { return null; }, onEvent: nop, setRate: nop, setWait: nop, setTrack: nop, setHole: nop, size: nop, setRiders: nop, pace: nop, gate: nop, gateRect: function () { return null; }, drop: nop, resume: nop, standings: nop, lap: nop, crash: nop, yellow: nop, yellowOn: function () { return false; }, flag: nop, setRed: nop, ready: function () { return -1; }, untilLine: function () { return 0; }, onLap: nop, live: nop, destroy: nop, noHold: nop, running: function () { return false; }, onLive: nop, tick: function () { return 0; }, frameMs: function () { return 0; }, diag: function () { return "3D view: OFF because the race view could not start"; } };
     /* ---- the 3D race on the TV ---- */
     var V3 = null, st3 = "off", live = false, race = null, model = null, shownFn = null, modeFn = null, relFn = null, dead = false, loadT = 0, LOADMAX = 25000, gen3 = 0, prep = false;
     var noHold = false, liveFn = null, wasLive = null;   /* mxbeat: after a beat race's drop the clock never waits for the 3D picture (the CEO's addendum); liveFn hears the clock start / stop (the phones' rings freeze with it) */
-    function gfx() { try { var v = localStorage.getItem("bg_mxwar_gfx"); return v === "2d" || /^(firetv|balanced|high|ultra)$/.test(v || "") ? v : "auto"; } catch (e) { return "auto"; } }   /* the phone game's Graphics choice on this device */
+    /* fix2: the Party TV's OWN Graphics choice (its lobby row: tvGfx()); the phone game's bg_mxwar_gfx on the same origin (a "Classic 2D" picked on the solo page, or a
+       past test) no longer decides the TV's picture */
+    var gfx = tvGfx;
     function gl2() { try { return !/[?&]gl=0(&|$)/.test(location.search) && !!window.WebGL2RenderingContext; } catch (e) { return false; } }   /* (no probe context: the view's own supported() decides when it loads) */
     function is3() { return st3 === "on" && !!V3 && !V3.lost && !!race; }
+    /* fix2: WHY the TV shows what it shows. diag(state, why) keeps a ring of the last 20 changes in window.__mxpDiag (tests read it) and the last word on this TV
+       (the lobby shows it); diagText() = "3D view: ON (FIRE TV, 31 ms/frame, 960x540)" or "3D view: OFF because ..." */
+    var DG = window.__mxpDiag = window.__mxpDiag || { ring: [], slow: null };
+    function diag(state, why) {
+      var e = { t: Date.now(), state: state, why: why || "" }; DG.ring.push(e); if (DG.ring.length > 20) DG.ring.shift(); DG.state = state; DG.why = why || "";
+      try { localStorage.setItem("bg_mxwar_tvdiag", JSON.stringify({ t: e.t, text: diagText() })); } catch (x) { }
+    }
+    function diagText() {
+      if (st3 === "on" && V3 && !V3.lost) {
+        var q = null; try { q = V3.quality ? V3.quality() : null; } catch (e) { q = null; }
+        if (!q) return "3D view: ON";
+        var sz = Math.round((host3.clientWidth || 0) * (q.pr || 1)) + "x" + Math.round((host3.clientHeight || 0) * (q.pr || 1));
+        return "3D view: ON (" + (q.label || q.tier) + ", " + (q.ladderMean ? Math.round(q.ladderMean) + " ms/frame, " : "") + sz + (DG.slow ? "; slow: " + DG.slow : "") + ")";
+      }
+      if (st3 === "loading") return "3D view: loading";
+      return "3D view: OFF because " + (DG.why || st3);
+    }
+    DG.text = diagText; DG.st = function () { return st3; };
     /* THE WARM HOLD (race3d.js): a new 3D race draws nothing until V3.warm() has compiled its shaders in parallel; the race waits with it (holding(): the
        race clock does not run, the gate does not drop, no lap's cards turn) while the view loads (at most LOADMAX) or warms; onRelease(fn) says when it goes on */
     function holding() { if (st3 === "loading") return !!race && Date.now() - loadT < LOADMAX; return is3() && (prep || !!V3.warming && V3.warming()); }
@@ -615,21 +648,30 @@
     }
     document.addEventListener("visibilitychange", show);   /* mxbeat: the TV in the background: the race clock stops (no shot clock runs out there) */
     (function load() {
-      if (!host3 || gfx() === "2d" || !gl2()) return;
-      var imp = null; try { imp = new Function("u", "return import(u)"); } catch (e) { return; }
-      st3 = "loading"; loadT = Date.now();
-      setTimeout(function () { if (st3 === "loading" && !dead) released(); }, LOADMAX + 50);   /* a load that hangs holds the race no longer: the 2D track rides on */
-      var g = gfx(); document.documentElement.setAttribute("data-quality", g === "auto" ? "firetv" : g);   /* the TV: the FIRE TV quality unless this device picked one */
+      if (!host3) { diag("off", "no 3D area on this screen"); return; }
+      if (gfx() === "2d") { st3 = "off"; diag("off", "Graphics is set to Classic 2D in this TV's lobby"); return; }
+      if (/[?&]gl=0(&|$)/.test(location.search)) { diag("off", "the page was opened with ?gl=0"); return; }
+      if (!gl2()) { diag("off", "this TV's browser has no WebGL2 (3D graphics); a newer Fire TV or Silk/WebView update is needed"); return; }
+      var imp = null; try { imp = new Function("u", "return import(u)"); } catch (e) { diag("off", "this TV's browser cannot load modules"); return; }
+      st3 = "loading"; loadT = Date.now(); diag("loading", "");
+      setTimeout(function () { if (st3 === "loading" && !dead) { diag("loading", "the 3D view took over " + Math.round(LOADMAX / 1000) + " s to load: the race goes on in 2D until it is ready"); released(); } }, LOADMAX + 50);   /* a load that hangs holds the race no longer: the 2D track rides on */
+      var g = gfx(), de = document.documentElement; de.setAttribute("data-quality", g === "auto" ? "firetv" : g);   /* the TV: the FIRE TV quality unless this TV picked one */
+      if (g === "auto") de.setAttribute("data-quality-src", "auto"); else de.removeAttribute("data-quality-src");   /* (fix2: an automatic FIRE TV may step down to FIRE TV LITE) */
       imp(new URL("../mxwar/race3d.js", location.href).href).then(function (m) {
         if (dead) return;
-        if (!m || !m.supported || !m.supported()) { st3 = "failed"; released(); return; }
-        V3 = m.create(host3, { onLap: nop, onFinish: nop, lost: function () { st3 = "failed"; released(); }, slow: function () { st3 = "slow"; released(); },
+        if (!m || !m.supported || !m.supported()) { st3 = "failed"; diag("off", "this TV could not make a WebGL2 (3D) picture"); released(); return; }
+        V3 = m.create(host3, { onLap: nop, onFinish: nop, lost: function () { st3 = "failed"; diag("off", "the TV's graphics chip dropped the 3D picture (WebGL context lost)"); released(); },
+          /* fix2: TOO SLOW NEVER LEAVES 3D ON THE TV. The quality ladder has already stepped down to FIRE TV LITE; the view keeps drawing at its lowest cost and the
+             race clock stays on real time (the clock is the 2D track's, never the frame rate): only the diagnostic records it */
+          slow: function (info) { DG.slow = (info && info.why) || "frames run long"; diag("on", "slow: " + DG.slow); },
           shown: function (k, i) { if (shownFn && is3()) try { shownFn(k, i); } catch (e) { } } });
         window.__mxpv3 = V3; st3 = "on";
+        diag("on", "");
         if (race) apply3(); else released();
         show(); if (is3()) try { V3.resize(); } catch (e) { }
-      }).catch(function (e) { st3 = "failed"; try { console.warn("mxwar party: the 3D race did not load", e); } catch (x) { } released(); });
+      }).catch(function (e) { st3 = "failed"; diag("off", "the 3D view did not load (" + String(e && e.message || e).slice(0, 80) + ")"); try { console.warn("mxwar party: the 3D race did not load", e); } catch (x) { } released(); });
     })();
+    var diagIv = setInterval(function () { if (!dead && st3 === "on") try { localStorage.setItem("bg_mxwar_tvdiag", JSON.stringify({ t: Date.now(), text: diagText() })); } catch (e) { } }, 15000);   /* (the lobby's line shows the latest numbers) */
     return {
       ok: true, get kind() { return is3() ? "3d" : "2d"; }, is3D: is3, state3D: function () { return st3; },
       holding: holding, gateWait: gateWait, onRelease: function (fn) { relFn = fn; },                  /* the 3D picture is loading or warming: the race waits (and the callback when it goes on) */
@@ -669,7 +711,9 @@
       noHold: function (on) { noHold = !!on; show(); },                          /* mxbeat: a beat race after its drop: the clock never waits for the picture */
       running: function () { return !!T.live; }, onLive: function (fn) { liveFn = fn; },
       tick: function () { return T.tick ? T.tick() : T.clock(); },
-      destroy: function () { dead = true; document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
+      diag: diagText,
+      frameMs: function () { if (!is3()) return 0; try { var q = V3.quality(); return Math.min(1000, q && q.ladderMean || 0); } catch (e) { return 0; } },   /* fix2: the 3D picture's mean frame (the early lock) */
+      destroy: function () { dead = true; clearInterval(diagIv); document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
     };
   }
 
@@ -1261,11 +1305,19 @@
       ui.need.forEach(function (s) { if (rc.pick[s]) ui.intents[s] = 1; });
       for (;;) {
         if (!H.live() || rc.over || skipQ || rc.battle + 1 !== k) return;
+        rv.tick();   /* fix2: the clock brought up to NOW first. With the 3D picture on, the 2D track's clock only moved when the 3D view drew a frame: on a slow TV (4-10 fps) the
+                        lock was seen up to a frame late while the clock already sat at its limit (the end of the last window decided), i.e. the race stood still: slow motion */
         var ms = rv.ready();
-        if (ms === 0 && rv.clock() >= MX.Beat.nextLock(rc) - 1) break;   /* (never a lock before its time) */
-        await raw(ms < 0 ? 250 : Math.max(16, Math.min(250, ms)));
+        /* fix2 (the CEO: "the riders slow down"): the clock may only run to the end of the last window decided (1 s of race clock past the lock), so a TV whose lock
+           work (the step, the save, the push) and frames take longer than that held the race still at every beat. The lock now comes early by what this TV
+           needs (the last lock's own cost + one frame of the 3D picture, in race ms at the clock's rate; at most 3 s): the cards are the same whenever they turn,
+           and a phone's flip that arrives after the lock is recorded as his own flip (beatView, the late-on-the-relay path) */
+        var rate = modelRate(rc), lead = Math.min(3000, Math.max(0, ((bt.cost || 0) + rv.frameMs()) * rate - 1000));
+        if (ms === 0 && rv.clock() >= MX.Beat.nextLock(rc) - 1) break;   /* (the lock's time) */
+        if (ms >= 0 && lead > 0 && rv.clock() >= MX.Beat.nextLock(rc) - lead) { stats.earlyLocks = (stats.earlyLocks || 0) + 1; break; }
+        await raw(ms < 0 ? 250 : Math.max(16, Math.min(250, ms - lead / rate)));
       }
-      var ct = rv.clock(), asked = [], clock = [];
+      var tc0 = Date.now(), ct = rv.clock(), asked = [], clock = [];
       RC.need(rc).forEach(function (s) { var kk = kOfS(s); if (kk < 0) return; var c = SEATS[kk].color; if (!H.isPhone(c) || auto[c] || bDownLeft(s, ct) > 0) { if (bt.clockOut[s] === k) clock.push(s); return; } asked.push(s); });
       var ev = S.step(G, { clock: clock });
       try { if (BR) BR.observe(G, ev); } catch (e) { }
@@ -1282,6 +1334,7 @@
         renderTower(null); }, Math.round(5000 / Math.max(0.05, modelRate(rc))));
       beatShow(ev).then(null, function (e) { stats.errors.push("beat show: " + (e && e.message || e)); });
       pushNow();
+      var tc = Date.now() - tc0; bt.cost = bt.cost ? bt.cost * 0.7 + tc * 0.3 : tc; stats.lockMs = Math.round(bt.cost);   /* fix2: the lock's own cost on this TV (the early lock above) */
       if (fin) await beatEnd(rc);
     }
     /* the race is decided (the last rider in): the field rides on to the line on the clock, then the results */
