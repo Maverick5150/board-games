@@ -278,10 +278,12 @@
   (function addCSS() { if (document.getElementById("yzt-css")) return; var st = document.createElement("style"); st.id = "yzt-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
   /* ---------- the lobby settings: {version, over: {house rules}, cpu: "skill" | "expert", resume} ---------- */
+  /* Triple Yahtzee is on the solo page only for now: the Party phones and TV do not pick a column yet (brief-42), so the Party lobby offers Yahtzee and Yatzy only */
+  function PARTY_VERSIONS() { return E.VERSIONS.filter(function (v) { return v.id !== "triple"; }); }
   function defaults() { return { version: "yahtzee", over: {}, cpu: "skill", resume: false }; }
   function clean(c) {
     var d = defaults(); if (!c || typeof c !== "object") return d;
-    if (E.VERSIONS.some(function (v) { return v.id === c.version; })) d.version = c.version;
+    if (PARTY_VERSIONS().some(function (v) { return v.id === c.version; })) d.version = c.version;
     var base = E.defaultOpts();
     if (c.over && typeof c.over === "object") Object.keys(c.over).forEach(function (k) { if (base.hasOwnProperty(k) && k !== "version") d.over[k] = c.over[k]; });
     d.cpu = c.cpu === "expert" ? "expert" : "skill";
@@ -308,7 +310,7 @@
     var n = seatCount(api), o = eff(cfg, n), B = BG(), rowList = rows(cfg, n);
     var af = document.activeElement, keepId = af && af.id && /^yzp/.test(af.id) ? af.id : null;
     var sv = savedGame(), svOk = !!sv && sv.G.n === n; if (!svOk) cfg.resume = false;
-    api.rules({ versions: E.VERSIONS, house: rowList, opts: function (c) { return eff(c, n); } });
+    api.rules({ versions: PARTY_VERSIONS(), house: rowList, opts: function (c) { return eff(c, n); } });
     // one line under each rule: the engine's own description (api.rules draws the title only)
     Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"), function (b) {
       var row = rowList[+b.getAttribute("data-k")], main = b.querySelector(".bg-row__main"); if (!row || !main || main.querySelector(".bg-row__desc")) return;
