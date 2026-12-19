@@ -12,8 +12,18 @@
                 White moves first. Draws: third repetition, 15 moves each of kings only, the endgame counters of the FMJD / Russian federation sheet.
      brazilian  Russian board and kings, but the move that takes the most pieces is compulsory (International rules on 8x8) and a man that reaches the far row in the middle
                 of a jump goes on as a MAN (crowned only if the move ends there). White moves first.
-   Not built (RULES.md says why): International draughts 10x10 (the engine's geometry is general; not built or tested in this stage), Pool checkers as a named Version (its sheet
-   has only player-called counts), huffing (the opponent removes the piece that missed a jump), Spanish / Italian / Czech / Turkish draughts.
+     international  FMJD draughts on 10x10, 20 men a side (squares 1-20 Dark, 31-50 Light, 21-30 empty). Men step forward and jump forward AND backward, kings fly, the capture of the most pieces
+                is compulsory (a king counts as one), a man that passes the far row in the middle of a jump goes on as a man and is crowned only if the move ends there, captured pieces are lifted
+                after the whole move (Turkish strike). White moves first. A player who cannot move loses. Draws (FMJD Annex 1 art. 6): third repetition, 25 moves each of kings only (6.2),
+                three pieces including a king against a lone king 16 moves each (6.3), two pieces or fewer including a king against a lone king 5 moves each (6.4).
+     canadian   The same rules on 12x12 with 30 men a side (squares 1-30 Dark, 43-72 Light, 31-42 empty). The draws are the FMJD ones (the French 144-square championship sheet says "the 100-square rules").
+   Not built (RULES.md says why): Pool checkers as a named Version (its sheet has only player-called counts), huffing (the opponent removes the piece that missed a jump),
+   Spanish / Italian / Czech / Turkish / Thai draughts.
+   BOARD SIZE: G.W (8, 10 or 12), G.N = W*W/2 playable squares (32, 50, 72) and G.men (12, 20, 30 a side) are in every game and in every snapshot. E.boardInfo(W) gives a page what it needs to draw a W x W board
+     from the flat array: {W, N, per, men, startRows, emptyRows, names[], squareOf(r,c), rcOf(sq), isDark(r,c), mainDiagonal[], corners, doubleCorners, darkStart[], lightStart[]} (r counts from the TOP row as
+     drawn with White at the bottom, c from the left). E.versionInfo(id) gives {id, name, W, N, men, startRows, emptyRows, size:"10 x 10", label:"10 x 10, 20 men a side", firstColour, firstName, numbering:"numbers"|"letters"}.
+     Squares: standard numbering 1..N (the number of sq is sq+1), a1 is dark on every size. 10x10: 1 = b10 ... 5 = j10, 46 = a1 ... 50 = i1; the long diagonal a1-j10 is squares 46-41-37-32-28-23-19-14-10-5;
+     the double corners are 1+6 (a10 corner, Dark's) and 45+50 (j1 corner, Light's). 12x12: 1 = b12 ... 6 = l12, 67 = a1 ... 72 = k1; the long diagonal a1-l12 is 67-61-56-50-45-39-34-28-23-17-12-6; double corners 1+7 and 66+72.
    House rows (default off, the Version's own rule is the default): who starts, which colour moves first, capture compulsory or optional, a blocked player loses or draws, men capture
    backward, kings fly, majority rule, what a man does when it reaches the far row in the middle of a jump, the third-repetition draw, the official draw counters.
    State G is plain JSON (saves + Party); G.v is the save-shape version; the RNG state is G.rs (mulberry32): it only draws a random starter.
@@ -30,6 +40,9 @@
      {t:"move", s, path:[sq0, sq1, ..., sqk]}   sq0 = the square the piece starts on, then every square it lands on: one more square for a step, one per jump for a capture chain.
        A step has two squares (a flying king's step may cover several empty squares; only the landing square is in the path). A jump chain lists every landing square, so two routes that end on the
        same square have different paths. The path must be a COMPLETE legal move: a prefix of a chain, or a chain that stops early, is refused.
+       International and Canadian (10 x 10, 12 x 12): chains by the same piece that end on the same square and take the same pieces are ONE move (the published perft counts them so): legal() lists it once (the
+       first route found) and apply() accepts ANY route to it and records the listed one. E.legalRoutes(G, s) lists every route (the same as legal() in the 8 x 8 Versions) for a page that lets a person click
+       a chain square by square; E.canonicalPath(G, path) gives the listed path that does the same as a route (or null).
    LEGAL LIST: legal(G, s) -> [{t:"move", s, path:[...]}] in a fixed order (by start square, then direction). When a capture is compulsory every entry is a capture. Entries are
      exactly the shape apply() takes. E.moveInfo(G, m) -> {from, to, caps:[sq], pieces:[code], hops:[leg index], crowned, kingSq, kingHop, cap:boolean, text} for the page.
    EVENTS (in order, for a page or a Party TV to animate): move {s,from,to,path,n (pieces taken),king (crowned at the end)}, capture {s,sq,piece,hop} (one per piece taken, in jump order; hop = the
@@ -44,8 +57,8 @@ var CK=g.Checkers=g.Checkers||{};
 var VER=1, MINP=2, MAXP=2, CAP=800;
 var FIRSTS=["seat0","youngest","alternate","loser","random"];
 var STARTS=["official","swap"], CAPTURES=["must","optional"], STUCKS=["loses","draws"], CROWNS=["stop","king","man"], REPS=[3,"off"], COUNTERS=["official","off"];
-var WHYS=["","captured","blocked","repeat","moves40","kings","lone","road","balance","cap","stuck"];
-var BOARDW={english:8,russian:8,brazilian:8};
+var WHYS=["","captured","blocked","repeat","moves40","kings","lone","road","balance","cap","stuck","lone16","lone5"];
+var BOARDW={english:8,russian:8,brazilian:8,international:10,canadian:12};
 
 /* ---------------- RNG (mulberry32, state in G.rs) ---------------- */
 function rnd(G){ var t=(G.rs=(G.rs+0x6D2B79F5)>>>0); t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }
@@ -78,32 +91,38 @@ var VERSIONS=[
     opts:{starts:"official",capture:"must",stuck:"loses",back:true,fly:true,maj:false,crown:"king",reps:3,counters:"official"},lock:[]},
   {id:"brazilian",name:"Brazilian draughts",tag:"8 x 8 - flying kings - take the most pieces",
     desc:"International rules on the 8 x 8 board. Men jump backward, kings fly, and you must take the route that captures the most pieces. A man that reaches the far row in the middle of a jump goes on jumping as a man and is crowned only if its move ends there. White moves first. A player who cannot move loses.",
+    opts:{starts:"official",capture:"must",stuck:"loses",back:true,fly:true,maj:true,crown:"man",reps:3,counters:"official"},lock:[]},
+  {id:"international",name:"International draughts",tag:"10 x 10 - flying kings - take the most pieces",
+    desc:"The FMJD world game. Twenty men a side on a 10 x 10 board. Men step forward but jump backward as well, and kings fly. You must take the route that captures the most pieces (a king counts as one). A man that passes the far row in the middle of a jump goes on as a man and is crowned only if its move ends there. Captured pieces are lifted when the move is over. White moves first. A player who cannot move loses. A position three times, 25 moves each of kings only, and the short king endings are draws.",
+    opts:{starts:"official",capture:"must",stuck:"loses",back:true,fly:true,maj:true,crown:"man",reps:3,counters:"official"},lock:[]},
+  {id:"canadian",name:"Canadian draughts",tag:"12 x 12 - the big board - take the most pieces",
+    desc:"Grand jeu de dames, from Quebec. International draughts on a 12 x 12 board with thirty men a side. Men jump backward, kings fly, and the capture of the most pieces is compulsory; a man that passes the far row mid-jump goes on as a man. White moves first. A player who cannot move loses. A position three times, or the FMJD king endings, is a draw.",
     opts:{starts:"official",capture:"must",stuck:"loses",back:true,fly:true,maj:true,crown:"man",reps:3,counters:"official"},lock:[]}
 ];
 /* [key, label, type, choices, house (1 = tag "House"), versions it applies to (null = all), minimum players, needs (a key that must be on), tag text] */
 var HOUSE=[
   ["first","Who starts","choice",[["seat0","Player 1 (the players decide)"],["youngest","The youngest player"],["alternate","Take turns starting (House)"],["loser","The loser starts (House)"],["random","A coin toss (WCDF: random selection)"]],0,null,0,null,"Published, plus House choices"],
-  ["starts","The colour that moves first","choice",[["official","The Version's own (English: Dark / Red; Russian, Brazilian: White)"],["swap","The other colour (House)"]],1,null,0,null,"House"],
+  ["starts","The colour that moves first","choice",[["official","The Version's own (English: Dark / Red; Russian, Brazilian, International, Canadian: White)"],["swap","The other colour (House)"]],1,null,0,null,"House"],
   ["capture","Jumps","choice",[["must","Compulsory (all published rules)"],["optional","Optional: you may step instead (House)"]],1,null,0,null,"House"],
   ["stuck","A player who cannot move","choice",[["loses","Loses (all published rules)"],["draws","Draws when blocked (House)"]],1,null,0,null,"House"],
   ["back","Men jump backward","bool",null,0,null,0,null,"Published variants (Russian, Brazilian, Pool checkers)"],
   ["fly","Kings fly (any distance)","bool",null,0,null,0,null,"Published variants (Russian, Brazilian, Pool checkers)"],
-  ["maj","You must take the most pieces","bool",null,0,null,0,null,"Published (Brazilian, International)"],
-  ["crown","A man that reaches the far row in the middle of a jump","choice",[["stop","Is crowned and its move ends (English)"],["king","Becomes a king and jumps on (Russian)"],["man","Jumps on as a man; crowned only if the move ends there (Brazilian, Pool checkers)"]],0,null,0,null,"Published variants"],
+  ["maj","You must take the most pieces","bool",null,0,null,0,null,"Published (Brazilian, International, Canadian)"],
+  ["crown","A man that reaches the far row in the middle of a jump","choice",[["stop","Is crowned and its move ends (English)"],["king","Becomes a king and jumps on (Russian)"],["man","Jumps on as a man; crowned only if the move ends there (Brazilian, International, Canadian, Pool checkers)"]],0,null,0,null,"Published variants"],
   ["reps","The same position a third time","choice",[[3,"Is a draw (WCDF, FMJD)"],["off","Nothing happens"]],0,null,0,null,"Published"],
-  ["counters","Draw counters","choice",[["official","The Version's own (40 moves each in English; kings-only and endgame counters in Russian / Brazilian)"],["off","Off"]],0,null,0,null,"Published"]
+  ["counters","Draw counters","choice",[["official","The Version's own (40 moves each in English; kings-only and endgame counters in Russian / Brazilian; the FMJD counters in International / Canadian)"],["off","Off"]],0,null,0,null,"Published"]
 ];
 var HDESC={
   first:"WCDF rule 1.12: the players decide by random selection (a coin toss, or a piece in a closed hand) who plays which colour; the colour that moves first is fixed by the rules. The seat that starts takes that colour. House: take turns starting, or the loser of the last game starts.",
-  starts:"English draughts: the Dark (Red or Black) men move first (WCDF 1.13, ACF). Russian and Brazilian draughts: White moves first (FMJD). 'The other colour' swaps that: a house rule.",
+  starts:"English draughts: the Dark (Red or Black) men move first (WCDF 1.13, ACF). Russian, Brazilian, International and Canadian draughts: White moves first (FMJD Annex 1 art. 3.3). 'The other colour' swaps that: a house rule.",
   capture:"Every published rule sheet makes jumping compulsory (WCDF 1.20, FMJD 4.2). Some family games let you decline a jump; here a player may then step instead, but a chain that has been started is finished. Huffing (the opponent removing the piece that missed a jump) is not built.",
-  stuck:"Every published rule sheet: the player who cannot move, because every piece is blocked or has been captured, loses (WCDF 1.30, FMJD 7.1). House: a player who still has pieces but is blocked draws; a player with no pieces still loses.",
+  stuck:"Every published rule sheet: the player who cannot move, because every piece is blocked or has been captured, loses (WCDF 1.30, FMJD 7.1, FMJD Annex 1 art. 7.2). House: a player who still has pieces but is blocked draws; a player with no pieces still loses.",
   back:"English draughts: men go and jump forward only. Russian, Brazilian, International and American Pool: men jump backward as well.",
   fly:"English draughts: a king moves and jumps one square. Russian, Brazilian, International and Pool: a flying king moves any number of empty squares and jumps a piece from a distance, landing on any empty square behind it.",
-  maj:"English and Russian: any jump chain may be chosen. Brazilian and International: the chain that captures the most pieces (kings count as one) is compulsory; if two chains tie either may be played.",
-  crown:"English: the move ends when a man reaches the far row (WCDF 1.19). Russian: the man becomes a king and jumps on as a king (FMJD 4.14). Brazilian and Pool: it jumps on as a man and is crowned only if its move ends on the far row (FMJD 5.2, APCA rule 23).",
-  reps:"WCDF 1.32.1 and FMJD 8.2: the same position with the same player to move for the third time (not necessarily in a row) is a draw. Here it is declared automatically.",
-  counters:"English (WCDF 1.32.2): a draw when neither player has advanced a man or removed a piece in their own previous 40 moves. Russian and Brazilian (FMJD 8.3-8.7, shashki.ru): 15 moves each of kings only; three or more pieces against a lone king not caught in 15 moves (5 when it holds the main road and the three are all they have); kings on both sides and no capture or crowning for 5 / 30 / 60 moves in endings of 2-3 / 4-5 / 6-7 pieces."
+  maj:"English and Russian: any jump chain may be chosen. Brazilian, International and Canadian: the chain that captures the most pieces (kings count as one) is compulsory; if two chains tie either may be played (FMJD Annex 1 art. 4.13, 4.14).",
+  crown:"English: the move ends when a man reaches the far row (WCDF 1.19). Russian: the man becomes a king and jumps on as a king (FMJD 4.14). Brazilian, International, Canadian and Pool: it jumps on as a man and is crowned only if its move ends on the far row (FMJD 5.2, FMJD Annex 1 art. 4.15, APCA rule 23).",
+  reps:"WCDF 1.32.1, FMJD 8.2 and FMJD Annex 1 art. 6.1: the same position with the same player to move for the third time (not necessarily in a row) is a draw. Here it is declared automatically.",
+  counters:"English (WCDF 1.32.2): a draw when neither player has advanced a man or removed a piece in their own previous 40 moves. Russian and Brazilian (FMJD 8.3-8.7, shashki.ru): 15 moves each of kings only; three or more pieces against a lone king not caught in 15 moves (5 when it holds the main road and the three are all they have); kings on both sides and no capture or crowning for 5 / 30 / 60 moves in endings of 2-3 / 4-5 / 6-7 pieces. International and Canadian (FMJD Annex 1 art. 6.2-6.4): 25 moves each of kings only; three pieces including a king against a lone king, 16 moves each (a capture does not restart the count); two pieces or fewer including a king against a lone king, 5 moves each."
 };
 function versionOf(id){ for(var i=0;i<VERSIONS.length;i++) if(VERSIONS[i].id===id) return VERSIONS[i]; return null; }
 function versionOpts(id,extra){
@@ -156,7 +175,7 @@ function describe(o){
 }
 
 /* ---------------- geometry ---------------- */
-var GEO={}, DX=[1,-1,-1,1], DY=[1,1,-1,-1], LET="abcdefghij";
+var GEO={}, DX=[1,-1,-1,1], DY=[1,1,-1,-1], LET="abcdefghijkl";
 function geoFor(W){
   if(GEO[W]) return GEO[W];
   var N=W*W/2, per=W/2, X=new Int8Array(N), Y=new Int8Array(N), at=new Int8Array(W*W), NB=[], names=[], sq=0, row, j, r, d, i, x, y;
@@ -178,17 +197,38 @@ function geometry(o){
   return {W:W,N:G.N,names:G.names.slice(),x:x,y:y};
 }
 
+/* what a page needs to draw a W x W board from the flat array of N = W*W/2 playable squares. r counts from the TOP row as drawn with White (Light) at the bottom, c from the left. */
+function boardInfo(W){
+  var g=geoFor(W), per=g.per, rows=(W-2)/2, men=per*rows, mainD=[], i, r, dk=[], lt=[];
+  for(i=0;i<W;i++) mainD.push(g.at[i*W+i]);   // a1 (file i, rank i+1) up to the far corner
+  for(i=0;i<men;i++){ dk.push(i); lt.push(g.N-men+i); }
+  function squareOf(r,c){ if(r<0||c<0||r>=W||c>=W||r!==Math.floor(r)||c!==Math.floor(c)) return -1; return g.at[(W-1-r)*W+c]; }
+  function rcOf(sq){ if(!(sq>=0&&sq<g.N)) return null; return {r:W-1-g.Y[sq], c:g.X[sq]}; }
+  function isDark(r,c){ return squareOf(r,c)>=0; }
+  return {W:W,N:g.N,per:per,men:men,startRows:rows,emptyRows:W-2*rows,names:g.names.slice(),squareOf:squareOf,rcOf:rcOf,isDark:isDark,
+    mainDiagonal:mainD,corners:[g.at[0],g.at[(W-1)*W+(W-1)]],
+    doubleCorners:[[g.at[(W-1)*W+1],g.at[(W-2)*W]],[g.at[W-2],g.at[1*W+(W-1)]]],   // [Dark's: b(top) + a(next), Light's: the far-right pair]
+    darkStart:dk,lightStart:lt,darkMen:dk.length,lightMen:lt.length};
+}
+/* the Version's size and piece counts for the setup page ("10 x 10, 20 men a side") */
+function versionInfo(id){
+  var v=versionOf(id)||VERSIONS[0], W=BOARDW[v.id]||8, g=geoFor(W), per=g.per, rows=(W-2)/2, men=per*rows, first=(v.id==="english")?1:0;
+  return {id:v.id,name:v.name,W:W,N:g.N,men:men,startRows:rows,emptyRows:W-2*rows,size:W+" x "+W,label:W+" x "+W+", "+men+" men a side",first:first,firstColour:first===0?"Light":"Dark",
+    firstName:colorNames(v.id)[first],colours:colorNames(v.id),numbering:(v.id==="russian"||v.id==="brazilian")?"letters":"numbers"};
+}
+
 /* ---------------- the rules core on a typed board (the engine, the brain and the tests all use it) ---------------- */
 var CFGS={};
 /* the compiled rule set for options o */
 function cfgFor(o){
   var key=[o.version,o.back?1:0,o.fly?1:0,o.maj?1:0,o.crown,o.capture,o.stuck,o.reps,o.counters].join("|"), c=CFGS[key];
   if(c) return c;
-  var W=BOARDW[o.version]||8, geo=geoFor(W), N=geo.N, men=W===8?12:20, promo=[new Uint8Array(N),new Uint8Array(N)], i;
+  var W=BOARDW[o.version]||8, geo=geoFor(W), N=geo.N, men=geo.per*(W-2)/2, promo=[new Uint8Array(N),new Uint8Array(N)], i;
   for(i=0;i<geo.per;i++){ promo[0][i]=1; promo[1][N-1-i]=1; }
-  var fam=(o.counters==="official")?(o.version==="english"?1:2):0;
+  var fam=(o.counters==="official")?(o.version==="english"?1:(o.version==="international"||o.version==="canadian")?3:2):0;
   c=CFGS[key]={version:o.version,W:W,N:N,geo:geo,NB:geo.NB,X:geo.X,Y:geo.Y,men:men,SL:men+3,back:!!o.back,fly:!!o.fly,maj:!!o.maj,crown:CROWNS.indexOf(o.crown),
-    must:o.capture==="must",stuckLoses:o.stuck==="loses",reps:o.reps===3?3:0,fam:fam,promo:promo};
+    must:o.capture==="must",stuckLoses:o.stuck==="loses",reps:o.reps===3?3:0,fam:fam,promo:promo,
+    merge:(o.version==="international"||o.version==="canadian")};   // merge: routes to the same move are one move (see dedupe); independent of the draw counters (fam)
   c.fwd=[new Int8Array([0,1]),new Int8Array([2,3])];
   c.cdir=[c.back?new Int8Array([0,1,2,3]):c.fwd[0],c.back?new Int8Array([0,1,2,3]):c.fwd[1]];
   return c;
@@ -268,6 +308,50 @@ function addStep(a,z){
   if(S_n>=S_cap){ S_ovf=true; return; }
   var off=S_n*S_SL; S_buf[off]=2; S_buf[off+1]=0; S_buf[off+2]=a; S_buf[off+3]=z; S_n++;
 }
+/* International and Canadian (cf.merge): two chains by the same piece that end on the same square and take the same pieces are ONE move, however they were routed (a ring of four men taken clockwise or the other
+   way round, a king that takes two pieces in either order). The published International perft counts moves that way (World Draughts Forum, damforum.nl/viewtopic.php?p=82457); the first chain found is the one kept.
+   The 8 x 8 Versions keep every route as before (the English perft table counts them separately). RAWGEN turns this off, for apply() to recognise another route to a kept move. */
+var RAWGEN=false, CSA=new Int8Array(64), CSB=new Int8Array(64), DUP=new Uint8Array(12000);
+/* the squares of the pieces the chain in slot off takes, sorted, into out; returns how many */
+function capSquares(cf,b,buf,off,out){
+  var len=buf[off], from=buf[off+2], nb=cf.NB, X=cf.X, Y=cf.Y, n=0, i, a, z, d, t, k;
+  for(i=1;i<len;i++){
+    a=buf[off+1+i]; z=buf[off+2+i];
+    d=(X[z]>X[a])?(Y[z]>Y[a]?0:3):(Y[z]>Y[a]?1:2);
+    t=nb[d][a];
+    while(t!==z){ if(b[t]!==0&&t!==from){ k=n++; while(k>0&&out[k-1]>t){ out[k]=out[k-1]; k--; } out[k]=t; } t=nb[d][t]; }
+  }
+  return n;
+}
+function sameTaken(cf,b,buf,o1,o2){
+  var n1=capSquares(cf,b,buf,o1,CSA), n2=capSquares(cf,b,buf,o2,CSB), i;
+  if(n1!==n2) return false;
+  for(i=0;i<n1;i++) if(CSA[i]!==CSB[i]) return false;
+  return true;
+}
+/* drops the later of any two jump chains with the same start square, end square and taken pieces; returns the new number of moves (the kept ones stay in their order) */
+function dedupe(cf,b,buf,n){
+  var SL=cf.SL, i, j, li, oi, oj, w, any=false, dups=false;
+  for(i=0;i<n;i++) if(buf[i*SL]>=3){ any=true; break; }
+  if(!any) return n;
+  for(i=0;i<n;i++) DUP[i]=0;
+  for(i=0;i<n-1;i++){
+    if(DUP[i]) continue; oi=i*SL; li=buf[oi]; if(li<3) continue;
+    for(j=i+1;j<n;j++){
+      oj=j*SL;
+      if(DUP[j]||buf[oj]!==li||buf[oj+2]!==buf[oi+2]||buf[oj+1+li]!==buf[oi+1+li]) continue;
+      if(sameTaken(cf,b,buf,oi,oj)){ DUP[j]=1; dups=true; }
+    }
+  }
+  if(!dups) return n;
+  w=0;
+  for(i=0;i<n;i++){
+    if(DUP[i]) continue;
+    if(w!==i){ oi=i*SL; oj=w*SL; for(j=0;j<SL;j++) buf[oj+j]=buf[oi+j]; }
+    w++;
+  }
+  return w;
+}
 /* fills buf with the legal moves of colour c on board b (the board is left as it was); returns the number of moves; cap = most moves the buffer holds (gen.ovf is set if it was too small) */
 function gen(cf,b,c,buf,cap){
   var N=cf.N, nb=cf.NB, sq, p, d, t, di, fwd;
@@ -276,6 +360,7 @@ function gen(cf,b,c,buf,cap){
     p=b[sq]; if(p===0||((p-1)&1)!==c) continue;
     b[sq]=0; PA[0]=sq; dfs(sq,p>=3,0); b[sq]=p;
   }
+  if(cf.merge&&S_n>1&&S_n<=12000&&!RAWGEN&&!S_ovf) S_n=dedupe(cf,b,buf,S_n);
   if(!(cf.must&&S_n>0)){
     fwd=cf.fwd[c];
     for(sq=0;sq<N;sq++){
@@ -288,10 +373,11 @@ function gen(cf,b,c,buf,cap){
   return S_n;
 }
 gen.ovf=false;
-var BIGBUF=new Int8Array(3000*30);
+var BIGBUF=new Int8Array(12000*40);   // a flying king can have many ROUTES to one move on a 10 x 10 / 12 x 12 board (a king-rich test position: 436 routes, 14 moves)
 /* the legal moves as plain arrays of squares (for the API; never truncated) */
-function genPaths(cf,b,c){
-  var tb=typed(b), n=gen(cf,tb,c,BIGBUF,3000), out=[], i, k, off, L, a;
+function genPaths(cf,b,c,raw){
+  var tb=typed(b), n, out=[], i, k, off, L, a;
+  RAWGEN=!!raw; try{ n=gen(cf,tb,c,BIGBUF,12000); } finally { RAWGEN=false; }
   if(gen.ovf) throw new Error("too many moves");
   for(i=0;i<n;i++){ off=i*cf.SL; L=BIGBUF[off]; a=[]; for(k=0;k<L;k++) a.push(BIGBUF[off+2+k]); out.push(a); }
   return out;
@@ -330,6 +416,7 @@ function dstep(cf,dc,b,mover,man,cap,crowned){
   if(cap||crowned) dc[1]=0; else dc[1]++;
   if(cf.fam===0) return 0;
   if(cf.fam===1) return dc[0]>=80?4:0;
+  if(cf.fam===3) return dstep3(cf,dc,b);
   var p0, p1, k0, k1, S, O, ps, pk, on, why=0, t;
   countsOf(b,cf.N,CNT); p0=CNT[0]; k0=CNT[1]; p1=CNT[2]; k1=CNT[3];
   // a lone king against three or more pieces
@@ -356,9 +443,30 @@ function dstep(cf,dc,b,mover,man,cap,crowned){
   return why;
 }
 
+/* FMJD Annex 1 art. 6.2-6.4 (International and Canadian). dc[0] = plies since a man moved or a piece was taken: 25 moves each = 50 plies of kings only is a draw (6.2).
+   dc[2] = plies since a lone king faced three pieces of which at least one is a king (6.3), -1 when no such count runs: 16 moves each = 32 plies, and a capture does not restart it ("the maximum of 16 moves remains valid"),
+   so once it runs it goes on while a lone king still faces one to three pieces, and the 5-move count of 6.4 does not start inside it (the maximum stays 16). dc[3] = plies since a lone king faced one or two pieces of which at least one is a king (6.4)
+   when that arose outside a running 6.3 count, -1 when none: 5 moves each = 10 plies.
+   The count starts at 0 on the position the move creates; a move that leaves the opponent without a move or pieces is judged before this (art. 6.3: that loss takes precedence). Returns 0, 5 (kings), 11 (lone16) or 12 (lone5). */
+function end3(b,N){   // 1 = three pieces (a king among them) against a lone king, 2 = one or two pieces (a king among them) against a lone king, 4 = a lone king faces one to three pieces
+  countsOf(b,N,CNT); var p0=CNT[0], k0=CNT[1], p1=CNT[2], k1=CNT[3], f=0;
+  if(p1===1&&k1===1){ if(p0===3&&k0>=1) f|=1; else if((p0===1||p0===2)&&k0>=1) f|=2; if(p0>=1&&p0<=3) f|=4; }
+  if(p0===1&&k0===1){ if(p1===3&&k1>=1) f|=1; else if((p1===1||p1===2)&&k1>=1) f|=2; if(p1>=1&&p1<=3) f|=4; }
+  return f;
+}
+function dstep3(cf,dc,b){
+  var f=end3(b,cf.N);
+  if(f&1) dc[2]=dc[2]<0?0:dc[2]+1; else if(dc[2]>=0&&(f&4)) dc[2]++; else dc[2]=-1;
+  if(f&2){ if(dc[3]>=0) dc[3]++; else dc[3]=(dc[2]>=0)?-1:0; } else dc[3]=-1;   // a 6.3 count that is already running keeps its 16 moves when a capture leaves two pieces: the 5-move count does not start (art. 6.3)
+  if(dc[2]>=32) return 11;
+  if(dc[3]>=10) return 12;
+  if(dc[0]>=50) return 5;
+  return 0;
+}
 /* the draw counters of a position that was set up without a move (tests, Party previews): a lone-king correlation that already stands counts from now */
 function dsetup(cf,dc,b){
   dc[0]=0; dc[1]=0; dc[2]=-1; dc[3]=0; dc[4]=-1;
+  if(cf.fam===3){ var f3=end3(b,cf.N); dc[3]=-1; if(f3&1) dc[2]=0; if(f3&2) dc[3]=0; return; }
   if(cf.fam!==2) return;
   countsOf(b,cf.N,CNT); var p0=CNT[0], k0=CNT[1], p1=CNT[2], k1=CNT[3], S=-1, i, lk=-1, t;
   if(p1===1&&k1===1&&p0>=3) S=0; else if(p0===1&&k0===1&&p1>=3) S=1;
@@ -419,6 +527,7 @@ function newGame(opts,players,seed,prev){
     players:players.map(function(p,k){ return {name:String((p&&p.name)||("Player "+(k+1))),human:!!(p&&p.human),skill:(p&&p.skill)||null,color:(p&&p.color!=null)?String(p.color):null,st:newStats()}; }),
     W:cf.W,N:cf.N,men:cf.men,b:[],col:[0,1],cur:0,first:0,fp:null,ply:0,over:false,winner:-1,why:"",last:null,seen:{},mv:[],dc:[0,0,-1,0,-1],lost:[0,0],log:[]};
   var sb=startBoard(cf); for(i=0;i<cf.N;i++) G.b.push(sb[i]);
+  if(cf.fam===3) dsetup(cf,G.dc,sb);
   pickFirst(G,o,prev);
   var fc=((o.version==='english')?1:0)^((o.starts==='swap')?1:0); G.col[G.first]=fc; G.col[1-G.first]=1-fc;
   G.cur=G.first;
@@ -435,6 +544,12 @@ function legalPaths(G,s){
   return genPaths(cfgOf(G),G.b,G.col[s]);
 }
 function legal(G,s){ return legalPaths(G,s).map(function(p){ return {t:"move",s:s,path:p}; }); }
+/* every ROUTE a move can be entered by: the same as legal() for the 8 x 8 Versions; in International / Canadian legal() lists each move once (one piece, one end square, the same pieces taken) and this also lists the
+   other routes to it (a ring taken the other way round, a king taking the same pieces by another way); apply() accepts any of them. For a page that lets a person click a chain square by square */
+function legalRoutes(G,s){
+  if(!G||G.over||(s!==0&&s!==1)||s!==G.cur) return [];
+  return genPaths(cfgOf(G),G.b,G.col[s],true).map(function(p){ return {t:"move",s:s,path:p}; });
+}
 /* what a legal path does (from the position G; the board is not changed) */
 function moveInfo(G,m){
   var cf=cfgOf(G), path=m.path, len=path.length, b=typed(G.b), buf=new Int8Array(cf.SL+2), i, r=newRes(), cap;
@@ -486,12 +601,14 @@ function apply(G,m){
   for(i=0;i<path.length;i++){ var q=path[i]; if(typeof q!=="number"||q!==Math.floor(q)||q<0||q>=N||(q===0&&1/q<0)) return fail("No such square."); }
   var c=G.col[s], L=genPaths(cf,G.b,c), found=-1, k;
   for(k=0;k<L.length;k++) if(samePath(L[k],path)){ found=k; break; }
+  if(found<0&&cf.merge){ found=keptIndex(cf,G.b,c,path,L); if(found>=0) path=L[found]; }   // another route to the same move (same piece, same end square, same pieces taken) is that move
   if(found<0){
     var pc=G.b[path[0]];
     if(!pc) return fail("There is no piece on that square.");
     if(((pc-1)&1)!==c) return fail("That is not your piece.");
     var anyCap=false; for(k=0;k<L.length;k++) if(L[k].length>2||isJump(cf,G.b,L[k])){ anyCap=true; break; }
-    for(k=0;k<L.length;k++) if(L[k].length>path.length&&startsWith(L[k],path)) return fail("You must keep jumping: a chain of jumps has to be finished.");
+    var LL=cf.merge?genPaths(cf,G.b,c,true):L;
+    for(k=0;k<LL.length;k++) if(LL[k].length>path.length&&startsWith(LL[k],path)) return fail("You must keep jumping: a chain of jumps has to be finished.");
     if(cf.maj&&anyCap){
       var cf2=cfgFor(withMaj(G.o)), L2=genPaths(cf2,G.b,c);
       for(k=0;k<L2.length;k++) if(samePath(L2[k],path)) return fail("You must take the most pieces you can.");
@@ -522,22 +639,54 @@ function apply(G,m){
   var why=dstep(cf,G.dc,tb,c,man,r.nc>0,r.crowned);
   var key2=posKey(G.b,nc), c2=(G.seen[key2]||0)+1; G.seen[key2]=c2;
   G.cur=next;
-  var nmoves=gen(cf,tb,nc,BIGBUF,3000);
+  RAWGEN=true; var nmoves=gen(cf,tb,nc,BIGBUF,12000); RAWGEN=false;   // only "any move?" is asked here: no need to merge the routes
   if(nmoves===0){
     var cnt=[0,0,0,0]; countsOf(tb,N,cnt); var none=cnt[nc*2]===0;
     if(!none&&!cf.stuckLoses){ log(G,nm(G,next)+" is blocked: a draw.","stuck",next); winnerEnd(G,ev,10,-1); return {ok:true,ev:ev}; }
     log(G,nm(G,next)+(none?" has no pieces left.":" cannot move."),"stuck",next);
     winnerEnd(G,ev,none?1:2,s); return {ok:true,ev:ev};
   }
-  if(why){ log(G,"The game is drawn ("+drawText(why)+").","draw"); winnerEnd(G,ev,why,-1); return {ok:true,ev:ev}; }
+  if(why){ log(G,"The game is drawn ("+drawText(why,cf.fam)+").","draw"); winnerEnd(G,ev,why,-1); return {ok:true,ev:ev}; }
   if(cf.reps&&c2>=cf.reps){ log(G,"The same position for the third time: a draw.","draw"); winnerEnd(G,ev,3,-1); return {ok:true,ev:ev}; }
   if(G.ply>=CAP){ log(G,"The game is called after "+CAP+" moves.","cap"); winnerEnd(G,ev,9,-1); return {ok:true,ev:ev}; }
   ev.push({e:"turn",s:G.cur});
   return {ok:true,ev:ev};
 }
+/* International / Canadian: the index in L (the kept moves) of the move that path is another route to, or -1 (path must be a legal chain on its own) */
+function keptIndex(cf,b,c,path,L){
+  var raw=genPaths(cf,b,c,true), k, ok=false, tb=typed(b), A=new Int8Array(cf.SL+2), Bf=new Int8Array(cf.SL+2), i, p2;
+  for(k=0;k<raw.length;k++) if(samePath(raw[k],path)){ ok=true; break; }
+  if(!ok) return -1;
+  A[0]=path.length; A[1]=1; for(i=0;i<path.length;i++) A[2+i]=path[i];
+  for(k=0;k<L.length;k++){
+    p2=L[k]; if(p2.length!==path.length||p2[0]!==path[0]||p2[p2.length-1]!==path[path.length-1]) continue;
+    Bf[0]=p2.length; Bf[1]=1; for(i=0;i<p2.length;i++) Bf[2+i]=p2[i];
+    if(sameTakenPair(cf,tb,A,Bf)) return k;
+  }
+  return -1;
+}
+function sameTakenPair(cf,b,A,Bf){
+  var n1=capSquares(cf,b,A,0,CSA), n2=capSquares(cf,b,Bf,0,CSB), i;
+  if(n1!==n2) return false;
+  for(i=0;i<n1;i++) if(CSA[i]!==CSB[i]) return false;
+  return true;
+}
+/* the kept legal path that does the same as path (same piece, end square and pieces taken) for the seat to move, or null: for a page that lets a person enter a ring or a two-piece king capture either way round */
+function canonicalPath(G,path){
+  try{
+    if(!G||G.over||!Array.isArray(path)) return null;
+    var cf=cfgOf(G), c=G.col[G.cur], L=genPaths(cf,G.b,c), k;
+    for(k=0;k<L.length;k++) if(samePath(L[k],path)) return L[k].slice();
+    if(!cf.merge) return null;
+    k=keptIndex(cf,G.b,c,path,L); return k>=0?L[k].slice():null;
+  }catch(e){ return null; }
+}
 function withMaj(o){ var x={}, k; for(k in o) x[k]=o[k]; x.maj=false; return x; }
-function drawText(why){
-  return {4:"40 moves each with no man advanced and no piece taken",5:"15 moves each of kings only",6:"the lone king was not caught in 15 moves",7:"the lone king on the main road was not caught in 5 moves",8:"the pieces have not changed for too long",3:"the same position three times",9:"the move limit",10:"blocked"}[why]||"";
+/* the words for a draw reason (a WHYS index or name); fam = cfg.fam (3 = International / Canadian: 25 moves of kings only) */
+function drawText(why,fam){
+  if(typeof why==="string") why=WHYS.indexOf(why);
+  return {4:"40 moves each with no man advanced and no piece taken",5:fam===3?"25 moves each of kings only":"15 moves each of kings only",6:"the lone king was not caught in 15 moves",7:"the lone king on the main road was not caught in 5 moves",8:"the pieces have not changed for too long",3:"the same position three times",9:"the move limit",10:"blocked",
+    11:"a lone king against three pieces was not caught in 16 moves each",12:"a lone king against two pieces or fewer was not caught in 5 moves each"}[why]||"";
 }
 /* true when the path takes at least one piece (a path of two squares is a jump when a piece lies between them) */
 function isJump(cf,b,path){
@@ -647,7 +796,9 @@ function check(G){
     if(G.why==="blocked"){ var lc2=G.col[1-G.winner]; if(pc[lc2]===0) err.push("blocked but the loser has no pieces"); }
     if(G.why==="repeat"&&cf.reps===0) err.push("repeat draw with the rule off");
     if(G.why==="moves40"&&cf.fam!==1) err.push("40-move draw without the English counter");
-    if((G.why==="kings"||G.why==="lone"||G.why==="road"||G.why==="balance")&&cf.fam!==2) err.push("a Russian counter draw without the counter");
+    if((G.why==="lone"||G.why==="road"||G.why==="balance")&&cf.fam!==2) err.push("a Russian counter draw without the counter");
+    if(G.why==="kings"&&cf.fam!==2&&cf.fam!==3) err.push("a kings-only draw without the counter");
+    if((G.why==="lone16"||G.why==="lone5")&&cf.fam!==3) err.push("an FMJD counter draw without the counter");
   } else {
     if(G.cur!==0&&G.cur!==1) err.push("bad cur");
     else {
@@ -656,6 +807,7 @@ function check(G){
     }
     if(G.ply>=CAP) err.push("running at the move cap");
     if(cf.fam===1&&G.dc[0]>=80) err.push("the 40-move counter is full but the game goes on");
+    if(cf.fam===3&&(G.dc[0]>=50||G.dc[2]>=32||G.dc[3]>=10)) err.push("an FMJD counter is full but the game goes on");
   }
   for(s=0;s<2;s++){ var q=G.players[s]; if(!q||typeof q.name!=="string") err.push("player "+s); }
   if(!G.over&&G.log&&G.log.length>60) err.push("log length");
@@ -680,8 +832,8 @@ CK.Engine={VER:VER,MINP:MINP,MAXP:MAXP,CAP:CAP,WHYS:WHYS,
   defaultOpts:defaultOpts,mergeOpts:mergeOpts,versionOf:versionOf,versionOpts:versionOpts,normalize:normalize,maxPlayers:maxPlayers,describe:describe,
   newGame:newGame,legal:legal,legalPaths:legalPaths,apply:apply,need:needList,turnOf:turnOf,defaultMove:defaultMove,firstPlayer:firstPlayer,standings:standings,snapshot:snapshot,check:check,
   moveInfo:moveInfo,moveText:moveText,movable:movable,nextSquares:nextSquares,colorNames:colorNames,geometry:geometry,sqName:sqName,sqNum:sqNum,sqFromName:sqFromName,
-  cfgFor:cfgFor,cfgOf:cfgOf,geoFor:geoFor,startBoard:startBoard,gen:gen,genPaths:genPaths,play:play,newRes:newRes,dstep:dstep,countsOf:countsOf,posKey:posKey,isJump:isJump,
-  pieceCounts:pieceCounts,clone:clone,_setBoard:_setBoard,_rnd:rnd};
+  cfgFor:cfgFor,cfgOf:cfgOf,canonicalPath:canonicalPath,legalRoutes:legalRoutes,geoFor:geoFor,startBoard:startBoard,gen:gen,genPaths:genPaths,play:play,newRes:newRes,dstep:dstep,countsOf:countsOf,posKey:posKey,isJump:isJump,
+  pieceCounts:pieceCounts,clone:clone,boardInfo:boardInfo,versionInfo:versionInfo,drawText:drawText,_setBoard:_setBoard,_rnd:rnd};
 if(typeof module!=="undefined"&&module.exports) module.exports=CK.Engine;
 /* browsers: bring in the brain right after this file (the page and the Party pages all load engine.js); a failed load = computers still play (defaultMove) */
 if(typeof document!=="undefined"&&document.currentScript&&document.currentScript.src&&document.readyState==="loading"&&!CK.Brain){
