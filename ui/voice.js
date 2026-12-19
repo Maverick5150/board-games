@@ -6,7 +6,9 @@
      BGVoice.onCaption(fn)                  fn({id, text, who, name, state:"start"|"end", lv}) for the page's own caption UI (lv: the line's level 0..3, or null)
      BGVoice.captions(host, {names})        or the built-in caption strip (ui/voice.css, loaded on demand)
      BGVoice.onStart(fn) / BGVoice.onEnd(fn) the duck hook: lower the game's music while a line plays
-     BGVoice.ready() / BGVoice.onReady(fn)  {ready, engine:"native"|"speech"|"captions"|"clips", voices (the men's voices it can use), unlocked, why, info (what was found when there is no man)}
+     BGVoice.ready() / BGVoice.onReady(fn)  {ready, engine:"native"|"speech"|"captions"|"clips", voices (the voices it can use), unlocked, why, info (what was found when there is no voice), level, lower}
+     BGVoice.status([{mode}])               (fix46b) THE PLAIN STATEMENT of the voice for a Menu: {text: "Voice: ON, male English voice Alex." | "Voice: OFF because ..., captions only.", short, ok, level, engine, voiceA, voiceB, why, reason, found, bridge, last}
+     BGVoice.test()                         (fix46b) two test lines (the caller, then the analyst) said at once; returns {queued, status}
      BGVoice.unlock()                       from a user tap (done automatically on the first tap or key: iOS needs it)
      BGVoice.voices() / BGVoice.setVoice(who, name) / BGVoice.configure({rate:{a,b}, pitch:{a,b}, names:{a,b}})   voices() lists only the men's voices
      BGVoice.useClips(fn)                   optional: fn(line) -> URL of a pre-recorded clip of that exact line (played first), or null
@@ -16,10 +18,15 @@
    voices / ttsReady / ttsStatus / ttsChosen, Android's own text to speech), else the browser's Web Speech API when it has on-device English
    voices (iPhone Safari, Android Chrome, desktop), else captions only. No network, no cloud voices, no keys: a voice that says it needs the
    network (localService false) is never used.
-   THE ANNOUNCERS ARE MEN (the CEO, 2026-10-18): only a voice KNOWN to be a man's (an explicit list of names and Google voice codes, see "which
-   voices may speak") is ever used, and the two announcers get two different men when the device has them. No man's voice = captions only;
-   ready().why says why ("no-male-voice", "no-voice", "old-app" or "starting"); a woman's voice is never the fallback. An app from before the
-   rule (a bridge without ttsChosen()) picks its own voice, which may be a woman's: it is not used (captions) until the app is updated.
+   THE ANNOUNCERS ARE MEN (the CEO, 2026-10-18): a voice KNOWN to be a man's (an explicit list of names and Google voice codes, see "which
+   voices may speak") is always the first choice, and the two announcers get two different men when the device has them.
+   THE LADDER (fix46b, the CEO 2026-12-19: "I just need to hear the broadcasters. They're not actually talking"): silence is the last rung, not the
+   second. 1 a man's voice (the app's bridge or the browser's own list); 2 no man on the device = the best English voice that is on the device
+   (never a network voice, never a robot voice) with a LOWER pitch and a slightly lower rate, so it still sounds like a man, and the status says
+   so; 3 an app from before the men's-voices rule (a bridge without ttsChosen()) = its own voice, pitch lowered, the status says so; 4 a speech
+   engine that lists no voice at all = its default voice, pitch lowered, given up after three lines that never started; 5 captions only.
+   ready().why / status().reason say why there is only captions ("no-male-voice" and "no-english" and "no-voice" and "no-voice-listed" and
+   "net-only" and "app-no-speech" and "speech-silent" and "starting"). status().text is the one plain sentence the Menus show.
    One line at a time; an interrupt cuts a lower line; a line that waited past its ttl is dropped (a late line is a wrong fact); the page hidden
    = stop and clear. Every engine call is guarded: a failing engine falls back to captions, never to an error. */
 (function(g){
@@ -31,13 +38,18 @@ var SRC=(function(){ try{ var c=doc&&doc.currentScript; return c&&c.src?c.src:""
 
 var S={mode:"voice",vol:1,engine:null,ready:false,unlocked:false,q:[],cur:null,seq:0,bridge:null,list:[],pick:{a:null,b:null},chosen:{a:null,b:null},
   names:{a:"Caller",b:"Analyst"},rate:{a:1.08,b:0.96},pitch:{a:1.0,b:0.9},same:false,clips:null,caps:[],starts:[],ends:[],readyFns:[],strips:[],native:{},
-  hidden:!!(doc&&doc.visibilityState==="hidden"),waitT:null,initDone:false,spoke:false,fails:0,cleared:false,why:"",info:"",told:"",nat:null};
+  hidden:!!(doc&&doc.visibilityState==="hidden"),waitT:null,initDone:false,spoke:false,fails:0,cleared:false,why:"",info:"",told:"",nat:null,
+  /* fix46b: level = which rung of the ladder speaks ("male" a man's voice, "fallback" the best other English voice, "oldapp" an old app's own voice,
+     "blind" the engine's default voice, "" none); lower = the voice is not known to be a man's, so the pitch is lowered; bk = the app's bridge
+     ("none" no app, "nospeech" an app with no speech at all, "old" no ttsChosen(), "new"); bst / binfo = what the app said (ttsStatus / ttsInfo);
+     found = what the browser's voice list held; last = the last line sent to an engine; silent = lines in a row that an engine never started */
+  level:"",lower:false,bk:"none",bst:"",binfo:"",found:null,last:null,silent:0,sent:0,started:0,blind:false};
 function call(fns,arg){ for(var i=0;i<fns.length;i++){ try{ fns[i](arg); }catch(e){} } }
 function words(t){ var m=String(t||"").match(/[A-Za-z0-9'’-]+/g); return m?m.length:0; }
 /* the delivery energy of a line (T0 calm ... T3 peak, from the commentator): the voice speeds up and lifts a little as the action rises */
 var TIERK={T0:[0.96,0.98],T1:[1,1],T2:[1.05,1.03],T3:[1.1,1.07]};
 function clampN(x,a,b){ return Math.max(a,Math.min(b,x)); }
-function rateOf(it){ return clampN((S.rate[it.who]||1)*(TIERK[it.tier]||TIERK.T1)[0],0.5,2); }
+function rateOf(it){ return clampN((S.rate[it.who]||1)*(S.lower?SLOW:1)*(TIERK[it.tier]||TIERK.T1)[0],0.5,2); }
 function pitchFor(it){ return clampN(pitchOf(it.who)*(TIERK[it.tier]||TIERK.T1)[1],0.5,2); }
 function estMs(it){ var w=words(it.say||it.text), r=rateOf(it); return Math.round(w/(2.6*r)*1000+400); }
 function readMs(it){ return Math.max(1600,words(it.text)*340+600); }
@@ -109,16 +121,20 @@ function classify(v){
   return CLS[key]||(CLS[key]=classify1(v));
 }
 function classify1(v){
-  var name=String(v.name||""), n=(name+" "+String(v.voiceURI||"")).toLowerCase(), l=vlang(v), r={ok:false,why:"",g:"",person:"",label:name,s:-1};
+  var name=String(v.name||""), n=(name+" "+String(v.voiceURI||"")).toLowerCase(), l=vlang(v), r={ok:false,why:"",g:"",person:"",label:name,s:-1,fb:false,fs:-1};
   if(!/^en(-|$)/.test(l)){ r.why="lang"; return r; }
   if(v.localService===false||/(^|[^a-z])(network|online)([^a-z]|$)/.test(n)){ r.why="network"; return r; }   /* a network voice: never (no cloud voices) */
   if(NOVELTY.test(n)){ r.why="novelty"; return r; }
   var g=genderOf(n); r.g=g.g; r.person=g.person; r.label=labelOf(name);
-  if(g.g!=="m"){ r.why=g.g==="f"?"woman":"unknown"; return r; }   /* only a voice known to be a man's goes on the air */
   /* ranking among the men: the accent (the CEO and the sport are American), then the quality (premium > enhanced / natural > standard > compact) */
   var s=100+(l==="en-us"?30:l==="en-gb"?26:/^en-(au|ca|ie|nz)/.test(l)?18:10);
   if(/premium/.test(n)) s+=40; else if(/enhanced|natural|neural|studio/.test(n)) s+=25;
   if(/compact/.test(n)) s-=20;
+  if(g.g!=="m"){
+    /* fix46b: not a man's voice we know of: it is no man (ok stays false), but it is the fallback rung of the ladder: the best English voice on the
+       device, spoken at a lower pitch, rather than silence. A voice nobody can tell (no gender in its name) goes before a known woman's. */
+    r.why=g.g==="f"?"woman":"unknown"; r.fb=true; r.fs=s+(g.g===""?8:0)+(v.default?2:0); return r;
+  }
   s+=g.bonus; if(v.default) s+=2;
   r.ok=true; r.s=s; return r;
 }
@@ -131,21 +147,36 @@ function menOf(list){
 function menList(list){ var seen=Object.create(null); return menOf(list).filter(function(x){ if(seen[x.v.name]) return false; seen[x.v.name]=true; return true; }).map(function(x){ return x.v; }); }
 /* two different men: the best for the caller; for the analyst the best other PERSON (two quality levels of one name are one man); one man only =
    the same voice for both, told apart by pitch. null = the device has no man's voice. */
+/* fix46b: the fallback rung: the English voices on the device that are no known man's (best first), unique by name */
+function fbOf(list){
+  return list.map(function(v){ return {v:v,c:classify(v)}; }).filter(function(x){ return x.c.fb; })
+    .sort(function(a,b){ return b.c.fs-a.c.fs||(a.v.name<b.v.name?-1:a.v.name>b.v.name?1:0); });
+}
+function fbList(list){ var seen=Object.create(null); return fbOf(list).filter(function(x){ if(seen[x.v.name]) return false; seen[x.v.name]=true; return true; }).map(function(x){ return x.v; }); }
 function chooseVoices(list){
   var ok=menOf(list);
-  if(!ok.length) return null;
+  if(!ok.length){
+    /* no man on the device: the best other English voice for the caller, the next different one for the analyst (a lower pitch makes them sound like men) */
+    var fb=fbOf(list); if(!fb.length) return null;
+    var fa=S.pick.a&&fb.filter(function(x){ return x.v.name===S.pick.a; })[0]||fb[0];
+    var fz=S.pick.b&&fb.filter(function(x){ return x.v.name===S.pick.b; })[0]||fb.filter(function(x){ return x.v.name!==fa.v.name; })[0]||null;
+    S.same=!fz; if(!fz) fz=fa;
+    return {a:fa.v,b:fz.v,level:"fallback"};
+  }
   var a=S.pick.a&&ok.filter(function(x){ return x.v.name===S.pick.a; })[0]||ok[0];
   var b=S.pick.b&&ok.filter(function(x){ return x.v.name===S.pick.b; })[0]||null;
   if(!b) b=ok.filter(function(x){ return x.c.person!==a.c.person; })[0]||null;
   S.same=!b; if(!b) b=a;
-  return {a:a.v,b:b.v};
+  return {a:a.v,b:b.v,level:"male"};
 }
 function info(v){ if(!v) return null; var c=classify(v); return {name:v.name,lang:v.lang||"",local:v.localService!==false,male:c.ok,label:c.label||v.name}; }
-function natInfo(o){ return o&&o.name?{name:o.name,lang:o.lang||"",local:true,male:true,label:labelOf(o.name)}:null; }
-function pitchOf(who){ if(S.same) return who==="a"?1.05:0.85; return S.pitch[who]||1; }
+function natInfo(o,male){ return o&&o.name?{name:o.name,lang:o.lang||"",local:true,male:male!==false,label:labelOf(o.name)}:null; }
+/* fix46b: a voice that is not known to be a man's (the fallback rung, an old app's own voice, the engine's default voice) is lowered (LOW) and slowed a little (SLOW) */
+var LOW=0.8, SLOW=0.96;
+function pitchOf(who){ var p=S.same?(who==="a"?1.05:0.85):(S.pitch[who]||1); return S.lower?p*LOW:p; }
 
 function setReady(engine){
-  var key=S.why+"|"+S.info, was=S.ready&&S.engine===engine&&S.told===key;
+  var key=S.why+"|"+S.info+"|"+S.level+"|"+S.bk, was=S.ready&&S.engine===engine&&S.told===key;
   S.engine=engine; S.ready=true; S.told=key;
   if(!was) call(S.readyFns,api.ready());
   pump();
@@ -155,15 +186,16 @@ function init(){
   var br=bridgeOf();
   if(br){
     /* An app from before the men's-voices rule has no ttsChosen(): it picks its own voice, which may be a woman's, and a page cannot tell it
-       otherwise. Its speech is not used (a WebView has no speechSynthesis of its own): captions until the app is updated (it offers the update). */
-    if(typeof br.ttsChosen!=="function"){ S.why="old-app"; setReady("captions"); return; }
+       otherwise (fix46b: it is used anyway, at a lower pitch, rather than silence; the status says so and asks for the app update). */
+    S.bk=typeof br.ttsChosen==="function"?"new":"old";
     S.bridge=br;
     var t0=NOW(), fell=false;
     (function poll(){
-      var ok=false, st=""; try{ ok=!!br.ttsReady(); }catch(e){ ok=false; } try{ st=String(br.ttsStatus()||""); }catch(e){ st=""; }
+      var ok=false, st=""; try{ ok=!!br.ttsReady(); }catch(e){ ok=false; } try{ st=typeof br.ttsStatus==="function"?String(br.ttsStatus()||""):""; }catch(e){ st=""; }
       if(ok){ useNative(br); return; }
-      /* the app has finished looking and says there is no man's voice (or no English voice, or no speech engine): nothing to wait for */
-      if(st==="no-male-voice"||st==="no-english"||st==="failed"){ S.bridge=null; S.why=st==="no-male-voice"?"no-male-voice":"no-voice"; S.info=nativeNote(br); setReady("captions"); return; }
+      /* the app has finished looking and says there is no man's voice (or no English voice, or no speech engine): nothing to wait for; the browser's
+         own speech engine is the next rung (a WebView normally has none: then captions, and the status says what the app reported) */
+      if(st==="no-male-voice"||st==="no-english"||st==="failed"){ S.bridge=null; S.bst=st; S.binfo=nativeNote(br); webSpeechOrCaptions(st==="no-male-voice"?"no-male-voice":"no-voice"); return; }
       var waited=NOW()-t0;
       /* the app's speech engine starts asynchronously. After 6 s (by the clock, so a slow device does not wait longer) the page goes on with
          captions, and keeps asking for a minute and a half: a slow Fire TV may bring its voice up late (review) */
@@ -173,7 +205,11 @@ function init(){
     })();
     return;
   }
-  webSpeechOrCaptions();
+  /* fix46b: an app object WITHOUT a speech bridge (the Fire TV app from before the voices: window.AndroidTV has exit / retry / isTV only) is told apart
+     from "no voice on this TV": the fix is the app update, not a speech setting */
+  var app=null; try{ app=g.AndroidTV||g.BoardGamesApp||null; }catch(e){ app=null; }
+  if(app){ S.bk="nospeech"; webSpeechOrCaptions("app-no-speech"); }
+  else webSpeechOrCaptions();
 }
 /* what the app found (its speech engine and the English voices it listed): shown in the Menu when there is no man's voice */
 function nativeNote(br){ try{ return typeof br.ttsInfo==="function"?String(br.ttsInfo()||"").slice(0,300):""; }catch(e){ return ""; } }
@@ -181,33 +217,67 @@ function nativeNote(br){ try{ return typeof br.ttsInfo==="function"?String(br.tt
 function useNative(br){
   var list=[], ch=null;
   try{ list=JSON.parse(br.voices()||"[]")||[]; }catch(e){ list=[]; }
+  if(S.bk==="old"){
+    /* the old app speaks with a voice of its own choosing (maybe a woman's, nobody can tell): the first voice it lists, or "its own voice"; lower pitch */
+    var f0=list[0]&&list[0].name?list[0]:{name:"",lang:""};
+    S.list=list; S.nat={a:{name:f0.name,lang:f0.lang||""},b:null}; S.same=true; S.level="oldapp"; S.lower=true; S.bridge=br; S.unlocked=true; S.why=""; S.info=""; setReady("native"); return;
+  }
   try{ ch=JSON.parse(br.ttsChosen()||"null"); }catch(e){ ch=null; }
-  if(!ch||!ch.a||!ch.a.name){ S.bridge=null; S.why="no-male-voice"; S.info=nativeNote(br); setReady("captions"); return; }   /* it says it can speak but names no voice: not used */
-  S.list=list; S.nat=ch; S.same=!ch.b||ch.same===true; S.bridge=br; S.unlocked=true; S.why=""; S.info=""; setReady("native");
+  if(!ch||!ch.a||!ch.a.name){ S.bridge=null; S.bst="no-male-voice"; S.binfo=nativeNote(br); webSpeechOrCaptions("no-male-voice"); return; }   /* it says it can speak but names no voice: not used */
+  /* a newer app may name a voice it did not check as a man's ("male":false): spoken at a lower pitch, the status says so */
+  var male=ch.male!==false;
+  S.list=list; S.nat=ch; S.same=!ch.b||ch.same===true; S.level=male?"male":"fallback"; S.lower=!male; S.bridge=br; S.unlocked=true; S.why=""; S.info=""; setReady("native");
 }
-/* why = the reason to give when there is no speech at all (default "no-voice"; "starting" while the app's own engine is still coming up) */
+/* why = the reason to give when there is no speech at all (default: found from the voice list; "starting" while the app's own engine is still coming up) */
 function webSpeechOrCaptions(why){
   if(!hasSpeech()){ S.why=why||"no-voice"; setReady("captions"); return; }
   var done=false;
   function voicesNow(){ var list=[]; try{ list=g.speechSynthesis.getVoices()||[]; }catch(e){ list=[]; } return list; }
-  function none(list){   /* English voices on the device but no man among them, or no English voice at all (S.info: which ones) */
+  /* what the voice list holds (the Menu's "found"): all voices, English ones, local ones, men, online ones; the first names */
+  function look(list){
+    var f={total:list.length,en:0,local:0,net:0,men:0,names:[]}, seen=Object.create(null);
+    list.forEach(function(v){
+      if(!/^en(-|$)/.test(vlang(v))) return;
+      f.en++;
+      var c=classify(v);
+      if(c.why==="network"){ f.net++; return; }
+      if(c.why==="novelty") return;
+      f.local++; if(c.ok) f.men++;
+      if(!seen[v.name]&&f.names.length<8){ seen[v.name]=1; f.names.push(v.name); }
+    });
+    S.found=f; return f;
+  }
+  function none(list){   /* no usable voice: why (S.info: which English voices there are) */
+    var f=look(list); S.info=f.names.join(", ");
     if(why) return why;
-    var seen=Object.create(null), names=[], n=0;
-    list.forEach(function(v){ if(/^en(-|$)/.test(vlang(v))&&v.localService!==false&&!NOVELTY.test(String(v.name||"")+" "+String(v.voiceURI||""))){ n++; if(!seen[v.name]&&names.length<8){ seen[v.name]=1; names.push(v.name); } } });
-    S.info=names.join(", ");
-    return n?"no-male-voice":"no-voice";
+    if(!f.total) return "no-voice-listed";
+    if(f.local) return "no-voice";
+    if(f.net) return "net-only";
+    return "no-english";
   }
   function take(){
-    if(done) return false; var list=voicesNow();
+    if(S.engine==="native"&&S.bridge) return false;   /* the app's own voice is speaking: the browser's list does not take it over */
+    var list=voicesNow(); look(list);
     var c=chooseVoices(list);
-    if(!c){ var w=none(list); if(S.ready&&S.engine==="captions"){ S.why=w; setReady("captions"); } return false; }   /* a list that grew but still has no man: only the reason / what was found may change */
-    done=true; S.list=list; S.chosen=c; S.why=""; S.info=""; setReady("speech"); return true;
+    if(!c){ var w=none(list); if(S.ready&&S.engine==="captions"){ S.why=w; setReady("captions"); } return false; }   /* a list that grew but still has no voice: only the reason / what was found may change */
+    S.list=list; S.chosen=c; S.why=""; S.info=""; S.level=c.level; S.lower=c.level!=="male"; S.blind=false;
+    done=c.level==="male";   /* a man ends the search; any other voice keeps listening for a man (the list may still grow) */
+    setReady("speech"); return true;
   }
-  if(take()) return;
+  var got=take();
+  if(done) return;   /* a man's voice: the search is over */
+  /* no voice yet, or only the fallback rung: keep listening, a man's voice (or any voice) may still arrive */
   var onVC=function(){ if(!done) take(); };
   try{ g.speechSynthesis.addEventListener("voiceschanged",onVC); }catch(e){ try{ g.speechSynthesis.onvoiceschanged=onVC; }catch(x){} }
-  /* no man's voice after 2.5 s: captions only (a voices list that arrives later still switches the voice on) */
-  setTimeout(function(){ if(!done&&!S.ready){ S.why=none(voicesNow()); setReady("captions"); } },2500);
+  if(got) return;
+  /* no voice after 2.5 s: an engine that lists NO voice at all is tried blind (its default voice, lowered; given up after three lines that never
+     start: speech-silent); otherwise captions only (a voices list that arrives later still switches the voice on) */
+  setTimeout(function(){
+    if(done||S.ready) return;
+    var list=voicesNow(), w=none(list);
+    if(!list.length&&!S.blindGaveUp){ S.blind=true; S.level="blind"; S.lower=true; S.chosen={a:null,b:null,level:"blind"}; S.list=[]; S.same=true; S.why=""; S.info=""; setReady("speech"); return; }
+    S.why=w; setReady("captions");
+  },2500);
   setTimeout(function(){ if(!done) take(); },6000);
 }
 
@@ -249,26 +319,28 @@ function run(it,eng){
   if(eng==="native"&&S.bridge){
     try{
       if(typeof S.bridge.ttsVolume==="function"&&S.nvol!==S.vol){ try{ S.bridge.ttsVolume(S.vol); S.nvol=S.vol; }catch(e){} }
-      var id=S.bridge.speak(it.say,it.who,rateOf(it),pitchFor(it),false);
-      if(id){ it.nid=String(id); S.native[it.nid]=it; guard(estMs(it)*2.2+2500); return; }
+      var pn=pitchFor(it), id=S.bridge.speak(it.say,it.who,rateOf(it),pn,false);
+      if(id){ it.nid=String(id); S.native[it.nid]=it; S.sent++; var nv=S.nat&&(S.nat[it.who==="b"?"b":"a"]||S.nat.a); S.last={id:it.id,engine:"native",text:it.say,voice:nv&&nv.name?nv.name:"the app's own voice",who:it.who,pitch:pn,started:false,done:false,at:NOW()}; guard(estMs(it)*2.2+2500); return; }
     }catch(e){}
     eng="captions";
   }
-  if(eng==="speech"&&hasSpeech()&&S.chosen&&S.chosen.a){
+  if(eng==="speech"&&hasSpeech()&&S.chosen&&(S.chosen.a||S.blind)){
     try{
       var u=new g.SpeechSynthesisUtterance(it.say), v=(it.who==="b"?S.chosen.b:S.chosen.a)||S.chosen.a;
-      if(v) u.voice=v; if(v&&v.lang) u.lang=v.lang;
+      if(v) u.voice=v; u.lang=(v&&v.lang)||"en-US";   /* (a blind engine: no voice, English) */
       u.rate=rateOf(it); u.pitch=pitchFor(it); u.volume=Math.max(0,Math.min(1,S.vol));
-      u.onstart=function(){ it.started=true; S.spoke=true; S.fails=0; };
-      u.onend=function(){ if(S.cur===it) finish(it,false); };
+      S.sent++; S.last={id:it.id,engine:"speech",text:it.say,voice:v?v.name:"the engine's default voice",who:it.who,pitch:u.pitch,rate:u.rate,started:false,at:NOW()};
+      u.onstart=function(){ it.started=true; it.alive=true; S.spoke=true; S.fails=0; S.silent=0; S.started++; if(S.last&&S.last.id===it.id) S.last.started=true; };
+      u.onend=function(){ it.alive=true; if(S.cur===it) finish(it,false); };
       u.onerror=function(ev){
         if(S.cur!==it) return;
         var why=ev&&ev.error; if(why==="interrupted"||why==="canceled") return;
+        if(S.last&&S.last.id===it.id) S.last.error=String(why||"error");
         if(it.started){ finish(it,false); return; }                 /* it had begun to speak: the line is over */
         /* the engine refused the line (not-allowed before the first tap, synthesis-failed ...): the caption stays up for its reading time,
            it does not flash by and take the next lines with it; an engine that keeps failing is given up for captions only (review) */
         S.fails++;
-        if(why!=="not-allowed"&&S.fails>=3){ setReady("captions"); }
+        if(why!=="not-allowed"&&S.fails>=3){ S.why="speech-refused"; S.info=String(why||"error"); setReady("captions"); }   /* (fix46b: the Menu says the engine refused, not "no voice installed") */
         guard(readMs(it));
       };
       it.u=u;
@@ -310,6 +382,8 @@ function halt(it){
 }
 function finish(it,cut){
   if(!it||it.done) return; it.done=true; clearTimeout(it.guard);
+  /* fix46b: a speech line that ended with the engine never having started it (no onstart, no onend): three in a row on an engine tried blind = it is silent */
+  if(!cut&&it.u&&!it.alive&&!it.started){ S.silent++; if(S.blind&&S.silent>=3){ S.blind=false; S.blindGaveUp=true; S.level=""; S.lower=false; S.why="speech-silent"; setReady("captions"); } }
   if(cut) halt(it); else if(it.nid) delete S.native[it.nid];
   if(S.cur===it) S.cur=null;
   caption(it,"end",cut);
@@ -325,7 +399,7 @@ function stop(){
   if(S.custom&&typeof S.custom.stop==="function") try{ S.custom.stop(); }catch(e){}
 }
 /* the app reports the end of a native line: window.__bgTts("start"|"done"|"error"|"stop", id) */
-g.__bgTts=function(ev,id){ var it=S.native[String(id)]; if(!it) return; if(ev==="done"||ev==="error"||ev==="stop"){ if(S.cur===it) finish(it,false); } };
+g.__bgTts=function(ev,id){ var it=S.native[String(id)]; if(!it) return; if(S.last&&S.last.id===it.id){ if(ev==="start") S.last.started=true; else if(ev==="done"){ S.last.started=true; S.last.done=true; } else if(ev==="error") S.last.error="error"; } if(ev==="done"||ev==="error"||ev==="stop"){ if(S.cur===it) finish(it,false); } };
 
 /* ---------------- unlocking (iOS and Chrome speak only after the page has had a tap) ---------------- */
 function unlock(){
@@ -342,7 +416,9 @@ function unlock(){
     }catch(e){}
     try{ var u=new g.SpeechSynthesisUtterance(" "); u.volume=0; u.rate=1; g.speechSynthesis.speak(u); }catch(e){}
   }
-  S.unlocked=true; pump(); return true;
+  var was=S.unlocked; S.unlocked=true; pump();
+  if(!was&&S.ready) setTimeout(function(){ call(S.readyFns,api.ready()); },0);   /* fix46b: a Menu's status line ("press a button once") follows the first press (after the press itself, never inside it) */
+  return true;
 }
 /* The first speak() must run inside a user gesture that the browser counts: touchend, click, keydown (iOS Safari does not count a
    pointerdown or a touchstart; Chrome counts pointerdown only for a mouse). So the unlock hangs on those, not on the first event that
@@ -350,7 +426,7 @@ function unlock(){
 if(doc&&doc.addEventListener){
   var GEST=["touchend","pointerup","mouseup","click","keydown"], nGest=0;
   var unhook=function(){ GEST.forEach(function(t){ try{ doc.removeEventListener(t,once,true); }catch(e){} }); };
-  var once=function(){ unlock(); if(++nGest>=12||S.spoke||S.engine==="native") unhook(); };
+  var once=function(){ unlock(); if(++nGest>=60||S.spoke||S.engine==="native") unhook(); };   /* (fix46b: 60, not 12: a TV's D-pad presses in the menus must not use up the unlock before the first line) */
   GEST.forEach(function(t){ try{ doc.addEventListener(t,once,{capture:true,passive:true}); }catch(e){ doc.addEventListener(t,once,true); } });
   doc.addEventListener("visibilitychange",function(){ S.hidden=doc.visibilityState==="hidden"; if(S.hidden) stop(); else pump(); });
   g.addEventListener&&g.addEventListener("pagehide",function(){ S.hidden=true; stop(); });
@@ -396,6 +472,72 @@ function configure(c){
 }
 function setVoice(who,name){ who=who==="b"?"b":"a"; S.pick[who]=name||null; if(S.engine==="speech"){ var c=chooseVoices(S.list); if(c) S.chosen=c; } return api.voices(); }
 
+/* ---------------- fix46b: THE PLAIN STATEMENT of the voice (what the Menus show) ----------------
+   status() answers in words a person can act on: "Voice: ON, male English voice Alex." or "Voice: OFF because this TV has no English speech voice
+   installed. Captions only." with the real values the device reported (the engine, the voices it listed, what the app said). Nothing here speaks. */
+function isTV(){ try{ if(g.AndroidTV) return true; var de=doc&&doc.documentElement; if(de&&de.hasAttribute&&de.hasAttribute("data-tv")) return true; return /[?&]tv=1(&|$)/.test(String((g.location&&g.location.search)||"")); }catch(e){ return false; } }
+function vname(o){ return o?(o.label||o.name||""):""; }
+var SHORTWHY={"no-male-voice":"no male voice","no-voice":"no speech voice","no-english":"no English voice","no-voice-listed":"no voices listed","net-only":"online voices only","app-no-speech":"app too old to speak","speech-silent":"speech engine silent","speech-refused":"speech engine refused","starting":"voice starting","old-app":"app too old"};
+/* the reason there is only captions, as the end of "Voice: OFF because ...": noun = "this TV" / "this device" */
+function reasonText(noun,why,info,bst,binfo){
+  var found=info?" Voices found: "+info+".":"", app=binfo?" The app's speech engine listed: "+binfo+".":found;
+  switch(why){
+    case "no-male-voice": return noun+"'s speech engine has no male English voice that the Board Games app may use."+app+" The app needs an update to speak with another English voice.";
+    case "no-voice": return noun+" has no English speech voice installed."+(bst==="failed"?" The app's speech engine did not start.":"")+app;
+    case "no-english": return noun+"'s speech engine has no English voice."+app;
+    case "no-voice-listed": return "the speech engine on "+noun+" lists no voices at all.";
+    case "net-only": return "the only English voices on "+noun+" are online voices, which need the internet and are not used by the game."+found;
+    case "app-no-speech": return "the Board Games app on "+noun+" is too old to speak (it has no speech support). Install the newer app.";
+    case "old-app": return "the Board Games app on "+noun+" is too old to choose a voice. Install the newer app.";
+    case "speech-refused": return "the speech engine on "+noun+" refused the lines (error: "+(info||"unknown")+"). Check the "+noun.replace("this ","")+"'s speech settings and volume.";
+    case "speech-silent": return "the speech engine on "+noun+" took the lines but never started speaking.";
+    case "starting": return "the app's speech engine on "+noun+" is still starting.";
+    default: return "no speech voice is available on "+noun+"."+found;
+  }
+}
+function lastText(){
+  var L=S.last; if(!L) return "";
+  if(L.error) return "The last line was refused by the speech engine ("+L.error+").";
+  if(L.engine==="native") return L.done?"The app's speech engine said the last line.":"The last line was sent to the app's speech engine (the app cannot say more).";
+  return L.started?"The speech engine started the last line (voice: "+L.voice+").":"The last line was sent to the speech engine; it has not started speaking.";
+}
+function status(o){
+  init(); o=o||{};
+  var mode=o.mode||S.mode, noun=isTV()?"this TV":"this device", v=api.voices(), a=vname(v.a), b=vname(v.b), two=a&&b&&b!==a?a+" and "+b:a;
+  var st={mode:mode,engine:S.engine,level:S.engine==="captions"?"":S.level,lower:S.engine==="captions"?false:S.lower,ready:S.ready,ok:false,voiceA:a,voiceB:b,why:S.engine==="captions"?S.why:"",reason:"",text:"",short:"",
+    found:S.found,bridge:{kind:S.bk,status:S.bst,info:S.binfo},last:S.last,lastText:lastText(),unlocked:S.unlocked,spoke:S.spoke,volume:S.vol,sent:S.sent,started:S.started,silent:S.silent};
+  var on="", can=false, off="";
+  if(!S.ready){ on="Voice: starting. Looking for a speech voice on "+noun+"."; st.reason="starting"; }
+  else if(S.engine==="captions"){ st.reason=S.why||"no-voice"; off=reasonText(noun,st.reason,S.info,S.bst,S.binfo); on="Voice: OFF because "+off+" Captions only."; }
+  else if(S.vol<=0.001){ st.reason="volume"; off="the announcer volume is 0. Raise the volume."; on="Voice: OFF because "+off; }
+  else {
+    can=true;
+    if(S.level==="male") on="Voice: ON, male English voice"+(two!==a?"s ":" ")+(two||"(chosen by the app)")+".";
+    else if(S.level==="fallback") on="Voice: ON, English voice "+(two||"(chosen by the app)")+" at a lower pitch, because "+noun+" has no male English voice installed.";
+    else if(S.level==="oldapp") on="Voice: ON, the app's own voice at a lower pitch. This copy of the Board Games app is older and cannot say which voice it uses, so it may not be a man's. Install the newer app for a man's voice.";
+    else if(S.level==="blind") on="Voice: ON, the speech engine's own voice at a lower pitch. The engine lists no voices, so it could not be checked.";
+    else on="Voice: ON.";
+    if(S.engine==="speech"&&!S.unlocked&&!S.spoke) on+=" Browsers stay silent until a button is pressed once: press OK or tap the screen.";
+    if(S.engine==="speech"&&!S.spoke&&S.silent>=2) on+=" The speech engine has been given lines but has not started speaking yet.";
+  }
+  if(mode==="off"){ st.reason="mode"; st.text="Voice: OFF because the announcers are switched off. Nothing is said and no captions show."; st.short="Announcers off"; return st; }
+  if(mode==="captions"){
+    st.reason="mode"; st.ok=false;
+    st.text="Voice: OFF because the announcers are set to Captions only."+(can?" Switch them to On to hear "+(two||"the app's voice")+(S.lower?" (lower pitch)":"")+".":S.ready&&S.engine==="captions"?" Even with On there would be only captions: "+off:"");
+    st.short="Voice OFF: Captions only"; return st;
+  }
+  st.ok=can; st.text=on;
+  st.short=can?"Voice ON · "+(a||"the app's voice")+(S.lower?" (lower pitch)":""):S.ready?"Voice OFF · "+(SHORTWHY[st.reason]||"no voice")+" · captions only":"Voice starting";
+  return st;
+}
+/* the Test voice button: the caller, then the analyst (each in his own voice); the lines carry captions too. Returns {queued, status}. */
+function test(){
+  init();
+  var a=speak("Wes Calloway here. This is a test of the announcers. Can you hear me?",{who:"a",interrupt:true,ttl:20000,tier:"T1"});
+  var b=speak("And Hutch Bramlett. If you can hear this, the second voice works too.",{who:"b",ttl:20000,tier:"T1"});
+  return {queued:(a?1:0)+(b?1:0),status:status()};
+}
+
 var api={
   speak:speak,stop:stop,unlock:unlock,mode:mode,volume:volume,configure:configure,setVoice:setVoice,captions:captions,
   on:function(){ return mode("voice"); },off:function(){ return mode("off"); },
@@ -404,12 +546,13 @@ var api={
   onStart:function(fn){ if(typeof fn==="function") S.starts.push(fn); },
   onEnd:function(fn){ if(typeof fn==="function") S.ends.push(fn); },
   onReady:function(fn){ if(typeof fn!=="function") return; S.readyFns.push(fn); if(S.ready) try{ fn(api.ready()); }catch(e){} },
-  ready:function(){ init(); return {ready:S.ready,engine:S.engine,voices:S.engine==="speech"?S.list.filter(function(v){ return score(v)>=0; }).length:S.engine==="native"?S.list.length:0,unlocked:S.unlocked,mode:S.mode,why:S.engine==="captions"?S.why:"",info:S.engine==="captions"?S.info:""}; },
+  ready:function(){ init(); return {ready:S.ready,engine:S.engine,voices:S.engine==="speech"?(S.level==="male"?S.list.filter(function(v){ return score(v)>=0; }).length:fbList(S.list).length):S.engine==="native"?S.list.length:0,unlocked:S.unlocked,mode:S.mode,why:S.engine==="captions"?S.why:"",info:S.engine==="captions"?S.info:"",level:S.engine==="captions"?"":S.level,lower:S.engine==="captions"?false:S.lower}; },
   voices:function(){
-    if(S.engine==="speech") return {a:info(S.chosen.a),b:info(S.chosen.b),same:S.same,list:menList(S.list).map(info)};
-    if(S.engine==="native"){ var n=S.nat||{}; return {a:natInfo(n.a),b:natInfo(n.b||n.a),same:S.same,list:S.list.map(natInfo).filter(Boolean)}; }
+    if(S.engine==="speech") return {a:info(S.chosen&&S.chosen.a),b:info(S.chosen&&S.chosen.b),same:S.same,list:(S.level==="male"?menList(S.list):fbList(S.list)).map(info),level:S.level,lower:S.lower};
+    if(S.engine==="native"){ var n=S.nat||{}, m=S.level==="male"; return {a:natInfo(n.a,m),b:natInfo(n.b||n.a,m),same:S.same,list:S.list.map(function(o){ return natInfo(o,m); }).filter(Boolean),level:S.level,lower:S.lower}; }
     return {a:null,b:null,same:false,list:[],why:S.why};
   },
+  status:status,test:test,
   speaking:function(){ return !!S.cur; },
   queued:function(){ return S.q.length; },
   useClips:function(fn){ S.clips=typeof fn==="function"?fn:null; },
