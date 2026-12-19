@@ -635,11 +635,11 @@ function startGame(){
   stats={ms:0,played:0}; ui.winShown=-1; ui.result=false; closeHandoff();
   startUI(); clockOn();
   if(!fp){ drive(); return; }
-  const g=gen, FC={R:"#d83a3a",G:"#1f9a52",B:"#2a6fd6",Y:"#d6a514",W:"#1d1a2a"};
+  const g=gen, FC={R:"#e8231b",G:"#0e9a40",B:"#1c68f2",Y:"#ffcf1a",W:"#1d1a2a"};
   setTimeout(()=>{ if(g!==gen) return;   // after showSetup(false): the dealt table is on screen under the show
     fp({mode:"card",title:"Draw for the deal",rounds:res.rounds,winner:res.winner,
       players:G.players.map((pl,i)=>({name:pl.name,seat:(i%10)+1})),
-      face:v=>'<span class="un-fpc" style="background:'+FC[v[0]]+'">'+(typeof v[1]==="number"?v[1]:'<small>'+v[1]+'</small>')+'</span>',
+      face:v=>'<span class="un-fpc" style="background:'+FC[v[0]]+(v[0]==="Y"?";color:#2b1d00;text-shadow:none":"")+'">'+(typeof v[1]==="number"?v[1]:'<small>'+v[1]+'</small>')+'</span>',
       label:v=>typeof v[1]==="number"?"":"counts 0",
       result:w=>({title:G.players[w].name+" deals",sub:G.players[G.turn].name+" plays first, to the dealer's left. The highest card deals."})
     }).then(()=>{ if(g===gen&&G&&!G.over) drive(); });

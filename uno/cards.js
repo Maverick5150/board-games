@@ -11,10 +11,10 @@ var Uno=g.Uno=g.Uno||{}, E=Uno.Engine;
    rounded diamond "inlay" carrying the big numeral or symbol, and an index plate in two corners (the second turned upside down). Dark-side
    (Flip) faces carry a night rim and inlay with the colour in the numeral. No oval, no "UNO" lettering, no four-quarter wheel: a Wild is
    a fan of four small cards. Numbers use DM Serif Display (ui/fonts) and fall back to Georgia. */
-var COL={R:"#e0443a",Y:"#f6c92e",G:"#2fa857",B:"#3b72dc",P:"#e9529c",T:"#1fbdb5",O:"#f5902f",V:"#8a5fe0",W:"#232850"};   // field mid-tones (the colour discs and the picker use these too)
-var F1={R:"#e9564a",Y:"#fbd43c",G:"#41b868",B:"#4f86ec",P:"#f46aa8",T:"#33cfc7",O:"#ffa549",V:"#9d73ea",W:"#2a3060"};   // field, lit corner
-var F2={R:"#a61f1b",Y:"#d9970a",G:"#17713a",B:"#1f4aa6",P:"#932461",T:"#0a756f",O:"#bf4f0a",V:"#52289a",W:"#0b0d1d"};   // field, shaded corner
-var INK={R:"#b3261e",Y:"#8a5a00",G:"#1d7a3c",B:"#2457b8",P:"#ff7ab8",T:"#3fe0d6",O:"#ffa347",V:"#c4a6ff",W:"#14172b"};   // numerals: >= 4.9:1 on the inlay (ivory on the light side, night on the dark side)
+var COL={R:"#f0281d",Y:"#ffd21a",G:"#12b04c",B:"#1b6bf5",P:"#ff3d9a",T:"#00cfc3",O:"#ff8a00",V:"#8f4dff",W:"#232850"};   // field mid-tones (the colour discs and the picker use these too)
+var F1={R:"#ff3a2e",Y:"#ffe033",G:"#1ec95f",B:"#2f7bff",P:"#ff5aac",T:"#1fe0d4",O:"#ffa01f",V:"#a468ff",W:"#2a3060"};   // field, lit corner
+var F2={R:"#e0120d",Y:"#ffc400",G:"#0a9a3c",B:"#0a54e0",P:"#c81f72",T:"#009a90",O:"#ec6a00",V:"#6a2ad0",W:"#0b0d1d"};   // field, shaded corner
+var INK={R:"#c4150f",Y:"#8a5a00",G:"#0e7a35",B:"#1553d6",P:"#ff7ab8",T:"#3fe0d6",O:"#ffa347",V:"#c4a6ff",W:"#14172b"};   // numerals: >= 4.9:1 on the inlay (ivory on the light side, night on the dark side)
 var CN=E.CNAME;
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
 function faceName(f){ return f.c==="W"?(E.VNAME[f.v]||"Wild"):(CN[f.c]||"")+" "+((f.v.length===1)?f.v:(E.VNAME[f.v]||f.v)); }
@@ -118,11 +118,11 @@ var CSS=(function(){
 ".uc{--rim:#f5eedb;--pat:none;--ps:.16em .16em;position:relative;display:inline-block;flex:none;box-sizing:border-box;width:1em;height:1.5em;font-size:var(--cw,64px);border-radius:.12em;border:.04em solid var(--rim);",
 " background:linear-gradient(152deg,var(--f1,#444),var(--f2,#111));box-shadow:0 .03em .06em rgba(0,0,0,.5),0 .09em .2em rgba(0,0,0,.42),inset 0 .012em 0 rgba(255,255,255,.5);",
 " user-select:none;-webkit-user-select:none;cursor:pointer;overflow:hidden;transition:transform .12s,box-shadow .12s;line-height:1}",
-".uc::before{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background-image:var(--pat),radial-gradient(120% 80% at 28% 6%,rgba(255,255,255,.3),rgba(255,255,255,0) 58%);background-size:var(--ps),100% 100%}",
-".uc.cR,.uc.cP{--pat:linear-gradient(45deg,rgba(255,255,255,.09) 25%,transparent 25% 75%,rgba(255,255,255,.09) 75%)}",
-".uc.cY,.uc.cT{--pat:repeating-linear-gradient(0deg,rgba(255,255,255,.14) 0 .012em,transparent .012em .1em);--ps:100% 100%}",
-".uc.cG,.uc.cO{--pat:repeating-linear-gradient(90deg,rgba(255,255,255,.1) 0 .012em,transparent .012em .1em);--ps:100% 100%}",
-".uc.cB,.uc.cV{--pat:radial-gradient(circle,rgba(255,255,255,.16) 0 .018em,transparent .02em);--ps:.1em .1em}",
+".uc::before{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background-image:var(--pat),radial-gradient(120% 80% at 28% 6%,rgba(255,255,255,.14),rgba(255,255,255,0) 58%);background-size:var(--ps),100% 100%}",
+".uc.cR,.uc.cP{--pat:linear-gradient(45deg,rgba(255,255,255,.04) 25%,transparent 25% 75%,rgba(255,255,255,.04) 75%)}",
+".uc.cY,.uc.cT{--pat:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 .012em,transparent .012em .1em);--ps:100% 100%}",
+".uc.cG,.uc.cO{--pat:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 .012em,transparent .012em .1em);--ps:100% 100%}",
+".uc.cB,.uc.cV{--pat:radial-gradient(circle,rgba(255,255,255,.07) 0 .018em,transparent .02em);--ps:.1em .1em}",
 ".uc.cW{--pat:linear-gradient(45deg,rgba(231,202,144,.1) 25%,transparent 25% 75%,rgba(231,202,144,.1) 75%)}",
 ".uc.dk{--rim:#161a36;box-shadow:0 .03em .06em rgba(0,0,0,.6),0 .09em .2em rgba(0,0,0,.5),inset 0 0 0 .012em rgba(231,202,144,.55)}",
 ".uc svg{position:absolute;inset:0;width:100%;height:100%;display:block}",
@@ -138,7 +138,7 @@ var CSS=(function(){
 ".uc .bm{fill:#0e1128;stroke:#e7ca90;stroke-width:1.5}.uc.back .mi{stroke:#e7ca90;opacity:.7}.uc .bs{fill:#ecd29b}.uc .bc{fill:#0e1128}",
 ".uc .bl{position:absolute;left:.1em;right:.1em;bottom:.07em;padding:.03em .02em;border-radius:.06em;text-align:center;font:800 .17em/1.15 var(--font-ui,system-ui,sans-serif);color:#f6efdb;background:rgba(8,10,21,.86)}",
 ".uc.back.dead{opacity:.5}",
-".uc.dim::after{content:\"\";position:absolute;inset:-1px;border-radius:inherit;background:rgba(8,10,21,.52);pointer-events:none}",
+".uc.dim::after{content:\"\";position:absolute;inset:-1px;border-radius:inherit;background:rgba(8,10,21,.2);pointer-events:none}.un-lux .dstack .uc.dim::after{background:rgba(8,10,21,.42)}",
 ".uc.glow{transform:translateY(-.12em);box-shadow:0 0 0 .035em #e7ca90,0 0 .34em .05em rgba(231,202,144,.6),0 .1em .22em rgba(0,0,0,.5)}",
 ".uc.sel{transform:translateY(-.18em)}",
 ".uc.jmp{transform:translateY(-.12em);box-shadow:0 0 0 .035em #fff3d1,0 0 .4em .07em rgba(255,243,209,.85),0 .1em .22em rgba(0,0,0,.5)}",
