@@ -5,7 +5,8 @@
    - the lobby: the two Versions (Kalah, Oware) and every House row of the engine for that Version (the rows the Version fixes are hidden) each
      with a one-line description; an "Expert computer" switch of our own (the host's Computer skill row gives Easy / Normal / Hard);
      "Youngest player" for the Regal sheet's rule; "Continue the saved game" (the TV saves the game after every move, as Snakes does);
-   - who goes first: the engine's own rule, a coin toss as the shared show;
+   - who goes first: the engine's own rule (the default is a card draw, the high card starts: the same shared show as the solo page, built by E.cardShow; a coin toss, or
+     the players simply decide), and the phones are told who starts when the result lands;
    - the table: a big wooden board, the stores at the ends, glass seeds in every cup. A move is drawn from the engine's EVENTS: a hand lifts the
      seeds of a house and drops them one by one along the path, a capture flies the seeds into the store, "goes again" for an extra turn, a grand slam
      that took nothing, the end sweep, the pie-rule swap. The board you see is replayed from the steps (see MancalaParty.stepsFor) and checked
@@ -473,7 +474,7 @@
       }).join("");
       H.markTurn(host, "t" + cur + ":" + G.ply);
       $("mkMove").textContent = G.ply ? "Move " + G.ply : "";
-      var l = $("mkLog"); if (l) l.innerHTML = G.log.filter(function (e) { return shownOver || !busy || (e.k !== "win" && e.k !== "draw"); }).slice(-3).map(function (e) { return "<li>" + esc(e.t) + "</li>"; }).join("");
+      var l = $("mkLog"); if (l) l.innerHTML = G.log.filter(function (e) { return (shownOver || !busy || (e.k !== "win" && e.k !== "draw")) && !(fpShow && e.k === "first"); }).slice(-3).map(function (e) { return "<li>" + esc(e.t) + "</li>"; }).join("");
       var sy = $("mkSay"); if (sy) sy.innerHTML = say ? '<span>' + esc(nm(say.s)) + ": “" + esc(say.text) + "”</span>" : "";
       $("mkStat").textContent = statusLine();
       [0, 1].forEach(function (s) { var pl = $("mkPlate" + s); if (pl) pl.querySelector("span").textContent = G.players[s].name; });
@@ -792,9 +793,14 @@
           result: function (w) { return { title: nm(w) + " goes first", sub: fp.why }; } }, colorOf(fp.winner));
         if (!H.live()) return;
         fpShow = false; sync(); pushNow();
+      } else if (fp.mode === "card" && B && B.firstPlayer) {
+        var cs = E.cardShow(fp, [nm(0), nm(1)]); cs.players = H.fpPlayers();   // the same show as the solo page (E.cardShow builds it): face-down cards, flip, the high card starts, a tie draws again
+        await H.first(cs, colorOf(fp.winner));
+        if (!H.live()) return;
+        fpShow = false; sync(); pushNow();
       } else {
         fpShow = false; sync(); pushNow();
-        var firstBan = banner(nm(fp.winner) + " goes first", fp.why, sp(2100), "");
+        var firstBan = banner(nm(fp.winner) + " goes first", fp.mode === "card" ? E.drawNote(fp, [nm(0), nm(1)]) : fp.why, sp(2100), "");
         await firstBan;
         if (!H.live()) return;
       }

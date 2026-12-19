@@ -150,6 +150,11 @@ function keepFocus(box, attr, fn) {
   focusIn(box.querySelector("[" + attr + '="' + k + '"]:not([disabled])') || box.querySelector("button.on:not([disabled])") || box.querySelector("button:not([disabled]), select, input"));
 }
 function tagText(s) { return String(s).replace(/ - /g, " · "); }
+function startNote(v) {   // the line under "This game": the seats, and who starts
+  var f = curOpts().first, base = v.id === "kalah" ? "Seats: Blue sows along the bottom row, from left to right" : "The first player to capture 25 seeds wins";
+  if (f === "draw") return base + ". Each player draws a card and the highest card starts.";
+  return v.id === "kalah" && f === "seat0" ? "Seats: Blue sows first, along the bottom row, from left to right." : base + ".";
+}
 function drawVersions() {
   var vs = $("versions");
   if (!vs.querySelector(".bg-version")) {
@@ -159,7 +164,7 @@ function drawVersions() {
   vs.querySelectorAll(".bg-version[data-v]").forEach(function (d) { var on = cfg.version === d.dataset.v; d.classList.toggle("on", on); d.setAttribute("aria-checked", String(on)); });
   var v = versionOf(cfg.version);
   $("versionDesc").innerHTML = "<b>" + esc(v.name) + ".</b> " + esc(v.desc);
-  $("versionHow").innerHTML = "<b>This game:</b> " + esc(E.describe(curOpts())) + ". " + esc(v.id === "kalah" ? "Seats: Blue sows first by default, along the bottom row, from left to right." : "The first player to capture 25 seeds wins.");
+  $("versionHow").innerHTML = "<b>This game:</b> " + esc(E.describe(curOpts())) + ". " + esc(startNote(v));
 }
 function noopRow(h, o) {
   if (h[2] !== "bool") return false;
@@ -390,7 +395,7 @@ function sync() {
   board.mark("is-cap", []); board.mark("is-bad", []); board.hideHand(); board.mark("is-win", G.over && G.winner >= 0 ? [PU.storeOf(G.P, G.winner)] : []);
   var l = G.last && G.last.kind === "sow" ? G.last : null;
   board.mark("is-from", l ? [l.i] : []); board.mark("is-to", l ? [l.end] : []);
-  ui.log = G.log.filter(function (x) { return !(G.over && (x.k === "win" || x.k === "draw")); }).slice(-3).map(function (x) { return x.t; }); ui.evText = "";
+  ui.log = G.log.filter(function (x) { return !(G.over && (x.k === "win" || x.k === "draw")) && !(ui.intro && x.k === "first"); }).slice(-3).map(function (x) { return x.t; }); ui.evText = "";
   syncControls(); renderLog();
 }
 var rafT = 0;
@@ -515,7 +520,7 @@ function renderChips() {
 var YOU = { starts: "start", sows: "sow", captures: "capture", swaps: "swap", ends: "end", moves: "move", wins: "win", cannot: "cannot" };
 function youFix(t) {
   t = String(t); if (t.indexOf("You ") !== 0) return t;
-  return t.replace(/^You (\w+)/, function (m, v) { return "You " + (YOU[v] || v); }).replace(/ and moves again/, " and move again");
+  return t.replace(/^You (\w+)/, function (m, v) { return "You " + (YOU[v] || v); }).replace(/ and moves again/, " and move again").replace(/ and starts\./, " and start.");
 }
 function renderLog() {
   var ol = $("mkLog"); if (!ol) return;
@@ -901,19 +906,27 @@ async function coinShow(f) {
     face: function (v) { return '<span class="mk-coin">' + (v === 2 ? "Heads" : "Tails") + "</span>"; }, label: function (v) { return v === 2 ? "Heads goes first" : "Tails"; },
     result: function (w) { return { title: nm(w) + vb(w, " go first", " goes first"), sub: f.why }; } });
 }
+/* the card draw (the default): every player draws a card face down, they turn over, the highest card starts, a tie draws again. The rounds come from the engine
+   (seeded, saved with the game); E.cardShow builds the shared BGUI show (the same function the Party TV calls), this page adds the players' tokens. */
+async function cardShow(f) {
+  var o = E.cardShow(f, [nm(0), nm(1)]);
+  o.players = G.players.map(function (p, s) { return { name: p.name, seat: tokSeat(s), token: initials(p.name) }; });
+  return BG().firstPlayer(o);
+}
 async function intro(my) {
   ui.intro = true; await sleep(30);
   if (my !== gen || !G) return;
   layoutPage(); sync(); renderTurn();
   if (G.players.some(function (p) { return !p.human && (p.skill === "hard" || p.skill === "expert"); })) calibrate();
   var B = BG(), f = E.firstPlayer(G);
-  if (f.mode === "coin" && B && B.firstPlayer && luxe()) {
-    try { await coinShow(f); } catch (e) { }
+  if ((f.mode === "coin" || f.mode === "card") && B && B.firstPlayer && luxe()) {
+    try { await (f.mode === "card" ? cardShow(f) : coinShow(f)); } catch (e) { }
     if (my !== gen || !G) return;
     ui.intro = false; sync(); drive(); return;
   }
   ui.intro = false;
-  banner(nm(f.winner) + vb(f.winner, " go first", " goes first"), ({ decide: "The first seat starts, then you take turns.", youngest: "The youngest player starts.", alternate: "You take turns starting.", loser: "The loser of the last game starts." })[f.rule] || "", dl(2200), "");
+  /* no show (the plain theme, no ui.js): the banner names the cards, "Mia drew a King, Max drew a 7" */
+  banner(nm(f.winner) + vb(f.winner, " go first", " goes first"), f.rule === "draw" ? E.drawNote(f, [nm(0), nm(1)]) : ({ decide: "The first seat starts, then you take turns.", youngest: "The youngest player starts.", alternate: "You take turns starting.", loser: "The loser of the last game starts.", random: "A coin toss decided it." })[f.rule] || "", dl(2200), "");
   sync(); drive();
 }
 
