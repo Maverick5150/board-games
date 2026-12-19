@@ -2645,9 +2645,9 @@ function playUno(){
   async function run(){
     while(alive()){
       UE.startRound(G); if($("unTable")){ $("unTable").hidden=true; $("unCtl").hidden=false; } drawTv();
-      if(fpRes){ var fr=fpRes, FC={R:"#d83a3a",G:"#1f9a52",B:"#2a6fd6",Y:"#d6a514",W:"#1d1a2a"}; fpRes=null;   // the draw for the deal, over the dealt table (the first round only)
+      if(fpRes){ var fr=fpRes, FC={R:"#e8231b",G:"#0e9a40",B:"#1c68f2",Y:"#ffcf1a",W:"#1d1a2a"}; fpRes=null;   // the draw for the deal, over the dealt table (the first round only)
         await partyFirst({mode:"card",title:"Draw for the deal",rounds:fr.rounds,winner:fr.winner,players:active.map(fpPlayer),
-          face:function(v){ return '<span class="un-fpc" style="background:'+FC[v[0]]+'">'+(typeof v[1]==="number"?v[1]:'<small>'+v[1]+'</small>')+'</span>'; },
+          face:function(v){ return '<span class="un-fpc" style="background:'+FC[v[0]]+(v[0]==="Y"?";color:#2b1d00;text-shadow:none":"")+'">'+(typeof v[1]==="number"?v[1]:'<small>'+v[1]+'</small>')+'</span>'; },
           label:function(v){ return typeof v[1]==="number"?"":"counts 0"; },
           result:function(w){ return {title:colName(active[w])+" deals",sub:colName(active[G.turn])+" plays first, to the dealer's left. The highest card deals."}; }},active[G.turn],active[fr.winner],alive);
         if(!alive()) return; }
