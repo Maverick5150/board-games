@@ -6,7 +6,7 @@
            - tapping a die flips its hold (only while there are rolls left and a roll has been made); a hold change clears the picked box;
            - "Roll again" sends keep = the held indexes (never all five: then the button is off and the hint says to pick a box);
            - a box is PICKED first (it lights up, the big button reads "Score 25 in Full House", a zero warns); a second tap on it (touch, mouse) clears it, the button writes it in;
-           - boxes the Joker rule forbids are off, with a short reason ("Joker: use Aces").
+           - boxes the Joker rule forbids are off, with a short reason ("Joker: use Ones").
    Board (DOM): dice(box, n, onTap) builds the five die buttons, card(el, o) builds the scorecard grid (a column per player, a row per box) as real buttons for the open boxes of
          the player on turn; both only draw what game.js tells them (nothing here decides anything). */
 (function (g) {

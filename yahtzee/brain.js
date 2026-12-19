@@ -17,6 +17,14 @@
      expert  the same look-ahead, the leaf is the EXACT value of the card from a dynamic-programming table (the optimal solitaire strategy: the expected final score of
              an empty card is 254.59, Verhoeff / Yahtzee Manifesto).  The table is yahtzee/table.js, loaded on demand (about 1 MB); until it has loaded, or for the Yatzy
              scorecard, or for House rules that change the future (RULES.md D14) it plays as Hard / uses the table as an approximation of the future.
+   TRIPLE YAHTZEE (three cards in one game, the move is a box AND a column): the leaf is SEPARABLE over the three columns. The value of a position = the points being written now
+   (+ the Yahtzee bonus, + an upper bonus earned now) + the sum over the three columns of the value of that column's state (which boxes are filled, the upper sum, whether its
+   Yahtzee box holds 50): for Expert the exact single-card table above, for Hard the hand-made estimate. The Yahtzee flag of a column is 1 only while the extra-Yahtzee bonus is LIVE
+   (all three Yahtzee boxes filled and the House bonus condition met), because only then does an extra Yahtzee pay; this is the one place where the three cards interact besides the
+   shared dice. The brain picks the best (box, column) cell for each roll it might get, so the column choice is simply "the column whose state gains most" (an upper box goes to the
+   column whose upper bonus it helps, an open Yahtzee box takes the Yahtzee, etc.). Easy / Medium are the same knowledge-limited players as before with the columns tied by the first
+   column (Easy also picks columns at random). The table is exact for ONE card; for Triple it is an approximation (the cards share turns, the Joker works across columns): RULES.md
+   section 8.3 says how good it is.
    Each computer seat has its own brain, plain data in G.ai.b[seat] (saved with the game): a temperament (balanced / bold / reserved), its own random stream b.r (it never
    touches the game's G.rs), the last line it said.  Light learning across games in localStorage 'bg_ai_yahtzee' (versioned, bounded, try/catch: which temperament scores
    best on this device, personal records).  A decision never takes more than a few milliseconds once the table is loaded (tests/speed.js). */
@@ -39,23 +47,24 @@ function setStore(s){ store=s; storeSet=true; }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 function now(){ try{ return (g.performance&&g.performance.now)?g.performance.now():Date.now(); }catch(e){ return Date.now(); } }
 function hasOwn(o,k){ return Object.prototype.hasOwnProperty.call(o,k); }
-var UPPER_AT=E.UPPER_AT, FACE=E.FACE;
+var UPPER_AT=E.UPPER_AT, FACE=E.FACE, TRI="triple", KEY_T=KEY+"_triple";
+function keyOf(ver){ return ver===TRI?KEY_T:KEY; }
 
 /* ---------- the per-device table (cross-game learning) ---------- */
 function freshTable(){ return {v:VER,games:0,plays:[0,0,0],score:[0,0,0],rec:{best:0,yahtzees:0,bonuses:0,games:0}}; }
 function num(x,max){ x=+x; return isFinite(x)&&x>0?Math.min(max,x):0; }
-function readTable(){
+function readTable(ver){
   var t=freshTable();
   try{
-    var s=getStore(), raw=s&&s.getItem(KEY); if(!raw) return t;
+    var s=getStore(), raw=s&&s.getItem(keyOf(ver)); if(!raw) return t;
     var d=JSON.parse(raw); if(!d||d.v!==VER) return t;
     t.games=Math.floor(num(d.games,1e7));
     for(var i=0;i<3;i++){ t.plays[i]=Math.floor(num(d.plays&&d.plays[i],1e7)); t.score[i]=num(d.score&&d.score[i],1e10); }
-    if(d.rec){ t.rec.best=Math.floor(num(d.rec.best,5000)); t.rec.yahtzees=Math.floor(num(d.rec.yahtzees,1e7)); t.rec.bonuses=Math.floor(num(d.rec.bonuses,1e7)); t.rec.games=Math.floor(num(d.rec.games,1e7)); }
+    if(d.rec){ t.rec.best=Math.floor(num(d.rec.best,ver===TRI?15000:5000)); t.rec.yahtzees=Math.floor(num(d.rec.yahtzees,1e7)); t.rec.bonuses=Math.floor(num(d.rec.bonuses,1e7)); t.rec.games=Math.floor(num(d.rec.games,1e7)); }
   }catch(e){}
   return t;
 }
-function writeTable(t){ try{ var s=getStore(); if(s) s.setItem(KEY,JSON.stringify(t)); }catch(e){} }
+function writeTable(t,ver){ try{ var s=getStore(); if(s) s.setItem(keyOf(ver),JSON.stringify(t)); }catch(e){} }
 
 /* ---------- helpers ---------- */
 function hash(str){ var h=2166136261; str=String(str); for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
@@ -68,8 +77,8 @@ function brainOf(G,s){
   var b=G.ai.b[s];
   if(!b){
     /* the seed is made from what this seat can see (names, seat, the Version, the dice and card on the table), never from the game's RNG state G.rs */
-    var sn=E.snapshot(G,s), t=readTable(), h=hash(G.players[s].name+"|"+s+"|"+G.n+"|"+G.o.version+"|"+sn.round+"|"+sn.dice.join(",")+"|"+sn.firstSeat);
-    var w=[1,1,1], i; for(i=0;i<3;i++) if(t.plays[i]>=10) w[i]=0.6+0.8*(t.score[i]/t.plays[i])/260;
+    var sn=E.snapshot(G,s), t=readTable(G.o.version), h=hash(G.players[s].name+"|"+s+"|"+G.n+"|"+G.o.version+"|"+sn.round+"|"+sn.dice.join(",")+"|"+sn.firstSeat);
+    var w=[1,1,1], i; for(i=0;i<3;i++) if(t.plays[i]>=10) w[i]=0.6+0.8*(t.score[i]/t.plays[i])/(G.o.version===TRI?780:260);
     var x=(h%1000)/1000*(w[0]+w[1]+w[2]), k=0; while(k<2&&x>w[k]){ x-=w[k]; k++; }
     b=G.ai.b[s]={t:k,r:(h^0x9e3779b9)>>>0,said:-99};
   }
@@ -282,10 +291,24 @@ function whenReady(cb){ if(TAB.state==="ready"){ try{ cb(true); }catch(e){} retu
 
 /* ================= one decision: the position, the leaves, the analysis ================= */
 function position(snap){
+  if(snap.o.version===TRI) return positionT(snap);
   var seat=snap.me, card=snap.players[seat].card, o=snap.o, ver=o.version, ids=E.catIds(ver), nc=ids.length, S=0, up=0, i, bit={}, nf=0;
   for(i=0;i<nc;i++){ bit[ids[i]]=i; var v=card[ids[i]]; if(v!==null){ S|=1<<i; nf++; if(i<6) up+=v; } }
   return {snap:snap,seat:seat,o:o,ver:ver,ids:ids,nc:nc,S:S,up:up,f:card.yahtzee===50?1:0,card:card,bit:bit,ubv:E.ubValue(o),left:snap.left,dice:snap.dice.slice(),rolls:o.rolls,
     open:nc-nf,par:E.SPEC[ver].par,last:ver==="yahtzee"?LAST:null,tw:1};
+}
+/* Triple: three columns, each a Yahtzee card; cols[c] = {card, S (bit i = box i filled, display order), up (upper sum), y (the Yahtzee box: null open | 0 | 50)} */
+function positionT(snap){
+  var seat=snap.me, p=snap.players[seat], o=snap.o, ids=E.catIds(TRI), nc=ids.length, bit={}, i, c, cols=[], cards=[];
+  for(i=0;i<nc;i++) bit[ids[i]]=i;
+  for(c=0;c<3;c++){
+    var card=p.cols[c].card, S=0, up=0;
+    for(i=0;i<nc;i++){ var v=card[ids[i]]; if(v!==null){ S|=1<<i; if(i<6) up+=v; } }
+    cols.push({card:card,S:S,up:up,y:card.yahtzee}); cards.push(card);
+  }
+  var sc=0; if(TUNE&&TUNE.seqCols){ for(c=0;c<3;c++) if(cols[c].S!==(1<<nc)-1){ sc=c; break; } }
+  return {snap:snap,seat:seat,o:o,ver:TRI,ids:ids,nc:nc,cols:cols,card:cards,bit:bit,ubv:E.ubValue(o),left:snap.left,dice:snap.dice.slice(),rolls:o.rolls,
+    par:E.SPEC[TRI].par,last:LAST,tw:1,triple:true,seqCol:sc};
 }
 var LAST={ones:2.11,twos:4.21,threes:6.32,fours:8.43,fives:10.53,sixes:12.64,k3:15.19,k4:5.61,fullhouse:9.15,sstraight:18.48,lstraight:10.61,yahtzee:2.30,chance:23.33};   // Verhoeff: one box left, 3 rolls
 /* the state after writing opt in its box: {S2, u2 (actual upper sum), f2, cross (the upper bonus earned now)} packed in P scratch fields to avoid garbage */
@@ -309,7 +332,7 @@ function heurFuture(P,S2,u2,f2){
     var need=UPPER_AT-u2, z=(supply-need+HP.delta*upOpen/6)/(HP.sigma*Math.sqrt(upOpen+1));
     sum+=P.tw*P.ubv*sigmoid(z);
   }
-  if(P.ver==="yahtzee"&&P.o.yBonus&&f2===1) sum+=HP.jb*tl/13;
+  if((P.ver==="yahtzee"||P.ver===TRI)&&P.o.yBonus&&f2===1) sum+=HP.jb*tl/13;
   return sum;
 }
 function leafHard(P,opt,bonus){ after(P,opt); return opt.pts+bonus+P.cr+heurFuture(P,P.S2,P.u2,P.f2); }
@@ -319,6 +342,25 @@ function leafExpert(P,opt,bonus){
   if(tv<0) tv=heurFuture(P,P.S2,P.u2,P.f2);
   return opt.pts+bonus+P.cr+tv;
 }
+/* Triple: the value of writing opt (a cell: box + column) = points + bonus + the upper bonus earned now + the sum over the three columns of the value of the column's state.
+   The Yahtzee flag of a column is 1 only while the extra-Yahtzee bonus is live (all three Yahtzee boxes filled and the House condition met): that is when an extra Yahtzee pays. */
+function liveFlag(P,col,opt){
+  var yF=0, y50=0, c, yv, o=P.o;
+  for(c=0;c<3;c++){ yv=P.cols[c].y; if(opt&&c===col&&opt.c==="yahtzee") yv=opt.pts; if(yv!==null&&yv!==undefined){ yF++; if(yv===50) y50++; } }
+  return (o.yBonus&&yF===3&&(o.ybWhen==="any"?y50>=1:y50===3))?1:0;
+}
+function leafT(P,opt,bonus,kind){
+  var cs=P.cols, col=opt.col, bit=P.bit[opt.c], pts=opt.pts, cr=0, c, S, u, f=liveFlag(P,col,opt), tot=pts+bonus, tv;
+  for(c=0;c<3;c++){
+    S=cs[c].S; u=cs[c].up;
+    if(c===col){ S|=1<<bit; if(bit<6){ var nu=u+pts; if(u<UPPER_AT&&nu>=UPPER_AT) cr=P.ubv; u=nu; } }
+    if(kind==="x"){ tv=tabValue(S,u,f); if(tv<0) tv=heurFuture(P,S,u,f); } else tv=heurFuture(P,S,u,f);
+    tot+=tv;
+  }
+  return tot+cr;
+}
+function leafHardT(P,opt,bonus){ return leafT(P,opt,bonus,"h"); }
+function leafExpertT(P,opt,bonus){ return leafT(P,opt,bonus,"x"); }
 var MP={upper:0.6,opp:0,zero:0};
 function leafMedium(P,opt,bonus){
   var c=opt.c, pts=opt.pts, v=pts+bonus, fc=FACE[c];
@@ -329,15 +371,26 @@ function leafMedium(P,opt,bonus){
 }
 /* the value of every multiset at the moment it is written down, for this card and leaf: a pure function of the card and the rules, memoised */
 var MEMO={}, MEMO_N=0;
+function leafFor(P,kind){ return P.triple?(kind==="x"?leafExpertT:kind==="m"?leafMedium:leafHardT):(kind==="x"?leafExpert:kind==="m"?leafMedium:leafHard); }
+/* test knob (tune({seqCols:true})): Triple played as three cards one after another: only the first column that still has an open box may be written, unless the Joker rule forces another */
+function restrict(P,opts){
+  if(!(P.triple&&TUNE&&TUNE.seqCols)) return opts;
+  var f=opts.filter(function(x){ return x.col===P.seqCol; });
+  return f.length?f:opts;
+}
+function cardKey(P){
+  if(P.triple) return P.card.map(function(cd){ return P.ids.map(function(id){ return cd[id]===null?"_":cd[id]; }).join(","); }).join("|");
+  return P.ids.map(function(id){ return P.card[id]===null?"_":P.card[id]; }).join(",");
+}
 function turnPlan(P,kind){
-  var leaf=kind==="x"?leafExpert:kind==="m"?leafMedium:leafHard;
-  var o=P.o, key=kind+"|"+o.version+"|"+o.joker+"|"+(o.yBonus?1:0)+"|"+P.ubv+"|"+o.rolls+"|"+P.tw+"|"+P.ids.map(function(id){ return P.card[id]===null?"_":P.card[id]; }).join(",");
+  var leaf=leafFor(P,kind);
+  var o=P.o, key=kind+"|"+o.version+"|"+o.joker+"|"+(o.yBonus?1:0)+"|"+(P.triple?o.ybWhen+"|"+(P.seqCol||0)+(TUNE&&TUNE.seqCols?"s":""):"")+"|"+P.ubv+"|"+o.rolls+"|"+P.tw+"|"+cardKey(P);
   var hit=MEMO[key]; if(hit){ stats.memoHits++; return hit; }
   stats.memoMiss++;
   var Kk=statics(), Gs={v:E.VER,o:o,n:1,nd:5,turn:0,rolled:1,over:false,dice:[0,0,0,0,0],card:[P.card]}, F0=new Float64Array(252), m, i, j;
   for(m=0;m<252;m++){
     var vv=Kk.vals[m]; for(j=0;j<5;j++) Gs.dice[j]=vv[j];
-    var opts=E.options(Gs,0), bonus=0;
+    var opts=restrict(P,E.options(Gs,0)), bonus=0;
     if(Kk.five[m]&&E.jokerInfo(Gs,0).bonus) bonus=E.YB;
     var best=-1e9;
     for(i=0;i<opts.length;i++){ var v=leaf(P,opts[i],bonus); if(v>best) best=v; }
@@ -351,10 +404,10 @@ function turnPlan(P,kind){
 }
 /* analyse the dice on the table for seat P.seat: the value of writing each allowed box and of keeping each distinct subset.  kind: x expert, h hard, m medium */
 function analyze(P,kind){
-  var Kk=statics(), tp=turnPlan(P,kind), snap=P.snap, leaf=kind==="x"?leafExpert:kind==="m"?leafMedium:leafHard;
+  var Kk=statics(), tp=turnPlan(P,kind), snap=P.snap, leaf=leafFor(P,kind);
   var m=Kk.msIx[keyOfDice(P.dice)], i, bonus=0;
   if(Kk.five[m]) bonus=snap.joker&&snap.joker.bonus?E.YB:0;
-  var scores=snap.options.map(function(op){ return {c:op.c,pts:op.pts,joker:op.joker,v:leaf(P,op,bonus)}; });
+  var scores=restrict(P,snap.options).map(function(op){ var r={c:op.c,pts:op.pts,joker:op.joker,v:leaf(P,op,bonus)}; if(op.col!==undefined) r.col=op.col; return r; });
   var bs=null; scores.forEach(function(sc){ if(!bs||sc.v>bs.v) bs=sc; });
   var keeps=[], bk=null;
   if(P.left>0){
@@ -363,7 +416,7 @@ function analyze(P,kind){
     for(i=Kk.subStart[m];i<Kk.subStart[m+1];i++){ var k=Kk.subK[i], kv={key:Kk.kp[k].key,v:Gj[k]}; keeps.push(kv); if(!bk||kv.v>bk.v) bk=kv; }
   }
   var choice;
-  if(bk&&(!bs||bk.v>bs.v+1e-9)) choice={act:"roll",key:bk.key,v:bk.v}; else choice={act:"score",c:bs.c,v:bs.v};
+  if(bk&&(!bs||bk.v>bs.v+1e-9)) choice={act:"roll",key:bk.key,v:bk.v}; else { choice={act:"score",c:bs.c,v:bs.v}; if(bs.col!==undefined) choice.col=bs.col; }
   return {kind:kind,m:m,scores:scores,keeps:keeps,best:choice,root:tp.root};
 }
 /* the legal roll move that keeps exactly these dice values (a digit string), or null */
@@ -371,15 +424,15 @@ function rollFor(snap,key){
   var L=snap.legal, i; for(i=0;i<L.length;i++) if(L[i].t==="roll"&&L[i].keep&&E.sigOf(snap.dice,L[i].keep)===key) return L[i];
   return null;
 }
-function scoreFor(snap,c){ var L=snap.legal, i; for(i=0;i<L.length;i++) if(L[i].t==="score"&&L[i].c===c) return L[i]; return null; }
-function moveOf(snap,an){ return an.best.act==="roll"?rollFor(snap,an.best.key):scoreFor(snap,an.best.c); }
+function scoreFor(snap,c,col){ var L=snap.legal, i; for(i=0;i<L.length;i++) if(L[i].t==="score"&&L[i].c===c&&L[i].col===col) return L[i]; return null; }
+function moveOf(snap,an){ return an.best.act==="roll"?rollFor(snap,an.best.key):scoreFor(snap,an.best.c,an.best.col); }
 
 /* ---------- decisions ---------- */
 function decideEasy(P,snap,b){
   var L=snap.legal, rolls=L.filter(function(m){ return m.t==="roll"; }), opts=snap.options, i, best=null;
   var alike=true; for(i=1;i<5;i++) if(P.dice[i]!==P.dice[0]) alike=false;
   opts.forEach(function(o){ if(!best||o.pts>best.pts||(o.pts===best.pts&&o.c==="yahtzee")) best=o; });
-  if(alike){ var yo=opts.filter(function(o){ return o.c==="yahtzee"; })[0]; return scoreFor(snap,(yo||best).c); }
+  if(alike){ var yo=opts.filter(function(o){ return o.c==="yahtzee"; })[0], pk=yo||best; return scoreFor(snap,pk.c,pk.col); }
   if(rolls.length){
     var used=snap.rolled-1, pStop=(best&&best.pts>=25)?0.7:0.12+0.1*used;
     if(!(best&&rnd(b)<pStop&&best.pts>0)){
@@ -395,12 +448,12 @@ function decideEasy(P,snap,b){
   }
   var sc;
   if(rnd(b)<0.5) sc=best; else { var nz=opts.filter(function(o){ return o.pts>0; }); sc=(nz.length&&rnd(b)<0.7)?pick(b,nz):pick(b,opts); }
-  return scoreFor(snap,sc.c);
+  return scoreFor(snap,sc.c,sc.col);
 }
 function decideMedium(P,snap){ return moveOf(snap,analyze(P,"m")); }
 function decideHard(P,snap,b){ P.tw=b.t===1?0.7:b.t===2?1.3:1; if(TUNE&&TUNE.tw) P.tw*=TUNE.tw; return moveOf(snap,analyze(P,"h")); }
 function decideExpert(P,snap){
-  var useTable=P.ver==="yahtzee";
+  var useTable=P.ver==="yahtzee"||P.ver===TRI;
   if(useTable&&TAB.state==="none") preload();
   if(!(useTable&&TAB.state==="ready")){ stats.noTable++; P.tw=1; return moveOf(snap,analyze(P,"h")); }
   return moveOf(snap,analyze(P,"x"));
@@ -425,7 +478,7 @@ function decide(G,s){
 function evaluate(G,s,kind){
   var snap=E.snapshot(G,s); if(!snap.legal.length||snap.rolled===0) return null;
   var P=position(snap); kind=kind||(skillOf(G,s)==="expert"?"x":skillOf(G,s)==="medium"?"m":"h");
-  if(kind==="x"&&!(P.ver==="yahtzee"&&TAB.state==="ready")) kind="h";
+  if(kind==="x"&&!((P.ver==="yahtzee"||P.ver===TRI)&&TAB.state==="ready")) kind="h";
   return analyze(P,kind);
 }
 
@@ -480,7 +533,7 @@ function finish(G){
   try{
     if(!G||!G.over||!G.ai||G.ai.done) return;
     G.ai.done=true;
-    var t=readTable(), s;
+    var ver=G.o.version, t=readTable(ver), s;
     for(s=0;s<G.n;s++){
       var b=G.ai.b[s]; if(!b||!isCpu(G,s)) continue;
       t.plays[b.t]++; t.score[b.t]+=G.tot[s];
@@ -489,14 +542,14 @@ function finish(G){
     }
     t.rec.games++; t.games++;
     for(var i=0;i<3;i++){ if(t.plays[i]>1000){ t.plays[i]>>=1; t.score[i]/=2; } }
-    writeTable(t);
+    writeTable(t,ver);
   }catch(e){}
 }
-function records(){ var t=readTable(); return {games:t.rec.games,best:t.rec.best,yahtzees:t.rec.yahtzees,bonuses:t.rec.bonuses}; }
+function records(ver){ var t=readTable(ver); return {games:t.rec.games,best:t.rec.best,yahtzees:t.rec.yahtzees,bonuses:t.rec.bonuses}; }
 function hasDecisions(){ return true; }
 function info(){ return {table:TAB.state,tableMs:TAB.ms,tableStates:TAB.n,root:TAB.root}; }
 
-YZ.Brain={NOTE:NOTE,SKILL:SKILL,TEMPER:TEMPER,TIER:TIER,KEY:KEY,LINES:LINES,stats:stats,
+YZ.Brain={NOTE:NOTE,SKILL:SKILL,TEMPER:TEMPER,TIER:TIER,KEY:KEY,KEY_TRIPLE:KEY_T,keyOf:keyOf,LINES:LINES,stats:stats,
   decide:decide,baseline:baseline,think:think,react:react,line:line,finish:finish,records:records,hasDecisions:hasDecisions,setStore:setStore,setScale:setScale,tune:tune,
   readTable:readTable,brainOf:brainOf,skillOf:skillOf,
   preload:preload,ready:ready,whenReady:whenReady,useTable:useTable,info:info,evaluate:evaluate,
