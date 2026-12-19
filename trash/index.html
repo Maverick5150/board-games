@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en" data-game="trash">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Trash</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-trash-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-trash-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Trash on the shared Midnight Luxe system (ui/theme.css). Page layout only (tr- prefix); every control is a bg- class; the cards are crazy8s/cards.js + golf/cards.js (the Golf card art).
+     The accent is a steel lilac (#8581af, a galvanised bin) against the green felt; ui/theme.css has no [data-game="trash"] block yet, so the page brings it (BGUI.stage.register).
+     The same block is in BG_audit/games/trash/page/accent-block.txt, with the contrast numbers (text on the felt is ivory and gold only: accent text is 3.85:1 there). */
+  [data-game="trash"]{--accent:#8581af; --accent-bright:#b6b2d3; --accent-deep:#232235; --accent-ink:#14121d; --accent-text:#a6a2c9; --accent-paper:#494770;
+    --accent-glow:rgba(133, 129, 175, .3); --felt:#0f5132; --felt-deep:#06261a; --felt-lite:#1f7a4d; --tr-gold:#f0d48a}
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:6.5rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .tr-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .tr-col{display:contents}
+  .tr-hero{order:1} .tr-sec--version{order:2} .tr-sec--players{order:3} .tr-sec--names{order:4} .tr-sec--speed{order:6}
+  .tr-sec--rules{order:7} .tr-sec--how{order:8} .tr-sec--save{order:9} .tr-back{order:10} .tr-dock{order:11}
+  .tr-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:51%; border-radius:0; background:transparent}
+  .tr-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-trash.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .tr-hero .bg-hero__shade{display:none}
+  .tr-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .tr-hero .bg-hero__pitch{max-width:30rem}
+  .tr-sec{min-width:0}
+  .tr-subhead{margin-top:1.25rem}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  .tr-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .tr-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .tr-card{display:grid; gap:.75rem}
+  .tr-field{display:grid; gap:.15rem}
+  .tr-field .bg-row__desc{margin-top:0}
+  .tr-step{gap:.75rem}
+  .tr-step .bg-stepper__val{min-width:3.25rem}
+  .tr-seatlist{display:grid; gap:.5rem; margin:0; padding:0; list-style:none}
+  .tr-srow{display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.4rem .625rem; padding:.5rem .625rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .tr-srow .bg-token{width:2rem; height:2rem; font-size:var(--fs-micro)}
+  .tr-slab{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .tr-slab small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .tr-srow .bg-seg{grid-column:1 / -1}
+  .tr-srow .bg-seg button{min-height:var(--tap)}
+  .tr-skill{grid-column:1 / -1; display:flex; align-items:center; gap:.625rem; min-width:0}
+  .tr-skill > span{flex:none; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
+  .tr-skill .bg-select{flex:1 1 auto; min-width:0; min-height:var(--tap)}
+  .tr-skill[hidden]{display:none}
+  .tr-seats{display:flex; flex-wrap:wrap; align-items:center; gap:.625rem .875rem; padding:.625rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .tr-seats__tokens{display:flex; flex:none; flex-wrap:wrap; max-width:100%; row-gap:.25rem; padding-left:.4rem}
+  .tr-seats__tokens .bg-token{width:2rem; height:2rem; margin-left:-.4rem; font-size:var(--fs-micro)}
+  .tr-seats__txt{display:grid; gap:.1rem; flex:1 1 10rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .tr-seats__txt b{font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .tr-disclose .tr-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .tr-disclose[aria-expanded="true"] .tr-chev{transform:rotate(90deg)}
+  .tr-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .tr-rules{margin-top:.75rem}
+  .tr-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .tr-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .tr-rules .bg-select{flex:0 1 auto; max-width:100%}
+  .tr-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  .tr-how{margin:0; padding:.75rem .875rem .75rem 1.75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .tr-how li{margin:.15rem 0}
+  .tr-how b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .tr-back{margin-top:var(--sp-6)}
+  .tr-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .tr-dock #startBtn{flex:1 1 0; min-width:0}
+  .tr-dock.has-resume #startBtn{padding-inline:.75rem}
+  .tr-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .tr-resume .bg-btn__sub{white-space:normal; text-align:center; line-height:1.25}
+  .tr-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem}
+  .tr-resume.bg-btn--secondary .bg-btn__sub, .tr-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .tr-nw{white-space:nowrap}
+
+  /* ---------- in game: the felt table, the score strip above it, the controls below it ---------- */
+  .tr-game{display:grid; width:min(100%,46rem); margin:0 auto; padding:.375rem .75rem calc(env(safe-area-inset-bottom,0px) + .5rem);
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-areas:"rail" "table" "stat" "me"; row-gap:.375rem;
+    height:calc(100vh - var(--tr-bar,3.5rem)); height:calc(100svh - var(--tr-bar,3.5rem)); overflow:hidden}
+  body.tr-in-setup .tr-game{display:none !important}
+  .tr-side{display:contents}
+  .tr-meta, .tr-log, .tr-hints{display:none}
+  .tr-rail{grid-area:rail; display:flex; gap:.35rem; margin:0; padding:.1rem 0; list-style:none; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; min-height:0}
+  .tr-rail::-webkit-scrollbar{display:none}
+  .tr-rail li{position:relative; flex:1 0 auto; display:flex; align-items:center; gap:.4rem; min-width:0; height:2.3rem; padding:0 .55rem 0 .3rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); overflow:hidden}
+  .tr-rail li.is-turn{box-shadow:inset 0 0 0 2px var(--seat)}
+  .tr-rk{font:400 var(--fs-md)/1 var(--font-display); color:var(--gold-100); min-width:.9rem; text-align:center; font-variant-numeric:tabular-nums}
+  .tr-rail .bg-token{flex:none; width:1.6rem; height:1.6rem; font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}
+  .tr-rnm{min-width:0; max-width:6.5rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--text-1)}
+  .tr-rnm .bg-ico{width:.9em; height:.9em; margin-left:.3rem; vertical-align:-.1em; color:var(--text-2)}
+  .tr-rv{flex:none; font:var(--fw-ui-strong) var(--fs-xs)/1 var(--font-ui); color:var(--tr-gold); font-variant-numeric:tabular-nums; white-space:nowrap}
+  .tr-rt{flex:none; display:none;   /* the bar over the table already says Round N */ align-items:center; padding:0 .6rem; border-radius:var(--r-md); background:transparent; box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--gold-100); white-space:nowrap}
+  .tr-rail li.tr-rt{display:none}
+  .tr-tablewrap{grid-area:table; min-height:0; display:flex}
+  .tr-table{position:relative; flex:1; min-width:0; min-height:0; border-radius:var(--r-xl); overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+    background:radial-gradient(120% 90% at 50% 45%,#1f7a4d 0%,#0f5132 52%,#06261a 100%);
+    box-shadow:inset 0 0 0 2px rgba(231,202,144,.45),inset 0 0 3rem rgba(0,0,0,.55),0 .75rem 2rem rgba(0,0,0,.5)}
+  .tr-table::before{content:'';position:absolute;inset:.5rem;border-radius:.9rem;box-shadow:inset 0 0 0 1px rgba(231,202,144,.22);pointer-events:none}
+  .tr-cards{position:absolute; inset:0; pointer-events:none; z-index:3}
+  .tr-hits{position:absolute; inset:0; z-index:4; pointer-events:none}
+  .tr-slot{position:absolute; z-index:1; box-sizing:border-box; border:2px dashed rgba(231,202,144,.34); border-radius:.55rem; pointer-events:none}
+  .tr-slot.is-held{border-style:solid; border-color:var(--seat,var(--tr-gold)); box-shadow:0 0 1rem rgba(240,212,138,.25)}
+  /* a WILD card: a gold ring on the card, a gold ribbon with the word WILD across it and a star in the corner (words and shapes, never colour alone); they live INSIDE the face, so they turn with it */
+  .gfcard.is-wild .gfc-in > .gfc{box-shadow:0 0 0 3px var(--tr-gold),0 0 .9rem .1rem rgba(255,230,150,.85),0 2px 5px #0009}
+  .tr-wild{position:absolute; left:0; right:0; top:calc(var(--cw) * .5); height:calc(max(var(--fs-micro),var(--cw) * .27) * 1.22); display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#ffeaa8,#e2aa38);
+    box-shadow:0 0 0 1px #8a6a1f; color:#2d1d03; font:800 max(var(--fs-micro),calc(var(--cw) * .27))/1 var(--font-ui); letter-spacing:0; pointer-events:none; z-index:3}
+  .tr-star{position:absolute; right:calc(var(--cw) * .06); top:calc(var(--cw) * .06); width:calc(var(--cw) * .3); height:calc(var(--cw) * .3); background:#e2aa38; box-shadow:0 0 0 1px #8a6a1f;
+    clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); pointer-events:none; z-index:3}
+  /* the slot labels: a row under each card (A, 2 ... 10) when the cards are big enough; on the back of a face-down card when they are small */
+  .tr-sl{position:absolute; z-index:4; box-sizing:border-box; text-align:center; font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); font-style:normal; color:var(--gold-100); white-space:nowrap; overflow:hidden; pointer-events:none}
+  .tr-sl.is-up{color:rgba(246,233,207,.62)}
+  .tr-bl{display:none; position:absolute; inset:0; place-items:center; font:800 max(var(--fs-micro),calc(var(--cw) * .42))/1 var(--font-ui); font-style:normal; color:rgba(246,233,207,.9); pointer-events:none; text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  .gfcard[data-lbl="back"] .tr-bl{display:grid}
+  .gfcard.is-up .tr-bl{display:none !important}
+  .gfcard.is-dim .gfc-in > .gfc, .gfcard.is-dim .gfc-in > .c8f{opacity:.5}
+  .gfcard .c8-em, .gfcard .gfc-em, .bg-fp__back .c8-em{display:none}   /* the card back is plain: the golf pennant is not Trash; a slot label takes its place */
+  .tr-hit{position:absolute; display:block; padding:0; margin:0; border:0; border-radius:.4rem; background:transparent; color:transparent; pointer-events:auto; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; font-size:0}
+  .tr-hit::before{content:''; position:absolute; left:calc(-1 * var(--ex,0px)); right:calc(-1 * var(--ex,0px)); top:calc(-1 * var(--ey,0px)); bottom:calc(-1 * var(--ey,0px))}
+  .tr-hit:focus{outline:none}
+  .tr-hit.is-ok::after{content:''; position:absolute; left:16%; right:16%; bottom:-.3rem; height:.2rem; border-radius:.1rem; background:var(--tr-gold); opacity:.9}
+  .tr-hit.is-sel{box-shadow:0 0 0 3px var(--tr-gold),0 0 .9rem .15rem rgba(255,230,150,.85)}
+  .tr-hit:focus-visible, .tr-hit.is-focus{box-shadow:var(--focus-ring)}
+  .tr-hit.is-sel:focus-visible, .tr-hit.is-sel.is-focus{box-shadow:0 0 0 3px var(--tr-gold),var(--focus-ring)}
+  .tr-hit--pile.is-ok{box-shadow:0 0 0 2px rgba(240,212,138,.7),0 0 .9rem .1rem rgba(240,212,138,.35)}
+  .tr-hit--pile.is-ok::after{display:none}
+  .tr-hit--pile.is-ok:focus-visible, .tr-hit--pile.is-ok.is-focus{box-shadow:var(--focus-ring)}
+  /* a seat's plate: header (token, name, total), the grid (the cards are in .tr-cards), a footer (status or the column scores) */
+  .tr-seat{position:absolute; z-index:2; display:flex; flex-direction:column; box-sizing:border-box; border-radius:var(--r-md); background:rgba(3,22,13,.8);
+    box-shadow:inset 0 0 0 1px rgba(231,202,144,.22),inset 0 3px 0 var(--seat); pointer-events:none}
+  .tr-seat.is-turn{background:linear-gradient(180deg,var(--seat-tint),rgba(3,22,13,.88) 130%); box-shadow:inset 0 0 0 2px var(--seat-ring),inset 0 3px 0 var(--seat),0 0 1.2rem .1rem rgba(240,212,138,.3)}
+  .tr-seat.is-out{box-shadow:inset 0 0 0 2.5px #ffd166,inset 0 3px 0 var(--seat),0 0 1.3rem .2rem rgba(255,209,102,.5)}
+  .tr-seat.is-win{box-shadow:inset 0 0 0 2.5px var(--gold-200),inset 0 3px 0 var(--seat),0 0 1.4rem .2rem rgba(231,202,144,.55)}
+  .tr-hd{flex:none; display:flex; align-items:center; gap:.3rem; padding:0 .35rem 0 .3rem; min-width:0; height:var(--hd,1.45rem)}
+  .tr-hd .bg-token{flex:none; width:calc(var(--hd,1.45rem) * .78); height:calc(var(--hd,1.45rem) * .78); font-size:var(--fs-micro); min-width:0}
+  .tr-seat.is-turn .tr-hd::before{content:''; flex:none; width:0; height:0; border-left:.55rem solid var(--gold-200); border-top:.36rem solid transparent; border-bottom:.36rem solid transparent}
+  .tr-seat.is-narrow .tr-hd::before{display:none}
+  .tr-name{flex:1; min-width:0; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .tr-seat.is-me .tr-name{font-size:var(--fs-sm)}
+  .tr-seat.is-narrow .tr-name{display:none}
+  .tr-cpu{display:inline-grid; place-items:center; flex:none; width:1rem; height:1rem; color:var(--text-2)}
+  .tr-cpu .bg-ico{width:1rem; height:1rem}
+  .tr-cpu:empty, .tr-seat.is-narrow .tr-cpu{display:none}
+  .tr-tot{flex:none; min-width:1.6rem; margin-left:auto; padding:0 .35rem; border-radius:var(--r-pill); text-align:center; background:rgba(3,14,9,.9); box-shadow:0 0 0 1.5px var(--tr-gold);
+    font:400 var(--fs-micro)/1.35 var(--font-display); font-variant-numeric:tabular-nums; color:var(--tr-gold); white-space:nowrap}
+  .tr-seat.is-me .tr-tot{font-size:var(--fs-md)}
+  .tr-gd{flex:1; min-height:0}
+  .tr-ft{flex:none; display:flex; align-items:center; justify-content:center; min-width:0; overflow:hidden; height:var(--ft,1.25rem)}
+  .tr-sub{min-width:0; padding:0 .3rem; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center}
+  .tr-sub:empty{display:none}
+  .tr-seat.is-me .tr-sub{font-size:var(--fs-xs)}
+  .tr-seat.is-out .tr-sub{color:#ffd166; font-weight:var(--fw-ui-strong)}
+  .tr-seat.is-win .tr-sub{color:var(--gold-100); font-weight:var(--fw-ui-strong)}
+  .tr-seat.is-first .tr-hd .bg-token{box-shadow:0 0 0 2px var(--gold-200),0 0 0 4px rgba(3,22,13,.9)}
+  .tr-lbl{position:absolute; z-index:2; transform:translateX(-50%); font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-100); white-space:nowrap; pointer-events:none; max-width:12rem; overflow:hidden; text-overflow:ellipsis}
+  .tr-table.is-nolbl .tr-lbl{display:none}
+  .tr-stock-n{position:absolute; z-index:30; transform:translate(-50%,-50%); min-width:1.8rem; padding:.02rem .5rem; border-radius:var(--r-pill); text-align:center; background:rgba(3,14,9,.9); box-shadow:0 0 0 1.5px var(--tr-gold);
+    font:400 var(--fs-lg)/1.15 var(--font-display); font-variant-numeric:tabular-nums; color:var(--tr-gold); pointer-events:none}
+  .tr-banner{position:absolute; z-index:6; display:grid; justify-items:center; gap:.05rem; width:max-content; max-width:92%; padding:.25rem 1rem .3rem; transform:translate(-50%,-50%); border-radius:var(--r-lg);
+    background:linear-gradient(180deg,rgba(12,64,40,.97),rgba(3,22,13,.97)); box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .8rem 2rem rgba(0,0,0,.6); opacity:0; visibility:hidden; pointer-events:none}
+  .tr-banner.is-on{opacity:1; visibility:visible}
+  .tr-banner b{display:flex; align-items:center; justify-content:center; gap:.35em; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:400 min(var(--fs-2xl),max(1.1rem,calc(var(--bw,16rem) / 13)))/1.05 var(--font-display); color:#ffe6a8; letter-spacing:.01em}
+  .tr-banner b .gfc-ipip{width:.95em; height:.95em; margin:0}
+  .tr-banner span{max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); color:#f6e9cf}
+  .tr-banner span:empty{display:none}
+  .tr-banner.is-calm{background:linear-gradient(180deg,rgba(10,40,26,.96),rgba(4,18,11,.96)); box-shadow:inset 0 0 0 1px var(--line-2),0 .6rem 1.4rem rgba(0,0,0,.5)}
+  .tr-banner.is-calm b{font-size:var(--fs-lg); color:var(--gold-100)}
+  .tr-banner.is-bad{background:linear-gradient(180deg,rgba(84,18,20,.97),rgba(30,6,8,.97)); box-shadow:inset 0 0 0 1.5px #ff8a78,0 .8rem 2rem rgba(0,0,0,.6)}
+  .tr-banner.is-bad b{color:#ffc4b6}
+  .tr-flash{position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; background:radial-gradient(60% 55% at 50% 50%,rgba(255,236,170,.4),rgba(60,200,120,.16) 45%,rgba(10,60,30,0) 75%)}
+  /* between holes: every seat's score for the hole and its running total, then Deal */
+  .tr-over{position:absolute; inset:auto .5rem; top:50%; transform:translateY(-50%); max-height:calc(100% - 1rem); z-index:7; display:none; flex-direction:column; gap:.4rem; padding:.6rem .7rem .7rem; border-radius:1rem; background:linear-gradient(180deg,#042214,#020e09); box-shadow:inset 0 0 0 1.5px var(--gold-200),0 1rem 2.5rem rgba(0,0,0,.65)}
+  .tr-over.is-on{display:flex}
+  .tr-oh{flex:none; display:grid; gap:.1rem; min-height:2rem}
+  .tr-oh b{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#ffe6a8}
+  .tr-oh span{font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); color:var(--text-2)}
+  .tr-ol{flex:0 1 auto; min-height:0; display:grid; align-content:center; grid-auto-rows:minmax(1.9rem,2.6rem); gap:.25rem; margin:0; padding:0; list-style:none; overflow:auto; scrollbar-width:thin}
+  .tr-or{position:relative; display:grid; grid-template-columns:1.3rem minmax(0,1fr) 3.6rem 3.6rem; align-items:center; column-gap:.45rem; min-height:0; padding:0 .5rem 0 .4rem; border-radius:.6rem; background:rgba(255,255,255,.045); box-shadow:inset 3px 0 0 var(--seat)}
+  .tr-or.is-win{background:rgba(240,212,138,.13); box-shadow:inset 3px 0 0 var(--seat),inset 0 0 0 1.5px var(--gold-200)}
+  .tr-ok{font:400 var(--fs-md)/1 var(--font-display); color:var(--gold-100); text-align:center}
+  .tr-on{display:flex; align-items:center; gap:.4rem; min-width:0}
+  .tr-on .bg-token{flex:none; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .tr-on span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-xs)/1.15 var(--font-ui); color:var(--text-1)}
+  .tr-on small{display:block; font:var(--fw-ui) var(--fs-micro)/1.1 var(--font-ui); color:#ffd166}
+  .tr-ov{font:var(--fw-ui-strong) var(--fs-sm)/1 var(--font-ui); color:var(--text-1); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .tr-ov small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .tr-ov.is-low{color:#a8f0c4}
+  .tr-of{flex:none; display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:3rem; flex-wrap:wrap}
+  .tr-of p{margin:0; flex:1 1 8rem; min-width:0; font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-1)}
+  .tr-ob{display:flex; gap:.4rem; flex:1 1 12rem}
+  .tr-deal, .tr-look{flex:1 1 0; display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); padding:0 .9rem; border:0; border-radius:var(--r-md); font:var(--fw-ui-strong) var(--fs-md)/1.1 var(--font-ui); cursor:pointer}
+  .tr-deal{background:var(--gold-200); color:#1c1407}
+  .tr-look{background:var(--ink-3); color:var(--text-1); box-shadow:inset 0 0 0 1px var(--line-2)}
+  .tr-deal:focus-visible, .tr-look:focus-visible, .tr-deal.is-focus, .tr-look.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  .tr-deal[hidden], .tr-look[hidden]{display:none}
+  .tr-meta{flex-wrap:wrap; gap:.45rem .5rem}
+  .tr-chip{display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1); font-variant-numeric:tabular-nums; white-space:nowrap}
+  .tr-chip--v{color:var(--gold-100)}
+  .tr-chip--out{box-shadow:inset 0 0 0 2px #ffd166; color:#ffd166}
+  .tr-chip:empty{display:none}
+  .tr-stat{grid-area:stat; margin:0; min-height:1.35rem; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .tr-stat .gfc-ipip, .tr-log .gfc-ipip, .tr-ev .gfc-ipip{width:1em; height:1em; vertical-align:-.12em}
+  .tr-log{list-style:none; margin:0; padding:.6rem .85rem; gap:.3rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-2)}
+  .tr-log li:last-child{color:var(--text-1)}
+  .tr-log:empty{display:none !important}
+
+  /* ---------- the controls: what to do now, the big button, Discard and Cancel ---------- */
+  .tr-me{grid-area:me; display:grid; gap:.35rem; min-width:0}
+  .tr-me[hidden]{display:none}
+  .tr-ev{display:grid; align-content:center; gap:.05rem; min-height:3.7rem; padding:.3rem .7rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); text-align:center}
+  .tr-ev b{display:block; font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .tr-ev span{display:block; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:var(--text-2)}
+  .tr-ev span:empty{display:none}
+  .tr-ev.is-pick{box-shadow:inset 0 0 0 2px var(--accent-bright)}
+  .tr-ev.is-win{box-shadow:inset 0 0 0 2px var(--gold-200)}
+  .tr-ev.is-bad{box-shadow:inset 0 0 0 2px #ff8a78}
+  .tr-go{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; width:100%; min-height:4.2rem; padding:.4rem .6rem; font-size:var(--fs-xl) !important; letter-spacing:.01em}
+  .tr-go small{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); opacity:.95; overflow:hidden; text-align:center}   /* two lines at most: a long hint wraps instead of being cut with dots */
+  .tr-go[disabled]{opacity:.45}
+  .tr-gl{display:inline-flex; align-items:center; gap:.25em; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis}
+  .tr-row2{display:grid; grid-template-columns:repeat(var(--k,1),minmax(0,1fr)); gap:.4rem; min-height:max(var(--tap),2.9rem)}
+  .tr-row2.is-idle{visibility:hidden}
+  .tr-sb{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:max(var(--tap),2.9rem); padding:.3rem .5rem; border:0; border-radius:var(--r-md); background:var(--ink-3);
+    box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1); font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); cursor:pointer; text-align:center}
+  .tr-sb[hidden]{display:none}
+  .tr-sb small{display:block; font:var(--fw-ui) var(--fs-micro)/1.15 var(--font-ui); color:var(--text-2)}
+  .tr-sb:focus-visible, .tr-sb.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  .tr-sb[disabled]{opacity:.45; cursor:default}
+  .tr-go.is-focus, .tr-go:focus-visible{outline:none}
+  .tr-veil{display:grid; place-items:center; gap:.2rem; padding:.5rem; text-align:center; font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui); color:var(--text-2)}
+  .tr-me.is-tight .tr-ev{min-height:2.4rem; padding:.2rem .6rem}
+  .tr-me.is-tight .tr-go{min-height:3.4rem}
+  .tr-me.is-tight #trEvS, .tr-tight .tr-stat{position:absolute; width:1px; height:1px; min-height:0; margin:-1px; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap}   /* still read out (they are live regions), not drawn: the table needs the height */
+  html:not([data-tv]) .tr-hints{display:none}
+
+  /* ---------- Victory, the first-player cards ---------- */
+  .bg-fp__face{--cw:3.6rem} html[data-tv] .bg-fp__face{--cw:4.4rem}
+  .bg-fp__face .c8f{position:absolute; inset:0; width:100%; height:100%; border-radius:inherit}
+  .bg-fp__back .c8f{position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; --cw:3.6rem} html[data-tv] .bg-fp__back .c8f{--cw:4.4rem}
+  .tr-final{display:grid; gap:.3rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,26rem); text-align:left}
+  .tr-final li{display:grid; grid-template-columns:1.3rem 1.6rem minmax(0,1fr) auto; grid-template-areas:"k tk n t" ". h h h"; align-items:center; column-gap:.5rem; row-gap:.1rem; padding:.35rem .6rem; border-radius:var(--r-md);
+    background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .tr-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .tr-final .tr-fk{grid-area:k; font-weight:800; color:var(--gold-100); text-align:center}
+  .tr-final .bg-token{grid-area:tk; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .tr-final .tr-fn{grid-area:n; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .tr-final .tr-fc{grid-area:t; font-variant-numeric:tabular-nums; color:var(--tr-gold)}
+  .tr-final .tr-fh{grid-area:h; display:flex; flex-wrap:wrap; gap:.1rem .3rem; font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2); font-variant-numeric:tabular-nums}
+  .tr-final .tr-fh i{font-style:normal; min-width:1.5rem; text-align:center}
+  .tr-final .tr-fh i.is-best{color:#a8f0c4; font-weight:700}
+  .tr-final .tr-fh:empty{display:none}
+  #winBox .bg-win__card{display:flex; flex-direction:column; max-height:calc(100vh - 2*var(--gutter))}
+  #winBox .bg-win__card > *{flex:none}
+  #winBox .bg-win__card > .tr-final{flex:1 1 auto; min-height:5.5rem; overflow:auto; scrollbar-width:thin}
+  #winBox.tr-t1 .bg-win__stats{display:none}
+  #winBox.tr-t2 .tr-facts{display:none}
+  #winBox.tr-t3 .bg-win__medal{width:4.5rem; height:3.8rem; margin-bottom:.2rem}
+  #winBox.tr-t3 .bg-win__title{font-size:var(--fs-3xl)}
+  #winBox.tr-t3 .bg-win__sub{margin:.2rem 0 .5rem; font-size:var(--fs-md)}
+  #winBox.tr-t3 .bg-win__actions{margin-top:.8rem}
+  #winBox.tr-t4 .bg-win__medal{display:none}
+  #winBox.tr-t5 .tr-final .tr-fh{display:none}
+  #winBox.tr-t6 .tr-final li{padding:.2rem .5rem}
+  #winBox.tr-t6 .bg-win__sub{display:none}
+  .tr-facts{margin:0 auto .5rem; padding:0; list-style:none; width:min(100%,26rem); font:var(--fw-body) var(--fs-xs)/1.4 var(--font-ui); color:var(--text-2); text-align:center}
+  .tr-winhome{margin-top:.75rem}
+  /* fallbacks when ui/ui.js is missing */
+  .tr-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .tr-toast.show{opacity:1}
+  .tr-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .tr-svtoast.show{opacity:1}
+  html.tr-luxe .tr-toast, html.tr-luxe .tr-svtoast{display:none}
+  html:not(.tr-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+  html[data-effects="reduced"] .tr-table *, html[data-motion="reduce"] .tr-table *{animation:none !important}
+  @media (prefers-reduced-motion: reduce){ .tr-disclose .tr-chev{transition:none} }
+
+  /* ---------- a wide window (desktop): the table on the left, the score and the log on the right, the controls under the table ---------- */
+  @media (min-width: 64em) and (orientation: landscape) and (min-height: 31.3em){
+    html:not([data-tv]) .tr-game{width:min(100%,80rem); grid-template-columns:minmax(0,1fr) 20rem; grid-template-rows:minmax(0,1fr) auto; grid-template-areas:"table side" "me side"; column-gap:1.25rem; padding:.75rem var(--gutter) 1rem}
+    html:not([data-tv]) .tr-side{grid-area:side; display:flex; flex-direction:column; gap:.75rem; min-width:0; min-height:0}
+    html:not([data-tv]) .tr-meta, html:not([data-tv]) .tr-log{display:flex}
+    html:not([data-tv]) .tr-rt{display:none}
+    html:not([data-tv]) .tr-log{display:grid; margin-top:auto}
+    html:not([data-tv]) .tr-rail{flex-direction:column; overflow:hidden; gap:.2rem; padding:.5rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+    html:not([data-tv]) .tr-rail li{flex:none; height:var(--rh,2.4rem)}
+    html:not([data-tv]) .tr-rnm{flex:1; max-width:none}
+    html:not([data-tv]) .tr-stat{text-align:left; white-space:normal}
+  }
+
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
+  html[data-tv] .tr-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .tr-col{display:block; min-width:0}
+  html[data-tv] .tr-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .tr-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0; bottom:auto; height:auto; aspect-ratio:16/9; background-size:100% auto; background-position:50% 0;
+    -webkit-mask-image:none; mask-image:none}
+  html[data-tv] .tr-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .tr-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .tr-col--b{display:flex; flex-direction:column}
+  html[data-tv] .tr-sec--players{order:1} html[data-tv] .tr-sec--names{order:2} html[data-tv] .tr-sec--how{order:3} html[data-tv] .tr-dock{order:4} html[data-tv] .tr-sec--save{order:5} html[data-tv] .tr-back{order:6}
+  html[data-tv] .tr-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg{gap:1.5rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] .tr-step{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] .tr-game{width:auto; height:calc(100vh - 4.75rem); grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:minmax(0,1fr) auto; grid-template-areas:"table side" "me side"; column-gap:2rem; padding:.75rem var(--gutter) 1.6rem}
+  html[data-tv] .tr-side{grid-area:side; display:flex; flex-direction:column; gap:.9rem; min-width:0; min-height:0}
+  html[data-tv] .tr-meta{display:flex}
+  html[data-tv] .tr-rt{display:none}
+  html[data-tv] .tr-log{display:grid; margin-top:auto}
+  html[data-tv] .tr-hints{display:flex; justify-content:flex-start; margin:0}
+  html[data-tv] .tr-rail{flex-direction:column; overflow:hidden; gap:.2rem; padding:.5rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  html[data-tv] .tr-rail li{flex:none; height:var(--rh,2.5rem)}
+  html[data-tv] .tr-rnm{flex:1; max-width:none}
+  html[data-tv] .tr-stat{text-align:left; white-space:normal; font-size:var(--fs-md)}
+  html[data-tv] .tr-log li:nth-last-child(n+4){display:none}
+  html[data-tv] .tr-banner b{font-size:var(--fs-3xl)}
+  html[data-tv] body:not(.tr-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+  html[data-tv] .tr-final{width:min(100%,30rem)}
+  html[data-tv] .tr-facts{width:min(100%,30rem)}
+  html[data-tv] .tr-hit.is-ok::after{height:.25rem}
+  html[data-tv] .tr-sb{min-height:3.4rem}
+  /* the controls under the table: what to do on the left, the big button and Discard / Cancel stacked on the right (TV and a wide window) */
+  html[data-tv] .tr-me{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch}
+  html[data-tv] .tr-ev{grid-column:1; grid-row:1; min-height:0}
+  html[data-tv] .tr-go{grid-column:2; grid-row:1; min-height:4.2rem}
+  html[data-tv] .tr-row2{grid-column:3; grid-row:1; min-height:0}
+  html[data-tv] .tr-row2 .tr-sb{min-height:0}
+  html[data-tv] #trCancel{display:none}   /* the remote has Back (it puts the pick down) */
+  html[data-tv] .tr-ev b{white-space:normal}
+  @media (min-width: 64em) and (orientation: landscape) and (min-height: 31.3em){
+    html:not([data-tv]) .tr-me{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch}
+    html:not([data-tv]) .tr-ev{grid-column:1; grid-row:1; min-height:0}
+    html:not([data-tv]) .tr-go{grid-column:2; grid-row:1}
+    html:not([data-tv]) .tr-row2{grid-column:3; grid-row:1; min-height:0}
+    html:not([data-tv]) .tr-row2 .tr-sb{min-height:0}
+    html:not([data-tv]) .tr-ev b{white-space:normal}
+  }
+
+  /* ---------- phone upright: the table runs nearer the edges, the controls stay on the screen ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .tr-game{width:100%; padding-inline:.5rem}
+    html:not([data-tv]) .tr-or{grid-template-columns:1.2rem minmax(0,1fr) 3rem 3rem; column-gap:.35rem}
+    html:not([data-tv]) .tr-or .tr-on .bg-token{display:none}
+  }
+  @media (min-width: 34em){
+    .tr-final li{grid-template-columns:1.3rem 1.6rem minmax(0,1fr) auto auto; grid-template-areas:"k tk n h t"}
+    .tr-final .tr-fh{flex-wrap:nowrap}
+  }
+  /* ---------- phone sideways: the table on the left at the full height, the controls in a panel on the right ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-h:100vh; --ls-pad:.4rem; --ls-panel:clamp(14rem,34vw,20rem)}
+    @supports (height:100dvh){ html:not([data-tv]){--ls-h:100dvh} }
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .tr-game{width:auto; height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:auto minmax(0,1fr); grid-template-areas:"table side" "table me"; column-gap:.75rem; row-gap:.3rem;
+      padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .tr-side{grid-area:side; display:flex; flex-direction:column; gap:.3rem; min-width:0; min-height:0}
+    html:not([data-tv]) .tr-rail{order:1; flex:none; flex-direction:row; padding:0; gap:.3rem}
+    html:not([data-tv]) .tr-rail li{height:2rem; padding-right:.4rem}
+    html:not([data-tv]) .tr-rnm{max-width:4rem}
+    html:not([data-tv]) .tr-stat{order:2; text-align:left; white-space:normal; min-height:0; font-size:var(--fs-xs)}
+    html:not([data-tv]) .tr-me{grid-area:me; min-height:0; display:flex; flex-direction:column; gap:.3rem}
+    html:not([data-tv]) .tr-ev{min-height:3.2rem; padding:.2rem .5rem}
+    html:not([data-tv]) .tr-ev b{white-space:normal}
+    html:not([data-tv]) .tr-go{min-height:3.2rem; font-size:var(--fs-lg) !important}
+    html:not([data-tv]) .tr-sb{min-height:2.75rem}
+    html:not([data-tv]) .tr-row2{min-height:2.75rem}
+    html:not([data-tv]) body:not(.tr-in-setup) .bg-toast{left:calc(100vw - max(var(--gutter), env(safe-area-inset-right,0px)) - var(--ls-panel) / 2); max-width:calc(var(--ls-panel) + 1rem)}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,46rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 8; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .tr-final{margin:.1rem auto .4rem; gap:.2rem; max-height:calc(var(--ls-h) - 15rem); overflow:auto; scrollbar-width:thin}
+    html:not([data-tv]) .tr-final li{padding:.2rem .5rem}
+    html:not([data-tv]) .tr-facts{display:none}
+    html:not([data-tv]) #winBox.tr-many .bg-win__stats{display:none}
+    html:not([data-tv]) #winBox.tr-many .bg-win__title{font-size:var(--fs-2xl)}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .tr-hero{padding-top:5.5rem}
+    html:not([data-tv]) .tr-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+    html:not([data-tv]) .tr-or{grid-template-columns:1.2rem minmax(0,1fr) 3rem 3rem; column-gap:.35rem}
+  }
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene tr-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Trash</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="tr-setup" id="setup" aria-label="New game">
+    <div class="tr-col tr-col--a">
+      <section class="bg-hero tr-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Fill your row first</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Trash</h1>
+          <p class="bg-hero__pitch" data-stage-text>Turn all ten of your face-down cards up, Ace to Ten, before anyone else. Draw a card, put it in its own slot, and keep going with the card you turn up. Win a round and your next layout is a card smaller.</p>
+        </div>
+      </section>
+      <section class="tr-sec tr-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="tr-vdesc" id="versionDesc" aria-live="polite"></p>
+      </section>
+      <section class="tr-sec tr-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="tr-legend" id="speedNote" data-stage-text>How quickly the computers play and the cards fly.</p>
+        <p class="tr-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="tr-sec tr-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row tr-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">House rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="tr-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows tr-rules" id="houseRules" hidden></div>
+        <p class="tr-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> an option on a published rule sheet · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="tr-col tr-col--b">
+      <section class="tr-sec tr-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card tr-card">
+          <div class="tr-field"><span class="bg-row__title">Players at the table</span><span class="bg-row__desc" id="seatDesc">2 to 6 players. Each seat is you, a friend on this device, or a computer.</span></div>
+          <div class="bg-stepper tr-step" id="seatSeg" role="group" aria-label="Players at the table"></div>
+          <ol class="tr-seatlist" id="seatList" aria-label="Who sits where"></ol>
+          <div class="tr-seats" id="seatPreview"><span class="tr-seats__tokens" id="seatTokens"></span><span class="tr-seats__txt"><b id="seatHead"></b><span id="seatNote"></span></span></div>
+        </div>
+      </section>
+      <section class="tr-sec tr-sec--names" id="namesSec" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card tr-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Friends sharing this device get their own names; the computers get theirs.</p></div>
+      </section>
+      <section class="tr-sec tr-sec--how" aria-labelledby="howHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="howHead" data-stage-text>How it plays</h2></div>
+        <ul class="tr-how" id="howList"></ul>
+      </section>
+      <section class="tr-sec tr-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block tr-back" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="tr-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary tr-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Trash</span><span class="bg-btn__sub" id="startSub">1 person + 1 computer</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="tr-game" id="game" aria-label="Trash table">
+    <div class="tr-side">
+      <div class="tr-meta" id="trMeta"><span class="tr-chip tr-chip--v" id="trVer"></span><span class="tr-chip" id="trRoundChip"></span><span class="tr-chip" id="trWildChip"></span><span class="tr-chip tr-chip--out" id="trOutChip"></span></div>
+      <ol class="tr-rail" id="trRail" aria-label="Layouts, smallest first"></ol>
+      <p class="tr-stat" id="trStat" data-stage-text role="status" aria-live="polite"></p>
+      <ol class="tr-log" id="trLog" aria-label="What happened" data-stage-text></ol>
+      <div class="bg-hintbar tr-hints" data-stage-text><span><span class="bg-key">OK</span> <span id="hintOk">Select</span></span><span><span class="bg-key">Back</span> <span id="hintBack">Menu</span></span></div>
+    </div>
+    <div class="tr-tablewrap"><div class="tr-table" id="trTable" data-stage-solid data-toast-avoid role="group" aria-label="The Trash table">
+      <div id="trSeats"></div><div id="trSlots"></div><div class="tr-cards" id="trCards"></div><div class="tr-hits" id="trHits"></div>
+      <span class="tr-lbl" id="trLblS">Stock</span><span class="tr-lbl" id="trLblH"></span><span class="tr-lbl" id="trLblD">Discard</span>
+      <div class="tr-flash" id="trFlash"></div><div class="tr-banner" id="trBanner" aria-live="polite"><b id="trBannerT"></b><span id="trBannerS"></span></div>
+      <div class="tr-over" id="trOver" role="group" aria-label="Round over"><div class="tr-oh"><b id="trOverT"></b><span id="trOverS"></span></div><ol class="tr-ol" id="trOverL"></ol><div class="tr-of"><p id="trOverM"></p><div class="tr-ob"><button type="button" class="tr-look" id="trLook">See the table</button><button type="button" class="tr-deal" id="trDeal" hidden></button></div></div></div>
+    </div></div>
+    <section class="tr-me" id="trMe" aria-label="Your turn" data-toast-avoid>
+      <div class="tr-ev" id="trEv" role="status" aria-live="polite"><b id="trEvT"></b><span id="trEvS"></span></div>
+      <button type="button" class="bg-btn bg-btn--primary bg-btn--lg tr-go" id="trGo" disabled>Wait<small>Wait for your turn</small></button>
+      <div class="tr-row2 is-idle" id="trRow2"><button type="button" class="tr-sb" id="trPile" hidden>Take from the pile</button><button type="button" class="tr-sb" id="trCancel" hidden>Cancel</button></div>
+    </section>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="tr-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="tr-facts" id="winFacts"></ul>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <a class="bg-btn bg-btn--ghost bg-btn--block tr-winhome" href="../index.html" id="winHome">All games</a>
+    </div>
+  </div>
+
+  <div class="tr-toast" id="toast" aria-hidden="true"></div>
+  <div class="tr-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="../crazy8s/cards.js"></script>
+<script src="../golf/cards.js"></script>
+<script src="engine.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

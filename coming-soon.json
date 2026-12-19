@@ -1,11 +1,5 @@
 {
   "_help": "The hub's Coming soon shelf. Edit by hand and publish: no app update needed. One game per line: name, status (In progress or Next up), eta (any short date text). Remove a game when it ships; an empty items list hides the shelf. updated = the date of this list (YYYY-MM-DD).",
   "updated": "2026-12-17",
-  "items": [
-    { "name": "Bingo",              "status": "Next up",     "eta": "Oct 18" },
-    { "name": "Golf",               "status": "Next up",     "eta": "Oct 19" },
-    { "name": "Trash",              "status": "Next up",     "eta": "Oct 19" },
-    { "name": "Battleship",         "status": "Next up",     "eta": "Oct 21" },
-    { "name": "Guess Who",          "status": "Next up",     "eta": "Oct 21" }
-  ]
+  "items": []
 }
