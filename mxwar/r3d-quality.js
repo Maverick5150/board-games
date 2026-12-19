@@ -106,13 +106,32 @@ export const TIERS={
     tex:{max:2048,aniso:16,budgetMB:192},
     budget:{calls:140,tris:600000,geoMB:32}}
 };
+/* FIRE TV LITE (fix2, 2026-12-19: the CEO's Party TV fell from the 3D race to the 2D map). The step UNDER the FIRE TV floor, for the weakest sticks (a Mali-G31 /
+   PowerVR GE8300 class GPU, 1-1.5 GB shared): 960 wide at most (CSS upscales it), 30 fps, no shadows, no post, the smallest dust pools, the crowd as cut-outs
+   only, 2 riders in full detail (6 more mid, the rest low), 256 px textures, tighter call and triangle budgets. Never chosen by the GPU string or the probe:
+   only by the ladder (Q.demote from FIRE TV when the FIRE TV floor is still too slow), by a stored demotion on this GPU, or by hand (?quality=lite). A TV at
+   the LITE floor stays in 3D (Q.tooSlow still fires, the Party TV only reports it). */
+TIERS.lite={id:"lite",rank:0,label:"FIRE TV LITE",aliases:["firetvlite","fire tv lite","firetv-lite","tvlite"],fps:30,lo:true,msaa:false,lite:true,
+  note:"the weakest Fire TV Sticks (Mali-G31 / PowerVR GE8300 class, 1-1.5 GB): 960x540 down to 480x270, no shadows, no post, the smallest dust pools, crowd cut-outs, 2 full-detail riders",
+  res:{maxPR:1.0,maxPRtv:2.0,capW:960,tvW:960,start:1,min:0.5},
+  shadow:{real:false,size:512,soft:false},
+  post:{on:false,bloom:false,bloomScale:0.5,aa:"none",dof:false,shafts:false},
+  fog:{on:true,far:0.6},
+  fx:{particles:60,scale:0.5,specks:400,spk:0.5,clods:40,puffs:12,haze:0,motes:0,lens:0,rock:4,rate:0.35},   /* (clods set: r3d-fx takes these as its pool sizes) */
+  crowd:{detail:0.35,anim:false},
+  scenery:{trees:0.2,terrain:0.4},
+  riders:{full:2,mid:6,near:10,far:30},riderHi:2,bikeLod:[4],bikeHi:0,dirtTier:"lo",replay:false,
+  stadium:{nearPeople:0,cardRows:0,twinkle:false,roofBanks:4,heroSigns:0,shaftI:0.065},
+  tex:{max:256,aniso:1,budgetMB:12},
+  budget:{calls:38,tris:100000,geoMB:4}};
 const ORDER=["firetv","balanced","high","ultra"];
+const ALL=["lite"].concat(ORDER);   /* (LITE is below the GPU classes: the probe and the priors never pick it) */
 export function tierNames(){ return ORDER.slice(); }
 /* a tier id from a name, an alias (stick / low / medium ...) or null */
 export function resolveTier(name){
   if(name==null) return null; const s=String(name).toLowerCase().trim();
   if(TIERS[s]) return s;
-  for(let i=0;i<ORDER.length;i++){ if(TIERS[ORDER[i]].aliases.indexOf(s)>=0) return ORDER[i]; }
+  for(let i=0;i<ALL.length;i++){ if(TIERS[ALL[i]].aliases.indexOf(s)>=0) return ALL[i]; }
   if(s==="firetv"||s==="fire tv"||s==="fire-tv"||s==="tv") return "firetv";
   return null;
 }
@@ -174,6 +193,7 @@ export function createLadder(cfg){
   let peak=0,win=[],wSum=0,samples=[],lastEval=0,slowEvals=0,tChange=-1e9,settle=cfg.warm!=null?cfg.warm:2.5,watch=null,upOk=0;
   const jsW=[], lateW=[];   /* per frame of the window: the JavaScript ms and the GPU-late flag (-1 unknown, 0, 1) */
   let quiet=0, quietUntil=0, quietJs=0;   /* no cost samples for an UP move until then (see wantSample) */
+  let longN=0;   /* (fix2) frames over 220 ms in a row */
   function jsMed(){ const a=[]; for(let i=0;i<jsW.length;i++) if(jsW[i]>=0) a.push(jsW[i]); return a.length>=6?med(a):0; }
   const bans={}, banN={}; const WINS=1.2;
   function reset(){ win.length=0; jsW.length=0; lateW.length=0; wSum=0; samples.length=0; slowEvals=0; }
@@ -213,7 +233,9 @@ export function createLadder(cfg){
   S.wantSample=function(){ return !!watch||unsure||(k>0&&t>=quietUntil&&samples.length<4&&t-tChange>=dwell*0.5&&(bans[k-1]||0)<=t+2&&S.mean>0&&Math.min(S.mean,S.med)<=T*1.1); };
   S.frame=function(dt,work,js,late){
     t+=dt;
-    if(dt>0.22) return null;                                   /* a hitch (shader compile, tab wake-up): not a slow device */
+    /* a hitch (shader compile, tab wake-up): not a slow device. fix2: but a device whose frames ALL run over 220 ms (4 fps: the CEO's slow TV, a 6x-throttled
+       software-GL run) was never seen by the ladder at all (mean 0, rung never moved): from the 4th long frame in a row they count, at most 0.5 s each */
+    if(dt>0.22){ longN++; if(longN<4) return null; dt=Math.min(dt,0.5); } else longN=0;
     win.push(dt); jsW.push(js!=null&&js>=0?js:-1); lateW.push(late==null?-1:late?1:0); wSum+=dt;
     while(wSum>WINS&&win.length>6){ wSum-=win.shift(); jsW.shift(); lateW.shift(); }
     if(work!=null&&work>=0){ samples.push(work); if(samples.length>6) samples.shift(); peak=Math.max(work,peak); if(samples.length>=4){ const md=med(samples); if(md<peak*0.6) peak=md*1.1; } }   /* four samples all far below the old peak: the load has changed for good (six before milestone 2: the samples are rarer now) */
@@ -352,6 +374,10 @@ export function createQuality(env){
   const req=urlParam("quality")||urlParam("tier")||(GL.DEMO?urlParam("q"):null)||document.documentElement.getAttribute("data-quality");
   if(req&&req!=="auto"&&resolveTier(req)){ want=resolveTier(req); source="url"; }
   const stored=readStore();
+  /* fix2: the Party TV asks for FIRE TV as ITS automatic choice (data-quality-src="auto"), not as a person's pick: the ladder may then demote it to LITE, and a
+     LITE that this GPU needed before is taken again at once */
+  const autoReq=source==="url"&&!urlParam("quality")&&!urlParam("tier")&&document.documentElement.getAttribute("data-quality-src")==="auto";
+  if(autoReq){ source="tv-class"; if(want==="firetv"&&stored&&stored.gpu===gpu0.string&&stored.tier==="lite"){ want="lite"; source="stored"; } }
   if(!want&&stored&&stored.gpu===gpu0.string&&stored.tier&&TIERS[stored.tier]&&stored.src!=="url"){ want=stored.tier; source="stored"; }
   const prior=gpu0.cls<=0?"firetv":gpu0.cls===1?"balanced":gpu0.cls===2?"high":"ultra";
   /* a TV stick (a TV with at most 4 cores and 2 GB, or memory unknown) is the FIRE TV tier whatever its GPU string says (a Mali-G52 MC2 reads as a mid phone GPU): decided BEFORE the
@@ -388,7 +414,7 @@ export function createQuality(env){
   const listeners=[];
   Q.onChange=fn=>{ listeners.push(fn); return ()=>{ const i=listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; };
   const emit=(what,info)=>{ Q.events.push({t:+(nowMs()/1000).toFixed(1),what:what,info:info}); if(Q.events.length>60) Q.events.shift(); for(let i=0;i<listeners.length;i++){ try{ listeners[i](what,info,live); }catch(e){} } };
-  const eff=()=>LOcur?TIERS.firetv:tier;           /* Reduce effects / reduced motion = the FIRE TV flags whatever the tier */
+  const eff=()=>LOcur&&tierId!=="lite"?TIERS.firetv:tier;   /* (fix2: LITE is lighter than the Reduce-effects flags: it stays) */           /* Reduce effects / reduced motion = the FIRE TV flags whatever the tier */
   const targetFps=()=>{ const e=eff(); return (dev.tv&&e.fpsTV)?e.fpsTV:e.fps; };
   function setRung(){
     const e=eff(); RG=buildRungs(e,LOcur);
@@ -415,7 +441,7 @@ export function createQuality(env){
 
   /* ---- options for the builders ---- */
   Q.options=function(LO){
-    const e=LO?TIERS.firetv:tier;
+    const e=LO&&tierId!=="lite"?TIERS.firetv:tier;
     return {lo:!!(LO||e.lo),tier:e.id,rank:e.rank,label:e.label,shadow:e.shadow,post:e.post,fog:e.fog,fx:e.fx,crowd:e.crowd,scenery:e.scenery,riders:e.riders,tex:e.tex,res:e.res,budget:e.budget,
       particles:e.fx.particles,texMax:e.tex.max,aniso:e.tex.aniso,crowdDetail:LO?Math.min(0.35,e.crowd.detail):e.crowd.detail,crowdAnim:e.crowd.anim,trees:e.scenery.trees,terrainDetail:e.scenery.terrain,riderLod:e.riders,riderHi:e.riderHi,bikeLod:e.bikeLod,bikeHi:e.bikeHi,dirtTier:e.dirtTier,replay:e.replay!==false,
       /* the stadium's milestone 2 flags (r3d-stadium-bowl.js reads them): Reduce effects / reduced motion ask for a still, simpler world: no phone flashes, no cut-out rows, no 3D front rows */
@@ -517,6 +543,7 @@ export function createQuality(env){
   }
   Q.adapt=function(dt,ms){
     frameNo++; sinceSample++;
+    if(!GL.DEMO) Q.frameCost(ms);   /* (fix2: the frame spacing of skipFrame; the capture harness keeps its own pace) */
     const benchRunning=Q.bench&&Q.bench.running();
     if(fence) pollFence();   /* (no frame-start poll happened: a loop without the shadowed requestAnimationFrame) */
     const late=lateFlag; lateFlag=null;
@@ -531,10 +558,13 @@ export function createQuality(env){
     if(a){ if(a.why.indexOf("revert")===0) Q.stats.reverts++; else if(a.to>a.from) Q.stats.sheds++; else Q.stats.upMoves++; applyRung(a.why,true); calmSince=0; }   /* sheds = every step down the chain (resolution or an effect), upMoves = every step back up, reverts = a try up that was undone */
     else { calmSince+=dt; if(calmSince>20&&nowMs()-persistT>15000){ persistT=nowMs(); Q.save(); calmSince=0; } }
     /* the ladder is at the bottom and OUR frames still run long: the tier itself is too high for this device (an automatic choice only): drop it now, the world follows with the next race */
-    if(ladder.k>=ladder.n-1&&source!=="url"&&source!=="manual"&&tier.rank>0&&ladder.mean>ladder.T*1.25&&ladder.med>ladder.T*1.15&&ladder.own()){ lowT+=dt; if(lowT>10){ lowT=0; Q.demote("the ladder is at its floor and frames still run "+ladder.mean.toFixed(0)+" ms"); } } else lowT=0;
-    /* (milestone 2 merge) THE DEVICE IS TOO SLOW FOR 3D: the FIRE TV tier (nothing lower to demote to) at the bottom of its ladder and OUR frames still run long for 10 s. Q.tooSlow is set once and
-       the "slow" event fires (race3d.js: V.tooSlow(), hooks.slow(info)): the game may run the 2D track from the next race. The view never switches itself off mid-race. */
-    if(!Q.tooSlow&&ladder.k>=ladder.n-1&&tier.rank===0&&ladder.mean>ladder.T*1.25&&ladder.med>ladder.T*1.15&&ladder.own()){ slowT+=dt; if(slowT>10){ Q.tooSlow={why:"FIRE TV at its floor and frames still run "+ladder.mean.toFixed(0)+" ms (target "+ladder.T.toFixed(0)+" ms)",ms:+ladder.mean.toFixed(1),w:env.W(),h:env.H(),pr:+pr.toFixed(2)}; emit("slow",Q.tooSlow); } } else slowT=0;
+    /* (fix2) FIRE TV demotes too: to FIRE TV LITE (an automatic FIRE TV only; a person's pick holds) */
+    const canDemote=source!=="url"&&source!=="manual"&&(tier.rank>0||tierId==="firetv");
+    if(ladder.k>=ladder.n-1&&canDemote&&ladder.mean>ladder.T*1.25&&ladder.med>ladder.T*1.15&&ladder.own()){ lowT+=dt; if(lowT>10){ lowT=0; Q.demote("the ladder is at its floor and frames still run "+ladder.mean.toFixed(0)+" ms"); } } else lowT=0;
+    /* (milestone 2 merge) THE DEVICE IS TOO SLOW FOR 3D: the lowest tier it may use (LITE; or a FIRE TV picked by hand) at the bottom of its ladder and OUR frames still run long for 10 s.
+       Q.tooSlow is set once and the "slow" event fires (race3d.js: V.tooSlow(), hooks.slow(info)): a phone or desktop game may run the 2D track from the next race; the
+       Party TV only reports it and stays in 3D (fix2). The view never switches itself off mid-race. */
+    if(!Q.tooSlow&&ladder.k>=ladder.n-1&&tier.rank===0&&!canDemote&&ladder.mean>ladder.T*1.25&&ladder.med>ladder.T*1.15&&ladder.own()){ slowT+=dt; if(slowT>10){ Q.tooSlow={why:tier.label+" at its floor and frames still run "+ladder.mean.toFixed(0)+" ms (target "+ladder.T.toFixed(0)+" ms)",ms:+ladder.mean.toFixed(1),w:env.W(),h:env.H(),pr:+pr.toFixed(2),tier:tierId,tv:!!dev.tv}; emit("slow",Q.tooSlow); } } else slowT=0;
   };
   let lowT=0, slowT=0;
   Q.tooSlow=null;
@@ -542,8 +572,16 @@ export function createQuality(env){
      A frame cap for a 30 fps target: on a 60 Hz TV it gives an even 33.3 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time (a Fire TV Stick throttles when it runs hot).
      A frame that will be drawn first reads the last frame's fence and applies a resolution step that waited for a camera cut. */
   let lastDraw=-1e9;
+  /* fix2: A FRAME THAT COSTS MORE THAN 40 ms OF JAVASCRIPT leaves the page no time for anything else (the TV's race clock, the beat's lock, the phones' messages):
+     measured on the Party TV under a 6x CPU throttle, the clock sat at its limit waiting for the lock and the race ran at 0.6 of real time. Then a frame is only
+     started 1.5 x its own cost after the last one (a third of the time stays free). The riders still stand where the race clock says (the picture catches up,
+     never slow motion); only the frame rate drops. */
+  let jsEma=0;
+  Q.spacing=false;   /* (lead, 2026-12-19) OFF until measured on a real Fire TV: spacing frames to 1.5 x their JS cost can drop a borderline TV to about 4 fps, and it gained little in the stand-in test (clock ratio 0.61 -> 0.68 at x6 CPU + software GL) */
+  Q.frameCost=ms=>{ if(ms>0&&ms<5000) jsEma=jsEma?jsEma*0.85+ms*0.15:ms; return jsEma; };
   Q.skipFrame=function(t){
-    if(!(targetFps()>30||Q.fixed)){ if(t-lastDraw<28.3) return true; lastDraw=t; }
+    if(!Q.fixed&&Q.spacing&&dev.tv&&jsEma>40){   /* (a TV only: a phone keeps its frames) */ if(t-lastDraw<jsEma*1.5) return true; lastDraw=t; }
+    else if(!(targetFps()>30||Q.fixed)){ if(t-lastDraw<28.3) return true; lastDraw=t; }
     pollFence(); applyPending();
     return false;
   };
@@ -566,7 +604,7 @@ export function createQuality(env){
     emit("tier",{id:id,source:source});
     return {id:id,changed:changed,buildChanged:buildChanged};
   };
-  Q.demote=function(why){ const r=ORDER.indexOf(tierId); if(r<=0) return null; const id=ORDER[r-1]; emit("demote",{from:tierId,to:id,why:why}); const o=Q.set(id,"auto-demote"); Q.pendingBuild=true; return o; };
+  Q.demote=function(why){ const r=ORDER.indexOf(tierId); if(r<0) return null; const id=r===0?"lite":ORDER[r-1]; emit("demote",{from:tierId,to:id,why:why}); const o=Q.set(id,"auto-demote"); Q.pendingBuild=true; return o; };
   Q.summary=function(){ const e=eff(); return {tier:tierId,label:TIERS[tierId].label,effective:e.id,source:source,gpu:gpu0.string,gpuClass:gpu0.cls,family:gpu0.family,probeMs:Q.probe?Q.probe.ms:null,
     target:targetFps(),rung:ladder.k,rungs:ladder.n,scale:live.scale,pr:+pr.toFixed(2),prCap:+prCap.toFixed(2),shadows:live.shadows,tv:dev.tv,mobile:dev.mobile,dpr:dev.dpr,lo:LOcur,msaa:!!msaaWanted,
     ladderMean:+(ladder.mean||0).toFixed(1),ladderMed:+(ladder.med||0).toFixed(1),external:ladder.external,why:ladder.why,gpuLate:Q.stats.gpuLate,finishes:Q.stats.finishes,deferred:Q.stats.deferred||0,atCut:Q.stats.atCut||0,frames:frameNo}; };
