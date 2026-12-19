@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en" data-game="guesswho">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Guess Who</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-guesswho-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-guesswho-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Guess Who on the shared Midnight Luxe system (ui/theme.css). Page layout only (gw- prefix); every control is a bg- class. The accent is bronze (#a17a44), chosen by the Party agent;
+     ui/theme.css has no [data-game="guesswho"] block yet, so the page brings it. The same block is in BG_audit/games/guesswho/page/accent-block.txt, with the contrast numbers. */
+  [data-game="guesswho"]{--accent:#a17a44; --accent-bright:#bda180; --accent-deep:#312617; --accent-ink:#1d170e; --accent-text:#af8a59; --accent-paper:#69502f;
+    --accent-glow:rgba(161, 122, 68, .3); --gw-line:rgba(189, 161, 128, .42); --gw-yes:#8ee6a8; --gw-no:#ffa08f; --gw-ink:#1d170e}
+  /* the two seats of this game: teal and orange (the same as the Party plugin) */
+  [data-game="guesswho"] [data-seat="1"]{--seat:#19b5b0; --seat-hi:#6fd9d5; --seat-lo:#0c5a58; --seat-ink:#06201f; --seat-text:#19b5b0; --seat-tint:#16393c; --seat-ring:#1b6a69}
+  [data-game="guesswho"] [data-seat="2"]{--seat:#f08a24; --seat-hi:#f7b878; --seat-lo:#7a4512; --seat-ink:#1f1204; --seat-text:#f08a24; --seat-tint:#3b2b25; --seat-ring:#7d5128}
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:9rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+  body.gw-in-setup .gw-game{display:none !important}
+  body:not(.gw-in-setup) .gw-setup{display:none !important}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .gw-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .gw-col{display:contents}
+  .gw-hero{order:1} .gw-sec--version{order:2} .gw-sec--players{order:3} .gw-sec--names{order:4} .gw-sec--speed{order:5}
+  .gw-sec--rules{order:6} .gw-sec--how{order:7} .gw-sec--save{order:8} .gw-back{order:9} .gw-dock0{order:10}
+  .gw-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:51%; border-radius:0; background:transparent}
+  .gw-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-guesswho.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .gw-hero .bg-hero__shade{display:none}
+  .gw-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .gw-hero .bg-hero__pitch{max-width:30rem}
+  .gw-sec{min-width:0}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  .gw-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .gw-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .gw-card{display:grid; gap:.75rem}
+  .gw-field{display:grid; gap:.15rem}
+  .gw-field .bg-row__desc{margin-top:0}
+  .gw-seatlist{display:grid; gap:.5rem; margin:0; padding:0; list-style:none}
+  .gw-srow{display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.4rem .625rem; padding:.5rem .625rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .gw-srow .bg-token{width:2rem; height:2rem; font-size:var(--fs-micro)}
+  .gw-slab{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gw-slab small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .gw-srow .bg-seg{grid-column:1 / -1}
+  .gw-srow .bg-seg button{min-height:var(--tap)}
+  .gw-skill{grid-column:1 / -1; display:flex; align-items:center; gap:.625rem; min-width:0}
+  .gw-skill > span{flex:none; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
+  .gw-skill .bg-select{flex:1 1 auto; min-width:0; min-height:var(--tap)}
+  .gw-skill[hidden]{display:none}
+  .gw-seats{display:flex; flex-wrap:wrap; align-items:center; gap:.625rem .875rem; padding:.625rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .gw-seats__tokens{display:flex; flex:none; flex-wrap:wrap; max-width:100%; row-gap:.25rem; padding-left:.4rem}
+  .gw-seats__tokens .bg-token{width:2rem; height:2rem; margin-left:-.4rem; font-size:var(--fs-micro)}
+  .gw-seats__txt{display:grid; gap:.1rem; flex:1 1 10rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .gw-seats__txt b{font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .gw-disclose .gw-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .gw-disclose[aria-expanded="true"] .gw-chev{transform:rotate(90deg)}
+  .gw-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .gw-rules{margin-top:.75rem}
+  .gw-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .gw-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .gw-rules .bg-select{flex:0 1 auto; max-width:100%}
+  .gw-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  .gw-how{margin:0; padding:.75rem .875rem .75rem 1.75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .gw-how li{margin:.15rem 0}
+  .gw-how b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .gw-back{margin-top:var(--sp-6)}
+  .gw-dock0{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .gw-dock0 #startBtn{flex:1 1 0; min-width:0}
+  .gw-dock0.has-resume #startBtn{padding-inline:.75rem}
+  .gw-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .gw-resume .bg-btn__sub{white-space:normal; text-align:center; line-height:1.25}
+  .gw-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem}
+  .gw-resume.bg-btn--secondary .bg-btn__sub, .gw-dock0 #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .gw-nw{white-space:nowrap}
+
+  /* ---------- in game ---------- */
+  .gw-game{width:min(100%,64rem); margin:0 auto; padding:.375rem .5rem calc(env(safe-area-inset-bottom,0px) + .5rem)}
+  .gw-play{display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"bar" "board" "ctl" "dock" "side"; row-gap:.5rem; align-content:start; --fw:56px; --fg:4px; --cols:6}
+  .gw-rcol{display:contents}
+  .gw-bar{grid-area:bar; display:grid; gap:.35rem; min-width:0}
+  .gw-hd{display:flex; align-items:center; gap:.6rem; min-width:0}
+  .gw-me{flex:none; display:flex; align-items:center; gap:.5rem; margin:0; padding:.25rem .55rem .25rem .3rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:inset 0 0 0 2px var(--seat,#888); min-width:0}
+  .gw-me[hidden]{display:none}
+  .gw-me__card{flex:none; width:2.75rem; line-height:0; border-radius:.35rem; overflow:hidden}
+  .gw-me__card svg{display:block; width:100%; height:auto}
+  .gw-me__txt{display:grid; gap:.05rem; min-width:0; text-align:left}
+  .gw-me__txt span{font:var(--fw-caps) var(--fs-micro)/1.15 var(--font-ui); letter-spacing:.04em; text-transform:uppercase; color:var(--text-2); white-space:nowrap}
+  .gw-me__txt b{font:400 var(--fs-lg)/1.1 var(--font-display); color:var(--text-1); white-space:nowrap}
+  .gw-turn{flex:1 1 auto; display:flex; align-items:center; gap:.6rem; margin:0; min-height:2rem; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); min-width:0}
+  .gw-play.has-me .gw-turn{display:none}
+  .gw-play.has-me .gw-me{flex:1 1 auto}
+  .gw-turn span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .gw-sw{display:inline-block; flex:none; width:1.25rem; height:1.25rem; border-radius:50%; background:var(--sw,#888); box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),0 0 0 2px rgba(255,255,255,.22)}
+  .gw-cnt{flex:none; display:grid; gap:.1rem; padding:.25rem .6rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); text-align:center; min-width:4.2rem}
+  .gw-cnt b{font:400 var(--fs-xl)/1 var(--font-display); color:var(--accent-text); font-variant-numeric:tabular-nums}
+  .gw-cnt span{font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.04em; text-transform:uppercase; color:var(--text-2); white-space:nowrap}
+  .gw-ans{display:grid; gap:.1rem; align-content:center; min-height:3.6rem; padding:.35rem .75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:inset 0 0 0 2px var(--gw-line); min-width:0}
+  .gw-ans b{font:800 1.45rem/1.15 var(--font-ui); color:var(--text-1); overflow-wrap:anywhere}
+  .gw-ans span{font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2); overflow-wrap:anywhere}
+  .gw-ans span:empty{display:none}
+  .gw-ans.is-yes{box-shadow:inset 0 0 0 3px var(--gw-yes)} .gw-ans.is-yes b{color:var(--gw-yes)}
+  .gw-ans.is-no{box-shadow:inset 0 0 0 3px var(--gw-no)} .gw-ans.is-no b{color:var(--gw-no)}
+  .gw-ans.is-win{box-shadow:inset 0 0 0 3px #ffd06a} .gw-ans.is-win b{color:#ffe08f}
+  .gw-ans.is-new{animation:gw-in .35s var(--ease-out,ease-out) both}
+  @keyframes gw-in{from{transform:scale(.94); opacity:.3} to{transform:none; opacity:1}}
+  .gw-board{grid-area:board; display:grid; gap:.3rem; justify-items:center; min-width:0; align-content:start}
+  .gw-cap{margin:0; font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1); text-align:center; max-width:100%}
+  .gw-cap small{display:block; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:var(--text-2)}
+  .gw-faces{display:grid; grid-template-columns:repeat(var(--cols),var(--fw)); gap:var(--fg); justify-content:center; padding:.3rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); max-width:100%}
+  .gw-c{position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; width:var(--fw); min-width:0; padding:0; border:0; border-radius:.4rem; background:transparent; color:var(--text-1); font:inherit; cursor:pointer;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation}
+  .gw-c svg{display:block; width:100%; height:auto}
+  .gw-n{display:block; max-width:100%; font:600 12px/1.25 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gw-c.is-down .gw-n{color:var(--text-2); text-decoration:line-through}
+  .gw-c.is-sel{box-shadow:0 0 0 3px #fff3c4,0 0 0 5px var(--accent); z-index:1}
+  .gw-c.is-sel::after{content:''; position:absolute; right:-3px; top:-3px; width:1.1rem; height:1.1rem; border-radius:50%; background:var(--accent-bright); box-shadow:0 0 0 2px #1d170e}
+  .gw-c.is-sel::before{content:''; position:absolute; right:.22rem; top:.0rem; width:.28rem; height:.55rem; border:solid #1d170e; border-width:0 3px 3px 0; transform:rotate(45deg); z-index:2}
+  .gw-c.is-look:not(.is-sel){box-shadow:0 0 0 2px var(--text-2)}
+  @media (hover: hover){
+    .gw-c:not(.is-off):hover{transform:translateY(-2px); box-shadow:0 0 0 2px var(--accent-bright); z-index:2}
+    .gw-c.is-off:hover{box-shadow:0 0 0 1px var(--text-2)}
+    .gw-opt:not(:disabled):hover, .gw-tab:not(:disabled):hover, .gw-btn:not(:disabled):hover, .gw-slot:hover{box-shadow:inset 0 0 0 2px var(--accent-bright)}
+  }
+  .gw-c.is-off{cursor:default}
+  .gw-c:focus{outline:none}
+  .gw-c:focus-visible, .gw-c.is-focus{box-shadow:var(--focus-ring); z-index:3}
+  .gw-look{margin:0; min-height:1.5rem; text-align:center; font:var(--fw-ui) var(--fs-xs)/1.35 var(--font-ui); color:var(--text-2)}
+  .gw-look:empty{display:none}
+  .gw-ctl{grid-area:ctl; display:grid; gap:.45rem; min-width:0}
+  .gw-tabs, .gw-gtabs{display:grid; grid-template-columns:1fr 1fr; gap:.4rem}
+  .gw-gtabs{grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr))}
+  .gw-tab, .gw-btn{display:flex; align-items:center; justify-content:center; min-height:var(--tap); padding:.2rem .5rem; border:0; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1);
+    font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); cursor:pointer; text-align:center; min-width:0}
+  .gw-tab[aria-pressed="true"]{background:var(--accent-paper); box-shadow:inset 0 0 0 2px var(--accent-bright); color:#fff}
+  .gw-tab:disabled, .gw-btn:disabled{opacity:.45; cursor:default}
+  .gw-tab:focus-visible, .gw-btn:focus-visible, .gw-opt:focus-visible, .gw-slot:focus-visible, .gw-tab.is-focus, .gw-btn.is-focus, .gw-opt.is-focus, .gw-slot.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  .gw-msg{margin:0; font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui); color:var(--accent-text)}
+  .gw-msg:empty{display:none}
+  .gw-flipt{display:grid; grid-template-columns:1fr 1fr; gap:.4rem}
+  .gw-menu{display:grid; gap:.4rem; text-align:left}
+  .gw-grp{margin:.2rem 0 0; font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--accent-text)}
+  .gw-opts{display:grid; grid-template-columns:1fr 1fr; gap:.35rem}
+  .gw-opt{display:flex; flex-direction:column; justify-content:center; min-height:var(--tap); padding:.2rem .6rem; border:0; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1); text-align:left;
+    font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); cursor:pointer; min-width:0}
+  .gw-opt small{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .gw-opt small:empty{display:none}
+  .gw-opt[aria-pressed="true"]{background:var(--accent-paper); box-shadow:inset 0 0 0 2px var(--accent-bright); color:#fff}
+  .gw-opt[aria-pressed="true"] small{color:#f3e9d2}
+  .gw-opt:disabled{opacity:.5; cursor:default}
+  .gw-opt.is-yes small{color:var(--gw-yes)} .gw-opt.is-no small{color:var(--gw-no)}
+  .gw-pair{display:grid; grid-template-columns:1fr auto 1fr; gap:.35rem; align-items:center}
+  .gw-slot{min-height:var(--tap); padding:.2rem .5rem; border:0; border-radius:var(--r-md); background:var(--ink-2); box-shadow:inset 0 0 0 2px var(--gw-line); color:var(--text-1); font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); cursor:pointer}
+  .gw-slot:empty::before{content:attr(data-ph); color:var(--text-2); font-weight:400}
+  .gw-ops{display:grid; gap:.25rem}
+  .gw-ops .gw-btn{min-width:3.6rem}
+  .gw-ops .gw-btn[aria-pressed="true"]{background:var(--accent-paper); box-shadow:inset 0 0 0 2px var(--accent-bright); color:#fff}
+  /* the two menus: all the questions in groups (portrait), or one group at a time behind tabs (a wide screen, the TV, a phone on its side) */
+  .gw-gtabs{display:none}
+  .gw-play[data-tabs] .gw-gtabs{display:grid}
+  .gw-play[data-tabs] .gw-g:not(.is-on){display:none}
+  .gw-play[data-tabs] .gw-grp{display:none}
+  .gw-play[data-tabs] .gw-opts{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+  /* between games / game over: both secret persons */
+  .gw-ovr{display:grid; grid-template-columns:1fr 1fr; gap:.5rem}
+  .gw-sp{margin:0; display:grid; justify-items:center; gap:.2rem; padding:.45rem .3rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:inset 0 0 0 3px var(--seat,#888)}
+  .gw-sp figcaption{font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2); text-align:center}
+  .gw-sp b{font:400 var(--fs-lg)/1.1 var(--font-display); color:var(--text-1)}
+  .gw-sp .gw-big{width:min(7.5rem,40vw); line-height:0}
+  .gw-sp .gw-big svg{width:100%; height:auto; display:block}
+  .gw-sp.is-win{box-shadow:inset 0 0 0 3px #ffd06a}
+  .gw-ovr-t{margin:.1rem 0 0; text-align:center; font:var(--fw-ui) var(--fs-sm)/1.4 var(--font-ui); color:var(--text-2)}
+  .gw-ovr-t b{color:var(--text-1)}
+  /* the dock: the big button (sticky at the bottom of a tall screen, so it is always on it) */
+  .gw-dock{grid-area:dock; position:sticky; bottom:0; z-index:5; display:grid; gap:.4rem; margin:0 -.5rem; padding:.5rem .5rem calc(env(safe-area-inset-bottom,0px) + .5rem); background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 22%)}
+  .gw-btns{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem}
+  .gw-btns.has2{grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)}
+  .gw-go{width:100%; min-height:3.8rem; flex-direction:column; gap:.1rem; font-size:var(--fs-lg) !important; line-height:1.2; height:auto !important; padding-block:.4rem}
+  .gw-go small{display:block; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); opacity:.92; white-space:normal; text-align:center}
+  .gw-gl{display:block; max-width:100%; white-space:normal; text-align:center; overflow-wrap:anywhere}
+  .gw-go.is-long{font-size:var(--fs-md) !important}
+  .gw-go[disabled]{opacity:.45}
+  .gw-go2{min-height:3.8rem}
+  .gw-alt{min-height:var(--tap)}
+  .gw-side{grid-area:side; display:grid; gap:.5rem; min-width:0; align-content:start}
+  .gw-logbox{display:grid; gap:.3rem; padding:.4rem .6rem .5rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .gw-logbox h3{margin:0; font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.05em; text-transform:uppercase; color:var(--accent-text)}
+  .gw-log{margin:0; padding:0; list-style:none; display:grid; gap:.25rem}
+  .gw-log li{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.05rem .5rem; align-items:center; padding:.2rem .5rem; border-radius:.4rem; background:var(--ink-3); border-left:4px solid var(--seat,#888); font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-1)}
+  .gw-log li b{font:800 var(--fs-sm)/1 var(--font-ui)}
+  .gw-log li.is-yes b{color:var(--gw-yes)} .gw-log li.is-no b{color:var(--gw-no)}
+  .gw-log li span{grid-column:1; overflow-wrap:anywhere}
+  .gw-log li em{font-style:normal; font:700 var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); grid-column:1}
+  .gw-log:empty::before{content:'No question yet.'; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .gw-foot{margin:0; font:var(--fw-ui) var(--fs-micro)/1.35 var(--font-ui); color:var(--text-2); text-align:center}
+  .gw-hints{display:none}
+  /* the pass-the-device screen: no face, no name of a secret, nothing of either board */
+  .gw-pass{display:grid; place-items:center; min-height:calc(100svh - var(--gw-bar,3.5rem) - 1.5rem); padding:1rem 0}
+  .gw-passcard{display:grid; gap:.9rem; justify-items:center; width:min(100%,30rem); padding:1.75rem 1.25rem; text-align:center; border-radius:var(--r-xl); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-2)}
+  .gw-passcard .bg-token{width:4rem; height:4rem; font-size:var(--fs-xl)}
+  .gw-passcard h2{margin:0; font:400 var(--fs-3xl)/1.1 var(--font-display); color:var(--text-1); overflow-wrap:anywhere}
+  .gw-passcard p{margin:0; font:var(--fw-body) var(--fs-md)/1.45 var(--font-ui); color:var(--text-2)}
+  .gw-passcard .bg-btn{width:100%; min-height:3.5rem}
+  .gw-coin{display:inline-grid; place-items:center; min-width:4rem; min-height:4rem; padding:.5rem; border-radius:50%; background:var(--accent-paper); box-shadow:inset 0 0 0 3px var(--accent-bright); font:700 var(--fs-sm)/1 var(--font-ui); color:#fff}
+
+  /* ---------- Victory ---------- */
+  .gw-final{display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin:.25rem auto .7rem; padding:0; list-style:none; width:min(100%,26rem)}
+  .gw-final li{display:grid; justify-items:center; gap:.15rem; padding:.4rem .3rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 3px var(--seat,#888); text-align:center}
+  .gw-final li.is-lead{box-shadow:inset 0 0 0 3px #ffd06a}
+  .gw-final .gw-fc{font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
+  .gw-final .gw-fb{width:min(6rem,34vw); line-height:0}
+  .gw-final .gw-fb svg{width:100%; height:auto; display:block}
+  .gw-final .gw-fn{font:400 var(--fs-lg)/1.1 var(--font-display); color:var(--text-1)}
+  #winBox .bg-win__card{display:flex; flex-direction:column; max-height:calc(100vh - 2*var(--gutter))}
+  #winBox .bg-win__card > *{flex:none}
+  #winBox .bg-win__card > .gw-final{flex:0 1 auto}
+  #winBox.gw-t1 .bg-win__stats{display:none}
+  #winBox.gw-t2 .gw-facts{display:none}
+  #winBox.gw-t3 .bg-win__medal{width:4.5rem; height:3.8rem; margin-bottom:.2rem}
+  #winBox.gw-t3 .bg-win__title{font-size:var(--fs-3xl)}
+  #winBox.gw-t3 .bg-win__sub{margin:.2rem 0 .5rem; font-size:var(--fs-md)}
+  #winBox.gw-t3 .bg-win__actions{margin-top:.8rem}
+  #winBox.gw-t4 .bg-win__medal{display:none}
+  #winBox.gw-t5 .gw-final .gw-fb{width:3.6rem}
+  #winBox.gw-t6 .bg-win__sub{display:none}
+  .gw-facts{margin:0 auto .5rem; padding:0; list-style:none; width:min(100%,26rem); font:var(--fw-body) var(--fs-xs)/1.4 var(--font-ui); color:var(--text-2); text-align:center}
+  .gw-winlinks{display:grid; gap:.5rem; margin-top:.75rem}
+  /* fallbacks when ui/ui.js is missing */
+  .gw-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .gw-toast.show{opacity:1}
+  .gw-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .gw-svtoast.show{opacity:1}
+  html.gw-luxe .gw-toast, html.gw-luxe .gw-svtoast{display:none}
+  html:not(.gw-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+  html[data-effects="reduced"] .gw-play *, html[data-motion="reduce"] .gw-play *{animation:none !important}
+  @media (prefers-reduced-motion: reduce){ .gw-disclose .gw-chev{transition:none} .gw-ans.is-new{animation:none} }
+
+  /* ---------- a screen that is wider than tall (a desktop window, a phone on its side, the TV): the faces on the left, everything else beside them ---------- */
+  @media (orientation: landscape){
+    .gw-play{grid-template-columns:auto minmax(0,1fr); grid-template-areas:"board rcol"; column-gap:1rem; align-items:start}
+    .gw-rcol{display:flex; flex-direction:column; gap:.5rem; grid-area:rcol; min-width:0; min-height:0; max-height:calc(100vh - var(--gw-bar,3.5rem) - 1rem); overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; padding:.15rem .2rem .15rem .1rem}
+    .gw-bar, .gw-ctl, .gw-dock, .gw-side{grid-area:auto}
+    .gw-dock{position:sticky; bottom:0; margin:0 -.2rem; padding:.4rem .2rem .2rem}
+    .gw-board{position:sticky; top:0; align-self:start}
+    .gw-ans{min-height:3.2rem}
+  }
+  @media (orientation: landscape) and (min-width: 64em) and (min-height: 31.3em){
+    html:not([data-tv]) .gw-game{width:min(100%,86rem); padding:.75rem var(--gutter) 1rem}
+  }
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
+  html[data-tv] .gw-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .gw-col{display:block; min-width:0}
+  html[data-tv] .gw-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .gw-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0; bottom:auto; height:auto; aspect-ratio:16/9; background-size:100% auto; background-position:50% 0; -webkit-mask-image:none; mask-image:none}
+  html[data-tv] .gw-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .gw-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .gw-col--b{display:flex; flex-direction:column}
+  html[data-tv] .gw-sec--players{order:1} html[data-tv] .gw-sec--names{order:2} html[data-tv] .gw-sec--how{order:3} html[data-tv] .gw-dock0{order:4} html[data-tv] .gw-sec--save{order:5} html[data-tv] .gw-back{order:6}
+  html[data-tv] .gw-dock0{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg{gap:1.5rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] .gw-game{width:auto; padding:.75rem var(--gutter) 1rem}
+  html[data-tv] .gw-play{column-gap:2.5rem; row-gap:.9rem}
+  html[data-tv] .gw-rcol{overflow:visible; max-height:none; gap:.4rem}
+  html[data-tv] .gw-play[data-tabs] .gw-opts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html[data-tv] .gw-foot{display:none}
+  html[data-tv] .gw-play .gw-tab, html[data-tv] .gw-play .gw-btn:not(.gw-go), html[data-tv] .gw-play .gw-opt{min-height:2.6rem}
+  html[data-tv] .gw-go.is-long small{display:none}
+  html[data-tv] .gw-go.is-long{font-size:var(--fs-sm) !important}
+  html[data-tv] .gw-dock{position:static; margin:0; padding:0; background:none}
+  html[data-tv] .gw-board{position:static}
+  html[data-tv] .gw-tabs, html[data-tv] .gw-gtabs, html[data-tv] .gw-flipt, html[data-tv] .gw-opts, html[data-tv] .gw-btns, html[data-tv] .gw-pair, html[data-tv] .gw-ops, html[data-tv] .gw-ovr{gap:.65rem}
+  html[data-tv] .gw-menu{gap:.7rem}
+  html[data-tv] .gw-log li:nth-child(n+4){display:none}
+  html[data-tv] .gw-faces{gap:1.2rem .6rem}
+  html[data-tv] .gw-c{border-radius:.5rem}
+  html[data-tv] .gw-n{font-size:var(--fs-micro)}
+  html[data-tv] .gw-ans b{font-size:var(--fs-2xl)}
+  html[data-tv] .gw-hints{display:flex; justify-content:center; margin:.4rem 0 0}
+  html[data-tv] .gw-play.is-tight .gw-logbox{display:none !important}
+  html[data-tv] .gw-play.is-tight2 .gw-hints{display:none !important}
+  html[data-tv] .gw-pass{min-height:calc(100vh - 8rem)}
+  html[data-tv] body:not(.gw-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+  html[data-tv] .gw-final{width:min(100%,30rem)}
+  html[data-tv] .gw-facts{width:min(100%,30rem)}
+
+  /* ---------- phone upright: the faces run nearer the edges ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .gw-game{width:100%; padding-inline:.4rem}
+    html:not([data-tv]) .gw-dock{margin-inline:-.4rem; padding-inline:.4rem}
+    html:not([data-tv]) .gw-faces{padding:.2rem}
+  }
+  @media (orientation: portrait) and (max-height: 45em){
+    html:not([data-tv]) .gw-play{row-gap:.35rem}
+    html:not([data-tv]) .gw-ans{min-height:2.9rem; padding-block:.2rem}
+    html:not([data-tv]) .gw-ans b{font-size:1.25rem}
+    html:not([data-tv]) .gw-turn{font-size:var(--fs-lg); min-height:1.6rem}
+  }
+  /* ---------- phone sideways ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-pad:.4rem}
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .gw-game{width:auto; padding:var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .gw-play{row-gap:.3rem; column-gap:.5rem}
+    html:not([data-tv]) .gw-rcol{gap:.3rem}
+    html:not([data-tv]) .gw-ans{min-height:2.6rem; padding-block:.15rem}
+    html:not([data-tv]) .gw-ans b{font-size:1.1rem}
+    html:not([data-tv]) .gw-turn{font-size:var(--fs-md); min-height:1.4rem}
+    html:not([data-tv]) .gw-me__card{width:2.2rem}
+    html:not([data-tv]) .gw-go, html:not([data-tv]) .gw-go2{min-height:3rem}
+    html:not([data-tv]) .gw-look{display:none}
+    html:not([data-tv]) .gw-foot{display:none}
+    html:not([data-tv]) .gw-faces{padding:.15rem}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,46rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 8; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .gw-final{margin:.1rem auto .4rem; gap:.3rem}
+    html:not([data-tv]) .gw-final .gw-fb{width:3.4rem}
+    html:not([data-tv]) .gw-facts{display:none}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .gw-hero{padding-top:5.5rem}
+    html:not([data-tv]) .gw-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+    html:not([data-tv]) .gw-pass{min-height:calc(100vh - var(--ls-bar) - 1rem)}
+    html:not([data-tv]) .gw-passcard{gap:.5rem; padding:1rem}
+    html:not([data-tv]) .gw-passcard .bg-token{display:none}
+  }
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene gw-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Guess Who</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="gw-setup" id="setup" aria-label="New game">
+    <div class="gw-col gw-col--a">
+      <section class="bg-hero gw-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Ask, flip, guess</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Guess Who</h1>
+          <p class="bg-hero__pitch" data-stage-text>Each player secretly holds one face from the board. Ask yes or no questions about the other person's face, flip down every face the answer rules out, and guess when you are sure. A wrong guess loses.</p>
+        </div>
+      </section>
+      <section class="gw-sec gw-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="gw-vdesc" id="versionDesc" aria-live="polite"></p>
+      </section>
+      <section class="gw-sec gw-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="gw-legend" id="speedNote" data-stage-text>How long the computer thinks and the answers stay on the screen.</p>
+        <p class="gw-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="gw-sec gw-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row gw-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">House rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="gw-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows gw-rules" id="houseRules" hidden></div>
+        <p class="gw-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> an option on a published rule sheet · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="gw-col gw-col--b">
+      <section class="gw-sec gw-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card gw-card">
+          <div class="gw-field"><span class="bg-row__title">Two seats</span><span class="bg-row__desc" id="seatDesc">Each seat is a person or a computer. Two people share this device and pass it between turns, so neither sees the other's secret person. Two computers: you watch.</span></div>
+          <ol class="gw-seatlist" id="seatList" aria-label="Who sits where"></ol>
+          <div class="gw-seats" id="seatPreview"><span class="gw-seats__tokens" id="seatTokens"></span><span class="gw-seats__txt"><b id="seatHead"></b><span id="seatNote"></span></span></div>
+        </div>
+      </section>
+      <section class="gw-sec gw-sec--names" id="namesSec" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card gw-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Two people sharing this device get their own names; the computer gets its own.</p></div>
+      </section>
+      <section class="gw-sec gw-sec--how" aria-labelledby="howHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="howHead" data-stage-text>How it plays</h2></div>
+        <ul class="gw-how" id="howList"></ul>
+      </section>
+      <section class="gw-sec gw-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block gw-back" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="gw-dock0" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary gw-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Classic Guess Who</span><span class="bg-btn__sub" id="startSub">1 person + 1 computer</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="gw-game" id="game" aria-label="Guess Who">
+    <section class="gw-pass" id="gwPass" aria-labelledby="gwPassT" hidden>
+      <div class="gw-passcard">
+        <span class="bg-token" id="gwPassTok" aria-hidden="true">?</span>
+        <p class="bg-eyebrow" id="gwPassE">Pass the device</p>
+        <h2 id="gwPassT">Pass the device</h2>
+        <p id="gwPassS">Tap when ready.</p>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" id="gwPassGo" type="button">Tap when ready</button>
+      </div>
+    </section>
+    <div class="gw-play" id="gwPlay" hidden>
+      <section class="gw-board" id="gwBoard" aria-label="The faces">
+        <h2 class="gw-cap" id="gwCap"></h2>
+        <div class="gw-faces" id="gwFaces" role="group" aria-label="The faces on the board"></div>
+        <p class="gw-look" id="gwLook" aria-live="polite"></p>
+        <div class="bg-hintbar gw-hints" data-stage-text><span><span class="bg-key">Arrows</span> <span>Move</span></span><span><span class="bg-key">OK</span> <span id="hintOk">Select</span></span><span><span class="bg-key">Back</span> <span id="hintBack">Menu</span></span></div>
+      </section>
+      <div class="gw-rcol" id="gwRcol">
+        <div class="gw-bar" id="gwBarBox">
+          <div class="gw-hd">
+            <figure class="gw-me" id="gwMe" hidden><div class="gw-me__card" id="gwMeCard"></div><figcaption class="gw-me__txt"><span id="gwMeL">Your person</span><b id="gwMeN"></b></figcaption></figure>
+            <p class="gw-turn" id="gwTurn" role="status"><span class="gw-sw" id="gwSw" aria-hidden="true"></span><span id="gwTurnT"></span></p>
+            <div class="gw-cnt" id="gwCntBox"><b id="gwCnt">0</b><span id="gwCntL">possible</span></div>
+          </div>
+          <div class="gw-ans" id="gwAns" role="status" aria-live="polite"><b id="gwAnsT"></b><span id="gwAnsS"></span></div>
+        </div>
+        <div class="gw-ctl" id="gwCtl">
+          <div class="gw-tabs" id="gwTabs" hidden><button type="button" class="gw-tab" id="gwTabAsk" aria-pressed="true">Ask a question</button><button type="button" class="gw-tab" id="gwTabGuess" aria-pressed="false">Guess who</button></div>
+          <p class="gw-msg" id="gwMsg" role="status"></p>
+          <div class="gw-flipt" id="gwFlipT" hidden><button type="button" class="gw-btn" id="gwSug">Flip down the ones that are ruled out</button><button type="button" class="gw-btn" id="gwClr">Clear the pile</button></div>
+          <div class="gw-menu" id="gwMenu" hidden></div>
+          <div id="gwOver" hidden></div>
+        </div>
+        <div class="gw-dock" id="gwDock" data-toast-avoid>
+          <div class="gw-btns" id="gwBtns">
+            <button type="button" class="bg-btn bg-btn--secondary gw-go2" id="gwGo2" hidden>Menu</button>
+            <button type="button" class="bg-btn bg-btn--primary bg-btn--lg gw-go" id="gwGo" disabled>Wait<small>Wait for your turn</small></button>
+          </div>
+          <button type="button" class="gw-btn gw-alt" id="gwAlt" hidden>No, go back</button>
+        </div>
+        <aside class="gw-side" id="gwSide">
+          <section class="gw-logbox" id="gwLogBox"><h3 id="gwLogH">Questions so far</h3><ol class="gw-log" id="gwLog" aria-label="The questions asked so far"></ol></section>
+          <p class="gw-foot" id="gwFoot"></p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="gw-final" id="winList" aria-label="The two secret persons"></ol>
+      <ul class="gw-facts" id="winFacts"></ul>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winLook">See the board</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <div class="gw-winlinks"><button class="bg-btn bg-btn--ghost bg-btn--block" type="button" id="winMenu">Menu</button><a class="bg-btn bg-btn--ghost bg-btn--block" href="../index.html" id="winHome">All games</a></div>
+    </div>
+  </div>
+
+  <div class="gw-toast" id="toast" aria-hidden="true"></div>
+  <div class="gw-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="faces.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

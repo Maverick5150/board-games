@@ -190,6 +190,31 @@
      The same block as yahtzee/index.html. --yz-gold is the HELD ring / cue colour, --yz-ivory the dice. */
   [data-game="yahtzee"]{--accent:#1ea0c4; --accent-bright:#61c8e3; --accent-deep:#06222e; --accent-ink:#04141b; --accent-text:#4cb8da; --accent-paper:#1f5d78;
     --accent-glow:rgba(30, 160, 196, .3); --felt:#0c3b4a; --felt-deep:#06222e; --felt-lite:#1a6179; --yz-gold:#ffe28a; --yz-ivory:#f4ecd4}
+  /* Golf: orchid mauve on a green felt. Accent #a06a9a (LCh 52/34/330), chosen by the Party agent; CIEDE2000 to the nearest shipped hub accent: accent 15.4 (party), bright 12.4 (scatter), text 11.1 (party), deep 36.8, ink 42.7, paper 27.8.
+     Contrast (page/accent.js): accent text #c189ba on the page 7.1:1, on the panel 5.7:1, on the felt 3.4:1 (never used on the bright middle of the felt: ivory and gold text only); ink on the accent 4.6:1 (the Party block has #1b1019 = 4.43:1; the page and hub use the slightly darker #150b13 so text on the accent passes 4.5:1); ivory on the paper accent 8.1:1; gold #f0d48a on the felt 6.5:1.
+     The same block as golf/index.html. --gf-gold is the selection ring / count colour. */
+  [data-game="golf"]{--accent:#a06a9a; --accent-bright:#d3a1cc; --accent-deep:#301e2e; --accent-ink:#150b13; --accent-text:#c189ba; --accent-paper:#61395d;
+    --accent-glow:rgba(160, 106, 154, .3); --felt:#0f5132; --felt-deep:#06261a; --felt-lite:#1f7a4d; --gf-gold:#f0d48a}
+  /* Battleship: sea green. Accent #4d8d74 (LCh 54/28/165), chosen by the Party agent; CIEDE2000 to the nearest shipped hub accent: accent 18.8 (monopoly), bright 12.3 (rummy500), text 13.2 (monopoly), deep 43.0, ink 43.8, paper 36.0.
+     Contrast (page/accent.js): accent text #70ad94 on the page 7.6:1, on the panel 6.1:1; bright accent on the page 9.7:1, on the panel 7.8:1; accent as a UI colour on the page 5.1:1, on the panel 4.0:1; ink #041710 on the accent 4.7:1, on the bright accent 9.1:1; ivory on the paper accent 7.6:1.
+     The same block as battleship/index.html. --bs-* are the chart colours (sea, lit sea, grid line, hit red, ring white); only the page uses them. */
+  [data-game="battleship"]{--accent:#4d8d74; --accent-bright:#8ec1ab; --accent-deep:#0d281e; --accent-ink:#041710; --accent-text:#70ad94; --accent-paper:#185540;
+    --accent-glow:rgba(77, 141, 116, .3); --bs-sea:#0b3a30; --bs-sea-hi:#14594a; --bs-line:rgba(142, 193, 171, .34); --bs-hit:#e6402b; --bs-ring:#f4fbf8}
+  /* Trash: steel lilac (a galvanised bin) on a green felt. Accent #8581af (LCh 56/26/296), chosen by the Party agent; CIEDE2000 to the nearest shipped hub accent: accent 13.3 (connect4), bright 11.5 (mxwar), text 11.6 (scatter), deep 33.7, ink 39.0, paper 22.3.
+     Contrast (page/accent.js): accent text #a6a2c9 on the page 8.1:1, on the panel 6.5:1, on the felt 3.8:1 (never used on the felt: ivory and gold text only); ink #14121d on the accent 5.1:1, on the bright accent 9.1:1; ivory on the paper accent 7.6:1; gold #f0d48a on the felt 6.5:1.
+     The same block as trash/index.html. --tr-gold is the selection ring / count / WILD colour. */
+  [data-game="trash"]{--accent:#8581af; --accent-bright:#b6b2d3; --accent-deep:#232235; --accent-ink:#14121d; --accent-text:#a6a2c9; --accent-paper:#494770;
+    --accent-glow:rgba(133, 129, 175, .3); --felt:#0f5132; --felt-deep:#06261a; --felt-lite:#1f7a4d; --tr-gold:#f0d48a}
+  /* Guess Who: bronze. Accent #a17a44 (LCh 54/36/76), chosen by the Party agent; CIEDE2000 to the nearest shipped hub accent: accent 13.9 (mancala), bright 12.5 (hubgold), text 12.7 (mancala), deep 39.3 (crazy8s), ink 42.5 (golf), paper 26.8 (mancala).
+     Contrast (page/accent.js): accent text #af8a59 on the page 6.2:1, on the panel 5.0:1; bright accent on the page 8.1:1, on the panel 6.4:1; accent as a UI colour on the page 5.1:1, on the panel 4.0:1; ink #1d170e on the accent 4.6:1, on the bright accent 7.3:1; ivory on the paper accent 6.6:1, on deep 12.9:1.
+     The same block as guesswho/index.html (and the Party plugin). --gw-* are the page colours (hairline, YES green, NO coral, ink); seats are teal #19b5b0 and orange #f08a24. */
+  [data-game="guesswho"]{--accent:#a17a44; --accent-bright:#bda180; --accent-deep:#312617; --accent-ink:#1d170e; --accent-text:#af8a59; --accent-paper:#69502f;
+    --accent-glow:rgba(161, 122, 68, .3); --gw-line:rgba(189, 161, 128, .42); --gw-yes:#8ee6a8; --gw-no:#ffa08f; --gw-ink:#1d170e}
+  /* Bingo: orchid magenta on a plum felt. Accent #cf47dc (LCh 55/87/325), chosen by the Party agent; CIEDE2000 to the nearest shipped hub accent: accent 14.6 (party), bright 10.1 (scatter), text 11.8 (party), deep 30.4 (golf), ink 37.1 (golf), paper 15.1 (golf).
+     Contrast (page/accent.js): accent text #e666f1 on the page 7.1:1, on the panel 5.7:1; bright accent on the page 11.5:1, on the panel 9.2:1; accent as a UI colour on the page 5.2:1, on the panel 4.2:1; ink #1d151e on the accent 4.7:1, on the bright accent 10.4:1; white on the paper accent 7.5:1; gold on the felt 11.8:1.
+     The same block as bingo/index.html (and the Party plugin). --bg-felt* / --bg-gold are the plum felt of the caller panels (the Party plugin uses the same names). */
+  [data-game="bingo"]{--accent:#cf47dc; --accent-bright:#fbaaff; --accent-deep:#361c38; --accent-ink:#1d151e; --accent-text:#e666f1; --accent-paper:#76417a;
+    --accent-glow:rgba(207, 71, 220, .3); --bg-felt:#2a1233; --bg-felt-deep:#150819; --bg-felt-lite:#4b1f56; --bg-gold:#f0d48a}
   /* Motocross War: steel grey on a dirt-brown night, the same block as mxwar/index.html */
   [data-game="mxwar"]{--accent:#a0a0a8; --accent-bright:#d2d2da; --accent-deep:#2c2830; --accent-ink:#101014; --accent-text:#bdbdc6; --accent-paper:#46464f;
     --accent-glow:rgba(176, 176, 190, .26); --felt:#3b2a1b; --felt-deep:#120c07; --felt-lite:#5e4329; --board:#3b2a1b; --board-lite:#5e4329}
@@ -307,6 +332,26 @@
       <span class="bg-tile__art"><img src="ui/art/thumb-yahtzee.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>1-8</span></span>
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="yahtzee" aria-hidden="true"></span><span class="bg-tile__name">Yahtzee</span><span class="bg-tile__meta">Roll, hold, score</span></span>
     </a>
+    <a class="bg-tile" data-game="golf" href="golf/index.html" aria-label="Golf, 2 to 8 players. Swap each card you draw into your grid, make pairs that cancel out and finish with the lowest score; Six-card and Nine-card Golf, alone, with friends or against computers.">
+      <span class="bg-tile__art"><img src="ui/art/thumb-golf.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-8</span></span>
+      <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="golf" aria-hidden="true"></span><span class="bg-tile__name">Golf</span><span class="bg-tile__meta">Swap low, pair up</span></span>
+    </a>
+    <a class="bg-tile" data-game="battleship" href="battleship/index.html" aria-label="Battleship, 2 players. Hide your fleet on a secret grid, call shots at the enemy's and sink every ship first; Classic and Salvo, alone against a computer or with a friend.">
+      <span class="bg-tile__art"><img src="ui/art/thumb-battleship.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2</span></span>
+      <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="battleship" aria-hidden="true"></span><span class="bg-tile__name">Battleship</span><span class="bg-tile__meta">Hide, aim, sink</span></span>
+    </a>
+    <a class="bg-tile" data-game="trash" href="trash/index.html" aria-label="Trash, 2 to 6 players. Turn your ten face-down cards up, Ace to Ten, each in its own slot, before anyone else; Jacks are wild. Classic Trash and Kings wild, alone, with friends or against computers.">
+      <span class="bg-tile__art"><img src="ui/art/thumb-trash.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-6</span></span>
+      <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="trash" aria-hidden="true"></span><span class="bg-tile__name">Trash</span><span class="bg-tile__meta">Fill your row first</span></span>
+    </a>
+    <a class="bg-tile" data-game="guesswho" href="guesswho/index.html" aria-label="Guess Who, 2 players. Ask yes or no questions about your opponent's secret face, flip down the faces that are ruled out and be the first to guess who it is; Classic and Championship, alone against a computer or with a friend.">
+      <span class="bg-tile__art"><img src="ui/art/thumb-guesswho.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2</span></span>
+      <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="guesswho" aria-hidden="true"></span><span class="bg-tile__name">Guess Who</span><span class="bg-tile__meta">Ask, flip, guess</span></span>
+    </a>
+    <a class="bg-tile" data-game="bingo" href="bingo/index.html" aria-label="Bingo, 2 to 8 players. The caller draws a numbered ball every few seconds: mark the numbers on your card and shout Bingo before the computers do; American 75-ball and British 90-ball, you against one to seven computers, or watch them play.">
+      <span class="bg-tile__art"><img src="ui/art/thumb-bingo.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-8</span></span>
+      <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="bingo" aria-hidden="true"></span><span class="bg-tile__name">Bingo</span><span class="bg-tile__meta">Daub, shout, win</span></span>
+    </a>
     <a class="bg-tile" data-game="mxwar" href="mxwar/index.html" aria-label="Motocross War, 1 or more riders against the pros. Every race is a game of War: heats, the LCQ and the Main, every Supercross and Motocross season.">
       <span class="bg-tile__art"><img src="ui/art/thumb-mxwar.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>1-4</span></span>
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="mxwar" aria-hidden="true"></span><span class="bg-tile__name">Motocross War</span><span class="bg-tile__meta">Race the pros</span></span>
@@ -352,8 +397,8 @@
   var doc = document, root = doc.documentElement;
   var $ = function (s, r) { return (r || doc).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); };
   var isTV = function () { return root.hasAttribute("data-tv"); };
-  var ORDER = ["trouble", "sorry", "monopoly", "rummy500", "risk", "uno", "scatter", "war", "snakes", "candy", "egyptian", "connect4", "mancala", "crazy8s", "checkers", "yahtzee", "mxwar", "party"];
-  var NAME = { trouble: "Trouble", sorry: "Sorry!", monopoly: "Monopoly", rummy500: "500 Rummy", risk: "Risk", uno: "Uno", scatter: "Scattergories", war: "War", snakes: "Snakes and Ladders", candy: "Candy Land", egyptian: "Egyptian War", connect4: "Connect 4", mancala: "Mancala", crazy8s: "Crazy 8s", checkers: "Checkers", yahtzee: "Yahtzee", mxwar: "Motocross War", party: "Party Mode" };
+  var ORDER = ["trouble", "sorry", "monopoly", "rummy500", "risk", "uno", "scatter", "war", "snakes", "candy", "egyptian", "connect4", "mancala", "crazy8s", "checkers", "yahtzee", "golf", "trash", "battleship", "guesswho", "bingo", "mxwar", "party"];
+  var NAME = { trouble: "Trouble", sorry: "Sorry!", monopoly: "Monopoly", rummy500: "500 Rummy", risk: "Risk", uno: "Uno", scatter: "Scattergories", war: "War", snakes: "Snakes and Ladders", candy: "Candy Land", egyptian: "Egyptian War", connect4: "Connect 4", mancala: "Mancala", crazy8s: "Crazy 8s", checkers: "Checkers", yahtzee: "Yahtzee", golf: "Golf", battleship: "Battleship", trash: "Trash", guesswho: "Guess Who", bingo: "Bingo", mxwar: "Motocross War", party: "Party Mode" };
   var INFO = {
     trouble: ["Pop · move · bump", "Pop the die and race your pegs home."],
     sorry: ["Slide · bump · sorry", "Draw cards, slide and bump home."],
@@ -372,6 +417,11 @@
     crazy8s: ["Match · shed · win", "Match the top card by suit or rank, play an 8 to name a new suit, and empty your hand first; Classic and Power versions, against computers or friends."],
     checkers: ["Jump · crown · win", "Jump over your opponent's pieces and crown a king; English, Russian and Brazilian draughts, against a computer or a friend."],
     yahtzee: ["Roll · hold · score", "Roll five dice up to three times, hold the ones you like and fill the boxes of your scorecard; two Versions, Yahtzee and the Scandinavian Yatzy, alone, with friends or against computers."],
+    golf: ["Swap · pair · lowest wins", "Swap each card you draw into your grid, make pairs that cancel out and finish with the lowest score; Six-card and Nine-card Golf, alone, with friends or against computers."],
+    battleship: ["Hide · aim · sink", "Hide your fleet on a secret grid, call shots at the enemy's and sink every ship first; Classic and Salvo, alone against a computer or with a friend."],
+    trash: ["Draw · place · Ace to Ten", "Turn your ten face-down cards up, Ace to Ten, each in its own slot, before anyone else; Jacks are wild. Classic Trash and Kings wild, alone, with friends or against computers."],
+    guesswho: ["Ask · flip · guess", "Ask yes or no questions about your opponent's secret face, flip down the faces that are ruled out and be the first to guess who it is; Classic and Championship, alone against a computer or with a friend."],
+    bingo: ["Daub · shout · win", "The caller draws a numbered ball every few seconds: mark the numbers on your card and shout Bingo first; American 75-ball and British 90-ball, you against one to seven computers, or watch them play."],
     party: ["Play together", "Host on the TV, everyone joins from a phone."]
   };
   var INFO_TV = { party: ["Play together", "Host the table on this TV, everyone joins with a room code."] };
@@ -382,7 +432,7 @@
   function info(g) { return (isTV() && INFO_TV[g]) || INFO[g]; }
   /* pre-rendered backdrops: 1920 on a 1080p TV, 960 everywhere else (phone, desktop, 960x540 TV WebView) */
   function heroSrc(g) {
-    if (g === "war" || g === "snakes" || g === "candy" || g === "egyptian" || g === "connect4" || g === "mancala" || g === "crazy8s" || g === "checkers" || g === "yahtzee" || g === "mxwar") return "ui/art/hero-" + g + ".svg";   /* the new games ship their poster as one SVG */
+    if (g === "war" || g === "snakes" || g === "candy" || g === "egyptian" || g === "connect4" || g === "mancala" || g === "crazy8s" || g === "checkers" || g === "yahtzee" || g === "golf" || g === "battleship" || g === "trash" || g === "guesswho" || g === "bingo" || g === "mxwar") return "ui/art/hero-" + g + ".svg";   /* the new games ship their poster as one SVG */
     return "ui/art/hero-" + g + "-" + (isTV() && innerWidth * (devicePixelRatio || 1) > 1280 ? 1920 : 960) + ".webp";
   }
   function setText(g) {
@@ -613,6 +663,21 @@
       /* Yahtzee's seal: a die with five pips (the same glyph yahtzee/game.js registers) */
       if (b.icon.add) b.icon.add("yahtzeedice", '<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="4.2"/><circle cx="8.6" cy="8.6" r=".95"/><circle cx="15.4" cy="8.6" r=".95"/><circle cx="12" cy="12" r=".95"/><circle cx="8.6" cy="15.4" r=".95"/><circle cx="15.4" cy="15.4" r=".95"/>');
       if (b.icon.seal && b.icon.seal.set) b.icon.seal.set("yahtzee", "yahtzeedice");
+      /* Golf's seal: a pennant over the cup and a 3 by 2 grid of cards (the same glyph golf/game.js registers) */
+      if (b.icon.add) b.icon.add("golfflag", '<path d="M10 2.4v9.4"/><path d="M10 2.4l7.2 2.7-7.2 2.7"/><ellipse cx="10" cy="12" rx="3.4" ry="1"/><rect x="3.5" y="14.4" width="17" height="7.4" rx="1.4"/><path d="M9.17 14.4v7.4M14.83 14.4v7.4M3.5 18.1h17"/>');
+      if (b.icon.seal && b.icon.seal.set) b.icon.seal.set("golf", "golfflag");
+      /* Battleship's seal: a hull with a bridge, a mast and a gun on two lines of water (the same glyph battleship/game.js registers) */
+      if (b.icon.add) b.icon.add("navyship", '<path d="M2.5 14.5h19l-2.8 4.2H5.3z"/><path d="M7.5 14.5v-3.7h5.2v3.7"/><path d="M10 10.8V7.2h1.8"/><path d="M16.2 14.5v-1.7h2.2"/><path d="M18.4 12.8l2.7-1.3"/><path d="M2.5 21.3c1.6-1.3 3.2-1.3 4.75 0s3.2 1.3 4.75 0 3.2-1.3 4.75 0 3.2 1.3 4.75 0"/>');
+      if (b.icon.seal && b.icon.seal.set) b.icon.seal.set("battleship", "navyship");
+      /* Trash's seal: a tipped bin with two cards poking out above a row of slots (the same glyph trash/game.js registers) */
+      if (b.icon.add) b.icon.add("cardbin", '<g transform="rotate(-12 10.5 14)"><path d="M6.2 9.4V4.6a.9.9 0 0 1 .9-.9h2.6a.9.9 0 0 1 .9.9v4.8"/><path d="M11.2 9.4V3.2a.9.9 0 0 1 .9-.9h2.6a.9.9 0 0 1 .9.9v6.2"/><path d="M4.5 9.4h12.2"/><path d="M5.7 9.4l1.2 8.4a1 1 0 0 0 1 .8h5.4a1 1 0 0 0 1-.8l1.2-8.4"/></g><path d="M2.4 20.2h3.4v2.6H2.4zM7.1 20.2h3.4v2.6H7.1zM11.8 20.2h3.4v2.6h-3.4zM16.5 20.2h3.4v2.6h-3.4z"/>');
+      if (b.icon.seal && b.icon.seal.set) b.icon.seal.set("trash", "cardbin");
+      /* Guess Who's seal: an oval face with a small magnifying glass (the same glyph guesswho/game.js registers) */
+      if (b.icon.add) b.icon.add("facelens", '<ellipse cx="10" cy="10.5" rx="6.2" ry="7.6"/><circle cx="7.8" cy="9" r=".8"/><circle cx="12.2" cy="9" r=".8"/><path d="M7.7 13.2c1.3 1.2 3.3 1.2 4.6 0"/><circle cx="16" cy="16" r="3.6"/><path d="M18.7 18.7l2.6 2.6"/>');
+      if (b.icon.seal && b.icon.seal.set) b.icon.seal.set("guesswho", "facelens");
+      /* Bingo's seal: a card with a 3x3 grid and a dot in the centre square (the same glyph bingo/game.js registers) */
+      if (b.icon.add) b.icon.add("bingocard", '<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="3.2"/><path d="M3.6 9.2h16.8M3.6 14.8h16.8M9.2 3.6v16.8M14.8 3.6v16.8"/><circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/>');
+      if (b.icon.seal && b.icon.seal.set) b.icon.seal.set("bingo", "bingocard");
       if (b.icon.add) b.icon.add("helmet", '<path d="M4 14a8 8 0 0 1 16-1.5V15h-6.5L12 18H6.5A2.5 2.5 0 0 1 4 15.5z"/><path d="M13.5 12.5H20"/><path d="M8 8.5l3 1"/>');
       if (b.icon.seal && b.icon.seal.set) b.icon.seal.set("mxwar", "helmet");
       $$("[data-hb-icon]").forEach(function (el) { el.innerHTML = b.icon(el.getAttribute("data-hb-icon")); });
@@ -689,8 +754,8 @@
     $("#hbPartyClose").addEventListener("click", function () { if (b && b.sheet) b.sheet.close($("#hbPartySheet")); });
 
     /* NEW on every game the player has not opened yet (localStorage "bg_hub_seen", guarded). The first time, everything on screen
-       counts as seen except the newest games, so War, Snakes and Ladders, Candy Land, Egyptian War, Connect 4, Mancala, Crazy 8s, Checkers and Yahtzee show NEW; a game's chip goes once it is opened (its tile or Continue). */
-    var SEEN = "bg_hub_seen", FIRST_NEW = ["war", "snakes", "candy", "egyptian", "connect4", "mancala", "crazy8s", "checkers", "yahtzee", "mxwar"];
+       counts as seen except the newest games, so War, Snakes and Ladders, Candy Land, Egyptian War, Connect 4, Mancala, Crazy 8s, Checkers, Yahtzee, Golf, Battleship, Trash, Guess Who and Bingo show NEW; a game's chip goes once it is opened (its tile or Continue). */
+    var SEEN = "bg_hub_seen", FIRST_NEW = ["war", "snakes", "candy", "egyptian", "connect4", "mancala", "crazy8s", "checkers", "yahtzee", "golf", "battleship", "trash", "guesswho", "bingo", "mxwar"];
     function seenList() { try { var a = JSON.parse(localStorage.getItem(SEEN)); return Array.isArray(a) ? a : null; } catch (e) { return null; } }
     function saveSeen(a) { try { localStorage.setItem(SEEN, JSON.stringify(a)); } catch (e) { } }
     function markNew() {

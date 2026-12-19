@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en" data-game="battleship">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Battleship</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-battleship-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-battleship-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Battleship on the shared Midnight Luxe system (ui/theme.css). Page layout only (bs- prefix); every control is a bg- class. The accent is a sea green (#4d8d74), chosen by the Party
+     agent; ui/theme.css has no [data-game="battleship"] block yet, so the page brings it. The same block is in BG_audit/games/battleship/page/accent-block.txt, with the contrast numbers. */
+  [data-game="battleship"]{--accent:#4d8d74; --accent-bright:#8ec1ab; --accent-deep:#0d281e; --accent-ink:#041710; --accent-text:#70ad94; --accent-paper:#185540;
+    --accent-glow:rgba(77, 141, 116, .3); --bs-sea:#0b3a30; --bs-sea-hi:#14594a; --bs-line:rgba(142, 193, 171, .34); --bs-hit:#e6402b; --bs-ring:#f4fbf8}
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:9rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+  body.bs-in-setup .bs-game{display:none !important}
+  body:not(.bs-in-setup) .bs-setup{display:none !important}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .bs-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .bs-col{display:contents}
+  .bs-hero{order:1} .bs-sec--version{order:2} .bs-sec--players{order:3} .bs-sec--names{order:4} .bs-sec--speed{order:5}
+  .bs-sec--rules{order:6} .bs-sec--how{order:7} .bs-sec--save{order:8} .bs-back{order:9} .bs-dock{order:10}
+  .bs-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:51%; border-radius:0; background:transparent}
+  .bs-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-battleship.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .bs-hero .bg-hero__shade{display:none}
+  .bs-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .bs-hero .bg-hero__pitch{max-width:30rem}
+  .bs-sec{min-width:0}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  .bs-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .bs-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .bs-card{display:grid; gap:.75rem}
+  .bs-field{display:grid; gap:.15rem}
+  .bs-field .bg-row__desc{margin-top:0}
+  .bs-seatlist{display:grid; gap:.5rem; margin:0; padding:0; list-style:none}
+  .bs-srow{display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.4rem .625rem; padding:.5rem .625rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .bs-srow .bg-token{width:2rem; height:2rem; font-size:var(--fs-micro)}
+  .bs-slab{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .bs-slab small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .bs-srow .bg-seg{grid-column:1 / -1}
+  .bs-srow .bg-seg button{min-height:var(--tap)}
+  .bs-skill{grid-column:1 / -1; display:flex; align-items:center; gap:.625rem; min-width:0}
+  .bs-skill > span{flex:none; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
+  .bs-skill .bg-select{flex:1 1 auto; min-width:0; min-height:var(--tap)}
+  .bs-skill[hidden]{display:none}
+  .bs-seats{display:flex; flex-wrap:wrap; align-items:center; gap:.625rem .875rem; padding:.625rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .bs-seats__tokens{display:flex; flex:none; flex-wrap:wrap; max-width:100%; row-gap:.25rem; padding-left:.4rem}
+  .bs-seats__tokens .bg-token{width:2rem; height:2rem; margin-left:-.4rem; font-size:var(--fs-micro)}
+  .bs-seats__txt{display:grid; gap:.1rem; flex:1 1 10rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .bs-seats__txt b{font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .bs-disclose .bs-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .bs-disclose[aria-expanded="true"] .bs-chev{transform:rotate(90deg)}
+  .bs-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .bs-rules{margin-top:.75rem}
+  .bs-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .bs-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .bs-rules .bg-select{flex:0 1 auto; max-width:100%}
+  .bs-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  .bs-how{margin:0; padding:.75rem .875rem .75rem 1.75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .bs-how li{margin:.15rem 0}
+  .bs-how b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .bs-back{margin-top:var(--sp-6)}
+  .bs-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .bs-dock #startBtn{flex:1 1 0; min-width:0}
+  .bs-dock.has-resume #startBtn{padding-inline:.75rem}
+  .bs-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .bs-resume .bg-btn__sub{white-space:normal; text-align:center; line-height:1.25}
+  .bs-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem}
+  .bs-resume.bg-btn--secondary .bg-btn__sub, .bs-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .bs-nw{white-space:nowrap}
+
+  /* ---------- in game ---------- */
+  .bs-game{width:min(100%,64rem); margin:0 auto; padding:.375rem .75rem calc(env(safe-area-inset-bottom,0px) + .5rem)}
+  .bs-play{display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"bar" "board" "ctl" "dock" "side"; row-gap:.5rem; align-content:start; --cs:30px; --cs2:16px}
+  .bs-bar{grid-area:bar; display:grid; gap:.35rem; min-width:0}
+  .bs-turn{display:flex; align-items:center; gap:.6rem; margin:0; min-height:2rem; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); min-width:0}
+  .bs-turn span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .bs-sw{display:inline-block; flex:none; width:1.25rem; height:1.25rem; border-radius:50%; background:var(--sw,#888); box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),0 0 0 2px rgba(255,255,255,.22)}
+  .bs-ans{display:grid; gap:.1rem; align-content:center; min-height:3.4rem; padding:.35rem .75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:inset 0 0 0 2px var(--bs-line); min-width:0}
+  .bs-ans b{font:var(--fw-ui-strong) var(--fs-lg)/1.2 var(--font-ui); color:var(--text-1); overflow-wrap:anywhere}
+  .bs-ans span{font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2); overflow-wrap:anywhere}
+  .bs-ans span:empty{display:none}
+  .bs-ans.is-hit{box-shadow:inset 0 0 0 3px var(--bs-hit); background:#2a0f0c}
+  .bs-ans.is-hit b{color:#ffcfc4}
+  .bs-ans.is-sunk{box-shadow:inset 0 0 0 3px #ffd06a; background:#2b1d06}
+  .bs-ans.is-sunk b{color:#ffe08f}
+  .bs-ans.is-miss b{color:var(--bs-ring)}
+  .bs-ans.is-win{box-shadow:inset 0 0 0 3px #ffd06a}
+  .bs-board{grid-area:board; display:grid; gap:.35rem; justify-items:center; min-width:0}
+  .bs-cap{margin:0; font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1); text-align:center; max-width:100%}
+  .bs-cap small{display:block; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:var(--text-2)}
+  .bs-side{grid-area:side; display:grid; grid-template-columns:auto minmax(0,1fr); gap:.5rem .75rem; min-width:0; align-content:start; align-items:start}
+  .bs-side.is-solo{grid-template-columns:minmax(0,1fr)}
+  .bs-side > .bs-log, .bs-side > .bs-hints{grid-column:1 / -1}
+  .bs-own{display:grid; gap:.3rem; justify-items:center; min-width:0}
+  .bs-own .bs-cap small{display:inline; margin-left:.35rem}
+  .bs-fleets{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; margin:0; padding:0; min-width:0}
+  .bs-side.is-solo .bs-fleets{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bs-fg{display:grid; gap:.2rem; align-content:start; padding:.4rem .5rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); min-width:0}
+  .bs-fg h3{margin:0; font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.05em; text-transform:uppercase; color:var(--accent-text)}
+  .bs-fg p{margin:0; font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2)}
+  .bs-fg ul{display:flex; flex-wrap:wrap; gap:.25rem; margin:0; padding:0; list-style:none}
+  .bs-fg li{display:inline-flex; align-items:center; gap:.35rem; min-width:0; padding:.1rem .45rem; border-radius:999px; background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1)}
+  .bs-fg li b{min-width:0; font-weight:inherit; white-space:nowrap}
+  .bs-len{display:flex; gap:2px; flex:none}
+  .bs-len i{display:block; width:.5rem; height:.5rem; border-radius:2px; background:#8fa3ad; box-shadow:inset 0 0 0 1px #1a272e}
+  .bs-len i.is-hit{background:var(--bs-hit)}
+  .bs-fg li.is-sunk b{text-decoration:line-through; text-decoration-thickness:2px; color:#ffb4a4}
+  .bs-fg li.is-sunk .bs-len i{background:var(--bs-hit)}
+  .bs-coin{display:inline-grid; place-items:center; min-width:4rem; min-height:4rem; padding:.5rem; border-radius:50%; background:var(--accent-paper); box-shadow:inset 0 0 0 3px var(--accent-bright); font:700 var(--fs-sm)/1 var(--font-ui); color:#fff}
+  .bs-c.is-new i::before{animation:bs-pop .6s var(--ease-out,ease-out)}
+  @keyframes bs-pop{0%{transform:scale(2.4); opacity:0} 55%{transform:scale(.85); opacity:1} 100%{transform:scale(1)}}
+  .bs-log{display:none; margin:0; padding:.4rem .6rem; list-style:none; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-xs)/1.35 var(--font-ui); color:var(--text-2)}
+  .bs-log li:last-child{color:var(--text-1)}
+  .bs-hints{display:none}
+  /* the placement controls */
+  .bs-ctl{grid-area:ctl; display:grid; gap:.45rem; min-width:0}
+  .bs-msg{margin:0; min-height:2.75rem; padding:.35rem .7rem; display:grid; align-items:center; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1)}
+  .bs-msg.is-ok{box-shadow:inset 0 0 0 2px #8ee0b6; color:#d5f7e6}
+  .bs-msg.is-bad{box-shadow:inset 0 0 0 2px #ffb15c; color:#ffe2c2}
+  .bs-tray{display:grid; grid-template-columns:repeat(var(--tc,3),minmax(0,1fr)); gap:.35rem}
+  .bs-ship{display:flex; align-items:center; justify-content:space-between; gap:.4rem; min-height:var(--tap); padding:.3rem .6rem; border:0; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    color:var(--text-1); font:var(--fw-ui-strong) var(--fs-xs)/1.15 var(--font-ui); cursor:pointer; text-align:left; min-width:0}
+  .bs-ship b{min-width:0; font-weight:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .bs-ship .bs-len i{width:.65rem; height:.65rem}
+  .bs-ship.is-sel{box-shadow:inset 0 0 0 3px #fff3c4; background:var(--ink-2)}
+  .bs-ship.is-placed{opacity:.78}
+  .bs-ship.is-placed .bs-len i{background:#8ee0b6}
+  .bs-ship:focus-visible, .bs-ship.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  .bs-row4{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.35rem}
+  .bs-sb{display:flex; align-items:center; justify-content:center; min-height:var(--tap); padding:.3rem .4rem; border:0; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
+    color:var(--text-1); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); cursor:pointer; text-align:center; min-width:0}
+  .bs-sb[disabled]{opacity:.42; cursor:default}
+  .bs-sb:focus-visible, .bs-sb.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  /* the dock: the aim readout, the nudge arrows and the big button (sticky at the bottom of a tall screen, so Fire is always on it) */
+  .bs-dock2{grid-area:dock; position:sticky; bottom:0; z-index:5; display:grid; gap:.4rem; margin:0 -.75rem; padding:.5rem .75rem calc(env(safe-area-inset-bottom,0px) + .5rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 22%)}
+  .bs-aim{display:grid; gap:.35rem}
+  .bs-aim1{display:flex; align-items:center; gap:.35rem}
+  .bs-read{flex:1 1 auto; min-width:0; margin:0; min-height:var(--tap); display:grid; align-items:center; padding:.2rem .6rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); color:var(--text-1)}
+  .bs-pad{display:flex; gap:.3rem; flex:none}
+  .bs-pb{display:grid; place-items:center; width:var(--tap); height:var(--tap); padding:0; border:0; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1); cursor:pointer}
+  .bs-pb svg{width:1.25rem; height:1.25rem; fill:currentColor}
+  .bs-pb:focus-visible, .bs-pb.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  .bs-pb[disabled]{opacity:.42}
+  .bs-aim2{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem}
+  .bs-fmsg{margin:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:#ffe2c2; min-height:0}
+  .bs-fmsg:empty{display:none}
+  .bs-btns{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem}
+  .bs-btns.has2{grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)}
+  .bs-go{width:100%; min-height:3.5rem; flex-direction:column; gap:.1rem; font-size:var(--fs-xl) !important}
+  .bs-go small{display:block; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); opacity:.92; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .bs-go[disabled]{opacity:.45}
+  .bs-go2{min-height:3.5rem}
+  /* the pass-the-device screen: no chart, no ship, nothing of either fleet */
+  .bs-pass{display:grid; place-items:center; min-height:calc(100svh - var(--bs-bar,3.5rem) - 1.5rem); padding:1rem 0}
+  .bs-passcard{display:grid; gap:.9rem; justify-items:center; width:min(100%,30rem); padding:1.75rem 1.25rem; text-align:center; border-radius:var(--r-xl); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-2)}
+  .bs-passcard .bg-token{width:4rem; height:4rem; font-size:var(--fs-xl)}
+  .bs-passcard h2{margin:0; font:400 var(--fs-3xl)/1.1 var(--font-display); color:var(--text-1); overflow-wrap:anywhere}
+  .bs-passcard p{margin:0; font:var(--fw-body) var(--fs-md)/1.45 var(--font-ui); color:var(--text-2)}
+  .bs-passcard .bg-btn{width:100%; min-height:3.5rem}
+
+  /* ---------- the chart ---------- */
+  .bs-chart{--o:.7; position:relative; display:grid; flex:none; grid-template-columns:calc(var(--cs) * var(--o)) repeat(var(--n), var(--cs)); grid-template-rows:calc(var(--cs) * var(--o)) repeat(var(--n), var(--cs));
+    user-select:none; -webkit-user-select:none; touch-action:manipulation}
+  .bs-chart--mini{--o:0; --cs:var(--cs2); grid-template-columns:repeat(var(--n), var(--cs)); grid-template-rows:repeat(var(--n), var(--cs))}
+  .bs-chart::before{content:''; position:absolute; left:calc(var(--cs) * var(--o)); top:calc(var(--cs) * var(--o)); right:0; bottom:0; border-radius:6px; pointer-events:none;
+    background:linear-gradient(135deg,var(--bs-sea-hi),var(--bs-sea) 55%,#062119); box-shadow:inset 0 0 0 3px var(--seat,var(--accent-bright)),0 10px 26px rgba(0,0,0,.5)}
+  .bs-chart.is-target::before{box-shadow:inset 0 0 0 3px var(--seat,var(--accent-bright)),0 0 0 3px #fff3c4,0 0 1.6rem rgba(255,236,160,.45)}
+  .bs-lab{display:grid; place-items:center; position:relative; font:700 max(var(--fs-micro),calc(var(--cs) * .38))/1 var(--font-ui); color:var(--accent-bright)}
+  .bs-c{position:relative; display:block; box-sizing:border-box; min-width:0; min-height:0; padding:0; margin:0; border:1px solid var(--bs-line); border-radius:0; background:transparent; color:inherit; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation}
+  div.bs-c{cursor:default}
+  .bs-c:focus{outline:none}
+  .bs-c i{position:relative; display:block; width:100%; height:100%; z-index:4; pointer-events:none}
+  .bs-c i::before, .bs-c i::after{content:''; position:absolute; pointer-events:none}
+  .bs-c[data-v="1"] i::before{inset:27%; border-radius:50%; border:max(2px,calc(var(--cs) * .075)) solid var(--bs-ring)}
+  .bs-c[data-v="2"] i::before, .bs-c[data-v="3"] i::before{inset:15%; border-radius:50%; background:radial-gradient(circle at 40% 35%,#ffcab8,var(--bs-hit) 52%,#9c1a0e); box-shadow:0 0 calc(var(--cs) * .22) rgba(255,110,70,.7)}
+  .bs-c[data-v="2"] i::after, .bs-c[data-v="3"] i::after{inset:31%; background:linear-gradient(45deg,transparent 41%,#fff 41% 59%,transparent 59%),linear-gradient(-45deg,transparent 41%,#fff 41% 59%,transparent 59%)}
+  .bs-c[data-v="3"]{background:rgba(120,20,10,.45)}
+  .bs-c[data-v="3"] i::before{background:radial-gradient(circle at 40% 35%,#d98a74,#8c1d12 55%,#4a0c06); box-shadow:inset 0 0 0 max(2px,calc(var(--cs) * .05)) #ffd06a}
+  .bs-c.is-pick{box-shadow:inset 0 0 0 max(3px,calc(var(--cs) * .08)) #fff3c4,0 0 .6rem rgba(255,236,160,.9); z-index:3}
+  .bs-c.is-cur::after{content:''; position:absolute; inset:2px; border:2px dashed #fff3c4; border-radius:3px; pointer-events:none; z-index:5}
+  .bs-c.is-last{box-shadow:inset 0 0 0 max(2px,calc(var(--cs) * .05)) #ffd06a}
+  .bs-c.is-ok{background:rgba(142,224,182,.55)}
+  .bs-c.is-bad{background:rgba(255,177,92,.6)}
+  .bs-c.is-bad i::before{inset:30%; background:linear-gradient(45deg,transparent 40%,#3a1604 40% 60%,transparent 60%),linear-gradient(-45deg,transparent 40%,#3a1604 40% 60%,transparent 60%)}
+  .bs-c:focus-visible, .bs-c.is-focus{box-shadow:var(--focus-ring); z-index:6}
+  .bs-hull{position:absolute; z-index:2; pointer-events:none; box-sizing:border-box; background:linear-gradient(180deg,#e3eaee,#a3b2ba 55%,#6e7f89); box-shadow:inset 0 0 0 2px #1a272e}
+  .bs-hull.is-h{left:calc(var(--cs) * (var(--o) + var(--c)) + var(--cs) * .07); top:calc(var(--cs) * (var(--o) + var(--r)) + var(--cs) * .14); width:calc(var(--cs) * var(--len) - var(--cs) * .14); height:calc(var(--cs) * .72);
+    border-radius:calc(var(--cs) * .2) calc(var(--cs) * .45) calc(var(--cs) * .45) calc(var(--cs) * .2)}
+  .bs-hull.is-v{left:calc(var(--cs) * (var(--o) + var(--c)) + var(--cs) * .14); top:calc(var(--cs) * (var(--o) + var(--r)) + var(--cs) * .07); height:calc(var(--cs) * var(--len) - var(--cs) * .14); width:calc(var(--cs) * .72);
+    border-radius:calc(var(--cs) * .2) calc(var(--cs) * .2) calc(var(--cs) * .45) calc(var(--cs) * .45)}
+  .bs-hull.is-sunk{background:linear-gradient(180deg,#9b8f8c,#5d514e); opacity:.92}
+  .bs-tag{position:absolute; z-index:5; pointer-events:none; left:calc(var(--cs) * var(--tx)); top:calc(var(--cs) * var(--ty)); transform:translate(-50%,-50%); padding:1px .5rem; border-radius:999px; background:rgba(4,23,16,.92); box-shadow:0 0 0 2px #ffd06a;
+    font:700 max(var(--fs-micro),calc(var(--cs) * .36))/1.25 var(--font-ui); color:#ffe9a8; white-space:nowrap; max-width:calc(var(--cs) * var(--n))}
+
+  /* ---------- Victory ---------- */
+  .bs-final{display:grid; gap:.3rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,26rem); text-align:left}
+  .bs-final li{display:grid; grid-template-columns:1.3rem 1.6rem minmax(0,1fr) auto; grid-template-areas:"k tk n t" ". h h h"; align-items:center; column-gap:.5rem; row-gap:.1rem; padding:.35rem .6rem; border-radius:var(--r-md);
+    background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .bs-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .bs-final .bs-fk{grid-area:k; font-weight:800; color:var(--gold-100); text-align:center}
+  .bs-final .bg-token{grid-area:tk; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .bs-final .bs-fn{grid-area:n; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .bs-final .bs-fc{grid-area:t; font-variant-numeric:tabular-nums; color:var(--accent-bright)}
+  .bs-final .bs-fh{grid-area:h; font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2); font-variant-numeric:tabular-nums}
+  .bs-final .bs-fh:empty{display:none}
+  #winBox .bg-win__card{display:flex; flex-direction:column; max-height:calc(100vh - 2*var(--gutter))}
+  #winBox .bg-win__card > *{flex:none}
+  #winBox .bg-win__card > .bs-final{flex:1 1 auto; min-height:4.5rem; overflow:auto; scrollbar-width:thin}
+  #winBox.bs-t1 .bg-win__stats{display:none}
+  #winBox.bs-t2 .bs-facts{display:none}
+  #winBox.bs-t3 .bg-win__medal{width:4.5rem; height:3.8rem; margin-bottom:.2rem}
+  #winBox.bs-t3 .bg-win__title{font-size:var(--fs-3xl)}
+  #winBox.bs-t3 .bg-win__sub{margin:.2rem 0 .5rem; font-size:var(--fs-md)}
+  #winBox.bs-t3 .bg-win__actions{margin-top:.8rem}
+  #winBox.bs-t4 .bg-win__medal{display:none}
+  #winBox.bs-t5 .bs-final .bs-fh{display:none}
+  #winBox.bs-t6 .bs-final li{padding:.2rem .5rem}
+  #winBox.bs-t6 .bg-win__sub{display:none}
+  .bs-facts{margin:0 auto .5rem; padding:0; list-style:none; width:min(100%,26rem); font:var(--fw-body) var(--fs-xs)/1.4 var(--font-ui); color:var(--text-2); text-align:center}
+  .bs-winlinks{display:grid; gap:.5rem; margin-top:.75rem}
+  /* fallbacks when ui/ui.js is missing */
+  .bs-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .bs-toast.show{opacity:1}
+  .bs-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .bs-svtoast.show{opacity:1}
+  html.bs-luxe .bs-toast, html.bs-luxe .bs-svtoast{display:none}
+  html:not(.bs-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+  html[data-effects="reduced"] .bs-play *, html[data-motion="reduce"] .bs-play *{animation:none !important}
+  @media (prefers-reduced-motion: reduce){ .bs-disclose .bs-chev{transition:none} }
+
+  /* ---------- a screen that is wider than tall (a desktop window, a phone on its side, the TV): the chart on the left, everything else beside it ---------- */
+  @media (orientation: landscape){
+    .bs-play{grid-template-columns:auto minmax(0,1fr); grid-template-areas:"board bar" "board ctl" "board dock" "board side"; grid-template-rows:auto auto auto 1fr; column-gap:1rem}
+    .bs-dock2{position:static; margin:0; padding:0; background:none}
+    .bs-play[data-two] {grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"bar bar" "board side" "ctl ctl" "dock dock"; grid-template-rows:auto auto auto auto}
+    .bs-play[data-two] .bs-dock2{justify-self:center; width:min(100%,32rem)}
+    .bs-ans{min-height:3rem}
+    .bs-board{align-self:start; align-content:start}
+  }
+  @media (orientation: landscape) and (min-width: 64em) and (min-height: 31.3em){
+    html:not([data-tv]) .bs-game{width:min(100%,86rem); padding:.75rem var(--gutter) 1rem}
+    html:not([data-tv]) .bs-log{display:grid}
+  }
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
+  html[data-tv] .bs-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .bs-col{display:block; min-width:0}
+  html[data-tv] .bs-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .bs-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0; bottom:auto; height:auto; aspect-ratio:16/9; background-size:100% auto; background-position:50% 0; -webkit-mask-image:none; mask-image:none}
+  html[data-tv] .bs-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .bs-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .bs-col--b{display:flex; flex-direction:column}
+  html[data-tv] .bs-sec--players{order:1} html[data-tv] .bs-sec--names{order:2} html[data-tv] .bs-sec--how{order:3} html[data-tv] .bs-dock{order:4} html[data-tv] .bs-sec--save{order:5} html[data-tv] .bs-back{order:6}
+  html[data-tv] .bs-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg{gap:1.5rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] .bs-game{width:auto; padding:.75rem var(--gutter) 1rem}
+  html[data-tv] .bs-play{column-gap:2.5rem; row-gap:.9rem}
+  html[data-tv] #bsMark{display:none}
+  html[data-tv] .bs-aim2{grid-template-columns:minmax(0,1fr)}
+  html[data-tv] .bs-play.is-tight .bs-log{display:none !important}
+  html[data-tv] .bs-aim1, html[data-tv] .bs-tray, html[data-tv] .bs-row4, html[data-tv] .bs-aim2, html[data-tv] .bs-btns{gap:1.5rem}
+  html[data-tv] .bs-pad{display:none}
+  html[data-tv] .bs-hints{display:flex; justify-content:flex-start; margin:0}
+  html[data-tv] .bs-log{display:grid}
+  .bs-log:empty{display:none !important}
+  html[data-tv] body:not(.bs-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+  html[data-tv] .bs-ans b{font-size:var(--fs-2xl)}
+  html[data-tv] .bs-fg li b, html[data-tv] .bs-len i{font-size:inherit}
+  html[data-tv] .bs-len i{width:.8rem; height:.8rem}
+  html[data-tv] .bs-final{width:min(100%,30rem)}
+  html[data-tv] .bs-facts{width:min(100%,30rem)}
+  html[data-tv] .bs-pass{min-height:calc(100vh - 8rem)}
+
+  /* ---------- phone upright: the chart runs nearer the edges ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .bs-game{width:100%; padding-inline:.5rem}
+    html:not([data-tv]) .bs-dock2{margin-inline:-.5rem; padding-inline:.5rem}
+    html:not([data-tv]) .bs-ship{flex-direction:column; align-items:flex-start; justify-content:center; gap:.2rem}
+  }
+  @media (orientation: portrait) and (max-height: 45em){
+    html:not([data-tv]) .bs-play{row-gap:.35rem}
+    html:not([data-tv]) .bs-ans{min-height:2.75rem; padding-block:.2rem}
+    html:not([data-tv]) .bs-turn{font-size:var(--fs-lg); min-height:1.6rem}
+    html:not([data-tv]) .bs-ctl{gap:.3rem}
+  }
+  @media (min-width: 34em){
+    .bs-final li{grid-template-columns:1.3rem 1.6rem minmax(0,1fr) auto auto; grid-template-areas:"k tk n h t"}
+  }
+  /* ---------- phone sideways ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-pad:.4rem}
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .bs-game{width:auto; padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .bs-play{row-gap:.3rem; column-gap:.6rem}
+    html:not([data-tv]) .bs-ans{min-height:2.75rem; padding-block:.15rem}
+    html:not([data-tv]) .bs-turn{font-size:var(--fs-md); min-height:1.5rem}
+    html:not([data-tv]) .bs-bar{gap:.2rem}
+    html:not([data-tv]) .bs-ctl{gap:.3rem}
+    html:not([data-tv]) .bs-tray{grid-template-columns:repeat(var(--tc,3),minmax(0,1fr))}
+    html:not([data-tv]) .bs-go, html:not([data-tv]) .bs-go2{min-height:3rem}
+    html:not([data-tv]) .bs-side{gap:.3rem}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,46rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 8; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .bs-final{margin:.1rem auto .4rem; gap:.2rem; max-height:calc(100vh - 14rem); overflow:auto; scrollbar-width:thin}
+    html:not([data-tv]) .bs-final li{padding:.2rem .5rem}
+    html:not([data-tv]) .bs-facts{display:none}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .bs-hero{padding-top:5.5rem}
+    html:not([data-tv]) .bs-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+    html:not([data-tv]) .bs-pass{min-height:calc(100vh - var(--ls-bar) - 1rem)}
+    html:not([data-tv]) .bs-passcard{gap:.5rem; padding:1rem}
+    html:not([data-tv]) .bs-passcard .bg-token{display:none}
+  }
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene bs-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Battleship</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="bs-setup" id="setup" aria-label="New game">
+    <div class="bs-col bs-col--a">
+      <section class="bg-hero bs-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Hide, aim, sink</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Battleship</h1>
+          <p class="bg-hero__pitch" data-stage-text>Hide your fleet on a secret grid, then call shots at your opponent's waters. A miss, a hit, a sinking: the first to sink every enemy ship wins.</p>
+        </div>
+      </section>
+      <section class="bs-sec bs-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="bs-vdesc" id="versionDesc" aria-live="polite"></p>
+      </section>
+      <section class="bs-sec bs-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="bs-legend" id="speedNote" data-stage-text>How quickly the computer aims and the answers are told.</p>
+        <p class="bs-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="bs-sec bs-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row bs-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">House rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="bs-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows bs-rules" id="houseRules" hidden></div>
+        <p class="bs-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> an option on a published rule sheet · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="bs-col bs-col--b">
+      <section class="bs-sec bs-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card bs-card">
+          <div class="bs-field"><span class="bg-row__title">Two seats</span><span class="bg-row__desc" id="seatDesc">Each seat is a person or a computer. Two people share this device and pass it between turns, so neither sees the other's fleet. Two computers: you watch.</span></div>
+          <ol class="bs-seatlist" id="seatList" aria-label="Who sits where"></ol>
+          <div class="bs-seats" id="seatPreview"><span class="bs-seats__tokens" id="seatTokens"></span><span class="bs-seats__txt"><b id="seatHead"></b><span id="seatNote"></span></span></div>
+        </div>
+      </section>
+      <section class="bs-sec bs-sec--names" id="namesSec" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card bs-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Two people sharing this device get their own names; the computer gets its own.</p></div>
+      </section>
+      <section class="bs-sec bs-sec--how" aria-labelledby="howHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="howHead" data-stage-text>How it plays</h2></div>
+        <ul class="bs-how" id="howList"></ul>
+      </section>
+      <section class="bs-sec bs-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block bs-back" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="bs-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary bs-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Classic Battleship</span><span class="bg-btn__sub" id="startSub">1 person + 1 computer</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="bs-game" id="game" aria-label="Battleship">
+    <section class="bs-pass" id="bsPass" aria-labelledby="bsPassT" hidden>
+      <div class="bs-passcard">
+        <span class="bg-token" id="bsPassTok" aria-hidden="true">?</span>
+        <p class="bg-eyebrow" id="bsPassE">Pass the device</p>
+        <h2 id="bsPassT">Pass the device</h2>
+        <p id="bsPassS">Tap when ready.</p>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" id="bsPassGo" type="button">Tap when ready</button>
+      </div>
+    </section>
+    <div class="bs-play" id="bsPlay" hidden>
+      <div class="bs-bar">
+        <p class="bs-turn" id="bsTurn" role="status"><span class="bs-sw" id="bsSw" aria-hidden="true"></span><span id="bsTurnT"></span></p>
+        <div class="bs-ans" id="bsAns" role="status" aria-live="polite"><b id="bsAnsT"></b><span id="bsAnsS"></span></div>
+      </div>
+      <section class="bs-board" id="bsBoard" aria-label="The chart you use now">
+        <h2 class="bs-cap" id="bsBoardT"></h2>
+        <div id="bsBoardBox"></div>
+      </section>
+      <div class="bs-ctl" id="bsCtl" hidden>
+        <p class="bs-msg" id="bsMsg" role="status"></p>
+        <div class="bs-tray" id="bsTray" role="group" aria-label="Your ships"></div>
+        <div class="bs-row4"><button type="button" class="bs-sb" id="bsRot">Rotate</button><button type="button" class="bs-sb" id="bsUndo">Undo</button><button type="button" class="bs-sb" id="bsClear">Clear</button><button type="button" class="bs-sb" id="bsRnd">Randomize</button></div>
+      </div>
+      <div class="bs-dock2" id="bsDock" data-toast-avoid>
+        <div class="bs-aim" id="bsAim" hidden>
+          <div class="bs-aim1"><p class="bs-read" id="bsRead" role="status"></p>
+            <div class="bs-pad" id="bsPad">
+              <button type="button" class="bs-pb" id="bsL" aria-label="One square left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5L7 12l8.5 7.5z"/></svg></button>
+              <button type="button" class="bs-pb" id="bsU" aria-label="One square up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 15.5L12 7l7.5 8.5z"/></svg></button>
+              <button type="button" class="bs-pb" id="bsD" aria-label="One square down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5L12 17l7.5-8.5z"/></svg></button>
+              <button type="button" class="bs-pb" id="bsR" aria-label="One square right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L17 12l-8.5 7.5z"/></svg></button>
+            </div></div>
+          <div class="bs-aim2" id="bsAim2" hidden><button type="button" class="bs-sb" id="bsMark">Mark this square</button><button type="button" class="bs-sb" id="bsClr">Clear my picks</button></div>
+          <p class="bs-fmsg" id="bsFMsg" role="status"></p>
+        </div>
+        <div class="bs-btns" id="bsBtns">
+          <button type="button" class="bg-btn bg-btn--secondary bs-go2" id="bsGo2" hidden>Menu</button>
+          <button type="button" class="bg-btn bg-btn--primary bg-btn--lg bs-go" id="bsGo" disabled>Fire<small>Wait for your turn</small></button>
+        </div>
+      </div>
+      <aside class="bs-side" id="bsSide">
+        <section class="bs-own" id="bsOwnSec" hidden>
+          <h3 class="bs-cap" id="bsOwnT"></h3>
+          <div id="bsOwnBox"></div>
+        </section>
+        <div class="bs-fleets" id="bsFleets"></div>
+        <ol class="bs-log" id="bsLog" aria-label="What happened"></ol>
+        <div class="bg-hintbar bs-hints" data-stage-text><span><span class="bg-key">Arrows</span> <span>Move</span></span><span><span class="bg-key">OK</span> <span id="hintOk">Select</span></span><span><span class="bg-key">Back</span> <span id="hintBack">Menu</span></span></div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="bs-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="bs-facts" id="winFacts"></ul>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winLook">See the fleets</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <div class="bs-winlinks"><button class="bg-btn bg-btn--ghost bg-btn--block" type="button" id="winMenu">Menu</button><a class="bg-btn bg-btn--ghost bg-btn--block" href="../index.html" id="winHome">All games</a></div>
+    </div>
+  </div>
+
+  <div class="bs-toast" id="toast" aria-hidden="true"></div>
+  <div class="bs-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="engine.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

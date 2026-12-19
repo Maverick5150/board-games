@@ -1,0 +1,16 @@
+{
+  "name": "Bingo",
+  "short_name": "Bingo",
+  "description": "Bingo, American 75-ball and British 90-ball: mark your numbers, shout BINGO! first. One to seven computers, or watch them play.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080a15",
+  "theme_color": "#080a15",
+  "icons": [
+    { "src": "../ui/art/icon-bingo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../ui/art/icon-bingo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../ui/art/icon-bingo-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

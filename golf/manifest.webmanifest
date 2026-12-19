@@ -1,0 +1,16 @@
+{
+  "name": "Golf",
+  "short_name": "Golf",
+  "description": "Golf, the card game: swap each card you draw into your grid, make pairs that cancel, and finish with the lowest score. Six-card or nine-card, two to eight players, alone, with friends or against computers.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080a15",
+  "theme_color": "#080a15",
+  "icons": [
+    { "src": "../ui/art/icon-golf-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../ui/art/icon-golf-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../ui/art/icon-golf-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

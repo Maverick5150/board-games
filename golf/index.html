@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en" data-game="golf">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Golf</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../ui/art/icon-golf-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-golf-maskable-512.png">
+<script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
+(function (h) {
+  if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
+  try { if (localStorage.getItem("bgui.effects") === "reduced") h.setAttribute("data-effects", "reduced"); } catch (e) { }
+})(document.documentElement);</script>
+<link rel="stylesheet" href="../ui/theme.css">
+<link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../ui/icons.js" defer></script>
+<script src="../ui/ui.js" defer></script>
+<style>
+  /* Golf on the shared Midnight Luxe system (ui/theme.css). Page layout only (gf- prefix); every control is a bg- class; the cards are crazy8s/cards.js + golf/cards.js.
+     The accent is an orchid (#a06a9a) against the green felt; ui/theme.css has no [data-game="golf"] block yet, so the page brings it (BGUI.stage.register).
+     The same block is in BG_audit/games/golf/page/accent-block.txt, with the contrast numbers. */
+  [data-game="golf"]{--accent:#a06a9a; --accent-bright:#d3a1cc; --accent-deep:#301e2e; --accent-ink:#150b13; --accent-text:#c189ba; --accent-paper:#61395d;
+    --accent-glow:rgba(160, 106, 154, .3); --felt:#0f5132; --felt-deep:#06261a; --felt-lite:#1f7a4d; --gf-gold:#f0d48a}
+  *, *::before, *::after{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-padding-bottom:6.5rem}
+  html[data-tv]{scroll-padding-bottom:0}
+  body.bg-app{overflow-x:hidden; touch-action:manipulation}
+  .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
+  body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
+
+  /* ---------- setup page (also the in-game Menu) ---------- */
+  .gf-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
+  .gf-col{display:contents}
+  .gf-hero{order:1} .gf-sec--version{order:2} .gf-sec--players{order:3} .gf-sec--names{order:4} .gf-sec--match{order:5} .gf-sec--speed{order:6}
+  .gf-sec--rules{order:7} .gf-sec--how{order:8} .gf-sec--save{order:9} .gf-back{order:10} .gf-dock{order:11}
+  .gf-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:51%; border-radius:0; background:transparent}
+  .gf-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
+    background-image:url("../ui/art/hero-golf.svg"); background-size:100% auto; background-position:100% 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%); mask-image:linear-gradient(180deg,#000 58%,rgba(0,0,0,0) 100%)}
+  .gf-hero .bg-hero__shade{display:none}
+  .gf-hero .bg-hero__body{max-width:none; padding:0 var(--gutter) .25rem}
+  .gf-hero .bg-hero__pitch{max-width:30rem}
+  .gf-sec{min-width:0}
+  .gf-subhead{margin-top:1.25rem}
+  #versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #versions .bg-version{min-height:4.75rem; justify-content:center}
+  #versions .bg-version__title{font-size:var(--fs-lg)}
+  .gf-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
+    font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .gf-vdesc b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  .gf-card{display:grid; gap:.75rem}
+  .gf-field{display:grid; gap:.15rem}
+  .gf-field .bg-row__desc{margin-top:0}
+  .gf-step{gap:.75rem}
+  .gf-step .bg-stepper__val{min-width:3.25rem}
+  .gf-seatlist{display:grid; gap:.5rem; margin:0; padding:0; list-style:none}
+  .gf-srow{display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.4rem .625rem; padding:.5rem .625rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .gf-srow .bg-token{width:2rem; height:2rem; font-size:var(--fs-micro)}
+  .gf-slab{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gf-slab small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .gf-srow .bg-seg{grid-column:1 / -1}
+  .gf-srow .bg-seg button{min-height:var(--tap)}
+  .gf-skill{grid-column:1 / -1; display:flex; align-items:center; gap:.625rem; min-width:0}
+  .gf-skill > span{flex:none; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
+  .gf-skill .bg-select{flex:1 1 auto; min-width:0; min-height:var(--tap)}
+  .gf-skill[hidden]{display:none}
+  .gf-seats{display:flex; flex-wrap:wrap; align-items:center; gap:.625rem .875rem; padding:.625rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  .gf-seats__tokens{display:flex; flex:none; flex-wrap:wrap; max-width:100%; row-gap:.25rem; padding-left:.4rem}
+  .gf-seats__tokens .bg-token{width:2rem; height:2rem; margin-left:-.4rem; font-size:var(--fs-micro)}
+  .gf-seats__txt{display:grid; gap:.1rem; flex:1 1 10rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}
+  .gf-seats__txt b{font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .gf-match{display:grid; gap:.75rem}
+  .gf-sel{display:flex; align-items:center; gap:.75rem; flex-wrap:wrap}
+  .gf-sel .bg-select{flex:1 1 12rem; min-width:0; min-height:var(--tap)}
+  .gf-disclose .gf-chev{display:inline-grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; color:var(--gold-200); transition:transform var(--dur-fast) var(--ease-out)}
+  .gf-disclose[aria-expanded="true"] .gf-chev{transform:rotate(90deg)}
+  .gf-sec--rules .bg-rows{grid-template-columns:minmax(0,1fr)}
+  .gf-rules{margin-top:.75rem}
+  .gf-rules .bg-row--static{cursor:default; flex-wrap:wrap}
+  .gf-rules .bg-row--static .bg-row__main{flex:1 1 9rem}
+  .gf-rules .bg-select{flex:0 1 auto; max-width:100%}
+  .gf-legend{margin:.75rem 0 0; font:var(--fw-body) var(--fs-xs)/1.7 var(--font-ui); color:var(--text-2)}
+  .gf-how{margin:0; padding:.75rem .875rem .75rem 1.75rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
+  .gf-how li{margin:.15rem 0}
+  .gf-how b{color:var(--text-1); font-weight:var(--fw-ui-strong)}
+  #svbar.svbar{margin:0; padding:var(--sp-3); border:0; border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  #svbar h4{display:none}
+  #svbar .r{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; margin:0 0 .5rem}
+  #svbar .r:last-child{margin-bottom:0}
+  #svbar button{display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; gap:.15rem .45rem; min-width:0; min-height:var(--tap); margin:0;
+    padding:.45rem .625rem; border:0; border-radius:var(--r-md); color:var(--text-1); background:var(--control-fill);
+    box-shadow:inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255,255,255,.08); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); white-space:normal; text-align:center}
+  #svbar button:active{background:var(--ink-5)}
+  #svbar button:focus{outline:none}
+  #svbar button[disabled]{opacity:.42}
+  #svbar button .bg-ico{width:1.1em; height:1.1em; color:var(--gold-200)}
+  #svbar button small{grid-column:1 / -1; margin:0; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-3); opacity:1}
+  .gf-back{margin-top:var(--sp-6)}
+  .gf-dock{position:sticky; bottom:0; z-index:5; display:flex; gap:.625rem; margin:0 calc(-1 * var(--gutter)); padding:1rem var(--gutter) calc(env(safe-area-inset-bottom,0px) + .875rem);
+    background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
+  .gf-dock #startBtn{flex:1 1 0; min-width:0}
+  .gf-dock.has-resume #startBtn{padding-inline:.75rem}
+  .gf-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .gf-resume .bg-btn__sub{white-space:normal; text-align:center; line-height:1.25}
+  .gf-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem}
+  .gf-resume.bg-btn--secondary .bg-btn__sub, .gf-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
+  .gf-nw{white-space:nowrap}
+
+  /* ---------- in game: the felt table, the score strip above it, the controls below it ---------- */
+  .gf-game{display:grid; width:min(100%,46rem); margin:0 auto; padding:.375rem .75rem calc(env(safe-area-inset-bottom,0px) + .5rem);
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-areas:"rail" "table" "stat" "me"; row-gap:.375rem;
+    height:calc(100vh - var(--gf-bar,3.5rem)); height:calc(100svh - var(--gf-bar,3.5rem)); overflow:hidden}
+  body.gf-in-setup .gf-game{display:none !important}
+  .gf-side{display:contents}
+  .gf-meta, .gf-log, .gf-hints{display:none}
+  .gf-rail{grid-area:rail; display:flex; gap:.35rem; margin:0; padding:.1rem 0; list-style:none; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; min-height:0}
+  .gf-rail::-webkit-scrollbar{display:none}
+  .gf-rail li{position:relative; flex:1 0 auto; display:flex; align-items:center; gap:.4rem; min-width:0; height:2.3rem; padding:0 .55rem 0 .3rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); overflow:hidden}
+  .gf-rail li.is-turn{box-shadow:inset 0 0 0 2px var(--seat)}
+  .gf-rk{font:400 var(--fs-md)/1 var(--font-display); color:var(--gold-100); min-width:.9rem; text-align:center; font-variant-numeric:tabular-nums}
+  .gf-rail .bg-token{flex:none; width:1.6rem; height:1.6rem; font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}
+  .gf-rnm{min-width:0; max-width:6.5rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--text-1)}
+  .gf-rnm .bg-ico{width:.9em; height:.9em; margin-left:.3rem; vertical-align:-.1em; color:var(--text-2)}
+  .gf-rv{flex:none; font:var(--fw-ui-strong) var(--fs-xs)/1 var(--font-ui); color:var(--gf-gold); font-variant-numeric:tabular-nums; white-space:nowrap}
+  .gf-rt{flex:none; display:flex; align-items:center; padding:0 .6rem; border-radius:var(--r-md); background:transparent; box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--gold-100); white-space:nowrap}
+  .gf-tablewrap{grid-area:table; min-height:0; display:flex}
+  .gf-table{position:relative; flex:1; min-width:0; min-height:0; border-radius:var(--r-xl); overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+    background:radial-gradient(120% 90% at 50% 45%,#1f7a4d 0%,#0f5132 52%,#06261a 100%);
+    box-shadow:inset 0 0 0 2px rgba(231,202,144,.45),inset 0 0 3rem rgba(0,0,0,.55),0 .75rem 2rem rgba(0,0,0,.5)}
+  .gf-table::before{content:'';position:absolute;inset:.5rem;border-radius:.9rem;box-shadow:inset 0 0 0 1px rgba(231,202,144,.22);pointer-events:none}
+  .gf-cards{position:absolute; inset:0; pointer-events:none; z-index:3}
+  .gf-hits{position:absolute; inset:0; z-index:4; pointer-events:none}
+  .gf-slot{position:absolute; z-index:1; box-sizing:border-box; border:2px dashed rgba(231,202,144,.34); border-radius:.55rem; pointer-events:none}
+  .gf-slot.is-held{border-style:solid; border-color:var(--seat,var(--gf-gold)); box-shadow:0 0 1rem rgba(240,212,138,.25)}
+  .gfcard.is-pair .gfc-in > .gfc, .gfcard.is-pair .gfc-in > .c8f{box-shadow:0 0 0 3px var(--gf-gold),0 0 .9rem .1rem rgba(255,230,150,.85),0 2px 5px #0009}
+  .gfcard.is-dim .gfc-in > .gfc, .gfcard.is-dim .gfc-in > .c8f{opacity:.5}
+  .gf-hit{position:absolute; display:block; padding:0; margin:0; border:0; border-radius:.4rem; background:transparent; color:transparent; pointer-events:auto; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; font-size:0}
+  .gf-hit:focus{outline:none}
+  .gf-hit.is-ok::after{content:''; position:absolute; left:16%; right:16%; bottom:-.3rem; height:.2rem; border-radius:.1rem; background:var(--gf-gold); opacity:.9}
+  .gf-hit.is-sel{box-shadow:0 0 0 3px var(--gf-gold),0 0 .9rem .15rem rgba(255,230,150,.85)}
+  .gf-hit:focus-visible, .gf-hit.is-focus{box-shadow:var(--focus-ring)}
+  .gf-hit.is-sel:focus-visible, .gf-hit.is-sel.is-focus{box-shadow:0 0 0 3px var(--gf-gold),var(--focus-ring)}
+  .gf-hit--pile.is-ok{box-shadow:0 0 0 2px rgba(240,212,138,.7),0 0 .9rem .1rem rgba(240,212,138,.35)}
+  .gf-hit--pile.is-ok::after{display:none}
+  .gf-hit--pile.is-ok:focus-visible, .gf-hit--pile.is-ok.is-focus{box-shadow:var(--focus-ring)}
+  /* a seat's plate: header (token, name, total), the grid (the cards are in .gf-cards), a footer (status or the column scores) */
+  .gf-seat{position:absolute; z-index:2; display:flex; flex-direction:column; box-sizing:border-box; border-radius:var(--r-md); background:rgba(3,22,13,.8);
+    box-shadow:inset 0 0 0 1px rgba(231,202,144,.22),inset 0 3px 0 var(--seat); pointer-events:none}
+  .gf-seat.is-turn{background:linear-gradient(180deg,var(--seat-tint),rgba(3,22,13,.88) 130%); box-shadow:inset 0 0 0 2px var(--seat-ring),inset 0 3px 0 var(--seat),0 0 1.2rem .1rem rgba(240,212,138,.3)}
+  .gf-seat.is-out{box-shadow:inset 0 0 0 2.5px #ffd166,inset 0 3px 0 var(--seat),0 0 1.3rem .2rem rgba(255,209,102,.5)}
+  .gf-seat.is-win{box-shadow:inset 0 0 0 2.5px var(--gold-200),inset 0 3px 0 var(--seat),0 0 1.4rem .2rem rgba(231,202,144,.55)}
+  .gf-seat.is-dealer .gf-hd .bg-token{box-shadow:0 0 0 2px var(--gold-200),0 0 0 4px rgba(3,22,13,.9)}
+  .gf-hd{flex:none; display:flex; align-items:center; gap:.3rem; padding:0 .35rem 0 .3rem; min-width:0; height:var(--hd,1.45rem)}
+  .gf-hd .bg-token{flex:none; width:calc(var(--hd,1.45rem) * .78); height:calc(var(--hd,1.45rem) * .78); font-size:var(--fs-micro); min-width:0}
+  .gf-seat.is-turn .gf-hd::before{content:''; flex:none; width:0; height:0; border-left:.55rem solid var(--gold-200); border-top:.36rem solid transparent; border-bottom:.36rem solid transparent}
+  .gf-seat.is-narrow .gf-hd::before{display:none}
+  .gf-name{flex:1; min-width:0; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gf-seat.is-me .gf-name{font-size:var(--fs-sm)}
+  .gf-seat.is-narrow .gf-name{display:none}
+  .gf-cpu{display:inline-grid; place-items:center; flex:none; width:1rem; height:1rem; color:var(--text-2)}
+  .gf-cpu .bg-ico{width:1rem; height:1rem}
+  .gf-cpu:empty, .gf-seat.is-narrow .gf-cpu{display:none}
+  .gf-tot{flex:none; min-width:1.6rem; margin-left:auto; padding:0 .35rem; border-radius:var(--r-pill); text-align:center; background:rgba(3,14,9,.9); box-shadow:0 0 0 1.5px var(--gf-gold);
+    font:400 var(--fs-micro)/1.35 var(--font-display); font-variant-numeric:tabular-nums; color:var(--gf-gold); white-space:nowrap}
+  .gf-seat.is-me .gf-tot{font-size:var(--fs-md)}
+  .gf-gd{flex:1; min-height:0}
+  .gf-ft{flex:none; display:flex; align-items:center; justify-content:center; min-width:0; overflow:hidden; height:var(--ft,1.25rem)}
+  .gf-sub{min-width:0; padding:0 .3rem; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center}
+  .gf-sub:empty{display:none}
+  .gf-seat.is-me .gf-sub{font-size:var(--fs-xs)}
+  .gf-seat.is-out .gf-sub{color:#ffd166; font-weight:var(--fw-ui-strong)}
+  .gf-cols{display:none; gap:var(--gap,3px); justify-content:center}
+  .gf-cols i{display:block; box-sizing:border-box; width:var(--cwg); min-width:1.3rem; text-align:center; border-radius:var(--r-pill); background:rgba(3,14,9,.92); box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.4);
+    font:700 var(--fs-micro)/1.3 var(--font-ui); font-style:normal; font-variant-numeric:tabular-nums; color:var(--text-1); white-space:nowrap; overflow:hidden}
+  .gf-cols i.is-zero{box-shadow:inset 0 0 0 2px var(--gf-gold); color:#ffe6a8}
+  .gf-cols i.is-neg{color:#a8f0c4}
+  .gf-seat.is-scored .gf-cols{display:flex}
+  .gf-seat.is-scored .gf-sub{display:none}
+  .gf-zero{position:absolute; z-index:8; display:grid; place-items:center; border-radius:50%; background:#0d2a1b; box-shadow:0 0 0 2.5px var(--gf-gold),0 0 .8rem rgba(240,212,138,.6);
+    font:700 var(--fs-md)/1 var(--font-ui); color:#ffe6a8; pointer-events:none}
+  .gf-lbl{position:absolute; z-index:2; transform:translateX(-50%); font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-100); white-space:nowrap; pointer-events:none; max-width:12rem; overflow:hidden; text-overflow:ellipsis}
+  .gf-table.is-nolbl .gf-lbl{display:none}
+  .gf-stock-n{position:absolute; z-index:30; transform:translate(-50%,-50%); min-width:1.8rem; padding:.02rem .5rem; border-radius:var(--r-pill); text-align:center; background:rgba(3,14,9,.9); box-shadow:0 0 0 1.5px var(--gf-gold);
+    font:400 var(--fs-lg)/1.15 var(--font-display); font-variant-numeric:tabular-nums; color:var(--gf-gold); pointer-events:none}
+  .gf-banner{position:absolute; z-index:6; display:grid; justify-items:center; gap:.05rem; width:max-content; max-width:92%; padding:.25rem 1rem .3rem; transform:translate(-50%,-50%); border-radius:var(--r-lg);
+    background:linear-gradient(180deg,rgba(12,64,40,.97),rgba(3,22,13,.97)); box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .8rem 2rem rgba(0,0,0,.6); opacity:0; visibility:hidden; pointer-events:none}
+  .gf-banner.is-on{opacity:1; visibility:visible}
+  .gf-banner b{display:flex; align-items:center; justify-content:center; gap:.35em; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:400 min(var(--fs-2xl),max(1.1rem,calc(var(--bw,16rem) / 13)))/1.05 var(--font-display); color:#ffe6a8; letter-spacing:.01em}
+  .gf-banner b .gfc-ipip{width:.95em; height:.95em; margin:0}
+  .gf-banner span{max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); color:#f6e9cf}
+  .gf-banner span:empty{display:none}
+  .gf-banner.is-calm{background:linear-gradient(180deg,rgba(10,40,26,.96),rgba(4,18,11,.96)); box-shadow:inset 0 0 0 1px var(--line-2),0 .6rem 1.4rem rgba(0,0,0,.5)}
+  .gf-banner.is-calm b{font-size:var(--fs-lg); color:var(--gold-100)}
+  .gf-banner.is-bad{background:linear-gradient(180deg,rgba(84,18,20,.97),rgba(30,6,8,.97)); box-shadow:inset 0 0 0 1.5px #ff8a78,0 .8rem 2rem rgba(0,0,0,.6)}
+  .gf-banner.is-bad b{color:#ffc4b6}
+  .gf-flash{position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; background:radial-gradient(60% 55% at 50% 50%,rgba(255,236,170,.4),rgba(60,200,120,.16) 45%,rgba(10,60,30,0) 75%)}
+  /* between holes: every seat's score for the hole and its running total, then Deal */
+  .gf-over{position:absolute; inset:auto .5rem; top:50%; transform:translateY(-50%); max-height:calc(100% - 1rem); z-index:7; display:none; flex-direction:column; gap:.4rem; padding:.6rem .7rem .7rem; border-radius:1rem; background:linear-gradient(180deg,#042214,#020e09); box-shadow:inset 0 0 0 1.5px var(--gold-200),0 1rem 2.5rem rgba(0,0,0,.65)}
+  .gf-over.is-on{display:flex}
+  .gf-oh{flex:none; display:grid; gap:.1rem; min-height:2rem}
+  .gf-oh b{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#ffe6a8}
+  .gf-oh span{font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); color:var(--text-2)}
+  .gf-ol{flex:0 1 auto; min-height:0; display:grid; align-content:center; grid-auto-rows:minmax(1.9rem,2.6rem); gap:.25rem; margin:0; padding:0; list-style:none; overflow:auto; scrollbar-width:thin}
+  .gf-or{position:relative; display:grid; grid-template-columns:1.3rem minmax(0,1fr) 3.6rem 3.6rem; align-items:center; column-gap:.45rem; min-height:0; padding:0 .5rem 0 .4rem; border-radius:.6rem; background:rgba(255,255,255,.045); box-shadow:inset 3px 0 0 var(--seat)}
+  .gf-or.is-win{background:rgba(240,212,138,.13); box-shadow:inset 3px 0 0 var(--seat),inset 0 0 0 1.5px var(--gold-200)}
+  .gf-ok{font:400 var(--fs-md)/1 var(--font-display); color:var(--gold-100); text-align:center}
+  .gf-on{display:flex; align-items:center; gap:.4rem; min-width:0}
+  .gf-on .bg-token{flex:none; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .gf-on span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-xs)/1.15 var(--font-ui); color:var(--text-1)}
+  .gf-on small{display:block; font:var(--fw-ui) var(--fs-micro)/1.1 var(--font-ui); color:#ffd166}
+  .gf-ov{font:var(--fw-ui-strong) var(--fs-sm)/1 var(--font-ui); color:var(--text-1); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .gf-ov small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .gf-ov.is-low{color:#a8f0c4}
+  .gf-of{flex:none; display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:3rem; flex-wrap:wrap}
+  .gf-of p{margin:0; flex:1 1 8rem; min-width:0; font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-1)}
+  .gf-ob{display:flex; gap:.4rem; flex:1 1 12rem}
+  .gf-deal, .gf-look{flex:1 1 0; display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); padding:0 .9rem; border:0; border-radius:var(--r-md); font:var(--fw-ui-strong) var(--fs-md)/1.1 var(--font-ui); cursor:pointer}
+  .gf-deal{background:var(--gold-200); color:#1c1407}
+  .gf-look{background:var(--ink-3); color:var(--text-1); box-shadow:inset 0 0 0 1px var(--line-2)}
+  .gf-deal:focus-visible, .gf-look:focus-visible, .gf-deal.is-focus, .gf-look.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  .gf-deal[hidden], .gf-look[hidden]{display:none}
+  .gf-meta{flex-wrap:wrap; gap:.45rem .5rem}
+  .gf-chip{display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1); font-variant-numeric:tabular-nums; white-space:nowrap}
+  .gf-chip--v{color:var(--gold-100)}
+  .gf-chip--out{box-shadow:inset 0 0 0 2px #ffd166; color:#ffd166}
+  .gf-chip:empty{display:none}
+  .gf-stat{grid-area:stat; margin:0; min-height:1.35rem; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .gf-stat .gfc-ipip, .gf-log .gfc-ipip, .gf-ev .gfc-ipip{width:1em; height:1em; vertical-align:-.12em}
+  .gf-log{list-style:none; margin:0; padding:.6rem .85rem; gap:.3rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-2)}
+  .gf-log li:last-child{color:var(--text-1)}
+  .gf-log:empty{display:none !important}
+
+  /* ---------- the controls: what to do now, the big button, Discard and Cancel ---------- */
+  .gf-me{grid-area:me; display:grid; gap:.35rem; min-width:0}
+  .gf-me[hidden]{display:none}
+  .gf-ev{display:grid; align-content:center; gap:.05rem; min-height:3.7rem; padding:.3rem .7rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); text-align:center}
+  .gf-ev b{display:block; font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .gf-ev span{display:block; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:var(--text-2)}
+  .gf-ev span:empty{display:none}
+  .gf-ev.is-pick{box-shadow:inset 0 0 0 2px var(--accent-bright)}
+  .gf-ev.is-win{box-shadow:inset 0 0 0 2px var(--gold-200)}
+  .gf-ev.is-bad{box-shadow:inset 0 0 0 2px #ff8a78}
+  .gf-go{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; width:100%; min-height:4.2rem; padding:.4rem .6rem; font-size:var(--fs-xl) !important; letter-spacing:.01em}
+  .gf-go small{display:block; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); opacity:.95; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gf-go[disabled]{opacity:.45}
+  .gf-gl{display:inline-flex; align-items:center; gap:.25em; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis}
+  .gf-row2{display:grid; grid-template-columns:repeat(var(--k,1),minmax(0,1fr)); gap:.4rem; min-height:max(var(--tap),2.9rem)}
+  .gf-row2.is-idle{visibility:hidden}
+  .gf-sb{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:max(var(--tap),2.9rem); padding:.3rem .5rem; border:0; border-radius:var(--r-md); background:var(--ink-3);
+    box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1); font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); cursor:pointer; text-align:center}
+  .gf-sb[hidden]{display:none}
+  .gf-sb small{display:block; font:var(--fw-ui) var(--fs-micro)/1.15 var(--font-ui); color:var(--text-2)}
+  .gf-sb:focus-visible, .gf-sb.is-focus{outline:none; box-shadow:var(--focus-ring)}
+  .gf-sb[disabled]{opacity:.45; cursor:default}
+  .gf-go.is-focus, .gf-go:focus-visible{outline:none}
+  .gf-veil{display:grid; place-items:center; gap:.2rem; padding:.5rem; text-align:center; font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui); color:var(--text-2)}
+  .gf-me.is-tight .gf-ev{min-height:2.4rem; padding:.2rem .6rem}
+  .gf-me.is-tight .gf-go{min-height:3.4rem}
+  .gf-me.is-tight #gfEvS, .gf-tight .gf-stat{position:absolute; width:1px; height:1px; min-height:0; margin:-1px; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap}   /* still read out (they are live regions), not drawn: the table needs the height */
+  html:not([data-tv]) .gf-hints{display:none}
+
+  /* ---------- Victory, the first-player cards ---------- */
+  .bg-fp__face{--cw:3.6rem} html[data-tv] .bg-fp__face{--cw:4.4rem}
+  .bg-fp__face .c8f{position:absolute; inset:0; width:100%; height:100%; border-radius:inherit}
+  .bg-fp__back .c8f{position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; --cw:3.6rem} html[data-tv] .bg-fp__back .c8f{--cw:4.4rem}
+  .gf-final{display:grid; gap:.3rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,26rem); text-align:left}
+  .gf-final li{display:grid; grid-template-columns:1.3rem 1.6rem minmax(0,1fr) auto; grid-template-areas:"k tk n t" ". h h h"; align-items:center; column-gap:.5rem; row-gap:.1rem; padding:.35rem .6rem; border-radius:var(--r-md);
+    background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
+  .gf-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
+  .gf-final .gf-fk{grid-area:k; font-weight:800; color:var(--gold-100); text-align:center}
+  .gf-final .bg-token{grid-area:tk; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .gf-final .gf-fn{grid-area:n; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gf-final .gf-fc{grid-area:t; font-variant-numeric:tabular-nums; color:var(--gf-gold)}
+  .gf-final .gf-fh{grid-area:h; display:flex; flex-wrap:wrap; gap:.1rem .3rem; font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2); font-variant-numeric:tabular-nums}
+  .gf-final .gf-fh i{font-style:normal; min-width:1.5rem; text-align:center}
+  .gf-final .gf-fh i.is-best{color:#a8f0c4; font-weight:700}
+  .gf-final .gf-fh:empty{display:none}
+  #winBox .bg-win__card{display:flex; flex-direction:column; max-height:calc(100vh - 2*var(--gutter))}
+  #winBox .bg-win__card > *{flex:none}
+  #winBox .bg-win__card > .gf-final{flex:1 1 auto; min-height:5.5rem; overflow:auto; scrollbar-width:thin}
+  #winBox.gf-t1 .bg-win__stats{display:none}
+  #winBox.gf-t2 .gf-facts{display:none}
+  #winBox.gf-t3 .bg-win__medal{width:4.5rem; height:3.8rem; margin-bottom:.2rem}
+  #winBox.gf-t3 .bg-win__title{font-size:var(--fs-3xl)}
+  #winBox.gf-t3 .bg-win__sub{margin:.2rem 0 .5rem; font-size:var(--fs-md)}
+  #winBox.gf-t3 .bg-win__actions{margin-top:.8rem}
+  #winBox.gf-t4 .bg-win__medal{display:none}
+  #winBox.gf-t5 .gf-final .gf-fh{display:none}
+  #winBox.gf-t6 .gf-final li{padding:.2rem .5rem}
+  #winBox.gf-t6 .bg-win__sub{display:none}
+  .gf-facts{margin:0 auto .5rem; padding:0; list-style:none; width:min(100%,26rem); font:var(--fw-body) var(--fs-xs)/1.4 var(--font-ui); color:var(--text-2); text-align:center}
+  .gf-winhome{margin-top:.75rem}
+  /* fallbacks when ui/ui.js is missing */
+  .gf-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
+    background:#000c; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .gf-toast.show{opacity:1}
+  .gf-svtoast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 7rem); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:100000;
+    background:#000d; color:#fff; font:700 14px system-ui,sans-serif; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s}
+  .gf-svtoast.show{opacity:1}
+  html.gf-luxe .gf-toast, html.gf-luxe .gf-svtoast{display:none}
+  html:not(.gf-luxe) .bg-sheet.show{transform:none; visibility:visible; z-index:70}
+  html[data-effects="reduced"] .gf-table *, html[data-motion="reduce"] .gf-table *{animation:none !important}
+  @media (prefers-reduced-motion: reduce){ .gf-disclose .gf-chev{transition:none} }
+
+  /* ---------- a wide window (desktop): the table on the left, the score and the log on the right, the controls under the table ---------- */
+  @media (min-width: 64em) and (orientation: landscape) and (min-height: 31.3em){
+    html:not([data-tv]) .gf-game{width:min(100%,80rem); grid-template-columns:minmax(0,1fr) 20rem; grid-template-rows:minmax(0,1fr) auto; grid-template-areas:"table side" "me side"; column-gap:1.25rem; padding:.75rem var(--gutter) 1rem}
+    html:not([data-tv]) .gf-side{grid-area:side; display:flex; flex-direction:column; gap:.75rem; min-width:0; min-height:0}
+    html:not([data-tv]) .gf-meta, html:not([data-tv]) .gf-log{display:flex}
+    html:not([data-tv]) .gf-rt{display:none}
+    html:not([data-tv]) .gf-log{display:grid; margin-top:auto}
+    html:not([data-tv]) .gf-rail{flex-direction:column; overflow:hidden; gap:.2rem; padding:.5rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+    html:not([data-tv]) .gf-rail li{flex:none; height:var(--rh,2.4rem)}
+    html:not([data-tv]) .gf-rnm{flex:1; max-width:none}
+    html:not([data-tv]) .gf-stat{text-align:left; white-space:normal}
+  }
+
+  /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
+  html[data-tv] .gf-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
+  html[data-tv] .gf-col{display:block; min-width:0}
+  html[data-tv] .gf-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
+  html[data-tv] .gf-hero .bg-hero__layer{border-radius:var(--r-xl) var(--r-xl) 0 0; bottom:auto; height:auto; aspect-ratio:16/9; background-size:100% auto; background-position:50% 0;
+    -webkit-mask-image:none; mask-image:none}
+  html[data-tv] .gf-hero .bg-hero__body{padding:0}
+  html[data-tv] #versions{gap:1.5rem}
+  html[data-tv] .gf-rules .bg-row{min-height:0; padding:.5rem .875rem}
+  html[data-tv] .gf-col--b{display:flex; flex-direction:column}
+  html[data-tv] .gf-sec--players{order:1} html[data-tv] .gf-sec--names{order:2} html[data-tv] .gf-sec--how{order:3} html[data-tv] .gf-dock{order:4} html[data-tv] .gf-sec--save{order:5} html[data-tv] .gf-back{order:6}
+  html[data-tv] .gf-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
+  html[data-tv] #speedSeg{gap:1.5rem}
+  html[data-tv] .bg-topbar__end{gap:1.5rem}
+  html[data-tv] .gf-step{gap:1.5rem}
+  html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
+  html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}
+  html[data-tv] #svbar .r{gap:1.5rem}
+  html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
+  html[data-tv] .gf-game{width:auto; height:calc(100vh - 4.75rem); grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:minmax(0,1fr) auto; grid-template-areas:"table side" "me side"; column-gap:2rem; padding:.75rem var(--gutter) 1.6rem}
+  html[data-tv] .gf-side{grid-area:side; display:flex; flex-direction:column; gap:.9rem; min-width:0; min-height:0}
+  html[data-tv] .gf-meta{display:flex}
+  html[data-tv] .gf-rt{display:none}
+  html[data-tv] .gf-log{display:grid; margin-top:auto}
+  html[data-tv] .gf-hints{display:flex; justify-content:flex-start; margin:0}
+  html[data-tv] .gf-rail{flex-direction:column; overflow:hidden; gap:.2rem; padding:.5rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}
+  html[data-tv] .gf-rail li{flex:none; height:var(--rh,2.5rem)}
+  html[data-tv] .gf-rnm{flex:1; max-width:none}
+  html[data-tv] .gf-stat{text-align:left; white-space:normal; font-size:var(--fs-md)}
+  html[data-tv] .gf-log li:nth-last-child(n+4){display:none}
+  html[data-tv] .gf-banner b{font-size:var(--fs-3xl)}
+  html[data-tv] body:not(.gf-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+  html[data-tv] .gf-final{width:min(100%,30rem)}
+  html[data-tv] .gf-facts{width:min(100%,30rem)}
+  html[data-tv] .gf-hit.is-ok::after{height:.25rem}
+  html[data-tv] .gf-sb{min-height:3.4rem}
+  /* the controls under the table: what to do on the left, the big button and Discard / Cancel stacked on the right (TV and a wide window) */
+  html[data-tv] .gf-me{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch}
+  html[data-tv] .gf-ev{grid-column:1; grid-row:1; min-height:0}
+  html[data-tv] .gf-go{grid-column:2; grid-row:1; min-height:4.2rem}
+  html[data-tv] .gf-row2{grid-column:3; grid-row:1; min-height:0}
+  html[data-tv] .gf-row2 .gf-sb{min-height:0}
+  html[data-tv] #gfCancel{display:none}   /* the remote has Back (it puts the pick down) */
+  html[data-tv] .gf-ev b{white-space:normal}
+  @media (min-width: 64em) and (orientation: landscape) and (min-height: 31.3em){
+    html:not([data-tv]) .gf-me{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch}
+    html:not([data-tv]) .gf-ev{grid-column:1; grid-row:1; min-height:0}
+    html:not([data-tv]) .gf-go{grid-column:2; grid-row:1}
+    html:not([data-tv]) .gf-row2{grid-column:3; grid-row:1; min-height:0}
+    html:not([data-tv]) .gf-row2 .gf-sb{min-height:0}
+    html:not([data-tv]) .gf-ev b{white-space:normal}
+  }
+
+  /* ---------- phone upright: the table runs nearer the edges, the controls stay on the screen ---------- */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) .gf-game{width:100%; padding-inline:.5rem}
+    html:not([data-tv]) .gf-or{grid-template-columns:1.2rem minmax(0,1fr) 3rem 3rem; column-gap:.35rem}
+    html:not([data-tv]) .gf-or .gf-on .bg-token{display:none}
+  }
+  @media (min-width: 34em){
+    .gf-final li{grid-template-columns:1.3rem 1.6rem minmax(0,1fr) auto auto; grid-template-areas:"k tk n h t"}
+    .gf-final .gf-fh{flex-wrap:nowrap}
+  }
+  /* ---------- phone sideways: the table on the left at the full height, the controls in a panel on the right ---------- */
+  @media (orientation: landscape) and (max-height: 31.25em){
+    html:not([data-tv]){--ls-bar:3.25rem; --ls-h:100vh; --ls-pad:.4rem; --ls-panel:clamp(14rem,34vw,20rem)}
+    @supports (height:100dvh){ html:not([data-tv]){--ls-h:100dvh} }
+    html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
+    html:not([data-tv]) .gf-game{width:auto; height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:auto minmax(0,1fr); grid-template-areas:"table side" "table me"; column-gap:.75rem; row-gap:.3rem;
+      padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
+    html:not([data-tv]) .gf-side{grid-area:side; display:flex; flex-direction:column; gap:.3rem; min-width:0; min-height:0}
+    html:not([data-tv]) .gf-rail{order:1; flex:none; flex-direction:row; padding:0; gap:.3rem}
+    html:not([data-tv]) .gf-rail li{height:2rem; padding-right:.4rem}
+    html:not([data-tv]) .gf-rnm{max-width:4rem}
+    html:not([data-tv]) .gf-stat{order:2; text-align:left; white-space:normal; min-height:0; font-size:var(--fs-xs)}
+    html:not([data-tv]) .gf-me{grid-area:me; min-height:0; display:flex; flex-direction:column; gap:.3rem}
+    html:not([data-tv]) .gf-ev{min-height:3.2rem; padding:.2rem .5rem}
+    html:not([data-tv]) .gf-ev b{white-space:normal}
+    html:not([data-tv]) .gf-go{min-height:3.2rem; font-size:var(--fs-lg) !important}
+    html:not([data-tv]) .gf-sb{min-height:2.75rem}
+    html:not([data-tv]) .gf-row2{min-height:2.75rem}
+    html:not([data-tv]) body:not(.gf-in-setup) .bg-toast{left:calc(100vw - max(var(--gutter), env(safe-area-inset-right,0px)) - var(--ls-panel) / 2); max-width:calc(var(--ls-panel) + 1rem)}
+    html:not([data-tv]) .bg-win__card{display:grid; grid-template-columns:10rem minmax(0,1fr); column-gap:1.5rem; align-items:center; width:min(100%,46rem)}
+    html:not([data-tv]) .bg-win__card > *{grid-column:2}
+    html:not([data-tv]) .bg-win__card > .bg-win__medal{grid-column:1; grid-row:1 / span 8; margin:0 auto}
+    html:not([data-tv]) .bg-win__title{margin:.25rem 0 0}
+    html:not([data-tv]) .bg-win__sub{margin:.25rem 0 .5rem}
+    html:not([data-tv]) .bg-win__stats{margin:.5rem 0 0}
+    html:not([data-tv]) .bg-win__actions{margin-top:.5rem}
+    html:not([data-tv]) .gf-final{margin:.1rem auto .4rem; gap:.2rem; max-height:calc(var(--ls-h) - 15rem); overflow:auto; scrollbar-width:thin}
+    html:not([data-tv]) .gf-final li{padding:.2rem .5rem}
+    html:not([data-tv]) .gf-facts{display:none}
+    html:not([data-tv]) #winBox.gf-many .bg-win__stats{display:none}
+    html:not([data-tv]) #winBox.gf-many .bg-win__title{font-size:var(--fs-2xl)}
+    html:not([data-tv]) .bg-win__rays{left:calc(50vw - min(50vw - var(--gutter), 22rem) + 5rem)}
+    html:not([data-tv]) .gf-hero{padding-top:5.5rem}
+    html:not([data-tv]) .gf-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
+    html:not([data-tv]) .gf-or{grid-template-columns:1.2rem minmax(0,1fr) 3rem 3rem; column-gap:.35rem}
+  }
+</style>
+<script src="../sound.js"></script>
+<script src="../skins.js"></script>
+<script src="../saves.js"></script>
+<script src="../names.js"></script>
+<script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
+<script>/* a no-op Sound with every method this page uses, in case sound.js fails to load */
+window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){},closePanel:function(){},panelOpen:function(){return false;},addStyle:function(){return false;},hasStyle:function(){return false;}};
+window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";}};</script>
+</head>
+<body class="bg-app bg-app--scene gf-in-setup">
+  <header class="bg-topbar">
+    <div class="bg-topbar__start"><a class="bg-btn bg-btn--icon" id="homeBtn" href="../index.html" aria-label="All games" data-icon="back"></a></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">New game</span><span class="bg-topbar__name">Golf</span></div>
+    <div class="bg-topbar__end">
+      <button class="bg-btn bg-btn--icon" id="menuBtn" type="button" aria-label="Menu" data-icon="menu" hidden></button>
+    </div>
+  </header>
+
+  <main class="gf-setup" id="setup" aria-label="New game">
+    <div class="gf-col gf-col--a">
+      <section class="bg-hero gf-hero" aria-labelledby="setupTitle">
+        <div class="bg-hero__layer is-on"></div>
+        <div class="bg-hero__shade"></div>
+        <div class="bg-hero__body">
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Swap low · pair up · fewest wins</span>
+          <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Golf</h1>
+          <p class="bg-hero__pitch" data-stage-text>Swap each card you draw into your grid to make your total as low as you can. Two equal cards in a column cancel out. Lowest score after the holes wins.</p>
+        </div>
+      </section>
+      <section class="gf-sec gf-sec--version" aria-labelledby="versionHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="versionHead" data-stage-text>Version</h2></div>
+        <div class="bg-versions" id="versions" role="radiogroup" aria-labelledby="versionHead"></div>
+        <p class="gf-vdesc" id="versionDesc" aria-live="polite"></p>
+      </section>
+      <section class="gf-sec gf-sec--match" aria-labelledby="matchHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="matchHead" data-stage-text>Match</h2></div>
+        <div class="gf-match">
+          <div class="gf-field"><span class="bg-row__title" id="holesTitle">Holes in a game</span><span class="bg-row__desc" id="holesDesc"></span></div>
+          <div class="bg-seg bg-seg--text" id="holesSeg" role="group" aria-labelledby="holesTitle"></div>
+          <div class="gf-field"><span class="bg-row__title" id="dealTitle">Who deals first</span><span class="bg-row__desc" id="dealDesc">Drawing for the deal: the lowest card deals. After that the deal passes to the left, hole by hole.</span></div>
+          <div class="gf-sel"><select class="bg-select" id="dealSel" aria-labelledby="dealTitle"></select></div>
+        </div>
+      </section>
+      <section class="gf-sec gf-sec--speed" aria-labelledby="speedHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
+        <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
+        <p class="gf-legend" id="speedNote" data-stage-text>How quickly the computers play and the cards fly.</p>
+        <p class="gf-legend" id="skillNote" data-stage-text></p>
+      </section>
+      <section class="gf-sec gf-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row gf-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">House rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="gf-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows gf-rules" id="houseRules" hidden></div>
+        <p class="gf-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> an option on a published rule sheet · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+    </div>
+    <div class="gf-col gf-col--b">
+      <section class="gf-sec gf-sec--players" aria-labelledby="playersHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Players</h2></div>
+        <div class="bg-card gf-card">
+          <div class="gf-field"><span class="bg-row__title">Players at the table</span><span class="bg-row__desc" id="seatDesc">2 to 8 players. Each seat is you, a friend on this device, or a computer.</span></div>
+          <div class="bg-stepper gf-step" id="seatSeg" role="group" aria-label="Players at the table"></div>
+          <ol class="gf-seatlist" id="seatList" aria-label="Who sits where"></ol>
+          <div class="gf-seats" id="seatPreview"><span class="gf-seats__tokens" id="seatTokens"></span><span class="gf-seats__txt"><b id="seatHead"></b><span id="seatNote"></span></span></div>
+        </div>
+      </section>
+      <section class="gf-sec gf-sec--names" id="namesSec" aria-labelledby="namesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Names</h2></div>
+        <div class="bg-card gf-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Friends sharing this device get their own names; the computers get theirs.</p></div>
+      </section>
+      <section class="gf-sec gf-sec--how" aria-labelledby="howHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="howHead" data-stage-text>How it plays</h2></div>
+        <ul class="gf-how" id="howList"></ul>
+      </section>
+      <section class="gf-sec gf-sec--save" aria-labelledby="saveHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
+        <div id="svbar"></div>
+      </section>
+      <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block gf-back" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
+      <div class="gf-dock" id="startDock" data-toast-avoid>
+        <button class="bg-btn bg-btn--secondary gf-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the game</span></span></button>
+        <button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start Golf</span><span class="bg-btn__sub" id="startSub">1 person + 1 computer</span></button>
+      </div>
+    </div>
+  </main>
+
+  <main class="gf-game" id="game" aria-label="Golf table">
+    <div class="gf-side">
+      <div class="gf-meta" id="gfMeta"><span class="gf-chip gf-chip--v" id="gfVer"></span><span class="gf-chip" id="gfHoleChip"></span><span class="gf-chip gf-chip--out" id="gfOutChip"></span></div>
+      <ol class="gf-rail" id="gfRail" aria-label="Scores, lowest first"></ol>
+      <p class="gf-stat" id="gfStat" data-stage-text role="status" aria-live="polite"></p>
+      <ol class="gf-log" id="gfLog" aria-label="What happened" data-stage-text></ol>
+      <div class="bg-hintbar gf-hints" data-stage-text><span><span class="bg-key">OK</span> <span id="hintOk">Select</span></span><span><span class="bg-key">Back</span> <span id="hintBack">Menu</span></span></div>
+    </div>
+    <div class="gf-tablewrap"><div class="gf-table" id="gfTable" data-stage-solid data-toast-avoid role="group" aria-label="The Golf table">
+      <div id="gfSeats"></div><div id="gfSlots"></div><div class="gf-cards" id="gfCards"></div><div class="gf-hits" id="gfHits"></div>
+      <span class="gf-lbl" id="gfLblS">Stock</span><span class="gf-lbl" id="gfLblH"></span><span class="gf-lbl" id="gfLblD">Discard</span>
+      <div class="gf-flash" id="gfFlash"></div><div class="gf-banner" id="gfBanner" aria-live="polite"><b id="gfBannerT"></b><span id="gfBannerS"></span></div>
+      <div class="gf-over" id="gfOver" role="group" aria-label="Hole over: the scores"><div class="gf-oh"><b id="gfOverT"></b><span id="gfOverS"></span></div><ol class="gf-ol" id="gfOverL"></ol><div class="gf-of"><p id="gfOverM"></p><div class="gf-ob"><button type="button" class="gf-look" id="gfLook">See the table</button><button type="button" class="gf-deal" id="gfDeal" hidden></button></div></div></div>
+    </div></div>
+    <section class="gf-me" id="gfMe" aria-label="Your turn" data-toast-avoid>
+      <div class="gf-ev" id="gfEv" role="status" aria-live="polite"><b id="gfEvT"></b><span id="gfEvS"></span></div>
+      <button type="button" class="bg-btn bg-btn--primary bg-btn--lg gf-go" id="gfGo" disabled>Wait<small>Wait for your turn</small></button>
+      <div class="gf-row2 is-idle" id="gfRow2"><button type="button" class="gf-sb" id="gfSec" hidden>Discard</button><button type="button" class="gf-sb" id="gfFlip" hidden>Discard and turn up</button><button type="button" class="gf-sb" id="gfCancel" hidden>Cancel</button></div>
+    </section>
+  </main>
+
+  <div class="bg-win" id="winBox" aria-labelledby="winTitle">
+    <div class="bg-win__scrim"></div>
+    <div class="bg-win__rays"></div>
+    <div class="bg-win__card">
+      <div class="bg-win__medal"></div>
+      <p class="bg-eyebrow" id="winEyebrow">Game over</p>
+      <h2 class="bg-win__title" id="winTitle">Victory</h2>
+      <p class="bg-win__sub" id="winSub"></p>
+      <ol class="gf-final" id="winList" aria-label="Final standings"></ol>
+      <ul class="gf-facts" id="winFacts"></ul>
+      <ul class="bg-stats bg-win__stats" id="winStats"></ul>
+      <div class="bg-win__actions">
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
+        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">Play again</button>
+      </div>
+      <a class="bg-btn bg-btn--ghost bg-btn--block gf-winhome" href="../index.html" id="winHome">All games</a>
+    </div>
+  </div>
+
+  <div class="gf-toast" id="toast" aria-hidden="true"></div>
+  <div class="gf-svtoast" id="svtoast" aria-hidden="true"></div>
+
+<script src="../crazy8s/cards.js"></script>
+<script src="cards.js"></script>
+<script src="engine.js"></script>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
