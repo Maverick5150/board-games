@@ -214,6 +214,11 @@
     Q + ".mxp-chips{position:absolute;left:.75rem;top:.6rem;right:.75rem;z-index:4;display:flex;flex-wrap:wrap;gap:.4rem;pointer-events:none}",
     Q + ".mxp-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .7rem;border-radius:var(--r-pill);background:rgba(10,8,14,.82);box-shadow:inset 0 0 0 1px rgba(231,202,144,.35);font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui);color:var(--text-1);white-space:nowrap}",
     Q + ".mxp-chip:empty{display:none}",
+    /* fix46b: the Camera button over the 3D picture (the solo page's camera button on the TV; bottom-right, the corner window sits bottom-left in 3D) */
+    Q + ".mxp-cambtn{position:absolute;right:1rem;bottom:1rem;z-index:6;display:inline-flex;align-items:center;gap:.55rem;min-height:2.9rem !important;padding:0 1.05rem !important;border-radius:var(--r-pill) !important;font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui) !important;background:rgba(8,6,4,.78) !important;box-shadow:inset 0 0 0 1px rgba(231,202,144,.5) !important;color:var(--gold-100) !important;white-space:nowrap}",
+    Q + ".mxp-cambtn[hidden]{display:none !important}",
+    Q + ".mxp-cambtn small{font:var(--fw-ui) var(--fs-micro)/1 var(--font-ui);color:var(--text-2);letter-spacing:.04em}",
+    Q + ".mxp-cambtn:focus-visible{outline:3px solid var(--gold-100);outline-offset:2px}",
     Q + ".mxp-chip .mx-flag{width:1.6rem;height:1.1rem}",
 
     Q + ".mxp-chip.is-yellow{background:#ffd21f;color:#1a1408;box-shadow:inset 0 0 0 1px #6b5200}",
@@ -477,17 +482,42 @@
   }
   var lobbyObs = null, lobbySig = "";
   /* the announcers (mxwar/booth.js): the TV speaks and shows captions, the phones are silent; the choice is kept on this device (as in the phone game's Menu) */
+  /* fix46b: the lobby says in plain words whether the TV can SPEAK ("Voice: ON, male English voice Aaron." / "Voice: OFF because this TV has no English speech voice installed. Captions only."),
+     from BGVoice.status() (ui/voice.js) for the stored mode, and has a Test voice button. The line is refreshed when the voice engine says it is ready (it starts asynchronously on a Fire TV). */
+  function annStatus() { try { return window.BGVoice && BGVoice.status ? BGVoice.status({ mode: MX.Booth.stored().mode }) : null; } catch (e) { return null; } }
+  function annWhyHTML() { var st = annStatus(); return "<b>Announcers:</b> " + esc(st ? st.text : "Voice: starting.") + " Two commentators (both men) call every race on the TV, out loud and in captions; the phones stay silent."; }
+  var annWatched = false;
+  function annWatch() {
+    if (annWatched || !window.BGVoice || !BGVoice.onReady) return; annWatched = true;
+    BGVoice.onReady(function () { var w = document.getElementById("mxpAnnWhy"); if (w && w.isConnected) w.innerHTML = annWhyHTML(); });
+  }
+  function annTest() {
+    var V = window.BGVoice, d = document.getElementById("mxpAnnTestD"), m = MX.Booth.stored().mode; if (!V || !V.test || !d) return;
+    if (m !== "voice") { d.textContent = m === "off" ? "The announcers are Off: choose Announcers on, then press Test voice." : "Captions only is selected, so nothing is spoken: choose Announcers on, then press Test voice."; return; }
+    try { V.mode("voice"); } catch (e) { }
+    var r = V.test(); d.textContent = "Playing: Wes Calloway here. This is a test of the announcers. Can you hear me?";
+    setTimeout(function () {
+      var st = V.status({ mode: m }), x = document.getElementById("mxpAnnTestD"), w = document.getElementById("mxpAnnWhy"); if (w && w.isConnected) w.innerHTML = annWhyHTML();
+      if (x && x.isConnected) x.textContent = (st.lastText ? st.lastText + " " : "") + (st.ok ? "If you heard nothing, turn the TV up or check its speech settings." : st.text);
+    }, 2200);
+    return r;
+  }
   function announcersRow() {
     if (!(MX.Booth && MX.Announce && window.BGVoice)) return "";
     var m = MX.Booth.stored().mode;
     return '<div class="bg-seg mxp-seg mxp-aseg" role="group" aria-label="Announcers">' + [["voice", "Announcers on"], ["captions", "Captions only"], ["off", "Off"]].map(function (s) { var on = s[0] === m; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxa="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
-      '<p class="ps-vdesc"><b>Announcers:</b> two commentators (both men) call every race on the TV, out loud and in captions. A TV with no male voice installed shows captions only. The phones stay silent.</p>';
+      '<p class="ps-vdesc" id="mxpAnnWhy" role="status">' + annWhyHTML() + "</p>" +
+      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>';
   }
   /* fix2: the Party TV's Graphics (kept on this TV only, never the phone game's choice): Auto = FIRE TV, stepping down to FIRE TV LITE by itself on a slow TV (it
      never leaves the 3D race because it is slow); Classic 2D only when picked here, or when the TV has no WebGL2 at all. The line under it says what the 3D view did
      the last time (raceView diag) */
   var TVGFXK = "bg_mxwar_tvgfx", TVGFX = [["auto", "Auto"], ["lite", "Fire TV Lite"], ["firetv", "Fire TV"], ["balanced", "Balanced"], ["high", "High"], ["2d", "Classic 2D"]];
   function tvGfx() { try { var v = localStorage.getItem(TVGFXK); return /^(2d|lite|firetv|balanced|high)$/.test(v || "") ? v : "auto"; } catch (e) { return "auto"; } }
+  /* fix46b: this TV's CAMERA mode (the Camera button's choice; default Director = "auto"), kept on this TV only: applied to every 3D view this page makes */
+  var TVCAMK = "bg_mxwar_tvcam";
+  function tvCam() { try { var v = localStorage.getItem(TVCAMK); return /^[a-z]{3,16}$/.test(v || "") ? v : "auto"; } catch (e) { return "auto"; } }
+  function saveTvCam(id) { try { if (id && id !== "auto") localStorage.setItem(TVCAMK, id); else localStorage.removeItem(TVCAMK); } catch (e) { } }
   function graphicsRow() {
     var g = tvGfx(), last = null; try { last = JSON.parse(localStorage.getItem("bg_mxwar_tvdiag") || "null"); } catch (e) { last = null; }
     var nogl = !window.WebGL2RenderingContext;
@@ -537,6 +567,7 @@
     if (vsec) vsec.insertAdjacentHTML("afterend", ssec); else el.insertAdjacentHTML("beforeend", ssec);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
+    var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();   /* fix46b: Test voice, and the status line follows the voice engine */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (sv) {
       var sh = sv.G.humans.length, ok = sh === n, names = sv.G.humans.map(function (h) { return sv.G.riders[h].name; });
@@ -586,7 +617,7 @@
   function raceView(host, host3) {
     var T = null, nop = function () { };
     try { T = MX.Track ? MX.Track.create(host) : null; } catch (e) { T = null; }
-    if (!T) return { ok: false, kind: "none", is3D: function () { return false; }, holding: function () { return false; }, gateWait: function () { return 0; }, onRelease: nop, prepare: nop, race3D: nop, hold: nop, onShown: nop, onMode: nop, camNext: function () { return null; }, setModel: nop, modelOn: function () { return false; }, rows: function () { return null; }, onEvent: nop, setRate: nop, setWait: nop, setTrack: nop, setHole: nop, size: nop, setRiders: nop, pace: nop, gate: nop, gateRect: function () { return null; }, drop: nop, resume: nop, standings: nop, lap: nop, crash: nop, yellow: nop, yellowOn: function () { return false; }, flag: nop, setRed: nop, ready: function () { return -1; }, untilLine: function () { return 0; }, onLap: nop, live: nop, destroy: nop, noHold: nop, running: function () { return false; }, onLive: nop, tick: function () { return 0; }, frameMs: function () { return 0; }, diag: function () { return "3D view: OFF because the race view could not start"; } };
+    if (!T) return { ok: false, kind: "none", is3D: function () { return false; }, holding: function () { return false; }, gateWait: function () { return 0; }, onRelease: nop, prepare: nop, race3D: nop, hold: nop, onShown: nop, onMode: nop, camNext: function () { return null; }, camName: function () { return ""; }, camId: function () { return ""; }, camModes: function () { return []; }, camSet: function () { return null; }, state3D: function () { return "off"; }, setModel: nop, modelOn: function () { return false; }, rows: function () { return null; }, onEvent: nop, setRate: nop, setWait: nop, setTrack: nop, setHole: nop, size: nop, setRiders: nop, pace: nop, gate: nop, gateRect: function () { return null; }, drop: nop, resume: nop, standings: nop, lap: nop, crash: nop, yellow: nop, yellowOn: function () { return false; }, flag: nop, setRed: nop, ready: function () { return -1; }, untilLine: function () { return 0; }, onLap: nop, live: nop, destroy: nop, noHold: nop, running: function () { return false; }, onLive: nop, tick: function () { return 0; }, frameMs: function () { return 0; }, diag: function () { return "3D view: OFF because the race view could not start"; } };
     /* ---- the 3D race on the TV ---- */
     var V3 = null, st3 = "off", live = false, race = null, model = null, shownFn = null, modeFn = null, relFn = null, dead = false, loadT = 0, LOADMAX = 25000, gen3 = 0, prep = false;
     var noHold = false, liveFn = null, wasLive = null;   /* mxbeat: after a beat race's drop the clock never waits for the 3D picture (the CEO's addendum); liveFn hears the clock start / stop (the phones' rings freeze with it) */
@@ -666,6 +697,7 @@
           slow: function (info) { DG.slow = (info && info.why) || "frames run long"; diag("on", "slow: " + DG.slow); },
           shown: function (k, i) { if (shownFn && is3()) try { shownFn(k, i); } catch (e) { } } });
         window.__mxpv3 = V3; st3 = "on";
+        try { var cm0 = tvCam(); if (cm0 !== "auto" && V3.camMode) V3.camMode(cm0); } catch (e) { }   /* fix46b: this TV's remembered camera */
         diag("on", "");
         if (race) apply3(); else released();
         show(); if (is3()) try { V3.resize(); } catch (e) { }
@@ -681,6 +713,11 @@
       onShown: function (fn) { shownFn = fn; },                                   /* the moments the 3D picture shows (the announcers) */
       onMode: function (fn) { modeFn = fn; },                                     /* 3D on / off (the layout) */
       camNext: function () { if (!is3() || !V3.camNext) return null; var id = V3.camNext(), l = V3.camModes().filter(function (x) { return x.id === id; })[0]; return l ? l.name : id; },
+      /* fix46b: the camera button's tools (the same view calls the solo page's button makes: race3d.js V.camModes / camMode / camNext / camState) */
+      camId: function () { try { return is3() && V3.camState ? V3.camState().mode : ""; } catch (e) { return ""; } },
+      camName: function () { try { if (!is3() || !V3.camState) return ""; var id = V3.camState().mode, l = V3.camModes().filter(function (x) { return x.id === id; })[0]; return l ? l.name : id; } catch (e) { return ""; } },
+      camModes: function () { try { return is3() && V3.camModes ? V3.camModes() : []; } catch (e) { return []; } },
+      camSet: function (id) { try { if (!is3() || !V3.camMode) return null; var m = V3.camMode(id), l = V3.camModes().filter(function (x) { return x.id === m; })[0]; return l ? l.name : m; } catch (e) { return null; } },
       setModel: function (rc) { if (T.setModel) T.setModel(rc); model = rc && rc.tm ? rc : null; if (V3 && race && !prep) try { V3.setModel(model, { clock: clock }); } catch (e) { } },   /* mxtime: the race clock of the time model rides the field (a 3D race still being built takes it with its riders: apply3) */
       modelOn: function () { return !!(T.model && T.model()); },
       rows: function () { return T.rows ? T.rows() : null; },                      /* the live timing tower at the race clock */
@@ -751,6 +788,7 @@
       '<div class="mxp-chips"><span class="mxp-chip is-hot" id="mxpLapC"></span><span class="mxp-chip" id="mxpHsC"></span><span class="mxp-chip" id="mxpYelC"></span><span class="mxp-chip" id="mxpFieldC"></span></div>' +
       '<div class="mxp-banner" id="mxpBanner" aria-live="polite"><b id="mxpBannerT"></b><span id="mxpBannerS"></span></div>' +
       '<div class="mxp-flash" id="mxpFlash"></div>' +
+      '<button type="button" class="bg-btn bg-btn--secondary mxp-cambtn" id="mxpCam" aria-label="Camera: Director. Press OK to change the camera." hidden><span>Camera: <b id="mxpCamN">Director</b></span><small>C / Play</small></button>' +
       '<div class="mxp-pip" id="mxpPip" aria-label="The cards"><div class="mxp-duel" id="mxpDuel"></div><div class="mxp-war" id="mxpWar"></div><div class="mxp-note" id="mxpNote"></div></div>' +
       "</div>" +
       '<aside class="mxp-side" aria-label="The timing tower"><div class="mxp-head"><div><b id="mxpTitle"></b><span id="mxpSub"></span></div><button type="button" class="bg-btn bg-btn--secondary mxp-skip" id="mxpSkip">Skip to the finish</button></div>' +
@@ -778,7 +816,7 @@
     function bcFlag(fx) { if (!BCM) { H.sfx(fx); return; } var rc = ui.rc, fin = !!rc && (rc.kind === "main" || !G.round); BCM.at("flag"); BCM.flag(fin, fx); }
     /* [/bcast] */
     var rv = raceView($("mxpLane"), $("mxpV3")); stats.rv = rv;
-    rv.onMode(function (on) { var p = $("mxp"); if (p) p.classList.toggle("is-3d", on); });
+    rv.onMode(function (on) { var p = $("mxp"); if (p) p.classList.toggle("is-3d", on); try { camBtn(); } catch (e) { } });
     $("mxpGate").innerHTML = A.gate();
 
     /* ---------- the announcers: the TV calls the race (the phones never load the voice: they stay silent). Same booth, same calls as mxwar/game.js ---------- */
@@ -791,7 +829,34 @@
     function annBand() {
       var on = annOn(), p = $("mxp"); if (!p) return;
       if (on !== p.classList.contains("has-cap")) { p.classList.toggle("has-cap", on); setTimeout(function () { try { onResize(); } catch (e) { } }, 0); }
+      annIdle();
     }
+    /* fix46b: the band's idle line says whether the TV can speak ("... · Voice ON · Aaron" / "... · Voice OFF · no speech voice · captions only"), refreshed when the voice engine is ready */
+    function annIdle() {
+      var cap = $("mxpCap"), i = cap && cap.querySelector(".mxp-capidle"); if (!i || !booth) return;
+      var st = null; try { st = booth.voiceStatus(); } catch (e) { st = null; }
+      i.textContent = "Calloway and Bramlett on the call" + (st && st.short ? " · " + st.short : "");
+    }
+    /* fix46b: the CAMERA button over the 3D picture: OK / a click (and C, Play/Pause) cycles the view's own list (Director, Chase, Broadcast, ... rv.camModes()); the choice is
+       kept on this TV (tvCam) and applied to every new 3D view; a phone's "TV camera" asks for a mode the same way (camSetBy) and the TV says who. Hidden in the 2D fallback. */
+    function camBtn() {
+      var b = $("mxpCam"); if (!b) return;
+      var on = rv.is3D() && (ui.ph === "race" || ui.ph === "gate"), nm = on ? rv.camName() : "";
+      if (b.hidden === !on && (!on || b.getAttribute("data-n") === nm)) return;
+      b.hidden = !on; if (!on) return;
+      b.setAttribute("data-n", nm); $("mxpCamN").textContent = nm; b.setAttribute("aria-label", "Camera: " + nm + ". Press OK to change the camera.");
+    }
+    function camCycle() {
+      if (!rv.is3D() || (ui.ph !== "race" && ui.ph !== "gate")) return false;
+      var nm = rv.camNext(); if (!nm) return false;
+      saveTvCam(rv.camId()); camBtn(); H.toast("Camera: " + nm); pushSoon(); return true;
+    }
+    function camSetBy(c, id) {
+      if (!rv.is3D() || typeof id !== "string") return false;
+      var nm = rv.camSet(id); if (!nm) return false;
+      saveTvCam(rv.camId()); camBtn(); H.toast("Camera: " + nm + " (set by " + H.name(c) + ")"); pushSoon(); return true;
+    }
+    function camInfo() { var on = rv.is3D(); return { on: on, id: on ? rv.camId() : "", name: on ? rv.camName() : "", modes: on ? rv.camModes() : [] }; }
     if (MX.Booth && MX.Announce && window.BGVoice) {
       try {
         booth = MX.Booth.create({ speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: false, quiet: skipSheetUp() }; }, onChange: annBand,
@@ -799,7 +864,7 @@
           career: function (n) { try { return MX.Journal ? MX.Journal.career(null, n) : []; } catch (e) { return []; } } });   /* mxann4: the people's earlier seasons on this TV */   /* the race clock the picture is at: the commentator reads the race at that moment */
         var capEls = booth.attach({ band: $("mxpCap") });
         if (capEls && capEls.band) { var idle = document.createElement("span"); idle.className = "mxp-capidle"; idle.textContent = "Calloway and Bramlett on the call"; $("mxpCap").appendChild(idle); }
-        annBand();
+        annBand(); try { window.BGVoice.onReady(function () { annIdle(); }); } catch (e) { }
       } catch (e) { booth = null; }
     }
     stats.booth = booth;
@@ -873,6 +938,7 @@
           last: s >= 0 && ui.lastCards[s] != null ? ui.lastCards[s] : null, out: !!(mine && mine.out), dnf: mine && mine.dnf ? mine.dnf.why : null, cr: mine ? mine.crashes | 0 : 0,
           war: w ? { n: w.n, down: w.down, up: w.up, won: w.won, lost: w.lost } : null, warOn: !!(ui.war && s >= 0 && ui.war.seats.indexOf(s) >= 0), warN: ui.war ? ui.war.n : 0,
           phase: rc.phase, need: s >= 0 && ui.need.indexOf(s) >= 0 && !ui.intents[s], hs: ui.hs != null ? nm(ui.hs) : "", yellow: !!(rc.yellow && !rc.over), top: top };
+        st.cam = camInfo();   /* fix46b: the TV camera control on the phones (on = the TV shows the 3D race) */
         beatPhoneSt(st, c, s);   /* mxbeat: the beat it flips for, the TV's race clock and the lock (the ring), down, his locked card, the beat line */
       }
       if (ui.pinfo) st.panel = ui.pinfo;
@@ -888,11 +954,14 @@
     H.onView(function (c, d) {
       stats.views++; if (!d || typeof d !== "object") return;
       if (beatView(c, d)) return;   /* mxbeat: a stamped flip, the Auto of a beat race */
+      if (d.cam != null) { stats.camSets = (stats.camSets || 0) + 1; if (camSetBy(c, String(d.cam))) H.push(c, safeSt(c, null)); return; }   /* fix46b: "TV camera" on a phone */
       if (d.auto != null) { auto[c] = !!d.auto; if (auto[c]) { H.interrupt(c); H.toast(H.name(c) + " turned on Auto"); } renderTower(null); H.push(c, safeSt(c, null)); }
     });
     twTimer = setInterval(function () { if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } } }, 250);
     pushTick = setInterval(function () { if (H.live() && ui.rc && ui.ph === "race" && !ui.rc.over && ui.rc.tm && !pushT) pushNow(); }, 5000);
-    H.onEnd(function () { clearInterval(twTimer); clearInterval(pushTick); clearTimeout(pushT); clearInterval(panelT); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); closeSkipSheet(); rv.destroy(); if (booth) try { booth.destroy(); } catch (e) { } });
+    var camIv = setInterval(function () { try { camBtn(); } catch (e) { } }, 400);   /* fix46b: the Camera button follows the phase and the 3D view */
+    $("mxpCam").onclick = function () { camCycle(); };
+    H.onEnd(function () { clearInterval(camIv); clearInterval(twTimer); clearInterval(pushTick); clearTimeout(pushT); clearInterval(panelT); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); closeSkipSheet(); rv.destroy(); if (booth) try { booth.destroy(); } catch (e) { } });
 
     /* ---------- the Victory: the season's top 16 (places 1..N, never shared: season.js standings break every tie) ---------- */
     H.standings(function () {
@@ -1153,8 +1222,9 @@
     var skipGate = false;
     function onKey(ev) {
       var ok = ev.key === "Enter" || ev.key === " " || ev.keyCode === 13 || ev.keyCode === 23;
-      if (ui.ph === "gate" && ok) { skipGate = true; ev.preventDefault(); ev.stopPropagation(); return; }
-      if ((ev.key === "c" || ev.key === "C" || ev.key === "MediaPlayPause" || ev.keyCode === 179) && rv.is3D() && (ui.ph === "race" || ui.ph === "gate")) { var cn = rv.camNext(); if (cn) H.toast("Camera: " + cn); ev.preventDefault(); return; }   /* the 3D race's camera presets */
+      var onCam = document.activeElement && document.activeElement.id === "mxpCam";   /* fix46b: OK on the focused Camera button changes the camera, it does not drop the gate */
+      if (ui.ph === "gate" && ok && !onCam) { skipGate = true; ev.preventDefault(); ev.stopPropagation(); return; }
+      if ((ev.key === "c" || ev.key === "C" || ev.key === "MediaPlayPause" || ev.keyCode === 179) && rv.is3D() && (ui.ph === "race" || ui.ph === "gate")) { camCycle(); ev.preventDefault(); return; }   /* the 3D race's camera presets (also saved on this TV, announced to the phones) */
       if (panelT && !/^(Shift|Control|Alt|Meta)$/.test(ev.key)) stopCountdown();
     }
     document.addEventListener("keydown", onKey, true);

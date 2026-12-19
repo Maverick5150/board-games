@@ -583,21 +583,10 @@ function annSeg(boxId,attr,items,cur,onPick){
 function annVoiceSelect(id,list,cur,def){
   var el=$(id); if(!el) return;
   var names=list.map(function(v){ return v.name; }), pick=cur&&names.indexOf(cur)>=0?cur:"";
-  el.innerHTML='<option value="">Automatic'+(def?" ("+esc(def)+")":"")+"</option>"+list.map(function(v){ return '<option value="'+esc(v.name)+'"'+(v.name===pick?" selected":"")+">"+esc((v.label||v.name)+(v.lang?" · "+v.lang:"")+" · man")+"</option>"; }).join("");
+  el.innerHTML='<option value="">Automatic'+(def?" ("+esc(def)+")":"")+"</option>"+list.map(function(v){ return '<option value="'+esc(v.name)+'"'+(v.name===pick?" selected":"")+">"+esc((v.label||v.name)+(v.lang?" · "+v.lang:"")+(v.male===false?" · lower pitch":" · man"))+"</option>"; }).join("");   /* (fix46b: a voice that is not known to be a man's is offered when the device has no man, and says so) */
 }
-/* The announcers are men (the CEO, 2026-10-18), so a device with no man's voice has no spoken announcers: captions, and the Menu says why (BGVoice ready().why) */
-function annNoVoice(why,info){
-  var cap="Wes Calloway and Hutch Bramlett show as captions.", tv=false; try{ tv=!!onTV(); }catch(e){}
-  if(why==="no-male-voice") return "This "+(tv?"TV":"device")+" has no man's voice installed, so "+cap+" The announcers are always men: a woman's voice is never used."+(tv?"":" Installing a man's English voice in the device's speech settings brings them back.")+(info?" Found on this "+(tv?"TV":"device")+": "+info+".":"");
-  if(why==="old-app") return "This copy of the app is too old to choose a man's voice, so "+cap+" Update the app (it offers the update when it opens) to hear them.";
-  if(why==="starting") return "The app's voices are still starting. Until they are, "+cap;
-  return "No English voice is available on this "+(tv?"TV":"device")+", so "+cap+(info?" Speech engine: "+info+".":"");
-}
-function annVoiceNames(v){
-  var a=v.la||v.a, b=v.lb||v.b;
-  if(!a) return v.native?" (the app's men's voices)":"";
-  return " (men's voice"+(b&&b!==a?"s: "+a+" and "+b:": "+a)+")";
-}
+/* fix46b: the Menu's plain voice statement is BGVoice.status().text, through the booth ("Voice: ON, male English voice X." / "Voice: OFF because ... Captions only."):
+   the old annNoVoice() wording (a man's voice or nothing) is gone, the ladder in ui/voice.js says what is used and why */
 function drawAnn(){
   var sec=$("annSec"); if(!sec) return;
   if(!BOOTH||!BOOTH.available()){ sec.hidden=true; return; }
@@ -613,22 +602,22 @@ function drawAnn(){
   if(pick){ annVoiceSelect("annVa",v.list,s.a,v.la||v.a); annVoiceSelect("annVb",v.list,s.b,v.lb||v.b); }
   $("annVol").parentNode.hidden=s.mode!=="voice";
   $("annHear").hidden=off;
-  var note;
-  if(off) note="The announcers are off: the race runs in silence.";
-  else if(s.mode==="captions") note="Captions only: Wes Calloway and Hutch Bramlett are shown on screen, nothing is spoken.";
-  else if(!v.ready) note="Looking for the voices on this device...";
-  else if(v.engine==="captions") note=annNoVoice(v.why,v.info);
-  else note="Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions"+annVoiceNames(v)+".";
+  var st=BOOTH.voiceStatus(), note=st.text;
+  if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions.";
+  else if(!off&&s.mode==="voice"&&v.ready) note+=" Wes Calloway and Hutch Bramlett show as captions.";
   $("annNote").textContent=note;
 }
 if(!drawAnn.bound){
   drawAnn.bound=true;
   $("annVa").addEventListener("change",function(e){ if(BOOTH){ BOOTH.set("a",e.target.value); drawAnn(); } });
   $("annVb").addEventListener("change",function(e){ if(BOOTH){ BOOTH.set("b",e.target.value); drawAnn(); } });
+  $("annHear").textContent="Test voice: hear the announcers";   /* (fix46b) */
   $("annHear").addEventListener("click",function(){
     if(!BOOTH) return;
-    var a=BOOTH.sample("a"), b=BOOTH.sample("b",true);
-    $("annHearNote").textContent=(a||"")+(b?" "+b:"");
+    var a=BOOTH.sample("a"), b=BOOTH.sample("b",true), said=(a||"")+(b?" "+b:"");
+    $("annHearNote").textContent=said||BOOTH.voiceStatus().text;
+    /* a moment later: did the engine start the line? (and the whole plain statement when nothing can be heard) */
+    setTimeout(function(){ var st=BOOTH.voiceStatus(); $("annHearNote").textContent=(said?said+" ":"")+(st.lastText?st.lastText+" ":"")+(st.ok?"":st.text); drawAnn(); },1800);
   });
 }
 function annSay(i){ var nm=humanNames(cfg.humans)[i]; return nm&&MX.Booth?MX.Booth.say.get(nm):""; }

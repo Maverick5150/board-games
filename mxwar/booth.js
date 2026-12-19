@@ -13,7 +13,8 @@
      booth.gate({G, key, people, drop(), stage(name)})   the start procedure (the opening, the 30-second board, sideways, the drop); .go() = a tap
      booth.state() / booth.restore(st) / booth.newSeason(st)         what a save keeps (the variety memory) / a fresh commentator
      booth.settings() / booth.set(key, value)   mode "voice" | "captions" | "off", chatter "less" | "normal" | "more", vol 0.2..1, a / b (voice names)
-     booth.voices() / booth.sample(who, queue, lv)   the pickers' list (men's voices only; la / lb = friendly names, why / info = why there is only captions and what the device has) / a test line in a voice (at level lv)
+     booth.voiceStatus() / booth.testVoice()   (fix46b) the plain sentence "Voice: ON, male English voice X" / "Voice: OFF because ..." and the Test voice button
+     booth.voices() / booth.sample(who, queue, lv)   the pickers' list (men's voices first, else the fallback voices at a lower pitch (level / lower tell which); la / lb = friendly names, why / info = why there is only captions and what the device has) / a test line in a voice (at level lv)
    A line's intensity (line.lv: 0 calm, 1 lively, 2 BIG, 3 HUGE, decided in announce.js by intensity.js) reaches the voice as its tier "T"+lv: the
    device voice lifts its rate and pitch a little by level and the caption marks a BIG or HUGE line; a HUGE line is an interrupt that nothing cuts.
      booth.attach(hosts)              mounts the caption strips: {band: element, top: element}
@@ -132,7 +133,18 @@ function create(o){
   B.voices=function(){
     var r=null, v=null; try{ r=V?V.ready():null; v=V?V.voices():null; }catch(e){}
     var list=v&&v.list?v.list:[];
-    return {ready:!!(r&&r.ready),engine:r?r.engine:"captions",native:!!(r&&r.engine==="native"),list:list,a:v&&v.a?v.a.name:"",b:v&&v.b?v.b.name:"",la:v&&v.a?(v.a.label||v.a.name):"",lb:v&&v.b?(v.b.label||v.b.name):"",same:!!(v&&v.same),why:r&&r.why?r.why:"",info:r&&r.info?r.info:"",picks:{a:S.a,b:S.b}};
+    return {ready:!!(r&&r.ready),engine:r?r.engine:"captions",native:!!(r&&r.engine==="native"),list:list,a:v&&v.a?v.a.name:"",b:v&&v.b?v.b.name:"",la:v&&v.a?(v.a.label||v.a.name):"",lb:v&&v.b?(v.b.label||v.b.name):"",same:!!(v&&v.same),why:r&&r.why?r.why:"",info:r&&r.info?r.info:"",picks:{a:S.a,b:S.b},level:r&&r.level?r.level:"",lower:!!(r&&r.lower)};
+  };
+  /* fix46b: THE PLAIN STATEMENT of the voice for a Menu: {text, short, ok, why, reason, level, engine, voiceA, voiceB, last, lastText, ...}
+     ("Voice: ON, male English voice Alex." / "Voice: OFF because this TV has no English speech voice installed. Captions only.");
+     it follows this booth's mode (On / Captions only / Off). Safe without the voice module. */
+  B.voiceStatus=function(){ return voiceStatus(V,S.mode); };
+  /* fix46b: the Test voice button: the caller, then the analyst, each in his own voice (captions too); returns {queued, said, status}.
+     Captions only: the two captions show (the status says why nothing is heard). Off: nothing, the status says so. */
+  B.testVoice=function(){
+    if(!V||typeof V.test!=="function"||!on()) return {queued:0,said:"",status:voiceStatus(V,S.mode)};
+    var r=null; try{ r=V.test(); }catch(e){ r=null; }
+    return {queued:r?r.queued:0,said:"Wes Calloway here. This is a test of the announcers. Can you hear me?",status:voiceStatus(V,S.mode)};
   };
   /* a test line in a voice (the settings' "Hear the announcers"): returns the text said, or "" when the announcers are Off; queue = after the line playing.
      With lv (0 calm, 1 lively, 2 BIG, 3 HUGE; Hutch tops out at BIG) it is a REAL line of the phrase bank with no slot, said at that level (the
@@ -290,10 +302,19 @@ function create(o){
   return B;
 }
 
+/* fix46b: the voice statement without a booth (the Party lobby's Announcers row asks before any race exists); mode = the stored mode (voice | captions | off) */
+function voiceStatus(V,mode){
+  V=V||g.BGVoice;
+  if(V&&typeof V.status==="function"){ try{ return V.status({mode:mode}); }catch(e){} }
+  var off=mode==="off";
+  return {mode:mode,ok:false,engine:"captions",level:"",lower:false,why:"no-voice",reason:off?"mode":"module",voiceA:"",voiceB:"",
+    text:off?"Voice: OFF because the announcers are switched off. Nothing is said and no captions show.":"Voice: OFF because the voice module did not load. Captions only.",
+    short:off?"Announcers off":"Voice OFF: captions only",lastText:"",last:null};
+}
 /* the settings kept on this device, read and written without a booth (the Party lobby's Announcers row) */
 function stored(){ return cleanSettings(lsGet(KEY)); }
 function store(patch){ var c=cleanSettings(Object.assign(stored(),patch||{})); lsSet(KEY,c); return c; }
-MX.Booth={create:create,KEY:KEY,SAYKEY:SAYKEY,clean:cleanSettings,stored:stored,store:store,
+MX.Booth={create:create,KEY:KEY,SAYKEY:SAYKEY,clean:cleanSettings,stored:stored,store:store,voiceStatus:function(mode){ return voiceStatus(null,mode||stored().mode); },
   /* the typed name -> how to say it, kept on this device (the setup's "How should the announcers say your name?") */
   say:{all:function(){ var m=lsGet(SAYKEY); return m&&typeof m==="object"?m:{}; },
     get:function(name){ var m=lsGet(SAYKEY); return m&&name&&typeof m[name]==="string"?m[name]:""; },

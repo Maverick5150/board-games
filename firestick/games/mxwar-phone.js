@@ -13,6 +13,7 @@
   var P = window.PartyGames; if (!P) return;
   var ID = "mxwar", MXA = window.MXWar && window.MXWar.Art;
   var sentStep = "", autoLocal = null, autoAt = 0, su = { key: "", num: "", bike: "" }, LKEY = "bg_mxwar_party";
+  var camLocal = null, camAt = 0, camOpen = false;   /* fix46b: the "TV camera" control: the mode this phone just asked for (until the TV confirms it), the list open */
   function css() {
     if (document.getElementById("mxph-css")) return;
     var st = document.createElement("style"); st.id = "mxph-css";
@@ -57,6 +58,16 @@
       Q + ".mxph-auto small{display:block;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2)}",
       Q + ".mxph-auto[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--gold-300)}",
       Q + ".mxph-auto:focus-visible{outline:none;box-shadow:var(--focus-ring)}",
+      /* fix46b: TV camera (asks the TV to change its 3D camera) */
+      Q + ".mxph-cam{display:grid;gap:.4rem}",
+      Q + ".mxph-camb{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;min-height:3rem;padding:.5rem .85rem;border:0;border-radius:var(--r-md);background:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}",
+      Q + ".mxph-camb small{display:block;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2)}",
+      Q + ".mxph-camv{font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
+      Q + ".mxph-camb:focus-visible," + Q + ".mxph-camo:focus-visible{outline:none;box-shadow:var(--focus-ring)}",
+      Q + ".mxph-camlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}",
+      Q + ".mxph-camlist[hidden]{display:none}",
+      Q + ".mxph-camo{min-height:2.75rem;padding:.4rem .6rem;border:0;border-radius:var(--r-md);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}",
+      Q + ".mxph-camo.is-on{box-shadow:inset 0 0 0 2px var(--gold-300);color:var(--gold-100)}",
       Q + ".mxph-box{display:flex;align-items:center;justify-content:center;gap:.85rem;min-height:5.5rem;margin:0;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-md)/1.35 var(--font-ui);color:var(--text-1);text-align:left}",
       Q + ".mxph-box.is-war{background:linear-gradient(180deg,#4a1216,#22080a);box-shadow:inset 0 0 0 1.5px #ff9d8a}",
       Q + ".mxph-box.is-yellow{background:linear-gradient(180deg,#4f3f06,#231b02);box-shadow:inset 0 0 0 1.5px #ffd21f}",
@@ -153,6 +164,7 @@
       var kind = asking ? A.st.ask : null;
       if (autoLocal != null && autoLocal === !!st.auto) autoLocal = null;
       if (autoLocal != null && Date.now() - autoAt > 2000) { autoAt = Date.now(); api.view({ auto: autoLocal }); }   // the TV has not confirmed the switch yet: say it again
+      if (camLocal != null && ((st.cam && st.cam.id === camLocal) || Date.now() - camAt > 4000)) camLocal = null;   // fix46b: the TV has the camera I asked for (or did not take it)
       var isAuto = autoLocal != null ? autoLocal : !!st.auto;
       var title = "Motocross War", sub = "Watch the TV.";
       if (st.ph === "signup") {
@@ -194,6 +206,7 @@
           if (R.cr && !R.out) html += '<p class="mxph-last">' + (R.cr > 1 ? "You crashed " + R.cr + " times and got back on." : "You crashed and got back on.") + "</p>";
         }
         if (R.hs) html += '<p class="mxph-last">Holeshot: ' + esc(R.hs) + "</p>";
+        if (st.cam && st.cam.on && st.cam.modes && st.cam.modes.length) html += camHTML(st.cam, esc);   /* fix46b: the TV camera (phones do not run 3D: this asks the TV) */
         html += R.tw && R.tw.length ? timingHTML(R, api) : runHTML(R.top, api);
       } else if (se) {
         html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
@@ -210,6 +223,7 @@
       var au = document.getElementById("mxAuto");
       if (au) au.onclick = function () { autoLocal = !isAuto; autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); au.querySelector("small").textContent = autoLocal ? "On: the TV flips for you every lap" : "Off: you press Flip every lap"; };
       var tk = document.getElementById("mxTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };
+      wireCam(api);
       if (st.ph === "signup" && asking && kind === "signup") wireSignup(st, api, numFocus);
       else if (asking && isAuto && (kind === "flip" || kind === "war")) {   // Auto is on but the TV still asked (the switch crossed the ask): answer it
         var stepNow = st.step;
@@ -217,8 +231,31 @@
       } else if (asking) api.focusFirst();
       beatDecorate(st, api, isAuto);   /* mxbeat: a beat race: the Flip button with its shot-clock ring (the TV's race clock), Auto at 0, stamped flips */
     },
-    reset: function () { sentStep = ""; autoLocal = null; su = { key: "", num: "", bike: "" }; bReset(); }
+    reset: function () { sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "" }; bReset(); }
   });
+
+  /* fix46b: TV camera: the button names the TV's camera now; it opens the list (the TV's own presets, from the TV: Director, Chase, Broadcast ...); a tap sends {cam: id}
+     to the TV, which applies it and shows "Camera: X (set by <name>)" (the last choice wins); the phone marks it at once and the TV's state confirms it */
+  function camHTML(cam, esc) {
+    var cur = camLocal != null ? camLocal : cam.id, hit = cam.modes.filter(function (m) { return m.id === cur; })[0], nm = hit ? hit.name : cam.name;
+    return '<div class="mxph-cam"><button type="button" class="mxph-camb" id="mxCam" aria-expanded="' + camOpen + '" aria-controls="mxCamList"><span>TV camera<small>Now: ' + esc(nm) + '</small></span><span class="mxph-camv" aria-hidden="true">' + (camOpen ? "Close" : "Change") + "</span></button>" +
+      '<div class="mxph-camlist" id="mxCamList" role="group" aria-label="TV camera"' + (camOpen ? "" : " hidden") + ">" +
+      cam.modes.map(function (m) { var on = m.id === cur; return '<button type="button" class="mxph-camo' + (on ? " is-on" : "") + '" data-cam="' + esc(m.id) + '" data-nm="' + esc(m.name) + '" aria-pressed="' + on + '">' + esc(m.name) + "</button>"; }).join("") + "</div></div>";
+  }
+  function wireCam(api) {
+    var cb = document.getElementById("mxCam"); if (!cb) return;
+    var list = document.getElementById("mxCamList"), opts = list ? list.querySelectorAll(".mxph-camo") : [];
+    cb.onclick = function () { camOpen = !camOpen; if (list) list.hidden = !camOpen; cb.setAttribute("aria-expanded", String(camOpen)); var v = cb.querySelector(".mxph-camv"); if (v) v.textContent = camOpen ? "Close" : "Change"; };
+    Array.prototype.forEach.call(opts, function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute("data-cam"); camLocal = id; camAt = Date.now(); camOpen = false;
+        api.view({ cam: id });
+        Array.prototype.forEach.call(opts, function (o) { var on = o === b; o.classList.toggle("is-on", on); o.setAttribute("aria-pressed", String(on)); });
+        if (list) list.hidden = true; cb.setAttribute("aria-expanded", "false");
+        var v = cb.querySelector(".mxph-camv"); if (v) v.textContent = "Change"; var sm = cb.querySelector("small"); if (sm) sm.textContent = "Now: " + b.getAttribute("data-nm");
+      };
+    });
+  }
 
   function warHTML(w) {
     var down = Math.min(3, w.down || 0), h = '<div class="mxph-box is-war" role="status"><span class="mxph-pile" aria-hidden="true">';
