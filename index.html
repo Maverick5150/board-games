@@ -22,6 +22,7 @@
 <script src="ui/icons.js" defer></script>
 <script src="ui/ui.js" defer></script>
 <script src="sound.js" defer></script>
+<script src="records.js" defer></script>
 <style>
   /* The hub on the shared Midnight Luxe system (ui/theme.css). Page layout only (hb- prefix); every control is a bg- class. */
   *, *::before, *::after{box-sizing:border-box}
@@ -134,6 +135,12 @@
   }
   html[data-tv] .hb-party{padding:0 1.25rem 0 1rem; gap:.6rem}
   html[data-tv] .hb-party .bg-ico{width:1.5rem; height:1.5rem}
+  .hb-rec2{display:none; order:2; gap:.4rem; padding:0 .8rem; border-radius:999px}
+  .hb-rec2 .bg-ico{width:1.125rem; height:1.125rem}
+  @media (max-width:30em){   /* phone upright: the bar has no room for a third button (the title would shrink to "Boar..."), so Records sits at the end of the "Pick a game" row instead */
+    html:not([data-tv]) .hb-rec{display:none}
+    html:not([data-tv]) .hb-rec2{display:inline-flex}
+  }
   /* ---------- Update available: a card under the bar when a new game (or a new version of the hub) is on the website; Update reloads ---------- */
   .hb-upd{position:fixed; z-index:30; left:50%; top:calc(var(--hb-bar-h, 4rem) + .5rem); transform:translateX(-50%); width:min(calc(100% - 2 * var(--gutter)), 42rem);
     display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:.5rem .75rem; padding:.75rem .875rem .75rem 1rem;
@@ -241,7 +248,7 @@
 <header class="bg-topbar" id="hbBar">
   <div class="bg-topbar__start"><span class="bg-emblem" aria-hidden="true" data-bg-mount="emblem"></span></div>
   <div class="bg-topbar__title"><span class="bg-eyebrow">Classic games</span><h1 class="bg-topbar__name">Board Games</h1></div>
-  <div class="bg-topbar__end"><a class="bg-btn bg-btn--ghost hb-party" id="hbParty" data-game="party" href="firestick/index.html" aria-label="Party Mode: play together. Join a party from this phone, or host one."><span data-hb-icon="tv" aria-hidden="true"></span><span class="hb-party__long">Party Mode</span><span class="hb-party__short" aria-hidden="true">Party</span></a></div>
+  <div class="bg-topbar__end"><button class="bg-btn bg-btn--ghost hb-party hb-rec" id="hbRecords" type="button" aria-label="Records: every game's date, who played, wins and losses"><span data-hb-icon="trophy" aria-hidden="true"></span><span class="hb-rec__long">Records</span></button><a class="bg-btn bg-btn--ghost hb-party" id="hbParty" data-game="party" href="firestick/index.html" aria-label="Party Mode: play together. Join a party from this phone, or host one."><span data-hb-icon="tv" aria-hidden="true"></span><span class="hb-party__long">Party Mode</span><span class="hb-party__short" aria-hidden="true">Party</span></a></div>
 </header>
 
   <div class="hb-upd" id="hbUpd" role="status" aria-live="polite" hidden>
@@ -265,7 +272,7 @@
   </section>
 
 <main class="hb-main" id="main">
-  <div class="bg-section hb-shelf-head"><span class="bg-eyebrow">Pick a game</span></div>
+  <div class="bg-section hb-shelf-head"><span class="bg-eyebrow">Pick a game</span><button class="bg-btn bg-btn--ghost bg-btn--sm hb-rec2" id="hbRecords2" type="button" aria-label="Records: every game's date, who played, wins and losses"><span data-hb-icon="trophy" aria-hidden="true"></span>Records</button></div>
   <nav class="bg-tiles hb-tiles" id="hbTiles" aria-label="Games">
 
     <a class="bg-tile" data-game="trouble" href="trouble/index.html" aria-label="Trouble, 2 to 4 players. Pop the die and race your pegs home.">
@@ -457,7 +464,7 @@
   }
 
   /* ---------- the hero follows the focused tile, and drifts through the games while nothing is focused (full effects only) ---------- */
-  function resting() { var a = doc.activeElement; return !(a && (a.closest && a.closest(".hb-tiles, .hb-hero, .hb-soon, #hbParty"))); }
+  function resting() { var a = doc.activeElement; return !(a && (a.closest && a.closest(".hb-tiles, .hb-hero, .hb-soon, #hbParty, #hbRecords, #hbRecords2"))); }
   function canRotate() {
     var b = B(); return !doc.hidden && heroSeen && resting() && !(window.Sound && Sound.panelOpen && Sound.panelOpen()) && b && b.effects && b.effects.motion && b.effects.motion() === "full";
   }
@@ -752,6 +759,14 @@
     party.addEventListener("focusin", function () { onTile("party"); if (okHint) okHint.textContent = "Party Mode"; });
     party.addEventListener("focusout", function () { if (okHint) okHint.textContent = "Open a game"; });
     $("#hbPartyClose").addEventListener("click", function () { if (b && b.sheet) b.sheet.close($("#hbPartySheet")); });
+
+    /* Records: the record book (records.js: date, who played, wins and losses of every game finished on this device); Back closes it like any sheet */
+    [$("#hbRecords"), $("#hbRecords2")].forEach(function (rec) {
+      if (!rec) return;
+      rec.addEventListener("click", function () { if (window.Records) Records.open(); });
+      rec.addEventListener("focusin", function () { if (okHint) okHint.textContent = "Open the records"; });
+      rec.addEventListener("focusout", function () { if (okHint) okHint.textContent = "Open a game"; });
+    });
 
     /* NEW on every game the player has not opened yet (localStorage "bg_hub_seen", guarded). The first time, everything on screen
        counts as seen except the newest games, so War, Snakes and Ladders, Candy Land, Egyptian War, Connect 4, Mancala, Crazy 8s, Checkers, Yahtzee, Golf, Battleship, Trash, Guess Who and Bingo show NEW; a game's chip goes once it is opened (its tile or Continue). */
