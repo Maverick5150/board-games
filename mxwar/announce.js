@@ -473,7 +473,7 @@ function create(o){
   /* the level a line would be said at, without spending anything (the moment's rules, the line's own kind; a follow-up takes its call's level) */
   function lvPreview(ev,tpl,ctx){
     var IN=INT(), D=MX.IntensityData; if(!IN||!IN.flagsOf||!D||!D.events) return 1;
-    var evd=D.events[ev], ln=evd&&evd.lines[+String(tpl).split("#")[1]]; if(!ln) return 1;
+    var evd=D.events[ev], ix=+String(tpl).split("#")[1], ln=evd&&evd.lines[ix]; if(!ln&&evd&&ix>=evd.lines.length) ln={d:0,max:3}; if(!ln) return 1;   /* (v48) a template added after the table was built takes its event's level */
     try{ var st=A.race&&A.race.lvs, E=ctx.follow&&st&&st.callE&&st.callE[ev]!=null?st.callE[ev]:IN.evalEvent(evd,IN.flagsOf(A,{ev:ev},ctx)).E; return Math.max(0,Math.min(ln.max,E+ln.d)); }catch(e){ return 1; }
   }
 
@@ -652,6 +652,7 @@ function create(o){
     var tail=text.slice(last); c+=tail; s+=sayLit(tail); if(tail) parts.push({t:"lit",c:tail,s:sayLit(tail)});
     return {c:sentenceCase(c),s:sentenceCase(s),parts:parts};
   }
+  var SAIDMS=2400000;   /* (v48) the same words are not said twice inside 40 minutes: a whole race (it was 10 minutes, and a 20-lap main event is longer: the same sentence came round twice in one race) */
   function render(ev,role,ctx,strict){
     var P=parse(ev).filter(function(tp){ return tp.role===role&&eligible(tp,ctx); });
     if(!P.length) return null;
@@ -705,7 +706,7 @@ function create(o){
           if(!out.c||/undefined|null|NaN|\{|\}/.test(out.c+out.s)) continue;
           var pp=pnPass(ev,tp,ctx,out,lvPreview(ev,tp.id,ctx)>=2); if(pp===false) continue; if(pp) out=pp;   /* mxann4: the person's name, as the rules allow */
           var heard=A.said[fnv(out.c)];
-          if(heard!=null&&now-heard<600000){ if(PRI[EV[ev].p]>=3&&heard<fbAt){ fbAt=heard; fb={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[]}; } continue; }
+          if(heard!=null&&now-heard<SAIDMS){ if(PRI[EV[ev].p]>=3&&heard<fbAt){ fbAt=heard; fb={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[]}; } continue; }
           return {tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[]};
         }
       }
@@ -730,7 +731,8 @@ function create(o){
     return it;
   }
   function resolveAfter(id){ A.q.forEach(function(x){ if(x.after===id){ x.after=null; x.due=Math.max(x.due,A.now+x.delay); x.exp=Math.max(x.exp,x.due+x.ttlMs); if(x.hard!=null) x.exp=Math.min(x.exp,x.hard); } }); }   /* hard: the last race's leftovers never outlive the next race's first 8 s (review) */
-  function estMs(who,text){ var w=wc(text); return Math.round((who==="a"?w/2.7:w/2.5)*1000+350+(/^Sideways\.$|^Board's sideways\.$/.test(text)?600:0)); }
+  /* (v48) the voice now says a line phrase by phrase with a breath between (ui/voice.js: about 120 ms at a comma, 240 at a full stop inside the line), so the line takes that long more */
+  function estMs(who,text){ var w=wc(text), t=String(text||""), br=(t.match(/[,;:\u2014]/g)||[]).length*125+(t.replace(/[.!?\u2026]+\s*$/,"").match(/[.!?\u2026]+(?=\s)/g)||[]).length*220; return Math.round((who==="a"?w/2.7:w/2.5)*1000+350+br+(/^Sideways\.$|^Board's sideways\.$/.test(text)?600:0)); }
   function boothBusy(){ var b=A.booth; if(A.now<b.until) return true; if(b.fb&&b.cur&&!b.cur.done&&A.now<b.cur.at+b.cur.est*2.5) return true; return false; }
   /* a line is made in the context of ITS race (a line spoken after the next race has been set up still reads its own race) */
   function inRace(it,fn){
@@ -763,7 +765,7 @@ function create(o){
     var who=pr.who, crew=B.crew[who];
     var line={id:"L"+(++A.id),who:who,name:crew.short,role:role,text:out.text,say:out.say,pri:it.pri,interrupt:!!cut||it.pri===3,ev:it.ev,tpl:out.tpl,
       lap:lapNo(),race:A.race?A.race.key:null,at:A.now,est:pr.est,ttl:Math.max(1000,it.exp-A.now),facts:ctx.facts,words:wc(out.text),
-      tier:E.t||"T1",parts:out.parts,follow:!!it.follow};   /* follow: the answer to the line before (mxann4: the tests read the two-man booth from it) */
+      tier:(role==="A"&&E.t==="T3")?"T2":(E.t||"T1"),parts:out.parts,follow:!!it.follow};   /* (v48) a line the intensity table does not know (added after it was built) takes its event's level; an analyst's at most BIG */   /* follow: the answer to the line before (mxann4: the tests read the two-man booth from it) */
     /* INTENSITY (BG_audit/sprint/mxvoice/intensity, INTENSITY.md): how excited the line sounds, 0 calm, 1 lively, 2 BIG, 3 HUGE, decided here from
        the race facts by mxwar/intensity.js (+ intensity-data.js). line.tier follows it, so the device voices lift their rate and pitch a little
        by level too; a recorded-voice player picks the take by line.lv. A HUGE line is an interrupt for the voice as well: nothing cuts it. */
@@ -884,7 +886,7 @@ function create(o){
   function nextDue(t,minPri){ var best=null; for(var i=0;i<A.q.length;i++){ var x=A.q[i]; if(x.after!=null||x.due<=t||(minPri!=null&&x.pri<minPri)) continue; if(!best||x.due<best.due) best=x; } return best; }
   /* the next moment a big call may start: the next interrupt in the queue, or the next lap's cards (a war), or the flag */
   function nextBigAt(t){ var n3=nextDue(t,3), at=n3?n3.due:Infinity, le=lapEndAt(); if(le!=null&&le>t-500&&le<at) at=le; return at; }
-  function pruneSaid(){ var t=A.now; for(var k in A.said) if(t-A.said[k]>=600000) delete A.said[k]; var m=A.tk.told; if(m) for(var f in m) if(t-m[f].at>=1800000) delete m[f]; }
+  function pruneSaid(){ var t=A.now; for(var k in A.said) if(t-A.said[k]>=SAIDMS) delete A.said[k]; var m=A.tk.told; if(m) for(var f in m) if(t-m[f].at>=1800000) delete m[f]; }
   function lastEnd(){ var b=A.booth; return b.cur?(b.cur.done?b.cur.end:b.cur.at+b.cur.est):b.lastEnd; }
   function gapNeeded(it){
     var b=A.booth; if(!b.cur) return 0;
@@ -3041,7 +3043,7 @@ function create(o){
   function upcoming(){ return A.q.filter(function(x){ return x.story&&x.race===(A.race&&A.race.key); }).map(function(x){ return {kind:x.story,at:x.due,riders:(x.subj||[]).slice(),ev:x.ev,pri:x.pri}; }).sort(function(a,b){ return a.at-b.at; }); }
   function setTrack(t){ t=t||{}; A.track.layout=t.layout||null; A.track.sectionAt=typeof t.sectionAt==="function"?t.sectionAt:null; }
   /* the variety memory (which lines were heard and how long ago) and the sitting's flags, for the page to keep with its save */
-  function state(){ var age={}, sd={}; for(var k in A.used) age[k]=Math.max(0,Math.round(A.now-A.used[k])); for(var h in A.said){ var a=A.now-A.said[h]; if(a<600000) sd[h]=Math.max(0,Math.round(a)); }
+  function state(){ var age={}, sd={}; for(var k in A.used) age[k]=Math.max(0,Math.round(A.now-A.used[k])); for(var h in A.said){ var a=A.now-A.said[h]; if(a<SAIDMS) sd[h]=Math.max(0,Math.round(a)); }
     var out={v:1,recent:A.recent,age:age,sit:A.sit,said:sd}; if(A.mem){ memPrune(); out.mem=A.mem; }   /* mxann4: mem = the ledger (what was said about the season: a reload grades the right pick and tells nothing twice) */
     return JSON.parse(JSON.stringify(out)); }   /* said: the texts of the last 10 minutes (hashes), so a reload never repeats them */
   function restore(st,now){ if(!st||st.v!==1) return; if(now!=null) A.now=now; if(Array.isArray(st.recent)) A.recent=st.recent.slice(-12); if(st.age) for(var k in st.age) A.used[k]=A.now-(+st.age[k]||0); if(st.sit) for(var k2 in st.sit) A.sit[k2]=st.sit[k2]; if(st.said&&typeof st.said==="object") for(var h in st.said) A.said[h]=A.now-(+st.said[h]||0);

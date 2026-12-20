@@ -590,7 +590,8 @@ function annSeg(boxId,attr,items,cur,onPick){
 function annVoiceSelect(id,list,cur,def){
   var el=$(id); if(!el) return;
   var names=list.map(function(v){ return v.name; }), pick=cur&&names.indexOf(cur)>=0?cur:"";
-  el.innerHTML='<option value="">Automatic'+(def?" ("+esc(def)+")":"")+"</option>"+list.map(function(v){ return '<option value="'+esc(v.name)+'"'+(v.name===pick?" selected":"")+">"+esc((v.label||v.name)+(v.lang?" · "+v.lang:"")+(v.male===false?" · lower pitch":" · man"))+"</option>"; }).join("");   /* (fix46b: a voice that is not known to be a man's is offered when the device has no man, and says so) */
+  /* (v48) every English voice the device has, best quality first, each with its quality in words ("natural quality" ... "basic, robotic quality"); Automatic = the best one */
+  el.innerHTML='<option value="">Automatic'+(def?" ("+esc(def)+")":"")+"</option>"+list.map(function(v){ return '<option value="'+esc(v.name)+'"'+(v.name===pick?" selected":"")+">"+esc(MX.Booth.voiceLabel(v))+"</option>"; }).join("");
 }
 /* fix46b: the Menu's plain voice statement is BGVoice.status().text, through the booth ("Voice: ON, male English voice X." / "Voice: OFF because ... Captions only."):
    the old annNoVoice() wording (a man's voice or nothing) is gone, the ladder in ui/voice.js says what is used and why */
@@ -610,7 +611,7 @@ function drawAnn(){
   $("annVol").parentNode.hidden=s.mode!=="voice";
   $("annHear").hidden=off;
   var st=BOOTH.voiceStatus(), note=st.text;
-  if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions.";
+  if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"?" This app uses the device's own speech engine and picks the voice itself, so there is no voice list to choose from here.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
   else if(!off&&s.mode==="voice"&&v.ready) note+=" Wes Calloway and Hutch Bramlett show as captions.";
   $("annNote").textContent=note;
 }
