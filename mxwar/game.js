@@ -417,7 +417,7 @@ function drawLength(){
    skipped to the finish (with a confirm). */
 var RACE_EXTRA_S=75;
 /* mxbeat: what a race is now (ACTION-PLAN-v3.md): a War flip every 10 seconds */
-var BEAT_WORDS="Every 10 seconds every rider turns a card of War (your Flip, or Auto), and the cards decide the places: the most cards when the flag falls wins.";   /* a race's line-up, gate, banners and results sheet: about a minute and a quarter */
+var BEAT_WORDS="Every rider turns a card of War with every hand, about every "+(MX.Beat&&MX.Beat.HAND_MS<5000?"second":"10 seconds")+" (the cards turn by themselves), and the cards decide the places: the most cards when the flag falls wins.";   /* a race's line-up, gate, banners and results sheet: about a minute and a quarter */
 function lapSec(){ if(G){ try{ return S.lapOf(G); }catch(e){} } return 55; }
 function lapMs(){ return lapSec()*1000; }
 /* mxtimewire: the race's real first lap (ms; 0 = none researched) and a lap time in words (a stadium lap "54.8 s", an outdoor "2:26.5") */
@@ -1319,7 +1319,7 @@ function clock3D(){ var T=TRK; return T&&T.tick?T.tick():0; }
 /* the race's real lap (season.js: the night's researched lap, the era's, or the track's estimate) */
 function realLap(){ if(G){ try{ return S.lapOf(G); }catch(e){} } return 0; }
 /* the race clock runs at real speed (1); a test that shortens the lap (Season.lapOf) runs it faster by the same factor */
-function modelRate(rc){ return Math.max(0.05,(rc.tm.p||55)/Math.max(0.5,lapSec())); }
+function modelRate(rc){ return Math.max(0.05,(rc.tm.p0||rc.tm.p||55)/Math.max(0.5,lapSec())); }   /* (p0: the researched lap, before the race's pace: the race clock runs at one second a second) */
 function modelOn(){ var T=TRK; return !!(T&&T.model&&T.model()&&ui.rc&&ui.rc.tm&&MX.Time); }
 /* a first guess at a lap's length on screen (the track learns the real one from the laps it sees) */
 /* review fix: the first guess is the MEASURED lap time at this Game speed (LAP_S, the setup's estimate; a race without you is watched
@@ -1679,7 +1679,10 @@ $("arena").addEventListener("click",function(ev){ if(ev.target&&ev.target.closes
 var btimer=0, bringRaf=0, bringT=0;
 function beatRace(){ var rc=ui.rc; return !!(rc&&rc.tm&&rc.tm.v===4&&MX.Beat); }
 function bOn(){ return !!G&&ui.view==="race"&&beatRace(); }
-function autoOf(s){ var rc=ui.rc; return !!(rc&&rc.autoS&&rc.autoS[s]); }
+function fastB(){ var rc=ui.rc; return !!(rc&&rc.tm&&MX.Beat&&MX.Beat.fast&&MX.Beat.fast(rc.tm)); }   /* fast hands: the cards turn by themselves (no Flip, no shot clock) */
+function handWord(){ var rc=ui.rc; return rc&&rc.tm&&MX.Beat&&MX.Beat.handWord?MX.Beat.handWord(rc.tm):"every 10 seconds"; }
+function flipMs(){ return Math.max(250,Math.min(400,sp(320))); }   /* the card's flip on the card window in fast hands: 0.25 to 0.4 s */
+function autoOf(s){ var rc=ui.rc; return !!(rc&&((rc.autoS&&rc.autoS[s])||fastB())); }
 function setAutoS(s,on){ var rc=ui.rc; if(!rc) return; if(!rc.autoS) rc.autoS={}; rc.autoS[s]=!!on; }
 function bInit(){
   var rc=ui.rc; if(!rc) return;
@@ -1722,7 +1725,7 @@ function beatNow(){
   captureFacts();
   var fin=ev.some(function(e){ return e.e==="raceDone"; });
   annFeed(ui.bb?(fin?ui.bb.end(rc,ev):ui.bb.beat(rc,ev)):ev);
-  if(rc.battle%3===0||fin||ev.some(function(e){ return e.e==="crash"||e.e==="flag"||(e.e==="war"&&e.seats.some(function(x){ return isHumanId(seatId(x)); })); })) save();
+  if(rc.battle%(fastB()?10:3)===0||fin||ev.some(function(e){ return e.e==="crash"||e.e==="flag"||(!fastB()&&e.e==="war"&&e.seats.some(function(x){ return isHumanId(seatId(x)); })); })) save();   /* (fast hands: a save about every 12 s of race, not at every war) */
   playBeat(ev).then(null,function(e){ try{ console.warn("mxwar: beat show",e); }catch(x){} });
   beatDrive();
 }
@@ -1760,8 +1763,9 @@ function beatControls(){
   auto.hidden=!hs.length||rc.over; skip.hidden=!!rc.over;
   auto.setAttribute("aria-checked",String(hs.length?hs.every(autoOf):!!cfg.auto));
   bChips(multi&&!rc.over);
-  var lbl="Flip", sub="", t="";
-  if(!multi&&hs.length){
+  var lbl="Flip", sub="", t="", fast=fastB();
+  if(fast){ auto.hidden=true; f.hidden=true; bChips(false); }   /* fast hands: no Flip, no Auto, no shot clock: the cards turn by themselves */
+  if(!multi&&hs.length&&!fast){
     var s=hs[0], R=rc.r[s], M=rc.tm.r[s], dl=bDownLeft(s,ct);
     if(M.fin){ lbl="Finished"; sub=M.fin.laps===rc.tm.L?"at the line":"a lap down"; }
     else if(M.dnf||R.out){ lbl=M.dnf&&M.dnf.why==="cards"||(!M.dnf&&R.out&&R.dnf&&R.dnf.why==="cards")?"Out of cards":"Crashed out"; sub="the race goes on"; }
@@ -1773,15 +1777,17 @@ function beatControls(){
     if(lbl!=="Flip") f.removeAttribute("aria-label");
     f.hidden=rc.over||!!M.fin||!!M.dnf;
   } else f.hidden=true;
+  if(fast) f.hidden=true;
   $("flipLabel").textContent=lbl; $("flipSub").textContent=sub; $("flipSub").hidden=!sub; f.classList.toggle("is-stack",!!sub&&lbl.length>12);
   f.disabled=false;
   if(skipQ&&!rc.over) t="Skipping to the finish...";
   else if(rc.over) t="Checkered flag.";
   else if(!hs.length) t=G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";
+  else if(fast) t=hs.length===1&&rc.tm.r[hs[0]].fin?"You're in. The others ride to the line.":"The cards turn by themselves "+handWord()+".";
   else if(multi) t="Each of you: tap your name to flip. Miss your 10 seconds and your Auto flip takes over.";
   else { var s1=hs[0]; t=rc.tm.r[s1].fin?"You're in. The others ride to the line.":bDownLeft(s1,ct)>0?"Down: your card turns by itself, no shot clock while you're down.":autoOf(s1)?"Auto: your card flips every 10 seconds. Tap to play your own cards.":"Flip every 10 seconds. Miss one and Auto flip takes over (one tap turns it off)."; }
   if(stat.textContent!==t) stat.textContent=t;
-  $("hintOk").textContent=f.hidden?(skip.hidden?"Flip":"Skip to the finish"):(hs.length&&autoOf(hs[0])?"Flip yourself":"Flip");
+  $("hintOk").textContent=f.hidden?(skip.hidden?(fast?"Watch":"Flip"):"Skip to the finish"):(hs.length&&autoOf(hs[0])?"Flip yourself":"Flip");
   if(onTV()&&!busy){ var mc=multi?document.querySelector("#bChips button"):mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
   return true;
 }
@@ -1811,7 +1817,7 @@ function bRingDraw(off){
   var rc=ui.rc, els=[], hs=raceHumans();
   var box=$("bChips"), multi=hs.length>1&&box&&!box.hidden;
   if(multi) box.querySelectorAll("button").forEach(function(b){ els.push([b,+b.getAttribute("data-s")]); }); else if(hs.length) els.push([$("flipBtn"),hs[0]]);
-  var ct=off||!rc?0:(setupShown()?track().clock():bClock()), left=rc?bLeft(ct):0, sec=Math.ceil(left/1000), frac=Math.max(0,Math.min(1,left/(MX.Beat?MX.Beat.D:10000)));
+  var ct=off||!rc?0:(setupShown()?track().clock():bClock()), left=rc?bLeft(ct):0, sec=Math.ceil(left/1000), frac=Math.max(0,Math.min(1,left/(MX.Beat&&rc&&rc.tm?MX.Beat.dOf(rc.tm):10000)));
   var shown=false;
   els.forEach(function(x){ var b=x[0], s=x[1], on=!off&&!!rc&&!rc.over&&rc.phase!=="gate"&&RC.need(rc).indexOf(s)>=0&&!rc.pick[s]&&!autoOf(s)&&!bDown(s,ct);
     b.classList.toggle("mx-ring",on); if(on){ shown=true; b.style.setProperty("--ring",frac.toFixed(3)); b.classList.toggle("is-low",sec<=3); var nb=b.querySelector(".mx-shot b"), tx=String(Math.max(0,sec)); if(nb&&nb.textContent!==tx) nb.textContent=tx; } else { b.classList.remove("is-low"); } });
@@ -1827,7 +1833,7 @@ async function playBeat(ev){
     if(e.e==="out"){ logLine(whoList(e.seats)+(e.seats.length>1?" are":" is")+" out of cards."); }
     if(e.e==="crash"&&e.kind==="out"){ ui.twMark={fight:[e.s],until:Date.now()+2500}; } });
   if(rev) rev.cards.forEach(function(x){ ui.lastCards[x.s]=x.c; });
-  ev.forEach(function(e){ if(e.e==="war"&&!stale()){ var top=e.seats.some(function(x){ return ui.order.indexOf(x)>=0&&ui.order.indexOf(x)<3; }); if(top&&!e.seats.some(function(x){ return isHumanId(seatId(x)); })) logLine((e.n>1?warWordP(e.n)+": ":"War: ")+whoList(e.tied)+"."); } });
+  ev.forEach(function(e){ if(e.e==="war"&&!stale()&&(!fastB()||(Date.now()-(ui.wLogT|0)>4000&&(ui.wLogT=Date.now())))){ var top=e.seats.some(function(x){ return ui.order.indexOf(x)>=0&&ui.order.indexOf(x)<3; }); if(top&&!e.seats.some(function(x){ return isHumanId(seatId(x)); })) logLine((e.n>1?warWordP(e.n)+": ":"War: ")+whoList(e.tied)+"."); } });
   ui.order=RC.standings(rc).map(function(r){ return r.s; });
   drawTower(); chips(); syncControls();
   if(rev&&!stale()) await bBoard(rev,ev,stale);
@@ -1863,8 +1869,9 @@ function bSlots(x,anim){
   $("warRow").innerHTML=""; pipNote(null); $("youSlot").hidden=false; $("topSlot").hidden=false;
   if(h>=0&&me===h) lab($("youLab"),G.humans.length>1?"Card of":"Your card",G.humans.length>1?"Card":"You"); else lab($("youLab"),"Race leader","Leader");
   $("youWho").innerHTML=me>=0?whoHTML(me):""; $("youCard").classList.remove("is-win"); $("topCard").classList.remove("is-win");
-  if(anim) ps.push(flipCard($("youCard"),x.c,sp(300))); else setCard($("youCard"),x.c,x.c!=null);
-  if(x.other!=null){ lab($("topLab"),x.lab,x.slab); $("topWho").innerHTML=whoHTML(x.other); if(anim) ps.push(flipCard($("topCard"),x.oc,sp(300))); else setCard($("topCard"),x.oc,x.oc!=null); }
+  var fm=fastB()?flipMs():sp(300);   /* (fast hands: the flip is 0.25 to 0.4 s, whatever the Game speed) */
+  if(anim) ps.push(flipCard($("youCard"),x.c,fm)); else setCard($("youCard"),x.c,x.c!=null);
+  if(x.other!=null){ lab($("topLab"),x.lab,x.slab); $("topWho").innerHTML=whoHTML(x.other); if(anim) ps.push(flipCard($("topCard"),x.oc,fm)); else setCard($("topCard"),x.oc,x.oc!=null); }
   else { setCard($("topCard"),null,false); $("topWho").innerHTML=""; lab($("topLab"),x.kind==="lead"?"Leading":x.kind==="dead"?"Dead heat":"On his own",x.kind==="lead"?"Lead":x.kind==="dead"?"Tie":"Alone"); }
   $("midBig").textContent=x.b===1?"Gate":"Beat"; $("midSmall").textContent=x.b===1?"the drop":String(x.b);
   placeMid();
@@ -1898,7 +1905,7 @@ function bChipDraw(el){
   var rc=ui.rc, x=ui.bChip&&ui.bChip.rc===rc?ui.bChip:null, html;
   function mini(id,cls){ return id!=null?'<span class="mx-tw__c'+(A.chipRed(id)?" is-red":"")+(cls?" "+cls:"")+'">'+A.chip(id)+"</span>":'<span class="mx-tw__c is-none"></span>'; }
   var who=function(s){ return s>=0&&isHumanId(seatId(s))?(G.humans.length>1?esc(shortOf(s)):"You"):"Leader"; };
-  if(rc.phase==="gate"||!x||x.me==null||x.me<0) html='<span class="mx-tchip__l">Cards</span><span class="mx-tchip__n">every 10 seconds</span>';
+  if(rc.phase==="gate"||!x||x.me==null||x.me<0) html='<span class="mx-tchip__l">Cards</span><span class="mx-tchip__n">'+handWord()+'</span>';
   else if(x.locked!=null) html='<span class="mx-tchip__l">'+who(x.lockS)+'</span>'+mini(x.locked)+'<span class="mx-tchip__w">Card in</span>';
   else if(x.other==null) html='<span class="mx-tchip__l">'+who(x.me)+'</span>'+mini(x.c,x.kind==="lead"?"is-top":"")+'<span class="mx-tchip__w">'+(x.kind==="lead"?"Leading":x.kind==="dead"?"Dead heat":"Alone")+"</span>";
   else html='<span class="mx-tchip__l">'+who(x.me)+'</span>'+mini(x.c,x.won?"is-top":"")+'<span class="mx-tchip__sep" aria-hidden="true"></span><span class="mx-tchip__l">'+esc(x.kind==="war"?"War":x.slab)+'</span>'+mini(x.oc,!x.won&&!x.even?"is-top":"")+'<span class="mx-tchip__n">'+esc(shortOf(x.other))+"</span>"+(function(){ var hw=MX.Beat&&RC.handView?bHandWords(RC.handView(rc,x.me)):null; return hw?'<span class="mx-tchip__w">'+esc(hw.big)+"</span>":""; })();
@@ -1910,8 +1917,13 @@ async function bBoard(rev,ev,stale){
   var x=bBattle(), tab=x.tab, ti=x.ti; ui.bChip=x;
   drawChip();
   Sound.sfx("card");
-  await bSlots(x,true); if(stale()) return;
-  if(x.kind==="war"&&tab){
+  var sl=bSlots(x,true); if(fastB()) bHandMid(x);   /* (fast hands: the words are up as the cards turn: the next hand may come before the flip is over) */
+  await sl; if(stale()) return;
+  if(fastB()&&x.kind==="war"&&tab){   /* fast hands: a war is one line in the middle of the window (WAR, who won, the stack) and a cannon; no staged war (the next hand is 1.25 s away) */
+    if(Date.now()-(ui.wSfxT|0)>2500){ ui.wSfxT=Date.now(); Sound.sfx("cannon"); }
+    ev.forEach(function(e){ if(e.e==="crash"&&e.tab===ti){ var Rc=G.riders[seatId(e.s)]; logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?" loses the "+warWordP(e.depth).toLowerCase()+": out of the race.":" loses the double war: down, and remounts.")); } });
+    bMarks(x);
+  } else if(x.kind==="war"&&tab){
     if(restable()) pipOpen();   /* a war at the person's table (or the leader's): the resting chip opens to the window for it */
     var wev=ev.filter(function(e){ return e.tab===ti&&(e.e==="war"||(e.e==="reveal"&&e.w>0)||e.e==="win"||e.e==="crash"); });
     for(var i=0;i<wev.length;i++){ var e=wev[i]; if(stale()) return;
@@ -1930,7 +1942,7 @@ async function bBoard(rev,ev,stale){
 /* the flag on show for a beat race picked up again: the model's own white / checkered flag at the race clock */
 function bFlagNow(rc){ var T=track(), ct=T?T.clock():0, tm=rc.tm; return tm.flag!=null&&ct>=tm.flag?"checkered":tm.white!=null&&ct>=tm.white?"white":null; }
 /* the results: "You flipped 64 of 71 cards yourself" (a beat race; the gate's card turns with the drop and is not counted) */
-function bFlipsChip(L,simmed){ if(simmed||!L||!L.flips) return ""; var me=G.humans, out=[]; me.forEach(function(id){ var f=L.flips[id]; if(!f) return; var tot=(f.own|0)+(f.auto|0); if(!tot) return; out.push(me.length>1?G.riders[id].name+" flipped "+f.own+" of "+tot+" cards":"You flipped "+f.own+" of "+tot+" cards yourself"); }); return out.map(function(t){ return '<span class="mx-chip">'+esc(t)+"</span>"; }).join(""); }
+function bFlipsChip(L,simmed){ if(simmed||!L||!L.flips||(ui.rc&&ui.rc.tm&&MX.Beat.fast(ui.rc.tm))) return ""; var me=G.humans, out=[]; me.forEach(function(id){ var f=L.flips[id]; if(!f) return; var tot=(f.own|0)+(f.auto|0); if(!tot) return; out.push(me.length>1?G.riders[id].name+" flipped "+f.own+" of "+tot+" cards":"You flipped "+f.own+" of "+tot+" cards yourself"); }); return out.map(function(t){ return '<span class="mx-chip">'+esc(t)+"</span>"; }).join(""); }
 /* the battle board's line for a beat: its tables, chases, wars and crashes */
 function bBoardLine(L){ if(!L) return ""; var nt=L.tabs?L.tabs.filter(function(t){ return !t.alone; }).length:(L.t|0), nw=L.tabs?L.tabs.filter(function(t){ return t.war>0; }).length:(L.w|0), nc=Array.isArray(L.cr)?L.cr.length:(L.cr|0), nch=L.ch&&typeof L.ch==="object"?Object.keys(L.ch).length:(L.ch|0);
   return "Battle "+L.b+" · "+plural(nt,"table")+(nch?" · "+plural(nch,"chase"):"")+(nw?" · "+plural(nw,"war"):"")+(nc?" · "+(nc>1?nc+" crashes":"a crash")+", yellow flag":""); }
@@ -1951,7 +1963,7 @@ function beatTrackEvent(e){
       if(w>=0) banner("Checkered flag",MX.Beat.flagText(rc,w,nm(w)),dl(1500),"is-flag",true); chips(); renderTower({win:w}); syncControls(); break; }
     case "down": {
       annFeed(ui.bb.down(rc,e.s));
-      if(rc.pile&&rc.pile.indexOf(e.s)>=0&&e.k===1&&e.t<MX.Beat.D){ var R=G.riders[seatId(e.s)]; if(!ui.pileSaid||ui.pileSaid!==rc){ ui.pileSaid=rc; var all=rc.pile.map(function(x){ var Rx=G.riders[seatId(x)]; return "#"+Rx.plate+" "+Rx.name; });
+      if(rc.pile&&rc.pile.indexOf(e.s)>=0&&e.k===1&&e.t<MX.Beat.w1Of(rc.tm)){ var R=G.riders[seatId(e.s)]; if(!ui.pileSaid||ui.pileSaid!==rc){ ui.pileSaid=rc; var all=rc.pile.map(function(x){ var Rx=G.riders[seatId(x)]; return "#"+Rx.plate+" "+Rx.name; });
         banner("Trouble in turn one!",(all.length>2?all.length+" riders":listNames(all))+(all.length>1?" are":" is")+" down in the pack",dl(1500),"is-yellow"); logLine("Trouble in turn one: "+listNames(all)+" down in the pack (the lowest card off the gate)."); } }
       break; }
     case "pass": if(e.pos===1&&!e.crash) annFeed(ui.bb.lead(rc,e.a,e.d)); break;
@@ -1989,10 +2001,10 @@ function beatYou(rows){
   if(!chip&&tagEl){ chip=document.createElement("span"); chip.id="youAuto"; chip.className="mx-autochip"; chip.textContent="AUTO"; tagEl.parentNode.insertBefore(chip,tagEl.nextSibling); }
   if(chip) chip.hidden=!autoOf(s)||rc.over;
   var pre=rc.phase==="gate"||rc.tm.k===0, line=null;
-  if(pre){ var ctB=cutNow(); line=(ctB&&ctB.rule?ctB.rule+". ":"")+MX.Time.RULES_BEAT; }   /* (brief-47 F1: the advance rule in one line at the gate) */
+  if(pre){ var ctB=cutNow(); line=(ctB&&ctB.rule?ctB.rule+". ":"")+(MX.Time.rulesBeat?MX.Time.rulesBeat(rc.tm):MX.Time.RULES_BEAT); }   /* (brief-47 F1: the advance rule in one line at the gate) */
   else if(ui.you[s]&&ui.you[s].s===s&&ui.youAt&&Date.now()-ui.youAt<6000*speedFactor()) line=null;   /* (his lap just ended: the lap's own line for a few seconds, then the beat line again) */
   else { var bl=MX.Beat.beatLine(rc,s,nameOfSeat), ct=bClock(), dl=bDownLeft(s,ct);
-    if(dl>0&&!(rc.pile&&rc.pile.indexOf(s)>=0&&rc.tm.r[s].hold.length===1&&rc.tm.r[s].hold[0][0]<MX.Beat.D)) line="Down: back on the bike in "+dl+" s";
+    if(dl>0&&!(rc.pile&&rc.pile.indexOf(s)>=0&&rc.tm.r[s].hold.length===1&&rc.tm.r[s].hold[0][0]<MX.Beat.w1Of(rc.tm))) line="Down: back on the bike in "+dl+" s";
     else if(dl>0) line="Lowest card off the gate: down in the pack · back on the bike in "+dl+" s";
     else if(bl&&(bl.kind==="D"||bl.kind==="P")) line="Back on the bike: race on";
     else if(bl) line=bl.text; }
@@ -2016,7 +2028,7 @@ function beatCss(){
   document.head.appendChild(st);
 }
 beatCss();
-(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent="Your card turns by itself every 10 seconds. Off: you flip every 10 seconds, and a missed flip turns Auto flip back on."; })();
+(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent=MX.Beat&&MX.Beat.HAND_MS<5000?"The cards turn by themselves, about every second, so there is nothing to flip. (A race saved before keeps its own 10-second flip.)":"Your card turns by itself every 10 seconds. Off: you flip every 10 seconds, and a missed flip turns Auto flip back on."; })();
 document.addEventListener("visibilitychange",function(){ if(!beatRace()) return; trackShow(); if(!document.hidden) beatDrive(); else { clearTimeout(btimer); btimer=0; } });
 /* the Auto switch in a beat race sets every person's Auto from what they have now (one person on Auto by his shot clock: the tap turns it off) */
 ["autoBtn","autoRow"].forEach(function(id){ $(id).addEventListener("click",function(){ if(bOn()){ var hs=raceHumans(); if(hs.length) cfg.auto=hs.every(autoOf); } },true); $(id).addEventListener("click",function(){ beatAutoAll(cfg.auto); }); });

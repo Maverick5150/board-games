@@ -723,9 +723,11 @@ function eventLine(G,e,nameOf,me){
 /* the crash rules in one sentence (the War decides them; the model only adds the seconds): shown on the gate card of the hub and the phones */
 var RULES="Lose a double war: crash and remount. Lose a triple war: crash out. Yellow flag next lap.";
 /* mxbeat: the gate panel of a beat race teaches the 10-second rule before the first card (ACTION-PLAN-v3.md 2.3) and the CEO's gate-drop pile-up */
+var RULES_BEAT_FAST="Your card turns by itself with every hand, about every second. The lowest card off the gate goes down in the pack. The most cards when the flag falls wins the race.";
+function rulesBeat(tm){ return tm&&tm.D>0&&tm.D<5000?RULES_BEAT_FAST:RULES_BEAT; }
 var RULES_BEAT="Flip every 10 seconds. Miss one and Auto flip takes over (one tap turns it off). The lowest card off the gate goes down in the pack. The most cards when the flag falls wins the race.";
 
-var MX_Time={ RULES:RULES, RULES_BEAT:RULES_BEAT, v4:v4, holdOf:holdOf, BASE:BASE, CLS:CLS, classOf:classOf, era:era, cardsFor:cardsFor, init:init, adopt:adopt, trim:trim, lap:lap, complete:complete, finish:finish, standings:standings, result:result,
+var MX_Time={ RULES:RULES, RULES_BEAT:RULES_BEAT, rulesBeat:rulesBeat, v4:v4, holdOf:holdOf, BASE:BASE, CLS:CLS, classOf:classOf, era:era, cardsFor:cardsFor, init:init, adopt:adopt, trim:trim, lap:lap, complete:complete, finish:finish, standings:standings, result:result,
   knots:knots, progress:progress, progressAt:progressAt, timeAt:timeAt, splits:splits, tower:tower, packet:packet, infoOf:infoOf, run:run, ratio:ratio, handQ:handQ,
   fmtLap:fmtLap, fmtRace:fmtRace, fmtGap:fmtGap, fmtGapShort:fmtGapShort, gapText:gapText, secText:secText, ordText:ordText, rankWord:rankWord, lapTimes:lapTimes, lapStats:lapStats, holdWindow:holdWindow, yellowWindows:yellowWindows,
   leaderLine:leaderLine, clockLimit:clockLimit, walker:walker, lapPlace:lapPlace, facts:facts, worth:worth, you:you, towerCells:towerCells, eventLine:eventLine };
