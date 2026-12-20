@@ -830,7 +830,7 @@ function resendFirst(pid){   // only to that phone (play.html shows a "first" wi
 function rulingSheet(){ var el=$("scRuling"); if(!el){ el=document.createElement("section"); el.className="bg-sheet"; el.id="scRuling"; el.setAttribute("aria-labelledby","rlTitle"); el.innerHTML='<div id="rulingSheet"></div>'; document.body.appendChild(el); } return el; }
 function closeRulingSheet(){ var el=$("scRuling"), B=BG(); if(!el) return; el._onClose=null; el.classList.remove("show"); try{ if(B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el); }catch(e){} }
 function closeFirstShow(){ var B=BG(); try{ if(B&&B.firstPlayer&&B.firstPlayer.isOpen()) B.firstPlayer.close(); }catch(e){} }
-var winnerName="", gameStartedAt=0, gamePlayers=0, gamePhones=0;
+var winnerName="", gameStartedAt=0, gamePlayers=0, gamePhones=0, cpuAtStart=[], hidMs=0, hidAt=0;   // cpuAtStart: the colours with no phone when the game started (their order = the lobby's per-computer skill list); hidMs/hidAt: the time the page was hidden (a record's minutes are play time, as on the solo pages)
 /* review step 10 (the CEO's point 6): the Victory screen lists the standings, the winner on top, then 2nd, 3rd... Each game sets standFn:
    rows {name, color, v (what it is ranked by, as text), s:[keys, bigger first], win, k (seat order for ties)}. Sent to the phones in "over". */
 var standFn=null, lastStand=null;
@@ -848,6 +848,28 @@ function standHTML(rows){ if(!rows||!rows.length) return "";
    Places come from the standings (winner first); a name in the standings that is not a seated phone is a computer; a "A & B" team row (500 Rummy, Uno) becomes its members on one place;
    several winners named in "A & B" (Scattergories ties) all take place 1. gid = game + start time, so a repeated announce records nothing twice. Never throws. */
 function recNames(){ try{ var R=window.Records, pe=chosenGame&&plugE(chosenGame); if(R&&R.names&&pe&&pe.title&&!R.names[chosenGame]) R.names[chosenGame]=pe.title; }catch(e){} }   // a plugin game the record book has no name for yet: its registry title
+/* the record book's parity helpers (Part 2b) */
+function recScore(v){ /* a score only where the Victory row shows one: "12 points", "12 pts", "-3 points (tied 2nd)" (Golf uses the true minus sign), "24 seeds", "Draw · 24", "3 + 4 + 5 = 12" (Triple Yahtzee) */
+  var t=String(v==null?"":v).replace(/\u2212/g,"-"), m=/^\s*(-?\d[\d,]*(?:\.\d+)?)\s*(?:pts?|points?|seeds?)\s*(?:[\u00b7(].*)?$/i.exec(t)||/^\s*Draw\s*\u00b7\s*(-?\d[\d,]*)\s*$/i.exec(t)||/=\s*(-?\d[\d,]*)\s*(?:\u00b7.*)?$/.exec(t);
+  return m?+m[1].replace(/,/g,""):null; }
+function cpuSkillOf(nm){ /* a computer's real skill: the game's own lobby setting where it has one (Expert computer; Bingo's per-computer list), else the host's setting */
+  try{
+    var pe=plugE(), c=pe&&pgCfg;
+    if(c){
+      if(c.cpu==="expert") return "expert";
+      if(Array.isArray(c.skills)){
+        var k=-1, l=String(nm==null?"":nm).trim().toLowerCase();
+        cpuAtStart.forEach(function(col,i){ if(String(colName(col)).trim().toLowerCase()===l) k=i; });
+        var sk=k>=0?c.skills[k]:"";
+        if(sk==="easy"||sk==="hard"||sk==="expert") return sk;
+        if(sk==="medium") return "normal";
+      }
+    }
+  }catch(e){}
+  return CPU_SKILL;
+}
+function hidTotal(){ return hidMs+(hidAt?Date.now()-hidAt:0); }
+try{ document.addEventListener("visibilitychange",function(){ if(document.hidden){ if(!hidAt) hidAt=Date.now(); } else if(hidAt){ hidMs+=Date.now()-hidAt; hidAt=0; } }); }catch(e){}
 function recordGame(win){
   try{
     var R=window.Records; if(!R||!R.add) return;
@@ -857,19 +879,21 @@ function recordGame(win){
     gameCols.forEach(function(c){ known[low(colName(c))]=1; });
     if(!rows) rows=gameCols.map(function(c){ return {name:colName(c),v:""}; });
     var wl=low(win), wp=wl.split(" & ");
-    rows=rows.map(function(r){ var n=String(r.name), m=[n], parts=n.split(" & ");
+    rows=rows.map(function(r){ var n=String(r.name), m, parts; if(chosenGame==="mxwar") n=n.replace(/^#\S+\s+/,""); m=[n]; parts=n.split(" & ");   // mxwar: the Party season lists riders as "#plate name"
       if(!known[low(n)]&&parts.length>1&&parts.every(function(x){ return known[low(x)]; })) m=parts;   // a team row
       return {name:n,v:r.v,m:m,win:low(n)===wl||(wp.length>1&&wp.indexOf(low(n))>=0)||(m.length>1&&m.every(function(x){ return wp.indexOf(low(x))>=0; }))}; });
+    var draw=!rows.some(function(r){ return r.win; })&&wl==="nobody";   // a drawn game: nobody won, every player shares place 1
     var ordered=rows.filter(function(r){ return r.win; }).concat(rows.filter(function(r){ return !r.win; })), pl=[];
     ordered.forEach(function(r,i){
-      var place=r.win?1:i+1, score=null, mm=/^\s*(-?\d[\d,]*(?:\.\d+)?)\s*(?:pts?|points?)\s*$/i.exec(r.v||"");
-      if(mm) score=+mm[1].replace(/,/g,"");
-      r.m.forEach(function(nm){ var human=!!hum[low(nm)], o={name:nm,cpu:!human,skill:human?null:CPU_SKILL,place:place};
+      var place=r.win||draw?1:i+1, score=recScore(r.v);
+      r.m.forEach(function(nm){ var human=!!hum[low(nm)], o={name:nm,cpu:!human,skill:human?null:cpuSkillOf(nm),place:place};
         if(r.v) o.text=String(r.v).slice(0,40); if(score!==null) o.score=score; pl.push(o); });
     });
     var cfg=chosenGame==="rummy500"?rvCfg:chosenGame==="risk"?rkCfg:chosenGame==="uno"?unCfg:chosenGame==="scatter"?scCfg:plugE()?pgCfg:null;
-    R.add({game:chosenGame, ver:cfg&&cfg.version?String(cfg.version):"", vname:versionName(), mode:"party", gid:chosenGame+"@"+gameStartedAt,
-      mins:gameStartedAt?Math.round((Date.now()-gameStartedAt)/60000):undefined, players:pl});
+    var rec={game:chosenGame, ver:cfg&&cfg.version?String(cfg.version):"", vname:versionName(), mode:"party", gid:chosenGame+"@"+gameStartedAt,
+      mins:gameStartedAt?Math.round(Math.max(0,Date.now()-gameStartedAt-hidTotal())/60000):undefined, players:pl};
+    if(draw) rec.draw=true;
+    R.add(rec);
   }catch(e){ try{ console.warn("Records:",e); }catch(x){} }
 }
 function announceOver(name){ gameOver=true; rjOver(); winnerName=name; lastStand=standRows(); recordGame(name); Sound.sfx("win"); send({t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}, true); }
@@ -1267,7 +1291,7 @@ function pgHost(myRun,e){
 
 function startGame(){
   drawCpuNames();   // step 10: fresh random names for this game's computers (also on "Play again")
-  rjReset(); gameCols=computeActive(ORDER()); Object.keys(seat).forEach(function(c){ lastSeen[seat[c]]=Date.now(); });   // getting back in: this game's seats; the games set rejoinHandler / awayFn
+  rjReset(); gameCols=computeActive(ORDER()); cpuAtStart=gameCols.filter(function(c){ return !seat[c]; }); hidMs=0; hidAt=document.hidden?Date.now():0; Object.keys(seat).forEach(function(c){ lastSeen[seat[c]]=Date.now(); });   // getting back in: this game's seats; the games set rejoinHandler / awayFn
   inLobby=false; gameOver=false; leaveHandler=null; standFn=null; lastStand=null; Sound.skip(); winnerName=""; gameStartedAt=Date.now(); gamePhones=Object.keys(seat).length; gamePlayers=computeActive(ORDER()).length;   // each game sets its own leaveHandler
   send({t:"started"}, true);   // retained so a reconnecting phone knows the game is on (not the lobby)
   if(chosenGame==="trouble") playTrouble();
