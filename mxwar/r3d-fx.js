@@ -563,7 +563,7 @@ export function createFx(opts){
   FX.crashStep=function(c,t,dt,hx,hgy,hz,bx,gy,bz,thB,ts){
     if(!(dt>0)) return;
     stepDt=Math.min(dt,0.12);
-    const ev=[0.62,1.01,1.4];
+    const ev=c.fxT||[0.62,1.01,1.4];   /* (fix46d: the impact times of the crash kind r3d-crash.js draws) */
     while(c.fx<ev.length&&t>=ev[c.fx]){
       const first=c.fx===0, nC=Math.round((first?14:8)*RATE), nP=Math.max(2,Math.round((first?5:3)*Math.min(1,0.35+RATE))), nS=Math.round((first?110:60)*RATE*SPK), g=hgy+0.06;
       for(let k=0;k<nC;k++){ const a=rnd()*6.283, sp=0.8+2.8*rnd(); clod(hx+(rnd()-0.5)*0.6,g+0.15,hz+(rnd()-0.5)*0.6,Math.cos(a)*sp,1.6+3*rnd(),Math.sin(a)*sp,clodR(),1.0+0.9*rnd(),clodC(),g,-1,0,thB); }

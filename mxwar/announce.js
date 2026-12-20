@@ -2493,6 +2493,7 @@ function create(o){
     r.crashQ=[]; r.leadEv=null;
   }
   /* ---------------- line contexts (the facts are captured now, checked again when spoken) ---------------- */
+  var CKINDS=["lowside","highside","bars","case","whoops","tangle","tip"];   /* the kinds of fall r3d-crash.js draws (the view's) */
   function crashCtx(cq,sector,gain){
     var r=A.race, cur=r.cur.slice(), b=r.lap;
     return function(){
@@ -2505,6 +2506,8 @@ function create(o){
       if(cq.length>=2){ sl.riders=listV(cq.map(function(x){ return seatId(x.s); }),true); sl.k=numV(cq.length); if(cq.some(function(x){ return x.kind==="out"; })) t.out=1; c.human=cq.some(function(x){ return isHumanSeat(x.s); }); if(cq.length>=3) t.many=1; else t.pair=1; }
       if(cq.every(function(x){ return x.pile; })) t[cq.length>1?"many":"one"]=1;
       if(cq[0].kind==="out"&&gain>0) t.gain=1;
+      /* the kind of fall the view drew for this rider (r.viewCrash: shown("crash",{s,kind,ck})): lines that name it (a call about a lowside is only said over a lowside) */
+      { var vc=cq.length===1&&!cq[0].pile&&r.viewCrash?r.viewCrash[s0]:null; if(vc&&vc.lap===b&&CKINDS.indexOf(vc.ck)>=0){ t[vc.ck]=1; c.facts.ck=vc.ck; if(chance(0.75)) c.only=vc.ck; } }
       /* the war the crash came out of: "double" is a remount, "triple", "quadruple" ... a crash out (the lines name the depth from the engine's own number) */
       var dp=cq[0].depth|0; if(dp>=2){ sl.depthw=V(depthWord(dp)); c.facts.depth=dp; }
       /* a yellow flag flies on the NEXT lap: none when this was the last lap (the race is over) */
@@ -3014,7 +3017,8 @@ function create(o){
        lead change the same rider makes later in the lap */
     if(kind==="pass") pull(function(x){ if(!(x.race===r.key&&x.lap===r.lap&&x.pri>=2&&x.subj&&x.subj.indexOf(info.s)>=0)) return false;
       if(info.pos!=null&&x.passPos!=null&&x.passPos!==info.pos) return false; if(info.d!=null&&x.passD!=null&&x.passD!==info.d) return false; return true; });
-    else if(kind==="crash") pull(function(x){ return x.race===r.key&&/crash/.test(x.ev)&&x.lap===r.lap; });
+    else if(kind==="crash"){ if(info.s!=null&&info.ck){ (r.viewCrash=r.viewCrash||{})[info.s]={ck:String(info.ck),lap:r.lap,at:A.now}; }   /* fix46d: the kind of fall the picture shows (a lowside, a highside, over the bars, a case, the whoops, a collision, a tip-over): the call can say it */
+      pull(function(x){ return x.race===r.key&&/crash/.test(x.ev)&&x.lap===r.lap; }); }
     else if(kind==="holeshot") pull(function(x){ return x.ev==="holeshot"; });
     else if(kind==="checkered") pull(function(x){ return x.ev==="checkered"||x.ev==="photo_finish"; });
     else if(kind==="lapped"&&info.s!=null&&!r.ckSaid){   /* after the winner's call, traffic is no news */
