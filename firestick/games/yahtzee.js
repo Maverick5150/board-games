@@ -1,9 +1,12 @@
-/* YAHTZEE (and the Scandinavian Yatzy) in Party Mode: the TV side (firestick/games/README.md is the guide; the registry line is in games/registry.js).
+/* YAHTZEE (the Scandinavian Yatzy and Triple Yahtzee too) in Party Mode: the TV side (firestick/games/README.md is the guide; the registry line is in games/registry.js).
    The rules are the solo game's own engine (../yahtzee/engine.js: pure, plain-JSON state, snapshot(G, seat), House rows) and the computers are its brain
-   (../yahtzee/brain.js: Easy / Medium / Hard / Expert; Expert uses ../yahtzee/table.js, loaded in the background). This file drives them on the TV for 2 to 8
+   (../yahtzee/brain.js: Easy / Medium / Hard / Expert; Expert uses ../yahtzee/table.js, loaded in the background). The score sheet is the solo page's own paper pad
+   (../yahtzee/sheet.js, window.Yahtzee.Sheet, loaded by this file when the plugin is). This file drives them on the TV for 2 to 8
    seats, a phone or a computer in each:
-   - the lobby: the two Versions (Yahtzee, Yatzy) and every House row of the engine for that Version, each with a one-line description; an "Expert computer"
+   - the lobby: the three Versions (Yahtzee, Yatzy, Triple Yahtzee) and every House row of the engine for that Version, each with a one-line description; an "Expert computer"
      switch of our own (the host's Computer skill row gives Easy / Normal / Hard); "Continue the saved game" (the TV saves after every move);
+   - TRIPLE YAHTZEE: every seat has THREE cards (columns 0..2), the move is a box AND a column ({t:"score", c, col}); the display state D then holds D.card[s] = an ARRAY of
+     three card objects (Yahtzee and Yatzy keep D.card[s] = one object, exactly as before) plus D.ncols, D.colUp / colUb / colYb / colTot = [per seat: [per column]];
    - EVERYTHING IS PUBLIC. Every die and every box is on the TV; a phone shows the same table plus this player's own controls. The only thing that is local to a
      phone is the player's held dice and the box they picked, until they press Roll again / Score; the phone also tells the TV (api.view) so the TV shows the same
      held dice and a ring round the picked box;
@@ -11,10 +14,11 @@
      the engine's EVENTS (YahtzeeParty.stepsFor / applyStep on a public display state: roll -> only the dice that were rolled tumble, the kept ones stay raised and
      marked HELD; score -> the box pulses and shows its points; yahtzeeBonus / upperBonus / Joker / Yahtzee cues) and checks the display against the engine after
      every move (stats.mismatch must stay 0);
-   - the table: the dice tray and the move log on the left, ONE shared scorecard on the right (a column per player, a row per box, upper subtotal, upper bonus,
-     Yahtzee bonus, total; the player whose turn it is has the lit column and faint point previews in the boxes they could still use).
+   - the table: the dice tray and the move log on the left, ONE shared paper score sheet on the right (the official pad: a column per player, Triple: three columns per
+     player; upper section, how-to-score lines, bonus, Yahtzee bonus ticks, totals); the player whose turn it is has the yellow-highlighted column and faint pencil point
+     previews in the boxes they could still use. The sheet fits the screen (no scrolling) for 2 to 8 seats.
    YahtzeeParty (window.YahtzeeParty, module.exports) holds the pure helpers the node test checks against the engine: publicOf, copyPub, pubDiff, applyStep,
-   stepsFor, viewFor, lineFor, cardModel, factsFor, moveFromData, dieSVG. Test hooks: window.__yzp (TV), window.__yzph (phone), window.__yzTO (ask timeout),
+   stepsFor, viewFor, lineFor, sheetModel, prevCells, factsFor, moveFromData, dieSVG. Test hooks: window.__yzp (TV), window.__yzph (phone), window.__yzTO (ask timeout),
    window.__yzSpeed (a factor on every pause and animation: tests only, 1 = the player's Game speed). Never used by players. */
 (function (g) {
   "use strict";
@@ -27,32 +31,58 @@
   function zeros(n) { var a = [], i; for (i = 0; i < n; i++) a.push(0); return a; }
   function boxName(version, id) { return (E.NAMES[version] || E.NAMES.yahtzee)[id] || id; }
 
-  /* the display state of the table (what the TV shows while a move is being replayed): everything public */
+  /* the display state of the table (what the TV shows while a move is being replayed): everything public.
+     Yahtzee and Yatzy: D.card[s] = one card object {box: score | null}, D.tot / up / ub / yb [per seat] (the numbers are the engine's own).
+     TRIPLE YAHTZEE: D.card[s] = [card of column 0, 1, 2], D.ncols = 3, D.colUp / colUb / colYb / colTot = [per seat: [per column]]; tot / up / ub / yb stay the grand numbers
+     (yb = the count of Yahtzee bonuses). The old shape has no new field, so a Yahtzee or Yatzy display state is exactly what it was before Triple. */
+  function cp(o) { var q = {}, k; for (k in o) q[k] = o[k]; return q; }
+  function sl(a) { return a.slice(); }
+  function isTri(version) { return version === E.TRIPLE; }
+  function colText(version, col) { return isTri(version) && col != null ? ", column " + (col + 1) : ""; }
   function publicOf(G) {
-    return { dice: G.dice.slice(), rolled: G.rolled, left: G.o.rolls - G.rolled, rolls: G.o.rolls, cur: G.over ? -1 : G.turn, round: G.round, R: G.R, n: G.n, version: G.o.version,
-      card: G.card.map(function (c) { var q = {}, k; for (k in c) q[k] = c[k]; return q; }), tot: G.tot.slice(), up: G.up.slice(), ub: G.ub.slice(), yb: G.yb.slice(), over: !!G.over, held: [] };
+    var tri = isTri(G.o.version);
+    var D = { dice: G.dice.slice(), rolled: G.rolled, left: G.o.rolls - G.rolled, rolls: G.o.rolls, cur: G.over ? -1 : G.turn, round: G.round, R: G.R, n: G.n, version: G.o.version,
+      card: G.card.map(function (c) { return tri ? c.map(cp) : cp(c); }), tot: G.tot.slice(), up: G.up.slice(), ub: G.ub.slice(), yb: G.yb.slice(), over: !!G.over, held: [] };
+    if (tri) { D.ncols = E.NCOLS; D.colUp = G.colUp.map(sl); D.colUb = G.colUb.map(sl); D.colYb = G.colYb.map(sl); D.colTot = G.colTot.map(sl); }
+    return D;
   }
   function copyPub(D) {
-    return { dice: D.dice.slice(), rolled: D.rolled, left: D.left, rolls: D.rolls, cur: D.cur, round: D.round, R: D.R, n: D.n, version: D.version,
-      card: D.card.map(function (c) { var q = {}, k; for (k in c) q[k] = c[k]; return q; }), tot: D.tot.slice(), up: D.up.slice(), ub: D.ub.slice(), yb: D.yb.slice(), over: D.over, held: (D.held || []).slice() };
+    var tri = !!D.ncols;
+    var C = { dice: D.dice.slice(), rolled: D.rolled, left: D.left, rolls: D.rolls, cur: D.cur, round: D.round, R: D.R, n: D.n, version: D.version,
+      card: D.card.map(function (c) { return tri ? c.map(cp) : cp(c); }), tot: D.tot.slice(), up: D.up.slice(), ub: D.ub.slice(), yb: D.yb.slice(), over: D.over, held: (D.held || []).slice() };
+    if (tri) { C.ncols = D.ncols; C.colUp = D.colUp.map(sl); C.colUb = D.colUb.map(sl); C.colYb = D.colYb.map(sl); C.colTot = D.colTot.map(sl); }
+    return C;
   }
   /* what differs between two display states (the held marks are display only and never compared) */
   function pubDiff(a, b) {
-    var out = [], i, k;
+    var out = [], i, k, c;
     function cmp(name, x, y) { if (JSON.stringify(x) !== JSON.stringify(y)) out.push(name + ": " + JSON.stringify(x) + " vs " + JSON.stringify(y)); }
     cmp("dice", a.dice, b.dice); cmp("rolled", a.rolled, b.rolled); cmp("left", a.left, b.left); cmp("cur", a.cur, b.cur); cmp("round", a.round, b.round); cmp("over", a.over, b.over);
     cmp("tot", a.tot, b.tot); cmp("up", a.up, b.up); cmp("ub", a.ub, b.ub); cmp("yb", a.yb, b.yb);
+    if (a.ncols || b.ncols) {
+      cmp("ncols", a.ncols, b.ncols); cmp("colUp", a.colUp, b.colUp); cmp("colUb", a.colUb, b.colUb); cmp("colYb", a.colYb, b.colYb); cmp("colTot", a.colTot, b.colTot);
+      for (i = 0; i < a.card.length; i++) for (c = 0; c < (a.ncols || 0); c++) for (k in a.card[i][c]) if (!b.card[i] || !b.card[i][c] || a.card[i][c][k] !== b.card[i][c][k]) out.push("card " + i + "/" + c + "." + k + ": " + a.card[i][c][k] + " vs " + (b.card[i] && b.card[i][c] ? b.card[i][c][k] : "missing"));
+      return out;
+    }
     for (i = 0; i < a.card.length; i++) for (k in a.card[i]) if (a.card[i][k] !== b.card[i][k]) out.push("card " + i + "." + k + ": " + a.card[i][k] + " vs " + b.card[i][k]);
     return out;
   }
   /* one step of the replay changes the display state; the engine events map one to one (roll, score, yb, ub, turn, over) */
   function applyStep(D, st) {
-    var i;
+    var i, c;
     switch (st.k) {
       case "roll": D.dice = st.dice.slice(); D.rolled = st.n; D.left = st.left; D.held = []; break;
-      case "score": D.card[st.s][st.c] = st.pts; D.tot[st.s] += st.pts; if (E.isUpper(st.c)) D.up[st.s] += st.pts; break;
-      case "yb": D.yb[st.s] = st.n; D.tot[st.s] += st.pts; break;
-      case "ub": D.ub[st.s] = st.pts; D.tot[st.s] += st.pts; break;
+      case "score":
+        if (D.ncols) { c = st.col || 0; D.card[st.s][c][st.c] = st.pts; D.colTot[st.s][c] += st.pts; D.tot[st.s] += st.pts; if (E.isUpper(st.c)) { D.colUp[st.s][c] += st.pts; D.up[st.s] += st.pts; } }
+        else { D.card[st.s][st.c] = st.pts; D.tot[st.s] += st.pts; if (E.isUpper(st.c)) D.up[st.s] += st.pts; }
+        break;
+      case "yb":
+        if (D.ncols) { c = st.col || 0; D.colYb[st.s][c]++; D.colTot[st.s][c] += st.pts; }
+        D.yb[st.s] = st.n; D.tot[st.s] += st.pts; break;
+      case "ub":
+        if (D.ncols) { c = st.col || 0; D.colUb[st.s][c] = st.pts; D.colTot[st.s][c] += st.pts; D.ub[st.s] += st.pts; }
+        else D.ub[st.s] = st.pts;
+        D.tot[st.s] += st.pts; break;
       case "turn":
         D.cur = st.s; D.round = st.round; D.rolled = st.rolled; D.left = D.rolls - st.rolled;
         if (!st.rolled) { for (i = 0; i < D.dice.length; i++) D.dice[i] = 0; D.held = []; }
@@ -61,22 +91,23 @@
     }
     return D;
   }
-  /* the steps of a move, from the engine's events */
+  /* the steps of a move, from the engine's events (Triple: a score, a bonus and an upper bonus carry the column col; the old Versions' steps have no col) */
   function stepsFor(D, ev) {
     var out = [];
     ev.forEach(function (e) {
+      var q;
       if (e.k === "roll") out.push({ k: "roll", s: e.s, dice: e.dice.slice(), kept: e.kept.slice(), rolled: e.rolled.slice(), n: e.n, left: e.left, first: e.n === 1, five: allSame(e.dice) });
-      else if (e.k === "score") out.push({ k: "score", s: e.s, c: e.c, pts: e.pts, joker: !!e.joker, zero: !!e.zero, dice: e.dice.slice() });
-      else if (e.k === "yahtzeeBonus") out.push({ k: "yb", s: e.s, pts: e.pts, n: e.n });
-      else if (e.k === "upperBonus") out.push({ k: "ub", s: e.s, pts: e.pts });
+      else if (e.k === "score") { q = { k: "score", s: e.s, c: e.c, pts: e.pts, joker: !!e.joker, zero: !!e.zero, dice: e.dice.slice() }; if (e.col != null) q.col = e.col; out.push(q); }
+      else if (e.k === "yahtzeeBonus") { q = { k: "yb", s: e.s, pts: e.pts, n: e.n }; if (e.col != null) q.col = e.col; out.push(q); }
+      else if (e.k === "upperBonus") { q = { k: "ub", s: e.s, pts: e.pts }; if (e.col != null) q.col = e.col; out.push(q); }
       else if (e.k === "turn") out.push({ k: "turn", s: e.s, round: e.round, rolled: e.rolled });
       else if (e.k === "over") out.push({ k: "over", winner: e.winner, winners: e.winners.slice(), places: e.places.slice() });
     });
     return out;
   }
-  /* the move as plain words (the log on the TV, the line on a phone): {t, s, k} or null */
+  /* the move as plain words (the log on the TV, the line on a phone): {t, s, k} or null. Triple names the column: "Maria scores 25 in Full House, column 3". */
   function lineFor(ev, nm, version) {
-    var roll = null, sc = null, yb = null, ub = null, over = null, t, subs = [];
+    var roll = null, sc = null, yb = null, ub = null, over = null, t, subs = [], tri = isTri(version);
     ev.forEach(function (e) { if (e.k === "roll") roll = e; else if (e.k === "score") sc = e; else if (e.k === "yahtzeeBonus") yb = e; else if (e.k === "upperBonus") ub = e; else if (e.k === "over") over = e; });
     if (roll) {
       var kept = roll.kept.map(function (i) { return roll.dice[i]; }).sort(function (a, b) { return a - b; });
@@ -88,29 +119,59 @@
     }
     if (sc) {
       var bx = boxName(version, sc.c);
-      t = nm(sc.s) + (sc.zero ? " scratches " + bx + " (0)" : " writes " + sc.pts + " in " + bx);
+      if (tri) t = nm(sc.s) + (sc.zero ? " scratches " + bx + ", column " + (sc.col + 1) + " (0)" : " scores " + sc.pts + " in " + bx + ", column " + (sc.col + 1));
+      else t = nm(sc.s) + (sc.zero ? " scratches " + bx + " (0)" : " writes " + sc.pts + " in " + bx);
       if (sc.joker) subs.push("Joker");
-      if (yb) subs.push("Yahtzee bonus +" + yb.pts);
-      if (ub) subs.push("Upper bonus +" + ub.pts);
+      if (yb) subs.push("Yahtzee bonus +" + yb.pts + (tri && yb.col != null ? " (column " + (yb.col + 1) + ")" : ""));
+      if (ub) subs.push("Upper bonus +" + ub.pts + (tri && ub.col != null ? " (column " + (ub.col + 1) + ")" : ""));
       if (over) subs.push(over.winners.length > 1 ? "A tie at the top" : nm(over.winner) + " wins");
       return { t: t, s: subs.join(" · "), k: over ? "win" : sc.zero ? "bad" : yb || ub ? "win" : "" };
     }
     return null;
   }
-  /* the scorecard as data: rows (a box each) x cells (a seat each), and the sums. prev = the points the seat on turn could still write, by box (null = hide). */
-  function cardModel(cats, D, o) {
-    o = o || {};
-    var rows = cats.map(function (ct) {
-      return { id: ct.id, name: ct.name, sec: ct.sec, cells: D.card.map(function (cd, s) {
-        var v = cd[ct.id];
-        if (v !== null && v !== undefined) return { k: v === 0 ? "zero" : "done", v: v };
-        var pv = o.prev && s === D.cur ? o.prev[ct.id] : null;
-        if (pv) return pv.ok ? { k: "prev", v: pv.pts, joker: !!pv.joker, pick: o.pick === ct.id } : { k: "no", v: null };
-        return { k: "open", v: null };
-      }) };
-    });
-    return { rows: rows, up: D.up.slice(), ub: D.ub.slice(), yb: D.yb.slice(), tot: D.tot.slice(), n: D.card.length, cur: D.cur };
+  /* why a box is off while a Joker rule limits the choice: a short phrase ("" = nothing to say). jk = {mode, face} of the engine's jokerInfo (or the view's jk) */
+  function jokerWhyText(version, jk) {
+    if (!jk) return "";
+    return jk.mode === "upper" ? "Joker: use " + boxName(version, E.UPPER[jk.face - 1]) : jk.mode === "lower" ? "Joker: use a lower box" : jk.mode === "zero" ? "Joker: use an upper box" : "";
   }
+  /* the plain-words explanation of five alike for the phone: Triple uses the engine's own sentence (jokerInfo.why), Yahtzee the same kind of sentence (the solo page's words); "" = nothing to say */
+  function jokerNote(S, me, jk) {
+    var v = S.o.version; if (!jk || !jk.five || v === "yatzy") return "";
+    if (jk.why) return jk.why;
+    var card = S.players[me] ? S.players[me].card : {}, face = boxName(v, E.UPPER[jk.face - 1]), bon = jk.bonus ? "It earns the 100-point Yahtzee bonus. " : "";
+    if (card.yahtzee === null) return "Five alike! The Yahtzee box is open: score 50 there, or write the dice in any other box as usual.";
+    var head = "Another Yahtzee: it is a Joker. " + bon;
+    if (jk.mode === "upper") return head + "Joker rule: it must go in the " + face + " box.";
+    if (jk.mode === "lower") return head + "Joker rule: the " + face + " box is filled, so it must go in an open lower box. Full House counts 25, Small Straight 30, Large Straight 40.";
+    if (jk.mode === "zero") return head + "Joker rule: the " + face + " box and every lower box are filled, so you must write a 0 in an open upper box.";
+    if (jk.mode === "free") return head + "Free choice: any open box. Full House 25, Small Straight 30 and Large Straight 40 count in full once the " + face + " box is filled.";
+    return head + "There is no Joker rule here: it scores as the dice are.";
+  }
+  /* the cells the seat on turn could write now, for the sheet: {"box|col": {pts, ok, joker, why, pick}} (col 0 for the Versions with one card). pick = {c, col} the person has picked (or null). */
+  function prevCells(G, s, pick) {
+    var out = {}, jk = E.jokerInfo(G, s), why = jk.five ? jokerWhyText(G.o.version, jk) : "";
+    E.potential(G, s).forEach(function (p) {
+      var col = p.col || 0;
+      out[p.c + "|" + col] = { pts: p.pts, ok: !!p.ok, joker: !!p.joker, why: p.ok ? "" : why, pick: !!(pick && p.ok && pick.c === p.c && (pick.col || 0) === col) };
+    });
+    return out;
+  }
+  /* the cards of one seat as the sheet wants them: [{card, up, ub, yb, tot}] (one entry, or three for Triple) */
+  function colsOf(D, s) {
+    if (D.ncols) { var out = [], c; for (c = 0; c < D.ncols; c++) out.push({ card: D.card[s][c], up: D.colUp[s][c], ub: D.colUb[s][c], yb: D.colYb[s][c], tot: D.colTot[s][c] }); return out; }
+    return [{ card: D.card[s], up: D.up[s], ub: D.ub[s], yb: D.yb[s], tot: D.tot[s] }];
+  }
+  /* the model the paper sheet (sheet.js) draws, from a display state. o = {cur (the highlighted seat, default D.cur), view (-1 = every seat), how, fit, newCell {s,c,col}, cells (prevCells of the
+     seat on turn, or null), on (a person may tap: never on the TV)} */
+  function sheetModel(D, o) {
+    o = o || {};
+    var m = { cur: o.cur != null ? o.cur : D.cur, view: o.view == null ? -1 : o.view, how: o.how || "full", fit: !!o.fit, newCell: o.newCell || null, prev: null,
+      players: D.card.map(function (x, s) { return { tot: D.tot[s], cols: colsOf(D, s) }; }) };
+    if (o.cells && D.cur >= 0 && !D.over) m.prev = { seat: D.cur, on: !!o.on, cells: o.cells };
+    return m;
+  }
+  /* Triple: "124 + 131 + 98 = 353" (the three column totals), the plain total otherwise. r = an E.standings row */
+  function totalsText(r) { return r.cols ? r.cols.map(function (c) { return c.total; }).join(" + ") + " = " + r.total : String(r.total); }
   /* the end of the game: a few plain facts from the engine's standings rows */
   function factsFor(G) {
     var rows = E.standings(G), out = [], best = 0, nm = function (r) { return r.name; };
@@ -123,7 +184,7 @@
     if (z[0] && z[0].zeros > 0) out.push("Most zeros: " + z.filter(function (r) { return r.zeros === z[0].zeros; }).map(nm).join(" & ") + " (" + z[0].zeros + ")");
     return out;
   }
-  /* a phone's move (the answer to H.turn) as an engine move, or null. The keep list is cleaned here; the engine still checks everything. */
+  /* a phone's move (the answer to H.turn) as an engine move, or null. The keep list is cleaned here; the engine still checks everything (a stray col in a Version without columns is refused there). */
   function moveFromData(s, d) {
     if (!d || typeof d !== "object") return null;
     if (d.t === "roll") {
@@ -135,7 +196,11 @@
       }
       return m;
     }
-    if (d.t === "score" && typeof d.c === "string") return { t: "score", s: s, c: d.c };
+    if (d.t === "score" && typeof d.c === "string") {
+      var sm = { t: "score", s: s, c: d.c };
+      if (d.col !== undefined) { if (typeof d.col !== "number" || d.col !== Math.floor(d.col) || d.col < 0 || d.col > 2) return null; sm.col = d.col; }
+      return sm;
+    }
     return null;
   }
   var PIPS = { 0: [], 1: [[50, 50]], 2: [[29, 29], [71, 71]], 3: [[27, 27], [50, 50], [73, 73]], 4: [[29, 29], [71, 29], [29, 71], [71, 71]], 5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]], 6: [[29, 25], [71, 25], [29, 50], [71, 50], [29, 75], [71, 75]] };
@@ -146,36 +211,61 @@
     for (i = 0; i < p.length; i++) s += '<circle cx="' + p[i][0] + '" cy="' + p[i][1] + '" r="9.5"/>';
     return s + "</g></svg>";
   }
-  /* the phone's view of the table, from E.snapshot(G, seat) and the TV's extras X ({hex, cpu, away, ev, say, ver, busy, k, ask, kept}) */
+  /* the phone's view of the table, from E.snapshot(G, seat) and the TV's extras X ({hex, cpu, away, ev, say, ver, busy, k, ask, kept, pv}).
+     Yahtzee and Yatzy: the view is what it always was, plus the how-to-score line as a 5th element of every cs entry, ybx (the Yahtzee bonus row is shown) and, on a roll of five alike, jk.note.
+     Triple: nc = 3, card = my three cards (an array), mc = my three columns' sums [{up, ub, yb, tot}], bx entries carry col, can.score entries are "box|col", jk.why / jk.note is the engine's sentence,
+     places carry c (the column totals) and pv (the live hold / pick the phone made before it reloaded, so a reconnect gets it back). */
   function viewFor(S, X) {
     X = X || {};
-    var me = S.me, L = X.wait ? [] : (S.legal || []), canRoll = 0, ok = [], i, jk = X.wait ? null : (S.joker || null), bx = [], ver = S.o.version;
-    for (i = 0; i < L.length; i++) { if (L[i].t === "roll") canRoll = 1; else if (L[i].t === "score") ok.push(L[i].c); }
-    var upName = function (face) { return boxName(ver, E.UPPER[face - 1]); };
+    var me = S.me, L = X.wait ? [] : (S.legal || []), canRoll = 0, ok = [], i, jk = X.wait ? null : (S.joker || null), bx = [], ver = S.o.version, tri = S.nCols === 3;
+    for (i = 0; i < L.length; i++) { if (L[i].t === "roll") canRoll = 1; else if (L[i].t === "score") ok.push(tri ? L[i].c + "|" + L[i].col : L[i].c); }
     (X.wait ? [] : (S.potential || [])).forEach(function (p) {
-      var w = "";
-      if (!p.ok && jk) w = jk.mode === "upper" ? "Joker: use " + upName(jk.face) : jk.mode === "lower" ? "Joker: use a lower box" : jk.mode === "zero" ? "Joker: use an upper box" : "";
-      bx.push({ c: p.c, p: p.pts, ok: p.ok ? 1 : 0, j: p.joker ? 1 : 0, w: w });
+      var w = !p.ok && jk ? jokerWhyText(ver, jk) : "", o = { c: p.c, p: p.pts, ok: p.ok ? 1 : 0, j: p.joker ? 1 : 0, w: w };
+      if (tri) o.col = p.col;
+      bx.push(o);
     });
-    var mine = me >= 0 && S.players[me] ? S.players[me] : null;
-    return {
+    var mine = me >= 0 && S.players[me] ? S.players[me] : null, note = jk ? jokerNote(S, me, jk) : "";
+    var jko = null;
+    if (jk) { jko = { five: jk.five ? 1 : 0, mode: jk.mode, bonus: jk.bonus ? 1 : 0, face: jk.face }; if (note) jko.note = note; }
+    var V = {
       v: 1, me: me, step: S.round + ":" + S.rolled + ":" + S.turn + ":" + (X.k || ""), k: X.k || "", wait: X.wait ? 1 : 0, ask: X.ask || null, busy: X.busy ? 1 : 0, over: S.over ? 1 : 0,
       n: S.n, vid: ver, ver: X.ver || "", rn: Math.min(S.round, S.R), R: S.R, rl: S.rolls, left: S.left, rolled: S.rolled, dice: S.dice.slice(), kp: (X.kept || []).slice(),
       cur: S.over || X.wait ? -1 : S.cur, need: S.need.length && !X.wait ? S.need[0] : -1, myturn: S.yourTurn && !X.wait ? 1 : 0,
-      cs: S.cats.map(function (c) { return [c.id, c.name, c.sec === "upper" ? 1 : 0, c.face]; }),
-      card: mine ? mine.card : {}, bx: bx, can: { roll: canRoll, score: ok }, jk: jk ? { five: jk.five ? 1 : 0, mode: jk.mode, bonus: jk.bonus ? 1 : 0, face: jk.face } : null,
-      ubv: S.ubVal, uba: S.ubAt,
-      pl: S.players.map(function (p, s) { var n2 = 0, k; for (k in p.card) if (p.card[k] !== null) n2++; return { n: p.name, h: (X.hex || [])[s] || "#888888", c: (X.cpu || [])[s] ? 1 : 0, a: (X.away || [])[s] ? 1 : 0, t: p.tot, u: p.up, b: p.ub, y: p.yb, f: n2 }; }),
-      places: S.over ? S.standings.map(function (r) { return { s: r.s, p: r.place, t: r.total }; }) : null, wins: S.winners.slice(), ev: X.ev || null, say: X.say || null
+      cs: S.cats.map(function (c) { return [c.id, c.name, c.sec === "upper" ? 1 : 0, c.face, c.how || ""]; }),
+      card: mine ? mine.card : {}, bx: bx, can: { roll: canRoll, score: ok }, jk: jko,
+      ubv: S.ubVal, uba: S.ubAt, ybx: ver !== "yatzy" && S.o.yBonus ? 1 : 0,
+      pl: S.players.map(function (p, s) {
+        var n2 = 0, k;
+        if (tri) p.cols.forEach(function (c) { n2 += c.filled; }); else for (k in p.card) if (p.card[k] !== null) n2++;
+        return { n: p.name, h: (X.hex || [])[s] || "#888888", c: (X.cpu || [])[s] ? 1 : 0, a: (X.away || [])[s] ? 1 : 0, t: p.tot, u: p.up, b: p.ub, y: p.yb, f: n2 };
+      }),
+      places: S.over ? S.standings.map(function (r) { var q = { s: r.s, p: r.place, t: r.total }; if (tri && r.cols) q.c = r.cols.map(function (c) { return c.total; }); return q; }) : null,
+      wins: S.winners.slice(), ev: X.ev || null, say: X.say || null
     };
+    if (tri) { V.nc = 3; V.mc = mine && mine.cols ? mine.cols.map(function (c) { return { up: c.up, ub: c.ub, yb: c.yb, tot: c.tot }; }) : []; if (X.pv) V.pv = X.pv; }
+    return V;
   }
-  var PURE = { publicOf: publicOf, copyPub: copyPub, pubDiff: pubDiff, applyStep: applyStep, stepsFor: stepsFor, viewFor: viewFor, lineFor: lineFor, cardModel: cardModel, factsFor: factsFor,
-    moveFromData: moveFromData, dieSVG: dieSVG, allSame: allSame, plural: plural, boxName: boxName, PIPS: PIPS };
+  var PURE = { publicOf: publicOf, copyPub: copyPub, pubDiff: pubDiff, applyStep: applyStep, stepsFor: stepsFor, viewFor: viewFor, lineFor: lineFor, sheetModel: sheetModel, prevCells: prevCells, factsFor: factsFor,
+    moveFromData: moveFromData, dieSVG: dieSVG, allSame: allSame, plural: plural, boxName: boxName, PIPS: PIPS, jokerNote: jokerNote, jokerWhyText: jokerWhyText, totalsText: totalsText, colsOf: colsOf, colText: colText };
   g.YahtzeeParty = PURE;
   if (typeof module !== "undefined" && module.exports) module.exports = PURE;
 
   var PG = g.PartyGames;
   if (!PG || typeof document === "undefined") return;
+  /* the shared score sheet (../yahtzee/sheet.js): the registry line lists the engine and the brain only, so the plugin brings the sheet in itself, from the folder it was loaded from */
+  var SHEET_URL = (function () { try { var cs = document.currentScript; return new URL("../../yahtzee/sheet.js", cs && cs.src ? cs.src : location.href).href; } catch (e) { return "../yahtzee/sheet.js"; } })(), sheetP = null;
+  function loadSheet() {
+    if (YZ.Sheet) return Promise.resolve(YZ.Sheet);
+    if (sheetP) return sheetP;
+    sheetP = new Promise(function (res, rej) {
+      var s = document.createElement("script"); s.src = SHEET_URL; s.async = false;
+      s.onload = function () { if (YZ.Sheet) res(YZ.Sheet); else { sheetP = null; rej(new Error("sheet.js did not define Yahtzee.Sheet")); } };
+      s.onerror = function () { sheetP = null; rej(new Error("could not load " + SHEET_URL)); };
+      (document.head || document.documentElement).appendChild(s);
+    });
+    return sheetP;
+  }
+  loadSheet().catch(function () { });   // starts now; start() waits for it
   var ID = "yahtzee", PREV = null, KEY = "party-yahtzee-live", SAVEV = 1;   // PREV: how the last game here ended (House: "the start rotates")
   function BG() { return g.BGUI || null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -201,10 +291,7 @@
     '.yz-df { fill: #f6efd9; stroke: #b9ad86; stroke-width: 2.2; }',
     '.yz-df.is-blank { fill: rgba(246, 239, 217, .1); stroke: rgba(246, 239, 217, .35); stroke-dasharray: 7 6; }',
     '.yz-dp circle { fill: #0b2733; }',
-    Q + ".yzt{display:grid;grid-template-columns:minmax(19rem,36rem) minmax(0,calc(var(--lw) + var(--n) * var(--cw) + .7rem));justify-content:center;gap:1rem;width:min(100%,82rem);margin-inline:auto;height:calc(100vh - 10.75rem);min-height:0;--lw:8.6rem;--cw:5.8rem;--yzf:var(--fs-micro);--yzh:var(--fs-micro)}",
-    Q + '.yzt[data-n="2"],' + Q + '.yzt[data-n="3"]{--yzf:var(--fs-lg);--yzh:var(--fs-md);--lw:11rem;--cw:9rem}',
-    Q + '.yzt[data-n="4"]{--yzf:var(--fs-md);--yzh:var(--fs-sm);--lw:10rem;--cw:7.5rem}',
-    Q + '.yzt[data-n="5"]{--yzf:var(--fs-sm);--yzh:var(--fs-xs);--lw:9.2rem;--cw:6.6rem}',
+    Q + ".yzt{display:grid;grid-template-columns:minmax(19rem,36rem) var(--cardw,46rem);justify-content:center;gap:1rem;width:min(100%,82rem);margin-inline:auto;height:calc(100vh - 10.75rem);min-height:0;--cardw:46rem}",
     Q + ".yzt-left{position:relative;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:.7rem;min-width:0;min-height:0}",
     Q + ".yzt-meta{display:flex;flex-wrap:wrap;gap:.4rem}",
     Q + ".yzt-chip{display:inline-flex;align-items:center;padding:.12rem .7rem;border-radius:var(--r-pill);background:rgba(4,20,27,.88);box-shadow:inset 0 0 0 1.5px rgba(97,200,227,.45);font:var(--fw-ui-strong) var(--fs-micro)/1.35 var(--font-ui);color:#e8f6fb;white-space:nowrap}",
@@ -237,29 +324,12 @@
     Q + ".yzt-log li.is-win{color:var(--yz-gold)}",
     Q + ".yzt-log li.is-bad{color:#ffb3a6}",
     /* the shared scorecard: one grid, a label column and a column a player */
-    Q + ".yzt-card{position:relative;display:grid;grid-template-columns:var(--lw) repeat(var(--n),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);min-width:0;min-height:0;padding:.35rem;border-radius:var(--r-lg);background:rgba(4,20,27,.9);box-shadow:inset 0 0 0 2px rgba(97,200,227,.4),0 .5rem 1.2rem rgba(0,0,0,.4);overflow:hidden;align-self:stretch;justify-self:stretch;max-width:calc(var(--lw) + var(--n) * 17rem)}",
-    Q + ".yzs-c,.yzs-l,.yzs-h{display:flex;align-items:center;min-width:0;min-height:0;padding:0 .35rem;border-bottom:1px solid rgba(97,200,227,.16);font:var(--fw-ui) var(--yzf)/1 var(--font-ui);color:#e8f6fb}",
-    Q + ".yzs-l{font-weight:var(--fw-ui-strong);color:#cfe9f3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    Q + ".yzs-l.is-sum{color:var(--accent-bright)}",
-    Q + ".yzs-h{position:relative;justify-content:center;gap:.25rem;padding:.3rem .2rem 0;font:var(--fw-ui-strong) var(--yzh)/1 var(--font-ui);color:#fff;border-bottom:2px solid rgba(97,200,227,.5)}",
-    Q + ".yzs-h::before{content:'';position:absolute;left:.25rem;right:.25rem;top:0;height:.28rem;border-radius:.14rem;background:var(--seat,#888)}",
-    Q + ".yzs-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-    Q + ".yzs-h.is-cur .yzs-nm::before{content:'\\25B6\\00a0';color:var(--accent-bright)}",
-    Q + ".yzs-c{justify-content:flex-end;font-variant-numeric:tabular-nums;border-left:1px solid rgba(97,200,227,.1);position:relative}",
-    Q + ".yzs-c.is-cur,.yzs-h.is-cur{background:rgba(30,160,196,.2)}",
-    Q + ".yzs-c.is-sep,.yzs-l.is-sep{border-top:2px solid rgba(97,200,227,.5)}",
-    Q + ".yzs-c.is-prev{color:#8fd9ee;font-style:italic;font-weight:var(--fw-ui)}",
-    Q + ".yzs-c.is-prev::after{content:'';position:absolute;left:.3rem;right:.3rem;bottom:.18rem;border-bottom:2px dotted rgba(143,217,238,.7)}",
-    Q + ".yzs-c.is-pick{color:#fff;font-style:normal;font-weight:var(--fw-ui-strong);box-shadow:inset 0 0 0 .18rem var(--yz-gold)}",
-    Q + ".yzs-c.is-pick::after{display:none}",
-    Q + ".yzs-c.is-zero{color:#ffb3a6}",
-    Q + ".yzs-c.is-zero s{text-decoration-thickness:.14rem;text-decoration-color:#ff8a78}",
-    Q + ".yzs-c.is-done{color:#fff;font-weight:var(--fw-ui-strong)}",
-    Q + ".yzs-c.is-new{animation:yzs-pop .9s ease-out 1}",
-    Q + ".yzs-c.is-joker::before{content:'J';position:absolute;left:.3rem;top:.1rem;font:700 var(--fs-micro)/1 var(--font-ui);color:var(--yz-gold)}",
-    Q + ".yzs-c.is-tot{font-weight:700;color:var(--yz-gold)}",
-    Q + ".yzs-c.is-sum{color:#cfe9f3}",
-    "@keyframes yzs-pop{0%{background:rgba(255,226,138,.75);color:#04141b}60%{background:rgba(255,226,138,.35)}100%{background:transparent}}",
+    /* the shared score sheet: the solo page's paper pad (sheet.js draws it and brings its own paper look); this only sizes the box it sits in. The widths and text size come from tvLayout() in start(). */
+    Q + ".yzt-card{position:relative;min-width:0;min-height:0;padding:0;border-radius:var(--r-lg);background:#f7f1de;box-shadow:0 0 0 2px rgba(255,226,138,.6),0 .5rem 1.2rem rgba(0,0,0,.4);overflow:hidden;align-self:stretch;justify-self:stretch}",
+    Q + ".yzt-card .ys-sheet{border-radius:inherit}",
+    Q + ".yzt-card .ys-sheet.is-fit .ys-hc{font-size:max(.9em,.875rem)}.yzt-card.is-tight .ys-sheet.is-fit .ys-v,.yzt-card.is-tight .ys-sheet.is-fit .ys-r--grand .ys-v{font-size:1em}.yzt-card.is-tight .ys-sheet.is-fit .ys-r--box{min-height:1rem}.yzt-card.is-tight .ys-sheet.is-fit .ys-ico{width:1.15em;height:1.15em}.yzt-card .ys-sheet.is-c3.is-fit .ys-r--sum,.yzt-card .ys-sheet.is-c3.is-fit .ys-r--grand{flex:1 1 0}",
+    Q + ".yzt.is-c3dense .yzt-card .ys-sheet.is-c3.is-fit .ys-tk{width:.6em;height:.6em;border-width:.09em}",
+    Q + ".yzt[data-n=\"7\"].is-c3dense .yzt-card .ys-sheet.is-c3.is-fit .ys-tk,.yzt[data-n=\"8\"].is-c3dense .yzt-card .ys-sheet.is-c3.is-fit .ys-tk{width:.5em;height:.5em;border-width:.08em}",
     Q + ".yzt-flyer{position:fixed;z-index:50;pointer-events:none;font:700 var(--fs-xl)/1 var(--font-display);color:var(--yz-gold);text-shadow:0 0 .5rem rgba(0,0,0,.8)}",
     /* the end: standings over the left column */
     Q + ".yzt-over{position:absolute;inset:0;display:none;grid-template-rows:auto minmax(0,1fr) auto;gap:.5rem;padding:.8rem;border-radius:var(--r-lg);background:#04141b;box-shadow:inset 0 0 0 2px var(--yz-gold),0 .8rem 2rem rgba(0,0,0,.6);z-index:5}",
@@ -278,13 +348,11 @@
   (function addCSS() { if (document.getElementById("yzt-css")) return; var st = document.createElement("style"); st.id = "yzt-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
   /* ---------- the lobby settings: {version, over: {house rules}, cpu: "skill" | "expert", resume} ---------- */
-  /* Triple Yahtzee is on the solo page only for now: the Party phones and TV do not pick a column yet (brief-42), so the Party lobby offers Yahtzee and Yatzy only */
-  function PARTY_VERSIONS() { return E.VERSIONS.filter(function (v) { return v.id !== "triple"; }); }
   function defaults() { return { version: "yahtzee", over: {}, cpu: "skill", resume: false }; }
   function clean(c) {
     var d = defaults(); if (!c || typeof c !== "object") return d;
-    if (PARTY_VERSIONS().some(function (v) { return v.id === c.version; })) d.version = c.version;
-    var base = E.defaultOpts();
+    if (E.VERSIONS.some(function (v) { return v.id === c.version; })) d.version = c.version;
+    var base = E.mergeOpts({ version: d.version });   // the Version's own option keys (Triple has ybWhen as well)
     if (c.over && typeof c.over === "object") Object.keys(c.over).forEach(function (k) { if (base.hasOwnProperty(k) && k !== "version") d.over[k] = c.over[k]; });
     d.cpu = c.cpu === "expert" ? "expert" : "skill";
     return d;
@@ -310,7 +378,7 @@
     var n = seatCount(api), o = eff(cfg, n), B = BG(), rowList = rows(cfg, n);
     var af = document.activeElement, keepId = af && af.id && /^yzp/.test(af.id) ? af.id : null;
     var sv = savedGame(), svOk = !!sv && sv.G.n === n; if (!svOk) cfg.resume = false;
-    api.rules({ versions: PARTY_VERSIONS(), house: rowList, opts: function (c) { return eff(c, n); } });
+    api.rules({ versions: E.VERSIONS, house: rowList, opts: function (c) { return eff(c, n); } });
     // one line under each rule: the engine's own description (api.rules draws the title only)
     Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"), function (b) {
       var row = rowList[+b.getAttribute("data-k")], main = b.querySelector(".bg-row__main"); if (!row || !main || main.querySelector(".bg-row__desc")) return;
@@ -323,7 +391,7 @@
     var ex = cfg.cpu === "expert";
     if (vsec) vsec.insertAdjacentHTML("afterend", '<section class="ps-sec yzp-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Computer player</h2></div><div class="ps-rules"><div class="ps-rule"><span class="bg-tag bg-tag--house">house</span>' +
       '<button type="button" class="bg-row aibtn' + (ex ? " on" : "") + '" role="switch" aria-checked="' + ex + '" id="yzpExpert"><span class="bg-row__main"><span class="bg-row__title">Expert computer</span>' +
-      '<span class="bg-row__desc">Off: a computer plays at the Computer skill row (Easy, Normal = Medium, Hard). On: every computer plays at Expert, whatever that row says. In Yahtzee Expert plays the solved game, the best possible way, and loads a 1 MB table in the background when the game starts; in Yatzy Expert plays like Hard. Only used when a computer plays.</span></span>' +
+      '<span class="bg-row__desc">Off: a computer plays at the Computer skill row (Easy, Normal = Medium, Hard). On: every computer plays at Expert, whatever that row says. In Yahtzee (and in each column of Triple Yahtzee) Expert plays the solved game, the best possible way, and loads a 1 MB table in the background when the game starts; in Yatzy Expert plays like Hard. Only used when a computer plays.</span></span>' +
       '<span class="bg-sr">: ' + (ex ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div></section>');
     // Continue the saved game
     if (sv) {
@@ -362,6 +430,8 @@
   async function start(H, cfg) {
     var SEATS = H.seats, n = SEATS.length, G = null, resumed = false;
     if (n < 2 || n > 8) throw new Error("Yahtzee needs 2 to 8 seats");
+    if (!YZ.Sheet) { await loadSheet(); if (!H.live()) return; }
+    var SH = YZ.Sheet;
     var spd = function () { return g.__yzSpeed > 0 ? +g.__yzSpeed : 1; };                 // tests only: a factor on every pause and animation
     var f = function () { return (H.pace() || 1.8) / 1.8 * spd(); };                       // Medium = 1, Slow = 1.75, Fast = .5
     var sp = function (ms) { return Math.max(40, Math.round(ms * f())); };                 // an animation's length
@@ -372,7 +442,7 @@
     var colorOf = function (s) { return SEATS[s].color; };
     var ixOf = function (c) { for (var i = 0; i < n; i++) if (SEATS[i].color === c) return i; return -1; };
     var nm = function (s) { return G.players[s].name; };
-    var stats = g.__yzp = { rolls: 0, scores: 0, zeros: 0, jokers: 0, yahtzees: 0, bonuses: 0, uppers: 0, phoneMoves: 0, cpuMoves: 0, awayMoves: 0, thinkMs: [], views: 0, takes: 0, leaves: 0, reconnects: 0, previews: 0,
+    var stats = g.__yzp = { rolls: 0, scores: 0, zeros: 0, jokers: 0, yahtzees: 0, bonuses: 0, uppers: 0, phoneMoves: 0, cpuMoves: 0, awayMoves: 0, thinkMs: [], views: 0, takes: 0, leaves: 0, reconnects: 0, previews: 0, fitSteps: 0, fitTight: false,
       pushes: 0, asks: 0, rejected: 0, mismatch: 0, mismatchLog: [], saves: 0, events: [], moves: 0, errors: 0, finished: false, resumed: false, E: E, PURE: PURE, sent: [], tumbles: 0, holdsShown: 0 };
 
     // ---- the players: seat 0 = first column (phones keep their names; computers get fresh random names from the host) ----
@@ -392,12 +462,12 @@
     if (!G) G = E.newGame(eff(cfg, n), players, null, PREV && PREV.sig === sig ? { first: PREV.first } : null);
     stats.G = G;
     var O = G.o, version = versionOf(O.version), WORD = O.version === "yatzy" ? "Yatzy" : "Yahtzee";
-    var CATS = E.categories(O.version);
-    var expertOn = O.version === "yahtzee" && (cfg.cpu === "expert" || G.players.some(function (p) { return p.skill === "expert"; }));
+    var CATS = E.categories(O.version), tri = isTri(O.version), NC = tri ? E.NCOLS : 1, sheet = null, spec = null, LAY = null, statusNote = "";
+    var expertOn = (O.version === "yahtzee" || tri) && (cfg.cpu === "expert" || G.players.some(function (p) { return p.skill === "expert"; }));
     if (expertOn) { try { if (YZ.Brain && YZ.Brain.preload) YZ.Brain.preload(); } catch (e) { } }   // the Expert table loads while the roll-off plays
 
     // ---- the TV screen ----
-    H.frame('<div class="yzt" id="yzt" data-n="' + n + '" style="--n:' + n + '">' +
+    H.frame('<div class="yzt" id="yzt" data-n="' + n + '">' +
       '<section class="yzt-left" aria-label="The dice">' +
       '<div class="yzt-meta"><span class="yzt-chip yzt-chip--v" id="yzVer"></span><span class="yzt-chip" id="yzRnd"></span></div>' +
       '<div class="yzt-turn" id="yzTurn" role="status" aria-live="polite"><span class="bg-token" id="yzTok" aria-hidden="true"></span><div><b id="yzTurnT"></b><span id="yzTurnS"></span></div></div>' +
@@ -405,9 +475,9 @@
       '<div class="yzt-cue" id="yzCue" aria-live="polite"><b id="yzCueT"></b><span id="yzCueS"></span></div></div>' +
       '<ol class="yzt-log" id="yzLog" aria-label="What happened"></ol>' +
       '<div class="yzt-over" id="yzOver" role="group" aria-label="Game over"><h2 id="yzOverT"></h2><ol id="yzOverL"></ol><p id="yzOverF"></p></div>' +
-      '</section><section class="yzt-card bg-frame" id="yzCard" data-stage-solid data-toast-avoid aria-label="The scorecard"></section></div>',
+      '</section><section class="yzt-card" id="yzCard" data-stage-solid data-toast-avoid aria-label="The score sheet"></section></div>',
       "Players: use your phones");
-    var $ = H.$, diceEls = [], tumbling = {}, cellEls = [], hdrEls = [], logLines = [], keptNow = [], pv = null, stepKey = "";
+    var $ = H.$, diceEls = [], tumbling = {}, logLines = [], keptNow = [], pv = null, stepKey = "";
     var DB = publicOf(G), snaps = [], busy = false, fpShow = !resumed, finished = false, epoch = 0, askSeq = 0, evn = 0, evLine = null, say = null, sayT = 0, thinking = -1, dots = 0, dotsT = 0, pushT = 0, askOpen = null, cueT = 0, lastTurn = -2, askKind = "", newCell = null, newT = 0;
     $("yzVer").textContent = version.name;
     H.music("rummy500");
@@ -445,58 +515,61 @@
         box.innerHTML = html; box._k = DB.rolls + ":" + DB.rolled + ":" + DB.over;
       }
     }
+    /* the paper score sheet (sheet.js) fitted to the screen. tvLayout(): the box beside the dice is W rem wide (1 rem = 24 px on a 1080p TV) and the sheet shares the height among its rows (no scrolling);
+       a single card shows the how-to-score line when the label column can be about 19.5 rem, else the names only. Triple Yahtzee has three columns a player: with 5 to 8 seats the columns get narrower and the box wider. */
+    function tvLayout() {
+      var cells = n * NC, room, how, lw, cw, W;
+      if (NC === 1 || n <= 4) {
+        cw = NC === 1 ? 0 : 2.95; W = 46; room = W - cells * (NC === 1 ? 4.4 : 2.95) - .5;
+        how = room >= 19.5 ? "inline" : "off"; lw = how === "inline" ? Math.min(22, room) : Math.max(9, Math.min(13, room));
+      } else { cw = { 5: 2.6, 6: 2.3, 7: 2.0, 8: 1.8 }[n] || 1.8;   /* the card stays under about 53rem so the dice and the turn banner keep 23rem on the left */ lw = 8.6; how = "off"; W = lw + cells * cw + .8; }
+      return { W: W, how: how, lw: lw, cw: cw, f: cells <= 3 ? "var(--fs-lg)" : cells <= 6 ? "var(--fs-md)" : cells <= 12 ? "var(--fs-sm)" : "var(--fs-micro)", dense: NC > 1 && n > 4 };
+    }
     function buildCard() {
-      var el = $("yzCard"), html = "", r, s;
-      html += '<div class="yzs-l is-hd"></div>';
-      for (s = 0; s < n; s++) html += '<div class="yzs-h" data-s="' + s + '" style="--seat:' + hex(s) + '"><span class="yzs-nm"></span></div>';
-      var upCount = CATS.filter(function (c) { return c.sec === "upper"; }).length, extra = [["up", "Upper subtotal"], ["ub", "Upper bonus"]];
-      if (O.version === "yahtzee" && O.yBonus) extra.push(["yb", WORD + " bonus"]);
-      extra.push(["tot", "Total"]);
-      CATS.forEach(function (c, ri) {
-        var sep = ri === upCount; html += '<div class="yzs-l' + (sep ? " is-sep" : "") + '">' + esc(c.name) + "</div>";
-        for (s = 0; s < n; s++) html += '<div class="yzs-c' + (sep ? " is-sep" : "") + '" data-r="' + c.id + '" data-s="' + s + '"></div>';
-      });
-      extra.forEach(function (x, xi) {
-        html += '<div class="yzs-l is-sum' + (xi === 0 ? " is-sep" : "") + '">' + esc(x[1]) + "</div>";
-        for (s = 0; s < n; s++) html += '<div class="yzs-c is-sum' + (x[0] === "tot" ? " is-tot" : "") + (xi === 0 ? " is-sep" : "") + '" data-r="' + x[0] + '" data-s="' + s + '"></div>';
-      });
-      el.innerHTML = html; el.style.setProperty("--n", n);
-      cellEls = {}; hdrEls = [];
-      Array.prototype.forEach.call(el.querySelectorAll(".yzs-c"), function (c) { var key = c.getAttribute("data-r"), s2 = +c.getAttribute("data-s"); (cellEls[key] = cellEls[key] || [])[s2] = c; });
-      Array.prototype.forEach.call(el.querySelectorAll(".yzs-h"), function (h) { hdrEls[+h.getAttribute("data-s")] = h; });
-      names();
+      var el = $("yzCard"), st = el.style, tv = $("yzt");
+      LAY = tvLayout();
+      spec = { version: O.version, cats: CATS, nCols: NC, players: G.players.map(function (p) { return { name: p.name, seat: 1 }; }), ubAt: E.UPPER_AT, ubVal: E.ubValue(O), ybVal: E.YB, showYb: O.version !== "yatzy" && !!O.yBonus };
+      st.setProperty("--ys-f", LAY.f); st.setProperty("--ys-cw", LAY.cw ? LAY.cw + "rem" : "0px"); st.setProperty("--ys-lw", LAY.lw + "rem"); st.setProperty("--ys-rowh", "0px");
+      tv.style.setProperty("--cardw", LAY.W + "rem"); tv.classList.toggle("is-c3dense", LAY.dense);
+      sheet = SH.render(el, spec, {});
+      sheet.heads.forEach(function (h, s) { h.el.style.setProperty("--seat", hex(s)); });
+      names(); el.classList.remove("is-tight");
+      if (g.ResizeObserver) { if (fitObs) fitObs.disconnect(); fitObs = new g.ResizeObserver(fitSoon); fitObs.observe(el); }
+      fitSoon();
     }
+    /* the card never clips: the host's top and bottom bars leave the card less height than the solo page has, so if any row's content is taller than its row, the sheet font steps down (never up) and, at the last step, the tight class lowers the box rows; checked after the build, on every size change of the card */
+    var FONTS = ["var(--fs-lg)", "var(--fs-md)", "var(--fs-sm)", "var(--fs-micro)"], fitObs = null, fitT = 0;
+    function rowsClipped() {
+      var el = $("yzCard"), rs = el ? el.querySelectorAll(".ys-r") : [], i;
+      for (i = 0; i < rs.length; i++) if (rs[i].offsetParent !== null && rs[i].scrollHeight > rs[i].clientHeight + 2) return true;
+      return false;
+    }
+    function fitTv() {
+      fitT = 0; if (!H.live() || !sheet) return;
+      var el = $("yzCard"), k = FONTS.indexOf(LAY.f), guard = 0;
+      if (!el || el.clientHeight < 40) return;
+      while (k >= 0 && k < FONTS.length - 1 && guard++ < 4 && rowsClipped()) { k++; LAY.f = FONTS[k]; el.style.setProperty("--ys-f", LAY.f); stats.fitSteps++; }
+      if (!el.classList.contains("is-tight") && rowsClipped()) { el.classList.add("is-tight"); stats.fitTight = true; }   // once tight, it stays tight until the card is built again (no flip-flop)
+    }
+    function fitSoon() { if (!fitT) fitT = setTimeout(fitTv, 60); }
+    function specNames() { G.players.forEach(function (p, s) { if (spec.players[s].name !== p.name) spec.players[s].name = p.name; }); }
     function names() {
-      G.players.forEach(function (p, s) { var h = hdrEls[s]; if (h) { var e = h.querySelector(".yzs-nm"); if (e.textContent !== p.name) e.textContent = p.name; h.setAttribute("title", p.name + (H.isPhone(colorOf(s)) ? "" : " (computer)")); } });
+      if (!sheet) return;
+      specNames();
+      G.players.forEach(function (p, s) { var h = sheet.heads[s]; if (h) h.el.setAttribute("title", p.name + (H.isPhone(colorOf(s)) ? "" : " (computer)")); });
     }
+    /* the cells the seat on turn could write now (faint pencil points on the sheet), with the box and column their phone has picked: null = nothing to show */
     function previewMap() {
       if (busy || DB.over || DB.rolled < 1 || fpShow) return null;
       var t = E.turnOf(G); if (t < 0 || t !== DB.cur || JSON.stringify(G.dice) !== JSON.stringify(DB.dice)) return null;
-      var m = {}; E.potential(G, t).forEach(function (p) { m[p.c] = p; }); return m;
+      var pk = pv && pv.s === DB.cur && pv.k === stepKey && pv.c ? { c: pv.c, col: pv.col || 0 } : null;
+      return prevCells(G, t, pk);
     }
-    var SEPID = CATS[CATS.filter(function (q) { return q.sec === "upper"; }).length].id;
     function curSeat() { return fpShow || DB.over ? -1 : DB.cur; }
     function paintCard() {
-      var M = cardModel(CATS, DB, { prev: previewMap(), pick: pv && pv.s === DB.cur && pv.k === stepKey && !busy ? pv.c : null });
-      M.rows.forEach(function (row) {
-        row.cells.forEach(function (c, s) {
-          var el = cellEls[row.id] && cellEls[row.id][s]; if (!el) return;
-          var cls = "yzs-c" + (row.id === SEPID ? " is-sep" : "") + (s === curSeat() ? " is-cur" : "");
-          var txt = "";
-          if (c.k === "done") { cls += " is-done"; txt = String(c.v); }
-          else if (c.k === "zero") { cls += " is-zero"; txt = "<s>0</s>"; }
-          else if (c.k === "prev") { cls += " is-prev" + (c.pick ? " is-pick" : "") + (c.joker ? " is-joker" : ""); txt = String(c.v); }
-          if (newCell && newCell.s === s && newCell.c === row.id) cls += " is-new";
-          var sigc = cls + "|" + txt; if (el._k !== sigc) { el._k = sigc; el.className = cls; el.innerHTML = txt; }
-          el.setAttribute("aria-label", row.name + ", " + G.players[s].name + ": " + (c.k === "done" || c.k === "zero" ? c.v : c.k === "prev" ? "would score " + c.v : "open"));
-        });
-      });
-      var upAt = E.UPPER_AT;
-      for (var s = 0; s < n; s++) {
-        var cur = s === curSeat(), put = function (key, txt, extra) { var el = cellEls[key] && cellEls[key][s]; if (!el) return; var cls = "yzs-c is-sum" + (key === "tot" ? " is-tot" : "") + (key === "up" ? " is-sep" : "") + (cur ? " is-cur" : "") + (extra || ""); var k2 = cls + "|" + txt; if (el._k !== k2) { el._k = k2; el.className = cls; el.textContent = txt; } };
-        put("up", DB.up[s] + " / " + upAt); put("ub", DB.ub[s] > 0 ? "+" + DB.ub[s] : "0"); put("yb", DB.yb[s] > 0 ? "+" + DB.yb[s] * E.YB : "0"); put("tot", String(DB.tot[s]));
-        var h = hdrEls[s]; if (h) h.classList.toggle("is-cur", cur);
-      }
+      specNames();
+      sheet.update(sheetModel(DB, { cur: curSeat(), view: -1, how: LAY.how, fit: true, newCell: newCell, cells: previewMap(), on: false }));
+      names();
     }
     function turnSeat() { return DB.over || fpShow ? -1 : DB.cur; }
     function paintTurn() {
@@ -520,10 +593,11 @@
     }
     function statusLine() {
       if (G.over) return "Game over";
-      var s = E.turnOf(G), c = colorOf(s);
+      var s = E.turnOf(G), c = colorOf(s), base;
       if (fpShow) return "Deciding who goes first";
-      if (H.isHuman(c)) return nm(s) + ": " + (G.rolled === 0 ? "roll the dice on your phone" : G.rolled < G.o.rolls ? "hold, roll again or score on your phone" : "pick a box on your phone");
-      return nm(s) + (H.isPhone(c) ? " is away (the computer plays)" : " (computer) is playing");
+      if (H.isHuman(c)) base = nm(s) + ": " + (G.rolled === 0 ? "roll the dice on your phone" : G.rolled < G.o.rolls ? "hold, roll again or score on your phone" : "pick a box" + (tri ? " and a column" : "") + " on your phone");
+      else base = nm(s) + (H.isPhone(c) ? " is away (the computer plays)" : " (computer) is playing");
+      return statusNote ? statusNote + " \u00b7 " + base : base;   // Triple: the computer's last box in words ("Maria scores 25 in Full House, column 3") until the next move starts
     }
     function setStatus() { var st = statusLine(); H.status(esc(st)); }
     function paintAll() { paintDice(); paintRolls(); paintCard(); paintTurn(); paintLog(); }
@@ -562,6 +636,7 @@
       var i = ixOf(c); if (i < 0) return null;
       if (!snaps[i]) snaps[i] = E.snapshot(G, i);
       var X = xFor(); X.k = epoch + ":" + askSeq; X.ask = kind || null; X.wait = fpShow;
+      if (tri && pv && pv.s === i && pv.k === stepKey && !busy) X.pv = { h: pv.h.slice(), c: pv.c, col: pv.col || 0 };   // Triple: the live holds and pick come back with a reloaded phone
       return viewFor(snaps[i], X);
     }
     function pushNow() { clearTimeout(pushT); pushT = 0; if (!G || !H.live()) return; stats.pushes++; H.pushAll(function (c) { return phoneSt(c, null); }); }
@@ -596,16 +671,17 @@
         }
         case "score": {
           stats.scores++; if (st.zero) stats.zeros++; if (st.joker) stats.jokers++;
-          applyStep(DB, st); newCell = { s: s, c: st.c }; clearTimeout(newT); newT = setTimeout(function () { newCell = null; if (H.live()) paintCard(); }, dl(1000));
+          applyStep(DB, st); newCell = { s: s, c: st.c, col: st.col }; clearTimeout(newT); newT = setTimeout(function () { newCell = null; if (H.live()) paintCard(); }, dl(1000));
           paintCard(); paintRolls();
           H.sfx(st.zero ? "tick" : "coin");
-          if (st.joker) cue("JOKER!", who + " scores " + st.pts + " in " + boxName(O.version, st.c), "", 1500);
-          else if (st.zero) cue("0 in " + boxName(O.version, st.c), who + " scratches a box", "bad", 1300);
-          else cue("+" + st.pts, who + " writes it in " + boxName(O.version, st.c), "calm", 1200);
+          var bxn = boxName(O.version, st.c) + colText(O.version, st.col);
+          if (st.joker) cue("JOKER!", who + " scores " + st.pts + " in " + bxn, "", 1500);
+          else if (st.zero) cue("0 in " + bxn, who + " scratches a box", "bad", 1300);
+          else cue("+" + st.pts, who + " writes it in " + bxn, "calm", 1200);
           await wait(nx && (nx.k === "yb" || nx.k === "ub") ? 650 : 1000); return;
         }
-        case "yb": { stats.bonuses++; applyStep(DB, st); paintCard(); H.sfx("bell"); cue(WORD + " bonus +" + st.pts, who + " earns " + st.pts + " more", "", 1500); await wait(1100); return; }
-        case "ub": { stats.uppers++; applyStep(DB, st); paintCard(); H.sfx("bell"); cue("Upper bonus +" + st.pts, who + " reached " + E.UPPER_AT + " in the upper boxes", "", 1500); await wait(1100); return; }
+        case "yb": { stats.bonuses++; applyStep(DB, st); paintCard(); H.sfx("bell"); cue(WORD + " bonus +" + st.pts, who + " earns " + st.pts + " more" + colText(O.version, st.col), "", 1500); await wait(1100); return; }
+        case "ub": { stats.uppers++; applyStep(DB, st); paintCard(); H.sfx("bell"); cue("Upper bonus +" + st.pts, who + " reached " + E.UPPER_AT + " in the upper boxes" + colText(O.version, st.col), "", 1500); await wait(1100); return; }
         case "turn": {
           var newTurn = st.rolled === 0;
           applyStep(DB, st); paintDice(); paintRolls(); paintCard(); paintTurn();
@@ -628,7 +704,7 @@
     async function applyMove(m) {
       var r = E.apply(G, m);
       if (!r.ok) { stats.rejected++; return false; }
-      busy = true; epoch++; say = null; clearTimeout(sayT); pv = null;
+      busy = true; epoch++; say = null; clearTimeout(sayT); pv = null; statusNote = "";
       var ev = r.ev, ln = lineFor(ev, nm, O.version), line = null;
       try { if (YZ.Brain && YZ.Brain.react) line = YZ.Brain.react(G, ev); } catch (x) { line = null; }
       stats.moves++; stats.events.push(ev.map(function (e) { return e.k; }).join(">")); if (stats.events.length > 300) stats.events.splice(0, 150);
@@ -641,6 +717,7 @@
       } catch (err) { stats.errors++; if (H.live()) { try { console.error(err); } catch (x) { } } }
       if (!H.live()) return true;
       if (ln) { evLine = { n: ++evn, t: ln.t, s: ln.s, k: ln.k || "" }; logLines.push(ln); if (logLines.length > 8) logLines.shift(); }
+      if (tri && ln && m.t === "score" && !H.isHuman(colorOf(m.s))) statusNote = ln.t + (ln.s ? " \u00b7 " + ln.s : "");   // the computer's box, said in the status line
       commit(); busy = false; stepKey = epoch + ":" + askSeq;
       if (line && line.text) { say = line; sayT = setTimeout(function () { if (say === line) { say = null; if (H.live()) { paintTurn(); pushSoon(); } } }, dl(3800)); }
       saveLive(); sync(); pushNow();
@@ -708,8 +785,9 @@
       if (d.h === undefined && d.c === undefined) return;
       if (typeof d.k === "string" && d.k !== stepKey) return;
       var h = Array.isArray(d.h) ? d.h.filter(function (x, i2, a) { return typeof x === "number" && x >= 0 && x < G.nd && x === Math.floor(x) && a.indexOf(x) === i2; }) : [];
-      var box = typeof d.c === "string" && G.card[s].hasOwnProperty(d.c) && G.card[s][d.c] === null ? d.c : null;
-      pv = { s: s, h: h, c: box, k: stepKey }; stats.previews++; stats.lastPv = pv;
+      var col = tri ? (typeof d.col === "number" && d.col === Math.floor(d.col) && d.col >= 0 && d.col < NC ? d.col : 0) : 0, cd = tri ? G.card[s][col] : G.card[s];
+      var box = typeof d.c === "string" && cd.hasOwnProperty(d.c) && cd[d.c] === null ? d.c : null;
+      pv = { s: s, h: h, c: box, k: stepKey }; if (tri) pv.col = col; stats.previews++; stats.lastPv = pv;
       paintDice(); paintCard();
     });
     H.onReconnect(function () { stats.reconnects++; if (!busy) commit(); pushNow(); });
@@ -720,9 +798,9 @@
       names(); if (askOpen === c) { try { H.interrupt(c); } catch (e) { } }
       if (!busy) commit(); sync(); pushNow();
     });
-    function onResize() { if (!H.live()) return; sync(); }
+    function onResize() { if (!H.live()) return; sync(); fitSoon(); }
     g.addEventListener("resize", onResize);
-    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); clearTimeout(sayT); clearTimeout(cueT); clearTimeout(newT); g.removeEventListener("resize", onResize); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
+    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); clearTimeout(sayT); clearTimeout(cueT); clearTimeout(newT); clearTimeout(fitT); if (fitObs) { fitObs.disconnect(); fitObs = null; } g.removeEventListener("resize", onResize); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
 
     // the Victory rows: the winner(s), then by total
     H.standings(function () {
@@ -730,7 +808,8 @@
       return G.players.map(function (p, s) {
         var w = G.over && G.winners.indexOf(s) >= 0, sc = G.tot[s], tie = "";
         if (st) { var me = st.filter(function (r) { return r.s === s; })[0]; if (me && st.filter(function (r) { return r.place === me.place; }).length > 1) tie = " \u00b7 tied " + ord(me.place); }   // the Victory card numbers its rows one by one; a shared place is said in words
-        return { name: p.name, color: hex(s), v: sc + (sc === 1 ? " point" : " points") + tie, s: [w ? 1 : 0, sc], win: w, at: 0, k: s };
+        var rowS = tri && st ? st.filter(function (r) { return r.s === s; })[0] : null;
+        return { name: p.name, color: hex(s), v: (rowS ? totalsText(rowS) : sc + (sc === 1 ? " point" : " points")) + tie, s: [w ? 1 : 0, sc], win: w, at: 0, k: s };
       });
     });
 
@@ -740,7 +819,7 @@
       $("yzOverT").textContent = t;
       $("yzOverL").innerHTML = rows.map(function (r) {
         var tied = rows.filter(function (q) { return q.place === r.place; }).length > 1;
-        return '<li class="' + (r.win ? "is-win" : "") + '" style="--seat:' + hex(r.s) + '"><b>' + r.place + (tied ? "=" : "") + "</b><span>" + esc(r.name) + "</span><i>" + r.total + "</i></li>";
+        return '<li class="' + (r.win ? "is-win" : "") + '" style="--seat:' + hex(r.s) + '"><b>' + r.place + (tied ? "=" : "") + "</b><span>" + esc(r.name) + "</span><i>" + totalsText(r) + "</i></li>";
       }).join("");
       $("yzOverF").textContent = factsFor(G).join(" · ");
       el.classList.add("is-on"); var tv = $("yzt"); if (tv) tv.classList.add("is-over");
@@ -756,7 +835,9 @@
     stats.state = function () { return { busy: busy, fpShow: fpShow, over: G.over, cur: G.turn, round: G.round, rolled: G.rolled, dice: G.dice.slice(), turns: G.turns, ask: askOpen, askKind: askKind, epoch: epoch, askSeq: askSeq, thinking: thinking, resumed: resumed, stepKey: stepKey, tot: G.tot.slice(), held: heldNow() }; };
     stats.phoneSt = function (c) { return phoneSt(c, null); };
     stats.pub = function () { return { DB: DB, real: publicOf(G) }; };
-    stats.cardText = function () { var o = {}; Object.keys(cellEls).forEach(function (k) { o[k] = cellEls[k].map(function (e) { return e.textContent; }); }); return o; };
+    stats.cardText = function () { var o = {}; Object.keys(sheet.rows).forEach(function (id) { o[id] = sheet.rows[id].cells.map(function (cs) { var q = cs.map(function (c) { return c && c.v ? c.v.textContent : ""; }); return NC === 1 ? q[0] : q; }); }); return o; };
+    stats.sheet = function () { return sheet; };
+    stats.layout = function () { return LAY; };
 
     // ---- start: the table, who goes first, then the moves ----
     buildDice(); buildCard(); sync();
@@ -802,6 +883,7 @@
     showOver();
     await wait(5400);
     if (!H.live()) return;
+    stats.overCalls = (stats.overCalls || 0) + 1;   // test hook: H.over is called exactly once a game
     H.over(wn);
   }
 
