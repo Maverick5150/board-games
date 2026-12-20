@@ -232,7 +232,7 @@ const SKO={pitch:0,roll:0,hpitch:0,hyaw:0,fwdX:HINT,hand:[0,0,0,0,0,0],foot:[0,0
 /* ---------------- a crash: the body frame (a world matrix: origin the hip, +Y up the spine, +X the chest's front, +Z right) and limb parameters ---------------- */
 const BF=new Float64Array(16), BI=new Float64Array(9), wp=v3(), lp=v3();
 export function poseBody(rig,body,lim,dt,out,base){
-  const L=lim||{}, spread=L.spread||0, walk=L.walk||0, ph=L.phase||0, stand=L.stand||0, reach=L.reach||0;
+  const L=lim||{}, spread=L.spread||0, walk=L.walk||0, ph=L.phase||0, stand=L.stand||0, reach=L.reach||0, gyG=L.gy!=null?L.gy:-1e9, prop=L.prop||0, hold=L.hold||0;   /* (fix46d: gy = the dirt under him: no limb is ever below it; prop = hands pushing on the dirt as he gets up; hold = a hand on the opposite shoulder) */
   rig.init=false;   /* (riding starts afresh when he is back on the bike) */
   const e=body.elements; for(let i=0;i<16;i++) BF[i]=e[i];
   /* the body frame's rotation (columns) and its transpose */
@@ -245,13 +245,17 @@ export function poseBody(rig,body,lim,dt,out,base){
   tg[3]=0.12-0.1*Math.sin(ph)*walk+reach*0.45; tg[4]=sh-0.45+0.5*spread; tg[5]=0.25+0.35*spread;
   tg[6]=0.25*Math.sin(ph)*walk+0.10*spread-0.10; tg[7]=-0.86+0.1*spread*(1-stand)+0.05; tg[8]=-0.14-0.3*spread-0.0;
   tg[9]=-0.25*Math.sin(ph)*walk-0.05*spread-0.10; tg[10]=-0.86+0.1*spread*(1-stand)+0.05; tg[11]=0.14+0.3*spread;
+  if(L.kick>0){ tg[9]+=0.34*L.kick; tg[10]+=0.30*L.kick; }   /* the kick-start: the right boot stomps forward and up */
+  if(hold>0){ tg[0]+=(0.16-tg[0])*hold; tg[1]+=(0.50-tg[1])*hold; tg[2]+=(0.13-tg[2])*hold; }   /* a hand across to the other shoulder */
   /* the effectors are springs in the WORLD frame: the limbs trail the tumbling body */
   const ox=BF[12], oy=BF[13], oz=BF[14];
   for(let k=0;k<4;k++){ const a=tg[k*3], b=tg[k*3+1], c=tg[k*3+2];
-    const wx=ox+R[0]*a+R[1]*b+R[2]*c, wy=oy+R[3]*a+R[4]*b+R[5]*c, wz=oz+R[6]*a+R[7]*b+R[8]*c, i=k*3;
+    const wx=ox+R[0]*a+R[1]*b+R[2]*c, wz=oz+R[6]*a+R[7]*b+R[8]*c, i=k*3; let wy=oy+R[3]*a+R[4]*b+R[5]*c;
+    if(prop>0&&k<2) wy+=(gyG+0.05-wy)*prop;
+    if(wy<gyG+(k<2?0.04:0.06)) wy=gyG+(k<2?0.04:0.06);
     if(!rig.fl0||dt<=0||(Math.abs(rig.fl[i]-wx)+Math.abs(rig.fl[i+1]-wy)+Math.abs(rig.fl[i+2]-wz))>3){ rig.fl[i]=wx; rig.fl[i+1]=wy; rig.fl[i+2]=wz; rig.flv[i]=rig.flv[i+1]=rig.flv[i+2]=0; }
     else { const w=k<2?13:15, z=k<2?0.38:0.46, n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n;
-      for(let s=0;s<n;s++){ const g=[wx,wy,wz]; for(let q=0;q<3;q++){ const a2=w*w*(g[q]-rig.fl[i+q])-2*z*w*rig.flv[i+q]; rig.flv[i+q]+=a2*h; rig.fl[i+q]+=rig.flv[i+q]*h; } } } }
+      for(let s=0;s<n;s++){ const g=[wx,wy,wz]; for(let q=0;q<3;q++){ const a2=w*w*(g[q]-rig.fl[i+q])-2*z*w*rig.flv[i+q]; rig.flv[i+q]+=a2*h; rig.fl[i+q]+=rig.flv[i+q]*h; } if(rig.fl[i+1]<gyG+0.03){ rig.fl[i+1]=gyG+0.03; if(rig.flv[i+1]<0) rig.flv[i+1]=0; } } } }
   rig.fl0=true;
   /* back into the body's frame */
   const loc=rig.loc||(rig.loc=new Float64Array(12));
