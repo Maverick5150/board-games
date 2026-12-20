@@ -18,7 +18,8 @@ function defaultOpts(){
     startRule:"must",         // must = answer has to start with the letter | bonus = (Junior) 2 pts if it starts with the letter, 1 pt if not
     bonus:"none",             // none | double (2023: 2 pts when a second word also starts with the letter) | extra (1988: +1 per extra word starting with the letter)
     strict:"plurals",         // how alike two answers must be to count as the same: exact | plurals | fuzzy
-    judge:"vote",             // vote = anyone can challenge an answer and everyone votes | auto = anything that starts with the letter counts
+    judge:"ref",              // ref = the computer referee scratches wrong answers by itself (default) | vote = anyone can challenge an answer and everyone votes | auto = anything that starts with the letter counts
+    autoSpell:true,           // suggestion chips while typing and one clear typo fixed when the box is left (with Undo)
     stopRule:false,           // round ends 8 seconds after someone fills every category
     star:false,               // Junior: a star on the die lets the roller pick any unused letter
     target:0,                 // keyword mode: first to this many points wins
@@ -44,10 +45,15 @@ var HOUSE=[
   ["kidOnly","Easy / family categories only","bool",null,0],
   ["bonus","Bonus for repeating the letter","choice",[["none","None"],["double","Double points (2023)"],["extra","+1 per extra word (1988)"]],1],
   ["strict","Same answer means","choice",[["exact","Exactly the same"],["plurals","Same, or plural of it"],["fuzzy","Close spelling too"]],0],
-  ["judge","Doubtful answers","choice",[["vote","Players can challenge & vote"],["auto","Accept anything that fits the letter"]],1],
+  ["judge","Doubtful answers","choice",[["ref","Computer referee (automatic)"],["vote","Players can challenge & vote"],["auto","Accept anything that fits the letter"]],1],
+  ["autoSpell","Auto-spell","bool",null,0],
   ["stopRule","Stop when someone finishes","bool",null,0],
   ["tieRound","Tie → extra round","bool",null,1,"letter"],
 ];   // the computer skill is its own row next to Game speed (ui: cfg.skill -> o.cpuSkill)
+/* one line of help under a rule row (the solo page and the Party lobby show it): the choice's own line for "Doubtful answers" */
+var HELP={judge:{ref:"The computer scratches wrong, made-up, repeated and same-as-someone-else answers by itself. If it is not sure, the answer counts.",vote:"Anyone can challenge an answer and everyone votes. The computers look doubtful answers up online first.",auto:"Anything that starts with the letter counts. Repeats and answers two players share still score nothing."},
+  autoSpell:"Suggests words under the box as you type, and fixes one clear typo when you leave the box (Undo is always there)."};
+function helpFor(key,o){ var h=HELP[key]; return h&&typeof h==="object"?(h[o&&o[key]]||""):(h||""); }
 function versionOpts(id,extra){ var v=VERSIONS.filter(function(x){ return x.id===id; })[0]||VERSIONS[0]; var o={}; for(var k in v.opts) o[k]=v.opts[k]; for(var k2 in (extra||{})) o[k2]=extra[k2]; return mergeOpts(o); }
 
 /* ---------------- text helpers ---------------- */
@@ -111,7 +117,7 @@ function rollLetter(G){
   return {letter:pickRandom(free,G.rnd),star:star,free:free};
 }
 function startRound(G,opts){
-  opts=opts||{}; var o=G.o; if(G.tiebreak){ G.tieActive=G.tieIds; G.tiebreak=false; G.tieRounds=(G.tieRounds||0)+1; } G.round++; G.phase="write"; G.reviewed=false; G.answers={}; G.challenges={}; G.result=null; G.roundScores=null; G.stopped=false;
+  opts=opts||{}; var o=G.o; if(G.tiebreak){ G.tieActive=G.tieIds; G.tiebreak=false; G.tieRounds=(G.tieRounds||0)+1; } G.round++; G.phase="write"; G.reviewed=false; G.answers={}; G.challenges={}; G.refRuling=null; G.refBusy=false; G.result=null; G.roundScores=null; G.stopped=false;
   var slots=[];
   if(o.mode==="keyword"){
     var cat=pickCats(G,1)[0]; G.usedCats.push(cat.id);
@@ -145,7 +151,9 @@ function setAnswers(G,p,answers){
   G.slots.forEach(function(s,i){ var a=(answers&&answers[i])||[]; if(!Array.isArray(a)) a=[a]; for(var k=0;k<o.answersPer;k++) cur[i][k]=String(a[k]==null?"":a[k]).slice(0,60); });
   return {ok:true};
 }
-function beginReview(G){ if(G.phase!=="write") return; cpuFillAll(G); G.phase="review"; cpuChallenges(G); }
+function beginReview(G){ if(G.phase!=="write") return; cpuFillAll(G); G.phase="review"; prepareRef(G); cpuChallenges(G); }
+/* the referee's offline rulings on every written answer (referee.js); its online lookup is started by the page / the TV host (Referee.lookup) */
+function prepareRef(G){ var RF=g.Scatter&&g.Scatter.Referee; if(G.o.judge==="ref"&&RF&&RF.prepare) RF.prepare(G); else G.refRuling=null; }
 /* computers challenge a human's scoring answer that is clearly made up (madeUp); the humans then vote as usual */
 function cpuChallenges(G){
   var out=[]; if(G.o.judge!=="vote") return out;
@@ -231,11 +239,12 @@ function cpuJudge(G,s,raw){
   if(sharesCatWord(s,raw)) return true;
   return !knownWords(raw);
 }
+function addTwin(G,e,other){ var nm=(G.players[other.p]||{}).name||"another player"; e.twins=e.twins||[]; if(e.twins.indexOf(nm)<0) e.twins.push(nm); }
 /* compute every entry's status and points. challenges can already have been decided (rejected/accepted) */
 function evaluate(G){
   var o=G.o, entries=[], bySlot=[], pi, si, k;
   G.slots.forEach(function(){ bySlot.push([]); });
-  var seenOwn={};
+  var seenOwn={}, REF=o.judge==="ref", RF=REF?g.Scatter&&g.Scatter.Referee:null;
   G.players.forEach(function(p){ seenOwn[p.id]=[]; });   // [{key, slot}] of the answers each player already used (plurals match unless "exact")
   for(si=0;si<G.slots.length;si++){
     G.players.forEach(function(p){
@@ -247,9 +256,13 @@ function evaluate(G){
         else if(o.mode==="keyword"&&false){ }
         else {
           // the same answer can't be used twice by one player in a round (the first use stands)
-          var dupOwn=null; seenOwn[p.id].some(function(x){ if(eqKey(x.key,e.key,o.strict)){ dupOwn=x.si; return true; } return false; });
-          if(dupOwn!=null){ e.status="invalid"; e.reason=dupOwn===si?"already written in this category":"already used in another line"; } else seenOwn[p.id].push({key:e.key,si:si});
+          // (the referee also counts a close spelling when the table plays "Close spelling too": same(); the other judges keep the old exact/plural test)
+          var dupOwn=null; seenOwn[p.id].some(function(x){ if(REF?same(x.key,e.key,o.strict):eqKey(x.key,e.key,o.strict)){ dupOwn=x.si; return true; } return false; });
+          if(dupOwn!=null){ e.status="invalid"; e.reason=dupOwn===si?"already written in this category":(REF?"already used on line "+(dupOwn+1):"already used in another line"); } else seenOwn[p.id].push({key:e.key,si:si});
+          // the referee's other rulings (made-up letters, an answer that clearly is not this category): scratched with a plain reason
+          var rv=(REF&&e.status==="ok"&&RF&&RF.verdict)?RF.verdict(G,e):null; if(rv){ e.status="invalid"; e.reason=rv.reason; e.detail=rv.detail||""; }
         }
+        if(REF&&e.status==="invalid"&&!e.reason) e.reason="doesn't count";
         var ch=(G.challenges[si]||{})[p.id+"/"+k];
         if(ch&&ch.state==="rejected"&&e.status==="ok"&&ch.dupOf&&G.answers[ch.dupOf.p]){ e.status="dup"; e.reason="the same answer as another player's"; e.twin=ch.dupOf; }   // step 10: a ruling that two answers are the same (scatter/index.html; Party never sets dupOf)
         else if(ch&&ch.state==="rejected"&&e.status==="ok"){ e.status="invalid"; e.reason="voted out"; e.out=true; }
@@ -270,10 +283,11 @@ function evaluate(G){
     var live=list.filter(function(e){ return e.status==="ok"; });
     live.forEach(function(e){ e.group=null; });
     for(var i=0;i<live.length;i++) for(var j=i+1;j<live.length;j++){
-      if(live[i].p!==live[j].p&&same(live[i].key,live[j].key,o.strict)){ live[i].dup=true; live[j].dup=true; }
+      if(live[i].p!==live[j].p&&same(live[i].key,live[j].key,o.strict)){ live[i].dup=true; live[j].dup=true; if(REF){ addTwin(G,live[i],live[j]); addTwin(G,live[j],live[i]); } }
     }
-    live.forEach(function(e){ if(e.dup){ e.status="dup"; e.reason="someone else wrote it too"; } });
+    live.forEach(function(e){ if(e.dup){ e.status="dup"; e.reason=REF&&e.twins?"also written by "+e.twins.join(" and "):"someone else wrote it too"; } });
   });
+  if(REF) entries.forEach(function(e){ if(e.status==="invalid"||e.status==="dup") e.by="Referee"; });   // who scratched it (shown on the sheets)
   // points
   var slotLetter=function(si){ return G.slots[si].letter; };
   entries.forEach(function(e){
@@ -323,6 +337,7 @@ function finishRound(G){
   return r;
 }
 function finishRoundCore(G){
+  if(G.o.judge==="ref"&&!G.refRuling) prepareRef(G);   // a round scored without a review step still gets the referee's rulings
   var ev=evaluate(G), t=totals(G,ev);
   G.players.forEach(function(p){ var on=inPlay(G,p.id); p.score+=on?t[p.id]:0; p.roundScores.push(on?t[p.id]:null); });   // null = sat out the tie-break ("—")
   G.result={entries:ev.entries,totals:t,letter:G.letter,keyword:G.keyword};
@@ -346,10 +361,10 @@ function standings(G){ return G.players.slice().sort(function(a,b){ return b.sco
 /* ---------------- snapshot ---------------- */
 function snapshot(G,me,extra){
   var s={o:G.o,round:G.round,rounds:G.o.rounds,phase:G.phase,letter:G.letter,star:!!G.star,keyword:G.keyword||null,me:me,starFree:G.starFree||null,
-    slots:(G.slots||[]).map(function(x,i){ return {i:i,label:x.label,letter:x.letter}; }),
+    slots:(G.slots||[]).map(function(x,i){ return {i:i,label:x.label,letter:x.letter,cat:x.bank&&x.bank.id||null}; }),
     players:G.players.map(function(p,i){ return {id:i,name:p.name,human:p.human,score:p.score,rs:p.roundScores.slice(),filled:G.answers&&G.answers[i]?filledCount(G,i):0}; }),
     myAnswers:(me>=0&&G.answers&&G.answers[me])?G.answers[me]:null,over:G.over,winners:G.winners||null,tiebreak:!!G.tiebreak,tieIds:G.tieIds||null,tieActive:G.tieActive||null,starBy:G.starBy!=null?G.starBy:-1,
-    result:G.result?{totals:G.result.totals,entries:G.result.entries}:null};
+    result:G.result?{totals:G.result.totals,entries:G.result.entries}:null,refChecking:!!G.refBusy};
   if(G.phase==="review"){ var ev=evaluate(G); s.review={totals:totals(G,ev),entries:ev.entries}; }
   s.challenges=[]; Object.keys(G.challenges||{}).forEach(function(si){ Object.keys(G.challenges[si]).forEach(function(k){ var c=G.challenges[si][k]; s.challenges.push({slot:+si,p:c.p,k:c.k,by:c.by,state:c.state,votes:c.votes,yes:c.yes,no:c.no}); }); });
   if(extra) for(var q in extra) s[q]=extra[q];
@@ -364,13 +379,14 @@ function serialize(G){
 }
 function restore(c){
   var byId={}; bank().forEach(function(x){ byId[x.id]=x; });
-  c.rnd=Math.random; c.log=[]; (c.slots||[]).forEach(function(s,i){ s.bank=byId[(c.slotBank||[])[i]]||{answers:{},text:s.label}; });
+  c.rnd=Math.random; c.log=[]; c.refBusy=false; (c.slots||[]).forEach(function(s,i){ s.bank=byId[(c.slotBank||[])[i]]||{answers:{},text:s.label}; });
   c.cat=c.catId?byId[c.catId]:null; c.listCats=(c.listIds||[]).map(function(i){ return byId[i]; }).filter(Boolean);
   return c;
 }
 Sc.Engine={serialize:serialize,restore:restore,beginReview:beginReview,VERSIONS:VERSIONS,HOUSE:HOUSE,LETTERS:LETTERS,defaultOpts:defaultOpts,mergeOpts:mergeOpts,versionOpts:versionOpts,fold:fold,words:words,keyOf:keyOf,same:same,startsWith:startsWith,
   newGame:newGame,startRound:startRound,chooseStarLetter:chooseStarLetter,setAnswers:setAnswers,filledCount:filledCount,allFilled:allFilled,cpuAnswers:cpuAnswers,cpuFillAll:cpuFillAll,
   evaluate:evaluate,totals:totals,canChallenge:canChallenge,openChallenge:openChallenge,castVote:castVote,resolveChallenge:resolveChallenge,pendingVoters:pendingVoters,finishRound:finishRound,standings:standings,snapshot:snapshot,inBank:inBank,KEYWORDS:KEYWORDS,goodKeyword:goodKeyword,
-  inPlay:inPlay,cpuChallenges:cpuChallenges,cpuJudge:cpuJudge,madeUp:madeUp,knownWords:knownWords,singulars:singulars,pluralSame:pluralSame};
+  inPlay:inPlay,cpuChallenges:cpuChallenges,cpuJudge:cpuJudge,madeUp:madeUp,knownWords:knownWords,singulars:singulars,pluralSame:pluralSame,
+  inBankAny:inBankAny,sharesCatWord:sharesCatWord,HELP:HELP,helpFor:helpFor,prepareRef:prepareRef};
 if(typeof module!=="undefined"&&module.exports) module.exports=Sc.Engine;
 })(typeof window!=="undefined"?window:globalThis);

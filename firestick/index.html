@@ -303,6 +303,7 @@
 <script src="../scatter/ui.js"></script>
 <script src="../scatter/brain.js"></script><!-- step 10: the Party computers' brains (each missing / failing brain = the old code) -->
 <script src="../scatter/research.js"></script><!-- step 10: a challenged Scattergories answer is looked up live (missing = the old vote) -->
+<script src="../scatter/referee.js"></script><!-- brief 45: the computer referee (judge "ref") and the spell helper (missing = no referee scratches beyond the engine's own) -->
 <script src="../trouble/brain.js"></script>
 <script src="../sorry/brain.js"></script>
 <script src="../monopoly/brain.js"></script>
@@ -1111,7 +1112,7 @@ function scOpts(){ return Scatter.Engine.versionOpts(scCfg.version,scCfg.over); 
 /* review step 10: the single-device page's own house rule (scatter/index.html PAGE_HOUSE), offered while the research Ruling is on (judge "vote") */
 var SC_PAGE_HOUSE=[["overrule","Players can overrule a ruling","bool",null,0]];
 function scResearch(){ var S=window.Scatter; return !!(S&&S.Research&&S.Brain&&S.Brain.doubts&&S.Brain.evidence); }
-function renderScRules(){ var E=Scatter.Engine; renderRuleBox("scbox",scCfg,E.VERSIONS,E.HOUSE.concat(SC_PAGE_HOUSE),scOpts,function(hr,o){ if(hr[0]==="overrule") return scResearch()&&o.judge==="vote"; return !(hr[5]&&hr[5]!==o.mode); },renderScRules); }
+function renderScRules(){ var E=Scatter.Engine, o0=scOpts(), help={judge:E.helpFor("judge",o0),autoSpell:E.helpFor("autoSpell",o0)}; renderRuleBox("scbox",scCfg,E.VERSIONS,E.HOUSE.concat(SC_PAGE_HOUSE),scOpts,function(hr,o){ if(hr[0]==="overrule") return scResearch()&&o.judge==="vote"; return !(hr[5]&&hr[5]!==o.mode); },renderScRules,help); }   // brief 45: one line of help under "Doubtful answers" and "Auto-spell"
 var unCfg={version:"classic",over:{}};
 function unOpts(){ return Uno.Engine.versionOpts(unCfg.version,unCfg.over); }
 function renderUnRules(){ var E=Uno.Engine; renderRuleBox("unbox",unCfg,E.VERSIONS,E.HOUSE,unOpts,function(hr,o){ return !!E.houseFor(hr,o.edition); },renderUnRules); }   // e.g. the starting-card rule only exists in the Classic and Flip sheets
@@ -2690,6 +2691,7 @@ function playScatter(){
    ".scCt.ans{font-size:2.5vh}.scCt.pend{color:var(--text-on-paper-muted)}.scKL{font:400 1.25em/1 var(--font-display);color:var(--gold-700)}"+
    ".scCt .ch{display:inline-flex;gap:.8vh;align-items:center;border-radius:99vh;padding:.5vh 1.4vh;margin:.4vh .6vh .4vh 0;font-size:2.4vh;font-weight:800;border:.3vh solid transparent}"+
    ".ch.ok{background:#d6f0dc;border-color:#2c8a4b;color:#0d3a1b}.ch.dup{background:#f6dad2;border-color:#b0402a;color:#561609;text-decoration:line-through}.ch.invalid{background:#e5e2ea;border-color:#6b6877;color:#34313f;text-decoration:line-through}.ch .w{font-size:2.05vh;font-weight:600}"+
+   ".ch.ref{background:#f6dad2;border-color:#b0402a;color:#561609;text-decoration:line-through;text-decoration-color:#c2362b}.ch .x{display:inline-block;text-decoration:none;font-size:2vh;font-weight:700}"+
    ".scP{display:flex;flex-wrap:wrap;gap:1.2vh;justify-content:center}.scP div{background:var(--ink-3);box-shadow:var(--well-edge);color:var(--text-1);border-radius:99vh;padding:.8vh 2vh;font:var(--fw-ui-strong) 3vh/1.2 var(--font-ui);border:.4vh solid transparent}.scP b{color:var(--gold-100)}"+
    ".scBig{width:34vh;height:34vh;font:400 22vh/1 var(--font-display);color:var(--text-on-gold);transform:rotate(-4deg)}.scBig.kw{width:auto;min-width:34vh;padding:0 5vh;height:26vh;font-size:12vh;letter-spacing:.06em;border-radius:5vh}.scBig>svg{width:58%;height:58%}"+
    ".scTabW{padding:2vh 3vw;border-radius:var(--r-lg)}.scTab{font:var(--fw-body) 3.2vh/1.2 var(--font-ui);border-collapse:collapse;color:var(--text-1)}.scTab th{color:var(--gold-200);font-weight:var(--fw-ui-strong)}.scTab th,.scTab td{padding:1vh 2.4vh;text-align:right;border-bottom:.2vh solid rgba(255,255,255,.18)}.scTab th:first-child,.scTab td:first-child{text-align:left}"+
@@ -2732,10 +2734,10 @@ function playScatter(){
   function drawReview(final){
     var el=$("scTv"); if(!el) return; var ev=G.phase==="review"?SE.evaluate(G):{entries:G.result.entries,totals:G.result.totals}, tot=G.phase==="review"?SE.totals(G,ev):G.result.totals;
     var shown=final?G.slots.length:revealN;
-    el.innerHTML=head()+(pendCh?'<div class="scVote">Challenge! “'+esc(pendCh.raw)+'” by '+esc(G.players[pendCh.p].name)+' — vote on your phones</div>':'')+
+    el.innerHTML=head()+(pendCh?'<div class="scVote">Challenge! “'+esc(pendCh.raw)+'” by '+esc(G.players[pendCh.p].name)+' — vote on your phones</div>':(G.refBusy?'<div class="scVote">The referee is checking the answers…</div>':''))+
       '<div class="scGrid bg-surface--paper">'+G.slots.map(function(s,i){
         if(i>=shown) return '<div class="scCt ans pend"><span>'+(i+1)+'.</span>'+esc(s.label)+'</div>';
-        var chips=ev.entries.filter(function(e){ return e.slot===i&&e.raw; }).map(function(e){ var c=e.status==="ok"?"ok":e.status==="dup"?"dup":"invalid"; return '<span class="ch '+c+'"><span class="w">'+esc(G.players[e.p].name)+'</span>'+esc(e.raw)+(e.pts?' <b>+'+e.pts+'</b>':'')+'</span>'; }).join("")||'<span style="opacity:.5">—</span>';
+        var chips=ev.entries.filter(function(e){ return e.slot===i&&e.raw; }).map(function(e){ var c=e.status==="ok"?"ok":e.status==="dup"?"dup":"invalid", rf=G.o.judge==="ref"&&e.by==="Referee"&&e.status!=="ok"; return '<span class="ch '+c+(rf?' ref':'')+'"><span class="w">'+esc(G.players[e.p].name)+'</span>'+esc(e.raw)+(e.pts?' <b>+'+e.pts+'</b>':'')+(rf?' <span class="x">· Referee: '+esc(e.reason||"scratched")+'</span>':'')+'</span>'; }).join("")||'<span style="opacity:.5">—</span>';
         return '<div class="scCt ans"><span>'+(i+1)+'.</span>'+(G.keyword?'<b class="scKL">'+esc(s.letter)+'</b> — ':'')+esc(s.label)+'<br>'+chips+'</div>'; }).join("")+'</div>'+
       '<div class="scP">'+G.players.map(function(p,i){ return i; }).sort(function(a,b){ return ((tot[b]||0)-(tot[a]||0))||(a-b); }).map(function(i){ var p=G.players[i]; return '<div style="border-color:'+cols[i]+'">'+esc(p.name)+' <b>+'+(tot[i]||0)+'</b></div>'; }).join("")+'</div>';
   }
@@ -2804,14 +2806,20 @@ function playScatter(){
     }
     if(m.t==="next"&&(G.phase==="scored"||G.phase==="over")){ nexts[idx]=true; }
   }
+  /* brief 45: judge "ref" - the referee's online lookup (scatter/referee.js: all answers at once, 6 s in all) runs while the answers are revealed; the TV and the phones are redrawn with the scratches when it ends */
+  function startRefLookup(){
+    if(G.o.judge!=="ref"||!window.Scatter||!Scatter.Referee) return;
+    var rul=G.refRuling, my=runId;
+    Scatter.Referee.lookup(G).then(function(){ if(my!==runId||!alive()||G.refRuling!==rul||G.phase!=="review") return; G.refBusy=false; drawReview(false); pushAll(-1); });
+  }
   function autoClose(ch){ setTimeout(function(){ if(alive()&&ch.state==="open"){ SE.resolveChallenge(G,ch,true); afterVote(ch); } },25000); }   // a phone that never votes can't hold up the round (and an old game's timer can't touch a new one)
   function afterVote(ch){ if(ch.state!=="open"){ pendCh=null; toast(ch.state==="accepted"?"Answer kept":"Answer voted out"); Sound.sfx(ch.state==="accepted"?"coin":"lose"); } drawReview(false); pushAll(-1); }
   viewHandler=function(o){ var idx=idxOfPid(o.pid); if(idx<0||!o.sc) return; handleSc(idx,o.sc); };
   async function reviewPhase(){
-    SE.beginReview(G); setPhase("review"); revealN=0; ready={}; pendCh=null; RS.tok++; RS.ch=null;
+    SE.beginReview(G); setPhase("review"); revealN=0; ready={}; pendCh=null; RS.tok++; RS.ch=null; startRefLookup();
     if(researchOn()) computerChallenges();   // step 10: the computers challenge doubtful answers; every challenge is researched (runRulings)
     else Object.keys(G.challenges).forEach(function(s){ Object.keys(G.challenges[s]).forEach(function(k){ var c=G.challenges[s][k]; if(c.state!=="open") return; if(!pendCh) pendCh={raw:((G.answers[c.p][c.slot]||[])[c.k])||"",p:c.p}; autoClose(c); }); });   // a computer challenged a made-up answer
-    setStatus("Scoring — duplicates score nothing. Players can challenge on their phones"); Sound.sfx("bell");
+    setStatus(G.o.judge==="ref"?"Scoring — the referee scratches wrong and repeated answers (struck through, with the reason)":"Scoring — duplicates score nothing. Players can challenge on their phones"); Sound.sfx("bell");
     drawReview(false); pushAll(-1);
     while(alive()&&revealN<G.slots.length){ await sleep(1500); revealN++; drawReview(false); }
     if(!alive()) return;
@@ -2820,7 +2828,7 @@ function playScatter(){
     while(alive()&&Date.now()-t0<70000){
       hs=seatedHumans();
       var open=Object.keys(G.challenges).some(function(s){ return Object.keys(G.challenges[s]).some(function(k){ return G.challenges[s][k].state==="open"; }); });
-      if(!open&&hs.length&&hs.every(function(i){ return ready[i]; })) break;
+      if(!open&&!G.refBusy&&hs.length&&hs.every(function(i){ return ready[i]; })) break;
       if(!hs.length) break;
       await sleep(500);
     }

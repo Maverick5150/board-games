@@ -378,6 +378,7 @@
 <script src="engine.js"></script>
 <script src="brain.js"></script>
 <script src="research.js"></script>
+<script src="referee.js"></script>
 <script src="ui.js"></script>
 <script>
 (function(){
@@ -495,11 +496,13 @@ function drawHouse(){
       let row;
       if(h[2]==="bool"){
         row=document.createElement("label"); row.className="bg-row row";
-        row.innerHTML=`<span class="bg-row__main"><span class="bg-row__title">${esc(h[1])} ${tag}</span></span><input type="checkbox" class="bg-toggle" data-k="${key}"${o[key]?" checked":""}>`;
+        const hp=E.helpFor?E.helpFor(key,o):"", hd=hp?`<span class="bg-row__desc">${esc(hp)}</span>`:"";
+        row.innerHTML=`<span class="bg-row__main"><span class="bg-row__title">${esc(h[1])} ${tag}</span>${hd}</span><input type="checkbox" class="bg-toggle" data-k="${key}"${o[key]!==false&&o[key]?" checked":""}>`;
         row.querySelector("input").addEventListener("change",e=>{ if(!e.target.checked&&E.versionOpts(cfg.version,{})[key]===undefined) delete cfg.over[key]; else cfg.over[key]=e.target.checked; drawSetup(); });
       } else {
         row=document.createElement("div"); row.className="bg-row bg-row--static row";
-        row.innerHTML=`<span class="bg-row__main"><span class="bg-row__title">${esc(h[1])} ${tag}</span></span><select class="bg-select" data-k="${key}" aria-label="${esc(h[1])}">${h[3].map(c=>`<option value="${esc(c[0])}"${String(o[key])===String(c[0])?" selected":""}>${esc(c[1])}</option>`).join("")}</select>`;
+        const hp=E.helpFor?E.helpFor(key,o):"", hd=hp?`<span class="bg-row__desc">${esc(hp)}</span>`:"";
+        row.innerHTML=`<span class="bg-row__main"><span class="bg-row__title">${esc(h[1])} ${tag}</span>${hd}</span><select class="bg-select" data-k="${key}" aria-label="${esc(h[1])}">${h[3].map(c=>`<option value="${esc(c[0])}"${String(o[key])===String(c[0])?" selected":""}>${esc(c[1])}</option>`).join("")}</select>`;
         row.querySelector("select").addEventListener("change",e=>{ const m=h[3].filter(c=>String(c[0])===e.target.value)[0]; cfg.over[key]=m?m[0]:e.target.value; drawSetup(); });
       }
       box.appendChild(row);
@@ -747,13 +750,20 @@ function onIntent(a){
   if(a.t==="star"){ if(!G.star) return {ok:false,msg:"Writing has started — the letter is set."}; const r=E.chooseStarLetter(G,a.letter); if(r.ok) beginWriting(); return r; }
   if(a.t==="challenge"){ return doChallenge(a); }
   if(a.t==="vote"){ return doVote(a); }
-  if(a.t==="ready"){ finishRound(); return {ok:true}; }
+  if(a.t==="ready"){ if(G.refBusy) return {ok:false,msg:"The referee is still checking the answers."}; finishRound(); return {ok:true}; }
   if(a.t==="next"){ newRound(); return {ok:true}; }
   if(a.t==="again"){ closeWin(); $("resumeBtn").style.display="none"; saveBar.refresh(); drawSetup(); showSetup(true); return {ok:true}; }
   return {ok:false};
 }
+/* judge "ref": the referee's offline rulings are made by E.beginReview; its online lookup (all answers at once, 6 s in all) runs while the review is on screen,
+   then the sheet is redrawn with the scratches. "Done scoring" waits for it (G.refBusy). */
+function startRefLookup(){
+  if(!G||G.o.judge!=="ref"||!Sc.Referee) return;
+  const my=gen, rul=G.refRuling;
+  Sc.Referee.lookup(G).then(()=>{ if(my!==gen||!G||G.phase!=="review"||G.refRuling!==rul) return; G.refBusy=false; showReview(); autosave(); });
+}
 function toReview(){
-  E.beginReview(G); Sound.sfx("bell"); reviewMe=G.players.findIndex(p=>p.human); voteMe=-1;
+  E.beginReview(G); Sound.sfx("bell"); reviewMe=G.players.findIndex(p=>p.human); voteMe=-1; startRefLookup();
   if(researchOn()){ computerChallenges(); autosave(); nextRuling(); return; }   // step 10: the computers challenge, every challenge is researched
   if(Object.keys(G.challenges).length) banner("A computer challenged an answer — vote!","info","⚖");
   driveVotes(); autosave();
@@ -813,7 +823,7 @@ function resumePhase(){
     G.star=false; banner("Star round — this round's letter is "+G.letter,"star","⭐");
   }
   if(G.phase==="write"){ writeQueue=G.players.filter(p=>p.human&&E.inPlay(G,p.id)).map(p=>p.id); G._cpuStops=[]; E.cpuFillAll(G); nextWriter(); }
-  else if(G.phase==="review"){ reviewMe=G.players.findIndex(p=>p.human); voteMe=-1; nextRuling(); }
+  else if(G.phase==="review"){ reviewMe=G.players.findIndex(p=>p.human); voteMe=-1; if(G.o.judge==="ref"){ if(!G.refRuling) E.prepareRef(G); startRefLookup(); } nextRuling(); }
   else if(G.phase==="scored"||G.phase==="over"){ reviewMe=G.players.findIndex(p=>p.human); ctrl.update(snap(reviewMe)); legend(); }
   else newRound();
 }
