@@ -344,7 +344,7 @@ function loadSaved(d){
   G=d.G; var c=d.cfg||{}; if(E.migrateSetup) E.migrateSetup(c); for(var k in c) if(Object.prototype.hasOwnProperty.call(cfg,k)) cfg[k]=c[k];
   cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill(c.skill||G.skill); G.skill=cfg.skill; setSkillSeg(); setAuto(cfg.auto);
   stats={ms:Math.max(0,+((d.stats||{}).ms)||0)}; clock0=0;
-  ui.winShown=-1; ui.result=false; ui.finished=-1; ui.dealing=false; ui.claimPr=undefined; ui.handKey="";
+  ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=G.over?"":recId(); ui.dealing=false; ui.claimPr=undefined; ui.handKey="";
   closeSheets(); closeWin();
   startUI(); showSetup(false); drawSetup(); clockOn(); armBack(); drive();
 }
@@ -422,7 +422,7 @@ function startGame(){
   var cn=cpuNames(cfg.cpus,hn), players=[];
   for(i=0;i<n;i++){ var h=i<cfg.humans; players.push({name:h?hn[i]:cn[i-cfg.humans],human:h}); }
   G=E.newGame(rawOpts(),players); G.skill=normSkill(cfg.skill);
-  stats={ms:0}; clock0=0; ui.winShown=-1; ui.result=false; ui.finished=-1; ui.claimPr=undefined; ui.handKey=""; ui.lastTurn=-1;
+  stats={ms:0}; clock0=0; ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=recId(); ui.claimPr=undefined; ui.handKey=""; ui.lastTurn=-1;
   ui.dealing=true; ui.dealSkip=false;
   startUI(); save();
 }
@@ -1273,8 +1273,25 @@ function hintSync(){
 document.addEventListener("bgui:sheet",hintSync);
 
 /* ================= the end: Victory with real numbers and the sorted standings ================= */
+/* ================= the record book (records.js): ONE row when a game ends; never on Quit / New game / Menu ================= */
+/* gid = ui.rid: a new id when a game starts or a saved game is loaded (a finished game is never loaded, and the finish guard runs once per game), so one game never records twice */
+function recId(){ return GAME+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid) return;
+    var rows=E.standings(G), hum=0;
+    var pl=function(n,w){ return n+" "+w+(n===1?"":"s"); }, draw=G.winner<0, x=G.o, bits=[versionOf(G.o.version).name];
+    if(x.deucesWild||x.acesWild||x.jokersWild) bits.push("wild cards");
+    if(x.length&&x.length!=="end") bits.push(x.length==="time"?(x.limit||10)+" min":x.length==="battles"?(x.limit||100)+" battles":"one pass");
+    G.players.forEach(function(p){ if(p.human) hum++; });
+    var win=function(r){ return draw?(G.draw&&G.draw.length?G.draw.indexOf(r.s)>=0:true):r.s===G.winner; };
+    Records.add({game:GAME, ver:G.o.version, vname:bits.join(" \u00b7 "), mode:hum>1?"hot":"solo", gid:ui.rid, mins:Math.round(playMs()/60000),
+      players:rows.map(function(r,i){ var p=G.players[r.s], k=p.human?null:(p.skill||G.skill||"normal");
+        return {name:r.name, cpu:!p.human, skill:k==="medium"?"normal":k, place:win(r)?1:i+1, text:r.out?"Out"+(r.outAt>0?" after battle "+r.outAt:""):pl(r.count,"card")}; })});
+  }catch(e){}
+}
 function finishGame(){
-  if(ui.finished===gen) return; ui.finished=gen;
+  if(ui.finished===gen) return; ui.finished=gen; recordGame();
   try{ if(W.Brain&&W.Brain.finish) W.Brain.finish(G); }catch(e){}
   Saves.del(GAME,"auto"); clockOff();
   var hw=G.winner>=0&&isHuman(G.winner);
