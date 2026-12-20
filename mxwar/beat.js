@@ -21,7 +21,23 @@ var MX=g.MXWar=g.MXWar||{};
 if(MX.Beat) return;
 function RC(){ return MX.Race||(typeof require==="function"?require("./race.js"):null); }
 function TM(){ return MX.Time||(typeof require==="function"?require("./time.js"):null); }
-var D=10000, U=100000;   /* beat ms; position unit = 1e-5 lap */
+var D=10000, U=100000;   /* beat ms of the LEGACY beat (a race built or saved before the fast hands: its G.tm.D is 10000, or absent); position unit = 1e-5 lap */
+/* THE FAST HANDS (the CEO, 2026-12-20, after playing mxwar-v30: "I want card flips very fast. Very fast, not every 10 seconds."). A new beat race turns a hand every
+   HAND_MS ms of race clock (G.tm.D; ONE named constant, the lead asked for about 1 to 1.5 s). The first window (the gate drop's hand: the start straight, the funnel,
+   turn 1, the lowest-card pile-up) stays START_MS long, as it always was. The cards turn LOCK_MS before their window starts (the decision runs ahead of the race
+   clock by that much plus the hand, so a slow screen's lock work never stops the bikes: Party TV under a x6 CPU throttle, race clock against the wall, 1.00 = on time:
+   0.83 with a 2.5 s lead, 0.93 with 4 s; the clock eases down only when the room left is under 30% of the lead, track.js easeMs). PACE: the race's lap times are PACE x the researched real lap (the CEO:
+   "the riders are going real slow, they should go at a natural speed, like on TV": the researched laps are real but the layouts' lengths make 36 km/h on a stadium
+   and 53 km/h outdoors). A race made before this keeps every old rule: all of it hangs on tm.D / tm.w1 / tm.lk / tm.P.hv and the P values built in init(). */
+var HAND_MS=1250, START_MS=10000, LOCK_MS=4000, PACE=0.85;   /* (HAND_MS 1250: a hand about every 1.25 s; LOCK_MS 4000: the cards turn 4 s before their window; PACE 0.85: laps 15% quicker than researched) */
+function dOf(tm){ return tm&&tm.D>0?tm.D:D; }                      /* a hand's window (ms) */
+function w1Of(tm){ return tm&&tm.w1>0?tm.w1:dOf(tm); }             /* the first window (the gate's hand) */
+function lkOf(tm){ return tm&&tm.lk>0?tm.lk:1000; }               /* ms before its window that a hand's cards turn */
+function fastOf(tm){ return dOf(tm)<5000; }                         /* a race of fast hands (the cards turn by themselves: no Flip, no shot clock) */
+function handWord(tm){ var s=dOf(tm)/1000; return s>=2?"every "+Math.round(s)+" seconds":"every "+String(+s.toFixed(2))+" seconds"; }   /* ("every 1.25 seconds") */
+function winLen(tm,b){ return b===(tm.k0|0)+1?w1Of(tm):dOf(tm); } /* the length of beat b's window */
+/* a stable 0..1 from the race's own numbers (never Math.random, never G.rs: the TV, the phones and a replay agree) */
+function hu(a,b,c,d){ var h=2166136261>>>0, v=[a|0,b|0,c|0,d|0], i; for(i=0;i<4;i++){ h^=v[i]&255; h=Math.imul(h,16777619)>>>0; h^=(v[i]>>>8)&255; h=Math.imul(h,16777619)>>>0; h^=(v[i]>>>16)&255; h=Math.imul(h,16777619)>>>0; h^=(v[i]>>>24)&255; h=Math.imul(h,16777619)>>>0; } h^=h>>>15; h=Math.imul(h,0x2c1b3c6d)>>>0; h^=h>>>12; return (h>>>0)/4294967296; }
 
 var BASE={
   W1:0.40, WW:0.30, WL:0.35, LB:0.40,             /* z of a battle: table won (pot) / per war level won / war lost / a lost table battle (shared by the losers) */
@@ -88,11 +104,24 @@ function init(G,info){
   P.s*=E; P.a*=Math.sqrt(E);
   var p=+info.p||55;
   if(+info.b>0&&info.b<p) P.a=Math.max(0.03,Math.min(0.09,(1-info.b/p)*1.12));
-  var fl=+info.fl>0?+info.fl:p;
+  var fl=+info.fl>0?+info.fl:p, bb=+info.b>0?+info.b:0;
+  var hand=+info.hand>0?+info.hand:HAND_MS, fast=hand<D, pace=fast?(+info.pace>0?+info.pace:PACE):1;
+  var p0=p;
+  if(fast){   /* the fast hands: every per-hand constant that was a share of a 10 s beat becomes the same share of this hand (a rate per second stays the same) */
+    var kD=hand/D;
+    P.RKD=P.RKD*kD;                                   /* the most a rider gains / loses on the track in one hand to reach his card place (lap): the same speed limit per second */
+    P.CRD=Math.round(0.2*hand);                       /* a lost war's fall comes after its show (about a fifth of a hand per war level, never past the hand) */
+    P.hv=1;                                           /* every fall its own length and its own get-up (holdFast) */
+    P.crq=Math.min(1,kD);                             /* the share of lost double / triple wars that end in a fall: a hand is a tenth of the old beat, so a lost war falls about one time in eight (the old falls per race) */
+    P.BN=Math.max(1,Math.round(D/hand));              /* hands per old beat (the battle counts of the stories) */
+    P.gapMin=1500;                                    /* two riders are never back on their bikes within this (ms) */
+    p=p*pace; fl=fl*pace; if(bb>0) bb=bb*pace;
+  }
   var fmt=fmtOf(info);
-  G.tm={ v:4, D:D, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:Math.max(1,G.o.len|0||info.L|0), Lr:Math.max(1,G.o.len|0||info.L|0), fmt:fmt, Lf:null, p:p, fl:fl, b:+info.b>0?+info.b:0, t1:P.T1, P:P,
+  G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:Math.max(1,G.o.len|0||info.L|0), Lr:Math.max(1,G.o.len|0||info.L|0), fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:P.T1, P:P,
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
+  if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; }
   return G.tm;
 }
 
@@ -100,12 +129,12 @@ function init(G,info){
    The knot cache lives on the rider record as a NON-enumerable property (never in a save, no WeakMap on an old Fire TV browser); finishAt drops it
    (it edits the knots with their counts unchanged) */
 function setCache(R,c){ try{ Object.defineProperty(R,"__kc",{ value:c, writable:true, configurable:true, enumerable:false }); }catch(e){} return c; }
-function knotsOf(R){
+function knotsOf(R,tm){
   var c=R.__kc;
   if(c&&c.n===R.x.length&&c.ni===R.ik.length) return c;
-  var t=[], x=[], g0=R.g0|0, acc=0, j=0, b;
+  var t=[], x=[], g0=R.g0|0, acc=0, j=0, b, dd=dOf(tm), w1=w1Of(tm);
   for(b=0;b<R.x.length;b++){
-    var tb=g0+b*D; acc+=R.x[b];
+    var tb=b===0?g0:g0+w1+(b-1)*dd; acc+=R.x[b];
     while(j<R.ik.length&&R.ik[j][0]<tb){ t.push(R.ik[j][0]); x.push(R.ik[j][1]); j++; }
     t.push(tb); x.push(acc);
   }
@@ -113,13 +142,13 @@ function knotsOf(R){
   if(t[0]>0){ t.unshift(0); x.unshift(0); }   /* (a race carried over from the per-lap model: its knots start at the gate) */
   return setCache(R,{ n:R.x.length, ni:R.ik.length, t:t, x:x, X:acc });
 }
-function xAbs(R){ return knotsOf(R).X; }   /* position (units) at the last beat line written */
+function xAbs(R,tm){ return knotsOf(R,tm).X; }   /* position (units) at the last beat line written */
 /* progress (laps) of rider s at clock t (ms): monotone; a crashed-out rider stays where he fell; out of cards: at the line he pulled off */
 function progressAt(G,s,t){
   var R=G.tm.r[s];
   if(t<=0) return 0;
   if(R.dnf&&t>=R.dnf.t) return R.dnf.x/U;
-  var K=knotsOf(R), kt=K.t, kx=K.x, m=kt.length;
+  var K=knotsOf(R,G.tm), kt=K.t, kx=K.x, m=kt.length;
   if(t>=kt[m-1]) return kx[m-1]/U;
   var lo=0, hi=m-1; while(hi-lo>1){ var mid=(lo+hi)>>1; if(kt[mid]<=t) lo=mid; else hi=mid; }
   var t0=kt[lo], t1=kt[hi]; if(t1<=t0) return kx[hi]/U;
@@ -127,7 +156,7 @@ function progressAt(G,s,t){
 }
 /* the clock time (ms) rider s reached progress pr (laps); null when he has not (in what is decided) */
 function timeAt(G,s,pr){
-  var R=G.tm.r[s], K=knotsOf(R), kt=K.t, kx=K.x, m=kt.length, X=pr*U;
+  var R=G.tm.r[s], K=knotsOf(R,G.tm), kt=K.t, kx=K.x, m=kt.length, X=pr*U;
   if(pr<=0) return 0;
   if(X>kx[m-1]+1e-6) return null;
   if(kx[0]>=X) return kt[0];
@@ -215,7 +244,7 @@ function advance(tm,x,tau,rho,rho1){
 function speed(tm,x,rho,rho1){ return (advance(tm,x,1000,rho,rho1)-x)/1000; }   /* units per ms */
 /* the plan of rider s over [S, E): the start funnel, the riding pieces (minus holds and a crash), the free end */
 function planOf(G,tm,s,S,E,rho,rho1,cr){
-  var R=tm.r[s], x0=xAbs(R), t1u=Math.round(tm.t1*U);
+  var R=tm.r[s], x0=xAbs(R,tm), t1u=Math.round(tm.t1*U);
   var pl={ s:s, S:S, E:E, x0:x0, rho:rho, rho1:rho1, cr:cr, slow:0, funnel:null, rideStart:S, xRide0:x0, pieces:null, riding:0, xFree:x0, xEnd:x0, v:0 };
   /* the start funnel: from the gate (0, 0) to turn 1 (R.t1, t1u) in a straight line; the beat pace rides from turn 1 */
   if(R.t1>S&&x0<t1u){
@@ -276,7 +305,7 @@ function rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy){
   /* the line: riders who cross the last line in this window do it in the cards' order: a rider the cards put behind a rider who crosses in the same window (a photo
      finish, up to RKL s) is held on his last stretch until just after him */
   if(known&&P.RKL!==0){
-    var xl=tm.L*U, S=E-D, tPrev=-1, step=(P.RKL||3)*1000;
+    var xl=tm.L*U, S=E-winLen(tm,tm.k+1), tPrev=-1, step=(P.RKL||3)*1000;
     by.forEach(function(a){
       var pa=PL[a]; if(pa.xEnd<xl||pa.riding<=0) return;
       var lo2=S, hi2=E, q; for(q=0;q<22;q++){ var mid=(lo2+hi2)/2; if(planX(pa,mid)>=xl) hi2=mid; else lo2=mid; }
@@ -289,13 +318,42 @@ function rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy){
     });
   }
 }
+/* ---------------- THE FALLS OF THE FAST HANDS (the CEO, 2026-12-20: "each rider's crash should be different circumstances; they shouldn't all get back on at the same time") ----------------
+   One fall's lying time (s of hold: the fall, the lie, the get-up, the walk, the bike, the kick, the mount all happen inside it; the view lays them out on this clock). Before: every
+   rider of a gate pile-up had the same hold (no card gap = the lightest fall) and every loser of one war a hold from his last card alone. Now it follows (1) how hard: the card gap of a
+   lost war (a pile-up has none: the bunch decides), (2) the rider's own luck (a stable hash of the race, the hand and his seat: the TV, a phone and a replay agree) and (3) the
+   circumstances: a war lost deeper falls harder, a gate pile-up in the first corner is a tangle (no deeper than a normal fall). The range is 0.5 to about 1.95 of the base fall
+   (the base fall is the old hold of a mid-card gap: C x lap x era). base = C*p*sE (s). */
+function holdFast(G,base,s,b,c,dv){
+  var uR=hu(G.cs,b,s,1), uC=hu(G.cs,b,s,2), fac;
+  if(c.pile) fac=0.45+0.95*(0.35*uC+0.65*uR);                          /* a tangle in the bunch: down 0.45 to 1.4 of the base, every rider his own */
+  else { var sev=0.40*Math.min(1,dv/12)+0.60*uR; if(c.depth>=3) sev=Math.min(1,sev+0.15); fac=0.42+1.25*Math.pow(sev,1.1); }   /* a lost war: 0.42 to 1.67 */
+  return Math.max(6.5,base*fac);
+}
+/* after a hand's falls are laid out: the moment each rider is back on his bike is at least gapMin from every other rider's (this hand's, and the holds still running) */
+function spreadHolds(G,tm,P,act,crash,S,base){
+  var gap=P.gapMin||1500, taken=[], ids=[], hmax=Math.round(base*2.2*1000), hmin=6500, st=100;
+  tm.r.forEach(function(R,s){ R.hold.forEach(function(h){ if(h[1]>=S-gap) taken.push(h[1]); }); });
+  act.forEach(function(s){ var c=crash[s]; if(c&&c.kind==="remount") ids.push(s); });
+  ids.sort(function(a,b2){ return ((crash[a].tc+crash[a].H)-(crash[b2].tc+crash[b2].H))||(a-b2); });   /* (the soonest back on first: the others move round him) */
+  function free(u){ for(var i=0;i<taken.length;i++) if(Math.abs(u-taken[i])<gap) return false; return true; }
+  ids.forEach(function(s){
+    var c=crash[s], H=c.H, k, best=null;
+    if(free(c.tc+H)) best=H;
+    else for(k=1;k<=Math.ceil((hmax-hmin)/st)&&best==null;k++){   /* the nearest free moment, the longer lie first on a tie of distance (a hard fall stays hard) */
+      var up=H+k*st, dn=H-k*st;
+      if(up<=hmax&&free(c.tc+up)) best=up; else if(dn>=hmin&&free(c.tc+dn)) best=dn; }
+    if(best==null){ var u2=taken.reduce(function(m,x){ return Math.max(m,x); },c.tc+H); best=u2+gap-c.tc; }   /* (no gap inside the range: after the last one) */
+    c.H=Math.round(best); taken.push(c.tc+c.H);
+  });
+}
 /* ---------------- one beat ---------------- */
 function racingAt(R,S){ return !R.gone&&!(R.dnf&&R.dnf.t<=S)&&!(R.fin&&R.fin.t<=S); }   /* (gone: out of the race in a save carried over from the per-lap model) */
 function beat(G){
   var tm=G.tm; if(!tm||tm.done) return [];
   var L0=G.lastLap; if(!L0||L0.b!==tm.k+1) return [];
-  var P=tm.P, n=G.n, b=tm.k+1, S=winAt(tm,b), E=S+D, p=tm.p, pM=p*1000, sE=Math.sqrt(tm.E), ev=[];
-  var TF=tm.fl*1000*tm.t1, mB=p/(D/1000);
+  var P=tm.P, n=G.n, b=tm.k+1, S=winAt(tm,b), E=S+winLen(tm,b), p=tm.p, pM=p*1000, sE=Math.sqrt(tm.E), ev=[], dH=dOf(tm);
+  var TF=tm.fl*1000*tm.t1, mB=p/(dH/1000);
   var lastLap=function(k){ return tm.fmt?(tm.Lf!=null&&k>tm.Lf-tm.fmt.plus):k>=tm.L-P.LLL+1; };   /* the last lap(s): LLW (a timed race: its K laps after the clock) */
   /* ---- each rider's battle: his table, won / lost / a war ---- */
   var res={};
@@ -313,7 +371,7 @@ function beat(G){
   Object.keys(CH).forEach(function(k){ var s=+k, d=CH[k], r=res[s]; if(!r||L0.c[s]==null||L0.c[d]==null) return; var dv=cval(G,L0.c[s])-cval(G,L0.c[d]); r.ct=d; r.cd=dv>0?1:dv<0?-1:0; r.cdv=dv; });
   var crashed={}; (L0.cr||[]).forEach(function(c){ crashed[c.s]=c; });
   var act=[], s0; for(s0=0;s0<n;s0++) if(racingAt(tm.r[s0],S)) act.push(s0);
-  var X0={}; act.forEach(function(s){ X0[s]=xAbs(tm.r[s]); });
+  var X0={}; act.forEach(function(s){ X0[s]=xAbs(tm.r[s],tm); });
   /* ---- the start (battle 1): the holeshot first into turn 1, then the higher first card, war fighters first, the stronger hand, the gate ---- */
   if(b===1){
     var hs=L0.tabs&&L0.tabs[0]?L0.tabs[0].win:-1, cv=function(s){ return L0.c[s]!=null?cval(G,L0.c[s]):0; }, fw=function(s){ return L0.w&&L0.w[s]?1:0; };
@@ -353,14 +411,18 @@ function beat(G){
   act.forEach(function(s){
     var c=crashed[s]; if(!c) return;
     var tc=c.pile?Math.max(S+P.CRD*2,Math.min(tm.r[s].t1-400,S+9000)):S+P.CRD*Math.min(3,c.depth);
-    if(c.kind==="remount"){ var wc=L0.tabs[c.tab]?L0.tabs[c.tab].wc:null, dv=c.pile?0:Math.max(0,Math.min(12,cval(G,wc)-cval(G,lastUp(L0,s)))); var H=P.C*p*sE*(P.CG0+P.CG1*dv/12); crash[s]={ kind:"remount", tc:tc, H:Math.round(H*1000), dv:dv }; if(c.pile) crash[s].pile=1; }
+    if(P.hv&&!c.pile) tc=Math.min(E-60,tc+Math.round(0.3*dH*hu(G.cs,b,s,3)));   /* (fast hands: the fall's own moment inside its hand) */
+    if(c.kind==="remount"){ var wc=L0.tabs[c.tab]?L0.tabs[c.tab].wc:null, dv=c.pile?0:Math.max(0,Math.min(12,cval(G,wc)-cval(G,lastUp(L0,s)))); var H=P.C*p*sE*(P.CG0+P.CG1*dv/12);
+      if(P.hv) H=holdFast(G,P.C*p*sE,s,b,c,dv);
+      crash[s]={ kind:"remount", tc:tc, H:Math.round(H*1000), dv:dv }; if(c.pile) crash[s].pile=1; }
     else crash[s]={ kind:"out", tc:tc };
   });
+  if(P.hv) spreadHolds(G,tm,P,act,crash,S,p*sE*P.C);   /* (fast hands: two riders are never back on their bikes within gapMin of each other) */
   /* ---- the plans; the cruise, the yellow flag and the blue flag take time off the riding ---- */
   var PL={}; act.forEach(function(s){ PL[s]=planOf(G,tm,s,S,E,rho[s],rho1[s],crash[s]); });
   if(b>1&&ord.length>1){
     var l1=ord[0], gp=gapAhead[ord[1]], small=n>=22?0:1-n/22, cs=P.CS*(1-P.CSS*small)*p;
-    if(gp!=null&&isFinite(gp)&&gp>cs&&!crash[l1]&&!lastLap(Math.floor(X0[l1]/U)+1)){ var cutT=(P.CR+P.CRS*small)*(gp-cs)*(D/1000)/p; PL[l1].slow+=cutT*1000; ev.push({ e:"cruise", s:l1, t:S, gap:r1(gp), eased:r2(cutT) }); }
+    if(gp!=null&&isFinite(gp)&&gp>cs&&!crash[l1]&&!lastLap(Math.floor(X0[l1]/U)+1)){ var cutT=(P.CR+P.CRS*small)*(gp-cs)*(dH/1000)/p; PL[l1].slow+=cutT*1000; ev.push({ e:"cruise", s:l1, t:S, gap:r1(gp), eased:r2(cutT) }); }
   }
   var ys=tm.yz.filter(function(y){ return y.t0<E&&y.t1>S; });
   if(ys.length) act.forEach(function(s){ var pl=PL[s]; ys.forEach(function(y){ if(crossesSection(pl.x0,pl.xFree,y)) pl.slow+=P.YLF*pM; }); });
@@ -448,7 +510,7 @@ function beat(G){
   if(tm.fmt&&tm.Lf==null&&E>=tm.fmt.min*60000){ var tEnd=tm.fmt.min*60000;
     if(tm.tl==null||tm.r[tm.tl].dnf){ var best=-1, s1; for(s1=0;s1<n;s1++){ var R1=tm.r[s1]; if(R1.dnf&&R1.dnf.t<=tEnd) continue; if(R1.dnf) continue; var pr1=progressAt(G,s1,tEnd); if(tm.tl==null||pr1>best){ best=pr1; tm.tl=s1; } } }
     var lr=tm.r[tm.tl], k2=0; while(k2<lr.T.length&&lr.T[k2]<tEnd) k2++;
-    if(k2<lr.T.length){ tm.Lf=k2+1+tm.fmt.plus; tm.L=tm.Lf; ev.push({ e:"timeup", t:tEnd, board:lr.T[k2], s:tm.tl, lap:k2+1, plus:tm.fmt.plus, L:tm.Lf }); } }
+    if(k2<lr.T.length||P.hv){ tm.Lf=k2+1+tm.fmt.plus; tm.L=tm.Lf; ev.push({ e:"timeup", t:tEnd, board:k2<lr.T.length?lr.T[k2]:null, s:tm.tl, lap:k2+1, plus:tm.fmt.plus, L:tm.Lf }); } }   /* (fast hands: the laps are known at the clock's end: the leader's next line is not decided yet, and "Time! This lap, then one last round" must show from the clock's zero, not three seconds before that line) */
   if(tm.flag==null&&(!tm.fmt||tm.Lf!=null)){ var fl=null, w=-1; act.forEach(function(s){ var T=tm.r[s].T; if(T.length>=tm.L&&(fl==null||T[tm.L-1]<fl)){ fl=T[tm.L-1]; w=s; } }); if(fl!=null){ tm.flag=fl; tm.win=rankOn(G)?rankOrder(G)[0]:w; } }   /* (rank by cards: the winner is the rider with the most cards when the flag falls) */
   /* the finish: every rider still in takes the flag at his first line after it and STOPS THERE in the model (progress = his laps from that moment: the
      views roll him on at cool-down pace, as with the per-lap model); a crash of this window after his line is void (he had finished) */
@@ -474,7 +536,7 @@ function beat(G){
       R.g.push([b,a0!=null&&a1!=null?r2(a0-a1):null,l0!=null&&l1!=null&&b>1?r2(l0-l1):null,ah,kind,r.ct!=null?r.ct:-1]); if(R.g.length>12) R.g.shift(); }); }
   tm.k=b;
   stories(G,b,S,E,ev,act,X0,prevFlag,ord);
-  tm.ev.push({ k:b, ev:ev }); if(tm.ev.length>8) tm.ev.shift();
+  tm.ev.push({ k:b, ev:ev }); if(tm.ev.length>Math.max(8,Math.ceil(80000/dH))) tm.ev.shift();   /* (the last 80 s of windows: 8 beats before, 64 hands of 1.25 s) */
   var left=0; for(var s3=0;s3<n;s3++){ var R3=tm.r[s3]; if(!R3.fin&&!R3.dnf) left++; }
   if(left===0) tm.done=true;
   return ev;
@@ -491,8 +553,8 @@ function writeWindow(G,tm,s,pl,ev){
   kn.sort(function(a,c){ return a[0]-c[0]; });
   var last=-1; kn.forEach(function(k){ var t=k[0], x=k[1]; if(t>S&&t<E&&t!==last){ R.ik.push([Math.round(t),x]); last=t; } });
   R.ik.sort(function(a,c){ return a[0]-c[0]; });
-  R.x.push(pl.xEnd-xAbs(R));
-  if(pl.cr&&pl.cr.kind==="remount"){ var xc=Math.round(planX(pl,pl.cr.tc)); pl.cr.x=xc; R.hold.push([pl.cr.tc,pl.cr.tc+pl.cr.H,xc]); R.cr++; R.fire=Math.round(tm.P.FIREL*tm.p/(D/1000));
+  R.x.push(pl.xEnd-xAbs(R,tm));
+  if(pl.cr&&pl.cr.kind==="remount"){ var xc=Math.round(planX(pl,pl.cr.tc)); pl.cr.x=xc; R.hold.push([pl.cr.tc,pl.cr.tc+pl.cr.H,xc]); R.cr++; R.fire=Math.round(tm.P.FIREL*tm.p/(dOf(tm)/1000));
     var ce={ e:"crash", s:s, kind:"remount", t:pl.cr.tc, up:pl.cr.tc+pl.cr.H, at:r3(xc/U-Math.floor(xc/U)), lap:Math.floor(xc/U)+1, loss:r1(pl.cr.H/1000), dv:pl.cr.dv }; if(pl.cr.pile) ce.pile=1; ev.push(ce); }
   if(pl.cr&&pl.cr.kind==="out"){ var xc2=pl.xEnd; pl.cr.x=xc2; R.dnf={ why:"crash", lap:Math.floor(xc2/U)+1, at:r3(xc2/U-Math.floor(xc2/U)), t:pl.cr.tc, x:xc2 }; ev.push({ e:"crash", s:s, kind:"out", t:pl.cr.tc, at:R.dnf.at, lap:R.dnf.lap }); }
   var L0=Math.floor(pl.x0/U), L1=Math.floor(pl.xEnd/U);
@@ -515,7 +577,7 @@ function finishAt(G,tm,s,i,x0,S,E,ev,crash){
 /* ---------------- stories: passes (the exact crossing), lead changes, lapped, fastest, white flag, finish, battles ---------------- */
 function stories(G,b,S,E,ev,act,X0,prevFlag,ord0){
   var tm=G.tm;
-  var xe={}; act.forEach(function(s){ xe[s]=tm.r[s].dnf&&tm.r[s].dnf.t<E?tm.r[s].dnf.x:xAbs(tm.r[s]); });
+  var xe={}; act.forEach(function(s){ xe[s]=tm.r[s].dnf&&tm.r[s].dnf.t<E?tm.r[s].dnf.x:xAbs(tm.r[s],tm); });
   var o0=ord0, pos0={}; o0.forEach(function(s,i){ pos0[s]=i; });
   var o1=act.slice().sort(function(a,c){ return (xe[c]-xe[a])||((finT(tm.r[a],E)-finT(tm.r[c],E))||0)||(a-c); }), pos1={}; o1.forEach(function(s,i){ pos1[s]=i; });
   for(var i=0;i<o1.length;i++){ var a=o1[i]; for(var j=i+1;j<o1.length;j++){ var d=o1[j]; if(!(pos0[d]<pos0[a])) continue; if(X0[d]-X0[a]>=U/2) continue;
@@ -534,8 +596,8 @@ function stories(G,b,S,E,ev,act,X0,prevFlag,ord0){
   if(lead>=0) act.forEach(function(s){ if(s===lead||tm.lapped[s]||tm.r[s].dnf) return; if(xe[lead]-xe[s]>=U){ tm.lapped[s]=b; ev.push({ e:"lapped", s:s, by:lead, t:E }); } });
   if(prevFlag==null&&tm.flag!=null) ev.push({ e:"flagfall", s:tm.win, t:tm.flag });
   if(tm.flag!=null&&!tm.fin2){ var st=standings(G); if(st.length>1&&st[1].dnf) tm.fin2=1; else if(st.length>1&&tm.r[st[1].s].fin){ tm.fin2=1; if(st[1].laps===st[0].laps){ var m=(st[1].t-st[0].t)/1000; ev.push({ e:"finish", win:st[0].s, second:st[1].s, margin:r3(m), photo:m<0.3, t:tm.r[st[1].s].fin.t }); } } }
-  var seen={};
-  for(var i2=1;i2<running.length&&i2<12;i2++){ var a2=running[i2], d2=running[i2-1], iv=intervalAt(G,d2,a2,E)/1000; if(iv<1.0){ var key=a2+">"+d2, c=(tm.bt[key]||0)+1; seen[key]=c; if(c===3||c%6===0) ev.push({ e:"battle", a:a2, d:d2, pos:i2, gap:r2(iv), beats:c, t:E }); } }
+  var seen={}, bn=(tm.P&&tm.P.BN)||1;   /* (fast hands: the same 30 s / 60 s of a duel, counted in hands) */
+  for(var i2=1;i2<running.length&&i2<12;i2++){ var a2=running[i2], d2=running[i2-1], iv=intervalAt(G,d2,a2,E)/1000; if(iv<1.0){ var key=a2+">"+d2, c=(tm.bt[key]||0)+1; seen[key]=c; if(c===3*bn||c%(6*bn)===0) ev.push({ e:"battle", a:a2, d:d2, pos:i2, gap:r2(iv), beats:c, t:E }); } }
   tm.bt=seen;
 }
 /* War ended before the flag (every other rider out): the survivors ride on alone to the flag */
@@ -570,7 +632,7 @@ function tower(G,t){
   /* RANK BY CARDS: the tower IS the order of the cards held (the CEO: "the race updates for every hand"): from the window of the last hand on (the cards turn at
      its lock, 1 s before it) the rows are in the cards' order whatever the bikes' order on the track is (the track follows within a beat or two: rankPlace);
      earlier clock times (a replay of a past window) keep the track's order, and so does the old way */
-  var rk=rankOn(G), home=rk&&(tm.k<1||t>=winAt(tm,tm.k)-1000);
+  var rk=rankOn(G), home=rk&&(tm.k<1||t>=winAt(tm,tm.k)-lkOf(tm));
   rows.sort(function(a,b){ if(home) return cmpRank(G,a.s,b.s); return (!!a.dnf-!!b.dnf)||(b.pr-a.pr)
     ||(a.dnf&&b.dnf?(rk?cmpRank(G,a.s,b.s):(b.dnf.t-a.dnf.t)||(on(b.s)-on(a.s))):0)
     ||((a.ft==null)-(b.ft==null))||(a.ft!=null&&b.ft!=null?(a.ft-b.ft)||(lc(b.s)-lc(a.s)):0)
@@ -586,10 +648,10 @@ function tower(G,t){
   return rows;
 }
 function leaderLine(G,k){ if(k<1) return 0; var best=null; for(var i=0;i<G.n;i++){ var T=G.tm.r[i].T; if(T.length>=k&&(best==null||T[k-1]<best)) best=T[k-1]; } return best; }
-function winAt(tm,b){ return (tm.g0|0)+(b-1-(tm.k0|0))*D; }   /* the start of beat b's window */
+function winAt(tm,b){ var d=dOf(tm), w1=w1Of(tm), k0=tm.k0|0; return (tm.g0|0)+(b>=k0+2?w1+(b-2-k0)*d:(b-1-k0)*w1); }   /* the start of beat b's window (the first window is w1 long, the others a hand: the legacy race has both = 10000) */
 function clockLimit(G){ var tm=G.tm; return tm.done?Infinity:winAt(tm,tm.k+1); }   /* the safety net: the end of the last window decided */
 /* the next lock (ms of race clock): the moment beat k+1's cards turn (1 s before its window); Infinity when the race is decided */
-function nextLock(G){ var tm=G.tm; return tm.done?Infinity:winAt(tm,tm.k+1)-1000; }
+function nextLock(G){ var tm=G.tm; return tm.done?Infinity:winAt(tm,tm.k+1)-lkOf(tm); }
 /* the clock window [t0, t1] (ms) in which rider s lies at his crash site in lap k (a remount's hold); null when he does not; a crash-out: [crash time, Infinity] */
 function holdWindow(G,s,k){
   var R=G.tm.r[s], d=R.dnf;
@@ -637,7 +699,7 @@ function walker(G){
 }
 /* the per-beat packet (Party, the view): what window b added */
 function packet(G,b){
-  var tm=G.tm, lo=winAt(tm,b), hi=lo+D, e=tm.ev.filter(function(x){ return x.k===b; })[0];
+  var tm=G.tm, lo=winAt(tm,b), hi=lo+winLen(tm,b), e=tm.ev.filter(function(x){ return x.k===b; })[0];
   return { k:b, x:tm.r.map(function(R){ return R.x[b]!=null?R.x[b]:null; }), ik:tm.r.map(function(R){ return R.ik.filter(function(q){ return q[0]>lo&&q[0]<hi; }); }), T:tm.r.map(function(R){ return R.T.filter(function(t){ return t>=lo&&t<hi; }); }), hold:tm.r.map(function(R){ return R.hold.filter(function(h){ return h[0]>=lo&&h[0]<hi; }); }),
     dnf:tm.r.map(function(R){ return R.dnf&&R.dnf.t>=lo&&R.dnf.t<hi+60000?R.dnf:null; }), fin:tm.r.map(function(R){ return R.fin&&R.fin.t>=lo&&R.fin.t<hi?R.fin:null; }), yz:tm.yz.filter(function(y){ return y.t0>=lo&&y.t0<hi; }), flag:tm.flag, ev:e?e.ev:[] };
 }
@@ -663,7 +725,7 @@ function adopt4(G,info){
   G.o.beat=10000; G.o.house=G.o.house!=null?G.o.house:G.o.cards;
   G.r.forEach(function(p){ p.fin=false; });
   G.cur={}; G.tb=[]; G.part=[]; G.bpart=[]; G.warN=0; G.down=0; G.need=[]; G.pick={}; G.phase="flip";
-  var info2=assign({},info,{ fmt:"laps" });
+  var info2=assign({},info,{ fmt:"laps", hand:D });   /* (a per-lap save carried over keeps the old beat) */
   init(G,info2);
   var tm=G.tm, mB=tm.p/(D/1000);
   tm.fmt=null; tm.L=tm.Lr=Math.max(1,told.L|0||G.o.len|0);
@@ -788,9 +850,20 @@ function bridge(){
     beat:function(G,ev){
       var out=[], gate=false, R=G.race||G; if(!R||!R.tm) return ev;
       lapsRec(R);
+      /* the fast hands (a hand is a tenth of the old beat): the booth hears what it heard before, not ten times as much: one hand's cards in BN, and a war only when it is a double war or the
+         last war it heard was BN hands ago (a war and its cards, its table's cards, pass or stay together) */
+      var fast=fastOf(R.tm), BN=fast?(R.tm.P.BN||8):1, pass={}, anyW=false, takeCards=true;
+      if(fast){
+        takeCards=ev.some(function(e){ return e.e==="reveal"&&e.w===0&&e.b===1; })||(st.sb==null||(R.battle-st.sb)>=BN);
+        if(takeCards) st.sb=R.battle;
+        (ev||[]).forEach(function(e){ if(e.e==="war"&&(e.n>=3||st.sw==null||(R.battle-st.sw)>=2*BN)){ pass[e.tab]=1; anyW=true; } });
+        if(anyW) st.sw=R.battle;
+      }
       (ev||[]).forEach(function(e){
         if(e.e==="gate") gate=true;
-        if(e.e==="reveal"&&e.w===0){ if(e.b===1){ out.push(e); st.b=1; } else out.push({ e:"reveal", w:1, cards:e.cards.map(function(x){ return { s:x.s, c:x.c, held:false }; }), beat:e.b }); return; }
+        if(e.e==="reveal"&&e.w===0){ if(e.b===1){ out.push(e); st.b=1; } else if(takeCards) out.push({ e:"reveal", w:1, cards:e.cards.map(function(x){ return { s:x.s, c:x.c, held:false }; }), beat:e.b }); return; }
+        if(fast&&((e.e==="reveal"&&e.w>0)||e.e==="war")&&!pass[e.tab]) return;
+        if(fast&&e.e==="kitty"&&!anyW) return;
         if(e.e==="reveal"&&e.w>0){ out.push(e); return; }
         if(e.e==="crash"){ if(e.pile) return; (st.held[e.s]=st.held[e.s]||[]).push(e); return; }   /* (fed as the bike goes down: bridge.down; the gate-drop pile-up is no war crash: its own event, below) */
         if(e.e==="pileup"){ st.pile=e; return; }   /* (the CEO's gate-drop pile-up: fed as its first bike goes down, bridge.down; the booth's own call for it comes with part 2) */
@@ -805,7 +878,8 @@ function bridge(){
     /* rider s goes down (a remount or out) on the race clock: the crash call lands with the picture */
     down:function(G,s){ var R=G.race||G, q=st.held[s], pl=[]; if(!R||!R.tm) return []; if(st.pile&&st.pile.seats.indexOf(s)>=0){ pl.push(st.pile); st.pile=null; } if(!q||!q.length) return pl; st.held[s]=[]; var out=pl.concat(q); if(st.gain){ out.push({ e:"crashCards", s:-1, n:st.gain }); st.gain=0; } out.push({ e:"next", b:st.b+1 }); return out; },
     /* a pass for the lead on the race clock */
-    lead:function(G,a,d){ var R=G.race||G; if(!R||!R.tm||st.flagged) return []; lapsRec(R); return [{ e:"lead", s:a, from:d },{ e:"next", b:st.b+1 }]; },
+    lead:function(G,a,d){ var R=G.race||G; if(!R||!R.tm||st.flagged) return []; lapsRec(R);
+      if(fastOf(R.tm)){ var BN=R.tm.P.BN||8; if(st.sl!=null&&R.battle-st.sl<2*BN) return []; st.sl=R.battle; }   /* (fast hands: the order at the top changes every few seconds; the booth hears of a change for the lead at most once in 2 x BN hands) */ return [{ e:"lead", s:a, from:d },{ e:"next", b:st.b+1 }]; },
     /* the checkered flag at the winner's line: the order on the tower now (the riders in, then the rest by distance) */
     flag:function(G,t){ var R=G.race||G; if(!R||!R.tm||st.flagged) return []; st.flagged=true; var rows=tower(R,t); return [{ e:"flag", why:"flag", b:R.tm.L, order:rows.map(function(r){ return r.s; }) }]; },
     /* the race's last batch (the last rider in): the result, never a second flag */
@@ -814,7 +888,7 @@ function bridge(){
   };
 }
 
-var MX_Beat={ D:D, U:U, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
+var MX_Beat={ hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
   standings:standings, result:result, tower:tower, progressAt:progressAt, timeAt:timeAt, stateAt:stateAt, intervalAt:intervalAt, walker:walker, leaderLine:leaderLine, clockLimit:clockLimit,
   nextLock:nextLock, winAt:winAt, packet:packet, events:events, knotsOf:knotsOf, advance:advance, adopt4:adopt4, holdWindow:holdWindow, crashOn:crashOn, yellowWindows:yellowWindows,
   lapStats:lapStats, beatLine:beatLine, clockHead:clockHead, eventLine:eventLine, timeBanner:timeBanner, flagText:flagText, rankOn:rankOn, cmpRank:cmpRank, rankOrder:rankOrder };

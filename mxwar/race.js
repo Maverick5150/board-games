@@ -45,6 +45,13 @@
 var MX=g.MXWar=g.MXWar||{};
 if(MX.Race) return;
 var VER=1, MINR=2, MAXR=40;
+/* the decks' worth of cards each rider is dealt in a race of fast hands (the old beat: 1 deck = 52). A stack is a random walk (a hand moves a rider's stack by -1 or up to +3 and more in a war):
+   with 52 cards a 5-minute race of 1.25 s hands put 12% of the riders out of cards; the cards needed grow with the square root of the hands, so K = 2.3 x sqrt(hands / 326), 3 to 6 decks
+   (measured: 5 min = 326 hands: 0 of 570 riders out of cards at 3 decks; 20 min SX main about 4; a 30 min moto about 5) */
+function dealDecks(info,hand){
+  var B=BM(), f=B&&B.fmtOf?B.fmtOf(info):null, p=+info.p||55, secs=f?f.min*60+(f.plus+1)*p:(+info.L||10)*p, H=secs*1000/hand;
+  return Math.max(3,Math.min(6,Math.ceil(2.3*Math.sqrt(H/326))));
+}
 var SUITS=["S","H","D","C"], SYM={S:"♠",H:"♥",D:"♦",C:"♣",J:""};
 var RNAME={11:"Jack",12:"Queen",13:"King",14:"Ace",15:"Joker"}, SNAME={S:"Spades",H:"Hearts",D:"Diamonds",C:"Clubs"};
 
@@ -155,15 +162,17 @@ function newRace(opts,entrants,seed,tminfo){
   var o=normalize(mergeOpts(opts),n), bt=!!(tminfo&&tminfo.beat);
   /* mxbeat: a beat race deals 52 cards per rider whatever the House row says (13 / 26 run riders out of cards in a race of 45-230 battles); the row's
      value is kept (o.house); o.pileup === false (tests only, never the game) leaves out the CEO's gate-drop pile-up */
-  if(bt){ o.house=opts&&opts.cards!=null?opts.cards:"auto"; o.cards=52; o.nd=Math.max(1,Math.ceil(n*52/52)); o.beat=10000; if(opts&&opts.pileup===false) o.pileup=false;
-    o.rank=opts&&opts.rank==="time"?null:"cards"; }   /* the CEO (2026-12-20): "it's the highest card wins": a new beat race ranks by cards held (a save made before keeps no o.rank = the race times; tests may ask rank:"time") */
+  if(bt){ o.house=opts&&opts.cards!=null?opts.cards:"auto"; o.cards=52; o.nd=Math.max(1,Math.ceil(n*52/52)); o.beat=10000; o.deal=1; if(opts&&opts.pileup===false) o.pileup=false;
+    o.rank=opts&&opts.rank==="time"?null:"cards";
+    o.beat=tminfo.hand>0?+tminfo.hand:(BM()?BM().HAND_MS:10000);
+    if(o.beat<10000){ var K=tminfo.decks>0?tminfo.decks|0:dealDecks(tminfo,o.beat); o.deal=K; o.nd=Math.max(1,n*K); } }   /* (a hand a tenth as long means about ten times the hands: a rider is dealt enough decks' worth that the stacks last the race) */   /* the fast hands (the CEO, 2026-12-20: "card flips very fast"): the beat's length (ms of race clock; MXWar.Beat.HAND_MS); a race built before has 10000 */   /* the CEO (2026-12-20): "it's the highest card wins": a new beat race ranks by cards held (a save made before keeps no o.rank = the race times; tests may ask rank:"time") */
   else o.rank=null;
   var G={v:VER,id:"mxrace",o:o,n:n,rs:(seed==null?Math.floor(Math.random()*4294967296):seed)>>>0,
     r:entrants.map(function(e,i){ var p={id:e&&e.id!=null?e.id:i,name:String((e&&e.name)||("Rider "+(i+1))),human:!!(e&&e.human),edge:o.form?Math.max(0,Math.min(2,(e&&e.edge)|0)):0,pk:[],out:false,outAt:-1,outN:0,bn:0,lc:0,crashes:0,dnf:null}; if(bt) p.fin=false; return p; }),
     kitty:[],aside:[],tb:[],cur:{},part:[],bpart:[],warN:0,down:0,wars:0,phase:"gate",battle:0,need:[],pick:{},
     hs:-1,over:false,why:"",res:null,last:null,yellow:null,
     st:{won:[],led:[],wars:0,chain:0,pot:0,leader:-1,changes:0,crashes:0},log:[]};
-  if(bt){ G.st.d2=0; G.st.d3=0; G.st.tables=0; G.st.lone=0; G.st.pile=0; G.flips=[]; }
+  if(bt){ G.st.d2=0; G.st.d3=0; G.st.tables=0; G.st.lone=0; G.st.pile=0; G.flips=[]; if(o.beat<10000) G.cs=G.rs; }   /* (cs: the race's own seed, the root of the stable hashes of the fast hands: a fall's length, whether a lost war falls) */
   for(var i=0;i<n;i++){ G.st.won.push(0); G.st.led.push(0); }
   var deck=shuffle(G,buildDeck(o)), per=Math.floor(deck.length/n);
   for(i=0;i<per*n;i++) G.r[i%n].pk.push(deck[i]);
@@ -487,9 +496,13 @@ function settleTable(G,seats,ti,ev){
     ev.push({e:"reveal",w:depth,cards:laid,tab:ti});
   }
 }
+/* the fast hands: a lost double / triple war falls on a share of the hands (tm.P.crq: a hand is a tenth of the old beat, so the falls per race stay about as they were), chosen by a stable hash of
+   the race, the hand, the seat and the depth (never G.rs: the cards stay as they were dealt) */
+function fallsOn(G,s,depth){ var tm=G.tm, q=tm&&tm.P&&tm.P.crq!=null?tm.P.crq:1; if(q>=1) return true; var BT=BM(); return BT.hu(G.cs,G.battle+1,s,100+depth)<q; }
 function crashB(G,w,part,depth,ti,ev){
   var kind=depth>=3?"out":"remount", losers=part.filter(function(s){ return s!==w; }), gain=[];
   if(depth>=3) G.st.d3++; else G.st.d2++;
+  losers=losers.filter(function(s){ return fallsOn(G,s,depth); });
   losers.forEach(function(s){
     var p=G.r[s]; p.crashes++; G.st.crashes++;
     ev.push({e:"crash",s:s,kind:kind,depth:depth,by:w,tab:ti});
@@ -526,7 +539,7 @@ function endBeat(G,ev){
   var L1=G.lastLap; if(!G.laps) G.laps=[]; G.laps.push({b:G.battle,t:L1.tabs.filter(function(x){ return !x.alone; }).length,w:L1.tabs.filter(function(x){ return x.war>0; }).length,cr:L1.cr.length,ch:L1.ch?Object.keys(L1.ch).length:0}); if(G.laps.length>12) G.laps.shift();   /* (the battle board's log) */
   var tm=G.tm;
   /* (a safety net that a sound race never reaches: a race that has run four times its length is ended where it stands, so no save can leave a race that never ends) */
-  if(tm&&!tm.done&&B&&G.battle-(tm.k0|0)>=60+4*Math.max(tm.L|0,tm.Lr|0)*(+tm.p||55)/10){ tm.done=true; if(tm.flag==null) tm.flag=B.winAt(tm,tm.k+1); }
+  if(tm&&!tm.done&&B&&G.battle-(tm.k0|0)>=60+4*Math.max(tm.L|0,tm.Lr|0)*(+tm.p||55)/(B.dOf(tm)/1000)){ tm.done=true; if(tm.flag==null) tm.flag=B.winAt(tm,tm.k+1); }
   if(tm?tm.done:G.battle>=G.o.len){ endBeatRace(G,"flag",ev); return; }
   var alive=0; for(s=0;s<G.n;s++) if(canPlayB(G,s)) alive++;
   if(!alive&&B&&tm){ B.complete(G); endBeatRace(G,"all",ev); return; }

@@ -204,7 +204,7 @@
         else if (asking) { title = "Flip!"; sub = "Lap " + R.lap + " of " + R.len + " · your card turns as the leader starts the lap."; }
         else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out of cards"; sub = "Watch the rest of " + R.label + " on the TV."; }
         else if (R.over) { title = ord(R.place) + " of " + R.n; sub = "Checkered flag. Watch the TV."; }
-        else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + " · lap " + R.lap + " of " + R.len + (isAuto ? " · Auto flips for you" : ""); }
+        else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + " · lap " + R.lap + " of " + R.len + (R.fast ? " · cards turn " + (R.hw || "every second") : isAuto ? " · Auto flips for you" : ""); }
       } else if (pn) {
         var mr = pn.res && pn.res.mine ? pn.res.mine[api.color()] : null;
         if (pn.kind === "results") {   /* mxfix1: a win said like a win ("You win Moto 2!"), a podium like a podium */
@@ -225,7 +225,7 @@
           var handBlock = R.beat && R.hand && !R.out && !R.gate ? handHTML(R, api) + (R.hand.war > 0 ? (R.war && R.war.up != null ? warHTML(R.war) : R.hand.wc ? warHTML(R.hand.wc) : "") : "") : "";   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
           html += handBlock;
           html += youHTML(R, api);
-          if (!R.out && !R.over) html += '<button type="button" class="mxph-auto" role="switch" aria-checked="' + isAuto + '" id="mxAuto"><span>Auto<small>' + (isAuto ? "On: the TV flips for you every lap" : "Off: you press Flip every lap") + '</small></span><span class="bg-toggle" aria-hidden="true"></span></button>';
+          if (!R.out && !R.over && !R.fast) html += '<button type="button" class="mxph-auto" role="switch" aria-checked="' + isAuto + '" id="mxAuto"><span>Auto<small>' + (isAuto ? "On: the TV flips for you every lap" : "Off: you press Flip every lap") + '</small></span><span class="bg-toggle" aria-hidden="true"></span></button>';
           if (asking && (kind === "flip" || kind === "war")) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxGo">' + (kind === "war" ? "Lay war cards" : "Flip") + "<small>" + (kind === "war" ? "3 face down + the 4th up" : "Lap " + R.lap + " of " + R.len) + "</small></button>" + (!handBlock && R.war && (R.war.won || R.war.lost || R.war.won === false) ? warHTML(R.war) : "");
           else if (handBlock) { /* drawn above, under the stats */ }
           else if (R.war && (R.warOn || R.war.won || R.war.lost)) html += warHTML(R.war);
@@ -244,6 +244,12 @@
       html += "</div>";
       var act = document.activeElement, numFocus = act && act.id === "mxNum";
       api.put(html);
+      /* fast hands (the CEO, 2026-12-20: "card flips very fast"): the YOU vs TOP CARD panel's cards flip in 0.32 s whenever a new hand arrives (a push that lands mid-flip carries the flip on) */
+      if (R && R.beat && R.fast && R.hand && !R.hand.none && !R.gate) {
+        var hb = String(R.hand.b); if (flipB !== hb) { flipB = hb; flipAt = Date.now(); }
+        var fe = Date.now() - flipAt;
+        if (fe < 320) Array.prototype.forEach.call(document.querySelectorAll(".mxph-hand"), function (x) { x.classList.add("mxph-flip"); Array.prototype.forEach.call(x.querySelectorAll(".mx-ci"), function (ci) { ci.style.animationDelay = (-fe) + "ms"; }); });
+      }
       // ---- the controls ----
       var go = document.getElementById("mxGo");
       if (go) go.onclick = function () { if (!api.act("flip", {})) return; sentStep = st.step; go.disabled = true; go.innerHTML = "Sent<small>" + (kind === "war" ? "Your war cards go down" : "Your card turns at the line") + "</small>"; };
@@ -413,6 +419,7 @@
      freezes while the TV's clock stops. A tap sends a STAMPED flip ({flip: k}: the rider's own card whenever it reaches the TV before the next lock); when
      the ring runs out with no flip (and he is not down) this phone turns its own Auto on (the toast) and tells the TV ({auto: true, clock: true}). On Auto
      the button reads "Auto · tap to flip yourself": one tap turns it off and flips. */
+  var flipB = "", flipAt = 0;   /* fast hands: the hand whose flip is on show, and when it began */
   var bst = { st: null, api: null, est: null, k: null, sentK: null, outK: null, ringT: 0 };
   function bReset() { clearInterval(bst.ringT); bst = { st: null, api: null, est: null, k: null, sentK: null, outK: null, ringT: 0 }; }
   function bEsc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -425,6 +432,8 @@
       ".mxph .mxph-shot::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--shot-c,#2b2010) calc(var(--ring,1) * 1turn),rgba(43,32,16,.2) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - .3rem),#000 calc(100% - .29rem));mask:radial-gradient(farthest-side,transparent calc(100% - .3rem),#000 calc(100% - .29rem))}",
       ".mxph .mxph-shot b{position:relative;font:800 1.35rem/1 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--shot-c,#2b2010)}",
       ".mxph .mxph-bgo.mx-ring.is-low .mxph-shot{--shot-c:#a3200f}",
+      "@keyframes mxph-flipin{from{transform:rotateY(180deg)}to{transform:rotateY(0)}}",
+      ".mxph .mxph-flip .mx-ci{animation:mxph-flipin .32s ease-out both}",
       ".mxph .mxph-bhead{margin:0;font:var(--fw-caps) var(--fs-sm)/1.3 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}"].join("\n");
     document.head.appendChild(st);
   }
@@ -446,6 +455,11 @@
     var who = document.querySelector(".mxph .mxph-who"), box = document.querySelector(".mxph .mxph-box"), au = document.getElementById("mxAuto");
     if (who && R.head) { var hd = document.getElementById("mxBHead"); if (!hd) { hd = document.createElement("p"); hd.id = "mxBHead"; hd.className = "mxph-bhead"; who.parentNode.insertBefore(hd, who.nextSibling); } hd.textContent = R.head + (R.pile ? " · lowest card off the gate: down in the pack" : ""); }
     var btn = document.getElementById("mxBGo");
+    if (R.fast) {   /* fast hands: nothing to flip and no shot clock: the cards turn by themselves (no Flip button, no ring, no Auto switch) */
+      if (btn) btn.remove(); clearInterval(bst.ringT); bst.ringT = 0;
+      if (R.bline) { var yl2 = document.querySelector(".mxph-you__line"); if (!yl2) { var yb2 = document.querySelector(".mxph-you"); if (yb2) { yl2 = document.createElement("p"); yl2.className = "mxph-you__line"; yb2.appendChild(yl2); } } if (yl2) yl2.textContent = R.bline; }
+      return;
+    }
     if (!btn) { btn = document.createElement("button"); btn.type = "button"; btn.id = "mxBGo"; btn.className = "opt bg-btn bg-btn--block opt--seat mxph-go mxph-bgo"; btn.setAttribute("data-seat", String(api.seat() || 1));
       if (box) box.parentNode.insertBefore(btn, box); else if (au) au.parentNode.insertBefore(btn, au.nextSibling); else (document.querySelector(".mxph") || document.body).appendChild(btn); }
     btn.onclick = function () { bTap(); };

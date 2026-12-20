@@ -496,7 +496,7 @@ function create(host,opt){
      ("down", a remount's "up"), a crash-out, out of cards ("pits"), the yellow flag on / off, and the beat's own stories (pass, lapped, fastest, the timed
      race's boards: timeup, twotogo, lastlap, and the checkered flag at the winner's line: flagfall). A window is final once decided. */
   function enqueueBeat(b){
-    var B=MX.Beat, rc=V.mdl, tm=rc.tm, n=rc.n, lo=B.winAt(tm,b), hi=lo+B.D, s, i, R;
+    var B=MX.Beat, rc=V.mdl, tm=rc.tm, n=rc.n, lo=B.winAt(tm,b), hi=lo+(B.winLen?B.winLen(tm,b):B.D), s, i, R;
     if(b===(tm.k0|0)+1&&!(tm.g0>0)) push({t:0,e:"lap",k:1});                                                     /* the gate: lap 1 */
     for(var j=1;;j++){ var ll=B.leaderLine(rc,j); if(ll==null) break; if(ll>=lo&&ll<hi) push({t:ll,e:"lap",k:j+1}); else if(ll>=hi) break; }   /* the leader starts lap j+1 */
     for(s=0;s<n;s++){
@@ -556,10 +556,14 @@ function create(host,opt){
     if(V.onEvent) try{ V.onEvent(e); }catch(x2){}
   }
   /* the clock: real time x rate, never past the leader's line of the last lap decided (a person who has not flipped yet holds it there; with V.wait it eases the last 1.5 s) */
+  /* the room (ms of race clock between the clock and the end of the last window decided) under which the clock eases down. 1.5 s before the fast hands. A fast-hands race decides a window
+     2.5 s ahead (the lock lead): a TV whose lock comes a frame and its work late must still ride at full speed, so the ease starts at 30% of the lock lead (0.75 s): the race clock does not wait
+     for a slow TV's frames, it only slows down when the next window is really about to run out */
+  function easeMs(){ var B=MX.Beat, tm=V.mdl&&V.mdl.tm; return B&&tm&&B.fast&&B.fast(tm)?Math.max(500,Math.min(1500,B.lkOf(tm)*0.3)):1500; }
   function stepModel(d){
     poll();
     var lim=limitMs(), dc=d*V.rate;
-    if(V.ct<lim){ var room=lim-V.ct; if(V.wait&&isFinite(room)) dc*=clamp(room/1500,0.06,1); V.ct+=Math.min(dc,room); }
+    if(V.ct<lim){ var room=lim-V.ct; if(V.wait&&isFinite(room)) dc*=clamp(room/easeMs(),0.06,1); V.ct+=Math.min(dc,room); }
     fire(V.ct);
   }
   function advanceModel(t){

@@ -583,7 +583,7 @@
         '<p class="ps-vdesc"><b>A night' + (si.series === "mx" ? " outdoors" : " in the stadium") + ":</b> " + esc(progWords(F)) + ". " + esc(pointsWords(F)) + " " +
         esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "<p class=\"ps-vdesc\">No season for this series.</p>") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
-      '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the cards, banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every 10 seconds every rider turns a card of War, and the cards decide the places: the most cards when the flag falls wins; riders out of cards or crashed out finish behind everyone still racing. The season saves after every lap.</p>" +
+      '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the cards, banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every rider turns a card of War with every hand (about every " + (MX.Beat && MX.Beat.HAND_MS < 5000 ? "second" : "10 seconds") + ", the cards turn by themselves), and the cards decide the places: the most cards when the flag falls wins; riders out of cards or crashed out finish behind everyone still racing. The season saves after every lap.</p>" +
       '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + graphicsRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
     if (vsec) vsec.insertAdjacentHTML("afterend", ssec); else el.insertAdjacentHTML("beforeend", ssec);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
@@ -1058,7 +1058,7 @@
     function nameOfSeat(s) { var R = riderOfS(s); return "#" + R.plate + " " + R.name; }
     var snMemo = { rc: null, a: null };
     function shortsOf(rc) { if (!snMemo || snMemo.rc !== rc || !snMemo.a) { var a = []; for (var s = 0; s < rc.n; s++) a.push(String(riderOfS(s).name || "")); snMemo = { rc: rc, a: A.shortNames ? A.shortNames(a) : a }; } return snMemo.a; }   /* mxfix1: this race's short names, once */
-    function modelRate(rc) { return Math.max(0.05, (rc.tm.p || 55) / Math.max(0.5, lapMs() / 1000)); }
+    function modelRate(rc) { return Math.max(0.05, (rc.tm.p0 || rc.tm.p || 55) / Math.max(0.5, lapMs() / 1000)); }   /* (p0: the researched lap, before the race's pace: the race clock runs at one second a second) */
     var rowsMemo = { t: -1, k: -1, rows: null };
     function liveRows() {   /* one computation per clock instant: a push to every phone reads it once */
       if (!modelOn()) return null;
@@ -1190,7 +1190,7 @@
       el.style.setProperty("--cw", Math.round(remPx() * 3.6) + "px");
       el.innerHTML = '<span class="mxp-lapbig"><span>' + (rc.phase === "gate" ? "On the" : rc.over ? "The" : "Lap") + "</span><b>" + (rc.phase === "gate" ? "Gate" : rc.over ? "Flag" : Math.min(Math.max(ui.lap, 1), rc.o.len)) + "</b><span>" + (rc.phase === "gate" || rc.over ? "&nbsp;" : "of " + rc.o.len) + "</span></span>" +
         cardHTML(c, c != null, c != null ? "is-win" : "") +
-        '<span class="mxp-dwho"><em>' + (c != null ? "Top card" : "Cards turn") + "</em>" + (c != null ? "<span>" + plateHTML(riderOfS(w)) + '<span class="mxp-sn">' + esc(nm(w)) + "</span></span>" : "<span>" + (rc.tm && rc.tm.v === 4 ? "every 10 s" : "each lap") + "</span>") + "</span>";
+        '<span class="mxp-dwho"><em>' + (c != null ? "Top card" : "Cards turn") + "</em>" + (c != null ? "<span>" + plateHTML(riderOfS(w)) + '<span class="mxp-sn">' + esc(nm(w)) + "</span></span>" : "<span>" + (rc.tm && rc.tm.v === 4 ? (MX.Beat.fast(rc.tm) ? "every hand" : "every 10 s") : "each lap") + "</span>") + "</span>";
     }
     function drawWar(seats, fresh) {
       var el = $("mxpWar"), rc = ui.rc; $("mxpDuel").hidden = true;
@@ -1395,6 +1395,9 @@
          for a beat gets Auto at lock + 5 s (taken back if its stamped flip still comes). The board plays the best-placed person's war. ---------- */
     var bt = { rc: null, flips: {}, msg: {}, clockOut: {}, fallback: {}, bb: null, show: 0 };
     function beatOn() { var rc = ui.rc; return !!(rc && rc.tm && rc.tm.v === 4 && MX.Beat); }
+    function fastB() { var rc = ui.rc; return !!(rc && rc.tm && MX.Beat && MX.Beat.fast && MX.Beat.fast(rc.tm)); }   /* fast hands: the cards turn by themselves (no Flip, no shot clock, no Auto switch on a phone) */
+    function handWord() { var rc = ui.rc; return rc && rc.tm && MX.Beat.handWord ? MX.Beat.handWord(rc.tm) : "every 10 seconds"; }
+    function flipMs() { return Math.max(250, Math.min(400, sp(320))); }   /* the card's flip in fast hands: 0.25 to 0.4 s */
     function bInit() { var rc = ui.rc; if (bt.rc !== rc) { bt.rc = rc; bt.flips = {}; bt.msg = {}; bt.clockOut = {}; bt.fallback = {}; bt.bb = MX.Beat.bridge(); } }
     function bWalk(s, t) { var w = null; try { w = MX.Beat.walker(ui.rc); w.at(s, t); } catch (e) { w = null; } return w; }
     function bDownLeft(s, t) { var w = bWalk(s, t); return w && w.state === "down" ? Math.max(1, Math.ceil((w.h1 - t) / 1000)) : 0; }
@@ -1415,7 +1418,7 @@
     function beatPhoneSt(st, c, s) {
       var rc = ui.rc, R = st.race; if (!R || !beatOn()) return; bInit();
       var ct = rv.clock(), lk = MX.Beat.nextLock(rc);
-      R.beat = 1; R.k = rc.battle + 1; R.lock = isFinite(lk) ? Math.round(lk) : -1; R.clk = { t: Math.round(ct), run: !!(rv.running() && ui.ph === "race" && !rc.over), rate: +modelRate(rc).toFixed(4) };
+      R.beat = 1; if (fastB()) { R.fast = 1; R.hz = MX.Beat.dOf(rc.tm); R.hw = handWord(); } R.k = rc.battle + 1; R.lock = isFinite(lk) ? Math.round(lk) : -1; R.clk = { t: Math.round(ct), run: !!(rv.running() && ui.ph === "race" && !rc.over), rate: +modelRate(rc).toFixed(4) };
       R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = Math.max(1, ui.lap);
       if (s >= 0) { var w4 = bWalk(s, ct); R.downTo = w4 && w4.state === "down" ? Math.round(w4.h1) : 0; R.down = bDownLeft(s, ct); R.fin = !!rc.tm.r[s].fin; R.mine = rc.pick[s] && rc.r[s].pk.length ? rc.r[s].pk[0] : null; R.need = RC.need(rc).indexOf(s) >= 0 && !rc.pick[s];
         var bl = MX.Beat.beatLine(rc, s, nameOfSeat); R.bline = bl ? bl.text : ""; R.pile = !!(rc.pile && rc.pile.indexOf(s) >= 0 && rc.battle <= 2); R.own = rc.r[s].own | 0; R.autoN = rc.r[s].auto | 0; R.hand = handSt(s); }
@@ -1458,28 +1461,28 @@
            work (the step, the save, the push) and frames take longer than that held the race still at every beat. The lock now comes early by what this TV
            needs (the last lock's own cost + one frame of the 3D picture, in race ms at the clock's rate; at most 3 s): the cards are the same whenever they turn,
            and a phone's flip that arrives after the lock is recorded as his own flip (beatView, the late-on-the-relay path) */
-        var rate = modelRate(rc), lead = Math.min(3000, Math.max(0, ((bt.cost || 0) + rv.frameMs()) * rate - 1000));
+        var rate = modelRate(rc), lead = Math.min(3000, Math.max(0, ((bt.cost || 0) + rv.frameMs()) * rate - MX.Beat.lkOf(rc.tm)));   /* (lkOf: the lock's own lead on the clock: 1 s in a race before the fast hands, 2.5 s after) */
         if (ms === 0 && rv.clock() >= MX.Beat.nextLock(rc) - 1) break;   /* (the lock's time) */
         if (ms >= 0 && lead > 0 && rv.clock() >= MX.Beat.nextLock(rc) - lead) { stats.earlyLocks = (stats.earlyLocks || 0) + 1; break; }
         await raw(ms < 0 ? 250 : Math.max(16, Math.min(250, ms - lead / rate)));
       }
       var tc0 = Date.now(), ct = rv.clock(), asked = [], clock = [];
-      RC.need(rc).forEach(function (s) { var kk = kOfS(s); if (kk < 0) return; var c = SEATS[kk].color; if (!H.isPhone(c) || auto[c] || bDownLeft(s, ct) > 0) { if (bt.clockOut[s] === k) clock.push(s); return; } asked.push(s); });
+      RC.need(rc).forEach(function (s) { var kk = kOfS(s); if (kk < 0) return; var c = SEATS[kk].color; if (!H.isPhone(c) || auto[c] || fastB() || bDownLeft(s, ct) > 0) { if (bt.clockOut[s] === k) clock.push(s); return; } asked.push(s); });
       var ev = S.step(G, { clock: clock });
       try { if (BR) BR.observe(G, ev); } catch (e) { }
       captureFacts();
       var fin = ev.some(function (e) { return e.e === "raceDone"; });
       annFeed(bt.bb ? (fin ? bt.bb.end(rc, ev) : bt.bb.beat(rc, ev)) : ev);
-      if (rc.battle % 3 === 0 || fin || ev.some(function (e) { return e.e === "crash" || e.e === "flag" || (e.e === "war" && e.seats.some(function (x) { return kOfS(x) >= 0; })); })) save();
+      if (rc.battle % (fastB() ? 10 : 3) === 0 || fin || ev.some(function (e) { return e.e === "crash" || e.e === "flag" || (!fastB() && e.e === "war" && e.seats.some(function (x) { return kOfS(x) >= 0; })); })) save();   /* (fast hands: a save about every 12 s of race) */
       ui.need = []; ui.intents = {}; ui.step = null;
       /* the silent phones: no flip and no word for beat k by lock + 5 s of race clock: Auto on (the toast on that phone); its stamped flip takes it back */
       var silent = asked.filter(function (s) { return !(bt.msg[s] && bt.msg[s][k]); });
       if (silent.length) setTimeout(function () { if (!H.live() || ui.rc !== rc || rc.over) return;
         silent.forEach(function (s) { var kk = kOfS(s); if (kk < 0) return; var c = SEATS[kk].color; if (auto[c] || (bt.msg[s] && bt.msg[s][k])) return;
-          auto[c] = true; bt.fallback[s] = k; if (rc.r[s].aon == null) rc.r[s].aon = k; H.info(c, "Auto flip is on: your card flips every 10 s. Tap Flip to play your own cards."); H.push(c, safeSt(c, null)); });
+          auto[c] = true; bt.fallback[s] = k; if (rc.r[s].aon == null) rc.r[s].aon = k; H.info(c, "Auto flip is on: your card flips " + handWord() + ". Tap Flip to play your own cards."); H.push(c, safeSt(c, null)); });
         renderTower(null); }, Math.round(5000 / Math.max(0.05, modelRate(rc))));
       beatShow(ev).then(null, function (e) { stats.errors.push("beat show: " + (e && e.message || e)); });
-      pushNow();
+      if (fastB() && !ev.some(function (e) { return e.e === "crash" || e.e === "raceDone" || e.e === "flag"; })) pushSoon(); else pushNow();   /* (fast hands: a hand a second; the phones are pushed at most every 450 ms, a fall or the flag at once) */
       var tc = Date.now() - tc0; bt.cost = bt.cost ? bt.cost * 0.7 + tc * 0.3 : tc; stats.lockMs = Math.round(bt.cost);   /* fix2: the lock's own cost on this TV (the early lock above) */
       if (fin) await beatEnd(rc);
     }
@@ -1507,11 +1510,16 @@
       var L0 = rc.lastLap || {}, tabs = L0.tabs || [], ppl = [], warTab = -1;
       rc.r.forEach(function (p, s) { if (kOfS(s) >= 0) ppl.push(s); });
       ppl.sort(function (a, b) { return (ui.order.indexOf(a) + 1 || 99) - (ui.order.indexOf(b) + 1 || 99); });
-      for (var i = 0; i < ppl.length && warTab < 0; i++) tabs.forEach(function (t, ti) { if (warTab < 0 && t.war > 0 && t.s.indexOf(ppl[i]) >= 0) warTab = ti; });
-      if (warTab < 0) { var t0 = tabs.filter(function (t) { return t.s.indexOf(ui.order[0]) >= 0; })[0]; ui.lastWin = t0 && t0.win >= 0 ? t0.win : null;
-        var fol = ppl.length ? ppl[0] : (ui.order.length ? ui.order[0] : -1); ui.follow = fol;   /* the followed rider: the best-placed person, else the leader */
-        if (drawDuel2(fol)) { var tcs = Array.prototype.slice.call($("mxpDuel").querySelectorAll(".mx-card")); await Promise.all(tcs.map(function (tcx, qi) { var id = qi === 0 ? RC.handView(rc, fol).c : RC.handView(rc, fol).top; return id != null ? flipEl(tcx, id, sp(300), false) : Promise.resolve(); })); return; }
-        pipNote(null); drawDuel(ui.lastWin); var tc = $("mxpDuel").querySelector(".mx-card"); if (tc && ui.lastWin != null) await flipEl(tc, ui.lastCards[ui.lastWin], sp(300), false); return; }
+      var warS = -1;
+      for (var i = 0; i < ppl.length && warTab < 0; i++) tabs.forEach(function (t, ti) { if (warTab < 0 && t.war > 0 && t.s.indexOf(ppl[i]) >= 0) { warTab = ti; warS = ppl[i]; } });
+      var fm = fastB() ? flipMs() : sp(300);   /* (fast hands: the flip is 0.25 to 0.4 s) */
+      if (warTab < 0 || fastB()) {   /* fast hands: a war is the same duel panel (WAR, who won, the stack), a cannon and the crash line; no staged war: the next hand is a second away */
+        if (warTab >= 0) { if (Date.now() - (bt.wSfx | 0) > 2500) { bt.wSfx = Date.now(); H.sfx("cannon"); }
+          ev.forEach(function (e) { if (e.e === "crash" && e.tab === warTab) { var Rc0 = riderOfS(e.s); logLine("Crash! #" + Rc0.plate + " " + Rc0.name + (e.kind === "out" ? " loses the " + warWordP(e.depth).toLowerCase() + ": out of the race." : " loses the double war: down, and remounts.")); } }); }
+        var t0 = tabs.filter(function (t) { return t.s.indexOf(ui.order[0]) >= 0; })[0]; ui.lastWin = t0 && t0.win >= 0 ? t0.win : null;
+        var fol = warS >= 0 && fastB() ? warS : ppl.length ? ppl[0] : (ui.order.length ? ui.order[0] : -1); ui.follow = fol;   /* the followed rider: the best-placed person, else the leader */
+        if (drawDuel2(fol)) { var tcs = Array.prototype.slice.call($("mxpDuel").querySelectorAll(".mx-card")); await Promise.all(tcs.map(function (tcx, qi) { var id = qi === 0 ? RC.handView(rc, fol).c : RC.handView(rc, fol).top; return id != null ? flipEl(tcx, id, fm, false) : Promise.resolve(); })); return; }
+        pipNote(null); drawDuel(ui.lastWin); var tc = $("mxpDuel").querySelector(".mx-card"); if (tc && ui.lastWin != null) await flipEl(tc, ui.lastCards[ui.lastWin], fm, false); return; }
       var wev = ev.filter(function (e) { return e.tab === warTab && (e.e === "war" || (e.e === "reveal" && e.w > 0) || e.e === "win" || e.e === "crash"); });
       for (var j = 0; j < wev.length; j++) { var e = wev[j]; if (stale()) return;
         if (e.e === "war") { H.sfx("cannon"); flash(); ui.war = { n: e.n, seats: e.seats.slice(), tied: e.tied.slice() }; drawWar(e.seats, true); renderTower({ fight: e.seats }); pushNow(); if (rv.is3D()) rv.hold({ war: e.seats });
@@ -1536,7 +1544,7 @@
         case "flagfall": { rv.flag("checkered"); if (!rv.is3D()) annShown("checkered", { s: e.s }); annFeed(bt.bb.flag(rc, e.t)); ui.flagged = true;
           var w = e.s, hw = w >= 0 && me(w); H.sfx(hw ? "win" : "conquer"); logLine(T.eventLine(rc, e, nameOfSeat, me)); if (w >= 0) { drawDuel(w); banner("Checkered flag", MX.Beat && MX.Beat.flagText ? MX.Beat.flagText(rc, w, nm(w)) : nm(w) + " wins", dl(1500), "is-flag", A.flag()); } chips(); renderTower({ win: w }); pushNow(); break; }
         case "down": { annFeed(bt.bb.down(rc, e.s));
-          if (rc.pile && rc.pile.indexOf(e.s) >= 0 && e.k === 1 && e.t < MX.Beat.D && bt.pileSaid !== rc) { bt.pileSaid = rc; var all = rc.pile.map(function (x) { var Rx = riderOfS(x); return "#" + Rx.plate + " " + Rx.name; });
+          if (rc.pile && rc.pile.indexOf(e.s) >= 0 && e.k === 1 && e.t < MX.Beat.w1Of(rc.tm) && bt.pileSaid !== rc) { bt.pileSaid = rc; var all = rc.pile.map(function (x) { var Rx = riderOfS(x); return "#" + Rx.plate + " " + Rx.name; });
             banner("Trouble in turn one!", (all.length > 2 ? all.length + " riders" : listNames(all)) + (all.length > 1 ? " are" : " is") + " down in the pack", dl(1500), "is-yellow", A.yflag()); logLine("Trouble in turn one: " + listNames(all) + " down in the pack (the lowest card off the gate)."); }
           break; }
         case "pass": if (e.pos === 1 && !e.crash) annFeed(bt.bb.lead(rc, e.a, e.d)); break;
