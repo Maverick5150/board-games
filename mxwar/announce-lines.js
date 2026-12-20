@@ -818,6 +818,8 @@ time_up:{p:"N",t:"T2",w:[3,1],ttl:8,story:"leader",L:[
   "C||Time is up! They finish this lap, then {plus} more.",
   "C||The clock runs out. When {last1} crosses the line, it's {plus} to go.",
   "C||Zeros on the clock! Finish this lap, and then {plus}.",
+  "C||Time! One last round, and every hand counts.",
+  "C||The clock is out. One last round, then the checkered flag.",
   "C|moto|Time's up in the moto. {plus} after this one.",
   "A||Clock's done. Now it's just laps, and everything you've got.",
   "A||That's the end of the clock. Now nobody has to guess how long is left."]},

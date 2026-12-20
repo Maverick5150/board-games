@@ -383,9 +383,11 @@ function endRace(G){
   if(hs!=null){ var sh=stOf(G,hs); sh.hsAll++; if(fin) sh.hs++; }
   G.last={ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,battles:bt?R.tm.L:R.battle,len:R.o.len,wars:R.wars,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,dnf:dnf,crashes:cr,tm:timeSummary(R)};
   if(bt){ G.last.beats=R.battle; G.last.pile=(R.pile||[]).map(function(s){ return R.r[s].id; }); var fl={}; R.r.forEach(function(p){ if(p.human) fl[p.id]={own:p.own|0,auto:p.auto|0,aon:p.aon!=null?p.aon:null}; }); G.last.flips=fl; }   /* (the results: "You flipped 64 of 71 cards yourself") */
+  /* brief-47 (the CEO: "the highest card wins"): a race ranked by cards (race.js o.rank) keeps every rider's cards at the flag for the results lines; an older race has none */
+  if(R.o&&R.o.rank==="cards"){ var cd={}; R.r.forEach(function(p){ cd[p.id]=p.out?0:p.pk.length; }); G.last.rank="cards"; G.last.cards=cd; }
   var cal=G.cal[G.ri];
-  log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
-  ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm});
+  log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(G.last.rank==="cards"?" with "+G.last.cards[order[0]]+" cards":"")+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
+  ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null});
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));
@@ -449,6 +451,24 @@ function standings(G){
    standings' own tie-break (points, wins, 2nds ...); nobody before the first points are scored. It moves after every round (the Main, or
    the round's motos). ---------------- */
 function redPlate(G){ if(!G) return null; var L=standings(G); return L.length&&L[0].pts>0?L[0].id:null; }
+/* THE CUT LINE of the race on the gate / in progress (brief-47 F1): who advances, from the stage's own numbers (round.js st[].toMain / toNext, never typed in here):
+   { key, kind, n (riders in it), lines: [{at (the line falls after this many riders), to ("main"|"next"), text}], rule (the same in one sentence) }.
+   null for a final (a Main or a moto: nobody advances); a line is left out when the field is no bigger than its cut (nobody is below it).
+   The tower draws the lines in the live order; the results board's "to the Main" tags come from the same numbers (Round.record). */
+function cuts(G){
+  var RG=G&&G.round; if(!RG||RG.done) return null;
+  var r=RG.races[RG.cur]; if(!r||r.st<0||!RG.st||!RG.st[r.st]) return null;
+  var stg=RG.st[r.st], last=r.st===RG.st.length-1, F=RG.F||calFormat(G,G.cal[G.ri]), ent=Round.entrants(RG)||[], n=ent.length;
+  var fin=F&&F.finals&&F.finals.kind==="moto"?"the motos":"the Main";   /* (the same words as the results board's "to the Main" tag) */
+  var nx=F&&F.qual&&F.qual[r.st+1]?F.qual[r.st+1].label:"next race";
+  var toMain=+stg.toMain||0, toNext=last?0:(stg.toNext==="rest"?"rest":(+stg.toNext||0)), lines=[];
+  if(toMain>0&&toMain<n) lines.push({at:toMain,to:"main",text:"Top "+toMain+" advance to "+fin});
+  if(toNext==="rest"){ if(lines.length) lines[0].text+=" \u00B7 the rest go to the "+nx; }
+  else if(toNext>0&&toMain+toNext<n) lines.push({at:toMain+toNext,to:"next",text:"Next "+toNext+" go to the "+nx});
+  if(!lines.length) return { key:r.key, kind:r.kind, n:n, lines:[], rule:"" };
+  var rule=lines.map(function(x){ return x.text; }).join(" \u00B7 ");
+  return { key:r.key, kind:r.kind, n:n, lines:lines, rule:rule };
+}
 
 /* ---------------- seats: human rider index <-> race seat ---------------- */
 function raceSeat(G,id){ return G.rmap?G.rmap.indexOf(id):-1; }
@@ -489,6 +509,6 @@ function check(G){
 }
 
 MX.Season={timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
-  standings:standings,redPlate:redPlate,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat};
+  standings:standings,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Season;
 })(typeof window!=="undefined"?window:globalThis);

@@ -69,6 +69,30 @@
       Q + ".mxph-camo{min-height:2.75rem;padding:.4rem .6rem;border:0;border-radius:var(--r-md);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}",
       Q + ".mxph-camo.is-on{box-shadow:inset 0 0 0 2px var(--gold-300);color:var(--gold-100)}",
       Q + ".mxph-box{display:flex;align-items:center;justify-content:center;gap:.85rem;min-height:5.5rem;margin:0;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-md)/1.35 var(--font-ui);color:var(--text-1);text-align:left}",
+      Q + ".mxph-tw li.is-cut{position:relative;border-bottom:2px solid #f0d48a}",
+      Q + ".mxph-tw li.is-cut2{border-bottom-color:#9fd6ff;border-bottom-style:dashed}",
+      Q + ".mxph-cutrule{margin:.35rem 0 0;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:#f0d48a;text-align:left}",
+      Q + ".mxph-you__red{margin:.3rem 0 0;display:flex;align-items:center;justify-content:center;gap:.35rem;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2)}",
+      Q + ".mxph-you__red .mx-pl{font-size:var(--fs-micro)}",
+      Q + ".mxph-hand{flex-direction:column;align-items:stretch;gap:.45rem;padding:.6rem .7rem}",
+      Q + ".mxph-hand__row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.55rem}",
+      Q + ".mxph-hand__s{margin:0;display:grid;justify-items:center;gap:.25rem}",
+      Q + ".mxph-hand__s .mx-card{--cw:3.1rem}",
+      Q + ".mxph-hand__s figcaption{display:flex;align-items:center;justify-content:center;gap:.3rem;max-width:6.2rem;font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--text-2)}",
+      Q + ".mxph-hand__s figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      Q + ".mxph-hand__s figcaption .mx-pl{font-size:var(--fs-micro);min-width:2.2em}",
+      Q + ".mxph-hand__mid{display:grid;gap:.15rem;text-align:center}",
+      Q + ".mxph-hand__res{font:400 var(--fs-xl)/1.05 var(--font-display);letter-spacing:.02em;color:var(--gold-100)}",
+      Q + ".mxph-hand__mid span{font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui);color:var(--text-2)}",
+      "@media (max-height:700px){" + Q + ".mxph-hand__s .mx-card{--cw:2.45rem}" + Q + ".mxph-hand{padding:.4rem .55rem;gap:.25rem}" + Q + ".mxph-hand__res{font-size:var(--fs-lg,1.25rem)}}",   /* a small phone (360x640): a lower panel */
+      Q + ".mxph-hand.is-won{box-shadow:inset 0 0 0 1.5px #7fd18b}",
+      Q + ".mxph-hand.is-won .mxph-hand__res{color:#9be3a6}",
+      Q + ".mxph-hand.is-lost{box-shadow:inset 0 0 0 1.5px #d98b8b}",
+      Q + ".mxph-hand.is-lost .mxph-hand__res{color:#f0a3a3}",
+      Q + ".mxph-hand.is-war{background:linear-gradient(180deg,#4a1216,#22080a);box-shadow:inset 0 0 0 1.5px #ff9d8a}",
+      Q + ".mxph-hand__stack{margin:0;font:var(--fw-caps) var(--fs-sm)/1.2 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--text-1)}",
+      Q + ".mxph-hand__note{margin:0;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:#ffb59e}",
+      Q + ".mxph-hand__why{margin:0;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
       Q + ".mxph-box.is-war{background:linear-gradient(180deg,#4a1216,#22080a);box-shadow:inset 0 0 0 1.5px #ff9d8a}",
       Q + ".mxph-box.is-yellow{background:linear-gradient(180deg,#4f3f06,#231b02);box-shadow:inset 0 0 0 1.5px #ffd21f}",
       Q + ".mxph-pile{position:relative;flex:none;width:calc(var(--cw) * 1.7);height:calc(var(--cw) * 1.4);--cw:3rem}",
@@ -175,7 +199,7 @@
       } else if (st.ph === "over" || (se && se.over)) { title = "Season over"; sub = pn && pn.title ? pn.title : se ? "You finished " + ord(se.place) + " with " + plural(se.pts, "point") : ""; }
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (!R.inRace) { title = "Watching " + R.label; sub = "You're not in this race."; }
-        else if (R.gate) { title = "On the gate"; sub = R.label + " · " + R.n + " riders. The gate drops on the TV."; }
+        else if (R.gate) { title = "On the gate"; sub = R.label + " · " + R.n + " riders. The gate drops on the TV." + (R.cut && R.cut.rule ? " " + R.cut.rule + "." : ""); }
         else if (asking && kind === "war") { title = R.warN > 1 ? (R.warN === 2 ? "Double war!" : R.warN === 3 ? "Triple war!" : "War x" + R.warN + "!") : "War!"; sub = "Lay 3 face down, then turn the 4th: it decides."; }
         else if (asking) { title = "Flip!"; sub = "Lap " + R.lap + " of " + R.len + " · your card turns as the leader starts the lap."; }
         else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out of cards"; sub = "Watch the rest of " + R.label + " on the TV."; }
@@ -186,7 +210,7 @@
         if (pn.kind === "results") {   /* mxfix1: a win said like a win ("You win Moto 2!"), a podium like a podium */
           var lb = pn.res && pn.res.label ? pn.res.label : "", pod = mr && mr.p > 1 && mr.p <= 3 && pn.res && pn.res.fin;
           title = mr && mr.p === 1 ? "You win" + (lb ? " " + lb : "") + "!" : pod ? "You finished " + ord(mr.p) + "!" : pn.title;
-          sub = mr ? (mr.p === 1 ? (pn.title || "") + " · 1st of " + mr.of : pod ? "On the podium in " + (lb || "the race") + " · " + pn.res.win + " wins" : "You finished " + ord(mr.p) + " of " + mr.of) + (mr.tag ? " · " + mr.tag : "") + (mr.dnf ? " · DNF: crash" : "") + (mr.pts ? " · +" + mr.pts + " pts" : "") : (pn.res ? pn.res.win + " wins" : ""); }
+          sub = mr ? (mr.p === 1 ? (pn.title || "") + " · 1st of " + mr.of : pod ? "On the podium in " + (lb || "the race") + " · " + pn.res.win + " wins" : "You finished " + ord(mr.p) + " of " + mr.of) + (mr.cards != null ? " · " + mr.cards + (mr.cards === 1 ? " card" : " cards") : "") + (mr.tag ? " · " + mr.tag : "") + (mr.dnf ? " · DNF: crash" : "") + (mr.pts ? " · +" + mr.pts + " pts" : "") : (pn.res ? pn.res.win + " wins" + (pn.res.wc != null ? " with " + pn.res.wc + " cards" : "") : ""); }
         else if (pn.kind === "lineup") { var ml = pn.mine ? pn.mine[api.color()] : null; title = pn.title; sub = ml ? (/^seeded/.test(ml) ? "You're " + ml + "." : "You ride " + ml + ".") + " Watch the TV." : "Watch the TV."; }
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
         else { title = pn.title || "Season standings"; sub = pn.next ? "Next: " + pn.next : "Watch the TV."; }
@@ -198,9 +222,12 @@
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (R.inRace) {
           html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (R.out ? "Out" : R.gate ? "-" : ord(R.you ? R.you.place : R.place)) + "</b><span>of " + R.n + '</span></div><div class="mxph-stat"><b>' + (R.out ? 0 : R.cnt) + "</b><span>" + (R.cnt === 1 ? "card" : "cards") + '</span></div><div class="mxph-stat"><b>' + (R.gate ? 0 : R.lap) + "</b><span>lap of " + R.len + "</span></div></div>";
+          var handBlock = R.beat && R.hand && !R.out && !R.gate ? handHTML(R, api) + (R.hand.war > 0 ? (R.war && R.war.up != null ? warHTML(R.war) : R.hand.wc ? warHTML(R.hand.wc) : "") : "") : "";   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
+          html += handBlock;
           html += youHTML(R, api);
           if (!R.out && !R.over) html += '<button type="button" class="mxph-auto" role="switch" aria-checked="' + isAuto + '" id="mxAuto"><span>Auto<small>' + (isAuto ? "On: the TV flips for you every lap" : "Off: you press Flip every lap") + '</small></span><span class="bg-toggle" aria-hidden="true"></span></button>';
-          if (asking && (kind === "flip" || kind === "war")) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxGo">' + (kind === "war" ? "Lay war cards" : "Flip") + "<small>" + (kind === "war" ? "3 face down + the 4th up" : "Lap " + R.lap + " of " + R.len) + "</small></button>" + (R.war && (R.war.won || R.war.lost || R.war.won === false) ? warHTML(R.war) : "");
+          if (asking && (kind === "flip" || kind === "war")) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxGo">' + (kind === "war" ? "Lay war cards" : "Flip") + "<small>" + (kind === "war" ? "3 face down + the 4th up" : "Lap " + R.lap + " of " + R.len) + "</small></button>" + (!handBlock && R.war && (R.war.won || R.war.lost || R.war.won === false) ? warHTML(R.war) : "");
+          else if (handBlock) { /* drawn above, under the stats */ }
           else if (R.war && (R.warOn || R.war.won || R.war.lost)) html += warHTML(R.war);
           else if (!R.gate) html += '<div class="mxph-box' + (R.yellow ? " is-yellow" : "") + '" role="status">' + (R.last != null ? card(R.last) : "") + "<span>" + (R.last != null ? "Your card: " + esc(cardName(R.last)) + ". " : "") + (R.out ? (R.dnf === "crash" ? "You crashed out of the race." : "You're out of cards.") : R.yellow ? "Yellow flag: no passing there." : R.need && !isAuto ? "Wait for the TV to ask you..." : "Watch the TV.") + "</span></div>";
           if (R.cr && !R.out) html += '<p class="mxph-last">' + (R.cr > 1 ? "You crashed " + R.cr + " times and got back on." : "You crashed and got back on.") + "</p>";
@@ -265,6 +292,28 @@
       (w.won ? " You win the war!" : w.lost === "out" ? " You lose it: crashed out." : w.lost === "remount" ? " You lose it: down, and you remount." : w.won === false ? " You lose the war." : "") + "</span></div>";
     return h;
   }
+  /* YOU vs the TOP CARD (brief-47 D): the rider's last hand from the TV (race.js handView): his card, the table's top card, WIN / LOSE / TIED -> WAR, his stack
+     before -> after; it stays until the next hand; a war at his table adds the war view; a war elsewhere is one line */
+  function handHTML(R, api) {
+    var h = R.hand, esc = api.esc; if (!h) return "";
+    var cls = "mxph-box mxph-hand", word, sub = "", d = (h.after | 0) - (h.before | 0), stack = (h.before | 0) + " \u2192 " + (h.after | 0) + " cards" + (d ? " (" + (d > 0 ? "+" : "") + d + ")" : "");
+    if (h.none) {
+      var why = h.why === "flag" ? "The flag has fallen: the stacks are final. Most cards wins." : h.why === "finished" ? "You have taken the flag. No more cards." : h.why === "down" ? "You are down: no card this hand." : "No card this hand.";
+      return '<div class="' + cls + ' is-none" data-b="' + esc(h.b) + '" role="status"><p class="mxph-hand__why">' + esc(why) + "</p></div>";
+    }
+    if (h.war > 0) { cls += " is-war"; word = h.tied ? "TIED \u2192 WAR" : "WAR"; sub = h.res === "win" ? "You won the war" : "You lost the war"; }
+    else if (h.res === "win") { cls += " is-won"; word = "WIN"; sub = "You beat the top card"; }
+    else if (h.res === "lose") { cls += " is-lost"; word = "LOSE"; sub = "The top card takes it"; }
+    else if (h.res === "tie") { cls += " is-tie"; word = "DEAD HEAT"; sub = "Nobody takes the pot"; }
+    else { cls += " is-alone"; word = "ALONE"; sub = "Your card goes back to your stack"; }
+    var topSide = h.top != null ? '<figure class="mxph-hand__s"><figcaption>' + (h.topPl != null ? plate(h.topPl, h.topMk, h.topRed) : "") + "<span>" + esc(h.topN || "Top card") + "</span></figcaption>" + card(h.top, h.res === "lose" ? "is-win" : "") + "</figure>" :
+      '<figure class="mxph-hand__s is-empty"><figcaption><span>Top card</span></figcaption>' + card(null) + "</figure>";
+    var aria = (h.res === "alone" ? "Your card " + cardName(h.c) + ", on your own." : "You " + cardName(h.c) + " against " + (h.top != null ? cardName(h.top) : "the top card") + ": " + word + ".") + " Your stack " + stack + ".";
+    return '<div class="' + cls + '" data-b="' + esc(h.b) + '" role="status" aria-label="' + esc(aria) + '"><div class="mxph-hand__row"><figure class="mxph-hand__s"><figcaption>' + (h.mePl != null ? plate(h.mePl, h.meMk, h.meRed) : "") + '<span>You</span></figcaption>' + card(h.c, h.res === "win" ? "is-win" : "") + "</figure>" +
+      '<div class="mxph-hand__mid"><b class="mxph-hand__res">' + esc(word) + "</b><span>" + esc(sub) + "</span></div>" + topSide + "</div>" +
+      '<p class="mxph-hand__stack">Stack ' + esc(stack) + "</p>" +
+      (h.el && !h.war ? '<p class="mxph-hand__note">' + (h.el.n > 1 ? (h.el.n === 2 ? "Double war" : h.el.n === 3 ? "Triple war" : "War x" + h.el.n) : "War") + " at the front: " + esc((h.el.nm || []).join(" vs ")) + "</p>" : "") + "</div>";
+  }
   /* the YOU readout: this rider's place and gap now, the last and best lap, and what the lap just ridden was worth (the TV computed it) */
   function secT(x) { x = Math.abs(+x || 0); return x.toFixed(1) + " s"; }
   function youHTML(R, api) {
@@ -274,6 +323,7 @@
     return '<div class="mxph-you' + (y.tag === "down" ? " is-down" : "") + (y.tag === "out" || y.tag === "pits" ? " is-out" : "") + '" role="status"><div class="mxph-you__top"><b>' + (R.gate ? "On the gate" : ord(y.place) + " of " + y.of) + "</b><span>" + esc(gap) + "</span></div>" +
       '<p class="mxph-you__laps">Last lap ' + esc(y.last || "-") + " · Best " + esc(y.best || "-") + (y.fl ? " · fastest of the race" : "") + "</p>" +
       (y.line ? '<p class="mxph-you__line">' + esc(y.line) + "</p>" : "") +
+      '<p class="mxph-you__red">' + (R.red ? '<span class="mx-pl is-red">' + esc(R.red.pl == null ? "-" : R.red.pl) + "</span> Red plate: " + esc(R.red.n) + (R.red.me ? " (you)" : "") : "Red plate: nobody yet") + "</p>" +
       (y.why && y.why.length ? '<ul class="mxph-why" aria-label="What the lap was worth">' + y.why.map(function (w) { return '<li class="' + (w[2] > 0 ? "is-up" : w[2] < 0 ? "is-dn" : "") + '"><span>' + esc(w[0]) + "</span>" + (w[1] ? "<b>" + esc(w[1]) + "</b>" : "") + "</li>"; }).join("") + "</ul>" : "") + "</div>";
   }
   /* the timing: every rider (two compact columns for a big gate), the gap in seconds or the laps down, DNF; this rider's row is ringed */
@@ -283,11 +333,12 @@
     var tw = R.tw, esc = api.esc, n = tw.length, two = n > 24;
     var mine = two && !tw.every(function (r) { return r[11]; }) && MXA && MXA.shortNames ? MXA.shortNames(tw.map(function (r) { return String(r[3] || ""); })) : null;
     var h = '<p class="mxph-lbl">Timing · gap to the leader' + (R.fl ? " · fastest lap " + esc(R.fl) : "") + '</p><ol class="mxph-tw' + (two ? " is-two" : "") + '" style="--rows:' + Math.ceil(n / 2) + '" aria-label="Timing">';
+    var cutAt = {}; if (R.cut && R.cut.ls) R.cut.ls.forEach(function (l) { cutAt[l[0]] = l; });   /* brief-47 F1: the advance line falls under the row at the cut, in the live order */
     tw.forEach(function (r, i) {
-      var short = r[11] || (mine ? mine[i] : String(r[3] || "").split(" ").pop()), tag = r[5], gap = two && typeof r[10] === "string" ? r[10] : r[4];
-      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + '"><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
+      var short = r[11] || (mine ? mine[i] : String(r[3] || "").split(" ").pop()), tag = r[5], gap = two && typeof r[10] === "string" ? r[10] : r[4], cl = cutAt[i + 1];
+      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
     });
-    return h + "</ol>";
+    return h + "</ol>" + (R.cut && R.cut.rule ? '<p class="mxph-cutrule">' + esc(R.cut.rule) + "</p>" : "");
   }
   function runHTML(top, api) {
     if (!top || !top.length) return "";
