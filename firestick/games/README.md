@@ -93,7 +93,7 @@ are the host's own rows: nothing to do. Style the lobby with CSS scoped by `html
 |---|---|
 | `H.standings(fn)` | `fn()` returns rows `{name, color: hex, v: "12 pts", s: [score, tie-breakers...] (bigger first), win, at, k}`. The Victory screen (TV and phones) lists them in UNIQUE places 1 to N (up to 16): the winner, then `s`, then `at` (who got there first: a time or sequence number, smaller first), then `k` (seat order). Never two players on one place |
 | `H.rank(rows)` | the same order for a live standings panel: a sorted copy, each row with `place` 1..N |
-| `H.over(winnerName)` | the end: the phones' "X wins!" + Victory, the TV's Victory a moment later (New game / See the board) |
+| `H.over(winnerName)` | the end: the phones' "X wins!" + Victory, the TV's Victory a moment later (Play again / New game / See the board) |
 
 The Party save: the lobby's Save / Load keep the settings (`cfg` rides along as `pg`, per game: `party-<id>`). Party games are not
 saved mid-game (the same as the built-in seven); a phone that drops reconnects to its seat and gets its view back.
@@ -133,8 +133,11 @@ attrs, color)` (a seat-coloured button), `api.afkHTML(id)` (the "computer is pla
 - Engine rule rows with a "house" flag must be flipped for `api.rules` (its row[4] means OFFICIAL). Rows whose choices depend on other
   rules: pass the rows computed for the current rules on every redraw (the lobby box is redrawn after each change).
 - The host puts "Players: use your phones" back in the hint bar when an ask ends: set `H.hint(...)` again when your next step starts.
-- After `H.over` the host adds New Game UNDER the hint bar: leave room for it (snakes.js shrinks the board and the log by a class on
+- After `H.over` the host adds Play again and New Game (one row of two buttons, the height of one) UNDER the hint bar: leave room for it (snakes.js shrinks the board and the log by a class on
   game over), or the TV page scrolls and the board's top is cut.
+- PLAY AGAIN needs nothing from a plugin: the host ends the game like a quit (`H.live()` goes false, your `H.onEnd` cleanups run, `html[data-pgame]` is set again) and calls `start(H, cfg)` again with the lobby's `cfg` as it was at the first start
+  (`cfg.resume` forced off: a new game, never "Continue the saved game"), the same seats, the same player names and computer names. Keep a game's state in `start()` (or reset it there), clear your autosave at game over, and a rematch just works
+  (tested on crazy8s, connect4 and yahtzee with no change to them).
 - A game save of your own works (the host saves only lobby settings): snakes.js autosaves `G` after every roll in localStorage
   ("party-snakes-live") and offers "Continue the saved game" in its lobby box when the table has the same number of seats.
 - Expose test hooks on `window.__<id>` (the order of what played, counters, a resync), never test-only behaviour: the tests

@@ -588,8 +588,8 @@ function onMsg0(o){
   else if(o.t==="scdl" && o.pid===myPid){ if(sc&&sc.ctrl) sc.ctrl.setDeadlineIn(o.sec); toast("STOP! "+o.sec+" seconds left"); }
   else if(o.t==="snap"){ lastSnap=o; $("plbtn").style.display=""; if($("ov").classList.contains("on") && ovMode==="players") showPlayers(); }
   else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); }
-  else if(o.t==="started"){ started=true; if(!isAsking()) showWaiting("Game starting…", false); }
-  else if(o.t==="over"){ firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); showOver(o); overShown=true; }
+  else if(o.t==="started"){ if(overShown){ closeVictory(); overShown=false; } started=true; if(!isAsking()) showWaiting("Game starting…", false); }   // Play again: the old end screen and its Victory go
+  else if(o.t==="over"){ if(o.to&&(o.to!==myPid||overShown)) return; firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); showOver(o); overShown=true; }
   else if(o.t==="info" && (o.pid===myPid||!o.pid)){ toast(o.msg); }
   else if(o.t==="first" && (!o.to || o.to===myPid)){ showFirst(o); }
   if(lastFirst&&o.t!=="first"&&(isAsking()||ownView())) firstAsking();   // the banner stops saying "Watch the TV." once this phone has its own turn
@@ -935,11 +935,23 @@ function closeVictory(){ var B=BG(); if(winEl){ try{ if(B&&B.win&&B.win.isOpen()
 function fmtTime(ms){ var m=Math.floor(ms/60000), s=Math.floor(ms/1000)%60; return m+":"+(s<10?"0":"")+s; }
 function standHTML(rows){ if(!Array.isArray(rows)||!rows.length) return "";
   return '<ol class="ph-stand" aria-label="Standings">'+rows.slice(0,16).map(function(r,i){ return '<li><span class="ph-stand__n">'+(i+1)+'</span><span class="dotc" style="background:'+esc(r.color||"#888").replace(/"/g,"")+'" aria-hidden="true"></span><span class="ph-stand__nm">'+esc(r.name)+'</span><span class="ph-stand__v">'+esc(r.v)+'</span></li>'; }).join("")+'</ol>'; }
+/* Play again: any seated phone's button asks the TV for a new game with the same people and rules ({t:"again"}); the TV answers with "started", which closes this end screen */
+function againHTML(){ return '<div class="opts"><button class="opt bg-btn bg-btn--primary bg-btn--block" type="button" id="againPh"><span data-icon="reset" aria-hidden="true"></span>Play again</button></div>'; }
+var againAt=0;
+function askAgain(){
+  if(!net){ toast("Not connected to the TV"); return; }
+  if(Date.now()-againAt<2500) return; againAt=Date.now();
+  try{ net.send({t:"again",pid:myPid}); }catch(e){}
+  toast("Asking the TV for a new game…");
+  Array.prototype.forEach.call(document.querySelectorAll("#againPh,#winAgainPh"),function(b){ b.disabled=true; setTimeout(function(){ b.disabled=false; },2500); });
+}
+function wireAgain(){ var b=$("againPh"); if(b){ paintIcons(main); b.onclick=function(){ askAgain(); }; } }
 function showOver(o){
   var win=o.winner||"", team=/ & /.test(win), B=BG();
   main.className="big"; closeVictory();
   var st=standHTML(o.standings);   // review step 10: the standings, the winner on top (sent by the TV)
-  put('<div class="ph-wait" aria-hidden="true" data-icon="trophy"></div><h1 class="title">'+esc(win)+(team?' win!':' wins!')+'</h1>'+st+'<p class="sub">Thanks for playing. The host can start a new game.</p>');
+  put('<div class="ph-wait" aria-hidden="true" data-icon="trophy"></div><h1 class="title">'+esc(win)+(team?' win!':' wins!')+'</h1>'+st+'<p class="sub">Thanks for playing. Play again with the same players and rules, or the host can pick another game.</p>'+againHTML());
+  wireAgain();
   if(!B||!B.win) return;
   var stats='';
   if(o.n) stats+='<li class="bg-stat"><b>'+(+o.n)+'</b><span>players</span></li>';
@@ -947,10 +959,11 @@ function showOver(o){
   winEl=document.createElement("div"); winEl.className="bg-win"; winEl.id="winph"; winEl.setAttribute("aria-labelledby","winTitle");
   winEl.innerHTML='<div class="bg-win__scrim"></div><div class="bg-win__rays"></div><div class="bg-win__card"><div class="bg-win__medal"></div><p class="bg-eyebrow">Game over'+(gameName(curGame)?' · '+esc(gameName(curGame)):'')+'</p><h2 class="bg-win__title" id="winTitle">Victory</h2>'+
     '<p class="bg-win__sub"><b>'+esc(win)+'</b> '+(team?"win":"wins")+' the game.</p>'+st+(stats?'<ul class="bg-stats bg-win__stats">'+stats+'</ul>':'')+
-    '<div class="bg-win__actions"><button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winOk">Continue</button></div></div>';
-  document.body.appendChild(winEl);
+    '<div class="bg-win__actions" style="grid-template-columns:1fr 1.7fr"><button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winOk">Continue</button><button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgainPh" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button></div></div>';
+  document.body.appendChild(winEl); paintIcons(winEl);
   $("winOk").onclick=function(){ B.win.close(winEl); };
-  B.win.open(winEl,{focus:"#winOk"}); if(B.celebrate) B.celebrate();
+  $("winAgainPh").onclick=function(){ askAgain(); };
+  B.win.open(winEl,{focus:"#winAgainPh"}); if(B.celebrate) B.celebrate();
 }
 document.addEventListener("DOMContentLoaded",function(){ paintIcons(document); });
 })();
