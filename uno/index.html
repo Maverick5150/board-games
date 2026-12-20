@@ -251,6 +251,7 @@
 <script src="../skins.js"></script>
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
+<script src="../records.js"></script>
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
 </head>
@@ -558,7 +559,7 @@ function packG(){ if(!G) return null; const c=JSON.parse(JSON.stringify(G,(k,v)=
 function loadSaved(d){
   gen++; clearTimeout(timer); G=d.G; G.rnd=Math.random; Object.assign(cfg,d.cfg||{}); handoffOk=null; setSpeedSeg();
   cfg.skill=normSkill((d.cfg||{}).skill||G.skill); G.skill=cfg.skill; if(U.Brain&&U.Brain.afterLoad) U.Brain.afterLoad(G); setSkillSeg();
-  stats=readStats(d.stats); ui.winShown=-1; ui.result=false; closeBox(); closeHandoff(); closeWin();
+  stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; closeBox(); closeHandoff(); closeWin();   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing
   Sound.skip(); startUI(); showSetup(false); drawSetup(); clockOn(); armBack(); drive();
   if(G.roundOver) showRound();   // saved at the end of a round (or by an older version at game over): show the table and its buttons
 }
@@ -632,7 +633,7 @@ function startGame(){
     dealer=(res.winner-1+total)%total;   // startRound moves the deal one seat on: the high card deals the first round
   }
   G=E.newGame(Object.assign({names,humans,opts:curOpts()},fp?{dealer}:{})); G.skill=normSkill(cfg.skill); E.startRound(G); handoffOk=null;
-  stats={ms:0,played:0}; ui.winShown=-1; ui.result=false; closeHandoff();
+  stats={ms:0,played:0}; ui.rid=recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; closeHandoff();
   startUI(); clockOn();
   if(!fp){ drive(); return; }
   const g=gen, FC={R:"#e8231b",G:"#0e9a40",B:"#1c68f2",Y:"#ffcf1a",W:"#1d1a2a"};
@@ -660,7 +661,21 @@ function meIndex(){
   if(humans.length===1) return humans[0];
   const a=E.actor(G); return (G.players[a]&&G.players[a].human&&handoffOk===a)?a:-1;
 }
-function refresh(){ V=E.snapshot(G,meIndex()); ctrl.update(V); if(G.over){ Saves.del("uno","auto"); return; } const pk=packG(); if(pk) Saves.auto("uno",pk); }   // a finished game is not offered as "Continue last game"
+function recId(){ return "uno-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+/* the record book (records.js): ONE entry when the game is over (never on Quit / Menu / New game). The places follow the Party host's own standings: the winning side first, then by
+   score (lowest first in the tally game); a team is one place and each member is listed on it */
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid||ui.recGen===gen) return;
+    ui.recGen=gen;
+    const Us=G.units||G.players.map((p,i)=>[i]), wu=G.winner, tally=G.o.scoring==="tally", pl=[];
+    const order=Us.map((u,k)=>({u:u,k:k,sc:(G.uscore[k])|0})).sort((a,b)=>(a.k===wu?-1:b.k===wu?1:0)||(tally?a.sc-b.sc:b.sc-a.sc)||(a.k-b.k));
+    const v=E.VERSIONS.filter(x=>x.id===ui.rver)[0]||E.VERSIONS[0], hum=G.players.filter(p=>p.human).length;
+    order.forEach((r,i)=>r.u.forEach(pi=>{ const p=G.players[pi]; pl.push({name:p.name,cpu:!p.human,skill:p.human?null:normSkill(G.skill),place:r.k===wu?1:i+1,score:r.sc,text:r.sc+" pts"}); }));
+    Records.add({game:"uno",ver:v.id,vname:v.name,mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),players:pl});
+  }catch(e){}
+}
+function refresh(){ V=E.snapshot(G,meIndex()); ctrl.update(V); if(G.over){ Saves.del("uno","auto"); recordGame(); return; } const pk=packG(); if(pk) Saves.auto("uno",pk); }   // a finished game is not offered as "Continue last game"
 function seen(r){ (r.events||[]).forEach(e=>{ if(e.text) Sound.fromText(e.text); if(e.type==="play") stats.played++; }); }
 function send(a){
   if(!G) return {ok:false};

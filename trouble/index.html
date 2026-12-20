@@ -249,6 +249,7 @@
 <script src="../skins.js"></script>
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
+<script src="../records.js"></script>
 <script src="brain.js"></script>
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
@@ -998,9 +999,23 @@ function humanMove(k){
   moveAnimated(c,mv,()=>finishMove(c));
 }
 
+function recId(){ return "trouble-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+/* the record book (records.js): ONE entry when a game is won (never on Quit / Menu / New game). Nobody keeps a finishing order, so the places follow the Party host's own
+   standings: the winner, then pegs home, then how far the other pegs got; every place is its own number */
+function recordGame(win){
+  try{
+    if(!window.Records||!ui.rid||ui.recGen===gen) return;
+    ui.recGen=gen;
+    const home=c=>pegs[c].filter(d=>d!==null&&d>=28).length, prog=c=>pegs[c].reduce((a,d)=>a+(d==null?0:d+1),0);
+    const order=players.slice().sort((a,b)=>(a===win?-1:b===win?1:0)||(home(b)-home(a))||(prog(b)-prog(a))||(players.indexOf(a)-players.indexOf(b)));
+    const hum=players.filter(c=>isHuman[c]).length, v=versionOf(gameVer), custom=Object.keys(v.base).some(k=>rules[k]!==v.base[k]);
+    Records.add({game:"trouble",ver:v.id,vname:v.name+(custom?" \u00b7 custom rules":""),mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),
+      players:order.map((c,i)=>({name:isHuman[c]?(humanNames[c]||(hum>1?NAME[c]:"You")):pn(c),cpu:!isHuman[c],skill:isHuman[c]?null:cpuSkill,place:c===win?1:i+1,text:home(c)+" of 4 home"}))});
+  }catch(e){}
+}
 function finishMove(color){
   if(hasWon(color)){
-    gameOver=true; Sound.sfx("win");
+    gameOver=true; Sound.sfx("win"); recordGame(color);
     if(window.TroubleBrain) { try{ TroubleBrain.finish({brains:aiBrains,winner:color,skill:cpuSkill}); }catch(e){} }
     Saves.del("trouble","auto"); lastSnap=null;   // a finished game is not offered as "Continue last game"
     renderPegs();
@@ -1421,6 +1436,7 @@ function loadGame(d){
   { const b=versionOf(gameVer).base; setup={version:gameVer,over:{}}; Object.keys(b).forEach(k=>{ if(rules[k]!==b[k]) setup.over[k]=rules[k]; }); drawVersions(); }
   die=0; gameOver=false; busy=false; awaitingMove=false; armed=true;
   gen++;                          // the previous game's pending timers must not act on the loaded one
+  ui.rid=recId();   // a loaded game is a new game for the record book (a fresh id)
   stats=readStats(d.stats); clockOn(); ui.result=false;   // saves from before the stats field start fresh counters
   setHumanSeg(); drawCpuSeg();    // New Game selectors show the loaded game's player counts
   buildStrip();
@@ -1489,6 +1505,7 @@ function startGame(humans, cpus, rollOff){
   aiBrains={};   // cpuSkill is the Menu's choice (kept across New game, like Game speed)
   gameVer=setup.version; rules=rulesFor(setup.version,setup.over);
   gen++;   // the previous game's pending timers must not act on this one
+  ui.rid=recId();   // the record book: this game's id (a Victory screen that opens twice records once)
   stats=freshStats(); clockOn(); ui.result=false;
   // player strip
   buildStrip();

@@ -269,6 +269,7 @@
 <script src="../skins.js"></script>
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
+<script src="../records.js"></script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 </head>
 <body class="bg-app bg-app--scene sc-in-setup">
@@ -587,7 +588,7 @@ function packG(){ if(!G) return null; return {G:E.serialize(G),cfg:JSON.parse(JS
 function loadSaved(d){
   gen++; clearStop(); G=E.restore(JSON.parse(JSON.stringify(d.G))); Object.assign(cfg,d.cfg||{}); setSpeedSeg();
   cfg.skill=normSkill((d.cfg&&d.cfg.skill)||(d.cfg&&d.cfg.over&&d.cfg.over.cpuSkill)||(d.G&&d.G.o&&d.G.o.cpuSkill)); if(cfg.over) delete cfg.over.cpuSkill; setSkillSeg();
-  stats=readStats(d.stats); ui.winShown=-1; ui.result=false; closeWin(); closeRoll(); closeHandoff();
+  stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; closeWin(); closeRoll(); closeHandoff();   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing
   Sound.skip(); startUI(); showSetup(false); resetView(); resumePhase(); drawSetup(); clockOn(); armBack();
 }
 // saves.js bar in Luxe: its emoji labels become line icons (ids, data-a and every behaviour stay saves.js's own)
@@ -666,7 +667,7 @@ function startGame(){
   // step 10, who rolls first: the letter die spins round the table and lands on the first roller (then the roll goes round the table).
   // The show is BGUI.firstPlayer; without ui.js the first seat rolls first, as before
   const B=BG(), fp=B&&B.firstPlayer, first=fp?Math.floor(Math.random()*total):null;
-  G=E.newGame(Object.assign({names,humans,opts:curOpts()},fp?{first}:{})); stats={ms:0}; ui.winShown=-1; ui.result=false; closeWin(); startUI(); resetView(); clockOn();
+  G=E.newGame(Object.assign({names,humans,opts:curOpts()},fp?{first}:{})); stats={ms:0}; ui.rid=recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; closeWin(); startUI(); resetView(); clockOn();
   if(!fp){ newRound(); return; }
   const g=gen;
   setTimeout(()=>{ if(g!==gen) return;   // after showSetup(false): the table is on screen under the show
@@ -806,13 +807,25 @@ function doVote(a){
   if(r.done){ Sound.sfx(r.state==="accepted"?"coin":"lose"); toast(r.state==="accepted"?"Answer kept":"Answer voted out"); }
   const my=gen; setTimeout(()=>{ if(my===gen) driveVotes(); },50); return {ok:true};
 }
+function recId(){ return "scatter-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+/* the record book (records.js): ONE entry when the game is over (never on Quit / Menu / New game). Winners (a tie shares place 1) first, then by score as the Party host lists them */
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid||ui.recGen===gen) return;
+    ui.recGen=gen;
+    const win=G.winners||[], order=G.players.map((p,i)=>({p:p,i:i,w:win.indexOf(i)>=0})).sort((a,b)=>(b.w-a.w)||((b.p.score|0)-(a.p.score|0))||(a.i-b.i));
+    const v=E.VERSIONS.filter(x=>x.id===ui.rver)[0]||E.VERSIONS[0], hum=G.players.filter(p=>p.human).length;
+    Records.add({game:"scatter",ver:v.id,vname:v.name,mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),
+      players:order.map((r,i)=>({name:r.p.name,cpu:!r.p.human,skill:r.p.human?null:normSkill((G.o&&G.o.cpuSkill)||cfg.skill),place:r.w?1:i+1,score:r.p.score|0,text:(r.p.score|0)+" pts"}))});
+  }catch(e){}
+}
 function finishRound(){
   // settle any challenge still open (a human walked away) in favour of the answer
   Object.keys(G.challenges).forEach(s=>Object.keys(G.challenges[s]).forEach(k=>{ const c=G.challenges[s][k]; if(c.state==="open") E.resolveChallenge(G,c,true); }));
   RS.tok++; RS.ch=null; closeRuling();
   E.finishRound(G); voteMe=-1; legend();
   Sound.sfx("win"); ctrl.update(snap(reviewMe)); autosave();
-  if(G.over){ clockOff(); if(setupShown()) menuResult(); else setTimeout(()=>{ if(G&&G.over&&!setupShown()) openWin(); },700); }
+  if(G.over){ clockOff(); recordGame(); if(setupShown()) menuResult(); else setTimeout(()=>{ if(G&&G.over&&!setupShown()) openWin(); },700); }
 }
 function resumePhase(){
   // a loaded game: writing restarts for the humans; other phases continue
