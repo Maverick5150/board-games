@@ -1,18 +1,21 @@
 /* CHECKERS (draughts) in Party Mode: the TV side (firestick/games/README.md is the guide; the registry line is in games/registry.js).
    The rules are the solo game's own engine (../checkers/engine.js: pure, plain-JSON state, snapshot(G, seat), House rows) and the computers are its
    brain (../checkers/brain.js: Easy / Medium / Hard / Expert). This file only drives them on the TV for exactly 2 seats, a phone or a computer in each:
-   - the lobby: the three Versions (English, Russian, Brazilian) and every House row of the engine, each with a one-line description; an "Expert
+   - the lobby: the five Versions (English, Russian, Brazilian on 8 x 8, International on 10 x 10, Canadian on 12 x 12) and every House row of the engine, each with a one-line description; an "Expert
      computer" switch of our own (the host's Computer skill row gives Easy / Normal / Hard); "Youngest player"; "Continue the saved game";
-   - who goes first: the engine's own rule (a coin toss is the shared show); the seat that moves first takes the Version's first colour;
-   - the table: an 8 x 8 board with Light (White) always at the bottom, a-h / 1-8 round the edge, the standard numbers 1-32 in English, men and
-     kings (a crown mark), the last move, the captures counted from the board that is on the screen. A move is drawn from the engine's EVENTS: the
+   - who goes first: the engine's own rule (the default is a card draw, high card starts: the shared BGUI show built by E.cardShow, the same one the solo page uses; or a coin toss, or the players
+     simply decide); the seat that moves first takes the Version's first colour, and nobody sees the colours until the draw is over;
+   - the table: a W x W board (G.W = 8, 10 or 12) with Light (White) always at the bottom, a-h / 1-8 (a-j / 1-10, a-l / 1-12) round the edge, the standard numbers on the dark squares in the Versions
+     that are written by number (English 1-32, International 1-50, Canadian 1-72), men and kings (a crown mark), the last move, the captures counted from the board that is on the screen. A move is drawn from the engine's EVENTS: the
      piece slides along the whole PATH leg by leg, every captured piece vanishes as the leg that took it lands, a man that is crowned gets a
      flourish (see CheckersParty.stepsFor). The board you see is replayed from the steps and checked against the engine's board after every move;
    - computers: the Brain, with a visible "thinking" beat; its node budgets scale to the device (one short benchmark);
    - phones: select, then confirm. The phone has no rules: it gets the legal paths (with their text) and the TV validates every move with E.apply.
      The phone draws the board from its OWN colour's side (the Dark seat sees it turned 180 degrees); the TV shows Light at the bottom for everyone.
+   BIG BOARDS: the board size is G.W everywhere (--n and --cw in the CSS are set from it, one stylesheet draws all three sizes). International and Canadian list one move per set of pieces taken, so the
+   phones are sent every ROUTE (E.legalRoutes) and may click a chain any way round; the TV re-validates with E.apply, which takes any route to a listed move and records the listed one.
    CheckersParty (window.CheckersParty, module.exports) holds the pure helpers the node test checks against the engine: cellOf, stepsFor, applyStep,
-   legalView, lineFor, countsOf, WHYTXT. Test hooks: window.__ckp (G, counters, rig(), state(), domBoard()). Never used by players. */
+   legalView, lineFor, countsOf, WHYTXT, whyLong, whyShort. Test hooks: window.__ckp (G, counters, rig(), state(), domBoard()). Never used by players. */
 (function (g) {
   "use strict";
   var CK = g.Checkers, E = CK && CK.Engine;
@@ -25,7 +28,7 @@
   function samePath(a, b) { if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
   function startsWith(p, pre) { if (p.length < pre.length) return false; for (var i = 0; i < pre.length; i++) if (p[i] !== pre[i]) return false; return true; }
   /* where square sq is drawn: rot 0 = Light at the bottom (the TV, and the Light seat's phone), rot 1 = turned 180 degrees (the Dark seat's phone) */
-  function cellOf(sq, rot) { var c = GEO.x[sq], r = GEO.y[sq]; return rot ? { c: W8 - 1 - c, r: r } : { c: c, r: W8 - 1 - r }; }
+  function cellOf(sq, rot, W) { W = W || 8; var g = E.geoFor(W), c = g.X[sq], r = g.Y[sq]; return rot ? { c: W - 1 - c, r: r } : { c: c, r: W - 1 - r }; }
   /* pieces of each colour on a board: [{men, kings, n}, {men, kings, n}] */
   function countsOf(b) {
     var r = [{ men: 0, kings: 0, n: 0 }, { men: 0, kings: 0, n: 0 }], i, p;
@@ -36,7 +39,7 @@
      mj = a jump is compulsory, cj = a jump exists; max = the most pieces any path takes; lesser = squares of pieces that could capture without the
      majority rule (Brazilian) but may not, now (they are not in lg: the phone explains why) */
   function legalView(G, s) {
-    var L = E.legal(G, s), lg = [], i, max = 0, cj = false, mj = false, cf = E.cfgOf(G);
+    var cf = E.cfgOf(G), L = cf.merge ? E.legalRoutes(G, s) : E.legal(G, s), lg = [], i, max = 0, cj = false, mj = false;   // International / Canadian: every route (a chain may be entered any way round)
     for (i = 0; i < L.length; i++) {
       var mi = E.moveInfo(G, L[i]), n = mi.caps.length;
       if (mi.cap) cj = true; if (n > max) max = n;
@@ -86,6 +89,11 @@
     road: "A lone king on the main road was not caught in 5 moves.", balance: "The pieces have not changed for too long.", cap: "The move limit was reached.", stuck: "A blocked player draws (house rule)."
   };
   var WHYSHORT = { captured: "captured every piece", blocked: "left no move", repeat: "same position three times", moves40: "40 quiet moves each", kings: "15 king moves each", lone: "the lone king escaped", road: "the lone king held the main road", balance: "nothing changed", cap: "the move limit", stuck: "blocked" };
+  /* International and Canadian (fam 3): the draw reasons are the engine's own words (E.drawText: "25 moves each of kings only", the lone-king counters), the other Versions keep their own lines */
+  var FMJD = { repeat: 1, kings: 1, lone16: 1, lone5: 1 };
+  ["lone16", "lone5"].forEach(function (w) { var t = E.drawText(w, 3); WHYTXT[w] = t.charAt(0).toUpperCase() + t.slice(1) + "."; WHYSHORT[w] = t; });   // every reason the engine can give has a line in both tables
+  function whyLong(why, fam) { if (fam === 3 && FMJD[why]) { var t = E.drawText(why, 3); return t.charAt(0).toUpperCase() + t.slice(1) + "."; } return WHYTXT[why] || ""; }
+  function whyShort(why, fam) { if (fam === 3 && FMJD[why]) return E.drawText(why, 3); return WHYSHORT[why] || ""; }
   /* the one line a phone shows for the move that was just played: {t, s, k} */
   function lineFor(G, ev, nm) {
     var mv = null, king = null;
@@ -96,7 +104,7 @@
     if (king) subs.push("crowned a king");
     return { t: nm(mv.s) + " played " + E.moveText(G.o, mv.path, cap), s: subs.join(" · "), k: cap || king ? "win" : "" };
   }
-  var PURE = { GEO: GEO, cellOf: cellOf, countsOf: countsOf, legalView: legalView, applyStep: applyStep, stepsFor: stepsFor, lineFor: lineFor, samePath: samePath, startsWith: startsWith, WHYTXT: WHYTXT, WHYSHORT: WHYSHORT };
+  var PURE = { GEO: GEO, cellOf: cellOf, countsOf: countsOf, legalView: legalView, applyStep: applyStep, stepsFor: stepsFor, lineFor: lineFor, samePath: samePath, startsWith: startsWith, WHYTXT: WHYTXT, WHYSHORT: WHYSHORT, whyLong: whyLong, whyShort: whyShort };
   g.CheckersParty = PURE;
   if (typeof module !== "undefined" && module.exports) module.exports = PURE;
 
@@ -163,10 +171,11 @@
     Q + ".ck-under.is-must{color:#ffe08a}",
     /* the board: a wooden frame with the files and ranks on it; everything inside is sized from --bs (the board's side in px) */
     Q + ".ck-frame{position:relative;user-select:none;box-sizing:border-box;width:calc(var(--bs) + var(--pad) * 2);height:calc(var(--bs) + var(--pad) * 2);padding:var(--pad);border-radius:1rem;background:linear-gradient(180deg,#6a4e29 0%,#4a341a 55%,#33230f 100%);box-shadow:inset 0 2px 0 rgba(255,230,170,.35),inset 0 -.3rem .7rem rgba(20,10,0,.55),0 .6rem 1.6rem rgba(0,0,0,.6),0 0 0 .18rem var(--accent)}",
-    Q + ".ck-bd{position:relative;width:var(--bs);height:var(--bs);display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);box-shadow:0 0 0 2px rgba(0,0,0,.5)}",
+    Q + ".ck-bd{position:relative;width:var(--bs);height:var(--bs);display:grid;grid-template-columns:repeat(var(--n,8),1fr);grid-template-rows:repeat(var(--n,8),1fr);box-shadow:0 0 0 2px rgba(0,0,0,.5)}",
     Q + ".ck-sq{position:relative;min-width:0;min-height:0;background:var(--ck-lt)}",
     Q + ".ck-sq.is-dk{background:linear-gradient(135deg,var(--ck-dk),var(--ck-dk2))}",
-    Q + ".ck-sq .ck-n{position:absolute;left:.2rem;top:0;font:var(--fw-ui) var(--fs-sm)/1.1 var(--font-ui);color:#f1e3b6;opacity:.6;pointer-events:none}",
+    Q + ".ck-sq .ck-n{position:absolute;z-index:4;left:.2rem;top:0;font:var(--fw-ui) var(--fs-sm)/1.1 var(--font-ui);color:#f1e3b6;opacity:.6;pointer-events:none}",
+    Q + ".ck-frame[data-w='10'] .ck-sq .ck-n," + Q + ".ck-frame[data-w='12'] .ck-sq .ck-n{left:2px;font-weight:700;font-size:max(.875rem,calc(var(--sq,40px) * .26));opacity:.95;text-shadow:0 0 2px #000,0 1px 1px #000}",
     Q + ".ck-sq.is-from{box-shadow:inset 0 0 0 .2rem var(--lm,#fff);background:linear-gradient(var(--lm28,rgba(255,255,255,.28)),var(--lm28,rgba(255,255,255,.28))),linear-gradient(135deg,var(--ck-dk),var(--ck-dk2))}",
     Q + ".ck-sq.is-via{box-shadow:inset 0 0 0 .14rem var(--lm70,rgba(255,255,255,.7))}",
     Q + ".ck-sq.is-to{box-shadow:inset 0 0 0 .3rem var(--lm,#fff),inset 0 0 1.4rem rgba(255,255,255,.28);background:linear-gradient(var(--lm38,rgba(255,255,255,.38)),var(--lm38,rgba(255,255,255,.38))),linear-gradient(135deg,var(--ck-dk),var(--ck-dk2))}",
@@ -176,15 +185,16 @@
     Q + ".ck-sq.is-jmp{animation:ckjmp 1.3s ease-in-out infinite}",
     "@keyframes ckjmp{0%,100%{box-shadow:inset 0 0 0 .1rem rgba(255,224,138,.35)}50%{box-shadow:inset 0 0 0 .3rem rgba(255,224,138,.95),inset 0 0 1.2rem rgba(255,224,138,.4)}}",
     Q + ".ck-pcs{position:absolute;inset:0;pointer-events:none}",
-    Q + ".ck-pc{position:absolute;left:0;top:0;width:12.5%;height:12.5%;padding:1.5%;box-sizing:border-box;will-change:transform}",
-    Q + ".ck-num .ck-pc{padding:2.5% 1.5% 1.5% 2.5%}",
+    Q + ".ck-pc{position:absolute;left:0;top:0;width:var(--cw,12.5%);height:var(--cw,12.5%);padding:calc(var(--cw,12.5%) * .12);box-sizing:border-box;will-change:transform}",
+    Q + ".ck-num .ck-pc{padding:calc(var(--cw,12.5%) * .2) calc(var(--cw,12.5%) * .12) calc(var(--cw,12.5%) * .12) calc(var(--cw,12.5%) * .2)}",
+    Q + ".ck-frame[data-w='10'].ck-num .ck-pc," + Q + ".ck-frame[data-w='12'].ck-num .ck-pc{padding:calc(var(--cw) * .2) calc(var(--cw) * .1) calc(var(--cw) * .1) calc(var(--cw) * .2)}",
     Q + ".ck-pc svg{filter:drop-shadow(0 .18rem .14rem rgba(0,0,0,.55))}",
     Q + ".ck-pc.is-fly{z-index:5}",
     Q + ".ck-pc.is-lift svg{filter:drop-shadow(0 .5rem .4rem rgba(0,0,0,.55))}",
-    Q + ".ck-burst{position:absolute;left:0;top:0;width:12.5%;height:12.5%;z-index:7;pointer-events:none;border-radius:50%}",
+    Q + ".ck-burst{position:absolute;left:0;top:0;width:var(--cw,12.5%);height:var(--cw,12.5%);z-index:7;pointer-events:none;border-radius:50%}",
     Q + ".ck-files,.ck-ranks{position:absolute;display:grid;pointer-events:none;color:#f3e6bc;font:var(--fw-ui-strong) var(--fs-sm)/1 var(--font-ui)}",
-    Q + ".ck-files{left:var(--pad);right:var(--pad);bottom:0;height:var(--pad);grid-template-columns:repeat(8,1fr)}",
-    Q + ".ck-ranks{top:var(--pad);bottom:var(--pad);left:0;width:var(--pad);grid-template-rows:repeat(8,1fr)}",
+    Q + ".ck-files{left:var(--pad);right:var(--pad);bottom:0;height:var(--pad);grid-template-columns:repeat(var(--n,8),1fr)}",
+    Q + ".ck-ranks{top:var(--pad);bottom:var(--pad);left:0;width:var(--pad);grid-template-rows:repeat(var(--n,8),1fr)}",
     Q + ".ck-files i,.ck-ranks i{display:grid;place-items:center;font-style:normal}",
     /* the side column: the two players, the log */
     Q + ".ck-side{display:flex;flex-direction:column;gap:.75rem;min-width:0;min-height:0;padding-top:.15rem}",
@@ -200,7 +210,7 @@
     Q + ".ck-say{display:flex;align-items:center;gap:.5rem;margin:0;min-height:1.6rem;font:italic 400 var(--fs-md)/1.3 var(--font-display);color:var(--text-2)}",
     Q + ".ck-say:empty{display:none}",
     Q + ".ck-log{list-style:none;margin:0;padding:.6rem .85rem;display:grid;gap:.3rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2)}",
-    Q + ".ck-log li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    Q + ".ck-log li{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
     Q + ".ck-log li:last-child{color:var(--text-1)}",
     Q + ".ck-log:empty{display:none}",
     Q + ".ck-t.is-over .ck-log li:nth-last-child(n+3){display:none}",
@@ -267,7 +277,7 @@
       var ds = E.HDESC[row[0]]; if (ds) main.insertAdjacentHTML("beforeend", '<span class="bg-row__desc">' + esc(ds) + "</span>");
     });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0], rsec = secs[1], vd = vsec && vsec.querySelector(".ps-vdesc");
-    if (vd) vd.insertAdjacentHTML("beforeend", " <b>This table:</b> " + esc(E.describe(o) + ". " + ((CK.Brain && CK.Brain.NOTE) || "")));
+    if (vd) vd.insertAdjacentHTML("beforeend", " <b>This table:</b> " + esc(E.describe(o) + ". " + E.versionInfo(o.version).label + ". " + ((CK.Brain && CK.Brain.NOTE) || "")));
     // the Expert computer switch (the host's Computer skill row gives Easy / Normal / Hard)
     var ex = cfg.cpu === "expert";
     if (vsec) vsec.insertAdjacentHTML("afterend", '<section class="ps-sec ckp-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Computer player</h2></div><div class="ps-rules"><div class="ps-rule"><span class="bg-tag bg-tag--house">house</span>' +
@@ -364,20 +374,19 @@
       G = E.newGame(o, players, null, PREV && PREV.sig === sig ? { first: PREV.first, winner: PREV.winner } : null);
     }
     stats.G = G;
-    var O = G.o, version = versionOf(O.version), CN = E.colorNames(O.version), MEN = G.men;
+    var O = G.o, version = versionOf(O.version), CN = E.colorNames(O.version), MEN = G.men, W = G.W, FAM = E.cfgOf(G).fam, NUMBERED = E.versionInfo(O.version).numbering === "numbers", BI = E.boardInfo(W);
 
     // ---- the TV screen ----
     var files = "", ranks = "", sqHTML = "", fi, ri, rr0, cc0;
-    for (fi = 0; fi < 8; fi++) files += "<i>" + "abcdefgh".charAt(fi) + "</i>";
-    for (ri = 0; ri < 8; ri++) ranks += "<i>" + (8 - ri) + "</i>";
-    for (rr0 = 0; rr0 < 8; rr0++) for (cc0 = 0; cc0 < 8; cc0++) {
-      var dark = (cc0 + (7 - rr0)) % 2 === 0, sqn = "";   // a1 (file 0, rank 0) is dark
-      if (dark) { var xx = cc0, yy = 7 - rr0, found = -1; for (var q = 0; q < GEO.x.length; q++) if (GEO.x[q] === xx && GEO.y[q] === yy) { found = q; break; } sqn = found; }
-      sqHTML += dark ? '<div class="ck-sq is-dk" data-sq="' + sqn + '">' + (O.version === "english" ? '<span class="ck-n" aria-hidden="true">' + (sqn + 1) + "</span>" : "") + "</div>" : '<div class="ck-sq"></div>';
+    for (fi = 0; fi < W; fi++) files += "<i>" + "abcdefghijkl".charAt(fi) + "</i>";
+    for (ri = 0; ri < W; ri++) ranks += "<i>" + (W - ri) + "</i>";
+    for (rr0 = 0; rr0 < W; rr0++) for (cc0 = 0; cc0 < W; cc0++) {
+      var sqn = BI.squareOf(rr0, cc0);   // row from the top with White at the bottom, column from the left; -1 = a light square
+      sqHTML += sqn >= 0 ? '<div class="ck-sq is-dk" data-sq="' + sqn + '">' + (NUMBERED ? '<span class="ck-n" aria-hidden="true">' + (sqn + 1) + "</span>" : "") + "</div>" : '<div class="ck-sq"></div>';
     }
     H.frame('<div class="ck-t" id="ckt"><div class="ck-main"><div class="ck-turn" id="ckTurn" role="status" data-stage-text><div class="ck-idle" id="ckIdle"><span class="ck-sw" id="ckSw" aria-hidden="true"></span><span id="ckTurnT"></span></div>' +
       '<div class="ck-banner" id="ckBanner" aria-live="polite"><b id="ckBannerT"></b><span id="ckBannerS"></span></div></div>' +
-      '<div class="ck-area" id="ckArea"><div class="ck-frame' + (O.version === "english" ? " ck-num" : " ck-black") + '" id="ckFrame" data-stage-solid data-toast-avoid role="img" aria-label="The Checkers board"><div class="ck-bd" id="ckBd">' + sqHTML + '<div class="ck-pcs" id="ckPcs"></div></div><div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div></div></div>" +
+      '<div class="ck-area" id="ckArea"><div class="ck-frame' + (NUMBERED ? " ck-num" : "") + (O.version === "english" ? "" : " ck-black") + '" id="ckFrame" style="--n:' + W + ';--cw:' + (100 / W) + '%" data-w="' + W + '" data-stage-solid data-toast-avoid role="img" aria-label="The Checkers board"><div class="ck-bd" id="ckBd">' + sqHTML + '<div class="ck-pcs" id="ckPcs"></div></div><div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div></div></div>" +
       '</div>' +
       '<aside class="ck-side" aria-label="The players"><div class="ck-meta"><span class="ck-chip ck-chip--v" id="ckVer"></span><span class="ck-chip" id="ckRule"></span><span class="ck-chip" id="ckMove"></span></div>' +
       '<ul class="bg-players" id="ckPl" aria-label="Players"></ul><p class="ck-stat" id="ckStat" role="status"></p><p class="ck-under" id="ckUnder" data-stage-text></p><p class="ck-say" id="ckSay" data-stage-text></p><ol class="ck-log" id="ckLog" aria-label="What happened"></ol></aside></div>',
@@ -396,10 +405,10 @@
       frame.style.setProperty("--lm", "#" + h); frame.style.setProperty("--lm28", a(.28)); frame.style.setProperty("--lm38", a(.38)); frame.style.setProperty("--lm70", a(.7));
     }
     var trail = [];
-    function tokHTML(s) { return '<span class="ck-tok ' + (G.col[s] === 0 ? "is-l" : "is-d") + (O.version === "english" ? "" : " ck-black") + '">' + pieceSVG(1) + "</span>"; }
+    function tokHTML(s) { return '<span class="ck-tok ' + (G.col[s] === 0 || hideStart() ? "is-l" : "is-d") + (O.version === "english" ? "" : " ck-black") + '">' + pieceSVG(1) + "</span>"; }
 
     // ---- the pieces: one element per piece, placed with a transform in units of its own size (12.5% of the board) ----
-    function tf(sq) { var c = cellOf(sq, 0); return "translate(" + c.c * 100 + "%," + c.r * 100 + "%)"; }
+    function tf(sq) { var c = cellOf(sq, 0, W); return "translate(" + c.c * 100 + "%," + c.r * 100 + "%)"; }
     function mkPiece(code, sq) {
       var e = document.createElement("div"); e.className = "ck-pc " + (colOf(code) === 0 ? "is-l" : "is-d") + (code >= 3 ? " is-k" : ""); e._p = code; e.setAttribute("data-p", code); e.setAttribute("data-sq", sq);
       e.innerHTML = pieceHTML(code); e.style.transform = tf(sq); pcs.appendChild(e); return e;
@@ -419,8 +428,8 @@
       var a = $("ckArea"); if (!a || !a.isConnected) return false;
       var aw = a.clientWidth, ah = a.clientHeight; if (!aw || !ah) return false;
       var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; PAD = Math.round(rem * 1.9);
-      BS = Math.max(160, Math.floor((Math.min(aw, ah) - PAD * 2) / 8) * 8);
-      frame.style.setProperty("--bs", BS + "px"); frame.style.setProperty("--pad", PAD + "px");
+      BS = Math.max(W * 16, Math.floor((Math.min(aw, ah) - PAD * 2) / W) * W);
+      frame.style.setProperty("--bs", BS + "px"); frame.style.setProperty("--pad", PAD + "px"); frame.style.setProperty("--sq", (BS / W) + "px");
       return true;
     }
 
@@ -444,6 +453,8 @@
     function mustNow() { if (busy || shownOver || fpShow || G.over) return false; try { return legalView(G, G.cur).mj; } catch (e) { return false; } }
     /* while a move is being replayed the engine has already passed the turn: the screen still shows the player who is moving */
     function curShown() { return busy && lastMv && lastMv.s >= 0 ? lastMv.s : G.cur; }
+    /* the card draw is on screen: the colours would give the result away, so nothing shows them until it is over */
+    function hideStart() { return fpShow && !!G.fp && G.fp.rule === "draw"; }
     function turnText() {
       if (fpShow) return "Who goes first?";
       if (shownOver) return G.winner >= 0 ? nm(G.winner) + " wins!" : "A draw";
@@ -471,7 +482,7 @@
       var cur = shownOver || fpShow ? -1 : curShown(), cn = countsOf(DB);
       host.innerHTML = G.players.map(function (p, s) {
         var c = colorOf(s), away = H.isAway(c) && H.isPhone(c), col = G.col[s], taken = MEN - cn[1 - col].n, mine = cn[col];
-        return H.chipHTML({ color: hex(s), name: p.name, tokHTML: tokHTML(s), meta: CN[col] + " · took " + taken + " · " + mine.n + " left" + (mine.kings ? " · " + plural(mine.kings, "king") : "") + (away ? " · away" : ""), cpu: !H.isPhone(c), turn: cur === s, badge: String(taken) });
+        return H.chipHTML({ color: hex(s), name: p.name, tokHTML: tokHTML(s), meta: hideStart() ? "waiting for the card draw" : CN[col] + " · took " + taken + " · " + mine.n + " left" + (mine.kings ? " · " + plural(mine.kings, "king") : "") + (away ? " · away" : ""), cpu: !H.isPhone(c), turn: cur === s, badge: hideStart() ? "" : String(taken) });
       }).join("");
       H.markTurn(host, "t" + cur + ":" + G.ply);
       $("ckMove").textContent = G.ply ? "Move " + G.ply : "";
@@ -502,8 +513,8 @@
     function stepKey() { return G.ply + ":" + G.cur + ":" + epoch + ":" + askSeq; }
     function phoneSt(c, kind) {
       var i = ixOf(c), p = G.players[i], mine = !G.over && G.cur === i && !busy && !fpShow, lv = mine ? legalView(G, i) : null, cn = countsOf(PB);
-      return { v: 1, me: i, step: stepKey(), ask: kind || null, over: shownOver, winner: shownOver ? G.winner : -1, why: shownOver ? G.why : "", ver: version.name, vid: O.version, W: W8, b: PB.slice(),
-        cs: G.col.slice(), cn: CN.slice(), cur: fpShow || G.over ? -1 : G.cur, mustN: O.capture === "must", maj: !!O.maj,
+      return { v: 1, me: i, step: stepKey(), ask: kind || null, over: shownOver, winner: shownOver ? G.winner : -1, why: shownOver ? G.why : "", ver: version.name, vid: O.version, W: W, nums: NUMBERED ? 1 : 0, wt: FAM === 3 && shownOver ? whyLong(G.why, FAM) : "", b: PB.slice(),
+        cs: hideStart() ? [0, 1] : G.col.slice(), cn: CN.slice(), cur: fpShow || G.over ? -1 : G.cur, mustN: O.capture === "must", maj: !!O.maj,
         pl: G.players.map(function (q, s) { var c2 = colorOf(s); return { n: q.name, hex: hex(s), cpu: !H.isPhone(c2), away: H.isAway(c2) && H.isPhone(c2) }; }),
         lg: lv ? lv.lg : [], mj: lv ? lv.mj : false, cj: lv ? lv.cj : false, mx: lv ? lv.max : 0, lesser: lv ? lv.lesser : [], tk: [MEN - cn[1 - G.col[0]].n, MEN - cn[1 - G.col[1]].n], left: [cn[G.col[0]].n, cn[G.col[1]].n],
         busy: busy, last: lastMv, ev: evLine, say: say ? { s: say.s, t: say.text } : null, mine: p.name, first: fpShow ? null : G.first, ply: G.ply, rej: lastRej, rule: ruleLine(O) };
@@ -516,7 +527,7 @@
       if (calm() || !el.animate) return Promise.resolve();
       try { return el.animate(keyframes, Object.assign({ duration: ms, easing: "ease-in-out", fill: "backwards" }, opts || {})).finished.then(function () { }, function () { }); } catch (e) { return Promise.resolve(); }
     }
-    function dist(a, b) { var p = cellOf(a, 0), q = cellOf(b, 0); return Math.max(Math.abs(p.c - q.c), Math.abs(p.r - q.r)); }
+    function dist(a, b) { var p = cellOf(a, 0, W), q = cellOf(b, 0, W); return Math.max(Math.abs(p.c - q.c), Math.abs(p.r - q.r)); }
     async function slide(from, to, ms) {
       var el = els[from]; if (!el) return;
       var a = tf(from), b = tf(to);
@@ -573,13 +584,13 @@
         }
         case "win": {
           stats.wins++; reveal(); H.sfx("win");
-          bannerNB(who + " wins!", (WHYSHORT[st.why] || ""), sp(2400), "win");
+          bannerNB(who + " wins!", (whyShort(st.why, FAM) || ""), sp(2400), "win");
           await wait(1700);
           return;
         }
         case "draw": {
           stats.draws++; reveal(); H.sfx("bell");
-          await banner("A draw", WHYSHORT[st.why] || "", sp(2400), "calm"); return;
+          await banner("A draw", whyShort(st.why, FAM) || "", sp(2400), "calm"); return;
         }
         default: return;
       }
@@ -672,7 +683,7 @@
     function setHover(s, path) {
       mark("is-hv", []); mark("is-pt", []); mark("is-cap", []);
       if (s == null || !path || !path.length || busy || G.over) { hover = null; underText(defaultUnder(), mustNow()); return; }
-      var L = E.legal(G, s), hit = null, k;
+      var L = E.cfgOf(G).merge ? E.legalRoutes(G, s) : E.legal(G, s), hit = null, k;   // a phone may line up any route of a merged move
       for (k = 0; k < L.length; k++) if (startsWith(L[k].path, path)) { hit = L[k]; break; }
       if (!hit) { hover = null; underText(defaultUnder(), mustNow()); return; }
       hover = { s: s, path: path.slice() };
@@ -689,7 +700,7 @@
       if (d.hv !== undefined) {
         if (d.k != null) { if (d.k <= (hvK[s] || 0)) return; hvK[s] = d.k; }
         var path = Array.isArray(d.hv) ? d.hv.map(function (x) { return Math.floor(+x); }) : null;
-        if (!path || !path.length || !H.isHuman(c) || path.some(function (x) { return !(x >= 0 && x < GEO.N); })) { setHover(null, null); return; }
+        if (!path || !path.length || !H.isHuman(c) || path.some(function (x) { return !(x >= 0 && x < G.N); })) { setHover(null, null); return; }
         stats.hovers++; setHover(s, path);
       }
     });
@@ -710,7 +721,7 @@
       var cn = countsOf(G.b);
       return G.players.map(function (p, s) {
         var win = G.over && G.winner === s, col = G.col[s], left = cn[col].n, taken = MEN - cn[1 - col].n;
-        var lead = !G.over ? "" : G.winner < 0 ? "Draw (" + (WHYSHORT[G.why] || "no result") + ") · " : win ? "Won (" + (G.why === "captured" ? "took every piece" : G.why === "blocked" ? "the other player has no move" : (WHYSHORT[G.why] || "")) + ") · " : "Lost · ";
+        var lead = !G.over ? "" : G.winner < 0 ? "Draw (" + (whyShort(G.why, FAM) || "no result") + ") · " : win ? "Won (" + (G.why === "captured" ? "took every piece" : G.why === "blocked" ? "the other player has no move" : (whyShort(G.why, FAM) || "")) + ") · " : "Lost · ";
         return { name: p.name, color: hex(s), v: lead + left + " left · took " + taken, s: [win ? 1 : 0, left], win: win, at: s === G.first ? 0 : 1, k: s };
       });
     });
@@ -763,9 +774,14 @@
           result: function (w) { return { title: nm(w) + " goes first", sub: fp.why }; } }, colorOf(fp.winner));
         if (!H.live()) return;
         fpShow = false; sync(); pushNow();
+      } else if (fp.mode === "card" && B && B.firstPlayer) {
+        var cs = E.cardShow(fp, [nm(0), nm(1)]); cs.players = H.fpPlayers();   // the same show as the solo page (E.cardShow builds it): face-down cards, flip, the high card starts, a tie draws again
+        await H.first(cs, colorOf(fp.winner));
+        if (!H.live()) return;
+        fpShow = false; sync(); pushNow();
       } else {
         fpShow = false; sync(); pushNow();
-        var firstBan = banner(nm(fp.winner) + " goes first", fp.why, sp(2400), "");
+        var firstBan = banner(nm(fp.winner) + " goes first", fp.mode === "card" ? E.drawNote(fp, [nm(0), nm(1)]) + " " + CN[fp.colour] + " moves first." : fp.why, sp(2400), "");
         await firstBan;
         if (!H.live()) return;
       }
@@ -783,7 +799,7 @@
     sync(); pushNow(); H.hint("Game over");
     var w = G.winner >= 0 ? nm(G.winner) : "Nobody";
     $("ckStat").textContent = G.winner >= 0 ? w + " wins!" : "A draw: nobody wins"; H.status(esc(G.winner >= 0 ? w + " wins!" : "A draw"));
-    underText(esc(WHYTXT[G.why] || "") + (G.winner >= 0 ? " " + esc(w) + " (" + esc(CN[G.col[G.winner]]) + ") wins." : ""));
+    underText(esc(whyLong(G.why, FAM) || "") + (G.winner >= 0 ? " " + esc(w) + " (" + esc(CN[G.col[G.winner]]) + ") wins." : ""));
     await wait(700);
     if (!H.live()) return;
     H.over(w);
