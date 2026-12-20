@@ -501,18 +501,42 @@
   /* the announcers (mxwar/booth.js): the TV speaks and shows captions, the phones are silent; the choice is kept on this device (as in the phone game's Menu) */
   /* fix46b: the lobby says in plain words whether the TV can SPEAK ("Voice: ON, male English voice Aaron." / "Voice: OFF because this TV has no English speech voice installed. Captions only."),
      from BGVoice.status() (ui/voice.js) for the stored mode, and has a Test voice button. The line is refreshed when the voice engine says it is ready (it starts asynchronously on a Fire TV). */
-  function annStatus() { try { return window.BGVoice && BGVoice.status ? BGVoice.status({ mode: MX.Booth.stored().mode }) : null; } catch (e) { return null; } }
-  function annWhyHTML() { var st = annStatus(); return "<b>Announcers:</b> " + esc(st ? st.text : "Voice: starting.") + " Two commentators (both men) call every race on the TV, out loud and in captions; the phones stay silent."; }
+  /* (v48) the lobby also asks BGVoice to use the voice picked here (kept on this TV), so the status line and the Test voice are in the picked voice before any race exists */
+  function annApplyPick() { try { var s = MX.Booth.stored(); if (window.BGVoice && BGVoice.setVoice) { BGVoice.setVoice("a", s.a || ""); BGVoice.setVoice("b", s.b || ""); } } catch (e) { } }
+  function annStatus() { try { annApplyPick(); return window.BGVoice && BGVoice.status ? BGVoice.status({ mode: MX.Booth.stored().mode }) : null; } catch (e) { return null; } }
+  function annWhyHTML() { var st = annStatus(); return "<b>Announcers:</b> " + esc(st ? st.text : "Voice: starting.") + " Two commentators, Wes Calloway and Hutch Bramlett, call every race on the TV, out loud and in captions; the phones stay silent."; }
   var annWatched = false;
   function annWatch() {
     if (annWatched || !window.BGVoice || !BGVoice.onReady) return; annWatched = true;
-    BGVoice.onReady(function () { var w = document.getElementById("mxpAnnWhy"); if (w && w.isConnected) w.innerHTML = annWhyHTML(); });
+    BGVoice.onReady(function () { var w = document.getElementById("mxpAnnWhy"); if (w && w.isConnected) w.innerHTML = annWhyHTML(); var d = document.getElementById("mxpAnnVoiceD"); if (d && d.isConnected) d.textContent = annVoiceDesc(); });
+  }
+  /* (v48) "Announcer voice": Auto (the best quality voice this TV has) then every English voice it has, best first; OK / click goes to the next one and plays a short
+     sample in it (the choice is kept on this TV). The Fire TV app picks its own voice (the page cannot choose it): the row says so. */
+  function annVoiceList() { try { var v = window.BGVoice ? BGVoice.voices() : null; return v && v.engine === "speech" && v.list ? v.list : []; } catch (e) { return []; } }
+  function annVoiceDesc() {
+    var V = window.BGVoice, v = null, pick = MX.Booth.stored().a, lab = MX.Booth.voiceLabel;
+    try { v = V.voices(); annApplyPick(); v = V.voices(); } catch (e) { return "Looking for this TV's voices."; }
+    if (v.engine === "native") return "The Fire TV app chooses its own voice (" + (v.a ? v.a.label || v.a.name : "the TV's speech engine") + "). A newer app will let you choose one here.";
+    if (v.engine !== "speech") { var r = V.ready(); return r && r.ready ? "This TV has no speech voice, so there is nothing to choose." : "Looking for this TV's voices."; }
+    var list = v.list, names = list.map(function (x) { return x.name; }), i = pick ? names.indexOf(pick) : -1;
+    if (!list.length) return "Looking for this TV's voices.";
+    if (i < 0) return "Auto: " + (v.a ? lab(v.a) : "the best voice") + (list.length > 1 ? ". Press OK to try the next of " + list.length + " voices." : ". This TV has only this one English voice.");
+    return "Chosen: " + lab(list[i]) + ". Voice " + (i + 1) + " of " + list.length + ". Press OK for the next one; after the last, back to Auto.";
+  }
+  function annVoiceNext() {
+    var V = window.BGVoice, list = annVoiceList(); if (!V || !list.length) return;
+    var names = list.map(function (x) { return x.name; }), cur = MX.Booth.stored().a, i = cur ? names.indexOf(cur) : -1;
+    var next = i + 1 >= names.length ? "" : names[i + 1];   /* Auto, voice 1, voice 2 ... the last, Auto */
+    try { MX.Booth.store({ a: next }); V.setVoice("a", next); } catch (e) { }
+    var d = document.getElementById("mxpAnnVoiceD"); if (d) d.textContent = annVoiceDesc();
+    var w = document.getElementById("mxpAnnWhy"); if (w) w.innerHTML = annWhyHTML();
+    if (MX.Booth.stored().mode === "voice") { try { V.mode("voice"); V.stop(); V.speak("Wes Calloway here, and this is how I sound. Ready when you are.", { who: "a", interrupt: true, ttl: 15000, tier: "T1" }); } catch (e) { } }
   }
   function annTest() {
     var V = window.BGVoice, d = document.getElementById("mxpAnnTestD"), m = MX.Booth.stored().mode; if (!V || !V.test || !d) return;
     if (m !== "voice") { d.textContent = m === "off" ? "The announcers are Off: choose Announcers on, then press Test voice." : "Captions only is selected, so nothing is spoken: choose Announcers on, then press Test voice."; return; }
-    try { V.mode("voice"); } catch (e) { }
-    var r = V.test(); d.textContent = "Playing: Wes Calloway here. This is a test of the announcers. Can you hear me?";
+    try { V.mode("voice"); V.stop(); } catch (e) { }
+    var r = V.test(); d.textContent = "Playing: Wes Calloway here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?";
     setTimeout(function () {
       var st = V.status({ mode: m }), x = document.getElementById("mxpAnnTestD"), w = document.getElementById("mxpAnnWhy"); if (w && w.isConnected) w.innerHTML = annWhyHTML();
       if (x && x.isConnected) x.textContent = (st.lastText ? st.lastText + " " : "") + (st.ok ? "If you heard nothing, turn the TV up or check its speech settings." : st.text);
@@ -524,6 +548,7 @@
     var m = MX.Booth.stored().mode;
     return '<div class="bg-seg mxp-seg mxp-aseg" role="group" aria-label="Announcers">' + [["voice", "Announcers on"], ["captions", "Captions only"], ["off", "Off"]].map(function (s) { var on = s[0] === m; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxa="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc" id="mxpAnnWhy" role="status">' + annWhyHTML() + "</p>" +
+      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnVoice"><span class="bg-row__main"><span class="bg-row__title">Announcer voice</span><span class="bg-row__desc" id="mxpAnnVoiceD">' + esc(annVoiceDesc()) + "</span></span></button>" +
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>';
   }
   /* fix2: the Party TV's Graphics (kept on this TV only, never the phone game's choice): Auto = FIRE TV, stepping down to FIRE TV LITE by itself on a slow TV (it
@@ -590,7 +615,8 @@
     if (vsec) vsec.insertAdjacentHTML("afterend", ssec); else el.insertAdjacentHTML("beforeend", ssec);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
-    var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();   /* fix46b: Test voice, and the status line follows the voice engine */
+    var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();
+    var avb = el.querySelector("#mxpAnnVoice"); if (avb) avb.onclick = annVoiceNext;   /* (v48) Announcer voice */   /* fix46b: Test voice, and the status line follows the voice engine */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (sv) {
       var sh = sv.G.humans.length, ok = sh === n, names = sv.G.humans.map(function (h) { return sv.G.riders[h].name; });

@@ -79,7 +79,10 @@ function stateOf(A){ var r=A.race; if(!r) return {last3At:-1e9,n3:0,earned:0,las
 function decide(o){
   var D=MX.IntensityData; if(!D||!D.events) return null;
   var evd=D.events[o.ev]; if(!evd) return null;
-  var ix=String(o.tpl||"").split("#")[1], ln=evd.lines[+ix]; if(!ln) return null;
+  var ix=String(o.tpl||"").split("#")[1], ln=evd.lines[+ix];
+  /* (v48) a template added to the bank after the table was built (the end of its event's list) takes its event's own level, an analyst's at most BIG, so it is under the same budget as the rest */
+  if(!ln&&ix!=null&&+ix>=evd.lines.length) ln={d:0,max:o.role==="A"?2:3,kind:"n"};
+  if(!ln) return null;
   var A=o.A, st=stateOf(A), now=A.now, why=[], fl=null, E, forced=false, B=D.global.budget, C=D.global.continuity.afterHuge;
   var B0=B;
   if(B0.compressed&&o.lapMs>0&&o.lapMs<B0.compressed.lapMsBelow) B=over(B0,B0.compressed);   /* laps shown short (6 to 14 s): a tighter budget */
