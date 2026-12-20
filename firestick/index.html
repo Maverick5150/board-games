@@ -962,7 +962,7 @@ window.addEventListener("popstate",function(){
 window.addEventListener("beforeunload",function(e){ if(screenState==="game"&&!gameOver){ e.preventDefault(); e.returnValue=""; return ""; } });
 function attr(s){ return esc(s).replace(/"/g,"&quot;"); }
 function screenLobby(){
-  monoRules=JSON.parse(MONO_DEFAULT); rvCfg={version:"standard",over:{}}; rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}};      // every game opens on the standard rules
+  monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}};      // every game opens on the standard rules
   pgCfg=pgDefaults(); pgLobbyMark();   // a plugin game opens on its official rules too
   inLobby=true; screenState="lobby"; setBack("Back", true); Skins.apply(chosenGame); Sound.music(chosenGame);
   startRoom();                                                          // new random code + new QR for this game
@@ -999,7 +999,7 @@ function screenLobby(){
   Saves.bar({game:"party-"+chosenGame,el:$("svbar"),
     getSettings:function(){ var o={cpu:cpuCount,pace:PACE,speed:modeOfPace(PACE),skill:CPU_SKILL,mono:chosenGame==="monopoly"?monoRules:null,rv:chosenGame==="rummy500"?rvCfg:null,rk:chosenGame==="risk"?rkCfg:null,un:chosenGame==="uno"?unCfg:null,sc:chosenGame==="scatter"?scCfg:null}; if(plugE()) o.pg=pgCfg; return o; },   // a plugin game's lobby settings ride in "pg" (built-in games: unchanged)
     applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=s.mono; if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{}}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
-    standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg={version:"standard",over:{}}; rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
+    standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
   dressSaveBar();
   broadcastLobby();
   $("startBtn").onclick=startGame;
@@ -1087,17 +1087,18 @@ function ruleRows(HOUSE,o,show,help){
     return '<div class="ps-rule">'+tg+'<button type="button" class="bg-row aibtn" data-k="'+k+'"><span class="bg-row__main"><span class="bg-row__title">'+esc(hr[1])+'</span>'+(help&&help[hr[0]]?'<span class="bg-row__desc">'+esc(help[hr[0]])+'</span>':'')+'</span><span class="bg-sr">: </span><span class="ps-val">'+esc(m?m[1]:v)+'</span><span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button></div>';
   }).join("");
 }
-function renderRuleBox(id,cfg,VER,HOUSE,optsFn,showFn,self,help){
+function changedLine(cfg,cur){ var base=Rummy.versionOpts(cfg.version,{}), n=Object.keys(cfg.over||{}).filter(function(k){ return String(cfg.over[k])!==String(base[k]); }).length; return n?n+(n===1?" rule":" rules")+" changed from "+cur.name:"As in "+cur.name+"."; }   // 500 Rummy: as the single-device rules row says it (rummy500/index.html changedRules)
+function renderRuleBox(id,cfg,VER,HOUSE,optsFn,showFn,self,help,startOver){
   var el=$(id); if(!el) return;
   var o=optsFn(), cur=VER.filter(function(v){return v.id===cfg.version;})[0]||VER[0];
   var fa=document.activeElement, fk=fa&&el.contains(fa)?(fa.getAttribute("data-k")!=null?'[data-k="'+fa.getAttribute("data-k")+'"]':fa.getAttribute("data-v")!=null?'[data-v="'+fa.getAttribute("data-v")+'"]':null):null;
   el.innerHTML='<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Version</h2></div><div class="bg-versions" role="radiogroup" aria-label="Version">'+
     VER.map(function(v){ var on=v.id===cfg.version; return '<button type="button" class="bg-version aibtn'+(on?" on":"")+'" role="radio" aria-checked="'+on+'" data-v="'+attr(v.id)+'" data-value="'+attr(v.id)+'"><span class="bg-version__title">'+esc(v.name)+'</span><span class="bg-version__meta">'+esc(v.tag)+'</span></button>'; }).join("")+
-    '</div><p class="ps-vdesc"><b>'+esc(cur.name)+'.</b> '+esc(cur.desc)+'</p></section>'+
+    '</div><p class="ps-vdesc"><b>'+esc(cur.name)+'.</b> '+esc(cur.desc)+'</p>'+(startOver?'<p class="ps-vdesc" id="rvchg" data-stage-text>'+esc(changedLine(cfg,cur))+'</p>':'')+'</section>'+
     '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Rules</h2></div><div class="ps-rules">'+ruleRows(HOUSE,o,showFn,help)+'</div>'+
     '<p class="ps-legend" data-stage-text><span class="bg-tag bg-tag--official">official</span> in a published rulebook · <span class="bg-tag bg-tag--house">house</span> a popular home rule or convenience. Press OK on a rule to change it.</p></section>';
   paintIcons(el);
-  Array.prototype.forEach.call(el.querySelectorAll("button[data-v]"),function(b){ b.onclick=function(){ cfg.version=b.dataset.v; cfg.over={}; self(); renderLobby(); }; });
+  Array.prototype.forEach.call(el.querySelectorAll("button[data-v]"),function(b){ b.onclick=function(){ cfg.version=b.dataset.v; cfg.over=startOver?startOver(cfg.version):{}; self(); renderLobby(); }; });
   Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"),function(b){ b.onclick=function(){
     var hr=HOUSE[+b.dataset.k], cv=optsFn()[hr[0]];
     if(hr[2]==="bool") cfg.over[hr[0]]=!cv;
@@ -1117,10 +1118,12 @@ function renderUnRules(){ var E=Uno.Engine; renderRuleBox("unbox",unCfg,E.VERSIO
 var rkCfg={version:"1959",over:{}};
 function rkOpts(){ var o=Risk.Engine.versionOpts(rkCfg.version,rkCfg.over); o.defChoose=false; return o; }   // Party attacks carry no defDice: the defender always rolls the most dice
 function renderRkRules(){ var E=Risk.Engine; renderRuleBox("rkbox",rkCfg,E.VERSIONS,E.HOUSE,rkOpts,function(hr){ return hr[4]!=="hotseat"; },renderRkRules); }   // rows tagged "hotseat" (Defender chooses dice) ask on the shared device: not offered in Party
-var rvCfg={version:"standard",over:{}};
+function rvStart(){ return Rummy.UI.startCfg(); }   // 500 Rummy opens on the CEO's starting rules (cards.js START_OVER: Standard 500 Rum with his 7 changes)
+var rvCfg=rvStart();
 function rvOpts(){ return Rummy.versionOpts(rvCfg.version,rvCfg.over); }
 var rvSeatCount=0;
-function renderRvRules(){ var R=Rummy; if(R.setSeats) R.setSeats(rvSeatCount||4,rvOpts()); renderRuleBox("rvbox",rvCfg,R.VERSIONS,R.HOUSE,rvOpts,function(hr,o){ return !(R.houseApplies&&!R.houseApplies(hr[0],o)); },renderRvRules,R.HOUSE_HELP); }   // e.g. Target score in a two-deal game
+function rvHouse(){ var n=rvSeatCount||4, o=rvOpts(); return Rummy.HOUSE.map(function(h){ return h[0]==="handSize"?[h[0],h[1],h[2],Rummy.UI.handChoices(n,o)]:h; }); }   // the starting-cards row lists "7 cards" for every player count
+function renderRvRules(){ var R=Rummy; if(R.setSeats) R.setSeats(rvSeatCount||4,rvOpts()); renderRuleBox("rvbox",rvCfg,R.VERSIONS,rvHouse(),rvOpts,function(hr,o){ return !(R.houseApplies&&!R.houseApplies(hr[0],o)); },renderRvRules,R.HOUSE_HELP,Rummy.UI.startOver); }   // e.g. Target score in a two-deal game
 
 /* ============================================================
    PARTY GAME PLUGINS: a Party game in its own files (games/registry.js lists them; games/<id>.js is the TV side, games/<id>-phone.js the

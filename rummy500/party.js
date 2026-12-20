@@ -71,26 +71,9 @@ var TVCSS=[
 ".rvsheet .bg-ico{width:1em;height:1em;vertical-align:-.12em;color:#ffd84a}"
 ].join("\n");
 /* ---- seat-based table: every player's melds (and the cards laid off onto them) sit on THAT player's side of the table ----
-   sides clockwise from the bottom: [bottom, left, top, right] seat counts per player count (2 face each other, 4 = one per side, 5-8 share sides) */
-var SIDE_COUNTS={2:[1,0,1,0],3:[1,1,0,1],4:[1,1,1,1],5:[1,1,2,1],6:[2,1,2,1],7:[2,1,3,1],8:[2,2,2,2]};
-var SIDE_NAMES=["b","l","t","r"];
-function seatSides(n){
-  var cnt=SIDE_COUNTS[n]||SIDE_COUNTS[4], out=[], pos=[];
-  for(var sd=0;sd<4;sd++) for(var k=0;k<cnt[sd];k++){ out.push(SIDE_NAMES[sd]); pos.push(k); }
-  return {side:out.slice(0,n),pos:pos.slice(0,n),cnt:cnt};
-}
-/* the biggest card width (in vh) at which a player's melds fit their zone (w x h in vh); greedy row packing, the same as the wrapping flex row */
-function fitCw(melds,w,h){
-  for(var cw=7.6;cw>=3.2;cw-=.2){
-    var rows=1,x=0,rowH=cw*1.42+2.6, avail=h-3.4;
-    for(var i=0;i<melds.length;i++){
-      var mw=cw*(1+.6*(melds[i].cards.length-1))+2.4+(melds[i].lo?Math.max(0,5-cw*.6*melds[i].cards.length):0);
-      if(x>0&&x+mw>w){ rows++; x=0; } x+=mw;
-    }
-    if(rows*(rowH+(melds.some(function(m){ return m.lo; })?2.8:0))<=avail) return Math.round(cw*10)/10;
-  }
-  return 3.2;
-}
+   sides clockwise from the bottom: [bottom, left, top, right] seat counts per player count (2 face each other, 4 = one per side, 5-8 share sides).
+   The seat rules and the fit maths live in cards.js (UI.seatSides / UI.fitCw), shared with the solo page and the phone table */
+var SIDE_NAMES=["b","l","t","r"], seatSides=UI.seatSides, fitCw=UI.fitCw;
 function hasLo(m){ return m.cards.some(function(e){ return e.lay!=null&&e.lay!==m.owner; }); }
 function tvHTML(G,ctx){
   ctx=ctx||{};
@@ -114,7 +97,7 @@ function tvHTML(G,ctx){
   var disc=nd?G.discard.map(function(c,i){ return UI.cardHTML(c,{cls:(ctx.pf!=null&&i>=ctx.pf?"pf ":"")+(ctx.flashCard===c.id?"flash":""),style:"margin-left:"+(i?ml:0)+"vh"}); }).join(""):'<span class="none">Discard pile is empty</span>';
   var cols=(cnt[1]||cnt[3]?"44vh":"0")+" minmax(0,1fr) "+(cnt[1]||cnt[3]?"44vh":"0");
   var rows=(cnt[2]?SIDE_H+"vh":"0")+" minmax(0,1fr) "+(cnt[0]?SIDE_H+"vh":"0");
-  return '<div class="rvscore">'+chips+'<div class="rvchip" style="background:#00000040">Round '+G.round+(G.o.deals>0?' · <b>'+G.o.deals+'</b> deals':' · first to <b>'+G.o.target+'</b>')+(G.o.handSize>0?' · <b>'+GM.dealSize(G)+'</b> cards each':'')+'</div></div>'+
+  return '<div class="rvscore">'+chips+'<div class="rvchip" style="background:#00000040">Round '+G.round+(G.o.deals>0?' · <b>'+G.o.deals+'</b> deals':' · first to <b>'+G.o.target+'</b>')+(G.o.handSize>0?' · <b>'+R.handSizeFor(G.o,G.n)+'</b> cards each':'')+'</div></div>'+
     '<div id="rtable" class="rvgrid n'+n+'" style="grid-template-columns:'+cols+';grid-template-rows:'+rows+'">'+
     '<div class="rvside t" style="grid-area:'+(tall?'1/2/2/3':'1/1/2/4')+'">'+zones.t.join("")+'</div>'+
     '<div class="rvside l" style="grid-area:'+(tall?'1/1/4/2':'2/1/3/2')+'">'+zones.l.join("")+'</div>'+
@@ -138,18 +121,24 @@ var PCSS=[
 ".rvp .head{width:100%;padding:.625rem .875rem;border-radius:var(--r-lg,14px);background:var(--panel-fill,rgba(0,0,0,.35));box-shadow:var(--panel-edge,inset 0 0 0 1px rgba(255,255,255,.2)),inset 0 0 0 2px var(--c,transparent);color:var(--text-1,#f3f7ee);font:var(--fw-ui-strong,800) var(--fs-md,16px)/1.25 var(--font-ui,system-ui)}",
 ".rvp .head small{display:block;margin-top:.15rem;font:var(--fw-ui,600) var(--fs-sm,13px)/1.35 var(--font-ui,system-ui);color:var(--text-2,#c9e6d5)}",
 ".rvp .head .bg-ico{width:1.2em;height:1.2em;vertical-align:-.2em;margin-right:.3rem;color:var(--gold-200,#ffd84a)}",
-".rvp .tbl{width:100%;border-radius:var(--r-lg,16px);padding:.375rem}",
-".rvp .rm{max-height:30vh;overflow-y:auto;display:flex;flex-wrap:wrap;justify-content:center;min-height:50px}.rvp .rm .meld{--cw:34px;padding:4px 7px 4px 6px;margin:2px}.rvp .rm .meld .pc{margin-left:-14px}.rvp .rm .meld .pc:first-child{margin-left:0}",
-".rvp .rm .empty{color:var(--text-2,#bfe3cc);font-size:var(--fs-micro,12px);padding:12px}",
-".rvp .pl{display:flex;gap:8px;align-items:center;border-top:1px dashed var(--line-2,rgba(255,255,255,.2));padding:6px 4px 2px}",
-".rvp .stk{--cw:50px;font:var(--fw-ui-strong,700) var(--fs-micro,12px)/1.3 var(--font-ui,system-ui);color:var(--text-1,#d6efdf);flex:none}.rvp .stk .pc{display:block;margin:0 auto 2px}",
-".rvp .dp{--cw:44px;display:flex;align-items:flex-end;overflow-x:auto;padding:14px 6px 4px 2px;flex:1}.rvp .dp .pc{margin-left:-24px}.rvp .dp .pc:first-child{margin-left:0}",
+/* the seat table (cards.js tableHTML): one zone per player, you at the bottom, the others clockwise in seat order; the grid comes from the --ga/--gc/--gr variables
+   (phone upright here, the sideways phone in play.html), the piles strip is its own grid area */
+".rvp .tbl{--tbl-h:clamp(20rem,calc(100vh - 31rem),27rem);display:grid;gap:0;width:100%;height:var(--tbl-h);flex:none;border-radius:var(--r-lg,16px);padding:3px;grid-template-areas:var(--ga-p);grid-template-columns:var(--gc-p);grid-template-rows:var(--gr-p)}",
+".rvp .tbl[data-n=\"2\"]{--tbl-h:clamp(15rem,calc(100vh - 37rem),21rem)}",
+".rvp .tbl[data-n=\"5\"],.rvp .tbl[data-n=\"6\"],.rvp .tbl[data-n=\"7\"],.rvp .tbl[data-n=\"8\"]{--tbl-h:clamp(22rem,calc(100vh - 28rem),29rem)}",
+"@supports (height:100dvh){.rvp .tbl{--tbl-h:clamp(20rem,calc(100dvh - 31rem),27rem)}.rvp .tbl[data-n=\"2\"]{--tbl-h:clamp(15rem,calc(100dvh - 37rem),21rem)}.rvp .tbl[data-n=\"5\"],.rvp .tbl[data-n=\"6\"],.rvp .tbl[data-n=\"7\"],.rvp .tbl[data-n=\"8\"]{--tbl-h:clamp(22rem,calc(100dvh - 28rem),29rem)}}",
+".rvp .tz .meld{cursor:default}.rvp .tz .meld.fit{cursor:pointer}",
+".rvp .pl{grid-area:p;display:flex;gap:8px;align-items:center;min-width:0;border-top:1px dashed var(--line-2,rgba(255,255,255,.2));margin-top:2px;padding:2px 4px 4px}",
+".rvp .stk{--cw:42px;font:var(--fw-ui-strong,700) var(--fs-micro,12px)/1.3 var(--font-ui,system-ui);color:var(--text-1,#d6efdf);flex:none}.rvp .stk .pc{display:block;margin:0 auto 4px}",
+".rvp .dp{--cw:42px;display:flex;align-items:flex-end;overflow-x:auto;padding:12px 6px 4px 2px;flex:0 1 auto;min-width:0}.rvp .dp .pc{margin-left:-23px}.rvp .dp .pc:first-child{margin-left:0}",
+".rvp .dscbtn[hidden]{display:none}",
 ".rvp .dp .none{font-size:var(--fs-micro,12px);color:var(--text-2,#c9e6d5)}",
 ".rvp .acts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;min-height:var(--tap,44px);padding:var(--focus-room,.25rem)}",
-".rvp .acts .bg-btn,.rvp .rvsb{min-height:var(--tap,44px)}.rvp .acts .bg-btn{padding-inline:.9rem}",
+".rvp .acts .bg-btn,.rvp .rvsb{min-height:var(--tap,44px)}.rvp .acts .bg-btn{padding-inline:.7rem}",
 ".rvp .acts .bg-btn .bg-ico{width:1.1em;height:1.1em}",
+"@media (orientation:portrait) and (max-width:36em){.rvp .acts .bg-btn .bg-ico{display:none}.rvp .acts{gap:.375rem}}",   /* four short labels fit one row at 390 px without their icons */
 ".rvp .acts .wait{font:var(--fw-ui,600) var(--fs-sm,13px)/1.3 var(--font-ui,system-ui);color:var(--text-2,#cfe9da)}",
-".rvp .hd{--cw:56px;display:flex;flex-wrap:wrap;justify-content:center;padding:18px 20px 6px 4px;gap:8px 0}.rvp .hd .pc{margin-right:-15px}",
+".rvp .hd{--cw:52px;display:flex;flex-wrap:wrap;justify-content:center;padding:16px 20px 6px 4px;gap:8px 0}.rvp .hd .pc{margin-right:-15px}",
 ".rvp .lg{font:var(--fw-body,500) var(--fs-micro,12px)/1.45 var(--font-ui,system-ui);color:var(--text-2,#b5d8c3);min-height:2.5rem}",
 ".rvp .sc{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;font:var(--fw-ui,600) var(--fs-micro,12px)/1.2 var(--font-ui,system-ui)}.rvp .sc span.pl2{display:inline-flex;align-items:center;gap:.4rem;min-height:1.75rem;background:var(--ink-2,rgba(0,0,0,.35));border-radius:var(--r-pill,99px);padding:.2rem .7rem;box-shadow:inset 0 0 0 2px var(--cc,transparent);color:var(--text-1,#fff)}.rvp .sc span.pl2.me{box-shadow:inset 0 0 0 2px var(--gold-200,#ffd84a)}.rvp .sc span.pl2 b{color:var(--gold-100,#ffd84a)}",
 ".rvp .sheet .bg-score td,.rvp .sheet .bg-score th{font-size:var(--fs-sm,13px)}",
@@ -173,7 +162,7 @@ function phoneRender(root,st,ctx){
   UI.injectCSS(); if(!document.getElementById("rvPCss")){ var s=document.createElement("style"); s.id="rvPCss"; s.textContent=PCSS; document.head.appendChild(s); }
   ui.busy=false; g.Rummy.Party.last=st;
   var G=unpack(st), me=st.me, mine=G.players[me], hand=mine.hand;
-  if(st.round!==ui.round){ ui.round=st.round; ui.prev=null; ui.drawn={}; }
+  if(st.round!==ui.round){ ui.round=st.round; ui.prev=null; ui.drawn={}; if(ui.sort==="custom"){ ui.sort="suit"; ui.order=[]; } }   // a hand you arranged stays that way for the round; a new deal starts sorted
   if(ui.prev){ var nowIds={}; hand.forEach(function(c){ nowIds[c.id]=1; if(!ui.prev[c.id]) ui.drawn[c.id]=Date.now(); }); ui.prev=nowIds; } else { ui.prev={}; hand.forEach(function(c){ ui.prev[c.id]=1; }); }
   var ids={}; hand.forEach(function(c){ ids[c.id]=1; }); Object.keys(ui.sel).forEach(function(k){ if(!ids[k]) delete ui.sel[k]; });
   var act=!!ctx.active&&!st.ro, draw=act&&st.phase==="draw", play=act&&st.phase==="play";
@@ -192,12 +181,14 @@ function phoneRender(root,st,ctx){
   var rk=rankIdx(st.scores,G.units.length);   // the chips list the standing: leader first, ties in seat order
   h+='<div class="sc"><button type="button" id="rvScoreBtn" class="rvsb bg-btn bg-btn--secondary bg-btn--sm">'+ic("trophy")+'<span>Scores</span></button></div>'+
     '<div class="sc">'+rk.map(function(ui2){ var u=G.units[ui2], isMe=u.indexOf(me)>=0; return '<span class="pl2'+(isMe?" me":"")+'" style="--cc:'+UI.colorOf(G,u[0])+'">'+u.map(function(i){ return esc(st.names[i]); }).join(" &amp; ")+' · <b>'+st.scores[ui2]+'</b></span>'; }).join("")+'</div>';
-  // table
-  h+='<div class="tbl bg-surface--felt bg-frame" data-stage-solid><div class="rm" id="rvm">'+(G.melds.length?G.melds.map(function(m){
-      var fit=play&&one&&GM.mayLayOn(G,m,me)&&R.layOff(m,one,G.o)&&!(st.mustNew&&st.mustUse===one.id);
-      return UI.meldHTML(m,G,{cls:fit?"fit":""}); }).join(""):'<div class="empty">No melds yet</div>')+'</div>';
-  h+='<div class="pl"><div class="stk" id="rvs">'+UI.backHTML({label:st.stock?"":"EMPTY"})+st.stock+' left</div><div class="dp" id="rvd">'+
-    (G.discard.length?G.discard.map(function(c,i){ return UI.cardHTML(c,{cls:(ui.pf!=null&&i>=ui.pf?"pf":""),attrs:'data-i="'+i+'"'}); }).join(""):'<span class="none">Discard pile is empty</span>')+'</div></div></div>';
+  // table: the seat table (you at the bottom); Meld is in your own zone, Discard beside the discard pile
+  var mm=play&&sel.length>=3?R.buildMeld(sel,G.o):null, mpts=mm?R.meldPoints(mm,G.o)*(G.o.doubleFour&&sel.length===4?2:1):0, showD=play&&sel.length===1&&!mm;
+  var T=UI.tableHTML(G,{viewer:me,turn:st.turn,cls:function(m){ var fit=play&&one&&GM.mayLayOn(G,m,me)&&R.layOff(m,one,G.o)&&!(st.mustNew&&st.mustUse===one.id); return fit?"fit":""; }});
+  var tz=T.html.replace('<span class="tzact" id="tzAct"></span>','<span class="tzact" id="tzAct">'+(mm?'<button type="button" class="bg-btn bg-btn--primary bg-btn--sm" id="rvMeld" data-a="meld" aria-label="Meld the '+sel.length+' selected cards, '+mpts+' points">'+ic("check")+'<span>Meld +'+mpts+'</span></button>':"")+'</span>');
+  h+='<div class="tbl bg-surface--felt bg-frame" id="rvt" data-stage-solid data-n="'+G.players.length+'" style="'+UI.tableGridVars(T)+'">'+tz+
+    '<div class="pl"><div class="stk" id="rvs">'+UI.backHTML({label:st.stock?"":"EMPTY"})+st.stock+' left</div><div class="dp" id="rvd">'+
+    (G.discard.length?G.discard.map(function(c,i){ return UI.cardHTML(c,{cls:(ui.pf!=null&&i>=ui.pf?"pf":""),attrs:'data-i="'+i+'"'}); }).join(""):'<span class="none">Discard pile is empty</span>')+'</div>'+
+    '<button type="button" class="bg-btn bg-btn--primary dscbtn" id="rvDsc" data-a="discard" aria-label="Discard the selected card"'+(showD?"":" hidden")+'>Discard</button></div></div>';
   // actions
   var btns="", SORTB=function(){ return '<button type="button" class="bg-btn bg-btn--secondary" data-a="sort">'+ic("swap")+'<span>Sort: '+ui.sort+'</span></button>'; };
   if(st.ro){ btns='<span class="wait">Waiting for the host to continue…</span>'; }
@@ -206,15 +197,14 @@ function phoneRender(root,st,ctx){
     else btns+='<button type="button" class="pri bg-btn bg-btn--primary" data-a="stock">Draw from stock</button>';
     btns+=SORTB();
   } else if(play){
-    var m=sel.length>=3?R.buildMeld(sel,G.o):null;
     var ts=one?G.melds.filter(function(x){ return GM.mayLayOn(G,x,me)&&R.layOff(x,one,G.o)&&!(st.mustNew&&st.mustUse===one.id); }):[];
-    btns+='<button type="button" class="'+(m?"pri bg-btn bg-btn--primary":"bg-btn bg-btn--secondary")+'" data-a="meld"'+(m?"":" disabled")+'>Meld'+(m?" (+"+R.meldPoints(m,G.o)*(G.o.doubleFour&&sel.length===4?2:1)+")":"")+'</button>'+
-      '<button type="button" class="bg-btn bg-btn--secondary" data-a="lay"'+(ts.length?"":" disabled")+'>Lay off</button>'+
-      '<button type="button" class="bg-btn bg-btn--secondary" data-a="discard"'+(sel.length===1?"":" disabled")+'>Discard</button>'+
+    btns+='<button type="button" class="bg-btn bg-btn--secondary" data-a="lay"'+(ts.length?"":" disabled")+'>Lay off</button>'+
       '<button type="button" class="bg-btn bg-btn--secondary" data-a="undo"'+(st.canUndo?"":" disabled")+'>'+ic("reset")+'<span>Undo</span></button><button type="button" class="bg-btn bg-btn--secondary" data-a="hint">'+ic("star")+'<span>Hint</span></button>'+SORTB();
   } else btns=SORTB();
   h+='<div class="acts" id="rva">'+btns+'</div>';
-  h+='<div class="hd" id="rvh">'+(st.ro?"":UI.sortHand(hand,ui.sort,ui.order).map(function(c){ return UI.cardHTML(c,{cls:ui.sel[c.id]?"sel":"",style:UI.drawnStyle(ui.drawn,c.id)}); }).join(""))+'</div>';
+  var shown=st.ro?[]:UI.sortHand(hand,ui.sort,ui.order), mvOn=!st.ro&&!!one;
+  h+='<div class="hd" id="rvh">'+shown.map(function(c){ return UI.cardHTML(c,{cls:ui.sel[c.id]?"sel":"",style:UI.drawnStyle(ui.drawn,c.id)}); }).join("")+'</div>'+
+    '<div class="hmv" id="rvmv"><div class="hmvp" id="rvmvp"'+(mvOn?"":" hidden")+'>'+UI.moveBarHTML()+'</div></div>';
   h+='<div class="lg">'+(st.log||[]).map(esc).join("<br>")+'</div>';
   if(st.ro){
     var rows=rankRows(st.ro.rows).map(function(r){ return '<tr><td>'+esc(r.name)+'</td><td>'+r.melded+'</td><td>'+(r.dead?-r.dead:0)+'</td><td>'+((r.bonus+r.oppHands)||0)+'</td><td class="'+(r.total>=0?"pos":"neg")+'">'+(r.total>0?"+":"")+r.total+'</td><td class="bg-score__total">'+r.score+'</td></tr>'; }).join("");
@@ -222,6 +212,12 @@ function phoneRender(root,st,ctx){
   }
   h+='</div>';
   root.innerHTML=h;
+  UI.fitZones(root,{max:2.5,min:1.7});
+  if(mvOn){   // the move arrows sit centred under the selected card (dimmed at the ends of the hand)
+    var hmv=root.querySelector("#rvmv"), bar=root.querySelector("#rvmvp"), sc=root.querySelector("#rvh .pc.sel"), ix=shown.map(function(c){ return c.id; }).indexOf(one.id), bb=bar.querySelectorAll("button");
+    bb[0].setAttribute("aria-disabled",ix<=0?"true":"false"); bb[1].setAttribute("aria-disabled",ix>=shown.length-1?"true":"false");
+    if(hmv&&sc&&hmv.getBoundingClientRect){ var hr=hmv.getBoundingClientRect(), nr=sc.getBoundingClientRect(), bw=bar.offsetWidth||112; bar.style.setProperty("--mx",Math.max(0,Math.min(hr.width-bw,nr.left+nr.width/2-hr.left-bw/2))+"px"); }
+  }
   var sb=root.querySelector("#rvScoreBtn");
   if(sb) sb.onclick=function(){
     var ov=document.createElement("div"); ov.className="rvsb-ov"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Scoreboard");
@@ -236,8 +232,17 @@ function phoneRender(root,st,ctx){
   };
   var send=function(id,data){ if(ui.busy) return; ui.busy=true; ctx.act(id,data); };
   root.onclick=function(e){
-    var n=e.target.closest?e.target.closest(".pc,button,.meld,#rvs"):null; if(!n) return;
+    var n=e.target.closest?(e.target.closest(".meld")||e.target.closest(".pc,button,#rvs")):null;   /* a tap on a card inside a meld is a tap on that meld (as on the single-device page) */
+    if(!n){   // a tap on the empty part of your own zone melds when the selection is a valid meld; any other stray tap does nothing
+      if(play&&e.target.closest&&e.target.closest(".tz.me")){ if(mm) send("meld",{ids:selIds()}); else if(sel.length>=3&&ctx.toast) ctx.toast("Those cards are not a set or a run yet"); }
+      return;
+    }
     if(n.tagName==="BUTTON"){
+      if(n.hasAttribute("data-mv")){   // Move left / Move right: the card keeps its place in a hand you arrange (custom order, kept until you press Sort)
+        var o2=one&&UI.moveCard(shown.map(function(c){ return c.id; }),one.id,+n.getAttribute("data-mv"));
+        if(o2){ ui.order=o2; ui.sort="custom"; phoneRender(root,st,ctx); }
+        return;
+      }
       var a=n.getAttribute("data-a");
       if(a==="sort"){ ui.sort=ui.sort==="suit"?"rank":"suit"; phoneRender(root,st,ctx); }
       else if(a==="cancel"){ ui.pf=null; ctx.view&&ctx.view(null); phoneRender(root,st,ctx); }
