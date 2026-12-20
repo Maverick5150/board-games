@@ -122,7 +122,7 @@
   .pi-gone{padding:1rem 0;}
   .rj-who{display:flex;gap:1.1rem;align-items:center;margin:.25rem 0 .75rem;}
   .rj-who > .bg-token{width:3.5rem;height:3.5rem;font-size:var(--fs-lg);}
-  #menubtn{white-space:nowrap;}
+  #menubtn,#recbtn{white-space:nowrap;}
   .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.75rem,1fr));gap:.75rem;padding:var(--focus-room);margin:calc(-1 * var(--focus-room));}
   .players .bg-seatcard{padding:.9rem .5rem .75rem;gap:.35rem;}
   .players .bg-seatcard .bg-token{width:3rem;height:3rem;font-size:var(--fs-lg);}
@@ -270,7 +270,7 @@
   <header class="bg-topbar" id="topbar">
     <div class="bg-topbar__start"><button class="bg-btn bg-btn--secondary" id="backbtn" type="button" style="display:none"><span id="backicon" data-icon="back" aria-hidden="true"></span><span id="backlbl">Back</span></button></div>
     <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">Party Mode</span><span class="bg-topbar__name" id="barName">Pick a game</span><div class="status" id="status" role="status"></div></div>
-    <div class="bg-topbar__end"><button class="bg-btn bg-btn--secondary" id="menubtn" type="button" style="display:none" aria-label="Menu: invite a player back"><span data-icon="menu" aria-hidden="true"></span><span>Menu</span></button><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.55;font-size:11px;margin-left:6px"></small></div>
+    <div class="bg-topbar__end"><button class="bg-btn bg-btn--secondary" id="recbtn" type="button" style="display:none" aria-label="Records: every game's date, who played, wins and losses"><span data-icon="trophy" aria-hidden="true"></span><span>Records</span></button><button class="bg-btn bg-btn--secondary" id="menubtn" type="button" style="display:none" aria-label="Menu: invite a player back"><span data-icon="menu" aria-hidden="true"></span><span>Menu</span></button><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.55;font-size:11px;margin-left:6px"></small></div>
   </header>
   <main class="wrap" id="wrap"></main>
   <div class="bg-sr" id="toast" aria-hidden="true"></div>
@@ -286,6 +286,7 @@
 <script src="../skins.js"></script>
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
+<script src="../records.js"></script><!-- the record book (Records.add from announceOver; Records.open from the Records button) -->
 <script src="games/registry.js"></script><!-- Party game plugins: one folder per game (games/README.md); missing = the seven built-in games only -->
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 <script src="../rummy500/engine.js"></script>
@@ -337,6 +338,7 @@ function setMode(mode){   /* "select" | "lobby" | "game": the page background, t
   var b=document.body; b.classList.toggle("bg-app--scene",mode!=="game"); b.classList.toggle("ps-ingame",mode==="game"); b.classList.toggle("ps-lobby",mode==="lobby"); b.classList.remove("ps-mono-side");
   wrap.className="wrap is-"+mode; var st=$("status"); if(st&&mode!=="game") st.innerHTML="";
   var mb=$("menubtn"); if(mb) mb.style.display=(mode==="game"&&!gameOver)?"":"none";   // getting back in: the Menu (Invite a player back) during a game
+  var rb=$("recbtn"); if(rb) rb.style.display=mode==="game"?"none":"";   // the Records button (the record book) on the game picker and the lobby
   var B=BG(); if(B&&B.toast&&B.toast.place) B.toast.place();
 }
 function hintBar(text,legend){ return '<div class="bg-hintbar" data-stage-text><span id="hint">'+text+'</span><span><span class="bg-key">OK</span> Choose</span><span><span class="bg-key">Back</span> '+(legend||"Quit (press twice)")+'</span></div>'; }
@@ -842,7 +844,35 @@ function standCmp(a,b){ if(!!b.win!==!!a.win) return b.win?1:-1; var as=a.s||[],
   var aa=a.at==null?Infinity:+a.at, ba=b.at==null?Infinity:+b.at; if(aa!==ba) return aa<ba?-1:1; return (a.k||0)-(b.k||0); }
 function standHTML(rows){ if(!rows||!rows.length) return "";
   return '<ol class="ps-stand'+(rows.length>5?" is-two":"")+(rows.length>10?" is-many":"")+'" aria-label="Standings">'+rows.map(function(r,i){ return '<li><span class="ps-stand__n">'+(i+1)+'</span><span class="dot" style="background:'+attr(r.color)+'" aria-hidden="true"></span><span class="ps-stand__nm">'+esc(r.name)+'</span><span class="ps-stand__v">'+esc(r.v)+'</span></li>'; }).join("")+'</ol>'; }
-function announceOver(name){ gameOver=true; rjOver(); winnerName=name; lastStand=standRows(); Sound.sfx("win"); send({t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}, true); }
+/* the record book (records.js; the TV is the record keeper, the phones keep none): one entry per finished game, old games and plugins alike, called from announceOver only.
+   Places come from the standings (winner first); a name in the standings that is not a seated phone is a computer; a "A & B" team row (500 Rummy, Uno) becomes its members on one place;
+   several winners named in "A & B" (Scattergories ties) all take place 1. gid = game + start time, so a repeated announce records nothing twice. Never throws. */
+function recNames(){ try{ var R=window.Records, pe=chosenGame&&plugE(chosenGame); if(R&&R.names&&pe&&pe.title&&!R.names[chosenGame]) R.names[chosenGame]=pe.title; }catch(e){} }   // a plugin game the record book has no name for yet: its registry title
+function recordGame(win){
+  try{
+    var R=window.Records; if(!R||!R.add) return;
+    recNames();
+    var low=function(s){ return String(s==null?"":s).trim().toLowerCase(); }, hum={}, known={}, rows=lastStand&&lastStand.length?lastStand:null;
+    Object.keys(seat).forEach(function(c){ var p=players[seat[c]]; if(p&&p.name){ hum[low(p.name)]=1; known[low(p.name)]=1; } });
+    gameCols.forEach(function(c){ known[low(colName(c))]=1; });
+    if(!rows) rows=gameCols.map(function(c){ return {name:colName(c),v:""}; });
+    var wl=low(win), wp=wl.split(" & ");
+    rows=rows.map(function(r){ var n=String(r.name), m=[n], parts=n.split(" & ");
+      if(!known[low(n)]&&parts.length>1&&parts.every(function(x){ return known[low(x)]; })) m=parts;   // a team row
+      return {name:n,v:r.v,m:m,win:low(n)===wl||(wp.length>1&&wp.indexOf(low(n))>=0)||(m.length>1&&m.every(function(x){ return wp.indexOf(low(x))>=0; }))}; });
+    var ordered=rows.filter(function(r){ return r.win; }).concat(rows.filter(function(r){ return !r.win; })), pl=[];
+    ordered.forEach(function(r,i){
+      var place=r.win?1:i+1, score=null, mm=/^\s*(-?\d[\d,]*(?:\.\d+)?)\s*(?:pts?|points?)\s*$/i.exec(r.v||"");
+      if(mm) score=+mm[1].replace(/,/g,"");
+      r.m.forEach(function(nm){ var human=!!hum[low(nm)], o={name:nm,cpu:!human,skill:human?null:CPU_SKILL,place:place};
+        if(r.v) o.text=String(r.v).slice(0,40); if(score!==null) o.score=score; pl.push(o); });
+    });
+    var cfg=chosenGame==="rummy500"?rvCfg:chosenGame==="risk"?rkCfg:chosenGame==="uno"?unCfg:chosenGame==="scatter"?scCfg:plugE()?pgCfg:null;
+    R.add({game:chosenGame, ver:cfg&&cfg.version?String(cfg.version):"", vname:versionName(), mode:"party", gid:chosenGame+"@"+gameStartedAt,
+      mins:gameStartedAt?Math.round((Date.now()-gameStartedAt)/60000):undefined, players:pl});
+  }catch(e){ try{ console.warn("Records:",e); }catch(x){} }
+}
+function announceOver(name){ gameOver=true; rjOver(); winnerName=name; lastStand=standRows(); recordGame(name); Sound.sfx("win"); send({t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}, true); }
 
 /* ---------- toast ---------- */
 var toastT;
@@ -931,6 +961,7 @@ backbtn.onclick=function(){
 };
 /* getting back in: the Menu during a game (the top bar button, or the remote's Menu key) */
 $("menubtn").onclick=function(){ openMenu(); };
+$("recbtn").onclick=function(){ try{ if(window.Records){ recNames(); Records.open({game:screenState==="lobby"?chosenGame:""}); } }catch(e){} };   // the lobby: this game's records; the picker: all of them
 /* the remote's Back as a KEY (FOLLOWUPS party-escape-back): Escape / GoBack / BrowserBack, and Backspace outside a text field, take the same
    one step as window.__tvBack (a sheet, the who-goes-first show and the sound panel take their own Back key first); a TV browser that sends
    the key AND history.back() for one press counts once (popstate below) */
