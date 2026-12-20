@@ -82,7 +82,11 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
 }
 
 /* ================= state ================= */
-var DEF_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,cards:"auto"};
+/* the rules a new season starts with: the CEO's FIVE changes from Three-card War (his War rules screen, 2026-12-20): out of cards in a war = you lose, Jokers shuffled in
+   and wild, Deuces wild, Aces wild (Decks by player count is the beat model's own: 52 cards a rider whatever the "cards" row says). STD_WAR is Three-card War as
+   published, only the reference the lobby counts the changes against; a saved season keeps the rules it was made with (season.js stores them) */
+var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,cards:"auto"};
+var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,cards:"auto"};
 var cfg={series:"sx",sid:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,war:{}};
 var G=null, gen=0, timer=null, busy=false, intent=0, skipQ=false;   /* skipQ: "Skip to the finish" confirmed while a battle plays (never lost) */
 var ui={view:"season",rc:null,finished:-1,winShown:-1,result:false,rulesOpen:false,cont:false,order:[],lap:0,lastCards:{},bikes:{},sayN:0,
@@ -413,7 +417,7 @@ function drawLength(){
    skipped to the finish (with a confirm). */
 var RACE_EXTRA_S=75;
 /* mxbeat: what a race is now (ACTION-PLAN-v3.md): a War flip every 10 seconds */
-var BEAT_WORDS="Every 10 seconds every rider turns a card of War (your Flip, or Auto), and the cards decide the pace: the first rider across the line after the last lap wins.";   /* a race's line-up, gate, banners and results sheet: about a minute and a quarter */
+var BEAT_WORDS="Every 10 seconds every rider turns a card of War (your Flip, or Auto), and the cards decide the places: the most cards when the flag falls wins.";   /* a race's line-up, gate, banners and results sheet: about a minute and a quarter */
 function lapSec(){ if(G){ try{ return S.lapOf(G); }catch(e){} } return 55; }
 function lapMs(){ return lapSec()*1000; }
 /* mxtimewire: the race's real first lap (ms; 0 = none researched) and a lap time in words (a stadium lap "54.8 s", an outdoor "2:26.5") */
@@ -555,10 +559,11 @@ function drawRules(){
   });
   syncRules();
 }
-function changedRules(){ var o=warOpts(), n=0, k; for(k in DEF_WAR) if(k!=="cards"&&String(o[k])!==String(DEF_WAR[k])) n++; if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; return n; }
+function changedRules(){ var o=warOpts(), n=0, k; for(k in STD_WAR) if(k!=="cards"&&String(o[k])!==String(STD_WAR[k])) n++; if(o.jokersWild&&!STD_WAR.jokersWild) n++;   /* (his War screen counts "Jokers: shuffled in" and "Jokers are wild" as two changes; here one row does both: 5 as on his screen) */
+  if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; return n; }
 function syncRules(){
   var n=changedRules(), open=ui.rulesOpen;
-  $("rulesDesc").textContent=n?n+(n===1?" rule":" rules")+" changed from the standard":"Three-card War, the year's real program. Open it to change any rule.";
+  $("rulesDesc").textContent=n?n+(n===1?" rule":" rules")+" changed from Three-card War":"Three-card War, the year's real program. Open it to change any rule.";
   $("rulesToggle").setAttribute("aria-expanded",String(open)); $("houseRules").hidden=!open; $("rulesLegend").hidden=!open;
 }
 $("rulesToggle").addEventListener("click",function(){ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
@@ -1445,6 +1450,15 @@ function renderTower(mark){
   if(mark) ui.twMark={win:mark.win,fight:mark.fight,until:Date.now()+1800};
   drawTower();
 }
+/* THE CUT LINE (brief-47 F1): where the race's advance line falls in the live order (season.js cuts(G): the stage's own toMain / toNext, never typed here): "Top 9 advance
+   to the Main", a second line for a second path; the rows below it are outside; none in a Main / moto; none when the field is no bigger than the cut */
+function cutNow(){
+  if(!G||!ui.rc||!G.round||!S.cuts) return null;
+  var k=gen+"|"+G.ri+"|"+G.round.cur+"|"+G.results.length+"|"+(ui.rc.n|0);
+  if(ui.cutK!==k){ ui.cutK=k; try{ ui.cut=S.cuts(G); }catch(e){ ui.cut=null; } }
+  return ui.cut;
+}
+function cutMap(){ var c=cutNow(), m={}; if(c&&c.lines) c.lines.forEach(function(l){ m[l.at]=l; }); return m; }
 function drawTower(){
   var rc=ui.rc, tw=$("tower"); if(!rc||!tw||ui.view!=="race"||!G) return;
   var rows=liveRows(); if(!rows){ legacyTower(ui.twMark); return; }
@@ -1457,7 +1471,7 @@ function drawTower(){
   $("race").style.setProperty("--tw-col",tv?(two?"42rem":"30rem"):"");
   tw.style.removeProperty("--tw-row"); tw.classList.toggle("is-tight",tv&&!hud&&(two?Math.ceil(n/2):n)>15);   /* 16 or more rows in a column (a 20-rider heat, a 40-rider moto): shorter rows, so the tower and the YOU card at its foot fit one 1080p screen */
   var fitK=key+"|"+hud+"|"+two+"|"+compact+"|"+window.innerWidth+"|"+window.innerHeight; if(TW.fitK!==fitK){ TW.fitK=fitK; fitNames(tw,!compact&&!hud); }
-  var mark=ui.twMark&&ui.twMark.until>Date.now()?ui.twMark:null, T=MX.Time, i, r, e, c, sig=[], pre=rc.phase==="gate"||rc.tm.k===0;
+  var mark=ui.twMark&&ui.twMark.until>Date.now()?ui.twMark:null, T=MX.Time, i, r, e, c, sig=[], pre=rc.phase==="gate"||rc.tm.k===0, cm=cutMap();
   for(i=0;i<n;i++) sig.push(rows[i].s);
   sig=sig.join(",");
   if(sig!==TW.ord){ TW.ord=sig; for(i=0;i<n;i++) tw.appendChild(TW.els[rows[i].s].li); }
@@ -1465,14 +1479,16 @@ function drawTower(){
     r=rows[i]; e=TW.els[r.s]; c=T.towerCells(r); if(pre){ c.gap=""; c.short=""; c.last=""; }
     var gt=compact&&c.short!=null?c.short:c.gap;   /* mxfix1: the phone's two-column board writes its gaps short ("+2.09", "+1:10.3") */
     var card=ui.lastCards[r.s], chip=(card!=null&&c.tag!=="out"&&c.tag!=="pits")?A.chip(card):"", cls=(r.status==="down"?" is-down":"")+(c.tag==="out"||c.tag==="pits"?" is-out":"")+(r.fl&&r.lastK===r.bestK?" is-fl":"")+(mark&&mark.win===r.s?" is-win":"")+(mark&&mark.fight&&mark.fight.indexOf(r.s)>=0?" is-fight":"")+(G.riders[seatId(r.s)].kind==="human"?" is-me":"")+(TW.short&&TW.short[r.s]?" is-short":"");
-    var v=r.place+"|"+gt+"|"+c.last+"|"+cls+"|"+(card==null?"":card)+"|"+(r.fl&&r.lastK===r.bestK?1:0), old=TW.cells[r.s];
+    var cl=cm[i+1]; if(cl) cls+=" is-cut"+(cl.to==="next"?" is-cut2":"");   /* (the line falls under the row at the cut: the live order moves it with the riders) */
+    var v=r.place+"|"+gt+"|"+c.last+"|"+cls+"|"+(card==null?"":card)+"|"+(r.fl&&r.lastK===r.bestK?1:0)+"|"+(cl?cl.text:""), old=TW.cells[r.s];
     if(old===v) continue;
     TW.cells[r.s]=v;
-    e.p.textContent=r.place; e.g.textContent=gt; e.l.textContent=c.last; e.li.className=cls.trim();
+    e.p.textContent=r.place; e.g.textContent=gt; e.l.textContent=c.last; e.li.className=cls.trim(); if(cl) e.li.setAttribute("data-cut",cl.text); else e.li.removeAttribute("data-cut");
     e.c.innerHTML=chip; e.c.className="mx-tw__c"+(A.chipRed(card)?" is-red":"");
   }
   var fl=null; rows.forEach(function(x){ if(x.fl) fl=x; });
   $("towerSub").textContent=pre?n+" riders · on the gate":hud?(n>8?"top 8 of "+n+" · live gaps":n+" riders · live gaps"):n+" riders · live gaps"+(fl?" · fastest lap #"+G.riders[seatId(fl.s)].plate+" "+T.fmtLap(fl.best):"");
+  var ct0=cutNow(), cr=$("cutRule"); if(cr){ var rt=ct0&&ct0.rule?ct0.rule:""; if(cr.textContent!==rt) cr.textContent=rt; cr.hidden=!rt; }   /* the advance rule in one line under the tower's head (none in a Main / moto) */
   drawYou(rows);
   beatTower(rows); beatYou(rows);   /* mxbeat: the clock head, the chase, the beat line, the AUTO chip */
 }
@@ -1538,11 +1554,13 @@ function drawYou(rows){
   var pre=rc.phase==="gate"||rc.tm.k===0;
   var pos=pre?"On the gate":c.tag==="out"?"DNF":c.tag==="pits"?"out of cards":T.ordText(row.place)+" of "+n;
   var gap=pre?"the gate drops on your tap, then flip your card for lap 1":c.tag==="down"?"down: getting going again":c.tag==="out"?"crashed out of the race":c.tag==="pits"?"pulled off":row.place===1?"leading the race":c.gap+(tv?" leader":" to the leader")+(row.int!=null?" · "+T.secText(row.int,1)+(tv?" ahead":" to the rider ahead"):"");
-  $("youTag").textContent=who; $("youPos").textContent=pos; $("youGap").textContent=gap; $("youLaps").hidden=pre;   /* no laps to show on the gate */
+  var rid=redId(), RR=rid?G.riders[rid]:null;
+  $("youRed").innerHTML=RR?plateHTML(RR)+" Red plate: "+esc(RR.name)+(rid===seatId(s)?" (you)":""):"Red plate: nobody yet";   /* (the points leader: season.js redPlate; the first race has none) */
+  $("youTag").innerHTML=plateHTML(R)+" "+esc(who); $("youPos").textContent=pos; $("youGap").textContent=gap; $("youLaps").hidden=pre;   /* no laps to show on the gate */
   $("youLast").textContent="Last lap "+(row.last!=null?T.fmtLap(row.last):"-"); $("youBest").textContent="Best "+(row.best!=null?T.fmtLap(row.best):"-")+(row.fl?" · fastest of the race":"");
   box.classList.toggle("is-down",c.tag==="down"); box.classList.toggle("is-out",c.tag==="out"||c.tag==="pits");
   var recap=y&&y.s===s?y:null;
-  $("youLine").textContent=recap?recap.line:pre?T.RULES:"Your lap time and what it was worth show here after every lap.";
+  var ctY=cutNow(); $("youLine").textContent=recap?recap.line:pre?(ctY&&ctY.rule?ctY.rule+". ":"")+T.RULES:"Your lap time and what it was worth show here after every lap.";
   $("youWhy").innerHTML=recap?recap.reasons.slice(0,4).map(function(r){ var sec=Math.abs(r.sec)>=0.05?(r.sec>0?"+":"-")+T.secText(r.sec):""; return '<li class="'+(r.sec>0.04?"is-up":r.sec<-0.04?"is-dn":"")+'"><span>'+esc(r.text)+'</span>'+(sec?"<b>"+esc(sec)+"</b>":"")+"</li>"; }).join(""):"";
 }
 /* the events of the race clock, in order: a lap ended, a bike goes down, gets up, the yellow flag, a pass, a lapped rider, the fastest lap */
@@ -1852,7 +1870,25 @@ function bSlots(x,anim){
   placeMid();
   return Promise.all(ps);
 }
-function bMarks(x){ if(x.won) $("youCard").classList.add("is-win"); else if(x.other!=null&&!x.even&&x.kind!=="dead") $("topCard").classList.add("is-win"); }
+function bMarks(x){ if(x.won) $("youCard").classList.add("is-win"); else if(x.other!=null&&!x.even&&x.kind!=="dead") $("topCard").classList.add("is-win"); bHandMid(x); }
+/* YOU vs the TOP CARD (brief-47 D, the same words as the Party phone: race.js handView): the card window's middle says WIN / LOSE / WAR (tied for the top card) and
+   the stack before -> after; it stays until the next hand; a war elsewhere is one line under it */
+function bHandWords(hv){
+  if(hv&&hv.none){ var why=hv.why==="flag"?"the flag has fallen: the stacks are final, most cards wins":hv.why==="finished"?"you have taken the flag: no more cards":hv.why==="crash"?"you crashed out: no more cards":hv.why==="cards"?"you are out of cards":hv.why==="down"?"you are down: no card this hand, back on the bike soon":"no card this hand"; return {big:"NO CARD",small:why}; }   /* (a hand with no card still says why) */
+  if(!hv) return null;
+  var d=hv.after-hv.before, st=hv.before+" \u2192 "+hv.after+(d?" ("+(d>0?"+":"")+d+")":"");
+  if(hv.war>0) return {big:"WAR",small:(hv.tied?"tied \u2192 war: ":"war: ")+(hv.res==="win"?"you won it, ":"you lost it, ")+st};
+  if(hv.res==="win") return {big:"WIN",small:"you beat the top card \u00B7 "+st};
+  if(hv.res==="lose") return {big:"LOSE",small:"the top card takes it \u00B7 "+st};
+  if(hv.res==="tie") return {big:"DEAD HEAT",small:"nobody takes the pot \u00B7 "+st};
+  return {big:"ALONE",small:"your card goes back \u00B7 "+st};
+}
+function bHandMid(x){
+  if(!x||x.me==null||x.me<0||!x.rc||!RC.handView) return;
+  var hv=RC.handView(x.rc,x.me), w=bHandWords(hv); if(!w) return;
+  $("midBig").textContent=w.big; $("midSmall").textContent=w.small+(hv.elsewhere&&!hv.war?" \u00B7 war at the front: "+hv.elsewhere.seats.map(nm).join(" vs "):"");
+  ui.bHand={b:hv.b,me:x.me,big:w.big,small:$("midSmall").textContent};   /* (what is on show: the tests read it) */
+}
 /* the last beat drawn again as it stands (renderRace: a resize, the board closing, the drop's show ending): false when there is none yet */
 function bRedraw(){ if(!beatRace()||ui.rc.phase==="gate") return false; var x=ui.bChip&&ui.bChip.rc===ui.rc&&ui.bChip.b!=null?ui.bChip:null; if(!x) return false; bSlots(x,false); bMarks(x); drawChip(); return true; }
 /* the resting cards chip of a beat race (a phone over the 3D race; drawChip): at the gate "Cards · every 10 seconds"; then the person's battle of the last
@@ -1865,7 +1901,7 @@ function bChipDraw(el){
   if(rc.phase==="gate"||!x||x.me==null||x.me<0) html='<span class="mx-tchip__l">Cards</span><span class="mx-tchip__n">every 10 seconds</span>';
   else if(x.locked!=null) html='<span class="mx-tchip__l">'+who(x.lockS)+'</span>'+mini(x.locked)+'<span class="mx-tchip__w">Card in</span>';
   else if(x.other==null) html='<span class="mx-tchip__l">'+who(x.me)+'</span>'+mini(x.c,x.kind==="lead"?"is-top":"")+'<span class="mx-tchip__w">'+(x.kind==="lead"?"Leading":x.kind==="dead"?"Dead heat":"Alone")+"</span>";
-  else html='<span class="mx-tchip__l">'+who(x.me)+'</span>'+mini(x.c,x.won?"is-top":"")+'<span class="mx-tchip__sep" aria-hidden="true"></span><span class="mx-tchip__l">'+esc(x.kind==="war"?"War":x.slab)+'</span>'+mini(x.oc,!x.won&&!x.even?"is-top":"")+'<span class="mx-tchip__n">'+esc(shortOf(x.other))+"</span>";
+  else html='<span class="mx-tchip__l">'+who(x.me)+'</span>'+mini(x.c,x.won?"is-top":"")+'<span class="mx-tchip__sep" aria-hidden="true"></span><span class="mx-tchip__l">'+esc(x.kind==="war"?"War":x.slab)+'</span>'+mini(x.oc,!x.won&&!x.even?"is-top":"")+'<span class="mx-tchip__n">'+esc(shortOf(x.other))+"</span>"+(function(){ var hw=MX.Beat&&RC.handView?bHandWords(RC.handView(rc,x.me)):null; return hw?'<span class="mx-tchip__w">'+esc(hw.big)+"</span>":""; })();
   if(el.innerHTML!==html) el.innerHTML=html;
   var b=$("pipBtn"); if(b&&!pipBig()) b.setAttribute("aria-label","Cards: "+el.textContent.replace(/\s+/g," ").trim()+". Show the cards bigger");
   return true;
@@ -1888,7 +1924,7 @@ async function bBoard(rev,ev,stale){
     }
     if(race3D()) V3.hold(null);
     if(restable()) pipRestSoon(dl(2200));
-    drawChip();
+    drawChip(); bHandMid(x);
   } else { bMarks(x); if(x.won&&x.me>=0&&isHumanId(seatId(x.me))) Sound.sfx("coin"); }
 }
 /* the flag on show for a beat race picked up again: the model's own white / checkered flag at the race clock */
@@ -1905,14 +1941,14 @@ function beatTrackEvent(e){
   bInit();
   var T=MX.Time, me=function(s){ return isHumanId(seatId(s)); }, T2=track();
   switch(e.e){
-    case "timeup": logLine(T.eventLine(rc,e,nameOfSeat,me)); banner("Time's up!",e.plus>1?e.plus+" more laps after the leader's next line":"One more lap: the white flag at the leader's next line",dl(1300),"is-calm"); chips(); break;
+    case "timeup": logLine(T.eventLine(rc,e,nameOfSeat,me)); var tmBn=MX.Beat&&MX.Beat.timeBanner?MX.Beat.timeBanner(rc,e):["Time's up!",""]; banner(tmBn[0],tmBn[1],dl(1300),"is-calm"); chips(); break;
     case "twotogo": logLine(T.eventLine(rc,e,nameOfSeat,me)); banner("2 laps to go","",dl(1100),"is-calm"); chips(); break;
     case "lastlap": if(T2) T2.setFlag("white"); if(race3D()) try{ V3.setFlag("white"); }catch(x){} Sound.sfx("bell"); logLine("White flag: last lap!"); banner("White flag","Last lap",dl(1100),"is-calm is-white",false,true); chips(); break;
     case "flagfall": {
       if(T2) T2.setFlag("checkered"); if(race3D()){ try{ V3.setFlag("checkered"); }catch(x){} } else annShown("checkered",{s:e.s});   /* (3D: the view calls it as the winner crosses the line) */
       annFeed(ui.bb.flag(rc,e.t));
       var w=e.s, hw=w>=0&&me(w); bcFlag(hw?"win":"conquer"); logLine(T.eventLine(rc,e,nameOfSeat,me)); ui.flagged=true;   /* ([bcast] the checkered fanfare on a Main or the round's last race) */
-      if(w>=0) banner("Checkered flag",nm(w)+" wins",dl(1500),"is-flag",true); chips(); renderTower({win:w}); syncControls(); break; }
+      if(w>=0) banner("Checkered flag",MX.Beat.flagText(rc,w,nm(w)),dl(1500),"is-flag",true); chips(); renderTower({win:w}); syncControls(); break; }
     case "down": {
       annFeed(ui.bb.down(rc,e.s));
       if(rc.pile&&rc.pile.indexOf(e.s)>=0&&e.k===1&&e.t<MX.Beat.D){ var R=G.riders[seatId(e.s)]; if(!ui.pileSaid||ui.pileSaid!==rc){ ui.pileSaid=rc; var all=rc.pile.map(function(x){ var Rx=G.riders[seatId(x)]; return "#"+Rx.plate+" "+Rx.name; });
@@ -1953,7 +1989,7 @@ function beatYou(rows){
   if(!chip&&tagEl){ chip=document.createElement("span"); chip.id="youAuto"; chip.className="mx-autochip"; chip.textContent="AUTO"; tagEl.parentNode.insertBefore(chip,tagEl.nextSibling); }
   if(chip) chip.hidden=!autoOf(s)||rc.over;
   var pre=rc.phase==="gate"||rc.tm.k===0, line=null;
-  if(pre) line=MX.Time.RULES_BEAT;
+  if(pre){ var ctB=cutNow(); line=(ctB&&ctB.rule?ctB.rule+". ":"")+MX.Time.RULES_BEAT; }   /* (brief-47 F1: the advance rule in one line at the gate) */
   else if(ui.you[s]&&ui.you[s].s===s&&ui.youAt&&Date.now()-ui.youAt<6000*speedFactor()) line=null;   /* (his lap just ended: the lap's own line for a few seconds, then the beat line again) */
   else { var bl=MX.Beat.beatLine(rc,s,nameOfSeat), ct=bClock(), dl=bDownLeft(s,ct);
     if(dl>0&&!(rc.pile&&rc.pile.indexOf(s)>=0&&rc.tm.r[s].hold.length===1&&rc.tm.r[s].hold[0][0]<MX.Beat.D)) line="Down: back on the bike in "+dl+" s";
@@ -2340,10 +2376,10 @@ function simDone(wasLive,ev){
 /* the finals of the round this race belonged to (1976 Anaheim ran heats and a Main in a season of three motos) */
 function roundFinals(e){ try{ return S.calFormat(G,G.cal[e.ri]).finals.kind; }catch(x){ return G.formats[G.fmt].finals.kind; } }
 function resultTags(e,id,p){
-  var t="";
-  if(e.toMain&&e.toMain.indexOf(id)>=0) t='<span class="mx-tag mx-tag--main">'+(e.kind==="lcq"||e.kind==="heat"||e.kind==="semi"||e.kind==="qual"?"to the "+(roundFinals(e)==="moto"?"motos":"Main"):"Main")+"</span>";
-  else if(e.toNext&&e.toNext.indexOf(id)>=0) t='<span class="mx-tag mx-tag--next">to the '+esc(nextStageName(e))+"</span>";
-  else if(e.out&&e.out.indexOf(id)>=0) t='<span class="mx-tag mx-tag--out">out</span>';
+  var t=e.rank==="cards"&&e.cards&&e.cards[id]!=null?'<span class="mx-tag mx-tag--k">'+e.cards[id]+(e.cards[id]===1?" card":" cards")+"</span>":"";   /* (the cards held at the flag: the places are by cards) */
+  if(e.toMain&&e.toMain.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--main">'+(e.kind==="lcq"||e.kind==="heat"||e.kind==="semi"||e.kind==="qual"?"to the "+(roundFinals(e)==="moto"?"motos":"Main"):"Main")+"</span>";
+  else if(e.toNext&&e.toNext.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--next">to the '+esc(nextStageName(e))+"</span>";
+  else if(e.out&&e.out.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--out">out</span>';
   if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">DNF: crash, lap '+e.dnf[id].lap+"</span>";
   else if(e.crashes&&e.crashes[id]) t+='<span class="mx-tag mx-tag--cr">'+(e.crashes[id]>1?e.crashes[id]+" crashes":"crashed")+"</span>";
   var pts=racePoints(e,p); if(pts) t+='<span class="mx-tag mx-tag--pts">+'+pts+"</span>";
@@ -2368,6 +2404,11 @@ function perfChip(simmed){ try{ if(simmed||!use3D()||!V3.perfRaces) return ""; v
 /* mxfix1 (the CEO's results screenshot: "Ricky Glassie wins · you finished 1st"): the results line says a win like a win ("You win Moto 2, Ricky Glassie!"),
    a podium like a podium ("You finished 2nd in Moto 2: on the podium!"); other places as before. hot: the line is the person's moment (gold) */
 function resultWords(e,order,me){
+  var r=resultWords0(e,order,me);
+  if(e.rank==="cards"&&e.cards&&e.cards[order[0]]!=null){ var wn=e.cards[order[0]]; r.t+=" \u00B7 most cards: "+G.riders[order[0]].name+", "+wn+(wn===1?" card":" cards"); }   /* (brief-47: the line names the rider with the most cards and the cards held) */
+  return r;
+}
+function resultWords0(e,order,me){
   var win=G.riders[order[0]], fin=e.kind==="main"||e.kind==="moto", L=e.label, mine=[];
   order.forEach(function(id,i){ if(me.indexOf(id)>=0) mine.push({R:G.riders[id],p:i+1}); });
   if(!mine.length) return {t:win.name+" wins",hot:false};

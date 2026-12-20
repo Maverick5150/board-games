@@ -425,8 +425,8 @@
   #boardBtn .bg-ico{width:1.2em; height:1.2em}
   .mx-stat{margin:.4rem 0 0; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.4 var(--font-ui); color:var(--text-1); min-height:1.4em}
   .mx-tower{margin:.5rem 0 0; padding:.5rem .5rem .4rem; border-radius:var(--r-lg); background:rgba(8,8,12,.78); box-shadow:inset 0 0 0 1px rgba(231,202,144,.16)}
-  .mx-tower__h{display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; padding:0 .25rem .35rem; font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.08em; text-transform:uppercase; color:var(--gold-200)}
-  .mx-tower__h span:last-child{letter-spacing:0; text-transform:none; color:var(--text-2); font-weight:var(--fw-ui)}
+  .mx-tower__h{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.5rem; padding:0 .25rem .35rem; font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.08em; text-transform:uppercase; color:var(--gold-200)}
+  .mx-tower__h #towerSub{letter-spacing:0; text-transform:none; color:var(--text-2); font-weight:var(--fw-ui)}
   .mx-tw{display:grid; grid-auto-rows:var(--tw-row,1.65rem); gap:.12rem; margin:0; padding:0; list-style:none}
   .mx-tw li{display:grid; grid-template-columns:1.6rem auto minmax(0,1fr) 2.3rem 3.7rem 4.3rem; align-items:center; gap:.4rem; padding:0 .35rem; border-radius:var(--r-sm);
     font:var(--fw-ui-strong) var(--fs-xs)/1 var(--font-ui); color:var(--text-1); background:rgba(255,255,255,.035)}
@@ -434,6 +434,16 @@
   .mx-tw li.is-win{box-shadow:inset 0 0 0 1.5px #f0d48a; background:rgba(240,212,138,.14)}
   .mx-tw li.is-fight{box-shadow:inset 0 0 0 1.5px #e8775a}
   .mx-tw li.is-out{color:var(--text-2)}
+  .mx-yc__red{display:flex; align-items:center; gap:.35rem; margin:.25rem 0 0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2)}   /* brief-47 F2: Red plate: the points leader / nobody yet */
+  .mx-cutrule{margin:.1rem 0 .3rem; padding:.1rem .45rem; border-radius:var(--r-sm); font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:#f0d48a; background:rgba(240,212,138,.1); box-shadow:inset 0 0 0 1px rgba(240,212,138,.3)}
+  .mx-cutrule[hidden]{display:none}
+  html[data-tv] body.mx-3d .mx-tower__h .mx-cutrule{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:var(--fs-micro); padding-block:.05rem}   /* the TV's small timing panel: one line (the whole rule is under the cut row too) */
+  .mx-tower__h .mx-cutrule{flex:1 0 100%; min-width:0; margin:.15rem 0 0; text-transform:none; letter-spacing:0}   /* in the head: it can not float into the TV grid's middle column over the race clock */
+  .mx-tw li.is-cut{border-bottom:2px solid #f0d48a; border-radius:var(--r-sm) var(--r-sm) 0 0}   /* the advance line (brief-47): "Top 9 advance to the Main" under this row */
+  .mx-tw li.is-cut2{border-bottom-color:#9fd6ff; border-bottom-style:dashed}
+  .mx-tw li.is-cut[data-cut]::after{content:attr(data-cut); position:absolute; right:.3rem; bottom:-.62rem; z-index:2; padding:0 .4rem; border-radius:var(--r-pill); font:var(--fw-caps) .6rem/1.25 var(--font-ui); letter-spacing:.03em; color:#0b0a12; background:#f0d48a; pointer-events:none; white-space:nowrap}
+  .mx-tw li.is-cut2[data-cut]::after{background:#9fd6ff}
+  .mx-tw li.is-cut{position:relative}
   .mx-tw li.is-sep{display:block; height:.5rem; padding:0; background:none; box-shadow:none; border-top:1px dashed rgba(231,202,144,.3); margin-top:.25rem}
   .mx-tw__p{text-align:right; font:800 var(--fs-xs)/1 var(--font-ui); color:var(--gold-100); font-variant-numeric:tabular-nums}
   .mx-tw__n{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -519,6 +529,8 @@
   .mx-tag--main{color:var(--text-on-gold); background:var(--gold-fill)}
   .mx-tag--next{color:#0b0a12; background:#9fd6ff}
   .mx-tag--out{color:var(--text-2); background:var(--ink-4)}
+  .mx-tag--k{color:var(--text-1); background:var(--ink-3); font-variant-numeric:tabular-nums}
+  .mx-tag--red{color:#fff; background:#c8101c}
   .mx-tag--pts{color:#0b0a12; background:#b6e04e}
   .mx-sum{display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .75rem}
   .mx-sacts{display:flex; flex-wrap:wrap; gap:.625rem; margin:0 calc(-1 * var(--focus-room)); padding:var(--focus-room)}
@@ -1072,8 +1084,9 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="mx-yc__top"><span class="mx-yc__tag" id="youTag">You</span><b class="mx-yc__pos" id="youPos"></b><span class="mx-yc__gap" id="youGap"></span><span class="mx-yc__laps" id="youLaps"><span id="youLast"></span><span id="youBest"></span></span></div>
         <p class="mx-yc__line" id="youLine" aria-live="polite"></p>
         <ul class="mx-yc__why" id="youWhy" aria-label="What the lap was worth"></ul>
+        <p class="mx-yc__red" id="youRed"></p>
       </section>
-      <div class="mx-tower__h"><span id="towerHead">Timing</span><span id="towerSub"></span></div>
+      <div class="mx-tower__h"><span id="towerHead">Timing</span><span id="towerSub"></span><p class="mx-cutrule" id="cutRule" hidden></p></div>
       <ol class="mx-tw" id="tower"></ol>
     </section>
     <div class="mx-logw">

@@ -41,7 +41,9 @@ var BASE={
   CRD:1500,                                       /* ms into the window per war level: the loser of a double / triple war goes down then (the board shows the war first) */
   LLL:1,                                          /* the last LLL laps count the card more (LLW) */
   WC:0.20, YC:0.15,                               /* THE CHASE: a rider with nobody within REACH plays his card against the rider directly ahead of him (z +-WC, form +-YC; a tie: even) */
-  TMAX:4                                          /* at most 4 riders at a table (a longer chain within REACH is cut at its widest gaps) */
+  TMAX:4,                                         /* at most 4 riders at a table (a longer chain within REACH is cut at its widest gaps) */
+  RKD:0.10, RKF:2, RKM:1                          /* RANK BY CARDS (o.rank "cards"): the most a rider may gain / lose on the track in one beat to reach his card place (laps), x RKF in the last
+                                                     lap and after the flag; RKM 1: nobody ends a beat ahead of a rider the cards put in front of him (see rankPlace) */
 };
 /* per class: the plan's section 9.2 (v3/out/tuned4-<class>.json over the reference's starting values; tune4.js on the tuning seeds) */
 var CLS={
@@ -146,6 +148,25 @@ function intervalAt(G,a,f,t){
   var ta=timeAt(G,a,pf); return ta==null?Infinity:t-ta;
 }
 function finT(R,t){ return R.fin&&t>=R.fin.t?R.fin.t:Infinity; }   /* a finished rider's line time (riders in at the same lap: the earlier first) */
+/* ---------------- RANK BY CARDS (the CEO, 2026-12-20: "it's the highest card wins"; a race built with o.rank === "cards"; absent = the old way) ----------------
+   The order of the race is the order of the stacks: riders still racing by cards held (more = ahead; equal: the higher card in the last hand, then in the hand
+   before, then the gate); riders who are OUT (crashed out, out of cards) behind every racer, the one who went out LAST ahead of the earlier ones (the same
+   hand: more cards held going into it, then the gate). Every rider has his own place. */
+function rankOn(G){ return !!(G&&G.o&&G.o.rank==="cards"); }
+function cmpRank(G,a,b){
+  var A=G.r[a], B=G.r[b], d;
+  if(!!A.out!==!!B.out) return A.out?1:-1;
+  if(!A.out){
+    d=B.pk.length-A.pk.length; if(d) return d;
+    d=(B.lc|0)-(A.lc|0); if(d) return d;
+    d=(B.lc2|0)-(A.lc2|0); if(d) return d;
+    return a-b;
+  }
+  d=(B.outAt|0)-(A.outAt|0); if(d) return d;
+  d=(B.outN|0)-(A.outN|0); if(d) return d;
+  return a-b;
+}
+function rankOrder(G,seats){ var a=seats||[], i; if(!seats){ a=[]; for(i=0;i<G.n;i++) a.push(i); } return a.slice().sort(function(x,y){ return cmpRank(G,x,y); }); }
 function orderAt(G,t,seats){
   var tm=G.tm, pr={}; seats.forEach(function(s){ pr[s]=progressAt(G,s,t); });
   var oi={}; if(tm.start) tm.start.ord.forEach(function(s,i){ oi[s]=i; });
@@ -233,6 +254,41 @@ function doneFrac(pl,t){
 function inSection(xu,y){ var ph=xu/U-Math.floor(xu/U); return Math.abs(ph-y.c)<=y.z||Math.abs(ph-y.c-1)<=y.z||Math.abs(ph-y.c+1)<=y.z; }
 function crossesSection(x0,x1,y){ if(x1<=x0) return false; for(var L=Math.floor(x0/U);L<=Math.floor(x1/U);L++){ var cx=(L+y.c)*U; if(cx>=x0&&cx<=x1) return true; } return false; }
 
+/* RANK BY CARDS: the pace model's plan of the window says where every rider would be at its end (xFree: his card results, the cruise, the yellow flag, the
+   blue flags). The places of the riders who move in this window are then given out by the cards: the rider first in the order of the stacks takes the most advanced
+   of those positions, the second the next one, and so on (the set of positions is the pace model's, the order is the cards'). A rider gains or loses at most
+   RKD laps in a beat (RKF times that in the last lap and after the flag): a big change of the stacks (the cards of a crashed-out rider) is a charge of a few beats,
+   never a jump. RKM: nobody ends the beat ahead of a rider the cards put in front of him (he is held at the following gap, as the pass rules did). */
+function rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy){
+  var top=0, M=[];
+  act.forEach(function(a){ if(X0[a]>top) top=X0[a]; });
+  var known=!tm.fmt||tm.Lf!=null, fin=tm.flag!=null||(known&&top/U>=tm.L-1);
+  var dm=Math.round((P.RKD||0.10)*U*(fin?(P.RKF||3):1));
+  act.forEach(function(a){ var pa=PL[a], c=crash[a]; pa.xEnd=Math.round(pa.xFree); heldBy[a]=null; if(pa.riding>0&&!(c&&c.kind==="out")) M.push(a); });
+  var by=rankOrder(G,M), F=M.map(function(a){ return Math.round(PL[a].xFree); }).sort(function(x,y){ return y-x; }), prev=-1, yp=0;
+  by.forEach(function(a,i){
+    var pa=PL[a], xf=Math.round(pa.xFree), st0=Math.round(pa.fw?pa.x0:pa.xRide0), y=F[i], lo=xf-Math.min(dm,Math.round(Math.max(0,xf-st0)*0.5)), hi=xf+dm;   /* (never loses more than half his own advance in a beat: nobody stops on the track for the cards) */
+    if(y<lo) y=lo; else if(y>hi) y=hi;
+    if(prev>=0&&P.RKM!==0){ var g=Math.round(P.GAP*1000*Math.max(1e-9,pa.v)); if(y>yp-g) y=Math.max(lo,yp-g); }   /* (held behind him, but never more than a beat's reach below his own pace) */
+    if(prev>=0&&y<xf-0.5) heldBy[a]=prev;
+    pa.xEnd=y; prev=a; yp=y;
+  });
+  /* the line: riders who cross the last line in this window do it in the cards' order: a rider the cards put behind a rider who crosses in the same window (a photo
+     finish, up to RKL s) is held on his last stretch until just after him */
+  if(known&&P.RKL!==0){
+    var xl=tm.L*U, S=E-D, tPrev=-1, step=(P.RKL||3)*1000;
+    by.forEach(function(a){
+      var pa=PL[a]; if(pa.xEnd<xl||pa.riding<=0) return;
+      var lo2=S, hi2=E, q; for(q=0;q<22;q++){ var mid=(lo2+hi2)/2; if(planX(pa,mid)>=xl) hi2=mid; else lo2=mid; }
+      var ta=hi2;
+      if(tPrev>=0&&ta<tPrev+60){
+        var tt=tPrev+60, dn=tt<E?doneFrac(pa,tt):0;
+        if(tt<E&&dn>0&&tt-ta<=step){ pa.xEnd=Math.round(pa.xRide0+(xl-pa.xRide0)/dn); ta=tt; }
+      }
+      if(ta>tPrev) tPrev=ta;
+    });
+  }
+}
 /* ---------------- one beat ---------------- */
 function racingAt(R,S){ return !R.gone&&!(R.dnf&&R.dnf.t<=S)&&!(R.fin&&R.fin.t<=S); }   /* (gone: out of the race in a save carried over from the per-lap model) */
 function beat(G){
@@ -261,7 +317,7 @@ function beat(G){
   /* ---- the start (battle 1): the holeshot first into turn 1, then the higher first card, war fighters first, the stronger hand, the gate ---- */
   if(b===1){
     var hs=L0.tabs&&L0.tabs[0]?L0.tabs[0].win:-1, cv=function(s){ return L0.c[s]!=null?cval(G,L0.c[s]):0; }, fw=function(s){ return L0.w&&L0.w[s]?1:0; };
-    var so=act.slice().sort(function(a,c){ return (c===hs)-(a===hs)||(cv(c)-cv(a))||(fw(c)-fw(a))||(tm.r[c].q-tm.r[a].q)||(a-c); });
+    var so=rankOn(G)?rankOrder(G,act):act.slice().sort(function(a,c){ return (c===hs)-(a===hs)||(cv(c)-cv(a))||(fw(c)-fw(a))||(tm.r[c].q-tm.r[a].q)||(a-c); });   /* (rank by cards: the order of the stacks after the gate's hand) */
     tm.start={ ph:tm.t1, ord:so.slice(), t:[] }; tm.hs=hs; if(hs>=0) ev.push({ e:"holeshot", s:hs, t:0 });
     so.forEach(function(s,j){ var sp=P.S1*p*sE*(j+0.02*j*j); tm.r[s].t1=Math.round(TF+sp*1000); tm.r[s].t10=tm.r[s].t1; tm.start.t.push(tm.r[s].t1); });
   }
@@ -370,6 +426,10 @@ function beat(G){
       pa.xEnd=xe; heldBy[a]=xe<xF?by:null;
     }
   }
+  if(rankOn(G)&&b>1){   /* RANK BY CARDS: the track order is the card order (no pass rules: the cards decide who is ahead), every rider within his reach of one beat */
+    rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy);
+    crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); });
+  } else
   for(var sweep=0;sweep<6;sweep++){
     var spots0=getUps(function(s){ return sweep===0?Math.round(PL[s].xFree):prevEnd[s]; });
     resolve();
@@ -389,7 +449,7 @@ function beat(G){
     if(tm.tl==null||tm.r[tm.tl].dnf){ var best=-1, s1; for(s1=0;s1<n;s1++){ var R1=tm.r[s1]; if(R1.dnf&&R1.dnf.t<=tEnd) continue; if(R1.dnf) continue; var pr1=progressAt(G,s1,tEnd); if(tm.tl==null||pr1>best){ best=pr1; tm.tl=s1; } } }
     var lr=tm.r[tm.tl], k2=0; while(k2<lr.T.length&&lr.T[k2]<tEnd) k2++;
     if(k2<lr.T.length){ tm.Lf=k2+1+tm.fmt.plus; tm.L=tm.Lf; ev.push({ e:"timeup", t:tEnd, board:lr.T[k2], s:tm.tl, lap:k2+1, plus:tm.fmt.plus, L:tm.Lf }); } }
-  if(tm.flag==null&&(!tm.fmt||tm.Lf!=null)){ var fl=null, w=-1; act.forEach(function(s){ var T=tm.r[s].T; if(T.length>=tm.L&&(fl==null||T[tm.L-1]<fl)){ fl=T[tm.L-1]; w=s; } }); if(fl!=null){ tm.flag=fl; tm.win=w; } }
+  if(tm.flag==null&&(!tm.fmt||tm.Lf!=null)){ var fl=null, w=-1; act.forEach(function(s){ var T=tm.r[s].T; if(T.length>=tm.L&&(fl==null||T[tm.L-1]<fl)){ fl=T[tm.L-1]; w=s; } }); if(fl!=null){ tm.flag=fl; tm.win=rankOn(G)?rankOrder(G)[0]:w; } }   /* (rank by cards: the winner is the rider with the most cards when the flag falls) */
   /* the finish: every rider still in takes the flag at his first line after it and STOPS THERE in the model (progress = his laps from that moment: the
      views roll him on at cool-down pace, as with the per-lap model); a crash of this window after his line is void (he had finished) */
   if(tm.flag!=null) act.forEach(function(s){ var R=tm.r[s]; if(R.fin||(R.dnf&&(R.dnf.why!=="crash"||R.dnf.t<S))) return;
@@ -487,10 +547,12 @@ function complete(G){
 function standings(G){
   var tm=G.tm, n=G.n, rows=[];
   for(var s=0;s<n;s++){ var R=tm.r[s], T=R.T; rows.push({ s:s, laps:R.fin?R.fin.laps:T.length, t:R.fin?R.fin.t:(T.length?T[T.length-1]:0), dnf:R.dnf, crashes:R.cr, outN:G.r[s].outN|0, lc:G.r[s].lc|0 }); }
-  rows.sort(function(a,b){ return (!!a.dnf-!!b.dnf)||(a.dnf&&b.dnf?((b.dnf.x-a.dnf.x)||(b.dnf.t-a.dnf.t)||(b.outN-a.outN)||(a.s-b.s)):(b.laps-a.laps)||(a.t-b.t)||(b.lc-a.lc)||(a.s-b.s)); });
+  var rk=rankOn(G);   /* RANK BY CARDS: the order is the stacks' (cmpRank), the laps and times are the readouts of the line */
+  if(rk) rows.sort(function(a,b){ return cmpRank(G,a.s,b.s); });
+  else rows.sort(function(a,b){ return (!!a.dnf-!!b.dnf)||(a.dnf&&b.dnf?((b.dnf.x-a.dnf.x)||(b.dnf.t-a.dnf.t)||(b.outN-a.outN)||(a.s-b.s)):(b.laps-a.laps)||(a.t-b.t)||(b.lc-a.lc)||(a.s-b.s)); });
   var top=rows[0];
-  rows.forEach(function(r,i){ r.place=i+1; if(r.dnf){ r.gap="DNF"; return; } var dl=top.laps-r.laps; r.gs=Math.round(r.t-top.t)/1000; r.gap=i===0?"Leader":dl>0?"+"+dl+(dl>1?" Laps":" Lap"):"+"+r.gs.toFixed(3);
-    r.int=i===0||rows[i-1].dnf||rows[i-1].laps!==r.laps?null:Math.round(r.t-rows[i-1].t)/1000; });   /* (int: the readouts' interval, never used by the order) */
+  rows.forEach(function(r,i){ r.place=i+1; if(r.dnf||(rk&&G.r[r.s].out)){ r.gap="DNF"; return; } var dl=top.laps-r.laps; r.gs=Math.round(r.t-top.t)/1000; if(rk&&r.gs<0) r.gs=0; r.gap=i===0?"Leader":dl>0?"+"+dl+(dl>1?" Laps":" Lap"):"+"+r.gs.toFixed(3);
+    r.int=i===0||rows[i-1].dnf||rows[i-1].laps!==r.laps?null:Math.max(rk?0:-1e9,Math.round(r.t-rows[i-1].t)/1000); });   /* (int: the readouts' interval, never used by the order) */
   return rows;
 }
 /* what Round.record needs: order = rider ids (place 1 first), dnf = {id: {lap, why}}, hs = the holeshot rider's id; margin (the readouts) */
@@ -505,17 +567,21 @@ function tower(G,t){
   var tm=G.tm, rows=[];
   for(var s=0;s<G.n;s++){ var R=tm.r[s]; rows.push({ s:s, pr:progressAt(G,s,t), dnf:R.dnf&&t>=R.dnf.t?R.dnf:null, ft:R.fin&&t>=R.fin.t?R.fin.t:null }); }
   var lc=function(x){ return G.r[x].lc|0; }, on=function(x){ return G.r[x].outN|0; };
-  rows.sort(function(a,b){ return (!!a.dnf-!!b.dnf)||(b.pr-a.pr)
-    ||(a.dnf&&b.dnf?(b.dnf.t-a.dnf.t)||(on(b.s)-on(a.s)):0)
+  /* RANK BY CARDS: the tower IS the order of the cards held (the CEO: "the race updates for every hand"): from the window of the last hand on (the cards turn at
+     its lock, 1 s before it) the rows are in the cards' order whatever the bikes' order on the track is (the track follows within a beat or two: rankPlace);
+     earlier clock times (a replay of a past window) keep the track's order, and so does the old way */
+  var rk=rankOn(G), home=rk&&(tm.k<1||t>=winAt(tm,tm.k)-1000);
+  rows.sort(function(a,b){ if(home) return cmpRank(G,a.s,b.s); return (!!a.dnf-!!b.dnf)||(b.pr-a.pr)
+    ||(a.dnf&&b.dnf?(rk?cmpRank(G,a.s,b.s):(b.dnf.t-a.dnf.t)||(on(b.s)-on(a.s))):0)
     ||((a.ft==null)-(b.ft==null))||(a.ft!=null&&b.ft!=null?(a.ft-b.ft)||(lc(b.s)-lc(a.s)):0)
     ||(a.s-b.s); });
   var ld=rows[0];
-  rows.forEach(function(r,i){ r.place=i+1; r.lap=r.ft!=null?tm.r[r.s].fin.laps:Math.floor(r.pr)+1; if(r.dnf){ r.gap="DNF"; return; } if(i===0){ r.gap="Leader"; r.gs=0; return; }
+  rows.forEach(function(r,i){ r.place=i+1; r.lap=r.ft!=null?tm.r[r.s].fin.laps:Math.floor(r.pr)+1; if(rk&&G.r[r.s].out) r.out=true; if(r.dnf||(rk&&home&&G.r[r.s].out)){ r.gap="DNF"; return; } if(i===0){ r.gap="Leader"; r.gs=0; return; }
     var ah=rows[i-1];
     if(r.ft!=null&&ld.ft!=null){   /* both in: the classification's gap (line to line); a lapped finisher: laps down */
-      var dl=tm.r[ld.s].fin.laps-tm.r[r.s].fin.laps; r.gs=dl>0?null:Math.round(r.ft-ld.ft)/1000; r.gap=dl>0?"+"+dl+(dl>1?" Laps":" Lap"):"+"+r.gs.toFixed(3);
-      r.int=ah.ft!=null&&tm.r[ah.s].fin.laps===tm.r[r.s].fin.laps?Math.round(r.ft-ah.ft)/1000:null; return; }
-    var tl=timeAt(G,ld.s,r.pr); r.gs=tl==null?null:Math.round(t-tl)/1000; var ta=ah.dnf?null:timeAt(G,ah.s,r.pr); r.int=ta==null?null:Math.round(t-ta)/1000;
+      var dl=tm.r[ld.s].fin.laps-tm.r[r.s].fin.laps; r.gs=dl>0?null:Math.round(r.ft-ld.ft)/1000; if(rk&&r.gs!=null&&r.gs<0) r.gs=0; r.gap=dl>0?"+"+dl+(dl>1?" Laps":" Lap"):"+"+r.gs.toFixed(3);
+      r.int=ah.ft!=null&&tm.r[ah.s].fin.laps===tm.r[r.s].fin.laps?Math.max(rk?0:-1e9,Math.round(r.ft-ah.ft)/1000):null; return; }
+    var tl=timeAt(G,ld.s,r.pr); r.gs=tl==null?(rk?0:null):Math.round(t-tl)/1000; var ta=ah.dnf?null:timeAt(G,ah.s,r.pr); r.int=ta==null?(rk&&!ah.dnf?0:null):Math.round(t-ta)/1000;   /* (rank by cards: a rider the cards put ahead of a bike that is still ahead of him on the track: 0.0 for now) */
     var dl2=Math.floor(ld.pr)-Math.floor(r.pr)-(ld.pr-Math.floor(ld.pr)<r.pr-Math.floor(r.pr)?1:0); if(dl2>0){ r.gap="+"+dl2+(dl2>1?" Laps":" Lap"); r.int=null; } });   /* (the readouts: a rider a lap or more down shows the laps, as the per-lap tower) */
   return rows;
 }
@@ -667,18 +733,26 @@ function clockHead(G,t){
   if(tm.fmt){
     var left=tm.fmt.min*60000-t;
     if(left>0){ var sec=Math.ceil(left/1000), m=Math.floor(sec/60), ss=sec-m*60; return m+":"+(ss<10?"0":"")+ss+" + "+tm.fmt.plus+(tm.fmt.plus>1?" laps":" lap"); }
+    if(rankOn(G)&&tm.Lf!=null){ var nl=Math.max(1,tm.Lf-lap+1), pl=tm.fmt.plus|0; return nl===1?"Time! One last round":nl===pl+1&&pl===1?"Time! This lap, then one last round":"Time! "+nl+" laps to go"; }   /* (the CEO: "everybody plays one last round"; the real format's laps after the clock) */
     return "Time's up · "+(tm.Lf!=null?Math.max(0,tm.Lf-lap+1)+(tm.Lf-lap+1===1?" lap":" laps")+" to go":"the leader's next line");
   }
   return "Lap "+Math.min(lap,tm.L)+" of "+tm.L;
+}
+/* "X wins" / "X wins with 64 cards" for the checkered flag's banner (a race ranked by cards names the cards held: brief-47 E) */
+function flagText(G,s,name){ return name+" wins"+(rankOn(G)&&s>=0&&G.r[s]?" with "+G.r[s].pk.length+(G.r[s].pk.length===1?" card":" cards"):""); }
+/* the banner of the timed race's end (the page, the Party TV): [title, text] */
+function timeBanner(G,e){
+  if(rankOn(G)) return ["Time!",e.plus>1?e.plus+" more laps: most cards at the flag wins":"One last round: most cards at the flag wins"];
+  return ["Time's up!",e.plus>1?e.plus+" more laps after the leader's next line":"One more lap: the white flag at the leader's next line"];
 }
 /* a model event as a log line (the page's track events): null = nothing worth a line */
 function eventLine(G,e,nameOf,me){
   var nm=nameOf||function(x){ return "#"+(x+1); }, human=me||function(){ return false; };
   switch(e.e){
-    case "timeup": return "Time's up! "+(e.plus>1?e.plus+" more laps":"One more lap")+" after the leader's next line.";
+    case "timeup": if(rankOn(G)) return "Time! "+(e.plus>1?e.plus+" more laps":"One last round")+" after the leader's next line: the most cards when the flag falls wins."; return "Time's up! "+(e.plus>1?e.plus+" more laps":"One more lap")+" after the leader's next line.";
     case "twotogo": return "Two laps to go.";
     case "lastlap": return "White flag: last lap!";
-    case "flagfall": return e.s>=0?"Checkered flag! "+nm(e.s)+" wins.":"Checkered flag!";
+    case "flagfall": return e.s>=0?"Checkered flag! "+nm(e.s)+" wins"+(rankOn(G)?" with "+G.r[e.s].pk.length+(G.r[e.s].pk.length===1?" card":" cards"):"")+".":"Checkered flag!";
     case "chase": return human(e.s)?nm(e.s)+" is reeling in "+nm(e.d)+".":null;
   }
   return null;
@@ -743,7 +817,7 @@ function bridge(){
 var MX_Beat={ D:D, U:U, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
   standings:standings, result:result, tower:tower, progressAt:progressAt, timeAt:timeAt, stateAt:stateAt, intervalAt:intervalAt, walker:walker, leaderLine:leaderLine, clockLimit:clockLimit,
   nextLock:nextLock, winAt:winAt, packet:packet, events:events, knotsOf:knotsOf, advance:advance, adopt4:adopt4, holdWindow:holdWindow, crashOn:crashOn, yellowWindows:yellowWindows,
-  lapStats:lapStats, beatLine:beatLine, clockHead:clockHead, eventLine:eventLine };
+  lapStats:lapStats, beatLine:beatLine, clockHead:clockHead, eventLine:eventLine, timeBanner:timeBanner, flagText:flagText, rankOn:rankOn, cmpRank:cmpRank, rankOrder:rankOrder };
 MX.Beat=MX_Beat;
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Beat;
 })(typeof window!=="undefined"?window:globalThis);

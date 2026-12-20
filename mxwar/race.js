@@ -80,6 +80,7 @@ function defaultOpts(){
     cards:26,          // cards per rider (13 | 26 | 52): the decks scale with the gate. A season passes "auto" (the House row's default) and season.js
                        // turns it into 52 for a stadium race of more than 16 laps, else 26 (time.js cardsFor); here "auto" is read as 26
     len:30,            // battles ("laps") to the flag
+    rank:null,         // "cards" = the CEO's rule (2026-12-20): the places of a beat race are the order of the cards held (beat.js rankOn); null = the old way (race times)
     form:false         // House "Real form" (TASK.md, default OFF): riders with an edge (entrant.edge 1..2, the season gives it to the real
                        // top 10 of that year) swap their lowest card for a better one from a rider with no edge, once per edge point
                        // after the deal. Small on purpose: War stays a game of luck.
@@ -154,7 +155,9 @@ function newRace(opts,entrants,seed,tminfo){
   var o=normalize(mergeOpts(opts),n), bt=!!(tminfo&&tminfo.beat);
   /* mxbeat: a beat race deals 52 cards per rider whatever the House row says (13 / 26 run riders out of cards in a race of 45-230 battles); the row's
      value is kept (o.house); o.pileup === false (tests only, never the game) leaves out the CEO's gate-drop pile-up */
-  if(bt){ o.house=opts&&opts.cards!=null?opts.cards:"auto"; o.cards=52; o.nd=Math.max(1,Math.ceil(n*52/52)); o.beat=10000; if(opts&&opts.pileup===false) o.pileup=false; }
+  if(bt){ o.house=opts&&opts.cards!=null?opts.cards:"auto"; o.cards=52; o.nd=Math.max(1,Math.ceil(n*52/52)); o.beat=10000; if(opts&&opts.pileup===false) o.pileup=false;
+    o.rank=opts&&opts.rank==="time"?null:"cards"; }   /* the CEO (2026-12-20): "it's the highest card wins": a new beat race ranks by cards held (a save made before keeps no o.rank = the race times; tests may ask rank:"time") */
+  else o.rank=null;
   var G={v:VER,id:"mxrace",o:o,n:n,rs:(seed==null?Math.floor(Math.random()*4294967296):seed)>>>0,
     r:entrants.map(function(e,i){ var p={id:e&&e.id!=null?e.id:i,name:String((e&&e.name)||("Rider "+(i+1))),human:!!(e&&e.human),edge:o.form?Math.max(0,Math.min(2,(e&&e.edge)|0)):0,pk:[],out:false,outAt:-1,outN:0,bn:0,lc:0,crashes:0,dnf:null}; if(bt) p.fin=false; return p; }),
     kitty:[],aside:[],tb:[],cur:{},part:[],bpart:[],warN:0,down:0,wars:0,phase:"gate",battle:0,need:[],pick:{},
@@ -397,7 +400,10 @@ function finish(G,why,ev){
 function BM(){ return MX.Beat||(typeof require==="function"?require("./beat.js"):null); }
 function isBeat(G){ return !!(G&&G.o&&G.o.beat); }
 function canPlayB(G,s){ var p=G.r[s]; return !p.out&&!p.fin&&p.pk.length>0; }
-function startBeat(G){ G.phase="flip"; G.pick={}; G.need=[]; for(var s=0;s<G.n;s++) if(G.r[s].human&&canPlayB(G,s)) G.need.push(s); }
+/* RANK BY CARDS: once the flag has fallen (the leader's last line) the last hand has been dealt: the stacks are final, nobody turns another card (the riders still
+   on the track ride in); the order of the cards at that hand is the classification */
+function frozenB(G){ return !!(G.o&&G.o.rank==="cards"&&G.tm&&G.tm.flag!=null&&G.tm.k>0); }
+function startBeat(G){ G.phase="flip"; G.pick={}; G.need=[]; if(frozenB(G)) return; for(var s=0;s<G.n;s++) if(G.r[s].human&&canPlayB(G,s)) G.need.push(s); }
 /* the lowest value a card of this race's deck can have under the House rules (the gate-drop pile-up): the 2s; the 3s with deuces wild; a wild card never */
 function lowestVal(G){ var o=G.o, lo=Infinity; for(var b=0;b<54;b++){ if(b>=52&&!o.jokersWild) continue; if(isWild(G,b)) continue; var v=val(G,b); if(v<lo) lo=v; } return lo; }
 /* the beat: every pending person turns his card (Auto, or his shot clock ran out: opt.clock), the record of who flipped himself, then the battle */
@@ -417,6 +423,11 @@ function beatBattle(G,ev){
   var B=BM(), b=G.battle+1;
   G.lap={b:b,c:{},w:{},tabs:[],cr:[]};
   var live=[], cards=[], s; for(s=0;s<G.n;s++) if(canPlayB(G,s)) live.push(s);
+  if(frozenB(G)){   /* the flag has fallen: no hand, every rider still on the track rides alone (as complete() does) */
+    var tabs0=live.map(function(x){ return { s:[x], win:x, alone:1, war:0 }; });
+    G.lap.tabs=tabs0; G.lap.ch={}; ev.push({e:"reveal",w:0,b:b,cards:[]});
+    endBeat(G,ev); return;
+  }
   live.forEach(function(x){ var p=G.r[x]; p.bn=p.pk.length; var c=p.pk.shift(); G.cur[x]=c; G.lap.c[x]=c; cards.push({s:x,c:c}); });
   ev.push({e:"reveal",w:0,b:b,cards:cards});
   /* the tables: the gate (battle 1) is one table; else the packs on the track (the time model) */
@@ -506,7 +517,7 @@ function endBeat(G,ev){
   var B=BM(), s;
   G.battle++;
   G.lastLap=G.lap; G.lap=null;
-  Object.keys(G.cur).forEach(function(x){ if(G.cur[x]!=null) G.r[x].lc=val(G,G.cur[x]); });
+  Object.keys(G.cur).forEach(function(x){ if(G.cur[x]!=null){ G.r[x].lc2=G.r[x].lc|0; G.r[x].lc=val(G,G.cur[x]); } });   /* (lc2: the card of the hand before, the second tie-break of the cards' order) */
   G.cur={}; G.pick={}; G.need=[];
   var outs=[];
   for(s=0;s<G.n;s++){ var p=G.r[s]; if(p.out||p.fin) continue; if(p.pk.length===0){ p.out=true; p.outAt=G.battle; p.outN=p.bn; p.dnf={lap:G.battle,why:"cards"}; outs.push(s); } }
@@ -527,7 +538,43 @@ function endBeatRace(G,why,ev){
   G.res=G.tm&&B?B.result(G).order:chest(G).map(function(r){ return r.id; });
   var order=st?st.map(function(r){ return r.s; }):chest(G).map(function(r){ return r.s; });
   ev.push({e:"flag",why:why,b:G.battle,order:order});
-  log(G,"Checkered flag! "+nm(G,order[0])+" wins.","flag");
+  log(G,"Checkered flag! "+nm(G,order[0])+" wins"+(G.o.rank==="cards"?" with "+G.r[order[0]].pk.length+" cards":"")+".","flag");
+}
+
+/* ---------------- YOU vs the TOP CARD: a rider's last hand, as the panels show it (the CEO 2026-12-20: "always show your rider versus the top card, unless
+   there is a war"; then the war) ----------------
+   Plain JSON (it goes to the phones): { s, b (the hand's number), none (he turned no card: out, down, finished: why), c (his card), top (the table's top
+   card: the best other card when he won, the winner's when he lost), topS, res "win"|"lose"|"tie"|"alone", war (0 or the depth of the war he fought in:
+   a tie for the top card = a war, then won/lost), before / after (his stack before the hand and after it), tab (the seats at his table), elsewhere (a war at
+   another table: {seats (the riders tied there), n}, the best-placed table's) }. Cards of a hand are G.lastLap.c; the stack before the hand is p.bn (set when
+   the card turned), after = his stack now. */
+function handView(G,s){
+  var L=G&&G.lastLap, p=G&&G.r&&G.r[s]; if(!L||!p) return null;
+  var out={ s:s, b:L.b|0, none:false, c:null, top:null, topS:-1, res:"alone", war:0, before:p.pk.length, after:p.pk.length, tab:[], elsewhere:null };
+  var c=L.c?L.c[s]:null;
+  if(c==null){ out.none=true; out.why=p.out?(p.dnf&&p.dnf.why==="crash"?"crash":"cards"):frozenB(G)?"flag":G.tm&&G.tm.r&&G.tm.r[s]&&G.tm.r[s].fin?"finished":"down"; return out; }
+  out.c=c; out.before=p.bn!=null?p.bn:p.pk.length+1;
+  var tab=null; (L.tabs||[]).forEach(function(t){ if(t.s.indexOf(s)>=0) tab=t; });
+  if(tab&&!tab.alone&&tab.s.length>1){
+    out.tab=tab.s.slice();
+    var mv=val(G,c), best=-1, bs=-1, mx=mv, ties=0;
+    tab.s.forEach(function(x){ if(x===s||L.c[x]==null) return; var v=val(G,L.c[x]); if(v>best){ best=v; bs=x; } if(v>mx) mx=v; });
+    tab.s.forEach(function(x){ if(L.c[x]!=null&&val(G,L.c[x])===mx) ties++; });
+    out.topS=bs; out.top=bs>=0?L.c[bs]:null;
+    if(tab.war>0&&(mv===mx&&ties>1||G.o.onlyTied===false)){ out.war=tab.war; out.res=tab.win===s?"win":"lose"; if(mv===mx&&ties>1) out.tied=true; }
+    else if(tab.win===s||(mv===mx&&ties===1)) out.res="win";
+    else if(tab.win<0&&tab.dead) out.res="tie";
+    else out.res="lose";
+    if(out.res==="lose"&&tab.win>=0){ out.topS=tab.win; out.top=L.c[tab.win]!=null?L.c[tab.win]:out.top; }
+  } else if(tab&&tab.alone){ out.res="alone"; }
+  /* a war at another table: the one with the best-placed rider in it (the front) */
+  var ord=null, bestRk=1e9;
+  (L.tabs||[]).forEach(function(t){ if(t===tab||!(t.war>0)||t.alone) return;
+    var mx2=-1; t.s.forEach(function(x){ if(L.c[x]!=null){ var v=val(G,L.c[x]); if(v>mx2) mx2=v; } });
+    var tied=t.s.filter(function(x){ return L.c[x]!=null&&val(G,L.c[x])===mx2; });
+    var rk=1e9; tied.forEach(function(x){ var q=0; for(var y=0;y<G.n;y++) if(y!==x&&G.r[y].pk.length>G.r[x].pk.length) q++; if(q<rk) rk=q; });
+    if(rk<bestRk){ bestRk=rk; out.elsewhere={ seats:tied.slice(0,4), n:t.war }; } });
+  return out;
 }
 
 /* ---------------- the running order: every rider their own place 1..N ---------------- */
@@ -608,6 +655,6 @@ MX.Race={VER:VER,MINR:MINR,MAXR:MAXR,defaultOpts:defaultOpts,VERSIONS:VERSIONS,H
   newRace:newRace,legal:legal,apply:apply,step:step,battle:battle,run:run,defaultMove:defaultMove,need:needList,
   standings:standings,chest:chest,snapshot:snapshot,check:check,firstPlayer:firstPlayer,winnersOf:winnersOf,isWild:isWild,val:val,
   rank:rank,suit:suit,isRed:isRed,isJoker:isJoker,base:base,copyOf:copyOf,shortName:shortName,cardName:cardName,rankLabel:rankLabel,total:total,
-  isBeat:isBeat,lowestVal:lowestVal,canPlayB:canPlayB};
+  isBeat:isBeat,lowestVal:lowestVal,canPlayB:canPlayB,handView:handView};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Race;
 })(typeof window!=="undefined"?window:globalThis);
