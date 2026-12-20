@@ -377,6 +377,7 @@
 <script src="../skins.js"></script>
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
+<script src="../records.js"></script>
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
 </head>
@@ -752,7 +753,7 @@ function loadSaved(d){
   /* saves from before the Persian deck fix hold 2 jokers: deal the published 4 from the next round on */
   if(G.o&&G.o.jokerMode==="group"&&G.o.jokers===2&&d.cfg&&d.cfg.version==="persian"&&!(d.cfg.over&&d.cfg.over.jokers!=null)) G.o.jokers=4;
   Object.assign(cfg,d.cfg||{}); cfg.speed=normSpeed((d.cfg||{}).speed); cfg.skill=normSkill((d.cfg||{}).skill||d.G.skill); G.skill=cfg.skill; if(window.Rummy&&Rummy.Brain&&Rummy.Brain.afterLoad) Rummy.Brain.afterLoad(G); sel.clear(); pileFrom=null; flashCards={}; flashMeld=null; handoffOk=null; lastTurn=-1; drawnAt={}; busy=false;
-  stats=readStats(d.stats); ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey="";
+  stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey="";   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing
   logLines=[]; say("Saved game loaded — round "+G.round,true);
   closeBox(); closeHandoff(); closeWin(); showSetup(false); Sound.skip();
   setSpeedSeg(); setSkillSeg(); drawSetup();   // the New game page shows the loaded game's settings
@@ -854,7 +855,7 @@ function startGame(){
     res=fp.resolve(total,()=>cut.pop(),{rank:c=>c.r===1?14:c.r});
   }
   G=GM.newGame(Object.assign({names,humans,opts:curOpts()},fp?{dealer:(res.winner-1+total)%total}:{})); G.skill=normSkill(cfg.skill);   // startRound moves the deal on one seat
-  stats={ms:0}; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; ui.vseat=0; sortPrefs={}; closeBox(); closeHandoff();
+  stats={ms:0}; ui.rid=recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; ui.vseat=0; sortPrefs={}; closeBox(); closeHandoff();
   if(!fp){ logLines=[]; startRound(true); clockOn(); return; }
   logLines=[]; firstHold=true; startRound(true);
   clockOn();
@@ -904,10 +905,24 @@ function perform(a){
   return res;
 }
 
+function recId(){ return "rummy500-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+/* the record book (records.js): ONE entry when the game is over (never on Quit / Menu / New game). The places follow the Party host's own standings: the winning
+   side first, then by score; a team (A & B) is one place and each member is listed on it */
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid||ui.recGen===gen) return;
+    ui.recGen=gen;
+    const U=G.units||G.players.map((p,i)=>[i]), wu=G.winner, pl=[];
+    const order=U.map((u,k)=>({u:u,k:k,sc:(G.scores?G.scores[k]:G.players[u[0]].score)|0})).sort((a,b)=>(a.k===wu?-1:b.k===wu?1:0)||(b.sc-a.sc)||(a.k-b.k));
+    const v=R.VERSIONS.filter(x=>x.id===ui.rver)[0]||R.VERSIONS[0], hum=G.players.filter(p=>p.human).length;
+    order.forEach((r,i)=>r.u.forEach(pi=>{ const p=G.players[pi]; pl.push({name:p.name,cpu:!p.human,skill:p.human?null:normSkill(G.skill),place:r.k===wu?1:i+1,score:r.sc,text:r.sc+" pts"}); }));
+    Records.add({game:"rummy500",ver:v.id,vname:v.name,mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),players:pl});
+  }catch(e){}
+}
 function loop(){
   if(firstHold){ busy=true; render(); return; }   // the dealt table shows under the cut; no turn starts yet
   if(G.roundOver){
-    if(G.over){ Saves.del("rummy500","auto"); lastSnap=null; clockOff(); }   // a finished game is not offered as "Continue last game"
+    if(G.over){ Saves.del("rummy500","auto"); lastSnap=null; clockOff(); recordGame(); }   // a finished game is not offered as "Continue last game"
     else takeRoundSnap();
     busy=true; render(); setTimeout(showRound,Math.round((cur().human?500:900)*speedFactor())); return; }
   const p=cur();

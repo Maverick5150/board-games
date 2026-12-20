@@ -704,7 +704,7 @@ function barTitle(){
 }
 
 /* ================= saving ================= */
-function pack(){ if(!G) return null; var pk={G:JSON.parse(JSON.stringify(G)),cfg:JSON.parse(JSON.stringify(cfg)),view:ui.view}; var as=BOOTH?BOOTH.state():null; if(as) pk.ann=as; return pk; }   /* ann: the announcers' variety memory (plain JSON; a save without it loads as before) */
+function pack(){ if(!G) return null; var pk={G:JSON.parse(JSON.stringify(G)),cfg:JSON.parse(JSON.stringify(cfg)),view:ui.view}; pk.rms=Math.round(recPlayMs());   /* rms: the play time so far, for the record book (a save without it counts from 0) */ var as=BOOTH?BOOTH.state():null; if(as) pk.ann=as; return pk; }   /* ann: the announcers' variety memory (plain JSON; a save without it loads as before) */
 /* mxann4: the people's seasons on this device (the career book the announcers read: years before the season only), kept with every save */
 function keepCareer(){ try{ if(MX.Journal&&G) MX.Journal.keep(G); }catch(e){} }
 function annCareer(n){ try{ return MX.Journal?MX.Journal.career(null,n):[]; }catch(e){ return []; } }
@@ -719,6 +719,7 @@ function loadSaved(d){
   cfg.length=RD.MODE_OF[cfg.length]||"real";
   cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill((G.o&&G.o.skill)||cfg.skill); setSkillSeg(); setAuto(cfg.auto);
   resetUI();
+  ui.rid=G.over?"":recId(); recMs=+d.rms>0?+d.rms:0; recOn();   /* the record book: a loaded season is a new game (fresh id); one that is already over records nothing */
   ui.view=G.race?"race":"season"; ui.rc=G.race; ui.lap=0; ui.rmap=G.rmap?G.rmap.slice():null; ui.label=G.race?raceLabel():"";
   closeSheets(); closeWin();
   /* [bcast] */ if(!BCM) Sound.music(GAME); /* [/bcast] */
@@ -831,7 +832,7 @@ function startSeason(){
     if(my!==gen) return;
     var B=BG(); if(B&&B.toast&&B.toast.hide) B.toast.hide();
     try{ G=S.newSeason(D,IDX,seasonOpts(),humanList()); }catch(e){ toast("This season can't be raced: "+e.message); return; }
-    resetUI(); ui.view="season"; annNew(null);
+    resetUI(); ui.rid=recId(); recMs=0; recOn(); ui.view="season"; annNew(null);
     /* [bcast] */ if(!BCM) Sound.music(GAME); /* [/bcast] */
     save(); showSetup(false); setView("season"); armBack();
     focusTV($("goBtn"));
@@ -2520,9 +2521,32 @@ function openPodium(){
   fitCond($("podSheet"));
   $("podGo").addEventListener("click",function(){ sheetClose($("podBox"),"go"); setView("season"); if(G.over) finishSeason(); else drive(); });
 }
+/* ---- the record book (records.js): ONE entry when a season is over (never on Quit / Menu / New season). The rows are the RIDERS of the final standings (every place its own
+   number, as the Victory list shows them): every person who raced, then the best of the pros, 16 at most (the record book's limit); each person is a human, every pro a computer.
+   The play clock counts only while the page is on screen, and is kept in a save (rms). ---- */
+var recMs=0, rc0=0;
+function recOn(){ rc0=document.hidden?0:Date.now(); }
+function recOff(){ if(rc0){ recMs+=Date.now()-rc0; rc0=0; } }
+function recPlayMs(){ return recMs+(rc0?Date.now()-rc0:0); }
+document.addEventListener("visibilitychange",function(){ if(document.hidden) recOff(); else if(G&&!G.over&&!rc0) recOn(); });
+function recId(){ return "mxwar-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+function recordSeason(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid||ui.recGen===gen) return;
+    ui.recGen=gen;
+    var L=S.standings(G), take=[], o=G.o||{}, war=o.war||{};
+    L.forEach(function(r){ if(r.human) take.push(r); });
+    L.forEach(function(r){ if(!r.human&&take.length<16) take.push(r); });
+    take.sort(function(a,b){ return a.place-b.place; });
+    var bits=[G.year+" "+SHORTS[G.series], o.length==="half"?"Half length":"Real length"];
+    if(war.version&&war.version!=="three") bits.push("Classic War");
+    Records.add({game:GAME, ver:String(war.version||"three"), vname:bits.join(" \u00b7 "), mode:G.humans.length>1?"hot":"solo", gid:ui.rid, mins:Math.round(recPlayMs()/60000),
+      players:take.map(function(r){ return {name:G.riders[r.id].name, cpu:!r.human, skill:r.human?null:normSkill(o.skill), place:Math.min(99,r.place), score:r.pts, text:plural(r.pts,"pt")}; })});
+  }catch(e){}
+}
 function finishSeason(){
   if(ui.finished===gen){ openWin(); return; }
-  ui.finished=gen; ui.pendSeason=null;
+  ui.finished=gen; ui.pendSeason=null; recOff(); recordSeason();
   try{ BR.learn(G); }catch(e){}
   Saves.del(GAME,"auto");
   renderSeason();

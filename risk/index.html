@@ -351,6 +351,7 @@
 <script src="../skins.js"></script>
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
+<script src="../records.js"></script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 </head>
 <body class="bg-app bg-app--scene rk-in-setup">
@@ -711,7 +712,7 @@ function loadSaved(d){
   gen++; clearTimeout(aiTimer); clearTimeout(ui.winT); ui.winT=0; ui.defA=null;
   G=d.G; G.rnd=Math.random; Object.assign(cfg,d.cfg||{}); handoffOk=null; setSpeedSeg();   // an old save's "normal" reads as medium
   cfg.skill=normSkill((d.cfg||{}).skill||G.skill); G.skill=cfg.skill; if(R.Brain&&R.Brain.afterLoad) R.Brain.afterLoad(G); setSkillSeg();   // old saves = Normal
-  stats=readStats(d.stats); seenLog=G.log.length; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; ui.focusKey="";
+  stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; seenLog=G.log.length; ui.winShown=-1;   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing ui.result=false; ui.strip=""; ui.hoKey=""; ui.focusKey="";
   $("setup").classList.remove("show"); $("winBox").classList.remove("show"); closeWin(); Sound.skip();
   drawSetup();   // the New game page shows the loaded game's settings
   startUI(); showSetup(false); clockOn(); armBack(); drive();
@@ -766,7 +767,7 @@ function startGame(){
   const B=BG(), fp=B&&B.firstPlayer;
   const res=fp?fp.resolve(total,()=>1+Math.floor(Math.random()*6)):null;
   G=E.newGame(Object.assign({names:names,humans:humans,colors:colors,opts:curOpts(),skill:normSkill(cfg.skill)},res?{first:res.winner}:{})); G.skill=normSkill(cfg.skill);
-  stats={ms:0,turns:0}; seenLog=0; clearTimeout(ui.winT); ui.winT=0; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; ui.focusKey="";
+  stats={ms:0,turns:0}; ui.rid=recId(); ui.rver=cfg.version; seenLog=0; clearTimeout(ui.winT); ui.winT=0; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; ui.focusKey="";
   handoffOk=null; startUI(); clockOn();
   if(!res){ drive(); return; }
   const g=gen;
@@ -946,7 +947,20 @@ function showHandoff(p){
   $("hoBtn").addEventListener("click",()=>{ handoffOk=G.turn; ui.focusKey=""; closeHandoff(); refresh(); drive(); });
 }
 function winText(w){ return G.o.mode==="mission"&&w.mission?"Mission complete: "+E.missionText(G,w.mission):G.o.mode==="capital"?"All required headquarters captured.":"The whole world is conquered."; }
-function showWin(){
+function recId(){ return "risk-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+/* the record book (records.js): ONE entry when the game is won (never on Quit / Menu / New game). The engine keeps no elimination order, so the places follow the Party host's
+   own standings: the winner, then the players still in (most territories first), then the ones who are out; every place is its own number; the neutral army is not a player */
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid||ui.recGen===gen) return;
+    ui.recGen=gen;
+    const ps=G.players.map((p,i)=>({p:p,i:i,n:E.owned(G,i).length})).filter(r=>!r.p.neutral).sort((a,b)=>(a.i===G.winner?-1:b.i===G.winner?1:0)||((b.p.alive?1:0)-(a.p.alive?1:0))||(b.n-a.n)||(a.i-b.i));
+    const v=E.VERSIONS.filter(x=>x.id===ui.rver)[0]||E.VERSIONS[0], hum=ps.filter(r=>r.p.human).length;
+    Records.add({game:"risk",ver:v.id,vname:v.name,mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),
+      players:ps.map((r,i)=>({name:r.p.name,cpu:!r.p.human,skill:r.p.human?null:normSkill(G.skill),place:r.i===G.winner?1:i+1,text:r.p.alive?r.n+" territor"+(r.n===1?"y":"ies"):"Out"}))});
+  }catch(e){}
+}
+function showWin(){ recordGame();
   const w=G.players[G.winner];
   if(luxe()&&BG().win){
     // the Victory opens once a game, a moment after the last conquest (the map shows it); behind the Menu it waits for "See the result"
