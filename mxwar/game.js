@@ -964,6 +964,9 @@ var V3=null, v3state="off", v3gl=null, v3wait={};
 var GFX=[["auto","Auto"],["firetv","Fire TV"],["balanced","Balanced"],["high","High"],["ultra","Ultra"],["2d","Classic 2D"]], GFXK="bg_mxwar_gfx", CAMK="bg_mxwar_cam", SLOWK="bg_mxwar_gfx_slow";
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,String(v)); }catch(e){} }
+/* the remembered camera (fix 7, 2026-12-20): the Director (TV style, follows the action) is the default. Before this version every stop of the camera button was saved, so a camera pressed by accident (Chase: the person's rider)
+   stayed for ever. A save with no version marker is from before: it is dropped once and the Director is back; a camera chosen after this version carries the marker and is kept. (Party TV: tvCam in firestick/games/mxwar.js, the same rule.) */
+function camSaved(){ var cm=lsGet(CAMK); if(lsGet(CAMK+"_v")!=="2"){ lsSet(CAMK+"_v","2"); if(cm){ lsSet(CAMK,null); cm=null; } } return cm; }
 /* the Graphics choice on this device: "auto" | a quality tier | "2d" */
 function gfx(){ var v=lsGet(GFXK); return v==="2d"||v==="firetv"||v==="balanced"||v==="high"||v==="ultra"?v:"auto"; }
 /* a TV or the Android TV app's WebView: its Auto quality is the FIRE TV tier (the Fire TV Stick class) */
@@ -989,7 +992,7 @@ function load3D(){
   var pre=MX.Course&&MX.Layouts&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js"].map(loadScript));
   pre.then(function(){ return imp(new URL("race3d.js",location.href).href); }).then(function(m){
     if(!m||!m.supported||!m.supported()){ v3state="failed"; v3gl=false; mode3D(); drawGfx(); released3D(); return; }   /* (no WebGL2 here after all: the classic 2D view for this visit) */
-    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=lsGet(CAMK); if(cm&&V3.camMode) V3.camMode(cm); }
+    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); }
     catch(e){ v3state="failed"; V3=null; try{ console.warn("mxwar: no 3D view",e); }catch(x){} }
     mode3D(); drawGfx();
     if(ui.view==="race"&&ui.rc&&!setupShown()){ ui.trk3=null; layoutArena(); trackRiders(); trackShow(); }
@@ -1036,7 +1039,7 @@ function mode3D(){ var on=race3D(); document.body.classList.toggle("mx-3d",on); 
 /* the camera presets (the view's own list: Director, Chase, Broadcast, ...): the button over the picture, C or Play/Pause on a remote */
 function camName(){ if(!V3||!V3.camModes) return ""; var id=V3.camMode(), l=V3.camModes().filter(function(x){ return x.id===id; })[0]; return l?l.name:""; }
 function camLabel(){ var b=$("camBtn"), n=camName(); if(!b||!n) return; $("camName").textContent=n; b.setAttribute("aria-label","Camera: "+n+". Change the camera"); if(b.offsetWidth) $("arena").style.setProperty("--cam-w",b.offsetWidth+"px"); }   /* (mxfix1: the cards chip takes the rest of the row) */
-function camNext(){ if(!race3D()||!V3.camNext) return; var id=V3.camNext(); lsSet(CAMK,id); camLabel(); toast("Camera: "+camName(),{icon:"info",ms:1400}); }
+function camNext(){ if(!race3D()||!V3.camNext) return; var id=V3.camNext(); lsSet(CAMK,id); lsSet(CAMK+"_v","2"); camLabel(); toast("Camera: "+camName(),{icon:"info",ms:1400}); }
 /* the moments the 3D picture shows (hooks.shown: the holeshot into turn 1, a crash, a pass into the top 10, a lapped rider, the checkered flag): the
    announcers call them as they show, and the page's own holeshot banner waits for it (seen3D) */
 function shown3D(kind,info){ if(!race3D()) return; annShown(kind,info); if(kind==="holeshot") v3wait.hsSeen=true; var w=v3wait[kind]; if(w){ v3wait[kind]=null; w.forEach(function(f){ try{ f(); }catch(e){} }); } }
