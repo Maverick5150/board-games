@@ -31,6 +31,13 @@ var CSS=[
 ".scAns.ok{background:#1f6b36;border-color:#5fe08a}.scAns.dup{background:#6b2a1f;border-color:#ff8a6a;text-decoration:line-through;opacity:.85}.scAns.invalid{background:#444;border-color:#888;opacity:.7;text-decoration:line-through}",
 ".scAns.chal{cursor:pointer}.scAns.me{box-shadow:0 0 0 2px #ffd23f}",
 ".scAns .x{font-size:10px;font-weight:700;opacity:.85}",
+".scAns.ref{background:#6b2a1f;border-color:#ff8a6a;opacity:.92}.scAns.ref .t{text-decoration:line-through;text-decoration-color:#ff6a55}",
+".scCell{display:flex;flex-direction:column;gap:4px;min-width:0}",
+".scRow input.used{border-color:#d6322b;background:#fde8e4;text-decoration:line-through;text-decoration-color:#d6322b}",
+".scMsg{font-size:11.5px;font-weight:800;color:#ffb4a8}.scMsg:empty{display:none}.scMsg.is-fix{color:#bff0c9}",
+".scUndo{margin-left:6px;padding:4px 6px;background:none;border:0;color:#ffd23f;font:inherit;font-weight:900;text-decoration:underline;cursor:pointer}",
+".scSug{display:flex;flex-wrap:wrap;gap:6px}.scSug:empty{display:none}",
+".scSugB{min-height:38px;padding:6px 13px;border:2px solid #ffd23f;border-radius:999px;background:#fffdf6;color:#1a1200;font:800 13px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}.scSugB:focus{outline:none;box-shadow:0 0 0 3px #f2bf2488}",
 ".scTot{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}.scTot div{background:#00000066;border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px;border:2px solid transparent}.scTot b{color:#ffd23f}",
 "table.scTab{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}table.scTab th,table.scTab td{padding:7px 5px;text-align:right;border-bottom:1px solid #ffffff22}table.scTab th:first-child,table.scTab td:first-child{text-align:left}",
 ".scModal{position:fixed;inset:0;z-index:80;background:#0b0618ee;display:none;align-items:center;justify-content:center;padding:14px}.scModal.show{display:flex}",
@@ -95,6 +102,15 @@ var LX=[
 ".scAns.chal.me{box-shadow:0 0 0 .1875rem var(--gold-400),0 2px 0 .1875rem rgba(0,0,0,.2)}",
 ".scAns.chal:focus{outline:none}",
 ".scAns.chal:focus-visible,.scAns.chal.is-focus{box-shadow:var(--focus-ring);position:relative;z-index:2}",
+".scAns.ref{background:#f6dcd4;border-color:#b5513c;color:#4d1a0f}.scAns.ref .t{text-decoration:line-through;text-decoration-color:#c2362b;text-decoration-thickness:.12em}",
+".scCell{display:grid;gap:.25rem;min-width:0}",
+".scRow input.used{border-bottom:3px dashed #b3392f;background:#fdeeea;text-decoration:line-through;text-decoration-color:#c2362b}",
+".scMsg{font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:#a3281f}.scMsg:empty{display:none}.scMsg.is-fix{color:#1f6b3a}",
+".scUndo{min-height:2rem;margin-left:.4rem;padding:0 .4rem;background:none;border:0;color:#16286b;font:inherit;font-weight:var(--fw-ui-strong);text-decoration:underline;cursor:pointer}",
+".scUndo:focus{outline:none}.scUndo:focus-visible,.scUndo.is-focus{box-shadow:var(--focus-ring);border-radius:.25rem}",
+".scSug{display:flex;flex-wrap:wrap;gap:.4rem}.scSug:empty{display:none}",
+".scSugB{min-height:var(--tap);padding:.25rem .875rem;border:0;border-radius:var(--r-pill);background:#fff;color:#16286b;font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);box-shadow:inset 0 0 0 2px rgba(35,58,138,.55),0 2px 0 rgba(0,0,0,.18);cursor:pointer;touch-action:manipulation}",
+".scSugB b{font-weight:var(--fw-ui-strong)}.scSugB:focus{outline:none}.scSugB:focus-visible,.scSugB.is-focus{box-shadow:var(--focus-ring);position:relative;z-index:2}",
 ".scNone{padding:.25rem 0;font:var(--fw-ui) var(--fs-sm)/1.2 var(--font-ui);color:var(--text-on-paper-muted)}",
 ".scTotals{margin:.875rem 0 0}",
 ".scWin{display:flex;align-items:center;justify-content:center;gap:.6rem;margin:.875rem 0 0;font:400 var(--fs-2xl)/1.15 var(--font-display);color:var(--gold-100);text-align:center}",
@@ -159,7 +175,7 @@ function create(cfg){
   if(L&&typeof window!=="undefined"){
     syncTop(); window.addEventListener("resize",syncTop); document.addEventListener("bgui:tv",function(){ setTimeout(syncTop,50); });
     root.addEventListener("focusin",function(e){
-      var t=e.target; if(!t||!t.matches||!t.matches("input,.scAns.chal,.scLet button")) return;
+      var t=e.target; if(!t||!t.matches||!t.matches("input,.scAns.chal,.scLet button,.scSugB,.scUndo")) return;
       setTimeout(function(){
         if(!t.isConnected) return;
         var hd=root.querySelector(".scHead"), dk=root.querySelector(".scDock"), r=t.getBoundingClientRect(), pad=Math.round(window.innerHeight*0.03);
@@ -178,8 +194,73 @@ function create(cfg){
   function openModal(h,must){ modal.querySelector("#scsh").innerHTML=h; modal.classList.add("show"); var B=BGu(); if(B&&!B.sheet.isOpen(modal)) B.sheet.open(modal,{dismissible:!must,onClose:function(){ if(!closing){ modal.classList.remove("show"); modal.dataset.vote=""; } }}); }
   function closeModal(){ modal.classList.remove("show"); modal.dataset.vote=""; var B=BGu(); if(B&&B.sheet.isOpen(modal)){ closing=true; try{ B.sheet.close(modal); }finally{ closing=false; } } }
   function send(a){ var r=cfg.send(a); if(r&&r.ok===false&&cfg.toast) cfg.toast(r.msg||"Not allowed."); return r; }
+  /* ---------- live help while typing (referee.js): the first-letter marks, "already used", spelling chips, one quiet auto-fix with Undo ---------- */
+  var KEYB=' autocapitalize="words" autocorrect="on" spellcheck="true" enterkeyhint="next"';   // the phone's own keyboard helps; the chips never fight it
+  function cellHTML(inputHTML){ return '<span class="scCell">'+inputHTML+'<span class="scMsg" aria-live="polite"></span><span class="scSug" role="group" aria-label="Spelling suggestions"></span></span>'; }
+  function RFE(){ return Sc.Referee||null; }
+  function dpadOn(){ var B=typeof window!=="undefined"?window.BGUI:null; return !!(B&&B.focus&&B.focus.enabled); }
+  function spellOn(){ return !!(S&&S.o&&S.o.autoSpell!==false&&RFE()); }
+  function allInputs(){ return Array.prototype.slice.call(root.querySelectorAll("input[data-s]")); }
+  function cellOf(inp){ return inp.parentNode; }
+  function ctxOf(inp){ var s=(S&&S.slots[+inp.dataset.s])||{}; return {cat:s.cat||null,letter:s.letter}; }
+  function paintMsgs(){
+    var RF=RFE(), ins=allInputs(); if(!S||!ins.length) return;
+    var marks=RF&&RF.usedMarks?RF.usedMarks(ins.map(function(i){ return {raw:i.value,s:+i.dataset.s,k:+i.dataset.k}; }),S.o):[];
+    ins.forEach(function(inp,i){
+      var v=inp.value.trim(), lt=(S.slots[+inp.dataset.s]||{}).letter, ok=!!v&&E.startsWith(v,lt), bad=!!v&&S.o.startRule==="must"&&!ok, mk=marks[i], m=cellOf(inp).querySelector(".scMsg"), txt="", cls="";
+      inp.classList.toggle("good",ok&&!mk); inp.classList.toggle("bad",bad); inp.classList.toggle("used",!!mk); inp.setAttribute("aria-invalid",(bad||mk)?"true":"false");
+      if(mk){ txt=mk.sameLine?"Already written in this category":"Already used on line "+mk.line; cls=" is-used"; }
+      else if(inp._fixed){ txt='Fixed to <b>'+esc(inp._fixed.to)+'</b> · <button type="button" class="scUndo">Undo</button>'; cls=" is-fix"; }
+      else if(bad){ txt="Must start with "+esc(lt); cls=" is-bad"; }
+      if(m&&(m.innerHTML!==txt||m.className!=="scMsg"+cls)){ m.innerHTML=txt; m.className="scMsg"+cls; }
+    });
+  }
+  var sugSeq=0, sugTimer=0;
+  function drawChips(inp,list){
+    var box=cellOf(inp).querySelector(".scSug"); if(!box) return;
+    if(box.contains(document.activeElement)) return;   // a chip the D-pad (or Tab) is on is never swapped out from under the player (the late online suggestions wait)
+    box.innerHTML=(list||[]).map(function(c){ return '<button type="button" class="scSugB '+c.k+'" data-t="'+esc(c.t)+'">'+(c.k==="fix"?'Did you mean <b>'+esc(c.t)+'</b>?':'<b>'+esc(c.t)+'</b>')+'</button>'; }).join("");
+  }
+  function clearChips(inp){ var box=cellOf(inp).querySelector(".scSug"); if(box&&box.firstChild) box.innerHTML=""; }
+  function showChips(inp){
+    if(!spellOn()||!inp.value.trim()||inp.disabled){ clearChips(inp); return; }
+    var RF=RFE(), ctx=ctxOf(inp), typed=inp.value, local=RF.suggest(ctx,typed,3), seq=++sugSeq; drawChips(inp,local);
+    clearTimeout(sugTimer);   // the online help (Datamuse) waits for a pause in the typing and never blocks it
+    sugTimer=setTimeout(function(){ if(seq!==sugSeq||!inp.isConnected||inp.value!==typed) return;
+      RF.onlineSuggest(ctx,typed).then(function(on){ if(seq!==sugSeq||!inp.isConnected||inp.value!==typed||!on||!on.length) return; drawChips(inp,RF.mergeChips(local,on,3)); },function(){}); },350);
+  }
+  /* one clear typo, replaced when the box is left / Enter / the time is up. Undo (6 s) puts the player's own spelling back and it is never fixed again */
+  function fixInput(inp){
+    if(!spellOn()||inp._fixed) return false; var v=inp.value; if(!v.trim()||inp.dataset.nofix===E.fold(v)) return false;
+    var fx=RFE().autoFix(ctxOf(inp),v); if(!fx) return false;
+    inp._fixed={from:v,to:fx.text}; inp.value=fx.text; clearTimeout(inp._ft); inp._ft=setTimeout(function(){ inp._fixed=null; if(inp.isConnected) paintMsgs(); },6000);
+    paintMsgs(); return true;
+  }
+  function focusNext(inp){ var all=allInputs(), i=all.indexOf(inp); if(all[i+1]) all[i+1].focus(); else inp.blur(); }
+  function wireInputs(){
+    allInputs().forEach(function(inp){
+      inp.addEventListener("input",function(){ inp._fixed=null; clearTimeout(inp._ft); paintMsgs(); showChips(inp); });
+      inp.addEventListener("focus",function(){ showChips(inp); });
+      inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); var fixed=fixInput(inp);
+        var chip=(!fixed&&dpadOn())?cellOf(inp).querySelector(".scSugB.fix"):null;   // on a TV remote a "Did you mean" chip is reached from here: OK on the keyboard's Done lands on it (OK picks it, Down goes on)
+        if(chip){ chip.focus(); return; } clearChips(inp); focusNext(inp); } });
+    });
+    paintMsgs();
+  }
+  /* leaving a box (focus goes outside its cell, not to one of its own chips) fixes a clear typo and hides the chips; a tap on a chip never takes the focus off the box (the phone keyboard stays up) */
+  root.addEventListener("mousedown",function(e){ if(e.target.closest&&e.target.closest(".scSugB,.scUndo")) e.preventDefault(); });
+  root.addEventListener("focusout",function(e){
+    var cell=e.target&&e.target.closest?e.target.closest(".scCell"):null; if(!cell) return;
+    setTimeout(function(){ if(!cell.isConnected||cell.contains(document.activeElement)) return; var inp=cell.querySelector("input"); if(!inp) return; if(S&&S.phase==="write"&&!sent) fixInput(inp); clearChips(inp); },0);
+  });
+  root.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest(".scSugB,.scUndo"); if(!b||!S||S.phase!=="write") return;
+    var inp=b.closest(".scCell").querySelector("input");
+    if(b.classList.contains("scUndo")){ if(inp._fixed){ inp.dataset.nofix=E.fold(inp._fixed.from); inp.value=inp._fixed.from; inp._fixed=null; clearTimeout(inp._ft); paintMsgs(); showChips(inp); inp.focus(); } return; }
+    inp.value=b.dataset.t; inp._fixed=null; sugSeq++; clearChips(inp); paintMsgs(); focusNext(inp);
+  });
   function readInputs(){ var out=[]; root.querySelectorAll(".scRow").forEach(function(row){ var arr=[]; row.querySelectorAll("input").forEach(function(i){ arr.push(i.value); }); out.push(arr); }); return out; }
-  function submit(){ if(sent) return; sent=true; var a=readInputs(); send({t:"submit",answers:a}); render(); }
+  function submit(){ if(sent) return; if(spellOn()) allInputs().forEach(function(i){ fixInput(i); }); sent=true; var a=readInputs(); send({t:"submit",answers:a}); render(); }
   function startTimer(){ clearInterval(tick); tick=setInterval(function(){ if(!S||S.phase!=="write"||sent) return; var left=(deadline-Date.now())/1000; paintTimer(left); if(left<=0){ submit(); } },250); }
   function paintTimer(left){
     var t=root.querySelector("#scTimer"), b=root.querySelector("#scBar i"); if(!t) return;
@@ -208,29 +289,26 @@ function create(cfg){
     var rule=kw?'Write <span class="scLab">'+esc(S.slots[0].label)+'</span> for each letter':'Every answer starts <span class="nw">with <b>'+esc(S.letter)+'</b></span>';
     var notes=[]; if(!kw&&o.startRule==="bonus") notes.push("2 points if it starts with "+S.letter+", 1 if not"); if(per>1) notes.push("up to "+per+" answers per category");
     var rows=S.slots.map(function(s,i){
-      var ins=""; for(var k=0;k<per;k++) ins+='<input id="scI'+i+'_'+k+'" data-s="'+i+'" data-k="'+k+'" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="'+esc(s.letter)+'…" aria-label="'+(kw?"Starts with "+esc(s.letter):esc(s.label))+(per>1?", answer "+(k+1):"")+'" value="'+esc(((S.myAnswers||[])[i]||[])[k]||"")+'">';
+      var ins=""; for(var k=0;k<per;k++) ins+=cellHTML('<input id="scI'+i+'_'+k+'" data-s="'+i+'" data-k="'+k+'" type="text" maxlength="60" autocomplete="off"'+KEYB+' placeholder="'+esc(s.letter)+'…" aria-label="'+(kw?"Starts with "+esc(s.letter):esc(s.label))+(per>1?", answer "+(k+1):"")+'" value="'+esc(((S.myAnswers||[])[i]||[])[k]||"")+'">');
       return '<li class="scRow"><span class="n">'+(i+1)+'</span>'+(kw?'<span class="lb scKwL" aria-hidden="true">'+esc(s.letter)+'</span>':'<label class="lb" for="scI'+i+'_0">'+esc(s.label)+'</label>')+'<span class="ins">'+ins+'</span></li>';
     }).join("");
     root.innerHTML='<div class="scPad">'+headL("letter",round,rule,true)+'<div class="scBody bg-surface--paper">'+(notes.length?'<p class="scNote">'+esc(notes.join(" · "))+'</p>':'')+
       '<ol id="scForm" class="scSheet'+(per>1?' is-multi':'')+'" style="--rows:'+Math.ceil(n/2)+';--per:'+per+'">'+rows+'</ol></div>'+dockL("scDone","I'm done","check")+'</div>';
     sent=false;
-    root.querySelectorAll("input").forEach(function(inp){
-      inp.addEventListener("input",function(){ var v=inp.value.trim(), lt=S.slots[+inp.dataset.s].letter, bad=!!v&&S.o.startRule==="must"&&!E.startsWith(v,lt); inp.classList.toggle("good",!!v&&E.startsWith(v,lt)); inp.classList.toggle("bad",bad); inp.setAttribute("aria-invalid",bad?"true":"false"); });
-      inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); var all=Array.prototype.slice.call(root.querySelectorAll("input")), i=all.indexOf(inp); if(all[i+1]) all[i+1].focus(); else inp.blur(); } });
-    });
+    wireInputs();
     root.querySelector("#scDone").addEventListener("click",function(){ submit(); });
     var secs=S.secLeft!=null?S.secLeft:S.o.timer; deadline=Date.now()+secs*1000; startTimer(); startRing(secs); paintTimer(secs);
   }
   function chipL(e,scored){
-    var o=S.o, cls=e.status==="ok"?"ok":(e.status==="dup"?"dup":"invalid"), canC=!scored&&o.judge==="vote"&&(e.status==="ok"||e.status==="dup"), chal=(S.challenges||[]).filter(function(c){ return c.slot===e.slot&&c.p===e.p&&c.k===e.k; })[0];
+    var o=S.o, cls=(e.status==="ok"?"ok":(e.status==="dup"?"dup":"invalid"))+(e.by==="Referee"&&e.status!=="ok"?" ref":""), canC=!scored&&o.judge==="vote"&&(e.status==="ok"||e.status==="dup"), chal=(S.challenges||[]).filter(function(c){ return c.slot===e.slot&&c.p===e.p&&c.k===e.k; })[0];
     var attrs=' data-s="'+e.slot+'" data-p="'+e.p+'" data-k="'+e.k+'"', mine=e.p===S.me?" me":"", btn=canC&&!chal;
     var inner='<span class="ico">'+ic(e.status==="ok"?"check":"close")+'</span><span class="t">'+esc(e.raw)+'</span>'+(e.pts?'<b>+'+e.pts+'</b>':'')+
-      '<span class="cap"><span class="w">'+esc(playerName(e.p))+'</span>'+(chal?'<span class="x">challenged: '+(chal.label?esc(chal.label):chal.state==="open"?"voting…":chal.state==="accepted"?"kept":"voted out")+'</span>':(e.status!=="ok"&&e.reason?'<span class="x">'+esc(e.reason)+'</span>':''))+'</span>';
+      '<span class="cap"><span class="w">'+esc(playerName(e.p))+'</span>'+(chal?'<span class="x">challenged: '+(chal.label?esc(chal.label):chal.state==="open"?"voting…":chal.state==="accepted"?"kept":"voted out")+'</span>':(e.status!=="ok"&&e.reason?'<span class="x">'+(e.by?esc(e.by)+": ":"")+esc(e.reason)+'</span>':''))+'</span>';
     return btn?'<button type="button" class="scAns '+cls+' chal'+mine+'"'+attrs+' aria-label="Challenge '+esc(playerName(e.p))+"'s answer: "+esc(e.raw)+'">'+inner+'</button>':'<span class="scAns '+cls+mine+'"'+attrs+'>'+inner+'</span>';
   }
   function reviewL(res,scored){
     var o=S.o, kw=o.mode==="keyword";
-    var rule=scored?"Everyone's answers and points":(o.judge==="vote"?"Tap someone's answer to challenge it":"Answers are checked automatically");
+    var rule=scored?"Everyone's answers and points":(o.judge==="vote"?"Tap someone's answer to challenge it":(o.judge==="ref"?(S.refChecking?"The referee is checking the answers…":"The referee has checked every answer"):"Answers are checked automatically"));
     var slots=S.slots.map(function(s,i){
       var list=res.entries.filter(function(e){ return e.slot===i&&e.raw; });
       var chips=list.map(function(e){ return chipL(e,scored); }).join("")||'<span class="scNone">no answers</span>';
@@ -250,14 +328,11 @@ function create(cfg){
     var h='<div class="scTop"><div class="scLetter'+(kw?" kw":"")+'">'+(kw?esc(S.keyword):esc(S.letter))+'</div><div class="scTimer" id="scTimer">0:00</div></div><div class="scBar" id="scBar"><i></i></div>';
     h+='<div class="scHint">'+(kw?'Key word <b>'+esc(S.keyword)+'</b> — write <b>'+esc(S.slots[0].label)+'</b> for each letter':'Every answer must start with <b>'+esc(S.letter)+'</b>'+(o.startRule==="bonus"?' (2 points if it does, 1 if not)':'')+(o.answersPer>1?' · up to '+o.answersPer+' answers per category':''))+(S.tieActive?' · tie-break round':' · round '+S.round+(o.mode==="keyword"?'':'/'+S.rounds))+'</div>';
     h+='<div id="scForm">'+S.slots.map(function(s,i){
-      var ins=""; for(var k=0;k<o.answersPer;k++) ins+='<input data-s="'+i+'" data-k="'+k+'" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="'+(kw?esc(s.letter)+"…":esc(s.letter)+"…")+'" value="'+esc(((S.myAnswers||[])[i]||[])[k]||"")+'">';
+      var ins=""; for(var k=0;k<o.answersPer;k++) ins+=cellHTML('<input data-s="'+i+'" data-k="'+k+'" type="text" maxlength="60" autocomplete="off"'+KEYB+' placeholder="'+(kw?esc(s.letter)+"…":esc(s.letter)+"…")+'" value="'+esc(((S.myAnswers||[])[i]||[])[k]||"")+'">');
       return '<div class="scRow"><span class="n">'+(i+1)+'</span><span class="lb">'+(kw?'<b style="font-size:20px;color:#ffd23f">'+esc(s.letter)+'</b>':esc(s.label))+'</span><span class="ins">'+ins+'</span></div>';
     }).join("")+'</div><div class="scBtns"><button class="'+(L?"bg-btn bg-btn--primary bg-btn--lg":"pri")+'" id="scDone">'+(L?ic("check")+"I\'m done":"✓ I\'m done")+'</button></div>';
     root.innerHTML=h; sent=false;
-    root.querySelectorAll("input").forEach(function(inp){
-      inp.addEventListener("input",function(){ var v=inp.value.trim(), L=S.slots[+inp.dataset.s].letter; inp.classList.toggle("good",!!v&&E.startsWith(v,L)); inp.classList.toggle("bad",!!v&&S.o.startRule==="must"&&!E.startsWith(v,L)); });
-      inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); var all=Array.prototype.slice.call(root.querySelectorAll("input")), i=all.indexOf(inp); if(all[i+1]) all[i+1].focus(); else inp.blur(); } });
-    });
+    wireInputs();
     var d=root.querySelector("#scDone"); d.addEventListener("click",function(){ submit(); });
     deadline=Date.now()+(S.secLeft!=null?S.secLeft:S.o.timer)*1000; startTimer(); paintTimer((deadline-Date.now())/1000);
   }
@@ -267,12 +342,12 @@ function create(cfg){
     if(L) return reviewL(res,scored);
     var o=S.o, me=S.me, h='';
     h+='<div class="scTop"><div class="scLetter'+(S.keyword?" kw":"")+'">'+(S.keyword?esc(S.keyword):esc(S.letter))+'</div></div>';
-    h+='<div class="scHint">'+(scored?'Round '+S.round+' scored':'Scoring — '+(o.judge==="vote"?'tap someone\'s answer to challenge it':'answers are checked automatically'))+'</div>';
+    h+='<div class="scHint">'+(scored?'Round '+S.round+' scored':'Scoring — '+(o.judge==="vote"?'tap someone\'s answer to challenge it':(o.judge==="ref"?(S.refChecking?'the referee is checking the answers…':'the referee has checked every answer'):'answers are checked automatically')))+'</div>';
     h+=S.slots.map(function(s,i){
       var list=res.entries.filter(function(e){ return e.slot===i&&e.raw; });
       var chips=list.map(function(e){
-        var cls=e.status==="ok"?"ok":(e.status==="dup"?"dup":"invalid"), canC=!scored&&o.judge==="vote"&&(e.status==="ok"||e.status==="dup"), chal=(S.challenges||[]).filter(function(c){ return c.slot===e.slot&&c.p===e.p&&c.k===e.k; })[0];
-        return '<span class="scAns '+cls+(canC&&!chal?" chal":"")+(e.p===me?" me":"")+'" data-s="'+e.slot+'" data-p="'+e.p+'" data-k="'+e.k+'"><span class="w">'+esc(playerName(e.p))+'</span>'+esc(e.raw)+(e.pts?'<b>+'+e.pts+'</b>':'')+(chal?'<span class="x">⚖ '+(chal.label?esc(chal.label):chal.state==="open"?"voting…":chal.state==="accepted"?"kept":"voted out")+'</span>':(e.status!=="ok"&&e.reason?'<span class="x">'+esc(e.reason)+'</span>':''))+'</span>';
+        var cls=(e.status==="ok"?"ok":(e.status==="dup"?"dup":"invalid"))+(e.by==="Referee"&&e.status!=="ok"?" ref":""), canC=!scored&&o.judge==="vote"&&(e.status==="ok"||e.status==="dup"), chal=(S.challenges||[]).filter(function(c){ return c.slot===e.slot&&c.p===e.p&&c.k===e.k; })[0];
+        return '<span class="scAns '+cls+(canC&&!chal?" chal":"")+(e.p===me?" me":"")+'" data-s="'+e.slot+'" data-p="'+e.p+'" data-k="'+e.k+'"><span class="w">'+esc(playerName(e.p))+'</span>'+esc(e.raw)+(e.pts?'<b>+'+e.pts+'</b>':'')+(chal?'<span class="x">⚖ '+(chal.label?esc(chal.label):chal.state==="open"?"voting…":chal.state==="accepted"?"kept":"voted out")+'</span>':(e.status!=="ok"&&e.reason?'<span class="x">'+(e.by?esc(e.by)+": ":"")+esc(e.reason)+'</span>':''))+'</span>';
       }).join("")||'<span style="opacity:.6;font-size:12px">no answers</span>';
       return '<div class="scSlot"><div class="scCat"><span>'+(i+1)+'.</span>'+(S.o.mode==="keyword"?'<b style="color:#ffd23f">'+esc(s.letter)+'</b> — ':'')+esc(s.label)+'</div>'+chips+'</div>';
     }).join("");
@@ -318,7 +393,7 @@ function create(cfg){
     halt(); built=key;
     if(S.phase==="review"){
       root.innerHTML=reviewHTML(S.review,false)+(L?dockL("scReady",cfg.readyLabel||"Done scoring","check"):'<div class="scBtns"><button class="pri" id="scReady">'+(cfg.readyLabel||"Done scoring ▶")+'</button></div>');
-      var rb=root.querySelector("#scReady"); if(rb) rb.addEventListener("click",function(){ send({t:"ready"}); });
+      var rb=root.querySelector("#scReady"); if(rb){ rb.addEventListener("click",function(){ if(!S.refChecking) send({t:"ready"}); }); if(S.refChecking){ rb.disabled=true; rb.setAttribute("aria-busy","true"); } }
       voteCheck(); return;
     }
     if(S.phase==="scored"||S.phase==="over"){
