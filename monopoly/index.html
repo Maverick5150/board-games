@@ -109,6 +109,8 @@
   .mn-neg{color:var(--danger-text)}
   .mn-note{margin:.25rem 0 .875rem; font:var(--fw-body) var(--fs-sm)/1.4 var(--font-ui); color:var(--text-2)}
   .mn-note b{color:var(--text-1)}
+  .mn-refuse{margin:.25rem 0 .75rem; padding:.6rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge); border-left:3px solid var(--danger); font:var(--fw-body) var(--fs-sm)/1.4 var(--font-ui); color:var(--danger-text)}
+  .mn-gate{margin:.25rem 0 .75rem; font:var(--fw-body) var(--fs-sm)/1.4 var(--font-ui); color:var(--text-2)}
   .mn-acts{display:grid; gap:.625rem; margin:.875rem 0 0}
   .mn-acts .bg-btn{white-space:normal}
   .mn-acts--2{display:grid; grid-template-columns:1fr 1fr; gap:inherit}
@@ -450,6 +452,7 @@
 <script src="../names.js"></script>
 <script src="board.js"></script>
 <script src="brain.js"></script>
+<script src="../firestick/monorules.js"></script>
 <script src="editions/index.js"></script>
 <script src="edition.js"></script>
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
@@ -651,6 +654,10 @@ const RULES={
  noAuction:false,                // auctions ON = official
  buyAfterLap:false,
  noTradeUntilAllOwned:false,
+ tradeLimit:true,                // at most 5 trades per player per game (proposing or accepting), monorules.js
+ tradeWait:true,                 // 3 of your own turns between trades
+ fairTrade:true,                 // gifts and very lopsided deals refused; a repeated one-sided deal between the same players is refused as collusion
+ fastGame:false,                 // deal every deed out equally at the start; leftovers stay for sale
  evenBuild:true,
  hotelsRequire4:true,
  buildFullSet:true,
@@ -669,7 +676,11 @@ const RULE_DEFS=[
  ["mustLeaveAfter3","Must leave Jail after 3 turns","After 3 turns you must pay $50 and move (official rule).","official"],
  ["noAuction","No auctions on decline","Declined properties go unsold instead of being auctioned.","house"],
  ["buyAfterLap","Buy only after one lap","No property may be bought until you've passed GO once.","house"],
- ["noTradeUntilAllOwned","No trading until all owned","Trades locked until every property has an owner.","house"],
+ ["noTradeUntilAllOwned","No trading until all owned","Trades locked until every property has an owner. A Fast game opens trading from the start.","house"],
+ ["tradeLimit","Trade limit: 5 per player","Each player may take part in at most 5 trades a game, whether they propose the trade or accept it.","house"],
+ ["tradeWait","Wait 3 of your turns between trades","After a trade, a player waits 3 of their own turns before taking part in another trade.","house"],
+ ["fairTrade","Fair-trade check","Gifts and very lopsided trades are refused. A one-sided trade passes once; repeating it between the same players, or ganging up on one player, is refused as collusion.","house"],
+ ["fastGame","Fast game: deal out the deeds","All deeds are dealt out to the players at the start, equally. Leftover deeds stay for sale on the board.","house"],
  ["evenBuild","Even-building rule","Houses must be built/sold evenly across a color group (official).","official"],
  ["hotelsRequire4","Hotels require 4 houses","A hotel needs 4 houses first; building it returns them (official).","official"],
  ["buildFullSet","Build only with full set","Houses require owning the whole color group (official).","official"],
@@ -717,7 +728,8 @@ function freshState(nPlayers,nHumans,tokenIdx,names){
     chestDraw:shuffle(CHEST.map((_,i)=>i)), chestDisc:[],
     jokersHeld:{chance:0,chest:0},
     housesLeft:ED.houses, hotelsLeft:ED.hotels, fpPool:0, over:false, started:false,
-    turnDouble:false, phaseSince:0, bankAuctionActive:false
+    turnDouble:false, phaseSince:0, bankAuctionActive:false,
+    trade:window.MonoRules?MonoRules.newTradeState():null, fast:false   // trade limit / cooldown / favour history (firestick/monorules.js, saved with the game); true once a Fast game has dealt the deeds
   };
 }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -1038,11 +1050,12 @@ function ruleDefs(E){
     return r;
   }).filter(Boolean);
 }
-function rulesHTML(E){
+function rulesHTML(E,ingame){
   const DEFS=ruleDefs(E);
-  const row=([k,name,desc,kind])=>`<label class="bg-row"><span class="bg-row__main"><span class="bg-row__title">${name} <span class="bg-tag bg-tag--${kind==="official"?"official":"house"}">${kind==="official"?"Official":"House"}</span></span><span class="bg-row__desc">${desc}</span></span><input type="checkbox" class="bg-toggle" data-k="${k}"${RULES[k]?" checked":""}></label>`;
+  // Fast game is decided at the start (the deal happens once): in the in-game rules sheet it is shown but cannot be switched
+  const row=([k,name,desc,kind])=>{ const lock=ingame&&k==="fastGame"; return `<label class="bg-row"><span class="bg-row__main"><span class="bg-row__title">${name} <span class="bg-tag bg-tag--${kind==="official"?"official":"house"}">${kind==="official"?"Official":"House"}</span></span><span class="bg-row__desc">${desc}${lock?" Chosen when a game starts.":""}</span></span><input type="checkbox" class="bg-toggle" data-k="${k}"${RULES[k]?" checked":""}${lock?" disabled":""}></label>`; };
   return `<div class="bg-section"><h3 class="bg-eyebrow">Official rules</h3></div><div class="bg-rows mn-rules">${DEFS.filter(r=>r[3]==="official").map(row).join("")}</div>`+
-    `<div class="bg-section"><h3 class="bg-eyebrow">House rules</h3></div><p class="mn-rulenote">Variants many families play. Each one is off until you switch it on.</p>`+
+    `<div class="bg-section"><h3 class="bg-eyebrow">House rules</h3></div><p class="mn-rulenote">Variants many families play. The trade rules and the fair-trade check start on; every other one is off until you switch it on.</p>`+
     `<div class="bg-rows mn-rules">${DEFS.filter(r=>r[3]!=="official").map(row).join("")}</div>`;
 }
 function wireRules(scope){ [].forEach.call(scope.querySelectorAll("input.bg-toggle[data-k]"),el=>{ el.onchange=()=>{ RULES[el.dataset.k]=el.checked; }; }); }
@@ -1391,6 +1404,7 @@ function loadSavedGame(d){
   G=JSON.parse(JSON.stringify(d.G));
   useEdition(edId); G.edition=edId; Object.assign(RULES,DEFAULT_RULES,d.rules||{}); if(d.setup) SETUP=d.setup; applySpeed();
   if(G.housesLeft<0) G.housesLeft=0; if(G.hotelsLeft<0) G.hotelsLeft=0;   // old saves (pre-M5 fix) could hold a negative bank stock
+  G.trade=window.MonoRules?MonoRules.fixTradeState(G.trade):null; G.fast=!!G.fast;   // saves made before the trade rules have no trade state: they start with a clean one
   G.stats=readStats(G.stats);   // presentation-only counters: saves made before step 4 have none and start fresh ones
   G.skill=normSkill(G.skill||(SETUP&&SETUP.skill)); SETUP.skill=G.skill;
   EDCHOICE=SETUP.edition&&edData(SETUP.edition)?SETUP.edition:edId; SETUP.edition=EDCHOICE;   // the next New game starts on the same edition   // step 10: a save from before the brain has no skill: Normal (its computers' brains start fresh)
@@ -1409,6 +1423,7 @@ function startTurn(){
   if(!p.human){ later(aiTurn,650); }
 }
 function advancePlayer(){
+  if(G.trade&&window.MonoRules&&!cur().bankrupt) MonoRules.ownTurnDone(G.trade,cur().id);   // one more complete turn of their own (the trade cooldown counts these)
   const liveOnes=alive();
   if(liveOnes.length<=1){ endGame(); return; }
   do{ G.cur=(G.cur+1)%G.players.length; }while(G.players[G.cur].bankrupt);
@@ -2061,15 +2076,37 @@ function deedCardHTML(i){
 
 /* ========================= TRADE ========================= */
 let TRADE=null;
-function tradableList(){ return !RULES.noTradeUntilAllOwned || G.owner.every((o,i)=>!BOARD[i].price || o>=0); }
+// the trade rules (firestick/monorules.js is the one source of truth: limit of 5, wait of 3 own turns, fair-trade tiers and the favour history).
+// Without it (an old test page) no trade rule applies.
+const MRU=()=>window.MonoRules||null;
+function allOwnedNow(){ return G.owner.every((o,i)=>!BOARD[i].price || o>=0); }
+function tradableList(){ return !RULES.noTradeUntilAllOwned || G.fast || allOwnedNow(); }   // the lock stays its own rule; a Fast game opens it (leftover deeds may stay unowned for ever)
+function tradeOpts(){ const names={}; G.players.forEach(p=>names[p.id]=p.name); return {lock:RULES.noTradeUntilAllOwned,fast:G.fast,allOwned:allOwnedNow(),limit:RULES.tradeLimit,wait:RULES.tradeWait,names}; }
+const NOGATE={ok:true,left:99,wait:0,label:"",reason:""};
+function tradeGateOf(p){ const M=MRU(); if(!M||!G.trade) return NOGATE; return M.gateFor(G.trade,p.id,Object.assign(tradeOpts(),{name:null})); }   // this player's own gate (you)
+function tradePair(a,b){ const M=MRU(); if(!M||!G.trade) return NOGATE; return M.pairGate(G.trade,a.id,b.id,tradeOpts()); }   // both sides: whoever proposes AND whoever accepts
+function tradePartnerNote(o){ const M=MRU(); if(!M||!G.trade) return ""; const h=M.gateFor(G.trade,o.id,Object.assign(tradeOpts(),{name:o.name})); return h.ok?"":(RULES.tradeLimit&&h.left<=0?o.name+" has used all "+M.K.TRADE_MAX_PER_PLAYER+" trades.":h.wait>0?o.name+" must wait "+h.wait+" more of their turn"+(h.wait>1?"s":"")+".":h.reason); }
+function tradeFair(a,b,give,get,cg,cr,jg,jr){   // the fair-trade verdict (monorules.js evaluateTrade, with the favour history); {ok:true} when the rule is off or there is no monorules.js
+  const M=MRU(); if(!M||!G.trade) return {ok:true,reason:"",tier:"fair"};
+  const worth={}, names={}; G.players.forEach(p=>{ if(!p.bankrupt) worth[p.id]=netWorth(p); names[p.id]=p.name; });
+  const v=M.evaluateTrade({BOARD,owner:G.owner,houses:G.houses,mort:G.mort,worth,names,a:a.id,b:b.id,give,get,cg,cr,jg,jr,hist:G.trade.hist,scale:(ED&&ED.salary>0?ED.salary/200:1),fmt:money});
+  if(!RULES.fairTrade&&!v.ok){ v.ok=true; v.reason=""; v.tier="fair"; }
+  return v;
+}
+function tradeRecord(a,b,v){ const M=MRU(); if(M&&G.trade){ M.recordTrade(G.trade,a.id,b.id,v,G.stats?G.stats.turns:0); } }   // a completed trade counts for BOTH players
+function tradeClosedSheet(why,label){   // plain words: why trading is not possible right now
+  openModal(head("Trading is closed",why)+(label?`<p class="mn-gate">${escH(label)}</p>`:"")+`<div class="mn-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--block" data-autofocus onclick="window.__close()">OK</button></div>`,"",{dismiss:closeModal,kind:"trade"});
+}
 function openTradeSetup(){
   const me=cur();
   const others=alive().filter(p=>p!==me);
   if(!others.length){ toast("No one to trade with."); return; }
-  if(!tradableList()){ toast("Trading locked until all property owned."); return; }
-  let h=head("Trade","Choose a player to trade with.")+`<div class="bg-sheet__options mn-opts">`;
-  others.forEach((o,k)=>{ const n=propsOf(o).length; h+=`<button type="button" class="bg-sheet__option"${k?"":" data-autofocus"} onclick="window.__tp(${o.id})"><span class="bg-token" data-seat="${seatOf(o)}" aria-hidden="true">${tokV(o.token)}</span>`+
-    `<span class="bg-sheet__text"><span class="bg-sheet__label">${o.name}</span><span class="bg-sheet__desc">${o.human?"Plays on this "+devWord()+": they accept or decline.":"A computer player: it decides at once."}</span><span class="bg-sheet__detail">${money(o.cash)} · ${plural(n,"property","properties")}</span></span>${icon("chevron")}</button>`; });
+  if(!tradableList()){ toast("Trading locked until all property owned."); tradeClosedSheet("Trading is locked until every property has an owner.",""); return; }
+  const g=tradeGateOf(me);
+  if(!g.ok){ toast(g.reason); tradeClosedSheet(g.reason,g.label); return; }
+  let h=head("Trade","Choose a player to trade with.")+(g.label?`<p class="mn-gate" id="tradeGate">${escH(g.label)}</p>`:"")+`<div class="bg-sheet__options mn-opts">`;
+  others.forEach((o,k)=>{ const n=propsOf(o).length, why=tradePartnerNote(o); h+=`<button type="button" class="bg-sheet__option"${k?"":" data-autofocus"}${why?" disabled":""} onclick="window.__tp(${o.id})"><span class="bg-token" data-seat="${seatOf(o)}" aria-hidden="true">${tokV(o.token)}</span>`+
+    `<span class="bg-sheet__text"><span class="bg-sheet__label">${o.name}</span><span class="bg-sheet__desc">${why?escH(why):o.human?"Plays on this "+devWord()+": they accept or decline.":"A computer player: it decides at once."}</span><span class="bg-sheet__detail">${money(o.cash)} · ${plural(n,"property","properties")}</span></span>${icon("chevron")}</button>`; });
   h+=`</div><div class="mn-acts"><button type="button" class="bg-btn bg-btn--secondary bg-btn--block" onclick="window.__close()">Cancel</button></div>`;
   openModal(h,"",{dismiss:closeModal,kind:"trade"});
   window.__tp=(id)=>buildTrade(me,G.players[id]);
@@ -2086,7 +2123,8 @@ function renderTrade(){
   const rows=(pl,set,side)=>{ const r=list(pl,set,side); return r?`<div class="bg-rows">${r}</div>`:`<p class="mn-none">No properties to offer.</p>`; };
   const extra=(side,cash,jk,jkOn,jkLabel)=>`<div class="bg-rows"><label class="bg-row bg-row--static"><span class="bg-row__main"><span class="bg-row__title">Cash</span></span><input type="number" min="0" inputmode="numeric" class="mn-num" aria-label="Cash" value="${cash}" oninput="window.__cash('${side}',this.value)"></label>`+
     (jk?`<label class="bg-row"><span class="bg-row__main"><span class="bg-row__title">${jkLabel}</span></span><input type="checkbox" class="bg-toggle" ${jkOn?"checked":""} onchange="window.__joker('${side}')"></label>`:"")+`</div>`;
-  let h=head(`Trade with ${them.name}`,them.human?`Pick what each side gives, then propose it. ${them.name} accepts or declines.`:`Pick what each side gives, then propose it. ${them.name} decides at once.`)+`<div class="mn-trade">`;
+  const gl=tradeGateOf(me).label;
+  let h=head(`Trade with ${them.name}`,them.human?`Pick what each side gives, then propose it. ${them.name} accepts or declines.`:`Pick what each side gives, then propose it. ${them.name} decides at once.`)+(gl?`<p class="mn-gate">${escH(gl)}</p>`:"")+(TRADE.note?`<p class="mn-refuse" role="alert" id="tradeRefused">${escH(TRADE.note)}</p>`:"")+`<div class="mn-trade">`;
   h+=`<div class="bg-section"><h3 class="bg-eyebrow">You give</h3></div>${rows(me,TRADE.give,"give")}${extra("give",TRADE.cashGive,me.jokers>0,TRADE.giveJoker,"Give a Jail card")}`;
   h+=`<div class="bg-section"><h3 class="bg-eyebrow">You receive</h3></div>${rows(them,TRADE.get,"get")}${extra("get",TRADE.cashGet,them.jokers>0,TRADE.getJoker,"Receive a Jail card")}</div>`;
   h+=`<div class="mn-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--block" onclick="window.__offer()">Propose Trade</button>`;
@@ -2118,6 +2156,11 @@ function proposeTrade(){
   const fee=list=>list.filter(i=>G.mort[i]).reduce((a,i)=>a+Math.ceil(BOARD[i].mort*0.1),0);
   if(me.cash-TRADE.cashGive+TRADE.cashGet<fee(getIdx)){ toast("You can't cover the 10% interest on the mortgaged deed."); return; }
   if(them.cash-TRADE.cashGet+TRADE.cashGive<fee(giveIdx)){ toast(them.name+" can't cover the 10% interest on the mortgaged deed."); return; }
+  // the trade rules, in plain words: both players must be free to trade (limit of 5, wait of 3 own turns), then the fair-trade check
+  const refuse=text=>{ TRADE.note=text; toast(text); log(`<i>Trade refused: ${escH(text)}</i>`); renderTrade(); };
+  const pg=tradePair(me,them); if(!pg.ok){ refuse(pg.reason); return; }
+  const fv=tradeFair(me,them,giveIdx,getIdx,TRADE.cashGive,TRADE.cashGet,TRADE.giveJoker,TRADE.getJoker); if(!fv.ok){ refuse(fv.reason); return; }
+  TRADE.verdict=fv; TRADE.note="";
   if(them.human){   // hot-seat: the other human decides
     const side=(idx,cash,jk)=>[...idx.map(i=>BOARD[i].n+(G.mort[i]?" (mortgaged)":"")),...(cash?[money(cash)]:[]),...(jk?["a Get Out of Jail Free card"]:[])].join(", ")||"nothing";
     openModal(head(`Trade offer for ${them.name}`,`Pass the ${devWord()} to <b>${them.name}</b>.`)+
@@ -2141,13 +2184,17 @@ function proposeTrade(){
 // as a player's trade. The "No trading until all owned" house rule holds for the computers too.
 function aiTrades(p){
   if(!G||G.over||!brainOn(p,"trade")||!tradableList()) return;
+  if(!tradeGateOf(p).ok) return;   // this computer is over its limit or still waiting: it does not even ask
   const offers=brainTry(()=>MonoBrain.propose(G,p)); if(!offers) return;
   for(const t of (Array.isArray(offers)?offers:[offers]).slice(0,6)){
     const q=t&&G.players[t.to];
     if(!q||q===p||q.human||q.bankrupt||!aiTradeOK(p,q,t)) continue;
+    if(!tradePair(p,q).ok) continue;   // the other computer is over its limit or still waiting
+    const fv=tradeFair(p,q,t.give||[],t.get||[],t.cashGive|0,t.cashGet|0,0,0);
+    if(!fv.ok){ if(MonoBrain.heard) brainTry(()=>MonoBrain.heard(G,p,t,false)); continue; }   // refused by the fair-trade check: the brain remembers, and only comes back with a better price
     const yes=tradeValueFor(q,t.give||[],t.cashGive|0,0,t.get||[],t.cashGet|0,0,p.id)>=-10;
     if(MonoBrain.heard) brainTry(()=>MonoBrain.heard(G,p,t,yes));
-    if(yes){ execAITrade(p,q,t); return; }
+    if(yes){ execAITrade(p,q,t,fv); return; }
   }
 }
 function aiTradeOK(p,q,t){   // owners, no buildings in the deeds' colour sets, the cash on both sides and the 10 % on mortgaged deeds
@@ -2158,13 +2205,14 @@ function aiTradeOK(p,q,t){   // owners, no buildings in the deeds' colour sets, 
   const fee=list=>list.filter(i=>G.mort[i]).reduce((a,i)=>a+Math.ceil(BOARD[i].mort*0.1),0);
   return cg<=p.cash&&cr<=q.cash&&p.cash-cg+cr>=fee(get)&&q.cash-cr+cg>=fee(give);
 }
-function execAITrade(p,q,t){
+function execAITrade(p,q,t,fv){
   const give=t.give||[], get=t.get||[], cg=t.cashGive|0, cr=t.cashGet|0;
   const nm=(idx,cash)=>[...idx.map(i=>BOARD[i].n+(G.mort[i]?" (mortgaged)":"")),...(cash?[money(cash)]:[])].join(", ")||"nothing";
   const line=`${p.name} trades with ${q.name}: gives ${nm(give,cg)} for ${nm(get,cr)}.`;
   give.forEach(i=>G.owner[i]=q.id); get.forEach(i=>G.owner[i]=p.id);
   p.cash+=cr-cg; q.cash+=cg-cr;
   give.forEach(i=>{ if(G.mort[i]) q.cash-=Math.ceil(BOARD[i].mort*0.1); }); get.forEach(i=>{ if(G.mort[i]) p.cash-=Math.ceil(BOARD[i].mort*0.1); });
+  tradeRecord(p,q,fv);   // counts for both computers (limit, cooldown, favour history)
   log(line); refresh();
 }
 function execTrade(){
@@ -2182,6 +2230,7 @@ function execTrade(){
   giveMort.forEach(i=>{ const f=Math.ceil(BOARD[i].mort*0.1); them.cash-=f; fee+=f; });
   getMort.forEach(i=>{ const f=Math.ceil(BOARD[i].mort*0.1); me.cash-=f; fee+=f; });
   if(fee>0) log(`Mortgage interest paid to the bank on traded deeds.`);
+  tradeRecord(me,them,TRADE.verdict);   // counts for both players (limit, cooldown, favour history)
   TRADE=null; closeModal(); refresh();
 }
 
@@ -2211,7 +2260,7 @@ function closeModal(){ $("overlay").classList.remove("on"); MODAL_TAG=""; dlgHid
 window.__close=closeModal;
 
 function openRules(){
-  let h=head("House Rules","Defaults match the official classic game. Official is the real rule (switching it off is the variant); House is a variant, off by default.")+rulesHTML(ED);
+  let h=head("House Rules","Defaults match the official classic game. Official is the real rule (switching it off is the variant); House is a variant, off by default except the trade rules.")+rulesHTML(ED,true);
   h+=`<div class="mn-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--block" onclick="window.__close()">Done</button></div>`;
   openModal(h,"",{dismiss:closeModal,kind:"rules"});
   wireRules($("modal"));
@@ -2301,8 +2350,16 @@ function startGame(nP,nH,names){
   G.started=true; G.stats=freshStats();   // presentation-only counters (Turn N, the Victory pills)
   G.edition=ED.id;   // editions: a save resumes on its edition (saves without one are the classic US edition)
   G.skill=normSkill(SETUP.skill);   // step 10: the computers' skill, saved with the game
+  // Fast game: every deed (a square with a price: streets, railroads, utilities) is shuffled and dealt out one by one, so everyone gets the same number;
+  // the leftovers (deeds mod players) stay unowned for sale on the board. Free: no cash changes hands; dealt deeds are not mortgaged and have no buildings.
+  if(RULES.fastGame&&MRU()){
+    const dl=MRU().dealDeeds(BOARD,G.players.map(p=>p.id),rnd);
+    Object.keys(dl.owner).forEach(i=>{ G.owner[+i]=dl.owner[i]; G.houses[+i]=0; G.mort[+i]=false; });
+    G.fast=true; G.fastNote=MRU().dealText(dl);
+  }
   $("log").innerHTML="";
   log(`New game: ${nP} players, ${nH} human. Good luck!`);
+  if(G.fastNote) log(`<b>${escH(G.fastNote)}</b>`);
   // step 10, who goes first (official rule): everyone rolls both dice, the highest total starts, a tie rolls again. It plays as the
   // gold dice roll-off show (BGUI.firstPlayer); without ui.js (old fallback, the jsdom harnesses) seat 1 starts, as before
   const B=BG(), fp=B&&B.firstPlayer;
@@ -2314,6 +2371,7 @@ function startGame(nP,nH,names){
     log(`${w.name} rolls the highest (${tot[0]+tot[1]}) and goes first.`);
   }
   closeModal(); armBack(); clockOn();
+  if(G.fastNote) toast(G.fastNote);
   if(!fp){ startTurn(); return; }
   const ep=EPOCH; refresh();
   setTimeout(()=>{ if(ep!==EPOCH) return;

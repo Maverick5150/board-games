@@ -1,7 +1,7 @@
 // Offline cache for Monopoly (bump VERSION to force update)
-const VERSION = "monopoly-v42";
+const VERSION = "monopoly-v43";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "./board.js", "./brain.js", "./edition.js",
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "./board.js", "./brain.js", "./edition.js", "../firestick/monorules.js",
   // editions (batch 1): the catalogue list and every edition file, so any edition plays offline
   "./editions/index.js", "./editions/parker-1935.js", "./editions/classic-us-1936.js", "./editions/uk-1936.js", "./editions/classic-us-2008.js", "./editions/uk-2008.js",
   "../sound.js", "../skins.js", "../saves.js", "../names.js",

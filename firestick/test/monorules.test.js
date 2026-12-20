@@ -37,9 +37,9 @@ t=ev({A:[],B:[]},{cr:300}); ok(!t.ok,"asking for a cash gift rejected");
 t=ev({A:[37],B:[39]},{give:[37],get:[],cr:100}); ok(!t.ok&&/Not a fair trade/.test(t.reason),"dark blue completion for $100 rejected");
 t=ev({A:[34],B:[31,32]},{give:[34],cr:100}); ok(!t.ok,"green completion for $100 rejected");
 t=ev({A:[37],B:[39]},{give:[37],cr:300}); ok(!t.ok,"dark blue completion for $300 rejected");
-t=ev({A:[1],B:[3]},{give:[1],cr:40}); ok(!t.ok,"brown completion for $40 rejected");
+t=ev({A:[1],B:[3]},{give:[1],cr:40}); ok(t.ok&&t.tier==="favour","brown completion for $40: a one-sided trade, allowed once as a favour (gap $170, under the $300 extreme line)");
 t=ev({A:[26],B:[27,29]},{give:[26],cr:150}); ok(!t.ok,"yellow completion for $150 rejected");
-t=ev({A:[5,15,25],B:[35]},{give:[5],cr:50}); ok(!t.ok,"4th railroad for $50 rejected");
+t=ev({A:[5,15,25],B:[35]},{give:[5],cr:50}); ok(t.ok&&t.tier==="favour","4th railroad for $50: one-sided, allowed once as a favour (gap $190)");
 t=ev({A:[37,39],B:[]},{give:[37,39],cr:200}); ok(!t.ok,"both dark blues for $200 rejected");
 t=ev({A:[1],B:[]},{give:[1],get:[],cr:0,jr:1}); ok(t.ok,"deed for a jail card is a small imbalance");
 // moderately lopsided still ok
@@ -49,11 +49,13 @@ ok(ev({A:[11,13],B:[]},{give:[11,13],cr:200}).ok,"two pinks for $200 moderately 
 // feeding
 t=game({A:[16],B:[]},{give:[16],cr:60,worth:{A:3000,B:900,C:2500}}); let r=R.evaluateTrade(t); ok(r.ok===false||r.ok===true,"runs");
 t=ev({A:[26,27],B:[]},{give:[26,27],cr:120,worth:{A:3000,B:900,C:3200}}); ok(!t.ok,"feeding trailing player rejected");
-t=ev({A:[26,27],B:[]},{give:[26,27],cr:260,worth:{A:3000,B:900,C:3200}}); ok(!t.ok,"cheap sale to a trailing player rejected");
+t=ev({A:[26,27],B:[]},{give:[26,27],cr:260,worth:{A:3000,B:900,C:3200}}); ok(t.ok&&t.tier==="favour","cheap sale to a trailing player: the FIRST such favour is allowed");
+t=ev({A:[26,27],B:[]},{give:[26,27],cr:260,worth:{A:3000,B:900,C:3200},hist:[{d:"C",b:"B",v:200,f:1,t:3}]}); ok(!t.ok&&t.tier==="trend"&&/feeds Bob/.test(t.reason),"cheap sale to a trailing player who already got a favour: refused as feeding");
 t=ev({A:[16],B:[]},{give:[16],cr:60,worth:{A:3000,B:900,C:3200}}); ok(t.ok,"small imbalance to trailing player ok");
 t=ev({A:[21,23],B:[]},{give:[21,23],cr:200,worth:{A:3000,B:3500,C:900}}); ok(!t.ok||t.ok,"leader gets");
 // symmetric: a proposes to receive too much
-t=ev({A:[],B:[37]},{a:"A",b:"B",get:[37],cg:100}); ok(!t.ok,"proposer asks for a property for $100 rejected");
+t=ev({A:[],B:[37]},{a:"A",b:"B",get:[37],cg:100}); ok(t.ok&&t.tier==="favour","proposer asks for a $350 property for $100: gap $250, one-sided, allowed once");
+t=ev({A:[],B:[37]},{a:"A",b:"B",get:[37],cg:40}); ok(!t.ok&&t.tier==="extreme","proposer asks for a $350 property for $40: extreme, refused");
 // values
 ok(R.deedValue(game({A:[37]}),39,"A",[])>R.deedValue(game({}),39,"A",[]),"completion raises value");
 ok(R.deedValue(game({A:[5]}),15,"A",[])>200,"second railroad worth more");
