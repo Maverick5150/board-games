@@ -533,8 +533,10 @@
   function tvGfx() { try { var v = localStorage.getItem(TVGFXK); return /^(2d|lite|firetv|balanced|high)$/.test(v || "") ? v : "auto"; } catch (e) { return "auto"; } }
   /* fix46b: this TV's CAMERA mode (the Camera button's choice; default Director = "auto"), kept on this TV only: applied to every 3D view this page makes */
   var TVCAMK = "bg_mxwar_tvcam";
-  function tvCam() { try { var v = localStorage.getItem(TVCAMK); return /^[a-z]{3,16}$/.test(v || "") ? v : "auto"; } catch (e) { return "auto"; } }
-  function saveTvCam(id) { try { if (id && id !== "auto") localStorage.setItem(TVCAMK, id); else localStorage.removeItem(TVCAMK); } catch (e) { } }
+  /* (fix 7, 2026-12-20) the Director (TV style, follows the action) is the default; a camera saved before this version (no marker) was often an accidental stop of the camera button (Chase follows the person's rider), so
+     it is dropped once; a camera chosen after this version carries the marker and is kept. Same rule as the solo page (mxwar/game.js camSaved). */
+  function tvCam() { try { var v = localStorage.getItem(TVCAMK); if (localStorage.getItem(TVCAMK + "_v") !== "2") { localStorage.setItem(TVCAMK + "_v", "2"); if (v) { localStorage.removeItem(TVCAMK); v = null; } } return /^[a-z]{3,16}$/.test(v || "") ? v : "auto"; } catch (e) { return "auto"; } }
+  function saveTvCam(id) { try { localStorage.setItem(TVCAMK + "_v", "2"); if (id && id !== "auto") localStorage.setItem(TVCAMK, id); else localStorage.removeItem(TVCAMK); } catch (e) { } }
   function graphicsRow() {
     var g = tvGfx(), last = null; try { last = JSON.parse(localStorage.getItem("bg_mxwar_tvdiag") || "null"); } catch (e) { last = null; }
     var nogl = !window.WebGL2RenderingContext;
