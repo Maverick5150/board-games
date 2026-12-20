@@ -114,15 +114,20 @@
   #legend{width:min(100%,600px); padding:.875rem 0 .5rem}
   #legend .bg-token{font-size:var(--fs-micro)}
   /* the table: the game's own meld rows and piles (cards.js), in the theme's felt; skins.js gives it the Luxe gold frame */
-  #rtable{position:relative; width:min(100%,600px); margin:.375rem 0 .25rem; padding:6px; border-radius:34px; color:var(--text-1)}
-  #meldsArea{min-height:84px; max-height:36vh; overflow-y:auto; display:flex; flex-wrap:wrap; align-content:flex-start; justify-content:center; padding:2px}
-  #meldsArea .empty{padding:22px 10px; text-align:center; font:var(--fw-body) var(--fs-xs)/1.45 var(--font-ui); color:var(--text-2)}
-  #pilesRow{display:flex; gap:10px; align-items:center; margin-top:6px; padding:8px 6px 10px; border-top:1px solid rgba(230,201,143,.26)}
+  /* job 43: the table is a seat table. #meldsArea holds one zone per player (cards.js tableHTML) and is transparent to the grid, so the zones, the
+     piles strip (#pilesRow) and the viewer's own zone sit in the areas t / l / r / p / b that renderTable() sets for the screen */
+  #rtable{--tbl-h:24rem; position:relative; display:grid; gap:0; width:min(100%,600px); height:var(--tbl-h); flex:none; margin:.375rem 0 .25rem; padding:6px; border-radius:34px; color:var(--text-1)}
+  #rtable[data-n="2"]{--tbl-h:19rem}
+  #rtable[data-n="5"], #rtable[data-n="6"], #rtable[data-n="7"], #rtable[data-n="8"]{--tbl-h:28rem}
+  #meldsArea{display:contents}
+  #pilesRow{grid-area:p; display:flex; gap:10px; align-items:center; min-width:0; margin-top:4px; padding:8px 6px 10px; border-top:1px solid rgba(230,201,143,.26)}
   #stock{--cw:58px; flex:none; text-align:center; font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2)}
   #stock .pc{display:block; margin:0 auto calc(var(--focus-room) + .125rem)}   /* the "N left" label sits clear of the focused card's ring (it reaches .4375rem) */
   #stock .pc.dead{opacity:.35}
   #stock .pc.dead .mid{font-size:calc(var(--cw,54px)*.22); letter-spacing:.02em}
-  #discard{--cw:50px; display:flex; align-items:flex-end; overflow-x:auto; padding:16px 8px 6px 4px; flex:1; min-height:100px}
+  #discard{--cw:50px; display:flex; align-items:flex-end; overflow-x:auto; padding:16px 8px 6px 4px; flex:0 1 auto; min-width:0; min-height:100px}   /* shrink-wraps the fan, so the Discard button sits right after the newest card */
+  #dscBtn[hidden]{display:none}
+  #pilesRow .dscbtn{margin-left:0}
   #discard .pc{margin-left:-27px} #discard .pc:first-child{margin-left:0}
   #discard .none{font:var(--fw-body) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2)}
   /* the status line: whose turn, in a lit card ringed in that player's seat colour */
@@ -136,6 +141,8 @@
   #hand{--cw:58px; display:flex; flex-wrap:wrap; justify-content:center; width:min(100%,600px); min-height:96px; padding:20px 22px 8px 4px; gap:8px 0}
   #hand .pc{margin-right:-16px}
   #hand .rm-wait{padding:30px 0; font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-2)}
+  /* the move arrows sit under the hand, under the selected card (a band of its own, so nothing shifts when a card is selected) */
+  #hmove{width:min(100%,600px); margin:0}
   .rm-tip{width:min(100%,600px); margin:.25rem 0 0; text-align:center; font:var(--fw-body) var(--fs-micro)/1.5 var(--font-ui)}
   html:not([data-tv]) .rm-hints{display:none}
   @media(min-width:520px){#hand{--cw:62px}#stock{--cw:66px}#discard{--cw:52px}#discard .pc{margin-left:-28px}}
@@ -240,17 +247,22 @@
   html[data-tv] .rm-sbtns{gap:1.5rem}
   /* TV in game: the felt table on the left with the hand under it, the players, the status, the actions, the log and the remote's
      keys in a column on the right. Exactly one screen tall, so the page never scrolls; Up from the hand is the table, Right the actions */
-  html[data-tv] .rm-game{display:grid; grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto auto auto minmax(0,1fr) auto;
-    grid-template-areas:"table strip" "table status" "table actions" "table log" "hand hints"; column-gap:2.5rem; align-items:start;
+  html[data-tv] .rm-game{display:grid; grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
+    grid-template-areas:"table strip" "table status" "table actions" "table log" "hand hints" "hmove hints"; column-gap:2.5rem; align-items:start;
     height:calc(100vh - 4.75rem); padding:1rem var(--gutter) .25rem}
-  html[data-tv] #rtable{grid-area:table; align-self:stretch; display:flex; flex-direction:column; width:auto; min-height:0; margin:0; padding:.75rem}
-  html[data-tv] #meldsArea{flex:1 1 0; min-height:0; max-height:none; overflow-y:auto; scrollbar-width:thin; padding:var(--focus-room)}
-  html[data-tv] #meldsArea .meld{--cw:2.9rem; margin:.3rem; padding:.4rem .7rem .4rem .55rem; border-radius:.75rem}
-  html[data-tv] #meldsArea .meld .pc{margin-left:-1.15rem} html[data-tv] #meldsArea .meld .pc:first-child{margin-left:0}
-  html[data-tv] #meldsArea.is-crowded .meld{--cw:2.45rem}   /* many melds: smaller cards, so a late round still fits the table */
-  html[data-tv] #meldsArea .empty{font-size:var(--fs-sm)}
-  html[data-tv] #pilesRow{flex:none; gap:1.5rem; margin-top:.5rem; padding:.75rem .5rem .5rem}
-  html[data-tv] #stock{--cw:4rem}
+  /* the seat table (job 43): one zone per player round the piles; the card size of every zone is measured and fitted by cards.js fitZones, so a late round
+     with many melds still shows every zone whole (a zone that still cannot fit scrolls inside itself) */
+  html[data-tv] #rtable{grid-area:table; align-self:stretch; width:auto; height:auto; min-height:0; margin:0; padding:.5rem}
+  html[data-tv] .tz{padding:.25rem .4rem; border-radius:.75rem}
+  html[data-tv] .tzn{min-height:1.75rem; gap:.4rem; margin:.15rem .5rem .15rem .1rem; font-size:var(--fs-micro)}
+  html[data-tv] .tzn .rd{width:.75rem; height:.75rem}
+  html[data-tv] .tz .empty{font-size:var(--fs-micro)}
+  html[data-tv] .tzact{right:.5rem; bottom:.35rem}
+  html[data-tv] #pilesRow{flex:none; gap:1rem; margin-top:0; padding:.5rem .5rem .25rem}
+  html[data-tv] #stock{--cw:3.6rem}
+  html[data-tv] #dscBtn{margin-left:.25rem}
+  html[data-tv] #hmove{grid-area:hmove; width:auto; min-height:2.75rem; margin:0 0 .25rem}
+  html[data-tv] .hmv .hmvb{min-height:2.75rem; min-width:3.5rem}
   /* the pile clips its long fan (overflow), so it keeps room inside for the focus ring AND its soft glow: var(--focus-room) + .75rem
      (+ .625rem at the bottom), all the free felt there is up to the row's line, the stock and the felt's edge, so the glow fades out
      before the clip and draws no box. The negative margins keep the box where it was: neither the cards nor the row move (step 4
@@ -271,7 +283,7 @@
   html[data-tv] .rm-log{grid-area:log; align-self:stretch; width:auto; min-height:0; overflow:hidden; margin:1rem 0 0; text-align:left}
   html[data-tv] .rm-hints{grid-area:hints; align-self:end; justify-content:flex-start; margin:0 0 1rem}
   html[data-tv] .rm-hints.is-held{visibility:hidden}   /* a sheet that must be answered is up: Back is held, so the bar promises nothing */
-  html[data-tv] #hand{grid-area:hand; --cw:4.4rem; width:auto; min-height:0; justify-content:flex-start; padding:1.25rem 1.5rem .375rem .5rem}
+  html[data-tv] #hand{grid-area:hand; --cw:4.2rem; width:auto; min-height:0; justify-content:flex-start; padding:1.25rem 1.5rem .375rem .5rem}
   html[data-tv] #hand .pc{margin-right:-1rem}
   html[data-tv] .rm-tip{display:none}
   /* TV toasts in game sit in the right-hand column (over the log at worst), never on the table */
@@ -281,8 +293,31 @@
   @media (orientation: portrait) and (max-width: 36em){
     html:not([data-tv]) .rm-game{padding-inline:.5rem; min-height:calc(100vh - 3.75rem - env(safe-area-inset-top,0px))}
     @supports (height:100dvh){ html:not([data-tv]) .rm-game{min-height:calc(100dvh - 3.75rem - env(safe-area-inset-top,0px))} }
-    html:not([data-tv]) #rtable{display:flex; flex-direction:column; flex:1 0 auto}
-    html:not([data-tv]) #pilesRow{margin-top:auto}
+    /* job 43: the seat table must leave the hand on the screen. The table takes the height the rest of the page leaves (a bit less for 2 players, a bit more for
+       5-8, whose zones may scroll); the log (a few lines that grow) sits under the hand, so the hand never moves as it fills; the actions fit one row */
+    html:not([data-tv]) #rtable{--tbl-h:clamp(20rem, calc(100vh - 26.5rem), 27rem); padding:3px}
+    @supports (height:100dvh){ html:not([data-tv]) #rtable{--tbl-h:clamp(20rem, calc(100dvh - 26.5rem), 27rem)} }
+    @media (max-height:700px){ html:not([data-tv]) #rtable{--tbl-h:25rem} }   /* a short phone (360 x 640): the table keeps the room its zones need and the page scrolls to the hand */
+    html:not([data-tv]) #rtable[data-n="2"]{--tbl-h:clamp(15rem, calc(100vh - 36rem), 21rem)}
+    @supports (height:100dvh){ html:not([data-tv]) #rtable[data-n="2"]{--tbl-h:clamp(15rem, calc(100dvh - 36rem), 21rem)} }
+    html:not([data-tv]) #rtable[data-n="5"], html:not([data-tv]) #rtable[data-n="6"], html:not([data-tv]) #rtable[data-n="7"], html:not([data-tv]) #rtable[data-n="8"]{--tbl-h:clamp(22rem, calc(100vh - 27rem), 29rem)}
+    @supports (height:100dvh){ html:not([data-tv]) #rtable[data-n="5"], html:not([data-tv]) #rtable[data-n="6"], html:not([data-tv]) #rtable[data-n="7"], html:not([data-tv]) #rtable[data-n="8"]{--tbl-h:clamp(22rem, calc(100dvh - 27rem), 29rem)} }
+    html:not([data-tv]) #pilesRow{margin-top:2px; padding:2px 4px 4px; gap:8px}
+    html:not([data-tv]) #stock{--cw:42px}
+    html:not([data-tv]) #stock .pc{margin-bottom:.25rem}
+    html:not([data-tv]) #discard{--cw:42px; min-height:0; padding:12px 6px 4px 4px}
+    html:not([data-tv]) #discard .pc{margin-left:-23px} html:not([data-tv]) #discard .pc:first-child{margin-left:0}
+    html:not([data-tv]) #legend{padding:.375rem 0 .25rem}
+    html:not([data-tv]) .rm-status{margin:.25rem 0 .125rem; padding:.5rem .75rem}
+    html:not([data-tv]) .rm-actions{gap:.375rem; margin:.25rem 0}
+    html:not([data-tv]) .rm-actions .bg-btn{padding:0 .625rem}
+    html:not([data-tv]) #log{order:8; min-height:4.4em; margin:.125rem 0 0}
+    html:not([data-tv]) #tip{order:9}
+    html:not([data-tv]) #legend .bg-token{width:2rem; height:2rem}
+    html:not([data-tv]) #legend .bg-player__cpu{left:1.5rem}
+    html:not([data-tv]) .rm-actions .bg-btn > svg{display:none}   /* four short labels fit one row at 390 px without their icons */
+    html:not([data-tv]) #hand{--cw:52px; padding-top:16px}
+    html:not([data-tv]) #hand .pc{margin-right:-15px}
   }
 
   /* ---------- phone sideways (step 11): a short landscape screen (a phone on its side; not the TV, not a tablet) gets the TV's table
@@ -296,13 +331,14 @@
     html:not([data-tv]) .bg-topbar{height:calc(var(--ls-bar) + env(safe-area-inset-top,0px)); padding-top:calc(env(safe-area-inset-top,0px) + .25rem); padding-bottom:.25rem}
     /* the panel rows are max-content (an auto row holding a scroll container would shrink under its content); the table's area spans
        every row, so it is always the full height of the scrolling grid and its pinned table and hand never scroll away */
-    html:not([data-tv]) .rm-game{display:grid; grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:max-content max-content max-content max-content 1fr;
-      grid-template-areas:"table strip" "table status" "table actions" "table log" "table ."; column-gap:1rem; align-items:start; align-content:start;
+    html:not([data-tv]) .rm-game{display:grid; grid-template-columns:minmax(0,1fr) var(--ls-panel); grid-template-rows:max-content max-content max-content max-content max-content 1fr;
+      grid-template-areas:"table strip" "table status" "table actions" "table hmove" "table log" "table ."; column-gap:1rem; align-items:start; align-content:start;
       height:calc(var(--ls-h) - var(--ls-bar) - env(safe-area-inset-top,0px)); overflow:hidden auto; overscroll-behavior:contain;
       padding:var(--ls-pad) max(var(--gutter), env(safe-area-inset-right,0px)) var(--ls-pad) max(var(--ls-pad), env(safe-area-inset-left,0px))}
-    html:not([data-tv]) #rtable{grid-area:table; position:sticky; top:0; display:flex; width:auto; height:calc(var(--ls-game) - var(--ls-hand)); min-height:0; margin:0; padding:6px}
-    html:not([data-tv]) #meldsArea{flex:1 1 0; min-width:0; min-height:0; max-height:none; overflow-y:auto}
-    html:not([data-tv]) #pilesRow{flex:none; flex-direction:column; justify-content:center; gap:4px; width:8.5rem; margin:0 0 0 6px; padding:4px 2px 4px 10px; border-top:0; border-left:1px solid rgba(230,201,143,.26)}
+    html:not([data-tv]) #rtable{grid-area:table; position:sticky; top:0; width:auto; height:calc(var(--ls-game) - var(--ls-hand)); min-height:0; margin:0; padding:4px}
+    html:not([data-tv]) #pilesRow{flex:none; flex-direction:column; justify-content:center; align-items:stretch; gap:4px; width:8.5rem; margin:0 0 0 6px; padding:4px 2px 4px 10px; border-top:0; border-left:1px solid rgba(230,201,143,.26)}
+    html:not([data-tv]) #dscBtn{margin:2px 0 0; align-self:stretch}
+    html:not([data-tv]) #hmove{grid-area:hmove; width:auto; margin:.5rem 0 0}
     html:not([data-tv]) #stock{--cw:44px}
     html:not([data-tv]) #stock .pc{margin-bottom:.375rem}
     html:not([data-tv]) #discard{--cw:44px; flex:none; width:100%; min-height:0; padding:10px 6px 4px 4px}
@@ -423,13 +459,14 @@
     <ul class="bg-players" id="legend" aria-label="Players"></ul>
     <div id="rtable" class="bg-surface--felt">
       <div id="meldsArea"></div>
-      <div id="pilesRow"><div id="stock"></div><div id="discard"></div></div>
+      <div id="pilesRow"><div id="stock"></div><div id="discard"></div><button class="bg-btn bg-btn--primary dscbtn" id="dscBtn" type="button" hidden aria-label="Discard the selected card">Discard</button></div>
     </div>
     <div class="bg-card rm-status" id="status" aria-live="polite"></div>
     <div class="rm-log" id="log" data-stage-text></div>
     <div class="rm-actions" id="actions" data-toast-avoid></div>
     <div id="hand" data-toast-avoid></div>
-    <p class="rm-tip bg-faint" id="tip" data-stage-text>Tap cards to select · drag a card to move it · tap a table meld to lay a card off · press &amp; hold to enlarge</p>
+    <div class="hmv" id="hmove" data-toast-avoid><div class="hmvp" id="hmvp" hidden></div></div>
+    <p class="rm-tip bg-faint" id="tip" data-stage-text>Tap cards to select · the arrows (or a drag) move a card · Meld and Discard sit on the table · tap a glowing meld to lay off · press &amp; hold to enlarge</p>
     <div class="bg-hintbar rm-hints" data-stage-text><span><span class="bg-key">OK</span> Select a card or a pile</span><span><span class="bg-key">Back</span> Close a list, or the Menu</span></div>
   </main>
 
@@ -472,7 +509,8 @@ function normSpeed(v){ return v==="slow"||v==="fast"?v:"medium"; }
 // Computer skill (easy / normal / hard; normal = the new brain): saved with the settings and the game; a change from the Menu applies at once; old saves = normal
 function normSkill(v){ return v==="easy"||v==="hard"?v:"normal"; }
 const OFFICIAL_NOT={minNat:1,addOppHands:1,mustGoOut:1,deals:1,handSize:1,layoffScoring:1,emptyStock:1,jokerMode:1,aceLow:1,aceHigh:1};
-let cfg={version:"standard",over:{},humans:1,cpus:1,speed:"medium",skill:"normal"};
+// the starting rules (the CEO's 7 changes to Standard 500 Rum, UI.START_OVER in cards.js); choosing another Version starts it with no overrides
+let cfg={version:"standard",over:UI.startOver("standard"),humans:1,cpus:1,speed:"medium",skill:"normal"};
 window.bgGameSpeed="medium";
 let G=null,sel=new Set(),pileFrom=null,flashCards={},flashMeld=null,logLines=[],gen=0,handoffOk=null,lastTurn=-1,busy=false,drawnAt={},sortPrefs={};
 /* each seat keeps its own sort mode and drag order (hot-seat players don't share one arrangement) */
@@ -492,7 +530,7 @@ const SV_ICON={ss:"save",ls:"load",std:"reset",sg:"save",lg:"load",au:"resume"};
 // boxDis: whether the open #roundBox sheet may be dismissed; closing: the page itself is closing a sheet; hoKey: the turn whose
 // hand-off is showing; winShown: the game (gen) whose Victory opened; result: the Menu offers "See the result"; focusPhase: the
 // turn and phase whose main control has had the D-pad focus (TV)
-const ui={strip:"",meta:{},turnKey:"",boxDis:null,closing:false,hoKey:"",winShown:-1,result:false,focusPhase:"",rulesOpen:false};
+const ui={strip:"",meta:{},turnKey:"",boxDis:null,closing:false,hoKey:"",winShown:-1,result:false,focusPhase:"",rulesOpen:false,vseat:0};
 function BG(){ return window.BGUI||null; }
 function luxe(){ const B=BG(); return !!(B&&B.sheet&&B.effects&&document.documentElement.classList.contains("rm-luxe")); }
 function onTV(){ return document.documentElement.hasAttribute("data-tv"); }
@@ -545,7 +583,7 @@ function drawVersions(){
   const vs=$("versions");
   if(!vs.querySelector(".ver")){
     vs.innerHTML=R.VERSIONS.map(v=>`<button type="button" class="bg-version ver" role="radio" data-value="${v.id}" data-v="${v.id}" aria-checked="false"><span class="bg-version__title">${esc(v.name)}</span><span class="bg-version__meta">${esc(v.tag)}</span></button>`).join("");
-    vs.querySelectorAll(".ver").forEach(d=>d.addEventListener("click",()=>{ cfg.version=d.dataset.v; cfg.over={}; clampSeats(); drawSetup(); }));
+    vs.querySelectorAll(".ver").forEach(d=>d.addEventListener("click",()=>{ cfg.version=d.dataset.v; cfg.over=UI.startOver(cfg.version); clampSeats(); drawSetup(); }));
   }
   vs.querySelectorAll(".ver").forEach(d=>{ const on=cfg.version===d.dataset.v; d.classList.toggle("on",on); d.setAttribute("aria-checked",String(on)); });
   const v=R.VERSIONS.filter(x=>x.id===cfg.version)[0]||R.VERSIONS[0];
@@ -590,7 +628,7 @@ function drawSeats(){
 var lastHouseTot=-1;
 function drawHouse(){
   lastHouseTot=cfg.humans+cfg.cpus; R.setSeats(lastHouseTot,curOpts());
-  if(!R.handSizeChoices(lastHouseTot,curOpts()).some(c=>c[0]===curOpts().handSize)) cfg.over.handSize=0;   // a saved size this table can't be dealt
+  if(!UI.handChoices(lastHouseTot,curOpts()).some(c=>c[0]===curOpts().handSize)) cfg.over.handSize=0;   // a saved size this table can't be dealt (7 is always dealable: for 3+ players it is the standard deal, shown as "7 cards")
   const o=curOpts(), box=$("houseRules");
   keepFocus(box,"data-k",()=>{
     box.innerHTML=""; R.setSeats(cfg.humans+cfg.cpus,o);   // the starting-hand choices follow the player count
@@ -603,9 +641,10 @@ function drawHouse(){
         row.innerHTML=`<span class="bg-row__main"><span class="bg-row__title">${esc(label)} ${tag}</span>${R.HOUSE_HELP[key]?`<span class="bg-row__desc">${esc(R.HOUSE_HELP[key])}</span>`:""}</span><input type="checkbox" class="bg-toggle" data-k="${key}"${o[key]?" checked":""}>`;
         row.querySelector("input").addEventListener("change",e=>{ cfg.over[key]=e.target.checked; drawSeats(); syncRules(); });
       } else {
+        const choices=key==="handSize"?UI.handChoices(cfg.humans+cfg.cpus,o):h[3];   // the starting-cards row lists a "7 cards" entry for every player count
         row=document.createElement("div"); row.className="bg-row bg-row--static row";
-        row.innerHTML=`<span class="bg-row__main"><span class="bg-row__title">${esc(label)} ${tag}</span>${R.HOUSE_HELP[key]?`<span class="bg-row__desc">${esc(R.HOUSE_HELP[key])}</span>`:""}</span><select class="bg-select" data-k="${key}" aria-label="${esc(label)}">${h[3].map(c=>`<option value="${esc(c[0])}"${String(o[key])===String(c[0])?" selected":""}>${esc(c[1])}</option>`).join("")}</select>`;
-        row.querySelector("select").addEventListener("change",e=>{ const raw=e.target.value; const m=h[3].filter(c=>String(c[0])===raw)[0]; cfg.over[key]=m?m[0]:raw; drawSeats(); if(key==="deals") drawHouse(); syncRules(); });
+        row.innerHTML=`<span class="bg-row__main"><span class="bg-row__title">${esc(label)} ${tag}</span>${R.HOUSE_HELP[key]?`<span class="bg-row__desc">${esc(R.HOUSE_HELP[key])}</span>`:""}</span><select class="bg-select" data-k="${key}" aria-label="${esc(label)}">${choices.map(c=>`<option value="${esc(c[0])}"${String(o[key])===String(c[0])?" selected":""}>${esc(c[1])}</option>`).join("")}</select>`;
+        row.querySelector("select").addEventListener("change",e=>{ const raw=e.target.value; const m=choices.filter(c=>String(c[0])===raw)[0]; cfg.over[key]=m?m[0]:raw; drawSeats(); if(key==="deals") drawHouse(); syncRules(); });
       }
       box.appendChild(row);
     });
@@ -738,7 +777,7 @@ if(window.MutationObserver){
 const saveBar=Saves.bar({game:"rummy500",el:$("svbar"),
   getSettings:()=>({version:cfg.version,over:cfg.over,humans:cfg.humans,cpus:cfg.cpus,speed:cfg.speed,skill:cfg.skill}),
   applySettings:s=>{ cfg.version=s.version||"standard"; cfg.over=s.over||{}; cfg.humans=s.humans||1; cfg.cpus=s.cpus!=null?s.cpus:1; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); clampSeats(); setSpeedSeg(); setSkillSeg(); drawSetup(); },
-  standard:()=>{ cfg.version="standard"; cfg.over={}; cfg.humans=1; cfg.cpus=1; cfg.speed="medium"; cfg.skill="normal"; setSpeedSeg(); setSkillSeg(); drawSetup(); },
+  standard:()=>{ cfg.version="standard"; cfg.over=UI.startOver("standard"); cfg.humans=1; cfg.cpus=1; cfg.speed="medium"; cfg.skill="normal"; setSpeedSeg(); setSkillSeg(); drawSetup(); },
   getSnapshot:()=>(G&&!G.over&&lastSnap&&(!G.roundOver||lastSnap.between))?lastSnap:null,
   loadSnapshot:loadSaved});
 $("scoreBtn").addEventListener("click",()=>{ if(!G){ toast("Start a game first."); return; } showScores(); });
@@ -815,7 +854,7 @@ function startGame(){
     res=fp.resolve(total,()=>cut.pop(),{rank:c=>c.r===1?14:c.r});
   }
   G=GM.newGame(Object.assign({names,humans,opts:curOpts()},fp?{dealer:(res.winner-1+total)%total}:{})); G.skill=normSkill(cfg.skill);   // startRound moves the deal on one seat
-  stats={ms:0}; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; closeBox(); closeHandoff();
+  stats={ms:0}; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; ui.vseat=0; sortPrefs={}; closeBox(); closeHandoff();
   if(!fp){ logLines=[]; startRound(true); clockOn(); return; }
   logLines=[]; firstHold=true; startRound(true);
   clockOn();
@@ -831,6 +870,7 @@ function startGame(){
 var firstHold=false;   // the cut for the deal is on screen: the first turn waits for it
 function startRound(first){
   GM.startRound(G); sel.clear(); pileFrom=null; flashCards={}; flashMeld=null; handoffOk=null; lastTurn=-1; drawnAt={};
+  Object.keys(sortPrefs).forEach(k=>{ if(sortPrefs[k].mode==="custom") sortPrefs[k]={mode:"suit",order:[]}; });   // a hand you arranged by hand stays that way for the round; a new deal starts sorted again
   Sound.sfx("deal");
   logLines=[]; say(`${G.players[G.dealer].name} ${G.players[G.dealer].name==="You"&&cfg.humans===1?"deal":"deals"} — round ${G.round}`,true);
   loop();
@@ -916,7 +956,7 @@ function viewerHand(){
    turn it is); turning the phone lays the strip out again and brings the newest discard back into view */
 const sidewaysMQ=window.matchMedia?window.matchMedia("(orientation: landscape) and (max-height: 31.25em)"):null;
 function phoneSideways(){ return !onTV()&&!!(sidewaysMQ&&sidewaysMQ.matches); }
-if(sidewaysMQ){ const relay=()=>{ ui.strip=""; if(G){ renderStrip(); const d=$("discard"); if(d) d.scrollLeft=1e5; } }; if(sidewaysMQ.addEventListener) sidewaysMQ.addEventListener("change",relay); else if(sidewaysMQ.addListener) sidewaysMQ.addListener(relay); }
+if(sidewaysMQ){ const relay=()=>{ ui.strip=""; if(G){ render(); const d=$("discard"); if(d) d.scrollLeft=1e5; } }; if(sidewaysMQ.addEventListener) sidewaysMQ.addEventListener("change",relay); else if(sidewaysMQ.addListener) sidewaysMQ.addListener(relay); }
 // the player strip: a seat token, the name (+ the CPU badge), the side's score and the cards in hand; BGUI.setTurn every turn
 function renderStrip(){
   const el=$("legend"), B=BG();
@@ -956,16 +996,25 @@ function render(){
   const fk=tvOn()?tvKey(document.activeElement):null;
   const p=cur(), human=p.human&&!G.roundOver&&!busy;
   renderStrip();
-  // melds
-  const ma=$("meldsArea");
-  const vh0=viewerHand(), VG=viewG();
+  // the seat table: one zone per player, the viewer's own at the bottom; each zone holds only that owner's melds (cards.js tableHTML)
+  const ma=$("meldsArea"), rt=$("rtable");
+  const vh0=viewerHand(), VG=viewG(), vs=viewSeat(), mode=tableMode();
   const one=(sel.size===1&&vh0)?vh0.hand.filter(c=>sel.has(c.id))[0]:null;
-  const maNew=put(ma,G.melds.length?G.melds.map(m=>{
-    const fit=human&&G.phase==="play"&&one&&GM.mayLayOn(G,m,G.turn)&&R.layOff(m,one,G.o)&&!(G.mustNew&&G.mustUse===one.id);
-    return UI.meldHTML(m,VG,{cls:(fit?"fit":"")+(flashMeld===m.id?" flash":"")});
-  }).join(""):`<div class="empty">No melds yet.<br>A set is 3–4 of a kind · a run is 3+ in a row of one suit.</div>`);
-  ma.classList.toggle("is-crowded",G.melds.length>12);
-  if(maNew&&onTV()) ma.querySelectorAll(".meld.fit").forEach(m=>{ m.setAttribute("data-focus",""); m.setAttribute("tabindex","-1"); m.setAttribute("aria-label","Lay off on this meld"); });
+  const T=UI.tableHTML(G,{viewer:vs,turn:G.turn,cg:VG,cls:m=>flashMeld===m.id?"flash":""});
+  const grid=UI.tableGrid(T,mode);
+  if(rt._g!==grid){ rt.style.cssText=grid; rt._g=grid; }
+  if(rt.getAttribute("data-n")!==String(G.players.length)) rt.setAttribute("data-n",G.players.length);
+  const maNew=put(ma,"<!--"+mode+vs+"-->"+T.html);
+  // the lay-off glow: a tap that only selects or drops a card flips the glow in place, the zones are not redrawn (the same smoothness rule as the hand)
+  ma.querySelectorAll(".meld").forEach(el=>{
+    const m=G.melds.filter(x=>x.id===+el.getAttribute("data-m"))[0];
+    const fit=!!(m&&human&&G.phase==="play"&&one&&GM.mayLayOn(G,m,G.turn)&&R.layOff(m,one,G.o)&&!(G.mustNew&&G.mustUse===one.id));
+    if(el.classList.contains("fit")!==fit) el.classList.toggle("fit",fit);
+    if(onTV()){ if(fit){ if(!el.hasAttribute("data-focus")){ el.setAttribute("data-focus",""); el.setAttribute("tabindex","-1"); el.setAttribute("aria-label","Lay off on this meld"); } }
+      else if(el.hasAttribute("data-focus")){ el.removeAttribute("data-focus"); el.removeAttribute("tabindex"); el.removeAttribute("aria-label"); } }
+  });
+  renderTableCtl(human,vh0);
+  if(maNew) fitTable();
   // stock + discard
   put($("stock"),UI.backHTML({label:G.stock.length?"":"EMPTY",cls:G.stock.length?"":"dead",attrs:'id="stockCard"'+tvAttrs("The stock")})+`${G.stock.length} left`);
   if(put($("discard"),G.discard.length?G.discard.map((c,i)=>UI.cardHTML(c,{cls:(pileFrom!=null&&i>=pileFrom?"pf ":"")+(flashCards[c.id]?"flash":""),attrs:`data-i="${i}"`+tvAttrs(R.cardLabel(c))})).join(""):`<span class="none">Discard pile is empty</span>`)) $("discard").scrollLeft=1e5;   // the newest card in view (only when the pile changed: the scroll forces a layout)
@@ -981,6 +1030,7 @@ function render(){
     if(flip){ cards.forEach((c,i)=>hd.children[i].classList.toggle("sel",sel.has(c.id))); keep(hd,k); }
     else if(!same(hd,k)){ hd._rids=ids; hd.innerHTML=cards.map(c=>UI.cardHTML(c,{cls:(sel.has(c.id)?"sel ":""),style:UI.drawnStyle(drawnAt,c.id),attrs:onTV()?tvAttrs(R.cardLabel(c)).trim():undefined})).join(""); keep(hd,k); } }
   else { hd._rids=null; put(hd,`<div class="rm-wait" data-stage-text>${G.roundOver?"":esc(p.name)+" is playing…"}</div>`); }
+  renderMoveBar(vh);
   // status
   const st=$("status");
   if(G.roundOver){ put(st,"Round over"); st.removeAttribute("data-seat"); }
@@ -999,6 +1049,48 @@ function render(){
   barTitle();
   if(tvOn()) tvKeep(fk);
 }
+/* ---- job 43: the table's own controls. Meld sits in the player's own zone (when the selection is a valid meld), Discard beside the discard pile (when
+   exactly one card is selected), and the two move arrows under the selected card of the hand ---- */
+function tableMode(){ return onTV()?"tv":(phoneSideways()?"side":"phone"); }
+function viewSeat(){ const vh=viewerHand(); if(vh){ const i=G.players.indexOf(vh); if(i>=0) ui.vseat=i; } return ui.vseat<G.players.length?ui.vseat:0; }
+function fitTable(){ const tv=onTV(), side=phoneSideways(); if(!G||setupShown()) return; UI.fitZones($("meldsArea"),{max:tv?2.7:2.5,min:tv?1.4:(side?1.5:1.7)}); }
+// the zones are fitted again whenever the table's size changes (a turned phone, a resized window, the Menu closing); the answer is cached per zone, so this is cheap
+if(window.ResizeObserver){ let q=0; new ResizeObserver(()=>{ if(q) return; q=requestAnimationFrame(()=>{ q=0; fitTable(); }); }).observe($("rtable")); }
+function selMeld(){   // the selected cards as a meld, when they are one (the same test as the old Meld button)
+  const vh=viewerHand(); if(!vh||!humanTurn()||G.phase!=="play"||vh!==cur()) return null;
+  const cs=vh.hand.filter(c=>sel.has(c.id)), m=cs.length>=3?R.buildMeld(cs,G.o):null;
+  return m?{cs:cs,m:m,pts:R.meldPoints(m,G.o)*(G.o.doubleFour&&cs.length===4?2:1)}:null;
+}
+function renderTableCtl(human,vh){
+  const mine=!!(human&&vh&&vh===cur()&&humanTurn()), play=mine&&G.phase==="play";
+  // Meld, in the viewer's own zone
+  const za=$("tzAct"), sm=play?selMeld():null;
+  if(za){ const k=sm?"m"+sm.pts+":"+sm.cs.length:""; if(za._k!==k){ za._k=k;
+    za.innerHTML=sm?`<button type="button" class="bg-btn bg-btn--primary bg-btn--sm" id="tblMeld" aria-label="Meld the ${sm.cs.length} selected cards, ${sm.pts} points">${icon("check")}Meld +${sm.pts}</button>`:""; } }
+  // Discard, beside the discard pile
+  const db=$("dscBtn"), showD=play&&sel.size===1&&!sm;
+  if(db.hidden===showD){ db.hidden=!showD; const d=$("discard"); if(d&&showD) d.scrollLeft=1e5; }
+}
+function renderMoveBar(vh){
+  const hm=$("hmove"), bar=$("hmvp"), mine=!!(vh&&humanTurn()&&vh===cur());
+  const id=(mine&&sel.size===1)?[...sel][0]:null, node=id!=null?$("hand").querySelector('.pc[data-id="'+id+'"]'):null;
+  hm.classList.toggle("inline",phoneSideways());
+  if(!bar.firstChild) bar.innerHTML=UI.moveBarHTML();
+  if(!node){ if(!bar.hidden) bar.hidden=true; return; }
+  const sp=sortPref(vh), ids=UI.sortHand(vh.hand,sp.mode,sp.order).map(c=>c.id), i=ids.indexOf(id);
+  const b=bar.querySelectorAll("button"); b[0].setAttribute("aria-disabled",i<=0?"true":"false"); b[1].setAttribute("aria-disabled",i>=ids.length-1?"true":"false");
+  bar.hidden=false;
+  if(!hm.classList.contains("inline")){   // centred under the selected card, kept inside the hand's width
+    const hr=hm.getBoundingClientRect(), nr=node.getBoundingClientRect(), bw=bar.offsetWidth||112;
+    bar.style.setProperty("--mx",Math.max(0,Math.min(hr.width-bw,nr.left+nr.width/2-hr.left-bw/2))+"px");
+  } else bar.style.removeProperty("--mx");
+}
+function moveSel(d){
+  const vh=viewerHand(); if(!vh||!humanTurn()||vh!==cur()||sel.size!==1) return;
+  const id=[...sel][0], sp=sortPref(vh), ids=UI.sortHand(vh.hand,sp.mode,sp.order).map(c=>c.id), o=UI.moveCard(ids,id,d);
+  if(!o) return;   // already at that end: the button is dimmed and does nothing
+  sp.order=o; sp.mode="custom"; Sound.sfx("tick"); render();
+}
 function renderActions(human){
   const a=$("actions"); a.innerHTML="";
   if(!human||G.roundOver) return;
@@ -1012,12 +1104,10 @@ function renderActions(human){
     add("Sort: "+sortPref(cur()).mode,()=>{ const sp=sortPref(cur()); sp.mode=sp.mode==="suit"?"rank":"suit"; render(); },{icon:"swap"});
     return;
   }
+  // Meld lives in the player's own zone on the table and Discard beside the discard pile (renderTableCtl), so they are not repeated here
   const vh=viewerHand(), cs=vh.hand.filter(c=>sel.has(c.id));
-  const m=cs.length>=3?R.buildMeld(cs,G.o):null;
-  add(m?`Meld (+${R.meldPoints(m,G.o)*(G.o.doubleFour&&cs.length===4?2:1)})`:"Meld",()=>act({t:"meld",ids:cs.map(c=>c.id)}),{primary:!!m,dis:!m,icon:"check"});
   let tgt=null; if(cs.length===1){ const ts=G.melds.filter(x=>GM.mayLayOn(G,x,G.turn)&&R.layOff(x,cs[0],G.o)&&!(G.mustNew&&G.mustUse===cs[0].id)); tgt=ts.length===1?ts[0]:(ts.length>1?"many":null); }
   add("Lay off",()=>{ if(tgt==="many") toast(onTV()?"Press OK on the glowing meld you want":"Tap the glowing meld you want"); else act({t:"layoff",meld:tgt.id,card:cs[0].id}); },{dis:!tgt,icon:"plus"});
-  add("Discard",()=>act({t:"discard",card:cs[0].id}),{dis:cs.length!==1,icon:"minus"});
   add("Undo",()=>{ const r=GM.undo(G); if(!r.ok) toast(r.msg); else { sel.clear(); drawnAt={}; say(`${cur().name} undo`,true); render(); } },{dis:!G.snap,icon:"reset"});
   add("Hint",()=>{
     const plan=R.bestMelds(vh.hand,G.o);
@@ -1043,6 +1133,8 @@ function tvKey(a){
   if(a.closest("#hand")&&a.getAttribute("data-id")!==null) return "#hand .pc[data-id=\""+a.getAttribute("data-id")+"\"]";
   if(a.closest("#discard")&&a.getAttribute("data-i")!==null) return "#discard .pc[data-i=\""+a.getAttribute("data-i")+"\"]";
   if(a.id==="stockCard") return "#stockCard";
+  if(a.id==="dscBtn"||a.id==="tblMeld") return "#"+a.id;
+  if(a.closest("#hmove")&&a.getAttribute("data-mv")) return '#hmove button[data-mv="'+a.getAttribute("data-mv")+'"]';
   if(a.classList&&a.classList.contains("meld")) return "#meldsArea .meld[data-m=\""+a.getAttribute("data-m")+"\"]";
   if(a.closest("#actions")) return "act:"+(a.textContent||"").trim().split(/[ (:]/)[0];
   return null;
@@ -1089,10 +1181,21 @@ $("discard").addEventListener("click",e=>{
   const i=+n.dataset.i; pileFrom=(pileFrom===i)?null:i; render();
 });
 $("meldsArea").addEventListener("click",e=>{
-  const n=e.target.closest(".meld"); if(!n||!humanTurn()||G.phase!=="play"||sel.size!==1) return;
+  if(!humanTurn()) return;
+  if(e.target.closest("#tblMeld")){ const sm=selMeld(); if(sm) act({t:"meld",ids:sm.cs.map(c=>c.id)}); return; }
+  const n=e.target.closest(".meld");
+  if(!n){   // a tap on the empty part of the player's own zone melds when the selection is a valid meld; any other stray tap does nothing
+    if(!e.target.closest(".tz.me")||G.phase!=="play"||cur()!==viewerHand()) return;
+    const sm=selMeld(); if(sm) act({t:"meld",ids:sm.cs.map(c=>c.id)});
+    else if(sel.size>=3) toast("Those cards are not a set or a run yet");
+    return;
+  }
+  if(G.phase!=="play"||sel.size!==1) return;
   const mid=+n.dataset.m, cid=[...sel][0];
   act({t:"layoff",meld:mid,card:cid});
 });
+$("dscBtn").addEventListener("click",()=>{ if(!humanTurn()||G.phase!=="play"||sel.size!==1) return; act({t:"discard",card:[...sel][0]}); });
+$("hmove").addEventListener("click",e=>{ const b=e.target.closest("button[data-mv]"); if(b) moveSel(+b.getAttribute("data-mv")); });
 UI.enablePeek(document.body);
 UI.enableDragSort(document.body,"#hand",ids=>{ const vh=G&&viewerHand(); if(!vh) return; const sp=sortPref(vh); sp.order=ids; sp.mode="custom"; render(); });
 
@@ -1149,6 +1252,23 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"||e.key==="GoBack"||e.key==="BrowserBack"||e.keyCode===27||e.keyCode===4){ e.preventDefault(); closeWin(); }
 });
 
+function handFocusCard(){ const h=$("hand"); return h.querySelector(".pc.sel")||h.querySelector(".pc"); }
+/* ---- the table's controls on the D-pad (TV): Up from the hand goes in ONE press to Meld (a valid meld is selected) or to Discard (one card is selected), the controls
+   that sit by the table; Down from them goes back to the hand, Down from the hand goes to the move arrows, Up from the arrows back to the card. Registered before
+   ui.js, so BGUI.focus sees these keys as handled; with nothing to offer the keys do what they always did ---- */
+document.addEventListener("keydown",e=>{
+  const B=BG(); if(!B||!B.focus||!B.focus.enabled||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||!G||setupShown()) return;
+  const up=e.key==="ArrowUp"||e.keyCode===38, down=e.key==="ArrowDown"||e.keyCode===40, a=document.activeElement;
+  if((!up&&!down)||!a||!a.closest) return;
+  const vis=el=>el&&!el.hidden&&el.isConnected&&el.getClientRects().length?el:null;
+  let to=null;
+  if(up&&a.closest("#hand")) to=vis($("tblMeld"))||vis($("dscBtn"));
+  else if(down&&a.closest("#hand")){ const bar=$("hmvp"); if(!bar.hidden){ const bs=bar.querySelectorAll("button"); to=bs[1].getAttribute("aria-disabled")==="true"?bs[0]:bs[1]; } }
+  else if(down&&a.closest("#dscBtn, #tblMeld")) to=handFocusCard();
+  else if(up&&a.closest("#hmove")) to=handFocusCard();
+  if(to){ e.preventDefault(); B.focus.set(to); }
+});
+
 /* ---------------- D-pad (TV): Down from the players picker always reaches the computer picker (past disabled counts); Up inside the
    computer keypad (0-3 over 4-7) goes to the row above, and only Up from its first row goes back to the players picker; Down from the
    save bar's first row lands on the nearest button of the second row that is on. Registered before ui.js, so BGUI.focus sees these
@@ -1185,7 +1305,12 @@ document.addEventListener("keydown",e=>{
    screen; the round summary and the hand-off must be answered, so Back waits there), then takes this page's step: from the table
    the Menu opens, from the Menu Resume goes back to the game (or "See the result"); on the New game page it goes on to the hub */
 function backStep(){
-  if(!setupShown()){ $("menuBtn").click(); return "menu"; }
+  if(!setupShown()){
+    // from Discard, Meld or a move arrow Back goes back to the selected card of the hand (the Menu is one more Back away)
+    const a=document.activeElement, c=a&&a.closest&&a.closest("#dscBtn, #tblMeld, #hmove")?(handFocusCard()):null;
+    if(c){ focusIn(c); return "hand"; }
+    $("menuBtn").click(); return "menu";
+  }
   if($("resumeBtn").style.display!=="none"){ $("resumeBtn").click(); return "resume"; }
   return false;
 }

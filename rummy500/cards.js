@@ -123,7 +123,28 @@ var CSS=[
 ".meld.has-lo{flex-direction:column;align-items:flex-start}.meld .mc{display:flex;align-items:center}",
 ".pc.lay{box-shadow:inset 0 0 0 calc("+CW+"*.035) var(--paper-50,#fbf6ea),0 0 0 max(2px,calc("+CW+"*.07)) var(--lc,#fff),0 2px 5px #0009}",
 ".lotags{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}",
-".lopill{display:inline-block;white-space:nowrap;padding:0 .5em;border-radius:99px;background:var(--lc,#888);color:#10142a;font:800 max(11px,calc("+CW+"*.36))/1.35 "+FU+"}"
+".lopill{display:inline-block;white-space:nowrap;padding:0 .5em;border-radius:99px;background:var(--lc,#888);color:#10142a;font:800 max(11px,calc("+CW+"*.36))/1.35 "+FU+"}",
+/* ---- the seat table (job 43): one zone per player, in the owner's colour; the melds of a zone only ever hold that owner's melds ---- */
+".tzs{display:flex;min-width:0;min-height:0;gap:5px;padding:2px}",
+".tzs.t{grid-area:t;flex-direction:row}.tzs.b{grid-area:b;flex-direction:row}.tzs.l{grid-area:l;flex-direction:column}.tzs.r{grid-area:r;flex-direction:column}",
+/* a zone is one wrapping row of the owner's name pill and their melds (no header row of its own: a phone has no height to spare); --mcw is the card width fitZones measured */
+".tz{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;position:relative;overflow:hidden;border-radius:12px;background:rgba(0,0,0,.2);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12);padding:3px 4px}",
+".tz.act{box-shadow:inset 0 0 0 2px var(--c,#fff)}",
+".tz.scroll{overflow-y:auto;scrollbar-width:thin}",
+".tzm{display:contents}",
+".tzn{flex:none;display:inline-flex;align-items:center;gap:5px;align-self:center;max-width:100%;margin:2px 6px 2px 2px;padding:1px 9px 1px 7px;min-height:24px;box-sizing:border-box;border-radius:99px;background:rgba(0,0,0,.42);box-shadow:inset 0 0 0 2px var(--c,#fff);font:800 14px/1.2 "+FU+";color:#fff;white-space:nowrap}",
+".tzn .rd{flex:none;width:10px;height:10px;border-radius:50%}.tzn .nm{min-width:0;max-width:7.5em;overflow:hidden;text-overflow:ellipsis}",
+/* the Meld button floats over the bottom right of the player's own zone (melds fill a zone from the top left, so the corner is the last place they reach; it covers no layout: it only appears while the selection is a valid meld) */
+".tzact{position:absolute;right:6px;bottom:4px;z-index:6;display:flex}",
+".tzact:empty{display:none}.tzact .bg-btn{padding:0 .9rem;white-space:nowrap;box-shadow:0 3px 10px #000a}",
+".tz .empty{align-self:center;padding:2px 4px;font:600 14px/1.3 "+FU+";color:#bfe3cc;opacity:.8}",
+".tz .meld{--cw:var(--mcw,32px);padding:calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.2) calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.16);margin:calc(var(--mcw,32px)*.07);border-radius:calc(var(--mcw,32px)*.28)}",
+".tz .meld .pc{margin-left:calc(var(--mcw,32px)*-.4)}.tz .meld .pc:first-child{margin-left:0}",
+".tz .lotags{margin-top:2px;gap:2px}",
+/* the little controls: Discard beside the pile, the move arrows under the hand */
+".dscbtn{flex:none;align-self:center;margin-left:8px;padding:0 .9rem;white-space:nowrap}",
+".hmv{position:relative;min-height:44px;width:100%}.hmv .hmvp{position:absolute;top:0;left:var(--mx,0px);display:flex;gap:8px}.hmv .hmvp[hidden]{display:none}.hmv.inline{min-height:0}.hmv.inline .hmvp{position:static;justify-content:center}",
+".hmv .hmvb{min-width:52px;padding:0 .5rem}.hmv .hmvb svg{width:1.2em;height:1.2em;fill:currentColor}.hmv .hmvb[aria-disabled=true]{opacity:.4}"
 ].join("\n");
 function injectCSS(){
   if(typeof document==="undefined"||document.getElementById("rummyCardCss")) return;
@@ -205,5 +226,112 @@ function enableDragSort(root,sel,onReorder){
   root.addEventListener("pointercancel",function(e){ finish(e,true); });
   root.addEventListener("click",function(e){ if(root.__dragged){ root.__dragged=false; e.stopPropagation(); e.preventDefault(); } },true);
 }
-g.Rummy.UI={drawnStyle:drawnStyle,enableDragSort:enableDragSort,COLORS:COLORS,CN:CN,colorOf:colorOf,cardHTML:cardHTML,backHTML:backHTML,meldCardHTML:meldCardHTML,meldHTML:meldHTML,injectCSS:injectCSS,enablePeek:enablePeek,sortHand:sortHand,CSS:CSS};
+/* ======================= the CEO's starting rules + the seat table (job 43, 2026-12-19) ======================= */
+/* The starting rules of Standard 500 Rum (his 7 changes, read from his pictures). The solo page and Party Mode both start from this; the
+   Version presets themselves (engine.js) are untouched, and every other Version starts with no overrides. */
+var START_OVER={jokers:0,cardValues:"five",deepestNewMeld:true,goOutNeedsDiscard:true,mustGoOut:true,minNat:2,handSize:7};
+function startOver(version){ var o={}; if(version==="standard") for(var k in START_OVER) o[k]=START_OVER[k]; return o; }
+function startCfg(){ return {version:"standard",over:startOver("standard")}; }
+/* the choices of the "Starting cards per player" row: the engine lists "Standard deal (N)" and 7.. only when 7 is not the standard deal, so
+   for 3+ players (standard deal = 7) a chosen 7 would not be in its list; then the one 7-card entry reads "7 cards" and carries the value 7 */
+function handChoices(n,o){
+  var ch=R.handSizeChoices(n,o).map(function(c){ return [c[0],c[1]]; });
+  if(+o.handSize===7&&!ch.some(function(c){ return c[0]===7; })) ch=ch.map(function(c){ return c[0]===0?[7,"7 cards"]:c; });
+  return ch;
+}
+/* sides clockwise from the bottom: [bottom, left, top, right] seat counts per player count (2 face each other, 4 = one per side, 5-8 share sides) */
+var SIDE_COUNTS={2:[1,0,1,0],3:[1,1,0,1],4:[1,1,1,1],5:[1,1,2,1],6:[2,1,2,1],7:[2,1,3,1],8:[2,2,2,2]};
+var SIDE_NAMES=["b","l","t","r"];
+function seatSides(n){
+  var cnt=SIDE_COUNTS[n]||SIDE_COUNTS[4], out=[], pos=[];
+  for(var sd=0;sd<4;sd++) for(var k=0;k<cnt[sd];k++){ out.push(SIDE_NAMES[sd]); pos.push(k); }
+  return {side:out.slice(0,n),pos:pos.slice(0,n),cnt:cnt};
+}
+/* the side a seat sits on for a viewer at the bottom: seats go round the table clockwise (left, top, right) in seat order from the viewer */
+function seatSide(n,seat,viewer){ return seatSides(n).side[(seat-(viewer||0)+n)%n]; }
+/* the biggest card width (in vh) at which a player's melds fit their zone (w x h in vh); greedy row packing, the same as the wrapping flex row (the Party TV table) */
+function fitCw(melds,w,h){
+  for(var cw=7.6;cw>=3.2;cw-=.2){
+    var rows=1,x=0,rowH=cw*1.42+2.6, avail=h-3.4;
+    for(var i=0;i<melds.length;i++){
+      var mw=cw*(1+.6*(melds[i].cards.length-1))+2.4+(melds[i].lo?Math.max(0,5-cw*.6*melds[i].cards.length):0);
+      if(x>0&&x+mw>w){ rows++; x=0; } x+=mw;
+    }
+    if(rows*(rowH+(melds.some(function(m){ return m.lo; })?2.8:0))<=avail) return Math.round(cw*10)/10;
+  }
+  return 3.2;
+}
+/* one player's zone: the owner's colour and name, ONLY the owner's melds (a laid-off card stays on the meld it grew, in its owner's zone). opts: side, me
+   (the viewer's own zone, which also gets the slot for the table's Meld button), act (their turn), cls(m) (extra meld classes), style */
+function zoneHTML(G,i,o){
+  o=o||{}; var cg=o.cg||G, q=G.players[i], col=colorOf(cg,i), ms=G.melds.filter(function(m){ return m.owner===i; });
+  return '<div class="tz'+(o.act?" act":"")+(o.me?" me":"")+'" data-seat="'+i+'" data-side="'+o.side+'" style="--c:'+col+(o.style?";"+o.style:"")+'"><span class="tzn"><span class="rd" style="background:'+col+'"></span><span class="nm">'+esc(q.name)+'</span></span>'+
+    '<div class="tzm">'+(ms.length?ms.map(function(m){ return meldHTML(m,cg,{cls:o.cls?o.cls(m):""}); }).join(""):'<span class="empty">no melds</span>')+'</div>'+(o.me?'<span class="tzact" id="tzAct"></span>':"")+'</div>';
+}
+/* every zone, grouped on the table's four sides for the viewer at the bottom: returns the markup of the non-empty sides and which sides there are.
+   opts: viewer (the seat shown at the bottom, default 0), turn (whose turn: highlights that zone), cls(m), cg (a game-like object whose .colors give the seat
+   colours, for the pages that draw in the Luxe seat colours) */
+function tableHTML(G,o){
+  o=o||{}; var n=G.players.length, v=o.viewer||0, ss=seatSides(n), zones={b:[],l:[],t:[],r:[]};
+  for(var j=0;j<n;j++){ var i=(v+j)%n, side=ss.side[j];
+    zones[side].push(zoneHTML(G,i,{side:side,me:j===0,act:!G.roundOver&&o.turn===i,cls:o.cls,cg:o.cg})); }
+  var html="", has={};
+  ["t","l","r","b"].forEach(function(sd){ if(zones[sd].length){ has[sd]=zones[sd].length; html+='<div class="tzs '+sd+'" data-side="'+sd+'">'+zones[sd].join("")+'</div>'; } });
+  return {html:html,has:has,cnt:ss.cnt,n:n};
+}
+/* the grid of the table for a screen: mode "tv" (zones round the piles, as the Party TV), "phone" (top, left | right, the piles strip, bottom) or "side" (a
+   phone on its side: the same zones, the piles in a column at the right). gridParts gives the three template strings; tableGrid the inline style for a
+   page that knows its mode; tableGridVars the same as CSS variables for the phone and the sideways phone at once (the page's CSS picks, so a turned phone needs no redraw) */
+function gridParts(t,mode){
+  var h=t.has, lr=!!(h.l||h.r), tall=(h.l||0)>1||(h.r||0)>1||t.n>=7, tr, areas, cols;
+  if(mode==="tv"){
+    if(!lr){ areas='"t" "p" "b"'; cols="minmax(0,1fr)"; tr=(h.t?"minmax(0,1fr)":"0")+" auto "+(h.b?"minmax(0,1fr)":"0"); }
+    else { areas=tall?'"l t r" "l p r" "l b r"':'"t t t" "l p r" "b b b"'; cols="minmax(0,.8fr) minmax(0,1.9fr) minmax(0,.8fr)";
+      tr=(h.t?"minmax(0,.8fr)":"0")+" minmax(0,"+(tall?"1.6":"1.3")+"fr) "+(h.b?"minmax(0,.8fr)":"0"); }
+  } else if(mode==="side"){
+    areas='"t t p" "l r p" "b b p"'; cols="minmax(0,1fr) minmax(0,1fr) auto";
+    tr=(h.t?"minmax(0,"+(lr&&!tall?".85":"1")+"fr)":"0")+" "+(lr?"minmax(0,"+(tall?"1.8":"1.5")+"fr)":"0")+" "+(h.b?"minmax(0,"+(lr&&!tall?".85":"1")+"fr)":"0");
+  } else {
+    areas='"t t" "l r" "p p" "b b"'; cols="minmax(0,1fr) minmax(0,1fr)";
+    tr=(h.t?"minmax(0,"+(lr&&!tall?".85":"1")+"fr)":"0")+" "+(lr?"minmax(0,"+(tall?"1.9":"1.5")+"fr)":"0")+" auto "+(h.b?"minmax(0,"+(lr&&!tall?".85":"1")+"fr)":"0");   /* the side zones are only half the width, so they get the height */
+  }
+  return {a:areas,c:cols,r:tr};
+}
+function tableGrid(t,mode){ var p=gridParts(t,mode); return "grid-template-areas:"+p.a+";grid-template-columns:"+p.c+";grid-template-rows:"+p.r; }
+function tableGridVars(t){ var p=gridParts(t,"phone"), s=gridParts(t,"side"), q=function(x){ return x.replace(/"/g,"'"); };   /* single quotes: the string goes into a style="..." attribute */
+  return "--ga-p:"+q(p.a)+";--gc-p:"+p.c+";--gr-p:"+p.r+";--ga-s:"+q(s.a)+";--gc-s:"+s.c+";--gr-s:"+s.r; }
+/* after the zones are on screen: give each zone the biggest card size at which its melds still fit THEIR zone (measured, not guessed). A zone that cannot
+   fit even at the smallest size scrolls inside itself (its melds stay together). o: max / min card width in rem (default 2.7 / 1.4). The answer is kept per
+   seat on root (key: the zone's size and what it holds), so a redraw that only rewrote the markup is fitted again without measuring */
+function fitZones(root,o){
+  if(!root||!root.querySelectorAll||typeof getComputedStyle==="undefined") return;
+  o=o||{}; var rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16, hi0=Math.floor((o.max||2.7)*rem), lo0=Math.floor((o.min||1.4)*rem);
+  var zs=root.querySelectorAll(".tz"), zc=root.__zc||(root.__zc={});
+  if(o.fresh) zc=root.__zc={};
+  for(var i=0;i<zs.length;i++){
+    var z=zs[i], box=z, seat=z.getAttribute("data-seat");
+    if(!box.querySelector(".meld")){ z.style.removeProperty("--mcw"); z.classList.remove("scroll"); continue; }
+    if(!z.clientWidth||!z.clientHeight) continue;
+    var key=[z.clientWidth,z.clientHeight,box.querySelectorAll(".meld").length,box.querySelectorAll(".pc").length,box.querySelectorAll(".lopill").length,lo0,hi0].join("x"), c=zc[seat];
+    if(c&&c.k===key){ z.style.setProperty("--mcw",c.cw+"px"); z.classList.toggle("scroll",c.sc); continue; }
+    var fits=function(cw){ z.style.setProperty("--mcw",cw+"px"); return z.scrollHeight<=z.clientHeight&&z.scrollWidth<=z.clientWidth; };
+    z.classList.remove("scroll");
+    var lo=lo0, hi=hi0, best=lo0;
+    if(fits(hi)) best=hi; else { while(hi-lo>1){ var mid=(lo+hi)>>1; if(fits(mid)) lo=mid; else hi=mid; } best=lo; }
+    var sc=!fits(best); z.classList.toggle("scroll",sc);
+    zc[seat]={k:key,cw:best,sc:sc};
+  }
+}
+/* the order of a hand after the card with this id moves one place (dir -1 left, +1 right) in the order it is shown in; null when it is at that end already */
+function moveCard(ids,id,dir){
+  var i=ids.indexOf(id), j=i+dir; if(i<0||j<0||j>=ids.length) return null;
+  var o=ids.slice(); o.splice(i,1); o.splice(j,0,id); return o;
+}
+/* the two move buttons (Move left / Move right), as one pair; the page positions the pair under the selected card */
+var ARROW_L='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 4.5 6.5 12l9 7.5z"/></svg>', ARROW_R='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 4.5 17.5 12l-9 7.5z"/></svg>';
+function moveBarHTML(){
+  return '<button type="button" class="bg-btn bg-btn--secondary hmvb" data-mv="-1" aria-label="Move left" title="Move left">'+ARROW_L+'</button>'+
+         '<button type="button" class="bg-btn bg-btn--secondary hmvb" data-mv="1" aria-label="Move right" title="Move right">'+ARROW_R+'</button>';
+}
+g.Rummy.UI={START_OVER:START_OVER,startOver:startOver,startCfg:startCfg,handChoices:handChoices,SIDE_COUNTS:SIDE_COUNTS,seatSides:seatSides,seatSide:seatSide,fitCw:fitCw,zoneHTML:zoneHTML,tableHTML:tableHTML,tableGrid:tableGrid,tableGridVars:tableGridVars,fitZones:fitZones,moveCard:moveCard,moveBarHTML:moveBarHTML,drawnStyle:drawnStyle,enableDragSort:enableDragSort,COLORS:COLORS,CN:CN,colorOf:colorOf,cardHTML:cardHTML,backHTML:backHTML,meldCardHTML:meldCardHTML,meldHTML:meldHTML,injectCSS:injectCSS,enablePeek:enablePeek,sortHand:sortHand,CSS:CSS};
 })(typeof window!=="undefined"?window:globalThis);
