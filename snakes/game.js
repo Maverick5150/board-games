@@ -462,7 +462,7 @@ function loadSaved(d){
   G=d.G; var c=d.cfg||{}; for(var k in c) if(Object.prototype.hasOwnProperty.call(cfg,k)) cfg[k]=c[k];
   cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill(c.skill||G.skill); G.skill=cfg.skill; setSkillSeg(); fixColours();
   stats={ms:Math.max(0,+((d.stats||{}).ms)||0)}; clock0=0;
-  ui.winShown=-1; ui.result=false; ui.finished=-1; ui.fpShow=false; ui.say=null; ui.lastTurn=-1; ui.warnTurn=-1; say(null);
+  ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=G.over?"":recId(); ui.fpShow=false; ui.say=null; ui.lastTurn=-1; ui.warnTurn=-1; say(null);
   closeWin();
   startUI(); showSetup(false); drawSetup(); clockOn(); armBack(); drive();
 }
@@ -528,7 +528,7 @@ function startGame(){
   var cn=cpuNames(cfg.cpus,hn), cols=seatColours(cfg.humans,n), players=[];
   for(i=0;i<n;i++){ var h=i<cfg.humans; players.push({name:h?hn[i]:cn[i-cfg.humans],human:h,color:String(cols[i])}); }
   G=E.newGame(rawOpts(),players); G.skill=normSkill(cfg.skill);
-  stats={ms:0}; clock0=0; ui.winShown=-1; ui.result=false; ui.finished=-1; ui.lastTurn=-1; ui.warnTurn=-1; ui.say=null;
+  stats={ms:0}; clock0=0; ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=recId(); ui.lastTurn=-1; ui.warnTurn=-1; ui.say=null;
   say(null);
   ui.fpShow=true;   // set before the board and the strip are first drawn: no turn ring names the first player while the show still rolls
   startUI(); save(); saveCfg();
@@ -946,8 +946,23 @@ function firstShow(my){
 }
 
 /* ================= the end: Victory with real numbers and the sorted standings ================= */
+/* ================= the record book (records.js): ONE row when a game ends; never on Quit / New game / Menu ================= */
+/* gid = ui.rid: a new id when a game starts or a saved game is loaded (a finished game is never loaded, and the finish guard runs once per game), so one game never records twice */
+function recId(){ return GAME+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid) return;
+    var rows=E.standings(G), hum=0;
+    var v=versionOf(G.o.version), b=G.bd, inf=infoOf(b);
+    G.players.forEach(function(p){ if(p.human) hum++; });
+    var win=function(r){ return r.s===G.winner; };
+    Records.add({game:GAME, ver:G.o.version, vname:v.name+(b&&b!==v.board?" \u00b7 "+(b==="shuffle"?"shuffled board":(inf?inf.name+", "+inf.year:boardCap(b))):""), mode:hum>1?"hot":"solo", gid:ui.rid, mins:Math.round(playMs()/60000),
+      players:rows.map(function(r,i){ var p=G.players[r.s], k=p.human?null:(p.skill||G.skill||"normal");
+        return {name:r.name, cpu:!p.human, skill:k==="medium"?"normal":k, place:win(r)?1:i+1, text:r.done?(r.fin===0?"Reached "+goalSq():E.ord(r.fin+1)+" home"):(r.pos?"Square "+r.pos:"Start")}; })});
+  }catch(e){}
+}
 function finishGame(){
-  if(ui.finished===gen) return; ui.finished=gen;
+  if(ui.finished===gen) return; ui.finished=gen; recordGame();
   try{ if(S.Brain&&S.Brain.finish) S.Brain.finish(G); }catch(e){}
   Saves.del(GAME,"auto"); clockOff();
   var hw=isHuman(G.winner);

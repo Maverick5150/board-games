@@ -291,7 +291,7 @@ function loadSaved(d) {
   G = d.G; if (d.cfg) applyCfg(d.cfg);
   setSpeedSeg(); setSkillSeg();
   stats = { ms: Math.max(0, +((d.stats || {}).ms) || 0) }; clock0 = 0;
-  ui.winShown = -1; ui.result = false; ui.finished = -1; ui.intro = false;
+  ui.winShown = -1; ui.result = false; ui.finished = -1; ui.rid=G.over?"":recId(); ui.intro = false;
   closeWin(); startUI(); showSetup(false); drawSetup(); clockOn(); armBack(); drive();
 }
 function dressSaveBar() {
@@ -353,7 +353,7 @@ function startGame(prev) {
   gen++; clearTimeout(timer); busy = false; intent = []; resetTransient();
   var names = seatNames(), players = cfg.seats.map(function (w, i) { var h = w === "p"; return { name: names[i], human: h, skill: h ? null : cfg.skill, color: i ? "yellow" : "red" }; });
   G = E.newGame(curOpts(), players, null, prev || null);
-  stats = { ms: 0 }; clock0 = 0; ui.winShown = -1; ui.result = false; ui.finished = -1; ui.intro = true;
+  stats = { ms: 0 }; clock0 = 0; ui.winShown = -1; ui.result = false; ui.finished = -1; ui.rid=recId(); ui.intro = true;
   startUI(); save();
 }
 function startUI() { Sound.music(GAME); buildBoard(); }
@@ -847,8 +847,23 @@ async function intro(my) {
 }
 
 /* ================= the end: Victory with places ================= */
+/* ================= the record book (records.js): ONE row when a game ends; never on Quit / New game / Menu ================= */
+/* gid = ui.rid: a new id when a game starts or a saved game is loaded (a finished game is never loaded, and the finish guard runs once per game), so one game never records twice */
+function recId(){ return GAME+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid) return;
+    var rows=E.standings(G), hum=0;
+    var draw=G.winner<0;
+    G.players.forEach(function(p){ if(p.human) hum++; });
+    var win=function(r){ return draw||r.win; };
+    Records.add({game:GAME, ver:G.o.version, vname:versionOf(G.o.version).name+(cfg.over&&Object.keys(cfg.over).length?" \u00b7 custom rules":"")+(G.players.some(function(p){ return !p.human&&p.skill==="expert"; })?" \u00b7 Expert computer":""), mode:hum>1?"hot":"solo", gid:ui.rid, mins:Math.round(playMs()/60000),
+      players:rows.map(function(r,i){ var p=G.players[r.s], k=p.human?null:(p.skill||G.skill||"normal");
+        return {name:r.name, cpu:!p.human, skill:k==="medium"?"normal":k, place:win(r)?1:i+1, text:draw?"Draw":r.win?(G.why==="keep"?"Kept "+G.kept[r.s]:G.why==="four"?"Connected "+({3:"three",4:"four",5:"five",6:"six"}[G.k]||G.k):"Won"):(G.o.version==="pop10"?"Kept "+G.kept[r.s]:"Best line "+r.best)}; })});
+  }catch(e){}
+}
 function finishGame() {
-  if (ui.finished === gen) return; ui.finished = gen;
+  if (ui.finished === gen) return; ui.finished = gen; recordGame();
   try { if (BR && BR.finish) BR.finish(G); } catch (e) { }
   Saves.del(GAME, "auto"); clockOff(); ui.cpuRun = false; ui.thinking = -1; ui.cpuGhost = null;
   var hw = G.winner >= 0 && isHuman(G.winner);

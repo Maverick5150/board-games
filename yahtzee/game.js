@@ -329,7 +329,7 @@ function loadSaved(d) {
   G = d.G; if (d.cfg) applyCfg(d.cfg);
   setSpeedSeg();
   stats = { ms: Math.max(0, +((d.stats || {}).ms) || 0), maxThink: 0 }; clock0 = 0;
-  ui.winShown = -1; ui.result = false; ui.finished = -1; ui.intro = false;
+  ui.winShown = -1; ui.result = false; ui.finished = -1; ui.rid=G.over?"":recId(); ui.intro = false;
   closeWin(); startUI(); showSetup(false); drawSetup(); clockOn(); armBack(); drive();
 }
 function dressSaveBar() {
@@ -393,7 +393,7 @@ function startGame(prev) {
   var n = cfg.n, hs = humanSeatsCfg(), hn = humanNames(hs.length) || hs.map(function (x, k) { return hs.length === 1 ? "You" : "Player " + (k + 1); }), cn = cpuNames(n - hs.length, hn), hi = 0, ci = 0, i, players = [];
   for (i = 0; i < n; i++) { var h = cfg.roles[i] !== "cpu"; players.push({ name: h ? hn[hi++] : cn[ci++], human: h, skill: h ? null : cfg.skills[i], color: String(i) }); }
   G = E.newGame(curOpts(), players, null, prev || null);
-  stats = { ms: 0, maxThink: 0 }; clock0 = 0; ui.winShown = -1; ui.result = false; ui.finished = -1; ui.intro = true;
+  stats = { ms: 0, maxThink: 0 }; clock0 = 0; ui.winShown = -1; ui.result = false; ui.finished = -1; ui.rid=recId(); ui.intro = true;
   var br = BR();
   if (br && br.preload && (G.o.version === "yahtzee" || G.o.version === E.TRIPLE) && players.some(function (p) { return !p.human && p.skill === "expert"; })) { try { br.preload(); } catch (e) { } }
   startUI(); save();
@@ -856,8 +856,23 @@ async function intro(my) {
 }
 
 /* ================= the end: Victory with places ================= */
+/* ================= the record book (records.js): ONE row when a game ends; never on Quit / New game / Menu ================= */
+/* gid = ui.rid: a new id when a game starts or a saved game is loaded (a finished game is never loaded, and the finish guard runs once per game), so one game never records twice */
+function recId(){ return GAME+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,6); }
+function recordGame(){
+  try{
+    if(!window.Records||!G||!G.over||!ui.rid) return;
+    var rows=E.standings(G), hum=0;
+    var ordn=function(n){ return n+(n%10===1&&n!==11?"st":n%10===2&&n!==12?"nd":n%10===3&&n!==13?"rd":"th"); };
+    G.players.forEach(function(p){ if(p.human) hum++; });
+    var win=function(r){ return r.win; };
+    Records.add({game:GAME, ver:G.o.version, vname:versionOf(G.o.version).name+(cfg.over&&Object.keys(cfg.over).length?" \u00b7 custom rules":"")+(G.players.some(function(p){ return !p.human&&p.skill==="expert"; })?" \u00b7 Expert computer":""), mode:hum>1?"hot":"solo", gid:ui.rid, mins:Math.round(playMs()/60000),
+      players:rows.map(function(r,i){ var p=G.players[r.s], k=p.human?null:(p.skill||G.skill||"normal");
+        return {name:r.name, cpu:!p.human, skill:k==="medium"?"normal":k, place:win(r)?1:i+1, text:(r.cols?r.cols.map(function(c){ return c.total; }).join(" + ")+" = "+r.total:r.total+(r.total===1?" point":" points"))+(rows.filter(function(x){ return x.place===r.place; }).length>1?" \u00b7 tied "+ordn(r.place):""), score:r.total}; })});
+  }catch(e){}
+}
 function finishGame() {
-  if (ui.finished === gen) return; ui.finished = gen;
+  if (ui.finished === gen) return; ui.finished = gen; recordGame();
   try { var br = BR(); if (br && br.finish) br.finish(G); } catch (e) { }
   Saves.del(GAME, "auto"); clockOff(); ui.cpuRun = false; ui.thinking = -1;
   syncControls();
