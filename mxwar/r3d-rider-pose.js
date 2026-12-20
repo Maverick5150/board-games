@@ -103,8 +103,9 @@ function skeleton(Pp,Rpel,o){
     const L=sd<0, H=L?HL:HR, ho=L?HIP_L:HIP_R, TH=L?BN.THL:BN.THR, SH=L?BN.SHL:BN.SHR, FT=L?BN.FTL:BN.FTR, h=L?0:3;
     mulv(Rpel,ho[0],ho[1],ho[2],tv); H[0]=Pp[0]+tv[0]; H[1]=Pp[1]+tv[1]; H[2]=Pp[2]+tv[2];
     A[0]=o.foot[h]; A[1]=o.foot[h+1]; A[2]=o.foot[h+2];
-    mulv(Rpel,1,0.12,sd*o.kneeOut,pole);
-    if(o.kneeAim>0){ const kx=o.knee[0]-H[0], ky=o.knee[1]-H[1], kz=sd*o.knee[2]-H[2], kl=Math.sqrt(kx*kx+ky*ky+kz*kz)||1, w=o.kneeAim, pm=Math.sqrt(pole[0]*pole[0]+pole[1]*pole[1]+pole[2]*pole[2])||1;   /* the pole turns toward the bike's knee point */
+    const dsd=o.dabSide===sd;   /* (fix5: the leg that is out: the knee goes out and up, and lets go of the shroud) */
+    mulv(Rpel,1,0.12+(dsd?o.kneeUp:0),sd*(o.kneeOut+(dsd?o.kneeX:0)),pole);
+    if(o.kneeAim>0){ const kx=o.knee[0]-H[0], ky=o.knee[1]-H[1], kz=sd*o.knee[2]-H[2], kl=Math.sqrt(kx*kx+ky*ky+kz*kz)||1, w=o.kneeAim*(dsd?1-o.kneeRel:1), pm=Math.sqrt(pole[0]*pole[0]+pole[1]*pole[1]+pole[2]*pole[2])||1;   /* the pole turns toward the bike's knee point */
       pole[0]=pole[0]*(1-w)+kx/kl*pm*w; pole[1]=pole[1]*(1-w)+ky/kl*pm*w; pole[2]=pole[2]*(1-w)+kz/kl*pm*w; }
     ik2(H,A,LEN.TH,LEN.SH,pole,Kn);
     let dx=Kn[0]-H[0], dy=Kn[1]-H[1], dz=Kn[2]-H[2];
@@ -163,12 +164,13 @@ export function poseRide(rig,Bm,st,dt,out,base){
   let standIn=clamp(st.stand||0,0,1);
   if(!rig.init||teleport||dt<=0) rig.sf=standIn; else rig.sf+=(standIn-rig.sf)*Math.min(1,dt/sy.lag);   /* (a pack does not stand up on the same instant) */
   const stand=st.gate?standIn:rig.sf, crouch=clamp(st.crouch||0,0,0.8), lean=st.lean||0, dab=st.dab||0, adab=Math.abs(dab), pitchB=st.pitch||0, v=st.v||0, acc=st.acc||0;
-  const air=!!st.air, kk=st.k||0, turn=clamp(Math.abs(kk)*14,0,1);
+  const air=!!st.air, kk=st.k||0, turn=clamp(Math.abs(kk)*14,0,1), wh=clamp(st.whoop||0,0,1);   /* (fix5) wh: deep in a whoop section at pace */
   const sit=1-stand;
   /* targets in the bike frame */
-  let tx=lerp(bp.sx+0.10,-0.10+sy.hip,stand)+0.04*turn*sit+0.05*adab, ty=lerp(bp.sy+0.10,1.25+sy.crouch,stand)-0.20*crouch*(0.5+0.5*stand)+(air?0.05:0), tz=0.045*Math.sign(dab)*adab-0.05*clamp(lean,-0.8,0.8)*sit;
+  let tx=lerp(bp.sx+0.10,-0.10+sy.hip,stand)+0.04*turn*sit+0.05*adab, ty=lerp(bp.sy+0.10,1.25+sy.crouch,stand)-0.20*crouch*(0.5+0.5*stand)+(air?0.05:0), tz=0.075*Math.sign(dab)*adab-0.05*clamp(lean,-0.8,0.8)*sit;   /* (fix5: hips a little further to the inside with the leg out) */
+  tx-=0.07*wh; ty-=0.04*wh;   /* (fix5: the whoops: the hips back over the rear fender, the knees a little more bent, the weight off the front wheel) */
   if(air&&pitchB<-0.05) tx-=Math.min(0.07,(-pitchB-0.05)*0.25);   /* nose down on the way down: the hips go back */
-  let tp=lerp(0.90,1.12,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)+0.05*turn*sit+clamp(-acc*0.012,-0.07,0.11)+pitchB*(air?0.78:0.5);   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
+  let tp=lerp(0.90,1.12,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)+0.05*turn*sit+clamp(-acc*0.012,-0.07,0.11)+pitchB*(air?0.78:0.5)+0.05*wh;   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
   if(air&&Math.abs(pitchB)<0.02) tp-=0.06;
   let tr=-(air?0.62:0.30)*lean-0.12*dab*adab;   /* torso roll relative to the bike: more upright than the bike (in the air he stays upright while the bike is whipped under him), the inside shoulder dropped with the foot out */
   /* idle life: the rider works on the bike: shifts a little, faster with speed */
@@ -194,8 +196,8 @@ export function poseRide(rig,Bm,st,dt,out,base){
     if(!rig.zOn||teleport||jump){ rig.zy=yb; rig.zv=0; rig.zp=yb; rig.zk=0; rig.zOn=true; }
     else if(dt>0){ const vb=(yb-rig.zp)/dt, w=4.5, n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n; rig.zp=yb;
       for(let k=0;k<n;k++){ const a=w*w*(yb-rig.zy)+2*w*(vb-rig.zv); rig.zv+=a*h; rig.zy+=rig.zv*h; }
-      rig.zk+=((air?0:0.3+0.55*stand)-rig.zk)*Math.min(1,dt*12); }   /* (how much the legs take: eased in and out over about 0.1 s) */
-    zAb=clamp((yb-rig.zy)*rig.zk*Bm[5],-0.07,0.07); }
+      rig.zk+=((air?0:0.3+0.55*stand+0.15*wh)-rig.zk)*Math.min(1,dt*12); }   /* (how much the legs take: eased in and out over about 0.1 s) */
+    zAb=clamp((yb-rig.zy)*rig.zk*Bm[5],-0.07-0.04*wh,0.07+0.04*wh); }
   /* the pelvis position, clamped so the legs always reach the pegs and never fold flat */
   const Px=clamp(S[0],tx-0.20,tx+0.20), Py=clamp(S[2]-zAb,ty-0.26,ty+0.20), Pz=clamp(S[4],tz-0.15,tz+0.15);
   P[0]=Px; P[1]=Py; P[2]=Pz;
@@ -208,7 +210,15 @@ export function poseRide(rig,Bm,st,dt,out,base){
   { const dl=steerOf(st); if(dl>1e-4||dl<-1e-4){ steerXYZ(bp.gx,bp.gy,-bp.gz,dl,o.hand,0); steerXYZ(bp.gx,bp.gy,bp.gz,dl,o.hand,3); } else { o.hand[0]=bp.gx; o.hand[1]=bp.gy; o.hand[2]=-bp.gz; o.hand[3]=bp.gx; o.hand[4]=bp.gy; o.hand[5]=bp.gz; } }
   o.knee[0]=bp.kx; o.knee[1]=bp.ky; o.knee[2]=bp.kz; o.kneeAim=clamp(0.78*(1-stand)+0.55*stand+sy.knee,0,1);   /* the knees press on the shrouds (BIKE.KNEE): the leg's IK bends toward that point (standing too: he grips the bike with his knees) */
   o.foot[0]=bp.px-0.095; o.foot[1]=bp.py+0.115; o.foot[2]=-bp.pz; o.foot[3]=bp.px-0.095; o.foot[4]=bp.py+0.115; o.foot[5]=bp.pz;
-  if(adab>0.01){ const R=dab>0, k=adab, i=R?3:0, s=R?1:-1; o.foot[i]=lerp(o.foot[i],0.30,k); o.foot[i+1]=lerp(o.foot[i+1],0.52,k); o.foot[i+2]=lerp(o.foot[i+2],s*0.46,k); }
+  o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0;
+  if(adab>0.01){
+    /* fix5 THE LEG OUT (the CEO, "maybe put their leg out as they're turning"): the inside foot comes off the peg UP first, then out and forward, and hangs a hand over the dirt, as a motocross rider's does in a
+       flat corner: the target is a place over the DIRT (0.8 m in from the bike's ground line, 0.17 m over the dirt there: st.gl is the dirt's slope across the lane), turned into the bike's own frame by
+       the lean it has now: the old target was a fixed point of the bike (0.30, 0.52, 0.46), which at 50 deg of lean is AT the dirt (the boot went through it, the leg dangled). The knee goes out and up. */
+    const R=dab>0, k=adab, i=R?3:0, s=R?1:-1, ph=clamp(lean*s,0,1.1), gin=clamp((st.gl||0)*s,-1,1), dF=0.80, hF=Math.max(0.10,gin*dF+0.17)+0.09,
+      cp=Math.cos(ph), sp=Math.sin(ph), zl=dF*cp-hF*sp, yl=dF*sp+hF*cp, kx=sst(0.12,1,k), ku=sst(0,0.65,k), kz=sst(0.25,1,k);
+    o.foot[i]=lerp(o.foot[i],0.24,kx); o.foot[i+1]=lerp(o.foot[i+1],yl,ku); o.foot[i+2]=lerp(o.foot[i+2],s*zl,kz);
+    o.dabSide=s; o.kneeX=0.38*k; o.kneeUp=0.55*k; o.kneeRel=0.9*k; }
   o.toe[0]=o.toe[1]=0.12+0.28*(air?1:0)-0.1*stand; if(adab>0.01){ const k=adab; if(dab>0) o.toe[1]=lerp(o.toe[1],-0.35,k); else o.toe[0]=lerp(o.toe[0],-0.35,k); }
   /* the elbows (milestone 2; they were a straight 'wing' out to the side from behind): OUT and a little BACK with the arm visibly bent, as the cover's
      riders: from behind the upper arm drops about 30 degrees from the shoulder to the elbow, the forearm comes back in and down to the grip; each rider
@@ -227,7 +237,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   rig.err.hand=o.herr;
   emit(Bm,out,base);
 }
-const SKO={pitch:0,roll:0,hpitch:0,hyaw:0,fwdX:HINT,hand:[0,0,0,0,0,0],foot:[0,0,0,0,0,0],toe:[0,0],toeOut:0.12,kneeOut:0.28,elbowOut:0.9,elbowUp:0.55,elbowBack:0.25,herr:0,knee:[0.14,0.84,0.15],kneeAim:0};
+const SKO={pitch:0,roll:0,hpitch:0,hyaw:0,fwdX:HINT,hand:[0,0,0,0,0,0],foot:[0,0,0,0,0,0],toe:[0,0],toeOut:0.12,kneeOut:0.28,elbowOut:0.9,elbowUp:0.55,elbowBack:0.25,herr:0,knee:[0.14,0.84,0.15],kneeAim:0,dabSide:0,kneeX:0,kneeUp:0,kneeRel:0};
 
 /* ---------------- a crash: the body frame (a world matrix: origin the hip, +Y up the spine, +X the chest's front, +Z right) and limb parameters ---------------- */
 const BF=new Float64Array(16), BI=new Float64Array(9), wp=v3(), lp=v3();
@@ -263,7 +273,7 @@ export function poseBody(rig,body,lim,dt,out,base){
   const o=SKO; o.pitch=spine; o.roll=0; o.hpitch=-spine*0.6+0.1*spread; o.hyaw=0.3*Math.sin(ph*0.7)*spread; o.fwdX=HINT; o.herr=0;
   o.hand[0]=loc[0]; o.hand[1]=loc[1]; o.hand[2]=loc[2]; o.hand[3]=loc[3]; o.hand[4]=loc[4]; o.hand[5]=loc[5];
   o.foot[0]=loc[6]; o.foot[1]=loc[7]; o.foot[2]=loc[8]; o.foot[3]=loc[9]; o.foot[4]=loc[10]; o.foot[5]=loc[11];
-  o.toe[0]=o.toe[1]=0.25-0.4*spread; o.toeOut=0.15; o.kneeOut=0.35; o.elbowOut=0.8; o.elbowUp=0.2; o.elbowBack=0.4; o.kneeAim=0; o.elbowAdapt=false; o.shF=0; o.shU=0;
+  o.toe[0]=o.toe[1]=0.25-0.4*spread; o.toeOut=0.15; o.kneeOut=0.35; o.elbowOut=0.8; o.elbowUp=0.2; o.elbowBack=0.4; o.kneeAim=0; o.elbowAdapt=false; o.shF=0; o.shU=0; o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0;
   P[0]=P[1]=P[2]=0;
   body_id(Rp);
   skeleton(P,Rp,o);
