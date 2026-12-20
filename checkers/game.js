@@ -8,6 +8,9 @@
    MOUSE: hover marks the piece or square, a click selects / adds, Enter or the Move button plays, a second click on the last square (a double click) plays too.
    KEYBOARD AND TV REMOTE: the board is one D-pad stop (the frame): the arrows move a cursor to the next selectable square in that direction (and, when there is none that way, leave the board for the buttons and the
    top bar); OK selects / adds, OK on the last square of a finished path plays the move; Back takes one step back, then deselects, then opens the Menu.
+   BOARD SIZE comes from the game (G.W: 8, 10 or 12; International and Canadian are the big boards): every helper takes it from the game, nothing here is 8. The big Versions merge routes that
+   take the same pieces into ONE move; the input machine runs over E.legalRoutes (every route), so a chain can be clicked square by square any way round, and the move is sent as E.canonicalPath.
+   WHO STARTS: the default is a card draw (E.firstPlayer mode "card", the shared BGUI.firstPlayer show built by E.cardShow); the colour of each seat is hidden until the show is over.
    The board is drawn with the person's colour at the bottom (one person against a computer: turned 180 degrees when that colour is Dark); two people on one device: White at the bottom, or (setup switch) the side to move.
    - play(move): apply to the engine, save, replay the engine's events leg by leg on the display board (a captured piece vanishes as the leg that took it lands, a crowned man gets a flourish), redraw the whole
      board from G (sync()), then drive(). A reload or Continue draws the same board.
@@ -80,7 +83,10 @@ function rawOpts() {
   return o;
 }
 function curOpts() { return E.normalize(rawOpts(), 2); }
-function numsFor(version) { return cfg.nums == null ? version === "english" : !!cfg.nums; }
+function numsFor(version) { return cfg.nums == null ? E.versionInfo(version).numbering === "numbers" : !!cfg.nums; }
+function numbered(version) { return E.versionInfo(version || (G && G.o.version)).numbering === "numbers"; }   // English, International, Canadian are written by number (the Russian and Brazilian by letter and rank)
+function famOf() { return G ? E.cfgOf(G).fam : 0; }
+function hideStart() { return !!(G && ui.intro && G.fp && G.fp.rule === "draw"); }   // the card draw / the toss is on screen: nobody may see the colours yet
 function isHuman(s) { return !!(G && G.players[s] && G.players[s].human); }
 function anyHuman() { return !!(G && G.players.some(function (p) { return p.human; })); }
 function hotSeat() { return !!(G && G.players[0].human && G.players[1].human); }
@@ -95,7 +101,7 @@ function english() { return !!(G && G.o.version === "english"); }
 function revealed() { return !!(G && G.over && (!busy || ui.revealGen === gen)); }     // the result may show once the last move has landed
 /* the person at the bottom: one person against a computer sits with their colour at the bottom (turned 180 degrees for Dark); two people: White, or the side to move (setup switch) */
 function wantRot() {
-  if (!G) return 0;
+  if (!G || hideStart()) return 0;   // the draw decides the colours: the board stays upright until it is over
   var h = []; G.players.forEach(function (p, s) { if (p.human) h.push(s); });
   if (h.length === 1) return G.col[h[0]] === 1 ? 1 : 0;
   if (h.length === 2 && cfg.flip) return G.col[G.over ? G.last ? G.last.s : G.cur : G.cur] === 1 ? 1 : 0;
@@ -153,13 +159,14 @@ function firstSeatCfg(o) { return o.first === "seat0" ? 0 : (o.first === "younge
 function drawVersions() {
   var vs = $("versions");
   if (!vs.querySelector(".bg-version")) {
-    vs.innerHTML = E.VERSIONS.map(function (v) { return '<button type="button" class="bg-version" role="radio" data-value="' + v.id + '" data-v="' + v.id + '" aria-checked="false"><span class="bg-version__title">' + esc(v.name) + '</span><span class="bg-version__meta">' + esc(tagText(v.tag)) + "</span></button>"; }).join("");
+    vs.innerHTML = E.VERSIONS.map(function (v) { return '<button type="button" class="bg-version" role="radio" data-value="' + v.id + '" data-v="' + v.id + '" aria-checked="false"><span class="bg-version__title">' + esc(v.name) + '</span><span class="bg-version__meta">' + esc(tagText(v.tag)) + '</span><span class="bg-version__meta ck-vsize">' + esc(E.versionInfo(v.id).label) + "</span></button>"; }).join("");
     vs.querySelectorAll(".bg-version").forEach(function (d) { d.addEventListener("click", function () { if (cfg.version !== d.dataset.v) { cfg.version = d.dataset.v; cfg.over = {}; } saveCfg(); drawSetup(); }); });
   }
   vs.querySelectorAll(".bg-version[data-v]").forEach(function (d) { var on = cfg.version === d.dataset.v; d.classList.toggle("on", on); d.setAttribute("aria-checked", String(on)); });
   var v = versionOf(cfg.version), o = curOpts(), cn = E.colorNames(o.version);
   $("versionDesc").innerHTML = "<b>" + esc(v.name) + ".</b> " + esc(v.desc);
-  $("versionHow").innerHTML = "<b>This game:</b> " + esc(E.describe(o)) + ". " + esc(cn[firstColour(o)] + " moves first. A jump is " + (o.capture === "must" ? "compulsory." : "optional."));
+  var vi = E.versionInfo(o.version);
+  $("versionHow").innerHTML = "<b>This game:</b> " + esc(E.describe(o)) + ". " + esc(vi.label + ". " + cn[firstColour(o)] + " moves first" + (o.first === "draw" ? " (each player draws a card; the highest card starts and takes it)" : "") + ". A jump is " + (o.capture === "must" ? "compulsory." : "optional."));
 }
 function noopRow(h, o) {
   if (h[2] !== "bool") return false;
@@ -199,7 +206,7 @@ function segSet(box, attr, val) { box.querySelectorAll("button").forEach(functio
 function humLabel(i) { return humansCfg().length === 2 && i === 1 ? "Friend" : "You"; }
 function seatColourText(o, i) {
   var f = firstSeatCfg(o), cn = E.colorNames(o.version), fc = firstColour(o);
-  if (f < 0) return "colour decided when the game starts";
+  if (f < 0) return o.first === "draw" ? "colour decided by the card draw" : "colour decided when the game starts";
   return "plays " + cn[i === f ? fc : 1 - fc] + (i === f ? " and moves first" : "");
 }
 function drawSeats() {
@@ -230,7 +237,8 @@ function drawSeats() {
   }
   $("tapRow").hidden = !h.length || tv; $("tapRow").setAttribute("aria-checked", String(!!cfg.tapOnce));
   $("numRow").setAttribute("aria-checked", String(numsFor(cfg.version)));
-  $("numDesc").textContent = "Shows the standard numbers 1 to 32 on the dark squares (on by default for English draughts, whose moves are written in them).";
+  var vin = E.versionInfo(cfg.version);
+  $("numDesc").textContent = "Shows the standard numbers 1 to " + vin.N + " on the dark squares (on by default for " + (vin.numbering === "numbers" ? vin.name + ", whose moves are written in them" : "the versions written by number: English, International and Canadian") + ").";
   $("flipRow").hidden = h.length !== 2; $("flipRow").setAttribute("aria-checked", String(!!cfg.flip));
   var nc = 2 - h.length;
   $("skillHead").closest(".bg-section").hidden = !nc; $("skillSeg").hidden = !nc; $("skillNote").hidden = !nc;
@@ -381,7 +389,7 @@ function startGame(prev) {
 }
 function startUI() { Sound.music("rummy500"); document.documentElement.classList.toggle("ck-black", G.o.version !== "english"); buildBoard(); }
 function buildBoard() {
-  board.build({ rot: wantRot(), nums: numsFor(G.o.version) });
+  board.build({ rot: wantRot(), nums: numsFor(G.o.version), W: G.W });
   disp = { b: G.b.slice(), cur: G.cur, ply: G.ply };
   board.paintAll(disp.b);
 }
@@ -406,13 +414,13 @@ function markLast() {
 function sync() {
   if (!G || !board) return;
   lc = { k: "" };
-  if (board.rot !== wantRot() || board.nums !== numsFor(G.o.version)) buildBoard();
+  if (board.rot !== wantRot() || board.nums !== numsFor(G.o.version) || board.W !== G.W) buildBoard();
   layoutPage();
   disp = { b: G.b.slice(), cur: G.cur, ply: G.ply };
   board.paintAll(disp.b); board.clearLift();
   board.mark("is-cap", []); board.mark("is-bad", []);
   markLast();
-  ui.log = G.log.filter(function (x) { return !(G.over && (x.k === "win" || x.k === "draw")); }).slice(-3).map(function (x) { return x.t; }); ui.evText = ""; ui.via = [];
+  ui.log = G.log.filter(function (x) { return !(G.over && (x.k === "win" || x.k === "draw")) && !(ui.intro && x.k === "first"); }).slice(-3).map(function (x) { return x.t; }); ui.evText = ""; ui.via = [];
   syncControls(); renderLog();
 }
 var rafT = 0;
@@ -427,7 +435,8 @@ function L() {
   var k = gen + ":" + G.ply + ":" + G.cur + ":" + G.b.join("");
   if (lc.k !== k) {
     var list = E.legal(G, G.cur), must = !!(list.length && G.o.capture === "must" && E.isJump(E.cfgOf(G), G.b, list[0].path));
-    lc = { k: k, L: list, must: must, lesser: null, max: 0 };
+    /* the input machine runs over every ROUTE (International / Canadian list one move per set of pieces taken; a person may click the chain any way round); the same list as legal() on 8 x 8 */
+    lc = { k: k, L: E.cfgOf(G).merge ? E.legalRoutes(G, G.cur) : list, must: must, lesser: null, max: 0 };
     if (must && G.o.maj) { try { lc.max = E.moveInfo(G, list[0]).caps.length; } catch (e) { lc.max = 0; } }
   }
   return lc.L;
@@ -450,10 +459,10 @@ function ensureTurn() {
 }
 function head() { var P = ui.S.path; return P.length ? P[P.length - 1] : -1; }
 function complete() { return PU.complete(L(), ui.S); }
-function sqText(sq) { return english() ? (sq + 1) + " (" + E.sqName(8, sq) + ")" : E.sqName(8, sq); }
+function sqText(sq) { return numbered() ? (sq + 1) + " (" + E.sqName(G.W, sq) + ")" : E.sqName(G.W, sq); }
 function pathText(P) {
   if (!P.length) return "";
-  if (P.length === 1) return english() ? String(P[0] + 1) : E.sqName(8, P[0]);
+  if (P.length === 1) return numbered() ? String(P[0] + 1) : E.sqName(G.W, P[0]);
   return E.moveText(G.o, P, E.isJump(E.cfgOf(G), G.b, P));
 }
 /* the squares a TV / keyboard cursor can stand on: the pieces that can move, the squares the path can go on to, and the end of the path (to take it back or play it) */
@@ -464,18 +473,18 @@ function targets() {
   return out;
 }
 function startCursor() {
-  var T = targets(), best = -1, bd = 1e9, rot = board.rot;
+  var T = targets(), best = -1, bd = 1e9, rot = board.rot, W = G.W;
   if (ui.S.path.length) return head();
   if (ui.lastCur[G.cur] >= 0 && T.indexOf(ui.lastCur[G.cur]) >= 0) return ui.lastCur[G.cur];
-  T.forEach(function (t) { var c = PU.cellOf(t, rot), d = Math.abs(c.c - 3.5) + (7 - c.r) * 1.2; if (d < bd) { bd = d; best = t; } });
+  T.forEach(function (t) { var c = PU.cellOf(t, rot, W), d = Math.abs(c.c - (W - 1) / 2) + (W - 1 - c.r) * 1.2; if (d < bd) { bd = d; best = t; } });
   return best;
 }
 var DIRV = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 function cursorMove(from, dir) {
-  var T = targets(), v = DIRV[dir], fc = PU.cellOf(from, board.rot), best = -1, bs = 1e9;
+  var T = targets(), v = DIRV[dir], fc = PU.cellOf(from, board.rot, G.W), best = -1, bs = 1e9;
   T.forEach(function (t) {
     if (t === from) return;
-    var c = PU.cellOf(t, board.rot), dx = c.c - fc.c, dy = c.r - fc.r, along = dx * v[0] + dy * v[1], perp = Math.abs(dx * v[1]) + Math.abs(dy * v[0]);
+    var c = PU.cellOf(t, board.rot, G.W), dx = c.c - fc.c, dy = c.r - fc.r, along = dx * v[0] + dy * v[1], perp = Math.abs(dx * v[1]) + Math.abs(dy * v[0]);
     if (along <= 0 || perp > along) return;
     var sc = along + perp * .75; if (sc < bs) { bs = sc; best = t; }
   });
@@ -489,12 +498,19 @@ function prompt() {
   if (must) return (hotSeat() ? nm(s) + ": " : "") + mustText() + (tv ? ": press OK on a marked piece." : ": " + (ui.ptr === "mouse" ? "click" : "tap") + " a marked piece.");
   return cap(who + tail) + ".";
 }
+function litNames() {   // " (26, 28 or 30)": the squares that can come next, in the notation of the Version (up to 6)
+  var nx = E.nextSquares(L(), ui.S.path).next;
+  if (!nx.length || nx.length > 6) return ".";
+  var n = nx.map(function (q) { return numbered() ? String(q + 1) : E.sqName(G.W, q); });
+  return " (" + (n.length > 1 ? n.slice(0, -1).join(", ") + " or " + n[n.length - 1] : n[0]) + ").";
+}
 function selLine() {
   var P = ui.S.path, who = hotSeat() ? nm(G.cur) + ": " : "", tv = onTV() || ui.ptr === "key", n = 0, txt, comp = complete();
   if (P.length > 1) { try { n = PU.jumped(G.b, P).length; } catch (e) { n = 0; } }
   txt = P.length === 1 ? "Piece on " + sqText(P[0]) + "." : pathText(P) + (n ? " · takes " + n : "") + ".";
   if (comp) return who + txt + (tv ? " Press OK on the last square to play it." : cfg.tapOnce ? "" : " Press Move to play it.");
   var tail = tv ? "press OK on a lit square." : (ui.ptr === "mouse" ? "click" : "tap") + " a lit square.";
+  if (G.W > 8) tail = tail.replace(/\.$/, litNames());   // the big boards have small squares: the line names the lit ones too
   return who + txt + (P.length === 1 ? (mustJump() ? " It must jump: " + tail : " " + cap(tail)) : " Keep jumping: " + tail);
 }
 function resultLine() {
@@ -522,7 +538,7 @@ function renderStatus() {
   var el = $("ckStat"); if (!el) return;
   if (!G) { el.textContent = ""; return; }
   var html = "", hintOn = ui.hint && Date.now() < ui.hint.until, must = false;
-  if (revealed()) html = esc((PU.WHYTXT[G.why] ? PU.WHYTXT[G.why] + " " : "") + resultLine());
+  if (revealed()) html = esc((PU.whyLong(G.why, famOf()) ? PU.whyLong(G.why, famOf()) + " " : "") + resultLine());
   else if (ui.intro) html = "Deciding who goes first";
   else if (paused()) html = "Paused: open the game again to carry on.";
   else if (hintOn) html = esc(ui.hint.t);
@@ -548,7 +564,8 @@ function renderTurn() {
   sw.style.visibility = rv && G.winner < 0 ? "hidden" : "";
 }
 function metaOf(s) {
-  var rv = revealed(), cn = PU.countsOf(disp.b), c = G.col[s], left = cn[c].n, taken = G.o && 12 - cn[1 - c].n;
+  var rv = revealed(), cn = PU.countsOf(disp.b), c = G.col[s], left = cn[c].n, taken = G.men - cn[1 - c].n;
+  if (hideStart()) return esc("waiting for the card draw");
   var base = pieceDisc(c) + esc(colName(s));
   if (rv) return base + " · " + (G.winner < 0 ? "Draw" : G.winner === s ? "Winner" : "Lost") + " · " + left + " left";
   if (ui.thinking === s) return base + ' · thinking<span class="ck-dots"></span>';
@@ -623,7 +640,7 @@ function syncControls() {
 /* ================= input: tapping squares, the Move button, keys, the mouse ================= */
 function whyNot(sq) {
   var p = G.b[sq], me = G.col[G.cur];
-  if (!p) return ui.S.path.length ? (mustJump() ? "A jump is compulsory: keep jumping on the lit squares." : "That piece cannot go there.") : "Pick one of your own pieces first.";
+  if (!p) return ui.S.path.length ? (mustJump() ? (G.o.maj ? "You must take the most pieces (" + lc.max + "): only the lit squares lead to a capture of that many." : "A jump is compulsory: keep jumping on the lit squares.") : "That piece cannot go there.") : "Pick one of your own pieces first.";
   if (PU.colOf(p) !== me) return "That is " + nm(1 - G.cur) + "'s piece: pick one of your own.";
   if (mustJump()) { if (lesserPieces().indexOf(sq) >= 0) return "You must take the most pieces (" + lc.max + "): that piece can only take fewer."; return "You must capture: that piece has no jump."; }
   return "That piece is blocked: it has no move.";
@@ -648,7 +665,7 @@ function humanGo() {
   if (!humanToAct()) return false;
   var Lg = L(), S = ui.S;
   if (!PU.complete(Lg, S)) { bump(); hint(S.path.length ? "Pick the next square first." : "Pick a piece first."); return false; }
-  var s = G.cur, path = S.path.slice();
+  var s = G.cur, path = (E.canonicalPath(G, S.path) || S.path).slice();   // International / Canadian: the listed route of the same move
   ui.confirmAt = now(); ui.humanActed = true; ui.hint = null; ui.lastCur[s] = path[path.length - 1];
   ui.S = PU.fresh(); ui.cur = -1; ui.hv = -1;
   play({ t: "move", s: s, path: path });
@@ -715,6 +732,11 @@ board = PB.create($("ckFrame"), {
   sp: function (ms) { return sp(ms); }, calm: calm, sfx: function (n) { try { Sound.sfx(n); } catch (e) { } }
 });
 board.onSquare(function (sq, type) { tapSq(sq, type); });
+board.onTargets(function () {   // a finger on a small square (under 40 px) picks the nearest of these within 44 px: where the piece can go first, then another piece to pick up
+  if (!(G && !G.over && !setupShown() && humanToAct())) return [];
+  var Lg = L(), P = ui.S.path, mv = E.movable(Lg);
+  return P.length ? { a: E.nextSquares(Lg, P).next.concat([head()]), b: mv } : { a: mv, b: [] };
+});
 board.onHover(function (sq) {
   if (ui.ptr === "touch" || !G || !humanToAct()) { if (ui.hv >= 0) { ui.hv = -1; showInput(); } return; }
   var h = sq >= 0 && targets().indexOf(sq) >= 0 ? sq : -1;
@@ -786,7 +808,7 @@ function calibrate() {
 /* ================= playing a move and showing it ================= */
 /* the lines for a move: "Ann plays 22x15x8, taking 2" and, when a man is crowned, "Ann crowns a king on a1" */
 function moveLine(info, s) { var y = you(s); return nm(s) + (y ? " play " : " plays ") + info.text + (info.caps.length ? ", taking " + info.caps.length : "") + "."; }
-function crownLine(s, sq) { var y = you(s); return nm(s) + (y ? " crown" : " crowns") + " a king on " + E.sqName(8, sq) + "."; }
+function crownLine(s, sq) { var y = you(s); return nm(s) + (y ? " crown" : " crowns") + " a king on " + E.sqName(G.W, sq) + "."; }
 async function hold(my) { while (paused() && my === gen) await sleep(150); }
 async function play(m) {
   if (!G || busy || G.over) return false;
@@ -856,13 +878,13 @@ async function doStep(my, st, nx, line) {
     }
     case "win": {
       ui.revealGen = gen; board.clearLift(); Sound.sfx(isHuman(s) || !anyHuman() ? "win" : "lose"); syncControls();
-      banner(who + (you(s) ? " win!" : " wins!"), PU.WHYSHORT[G.why] ? cap(PU.WHYSHORT[G.why]) : "", sp(2400), "win");
+      banner(who + (you(s) ? " win!" : " wins!"), PU.whyShort(G.why, famOf()) ? cap(PU.whyShort(G.why, famOf())) : "", sp(2400), "win");
       await sleep(dl(900));
       return;
     }
     case "draw": {
       ui.revealGen = gen; board.clearLift(); Sound.sfx("bell"); syncControls();
-      banner("A draw", PU.WHYSHORT[st.why] ? cap(PU.WHYSHORT[st.why]) : "", sp(2400), "calm");
+      banner("A draw", PU.whyShort(st.why, famOf()) ? cap(PU.whyShort(st.why, famOf())) : "", sp(2400), "calm");
       await sleep(dl(900));
       return;
     }
@@ -899,19 +921,28 @@ async function coinShow(f) {
     face: function (v) { return '<span class="ck-coin">' + (v === 2 ? "Heads" : "Tails") + "</span>"; }, label: function (v) { return v === 2 ? "Heads goes first" : "Tails"; },
     result: function (w) { return { title: nm(w) + vb(w, " go first", " goes first"), sub: f.why }; } });
 }
+/* the card draw (the default): every player draws a card face down, they turn over, the highest card starts, a tie draws again. The rounds come from the engine (seeded, saved with the game);
+   E.cardShow builds the shared BGUI show (the same function the Party TV calls), this page adds the players' tokens. */
+async function cardShow(f) {
+  var o = E.cardShow(f, [nm(0), nm(1)]);
+  o.players = G.players.map(function (p, s) { return { name: p.name, seat: tokSeat(s), token: initials(p.name) }; });
+  return BG().firstPlayer(o);
+}
 async function intro(my) {
   ui.intro = true; await sleep(30);
   if (my !== gen || !G) return;
   layoutPage(); sync(); renderTurn();
   if (G.players.some(function (p) { return !p.human && (p.skill === "hard" || p.skill === "expert"); })) calibrate();
   var B = BG(), f = E.firstPlayer(G);
-  if (f.mode === "coin" && B && B.firstPlayer && luxe()) {
-    try { await coinShow(f); } catch (e) { }
+  if ((f.mode === "coin" || f.mode === "card") && B && B.firstPlayer && luxe()) {
+    try { await (f.mode === "card" ? cardShow(f) : coinShow(f)); } catch (e) { }
     if (my !== gen || !G) return;
     ui.intro = false; sync(); drive(); return;
   }
   ui.intro = false;
-  banner(nm(f.winner) + vb(f.winner, " go first", " goes first"), E.colorNames(G.o.version)[f.colour] + " moves first.", dl(2200), "");
+  /* no show (the plain theme, no ui.js): the banner names the cards, "Mia drew a King, Max drew a 7" */
+  var cl = E.colorNames(G.o.version)[f.colour] + " moves first.";
+  banner(nm(f.winner) + vb(f.winner, " go first", " goes first"), f.rule === "draw" ? E.drawNote(f, [nm(0), nm(1)]) + " " + cl : cl, dl(2200), "");
   sync(); drive();
 }
 
@@ -926,7 +957,7 @@ function finishGame() {
   var my = gen;
   setTimeout(function () { if (my !== gen) return; if (setupShown()) { menuResult(); return; } openWin(); }, dl(1200));
 }
-function whyText() { var why = PU.WHYTXT[G.why] || ""; return (why ? why + " " : "") + resultLine(); }
+function whyText() { var why = PU.whyLong(G.why, famOf()); return (why ? why + " " : "") + resultLine(); }
 function openWin() {
   var B = BG(); if (!B || !B.win || !G || !G.over || !luxe()) return;
   ui.winShown = gen; ui.result = false; clockOff();

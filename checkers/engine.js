@@ -24,6 +24,8 @@
      drawn with White at the bottom, c from the left). E.versionInfo(id) gives {id, name, W, N, men, startRows, emptyRows, size:"10 x 10", label:"10 x 10, 20 men a side", firstColour, firstName, numbering:"numbers"|"letters"}.
      Squares: standard numbering 1..N (the number of sq is sq+1), a1 is dark on every size. 10x10: 1 = b10 ... 5 = j10, 46 = a1 ... 50 = i1; the long diagonal a1-j10 is squares 46-41-37-32-28-23-19-14-10-5;
      the double corners are 1+6 (a10 corner, Dark's) and 45+50 (j1 corner, Light's). 12x12: 1 = b12 ... 6 = l12, 67 = a1 ... 72 = k1; the long diagonal a1-l12 is 67-61-56-50-45-39-34-28-23-17-12-6; double corners 1+7 and 66+72.
+   WHO STARTS: the default is a card draw (First "draw": each seat draws a card from a seeded deck, the highest rank starts, a tie draws again among the tied seats; firstPlayer(G) says mode "card" and
+     gives the rounds; E.cardShow builds the shared BGUI.firstPlayer show), then Player 1, the youngest, take turns, the loser, a coin toss. The seat that starts takes the Version's first colour.
    House rows (default off, the Version's own rule is the default): who starts, which colour moves first, capture compulsory or optional, a blocked player loses or draws, men capture
    backward, kings fly, majority rule, what a man does when it reaches the far row in the middle of a jump, the third-repetition draw, the official draw counters.
    State G is plain JSON (saves + Party); G.v is the save-shape version; the RNG state is G.rs (mulberry32): it only draws a random starter.
@@ -55,7 +57,7 @@
 "use strict";
 var CK=g.Checkers=g.Checkers||{};
 var VER=1, MINP=2, MAXP=2, CAP=800;
-var FIRSTS=["seat0","youngest","alternate","loser","random"];
+var FIRSTS=["draw","seat0","youngest","alternate","loser","random"], DRAWMAX=5;
 var STARTS=["official","swap"], CAPTURES=["must","optional"], STUCKS=["loses","draws"], CROWNS=["stop","king","man"], REPS=[3,"off"], COUNTERS=["official","off"];
 var WHYS=["","captured","blocked","repeat","moves40","kings","lone","road","balance","cap","stuck","lone16","lone5"];
 var BOARDW={english:8,russian:8,brazilian:8,international:10,canadian:12};
@@ -68,7 +70,7 @@ function rint(G,n){ return Math.floor(rnd(G)*n); }
 function defaultOpts(){
   return {
     version:"english",
-    first:"seat0",      // seat0 = the players decide (Player 1 moves first) | youngest | alternate | loser | random: WHICH SEAT moves first (and so takes the first colour)
+    first:"draw",       // draw = each player draws a card, the high card starts (a tie draws again) | seat0 = the players decide (Player 1 moves first) | youngest | alternate | loser | random: WHICH SEAT moves first (and so takes the first colour)
     youngest:-1,        // the seat of the youngest human when first = "youngest"
     starts:"official",  // official = the Version's colour moves first (English: Dark / Red; Russian, Brazilian: Light / White) | swap = the other colour moves first
     capture:"must",     // must = a jump is compulsory (all published rules) | optional = you may step instead of jumping (a house rule; a started chain is still finished)
@@ -101,7 +103,7 @@ var VERSIONS=[
 ];
 /* [key, label, type, choices, house (1 = tag "House"), versions it applies to (null = all), minimum players, needs (a key that must be on), tag text] */
 var HOUSE=[
-  ["first","Who starts","choice",[["seat0","Player 1 (the players decide)"],["youngest","The youngest player"],["alternate","Take turns starting (House)"],["loser","The loser starts (House)"],["random","A coin toss (WCDF: random selection)"]],0,null,0,null,"Published, plus House choices"],
+  ["first","Who starts","choice",[["draw","Draw a card (high card starts)"],["seat0","Player 1 (the players decide)"],["youngest","The youngest player"],["alternate","Take turns starting (House)"],["loser","The loser starts (House)"],["random","A coin toss (WCDF: random selection)"]],0,null,0,null,"Published, plus House choices"],
   ["starts","The colour that moves first","choice",[["official","The Version's own (English: Dark / Red; Russian, Brazilian, International, Canadian: White)"],["swap","The other colour (House)"]],1,null,0,null,"House"],
   ["capture","Jumps","choice",[["must","Compulsory (all published rules)"],["optional","Optional: you may step instead (House)"]],1,null,0,null,"House"],
   ["stuck","A player who cannot move","choice",[["loses","Loses (all published rules)"],["draws","Draws when blocked (House)"]],1,null,0,null,"House"],
@@ -113,7 +115,7 @@ var HOUSE=[
   ["counters","Draw counters","choice",[["official","The Version's own (40 moves each in English; kings-only and endgame counters in Russian / Brazilian; the FMJD counters in International / Canadian)"],["off","Off"]],0,null,0,null,"Published"]
 ];
 var HDESC={
-  first:"WCDF rule 1.12: the players decide by random selection (a coin toss, or a piece in a closed hand) who plays which colour; the colour that moves first is fixed by the rules. The seat that starts takes that colour. House: take turns starting, or the loser of the last game starts.",
+  first:"By default each player draws a card and the highest card starts (a tie draws again): nobody has to argue about it. WCDF rule 1.12: the players decide by random selection (a coin toss, or a piece in a closed hand) who plays which colour; the colour that moves first is fixed by the rules. The seat that starts takes that colour. House: Player 1 simply starts, take turns starting, or the loser of the last game starts.",
   starts:"English draughts: the Dark (Red or Black) men move first (WCDF 1.13, ACF). Russian, Brazilian, International and Canadian draughts: White moves first (FMJD Annex 1 art. 3.3). 'The other colour' swaps that: a house rule.",
   capture:"Every published rule sheet makes jumping compulsory (WCDF 1.20, FMJD 4.2). Some family games let you decline a jump; here a player may then step instead, but a chain that has been started is finished. Huffing (the opponent removing the piece that missed a jump) is not built.",
   stuck:"Every published rule sheet: the player who cannot move, because every piece is blocked or has been captured, loses (WCDF 1.30, FMJD 7.1, FMJD Annex 1 art. 7.2). House: a player who still has pieces but is blocked draws; a player with no pieces still loses.",
@@ -146,7 +148,7 @@ function maxPlayers(){ return MAXP; }
 function normalize(o,n){
   var v=versionOf(o.version); if(!v){ o.version="english"; v=VERSIONS[0]; }
   var d=defaultOpts(), vo=v.opts;
-  if(FIRSTS.indexOf(o.first)<0) o.first="seat0";
+  if(FIRSTS.indexOf(o.first)<0) o.first="draw";
   var y=Math.floor(+o.youngest); o.youngest=(o.first==="youngest"&&y>=0&&y<2)?y:-1;
   if(o.first==="youngest"&&o.youngest<0) o.first="seat0";
   if(STARTS.indexOf(o.starts)<0) o.starts="official";
@@ -497,9 +499,30 @@ function clone(G){
 function posKey(b,next){ var s="", i; for(i=0;i<b.length;i++) s+=b[i]; return s+"|"+next; }
 
 /* ---------------- who goes first ---------------- */
+/* The card draw (the default): next() hands out {rank 2..14 (ace high), suit 0..3} and the HIGHEST RANK starts; the suit is for show and never ranks.
+   Players who tie on the top rank draw again, among themselves only, for up to maxr rounds; if the last round still ties the lowest seat starts (deterministic).
+   Returns {winner, rounds:[{who:[seats], vals:[ranks], suits:[suits], top:the top rank}]}. Pure: the engine, the tests and a page replay all use it (the same function the Mancala engine has). */
+function drawFirst(next,maxr,seats){
+  var who=(seats||[0,1]).slice(), rounds=[], r, cs, best, tops;
+  for(r=0;r<maxr;r++){
+    cs=who.map(function(){ return next(); }); best=0; tops=[];
+    cs.forEach(function(c){ if(c.rank>best) best=c.rank; });
+    who.forEach(function(s,i){ if(cs[i].rank===best) tops.push(s); });
+    rounds.push({who:who.slice(),vals:cs.map(function(c){ return c.rank; }),suits:cs.map(function(c){ return c.suit; }),top:best});
+    if(tops.length===1) return {winner:tops[0],rounds:rounds};
+    who=tops;
+  }
+  return {winner:who[0],rounds:rounds};
+}
 function pickFirst(G,o,prev){
   var f=o.first, w=0, rule="decide", rounds=[];
-  if(f==="youngest"&&G.players[o.youngest]&&G.players[o.youngest].human){ w=o.youngest; rule="youngest"; }
+  if(f==="draw"){
+    var deck=[], di, dr;
+    for(di=0;di<52;di++) deck.push(di);
+    dr=drawFirst(function(){ var c=deck.splice(rint(G,deck.length),1)[0]; return {rank:2+c%13,suit:Math.floor(c/13)}; },DRAWMAX,[0,1]);
+    w=dr.winner; rule="draw"; rounds=dr.rounds;
+  }
+  else if(f==="youngest"&&G.players[o.youngest]&&G.players[o.youngest].human){ w=o.youngest; rule="youngest"; }
   else if(f==="alternate"){ w=prev&&(prev.first===0||prev.first===1)?1-prev.first:0; rule="alternate"; }
   else if(f==="loser"){ rule="loser"; if(prev&&(prev.winner===0||prev.winner===1)) w=1-prev.winner; else if(prev&&(prev.first===0||prev.first===1)) w=1-prev.first; }
   else if(f==="random"){ var a=rint(G,2); w=a; rule="random"; rounds=[{who:[0,1],vals:a===0?[2,1]:[1,2],top:2}]; }
@@ -508,14 +531,56 @@ function pickFirst(G,o,prev){
 }
 function firstPlayer(G){
   var f=G.fp||{rule:"decide",winner:0,rounds:[]};
-  var why={decide:"The players decide who starts: the first seat goes first, then you take turns.",
+  var why={draw:"The highest card starts. A tie draws again.",
+    decide:"The players decide who starts: the first seat goes first, then you take turns.",
     youngest:"The youngest player goes first, then you take turns.",
     alternate:"House rule: the player who did not start last game starts, then you take turns.",
     loser:"House rule: the loser of the last game starts, then you take turns.",
     random:"A coin toss decides who starts, then you take turns."}[f.rule]||"";
   var cn=colorNames(G.o.version);
-  return {rule:f.rule,mode:f.rule==="random"?"coin":"none",winner:f.winner,rounds:(f.rounds||[]).map(function(r){ return {who:r.who.slice(),vals:r.vals.slice(),top:r.top}; }),
+  return {rule:f.rule,mode:f.rule==="random"?"coin":f.rule==="draw"?"card":"none",winner:f.winner,rounds:(f.rounds||[]).map(function(r){ var q={who:r.who.slice(),vals:r.vals.slice(),top:r.top}; if(r.suits) q.suits=r.suits.slice(); return q; }),
     why:why+" "+cn[G.col[f.winner]]+" moves first.",colour:G.col[f.winner],colours:cn};
+}
+
+/* ---- the card draw as words and as the shared show (pure strings: the solo page and the Party TV both use these, so they read the same; the same functions the Mancala engine has) ---- */
+var RANKN=["","","2","3","4","5","6","7","8","9","10","Jack","Queen","King","Ace"], SUITN=["Spades","Hearts","Diamonds","Clubs"];
+var PIPS=[   // spade, heart, diamond, club on a 24 x 24 grid
+  '<path d="M12 2c4 4.5 8 7.2 8 11a4.2 4.2 0 0 1-7 3.1c.2 2 .9 3.6 2.3 4.9H8.7c1.4-1.3 2.1-2.9 2.3-4.9A4.2 4.2 0 0 1 4 13c0-3.8 4-6.5 8-11z"/>',
+  '<path d="M12 21.5S3.5 16 3.5 9.8A4.8 4.8 0 0 1 12 6.9a4.8 4.8 0 0 1 8.5 2.9C20.5 16 12 21.5 12 21.5z"/>',
+  '<path d="M12 1.5 20 12l-8 10.5L4 12z"/>',
+  '<circle cx="12" cy="7.2" r="4.4"/><circle cx="6.6" cy="14.2" r="4.4"/><circle cx="17.4" cy="14.2" r="4.4"/><path d="M10.8 13h2.4l1.7 8.5H9.1z"/>'];
+function cardName(rank){ return (rank===14||rank===8?"an ":"a ")+(RANKN[rank]||String(rank)); }
+function cardLong(rank,suit){ return (RANKN[rank]||String(rank))+" of "+(SUITN[suit]||""); }
+function cardRed(suit){ return suit===1||suit===2; }
+/* "Mia drew a King, Max drew a 7" (the last round; names = the two display names) */
+function drawLine(fp,names,all){
+  if(!fp||fp.rule!=="draw"||!fp.rounds||!fp.rounds.length) return "";
+  var line=function(r){ return r.who.map(function(s,i){ return names[s]+" drew "+cardName(r.vals[i]); }).join(", "); };
+  if(!all) return line(fp.rounds[fp.rounds.length-1]);
+  return fp.rounds.map(line).join(". Tied, so they drew again: ");
+}
+/* the one-line note for a banner or a result: the last round's cards, "(after a tie)" when there was one, and the rule */
+function drawNote(fp,names){
+  if(!fp||fp.rule!=="draw"||!fp.rounds||!fp.rounds.length) return "";
+  var last=fp.rounds[fp.rounds.length-1], tied=last.vals.filter(function(v){ return v===last.top; }).length>1, w=names[fp.winner];
+  return drawLine(fp,names)+(fp.rounds.length>1?" (after a tie)":"")+(tied?". Still tied, so "+w+(w==="You"?" start":" starts")+".":". The highest card starts.");
+}
+/* the options of BGUI.firstPlayer({mode:"card"}) for a result of firstPlayer(G): the page adds players:[{name, seat, token}] (and focus). The card faces are inline-styled
+   (rank + a drawn suit pip, red suits red, spades and clubs near black) so the page needs no extra CSS. The result line also says which colour moves first. */
+function cardShow(fp,names){
+  var rounds=fp.rounds.map(function(r){
+    var vals={}, top=[]; r.who.forEach(function(s,i){ vals[s]={rank:r.vals[i],suit:r.suits?r.suits[i]:0}; if(r.vals[i]===r.top) top.push(s); });
+    return {who:r.who.slice(),vals:vals,top:top};
+  });
+  var cl=(fp.colours&&fp.colour!=null)?" "+fp.colours[fp.colour]+" moves first.":"";
+  return {mode:"card",layout:"peek",eyebrow:"Who goes first?",title:"Draw a card for the first turn",rounds:rounds,winner:fp.winner,
+    face:function(v){
+      var c=cardRed(v.suit)?"#c8161d":"#1d1a2a", r=v.rank>10?RANKN[v.rank].charAt(0):String(v.rank);
+      return '<span style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;width:100%;height:100%;color:'+c+';font:400 '+(r.length>1?"1.85rem":"2.2rem")+'/1 var(--font-display,Georgia,serif)" role="img" aria-label="'+cardLong(v.rank,v.suit)+'">'+r+
+        '<svg viewBox="0 0 24 24" width="28" height="28" style="width:1.9rem;height:1.9rem;display:block" fill="'+c+'" aria-hidden="true">'+PIPS[v.suit]+"</svg></span>";
+    },
+    label:function(v){ return cardLong(v.rank,v.suit); },
+    result:function(w){ return {title:names[w]+(names[w]==="You"?" go first":" goes first"),sub:drawNote(fp,names)+cl}; }};
 }
 
 /* ---------------- a new game ---------------- */
@@ -533,7 +598,7 @@ function newGame(opts,players,seed,prev){
   G.cur=G.first;
   G.seen[posKey(G.b,G.col[G.cur])]=1;
   var cn=colorNames(o.version);
-  log(G,G.fp.rule==="random"?nm(G,G.first)+" wins the toss and starts as "+cn[G.col[G.first]]+".":nm(G,G.first)+" starts as "+cn[G.col[G.first]]+(G.fp.rule==="decide"?".":" ("+G.fp.rule+")."),"first",G.first);
+  log(G,G.fp.rule==="random"?nm(G,G.first)+" wins the toss and starts as "+cn[G.col[G.first]]+".":G.fp.rule==="draw"?nm(G,G.first)+" wins the card draw and starts as "+cn[G.col[G.first]]+".":nm(G,G.first)+" starts as "+cn[G.col[G.first]]+(G.fp.rule==="decide"?".":" ("+G.fp.rule+")."),"first",G.first);
   return G;
 }
 
@@ -830,7 +895,7 @@ function _setBoard(G,b,x){
 CK.Engine={VER:VER,MINP:MINP,MAXP:MAXP,CAP:CAP,WHYS:WHYS,
   VERSIONS:VERSIONS,HOUSE:HOUSE,HDESC:HDESC,houseFor:houseFor,houseRows:houseRows,
   defaultOpts:defaultOpts,mergeOpts:mergeOpts,versionOf:versionOf,versionOpts:versionOpts,normalize:normalize,maxPlayers:maxPlayers,describe:describe,
-  newGame:newGame,legal:legal,legalPaths:legalPaths,apply:apply,need:needList,turnOf:turnOf,defaultMove:defaultMove,firstPlayer:firstPlayer,standings:standings,snapshot:snapshot,check:check,
+  newGame:newGame,legal:legal,legalPaths:legalPaths,apply:apply,need:needList,turnOf:turnOf,defaultMove:defaultMove,firstPlayer:firstPlayer,drawLine:drawLine,drawNote:drawNote,cardShow:cardShow,cardName:cardName,drawFirst:drawFirst,DRAWMAX:DRAWMAX,standings:standings,snapshot:snapshot,check:check,
   moveInfo:moveInfo,moveText:moveText,movable:movable,nextSquares:nextSquares,colorNames:colorNames,geometry:geometry,sqName:sqName,sqNum:sqNum,sqFromName:sqFromName,
   cfgFor:cfgFor,cfgOf:cfgOf,canonicalPath:canonicalPath,legalRoutes:legalRoutes,geoFor:geoFor,startBoard:startBoard,gen:gen,genPaths:genPaths,play:play,newRes:newRes,dstep:dstep,countsOf:countsOf,posKey:posKey,isJump:isJump,
   pieceCounts:pieceCounts,clone:clone,boardInfo:boardInfo,versionInfo:versionInfo,drawText:drawText,_setBoard:_setBoard,_rnd:rnd};
