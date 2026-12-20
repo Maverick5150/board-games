@@ -886,12 +886,15 @@ function screenSelect(){
 }
 var chosenGame="trouble";
 var cpuCount=3;           // how many computer players to add (capped by free seats)
-var monoRules={fpJackpot:false,noAuction:false,doubleGo:false,snakeEyes:false,noRentJail:false,lux75:false,unlimited:false,evenBuild:true,mustPassGo:true,tradeLock:true,fairTrade:true,pickLook:true,incomeTaxChoice:true};
+var monoRules={fpJackpot:false,noAuction:false,doubleGo:false,snakeEyes:false,noRentJail:false,lux75:false,unlimited:false,evenBuild:true,mustPassGo:true,tradeLock:true,tradeLimit:true,tradeWait:true,fairTrade:true,fastGame:false,pickLook:true,incomeTaxChoice:true};
 var MONO_DEFAULT=JSON.stringify(monoRules);
 var MONO_RULE_DEFS=[["fpJackpot","Free Parking jackpot"],["noAuction","No auctions"],["doubleGo","$400 for landing on GO"],["snakeEyes","Snake-eyes bonus $500"],["noRentJail","No rent while in Jail"],["lux75","Luxury tax $75"],["unlimited","Unlimited houses & hotels"],["evenBuild","Even building (official)"],
  ["mustPassGo","Must pass GO to buy","You cannot buy until you have gone past GO once; landing exactly on GO does not count the first time."],
- ["tradeLock","Trading locked until all owned","No trades until all 28 properties are owned; then 5 trades each, 3 of your own turns apart."],
- ["fairTrade","Fair-trade check","Trades are checked first: gifts, monopoly-for-pocket-change and feeding a trailing player are refused."],
+ ["tradeLock","Trading locked until all owned","No trades until all 28 properties are owned. In a Fast game trading is open from the start."],
+ ["tradeLimit","Trade limit: 5 per player","Each player may take part in at most 5 trades a game, whether they propose the trade or accept it."],
+ ["tradeWait","Wait 3 of your turns between trades","After a trade, a player waits 3 of their own turns before taking part in another trade."],
+ ["fairTrade","Fair-trade check","Gifts and very lopsided trades are refused. A one-sided trade passes once; repeating it between the same players, or ganging up on one player, is refused as collusion."],
+ ["fastGame","Fast game: deal out the deeds","All deeds are dealt out to the players at the start, equally. Leftover deeds stay for sale on the board."],
  ["pickLook","Pick your own token and colour","Every player chooses a unique token and colour before the game; computers take what is left."],
  ["incomeTaxChoice","Income Tax: $200 or 10%","On Income Tax you choose: pay $200 or 10% of your total worth."]];
 function renderRules(){ var el=$("ruleBtns"); if(!el) return;
@@ -999,7 +1002,7 @@ function screenLobby(){
   var redrawRules=function(){ renderPgRules(); if(chosenGame==="scatter") renderScRules(); if(chosenGame==="monopoly") renderRules(); if(chosenGame==="rummy500") renderRvRules(); if(chosenGame==="risk") renderRkRules(); if(chosenGame==="uno") renderUnRules(); renderLobby(); };
   Saves.bar({game:"party-"+chosenGame,el:$("svbar"),
     getSettings:function(){ var o={cpu:cpuCount,pace:PACE,speed:modeOfPace(PACE),skill:CPU_SKILL,mono:chosenGame==="monopoly"?monoRules:null,rv:chosenGame==="rummy500"?rvCfg:null,rk:chosenGame==="risk"?rkCfg:null,un:chosenGame==="uno"?unCfg:null,sc:chosenGame==="scatter"?scCfg:null}; if(plugE()) o.pg=pgCfg; return o; },   // a plugin game's lobby settings ride in "pg" (built-in games: unchanged)
-    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=s.mono; if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{}}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
+    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{}}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
     standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
   dressSaveBar();
   broadcastLobby();
@@ -1836,15 +1839,19 @@ function playMonopoly(){
   var dice=[0,0], doublesCount=0, turn=0, over=false;
   var R={}; for(var rk in monoRules) R[rk]=monoRules[rk];
   var fpPool=0, heldCh=0, heldCs=0, snapT=null;
-  var passed={}, tcount={}, tlast={}, ownTurns={}, MR=window.MonoRules;   // house rules: passed GO once / trades made / ownTurns at the last trade / own complete turns
-  active.forEach(function(c){ passed[c]=false; tcount[c]=0; tlast[c]=null; ownTurns[c]=0; });
+  var passed={}, MR=window.MonoRules, ts=MR.newTradeState();   // house rules: passed GO once / the trade state (monorules.js: trades each player took part in, own complete turns, the favour history)
+  active.forEach(function(c){ passed[c]=false; });
   function eligible(c){ return !R.mustPassGo||!!passed[c]; }
   function allOwned(){ for(var i=0;i<40;i++){ var t=BOARD[i].t; if((t==="prop"||t==="rr"||t==="util")&&owner[i]==null) return false; } return true; }
-  function tgate(c){ if(!R.tradeLock) return {ok:true,left:99,wait:0,label:"",reason:""}; return MR.tradeGate({allOwned:allOwned(),count:tcount[c],ownTurns:ownTurns[c],lastAt:tlast[c]}); }
-  function tradeDone(c){ tcount[c]++; tlast[c]=ownTurns[c]; }
-  function fairCheck(a,b,give,get,cg,cr,jg,jr){ if(!R.fairTrade) return {ok:true,reason:""};
+  function gopts(){ var names={}; active.forEach(function(x){ names[x]=nm(x); }); return {lock:R.tradeLock,fast:R.fastGame,allOwned:allOwned(),limit:R.tradeLimit,wait:R.tradeWait,names:names}; }
+  function tgate(c){ return MR.gateFor(ts,c,gopts()); }                              // this player's own gate (the three rules: locked until all owned / limit of 5 / wait 3 turns)
+  function tpair(c,q){ return MR.pairGate(ts,c,q,gopts()); }                         // both sides of a trade must be free: whoever proposes AND whoever accepts
+  function tradeDone(c,q,v){ MR.recordTrade(ts,c,q,v,mTurns); }                      // a completed trade counts for BOTH players; v = its fair-trade verdict (favour history)
+  function fairCheck(a,b,give,get,cg,cr,jg,jr){
     var worth={}, names={}; active.forEach(function(x){ if(!bankrupt[x]){ worth[x]=netWorth(x); } names[x]=nm(x); });
-    return MR.evaluateTrade({BOARD:BOARD,owner:owner,houses:houses,mort:mort,worth:worth,names:names,a:a,b:b,give:give,get:get,cg:cg,cr:cr,jg:jg,jr:jr}); }
+    var v=MR.evaluateTrade({BOARD:BOARD,owner:owner,houses:houses,mort:mort,worth:worth,names:names,a:a,b:b,give:give,get:get,cg:cg,cr:cr,jg:jg,jr:jr,hist:ts.hist});
+    if(!R.fairTrade&&!v.ok){ v.ok=true; v.reason=""; v.tier="fair"; }                 // rule off: nothing is refused (still recorded for the history)
+    return v; }
   var centerGame="", centerView="";
   function centerRender(){ var el=boardEl&&boardEl.querySelector(".mcenter"); if(!el) return; var h=centerView||centerGame; el.innerHTML = h?('<div class="mcw">'+h+'</div>'):(window.MonoBoard?MonoBoard.plateHTML():'MONOPOLY'); }
   function setGameCenter(h){ centerGame=h||""; centerRender(); }
@@ -2015,7 +2022,7 @@ function playMonopoly(){
   // the same person again from this computer for about three rounds after a "no".
   var hOff={};
   async function aiTrades(c){
-    if(over||alive().length<2) return; if(!tgate(c).ok) return; var p=mb(c,"trade"); if(!p) return;
+    if(over||alive().length<2) return; if(!tgate(c).ok) return; var p=mb(c,"trade"); if(!p) return;   // not while this computer is locked out (limit / cooldown / lock)
     var hum=MG.players.map(function(x){ return x.human; }), offers;
     MG.players.forEach(function(x){ x.human=false; });
     try{ offers=brainTry(function(){ return MonoBrain.propose(MG,p); }); } finally { MG.players.forEach(function(x,k){ x.human=hum[k]; }); }
@@ -2023,7 +2030,8 @@ function playMonopoly(){
     var list=(Array.isArray(offers)?offers:[offers]).slice(0,6), askedHuman=false;
     for(var k=0;k<list.length;k++){ var t=list[k], q=t&&active[t.to];
       if(!q||q===c||bankrupt[q]||!aiDealOK(c,q,t)) continue;
-      if(!fairCheck(c,q,t.give||[],t.get||[],t.cashGive|0,t.cashGet|0,0,0).ok) continue;
+      if(!tpair(c,q).ok) continue;   // the other side is over their limit / still waiting: never offered
+      if(!fairCheck(c,q,t.give||[],t.get||[],t.cashGive|0,t.cashGet|0,0,0).ok){ if(MonoBrain.heard) brainTry(function(){ MonoBrain.heard(mg(),MG.players[active.indexOf(c)],t,false); }); continue; }   // refused by the fair-trade check: the brain remembers it (it only comes back with a better price)
       var give=t.give||[], get=t.get||[], cg=t.cashGive|0, cr=t.cashGet|0, yes;
       if(human(q)){
         var pk=c+">"+q; if(askedHuman||!seat[q]||(hOff[pk]!=null&&mTurns-hOff[pk]<3*active.length)) continue;
@@ -2032,11 +2040,12 @@ function playMonopoly(){
         if(!yes) hOff[pk]=mTurns;
         if(!aiDealOK(c,q,t)) yes=false;   // something changed while the phone was deciding
       } else yes=aiAccept(q,give,cg,0,get,cr,0,c);
+      var fv=yes?fairCheck(c,q,give,get,cg,cr,0,0):null; if(yes&&(!fv.ok||!tpair(c,q).ok)) yes=false;   // judged again at the moment it is carried out (the table may have changed while a phone decided)
       if(MonoBrain.heard) brainTry(function(){ MonoBrain.heard(mg(),MG.players[active.indexOf(c)],t,yes); });
       if(yes){
         give.forEach(function(i){ owner[i]=q; if(mort[i]) cash[q]-=Math.ceil(BOARD[i].mort*0.1); });
         get.forEach(function(i){ owner[i]=c; if(mort[i]) cash[c]-=Math.ceil(BOARD[i].mort*0.1); });
-        cash[c]+=cr-cg; cash[q]+=cg-cr; tradeDone(c);
+        cash[c]+=cr-cg; cash[q]+=cg-cr; tradeDone(c,q,fv);
         toast("Trade done: "+nm(c)+" and "+nm(q)); renderBoard(); return; }
     }
   }
@@ -2186,15 +2195,17 @@ function playMonopoly(){
     inc.forEach(function(i){ var sp=BOARD[i]; if(sp.t==="prop"){ var after=GROUPS[sp.g].filter(function(x){return owner[x]===p||inc.indexOf(x)>=0;}).length; if(after===GROUPS[sp.g].length) v+=sp.price; } });
     out.forEach(function(i){ var sp=BOARD[i]; if(sp.t==="prop"&&ownsGroup(p,sp.g)) v-=Math.floor(sp.price*1.5); });
     return v>=-10; }
-  function tradeTag(c){ if(!R.tradeLock) return ""; var g=tgate(c); return g.ok?" ("+g.left+" left)":" (locked)"; }
+  function tradeTag(c){ var g=tgate(c); if(g.ok) return R.tradeLimit?" ("+g.left+" left)":""; return /unlocks/.test(g.reason)?" (locked)":(R.tradeLimit&&g.left<=0)?" (used all "+MR.K.TRADE_MAX_PER_PLAYER+")":" (wait "+g.wait+")"; }
+  function gateNote(x){ var h=MR.gateFor(ts,x,Object.assign(gopts(),{name:nm(x)})); return h.ok?"":(R.tradeLimit&&h.left<=0)?" · used all "+MR.K.TRADE_MAX_PER_PLAYER+" trades":" · waits "+h.wait+" more turn"+(h.wait>1?"s":""); }
   function sumTxt(items,amt,j){ var a=items.map(function(i){return BOARD[i].n+(mort[i]?" (mortgaged)":"");}); if(amt) a.push(money(amt)); if(j) a.push("a Get Out of Jail Free card"); return a.length?a.join(", "):"nothing"; }
   async function tradeFlow(c){
     var g0=tgate(c);
     if(!g0.ok){ await ask(c,"Trading is closed",g0.reason+" ("+g0.label+")",[{id:"ok",label:"OK",color:"blue"}],{dflt:"ok"}); return; }
     var others=alive().filter(function(x){return x!==c;}); if(!others.length) return;
-    var popts=others.map(function(x){ return {id:x,label:nm(x)+" ("+tokE[x]+") — "+money(cash[x]),color:x}; }); popts.push({id:"cancel",label:"Cancel",color:"blue"});
+    var popts=others.map(function(x){ return {id:x,label:nm(x)+" ("+tokE[x]+") — "+money(cash[x])+gateNote(x),color:x}; }); popts.push({id:"cancel",label:"Cancel",color:"blue"});
     var pk=await ask(c,"Trade with who?","Pick a player"+(g0.label?" · "+g0.label:""),popts,{dflt:"cancel"});
     if(!pk.id||pk.id==="cancel"||others.indexOf(pk.id)<0) return; var p=pk.id;
+    var pg=tpair(c,p); if(!pg.ok){ toast(pg.reason); await ask(c,"Trade refused",pg.reason,[{id:"ok",label:"OK",color:"blue"}],{dflt:"ok"}); return; }   // the partner is over the limit or still waiting
     var tr=await ask(c,"Trade","",[{id:"cancel",label:"Cancel"}],{kind:"trade",note:g0.label,partner:{name:nm(p),color:p},mine:tradeableOf(c),theirs:tradeableOf(p),myCash:cash[c],theirCash:cash[p],myJokers:jokers[c],theirJokers:jokers[p]});
     if(tr.id!=="offer"||!tr.data) return;
     var d=tr.data;
@@ -2219,7 +2230,7 @@ function playMonopoly(){
     setGameCenter(""); if(!accept){ toast(nm(p)+" declined the trade"); return; }
     give.forEach(function(i){ owner[i]=p; if(mort[i]) cash[p]-=Math.ceil(BOARD[i].mort*0.1); });
     get.forEach(function(i){ owner[i]=c; if(mort[i]) cash[c]-=Math.ceil(BOARD[i].mort*0.1); });
-    cash[c]-=cg; cash[p]+=cg; cash[p]-=cr; cash[c]+=cr; tradeDone(c);
+    cash[c]-=cg; cash[p]+=cg; cash[p]-=cr; cash[c]+=cr; tradeDone(c,p,fr);
     if(jg){ jokers[c]--; jokers[p]++; } if(jr){ jokers[p]--; jokers[c]++; }
     toast("Trade done: "+nm(c)+" and "+nm(p));
     renderBoard(); turnBanner(c);
@@ -2246,9 +2257,16 @@ function playMonopoly(){
       var ck=!colTaken[c]?c:all.filter(function(x){ return !colTaken[x]; })[0]; if(ck){ colTaken[ck]=1; look[c]=ck; } });
     setGameCenter(""); renderBoard();
   }
+  async function dealFast(){   // Fast game: every deed is dealt out equally (monorules.js dealDeeds); the leftovers stay unowned, for sale on the board
+    var dl=MR.dealDeeds(BOARD,active,function(n){ return Math.floor(Math.random()*n); }), tx=MR.dealText(dl);
+    active.forEach(function(c){ dl.hands[c].forEach(function(i){ owner[i]=c; houses[i]=0; mort[i]=false; }); });
+    renderBoard(); snapNow(); toast(tx);
+    setGameCenter('<div class="mtradebox"><b>Fast game</b><div style="margin-top:1vh">'+esc(tx)+'</div></div>'); await sleep(2600); setGameCenter("");
+  }
   async function run(){
     monoFrame(); boardEl=$("mboard"); gameSnap=snapNow; renderBoard(); snapNow();
     if(R.pickLook&&active.some(human)){ await pickLooks(); if(!live()) return; }
+    if(R.fastGame){ await dealFast(); if(!live()) return; }
     if(hasFirstShow()&&active.length>1){   // step 10, who goes first (official rule): everyone rolls both dice, the highest total starts, a tie rolls again
       var d6=function(){ return 1+Math.floor(Math.random()*6); };
       var res=BG().firstPlayer.resolve(active.length,function(){ return [d6(),d6()]; },{rank:function(v){ return v[0]+v[1]; }});
@@ -2316,7 +2334,7 @@ function playMonopoly(){
         endTurn=true;
       }
       if(alive().length<=1){ break; }
-      ownTurns[c]++;
+      MR.ownTurnDone(ts,c);
       turn=(turn+1)%active.length;
       await sleep(250);
     }
