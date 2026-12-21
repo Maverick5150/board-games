@@ -93,7 +93,8 @@ are the host's own rows: nothing to do. Style the lobby with CSS scoped by `html
 |---|---|
 | `H.standings(fn)` | `fn()` returns rows `{name, color: hex, v: "12 pts", s: [score, tie-breakers...] (bigger first), win, at, k}`. The Victory screen (TV and phones) lists them in UNIQUE places 1 to N (up to 16): the winner, then `s`, then `at` (who got there first: a time or sequence number, smaller first), then `k` (seat order). Never two players on one place |
 | `H.rank(rows)` | the same order for a live standings panel: a sorted copy, each row with `place` 1..N |
-| `H.over(winnerName)` | the end: the phones' "X wins!" + Victory, the TV's Victory a moment later (Play again / New game / See the board) |
+| `H.over(winnerName [, stats])` | the end: the phones' "X wins!" + Victory, the TV's Victory a moment later (Play again / New game / See the board). Optional `stats` = an array of up to 4 `[label, value]` pairs of real numbers from the game (e.g. `[["turns", 31], ["bumps", 4]]`): they show as pills before players / time on the TV Victory and on every phone's end card and Victory. Leave it out and the Victory is the usual one |
+| `H.onSkill(fn(skill))` | the Menu's Computer skill changed during the game (`"easy"` / `"normal"` / `"hard"`): update the computers you already created. Only needed when the game copies `H.skill()` once at the start (a game that reads `H.skill()` at every move already follows it); `H.pace()` is always read live, so Game speed needs nothing |
 
 The Party save: the lobby's Save / Load keep the settings (`cfg` rides along as `pg`, per game: `party-<id>`). Party games are not
 saved mid-game (the same as the built-in seven); a phone that drops reconnects to its seat and gets its view back.

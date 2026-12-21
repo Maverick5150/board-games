@@ -116,6 +116,7 @@
   .ph-stand li{display:flex;align-items:center;gap:.5rem;padding:.4rem .75rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-1);}
   .ph-stand li:first-child{box-shadow:inset 0 0 0 2px var(--gold-300);}
   .ph-stand .dotc{margin:0;}
+  .ph-gamestats{margin:.25rem 0 .1rem;}   /* the game's numbers on the end card (brief 57) */
   .ph-stand__n{min-width:1.2rem;font:400 var(--fs-md)/1 var(--font-display);color:var(--gold-200);}
   .ph-stand__nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .ph-stand__v{flex:none;color:var(--text-2);}
@@ -571,6 +572,7 @@ function sentFx(){ var el=lastPress; lastPress=null; if(el&&el.isConnected&&main
 function unSent(){ Array.prototype.forEach.call(main.querySelectorAll(".ph-sent"),function(el){ el.classList.remove("ph-sent"); }); }
 
 var rulesMsg=null;   // the rules in play the TV sent when this game started ({title, ref, desc, lines, rs}); null = none yet (Settings > Rules in play then says "Rules not available")
+var overStats=null;   // the game's numbers from the last "over" message (brief 57): Scattergories shows them under its own final table
 var overShown=false;   // the "X wins!" screen stays until the host is back in the lobby (a keep-alive re-join must not replace it)
 function onMsg0(o){
   if(o.game) stageGame(o.game);
@@ -592,7 +594,7 @@ function onMsg0(o){
   else if(o.t==="snap"){ lastSnap=o; $("plbtn").style.display=""; if($("ov").classList.contains("on") && ovMode==="players") showPlayers(); }
   else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); rulesMsg=null; closeSheet($("rlsheet")); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); }
   else if(o.t==="started"){ if(overShown){ closeVictory(); overShown=false; } started=true; if(rulesMsg&&String(o.rs==null?"":o.rs)!==rulesMsg.rs) rulesMsg=null; if(!isAsking()) showWaiting("Game starting…", false); }   // Play again: the old end screen and its Victory go
-  else if(o.t==="over"){ if(o.to&&(o.to!==myPid||overShown)) return; firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); showOver(o); overShown=true; }
+  else if(o.t==="over"){ if(o.to&&(o.to!==myPid||overShown)) return; firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); overStats=o.stats||null; showOver(o); overShown=true; }
   else if(o.t==="info" && (o.pid===myPid||!o.pid)){ toast(o.msg); }
   else if(o.t==="rules" && (!o.pid||o.pid===myPid)){ var rsum=window.PartyRules&&PartyRules.fromWire(o); if(rsum){ rulesMsg=rsum; if($("rlsheet").classList.contains("on")) showRules(); } }   // rule text only; an old phone page has no such branch and ignores it
   else if(o.t==="first" && (!o.to || o.to===myPid)){ showFirst(o); }
@@ -864,6 +866,10 @@ function scShow(st,active,ask){
     sc={el:main.firstChild,ctrl:ctrl};
   }
   window.__scV=st; sc.ctrl.update(st); window.__sc2=sc;
+  /* brief 57: Scattergories phones go straight to the game's own final table (it replaces the quiet end card), so the game's numbers sit under that table */
+  var gsEl=$("scGs"), gsHtml=(overShown&&st&&st.phase==="over")?gamePills(overStats):"";
+  if(!gsHtml){ if(gsEl&&gsEl.parentNode) gsEl.parentNode.removeChild(gsEl); }
+  else { if(!gsEl){ gsEl=document.createElement("ul"); gsEl.id="scGs"; gsEl.className="bg-stats ph-gamestats"; gsEl.setAttribute("aria-label","The game in numbers"); main.appendChild(gsEl); } if(gsEl.innerHTML!==gsHtml) gsEl.innerHTML=gsHtml; }
   rlCard(st.ruling);
 }
 /* review step 10: the Ruling (the TV's research sheet) as a compact card above the pad; Overrule (house rule) asks the TV for a vote */
@@ -946,6 +952,8 @@ function rkShow(st,active,ask){
 var winEl=null;
 function closeVictory(){ var B=BG(); if(winEl){ try{ if(B&&B.win&&B.win.isOpen()) B.win.close(winEl); }catch(e){} if(winEl.parentNode) winEl.parentNode.removeChild(winEl); } winEl=null; }
 function fmtTime(ms){ var m=Math.floor(ms/60000), s=Math.floor(ms/1000)%60; return m+":"+(s<10?"0":"")+s; }
+/* brief 57: the game's own numbers ("12 turns", "3 bumps"; the TV sends [[label, value], ...] in over.stats): pills like the solo Victory's. An old host sends none: nothing is added */
+function gamePills(a){ if(!Array.isArray(a)) return ""; return a.slice(0,4).filter(function(p){ return Array.isArray(p)&&p.length>=2&&p[0]!=null&&p[1]!=null; }).map(function(p){ return '<li class="bg-stat game-stat"><b>'+esc(String(p[1]).slice(0,12))+'</b><span>'+esc(String(p[0]).slice(0,24))+'</span></li>'; }).join(""); }
 function standHTML(rows){ if(!Array.isArray(rows)||!rows.length) return "";
   return '<ol class="ph-stand" aria-label="Standings">'+rows.slice(0,16).map(function(r,i){ return '<li><span class="ph-stand__n">'+(i+1)+'</span><span class="dotc" style="background:'+esc(r.color||"#888").replace(/"/g,"")+'" aria-hidden="true"></span><span class="ph-stand__nm">'+esc(r.name)+'</span><span class="ph-stand__v">'+esc(r.v)+'</span></li>'; }).join("")+'</ol>'; }
 /* Play again: any seated phone's button asks the TV for a new game with the same people and rules ({t:"again"}); the TV answers with "started", which closes this end screen */
@@ -963,10 +971,11 @@ function showOver(o){
   var win=o.winner||"", team=/ & /.test(win), B=BG();
   main.className="big"; closeVictory();
   var st=standHTML(o.standings);   // review step 10: the standings, the winner on top (sent by the TV)
-  put('<div class="ph-wait" aria-hidden="true" data-icon="trophy"></div><h1 class="title">'+esc(win)+(team?' win!':' wins!')+'</h1>'+st+'<p class="sub">Thanks for playing. Play again with the same players and rules, or the host can pick another game.</p>'+againHTML());
+  var gp=gamePills(o.stats);   // the game's numbers: on the quiet end card and on the Victory card
+  put('<div class="ph-wait" aria-hidden="true" data-icon="trophy"></div><h1 class="title">'+esc(win)+(team?' win!':' wins!')+'</h1>'+st+(gp?'<ul class="bg-stats ph-gamestats" aria-label="The game in numbers">'+gp+'</ul>':'')+'<p class="sub">Thanks for playing. Play again with the same players and rules, or the host can pick another game.</p>'+againHTML());
   wireAgain();
   if(!B||!B.win) return;
-  var stats='';
+  var stats=gp;
   if(o.n) stats+='<li class="bg-stat"><b>'+(+o.n)+'</b><span>players</span></li>';
   if(o.ms>0) stats+='<li class="bg-stat"><b>'+fmtTime(+o.ms)+'</b><span>time</span></li>';
   winEl=document.createElement("div"); winEl.className="bg-win"; winEl.id="winph"; winEl.setAttribute("aria-labelledby","winTitle");

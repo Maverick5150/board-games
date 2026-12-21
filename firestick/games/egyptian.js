@@ -314,6 +314,7 @@
     var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), skill: H.isPhone(s.color) ? null : H.skill(), color: s.color }; });
     G = E.newGame(eff(cfg, n), players);
     stats.G = G; stats.auto = auto; stats.links = links;
+    H.onSkill(function (k) { G.players.forEach(function (p) { if (!p.human) p.skill = k; }); });   // the Menu's Computer skill applies at once (brief 57)
     var O = G.o;
 
     // ---- the TV screen ----

@@ -264,6 +264,7 @@
     }
     if (!G) G = E.newGame(eff(cfg, n), players);
     G.skill = H.skill();
+    H.onSkill(function (k) { G.skill = k; G.players.forEach(function (p) { if (!p.human) p.skill = k; }); });   // the Menu's Computer skill applies at once (brief 57)
     stats.G = G; stats.auto = auto;
     try { Object.defineProperty(stats, "busy", { get: function () { return busy || dealing; } }); } catch (e) { }   // tests: the table is still
     var O = G.o, deckN = E.buildDeck(O).length;

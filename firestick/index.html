@@ -103,6 +103,10 @@
   .pm-acts{display:flex;flex-wrap:wrap;gap:1.5rem;margin:.25rem calc(-1 * var(--focus-room)) .75rem;padding:var(--focus-room);}
   .pm-sec{display:grid;gap:.7rem;margin-top:.25rem;}
   .pm-sec > .bg-eyebrow{margin:0;}
+  .pm-ctls{display:grid;gap:1.1rem;margin:calc(-1 * var(--focus-room));padding:var(--focus-room);max-width:36rem;}   /* brief 57: Game speed + Computer skill in the Menu */
+  .pm-ctl{display:grid;gap:.5rem;min-width:0;}
+  .pm-ctl > .bg-eyebrow{margin:0;}
+  #pmSpeed button, #pmSkill button{min-height:var(--tap);padding-inline:.4rem;}
   .pm-note{margin:0;font:var(--fw-body) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2);}
   .pm-seats{list-style:none;margin:calc(-1 * var(--focus-room));padding:var(--focus-room);display:grid;gap:1.5rem;}
   .pm-seats.is-two{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -684,6 +688,22 @@ function openMenu(){
 }
 function closeMenu(){ var B=BG(), el=$("pmMenu"); if(el&&B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el); }
 function menuRefresh(){ if(menuOpen()) renderMenu(); }
+/* brief 57: Game speed and Computer skill, in the Menu of a game that has at least one computer at the table (a seat no phone holds, or a phone that is away); the same words as the lobby */
+function hasComputers(){ return gameCols.some(function(c){ return !seat[c]||rjAway(c); }); }
+function segHTML(id,lab,items,cur,key){ return '<div class="pm-ctl"><h3 class="bg-eyebrow" id="'+id+'L">'+lab+'</h3><div class="bg-seg bg-seg--text pm-seg" id="'+id+'" role="group" aria-labelledby="'+id+'L">'+items.map(function(p){ var on=cur===p[1]; return '<button type="button" class="aibtn'+(on?" on":"")+'" aria-pressed="'+on+'" id="'+id+'_'+p[1]+'" data-'+key+'="'+p[1]+'">'+p[0]+'</button>'; }).join("")+'</div></div>'; }
+function menuCtlHTML(){ if(!hasComputers()) return ""; return '<section class="pm-sec" aria-label="Computer players"><div class="pm-ctls">'+segHTML("pmSpeed","Game speed",[["Slow","slow"],["Medium","medium"],["Fast","fast"]],modeOfPace(PACE),"sp")+segHTML("pmSkill","Computer skill",[["Easy","easy"],["Normal","normal"],["Hard","hard"]],CPU_SKILL,"sk")+'</div></section>'; }
+function menuSet(kind,v){ if(kind==="sp") setSpeedMode(v); else { setCpuSkill(v); skillChanged(); } renderMenu(); }   // applies at once: the next pause is scaled by the new speed, the next computer move uses the new skill
+function menuCtlKeys(el){   // the D-pad on a segment: Left / Right changes the value (and the focus goes with it); OK on a segment sets it; Up / Down leave the control as everywhere
+  if(el._ctlKeys) return; el._ctlKeys=true;
+  el.addEventListener("keydown",function(e){
+    var t=e.target, g=t&&t.closest?t.closest(".pm-seg"):null, k=e.key, d=(k==="ArrowLeft"||k==="Left"||e.keyCode===37)?-1:(k==="ArrowRight"||k==="Right"||e.keyCode===39)?1:0;
+    if(!g||!d||e.altKey||e.ctrlKey||e.metaKey) return;
+    var bs=Array.prototype.slice.call(g.querySelectorAll("button")), i=bs.indexOf(t), n=i+d; e.preventDefault();
+    if(i<0||n<0||n>=bs.length) return;   // at either end it stays (the key does nothing)
+    var b=bs[n]; menuSet(b.hasAttribute("data-sp")?"sp":"sk",b.getAttribute(b.hasAttribute("data-sp")?"data-sp":"data-sk"));
+    var nf=$(b.id); if(nf){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); }
+  });
+}
 function renderMenu(){
   var el=$("pmMenu"); if(!el) return; rjSig=menuSig();
   var fa=document.activeElement, fk=fa&&el.contains(fa)?(fa.getAttribute("data-inv")||fa.id):null, now=Date.now(), B=BG();
@@ -699,6 +719,7 @@ function renderMenu(){
     (gameOver&&canPlayAgain()?'<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmAgain" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmRulesBtn" aria-label="Rules in play"><span data-icon="info" aria-hidden="true"></span>Rules in play</button>'+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmNew"><span data-icon="play" aria-hidden="true"></span><span id="pmNewL">New game</span></button></div>'+
+    menuCtlHTML()+
     (gameOver?'':'<section class="pm-sec" aria-labelledby="pmInvT"><h3 class="bg-eyebrow" id="pmInvT">Invite a player back</h3>'+
       (rows.length?'<p class="pm-note">Pick a seat. The TV shows its code; the player scans it or types it on their phone and takes the seat back.</p><ul class="pm-seats'+(rows.length>4?" is-two":"")+'">'+list+'</ul>'
         :'<p class="pm-note">Everyone is at the table. A seat shows up here when a player leaves, is away or loses the connection, and for the computers.</p>')+'</section>');
@@ -707,6 +728,9 @@ function renderMenu(){
   var se=$("pmSee"); if(se) se.onclick=function(){ closeMenu(); };
   var pa=$("pmAgain"); if(pa) pa.onclick=function(){ playAgain(); };
   var rb=$("pmRulesBtn"); if(rb) rb.onclick=function(){ openRulesSheet(); };
+  Array.prototype.forEach.call(el.querySelectorAll("button[data-sp]"),function(b){ b.onclick=function(){ menuSet("sp",b.getAttribute("data-sp")); }; });
+  Array.prototype.forEach.call(el.querySelectorAll("button[data-sk]"),function(b){ b.onclick=function(){ menuSet("sk",b.getAttribute("data-sk")); }; });
+  menuCtlKeys(el);
   var nb=$("pmNew"); nb.onclick=function(){
     if(!gameOver&&!nb._armed){ nb._armed=true; $("pmNewL").textContent="Press again to end this game"; clearTimeout(nb._t); nb._t=setTimeout(function(){ nb._armed=false; var l=$("pmNewL"); if(l) l.textContent="New game"; },3000); return; }
     clearTimeout(nb._t); el._quiet=true; closeMenu(); el._quiet=false; if(!gameOver){ try{ send({t:"wait", pid:"*", msg:"Host left the game"}); }catch(e){} runId++; settlePending(); lastAsk={}; } seat={}; players={}; screenSelect(); };   // as Back twice / New Game
@@ -915,7 +939,19 @@ function recordGame(win){
     R.add(rec);
   }catch(e){ try{ console.warn("Records:",e); }catch(x){} }
 }
-function announceOver(name){ gameOver=true; rjOver(); winnerName=name; lastStand=standRows(); recordGame(name); Sound.sfx("win"); lastOverMsg={t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}; send(lastOverMsg, true); }
+/* brief 57: the game's own numbers on the Victory screens (the solo pages' pills: "12 turns", "3 bumps" ...). gs holds the counters the game keeps for them
+   (reset by startGame, so Play again starts from 0); each game hands announceOver its pills as [[label, value], ...] and the same list goes to the TV Victory and, in the
+   small "stats" field of the "over" message, to every phone. A plugin may pass the same list as H.over(winner, stats). Never more than 4 pills, short texts. */
+var gs={turns:0,bumps:0,played:0}, lastStats=null;
+/* brief 57: Game speed and Computer skill from the TV Menu. PACE is read at every pause and CPU_SKILL at every Trouble / Sorry! / Monopoly / plugin move, so they apply by themselves;
+   Rummy, Risk, Uno and Scattergories copy the skill into their game object (G.skill / G.o.cpuSkill), so each of those registers a hook here and the Menu calls them all. Reset by startGame. */
+var skillHooks=[];
+function skillChanged(){ skillHooks.forEach(function(f){ try{ f(CPU_SKILL); }catch(e){} }); }
+function gsReset(){ gs={turns:0,bumps:0,played:0}; lastStats=null; }
+function plur(n,one,many){ return n===1?one:many; }
+function turnsBumps(){ return [[plur(gs.turns,"turn","turns"),gs.turns],[plur(gs.bumps,"bump","bumps"),gs.bumps]]; }   // Trouble and Sorry!: the solo page's "N turns" and "N bumps"
+function cleanStats(a){ if(!Array.isArray(a)) return null; var o=[]; a.forEach(function(p){ if(o.length<4&&Array.isArray(p)&&p.length>=2&&p[0]!=null&&p[1]!=null&&String(p[0])!==""&&String(p[1])!=="") o.push([String(p[0]).slice(0,24),String(p[1]).slice(0,12)]); }); return o.length?o:null; }
+function announceOver(name,stats){ gameOver=true; rjOver(); winnerName=name; lastStand=standRows(); lastStats=cleanStats(stats); recordGame(name); Sound.sfx("win"); lastOverMsg={t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}; if(lastStats) lastOverMsg.stats=lastStats; send(lastOverMsg, true); }
 
 /* ---------- toast ---------- */
 var toastT;
@@ -1316,7 +1352,7 @@ function pgHost(myRun,e){
     waitAll:function(except,turnC,msg){ if(!live()) return; cols.forEach(function(c){ if(c!==except&&seat[c]&&!pgAfk[c]) waitPhone(c,msg||(colName(turnC)+"’s turn…"),turnC); }); },
     info:function(c,msg){ var pid=seat[c]; if(pid&&live()) send({t:"info",pid:pid,msg:msg}); },
     onReconnect:function(fn){ gameSnap=fn?function(){ if(live()) fn(); }:null; },
-    onView:function(fn){ pgView=fn; }, onLeave:function(fn){ pgLeave=fn; }, onTakeOver:function(fn){ pgTake=fn; }, onRejoin:function(fn){ pgRejoin=fn; }, onEnd:function(fn){ pgEnds.push(fn); },
+    onView:function(fn){ pgView=fn; }, onLeave:function(fn){ pgLeave=fn; }, onTakeOver:function(fn){ pgTake=fn; }, onRejoin:function(fn){ pgRejoin=fn; }, onEnd:function(fn){ pgEnds.push(fn); }, onSkill:function(fn){ if(typeof fn==="function") skillHooks.push(function(k){ if(live()) fn(k); }); },
     /* the TV */
     frame:function(html,hint){ enterGame(); wrap.innerHTML=html+hintBar(hint||"Players: use your phones"); paintIcons(wrap); return wrap; },
     status:setStatus, hint:function(t){ var h=$("hint"); if(h) h.textContent=t; }, toast:toast,
@@ -1330,7 +1366,7 @@ function pgHost(myRun,e){
     fpPlayer:fpPlayer, fpPlayers:function(){ return cols.map(fpPlayer); },
     /* standings (rows {name, color: hex, v: text, s: [keys, bigger first], win, at: when they got there, k: seat}) and the end */
     standings:function(fn){ standFn=fn; }, rank:pgRank,
-    over:function(winner){ if(!live()||gameOver) return; gameSnap=null; pgView=null; announceOver(winner); showPlayAgain(); },
+    over:function(winner,stats){ if(!live()||gameOver) return; gameSnap=null; pgView=null; announceOver(winner,stats); showPlayAgain(); },   // stats (optional): [[label, value], ...] shown as pills on the Victory screens
     isOver:function(){ return gameOver; }
   };
   return H;
@@ -1419,7 +1455,7 @@ function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; i
 function startGame(){
   var again=rematching; rematching=false;   // Play again (playAgain below): the same seats, names and rules, a new game
   if(again) drawCpuNames(true); else { if(plugD()){ try{ renderPgRules(); }catch(e){} } drawCpuNames(); rematchSnap=cfgSnap(); trP1=null; }   // trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
-  lastOverMsg=null;
+  lastOverMsg=null; gsReset(); skillHooks=[];
   rjReset(); gameCols=computeActive(ORDER()); cpuAtStart=gameCols.filter(function(c){ return !seat[c]; }); hidMs=0; hidAt=document.hidden?Date.now():0; Object.keys(seat).forEach(function(c){ lastSeen[seat[c]]=Date.now(); });   // getting back in: this game's seats; the games set rejoinHandler / awayFn
   inLobby=false; gameOver=false; leaveHandler=null; standFn=null; lastStand=null; Sound.skip(); winnerName=""; gameStartedAt=Date.now(); gamePhones=Object.keys(seat).length; gamePlayers=computeActive(ORDER()).length;   // each game sets its own leaveHandler
   send({t:"started",rs:String(gameStartedAt)}, true);   // retained so a reconnecting phone knows the game is on (not the lobby); rs: which game (a phone drops the rules of an older one)
@@ -1478,7 +1514,7 @@ function playTrouble(){
     }
     return mv;
   }
-  function applyMove(color,mv){ if(mv.to<=27){ var occ=occupantAt(color,mv.to); if(occ&&occ.color!==color){ pegs[occ.color][occ.peg]=null; toast(nmOf(occ.color)+" sent home!"); waitPhone(occ.color, CNAME[occ.color]+" — bumped home!", color); } } pegs[color][mv.peg]=mv.to; }
+  function applyMove(color,mv){ if(mv.to<=27){ var occ=occupantAt(color,mv.to); if(occ&&occ.color!==color){ pegs[occ.color][occ.peg]=null; gs.bumps++; toast(nmOf(occ.color)+" sent home!"); waitPhone(occ.color, CNAME[occ.color]+" — bumped home!", color); } } pegs[color][mv.peg]=mv.to; }
   function hasWon(color){ return pegs[color].every(function(d){return d!==null&&d>=28;}); }
   function moveLabel(c,mv){
     var n=mv.peg+1, bump="";
@@ -1682,6 +1718,7 @@ function playTrouble(){
     while(!over && live()){
       var c=active[turn]; die=0; renderPegs(); tvTurn();
       var repop=sixStreak>0;   // the 6 popped before earned this pop (the same player pops again)
+      if(!repop) gs.turns++;   // brief 57: a new turn for the Victory numbers (a re-pop after a 6 is the same turn, as on the solo page)
       if(repop){   // the solo page's words for it ("Rolled a 6 — roll again!" for the player, "X rolls again…" for the others)
         setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.rollAgain(esc(nmOf(c)),false)+(human[c]?" — check your phone":""));
         Object.keys(seat).forEach(function(k){ if(k!==c) waitPhone(k, TR.say.rollAgain(nmOf(c),false), c); });
@@ -1696,7 +1733,7 @@ function playTrouble(){
         var h1=TR.helpOne(active,pegs,c,occupantAt), outN=h1.out.map(nmOf), bumpedC=h1.bumped.map(function(b){ return b.color; });
         setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.one(outN.map(esc),function(t){ return "<b>"+t+"</b>"; }));
         Sound.sfx("tick"); renderPegs();
-        h1.bumped.forEach(function(b){ toast(nmOf(b.color)+" sent home!"); });
+        h1.bumped.forEach(function(b){ gs.bumps++; toast(nmOf(b.color)+" sent home!"); });
         Object.keys(seat).forEach(function(k){   // every phone is told what the 1 did, in the solo page's words
           var m=TR.say.one(outN,null,k===c?"":nmOf(c)); if(bumpedC.indexOf(k)>=0) m+=". Your peg on the start space was bumped home.";
           waitPhone(k,m,c); });
@@ -1711,7 +1748,7 @@ function playTrouble(){
           mv=moves[parseInt(pick.id,10)]||moves[0];
         } else { setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+cpuName(c)+" rolled "+die+"…"); await sleep(1100); mv=cpuMove(c,moves); }
         await animateMove(c,mv);
-        if(hasWon(c)){ over=true; if(window.TroubleBrain){ try{ TroubleBrain.finish({brains:aiBrains,winner:c,skill:CPU_SKILL}); }catch(e){} } var wn=seat[c]?players[seat[c]].name:cpuName(c); setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+wn+" wins!"); announceOver(wn); showPlayAgain(); return; }
+        if(hasWon(c)){ over=true; if(window.TroubleBrain){ try{ TroubleBrain.finish({brains:aiBrains,winner:c,skill:CPU_SKILL}); }catch(e){} } var wn=seat[c]?players[seat[c]].name:cpuName(c); setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+wn+" wins!"); announceOver(wn,turnsBumps()); showPlayAgain(); return; }
       } else {
         setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.noMoves(die));
         if(human[c]) waitPhone(c, TR.say.noMoves(die)+(die===6&&!TR.sixAgain(rules,die,sixStreak)?". "+TR.say.extraLost():""), c);   // the player's phone says why nothing happened (and that the extra pop is gone)
@@ -1770,7 +1807,7 @@ function playSorry(){
   function same(a,b){ if(a.t!==b.t)return false; if(a.t==="ring")return a.i===b.i; if(a.t==="safe")return a.j===b.j; return true; }
   function ownAt(color,loc,exc){ if(loc.t==="home")return false; return pawns[color].some(function(p){return p!==exc&&same(p.loc,loc);}); }
   function occAtRing(i,exc){ return allP().filter(function(p){return p!==exc&&p.loc.t==="ring"&&p.loc.i===i;}); }
-  function toStart(p){ p.loc={t:"start"}; }
+  function toStart(p){ p.loc={t:"start"}; gs.bumps++; }   // every pawn sent back to Start (a bump, a slide, a Sorry! card) counts, as the solo page's sendToStart
   function resolveLand(mover,dest,allowSlide){ if(!dest)return; if(dest.t!=="ring"){ mover.loc=dest; return; }
     if(allowSlide){ var sl=slideTri(dest.i); if(sl&&sl.color!==mover.color){ var set={}; sl.cells.forEach(function(x){set[x]=1;}); allP().forEach(function(p){ if(p!==mover&&p.loc.t==="ring"&&set[p.loc.i]) toStart(p); }); mover.loc={t:"ring",i:sl.cells[sl.cells.length-1]}; toast(CNAME[mover.color]+" slid!"); return; } }
     occAtRing(dest.i,mover).forEach(function(p){ toStart(p); toast(nmOf(p.color)+" bumped!"); }); mover.loc=dest; }
@@ -1991,8 +2028,9 @@ function playSorry(){
         result:function(w){ return {title:nmOf(active[w])+" goes first",sub:"The highest card goes first; play goes clockwise."}; }},active[turn],null,live);
       if(!live()) return;
     }
+    var again2=false;   // a 2 draws again: the same turn, as on the solo page's turn counter
     while(!over && live()){
-      var c=active[turn]; waitAllExcept(c,c);
+      var c=active[turn]; if(!again2) gs.turns++; again2=false; waitAllExcept(c,c);
       setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+(seat[c]?players[seat[c]].name:cpuName(c)+" (CPU)")+" — "+(human[c]?"draw on your phone":"drawing…"));
       centerCard(null,c,(seat[c]?players[seat[c]].name:cpuName(c)),true);
       if(human[c]){ await ask(c,"Your turn","Draw a card",[{id:"draw",label:"🂠 DRAW A CARD"}],{card:{back:true,color:c,who:(seat[c]?players[seat[c]].name:cpuName(c))}}); }
@@ -2009,9 +2047,9 @@ function playSorry(){
         if(human[c]){ var opts=acts.map(function(a,i){ return {id:String(i),label:actLabel(a),color:c}; }); var pick=await ask(c,"You drew "+(v==="sorry"?"SORRY!":v),CARD_TEXT[v],opts,{card:{v:v,text:CARD_TEXT[v],color:c,who:(seat[c]?players[seat[c]].name:cpuName(c))}}); act=acts[parseInt(pick.id,10)]||acts[0]; }
         else { act=cpuAct(c,acts); }
         await applyAnim(act); moved=true;
-        if(hasWon(c)){ over=true; if(window.SorryBrain){ try{ SorryBrain.finish({brains:sBrains,winner:c,skill:CPU_SKILL}); }catch(e){} } var wn=seat[c]?players[seat[c]].name:cpuName(c); setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+wn+" wins!"); announceOver(wn); showPlayAgain(); return; }
+        if(hasWon(c)){ over=true; if(window.SorryBrain){ try{ SorryBrain.finish({brains:sBrains,winner:c,skill:CPU_SKILL}); }catch(e){} } var wn=seat[c]?players[seat[c]].name:cpuName(c); setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+wn+" wins!"); announceOver(wn,turnsBumps()); showPlayAgain(); return; }
       } else { setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+(seat[c]?players[seat[c]].name:cpuName(c))+" — no move"); await sleep(1100); }
-      if(v===2){ /* official rules: a 2 always draws again (same player), even when it could not be played */ }
+      if(v===2){ /* official rules: a 2 always draws again (same player), even when it could not be played */ again2=true; }
       else turn=(turn+1)%active.length;
       await sleep(300);
     }
@@ -2545,7 +2583,7 @@ function playMonopoly(){
       await sleep(250);
     }
     if(live()&&alive().length<=1) brainGameOver();
-    var w=alive()[0]; over=true; tv('<span class="dot" style="background:'+(w?PC(w):"#fff")+'"></span> '+(w?nm(w):"?")+" wins!"); announceOver(w?nm(w):"?"); showPlayAgain();
+    var w=alive()[0]; over=true; tv('<span class="dot" style="background:'+(w?PC(w):"#fff")+'"></span> '+(w?nm(w):"?")+" wins!"); announceOver(w?nm(w):"?",[[plur(mTurns,"turn","turns"),mTurns],["net worth",money(w?netWorth(w):0)]]); showPlayAgain();
   }
   async function rollDice(c){
     var face=function(){ return '<div class="mwho">'+esc(nm(c))+' rolls…</div><div class="mdice"><div class="mdie">'+dice[0]+'</div><div class="mdie">'+dice[1]+'</div></div>'; };
@@ -2571,7 +2609,7 @@ function playRummy(){
   var fpCut=null; if(hasFirstShow()){ var cut=[]; ["S","H","D","C"].forEach(function(s){ for(var r=1;r<=13;r++) cut.push({id:"cut"+s+r,r:r,s:s}); });
     for(var ci=cut.length-1;ci>0;ci--){ var cj=Math.floor(Math.random()*(ci+1)), ct=cut[ci]; cut[ci]=cut[cj]; cut[cj]=ct; }
     fpCut=BG().firstPlayer.resolve(active.length,function(){ return cut.pop(); },{rank:function(c){ return c.r===1?14:c.r; }}); }
-  var G=GM.newGame(fpCut?{names:names,humans:humans,opts:opts,dealer:(fpCut.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts}); G.skill=CPU_SKILL;
+  var G=GM.newGame(fpCut?{names:names,humans:humans,opts:opts,dealer:(fpCut.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts}); G.skill=CPU_SKILL; skillHooks.push(function(k){ G.skill=k; });
   standFn=function(){ var U=G.units||G.players.map(function(p,i){ return [i]; }); return U.map(function(u,ui){ var sc=G.scores?G.scores[ui]:G.players[u[0]].score; return {name:u.map(function(i){ return G.players[i].name; }).join(" & "),color:COL[active[u[0]]],k:ui,s:[sc|0],v:(sc|0)+" pts"}; }); };   // step 10: the Computer skill row (rummy500/brain.js reads G.skill)
   leaveHandler=function(c){ var i=active.indexOf(c); if(i>=0) G.players[i].human=false; };   // a phone left: the computer plays that hand
   rejoinHandler=function(c,nm){ var i=active.indexOf(c); if(i<0) return; G.players[i].human=true; G.players[i].name=nm; names[i]=nm; draw(); pushAll(askingIdx); };   // getting back in: the phone gets the hand, the computer stops
@@ -2648,7 +2686,7 @@ function playRummy(){
       while(alive()&&!G.roundOver){ var i=G.turn; if(G.players[i].human) await humanStep(i); else await cpuStep(i); }
       if(!alive()) return;
       await roundEnd();
-      if(G.over){ var wn=G.roundOver.winnerName; if(alive()){ announceOver(wn); showPlayAgain(); } return; }
+      if(G.over){ var wn=G.roundOver.winnerName; if(alive()){ var top=Math.max.apply(null,G.scores||G.players.map(function(p){ return p.score|0; })); announceOver(wn,[[plur(G.round,"round","rounds"),G.round],["top score",top]]); showPlayAgain(); } return; }
     }
   }
   run();
@@ -2667,6 +2705,7 @@ function playRisk(){
   // turn, a tie rolls again (engine G.first). Without ui.js the engine picks at random, as before
   var fpRes=hasFirstShow()?BG().firstPlayer.resolve(active.length,function(){ return 1+Math.floor(Math.random()*6); }):null;
   var G=E.newGame(fpRes?{names:names,humans:humans,colors:colors,opts:opts,skill:CPU_SKILL,first:fpRes.winner}:{names:names,humans:humans,colors:colors,opts:opts,skill:CPU_SKILL});
+  skillHooks.push(function(k){ G.skill=k; });
   standFn=function(){ return G.players.map(function(p,i){ if(p.neutral) return null; var n=(G.terr||[]).filter(function(t){ return t.o===i; }).length; return {name:p.name,color:COL[active[i]]||"#888",k:i,win:G.winner===i,s:[p.alive?1:0,n],v:p.alive?n+" territor"+(n===1?"y":"ies"):"Out"}; }).filter(Boolean); };   // step 10: skill known before a random setup (risk/brain.js)
   var afk={}, askingIdx=-1, shown=0;
   enterGame(); Skins.apply("risk");
@@ -2749,7 +2788,7 @@ function playRisk(){
     if(!alive()) return;
     if(G.over){
       gameSnap=null; viewHandler=null;   // a phone's keep-alive re-join must not re-send the map over its "X wins!" screen
-      var wn=nameOf(G.winner); announceOver(wn); showPlayAgain();
+      var wn=nameOf(G.winner), rt=0, rn=E.owned(G,G.winner).length; G.log.forEach(function(e){ if(e&&e.type==="turn") rt++; }); announceOver(wn,[[plur(rt,"turn","turns"),rt],[plur(rn,"territory","territories"),rn]]); showPlayAgain();
     }
   }
   run();
@@ -2771,7 +2810,7 @@ function playUno(){
     for(var k=0;k<4;k++){ pool.push(["W","Wild"]); pool.push(["W","Wild Draw 4"]); }
     for(var pi=pool.length-1;pi>0;pi--){ var pj=Math.floor(Math.random()*(pi+1)), pt=pool[pi]; pool[pi]=pool[pj]; pool[pj]=pt; }
     fpRes=BG().firstPlayer.resolve(active.length,function(){ return pool.pop(); },{rank:function(v){ return typeof v[1]==="number"?v[1]:0; }}); }
-  var G=UE.newGame(fpRes?{names:names,humans:humans,opts:opts,dealer:(fpRes.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts}); G.skill=CPU_SKILL;
+  var G=UE.newGame(fpRes?{names:names,humans:humans,opts:opts,dealer:(fpRes.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts}); G.skill=CPU_SKILL; skillHooks.push(function(k){ G.skill=k; });
   standFn=function(){ var wn=G.roundOver&&G.roundOver.gameWinnerName; return G.players.map(function(p,i){ return {name:p.name,color:cols[i],k:i,win:!!wn&&(wn===p.name||String(wn).split(" & ").indexOf(p.name)>=0),s:[p.alive===false?0:1,p.score|0],v:(p.score|0)+" pts"}; }); };   // step 10: uno/brain.js reads G.skill
   var afk={}, askingIdx=-1;
   enterGame(); Skins.apply("uno");
@@ -2810,7 +2849,7 @@ function playUno(){
   gameSnap=function(){ pushAll(askingIdx); };
   function interrupt(pid){ Object.keys(pending).forEach(function(k){ if(pending[k].pid===pid){ var pr=pending[k]; delete pending[k]; pr.resolve({id:"interrupt"}); } }); }
   function afterApply(res){
-    (res.events||[]).forEach(function(ev){ if(ev.text){ Sound.fromText(ev.text); if(/says UNO/.test(ev.text)) banner("UNO!"); else if(/FLIP/.test(ev.text)) banner("FLIP!"); } });
+    (res.events||[]).forEach(function(ev){ if(ev.type==="play") gs.played++; if(ev.text){ Sound.fromText(ev.text); if(/says UNO/.test(ev.text)) banner("UNO!"); else if(/FLIP/.test(ev.text)) banner("FLIP!"); } });
     drawTv();
   }
   viewHandler=function(o){
@@ -2884,7 +2923,7 @@ function playUno(){
       while(alive()&&!G.roundOver){ var a=UE.actor(G), p=G.players[a]; if(p.human&&seat[active[a]]&&!afk[a]) await humanStep(a); else await cpuStep(a); }
       if(!alive()) return;
       drawTv(); await roundEnd();
-      if(G.over){ if(alive()){ announceOver(G.roundOver.gameWinnerName); showPlayAgain(); } return; }
+      if(G.over){ if(alive()){ announceOver(G.roundOver.gameWinnerName,[[plur(G.round,"round","rounds"),G.round],["cards played",gs.played]]); showPlayAgain(); } return; }
     }
   }
   run();
@@ -2903,6 +2942,7 @@ function playScatter(){
   // roll goes round the table (engine G.first). Without ui.js the first seat rolls first, as before
   var fpFirst=hasFirstShow()?Math.floor(Math.random()*active.length):null;
   var G=SE.newGame(fpFirst!=null?{names:names,humans:humans,opts:opts,first:fpFirst}:{names:names,humans:humans,opts:opts});
+  skillHooks.push(function(k){ if(G.o) G.o.cpuSkill=k; });   // scatter/brain.js reads G.o.cpuSkill at every decision
   standFn=function(){ return G.players.map(function(p,i){ return {name:p.name,color:COL[active[i]],k:i,win:(G.winners||[]).indexOf(i)>=0,s:[p.score|0],v:(p.score|0)+" pts"}; }); };
   var endAt=0, revealN=0, ready={}, nexts={}, phase="idle", curTimer=null, rollTxt="", pendCh=null;
   enterGame(); Skins.apply("scatter");
@@ -3183,7 +3223,7 @@ function playScatter(){
       await writePhase(); if(!alive()) return;
       await reviewPhase(); if(!alive()) return;
       await scoredPhase(); if(!alive()) return;
-      if(G.over){ announceOver(G.winners.map(function(i){ return G.players[i].name; }).join(" & ")); pushAll(-1); showPlayAgain(); return; }   // phones go straight to the final table with a working "Play again"
+      if(G.over){ var sbest=Math.max.apply(null,G.players.map(function(p){ return p.score; })); announceOver(G.winners.map(function(i){ return G.players[i].name; }).join(" & "),[[plur(G.round,"round","rounds"),G.round],[plur(sbest,"point","points"),sbest]]); pushAll(-1); showPlayAgain(); return; }   // phones go straight to the final table with a working "Play again"
     }
   }
   run();
@@ -3194,13 +3234,14 @@ function monoFrame(){ enterGame(); wrap.innerHTML='<div class="mwrap"><div id="m
 var winEl=null, winShown=false;
 function closeWin(){ var B=BG(); if(winEl){ try{ if(B&&B.win&&B.win.isOpen()) B.win.close(winEl); }catch(e){} if(winEl.parentNode) winEl.parentNode.removeChild(winEl); } winEl=null; winShown=false; }
 function fmtTime(ms){ var m=Math.floor(ms/60000), sc=Math.floor(ms/1000)%60; return m+":"+(sc<10?"0":"")+sc; }
+function statPills(a){ return (a||[]).map(function(p){ return '<li class="bg-stat game-stat"><b>'+esc(p[1])+'</b><span>'+esc(p[0])+'</span></li>'; }).join(""); }   // the game's own numbers (solo order, solo words) before players / phones / time
 function openVictory(){
   var B=BG(); if(!B||!B.win||winShown||!gameOver) return false;
   if(menuOpen()) return false;   // a win while the Menu is open: its See the result opens the Victory screen
   var wn=winnerName||"Someone", team=/ & /.test(wn), rm=canPlayAgain();
   winShown=true; winEl=document.createElement("div"); winEl.className="bg-win"+(lastStand&&lastStand.length>10?" ps-many":""); winEl.id="winBox"; winEl.setAttribute("aria-labelledby","winTitle");
   winEl.innerHTML='<div class="bg-win__scrim"></div><div class="bg-win__rays"></div><div class="bg-win__card"><div class="bg-win__medal"></div><p class="bg-eyebrow">Game over · '+esc(gameTitle(chosenGame))+'</p><h2 class="bg-win__title" id="winTitle">Victory</h2>'+
-    '<p class="bg-win__sub"><b>'+esc(wn)+'</b> '+(team?"win":"wins")+' the game.</p>'+standHTML(lastStand)+'<ul class="bg-stats bg-win__stats"><li class="bg-stat"><b>'+gamePlayers+'</b><span>players</span></li><li class="bg-stat"><b>'+gamePhones+'</b><span>'+(gamePhones===1?"phone":"phones")+'</span></li><li class="bg-stat"><b>'+fmtTime(Date.now()-gameStartedAt)+'</b><span>time</span></li></ul>'+
+    '<p class="bg-win__sub"><b>'+esc(wn)+'</b> '+(team?"win":"wins")+' the game.</p>'+standHTML(lastStand)+'<ul class="bg-stats bg-win__stats">'+statPills(lastStats)+'<li class="bg-stat"><b>'+gamePlayers+'</b><span>players</span></li><li class="bg-stat"><b>'+gamePhones+'</b><span>'+(gamePhones===1?"phone":"phones")+'</span></li><li class="bg-stat"><b>'+fmtTime(Date.now()-gameStartedAt)+'</b><span>time</span></li></ul>'+
     '<div class="bg-win__actions"><button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winBoard">See the board</button><button class="bg-btn '+(rm?'bg-btn--secondary':'bg-btn--primary')+' bg-btn--lg" type="button" id="winAgain"><span data-icon="play" aria-hidden="true"></span>New game</button>'+
     (rm?'<button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winRematch" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+'</div></div>';
   document.body.appendChild(winEl); paintIcons(winEl);

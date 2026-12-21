@@ -332,6 +332,7 @@
       G = E.newGame(eff(cfg, n, yIx), players);
     }
     stats.G = G;
+    H.onSkill(function (k) { G.players.forEach(function (p) { if (!p.human) p.skill = k; }); });   // the Menu's Computer skill applies at once (brief 57)
     var BRD = E.BOARDS[G.bd], ver = E.versionOf(G.o.version) || E.VERSIONS[0];
 
     // ---- the TV screen ----
