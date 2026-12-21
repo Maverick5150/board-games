@@ -224,7 +224,7 @@
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (R.inRace) {
           html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (R.out ? "Out" : R.gate ? "-" : ord(R.you ? R.you.place : R.place)) + "</b><span>of " + R.n + '</span></div><div class="mxph-stat"><b>' + (R.out ? 0 : R.cnt) + "</b><span>" + (R.cnt === 1 ? "card" : "cards") + '</span></div><div class="mxph-stat"><b>' + (R.gate ? 0 : R.lap) + "</b><span>lap of " + R.len + "</span></div></div>";
-          var handBlock = R.beat && R.hand && !R.gate ? handHTML(R, api) + (R.hand.war > 0 ? (R.war && R.war.up != null ? warHTML(R.war) : R.hand.wc ? warHTML(R.hand.wc) : "") : "") : "";   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
+          var handBlock = "";   /* NO CARD BOX (the CEO, 2026-12-21: "the cards shouldn't be on the screen at all ... focus on the race"): the YOU vs TOP CARD panel and the war view are not drawn; Flip and Auto stay */   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
           html += handBlock;
           html += youHTML(R, api);
           if (!R.out && !R.over && !R.fast) html += '<button type="button" class="mxph-auto" role="switch" aria-checked="' + isAuto + '" id="mxAuto"><span>Auto<small>' + (isAuto ? "On: the TV flips for you every lap" : "Off: you press Flip every lap") + '</small></span><span class="bg-toggle" aria-hidden="true"></span></button>';
@@ -293,6 +293,7 @@
   }
 
   function warHTML(w) {
+    return "";   /* NO CARD BOX on the phone (the CEO, 2026-12-21): no war cards drawn; the Flip / Lay war cards button stays */
     var down = Math.min(3, w.down || 0), h = '<div class="mxph-box is-war" role="status"><span class="mxph-pile" aria-hidden="true">';
     for (var i = 0; i < down; i++) h += '<span style="left:' + (i * 0.35) + 'rem">' + card(null) + "</span>";
     h += '<span style="left:' + (down * 0.35 + .2) + 'rem">' + card(w.up, w.won ? "is-win" : "") + "</span></span><span>" +

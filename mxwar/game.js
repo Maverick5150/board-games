@@ -1131,7 +1131,7 @@ function syncRest(){
   var tb=$("table"), on=restable()&&!pipBig()&&!ui.pipUp, was=tb.classList.contains("is-rest");
   if(!restable()) tb.classList.remove("is-left");
   if(on!==was){ morphTable(function(){ tb.classList.toggle("is-rest",on); if(on) drawChip(); }); pipAvoid(); }
-  $("arena").style.setProperty("--tbl-w",restable()&&!on&&!pipBig()&&!tb.classList.contains("is-left")?(tb.offsetWidth+Math.round(remPx()*1.25))+"px":"0px");
+  $("arena").style.setProperty("--tbl-w",!document.body.classList.contains("mx-3d")&&restable()&&!on&&!pipBig()&&!tb.classList.contains("is-left")?(tb.offsetWidth+Math.round(remPx()*1.25))+"px":"0px");
 }
 function pipReset(){ handResReset(); clearTimeout(pipT); pipT=0; ui.pipUp=false; var tb=$("table"); tb.classList.remove("is-one","is-left","is-war","is-shy"); $("topSlot").hidden=false; }   /* a new race: the window rests on the right */
 function pipOpen(){ clearTimeout(pipT); pipT=0; if(ui.pipUp) return; ui.pipUp=true; syncRest(); }

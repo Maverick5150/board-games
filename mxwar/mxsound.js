@@ -391,7 +391,7 @@ var on=true; try{ on=g.localStorage.getItem(KEY)!=="off"; }catch(e){}
 var E={}, TEST=null;   // the tests' override: {ctx, bus, time(), wall()}
 var CTRL=0.045, ASSIGN=0.30, MAXN=64;
 var IDLE=1900, REDL=11600, GV=[6.5,11.5,17.0,23.5,999];   // gears 1-5 top out at these speeds (m/s)
-var AMP={voice:0.24,noise:0.09,pack:0.13,thump:0.85,master:0.50};
+var AMP={voice:0.24,noise:0.09,pack:0.13,thump:0.85,master:0.74};   /* master 0.50 -> 0.74 (the CEO, 2026-12-21: "the bike sounds need to be a little louder"): about 3.4 dB more; the limiter still catches the sum */
 var VOICES={lite:2,firetv:3,balanced:4,high:5,ultra:5};
 var RES=null;                       // per context: the noise buffer and the two pulse waves
 var built=false, active=false, K=0, NODES=0, master=null, bus=null, busName="", voices=[], pack=null, dispT=0, wd=0;

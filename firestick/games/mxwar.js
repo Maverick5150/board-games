@@ -238,6 +238,9 @@
     Q + ".mxp-banner.is-flag{background:linear-gradient(180deg,rgba(30,30,36,.97),rgba(8,8,12,.97))}",
     /* the corner window (the CEO: "wars will be in a tiny box window ... Put it in a corner") */
     Q + ".mxp-pip{position:absolute;right:1rem;bottom:1rem;width:var(--pip-w,15rem);height:var(--pip-h,9.4rem);z-index:5;border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(16,13,20,.92),rgba(8,7,11,.95));box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.5),0 .5rem 1.4rem rgba(0,0,0,.55)}",
+    /* NO CARDS ON THE RACE PICTURE (the CEO, 2026-12-21: "the card box on the bottom left of the screen ... the cards shouldn't be on the screen at all"): over the 3D race the corner
+       window (the duel / hand-result card, the war cards, its note) is not shown; the clock chip, the tower, the banners and the camera stay. The flat 2D view keeps it (its only table). */
+    Q + ".mxp.is-3d .mxp-pip{display:none !important}",
     Q + ".mxp-duel{position:absolute;inset:.45rem .6rem;display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:.6rem}",
     Q + ".mxp-duel[hidden]{display:none}",
     Q + ".mxp-duel.is-two{grid-template-columns:auto auto minmax(0,1fr);gap:.5rem}",
@@ -302,6 +305,8 @@
     Q + ".mxp-tower li.is-short .mxp-tf{display:none}",   /* mxfix1: the short name (art.js shortNames) on a row where the whole name would be cut */
     Q + ".mxp-tower li.is-short .mxp-ts{display:inline}",
     Q + ".mxp-tower.is-cols2 .mx-tw__c{display:none}",
+    Q + ".mxp.is-3d .mx-tw__c{display:none}",   /* NO CARDS ON THE RACE PICTURE (the CEO, 2026-12-21): the tower has no card column over the 3D race: place, name, last lap, gap */
+    Q + ".mxp.is-3d .mxp-tower:not(.is-cols2) li{grid-template-columns:1.5rem auto minmax(0,1fr) 4.2rem 4.4rem}",
     Q + ".mxp-rt{flex:none;margin-left:auto;padding-left:.5rem;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}",
     Q + ".mxp-tl{text-align:right;white-space:nowrap;color:var(--text-2);font-variant-numeric:tabular-nums}",
     Q + ".mxp-tower li.is-sep{background:none;height:.2rem}",
