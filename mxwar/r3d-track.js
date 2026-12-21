@@ -285,8 +285,23 @@ function trackTexture(fine,rep){ const t=new THREE.DataTexture(fine.data,fine.nt
 const PATCH={orig:null,map:new WeakMap()};
 function installGround(C,Rl){
   const Co=CO(); if(!PATCH.orig||Co.ground!==PATCH.wrapped){ PATCH.orig=Co.ground===PATCH.wrapped?PATCH.orig:Co.ground;
-    PATCH.wrapped=function(Cc,s,lat){ const y=PATCH.orig(Cc,s,lat), R=PATCH.map.get(Cc); return R?y+R.delta(s,lat):y; }; Co.ground=PATCH.wrapped; }
+    PATCH.wrapped=function(Cc,s,lat){ const R=PATCH.map.get(Cc); if(R&&R.meshY){ const ym=R.meshY(s,lat); if(ym===ym) return ym; } const y=PATCH.orig(Cc,s,lat); return R?y+R.delta(s,lat):y; }; Co.ground=PATCH.wrapped; }
   PATCH.map.set(C,Rl);
+}
+/* fix11 (the CEO: the riders ride through the dirt; the Fire TV's single mesh is 21 columns and rows every 0.5 / 1 / 2 m, the wheels' ground was the smooth ground plus a second coarse map on
+   another lattice: ruts and jump faces were 10-40 cm apart): where the dirt is ONE mesh (the TV tier), the wheels' ground IS that mesh: its own triangles (the diagonal gridMesh draws), at the
+   night's wear as the shader draws it. Outside the mesh (past the shoulders) the old ground stays. */
+function installMeshGround(R,G,list){
+  const {PY,PW,UVl,nc}=G, ns=R.ns, L=R.L, ds=R.ds, nr=list.length, rowOf=new Int32Array(ns+1);
+  for(let i=0,k=0;i<=ns;i++){ while(k<nr-1&&list[k+1]<=i) k++; rowOf[i]=Math.min(k,nr-2); }
+  R.meshY=function(s,lat){
+    s%=L; if(s<0) s+=L; const x=s/ds; let i=Math.floor(x); if(i>=ns) i=ns-1; const ki=rowOf[i], ra=list[ki], rb=list[ki+1], u=(x-ra)/(rb-ra), ka=ra*nc, kb=rb*nc, m=R.m, nu=1-u;
+    let lo=0, hi=nc-1; if(!(lat>=UVl[ka]*nu+UVl[kb]*u)||!(lat<UVl[ka+hi]*nu+UVl[kb+hi]*u)) return NaN;
+    while(hi-lo>1){ const md=(lo+hi)>>1; if(lat>=UVl[ka+md]*nu+UVl[kb+md]*u) lo=md; else hi=md; }
+    const l0=UVl[ka+lo]*nu+UVl[kb+lo]*u, l1=UVl[ka+hi]*nu+UVl[kb+hi]*u, v=(lat-l0)/Math.max(1e-6,l1-l0),
+      a0=PY[ka+lo]+m*PW[ka+lo], a1=PY[ka+hi]+m*PW[ka+hi], b0=PY[kb+lo]+m*PW[kb+lo], b1=PY[kb+hi]+m*PW[kb+hi];
+    return u+v<=1?a0+(a1-a0)*v+(b0-a0)*u:b1+(b0-b1)*(1-v)+(a1-b1)*nu;   /* (the quad's triangles: a b c2 and b d c2) */
+  };
 }
 
 /* ---------------- the track ribbon: a global grid, then chunks ---------------- */
@@ -342,9 +357,9 @@ function trackBuild(C,look,q,tier,tiles){
 }
 
 /* one mesh from a list of grid rows (ascending; any spacing), columns every sc (the shoulders always), positions relative to (cx, cy, cz); skirts hide the cracks between levels of detail */
-function gridMesh(G,rowList,sc,cx,cy,cz,skirts,mat){
+function gridMesh(G,rowList,sc,cx,cy,cz,skirts,mat,colList){
   const {R,PX,PY,PZ,CR,WT,TF,UVs,UVl,nc,ns,PW,CR0,WT0}=G, nl=R.nl, r0=rowList[0], r1=rowList[rowList.length-1];
-  const cols=[0,1]; for(let j=0;j<nl;j+=sc) cols.push(2+j); if((nl-1)%sc) cols.push(2+nl-1); cols.push(nc-2,nc-1);
+  let cols; if(colList){ cols=[0,1].concat(colList); cols.push(nc-2,nc-1); } else { cols=[0,1]; for(let j=0;j<nl;j+=sc) cols.push(2+j); if((nl-1)%sc) cols.push(2+nl-1); cols.push(nc-2,nc-1); }
   const nr=rowList.length, ncc=cols.length, nv=nr*ncc+(skirts?2*ncc:0);
   /* (milestone 2: normals as normalized bytes, moisture and traffic as bytes: 37 bytes a vertex instead of 52; the near level has half as many vertices again as milestone 1's) */
   const pos=new Float32Array(nv*3), nor=new Int8Array(nv*3), col=new Float32Array(nv*3), wet=new Uint8Array(nv), trf=new Uint8Array(nv), uv=new Float32Array(nv*2);
@@ -379,6 +394,27 @@ function gridMesh(G,rowList,sc,cx,cy,cz,skirts,mat){
   const m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.position.set(cx,cy,cz); return m;
 }
 
+/* fix11: a coarse level of detail that stays within tol (m) of the fine grid. Columns first (the ruts and the berm): every column the stride drops that the chunk's rows need back
+   (its height off the line between its kept neighbours by more than tol on any row) is kept; then the rows (a jump face, a whoop, a roller): a gap between two kept rows is split at its worst row
+   while any row in it is off the line between the two by more than tol on any kept column. Both use the grid's heights (PY: the ground the wheels follow, groomed). */
+function lodMesh(G,r0,r1,base,sc,tol,cx,cy,cz,mat){
+  const {PY,PW,nc,R}=G, nl=R.nl, at=(r,c)=>r*nc+c;
+  /* the drawn height is the groomed PY plus the night's wear m * PW (m = 0.12 .. 1.2, set per frame: r3d-track.js setNight): it is linear in m, so the worst error is at one of the two ends */
+  const e2=(k0,k1,k2,u)=>{ const a=Math.abs(PY[k1]-(PY[k0]+(PY[k2]-PY[k0])*u)), p=PW[k1]-(PW[k0]+(PW[k2]-PW[k0])*u), b=Math.abs(PY[k1]-(PY[k0]+(PY[k2]-PY[k0])*u)+0.12*p), c=Math.abs(PY[k1]-(PY[k0]+(PY[k2]-PY[k0])*u)+1.2*p); return Math.max(a,b,c); };
+  const stride=[]; for(let j=0;j<nl;j+=sc) stride.push(j); if(stride[stride.length-1]!==nl-1) stride.push(nl-1);
+  const keepC=new Set(stride), rowsAll=[]; for(let r=r0;r<=r1;r++) rowsAll.push(r);
+  for(let k=0;k<stride.length-1;k++){ const a=stride[k], b=stride[k+1]; if(b-a<2) continue;
+    const split=(a2,b2)=>{ if(b2-a2<2) return; let worst=0, wj=-1;
+      for(let j=a2+1;j<b2;j++){ const u=(j-a2)/(b2-a2); let d=0; for(const r of rowsAll){ const e=e2(at(r,2+a2),at(r,2+j),at(r,2+b2),u); if(e>d) d=e; } if(d>worst){ worst=d; wj=j; } }
+      if(worst>tol){ keepC.add(wj); split(a2,wj); split(wj,b2); } };
+    split(a,b); }
+  const cl=Array.from(keepC).sort((p,q)=>p-q), cols=cl.map(j=>2+j), out=[base[0]];
+  const splitR=(a,b)=>{ if(b-a<2) return; let worst=0, wi=-1;
+    for(let i=a+1;i<b;i++){ const u=(i-a)/(b-a); let d=0; for(let q=0;q<cols.length;q++){ const c=cols[q], e=e2(at(a,c),at(i,c),at(b,c),u); if(e>d) d=e; } if(d>worst){ worst=d; wi=i; } }
+    if(worst>tol){ splitR(a,wi); out.push(wi); splitR(wi,b); } };
+  for(let k=0;k<base.length-1;k++){ splitR(base[k],base[k+1]); out.push(base[k+1]); }
+  return gridMesh(G,out,sc,cx,cy,cz,true,mat,cols);
+}
 const RT=()=>+new Date();   /* the real clock: the capture harness virtualizes performance.now and Date.now */
 
 /* ---------------- CLODS resting on the dirt (milestone 2: the cover's chunky loose dirt, as real lit geometry near the lens) ----------------
@@ -453,7 +489,10 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
       const mid=Math.round((r0+r1)/2), k=Math.min(mid,R.ns-1)*G.nc+Math.floor(G.nc/2), cx=G.PX[k], cy=G.PY[k], cz=G.PZ[k];
       const lod=new THREE.LOD(); lod.position.set(cx,cy,cz);
       const seq=st=>{ const a=[]; for(let r=r0;r<=r1;r+=st) a.push(r); if(a[a.length-1]!==r1) a.push(r1); return a; };
-      const m0=gridMesh(G,seq(1),1,cx,cy,cz,true,mat), m1=gridMesh(G,seq(2),2,cx,cy,cz,true,mat), m2=gridMesh(G,seq(4),4,cx,cy,cz,true,mat);
+      /* fix11 (the CEO: "the riders are riding through the dirt, through the jumps"): the coarse levels were every 2nd / 4th row and column of the fine grid, up to 14 / 34 cm off the ground the wheels
+         follow at a jump's face, 12 / 19 cm in the whoops: a bike 40-100 m from the lens sank into them. Each level now keeps every row and column the dirt needs to stay within TOL of the fine
+         grid (2 cm at 36-100 m, 4 cm beyond; a flat lane keeps its 1 in 2 / 1 in 4, a jump face or a rut its full detail), so the far dirt is where the wheels are. */
+      const m0=gridMesh(G,seq(1),1,cx,cy,cz,true,mat), m1=lodMesh(G,r0,r1,seq(2),2,0.02,cx,cy,cz,mat), m2=lodMesh(G,r0,r1,seq(4),4,0.04,cx,cy,cz,mat);
       [m0,m1,m2].forEach(m=>{ m.position.set(0,0,0); });
       /* the clods only where they can be seen (a chunk within 24 m: the a6 captures paid up to 5 clod meshes, +83k triangles, at the whoops camera); 24-36 m the same fine mesh without them */
       let near=m0, m0b=null;
@@ -466,6 +505,7 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
     const rw=R.rows, shaped=i=>{ i=((i%R.ns)+R.ns)%R.ns; return rw.F[i]>0.004||rw.sand[i]>0.01||rw.whoop[i]>0; };
     const list=[0]; for(let i=1;i<R.ns;i++){ if(i%2===0||shaped(i)||shaped(i-1)||shaped(i+1)||shaped(i+2)) list.push(i); } list.push(R.ns);
     const m=gridMesh(G,list,1,0,0,0,false,mat); root.add(m); info.chunks=1; info.tris=m.geometry.index.count/3;
+    installMeshGround(R,G,list);   /* fix11: the riders' wheels follow this mesh's own triangles (see installMeshGround) */
   }
   root.traverse(o=>{ if(o.isMesh) o.geometry.addEventListener("dispose",()=>{ track.dispose(); if(wearT) wearT.dispose(); }); });
   info.meshMs=RT()-t2;
@@ -481,7 +521,7 @@ function startMesh(C,look,q,mat){
   let rows=0;
   const lst=Math.max(1,Math.round(1/C.ds)), onLoop=(x,z)=>{ for(let i=0;i<C.N;i+=lst){ const dx=C.x[i]-x, dz=C.z[i]-z, r=C.hw[i]+0.3; if(dx*dx+dz*dz<r*r) return true; } return false; };
   for(let i=0;i<S2.n;i+=st2){ rows++; const th=S2.th[i], nx=-Math.sin(th), nz=Math.cos(th), hw=S2.hw[i], y0=S2.y[i]||0;
-    for(let j=0;j<nl2;j++){ const u=fr2[j], a=Math.abs(u), lat=u*hw+(a>1?(a-1)*3*Math.sign(u):0); let y=a<=1?y0+0.02+(vnoise(i*0.4,lat)-0.5)*0.04:y0-0.06;
+    for(let j=0;j<nl2;j++){ const u=fr2[j], a=Math.abs(u), lat=u*hw+(a>1?(a-1)*3*Math.sign(u):0); let y=a<=1?y0+0.02+(vnoise(i*0.4,lat)-0.5)*0.012:y0-0.06;   /* (fix11: the bumps were +-2 cm; the riders' ground here is the flat y0 + 0.02, a tyre sank up to 4 cm: +-6 mm) */
       const px=S2.x[i]+nx*lat, pz=S2.z[i]+nz*lat; if(onLoop(px,pz)) y=Math.min(y,y0-0.14);
       P2.push(px,y,pz); const c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(base,dark,Math.exp(-u*u*3)*0.25+0.12); C2.push(c[0],c[1],c[2]); U2.push(i*S2.ds,lat); W2.push(a>1?0.25:0.38); } }
   for(let k=0;k<rows-1;k++) for(let j=0;j<nl2-1;j++){ const a=k*nl2+j, b=a+1, c2=a+nl2, d=c2+1; I2.push(a,b,c2,b,d,c2); }
