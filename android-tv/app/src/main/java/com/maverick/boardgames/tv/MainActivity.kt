@@ -54,22 +54,29 @@ class MainActivity : Activity() {
     private var startUrl = SITE + "?tv=1"
 
     // The announcers' voices (Motocross War; the page side is ui/voice.js): Android's own text to speech behind the bridge, because a
-    // WebView has no speechSynthesis. THE ANNOUNCERS ARE MEN (the CEO, 2026-10-18): only a voice known to be a man's is ever used (MenVoices.kt
-    // chooses), two different men when the device has them. Optional everywhere: no speech engine, no English voice, no man's voice or a
-    // failed start = ttsReady() stays false, ttsStatus() says why and the page shows captions only. The bridge methods run on the WebView's
-    // JavaBridge thread (TextToSpeech's speak / stop are safe from any thread); the start and the end callbacks come back on the UI thread.
+    // WebView has no speechSynthesis. THE BEST HUMAN-SOUNDING ENGLISH VOICE speaks (the CEO, 2026-12-20: "I want a human voice"; before that,
+    // 2026-10-18, only a man's voice was used and a device with none stayed silent): MenVoices.pickBest ranks every English voice the engine
+    // has by quality (a man's voice is only a tie-break), two different people when the device has them, and when the engine lists no voice
+    // at all but speaks English its own default English voice speaks (silence is never better). Optional everywhere: no speech engine or no
+    // English at all or a failed start = ttsReady() stays false, ttsStatus() says why and the page shows captions only. The bridge methods run
+    // on the WebView's JavaBridge thread (TextToSpeech's speak / stop are safe from any thread); the start and the end callbacks come back on the UI thread.
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var ttsOk = false
     @Volatile private var destroyed = false
     @Volatile private var voiceA: Voice? = null
     @Volatile private var voiceB: Voice? = null
+    @Volatile private var autoA: Voice? = null           // the voices MenVoices.pickBest chose (the picker's "Auto")
+    @Volatile private var autoB: Voice? = null
+    @Volatile private var userA: Voice? = null           // the voices the person picked in the Menu / lobby (Bridge.setVoice); null = Auto
+    @Volatile private var userB: Voice? = null
+    @Volatile private var blind = false                  // the engine speaks English but lists no voice: its own default English voice speaks
     private var voiceNow: String? = null
     private var ttsVol = 1f
     private var utterSeq = 0
     @Volatile private var ttsState = "starting"          // starting | ready | no-male-voice | no-english | failed (ttsStatus() tells the page)
-    @Volatile private var menList: List<Voice> = emptyList()   // every installed man's voice, best first (voices() tells the page)
-    private var engineTried = false                      // Google's own engine is tried once when the default engine has no man's voice
-    private var noMenState = ""                          // why the first engine had no man ("no-male-voice" or "no-english")
+    @Volatile private var menList: List<Voice> = emptyList()   // every installed English voice, best first (voices() tells the page; the name is from the men-only days)
+    private var engineTried = false                      // Google's own engine is tried once when the default engine has no English voice at all
+    private var noMenState = ""                          // why the first engine had no voice ("no-english"; "no-male-voice" is never set now but the page still understands it)
     private var engineName = ""                          // the speech engine in use ("" = not known yet)
     @Volatile private var ttsNote = ""                   // the engine and the English voices it listed (ttsInfo() tells the Menu what is on this device)
 
@@ -93,11 +100,11 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun stop() { stopSpeech() }
 
-        /** the device's installed offline English MEN's voices as JSON, best first: [{"name","lang","quality","male":true}] */
+        /** the device's installed English voices as JSON, best first: [{"name","lang","quality","male":true|false}] (offline ones; online ones only when there is no other) */
         @JavascriptInterface
         fun voices(): String = voiceList()
 
-        /** true once the speech engine has started with a man's voice */
+        /** true once the speech engine has started with an English voice */
         @JavascriptInterface
         fun ttsReady(): Boolean = ttsOk && tts != null
 
@@ -106,19 +113,24 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun ttsStatus(): String = ttsState
 
-        /** the two men in use as JSON: {"a":{"name","lang","quality"},"b":{...},"same":bool,"male":true} ("b" missing and "same" true when the
-         *  device has only one man), or "" when there is none. An app WITHOUT this method is from before the men's-voices rule and picks its
-         *  own voice, which may be a woman's: ui/voice.js does not use its speech. */
+        /** the two voices in use as JSON: {"a":{"name","lang","quality"},"b":{...},"same":bool,"male":bool} ("b" missing and "same" true when the
+         *  device has only one voice; "male" = the caller's voice is a man's), or "" when there is none. An app WITHOUT this method is from before the
+         *  men's-voices rule and picks its own voice: ui/voice.js treats it as an old app. */
         @JavascriptInterface
         fun ttsChosen(): String = chosenJson()
 
-        /** a short line for the Menu when there is no man's voice: the speech engine and the English voices it listed ("" until it started) */
+        /** a short line for the Menu: the speech engine and the English voices it listed ("" until it started) */
         @JavascriptInterface
         fun ttsInfo(): String = ttsNote
 
         /** the announcers' volume, 0..1 */
         @JavascriptInterface
         fun ttsVolume(v: Float) { ttsVol = v.coerceIn(0f, 1f) }
+
+        /** the Menu's / lobby's "Announcer voice": [who] "a" (the lead caller) or "b" (the analyst), [name] one of voices() ("" or an unknown name =
+         *  Auto, the best again). Returns what ttsChosen() now says ("" when the app is not speaking). */
+        @JavascriptInterface
+        fun setVoice(who: String?, name: String?): String = pickByName(who, name)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -191,15 +203,21 @@ class MainActivity : Activity() {
             // The announcers speak English: US English first, then any English (an engine left on German would read English text in a German voice).
             val englishOk = t.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE || t.setLanguage(Locale.ENGLISH) >= TextToSpeech.LANG_AVAILABLE
             if (engineName.isEmpty()) engineName = try { t.defaultEngine ?: "" } catch (e: Exception) { "" }
-            val english = pickVoices(t)
+            pickVoices(t)
+            blind = false
             if (voiceA == null) {
-                // No man's voice in this engine: no speech, the page shows captions and says why. A phone whose default engine is Samsung's
-                // (or another) may still have Google's engine with men's voices: that is tried once. A woman's voice is never the fallback.
-                noMenState = if (english > 0 || englishOk) "no-male-voice" else "no-english"
-                if (!engineTried && tryGoogleEngine(t)) return
-                ttsOk = false
-                ttsState = noMenState
-                return
+                if (englishOk) {
+                    // The engine speaks English but lists no voice to name: its own default English voice speaks (better than captions only).
+                    blind = true
+                } else {
+                    // No English at all in this engine: no speech, the page shows captions and says why. A phone whose default engine is Samsung's
+                    // (or another) may still have Google's engine with English voices: that is tried once.
+                    noMenState = "no-english"
+                    if (!engineTried && tryGoogleEngine(t)) return
+                    ttsOk = false
+                    ttsState = noMenState
+                    return
+                }
             }
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
@@ -219,12 +237,12 @@ class MainActivity : Activity() {
         }
     }
 
-    /** an English voice that is on the device and works offline (never a network voice, never one whose data is not installed) */
+    /** an English voice whose data is on the device (a voice that still has to be downloaded is never used); it may need the internet (see pickVoices) */
     private fun usable(v: Voice): Boolean =
-        v.locale?.language == "en" && !v.isNetworkConnectionRequired &&
+        v.locale?.language == "en" &&
             v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
 
-    /** A second chance for a phone whose default speech engine has no man's voice: Google's own engine, when it is installed and is not the
+    /** A second chance for a phone whose default speech engine has no English at all: Google's own engine, when it is installed and is not the
      *  engine that was just tried. The new engine ends in onTtsInit again (engineTried stops a loop). Returns true when it was started. */
     private fun tryGoogleEngine(t: TextToSpeech): Boolean {
         engineTried = true
@@ -240,15 +258,22 @@ class MainActivity : Activity() {
         }
     }
 
-    /** the two men (MenVoices.kt): the lead caller "a" and the analyst "b" (another man; none when the device has only one, both then use
-     *  him and the page sets them apart by pitch). Returns how many offline English voices the engine has, men or not. */
+    /** the two best voices (MenVoices.pickBest): the lead caller "a" and the analyst "b" (another person; none when the device has only one,
+     *  both then use it and the page sets them apart by pitch). The voices that work offline are used; the ones that need the internet only
+     *  when the engine has no other English voice. Returns how many English voices the engine listed. */
     private fun pickVoices(t: TextToSpeech): Int {
         val all: Set<Voice> = try { t.voices ?: emptySet() } catch (e: Exception) { emptySet() }
-        val english = all.filter { usable(it) }
-        val pick = MenVoices.pick(english.map { MenVoices.Cand(it, it.name, it.locale?.toLanguageTag() ?: "", it.quality) })
+        val installed = all.filter { usable(it) }
+        val offline = installed.filter { !it.isNetworkConnectionRequired }
+        val english = if (offline.isNotEmpty()) offline else installed
+        val pick = MenVoices.pickBest(english.map { MenVoices.Cand(it, it.name, it.locale?.toLanguageTag() ?: "", it.quality, it.isNetworkConnectionRequired) })
         menList = pick.men.map { it.ref }
-        voiceA = pick.a?.ref
-        voiceB = pick.b?.ref
+        autoA = pick.a?.ref
+        autoB = pick.b?.ref
+        userA = null
+        userB = null
+        voiceA = autoA
+        voiceB = autoB
         voiceNow = null
         val names = english.map { it.name }.distinct().take(8).joinToString(", ")
         val part = (if (engineName.isEmpty()) "speech engine" else engineName) + ": " + (if (names.isEmpty()) "no English voice listed" else names)
@@ -263,9 +288,10 @@ class MainActivity : Activity() {
         if (!ttsOk || destroyed || tx.isEmpty()) return ""
         return try {
             val v = if (who == "b") (voiceB ?: voiceA) else voiceA
-            if (v == null) return ""   // never the engine's own default voice: it may be a woman's
-            if (v.name != voiceNow) {
-                if (t.setVoice(v) == TextToSpeech.SUCCESS) voiceNow = v.name else return ""   // not the man's voice = no line (never another voice)
+            if (v == null) {
+                if (!blind) return ""   // no voice chosen and the engine did not say it speaks English: nothing is said
+            } else if (v.name != voiceNow) {
+                if (t.setVoice(v) == TextToSpeech.SUCCESS) voiceNow = v.name else return ""   // the chosen voice could not be set = no line (never another voice)
             }
             t.setSpeechRate(if (rate > 0f) rate.coerceIn(0.5f, 2f) else 1f)
             t.setPitch(if (pitch > 0f) pitch.coerceIn(0.5f, 2f) else 1f)
@@ -288,7 +314,7 @@ class MainActivity : Activity() {
         if (!ttsOk) return "[]"
         return try {
             val list = JSONArray()
-            menList.forEach { v -> list.put(voiceJson(v).put("male", true)) }
+            menList.forEach { v -> list.put(voiceJson(v).put("male", MenVoices.who(v.name).gender == MenVoices.MAN)) }
             list.toString()
         } catch (e: Exception) {
             "[]"
@@ -298,18 +324,42 @@ class MainActivity : Activity() {
     private fun voiceJson(v: Voice): JSONObject =
         JSONObject().put("name", v.name).put("lang", v.locale.toLanguageTag()).put("quality", v.quality)
 
-    /** the two men in use (see Bridge.ttsChosen) */
+    /** the two voices in use (see Bridge.ttsChosen) */
     private fun chosenJson(): String {
-        val a = voiceA ?: return ""
+        val a = voiceA
+        if (a == null) {
+            if (!blind || !ttsOk) return ""
+            return try {
+                val own = JSONObject().put("name", "default English voice").put("lang", "en-US").put("quality", 300)
+                JSONObject().put("a", own).put("same", true).put("male", false).toString()
+            } catch (e: Exception) {
+                ""
+            }
+        }
         return try {
             val o = JSONObject().put("a", voiceJson(a))
             val b = voiceB
             if (b != null) o.put("b", voiceJson(b))
-            o.put("same", b == null).put("male", true)
+            o.put("same", b == null).put("male", MenVoices.who(a.name).gender == MenVoices.MAN)
             o.toString()
         } catch (e: Exception) {
             ""
         }
+    }
+
+    /** the voice picker (Bridge.setVoice): the person's choice for "a" or "b", or Auto (null) again; the line in use at that moment is not cut */
+    private fun pickByName(who: String?, name: String?): String {
+        if (!ttsOk || destroyed) return ""
+        val n = (name ?: "").trim()
+        val found: Voice? = if (n.isEmpty()) null else menList.firstOrNull { it.name == n }
+        if (who == "b") {
+            userB = found
+            voiceB = found ?: autoB
+        } else {
+            userA = found
+            voiceA = found ?: autoA
+        }
+        return chosenJson()
     }
 
     /** a line ended: tell the page (window.__bgTts in ui/voice.js) on the UI thread (the listener runs on a binder thread) */
