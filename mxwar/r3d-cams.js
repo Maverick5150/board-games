@@ -246,12 +246,13 @@ export function createCams(VIEW){
   }
   /* the crash camera: close (about 9.5 m from where the rider lands), low, looking over the riders passing the crash, beside or a little ahead of
      the crash so the rider tumbles toward the lens */
-  function crashCam(s,ex,sg){   /* (ex: where the fallen rider is now: a walker off the track's edge, the lens takes him in with the rest) */
+  function crashCam(s,ex0,sg){   /* (ex: where the fallen rider is now: a walker off the track's edge, the lens takes him in with the rest; fix12: a point or a list of points: the others down in the same pile-up) */
+    const exA=ex0?(Array.isArray(ex0)?ex0:[ex0]):null, ex=exA&&exA.length?exA[0]:null;
     /* (the crash shot holds for the whole sequence: the rider lands up to 6 m past the plan's spot, the bike slides on, he walks back to it: the spot looks at the middle of that, 4.5 m on, and sees the bike's end of it too) */
     const f=MX.Course.frame(VIEW.C,s+4.5,tmpO), tgt=new THREE.Vector3(f.x,MX.Course.ground(VIEW.C,s+4.5,0)+0.7,f.z), fe=MX.Course.frame(VIEW.C,s+8,{}), t2=new THREE.Vector3(fe.x,MX.Course.ground(VIEW.C,s+8,0)+0.5,fe.z);
     /* a rider who walks off the track (out) walks to the side away from the bike: the lens stands on the bike's side, so he walks away from it across the frame and never past it */
     const sd=sg?{lx:-Math.sin(f.th),lz:Math.cos(f.th),sg:sg,w:1.8}:null;
-    return spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},ex?[tgt,t2,ex]:[tgt,t2],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd)||spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},ex?[tgt,ex]:[tgt],[8,9.5,11.5,14],[2.4,3.6,5.5,8],9.5,null,sd)||trackCam(s+5,2.4,[6,8.5,11,14,18],3.2,5);
+    return spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},exA?[tgt,t2].concat(exA):[tgt,t2],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd)||(exA&&exA.length>1?spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},[tgt,t2,ex],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd):null)||spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},ex?[tgt,ex]:[tgt],[8,9.5,11.5,14],[2.4,3.6,5.5,8],9.5,null,sd)||trackCam(s+5,2.4,[6,8.5,11,14,18],3.2,5);
   }
   /* the yellow lap: the marshal waving the flag and the riders coming into the section, both in sight */
   function yellowCam(ys){
@@ -323,9 +324,13 @@ export function createCams(VIEW){
   const ckey=c=>c.lap+":"+c.kind;
   /* the shot of one rider's crash: cut to him before he goes down (the plan, a slide's length before the model's crash point), HELD while he falls, lies, gets up, walks to the bike and rides on
      (a remount) or walks off the track (out): the director keeps it until the sequence is over (director() below), whatever its timers say */
+  /* fix12: the others down in the same pile-up (within 20 m along the track): the crash shot takes them in with the first (a gate pile-up of five is one picture, not one rider and four off-screen) */
+  function CR_slide(c){ const v=Math.min(18,Math.max(3,c.v0||6)), a=Math.min(9.5,Math.max(2.6,c.a||7.5)); return v*v/(2*a); }
+  function grpPts(i){ const k=VIEW.rs[i], out=[]; if(!k) return null; VIEW.rs.forEach((o,q)=>{ if(q===i||!o.pos||!(o.crash||o.crashPlan)||(o.gone&&!o.crash)) return; if(Math.abs((o.D||0)-(k.D||0))>20) return; out.push(o.pos.clone().add(v3.set(0,0.3,0))); }); return out.length?out.slice(0,3):null; }
   function crashCand(i,order){
     const k=VIEW.rs[i], c=k.crash, pl=k.crashPlan, cs=c?(c.s!=null?c.s:(k.s||0)):pl.s, kind=c?c.kind:pl.kind, sdr=(c?c.side:pl.side)||0;
-    return {type:"crash",subj:i,pri:9.5-(order||0)*0.01,min:1.5,max:1e9,cam:()=>crashCam(cs,null,kind==="out"?sdr:0),seq:{cs:cs,kind:kind,sg:kind==="out"?sdr:0,active:!!c,endT:null,spotT:-1e9,key:c?ckey(c):null,n:0},why:"crash",reason:c?"fall":"look-ahead"};
+    const SL=c&&c.v0?CR_slide(c):(pl&&pl.Dc!=null&&pl.D!=null?pl.Dc-pl.D:0), sh=Math.min(5,Math.max(0,0.18*SL-1));   /* (fix12: a long slide: the lens looks a little way down it (a few metres: the respot follows the rest)) */
+    return {type:"crash",subj:i,pri:9.5-(order||0)*0.01,min:1.5,max:1e9,cam:()=>crashCam(cs+sh,grpPts(i),kind==="out"?sdr:0),seq:{cs:cs,kind:kind,sg:kind==="out"?sdr:0,active:!!c,endT:null,spotT:-1e9,key:c?ckey(c):null,n:0},why:"crash",reason:c?"fall":"look-ahead"};
   }
   /* the crashes the picture should show, first-down first; the last 20 s of the last lap belong to the leader and the podium */
   function crashCands(){

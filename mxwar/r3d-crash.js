@@ -78,6 +78,10 @@ const BPTS=(function(){ const a=[]; for(const hx of [0.74,-0.74]) for(let q=0;q<
   a.push([0.55,1.02,0.45],[0.55,1.02,-0.45],[-0.2,0.88,0],[0.62,0.9,0],[-0.85,0.72,0],[0,0.28,0]); return a; })();
 export function bikeYmin(roll,pitch){ const cp=Math.cos(pitch), sp=Math.sin(pitch), cr=Math.cos(roll), sr=Math.sin(roll); let m=1e9; for(let i=0;i<BPTS.length;i++){ const p=BPTS[i], y=sp*p[0]+cp*(cr*p[1]-sr*p[2]); if(y<m) m=y; } return m; }
 
+/* fix12 (brief 54, crashes that look real): the bike's slide is a braking run from the rider's real speed v0 (m/s, up to 18) at a deceleration a (m/s^2, 2.6..9.5; 7.5 = the old script):
+   it lasts ts = v0 / a and covers v0^2 / (2 a), and drifts sideways at 0.9 m/s up to lm (1.6 m, up to 2.4 m for a long slide: a fallen pair never blocks the whole width). The view picks a so the bike stops ON the model's crash point. */
+export const A_DEF=7.5, V_MAX=18;
+export function slideInfo(v0,a){ const v=clamp(v0||6,3,V_MAX), aa=clamp(a||A_DEF,2.6,9.5), ts=v/aa, end=v*v/(2*aa); return {v0:v,a:aa,ts:ts,end:end,lm:clamp(1.6+0.025*Math.max(0,end-7),1.6,2.4)}; }
 const DT=1/60, TMAX=5.2;
 const wrapTo=(a,t)=>t+TAU*Math.round((a-t)/TAU);
 /* the lies he can end in: [pitch, roll] */
@@ -137,7 +141,7 @@ function bikeFall(ck,t,ts,side,rd,v0,bk){
 /* build the crash: c = the crash record (c.ck, c.v0, c.side, c.kind "remount"|"out", c.sev, c.kc the corner's curvature (signed), c.nb the neighbour's side, c.hw the track's half width);
    returns the plan: the rider's table, the bike's end, where he stands by the bike and where he goes when out */
 export function build(c){
-  const ck=SPEC[c.ck]?c.ck:"bars", S=SPEC[ck], v0=clamp(c.v0||6,3,10), side=c.side||1, kc=c.kc||0, sev=clamp(c.sev==null?0.4:c.sev,0,1);
+  const ck=SPEC[c.ck]?c.ck:"bars", S=SPEC[ck], SI=slideInfo(c.v0,c.a), v0=SI.v0, side=c.side||1, kc=c.kc||0, sev=clamp(c.sev==null?0.4:c.sev,0,1);
   const rdir=-side;                          /* the way the rider goes sideways: away from the bike's side (the old script's; the camera and the marshal count on it) */
   const rd=ck==="lowside"?-side:side;      /* the way the bike lies: a lowside bike drops on its inside, the rest on the side they slide to */
   const sc=0.85+0.3*sev;                    /* a worse card falls harder: further and faster */
@@ -145,15 +149,22 @@ export function build(c){
     lies:S.lies.map(k=>{ const l=LIE[k]; return k==="sideL"?[l[0],l[1]*(rdir>0?1:-1)]:l; })};
   if(ck==="tangle"&&c.nb){ q.vz=-c.nb*(2.4+1.0*sev); q.wr=c.nb*2.6; }
   if(ck==="highside"){ q.wr=S.wr*(0.9+0.3*sev)*rdir; }   /* over the high side: flung over the top, the bike the other way */
-  const R=simRider(q), ts=v0/7.5, slideEnd=v0*ts-3.75*ts*ts, lat0=c.lat0||0, hw=c.hw||4, bl=c.kind==="out"?hw+1.5:hw-0.6;
-  const latEnd=clamp(lat0+side*Math.min(2.2,0.9*ts),-bl,bl)-lat0;       /* the bike's lateral rest (the view clamps it to the dirt: a bike that will be ridden on stays on the track) */
+  const ts=SI.ts, slideEnd=SI.end, lat0=c.lat0||0, hw=c.hw||4, bl=c.kind==="out"?hw+1.5:hw-0.6;
+  let R=simRider(q);
+  /* a long slide (fix12): at 14-17 m/s the table's own friction and first-landing loss stop him in 10-14 m, and stretching that by 2x would launch him faster than the bike. Instead
+     the dirt is made to carry him as far as the bike goes: friction down and the speed kept at the first landing, found by bisection on one number p (a few table runs, once per fall) */
+  { const wS0=0.8+0.4*sev, ddT0=slideEnd+S.d[0]*wS0, r00=atT(R.T,R.n,R.rest,0);
+    if(ck!=="tip"&&ddT0>1.3*r00){ let lo=0, hi=1, bR=null, bE=1e9;
+      for(let it=0;it<6;it++){ const p=(lo+hi)/2; q.il=S.il+(0.97-S.il)*p; q.mu=S.mu*(1-0.75*p); const Rt=simRider(q), rr=atT(Rt.T,Rt.n,Rt.rest,0), e=Math.abs(rr-ddT0*0.97); if(e<bE){ bE=e; bR=Rt; } if(rr<ddT0*0.97) lo=p; else hi=p; }
+      if(bR) R=bR; } }
+  const latEnd=clamp(lat0+side*Math.min(SI.lm,0.9*ts),-bl,bl)-lat0;       /* the bike's lateral rest (the view clamps it to the dirt: a bike that will be ridden on stays on the track) */
   const tr=R.rest;
   /* where he comes to rest: past the bike's end by the kind's own distance (a worse card falls further): the table is stretched to land there, so no kind throws him out of the shot */
   { const w=0.8+0.4*sev, ddT=slideEnd+S.d[0]*w, rdd0=atT(R.T,R.n,tr,0), rll0=atT(R.T,R.n,tr,1), llT=rdir*S.d[1]*w;
     const kx=rdd0>0.3?clamp(ddT/rdd0,0.3,2.4):1, kz=Math.abs(rll0)>0.2?clamp(llT/rll0,0,1.5):1;
     for(let i=0;i<R.n;i++){ R.T[i*8]*=kx; if(Math.abs(rll0)>0.2&&llT*rll0>0) R.T[i*8+1]*=kz; } }
   let tg=0.07; for(let i=4;i<R.n;i++) if(R.T[i*8+6]<0.5){ tg=i*DT; break; }
-  const P={ck:ck,v0:v0,side:side,rd:rd,rdir:rdir,ts:ts,slideEnd:slideEnd,latEnd:latEnd,lat0:lat0,bl:bl,sev:sev,kc:kc,X:R,out:c.kind==="out",bk:c.bk||1,fxT:[tg,tg+0.4,tg+0.85],
+  const P={ck:ck,v0:v0,a:SI.a,lm:SI.lm,side:side,rd:rd,rdir:rdir,ts:ts,slideEnd:slideEnd,latEnd:latEnd,lat0:lat0,bl:bl,sev:sev,kc:kc,X:R,out:c.kind==="out",bk:c.bk||1,fxT:[tg,tg+0.4,tg+0.85],
     rdd:atT(R.T,R.n,tr,0), rll:atT(R.T,R.n,tr,1), rhy:atT(R.T,R.n,tr,2), rpi:atT(R.T,R.n,tr,4), rro:atT(R.T,R.n,tr,3), ryw:atT(R.T,R.n,tr,5),
     rx0:slideEnd-0.1, rz0:latEnd-side*0.7, rx1:slideEnd, rz1:latEnd, ex:0, ez:0};
   P.ex=P.rdd+1.2; P.rpi=P.rpi-TAU*Math.round(P.rpi/TAU); P.rro=P.rro-TAU*Math.round(P.rro/TAU); P.ryw=P.ryw-TAU*Math.round(P.ryw/TAU);
@@ -188,7 +199,7 @@ const angD=(a,b)=>{ let d=b-a; while(d>PI) d-=TAU; while(d<-PI) d+=TAU; return d
 export function sample(P,L,t){
   const X=P.X, rest=L.rest, ts=P.ts, tt=Math.min(t,ts), b=_s.b, r=_s.r, out=L.end>=1e8;
   const bf=bikeFall(P.ck,t,ts,P.side,P.rd,P.v0,P.bk);
-  b.dd=P.v0*tt-3.75*tt*tt; b.lat=clamp(P.lat0+P.side*Math.min(2.2,0.9*tt),-P.bl,P.bl)-P.lat0;
+  b.dd=P.v0*tt-0.5*P.a*tt*tt; b.lat=clamp(P.lat0+P.side*Math.min(P.lm,0.9*tt),-P.bl,P.bl)-P.lat0;
   const lift=out?0:sst(L.t3,L.t4,t); b.lift=lift;
   b.roll=bf.roll*(1-lift); b.yaw=bf.yaw*(1-lift*0.8); b.pitch=bf.pitch*(1-lift); b.hop=bf.hop*(1-lift); b.pitchFall=bf.pitch;
   r.air=0; r.spread=0; r.walk=0; r.phase=0; r.stand=0; r.reach=0; r.hold=0; r.prop=0; r.kick=0; r.mode="body"; r.face=0; r.roll=0; r.pitch=0; r.rise=0;
