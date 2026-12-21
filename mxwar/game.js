@@ -567,7 +567,7 @@ function syncRules(){
   $("rulesToggle").setAttribute("aria-expanded",String(open)); $("houseRules").hidden=!open; $("rulesLegend").hidden=!open;
 }
 $("rulesToggle").addEventListener("click",function(){ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
-function drawSetup(){ fixSeason(); drawSeries(); drawSeasonCard(); drawRiders(); drawLength(); drawRules(); drawAnn(); drawGfx(); $("skillNote").textContent=BR.skillNote; syncStart(); }
+function drawSetup(){ fixSeason(); drawSeries(); drawSeasonCard(); drawRiders(); drawLength(); drawRules(); drawAnn(); drawBike(); drawGfx(); $("skillNote").textContent=BR.skillNote; syncStart(); }
 function setSpeedSeg(){ cfg.speed=normSpeed(cfg.speed); window.bgGameSpeed=cfg.speed; if(BOOTH) BOOTH.setSpeed(cfg.speed); $("speedSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.s===cfg.speed; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 $("speedSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.speed=b.dataset.s; setSpeedSeg(); save(); drawLength(); }); });
 function setSkillSeg(){ cfg.skill=normSkill(cfg.skill); if(G&&G.o) G.o.skill=cfg.skill; $("skillSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
@@ -586,6 +586,15 @@ function annSeg(boxId,attr,items,cur,onPick){
     box.innerHTML=segHTML(items,cur,attr);
     box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ onPick(b.getAttribute(attr)); }); });
   });
+}
+/* the bikes' engines (mxsound.js MXWar.Engine, brief 59): the Menu's "Bike sounds" On / Off, kept on this device like the other options (default On). The Party TV's lobby has the same row. */
+function drawBike(){
+  var sec=$("bikeSec"), EN=window.MXWar&&MXWar.Engine; if(!sec) return;
+  if(!EN||!EN.set){ sec.hidden=true; return; }
+  sec.hidden=false;
+  var on=EN.enabled();
+  annSeg("bikeSeg","data-bk",[["on","On"],["off","Off"]],on?"on":"off",function(x){ EN.set(x==="on"); drawBike(); });
+  $("bikeNote").textContent=on?"The bikes' engines, in the 3D race: your rider's and the nearest few, the pack's roar, the gate drop and the jumps. Effects volume sets the level.":"No engine sounds. The cannon, the flags and the crash sounds stay.";
 }
 function annVoiceSelect(id,list,cur,def){
   var el=$(id); if(!el) return;
@@ -1124,7 +1133,7 @@ function syncRest(){
   if(on!==was){ morphTable(function(){ tb.classList.toggle("is-rest",on); if(on) drawChip(); }); pipAvoid(); }
   $("arena").style.setProperty("--tbl-w",restable()&&!on&&!pipBig()&&!tb.classList.contains("is-left")?(tb.offsetWidth+Math.round(remPx()*1.25))+"px":"0px");
 }
-function pipReset(){ clearTimeout(pipT); pipT=0; ui.pipUp=false; var tb=$("table"); tb.classList.remove("is-one","is-left","is-war","is-shy"); $("topSlot").hidden=false; }   /* a new race: the window rests on the right */
+function pipReset(){ handResReset(); clearTimeout(pipT); pipT=0; ui.pipUp=false; var tb=$("table"); tb.classList.remove("is-one","is-left","is-war","is-shy"); $("topSlot").hidden=false; }   /* a new race: the window rests on the right */
 function pipOpen(){ clearTimeout(pipT); pipT=0; if(ui.pipUp) return; ui.pipUp=true; syncRest(); }
 function pipRestSoon(ms){ clearTimeout(pipT); var my=gen; pipT=setTimeout(function(){ pipT=0; if(my!==gen) return; ui.pipUp=false; syncRest(); },Math.max(0,ms)); }
 /* a one-shot grow / shrink from the window's corner (transform only) around a change of its size */
@@ -1553,7 +1562,7 @@ function youLap(s,k){
   ui.you[s]=y; ui.youAt=Date.now();
   logLine(y.line);
   if(!reduced()){ var yb=$("youBox"); if(yb&&yb.animate&&!yb.hidden) try{ yb.animate([{boxShadow:"0 0 0 0 rgba(240,212,138,.9)"},{boxShadow:"0 0 0 .5rem rgba(240,212,138,0)"}],{duration:sp(700),easing:"ease-out"}); }catch(e){} }
-  Sound.sfx(y.moved>0?"tick":y.moved<0?"click":"tick");
+  /* (brief 59, the CEO 2026-12-21: the cards go quiet; the lap tick is gone) */
   drawTower();
 }
 /* the YOU card: the person's place and gap NOW, the last and best lap, and what the lap just ridden was worth */
@@ -1835,7 +1844,7 @@ function bRingDraw(off){
   var shown=false;
   els.forEach(function(x){ var b=x[0], s=x[1], on=!off&&!!rc&&!rc.over&&rc.phase!=="gate"&&RC.need(rc).indexOf(s)>=0&&!rc.pick[s]&&!autoOf(s)&&!bDown(s,ct);
     b.classList.toggle("mx-ring",on); if(on){ shown=true; b.style.setProperty("--ring",frac.toFixed(3)); b.classList.toggle("is-low",sec<=3); var nb=b.querySelector(".mx-shot b"), tx=String(Math.max(0,sec)); if(nb&&nb.textContent!==tx) nb.textContent=tx; } else { b.classList.remove("is-low"); } });
-  if(shown&&sec>0&&sec<=3&&!setupShown()){ var key=rc.battle+"|"+sec; if(ui.bTick!==key){ ui.bTick=key; Sound.sfx("tick"); els.forEach(function(x){ var b=x[0]; if(!b.classList.contains("mx-ring")||reduced()||!b.animate) return; try{ b.animate([{transform:"scale(1.05)"},{transform:"scale(1)"}],{duration:420,easing:"ease-out"}); }catch(e){} }); } }
+  if(shown&&sec>0&&sec<=3&&!setupShown()){ var key=rc.battle+"|"+sec; if(ui.bTick!==key){ ui.bTick=key; els.forEach(function(x){ var b=x[0]; if(!b.classList.contains("mx-ring")||reduced()||!b.animate) return; try{ b.animate([{transform:"scale(1.05)"},{transform:"scale(1)"}],{duration:420,easing:"ease-out"}); }catch(e){} }); } }
   if(rc&&!off){ var dk=sec+"|"+rc.battle+"|"+hs.map(function(s){ return bDownLeft(s,ct); }).join(","); if(ui.bSec!==dk){ ui.bSec=dk; syncControls(); } }
 }
 /* the card window and the tower for one beat (not awaited by the scheduler; the next beat cuts it): the person's battle (his table's cards or his
@@ -1904,7 +1913,48 @@ function bHandWords(hv){
   if(hv.res==="tie") return {big:"DEAD HEAT",small:"nobody takes the pot \u00B7 "+st};
   return {big:"ALONE",small:"your card goes back \u00B7 "+st};
 }
+/* [handres] THE HAND-RESULT CARD (the CEO, 2026-12-21: "Also show my card vs the top card every time and say win or loss or if I'm part of a war."): a compact
+   card at a fixed place over the race (bottom-left: the hero chase keeps the rider in the right third, the camera button is top-left and the cards window
+   top-right or, on the TV, bottom-left beside it) with the PERSON'S card, the TOP card, ONE big word (WIN green, LOSE red, WAR amber; DEAD HEAT / ALONE / NO CARD
+   as before) and his stack before -> after. Drawn for EVERY hand from race.js handView (the same words and numbers as the Party phone and TV); it stays until
+   the next hand, a slow hand hides it while the cards turn (never last hand's cards beside this hand's result), a war says WAR while it is fought and who won it
+   after, a war between others is one line, and it makes no sound. It is about the person (the rider of this device), the race leader only where nobody rides. */
+function handResSeat(x){ var h=focusHuman(); return h>=0?h:(x&&x.me!=null&&x.me>=0?x.me:-1); }
+function handResHide(){ var el=$("handRes"); if(!el) return; el.hidden=true; ui.hres=null; }
+function handResReset(){ var el=$("handRes"); if(!el) return; el.hidden=true; el.innerHTML=""; el.className="mx-hres"; el.removeAttribute("data-b"); ui.hres=null; }
+function handResCardName(id){ if(id==null) return ""; var c=A.info(id); return c.r===15?"a Joker":A.rankLabel(c.r).replace("A","Ace").replace("K","King").replace("Q","Queen").replace(/^J$/,"Jack")+" of "+({S:"spades",H:"hearts",D:"diamonds",C:"clubs"}[c.s]||""); }
+function handResWarName(n){ return n>1?(n===2?"Double war":n===3?"Triple war":"War x"+n):"War"; }
+function handResShow(x,live){
+  var el=$("handRes"), rc=(x&&x.rc)||ui.rc; if(!el||!rc||!G||!RC.handView||rc.phase==="gate") return;
+  var s=handResSeat(x); if(s==null||s<0){ handResHide(); return; }
+  var hv=null; try{ hv=RC.handView(rc,s); }catch(e){ hv=null; } if(!hv){ handResHide(); return; }
+  var w=bHandWords(hv); if(!w){ handResHide(); return; }
+  function mini(id,cls,lab){ return id!=null?'<span class="mx-tw__c mx-hres__c '+(A.chipRed(id)?"is-red ":"")+cls+'" aria-label="'+esc(lab)+'">'+A.chip(id)+"</span>":'<span class="mx-tw__c mx-hres__c is-none '+cls+'" aria-hidden="true"></span>'; }
+  var multi=G.humans.length>1, you=multi?(shortOf(s)||"Card"):"You";
+  var kind=hv.none?"none":hv.war>0?"war":hv.res==="win"?"win":hv.res==="lose"?"lose":hv.res==="tie"?"tie":"alone";
+  var d=hv.after-hv.before, stack=hv.before+" \u2192 "+hv.after+(d?" ("+(d>0?"+":"")+d+")":""), big=w.big, n1="", e1="", top="Top";
+  if(kind==="none") n1=w.small;
+  else if(kind==="war"){ big="WAR"; n1=live?handResWarName(hv.war)+": tied for the top card":(hv.res==="win"?"You won the war":"You lost the war")+" \u00B7 "+stack; if(multi) n1=n1.replace(/^You (won|lost)/,function(m,v){ return you+" "+v; }); }
+  else if(kind==="win") n1="You beat the top card \u00B7 "+stack;
+  else if(kind==="lose") n1="The top card takes it \u00B7 "+stack;
+  else if(kind==="tie") n1="Nobody takes the pot \u00B7 "+stack;
+  else n1="On your own: your card goes back \u00B7 "+stack;
+  if(multi&&(kind==="win"||kind==="lose")) n1=n1.replace(/^You beat/,you+" beat");
+  if(hv.topS!=null&&hv.topS>=0&&hv.top!=null&&kind!=="alone") top="Top \u00B7 "+(shortOf(hv.topS)||"");
+  if(hv.elsewhere&&!(hv.war>0)) e1="War at the front: "+hv.elsewhere.seats.map(nm).join(" vs ");
+  if(multi){ var o=[]; raceHumans().forEach(function(q){ if(q===s) return; var hq=null; try{ hq=RC.handView(rc,q); }catch(e){} var wq=hq?bHandWords(hq):null; if(wq) o.push((shortOf(q)||"Card")+" "+wq.big); }); if(o.length) e1=(e1?e1+" \u00B7 ":"")+o.join(" \u00B7 "); }
+  var html='<span class="mx-hres__l mx-hres__l--y">'+esc(you)+'</span><span class="mx-hres__l mx-hres__l--t">'+esc(top)+"</span>"+
+    mini(hv.c,"mx-hres__c--y"+(kind==="win"?" is-top":""),"Your card")+'<b class="mx-hres__w'+(big.length>5?" is-long":"")+'">'+esc(big)+"</b>"+mini(kind==="alone"||kind==="none"?null:hv.top,"mx-hres__c--t"+(kind==="lose"?" is-top":""),"The top card")+
+    '<span class="mx-hres__n">'+esc(n1)+"</span>"+(e1?'<span class="mx-hres__e">'+esc(e1)+"</span>":"");
+  var aria=(kind==="none"?big+": "+n1:big+". Your card "+handResCardName(hv.c)+(hv.top!=null&&kind!=="alone"?", the top card "+handResCardName(hv.top):"")+". "+n1)+(e1?". "+e1:"");
+  var isNew=!ui.hres||ui.hres.b!==hv.b||ui.hres.s!==s;
+  if(el.innerHTML!==html) el.innerHTML=html;
+  el.className="mx-hres is-"+kind+(live?" is-live":""); el.hidden=false; el.setAttribute("data-b",String(hv.b)); el.setAttribute("aria-label",aria);
+  ui.hres={b:hv.b,s:s,kind:kind,big:big,c:hv.c,top:kind==="alone"||kind==="none"?null:hv.top,before:hv.before,after:hv.after,live:!!live,n:n1,e:e1,text:el.textContent.replace(/\s+/g," ").trim()};
+  if(isNew&&!fastB()&&!reduced()&&el.animate) try{ el.animate([{transform:"scale(.94)",opacity:.6},{transform:"scale(1)",opacity:1}],{duration:sp(180),easing:"ease-out"}); }catch(e){}
+}
 function bHandMid(x){
+  if(x&&x.rc&&RC.handView) handResShow(x,false);   /* [handres] the hand-result card, the person's own hand (not the race leader's) */
   if(!x||x.me==null||x.me<0||!x.rc||!RC.handView) return;
   var hv=RC.handView(x.rc,x.me), w=bHandWords(hv); if(!w) return;
   $("midBig").textContent=w.big; $("midSmall").textContent=w.small+(hv.elsewhere&&!hv.war?" \u00B7 war at the front: "+hv.elsewhere.seats.map(nm).join(" vs "):"");
@@ -1930,8 +1980,8 @@ function bChipDraw(el){
 async function bBoard(rev,ev,stale){
   var x=bBattle(), tab=x.tab, ti=x.ti; ui.bChip=x;
   drawChip();
-  Sound.sfx("card");
-  var sl=bSlots(x,true); if(fastB()) bHandMid(x);   /* (fast hands: the words are up as the cards turn: the next hand may come before the flip is over) */
+  /* (quiet: no card sound every hand) */
+  var sl=bSlots(x,true); if(fastB()) bHandMid(x); else handResHide();   /* [handres] a slow hand: last hand's result goes while the cards turn */   /* (fast hands: the words are up as the cards turn: the next hand may come before the flip is over) */
   await sl; if(stale()) return;
   if(fastB()&&x.kind==="war"&&tab){   /* fast hands: a war is one line in the middle of the window (WAR, who won, the stack) and a cannon; no staged war (the next hand is 1.25 s away) */
     if(Date.now()-(ui.wSfxT|0)>2500){ ui.wSfxT=Date.now(); Sound.sfx("cannon"); }
@@ -1939,19 +1989,20 @@ async function bBoard(rev,ev,stale){
     bMarks(x);
   } else if(x.kind==="war"&&tab){
     if(restable()) pipOpen();   /* a war at the person's table (or the leader's): the resting chip opens to the window for it */
+    handResShow(x,true);   /* [handres] WAR while it is fought (then the result below) */
     var wev=ev.filter(function(e){ return e.tab===ti&&(e.e==="war"||(e.e==="reveal"&&e.w>0)||e.e==="win"||e.e==="crash"); });
     for(var i=0;i<wev.length;i++){ var e=wev[i]; if(stale()) return;
       if(e.e==="war"){ if(race3D()) V3.hold({war:e.seats}); Sound.sfx("cannon"); flash(); drawWar(e.seats,null,true); renderTower({fight:e.seats}); await pipNote(e.n===1?"War!":e.n===2?"Double war!|the loser crashes and remounts":e.n===3?"Triple war!|the loser crashes out":warWordP(e.n)+"!|the loser crashes out",dl(e.n>1?520:420),e.n>1); }
       else if(e.e==="reveal"){ var cols=$("warRow").querySelectorAll(".mx-fight");
-        for(var d=0;d<3;d++){ var any=false; e.cards.forEach(function(x){ var col=colOf(cols,x.s); if(col&&d<x.down){ addBack(col,d); any=true; } }); if(any){ Sound.sfx("discard"); await sleep(sp(110)); if(stale()) return; } }
-        var steps=[]; e.cards.forEach(function(x){ ui.lastCards[x.s]=x.c; var col=colOf(cols,x.s); if(col&&!x.held) steps.push(flipTop(col,x.c,sp(360))); }); Sound.sfx("card"); await Promise.all(steps); }
-      else if(e.e==="win"){ var col=colOf($("warRow").querySelectorAll(".mx-fight"),e.s); if(col) col.classList.add("is-win"); var bl=null; try{ bl=BR.react(G,e); }catch(x){} logLine(bl||nm(e.s)+" wins the war and "+plural(e.n,"card")+"."); Sound.sfx(isHumanId(seatId(e.s))?"coin":"slide"); }
+        for(var d=0;d<3;d++){ var any=false; e.cards.forEach(function(x){ var col=colOf(cols,x.s); if(col&&d<x.down){ addBack(col,d); any=true; } }); if(any){ await sleep(sp(110)); if(stale()) return; } }
+        var steps=[]; e.cards.forEach(function(x){ ui.lastCards[x.s]=x.c; var col=colOf(cols,x.s); if(col&&!x.held) steps.push(flipTop(col,x.c,sp(360))); }); await Promise.all(steps); }
+      else if(e.e==="win"){ var col=colOf($("warRow").querySelectorAll(".mx-fight"),e.s); if(col) col.classList.add("is-win"); var bl=null; try{ bl=BR.react(G,e); }catch(x){} logLine(bl||nm(e.s)+" wins the war and "+plural(e.n,"card")+"."); }
       else if(e.e==="crash"){ var Rc=G.riders[seatId(e.s)]; logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?" loses the "+warWordP(e.depth).toLowerCase()+": out of the race.":" loses the double war: down, and remounts.")); }
     }
     if(race3D()) V3.hold(null);
     if(restable()) pipRestSoon(dl(2200));
     drawChip(); bHandMid(x);
-  } else { bMarks(x); if(x.won&&x.me>=0&&isHumanId(seatId(x.me))) Sound.sfx("coin"); }
+  } else { bMarks(x); }
 }
 /* the flag on show for a beat race picked up again: the model's own white / checkered flag at the race clock */
 function bFlagNow(rc){ var T=track(), ct=T?T.clock():0, tm=rc.tm; return tm.flag!=null&&ct>=tm.flag?"checkered":tm.white!=null&&ct>=tm.white?"white":null; }
@@ -2154,14 +2205,14 @@ async function animEvent(my,e){
       await sleep(dl(250));
       return;
     }
-    case "acted": { if(!e.auto&&isHumanId(seatId(e.s))){ Sound.sfx("click"); } return; }
+    case "acted": { return; }
     case "reveal": {
       if(e.w===0&&race3D()) V3.hold(null);   /* 3D: a new lap's cards (the director's war shot is over) */
       if(e.w===0){
         ui.lapAt=Date.now();   /* mxlaps: this lap's cards turn as it starts (the plain clock under reduced motion counts from here) */
         ui.lapPre=disp.cnt.slice(); ui.lastWin=null; $("warRow").innerHTML=""; pipNote(null); $("youSlot").hidden=false; $("topSlot").hidden=false; $("midNote").hidden=false;
         e.cards.forEach(function(x){ ui.lastCards[x.s]=x.c; disp.cnt[x.s]=Math.max(0,disp.cnt[x.s]-1); });
-        Sound.sfx("card");
+        /* (quiet) */
         if(restable()) pipOpen();   /* mxfix1: the resting chip opens for the lap's reveal (it rests again a moment after the cards have turned) */
         setOne(false); warWin(false);
         var h=focusHuman(), left=h>=0&&ui.lastCards[h]!=null?h:null, ls;
@@ -2187,12 +2238,12 @@ async function animEvent(my,e){
         for(var d=0;d<3;d++){
           var any=false;
           e.cards.forEach(function(x){ var col=colOf(cols,x.s); if(col&&d<x.down){ addBack(col,d); any=true; } });
-          if(any){ Sound.sfx("discard"); await sleep(sp(150)); }
+          if(any){ await sleep(sp(150)); }
         }
         renderTower({fight:e.cards.map(function(x){ return x.s; })});
         await sleep(dl(220)); await hold(my);
         e.cards.forEach(function(x){ var col=colOf(cols,x.s); if(col&&!x.held) steps.push(flipTop(col,x.c,sp(420))); });
-        Sound.sfx("card");
+        /* (quiet) */
         await Promise.all(steps);
         await sleep(dl(260));
       }
@@ -2253,10 +2304,11 @@ async function animEvent(my,e){
         $("topCard").classList.add("is-win");
         if(me&&!e.war) logLine((G.humans.length>1?nm(e.s):"You")+" win"+(G.humans.length>1?"s":"")+" lap "+Math.min(ui.lap,rc.o.len)+" with "+rankWord(A.info(e.c).r)+" (+"+(e.n-1)+").");
       }
-      Sound.sfx(me?"coin":e.war?"slide":"tick");
+      /* (quiet: no coin, slide or tick on a battle's result) */
       ui.order=RC.standings(rc).map(function(r){ return r.s; });
       renderTower({win:e.s}); trackSync(false); var T1=track(); if(T1) T1.lap(ui.lap,rc.o.len); refreshBoard();
       drawChip(); if(e.war&&restable()) pipRestSoon(dl(2200));   /* mxfix1: the chip says who took the lap; after a war the window rests a moment later */
+      if(!beatRace()) handResShow({rc:rc,me:-1},false);   /* [handres] (an older lap race: the lap's hand, same words) */
       await sleep(dl(e.war?520:300));
       return;
     }
@@ -2783,5 +2835,6 @@ Sound.mountButton();
 deviceCopy(); drawSetup(); saveBar.refresh(); showSetup(true); contOffer();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(function(){}); }
 window.__mxwar={get G(){ return G; },get booth(){ return BOOTH; },get v3(){ return V3; },get v3state(){ return v3state; },use3D:function(){ return use3D(); },race3D:function(){ return race3D(); },hold3D:function(){ return hold3D(); },gfx:gfx,setGfx:setGfx,camNext:camNext,rows:function(){ return liveRows(); },drawTower:drawTower,toSeason:function(){ ui.rc=null; setView("season"); drive(); },cfg:cfg,ui:ui,drive:drive,act:act,simNow:simNow,enterRace:enterRace,startSeason:startSeason,loadSeason:loadSeason,
+  handRes:function(x,live){ handResShow(x||{rc:ui.rc,me:-1},!!live); },handResHide:handResHide,
   state:function(){ return {busy:busy,gen:gen,view:ui.view,intent:intent,phase:ui.rc?ui.rc.phase:null,battle:ui.rc?ui.rc.battle:null,over:G?G.over:null,finished:ui.finished,winShown:ui.winShown}; }};
 })();

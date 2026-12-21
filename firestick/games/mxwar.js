@@ -242,9 +242,16 @@
     Q + ".mxp-duel[hidden]{display:none}",
     Q + ".mxp-duel.is-two{grid-template-columns:auto auto minmax(0,1fr);gap:.5rem}",
     Q + ".mxp-duel.is-two .mxp-lapbig{display:none}",   /* the two-card window: the rider's name needs the room (the lap is on the clock chip) */
-    Q + ".mxp-duel.is-two .mxp-dwho em{font-size:var(--fs-sm);color:var(--gold-100)}",
-    Q + ".mxp-duel.is-two.is-won .mxp-dwho em{color:#9be3a6}",
-    Q + ".mxp-duel.is-two.is-lost .mxp-dwho em{color:#f0a3a3}",
+    /* fix15 (the CEO, 2026-12-21: "show my card vs the top card every time and say win or loss or if I'm part of a war"): ONE big word, green WIN / red LOSE / amber WAR */
+    Q + ".mxp-duel.is-two .mxp-dwho em{font:400 var(--fs-3xl)/1 var(--font-display);letter-spacing:.03em;color:var(--gold-100)}",
+    Q + ".mxp-duel.is-two .mxp-dwho em.is-long{font-size:var(--fs-lg);line-height:1.1}",
+    Q + ".mxp-duel.is-two.is-won .mxp-dwho em{color:#46d17c}",
+    Q + ".mxp-duel.is-two.is-lost .mxp-dwho em{color:#ff5a4d}",
+    Q + ".mxp-duel.is-two.is-war .mxp-dwho em{color:#f5b53d}",
+    Q + ".mxp-duel.is-two.is-won{box-shadow:inset 0 0 0 2px #46d17c;border-radius:var(--r-lg)}",
+    Q + ".mxp-duel.is-two.is-lost{box-shadow:inset 0 0 0 2px #ff5a4d;border-radius:var(--r-lg)}",
+    Q + ".mxp-duel.is-two.is-war{box-shadow:inset 0 0 0 2px #f5b53d;border-radius:var(--r-lg)}",
+    Q + ".mxp-duel.is-two .mxp-dwho > span:last-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--fs-micro)}",
     Q + ".mxp-lapbig{display:grid;justify-items:center;gap:.1rem;min-width:3.4rem}",
     Q + ".mxp-lapbig b{font:400 var(--fs-2xl)/1 var(--font-display);color:var(--gold-100);white-space:nowrap}",
     Q + ".mxp-lapbig span{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap}",
@@ -564,6 +571,13 @@
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>' +
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnNames"><span class="bg-row__main"><span class="bg-row__title">Hear the rider names</span><span class="bg-row__desc" id="mxpAnnNamesD">The caller says 8 hard rider names, one after another, and each shows here as it is spoken</span></span></button>';
   }
+  /* brief 59 (the CEO 2026-12-21): the TV's "Bike sounds" On / Off, the same row as the solo Menu's (mxwar/mxsound.js MXWar.Engine keeps it on this TV, default On); the engines play on the TV only, the phones stay silent */
+  function bikeRow() {
+    var EN = MX.Engine; if (!(EN && EN.set)) return "";
+    var on = EN.enabled();
+    return '<div class="bg-seg mxp-seg mxp-seg--2 mxp-bseg" role="group" aria-label="Bike sounds">' + [["on", "Bike sounds on"], ["off", "Off"]].map(function (s) { var cur = (s[0] === "on") === on; return '<button type="button" class="aibtn' + (cur ? " on" : "") + '" aria-pressed="' + cur + '" data-mxk="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
+      '<p class="ps-vdesc" id="mxpBikeWhy"><b>Bike sounds:</b> ' + (on ? "the bikes' engines in the 3D race: the leader and the nearest few, the pack's roar, the gate drop and the jumps. The TV's Effects volume sets the level." : "no engine sounds. The cannon, the flags and the crash sounds stay.") + "</p>";
+  }
   /* fix2: the Party TV's Graphics (kept on this TV only, never the phone game's choice): Auto = FIRE TV, stepping down to FIRE TV LITE by itself on a slow TV (it
      never leaves the 3D race because it is slow); Classic 2D only when picked here, or when the TV has no WebGL2 at all. The line under it says what the 3D view did
      the last time (raceView diag) */
@@ -604,7 +618,7 @@
   /* [/bcast] */
   function lobby(api, cfg, el) {
     fixSeason(cfg); keep(cfg);
-    var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : null);
+    var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : null);
     var sv = savedGame(); if (!sv) cfg.resume = false;
     api.rules({ versions: VERS, house: rows(), opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0];
@@ -624,10 +638,11 @@
         esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "<p class=\"ps-vdesc\">No season for this series.</p>") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the cards, banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every rider turns a card of War with every hand (about every " + (MX.Beat && MX.Beat.HAND_MS < 5000 ? "second" : "10 seconds") + ", the cards turn by themselves), and the cards decide the places: the most cards when the flag falls wins; riders out of cards or crashed out finish behind everyone still racing. The season saves after every lap.</p>" +
-      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + graphicsRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
+      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + bikeRow() + graphicsRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
     if (vsec) vsec.insertAdjacentHTML("afterend", ssec); else el.insertAdjacentHTML("beforeend", ssec);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxk]"), function (b) { b.onclick = function () { try { MX.Engine.set(b.getAttribute("data-mxk") === "on"); } catch (e) { } api.redraw(); }; });   /* brief 59: Bike sounds */
     var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();
     var anb = el.querySelector("#mxpAnnNames"); if (anb) anb.onclick = annNames;   /* (fix10) Hear the rider names */
     var avb = el.querySelector("#mxpAnnVoice"); if (avb) avb.onclick = annVoiceNext;   /* (v48) Announcer voice */   /* fix46b: Test voice, and the status line follows the voice engine */
@@ -1208,25 +1223,26 @@
       try { hv = RC.handView(rc, fs); } catch (e) { hv = null; }
       if (!hv) { drawDuel(); return false; }
       if (hv.none || hv.c == null) {   /* no card this hand: the window says so and why (the solo card window and the phone do the same) */
-        var why = hv.why === "flag" ? "The flag has fallen: the stacks are final" : hv.why === "finished" ? "Has taken the flag: no more cards" : hv.why === "cards" ? "Out of cards" : "Down: no card this hand", Rn = riderOfS(fs);
-        $("mxpWar").innerHTML = ""; el.hidden = false; el.setAttribute("data-b", String(hv.b)); el.classList.add("is-two"); el.classList.remove("is-won", "is-lost"); el.style.setProperty("--cw", Math.round(remPx() * 2.7) + "px");
+        var why = hv.why === "flag" ? "Flag has fallen: stacks are final" : hv.why === "finished" ? "Took the flag: no more cards" : hv.why === "cards" ? "Out of cards" : "Down: no card this hand", Rn = riderOfS(fs);
+        $("mxpWar").innerHTML = ""; el.hidden = false; el.setAttribute("data-b", String(hv.b)); el.classList.add("is-two"); el.classList.remove("is-won", "is-lost", "is-war"); el.style.setProperty("--cw", Math.round(remPx() * 2.7) + "px");
         el.innerHTML = '<span class="mxp-lapbig"><span>' + (rc.phase === "gate" ? "On the" : rc.over ? "The" : "Lap") + "</span><b>" + (rc.phase === "gate" ? "Gate" : rc.over ? "Flag" : Math.min(Math.max(ui.lap, 1), rc.o.len)) + "</b><span>" + (rc.phase === "gate" || rc.over ? "&nbsp;" : "of " + rc.o.len) + "</span></span>" +
-          cardHTML(null, false) + cardHTML(null, false) + '<span class="mxp-dwho"><em>NO CARD</em><span>' + plateHTML(Rn) + '<span class="mxp-sn">' + esc(nm(fs)) + "</span></span><span>" + esc(why) + "</span></span>";
+          cardHTML(null, false) + cardHTML(null, false) + '<span class="mxp-dwho"><em class="is-long">NO CARD</em><span>' + plateHTML(Rn) + '<span class="mxp-sn">' + esc(nm(fs)) + "</span></span><span>" + esc(why) + "</span></span>";
         pipNote(null); return true;
       }
-      $("mxpWar").innerHTML = ""; el.hidden = false; el.setAttribute("data-b", String(hv.b)); el.classList.add("is-two"); el.classList.toggle("is-won", hv.res === "win" && !hv.war); el.classList.toggle("is-lost", hv.res === "lose" && !hv.war);
+      $("mxpWar").innerHTML = ""; el.hidden = false; el.setAttribute("data-b", String(hv.b)); el.classList.add("is-two"); el.classList.toggle("is-won", hv.res === "win" && !hv.war); el.classList.toggle("is-lost", hv.res === "lose" && !hv.war); el.classList.toggle("is-war", hv.war > 0);
       el.style.setProperty("--cw", Math.round(remPx() * 2.7) + "px");
-      var d = hv.after - hv.before, word = hv.war > 0 ? (hv.tied ? "TIED \u2192 WAR" : "WAR") : hv.res === "win" ? "WIN" : hv.res === "lose" ? "LOSE" : hv.res === "tie" ? "DEAD HEAT" : "ALONE";
+      var d = hv.after - hv.before, word = hv.war > 0 ? "WAR" : hv.res === "win" ? "WIN" : hv.res === "lose" ? "LOSE" : hv.res === "tie" ? "DEAD HEAT" : "ALONE";
+      var wsub = hv.war > 0 ? (hv.tied ? "tied, " : "") + (hv.res === "win" ? "won" : "lost") + " the " + (hv.war > 1 ? (hv.war === 2 ? "double " : hv.war === 3 ? "triple " : "") : "") + "war \u00B7 " : "";
       var topS = hv.topS >= 0 && hv.top != null ? hv.topS : -1, R0 = riderOfS(fs);
       el.innerHTML = '<span class="mxp-lapbig"><span>' + (rc.phase === "gate" ? "On the" : rc.over ? "The" : "Lap") + "</span><b>" + (rc.phase === "gate" ? "Gate" : rc.over ? "Flag" : Math.min(Math.max(ui.lap, 1), rc.o.len)) + "</b><span>" + (rc.phase === "gate" || rc.over ? "&nbsp;" : "of " + rc.o.len) + "</span></span>" +
         cardHTML(hv.c, true, hv.res === "win" ? "is-win" : "") + (hv.top != null ? cardHTML(hv.top, true, hv.res === "lose" ? "is-win" : "") : cardHTML(null, false)) +
-        '<span class="mxp-dwho"><em>' + esc(word) + "</em><span>" + plateHTML(R0) + '<span class="mxp-sn">' + esc(nm(fs)) + "</span></span><span>" + (topS >= 0 ? "vs " + esc(nm(topS)) + " \u00B7 " : "") + hv.before + " \u2192 " + hv.after + (d ? " (" + (d > 0 ? "+" : "") + d + ")" : "") + "</span></span>";
+        '<span class="mxp-dwho"><em' + (word.length > 5 ? ' class="is-long"' : "") + ">" + esc(word) + "</em><span>" + plateHTML(R0) + '<span class="mxp-sn">' + esc(nm(fs)) + "</span></span><span>" + wsub + (topS >= 0 && !(hv.war > 0) ? "vs " + esc(nm(topS)) + " \u00B7 " : "") + hv.before + " \u2192 " + hv.after + (d ? " (" + (d > 0 ? "+" : "") + d + ")" : "") + "</span></span>";
       if (hv.elsewhere && !hv.war) pipNote("War at the front|" + hv.elsewhere.seats.map(nm).join(" vs "), 0, false); else pipNote(null);
       return true;
     }
     function drawDuel(winS) {
       var rc = ui.rc, el = $("mxpDuel"); if (!rc) { el.innerHTML = ""; return; }
-      el.classList.remove("is-two", "is-won", "is-lost"); el.removeAttribute("data-b");
+      el.classList.remove("is-two", "is-won", "is-lost", "is-war"); el.removeAttribute("data-b");
       $("mxpWar").innerHTML = ""; el.hidden = false;
       var w = winS != null ? winS : ui.lastWin, c = w != null ? ui.lastCards[w] : null;
       el.style.setProperty("--cw", Math.round(remPx() * 3.6) + "px");
@@ -1567,10 +1583,10 @@
         if (e.e === "war") { H.sfx("cannon"); flash(); ui.war = { n: e.n, seats: e.seats.slice(), tied: e.tied.slice() }; drawWar(e.seats, true); renderTower({ fight: e.seats }); pushNow(); if (rv.is3D()) rv.hold({ war: e.seats });
           logLine((e.n > 1 ? "War again! " : "War! ") + whoList(e.tied) + " tie.");
           await pipNote(e.n === 1 ? "War!" : e.n === 2 ? "Double war!|crash, remount" : e.n === 3 ? "Triple war!|crash out" : warWordP(e.n) + "!|crash out", e.n > 1 ? 520 : 420, e.n > 1); }
-        else if (e.e === "reveal") { for (var d = 0; d < 3; d++) { var any = false; e.cards.forEach(function (x) { var col = colOf(x.s); if (col && d < x.down) { addBack(col, d); any = true; } }); if (any) { H.sfx("discard"); await wait(110); if (stale()) return; } }
-          var steps = []; e.cards.forEach(function (x) { var col = colOf(x.s); if (col && !x.held) { var top = col.querySelector(".mxp-fight__pile .is-top"); if (top) steps.push(flipEl(top, x.c, sp(360), true)); } }); H.sfx("card"); await Promise.all(steps); }
+        else if (e.e === "reveal") { for (var d = 0; d < 3; d++) { var any = false; e.cards.forEach(function (x) { var col = colOf(x.s); if (col && d < x.down) { addBack(col, d); any = true; } }); if (any) { await wait(110); if (stale()) return; } }
+          var steps = []; e.cards.forEach(function (x) { var col = colOf(x.s); if (col && !x.held) { var top = col.querySelector(".mxp-fight__pile .is-top"); if (top) steps.push(flipEl(top, x.c, sp(360), true)); } }); await Promise.all(steps); }
         else if (e.e === "win") { var col = colOf(e.s); if (col) col.classList.add("is-win"); Array.prototype.forEach.call($("mxpWar").querySelectorAll(".mxp-fight"), function (x) { if (x !== col) x.classList.add("is-lose"); });
-          var bl = null; try { bl = BR && BR.react(G, e); } catch (x) { } logLine(bl || nm(e.s) + " wins the war and " + plural(e.n, "card") + "."); H.sfx(kOfS(e.s) >= 0 ? "coin" : "slide"); pushSoon(); }
+          var bl = null; try { bl = BR && BR.react(G, e); } catch (x) { } logLine(bl || nm(e.s) + " wins the war and " + plural(e.n, "card") + "."); pushSoon(); }
         else if (e.e === "crash") { var Rc = riderOfS(e.s); logLine("Crash! #" + Rc.plate + " " + Rc.name + (e.kind === "out" ? " loses the " + warWordP(e.depth).toLowerCase() + ": out of the race." : " loses the double war: down, and remounts.")); }
       }
       if (rv.is3D()) rv.hold(null);
@@ -1632,7 +1648,7 @@
           if (e.w === 0) {
             ui.lapAt = Date.now(); ui.lastWin = null; ui.war = null; ui.warCards = {}; pipNote(null); rv.hold(null);
             e.cards.forEach(function (x) { ui.lastCards[x.s] = x.c; disp.cnt[x.s] = Math.max(0, disp.cnt[x.s] - 1); });
-            H.sfx("card"); stats.laps++;
+            stats.laps++;   /* (brief 59, the CEO 2026-12-21: the cards go quiet: no card, discard, coin, slide or tick on a hand) */
             drawDuel(null);
             var best = bestOf(e.cards), topEl = $("mxpDuel").querySelector(".mx-card");
             renderTower(null);
@@ -1640,11 +1656,11 @@
             await wait(best.length > 1 ? 260 : 200);
           } else {
             e.cards.forEach(function (x) { disp.cnt[x.s] = Math.max(0, disp.cnt[x.s] - (x.down + (x.held ? 0 : 1))); ui.lastCards[x.s] = x.c; var w = ui.warCards[x.s] || (ui.warCards[x.s] = { n: e.w, down: 0, up: null }); w.n = e.w; w.down += x.down; w.up = x.c; });
-            for (var d = 0; d < 3; d++) { var any = false; e.cards.forEach(function (x) { var col = colOf(x.s); if (col && d < x.down) { addBack(col, d); any = true; } }); if (any) { H.sfx("discard"); await wait(150); } }
+            for (var d = 0; d < 3; d++) { var any = false; e.cards.forEach(function (x) { var col = colOf(x.s); if (col && d < x.down) { addBack(col, d); any = true; } }); if (any) { await wait(150); } }
             renderTower({ fight: e.cards.map(function (x) { return x.s; }) }); pushSoon();
             await wait(220);
             var steps = []; e.cards.forEach(function (x) { var col = colOf(x.s); if (col && !x.held) { var top = col.querySelector(".mxp-fight__pile .is-top"); if (top) steps.push(flipEl(top, x.c, sp(420), true)); } });
-            H.sfx("card"); await Promise.all(steps); await wait(260);
+            await Promise.all(steps); await wait(260);
           }
           return;
         }
@@ -1699,7 +1715,7 @@
             var tc = $("mxpDuel").querySelector(".mx-card"); if (tc) tc.classList.add("is-win");
             var dw = $("mxpDuel").querySelector(".mxp-dwho"); if (dw) dw.innerHTML = "<em>Top card</em><span>" + plateHTML(riderOfS(e.s)) + '<span class="mxp-sn">' + esc(nm(e.s)) + "</span></span>";
           }
-          H.sfx(me ? "coin" : e.war ? "slide" : "tick");
+          /* (quiet: no coin, slide or tick on a battle's result) */
           ui.order = RC.standings(rc).map(function (r) { return r.s; });
           renderTower({ win: e.s }); trackSync(); rv.lap(ui.lap, rc.o.len);
           await wait(e.war ? 520 : 300); return;
