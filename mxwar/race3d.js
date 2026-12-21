@@ -39,6 +39,8 @@ import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,setRed as atlasRe
 import {BIKE} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
 import {createCams} from "./r3d-cams.js";
+/* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
+const FIT_LO=0.70, FIT_HI=1.15;
 import * as CR from "./r3d-crash.js";   /* fix46d: the crash kinds (lowside, highside, over the bars, case, whoops, collision, tip-over): the same file on the solo page and the Party TV */
 const THREE=THREE_NS;
 const GL=typeof window!=="undefined"?window:globalThis;
@@ -137,7 +139,7 @@ export function create(host,hooks){
       if(world){ disposeTree(world.root); scene.remove(world.root); }
       C=MX.Course.build(pick.layout); look=pick.look; worldKey=key;
       /* the round's real average lap (the timing research), when it differs: the speeds tuned to it, within believable bounds */
-      if(o.lapT>0&&Math.abs(C.Tlap/o.lapT-1)>0.04){ const want=clamp(o.lapT,C.Tlap*0.87,C.Tlap*1.15); C=MX.Course.build(Object.assign({},pick.layout,{vavg:C.L/want})); }
+      if(o.lapT>0&&Math.abs(C.Tlap/o.lapT-1)>0.04){ const want=clamp(o.lapT,C.Tlap*FIT_LO,C.Tlap*FIT_HI); C=MX.Course.build(Object.assign({},pick.layout,{vavg:C.L/want})); }
       // [hook:perf]
       world=buildWorld(C,look,QUAL.options(LO)); scene.add(world.root); builtTier=QUAL.buildKey(LO); QUAL.fitTextures(world.root);   /* the quality options (r3d-quality.js); canvas textures over the tier's size are shrunk */
       // [/hook:perf]
@@ -1444,7 +1446,7 @@ export function create(host,hooks){
                 if(sit){ const r=sit.next(); if(r.done) sit=null; return; }
                 if(!wb){ wb=true; if(WB) WB(q.lo); return; }   /* the bike's once-a-page textures (r3d-bike.js warmBike: setRace's riders then skip them) */
                 if(!wp){ wp=true; if(PM) PM(pick.look.soil||"stadium-dirt"); return; }   /* the gate pad's maps for this soil (r3d-track.js padMaps, once a soil: as gateBuild) */
-                if(!C2){ C2=MX.Course.build(pick.layout); if(o.lapT>0&&Math.abs(C2.Tlap/o.lapT-1)>0.04){ const want=clamp(o.lapT,C2.Tlap*0.87,C2.Tlap*1.15); C2=MX.Course.build(Object.assign({},pick.layout,{vavg:C2.L/want})); } return; }
+                if(!C2){ C2=MX.Course.build(pick.layout); if(o.lapT>0&&Math.abs(C2.Tlap/o.lapT-1)>0.04){ const want=clamp(o.lapT,C2.Tlap*FIT_LO,C2.Tlap*FIT_HI); C2=MX.Course.build(Object.assign({},pick.layout,{vavg:C2.L/want})); } return; }
                 if(!w2){ if(!it&&BWS) it=BWS(C2,pick.look,q); if(it){ const r=it.next(); if(r.done) w2=r.value; } else w2=buildWorld(C2,pick.look,q); return; }
                 commit(); done=true;
               });

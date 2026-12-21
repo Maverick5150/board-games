@@ -52,7 +52,7 @@ const CHASE={back:3.5,up:1.5,side:-1.1,fov:70};
    high and that wide, and the bike is small in it. Now: the cover mount lower and closer (2.45 m back, 0.95 m up), the crane retired to a RAISED chase (3.0 m back, 2.0 m up, the last
    choice: pref 1.2, as the milestone 3 plan's C1), the lens 66 degrees opening with his speed (+0.6 a m/s over 8 m/s, at most +9: 69.6 at 14 m/s, 72 at 18 m/s, 75 from 23 m/s: the scenery rushes past the edges faster the faster he goes), the eye easing back a little as he
    goes faster and as he accelerates (closing in on the brakes): the rig keeps up with him the way a camera bike would, never a rigid mount */
-const HERO={fov:66,fovV:0.6,fovMax:9,mounts:[
+const HERO={fov:67,fovV:0.9,fovMax:10,mounts:[   /* (brief 60, 2026-12-21: 66 / 0.6 / 9 -> 67 / 0.9 / 10: the chase lens opens up with speed, the dirt streams past the lower frame faster) */
   {id:"cover",b:2.45,s:-0.95,u:0.95,x:0.42,y:-0.28,pref:0},
   {id:"mirror",b:2.45,s:0.95,u:0.95,x:-0.42,y:-0.28,pref:0.55},   /* (the cover puts him in the RIGHT third: the mirror only when the cover's side is really in the way; at 0.30 it took half of the chase time) */
   {id:"high",b:3.0,s:-0.8,u:2.0,x:0.30,y:-0.24,pref:1.2},   /* (scale: the 3.4 m crane looked down on the toy angle 33% of his time; a raised chase over a rival's roost, the last choice) */
@@ -510,9 +510,9 @@ export function createCams(VIEW){
     o=o||{}; const v=Math.max(7,a.v||0), s0=a.s||0, h=HOLD[style]||HOLD.side;
     const spec={type:"act",style:style,subj:a.k,victim:b?b.k:null,min:h[0],max:h[1],pri:o.pri!=null?o.pri:4,why:o.why||"act",reason:o.reason||"action",score:o.score||0};
     if(o.extra) spec.extra=o.extra;
-    if(style==="side") spec.cam=()=>trackCam(s0+Math.max(9,v*2.5),3.0,[16,21,27,34],4.5,9,1.0);
-    else if(style==="ahead") spec.cam=()=>trackCam(s0+Math.max(14,v*4.4),3.6,[22,28,36,44],4.5,11,1.0);
-    else if(style==="turn"&&o.corner){ spec.corner=o.corner; spec.cam=()=>trackCam(o.corner.sa-2,2.6,[15,20,26,33],4.5,8,1.0); }   /* (the long lens at the apex, 15-33 m out, pans with the pair through the turn) */
+    if(style==="side") spec.cam=()=>trackCam(s0+Math.max(9,v*2.5),2.2,[11,14,18,24],4.5,6,1.0);   /* (brief 60: the trackside crew closer and lower, 11-24 m from the lane edge (was 16-34 m) and 2.2 m up (was 3.0): the riders sweep past the lens, the pan has to keep up) */
+    else if(style==="ahead") spec.cam=()=>trackCam(s0+Math.max(14,v*4.4),2.6,[14,18,24,32],4.5,7,1.0);   /* (brief 60: ahead of him, 14-32 m out (was 22-44) and 2.6 m up (was 3.6): he grows in the lens and goes past) */
+    else if(style==="turn"&&o.corner){ spec.corner=o.corner; spec.cam=()=>trackCam(o.corner.sa-2,2.0,[10,13,18,24],4.5,5.5,1.0); }   /* (the lens at the apex, 10-24 m out (brief 60; was 15-33 m), pans with the pair through the turn) */
     else if(style==="jump"&&o.feat){ spec.feat=o.feat; spec.cam=()=>featCam(o.feat); }
     return spec;
   }
@@ -524,7 +524,7 @@ export function createCams(VIEW){
     const nc=st0?null:nextCorner(a.s||0), nf=st0?null:nextFeat(a.s||0);
     if(nc&&cornerCam(nc.c)){ const tt=nc.d/v; if(tt<3.4&&tt>0.6) out.push({style:"turn",corner:nc.c,fit:cornLog.slice(-3).indexOf(nc.c.sa)>=0?-1.0:0.95}); }
     if(nf){ const tt=nf.d/v; if(tt<3.0&&tt>0.3) out.push({style:"jump",feat:nf.f,fit:(featLog.slice(-2).indexOf(nf.f.from)>=0?-1.0:0.4)+(nf.f.big?0.4:0)}); }
-    if(gapm>=2.5&&gapm<=22) out.push({style:"chase",fit:-0.6});
+    if(gapm>=2.5&&gapm<=22) out.push({style:"chase",fit:-0.1});   /* (brief 60: the hero chase was a -0.6 last choice: it is the look where the dirt streams under the lens fastest) */
     out.forEach(f=>{ if(styleLog.length&&f.style===styleLog[styleLog.length-1]) f.fit-=0.9; else if(styleLog.length>1&&f.style===styleLog[styleLog.length-2]) f.fit-=0.4; });
     return out;
   }
@@ -572,7 +572,7 @@ export function createCams(VIEW){
     /* the leader alone from his own eyes now and then (a clear track ahead of him and nobody on his tail), and the chase on him: the last choices, for a quiet moment */
     if(!r.onStart){ if(onbCool<=0&&VIEW.C.kind==="stadium"&&packAround(lead,3.5)===0&&motion()!=="off") L.push({type:"onboard",subj:lead,pri:4.6,min:3.6,max:5.4,why:"leader",reason:"leader's eyes"});
       const rsd=r.s+Math.max(8,r.v*2.2); L.push({type:"track",subj:lead,pri:2.1,min:4,max:8,cam:()=>trackCam(rsd,3.4),why:"roving"}); }
-    L.push({type:"chase",subj:lead,pri:2,min:5,max:9,why:"lead"});
+    L.push({type:"chase",subj:lead,pri:2.9,min:5,max:9,why:"lead"});   /* (brief 60: pri 2 -> 2.9) */
     if(!r.onStart&&r.pos){ ["side","ahead"].forEach((sty,ix)=>{ const c=mkAct(r,null,sty,{pri:2.1-ix*0.05,why:"lead",reason:"leader alone"}); if(styleLog.length&&styleLog[styleLog.length-1]===sty) c.pri-=0.9; else if(styleLog.length>1&&styleLog[styleLog.length-2]===sty) c.pri-=0.4; L.push(c); }); }   /* (the leader alone: a long lens beside the line, or ahead of him, as often as the chase: no 20 s of one camera) */
     /* never an empty track: a chase with nobody near it is the last choice; nor a chase with riders right behind the subject (the lens would sit among them) */
     L.forEach(c=>{ if(c.pri>=9||c.story||c.type==="wide"||c.type==="bcast"||c.type==="crash"||c.type==="act") return; const n=packAround(c.subj,c.type==="chase"?34:22); if(n===0) c.pri-=2.2; else if(n===1) c.pri-=0.5;

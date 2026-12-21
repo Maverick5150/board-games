@@ -285,9 +285,10 @@ function frame(C,s,o){
 /* ---------------- the speed profile (a lap-time simulation) ---------------- */
 function accel(v,sand,f){ return Math.max(1.0,(6.2-0.19*v)*(1-0.35*sand)*(f||1)); }
 var BRAKE=7.2;
+var TOPCAP=1.3;   /* (brief 60, 2026-12-21) how far the profile scale C.sc lifts the straight-line top speed (was 1.12): a lap re-fitted to the quicker race pace lifts the straights and the accelerations as well as the corners */
 function grade(C,i){ var N=C.N, a=(i-2+N)%N, b=(i+2)%N; return (C.y[b]-C.y[a])/(4*C.ds); }   /* the hill's slope (rise over run) */
 function vLimit(C,i,Lo){
-  var R=Math.max(Lo.minR||5,1/Math.max(1e-4,Math.abs(C.k[i]))), b=Math.max(0,C.bank[i])/(Lo.berm||1.5), alat=(3.4+4.8*b)*(Lo.grip||1)*(C.sc||1), top=(Lo.vtop||(C.kind==="outdoor"?23:18))*(1-0.22*C.sand[i])*Math.min(1.12,C.sc||1);
+  var R=Math.max(Lo.minR||5,1/Math.max(1e-4,Math.abs(C.k[i]))), b=Math.max(0,C.bank[i])/(Lo.berm||1.5), alat=(3.4+4.8*b)*(Lo.grip||1)*(C.sc||1), top=(Lo.vtop||(C.kind==="outdoor"?23:18))*(1-0.22*C.sand[i])*Math.min(TOPCAP,C.sc||1);
   var v=Math.min(top,Math.sqrt(alat*R));
   /* (2026-10-19) no cap by section here: the section tags never reached this line until the C.N fix in build() (C.tag was empty), so every lap the game and its time model
      know was made without a whoops (14.5 m/s) or rollers (18 m/s) cap; they stay out, and the speed profile stays exactly what it was (when a rider reaches a point is the race's) */
