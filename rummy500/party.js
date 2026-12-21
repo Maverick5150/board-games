@@ -58,7 +58,13 @@ var TVCSS=[
 ".rvmelds .empty{color:#bfe3cc;font-size:2.2vh;opacity:.7;padding:.4vh}",
 ".rvmelds .meld{--cw:var(--mcw);padding:.5vh .9vh .5vh .8vh;margin:.3vh;border-radius:1.2vh}",
 ".rvmelds .meld .pc{margin-left:calc(var(--mcw)*-.4)}.rvmelds .meld .pc:first-child{margin-left:0}",
-".rvmelds .lopill{font-size:2vh}.rvmelds .lotags{margin-top:.3vh;gap:.4vh}",
+".rvmelds .lo-grp{--cw:var(--mcw);padding:.5vh .9vh .4vh .8vh;margin:.3vh;border-radius:1.2vh;max-width:var(--lgw,100%)}",
+".rvmelds .lo-grp .pc{margin-left:calc(var(--mcw)*-.4)}.rvmelds .lo-grp .pc:first-child{margin-left:0}",
+".rvmelds .lo-txt{margin-top:.3vh;font-size:1.9vh;line-height:1.4}.rvmelds .lopill{font-size:2vh}",
+/* a crowded zone (fitZone): "s" puts the footnote beside the cards (one row high), "b" keeps only the chips and the points, "p" only the points */
+".rvz[data-gm=s] .lo-grp,.rvz[data-gm=b] .lo-grp,.rvz[data-gm=p] .lo-grp{flex-direction:row;align-items:center}",
+".rvz[data-gm=s] .lo-txt,.rvz[data-gm=b] .lo-txt,.rvz[data-gm=p] .lo-txt{margin:0 0 0 .6vh}",
+".rvz[data-gm=b] .lo-w{display:none}.rvz[data-gm=b] .lo-cap{margin-right:.3vh}.rvz[data-gm=p] .lo-cap{display:none}",
 ".rvmid{display:flex;gap:3vh;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden}",
 ".rvstock{text-align:center;font-size:2.2vh;font-weight:800;color:#d6efdf;flex:none}.rvstock .pc{display:block;margin:0 auto .5vh}",
 ".rvdisc{flex:1;display:flex;align-items:center;overflow:hidden;padding:1.6vh 1vh .6vh;min-width:0}",
@@ -72,9 +78,8 @@ var TVCSS=[
 ].join("\n");
 /* ---- seat-based table: every player's melds (and the cards laid off onto them) sit on THAT player's side of the table ----
    sides clockwise from the bottom: [bottom, left, top, right] seat counts per player count (2 face each other, 4 = one per side, 5-8 share sides).
-   The seat rules and the fit maths live in cards.js (UI.seatSides / UI.fitCw), shared with the solo page and the phone table */
-var SIDE_NAMES=["b","l","t","r"], seatSides=UI.seatSides, fitCw=UI.fitCw;
-function hasLo(m){ return m.cards.some(function(e){ return e.lay!=null&&e.lay!==m.owner; }); }
+   The seat rules and the fit maths live in cards.js (UI.seatSides / UI.fitZone), shared with the solo page and the phone table */
+var SIDE_NAMES=["b","l","t","r"], seatSides=UI.seatSides, fitZone=UI.fitZone;
 function tvHTML(G,ctx){
   ctx=ctx||{};
   var chips=rankIdx(G.scores,G.units.length).map(function(ui){
@@ -86,12 +91,14 @@ function tvHTML(G,ctx){
   var midH=57-(cnt[2]?SIDE_H:0)-(cnt[0]?SIDE_H:0), sideW=cnt[1]||cnt[3]?44:0, tall=cnt[1]>1||cnt[3]>1;   // tall: with two players on a side edge, the side columns take the corners too
   var zones={b:[],l:[],t:[],r:[]};
   G.players.forEach(function(q,i){
-    var ms=G.melds.filter(function(m){ return m.owner===i; }).map(function(m){ return {m:m,cards:m.cards,lo:hasLo(m)}; });
+    /* the owner's melds (their own cards only), then the groups of cards this player laid off on other players' melds (cards.js layGroups): the same drawing as the solo page and the phone */
+    var ms=G.melds.filter(function(m){ return m.owner===i; }), gs=UI.layGroups(G,i,{cls:function(m){ return ctx.flashMeld===m.id?"flash":""; },turn:G.turn});
+    var items=ms.map(function(m){ return {n:UI.boxCards(m,G).length}; }).concat(gs.map(function(x){ return {n:x.n,cap:x.cap,pill:x.pill,chips:x.chips}; }));
     var side=ss.side[i], horiz=side==="b"||side==="t", k=cnt[SIDE_NAMES.indexOf(side)]||1;
-    var w=horiz?((tall?wide-2*sideW-4:wide-2)/k)-2:sideW-3, h=horiz?SIDE_H-.6:(tall?57:midH)/k-.6, cw=fitCw(ms,w,h), col=UI.colorOf(G,i);
+    var w=horiz?((tall?wide-2*sideW-4:wide-2)/k)-2:sideW-3, h=horiz?SIDE_H-.6:(tall?57:midH)/k-.6, fz=fitZone(items,w,h), col=UI.colorOf(G,i);
     var act=!G.roundOver&&G.turn===i;
-    zones[side].push('<div class="rvz'+(act?" act":"")+'" data-seat="'+i+'" data-side="'+side+'" style="--c:'+col+';--mcw:'+cw+'vh"><div class="rvzn"><span class="rd" style="background:'+col+'"></span>'+esc(q.name)+'</div>'+
-      '<div class="rvmelds">'+(ms.length?ms.map(function(x){ return UI.meldHTML(x.m,G,{cls:(ctx.flashMeld===x.m.id?"flash":"")}); }).join(""):'<span class="empty">no melds</span>')+'</div></div>');
+    zones[side].push('<div class="rvz'+(act?" act":"")+'" data-seat="'+i+'" data-side="'+side+'" data-gm="'+fz.gm+'" style="--c:'+col+';--mcw:'+fz.cw+'vh;--lgw:'+fz.wl+'vh"><div class="rvzn"><span class="rd" style="background:'+col+'"></span>'+esc(q.name)+'</div>'+
+      '<div class="rvmelds">'+(items.length?ms.map(function(m){ return UI.meldHTML(m,G,{cls:(ctx.flashMeld===m.id?"flash":"")}); }).join("")+gs.map(function(x){ return x.html; }).join(""):'<span class="empty">no melds</span>')+'</div></div>');
   });
   var nd=G.discard.length, dcw=7, midW=wide-2*sideW-14, step=Math.min(4.4,Math.max(1.2,(midW-34)/Math.max(nd,1))), ml=-(dcw-step);
   var disc=nd?G.discard.map(function(c,i){ return UI.cardHTML(c,{cls:(ctx.pf!=null&&i>=ctx.pf?"pf ":"")+(ctx.flashCard===c.id?"flash":""),style:"margin-left:"+(i?ml:0)+"vh"}); }).join(""):'<span class="none">Discard pile is empty</span>';

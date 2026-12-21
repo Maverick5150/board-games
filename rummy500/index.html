@@ -752,9 +752,16 @@ function loadSaved(d){
   if(!(d.between===true&&G.roundOver&&typeof G.roundOver==="object"&&Array.isArray(G.roundOver.rows)&&!G.over)) G.roundOver=null;   // a mid-round save; a between-rounds one keeps its summary
   /* saves from before the Persian deck fix hold 2 jokers: deal the published 4 from the next round on */
   if(G.o&&G.o.jokerMode==="group"&&G.o.jokers===2&&d.cfg&&d.cfg.version==="persian"&&!(d.cfg.over&&d.cfg.over.jokers!=null)) G.o.jokers=4;
+  /* 2026-12-21: the starting rules changed (cards.js START_OVER: "Any card must be used" in place of "Deepest pile card needs a NEW meld"). A saved Standard game still on
+     the old pair (deepest-new-meld on, pickup buried) is moved to the new pair ONCE (G.rvStart2 marks the save as seen, so a later deliberate change back is kept); every other rule stays */
+  let moved=false;
+  if(G.o&&!G.rvStart2){ G.rvStart2=1;
+    if((d.cfg||{}).version==="standard"&&G.o.deepestNewMeld===true&&(G.o.pickup||"buried")==="buried"){
+      G.o.deepestNewMeld=false; G.o.pickup="always"; G.mustNew=false; moved=true;
+      if(d.cfg){ const ov=Object.assign({},d.cfg.over); delete ov.deepestNewMeld; ov.pickup="always"; d.cfg.over=ov; } } }
   Object.assign(cfg,d.cfg||{}); cfg.speed=normSpeed((d.cfg||{}).speed); cfg.skill=normSkill((d.cfg||{}).skill||d.G.skill); G.skill=cfg.skill; if(window.Rummy&&Rummy.Brain&&Rummy.Brain.afterLoad) Rummy.Brain.afterLoad(G); sel.clear(); pileFrom=null; flashCards={}; flashMeld=null; handoffOk=null; lastTurn=-1; drawnAt={}; busy=false;
   stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey="";   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing
-  logLines=[]; say("Saved game loaded — round "+G.round,true);
+  logLines=[]; say("Saved game loaded — round "+G.round+(moved?" · pile rule updated: a card from the pile may now go into a lay-off":""),true);
   closeBox(); closeHandoff(); closeWin(); showSetup(false); Sound.skip();
   setSpeedSeg(); setSkillSeg(); drawSetup();   // the New game page shows the loaded game's settings
   clockOn(); armBack();
