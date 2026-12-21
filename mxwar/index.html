@@ -302,6 +302,14 @@
     grid-template-areas:"yl . tl" "yc w tc" "n n n" "e e e"; column-gap:.4rem; row-gap:.1rem; align-items:center; justify-items:center; padding:.3rem .55rem .35rem; border-radius:var(--r-md,.75rem);
     background:rgba(9,10,14,.88); box-shadow:inset 0 0 0 2px var(--hr,#e7ca90), 0 .3rem .9rem rgba(0,0,0,.5); color:var(--text-1); pointer-events:none; --hr:#e7ca90}
   .mx-hres[hidden]{display:none}
+  /* NO CARDS ON THE RACE PICTURE (the CEO, 2026-12-21: "the card box on the bottom left of the screen ... the cards shouldn't be on the screen at all. Just completely remove the cards off the screen"):
+     over the 3D race neither the cards window (the resting chip, the corner window, the big one) nor the hand-result card is shown; the race, its tower, the banners and the Flip / Auto
+     buttons stay. The 2D track (no WebGL, or Classic 2D) keeps its cards window: it is that view's only table. */
+  body.mx-3d .mx-table, body.mx-3d .mx-hres{display:none !important}
+  /* ... and the timing tower has no card column over the 3D race (its row keeps the place, the name, the last lap and the gap) */
+  body.mx-3d .mx-tw__c{display:none !important}
+  html body.mx-3d .mx-tw li{grid-template-columns:1.6rem auto minmax(0,1fr) 3.7rem 4.3rem}
+  html[data-tv] body.mx-3d .mx-tw li{grid-template-columns:1.6rem auto minmax(0,1fr) 4.2rem 4.4rem}
   .mx-hres.is-win{--hr:#46d17c} .mx-hres.is-lose{--hr:#ff5a4d} .mx-hres.is-war{--hr:#f5b53d}
   .mx-hres__l{font:700 var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200); max-width:7rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .mx-hres__l--y{grid-area:yl} .mx-hres__l--t{grid-area:tl}

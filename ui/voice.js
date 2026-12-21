@@ -19,7 +19,9 @@
    Edge and Chrome), else captions only.
    HOW IT SOUNDS (v48, the CEO 2026-12-20: "the announcers sound so robotic. I want them to sound normal, like human beings talking"): a stock device
    voice sounds robotic when it is pitched down, slowed down and made to read one long sentence in one breath, so none of that is done any more.
-     1 THE VOICE: the best English voice the device has wins, by QUALITY (natural / neural / online natural voices first, then Siri, premium, enhanced,
+     (2026-12-21, the CEO: "There should be no woman announcers at all. There needs to be 2 male announcers": the order below now applies INSIDE the class of men: a known
+       man (quality 40 or better) first, then a voice of unknown gender, then a woman's voice last, pitched low and said plainly in the Menu; see gclass(), lowOf() and nativeAuto().)
+     1 THE VOICE: among the men the best English voice wins, by QUALITY (natural / neural / online natural voices first, then Siri, premium, enhanced,
        Google's own voices, plain standard voices, and last the old robots: eSpeak, Pico, old desktop SAPI, compact). A man's voice is only a tie-break
        between voices of the same quality (the old men-only rule is gone: a good natural voice of anyone beats a robotic man). Two announcers get two
        different voices when the device has a second voice nearly as good, else one voice with a few percent of pitch and speed apart. The player may
@@ -143,7 +145,7 @@ function deliver(it){
     if(last&&n>1) r*=0.97;                                  /* the last phrase slows a touch */
     if(crash){ if(ooh){ r*=bad?0.80:0.84; p*=bad?0.87:0.91; } else { r*=bad?0.93:0.98; p*=bad?0.96:0.99; } }
     else if(first&&c.inter&&lv>=2){ p*=1.04; r*=1.03; }     /* an excited "Whoa!": higher and quicker */
-    return {t:c.t,r:+clampN(r,0.75,1.28).toFixed(3),p:+clampN(p,0.82,1.13).toFixed(3),pause:c.pause,inter:c.inter,end:c.end};
+    return {t:c.t,r:+clampN(r,0.75,1.28).toFixed(3),p:+clampN(p,0.5,1.13).toFixed(3),pause:c.pause,inter:c.inter,end:c.end};
   });
   return {chunks:chunks,ev:ev};
 }
@@ -237,9 +239,26 @@ function classify1(v){
   if(NOVELTY.test(n)){ r.why="novelty"; return r; }
   var gd=genderOf(n); r.g=gd.g; r.person=gd.person||personOf(n); r.label=labelOf(name);
   r.net=v.localService===false||/(^|[^a-z])(network|online)([^a-z]|$)/.test(n);
-  r.q=qualityOf(n); r.tier=tierOf(r.q);
-  r.s=r.q+(l==="en-us"?6:l==="en-gb"?4:/^en-(au|ca|ie|nz)/.test(l)?2:0)+(gd.g==="m"?8:0)+(v.default?1:0)-(r.net?4:0);
+  r.q=qualityOf(n); r.tier=tierOf(r.q); r.gc=gclass(gd.g,r.q);
+  /* the gender class comes BEFORE quality (r.gc * 1000): a man's voice always speaks before a voice of unknown gender, a woman's only when nothing else exists */
+  r.s=r.q+(l==="en-us"?6:l==="en-gb"?4:/^en-(au|ca|ie|nz)/.test(l)?2:0)+(v.default?1:0)-(r.net?4:0)+r.gc*1000;
   r.ok=true; return r;
+}
+/* THE ANNOUNCERS ARE MEN (the CEO, 2026-10-18 "I need men announcers", and again 2026-12-21 after the best-quality-of-anyone rule of v48 gave him a woman on his Fire Stick:
+   "there should be no woman announcers at all, there needs to be 2 male announcers"). GENDER CLASS: 2 = a man's voice (named as one) that is not a robot, 1 = a voice not
+   known to be anyone's (or a robotic man), 0 = a woman's voice. Class first, then quality. A device with a man's voice gets two men (two different men when it has them,
+   else one man told apart by a few percent of pitch). A device with no man's voice speaks with the best voice not known to be a woman's, and failing that with a
+   woman's voice pitched LOW (lowOf), and the Menu says so: the fix then is a man's voice installed on the device. */
+function gclass(g,q){ return g==="f"?0:(g==="m"&&q>=40)?2:1; }
+/* how far a voice is pitched down: a man's voice not at all, an unknown voice a little, a woman's voice a lot (the analyst, the deeper of the two, a little more) */
+function lowOf(who){
+  var c=null;
+  try{
+    if(S.engine==="native"){ var n=S.nat, v=n&&(who==="b"?(n.b||n.a):n.a); if(v&&v.name) c=classify({name:v.name,lang:v.lang||"en-US",localService:true}); }
+    else if(S.engine==="speech"){ var w=S.chosen&&(who==="b"?(S.chosen.b||S.chosen.a):S.chosen.a); if(w) c=classify(w); }
+  }catch(e){ c=null; }
+  if(!c||!c.ok) return 1;
+  return c.gc===0?(who==="b"?0.66:0.74):c.gc===1?(who==="b"?0.86:0.90):1;
 }
 function score(v){ return classify(v).s; }
 /* the voices that may speak, best first: English, not a novelty voice, not an online voice when the device is offline, not one dropped for failing */
@@ -256,17 +275,18 @@ function chooseVoices(list){
   var all=usable(list); if(!all.length) return null;
   var a=S.pick.a&&all.filter(function(x){ return x.v.name===S.pick.a; })[0]||all[0];
   var b=S.pick.b&&all.filter(function(x){ return x.v.name===S.pick.b; })[0]||null;
-  if(!b){ var floor=Math.min(a.c.q,all[0].c.q)-12; b=all.filter(function(x){ return x.c.person!==a.c.person&&x.v.name!==a.v.name&&x.c.q>=floor; })[0]||null; }
+  if(!b){ var floor=Math.min(a.c.q,all[0].c.q)-30; b=all.filter(function(x){ return x.c.person!==a.c.person&&x.v.name!==a.v.name&&x.c.gc>=a.c.gc&&x.c.q>=floor; })[0]||null; }   /* the analyst: another person of the same class (a man for a man), not a much poorer voice */
   S.same=!b; if(!b) b=a;
   return {a:a.v,b:b.v,level:a.c.tier};
 }
-function info(v){ if(!v) return null; var c=classify(v); return {name:v.name,lang:v.lang||"",local:v.localService!==false&&!c.net,net:!!c.net,male:c.g==="m",female:c.g==="f",label:c.label||v.name,tier:c.tier,tierLabel:TIERW[c.tier]||"",q:c.q}; }
+function info(v){ if(!v) return null; var c=classify(v); return {name:v.name,lang:v.lang||"",local:v.localService!==false&&!c.net,net:!!c.net,male:c.g==="m",female:c.g==="f",man:c.gc===2,label:c.label||v.name,tier:c.tier,tierLabel:TIERW[c.tier]||"",q:c.q}; }
 function natInfo(o){
   if(!o||!o.name) return null; var c=classify({name:o.name,lang:o.lang||"en-US",localService:true});
-  return {name:o.name,lang:o.lang||"",local:true,net:false,male:c.g==="m",female:c.g==="f",label:labelOf(o.name),tier:c.ok?c.tier:"standard",tierLabel:TIERW[c.ok?c.tier:"standard"]||"",q:c.ok?c.q:58};
+  return {name:o.name,lang:o.lang||"",local:true,net:false,male:c.g==="m",female:c.g==="f",man:c.ok&&c.gc===2,label:labelOf(o.name),tier:c.ok?c.tier:"standard",tierLabel:TIERW[c.ok?c.tier:"standard"]||"",q:c.ok?c.q:58};
 }
-/* the pitch of an announcer: with one voice for both, the analyst sits a few percent lower and the caller a few higher (told apart without sounding like another man) */
-function pitchOf(who){ return S.same?(who==="a"?1.02:0.96):(S.pitch[who]||1); }
+/* the pitch of an announcer: with one voice for both, the analyst sits a few percent lower and the caller a few higher (told apart without sounding like another man);
+   a voice that is not a man's is pitched down (lowOf) */
+function pitchOf(who){ return (S.same?(who==="a"?1.02:0.96):(S.pitch[who]||1))*lowOf(who); }
 
 function setReady(engine){
   var key=S.why+"|"+S.info+"|"+S.level+"|"+S.bk+"|"+(S.chosen&&S.chosen.a?S.chosen.a.name:"")+"|"+(S.chosen&&S.chosen.b?S.chosen.b.name:""), was=S.ready&&S.engine===engine&&S.told===key;
@@ -315,17 +335,33 @@ function useNative(br){
   try{ ch=JSON.parse(br.ttsChosen()||"null"); }catch(e){ ch=null; }
   if(!ch||!ch.a||!ch.a.name){ S.bridge=null; S.bst="no-male-voice"; S.binfo=nativeNote(br); webSpeechOrCaptions("no-male-voice"); return; }   /* it says it can speak but names no voice: not used */
   var ca=classify({name:ch.a.name,lang:ch.a.lang||"en-US",localService:true});
-  S.list=list; S.nat=ch; S.same=!ch.b||ch.same===true; S.level=ca.ok?ca.tier:"standard"; S.lower=false; S.bridge=br; S.unlocked=true; S.why=""; S.info="";
-  if(S.pick.a) nativePick("a"); if(S.pick.b) nativePick("b");   /* a voice picked earlier (kept on this device) is handed to the app now that it is ready */
+  S.list=list; S.nat=ch; S.same=!ch.b||ch.same===true||ch.b.name===ch.a.name; S.level=ca.ok?ca.tier:"standard"; S.lower=false; S.bridge=br; S.unlocked=true; S.why=""; S.info="";
+  /* the voices are handed to the app now that it is ready: the one picked earlier (kept on this device), else the best MEN's voices of its list (the app's own
+     Auto picks the most human voice of anyone, which on a Fire Stick with no man named in its list was a woman's: the CEO, 2026-12-21) */
+  nativePick("a"); nativePick("b");
   setReady("native");
+}
+/* the app's voices as the page ranks them (men first, then quality): the app lists every English voice it has, best by ITS grade first */
+function nativeRows(){
+  return (S.list||[]).map(function(o){ if(!o||!o.name) return null; return {o:o,c:classify({name:o.name,lang:o.lang||"en-US",localService:true})}; })
+    .filter(function(x){ return x&&x.c.ok; }).sort(function(x,y){ return y.c.s-x.c.s||(x.o.name<y.o.name?-1:x.o.name>y.o.name?1:0); });
+}
+/* the voice Auto means for "a" / "b" here: the caller the best man, the analyst another man (a different person within 30 quality points), else the caller's voice again
+   (the two are then told apart by pitch); "" when the app listed nothing */
+function nativeAuto(who){
+  var rows=nativeRows(); if(!rows.length) return "";
+  var pa=S.pick.a&&rows.filter(function(x){ return x.o.name===S.pick.a; })[0], a=pa||rows[0];
+  if(who!=="b") return a.o.name;
+  var b=rows.filter(function(x){ return x.c.person!==a.c.person&&x.o.name!==a.o.name&&x.c.gc>=a.c.gc&&x.c.q>=a.c.q-30; })[0];
+  return (b||a).o.name;
 }
 /* the app (2026-12-20 and later: bridge.setVoice) speaks with the voice the person picked for who ("a" / "b"; "" = Auto) and says what it uses now (ttsChosen's shape). An older app has no
    setVoice: it keeps its own two voices. Returns true when the app took the pick. */
 function nativePick(who){
   var br=S.bridge; if(!br||typeof br.setVoice!=="function") return false;
   try{
-    var r=JSON.parse(br.setVoice(who,S.pick[who]||"")||"null");
-    if(r&&r.a&&r.a.name){ S.nat=r; S.same=!r.b||r.same===true; var c=classify({name:r.a.name,lang:r.a.lang||"en-US",localService:true}); S.level=c.ok?c.tier:"standard"; return true; }
+    var r=JSON.parse(br.setVoice(who,S.pick[who]||nativeAuto(who)||"")||"null");
+    if(r&&r.a&&r.a.name){ S.nat=r; S.same=!r.b||r.same===true||r.b.name===r.a.name; var c=classify({name:r.a.name,lang:r.a.lang||"en-US",localService:true}); S.level=c.ok?c.tier:"standard"; return true; }
   }catch(e){}
   return false;
 }
@@ -607,7 +643,7 @@ function configure(c){
 function setVoice(who,name){
   who=who==="b"?"b":"a"; var was=S.pick[who]; S.pick[who]=name||null;
   if(S.engine==="speech"&&was!==S.pick[who]){ var c=chooseVoices(S.list); if(c){ S.chosen=c; S.level=c.level; S.told=""; setReady("speech"); } }
-  else if(S.engine==="native"&&S.bridge&&was!==S.pick[who]){ if(nativePick(who)){ S.told=""; setReady("native"); } }
+  else if(S.engine==="native"&&S.bridge&&was!==S.pick[who]){ var took=nativePick(who); if(took&&who==="a"&&!S.pick.b) nativePick("b"); if(took){ S.told=""; setReady("native"); } }   /* (the analyst follows the caller's new voice: another man, not a copy) */
   return api.voices();
 }
 
@@ -656,6 +692,11 @@ function status(o){
     else if(S.level==="blind") on="Voice: ON, the speech engine's own voice. The engine lists no voices, so it could not be checked or chosen.";
     else if(S.level) on="Voice: ON, English voice "+two+(S.pick.a?" (your choice).":".");
     else on="Voice: ON.";
+    if(v.a&&S.level!=="oldapp"&&S.level!=="blind"&&!v.a.man){
+      st.lower=true;
+      on+=v.a.female?" "+noun.charAt(0).toUpperCase()+noun.slice(1)+" has no man's voice, so the announcers use a woman's voice pitched low. A man's English voice installed in the device's speech settings replaces it."
+        :" This voice is not known to be a man's, so it is pitched a little low. A man's English voice installed in the device's speech settings would replace it.";
+    }
     if(S.level==="basic") on+=" This voice sounds robotic."+(v.list&&v.list.length>1?" If a better one is listed, choose it under Announcer voice.":" Install a better English voice in the device's speech settings.");
     if(S.engine==="speech"&&!S.unlocked&&!S.spoke) on+=" Browsers stay silent until a button is pressed once: press OK or tap the screen.";
     if(S.engine==="speech"&&!S.spoke&&S.silent>=2) on+=" The speech engine has been given lines but has not started speaking yet.";
@@ -691,7 +732,7 @@ var api={
     init();
     var picks={a:S.pick.a||"",b:S.pick.b||""};
     if(S.engine==="speech") return {a:info(S.chosen&&S.chosen.a),b:info(S.chosen&&S.chosen.b),same:S.same,list:voiceList(S.list).map(info),level:S.level,lower:false,picks:picks,engine:"speech",canPick:true};
-    if(S.engine==="native"){ var n=S.nat||{}; return {a:natInfo(n.a),b:natInfo(n.b||n.a),same:S.same,list:S.list.map(natInfo).filter(Boolean),level:S.level,lower:false,picks:picks,engine:"native",canPick:!!(S.bridge&&typeof S.bridge.setVoice==="function")}; }
+    if(S.engine==="native"){ var n=S.nat||{}; return {a:natInfo(n.a),b:natInfo(n.b||n.a),same:S.same,list:nativeRows().map(function(x){ return natInfo(x.o); }).filter(Boolean),level:S.level,lower:false,picks:picks,engine:"native",canPick:!!(S.bridge&&typeof S.bridge.setVoice==="function")}; }
     return {a:null,b:null,same:false,list:[],why:S.why,picks:picks,engine:S.engine||"captions"};
   },
   status:status,test:test,

@@ -789,8 +789,13 @@ function create(o){
     return cntV(cards,"card","cards");
   }
   function clockWords(sec){ var m=Math.floor(sec/60); return m>=2?V(numV(m).c+" minutes",words(m)+" minutes"):m===1?V("one minute"):V("under a minute"); }
+  /* the seconds left on the race clock. THE CLOCK ON THE SCREEN is the authority (the CEO, 2026-12-21: "the announcer says one minute to go when there are two
+     minutes to go plus a lap"): beat.js clockHead counts the format's minutes down against the race clock the picture is at (rclock), and the laps shown
+     are the quicker ones (PACE_SX / PACE_MX), so the old sum of the researched laps below ran about 1 / pace too fast. It stays only for a race with no time model. */
   function clockLeft(){
     var r=A.race; if(!r||!r.timed||!r.gated) return null;
+    var tm=A.R&&A.R.tm;
+    if(tm&&tm.fmt&&tm.fmt.min>0){ var rc=rclock(); if(rc!=null) return tm.fmt.min*60-rc/1000; }
     var lap=Math.max(1,r.lap), done=0, k; for(k=1;k<lap;k++) done+=k===1&&r.fl>0?r.fl:r.lapS;
     var cur=lap===1&&r.fl>0?r.fl:r.lapS, frac=Math.max(0,Math.min(1,(A.now-r.lapAt)/Math.max(1,lapLen(lap))));
     return r.timed.sec-(done+frac*cur);
@@ -798,10 +803,18 @@ function create(o){
   function firstFinalWinner(){ var RG=A.G&&A.G.round; if(!RG) return null; var f=RG.races.filter(function(x){ return x.st<0&&x.res; })[0]; return f?f.res[0]:null; }
 
   /* ---------------- rendering one line from the bank ---------------- */
-  function parse(ev){ var E=EV[ev]; if(!E) return []; if(!E._p){ E._p=E.L.map(function(t,i){ var a=t.split("|"); return {id:ev+"#"+i,role:a[0],tags:a[1]?a[1].split(" ").filter(Boolean):[],text:a.slice(2).join("|")}; }); } return E._p; }
+  /* NO CARD TALK (the CEO, 2026-12-21: "the cards shouldn't be on the screen at all, and the announcer should not be talking about the cards. It should be focusing on the race"):
+     a template that says card / cards / deck / flip / dealt / shuffle / kitty / war, or fills a card slot ({card} {cardName} {cardp} {cards} ...), is never said, and the card
+     events (the wars, the wild card, the kitty, the deadlock, the wars of a simmed race) are never called. The race itself stays: the order, the gaps in seconds, the laps, the
+     clock, the passes, the crashes, the flag. o.cards = true (tests, an old page) brings the card talk back. The templates keep their numbers (a played line is remembered by id). */
+  var CARDTALK=/\b(?:cards?|deck|decks|flip(?:s|ped|ping)?|dealt|shuffl\w*|kitty|wars?)\b|\{(?:card\w*|wcard|stack\w*|kitty\w*|wars?\w*)\}/i;
+  var CARDTAG=/^(?:war|wars|warsWon|ywars)$/;   /* a template tagged for a war fact is card talk too */
+  var CARDEV={war_start:1,double_war:1,triple_war:1,war_won:1,sim_wars:1,kitty:1,wild_card:1,deadlock:1};
+  function parse(ev){ var E=EV[ev]; if(!E) return []; if(!E._p){ E._p=E.L.map(function(t,i){ var a=t.split("|"), tx=a.slice(2).join("|"); return {id:ev+"#"+i,role:a[0],tags:a[1]?a[1].split(" ").filter(Boolean):[],text:tx,card:CARDTALK.test(tx)||(a[1]?a[1].split(" ").some(function(t){ return CARDTAG.test(t); }):false)}; }); } return E._p; }
   function tplTags(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.tags:[]; }
   function tplText(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.text:""; }
   function eligible(tp,ctx){
+    if(tp.card&&!o.cards) return false;   /* no card talk (see parse) */
     var e=era(), Gs=A.G;
     for(var i=0;i<tp.tags.length;i++){ var t=tp.tags[i], ok=eraOK(t,e);
       if(ok===false) return false; if(ok===true) continue;
@@ -821,6 +834,7 @@ function create(o){
   }
   var SAIDMS=2400000;   /* (v48) the same words are not said twice inside 40 minutes: a whole race (it was 10 minutes, and a 20-lap main event is longer: the same sentence came round twice in one race) */
   function render(ev,role,ctx,strict){
+    if(CARDEV[ev]&&!o.cards) return null;   /* no card talk: a war, the wild card, the kitty and the deadlock are not called */
     var P=parse(ev).filter(function(tp){ return tp.role===role&&eligible(tp,ctx); });
     if(!P.length) return null;
     var now=A.now, rec={}; A.recent.forEach(function(id){ rec[id]=1; });
@@ -2907,8 +2921,9 @@ function create(o){
         q("clock",{role:"C",followP:0.25,ctx:function(){ if(r.timeUp) return null; var c=baseCtx(); c.facts.ev="clock"; c.facts.clock=m; c.facts.named=[]; c.slots.clock=clockWords(m+1); var cur=r.cur||[]; if(cur[1]&&!cur[1].out){ c.facts.order=[seatId(cur[0].s),seatId(cur[1].s)]; } return c; },ttl:8,pri:1}); }
       else if(left<=m-45) r.clockSaid[m]=true;
     });
-    if(left<=0&&!r.timeUp&&r.lap===r.timed.k0){ r.timeUp=true;
-      q("time_up",{role:"C",followP:lapLen(r.lap)>=40000?0.4:0,ctx:function(){ if(r.lap!==r.timed.k0) return null; var c=baseCtx(); c.facts.ev="time_up"; c.facts.plus=r.timed.plus; c.facts.lap=r.lap; c.facts.named=[]; c.slots.plus=cntV(r.timed.plus,"lap","laps"); return c; },ttl:8,pri:2}); }
+    var onClock=!!(A.R&&A.R.tm&&A.R.tm.fmt&&A.R.tm.fmt.min>0);   /* the race clock of the time model: the lap it runs out on is the clock's own, not the researched lap k0 */
+    if(left<=0&&!r.timeUp&&(onClock||r.lap===r.timed.k0)){ r.timeUp=true;
+      q("time_up",{role:"C",followP:lapLen(r.lap)>=40000?0.4:0,ctx:function(){ if(!onClock&&r.lap!==r.timed.k0) return null; var c=baseCtx(); c.facts.ev="time_up"; c.facts.plus=r.timed.plus; c.facts.lap=r.lap; c.facts.named=[]; c.slots.plus=cntV(r.timed.plus,"lap","laps"); return c; },ttl:8,pri:2}); }
     else if(left<=0) r.timeUp=true;
   }
 
@@ -3225,6 +3240,7 @@ function create(o){
   return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
     state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),pause:safe(pause),resume:safe(resume),
     history:function(){ return A.hist.slice(); },queue:function(){ return A.q.map(function(x){ return {ev:x.ev,pri:x.pri,due:x.due,exp:x.exp,after:x.after}; }); },
+    clockLeft:safe(clockLeft,null),   /* the seconds left on the race clock as the announcer knows them (a test compares it with the clock on the screen) */
     _A:A};
 }
 
