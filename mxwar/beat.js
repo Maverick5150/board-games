@@ -29,7 +29,14 @@ var D=10000, U=100000;   /* beat ms of the LEGACY beat (a race built or saved be
    0.83 with a 2.5 s lead, 0.93 with 4 s; the clock eases down only when the room left is under 30% of the lead, track.js easeMs). PACE: the race's lap times are PACE x the researched real lap (the CEO:
    "the riders are going real slow, they should go at a natural speed, like on TV": the researched laps are real but the layouts' lengths make 36 km/h on a stadium
    and 53 km/h outdoors). A race made before this keeps every old rule: all of it hangs on tm.D / tm.w1 / tm.lk / tm.P.hv and the P values built in init(). */
-var HAND_MS=1250, START_MS=10000, LOCK_MS=4000, PACE=0.85;   /* (HAND_MS 1250: a hand about every 1.25 s; LOCK_MS 4000: the cards turn 4 s before their window; PACE 0.85: laps 15% quicker than researched) */
+var HAND_MS=1250, START_MS=10000, LOCK_MS=4000, PACE=0.85;   /* (HAND_MS 1250: a hand about every 1.25 s; LOCK_MS 4000: the cards turn 4 s before their window; PACE 0.85: laps 15% quicker than researched = the pace of mxwar-v31..v39, the reference the lap counts are kept to) */
+/* THE SECOND LIFT (the CEO, 2026-12-21, "Riders are moving way too slow", the second time; brief 60): a stadium (Supercross, the SMX stadium nights) lap is PACE_SX x the researched lap, an outdoor lap PACE_MX x.
+   Measured (BG_audit/games/mxwar/fix16): at 0.85 the stadium average was 35-50 km/h (peaks 55-71) and the outdoor 55-83 (the researched laps are real, the layouts are short: Anaheim 658 m, not 0.9-1.2 km).
+   THE RACE KEEPS ITS LENGTH IN REAL MINUTES: a timed race ("20 min + 1 lap") runs the same minutes and so more laps by itself; a race of a lap COUNT gets PACE / its pace x the laps (tm.L and o.len; 20 laps at
+   0.85 -> 24 at 0.72, the same 16 minutes). A race made before (no tm.pace in its state, or tm.p0 / tm.pace saved by v39 = 0.85) keeps its own numbers: all of it is read from G.tm. info.pace (tests) sets one pace for
+   every class; info.keepLen (a lap count the player or a test chose) is never scaled. */
+var PACE_SX=0.72, PACE_MX=0.80;
+function paceOf(ser){ return ser==="mx"?PACE_MX:PACE_SX; }
 function dOf(tm){ return tm&&tm.D>0?tm.D:D; }                      /* a hand's window (ms) */
 function w1Of(tm){ return tm&&tm.w1>0?tm.w1:dOf(tm); }             /* the first window (the gate's hand) */
 function lkOf(tm){ return tm&&tm.lk>0?tm.lk:1000; }               /* ms before its window that a hand's cards turn */
@@ -107,7 +114,7 @@ function init(G,info){
   var p=+info.p||55;
   if(+info.b>0&&info.b<p) P.a=Math.max(0.03,Math.min(0.09,(1-info.b/p)*1.12));
   var fl=+info.fl>0?+info.fl:p, bb=+info.b>0?+info.b:0;
-  var hand=+info.hand>0?+info.hand:HAND_MS, fast=hand<D, pace=fast?(+info.pace>0?+info.pace:PACE):1;
+  var hand=+info.hand>0?+info.hand:HAND_MS, fast=hand<D, pace=fast?(+info.pace>0?+info.pace:paceOf(ser)):1;
   var p0=p;
   if(fast){   /* the fast hands: every per-hand constant that was a share of a 10 s beat becomes the same share of this hand (a rate per second stays the same) */
     var kD=hand/D;
@@ -120,8 +127,9 @@ function init(G,info){
     P.gapMin=1500;                                    /* two riders are never back on their bikes within this (ms) */
     p=p*pace; fl=fl*pace; if(bb>0) bb=bb*pace;
   }
-  var fmt=fmtOf(info);
-  G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:Math.max(1,G.o.len|0||info.L|0), Lr:Math.max(1,G.o.len|0||info.L|0), fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:P.T1, P:P,
+  var fmt=fmtOf(info), L0=Math.max(1,G.o.len|0||info.L|0);
+  if(fast&&!info.keepLen&&pace<PACE){ L0=Math.max(2,Math.round(L0*PACE/pace)); G.o.len=L0; }   /* the lap count follows the quicker laps: the race stays as long in minutes (see PACE_SX); a timed race's count is its estimate only (the clock decides) */
+  G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:L0, Lr:L0, fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:P.T1, P:P,
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; }
