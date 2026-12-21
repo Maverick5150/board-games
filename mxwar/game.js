@@ -605,13 +605,13 @@ function drawAnn(){
   annSeg("annChat","data-ch",[["less","Less"],["normal","Normal"],["more","More"]],s.chatter,function(x){ BOOTH.set("chatter",x); drawAnn(); });
   var vol=[0.45,0.75,1].reduce(function(b,x){ return Math.abs(x-s.vol)<Math.abs(b-s.vol)?x:b; },1);
   annSeg("annVol","data-vo",[["0.45","Soft"],["0.75","Medium"],["1","Loud"]],String(vol),function(x){ BOOTH.set("vol",+x); drawAnn(); });
-  var pick=v.engine==="speech"&&v.list.length>1&&s.mode==="voice";
+  var pick=(v.engine==="speech"||(v.engine==="native"&&v.canPick))&&v.list.length>1&&s.mode==="voice";
   $("annVoices").hidden=!pick||off;
   if(pick){ annVoiceSelect("annVa",v.list,s.a,v.la||v.a); annVoiceSelect("annVb",v.list,s.b,v.lb||v.b); }
   $("annVol").parentNode.hidden=s.mode!=="voice";
   $("annHear").hidden=off;
   var st=BOOTH.voiceStatus(), note=st.text;
-  if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"?" This app uses the device's own speech engine and picks the voice itself, so there is no voice list to choose from here.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
+  if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"&&!v.canPick?" This app is older and picks the voice itself, so there is no voice list to choose from here: install the newer app.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
   else if(!off&&s.mode==="voice"&&v.ready) note+=" Wes Calloway and Hutch Bramlett show as captions.";
   $("annNote").textContent=note;
 }

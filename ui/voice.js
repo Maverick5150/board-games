@@ -315,7 +315,19 @@ function useNative(br){
   try{ ch=JSON.parse(br.ttsChosen()||"null"); }catch(e){ ch=null; }
   if(!ch||!ch.a||!ch.a.name){ S.bridge=null; S.bst="no-male-voice"; S.binfo=nativeNote(br); webSpeechOrCaptions("no-male-voice"); return; }   /* it says it can speak but names no voice: not used */
   var ca=classify({name:ch.a.name,lang:ch.a.lang||"en-US",localService:true});
-  S.list=list; S.nat=ch; S.same=!ch.b||ch.same===true; S.level=ca.ok?ca.tier:"standard"; S.lower=false; S.bridge=br; S.unlocked=true; S.why=""; S.info=""; setReady("native");
+  S.list=list; S.nat=ch; S.same=!ch.b||ch.same===true; S.level=ca.ok?ca.tier:"standard"; S.lower=false; S.bridge=br; S.unlocked=true; S.why=""; S.info="";
+  if(S.pick.a) nativePick("a"); if(S.pick.b) nativePick("b");   /* a voice picked earlier (kept on this device) is handed to the app now that it is ready */
+  setReady("native");
+}
+/* the app (2026-12-20 and later: bridge.setVoice) speaks with the voice the person picked for who ("a" / "b"; "" = Auto) and says what it uses now (ttsChosen's shape). An older app has no
+   setVoice: it keeps its own two voices. Returns true when the app took the pick. */
+function nativePick(who){
+  var br=S.bridge; if(!br||typeof br.setVoice!=="function") return false;
+  try{
+    var r=JSON.parse(br.setVoice(who,S.pick[who]||"")||"null");
+    if(r&&r.a&&r.a.name){ S.nat=r; S.same=!r.b||r.same===true; var c=classify({name:r.a.name,lang:r.a.lang||"en-US",localService:true}); S.level=c.ok?c.tier:"standard"; return true; }
+  }catch(e){}
+  return false;
 }
 /* why = the reason to give when there is no speech at all (default: found from the voice list; "starting" while the app's own engine is still coming up) */
 function webSpeechOrCaptions(why){
@@ -595,6 +607,7 @@ function configure(c){
 function setVoice(who,name){
   who=who==="b"?"b":"a"; var was=S.pick[who]; S.pick[who]=name||null;
   if(S.engine==="speech"&&was!==S.pick[who]){ var c=chooseVoices(S.list); if(c){ S.chosen=c; S.level=c.level; S.told=""; setReady("speech"); } }
+  else if(S.engine==="native"&&S.bridge&&was!==S.pick[who]){ if(nativePick(who)){ S.told=""; setReady("native"); } }
   return api.voices();
 }
 
@@ -677,8 +690,8 @@ var api={
   voices:function(){
     init();
     var picks={a:S.pick.a||"",b:S.pick.b||""};
-    if(S.engine==="speech") return {a:info(S.chosen&&S.chosen.a),b:info(S.chosen&&S.chosen.b),same:S.same,list:voiceList(S.list).map(info),level:S.level,lower:false,picks:picks,engine:"speech"};
-    if(S.engine==="native"){ var n=S.nat||{}; return {a:natInfo(n.a),b:natInfo(n.b||n.a),same:S.same,list:S.list.map(natInfo).filter(Boolean),level:S.level,lower:false,picks:picks,engine:"native"}; }
+    if(S.engine==="speech") return {a:info(S.chosen&&S.chosen.a),b:info(S.chosen&&S.chosen.b),same:S.same,list:voiceList(S.list).map(info),level:S.level,lower:false,picks:picks,engine:"speech",canPick:true};
+    if(S.engine==="native"){ var n=S.nat||{}; return {a:natInfo(n.a),b:natInfo(n.b||n.a),same:S.same,list:S.list.map(natInfo).filter(Boolean),level:S.level,lower:false,picks:picks,engine:"native",canPick:!!(S.bridge&&typeof S.bridge.setVoice==="function")}; }
     return {a:null,b:null,same:false,list:[],why:S.why,picks:picks,engine:S.engine||"captions"};
   },
   status:status,test:test,

@@ -134,7 +134,7 @@ function create(o){
   B.voices=function(){
     var r=null, v=null; try{ r=V?V.ready():null; v=V?V.voices():null; }catch(e){}
     var list=v&&v.list?v.list:[];
-    return {ready:!!(r&&r.ready),engine:r?r.engine:"captions",native:!!(r&&r.engine==="native"),list:list,a:v&&v.a?v.a.name:"",b:v&&v.b?v.b.name:"",la:v&&v.a?(v.a.label||v.a.name):"",lb:v&&v.b?(v.b.label||v.b.name):"",same:!!(v&&v.same),why:r&&r.why?r.why:"",info:r&&r.info?r.info:"",picks:{a:S.a,b:S.b},level:r&&r.level?r.level:"",lower:false,
+    return {ready:!!(r&&r.ready),engine:r?r.engine:"captions",native:!!(r&&r.engine==="native"),list:list,a:v&&v.a?v.a.name:"",b:v&&v.b?v.b.name:"",la:v&&v.a?(v.a.label||v.a.name):"",lb:v&&v.b?(v.b.label||v.b.name):"",same:!!(v&&v.same),canPick:!!(v&&v.canPick),why:r&&r.why?r.why:"",info:r&&r.info?r.info:"",picks:{a:S.a,b:S.b},level:r&&r.level?r.level:"",lower:false,
       tierA:v&&v.a?(v.a.tier||""):"",tierB:v&&v.b?(v.b.tier||""):"",ta:v&&v.a?voiceLabel(v.a):"",tb:v&&v.b?voiceLabel(v.b):""};
   };
   /* fix46b: THE PLAIN STATEMENT of the voice for a Menu: {text, short, ok, why, reason, level, engine, voiceA, voiceB, last, lastText, ...}
