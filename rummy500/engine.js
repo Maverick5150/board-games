@@ -22,6 +22,7 @@ function defaultOpts(){
     layOffOpp:true,                      // may lay off on opponents' melds
     layOffNeedsOwnMeld:false,            // must have your own meld on the table before laying off
     goOutNeedsDiscard:false,             // must discard your last card to go out
+    goOutFloat:false,                    // with goOutNeedsDiscard on: you may lay off or meld your LAST card (then you hold no cards, your turn ends, and next turn you draw and must discard to go out); a last card that could be laid off may not be discarded to go out
     goOutBonus:0,
     addOppHands:false,                   // out-player also scores the cards left in opponents' hands
     handPenalty:true,
@@ -59,6 +60,7 @@ var HOUSE=[
   ["layOffOpp","Lay off on opponents' melds","bool"],
   ["layOffNeedsOwnMeld","Need your own meld before laying off","bool"],
   ["goOutNeedsDiscard","Must discard to go out","bool"],
+  ["goOutFloat","Lay off your last card (then draw and discard to go out)","bool"],
   ["goOutBonus","Going-out bonus","choice",[[0,"None"],[25,"25"],[50,"50"],[100,"100"]]],
   ["addOppHands","Out-player also scores opponents' hands","bool"],
   ["stockEndPenalty","Lose your hand when the stock runs out","bool"],
@@ -83,7 +85,8 @@ var HOUSE_HELP={
   jokers:"How many jokers are added per deck.",deals:"Play to a score, or a fixed two deals.",cardValues:"Face value, or 5 points for every card from 2 to 9.",
   pickup:"Take only the top card freely, or every pile card must be used at once.",deepestNewMeld:"The deepest card you take must start a brand-new meld.",
   layOffOpp:"You may add cards to your opponents' melds.",layOffNeedsOwnMeld:"You need a meld of your own on the table before you may lay off.",
-  goOutNeedsDiscard:"You must finish with a discard, not just melding your last card.",goOutBonus:"Extra points for going out.",
+  goOutNeedsDiscard:"You must finish with a discard, not just melding your last card.",
+  goOutFloat:"With \"Must discard to go out\" on: you may lay off or meld your last card. Your turn then ends with no cards in hand; on your next turn you draw, and you go out by discarding. A last card that you could lay off may not be discarded to go out.",goOutBonus:"Extra points for going out.",
   addOppHands:"The player who goes out also scores the cards left in opponents' hands.",stockEndPenalty:"Everyone loses their hand points when the stock runs out.",
   target:"The score that ends the game.",winnerRule:"Who wins if more than one player passes the target in one hand.",mustGoOut:"Passing the target is not enough: you must also have gone out.",
   minNat:"A meld holding a wild joker must have two natural cards."
