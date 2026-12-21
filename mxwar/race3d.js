@@ -415,7 +415,7 @@ export function create(host,hooks){
       else if(st==="pits"&&!r.crash){ r.gone=true; continue; }   /* out of cards: he pulls off at the line */
       else if(st==="run"&&!r.crash&&!r.crashPlan&&!r.livePlan&&((r.pt=(r.pt|0)+1)%4===0||r.pt<3)){ const k0=Math.floor(pr)+1; if(!livePlanOf(r,Rm,k0)) livePlanOf(r,Rm,k0+1); }   /* a crash ahead on this lap or just over the line: planned (the director looks ahead with it) as soon as the engine has it (fix12: tried every few frames) */
       const c=r.crash;
-      if(c&&c.kind==="remount"&&T-c.T>=c.down&&!r.rmt){   /* (the motion zone puts him back on the bike this frame, where it lies): the soft start, timed on the model's restart */
+      if(c&&c.kind==="remount"&&T-c.T>=c.down&&!r.rmt&&!(tm.P&&tm.P.sm===1&&tm.P.RPT>0)){   /* (the motion zone puts him back on the bike this frame, where it lies): the soft start, timed on the model's restart (v36: not when the model itself rides him away from the stop over RPT ms, tm.P.RPT: he follows its progress from the restart, no second ramp and no catching up) */
         const tb=MX.Course.tOfD(C,c.D+slideOf(c.v0,c.a)), h1=c.h1!=null?c.h1:T+A_RAMP; let rho=C.Tlap/Math.max(1,tm.p);
         try{ const q0=W.at(r.seat,h1*1000+500), q1=W.at(r.seat,h1*1000+1500); if(q1>q0) rho=clamp(tauPr(q1)-tauPr(q0),0.2,4); }catch(e){}
         r.rmt={tb:tb,a:A_RAMP,rho:rho,tR:h1+Math.max(0,tb-(c.tau||tb))/rho}; }

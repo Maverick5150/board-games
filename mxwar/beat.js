@@ -58,8 +58,10 @@ var BASE={
   LLL:1,                                          /* the last LLL laps count the card more (LLW) */
   WC:0.20, YC:0.15,                               /* THE CHASE: a rider with nobody within REACH plays his card against the rider directly ahead of him (z +-WC, form +-YC; a tie: even) */
   TMAX:4,                                         /* at most 4 riders at a table (a longer chain within REACH is cut at its widest gaps) */
-  RKD:0.10, RKF:2, RKM:1                          /* RANK BY CARDS (o.rank "cards"): the most a rider may gain / lose on the track in one beat to reach his card place (laps), x RKF in the last
+  RKD:0.10, RKF:2, RKM:1,                         /* RANK BY CARDS (o.rank "cards"): the most a rider may gain / lose on the track in one beat to reach his card place (laps), x RKF in the last
                                                      lap and after the flag; RKM 1: nobody ends a beat ahead of a rider the cards put in front of him (see rankPlace) */
+  RKU:0.06, RKN:0.02, RKS:0.012, SLC:0.06, RKH:2, RKV:3, RKW:0.4, RKT:0.8, RPT:7000        /* GRADUAL PASSES (the CEO, 2026-12-20: "it should be constant ... there needs to be a gradual pass"; fast hands only, P.sm 1): the most a rider's speed may be above / below
+                                                     his own free pace to reach his card place, as a share of his advance in the hand, and the most that share may change from one hand to the next (see rankPlace) */
 };
 /* per class: the plan's section 9.2 (v3/out/tuned4-<class>.json over the reference's starting values; tune4.js on the tuning seeds) */
 var CLS={
@@ -110,6 +112,7 @@ function init(G,info){
   if(fast){   /* the fast hands: every per-hand constant that was a share of a 10 s beat becomes the same share of this hand (a rate per second stays the same) */
     var kD=hand/D;
     P.RKD=P.RKD*kD;                                   /* the most a rider gains / loses on the track in one hand to reach his card place (lap): the same speed limit per second */
+    P.sm=1;                                           /* smooth riding (v36): gradual passes (RKU / RKN / RKS in rankPlace); a race made before has no P.sm and keeps the old rank rules */
     P.CRD=Math.round(0.2*hand);                       /* a lost war's fall comes after its show (about a fifth of a hand per war level, never past the hand) */
     P.hv=1;                                           /* every fall its own length and its own get-up (holdFast) */
     P.crq=Math.min(1,kD);                             /* the share of lost double / triple wars that end in a fall: a hand is a tenth of the old beat, so a lost war falls about one time in eight (the old falls per race) */
@@ -260,13 +263,17 @@ function planOf(G,tm,s,S,E,rho,rho1,cr){
   R.hold.forEach(function(h){ if(h[1]>S&&h[0]<E) cut(h[0],h[1]); });
   if(cr){ if(cr.kind==="out") cut(cr.tc,E); else cut(cr.tc,cr.tc+cr.H); }
   pl.pieces=pieces; pl.riding=pieces.reduce(function(a,q){ return a+(q[1]-q[0]); },0);
+  if(tm.P.sm===1&&tm.P.RPT>0){   /* SMOOTH RIDING (v36): a rider back on his bike rides away from a stop, his speed rising evenly over RPT ms to his pace (the time the ramp costs him: rloss); he lost no more than that and is never asked to catch it up */
+    var rp=tm.P.RPT, ends=R.hold.map(function(h){ return h[1]; }); if(cr&&cr.kind==="remount") ends.push(cr.tc+cr.H);
+    var rl=0; pieces.forEach(function(q){ ends.forEach(function(te){ if(q[1]<=te||q[0]>=te+rp) return; var a0=Math.max(q[0],te)-te, b0=Math.min(q[1],te+rp)-te; rl+=(b0-a0)-(b0*b0-a0*a0)/(2*rp); }); });
+    pl.rloss=Math.round(rl); }
   pl.v=speed(tm,Math.max(pl.xRide0,U),rho,rho1); if(pl.xRide0<U) pl.v=speed(tm,pl.xRide0,rho,rho1);
   pl.fw=!!(pl.funnel&&pl.rideStart>=E); if(pl.fw) pl.v=Math.max(1e-9,(pl.xRide0-x0)/(E-S));   /* the whole window on his turn-1 funnel line (his speed is the funnel's) */
   pl.shape={ fw:pl.fw, rideStart:pl.rideStart, pieces:pieces, riding:pl.riding, v:pl.v };
   pl.xFree=advance(tm,pl.xRide0,pl.riding,rho,rho1); pl.xEnd=pl.xFree;
   return pl;
 }
-function freeEnd(tm,pl){ var eff=Math.max(pl.riding*0.5,pl.riding-pl.slow); pl.xFree=advance(tm,pl.xRide0,eff,pl.rho,pl.rho1); pl.xEnd=pl.xFree; }
+function freeEnd(tm,pl){ var eff=Math.max(pl.riding*0.5,pl.riding-pl.slow); if(pl.rloss) eff=Math.max(0,eff-pl.rloss); pl.xFree=advance(tm,pl.xRide0,eff,pl.rho,pl.rho1); pl.xEnd=pl.xFree; }
 /* his path as decided: the turn-1 funnel line (a whole window on it: to the end decided), then linear in riding time to the end decided */
 function planX(pl,t){
   if(t<=pl.S) return pl.x0;
@@ -294,12 +301,24 @@ function rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy){
   var known=!tm.fmt||tm.Lf!=null, fin=tm.flag!=null||(known&&top/U>=tm.L-1);
   var dm=Math.round((P.RKD||0.10)*U*(fin?(P.RKF||3):1));
   act.forEach(function(a){ var pa=PL[a], c=crash[a]; pa.xEnd=Math.round(pa.xFree); heldBy[a]=null; if(pa.riding>0&&!(c&&c.kind==="out")) M.push(a); });
-  var by=rankOrder(G,M), F=M.map(function(a){ return Math.round(PL[a].xFree); }).sort(function(x,y){ return y-x; }), prev=-1, yp=0;
+  var by=rankOrder(G,M), F=M.map(function(a){ return Math.round(PL[a].xFree); }).sort(function(x,y){ return y-x; }), prev=-1, yp=0, sm=P.sm===1;
+  act.forEach(function(a){ if(sm&&M.indexOf(a)<0) tm.r[a].dl=0; });   /* (smooth riding: a rider who does not ride this hand starts again from his own pace) */
   by.forEach(function(a,i){
-    var pa=PL[a], xf=Math.round(pa.xFree), st0=Math.round(pa.fw?pa.x0:pa.xRide0), y=F[i], lo=xf-Math.min(dm,Math.round(Math.max(0,xf-st0)*0.5)), hi=xf+dm;   /* (never loses more than half his own advance in a beat: nobody stops on the track for the cards) */
+    var pa=PL[a], xf=Math.round(pa.xFree), st0=Math.round(pa.fw?pa.x0:pa.xRide0), y=F[i], lo, hi, adv=Math.max(0,xf-st0);
+    if(sm){
+      /* GRADUAL PASSES (v36). The cards' place is a target the bike REACHES, it is never jumped to: in one hand a rider may ride at most RKU above and RKN below his own free pace (a share of
+         his advance in the hand), and that share changes by at most RKS from one hand to the next (R.dl: the share of the hand before). So no rider's speed moves more than a few per cent, a
+         pass takes several seconds of riding side by side at a speed difference of a few per cent, and the rider being passed is not asked to give way (RKN, small). In the last RKH laps the caps grow (RKV, RKW, RKT) so the places are the cards' by the line. */
+      var qf=0, hl=known&&adv>0?Math.max(0,tm.L*U-X0[a])/U:1e9;   /* (hl: the laps this rider has left to the line) */
+      if(known&&hl<P.RKH){ qf=1-hl/P.RKH; qf=qf*qf; }   /* the last RKH laps before the line: the caps grow (slowly at first, then fast) up to RKV above / RKW below his pace and RKT a beat at the line: a finish sprint, so the places are the cards' by the line */
+      var d0=tm.r[a].dl||0, cU=P.RKU+(P.RKV-P.RKU)*qf, cN=P.RKN+(P.RKW-P.RKN)*qf, cS=P.RKS+(P.RKT-P.RKS)*qf, dHi=Math.min(cU,d0+cS), dLo=Math.max(-cN,d0-cS);
+      if(dLo>dHi){ dLo=dHi=(dLo+dHi)/2; }
+      lo=xf+Math.round(dLo*adv); hi=xf+Math.round(dHi*adv);
+    } else { lo=xf-Math.min(dm,Math.round(adv*0.5)); hi=xf+dm; }   /* (never loses more than half his own advance in a beat: nobody stops on the track for the cards) */
     if(y<lo) y=lo; else if(y>hi) y=hi;
     if(prev>=0&&P.RKM!==0){ var g=Math.round(P.GAP*1000*Math.max(1e-9,pa.v)); if(y>yp-g) y=Math.max(lo,yp-g); }   /* (held behind him, but never more than a beat's reach below his own pace) */
     if(prev>=0&&y<xf-0.5) heldBy[a]=prev;
+    if(sm) tm.r[a].dl=adv>0?Math.round((y-xf)/adv*10000)/10000:0;
     pa.xEnd=y; prev=a; yp=y;
   });
   /* the line: riders who cross the last line in this window do it in the cards' order: a rider the cards put behind a rider who crosses in the same window (a photo
@@ -427,7 +446,12 @@ function beat(G){
   var ys=tm.yz.filter(function(y){ return y.t0<E&&y.t1>S; });
   if(ys.length) act.forEach(function(s){ var pl=PL[s]; ys.forEach(function(y){ if(crossesSection(pl.x0,pl.xFree,y)) pl.slow+=P.YLF*pM; }); });
   act.forEach(function(a){ var cnt=0; act.forEach(function(c){ if(c===a) return; var d0=X0[a]-X0[c], d1=PL[a].xFree-PL[c].xFree; if(d1>=U&&Math.floor(d1/U)>Math.floor(d0/U)) cnt++; }); if(cnt){ PL[a].slow+=P.BL*pM*cnt; ev.push({ e:"lapping", s:a, t:S, n:cnt, cost:r2(P.BL*p*cnt) }); } });
-  act.forEach(function(s){ freeEnd(tm,PL[s]); });
+  act.forEach(function(s){
+    var pl=PL[s], R=tm.r[s];
+    if(P.sm===1){   /* SMOOTH RIDING (v36): the time a rider loses (the yellow flag, a lapper, the leader's cruise) is taken over several beats (at most SLC of his riding in a beat, R.ow: what he still owes), never in one beat (up to half his speed for a beat: the CEO saw riders slow down) */
+      var tot=pl.slow+(R.ow||0), cap=Math.round(P.SLC*pl.riding), use=tot>cap?cap:tot; R.ow=Math.round(tot-use); pl.slow=use; }
+    freeEnd(tm,pl);
+  });
   /* the sections this battle's crashes will raise fly from the crash on: no passing in them from that moment (exactly the section that will be stored:
      the crash spot on the rounded path, its phase rounded as the stored one). A rider going down attacks like anyone until his crash (he can be held
      too), so his crash spot is where his RESOLVED path is at tc: the sections and the get-up spots are rebuilt from the previous sweep's paths. */
