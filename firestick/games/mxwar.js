@@ -512,12 +512,12 @@
   }
   /* (v48) "Announcer voice": Auto (the best quality voice this TV has) then every English voice it has, best first; OK / click goes to the next one and plays a short
      sample in it (the choice is kept on this TV). The Fire TV app picks its own voice (the page cannot choose it): the row says so. */
-  function annVoiceList() { try { var v = window.BGVoice ? BGVoice.voices() : null; return v && v.engine === "speech" && v.list ? v.list : []; } catch (e) { return []; } }
+  function annVoiceList() { try { var v = window.BGVoice ? BGVoice.voices() : null; return v && (v.engine === "speech" || (v.engine === "native" && v.canPick)) && v.list ? v.list : []; } catch (e) { return []; } }
   function annVoiceDesc() {
     var V = window.BGVoice, v = null, pick = MX.Booth.stored().a, lab = MX.Booth.voiceLabel;
     try { v = V.voices(); annApplyPick(); v = V.voices(); } catch (e) { return "Looking for this TV's voices."; }
-    if (v.engine === "native") return "The Fire TV app chooses its own voice (" + (v.a ? v.a.label || v.a.name : "the TV's speech engine") + "). A newer app will let you choose one here.";
-    if (v.engine !== "speech") { var r = V.ready(); return r && r.ready ? "This TV has no speech voice, so there is nothing to choose." : "Looking for this TV's voices."; }
+    if (v.engine === "native" && !v.canPick) return "The Fire TV app chooses its own voice (" + (v.a ? v.a.label || v.a.name : "the TV's speech engine") + "). A newer app will let you choose one here.";
+    if (v.engine !== "speech" && v.engine !== "native") { var r = V.ready(); return r && r.ready ? "This TV has no speech voice, so there is nothing to choose." : "Looking for this TV's voices."; }
     var list = v.list, names = list.map(function (x) { return x.name; }), i = pick ? names.indexOf(pick) : -1;
     if (!list.length) return "Looking for this TV's voices.";
     if (i < 0) return "Auto: " + (v.a ? lab(v.a) : "the best voice") + (list.length > 1 ? ". Press OK to try the next of " + list.length + " voices." : ". This TV has only this one English voice.");
