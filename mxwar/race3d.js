@@ -552,7 +552,7 @@ export function create(host,hooks){
     raf=requestAnimationFrame(tick);
   }
   function start(){ if(running||V.lost) return; if(document.hidden) return; running=true; lastT=0; raf=requestAnimationFrame(tick); }
-  V.stop=function(){ running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } };
+  V.stop=function(){ running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } if(MX.Engine) MX.Engine.stop(); };   /* (the engines fade and go: the Menu, the results, a hidden tab) */
   V.show=function(on){ want=!!on; if(on) start(); else V.stop(); };
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) V.stop(); else if(want) start(); });
   V.resize=function(){
@@ -577,6 +577,10 @@ export function create(host,hooks){
 
   /* ---------------- one step of the world ---------------- */
   const BW=new THREE.Matrix4(), keepCam=new THREE.Vector3();
+  // [hook:sound]
+  /* what the engine sounds read (getters: no allocation per frame); clock = the race clock's own step this frame (0 while it waits) */
+  const ENG={ clock:0, dt:0, cam:cam, get st(){ return RST; }, get n(){ return N; }, get mode(){ return mode; }, get finished(){ return finished; }, get replay(){ return CAMS.replaying(); }, get subj(){ return CAMS.subject(); }, get tier(){ return QUAL.tierName; }, get lo(){ return LO; } };
+  // [/hook:sound]
   function step(dt){
     if(!C||!R) return;
     const tw=now()/1000, racing=mode==="race";
@@ -584,6 +588,7 @@ export function create(host,hooks){
     const T0=T;   /* (the race clock before this frame: dtP below) */
     if(LIVE&&racing) liveStep(dt);   /* a time-model race: the model's clock (the lap loop below is the view's own clock) */
     const dtM=LIVE&&racing?dt*LIVE.rate:dt;   /* the motion zone's time step: the race clock's (its rate: 1 in the game; a test's faster clock moves the pack as a sped-up race) */
+    ENG.dt=dt;
     const dtP=LIVE&&racing?Math.max(0,T-T0):dt;   /* the speed plan's step (the milestone 2 motion hotfix, below): the race clock's OWN step this frame, exact (the schedule moved by exactly this much race time;
                                                       the smoothed rate in dtM lags a clock that stops or starts again): 0 while the clock waits (nobody moves, the plan waits), its whole step from the frame it runs again */
     // [/hook:live]
@@ -814,6 +819,9 @@ export function create(host,hooks){
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
     LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
     tags();
+    // [hook:sound]
+    if(dt>0&&MX.Engine){ ENG.clock=dtP; MX.Engine.frame(ENG); }   /* the bikes' engines (mxsound.js MXWar.Engine): once a frame, with this frame's state; they never touch the race */
+    // [/hook:sound]
   }
   /* the depth of field's subject: the rider nearest the middle of the picture within 34 m of the lens (0 = nobody: a wide shot, no blur) */
   const sjF=new THREE.Vector3();

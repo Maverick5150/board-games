@@ -82,14 +82,16 @@
       Q + ".mxph-hand__s figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       Q + ".mxph-hand__s figcaption .mx-pl{font-size:var(--fs-micro);min-width:2.2em}",
       Q + ".mxph-hand__mid{display:grid;gap:.15rem;text-align:center}",
-      Q + ".mxph-hand__res{font:400 var(--fs-xl)/1.05 var(--font-display);letter-spacing:.02em;color:var(--gold-100)}",
+      Q + ".mxph-hand__res{font:400 var(--fs-3xl)/1 var(--font-display);letter-spacing:.03em;color:var(--gold-100)}",   /* fix15 (the CEO, 2026-12-21): ONE big word: green WIN, red LOSE, amber WAR */
       Q + ".mxph-hand__mid span{font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui);color:var(--text-2)}",
       "@media (max-height:700px){" + Q + ".mxph-hand__s .mx-card{--cw:2.45rem}" + Q + ".mxph-hand{padding:.4rem .55rem;gap:.25rem}" + Q + ".mxph-hand__res{font-size:var(--fs-lg,1.25rem)}}",   /* a small phone (360x640): a lower panel */
-      Q + ".mxph-hand.is-won{box-shadow:inset 0 0 0 1.5px #7fd18b}",
-      Q + ".mxph-hand.is-won .mxph-hand__res{color:#9be3a6}",
-      Q + ".mxph-hand.is-lost{box-shadow:inset 0 0 0 1.5px #d98b8b}",
-      Q + ".mxph-hand.is-lost .mxph-hand__res{color:#f0a3a3}",
-      Q + ".mxph-hand.is-war{background:linear-gradient(180deg,#4a1216,#22080a);box-shadow:inset 0 0 0 1.5px #ff9d8a}",
+      Q + ".mxph-hand.is-won{box-shadow:inset 0 0 0 2px #46d17c}",
+      Q + ".mxph-hand.is-won .mxph-hand__res{color:#46d17c}",
+      Q + ".mxph-hand.is-lost{box-shadow:inset 0 0 0 2px #ff5a4d}",
+      Q + ".mxph-hand.is-lost .mxph-hand__res{color:#ff5a4d}",
+      Q + ".mxph-hand.is-war{background:linear-gradient(180deg,#3a2a08,#1c1404);box-shadow:inset 0 0 0 2px #f5b53d}",
+      Q + ".mxph-hand.is-war .mxph-hand__res{color:#f5b53d}",
+      Q + ".mxph-hand.is-none .mxph-hand__res{font-size:var(--fs-xl);color:var(--text-2)}",
       Q + ".mxph-hand__stack{margin:0;font:var(--fw-caps) var(--fs-sm)/1.2 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--text-1)}",
       Q + ".mxph-hand__note{margin:0;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:#ffb59e}",
       Q + ".mxph-hand__why{margin:0;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
@@ -222,7 +224,7 @@
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (R.inRace) {
           html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (R.out ? "Out" : R.gate ? "-" : ord(R.you ? R.you.place : R.place)) + "</b><span>of " + R.n + '</span></div><div class="mxph-stat"><b>' + (R.out ? 0 : R.cnt) + "</b><span>" + (R.cnt === 1 ? "card" : "cards") + '</span></div><div class="mxph-stat"><b>' + (R.gate ? 0 : R.lap) + "</b><span>lap of " + R.len + "</span></div></div>";
-          var handBlock = R.beat && R.hand && !R.out && !R.gate ? handHTML(R, api) + (R.hand.war > 0 ? (R.war && R.war.up != null ? warHTML(R.war) : R.hand.wc ? warHTML(R.hand.wc) : "") : "") : "";   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
+          var handBlock = R.beat && R.hand && !R.gate ? handHTML(R, api) + (R.hand.war > 0 ? (R.war && R.war.up != null ? warHTML(R.war) : R.hand.wc ? warHTML(R.hand.wc) : "") : "") : "";   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
           html += handBlock;
           html += youHTML(R, api);
           if (!R.out && !R.over && !R.fast) html += '<button type="button" class="mxph-auto" role="switch" aria-checked="' + isAuto + '" id="mxAuto"><span>Auto<small>' + (isAuto ? "On: the TV flips for you every lap" : "Off: you press Flip every lap") + '</small></span><span class="bg-toggle" aria-hidden="true"></span></button>';
@@ -304,10 +306,10 @@
     var h = R.hand, esc = api.esc; if (!h) return "";
     var cls = "mxph-box mxph-hand", word, sub = "", d = (h.after | 0) - (h.before | 0), stack = (h.before | 0) + " \u2192 " + (h.after | 0) + " cards" + (d ? " (" + (d > 0 ? "+" : "") + d + ")" : "");
     if (h.none) {
-      var why = h.why === "flag" ? "The flag has fallen: the stacks are final. Most cards wins." : h.why === "finished" ? "You have taken the flag. No more cards." : h.why === "down" ? "You are down: no card this hand." : "No card this hand.";
-      return '<div class="' + cls + ' is-none" data-b="' + esc(h.b) + '" role="status"><p class="mxph-hand__why">' + esc(why) + "</p></div>";
+      var why = h.why === "flag" ? "The flag has fallen: the stacks are final. Most cards wins." : h.why === "finished" ? "You have taken the flag. No more cards." : h.why === "crash" ? "You crashed out: no more cards." : h.why === "cards" ? "You are out of cards." : h.why === "down" ? "You are down: no card this hand." : "No card this hand.";
+      return '<div class="' + cls + ' is-none" data-b="' + esc(h.b) + '" role="status" aria-label="No card. ' + esc(why) + '"><b class="mxph-hand__res">NO CARD</b><p class="mxph-hand__why">' + esc(why) + "</p></div>";
     }
-    if (h.war > 0) { cls += " is-war"; word = h.tied ? "TIED \u2192 WAR" : "WAR"; sub = h.res === "win" ? "You won the war" : "You lost the war"; }
+    if (h.war > 0) { cls += " is-war"; word = "WAR"; sub = (h.tied ? "Tied for the top card. " : "") + (h.res === "win" ? "You won the " : "You lost the ") + (h.war === 2 ? "double " : h.war === 3 ? "triple " : "") + "war"; }
     else if (h.res === "win") { cls += " is-won"; word = "WIN"; sub = "You beat the top card"; }
     else if (h.res === "lose") { cls += " is-lost"; word = "LOSE"; sub = "The top card takes it"; }
     else if (h.res === "tie") { cls += " is-tie"; word = "DEAD HEAT"; sub = "Nobody takes the pot"; }

@@ -580,9 +580,10 @@ function handView(G,s){
     else out.res="lose";
     if(out.res==="lose"&&tab.win>=0){ out.topS=tab.win; out.top=L.c[tab.win]!=null?L.c[tab.win]:out.top; }
   } else if(tab&&tab.alone){ out.res="alone"; }
-  /* a war at another table: the one with the best-placed rider in it (the front) */
+  /* a war at another table: the one with the best-placed rider in it (the front); fix15 (the CEO, 2026-12-21): also a war at HIS OWN table that he is not in
+     (his card is not tied for the top: he has lost the table, the war is between the others) */
   var ord=null, bestRk=1e9;
-  (L.tabs||[]).forEach(function(t){ if(t===tab||!(t.war>0)||t.alone) return;
+  (L.tabs||[]).forEach(function(t){ if((t===tab&&out.war>0)||!(t.war>0)||t.alone) return;
     var mx2=-1; t.s.forEach(function(x){ if(L.c[x]!=null){ var v=val(G,L.c[x]); if(v>mx2) mx2=v; } });
     var tied=t.s.filter(function(x){ return L.c[x]!=null&&val(G,L.c[x])===mx2; });
     var rk=1e9; tied.forEach(function(x){ var q=0; for(var y=0;y<G.n;y++) if(y!==x&&G.r[y].pk.length>G.r[x].pk.length) q++; if(q<rk) rk=q; });

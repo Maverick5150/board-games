@@ -294,6 +294,33 @@
      small window (about a tenth of the picture) for a lap's reveal and a war, to the big one on a tap, then rests again. It moves to the left (under the camera
      button) when the person's rider is under it (game.js pipAvoid). The TV and the 2D track keep the window as it was. */
   .mx-tchip{display:none}
+  /* [handres] THE HAND-RESULT CARD (game.js handResShow): the person's card, the top card, ONE big word (WIN green / LOSE red / WAR amber) and the stack, at a fixed
+     place over the race that is no rider's: bottom-left above the caption band (the hero chase keeps the rider in the right third, the camera button is top-left,
+     the cards window top-right); on the TV beside the cards window (bottom-left); over the 2D track on a phone top-left (the window is bottom-right there). It is
+     never tapped (pointer-events none), steps aside while the big cards window is open, and moves nothing under reduced motion (game.js). */
+  .mx-hres{position:absolute; z-index:4; left:.5rem; bottom:calc(.5rem + var(--cap-h,0px)); width:max-content; max-width:min(18rem,calc(100% - 1rem)); display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-areas:"yl . tl" "yc w tc" "n n n" "e e e"; column-gap:.4rem; row-gap:.1rem; align-items:center; justify-items:center; padding:.3rem .55rem .35rem; border-radius:var(--r-md,.75rem);
+    background:rgba(9,10,14,.88); box-shadow:inset 0 0 0 2px var(--hr,#e7ca90), 0 .3rem .9rem rgba(0,0,0,.5); color:var(--text-1); pointer-events:none; --hr:#e7ca90}
+  .mx-hres[hidden]{display:none}
+  .mx-hres.is-win{--hr:#46d17c} .mx-hres.is-lose{--hr:#ff5a4d} .mx-hres.is-war{--hr:#f5b53d}
+  .mx-hres__l{font:700 var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200); max-width:7rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .mx-hres__l--y{grid-area:yl} .mx-hres__l--t{grid-area:tl}
+  .mx-hres .mx-hres__c{min-width:2.3rem; padding:.24rem .3rem; font-size:1rem; line-height:1}
+  .mx-hres .mx-hres__c--y{grid-area:yc} .mx-hres .mx-hres__c--t{grid-area:tc}
+  .mx-hres .mx-hres__c.is-top{box-shadow:0 0 0 2px var(--hr)}
+  .mx-hres .mx-hres__c.is-none{visibility:visible; height:1.6rem; background:rgba(255,255,255,.12)}
+  .mx-hres__w{grid-area:w; font:400 var(--fs-3xl)/1 var(--font-display); letter-spacing:.03em; color:var(--hr); text-align:center; white-space:nowrap; text-shadow:0 1px 0 rgba(0,0,0,.6)}
+  .mx-hres__w.is-long{font-size:var(--fs-lg)}
+  .mx-hres__n{grid-area:n; max-width:100%; font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); font-variant-numeric:tabular-nums; color:var(--text-1); text-align:center}
+  .mx-hres__e{grid-area:e; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:#ffb59e; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .mx-table.is-big ~ .mx-hres{display:none}
+  html:not([data-tv]) body:not(.mx-3d) .mx-hres{top:.5rem; bottom:auto}
+  html[data-tv] .mx-hres{max-width:min(24rem,calc(100% - 4.5rem)); padding:.4rem .8rem .45rem; column-gap:.7rem; row-gap:.15rem}
+  html[data-tv] .mx-hres .mx-hres__c{min-width:3rem; padding:.3rem .4rem; font-size:1.375rem}
+  html[data-tv] .mx-hres__w{font-size:var(--fs-4xl)} html[data-tv] .mx-hres__w.is-long{font-size:var(--fs-2xl)}
+  html[data-tv] .mx-hres__n{font-size:var(--fs-sm)} html[data-tv] .mx-hres__e{font-size:var(--fs-sm)} html[data-tv] .mx-hres__l{font-size:var(--fs-xs)}
+  html[data-tv] body.mx-3d .mx-hres{left:calc(2.25rem + var(--pip-w,14rem) + .9rem); bottom:calc(var(--pip-e,.75rem) + var(--cap-h,0px) + var(--tvbar,0px))}
+  html[data-tv] body:not(.mx-3d) .mx-hres{left:2.25rem; top:auto; bottom:calc(.75rem + var(--cap-h,0px) + var(--tvbar,0px))}
   html:not([data-tv]) body.mx-3d .mx-table.is-rest{top:.5rem; right:.5rem; width:auto; height:2.75rem; max-width:calc(100% - var(--cam-w,7.5rem) - 1.4rem); border-radius:var(--r-pill)}
   html:not([data-tv]) body.mx-3d .mx-table.is-rest > :not(.mx-tchip):not(.mx-pipbtn){display:none}
   html:not([data-tv]) body.mx-3d .mx-table.is-rest .mx-tchip{display:flex; align-items:center; gap:.22rem; height:100%; min-width:0; padding:0 1.95rem 0 .6rem; white-space:nowrap; overflow:hidden}
@@ -322,6 +349,7 @@
   .mx-banner.is-war span{color:#ecb967; letter-spacing:.04em; text-transform:uppercase}
   /* the Menu's Graphics row (six choices: three across) */
   #gfxSeg{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #bikeSeg{grid-template-columns:repeat(2,minmax(0,1fr))}
   /* the card window (the CEO, 20:06: "wars will be in a tiny box window ... Put it in a corner"): small in the bottom-right corner, a tap /
      OK makes it bigger and smaller again; its size and the cards' size come from layoutArena (--pip-w / --pip-h / --cw) */
   .mx-table{position:absolute; right:var(--pip-e,.75rem); bottom:calc(var(--pip-e,.75rem) + var(--cap-h,0px)); width:var(--pip-w,10rem); height:var(--pip-h,7.5rem); z-index:5;
@@ -632,7 +660,7 @@
     mask-image:linear-gradient(90deg,rgba(0,0,0,0),#000 8%,#000 96%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,0),#000 9%,#000 58%,rgba(0,0,0,0));
     mask-composite:intersect}
   html[data-tv] .mx-hero .bg-hero__body{padding:0}
-  html[data-tv] #seriesSeg, html[data-tv] #lengthSeg, html[data-tv] #speedSeg, html[data-tv] #skillSeg, html[data-tv] #versionSeg, html[data-tv] #gfxSeg{gap:1.5rem}
+  html[data-tv] #seriesSeg, html[data-tv] #lengthSeg, html[data-tv] #speedSeg, html[data-tv] #skillSeg, html[data-tv] #versionSeg, html[data-tv] #gfxSeg, html[data-tv] #bikeSeg{gap:1.5rem}
   html[data-tv] .mx-rules .bg-row{min-height:0; padding:.5rem .875rem}
   html[data-tv] .mx-col--b{display:flex; flex-direction:column}
   html[data-tv] .mx-sec--players{order:1} html[data-tv] .mx-dock{order:2} html[data-tv] .mx-sec--speed{order:3} html[data-tv] .mx-sec--gfx{order:3} html[data-tv] .mx-sec--save{order:4} html[data-tv] .mx-back{order:5}
@@ -978,6 +1006,11 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
           <p class="mx-legend" id="annNamesNote" data-stage-text aria-live="polite"></p>
         </div>
       </section>
+      <section class="mx-sec mx-sec--bike" id="bikeSec" aria-labelledby="bikeHead" hidden>
+        <div class="bg-section"><h2 class="bg-eyebrow" id="bikeHead" data-stage-text>Bike sounds</h2></div>
+        <div class="bg-seg bg-seg--text" id="bikeSeg" role="group" aria-labelledby="bikeHead"></div>
+        <p class="mx-legend" id="bikeNote" data-stage-text aria-live="polite"></p>
+      </section>
       <section class="mx-sec mx-sec--gfx" id="gfxSec" aria-labelledby="gfxHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="gfxHead" data-stage-text>Graphics</h2></div>
         <div class="bg-seg bg-seg--text" id="gfxSeg" role="group" aria-labelledby="gfxHead"></div>
@@ -1072,6 +1105,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="mx-tchip" id="tChip" aria-live="off"></div>
         <button class="mx-pipbtn" id="pipBtn" type="button" aria-expanded="false" aria-label="Show the cards bigger"><span class="mx-pipbtn__ic" id="pipIc"></span></button>
       </div>
+      <div class="mx-hres" id="handRes" role="group" aria-label="Your card against the top card" hidden></div>
       <div class="mx-banner" id="banner" aria-live="polite"><b id="bannerT"></b><span id="bannerS"></span></div>
       <div class="mx-capband" id="capBand" aria-label="The announcers"></div>
     </div>
