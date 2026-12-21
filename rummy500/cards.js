@@ -65,24 +65,60 @@ function meldCardHTML(e,o){
   var sub=(e.c.joker&&e.s!=="J")?"="+R.rankLabel(e.r)+'<svg class="sbp'+(R.RED[e.s]?" r":"")+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><use href="#rp-'+e.s+'"/></svg>':"";
   return cardHTML(e.c,{cls:((o.cls||"")+(o.lay?" lay":"")).replace(/^ /,""),sub:sub,attrs:o.attrs,style:(o.style||"")+(o.lay?"--lc:"+o.lay+";":"")||undefined});
 }
-/* a meld, with its owner's colour. A card laid off by someone ELSE gets a ring in that player's colour, and a tag under the cards says who
-   laid how many points: "Ann +10" (they score it), or "Ann > Bob +10" when the house rule gives the points to the meld's owner */
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function shortName(n){ n=String(n==null?"":n); return n.length>9?n.slice(0,8)+"…":n; }
+/* ---- a card laid off on SOMEONE ELSE'S meld (brief 61, the CEO, 2026-12-21: "that belongs in my pile, but underneath it should say it's played off of the king") ----
+   In the game the card stays part of that meld (meld.cards, e.lay = who laid it, e.by = who scores it): later lay-offs, Undo, the scores and the AI all see it there.
+   Only the DRAWING moves: the card is shown in the LAYER'S own zone, as on a real table, in a small group per target meld (the cards, ringed in the layer's colour, one
+   footnote "played off Carrie's K♦" and the points it scored), and the owner's meld box shows only the owner's own cards. Display only: nothing here changes the game. */
+function isOwn(m,e,G){ return e.lay==null||e.lay===m.owner||!G.players[e.lay]; }   /* in the owner's box: laid by the owner, or by nobody we can name */
+function boxCards(m,G){ return m.cards.filter(function(e){ return isOwn(m,e,G); }); }
+function poss(G,i){ var q=G.players[i], n=q?String(q.name):""; return n==="You"?"your":esc(shortName(n))+"'s"; }
+function plainPoss(G,i){ var q=G.players[i], n=q?String(q.name):""; return n==="You"?"your":shortName(n)+"'s"; }
+function chipHTML(e){   /* the card the footnote names, written like a card face: the rank and the suit sign (ivory chip, red suits red) */
+  return '<span class="lo-chip">'+R.rankLabel(e.r)+'<svg class="sbp'+(R.RED[e.s]?" r":"")+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><use href="#rp-'+e.s+'"/></svg></span>';
+}
+function setName(rank){ return !rank?"set":rank===1?"Aces":R.rankLabel(rank)+"s"; }
+function W(t){ return '<span class="lo-w">'+t+'</span>'; }   /* the words of the footnote (a crowded TV zone shows only the chips) */
+/* the footnote of one group. A set: "played off Carrie's 8s". A run: the card each stretch of laid cards was played NEXT TO ("played off Carrie's K♦"; two ends:
+   "Carrie's 10♦ and K♦"; a neighbour that is itself a laid card is named by its holder: "Dee's A♦"). Which side a stretch was played from is read from the run:
+   a stretch at an end of the run was played off its inner neighbour; one in the middle (cards on both sides) off the side the owner's own longest stretch is on.
+   Anything unclear (more than two stretches, no own cards) says "played off Carrie's run". Returns {html,txt,chips}; txt is the same words with the suit signs */
+function layCaption(m,idx,G){
+  var N=m.cards, ow=poss(G,m.owner), pw=plainPoss(G,m.owner), k;
+  if(m.kind==="set") return {html:W("played off "+ow+" ")+'<span class="lo-chip">'+setName(m.rank)+'</span>',txt:"played off "+pw+" "+setName(m.rank),chips:1};
+  var laid={}; idx.forEach(function(x){ laid[x]=1; });
+  var chains=[], c=null; idx.forEach(function(x){ if(c&&x===c[1]+1) c[1]=x; else { c=[x,x]; chains.push(c); } });
+  var bl=0, best=0, st=-1;   /* the owner's longest stretch of own cards: the meld as it was first laid down (plus the owner's own later cards) */
+  for(k=0;k<=N.length;k++){ var own=k<N.length&&isOwn(m,N[k],G); if(own&&st<0) st=k; if(!own&&st>=0){ if(k-st>best){ best=k-st; bl=st; } st=-1; } }
+  var nb=chains.map(function(ch){ var a=ch[0], b=ch[1], ni=a===0?b+1:(b===N.length-1?a-1:(b+1<=bl?b+1:a-1)); return (ni>=0&&ni<N.length&&!laid[ni])?ni:-1; });
+  if(!best||chains.length>2||nb.indexOf(-1)>=0) return {html:W("played off "+ow+" run"),txt:"played off "+pw+" run",chips:0};
+  var segs=[], chips=0; nb.forEach(function(ni){ var e=N[ni], who=isOwn(m,e,G)?m.owner:e.lay, last=segs[segs.length-1]; if(last&&last.who===who) last.es.push(e); else segs.push({who:who,es:[e]}); chips++; });
+  return {html:segs.map(function(s,i){ return W((i?" and ":"played off ")+poss(G,s.who)+" ")+s.es.map(chipHTML).join(W(" and ")); }).join(""),
+          txt:"played off "+segs.map(function(s){ return plainPoss(G,s.who)+" "+s.es.map(function(e){ return R.rankLabel(e.r)+R.SYM[e.s]; }).join(" and "); }).join(" and "),chips:chips};
+}
+/* the groups player p has on the table: one per meld of someone else that holds cards p laid off, in table order */
+function layGroups(G,p,o){
+  o=o||{}; var cg=o.cg||G, out=[];
+  if(!cg.players[p]) return out;
+  G.melds.forEach(function(m){
+    if(m.owner===p) return;
+    var idx=[], pts=0, to=null;
+    m.cards.forEach(function(e,k){ if(e.lay===p){ idx.push(k); pts+=R.meldCardValue(G.o,e,m.kind)*(e.dbl?2:1); if(to==null) to=e.by; } });
+    if(!idx.length) return;
+    var col=colorOf(cg,p), cap=layCaption(m,idx,cg), cr=(to!=null&&to!==p&&cg.players[to])?" to "+shortName(cg.players[to].name):"", pill="+"+pts+cr;
+    var fl=o.cls&&/(^|\s)flash(\s|$)/.test(o.cls(m)||"")&&o.turn===p;   /* the group of the card just laid flashes, as the meld it was laid on does */
+    out.push({m:m,p:p,n:idx.length,cap:cap.txt.length,pill:pill.length,chips:cap.chips,
+      html:'<div class="lo-grp'+(fl?" flash":"")+'" role="group" aria-label="'+esc(cap.txt+", "+pill)+'" data-lay="'+p+'" data-to="'+m.id+'" style="--lc:'+col+'"><div class="lo-cards">'+
+        idx.map(function(k){ return meldCardHTML(m.cards[k],{lay:col}); }).join("")+'</div><div class="lo-txt"><span class="lo-cap" data-txt="'+esc(cap.txt)+'">'+cap.html+'</span> '+
+        '<span class="lopill" data-lay="'+p+'" data-credit="'+to+'" style="--lc:'+col+'">+'+pts+esc(cr)+'</span></div></div>'});
+  });
+  return out;
+}
+/* a meld, with its owner's colour: the owner's own cards only (a card laid off by someone else is drawn in that player's zone, layGroups) */
 function meldHTML(m,G,o){
   o=o||{};
-  var col=colorOf(G,m.owner), lays={}, order=[];
-  m.cards.forEach(function(e){
-    if(e.lay==null||e.lay===m.owner||!G.players[e.lay]) return;
-    var d=lays[e.lay]; if(!d){ d=lays[e.lay]={p:e.lay,pts:0,to:e.by}; order.push(e.lay); }
-    d.pts+=R.meldCardValue(G.o,e,m.kind)*(e.dbl?2:1);
-  });
-  var inner=m.cards.map(function(e){ return meldCardHTML(e,{lay:(e.lay!=null&&e.lay!==m.owner&&G.players[e.lay])?colorOf(G,e.lay):null}); }).join("");
-  var tags=order.map(function(p){
-    var d=lays[p], cr=(d.to!=null&&d.to!==p&&G.players[d.to])?' &gt; '+esc(shortName(G.players[d.to].name)):"";
-    return '<span class="lopill" data-lay="'+p+'" data-credit="'+d.to+'" style="--lc:'+colorOf(G,p)+'">'+esc(shortName(G.players[p].name))+cr+' +'+d.pts+'</span>';
-  }).join("");
-  return '<div class="meld'+(tags?" has-lo":"")+(o.cls?" "+o.cls:"")+'" data-m="'+m.id+'" style="--oc:'+col+'">'+(tags?'<div class="mc">'+inner+'</div><div class="lotags">'+tags+'</div>':inner)+'</div>';
+  return '<div class="meld'+(o.cls?" "+o.cls:"")+'" data-m="'+m.id+'" style="--oc:'+colorOf(G,m.owner)+'">'+boxCards(m,G).map(function(e){ return meldCardHTML(e); }).join("")+'</div>';
 }
 var FD='var(--font-display,"DM Serif Display","Iowan Old Style",Georgia,serif)', FU='var(--font-ui,Manrope,system-ui,sans-serif)';
 var CW='var(--cw,54px)';
@@ -120,10 +156,17 @@ var CSS=[
 "@media (prefers-reduced-motion: reduce){.meld.fit:not(.flash)::after{animation:none;opacity:1}}",
 "html[data-motion=reduce] .meld.fit:not(.flash)::after,html[data-effects=reduced] .meld.fit:not(.flash)::after{animation:none;opacity:1}",
 ".meld.flash{animation:pcflash 1.4s ease-out 1}",
-".meld.has-lo{flex-direction:column;align-items:flex-start}.meld .mc{display:flex;align-items:center}",
 ".pc.lay{box-shadow:inset 0 0 0 calc("+CW+"*.035) var(--paper-50,#fbf6ea),0 0 0 max(2px,calc("+CW+"*.07)) var(--lc,#fff),0 2px 5px #0009}",
-".lotags{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}",
 ".lopill{display:inline-block;white-space:nowrap;padding:0 .5em;border-radius:99px;background:var(--lc,#888);color:#10142a;font:800 max(11px,calc("+CW+"*.36))/1.35 "+FU+"}",
+/* the cards a player laid off on other players' melds (layGroups): a dashed box in the LAYER'S colour (a meld is a solid one), in the layer's own zone, with the footnote under the cards */
+".lo-grp{flex:none;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;max-width:100%;--cw:42px;padding:6px 10px 5px 8px;margin:3px;border-radius:14px;border:2px dashed var(--lc,#888);background:rgba(0,0,0,.16)}",
+".lo-cards{display:flex;align-items:center}",
+".lo-grp .pc{margin-left:-17px}.lo-grp .pc:first-child{margin-left:0}.lo-grp .pc.jk .jt{display:none}",
+".lo-txt{margin-top:3px;max-width:100%;font:700 max(11px,calc("+CW+"*.3))/1.4 "+FU+";color:#d6ecdd}",
+".lo-txt .lopill{margin-left:.2em;vertical-align:baseline}",
+".lo-chip{display:inline-flex;align-items:center;gap:1px;padding:0 .3em;border-radius:.3em;white-space:nowrap;font-weight:800;color:#14172c;background:#fffaf0;box-shadow:0 0 0 1px #c99f5e}",
+".lo-chip .sbp{width:.85em;height:.85em;fill:currentColor;color:#14172c}.lo-chip .sbp.r{color:#b3263a}",
+".lo-grp.flash{animation:pcflash 1.4s ease-out 1}",
 /* ---- the seat table (job 43): one zone per player, in the owner's colour; the melds of a zone only ever hold that owner's melds ---- */
 ".tzs{display:flex;min-width:0;min-height:0;gap:5px;padding:2px}",
 ".tzs.t{grid-area:t;flex-direction:row}.tzs.b{grid-area:b;flex-direction:row}.tzs.l{grid-area:l;flex-direction:column}.tzs.r{grid-area:r;flex-direction:column}",
@@ -140,7 +183,14 @@ var CSS=[
 ".tz .empty{align-self:center;padding:2px 4px;font:600 14px/1.3 "+FU+";color:#bfe3cc;opacity:.8}",
 ".tz .meld{--cw:var(--mcw,32px);padding:calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.2) calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.16);margin:calc(var(--mcw,32px)*.07);border-radius:calc(var(--mcw,32px)*.28)}",
 ".tz .meld .pc{margin-left:calc(var(--mcw,32px)*-.4)}.tz .meld .pc:first-child{margin-left:0}",
-".tz .lotags{margin-top:2px;gap:2px}",
+".tz .lo-grp{--cw:var(--mcw,32px);padding:calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.2) calc(var(--mcw,32px)*.08) calc(var(--mcw,32px)*.16);margin:calc(var(--mcw,32px)*.07);border-radius:calc(var(--mcw,32px)*.28)}",
+".tz .lo-grp .pc{margin-left:calc(var(--mcw,32px)*-.4)}.tz .lo-grp .pc:first-child{margin-left:0}",
+".tz .lo-txt{margin-top:2px}",
+/* the tighter shapes fitZones may pick for a crowded zone: g1 the footnote beside the cards, g2 the card chip + points only, g3 the points only */
+".tz.g1 .lo-grp,.tz.g2 .lo-grp,.tz.g3 .lo-grp{flex-direction:row;align-items:center}.tz.g1 .lo-txt,.tz.g2 .lo-txt,.tz.g3 .lo-txt{margin:0 0 0 calc(var(--mcw,32px)*.12)}",
+".tz.g2 .lo-w{display:none}.tz.g3 .lo-cap{display:none}",
+".tz.g2 .lo-grp,.tz.g3 .lo-grp{padding:calc(var(--mcw,32px)*.05) calc(var(--mcw,32px)*.12);margin:calc(var(--mcw,32px)*.05);border-width:1.5px}",
+"html[data-tv] .tz .lo-txt,html[data-tv] .tz .lopill{font-size:max(var(--fs-micro,.875rem),calc("+CW+"*.3))}",   /* the solo page on a TV: the footnote is never under the TV's 21 px floor */
 /* the little controls: Discard beside the pile, the move arrows under the hand */
 ".dscbtn{flex:none;align-self:center;margin-left:8px;padding:0 .9rem;white-space:nowrap}",
 ".hmv{position:relative;min-height:44px;width:100%}.hmv .hmvp{position:absolute;top:0;left:var(--mx,0px);display:flex;gap:8px}.hmv .hmvp[hidden]{display:none}.hmv.inline{min-height:0}.hmv.inline .hmvp{position:static;justify-content:center}",
@@ -228,8 +278,12 @@ function enableDragSort(root,sel,onReorder){
 }
 /* ======================= the CEO's starting rules + the seat table (job 43, 2026-12-19) ======================= */
 /* The starting rules of Standard 500 Rum (his 7 changes, read from his pictures). The solo page and Party Mode both start from this; the
-   Version presets themselves (engine.js) are untouched, and every other Version starts with no overrides. */
-var START_OVER={jokers:0,cardValues:"five",deepestNewMeld:true,goOutNeedsDiscard:true,mustGoOut:true,minNat:2,handSize:7};
+   Version presets themselves (engine.js) are untouched, and every other Version starts with no overrides.
+   2026-12-21 (his Round 8): "Taking from the pile = Any card must be used" (pickup "always", the Classic rule: even the top card may only be taken when it
+   can be used right away) replaces "Deepest pile card needs a NEW meld": the deepest card taken may now go into a lay-off on any meld that takes it, and
+   the turn carries on. Still 7 changes: the count did not move (one rule swapped for another). OLD_START is the old set, kept so a saved game still on it can be moved over once. */
+var START_OVER={jokers:0,cardValues:"five",pickup:"always",goOutNeedsDiscard:true,mustGoOut:true,minNat:2,handSize:7};
+var OLD_START={jokers:0,cardValues:"five",deepestNewMeld:true,goOutNeedsDiscard:true,mustGoOut:true,minNat:2,handSize:7};
 function startOver(version){ var o={}; if(version==="standard") for(var k in START_OVER) o[k]=START_OVER[k]; return o; }
 function startCfg(){ return {version:"standard",over:startOver("standard")}; }
 /* the choices of the "Starting cards per player" row: the engine lists "Standard deal (N)" and 7.. only when 7 is not the standard deal, so
@@ -249,24 +303,41 @@ function seatSides(n){
 }
 /* the side a seat sits on for a viewer at the bottom: seats go round the table clockwise (left, top, right) in seat order from the viewer */
 function seatSide(n,seat,viewer){ return seatSides(n).side[(seat-(viewer||0)+n)%n]; }
-/* the biggest card width (in vh) at which a player's melds fit their zone (w x h in vh); greedy row packing, the same as the wrapping flex row (the Party TV table) */
-function fitCw(melds,w,h){
-  for(var cw=7.6;cw>=3.2;cw-=.2){
-    var rows=1,x=0,rowH=cw*1.42+2.6, avail=h-3.4;
-    for(var i=0;i<melds.length;i++){
-      var mw=cw*(1+.6*(melds[i].cards.length-1))+2.4+(melds[i].lo?Math.max(0,5-cw*.6*melds[i].cards.length):0);
-      if(x>0&&x+mw>w){ rows++; x=0; } x+=mw;
+/* the Party TV draws its table from a string (it cannot measure): the biggest card width (in vh) at which a player's melds AND laid-off groups fit their zone
+   (w x h in vh); greedy row packing, the same as the wrapping flex row. items: {n: cards drawn} for a meld, {n, cap, pill, chips: footnote / points-pill characters
+   and chips} for a group. A group is drawn in the first of four shapes that fits with big enough cards: "u" the footnote under the cards, "s" the footnote beside the cards (one row high),
+   "b" bare (cards, the chips of the footnote and the points), "p" the points only (the last resort: cards may then go down to 2.6 vh). Returns {cw, wl, gm}: the card
+   width, the widest a group may grow (vh) before its footnote wraps, and the shape (the TV sets --mcw / --lgw and data-gm from it, so the lines counted here are the
+   lines drawn). A zone that fits none of them gets the smallest ("p" at 2.6) */
+function fitZone(items,w,h){
+  var CPV=1.2, EX=3.1, LH=2.8, PV=1.5, wl=Math.max(12,Math.min(40,w-2));   /* vh per footnote / pill character, side padding+border+margin, one footnote line */
+  function height(cw,gm){
+    var x=0,hh=0,tot=0;
+    for(var i=0;i<items.length;i++){
+      var it=items[i], cwid=cw*(1+.6*(it.n-1))+EX, wid=cwid, ht=cw*1.42+2.2;
+      if(it.cap){
+        var pw=it.pill*PV+2.4, tw=(it.cap+1)*CPV+pw;
+        if(gm==="u"){ wid=Math.max(cwid,Math.min(tw+EX,wl)); ht+=Math.ceil(tw/Math.max(wid-EX,1))*LH+.4; }
+        else if(gm==="s"){ var room=Math.max(wl-cwid-.6,8); wid=cwid+.6+Math.min(tw,room); ht=Math.max(ht,Math.ceil(tw/room)*LH+2.4); }
+        else if(gm==="b") wid=cwid+.6+it.chips*4.6+pw;
+        else wid=cwid+.6+pw;
+      }
+      if(x>0&&x+wid>w-1){ tot+=hh; x=0; hh=0; }
+      x+=wid; if(ht>hh) hh=ht;
     }
-    if(rows*(rowH+(melds.some(function(m){ return m.lo; })?2.8:0))<=avail) return Math.round(cw*10)/10;
+    return tot+hh;
   }
-  return 3.2;
+  var gms=["u","s","b","p"], MIN={u:3.6,s:3.4,b:3.2,p:2.6}, cw, g;   /* the first shape that keeps the cards at least this big wins: the footnote is the point, so it is dropped only when the cards would get smaller */
+  for(g=0;g<4;g++) for(cw=7.6;cw>=MIN[gms[g]]-.001;cw-=.2) if(height(cw,gms[g])<=h-3) return {cw:Math.round(cw*10)/10,wl:Math.round(wl*10)/10,gm:gms[g]};
+  return {cw:2.6,wl:Math.round(wl*10)/10,gm:"p"};
 }
-/* one player's zone: the owner's colour and name, ONLY the owner's melds (a laid-off card stays on the meld it grew, in its owner's zone). opts: side, me
-   (the viewer's own zone, which also gets the slot for the table's Meld button), act (their turn), cls(m) (extra meld classes), style */
+function fitCw(melds,w,h){ return fitZone(melds.map(function(m){ return {n:m.cards.length}; }),w,h).cw; }
+/* one player's zone: the owner's colour and name, the owner's own melds, then the groups of cards this player laid off on other players' melds (layGroups). opts: side,
+   me (the viewer's own zone, which also gets the slot for the table's Meld button), act (their turn), turn (whose turn it is), cls(m) (extra meld classes), style */
 function zoneHTML(G,i,o){
-  o=o||{}; var cg=o.cg||G, q=G.players[i], col=colorOf(cg,i), ms=G.melds.filter(function(m){ return m.owner===i; });
+  o=o||{}; var cg=o.cg||G, q=G.players[i], col=colorOf(cg,i), ms=G.melds.filter(function(m){ return m.owner===i; }), gs=layGroups(G,i,{cg:cg,cls:o.cls,turn:o.turn});
   return '<div class="tz'+(o.act?" act":"")+(o.me?" me":"")+'" data-seat="'+i+'" data-side="'+o.side+'" style="--c:'+col+(o.style?";"+o.style:"")+'"><span class="tzn"><span class="rd" style="background:'+col+'"></span><span class="nm">'+esc(q.name)+'</span></span>'+
-    '<div class="tzm">'+(ms.length?ms.map(function(m){ return meldHTML(m,cg,{cls:o.cls?o.cls(m):""}); }).join(""):'<span class="empty">no melds</span>')+'</div>'+(o.me?'<span class="tzact" id="tzAct"></span>':"")+'</div>';
+    '<div class="tzm">'+(ms.length||gs.length?ms.map(function(m){ return meldHTML(m,cg,{cls:o.cls?o.cls(m):""}); }).join("")+gs.map(function(x){ return x.html; }).join(""):'<span class="empty">no melds</span>')+'</div>'+(o.me?'<span class="tzact" id="tzAct"></span>':"")+'</div>';
 }
 /* every zone, grouped on the table's four sides for the viewer at the bottom: returns the markup of the non-empty sides and which sides there are.
    opts: viewer (the seat shown at the bottom, default 0), turn (whose turn: highlights that zone), cls(m), cg (a game-like object whose .colors give the seat
@@ -274,7 +345,7 @@ function zoneHTML(G,i,o){
 function tableHTML(G,o){
   o=o||{}; var n=G.players.length, v=o.viewer||0, ss=seatSides(n), zones={b:[],l:[],t:[],r:[]};
   for(var j=0;j<n;j++){ var i=(v+j)%n, side=ss.side[j];
-    zones[side].push(zoneHTML(G,i,{side:side,me:j===0,act:!G.roundOver&&o.turn===i,cls:o.cls,cg:o.cg})); }
+    zones[side].push(zoneHTML(G,i,{side:side,me:j===0,act:!G.roundOver&&o.turn===i,turn:o.turn,cls:o.cls,cg:o.cg})); }
   var html="", has={};
   ["t","l","r","b"].forEach(function(sd){ if(zones[sd].length){ has[sd]=zones[sd].length; html+='<div class="tzs '+sd+'" data-side="'+sd+'">'+zones[sd].join("")+'</div>'; } });
   return {html:html,has:has,cnt:ss.cnt,n:n};
@@ -300,9 +371,11 @@ function gridParts(t,mode){
 function tableGrid(t,mode){ var p=gridParts(t,mode); return "grid-template-areas:"+p.a+";grid-template-columns:"+p.c+";grid-template-rows:"+p.r; }
 function tableGridVars(t){ var p=gridParts(t,"phone"), s=gridParts(t,"side"), q=function(x){ return x.replace(/"/g,"'"); };   /* single quotes: the string goes into a style="..." attribute */
   return "--ga-p:"+q(p.a)+";--gc-p:"+p.c+";--gr-p:"+p.r+";--ga-s:"+q(s.a)+";--gc-s:"+s.c+";--gr-s:"+s.r; }
-/* after the zones are on screen: give each zone the biggest card size at which its melds still fit THEIR zone (measured, not guessed). A zone that cannot
-   fit even at the smallest size scrolls inside itself (its melds stay together). o: max / min card width in rem (default 2.7 / 1.4). The answer is kept per
-   seat on root (key: the zone's size and what it holds), so a redraw that only rewrote the markup is fitted again without measuring */
+/* after the zones are on screen: give each zone the biggest card size at which its melds and laid-off groups still fit THEIR zone (measured, not guessed). A zone
+   with groups that cannot fit at the smallest card size tries tighter group shapes first (class g1: footnote beside the cards, g2: only the card chip and the points,
+   g3: only the points, which may also take the cards a fifth under the smallest size; the words stay in the group's aria-label), each over the whole range of card sizes, and only a zone that fits none of them scrolls inside itself
+   (its melds stay together). o: max / min card width in rem (default 2.7 / 1.4). The answer is kept per seat on root (key: the zone's size and what it holds), so a
+   redraw that only rewrote the markup is fitted again without measuring */
 function fitZones(root,o){
   if(!root||!root.querySelectorAll||typeof getComputedStyle==="undefined") return;
   o=o||{}; var rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16, hi0=Math.floor((o.max||2.7)*rem), lo0=Math.floor((o.min||1.4)*rem);
@@ -310,16 +383,23 @@ function fitZones(root,o){
   if(o.fresh) zc=root.__zc={};
   for(var i=0;i<zs.length;i++){
     var z=zs[i], box=z, seat=z.getAttribute("data-seat");
-    if(!box.querySelector(".meld")){ z.style.removeProperty("--mcw"); z.classList.remove("scroll"); continue; }
+    if(!box.querySelector(".meld,.lo-grp")){ z.style.removeProperty("--mcw"); z.classList.remove("scroll","g1","g2","g3"); continue; }
     if(!z.clientWidth||!z.clientHeight) continue;
-    var key=[z.clientWidth,z.clientHeight,box.querySelectorAll(".meld").length,box.querySelectorAll(".pc").length,box.querySelectorAll(".lopill").length,lo0,hi0].join("x"), c=zc[seat];
-    if(c&&c.k===key){ z.style.setProperty("--mcw",c.cw+"px"); z.classList.toggle("scroll",c.sc); continue; }
+    var caps=0, cl=box.querySelectorAll(".lo-txt"); for(var q=0;q<cl.length;q++) caps+=cl[q].textContent.length;   /* the footnotes' length is part of the zone's content; so is the width of the name label (a longer name pushes the first meld onto the next line) */
+    var key=[z.clientWidth,z.clientHeight,box.querySelectorAll(".meld").length,box.querySelectorAll(".lo-grp").length,box.querySelectorAll(".pc").length,caps,(box.querySelector(".tzn")||{}).offsetWidth||0,lo0,hi0].join("x"), c=zc[seat];
+    var shape=function(t){ ["g1","g2","g3"].forEach(function(x){ z.classList.toggle(x,x===t); }); };
+    if(c&&c.k===key){ shape(c.t); z.style.setProperty("--mcw",c.cw+"px"); z.classList.toggle("scroll",c.sc); continue; }
     var fits=function(cw){ z.style.setProperty("--mcw",cw+"px"); return z.scrollHeight<=z.clientHeight&&z.scrollWidth<=z.clientWidth; };
     z.classList.remove("scroll");
-    var lo=lo0, hi=hi0, best=lo0;
-    if(fits(hi)) best=hi; else { while(hi-lo>1){ var mid=(lo+hi)>>1; if(fits(mid)) lo=mid; else hi=mid; } best=lo; }
+    var SH=box.querySelector(".lo-grp")?["","g1","g2","g3"]:[""], best=lo0, t=0;
+    for(t=0;t<SH.length;t++){
+      shape(SH[t]); var lo=(t>0&&t===SH.length-1)?Math.floor(lo0*.8):lo0, hi=hi0;   /* the last shape may go a little under the smallest card size: better a small card than a scrolled-off one */
+      if(fits(hi)) best=hi; else { while(hi-lo>1){ var mid=(lo+hi)>>1; if(fits(mid)) lo=mid; else hi=mid; } best=lo; }
+      if(fits(best)) break;
+    }
+    if(t>=SH.length) t=SH.length-1;   /* nothing fits: the tightest shape at the smallest cards, scrolling */
     var sc=!fits(best); z.classList.toggle("scroll",sc);
-    zc[seat]={k:key,cw:best,sc:sc};
+    zc[seat]={k:key,cw:best,sc:sc,t:SH[t]};
   }
 }
 /* the order of a hand after the card with this id moves one place (dir -1 left, +1 right) in the order it is shown in; null when it is at that end already */
@@ -333,5 +413,5 @@ function moveBarHTML(){
   return '<button type="button" class="bg-btn bg-btn--secondary hmvb" data-mv="-1" aria-label="Move left" title="Move left">'+ARROW_L+'</button>'+
          '<button type="button" class="bg-btn bg-btn--secondary hmvb" data-mv="1" aria-label="Move right" title="Move right">'+ARROW_R+'</button>';
 }
-g.Rummy.UI={START_OVER:START_OVER,startOver:startOver,startCfg:startCfg,handChoices:handChoices,SIDE_COUNTS:SIDE_COUNTS,seatSides:seatSides,seatSide:seatSide,fitCw:fitCw,zoneHTML:zoneHTML,tableHTML:tableHTML,tableGrid:tableGrid,tableGridVars:tableGridVars,fitZones:fitZones,moveCard:moveCard,moveBarHTML:moveBarHTML,drawnStyle:drawnStyle,enableDragSort:enableDragSort,COLORS:COLORS,CN:CN,colorOf:colorOf,cardHTML:cardHTML,backHTML:backHTML,meldCardHTML:meldCardHTML,meldHTML:meldHTML,injectCSS:injectCSS,enablePeek:enablePeek,sortHand:sortHand,CSS:CSS};
+g.Rummy.UI={START_OVER:START_OVER,OLD_START:OLD_START,startOver:startOver,startCfg:startCfg,handChoices:handChoices,SIDE_COUNTS:SIDE_COUNTS,seatSides:seatSides,seatSide:seatSide,fitCw:fitCw,fitZone:fitZone,layGroups:layGroups,boxCards:boxCards,zoneHTML:zoneHTML,tableHTML:tableHTML,tableGrid:tableGrid,tableGridVars:tableGridVars,fitZones:fitZones,moveCard:moveCard,moveBarHTML:moveBarHTML,drawnStyle:drawnStyle,enableDragSort:enableDragSort,COLORS:COLORS,CN:CN,colorOf:colorOf,cardHTML:cardHTML,backHTML:backHTML,meldCardHTML:meldCardHTML,meldHTML:meldHTML,injectCSS:injectCSS,enablePeek:enablePeek,sortHand:sortHand,CSS:CSS};
 })(typeof window!=="undefined"?window:globalThis);
