@@ -543,13 +543,26 @@
     }, 2200);
     return r;
   }
+  /* (fix10) Hear the rider names: the caller says 8 hard names one after another (what he says in a race: the table, else the rules), each shown here as it is spoken */
+  function annNames() {
+    var V = window.BGVoice, d = document.getElementById("mxpAnnNamesD"), m = MX.Booth.stored().mode; if (!V || !MX.Booth.hearNames || !d) return;
+    if (m !== "voice") { d.textContent = m === "off" ? "The announcers are Off: choose Announcers on, then press Hear the rider names." : "Captions only is selected, so nothing is spoken: choose Announcers on, then press Hear the rider names."; return; }
+    try { V.mode("voice"); V.stop(); } catch (e) { }
+    var r = MX.Booth.hearNames({
+      onName: function (i, e, n) { var x = document.getElementById("mxpAnnNamesD"); if (x && x.isConnected) x.textContent = "Name " + (i + 1) + " of " + n + ": " + e.name + " (said as: " + e.say + ")"; },
+      done: function (n, cut) { var x = document.getElementById("mxpAnnNamesD"); if (x && x.isConnected && !cut) x.textContent = "Done: " + n + " names. Did one sound wrong? Tell us which name and how it should sound."; }
+    });
+    if (!r.queued) d.textContent = r.status && r.status.text ? r.status.text : "The announcers are off.";
+    return r;
+  }
   function announcersRow() {
     if (!(MX.Booth && MX.Announce && window.BGVoice)) return "";
     var m = MX.Booth.stored().mode;
     return '<div class="bg-seg mxp-seg mxp-aseg" role="group" aria-label="Announcers">' + [["voice", "Announcers on"], ["captions", "Captions only"], ["off", "Off"]].map(function (s) { var on = s[0] === m; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxa="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc" id="mxpAnnWhy" role="status">' + annWhyHTML() + "</p>" +
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnVoice"><span class="bg-row__main"><span class="bg-row__title">Announcer voice</span><span class="bg-row__desc" id="mxpAnnVoiceD">' + esc(annVoiceDesc()) + "</span></span></button>" +
-      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>';
+      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>' +
+      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnNames"><span class="bg-row__main"><span class="bg-row__title">Hear the rider names</span><span class="bg-row__desc" id="mxpAnnNamesD">The caller says 8 hard rider names, one after another, and each shows here as it is spoken</span></span></button>';
   }
   /* fix2: the Party TV's Graphics (kept on this TV only, never the phone game's choice): Auto = FIRE TV, stepping down to FIRE TV LITE by itself on a slow TV (it
      never leaves the 3D race because it is slow); Classic 2D only when picked here, or when the TV has no WebGL2 at all. The line under it says what the 3D view did
@@ -616,6 +629,7 @@
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
     var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();
+    var anb = el.querySelector("#mxpAnnNames"); if (anb) anb.onclick = annNames;   /* (fix10) Hear the rider names */
     var avb = el.querySelector("#mxpAnnVoice"); if (avb) avb.onclick = annVoiceNext;   /* (v48) Announcer voice */   /* fix46b: Test voice, and the status line follows the voice engine */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (sv) {

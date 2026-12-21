@@ -14,6 +14,7 @@
      booth.state() / booth.restore(st) / booth.newSeason(st)         what a save keeps (the variety memory) / a fresh commentator
      booth.settings() / booth.set(key, value)   mode "voice" | "captions" | "off", chatter "less" | "normal" | "more", vol 0.2..1, a / b (voice names)
      booth.voiceStatus() / booth.testVoice()   (fix46b) the plain sentence "Voice: ON, male English voice X" / "Voice: OFF because ..." and the Test voice button
+     booth.hearList() / booth.hearNames({onName(i, entry, n), done(count, cut)}) / booth.stopHear()   (fix10) "Hear the rider names": the announcer's voice says 8 hard names one after another, the page shows each as it is spoken
      booth.voices() / booth.sample(who, queue, lv)   the pickers' list (every English voice the device has, best quality first, each with its tier: natural / good / standard / basic; level = the tier of the voice in use; la / lb = friendly names, why / info = why there is only captions and what the device has) / a test line in a voice (at level lv)
      MX.Booth.voiceLabel(v)                  (v48) the one text for a voice in a picker: "Guy Online (Natural) · natural quality · en-US" (solo Menu and Party TV lobby show the same words)
    A line's intensity (line.lv: 0 calm, 1 lively, 2 BIG, 3 HUGE, decided in announce.js by intensity.js) reaches the voice as its tier "T"+lv: the
@@ -163,6 +164,11 @@ function create(o){
       line={id:"smp"+(++sampleN),who:who,tpl:tplOf(pk[0],pk[1]),ev:pk[0],lv:i,E:i,tier:tier,text:text,say:text,pri:pri,parts:[{t:"lit",c:text,s:text}]}; }
     try{ return V.speak(text,{who:who,say:text,tier:tier,interrupt:!queue,priority:pri,ttl:8000,line:line})!=null?text:""; }catch(e){ return ""; }
   };
+
+  /* (fix10) "Hear the rider names" (the shared code is at the end of this file: the Party lobby has no booth and uses MXWar.Booth.hearNames) */
+  B.hearList=function(){ return hearList(AN); };
+  B.stopHear=function(){ stopHear(V); };
+  B.hearNames=function(cb){ return hearNames(V,AN,S.mode,cb); };
 
   /* ---------------- the captions ---------------- */
   B.attach=function(hosts){
@@ -320,10 +326,45 @@ function voiceStatus(V,mode){
     text:off?"Voice: OFF because the announcers are switched off. Nothing is said and no captions show.":"Voice: OFF because the voice module did not load. Captions only.",
     short:off?"Announcers off":"Voice OFF: captions only",lastText:"",last:null};
 }
+/* (fix10) "Hear the rider names": a short list of names the voices find hard, said one after another in the announcer's voice (Wes). What is said is exactly what the
+   commentator says in a race: the table row (announce-lines.js), else the rules (MXWar.Announce.sayName with the rider's country). One name is one line and the next
+   starts when that one ends (the voice queue keeps six lines at most, so they are not all queued at once); cb.onName(i, entry, n) fires when a name STARTS, so the page
+   can show it; cb.done(count, cut) at the end (cut = something else took the voice). Captions only: the names run at the pace of the captions and are not heard. Off: nothing.
+   Used by the solo Menu (booth.hearNames) and by the Party TV lobby (MXWar.Booth.hearNames: no booth exists there, the stored mode is used). */
+var HEARNAMES=[["Adam Cianciarulo","USA"],["Ken Roczen","Germany"],["Marvin Musquin","France"],["Jorge Prado","Spain"],["Dylan Ferrandis","France"],["Aaron Plessinger","USA"],["Jeffrey Herlings","The Netherlands"],["Tim Gajser","Slovenia"]];
+var hearRun=null;
+function hearList(AN){
+  AN=AN||MX.Announce;
+  return HEARNAMES.map(function(x){ var s=null; try{ s=AN&&AN.sayName?AN.sayName(x[0],x[1]):null; }catch(e){ s=null; }
+    return {name:x[0],country:x[1],say:s?s.say:x[0],source:s?(s.table?"table":s.rules?"rules":"as written"):"as written"}; });
+}
+function stopHear(V){ if(hearRun){ hearRun.stopped=true; hearRun=null; V=V||g.BGVoice; if(V) try{ V.stop(); }catch(e){} } }
+function hearNames(V,AN,mode,cb){
+  V=V||g.BGVoice; AN=AN||MX.Announce; cb=cb||{};
+  var list=hearList(AN), st=voiceStatus(V,mode);
+  if(!V||mode==="off"||typeof V.speak!=="function") return {queued:0,names:list,status:st};
+  stopHear(V);
+  var run={i:0,stopped:false}; hearRun=run;
+  function fire(f,a,b,c){ if(typeof cb[f]==="function") try{ cb[f](a,b,c); }catch(e){} }
+  function next(){
+    if(run.stopped) return;
+    if(run.i>=list.length){ if(hearRun===run) hearRun=null; fire("done",list.length,false); return; }
+    var k=run.i++, e=list[k], got=null;
+    try{
+      got=V.speak(e.name+".",{who:"a",say:e.say+".",tier:"T1",interrupt:k===0,priority:1,ttl:30000,
+        onStart:function(){ if(!run.stopped) fire("onName",k,e,list.length); },
+        onEnd:function(it,cut){ if(run.stopped) return; if(cut){ run.stopped=true; if(hearRun===run) hearRun=null; fire("done",k+1,true); return; } setTimeout(next,300); }});
+    }catch(x){ got=null; }
+    if(got==null){ run.stopped=true; if(hearRun===run) hearRun=null; fire("done",k,true); }
+  }
+  next();
+  return {queued:list.length,names:list,status:st};
+}
 /* the settings kept on this device, read and written without a booth (the Party lobby's Announcers row) */
 function stored(){ return cleanSettings(lsGet(KEY)); }
 function store(patch){ var c=cleanSettings(Object.assign(stored(),patch||{})); lsSet(KEY,c); return c; }
 MX.Booth={create:create,KEY:KEY,SAYKEY:SAYKEY,clean:cleanSettings,stored:stored,store:store,voiceLabel:voiceLabel,voiceStatus:function(mode){ return voiceStatus(null,mode||stored().mode); },
+  hearList:function(){ return hearList(); },stopHear:function(){ stopHear(); },hearNames:function(cb){ return hearNames(g.BGVoice,MX.Announce,stored().mode,cb); },
   /* the typed name -> how to say it, kept on this device (the setup's "How should the announcers say your name?") */
   say:{all:function(){ var m=lsGet(SAYKEY); return m&&typeof m==="object"?m:{}; },
     get:function(name){ var m=lsGet(SAYKEY); return m&&name&&typeof m[name]==="string"?m[name]:""; },
