@@ -381,6 +381,7 @@
   <section class="bg-sheet" id="ov" aria-label="Details"><div class="bg-sheet__grip" aria-hidden="true"></div><div id="ovin" class="ph-sheet-body"></div></section>
   <section class="bg-sheet" id="setsheet" aria-labelledby="setTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body"><h2 class="bg-sheet__title" id="setTitle">Settings</h2><div class="ph-effects" id="effRow"></div><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setrules" data-icon="info" style="display:none">Rules in play</button><a class="bg-btn bg-btn--ghost bg-btn--block" id="sethome" href="../index.html" data-icon="home">Back to all games</a><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setDone">Done</button></div></section>
   <section class="bg-sheet" id="rlsheet" aria-labelledby="rlTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body" id="rlin"></div></section>
+  <section class="bg-sheet" id="rkdsheet" aria-labelledby="rkdTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body" id="rkdin"></div></section><!-- Risk: "Defender chooses 1 or 2 dice" (brief 58) -->
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" async></script><!-- async: the screen never waits for the CDN; net.js opens the relays once it is in -->
 <script src="net.js"></script>
@@ -583,7 +584,8 @@ function onMsg0(o){
     if(first&&o.started&&!isAsking()&&!overShown&&!viewSeen) showWaiting("You’re back in the game. Waiting for the TV…", false);   // reloaded / let back in: its game, never the lobby (FOLLOWUPS party-reload-lobby-screen)
     if(!joinTimer&&wantJoin) knock();   // seated by the host after a request: the keep-alive starts again
     if(!started && !isAsking() && !overShown) showLobby({players:[{pid:myPid,name:myName,color:myColor}]}); }
-  else if(o.t==="lobby"){ if(overShown) closeVictory(); overShown=false; rulesMsg=null; if(!started && !isAsking()) showLobby(o); }   // never fall back to lobby once the game is on
+  else if(o.t==="rkdef"){ if(o.pid===myPid){ if(rkDef&&(!o.reqId||rkDef.reqId===o.reqId)) rkDefClose(); if(o.msg) toast(o.msg); } }   // the question is over (answered, or the TV rolled the most dice); brief 58
+  else if(o.t==="lobby"){ if(rkDef) rkDefClose(); if(overShown) closeVictory(); overShown=false; rulesMsg=null; if(!started && !isAsking()) showLobby(o); }   // never fall back to lobby once the game is on
   else if(o.t==="ask" && o.pid===myPid){ started=true; if(KIND_GAME[o.kind]) stageGame(KIND_GAME[o.kind]); showAsk(o); }
   else if(o.t==="rvs" && o.pid===myPid){ started=true; curReq=null; stageGame("rummy500"); rvShow(o.st,false,null); }
   else if(o.t==="rks" && o.pid===myPid){ started=true; curReq=null; stageGame("risk"); rkShow(o.st,false,null); }
@@ -592,9 +594,9 @@ function onMsg0(o){
   else if(o.t==="scs" && o.pid===myPid){ started=true; curReq=null; stageGame("scatter"); scShow(o.st,false,null); }
   else if(o.t==="scdl" && o.pid===myPid){ if(sc&&sc.ctrl) sc.ctrl.setDeadlineIn(o.sec); toast("STOP! "+o.sec+" seconds left"); }
   else if(o.t==="snap"){ lastSnap=o; $("plbtn").style.display=""; if($("ov").classList.contains("on") && ovMode==="players") showPlayers(); }
-  else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); rulesMsg=null; closeSheet($("rlsheet")); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); }
-  else if(o.t==="started"){ if(overShown){ closeVictory(); overShown=false; } started=true; if(rulesMsg&&String(o.rs==null?"":o.rs)!==rulesMsg.rs) rulesMsg=null; if(!isAsking()) showWaiting("Game starting…", false); }   // Play again: the old end screen and its Victory go
-  else if(o.t==="over"){ if(o.to&&(o.to!==myPid||overShown)) return; firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); overStats=o.stats||null; showOver(o); overShown=true; }
+  else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(rkDef) rkDefClose(); if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); rulesMsg=null; closeSheet($("rlsheet")); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); }
+  else if(o.t==="started"){ if(rkDef) rkDefClose(); if(overShown){ closeVictory(); overShown=false; } started=true; if(rulesMsg&&String(o.rs==null?"":o.rs)!==rulesMsg.rs) rulesMsg=null; if(!isAsking()) showWaiting("Game starting…", false); }   // Play again: the old end screen and its Victory go
+  else if(o.t==="over"){ if(o.to&&(o.to!==myPid||overShown)) return; if(rkDef) rkDefClose(); firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); overStats=o.stats||null; showOver(o); overShown=true; }
   else if(o.t==="info" && (o.pid===myPid||!o.pid)){ toast(o.msg); }
   else if(o.t==="rules" && (!o.pid||o.pid===myPid)){ var rsum=window.PartyRules&&PartyRules.fromWire(o); if(rsum){ rulesMsg=rsum; if($("rlsheet").classList.contains("on")) showRules(); } }   // rule text only; an old phone page has no such branch and ignores it
   else if(o.t==="first" && (!o.to || o.to===myPid)){ showFirst(o); }
@@ -646,8 +648,8 @@ function showLobby(o){
     '<div class="seatrow">'+list+'</div>'+colPickHTML(o,me)+
     '<p class="sub ph-status" role="status"><span data-icon="hourglass" aria-hidden="true"></span> Waiting for the host to start on the TV…</p>');
 }
-/* step 10 colour pick (Trouble, Sorry!): the TV's lobby lists the game's colours; a colour another phone holds is greyed out */
-var CNAMES={red:"Red",blue:"Blue",green:"Green",yellow:"Yellow"};
+/* step 10 colour pick (Trouble, Sorry!, Risk): the TV's lobby lists the game's colours; a colour another phone holds is greyed out */
+var CNAMES={red:"Red",blue:"Blue",green:"Green",yellow:"Yellow",black:"Black",pink:"Pink"};   // Risk (brief 58) also seats black and pink
 function colPickHTML(o,me){
   if(!o.colors||!o.colors.length||!me) return "";
   var held={}; (o.players||[]).forEach(function(p){ if(p.pid!==myPid) held[p.color]=p.name; });
@@ -817,6 +819,7 @@ function showRules(){
 $("setrules").onclick=showRules;
 
 function showAsk(o){
+  if(o.kind==="rkdef"&&rk&&main.contains(rk.el)){ rkDefend(o); return; }   // brief 58: a sheet over the board; without the board on screen the generic question below is answered the same way
   curReq=o.reqId; main.className="big";
   if(o.kind==="rummy"){ curReq=null; rvShow(o.st,true,o); return; }
   if(o.kind==="risk"){ curReq=null; rkShow(o.st,true,o); return; }
@@ -934,17 +937,40 @@ function rkSend(a){
   net.send({t:"pick",pid:myPid,reqId:ask.reqId,id:"act",i:0,data:a}); sentFx();
   return undefined;
 }
+/* brief 58, house rule "Defender chooses 1 or 2 dice" (solo: risk/index.html openDefend, same words): the TV asks this phone (kind "rkdef": title "<name> defends <territory>", att = who attacks with how many dice,
+   options d2 / d1, best first) before it rolls. The answer is the usual {t:"pick"}; the TV closes the sheet with {t:"rkdef", end:1} (and it also closes when the next attack result arrives or the game moves on). */
+var rkDef=null;   // {reqId, seq}: the open question
+function rkDefClose(){ rkDef=null; closeSheet($("rkdsheet")); }
+function rkDefend(o){
+  var sh=$("rkdsheet");
+  if(rkDef&&rkDef.reqId===o.reqId&&sh.classList.contains("on")) return;   // the keep-alive sends the same question again
+  var v=window.__rkV, a=o.att||{}, n=a.n|0, ops=o.options||[];
+  rkDef={reqId:o.reqId,seq:v&&v.lastAttack?v.lastAttack.seq:-1};
+  $("rkdin").innerHTML='<div class="rk-ho"><span class="bg-eyebrow bg-eyebrow--accent">Defend</span><h2 class="bg-sheet__title" id="rkdTitle">'+esc(o.title)+'</h2>'+
+    '<p class="rk-ho__to"><span class="bg-token" data-seat="'+(a.seat||1)+'" aria-hidden="true">'+esc(a.tok||"")+'</span><span>'+esc(a.name||"")+' attacks with <b>'+n+' '+(n===1?"die":"dice")+'</b></span></p>'+
+    '<p class="bg-sheet__sub">Roll 1 or 2 dice.</p></div>'+
+    '<div class="bg-sheet__options">'+ops.map(function(op,i){ return '<button type="button" class="bg-sheet__option'+(i===0?" is-best":"")+'" data-def="'+i+'"'+(i===0?" data-autofocus":"")+'><span class="bg-sheet__text"><span class="bg-sheet__label">'+esc(op.label)+'</span><span class="bg-sheet__detail">'+esc(op.detail||"")+'</span></span></button>'; }).join("")+'</div>';
+  Array.prototype.forEach.call($("rkdin").querySelectorAll("[data-def]"),function(b){ b.onclick=function(){
+    var i=+b.getAttribute("data-def"), op=ops[i]; if(!op) return;
+    rkDefClose();
+    if(net) net.send({t:"pick",pid:myPid,reqId:o.reqId,id:op.id,i:i}); else toast("Not connected to the TV");
+  }; });
+  openSheet(sh,{dismissible:false,focus:'[data-def="0"]'});
+}
 function rkShow(st,active,ask){
   rkAsk=active?ask:null; unSent();
+  var tn=!!(st&&st.tint);   // brief 58: the TV's "Tint territories by owner" (st.tint, only when on; an older TV sends none)
+  if(rkDef&&(st&&st.lastAttack?st.lastAttack.seq:-1)!==rkDef.seq) rkDefClose();   // the roll the question was for has been made
   if(!rk||!main.contains(rk.el)){
     if(rk&&rk.ctrl) rk.ctrl.destroy();
     main.className="big scroll"; main.style.justifyContent="flex-start";
     main.innerHTML='<div class="rkph" style="width:100%;max-width:680px"><div id="rkAfk"></div><div id="rkB"><div id="rkframe"><div id="rkboard"></div></div></div><div id="rkP"></div></div>';
     document.documentElement.classList.add("rk-luxe"); pulseWatch(); document.addEventListener("bgui:stage",pulseWatch);
-    var board=Risk.Board.create($("rkboard"),{labels:"auto",pulseLayer:true});
+    var board=Risk.Board.create($("rkboard"),{labels:"auto",pulseLayer:true,tint:tn});
     var ctrl=Risk.Ctrl.create({root:$("rkP"),board:board,toast:toast,send:rkSend,blitzDelay:450,luxe:true,tv:function(){ return false; },seatOf:function(i){ var P=(window.__rkV&&window.__rkV.players)||[], p=P[i]; if(!p) return 1; return p.neutral?10:([1,2,3,4,9,8][(p.ci==null?i:p.ci)%6]||1); }});
-    rk={el:main.firstChild,board:board,ctrl:ctrl};
+    rk={el:main.firstChild,board:board,ctrl:ctrl,tint:tn};
   }
+  if(rk.tint!==tn){ rk.tint=tn; rk.board.setTint(tn); }
   rk.board.setView(Risk.Ctrl.boardView(st)); window.__rkV=st; rk.ctrl.update(st); window.__rk=rk;
   var af=$("rkAfk"); if(af){ if(st.afk){ af.innerHTML=afkHTML("rkTake"); $("rkTake").onclick=function(){ if(net) net.send({t:"view",pid:myPid,take:1}); }; } else af.innerHTML=""; }
 }

@@ -540,9 +540,9 @@ function closeRoom(msg){
   setTimeout(function(){ try{ old.close(true); }catch(e){} }, 400);   // let the goodbye go out first
   connEl.textContent="";
 }
-/* step 10 colour pick (Trouble, Sorry!): the lobby message lists the game's colours (colors), so a phone shows a picker with the colours
+/* step 10 colour pick (Trouble, Sorry!, and Risk since brief 58): the lobby message lists the game's colours (colors), so a phone shows a picker with the colours
    other phones hold greyed out; a phone sends {t:"color"} and the host moves its seat when that colour is free. Other games: no list. */
-function pickColors(){ return chosenGame==="trouble"||chosenGame==="sorry"||!!(plugE()&&plugE().pickColors); }
+function pickColors(){ return chosenGame==="trouble"||chosenGame==="sorry"||chosenGame==="risk"||!!(plugE()&&plugE().pickColors); }   // Risk (brief 58): the army colours ARE the seat colours the phones picked (red, blue, green, yellow, black, pink, the solo page's colour names)
 function broadcastLobby(){ var m={t:"lobby", players:Object.keys(players).map(function(p){return players[p];})}; if(pickColors()) m.colors=ORDER().slice(); send(m, true); }
 
 function onMsg(o){
@@ -1083,7 +1083,7 @@ window.addEventListener("popstate",function(){
 window.addEventListener("beforeunload",function(e){ if(screenState==="game"&&!gameOver){ e.preventDefault(); e.returnValue=""; return ""; } });
 function attr(s){ return esc(s).replace(/"/g,"&quot;"); }
 function screenLobby(){
-  monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}};      // every game opens on the standard rules
+  monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{},tint:false}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}};      // every game opens on the standard rules
   pgCfg=pgDefaults(); pgLobbyMark(); rulesNow=null; rulesTo={}; pgRuleSnap=null;   // a plugin game opens on its official rules too
   inLobby=true; screenState="lobby"; setBack("Back", true); Skins.apply(chosenGame); Sound.music(chosenGame);
   startRoom();                                                          // new random code + new QR for this game
@@ -1121,8 +1121,8 @@ function screenLobby(){
   var redrawRules=function(){ renderPgRules(); if(chosenGame==="scatter") renderScRules(); if(chosenGame==="monopoly") renderRules(); if(chosenGame==="rummy500") renderRvRules(); if(chosenGame==="risk") renderRkRules(); if(chosenGame==="uno") renderUnRules(); if(chosenGame==="trouble") renderTrRules(); renderLobby(); };
   Saves.bar({game:"party-"+chosenGame,el:$("svbar"),
     getSettings:function(){ var o={cpu:cpuCount,pace:PACE,speed:modeOfPace(PACE),skill:CPU_SKILL,mono:chosenGame==="monopoly"?monoRules:null,rv:chosenGame==="rummy500"?rvCfg:null,rk:chosenGame==="risk"?rkCfg:null,un:chosenGame==="uno"?unCfg:null,sc:chosenGame==="scatter"?scCfg:null,tr:chosenGame==="trouble"?trCfg:null}; if(plugE()) o.pg=pgCfg; return o; },   // a plugin game's lobby settings ride in "pg" (built-in games: unchanged)
-    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{}}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.tr&&chosenGame==="trouble") trCfg=trClean(s.tr); if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
-    standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
+    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{},tint:!!s.rk.tint}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.tr&&chosenGame==="trouble") trCfg=trClean(s.tr); if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
+    standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{},tint:false}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
   dressSaveBar();
   broadcastLobby();
   $("startBtn").onclick=startGame;
@@ -1247,9 +1247,17 @@ function renderUnRules(){ var E=Uno.Engine, n=Object.keys(seat).length, on=!!unO
   renderRuleBox("unbox",unCfg,E.VERSIONS,E.HOUSE,unOpts,function(hr,o){ return !!E.houseFor(hr,o.edition); },renderUnRules,{teams:unPartnersHelp()});   // e.g. the starting-card rule only exists in the Classic and Flip sheets
   if(n>4&&!on){ var box=$("unbox"), k=-1; E.HOUSE.forEach(function(h,j){ if(h[0]==="teams") k=j; }); var b=box&&box.querySelector('button[data-k="'+k+'"]'); if(b){ b.disabled=true; b.setAttribute("aria-disabled","true"); } }   // more than 4 phones: Partners cannot be switched on
 }
-var rkCfg={version:"1959",over:{}};
-function rkOpts(){ var o=Risk.Engine.versionOpts(rkCfg.version,rkCfg.over); o.defChoose=false; return o; }   // Party attacks carry no defDice: the defender always rolls the most dice
-function renderRkRules(){ var E=Risk.Engine; renderRuleBox("rkbox",rkCfg,E.VERSIONS,E.HOUSE,rkOpts,function(hr){ return hr[4]!=="hotseat"; },renderRkRules); }   // rows tagged "hotseat" (Defender chooses dice) ask on the shared device: not offered in Party
+var rkCfg={version:"1959",over:{},tint:false};   // tint: the solo page's "Tint territories by owner" (a look, not a rule: it is never listed in Rules in play)
+var RK_DEF_MS=25000;   // brief 58: how long a defender's phone has to answer "roll 1 or 2 dice" before the TV rolls the most dice
+function rkOpts(){ return Risk.Engine.versionOpts(rkCfg.version,rkCfg.over); }   // every row of the solo list is offered; "Defender chooses 1 or 2 dice" (tag "hotseat") asks the defender's phone, brief 58
+function rkTintPaint(){ var b=$("rkTint"); if(!b) return; var on=!!rkCfg.tint, sr=b.querySelector(".bg-sr"); b.classList.toggle("on",on); b.setAttribute("aria-checked",String(on)); if(sr) sr.textContent=": "+(on?"ON":"off"); }
+function renderRkRules(){ var E=Risk.Engine, el=$("rkbox"); if(!el) return; var fa=document.activeElement, ft=!!(fa&&fa.id==="rkTint");
+  renderRuleBox("rkbox",rkCfg,E.VERSIONS,E.HOUSE,rkOpts,null,renderRkRules);
+  var sec=document.createElement("section"); sec.className="ps-sec";   // the solo row's wording, as a switch the D-pad reaches
+  sec.innerHTML='<div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Look</h2></div><div class="ps-rules"><div class="ps-look"><button type="button" class="bg-row aibtn" id="rkTint" role="switch" aria-checked="false"><span class="bg-row__main"><span class="bg-row__title">Tint territories by owner</span><span class="bg-row__desc">Easier to read who holds what</span></span><span class="bg-sr">: off</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div>';
+  el.appendChild(sec); rkTintPaint();
+  $("rkTint").onclick=function(){ rkCfg.tint=!rkCfg.tint; rkTintPaint(); };
+  if(ft){ var nf=$("rkTint"); if(nf){ nf.focus(); var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); } } }
 function rvStart(){ return Rummy.UI.startCfg(); }   // 500 Rummy opens on the CEO's starting rules (cards.js START_OVER: Standard 500 Rum with his 7 changes)
 var rvCfg=rvStart();
 function rvOpts(){ return Rummy.versionOpts(rvCfg.version,rvCfg.over); }
@@ -1391,8 +1399,8 @@ function rpCount(lines){ var n=0; lines.forEach(function(l){ if(l.changed) n++; 
 function rpVersioned(cfg,VER,HOUSE,cur,base,show,help){ var v=VER.filter(function(x){ return x.id===cfg.version; })[0]||VER[0], lines=rpRows(HOUSE,cur,base,show,help); return {title:v.name+(rpCount(lines)?" · custom rules":""),ref:v.name,desc:v.desc||"",lines:lines}; }
 function rpRummy(){ var R=Rummy, cur=rvOpts(); if(R.setSeats) R.setSeats(rvSeatCount||4,cur);
   return rpVersioned(rvCfg,R.VERSIONS,rvHouse(),cur,R.versionOpts(rvCfg.version,{}),function(hr,o){ return !(R.houseApplies&&!R.houseApplies(hr[0],o)); },R.HOUSE_HELP); }
-function rpRisk(){ var E=Risk.Engine, base=E.versionOpts(rkCfg.version,{}); base.defChoose=false;
-  return rpVersioned(rkCfg,E.VERSIONS,E.HOUSE,rkOpts(),base,function(hr){ return hr[4]!=="hotseat"; },null); }   // the rows the lobby box offers: "hotseat" rows ask on the shared device, not in Party
+function rpRisk(){ var E=Risk.Engine;
+  return rpVersioned(rkCfg,E.VERSIONS,E.HOUSE,rkOpts(),E.versionOpts(rkCfg.version,{}),null,null); }   // every row the lobby box offers, "Defender chooses 1 or 2 dice" included (brief 58); tint is a look, not a rule
 function rpUno(){ var E=Uno.Engine;
   return rpVersioned(unCfg,E.VERSIONS,E.HOUSE,unOpts(),E.versionOpts(unCfg.version,{}),function(hr,o){ return !!E.houseFor(hr,o.edition); },{teams:unPartnersHelp(0)}); }
 function rpScatter(){ var E=Scatter.Engine, cur=scOpts(), help={}; E.HOUSE.forEach(function(h){ var t=E.helpFor?E.helpFor(h[0],cur):""; if(t) help[h[0]]=t; });
@@ -2697,7 +2705,7 @@ function playRummy(){
 function playRisk(){
   var myRun=++runId; noWait=true;
   var RK=window.Risk, E=RK.Engine, MPm=RK.MAP, PCOLS=MPm.PCOLORS, CT=RK.Ctrl;
-  var active=computeActive(ORDER6), opts=rkOpts();
+  var active=computeActive(ORDER6), opts=rkOpts(), tintOn=!!rkCfg.tint;   // tintOn (brief 58): the board is tinted by owner on the TV and on every phone (st.tint)
   var names=active.map(function(c){ return seat[c]?players[seat[c]].name:cpuName(c); });
   var humans=active.map(function(c){ return !!seat[c]; });
   var colors=active.map(function(c){ return ORDER6.indexOf(c); });
@@ -2718,7 +2726,7 @@ function playRisk(){
    "#rkLog{font-size:2.1vh;color:#e6d9b4;line-height:1.35;min-height:12vh}";
   document.head.appendChild(st0);
   wrap.innerHTML='<div class="rktv"><div id="rkMain"><div id="rkFrame" data-stage-solid data-toast-avoid><div id="rkTvBoard"></div></div></div><div id="rkSide"><div id="rkPl"></div><div id="rkDice"></div><div id="rkLog"></div></div></div>'+hintBar("Players: use your phones")+'';
-  var board=RK.Board.create($("rkTvBoard"),{labels:"always",static:true});
+  var board=RK.Board.create($("rkTvBoard"),{labels:"always",static:true,tint:tintOn});
   function alive(){ return myRun===runId; }
   function nameOf(i){ return G.players[i]?G.players[i].name:"?"; }
   function colOf(i){ var p=G.players[i]; return p.neutral?"#9a9a9a":PCOLS[p.ci%PCOLS.length].c; }
@@ -2740,10 +2748,11 @@ function playRisk(){
     if(G.over) setStatus('<span class="dot" style="background:'+colOf(G.winner)+'"></span> '+esc(nameOf(G.winner))+' wins!');
     else setStatus('<span class="dot" style="background:'+colOf(G.turn)+'"></span> '+esc(nameOf(G.turn))+" "+ph+(G.players[G.turn].human&&seat[seatOf(G.turn)]?" (use your phone)":""));
   }
-  function pushAll(skip){ G.players.forEach(function(p,i){ if(p.human&&seat[seatOf(i)]&&i!==skip){ var st=E.snapshot(G,i); if(afk[i]) st.afk=true; send({t:"rks",pid:seat[seatOf(i)],st:st}); } }); }
+  function snapFor(i){ var st=E.snapshot(G,i); if(tintOn) st.tint=1; if(afk[i]) st.afk=true; return st; }   // st.tint: one small field, only when on; an older phone page ignores it
+  function pushAll(skip){ G.players.forEach(function(p,i){ if(p.human&&seat[seatOf(i)]&&i!==skip){ send({t:"rks",pid:seat[seatOf(i)],st:snapFor(i)}); } }); }
   gameSnap=function(){ pushAll(askingIdx); };
-  viewHandler=function(o){ if(o.take){ G.players.forEach(function(p,i){ if(seat[seatOf(i)]===o.pid&&afk[i]){ afk[i]=false; pushAll(-1); } }); } };
-  rejoinHandler=function(c,nm){ var i=active.indexOf(c); if(i<0) return; afk[i]=false; G.players[i].human=true; G.players[i].name=nm; drawTv(); pushAll(askingIdx); };   // getting back in: the phone gets its cards and mission, the computer stops
+  viewHandler=function(o){ if(o.take){ G.players.forEach(function(p,i){ if(seat[seatOf(i)]===o.pid){ defMiss[i]=0; if(afk[i]){ afk[i]=false; pushAll(-1); } } }); } };
+  rejoinHandler=function(c,nm){ var i=active.indexOf(c); if(i<0) return; afk[i]=false; defMiss[i]=0; G.players[i].human=true; G.players[i].name=nm; drawTv(); pushAll(askingIdx); };   // getting back in: the phone gets its cards and mission, the computer stops
   awayFn=function(c){ var i=active.indexOf(c); return i>=0&&!!afk[i]; };
   function doAction(a){
     var res; try{ res=E.applyAction(G,a); }catch(e){ res={ok:false,msg:"That move isn't valid."}; }
@@ -2755,20 +2764,53 @@ function playRisk(){
     return res;
   }
   function cpuDelay(){ var ph=G.phase; return (ph==="claim"||ph==="deploy"||ph==="setup2p"||ph==="hq"||ph==="choose")?500:(ph==="reinforce"?1100:(ph==="attack"?1700:(ph==="occupy"?900:1100))); }
+  /* brief 58, house rule "Defender chooses 1 or 2 dice" (the solo page: risk/index.html defenderAsk / openDefend; the engine takes attack.defDice and never rolls fewer than 1). A human defender holding 2+ armies
+     whose phone is seated (not away) is asked ON THAT PHONE before every roll, whoever attacks ("<name> defends <territory>", "<name> attacks with N dice", best option first); the TV says "<name> is choosing..." and waits.
+     A computer defender, an away or left phone and a defender with 1 army keep the usual best play (the most dice). No answer in RK_DEF_MS: the TV rolls the most dice and says so (the game never hangs); two misses in a
+     row stop the question for that player until they play again. With the rule off nothing here runs and attacks carry no defDice. */
+  var defMiss={};
+  function defenderOf(a){
+    if(!G.o.defChoose||!a||a.t!=="attack"||a.defDice!=null||G.phase!=="attack") return -1;
+    var A=G.terr[a.from], D=G.terr[a.to]; if(!A||!D||A.o!==G.turn||D.o<0||D.o===G.turn||D.a<2||A.a<2) return -1;
+    if(MPm.adj&&MPm.adj[a.from]&&MPm.adj[a.from].indexOf(a.to)<0) return -1;
+    var dp=G.players[D.o]; if(!dp||!dp.human||dp.neutral||!seat[seatOf(D.o)]||afk[D.o]||(defMiss[D.o]||0)>=2) return -1;
+    return D.o;
+  }
+  async function askDefender(a){
+    var d=defenderOf(a); if(d<0) return a;
+    var at=G.turn, atP=G.players[at], A=G.terr[a.from], n=Math.max(1,Math.min(a.dice||3,3,A.a-1)), color=seatOf(d), pid=seat[color], tn=MPm.names[a.to], dn=nameOf(d), an=nameOf(at);
+    var ci=(atP.ci==null?at:atP.ci)%PCOLS.length, cn=PCOLS[ci].name, tok=cn==="Blue"?"Bl":cn==="Black"?"Bk":cn.charAt(0).toUpperCase();   // the attacker's colour letter, as the solo sheet shows it
+    var detail=function(k){ var pr=Math.min(n,k); return (k===2?"Your two best chances: ":"One die: ")+"you can lose up to "+pr+(pr===1?" army":" armies")+" and so can they. Ties go to you."; };
+    if(atP.human&&seat[seatOf(at)]&&!afk[at]) send({t:"info",pid:seat[seatOf(at)],msg:dn+" is choosing how many dice to roll…"});
+    setStatus('<span class="dot" style="background:'+colOf(d)+'"></span> '+esc(dn)+' is choosing… (use your phone)');
+    askingIdx=d;   // the defender holds the question: the keep-alive snapshots skip that phone (as they skip the player whose turn it is), so the sheet stays up
+    var pr=ask(color,dn+" defends "+tn,an+" attacks with "+n+(n===1?" die":" dice")+". Roll 1 or 2 dice.",[{id:"d2",label:"Roll 2 dice (best)",detail:detail(2)},{id:"d1",label:"Roll 1 die",detail:detail(1)}],{kind:"rkdef",att:{name:an,n:n,seat:[1,2,3,4,9,8][ci]||1,tok:tok},dflt:"auto",timeoutMs:RK_DEF_MS});
+    var rid=lastAsk[pid]&&lastAsk[pid].reqId, r=await pr;
+    askingIdx=-1;
+    if(!alive()) return a;
+    var k=r&&r.id==="d1"?1:r&&r.id==="d2"?2:0, still=seat[color]===pid&&!afk[d];
+    if(k){ defMiss[d]=0; }
+    else if(still){ defMiss[d]=(defMiss[d]||0)+1; toast(dn+" did not choose in time — the most dice are rolled"); }
+    if(pid&&still) send({t:"rkdef",pid:pid,reqId:rid,end:1,msg:k?"":"Time ran out: the most dice were rolled."});   // closes the question on a phone that still shows it
+    drawTv();
+    if(!k) return a;
+    var b={}; for(var key in a) b[key]=a[key]; b.defDice=k; return b;
+  }
   async function cpuStep(){
     await sleep(cpuDelay());
     if(!alive()||G.over) return;
     var a=E.aiAction(G); if(!a){ return; }
+    if(a.t==="attack"&&G.o.defChoose){ a=await askDefender(a); if(!alive()||G.over) return; }
     var res=doAction(a);
     if(!res.ok){ doAction({t:"endTurn"}); }
   }
   async function humanStep(i){
     var color=seatOf(i), pid=seat[color];
     askingIdx=i;
-    var r=await ask(color,"Your turn","",[{id:"auto",label:"Auto-play"}],{kind:"risk",st:E.snapshot(G,i)});
+    var r=await ask(color,"Your turn","",[{id:"auto",label:"Auto-play"}],{kind:"risk",st:snapFor(i)});
     askingIdx=-1;
     if(!alive()||G.over||G.turn!==i) return;
-    if(r.id==="act"&&r.data&&typeof r.data==="object"){ var res=doAction(r.data); if(!res.ok) send({t:"info",pid:pid,msg:res.msg||"That didn't work"}); }
+    if(r.id==="act"&&r.data&&typeof r.data==="object"){ var act=r.data; defMiss[i]=0; if(act.t==="attack"&&G.o.defChoose){ act=await askDefender(act); if(!alive()||G.over||G.turn!==i) return; } var res=doAction(act); if(!res.ok) send({t:"info",pid:pid,msg:res.msg||"That didn't work"}); }
     else { afk[i]=true; send({t:"info",pid:pid,msg:"You were away — the computer is playing for you. Tap “Take over” to resume."}); pushAll(-1); }
   }
   async function run(){
