@@ -308,6 +308,7 @@
 <script src="../scatter/brain.js"></script><!-- step 10: the Party computers' brains (each missing / failing brain = the old code) -->
 <script src="../scatter/research.js"></script><!-- step 10: a challenged Scattergories answer is looked up live (missing = the old vote) -->
 <script src="../scatter/referee.js"></script><!-- brief 45: the computer referee (judge "ref") and the spell helper (missing = no referee scratches beyond the engine's own) -->
+<script src="rulesview.js"></script><!-- brief 56: the rules in play (the list both the TV Menu and a phone show, its wire format and look): ONE file for both sides -->
 <script src="../trouble/rules.js"></script><!-- Trouble's rules (Versions, switches, who goes first, the extra pop, a 1): ONE file for the solo page and this Party host -->
 <script src="../trouble/brain.js"></script>
 <script src="../sorry/brain.js"></script>
@@ -347,8 +348,8 @@ function setMode(mode){   /* "select" | "lobby" | "game": the page background, t
 }
 function hintBar(text,legend){ return '<div class="bg-hintbar" data-stage-text><span id="hint">'+text+'</span><span><span class="bg-key">OK</span> Choose</span><span><span class="bg-key">Back</span> '+(legend||"Quit (press twice)")+'</span></div>'; }
 /* a game is on: the top bar shows its name and room, and the status line takes the bar's middle */
-/* the rules in play, in one short line for the top bar and the Menu (Trouble: "Hasbro 2022 · custom rules"; the other games say nothing here yet) */
-function rulesLine(){ try{ return chosenGame==="trouble"?window.TroubleRules.versionName(trCfg.version,trRules()):""; }catch(e){ return ""; } }
+/* the rules in play, in one short line for the top bar and the Menu ("Hasbro 2022 · custom rules", "Standard rules"): the title of the summary frozen when the game started (RULES IN PLAY below). Trouble's words are unchanged */
+function rulesLine(){ try{ return rulesNow&&rulesNow.title?String(rulesNow.title):""; }catch(e){ return ""; } }
 function enterGame(){ screenState="game"; setBack("Quit",true); setMode("game"); var rl=rulesLine(); setBar(gameTitle(chosenGame)+" · Room "+room+(rl?" · "+rl:""),""); }
 var SEATC={ /* the Luxe seat colours (ui/theme.css --seat-N, -hi, -lo, -tint), as the single-device Trouble and Sorry! boards draw them */
   red:{m:"#ff5d73",hi:"#ffa1ae",lo:"#802f3a",tint:"#44273d"}, blue:{m:"#5f95ff",hi:"#a2c2ff",lo:"#304b80",tint:"#243259"},
@@ -400,7 +401,7 @@ var AISTAT={trouble:0,sorry:0,mono:0,fallback:0,errors:0};   // how often a Part
 /* step 10: the computers' names. startGame() draws a fresh set from names.js for the seats no phone holds (never a joined phone's name); every Party game reads cpuName(colour) */
 var CPUN={};
 function cpuName(c){ return CPUN[c]||CNAME[c]; }
-window.__fs={get PACE(){ return PACE; },get CPUN(){ return CPUN; },get SKILL(){ return CPU_SKILL; },get AI(){ return AISTAT; },drawCpuNames:function(){ drawCpuNames(); return CPUN; },
+window.__fs={get PACE(){ return PACE; },get rules(){ return rulesNow; },get CPUN(){ return CPUN; },get SKILL(){ return CPU_SKILL; },get AI(){ return AISTAT; },drawCpuNames:function(){ drawCpuNames(); return CPUN; },
   rejoin:{get gone(){ return gone; },get invites(){ return invites; },get asks(){ return rjAsks; },get seat(){ return seat; },open:function(){ return rjLive()?gameCols.filter(seatOpen):[]; }}};   // read-only view for the harnesses (getting back in)
 function drawCpuNames(keep){   // keep (Play again): a computer that sat in the last game keeps its name; only a seat with no name yet draws one
   var humans=Object.keys(seat).map(function(c){ return players[seat[c]]&&players[seat[c]].name; }).filter(Boolean);
@@ -555,6 +556,7 @@ function onMsg(o){
       return;
     }
     if(players[o.pid]) send({t:"you", pid:o.pid, color:players[o.pid].color, name:players[o.pid].name, started:inLobby?undefined:1});   // started: a reloaded phone shows its game, not the lobby
+    rulesCheck(o);   // brief 56: a phone that holds no (or an old) rules summary gets it again
     if(inLobby){ broadcastLobby(); renderLobby(); }
     else if(gameOver&&lastOverMsg){   // the game is finished: a phone that (re)joins gets its end screen (with Play again), never an old "Waiting..." or an old turn
       var om={}; for(var ok in lastOverMsg) om[ok]=lastOverMsg[ok]; om.to=o.pid; send(om);
@@ -635,7 +637,7 @@ function takeSeat(pid,name,c){
   players[pid]={pid:pid,name:nm,color:c}; seat[c]=pid; lastSeen[pid]=Date.now(); delete gone[c]; dropInvites(c,"used");
   if(rjAsks[pid]) rjAsks[pid].state="done";
   rjCloseAsk(null,c);
-  send({t:"you", pid:pid, color:c, name:nm, started:1});
+  send({t:"you", pid:pid, color:c, name:nm, started:1}); sendRules(pid);
   if(!noWait) send({t:"wait", pid:pid, msg:"You’re back in. Waiting for your turn…"});
   try{ if(rejoinHandler) rejoinHandler(c,nm); else if(gameSnap) gameSnap(); }catch(e){ try{ console.warn(e); }catch(x){} if(gameSnap) gameSnap(); }
   resendFirst(pid);
@@ -650,7 +652,7 @@ function inviteFor(c){ var r=null; Object.keys(invites).forEach(function(k){ if(
 function dropInvites(c,why){ Object.keys(invites).forEach(function(k){ if(c==null||invites[k].c===c){ if(why) ivOld[k]={room:invites[k].room,why:why}; delete invites[k]; } }); }
 function makeInvite(c){ dropInvites(c,"new"); var code; do{ code=String(1000+Math.floor(Math.random()*9000)); }while(invites[code]||ivOld[code]); invites[code]={c:c,code:code,room:room,exp:Date.now()+INVITE_MS}; rjTickOn(); return invites[code]; }
 function mmss(ms){ var s=Math.max(0,Math.ceil(ms/1000)); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
-function rjReset(){ var B=BG(); ["pmInvite","rjAsk","pmMenu"].forEach(function(id){ var el=$(id); if(!el) return; if(B&&B.sheet&&B.sheet.isOpen(el)){ el._quiet=true; try{ B.sheet.close(el); }catch(e){} el._quiet=false; } if(el.parentNode) el.parentNode.removeChild(el); });   // a new game or the picker: the old sheets go (no old room code left in the page)
+function rjReset(){ var B=BG(); ["pmInvite","rjAsk","pmMenu","pmRules"].forEach(function(id){ var el=$(id); if(!el) return; if(B&&B.sheet&&B.sheet.isOpen(el)){ el._quiet=true; try{ B.sheet.close(el); }catch(e){} el._quiet=false; } if(el.parentNode) el.parentNode.removeChild(el); });   // a new game or the picker: the old sheets go (no old room code left in the page)
   gone={}; invites={}; ivOld={}; rjAsks={}; rjQ=[]; badTries={}; rejoinHandler=null; awayFn=null; gameCols=[]; rjTickOff(); }
 /* the game ended: invites and requests end; an open Menu offers See the result */
 function rjOver(){ var B=BG(); dropInvites();
@@ -695,6 +697,7 @@ function renderMenu(){
   el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the phones keep playing while this is open')+'</p></div></div>'+
     '<div class="pm-acts">'+(gameOver?'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmSee"><span data-icon="trophy" aria-hidden="true"></span>See the result</button>':'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmResume"><span data-icon="resume" aria-hidden="true"></span>Resume</button>')+
     (gameOver&&canPlayAgain()?'<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmAgain" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+
+    '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmRulesBtn" aria-label="Rules in play"><span data-icon="info" aria-hidden="true"></span>Rules in play</button>'+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmNew"><span data-icon="play" aria-hidden="true"></span><span id="pmNewL">New game</span></button></div>'+
     (gameOver?'':'<section class="pm-sec" aria-labelledby="pmInvT"><h3 class="bg-eyebrow" id="pmInvT">Invite a player back</h3>'+
       (rows.length?'<p class="pm-note">Pick a seat. The TV shows its code; the player scans it or types it on their phone and takes the seat back.</p><ul class="pm-seats'+(rows.length>4?" is-two":"")+'">'+list+'</ul>'
@@ -703,6 +706,7 @@ function renderMenu(){
   var rs=$("pmResume"); if(rs) rs.onclick=closeMenu;
   var se=$("pmSee"); if(se) se.onclick=function(){ closeMenu(); };
   var pa=$("pmAgain"); if(pa) pa.onclick=function(){ playAgain(); };
+  var rb=$("pmRulesBtn"); if(rb) rb.onclick=function(){ openRulesSheet(); };
   var nb=$("pmNew"); nb.onclick=function(){
     if(!gameOver&&!nb._armed){ nb._armed=true; $("pmNewL").textContent="Press again to end this game"; clearTimeout(nb._t); nb._t=setTimeout(function(){ nb._armed=false; var l=$("pmNewL"); if(l) l.textContent="New game"; },3000); return; }
     clearTimeout(nb._t); el._quiet=true; closeMenu(); el._quiet=false; if(!gameOver){ try{ send({t:"wait", pid:"*", msg:"Host left the game"}); }catch(e){} runId++; settlePending(); lastAsk={}; } seat={}; players={}; screenSelect(); };   // as Back twice / New Game
@@ -925,7 +929,7 @@ function dressTiles(){ var B=BG(); if(!B||!B.icon) return;
   Array.prototype.forEach.call(document.querySelectorAll("#cards .gc"),function(t){ var g=t.getAttribute("data-game"), sl=t.querySelector(".bg-tile__seal"), bd=t.querySelector(".bg-tile__badge");
     if(sl&&!sl.firstChild&&B.icon.seal) sl.innerHTML=B.icon(B.icon.seal(g)); if(bd&&!bd.querySelector("svg")) bd.insertAdjacentHTML("afterbegin",B.icon("user")); }); }
 function screenSelect(){
-  runId++; pgEnd(); closeFirstShow(); closeRulingSheet(); rjReset(); settlePending(); noWait=false; inLobby=true; screenState="select"; gameSnap=null; viewHandler=null; leaveHandler=null; unguardHistory(); closeWin(); Skins.apply("party"); Sound.music("menu"); setBack(window.AndroidTV?"Exit":"Hub", true);
+  rulesNow=null; rulesTo={}; runId++; pgEnd(); closeFirstShow(); closeRulingSheet(); rjReset(); settlePending(); noWait=false; inLobby=true; screenState="select"; gameSnap=null; viewHandler=null; leaveHandler=null; unguardHistory(); closeWin(); Skins.apply("party"); Sound.music("menu"); setBack(window.AndroidTV?"Exit":"Hub", true);
   closeRoom("The host went back to the game menu.");                  // each game gets its own brand-new room
   setTimeout(function(){ if(screenState==="select") prepRoom(); },400);   // after the picker is on screen
   setMode("select"); setBar("Play together","Party Mode");
@@ -1044,7 +1048,7 @@ window.addEventListener("beforeunload",function(e){ if(screenState==="game"&&!ga
 function attr(s){ return esc(s).replace(/"/g,"&quot;"); }
 function screenLobby(){
   monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}};      // every game opens on the standard rules
-  pgCfg=pgDefaults(); pgLobbyMark();   // a plugin game opens on its official rules too
+  pgCfg=pgDefaults(); pgLobbyMark(); rulesNow=null; rulesTo={}; pgRuleSnap=null;   // a plugin game opens on its official rules too
   inLobby=true; screenState="lobby"; setBack("Back", true); Skins.apply(chosenGame); Sound.music(chosenGame);
   startRoom();                                                          // new random code + new QR for this game
   guardHistory();
@@ -1202,7 +1206,7 @@ function renderScRules(){ var E=Scatter.Engine, o0=scOpts(), help={judge:E.helpF
 var unCfg={version:"classic",over:{}};
 function unOpts(){ return Uno.Engine.versionOpts(unCfg.version,unCfg.over); }
 var unSeatSig="";
-function unPartnersHelp(){ var n=Object.keys(seat).length; return n>4?"Needs exactly 4 players, and "+n+" phones are seated: leave this off, or ask someone to leave first.":"Needs exactly 4 players: the computers fill the table to 4, and partners sit opposite (1 & 3 vs 2 & 4)."; }
+function unPartnersHelp(n){ if(n==null) n=Object.keys(seat).length; return n>4?"Needs exactly 4 players, and "+n+" phones are seated: leave this off, or ask someone to leave first.":"Needs exactly 4 players: the computers fill the table to 4, and partners sit opposite (1 & 3 vs 2 & 4)."; }
 function renderUnRules(){ var E=Uno.Engine, n=Object.keys(seat).length, on=!!unOpts().teams; unSeatSig=n+"|"+(on?1:0);
   renderRuleBox("unbox",unCfg,E.VERSIONS,E.HOUSE,unOpts,function(hr,o){ return !!E.houseFor(hr,o.edition); },renderUnRules,{teams:unPartnersHelp()});   // e.g. the starting-card rule only exists in the Classic and Flip sheets
   if(n>4&&!on){ var box=$("unbox"), k=-1; E.HOUSE.forEach(function(h,j){ if(h[0]==="teams") k=j; }); var b=box&&box.querySelector('button[data-k="'+k+'"]'); if(b){ b.disabled=true; b.setAttribute("aria-disabled","true"); } }   // more than 4 phones: Partners cannot be switched on
@@ -1255,7 +1259,7 @@ function renderPgRules(){ var d=plugD(), el=$("pgbox"); if(!d||!d.lobby||!el) re
 function pgLobbyApi(){ return {
   cfg:function(){ return pgCfg; }, set:function(c){ pgCfg=c||{}; },
   redraw:function(){ renderPgRules(); renderLobby(); },
-  rules:function(o){ if(!pgCfg.version&&o.versions&&o.versions[0]) pgCfg.version=o.versions[0].id; if(!pgCfg.over) pgCfg.over={};
+  rules:function(o){ pgRuleSnap={args:o,help:(pgRuleSnap&&pgRuleSnap.help)||{}}; if(!pgCfg.version&&o.versions&&o.versions[0]) pgCfg.version=o.versions[0].id; if(!pgCfg.over) pgCfg.over={};
     renderRuleBox("pgbox",pgCfg,o.versions||[],o.house||[],function(){ return o.opts?o.opts(pgCfg):(pgCfg.over||{}); },o.show||null,renderPgRules); },
   seated:function(){ return Object.keys(seat).length; }, players:function(){ return computeActive(ORDER()).length; },
   esc:esc, attr:attr, BG:BG, toast:toast, paintIcons:paintIcons
@@ -1332,16 +1336,94 @@ function pgHost(myRun,e){
   return H;
 }
 
+/* ============================================================
+   RULES IN PLAY (brief 56; the CEO's rule "Anything done on the solo should be done in party mode": the solo pages show the rules of the running game).
+   ONE summary of the running game's rules, built from the lobby's own data (the cfg objects and the Version / rule tables the lobby boxes draw, so the two cannot
+   drift) the moment a game starts, then FROZEN: {title, ref, desc, lines:[{name, val, text, changed}]}. Play again restores the lobby cfg first (cfgBack) and
+   builds it again, so the rules shown never change during a game. The TV top bar and the Menu's "Rules in play" sheet read it (firestick/rulesview.js draws the
+   list); every phone gets the same summary as one small {t:"rules"} message (rule text only: no hands, no hidden information; never retained, a retained one
+   would replace "started") when the game starts and again when it joins or rejoins (sendRules / rulesCheck). `changed` = the row differs from the chosen Version's
+   own value (Monopoly has no Version: from the standard rules its lobby opens on).
+   ============================================================ */
+var rulesNow=null, rulesTo={}, pgRuleSnap=null;   // the frozen summary; pid -> the game stamp of the summary that phone was sent; a plugin game's lobby rows as last drawn ({args: what api.rules got, help: key -> the line under a row})
+function rpVal(hr,v){ if(hr[2]==="bool") return v?"On":"Off"; var ch=typeof hr[3]==="function"?null:hr[3], m=(ch||[]).filter(function(c){ return String(c[0])===String(v); })[0]; return m?String(m[1]):(v==null?"":String(v)); }
+function rpSame(hr,a,b){ return hr[2]==="bool"?!!a===!!b:String(a)===String(b); }
+/* the rows of a lobby box (HOUSE rows: [key, label, "bool" | "choice", choices, ...]) with the options now (cur) and the Version's own (base); show hides a row the lobby does not offer; help: key -> the line under the row */
+function rpRows(HOUSE,cur,base,show,help){ var out=[]; (HOUSE||[]).forEach(function(hr){ try{ if(show&&!show(hr,cur)) return; var k=hr[0]; out.push({name:String(hr[1]),val:rpVal(hr,cur[k]),text:(help&&help[k])||"",changed:!rpSame(hr,cur[k],base[k])}); }catch(e){} }); return out; }
+function rpCount(lines){ var n=0; lines.forEach(function(l){ if(l.changed) n++; }); return n; }
+/* a Version + rows game: the title is the Version's name, plus " · custom rules" when a row differs from it (as the solo pages' Start line and Trouble's top bar say it) */
+function rpVersioned(cfg,VER,HOUSE,cur,base,show,help){ var v=VER.filter(function(x){ return x.id===cfg.version; })[0]||VER[0], lines=rpRows(HOUSE,cur,base,show,help); return {title:v.name+(rpCount(lines)?" · custom rules":""),ref:v.name,desc:v.desc||"",lines:lines}; }
+function rpRummy(){ var R=Rummy, cur=rvOpts(); if(R.setSeats) R.setSeats(rvSeatCount||4,cur);
+  return rpVersioned(rvCfg,R.VERSIONS,rvHouse(),cur,R.versionOpts(rvCfg.version,{}),function(hr,o){ return !(R.houseApplies&&!R.houseApplies(hr[0],o)); },R.HOUSE_HELP); }
+function rpRisk(){ var E=Risk.Engine, base=E.versionOpts(rkCfg.version,{}); base.defChoose=false;
+  return rpVersioned(rkCfg,E.VERSIONS,E.HOUSE,rkOpts(),base,function(hr){ return hr[4]!=="hotseat"; },null); }   // the rows the lobby box offers: "hotseat" rows ask on the shared device, not in Party
+function rpUno(){ var E=Uno.Engine;
+  return rpVersioned(unCfg,E.VERSIONS,E.HOUSE,unOpts(),E.versionOpts(unCfg.version,{}),function(hr,o){ return !!E.houseFor(hr,o.edition); },{teams:unPartnersHelp(0)}); }
+function rpScatter(){ var E=Scatter.Engine, cur=scOpts(), help={}; E.HOUSE.forEach(function(h){ var t=E.helpFor?E.helpFor(h[0],cur):""; if(t) help[h[0]]=t; });
+  return rpVersioned(scCfg,E.VERSIONS,E.HOUSE.concat(SC_PAGE_HOUSE),cur,E.versionOpts(scCfg.version,{}),function(hr,o){ if(hr[0]==="overrule") return scResearch()&&o.judge==="vote"; return !(hr[5]&&hr[5]!==o.mode); },help); }
+/* Trouble: the two Versions and three switches of trouble/rules.js, in its own words (the title is exactly the top bar line brief 55 added) */
+function rpTrouble(){ var TR=window.TroubleRules, r=trRules(), v=TR.versionOf(trCfg.version), b=v.base;
+  return {title:TR.versionName(trCfg.version,r),ref:v.name,desc:v.desc||"",lines:TR.ROWS.map(function(w){ var on=!!w.get(r); return {name:w.title,val:on?"On":"Off",text:on?w.on:w.off,changed:w.get(r)!==w.get(b)}; })}; }
+/* Monopoly: no Version; the lobby's house rule rows against the standard rules it opens on (MONO_DEFAULT). A row with no line of its own in the lobby takes the solo page's (monopoly/index.html RULE_DEFS) */
+var MONO_SOLO_HELP={fpJackpot:"All taxes & fees collect in the middle; land on Free Parking to win the pool.",noAuction:"Declined properties go unsold instead of being auctioned.",doubleGo:"Landing exactly on GO pays $400 instead of $200.",snakeEyes:"Rolling double 1s pays a $500 bonus.",noRentJail:"A jailed owner cannot collect rent until released.",lux75:"Use the older $75 Luxury Tax instead of the current $100.",unlimited:"Remove the 32-house / 12-hotel bank limit.",evenBuild:"Houses must be built/sold evenly across a color group (official)."};
+function rpMono(){ var D=JSON.parse(MONO_DEFAULT), lines=MONO_RULE_DEFS.map(function(r){ var k=r[0]; return {name:r[1],val:monoRules[k]?"On":"Off",text:r[2]||MONO_SOLO_HELP[k]||"",changed:!!monoRules[k]!==!!D[k]}; });
+  return {title:rpCount(lines)?"Custom rules":"Standard rules",ref:"the standard rules",desc:"",lines:lines}; }
+/* Sorry!: no Version and no switches in Party or on the solo page; the solo page lists its six official rules (sorry/index.html, Rules) and so does this */
+var SORRY_RULES=[["Draw, then move","The card says how far. Land on a rival to bump it back to Start; never on your own pawn."],["A 1 or a 2 leaves Start","A 2 always draws again, even when it can't move."],["Slides","Land on another colour's triangle to slide to its end, bumping every pawn on the way."],["Special cards","4 goes back 4. 7 can split between two pawns. 10 goes 10 or back 1. 11 goes 11 or swaps with a rival."],["Sorry!","A pawn from Start takes a rival's square and sends it back to Start."],["Exact count Home","Your safety zone is yours alone. First to get all four pawns Home wins."]];
+function rpSorry(){ return {title:"Standard rules",ref:"the standard rules",desc:"",lines:SORRY_RULES.map(function(r){ return {name:r[0],val:"Official",text:r[1],changed:false}; })}; }
+/* a plugin game: the lobby box it drew through api.rules() (versions, rows, opts, show) and the lines its own lobby put under the rows; its own versionName() is the title.
+   A plugin with no Version and no rows says "Standard rules" and lists nothing (no rule is invented) */
+function pgScrapeHelp(){ var s=pgRuleSnap, box=$("pgbox"); if(!s||!s.args||!box) return; var h={};
+  Array.prototype.forEach.call(box.querySelectorAll("button[data-k]"),function(b){ var row=(s.args.house||[])[+b.getAttribute("data-k")], de=b.querySelector(".bg-row__desc"); if(row&&de) h[row[0]]=de.textContent.replace(/\s+/g," ").trim(); });
+  s.help=h; }
+function rpPlugin(){
+  var d=plugD(), s=pgRuleSnap, o=s&&s.args, name="", v=null; try{ name=d&&d.versionName?String(d.versionName(pgCfg)||""):""; }catch(e){}
+  if(o&&o.versions&&o.versions.length) v=o.versions.filter(function(x){ return x.id===pgCfg.version; })[0]||o.versions[0];
+  if(pgCfg&&pgCfg.resume&&/^Continue the saved/i.test(name)) return {title:name,ref:v?v.name:"the standard rules",desc:"",lines:[{name:"Saved game",val:"",text:"The saved game keeps its own Version, rules and board.",changed:false}]};
+  var lines=[];
+  if(o&&o.house&&o.house.length){ var cur=o.opts?o.opts(pgCfg):(pgCfg.over||{}), bc={}; for(var k in pgCfg) bc[k]=pgCfg[k]; bc.over={}; var base=o.opts?o.opts(bc):{}; lines=rpRows(o.house,cur,base,o.show||null,s.help||null); }
+  return {title:name||(v&&lines.length?v.name+(rpCount(lines)?" · custom rules":""):"Standard rules"),ref:v?v.name:"the standard rules",desc:v&&v.desc||"",lines:lines};
+}
+function buildRules(){
+  var g=chosenGame, S=null;
+  try{
+    if(g==="monopoly") S=rpMono(); else if(g==="rummy500") S=rpRummy(); else if(g==="risk") S=rpRisk(); else if(g==="uno") S=rpUno(); else if(g==="scatter") S=rpScatter();
+    else if(g==="trouble") S=rpTrouble(); else if(g==="sorry") S=rpSorry(); else if(plugD()) S=rpPlugin();
+  }catch(e){ try{ console.warn("Rules in play:",e); }catch(x){} }
+  return S||{title:"",ref:"",desc:"",lines:null};   // a summary that could not be built shows "Rules not available" (no lines at all), never a wrong rule
+}
+/* the game starts (or Play again starts a new one): build the summary from the lobby's cfg as it is now, freeze it, tell the phones */
+function freezeRules(again){
+  if(!again&&plugE()) pgScrapeHelp();   // the lines the plugin's lobby put under its rows (a rematch has no lobby on screen: it keeps the ones it had)
+  rulesNow=buildRules(); rulesTo={}; sendRules();
+}
+function sendRules(pid){ var r=rulesNow, P=window.PartyRules, m=r&&r.lines&&P&&P.toWire?P.toWire(r):null; if(!m) return; m.rs=String(gameStartedAt); if(pid){ m.pid=pid; rulesTo[pid]=m.rs; } send(m); }
+/* a seated phone's keep-alive "join" says which summary it holds (rs): a phone that holds none, or an old one, gets it again (a phone page that does not send rs gets it once) */
+function rulesCheck(o){ if(!rulesNow||!rulesNow.lines||!o||!o.pid||inLobby) return; var st=String(gameStartedAt), have=o.rs!==undefined?String(o.rs):rulesTo[o.pid]; if(have!==st) sendRules(o.pid); }
+/* the TV Menu's "Rules in play": a sheet over the Menu (Back closes it); every row can take the D-pad focus, so a long list scrolls with the remote */
+function openRulesSheet(){
+  var B=BG(), P=window.PartyRules; if(!B||!B.sheet) return false;
+  var el=rjSheet("pmRules","prTitle"), r=rulesNow;
+  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="prTitle">Rules in play</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(r&&r.title?' · '+esc(r.title):'')+'</p></div></div>'+
+    (P?P.html(r&&r.lines?r:null,{focus:true}):'<p class="pm-note">Rules not available</p>')+
+    '<div class="pm-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="prDone"><span data-icon="back" aria-hidden="true"></span>Back</button></div>';
+  paintIcons(el); if(P) P.wire(el);
+  $("prDone").onclick=function(){ if(B.sheet.isOpen(el)) B.sheet.close(el); };
+  if(!B.sheet.isOpen(el)) B.sheet.open(el,{dismissible:true});
+  return true;
+}
+
 /* the lobby's rules as the game starts them: Play again plays the same rules even if a game's own code touched its settings */
 function cfgSnap(){ try{ return JSON.stringify({cpu:cpuCount,mono:monoRules,rv:rvCfg,rk:rkCfg,un:unCfg,sc:scCfg,tr:trCfg,pg:plugE()?pgCfg:null}); }catch(e){ return null; } }
 function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; if(o.mono) monoRules=o.mono; if(o.rv) rvCfg=o.rv; if(o.rk) rkCfg=o.rk; if(o.un) unCfg=o.un; if(o.sc) scCfg=o.sc; if(o.tr) trCfg=trClean(o.tr); if(o.pg&&plugE()) pgCfg=o.pg; }catch(e){} }
 function startGame(){
   var again=rematching; rematching=false;   // Play again (playAgain below): the same seats, names and rules, a new game
-  if(again) drawCpuNames(true); else { drawCpuNames(); rematchSnap=cfgSnap(); trP1=null; }   // trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
+  if(again) drawCpuNames(true); else { if(plugD()){ try{ renderPgRules(); }catch(e){} } drawCpuNames(); rematchSnap=cfgSnap(); trP1=null; }   // trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
   lastOverMsg=null;
   rjReset(); gameCols=computeActive(ORDER()); cpuAtStart=gameCols.filter(function(c){ return !seat[c]; }); hidMs=0; hidAt=document.hidden?Date.now():0; Object.keys(seat).forEach(function(c){ lastSeen[seat[c]]=Date.now(); });   // getting back in: this game's seats; the games set rejoinHandler / awayFn
   inLobby=false; gameOver=false; leaveHandler=null; standFn=null; lastStand=null; Sound.skip(); winnerName=""; gameStartedAt=Date.now(); gamePhones=Object.keys(seat).length; gamePlayers=computeActive(ORDER()).length;   // each game sets its own leaveHandler
-  send({t:"started"}, true);   // retained so a reconnecting phone knows the game is on (not the lobby)
+  send({t:"started",rs:String(gameStartedAt)}, true);   // retained so a reconnecting phone knows the game is on (not the lobby); rs: which game (a phone drops the rules of an older one)
+  freezeRules(again);   // brief 56: the rules in play, frozen now and sent to the phones
   if(chosenGame==="trouble") playTrouble();
   else if(chosenGame==="sorry") playSorry();
   else if(chosenGame==="monopoly") playMonopoly();

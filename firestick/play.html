@@ -378,10 +378,12 @@
   </header>
   <main class="big" id="main"></main>
   <section class="bg-sheet" id="ov" aria-label="Details"><div class="bg-sheet__grip" aria-hidden="true"></div><div id="ovin" class="ph-sheet-body"></div></section>
-  <section class="bg-sheet" id="setsheet" aria-labelledby="setTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body"><h2 class="bg-sheet__title" id="setTitle">Settings</h2><div class="ph-effects" id="effRow"></div><a class="bg-btn bg-btn--ghost bg-btn--block" id="sethome" href="../index.html" data-icon="home">Back to all games</a><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setDone">Done</button></div></section>
+  <section class="bg-sheet" id="setsheet" aria-labelledby="setTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body"><h2 class="bg-sheet__title" id="setTitle">Settings</h2><div class="ph-effects" id="effRow"></div><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setrules" data-icon="info" style="display:none">Rules in play</button><a class="bg-btn bg-btn--ghost bg-btn--block" id="sethome" href="../index.html" data-icon="home">Back to all games</a><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setDone">Done</button></div></section>
+  <section class="bg-sheet" id="rlsheet" aria-labelledby="rlTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body" id="rlin"></div></section>
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" async></script><!-- async: the screen never waits for the CDN; net.js opens the relays once it is in -->
 <script src="net.js"></script>
+<script src="rulesview.js"></script><!-- brief 56: the rules in play (shared with the TV page: the list, its look, the wire format) -->
 <script src="monodata.js"></script>
 <script src="../rummy500/engine.js"></script>
 <script src="../rummy500/game.js"></script>
@@ -468,7 +470,7 @@ function seatForget(){ try{ localStorage.removeItem("bgfs_seat"); }catch(e){} }
 function setConn(s){ connEl.textContent = s==="online"?"connected":(s==="connecting"?"connecting…":"reconnecting…"); connEl.setAttribute("data-state",s==="online"?"online":"wait"); }
 function setRoom(t){ roomEl.textContent=t; }
 function chrome(inRoom){   /* the top bar: Leave while seated, the home link otherwise */
-  $("lvbtn").style.display= inRoom?"":"none"; $("homebtn").style.display= inRoom?"none":""; $("sethome").style.display= inRoom?"none":"";   /* seated: Leave (with its confirm) is the way out, so the room is told */
+  $("setrules").style.display= inRoom?"":"none"; $("lvbtn").style.display= inRoom?"":"none"; $("homebtn").style.display= inRoom?"none":""; $("sethome").style.display= inRoom?"none":"";   /* seated: Leave (with its confirm) is the way out, so the room is told */
 }
 
 if(!room){ askRoom(); } else { setRoom("Room "+room); startJoin(); }
@@ -484,7 +486,7 @@ function hubLink(){ return '<a href="../index.html" class="bg-btn bg-btn--ghost 
 function stopNet(){
   if(joinTimer){ clearInterval(joinTimer); joinTimer=null; }
   var old=net; net=null; wantJoin=false; netReady=false; netRoom=null; if(old){ try{ old.close(); }catch(e){} }
-  joined=false; started=false; curReq=null; overShown=false; lastSnap=null; myColor=null;
+  joined=false; started=false; curReq=null; overShown=false; lastSnap=null; myColor=null; rulesMsg=null;
   try{ Rummy.Party.resetUI(); }catch(e){} try{ if(sc&&sc.ctrl) sc.ctrl.destroy(); }catch(e){} sc=null; main.style.justifyContent="";
   $("plbtn").style.display="none"; chrome(false); closeOv(); closeVictory(); connEl.textContent=""; connEl.removeAttribute("data-state"); setRoom("Room —");
   curGame=null; stageGame("party"); if(barName) barName.textContent="Party Mode";
@@ -559,7 +561,7 @@ function connect(){
   openNet(); wantJoin=true;
   if(netReady) knock();   // already connected while the name was typed: knock now (otherwise the relay's ready does)
 }
-function sendJoin(){ net && net.send(seatCode&&!joined?{t:"join", pid:myPid, name:myName, code:seatCode}:{t:"join", pid:myPid, name:myName}); }
+function sendJoin(){ var rs=rulesMsg&&rulesMsg.rs?String(rulesMsg.rs):""; net && net.send(seatCode&&!joined?{t:"join", pid:myPid, name:myName, code:seatCode, rs:rs}:{t:"join", pid:myPid, name:myName, rs:rs}); }   // rs: which rules summary this phone holds (the host sends it again when it is missing or old)
 /* step 10: instant feedback on the phone. The control the player pressed dims the moment its choice goes to the TV
    (the TV's answer redraws or clears it); presentation only, the message and the flow are unchanged */
 var lastPress=null;
@@ -568,6 +570,7 @@ main.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" ") la
 function sentFx(){ var el=lastPress; lastPress=null; if(el&&el.isConnected&&main.contains(el)&&el.classList) el.classList.add("ph-sent"); }
 function unSent(){ Array.prototype.forEach.call(main.querySelectorAll(".ph-sent"),function(el){ el.classList.remove("ph-sent"); }); }
 
+var rulesMsg=null;   // the rules in play the TV sent when this game started ({title, ref, desc, lines, rs}); null = none yet (Settings > Rules in play then says "Rules not available")
 var overShown=false;   // the "X wins!" screen stays until the host is back in the lobby (a keep-alive re-join must not replace it)
 function onMsg0(o){
   if(o.game) stageGame(o.game);
@@ -578,7 +581,7 @@ function onMsg0(o){
     if(first&&o.started&&!isAsking()&&!overShown&&!viewSeen) showWaiting("You’re back in the game. Waiting for the TV…", false);   // reloaded / let back in: its game, never the lobby (FOLLOWUPS party-reload-lobby-screen)
     if(!joinTimer&&wantJoin) knock();   // seated by the host after a request: the keep-alive starts again
     if(!started && !isAsking() && !overShown) showLobby({players:[{pid:myPid,name:myName,color:myColor}]}); }
-  else if(o.t==="lobby"){ if(overShown) closeVictory(); overShown=false; if(!started && !isAsking()) showLobby(o); }   // never fall back to lobby once the game is on
+  else if(o.t==="lobby"){ if(overShown) closeVictory(); overShown=false; rulesMsg=null; if(!started && !isAsking()) showLobby(o); }   // never fall back to lobby once the game is on
   else if(o.t==="ask" && o.pid===myPid){ started=true; if(KIND_GAME[o.kind]) stageGame(KIND_GAME[o.kind]); showAsk(o); }
   else if(o.t==="rvs" && o.pid===myPid){ started=true; curReq=null; stageGame("rummy500"); rvShow(o.st,false,null); }
   else if(o.t==="rks" && o.pid===myPid){ started=true; curReq=null; stageGame("risk"); rkShow(o.st,false,null); }
@@ -587,10 +590,11 @@ function onMsg0(o){
   else if(o.t==="scs" && o.pid===myPid){ started=true; curReq=null; stageGame("scatter"); scShow(o.st,false,null); }
   else if(o.t==="scdl" && o.pid===myPid){ if(sc&&sc.ctrl) sc.ctrl.setDeadlineIn(o.sec); toast("STOP! "+o.sec+" seconds left"); }
   else if(o.t==="snap"){ lastSnap=o; $("plbtn").style.display=""; if($("ov").classList.contains("on") && ovMode==="players") showPlayers(); }
-  else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); }
-  else if(o.t==="started"){ if(overShown){ closeVictory(); overShown=false; } started=true; if(!isAsking()) showWaiting("Game starting…", false); }   // Play again: the old end screen and its Victory go
+  else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); rulesMsg=null; closeSheet($("rlsheet")); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); }
+  else if(o.t==="started"){ if(overShown){ closeVictory(); overShown=false; } started=true; if(rulesMsg&&String(o.rs==null?"":o.rs)!==rulesMsg.rs) rulesMsg=null; if(!isAsking()) showWaiting("Game starting…", false); }   // Play again: the old end screen and its Victory go
   else if(o.t==="over"){ if(o.to&&(o.to!==myPid||overShown)) return; firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); showOver(o); overShown=true; }
   else if(o.t==="info" && (o.pid===myPid||!o.pid)){ toast(o.msg); }
+  else if(o.t==="rules" && (!o.pid||o.pid===myPid)){ var rsum=window.PartyRules&&PartyRules.fromWire(o); if(rsum){ rulesMsg=rsum; if($("rlsheet").classList.contains("on")) showRules(); } }   // rule text only; an old phone page has no such branch and ignores it
   else if(o.t==="first" && (!o.to || o.to===myPid)){ showFirst(o); }
   if(lastFirst&&o.t!=="first"&&(isAsking()||ownView())) firstAsking();   // the banner stops saying "Watch the TV." once this phone has its own turn
 }
@@ -800,6 +804,15 @@ $("setbtn").onclick=function(){
   openSheet($("setsheet"),{});
 };
 $("setDone").onclick=function(){ closeSheet($("setsheet")); };
+/* the rules in play (brief 56; the same list the TV's Menu shows, firestick/rulesview.js): what the TV sent when this game started, changed rules first */
+function showRules(){
+  var s=rulesMsg, P=window.PartyRules, gn=gameName(curGame);
+  $("rlin").innerHTML='<h2 class="bg-sheet__title" id="rlTitle">Rules in play</h2>'+(s&&s.title?'<p class="sub">'+esc((gn?gn+" · ":"")+s.title)+'</p>':"")+(P?P.html(s,{}):'<p class="sub">Rules not available</p>')+ghostHTML("Done","rlDone");
+  if(P) P.wire($("rlin"));
+  $("rlDone").onclick=function(){ closeSheet($("rlsheet")); };
+  openSheet($("rlsheet"),{onClose:function(){ $("rlsheet").classList.remove("on"); }});   // closed by Back / the scrim: the page's own "is open" flag goes too (a rules message never re-opens it)
+}
+$("setrules").onclick=showRules;
 
 function showAsk(o){
   curReq=o.reqId; main.className="big";

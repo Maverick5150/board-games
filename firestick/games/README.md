@@ -120,6 +120,11 @@ attrs, color)` (a seat-coloured button), `api.afkHTML(id)` (the "computer is pla
 6. Trying a plugin before it is listed: `PartyGames.add(line)` at run time. BG_audit/sprint/party2/pgtest-plugin.js (a tiny "Race Test"
    game injected by the test before the page's scripts) and pg_plugin.js (TV + 2 phones over the real relays) show the whole path.
    A phone's taps reach the TV a moment later: wait for the TV's state, never read it in the same instant you tapped.
+7. Rules in play (brief 56): nothing to write. When the game starts the host freezes a summary of the rules from your lobby (`api.rules`: the Version
+   cards, the `house` rows, `opts(cfg)`, `show`, plus the line your lobby draws under a row) and shows it as the TV top bar's last words, the TV Menu's
+   "Rules in play" sheet and the phone's Settings > Rules in play. Title = your `versionName(cfg)`. A row's "changed" = its value differs from the chosen
+   Version's own. A plugin that never calls `api.rules` shows "Standard rules" and no lines (no rule is invented). Keep row titles and help lines in the
+   lobby: they are what the sheets quote.
 
 ## 5. Notes from the first plugin (Snakes and Ladders, games/snakes.js)
 - The whole plugin is three files: the registry line, `games/snakes.js` (lobby + TV game) and `games/snakes-phone.js`. The phone gets a slim
