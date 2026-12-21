@@ -835,7 +835,8 @@ export function create(host,hooks){
     let v=r.rem?0:r.init&&dt>0?(r.D-r.Dp)/dt:(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem) */
     if(!isFinite(v)||v<0) v=0; r.vp=r.v; r.v=r.init?r.v+(v-r.v)*Math.min(1,dt*10):v; r.vi=v;   /* (r.vi: this frame's own speed, unsmoothed: the jump arcs plan with it) */
     const acc=dt>0?(r.v-r.vp)/dt:0;
-    const gF=ride(r,s,onStart,BIKE.WB/2), gR=ride(r,s,onStart,-BIKE.WB/2), tF=gnd(r,s,onStart,BIKE.WB/2), tR=gnd(r,s,onStart,-BIKE.WB/2);
+    const wF=onStart?null:wheelGround(r,s,BIKE.WB/2,WPF), wR=onStart?null:wheelGround(r,s,-BIKE.WB/2,WPR);   /* (fix11: where each tyre really stands, and the dirt it really meets) */
+    const gF=ride(r,s,onStart,BIKE.WB/2,wF), gR=ride(r,s,onStart,-BIKE.WB/2,wR), tF=gnd(r,s,onStart,BIKE.WB/2,wF), tR=gnd(r,s,onStart,-BIKE.WB/2,wR);
     const gl0=onStart?0:clamp(MX.Course.ground(C,s,lat+0.5)-MX.Course.ground(C,s,lat-0.5),-1.2,1.2);   /* the dirt's slope across the lane (dy per lateral metre, + = rises to the right): the shadow and the lean's cap read it */
     const wh=onStart||r.crash?0:whoopW(r,s);   /* fix5: how deep in a whoop section he is, and at what pace (0..1): the rider's hips go back, his legs work, the nose is light */
     const aF=onStart||r.crash?null:jumpArc(r,s+BIKE.WB/2,true), aR=onStart||r.crash?null:jumpArc(r,s-BIKE.WB/2,false);   /* this rider's own flight over a jump, from his speed at the lip */
@@ -866,7 +867,20 @@ export function create(host,hooks){
          (r.leanD, before the dirt's cap), so a sweeper at speed shows it a little and a berm turn all the way. */
       const dm=Math.abs(r.leanD||0), dabT=(!inAir&&r.v>2.5)?Math.sign(r.leanD||0)*sstep(0.34,0.60,dm)*(1-sstep(0.25,0.6,r.stand)):0; r.dab+=clamp(dabT-r.dab,-dt*3,dt*3);
     }
-    const yF=r.F.y, yR=r.Rr.y, LsEq=BIKE.TRAVEL-BIKE.SAG, pitch=Math.atan2(yF-yR,BIKE.WB);
+    let yF=r.F.y, yR=r.Rr.y; const LsEq=BIKE.TRAVEL-BIKE.SAG;
+    /* fix11 THE BUMP STOP AND THE BELLY (measured: through the whoops the front tyre was up to 0.18 m under a crest and the frame up to 0.11 m: the shock ran out of travel and the drawn wheel went on
+       into the dirt; the chassis hung between two faces with the crest between the wheels). (1) An axle point is never nearer the dirt than its wheel's centre plus the fork's last 1.2 cm (the fork
+       has bottomed: the stop lifts the chassis, it never lets the tyre through); the spring state is lifted with it and its downward speed is killed (a bump stop). (2) The chassis' lowest line
+       (BELLY above the bike's origin, the frame and the engine) is never under the dirt along its length: the whole bike is lifted (both axle points, so the wheels stay on the dirt and the fork
+       extends: it rocks over the crest instead of cutting it). */
+    if(!onStart){
+      const fF=tF+BIKE.WR+0.012, fR=tR+BIKE.WR+0.012;
+      if(yF<fF){ yF=r.F.y=fF; if(r.F.v<0) r.F.v=0; } if(yR<fR){ yR=r.Rr.y=fR; if(r.Rr.v<0) r.Rr.v=0; }
+      if(!aF&&!aR&&!r.air){ let need=0;
+        for(let q=0;q<3;q++){ const t=BELLYT[q], yc=yR+(yF-yR)*t-BIKE.WR-LsEq+BELLY, gb=MX.Course.ground(C,wR.s+(wF.s-wR.s)*t,wR.lat+(wF.lat-wR.lat)*t)+0.01-yc; if(gb>need) need=gb; }
+        if(need>0){ yF+=need; yR+=need; } }
+    }
+    const pitch=Math.atan2(yF-yR,BIKE.WB);
     let oy=(yF+yR)/2-BIKE.WR-LsEq;
     /* polish: weight transfer: the bike squats and lifts its front under hard throttle (the gate drop, out of a turn) and dives on the
        brakes into a turn, pivoting on the wheel that stays down */
@@ -885,12 +899,22 @@ export function create(host,hooks){
     if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004; }
     // [/hook:motion]
     if(r.air&&aF&&aF.A&&aF.A.b-aF.A.a>14&&!LO){ const u=aF.u; const wsg=((i*13)%3)-1; roll+=wsg*0.55*Math.sin(PI*clamp(u*1.15,0,1)); yaw+=wsg*0.18*Math.sin(PI*u); }
-    eul.set(roll,yaw,pz,"YZX"); q.setFromEuler(eul);
-    BW.compose(v3.set(x,oy,z),q,sc1);
     /* (scale, 2026-10-19: the CEO, "the suspension needs to be better") THE WHEELS: the dirt pushes a wheel up at once; off the dirt it comes back down no faster than the fork's and
        the shock's rebound (wheelExt), to full extension at most. Through the whoops the tyres ride the tops and leave the backs, the fork and the shock working from full extension to
        about 0.15 m at every crest; the drawn stroke ends at the real bottom (0.19 m from sag: 0.29 of the 0.30 m travel; it was drawn to 0.28 from sag, past the bottom) */
     const compF=clamp(LsEq-wheelExt(r,"eF",yF,tF,dt),-BIKE.SAG,LsEq-0.01), compR=clamp(LsEq-wheelExt(r,"eR",yR,tR,dt),-BIKE.SAG,LsEq-0.01);
+    /* fix11 THE DRAWN TYRES ON THE DIRT, EXACT. The axle heights above are a vertical-bike model; the drawn bike is pitched and leaned, its front wheel slides up a fork raked 27 deg and its rear
+       axle swings on an arm, so a tyre could still stand up to 6 cm under the dirt (the wheel's height above the origin is xl sin(pitch) + yl cos(roll) cos(pitch), its lowest point R sqrt(1 - (sin(roll)
+       cos(pitch))^2) under its centre: the same geometry r3d-bike.js poseBike draws). Here the bike's lowest tyre points are computed as drawn and the bike is raised, pitched about the wheel that
+       is fine, by what a tyre is short of its dirt (never lowered: a wheel in the air or on a rebounding fork stays as it is). */
+    { const sn=clamp((BIKE.RA.y+compR-BIKE.PIVOT.y)/BIKE.ARM,-0.97,0.97), xF=BIKE.FA.x+BIKE.UP.x*compF, yFl=BIKE.FA.y+BIKE.UP.y*compF, xR=BIKE.PIVOT.x-BIKE.ARM*Math.sqrt(1-sn*sn), yRl=BIKE.PIVOT.y+sn*BIKE.ARM;
+      let dF, dR;
+      if(wF&&wR&&(Math.abs(roll)>0.12||!wF.flat||!wR.flat)){ dF=ringDip(wF,xF,yFl,BIKE.WB/2,oy,roll,pz,hd); dR=ringDip(wR,xR,yRl,-BIKE.WB/2,oy,roll,pz,hd); }   /* (the dirt under the tyre's own ring, lean and all) */
+      else { const sr=Math.sin(roll), cr=Math.cos(roll), sp=Math.sin(pz), cp=Math.cos(pz), ay=sr*cp, rk=BIKE.WR*Math.sqrt(Math.max(0,1-ay*ay));   /* (the flat start strip: the ring's lowest point against its height) */
+        dF=Math.max(0,tF-(oy+xF*sp+yFl*cr*cp-rk)); dR=Math.max(0,tR-(oy+xR*sp+yRl*cr*cp-rk)); }
+      if(dF>0||dR>0){ oy+=(dF+dR)/2; pz+=(dF-dR)/BIKE.WB; } }
+    eul.set(roll,yaw,pz,"YZX"); q.setFromEuler(eul);
+    BW.compose(v3.set(x,oy,z),q,sc1);
     { const vw=r.vi!=null?r.vi:r.v; r.spinF+=vw*dt/BIKE.WR; r.spinR+=vw*dt/BIKE.WR; }   /* the wheels turn with the bike's drawn speed this frame (hotfix: the smoothed speed spun them on a bike drawn standing still) */
     /* the rider crouches with the CHASSIS' load (the springs over the ground the chassis rides: a landing, a compression), not with a wheel punching a whoop's crest under a calm
        chassis (scale: the drawn wheels now track every crest, and a crouch from them bobbed the rider 4-5 cm at every whoop) */
@@ -942,7 +966,40 @@ export function create(host,hooks){
     FX.rider(st,dt);   /* landing dust, the roost off the rear wheel (r3d-fx.js) */
     // [/hook:fx]
   }
-  function gnd(r,s,onStart,off){ if(onStart) return startG(r,off); return MX.Course.ground(C,s+off,r.lat); }
+  function gnd(r,s,onStart,off,W){ if(onStart) return startG(r,off); return W.g; }
+  /* fix11 (the CEO, 2026-12-20: "the riders are riding through the dirt, through the jumps"; measured: a wheel was more than 3 cm under the drawn dirt in 44-49% of the corner samples, 5-26% of the
+     jump faces and whoops, up to 0.42 m deep) THE TYRE ON THE DIRT. A wheel used to be ONE POINT on the lane line at s +- WB/2. But the bike is not always parallel to its lane (its heading is the
+     lane's plus the path angle psi, up to 20 deg in a lane change or a hairpin) and a lane is shorter on the inside of a turn (the lane's metre is 1/(1-k lat) of s): the real tyre stood up to
+     0.4 m off that point, on the wall of a rut or the lip of a berm, and a round tyre on a slope touches the dirt ahead of the point under its centre (R x (1/cos - 1): 5-10 cm on a jump face).
+     Now (1) the wheel's contact is found where it really is: the bike's origin plus WB/2 along its own heading, put back into the track's (s, lat) by two steps of projection; (2) the dirt under
+     the tyre is the HIGHEST of five points along the tyre's circle (+-0.24 m) each lowered by the circle's drop there (R - sqrt(R^2-d^2)): the height at which a wheel of radius R rests on that
+     profile. Cheap (the ground is a table lookup) and the same numbers for the solo page and the Party TV. */
+  const BELLY=0.225, BELLYT=[0.3,0.5,0.7];   /* the chassis' lowest line above the bike's origin (the model's lowest frame point is 0.242), and where along the wheelbase it is checked */
+  const WRING=[-0.24,-0.12,0,0.12,0.24], WRDROP=WRING.map(d=>BIKE.WR-Math.sqrt(BIKE.WR*BIKE.WR-d*d)), WF1={}, WPF={s:0,lat:0,g:0}, WPR={s:0,lat:0,g:0};
+  function wheelGround(r,s,off,out){
+    const fr=r.fr, th=fr.th, psi=r.psi||0, hd=th+psi, lat=r.lat, Co=MX.Course;
+    const px=fr.x-Math.sin(th)*lat+Math.cos(hd)*off, pz=fr.z+Math.cos(th)*lat+Math.sin(hd)*off;
+    let sw=s+off*Math.cos(psi)/Math.max(0.35,1-fr.k*lat), f=Co.frame(C,sw,WF1), la=lat;
+    for(let it=0;it<2;it++){ const dx=px-f.x, dz=pz-f.z, ct=Math.cos(f.th), sn=Math.sin(f.th); la=-dx*sn+dz*ct; if(it===1) break; sw+=(dx*ct+dz*sn)/Math.max(0.35,1-f.k*la); f=Co.frame(C,sw,WF1); }
+    const cp=Math.cos(psi)/Math.max(0.35,1-f.k*la), sp=Math.sin(psi); let g=-1e9, lo=1e9, hi=-1e9;
+    for(let i=0;i<5;i++){ const d=WRING[i], y0=Co.ground(C,sw+d*cp,la+d*sp), y=y0-WRDROP[i]; if(y>g) g=y; if(y0<lo) lo=y0; if(y0>hi) hi=y0; }
+    out.s=sw; out.lat=la; out.g=g; out.th=f.th; out.k=f.k; out.flat=hi-lo<0.03; return out;   /* (flat: the dirt under the tyre is level to 3 cm over its contact length: an upright tyre needs no ring test) */
+  }
+  /* fix11 how far the ring of a DRAWN tyre dips under the dirt (m; 0 = clear): nine points of the tyre's circle (+-60 deg round its bottom) taken through the real pose (pitch, roll, the fork's
+     slide, the swingarm's arc: the same geometry r3d-bike.js draws), each put back into the track's (s, lat) from the wheel's contact (W, found by wheelGround) and set against the dirt there.
+     A bike leaned 40 deg puts its tyre's lowest points up to 0.25 m off the lane line, on a rut's wall or a berm's lip, which no point under the lane line can see. */
+  const RGA=[-1.05,-0.79,-0.52,-0.26,0,0.26,0.52,0.79,1.05], RGS=RGA.map(Math.sin), RGC=RGA.map(Math.cos);
+  function ringDip(W,xc,yc,off,oy,roll,pz,hd){
+    const Co=MX.Course, cr=Math.cos(roll), sr=Math.sin(roll), cp=Math.cos(pz), sp=Math.sin(pz), chd=Math.cos(hd), shd=Math.sin(hd), ctw=Math.cos(W.th), stw=Math.sin(W.th), ik=1/Math.max(0.35,1-W.k*W.lat), sh=Math.abs(roll)>0.15?(roll>0?1:-1):0;   /* (sh: which shoulder is the low one) */
+    let dip=0;
+    for(let j=0;j<9;j++){
+      const xl=xc+BIKE.WR*RGS[j], yl=yc-BIKE.WR*RGC[j], f=xl*cp-yl*cr*sp-off, lo=yl*sr, dx=f*chd-lo*shd, dz=f*shd+lo*chd, y=oy+xl*sp+yl*cr*cp;
+      const d=Co.ground(C,W.s+(dx*ctw+dz*stw)*ik,W.lat+(dz*ctw-dx*stw))-y; if(d>dip) dip=d;
+      /* a leaned tyre stands on its shoulder (0.035 m off the crown, 0.0075 m less radius): on the low side that is up to 2 cm under the crown's ring */
+      if(sh!==0&&j>=2&&j<=6){ const zl=sh*0.035, r2=(BIKE.WR-0.0075)/BIKE.WR, xs=xc+(xl-xc)*r2, ys=yc+(yl-yc)*r2, fs=xs*cp-(ys*cr-zl*sr)*sp-off, ls=ys*sr+zl*cr, dxs=fs*chd-ls*shd, dzs=fs*shd+ls*chd, yw=oy+xs*sp+(ys*cr-zl*sr)*cp;
+        const d2=Co.ground(C,W.s+(dxs*ctw+dzs*stw)*ik,W.lat+(dzs*ctw-dxs*stw))-yw; if(d2>dip) dip=d2; } }
+    return dip;
+  }
   /* (scale) a wheel's spring length this frame (its axle point yA over the wheel's centre): it extends at most REB m/s (rebound) up to full extension, the dirt t stops it at once;
      a placement frame puts it on the dirt or hanging out. 2.2 m/s: over a whoop's back (the dirt falls 5-6 m/s under a wheel at 14 m/s) the tyre leaves the dirt and the next face
      catches it, the fork about full out (a real fork set up for whoops rebounds about that fast) */
@@ -962,9 +1019,9 @@ export function create(host,hooks){
   }
   const WK_SAG=0.05, WK_SAGS=0.30, WK_PUSH=0.40, WK_PUSHS=0.45;   /* (fix5) the whoops' sag and push at speed, and the extra for a slower rider */
   const SKD=0.17, SKF=0.3;   /* (scale) the skim line SKD under the crests; a crest through it pushes the chassis SKF of its height (skim(), ride()) */
-  function ride(r,s,onStart,off){
+  function ride(r,s,onStart,off,W){
     if(onStart) return startG(r,off);
-    const g=MX.Course.ground(C,s+off,r.lat), v=r.v||0, w=sstep(5,9,v), sk=w>0?skim(s+off):0;   /* the skim line over the whoops' tops is a thing of speed: a rider at walking pace (a remount) rolls through the troughs */
+    const g=W.g, v=r.v||0, w=sstep(5,9,v), sk=w>0?skim(W.s):0;   /* (fix11: the wheel's own s and the dirt under its tyre) the skim line over the whoops' tops is a thing of speed: a rider at walking pace (a remount) rolls through the troughs */
     if(sk<=0) return g;
     /* (scale, 2026-10-19: the CEO, "the suspension needs to be better") the chassis rides the skim line; a crest poking through it pushes the CHASSIS only SKF of its height (a
        real shock's high-speed compression blows off): the wheel takes the rest (wheelExt: the fork and shock work, the chassis stays calm, no pogo off every top). Below skimming
@@ -974,7 +1031,7 @@ export function create(host,hooks){
        each trough on its suspension and is lifted again by the next top) and a crest pushes the chassis a good part of its height (WK_PUSH): the bike works the tops, rocks a few degrees, the tyres
        are never far from the dirt. A SLOWER rider (below about 13 m/s, a lap-1 pack, one coming out of a turn, one after a fall) is given more of each whoop: the line sags deeper and the tops push
        harder, until at the pace the skim stops (5-9 m/s) he rides the dirt itself. */
-    const base=MX.Course.frame(C,s+off,tmpO).y, fast=sstep(9,14,v), u=Math.min(1,sk/Math.max(0.05,skimH-SKD)),
+    const base=MX.Course.frame(C,W.s,tmpO).y, fast=sstep(9,14,v), u=Math.min(1,sk/Math.max(0.05,skimH-SKD)),
       sag=(WK_SAG+(1-fast)*WK_SAGS)*Math.max(0,skimH-clamp(g-base,0,skimH))*u, line=sk+base-sag, push=WK_PUSH+(1-fast)*WK_PUSHS, rs=g>line?line+(g-line)*push:line;
     return g+(rs-g)*w;
   }

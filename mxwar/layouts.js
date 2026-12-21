@@ -25,6 +25,7 @@ function clone(x){ return JSON.parse(JSON.stringify(x)); }
    0.6-0.9 m from trough to crest (builders quote "about three feet"), 3-5 m crest to crest (about 14 ft), 8-14 in a section, skimmed at speed; the bike beside it: 1.48 m wheelbase,
    0.68 m wheels, a 0.96 m seat. They were 1.05 m (0.95 on the speedway, 1.0 on a researched stadium) and 3.6-3.75 m apart: taller than the seat with the troughs a wheel deep.
    Now 0.75 m (0.72 on the speedway) about 4.2 m apart; the national's are lower (0.5 m, about 4.6 m apart). course.js gives every whoop its own height and crest. */
+var SXOUT=6;   /* fix11: how far beyond the hairpin (r + this metres) the stadium's connector lies (see sxGeom); 4 still left the berms lying on each other (layout scan, fix11) */
 var WH={stadium:{h:0.75,sp:4.2},hybrid:{h:0.72,sp:4.2},outdoor:{h:0.5,sp:4.6},sharedStadium:{h:0.75,sp:4.2},sharedOutdoor:{h:0.55,sp:4.6}};
 
 /* ---------------- 1. the modern stadium (Supercross) ----------------
@@ -34,14 +35,18 @@ var WH={stadium:{h:0.75,sp:4.2},hybrid:{h:0.72,sp:4.2},outdoor:{h:0.5,sp:4.6},sh
    lanes closer or wider apart), the whole layout mirrored, the three big lanes (rhythm, the triple and the table, the whoops) in another
    order, sometimes a sand lane: every stadium its own track, laps about 47-58 s. */
 function sxGeom(k,r,m){
+  /* fix11 (the CEO, 2026-12-20: "the riders are riding through the dirt, through the jumps"): the connector (lanes A to D, round the west end) ran along the apex of the west hairpin (C to B)
+     with the two dirt ribbons lying on the same ground (20 m long, up to 1.1 m apart in height: a rider on one rode through the other's berm and bumps). Lanes A and D are now dx longer at
+     the west end, so the connector lies dx further out, clear of the hairpin's berm. The lap time is given (lapT), the speeds follow the longer lap. */
+  var dx=r+SXOUT;
   var Ll=100*k, f0=30*k, conn=6*r-10, x0=Ll/2-f0, z0=(-r-1)*m, T=m>0?["L","R"]:["R","L"];
-  var path=[["S",f0],[T[0],r,180],["S",Ll],[T[0],5,90],["S",conn],[T[0],5,90],["S",Ll],[T[0],r,180],["S",Ll],[T[1],r,180],["S",Ll-f0]];
-  var hp=Math.PI*r, q=Math.PI*5/2, A0=f0+hp, D0=A0+Ll+2*q+conn, C0=D0+Ll+hp, B0=C0+Ll+hp;
+  var path=[["S",f0],[T[0],r,180],["S",Ll+dx],[T[0],5,90],["S",conn],[T[0],5,90],["S",Ll+dx],[T[0],r,180],["S",Ll],[T[1],r,180],["S",Ll-f0]];
+  var hp=Math.PI*r, q=Math.PI*5/2, A0=f0+hp, D0=A0+Ll+dx+2*q+conn, C0=D0+Ll+dx+hp, B0=C0+Ll+hp;
   var zA=z0-2*r*m, zS=zA-14*m, lenS=102*k;
   var zs=[zS-11*m,zA+6*r*m+12*m].sort(function(a,b){ return a-b; });
   return {path:path,x0:x0,z0:z0,slots:{A:A0,D:D0,C:C0,B:B0},Ll:Ll,join:A0,
     start:{x0:Ll/2-lenS,z0:zS,th0:0,path:[["S",lenS],[T[1],7,180]],join:A0,gateW:17,narrow0:14,narrow1:lenS*0.9,gateAt:2},
-    floor:[Math.min(-Ll/2-r-9,Ll/2-lenS-7),Ll/2+r+9,Math.min(zs[0],-r*3-14),Math.max(zs[1],r*3+12)],roughFrom:A0+Ll-10,roughTo:D0};
+    floor:[Math.min(-Ll/2-dx-14,Ll/2-lenS-7),Ll/2+r+9,Math.min(zs[0],-r*3-14),Math.max(zs[1],r*3+12)],roughFrom:A0+Ll+dx-10,roughTo:D0};
 }
 function sxPack(kind,a,R){
   /* a = the lane's start s; every package leaves room to brake for the next turn and to accelerate out of the last */

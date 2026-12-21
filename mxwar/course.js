@@ -218,8 +218,27 @@ function build(layout){
   C.finSide=Lo.finSide||-1;
   speedProfile(C,Lo);
   startPath(C,Lo);
+  clearStart(C);
   cameraSpots(C);
   return C;
+}
+/* fix11 (the CEO, 2026-12-20: "the riders are riding through the dirt"): the start path leaves the gate beside lane A, turns and merges into the loop; where it runs over the loop's outer berm
+   (the stadium's first hairpin: a 1 m bank lying across the start's turn, every race, lap 1) the riders on the start rode through the berm. The berm is taken away over the rows the start's
+   footprint covers (and eased back over 6 m each side), after the speed profile (the lap and the speeds are as they were; only the dirt's height changes) */
+function clearStart(C){
+  var S=C.S; if(!S||!S.n||!C.bank) return;
+  var N=C.N, ds=C.ds, st=Math.max(1,Math.round(1/ds)), lim=Math.max(0,S.n-1-Math.round(2/ds)), hit=new Uint8Array(N), n=0, lats=[0.7,1.0,1.4], i, j, q;
+  for(i=0;i<N;i++){
+    if(!(C.bank[i]>0.03)) continue;
+    var th=C.th[i], hw=C.hw[i], nx=-Math.sin(th), nz=Math.cos(th), sg=C.k[i]>0?-1:1;   /* (the berm lies on the outside of the turn) */
+    for(q=0;q<3&&!hit[i];q++){ var lt=sg*hw*lats[q], px=C.x[i]+nx*lt, pz=C.z[i]+nz*lt;
+      for(j=0;j<=lim;j+=st){ var dx=px-S.x[j], dz=pz-S.z[j], r=S.hw[j]+0.6; if(dx*dx+dz*dz<r*r){ hit[i]=1; n++; break; } } }
+  }
+  if(!n) return;
+  var dd=new Float64Array(N), pass, k;
+  for(i=0;i<N;i++) dd[i]=hit[i]?0:1e9;
+  for(pass=0;pass<2;pass++){ for(i=0;i<N;i++){ k=(i+1)%N; if(dd[i]+ds<dd[k]) dd[k]=dd[i]+ds; } for(i=N-1;i>=0;i--){ k=(i-1+N)%N; if(dd[i]+ds<dd[k]) dd[k]=dd[i]+ds; } }
+  for(i=0;i<N;i++){ var w=1-sstep(0,6,dd[i]); if(w>0) C.bank[i]*=1-w; }
 }
 function tagRange(C,a,b,t){ for(var s=a;s<=b;s+=C.ds){ var i=Math.round(s/C.ds); if(i>=0&&i<C.N&&!C.tag[i]) C.tag[i]=t; } }
 /* a feature given by lap fraction (f = where it starts, f0..f1 = a range) and relative sizes (face, gap, top, down) -> metres */
