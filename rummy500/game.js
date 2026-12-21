@@ -17,6 +17,10 @@ function newGame(cfg){
   return G;
 }
 function unitOf(G,i){ return G.o.teams?i%2:i; }
+/* "Must discard to go out" has two forms: the old one (you must KEEP a card to discard: melding or laying off your last card is refused) and floating (goOutFloat: you may lay off or meld
+   your last card; your turn then ends with no cards in hand, next turn you draw and go out by discarding; a last card that could be laid off can not be discarded to go out) */
+function mustKeep(o){ return !!(o.goOutNeedsDiscard&&!o.goOutFloat); }
+function floatOn(o){ return !!(o.goOutNeedsDiscard&&o.goOutFloat); }
 function unitName(G,u){ return G.units[u].map(function(i){ return G.players[i].name; }).join(" & "); }
 function cur(G){ return G.players[G.turn]; }
 function ev(G,type,data){ var e={type:type}; for(var k in (data||{})) e[k]=data[k]; G.log.push(e); return e; }
@@ -76,7 +80,7 @@ function takeFeasible(G,idx){
   var cands=R.candidateMelds(pool,o);
   for(var i=0;i<cands.length;i++){
     if(cands[i].ids.indexOf(d.id)<0) continue;
-    if(o.goOutNeedsDiscard&&cands[i].ids.length>=pool.length) continue;
+    if(mustKeep(o)&&cands[i].ids.length>=pool.length) continue;
     return true;
   }
   return false;
@@ -96,7 +100,13 @@ function takeDiscard(G,idx){
 
 /* ---------- melding / laying off ---------- */
 function handIndex(p,id){ for(var i=0;i<p.hand.length;i++) if(p.hand[i].id===id) return i; return -1; }
-function wouldEmpty(G,p,removing){ return G.o.goOutNeedsDiscard&&p.hand.length-removing<1; }
+function wouldEmpty(G,p,removing){ return mustKeep(G.o)&&p.hand.length-removing<1; }
+/* the hand is empty after a meld / lay-off under goOutFloat: the player floats, his turn passes at once (like after a discard), the round goes on */
+function floatOut(G,events,res){
+  var who=G.turn; events.push(ev(G,"float",{p:who}));
+  G.turn=(G.turn+1)%G.n; G.phase="draw"; G.snap=null; G.mustUse=null; G.mustNew=false; G.noDiscard=null;
+  res.floated=true; res.events=events; return res;
+}
 function meld(G,ids){
   if(G.phase!=="play") return {ok:false,msg:"Draw first."};
   var p=cur(G), cards=[], i;
@@ -111,7 +121,7 @@ function meld(G,ids){
   if(G.mustUse!=null&&ids.indexOf(G.mustUse)>=0){ G.mustUse=null; G.mustNew=false; }
   G.melds.push(m);
   var events=[ev(G,"meld",{p:G.turn,meld:m.id,cards:ids.slice()})];
-  if(!p.hand.length) return finishOut(G,events);
+  if(!p.hand.length) return floatOn(G.o)?floatOut(G,events,{ok:true,meld:m}):finishOut(G,events);
   return {ok:true,meld:m,events:events};
 }
 function layOffCard(G,meldId,cardId){
@@ -130,16 +140,18 @@ function layOffCard(G,meldId,cardId){
   G.melds[mi]=nm; p.hand.splice(k,1);
   if(G.mustUse===cardId){ G.mustUse=null; G.mustNew=false; }
   var events=[ev(G,"layOff",{p:G.turn,meld:meldId,card:cardId})];
-  if(!p.hand.length) return finishOut(G,events);
+  if(!p.hand.length) return floatOn(G.o)?floatOut(G,events,{ok:true,meld:nm}):finishOut(G,events);
   return {ok:true,meld:nm,events:events};
 }
 
 /* ---------- discarding / ending ---------- */
+var GOOUT_LAYABLE="You can't go out on a card you could lay off \u2014 lay it off instead.";
 function discardCard(G,cardId){
   if(G.phase!=="play") return {ok:false,msg:"Draw first."};
   var p=cur(G), k=handIndex(p,cardId); if(k<0) return {ok:false,msg:"That card isn't in your hand."};
   if(G.mustUse!=null) return {ok:false,msg:"First use the card you took from the discard pile (meld it"+(G.mustNew?"":" or lay it off")+")."};
   if(G.noDiscard===cardId&&p.hand.length>1) return {ok:false,msg:"You can't discard the card you just took from the pile."};
+  if(floatOn(G.o)&&p.hand.length===1&&layTarget(G,p.hand[0],G.turn)) return {ok:false,msg:GOOUT_LAYABLE};   /* going out = discarding the last card: not on a card that could be laid off */
   var c=p.hand.splice(k,1)[0]; G.discard.push(c);
   var events=[ev(G,"discard",{p:G.turn,card:c.id})];
   if(!p.hand.length) return finishOut(G,events);
@@ -238,17 +250,17 @@ function aiActionLegacy(G){
     if(d){
       if(!G.mustNew){ var t=layTarget(G,d,G.turn); if(t) return {t:"layoff",meld:t.id,card:d.id}; }
       var cs=containing(R.candidateMelds(p.hand,o),d.id).sort(function(a,b){ return R.meldPoints(b,o)-R.meldPoints(a,o); });
-      for(var j=0;j<cs.length;j++){ if(!(o.goOutNeedsDiscard&&cs[j].ids.length>=p.hand.length)) return {t:"meld",ids:cs[j].ids}; }
+      for(var j=0;j<cs.length;j++){ if(!(mustKeep(o)&&cs[j].ids.length>=p.hand.length)) return {t:"meld",ids:cs[j].ids}; }
     }
   }
   var order=p.hand.slice().sort(function(a,b){ return R.handCardValue(o,b)-R.handCardValue(o,a); });
   for(var a=0;a<order.length;a++){
-    if(o.goOutNeedsDiscard&&p.hand.length<=1) break;
+    if(mustKeep(o)&&p.hand.length<=1) break;
     if(G.mustNew&&G.mustUse===order[a].id) continue;
     var tm=layTarget(G,order[a],G.turn); if(tm) return {t:"layoff",meld:tm.id,card:order[a].id};
   }
   var plan=R.bestMelds(p.hand,o).list;
-  for(var q=0;q<plan.length;q++){ if(!(o.goOutNeedsDiscard&&plan[q].ids.length>=p.hand.length)) return {t:"meld",ids:plan[q].ids}; }
+  for(var q=0;q<plan.length;q++){ if(!(mustKeep(o)&&plan[q].ids.length>=p.hand.length)) return {t:"meld",ids:plan[q].ids}; }
   return aiDiscard(G,p);
 }
 /* the computer's move: the brain (brain.js, G.skill easy|normal|hard, missing = normal) decides; if it is missing or declines, the old code does */
@@ -270,15 +282,17 @@ function applyAction(G,a){
 /* hint for humans */
 function hint(G){
   var p=cur(G), o=G.o;
+  if(G.phase==="draw"&&floatOn(o)&&!p.hand.length) return "You have no cards \u2014 draw, then discard to go out (or lay your card off and float again).";
   if(G.phase==="draw") return o.pickup==="always"?"Draw from the stock, or take cards from the discard pile if you can use the deepest one right away.":"Draw from the stock, or take the top discard — or dig deeper if you can use the deepest card right away.";
   if(G.mustUse!=null) return "Use the card you took from the pile "+(G.mustNew?"in a new meld":"in a meld or lay-off")+" before you discard.";
+  if(floatOn(o)&&p.hand.length===1&&layTarget(G,p.hand[0],G.turn)) return "Lay off your last card on the table \u2014 you can't go out on a card you could lay off.";
   var plan=R.bestMelds(p.hand,o);
   if(plan.list.length) return "You can meld: "+plan.list.map(function(m){ return m.cards.map(function(e){ return R.cardLabel(e.c); }).join(" "); }).join("  |  ");
   return "Discard a card to end your turn.";
 }
 
 g.Rummy.Game={ newGame:newGame,startRound:startRound,cur:cur,unitOf:unitOf,unitName:unitName,drawStock:drawStock,takeDiscard:takeDiscard,takeFeasible:takeFeasible,mustUseRule:mustUseRule,
-  mayLayOn:mayLayOn,layTarget:layTarget,
+  mayLayOn:mayLayOn,layTarget:layTarget,mustKeep:mustKeep,floatOn:floatOn,GOOUT_LAYABLE:GOOUT_LAYABLE,
   meld:meld,layOffCard:layOffCard,discardCard:discardCard,undo:undo,endRound:endRound,goalText:goalText,aiAction:aiAction,aiActionLegacy:aiActionLegacy,applyAction:applyAction,hint:hint,handValue:handValue };
 if(typeof module!=="undefined"&&module.exports) module.exports=g.Rummy.Game;
 /* browsers: bring in the brain right after this file (the page and Party Mode both load game.js, so both get it); a failed load = the old code */

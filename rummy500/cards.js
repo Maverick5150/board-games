@@ -281,8 +281,11 @@ function enableDragSort(root,sel,onReorder){
    Version presets themselves (engine.js) are untouched, and every other Version starts with no overrides.
    2026-12-21 (his Round 8): "Taking from the pile = Any card must be used" (pickup "always", the Classic rule: even the top card may only be taken when it
    can be used right away) replaces "Deepest pile card needs a NEW meld": the deepest card taken may now go into a lay-off on any meld that takes it, and
-   the turn carries on. Still 7 changes: the count did not move (one rule swapped for another). OLD_START is the old set, kept so a saved game still on it can be moved over once. */
-var START_OVER={jokers:0,cardValues:"five",pickup:"always",goOutNeedsDiscard:true,mustGoOut:true,minNat:2,handSize:7};
+   the turn carries on. Still 7 changes: the count did not move (one rule swapped for another). OLD_START is the old set, kept so a saved game still on it can be moved over once.
+   2026-12-21 (his Round 1, brief 62): "Lay off your last card (then draw and discard to go out)" is added (goOutFloat): with "Must discard to go out" on, the last card may be laid off or
+   melded (you then hold no cards, your turn ends, next turn you draw and go out by discarding) and a last card that could be laid off may not be discarded to go out.
+   That is 8 changes from Standard 500 Rum (was 7). */
+var START_OVER={jokers:0,cardValues:"five",pickup:"always",goOutNeedsDiscard:true,goOutFloat:true,mustGoOut:true,minNat:2,handSize:7};
 var OLD_START={jokers:0,cardValues:"five",deepestNewMeld:true,goOutNeedsDiscard:true,mustGoOut:true,minNat:2,handSize:7};
 function startOver(version){ var o={}; if(version==="standard") for(var k in START_OVER) o[k]=START_OVER[k]; return o; }
 function startCfg(){ return {version:"standard",over:startOver("standard")}; }

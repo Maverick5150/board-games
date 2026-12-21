@@ -509,7 +509,7 @@ function speedFactor(){ return ({slow:1.75, fast:0.5})[window.bgGameSpeed] || 1 
 function normSpeed(v){ return v==="slow"||v==="fast"?v:"medium"; }
 // Computer skill (easy / normal / hard; normal = the new brain): saved with the settings and the game; a change from the Menu applies at once; old saves = normal
 function normSkill(v){ return v==="easy"||v==="hard"?v:"normal"; }
-const OFFICIAL_NOT={minNat:1,addOppHands:1,mustGoOut:1,deals:1,handSize:1,layoffScoring:1,emptyStock:1,jokerMode:1,aceLow:1,aceHigh:1};
+const OFFICIAL_NOT={minNat:1,addOppHands:1,mustGoOut:1,deals:1,handSize:1,layoffScoring:1,emptyStock:1,jokerMode:1,aceLow:1,aceHigh:1,goOutFloat:1};
 // the starting rules (the CEO's 7 changes to Standard 500 Rum, UI.START_OVER in cards.js); choosing another Version starts it with no overrides
 let cfg={version:"standard",over:UI.startOver("standard"),humans:1,cpus:1,speed:"medium",skill:"normal"};
 window.bgGameSpeed="medium";
@@ -759,9 +759,16 @@ function loadSaved(d){
     if((d.cfg||{}).version==="standard"&&G.o.deepestNewMeld===true&&(G.o.pickup||"buried")==="buried"){
       G.o.deepestNewMeld=false; G.o.pickup="always"; G.mustNew=false; moved=true;
       if(d.cfg){ const ov=Object.assign({},d.cfg.over); delete ov.deepestNewMeld; ov.pickup="always"; d.cfg.over=ov; } } }
+  /* 2026-12-21 (brief 62): "Lay off your last card (then draw and discard to go out)" (goOutFloat) joins the starting rules. A saved Standard game on "Must discard to go out" that has never heard of the
+     option (no goOutFloat key) is moved to it ONCE (G.rvStart3 marks the save as seen); every other rule stays, other Versions are never touched, and a save that already carries the key keeps its value */
+  let moved3=false;
+  if(G.o&&!G.rvStart3){ G.rvStart3=1;
+    if((d.cfg||{}).version==="standard"&&G.o.goOutNeedsDiscard===true&&G.o.goOutFloat===undefined){
+      G.o.goOutFloat=true; moved3=true;
+      if(d.cfg){ const ov=Object.assign({},d.cfg.over); ov.goOutFloat=true; d.cfg.over=ov; } } }
   Object.assign(cfg,d.cfg||{}); cfg.speed=normSpeed((d.cfg||{}).speed); cfg.skill=normSkill((d.cfg||{}).skill||d.G.skill); G.skill=cfg.skill; if(window.Rummy&&Rummy.Brain&&Rummy.Brain.afterLoad) Rummy.Brain.afterLoad(G); sel.clear(); pileFrom=null; flashCards={}; flashMeld=null; handoffOk=null; lastTurn=-1; drawnAt={}; busy=false;
   stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey="";   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing
-  logLines=[]; say("Saved game loaded — round "+G.round+(moved?" · pile rule updated: a card from the pile may now go into a lay-off":""),true);
+  logLines=[]; say("Saved game loaded — round "+G.round+(moved?" · pile rule updated: a card from the pile may now go into a lay-off":"")+(moved3?" · going-out rule updated: you may lay off your last card":""),true);
   closeBox(); closeHandoff(); closeWin(); showSetup(false); Sound.skip();
   setSpeedSeg(); setSkillSeg(); drawSetup();   // the New game page shows the loaded game's settings
   clockOn(); armBack();
@@ -897,11 +904,14 @@ function describe(a){
   if(a.t==="discard"){ const c=hand(a.card); return `${nm} ${verb?"discard":"discards"} ${c?R.cardLabel(c):"a card"}`; }
   return "";
 }
+/* going-out rule (goOutFloat): a meld or lay-off that takes the last card leaves the player holding nothing ("floating"); the turn passes at once and, next turn, he draws and goes out by discarding */
+function floatLine(p){ return p.human&&cfg.humans===1?"You have no cards. Next turn: draw, then discard to go out.":p.name+" laid off the last card and has no cards until their next turn."; }
 function perform(a){
   const p=cur(), msg=describe(a), before=G.discard.length;
   const res=GM.applyAction(G,a);
   if(!res.ok){ toast(res.msg); return res; }
   say(msg);
+  if(res.floated) say(a.t==="meld"?floatLine(p).replace("laid off the last card","melded the last cards"):floatLine(p));
   if(a.t==="meld"){ flashMeld=res.meld&&res.meld.id; }
   if(a.t==="layoff"){ flashMeld=a.meld; }
   if(a.t==="discard"){ flashCards={[a.card]:1}; }
@@ -1042,7 +1052,7 @@ function render(){
   if(put($("discard"),G.discard.length?G.discard.map((c,i)=>UI.cardHTML(c,{cls:(pileFrom!=null&&i>=pileFrom?"pf ":"")+(flashCards[c.id]?"flash":""),attrs:`data-i="${i}"`+tvAttrs(R.cardLabel(c))})).join(""):`<span class="none">Discard pile is empty</span>`)) $("discard").scrollLeft=1e5;   // the newest card in view (only when the pile changed: the scroll forces a layout)
   // hand
   const vh=viewerHand(), hd=$("hand");
-  if(vh){ const sp=sortPref(vh), cards=UI.sortHand(vh.hand,sp.mode,sp.order);
+  if(vh&&(vh.hand.length||G.roundOver)){ const sp=sortPref(vh), cards=UI.sortHand(vh.hand,sp.mode,sp.order);
     // the hand's key leaves out how far a just-drawn card's 3 s glow has run, so a tap in that time keeps the glow going instead of
     // rebuilding the hand (drawnStyle still drops a glow that has ended, as before)
     const ids=(onTV()?"T":"P")+"h"+cards.map(c=>c.id+(UI.drawnStyle(drawnAt,c.id)?"d":"")).join(","), k=ids+"|"+cards.filter(c=>sel.has(c.id)).map(c=>c.id).join(",");
@@ -1051,7 +1061,7 @@ function render(){
       cards.every((c,i)=>+hd.children[i].getAttribute("data-id")===c.id);
     if(flip){ cards.forEach((c,i)=>hd.children[i].classList.toggle("sel",sel.has(c.id))); keep(hd,k); }
     else if(!same(hd,k)){ hd._rids=ids; hd.innerHTML=cards.map(c=>UI.cardHTML(c,{cls:(sel.has(c.id)?"sel ":""),style:UI.drawnStyle(drawnAt,c.id),attrs:onTV()?tvAttrs(R.cardLabel(c)).trim():undefined})).join(""); keep(hd,k); } }
-  else { hd._rids=null; put(hd,`<div class="rm-wait" data-stage-text>${G.roundOver?"":esc(p.name)+" is playing…"}</div>`); }
+  else { hd._rids=null; put(hd,`<div class="rm-wait" data-stage-text>${G.roundOver?"":vh?(vh===p?"You have no cards — draw, then discard to go out":"You have no cards. Next turn: draw, then discard to go out."):esc(p.name)+" is playing…"}</div>`); }   // vh with no cards = a floating player (goOutFloat): nothing to show but what comes next
   renderMoveBar(vh);
   // status
   const st=$("status");
@@ -1061,7 +1071,7 @@ function render(){
     let t;
     if(!human) t=`${esc(p.name)} ${G.phase==="draw"?"is choosing a card…":"is playing…"}`;
     else if(G.phase==="draw"){
-      t=(G.stock.length?"Your turn — draw from the stock or take from the discard pile":"The stock is empty — take from the pile, or "+(onTV()?"press OK on":"tap")+" the stock to end the round");
+      t=(G.stock.length?(!p.hand.length?"You have no cards — draw from the stock or take from the pile, then discard to go out":"Your turn — draw from the stock or take from the discard pile"):"The stock is empty — take from the pile, or "+(onTV()?"press OK on":"tap")+" the stock to end the round");
       if(pileFrom!=null){ t=GM.takeFeasible(G,pileFrom)?`Take ${G.discard.length-pileFrom} card${G.discard.length-pileFrom>1?"s":""} from the pile?`:"You can't use that card right away — pick another"; }
     } else t=G.mustUse!=null?"Use the card you took from the pile (meld it"+(G.mustNew?"":" or lay it off")+"), then discard":"Meld, lay off, then discard one card";
     put(st,`${dotHTML(p.id)}<span>${t}</span>`);
@@ -1133,7 +1143,8 @@ function renderActions(human){
   add("Undo",()=>{ const r=GM.undo(G); if(!r.ok) toast(r.msg); else { sel.clear(); drawnAt={}; say(`${cur().name} undo`,true); render(); } },{dis:!G.snap,icon:"reset"});
   add("Hint",()=>{
     const plan=R.bestMelds(vh.hand,G.o);
-    if(plan.list.length){ sel=new Set(plan.list[0].ids); toast("Best meld selected: "+lab(plan.list[0].cards.map(e=>e.c))); }
+    if(GM.floatOn(G.o)&&vh.hand.length===1&&GM.layTarget(G,vh.hand[0],G.turn)){ sel=new Set([vh.hand[0].id]); toast("Lay off your last card — you can't go out on a card you could lay off"); }
+    else if(plan.list.length){ sel=new Set(plan.list[0].ids); toast("Best meld selected: "+lab(plan.list[0].cards.map(e=>e.c))); }
     else toast(G.mustUse!=null?"Look for a lay-off for the card you took":"No melds yet — discard your least useful card");
     render();
   },{icon:"help"});

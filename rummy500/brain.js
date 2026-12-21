@@ -42,6 +42,7 @@ function writeTable(t){ try{ var s=getStore(); if(s) s.setItem(KEY,JSON.stringif
 
 /* ---------- small helpers ---------- */
 function GMm(){ return R.Game; }
+function mustKeep(o){ return !!(o.goOutNeedsDiscard&&!o.goOutFloat); }   /* the old "must discard to go out": the last card may not be melded or laid off (goOutFloat lifts that: see game.js) */
 function hash(str){ var h=2166136261; str=String(str); for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
 function rnd(b){ b.s=(Math.imul(b.s,1664525)+1013904223)>>>0; return b.s/4294967296; }
 var deckCache={key:"",map:null};
@@ -228,7 +229,7 @@ function planTake(ctx,idx,taken,pool){
   var d=taken[0], best=null, i;
   if(!o.deepestNewMeld&&GM.layTarget(G,d,G.turn)){
     best=val(o,d)+V(ctx,pool.filter(function(c){ return c.id!==d.id; })); }
-  var cands=R.candidateMelds(pool,o).filter(function(m){ return m.ids.indexOf(d.id)>=0&&!(o.goOutNeedsDiscard&&m.ids.length>=pool.length); });
+  var cands=R.candidateMelds(pool,o).filter(function(m){ return m.ids.indexOf(d.id)>=0&&!(mustKeep(o)&&m.ids.length>=pool.length); });
   cands.sort(function(a,b){ return R.meldPoints(b,o)-R.meldPoints(a,o); });
   for(i=0;i<cands.length&&i<5;i++){
     var m=cands[i], v=R.meldPoints(m,o)+V(ctx,pool.filter(function(c){ return m.ids.indexOf(c.id)<0; }));
@@ -261,17 +262,17 @@ function pickPlay(ctx){
     if(d){
       var bestA=null, bv=-1e9;
       if(!G.mustNew){ var t=GM.layTarget(G,d,G.turn); if(t){ bestA={t:"layoff",meld:t.id,card:d.id}; bv=val(o,d)+V(ctx,hand.filter(function(c){ return c.id!==d.id; })); } }
-      var cs=R.candidateMelds(hand,o).filter(function(m){ return m.ids.indexOf(d.id)>=0&&!(o.goOutNeedsDiscard&&m.ids.length>=hand.length); });
+      var cs=R.candidateMelds(hand,o).filter(function(m){ return m.ids.indexOf(d.id)>=0&&!(mustKeep(o)&&m.ids.length>=hand.length); });
       cs.sort(function(a,b){ return R.meldPoints(b,o)-R.meldPoints(a,o); });
       for(i=0;i<cs.length&&i<5;i++){ var m=cs[i], v=R.meldPoints(m,o)+V(ctx,hand.filter(function(c){ return m.ids.indexOf(c.id)<0; })); if(v>bv){ bv=v; bestA={t:"meld",ids:m.ids}; } }
       if(bestA) return bestA;
     }
   }
   var plan=R.bestMelds(hand,o).list;
-  for(i=0;i<plan.length;i++){ if(!(o.goOutNeedsDiscard&&plan[i].ids.length>=hand.length)) return {t:"meld",ids:plan[i].ids}; }
+  for(i=0;i<plan.length;i++){ if(!(mustKeep(o)&&plan[i].ids.length>=hand.length)) return {t:"meld",ids:plan[i].ids}; }
   var order=hand.slice().sort(function(a,b){ return val(o,b)-val(o,a); });
   for(i=0;i<order.length;i++){
-    if(o.goOutNeedsDiscard&&hand.length<=1) break;
+    if(mustKeep(o)&&hand.length<=1) break;
     if(G.mustNew&&G.mustUse===order[i].id) continue;
     var tm=GM.layTarget(G,order[i],G.turn);
     if(tm){ if(ctx.sk.skipLay&&rnd(ctx.b)<ctx.sk.skipLay&&hand.length>2) continue; return {t:"layoff",meld:tm.id,card:order[i].id}; }
@@ -303,11 +304,12 @@ function sane(G,p,a){
   if(a.t==="stock") return G.phase==="draw";
   if(a.t==="take") return G.phase==="draw"&&GM.takeFeasible(G,a.idx);
   if(G.phase!=="play") return false;
-  if(a.t==="meld"){ var cs=p.hand.filter(function(c){ return a.ids.indexOf(c.id)>=0; }); return cs.length===a.ids.length&&!!R.buildMeld(cs,o)&&!(o.goOutNeedsDiscard&&cs.length>=p.hand.length); }
-  if(a.t==="layoff"){ return ids().indexOf(a.card)>=0&&!(G.mustNew&&G.mustUse===a.card)&&!(o.goOutNeedsDiscard&&p.hand.length<=1); }
+  if(a.t==="meld"){ var cs=p.hand.filter(function(c){ return a.ids.indexOf(c.id)>=0; }); return cs.length===a.ids.length&&!!R.buildMeld(cs,o)&&!(mustKeep(o)&&cs.length>=p.hand.length); }
+  if(a.t==="layoff"){ return ids().indexOf(a.card)>=0&&!(G.mustNew&&G.mustUse===a.card)&&!(mustKeep(o)&&p.hand.length<=1); }
   if(a.t==="discard"){
     if(ids().indexOf(a.card)<0||G.mustUse!=null) return false;
     if(G.noDiscard===a.card&&p.hand.length>1) return false;
+    if(o.goOutNeedsDiscard&&o.goOutFloat&&p.hand.length===1&&GM.layTarget(G,p.hand[0],G.turn)) return false;   /* going out on a card that could be laid off is refused: lay it off */
     var c=p.hand.filter(function(x){ return x.id===a.card; })[0];
     if(c.joker&&p.hand.some(function(x){ return !x.joker&&G.noDiscard!==x.id; })) return false;
     return true;

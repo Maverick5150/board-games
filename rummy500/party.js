@@ -36,8 +36,9 @@ function describe(G,a){
   var hand=function(id){ return p.hand.filter(function(c){ return c.id===id; })[0]; };
   if(a.t==="stock") return nm+" draws from the stock";
   if(a.t==="take") return nm+" takes "+lab(G.discard.slice(a.idx))+" from the discard pile";
-  if(a.t==="meld"){ var cs=a.ids.map(hand).filter(Boolean), m=R.buildMeld(cs,G.o); return nm+" melds "+lab(m?m.cards.map(function(e){ return e.c; }):cs); }
-  if(a.t==="layoff"){ var mm=G.melds.filter(function(x){ return x.id===a.meld; })[0], c=hand(a.card); return nm+" lays off "+(c?R.cardLabel(c):"a card")+" on "+(mm&&mm.owner!==p.id?G.players[mm.owner].name+"'s ":"a ")+(mm&&mm.kind==="set"?"set":"run"); }
+  var flt=GM.floatOn(G.o)?(" — the last "+(a.t==="meld"?"cards":"card")+", so "+nm+" has no cards until their next turn"):"";   /* goOutFloat: a meld or lay-off that takes the whole hand leaves the player floating */
+  if(a.t==="meld"){ var cs=a.ids.map(hand).filter(Boolean), m=R.buildMeld(cs,G.o); return nm+" melds "+lab(m?m.cards.map(function(e){ return e.c; }):cs)+(cs.length>=p.hand.length?flt:""); }
+  if(a.t==="layoff"){ var mm=G.melds.filter(function(x){ return x.id===a.meld; })[0], c=hand(a.card); return nm+" lays off "+(c?R.cardLabel(c):"a card")+" on "+(mm&&mm.owner!==p.id?G.players[mm.owner].name+"'s ":"a ")+(mm&&mm.kind==="set"?"set":"run")+(p.hand.length===1?flt:""); }
   if(a.t==="discard"){ var d=hand(a.card); return nm+" discards "+(d?R.cardLabel(d):"a card"); }
   return "";
 }
@@ -140,6 +141,7 @@ var PCSS=[
 ".rvp .dp{--cw:42px;display:flex;align-items:flex-end;overflow-x:auto;padding:12px 6px 4px 2px;flex:0 1 auto;min-width:0}.rvp .dp .pc{margin-left:-23px}.rvp .dp .pc:first-child{margin-left:0}",
 ".rvp .dscbtn[hidden]{display:none}",
 ".rvp .dp .none{font-size:var(--fs-micro,12px);color:var(--text-2,#c9e6d5)}",
+".rvp .hd .none{font-size:var(--fs-sm,14px);color:var(--text-2,#c9e6d5);padding:14px 8px;text-align:center}",
 ".rvp .acts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;min-height:var(--tap,44px);padding:var(--focus-room,.25rem)}",
 ".rvp .acts .bg-btn,.rvp .rvsb{min-height:var(--tap,44px)}.rvp .acts .bg-btn{padding-inline:.7rem}",
 ".rvp .acts .bg-btn .bg-ico{width:1.1em;height:1.1em}",
@@ -180,8 +182,8 @@ function phoneRender(root,st,ctx){
   // header
   var headTxt, sub="";
   if(st.ro) headTxt=st.ro.over?ic("trophy")+"Game over":"Round complete";
-  else if(!act) { headTxt=esc(st.names[st.turn])+"’s turn"; sub="Waiting — your hand is below"; }
-  else if(draw){ headTxt="Your turn — draw"; sub=st.stock?"Tap the stock, or tap a discard to take it":"Stock is empty — take from the pile or tap the stock to end the round";
+  else if(!act) { headTxt=esc(st.names[st.turn])+"’s turn"; sub=hand.length?"Waiting — your hand is below":"Waiting — you have no cards. Next turn: draw, then discard to go out"; }
+  else if(draw){ headTxt="Your turn — draw"; sub=st.stock?(hand.length?"Tap the stock, or tap a discard to take it":"You have no cards — draw, then discard to go out"):"Stock is empty — take from the pile or tap the stock to end the round";
     if(ui.pf!=null){ var f=GM.takeFeasible(G,ui.pf); sub=f?("Take "+(G.discard.length-ui.pf)+" card"+((G.discard.length-ui.pf)>1?"s":"")+" from the pile?"):"You can't use that card right away — pick another"; } }
   else { headTxt="Your turn"; sub=st.mustUse!=null?("Use the card you took from the pile ("+(st.mustNew?"in a new meld":"meld or lay off")+") then discard"):"Meld, lay off, then discard one card"; }
   var h='<div class="rvp"><div class="head" style="--c:'+tcol+'">'+headTxt+'<small>'+sub+'</small></div>';
@@ -210,7 +212,7 @@ function phoneRender(root,st,ctx){
   } else btns=SORTB();
   h+='<div class="acts" id="rva">'+btns+'</div>';
   var shown=st.ro?[]:UI.sortHand(hand,ui.sort,ui.order), mvOn=!st.ro&&!!one;
-  h+='<div class="hd" id="rvh">'+shown.map(function(c){ return UI.cardHTML(c,{cls:ui.sel[c.id]?"sel":"",style:UI.drawnStyle(ui.drawn,c.id)}); }).join("")+'</div>'+
+  h+='<div class="hd" id="rvh">'+(!shown.length&&!st.ro?'<span class="none">You have no cards — draw, then discard to go out</span>':shown.map(function(c){ return UI.cardHTML(c,{cls:ui.sel[c.id]?"sel":"",style:UI.drawnStyle(ui.drawn,c.id)}); }).join(""))+'</div>'+
     '<div class="hmv" id="rvmv"><div class="hmvp" id="rvmvp"'+(mvOn?"":" hidden")+'>'+UI.moveBarHTML()+'</div></div>';
   h+='<div class="lg">'+(st.log||[]).map(esc).join("<br>")+'</div>';
   if(st.ro){
@@ -259,7 +261,7 @@ function phoneRender(root,st,ctx){
       else if(a==="lay"){ var cand=G.melds.filter(function(x){ return GM.mayLayOn(G,x,me)&&R.layOff(x,one,G.o)&&!(st.mustNew&&st.mustUse===one.id); }); if(cand.length===1) send("layoff",{meld:cand[0].id,card:one.id}); else ctx.toast&&ctx.toast("Tap the glowing meld you want"); }
       else if(a==="discard") send("discard",{card:sel[0].id});
       else if(a==="undo") send("undo");
-      else if(a==="hint"){ var plan=R.bestMelds(hand,G.o); if(plan.list.length){ ui.sel={}; plan.list[0].ids.forEach(function(i){ ui.sel[i]=1; }); ctx.toast&&ctx.toast("Best meld selected"); } else ctx.toast&&ctx.toast(st.mustUse!=null?"Look for a lay-off for the card you took":"No melds yet — discard your least useful card"); phoneRender(root,st,ctx); }
+      else if(a==="hint"){ var plan=R.bestMelds(hand,G.o); if(GM.floatOn(G.o)&&hand.length===1&&GM.layTarget(G,hand[0],me)){ ui.sel={}; ui.sel[hand[0].id]=1; ctx.toast&&ctx.toast("Lay off your last card — you can't go out on a card you could lay off"); } else if(plan.list.length){ ui.sel={}; plan.list[0].ids.forEach(function(i){ ui.sel[i]=1; }); ctx.toast&&ctx.toast("Best meld selected"); } else ctx.toast&&ctx.toast(st.mustUse!=null?"Look for a lay-off for the card you took":"No melds yet — discard your least useful card"); phoneRender(root,st,ctx); }
       return;
     }
     if(n.id==="rvs"){ if(draw) send("stock"); return; }
