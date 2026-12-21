@@ -308,6 +308,7 @@
 <script src="../scatter/brain.js"></script><!-- step 10: the Party computers' brains (each missing / failing brain = the old code) -->
 <script src="../scatter/research.js"></script><!-- step 10: a challenged Scattergories answer is looked up live (missing = the old vote) -->
 <script src="../scatter/referee.js"></script><!-- brief 45: the computer referee (judge "ref") and the spell helper (missing = no referee scratches beyond the engine's own) -->
+<script src="../trouble/rules.js"></script><!-- Trouble's rules (Versions, switches, who goes first, the extra pop, a 1): ONE file for the solo page and this Party host -->
 <script src="../trouble/brain.js"></script>
 <script src="../sorry/brain.js"></script>
 <script src="../monopoly/brain.js"></script>
@@ -346,7 +347,9 @@ function setMode(mode){   /* "select" | "lobby" | "game": the page background, t
 }
 function hintBar(text,legend){ return '<div class="bg-hintbar" data-stage-text><span id="hint">'+text+'</span><span><span class="bg-key">OK</span> Choose</span><span><span class="bg-key">Back</span> '+(legend||"Quit (press twice)")+'</span></div>'; }
 /* a game is on: the top bar shows its name and room, and the status line takes the bar's middle */
-function enterGame(){ screenState="game"; setBack("Quit",true); setMode("game"); setBar(gameTitle(chosenGame)+" · Room "+room,""); }
+/* the rules in play, in one short line for the top bar and the Menu (Trouble: "Hasbro 2022 · custom rules"; the other games say nothing here yet) */
+function rulesLine(){ try{ return chosenGame==="trouble"?window.TroubleRules.versionName(trCfg.version,trRules()):""; }catch(e){ return ""; } }
+function enterGame(){ screenState="game"; setBack("Quit",true); setMode("game"); var rl=rulesLine(); setBar(gameTitle(chosenGame)+" · Room "+room+(rl?" · "+rl:""),""); }
 var SEATC={ /* the Luxe seat colours (ui/theme.css --seat-N, -hi, -lo, -tint), as the single-device Trouble and Sorry! boards draw them */
   red:{m:"#ff5d73",hi:"#ffa1ae",lo:"#802f3a",tint:"#44273d"}, blue:{m:"#5f95ff",hi:"#a2c2ff",lo:"#304b80",tint:"#243259"},
   green:{m:"#3fd391",hi:"#90e5bf",lo:"#206a49",tint:"#1d3e43"}, yellow:{m:"#ffcb4f",hi:"#ffe199",lo:"#806628",tint:"#443d36"}};
@@ -689,7 +692,7 @@ function renderMenu(){
       '<span class="pm-seat__t"><span class="pm-seat__nm">'+esc(nm)+(w==="cpu"&&B&&B.icon?'<span class="bg-player__cpu" title="Computer">'+B.icon("cpu")+'</span>':"")+'</span><span class="pm-seat__why">'+esc(nm+why[w])+'</span>'+
       (iv?'<span class="pm-seat__exp" data-exp="'+attr(c)+'">Seat code '+esc(iv.code)+' · '+mmss(iv.exp-now)+' left</span>':'')+'</span>'+
       '<button type="button" class="bg-btn bg-btn--secondary pm-inv" data-inv="'+attr(c)+'" aria-label="'+attr((iv?"Show the invite for ":"Invite ")+nm+" back")+'"><span data-icon="qr" aria-hidden="true"></span>'+(iv?"Show code":"Invite")+'</button></li>'; }).join("");
-  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the phones keep playing while this is open')+'</p></div></div>'+
+  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the phones keep playing while this is open')+'</p></div></div>'+
     '<div class="pm-acts">'+(gameOver?'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmSee"><span data-icon="trophy" aria-hidden="true"></span>See the result</button>':'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmResume"><span data-icon="resume" aria-hidden="true"></span>Resume</button>')+
     (gameOver&&canPlayAgain()?'<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmAgain" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmNew"><span data-icon="play" aria-hidden="true"></span><span id="pmNewL">New game</span></button></div>'+
@@ -901,7 +904,7 @@ function recordGame(win){
       r.m.forEach(function(nm){ var human=!!hum[low(nm)], o={name:nm,cpu:!human,skill:human?null:cpuSkillOf(nm),place:place};
         if(r.v) o.text=String(r.v).slice(0,40); if(score!==null) o.score=score; pl.push(o); });
     });
-    var cfg=chosenGame==="rummy500"?rvCfg:chosenGame==="risk"?rkCfg:chosenGame==="uno"?unCfg:chosenGame==="scatter"?scCfg:plugE()?pgCfg:null;
+    var cfg=chosenGame==="rummy500"?rvCfg:chosenGame==="risk"?rkCfg:chosenGame==="uno"?unCfg:chosenGame==="scatter"?scCfg:chosenGame==="trouble"?trCfg:plugE()?pgCfg:null;
     var rec={game:chosenGame, ver:cfg&&cfg.version?String(cfg.version):"", vname:versionName(), mode:"party", gid:chosenGame+"@"+gameStartedAt,
       mins:gameStartedAt?Math.round(Math.max(0,Date.now()-gameStartedAt-hidTotal())/60000):undefined, players:pl};
     if(draw) rec.draw=true;
@@ -1040,7 +1043,7 @@ window.addEventListener("popstate",function(){
 window.addEventListener("beforeunload",function(e){ if(screenState==="game"&&!gameOver){ e.preventDefault(); e.returnValue=""; return ""; } });
 function attr(s){ return esc(s).replace(/"/g,"&quot;"); }
 function screenLobby(){
-  monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}};      // every game opens on the standard rules
+  monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}};      // every game opens on the standard rules
   pgCfg=pgDefaults(); pgLobbyMark();   // a plugin game opens on its official rules too
   inLobby=true; screenState="lobby"; setBack("Back", true); Skins.apply(chosenGame); Sound.music(chosenGame);
   startRoom();                                                          // new random code + new QR for this game
@@ -1063,6 +1066,7 @@ function screenLobby(){
     (chosenGame==="risk"?rule("rkbox"):"")+
     (chosenGame==="uno"?rule("unbox"):"")+
     (chosenGame==="scatter"?rule("scbox"):"")+
+    (chosenGame==="trouble"?rule("trbox"):"")+
     (plugD()&&plugD().lobby?rule("pgbox"):"")+
     '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Save and load</h2></div><div id="svbar"></div></section></div></div>';
   paintIcons();
@@ -1072,12 +1076,13 @@ function screenLobby(){
   if(chosenGame==="risk") renderRkRules();
   if(chosenGame==="uno") renderUnRules();
   if(chosenGame==="scatter") renderScRules();
+  if(chosenGame==="trouble") renderTrRules();
   renderPgRules();
-  var redrawRules=function(){ renderPgRules(); if(chosenGame==="scatter") renderScRules(); if(chosenGame==="monopoly") renderRules(); if(chosenGame==="rummy500") renderRvRules(); if(chosenGame==="risk") renderRkRules(); if(chosenGame==="uno") renderUnRules(); renderLobby(); };
+  var redrawRules=function(){ renderPgRules(); if(chosenGame==="scatter") renderScRules(); if(chosenGame==="monopoly") renderRules(); if(chosenGame==="rummy500") renderRvRules(); if(chosenGame==="risk") renderRkRules(); if(chosenGame==="uno") renderUnRules(); if(chosenGame==="trouble") renderTrRules(); renderLobby(); };
   Saves.bar({game:"party-"+chosenGame,el:$("svbar"),
-    getSettings:function(){ var o={cpu:cpuCount,pace:PACE,speed:modeOfPace(PACE),skill:CPU_SKILL,mono:chosenGame==="monopoly"?monoRules:null,rv:chosenGame==="rummy500"?rvCfg:null,rk:chosenGame==="risk"?rkCfg:null,un:chosenGame==="uno"?unCfg:null,sc:chosenGame==="scatter"?scCfg:null}; if(plugE()) o.pg=pgCfg; return o; },   // a plugin game's lobby settings ride in "pg" (built-in games: unchanged)
-    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{}}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
-    standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
+    getSettings:function(){ var o={cpu:cpuCount,pace:PACE,speed:modeOfPace(PACE),skill:CPU_SKILL,mono:chosenGame==="monopoly"?monoRules:null,rv:chosenGame==="rummy500"?rvCfg:null,rk:chosenGame==="risk"?rkCfg:null,un:chosenGame==="uno"?unCfg:null,sc:chosenGame==="scatter"?scCfg:null,tr:chosenGame==="trouble"?trCfg:null}; if(plugE()) o.pg=pgCfg; return o; },   // a plugin game's lobby settings ride in "pg" (built-in games: unchanged)
+    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{}}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.tr&&chosenGame==="trouble") trCfg=trClean(s.tr); if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
+    standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{}}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
   dressSaveBar();
   broadcastLobby();
   $("startBtn").onclick=startGame;
@@ -1107,6 +1112,7 @@ function versionName(){
     if(chosenGame==="risk") return Risk.Engine.VERSIONS.filter(function(v){return v.id===rkCfg.version;})[0].name;
     if(chosenGame==="uno") return Uno.Engine.VERSIONS.filter(function(v){return v.id===unCfg.version;})[0].name;
     if(chosenGame==="scatter") return Scatter.Engine.VERSIONS.filter(function(v){return v.id===scCfg.version;})[0].name;
+    if(chosenGame==="trouble") return window.TroubleRules.versionName(trCfg.version,trRules());   // as the solo page writes it: "Classic" / "Hasbro 2022", plus " · custom rules" when a rule differs from the Version
     var pd=plugD(); if(pd&&pd.versionName) return String(pd.versionName(pgCfg)||"");
   }catch(e){}
   return "";
@@ -1169,7 +1175,7 @@ function ruleRows(HOUSE,o,show,help){
   }).join("");
 }
 function changedLine(cfg,cur){ var base=Rummy.versionOpts(cfg.version,{}), n=Object.keys(cfg.over||{}).filter(function(k){ return String(cfg.over[k])!==String(base[k]); }).length; return n?n+(n===1?" rule":" rules")+" changed from "+cur.name:"As in "+cur.name+"."; }   // 500 Rummy: as the single-device rules row says it (rummy500/index.html changedRules)
-function renderRuleBox(id,cfg,VER,HOUSE,optsFn,showFn,self,help,startOver){
+function renderRuleBox(id,cfg,VER,HOUSE,optsFn,showFn,self,help,startOver,legend){   // legend (optional): the line under the rule rows, in HTML (Trouble's tags mean "as in the Version" / "changed", not "in a rulebook")
   var el=$(id); if(!el) return;
   var o=optsFn(), cur=VER.filter(function(v){return v.id===cfg.version;})[0]||VER[0];
   var fa=document.activeElement, fk=fa&&el.contains(fa)?(fa.getAttribute("data-k")!=null?'[data-k="'+fa.getAttribute("data-k")+'"]':fa.getAttribute("data-v")!=null?'[data-v="'+fa.getAttribute("data-v")+'"]':null):null;
@@ -1177,7 +1183,7 @@ function renderRuleBox(id,cfg,VER,HOUSE,optsFn,showFn,self,help,startOver){
     VER.map(function(v){ var on=v.id===cfg.version; return '<button type="button" class="bg-version aibtn'+(on?" on":"")+'" role="radio" aria-checked="'+on+'" data-v="'+attr(v.id)+'" data-value="'+attr(v.id)+'"><span class="bg-version__title">'+esc(v.name)+'</span><span class="bg-version__meta">'+esc(v.tag)+'</span></button>'; }).join("")+
     '</div><p class="ps-vdesc"><b>'+esc(cur.name)+'.</b> '+esc(cur.desc)+'</p>'+(startOver?'<p class="ps-vdesc" id="rvchg" data-stage-text>'+esc(changedLine(cfg,cur))+'</p>':'')+'</section>'+
     '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Rules</h2></div><div class="ps-rules">'+ruleRows(HOUSE,o,showFn,help)+'</div>'+
-    '<p class="ps-legend" data-stage-text><span class="bg-tag bg-tag--official">official</span> in a published rulebook · <span class="bg-tag bg-tag--house">house</span> a popular home rule or convenience. Press OK on a rule to change it.</p></section>';
+    (legend||'<p class="ps-legend" data-stage-text><span class="bg-tag bg-tag--official">official</span> in a published rulebook · <span class="bg-tag bg-tag--house">house</span> a popular home rule or convenience. Press OK on a rule to change it.</p>')+'</section>';
   paintIcons(el);
   Array.prototype.forEach.call(el.querySelectorAll("button[data-v]"),function(b){ b.onclick=function(){ cfg.version=b.dataset.v; cfg.over=startOver?startOver(cfg.version):{}; self(); renderLobby(); }; });
   Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"),function(b){ b.onclick=function(){
@@ -1210,6 +1216,16 @@ function rvOpts(){ return Rummy.versionOpts(rvCfg.version,rvCfg.over); }
 var rvSeatCount=0;
 function rvHouse(){ var n=rvSeatCount||4, o=rvOpts(); return Rummy.HOUSE.map(function(h){ return h[0]==="handSize"?[h[0],h[1],h[2],Rummy.UI.handChoices(n,o)]:h; }); }   // the starting-cards row lists "7 cards" for every player count
 function renderRvRules(){ var R=Rummy; if(R.setSeats) R.setSeats(rvSeatCount||4,rvOpts()); renderRuleBox("rvbox",rvCfg,R.VERSIONS,rvHouse(),rvOpts,function(hr,o){ return !(R.houseApplies&&!R.houseApplies(hr[0],o)); },renderRvRules,R.HOUSE_HELP,Rummy.UI.startOver); }   // e.g. Target score in a two-deal game
+/* Trouble (brief 55): the solo page's two Versions and three rule switches (trouble/rules.js, ONE file for both sides) in the same lobby box the other games use. A row's tag is "official" while the
+   switch is as the chosen Version has it and "house" once it is changed (the solo page's Official / House tags); the line under a row says what its current state does. The cfg keeps only the changes. */
+var trCfg={version:"classic",over:{}}, trP1=null;
+function trClean(c){ var TR=window.TroubleRules, id=TR.versionOf(c&&c.version).id; return {version:id,over:TR.overFor(id,TR.rulesFor(id,(c&&c.over)||{}))}; }
+function trRules(){ return window.TroubleRules.rulesFor(trCfg.version,trCfg.over); }
+function trOpts(){ var r=trRules(), o={}; window.TroubleRules.ROWS.forEach(function(w){ o[w.k]=!!w.get(r); }); return o; }   // the switches as on / off (the box draws a boolean row from this)
+function renderTrRules(){ var TR=window.TroubleRules; if(!TR) return;
+  trCfg=trClean(trCfg);   // only the rules that differ from the Version stay as changes (a row switched back is "official" again)
+  var r=trRules(), b=TR.versionOf(trCfg.version).base, help={}, rows=TR.ROWS.map(function(w){ help[w.k]=w.get(r)?w.on:w.off; return [w.k,w.title,"bool",null,w.get(r)===w.get(b)?"official":""]; });
+  renderRuleBox("trbox",trCfg,TR.VERSIONS,rows,trOpts,null,renderTrRules,help,null,'<p class="ps-legend" data-stage-text><span class="bg-tag bg-tag--official">official</span> as in the chosen Version · <span class="bg-tag bg-tag--house">house</span> a rule you changed. Press OK on a rule to change it.</p>'); }
 
 /* ============================================================
    PARTY GAME PLUGINS: a Party game in its own files (games/registry.js lists them; games/<id>.js is the TV side, games/<id>-phone.js the
@@ -1317,11 +1333,11 @@ function pgHost(myRun,e){
 }
 
 /* the lobby's rules as the game starts them: Play again plays the same rules even if a game's own code touched its settings */
-function cfgSnap(){ try{ return JSON.stringify({cpu:cpuCount,mono:monoRules,rv:rvCfg,rk:rkCfg,un:unCfg,sc:scCfg,pg:plugE()?pgCfg:null}); }catch(e){ return null; } }
-function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; if(o.mono) monoRules=o.mono; if(o.rv) rvCfg=o.rv; if(o.rk) rkCfg=o.rk; if(o.un) unCfg=o.un; if(o.sc) scCfg=o.sc; if(o.pg&&plugE()) pgCfg=o.pg; }catch(e){} }
+function cfgSnap(){ try{ return JSON.stringify({cpu:cpuCount,mono:monoRules,rv:rvCfg,rk:rkCfg,un:unCfg,sc:scCfg,tr:trCfg,pg:plugE()?pgCfg:null}); }catch(e){ return null; } }
+function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; if(o.mono) monoRules=o.mono; if(o.rv) rvCfg=o.rv; if(o.rk) rkCfg=o.rk; if(o.un) unCfg=o.un; if(o.sc) scCfg=o.sc; if(o.tr) trCfg=trClean(o.tr); if(o.pg&&plugE()) pgCfg=o.pg; }catch(e){} }
 function startGame(){
   var again=rematching; rematching=false;   // Play again (playAgain below): the same seats, names and rules, a new game
-  if(again) drawCpuNames(true); else { drawCpuNames(); rematchSnap=cfgSnap(); }   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
+  if(again) drawCpuNames(true); else { drawCpuNames(); rematchSnap=cfgSnap(); trP1=null; }   // trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
   lastOverMsg=null;
   rjReset(); gameCols=computeActive(ORDER()); cpuAtStart=gameCols.filter(function(c){ return !seat[c]; }); hidMs=0; hidAt=document.hidden?Date.now():0; Object.keys(seat).forEach(function(c){ lastSeen[seat[c]]=Date.now(); });   // getting back in: this game's seats; the games set rejoinHandler / awayFn
   inLobby=false; gameOver=false; leaveHandler=null; standFn=null; lastStand=null; Sound.skip(); winnerName=""; gameStartedAt=Date.now(); gamePhones=Object.keys(seat).length; gamePlayers=computeActive(ORDER()).length;   // each game sets its own leaveHandler
@@ -1352,6 +1368,7 @@ function playTrouble(){
   var order=ORDERT;                                       // play order (the lobby uses the same one)
   var START={red:0, green:7, yellow:14, blue:21};
   var active=computeActive(order);
+  var TR=window.TroubleRules, rules=TR.rulesFor(trCfg.version,trCfg.over);   // the lobby's Version + rule switches (trouble/rules.js, shared with the solo page); fixed for this game (Play again restores them first)
   var human={}; active.forEach(function(c){ human[c]=!!seat[c]; });
   leaveHandler=function(c){ human[c]=false; };                // a phone left: the computer plays that colour
   rejoinHandler=function(c){ human[c]=true; };                // getting back in: a phone took the seat (by invite): its turns go to the phone again
@@ -1527,7 +1544,7 @@ function playTrouble(){
   function cpuMove(c,moves){
     var TB=window.TroubleBrain;
     if(TB&&TB.useFor&&TB.useFor[CPU_SKILL]){
-      try{ var mv=TB.choose({color:c,moves:moves,pegs:pegs,players:active,START:START,skill:CPU_SKILL,brains:aiBrains,rnd:Math.random,name:cpuName(c),rules:{},die:die,sixStreak:sixStreak});
+      try{ var mv=TB.choose({color:c,moves:moves,pegs:pegs,players:active,START:START,skill:CPU_SKILL,brains:aiBrains,rnd:Math.random,name:cpuName(c),rules:rules,die:die,sixStreak:sixStreak});
         if(mv&&moves.indexOf(mv)>=0){ AISTAT.trouble++; return mv; } }catch(e){ AISTAT.errors++; }
     }
     AISTAT.fallback++; return aiPick(moves);
@@ -1547,25 +1564,21 @@ function playTrouble(){
     if(bump) await sleep(120/1.8);
     pegs[c][mv.peg]=mv.from; applyMove(c,mv); lastMv={c:c,k:mv.peg,from:mv.from,to:mv.to}; renderPegs(); await sleep(250);
   }
-  // official start: everyone pops once and the highest pop goes first; players tied for highest pop again
-  function rollOffFirst(cols){
-    var tied=cols.slice(), rounds=[];
-    while(tied.length>1){
-      var r=tied.map(function(c){ return [c,1+Math.floor(Math.random()*6)]; });
-      var hi=Math.max.apply(null, r.map(function(x){ return x[1]; }));
-      rounds.push(r);
-      tied=r.filter(function(x){ return x[1]===hi; }).map(function(x){ return x[0]; });
-    }
-    return {first:tied[0], rounds:rounds};
-  }
+  // who goes first, the extra pop after a 6 and what a 1 does are the rules in trouble/rules.js (TR below), the same code as the solo page
   async function run(){
     gameFrame("tboard",'<i class="tb-pulse" id="domePulse" aria-hidden="true"><svg viewBox="0 0 200 200" focusable="false"><circle cx="100" cy="100" r="94" fill="none" stroke="currentColor" stroke-width="5"/></svg></i>'); svg=$("tboard");
     pulseEl=$("domePulse"); build();
     startPulse(pulseEl,function(){ return live()&&!over; });
     if(active.length>1){
-      var ro=rollOffFirst(active), last=ro.rounds[ro.rounds.length-1];
       var nm=function(c){ return seat[c]?players[seat[c]].name:cpuName(c); };
-      turn=active.indexOf(ro.first);
+      var ro=TR.whoFirst(rules,active,playerOne(),Math.random), last=ro.rounds[ro.rounds.length-1];   // trouble/rules.js: "youngest" = Player 1's seat, no pop; otherwise everyone pops once, ties pop again
+      turn=ro.turn;
+      if(ro.kind==="youngest"){   // Hasbro 2022 / "Youngest player goes first": as the solo page does - Player 1 (here the first phone in the room) goes first and nobody pops for it
+        var f1=active[turn], b1=function(t){ return "<b>"+t+"</b>"; };
+        setStatus('<span class="dot" style="background:'+COL[f1]+'"></span> '+TR.say.first(esc(nm(f1)),b1));
+        var fm={t:"first",first:{pid:seat[f1]||"",name:nm(f1),color:f1},deal:null}; send(fm); fpLast={run:runId,msg:fm,end:Date.now()};   // the phones' "You go first!" / "Ann goes first" banner (the result of a show, without the show)
+        await sleep(1200);
+      } else {
       var firstPop=function(){ popHold=true; die=last.filter(function(x){ return x[0]===ro.first; })[0][1]; tilt=0; jig=[0,0]; renderDome();
         setStatus('<span class="dot" style="background:'+COL[ro.first]+'"></span> First pop: '+ro.rounds.map(function(r){ return r.map(function(x){ return esc(nm(x[0]))+" "+x[1]; }).join(", "); }).join(" · tie, pop again: ")+" — <b>"+esc(nm(ro.first))+" goes first</b>"); };
       if(hasFirstShow()){   // step 10: the single-device show, big on the TV - everyone pops the dome, a die per player lands on their tray
@@ -1582,33 +1595,57 @@ function playTrouble(){
         if(!live()) return;
         firstPop(); await sleep(160); popHold=false;   // > one tumble frame (70): a tumble still running has stopped
       } else { firstPop(); popHold=false; Sound.sfx("dice"); await sleep(1800); }
+      }
     }
     while(!over && live()){
       var c=active[turn]; die=0; renderPegs(); tvTurn();
-      waitAllExcept(c, c);
-      if(human[c]){ await ask(c, "Your turn", "Pop the die!", [{id:"pop",label:"🎲 POP THE DIE"}]); }
+      var repop=sixStreak>0;   // the 6 popped before earned this pop (the same player pops again)
+      if(repop){   // the solo page's words for it ("Rolled a 6 — roll again!" for the player, "X rolls again…" for the others)
+        setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.rollAgain(esc(nmOf(c)),false)+(human[c]?" — check your phone":""));
+        Object.keys(seat).forEach(function(k){ if(k!==c) waitPhone(k, TR.say.rollAgain(nmOf(c),false), c); });
+      } else waitAllExcept(c, c);
+      if(human[c]){ await ask(c, "Your turn", repop?TR.say.rollAgain("",true):"Pop the die!", [{id:"pop",label:"🎲 POP THE DIE"}]); }
       else { await sleep(900); }
       await rollAnim();
       die=1+Math.floor(Math.random()*6); tilt=[-5,4,-3,6,-4,3][die-1]; jig=[0,0];
       if(die===6) sixStreak++; else sixStreak=0;
       renderDome();
+      if(TR.helpsOthers(rules,die)){   // "A 1 helps the others": the 1 cannot move; every other player brings a peg out (rules.js helpOne, the same as the solo page)
+        var h1=TR.helpOne(active,pegs,c,occupantAt), outN=h1.out.map(nmOf), bumpedC=h1.bumped.map(function(b){ return b.color; });
+        setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.one(outN.map(esc),function(t){ return "<b>"+t+"</b>"; }));
+        Sound.sfx("tick"); renderPegs();
+        h1.bumped.forEach(function(b){ toast(nmOf(b.color)+" sent home!"); });
+        Object.keys(seat).forEach(function(k){   // every phone is told what the 1 did, in the solo page's words
+          var m=TR.say.one(outN,null,k===c?"":nmOf(c)); if(bumpedC.indexOf(k)>=0) m+=". Your peg on the start space was bumped home.";
+          waitPhone(k,m,c); });
+        await sleep(1900);
+      } else {
       var moves=legalMoves(c,die);
       if(moves.length){
         var mv;
         if(human[c]){
-          var opts=moves.map(function(m,i){ return {id:String(i), label:moveLabel(c,m), color:c}; });
-          var pick=await ask(c, "Rolled a "+die, "Choose your move", opts);
+          var opts=moves.map(function(m,i){ return {id:String(i), label:moveLabel(c,m), color:c}; }), ex=TR.say.extraPop(rules,die,sixStreak);   // "A 6 pops again after this move." / "That was your extra pop: the turn ends after this move."
+          var pick=await ask(c, "Rolled a "+die, "Choose your move"+(ex?". "+ex:""), opts);
           mv=moves[parseInt(pick.id,10)]||moves[0];
         } else { setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+cpuName(c)+" rolled "+die+"…"); await sleep(1100); mv=cpuMove(c,moves); }
         await animateMove(c,mv);
         if(hasWon(c)){ over=true; if(window.TroubleBrain){ try{ TroubleBrain.finish({brains:aiBrains,winner:c,skill:CPU_SKILL}); }catch(e){} } var wn=seat[c]?players[seat[c]].name:cpuName(c); setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+wn+" wins!"); announceOver(wn); showPlayAgain(); return; }
       } else {
-        setStatus('<span class="dot" style="background:'+COL[c]+'"></span> Rolled '+die+" — no moves"); await sleep(1100);
+        setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.noMoves(die));
+        if(human[c]) waitPhone(c, TR.say.noMoves(die)+(die===6&&!TR.sixAgain(rules,die,sixStreak)?". "+TR.say.extraLost():""), c);   // the player's phone says why nothing happened (and that the extra pop is gone)
+        await sleep(1100);
       }
-      if(die===6){ /* official rules: every 6 earns another pop (no limit) - same player rolls again */ }
+      }
+      if(TR.sixAgain(rules,die,sixStreak)){ /* a 6 earns another pop (Classic: every 6, no limit; one extra pop per turn: only the first) - the same player rolls again */ }
       else { sixStreak=0; turn=(turn+1)%active.length; }
       await sleep(300);
     }
+  }
+  /* "Player 1" of the table, who the youngest-player rule hands the first turn to (the solo page: the first player on its setup page): the first phone in the room; Play again keeps it */
+  function playerOne(){
+    var okp=function(pid){ var p=players[pid]; return !!p&&seat[p.color]===pid&&active.indexOf(p.color)>=0; };
+    if(!(trP1&&okp(trP1))){ trP1=null; Object.keys(players).some(function(pid){ if(okp(pid)){ trP1=pid; return true; } return false; }); }
+    return trP1?players[trP1].color:null;
   }
   run();
 }

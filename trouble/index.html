@@ -250,6 +250,7 @@
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
 <script src="../records.js"></script>
+<script src="rules.js"></script><!-- Trouble's rules (Versions, switches, who goes first, the extra pop, a 1): ONE file for this page and Party Mode -->
 <script src="brain.js"></script>
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
@@ -461,17 +462,9 @@ function setSpeed(v){
 }
 function later(fn,ms){ ms=Math.round(ms*speedFactor()); const g=gen; return setTimeout(function tick(){ if(g!==gen) return; if(paused()){ barTitle(); setTimeout(tick,250); return; } fn(); },ms); }
 // the rules of the running game (a Version plus the changes made on the setup page); saved with the game, optional so old saves load as Classic
-const VERSIONS=[
-  {id:"classic",name:"Classic",tag:"The long-time rules",desc:"The Trouble most of us grew up with: everyone pops once and the highest pop goes first, and every 6 pops again with no limit.",base:{first:"highest",oneExtra:false,roll1:false}},
-  {id:"hasbro2022",name:"Hasbro 2022",tag:"Rules sheet F8254",desc:"The current Hasbro sheet: the youngest player goes first, a 6 earns only one extra pop per turn, and a 1 lets every other player bring a peg out.",base:{first:"youngest",oneExtra:true,roll1:true}}
-];
-const RULEROWS=[
-  {k:"first",title:"Youngest player goes first",on:"The youngest player takes the Player 1 seat and goes first; no first pop.",off:"Everyone pops once and the highest pop goes first. Ties pop again.",get:o=>o.first==="youngest",set:(o,v)=>{ o.first=v?"youngest":"highest"; }},
-  {k:"oneExtra",title:"One extra pop per turn",on:"A 6 pops again once; a 6 on that extra pop ends the turn after its move.",off:"Every 6 pops again. There is no limit on sixes in a row.",get:o=>o.oneExtra,set:(o,v)=>{ o.oneExtra=v; }},
-  {k:"roll1",title:"A 1 helps the others",on:"A 1 cannot move. Every other player brings a peg from home onto their start space.",off:"A 1 moves a peg one space like any other pop.",get:o=>o.roll1,set:(o,v)=>{ o.roll1=v; }}
-];
-function versionOf(id){ return VERSIONS.filter(v=>v.id===id)[0]||VERSIONS[0]; }
-function rulesFor(id,over){ const o=Object.assign({},versionOf(id).base); Object.keys(over||{}).forEach(k=>{ if(k in o) o[k]=over[k]; }); return o; }
+// the Versions, the three switches, rulesFor and the decisions (who goes first, the extra pop, a 1) live in rules.js, shared with Party Mode's Trouble
+const TR=window.TroubleRules;
+const VERSIONS=TR.VERSIONS, RULEROWS=TR.ROWS, versionOf=TR.versionOf, rulesFor=TR.rulesFor;
 let setup={version:"classic",over:{}};   // the setup page's choice
 let rules=rulesFor("classic",{}), gameVer="classic";   // the running game's
 // presentation-only game stats for the win screen (turns, bumps, play time). Saved as an optional "stats" field: saves made
@@ -944,27 +937,21 @@ function doRoll(){
 }
 
 // does this 6 earn another pop? (Hasbro 2022: only one extra pop per turn, so the 6 popped as the extra one does not)
-function sixAgain(){ return die===6 && !(rules.oneExtra && sixStreak>1); }
+function sixAgain(){ return TR.sixAgain(rules,die,sixStreak); }
 // Hasbro 2022: a 1 cannot move; every other player brings a peg from home onto their start space (a peg sitting there is bumped)
 function resolveOne(color){
-  const out=[];
-  for(const c of players){
-    if(c===color) continue;
-    const k=pegs[c].indexOf(null); if(k<0) continue;
-    const occ=occupantAt(c,0); if(occ && occ.color===c) continue;
-    if(occ){ pegs[occ.color][occ.peg]=null; stats.bumps++; }
-    pegs[c][k]=0; out.push(esc(pn(c)));
-  }
+  const r=TR.helpOne(players,pegs,color,occupantAt);
+  stats.bumps+=r.bumped.length;
   Sound.sfx("tick");
-  setStatus(`<span class="dot" style="background:${CSSCOL[color]}"></span> Rolled <b>1</b> — no move`+(out.length?"; "+out.join(", ")+(out.length===1?" brings":" bring")+" a peg out":"; nobody can bring a peg out"));
+  setStatus(`<span class="dot" style="background:${CSSCOL[color]}"></span> `+TR.say.one(r.out.map(c=>esc(pn(c))),t=>"<b>"+t+"</b>"));
   awaitingMove=false; renderPegs();
   later(()=>{ busy=false; nextTurn(); }, 1900);
 }
 function afterRollResolve(color){
-  if(rules.roll1 && die===1){ resolveOne(color); return; }
+  if(TR.helpsOthers(rules,die)){ resolveOne(color); return; }
   const moves=legalMovesFor(color,die);
   if(moves.length===0){
-    setStatus(`<span class="dot" style="background:${CSSCOL[color]}"></span> Rolled <b>${die}</b> — no moves`);
+    setStatus(`<span class="dot" style="background:${CSSCOL[color]}"></span> `+TR.say.noMoves(die,t=>"<b>"+t+"</b>"));
     awaitingMove=false;
     renderPegs();
     const again=sixAgain();   // a 6 earns another pop even when no peg can move
@@ -1008,8 +995,8 @@ function recordGame(win){
     ui.recGen=gen;
     const home=c=>pegs[c].filter(d=>d!==null&&d>=28).length, prog=c=>pegs[c].reduce((a,d)=>a+(d==null?0:d+1),0);
     const order=players.slice().sort((a,b)=>(a===win?-1:b===win?1:0)||(home(b)-home(a))||(prog(b)-prog(a))||(players.indexOf(a)-players.indexOf(b)));
-    const hum=players.filter(c=>isHuman[c]).length, v=versionOf(gameVer), custom=Object.keys(v.base).some(k=>rules[k]!==v.base[k]);
-    Records.add({game:"trouble",ver:v.id,vname:v.name+(custom?" \u00b7 custom rules":""),mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),
+    const hum=players.filter(c=>isHuman[c]).length, v=versionOf(gameVer);
+    Records.add({game:"trouble",ver:v.id,vname:TR.versionName(gameVer,rules),mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),
       players:order.map((c,i)=>({name:isHuman[c]?(humanNames[c]||(hum>1?NAME[c]:"You")):pn(c),cpu:!isHuman[c],skill:isHuman[c]?null:cpuSkill,place:c===win?1:i+1,text:home(c)+" of 4 home"}))});
   }catch(e){}
 }
@@ -1040,7 +1027,7 @@ function rollAgain(color){
 }
 
 function showTurnRollAgain(c){
-  setStatus(`<span class="dot" style="background:${CSSCOL[c]}"></span> Rolled a 6 — ${isHuman[c]?"<b>roll again!</b>":esc(pn(c))+" rolls again…"}`);
+  setStatus(`<span class="dot" style="background:${CSSCOL[c]}"></span> `+TR.say.rollAgain(esc(pn(c)),isHuman[c],t=>"<b>"+t+"</b>"));
 }
 
 // ---- AI ----
@@ -1196,7 +1183,7 @@ function fillMoveSheet(){
   if(B&&B.dice) B.dice.render("#sheetDie",die);
   document.getElementById("moveEyebrow").textContent=(humanCount>1||named(c)?pn(c)+" popped a ":"You popped a ")+die;
   document.getElementById("moveTitle").textContent=moves.length>1?"Choose your move":"Your move";
-  document.getElementById("moveSub").textContent=(best?"The best move is marked. ":"")+(sixAgain()?"A 6 pops again after this move.":die===6?"That was your extra pop: the turn ends after this move.":onTV()?"Pick a move and press OK.":"You can also tap a highlighted peg on the board.");
+  document.getElementById("moveSub").textContent=(best?"The best move is marked. ":"")+(TR.say.extraPop(rules,die,sixStreak)||(onTV()?"Pick a move and press OK.":"You can also tap a highlighted peg on the board."));
   const chev=B&&B.icon?B.icon("chevron"):"";
   moveOpts.innerHTML=moves.map(mv=>{ const t=moveText(c,mv);
     return `<button type="button" class="bg-sheet__option${mv===best?" is-best":""}" data-peg="${mv.peg}"><span class="bg-token" data-seat="${SEAT[c]}" aria-hidden="true">${mv.peg+1}</span>`+
@@ -1479,16 +1466,7 @@ function padPoint(c){
   const M=svg.getScreenCTM&&svg.getScreenCTM(); if(!M||!PADC[c]) return null;
   const p=svg.createSVGPoint(); p.x=PADC[c][0]; p.y=PADC[c][1]; const q=p.matrixTransform(M); return {x:q.x,y:q.y};
 }
-function rollOffFirst(cols){
-  let tied=cols.slice(); const rounds=[];
-  while(tied.length>1){
-    const r=tied.map(c=>[c,1+Math.floor(Math.random()*6)]);
-    const hi=Math.max(...r.map(x=>x[1]));
-    rounds.push(r);
-    tied=r.filter(x=>x[1]===hi).map(x=>x[0]);
-  }
-  return {first:tied[0], rounds:rounds};
-}
+function rollOffFirst(cols){ return TR.rollOff(cols); }   // rules.js: everyone pops once, the highest goes first, a tie pops again
 
 function startGame(humans, cpus, rollOff){
   // total seats = humans + cpus (2..4): the humans sit in their picked colours (Player 1 first; the classic seats until one is
@@ -1511,9 +1489,9 @@ function startGame(humans, cpus, rollOff){
   buildStrip();
   if(rollOff && rules.first==="youngest"){
     // Hasbro 2022: the youngest player goes first (Player 1's seat: Red until a colour is picked); nobody pops for it
-    turn=Math.max(0,players.indexOf(hc[0]));
+    turn=TR.whoFirst(rules,players,hc[0]).turn;
     buildBoard(); takeSnap();
-    setStatus(`<span class="dot" style="background:${CSSCOL[players[turn]]}"></span> <b>${esc(pn(players[turn]))} goes first</b> — the youngest player`);
+    setStatus(`<span class="dot" style="background:${CSSCOL[players[turn]]}"></span> `+TR.say.first(esc(pn(players[turn])),t=>"<b>"+t+"</b>"));
     rollOffChips({rounds:[]});
     later(beginTurn, 1200);
     return;
