@@ -609,7 +609,7 @@ function drawAnn(){
   $("annVoices").hidden=!pick||off;
   if(pick){ annVoiceSelect("annVa",v.list,s.a,v.la||v.a); annVoiceSelect("annVb",v.list,s.b,v.lb||v.b); }
   $("annVol").parentNode.hidden=s.mode!=="voice";
-  $("annHear").hidden=off;
+  $("annHear").hidden=off; $("annNames").hidden=off; if(off) $("annNamesNote").textContent="";
   var st=BOOTH.voiceStatus(), note=st.text;
   if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"&&!v.canPick?" This app is older and picks the voice itself, so there is no voice list to choose from here: install the newer app.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
   else if(!off&&s.mode==="voice"&&v.ready) note+=" Wes Calloway and Hutch Bramlett show as captions.";
@@ -626,6 +626,15 @@ if(!drawAnn.bound){
     $("annHearNote").textContent=said||BOOTH.voiceStatus().text;
     /* a moment later: did the engine start the line? (and the whole plain statement when nothing can be heard) */
     setTimeout(function(){ var st=BOOTH.voiceStatus(); $("annHearNote").textContent=(said?said+" ":"")+(st.lastText?st.lastText+" ":"")+(st.ok?"":st.text); drawAnn(); },1800);
+  });
+  /* (fix10) Hear the rider names: Wes says 8 hard names one after another in the chosen voice; the note shows each name as it is spoken, with the spelling the voice is given */
+  $("annNames").addEventListener("click",function(){
+    if(!BOOTH) return;
+    var out=$("annNamesNote"), r=BOOTH.hearNames({
+      onName:function(i,e,n){ out.textContent="Name "+(i+1)+" of "+n+": "+e.name+" (said as: "+e.say+")"; },
+      done:function(n,cut){ if(!cut) out.textContent="Done: "+n+" names. Did one sound wrong? Tell us which name and how it should sound."; }
+    });
+    if(!r.queued) out.textContent=r.status&&r.status.text?r.status.text:"The announcers are off.";
   });
 }
 function annSay(i){ var nm=humanNames(cfg.humans)[i]; return nm&&MX.Booth?MX.Booth.say.get(nm):""; }

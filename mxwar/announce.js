@@ -155,17 +155,180 @@ function venueKind(cal,layout){
 }
 /* a real rider named by a plain string (the night's real winner, the real fastest lap): the caption as written, the speech through the
    respelling table like every other rider's name */
-function nameV(raw){
+/* how a real rider's name is said: the table row first, else the rule-based reading (the country, when known, says which language to expect), else as written.
+   {text: the name as printed, say: the speech form, table: true when a row said it, rules: true when the rules did}. Used by nameV, and by the "Hear the rider names" button. */
+function sayName(raw,country){
   var cl=String(raw||"").replace(/\s*\([^)]*\)/g," ").replace(/\s*"[^"]*"\s*/g," ").replace(/\s+/g," ").trim(); if(!cl) return null;
   var m=cl.match(/^(.*?),?\s+(Jr\.?|Sr\.?|II|III|IV)$/i), core=(m?m[1]:cl).trim(), suf=m?m[2].replace(/\./g,"").toUpperCase():"";
   var sufS={JR:" Junior",SR:" Senior",II:" the second",III:" the third",IV:" the fourth"}[suf]||"";
-  buildSay(); var e=SAYIDX[cl]||SAYIDX[core]||SAYIDX[String(raw)];
-  return V(cl,e?e[0]+" "+e[1]+sufS:sayify(core)+sufS);
+  buildSay(); var e=SAYIDX[cl]||SAYIDX[core]||SAYIDX[String(raw)], fb=e?null:respellFull(core,country);
+  return {text:cl,say:(e?e[0]+" "+e[1]:(fb||sayify(core)))+sufS,table:!!e,rules:!!fb};
 }
+function nameV(raw){ var s=sayName(raw,""); return s?V(s.text,s.say):null; }
 /* a typed name with a rude word in it is not spoken (a short list of whole words; "Scunthorpe" and "Dick" are fine) */
 var RUDE={fuck:1,fucker:1,fucking:1,fuk:1,shit:1,shitty:1,bitch:1,cunt:1,nigger:1,nigga:1,faggot:1,fag:1,pussy:1,asshole:1,slut:1,whore:1,rapist:1,nazi:1,twat:1,wanker:1};
 function rude(name){ var t=String(name).toLowerCase().split(/[^a-z]+/); for(var i=0;i<t.length;i++) if(RUDE[t[i]]===1) return true; return false; }
 function placeV(s){ s=String(s||"").replace(/\s*,.*$/,"").trim(); return s?V(s,sayify(s).replace(/\b([A-Z]{2,5})\b/g,function(m){ return m.split("").join(" "); })):null; }
+
+/* ---------------- (fix10) a rule-based respelling for a name the table has no row for ---------------- */
+/* The table (announce-lines.js, say) always wins; this runs only for a name it does not have: a new rider, a history name, a rider the table never
+   needed. It is timid on purpose. A plain English name comes back exactly as written. A language's rules run only on a clear sign in the spelling
+   (cz, sz, ij, -eaux, cci, a tilde n, a ring a ...) or when the rider's country says which language to expect (and the word fits that language's
+   letters). Plain text only, in the table's own format: lower-case syllables joined by hyphens, a space between the words of a longer surname, no
+   capitals for stress, no IPA, no SSML. Nothing here has been HEARD: the rules are written from the spelling rules of each language. */
+var FB_CODE={A:"ah",E:"eh",I:"ee",O:"oh",U:"oo",B:"ay",C:"eye",D:"ow",F:"oy",G:"uh",H:"ur",K:"aw",L:"i",M:"o",P:"an",Q:"ahn",R:"ohn"};
+var FB_FOLD={"à":"a","á":"a","â":"a","ã":"a","ä":"E","å":"O","æ":"E","ç":"s","è":"E","é":"B","ê":"E","ë":"E","ì":"I","í":"I","î":"I","ï":"I","ñ":"ny","ò":"O","ó":"O","ô":"O","õ":"O","ö":"G","ø":"G","œ":"H","ù":"U","ú":"U","û":"U","ü":"U","ý":"I","ÿ":"I","č":"ch","ć":"ch","š":"sh","ś":"sh","ž":"zh","ź":"zh","ż":"zh","ł":"w","ń":"ny","ř":"rzh","ě":"E","ů":"U","ą":"R","ę":"En","ß":"ss","đ":"j","ő":"G","ű":"U"};
+var FB_OC={pr:1,br:1,tr:1,dr:1,kr:1,gr:1,fr:1,vr:1,pl:1,bl:1,kl:1,gl:1,fl:1,tw:1,kw:1,dw:1},FB_S={sk:1,st:1,sp:1},FB_ADAPT={nl:"eiou",de:"eiou",sc:"ei",pl:"e",cs:"e",sl:"e",fi:"e"},FB_OCP=function(a,b){ return FB_OC[a+b]||((b==="w"||b==="Y")&&/^[bdfgkmpstvh]$/.test(a)); };
+var FBL={
+  nl:[[/ij/g,"B"],[/ei/g,"B"],[/ui/g,"D"],[/ou|au/g,"D"],[/oe/g,"U"],[/eu/g,"H"],[/aa/g,"A"],[/ee/g,"B"],[/oo/g,"O"],[/uu/g,"U"],[/ie/g,"I"],[/sch/g,"sk"],[/ch/g,"h"],[/ck/g,"k"],[/c/g,"k"],
+    [/(n)?g/g,function(m,n){ return n?m:"h"; }],[/j/g,"Y"],[/w/g,"v"],[/dt$/,"t"],[/e$/,"G"],[/^e(?=[^aeiou][aeiouy])/,"B"],[/y/g,"B"],[/([A-Z])s(?![aeiouA-Z])/g,"$1ss"]],
+  fr:[[/eaux?/g,"O"],[/aux?$/,"O"],[/eux?$/,"H"],[/oux?$/,"U"],[/(ois|oit|oix)$/,"oi"],[/(ault|aut|aud)$/,"O"],[/x/g,"ks"],[/rd$/,"r"],[/ill/g,"iY"],[/ier$/,"IB"],[/(et|ez)$/,"B"],
+    [/(ain|ein|in|im|yn|ym|un|um)(?![aeiouhnmA-Z])/g,"P"],[/(an|am|en|em)(?![aeiouhnmA-Z])/g,"Q"],[/(on|om)(?![aeiouhnmA-Z])/g,"R"],
+    [/ph/g,"f"],[/qu/g,"k"],[/gn/g,"ny"],[/ch/g,"sh"],[/c(?=[eiy])/g,"s"],[/g(?=[eiy])/g,"zh"],[/c/g,"k"],[/j/g,"zh"],[/([^csz]|^)h/g,"$1"],
+    [/ai|ei/g,"E"],[/au/g,"O"],[/ou/g,"U"],[/oeu|eu/g,"H"],[/oi/g,"wA"],[/([bcdfgklmnprstvz])\1/g,"$1"],[/([^aeiou])e$/,"$1"],[/^([dlrmnsjct])e(?=[^aeiou])/,"$1G"],
+    [/([aeiouyA-Z])[sxzdtp]$/,"$1"],[/y/g,"I"]],
+  it:[[/ch(?=[ei])/g,"k"],[/cc(?=[ei])/g,"tch"],[/ci(?=[aou])/g,"ch"],[/c(?=[ei])/g,"ch"],[/gg(?=[ei])/g,"j"],[/gi(?=[aou])/g,"j"],[/g(?=[ei])/g,"j"],[/gh(?=[ei])/g,"g"],
+    [/gli(?=[aeou])/g,"ly"],[/gli/g,"lyI"],[/gn/g,"ny"],[/sci(?=[aou])/g,"sh"],[/sc(?=[ei])/g,"sh"],[/zz/g,"ts"],[/qu/g,"kw"],[/([^cs]|^)h/g,"$1"],
+    [/ai/g,"C"],[/au/g,"D"],[/ei/g,"B"],[/oi/g,"F"],[/([^aeiou]|^)i(?=[aeou])/g,"$1Y"],[/c(?!h)/g,"k"]],
+  es:[[/([^c]|^)h/g,"$1"],[/ll/g,"Y"],[/qu/g,"k"],[/g(?=[ei])/g,"h"],[/gu(?=[ei])/g,"g"],[/j/g,"h"],[/c(?=[ei])/g,"s"],[/c(?!h)/g,"k"],[/z/g,"s"],
+    [/ei|ey/g,"B"],[/ai|ay/g,"C"],[/au/g,"D"],[/oi|oy/g,"F"],[/ua/g,"wA"],[/y$/,"I"]],
+  pt:[[/([^cnls]|^)h/g,"$1"],[/nh/g,"ny"],[/lh/g,"ly"],[/ç?ão?$|c?ao$/,"sD"],[/qu/g,"k"],[/g(?=[ei])/g,"zh"],[/gu(?=[ei])/g,"g"],[/j/g,"zh"],[/ch/g,"sh"],[/x/g,"sh"],[/c(?=[ei])/g,"s"],[/c(?!h)/g,"k"],
+    [/ei/g,"B"],[/ai/g,"C"],[/ou/g,"O"],[/z/g,"s"]],
+  pl:[[/y/g,"I"],[/ch/g,"h"],[/szcz/g,"shch"],[/wicz$/,"vIch"],[/cki$/,"tskI"],[/cz/g,"ch"],[/sz/g,"sh"],[/rz/g,"zh"],[/(c|s|z|n)i(?=[aeiouI])/g,function(m,c){ return {c:"ch",s:"sh",z:"zh",n:"ny"}[c]; }],
+    [/w/g,"v"],[/j/g,"Y"],[/c(?!h)/g,"ts"],[/sk[iI]$/,"skI"]],
+  cs:[[/y/g,"I"],[/ch/g,"h"],[/c(?!h)/g,"ts"],[/j/g,"Y"],[/w/g,"v"],[/ou/g,"O"]],
+  sl:[[/aj(?=[^aeiouy]|$)/g,"C"],[/ej(?=[^aeiouy]|$)/g,"B"],[/oj(?=[^aeiouy]|$)/g,"F"],[/y/g,"I"],[/c(?!h)/g,"ts"],[/j/g,"Y"],[/w/g,"v"]],
+  de:[[/y/g,"I"],[/([^st]|^)ch/g,"$1h"],[/tsch/g,"ch"],[/sch/g,"sh"],[/^sp/,"shp"],[/^st/,"sht"],[/tz/g,"ts"],[/ck/g,"k"],[/ph/g,"f"],[/th/g,"t"],[/ei/g,"C"],[/ie/g,"I"],[/eu|äu/g,"F"],[/au/g,"D"],
+    [/ae/g,"E"],[/aa/g,"A"],[/ee/g,"B"],[/oo/g,"O"],[/w/g,"v"],[/v/g,"f"],[/z/g,"ts"],[/j/g,"Y"],[/(^|[aeiouA-Z])s(?=[aeiou])/g,"$1z"],[/dt$/,"t"],[/e$/,"G"]],
+  sc:[[/y/g,"I"],[/^(sj|skj|stj)/,"sh"],[/^kj/,"sh"],[/sson$/,".sMn"],[/quist$/,"kvLst"],[/gren$/,"grBn"],[/aa/g,"O"],[/j/g,"Y"],[/w/g,"v"]],
+  fi:[[/yy/g,"U"],[/y/g,"U"],[/aa/g,"A"],[/ee/g,"B"],[/ii/g,"I"],[/oo/g,"O"],[/uu/g,"U"],[/j/g,"Y"],[/w/g,"v"]],
+  ja:[[/oh/g,"O"],[/ou|oo/g,"O"],[/uu/g,"U"],[/ei/g,"B"],[/ai/g,"C"],[/n'/g,"n"]]
+};
+/* the countries that say which language to expect, and the signs in the spelling that say it alone */
+var FB_HINT={france:"fr",japan:"ja",netherlands:"nl","the netherlands":"nl",belgium:"nl",spain:"es",mexico:"es",argentina:"es",chile:"es",venezuela:"es",colombia:"es","costa rica":"es",
+  "dominican republic":"es",ecuador:"es",bolivia:"es",peru:"es",guatemala:"es",uruguay:"es",paraguay:"es","puerto rico":"es","el salvador":"es",honduras:"es",panama:"es",cuba:"es",
+  brazil:"pt",portugal:"pt",italy:"it",poland:"pl",czechia:"cs","czech republic":"cs",czechoslovakia:"cs",slovakia:"cs",slovenia:"sl",croatia:"sl",serbia:"sl",germany:"de",austria:"de",
+  sweden:"sc",norway:"sc",denmark:"sc",finland:"fi",estonia:"fi",latvia:"fi",lithuania:"fi"};
+var FB_SIGS=[["sl",/ić$|đ|aj(?=[bcdfghklmnpqrstvzčšž])/],["cs",/[čšžřěů]/],["pl",/cz|[łżśćńąę]/],["nl",/ij/],["fr",/eaux?|[aeo]ux$|[èêëçîôûù]/],["es",/ñ/],["pt",/ão|õe|ç/],["de",/ß|[äüö]|tsch/],["sc",/[åøæ]/]];
+/* the weaker signs (an ending, "sch") are trusted only for a rider whose country is not English-speaking: an American Nicoletti or Schaefer is said the American way */
+var FB_SIGW=[["nl",/(huis|dijk|hout|broek)$/],["fr",/[a-z](ault|oix|ois)$/],["it",/cci|cce|gli|ghi|ghe|sci(?=[aou])|(ini|ino|ucci|acci|icci|occi|etti|otti|elli|olli|ardi|ondi|andi|azzi|ezzi|izzi|ozzi|uzzi|ieri|ezza|azza)$/],["es",/ez$/],["de",/sch/],["pl",/sz/],
+  ["sc",/sson$|quist$|^(sj|skj|stj)(?=[aeiouyåäö])/]];
+var FB_ENG={usa:1,"united states":1,canada:1,australia:1,"united kingdom":1,england:1,scotland:1,wales:1,ireland:1,"new zealand":1,"south africa":1};
+/* a country's language only runs on a word that FITS it (so "Smith" in Italy stays "Smith") */
+var FB_FIT={it:/^[a-z]+$/,es:/^[a-z]+$/,pt:/^[a-zãõç]+$/,ja:/^[aeioukgsztdnhbpmrwyfjc']+$/,fr:/^[a-zàâçèéêëîïôûùü'-]+$/};
+var FB_NOT={it:/[kwxyj]|(^|[^cg])h|aa|ee|oo|uu|ow|oa|ea|ou|th|ck/,es:/[kw]|aa|ee|oo|ow|oa|ea|ou|th|sh|ph|ck|ff/,pt:/[kwy]|aa|ee|oo|th|sh|ck/};
+var FB_PART={van:"vahn",von:"fon",der:"der",den:"den",ten:"ten",ter:"ter",de:"duh",di:"dee",da:"dah",du:"doo",le:"luh",la:"lah",del:"del",della:"del-lah",dos:"doos",das:"dahs",el:"el",al:"al"};
+var FB_LET={a:"ay",b:"bee",c:"see",d:"dee",e:"ee",f:"ef",g:"jee",h:"aych",i:"eye",j:"jay",k:"kay",l:"el",m:"em",n:"en",o:"oh",p:"pee",q:"kyoo",r:"ar",s:"ess",t:"tee",u:"yoo",v:"vee",w:"dub-ul-yoo",x:"ex",y:"why",z:"zee"};
+/* first names a speech engine tends to get wrong (gate: the country must be one of these, "" = anywhere) */
+var FB_FRC={france:1,belgium:1,switzerland:1,canada:1,luxembourg:1};
+var FB_FIRST={jorge:"hor-hay",jose:"ho-say",juan:"hwahn",joaquim:"zhwah-keen",joaquin:"hwah-keen",jeremias:"heh-reh-mee-ahs",matias:"mah-tee-ahs",mathias:"mah-tee-ahs",nicolo:"nee-koh-loh",giacomo:"jah-koh-moh",
+  gianluca:"jahn-loo-kah",giuseppe:"joo-zep-ee",matteo:"mah-tay-oh",alessandro:"ah-less-ahn-droh",gautier:"goh-tyay",thibault:"tee-boh",romain:"roh-man",maxime:"mak-seem",benoit:"buh-nwah",
+  cedric:"say-dreek",frederic:"fray-day-reek",stephane:"stay-fahn",mickael:"mee-kah-el",francois:"frahn-swah",remi:"reh-mee",loic:"loh-eek",ludovic:"loo-doh-veek",valentin:"vah-lahn-tan",
+  pierre:"pee-air",jakub:"yah-koop",jaroslav:"yah-roh-slahf",zdenek:"zdeh-nyek",pawel:"pah-vel",tomasz:"toh-mash",wojciech:"voy-chek",krzysztof:"kshish-tof",mikkel:"mik-el",rasmus:"rahs-moos",
+  soren:"sur-en",jorgen:"yur-gen",jago:"yah-goh",pauls:"powlz",siobhan:"shiv-awn",niall:"nye-ul",aoife:"ee-fuh",padraig:"paw-drig",eoin:"oh-in",ciaran:"keer-un",oisin:"uh-sheen",
+  jean:["zhahn",1],michel:["mee-shel",1],andre:["ahn-dray",1],rene:["reh-nay",1],andrea:["ahn-dray-ah","italy"],luca:["loo-kah","italy"],jan:["yahn","poland","czechia","czech republic","czechoslovakia","slovakia","slovenia","netherlands","the netherlands","germany","sweden","norway","denmark","estonia","latvia"]};
+var FB_PLAIN={"à":"a","á":"a","â":"a","ã":"a","ä":"a","å":"a","æ":"a","ç":"c","è":"e","é":"e","ê":"e","ë":"e","ì":"i","í":"i","î":"i","ï":"i","ñ":"n","ò":"o","ó":"o","ô":"o","õ":"o","ö":"o","ø":"o","ù":"u","ú":"u","û":"u","ü":"u","ý":"y","ÿ":"y","č":"c","š":"s","ž":"z","ł":"l","ń":"n","ś":"s","ć":"c","ż":"z","ź":"z","ř":"r","ě":"e","ů":"u","ą":"a","ę":"e","ß":"ss","đ":"d"};
+function fbFold(s){ return String(s).toLowerCase().replace(/[^\u0000-\u007f]/g,function(c){ return FB_PLAIN[c]||c; }); }
+/* which language's rules for this word (lower case, diacritics kept), or "" for none */
+function fbLang(low,country){
+  var c=String(country||"").toLowerCase(), h=FB_HINT[c]||"", i, sig="";
+  for(i=0;i<FB_SIGS.length;i++) if(FB_SIGS[i][1].test(low)){ sig=FB_SIGS[i][0]; break; }
+  if(!sig&&c&&!FB_ENG[c]) for(i=0;i<FB_SIGW.length;i++) if(FB_SIGW[i][1].test(low)){ sig=FB_SIGW[i][0]; break; }
+  if(sig){ if(sig==="cs"&&h==="sl") return "sl"; if(sig==="pl"&&(h==="cs"||h==="sl")) return h; if(sig==="de"&&h==="sc") return "sc"; if(sig==="nl"&&h==="fr") return "fr"; return sig; }
+  if(!h) return "";
+  if(h==="nl"&&/(^|[^a-z])(eau|ois)|[éè]/.test(low)) return "fr";
+  if(FB_FIT[h]&&!FB_FIT[h].test(low)) return "";
+  if(FB_NOT[h]&&FB_NOT[h].test(low)) return "";
+  if(h==="ja"&&!/^(?:[kgsztdnhbpmrwfj]y?[aiueo]|y[auo]|[aiueo]|n(?![aiueoy]))+$/.test(low.replace(/(sh|ch|ts)/g,"s").replace(/oh|ou|oo|uu/g,"o").replace(/([kstpgdbzjf])\1/g,"$1"))) return "";
+  return h;
+}
+function fbWord(word,lang){
+  var L=FBL[lang]; if(!L) return null; var s=String(word).toLowerCase(), i;
+  if(lang!=="it"&&lang!=="ja") s=s.replace(/([b-df-hj-np-tv-z])\1$/,"$1");   /* a doubled last letter is one sound */
+  for(i=0;i<L.length;i++) s=s.replace(L[i][0],L[i][1]);
+  s=s.replace(/[^\u0000-\u007f]/g,function(c){ return FB_FOLD[c]||""; });
+  var adapt=FB_ADAPT[lang]||"";
+  s=s.replace(/[aeiou]/g,function(v){ return adapt.indexOf(v)>=0?v:v.toUpperCase(); }).replace(/y(?![A-Zaeiou])/g,"I");
+  /* the syllables: a run of consonants between two vowels goes to the following syllable, except that a cluster that cannot start a word keeps its first part behind */
+  var toks=s.match(/[A-XZaeiou]|sh|ch|zh|th|ts|ny|ly|Y|\.|[^A-Za-z]|[a-z]/g)||[], isV=function(t){ return /^[A-XZaeiou]$/.test(t); }, syl=[], cur=null, run=[], k, n, j;
+  var first=[]; for(k=0;k<toks.length&&!isV(toks[k]);k++) first.push(toks[k]);
+  if(k>=toks.length) return null;
+  cur={on:first,nu:toks[k],co:[]}; syl.push(cur); k++;
+  while(k<toks.length){
+    run=[]; while(k<toks.length&&!isV(toks[k])){ run.push(toks[k]); k++; }
+    if(k>=toks.length){ cur.co=cur.co.concat(run); break; }
+    var dot=run.indexOf("."); if(dot>=0) run.splice(dot,1);
+    n=run.length; var on=n?1:0;
+    if(dot>=0) on=n-dot; else {
+      if(n>=2&&FB_OCP(run[n-2],run[n-1])) on=2;
+      if(n>=3&&run[n-3]==="s"&&FB_OCP(run[n-2],run[n-1])) on=3;
+      if(n>=3&&FB_S[run[n-2]+run[n-1]]) on=2;
+    }
+    cur.co=cur.co.concat(run.slice(0,n-on)); cur={on:run.slice(n-on),nu:toks[k],co:[]}; syl.push(cur); k++;
+  }
+  var out=syl.map(function(y){
+    var on=y.on.join("").replace(/Y/g,"y"), v=y.nu, t, cd=y.co.join("").replace(/Y/g,"y");
+    if(/[eiou]/.test(v)) t=y.co.length?(v==="e"&&y.co[0]==="r"?"eh":{e:"e",i:"i",o:"o",u:lang==="de"?"oo":"u"}[v]):{e:"eh",i:"ee",o:"oh",u:lang==="de"?"oo":"uh"}[v];
+    else if(v==="C") return (on===""?"eye":on==="g"?"guy":on+"ye")+cd;
+    else t=FB_CODE[v];
+    return on+t+cd;
+  });
+  return out.join("-");
+}
+/* one name (first words, then the surname words) -> {first,last,changed}; a part no rule fires on comes back exactly as written */
+function fbSplit(parts){
+  var i=parts.length-1; if(i<=0) return [[],parts.slice()];
+  while(i>1&&FB_PART[parts[i-1].toLowerCase()]&&parts[i-1].length<=5) i--;
+  return [parts.slice(0,i),parts.slice(i)];
+}
+function respell(raw,country){
+  var c=String(country||"").toLowerCase(), clean=String(raw||"").replace(/\s*\([^)]*\)/g," ").replace(/\s*"[^"]*"\s*/g," ").replace(/\s+/g," ").trim();
+  var suf=clean.match(/^(.*?),?\s+(Jr\.?|Sr\.?|II|III|IV)$/i); if(suf) clean=suf[1].trim();
+  var parts=clean.split(" ").filter(Boolean), res={first:"",last:"",changed:false};
+  if(!parts.length) return res;
+  var sp=fbSplit(parts), fw=sp[0], sw=sp[1];
+  /* the first words: initials by letter name, a middle initial left out, a foreign first name by its respelling */
+  var fo=fw.map(function(w,i){
+    var dots=w.replace(/\./g,""), isInit=/^[A-Za-z]$/.test(dots)&&(w.length===1||w.charAt(1)==="."), two=/^[A-Z]{2}$/.test(dots)||/^([A-Za-z]\.){2,3}$/.test(w);
+    if(two){ res.changed=true; return dots.toLowerCase().split("").map(function(ch){ return FB_LET[ch]; }).join("-"); }
+    if(isInit){ res.changed=true; if(fw.length>1&&i>0) return ""; return FB_LET[dots.toLowerCase()]; }
+    return w.split("-").map(function(p){
+      if(FB_HINT[c]==="ja"&&fbLang(p.toLowerCase(),c)==="ja"){ var jr=fbWord(p,"ja"); if(jr&&jr!==p.toLowerCase()){ res.changed=true; return jr; } }
+      var e=FB_FIRST[fbFold(p)]; if(e===undefined) return p;
+      if(typeof e!=="string"){ var ok=e[1]===1?!!FB_FRC[c]:e.slice(1).indexOf(c)>=0; if(!ok) return p; e=e[0]; }
+      res.changed=true; return e;
+    }).join("-");
+  }).filter(function(x){ return x!==""; });
+  res.first=fo.join(" ");
+  /* the surname words (particles included) */
+  var glued=false, gm=sw.length===1?sw[0].match(/^(De|Van|Von|Di|Da|Du|Le|La)([A-Z][a-z']{3,})$/):null; if(gm){ sw=[gm[1],gm[2]]; glued=true; }
+  var words=sw.slice(), langs=words.map(function(w){ return FB_PART[w.toLowerCase()]&&words.length>1?"part":fbLang(w.toLowerCase(),c); }), main="";
+  langs.forEach(function(l){ if(l&&l!=="part"&&!main) main=l; });
+  var lc=false, lo=words.map(function(w,i){
+    var l=langs[i], low=w.toLowerCase();
+    if(l==="part"){ if(!main) return w; var pv=FB_PART[low]; if(main==="es"&&low==="de") pv="deh"; if(main==="it"&&low==="de") pv="dee"; lc=true; return pv; }
+    if(!l) return w;
+    var parts2=w.split("-"), out=parts2.map(function(p){ var r=fbWord(p,l); return r&&r!==p.toLowerCase()?r:null; });
+    if(out.every(function(x){ return x===null; })) return w;
+    lc=true; return parts2.map(function(p,j){ return out[j]===null?p:out[j]; }).join("-");
+  });
+  res.last=lc?lo.join(glued?"-":" "):(glued?sw.join(""):lo.join(" ")); if(lc) res.changed=true;
+  return res;
+}
+/* a typed name (the player's own): "AJ" / "A.J." / "J" said by letter names, digits said as numbers ("Mav55" = "Mav fifty-five"), the rest as typed */
+function humanSay(t){
+  return String(t).split(" ").map(function(w){
+    var d=w.replace(/\./g,"");
+    if(/^[A-Z]{2}$/.test(d)||/^([A-Za-z]\.){1,3}$/.test(w)||/^[A-Z]$/.test(w)) return d.toLowerCase().split("").map(function(c){ return FB_LET[c]; }).join("-");
+    if(!/\d/.test(w)) return w;
+    return w.replace(/(\d+)/g," $1 ").replace(/\d+/g,function(n){ return n.length>4||(n.length>1&&n.charAt(0)==="0")?n.split("").map(function(c){ return c==="0"?"zero":words(+c); }).join(" "):(n.length===4&&+n>=1900&&+n<2100?yearWords(+n):words(+n)); }).replace(/\s+/g," ").trim();
+  }).join(" ").replace(/\./g," ").replace(/\s+/g," ").trim();
+}
+/* the whole speech form of a name the table does not know: "first last" (+ the suffix words), or null when no rule fires */
+function respellFull(raw,country){
+  var r=respell(raw,country); if(!r.changed) return null;
+  return (r.first?r.first+" ":"")+r.last;
+}
 
 /* ---------------- era, tags ---------------- */
 var ERAS=["e70","e80","e90","e00","e10","e20"];
@@ -302,11 +465,15 @@ function create(o){
     var sufS={JR:" Junior",SR:" Senior",II:" the second",III:" the third",IV:" the fourth"}[suf.toUpperCase()]||"";
     var e=SAYIDX[raw]||SAYIDX[core]||SAYIDX[R.name], sFull, sLast;
     if(e){ sFull=e[0]+" "+e[1]+sufS; sLast=e[1]; }
-    else { var dz=core.replace(/\./g," ").replace(/\s+/g," ").trim(), dp=dz.split(" "); sFull=dz+sufS; sLast=dp.length>1?dp[dp.length-1]:dz; }
+    else {
+      var fb=human?null:respell(core,R.country);   /* (fix10) no row in the table: the rule-based reading (null result = the name as written) */
+      if(fb&&fb.changed){ sFull=(fb.first?fb.first+" ":"")+fb.last+sufS; sLast=fb.last; }
+      else { var dz=core.replace(/\./g," ").replace(/\s+/g," ").trim(), dp=dz.split(" "); sFull=dz+sufS; sLast=dp.length>1?dp[dp.length-1]:dz; }
+    }
     if(human){
       var ov=sayNames[id]||sayNames[R.name];
       if(!/[A-Za-z]/.test(raw)||/^you$/i.test(raw)||rude(raw)){ capFull=capLast=numv?numv.c:"the home rider"; sFull=sLast=numv?numv.s:"the home rider"; }   /* no letters, "You" or a rude word: the number, never read aloud on the family's TV */
-      else { capLast=capFull; sFull=sLast=ov?String(ov):sFull.replace(/[^A-Za-z0-9' -]/g," ").replace(/\s+/g," ").trim(); }
+      else { capLast=capFull; sFull=sLast=ov?String(ov):humanSay(core.replace(/[^A-Za-z0-9' .-]/g," ").replace(/\s+/g," ").trim())+sufS; }   /* the typed name (dots kept: "R.J." is two letters), its suffix said in full */
     }
     var mk=R.bike&&!/^(privateer|null|unknown)$/i.test(String(R.bike))?String(R.bike):null;
     c={id:id,full:V(capFull,sFull),last:V(capLast,sLast),num:numv,make:mk?V(mk,sayify(mk)):null,human:human,kind:R.kind,plate:plate};
@@ -3061,7 +3228,7 @@ function create(o){
     _A:A};
 }
 
-MX.Announce={create:create,sayify:sayify,words:words,ordWord:ordWord,plateWords:plateWords,yearWords:yearWords,sectionFromLayout:sectionFromLayout,eraOf:eraOf,
+MX.Announce={create:create,sayify:sayify,respell:respell,respellFull:respellFull,sayName:sayName,humanSay:humanSay,words:words,ordWord:ordWord,plateWords:plateWords,yearWords:yearWords,sectionFromLayout:sectionFromLayout,eraOf:eraOf,
   crew:function(){ var B=BANK(); return B?B.crew:null; }};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Announce;
 })(typeof window!=="undefined"?window:globalThis);

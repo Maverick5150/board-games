@@ -803,7 +803,8 @@
   #annSeg{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr) minmax(0,1fr)}
   .mx-annv__l{display:grid; grid-template-columns:minmax(0,1fr); gap:.2rem; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
   .mx-annv .bg-select{width:100%; max-width:100%}
-  #annHear{margin-top:.75rem}
+  #annHear,#annNames{margin-top:.75rem}
+  #annHearNote:empty,#annNamesNote:empty{display:none}
   .mx-saylab{grid-column:1 / -1; display:grid; gap:.2rem; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
   .mx-saylab .bg-input{min-height:var(--tap)}
 
@@ -973,6 +974,8 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
           </div>
           <button class="bg-btn bg-btn--secondary bg-btn--block" id="annHear" type="button" data-icon="play">Hear the announcers</button>
           <p class="mx-legend" id="annHearNote" data-stage-text aria-live="polite"></p>
+          <button class="bg-btn bg-btn--secondary bg-btn--block" id="annNames" type="button" data-icon="play">Hear the rider names</button>
+          <p class="mx-legend" id="annNamesNote" data-stage-text aria-live="polite"></p>
         </div>
       </section>
       <section class="mx-sec mx-sec--gfx" id="gfxSec" aria-labelledby="gfxHead">
