@@ -567,13 +567,30 @@
     if (!r.queued) d.textContent = r.status && r.status.text ? r.status.text : "The announcers are off.";
     return r;
   }
+  /* brief 71 (the CEO 2026-12-22 "the announcers should show enthusiasm in their voice when anything major happens"): the same two controls as the solo Menu's Announcers section, kept on this TV
+     (MX.Booth.store({energy})): Announcer energy Calm / Lively / Fired up, and "Hear a big moment" (a crash call, the analyst's answer, a win call; the crowd swells under each) */
+  var ENW = { calm: "Every call in the same even voice, no crowd swell.", lively: "Big moments get a quicker, higher, louder call, and the crowd lifts a little.", fired: "Big moments are shouted: quick, rising, loud calls, and the crowd roars with them." };
+  function annBig() {
+    var V = window.BGVoice, d = document.getElementById("mxpAnnBigD"), m = MX.Booth.stored().mode; if (!V || !MX.Booth.bigMoment || !d) return;
+    if (m !== "voice") { d.textContent = m === "off" ? "The announcers are Off: choose Announcers on, then press Hear a big moment." : "Captions only is selected, so nothing is spoken: choose Announcers on, then press Hear a big moment."; return; }
+    try { V.mode("voice"); V.stop(); } catch (e) { }
+    var r = MX.Booth.bigMoment({
+      onLine: function (i, text) { var x = document.getElementById("mxpAnnBigD"); if (x && x.isConnected) x.textContent = "Now: " + text; },
+      done: function (n, cut) { var x = document.getElementById("mxpAnnBigD"); if (x && x.isConnected && !cut) x.textContent = "Done. Change Announcer energy above to hear the difference."; }
+    });
+    if (!r.queued) d.textContent = r.status && r.status.text ? r.status.text : "The announcers are off.";
+    return r;
+  }
   function announcersRow() {
     if (!(MX.Booth && MX.Announce && window.BGVoice)) return "";
-    var m = MX.Booth.stored().mode;
+    var m = MX.Booth.stored().mode, en = MX.Booth.stored().energy;
     return '<div class="bg-seg mxp-seg mxp-aseg" role="group" aria-label="Announcers">' + [["voice", "Announcers on"], ["captions", "Captions only"], ["off", "Off"]].map(function (s) { var on = s[0] === m; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxa="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc" id="mxpAnnWhy" role="status">' + annWhyHTML() + "</p>" +
+      '<div class="bg-seg mxp-seg mxp-eseg" role="group" aria-label="Announcer energy">' + [["calm", "Calm"], ["lively", "Lively"], ["fired", "Fired up"]].map(function (s) { var on = s[0] === en; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxe="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
+      '<p class="ps-vdesc" id="mxpAnnEnD"><b>Announcer energy:</b> ' + esc(ENW[en] || "") + "</p>" +
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnVoice"><span class="bg-row__main"><span class="bg-row__title">Announcer voice</span><span class="bg-row__desc" id="mxpAnnVoiceD">' + esc(annVoiceDesc()) + "</span></span></button>" +
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>' +
+      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnBig"><span class="bg-row__main"><span class="bg-row__title">Hear a big moment</span><span class="bg-row__desc" id="mxpAnnBigD">A crash call and a win call, shouted the way the energy above says, with the crowd</span></span></button>' +
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnNames"><span class="bg-row__main"><span class="bg-row__title">Hear the rider names</span><span class="bg-row__desc" id="mxpAnnNamesD">The caller says 8 hard rider names, one after another, and each shows here as it is spoken</span></span></button>';
   }
   /* brief 59 (the CEO 2026-12-21): the TV's "Bike sounds" On / Off, the same row as the solo Menu's (mxwar/mxsound.js MXWar.Engine keeps it on this TV, default On); the engines play on the TV only, the phones stay silent */
@@ -649,6 +666,8 @@
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxk]"), function (b) { b.onclick = function () { try { MX.Engine.set(b.getAttribute("data-mxk") === "on"); } catch (e) { } api.redraw(); }; });   /* brief 59: Bike sounds */
     var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxe]"), function (b) { b.onclick = function () { try { MX.Booth.store({ energy: b.getAttribute("data-mxe") }); } catch (e) { } api.redraw(); }; });   /* brief 71: Announcer energy */
+    var abg = el.querySelector("#mxpAnnBig"); if (abg) abg.onclick = annBig;   /* brief 71: Hear a big moment */
     var anb = el.querySelector("#mxpAnnNames"); if (anb) anb.onclick = annNames;   /* (fix10) Hear the rider names */
     var avb = el.querySelector("#mxpAnnVoice"); if (avb) avb.onclick = annVoiceNext;   /* (v48) Announcer voice */   /* fix46b: Test voice, and the status line follows the voice engine */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */

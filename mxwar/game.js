@@ -604,21 +604,38 @@ function annVoiceSelect(id,list,cur,def){
 }
 /* fix46b: the Menu's plain voice statement is BGVoice.status().text, through the booth ("Voice: ON, male English voice X." / "Voice: OFF because ... Captions only."):
    the old annNoVoice() wording (a man's voice or nothing) is gone, the ladder in ui/voice.js says what is used and why */
+/* (brief 71) the Announcer energy row and the "Hear a big moment" button are made here, in the Announcers section (the page's HTML is not touched): once, then kept */
+function annExtras(){
+  if($("annEn")) return;
+  var vol=$("annVol"), volBox=vol&&vol.parentNode, more=$("annMore"), hear=$("annHearNote"); if(!more||!volBox||!hear) return;
+  var head=document.createElement("div"); head.className="bg-section mx-subhead"; head.innerHTML='<h2 class="bg-eyebrow" id="enHead" data-stage-text>Announcer energy</h2>';
+  var seg=document.createElement("div"); seg.className="bg-seg bg-seg--text"; seg.id="annEn"; seg.setAttribute("role","group"); seg.setAttribute("aria-labelledby","enHead");
+  var note=document.createElement("p"); note.className="mx-legend"; note.id="annEnNote"; note.setAttribute("data-stage-text",""); note.setAttribute("aria-live","polite");
+  more.insertBefore(head,volBox); more.insertBefore(seg,volBox); more.insertBefore(note,volBox);
+  var btn=document.createElement("button"); btn.className="bg-btn bg-btn--secondary bg-btn--block"; btn.id="annBig"; btn.type="button"; btn.setAttribute("data-icon","play"); btn.style.marginTop=".75rem"; btn.textContent="Hear a big moment";
+  var bn=document.createElement("p"); bn.className="mx-legend"; bn.id="annBigNote"; bn.setAttribute("data-stage-text",""); bn.setAttribute("aria-live","polite");
+  more.insertBefore(btn,hear.nextSibling); more.insertBefore(bn,btn.nextSibling);
+}
 function drawAnn(){
   var sec=$("annSec"); if(!sec) return;
+  annExtras();
   if(!BOOTH||!BOOTH.available()){ sec.hidden=true; return; }
   sec.hidden=false;
   var s=BOOTH.settings(), v=BOOTH.voices(), off=s.mode==="off";
   annSeg("annSeg","data-an",[["voice","On"],["captions","Captions only"],["off","Off"]],s.mode,function(x){ BOOTH.set("mode",x); annMode(); drawAnn(); });
   $("annMore").hidden=off;
   annSeg("annChat","data-ch",[["less","Less"],["normal","Normal"],["more","More"]],s.chatter,function(x){ BOOTH.set("chatter",x); drawAnn(); });
+  /* brief 71 (the CEO 2026-12-22): how far a BIG / HUGE call is shouted, and whether the crowd answers it; the Party TV lobby has the same row */
+  annSeg("annEn","data-en",[["calm","Calm"],["lively","Lively"],["fired","Fired up"]],s.energy,function(x){ BOOTH.set("energy",x); drawAnn(); });
+  $("annEnNote").textContent={calm:"Every call in the same even voice, no crowd swell.",lively:"Big moments get a quicker, higher, louder call, and the crowd lifts a little.",fired:"Big moments are shouted: quick, rising, loud calls, and the crowd roars with them."}[s.energy]||"";
   var vol=[0.45,0.75,1].reduce(function(b,x){ return Math.abs(x-s.vol)<Math.abs(b-s.vol)?x:b; },1);
   annSeg("annVol","data-vo",[["0.45","Soft"],["0.75","Medium"],["1","Loud"]],String(vol),function(x){ BOOTH.set("vol",+x); drawAnn(); });
   var pick=(v.engine==="speech"||(v.engine==="native"&&v.canPick))&&v.list.length>1&&s.mode==="voice";
   $("annVoices").hidden=!pick||off;
   if(pick){ annVoiceSelect("annVa",v.list,s.a,v.la||v.a); annVoiceSelect("annVb",v.list,s.b,v.lb||v.b); }
   $("annVol").parentNode.hidden=s.mode!=="voice";
-  $("annHear").hidden=off; $("annNames").hidden=off; if(off) $("annNamesNote").textContent="";
+  $("annHear").hidden=off; $("annNames").hidden=off; if($("annBig")) $("annBig").hidden=off; if(off){ $("annNamesNote").textContent=""; if($("annBigNote")) $("annBigNote").textContent=""; }
+  if($("annBigNote")) $("annBigNote").style.display=$("annBigNote").textContent?"":"none";
   var st=BOOTH.voiceStatus(), note=st.text;
   if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"&&!v.canPick?" This app is older and picks the voice itself, so there is no voice list to choose from here: install the newer app.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
   else if(!off&&s.mode==="voice"&&v.ready) note+=" Wes Calloway and Hutch Bramlett show as captions.";
@@ -635,6 +652,17 @@ if(!drawAnn.bound){
     $("annHearNote").textContent=said||BOOTH.voiceStatus().text;
     /* a moment later: did the engine start the line? (and the whole plain statement when nothing can be heard) */
     setTimeout(function(){ var st=BOOTH.voiceStatus(); $("annHearNote").textContent=(said?said+" ":"")+(st.lastText?st.lastText+" ":"")+(st.ok?"":st.text); drawAnn(); },1800);
+  });
+  /* (brief 71) Hear a big moment: a crash call, the analyst's answer and a win call at HUGE, in the chosen Announcer energy, the crowd swelling under each; the note shows the line being said */
+  annExtras(); if($("annBig")) $("annBig").addEventListener("click",function(){
+    if(!BOOTH) return;
+    var out=$("annBigNote"), r;
+    out.textContent="Playing: a crash call, then a win call."; out.style.display="";
+    r=BOOTH.bigMoment({
+      onLine:function(i,text,n){ out.textContent="Now: "+text; out.style.display=""; },
+      done:function(n,cut){ if(!cut){ out.textContent="Done. Change Announcer energy above to hear the difference."; out.style.display=""; } }
+    });
+    if(!r.queued){ out.textContent=r.status&&r.status.text?r.status.text:"The announcers are off."; out.style.display=""; }
   });
   /* (fix10) Hear the rider names: Wes says 8 hard names one after another in the chosen voice; the note shows each name as it is spoken, with the spelling the voice is given */
   $("annNames").addEventListener("click",function(){

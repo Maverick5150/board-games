@@ -31,6 +31,11 @@
        (120-300 ms: the punctuation drives the pause, the rise of a question and the fall of a full stop), the first phrase a little higher and the last
        a little lower and slower, a crash's "Oh no" slower and lower, an excited "Whoa!" higher and quicker.
      3 THE TEXT: nothing is read as letters or symbols: ALL-CAPS words, digits, # & % ... and dashes are put into the words a broadcaster says.
+   4 THE SHOUT (brief 71, the CEO 2026-12-22: "the announcers should show enthusiasm in their voice when anything major happens"; OPT-IN: a game passes speak(..., {energy:"lively"|"fired"}),
+     a call without it is delivered exactly as above, bit for bit): a BIG (T2) or HUGE (T3) line gets a CONTOUR instead of a flat lift: a shout opener ("Oh!", "Down he goes!") first, at the
+     highest pitch, then SHORT phrases with short breaths (60-130 ms, breathless, not read) whose pitch RISES across the line and ends up, never down; the phrase with the rider's name (the
+     stressed one) is a touch higher and slower; rate 1.2-1.4 (HUGE) with pitch 1.17-1.38 (the ceilings are 1.48 and 1.42: Android's engine clamps to 0.5-2 and a stock voice stays clear
+     below those; nothing is ever pitched DOWN). Loudness steps with the level (calm 0.80 of the master, lively 0.88, BIG 0.95, HUGE the master; never above it). energy "lively" lifts 55 % as far.
    A voice that fails twice before it ever spoke (an online voice with no internet) is dropped for the next best one.
    One line at a time; an interrupt cuts a lower line; a line that waited past its ttl is dropped (a late line is a wrong fact); the page hidden
    = stop and clear. Every engine call is guarded: a failing engine falls back to captions, never to an error. */
@@ -133,6 +138,7 @@ function hash(s){ var h=2166136261; s=String(s); for(var i=0;i<s.length;i++){ h^
 /* a line as the engine gets it: its phrases, each with its own speed, pitch and the breath after it. Human, not flat: a little different line to line (the same
    words always the same), a lift on the first phrase and a settling on the last, a question rising, an excited "Whoa!" up and quick, a crash call slower and lower. */
 function deliver(it){
+  if(it.energy&&(it.tier==="T2"||it.tier==="T3")) return deliverX(it);   /* the opt-in shout for a BIG / HUGE line */
   var ev=(it.line&&it.line.ev)||it.ev||"", crash=!!CRASHEV[ev], bad=!!BADCRASH[ev];
   var B=DEL[crash?"T2":levelKey(it)], lv=+((crash?"T2":levelKey(it)).charAt(1));
   var parts=chunkify(humanize(it.say)); if(!parts.length) parts=[{t:String(it.say||it.text||""),end:".",inter:false,pause:240}];
@@ -148,6 +154,86 @@ function deliver(it){
     return {t:c.t,r:+clampN(r,0.75,1.28).toFixed(3),p:+clampN(p,0.5,1.13).toFixed(3),pause:c.pause,inter:c.inter,end:c.end};
   });
   return {chunks:chunks,ev:ev};
+}
+
+/* ---------------- THE SHOUT (opt-in, see the header) ----------------
+   Per tier: p0 = the pitch lift where the phrase starts, p1 = the peak (the opener, and where the phrase ends: the line ends up), rb = the rate lift of the body, ro = the rate lift
+   of the shout opener, pause = the breath after a phrase. All lifts are multiplied by the energy (fired 1, lively 0.55) and every value is clamped (PMAX, RMAX): nothing is pitched down. */
+var SHOUT={T2:{p0:0.09,p1:0.22,rb:0.21,ro:0.30,pause:[80,150]},T3:{p0:0.17,p1:0.38,rb:0.35,ro:0.45,pause:[60,130]}};
+var ENERGY={fired:1,lively:0.55}, PMAX=1.42, RMAX=1.48;
+var VOLSTEP={fired:{T0:0.80,T1:0.88,T2:0.95,T3:1},lively:{T0:0.86,T1:0.92,T2:0.97,T3:1}};
+/* the loudness of a line: the master times the step of its level (a game that did not opt in: the master, as before); never above the master */
+function volOf(it){ var st=it&&it.energy&&VOLSTEP[it.energy]; return clampN(S.vol*(st?(st[levelKey(it)]||1):1),0,1); }
+var SPLITW=/^(and|but|with|into|from|as|on|at|in|by|for|past|around|over|through|before|after|while|to)$/i;
+/* the phrases of a shout: short ones. [{t, end, opener, name}] ; a sentence of up to 4 words stays whole, a longer one is cut at its commas, a long one without commas after a leading name
+   or at a joining word near its middle; at most 6 phrases */
+function splitX(body){
+  var n=nwords(body), im=/^([^,]{2,16}),\s+(.+)$/.exec(body), pieces, i, r;
+  if(im&&nwords(im[1])<=3&&INTER.test(im[1])){ r=splitX(im[2]); r.unshift(im[1]); r.kind="comma"; return r; }   /* "Oh, Smith goes down hard": the interjection is its own phrase */
+  if(n<=4){ r=[body]; r.kind="whole"; return r; }
+  pieces=body.split(/,\s*/).filter(Boolean);
+  if(pieces.length>1){
+    for(i=0;i<pieces.length-1;i++){ if(nwords(pieces[i])<2&&!(i===0&&INTER.test(pieces[i]))){ pieces[i+1]=pieces[i]+" "+pieces[i+1]; pieces.splice(i,1); i--; } }
+    if(pieces.length>1&&nwords(pieces[pieces.length-1])<2){ var l=pieces.pop(); pieces[pieces.length-1]+=" "+l; }
+    pieces.kind="comma"; return pieces;
+  }
+  var w=body.split(/\s+/), k=0;
+  while(k<w.length&&k<3&&((/^[A-Z][A-Za-z'’.-]*$/.test(w[k])&&!SENTST.test(w[k]))||(k>0&&/^[A-Za-z]+(?:-[A-Za-z]+)+[,.!?]?$/.test(w[k])))) k++;   /* a leading name run: "Fredrik Noren | takes the win" (a respelled hard name, "Aaron pless-in-jer", is one name) */
+  if(k>=1&&w.length-k>=2){ r=[w.slice(0,k).join(" "),w.slice(k).join(" ")]; r.kind="name"; return r; }
+  var best=-1, bd=99, j;
+  for(j=2;j<=w.length-2;j++) if(SPLITW.test(w[j])&&Math.abs(j-w.length/2)<bd){ best=j; bd=Math.abs(j-w.length/2); }
+  if(best>0){ r=[w.slice(0,best).join(" "),w.slice(best).join(" ")]; r.kind="conj"; return r; }
+  r=[body]; r.kind="whole"; return r;
+}
+var SENTST=/^(?:He|She|It|The|A|An|And|But|Or|That|This|There|These|Those|What|Here|Look|Oh|Wow|Whoa|No|Yes|Yeah|His|Her|Their|My|Our|Your|They|We|You|I|Now|So|Then|Down|Up|Out|Off|On|In|At|By|To|For|From|With|After|Before|Over|Under|Through|Into|All|Every|Each|Both|Some|Any|Only|Even|Still|Already|Again|Never|Always|Back|Away|Right|Left|Just|Not|One|Two|Three|Four|Five|First|Second|Third|Fourth|Fifth|Last|Next|Lap|Laps|Okay|Well|Great|Good|Big|Huge|Is|Are|Was|Were|Do|Does|Did|Can|Will|Would|Could|Should|How|Who|When|Where|Why|Go|Come|Get|Give|Let|Make|Take|Watch|See|Hold|Hang|Wait|Almost|Nobody|Everybody|Someone|Nothing|Something)(?:['\u2019](?:s|re|ll|ve|d|m|t))?$/;
+function chunkifyX(text){
+  text=String(text||"").replace(/\s+/g," ").trim(); if(!text) return [];
+  var sents=text.match(/[^.!?…]+(?:[.!?…]+|$)/g)||[text], out=[];
+  sents.forEach(function(s,si){
+    s=s.trim(); if(!s) return;
+    var em=/[.!?…]+$/.exec(s), endc=em?em[0].charAt(em[0].length-1):"", body=(em?s.slice(0,s.length-em[0].length):s).trim(); if(!body) return;
+    var pieces=splitX(body), whole=pieces.kind==="whole"&&nwords(body)<=4&&si===0&&sents.length>1;
+    pieces.forEach(function(p,k){
+      var last=k===pieces.length-1, e=last?(endc==="…"?".":endc||"."):",";
+      /* the shout opener: the first short phrase when more follows it ("Oh," / "Down goes Smith," / "He's through!"): spoken first, highest, as a call */
+      var op=out.length===0&&((pieces.kind==="comma"&&pieces.length>1&&k===0&&nwords(p)<=3)||(whole&&(e==="!"||INTER.test(p))));
+      out.push({t:p+(op?"!":e),end:op?"!":e,opener:!!op,sf:k===0});
+    });
+  });
+  while(out.length>6){ var mi=-1, ms=1e9, j; for(j=1;j<out.length-1;j++){ if(out[j].opener||out[j+1].opener) continue; var sz=nwords(out[j].t)+nwords(out[j+1].t); if(sz<ms){ ms=sz; mi=j; } } if(mi<0) break; out.splice(mi,2,{t:out[mi].t.replace(/[,.!?]+$/,"")+", "+out[mi+1].t,end:out[mi+1].end,opener:false,sf:out[mi].sf}); }
+  return out;
+}
+/* which phrase carries the stress: the first that holds a rider's name (a slot of the line's template), else the first capitalised word that does not open a sentence, else the last */
+function stressOf(chunks,spoken){
+  var names=[], i, k;
+  try{ var ps=spoken&&spoken.parts; if(ps) ps.forEach(function(x){ if(x&&x.t==="slot"&&x.s&&(x.rid!=null||/^(rider|last|num|you|by|other|otherLast|p[1-5]|last[1-5]|a|b|c|cutRider|bubble|star|riders|others|lapper|champion|champ|next|old|first|second|third)$/.test(x.k))) names.push(humanize(String(x.s)).toLowerCase()); }); }catch(e){}
+  for(i=0;i<chunks.length;i++){ if(chunks[i].opener) continue; var lt=chunks[i].t.toLowerCase(); for(k=0;k<names.length;k++) if(names[k]&&lt.indexOf(names[k])>=0) return i; }
+  for(i=0;i<chunks.length;i++){ if(chunks[i].opener) continue; var ws=chunks[i].t.replace(/[,.!?…]+$/,"").split(" "); for(k=chunks[i].sf?1:0;k<ws.length;k++) if(/^[A-Z][a-z]/.test(ws[k])&&!SENTST.test(ws[k])) return i; }
+  return chunks.length-1;
+}
+/* a BIG / HUGE line as the engine gets it: the opener shouted, then short phrases whose pitch climbs to the peak and stays there. Same words, same numbers: a line is always delivered the same way (a few thousandths of variation by the words). */
+function deliverX(it){
+  var tier=it.tier==="T3"?"T3":"T2", B=SHOUT[tier], Kl=ENERGY[it.energy]||1, who=it.who, old=DEL[tier];
+  var parts=chunkifyX(humanize(it.say)); if(!parts.length) parts=[{t:String(it.say||it.text||""),end:".",opener:false}];
+  var n=parts.length, h=hash(it.say), jr=((h%7)-3)*0.004, jp=(((h>>>4)%7)-3)*0.004, wr=S.rate[who]||1, wp=pitchOf(who), si=stressOf(parts,it.line);
+  var hasOp=parts[0].opener, m=n-(hasOp?1:0), j=0, pOld=old[1]*wp, rOld=old[0]*wr, pTop=1+B.p1, pBody=hasOp?pTop:PMAX;   /* the opener is the highest phrase of a line that has one */
+  var chunks=parts.map(function(c,i){
+    var last=i===n-1, p, r, pause;
+    if(c.opener){ p=pTop+0.02; r=1+B.ro; pause=Math.round(B.pause[0]*(tier==="T3"?0.9:1)); }
+    else{
+      var frac=m>1?j/(m-1):1; j++;
+      p=1+B.p0+(B.p1-B.p0)*frac; r=1+B.rb;
+      if(i===si){ p+=0.03*(0.6+0.4*frac); r*=0.96; }                    /* the stressed phrase: a touch higher and slower */
+      if(last&&n>1) r*=0.98;                                           /* the last phrase holds a little, and does not fall */
+      p=Math.min(p,pBody);
+      pause=c.end==="!"?B.pause[0]:c.end==="?"?B.pause[1]:c.end==="."?Math.round((B.pause[0]+B.pause[1])/2):B.pause[0]-10;
+    }
+    p=p*wp*(1+jp); r=r*wr*(1+jr);
+    if(Kl<1){ p=pOld+Kl*(p-pOld); r=rOld+Kl*(r-rOld); }                /* Lively: part of the way from the ordinary BIG / HUGE delivery to the full shout (never below it) */
+    p=clampN(p,wp*0.98,PMAX); r=clampN(r,0.9,RMAX);
+    return {t:c.t,r:+r.toFixed(3),p:+p.toFixed(3),pause:last?0:pause,inter:!!c.opener,end:c.end,shout:true,stress:i===si};
+  });
+  return {chunks:chunks,ev:(it.line&&it.line.ev)||it.ev||"",shout:true};
 }
 
 /* ---------------- engines ---------------- */
@@ -422,7 +508,8 @@ function speak(text,o){
   init(); o=o||{};
   if(S.mode==="off"||text==null||!String(text).trim()) return null;
   var it={id:o.id||("v"+(++S.seq)),text:String(text),say:String(o.say||text),who:o.who==="b"?"b":"a",pri:o.interrupt?3:prio(o),
-    exp:NOW()+(o.ttl>0?o.ttl:8000),onStart:o.onStart||null,onEnd:o.onEnd||null,line:o.line||null,tier:/^T[0-3]$/.test(o.tier)?o.tier:null};
+    exp:NOW()+(o.ttl>0?o.ttl:8000),onStart:o.onStart||null,onEnd:o.onEnd||null,line:o.line||null,tier:/^T[0-3]$/.test(o.tier)?o.tier:null,
+    energy:o.energy==="fired"||o.energy==="lively"?o.energy:null};   /* energy: the opt-in shout (see THE SHOUT); null = the delivery of every other game, unchanged */
   if(it.pri===3&&S.cur&&S.cur.pri<3){ var c=S.cur; finish(c,true); }
   /* waiting lines: interrupts first (in their order), then the rest by priority, first come first served */
   var k=S.q.length; while(k>0&&S.q[k-1].pri<it.pri) k--; S.q.splice(k,0,it);
@@ -462,7 +549,7 @@ function run(it,eng){
 function nativeChunk(it,i){
   var ch=it.dl.chunks[i];
   try{
-    if(typeof S.bridge.ttsVolume==="function"&&S.nvol!==S.vol){ try{ S.bridge.ttsVolume(S.vol); S.nvol=S.vol; }catch(e){} }
+    var ev0=volOf(it); if(typeof S.bridge.ttsVolume==="function"&&S.nvol!==ev0){ try{ S.bridge.ttsVolume(ev0); S.nvol=ev0; }catch(e){} }
     var id=S.bridge.speak(ch.t,it.who,ch.r,ch.p,false);
     if(id){ id=String(id); it.nid=id; it.ci=i; S.native[id]=it; S.sent++; var nv=S.nat&&(S.nat[it.who==="b"?"b":"a"]||S.nat.a);
       S.last={id:it.id,engine:"native",text:it.say,voice:nv&&nv.name?nv.name:"the app's own voice",who:it.who,pitch:ch.p,rate:ch.r,started:i>0,done:false,at:NOW(),chunks:it.dl.chunks.length,chunk:i};
@@ -475,7 +562,7 @@ function speechChunk(it,i){
   var ch=it.dl.chunks[i], n=it.dl.chunks.length, last=i>=n-1;
   var u=new g.SpeechSynthesisUtterance(ch.t), v=(it.who==="b"?S.chosen.b:S.chosen.a)||S.chosen.a;
   if(v) u.voice=v; u.lang=(v&&v.lang)||"en-US";   /* (a blind engine: no voice, English) */
-  u.rate=ch.r; u.pitch=ch.p; u.volume=Math.max(0,Math.min(1,S.vol));
+  u.rate=ch.r; u.pitch=ch.p; u.volume=volOf(it);
   it.ci=i; S.sent++;
   S.last={id:it.id,engine:"speech",text:it.say,voice:v?v.name:"the engine's default voice",who:it.who,pitch:u.pitch,rate:u.rate,started:i>0,at:NOW(),chunks:n,chunk:i};
   u.onstart=function(){ it.started=true; it.alive=true; S.spoke=true; S.fails=0; S.silent=0; S.started++; if(v) S.okv[v.name]=true; if(S.last&&S.last.id===it.id) S.last.started=true; };
@@ -515,7 +602,7 @@ function playClip(it){
   var url=null; try{ url=S.clips(it.line||{text:it.text,who:it.who}); }catch(e){ url=null; }
   if(!url||typeof g.Audio!=="function") return false;
   try{
-    var a=new g.Audio(url); a.volume=Math.max(0,Math.min(1,S.vol)); it.audio=a;
+    var a=new g.Audio(url); a.volume=volOf(it); it.audio=a;
     a.onended=function(){ if(S.cur===it) finish(it,false); };
     a.onerror=function(){ if(S.cur===it&&!it.fell){ it.fell=true; it.audio=null; run(it,S.engine); } };
     var p=a.play(); if(p&&p.catch) p.catch(function(){ if(S.cur===it&&!it.fell){ it.fell=true; it.audio=null; run(it,S.engine); } });
@@ -741,7 +828,9 @@ var api={
   useClips:function(fn){ S.clips=typeof fn==="function"?fn:null; },
   useEngine:function(e){ S.custom=e&&typeof e.play==="function"?e:null; },
   /* the delivery, for tests and previews: what the engine would be given for a line (no speech) */
-  plan:function(text,o){ o=o||{}; var it={say:String(text),text:String(text),who:o.who==="b"?"b":"a",tier:/^T[0-3]$/.test(o.tier)?o.tier:null,line:o.ev?{ev:o.ev}:null}; return deliver(it).chunks; },
+  plan:function(text,o){ o=o||{}; var it={say:String(text),text:String(text),who:o.who==="b"?"b":"a",tier:/^T[0-3]$/.test(o.tier)?o.tier:null,line:o.line||(o.ev?{ev:o.ev}:null),energy:o.energy==="fired"||o.energy==="lively"?o.energy:null}; return deliver(it).chunks; },
+  /* the loudness (0..1) a line would be spoken at: plan's partner for tests */
+  volumeFor:function(tier,energy){ return volOf({tier:/^T[0-3]$/.test(tier)?tier:null,energy:energy==="fired"||energy==="lively"?energy:null}); },
   humanize:humanize,
   _S:S,_score:score,_classify:classify,_lists:{maleNames:MALE_NAMES,femaleNames:FEMALE_NAMES,maleCodes:MALE_CODES,femaleCodes:FEMALE_CODES}
 };

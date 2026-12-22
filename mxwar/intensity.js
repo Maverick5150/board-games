@@ -73,6 +73,42 @@ function flagsOf(A,it,ctx){
   return fl;
 }
 
+/* ---------------- the major-moment overlay (brief 71, the CEO 2026-12-22: "the announcers should show enthusiasm in their voice when anything major happens") ----------------
+   The table (intensity-data.js) rates every kind of moment; this overlay is the SHORT LIST of what the CEO means by major, laid over it so the list holds whatever the
+   table or the bank says, and the chatter stays calm:
+     a crash of anyone in the top 10 (BIG at least; the home rider's own crash is always HUGE), a lead change, a pass for the lead, a pass into the top 3, any pass on the last lap,
+     the white flag, two to go when it is close, the holeshot, the home rider's own big moves (a place in the top 5 or a swing of 3 places) are BIG at least;
+     the checkered flag and the winner's call (and a photo finish) are always HUGE.
+   The talk between the calls (talk_*, the running order, the mid-pack battle ...) is never above lively: it is the quiet the shout stands out from.
+   min = a floor of the CALL's level (also under a line whose own table entry is tamer); force = HUGE whatever the budget says (counts against it); cap = a ceiling. An analyst's answer
+   (a follow-up) keeps its own place under the call's level. Returns null for the rest. */
+var QUIETEV=/^(talk_|running_order$|midpack_battle$|privateer$|teammates$|first_lap_order$|runaway$|halfway$|idle_filler$|color_|lapped$|records$)/;
+function overlay(ev,fl,ctx){
+  if(QUIETEV.test(ev)) return {cap:1};
+  var f=(ctx&&ctx.facts)||{};
+  fl=fl||{};
+  switch(ev){
+    case "crash_remount": case "crash_out": case "crash_pile": case "multi_crash":
+      if(fl.you) return {min:3,force:true};
+      if(fl.p10) return {min:2};
+      if(fl.pback) return {cap:1};   /* a fall far back in the field is news, not a shout */
+      return null;
+    case "pass_top": case "track_pass": case "big_move": case "lap_win":
+      if(fl.p3||fl.lastlap) return {min:2};
+      return null;
+    case "you_up": case "you_down": {
+      var p=f.place|0, from=f.from|0;
+      if((p>0&&p<=5)||(p>0&&from>0&&Math.abs(from-p)>=3)||fl.lastlap&&p>0&&p<=10) return {min:2};
+      return null; }
+    case "laps_to_go":
+      if((f.left|0)===2&&(fl.close||fl.tight)) return {min:2};
+      return null;
+    case "checkered": case "photo_finish": return {min:3,force:true};
+    case "white_flag": case "holeshot": case "lead_change": return {min:2};
+  }
+  return null;
+}
+
 /* ---------------- the decision ---------------- */
 function over(a,b){ var r={},k; for(k in a) r[k]=a[k]; for(k in b) r[k]=b[k]; return r; }   /* the budget with a special case laid over it */
 function stateOf(A){ var r=A.race; if(!r) return {last3At:-1e9,n3:0,earned:0,lastLv:0,lastAt:-1e9,hugeLineAt:-1e9,callE:{}}; return r.lvs||(r.lvs={last3At:-1e9,n3:0,earned:0,lastLv:0,lastAt:-1e9,hugeLineAt:-1e9,callE:{}}); }
@@ -87,11 +123,17 @@ function decide(o){
   var B0=B;
   if(B0.compressed&&o.lapMs>0&&o.lapMs<B0.compressed.lapMsBelow) B=over(B0,B0.compressed);   /* laps shown short (6 to 14 s): a tighter budget */
   else if(B0.nonFinal&&A.race&&!A.race.isFinal&&!(o.ctx&&(o.ctx.human||(o.ctx.tags&&o.ctx.tags.you)))) B=over(B0,B0.nonFinal);   /* a heat, a semi, a last chance race, a qualifier: a smaller budget unless the home rider is in the moment */
-  var youTake=false, fol=!!(o.follow&&st.callE[o.ev]!=null);
+  var youTake=false, fol=!!(o.follow&&st.callE[o.ev]!=null), ov=null;
   if(fol){ E=st.callE[o.ev]; why.push("follows the call: same moment, same level"); }
   else{
     fl=flagsOf(A,o.it,o.ctx);
     var res=evalEvent(evd,fl,why); E=res.E; forced=res.forced;
+    ov=overlay(o.ev,fl,o.ctx);   /* (brief 71) the short list of major moments, and the quiet of the talk */
+    if(ov){
+      if(ov.cap!=null&&E>ov.cap){ E=ov.cap; forced=false; why.push("the talk stays at most lively"); }
+      if(ov.min!=null&&E<ov.min){ E=ov.min; why.push("a major moment: at least "+(ov.min>=3?"HUGE":"BIG")); }
+      if(ov.force&&!forced){ E=3; forced=true; why.push("always HUGE"); }
+    }
     /* the person taking the lead for the first time in a race keeps its HUGE, whatever came before (the review: an early podium pass or two
        computer lead changes used the budget, and his own lead change came out BIG): it counts like a forced peak (the 25 s gap) */
     youTake=E>=3&&!forced&&o.ev==="lead_change"&&!!(o.ctx&&o.ctx.tags&&o.ctx.tags.you)&&!st.youLed;
@@ -103,6 +145,10 @@ function decide(o){
     st.callE[o.ev]=E;
   }
   var lv=clamp(E+ln.d,0,ln.max);
+  if(ov&&!o.follow){   /* the call itself takes the moment's floor whatever its own table entry says (an analyst's call tops out at BIG); the talk takes its ceiling */
+    if(ov.min!=null&&lv<ov.min) lv=Math.min(ov.min,o.role==="A"?2:3);
+    if(ov.cap!=null&&lv>ov.cap) lv=ov.cap;
+  }
   /* only a line actually SAID at HUGE spends the budget (the review: a moment rated HUGE but said by a BIG-at-most line charged the gap and the
      count, and the next real HUGE was turned down) */
   if(!fol&&E>=3&&lv>=3){ st.last3At=now; st.n3++; if(!forced&&!youTake) st.earned++; if(youTake) st.youLed=true; }
@@ -112,6 +158,6 @@ function decide(o){
   return {lv:lv,E:E,forced:forced,why:why,flags:fl};
 }
 
-MX.Intensity={decide:decide,flagsOf:flagsOf,evalEvent:evalEvent,parseCond:parseCond,tier:function(lv){ return "T"+clamp(lv|0,0,3); }};
+MX.Intensity={decide:decide,flagsOf:flagsOf,evalEvent:evalEvent,overlay:overlay,parseCond:parseCond,tier:function(lv){ return "T"+clamp(lv|0,0,3); }};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Intensity;
 })(typeof window!=="undefined"?window:globalThis);
