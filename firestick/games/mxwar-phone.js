@@ -202,17 +202,16 @@
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (!R.inRace) { title = "Watching " + R.label; sub = "You're not in this race."; }
         else if (R.gate) { title = "On the gate"; sub = R.label + " · " + R.n + " riders. The gate drops on the TV." + (R.cut && R.cut.rule ? " " + R.cut.rule + "." : ""); }
-        else if (asking && kind === "war") { title = R.warN > 1 ? (R.warN === 2 ? "Double war!" : R.warN === 3 ? "Triple war!" : "War x" + R.warN + "!") : "War!"; sub = "Lay 3 face down, then turn the 4th: it decides."; }
-        else if (asking) { title = "Flip!"; sub = "Lap " + R.lap + " of " + R.len + " · your card turns as the leader starts the lap."; }
-        else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out of cards"; sub = "Watch the rest of " + R.label + " on the TV."; }
+        else if (asking) { title = "Your turn"; sub = "Lap " + R.lap + " of " + R.len + "."; }   /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no war or card words */
+        else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out"; sub = "Watch the rest of " + R.label + " on the TV."; }
         else if (R.over) { title = ord(R.place) + " of " + R.n; sub = "Checkered flag. Watch the TV."; }
-        else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + " · lap " + R.lap + " of " + R.len + (R.fast ? " · cards turn " + (R.hw || "every second") : isAuto ? " · Auto flips for you" : ""); }
+        else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + " · lap " + R.lap + " of " + R.len + (R.fast ? "" : isAuto ? " · Auto plays for you" : ""); }
       } else if (pn) {
         var mr = pn.res && pn.res.mine ? pn.res.mine[api.color()] : null;
         if (pn.kind === "results") {   /* mxfix1: a win said like a win ("You win Moto 2!"), a podium like a podium */
           var lb = pn.res && pn.res.label ? pn.res.label : "", pod = mr && mr.p > 1 && mr.p <= 3 && pn.res && pn.res.fin;
           title = mr && mr.p === 1 ? "You win" + (lb ? " " + lb : "") + "!" : pod ? "You finished " + ord(mr.p) + "!" : pn.title;
-          sub = mr ? (mr.p === 1 ? (pn.title || "") + " · 1st of " + mr.of : pod ? "On the podium in " + (lb || "the race") + " · " + pn.res.win + " wins" : "You finished " + ord(mr.p) + " of " + mr.of) + (mr.cards != null ? " · " + mr.cards + (mr.cards === 1 ? " card" : " cards") : "") + (mr.tag ? " · " + mr.tag : "") + (mr.dnf ? " · DNF: crash" : "") + (mr.pts ? " · +" + mr.pts + " pts" : "") : (pn.res ? pn.res.win + " wins" + (pn.res.wc != null ? " with " + pn.res.wc + " cards" : "") : ""); }
+          sub = mr ? (mr.p === 1 ? (pn.title || "") + " · 1st of " + mr.of : pod ? "On the podium in " + (lb || "the race") + " · " + pn.res.win + " wins" : "You finished " + ord(mr.p) + " of " + mr.of) + (mr.tag ? " · " + mr.tag : "") + (mr.dnf ? " · DNF: crash" : "") + (mr.pts ? " · +" + mr.pts + " pts" : "") : (pn.res ? pn.res.win + " wins" : ""); }
         else if (pn.kind === "lineup") { var ml = pn.mine ? pn.mine[api.color()] : null; title = pn.title; sub = ml ? (/^seeded/.test(ml) ? "You're " + ml + "." : "You ride " + ml + ".") + " Watch the TV." : "Watch the TV."; }
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
         else { title = pn.title || "Season standings"; sub = pn.next ? "Next: " + pn.next : "Watch the TV."; }
@@ -223,15 +222,15 @@
       if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (R.inRace) {
-          html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (R.out ? "Out" : R.gate ? "-" : ord(R.you ? R.you.place : R.place)) + "</b><span>of " + R.n + '</span></div><div class="mxph-stat"><b>' + (R.out ? 0 : R.cnt) + "</b><span>" + (R.cnt === 1 ? "card" : "cards") + '</span></div><div class="mxph-stat"><b>' + (R.gate ? 0 : R.lap) + "</b><span>lap of " + R.len + "</span></div></div>";
+          html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (R.out ? "Out" : R.gate ? "-" : ord(R.you ? R.you.place : R.place)) + "</b><span>of " + R.n + '</span></div><div class="mxph-stat"><b>' + (R.out || R.gate || !R.you ? "-" : R.you.place === 1 ? "Lead" : (R.you.gap || "-")) + "</b><span>to the leader</span></div>" + '<div class="mxph-stat"><b>' + (R.gate ? 0 : R.lap) + "</b><span>lap of " + R.len + "</span></div></div>";
           var handBlock = "";   /* NO CARD BOX (the CEO, 2026-12-21: "the cards shouldn't be on the screen at all ... focus on the race"): the YOU vs TOP CARD panel and the war view are not drawn; Flip and Auto stay */   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
           html += handBlock;
           html += youHTML(R, api);
-          if (!R.out && !R.over && !R.fast) html += '<button type="button" class="mxph-auto" role="switch" aria-checked="' + isAuto + '" id="mxAuto"><span>Auto<small>' + (isAuto ? "On: the TV flips for you every lap" : "Off: you press Flip every lap") + '</small></span><span class="bg-toggle" aria-hidden="true"></span></button>';
-          if (asking && (kind === "flip" || kind === "war")) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxGo">' + (kind === "war" ? "Lay war cards" : "Flip") + "<small>" + (kind === "war" ? "3 face down + the 4th up" : "Lap " + R.lap + " of " + R.len) + "</small></button>" + (!handBlock && R.war && (R.war.won || R.war.lost || R.war.won === false) ? warHTML(R.war) : "");
+          if (!R.out && !R.over && !R.fast) html += '<button type="button" class="mxph-auto" role="switch" aria-checked="' + isAuto + '" id="mxAuto"><span>Auto<small>' + (isAuto ? "On: the TV plays your turn every lap" : "Off: you tap Go every lap") + '</small></span><span class="bg-toggle" aria-hidden="true"></span></button>';
+          if (asking && (kind === "flip" || kind === "war")) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxGo">' + "Go<small>Lap " + R.lap + " of " + R.len + "</small></button>" + (!handBlock && R.war && (R.war.won || R.war.lost || R.war.won === false) ? warHTML(R.war) : "");
           else if (handBlock) { /* drawn above, under the stats */ }
           else if (R.war && (R.warOn || R.war.won || R.war.lost)) html += warHTML(R.war);
-          else if (!R.gate) html += '<div class="mxph-box' + (R.yellow ? " is-yellow" : "") + '" role="status">' + (R.last != null ? card(R.last) : "") + "<span>" + (R.last != null ? "Your card: " + esc(cardName(R.last)) + ". " : "") + (R.out ? (R.dnf === "crash" ? "You crashed out of the race." : "You're out of cards.") : R.yellow ? "Yellow flag: no passing there." : R.need && !isAuto ? "Wait for the TV to ask you..." : "Watch the TV.") + "</span></div>";
+          else if (!R.gate) html += '<div class="mxph-box' + (R.yellow ? " is-yellow" : "") + '" role="status">' + "<span>" + (R.out ? (R.dnf === "crash" ? "You crashed out of the race." : "You're out of the race.") : R.yellow ? "Yellow flag: no passing there." : R.need && !isAuto ? "Wait for the TV to ask you..." : "Watch the TV.") + "</span></div>";
           if (R.cr && !R.out) html += '<p class="mxph-last">' + (R.cr > 1 ? "You crashed " + R.cr + " times and got back on." : "You crashed and got back on.") + "</p>";
         }
         if (R.hs) html += '<p class="mxph-last">Holeshot: ' + esc(R.hs) + "</p>";
@@ -254,9 +253,9 @@
       }
       // ---- the controls ----
       var go = document.getElementById("mxGo");
-      if (go) go.onclick = function () { if (!api.act("flip", {})) return; sentStep = st.step; go.disabled = true; go.innerHTML = "Sent<small>" + (kind === "war" ? "Your war cards go down" : "Your card turns at the line") + "</small>"; };
+      if (go) go.onclick = function () { if (!api.act("flip", {})) return; sentStep = st.step; go.disabled = true; go.innerHTML = "Sent<small>Your turn goes in at the line</small>"; };
       var au = document.getElementById("mxAuto");
-      if (au) au.onclick = function () { autoLocal = !isAuto; autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); au.querySelector("small").textContent = autoLocal ? "On: the TV flips for you every lap" : "Off: you press Flip every lap"; };
+      if (au) au.onclick = function () { autoLocal = !isAuto; autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); au.querySelector("small").textContent = autoLocal ? "On: the TV plays your turn every lap" : "Off: you tap Go every lap"; };
       var tk = document.getElementById("mxTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };
       wireCam(api);
       if (st.ph === "signup" && asking && kind === "signup") wireSignup(st, api, numFocus);
@@ -328,7 +327,7 @@
   function youHTML(R, api) {
     var y = R.you; if (!y) return "";
     var esc = api.esc;
-    var gap = R.gate ? "the gate drops on the TV" : y.tag === "down" ? "down: getting going again" : y.tag === "out" ? "crashed out of the race" : y.tag === "pits" ? "pulled off: out of cards" : y.place === 1 ? "leading the race" : (y.gap || "") + " to the leader" + (y.int != null ? " · " + secT(y.int) + " to the rider ahead" : "");
+    var gap = R.gate ? "the gate drops on the TV" : y.tag === "down" ? "down: getting going again" : y.tag === "out" ? "crashed out of the race" : y.tag === "pits" ? "pulled off the track" : y.place === 1 ? "leading the race" : (y.gap || "") + " to the leader" + (y.int != null ? " · " + secT(y.int) + " to the rider ahead" : "");
     return '<div class="mxph-you' + (y.tag === "down" ? " is-down" : "") + (y.tag === "out" || y.tag === "pits" ? " is-out" : "") + '" role="status"><div class="mxph-you__top"><b>' + (R.gate ? "On the gate" : ord(y.place) + " of " + y.of) + "</b><span>" + esc(gap) + "</span></div>" +
       '<p class="mxph-you__laps">Last lap ' + esc(y.last || "-") + " · Best " + esc(y.best || "-") + (y.fl ? " · fastest of the race" : "") + "</p>" +
       (y.line ? '<p class="mxph-you__line">' + esc(y.line) + "</p>" : "") +
@@ -351,10 +350,10 @@
   }
   function runHTML(top, api) {
     if (!top || !top.length) return "";
-    var esc = api.esc, h = '<p class="mxph-lbl">Running order · cards held</p><ol class="mxph-run" aria-label="Running order">';
+    var esc = api.esc, h = '<p class="mxph-lbl">Running order</p><ol class="mxph-run" aria-label="Running order">';
     top.forEach(function (r, i) {
       if (i > 0 && r.p > top[i - 1].p + 1) h += '<li class="is-gap" aria-hidden="true">...</li>';
-      h += '<li class="' + (r.me ? "is-me" : "") + '"><span class="mxph-p">' + r.p + "</span>" + plate(r.pl, r.mk, r.red) + '<span class="mxph-n">' + esc(r.nm) + (r.me ? " (you)" : "") + '</span><span class="mxph-k">' + (r.k < 0 ? "out" : r.k) + "</span></li>";
+      h += '<li class="' + (r.me ? "is-me" : "") + '"><span class="mxph-p">' + r.p + "</span>" + plate(r.pl, r.mk, r.red) + '<span class="mxph-n">' + esc(r.nm) + (r.me ? " (you)" : "") + '</span><span class="mxph-k">' + (r.k < 0 ? "out" : "") + "</span></li>";
     });
     return h + "</ol>";
   }
@@ -456,7 +455,7 @@
     bCss(); bst.st = st; bst.api = api; bEst(R);
     if (bst.k !== R.k) { bst.k = R.k; if (bst.sentK !== R.k) bst.sentK = null; }
     var who = document.querySelector(".mxph .mxph-who"), box = document.querySelector(".mxph .mxph-box"), au = document.getElementById("mxAuto");
-    if (who && R.head) { var hd = document.getElementById("mxBHead"); if (!hd) { hd = document.createElement("p"); hd.id = "mxBHead"; hd.className = "mxph-bhead"; who.parentNode.insertBefore(hd, who.nextSibling); } hd.textContent = R.head + (R.pile ? " · lowest card off the gate: down in the pack" : ""); }
+    if (who && R.head) { var hd = document.getElementById("mxBHead"); if (!hd) { hd = document.createElement("p"); hd.id = "mxBHead"; hd.className = "mxph-bhead"; who.parentNode.insertBefore(hd, who.nextSibling); } hd.textContent = R.head + (R.pile ? " · down in the pack" : ""); }
     var btn = document.getElementById("mxBGo");
     if (R.fast) {   /* fast hands: nothing to flip and no shot clock: the cards turn by themselves (no Flip button, no ring, no Auto switch) */
       if (btn) btn.remove(); clearInterval(bst.ringT); bst.ringT = 0;
@@ -466,8 +465,8 @@
     if (!btn) { btn = document.createElement("button"); btn.type = "button"; btn.id = "mxBGo"; btn.className = "opt bg-btn bg-btn--block opt--seat mxph-go mxph-bgo"; btn.setAttribute("data-seat", String(api.seat() || 1));
       if (box) box.parentNode.insertBefore(btn, box); else if (au) au.parentNode.insertBefore(btn, au.nextSibling); else (document.querySelector(".mxph") || document.body).appendChild(btn); }
     btn.onclick = function () { bTap(); };
-    if (au) { var sm = au.querySelector("small"); if (sm) sm.textContent = isAuto ? "On: your card flips every 10 s" : "Off: flip every 10 s (miss one and Auto takes over)";
-      au.onclick = function () { autoLocal = !bAuto(); autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); var s2 = au.querySelector("small"); if (s2) s2.textContent = autoLocal ? "On: your card flips every 10 s" : "Off: flip every 10 s (miss one and Auto takes over)"; bPaint(); }; }
+    if (au) { var sm = au.querySelector("small"); if (sm) sm.textContent = isAuto ? "On: the TV plays your turn every 10 s" : "Off: tap Go every 10 s (miss one and Auto takes over)";
+      au.onclick = function () { autoLocal = !bAuto(); autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); var s2 = au.querySelector("small"); if (s2) s2.textContent = autoLocal ? "On: the TV plays your turn every 10 s" : "Off: tap Go every 10 s (miss one and Auto takes over)"; bPaint(); }; }
     if (R.bline) { var yl = document.querySelector(".mxph-you__line"); if (!yl) { var yb = document.querySelector(".mxph-you"); if (yb) { yl = document.createElement("p"); yl.className = "mxph-you__line"; yb.appendChild(yl); } } if (yl) yl.textContent = R.bline; }
     bPaint();
     if (!bst.ringT) bst.ringT = setInterval(bPaint, 100);
@@ -479,16 +478,16 @@
     var down = R.downTo > now ? Math.max(1, Math.ceil((R.downTo - now) / 1000)) : 0, lbl, sub, ring = false;
     if (R.fin) { lbl = "Finished"; sub = "watch the others to the line"; }
     else if (down) { lbl = "Down"; sub = "back on the bike in " + down + " s"; }
-    else if (auto) { lbl = "Auto · tap to flip yourself"; sub = "your card flips every 10 s"; }
-    else if (sent) { lbl = "Your card is in"; sub = (R.mine != null ? cardName(R.mine) + " · " : "") + "battle in " + sec + " s"; }
-    else { lbl = "Flip"; sub = "miss it and Auto flip takes over"; ring = R.lock >= 0; }
+    else if (auto) { lbl = "Auto · tap to take over"; sub = "Auto plays your turn every 10 s"; }
+    else if (sent) { lbl = "Your turn is in"; sub = "next turn in " + sec + " s"; }
+    else { lbl = "Go"; sub = "miss it and Auto takes over"; ring = R.lock >= 0; }
     var html = '<span class="mxph-shot" aria-hidden="true"><b></b></span>' + bEsc(lbl) + "<small>" + bEsc(sub) + "</small>"; if (btn.getAttribute("data-h") !== html) { btn.setAttribute("data-h", html); btn.innerHTML = html; }
     var nb = btn.querySelector(".mxph-shot b"), tx = String(Math.max(0, Math.ceil(left / 1000))); if (nb && nb.textContent !== tx) nb.textContent = tx;
     btn.disabled = !!R.fin; btn.classList.toggle("mx-ring", ring);
     if (ring) { btn.style.setProperty("--ring", Math.max(0, Math.min(1, left / 9250)).toFixed(3)); btn.classList.toggle("is-low", left < 3000); }
     /* THE CEO'S RULE on this phone: the ring ran out with no flip (and he is not down): Auto on, the toast, the TV told */
     if (ring && left <= 0 && R.clk && R.clk.run && bst.outK !== R.k) { bst.outK = R.k; autoLocal = true; autoAt = Date.now();
-      if (bst.api) { bst.api.view({ auto: true, clock: true, k: R.k }); bst.api.toast("Auto flip is on: your card flips every 10 s. Tap Flip to play your own cards."); }
+      if (bst.api) { bst.api.view({ auto: true, clock: true, k: R.k }); bst.api.toast("Auto is on: it plays your turn every 10 s. Tap Go to take over."); }
       var au = document.getElementById("mxAuto"); if (au) au.setAttribute("aria-checked", "true"); bPaint(); }
   }
   function bTap() {

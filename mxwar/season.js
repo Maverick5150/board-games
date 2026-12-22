@@ -294,7 +294,28 @@ function startRace(G){
    (0 = none) and the night's researched best lap (0 = none) */
 function timeInfo(G,RG,r){
   var R=null; try{ R=Round.realRace(G.cal[G.ri],RG.F,r.kind,r.i); }catch(e){ R=null; }
-  return {series:G.series,year:G.year,kind:r.kind,L:r.len,p:r.lap>0?r.lap:(RG.lapS||lapOf(G)),fl:r.fl>0?r.fl:0,b:R&&R.b>0?R.b:0,beat:true,fmt:raceFmt(G,RG,r,R),keepLen:!!(G.o.len&&+G.o.len[r.kind]>=1)};   /* (keepLen: a lap count the player or a test chose is never scaled to the quicker laps, beat.js PACE_SX) */
+  var info={series:G.series,year:G.year,kind:r.kind,L:r.len,p:r.lap>0?r.lap:(RG.lapS||lapOf(G)),fl:r.fl>0?r.fl:0,b:R&&R.b>0?R.b:0,beat:true,fmt:raceFmt(G,RG,r,R),keepLen:!!(G.o.len&&+G.o.len[r.kind]>=1)};   /* (keepLen: a lap count the player or a test chose is never scaled to the quicker laps, beat.js PACE_SX) */
+  try{ firstLap(G,info); }catch(e){}   /* (fix19: the first lap on this round's course; nothing when the course scripts are not loaded) */
+  return info;
+}
+/* THE FIRST LAP AT THE LAP'S OWN PACE (fix19, the CEO 2026-12-22: "with the older tracks they start off slowly ... the riders and physics should be real pace"; BG_audit/games/mxwar/fix19).
+   The model rides lap 1 in two parts: the funnel from the gate to turn 1 (the share t1 of the first lap, beat.js) and then the rest of the lap at one speed. Both used to be
+   fixed shares of the first lap's time (t1 = 0.12, a first lap = the researched one or the typical lap), whatever this round's course is like: on a short start straight
+   (Redbud, Southwick: turn 1 at 75-100 m) the field crawled for 15-20 s at a fifth of its pace; on the templates' 711 m outdoor start path it left like a rocket (177 km/h
+   in 3 s); and a researched first lap that does not fit the layout's road made lap 1 up to 4x quicker than lap 2. Now the first lap's road time and the standing start's
+   own time to turn 1 come from the course the 3D view builds for this round (Layouts.startInfo: the same pick and fit), at the later laps' pace: t1 = the funnel's share
+   (so the gate -> turn 1 is the standing start's natural time) and fl = the road of lap 1 at the lap's pace; the researched first lap is kept when it is within a tenth of
+   that pace (the lap 1 after turn 1 then rides within 10% of lap 2). Pure and deterministic from the round's numbers (the TV, a solo page and a replay agree); a page without
+   the course scripts keeps the old shares. */
+var FL_BAND=0.05;   /* lap 1 after turn 1 may ride this much quicker / slower than lap 2 and still keep the researched first lap */
+function firstLap(G,info){
+  var Ly=MX.Layouts, B=MX.Beat; if(!Ly||!Ly.startInfo||!B||!B.paceOf||!(info.p>0)||!G.cal||!G.cal.length) return;
+  var c=G.cal[Math.min(G.ri,G.cal.length-1)], pace=B.paceOf(G.series), p=info.p*pace;   /* (the fast hands' pace: the model's lap is p x pace, the lap the 3D view fits its course to) */
+  var si=Ly.startInfo(G.series,G.year,c.n||(G.ri+1),c,p); if(!si) return;
+  var rate2=si.Tlap/p, flG=si.T1/rate2, tau=si.th/si.T1;   /* flG: lap 1's road at the later laps' pace (model seconds); tau: the standing start's share of it */
+  var lo=flG*(tau+(1-tau)/(1+FL_BAND)), hi=flG*(tau+(1-tau)/(1-FL_BAND));   /* the first laps whose ride after turn 1 is within the band of lap 2 */
+  var fl=info.fl>0?info.fl*pace:flG; fl=Math.max(lo,Math.min(hi,fl));
+  info.fl=Math.round(fl/pace*1000)/1000; info.t1=Math.round(si.th/rate2/fl*10000)/10000;
 }
 /* mxbeat: the race's real format (ACTION-PLAN-v3.md 2.4): "M min + K laps" = a timed race (the clock runs M minutes, x 0.5 at Half length, then the
    leader's next crossing starts the last K laps), else a lap count (null). The race's own researched rule ("20 min + 1 lap" in the night's lap chart)
@@ -386,7 +407,7 @@ function endRace(G){
   /* brief-47 (the CEO: "the highest card wins"): a race ranked by cards (race.js o.rank) keeps every rider's cards at the flag for the results lines; an older race has none */
   if(R.o&&R.o.rank==="cards"){ var cd={}; R.r.forEach(function(p){ cd[p.id]=p.out?0:p.pk.length; }); G.last.rank="cards"; G.last.cards=cd; }
   var cal=G.cal[G.ri];
-  log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(G.last.rank==="cards"?" with "+G.last.cards[order[0]]+" cards":"")+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
+  log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
   ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null});
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
   G.race=null; G.rmap=null; G.rkey=null;

@@ -304,12 +304,14 @@
   .mx-hres[hidden]{display:none}
   /* NO CARDS ON THE RACE PICTURE (the CEO, 2026-12-21: "the card box on the bottom left of the screen ... the cards shouldn't be on the screen at all. Just completely remove the cards off the screen"):
      over the 3D race neither the cards window (the resting chip, the corner window, the big one) nor the hand-result card is shown; the race, its tower, the banners and the Flip / Auto
-     buttons stay. The 2D track (no WebGL, or Classic 2D) keeps its cards window: it is that view's only table. */
-  body.mx-3d .mx-table, body.mx-3d .mx-hres{display:none !important}
-  /* ... and the timing tower has no card column over the 3D race (its row keeps the place, the name, the last lap and the gap) */
-  body.mx-3d .mx-tw__c{display:none !important}
-  html body.mx-3d .mx-tw li{grid-template-columns:1.6rem auto minmax(0,1fr) 3.7rem 4.3rem}
-  html[data-tv] body.mx-3d .mx-tw li{grid-template-columns:1.6rem auto minmax(0,1fr) 4.2rem 4.4rem}
+     buttons stay.
+     fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): the flat 2D track too (no WebGL, Classic 2D, a lost GPU): no cards window, no hand-result card, no card column in the
+     tower, no Battle board button. The engine and the decks go on underneath (game.js still fills these nodes: they are never drawn). */
+  body.bg-app .mx-table, body.bg-app .mx-hres, body.bg-app #boardBtn{display:none !important}
+  /* ... and the timing tower has no card column (its row keeps the place, the name, the last lap and the gap) */
+  body.bg-app .mx-tw__c{display:none !important}
+  html body.bg-app .mx-tw li{grid-template-columns:1.6rem auto minmax(0,1fr) 3.7rem 4.3rem}
+  html[data-tv] body.bg-app .mx-tw li{grid-template-columns:1.6rem auto minmax(0,1fr) 4.2rem 4.4rem}
   .mx-hres.is-win{--hr:#46d17c} .mx-hres.is-lose{--hr:#ff5a4d} .mx-hres.is-war{--hr:#f5b53d}
   .mx-hres__l{font:700 var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200); max-width:7rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .mx-hres__l--y{grid-area:yl} .mx-hres__l--t{grid-area:tl}
@@ -981,7 +983,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
           <p class="mx-vdesc" id="fieldDesc" style="margin:0"></p>
           <div class="bg-rows mx-autorow">
             <button class="bg-row" id="autoRow" type="button" role="switch" aria-checked="false">
-              <span class="bg-row__main"><span class="bg-row__title">Auto-flip</span><span class="bg-row__desc">Your card turns by itself as the leader starts each lap. Switch it off any time.</span></span>
+              <span class="bg-row__main"><span class="bg-row__title">Auto turns</span><span class="bg-row__desc">Your turn plays by itself as the leader starts each lap. Switch it off any time.</span></span>
               <span class="bg-toggle" aria-hidden="true"></span>
             </button>
           </div>
@@ -990,7 +992,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
       <section class="mx-sec mx-sec--speed" aria-labelledby="speedHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
         <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
-        <p class="mx-legend" id="speedNote" data-stage-text>The cards, banners and results. The race itself always runs in real time: a lap takes as long as a real lap.</p>
+        <p class="mx-legend" id="speedNote" data-stage-text>The banners and results. The race itself always runs in real time: a lap takes as long as a real lap.</p>
         <div class="bg-section mx-subhead"><h2 class="bg-eyebrow" id="skillHead" data-stage-text>Computer skill</h2></div>
         <div class="bg-seg bg-seg--text" id="skillSeg" role="group" aria-labelledby="skillHead"><button type="button" data-k="easy" aria-pressed="false">Easy</button><button type="button" data-k="normal" class="on" aria-pressed="true">Normal</button><button type="button" data-k="hard" aria-pressed="false">Hard</button></div>
         <p class="mx-legend" id="skillNote" data-stage-text></p>
@@ -1103,7 +1105,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
       <button class="mx-cambtn" id="camBtn" type="button" data-icon="camera" aria-label="Change the camera" hidden><span id="camName">Director</span></button>
       <div class="mx-dust" id="dust" aria-hidden="true"></div>
       <div class="mx-gate" id="gate" aria-hidden="true"></div>
-      <div class="mx-table is-pip" id="table">
+      <div class="mx-table is-pip" id="table" hidden aria-hidden="true">
         <div class="mx-slot" id="youSlot"><span class="mx-slot__lab" id="youLab">Your card</span><div class="mx-card" id="youCard"></div><span class="mx-slot__who" id="youWho"></span></div>
         <div class="mx-mid" id="midNote"><b id="midBig"></b><span id="midSmall"></span></div>
         <div class="mx-slot" id="topSlot"><span class="mx-slot__lab" id="topLab">Top card</span><div class="mx-card" id="topCard"></div><span class="mx-slot__who" id="topWho"></span></div>
@@ -1120,7 +1122,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
     <div class="mx-acts" id="acts" data-toast-avoid>
       <button class="bg-btn bg-btn--primary bg-btn--lg" id="flipBtn" type="button" data-focus-first><span class="bg-btn__label" id="flipLabel">Flip</span><span class="bg-btn__sub" id="flipSub"></span></button>
       <button class="bg-row mx-auto" id="autoBtn" type="button" role="switch" aria-checked="false"><span class="bg-row__main"><span class="bg-row__title">Auto</span></span><span class="bg-toggle" aria-hidden="true"></span></button>
-      <button class="bg-btn bg-btn--secondary" id="boardBtn" type="button" data-icon="board" aria-haspopup="dialog">Battle board</button>
+      <button class="bg-btn bg-btn--secondary" id="boardBtn" type="button" data-icon="board" aria-haspopup="dialog" hidden>Battle board</button>
       <button class="bg-btn bg-btn--secondary mx-stdbtn" id="stdBtn" type="button" data-icon="board" aria-pressed="false"><span id="stdLab">Standings</span></button>
       <button class="bg-btn bg-btn--secondary" id="skipBtn" type="button" aria-haspopup="dialog" hidden>Skip to the finish</button>
     </div>
@@ -1180,6 +1182,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="beat.js"></script>
 <script src="round.js"></script>
 <script src="season.js"></script>
+<script src="course.js"></script><script src="layouts.js"></script><script src="data/tracks.js"></script>
 <script src="journal.js"></script>
 <script src="memory.js"></script>
 <script src="announce-lines.js"></script>
