@@ -581,7 +581,7 @@ export function create(host,hooks){
   const BW=new THREE.Matrix4(), keepCam=new THREE.Vector3();
   // [hook:sound]
   /* what the engine sounds read (getters: no allocation per frame); clock = the race clock's own step this frame (0 while it waits) */
-  const ENG={ clock:0, dt:0, cam:cam, get st(){ return RST; }, get n(){ return N; }, get mode(){ return mode; }, get finished(){ return finished; }, get replay(){ return CAMS.replaying(); }, get subj(){ return CAMS.subject(); }, get tier(){ return QUAL.tierName; }, get lo(){ return LO; } };
+  const ENG={ clock:0, dt:0, cam:cam, get st(){ return RST; }, get n(){ return N; }, get mode(){ return mode; }, get finished(){ return finished; }, get replay(){ return CAMS.replaying(); }, get subj(){ return CAMS.subject(); }, get tier(){ return QUAL.tierName; }, get lo(){ return LO; }, get year(){ return lastRace&&lastRace.year?lastRace.year|0:0; }, get venue(){ return C&&C.kind==="outdoor"?"outdoor":"stadium"; } };   /* (brief 67: the season's year picks 4-stroke or 2-stroke engines, the venue the room: a stadium's slap and crowd or open-air wind) */
   // [/hook:sound]
   function step(dt){
     if(!C||!R) return;
