@@ -1648,6 +1648,7 @@ function playTrouble(){
   var START={red:0, green:7, yellow:14, blue:21};
   var active=computeActive(order);
   var TR=window.TroubleRules, rules=TR.rulesFor(trCfg.version,trCfg.over);   // the lobby's Version + rule switches (trouble/rules.js, shared with the solo page); fixed for this game (Play again restores them first)
+  var trVer=TR.versionOf(trCfg.version).id, trRes=psTake(), PAt=window.PartySave&&PartySave.adapters.trouble, trLast=null;   // brief 64: trRes = a saved game that is being continued ({env}); PAt = Trouble's snapshot adapter (firestick/partysave.js); trLast = the snapshot taken at the top of the latest turn
   var human={}; active.forEach(function(c){ human[c]=!!seat[c]; });
   leaveHandler=function(c){ human[c]=false; };                // a phone left: the computer plays that colour
   rejoinHandler=function(c){ human[c]=true; };                // getting back in: a phone took the seat (by invite): its turns go to the phone again
@@ -1848,7 +1849,7 @@ function playTrouble(){
     gameFrame("tboard",'<i class="tb-pulse" id="domePulse" aria-hidden="true"><svg viewBox="0 0 200 200" focusable="false"><circle cx="100" cy="100" r="94" fill="none" stroke="currentColor" stroke-width="5"/></svg></i>'); svg=$("tboard");
     pulseEl=$("domePulse"); build();
     startPulse(pulseEl,function(){ return live()&&!over; });
-    if(active.length>1){
+    if(active.length>1&&!trRes){   // a continued game has no who-goes-first show: its turn comes from the save
       var nm=function(c){ return seat[c]?players[seat[c]].name:cpuName(c); };
       var ro=TR.whoFirst(rules,active,playerOne(),Math.random), last=ro.rounds[ro.rounds.length-1];   // trouble/rules.js: "youngest" = Player 1's seat, no pop; otherwise everyone pops once, ties pop again
       turn=ro.turn;
@@ -1877,7 +1878,7 @@ function playTrouble(){
       }
     }
     while(!over && live()){
-      var c=active[turn]; die=0; renderPegs(); tvTurn();
+      var c=active[turn]; trKeep(); psNote(); die=0; renderPegs(); tvTurn();   // brief 64: the game is kept at the top of every turn (before the pop, never mid-roll or mid-move)
       var repop=sixStreak>0;   // the 6 popped before earned this pop (the same player pops again)
       if(!repop) gs.turns++;   // brief 57: a new turn for the Victory numbers (a re-pop after a 6 is the same turn, as on the solo page)
       if(repop){   // the solo page's words for it ("Rolled a 6 — roll again!" for the player, "X rolls again…" for the others)
@@ -1927,6 +1928,17 @@ function playTrouble(){
     if(!(trP1&&okp(trP1))){ trP1=null; Object.keys(players).some(function(pid){ if(okp(pid)){ trP1=pid; return true; } return false; }); }
     return trP1?players[trP1].color:null;
   }
+  /* brief 64: Save and continue. trKeep() takes a plain copy of everything the game needs at the top of a turn; the host writes it (psNote). A continued game puts it all back here, before the first screen is drawn:
+     the pegs, whose turn it is (and a pending extra pop after a 6), the turn and bump counts of the Victory screen and the computers' brains. The Version and the rules come back through the lobby settings (cfgBack). */
+  function trKeep(){ if(!PAt) return; try{ trLast=PAt.pack({cols:active,pegs:pegs,turn:turn,sixStreak:sixStreak,turns:gs.turns,bumps:gs.bumps,ver:trVer,rules:rules,brains:aiBrains}); }catch(e){} }
+  if(trRes){
+    if(!PAt) throw new Error("no Trouble save adapter");
+    var tsv=trRes.env.snap; if(PAt.check(tsv,trRes.env)||tsv.cols.join()!==active.join()) throw new Error("the saved game does not fit the seats");
+    active.forEach(function(c){ pegs[c]=tsv.pegs[c].slice(); });
+    turn=tsv.turn; sixStreak=tsv.sixStreak; gs.turns=tsv.turns; gs.bumps=tsv.bumps; aiBrains=PAt.unpack(tsv).brains||{};
+    trKeep();
+  }
+  if(PAt) psRegister({gv:PAt.gv,snapshot:function(){ return trLast; },text:function(){ return PAt.progress(trLast); }});
   run();
 }
 
@@ -1960,6 +1972,7 @@ function playSorry(){
   leaveHandler=function(c){ human[c]=false; };                // a phone left: the computer plays that colour
   rejoinHandler=function(c){ human[c]=true; };                // getting back in: a phone took the seat (by invite): its turns go to the phone again
   var deck=shuffle(buildDeck()), over=false;
+  var srRes=psTake(), PAs=window.PartySave&&PartySave.adapters.sorry, srLast=null, srTurn=0, srAgain=false;   // brief 64: srRes = a saved game that is being continued ({env}); PAs = Sorry!'s snapshot adapter (firestick/partysave.js); srLast = the snapshot taken at the top of the latest turn; srTurn / srAgain = whose draw it is, and whether a 2 draws again
 
   function allP(){ var a=[]; active.forEach(function(c){ a=a.concat(pawns[c]); }); return a; }
   function stepFwd(color,loc){ if(loc.t==="start"||loc.t==="home")return null; if(loc.t==="ring"){ if(loc.i===SAFE_ENTRY[color])return{t:"safe",j:0}; return{t:"ring",i:(loc.i+1)%60}; } if(loc.t==="safe")return loc.j<4?{t:"safe",j:loc.j+1}:{t:"home"}; return null; }
@@ -2179,8 +2192,10 @@ function playSorry(){
   }
   async function run(){
     gameFrame("sboard"); svg=$("sboard"); build();
-    var turn=0;
-    if(hasFirstShow()&&active.length>1){   // step 10, who goes first: each flips a card, the highest number first (a Sorry! card counts 0), ties flip again
+    var turn=srTurn, again2=srAgain;   // a 2 draws again: the same turn, as on the solo page's turn counter (a continued game starts from its save)
+    function srKeep(){ if(!PAs) return; try{ srLast=PAs.pack({cols:active,pawns:srLocs(),deck:deck,turn:turn,again2:again2,turns:gs.turns,bumps:gs.bumps,brains:sBrains}); }catch(e){} }   // brief 64: a plain copy of everything the game needs at the top of a turn
+    if(srRes) srKeep();   // a continued game can be saved again before its first draw
+    if(hasFirstShow()&&active.length>1&&!srRes){   // step 10, who goes first: each flips a card, the highest number first (a Sorry! card counts 0), ties flip again; a continued game has none
       var cut=shuffle(buildDeck()), res=BG().firstPlayer.resolve(active.length,function(){ return cut.pop(); },{rank:function(v){ return v==="sorry"?0:v; }});
       turn=res.winner; centerCard(null,active[turn],nmOf(active[turn]),true);
       setStatus('<span class="dot" style="background:var(--gold-300)"></span> Flipping for the first turn…');   /* review step 10: no spoiler */
@@ -2189,9 +2204,8 @@ function playSorry(){
         result:function(w){ return {title:nmOf(active[w])+" goes first",sub:"The highest card goes first; play goes clockwise."}; }},active[turn],null,live);
       if(!live()) return;
     }
-    var again2=false;   // a 2 draws again: the same turn, as on the solo page's turn counter
     while(!over && live()){
-      var c=active[turn]; if(!again2) gs.turns++; again2=false; waitAllExcept(c,c);
+      var c=active[turn]; srKeep(); psNote(); if(!again2) gs.turns++; again2=false; waitAllExcept(c,c);
       setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+(seat[c]?players[seat[c]].name:cpuName(c)+" (CPU)")+" — "+(human[c]?"draw on your phone":"drawing…"));
       centerCard(null,c,(seat[c]?players[seat[c]].name:cpuName(c)),true);
       if(human[c]){ await ask(c,"Your turn","Draw a card",[{id:"draw",label:"🂠 DRAW A CARD"}],{card:{back:true,color:c,who:(seat[c]?players[seat[c]].name:cpuName(c))}}); }
@@ -2215,6 +2229,17 @@ function playSorry(){
       await sleep(300);
     }
   }
+  /* brief 64: Save and continue. srLocs() = where every pawn is (a pawn's id is its place in the list). A continued game puts the pawns, the draw pile, whose draw it is, the counts of the Victory screen and the
+     computers' brains back here, before the first screen is drawn. */
+  function srLocs(){ var o={}; active.forEach(function(c){ o[c]=pawns[c].map(function(p){ return p.loc; }); }); return o; }
+  if(srRes){
+    if(!PAs) throw new Error("no Sorry! save adapter");
+    var ssv=srRes.env.snap; if(PAs.check(ssv,srRes.env)||ssv.cols.join()!==active.join()) throw new Error("the saved game does not fit the seats");
+    var scp=PAs.unpack(ssv);
+    active.forEach(function(c){ pawns[c].forEach(function(p,i){ p.loc=scp.pawns[c][i]; }); });
+    deck=scp.deck; srTurn=scp.turn; srAgain=scp.again2; gs.turns=scp.turns; gs.bumps=scp.bumps; sBrains=scp.brains||{};
+  }
+  if(PAs) psRegister({gv:PAs.gv,snapshot:function(){ return srLast; },text:function(){ return PAs.progress(srLast); }});
   run();
 }
 

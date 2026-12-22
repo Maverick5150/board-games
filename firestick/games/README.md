@@ -99,7 +99,7 @@ are the host's own rows: nothing to do. Style the lobby with CSS scoped by `html
 The Party save: the lobby's Save / Load keep the settings (`cfg` rides along as `pg`, per game: `party-<id>`). A phone that drops reconnects to its seat and gets its view back.
 
 **Saving a game in progress (brief 63, OPTIONAL; no plugin has to change).** The TV can keep a running game in its own storage (`firestick/partysave.js`, key `bg_psave_<id>`, one slot per game; solo saves
-are other keys and are never read or written) and offer "Continue last game" in that game's lobby, and a "Save and quit" row in the Menu. Risk and 500 Rummy do it. A plugin opts in with TWO calls; a game that never
+are other keys and are never read or written) and offer "Continue last game" in that game's lobby, and a "Save and quit" row in the Menu. Risk, 500 Rummy, Monopoly, Trouble and Sorry! do it (their adapters are in `partysave.js`). A plugin opts in with TWO calls; a game that never
 calls them shows no new button anywhere:
 
 | Saving | |

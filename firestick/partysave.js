@@ -12,8 +12,8 @@
    so on the TV only when the player asked for the save.
    A finished game clears its slot (the host calls del). Nothing here ever deletes a slot of another game.
 
-   A GAME'S TWO JOBS. snapshot() -> plain data (or null when there is nothing to keep right now); restore(snap) -> the game's state again. The built-in games (Risk, 500 Rummy)
-   have their adapters in this file (adapters.risk / adapters.rummy500: pack, check, unpack, progress) so they can be tested without a page; a plugin game opts in with
+   A GAME'S TWO JOBS. snapshot() -> plain data (or null when there is nothing to keep right now); restore(snap) -> the game's state again. The built-in games (Risk, 500 Rummy, Monopoly, Trouble, Sorry!)
+   have their adapters in this file (adapters.<id>: pack, check, unpack, progress) so they can be tested without a page; a plugin game opts in with
    H.saveable({snapshot, restore}) (firestick/games/README.md). A snapshot that fails the checks is refused with a plain message and removed: a corrupted, old-format
    or wrong-game save never throws and never reaches the game. */
 (function(g){
@@ -230,7 +230,108 @@ var monopoly={
   }
 };
 
-var adapters={risk:risk,rummy500:rummy500,monopoly:monopoly};
+/* ---------------- Trouble and Sorry! (brief 64) ----------------
+   Both are the Party TV page's own games (the board logic lives in firestick/index.html), so, like Monopoly, the HOST builds the snapshot (at the TOP of every turn: before the pop / the draw, never mid-roll,
+   mid-move or mid-animation) and this file only packs a plain copy, checks it and says the progress in words. A snapshot that fails check() is refused with a plain message and removed.
+   What is kept: the pieces, whose turn it is (and the "pops again after a 6" / "draws again after a 2" state), the Version and the rules (Trouble), the draw pile (Sorry!: the game has no discard pile and no
+   card in hand at the start of a turn), the turn and bump counters of the Victory screen, and the computers' brains (the solo pages start their brains fresh; here the saved game plays on exactly as it would have). */
+function msBad(env){ return !!env&&env.ms!=null&&!(isNum(env.ms)&&env.ms>=0&&env.ms<=3.2e9); }   // the play time so far: a plain non-negative number
+function isObj(x){ return !!x&&typeof x==="object"&&!Array.isArray(x); }
+function seatsMatch(cols,env){ if(!env||!Array.isArray(env.seats)) return true; if(env.seats.length!==cols.length) return false; for(var i=0;i<cols.length;i++) if(env.seats[i].c!==cols[i]) return false; return true; }
+function colsOk(cols,order,min,max){   // 2-4 distinct colours of the game, in the game's own play order
+  if(!Array.isArray(cols)||cols.length<min||cols.length>max) return false;
+  var last=-1; for(var i=0;i<cols.length;i++){ var k=typeof cols[i]==="string"?order.indexOf(cols[i]):-1; if(k<0||k<=last) return false; last=k; } return true;
+}
+function brainMap(b,cols,ok){   // {colour: brain} for the colours at the table; ok(brain) checks one brain's own fields
+  if(b==null) return true; if(!isObj(b)) return false;
+  var ks=Object.keys(b); for(var i=0;i<ks.length;i++){ if(cols.indexOf(ks[i])<0||!isObj(b[ks[i]])||!ok(b[ks[i]])) return false; } return true;
+}
+var BR_BASES={balanced:1,bold:1,reserved:1};
+function brainCommon(b){ return typeof b.base==="string"&&BR_BASES[b.base]===1&&isInt(b.bumps)&&b.bumps>=0&&b.bumps<=1e6&&isInt(b.games)&&b.games>=0&&b.games<=1e6; }
+function countMap(m,keys){ if(!isObj(m)) return false; var ks=Object.keys(m); for(var i=0;i<ks.length;i++){ if(!keys[ks[i]]||!isInt(m[ks[i]])||m[ks[i]]<0||m[ks[i]]>1e6) return false; } return true; }
+
+var TR_ORDER=["red","green","yellow","blue"], TR_START={red:0,green:7,yellow:14,blue:21}, TR_ALL={red:1,green:1,yellow:1,blue:1};
+var trouble={
+  gv:1,
+  /* o = {cols, pegs, turn, sixStreak, turns, bumps, ver, rules, brains}: a plain copy (the live game's objects are never shared with the saved one) */
+  pack:function(o){ return JSON.parse(JSON.stringify({cols:o.cols,pegs:o.pegs,turn:o.turn,sixStreak:o.sixStreak,turns:o.turns,bumps:o.bumps,ver:o.ver,rules:o.rules,brains:o.brains||{}})); },
+  unpack:function(sn){ return JSON.parse(JSON.stringify(sn)); },
+  /* the turn that is about to be played (a pop after a 6 is the same turn as the 6) */
+  turnNo:function(sn){ var t=sn&&isInt(sn.turns)?sn.turns:0; return Math.max(1,sn&&sn.sixStreak>0?t:t+1); },
+  progress:function(sn){
+    var s="turn "+trouble.turnNo(sn), TR=g.TroubleRules;
+    try{ if(TR&&sn&&(sn.ver!=="classic"||TR.isCustom(sn.ver,sn.rules))) s+=", "+TR.versionName(sn.ver,sn.rules); }catch(e){}   // the Version is named when it is not plain Classic
+    return s;
+  },
+  check:function(sn,env){
+    var TR=g.TroubleRules; if(!TR||!TR.versionOf||!TR.VERSIONS) return "Trouble is not loaded";
+    if(!isObj(sn)) return "bad";
+    if(msBad(env)) return "time";
+    if(!colsOk(sn.cols,TR_ORDER,2,4)) return "players";
+    var cols=sn.cols; if(!seatsMatch(cols,env)) return "players";
+    if(!isInt(sn.turn)||sn.turn<0||sn.turn>=cols.length) return "turn";
+    if(!isInt(sn.sixStreak)||sn.sixStreak<0||sn.sixStreak>60) return "turn";
+    if(!isInt(sn.turns)||sn.turns<0||sn.turns>100000||!isInt(sn.bumps)||sn.bumps<0||sn.bumps>100000) return "counts";
+    // the Version and the three rules the game was started with: the lobby settings (env.cfg.tr, which the host puts back) must be exactly these, or the game would play other rules than the saved ones
+    var vok=false; TR.VERSIONS.forEach(function(v){ if(v.id===sn.ver) vok=true; }); if(!vok) return "rules";
+    var r=sn.rules; if(!isObj(r)||(r.first!=="highest"&&r.first!=="youngest")||typeof r.oneExtra!=="boolean"||typeof r.roll1!=="boolean") return "rules";
+    if(env){ var cf=env.cfg&&env.cfg.tr; if(!isObj(cf)) return "rules";
+      var vv=null; TR.VERSIONS.forEach(function(v){ if(v.id===cf.version) vv=v; }); if(!vv||vv.id!==sn.ver) return "rules";
+      var rr=TR.rulesFor(cf.version,cf.over); if(rr.first!==r.first||!!rr.oneExtra!==r.oneExtra||!!rr.roll1!==r.roll1) return "rules"; }
+    // the pegs: each colour has four, each at home (null), on the track (0-27 from its own start) or in its finish (28-31); nobody shares a space; a finished game is not kept
+    if(!isObj(sn.pegs)) return "pegs"; var pk=Object.keys(sn.pegs); for(var q=0;q<pk.length;q++) if(cols.indexOf(pk[q])<0) return "pegs";
+    var taken={};
+    for(var i=0;i<cols.length;i++){ var c=cols[i], a=sn.pegs[c]; if(!Array.isArray(a)||a.length!==4) return "pegs";
+      var own={}, fin=0;
+      for(var k=0;k<4;k++){ var d=a[k]; if(d===null) continue; if(!isInt(d)||d<0||d>31||own[d]) return "pegs"; own[d]=1;
+        if(d<=27){ var ab=(TR_START[c]+d)%28; if(taken[ab]) return "pegs"; taken[ab]=c; } else fin++; }
+      if(fin===4) return "finished"; }
+    if(!brainMap(sn.brains,cols,function(b){
+      if(!brainCommon(b)||!countMap(b.bumpedBy,TR_ALL)) return false;
+      if(b.last!==null){ if(!Array.isArray(b.last)||b.last.length!==4) return false; for(var z=0;z<4;z++){ var x=b.last[z]; if(x!==null&&(!isInt(x)||x<0||x>31)) return false; } }
+      return true; })) return "brains";
+    return "";
+  }
+};
+
+var SR_ORDER=["red","blue","yellow","green"], SR_ALL={red:1,blue:1,yellow:1,green:1}, SR_DECK={1:5,2:4,3:4,4:4,5:4,7:4,8:4,10:4,11:4,12:4,sorry:4};
+function srLoc(l){ if(!isObj(l)) return false; if(l.t==="start"||l.t==="home") return true; if(l.t==="ring") return isInt(l.i)&&l.i>=0&&l.i<60; if(l.t==="safe") return isInt(l.j)&&l.j>=0&&l.j<=4; return false; }
+var sorry={
+  gv:1,
+  /* o = {cols, pawns:{colour:[loc x4]}, deck, turn, again2, turns, bumps, brains} (a pawn's id is its place in the list) */
+  pack:function(o){ return JSON.parse(JSON.stringify({cols:o.cols,pawns:o.pawns,deck:o.deck,turn:o.turn,again2:!!o.again2,turns:o.turns,bumps:o.bumps,brains:o.brains||{}})); },
+  unpack:function(sn){ return JSON.parse(JSON.stringify(sn)); },
+  turnNo:function(sn){ var t=sn&&isInt(sn.turns)?sn.turns:0; return Math.max(1,sn&&sn.again2?t:t+1); },   // a 2 draws again: the same turn
+  progress:function(sn){ return "turn "+sorry.turnNo(sn); },
+  check:function(sn,env){
+    if(!isObj(sn)) return "bad";
+    if(msBad(env)) return "time";
+    if(!colsOk(sn.cols,SR_ORDER,2,4)) return "players";
+    var cols=sn.cols; if(!seatsMatch(cols,env)) return "players";
+    if(!isInt(sn.turn)||sn.turn<0||sn.turn>=cols.length||typeof sn.again2!=="boolean") return "turn";
+    if(!isInt(sn.turns)||sn.turns<0||sn.turns>100000||!isInt(sn.bumps)||sn.bumps<0||sn.bumps>100000) return "counts";
+    // the draw pile: only the game's own cards, never more of one kind than the deck holds (a card is drawn from the end; an empty pile is made fresh by the game)
+    if(!Array.isArray(sn.deck)||sn.deck.length>45) return "deck"; var cnt={};
+    for(var j=0;j<sn.deck.length;j++){ var v=sn.deck[j], key=typeof v==="number"||v==="sorry"?String(v):""; if(!key||SR_DECK[key]==null) return "deck"; cnt[key]=(cnt[key]||0)+1; if(cnt[key]>SR_DECK[key]) return "deck"; }
+    // the pawns: four per colour, each at Start, on the 60-space track, in its own safety zone or Home; two pawns never share a space; a finished game is not kept
+    if(!isObj(sn.pawns)) return "pawns"; var pk=Object.keys(sn.pawns); for(var q=0;q<pk.length;q++) if(cols.indexOf(pk[q])<0) return "pawns";
+    var ring={};
+    for(var i=0;i<cols.length;i++){ var c=cols[i], a=sn.pawns[c]; if(!Array.isArray(a)||a.length!==4) return "pawns";
+      var safe={}, home=0;
+      for(var k=0;k<4;k++){ var l=a[k]; if(!srLoc(l)) return "pawns";
+        if(l.t==="ring"){ if(ring[l.i]) return "pawns"; ring[l.i]=c; }
+        else if(l.t==="safe"){ if(safe[l.j]) return "pawns"; safe[l.j]=1; }
+        else if(l.t==="home") home++; }
+      if(home===4) return "finished"; }
+    if(!brainMap(sn.brains,cols,function(b){
+      if(!brainCommon(b)||!countMap(b.retal,SR_ALL)) return false;
+      if(b.last!==null){ if(!isObj(b.last)) return false; var ks=Object.keys(b.last); if(ks.length>4) return false; for(var z=0;z<ks.length;z++){ if(!/^(red|blue|yellow|green)[0-3]$/.test(ks[z])||!srLoc(b.last[ks[z]])) return false; } }
+      return true; })) return "brains";
+    return "";
+  }
+};
+
+var adapters={risk:risk,rummy500:rummy500,monopoly:monopoly,trouble:trouble,sorry:sorry};
 
 g.PartySave={V:V,KEY:KEY,put:put,get:get,peek:peek,has:has,del:del,ago:ago,describe:describe,saver:saver,adapters:adapters,clone:clone,
   get lastWhy(){ return lastWhy; }, why:WHY};
