@@ -661,11 +661,12 @@ function you(G,s,k,f,nameOf){
   if(out.crash==="out") add("crash","crashed out: the race is over for you",0);
   else if(out.crash==="remount") add("crash","crashed: down "+secText(out.down,0)+", back on the bike and attacking",-out.down);
   if(f&&f.c!=null){
-    var cw=f.wild?"Wild card":rankWord(f.rank), big=f.wild||f.rank>=11;
-    if(f.win&&f.war>0) add("result",f.war>1?(f.war===2?"Double war won":"Triple war won"):"War won",-w.res);
-    else if(f.win) add("result",big?cw+"! pot won":"Pot won",-w.res);
-    else if(f.fought&&!f.crash) add("result","War lost",-w.res);
-    if(Math.abs(w.card)>=0.3&&!(f.win&&f.war===0&&big)) add("card",cw+" turned",-w.card);
+    /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): the reasons say the gain or the loss in seconds, never the card or the war behind it */
+    var big=f.wild||f.rank>=11;
+    if(f.win&&f.war>0) add("result","A big gain",-w.res);
+    else if(f.win) add("result","A gain",-w.res);
+    else if(f.fought&&!f.crash) add("result","A loss",-w.res);
+    if(Math.abs(w.card)>=0.3&&!(f.win&&f.war===0&&big)) add("card","The pace of the lap",-w.card);
   }
   ev.forEach(function(e){
     if(e.e==="held"&&e.s===s) add("held","stuck behind "+nm(e.by),-e.lost);
@@ -721,11 +722,11 @@ function eventLine(G,e,nameOf,me){
 }
 
 /* the crash rules in one sentence (the War decides them; the model only adds the seconds): shown on the gate card of the hub and the phones */
-var RULES="Lose a double war: crash and remount. Lose a triple war: crash out. Yellow flag next lap.";
+var RULES="A bad crash puts a rider down and back on the bike; the worst puts him out of the race. A crash brings a yellow flag.";   /* (fix19: no cards in the words) */
 /* mxbeat: the gate panel of a beat race teaches the 10-second rule before the first card (ACTION-PLAN-v3.md 2.3) and the CEO's gate-drop pile-up */
-var RULES_BEAT_FAST="Your card turns by itself with every hand, about every second. The lowest card off the gate goes down in the pack. The most cards when the flag falls wins the race.";
+var RULES_BEAT_FAST="The riders ride the real clock. A rider can go down in the pile-up off the gate. The places when the flag falls are the result.";   /* (fix19: no cards in the words) */
 function rulesBeat(tm){ return tm&&tm.D>0&&tm.D<5000?RULES_BEAT_FAST:RULES_BEAT; }
-var RULES_BEAT="Flip every 10 seconds. Miss one and Auto flip takes over (one tap turns it off). The lowest card off the gate goes down in the pack. The most cards when the flag falls wins the race.";
+var RULES_BEAT="The riders ride the real clock. A rider can go down in the pile-up off the gate. The places when the flag falls are the result.";   /* (fix19: no cards in the words) */
 
 var MX_Time={ RULES:RULES, RULES_BEAT:RULES_BEAT, rulesBeat:rulesBeat, v4:v4, holdOf:holdOf, BASE:BASE, CLS:CLS, classOf:classOf, era:era, cardsFor:cardsFor, init:init, adopt:adopt, trim:trim, lap:lap, complete:complete, finish:finish, standings:standings, result:result,
   knots:knots, progress:progress, progressAt:progressAt, timeAt:timeAt, splits:splits, tower:tower, packet:packet, infoOf:infoOf, run:run, ratio:ratio, handQ:handQ,

@@ -126,7 +126,7 @@ function outdoor(variant){
     {k:"jump",f:0.905,face:6,gap:22,down:9,h:2.2,hl:2.1,big:true,name:"The big double"}
   ];
   return {id:"outdoor"+(variant?"-v"+(variant%997):""),name:"Outdoor national",kind:"outdoor",width:9.5,berm:1.8,vtop:22.5,acc:0.86,grip:0.86,pts:pts,
-    start:{pts:[[-183,366,0],[-49,366,0],[98,366,0],[244,363,0.5],[320,349,1],[366,305,2]],joinF:0.085,gateW:36,narrow0:30,narrow1:330,gateAt:2},
+    start:{pts:[[244,363,0.5],[320,349,1],[366,305,2]],joinF:0.085,gateW:36,narrow0:30,narrow1:250,gateAt:2},   /* fix19 (the CEO 2026-12-22: the riders start at real pace): the gate 280 m from turn 1, like a real national's start straight (it was a 711 m start path: a first lap 26% longer than a lap and a 40 s ride to turn 1) */
     floor:[-510,630,-400,530],finSide:1,features:feats,ds:0.5};
 }
 
@@ -218,6 +218,21 @@ function pick(series,year,roundN,cal,data){
   return {layout:lay,look:look,key:key,shared:!!(lay&&lay.shared)};
 }
 
-MX.Layouts={sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng};
+/* THE FIRST LAP ON THIS COURSE (fix19, the CEO 2026-12-22: "with the older tracks they start off slowly ... real pace"). What the beat model needs to give lap 1 the pace of
+   the later laps: the course the 3D view will build for this round at this lap time (the same pick, the same fit as race3d.js setRace: FIT_LO 0.70, FIT_HI 1.15), its
+   first lap's road time T1 (the standing start from the gate, the start path, then the loop to the line), the course time th the standing start needs to turn 1 (the same
+   clamp as race3d.js tauPr) and its lap time Tlap. Pure and deterministic (no random, no cache: the TV, a solo page and a replay compute the same numbers); null when the
+   course scripts are not loaded. lapT = the model's lap (seconds, after the pace). */
+function startInfo(series,year,roundN,cal,lapT){
+  var Co=MX.Course; if(!Co||!Co.build||!Co.tOfD) return null;
+  var pk=pick(series,year,roundN,cal); if(!pk||!pk.layout) return null;
+  var C=Co.build(pk.layout);
+  if(lapT>0&&Math.abs(C.Tlap/lapT-1)>0.04){ var want=Math.max(C.Tlap*0.70,Math.min(C.Tlap*1.15,lapT)), fit={}, k; for(k in pk.layout) if(Object.prototype.hasOwnProperty.call(pk.layout,k)) fit[k]=pk.layout[k]; fit.vavg=C.L/want; C=Co.build(fit); }
+  var T1=C.T1, th=Math.max(0.05*T1,Math.min(0.6*T1,Co.tOfD(C,C.hsD)));
+  if(!(T1>0)||!(C.Tlap>0)||!(th>0)) return null;
+  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th};
+}
+
+MX.Layouts={sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Layouts;
 })(typeof window!=="undefined"?window:globalThis);

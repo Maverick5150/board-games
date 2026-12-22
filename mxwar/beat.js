@@ -57,6 +57,7 @@ var BASE={
   CS:0.045, CR:0.30, CRS:0.35, CSS:0.55,
   CG0:0.55, CG1:1.10,
   P1:0.50, T1:0.12,
+  K1:0.50,                                        /* fix19: the share of the field's start stagger (S1) that is already at turn 1; the rest is carried through lap 1 (R.sg, rho1): the pack bunches into turn 1 and stretches along the first lap, the lap-1 line times are the same */
   BL:0.006,
   PT:0.30,                                        /* seconds gained on the rider ahead in one beat that free a pass without winning the card duel */
   PC:3, PCL:1,                                    /* the card duel: he passes the one ahead at his table if he won the table or his card is PC ranks higher (+PCL in the top 3) */
@@ -129,7 +130,10 @@ function init(G,info){
   }
   var fmt=fmtOf(info), L0=Math.max(1,G.o.len|0||info.L|0);
   if(fast&&!info.keepLen&&pace<PACE){ L0=Math.max(2,Math.round(L0*PACE/pace)); G.o.len=L0; }   /* the lap count follows the quicker laps: the race stays as long in minutes (see PACE_SX); a timed race's count is its estimate only (the clock decides) */
-  G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:L0, Lr:L0, fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:P.T1, P:P,
+  /* fix19 (the CEO, 2026-12-22: the first lap at real pace on every layout): info.t1 is the share of lap 1 that is the run from the gate to turn 1 as the COURSE has it (Season.firstLap, from
+     Layouts.startInfo: the gate-to-turn-1 road over the lap's road), and info.fl the researched first lap moved to the pace of lap 2 on that road; a race saved before has neither and keeps P.T1. All of it
+     comes from the passed info (a pure function of the season and the round), so the TV, the phones and a replay build the same tm. */
+  G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:L0, Lr:L0, fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:(+info.t1>0.015&&+info.t1<0.45?+info.t1:P.T1), P:P,
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; }
@@ -404,7 +408,7 @@ function beat(G){
     var hs=L0.tabs&&L0.tabs[0]?L0.tabs[0].win:-1, cv=function(s){ return L0.c[s]!=null?cval(G,L0.c[s]):0; }, fw=function(s){ return L0.w&&L0.w[s]?1:0; };
     var so=rankOn(G)?rankOrder(G,act):act.slice().sort(function(a,c){ return (c===hs)-(a===hs)||(cv(c)-cv(a))||(fw(c)-fw(a))||(tm.r[c].q-tm.r[a].q)||(a-c); });   /* (rank by cards: the order of the stacks after the gate's hand) */
     tm.start={ ph:tm.t1, ord:so.slice(), t:[] }; tm.hs=hs; if(hs>=0) ev.push({ e:"holeshot", s:hs, t:0 });
-    so.forEach(function(s,j){ var sp=P.S1*p*sE*(j+0.02*j*j); tm.r[s].t1=Math.round(TF+sp*1000); tm.r[s].t10=tm.r[s].t1; tm.start.t.push(tm.r[s].t1); });
+    so.forEach(function(s,j){ var sp=P.S1*p*sE*(j+0.02*j*j), k1=P.K1!=null?P.K1:1; tm.r[s].t1=Math.round(TF+sp*k1*1000); tm.r[s].t10=tm.r[s].t1; tm.r[s].sg=k1<1?Math.round(sp*(1-k1)*1000):0; tm.start.t.push(tm.r[s].t1); });   /* (fix19: a race made before has no P.K1 and keeps the whole stagger at turn 1; R.sg = the stagger carried through lap 1) */
   }
   var ord=orderAt(G,S,act);
   var gapAhead={}, i; for(i=1;i<ord.length;i++) gapAhead[ord[i]]=intervalAt(G,ord[i-1],ord[i],S)/1000;
@@ -429,7 +433,7 @@ function beat(G){
     if(R.fire>0){ zz+=P.FIRE*R.fire/Math.max(1,P.FIREL*mB); R.fire--; }
     var ga=gapAhead[s]; if(b>1&&ga!=null&&isFinite(ga)&&ga<P.GC) zz+=P.CB*(1-ga/P.GC);
     zz=zz<P.ZL?P.ZL:zz>P.ZH?P.ZH:zz; z[s]=zz;
-    rho[s]=ratio(P,P.Z0-zz); rho1[s]=1+P.P1*(rho[s]-1);
+    rho[s]=ratio(P,P.Z0-zz); rho1[s]=(1+P.P1*(rho[s]-1))*(1+(R.sg>0?R.sg/Math.max(1000,tm.fl*1000-TF):0));   /* (fix19: his lap 1 after turn 1 takes R.sg longer: the line time stays what the stagger made it) */
   });
   /* ---- crashes of this battle: when (the board shows the war first), how long (the card gap: a worse card falls harder) ----
      the gate-drop pile-up (the CEO's addendum; race.js marks it pile = 1): down in the bunch on his turn-1 funnel (just before turn 1, between 3 s and
@@ -793,25 +797,22 @@ function beatLine(G,s,nameOf){
   var tm=G.tm, R=tm.r[s], nm=nameOf||function(x){ return "#"+(x+1); }, Rc=RC(); if(!R) return null;
   var t=null;
   if(R.fin) return { kind:"F", text:"Finished: "+(R.fin.laps===tm.L?"":"a lap down · ")+"the line at "+fmtRace(R.fin.t), sec:null };
-  if(R.dnf) return { kind:"X", text:R.dnf.why==="crash"?"Crashed out on lap "+R.dnf.lap:"Out of cards: pulled off on lap "+R.dnf.lap, sec:null };
+  if(R.dnf) return { kind:"X", text:R.dnf.why==="crash"?"Crashed out on lap "+R.dnf.lap:"Out: pulled off on lap "+R.dnf.lap, sec:null };
   var gg=R.g[R.g.length-1]; if(!gg) return null;
   var b=gg[0], kind=gg[4], ahead=gg[3], dA=gg[1], tgt=gg[5], L0=G.lastLap&&G.lastLap.b===b?G.lastLap:null, my=L0&&L0.c?L0.c[s]:null;
   var pile=!!(G.pile&&G.pile.indexOf(s)>=0&&b===1);
-  if(pile) return { kind:"P", text:"Lowest card off the gate: down in the pack", sec:null };
+  if(pile) return { kind:"P", text:"Down in the pack off the gate", sec:null };
   if(kind==="D") return { kind:"D", text:"Down: back on the bike soon", sec:null };
-  var mine=my!=null?cardWord(G,my):"", sec=dA;
-  if(kind==="T"||kind==="t"){
-    var tab=null; if(L0) L0.tabs.forEach(function(x){ if(x.s.indexOf(s)>=0) tab=x; });
-    var others=tab?tab.s.filter(function(x){ return x!==s; }):[];
-    if(kind==="T") t=(mine?mine+" beats ":"Table won: beats ")+others.slice(0,2).map(function(x){ return nm(x)+(L0&&L0.c[x]!=null?"'s "+cardWord(G,L0.c[x]):""); }).join(" and ")+(others.length>2?" and "+(others.length-2)+" more":"");
-    else t=(tab&&tab.win>=0?nm(tab.win)+(L0&&L0.c[tab.win]!=null?"'s "+cardWord(G,L0.c[tab.win]):"")+" takes it":"A dead heat at the table")+(mine?" (your "+mine+")":"");
-  }
-  else if(kind==="W") t="War won"+(mine?" with "+mine:"");
-  else if(kind==="w") t="War lost";
-  else if(kind==="C") t="Chasing "+nm(tgt)+": your "+(mine||"card")+" beats his"+(L0&&L0.c[tgt]!=null?" "+cardWord(G,L0.c[tgt]):"");
-  else if(kind==="c") t="Chasing "+nm(tgt)+": his"+(L0&&L0.c[tgt]!=null?" "+cardWord(G,L0.c[tgt]):" card")+" beats your "+(mine||"card");
-  else if(kind==="e") t="Chasing "+nm(tgt)+": "+(mine||"cards")+" even";
-  else if(kind==="A") t=ahead<0?"Leading"+(mine?": your "+mine:""):"Riding alone"+(mine?": "+mine:"");
+  /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): the line tells the gain or the loss in seconds and who it is on, never the cards behind it */
+  var sec=dA;
+  if(kind==="T") t="Gaining on the pack";
+  else if(kind==="t") t="Losing ground";
+  else if(kind==="W") t="A big gain";
+  else if(kind==="w") t="A big loss";
+  else if(kind==="C") t="Chasing "+nm(tgt)+": gaining";
+  else if(kind==="c") t="Chasing "+nm(tgt)+": losing ground";
+  else if(kind==="e") t="Chasing "+nm(tgt)+": even";
+  else if(kind==="A") t=ahead<0?"Leading":"Riding alone";
   if(t==null) return null;
   return { kind:kind, text:t+(sec!=null&&Math.abs(sec)>=0.05?" · "+(sec>0?"+":"-")+sx(sec)+(ahead>=0?" on "+nm(ahead):""):""), sec:sec, ahead:ahead, b:b };
 }
@@ -833,20 +834,20 @@ function clockHead(G,t){
   return "Lap "+Math.min(lap,tm.L)+" of "+tm.L;
 }
 /* "X wins" / "X wins with 64 cards" for the checkered flag's banner (a race ranked by cards names the cards held: brief-47 E) */
-function flagText(G,s,name){ return name+" wins"+(rankOn(G)&&s>=0&&G.r[s]?" with "+G.r[s].pk.length+(G.r[s].pk.length===1?" card":" cards"):""); }
+function flagText(G,s,name){ return name+" wins"; }   /* (fix19: no cards held in the flag's words) */
 /* the banner of the timed race's end (the page, the Party TV): [title, text] */
 function timeBanner(G,e){
-  if(rankOn(G)) return ["Time!",e.plus>1?e.plus+" more laps: most cards at the flag wins":"One last round: most cards at the flag wins"];
+  if(rankOn(G)) return ["Time!",e.plus>1?e.plus+" more laps: the places at the flag are the result":"One last round: the places at the flag are the result"];
   return ["Time's up!",e.plus>1?e.plus+" more laps after the leader's next line":"One more lap: the white flag at the leader's next line"];
 }
 /* a model event as a log line (the page's track events): null = nothing worth a line */
 function eventLine(G,e,nameOf,me){
   var nm=nameOf||function(x){ return "#"+(x+1); }, human=me||function(){ return false; };
   switch(e.e){
-    case "timeup": if(rankOn(G)) return "Time! "+(e.plus>1?e.plus+" more laps":"One last round")+" after the leader's next line: the most cards when the flag falls wins."; return "Time's up! "+(e.plus>1?e.plus+" more laps":"One more lap")+" after the leader's next line.";
+    case "timeup": if(rankOn(G)) return "Time! "+(e.plus>1?e.plus+" more laps":"One last round")+" after the leader's next line: the places when the flag falls are the result."; return "Time's up! "+(e.plus>1?e.plus+" more laps":"One more lap")+" after the leader's next line.";
     case "twotogo": return "Two laps to go.";
     case "lastlap": return "White flag: last lap!";
-    case "flagfall": return e.s>=0?"Checkered flag! "+nm(e.s)+" wins"+(rankOn(G)?" with "+G.r[e.s].pk.length+(G.r[e.s].pk.length===1?" card":" cards"):"")+".":"Checkered flag!";
+    case "flagfall": return e.s>=0?"Checkered flag! "+nm(e.s)+" wins.":"Checkered flag!";
     case "chase": return human(e.s)?nm(e.s)+" is reeling in "+nm(e.d)+".":null;
   }
   return null;
@@ -920,7 +921,7 @@ function bridge(){
   };
 }
 
-var MX_Beat={ hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
+var MX_Beat={ paceOf:paceOf, hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
   standings:standings, result:result, tower:tower, progressAt:progressAt, timeAt:timeAt, stateAt:stateAt, intervalAt:intervalAt, walker:walker, leaderLine:leaderLine, clockLimit:clockLimit,
   nextLock:nextLock, winAt:winAt, packet:packet, events:events, knotsOf:knotsOf, advance:advance, adopt4:adopt4, holdWindow:holdWindow, crashOn:crashOn, yellowWindows:yellowWindows,
   lapStats:lapStats, beatLine:beatLine, clockHead:clockHead, eventLine:eventLine, timeBanner:timeBanner, flagText:flagText, rankOn:rankOn, cmpRank:cmpRank, rankOrder:rankOrder };

@@ -417,7 +417,7 @@ function drawLength(){
    skipped to the finish (with a confirm). */
 var RACE_EXTRA_S=75;
 /* mxbeat: what a race is now (ACTION-PLAN-v3.md): a War flip every 10 seconds */
-var BEAT_WORDS="Every rider turns a card of War with every hand, about every "+(MX.Beat&&MX.Beat.HAND_MS<5000?"second":"10 seconds")+" (the cards turn by themselves), and the cards decide the places: the most cards when the flag falls wins.";   /* a race's line-up, gate, banners and results sheet: about a minute and a quarter */
+var BEAT_WORDS="Every race runs on the real clock, and the places when the flag falls are the result.";   /* (fix19: no cards in the words) */   /* a race's line-up, gate, banners and results sheet: about a minute and a quarter */
 function lapSec(){ if(G){ try{ return S.lapOf(G); }catch(e){} } return 55; }
 function lapMs(){ return lapSec()*1000; }
 /* mxtimewire: the race's real first lap (ms; 0 = none researched) and a lap time in words (a stadium lap "54.8 s", an outdoor "2:26.5") */
@@ -1207,7 +1207,7 @@ function layoutArena(){
   GEO={W:W,H:H,laneH:H,cw:cw,tw:bw,th:bh,ww:ww,midY:Math.round(rem*(big?.35:.25)+lab+rem*.3+cw*.7)};
   placeMid();
   relabel();
-  var T=track(); if(T){ T.setHole({w:small.w+edge,h:small.h+edge}); T.resize(); placeGate(); }
+  var T=track(); if(T){ T.setHole(null);   /* fix19: no cards window, so the 2D course keeps the whole lane */ T.resize(); placeGate(); }
   if(race3D()){ try{ V3.resize(); }catch(e){} }   /* the 3D picture fills the lane's place (#v3, index.html); its cameras frame the race themselves */
   syncRest();
   return true;
@@ -1535,14 +1535,14 @@ function legacyTower(mark){
     var id=seatId(s), R=G.riders[id], me=R.kind==="human", out=rc.r[s].out, c=ui.lastCards[s], cls=(me?" is-me":"")+(out?" is-out":"")+(mark&&mark.win===s?" is-win":"")+(mark&&mark.fight&&mark.fight.indexOf(s)>=0?" is-fight":"");
     shown[s]=1;
     return '<li class="'+cls.trim()+'"><span class="mx-tw__p">'+(i+1)+"</span>"+plateHTML(R)+'<span class="mx-tw__n">'+esc(R.name)+'</span>'+
-      '<span class="mx-tw__c'+(A.chipRed(c)?" is-red":"")+'">'+(c!=null&&!out?A.chip(c):"")+'</span><span class="mx-tw__l">'+(out?(rc.r[s].dnf&&rc.r[s].dnf.why==="crash"?"DNF":"out"):counts[s])+'</span><span class="mx-tw__g">'+(i===0||out||lead===counts[s]?"":"-"+(lead-counts[s]))+"</span></li>";
+      '<span class="mx-tw__c"></span><span class="mx-tw__l">'+(out?(rc.r[s].dnf&&rc.r[s].dnf.why==="crash"?"DNF":"out"):"")+'</span><span class="mx-tw__g"></span></li>';   /* (fix19: no card, no cards held, no card gap) */
   }
   order.slice(0,max).forEach(function(s,i){ rows.push(row(s,i)); });
   var miss=hs.filter(function(s){ return !shown[s]; });
   if(miss.length){ rows.push('<li class="is-sep" aria-hidden="true"></li>'); miss.forEach(function(s){ rows.push(row(s,order.indexOf(s))); }); }
   var tw=$("tower"); TW.key=""; tw.innerHTML=rows.join("");
   var two=tv&&rows.length>20; tw.classList.toggle("is-two",two); tw.classList.remove("is-compact"); $("race").style.setProperty("--tw-col",two?"42rem":"30rem"); if(two) tw.style.setProperty("--tw-rows",String(Math.ceil(rows.length/2))); else tw.style.removeProperty("--tw-rows");
-  $("towerSub").textContent=tv||n<=10?n+" riders · cards held":"top 10"+(miss.length?" + you":"")+" of "+n+" · cards held";
+  $("towerSub").textContent=tv||n<=10?n+" riders":"top 10"+(miss.length?" + you":"")+" of "+n;
   $("youBox").hidden=true;
 }
 setInterval(function(){ if(G&&ui.rc&&ui.view==="race"&&!setupShown()&&!document.hidden&&ui.rc.tm) try{ drawTower(); }catch(e){} },250);
@@ -1575,16 +1575,16 @@ function drawYou(rows){
   box.hidden=false;
   var R=G.riders[seatId(s)], n=rows.length, y=ui.you[s], c=T.towerCells(row), who=hs.length>1?R.name:"You", tv=onTV();
   var pre=rc.phase==="gate"||rc.tm.k===0;
-  var pos=pre?"On the gate":c.tag==="out"?"DNF":c.tag==="pits"?"out of cards":T.ordText(row.place)+" of "+n;
-  var gap=pre?"the gate drops on your tap, then flip your card for lap 1":c.tag==="down"?"down: getting going again":c.tag==="out"?"crashed out of the race":c.tag==="pits"?"pulled off":row.place===1?"leading the race":c.gap+(tv?" leader":" to the leader")+(row.int!=null?" · "+T.secText(row.int,1)+(tv?" ahead":" to the rider ahead"):"");
+  var pos=pre?"On the gate":c.tag==="out"?"DNF":c.tag==="pits"?"out":T.ordText(row.place)+" of "+n;
+  var gap=pre?"the gate drops on your tap":c.tag==="down"?"down: getting going again":c.tag==="out"?"crashed out of the race":c.tag==="pits"?"pulled off":row.place===1?"leading the race":c.gap+(tv?" leader":" to the leader")+(row.int!=null?" · "+T.secText(row.int,1)+(tv?" ahead":" to the rider ahead"):"");
   var rid=redId(), RR=rid?G.riders[rid]:null;
   $("youRed").innerHTML=RR?plateHTML(RR)+" Red plate: "+esc(RR.name)+(rid===seatId(s)?" (you)":""):"Red plate: nobody yet";   /* (the points leader: season.js redPlate; the first race has none) */
   $("youTag").innerHTML=plateHTML(R)+" "+esc(who); $("youPos").textContent=pos; $("youGap").textContent=gap; $("youLaps").hidden=pre;   /* no laps to show on the gate */
   $("youLast").textContent="Last lap "+(row.last!=null?T.fmtLap(row.last):"-"); $("youBest").textContent="Best "+(row.best!=null?T.fmtLap(row.best):"-")+(row.fl?" · fastest of the race":"");
   box.classList.toggle("is-down",c.tag==="down"); box.classList.toggle("is-out",c.tag==="out"||c.tag==="pits");
   var recap=y&&y.s===s?y:null;
-  var ctY=cutNow(); $("youLine").textContent=recap?recap.line:pre?(ctY&&ctY.rule?ctY.rule+". ":"")+T.RULES:"Your lap time and what it was worth show here after every lap.";
-  $("youWhy").innerHTML=recap?recap.reasons.slice(0,4).map(function(r){ var sec=Math.abs(r.sec)>=0.05?(r.sec>0?"+":"-")+T.secText(r.sec):""; return '<li class="'+(r.sec>0.04?"is-up":r.sec<-0.04?"is-dn":"")+'"><span>'+esc(r.text)+'</span>'+(sec?"<b>"+esc(sec)+"</b>":"")+"</li>"; }).join(""):"";
+  var ctY=cutNow(); $("youLine").textContent=noCards(recap?recap.line:pre?(ctY&&ctY.rule?ctY.rule+". ":"")+T.RULES:"Your lap time and what it was worth show here after every lap.");
+  $("youWhy").innerHTML=recap?recap.reasons.filter(function(r){ return !!noCards(r.text); }).slice(0,4).map(function(r){ var sec=Math.abs(r.sec)>=0.05?(r.sec>0?"+":"-")+T.secText(r.sec):""; return '<li class="'+(r.sec>0.04?"is-up":r.sec<-0.04?"is-dn":"")+'"><span>'+esc(noCards(r.text))+'</span>'+(sec?"<b>"+esc(sec)+"</b>":"")+"</li>"; }).join(""):"";
 }
 /* the events of the race clock, in order: a lap ended, a bike goes down, gets up, the yellow flag, a pass, a lapped rider, the fastest lap */
 function onTrackEvent(e){
@@ -1610,7 +1610,22 @@ function onTrackEvent(e){
 }
 /* "You" is the person when they raced without a name: "You win", never "You wins" */
 function youVerb(t){ return String(t).replace(/\bYou (wins|takes|moves|gets|grabs|turns|leads|holds|keeps|pulls|snaps|runs|flips)\b/g,function(m,v){ return "You "+v.slice(0,-1); }).replace(/\bYou has\b/g,"You have").replace(/\bYou is\b/g,"You are").replace(/\bYou's\b/g,"Your"); }
-function logLine(t){ if(!t) return; t=youVerb(t); ui.log.push(t); if(ui.log.length>12) ui.log.shift(); renderLog(); }
+/* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no card word ever reaches the screen. noCards() drops the parts of a line that talk about cards, decks, flips, kitties
+   or wars (a parenthesis, a " \u00B7 " part, a sentence) and keeps the rest, so a crash or a penalty is still told, without the cards behind it ("" when nothing is left). */
+var CARDRE=/\b(?:cards?|decks?|flip(?:s|ped|ping)?|dealt|shuffl\w*|kitty|wars?|jokers?)\b|[\u2660-\u2667]/i;
+function noCards(t){
+  if(t==null||t==="") return "";
+  t=String(t); if(!CARDRE.test(t)) return t;
+  t=t.replace(/\s*\([^)]*\)/g,function(m){ return CARDRE.test(m)?"":m; });
+  var parts=t.split(" \u00B7 "), keep=[];
+  parts.forEach(function(p){
+    if(!CARDRE.test(p)){ keep.push(p); return; }
+    var s=p.match(/[^.!?:;]+[.!?:;]*\s*/g)||[], ks=s.filter(function(x){ return !CARDRE.test(x); }).join("").replace(/[:;]\s*$/,"").trim();
+    if(ks) keep.push(ks);
+  });
+  return keep.join(" \u00B7 ").replace(/\s{2,}/g," ").trim();
+}
+function logLine(t){ if(!t) return; t=noCards(youVerb(t)); if(!t) return; ui.log.push(t); if(ui.log.length>12) ui.log.shift(); renderLog(); }
 function renderLog(){ $("log").innerHTML=ui.log.slice(-6).map(function(t){ return "<li>"+esc(t)+"</li>"; }).join(""); }
 function say(e){ try{ var t=BR.react(G,e); if(t) logLine(t); }catch(x){} }
 
@@ -1647,13 +1662,13 @@ function syncControls(){
   else if(hold3D()&&!(gs&&gs.stage!=="open")) t=gate?"The riders roll up to the gate...":"The 3D race is getting ready: it goes on in a moment.";   /* (the 3D view loads or warms its shaders: the gate and the clock wait) */
   else if(!hs.length) t=proc?annGateText(gs,false,true):G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";
   else if(gate) t=proc?annGateText(gs,peo):cfg.auto?"The gate drops by itself (Auto).":"Riders ready: drop the gate.";
-  else if(!alive.length) t=hs.some(function(s){ return rc.r[s].dnf&&rc.r[s].dnf.why==="crash"; })?"Crashed out: the race runs on without you. Skip to the finish?":"Out of cards: the race runs on without you. Skip to the finish?";
+  else if(!alive.length) t=hs.some(function(s){ return rc.r[s].dnf&&rc.r[s].dnf.why==="crash"; })?"Crashed out: the race runs on without you. Skip to the finish?":"Out of the race: the race runs on without you. Skip to the finish?";
   else if(need.length&&intent&&ui.queued) t=(G.humans.length>1?G.riders[seatId(need[0])].name+"'s card is in":"Your card is in")+": it turns as the leader starts lap "+Math.min(rc.battle+1,rc.o.len)+".";
   else if(busy) t=need.length?"Next: "+(G.humans.length>1?G.riders[seatId(need[0])].name+" flips":"your flip"):"";
   else if(!need.length&&rc.phase==="war") t="War between "+whoList(rc.part||[])+": their cards turn"+(intent?" (your flip is queued)":"")+".";
   else if(!need.length) t=intent?"Your flip is queued for the next lap.":"";
   else if(need.length) t=cfg.auto?"Auto: your card turns by itself.":(rc.phase==="war"?"War! Lay 3 down and turn the 4th.":(G.humans.length>1?G.riders[seatId(need[0])].name+": turn your card.":"Turn your card."));
-  stat.textContent=t;
+  stat.textContent=noCards(t);
   $("hintOk").textContent=gate&&(hs.length||proc)?lbl:need.length?"Flip":f.hidden&&!skip.hidden?"Skip to the finish":"Flip";
   if(onTV()&&!busy){ var mc=mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
 }
@@ -1670,7 +1685,7 @@ function confirmSkip(){
   var rc=ui.rc, c=G.cal[Math.min(G.ri,G.cal.length-1)], left=Math.max(0,rc.o.len-rc.battle), mine=raceHumans().length>0;
   if(beatRace()) left=rc.phase==="gate"?rc.tm.L:Math.max(1,rc.tm.L-Math.max(0,(ui.lap|0)-1));   /* mxbeat: the laps the leader has left (a timed race: its estimate until the clock runs out) */
   $("skipSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">'+esc((c.city||c.venue)+" · "+ui.label)+'</span><h2 class="bg-sheet__title" id="skipTitle">Skip to the finish?</h2>'+
-    '<p class="bg-sheet__sub">'+(rc.phase==="gate"?"The whole race":plural(left,"lap")+" to go")+" (about "+Math.max(1,Math.round(left*lapSec()/60))+" min). The cards decide the rest at once, as War always does"+(mine?", your cards too":"")+", and you see the result.</p></div>"+
+    '<p class="bg-sheet__sub">'+(rc.phase==="gate"?"The whole race":plural(left,"lap")+" to go")+" (about "+Math.max(1,Math.round(left*lapSec()/60))+" min). The race is decided at once"+(mine?", your ride too":"")+", and you see the result.</p></div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--secondary bg-btn--lg" id="skipYes" type="button">Skip to the finish</button><button class="bg-btn bg-btn--primary bg-btn--lg" id="skipNo" type="button" data-autofocus>Keep watching</button></div>';
   sheetOpen($("skipBox"),{focus:"#skipNo"});
   $("skipYes").addEventListener("click",function(){ sheetClose($("skipBox")); if(!G||!ui.rc||ui.rc.over) return; if(race3D()) try{ V3.skip(); }catch(e){} if(busy){ skipQ=true; syncControls(); return; } simNow(); });
@@ -1791,7 +1806,7 @@ function beatControls(){
   if(!multi&&hs.length&&!fast){
     var s=hs[0], R=rc.r[s], M=rc.tm.r[s], dl=bDownLeft(s,ct);
     if(M.fin){ lbl="Finished"; sub=M.fin.laps===rc.tm.L?"at the line":"a lap down"; }
-    else if(M.dnf||R.out){ lbl=M.dnf&&M.dnf.why==="cards"||(!M.dnf&&R.out&&R.dnf&&R.dnf.why==="cards")?"Out of cards":"Crashed out"; sub="the race goes on"; }
+    else if(M.dnf||R.out){ lbl=M.dnf&&M.dnf.why==="cards"||(!M.dnf&&R.out&&R.dnf&&R.dnf.why==="cards")?"Out":"Crashed out"; sub="the race goes on"; }
     else if(R.fin){ lbl="Riding to the line"; sub="the checkered flag is out"; }
     else if(dl>0){ lbl="Down"; sub="back on the bike in "+dl+" s"; }
     else if(autoOf(s)){ lbl="Auto · tap to flip yourself"; sub="your card flips on the beat"+(sec>0?" · battle in "+sec+" s":""); }
@@ -1806,10 +1821,10 @@ function beatControls(){
   if(skipQ&&!rc.over) t="Skipping to the finish...";
   else if(rc.over) t="Checkered flag.";
   else if(!hs.length) t=G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";
-  else if(fast) t=hs.length===1&&rc.tm.r[hs[0]].fin?"You're in. The others ride to the line.":"The cards turn by themselves "+handWord()+".";
+  else if(fast) t=hs.length===1&&rc.tm.r[hs[0]].fin?"You're in. The others ride to the line.":"The riders are on the clock.";
   else if(multi) t="Each of you: tap your name to flip. Miss your 10 seconds and your Auto flip takes over.";
   else { var s1=hs[0]; t=rc.tm.r[s1].fin?"You're in. The others ride to the line.":bDownLeft(s1,ct)>0?"Down: your card turns by itself, no shot clock while you're down.":autoOf(s1)?"Auto: your card flips every 10 seconds. Tap to play your own cards.":"Flip every 10 seconds. Miss one and Auto flip takes over (one tap turns it off)."; }
-  if(stat.textContent!==t) stat.textContent=t;
+  t=noCards(t); if(stat.textContent!==t) stat.textContent=t;
   $("hintOk").textContent=f.hidden?(skip.hidden?(fast?"Watch":"Flip"):"Skip to the finish"):(hs.length&&autoOf(hs[0])?"Flip yourself":"Flip");
   if(onTV()&&!busy){ var mc=multi?document.querySelector("#bChips button"):mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
   return true;
@@ -1856,7 +1871,7 @@ async function playBeat(ev){
     if(e.e==="out"){ logLine(whoList(e.seats)+(e.seats.length>1?" are":" is")+" out of cards."); }
     if(e.e==="crash"&&e.kind==="out"){ ui.twMark={fight:[e.s],until:Date.now()+2500}; } });
   if(rev) rev.cards.forEach(function(x){ ui.lastCards[x.s]=x.c; });
-  ev.forEach(function(e){ if(e.e==="war"&&!stale()&&(!fastB()||(Date.now()-(ui.wLogT|0)>4000&&(ui.wLogT=Date.now())))){ var top=e.seats.some(function(x){ return ui.order.indexOf(x)>=0&&ui.order.indexOf(x)<3; }); if(top&&!e.seats.some(function(x){ return isHumanId(seatId(x)); })) logLine((e.n>1?warWordP(e.n)+": ":"War: ")+whoList(e.tied)+"."); } });
+  /* fix19: no war lines in the log (no card talk) */
   ui.order=RC.standings(rc).map(function(r){ return r.s; });
   drawTower(); chips(); syncControls();
   if(rev&&!stale()) await bBoard(rev,ev,stale);
@@ -1985,7 +2000,7 @@ async function bBoard(rev,ev,stale){
   await sl; if(stale()) return;
   if(fastB()&&x.kind==="war"&&tab){   /* fast hands: a war is one line in the middle of the window (WAR, who won, the stack) and a cannon; no staged war (the next hand is 1.25 s away) */
     if(Date.now()-(ui.wSfxT|0)>2500){ ui.wSfxT=Date.now(); Sound.sfx("cannon"); }
-    ev.forEach(function(e){ if(e.e==="crash"&&e.tab===ti){ var Rc=G.riders[seatId(e.s)]; logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?" loses the "+warWordP(e.depth).toLowerCase()+": out of the race.":" loses the double war: down, and remounts.")); } });
+    ev.forEach(function(e){ if(e.e==="crash"&&e.tab===ti){ var Rc=G.riders[seatId(e.s)]; logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?" is out of the race.":" goes down and remounts.")); } });
     bMarks(x);
   } else if(x.kind==="war"&&tab){
     if(restable()) pipOpen();   /* a war at the person's table (or the leader's): the resting chip opens to the window for it */
@@ -1997,7 +2012,7 @@ async function bBoard(rev,ev,stale){
         for(var d=0;d<3;d++){ var any=false; e.cards.forEach(function(x){ var col=colOf(cols,x.s); if(col&&d<x.down){ addBack(col,d); any=true; } }); if(any){ await sleep(sp(110)); if(stale()) return; } }
         var steps=[]; e.cards.forEach(function(x){ ui.lastCards[x.s]=x.c; var col=colOf(cols,x.s); if(col&&!x.held) steps.push(flipTop(col,x.c,sp(360))); }); await Promise.all(steps); }
       else if(e.e==="win"){ var col=colOf($("warRow").querySelectorAll(".mx-fight"),e.s); if(col) col.classList.add("is-win"); var bl=null; try{ bl=BR.react(G,e); }catch(x){} logLine(bl||nm(e.s)+" wins the war and "+plural(e.n,"card")+"."); }
-      else if(e.e==="crash"){ var Rc=G.riders[seatId(e.s)]; logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?" loses the "+warWordP(e.depth).toLowerCase()+": out of the race.":" loses the double war: down, and remounts.")); }
+      else if(e.e==="crash"){ var Rc=G.riders[seatId(e.s)]; logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?" is out of the race.":" goes down and remounts.")); }
     }
     if(race3D()) V3.hold(null);
     if(restable()) pipRestSoon(dl(2200));
@@ -2007,7 +2022,8 @@ async function bBoard(rev,ev,stale){
 /* the flag on show for a beat race picked up again: the model's own white / checkered flag at the race clock */
 function bFlagNow(rc){ var T=track(), ct=T?T.clock():0, tm=rc.tm; return tm.flag!=null&&ct>=tm.flag?"checkered":tm.white!=null&&ct>=tm.white?"white":null; }
 /* the results: "You flipped 64 of 71 cards yourself" (a beat race; the gate's card turns with the drop and is not counted) */
-function bFlipsChip(L,simmed){ if(simmed||!L||!L.flips||(ui.rc&&ui.rc.tm&&MX.Beat.fast(ui.rc.tm))) return ""; var me=G.humans, out=[]; me.forEach(function(id){ var f=L.flips[id]; if(!f) return; var tot=(f.own|0)+(f.auto|0); if(!tot) return; out.push(me.length>1?G.riders[id].name+" flipped "+f.own+" of "+tot+" cards":"You flipped "+f.own+" of "+tot+" cards yourself"); }); return out.map(function(t){ return '<span class="mx-chip">'+esc(t)+"</span>"; }).join(""); }
+function bFlipsChip(L,simmed){ return ""; /* fix19: no "you flipped N of M cards" chip */
+  if(simmed||!L||!L.flips||(ui.rc&&ui.rc.tm&&MX.Beat.fast(ui.rc.tm))) return ""; var me=G.humans, out=[]; me.forEach(function(id){ var f=L.flips[id]; if(!f) return; var tot=(f.own|0)+(f.auto|0); if(!tot) return; out.push(me.length>1?G.riders[id].name+" flipped "+f.own+" of "+tot+" cards":"You flipped "+f.own+" of "+tot+" cards yourself"); }); return out.map(function(t){ return '<span class="mx-chip">'+esc(t)+"</span>"; }).join(""); }
 /* the battle board's line for a beat: its tables, chases, wars and crashes */
 function bBoardLine(L){ if(!L) return ""; var nt=L.tabs?L.tabs.filter(function(t){ return !t.alone; }).length:(L.t|0), nw=L.tabs?L.tabs.filter(function(t){ return t.war>0; }).length:(L.w|0), nc=Array.isArray(L.cr)?L.cr.length:(L.cr|0), nch=L.ch&&typeof L.ch==="object"?Object.keys(L.ch).length:(L.ch|0);
   return "Battle "+L.b+" · "+plural(nt,"table")+(nch?" · "+plural(nch,"chase"):"")+(nw?" · "+plural(nw,"war"):"")+(nc?" · "+(nc>1?nc+" crashes":"a crash")+", yellow flag":""); }
@@ -2029,7 +2045,7 @@ function beatTrackEvent(e){
     case "down": {
       annFeed(ui.bb.down(rc,e.s));
       if(rc.pile&&rc.pile.indexOf(e.s)>=0&&e.k===1&&e.t<MX.Beat.w1Of(rc.tm)){ var R=G.riders[seatId(e.s)]; if(!ui.pileSaid||ui.pileSaid!==rc){ ui.pileSaid=rc; var all=rc.pile.map(function(x){ var Rx=G.riders[seatId(x)]; return "#"+Rx.plate+" "+Rx.name; });
-        banner("Trouble in turn one!",(all.length>2?all.length+" riders":listNames(all))+(all.length>1?" are":" is")+" down in the pack",dl(1500),"is-yellow"); logLine("Trouble in turn one: "+listNames(all)+" down in the pack (the lowest card off the gate)."); } }
+        banner("Trouble in turn one!",(all.length>2?all.length+" riders":listNames(all))+(all.length>1?" are":" is")+" down in the pack",dl(1500),"is-yellow"); logLine("Trouble in turn one: "+listNames(all)+" down in the pack."); } }
       break; }
     case "pass": if(e.pos===1&&!e.crash) annFeed(ui.bb.lead(rc,e.a,e.d)); break;
   }
@@ -2070,11 +2086,11 @@ function beatYou(rows){
   else if(ui.you[s]&&ui.you[s].s===s&&ui.youAt&&Date.now()-ui.youAt<6000*speedFactor()) line=null;   /* (his lap just ended: the lap's own line for a few seconds, then the beat line again) */
   else { var bl=MX.Beat.beatLine(rc,s,nameOfSeat), ct=bClock(), dl=bDownLeft(s,ct);
     if(dl>0&&!(rc.pile&&rc.pile.indexOf(s)>=0&&rc.tm.r[s].hold.length===1&&rc.tm.r[s].hold[0][0]<MX.Beat.w1Of(rc.tm))) line="Down: back on the bike in "+dl+" s";
-    else if(dl>0) line="Lowest card off the gate: down in the pack · back on the bike in "+dl+" s";
+    else if(dl>0) line="Down in the pack off the gate · back on the bike in "+dl+" s";
     else if(bl&&(bl.kind==="D"||bl.kind==="P")) line="Back on the bike: race on";
     else if(bl) line=bl.text; }
-  if(pre) $("youGap").textContent=cfg.auto?"Auto: the gate drops by itself, your first card turns with it":"the gate drops on your tap: your first card turns with it";
-  if(line!=null&&$("youLine").textContent!==line) $("youLine").textContent=line;
+  if(pre) $("youGap").textContent=cfg.auto?"Auto: the gate drops by itself":"the gate drops on your tap";
+  if(line!=null){ line=noCards(line); if($("youLine").textContent!==line) $("youLine").textContent=line; }
 }
 function beatCss(){
   if($("mxbeat-css")) return;
@@ -2093,7 +2109,7 @@ function beatCss(){
   document.head.appendChild(st);
 }
 beatCss();
-(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent=MX.Beat&&MX.Beat.HAND_MS<5000?"The cards turn by themselves, about every second, so there is nothing to flip. (A race saved before keeps its own 10-second flip.)":"Your card turns by itself every 10 seconds. Off: you flip every 10 seconds, and a missed flip turns Auto flip back on."; })();
+(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent=MX.Beat&&MX.Beat.HAND_MS<5000?"Your turns play by themselves, so there is nothing to tap. (A race saved before keeps its own 10-second turns.)":"Your turn plays by itself every 10 seconds. Off: you tap every 10 seconds, and a missed tap turns Auto back on."; })();
 document.addEventListener("visibilitychange",function(){ if(!beatRace()) return; trackShow(); if(!document.hidden) beatDrive(); else { clearTimeout(btimer); btimer=0; } });
 /* the Auto switch in a beat race sets every person's Auto from what they have now (one person on Auto by his shot clock: the tap turns it off) */
 ["autoBtn","autoRow"].forEach(function(id){ $(id).addEventListener("click",function(){ if(bOn()){ var hs=raceHumans(); if(hs.length) cfg.auto=hs.every(autoOf); } },true); $(id).addEventListener("click",function(){ beatAutoAll(cfg.auto); }); });
@@ -2254,7 +2270,6 @@ async function animEvent(my,e){
       if(restable()) pipOpen();   /* mxfix1: the war opens the cards window until its winner is known */
       Sound.sfx("cannon"); flash();
       var tiedR=rc.cur&&e.tied.length?A.info(ui.lastCards[e.tied[0]]).r:0;
-      logLine((e.n>1?"War again! ":"War! ")+whoList(e.tied)+" tie"+(tiedR?" with "+rankPlural(tiedR):"")+".");
       drawWar(e.seats,null,true);
       renderTower({fight:e.seats});
       /* the CEO (20:06): the wars stay in the corner window: its name there (a double war loses = a crash, a triple war = out) */
@@ -2273,7 +2288,7 @@ async function animEvent(my,e){
       annShown("crash",{s:e.s});   /* the bike is down on screen: the call lands with the picture */
       Sound.sfx(e.kind==="out"?"lose":"bump");
       var you=Rc.kind==="human"&&/^you$/i.test(Rc.name);
-      logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?(you?" lose the ":" loses the ")+warWordP(e.depth).toLowerCase()+(you?" and are out of the race.":" and is out of the race."):(you?" lose the double war, go down and remount.":" loses the double war, goes down and remounts.")));
+      logLine("Crash! #"+Rc.plate+" "+Rc.name+(e.kind==="out"?(you?" are out of the race.":" is out of the race."):(you?" go down and remount.":" goes down and remounts.")));
       renderTower({fight:[e.s]}); trackSync(false);
       return;
     }
@@ -2409,7 +2424,7 @@ function flipTop(col,c,ms){ var top=col.querySelector(".mx-fight__pile .is-top")
 function flash(){ var f=$("flash"); if(reduced()||!f.animate) return; try{ f.animate([{opacity:0},{opacity:1,offset:.25},{opacity:0}],{duration:sp(700),easing:"ease-out"}); }catch(e){} }
 /* never two banners at once: they queue (the leader's white flag can come while a lap's show plays) */
 var bannerQ=Promise.resolve();
-function banner(t,s,ms,cls,flagIcon,white){ var p=bannerQ.then(function(){ return banner1(t,s,ms,cls,flagIcon,white); }); bannerQ=p.then(null,function(){}); return p; }
+function banner(t,s,ms,cls,flagIcon,white){ t=noCards(t); s=noCards(s); if(!t) return Promise.resolve(); var p=bannerQ.then(function(){ return banner1(t,s,ms,cls,flagIcon,white); }); bannerQ=p.then(null,function(){}); return p; }   /* (fix19: a banner about a war or a card is not shown) */
 /* the war's name in the card window (the CEO: wars in the corner); hot = a double war or more (crash ahead) */
 function pipNote(t,ms,hot){
   var el=$("pipNote"); if(!t){ el.className="mx-pipnote"; el.textContent=""; return Promise.resolve(); }
@@ -2454,7 +2469,7 @@ function simDone(wasLive,ev){
 /* the finals of the round this race belonged to (1976 Anaheim ran heats and a Main in a season of three motos) */
 function roundFinals(e){ try{ return S.calFormat(G,G.cal[e.ri]).finals.kind; }catch(x){ return G.formats[G.fmt].finals.kind; } }
 function resultTags(e,id,p){
-  var t=e.rank==="cards"&&e.cards&&e.cards[id]!=null?'<span class="mx-tag mx-tag--k">'+e.cards[id]+(e.cards[id]===1?" card":" cards")+"</span>":"";   /* (the cards held at the flag: the places are by cards) */
+  var t="";   /* (fix19: no cards held / card count tag any more) */
   if(e.toMain&&e.toMain.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--main">'+(e.kind==="lcq"||e.kind==="heat"||e.kind==="semi"||e.kind==="qual"?"to the "+(roundFinals(e)==="moto"?"motos":"Main"):"Main")+"</span>";
   else if(e.toNext&&e.toNext.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--next">to the '+esc(nextStageName(e))+"</span>";
   else if(e.out&&e.out.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--out">out</span>';
@@ -2483,7 +2498,7 @@ function perfChip(simmed){ try{ if(simmed||!use3D()||!V3.perfRaces) return ""; v
    a podium like a podium ("You finished 2nd in Moto 2: on the podium!"); other places as before. hot: the line is the person's moment (gold) */
 function resultWords(e,order,me){
   var r=resultWords0(e,order,me);
-  if(e.rank==="cards"&&e.cards&&e.cards[order[0]]!=null){ var wn=e.cards[order[0]]; r.t+=" \u00B7 most cards: "+G.riders[order[0]].name+", "+wn+(wn===1?" card":" cards"); }   /* (brief-47: the line names the rider with the most cards and the cards held) */
+   /* (fix19: no "most cards" in the results line) */
   return r;
 }
 function resultWords0(e,order,me){
@@ -2536,7 +2551,7 @@ function openResults(e,simmed){
     var dl=topT[1]-x.laps; return dl>0?"+"+dl+(dl>1?" Laps":" Lap"):Tt.fmtGap((x.t-topT[2])/1000);
   }
   var fastTxt=TX&&TX.best?"Fastest lap: #"+G.riders[TX.best.id].plate+" "+G.riders[TX.best.id].name+" "+Tt.fmtLap(TX.best.t)+" (lap "+TX.best.k+")":"";
-  var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span><span class="mx-chip">'+plural(rcStats.wars||0,"war")+'</span><span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>"+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>";
+  var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span>'+(TX&&topT?"":'<span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>")+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>";
   var list='<ol class="mx-res">'+order.map(function(id,i){ var R=G.riders[id], tc=timeCell(id,i); return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-res__p">'+(i+1)+"</span>"+plateHTML(R)+'<span class="mx-res__n">'+nameHTML(R)+"</span>"+(tc?'<span class="mx-res__t">'+esc(tc)+"</span>":"")+resultTags(e,id,i)+"</li>"; }).join("")+"</ol>";
   var acts='<div class="mx-sacts" id="resActs"></div>';
   $("resSheet").innerHTML=head+sum+list+acts;
