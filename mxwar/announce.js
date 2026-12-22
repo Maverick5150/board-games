@@ -336,6 +336,8 @@ function eraOf(y){ y=+y||2026; return y<1980?"e70":y<1990?"e80":y<2000?"e90":y<2
 function eraOK(tag,era){ var m=tag.match(/^(e\d0)(?:-(e\d0))?$/); if(!m) return null; var a=ERAS.indexOf(m[1]), b=ERAS.indexOf(m[2]||m[1]), e=ERAS.indexOf(era); return e>=a&&e<=b; }
 var SERIES={sx:1,mx:1,smx:1};
 var HYPE=["unbelievable","what a","statement","heartbreak","huge","monster","incredible","terrific"];
+/* brief 71: the events whose bank has lines written to be shouted ("shout" tag) */
+var SHOUTEV={holeshot:1,crash_remount:1,crash_out:1,crash_pile:1,multi_crash:1,lead_change:1,track_pass:1,pass_top:1,big_move:1,white_flag:1,laps_to_go:1,checkered:1,photo_finish:1,last_lap_battle:1,you_up:1,you_down:1};
 var PRONOUN=/\b(he|him|his|he's|himself)\b/i;
 /* action events: an analyst line spoken on its own (not as the follow-up of a call) must name the rider it is about */
 var ACTION={lap_win:1,big_move:1,pass_top:1,war_won:1,wild_card:1,transfer_change:1,lead_battle:1,bubble:1,midpack_battle:1,teammates:1,privateer:1,runaway:1,
@@ -651,6 +653,14 @@ function create(o){
     var f=ctx&&ctx.facts; if(f&&f.you!=null&&rider(f.you)&&rider(f.you).kind==="human") pnOf(f.you).about=A.now;
   }
   /* the level a line would be said at, without spending anything (the moment's rules, the line's own kind; a follow-up takes its call's level) */
+  /* brief 71 (the CEO 2026-12-22: "an exciting voice, like an actual announcer for motocross and supercross"): is this call one of the major moments (intensity.js overlay) or rated BIG or more by the table?
+     Then render() prefers the lines written to be shouted ("shout"). A preference only: every other line stays a fallback, so a race never runs out of words. */
+  function shoutWanted(ev,ctx){
+    if(ctx.follow) return false;
+    var IN=INT(), D=MX.IntensityData; if(!IN||!IN.flagsOf) return false;
+    try{ var fl=IN.flagsOf(A,{ev:ev},ctx), ov=IN.overlay?IN.overlay(ev,fl,ctx):null; if(ov&&ov.cap!=null) return false; if(ov&&ov.min>=2) return true;
+      var evd=D&&D.events&&D.events[ev]; return !!(evd&&IN.evalEvent(evd,fl).E>=2); }catch(e){ return false; }
+  }
   function lvPreview(ev,tpl,ctx){
     var IN=INT(), D=MX.IntensityData; if(!IN||!IN.flagsOf||!D||!D.events) return 1;
     var evd=D.events[ev], ix=+String(tpl).split("#")[1], ln=evd&&evd.lines[ix]; if(!ln&&evd&&ix>=evd.lines.length) ln={d:0,max:3}; if(!ln) return 1;   /* (v48) a template added after the table was built takes its event's level */
@@ -831,7 +841,7 @@ function create(o){
     var e=era(), Gs=A.G;
     for(var i=0;i<tp.tags.length;i++){ var t=tp.tags[i], ok=eraOK(t,e);
       if(ok===false) return false; if(ok===true) continue;
-      if(t==="hand") continue;   /* mxann4: a marker (the line names the other voice), not a condition: render() keeps such lines apart */
+      if(t==="hand"||t==="shout") continue;   /* mxann4: a marker (the line names the other voice), not a condition: render() keeps such lines apart. brief 71: "shout" marks a line written to be SHOUT (short, a shout first, a "!"): render() prefers them for a major call */
       if(SERIES[t]){ if(!Gs||Gs.series!==t) return false; continue; }
       if(!ctx.tags[t]) return false; }
     return true;
@@ -881,6 +891,7 @@ function create(o){
          the last 10 minutes the others are tried before any words are said again */
       var e=era(), eraL=P2.filter(function(tp){ return tp.tags.some(function(t){ return eraOK(t,e)===true; }); }), plain=P2.filter(function(tp){ return eraL.indexOf(tp)<0; }), pref=P2;
       if(eraL.length&&plain.length) pref=chance(0.4)?eraL:plain;
+      if(SHOUTEV[ev]&&shoutWanted(ev,ctx)){ var sl2=pref.filter(function(tp){ return tp.tags.indexOf("shout")>=0; }); if(sl2.length&&chance(0.85)) pref=sl2; }   /* brief 71: a major call: the lines written to be shouted first */
       if(ctx.tags.you&&!pnHeld(ctx)){ var yl=pref.filter(function(tp){ return tp.tags.indexOf("you")>=0; }); if(yl.length&&chance(YOULOW[ev]?0.3:0.75)) pref=yl; }   /* mxann4: not when his name was just said */
       /* mxann4: the analyst answering the caller (the CEO, 2026-10-19 evening: "more natural"): a follow-up prefers the answers written for it (fol) */
       if(ctx.follow){ var fl=pref.filter(function(tp){ return tp.tags.indexOf("fol")>=0; }); if(fl.length&&fl.length<pref.length&&chance(0.6)) pref=fl; }
@@ -2877,6 +2888,7 @@ function create(o){
       var al=cur.filter(function(x){ return !x.out; });
       if(al.length>=2){ c.facts.order=al.slice(0,3).map(function(x){ return seatId(x.s); }); }
       var left=r.len-r.lap+1; c.facts.left=left; if(left>=2) sl.left=numV(left);
+      if(ev==="laps_to_go"&&left===2){ t.two=1; if(al[1]&&isClose(al[1],al.length)) t.close=1; }   /* brief 71: two to go and the first two are close: the lines written for it ("shout two close") */
       if(r.cut>0){ var cr=cur[r.cut-1], bu=cur[r.cut]; if(cr&&bu&&!bu.out&&bubbleNear(cr,bu)){ t.bubble=1; sl.bubble=nameRec(seatId(bu.s)).full; c.facts.bubble=seatId(bu.s); } }
       var hs=al.filter(function(x){ return isHumanSeat(x.s); })[0]; if(hs){ t.you=1; sl.you=nameRec(seatId(hs.s)).full; sl.place=ordV(placeIn(cur,hs.s)); c.facts.you=seatId(hs.s); c.facts.place=placeIn(cur,hs.s); c.human=true; }
       c.story={kind:"leader",riders:al[0]?[al[0].s]:[]};

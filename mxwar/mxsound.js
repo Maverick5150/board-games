@@ -407,6 +407,7 @@ var COMB=[0.0297,0.0371,0.0411,0.0437];
 var RES=null;                       // per context: the noise buffers and the pulse waves
 var built=false, active=false, K=0, M=0, RV=0, NODES=0, BAD=0, master=null, outHP=null, bus=null, busName="", voices=[], mics=[], pk=null, amb=null, rev=null, dispT=0, wd=0;
 var lastWall=0, acc=0, ctrlN=0, tick=0, lastRef=null, lastN=-1, lastTier="", lastMode="", lastSubj=-2, assignT=0, gateT=0, launchT=99, finT=0, stallT=0, mfLast=-1, baseNodes=0, evDone=0, swell=0, lastVenue=-1, camSp=0, camX=0, camY=0, camZ=0, camSet=0, lastP2=-1;
+var ROARW=1.8, roarK=0, roarEnd=0, roarV=0, flatRoars=[];   /* THE ROAR (brief 71): how loud the crowd answers a big call (0..1), until when (wall ms), where it is now; the flat view's one-shot chains */
 var evEnd=new Float64Array(10), evN=new Int8Array(10);
 var dist=new Float32Array(MAXN), score=new Float32Array(MAXN), vOf=new Int8Array(MAXN), mOf=new Int8Array(MAXN), crashed=new Uint8Array(MAXN), taken=new Uint8Array(MAXN), sel=new Int16Array(MAXSEL+2);
 var RS=[], i0;
@@ -528,7 +529,7 @@ function build(I){
   pk=mkPack(C,R); mics=[]; for(k=0;k<M;k++) mics.push(mkMic(C,R,k,pk.inp));
   amb=mkAmb(C,R); rev=mkRev(C,RV);
   for(k=0;k<MAXN;k++){ vOf[k]=-1; mOf[k]=-1; crashed[k]=0; RS[k].seen=0; }
-  built=true; mfLast=-1; baseNodes=NODES; evEnd.fill(0); lastVenue=-1; lastP2=-1; swell=0; camSet=0; return true;
+  built=true; mfLast=-1; baseNodes=NODES; evEnd.fill(0); lastVenue=-1; lastP2=-1; swell=0; roarV=0; roarK=0; roarEnd=0; camSet=0; return true;
 }
 function killNodes(){
   var i, v, p=pk, m, list;
@@ -547,7 +548,7 @@ function stopNow(ms){
   if(!built) return;
   var C=ctxOf(), t=C?now(C):0;
   if(active&&C&&master){ try{ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0,t,0.05); if(rev){ rev.out.gain.cancelScheduledValues(t); rev.out.gain.setTargetAtTime(0,t,0.08); } }catch(e){} }
-  active=false; mfLast=0;
+  active=false; mfLast=0; roarK=0; roarEnd=0;
   if(dispT){ clearTimeout(dispT); dispT=0; }
   if(!TEST||TEST.realtime) dispT=setTimeout(function(){ dispT=0; if(!active) dispose(); },ms||900);
 }
@@ -699,6 +700,9 @@ function ctrl(I,dtc){
   if(launchT<dtc*1.2&&launch) swell=1;
   if(fin&&finT<dtc*1.2) swell=1;
   swell*=Math.exp(-dtc/2.4);
+  /* the roar: the crowd answers a BIG / HUGE call (E.roar). It rises under the shout (0.15 s), holds for the line, and falls away after (0.8 s); the crowd's own gain glides with it (setTargetAtTime), so nothing steps. No node is added: it only moves the crowd's level and band. */
+  var rt=(roarK>0&&wall()<roarEnd)?roarK:0;
+  roarV+=(rt-roarV)*(1-Math.exp(-dtc/(rt>roarV?0.15:0.8))); if(rt===0&&roarV<0.003) roarV=0;
   var F=I._F||(I._F={});   // (the frame's flags, one object kept on the caller's: nothing allocated per update)
   F.C=C; F.gate=gate; F.launch=launch; F.fin=fin; F.stalled=stalled; F.replay=!!I.replay; F.P2=P2; F.tens=tens; F.eK=eK; F.subj=subj;
   /* riders: distance to the camera, crashes, the pack */
@@ -802,7 +806,7 @@ function ctrl(I,dtc){
   }
   /* the room: the crowd (a faint bed that swells on the drop, a close pass, a big landing and the flag), the wind outdoors, the reverb that grows with the distance */
   if(amb){
-    var aK=fin?clamp(1-(finT-5)/7,0,1):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell)*aK, wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell;
+    var aK=fin?clamp(1-(finT-5)/7,0,1):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK, wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
     setP(amb.gC.gain,amb,"cg",cT,0.25,t,0.0004); setP(amb.gW.gain,amb,"wg",wT,0.4,t,0.0004); setP(amb.bpC.frequency,amb,"cf",cf,0.3,t,25);
   }
   if(rev){
@@ -838,6 +842,39 @@ E.frame=function(I){
   var dtc=Math.min(acc,0.25); acc=0;
   ctrl(I,dtc);
 };
+/* E.roar(lv, ms, k): the crowd's answer to a call, timed to the line's start (booth.js). lv 2 = BIG (half the swell), 3 = HUGE (the full one); ms = how long the line runs (the swell holds that
+   long, then falls away over about 1.5 s); k = the "Announcer energy" scale (Fired up 1, Lively 0.7). In the 3D race the crowd bed that is already running swells (no new nodes: the Fire TV tier's
+   count does not change). With no engine running (the flat 2D view) a short one-shot of band-passed noise (3 nodes, gone 3 s after the line, at most 3 at once) plays on the race bus. Bike sounds Off, the
+   Effects volume at zero and a hidden page: nothing. Returns what it did: "engine", "flat" or "". */
+E.roar=function(lv,ms,k){
+  lv=lv|0; if(lv<2||!on||(g.document&&g.document.hidden)) return "";
+  if(volOf()<0.02) return "";
+  k=(+k>0?Math.min(+k,1):1)*(lv>=3?1:0.5);
+  ms=clamp(+ms>0?+ms:1800,700,9000);
+  if(active&&built&&amb){ roarK=Math.max(k,roarV>0.05&&wall()<roarEnd?roarK:0); roarEnd=wall()+ms+250; return "engine"; }
+  return flatRoar(k,ms)?"flat":"";
+};
+function flatRoar(k,ms){
+  var C=ctxOf(); if(!C||(!TEST&&C.state&&C.state!=="running")) return false;
+  var b=TEST&&TEST.bus?TEST.bus:(S.mix.bus("race")||S.mix.bus("sfx")); if(!b) return false;
+  var t=now(C), i, hold=ms/1000+0.25, pkG=0.10*k*volOf(), R;
+  for(i=flatRoars.length-1;i>=0;i--) if(flatRoars[i].end<=t) flatRoars.splice(i,1);
+  if(flatRoars.length>=3) return false;
+  try{
+    R=res(C);   /* the engine's shared noise (made once per context; nd() counts are not touched here: a one-shot is not part of the engine's census) */
+    var src=C.createBufferSource(), f=C.createBiquadFilter(), gn=C.createGain(), end=t+hold+3.0, ch={end:end,n:3};
+    src.buffer=R.noiseS; src.loop=true; f.type="bandpass"; f.Q.value=0.45;
+    f.frequency.setValueAtTime(700,t); f.frequency.linearRampToValueAtTime(1100,t+0.4); f.frequency.setTargetAtTime(760,t+hold,0.6);
+    gn.gain.setValueAtTime(0.0001,t); gn.gain.linearRampToValueAtTime(pkG,t+0.28); gn.gain.setValueAtTime(pkG,t+hold); gn.gain.setTargetAtTime(0,t+hold,0.42);
+    src.connect(f); f.connect(gn); gn.connect(b);
+    src.start(t,Math.random()*1.5); src.stop(end);
+    flatRoars.push(ch);
+    var gone=function(){ if(ch.tm){ clearTimeout(ch.tm); ch.tm=0; } var j=flatRoars.indexOf(ch); if(j>=0) flatRoars.splice(j,1); [src,f,gn].forEach(function(n){ try{ n.disconnect(); }catch(e){} }); };
+    src.onended=gone;
+    if(!TEST) ch.tm=setTimeout(function(){ ch.tm=0; try{ src.stop(); }catch(e){} gone(); },Math.round((end-t)*1000)+2500);   /* (the page's own timer, in case the audio clock stalls: nothing is left behind) */
+    return true;
+  }catch(e){ return false; }
+}
 E.stop=function(ms){ stopNow(ms); };
 E.enabled=function(){ return on; };
 E.set=function(v){ on=!!v; try{ g.localStorage.setItem(KEY,on?"on":"off"); }catch(e){} if(!on) stopNow(300); return on; };
@@ -845,11 +882,11 @@ E.state=function(){
   var vs=[], i, v; for(i=0;i<voices.length;i++){ v=voices[i]; vs.push({k:v.k,ri:v.ri,rpm:Math.round(v.ri>=0?RS[v.ri].rpm:0),gear:v.ri>=0?RS[v.ri].g+1:0,two:v.ri>=0?RS[v.ri].two:0,env:+v.en.toFixed(4),freq:+v.fr.toFixed(2),lp:Math.round(v.lp),pan:+(v.pn||0).toFixed(2),noise:+v.gn.toFixed(4),hiss:+v.hs.toFixed(4)}); }
   var ms=[]; for(i=0;i<mics.length;i++) ms.push({ri:mics[i].ri,env:+mics[i].en.toFixed(4),freq:+mics[i].fr.toFixed(1)});
   return {on:on,built:built,active:active,bus:busName,voices:K,mics:M,rev:RV,nodes:NODES+evNodes(),thumps:evLive(),thumpDone:evDone,ctrl:ctrlN,mode:lastMode,launch:launchT,gate:gateT,fin:finT,stall:stallT,pack:pk?+pk.rv.toFixed(3):0,
-    master:+(mfLast).toFixed(3),swell:+swell.toFixed(3),crowd:amb?+amb.cg.toFixed(4):0,wind:amb?+amb.wg.toFixed(4):0,wet:rev?+rev.og.toFixed(4):0,bad:BAD,v:vs,m:ms};
+    master:+(mfLast).toFixed(3),swell:+swell.toFixed(3),roar:+roarV.toFixed(3),flat:flatRoars.length,flatEnd:flatRoars.map(function(r){ return +r.end.toFixed(2); }),crowd:amb?+amb.cg.toFixed(4):0,wind:amb?+amb.wg.toFixed(4):0,wet:rev?+rev.og.toFixed(4):0,bad:BAD,v:vs,m:ms};
 };
 if(g.document&&g.document.addEventListener){ g.document.addEventListener("visibilitychange",function(){ if(g.document.hidden&&active) stopNow(); }); g.addEventListener("pagehide",function(){ if(active) stopNow(150); }); }
-E.nodes=function(){ return NODES+evNodes(); };
-E._test=function(o){ TEST=o||null; if(!o){ dispose(); } return !!TEST; };
+E.nodes=function(){ var t=0, i, C=flatRoars.length?ctxOf():null, tt=C?now(C):0; for(i=0;i<flatRoars.length;i++) if(flatRoars[i].end>tt) t+=flatRoars[i].n; return NODES+evNodes()+t; };
+E._test=function(o){ TEST=o||null; roarK=0; roarEnd=0; roarV=0; flatRoars.length=0; if(!o){ dispose(); } return !!TEST; };
 E._dispose=dispose;
 E._ctrl=ctrl;
 MXW.Engine=E;

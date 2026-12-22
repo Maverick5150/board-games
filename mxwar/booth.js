@@ -15,6 +15,10 @@
      booth.settings() / booth.set(key, value)   mode "voice" | "captions" | "off", chatter "less" | "normal" | "more", vol 0.2..1, a / b (voice names)
      booth.voiceStatus() / booth.testVoice()   (fix46b) the plain sentence "Voice: ON, male English voice X" / "Voice: OFF because ..." and the Test voice button
      booth.hearList() / booth.hearNames({onName(i, entry, n), done(count, cut)}) / booth.stopHear()   (fix10) "Hear the rider names": the announcer's voice says 8 hard names one after another, the page shows each as it is spoken
+     booth.settings() also has energy "calm" | "lively" | "fired" (brief 71, the CEO 2026-12-22 "the announcers should show enthusiasm in their voice when anything major happens"; default "fired", "Fired up"):
+       how far a BIG / HUGE line is shouted (ui/voice.js THE SHOUT: contour, short breathless phrases, a shout opener first, rate and pitch up, the level steps with the call) and whether the crowd answers it
+       (MXWar.Engine.roar: the crowd swells under the line's start and falls after). "calm" = the voice exactly as it was before this setting, no swell.
+     booth.bigMoment() / MX.Booth.bigMoment(cb)   "Hear a big moment": a crash call and a win call said at HUGE in the chosen energy, the crowd swelling under each (the Party lobby has no booth: the MX.Booth one reads the stored setting)
      booth.voices() / booth.sample(who, queue, lv)   the pickers' list (every English voice the device has, best quality first, each with its tier: natural / good / standard / basic; level = the tier of the voice in use; la / lb = friendly names, why / info = why there is only captions and what the device has) / a test line in a voice (at level lv)
      MX.Booth.voiceLabel(v)                  (v48) the one text for a voice in a picker: "Guy Online (Natural) · natural quality · en-US" (solo Menu and Party TV lobby show the same words)
    A line's intensity (line.lv: 0 calm, 1 lively, 2 BIG, 3 HUGE, decided in announce.js by intensity.js) reaches the voice as its tier "T"+lv: the
@@ -28,15 +32,16 @@
 var MX=g.MXWar=g.MXWar||{};
 if(MX.Booth) return;
 var KEY="bg_mxwar_ann", SAYKEY="bg_mxwar_say";
-var MODES=["voice","captions","off"], CHAT=["less","normal","more"];
+var MODES=["voice","captions","off"], CHAT=["less","normal","more"], ENERGY=["calm","lively","fired"], ROARK={fired:1,lively:0.7};
 function lsGet(k){ try{ return JSON.parse(g.localStorage.getItem(k)||"null"); }catch(e){ return null; } }
 function lsSet(k,v){ try{ g.localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 function str(s,n){ return String(s==null?"":s).slice(0,n||80); }
 function cleanSettings(x){
-  var d={mode:"voice",chatter:"normal",vol:1,a:"",b:""};
+  var d={mode:"voice",chatter:"normal",vol:1,a:"",b:"",energy:"fired"};
   if(x&&typeof x==="object"){
     if(MODES.indexOf(x.mode)>=0) d.mode=x.mode;
+    if(ENERGY.indexOf(x.energy)>=0) d.energy=x.energy;
     if(CHAT.indexOf(x.chatter)>=0) d.chatter=x.chatter;
     if(+x.vol>0) d.vol=clamp(+x.vol,0.2,1);
     d.a=str(x.a); d.b=str(x.b);
@@ -46,16 +51,22 @@ function cleanSettings(x){
 
 /* ---- the music ducks under a line: Sound.duck(on) (sound.js; a page without it ignores this). The hooks go on the shared voice ONCE; a line
         that follows another within half a second keeps the music down (no pumping between two lines) ---- */
-var duckOn=false, duckT=0;
-function callDuck(on){ try{ var S=g.Sound; if(S&&typeof S.duck==="function") S.duck(on); }catch(e){} }
-function duck(on){
-  clearTimeout(duckT);
-  if(on){ if(!duckOn){ duckOn=true; callDuck(true); } return; }
-  duckT=setTimeout(function(){ if(duckOn){ duckOn=false; callDuck(false); } },500);
+var duckOn=false, duckT=0, duckLv=0;
+/* a HUGE shout (Announcer energy on) tells the mixer its level: the race bus (the crowd) is held back 3 dB instead of 5 under it (sound.js DUCK.raceHuge), so the swell comes through while the music stays down */
+function callDuck(on,lv){ try{ var S=g.Sound; if(!S) return; if(lv>=3&&S.mix&&typeof S.mix.duck==="function") S.mix.duck(on,{lv:lv}); else if(typeof S.duck==="function") S.duck(on); }catch(e){} }
+function duck(on,lv){
+  clearTimeout(duckT); lv=lv|0;
+  if(on){ if(!duckOn){ duckOn=true; duckLv=lv; callDuck(true,lv); } else if((lv>=3)!==(duckLv>=3)){ duckLv=lv; callDuck(true,lv); } return; }
+  duckT=setTimeout(function(){ if(duckOn){ duckOn=false; duckLv=0; callDuck(false,0); } },500);
 }
+function lvOfItem(it){ return it&&it.energy&&it.tier==="T3"?3:it&&it.energy&&it.tier==="T2"?2:0; }
 function hookVoice(V){
   if(!V||V.__mxBooth||typeof V.onStart!=="function") return;
-  try{ V.__mxBooth=true; V.onStart(function(){ duck(true); }); V.onEnd(function(){ duck(false); }); }catch(e){}
+  try{ V.__mxBooth=true; V.onStart(function(it){ duck(true,lvOfItem(it)); }); V.onEnd(function(){ duck(false); }); }catch(e){}
+}
+/* the crowd answers a BIG / HUGE call, timed to the line's start (mxsound.js MXWar.Engine.roar); not at Calm */
+function roar(energy,tier,est){
+  try{ var EN=MX.Engine; if(!energy||energy==="calm"||(tier!=="T3"&&tier!=="T2")||!EN||typeof EN.roar!=="function") return ""; return EN.roar(tier==="T3"?3:2,est,ROARK[energy]||1); }catch(e){ return ""; }
 }
 
 /* what the opening of a race is made of (announce.js: the round's show open, the race intro, the engines): the start procedure waits for these */
@@ -87,8 +98,8 @@ function create(o){
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
     try{
-      got=V.speak(line.text,{who:line.who,say:line.say,tier:line.tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:line,
-        onStart:function(){ try{ if(A) A.lineStart(id,now()); }catch(e){} },
+      got=V.speak(line.text,{who:line.who,say:line.say,tier:line.tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:line,energy:S.energy==="calm"?null:S.energy,
+        onStart:function(){ try{ if(A) A.lineStart(id,now()); }catch(e){} roar(S.energy,line.tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
@@ -111,13 +122,14 @@ function create(o){
     try{ V.mode(S.mode); V.volume(S.vol); if(typeof V.setVoice==="function"){ V.setVoice("a",S.a||null); V.setVoice("b",S.b||null); } }catch(e){}
   }
   function save(){ if(storeKey) lsSet(storeKey,S); }
-  B.settings=function(){ return {mode:S.mode,chatter:S.chatter,vol:S.vol,a:S.a,b:S.b}; };
+  B.settings=function(){ return {mode:S.mode,chatter:S.chatter,vol:S.vol,a:S.a,b:S.b,energy:S.energy}; };
   B.callsRace=function(){ return !!ann&&on(); };
   B.set=function(k,v){
     var was=S.mode;
     if(k==="mode"&&MODES.indexOf(v)>=0) S.mode=v;
     else if(k==="chatter"&&CHAT.indexOf(v)>=0){ S.chatter=v; if(ann) ann.set("chatter",v); }
     else if(k==="vol"&&+v>0) S.vol=clamp(+v,0.2,1);
+    else if(k==="energy"&&ENERGY.indexOf(v)>=0) S.energy=v;
     else if(k==="a"||k==="b") S[k]=str(v);
     else if(k==="speed"){ if(ann) ann.set("speed",v==="slow"||v==="fast"?v:"medium"); return; }
     else return;
@@ -164,6 +176,9 @@ function create(o){
       line={id:"smp"+(++sampleN),who:who,tpl:tplOf(pk[0],pk[1]),ev:pk[0],lv:i,E:i,tier:tier,text:text,say:text,pri:pri,parts:[{t:"lit",c:text,s:text}]}; }
     try{ return V.speak(text,{who:who,say:text,tier:tier,interrupt:!queue,priority:pri,ttl:8000,line:line})!=null?text:""; }catch(e){ return ""; }
   };
+
+  /* "Hear a big moment" (brief 71): a crash call and a win call at HUGE, in this booth's Announcer energy (the shared code is at the end of this file) */
+  B.bigMoment=function(cb){ return bigMoment(V,AN,S.mode,S.energy,cb); };
 
   /* (fix10) "Hear the rider names" (the shared code is at the end of this file: the Party lobby has no booth and uses MXWar.Booth.hearNames) */
   B.hearList=function(){ return hearList(AN); };
@@ -360,11 +375,40 @@ function hearNames(V,AN,mode,cb){
   next();
   return {queued:list.length,names:list,status:st};
 }
+/* "Hear a big moment" (brief 71): what the energy does, on the two calls that matter most. The caller shouts a crash (HUGE), the analyst answers it (BIG), then the caller calls a win (HUGE); each is said
+   exactly as a race line of that level is (the same delivery, the same room swell, the same ducking), in the chosen Announcer energy: Calm plays them the old way, so the three settings can be compared.
+   cb.onLine(i, text, n) fires as each line STARTS; cb.done(n, cut) at the end. Captions only: the lines show and are not heard. Off: nothing. */
+var bigRun=null;
+function bigMoment(V,AN,mode,energy,cb){
+  V=V||g.BGVoice; AN=AN||MX.Announce; cb=cb||{};
+  var st=voiceStatus(V,mode);
+  if(!V||mode==="off"||typeof V.speak!=="function") return {queued:0,said:"",status:st};
+  if(bigRun){ bigRun.stopped=true; bigRun=null; }
+  var hl=hearList(AN), pl=hl[5], rz=hl[1];   /* Aaron Plessinger, Ken Roczen: names the rules say right */
+  var say=function(e){ return e&&e.say?e.say:e.name; };
+  var L=[{who:"a",tier:"T3",text:"Oh no, "+pl.name+" is down in the first turn!",say:"Oh no, "+say(pl)+" is down in the first turn!"},
+         {who:"b",tier:"T2",text:"That is a hard one. Let's see if he gets up.",say:"That is a hard one. Let's see if he gets up."},
+         {who:"a",tier:"T3",text:rz.name+" takes the win! What a ride!",say:say(rz)+" takes the win! What a ride!"}];
+  var run={stopped:false}; bigRun=run;
+  var en=energy==="calm"||energy==="lively"||energy==="fired"?energy:"fired", got=0;
+  function fire(f,a,b,c){ if(typeof cb[f]==="function") try{ cb[f](a,b,c); }catch(e){} }
+  L.forEach(function(l,i){
+    var r=null;
+    try{
+      r=V.speak(l.text,{who:l.who,say:l.say,tier:l.tier,interrupt:i===0,priority:2,ttl:30000,energy:en==="calm"?null:en,
+        onStart:function(){ if(run.stopped) return; fire("onLine",i,l.text,L.length); roar(en,l.tier,2200); },
+        onEnd:function(it,cut){ if(run.stopped) return; if(cut){ run.stopped=true; if(bigRun===run) bigRun=null; fire("done",i+1,true); } else if(i===L.length-1){ if(bigRun===run) bigRun=null; fire("done",L.length,false); } }});
+    }catch(e){ r=null; }
+    if(r!=null) got++;
+  });
+  return {queued:got,said:L.map(function(l){ return l.text; }).join(" "),status:st,energy:en};
+}
 /* the settings kept on this device, read and written without a booth (the Party lobby's Announcers row) */
 function stored(){ return cleanSettings(lsGet(KEY)); }
 function store(patch){ var c=cleanSettings(Object.assign(stored(),patch||{})); lsSet(KEY,c); return c; }
 MX.Booth={create:create,KEY:KEY,SAYKEY:SAYKEY,clean:cleanSettings,stored:stored,store:store,voiceLabel:voiceLabel,voiceStatus:function(mode){ return voiceStatus(null,mode||stored().mode); },
   hearList:function(){ return hearList(); },stopHear:function(){ stopHear(); },hearNames:function(cb){ return hearNames(g.BGVoice,MX.Announce,stored().mode,cb); },
+  bigMoment:function(cb){ var s=stored(); return bigMoment(g.BGVoice,MX.Announce,s.mode,s.energy,cb); },ENERGY:ENERGY,
   /* the typed name -> how to say it, kept on this device (the setup's "How should the announcers say your name?") */
   say:{all:function(){ var m=lsGet(SAYKEY); return m&&typeof m==="object"?m:{}; },
     get:function(name){ var m=lsGet(SAYKEY); return m&&name&&typeof m[name]==="string"?m[name]:""; },
