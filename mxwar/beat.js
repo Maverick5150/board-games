@@ -68,6 +68,7 @@ var BASE={
   TMAX:4,                                         /* at most 4 riders at a table (a longer chain within REACH is cut at its widest gaps) */
   RKD:0.10, RKF:2, RKM:1,                         /* RANK BY CARDS (o.rank "cards"): the most a rider may gain / lose on the track in one beat to reach his card place (laps), x RKF in the last
                                                      lap and after the flag; RKM 1: nobody ends a beat ahead of a rider the cards put in front of him (see rankPlace) */
+  PVU:0.15, PVN:0.06, PVS:0.02, PNEAR:1.5,      /* ONE TRUTH (o.rank "pace"): the finish caps (in place of RKV / RKW / RKT: a rider's speed stays within a few per cent of his own pace to the line) and the reach (s) inside which a rider may not ride past a rider the cards put in front of him */
   RKU:0.06, RKN:0.02, RKS:0.012, SLC:0.06, RKH:2, RKV:3, RKW:0.4, RKT:0.8, RPT:7000        /* GRADUAL PASSES (the CEO, 2026-12-20: "it should be constant ... there needs to be a gradual pass"; fast hands only, P.sm 1): the most a rider's speed may be above / below
                                                      his own free pace to reach his card place, as a share of his advance in the hand, and the most that share may change from one hand to the next (see rankPlace) */
 };
@@ -126,6 +127,7 @@ function init(G,info){
     P.crq=Math.min(1,kD);                             /* the share of lost double / triple wars that end in a fall: a hand is a tenth of the old beat, so a lost war falls about one time in eight (the old falls per race) */
     P.BN=Math.max(1,Math.round(D/hand));              /* hands per old beat (the battle counts of the stories) */
     P.gapMin=1500;                                    /* two riders are never back on their bikes within this (ms) */
+    if(G.o&&G.o.rank==="pace"){ P.RKU=0.10; P.RKH=3; }   /* ONE TRUTH (brief 70): the cards steer by pace alone, a little stronger (up to 10% over his own pace to reach his place, the last 3 laps a little more): fix22 tune22.js, the card leader wins about 4 races in 5 */
     p=p*pace; fl=fl*pace; if(bb>0) bb=bb*pace;
   }
   var fmt=fmtOf(info), L0=Math.max(1,G.o.len|0||info.L|0);
@@ -197,6 +199,13 @@ function finT(R,t){ return R.fin&&t>=R.fin.t?R.fin.t:Infinity; }   /* a finished
    before, then the gate); riders who are OUT (crashed out, out of cards) behind every racer, the one who went out LAST ahead of the earlier ones (the same
    hand: more cards held going into it, then the gate). Every rider has his own place. */
 function rankOn(G){ return !!(G&&G.o&&G.o.rank==="cards"); }
+/* ONE TRUTH (brief 70, the CEO 2026-12-22: "The announcers should be announcing what's actually happened on the track ... The seconds need to be accurate to what's happening
+   on the track"): a race made from now on has o.rank "pace". THE TRACK IS THE TRUTH: the tower, the standings, the result, the winner and every readout are the order and the seconds
+   of the bikes (the old way's code: rankOn() is false). THE CARDS STILL DECIDE THE RACE, through pace only: the stacks set a target order the bikes ride toward (rankPlace, a few per
+   cent of speed), so the rider with the most cards usually gets to the front, but nobody is ever put ahead on the tower, nobody slows for a rider who is far behind, and a rider who
+   went down gets back only by riding faster. A race saved with "cards" keeps its own rule (rankOn) and shows what it showed. */
+function paceOn(G){ return !!(G&&G.o&&G.o.rank==="pace"); }
+function steerOn(G){ return rankOn(G)||paceOn(G); }
 function cmpRank(G,a,b){
   var A=G.r[a], B=G.r[b], d;
   if(!!A.out!==!!B.out) return A.out?1:-1;
@@ -313,7 +322,7 @@ function rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy){
   var known=!tm.fmt||tm.Lf!=null, fin=tm.flag!=null||(known&&top/U>=tm.L-1);
   var dm=Math.round((P.RKD||0.10)*U*(fin?(P.RKF||3):1));
   act.forEach(function(a){ var pa=PL[a], c=crash[a]; pa.xEnd=Math.round(pa.xFree); heldBy[a]=null; if(pa.riding>0&&!(c&&c.kind==="out")) M.push(a); });
-  var by=rankOrder(G,M), F=M.map(function(a){ return Math.round(PL[a].xFree); }).sort(function(x,y){ return y-x; }), prev=-1, yp=0, sm=P.sm===1;
+  var by=rankOrder(G,M), F=M.map(function(a){ return Math.round(PL[a].xFree); }).sort(function(x,y){ return y-x; }), prev=-1, yp=0, sm=P.sm===1, pm=paceOn(G);
   act.forEach(function(a){ if(sm&&M.indexOf(a)<0) tm.r[a].dl=0; });   /* (smooth riding: a rider who does not ride this hand starts again from his own pace) */
   by.forEach(function(a,i){
     var pa=PL[a], xf=Math.round(pa.xFree), st0=Math.round(pa.fw?pa.x0:pa.xRide0), y=F[i], lo, hi, adv=Math.max(0,xf-st0);
@@ -323,19 +332,24 @@ function rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy){
          pass takes several seconds of riding side by side at a speed difference of a few per cent, and the rider being passed is not asked to give way (RKN, small). In the last RKH laps the caps grow (RKV, RKW, RKT) so the places are the cards' by the line. */
       var qf=0, hl=known&&adv>0?Math.max(0,tm.L*U-X0[a])/U:1e9;   /* (hl: the laps this rider has left to the line) */
       if(known&&hl<P.RKH){ qf=1-hl/P.RKH; qf=qf*qf; }   /* the last RKH laps before the line: the caps grow (slowly at first, then fast) up to RKV above / RKW below his pace and RKT a beat at the line: a finish sprint, so the places are the cards' by the line */
-      var d0=tm.r[a].dl||0, cU=P.RKU+(P.RKV-P.RKU)*qf, cN=P.RKN+(P.RKW-P.RKN)*qf, cS=P.RKS+(P.RKT-P.RKS)*qf, dHi=Math.min(cU,d0+cS), dLo=Math.max(-cN,d0-cS);
+      var vU=pm?P.PVU:P.RKV, vN=pm?P.PVN:P.RKW, vS=pm?P.PVS:P.RKT;   /* (one truth: the finish caps stay a few per cent: no rider flies or stops to make the cards' order) */
+      var d0=tm.r[a].dl||0, cU=P.RKU+(vU-P.RKU)*qf, cN=P.RKN+(vN-P.RKN)*qf, cS=P.RKS+(vS-P.RKS)*qf, dHi=Math.min(cU,d0+cS), dLo=Math.max(-cN,d0-cS);
       if(dLo>dHi){ dLo=dHi=(dLo+dHi)/2; }
       lo=xf+Math.round(dLo*adv); hi=xf+Math.round(dHi*adv);
     } else { lo=xf-Math.min(dm,Math.round(adv*0.5)); hi=xf+dm; }   /* (never loses more than half his own advance in a beat: nobody stops on the track for the cards) */
     if(y<lo) y=lo; else if(y>hi) y=hi;
-    if(prev>=0&&P.RKM!==0){ var g=Math.round(P.GAP*1000*Math.max(1e-9,pa.v)); if(y>yp-g) y=Math.max(lo,yp-g); }   /* (held behind him, but never more than a beat's reach below his own pace) */
-    if(prev>=0&&y<xf-0.5) heldBy[a]=prev;
+    /* one truth: the rider the cards put in front holds him back only when he is right in front of him on the track (within PNEAR s at the hand's start): a rider who is ahead
+       stays ahead until a faster one rides past, and nobody waits for a rider far behind (a crashed rider, a back-marker) */
+    var near=!pm||(prev>=0&&X0[a]<=X0[prev]&&X0[prev]-X0[a]<=P.PNEAR*1000*Math.max(1e-9,pa.v));
+    var rkm=false;
+    if(prev>=0&&P.RKM!==0&&near){ var g=Math.round(P.GAP*1000*Math.max(1e-9,pa.v)); if(y>yp-g){ y=Math.max(lo,yp-g); rkm=true; } }   /* (held behind him, but never more than a beat's reach below his own pace) */
+    if(prev>=0&&y<xf-0.5&&(!pm||rkm)) heldBy[a]=prev;
     if(sm) tm.r[a].dl=adv>0?Math.round((y-xf)/adv*10000)/10000:0;
     pa.xEnd=y; prev=a; yp=y;
   });
   /* the line: riders who cross the last line in this window do it in the cards' order: a rider the cards put behind a rider who crosses in the same window (a photo
      finish, up to RKL s) is held on his last stretch until just after him */
-  if(known&&P.RKL!==0){
+  if(known&&P.RKL!==0&&!pm){   /* (one truth: no hold at the line: the order at the flag is the order the bikes cross it) */
     var xl=tm.L*U, S=E-winLen(tm,tm.k+1), tPrev=-1, step=(P.RKL||3)*1000;
     by.forEach(function(a){
       var pa=PL[a]; if(pa.xEnd<xl||pa.riding<=0) return;
@@ -524,7 +538,7 @@ function beat(G){
       pa.xEnd=xe; heldBy[a]=xe<xF?by:null;
     }
   }
-  if(rankOn(G)&&b>1){   /* RANK BY CARDS: the track order is the card order (no pass rules: the cards decide who is ahead), every rider within his reach of one beat */
+  if((rankOn(G)||(paceOn(G)&&tm.flag==null))&&b>1){   /* (one truth, o.rank "pace": the same steering, the bikes' order stays the truth; after the flag every rider rides home at his own pace) RANK BY CARDS: the track order is the card order (no pass rules: the cards decide who is ahead), every rider within his reach of one beat */
     rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy);
     crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); });
   } else
@@ -627,8 +641,9 @@ function stories(G,b,S,E,ev,act,X0,prevFlag,ord0){
     if(!R.hold.some(function(h){ return h[0]>=R.T[k-2]&&h[0]<R.T[k-1]; })&&(!tm.best||lt<tm.best.t-0.05)){ tm.best={ s:s, k:k, t:r3(lt) }; if(k>=3) ev.push({ e:"fastest", s:s, k:k, t:R.T[k-1], time:r3(lt) }); } } });
   var ldr=lead>=0?tm.r[lead]:null;
   var lapsKnown=!tm.fmt||tm.Lf!=null;   /* a timed race knows its laps only once the clock has run out */
-  if(ldr&&lapsKnown&&tm.white==null&&ldr.T.length>=tm.L-1&&tm.L>1){ tm.white=ldr.T[tm.L-2]; ev.push({ e:"lastlap", t:tm.white, p1:running[0], p2:running[1], gap:running.length>1?r2(intervalAt(G,running[0],running[1],E)/1000):null }); }
-  if(ldr&&lapsKnown&&tm.two==null&&tm.L>2&&(tm.fmt?tm.fmt.plus>=2:tm.ser!=="sx")&&ldr.T.length>=tm.L-2){ tm.two=ldr.T[tm.L-3]; ev.push({ e:"twotogo", t:tm.two }); }
+  var firstLine=function(k){ var b0=null; for(var q2=0;q2<tm.r.length;q2++){ var T2=tm.r[q2].T; if(T2.length>=k&&(b0==null||T2[k-1]<b0)) b0=T2[k-1]; } return b0; };   /* (the white flag waves when the first rider reaches the line: the leader at that moment, even if he is passed later in the same hand) */
+  if(ldr&&lapsKnown&&tm.white==null&&ldr.T.length>=tm.L-1&&tm.L>1){ tm.white=firstLine(tm.L-1); ev.push({ e:"lastlap", t:tm.white, p1:running[0], p2:running[1], gap:running.length>1?r2(intervalAt(G,running[0],running[1],E)/1000):null }); }
+  if(ldr&&lapsKnown&&tm.two==null&&tm.L>2&&(tm.fmt?tm.fmt.plus>=2:tm.ser!=="sx")&&ldr.T.length>=tm.L-2){ tm.two=firstLine(tm.L-2); ev.push({ e:"twotogo", t:tm.two }); }
   if(lead>=0) act.forEach(function(s){ if(s===lead||tm.lapped[s]||tm.r[s].dnf) return; if(xe[lead]-xe[s]>=U){ tm.lapped[s]=b; ev.push({ e:"lapped", s:s, by:lead, t:E }); } });
   if(prevFlag==null&&tm.flag!=null) ev.push({ e:"flagfall", s:tm.win, t:tm.flag });
   if(tm.flag!=null&&!tm.fin2){ var st=standings(G); if(st.length>1&&st[1].dnf) tm.fin2=1; else if(st.length>1&&tm.r[st[1].s].fin){ tm.fin2=1; if(st[1].laps===st[0].laps){ var m=(st[1].t-st[0].t)/1000; ev.push({ e:"finish", win:st[0].s, second:st[1].s, margin:r3(m), photo:m<0.3, t:tm.r[st[1].s].fin.t }); } } }
@@ -680,6 +695,7 @@ function tower(G,t){
       var dl=tm.r[ld.s].fin.laps-tm.r[r.s].fin.laps; r.gs=dl>0?null:Math.round(r.ft-ld.ft)/1000; if(rk&&r.gs!=null&&r.gs<0) r.gs=0; r.gap=dl>0?"+"+dl+(dl>1?" Laps":" Lap"):"+"+r.gs.toFixed(3);
       r.int=ah.ft!=null&&tm.r[ah.s].fin.laps===tm.r[r.s].fin.laps?Math.max(rk?0:-1e9,Math.round(r.ft-ah.ft)/1000):null; return; }
     var tl=timeAt(G,ld.s,r.pr); r.gs=tl==null?(rk?0:null):Math.round(t-tl)/1000; var ta=ah.dnf?null:timeAt(G,ah.s,r.pr); r.int=ta==null?(rk&&!ah.dnf?0:null):Math.round(t-ta)/1000;   /* (rank by cards: a rider the cards put ahead of a bike that is still ahead of him on the track: 0.0 for now) */
+    if(!rk&&r.gs!=null&&r.int!=null&&ah.gs!=null&&ah.ft==null&&!/Lap/.test(ah.gap||"")) r.int=Math.max(0,Math.round((r.gs-ah.gs)*1000)/1000);   /* (one truth: the interval is the gap minus the gap of the rider ahead, as a timing screen shows it: never more than the gap to the leader, the two always add up; the time since the rider ahead was here can be longer when he passed the leader's line ahead of him) */
     var dl2=Math.floor(ld.pr)-Math.floor(r.pr)-(ld.pr-Math.floor(ld.pr)<r.pr-Math.floor(r.pr)?1:0); if(dl2>0){ r.gap="+"+dl2+(dl2>1?" Laps":" Lap"); r.int=null; } });   /* (the readouts: a rider a lap or more down shows the laps, as the per-lap tower) */
   return rows;
 }

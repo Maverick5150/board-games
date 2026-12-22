@@ -970,6 +970,7 @@
     function redId() { if (!G) return null; var k = G.sid + "|" + G.results.length + "|" + G.ri + "|" + (G.over ? 1 : 0); if (redK !== k) { redK = k; redV = S.redPlate(G); } return redV; }   /* (brief-47 F2: keyed by the season too, so a save loaded in the same session never shows the last game's red plate) */
     stats.stFor = function (k) { var c = SEATS[k] && SEATS[k].color; return c ? safeSt(c, null) : null; };   /* tests: the snapshot the phone of seat k would get */
     stats.beatCount = function () { return bt.show | 0; };   /* tests: how many beat shows ran */
+    stats.drawTower = function () { renderTower(null); };   /* tests: patch the tower now (brief 70: the DOM order against the rows of this instant) */
     stats.resetRed = function () { redK = ""; cutK = ""; if (typeof TWK !== "undefined" && TWK) TWK.key = ""; };   /* tests: forget the cached red plate and cut line and rebuild the tower rows */
     function plateHTML(R) { var red = R.id === redId(), gen = R.plateGen && R.kind !== "human"; return '<span class="mx-pl' + (gen ? " is-gen" : "") + (red ? " is-red" : "") + '" style="' + A.mkStyle(R.bike) + '">' + (R.plate != null ? R.plate : "-") + "</span>"; }
     function cpuIco() { var B = BG(); return B && B.icon ? B.icon("cpu") : ""; }
@@ -1036,7 +1037,8 @@
             you = { place: mr.place, of: rows.length, gap: pre ? "" : mc.gap, tag: mc.tag, last: mr.last != null ? T.fmtLap(mr.last) : "", best: mr.best != null ? T.fmtLap(mr.best) : "", fl: mr.fl ? 1 : 0, int: pre || mr.int == null ? null : mr.int,
               line: noCards(yy ? yy.line : pre ? T.RULES : ""), why: yy ? yy.reasons.filter(function (q) { return !!noCards(q.text); }).slice(0, 4).map(function (q) { return [noCards(q.text), Math.abs(q.sec) >= 0.05 ? (q.sec > 0 ? "+" : "-") + T.secText(q.sec) : "", q.sec > 0.04 ? 1 : q.sec < -0.04 ? -1 : 0]; }) : [] }; }
         }
-        st.race = { label: ui.label, city: cal().city || cal().venue, lap: Math.min(Math.max(ui.lap, 1), rc.o.len), len: rc.o.len, gate: rc.phase === "gate", over: rc.over, n: rc.n, inRace: s >= 0, meS: s, place: myPlace, cnt: s >= 0 ? cnt[s] : 0, tw: tw, you: you, fl: fl,
+        var bt4 = !!(rc.tm && rc.tm.v === 4), lenNow = bt4 ? (rc.tm.L || rc.o.len) : rc.o.len, lapNow = rows && rows[0] && bt4 && !(rc.phase === "gate") ? Math.max(1, Math.min(rows[0].lap | 0, lenNow)) : Math.min(Math.max(ui.lap, 1), rc.o.len);   /* (brief 70: the phone's lap box is the leader's lap on the track now, the same as the TV's head) */
+        st.race = { label: ui.label, city: cal().city || cal().venue, lap: lapNow, len: lenNow, gate: rc.phase === "gate", over: rc.over, n: rc.n, inRace: s >= 0, meS: s, place: myPlace, cnt: s >= 0 ? cnt[s] : 0, tw: tw, you: you, fl: fl,
           last: s >= 0 && ui.lastCards[s] != null ? ui.lastCards[s] : null, out: !!(mine && mine.out), dnf: mine && mine.dnf ? mine.dnf.why : null, cr: mine ? mine.crashes | 0 : 0,
           war: w ? { n: w.n, down: w.down, up: w.up, won: w.won, lost: w.lost } : null, warOn: !!(ui.war && s >= 0 && ui.war.seats.indexOf(s) >= 0), warN: ui.war ? ui.war.n : 0,
           phase: rc.phase, need: s >= 0 && ui.need.indexOf(s) >= 0 && !ui.intents[s], hs: ui.hs != null ? nm(ui.hs) : "", yellow: !!(rc.yellow && !rc.over), top: top,
@@ -1061,7 +1063,17 @@
       if (d.cam != null) { stats.camSets = (stats.camSets || 0) + 1; if (camSetBy(c, String(d.cam))) H.push(c, safeSt(c, null)); return; }   /* fix46b: "TV camera" on a phone */
       if (d.auto != null) { auto[c] = !!d.auto; if (auto[c]) { H.interrupt(c); H.toast(H.name(c) + " turned on Auto"); } renderTower(null); H.push(c, safeSt(c, null)); }
     });
-    twTimer = setInterval(function () { if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } } }, 250);
+    twTimer = setInterval(function () { if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } } }, 250);
+    /* ONE TRUTH (brief 70): a person's place on the track changed: the phones hear it within about a second (the 5 s push alone left a phone's place up to 5 s behind the TV tower) */
+    var placeSig = "", placeAt = 0;
+    function placePush() {
+      if (!H.live() || ui.ph !== "race" || !ui.rc || ui.rc.over || ui.rc.tm.v !== 4) return;
+      var rows = liveRows(); if (!rows) return;
+      var sig = rows.filter(function (r) { return riderOfS(r.s).kind === "human"; }).map(function (r) { return r.s + ":" + r.place; }).join(",") + "|" + (rows[0] ? rows[0].lap : 0);   /* (and the leader's lap: the phone's lap box) */
+      if (sig === placeSig) return;
+      var now = Date.now(); if (now - placeAt < 900) return;
+      placeSig = sig; placeAt = now; pushSoon();
+    }
     pushTick = setInterval(function () { if (H.live() && ui.rc && ui.ph === "race" && !ui.rc.over && ui.rc.tm && !pushT) pushNow(); }, 5000);
     var camIv = setInterval(function () { try { camBtn(); } catch (e) { } }, 400);   /* fix46b: the Camera button follows the phase and the 3D view */
     $("mxpCam").onclick = function () { camCycle(); };
@@ -1174,7 +1186,7 @@
         var v = r.place + "|" + c.gap + "|" + c.last + "|" + cls + "|" + (card == null ? "" : card) + "|" + (out ? 1 : 0) + "|" + (cl ? cl.text : "");
         if (TWK.cells[r.s] === v) continue;
         TWK.cells[r.s] = v; e.p.textContent = r.place; e.g.textContent = c.gap; e.l.textContent = c.last; e.li.className = cls.trim(); if (cl) e.li.setAttribute("data-cut", cl.text); else e.li.removeAttribute("data-cut");
-        e.li.setAttribute("aria-label", ord(r.place) + ": " + R.name + ", " + (c.gap || "on the gate") + (c.last ? ", last lap " + c.last : ""));
+        e.li.setAttribute("aria-label", ord(r.place) + ": " + R.name + ", " + (c.gap || "on the gate") + (c.last ? ", previous lap " + c.last : ""));
       }
     }
     /* the old tower (a race without a model): the order of the cards */
