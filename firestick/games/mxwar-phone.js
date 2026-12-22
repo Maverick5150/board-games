@@ -205,7 +205,7 @@
         else if (asking) { title = "Your turn"; sub = "Lap " + R.lap + " of " + R.len + "."; }   /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no war or card words */
         else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out"; sub = "Watch the rest of " + R.label + " on the TV."; }
         else if (R.over) { title = ord(R.place) + " of " + R.n; sub = "Checkered flag. Watch the TV."; }
-        else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + " · lap " + R.lap + " of " + R.len + (R.fast ? "" : isAuto ? " · Auto plays for you" : ""); }
+        else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + (R.beat && R.head ? "" : " · lap " + R.lap + " of " + R.len) + (R.fast ? "" : isAuto ? " · Auto plays for you" : ""); }
       } else if (pn) {
         var mr = pn.res && pn.res.mine ? pn.res.mine[api.color()] : null;
         if (pn.kind === "results") {   /* mxfix1: a win said like a win ("You win Moto 2!"), a podium like a podium */
@@ -329,7 +329,7 @@
     var esc = api.esc;
     var gap = R.gate ? "the gate drops on the TV" : y.tag === "down" ? "down: getting going again" : y.tag === "out" ? "crashed out of the race" : y.tag === "pits" ? "pulled off the track" : y.place === 1 ? "leading the race" : (y.gap || "") + " to the leader" + (y.int != null ? " · " + secT(y.int) + " to the rider ahead" : "");
     return '<div class="mxph-you' + (y.tag === "down" ? " is-down" : "") + (y.tag === "out" || y.tag === "pits" ? " is-out" : "") + '" role="status"><div class="mxph-you__top"><b>' + (R.gate ? "On the gate" : ord(y.place) + " of " + y.of) + "</b><span>" + esc(gap) + "</span></div>" +
-      '<p class="mxph-you__laps">Last lap ' + esc(y.last || "-") + " · Best " + esc(y.best || "-") + (y.fl ? " · fastest of the race" : "") + "</p>" +
+      '<p class="mxph-you__laps">Previous lap ' + esc(y.last || "-") + " · Best " + esc(y.best || "-") + (y.fl ? " · fastest of the race" : "") + "</p>" +
       (y.line ? '<p class="mxph-you__line">' + esc(y.line) + "</p>" : "") +
       '<p class="mxph-you__red">' + (R.red ? '<span class="mx-pl is-red">' + esc(R.red.pl == null ? "-" : R.red.pl) + "</span> Red plate: " + esc(R.red.n) + (R.red.me ? " (you)" : "") : "Red plate: nobody yet") + "</p>" +
       (y.why && y.why.length ? '<ul class="mxph-why" aria-label="What the lap was worth">' + y.why.map(function (w) { return '<li class="' + (w[2] > 0 ? "is-up" : w[2] < 0 ? "is-dn" : "") + '"><span>' + esc(w[0]) + "</span>" + (w[1] ? "<b>" + esc(w[1]) + "</b>" : "") + "</li>"; }).join("") + "</ul>" : "") + "</div>";

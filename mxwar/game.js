@@ -1580,7 +1580,7 @@ function drawYou(rows){
   var rid=redId(), RR=rid?G.riders[rid]:null;
   $("youRed").innerHTML=RR?plateHTML(RR)+" Red plate: "+esc(RR.name)+(rid===seatId(s)?" (you)":""):"Red plate: nobody yet";   /* (the points leader: season.js redPlate; the first race has none) */
   $("youTag").innerHTML=plateHTML(R)+" "+esc(who); $("youPos").textContent=pos; $("youGap").textContent=gap; $("youLaps").hidden=pre;   /* no laps to show on the gate */
-  $("youLast").textContent="Last lap "+(row.last!=null?T.fmtLap(row.last):"-"); $("youBest").textContent="Best "+(row.best!=null?T.fmtLap(row.best):"-")+(row.fl?" · fastest of the race":"");
+  $("youLast").textContent="Previous lap "+(row.last!=null?T.fmtLap(row.last):"-");   /* (brief 70: the time of the lap just ridden; "Last lap" read as the final lap) */ $("youBest").textContent="Best "+(row.best!=null?T.fmtLap(row.best):"-")+(row.fl?" · fastest of the race":"");
   box.classList.toggle("is-down",c.tag==="down"); box.classList.toggle("is-out",c.tag==="out"||c.tag==="pits");
   var recap=y&&y.s===s?y:null;
   var ctY=cutNow(); $("youLine").textContent=noCards(recap?recap.line:pre?(ctY&&ctY.rule?ctY.rule+". ":"")+T.RULES:"Your lap time and what it was worth show here after every lap.");

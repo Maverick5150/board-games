@@ -163,7 +163,7 @@ function newRace(opts,entrants,seed,tminfo){
   /* mxbeat: a beat race deals 52 cards per rider whatever the House row says (13 / 26 run riders out of cards in a race of 45-230 battles); the row's
      value is kept (o.house); o.pileup === false (tests only, never the game) leaves out the CEO's gate-drop pile-up */
   if(bt){ o.house=opts&&opts.cards!=null?opts.cards:"auto"; o.cards=52; o.nd=Math.max(1,Math.ceil(n*52/52)); o.beat=10000; o.deal=1; if(opts&&opts.pileup===false) o.pileup=false;
-    o.rank=opts&&opts.rank==="time"?null:"cards";
+    o.rank=opts&&opts.rank==="time"?null:opts&&opts.rank==="cards"?"cards":"pace";   /* brief 70 (the CEO 2026-12-22, ONE TRUTH): a new race is "pace": the track is the order, the cards set the pace (beat.js paceOn); "cards" (a saved race, tests) keeps the old table */
     o.beat=tminfo.hand>0?+tminfo.hand:(BM()?BM().HAND_MS:10000);
     if(o.beat<10000){ var K=tminfo.decks>0?tminfo.decks|0:dealDecks(tminfo,o.beat); o.deal=K; o.nd=Math.max(1,n*K); } }   /* (a hand a tenth as long means about ten times the hands: a rider is dealt enough decks' worth that the stacks last the race) */   /* the fast hands (the CEO, 2026-12-20: "card flips very fast"): the beat's length (ms of race clock; MXWar.Beat.HAND_MS); a race built before has 10000 */   /* the CEO (2026-12-20): "it's the highest card wins": a new beat race ranks by cards held (a save made before keeps no o.rank = the race times; tests may ask rank:"time") */
   else o.rank=null;
@@ -411,7 +411,7 @@ function isBeat(G){ return !!(G&&G.o&&G.o.beat); }
 function canPlayB(G,s){ var p=G.r[s]; return !p.out&&!p.fin&&p.pk.length>0; }
 /* RANK BY CARDS: once the flag has fallen (the leader's last line) the last hand has been dealt: the stacks are final, nobody turns another card (the riders still
    on the track ride in); the order of the cards at that hand is the classification */
-function frozenB(G){ return !!(G.o&&G.o.rank==="cards"&&G.tm&&G.tm.flag!=null&&G.tm.k>0); }
+function frozenB(G){ return !!(G.o&&(G.o.rank==="cards"||G.o.rank==="pace")&&G.tm&&G.tm.flag!=null&&G.tm.k>0); }
 function startBeat(G){ G.phase="flip"; G.pick={}; G.need=[]; if(frozenB(G)) return; for(var s=0;s<G.n;s++) if(G.r[s].human&&canPlayB(G,s)) G.need.push(s); }
 /* the lowest value a card of this race's deck can have under the House rules (the gate-drop pile-up): the 2s; the 3s with deuces wild; a wild card never */
 function lowestVal(G){ var o=G.o, lo=Infinity; for(var b=0;b<54;b++){ if(b>=52&&!o.jokersWild) continue; if(isWild(G,b)) continue; var v=val(G,b); if(v<lo) lo=v; } return lo; }

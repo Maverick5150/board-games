@@ -439,7 +439,20 @@ function create(o){
   function resNow(){ var R=(A.G&&A.G.results)||[]; if(!preRound()) return R; var ri=A.race.rc.ri; return R.filter(function(x){ return x.ri<ri; }); }
   function splaceNow(id){ var L=standNow(); for(var i=0;i<L.length;i++) if(L[i].id===id) return L[i]; return null; }
   function redPre(){ var L=standNow(); return L.length&&L[0].pts>0?L[0].id:null; }
-  function rstand(){ var R=A.R; if(!R||!RC()) return []; return RC().standings(R); }
+  function stillAt(s,p){ var lv=rstand(); return !(lv.length&&lv[0].live)||placeIn(lv,s)===p; }   /* (one truth: a place planned at the line is said only while it is still his on the track) */
+  function rstand(){ var R=A.R; if(!R||!RC()) return []; var lv=liveStand(R); return lv||RC().standings(R); }
+  /* ONE TRUTH (brief 70, the CEO 2026-12-22: "The announcers should be announcing what's actually happened on the track"): in a beat race the order, the places and the gaps the
+     booth reads are the live timing tower at the race clock the picture is at (the line order lagged by up to a lap, and a race ranked by cards gave the cards' order). The rows keep
+     the standings' fields: laps (the leader's lap count minus the laps down) and t (ms behind the leader now), so between(a, b) = the seconds from a to b on the track. A race saved
+     with the cards' order (Beat.rankOn) keeps its own standings. */
+  function liveStand(R){
+    var B=MX.Beat; if(!R.tm||R.tm.v!==4||!B||(B.rankOn&&B.rankOn(R))||!A.race||!A.race.gated) return null;
+    var cl=rclock(); if(cl==null) return null;
+    var rows=liveRows(cl); if(!rows||!rows.length) return null;
+    var L0=rows[0].pr!=null?Math.floor(rows[0].pr):0;
+    return rows.map(function(r){ var dn=r.dnf||r.status==="out"||r.status==="pits", ld=lapsDown(rows,r), P=R.r[r.s]||{};
+      return { s:r.s, place:r.place, gap:r.gap, gs:dn?null:(typeof r.gs==="number"?r.gs:null), int:dn?null:r.int, laps:L0-ld, t:dn||typeof r.gs!=="number"?null:Math.round(r.gs*1000), dnf:dn?(r.dnf||R.tm.r[r.s].dnf||{why:"crash"}):null, out:!!dn, down:r.status==="down", crashes:P.crashes|0, outN:P.outN|0, lc:P.lc|0, live:true }; });
+  }
   function placeIn(L,s){ for(var i=0;i<L.length;i++) if(L[i].s===s) return i+1; return 0; }
   function alive(L){ return L.filter(function(r){ return !r.out; }).length; }
   /* mxtime: a race with a time model hands over rows with the gap in SECONDS (gs: behind the leader; t / laps: the race time at the line); the old card gap (cgap, or the
@@ -764,7 +777,7 @@ function create(o){
       var humIn=(A.rmap||[]).filter(function(id){ var R=rider(id); return R&&R.kind==="human"; });
       if(humIn.length>=2) tags.party=1;
       if(A.rmap&&A.rmap[0]) sl.first=nameRec(A.rmap[0])?nameRec(A.rmap[0]).full:null;
-      if(r.cur) orderSlots(sl,r.cur);
+      if(r.cur){ var lvb=rstand(); orderSlots(sl,lvb.length&&lvb[0].live?lvb:r.cur); }   /* (one truth: the leader and the top five named in any line are the live order on the track) */
       if(r.timed&&A.race.gated&&!r.timeUp){ var cl=clockLeft(); if(cl!=null&&cl>0) sl.clockNow=clockWords(cl); }
       if(A.G&&A.G.o&&A.G.o.war&&A.G.o.war.outLoses) tags.shortrule=1;
     }
@@ -2750,7 +2763,7 @@ function create(o){
   }
   function transferCtx(tp,last){
     var r=A.race, cur=r.cur.slice(), b=r.lap, k=r.tcLaps|0, sIn=tp.sIn, sOut=tp.sOut;
-    return function(){
+    return function(){ if(!stillAt(sIn,placeIn(cur,sIn))) return null;   /* (one truth: still in that place when it is said) */
       var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(sIn); c.facts.ev=last?"last_lap_battle":"transfer_change"; c.facts.rid=id; c.facts.place=placeIn(cur,sIn); c.facts.lap=b; c.facts.named=[id,seatId(sOut)];
       c.facts.tc={cut:tp.cut,inFrom:tp.inFrom,outFrom:tp.outFrom,outNow:tp.outNow,lastspot:tp.lastspot};
       riderSlots(sl,id); riderSlots(sl,seatId(sOut),"other"); c.facts.oid=seatId(sOut);
@@ -2781,7 +2794,7 @@ function create(o){
   }
   function moveCtx(ev,m){
     var r=A.race, b=r.lap;
-    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(m.s); c.facts.ev=ev; c.facts.rid=id; c.facts.place=m.p; c.facts.from=m.p0; c.facts.lap=b; c.facts.named=[id];
+    return function(){ if(!stillAt(m.s,m.p)) return null; var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(m.s); c.facts.ev=ev; c.facts.rid=id; c.facts.place=m.p; c.facts.from=m.p0; c.facts.lap=b; c.facts.named=[id];
       riderSlots(sl,id); if(nameRec(id).human){ t.you=1; c.human=true; } sl.place=ordV(m.p); sl.from=ordV(m.p0); sl.gained=numV(m.d); c.facts.gained=m.d; t[m.d>=8?"huge":"small"]=1; c.story={kind:"pass",riders:[m.s]}; return c; };
   }
   /* the rider he passed for that place: the time model's own pass at that place (the one the picture shows), else a rider who was ahead
@@ -2796,7 +2809,7 @@ function create(o){
   }
   function passCtx(m,prev){
     var r=A.race, b=r.lap, other=passedRider(b,m,prev,r.cur||[]);
-    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(m.s); c.facts.ev="pass_top"; c.facts.rid=id; c.facts.place=m.p; c.facts.from=m.p0; c.facts.lap=b; c.facts.named=[id];
+    return function(){ if(!stillAt(m.s,m.p)) return null; var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(m.s); c.facts.ev="pass_top"; c.facts.rid=id; c.facts.place=m.p; c.facts.from=m.p0; c.facts.lap=b; c.facts.named=[id];
       riderSlots(sl,id); if(nameRec(id).human){ t.you=1; c.human=true; } sl.place=ordV(m.p); if(m.p<=3) t.podium=1;
       if(other!=null&&other!==m.s){ riderSlots(sl,seatId(other),"other"); c.facts.oid=seatId(other); c.facts.named.push(c.facts.oid); if(isHumanSeat(other)){ c.human=true; t.youOut=1; sl.you=nameRec(c.facts.oid).full; c.only="youOut"; } }
       c.story={kind:"pass",riders:[m.s].concat(other!=null?[other]:[])}; return c; };
@@ -2822,7 +2835,7 @@ function create(o){
   }
   function youCtx(m){
     var r=A.race, b=r.lap;
-    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(m.s); c.facts.ev=m.d>0?"you_up":"you_down"; c.facts.rid=id; c.facts.place=m.p; c.facts.from=m.p0; c.facts.lap=b; c.facts.named=[id];
+    return function(){ if(!stillAt(m.s,m.p)) return null; var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(m.s); c.facts.ev=m.d>0?"you_up":"you_down"; c.facts.rid=id; c.facts.place=m.p; c.facts.from=m.p0; c.facts.lap=b; c.facts.named=[id];
       sl.you=nameRec(id).full; t.you=1; c.human=true; sl.place=ordV(m.p); sl.from=ordV(m.p0); sl.lostN=cntV(Math.abs(m.d),"spot","spots");
       if(r.cut>0&&((m.d>0&&m.p<=r.cut&&m.p0>r.cut)||(m.d<0&&m.p>r.cut&&m.p0<=r.cut))) t.transfer=1;
       /* podium: on it now. top10: has just come INTO the top ten. near10: still outside it, 11th to 15th ("the top ten is coming") */
@@ -2836,6 +2849,7 @@ function create(o){
       var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev=ev; c.facts.lap=b;
       var al=cur.filter(function(x){ return !x.out; }); if(al.length<3) return null;
       if(ev!=="first_lap_order"){ var now=rstand(); if(now.length&&now[0].s!==cur[0].s) return null; }
+      var lv=rstand(); if(lv.length&&lv[0].live){ cur=lv; al=cur.filter(function(x){ return !x.out; }); if(al.length<3) return null; }   /* (one truth: the order as it is on the track when the line is said, not as it was when it was planned) */
       orderSlots(sl,cur);
       c.facts.order=al.slice(0,5).map(function(x){ return seatId(x.s); }); c.facts.named=c.facts.order.slice(0,3);
       if(prev.length&&prev[0]&&prev[0].s===cur[0].s&&ledRun>=2){ t.same1=1; sl.k=numV(ledRun); if(ledAll&&ev==="running_order"){ t.long1=1; c.facts.ledAll=true; } }
@@ -2857,6 +2871,7 @@ function create(o){
     var r=A.race, cur=(r.cur||[]).slice();
     return function(){
       var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev=ev; c.facts.lap=r.lap; c.facts.named=[];
+      var lv=rstand(); if(lv.length&&lv[0].live) cur=lv;   /* (one truth: the live order when it is said) */
       orderSlots(sl,cur);
       if(ev==="halfway"){ sl.lap=numV(lapShown); }
       var al=cur.filter(function(x){ return !x.out; });
@@ -2872,6 +2887,7 @@ function create(o){
     var r=A.race, cur=(r.cur||[]).slice();   /* the order AT THE LINE as the last lap starts */
     return function(){
       var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="white_flag"; c.facts.lap=r.lap; c.facts.named=[];
+      var lv=rstand(); if(lv.length&&lv[0].live) cur=lv;   /* (one truth: the live order when it is said) */
       orderSlots(sl,cur);
       var al=cur.filter(function(x){ return !x.out; });
       if(al[1]&&isClose(al[1],al.length)) t.close=1;
@@ -2884,7 +2900,9 @@ function create(o){
   }
   function lastLeadCtx(){
     var r=A.race, cur=r.cur.slice();
-    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="last_lap_lead"; c.facts.lap=r.lap; orderSlots(sl,cur);
+    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="last_lap_lead"; c.facts.lap=r.lap;
+      var lv=rstand(); if(lv.length&&lv[0].live){ if(lv[0].s!==cur[0].s) return null; cur=lv; }   /* (one truth: still the leader when it is said, and the rider behind him now) */
+      orderSlots(sl,cur);
       var al=cur.filter(function(x){ return !x.out; }); if(al.length<2) return null;
       c.facts.order=[seatId(al[0].s),seatId(al[1].s)]; c.facts.named=c.facts.order.slice();
       if(isClose(al[1],al.length)) t.close=1; else t.clear=1;
@@ -2893,7 +2911,8 @@ function create(o){
   }
   function leadBattleCtx(){
     var r=A.race, cur=r.cur.slice();
-    return function(){ var c=baseCtx(), sl=c.slots; c.facts.ev="lead_battle"; c.facts.lap=r.lap; c.facts.order=[seatId(cur[0].s),seatId(cur[1].s)]; c.facts.gap=cur[1].gap; if(gapS(cur[1])!=null) c.facts.secs=gapS(cur[1]); c.facts.named=c.facts.order.slice();
+    return function(){ var lv=rstand(); if(lv.length&&lv[0].live){ if(lv[0].s!==cur[0].s||!lv[1]||lv[1].s!==cur[1].s||lv[1].out) return null; cur=lv; }   /* (one truth: the same two riders first and second when it is said, the gap of now) */
+      var c=baseCtx(), sl=c.slots; c.facts.ev="lead_battle"; c.facts.lap=r.lap; c.facts.order=[seatId(cur[0].s),seatId(cur[1].s)]; c.facts.gap=cur[1].gap; if(gapS(cur[1])!=null) c.facts.secs=gapS(cur[1]); c.facts.named=c.facts.order.slice();
       if(rstand()[0].s!==cur[0].s) return null; if(isHumanSeat(cur[0].s)||isHumanSeat(cur[1].s)) c.human=true; c.story={kind:"battle-lead",riders:[cur[0].s,cur[1].s]}; return c; };
   }
   function bubbleCtx(){
@@ -2918,7 +2937,7 @@ function create(o){
     var left=clockLeft(); if(left==null) return;
     [600,300,120,60].forEach(function(m){
       if(left<=m&&left>m-45&&!r.clockSaid[m]&&r.timed.sec>m+30){ r.clockSaid[m]=true;
-        q("clock",{role:"C",followP:0.25,ctx:function(){ if(r.timeUp) return null; var c=baseCtx(); c.facts.ev="clock"; c.facts.clock=m; c.facts.named=[]; c.slots.clock=clockWords(m+1); var cur=r.cur||[]; if(cur[1]&&!cur[1].out){ c.facts.order=[seatId(cur[0].s),seatId(cur[1].s)]; } return c; },ttl:8,pri:1}); }
+        q("clock",{role:"C",followP:0.25,ctx:function(){ if(r.timeUp) return null; var c=baseCtx(); c.facts.ev="clock"; c.facts.clock=m; c.facts.named=[]; c.slots.clock=clockWords(m+1); var cur=r.cur||[], lvk=rstand(); if(lvk.length&&lvk[0].live) cur=lvk; if(cur[1]&&!cur[1].out){ c.facts.order=[seatId(cur[0].s),seatId(cur[1].s)]; } return c; },ttl:8,pri:1}); }
       else if(left<=m-45) r.clockSaid[m]=true;
     });
     var onClock=!!(A.R&&A.R.tm&&A.R.tm.fmt&&A.R.tm.fmt.min>0);   /* the race clock of the time model: the lap it runs out on is the clock's own, not the researched lap k0 */
