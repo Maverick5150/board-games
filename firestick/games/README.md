@@ -96,8 +96,21 @@ are the host's own rows: nothing to do. Style the lobby with CSS scoped by `html
 | `H.over(winnerName [, stats])` | the end: the phones' "X wins!" + Victory, the TV's Victory a moment later (Play again / New game / See the board). Optional `stats` = an array of up to 4 `[label, value]` pairs of real numbers from the game (e.g. `[["turns", 31], ["bumps", 4]]`): they show as pills before players / time on the TV Victory and on every phone's end card and Victory. Leave it out and the Victory is the usual one |
 | `H.onSkill(fn(skill))` | the Menu's Computer skill changed during the game (`"easy"` / `"normal"` / `"hard"`): update the computers you already created. Only needed when the game copies `H.skill()` once at the start (a game that reads `H.skill()` at every move already follows it); `H.pace()` is always read live, so Game speed needs nothing |
 
-The Party save: the lobby's Save / Load keep the settings (`cfg` rides along as `pg`, per game: `party-<id>`). Party games are not
-saved mid-game (the same as the built-in seven); a phone that drops reconnects to its seat and gets its view back.
+The Party save: the lobby's Save / Load keep the settings (`cfg` rides along as `pg`, per game: `party-<id>`). A phone that drops reconnects to its seat and gets its view back.
+
+**Saving a game in progress (brief 63, OPTIONAL; no plugin has to change).** The TV can keep a running game in its own storage (`firestick/partysave.js`, key `bg_psave_<id>`, one slot per game; solo saves
+are other keys and are never read or written) and offer "Continue last game" in that game's lobby, and a "Save and quit" row in the Menu. Risk and 500 Rummy do it. A plugin opts in with TWO calls; a game that never
+calls them shows no new button anywhere:
+
+| Saving | |
+|---|---|
+| `H.saveable({snapshot, restore, text, gv})` | call it ONCE at the start, with your state built. `snapshot()` returns plain JSON-safe data (no functions, no cycles; keep it small, under about 60 000 characters) or `null` when there is nothing to keep right now (mid-animation, mid-turn: the host then keeps the last good one). `restore(snap)` puts the data back and may throw (then the host says "could not be loaded, so this is a new game" and the call returns `false`). `text()` (optional) is a few plain words for the Continue line ("turn 14", "round 2"). `gv` (optional, default 1) is YOUR save-format number: bump it when `snapshot()` changes shape, and an old save is then refused with a plain message instead of reaching `restore`. **Returns `true` when this game is a CONTINUED one and `restore()` has just run**: then skip your deal, your who-goes-first show and your intro, and go on from the restored state. |
+| `H.turnDone()` | call after every finished turn (or any move you want kept): the host writes the snapshot, at most one write every 1.5 s and always one when the TV page is hidden or the player says Save and quit. A failed write (storage full or blocked) never throws and never stops the game. |
+
+What the host keeps for you: the seats in your game's own order (a person keeps their name even while their phone is away; a computer is marked as one), the lobby settings (`cfg`), Game speed and Computer skill, when it was saved
+and the play time so far. On Continue the phones take their seats back BY NAME (the same name as saved = the same seat); a saved person whose phone is not back becomes a computer seat (the Menu's Invite back still lists that person);
+`H.seats` / `H.name(c)` are the saved seats in the saved order. A phone whose name is not in the save cannot join. A finished game (`H.over`) clears its slot. `snapshot()` must not contain anything that depends on a phone being connected:
+who is human is decided by the host at Continue time (`H.isHuman(c)` / `H.isPhone(c)` as usual), so rebuild your players from the restored state plus those calls.
 
 ## 3. The phone side: `PartyGames.definePhone(id, def)` (optional)
 
