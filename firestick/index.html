@@ -1537,7 +1537,7 @@ function psLobbyDraw(){
     if(psMsg) h='<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Saved game</h2></div><p class="ps-line is-warn" id="psNote" role="status">'+esc(psMsg)+'</p></section>';
   } else if(!psMode){
     h='<section class="ps-sec" aria-labelledby="psH"><div class="bg-section"><h2 class="bg-eyebrow" id="psH" data-stage-text>Saved game</h2></div>'+
-      '<p class="ps-line" id="psLine">'+esc(P.describe(env,Date.now()))+'</p><p class="pm-note">Starting a new game below replaces it as soon as play begins.</p>'+
+      '<p class="ps-line" id="psLine">'+esc(P.describe(env,Date.now()))+'</p><p class="pm-note">Starting a new game below replaces it as soon as play begins.</p>'+(psAdNote()?'<p class="pm-note" id="psAdNote">'+esc(psAdNote())+'</p>':'')+
       '<div class="pm-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="psCont"><span data-icon="resume" aria-hidden="true"></span>Continue last game</button>'+
       '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="psDel"><span data-icon="close" aria-hidden="true"></span><span id="psDelL">'+(psDelArm?"Press again to delete it":"Delete saved game")+'</span></button></div></section>';
   } else {
@@ -1549,6 +1549,7 @@ function psLobbyDraw(){
     if(!m.n) lines.push(["Waiting for a saved player's phone. Each person joins on their phone with the same name as before and gets their own seat back.",true]);
     else if(m.missing.length) lines.push(["Not here yet: "+names(m.missing)+". If you continue now, a computer plays "+(m.missing.length===1?"that seat":"those seats")+" (the Menu can invite "+(m.missing.length===1?"that person":"them")+" back later).",true]);
     else lines.push(["Everyone is here. Press Continue to put the game back exactly as it was saved.",false]);
+    if(psAdNote()) lines.push([psAdNote(),false]);
     if(m.sitout.length) lines.push([names(m.sitout)+(m.sitout.length===1?" is":" are")+" not in the saved game, so "+(m.sitout.length===1?"that phone":"those phones")+" cannot join it. The name has to be the same as when the game was saved.",true]);
     h='<section class="ps-sec" aria-labelledby="psH"><div class="bg-section"><h2 class="bg-eyebrow" id="psH" data-stage-text>Continue last game</h2></div><p class="ps-line" id="psLine">'+esc(P.describe(env,Date.now()))+'</p>'+
       '<div class="players" id="psSeats" aria-label="Saved seats">'+cards+'</div>'+
@@ -1561,6 +1562,7 @@ function psLobbyDraw(){
   if((b=$("psCont"))) b.onclick=psEnter; if((b=$("psDel"))) b.onclick=psDelete; if((b=$("psGo"))) b.onclick=psStart; if((b=$("psNew"))) b.onclick=psLeave;
   if(fk){ var nf=$(fk)||$("psGo")||$("psNew")||$("psCont"); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); } }
 }
+function psAdNote(){ var P=PSV(), ad=P&&P.adapters&&P.adapters[chosenGame]; return ad&&typeof ad.note==="string"?ad.note:""; }   // brief 78: a game's own plain sentence about what its save keeps (Scattergories: the round in progress)
 function psFocusId(id){ var nf=$(id); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); } }
 function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
 function psLeave(){ psMode=false; renderLobby(); broadcastLobby(); psLobbyDraw(); psFocusId("psCont"); }   // "Start a new game instead": the ordinary lobby again (the same room, the phones stay)
@@ -1603,10 +1605,10 @@ function psSaveQuit(){
     psMenuMsg=!r?"There is nothing to save yet. Play a move first, then try again. The game goes on.":(w==="quota"||w==="size")?"This TV has no room left to keep the game, so it was not saved. The game goes on.":w==="blocked"?"This TV does not let the page keep saved games, so it was not saved. The game goes on.":"The game could not be saved. The game goes on.";
     renderMenu(); var b=$("pmSave"); if(b) psFocusId("pmSave"); return false;
   }
-  var t=gameTitle(chosenGame), el=$("pmMenu"); if(el) el._quiet=true; closeMenu(); if(el) el._quiet=false;
+  var t=gameTitle(chosenGame), el=$("pmMenu"), qn=""; try{ qn=psHook&&psHook.quitNote?String(psHook.quitNote()||""):""; }catch(e){} if(el) el._quiet=true; closeMenu(); if(el) el._quiet=false;   // qn: what the game says about the round in progress (Scattergories)
   psStop(); runId++; settlePending(); lastAsk={}; seat={}; players={};
   psQuitMsg="The host saved the game and left. Join again when the host continues it.";   // the phones hear it (screenSelect closes the room with it)
-  screenSelect(); toast(t+" saved. Pick it again and press Continue last game.");
+  screenSelect(); toast(t+" saved. Pick it again and press Continue last game."+(qn?" "+qn:""));
   return true;
 }
 
@@ -3055,6 +3057,7 @@ function playRisk(){
 function playUno(){
   var myRun=++runId; noWait=true;
   var UE=Uno.Engine, UC=Uno.Cards;
+  var unRes=psTake(), PAu=window.PartySave&&PartySave.adapters.uno;   // brief 78: unRes = a saved game that is being continued ({env}); PAu = Uno's snapshot adapter (firestick/partysave.js)
   var active=computeActive(ORDERU), opts=unOpts();
   var names=active.map(function(c){ return seat[c]?players[seat[c]].name:cpuName(c); });
   var humans=active.map(function(c){ return !!seat[c]; });
@@ -3062,11 +3065,20 @@ function playUno(){
   var cols=active.map(function(c,i){ return teamsOn?unoTeamHex(i):COL[c]; }), seatsOf=active.map(function(c,i){ return teamsOn?unoTeamSeat(i):seatNo(c); });
   // step 10, who deals (as the single-device game): everyone draws a card, the highest number deals (an action or Wild card counts 0), a
   // tie draws again; play starts to the dealer's left (startRound moves the deal on one seat). Without ui.js the dealer is random
-  var fpRes=null; if(hasFirstShow()){ var pool=[]; ["R","G","B","Y"].forEach(function(c){ pool.push([c,0]); for(var v=1;v<=9;v++){ pool.push([c,v]); pool.push([c,v]); } ["Skip","Reverse","Draw 2"].forEach(function(a){ pool.push([c,a]); pool.push([c,a]); }); });
+  var fpRes=null; if(hasFirstShow()&&!unRes){ var pool=[]; ["R","G","B","Y"].forEach(function(c){ pool.push([c,0]); for(var v=1;v<=9;v++){ pool.push([c,v]); pool.push([c,v]); } ["Skip","Reverse","Draw 2"].forEach(function(a){ pool.push([c,a]); pool.push([c,a]); }); });
     for(var k=0;k<4;k++){ pool.push(["W","Wild"]); pool.push(["W","Wild Draw 4"]); }
     for(var pi=pool.length-1;pi>0;pi--){ var pj=Math.floor(Math.random()*(pi+1)), pt=pool[pi]; pool[pi]=pool[pj]; pool[pj]=pt; }
     fpRes=BG().firstPlayer.resolve(active.length,function(){ return pool.pop(); },{rank:function(v){ return typeof v[1]==="number"?v[1]:0; }}); }
-  var G=UE.newGame(fpRes?{names:names,humans:humans,opts:opts,dealer:(fpRes.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts}); G.skill=CPU_SKILL; skillHooks.push(function(k){ G.skill=k; });
+  var G;
+  if(unRes){   // brief 78: the saved game, exactly (the draw and discard piles, every hand, the direction, the colour, a pending draw / challenge, the scores, the computers' brains): who is human now comes from the phones that took their seats back, the names stay as saved
+    if(!PAu) throw new Error("no Uno save adapter");
+    var unSv=unRes.env.snap; if(PAu.check(unSv,unRes.env)||unSv.cols.join()!==active.join()) throw new Error("the saved game does not fit the seats");
+    G=PAu.unpack(unSv).G; gs.played=unSv.played|0;
+    active.forEach(function(c,i){ var p=G.players[i]; if(!p) return; p.human=!!seat[c]; if(seat[c]) p.name=players[seat[c]].name; });
+    names=G.players.map(function(p){ return p.name; }); humans=G.players.map(function(p){ return p.human; });
+  } else G=UE.newGame(fpRes?{names:names,humans:humans,opts:opts,dealer:(fpRes.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts});
+  G.skill=CPU_SKILL; skillHooks.push(function(k){ G.skill=k; });
+  if(PAu) psRegister({gv:PAu.gv,snapshot:function(){ return G&&!G.over&&G.round>=1?PAu.pack(G,{cols:active,played:gs.played}):null; },text:function(){ return PAu.progress({G:G}); }});   // the live game is kept after every move (at most one write every 1.5 s) and at the round table; the log keeps what the computers' brains have not read yet
   standFn=function(){ var wn=G.roundOver&&G.roundOver.gameWinnerName; return G.players.map(function(p,i){ return {name:p.name,color:cols[i],k:i,win:!!wn&&(wn===p.name||String(wn).split(" & ").indexOf(p.name)>=0),s:[p.alive===false?0:1,p.score|0],v:(p.score|0)+" pts"}; }); };   // step 10: uno/brain.js reads G.skill
   var afk={}, askingIdx=-1;
   enterGame(); Skins.apply("uno");
@@ -3106,7 +3118,7 @@ function playUno(){
   function interrupt(pid){ Object.keys(pending).forEach(function(k){ if(pending[k].pid===pid){ var pr=pending[k]; delete pending[k]; pr.resolve({id:"interrupt"}); } }); }
   function afterApply(res){
     (res.events||[]).forEach(function(ev){ if(ev.type==="play") gs.played++; if(ev.text){ Sound.fromText(ev.text); if(/says UNO/.test(ev.text)) banner("UNO!"); else if(/FLIP/.test(ev.text)) banner("FLIP!"); } });
-    drawTv();
+    drawTv(); psNote();   // brief 78: every finished move (a computer's, a phone's, a jump-in, an UNO call) is kept soon
   }
   viewHandler=function(o){
     var idx=-1; G.players.forEach(function(p,i){ if(seat[active[i]]===o.pid) idx=i; });
@@ -3167,8 +3179,12 @@ function playUno(){
     await new Promise(function(res){ var done=false,fin=function(){ if(!done){ done=true; res(); } }; b.onclick=fin; setTimeout(fin,25000); });
   }
   async function run(){
+    var resMid=!!unRes&&!G.roundOver, resBetween=!!unRes&&!!G.roundOver&&!G.over;   // brief 78: a saved game goes on in the same round (no new deal), or at the round table between two rounds
     while(alive()){
-      UE.startRound(G); if($("unTable")){ $("unTable").hidden=true; $("unCtl").hidden=false; } drawTv();
+      if(resBetween){ resBetween=false; drawTv(); await roundEnd(); if(!alive()) return; continue; }
+      if(resMid){ resMid=false; $("unTable").hidden=true; $("unCtl").hidden=false; drawTv(); pushAll(-1); await sleep(900); }
+      else {
+      UE.startRound(G); if($("unTable")){ $("unTable").hidden=true; $("unCtl").hidden=false; } drawTv(); psNote();
       if(fpRes){ var fr=fpRes, FC={R:"#e8231b",G:"#0e9a40",B:"#1c68f2",Y:"#ffcf1a",W:"#1d1a2a"}; fpRes=null;   // the draw for the deal, over the dealt table (the first round only)
         await partyFirst({mode:"card",title:"Draw for the deal",rounds:fr.rounds,winner:fr.winner,players:active.map(function(c,i){ var fp=fpPlayer(c); if(teamsOn) fp.seat=seatsOf[i]; return fp; }),
           face:function(v){ return '<span class="un-fpc" style="background:'+FC[v[0]]+(v[0]==="Y"?";color:#2b1d00;text-shadow:none":"")+'">'+(typeof v[1]==="number"?v[1]:'<small>'+v[1]+'</small>')+'</span>'; },
@@ -3176,9 +3192,10 @@ function playUno(){
           result:function(w){ return {title:colName(active[w])+" deals",sub:colName(active[G.turn])+" plays first, to the dealer's left. The highest card deals."}; }},active[G.turn],active[fr.winner],alive);
         if(!alive()) return; }
       pushAll(-1); await sleep(1500);
+      }
       while(alive()&&!G.roundOver){ var a=UE.actor(G), p=G.players[a]; if(p.human&&seat[active[a]]&&!afk[a]) await humanStep(a); else await cpuStep(a); }
       if(!alive()) return;
-      drawTv(); await roundEnd();
+      psNote(); drawTv(); await roundEnd();
       if(G.over){ if(alive()){ announceOver(G.roundOver.gameWinnerName,[[plur(G.round,"round","rounds"),G.round],["cards played",gs.played]]); showPlayAgain(); } return; }
     }
   }
@@ -3190,15 +3207,26 @@ function playUno(){
 function playScatter(){
   var myRun=++runId; noWait=true;
   var SE=Scatter.Engine, SU=Scatter.UI;
+  var scRes=psTake(), PAs=window.PartySave&&PartySave.adapters.scatter, scLast=null, scHist=[], scSv=null;   // brief 78: scRes = a saved game that is being continued ({env}); PAs = Scattergories' snapshot adapter (firestick/partysave.js); scLast = the latest snapshot (the start of a round's writing, or a scored round); scHist = the finished rounds' answers
   var active=computeActive(ORDER8), opts=scOpts(); opts.cpuSkill=CPU_SKILL;   // step 10: scatter/brain.js reads G.o.cpuSkill
   var names=active.map(function(c){ return seat[c]?players[seat[c]].name:cpuName(c); });
   var humans=active.map(function(c){ return !!seat[c]; });
   var cols=active.map(function(c){ return COL[c]; });
   // step 10, who rolls first (as the single-device game): the letter die spins round the table and lands on the first roller, then the
   // roll goes round the table (engine G.first). Without ui.js the first seat rolls first, as before
-  var fpFirst=hasFirstShow()?Math.floor(Math.random()*active.length):null;
-  var G=SE.newGame(fpFirst!=null?{names:names,humans:humans,opts:opts,first:fpFirst}:{names:names,humans:humans,opts:opts});
+  var fpFirst=hasFirstShow()&&!scRes?Math.floor(Math.random()*active.length):null;
+  var G;
+  if(scRes){   // brief 78: the saved game (the start of a round's writing, or a scored round, with its scores, letter, categories and the computers' brains): who is human now comes from the phones that took their seats back, the names stay as saved, a computer plays a seat nobody took back
+    if(!PAs) throw new Error("no Scattergories save adapter");
+    scSv=scRes.env.snap; if(PAs.check(scSv,scRes.env)||scSv.cols.join()!==active.join()) throw new Error("the saved game does not fit the seats");
+    var scU=PAs.unpack(scSv); G=SE.restore(scU.G); G.o.cpuSkill=CPU_SKILL; scHist=scU.hist||[]; scLast=scSv;
+    active.forEach(function(c,i){ var p=G.players[i]; if(!p) return; p.human=!!seat[c]; if(seat[c]) p.name=players[seat[c]].name; });
+    names=G.players.map(function(p){ return p.name; }); humans=G.players.map(function(p){ return p.human; });
+  } else G=SE.newGame(fpFirst!=null?{names:names,humans:humans,opts:opts,first:fpFirst}:{names:names,humans:humans,opts:opts});
   skillHooks.push(function(k){ if(G.o) G.o.cpuSkill=k; });   // scatter/brain.js reads G.o.cpuSkill at every decision
+  function scKeep(state){ if(!PAs||G.over) return; try{ scLast=PAs.pack({cols:active,state:state,G:SE.serialize(G),hist:scHist}); }catch(e){} }   // brief 78: kept at the start of a round's writing and when a round is scored (never mid-round: the timer, the sheets being typed, the referee's lookup and the votes are not kept)
+  function scHistAdd(){ try{ scHist.push({round:G.round,letter:G.letter||null,keyword:G.keyword||null,answers:JSON.parse(JSON.stringify(G.answers)),pts:G.result?JSON.parse(JSON.stringify(G.result.totals)):{}}); if(scHist.length>30) scHist.shift(); }catch(e){} }
+  if(PAs) psRegister({gv:PAs.gv,snapshot:function(){ return scLast; },text:function(){ return PAs.progress(scLast); },quitNote:function(){ if(!scLast||phase==="idle"||phase==="scored") return ""; return scLast.state==="write"?"The round in progress starts again from its start: the same letter and categories, the answers written so far are lost.":"The round just starting begins again with a new letter."; }});
   standFn=function(){ return G.players.map(function(p,i){ return {name:p.name,color:COL[active[i]],k:i,win:(G.winners||[]).indexOf(i)>=0,s:[p.score|0],v:(p.score|0)+" pts"}; }); };
   var endAt=0, revealN=0, ready={}, nexts={}, phase="idle", curTimer=null, rollTxt="", pendCh=null;
   enterGame(); Skins.apply("scatter");
@@ -3289,7 +3317,7 @@ function playScatter(){
     el=$("scTv"); if(el) el.innerHTML='<div data-stage-text style="font-size:4vh;color:var(--text-2)">Round '+G.round+'</div><div class="scBig bg-die bg-die--gold">'+esc(G.letter)+'</div>'; await sleep(1100);
   }
   async function writePhase(){
-    setPhase("write"); submittedSet={}; G.star=false; SE.cpuFillAll(G);   // (computers' sheets are ready; humans overwrite theirs)
+    setPhase("write"); submittedSet={}; G.star=false; scKeep("write"); psNote(); SE.cpuFillAll(G);   // (computers' sheets are ready; humans overwrite theirs)   // brief 78: the letter and categories are decided and nothing is written yet: the game is kept here
     var stops=G.players.filter(function(p){ return !p.human&&SE.allFilled(G,p.id); }).map(function(){ return G.o.timer*(0.55+Math.random()*0.3); });
     endAt=Date.now()+G.o.timer*1000; var stopped=false, t0=Date.now();
     G.players.forEach(function(p,i){ if(p.human) SE.setAnswers(G,i,[]); });
@@ -3460,8 +3488,9 @@ function playScatter(){
     if(ch.state==="open"&&!ch.note){ ch.note="The sources were not clear."; pendCh={raw:rawOf(ch),p:ch.p}; autoClose(ch); }
     drawReview(false); pushAll(-1); setTimeout(runRulings,0);
   }
-  async function scoredPhase(){
-    SE.finishRound(G); setPhase("scored"); nexts={}; drawScored(); pushAll(-1); Sound.sfx("win");
+  async function scoredPhase(resumed){   // resumed: a saved game that was kept right after a round was scored (the scores are already in)
+    if(!resumed){ SE.finishRound(G); scHistAdd(); if(!G.over){ scKeep("scored"); psNote(); } }
+    setPhase("scored"); nexts={}; drawScored(); pushAll(-1); if(!resumed) Sound.sfx("win");
     setStatus(G.over?esc(G.winners.map(function(i){ return G.players[i].name; }).join(" & "))+(G.winners.length>1?" tie!":" wins!"):"Round "+G.round+" complete");
     if(G.over) return;
     var el=$("scTv"), b=document.createElement("button"); b.className="big scNext bg-btn bg-btn--primary bg-btn--lg"; b.type="button"; b.textContent=(G.tiebreak?"Tie-break round":"Next round"); el.appendChild(b); b.focus();
@@ -3472,8 +3501,11 @@ function playScatter(){
       await partyFirst({mode:"spin",title:"Spin for the first roll",winner:fpFirst,players:active.map(fpPlayer),
         result:function(w){ return {title:colName(active[w])+" rolls first",sub:"Then the die goes round the table, one roller each round."}; }},active[fpFirst],null,alive);
       if(!alive()) return; }
+    var resS=!!scSv&&scSv.state==="scored", resW=!!scSv&&scSv.state==="write";   // brief 78: a saved game goes on at the table after a scored round, or at the start of a round's writing (the same letter and categories, nothing written)
     while(alive()){
-      SE.startRound(G); setPhase("roll"); pushAll(-1);
+      if(resS){ resS=false; await scoredPhase(true); if(!alive()) return; continue; }
+      if(resW) resW=false; else SE.startRound(G);
+      setPhase("roll"); pushAll(-1);
       await rollScreen(); if(!alive()) return;
       if(G.star){ await starPhase(); if(!alive()) return; }
       await writePhase(); if(!alive()) return;

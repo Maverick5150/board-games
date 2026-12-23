@@ -331,7 +331,236 @@ var sorry={
   }
 };
 
-var adapters={risk:risk,rummy500:rummy500,monopoly:monopoly,trouble:trouble,sorry:sorry};
+/* ---------------- Uno and Scattergories (brief 78) ----------------
+   Both are the Party TV page's own games on top of the SOLO engines (uno/engine.js, scatter/engine.js), so the TV already holds the whole game state: every hand, the piles, the scores.
+   Uno: the live engine state is kept after every move (a computer's, a phone's, a jump-in, an UNO call) and at the round table; the log is cut to what the computers' brains have not read yet.
+   Scattergories: kept at two moments only, the START of the writing (the letter and the categories are decided, nobody has written yet) and the END of a scored round, never in the middle of a
+   round (the timer, the answers on the phones, the referee's lookup and the challenge votes are not kept): a TV closed mid-round continues at the start of that round (same letter and categories). */
+var UN_ORDER=["red","blue","green","yellow","orange","purple","teal","pink","black","brown"], SC_ORDER=["red","blue","green","yellow","orange","purple","teal","pink"];
+var UN_EDITIONS={classic:1,flip:1,nomercy:1,allwild:1}, UN_PHASES={play:1,drawn:1,challenge:1,roulette:1,roundover:1}, UN_MOOD={balanced:1,bold:1,reserved:1}, UN_STACK={none:1,same:1,cross:1,mercy:1};
+function strOk(s,max){ return typeof s==="string"&&s.length<=max; }
+function numIn(x,a,b){ return isNum(x)&&x>=a&&x<=b; }
+function intIn(x,a,b){ return isInt(x)&&x>=a&&x<=b; }
+function inIdx(x,n){ return isInt(x)&&x>=0&&x<n; }
+function unFace(f){ return isObj(f)&&typeof f.c==="string"&&f.c.length===1&&typeof f.v==="string"&&f.v.length>=1&&f.v.length<=12; }
+/* every card of the deck exactly once (the ids 0..N-1 across both piles, the hands and the cards set aside), the light faces and the dark faces together make exactly the edition's deck */
+function unDeckOk(E,o,G){
+  var exp=E.buildDeck(o,function(){ return 0.5; }), N=exp.length, e0={}, e1={}, g0={}, g1={}, seen={}, n=0, bad=false, k;
+  exp.forEach(function(c){ var a=c.f[0].c+"|"+c.f[0].v, b=c.f[1].c+"|"+c.f[1].v; e0[a]=(e0[a]||0)+1; e1[b]=(e1[b]||0)+1; });
+  function take(c){
+    if(bad) return;
+    if(!isObj(c)||!intIn(c.id,0,N-1)||seen[c.id]||!Array.isArray(c.f)||c.f.length!==2||!unFace(c.f[0])||!unFace(c.f[1])){ bad=true; return; }
+    if(o.edition!=="flip"&&(c.f[0].c!==c.f[1].c||c.f[0].v!==c.f[1].v)){ bad=true; return; }
+    seen[c.id]=1; n++; var a=c.f[0].c+"|"+c.f[0].v, b=c.f[1].c+"|"+c.f[1].v; g0[a]=(g0[a]||0)+1; g1[b]=(g1[b]||0)+1;
+  }
+  G.draw.forEach(take); G.discard.forEach(take); G.setAside.forEach(take); G.players.forEach(function(p){ p.hand.forEach(take); });
+  if(bad||n!==N||G.deckSize!==N) return false;
+  for(k in e0) if(g0[k]!==e0[k]) return false;
+  for(k in e1) if(g1[k]!==e1[k]) return false;
+  return true;
+}
+function unBrainOk(b,id,n,logLen){
+  if(!isObj(b)||b.id!==id||!intIn(b.t,0,2)||!intIn(b.s,0,4294967295)||!isObj(b.k)||!intIn(b.pos,0,logLen)||!intIn(b.lastPlay,-1,n-1)||typeof b.mood!=="string"||!UN_MOOD[b.mood]||!numIn(b.B,-20,20)) return false;
+  var ks=["atk","save","lack","cv"], i, q;
+  for(i=0;i<ks.length;i++) if(!numIn(b.k[ks[i]],0.69,1.41)) return false;
+  if(!isObj(b.mem)||!isObj(b.ill)) return false;
+  var mk=Object.keys(b.mem); if(mk.length>n) return false;
+  for(i=0;i<mk.length;i++){
+    if(!inIdx(+mk[i],n)) return false; var m=b.mem[mk[i]]; if(!isObj(m)||!isObj(m.lk)||!isObj(m.has)) return false;
+    var lk=Object.keys(m.lk), hs=Object.keys(m.has); if(lk.length>8||hs.length>8) return false;
+    for(q=0;q<lk.length;q++) if(lk[q].length!==1||!intIn(m.lk[lk[q]],0,1e6)) return false;
+    for(q=0;q<hs.length;q++) if(hs[q].length!==1||m.has[hs[q]]!==1) return false;
+  }
+  var ik=Object.keys(b.ill); if(ik.length>n) return false;
+  for(i=0;i<ik.length;i++){ if(!inIdx(+ik[i],n)) return false; var y=b.ill[ik[i]]; if(!isObj(y)||!intIn(y.y,0,1e6)||!intIn(y.n,0,1e6)) return false; }
+  return true;
+}
+var uno={
+  gv:1,
+  /* o = {cols, played}: a plain copy of the live game (the draw and discard piles, every hand, direction, colour, the pending draw / challenge / roulette, the scores, the computers' brains). The log keeps
+     what the computers' brains have not read yet (each brain remembers how far it has read: pos, moved with the cut), at least 120 and at most 300 events (a seat whose person is away later reads them as a new computer), so a continued game plays on exactly like the uncut one. */
+  pack:function(G,o){
+    var c=plain(G,{rnd:1,evq:1,log:1}), L=G.log||[], br=(G.ai&&G.ai.b)||{}, minPos=L.length;
+    (G.players||[]).forEach(function(pl,id){
+      if(!pl||pl.alive===false) return;
+      var b=br[id];
+      if(b&&typeof b.pos==="number"&&b.pos>=0){ if(b.pos<minPos) minPos=b.pos; }
+      else if(!pl.human) minPos=0;   // a computer with no brain yet reads the whole log when it first moves
+    });
+    var keep=Math.min(L.length,Math.min(300,Math.max(120,L.length-minPos))), cut=L.length-keep;
+    c.log=JSON.parse(JSON.stringify(L.slice(cut))); c.evq=[];
+    if(c.ai&&c.ai.b) Object.keys(c.ai.b).forEach(function(id){ var b=c.ai.b[id]; if(b&&typeof b.pos==="number") b.pos=Math.max(0,Math.min(keep,b.pos-cut)); });
+    return {cols:o.cols.slice(),played:o.played|0,G:c};
+  },
+  unpack:function(sn){ var G=JSON.parse(JSON.stringify(sn.G)); G.rnd=Math.random; G.evq=[]; if(!Array.isArray(G.log)) G.log=[]; return {G:G,cols:sn.cols.slice(),played:sn.played|0}; },
+  progress:function(sn){ return "round "+Math.max(1,(sn&&sn.G&&sn.G.round)|0); },
+  check:function(sn,env){
+    var U=g.Uno, E=U&&U.Engine; if(!E||!E.buildDeck||!E.versionOpts||!E.defaultOpts||!E.colorsNow) return "Uno is not loaded";
+    if(!isObj(sn)) return "bad";
+    if(msBad(env)) return "time";
+    var G=sn.G; if(!isObj(G)) return "no game";
+    if(!colsOk(sn.cols,UN_ORDER,2,10)) return "players";
+    var cols=sn.cols, n=cols.length; if(!seatsMatch(cols,env)) return "players";
+    if(!intIn(sn.played,0,1e6)) return "counts";
+    if(G.over!==false||G.winner!==null) return "finished";
+    // the rules the game was started with: the lobby settings (env.cfg.un, which the host puts back) must give exactly these, or the game would play other rules than the saved ones
+    var o=G.o, dflt=E.defaultOpts(), k; if(!isObj(o)) return "rules";
+    for(k in dflt) if(typeof o[k]!==typeof dflt[k]) return "rules";
+    for(k in o) if(!(k in dflt)) return "rules";
+    if(!UN_EDITIONS[o.edition]||(o.startRule!=="2008"&&o.startRule!=="2022")||(o.drawRule!=="one"&&o.drawRule!=="untilPlay")||!UN_STACK[o.stack]||(o.scoring!=="winner"&&o.scoring!=="tally")) return "rules";
+    if(!intIn(o.unoPenalty,1,10)||!intIn(o.mercy,0,99)||!intIn(o.target,0,100000)||!numIn(o.aiForget,0,1)) return "rules";
+    if(o.teams&&n!==4) return "rules";
+    if(env){
+      var cf=env.cfg&&env.cfg.un; if(!isObj(cf)) return "rules";
+      var vo=E.versionOpts(typeof cf.version==="string"?cf.version:"",isObj(cf.over)?cf.over:{});
+      for(k in dflt){ if(k==="teams") continue; if(vo[k]!==o[k]) return "rules"; }
+      if(!!o.teams!==(!!vo.teams&&n===4)) return "rules";
+    }
+    if(G.n!==n||!Array.isArray(G.players)||G.players.length!==n) return "players";
+    var i, p, alive=0;
+    for(i=0;i<n;i++){ p=G.players[i];
+      if(!isObj(p)||p.id!==i||!strOk(p.name,60)||!p.name||typeof p.human!=="boolean"||typeof p.alive!=="boolean"||typeof p.called!=="boolean"||typeof p.out!=="boolean"||!Array.isArray(p.hand)||p.hand.length>200||!intIn(p.score,-1e6,1e6)) return "players";
+      if(p.armed!==undefined&&typeof p.armed!=="boolean") return "players";
+      if(p.alive) alive++; else if(p.hand.length||!p.out) return "players";
+      if(p.alive&&p.out) return "players";
+    }
+    if(!intIn(G.round,1,9999)||typeof G.phase!=="string"||!UN_PHASES[G.phase]) return "round";
+    var between=G.phase==="roundover";
+    if(between!==isObj(G.roundOver)||(!between&&G.roundOver!==null)) return "round";
+    if(G.side!==0&&G.side!==1) return "side"; if(G.side===1&&o.edition!=="flip") return "side";
+    if(G.dir!==1&&G.dir!==-1) return "turn";
+    if(!inIdx(G.turn,n)||!inIdx(G.dealer,n)) return "turn";
+    if(G.needColor!==undefined&&typeof G.needColor!=="boolean") return "colour";
+    if(G.color!==null&&(typeof G.color!=="string"||E.colorsNow({side:G.side}).indexOf(G.color)<0)) return "colour";
+    if(!Array.isArray(G.draw)||!Array.isArray(G.discard)||!Array.isArray(G.setAside)||!G.discard.length||!unDeckOk(E,o,G)) return "cards";
+    if(G.mercyOut!==undefined&&!intIn(G.mercyOut,0,999)) return "counts";
+    // scores: one per player, or one per team (partners)
+    var tm=!!o.teams, units=[]; for(i=0;i<(tm?2:n);i++) units.push(tm?[i,i+2]:[i]);
+    if(JSON.stringify(G.units)!==JSON.stringify(units)||!Array.isArray(G.uscore)||G.uscore.length!==units.length) return "scores";
+    for(i=0;i<units.length;i++) if(!intIn(G.uscore[i],-1e6,1e6)) return "scores";
+    for(i=0;i<n;i++) if(G.players[i].score!==G.uscore[tm?i%2:i]) return "scores";
+    if(between){
+      var ro=G.roundOver; if(ro.over!==false||!inIdx(ro.winner,n)||!inIdx(ro.winUnit,units.length)||!Array.isArray(ro.rows)||ro.rows.length!==units.length||G.phase!=="roundover") return "round";
+    } else {
+      if(alive<2||!G.players[G.turn].alive) return "turn";
+      for(i=0;i<n;i++) if(G.players[i].alive&&!G.players[i].hand.length) return "cards";   // somebody holding no card has gone out: the round would be over
+      if(G.unoVuln!==null&&(!inIdx(G.unoVuln,n)||!G.players[G.unoVuln].alive||G.players[G.unoVuln].hand.length!==1)) return "uno";
+    }
+    if(between&&G.unoVuln!==null&&!inIdx(G.unoVuln,n)) return "uno";
+    // a draw penalty, a challenge, a colour roulette, the card just drawn
+    if(G.pen!==null&&!(isObj(G.pen)&&intIn(G.pen.n,1,500)&&strOk(G.pen.v,12)&&intIn(G.pen.last,0,50))) return "penalty";
+    if(G.phase==="challenge"){ var ch=G.chal;
+      if(!isObj(ch)||!inIdx(ch.by,n)||!inIdx(ch.victim,n)||ch.by===ch.victim||!G.players[ch.victim].alive||!intIn(ch.n,0,20)||typeof ch.illegal!=="boolean"||!strOk(ch.v,12)||!intIn(ch.card,0,1000)) return "challenge";
+    } else if(G.chal!==null) return "challenge";
+    if(G.phase==="roulette"){ var ru=G.roul; if(!isObj(ru)||!inIdx(ru.victim,n)||!inIdx(ru.by,n)||!G.players[ru.victim].alive) return "roulette"; } else if(G.roul!==null) return "roulette";
+    if(G.phase==="drawn"){ var dn=false; G.players[G.turn].hand.forEach(function(c){ if(c.id===G.drawnId) dn=true; }); if(!dn) return "card"; } else if(G.drawnId!==null) return "card";
+    if(G.skill!==undefined&&G.skill!=="easy"&&G.skill!=="normal"&&G.skill!=="hard") return "skill";
+    if(G.aiDone!==undefined&&typeof G.aiDone!=="boolean") return "brains";
+    // the log (what the brains have not read yet) and the brains
+    if(!Array.isArray(G.log)||G.log.length>320) return "log";
+    for(i=0;i<G.log.length;i++){ var e=G.log[i]; if(!isObj(e)||!strOk(e.type,20)||(e.text!==undefined&&!strOk(e.text,400))||(e.p!==undefined&&e.p!==null&&!inIdx(e.p,n))||(e.n!==undefined&&!intIn(e.n,0,1000))) return "log"; }
+    if(G.ai!==undefined){
+      if(!isObj(G.ai)||G.ai.v!==1||!isObj(G.ai.b)) return "brains";
+      var bk=Object.keys(G.ai.b); for(i=0;i<bk.length;i++){ if(!inIdx(+bk[i],n)||!unBrainOk(G.ai.b[bk[i]],+bk[i],n,G.log.length)) return "brains"; }
+    }
+    return "";
+  }
+};
+
+var SC_STR={mode:{letter:1,keyword:1},listMode:{same:1,"new":1},startRule:{must:1,bonus:1},bonus:{none:1,"double":1,extra:1},strict:{exact:1,plurals:1,fuzzy:1},judge:{ref:1,vote:1,auto:1},cpuSkill:{easy:1,normal:1,hard:1}};
+function scBrainOk(b,id,n){
+  if(!isObj(b)||b.id!==id||!intIn(b.t,0,2)||!intIn(b.s,0,4294967295)||!isObj(b.k)||typeof b.mood!=="string"||!UN_MOOD[b.mood]||!numIn(b.B,-20,20)||!isObj(b.mem)) return false;
+  if(!numIn(b.k.thr,0.69,1.41)||!numIn(b.k.rep,0.69,1.41)) return false;
+  var mk=Object.keys(b.mem); if(mk.length>200) return false;
+  for(var i=0;i<mk.length;i++){ if(mk[i].length>260) return false; var m=b.mem[mk[i]]; if(!isObj(m)) return false; var ak=Object.keys(m); if(ak.length>400) return false; for(var q=0;q<ak.length;q++) if(ak[q].length>200||!intIn(m[ak[q]],0,1e6)) return false; }
+  return true;
+}
+function scAnswersOk(A,n,slots,per){
+  if(!isObj(A)) return false; var ks=Object.keys(A); if(ks.length>n) return false;
+  for(var i=0;i<ks.length;i++){ if(!inIdx(+ks[i],n)) return false; var rows=A[ks[i]]; if(!Array.isArray(rows)||rows.length!==slots) return false;
+    for(var r=0;r<rows.length;r++){ if(!Array.isArray(rows[r])||rows[r].length!==per) return false; for(var k=0;k<per;k++) if(!strOk(rows[r][k],60)) return false; } }
+  return true;
+}
+var scatter={
+  gv:1,
+  /* o = {cols, state: "write" | "scored", G: Scatter.Engine.serialize(G), hist}: a plain copy. The referee's rulings and the challenge votes of the round just scored are not kept (the scores and the round's answers are) */
+  pack:function(o){
+    var c=JSON.parse(JSON.stringify({cols:o.cols,state:o.state,G:o.G,hist:o.hist||[]}));
+    if(c.G){ c.G.challenges={}; c.G.refRuling=null; c.G.refBusy=false; }
+    return c;
+  },
+  unpack:function(sn){ return JSON.parse(JSON.stringify(sn)); },
+  /* "round 2 of 3", "round 2 of 3 done", "tie-break round", "round 4, first to 25 points" */
+  progress:function(sn){
+    var G=sn&&sn.G, o=G&&G.o, r=Math.max(1,(G&&G.round)|0), done=sn&&sn.state==="scored"?" done":"";
+    if(!o) return "round "+r;
+    if(o.mode==="keyword") return "round "+r+done+", first to "+(o.target|0)+" points";
+    return (r>(o.rounds|0)?"tie-break round":"round "+r+" of "+(o.rounds|0))+done;
+  },
+  note:"Scattergories is saved at the start and at the end of every round. If the TV is closed in the middle of a round, Continue plays that round again from its start: the same letter and categories, but the answers written so far are lost.",
+  check:function(sn,env){
+    var S=g.Scatter, E=S&&S.Engine, BK=g.ScatterBank; if(!E||!E.versionOpts||!E.defaultOpts||!E.LETTERS||!Array.isArray(BK)) return "Scattergories is not loaded";
+    if(!isObj(sn)) return "bad";
+    if(msBad(env)) return "time";
+    if(!colsOk(sn.cols,SC_ORDER,2,8)) return "players";
+    var cols=sn.cols, n=cols.length; if(!seatsMatch(cols,env)) return "players";
+    if(sn.state!=="write"&&sn.state!=="scored") return "state";
+    var G=sn.G; if(!isObj(G)) return "no game";
+    var o=G.o, dflt=E.defaultOpts(), k, i; if(!isObj(o)) return "rules";
+    for(k in dflt) if(typeof o[k]!==typeof dflt[k]) return "rules";
+    for(k in o) if(!(k in dflt)&&!(k==="overrule"&&typeof o[k]==="boolean")) return "rules";   // overrule: the Party page's own house rule ("Players can overrule a ruling")
+    for(k in SC_STR) if(!SC_STR[k][o[k]]) return "rules";
+    if(!intIn(o.rounds,1,99)||!intIn(o.cats,1,24)||!intIn(o.timer,10,3600)||!intIn(o.answersPer,1,3)||!intIn(o.target,0,10000)) return "rules";
+    if(env){   // the lobby settings (env.cfg.sc, which the host puts back) must give exactly these rules
+      var cf=env.cfg&&env.cfg.sc; if(!isObj(cf)) return "rules";
+      var vo=E.versionOpts(typeof cf.version==="string"?cf.version:"",isObj(cf.over)?cf.over:{});
+      for(k in vo){ if(k==="cpuSkill") continue; if(vo[k]!==o[k]) return "rules"; }
+    }
+    if(!Array.isArray(G.players)||G.players.length!==n) return "players";
+    for(i=0;i<n;i++){ var p=G.players[i];
+      if(!isObj(p)||p.id!==i||!strOk(p.name,60)||!p.name||typeof p.human!=="boolean"||!intIn(p.score,-1e6,1e6)||!Array.isArray(p.roundScores)||p.roundScores.length>200) return "players";
+      for(var q=0;q<p.roundScores.length;q++) if(p.roundScores[q]!==null&&!intIn(p.roundScores[q],-1e6,1e6)) return "players"; }
+    if(G.over!==false||G.winners!==undefined&&G.winners!==null) return "finished";
+    if(!intIn(G.round,1,9999)||!intIn(G.roundsDone,0,9999)||G.phase!==(sn.state==="write"?"write":"scored")) return "round";
+    if(G.roundsDone!==(sn.state==="write"?G.round-1:G.round)) return "round";   // a round that is being written has not been counted yet; a scored one has
+    if(typeof G.tiebreak!=="boolean"||G.star) return "round";
+    if(G.first!==undefined&&!inIdx(G.first,n)) return "round";
+    if(G.tieIds!==undefined&&G.tieIds!==null&&(!Array.isArray(G.tieIds)||G.tieIds.length>n||G.tieIds.some(function(x){ return !inIdx(x,n); }))) return "round";
+    if(G.tieActive!==undefined&&G.tieActive!==null&&(!Array.isArray(G.tieActive)||G.tieActive.length<2||G.tieActive.length>n||G.tieActive.some(function(x){ return !inIdx(x,n); }))) return "round";
+    if(G.tieRounds!==undefined&&!intIn(G.tieRounds,0,10)) return "round";
+    // the letter (or the key word), the lines of the round and the categories they came from
+    var ids={}; BK.forEach(function(x){ if(x&&typeof x.id==="string") ids[x.id]=1; });
+    if(o.mode==="keyword"){ if(typeof G.keyword!=="string"||!/^[A-Z]{4,9}$/.test(G.keyword)||G.letter!==null) return "letter"; }
+    else if(typeof G.letter!=="string"||E.LETTERS.indexOf(G.letter)<0||(G.keyword!==undefined&&G.keyword!==null)) return "letter";
+    if(!Array.isArray(G.slots)||!G.slots.length||G.slots.length>24||!Array.isArray(G.slotBank)||G.slotBank.length!==G.slots.length) return "categories";
+    if(o.mode==="keyword"&&G.slots.length!==G.keyword.length) return "categories";
+    for(i=0;i<G.slots.length;i++){ var s=G.slots[i], want=o.mode==="keyword"?G.keyword.charAt(i):G.letter;
+      if(!isObj(s)||!strOk(s.label,200)||s.letter!==want||s.idx!==i||(G.slotBank[i]!==null&&(typeof G.slotBank[i]!=="string"||!ids[G.slotBank[i]]))) return "categories"; }
+    var lists=[G.usedLetters,G.usedCats,G.usedWords]; for(i=0;i<3;i++){ if(!Array.isArray(lists[i])||lists[i].length>1000) return "categories"; for(var z=0;z<lists[i].length;z++) if(!strOk(lists[i][z],40)) return "categories"; }
+    if(G.usedLetters.some(function(l){ return E.LETTERS.indexOf(l)<0; })) return "categories";
+    if(!Array.isArray(G.listIds)||G.listIds.length>24||G.listIds.some(function(x){ return typeof x!=="string"||!ids[x]; })||(G.catId!==null&&G.catId!==undefined&&(typeof G.catId!=="string"||!ids[G.catId]))) return "categories";
+    // the answers of the round (blank at the start of the writing; the finished round's when it was scored) and its result
+    if(!scAnswersOk(G.answers,n,G.slots.length,o.answersPer)) return "answers";
+    if(sn.state==="scored"){
+      var rs=G.result; if(!isObj(rs)||!Array.isArray(rs.entries)||rs.entries.length>2000||!isObj(rs.totals)) return "answers";
+      for(i=0;i<rs.entries.length;i++){ var en=rs.entries[i];
+        if(!isObj(en)||!inIdx(en.p,n)||!inIdx(en.slot,G.slots.length)||!inIdx(en.k,o.answersPer)||!strOk(en.raw,60)||(en.status!=="ok"&&en.status!=="blank"&&en.status!=="invalid"&&en.status!=="dup")||!intIn(en.pts,0,60)||(en.reason!==undefined&&!strOk(en.reason,300))) return "answers"; }
+      var tk=Object.keys(rs.totals); if(tk.length>n) return "answers"; for(i=0;i<tk.length;i++) if(!inIdx(+tk[i],n)||!intIn(rs.totals[tk[i]],0,1000)) return "answers";
+    }
+    else if(G.result!==null&&G.result!==undefined) return "answers";
+    // earlier rounds: what each player wrote, the points
+    if(!Array.isArray(sn.hist)||sn.hist.length>40) return "history";
+    for(i=0;i<sn.hist.length;i++){ var h=sn.hist[i];
+      if(!isObj(h)||!intIn(h.round,1,9999)||(h.letter!==null&&!strOk(h.letter,2))||(h.keyword!==null&&!strOk(h.keyword,12))||!isObj(h.answers)||!isObj(h.pts)) return "history"; }
+    if(G.ai!==undefined){
+      if(!isObj(G.ai)||G.ai.v!==1||!isObj(G.ai.b)) return "brains";
+      var bk=Object.keys(G.ai.b); for(i=0;i<bk.length;i++){ if(!inIdx(+bk[i],n)||!scBrainOk(G.ai.b[bk[i]],+bk[i],n)) return "brains"; }
+    }
+    return "";
+  }
+};
+
+var adapters={risk:risk,rummy500:rummy500,monopoly:monopoly,trouble:trouble,sorry:sorry,uno:uno,scatter:scatter};
 
 g.PartySave={V:V,KEY:KEY,put:put,get:get,peek:peek,has:has,del:del,ago:ago,describe:describe,saver:saver,adapters:adapters,clone:clone,
   get lastWhy(){ return lastWhy; }, why:WHY};
