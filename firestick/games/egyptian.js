@@ -294,6 +294,81 @@
     return v.name + (n ? " · custom rules" : "");
   }
 
+  /* ---------- brief 79: Party save and continue ----------
+     snap = {v:1, G: the engine state (plain JSON: the stacks, the pile, the challenge, every seat's record, the computers' notes G.ai, the clock G.ms)}. The game is kept ONLY on a card boundary: after a
+     card and everything it caused (a slap, a collected pile) has been drawn, with no slap window open (the open window's slaps, the phones' round-trip samples, Auto switches and the table's pictures
+     are not kept: they are rebuilt). unpackSave() checks a snap STRICTLY and THROWS on anything damaged, old, for another game or impossible (the engine's own check() counts every card); the host turns a
+     throw into "could not be loaded". Nothing here touches the DOM. */
+  var SAVEV = 1;
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function isNum(x) { return typeof x === "number" && isFinite(x); }
+  function isInt(x) { return isNum(x) && Math.floor(x) === x; }
+  function kind(x) { return x === null ? "null" : Array.isArray(x) ? "array" : typeof x; }
+  function bad(why) { throw new Error("Egyptian War save refused: " + why); }
+  function packSave(G) { return { v: SAVEV, G: clone(G) }; }
+  function textOf(sn) { var G = sn && sn.G; return "card " + (((G && G.plays) | 0) || 0); }
+  function unpackSave(sn, n, cfg) {
+    if (!sn || typeof sn !== "object" || Array.isArray(sn)) bad("no data");
+    if (sn.v !== SAVEV) bad("old format");
+    if (!sn.G || typeof sn.G !== "object" || Array.isArray(sn.G)) bad("no game");
+    var G = null, i, k, s; try { G = clone(sn.G); } catch (e) { bad("unreadable"); }
+    if (G.id !== ID) bad("not an Egyptian War game");
+    if (G.over !== false) bad("a finished game");
+    if (G.aside !== undefined) bad("a test table");
+    if (!isInt(n) || n < 2 || n > 8 || G.n !== n || !Array.isArray(G.players) || G.players.length !== n) bad("seats");
+    if (!G.o || typeof G.o !== "object" || Array.isArray(G.o)) bad("rules");
+    var want = eff(cfg || defaults(), n);   // the rules the lobby showed = the rules the saved game was played with
+    var ks = {}; for (k in want) ks[k] = 1; for (k in G.o) ks[k] = 1;
+    for (k in ks) if (JSON.stringify(want[k]) !== JSON.stringify(G.o[k])) bad("rules differ: " + k);
+    // the shape: every field of a fresh game of this table is there with the same kind of value (null in the fresh game = anything)
+    var tp = []; for (i = 0; i < n; i++) tp.push({ name: "x", human: false, skill: null, color: null });
+    var T = E.newGame(clone(want), tp, 1);
+    for (k in T) { if (!(k in G)) bad("missing " + k); if (T[k] !== null && kind(G[k]) !== kind(T[k])) bad("wrong kind: " + k); }
+    for (i = 0; i < n; i++) {
+      var p = G.players[i], tpl = T.players[0];
+      if (!p || typeof p !== "object" || Array.isArray(p)) bad("player");
+      for (k in tpl) { if (!(k in p)) bad("player field " + k); if (tpl[k] !== null && kind(p[k]) !== kind(tpl[k])) bad("player field kind " + k); }
+      if (typeof p.name !== "string" || typeof p.human !== "boolean" || typeof p.out !== "boolean" || typeof p.why !== "string") bad("player fields");
+      ["strikes", "at", "falses", "rb", "fck", "frun", "place"].forEach(function (f) { if (!isInt(p[f])) bad("player " + f); });
+      for (k in T.players[0].st) if (!isNum(p.st[k]) || p.st[k] < 0) bad("player stats " + k);
+    }
+    for (k in T.stats) if (!isNum(G.stats[k]) || G.stats[k] < 0) bad("table stats " + k);
+    if (!isInt(G.rs) || G.rs < 0 || G.rs > 4294967295) bad("counters");
+    if (G.nd !== E.deckCount(want, n) || G.jk !== E.jokersIn(want) || G.total !== E.totalCards(want, n)) bad("decks");
+    ["ck", "plays", "seq", "pd", "lc"].forEach(function (f) { if (!isInt(G[f]) || G[f] < 0 || G[f] > 1e9) bad("counter " + f); });
+    if (!isNum(G.ms) || G.ms < 0 || G.ms > 1e10) bad("clock");
+    if (!isInt(G.turn) || G.turn < 0 || G.turn >= n || !isInt(G.to) || G.to < -1 || G.to >= n) bad("turn");
+    if (["play", "collect", "takeover"].indexOf(G.phase) < 0) bad("phase");
+    if (typeof G.lcDone !== "boolean") bad("last chance");
+    if (G.winner !== -1 || G.why !== "" || !Array.isArray(G.winners) || G.winners.length) bad("winner");
+    var seatList = function (a, what, uniq) { if (!Array.isArray(a) || a.length > 64) bad(what); var seen = {}; a.forEach(function (x) { if (!isInt(x) || x < 0 || x >= n || (uniq && seen[x])) bad(what); seen[x] = 1; }); };
+    seatList(G.sl, "slaps this card", true); seatList(G.outOrder, "out order", true);
+    var idList = function (a, what) { if (!Array.isArray(a) || a.length > 4000) bad(what); a.forEach(function (x) { if (!isInt(x)) bad(what); }); };
+    if (!Array.isArray(G.h) || G.h.length !== n || !Array.isArray(G.kq) || G.kq.length !== n) bad("stacks");
+    for (i = 0; i < n; i++) { idList(G.h[i], "stack " + i); idList(G.kq[i], "known cards " + i); }
+    idList(G.pile, "pile"); idList(G.pdk, "burned cards known"); seatList(G.pby, "who played the pile", false);
+    if (G.won !== null && (typeof G.won !== "object" || Array.isArray(G.won) || !isInt(G.won.s) || G.won.s < 0 || G.won.s >= n || !isNum(G.won.ms) || !isInt(G.won.ck))) bad("pile just won");
+    if (G.col !== null && (typeof G.col !== "object" || Array.isArray(G.col) || !isInt(G.col.s) || G.col.s < 0 || G.col.s >= n || typeof G.col.why !== "string")) bad("collect");
+    if (G.chal !== null) { var ch = G.chal; if (typeof ch !== "object" || Array.isArray(ch)) bad("challenge"); ["s", "id", "n", "left", "used"].forEach(function (f) { if (!isInt(ch[f])) bad("challenge " + f); }); }
+    var fp = G.fp; if (!fp || typeof fp !== "object" || Array.isArray(fp) || !isInt(fp.dealer) || fp.dealer < 0 || fp.dealer >= n || !isInt(fp.first) || fp.first < 0 || fp.first >= n || typeof fp.rule !== "string" || !Array.isArray(fp.rounds)) bad("who started");
+    if (G.log.length > 60 || G.slog.length > 60) bad("log");
+    G.log.forEach(function (e) { if (!e || typeof e !== "object" || typeof e.t !== "string") bad("log"); });
+    G.slog.forEach(function (e) { if (!e || typeof e !== "object" || !isInt(e.s) || e.s < 0 || e.s >= n) bad("slap log"); });
+    var ai = G.ai;
+    if (ai !== null) {
+      if (typeof ai !== "object" || Array.isArray(ai) || ai.v !== 1 || ai.done || typeof ai.b !== "object" || !ai.b || Array.isArray(ai.b)) bad("computers' notes");
+      for (k in ai.b) {
+        var b = ai.b[k];
+        if (!isInt(+k) || +k < 0 || +k >= n || !b || typeof b !== "object" || Array.isArray(b)) bad("computer's notes");
+        if (!isInt(b.t) || b.t < 0 || b.t > 2 || !isInt(b.r) || b.r < 0 || b.r > 4294967295 || !isNum(b.margin) || b.margin < 0 || b.margin > 10 || !isInt(b.said) || typeof b.mood !== "string") bad("computer's notes");
+        if (!b.rk || typeof b.rk !== "object" || Array.isArray(b.rk) || !isNum(b.rk.n) || !isNum(b.rk.gain) || (b.rk.pend !== null && (typeof b.rk.pend !== "object" || Array.isArray(b.rk.pend)))) bad("computer's notes");
+      }
+    }
+    var errs; try { errs = E.check(G); } catch (e) { bad("unreadable: " + String(e && e.message || e)); }
+    if (errs && errs.length) bad("the table does not add up: " + errs[0]);
+    return { G: G };
+  }
+
   /* ================= the game ================= */
   async function start(H, cfg) {
     var SEATS = H.seats, n = SEATS.length, G = null;
@@ -308,11 +383,18 @@
     var auto = {};      // seat colour -> the phone's Auto switch is on (the TV turns that player's cards; they still slap)
     var links = {};     // seat index -> the phone's ping link (ARB.newLink)
     var stats = window.__egyptianp = { plays: 0, slapMsgs: 0, batches: 0, slapWins: 0, falses: 0, lates: 0, stale: 0, cpuSlaps: 0, asks: 0, takes: 0, leaves: 0, reconnects: 0, views: 0,
-      pings: 0, pongs: 0, lands: [], slapLog: [], pushes: 0, autoPlays: 0, cpuPlays: 0, phonePlays: 0, takeovers: 0, events: [], batchLog: [], seen: {}, resumed: false, arb: ARB, E: E, windowMs: ARB.WINDOW_MS };
+      saves: 0, pings: 0, pongs: 0, lands: [], slapLog: [], pushes: 0, autoPlays: 0, cpuPlays: 0, phonePlays: 0, takeovers: 0, events: [], batchLog: [], seen: {}, resumed: false, arb: ARB, E: E, windowMs: ARB.WINDOW_MS };
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
     var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), skill: H.isPhone(s.color) ? null : H.skill(), color: s.color }; });
-    G = E.newGame(eff(cfg, n), players);
+    // brief 79: the host's Save and continue. egLast = the last kept copy of the game (the last card boundary); a continued game gives it back here (a throw = "could not be loaded", a new game starts)
+    var egLast = null, resumed = false;
+    if (H.saveable({ gv: SAVEV, snapshot: function () { return egLast; }, text: function () { return textOf(egLast); },
+      restore: function (sn) { var r = unpackSave(sn, n, cfg); G = r.G; egLast = packSave(G); } })) {
+      resumed = true; stats.resumed = true;
+      G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; p.color = players[i].color; });
+    }
+    if (!G) G = E.newGame(eff(cfg, n), players);
     stats.G = G; stats.auto = auto; stats.links = links;
     H.onSkill(function (k) { G.players.forEach(function (p) { if (!p.human) p.skill = k; }); });   // the Menu's Computer skill applies at once (brief 57)
     var O = G.o;
@@ -804,8 +886,14 @@
       catch (err) { if (H.live()) { try { console.error(err); } catch (x) { } } }   // after a Back to the menu the screen is gone: not an error
       if (!H.live()) return true;
       busy = false; viewNow(); sync(); pushNow();
+      if (keepNow()) H.turnDone();   // a card boundary: the card and everything it caused is drawn (kept only when no slap window is open)
       drive();
       return true;
+    }
+    /* brief 79: the table as it stands is a safe place to save: no card is flying, no deal, no open slap window (its slaps are not kept) and no test rig has moved cards aside */
+    function keepNow() {
+      if (!H.live() || finished || dealing || busy || !G || G.over || G.aside || col.pending()) return false;
+      egLast = packSave(G); stats.saves++; return true;
     }
     // the House Time limit's clock: the engine adds the play time and ends the game at the bell
     function startClock() {
@@ -817,7 +905,7 @@
         if (!O.timeLimit) { last = t; return; }
         clockMs += 0;   // (the displayed clock is G.ms; clockMs only holds the part not yet sent)
         if (busy) { chips(); return; }
-        if (dt >= 1000) { last = t; var r = E.apply(G, { t: "clock", ms: Math.min(dt, 600000) }); if (r.ok && G.over) { stats.events.push("bell"); busy = false; sync(); pushNow(); drive(); } else chips(); }
+        if (dt >= 1000) { last = t; var r = E.apply(G, { t: "clock", ms: Math.min(dt, 600000) }); if (r.ok && G.over) { stats.events.push("bell"); busy = false; sync(); pushNow(); drive(); } else { keepNow(); chips(); } }
         else chips();
       }, 500);
     }
@@ -978,6 +1066,15 @@
     // ---- start: the table, who goes first, the deal, then the turns ----
     buildSeats();
     await H.sleep(30);   // the table is laid out on screen first
+    if (resumed) {   // a continued game: no first-player show and no deal; the table is drawn as it was saved and the turns go on
+      layout(); disp = G.players.map(function (p, s) { return G.h[s].length; });
+      ui.landAt = now(); stats.lands.push({ ck: G.ck, at: epochNow(), resumed: true });
+      viewNow(); sync(); pushNow(); pingAll(); startClock();
+      H.hint("Players: slap on your phones");
+      if (keepNow()) H.turnDone();   // the first save of a continued game keeps its seats and rules at once
+      planCpu(); drive();
+      return;
+    }
     dealing = true; stats.dealing = true;
     layout(); disp = G.players.map(function () { return 0; }); G.players.forEach(function (p, s) { setCount(s, 0); }); renderPile(); updateSeats(); renderRail(); renderLog(); chips();
     $("egtStat").textContent = statusLine(); H.status(esc(statusLine())); H.hint("Press OK to skip the deal");
@@ -992,6 +1089,7 @@
     if (!H.live()) return;
     startClock();
     H.hint("Players: slap on your phones");
+    if (keepNow()) H.turnDone();   // the dealt table, before the first card, is kept too
     drive();
   }
 
@@ -1001,6 +1099,7 @@
     versionName: versionName,
     lobby: lobby,
     start: start,
-    noWait: true
+    noWait: true,
+    saveKit: { gv: SAVEV, pack: packSave, unpack: unpackSave, text: textOf, convertOld: null, KEY: null, defaults: defaults, eff: eff }   // brief 79: the pure save pieces (the node tests use them; the host ignores this key)
   });
 })();

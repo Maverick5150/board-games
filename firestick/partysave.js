@@ -38,7 +38,7 @@ function shape(game,o){
   if(o.v!==V) return "old";
   if(o.game!==game) return "other";
   if(typeof o.ts!=="number"||!isFinite(o.ts)) return "bad";
-  if(!Array.isArray(o.seats)||o.seats.length<1||o.seats.length>12) return "bad";
+  if(!Array.isArray(o.seats)||o.seats.length<1||o.seats.length>16) return "bad";   // brief 79: War seats up to 16 players (it was 12: a 13 to 16 player save would have been deleted as damaged)
   for(var i=0;i<o.seats.length;i++){ var s=o.seats[i]; if(!s||typeof s.c!=="string"||typeof s.name!=="string"||typeof s.human!=="boolean") return "bad"; }
   if(!o.snap||typeof o.snap!=="object") return "bad";
   return "";

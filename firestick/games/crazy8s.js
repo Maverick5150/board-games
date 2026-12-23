@@ -177,7 +177,7 @@
 
   var PG = g.PartyGames, C = C8.Cards;
   if (!PG || !C || typeof document === "undefined") return;
-  var ID = "crazy8s", PREV = null, KEY = "party-crazy8s-live", SAVEV = 1;   // PREV: how the last game here ended (Play again: the deal passes to the left)
+  var ID = "crazy8s", PREV = null, KEY = "party-crazy8s-live", SAVEV = 1;   // PREV: how the last game here ended (Play again: the deal passes to the left). KEY: the OLD private autosave (read once by adoptOld, never written)
   function BG() { return g.BGUI || null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
@@ -185,8 +185,6 @@
   function reduced() { var B = BG(); return document.documentElement.getAttribute("data-motion") === "reduce" || !!(B && B.reducedMotion && B.reducedMotion()); }
   function calm() { var B = BG(); return reduced() || !!(B && B.effects && B.effects.get && B.effects.get() === "reduced") || document.hidden; }
   function now() { return (g.performance && performance.now) ? performance.now() : Date.now(); }
-  function lsGet(k) { try { var s = g.localStorage && localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-  function lsSet(k, v) { try { if (!g.localStorage) return; if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
 
   /* ---------- the game's look: icons and stage motifs (the music is the closest existing style, rummy500; an own style is a later job) ---------- */
   var GLYPHS = {
@@ -315,8 +313,8 @@
   ].join("\n");
   (function addCSS() { if (document.getElementById("c8t-css")) return; var st = document.createElement("style"); st.id = "c8t-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
-  /* ---------- the lobby settings: {version, over: {house rules}, cpu: "skill" | "expert", resume} ---------- */
-  function defaults() { return { version: "classic", over: {}, cpu: "skill", resume: false }; }
+  /* ---------- the lobby settings: {version, over: {house rules}, cpu: "skill" | "expert"} ---------- */
+  function defaults() { return { version: "classic", over: {}, cpu: "skill" }; }
   function clean(c) {
     var d = defaults(); if (!c || typeof c !== "object") return d;
     if (E.VERSIONS.some(function (v) { return v.id === c.version; })) d.version = c.version;
@@ -344,20 +342,80 @@
     return E.houseRows(o.version, n, o).filter(function (h) { return !noopRow(h, o, n); }).map(function (h) { return [h[0], h[1], h[2], h[3], h[4] ? 0 : 1]; });
   }
   function seatCount(api) { return clamp(api.players(), 2, 8); }
-  /* the saved game (the TV saves after every move; the lobby offers it again when the table has the same number of seats) */
-  function savedGame() {
-    var s = lsGet(KEY);
-    if (!s || s.v !== SAVEV || !s.G || s.G.id !== "crazy8s" || s.G.over || !Array.isArray(s.G.players)) return null;
-    try { if (E.check(s.G).length) return null; } catch (e) { return null; }
-    return s;
+  /* ---------- brief 79: Party save and continue ----------
+     snap = {v:1, G: the engine state (plain JSON)}. The game is kept after every move (and between rounds), once the move has been played out on the table. unpackSave() checks a snap STRICTLY and THROWS on
+     anything damaged, old, for another game or impossible (the cards must add up, the seats to the table, the rules to the lobby's, the engine's own check); the host turns a throw into "could not be loaded".
+     Nothing here touches the DOM. */
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function isNum(x) { return typeof x === "number" && isFinite(x); }
+  function isInt(x) { return isNum(x) && Math.floor(x) === x; }
+  function kind(x) { return x === null ? "null" : Array.isArray(x) ? "array" : typeof x; }
+  function bad(why) { throw new Error("Crazy 8s save refused: " + why); }
+  function packSave(G) { return { v: SAVEV, G: clone(G) }; }
+  function textOf(sn) { var G = sn && sn.G; return "round " + ((G && G.round) | 0) + (G && G.ph === "between" ? ", between rounds" : ""); }
+  function unpackSave(sn, n, cfg) {
+    if (!sn || typeof sn !== "object" || Array.isArray(sn)) bad("no data");
+    if (sn.v !== SAVEV) bad("old format");
+    if (!sn.G || typeof sn.G !== "object" || Array.isArray(sn.G)) bad("no game");
+    var G = null, i, k; try { G = clone(sn.G); } catch (e) { bad("unreadable"); }
+    if (G.id !== "crazy8s") bad("not a Crazy 8s game");
+    if (G.over !== false) bad("a finished game");
+    if (!isInt(n) || n < 2 || n > 8 || G.n !== n || !Array.isArray(G.players) || G.players.length !== n) bad("seats");
+    if (!G.o || typeof G.o !== "object" || Array.isArray(G.o)) bad("rules");
+    var want = eff(cfg || defaults(), n);   // the rules the lobby showed = the rules the saved game was played with
+    var ks = {}; for (k in want) ks[k] = 1; for (k in G.o) ks[k] = 1;
+    for (k in ks) if (JSON.stringify(want[k]) !== JSON.stringify(G.o[k])) bad("rules differ: " + k);
+    // the shape: every field of a fresh game of this table is there with the same kind of value (null in the fresh game = anything)
+    var tp = []; for (i = 0; i < n; i++) tp.push({ name: "x", human: false, skill: null, color: null });
+    var T = E.newGame(clone(want), tp, 1);
+    for (k in T) { if (!(k in G)) bad("missing " + k); if (T[k] !== null && kind(G[k]) !== kind(T[k])) bad("wrong kind: " + k); }
+    for (i = 0; i < n; i++) { var p = G.players[i], tpl = T.players[0]; if (!p || typeof p !== "object" || Array.isArray(p)) bad("player"); for (k in tpl) { if (!(k in p)) bad("player field " + k); if (tpl[k] !== null && kind(p[k]) !== kind(tpl[k])) bad("player field kind " + k); } if (typeof p.name !== "string" || p.name.length > 80 || typeof p.human !== "boolean") bad("player"); }
+    if (!isInt(G.rs) || G.rs < 0 || G.rs > 4294967295 || !isInt(G.round) || G.round < 0 || G.round > 1e5 || !isInt(G.turns) || G.turns < 0 || !isInt(G.dealer) || G.dealer < 0 || G.dealer >= n || !isInt(G.cur) || G.cur < 0 || G.cur >= n) bad("counters");
+    if (["play", "name", "between"].indexOf(G.ph) < 0) bad("phase");
+    if (G.nd !== E.deckCount(want, n) || G.total !== 52 * G.nd || G.per !== E.dealCount(want, n)) bad("decks");
+    if (!isInt(G.first) || G.first < 0 || G.first >= n || !isInt(G.nx) || G.nx < 0 || G.nx >= n || !isInt(G.bur) || G.bur < 0 || !isInt(G.dn) || G.dn < 0 || !isInt(G.dc) || !isInt(G.sx) || !isInt(G.pend) || G.pend < 0 || typeof G.vol !== "boolean") bad("counters");
+    if (G.log.length > 60) bad("log");
+    G.log.forEach(function (e) { if (!e || typeof e !== "object") bad("log"); });
+    if (G.tot.length !== n) bad("scores");
+    var ai = G.ai; if (ai !== undefined && ai !== null) { if (typeof ai !== "object" || Array.isArray(ai) || typeof ai.b !== "object" || !ai.b || Array.isArray(ai.b)) bad("computers' notes"); for (k in ai.b) if (!isInt(+k) || +k < 0 || +k >= n || !ai.b[k] || typeof ai.b[k] !== "object") bad("computers' notes"); }
+    var errs; try { errs = E.check(G); } catch (e) { bad("unreadable: " + String(e && e.message || e)); }
+    if (errs && errs.length) bad("cards do not add up: " + errs[0]);
+    return { G: G };
   }
-  function ago(t) { var m = Math.round((Date.now() - (+t || 0)) / 60000); return m < 1 ? "just now" : m < 60 ? plural(m, "minute") + " ago" : m < 1440 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago"; }
+  /* the OLD private autosave {v:1, G, t} as the host's saved game, or null when it cannot be used */
+  function convertOld(old, colors) {
+    try {
+      if (!old || old.v !== SAVEV || !old.G || old.G.id !== "crazy8s" || old.G.over || !Array.isArray(old.G.players) || !old.G.o) return null;
+      var G = old.G, n = G.players.length; if (n < 2 || n > 8 || G.n !== n || !colors || n > colors.length) return null;
+      var cfg = { version: G.o.version, over: {}, cpu: G.players.some(function (p) { return p && p.skill === "expert"; }) ? "expert" : "skill" }, base = E.defaultOpts(), bo = eff({ version: G.o.version, over: {}, cpu: "skill" }, n);
+      Object.keys(base).forEach(function (k) { if (k !== "version" && k in G.o && JSON.stringify(G.o[k]) !== JSON.stringify(bo[k])) cfg.over[k] = G.o[k]; });   // only what differs from the Version's own rules
+      var sn = packSave(G); unpackSave(sn, n, cfg);
+      var cs = G.players.map(function (p) { return p && p.color; }), seatColors = cs.every(function (c, i) { return typeof c === "string" && colors.indexOf(c) >= 0 && cs.indexOf(c) === i; }) ? cs : colors.slice(0, n);   // the seats' own colours when they are the game's, else the first n
+      var sk = G.players.map(function (p) { return p && p.skill; }).filter(function (x) { return x === "easy" || x === "medium" || x === "hard"; })[0] || "medium";
+      return { ts: isNum(+old.t) && +old.t > 0 ? +old.t : Date.now(), gv: SAVEV, title: "Crazy 8s", vname: versionName(cfg), prog: textOf(sn),
+        seats: G.players.map(function (p, i) { return { c: seatColors[i], name: String(p.name || "Player " + (i + 1)), human: !!p.human }; }), cfg: { pg: cfg }, speed: "medium", skill: sk === "medium" ? "normal" : sk, snap: sn };
+    } catch (e) { return null; }
+  }
+  /* one Continue offer only: a game saved by the old private autosave is moved into the host's slot the first time Crazy 8s is picked after this update (when the host has no saved Crazy 8s yet); the old key is
+     then removed. If the move fails (storage full) or the save cannot be used, the old key stays untouched (nothing reads it any more). */
+  (function adoptOld() {
+    try {
+      var PS = g.PartySave, ent = PG.get && PG.get(ID); if (!PS || !PS.peek || !PS.put || !ent || !ent.colors || !g.localStorage) return;
+      var raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { return; }
+      if (raw == null) return;
+      if (!PS.peek(ID)) {
+        var old = null; try { old = JSON.parse(raw); } catch (e) { old = null; }
+        var env = convertOld(old, ent.colors); if (!env) return;
+        var r = PS.put(ID, env); if (!r || !r.ok) return;
+      }
+      localStorage.removeItem(KEY);
+    } catch (e) { }
+  })();
   var lobbyObs = null, lobbySig = "";
   function lobby(api, cfg, el) {
     if (!cfg.over) cfg.over = {};
     var n = seatCount(api), o = eff(cfg, n), B = BG(), rowList = rows(cfg, n);
     var af = document.activeElement, keepId = af && af.id && /^c8p/.test(af.id) ? af.id : null;
-    var sv = savedGame(), svOk = !!sv && sv.G.n === n; if (!svOk) cfg.resume = false;
     api.rules({ versions: E.VERSIONS, house: rowList, opts: function (c) { return eff(c, n); } });
     // one line under each rule: the engine's own description (api.rules draws the title only)
     Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"), function (b) {
@@ -376,19 +434,8 @@
       '<button type="button" class="bg-row aibtn' + (ex ? " on" : "") + '" role="switch" aria-checked="' + ex + '" id="c8pExpert"><span class="bg-row__main"><span class="bg-row__title">Expert computer</span>' +
       '<span class="bg-row__desc">Off: a computer plays at the Computer skill row (Easy, Normal = Medium, Hard). On: every computer plays at Expert, whatever that row says. Expert imagines hundreds of deals before it moves and thinks a little longer. Only used when a computer plays.</span></span>' +
       '<span class="bg-sr">: ' + (ex ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div></section>');
-    // Continue the saved game
-    if (sv) {
-      var names = sv.G.players.map(function (p) { return p.name; }).join(", "), best = Math.max.apply(null, sv.G.tot);
-      el.insertAdjacentHTML("afterbegin", '<section class="ps-sec c8p-res"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Saved game</h2></div><div class="ps-rules"><div class="ps-rule"><span class="bg-tag bg-tag--official">saved</span>' +
-        (svOk ? '<button type="button" class="bg-row aibtn' + (cfg.resume ? " on" : "") + '" role="switch" aria-checked="' + !!cfg.resume + '" id="c8pResume"><span class="bg-row__main"><span class="bg-row__title">Continue the saved game</span>' : '<div class="bg-row"><span class="bg-row__main"><span class="bg-row__title">A saved game waits for ' + sv.G.n + ' players</span>') +
-        '<span class="bg-row__desc">' + esc(versionOf(sv.G.o.version).name + " · round " + sv.G.round + " · " + names + " · best score " + best + " · saved " + ago(sv.t)) + '</span></span>' +
-        (svOk ? '<span class="bg-sr">: ' + (cfg.resume ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button>' : "</div>") + '</div></div>' +
-        (svOk && cfg.resume ? '<p class="ps-vdesc">The saved game keeps its own Version, rules, scores and every hand. The phones take its seats in order (join in the same order as before, so each phone gets its own cards back); a seat with no phone is played by a computer.</p>' : "") +
-        (!svOk ? '<p class="c8p-warn">This table has ' + n + ' seats now. Seat ' + sv.G.n + ' players to continue it.</p>' : "") + '</section>');
-    }
     if (api.paintIcons) api.paintIcons(el);
     var eb = el.querySelector("#c8pExpert"); if (eb) eb.onclick = function () { cfg.cpu = cfg.cpu === "expert" ? "skill" : "expert"; api.redraw(); };
-    var rb = el.querySelector("#c8pResume"); if (rb) rb.onclick = function () { cfg.resume = !cfg.resume; api.redraw(); };
     if (B && B.focus && keepId) { var k2 = document.getElementById(keepId); if (k2) { if (B.focus.enabled && B.focus.set) B.focus.set(k2); else try { k2.focus({ preventScroll: true }); } catch (e) { } } }
     // the player count changes in the host's own rows: redraw this box (the deal, the decks, the saved game's seat count)
     var pl = document.getElementById("players");
@@ -404,7 +451,6 @@
     }
   }
   function versionName(c) {
-    if (c.resume && savedGame()) return "Continue the saved game";
     var v = versionOf(c.version), k = 0; try { k = Object.keys(c.over || {}).length; } catch (e) { }
     return v.name + (k ? " · custom rules" : "") + (c.cpu === "expert" ? " · Expert computer" : "");
   }
@@ -436,9 +482,12 @@
     // a phone that is away or that left plays through the Brain: keep the engine's seat records in step with the host
     function syncPlayers() { G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; p.color = r.color; }); }
     var sig = players.map(function (p) { return p.name; }).join("|");
-    if (cfg.resume) {
-      var sv = savedGame();
-      if (sv && sv.G.n === n) { G = JSON.parse(JSON.stringify(sv.G)); resumed = true; stats.resumed = true; G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; p.color = players[i].color; }); }
+    // brief 79: the host's Save and continue. c8Last = the last kept copy of the game (after the last finished move); a continued game gives it back here (a throw = "could not be loaded", a new game starts)
+    var c8Last = null;
+    if (H.saveable({ gv: SAVEV, snapshot: function () { return c8Last; }, text: function () { return textOf(c8Last); },
+      restore: function (sn) { var r = unpackSave(sn, n, cfg); G = r.G; c8Last = packSave(G); } })) {
+      resumed = true; stats.resumed = true;
+      G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; p.color = players[i].color; });
     }
     if (!G) G = E.newGame(eff(cfg, n), players, null, PREV && PREV.sig === sig ? { dealer: PREV.dealer } : null);
     stats.G = G;
@@ -737,10 +786,10 @@
     }
     function pushNow() { clearTimeout(pushT); pushT = 0; if (!G || !H.live()) return; stats.pushes++; H.pushAll(function (c) { return phoneSt(c, null); }); }
     function pushSoon() { if (pushT) return; pushT = setTimeout(function () { pushT = 0; if (H.live()) pushNow(); }, 150); }
+    /* a finished move (played out on the table, nothing flying) or the start of a round: a plain copy goes to the host, which writes it soon (and at once for Save and quit) */
     function saveLive() {
-      if (!H.live() || !G) return;
-      if (G.over) { lsSet(KEY, null); return; }
-      stats.saves++; lsSet(KEY, { v: SAVEV, G: G, t: Date.now() });
+      if (!H.live() || !G || G.over) return;
+      c8Last = packSave(G); stats.saves++; H.turnDone();
     }
     function startDots(s) { thinking = s; dots = 0; clearInterval(dotsT); dotsT = setInterval(function () { if (!H.live() || thinking < 0) { clearInterval(dotsT); return; } dots++; renderSeats(); }, 380); renderSeats(); }
     function stopDots() { thinking = -1; clearInterval(dotsT); dotsT = 0; }
@@ -1154,7 +1203,6 @@
     // ---- the end ----
     finished = true; stats.finished = true; stopDots();
     try { if (C8.Brain && C8.Brain.finish) C8.Brain.finish(G); } catch (e) { }
-    lsSet(KEY, null);
     PREV = { sig: sig, dealer: G.dealer };
     commit(); sync(); pushNow(); H.hint("Game over");
     var wn = G.winners.length > 1 ? G.winners.map(nm).join(" & ") : nm(G.winner);
@@ -1171,6 +1219,7 @@
     versionName: versionName,
     lobby: lobby,
     start: start,
-    noWait: true
+    noWait: true,
+    saveKit: { gv: SAVEV, pack: packSave, unpack: unpackSave, text: textOf, convertOld: convertOld, KEY: KEY, defaults: defaults, eff: eff }   // brief 79: the pure save pieces (the node tests use them; the host ignores this)
   });
 })(typeof window !== "undefined" ? window : globalThis);

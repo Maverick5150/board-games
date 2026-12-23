@@ -9,12 +9,13 @@
      (the pot, left-over and tied cards), banners for every war, and the count rail on the right: sorted, places 1..N, never shared;
    - the phones: a big Flip (war cards in a war, the private hand in Hand War, the spoils with Prisoners of War / Winner arranges) and an
      Auto switch; a phone that goes quiet is played by the computer until it presses Take over;
-   - an autosave after every move (localStorage "party-war-live"; Continue in the lobby when the table has the same number of players). */
+   - save and continue (brief 79): the host's own "Continue last game" / Menu "Save and quit" through H.saveable(); the game is kept at the START OF EVERY BATTLE (never mid-flip, mid-war or while a
+     winner chooses) with the Time-limit clock; the old private autosave "party-war-live" is moved into that slot once (see adoptOld) and is not written any more. */
 (function () {
   "use strict";
   var P = window.PartyGames, W = window.War, E = W && W.Engine, C = W && W.Cards;
   if (!P || !E || !C) return;
-  var ID = "war", KEY = "party-war-live", SAVEV = 1;
+  var ID = "war", KEY = "party-war-live", SAVEV = 1;   // KEY: the OLD private autosave (read once by adoptOld, never written)
   function BG() { return window.BGUI || null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
@@ -22,8 +23,6 @@
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function reduced() { var B = BG(); return document.documentElement.getAttribute("data-motion") === "reduce" || !!(B && B.reducedMotion && B.reducedMotion()); }
   function calm() { var B = BG(); return reduced() || !!(B && B.effects && B.effects.get && B.effects.get() === "reduced") || document.hidden; }
-  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
   function ord(n) { var t = n % 100; return n + ((t >= 11 && t <= 13) ? "th" : (["th", "st", "nd", "rd"][n % 10] || "th")); }
   function listNames(a) { return a.length <= 2 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
   function warWord(n) { return E.warWord ? E.warWord(n) : n > 1 ? "Double war!" : "I declare war!"; }
@@ -132,9 +131,9 @@
   ].join("\n");
   (function addCSS() { if (document.getElementById("wpt-css")) return; var st = document.createElement("style"); st.id = "wpt-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
-  /* ---------- the lobby settings: {version, over: {house rules}, len: {length, limit, shortTie} (kept across a Version change), resume} ---------- */
+  /* ---------- the lobby settings: {version, over: {house rules}, len: {length, limit, shortTie} (kept across a Version change)} ---------- */
   var LENK = ["length", "limit", "shortTie"];
-  function defaults() { return { version: E.DEFAULT_VERSION || "three", cv: E.SETUP_V || 2, over: {}, len: {}, resume: false }; }
+  function defaults() { return { version: E.DEFAULT_VERSION || "three", cv: E.SETUP_V || 2, over: {}, len: {} }; }
   function clean(c) {
     var d = defaults(); if (!c || typeof c !== "object") return d;
     var x = JSON.parse(JSON.stringify(c)); if (E.migrateSetup) E.migrateSetup(x);   // a setup saved before Three-card War was the default moves once
@@ -171,13 +170,78 @@
     return out;
   }
   function seatCount(api) { return clamp(api.players(), 2, 16); }
-  function savedGame() {
-    var s = lsGet(KEY);
-    if (!s || s.v !== SAVEV || !s.G || s.G.id !== "war" || s.G.over || !Array.isArray(s.G.players)) return null;
-    try { if (E.check(s.G).length) return null; } catch (e) { return null; }
-    return s;
+
+  /* ---------- brief 79: Party save and continue ----------
+     snap = {v:1, G: the engine state (plain JSON), ms: the Time-limit clock}. The game is kept at the start of a battle. unpackSave() checks a snap STRICTLY and THROWS on anything damaged, old, for another game
+     or impossible (the cards must add up to the deck, the seats to the table, the rules to the lobby's); the host turns a throw into "could not be loaded". Nothing here touches the DOM. */
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function isNum(x) { return typeof x === "number" && isFinite(x); }
+  function isInt(x) { return isNum(x) && Math.floor(x) === x; }
+  function packSave(G, ms) { return { v: SAVEV, G: clone(G), ms: Math.max(0, Math.round(ms) || 0) }; }
+  function textOf(sn) { return "battle " + ((sn && sn.G && sn.G.battle | 0) + 1); }
+  function kind(x) { return x === null ? "null" : Array.isArray(x) ? "array" : typeof x; }
+  function bad(why) { throw new Error("War save refused: " + why); }
+  function unpackSave(sn, n, cfg) {
+    if (!sn || typeof sn !== "object" || Array.isArray(sn)) bad("no data");
+    if (sn.v !== SAVEV) bad("old format");
+    if (!isNum(sn.ms) || sn.ms < 0 || sn.ms > 1e10) bad("play time");
+    var G = null, i, k;
+    if (!sn.G || typeof sn.G !== "object" || Array.isArray(sn.G)) bad("no game");
+    try { G = clone(sn.G); } catch (e) { bad("unreadable"); }
+    if (G.id !== "war") bad("not a War game");
+    if (G.over !== false) bad("a finished game");
+    if (!isInt(n) || n < 2 || n > 16 || G.n !== n || !Array.isArray(G.players) || G.players.length !== n) bad("seats");
+    if (!G.o || typeof G.o !== "object" || Array.isArray(G.o)) bad("rules");
+    var want = eff(cfg || defaults(), n);   // the rules the lobby showed = the rules the saved game was played with
+    var ks = {}; for (k in want) ks[k] = 1; for (k in G.o) ks[k] = 1;
+    for (k in ks) if (JSON.stringify(want[k]) !== JSON.stringify(G.o[k])) bad("rules differ: " + k);
+    // the shape: every field of a fresh game of this table is there with the same kind of value (null in the fresh game = anything)
+    var tp = []; for (i = 0; i < n; i++) tp.push({ name: "x", human: false, skill: null });
+    var T = E.newGame(clone(want), tp, 1);
+    for (k in T) { if (!(k in G)) bad("missing " + k); if (T[k] !== null && kind(G[k]) !== kind(T[k]) && !(k === "winner" || k === "draw")) bad("wrong kind: " + k); }
+    for (i = 0; i < n; i++) { var p = G.players[i], tpl = T.players[0]; if (!p || typeof p !== "object" || Array.isArray(p)) bad("player"); for (k in tpl) { if (!(k in p)) bad("player field " + k); if (tpl[k] !== null && kind(p[k]) !== kind(tpl[k])) bad("player field kind " + k); } if (typeof p.name !== "string" || typeof p.human !== "boolean" || typeof p.out !== "boolean" || !isInt(p.outAt)) bad("player"); }
+    if (!isInt(G.battle) || G.battle < 0 || G.battle > 1e7 || !isInt(G.dealer) || G.dealer < 0 || G.dealer >= n || !isInt(G.rs) || G.rs < 0 || G.rs > 4294967295) bad("counters");
+    if (!isInt(G.warN) || G.warN < 0 || !isInt(G.wars) || G.wars < 0 || !isInt(G.down) || G.down < 0 || typeof G.bell !== "boolean" || typeof G.sudden !== "boolean") bad("counters");
+    if (["flip", "war", "claim"].indexOf(G.phase) < 0) bad("phase");
+    ["need", "part", "bpart"].forEach(function (a) { G[a].forEach(function (s) { if (!isInt(s) || s < 0 || s >= n) bad("seat list " + a); }); });
+    for (k in G.pick) if (!isInt(+k) || +k < 0 || +k >= n) bad("picks");
+    if (G.log.length > 60) bad("log");
+    G.log.forEach(function (e) { if (!e || typeof e.t !== "string" || e.t.length > 400) bad("log"); });
+    ["aces", "won", "peak"].forEach(function (a) { var A = G.stats && G.stats[a]; if (!Array.isArray(A) || A.length !== n) bad("stats"); A.forEach(function (x) { if (!isNum(x)) bad("stats"); }); });
+    var ai = G.ai; if (ai !== undefined && ai !== null) { if (typeof ai !== "object" || Array.isArray(ai) || typeof ai.b !== "object" || !ai.b || Array.isArray(ai.b)) bad("computers' notes"); for (k in ai.b) if (!isInt(+k) || +k < 0 || +k >= n || !ai.b[k] || typeof ai.b[k] !== "object") bad("computers' notes"); }
+    var errs; try { errs = E.check(G); } catch (e) { bad("unreadable: " + String(e && e.message || e)); }
+    if (errs && errs.length) bad("cards do not add up: " + errs[0]);
+    return { G: G, ms: Math.round(sn.ms) };
   }
-  function ago(t) { var m = Math.round((Date.now() - (+t || 0)) / 60000); return m < 1 ? "just now" : m < 60 ? plural(m, "minute") + " ago" : m < 1440 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago"; }
+  /* the OLD private autosave {v:1, G, t, ms} as the host's saved game, or null when it cannot be used */
+  function convertOld(old, colors) {
+    try {
+      if (!old || old.v !== SAVEV || !old.G || old.G.id !== "war" || old.G.over || !Array.isArray(old.G.players) || !old.G.o) return null;
+      var G = old.G, n = G.players.length; if (n < 2 || n > 16 || G.n !== n || !colors || n > colors.length) return null;
+      var cfg = { version: G.o.version, cv: E.SETUP_V || 2, over: {}, len: {} }, base = E.defaultOpts(), bo = eff({ version: G.o.version, over: {}, len: {} }, n);
+      Object.keys(base).forEach(function (k) { if (k !== "version" && k !== "nd" && k !== "cap" && k in G.o && JSON.stringify(G.o[k]) !== JSON.stringify(bo[k])) cfg.over[k] = G.o[k]; });   // only what differs from the Version's own rules
+      LENK.forEach(function (k) { if (G.o[k] != null) cfg.len[k] = G.o[k]; });
+      var sn = packSave(G, +old.ms || 0); unpackSave(sn, n, cfg);
+      var sk = ["easy", "normal", "hard"].indexOf(G.skill) >= 0 ? G.skill : "normal";
+      return { ts: isNum(+old.t) && +old.t > 0 ? +old.t : Date.now(), ms: sn.ms, gv: SAVEV, title: "War", vname: versionOf(G.o.version).name, prog: textOf(sn),
+        seats: G.players.map(function (p, i) { return { c: colors[i], name: String(p.name || "Player " + (i + 1)), human: !!p.human }; }), cfg: { pg: cfg }, speed: "medium", skill: sk, snap: sn };
+    } catch (e) { return null; }
+  }
+  /* one Continue offer only: a game saved by the old private autosave is moved into the host's slot the first time War is picked after this update (when the host has no saved War yet); the old key is then removed.
+     If the move fails (storage full) or the save cannot be used, the old key stays untouched (nothing reads it any more). */
+  (function adoptOld() {
+    try {
+      var PS = window.PartySave, ent = P.get && P.get(ID); if (!PS || !PS.peek || !PS.put || !ent || !ent.colors) return;
+      var raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { return; }
+      if (raw == null) return;
+      if (!PS.peek(ID)) {
+        var old = null; try { old = JSON.parse(raw); } catch (e) { old = null; }
+        var env = convertOld(old, ent.colors); if (!env) return;
+        var r = PS.put(ID, env); if (!r || !r.ok) return;
+      }
+      localStorage.removeItem(KEY);
+    } catch (e) { }
+  })();
   function skillNote(o) {
     var dec = W.Brain && W.Brain.hasDecisions ? W.Brain.hasDecisions(o) : !!(o.hand || o.prisoners || o.arrange);
     return dec ? "Computer skill changes how the computers choose" + (o.hand ? " which card to play (they count the cards that have been played)" : "") + (o.prisoners ? (o.hand ? " and" : "") + " which prisoner to take and when to play it" : "") + (o.arrange ? " and how they arrange the cards they win" : "") + "."
@@ -189,7 +253,6 @@
     keepLen(cfg);
     var n = seatCount(api), o = eff(cfg, n), B = BG();
     var af = document.activeElement, keepId = af && af.id && /^wpt/.test(af.id) ? af.id : null;
-    var sv = savedGame(); if (!sv) cfg.resume = false;
     api.rules({ versions: E.VERSIONS, house: rows(cfg, n), opts: function (c) { keepLen(c); return eff(c, n); } });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0], rsec = secs[1];
     var vd = vsec && vsec.querySelector(".ps-vdesc");
@@ -204,18 +267,7 @@
       var p = '<p class="ps-vdesc" id="wptLenDesc">' + esc("Game length: " + ld) + "</p>";
       if (leg) leg.insertAdjacentHTML("beforebegin", p); else rsec.insertAdjacentHTML("beforeend", p);
     }
-    if (sv) {
-      var sn = sv.G.n, ok = sn === n, names = sv.G.players.map(function (p) { return p.name; });
-      var res = '<section class="ps-sec wpt-res"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Saved game</h2></div><div class="ps-rules"><div class="ps-rule"><span class="bg-tag bg-tag--official">saved</span>' +
-        '<button type="button" class="bg-row aibtn' + (cfg.resume ? " on" : "") + '" role="switch" aria-checked="' + !!cfg.resume + '" id="wptResume"><span class="bg-row__main"><span class="bg-row__title">Continue the saved game</span>' +
-        '<span class="bg-row__desc">' + esc(versionOf(sv.G.o.version).name + " · battle " + (sv.G.battle + 1) + " · " + sn + " players (" + (names.length > 6 ? names.slice(0, 5).join(", ") + " and " + (names.length - 5) + " more" : names.join(", ")) + ") · saved " + ago(sv.t)) + '</span></span>' +
-        '<span class="bg-sr">: ' + (cfg.resume ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div>' +
-        (cfg.resume && !ok ? '<p class="ps-vdesc" role="status" style="color:#ffd9a0">The saved game had ' + sn + ' players and this table has ' + n + '. Seat ' + sn + ' (phones and computers) to continue it; otherwise a new game starts.</p>' : "") +
-        (cfg.resume && ok ? '<p class="ps-vdesc">The saved game keeps its own Version and rules; the phones take its seats in order.</p>' : "") + '</section>';
-      el.insertAdjacentHTML("afterbegin", res);
-    }
     if (api.paintIcons) api.paintIcons(el);
-    var rb = el.querySelector("#wptResume"); if (rb) rb.onclick = function () { cfg.resume = !cfg.resume; api.redraw(); };
     if (keepId) { var k2 = document.getElementById(keepId); if (k2) { if (B && B.focus && B.focus.enabled && B.focus.set) B.focus.set(k2); else try { k2.focus({ preventScroll: true }); } catch (e) { } } }
     // the player count changes in the host's own rows: redraw this box (decks by the player count, the rows that need 3 players...)
     var pl = document.getElementById("players");
@@ -231,7 +283,6 @@
     }
   }
   function versionName(c) {
-    if (c.resume && savedGame()) return "Continue the saved game";
     var v = versionOf(c.version), x = c.over || {}, bits = [v.name];
     if (x.deucesWild || x.acesWild || x.jokersWild) bits.push("wild cards");
     if (x.length && x.length !== "end") bits.push(x.length === "time" ? (x.limit || 10) + " min" : x.length === "battles" ? (x.limit || 100) + " battles" : "one pass");
@@ -255,12 +306,12 @@
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
     var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), skill: H.isPhone(s.color) ? null : H.skill() }; });
-    if (cfg.resume) {
-      var sv = savedGame();
-      if (sv && sv.G.n === n) {
-        G = JSON.parse(JSON.stringify(sv.G)); resumed = true; stats.resumed = true; clockMs = +sv.ms || 0;
-        G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; });
-      } else if (sv) H.toast("The saved game had " + sv.G.n + " players: a new game starts.");
+    // brief 79: the host's Save and continue. warLast = the last kept copy of the game (the start of a battle); a continued game gives it back here (a throw = "could not be loaded", a new game starts)
+    var warLast = null, kept = 0;
+    if (H.saveable({ gv: SAVEV, snapshot: function () { return warLast; }, text: function () { return textOf(warLast); },
+      restore: function (sn) { var r = unpackSave(sn, n, cfg); G = r.G; clockMs = r.ms; warLast = packSave(G, clockMs); } })) {
+      resumed = true; stats.resumed = true;
+      G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; });
     }
     if (!G) G = E.newGame(eff(cfg, n), players);
     G.skill = H.skill();
@@ -528,9 +579,10 @@
       var rs = E.standings(G);
       return rs.map(function (r) { var p = G.players[r.s]; return { name: p.name, color: hex(r.s), v: p.out ? "Out" + (p.outAt > 0 ? " after battle " + p.outAt : "") : plural(r.count, "card"), s: [n - r.place], win: r.s === G.winner, k: r.s }; });
     });
-    function save() {
-      if (G.over) { lsSet(KEY, null); return; }
-      stats.saves++; lsSet(KEY, { v: SAVEV, G: G, t: Date.now(), ms: clockMs + runMs() });
+    /* the start of a battle (no card turned, no war, nobody choosing a prisoner): a plain copy goes to the host, which writes it soon (and at once for Save and quit) */
+    function keepBattle() {
+      if (!G || G.over || G.phase !== "flip" || Object.keys(G.pick).length) return;
+      warLast = packSave(G, clockMs + runMs()); stats.saves++; H.turnDone();
     }
 
     // ---- moves: the computers (the brain), Auto (the brain's pick for Hand War, else the top card) and the phones' answers ----
@@ -697,7 +749,7 @@
     // ---- one battle (or one war round): every seat that must act acts at once; the phones answer, the computers flip together ----
     async function battleRound() {
       if (O.length === "time" && !G.bell && clockMs + runMs() >= O.limit * 60000 && G.phase === "flip" && !Object.keys(G.pick).length) {
-        var bev = E.ringBell(G); H.sfx("bell"); chips(); save();
+        var bev = E.ringBell(G); H.sfx("bell"); chips();
         await banner("Time!", "The time is up: the most cards wins", dl(1600));
         if (bev.length) await playEvents(bev);
         busy = false; countsNow(); sync(); pushNow();
@@ -714,7 +766,7 @@
         if (needTodo().indexOf(m.s) < 0) return;
         var plan = planOf(m), r = E.apply(G, m);
         if (!r.ok) { var d = E.defaultMove(G, m.s); if (!d) return; plan = planOf(d); r = E.apply(G, d); if (!r.ok) return; }
-        flights.push(animPlan(plan)); save(); tags(); renderRail(); potLine(); pushSoon();
+        flights.push(animPlan(plan)); tags(); renderRail(); potLine(); pushSoon();
         if (r.ev.some(function (x) { return x.e !== "acted"; })) { finished = true; resolve0(r.ev); }
       }
       function later(s, ms) { setTimeout(function () { if (finished || !H.live()) return; act(machineMove(s)); }, ms); }
@@ -759,7 +811,7 @@
       if (!m) { await wait(700); m = H.isPhone(c) && auto[c] ? E.defaultMove(G, w) : cpuMove(w); }
       var res = E.apply(G, m); if (!res.ok) { var d = E.defaultMove(G, w); res = d ? E.apply(G, d) : res; }
       if (!res.ok) { await wait(300); return; }
-      save(); busy = true; pushNow();
+      busy = true; pushNow();
       await playEvents(res.ev);
       busy = false; if (G.battle !== b0) stats.battles++; countsNow(); sync(); pushNow();
     }
@@ -803,12 +855,12 @@
       status("Welcome back: battle " + (G.battle + 1)); pushNow();
       await banner("Welcome back", versionOf(O.version).name + " · battle " + (G.battle + 1) + " · " + n + " players", dl(1600));
     } else await dealShow();
-    save(); pushNow();
-    while (H.live() && !G.over) await battleRound();
+    pushNow();
+    while (H.live() && !G.over) { keepBattle(); await battleRound(); }
     if (!H.live()) return;
     // ---- the end ----
     try { if (W.Brain && W.Brain.finish) W.Brain.finish(G); } catch (e) { }
-    lsSet(KEY, null); clearInterval(tick);
+    clearInterval(tick);
     busy = false; fight = null; countsNow(); sync(); pushNow();
     var win = G.winner >= 0 ? nm(G.winner) : (G.draw || []).map(nm).join(" & ");
     var why = { all: " has every card", joker: " captures the other joker", time: " has the most cards at the bell", battles: " has the most cards after " + O.limit + " battles", onepass: " won the most cards", sudden: " breaks the tie", cap: " has the most cards" }[G.why] || " wins";
@@ -822,10 +874,11 @@
 
   P.define(ID, {
     defaults: defaults,
-    restore: function (s) { var c = clean(s); c.resume = false; return c; },
+    restore: function (s) { return clean(s); },
     versionName: versionName,
     lobby: lobby,
     start: start,
-    noWait: true
+    noWait: true,
+    saveKit: { gv: SAVEV, pack: packSave, unpack: unpackSave, text: textOf, convertOld: convertOld, KEY: KEY, defaults: defaults, eff: eff }   // brief 79: the pure save pieces (the node tests use them; the host ignores this)
   });
 })();
