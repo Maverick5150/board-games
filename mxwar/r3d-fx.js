@@ -444,7 +444,7 @@ export function createFx(opts){
   /* ================= the per-rider memory and the emission regulator ================= */
   function recOf(i){ let e=rec[i]; if(!e){ e={f:-9,air:false,x:0,y:0,z:0,spray:0,acc:0,power:0,berm:0,launch:0,ls:0,cA:0,kA:0,dA:0,hA:0,fA:0,mudS:0}; rec[i]=e; } return e; }
   const PS={c:1,k:1,p:1,h:1};   /* how much of the wanted emission the pools take now (from last frame's fill) */
-  const RATE=T.rate;
+  const RATE=T.rate, LENSK=0.0226;   /* (brief 82: the lens dirt's growth per second per unit of roost behind him: calibrated in fix27/lab27.js, 1-3 tear-offs a 100 s race for a pack rider) */
   let FRAME=1, slowT=0, fastT=0;   /* FRAME counts the steps: a rider's memory is current if FX.rider ran for it this frame or the last */
 
   /* ---------------- the inputs the zone in race3d.js rider() asks for, above poseRider ---------------- */
@@ -506,8 +506,14 @@ export function createFx(opts){
     if(st.landed&&st.impact>1.0) landing(st,cth,sth,rx,rz);
     if(st.air&&!e.air&&v>5) takeoff(st,cth,sth,rx,rz); e.air=st.air;
     /* mud: riding in the roost of a rider ahead in the same line dirties him (st.mud 0..1, slowly clears); the lens reads the sprays */
-    { let ex=0; for(let j=0;j<rec.length;j++){ const o=rec[j]; if(!o||o===e||o.f<FRAME-1||o.spray<0.05) continue; const dx=o.x-st.x, dz=o.z-st.z, al=dx*cth+dz*sth, ac=Math.abs(-dx*sth+dz*cth); if(al>1.2&&al<9&&ac<1.7) ex+=o.spray*(1-al/9)*(1-ac/1.7); }
-      st.mud=clamp((st.mud||0)*(1-dt*0.012)+ex*dt*0.1,0,1); }
+    { let ex=0, ex2=0; for(let j=0;j<rec.length;j++){ const o=rec[j]; if(!o||o===e||o.f<FRAME-1||o.spray<0.05) continue; const dx=o.x-st.x, dz=o.z-st.z, al=dx*cth+dz*sth, ac=Math.abs(-dx*sth+dz*cth); if(al>1.2&&al<9&&ac<1.7) ex+=o.spray*(1-al/9)*(1-ac/1.7); if(al>0.8&&al<15&&ac<2.2) ex2+=o.spray*(1-al/15)*(1-ac/2.2); }
+      st.mud=clamp((st.mud||0)*(1-dt*0.012)+ex*dt*0.1,0,1);
+      /* brief 82 THE GOGGLE LENS (view only: nothing here reaches the model): the film of dirt on the lens, per rider 0..1. It grows with the dirt actually thrown at him: a rider within 15 m behind another
+         one (ex2: the same roost the mud above reads, over a longer and wider window) at speed collects it fast, the pack's roost faster, a rider alone in clean air almost none (a tenth of a percent
+         a second); the speed (a face at 16 m/s), the track's wetness (st.mud: the dirt already on the bike says how wet the ground is) and his own seeded spread (his index, never Math.random)
+         scale it. A fall adds half of it (race3d.js beginCrash). A tear-off (r3d-rider-pose.js) sets it back to 0. */
+      { const spd=clamp(v/16,0,1.2), wet=1+2*(st.mud||0), sp=0.8+0.4*(((st.i*2654435761)>>>0)%1000)/1000;
+        st.lens=clamp((st.lens||0)+(0.0009+LENSK*ex2)*spd*wet*sp*dt,0,1); } }
     if(st.air||st.gate||v<0.3){ e.spray*=Math.exp(-dt*2.5); return; }
     const pw=e.power, bm=e.berm, ef=Math.max(pw,bm*0.9), cruise=clamp(v/18,0,1), sand=st.sand||0, brake=clamp((-e.acc-1.6)/4,0,1), loose=COL.loose;
     const imp=(st.me?1.5:1)*(st.red?1.15:1)*RATE*care(st.x,st.z);

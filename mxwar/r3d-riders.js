@@ -68,9 +68,9 @@ function atlasMat(T,cols,rows,opts){
 
 /* ---------------- the skinned rider's shader: bone matrices from a data texture, two bones a vertex, colour slots, cloth flutter ---------------- */
 /* per vertex: aSkin (bone, bone, weight, weight), aFx (colour slot 0 team / 1 accent / 2 fixed, flutter, mud weight); per instance: aInstA (rider row, team rgb),
-   aInstB (accent rgb, wind), aInstC (mud, -, atlas column, atlas row). uBones: NB x 3 texels a row (the three rows of each bone's 3 x 4 matrix), one row a rider. */
+   aInstB (accent rgb, wind), aInstC (mud, style, atlas column, atlas row), aInstD (brief 82: the dirt on the goggle lens 0..1, -, -, -). uBones: NB x 3 texels a row (the three rows of each bone's 3 x 4 matrix), one row a rider. */
 const SKIN_DECL=`
-attribute vec4 aSkin; attribute vec4 aFx; attribute vec4 aInstA; attribute vec4 aInstB; attribute vec4 aInstC;
+attribute vec4 aSkin; attribute vec4 aFx; attribute vec4 aInstA; attribute vec4 aInstB; attribute vec4 aInstC; attribute vec4 aInstD;
 uniform highp sampler2D uBones; uniform float uTime;
 #ifdef MX_WRINKLE
 varying vec3 vMxP; varying float vMxK;
@@ -141,9 +141,9 @@ function skinMat(mat,U,kind,opts){
 /* an instanced geometry (a plain Mesh drawn instanced: no instance matrix) over a source geometry, sharing the per-instance attributes */
 function instGeo(src,inst){
   const g=new THREE.InstancedBufferGeometry(); g.setIndex(src.index); Object.keys(src.attributes).forEach(k=>g.setAttribute(k,src.attributes[k]));
-  g.setAttribute("aInstA",inst.A); g.setAttribute("aInstB",inst.B); g.setAttribute("aInstC",inst.C); g.instanceCount=0; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,0),1e5); return g;
+  g.setAttribute("aInstA",inst.A); g.setAttribute("aInstB",inst.B); g.setAttribute("aInstC",inst.C); g.setAttribute("aInstD",inst.D); g.instanceCount=0; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,0),1e5); return g;
 }
-function instAttrs(n){ const mk=()=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4); a.setUsage(THREE.DynamicDrawUsage); return a; }; return {A:mk(),B:mk(),C:mk()}; }
+function instAttrs(n){ const mk=()=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4); a.setUsage(THREE.DynamicDrawUsage); return a; }; return {A:mk(),B:mk(),C:mk(),D:mk()}; }
 
 /* ---------------- the rider set ---------------- */
 export function createRiders(list,opts){
@@ -211,7 +211,12 @@ export function createRiders(list,opts){
     vertexShader:"attribute vec2 aCell; uniform vec2 uGrid; varying vec2 vUv; void main(){ vUv=vec2((aCell.x+uv.x)*uGrid.x,1.0-(aCell.y+1.0-uv.y)*uGrid.y); vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float s=length(instanceMatrix[0].xyz); c.xyz+=normalize(-c.xyz)*min(1.8,0.25*length(c.xyz)); c.xy+=position.xy*s; gl_Position=projectionMatrix*c; }",
     fragmentShader:"uniform sampler2D map; varying vec2 vUv; void main(){ vec4 t=texture2D(map,vUv); if(t.a<0.05) discard; gl_FragColor=t; }"});
   M.tag=new THREE.InstancedMesh(tagG,tagMat,n); M.tag.frustumCulled=false; M.tag.renderOrder=20; grp.add(M.tag);
-  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),
+  /* brief 82 THE TEAR-OFF FILM: the dirty sheet a rider pulls off his goggles, one slot a rider (his next tear-off is 3.6 s after the last, the film lives 2.4 s: never two), 7 cm square, a translucent grey-brown;
+     one draw call for the whole field, the slots are zero-scaled while idle; at most R.filmCap of them fly at once (4 on the Fire TV tier, 12 elsewhere); nothing is allocated per frame (R.fl holds the state) */
+  { const fm=new THREE.PlaneGeometry(1,1), fx=new THREE.MeshLambertMaterial({color:0x857662,emissive:0x16120a,transparent:true,opacity:0.82,side:THREE.DoubleSide,depthWrite:false});
+    fx.customProgramCacheKey=()=>"mx-film"; M.film=new THREE.InstancedMesh(fm,fx,n); M.film.frustumCulled=false; M.film.renderOrder=3; M.film.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(M.film);
+    const za=M.film.instanceMatrix.array; za.fill(0); for(let k=0;k<n;k++) za[k*16+15]=1; }
+  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),film:M.film,fl:new Float32Array(n*16),filmLive:0,filmCap:lo?4:12,
     pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
     rig:list.map((r,i)=>newRig(i)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
   /* scratch */
@@ -229,18 +234,57 @@ export function poseRider(R,i,B,st){
   if(st.hide){ hideRider(R,i); return; }
   if(R.pb){ const o=i*PB, e=B.elements, a=R.pb; for(let k=0;k<16;k++) a[o+k]=e[k]; a[o+16]=st.compF||0; a[o+17]=st.compR||0; a[o+18]=st.spinF||0; a[o+19]=st.spinR||0; a[o+20]=st.mud!=null?st.mud:-1; a[o+21]=steerAngle(st); a[o+22]=st.red?1:0; }
   poseBike(R.M,i,B,st);   /* the bike: wheels, suspension, fork, swingarm, plates (r3d-bike.js) */
-  const e=B.elements, p=R.pos; p[i*3]=e[12]; p[i*3+1]=e[13]; p[i*3+2]=e[14]; R.vis[i]=1; R.wind[i]=Math.min(1,Math.max(0,(st.v||0)/16)); if(st.mud!=null) R.mud[i]=st.mud;
+  const e=B.elements, p=R.pos; p[i*3]=e[12]; p[i*3+1]=e[13]; p[i*3+2]=e[14]; R.vis[i]=1; R.wind[i]=Math.min(1,Math.max(0,(st.v||0)/16)); if(st.mud!=null) R.mud[i]=st.mud; if(st.lens!=null) R.lens[i]=st.lens;
   /* milestone 2: a change of pose kind (riding -> the fall, the walk back -> riding again at the remount) BLENDS from the pose he showed last frame (0.16 s into a fall, 0.55 s onto the bike) */
   const rig=R.rig[i], mode=st.body?"body":"ride", base=i*NB*12, ref=st.body?st.body.elements:e;
   if(rig.mode&&rig.mode!==mode&&R.shown&&R.shown[i]) blendStart(rig,R.bones,base,ref,mode==="ride"?0.55:0.16);
   rig.mode=mode;
   if(st.body) poseBody(rig,st.body,st.limbs,R.dt,R.bones,base);
-  else poseRide(rig,e,st,R.dt,R.bones,base);
+  else{ poseRide(rig,e,st,R.dt,R.bones,base);
+    if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; filmSpawn(R,i,e,st,rig.to); } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
   blendStep(rig,R.bones,base,ref,R.dt);
+  if(R.fl[i*16]!==0) filmStep(R,i,R.dt);
   if(R.shown) R.shown[i]=1;
 }
+/* ---------------- brief 82: the film that comes off the goggles ---------------- */
+function filmZero(R,i){ const a=R.film.instanceMatrix.array, o=i*16; for(let k=0;k<16;k++) a[o+k]=0; a[o+15]=1; }
+function filmKill(R,i){ R.fl[i*16]=0; R.filmLive=Math.max(0,R.filmLive-1); filmZero(R,i); }
+/* the film leaves the hand (to.hx..hz: the hand in the bike's frame), carried at the bike's speed, thrown a little out to the left and up */
+function filmSpawn(R,i,e,st,to){
+  if(!R.film||R.filmLive>=R.filmCap||R.fl[i*16]!==0) return;
+  const f=R.fl, o=i*16, hx=to.hx, hy=to.hy, hz=to.hz;
+  const fl=Math.hypot(e[0],e[2])||1, fx=e[0]/fl, fz=e[2]/fl, lz=Math.hypot(e[8],e[10])||1, lx=-e[8]/lz, lzz=-e[10]/lz, v=st.v||0;   /* (forward and left, flat) */
+  f[o]=1; f[o+1]=0; f[o+2]=e[0]*hx+e[4]*hy+e[8]*hz+e[12]; f[o+3]=e[1]*hx+e[5]*hy+e[9]*hz+e[13]; f[o+4]=e[2]*hx+e[6]*hy+e[10]*hz+e[14];
+  f[o+5]=fx*v+lx*0.9; f[o+6]=0.6; f[o+7]=fz*v+lzz*0.9;
+  const sd=to.spin*6.2832+to.cnt*2.399; f[o+8]=sd; f[o+9]=sd*1.7; f[o+10]=sd*2.3;
+  f[o+11]=(Math.sin(sd*3.1)>0?1:-1)*(9+4*Math.abs(Math.sin(sd*1.3))); f[o+12]=(Math.cos(sd*2.7)>0?1:-1)*(7+5*Math.abs(Math.cos(sd))); f[o+13]=(Math.sin(sd*5.3)>0?1:-1)*(10+4*Math.abs(Math.sin(sd*0.7)));
+  f[o+14]=(st.gy!=null?st.gy:f[o+3]-1.2)+0.012; f[o+15]=sd; R.filmLive++;
+}
+const TWO_PI=6.283185307;
+function filmStep(R,i,dt){
+  const f=R.fl, o=i*16, a=R.film.instanceMatrix.array; if(!(dt>0)) return;
+  let ph=f[o+15], t=(f[o+1]+=dt), mode=f[o], sc=0.07, rx, ry, rz;
+  if(mode===1){   /* in the air: the speed bleeds off to the still air (it stays behind the bike in a second), it falls at 2.6 m/s at most, flutters, tumbles */
+    const dk=Math.exp(-5.5*dt); f[o+5]*=dk; f[o+7]*=dk; f[o+6]+=(-9.81-3.8*f[o+6])*dt;
+    f[o+5]+=Math.sin(t*13+ph)*1.3*dt; f[o+7]+=Math.cos(t*11+ph*1.7)*1.3*dt;
+    f[o+2]+=f[o+5]*dt; f[o+3]+=f[o+6]*dt; f[o+4]+=f[o+7]*dt;
+    const wk=Math.exp(-0.5*dt); f[o+8]+=f[o+11]*dt; f[o+9]+=f[o+12]*dt; f[o+10]+=f[o+13]*dt; f[o+11]*=wk; f[o+12]*=wk; f[o+13]*=wk;
+    if(f[o+3]<=f[o+14]||t>3){ f[o+3]=f[o+14]; mode=f[o]=2; f[o+1]=0; t=0; f[o+8]-=TWO_PI*Math.round(f[o+8]/TWO_PI); f[o+9]-=TWO_PI*Math.round(f[o+9]/TWO_PI); f[o+10]-=TWO_PI*Math.round(f[o+10]/TWO_PI); }
+    rx=f[o+8]; ry=f[o+9]; rz=f[o+10];
+  }
+  if(mode===2){   /* on the dirt: it settles flat in 0.25 s, lies 1.1 s, shrinks away in 0.4 s */
+    const k=t<0.25?t/0.25:1, e=k*k*(3-2*k); rx=f[o+8]*(1-e)-1.5708*e; ry=f[o+9]; rz=f[o+10]*(1-e);
+    if(t>1.1) sc*=Math.max(0,1-(t-1.1)/0.4);
+    if(t>=1.5){ filmKill(R,i); return; }
+  }
+  const ca=Math.cos(rx), sa=Math.sin(rx), cb=Math.cos(ry), sb=Math.sin(ry), cc=Math.cos(rz), sc2=Math.sin(rz);   /* Ry * Rx * Rz */
+  a[o]=(cb*cc+sb*sa*sc2)*sc; a[o+1]=ca*sc2*sc; a[o+2]=(-sb*cc+cb*sa*sc2)*sc; a[o+3]=0;
+  a[o+4]=(-cb*sc2+sb*sa*cc)*sc; a[o+5]=ca*cc*sc; a[o+6]=(sb*sc2+cb*sa*cc)*sc; a[o+7]=0;
+  a[o+8]=sb*ca*sc; a[o+9]=-sa*sc; a[o+10]=cb*ca*sc; a[o+11]=0;
+  a[o+12]=f[o+2]; a[o+13]=f[o+3]; a[o+14]=f[o+4]; a[o+15]=1;
+}
 export function hideRider(R,i){
-  hideBike(R.M,i); R.vis[i]=0; if(R.shown) R.shown[i]=0;
+  hideBike(R.M,i); R.vis[i]=0; if(R.shown) R.shown[i]=0; if(R.fl[i*16]!==0) filmKill(R,i);
   const z=_m1.makeScale(0,0,0); R.M.shadow.setMatrixAt(i*2,z); R.M.shadow.setMatrixAt(i*2+1,z); R.M.tag.setMatrixAt(i,z);
 }
 const _sCol=new THREE.Color();
@@ -279,8 +323,8 @@ export function commit(R,cam,dt){
   for(let q=0;q<k;q++){ const i=order[idx[q]*2], hi=q<R.nHi, I=hi?H:L, s=hi?nh++:nl++;
     I.A.array[s*4]=i; I.A.array[s*4+1]=R.team[i*3]; I.A.array[s*4+2]=R.team[i*3+1]; I.A.array[s*4+3]=R.team[i*3+2];
     I.B.array[s*4]=R.acc[i*3]; I.B.array[s*4+1]=R.acc[i*3+1]; I.B.array[s*4+2]=R.acc[i*3+2]; I.B.array[s*4+3]=R.wind[i];
-    I.C.array[s*4]=R.mud[i]; I.C.array[s*4+1]=R.style[i]; I.C.array[s*4+2]=R.cell[i*2]; I.C.array[s*4+3]=R.cell[i*2+1]; }
-  H.A.needsUpdate=H.B.needsUpdate=H.C.needsUpdate=true; L.A.needsUpdate=L.B.needsUpdate=L.C.needsUpdate=true;
+    I.C.array[s*4]=R.mud[i]; I.C.array[s*4+1]=R.style[i]; I.C.array[s*4+2]=R.cell[i*2]; I.C.array[s*4+3]=R.cell[i*2+1]; I.D.array[s*4]=R.lens[i]; }
+  H.A.needsUpdate=H.B.needsUpdate=H.C.needsUpdate=H.D.needsUpdate=true; L.A.needsUpdate=L.B.needsUpdate=L.C.needsUpdate=L.D.needsUpdate=true;
   const S=R.S; S.hiBody.geometry.instanceCount=nh; S.hiHelmet.geometry.instanceCount=nh; S.hiBack.geometry.instanceCount=nh; S.loBody.geometry.instanceCount=nl;
   if(S.hiShadow){ S.hiShadow.geometry.instanceCount=nh; S.hiShadow.visible=nh>0; }
   S.hiBody.visible=S.hiHelmet.visible=S.hiBack.visible=nh>0; S.loBody.visible=nl>0; R.stats.hi=nh; R.stats.lo=nl;

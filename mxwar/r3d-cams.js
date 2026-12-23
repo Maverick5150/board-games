@@ -1109,7 +1109,7 @@ export function createCams(VIEW){
      recorded bone rows and commits once more from the replay's camera; the live bone rows, the bikes' level-of-detail and wheel-blur memory are put back before the next step
      (preStep), so the live race never sees the replay. The dust, the clods and the number tags are hidden in a lite replay. */
   const REPLAY_SECS=7.0, GH=14;
-  const LHZ=15, LSECS=7.0, LB=51, LR=LB+NB*12;   /* the lite ring: samples a second, seconds kept, the bone block's offset in a rider's row, a rider's row */
+  const LHZ=15, LSECS=7.0, LB=68, LR=LB+NB*12;   /* the lite ring: samples a second, seconds kept, the bone block's offset in a rider's row, a rider's row */
   let REC=null, RP=null, replays=0; const replayed=new Set();
   /* THE AUTOMATIC REPLAYS (brief 72): the view's own true moments (race3d.js calls rpEvent: a crash, a pass for the lead, a pass for the podium late on, a big landing; rpFinish:
      the winner's flag) become replays, at most one every 45 s of race clock (30 s Often), 3 a race (5 in a race of more than 8 minutes; Often 5 / 8), none in the first 20 s,
@@ -1152,10 +1152,10 @@ export function createCams(VIEW){
     REC=null;
   }
   /* one lite sample: a rider's row = [0..2] the bike's position, [3..6] its quaternion, 7 compF, 8 compR, 9 spinF, 10 spinR, 11 mud (-1 none), 12 the bars' turn, 13 red plate,
-     14 drawn (0 / 1), 15 the rider's wind, 16 his mud, [17..48] his two blob shadows' matrices, 49 / 50 their opacities, [51..] his NB bone matrices (12 floats each) */
+     14 drawn (0 / 1), 15 the rider's wind, 16 his mud, [17..48] his two blob shadows' matrices, 49 / 50 their opacities, 51 the dirt on his goggle lens, [52..67] the tear-off film's matrix (brief 82: zero-scaled when none), [68..] his NB bone matrices (12 floats each) */
   const lm4=new THREE.Matrix4(), lq=new THREE.Quaternion();
   function recLite(b){
-    const R=REC.R, n=REC.nRs, pb=R.pb, bo=R.bones, nb=NB*12, sm=R.M.shadow.instanceMatrix.array, sc=R.M.shadow.instanceColor?R.M.shadow.instanceColor.array:null;
+    const R=REC.R, n=REC.nRs, pb=R.pb, bo=R.bones, nb=NB*12, sm=R.M.shadow.instanceMatrix.array, sc=R.M.shadow.instanceColor?R.M.shadow.instanceColor.array:null, fa=R.film?R.film.instanceMatrix.array:null;
     for(let i=0;i<n;i++){ const o=i*LR, p=i*PB, vis=R.vis[i]?1:0;
       b[o+14]=vis; if(!vis) continue;
       b[o]=pb[p+12]; b[o+1]=pb[p+13]; b[o+2]=pb[p+14];
@@ -1163,6 +1163,7 @@ export function createCams(VIEW){
       b[o+7]=pb[p+16]; b[o+8]=pb[p+17]; b[o+9]=pb[p+18]; b[o+10]=pb[p+19]; b[o+11]=pb[p+20]; b[o+12]=pb[p+21]; b[o+13]=pb[p+22];
       b[o+15]=R.wind[i]; b[o+16]=R.mud[i];
       b.set(sm.subarray(i*32,i*32+32),o+17); b[o+49]=sc?sc[i*6]:1; b[o+50]=sc?sc[i*6+3]:1;
+      b[o+51]=R.lens[i]; if(fa) b.set(fa.subarray(i*16,i*16+16),o+52); else b.fill(0,o+52,o+68);
       b.set(bo.subarray(i*nb,i*nb+nb),o+LB); }
   }
   function record(){
@@ -1255,7 +1256,7 @@ export function createCams(VIEW){
     if(!REC||!REC.dirty) return; REC.dirty=false;
     const R=VIEW.R, sv=REC.sv; if(!R||R!==REC.R) return;
     if(sv.bones&&sv.bones.length===R.bones.length) R.bones.set(sv.bones);
-    if(sv.lite){ sv.lite=false; R.vis.set(sv.vis); R.pos.set(sv.pos); R.mud.set(sv.mud); R.wind.set(sv.wind); R.M.shadow.instanceMatrix.array.set(sv.sm); if(sv.sc&&R.M.shadow.instanceColor) R.M.shadow.instanceColor.array.set(sv.sc); }
+    if(sv.lite){ sv.lite=false; R.vis.set(sv.vis); R.pos.set(sv.pos); R.mud.set(sv.mud); if(sv.lens) R.lens.set(sv.lens); if(sv.fa&&R.film) R.film.instanceMatrix.array.set(sv.fa); R.wind.set(sv.wind); R.M.shadow.instanceMatrix.array.set(sv.sm); if(sv.sc&&R.M.shadow.instanceColor) R.M.shadow.instanceColor.array.set(sv.sc); }
   }
   function saveBones(){ const R=VIEW.R, sv=REC.sv||(REC.sv={}); if(!sv.bones||sv.bones.length!==R.bones.length) sv.bones=new Float32Array(R.bones.length); if(!REC.dirty) sv.bones.set(R.bones); REC.dirty=true; }
   function copyTo(dst,src){ if(!dst||dst.length!==src.length) dst=new src.constructor(src.length); dst.set(src); return dst; }
@@ -1264,9 +1265,9 @@ export function createCams(VIEW){
   function liteApply(P){
     const R=REC.R; if(!P.b0||!R||R!==VIEW.R) return;
     const K=R.M.bk, n=REC.nRs, b0=P.b0, b1=P.b1, f=P.f, nb=NB*12, sv=REC.sv, cam=VIEW.cam;
-    const sm=R.M.shadow.instanceMatrix.array, sc=R.M.shadow.instanceColor?R.M.shadow.instanceColor.array:null;
+    const sm=R.M.shadow.instanceMatrix.array, sc=R.M.shadow.instanceColor?R.M.shadow.instanceColor.array:null, fa=R.film?R.film.instanceMatrix.array:null;
     sv.sp=copyTo(sv.sp,K.sp); sv.cur=copyTo(sv.cur,K.cur); sv.dist=copyTo(sv.dist,K.dist); saveBones();
-    if(!sv.lite){ sv.vis=copyTo(sv.vis,R.vis); sv.pos=copyTo(sv.pos,R.pos); sv.mud=copyTo(sv.mud,R.mud); sv.wind=copyTo(sv.wind,R.wind); sv.sm=copyTo(sv.sm,sm); sv.sc=sc?copyTo(sv.sc,sc):null; sv.lite=true; }   /* (the live riders' drawn state: put back by preStep) */
+    if(!sv.lite){ sv.vis=copyTo(sv.vis,R.vis); sv.pos=copyTo(sv.pos,R.pos); sv.mud=copyTo(sv.mud,R.mud); sv.lens=copyTo(sv.lens,R.lens); sv.fa=fa?copyTo(sv.fa,fa):null; sv.wind=copyTo(sv.wind,R.wind); sv.sm=copyTo(sv.sm,sm); sv.sc=sc?copyTo(sv.sc,sc):null; sv.lite=true; }   /* (the live riders' drawn state: put back by preStep) */
     const th2=Math.tan(cam.fov*PI/360), dtE=Math.max(1e-3,P.e1T-P.e0T);
     cam.updateMatrixWorld(); lCQ.copy(cam.quaternion).invert();
     for(let i=0;i<n;i++){ const o=i*LR, Bn=f<0.5?b0:b1;
@@ -1280,7 +1281,8 @@ export function createCams(VIEW){
       const vx=(Z[o]-A[o])/dtE, vz=(Z[o+2]-A[o+2])/dtE, dSp=Math.sqrt(vx*vx+vz*vz)*P.dtp/BIKE.WR;   /* the wheels' blur: how far they turn in this frame of the slowed clock */
       K.sp[i*2]=lS.spinF-dSp; K.sp[i*2+1]=lS.spinR-dSp;
       poseBike(R.M,i,lBM,lS);
-      R.pos[i*3]=lP.x; R.pos[i*3+1]=lP.y; R.pos[i*3+2]=lP.z; R.vis[i]=1; R.wind[i]=L(15); R.mud[i]=L(16);
+      R.pos[i*3]=lP.x; R.pos[i*3+1]=lP.y; R.pos[i*3+2]=lP.z; R.vis[i]=1; R.wind[i]=L(15); R.mud[i]=L(16); R.lens[i]=L(51);
+      if(fa){ const fo=i*16; for(let k=0;k<16;k++) fa[fo+k]=A[o+52+k]+(Z[o+52+k]-A[o+52+k])*f; }
       const bb=i*nb, ob=o+LB, bo=R.bones; for(let k=0;k<nb;k++) bo[bb+k]=A[ob+k]+(Z[ob+k]-A[ob+k])*f;
       for(let k=0;k<32;k++) sm[i*32+k]=A[o+17+k]+(Z[o+17+k]-A[o+17+k])*f;
       if(sc){ const a=L(49), c2=L(50); sc[i*6]=sc[i*6+1]=sc[i*6+2]=a; sc[i*6+3]=sc[i*6+4]=sc[i*6+5]=c2; } }
