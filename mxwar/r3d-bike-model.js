@@ -30,6 +30,10 @@ export const BIKE={WB:WB,WR:WR,FA:FA,RA:RA,HEAD:axisPt(0.745),PIVOT:PIVOT,GRIP:V
   RAKE:RAKE,UP:UA,FWD:NF,STEER_PT:A0,ARM:ARM,SEAT:V(-0.20,0.958,0),KNEE:V(0.14,0.84,0.15),
   SHOCK_TOP:V(-0.25,0.84,0),SHOCK_BOT:V(-0.20,0.352,0),SHOCK_STROKE:0.11,STEER_MAX:0.34,CHAIN_SPROCKET:V(-0.255,0.46,0)};
 export {axisPt,forkPt,UA,NF,A0};
+/* brief 87 (the CEO: "make the bikes look like real dirt bikes"): a modern 450's silencer is a short, slim can tucked up high on the right (about 0.40 m long, 95 mm across, its end near the rear axle's height over the swingarm), not a long mirror-chrome
+   pipe running past the axle: L = length (m), R = the radius scale on the old profile, D = its direction (a little steeper); the rear fender stops 15 cm past the seat instead of 33 cm. */
+const MUF={L:0.40,R:0.86,D:V(-0.945,0.325,-0.015).normalize()};
+const FNDR=[[-0.38,0.915,0.102],[-0.56,0.906,0.100],[-0.74,0.918,0.092],[-0.88,0.942,0.080],[-0.97,0.972,0.066]];
 
 /* ---------------- the material records ---------------- */
 /* tint: 0 fixed colour, 1 team colour (the livery and the side-panel number decal apply), 2 accent colour, 3 team colour seen from above (the fenders: the top livery).
@@ -39,7 +43,7 @@ const K=(hex,mt,rg,tint,ao,kind)=>({c:lin(hex),mt:mt,rg:rg,tint:tint||0,ao:ao==n
 export const MAT={
   alu:K("#bcbfc7",0.92,0.34), aluD:K("#80848c",0.88,0.40), aluB:K("#d3d6dc",0.95,0.26),
   caseM:K("#363940",0.70,0.50), cover:K("#a2a6ae",0.88,0.40), cyl:K("#202127",0.55,0.50), head:K("#4a4c54",0.75,0.42),
-  steel:K("#9a9da5",0.92,0.34), exh:K("#a49e92",0.92,0.34), muff:K("#aeb0b6",0.92,0.36), cap:K("#18191c",0.35,0.42),
+  steel:K("#9a9da5",0.92,0.34), exh:K("#8e8a82",0.86,0.42), muff:K("#8f9298",0.84,0.44), cap:K("#18191c",0.35,0.42),
   black:K("#111215",0.25,0.55), blackM:K("#0d0e10",0.0,0.82), seat:K("#0b0b0d",0.0,0.80,0,1,5), rubber:K("#0c0c0e",0.0,0.90), tread:K("#101012",0.0,0.88,0,1,2), side:K("#17171a",0.0,0.84),
   gold:K("#d8b050",0.94,0.26), upper:K("#dde0e6",1.0,0.12), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36),
   rim:K("#c8cbd2",0.93,0.30), hub:K("#d8b050",0.92,0.28), spoke:K("#a9acb4",0.90,0.34,0,1,1), disc:K("#b4b8c0",0.92,0.30), discD:K("#4b4d54",0.8,0.45),
@@ -279,24 +283,24 @@ function bodyBuild(d){
   B.addM(loft(smoothSecs(pS,S(d,2,1,1)),{}),withMat(MAT.plastic,{ao:1}));
   B.mark('before-fender');
   /* ---- the rear fender: long, a gentle upsweep at the tail ---- */
-  const fnd=[[-0.38,0.915,0.102],[-0.58,0.905,0.101],[-0.78,0.915,0.097],[-0.93,0.938,0.090],[-1.04,0.968,0.082],[-1.13,0.996,0.072]];
+  const fnd=FNDR;
   const fS=fnd.map(p=>superSec(p[0],0,p[1]-0.008,p[2],0.011,2.8,S(d,12,6,4)));
   B.add(loft(smoothSecs(fS,S(d,3,1,1)),{}),withMat(MAT.plastic,{uv:"top",ao:1,tint:3}));
   B.mark('before-exhaust');
   /* ---- the exhaust: header round the right of the engine, mid-pipe, the muffler ---- */
   const hdr=[V(0.298,0.700,0.046),V(0.345,0.600,0.092),V(0.338,0.505,0.150),V(0.262,0.462,0.172),V(0.150,0.528,0.168),V(0.030,0.600,0.172),V(-0.110,0.668,0.178),V(-0.250,0.735,0.186)];
   B.add(sweep(hdr,t=>0.0185-0.003*t,S(d,10,5,4),{per:S(d,3,1,1),caps:true}),withMat(MAT.exh,{ao:0.9}));
-  { const md=V(-0.968,0.250,-0.012).normalize(), mp=V(-0.30,0.748,0.212), mq=new THREE.Quaternion().setFromUnitVectors(V(0,1,0),md), Lm=0.52, me=mp.clone().addScaledVector(md,Lm);
-    B.add(lathe(d>=2?[[0.001,0.0],[0.040,0.0],[0.049,0.03],[0.0535,0.10],[0.0545,0.24],[0.0545,0.42],[0.050,0.48],[0.040,0.508],[0.034,Lm],[0.001,Lm]]:[[0.001,0.0],[0.049,0.03],[0.0545,0.24],[0.0545,0.42],[0.034,Lm],[0.001,Lm]],S(d,24,8,6)),
+  { const md=MUF.D.clone(), mp=V(-0.30,0.748,0.212), mq=new THREE.Quaternion().setFromUnitVectors(V(0,1,0),md), Lm=MUF.L, me=mp.clone().addScaledVector(md,Lm), sc=a=>a.map(p=>[p[0]*MUF.R,p[1]*MUF.L/0.52]);
+    B.add(lathe(sc(d>=2?[[0.001,0.0],[0.040,0.0],[0.049,0.03],[0.0535,0.10],[0.0545,0.24],[0.0545,0.42],[0.050,0.48],[0.040,0.508],[0.034,0.52],[0.001,0.52]]:[[0.001,0.0],[0.049,0.03],[0.0545,0.24],[0.0545,0.42],[0.034,0.52],[0.001,0.52]]),S(d,24,8,6)),
       withMat(MAT.muff,{m:new THREE.Matrix4().compose(mp,mq,V(1,1,1)),uv:"none",ao:1}));                                                  /* the muffler: along -X, rising */
     /* the end cap (milestone 2): a bright machined ring round a dark face and a short outlet pipe, the first thing the chase camera sees */
-    const mcm=new THREE.Matrix4().compose(me,mq,V(1,1,1));
+    const mcm=new THREE.Matrix4().compose(me,mq,V(MUF.R,1,MUF.R));
     B.add(lathe(d>=1?[[0.0300,-0.002],[0.0362,0.0],[0.0376,0.006],[0.0376,0.017],[0.0330,0.023],[0.0215,0.023],[0.0205,0.019]]:[[0.03,0],[0.0376,0.006],[0.0376,0.017],[0.021,0.023]],S(d,18,10,6)),withMat(MAT.aluB,{m:mcm,uv:"none",ao:1}));
     B.add(lathe([[0.0215,0.019],[0.0215,0.010],[0.001,0.010]],S(d,14,8,6)),withMat(MAT.cap,{m:mcm,uv:"none"}));
     if(d>=1) B.add(lathe([[0.0168,0.008],[0.0168,0.046],[0.0150,0.047]],S(d,14,8,6)),withMat(MAT.steel,{m:mcm,uv:"none"}));
     if(d>=1) B.add(lathe([[0.0150,0.047],[0.0150,0.012],[0.001,0.012]],S(d,12,8,6)),withMat(MAT.outlet,{m:mcm,uv:"none"}));
     B.add(rod(V(-0.250,0.735,0.186),V(-0.300,0.748,0.212),0.0175,0.034,S(d,8,6,4)),withMat(MAT.exh,{ao:0.9}));                          /* the mid-pipe joins header and muffler */
-    if(d>=2){ B.add(rod(V(-0.50,0.79,0.12),V(-0.50,0.79,0.19),0.007,0.007,5),withMat(MAT.aluD)); B.add(rod(V(-0.68,0.835,0.115),V(-0.68,0.835,0.18),0.007,0.007,5),withMat(MAT.aluD));
+    if(d>=2){ B.add(rod(V(-0.50,0.79,0.12),V(-0.50,0.79,0.19),0.007,0.007,5),withMat(MAT.aluD)); B.add(rod(V(-0.60,0.855,0.115),V(-0.60,0.855,0.19),0.007,0.007,5),withMat(MAT.aluD));
       B.add(blob(0.20,0.022,0.036,4,4,10),withMat(MAT.aluB,{m:Tm(-0.47,0.780,0.150,0,0,0.10),ao:1}));   /* (milestone 2: the muffler bracket sits under the side-panel number, not across it) */ } }
   B.mark('before-hoses');
   /* radiator hoses, the water pump cover (milestone 2) */
@@ -326,7 +330,7 @@ function bodyBuild(d){
 function guardGeo(d){
   const ns=S(d,12,7,5), nj=S(d,10,8,6), secs=[];
   for(let i=0;i<=ns;i++){ const t=i/ns, wrap=sstep(0.60,1.0,t), phi=wrap*1.22;
-    const x=0.476-0.006*Math.sin(PI*t)-0.046*wrap*wrap, z=0.255+0.208*t-0.012*wrap, y=1.117+0.004*t, hh=0.024+0.027*Math.sin(PI*Math.min(1,t*1.08)), th=0.0034, nx=Math.cos(phi), nz=Math.sin(phi);
+    const x=0.476-0.006*Math.sin(PI*t)-0.046*wrap*wrap, z=0.255+0.208*t-0.012*wrap, y=1.117+0.004*t, hh=0.017+0.017*Math.sin(PI*Math.min(1,t*1.08)), th=0.0034, nx=Math.cos(phi), nz=Math.sin(phi);
     const sec=[]; for(let j=0;j<nj;j++){ const a=j/nj*TAU, c=Math.cos(a), sn=Math.sin(a), bow=0.010*(1-sn*sn); sec.push(V(x+nx*(th*c+bow),y+hh*sn,z+nz*(th*c+bow))); }
     secs.push(sec); }
   return loft(secs,{});
@@ -489,13 +493,13 @@ function farBuild(){
   B.add(loft(sh.map(r=>mirrorSec(r[0],r[1])),{}),withMat(MAT.plastic));
   B.add(loft([[0.12,0.956,0.082],[-0.14,0.962,0.118],[-0.56,0.956,0.136],[-0.80,0.965,0.118]].map(p=>superSec(p[0],0,p[1]-0.034,p[2],0.036,3.4,6)),{}),withMat(MAT.seat));
   B.addM(loft([[-0.04,0.74,0.944],[-0.44,0.775,0.948],[-0.80,0.825,0.952]].map(p=>superSec(p[0],0.138,(p[1]+p[2])/2,0.011,(p[2]-p[1])/2,4,4)),{}),withMat(MAT.plastic));
-  B.add(loft([[-0.38,0.915,0.102],[-0.78,0.915,0.097],[-1.13,0.996,0.072]].map(p=>superSec(p[0],0,p[1]-0.008,p[2],0.011,2.8,4)),{}),withMat(MAT.plastic,{uv:"top"}));
+  B.add(loft([FNDR[0],FNDR[2],FNDR[4]].map(p=>superSec(p[0],0,p[1]-0.008,p[2],0.011,2.8,4)),{}),withMat(MAT.plastic,{uv:"top"}));
   /* fork, bars, front fender, exhaust */
   B.addM(rod(forkPt(0.0).setZ(0.105),forkPt(0.8).setZ(0.105),0.027,0.025,4),withMat(MAT.gold));
   B.add(rod(V(0.40,1.12,-0.40),V(0.40,1.12,0.40),0.016,0.016,4),withMat(MAT.alu));
   B.add(loft([[0.50,0.716,0.126],[0.83,0.733,0.100],[1.04,0.632,0.080],[1.16,0.574,0.066]].map(p=>superSec(p[0],0,p[1],p[2],0.011,2.6,4)),{}),withMat(MAT.plastic,{uv:"top"}));
   B.add(sweep([V(0.298,0.700,0.046),V(0.338,0.505,0.150),V(0.03,0.6,0.172),V(-0.25,0.735,0.186)],0.019,4,{per:1,caps:true}),withMat(MAT.exh));
-  { const md=V(-0.968,0.250,-0.012).normalize(); B.add(lathe([[0.001,0],[0.049,0.03],[0.0545,0.24],[0.0545,0.42],[0.034,0.52],[0.001,0.52]],6),withMat(MAT.muff,{m:new THREE.Matrix4().compose(V(-0.30,0.748,0.212),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),md),V(1,1,1)),uv:"none"})); }
+  { const md=MUF.D.clone(); B.add(lathe([[0.001,0],[0.049,0.03],[0.0545,0.24],[0.0545,0.42],[0.034,0.52],[0.001,0.52]].map(p=>[p[0]*MUF.R,p[1]*MUF.L/0.52]),6),withMat(MAT.muff,{m:new THREE.Matrix4().compose(V(-0.30,0.748,0.212),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),md),V(1,1,1)),uv:"none"})); }
   /* the front plate (milestone 2: the rider's number is painted on it by the shader) */
   B.add(new THREE.PlaneGeometry(1,1),withMat(MAT.plateF,{m:new THREE.Matrix4().compose(V(0.508,1.035,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,PI/2,0.30,"ZYX")),V(0.25,0.215,1)),uv:"none"}));
   /* swingarm and shock: one beam and one rod */
