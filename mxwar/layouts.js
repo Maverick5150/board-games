@@ -126,7 +126,7 @@ function outdoor(variant){
     {k:"jump",f:0.905,face:6,gap:22,down:9,h:2.2,hl:2.1,big:true,name:"The big double"}
   ];
   return {id:"outdoor"+(variant?"-v"+(variant%997):""),name:"Outdoor national",kind:"outdoor",width:9.5,berm:1.8,vtop:22.5,acc:0.86,grip:0.86,pts:pts,
-    start:{pts:[[244,363,0.5],[320,349,1],[366,305,2]],joinF:0.085,gateW:36,narrow0:30,narrow1:250,gateAt:2},   /* fix19 (the CEO 2026-12-22: the riders start at real pace): the gate 280 m from turn 1, like a real national's start straight (it was a 711 m start path: a first lap 26% longer than a lap and a 40 s ride to turn 1) */
+    start:{pts:[[-60,345,0.5],[40,343,0.8],[112,320,1.2],[150,272,1.5]],joinF:0.085,gateW:36,narrow0:30,narrow1:200,gateAt:2},   /* brief 73 (fix25): the gate WEST of the join, a straight and one smooth right-hand sweep down onto the finish straight (the old points ran east from the gate and doubled back to a join behind it: two cusps of 2-5 m radius, at 77 m with the start still 33 m wide (the outside riders swept sideways at 25 m/s, the field slowed to 19 km/h) and 18 m before the join (15 km/h)); the last point is dropped by course.js (the join replaces it) */   /* fix19 (the CEO 2026-12-22: the riders start at real pace): the gate 280 m from turn 1, like a real national's start straight (it was a 711 m start path: a first lap 26% longer than a lap and a 40 s ride to turn 1) */
     floor:[-510,630,-400,530],finSide:1,features:feats,ds:0.5};
 }
 
