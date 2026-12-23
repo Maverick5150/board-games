@@ -4,21 +4,21 @@
    ../candy/brain.js. This file only drives them on the TV, as candy/game.js does:
    - the lobby: the engine's Version cards and rule rows (official options / House rules), the Board row that opens the big-preview
      picker (BGUI.picker: each Version's board, preview left, list right; the D-pad moves and the preview follows, OK picks, Back closes),
-     "Who is the youngest?" (every edition: the youngest player goes first, then to the left; computers have no age), Continue the saved game;
+     "Who is the youngest?" (every edition: the youngest player goes first, then to the left; computers have no age);
    - who goes first: the engine's rule (the youngest, or seat 1 when nobody is picked), shown by the shared show as the playing order;
    - every card turns over BIG in front of the board (readable across the room), then flies to the discard pile; the reshuffle sends the
      played cards back; with "draw two" both cards stay on the table with where each one leads until the player picks on the phone;
    - every move hops through EVERY square it passes, one hop per square at the Game speed pace (a long picture trip ramps up, never under
      120 ms a square), THEN a shortcut glides along its ribbon / bridge as its own move; sticky and licorice squares get their banners;
    - the CEO's rule lives in the engine: you need the last colour to win (1984: a card must land exactly on the last purple square);
-   - live standings in unique places 1..N (E.standings), the Victory in the same order, an autosave after every card (localStorage
-     "party-candy-live"; Continue in the lobby when the table has the same number of players).
+   - live standings in unique places 1..N (E.standings), the Victory in the same order; the game is kept after every card and continued by the
+     host's own Save and continue (brief 101).
    Candy Land has no decisions (RULES.md 6) except "draw two, choose one": the cards are drawn here on the TV, never on a phone. */
 (function () {
   "use strict";
   var P = window.PartyGames, CY = window.Candy, E = CY && CY.Engine, BD = CY && CY.Board;
   if (!P || !E || !BD) return;
-  var ID = "candy", KEY = "party-candy-live", SAVEV = 1;
+  var ID = "candy", KEY = "party-candy-live";   // KEY: the OLD private autosave (moved into the host's slot once by SAVE.adopt, never written any more)
   var LUXE = ["#ff5d73", "#5f95ff", "#3fd391", "#ffcb4f", "#b383ff", "#38cbd2", "#ff9f4a", "#ff7ab8", "#8b93a8", "#c08a5a"];   // ui/theme.css --seat-1..10
   var CN = E.CNAME;
   function BG() { return window.BGUI || null; }
@@ -27,8 +27,6 @@
   function remPx() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   function reduced() { var B = BG(); return document.documentElement.getAttribute("data-motion") === "reduce" || !!(B && B.reducedMotion && B.reducedMotion()); }
   function calm() { var B = BG(); return reduced() || !!(B && B.effects && B.effects.get && B.effects.get() === "reduced") || document.hidden; }
-  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
   function ini(name) { return (String(name || "").trim().charAt(0) || "?").toUpperCase(); }
   function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -165,8 +163,8 @@
   (function addCSS() { if (document.getElementById("cdp-css")) return; var st = document.createElement("style"); st.id = "cdp-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
   /* ---------- the lobby settings: {version, over: {official options + House rules}, youngest: Luxe seat number of the youngest phone
-     (0 = nobody picked: the first seat starts), resume} ---------- */
-  function defaults() { return { version: E.VERSIONS[0].id, over: {}, youngest: 0, resume: false }; }
+     (0 = nobody picked: the first seat starts)} ---------- */
+  function defaults() { return { version: E.VERSIONS[0].id, over: {}, youngest: 0 }; }
   function clean(c) {
     var d = defaults(); if (!c || typeof c !== "object") return d;
     if (E.versionOf(c.version)) d.version = c.version;
@@ -212,13 +210,6 @@
     });
     return out;
   }
-  function savedGame() {
-    var s = lsGet(KEY);
-    if (!s || s.v !== SAVEV || !s.G || s.G.id !== "candy" || s.G.over || !Array.isArray(s.G.players)) return null;
-    try { if (!E.BOARDS[s.G.bd] || E.check(s.G).length) return null; } catch (e) { return null; }
-    return s;
-  }
-  function ago(t) { var m = Math.round((Date.now() - (+t || 0)) / 60000); return m < 1 ? "just now" : m < 60 ? plural(m, "minute") + " ago" : m < 1440 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago"; }
   function setFocus(el) { var B = BG(); if (!el) return; if (B && B.focus && B.focus.enabled && B.focus.set) B.focus.set(el); else try { el.focus({ preventScroll: true }); } catch (e) { } }
 
   var lobbyObs = null, lobbySig = "";
@@ -226,7 +217,6 @@
     if (!cfg.over) cfg.over = {};
     var n = Math.max(2, api.players()), B = BG();
     var af = document.activeElement, keepId = af && af.id && /^cdp/.test(af.id) ? af.id : null;
-    var sv = savedGame(); if (!sv) cfg.resume = false;
     api.rules({ versions: E.VERSIONS, house: rows(cfg, n), opts: function (c) { return eff(c, n); } });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0], rsec = secs[1];
     var vd = vsec && vsec.querySelector(".ps-vdesc"), o = eff(cfg, n);
@@ -248,17 +238,6 @@
         esc(yo ? yo.name + " goes first" : ph.length ? "Not picked: the first seat starts" : "Waiting for phones") + '</span><span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button></div>';
       var rl = rsec.querySelector(".ps-rules"); if (rl) rl.insertAdjacentHTML("afterbegin", row);
     }
-    // Continue the saved game (the table needs the same number of players)
-    if (sv) {
-      var sn = sv.G.n, ok = sn === n, names = sv.G.players.map(function (p) { return p.name; }).join(", "), sv0 = E.versionOf(sv.G.o.version) || E.VERSIONS[0];
-      var res = '<section class="ps-sec cdp-res"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Saved game</h2></div><div class="ps-rules"><div class="ps-rule"><span class="bg-tag bg-tag--official">saved</span>' +
-        '<button type="button" class="bg-row aibtn' + (cfg.resume ? " on" : "") + '" role="switch" aria-checked="' + !!cfg.resume + '" id="cdpResume"><span class="bg-row__main"><span class="bg-row__title">Continue the saved game</span>' +
-        '<span class="bg-row__desc">' + esc("Turn " + sv.G.turn + " · " + sv0.name + " · " + sn + " players (" + names + ") · saved " + ago(sv.t)) + '</span></span>' +
-        '<span class="bg-sr">: ' + (cfg.resume ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div>' +
-        (cfg.resume && !ok ? '<p class="cdp-warn" role="status">The saved game had ' + sn + ' players and this table has ' + n + '. Seat ' + sn + ' (phones and computers) to continue it; otherwise a new game starts.</p>' : "") +
-        (cfg.resume && ok ? '<p class="ps-vdesc">The saved game keeps its own Version and rules; the phones take its seats in order.</p>' : "") + '</section>';
-      el.insertAdjacentHTML("afterbegin", res);
-    }
     if (api.paintIcons) api.paintIcons(el);
     var bb = el.querySelector("#cdpBoard"); if (bb) bb.onclick = function () { openPicker(api, cfg); };
     var yb = el.querySelector("#cdpYoung"); if (yb) yb.onclick = function () {
@@ -266,7 +245,6 @@
       var ix = -1; ph2.forEach(function (p, i) { if (p.seat === cfg.youngest) ix = i; });
       cfg.youngest = ix + 1 < ph2.length ? ph2[ix + 1].seat : 0; api.redraw();       // each phone in turn, then "not picked"
     };
-    var rb = el.querySelector("#cdpResume"); if (rb) rb.onclick = function () { cfg.resume = !cfg.resume; api.redraw(); };
     if (keepId) setFocus(document.getElementById(keepId));
     // the player count and the seated phones change in the host's own rows: redraw this box when they do (the youngest row)
     var pl = document.getElementById("players");
@@ -301,9 +279,13 @@
   }
   function versionName(c) {
     var v = E.versionOf(c.version) || E.VERSIONS[0];
-    if (c.resume && savedGame()) return "Continue the saved game";
     return v.name + (c.over && c.over.older ? " · draw two" : "");
   }
+
+  /* ---------- brief 101: Party save and continue (partysave.js: kit). The game is kept at a safe point after every move; Continue, Save and quit and the phones coming back by name are the host's ---------- */
+  var SAVE = window.PartySave && window.PartySave.kit ? window.PartySave.kit({ id: ID, title: "Candy Land", key: KEY, E: E, min: 2, max: 4, eff: eff, defaults: defaults, versionName: versionName, loose: { youngest: 1 },
+    text: function (G) { return "turn " + G.turn; }, extra: function (G, n, bad) { if (!E.BOARDS[G.bd]) bad("board"); } }) : null;
+  if (SAVE) SAVE.adopt();
 
   /* ================= the game ================= */
   async function start(H, cfg) {
@@ -319,12 +301,10 @@
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
     var players = SEATS.map(function (s) { var ph = H.isPhone(s.color); return { name: H.name(s.color), human: ph, color: String(s.seat), skill: ph ? null : H.skill() }; });
-    if (cfg.resume) {
-      var sv = savedGame();
-      if (sv && sv.G.n === n) {
-        G = JSON.parse(JSON.stringify(sv.G)); resumed = true; stats.resumed = true;
-        G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.color = players[i].color; p.skill = players[i].skill; });
-      } else if (sv) H.toast("The saved game had " + sv.G.n + " players: a new game starts.");
+    // brief 101: the host's Save and continue. kept = the last kept copy of the game; a continued game gives it back here (a throw = "could not be loaded", a new game starts)
+    var kept = null;
+    if (SAVE && H.saveable({ gv: SAVE.gv, snapshot: function () { return kept; }, text: function () { return SAVE.text(kept); }, restore: function (sn) { G = SAVE.unpack(sn, n, cfg).G; kept = SAVE.pack(G); } })) {
+      resumed = true; stats.resumed = true; G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; p.color = players[i].color; });
     }
     if (!G) {
       var yIx = -1;
@@ -507,9 +487,9 @@
         return { name: p.name, color: hex(s), v: p.done ? "Reached " + E.GOAL_NAME : (p.pos ? "Square " + p.pos : "Start"), s: [p.done ? 1 : 0, p.done ? 0 : p.pos], win: s === G.winner, at: p.done ? 0 : p.at, k: s };
       });
     });
-    function save() {
-      if (G.over) { lsSet(KEY, null); return; }
-      stats.saves++; lsSet(KEY, { v: SAVEV, G: G, t: Date.now() });
+    function save() {   // the game is kept after every card (the host writes it: brief 101); a finished game clears its slot through H.over
+      if (!SAVE || !H.live() || G.over) return;
+      kept = SAVE.pack(G); stats.saves++; H.turnDone();
     }
 
     // ---- the flying cards ----
@@ -696,7 +676,7 @@
     }
 
     // ---- who goes first: the engine already decided it (newGame: the youngest, or the first seat); the shared show plays that order ----
-    sync(); save();
+    sync(); if (resumed) save();
     try { if (CY.Brain && CY.Brain.warm) CY.Brain.warm(G); } catch (e) { }
     if (resumed) {
       status("Welcome back: turn " + G.turn + ", " + nm(G.cur) + " to " + (G.phase === "choose" ? "choose a card" : "draw"), G.cur);
@@ -714,7 +694,7 @@
           result: function (x) { return { title: nm(x) + " goes first", sub: fp.why }; },
           onWinner: function () { fpShow = false; renderTokens(); renderStand(); } }, SEATS[w].color);
       }
-      fpShow = false; sync();
+      fpShow = false; sync(); save();
     }
 
     // ---- the turns ----
@@ -767,7 +747,6 @@
     if (!H.live()) return;
     // ---- the end ----
     try { if (CY.Brain && CY.Brain.finish) CY.Brain.finish(G); } catch (e) { }
-    lsSet(KEY, null);
     fpShow = false; sync(); pushAll(false);
     status(nm(G.winner) + " wins!", G.winner);
     H.hint("Game over");
@@ -778,10 +757,11 @@
 
   P.define(ID, {
     defaults: defaults,
-    restore: function (s) { var c = clean(s); c.resume = false; return c; },
+    restore: function (s) { return clean(s); },
     versionName: versionName,
     lobby: lobby,
     start: start,
-    noWait: true
+    noWait: true,
+    saveKit: SAVE   // brief 101: the pure save pieces (the node tests use them; the host ignores this)
   });
 })();

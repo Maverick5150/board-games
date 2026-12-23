@@ -560,9 +560,80 @@ var scatter={
   }
 };
 
+/* ---------------- brief 101: one save kit for the plugin games ----------------
+   The plugin games whose engines have the same shape (newGame(opts, players, seed), check(G) = [] when sound, G = plain JSON data) share these pure save pieces; a plugin only says what is its own:
+     var SAVE = PartySave.kit({id, title, key: the OLD private autosave's key ("" = it never had one), E: the engine, min, max: seats, eff(cfg, n): the rules the lobby settings give, defaults(), versionName(cfg),
+                               loose: {option: 1}, the options the table itself decides at the start (who starts, the youngest), text(G): the words of the Continue line, extra(G, n, bad): its own checks (optional),
+                               cfgOf(G, cfg): more lobby settings out of an old save (optional)});
+     SAVE.pack(G) -> snap {v, G, h}: a plain copy with its fingerprint. SAVE.unpack(snap, n, cfg) -> {G}, or it THROWS: damaged, old, another game, another table, impossible (H.saveable turns a throw into
+     "could not be loaded, so this is a new game"). SAVE.text(snap). SAVE.convertOld(old, colours) -> the host's saved-game record, or null. SAVE.adopt(): the old private autosave moves into the host's slot once.
+   The fingerprint refuses a copy that was cut or changed in any way; the other checks refuse one that does not fit this version of the game. No DOM. War, Crazy 8s, Yahtzee and Egyptian War have their own older copies. */
+function print32(t){ var h=2166136261, i; for(i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=(h+(h<<1)+(h<<4)+(h<<7)+(h<<8)+(h<<24))>>>0; } return h; }   // FNV-1a, 32 bits
+function kindOf(x){ return x===null?"null":Array.isArray(x)?"array":typeof x; }
+function kit(o){
+  var KV=o.v||1, E=o.E, loose=o.loose||{};
+  function bad(why){ throw new Error(o.title+" save refused: "+why); }
+  function pack(G){ var t=JSON.stringify(G); return {v:KV,G:JSON.parse(t),h:print32(t)}; }
+  function text(sn){ try{ return sn&&sn.G?String(o.text(sn.G)||""):""; }catch(e){ return ""; } }
+  function unpack(sn,n,cfg){
+    var G=null, i, k, t="";
+    if(!sn||typeof sn!=="object"||Array.isArray(sn)) bad("no data");
+    if(sn.v!==KV) bad("old format");
+    if(!sn.G||typeof sn.G!=="object"||Array.isArray(sn.G)) bad("no game");
+    try{ t=JSON.stringify(sn.G); G=JSON.parse(t); }catch(e){ bad("unreadable"); }
+    if(sn.h!==print32(t)) bad("damaged");
+    if(G.id!==o.id) bad("not a "+o.title+" game");
+    if(G.v!==E.VER) bad("another version of the engine");
+    if(G.over!==false) bad("a finished game");
+    if(!isInt(n)||n<o.min||n>o.max||G.n!==n||!Array.isArray(G.players)||G.players.length!==n) bad("seats");
+    if(!isObj(G.o)) bad("rules");
+    // the rules the lobby settings give = the rules the saved game was played with (the ones the table decided itself only have to be of the same kind)
+    var want=o.eff(cfg||o.defaults(),n), ks={}; for(k in want) ks[k]=1; for(k in G.o) ks[k]=1;
+    for(k in ks){ if(loose[k]){ if(k in want&&k in G.o&&want[k]!==null&&kindOf(want[k])!==kindOf(G.o[k])||typeof G.o[k]==="string"&&G.o[k].length>24) bad("rules: "+k); continue; } if(JSON.stringify(want[k])!==JSON.stringify(G.o[k])) bad("rules differ: "+k); }
+    // the shape: every field a fresh game of this table has is there, with the same kind of value (null in the fresh game, or null now = anything)
+    var tp=[], T; for(i=0;i<n;i++) tp.push({name:"x",human:false,skill:null,color:null});
+    try{ T=E.newGame(JSON.parse(JSON.stringify(G.o)),tp,1); }catch(e){ bad("rules"); }
+    for(k in T){ if(T[k]===undefined) continue; if(!(k in G)) bad("missing "+k); if(T[k]!==null&&G[k]!==null&&kindOf(G[k])!==kindOf(T[k])) bad("wrong kind: "+k); }
+    for(i=0;i<n;i++){ var p=G.players[i], q=T.players[0]; if(!isObj(p)) bad("player"); for(k in q){ if(q[k]===undefined) continue; if(!(k in p)) bad("player field "+k); if(q[k]!==null&&p[k]!==null&&kindOf(p[k])!==kindOf(q[k])) bad("player field kind "+k); } if(typeof p.name!=="string"||p.name.length>80||typeof p.human!=="boolean") bad("player"); }
+    if(Array.isArray(G.log)&&G.log.length>400) bad("log");
+    if(o.extra) o.extra(G,n,bad);
+    var errs; try{ errs=E.check(G); }catch(e){ bad("unreadable: "+String(e&&e.message||e)); }
+    if(errs&&errs.length) bad("does not add up: "+errs[0]);
+    return {G:G};
+  }
+  /* an OLD private autosave {v, G, t} as the host's saved game, or null when it cannot be used */
+  function convertOld(old,colors){
+    try{
+      if(!old||old.v!==(o.oldV||1)||!isObj(old.G)||old.G.id!==o.id||old.G.over||!Array.isArray(old.G.players)||!isObj(old.G.o)) return null;
+      var G=old.G, n=G.players.length; if(n<o.min||n>o.max||G.n!==n||!colors||n>colors.length) return null;
+      var cfg=o.defaults(), base=E.defaultOpts(), bo; cfg.version=G.o.version; cfg.over={}; bo=o.eff({version:G.o.version,over:{}},n);
+      if("cpu" in cfg) cfg.cpu=G.players.some(function(p){ return p&&p.skill==="expert"; })?"expert":"skill";
+      Object.keys(base).forEach(function(k){ if(k!=="version"&&!loose[k]&&k in G.o&&JSON.stringify(G.o[k])!==JSON.stringify(bo[k])) cfg.over[k]=G.o[k]; });   // only what differs from the Version's own rules
+      if(o.cfgOf) o.cfgOf(G,cfg);
+      var sn=pack(G); unpack(sn,n,cfg);
+      var cs=G.players.map(function(p){ return p&&p.color; }), sc=cs.every(function(c,i){ return typeof c==="string"&&colors.indexOf(c)>=0&&cs.indexOf(c)===i; })?cs:colors.slice(0,n);   // the seats' own colours when they are the game's, else the first n
+      var sk=G.players.map(function(p){ return p&&p.skill; }).filter(function(x){ return x==="easy"||x==="medium"||x==="normal"||x==="hard"; })[0]||"medium";
+      return {ts:isNum(+old.t)&&+old.t>0?+old.t:Date.now(),gv:KV,title:o.title,vname:o.versionName(cfg),prog:text(sn),
+        seats:G.players.map(function(p,i){ return {c:sc[i],name:String(p.name||"Player "+(i+1)),human:!!p.human}; }),cfg:{pg:cfg},speed:"medium",skill:sk==="medium"?"normal":sk,snap:sn};
+    }catch(e){ return null; }
+  }
+  /* one Continue offer only: a game kept by the old private autosave moves into the host's slot the first time this game is picked after the update (when the host has none yet); the old key then goes.
+     A move that fails (storage full), or a save that cannot be used, leaves the old key alone (nothing reads it any more) */
+  function adopt(){
+    try{
+      var s=store(), PGm=g.PartyGames, ent=PGm&&PGm.get&&PGm.get(o.id), raw=null; if(!o.key||!s||!ent||!ent.colors) return false;
+      try{ raw=s.getItem(o.key); }catch(e){ return false; }
+      if(raw==null) return false;
+      if(!peek(o.id)){ var old=null; try{ old=JSON.parse(raw); }catch(e){ old=null; } var env=convertOld(old,ent.colors); if(!env) return false; var r=put(o.id,env); if(!r||!r.ok) return false; }
+      s.removeItem(o.key); return true;
+    }catch(e){ return false; }
+  }
+  return {gv:KV,pack:pack,unpack:unpack,text:text,convertOld:convertOld,adopt:adopt,KEY:o.key||"",defaults:o.defaults,eff:o.eff};
+}
+
 var adapters={risk:risk,rummy500:rummy500,monopoly:monopoly,trouble:trouble,sorry:sorry,uno:uno,scatter:scatter};
 
-g.PartySave={V:V,KEY:KEY,put:put,get:get,peek:peek,has:has,del:del,ago:ago,describe:describe,saver:saver,adapters:adapters,clone:clone,
+g.PartySave={V:V,KEY:KEY,put:put,get:get,peek:peek,has:has,del:del,ago:ago,describe:describe,saver:saver,kit:kit,adapters:adapters,clone:clone,
   get lastWhy(){ return lastWhy; }, why:WHY};
 if(typeof module!=="undefined"&&module.exports) module.exports=g.PartySave;
 })(typeof window!=="undefined"?window:globalThis);

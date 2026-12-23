@@ -210,9 +210,14 @@
     return v.name + (k ? " · custom rules" : "") + (c.cpu === "expert" ? " · Expert computer" : "");
   }
 
+  /* ---------- brief 101: Party save and continue (partysave.js: kit). The game is kept at a safe point after every move; Continue, Save and quit and the phones coming back by name are the host's ---------- */
+  var SAVE = window.PartySave && window.PartySave.kit ? window.PartySave.kit({ id: ID, title: "Connect 4", key: "", E: E, min: 2, max: 2, eff: eff, defaults: defaults, versionName: versionName, loose: { first: 1, youngest: 1 },
+    text: function (G) { return "move " + G.ply; } }) : null;
+  if (SAVE) SAVE.adopt();
+
   /* ================= the game ================= */
   async function start(H, cfg) {
-    var SEATS = H.seats, n = SEATS.length, G = null;
+    var SEATS = H.seats, n = SEATS.length, G = null, resumed = false;
     if (n !== 2) throw new Error("Connect 4 needs exactly 2 seats");
     var f = function () { return (H.pace() || 1.8) / 1.8; };                 // Medium = 1, Slow = 1.75, Fast = .5
     var sp = function (ms) { return Math.max(110, Math.round(ms * f())); };   // an animation's length
@@ -223,7 +228,7 @@
     var ixOf = function (c) { for (var i = 0; i < n; i++) if (SEATS[i].color === c) return i; return -1; };
     var nm = function (s) { return G.players[s].name; };
     var stats = window.__c4p = { drops: 0, pops: 0, puts: 0, keeps: 0, swaps: 0, passes: 0, wins: 0, draws: 0, phoneMoves: 0, cpuMoves: 0, awayMoves: 0, thinkMs: [], hovers: 0, views: 0, takes: 0, leaves: 0, reconnects: 0,
-      pushes: 0, asks: 0, rejected: 0, events: [], scale: 1, shows: 0, finished: false, resumed: false, E: E };
+      pushes: 0, asks: 0, rejected: 0, saves: 0, events: [], scale: 1, shows: 0, finished: false, resumed: false, E: E };
 
     // ---- the players: seat 0 = red, seat 1 = yellow (phones keep their names; computers get fresh random names from the host) ----
     function cpuSkill(away) {
@@ -235,11 +240,18 @@
     // a phone that is away or that left plays through the Brain: keep the engine's seat records in step with the host
     function syncPlayers() { G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; }); }
     var sig = players.map(function (p) { return p.name; }).join("|"), o = eff(cfg, n), yIx = -1;
-    if (o.first === "youngest") {
-      for (var k = 0; k < n; k++) if (SEATS[k].seat === cfg.youngest && H.isPhone(SEATS[k].color)) yIx = k;
-      o = eff(cfg, n, yIx); if (yIx < 0) { o.first = "seat0"; o.youngest = -1; }
+    // brief 101: the host's Save and continue. kept = the last kept copy of the game; a continued game gives it back here (a throw = "could not be loaded", a new game starts)
+    var kept = null;
+    if (SAVE && H.saveable({ gv: SAVE.gv, snapshot: function () { return kept; }, text: function () { return SAVE.text(kept); }, restore: function (sn) { G = SAVE.unpack(sn, n, cfg).G; kept = SAVE.pack(G); } })) {
+      resumed = true; stats.resumed = true; G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; p.color = players[i].color; });
     }
-    G = E.newGame(o, players, null, PREV && PREV.sig === sig ? { first: PREV.first, winner: PREV.winner } : null);
+    if (!G) {
+      if (o.first === "youngest") {
+        for (var k = 0; k < n; k++) if (SEATS[k].seat === cfg.youngest && H.isPhone(SEATS[k].color)) yIx = k;
+        o = eff(cfg, n, yIx); if (yIx < 0) { o.first = "seat0"; o.youngest = -1; }
+      }
+      G = E.newGame(o, players, null, PREV && PREV.sig === sig ? { first: PREV.first, winner: PREV.winner } : null);
+    }
     stats.G = G;
     var O = G.o, W = G.W, HT = G.H, version = versionOf(O.version);
 
@@ -256,7 +268,7 @@
       '<ul class="bg-players" id="c4Pl" aria-label="Players"></ul><div class="c4t-keep" id="c4Keep"></div><p class="c4t-stat" id="c4Stat" role="status"></p><p class="c4t-say" id="c4Say" data-stage-text></p><ol class="c4t-log" id="c4Log" aria-label="What happened"></ol></aside></div>',
       "Players: use your phones");
     var $ = H.$, frame = $("c4Frame"), CS = 40, dEls = [], DC = G.col.map(function (a) { return a.slice(); }), busy = false, finished = false, epoch = 0, askSeq = 0, bannerTok = 0, evn = 0, evLine = null, say = null;
-    var fpShow = true, shownOver = false, hvK = {}, hover = null, dotsT = 0, dots = 0, thinking = -1, closeAskOpen = null, lastMv = null, pushT = 0;
+    var fpShow = !resumed, shownOver = false, hvK = {}, hover = null, dotsT = 0, dots = 0, thinking = -1, closeAskOpen = null, lastMv = null, pushT = 0;
     frame.style.setProperty("--W", W); frame.style.setProperty("--H", HT);
     $("c4Ver").textContent = version.name;
     $("c4Rule").textContent = O.version === "pop10" ? "Keep " + O.target : (O.k === 4 ? "Four" : plural(O.k, "in a row")) + " in a row".replace(/^ in a row$/, "") + (O.pop ? " · pop" : "");
@@ -393,6 +405,10 @@
     function sync() { setTurn(); renderSide(); H.status(esc(statusLine())); }
     function startDots(s) { thinking = s; dots = 0; clearInterval(dotsT); dotsT = setInterval(function () { if (!H.live() || thinking < 0) { clearInterval(dotsT); return; } dots++; setTurn(); }, 380); setTurn(); }
     function stopDots() { thinking = -1; clearInterval(dotsT); dotsT = 0; }
+    function saveLive() {   // the game is kept after every move (the host writes it: brief 101); a finished game clears its slot through H.over
+      if (!SAVE || !H.live() || !G || G.over) return;
+      kept = SAVE.pack(G); stats.saves++; H.turnDone();
+    }
 
     // ================= the phones: a slim view of the table (the whole board is public) =================
     function lgOf(i) {
@@ -516,6 +532,7 @@
       if (!H.live()) return true;
       DC = G.col.map(function (a) { return a.slice(); });
       busy = false; if (G.over) shownOver = true; if (line && line.text) say = line;
+      saveLive();
       renderSide(); sync(); pushNow();
       return true;
     }
@@ -618,7 +635,7 @@
       if (r.hold) holdFrom = r.hold.c;
       sync(); pushNow(); if (closeAskOpen) { try { H.interrupt(closeAskOpen); } catch (e) { } } return true;
     };
-    stats.state = function () { return { busy: busy, fpShow: fpShow, over: G.over, cur: G.cur, phase: G.phase, ply: G.ply, ask: closeAskOpen, epoch: epoch, thinking: thinking, hover: hover }; };
+    stats.state = function () { return { busy: busy, fpShow: fpShow, over: G.over, cur: G.cur, phase: G.phase, ply: G.ply, ask: closeAskOpen, epoch: epoch, thinking: thinking, hover: hover, resumed: resumed }; };
     stats.sync = function () { if (!busy) { layout(); renderBoard(); sync(); pushNow(); } };
     stats.shot = function () { return { cs: CS, w: frame.getBoundingClientRect().width, h: frame.getBoundingClientRect().height }; };
 
@@ -640,11 +657,14 @@
     await H.sleep(30);   // the table is laid out on screen first
     if (!H.live()) return;
     layout(); renderBoard();
-    H.hint("Deciding who goes first…"); setGhost(null); pushNow();
+    H.hint(resumed ? "The saved game continues" : "Deciding who goes first…"); setGhost(null); pushNow();
     stats.scale = calibrate();
     var fp = E.firstPlayer(G), B = BG();
     if (O.version === "pop10" && O.fill === "auto") { /* the grid is already full: say so after the show */ }
-    if (fp.mode === "coin" && B && B.firstPlayer) {
+    if (resumed) {
+      await banner("The saved game continues", nm(G.cur) + " to move · move " + (G.ply + 1), sp(1900), "calm");
+      if (!H.live()) return;
+    } else if (fp.mode === "coin" && B && B.firstPlayer) {
       var rounds = fp.rounds.map(function (r) { var vals = {}; r.who.forEach(function (x, i) { vals[x] = r.vals[i]; }); return { who: r.who.slice(), vals: vals, top: r.who.filter(function (x, i) { return r.vals[i] === r.top; }) }; });
       await H.first({ mode: "flip", layout: "peek", eyebrow: "Who goes first?", title: "Flip a coin for the first turn", players: H.fpPlayers(), rounds: rounds, winner: fp.winner,
         face: function (v) { return '<span class="c4-coin">' + (v === 2 ? "Heads" : "Tails") + "</span>"; }, label: function (v) { return v === 2 ? "Heads goes first" : "Tails"; },
@@ -658,8 +678,8 @@
       await firstBan;
       if (!H.live()) return;
     }
-    if (O.version === "pop10" && O.fill === "auto") { await banner("The grid is full", nm(G.cur) + " pops first", sp(1600), "calm"); if (!H.live()) return; }
-    H.hint("Players: use your phones");
+    if (!resumed && O.version === "pop10" && O.fill === "auto") { await banner("The grid is full", nm(G.cur) + " pops first", sp(1600), "calm"); if (!H.live()) return; }
+    H.hint("Players: use your phones"); saveLive();
     await loop();
     if (!H.live()) return;
 
@@ -682,6 +702,7 @@
     versionName: versionName,
     lobby: lobby,
     start: start,
-    noWait: true
+    noWait: true,
+    saveKit: SAVE   // brief 101: the pure save pieces (the node tests use them; the host ignores this)
   });
 })();

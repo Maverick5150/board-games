@@ -3,19 +3,19 @@
    ../snakes/board.js (every board of ../snakes/boards.js: 10 x 10, the 9 x 8 = 72-square Indian charts, the Jaina charts and the Ayres
    spiral); the computers' characters are ../snakes/brain.js. This file only drives them on the TV, as snakes/game.js does:
    - the lobby: Version cards and the rule rows (official / House) from the engine, the Board row that opens the big-preview board picker
-     (BGUI.picker: preview left, list right; the D-pad moves and the preview follows, OK picks, Back closes), "Youngest player" for the 2021
-     American rule, and Continue the saved game;
+     (BGUI.picker: preview left, list right; the D-pad moves and the preview follows, OK picks, Back closes), and "Youngest player" for the 2021
+     American rule;
    - who goes first: the engine's own roll-off (Classic: the die; American: the spinner; 2021: the youngest), played by the shared show;
    - every move hops through EVERY square it passes, one hop per square at the Game speed pace; a ladder climbs rung by rung and a snake
      slides along its body as their own moves, with banners naming the squares; the phones get Roll (Spin on the American board);
-   - live standings in unique places 1..N (E.standings), the Victory with the same order, an autosave after every roll (localStorage
-     "party-snakes-live"; Continue in the lobby when the table has the same number of players).
+   - live standings in unique places 1..N (E.standings), the Victory with the same order; the game is kept after every roll and continued by the
+     host's own Save and continue (brief 101).
    Snakes and Ladders has no decisions (RULES.md 6): the only move is the roll, and it happens here on the TV (never on a phone). */
 (function () {
   "use strict";
   var P = window.PartyGames, S = window.Snakes, E = S && S.Engine, BD = S && S.Board;
   if (!P || !E || !BD) return;
-  var ID = "snakes", KEY = "party-snakes-live", SAVEV = 1;
+  var ID = "snakes", KEY = "party-snakes-live";   // KEY: the OLD private autosave (moved into the host's slot once by SAVE.adopt, never written any more)
   var LUXE = ["#ff5d73", "#5f95ff", "#3fd391", "#ffcb4f", "#b383ff", "#38cbd2", "#ff9f4a", "#ff7ab8", "#8b93a8", "#c08a5a"];   // ui/theme.css --seat-1..10
   function BG() { return window.BGUI || null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -24,8 +24,6 @@
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function reduced() { var B = BG(); return document.documentElement.getAttribute("data-motion") === "reduce" || !!(B && B.reducedMotion && B.reducedMotion()); }
   function calm() { var B = BG(); return reduced() || !!(B && B.effects && B.effects.get && B.effects.get() === "reduced") || document.hidden; }
-  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
 
   /* ---------- the game's look: icons, stage motifs and music (the same as snakes/game.js registers on its own page) ---------- */
   var GLYPHS = {
@@ -101,7 +99,7 @@
     Q + ".sn-banner.is-ladder{background:linear-gradient(180deg,rgba(16,48,24,.95),rgba(6,18,10,.95))}",
     Q + ".sn-banner.is-ladder b{color:#d6fa9c}",
     Q + ".sn-banner.is-win{background:linear-gradient(180deg,rgba(74,52,14,.96),rgba(26,18,4,.96))}",
-    Q + ".snp-side{display:flex;flex-direction:column;gap:1rem;min-width:0;padding-top:.25rem}",
+    Q + ".snp-side{display:flex;flex-direction:column;gap:1rem;min-width:0;padding-top:.25rem;box-sizing:border-box;max-height:calc(100vh - 10.75rem);min-height:0}",   /* never taller than the board: the hint bar stays on the screen */
     Q + ".snp-meta{display:flex;flex-wrap:wrap;gap:.5rem .75rem}",
     Q + ".snp-chip{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .85rem;border-radius:var(--r-pill);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-1);font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-1);font-variant-numeric:tabular-nums}",
     Q + ".snp-chip--board{color:var(--gold-100)}",
@@ -119,6 +117,8 @@
     Q + ".snp-say{display:flex;align-items:center;gap:.6rem;margin:0;min-height:2.5rem;font:italic 400 var(--fs-md)/1.3 var(--font-display);color:var(--text-2)}",
     Q + ".snp-say:empty{visibility:hidden}",
     Q + ".snp-say .bg-token{flex:none;width:2rem;height:2rem;font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}",
+    Q + ".snp-side>*{flex:none}",
+    Q + ".snp-side .snp-log{flex:0 1 auto;min-height:0;overflow:hidden;align-content:end}",
     Q + ".snp-log{list-style:none;margin:0;padding:.75rem 1rem;display:grid;gap:.3rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-body) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
     Q + ".snp-log li:last-child{color:var(--text-1)}",
     Q + ".snp-log:empty{display:none}",
@@ -135,8 +135,8 @@
   ].join("\n");
   (function addCSS() { if (document.getElementById("snp-css")) return; var st = document.createElement("style"); st.id = "snp-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
-  /* ---------- the lobby settings: {version, over: {house rules + board}, youngest: Luxe seat number of the youngest phone, resume} ---------- */
-  function defaults() { return { version: "classic", over: {}, youngest: 0, resume: false }; }
+  /* ---------- the lobby settings: {version, over: {house rules + board}, youngest: Luxe seat number of the youngest phone} ---------- */
+  function defaults() { return { version: "classic", over: {}, youngest: 0 }; }
   function clean(c) {
     var d = defaults(); if (!c || typeof c !== "object") return d;
     if (E.versionOf(c.version)) d.version = c.version;
@@ -184,20 +184,12 @@
     });
     return out;
   }
-  function savedGame() {
-    var s = lsGet(KEY);
-    if (!s || s.v !== SAVEV || !s.G || s.G.id !== "snakes" || s.G.over || !Array.isArray(s.G.players)) return null;
-    try { if (E.check(s.G).length) return null; } catch (e) { return null; }
-    return s;
-  }
-  function ago(t) { var m = Math.round((Date.now() - (+t || 0)) / 60000); return m < 1 ? "just now" : m < 60 ? plural(m, "minute") + " ago" : m < 1440 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago"; }
 
   var lobbyObs = null, lobbySig = "";
   function lobby(api, cfg, el) {
     if (!cfg.over) cfg.over = {};
     var n = Math.max(2, api.players()), o = eff(cfg, n), B = BG();
     var af = document.activeElement, keepId = af && af.id && /^snp/.test(af.id) ? af.id : null;
-    var sv = savedGame(); if (!sv) cfg.resume = false;
     api.rules({ versions: E.VERSIONS, house: rows(cfg, n), opts: function (c) { return eff(c, n); } });
     // the Version's description says what 5-6 players mean (the Big table House rule) and the Board under it
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0], rsec = secs[1];
@@ -223,17 +215,6 @@
       Array.prototype.forEach.call(rsec.querySelectorAll(".ps-rule"), function (r) { var t = r.querySelector(".bg-row__title"); if (t && /Who starts/.test(t.textContent)) rr = r; });
       if (rr) rr.insertAdjacentHTML("afterend", row); else if (fr) rsec.querySelector(".ps-rules").insertAdjacentHTML("afterbegin", row);
     }
-    // Continue the saved game (the table needs the same number of players)
-    if (sv) {
-      var sn = sv.G.n, ok = sn === n, names = sv.G.players.map(function (p) { return p.name; }).join(", ");
-      var res = '<section class="ps-sec snp-res"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Saved game</h2></div><div class="ps-rules"><div class="ps-rule"><span class="bg-tag bg-tag--official">saved</span>' +
-        '<button type="button" class="bg-row aibtn' + (cfg.resume ? " on" : "") + '" role="switch" aria-checked="' + !!cfg.resume + '" id="snpResume"><span class="bg-row__main"><span class="bg-row__title">Continue the saved game</span>' +
-        '<span class="bg-row__desc">' + esc("Turn " + sv.G.turn + " on the " + boardCap(sv.G.bd) + " · " + sn + " players (" + names + ") · saved " + ago(sv.t)) + '</span></span>' +
-        '<span class="bg-sr">: ' + (cfg.resume ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div>' +
-        (cfg.resume && !ok ? '<p class="snp-warn" role="status">The saved game had ' + sn + ' players and this table has ' + n + '. Seat ' + sn + ' (phones and computers) to continue it; otherwise a new game starts.</p>' : "") +
-        (cfg.resume && ok ? '<p class="ps-vdesc">The saved game keeps its own Version, board and rules; the phones take its seats in order.</p>' : "") + '</section>';
-      el.insertAdjacentHTML("afterbegin", res);
-    }
     if (api.paintIcons) api.paintIcons(el);
     var bb = el.querySelector("#snpBoard"); if (bb) bb.onclick = function () { openPicker(api, cfg, n); };
     var yb = el.querySelector("#snpYoung"); if (yb) yb.onclick = function () {
@@ -241,7 +222,6 @@
       var ix = -1; ph.forEach(function (p, i) { if (p.seat === cfg.youngest) ix = i; });
       cfg.youngest = ph[(ix + 1) % ph.length].seat; api.redraw();
     };
-    var rb = el.querySelector("#snpResume"); if (rb) rb.onclick = function () { cfg.resume = !cfg.resume; api.redraw(); };
     if (keepId) { var k2 = document.getElementById(keepId); if (k2) { if (B && B.focus && B.focus.enabled && B.focus.set) B.focus.set(k2); else try { k2.focus({ preventScroll: true }); } catch (e) { } } }
     // the player count and the seated phones change in the host's own rows: redraw this box when they do (Big table, places, youngest)
     var pl = document.getElementById("players");
@@ -289,9 +269,13 @@
   }
   function versionName(c) {
     var v = E.versionOf(c.version) || E.VERSIONS[0], b = c.over && c.over.board;
-    if (c.resume && savedGame()) return "Continue the saved game";
     return v.name + (b && b !== v.board ? " · " + (b === "shuffle" ? "shuffled board" : (infoOf(b) ? infoOf(b).name + ", " + infoOf(b).year : boardCap(b))) : "");
   }
+
+  /* ---------- brief 101: Party save and continue (partysave.js: kit). The game is kept at a safe point after every move; Continue, Save and quit and the phones coming back by name are the host's ---------- */
+  var SAVE = window.PartySave && window.PartySave.kit ? window.PartySave.kit({ id: ID, title: "Snakes and Ladders", key: KEY, E: E, min: 2, max: 6, eff: eff, defaults: defaults, versionName: versionName, loose: { first: 1, youngest: 1 },
+    text: function (G) { return "turn " + G.turn; }, extra: function (G, n, bad) { if (G.bd !== "shuffle" && !E.BOARDS[G.bd]) bad("board"); } }) : null;
+  if (SAVE) SAVE.adopt();
 
   /* ================= the game ================= */
   async function start(H, cfg) {
@@ -306,12 +290,10 @@
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
     var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), color: String(s.seat) }; });
-    if (cfg.resume) {
-      var sv = savedGame();
-      if (sv && sv.G.n === n) {
-        G = JSON.parse(JSON.stringify(sv.G)); resumed = true; stats.resumed = true;
-        G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.color = players[i].color; });
-      } else if (sv) H.toast("The saved game had " + sv.G.n + " players: a new game starts.");
+    // brief 101: the host's Save and continue. kept = the last kept copy of the game; a continued game gives it back here (a throw = "could not be loaded", a new game starts)
+    var kept = null;
+    if (SAVE && H.saveable({ gv: SAVE.gv, snapshot: function () { return kept; }, text: function () { return SAVE.text(kept); }, restore: function (sn) { G = SAVE.unpack(sn, n, cfg).G; kept = SAVE.pack(G); } })) {
+      resumed = true; stats.resumed = true; G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.color = players[i].color; });
     }
     if (!G) {
       var o = eff(cfg, n), yIx = -1;
@@ -332,7 +314,7 @@
       '<div class="sn-banner" id="snpBanner" aria-live="polite"><b id="snpBannerT"></b><span id="snpBannerS"></span></div></div></div></div>' +
       '<aside class="snp-side" aria-label="Standings and the roll">' +
       '<div class="snp-meta"><span class="snp-chip snp-chip--board" id="snpCap"></span><span class="snp-chip" id="snpTurn"></span></div>' +
-      '<ul class="bg-players' + (n > 4 ? " is-two" : "") + '" id="snpPl" aria-label="Standings"></ul>' +
+      '<ul class="bg-players' + (n > 3 ? " is-two" : "") + '" id="snpPl" aria-label="Standings"></ul>' +
       '<div class="snp-roll"><div class="snp-dice" id="snpDice" aria-hidden="true"></div><p class="snp-stat" id="snpStat" role="status"></p></div>' +
       '<p class="snp-say" id="snpSay" data-stage-text></p>' +
       '<ol class="snp-log" id="snpLog" aria-label="What happened"></ol></aside></div>',
@@ -415,7 +397,7 @@
       H.markTurn(host, "t" + (busy && mover >= 0 ? mover : G.cur));
       $("snpTurn").textContent = "Turn " + G.turn;
     }
-    function renderLog() { var l = $("snpLog"); if (!l) return; l.innerHTML = G.log.slice(-4).map(function (e) { return "<li>" + esc(String(e.t).replace(/ → /g, " to ")) + "</li>"; }).join(""); }
+    function renderLog() { var l = $("snpLog"); if (!l) return; l.innerHTML = G.log.slice(n > 4 ? -3 : -4).map(function (e) { return "<li>" + esc(String(e.t).replace(/ → /g, " to ")) + "</li>"; }).join(""); }
     function say(r) {
       var el = $("snpSay"); if (!el) return;
       if (!r || !G.players[r.s]) { el.innerHTML = ""; return; }
@@ -449,9 +431,9 @@
         return { name: p.name, color: hex(s), v: p.done ? (fi === 0 ? "Reached " + gm.goal : E.ord(fi + 1) + " home") : (p.pos ? "Square " + p.pos : "Start"), s: [p.done ? 1000 - fi : 0, p.done ? 0 : p.pos], win: s === G.winner, at: p.done ? 0 : p.at, k: s };
       });
     });
-    function save() {
-      if (G.over) { lsSet(KEY, null); return; }
-      stats.saves++; lsSet(KEY, { v: SAVEV, G: G, t: Date.now() });
+    function save() {   // the game is kept after every roll (the host writes it: brief 101); a finished game clears its slot through H.over
+      if (!SAVE || !H.live() || G.over) return;
+      kept = SAVE.pack(G); stats.saves++; H.turnDone();
     }
 
     // ---- one roll's events, in order: the roll, the hops (one per square), then the ladder or snake as its own move ----
@@ -548,7 +530,7 @@
     }
 
     // ---- who goes first: the engine already decided it (newGame); the shared show plays that result ----
-    sync(); save();
+    sync(); if (resumed) save();
     if (resumed) {
       status("Welcome back: turn " + G.turn + ", " + nm(G.cur) + " to " + (G.o.spinner ? "spin" : "roll"), G.cur);
       pushAll(false); await banner("Welcome back", "Turn " + G.turn + " · " + nm(G.cur) + (G.o.spinner ? " spins" : " rolls") + " next", Math.round(1800 * f()));
@@ -580,7 +562,7 @@
           onWinner: function () { fpShow = false; renderTokens(); renderStand(); } }, SEATS[fp.winner].color);
         if (fpObs) fpObs.disconnect();
       }
-      fpShow = false; sync();
+      fpShow = false; sync(); save();
     }
 
     // ---- the turns ----
@@ -617,7 +599,6 @@
     if (!H.live()) return;
     // ---- the end ----
     try { if (S.Brain && S.Brain.finish) S.Brain.finish(G); } catch (e) { }
-    lsSet(KEY, null);
     fpShow = false; sync(); pushAll(false);
     status(nm(G.winner) + " wins!", G.winner);
     H.hint("Game over");
@@ -628,10 +609,11 @@
 
   P.define(ID, {
     defaults: defaults,
-    restore: function (s) { var c = clean(s); c.resume = false; return c; },
+    restore: function (s) { return clean(s); },
     versionName: versionName,
     lobby: lobby,
     start: start,
-    noWait: true
+    noWait: true,
+    saveKit: SAVE   // brief 101: the pure save pieces (the node tests use them; the host ignores this)
   });
 })();
