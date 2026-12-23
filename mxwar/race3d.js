@@ -308,13 +308,18 @@ export function create(host,hooks){
      the passes into the top 10 (the tower's order), the lapped riders and the checkered flag as the picture shows them. V.setModel(null): the view's own lap
      clock again (V.lap). */
   let LIVE=null;
-  const A_RAMP=1.2, SBMAX=6;
+  const A_RAMP=1.2, SBMAX=6, SBX=1.2;   /* (SBX, brief 74: the setback's give past SBMAX while he is inside the bike ahead) */
   /* the course time of a progress (laps + phase): the model's phase on this course's speed profile. Lap 1 in two parts, so the model's funnel into turn 1 (its phase t1) is
      THIS course's turn 1 (the end of the start, C.hsD): the gate -> turn 1 and turn 1 -> the line each the share of their own course time */
   function tauPr(pr){
     if(pr<=0) return 0; if(pr>=1) return C.T1+(pr-1)*C.Tlap;
     const t1=LIVE&&LIVE.G.tm&&LIVE.G.tm.t1>0&&LIVE.G.tm.t1<0.5?LIVE.G.tm.t1:0.12, th=clamp(MX.Course.tOfD(C,C.hsD),0.05*C.T1,0.6*C.T1);
-    return pr<=t1?pr/t1*th:th+(pr-t1)/(1-t1)*(C.T1-th);
+    /* (brief 74, the turn-1 lurch) the two rates meet in a smooth bend, not a corner: within h of t1 (about 0.4 s of the race either side) the slope eases from the funnel's to the
+       lap's (a quadratic: same value and slope at both ends, monotone), so a slow starter no longer jumps +25..+47 m/s^2 (or -60) in one frame at turn 1. The model's numbers, the
+       line (pr = 1) and every progress outside the bend are untouched: only the drawn place inside those 0.8 s */
+    const s1=th/t1, s2=(C.T1-th)/(1-t1), h=Math.min(0.4/Math.max(10,C.T1),0.4*t1,0.4*(1-t1));
+    if(pr>t1-h&&pr<t1+h){ const x=pr-(t1-h); return (t1-h)*s1+s1*x+(s2-s1)*x*x/(4*h); }
+    return pr<=t1?pr*s1:th+(pr-t1)*s2;
   }
   /* the remount's soft start: on the bike where it lies (course time tb) until tR - a, then from rest up to the model's pace (rho: course s per race s) by tR + a, where
      he is exactly where the model has him; tR = the model's restart, later by the time the model needs to reach the bike when it slid past his crash point */
@@ -496,7 +501,7 @@ export function create(host,hooks){
   };
   V.markOut=function(seat){ const r=rs[seat]; if(r) r.gone=true; };
   // [hook:motion]
-  V.gate=function(){ mode="gate"; gate.set(0); gate.drop=0; gate.dropT=-1; T=0; lapNo=1; rs.forEach((r,k)=>{ r.lat=gridLat(k); r.latT=r.lat; r.vl=0; r.al=0; r.alF=0; r.psi=0; r.sb=0; r.sbv=0; r.sd={}; r.jF=null; r.jR=null; r.jDone=null; r.rem=false; r.init=false; r.crash=null; r.crashPlan=null; r.g=0; r.tg=null; }); CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); renderOnce(); };
+  V.gate=function(){ mode="gate"; gate.set(0); gate.drop=0; gate.dropT=-1; T=0; lapNo=1; rs.forEach((r,k)=>{ r.lat=gridLat(k); r.latT=r.lat; r.vl=0; r.vlD=0; r.seam=null; r.vlS=null; r.al=0; r.alF=0; r.psi=0; r.sb=0; r.sbv=0; r.sd={}; r.jF=null; r.jR=null; r.jDone=null; r.rem=false; r.init=false; r.crash=null; r.crashPlan=null; r.g=0; r.tg=null; }); CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); renderOnce(); };
   // [/hook:motion]
   /* the gate drops: the pads fall, the clock starts (resolves once the riders are away) */
   V.drop=function(){
@@ -636,7 +641,7 @@ export function create(host,hooks){
       const r=rs[i]; if(r.gone&&!r.crash) continue;
       if(r.crash&&r.crash.kind==="remount"&&T-r.crash.T>=r.crash.down){ /* back on the bike where it lies: the logical distance becomes the bike's, he rides on from there from a stop */
         const c=r.crash, SI=CR.slideInfo(c.v0,c.a), hw0=(r.fr&&r.fr.hw)||4; r.g=T-MX.Course.tOfD(C,c.D+SI.end); r.lat=clamp(c.lat+c.side*Math.min(SI.lm,0.9*SI.ts),-hw0+0.6,hw0-0.6);
-        r.crash=null; r.boot={t:0}; r.init=false; r.rem=true; r.sb=0; r.sbv=0; r.vl=0; r.al=0; r.alF=0; r.psi=-c.side*0.18; r.psiHold=0.8; r.pa=0; r.jF=null; r.jR=null; r.jDone=null; r.czone=0; }
+        r.crash=null; r.boot={t:0}; r.init=false; r.rem=true; r.sb=0; r.sbv=0; r.vlS=null; r.vl=0; r.al=0; r.alF=0; r.psi=-c.side*0.18; r.psiHold=0.8; r.pa=0; r.jF=null; r.jR=null; r.jDone=null; r.czone=0; }
       if(r.crash&&r.crash.kind==="out"&&lapNo>r.crash.lap+1){ r.crash=null; r.gone=true; hideRider(R,i); continue; }   /* cleared after the yellow lap */
       if(r.leave&&lapNo>r.leave&&!r.crash){ r.gone=true; r.leave=0; hideRider(R,i); continue; }
       const tau=atGate?0:tauOf(i), d0=MX.Course.dOfT(C,Math.max(0,tau));
@@ -678,6 +683,15 @@ export function create(host,hooks){
              race clock that eases into a wait slows the whole picture alike), and the setback never passes SBMAX (the tower's place: a rider who finds no room squeezes through). */
           const cz=r.czone||0, vl=r.rem||r.Dlp==null?0:clamp((r.Dl-r.Dlp)/dtP,0,40);   /* his schedule's speed this frame */
           let vt=vl, sbv=r.sbv||0;
+          /* (brief 74, defect 3: THE TURN-1 LURCH) his schedule's speed can STEP: a slow starter's funnel line (gate -> turn 1, beat.js) meets the lap's pace at turn 1 at a
+             different rate (+64% in one frame for the last row; -60 m/s^2 outdoors). A step beyond 20 m/s^2 is taken into the setback at once (up) or out of it (down, as far as
+             it goes), and the plan below lets it go at its usual 5 m/s^2: the bike gathers speed over half a second instead of being kicked. A drawn-only lag of a few tenths of
+             a metre (and, for a drop, up to 0.8 m ahead for a moment, coming back at about 1.5 m/s); only on lap 1 round turn 1, where the funnel meets the lap; the model's numbers,
+             places and times are untouched */
+          const h1=C.hsD||0, w1=r.Dl>h1-30&&r.Dl<h1+60&&r.Dl<(C.D1||1e9), sbF=w1?-0.8*(1-sstep(h1+25,h1+60,r.Dl)):0;
+          if(w1&&r.vlS!=null&&!r.air){ const dv=vl-r.vlS, lim=20*dtP; if(dv>lim) sbv+=Math.min(dv-lim,4); else if(dv<-lim) sbv+=Math.max(dv+lim,-4); }   /* (at most 4 m/s of a step: a lag of 1.6 m at most; a bigger step (a rider let out of a stopped queue) is only softened, never turned into a long lag that would park him at the cap) */
+          r.vlS=r.rem?null:vl;
+          if(sb0<0) vt=vl-Math.min(1.5,0.15+2*(-sb0));   /* (ahead of his schedule after a drop: back onto it gently) */
           if(cz<=0&&sb0>need){ const ex=sb0-need; vt=vl+Math.min(ex>4?2.6:1.8,0.2+ex*1.5); }   /* catching up: gently (1.8 m/s faster than the clock, 2.6 m/s when far back) */
           if(cz>0) vt=Math.min(vt,vl-2.6*cz);   /* a crash ahead: slower through it (up to 2.6 m/s), made up afterwards */
           const vmin=Math.max(0.25*vl,Math.min(0.4*vl,Math.max(0,vB-0.3-3*Math.min(1,inside/0.5)))); vt=Math.max(vmin,Math.min(vt,vS));   /* (behind a slower rider: down to his speed, under it while he is in his bike; never under a quarter of his own: never a stop) */
@@ -688,11 +702,14 @@ export function create(host,hooks){
             if(inside>0.05) r.vAir=Math.max(Math.min(r.vAir,0.85*va),r.vAir-6*dtP);
             sbv=vl-r.vAir; }
           sbv=Math.min(sbv,vl-vmin);
-          sb=sb0+sbv*dtP; if(sb<0){ sb=0; sbv=Math.max(0,sbv); if(r.air) r.vAir=vl-sbv; }   /* (back on his schedule: he rides it, in the air too) */
-          if(LIVE&&sb>SBMAX){ sb=SBMAX; sbv=Math.max(0,Math.min(sbv,(SBMAX-sb0)/dtP)); if(r.air) r.vAir=vl-sbv; }   /* ([hook:live] never more than SBMAX m behind the tower's place: at the cap he rides his schedule; the plan keeps the rate he really has) */
+          sb=sb0+sbv*dtP; if(sb<sbF){ sb=sbF; sbv=Math.max(sbF<0?Math.min(0,(sbF-sb0)/dtP):0,sbv); if(r.air) r.vAir=vl-sbv; }   /* (back on his schedule: he rides it, in the air too) */
+          /* (brief 74, defect 5: at the cap he rode his schedule straight into the tail of a bike in his lane that was itself held back: 4 of the 9 nose-in-tail moments of a 150 s race)
+             while he is inside the bike ahead the cap gives a little more, SBX (1.2 m); once clear the plan's usual catch-up brings him back under SBMAX, never a jump forward */
+          if(LIVE){ const capT=SBMAX+(inside>0.02?SBX:0);
+            if(sb>capT&&!(r.air&&sb0>capT)){ sb=Math.max(capT,Math.min(sb,sb0)); sbv=(sb-sb0)/dtP; if(r.air) r.vAir=vl-sbv; } }   /* (above the cap from his SBX give: never further back; the plan's own catch-up brings him under it smoothly) */   /* ([hook:live] never more than SBMAX m behind the tower's place: at the cap he rides his schedule; the plan keeps the rate he really has) */
           r.sbv=sbv;
         } else if(live||still) sb=sb0;   /* ([hook:live] the race clock waits, or a frame of no time: nobody moves, the plan waits with him) */
-        else { sb=LIVE?Math.min(SBMAX,need):need; r.sbv=0; r.vAir=null; }   /* a placement frame (the race restored, a test jump): placed at once ([hook:live] the setback cap holds here too) */
+        else { sb=LIVE?Math.min(SBMAX,need):need; r.sbv=0; r.vAir=null; r.vlS=null; }   /* a placement frame (the race restored, a test jump): placed at once ([hook:live] the setback cap holds here too) */
       }
       let D=r.Dl-sb;
       if((live||still)&&D<r.D){ D=r.D; sb=r.Dl-D; }   /* never backwards */
@@ -715,10 +732,16 @@ export function create(host,hooks){
       const hw=fr.hw;
       r.fr={x:fr.x,z:fr.z,th:fr.th,k:fr.k,hw:hw,y:fr.y||0,tag:fr.tag,sand:fr.sand||0};
       if(r.crash) continue;
-      let ia=-hw+0.55, ib=hw-0.55;
+      let ia=-hw+0.55, ib=hw-0.55, iaS, ibS;
       if(!r.onStart){ /* the inside of a tight turn is not a line: nobody rides a radius under 4 m (a hairpin is ridden on its berm, two or three wide, not on its apex) */
         const k1=fr.k, k2=MX.Course.frame(C,r.s+6,tmpO).k, kk=Math.abs(k2)>Math.abs(k1)?k2:k1;
-        if(kk>1/40) ib=Math.max(ia+0.6,Math.min(ib,1/kk-4)); else if(kk<-1/40) ia=Math.min(ib-0.6,Math.max(ia,-(1/-kk-4))); }
+        if(kk>1/40) ib=Math.max(ia+0.6,Math.min(ib,1/kk-4)); else if(kk<-1/40) ia=Math.min(ib-0.6,Math.max(ia,-(1/-kk-4)));
+        /* (brief 74, defect 4) the LINE sees that hairpin early: 6 + 1.8 v m ahead (the follower needs about that to move over at its own 3 m/s), so he steers out to the berm in
+           time; the hard limit above (6 m ahead) used to find him still inside and drag him over at 6 m/s with the bike still pointing down the track (drawn sliding sideways) */
+        const vq=Math.max(0,r.v||0); let kp=Math.max(0,kk), kn=Math.min(0,kk);
+        for(let q=1;q<=3;q++){ const k3=MX.Course.frame(C,r.s+6+0.6*q*vq,tmpO).k; if(k3>kp) kp=k3; else if(k3<kn) kn=k3; }
+        ibS=kp>1/40?Math.max(ia+0.6,Math.min(ib,1/kp-4)):ib; iaS=kn<-1/40?Math.min(ibS-0.6,Math.max(ia,-(1/-kn-4))):ia; }
+      else { iaS=ia; ibS=ib; }
       if(atGate){ r.lat=gridLat(r.k); r.latT=r.lat; r.vl=0; r.al=0; r.alF=0; r.psi=0; continue; }   /* the grid: still, each in his own slot */
       let target, pushes=true;
       const startMode=r.onStart||(loopStart&&r.lapN===1&&r.D<C.hsD);
@@ -741,13 +764,13 @@ export function create(host,hooks){
           if(Math.abs(pl)>hw+0.7) continue;   /* off the track: no obstacle */
           if(dd>-3&&dd<22){ (blk=blk||[]).push([pl-1.9,pl+1.9,pl,dd]); cz=Math.max(cz,1-sstep(12,22,dd)); } } }
       r.czone=cz;
-      if(pushes) target=passLine(r,a,ordB,target,ia,ib,blk);
+      if(pushes) target=passLine(r,a,ordB,target,iaS,ibS,blk);
       if(blk){ const bs=blk.slice().sort((x,y)=>x[0]-y[0]), mg=[]; bs.forEach(v=>{ const l=mg[mg.length-1]; if(l&&v[0]<=l[1]) l[1]=Math.max(l[1],v[1]); else mg.push([v[0],v[1]]); });
-        const cur=clamp(r.lat,ia,ib), tc=clamp(target,ia,ib), lo2=Math.min(cur,tc), hi2=Math.max(cur,tc);
+        const cur=clamp(r.lat,iaS,ibS), tc=clamp(target,iaS,ibS), lo2=Math.min(cur,tc), hi2=Math.max(cur,tc);
         const hit=mg.find(v=>(tc>v[0]&&tc<v[1])||(cur>v[0]&&cur<v[1])||(lo2<=v[0]&&hi2>=v[1]));
-        if(hit){ const left=hit[0]-ia, right=ib-hit[1], goL=left>=0.3, goR=right>=0.3, preferL=cur<=(hit[0]+hit[1])/2;
-          target=goL&&goR?(preferL?hit[0]:hit[1]):goL?hit[0]:goR?hit[1]:openLane(ia,ib,cur,blk); } }   /* (fix12: no side is free of the 2.5 m berths: the point of the width furthest from every fallen body, the middle between a rider on one side and his bike on the other, not the edge next to one of them) */
-      target=clamp(target,ia,ib); r.latT=target;
+        if(hit){ const left=hit[0]-iaS, right=ibS-hit[1], goL=left>=0.3, goR=right>=0.3, preferL=cur<=(hit[0]+hit[1])/2;
+          target=goL&&goR?(preferL?hit[0]:hit[1]):goL?hit[0]:goR?hit[1]:openLane(iaS,ibS,cur,blk); } }   /* (fix12: no side is free of the 2.5 m berths: the point of the width furthest from every fallen body, the middle between a rider on one side and his bike on the other, not the edge next to one of them) */
+      target=clamp(target,iaS,ibS); r.latT=target;
       const lat0=r.lat;   /* (where he was drawn last frame: the sideways limit below) */
       /* the follower */
       if(!r.init&&!r.rem){ r.lat=target; r.vl=0; r.al=0; }   /* a placement frame */
@@ -760,7 +783,8 @@ export function create(host,hooks){
         r.al=(vl-v0)/dtM; r.vl=vl; r.lat=lat;
       }
       /* hard limits: the track's edge; a fallen rider or bike level with him */
-      { const lim=dt>0&&(r.init||r.rem)?Math.max(0.02,6*dtM):99;   /* back inside the track's edge (and the inside of a hairpin): quickly, never in one jump */
+      const vSide=Math.min(6,0.6+0.6*Math.max(0,r.v||0));   /* (brief 74: the fastest a hard limit moves him sideways, 6 m/s at most and less when slow; the bike is drawn pointing that way: r.vlD below) */
+      { const lim=dt>0&&(r.init||r.rem)?Math.max(0.02,vSide*dtM):99;   /* back inside the track's edge (and the inside of a hairpin): quickly, never in one jump */
         if(r.lat<ia-0.15){ r.lat+=Math.min(ia-0.15-r.lat,lim); if(r.vl<0) r.vl=0; } else if(r.lat>ib+0.15){ r.lat-=Math.min(r.lat-ib-0.15,lim); if(r.vl>0) r.vl=0; } }
       if(blk){ /* the fallen riders and bikes level with him: one merged no-go stretch each (never pushed from one onto the other), left on the
          nearest side, at most 6 m/s sideways (no jump: the soft line above has already steered him round from 22 m out) */
@@ -774,7 +798,8 @@ export function create(host,hooks){
          other's edge, on his own side (most overlaps began as such a merge, which the old setback then stopped dead); his line waits while the speed plan drops him in behind */
       if(dt>0&&(r.init||r.rem)){ for(let b2=0;b2<a;b2++){ const o=ordB[b2]; if(o.crash||o.gone||Math.abs(o.D-r.D)>=2.0) continue;
           const dp=lat0-(o.latP!=null?o.latP:o.lat); if(Math.abs(dp)<0.76||Math.abs(r.lat-o.lat)>=0.76) continue;   /* (inside each other already last frame: left to the speed plan) */
-          const sg=dp>0?1:-1, nl=o.lat+sg*0.76; if(nl<ia-0.15||nl>ib+0.15) continue; r.lat=nl; if(r.vl*sg<0) r.vl=0; } }
+          const sg=dp>0?1:-1, nl=o.lat+sg*0.76; if(nl<ia-0.15||nl>ib+0.15) continue; const lm=Math.max(0.02,vSide*dtM); r.lat+=clamp(nl-r.lat,-lm,lm); if(r.vl*sg<0) r.vl=0; } }   /* (brief 74: at most vSide sideways, never a jump; the speed plan takes the rest) */
+      r.vlD=dtM>0&&(r.init||r.rem)?(r.lat-lat0)/dtM:(r.vl||0);   /* (brief 74, defect 4) how fast he is REALLY drawn moving sideways this frame, every limit included: the heading follows it (rider(): the bike points where it goes) */
       r.latP=lat0;
     }
     // [/hook:motion]
@@ -847,8 +872,14 @@ export function create(host,hooks){
   function rider(i,r,dt,isGate,tw){
     const fr=r.fr, s=r.s, onStart=r.onStart;
     const th=fr.th, cth=Math.cos(th), sth=Math.sin(th), nx=-sth, nz=cth, lat=r.lat;
-    const x=fr.x+nx*lat, z=fr.z+nz*lat;
+    let x=fr.x+nx*lat, z=fr.z+nz*lat;
     // [hook:motion]
+    /* (brief 74, defect 4) THE SEAM where the start path meets the loop: the two do not meet to the centimetre (a rider out at 2.7 m saw his point step 0.1-0.2 m back and
+       across in one frame: drawn going sideways or backwards, up to 172 deg). The step becomes an offset that fades in 0.25 s (place and heading), so the bike rides on as it was going */
+    if(r.wasOn&&!onStart&&!r.crash&&!isGate&&dt>0&&r.init&&r.pos&&r.th!=null){ const ds=Math.max(0,r.D-(r.Dp!=null?r.Dp:r.D)), ox=r.pos.x+Math.cos(r.th)*ds-x, oz=r.pos.z+Math.sin(r.th)*ds-z;
+      if(ox*ox+oz*oz<1){ let dh=r.th-(th+(r.psi||0)); while(dh>PI) dh-=2*PI; while(dh<-PI) dh+=2*PI; r.seam={x:ox,z:oz,h:Math.abs(dh)<0.3?dh:0}; } }
+    r.wasOn=onStart;
+    if(r.seam){ if(dt>0){ const f=Math.exp(-dt/0.25); r.seam.x*=f; r.seam.z*=f; r.seam.h*=f; } if(r.crash||Math.abs(r.seam.x)+Math.abs(r.seam.z)<0.002) r.seam=null; else { x+=r.seam.x; z+=r.seam.z; } }
     let v=r.rem?0:r.init&&dt>0?(r.D-r.Dp)/dt:(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem) */
     if(!isFinite(v)||v<0) v=0; r.vp=r.v; r.v=r.init?r.v+(v-r.v)*Math.min(1,dt*10):v; r.vi=v;   /* (r.vi: this frame's own speed, unsmoothed: the jump arcs plan with it) */
     const acc=dt>0?(r.v-r.vp)/dt:0;
@@ -909,10 +940,10 @@ export function create(host,hooks){
     /* THE BIKE POINTS WHERE IT GOES: its heading is the track's plus the angle of its own path (the lateral speed against the forward speed,
        low-passed 0.12 s; the bike no longer crab-walks across a lane with its nose locked to the track), and a lane change leans it into the
        turn it makes (the lateral acceleration, low-passed 0.15 s) */
-    { const vf=Math.max(2,(r.v||0)*(1-fr.k*lat)), psiT=isGate?0:Math.atan2(r.vl||0,vf)*sstep(0.3,2.0,r.v||0);
+    { const vf=Math.max(2,(r.v||0)*(1-fr.k*lat)), psiT=isGate?0:Math.atan2(r.vlD!=null?r.vlD:(r.vl||0),vf)*sstep(0.3,2.0,r.v||0);   /* (brief 74: r.vlD, the sideways speed as drawn, limits and all) */
       if(dt>0){ r.psi+=(psiT-r.psi)*Math.min(1,dt/(r.psiHold>0?0.35:0.12)); if(r.psiHold>0) r.psiHold-=dt; r.alF+=((r.air?0:(r.al||0))-r.alF)*Math.min(1,dt/0.15); }
       else if(!isFinite(r.psi)) r.psi=0; }
-    const hd=th+r.psi;   /* the bike's heading */
+    const hd=th+r.psi+(r.seam?r.seam.h:0);   /* the bike's heading (brief 74: plus what is left of the start path's seam) */
     let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.9,-0.32,0.32), yaw=-hd, pz=pitch+r.pa;
     if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=leanCap(sg*gl0,Math.abs(r.dab||0)); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004; }
