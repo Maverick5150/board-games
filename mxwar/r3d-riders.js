@@ -218,7 +218,7 @@ export function createRiders(list,opts){
     const za=M.film.instanceMatrix.array; za.fill(0); for(let k=0;k<n;k++) za[k*16+15]=1; }
   const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),film:M.film,fl:new Float32Array(n*16),filmLive:0,filmCap:lo?4:12,
     pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
-    rig:list.map((r,i)=>newRig(i)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
+    rig:list.map((r,i)=>newRig(i)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),nHiMax:opts.riderHiMax|0,bigPx:opts.riderBigPx||0,sz:new Float32Array(n),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
   /* scratch */
   R._m=new THREE.Matrix4(); R._q=new THREE.Quaternion(); R._e=new THREE.Euler(0,0,0,"YZX"); R._v=new THREE.Vector3(); R._s=new THREE.Vector3(1,1,1);
   return R;
@@ -299,9 +299,33 @@ export function shadowAt(R,k,x,y,z,th,sx,sz,alpha,gs,gl,op){
   _m1.set(fx*a,ux,lx*b,x+ux*0.05, fy*a,uy,ly*b,y+uy*0.05, fz*a,uz,lz*b,z+uz*0.05, 0,0,0,1); R.M.shadow.setMatrixAt(k,_m1);
 }
 export function tagAt(R,i,pos,size){ if(!size){ R.M.tag.setMatrixAt(i,_m1.makeScale(0,0,0)); return; } _m1.makeScale(size,size,size); _m1.setPosition(pos); R.M.tag.setMatrixAt(i,_m1); }
+/* brief 99: THE LEVEL OF DETAIL FROM THE CAMERA AS IT IS DRAWN. race3d.js step() places the camera AFTER the riders are posed, so a bike's level of detail (poseBike) and the riders' full model (commit) were chosen from the
+   PREVIOUS frame's camera: on every camera cut the first frame showed the biggest bike as the far model and the biggest rider thin. relod(R, cam) runs once the camera is final: it poses every bike again from what poseBike
+   was given (R.pb: the bike's matrix, the suspension, the wheels, the mud, the bars, the red plate) with the level of detail worked out from the camera now (the same depth rule as race3d.js: how big it is on the screen). */
+const _rS={compF:0,compR:0,spinF:0,spinR:0,mud:0,steer:0,red:false,lodD:0,lodCut:false,relod:true}, _rM=new THREE.Matrix4();
+export function relod(R,cam){
+  if(!R.pb||!cam) return;
+  cam.updateMatrixWorld(); const mi=cam.matrixWorldInverse.elements, cp=cam.position, th2=Math.tan(cam.fov*Math.PI/360), asp=cam.aspect, n=R.n, pb=R.pb, e=_rM.elements, S=_rS;
+  if(!R.relCam) R.relCam=new THREE.Vector3(1e9,0,0);
+  const cut=R.relCam.distanceToSquared(cp)>9; R.relCam.copy(cp);
+  let skipN=0;
+  for(let i=0;i<n;i++){
+    if(!R.vis[i]){ hideBike(R.M,i); continue; }
+    const o=i*PB;
+    if(R.probe){ const px=R.pos[i*3], py=R.pos[i*3+1]+0.6, pz=R.pos[i*3+2], qx=mi[0]*px+mi[4]*py+mi[8]*pz+mi[12], qy=mi[1]*px+mi[5]*py+mi[9]*pz+mi[13], qz=-(mi[2]*px+mi[6]*py+mi[10]*pz+mi[14]); (R.onS||(R.onS=new Uint8Array(n)))[i]=qz>0.5&&Math.abs(qx)<=th2*asp*qz+0.9&&Math.abs(qy)<=th2*qz+0.9?1:0; }   /* (the probe counts only bikes really in the picture) */
+    if(Math.abs(pb[o+12]-R.pos[i*3])+Math.abs(pb[o+14]-R.pos[i*3+2])>0.02){ skipN++; continue; }   /* (the instant replay poses the bikes itself and sets R.pos, not R.pb: such a bike keeps the pose and level of detail it was given) */
+    for(let k=0;k<16;k++) e[k]=pb[o+k];
+    const x=e[12], y=e[13]+0.6, z=e[14], vx=mi[0]*x+mi[4]*y+mi[8]*z+mi[12], vy=mi[1]*x+mi[5]*y+mi[9]*z+mi[13], dz=-(mi[2]*x+mi[6]*y+mi[10]*z+mi[14]), dd=Math.sqrt((x-cp.x)*(x-cp.x)+(y-cp.y)*(y-cp.y)+(z-cp.z)*(z-cp.z));
+    const off=dz<-1||Math.abs(vx)>th2*asp*dz+4||Math.abs(vy)>th2*dz+4;
+    S.lodD=(dz>0.5?Math.min(dd,dz*1.02):dd)*(th2/0.577)*(off?2.6:1); S.lodCut=cut;
+    S.compF=pb[o+16]; S.compR=pb[o+17]; S.spinF=pb[o+18]; S.spinR=pb[o+19]; S.mud=pb[o+20]>=0?pb[o+20]:0; S.steer=pb[o+21]; S.red=pb[o+22]>0;
+    poseBike(R.M,i,_rM,S);
+  }
+  R.skipN=skipN;   /* (the instant replay: the probe leaves those frames out) */
+}
 /* once a frame, after posing: the nearest riders (R.nHi, by distance to the camera) are drawn as the full model, the rest as the thin one; every buffer is uploaded.
    cam = the camera (its position), dt = the step just taken (the next frame's poses use it for their springs) */
-export function commit(R,cam,dt){
+export function commit(R,cam,dt,hp){
   const M=R.M; Object.keys(M).forEach(k=>{ if(M[k].instanceMatrix) M[k].instanceMatrix.needsUpdate=true; });
   if(M.shadow.instanceColor) M.shadow.instanceColor.needsUpdate=true;
   R.dt=dt>=1/240?Math.min(0.05,dt):0; if(dt>0){ R.t+=dt; R.U.uTime.value=R.t%1000; }
@@ -309,10 +333,16 @@ export function commit(R,cam,dt){
   /* who gets the full model: the riders IN VIEW, the nearest first by depth (a rider behind the lens or off the screen is the last to be chosen, the person's own rider is favoured) */
   if(cam) cam.updateMatrixWorld();   /* (the view matrix as the camera is NOW, not as the last draw left it: the same riders get the full model whatever was drawn before) */
   const mi=cam?cam.matrixWorldInverse.elements:null, pj=cam?cam.projectionMatrix.elements:null;
+  /* brief 99: the rider's size ON THE SCREEN decides. Each rider is a sphere of 1.2 m round his middle (1 m up the bike's ground point); he is IN VIEW if any of that sphere is, so the rider who fills a third of the
+     picture with his bike's wheels below the frame is the NEAREST one, not the last (the old test looked at the ground point alone: a rider close to the lens had it under the picture's edge and was ranked
+     behind every far rider: the thin model on the biggest rider of the screen). R.sz[i] = his height in pixels (1.8 m with the bike; hpx = the picture's height). */
+  const hpx=(hp>0?hp:720)*0.5, sz=R.sz;
   for(let i=0;i<n;i++) if(R.vis[i]){
-    let score=0;
-    if(mi){ const x=P[i*3], y=P[i*3+1], z=P[i*3+2], vz=mi[2]*x+mi[6]*y+mi[10]*z+mi[14];
-      if(vz<-0.2){ const vx=mi[0]*x+mi[4]*y+mi[8]*z+mi[12], vy=mi[1]*x+mi[5]*y+mi[9]*z+mi[13], k=1/(-vz), nx=vx*pj[0]*k, ny=vy*pj[5]*k; score=(Math.abs(nx)<1.3&&Math.abs(ny)<1.6)?-vz:1e3-vz; }
+    let score=0; sz[i]=0;
+    if(mi){ const x=P[i*3], y=P[i*3+1]+1.0, z=P[i*3+2], vz=mi[2]*x+mi[6]*y+mi[10]*z+mi[14];
+      if(vz<-0.3){ const vx=mi[0]*x+mi[4]*y+mi[8]*z+mi[12], vy=mi[1]*x+mi[5]*y+mi[9]*z+mi[13], k=1/(-vz), nx=vx*pj[0]*k, ny=vy*pj[5]*k, rx=1.2*pj[0]*k, ry=1.2*pj[5]*k; sz[i]=1.8*pj[5]*k*hpx;
+        score=(Math.abs(nx)<1+rx&&Math.abs(ny)<1+ry)?-vz:1e3-vz; }
+      else if(vz<1.0){ score=0.3; sz[i]=1e4; }   /* touching the lens: the biggest of all */
       else score=1e4-vz; }
     else score=i;
     if(R.me[i]) score*=0.3;
@@ -320,10 +350,14 @@ export function commit(R,cam,dt){
   /* sort the (index, score) pairs by score (n is at most 40) */
   const k=order.length/2, idx=[]; for(let j=0;j<k;j++) idx.push(j); idx.sort((a,b)=>order[a*2+1]-order[b*2+1]);
   const H=R.hiInst, L=R.loInst; let nh=0, nl=0;
-  for(let q=0;q<k;q++){ const i=order[idx[q]*2], hi=q<R.nHi, I=hi?H:L, s=hi?nh++:nl++;
+    /* the full model: the nearest R.nHi, and any rider taller than R.bigPx pixels up to R.nHiMax (a rider already full stays so down to 0.8 of that: no popping at the edge); the TV never shows its biggest rider thin */
+  const lv=R.lod, nMax=Math.max(R.nHi,R.nHiMax|0), bigPx=R.bigPx?R.bigPx*(hpx*2/720):1e9;   /* (R.bigPx is in pixels of a 720-high picture) */
+  for(let q=0;q<k;q++){ const i=order[idx[q]*2], hi=q<R.nHi||(q<nMax&&sz[i]>=bigPx*(lv[i]===1?0.8:1)); lv[i]=hi?1:0; const I=hi?H:L, s=hi?nh++:nl++;
+    if(R.probe&&order[idx[q]*2+1]<1e3&&sz[i]<5000&&R.onS&&R.onS[i]){ const pr=R.probe, K=M.bk; if(sz[i]>=pr.px){ pr.bigN++; if(!hi) pr.thinN++; if(K.cur[i]===K.sets.length-1&&K.sets[K.cur[i]].far&&sz[i]*0.72>=pr.px){ pr.farN++; if(pr.fd.length<60) pr.fd.push([+K.dist[i].toFixed(1),Math.round(sz[i]*0.72),q,i,+Math.hypot(P[i*3]-cam.position.x,P[i*3+1]-cam.position.y,P[i*3+2]-cam.position.z).toFixed(1),+cam.fov.toFixed(1),K.cur[i],R.vis[i]]); } } }
     I.A.array[s*4]=i; I.A.array[s*4+1]=R.team[i*3]; I.A.array[s*4+2]=R.team[i*3+1]; I.A.array[s*4+3]=R.team[i*3+2];
     I.B.array[s*4]=R.acc[i*3]; I.B.array[s*4+1]=R.acc[i*3+1]; I.B.array[s*4+2]=R.acc[i*3+2]; I.B.array[s*4+3]=R.wind[i];
     I.C.array[s*4]=R.mud[i]; I.C.array[s*4+1]=R.style[i]; I.C.array[s*4+2]=R.cell[i*2]; I.C.array[s*4+3]=R.cell[i*2+1]; I.D.array[s*4]=R.lens[i]; }
+  if(R.probe){ const pr=R.probe; if(R.skipN>0) pr.rep=(pr.rep||0)+1; if(R.skipN>0) pr.repF=pr.repF||0; pr.frames++; if(pr.thinN) pr.thinF++; if(pr.farN) pr.farF++; if(pr.thinN||pr.farN) pr.anyF++; pr.hist[Math.min(12,pr.bigN)]++; pr.thinN=0; pr.farN=0; pr.bigN=0; }
   H.A.needsUpdate=H.B.needsUpdate=H.C.needsUpdate=H.D.needsUpdate=true; L.A.needsUpdate=L.B.needsUpdate=L.C.needsUpdate=L.D.needsUpdate=true;
   const S=R.S; S.hiBody.geometry.instanceCount=nh; S.hiHelmet.geometry.instanceCount=nh; S.hiBack.geometry.instanceCount=nh; S.loBody.geometry.instanceCount=nl;
   if(S.hiShadow){ S.hiShadow.geometry.instanceCount=nh; S.hiShadow.visible=nh>0; }

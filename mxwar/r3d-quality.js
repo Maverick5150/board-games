@@ -62,7 +62,7 @@ export const TIERS={
     fx:{particles:160,scale:1},
     crowd:{detail:0.7,anim:false},   /* milestone 2 (QD look #5, "dark flat lower stands"): the crowd CARDS on the TV too (0.35 = none): +1 draw call, +28k triangles, +1.3 MB textures; no measurable frame cost here (table/ab-firetv.json). Reduce effects keeps 0.35 (Q.options) */
     scenery:{trees:0.4,terrain:0.5},
-    riders:{full:4,mid:6,near:14,far:40},riderHi:3,bikeLod:[8],bikeHi:0,dirtTier:"lo",replay:false,
+    riders:{full:4,mid:6,near:14,far:40},riderHi:3,riderHiMax:14,riderBigPx:100,bikeLod:[10],bikeHi:0,dirtTier:"lo",replay:false,
     stadium:{nearPeople:0,cardRows:3,twinkle:true,roofBanks:8,heroSigns:0,shaftI:0.065},   /* (milestone 2 merge, the stadium's request: the tier owns these; the values are the stadium's own defaults. cardRows = the cut-out rows when the tier draws no crowd cards; heroSigns 0: the simple world) */
     tex:{max:512,aniso:1,budgetMB:24},
     budget:{calls:46,tris:150000,geoMB:6}},   /* triangles 110k -> 150k (milestone 2): the target is now a Mali-G52 MC2 class stick (the CEO's 4K Max), not a G31 MP2; 150k x 30 fps is far below its vertex rate. Calls stay 46: the stick's CPU is the limit */
@@ -75,7 +75,7 @@ export const TIERS={
     fx:{particles:360,scale:1},
     crowd:{detail:0.7,anim:false},
     scenery:{trees:0.7,terrain:0.8},
-    riders:{full:8,mid:8,near:22,far:60},riderHi:4,bikeLod:[6,17],bikeHi:2,dirtTier:"hi",replay:true,
+    riders:{full:8,mid:8,near:22,far:60},riderHi:4,riderHiMax:7,riderBigPx:100,bikeLod:[6,17],bikeHi:2,dirtTier:"hi",replay:false,
     stadium:{nearPeople:0,cardRows:3,twinkle:true,roofBanks:12,heroSigns:22,shaftI:0.065},
     tex:{max:1024,aniso:4,budgetMB:48},
     budget:{calls:60,tris:200000,geoMB:10}},
@@ -443,7 +443,7 @@ export function createQuality(env){
   Q.options=function(LO){
     const e=LO&&tierId!=="lite"?TIERS.firetv:tier;
     return {lo:!!(LO||e.lo),tier:e.id,rank:e.rank,label:e.label,shadow:e.shadow,post:e.post,fog:e.fog,fx:e.fx,crowd:e.crowd,scenery:e.scenery,riders:e.riders,tex:e.tex,res:e.res,budget:e.budget,
-      particles:e.fx.particles,texMax:e.tex.max,aniso:e.tex.aniso,crowdDetail:LO?Math.min(0.35,e.crowd.detail):e.crowd.detail,crowdAnim:e.crowd.anim,trees:e.scenery.trees,terrainDetail:e.scenery.terrain,riderLod:e.riders,riderHi:e.riderHi,bikeLod:e.bikeLod,bikeHi:e.bikeHi,dirtTier:e.dirtTier,replay:e.replay!==false,
+      particles:e.fx.particles,texMax:e.tex.max,aniso:e.tex.aniso,crowdDetail:LO?Math.min(0.35,e.crowd.detail):e.crowd.detail,crowdAnim:e.crowd.anim,trees:e.scenery.trees,terrainDetail:e.scenery.terrain,riderLod:e.riders,riderHi:e.riderHi,riderHiMax:e.riderHiMax,riderBigPx:e.riderBigPx,bikeLod:e.bikeLod,bikeHi:e.bikeHi,dirtTier:e.dirtTier,replay:e.replay!==false,
       /* the stadium's milestone 2 flags (r3d-stadium-bowl.js reads them): Reduce effects / reduced motion ask for a still, simpler world: no phone flashes, no cut-out rows, no 3D front rows */
       nearPeople:LO?0:e.stadium.nearPeople,cardRows:LO?0:e.stadium.cardRows,twinkle:LO?false:e.stadium.twinkle,roofBanks:e.stadium.roofBanks,heroSigns:e.stadium.heroSigns,shaftI:e.stadium.shaftI,
       live:live,key:e.id+(LO?"+lo":"")};
