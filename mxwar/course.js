@@ -411,6 +411,10 @@ function startPath(C,Lo){
   var t=new Float64Array(tot+1); t[0]=0;
   for(k=0;k<tot;k++) t[k+1]=t[k]+C.ds/Math.max(0.6,(v[k]+v[k+1])/2);
   C.v1=v; C.t1=t; C.n1=St.n; C.D1=tot*C.ds; C.T1=t[tot];
+  /* brief 76 (fix25, the outdoor slip frame): lap 1's loop part is nl samples long (rounded) but the road from the join to the line is d0, up to half a sample (0.25 m) more or less, so at
+     the line a bike was drawn 0.24 m BACK along the loop in one frame (Southwick: s 0.19 -> 0.05; a stall drawn up to 164 deg off the path, every rider, every lap 1 -> 2). The loop
+     position on lap 1 is stretched by k1 (0.9999 .. 1.0001) so it reaches the line exactly at D1. Drawing only: D1, T1, the profile and the lap times are as before */
+  C.k1=nl>0&&C.kind==="outdoor"?d0/(nl*C.ds):1;   /* (outdoor courses for now: the stadium lab stays as it was, brief 76; the same seam is there, queued) */
 }
 /* race distance D (the gate = 0; lap 1 ends at D1, then every lap is L) -> where the rider is */
 function atD(C,D,o){
@@ -419,7 +423,7 @@ function atD(C,D,o){
   if(D<C.D1){
     o.lap=1;
     if(C.S.n&&D<C.Ls){ o.onStart=true; o.d=D; o.s=-1; return o; }
-    o.onStart=false; o.s=wrap(C,C.join+(D-C.Ls)); o.d=D; return o;
+    o.onStart=false; o.s=wrap(C,C.join+(D-C.Ls)*(C.k1||1)); o.d=D; return o;
   }
   var x=D-C.D1, n=Math.floor(x/C.L); o.lap=2+n; o.onStart=false; o.s=x-n*C.L; o.d=D; return o;
 }
@@ -444,7 +448,7 @@ function lapStartD(C,n){ return n<=1?0:C.D1+(n-2)*C.L; }
 /* the race distance in lap n where the loop distance is s (null if lap 1 doesn't pass there) */
 function dInLap(C,n,s){
   s=wrap(C,s);
-  if(n<=1){ var d=C.Ls+wrap(C,s-C.join); return d<=C.D1?d:null; }
+  if(n<=1){ var d=C.Ls+wrap(C,s-C.join)/(C.k1||1); return d<=C.D1?d:null; }
   return C.D1+(n-2)*C.L+s;
 }
 /* the start path's point at distance d */
