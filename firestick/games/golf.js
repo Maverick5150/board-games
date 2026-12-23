@@ -453,7 +453,7 @@
     var i0; for (i0 = 0; i0 < n; i0++) asq.push(0);
     $("gfVer").textContent = version.name;
     $("gfDecks").textContent = plural(G.nd, "deck");
-    H.music("rummy500");
+    H.music(ID);   // golf/music.js: the solo page's own style
     var ZERO = { x: 0, y: 0, r: 0, k: 1 };
     var UNDER = [{ dx: 0, dy: 0, r: 0 }, { dx: -.07, dy: .035, r: -6 }, { dx: .06, dy: .06, r: 5 }];   // the discard pile: the top card and two under it (they are public cards too)
 
@@ -1265,7 +1265,8 @@
     $("gfStat").textContent = G.winners.length > 1 ? "A tie at the top" : wn + " wins the game!"; H.status(esc($("gfStat").textContent));
     await wait(5400);
     if (!H.live()) return;
-    H.over(wn);
+    var pairs = 0, best = null; G.players.forEach(function (p) { pairs += p.st.cancels | 0; }); G.hs.forEach(function (h) { h.forEach(function (v) { if (best === null || v < best) best = v; }); });   // brief 104: the solo page's facts
+    H.over(wn, [[G.hs.length === 1 ? "hole" : "holes", G.hs.length], ["lowest hole", best === null ? "-" : String(best).replace("-", "\u2212")], [pairs === 1 ? "pair made" : "pairs made", pairs]]);
     var tv = $("gft"); if (tv) { tv.classList.add("is-over"); setTimeout(function () { if (H.live()) repaintTable(); }, 60); }   // the host adds New Game under the hint bar
   }
 

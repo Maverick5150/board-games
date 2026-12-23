@@ -361,7 +361,7 @@
     frame.style.setProperty("--P", P);
     $("mkVer").textContent = version.name;
     $("mkRule").textContent = OW ? "12 houses · capture 25" : P + " houses · " + O.seeds + " seeds" + (O.swap ? " · pie rule" : "");
-    H.music("rummy500");
+    H.music(ID);   // mancala/music.js: the solo page's own style
 
     // ---- the board: the cups and the two stores, placed in units of one cell ----
     (function buildBoard() {
@@ -803,7 +803,8 @@
     underText((WHYTXT[G.why] || "") + (G.winner >= 0 ? " " + esc(w) + " takes it " + G.b[storeOf(P, G.winner)] + " to " + G.b[storeOf(P, 1 - G.winner)] + "." : " " + G.b[storeOf(P, 0)] + " each."));
     await wait(700);
     if (!H.live()) return;
-    H.over(w);
+    var ma = G.players[0].st, mb = G.players[1].st, mc = ma.caps + mb.caps, mx = ma.extras + mb.extras, mf = [[G.ply === 1 ? "move" : "moves", G.ply], [mc === 1 ? "capture" : "captures", mc]]; if (O.version !== "oware") mf.push([mx === 1 ? "extra turn" : "extra turns", mx]); mf.push(["longest sow", Math.max(ma.longest, mb.longest)]);   // brief 104: the solo page's facts
+    H.over(w, mf);
     var tv = $("mkt"); if (tv) { tv.classList.add("is-over"); setTimeout(function () { if (H.live()) layoutBoard(); }, 60); }   // the host adds New Game under the hint bar
   }
 

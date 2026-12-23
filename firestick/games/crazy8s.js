@@ -507,7 +507,7 @@
     var keyDeal = false, keyRes = null, skipDeal = false, tags = {}, tagT = {}, fpShow = !resumed, lastTop = -1;
     $("c8Ver").textContent = version.name;
     $("c8Tgt").textContent = TARGET ? "Play to " + TARGET : "One round";
-    H.music("rummy500");
+    H.music(ID);   // crazy8s/music.js: the solo page's own style
     var ZERO = { x: 0, y: 0, r: 0, k: 1 };
     var UNDER = [{ dx: 0, dy: 0, r: 0 }, { dx: -.08, dy: .035, r: -7 }, { dx: .07, dy: .06, r: 6 }];   // the discard pile: the top card and two under it (public cards)
 
@@ -1209,7 +1209,8 @@
     $("c8Stat").textContent = G.winners.length > 1 ? "A tie at the top" : wn + " wins the match!"; H.status(esc($("c8Stat").textContent));
     await wait(5400);
     if (!H.live()) return;
-    H.over(wn);
+    var plays = 0, eights = 0; G.players.forEach(function (p) { plays += p.st.plays | 0; eights += p.st.eights | 0; });   // brief 104: the solo page's facts
+    H.over(wn, [[G.round === 1 ? "round" : "rounds", G.round], [plays === 1 ? "card played" : "cards played", plays], [eights === 1 ? "8 played" : "8s played", eights]]);
     var tv = $("c8t"); if (tv) { tv.classList.add("is-over"); setTimeout(function () { if (H.live()) { repaintTable(); if (ROUND && ROUND.on) fitOver(); } }, 60); }   // the host adds New Game under the hint bar
   }
 

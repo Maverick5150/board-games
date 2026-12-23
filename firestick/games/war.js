@@ -868,7 +868,7 @@
     H.hint("Game over");
     H.sfx("win");
     await banner(G.winner >= 0 ? win + " wins!" : "A draw", G.winner >= 0 ? win + why : "Between " + listNames((G.draw || []).map(nm)), dl(1800), "win");
-    H.over(win || "Nobody");
+    H.over(win || "Nobody", [[G.battle === 1 ? "battle" : "battles", G.battle], [G.stats.wars === 1 ? "war" : "wars", G.stats.wars], ["biggest pot", G.stats.pot]]);   // brief 104: the solo page's facts
     var wp = $("wpt"); if (wp) { wp.classList.add("is-over"); setTimeout(function () { if (layout()) { renderCards(); sync(); } }, 60); }   // the host adds New Game under the hint bar
   }
 

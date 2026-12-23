@@ -931,7 +931,8 @@
     await wait(5400);
     if (!H.live()) return;
     stats.overCalls = (stats.overCalls || 0) + 1;   // test hook: H.over is called exactly once a game
-    H.over(wn);
+    var yz = 0, ubn = 0, zr = 0; E.standings(G).forEach(function (r) { yz += r.yahtzees; if (r.upperBonus) ubn++; zr += r.zeros; });   // brief 104: the solo page's facts
+    H.over(wn, [["rounds", G.R], [yz === 1 ? WORD : WORD + "s", yz], [ubn === 1 ? "upper bonus" : "upper bonuses", ubn], [zr === 1 ? "zero" : "zeros", zr]]);
   }
 
   PG.define(ID, {

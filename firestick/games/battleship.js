@@ -332,7 +332,7 @@
     var askOpen = {}, placeAsk = [0, 0], SNAP = [null, null], revealed = false, mv = null;
     function ph() { return busy && mv ? mv.kind : G.ph; }                       // the phase the table shows (the engine is a move ahead while a move is animated)
     function curSeat() { return busy && mv ? mv.s : G.cur; }
-    H.music("rummy500");
+    H.music(ID);   // battleship/music.js: the solo page's own style
 
     // ---- the two charts (built once; the cells are painted from the display state D) ----
     (function build() {
@@ -763,7 +763,8 @@
     var tv = $("bst"); if (tv) { tv.classList.add("is-over"); setTimeout(function () { if (H.live()) layoutBoard(); }, 60); }   // the host adds New Game under the hint bar
     await wait(7000);
     if (!H.live()) return;
-    H.over(w);
+    var vr = E.standings(G).filter(function (r) { return r.win; })[0] || E.standings(G)[0];   // brief 104: the winner's shooting, as the solo page says it
+    H.over(w, [[vr.shots === 1 ? "shot" : "shots", vr.shots], [vr.hits === 1 ? "hit" : "hits", vr.hits], ["accuracy", Math.round((vr.acc || 0) * 100) + "%"]]);
   }
 
   PG.define(ID, {

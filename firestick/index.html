@@ -70,6 +70,7 @@
   .bg-win.ps-many .bg-win__medal{width:6.5rem;height:5.5rem;margin-bottom:.25rem;}
   .bg-win.ps-many .bg-win__title{margin:.15rem 0 .1rem;}
   .bg-win.ps-many .bg-win__stats{margin-top:.5rem;}
+  .bg-win__stats{position:relative;left:50%;width:max-content;max-width:min(92vw,66rem);transform:translateX(-50%);}   /* brief 104: the game's own numbers and players / phones / time stay on ONE row, wider than the card: a second row pushed the medal off a 960x540 screen */
   .ps-stand li{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui);color:var(--text-1);}
   .ps-stand li:first-child{box-shadow:inset 0 0 0 2px var(--gold-300);}
   .ps-stand__n{min-width:1.4rem;font:400 var(--fs-md)/1 var(--font-display);color:var(--gold-200);}
@@ -977,6 +978,7 @@ function dressTiles(){ var B=BG(); if(!B||!B.icon) return;
   Array.prototype.forEach.call(document.querySelectorAll("#cards .gc"),function(t){ var g=t.getAttribute("data-game"), sl=t.querySelector(".bg-tile__seal"), bd=t.querySelector(".bg-tile__badge");
     if(sl&&!sl.firstChild&&B.icon.seal) sl.innerHTML=B.icon(B.icon.seal(g)); if(bd&&!bd.querySelector("svg")) bd.insertAdjacentHTML("afterbegin",B.icon("user")); }); }
 function screenSelect(){
+  if(screenState==="lobby"&&!psMode) lastKeep();   // brief 103: leaving a lobby keeps what was chosen in it
   psFlushDirty(); psStop(); psCols=null; psEnv=null; psMode=false; psRes=null;   // brief 63: a game left by Back keeps its last write; nothing of a saved game or a lobby stays
   rulesNow=null; rulesTo={}; runId++; pgEnd(); closeFirstShow(); closeRulingSheet(); rjReset(); settlePending(); noWait=false; inLobby=true; screenState="select"; gameSnap=null; viewHandler=null; leaveHandler=null; unguardHistory(); closeWin(); Skins.apply("party"); Sound.music("menu"); setBack(window.AndroidTV?"Exit":"Hub", true);
   closeRoom(psQuitMsg||"The host went back to the game menu."); psQuitMsg="";                  // each game gets its own brand-new room (psQuitMsg: Save and quit says so on the phones)
@@ -1097,9 +1099,39 @@ window.addEventListener("popstate",function(){
 });
 window.addEventListener("beforeunload",function(e){ if(screenState==="game"&&!gameOver){ e.preventDefault(); e.returnValue=""; return ""; } });
 function attr(s){ return esc(s).replace(/"/g,"&quot;"); }
+/* ============================================================
+   THE LOBBY REMEMBERS (brief 103; the CEO's rule "Anything done on the solo should be done in party mode": every solo page keeps your last choices). A game's lobby opens on what this TV used for it the last
+   time: the Version, every rule row, the board or season, Expert computers, and the number of computers when somebody picked one (Game speed and Computer skill were remembered already, for all games together).
+   One small record per game in this TV's storage, key "bgfs_last_<game>": {v:1, b: the game's own starting settings that day, s: the settings}. Written when a game starts and when the lobby is left.
+   A record that cannot be read, or made while the game's starting settings were different (a later version of the site changed them), is dropped: the lobby then opens on the standard rules, as before.
+   "Standard rules" in the lobby puts everything back. A saved game that is continued brings its own settings (psStart) and does not change the record.
+   ============================================================ */
+var cpuPicked=false, lastOn=false;   // cpuPicked: somebody pressed a number under "Computer players" (now or last time): only then it is remembered, else the computers fill the table as usual. lastOn: this lobby opened on last time's settings
+function lobbyStandard(){ monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{},tint:false}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); cpuCount=3; cpuPicked=false; }   // every game's standard rules
+function lobbyApply(s){ if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{},tint:!!s.rk.tint}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.tr&&chosenGame==="trouble") trCfg=trClean(s.tr); if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); }
+function lobbyCfg(){ var g=chosenGame, o={mono:g==="monopoly"?monoRules:null,rv:g==="rummy500"?rvCfg:null,rk:g==="risk"?rkCfg:null,un:g==="uno"?unCfg:null,sc:g==="scatter"?scCfg:null,tr:g==="trouble"?trCfg:null}; if(plugE()) o.pg=pgCfg; return o; }   // a plugin game's lobby settings ride in "pg"
+function lobbyBase(){ var g=chosenGame; return JSON.stringify(plugE()?pgDefaults():g==="rummy500"?rvStart():g==="monopoly"?JSON.parse(MONO_DEFAULT):{}); }
+function lastKeep(){
+  if(!chosenGame) return;
+  try{ var s=JSON.parse(JSON.stringify(lobbyCfg())); s.cpu=cpuPicked?cpuCount:null; if(s.pg){ delete s.pg.resume; if(s.pg.youngest) s.pg.youngest=0; }   // (who is the youngest belongs to one evening: asked again)
+    localStorage.setItem("bgfs_last_"+chosenGame,JSON.stringify({v:1,b:lobbyBase(),s:s})); }catch(e){}
+}
+function lastApply(){
+  var k="bgfs_last_"+chosenGame, t=null; lastOn=false; try{ t=localStorage.getItem(k); }catch(e){}
+  if(!t) return;
+  try{
+    var o=JSON.parse(t); if(!o||o.v!==1||!o.s||o.b!==lobbyBase()) throw new Error("another version");
+    lobbyApply(o.s); var g=chosenGame; if(g==="rummy500") rvOpts(); else if(g==="risk") rkOpts(); else if(g==="uno") unOpts(); else if(g==="scatter") scOpts(); else if(g==="trouble") trRules();
+    if((g==="rummy500"||g==="risk"||g==="uno"||g==="scatter")&&!versionName()) throw new Error("no such Version");
+    if(typeof o.s.cpu==="number"&&o.s.cpu>=0&&o.s.cpu<=16){ cpuCount=Math.floor(o.s.cpu); cpuPicked=true; }
+    var now=JSON.parse(JSON.stringify(lobbyCfg())), std; if(now.pg) delete now.pg.youngest; now=JSON.stringify(now); var keep=[monoRules,rvCfg,rkCfg,unCfg,scCfg,trCfg,pgCfg,cpuCount,cpuPicked]; lobbyStandard(); std=JSON.parse(JSON.stringify(lobbyCfg())); if(std.pg) delete std.pg.youngest;
+    monoRules=keep[0]; rvCfg=keep[1]; rkCfg=keep[2]; unCfg=keep[3]; scCfg=keep[4]; trCfg=keep[5]; pgCfg=keep[6]; cpuCount=keep[7]; cpuPicked=keep[8]; lastOn=now!==JSON.stringify(std)||cpuPicked;   // the line under Save and load only appears when something differs from the standard rules
+  }catch(e){ try{ localStorage.removeItem(k); }catch(x){} lobbyStandard(); }
+}
+try{ window.addEventListener("pagehide",function(){ if(screenState==="lobby"&&!psMode) lastKeep(); }); }catch(e){}
 function screenLobby(){
-  monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{},tint:false}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}};      // every game opens on the standard rules
-  pgCfg=pgDefaults(); pgLobbyMark(); rulesNow=null; rulesTo={}; pgRuleSnap=null;   // a plugin game opens on its official rules too
+  lobbyStandard(); lastApply();      // the standard rules, then what this TV used the last time (brief 103)
+  pgLobbyMark(); rulesNow=null; rulesTo={}; pgRuleSnap=null;   // a plugin game opens on its official rules too
   psCols=null; psRes=null; psStop(); inLobby=true; screenState="lobby"; setBack("Back", true); Skins.apply(chosenGame); Sound.music(chosenGame);
   startRoom();                                                          // new random code + new QR for this game
   guardHistory();
@@ -1123,7 +1155,7 @@ function screenLobby(){
     (chosenGame==="scatter"?rule("scbox"):"")+
     (chosenGame==="trouble"?rule("trbox"):"")+
     (plugD()&&plugD().lobby?rule("pgbox"):"")+
-    '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Save and load</h2></div><div id="svbar"></div></section></div></div>';
+    '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Save and load</h2></div>'+(lastOn?'<p class="ps-line" id="psLast">These are your settings from last time. Press Standard rules to go back to the usual ones.</p>':'')+'<div id="svbar"></div></section></div></div>';
   paintIcons();
   renderLobby();
   if(chosenGame==="monopoly") renderRules();
@@ -1135,9 +1167,9 @@ function screenLobby(){
   renderPgRules();
   var redrawRules=function(){ renderPgRules(); if(chosenGame==="scatter") renderScRules(); if(chosenGame==="monopoly") renderRules(); if(chosenGame==="rummy500") renderRvRules(); if(chosenGame==="risk") renderRkRules(); if(chosenGame==="uno") renderUnRules(); if(chosenGame==="trouble") renderTrRules(); renderLobby(); };
   Saves.bar({game:"party-"+chosenGame,el:$("svbar"),
-    getSettings:function(){ var o={cpu:cpuCount,pace:PACE,speed:modeOfPace(PACE),skill:CPU_SKILL,mono:chosenGame==="monopoly"?monoRules:null,rv:chosenGame==="rummy500"?rvCfg:null,rk:chosenGame==="risk"?rkCfg:null,un:chosenGame==="uno"?unCfg:null,sc:chosenGame==="scatter"?scCfg:null,tr:chosenGame==="trouble"?trCfg:null}; if(plugE()) o.pg=pgCfg; return o; },   // a plugin game's lobby settings ride in "pg" (built-in games: unchanged)
-    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{},tint:!!s.rk.tint}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.tr&&chosenGame==="trouble") trCfg=trClean(s.tr); if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); redrawRules(); },
-    standard:function(){ cpuCount=3; setSpeedMode("medium"); setCpuSkill("normal"); monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{},tint:false}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); redrawRules(); }});
+    getSettings:function(){ var o=lobbyCfg(); o.cpu=cpuCount; o.pace=PACE; o.speed=modeOfPace(PACE); o.skill=CPU_SKILL; return o; },
+    applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); lobbyApply(s); cpuPicked=s.cpu!=null; redrawRules(); },
+    standard:function(){ setSpeedMode("medium"); setCpuSkill("normal"); lobbyStandard(); lastOn=false; var ln=$("psLast"); if(ln) ln.remove(); redrawRules(); }});
   dressSaveBar();
   psLobbyLoad();   // brief 63: a saved game of this game is offered first ("Continue last game")
   broadcastLobby();
@@ -1198,7 +1230,7 @@ function renderLobby(){
   var cb=$("cpuBtns");
   if(cb){
     cb.innerHTML=order.map(function(_,i){ return i; }).map(function(n){ var off=(n>maxC||teams); return '<button type="button" class="aibtn'+(n===cpuCount?" on":"")+'" aria-pressed="'+(n===cpuCount)+'"'+(off?' disabled':'')+' data-n="'+n+'">'+n+'</button>'; }).join("");
-    cb.querySelectorAll("button:not([disabled])").forEach(function(b){ b.onclick=function(){ cpuCount=+b.dataset.n; renderLobby(); }; });
+    cb.querySelectorAll("button:not([disabled])").forEach(function(b){ b.onclick=function(){ cpuCount=+b.dataset.n; cpuPicked=true; renderLobby(); }; });
   }
   var total=Math.min(order.length, seated+cpuCount);
   if(chosenGame==="rummy500"&&total!==rvSeatCount){ rvSeatCount=total; if($("rvbox")) renderRvRules(); }   // the starting-hand choices follow the player count
@@ -1617,7 +1649,7 @@ function cfgSnap(){ try{ return JSON.stringify({cpu:cpuCount,mono:monoRules,rv:r
 function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; if(o.mono) monoRules=o.mono; if(o.rv) rvCfg=o.rv; if(o.rk) rkCfg=o.rk; if(o.un) unCfg=o.un; if(o.sc) scCfg=o.sc; if(o.tr) trCfg=trClean(o.tr); if(o.pg&&plugE()) pgCfg=o.pg; }catch(e){} }
 function startGame(){
   var again=rematching, cont=psRes; rematching=false;   // Play again (playAgain below): the same seats, names and rules, a new game. cont: a saved game is being continued (psStart): its seats, computers' names and rules are already back
-  if(again) drawCpuNames(true); else { if(plugD()){ try{ renderPgRules(); }catch(e){} } if(!cont) drawCpuNames(); rematchSnap=cfgSnap(); trP1=null; }   // trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
+  if(again) drawCpuNames(true); else { if(plugD()){ try{ renderPgRules(); }catch(e){} } if(!cont){ drawCpuNames(); lastKeep(); } rematchSnap=cfgSnap(); trP1=null; }   // trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
   lastOverMsg=null; gsReset(); skillHooks=[]; psStop();   // psStop: the last game's saver ends; a game that opts in registers its own
   rjReset(); gameCols=computeActive(ORDER()); cpuAtStart=gameCols.filter(function(c){ return !seat[c]; }); hidMs=0; hidAt=document.hidden?Date.now():0; Object.keys(seat).forEach(function(c){ lastSeen[seat[c]]=Date.now(); });   // getting back in: this game's seats; the games set rejoinHandler / awayFn
   inLobby=false; gameOver=false; leaveHandler=null; standFn=null; lastStand=null; Sound.skip(); winnerName=""; gameStartedAt=Date.now()-(cont&&cont.env&&cont.env.ms>0?cont.env.ms:0); gamePhones=Object.keys(seat).length; gamePlayers=computeActive(ORDER()).length;   // each game sets its own leaveHandler
@@ -3527,7 +3559,7 @@ function openVictory(){
   var B=BG(); if(!B||!B.win||winShown||!gameOver) return false;
   if(menuOpen()) return false;   // a win while the Menu is open: its See the result opens the Victory screen
   var wn=winnerName||"Someone", team=/ & /.test(wn), rm=canPlayAgain();
-  winShown=true; winEl=document.createElement("div"); winEl.className="bg-win"+(lastStand&&lastStand.length>10?" ps-many":""); winEl.id="winBox"; winEl.setAttribute("aria-labelledby","winTitle");
+  winShown=true; winEl=document.createElement("div"); winEl.className="bg-win"+(lastStand&&(lastStand.length>10||lastStand.length>4&&lastStats)?" ps-many":""); winEl.id="winBox"; winEl.setAttribute("aria-labelledby","winTitle");
   winEl.innerHTML='<div class="bg-win__scrim"></div><div class="bg-win__rays"></div><div class="bg-win__card"><div class="bg-win__medal"></div><p class="bg-eyebrow">Game over · '+esc(gameTitle(chosenGame))+'</p><h2 class="bg-win__title" id="winTitle">Victory</h2>'+
     '<p class="bg-win__sub"><b>'+esc(wn)+'</b> '+(team?"win":"wins")+' the game.</p>'+standHTML(lastStand)+'<ul class="bg-stats bg-win__stats">'+statPills(lastStats)+'<li class="bg-stat"><b>'+gamePlayers+'</b><span>players</span></li><li class="bg-stat"><b>'+gamePhones+'</b><span>'+(gamePhones===1?"phone":"phones")+'</span></li><li class="bg-stat"><b>'+fmtTime(Date.now()-gameStartedAt)+'</b><span>time</span></li></ul>'+
     '<div class="bg-win__actions"><button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winBoard">See the board</button><button class="bg-btn '+(rm?'bg-btn--secondary':'bg-btn--primary')+' bg-btn--lg" type="button" id="winAgain"><span data-icon="play" aria-hidden="true"></span>New game</button>'+

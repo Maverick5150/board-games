@@ -440,7 +440,7 @@
     var i0; for (i0 = 0; i0 < n; i0++) asq.push(0);
     $("trVer").textContent = version.name;
     $("trDecks").textContent = plural(G.nd, "deck");
-    H.music("rummy500");
+    H.music(ID);   // trash/music.js: the solo page's own style
     var ZERO = { x: 0, y: 0, r: 0, k: 1 };
     var UNDER = [{ dx: 0, dy: 0, r: 0 }, { dx: -.07, dy: .035, r: -6 }, { dx: .06, dy: .06, r: 5 }];   // the discard pile: the top card and two under it (they are public cards too)
 
@@ -1210,7 +1210,8 @@
     $("trStat").textContent = G.winners.length > 1 ? "A tie at the top" : wn + " wins the game!"; H.status(esc($("trStat").textContent));
     await wait(5400);
     if (!H.live()) return;
-    H.over(wn);
+    var wilds = 0; G.players.forEach(function (p) { wilds += p.st.wilds | 0; });   // brief 104: the solo page's facts
+    H.over(wn, [[G.hist.length === 1 ? "round" : "rounds", G.hist.length], ["fewest cards", Math.min.apply(null, G.sz)], [wilds === 1 ? "wild card played" : "wild cards played", wilds]]);
     var tv = $("trt"); if (tv) { tv.classList.add("is-over"); setTimeout(function () { if (H.live()) repaintTable(); }, 60); }   // the host adds New Game under the hint bar
   }
 

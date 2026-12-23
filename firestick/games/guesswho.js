@@ -402,7 +402,7 @@
     var askOpen = {}, askN = [0, 0], SNAP = [null, null], mv = null, ent = [], btw = null, gateRes = null, gateTv = false, lastGuess = null, say = null;
     function ph() { return busy && mv ? mv.kind : G.ph; }                       // the phase the table shows (the engine is a move ahead while a move is animated)
     function curSeat() { return busy && mv ? mv.s : G.cur; }
-    H.music("rummy500");
+    H.music(ID);   // guesswho/music.js: the solo page's own style
 
     // ---- the two galleries (built once; a face is dimmed from the display state D) ----
     (function build() {
@@ -869,7 +869,8 @@
     await wait(7000);
     var tv = $("gwt"); if (tv) tv.classList.add("is-over");   // the host adds New Game under the hint bar: leave it room
     if (!H.live()) return;
-    H.over(w);
+    var gr = E.standings(G), wr = gr.filter(function (r) { return r.win; })[0] || gr[0], lr = gr.filter(function (r) { return !r.win; })[0] || gr[1];   // brief 104: the solo page's facts
+    H.over(w, [["questions, " + String(nm(wr.s)).slice(0, 12), wr.asked], ["questions, " + String(nm(lr.s)).slice(0, 12), lr.asked], [wr.left === 1 ? "face left" : "faces left", wr.left]]);
   }
 
   PG.define(ID, {

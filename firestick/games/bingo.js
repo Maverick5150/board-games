@@ -731,7 +731,8 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
       pushAll();
       var G2 = T.G, nm2 = G2.winners.length ? joinNames(G2.winners.map(nameOf)) : "Nobody";
       var bar = document.querySelector(".bgt"); if (bar) bar.classList.add("is-over");
-      H.over(nm2);
+      var balls = 0, seenR = {}; G2.hist.forEach(function (h) { seenR[h.round] = Math.max(seenR[h.round] || 0, h.at | 0); }); seenR[G2.round] = G2.calls.length; Object.keys(seenR).forEach(function (r) { balls += seenR[r]; });   // brief 104: every ball of every game
+      H.over(nm2, [[G2.round === 1 ? "game" : "games", G2.round], [balls === 1 ? "ball called" : "balls called", balls]]);
     }
     H.onEnd(function () { clearInterval(loopT); clearTimeout(pushT); clearTimeout(saveT); Object.keys(sayT).forEach(function (k) { clearTimeout(sayT[k]); }); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
 

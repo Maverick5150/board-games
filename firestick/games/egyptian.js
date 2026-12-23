@@ -1059,7 +1059,7 @@
       $("egtStat").textContent = w + " wins!"; H.status(esc(w + " wins!")); H.hint("Game over"); H.sfx("win");
       await banner(w + " wins!", why + (fast ? " Fastest slap: " + nm(fast.s) + ", " + fast.ms + " ms." : ""), dl(1800), "win");
       if (!H.live()) return;
-      H.over(w);
+      H.over(w, [[G.stats.plays === 1 ? "card played" : "cards played", G.stats.plays], [G.stats.slaps === 1 ? "slap won" : "slaps won", G.stats.slaps], ["biggest pile", G.stats.biggest]]);   // brief 104: the solo page's facts
       var eg = $("egt"); if (eg) { eg.classList.add("is-over"); setTimeout(function () { if (H.live() && layout()) renderPile(); }, 60); }   // the host adds New Game under the hint bar
     }
 

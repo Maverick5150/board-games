@@ -274,7 +274,7 @@
     $("c4Rule").textContent = O.version === "pop10" ? "Keep " + O.target : (O.k === 4 ? "Four" : plural(O.k, "in a row")) + " in a row".replace(/^ in a row$/, "") + (O.pop ? " · pop" : "");
     if (O.version !== "pop10") $("c4Rule").textContent = W + " x " + HT + " · " + ({ 3: "three", 4: "four", 5: "five", 6: "six" }[O.k] || O.k) + " in a row" + (O.pop ? " · pop" : "");
     else $("c4Rule").textContent = W + " x " + HT + " · keep " + O.target;
-    H.music("rummy500");
+    H.music(ID);   // connect4/music.js: the solo page's own style
 
     // ---- the plate: one rounded blue sheet with a round hole for every cell (even-odd), drawn over the discs ----
     (function buildPlate() {
@@ -692,7 +692,8 @@
     $("c4Stat").textContent = G.winner >= 0 ? w + " wins!" : "A draw: nobody wins"; H.status(esc(G.winner >= 0 ? w + " wins!" : "A draw"));
     await wait(700);
     if (!H.live()) return;
-    H.over(w);
+    var pops = G.players[0].st.pops + G.players[1].st.pops, facts = [[G.ply === 1 ? "move" : "moves", G.ply], ["longest line", Math.max(E.longestRun(G, 0), E.longestRun(G, 1))]]; if (G.o.pop) facts.push([pops === 1 ? "pop" : "pops", pops]);   // brief 104: the solo page's facts
+    H.over(w, facts);
     var tv = $("c4t"); if (tv) { tv.classList.add("is-over"); setTimeout(function () { if (H.live()) layout(); }, 60); }   // the host adds New Game under the hint bar
   }
 

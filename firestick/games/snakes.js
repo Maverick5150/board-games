@@ -603,7 +603,7 @@
     status(nm(G.winner) + " wins!", G.winner);
     H.hint("Game over");
     await wait(700);
-    H.over(nm(G.winner));
+    H.over(nm(G.winner), [[G.o.spinner ? (G.stats.rolls === 1 ? "spin" : "spins") : (G.stats.rolls === 1 ? "roll" : "rolls"), G.stats.rolls], [G.stats.ladders === 1 ? "ladder" : "ladders", G.stats.ladders], [G.stats.snakes === 1 ? "snake" : "snakes", G.stats.snakes]]);   // brief 104: the solo page's facts
     var sn = $("snp"); if (sn) { sn.classList.add("is-over"); layout(); renderTokens(); }   // the host adds New Game under the hint bar
   }
 

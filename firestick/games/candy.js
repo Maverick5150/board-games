@@ -751,7 +751,7 @@
     status(nm(G.winner) + " wins!", G.winner);
     H.hint("Game over");
     await wait(700);
-    H.over(nm(G.winner));
+    H.over(nm(G.winner), [[G.stats.cards === 1 ? "card" : "cards", G.stats.cards], [G.stats.pics === 1 ? "picture trip" : "picture trips", G.stats.pics], [G.stats.shortcuts === 1 ? "shortcut" : "shortcuts", G.stats.shortcuts]]);   // brief 104: the solo page's facts
     var cd0 = $("cdp"); if (cd0) { cd0.classList.add("is-over"); layout(); renderTokens(); }   // the host adds New Game under the hint bar
   }
 

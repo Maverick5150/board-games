@@ -785,7 +785,8 @@
     underText(esc(whyLong(G.why, FAM) || "") + (G.winner >= 0 ? " " + esc(w) + " (" + esc(CN[G.col[G.winner]]) + ") wins." : ""));
     await wait(700);
     if (!H.live()) return;
-    H.over(w);
+    var sa = G.players[0].st, sb = G.players[1].st, caps = sa.caps + sb.caps, kg = sa.kings + sb.kings;   // brief 104: the solo page's facts
+    H.over(w, [[G.ply === 1 ? "move" : "moves", G.ply], [caps === 1 ? "piece taken" : "pieces taken", caps], [kg === 1 ? "king made" : "kings made", kg], ["longest jump", Math.max(sa.longest, sb.longest)]]);
     var tv = $("ckt"); if (tv) { tv.classList.add("is-over"); setTimeout(function () { if (H.live()) layoutBoard(); }, 60); }   // the host adds New Game under the hint bar
   }
 
