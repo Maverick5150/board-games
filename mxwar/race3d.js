@@ -128,6 +128,8 @@ export function create(host,hooks){
   function crashState(i,c,t,bx,by,bz,bth,hx,hy,hz){
     const st=RST[i]; st.visible=true; st.x=bx; st.y=by; st.z=bz; st.th=bth; st.yaw=-bth; st.pitch=0; st.lean=0; st.v=0; st.acc=0; st.throttle=0; st.slip=0; st.roost=0;
     st.air=false; st.landed=false; st.impact=0; st.gate=false; st.hAir=0; st.whoop=0; st.gy=by; st.crash={kind:c.kind,ck:c.ck||null,t:t,hx:hx,hy:hy,hz:hz};
+    if(!st.fallen){ st.fallen=true; st.lens=Math.min(1,(st.lens||0)+0.5); if(R&&R.lens) R.lens[i]=st.lens; }   /* (brief 82: a fall puts half a lens of dirt on his goggles, once) */
+    st.toOK=false; st.toHold=false;
   }
 
   /* ---------------- the round -> the course and the world (built once per layout) ---------------- */
@@ -920,7 +922,7 @@ export function create(host,hooks){
       // [hook:motion]
       r.rem=false;
       // [/hook:motion]
-      r.stand=standTarget(r,aF||aR); r.lean=leanTarget(r,gl0); r.dab=0; r.gF=gF; r.gR=gR;
+      r.stand=standTarget(r,aF||aR); r.lean=leanTarget(r,gl0); r.lv=0; r.dab=0; r.dBk=0; r.kPs=0; r.gFt=null; r.dOn=0; r.dabH=0; r.kP=0; r.gF=gF; r.gR=gR;
     } else {
       const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub, vgF=(gF-r.gF)/dt, vgR=(gR-r.gR)/dt;
       const vyIn=(r.F.v+r.Rr.v)*0.5;
@@ -935,11 +937,11 @@ export function create(host,hooks){
       if(landed&&r.toT!=null&&T-r.toT>=1.15&&mode==="race"){ const rk=LIVE&&LIVE.ord?LIVE.ord.indexOf(r.seat):-1; if(rk===0||meSeats.indexOf(r.seat)>=0) CAMS.rpEvent("jump",i,{rank:rk,place:rk+1,air:+(T-r.toT).toFixed(2),ev:r.toT}); }   /* brief 72: a big jump of the leader or the person's rider (Often only) */
       r.air=inAir;
       r.stand+=clamp(standTarget(r,inAir)-r.stand,-dt*3.5,dt*3.5);
-      r.lean+=clamp(leanTarget(r,gl0)-r.lean,-dt*1.9,dt*1.9);   /* (fix5: a touch quicker into the turn; the lean also comes a fifth of a second AHEAD of the bend, below) */
+      { const lt=leanTarget(r,gl0), vd=clamp((lt-r.lean)*6,-LEANRATE,LEANRATE); r.lv=r.lv||0; r.lv+=clamp(vd-r.lv,-dt*LEANACC,dt*LEANACC); r.lean+=r.lv*dt; }   /* (fix5: a touch quicker into the turn; the lean also comes a fifth of a second AHEAD of the bend, below; brief 82: at most 2.6 rad/s and 16 rad/s2 (a roll-in of about 0.45 s to full lean, no step in the rate)) */
       /* fix5 THE LEG OUT (the CEO, "put their leg out as they're turning"): the inside foot comes off the peg and out, forward, a hand over the dirt, as soon as the turn asks for more than about 20 deg of
          lean (full at about 34), seated (not in the air, not standing on the pegs, not at a walk), and goes back as the turn ends: a third of a second each way, never a pop. The demand is the lane's
          (r.leanD, before the dirt's cap), so a sweeper at speed shows it a little and a berm turn all the way. */
-      const dm=Math.abs(r.leanD||0), dabT=(!inAir&&r.v>2.5)?Math.sign(r.leanD||0)*sstep(0.34,0.60,dm)*(1-sstep(0.25,0.6,r.stand)):0; r.dab+=clamp(dabT-r.dab,-dt*3,dt*3);
+      dabStep(r,inAir,dt);   /* brief 82: the leg comes out BEFORE a hard turn, stays through it, goes back on the exit (view only: below) */
     }
     let yF=r.F.y, yR=r.Rr.y; const LsEq=BIKE.TRAVEL-BIKE.SAG;
     /* fix11 THE BUMP STOP AND THE BELLY (measured: through the whoops the front tyre was up to 0.18 m under a crest and the frame up to 0.11 m: the shock ran out of travel and the drawn wheel went on
@@ -969,7 +971,7 @@ export function create(host,hooks){
       else if(!isFinite(r.psi)) r.psi=0; }
     const hd=th+r.psi+(r.seam?r.seam.h:0);   /* the bike's heading (brief 74: plus what is left of the start path's seam) */
     let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.9,-0.32,0.32), yaw=-hd, pz=pitch+r.pa;
-    if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=leanCap(sg*gl0,Math.abs(r.dab||0)); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
+    if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=leanCap(sg*gl0,Math.abs(r.dab||0),r.cmpA||0); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004; }
     /* brief 76 (defect 9): THE LANDING. The axles fly the arc with the suspension hung out, then the front lands first and compresses while the rear still flies: the bike touched down
        nose-down 7-14 deg against its landing (lab p50 10 deg). In the last 0.2 s of a flight (past 35% of it) the bike's pitch is brought to the landing's own slope (the dirt under both
@@ -991,7 +993,7 @@ export function create(host,hooks){
     /* (scale, 2026-10-19: the CEO, "the suspension needs to be better") THE WHEELS: the dirt pushes a wheel up at once; off the dirt it comes back down no faster than the fork's and
        the shock's rebound (wheelExt), to full extension at most. Through the whoops the tyres ride the tops and leave the backs, the fork and the shock working from full extension to
        about 0.15 m at every crest; the drawn stroke ends at the real bottom (0.19 m from sag: 0.29 of the 0.30 m travel; it was drawn to 0.28 from sag, past the bottom) */
-    const compF=clamp(LsEq-wheelExt(r,"eF",yF,tF,dt),-BIKE.SAG,LsEq-0.01), compR=clamp(LsEq-wheelExt(r,"eR",yR,tR,dt),-BIKE.SAG,LsEq-0.01);
+    const compF=clamp(LsEq-wheelExt(r,"eF",yF,tF,dt),-BIKE.SAG,LsEq-0.01), compR=clamp(LsEq-wheelExt(r,"eR",yR,tR,dt),-BIKE.SAG,LsEq-0.01); r.cmpA=0.5*(compF+compR);   /* (brief 82: the lean's cap reads how far the chassis sits down on its springs, next frame) */
     /* fix11 THE DRAWN TYRES ON THE DIRT, EXACT. The axle heights above are a vertical-bike model; the drawn bike is pitched and leaned, its front wheel slides up a fork raked 27 deg and its rear
        axle swings on an arm, so a tyre could still stand up to 6 cm under the dirt (the wheel's height above the origin is xl sin(pitch) + yl cos(roll) cos(pitch), its lowest point R sqrt(1 - (sin(roll)
        cos(pitch))^2) under its centre: the same geometry r3d-bike.js poseBike draws). Here the bike's lowest tyre points are computed as drawn and the bike is raised, pitched about the wheel that
@@ -1016,8 +1018,19 @@ export function create(host,hooks){
     // [/hook:motion]
     st.v=r.v; st.acc=acc; st.lat=r.lat; st.s=s; st.D=r.D; st.onStart=onStart; st.k=fr.k; st.tag=fr.tag||""; st.sand=fr.sand||0; st.gate=isGate;
     st.air=r.air; st.landed=landed; st.impact=impact; st.hAir=hAir; st.gF=gF; st.gR=gR; st.tF=tF; st.tR=tR; st.gy=gy;
-    st.compF=compF; st.compR=compR; st.spinF=r.spinF; st.spinR=r.spinR; st.stand=isGate?0:r.stand; st.dab=r.dab; st.lean=roll; st.gl=gl0; st.whoop=wh; st.crouch=crouch;
-    st.crash=null; st.body=null; st.limbs=null;
+    st.compF=compF; st.compR=compR; st.spinF=r.spinF; st.spinR=r.spinR; st.stand=isGate?0:r.stand; st.dab=r.dab; st.dabH=r.dabH||0; st.kP=r.kP||0; st.gFt=r.gFt; st.lean=roll; st.gl=gl0; st.whoop=wh; st.crouch=crouch;
+    st.crash=null; st.body=null; st.limbs=null; st.fallen=false;
+    /* brief 82 THE TEAR-OFF'S GATES (view only: this reads the model's road and the drawn state and writes two flags for r3d-rider-pose.js; nothing flows back). st.toHold: this very moment is calm (a plain straight, on the
+       ground, not just landed, not in the start, not in a remount's first 2.2 s, not in a hard turn, riding at pace). st.toOK: a tear-off may START: calm for 0.7 s, the dirt on the lens is worth it (checked only when it is over
+       0.55), the road is plain for the next 30 m (the track's tag, its bend, and the model's own speed: a braking zone is a drop of 8% in the next 30 m), nobody within 5 m in front in his lane. */
+    { const tg2=fr.tag||"", calm=!r.air&&!landed&&!onStart&&!isGate&&!r.rem&&!r.boot&&tg2===""&&Math.abs(fr.k)<1/40&&!r.dOn&&(r.v||0)>7&&r.D>40;
+      r.toQ=calm?(r.toQ||0)+dt:0; st.toHold=calm; st.toOK=false;
+      if(isGate) st.lens=0;
+      st.toWhy=calm?5:6;
+      if(calm&&r.toQ>0.7&&(st.lens||0)>0.55){ let ok=true; const v0=r.v||0; st.toWhy=0;
+        for(let d=6;d<=30&&ok;d+=6){ const f2=MX.Course.frame(C,r.s+d,tmpO); if(f2.tag!=="") { ok=false; st.toWhy=1; } else if(Math.abs(f2.k)>1/50){ ok=false; st.toWhy=2; } else if(MX.Course.vOfD(C,r.D+d)<v0*0.92){ ok=false; st.toWhy=3; } }
+        for(let q=0;q<rs.length&&ok;q++){ const o2=rs[q]; if(o2===r||o2.gone||o2.crash) continue; const dd=o2.D-r.D; if(dd>-1&&dd<5&&Math.abs((o2.lat||0)-r.lat)<1.1){ ok=false; st.toWhy=4; } }
+        st.toOK=ok; } }
     // [hook:fx]
     /* the effects inputs (r3d-fx.js owns these formulas): the throttle and the rear wheel's wheelspin as 0..1 (st.throttle, st.slip), how hard it
        throws dirt (st.roost); st.mud (0..1, kept between frames, raised when riding in another rider's roost) is raised in FX.rider */
@@ -1207,6 +1220,7 @@ export function create(host,hooks){
     if(air) return 1; const t=r.fr.tag;
     if(t==="whoops"||t==="rhythm"||t==="jump"||t==="bigjump"||t==="rollers") return 1;
     if(!r.onStart&&Math.abs(r.fr.k)>1/12) return 0;   /* fix5: a tight corner is taken seated (the leg out), whatever comes after it: he stands up on the way out */
+    if(r.dOn&&!r.onStart) return 0;   /* (brief 82: the leg is out, so he sits through the hard turn, whatever jump comes right after it) */
     if(!r.onStart){ for(let d=4;d<=16;d+=4){ const tt=MX.Course.frame(C,r.s+d,tmpO).tag; if(tt==="jump"||tt==="bigjump"||tt==="whoops"||tt==="rhythm") return 1; } }
     if(Math.abs(r.fr.k)>1/22) return 0;
     if(r.onStart) return r.D>10?0.75:0.1;
@@ -1217,26 +1231,61 @@ export function create(host,hooks){
      sideways acceleration, the bike leans atan(a / g); a little EARLY (the bend a fifth of a second ahead on the road, 65% of it: a bike is leaned before it turns), saturating where the inside peg / boot /
      bar end would meet the dirt (leanCap: the dirt's slope across the lane gives a berm more room, the leg out gives the boot room). What the physics asks above that is the rider's, not the bike's: his leg
      out and his hips in (r3d-rider-pose.js). r.leanD = the demand, signed, before the cap (the leg out reads it). */
-  const tmpL={};
+  const tmpL={}, tmpP={}, LEANRATE=2.6, LEANACC=16, LEANGAIN=1.0;
   function leanTarget(r,gl){
     const f=r.fr, v=r.v||0, k0=f.k; let ka=k0;
     if(!r.onStart&&v>1){ const k2=MX.Course.frame(C,r.s+clamp(v*0.22,0.6,4),tmpL).k; ka=k0+(k2-k0)*0.65; }
-    const d=Math.max(0.3,1-ka*(r.lat||0)), a=v*d*v*ka, dem=Math.atan(a/G)*0.95;   /* (v d)^2 * k / d */
-    r.leanD=dem;
+    const d=Math.max(0.3,1-ka*(r.lat||0)), a=v*d*v*ka, dem=Math.atan(a/G)*LEANGAIN;   /* (v d)^2 * k / d (brief 82: the physical lean atan(a / g), gain 1, was 0.95) */
+    r.leanD=dem; r.kLane=Math.abs(ka)/d;   /* (r.kLane: the lane's own curvature, the leg-out controller's radius test) */
     if(Math.abs(dem)<0.05) return dem;
-    const sg=dem<0?-1:1, cp=leanCap(sg*(gl||0),Math.abs(r.dab||0));   /* (gl is dy per lateral metre, + rising to the right: toward the inside of a right lean that is gl, of a left lean its opposite) */
+    const sg=dem<0?-1:1; let gI=sg*(gl||0);
+    if(Math.abs(dem)>0.6){ const g0=MX.Course.ground(C,r.s,r.lat||0); for(let q=0;q<4;q++){ const off=0.10+0.10*q, sl=(MX.Course.ground(C,r.s,(r.lat||0)+sg*off)-g0)/off; if(sl>gI) gI=sl; } }   /* (brief 82: the dirt's rise to the inside as it really is 0.1-0.4 m in: the lane's own slope hides a rut or a lip; the steepest of them is the cap's) */
+    const cp=leanCap(gI,Math.abs(r.dab||0),r.cmpA||0);   /* (gl is dy per lateral metre, + rising to the right: toward the inside of a right lean that is gl, of a left lean its opposite) */
     return sg*satLean(Math.abs(dem),cp);
+  }
+  /* brief 82 THE LEG DOWN (the CEO, 2026-12-23: "leg down when turning hard"; VIEW ONLY: the model, the drawn path, speed and heading, every lap time are untouched, this reads them).
+     HARD = the lane asks for more than about 0.40 g of sideways acceleration (a = v^2 k d, the same number the lean is made from: a bike leaned past 22 deg) on a bend tighter than 40 m radius; the
+     rider reads it 0.3 s and 0.6 s AHEAD too (the road's curvature there at the speed the model has there), so the foot comes off the peg in the braking and the turn-in (0.15 s and 0.35 s ahead: the drawn path's own sideways acceleration comes about 0.3 s after the lane's bend), is out in full by the apex,
+     and stays out through the turn. It goes back when the demand (now and 0.15 s ahead) has been under 0.27 g for 0.12 s, never before 0.4 s: a switch with a gap (0.40 on, 0.27 off) and a minimum
+     time on, so it never flickers. 0.40 was picked from the drawn path: the lab's hard turns (>= 0.45 g, radius <= 25 m) are all over it, a gentle bend (< 0.30 g) is under the off line. Harder = lower
+     and further out (st.dabH 0..1, from 0.45 to 1.1 g). Out in 0.33 s, back in 0.38 s (a foot speed under 5 m/s). r.dSide: the inside leg; r.kP: the bend 0.5 s ahead (the head looks into it). */
+  function dabStep(r,inAir,dt){
+    const v=r.v||0, ld=r.leanD||0, aN=Math.abs(ld)>0.02?Math.tan(Math.min(1.2,Math.abs(ld)/LEANGAIN)):0, sgN=ld<0?-1:1;
+    let aP1=0, aP2=0, sgP=sgN, klP=0, aPb=0, kP=0;
+    if(v>3&&!r.onStart){
+      for(let q=0;q<2;q++){ const ds=v*(q?0.35:0.15), f2=MX.Course.frame(C,r.s+ds,tmpP), vv=Math.max(0,MX.Course.vOfD(C,Math.max(0,r.D)+ds)), d2=Math.max(0.3,1-f2.k*(r.lat||0)), a2=vv*vv*d2*Math.abs(f2.k)/G, w2=q?a2*0.77:a2;
+        if(q) { aP2=a2; kP=f2.k*d2; } else aP1=a2;
+        if(w2>aPb){ aPb=w2; sgP=f2.k<0?-1:1; klP=Math.abs(f2.k)/d2; } }
+    }
+    r.kPs+=(kP-r.kPs)*Math.min(1,dt*7); r.kP=r.kPs;
+    const aOn=Math.max(aN,aPb), aNear=Math.max(aN,aP1), nowBig=aN>=aPb, kl=nowBig?(r.kLane||0):klP, near=v>4.5&&!r.onStart;
+    if(!r.dOn){ if(near&&!inAir&&aOn>=0.40&&kl>=1/40){ r.dOn=1; r.dT=0; r.dLow=0; r.dSide=nowBig?sgN:sgP; } }
+    else { r.dT+=dt;
+      if(aN>=0.40&&sgN!==r.dSide) r.dSide=sgN;   /* (an S-bend: the other leg takes over) */
+      if(r.dT>0.4&&aNear<0.27) r.dLow+=dt; else r.dLow=0;
+      if(r.dLow>0.12||v<2.5||r.onStart) r.dOn=0; }
+    /* another bike alongside on the inside (within 1 m along the track, 0.3-1.35 m across): the leg stays in, as a rider's does */
+    let blk=0;
+    if(r.dOn&&Math.abs(r.dab)>0.04){ const sd=r.dSide||1; for(let j=0;j<rs.length;j++){ const o=rs[j]; if(o===r||o.gone||o.crash||o.onStart||!o.init) continue; const dD=o.D-r.D; if(dD>-1.0&&dD<1.0){ const dl=((o.lat||0)-(r.lat||0))*sd; if(dl>0.3&&dl<1.35){ blk=1; break; } } } }
+    r.dBk+=(blk-r.dBk)*Math.min(1,dt*10);
+    const L=r.dOn?sstep(0.45,1.1,aNear):0, lock=1-sstep(0.25,0.6,r.stand);
+    const dabT=(r.dOn&&!inAir&&v>2.5)?(r.dSide||1)*(0.82+0.18*L)*lock*(1-0.65*r.dBk):0, grow=Math.abs(dabT)>Math.abs(r.dab)&&dabT*r.dab>=0, rate=grow?3.0:2.6;
+    r.dab+=clamp(dabT-r.dab,-dt*rate,dt*rate);
+    r.dabH+=(L-r.dabH)*Math.min(1,dt*6);
+    /* the dirt under the boot: the highest of the ground 0.3-1.1 m to the inside of the lane (the boot comes out with the lean), over the lane's own (the foot hangs over it: r3d-rider-pose.js) */
+    if(Math.abs(r.dab)>0.02){ const sd=r.dSide||1, g0=MX.Course.ground(C,r.s,r.lat||0); let m=-9; for(let q=0;q<8;q++){ const g=MX.Course.ground(C,r.s+((q&1)?0.5:0.0),(r.lat||0)+sd*(0.3+0.25*(q>>1))); if(g>m) m=g; }   /* (the boot reaches 0.45 m ahead of the bike's origin: its toe) */ r.gFt=clamp(m-g0,-0.6,1.2); } else r.gFt=null;
   }
   /* the most a bike leans (rad) before the inside peg, the boot on it, or the bar end is within 8 cm of the dirt; g = how much the dirt rises toward the inside (dy per metre, negative on a berm);
      adab = the leg out (0..1): the boot is off the peg, only the peg itself counts. A point (z across, y up) of the bike rolled by phi about the ground line is d = z cos + y sin across and h = y cos - z sin
      up; the dirt there is g d: clearance = (y - g z) cos - (z + g y) sin >= m. */
-  function leanCap(g,adab){
-    const m=0.08, f=(z,y)=>{ const A=y-g*z, B=z+g*y, Rr=Math.sqrt(A*A+B*B); return Rr<=m?1.4:Math.acos(m/Rr)-Math.atan2(B,A); };
-    const boot=f(0.31,0.40), peg=f(0.21,0.43), bar=f(0.51,1.10);
-    return clamp(Math.min(boot+(peg-boot)*adab,bar),0.62,0.98);   /* (never more than 56 deg in the picture: a bike lying down reads as sunk in the dirt) */
+  function capF(g,m,z,y){ const A=y-g*z, B=z+g*y, Rr=Math.sqrt(A*A+B*B); return Rr<=m?1.4:Math.acos(m/Rr)-Math.atan2(B,A); }   /* (no closures: nothing is allocated per frame) */
+  function leanCap(g,adab,cmp){
+    const m=0.085+0.9*clamp(cmp||0,0,0.12), m2=m-0.055;
+    const boot=capF(g,m,0.31,0.40), peg=capF(g,m,0.21,0.43), bar=capF(g,m,0.51,1.10), cas=capF(g,m2,0.109,0.305);   /* (the engine case on the inside: 3 cm clear) */
+    return clamp(Math.min(boot+(peg-boot)*adab,bar,cas),0.62,1.08);   /* (brief 82: peg and bar end 8.5 cm (+ the suspension's compression) clear of the dirt, never more than 62 deg (a flat turn: 57, a berm: up to 62): was 8 cm and 56 deg, a bike lying down reads as sunk in the dirt) */
   }
   /* straight up to 72% of the cap, then a soft knee into it (never a flat spot in the picture) */
-  function satLean(x,cp){ const a=0.72*cp; return x<=a?x:a+(cp-a)*Math.tanh((x-a)/(cp-a)); }
+  function satLean(x,cp){ const a=0.86*cp; return x<=a?x:a+(cp-a)*Math.tanh((x-a)/(cp-a)); }
 
   /* ---------------- crashes ---------------- */
   function beginCrash(i){

@@ -58,7 +58,35 @@ function riderStyle(i){
 export function newRig(i){
   return {init:false, S:new Float64Array(24),   /* springs: [x,v] pairs: 0 pelvis x, 2 y, 4 z, 6 pitch, 8 roll, 10 head pitch, 12 head yaw, 14 shoulder sway, 16 stand */
     pp:[0,0,0], pv:[0,0,0], a:[0,0,0], ph:i*1.7+0.3, tw:0, fl:new Float64Array(12), flv:new Float64Array(12), fl0:false, w:0, hand:[0,0,0,0,0,0], foot:[0,0,0,0,0,0], err:{hand:0,foot:0},
-    sty:riderStyle(i), sf:0, mode:"", bl:null};
+    sty:riderStyle(i), sf:0, mode:"", bl:null, to:newTear(i)};
+}
+/* ---------------- brief 82 THE TEAR-OFF (the CEO, 2026-12-23: "have the riders rip off their tear strips on their goggles when it collects too much dirt"; VIEW ONLY: the bike, its line, speed and clock are untouched, only the left arm moves) ----------------
+   The lens dirt is st.lens 0..1 (r3d-fx.js grows it with the roost thrown at him, speed and a wet track; r3d-riders.js hands it to the shader). When it passes HIS threshold (0.60-0.85, seeded by his index) and the moment is SAFE
+   (race3d.js st.toOK: a straight, on the ground, none of the jumps, whoops, rollers or the start about, no braking zone or turn in the next 30 m, nobody right in front of him, 0.7 s of calm behind him) the LEFT hand lets go of the
+   grip (the right stays on the throttle), goes up to the goggles in 0.28 s, pulls the film off in 0.17 s (the film leaves the hand at 0.36 s and the lens is clean), and the hand is back on the grip 0.35 s later: 0.8 s in all. The
+   hand is the whole of it: o.toA 0..1 blends its target from the grip to the lens, o.toP is the pull. Each rider carries a stack of 5-8 films (seeded): when it is empty the lens keeps getting dirty, no penalty. If the moment stops
+   being safe (the air, a fall) the hand comes back to the grip in 0.2 s and the film is not used. rig.to.ev = 1 on the frame the film comes off: r3d-riders.js clears the lens and lets the film go. */
+const TO_UP=0.28, TO_OFF=0.36, TO_PULL=0.45, TO_END=0.80, TO_COOL=3.6;
+function newTear(i){
+  const h=k=>{ const x=Math.sin((i+1)*7.3137+k*41.173)*24634.6345; return x-Math.floor(x); };
+  return {on:false,off:false,stg:0,u:0,A:0,P:0,ru:0,rA:0,rP:0,rd:0.35,ev:0,cnt:0,abort:0,stack:5+Math.min(3,Math.floor(h(1)*4)),thr:0.60+0.25*h(2),cool:0,lens0:0,hx:0,hy:0,hz:0,spin:h(3)};
+}
+function tearStep(rig,st,dt,air,teleport){
+  const to=rig.to; to.ev=0;
+  if(teleport||!(dt>0)){ if(teleport){ to.on=false; to.stg=0; to.A=0; to.P=0; } return; }
+  if(to.cool>0) to.cool-=dt;
+  const hold=!air&&st.toHold===true;
+  if(!to.on){
+    if(to.cool<=0&&to.stack>0&&(st.lens||0)>=to.thr&&st.toOK===true&&!air){ to.on=true; to.stg=1; to.u=0; to.lens0=st.lens; }
+    else { to.A=0; to.P=0; return; }
+  }
+  if(to.stg<3&&!hold){ to.stg=3; to.ru=0; to.rA=to.A; to.rP=to.P; to.rd=0.2; to.abort++; to.cool=1.0; }   /* (not safe any more: back to the grip, the film is not used) */
+  if(to.stg===1){ to.u+=dt; to.A=sst(0,1,to.u/TO_UP); to.P=0; if(to.u>=TO_UP){ to.stg=2; to.A=1; } }
+  else if(to.stg===2){ to.u+=dt; to.A=1; to.P=sst(0,1,(to.u-TO_UP)/(TO_PULL-TO_UP));
+    if(to.u>=TO_OFF&&!to.off){ to.off=true; to.ev=1; to.stack--; to.cnt++; }
+    if(to.u>=TO_PULL){ to.stg=3; to.ru=0; to.rA=1; to.rP=1; to.rd=TO_END-TO_PULL; to.A=1; to.P=1; } }
+  else if(to.stg===3){ to.ru+=dt; const k=1-clamp(to.ru/to.rd,0,1), e=k*k*(3-2*k); to.A=to.rA*e; to.P=to.rP*e;
+    if(to.ru>=to.rd){ to.on=false; to.stg=0; to.A=0; to.P=0; to.cool=Math.max(to.cool,to.off?TO_COOL:1.0); to.off=false; } }   /* (the film's own life is 2.4 s: the next tear-off is not before 3.6 s) */
 }
 /* scratch */
 const Rp=new Float64Array(9), Rs=new Float64Array(9), Rc=new Float64Array(9), Rn=new Float64Array(9), Rh=new Float64Array(9);
@@ -79,16 +107,20 @@ function skeleton(Pp,Rpel,o){
   body(Rs,Rpel,sp*0.34,ro*0.32,0); mulv(Rpel,OFF_SP[0],OFF_SP[1],OFF_SP[2],tv); Os[0]=Pp[0]+tv[0]; Os[1]=Pp[1]+tv[1]; Os[2]=Pp[2]+tv[2]; put(BN.SPINE,Rs,Os);
   body(Rc,Rs,sp*0.38,ro*0.38,0); mulv(Rs,OFF_CH[0],OFF_CH[1],OFF_CH[2],tv); Oc[0]=Os[0]+tv[0]; Oc[1]=Os[1]+tv[1]; Oc[2]=Os[2]+tv[2]; put(BN.CHEST,Rc,Oc);
   /* the neck and head: they look ahead: the neck takes back the torso's lean, the head turns */
-  body(Rn,Rc,o.hpitch*0.5,0,o.hyaw*0.4); mulv(Rc,OFF_NK[0],OFF_NK[1],OFF_NK[2],tv); On[0]=Oc[0]+tv[0]; On[1]=Oc[1]+tv[1]; On[2]=Oc[2]+tv[2]; put(BN.NECK,Rn,On);
-  body(Rh,Rn,o.hpitch*0.5,0,o.hyaw*0.6); mulv(Rn,OFF_HD[0],OFF_HD[1],OFF_HD[2],tv); Oh[0]=On[0]+tv[0]; Oh[1]=On[1]+tv[1]; Oh[2]=On[2]+tv[2]; put(BN.HEAD,Rh,Oh);
+  body(Rn,Rc,o.hpitch*0.5,(o.hroll||0)*0.5,o.hyaw*0.4); mulv(Rc,OFF_NK[0],OFF_NK[1],OFF_NK[2],tv); On[0]=Oc[0]+tv[0]; On[1]=Oc[1]+tv[1]; On[2]=Oc[2]+tv[2]; put(BN.NECK,Rn,On);
+  body(Rh,Rn,o.hpitch*0.5,(o.hroll||0)*0.5,o.hyaw*0.6); mulv(Rn,OFF_HD[0],OFF_HD[1],OFF_HD[2],tv); Oh[0]=On[0]+tv[0]; Oh[1]=On[1]+tv[1]; Oh[2]=On[2]+tv[2]; put(BN.HEAD,Rh,Oh);
   /* the arms: shoulders on the chest, two-bone IK to the grips (elbows out and up), then the hand on the bar */
   const hint=o.fwdX;
   for(let sd=-1;sd<=1;sd+=2){
     const L=sd<0, S=L?SL:SRr, so=L?SHO_L:SHO_R, UA=L?BN.UAL:BN.UAR, FA=L?BN.FAL:BN.FAR, HA=L?BN.HAL:BN.HAR, h=L?0:3;
     mulv(Rc,so[0]+(o.shF||0),so[1]+(o.shU||0),so[2],tv); S[0]=Oc[0]+tv[0]; S[1]=Oc[1]+tv[1]; S[2]=Oc[2]+tv[2];   /* (milestone 2: the shoulders roll forward and up toward the bars when he rides: o.shF, o.shU) */
     G[0]=o.hand[h]; G[1]=o.hand[h+1]; G[2]=o.hand[h+2];
+    if(L&&o.toA>0.0005){   /* (brief 82: the tear-off: the left hand's target goes from the grip to the goggles' left edge (3 cm in front of the lens, in the head's own frame) and, in the pull, forward and out) */
+      const a=o.toA, p=o.toP||0; mulv(Rh,0.19+0.11*p,0.145-0.045*p,-0.07-0.055*p,tv);
+      G[0]=lerp(G[0],Oh[0]+tv[0],a); G[1]=lerp(G[1],Oh[1]+tv[1],a); G[2]=lerp(G[2],Oh[2]+tv[2],a); o.toG[0]=G[0]; o.toG[1]=G[1]; o.toG[2]=G[2]; }
     /* the pole: out to the side and up in the chest's frame, a little back */
     pole[0]=-o.elbowBack; pole[1]=o.elbowUp*(o.elbowAdapt?clamp((S[1]-G[1]-0.17)/0.17,0.25,1):1); pole[2]=sd*o.elbowOut;   /* out to the side and up, in the bike's frame (milestone 2: less up when the shoulders are low over the bars, so the elbows never rise over the shoulders: the gate's 'scarecrows') */
+    if(L&&o.toA>0.0005){ const a=o.toA; pole[0]=lerp(pole[0],0.05,a); pole[1]=lerp(pole[1],-0.32,a); pole[2]=lerp(pole[2],-1.05,a); }   /* (brief 82: reaching the goggles the elbow goes out and down, not up over the helmet) */
     ik2(S,G,LEN.UA,LEN.FA+LEN.HAND,pole,E);
     let dx=E[0]-S[0], dy=E[1]-S[1], dz=E[2]-S[2];
     frameDir(RA,dx,dy,dz,Rc[0],Rc[3],Rc[6]); put(UA,RA,S);
@@ -166,17 +198,20 @@ export function poseRide(rig,Bm,st,dt,out,base){
   const stand=st.gate?standIn:rig.sf, crouch=clamp(st.crouch||0,0,0.8), lean=st.lean||0, dab=st.dab||0, adab=Math.abs(dab), pitchB=st.pitch||0, v=st.v||0, acc=st.acc||0;
   const air=!!st.air, kk=st.k||0, turn=clamp(Math.abs(kk)*14,0,1), wh=clamp(st.whoop||0,0,1);   /* (fix5) wh: deep in a whoop section at pace */
   const sit=1-stand;
+  /* brief 82 (the CEO: "the riders should lean into turns harder"): HB = how hard the bike is laid over, seated (0 under 23 deg, 1 from 54 deg). The body goes in further than the bike: the hips inside (0.11 m in the bike's frame), the
+     chest forward over the front fender (0.05 m, 0.10 rad), the shoulders rolled in past the bike's own lean (below), the head looking through the turn and kept nearer upright than the bike (below) */
+  const hb=air?0:sst(0.40,0.95,Math.abs(lean))*sit, lsg=lean<0?-1:1;
   /* targets in the bike frame */
-  let tx=lerp(bp.sx+0.10,-0.10+sy.hip,stand)+0.04*turn*sit+0.05*adab, ty=lerp(bp.sy+0.10,1.25+sy.crouch,stand)-0.20*crouch*(0.5+0.5*stand)+(air?0.05:0), tz=0.075*Math.sign(dab)*adab-0.05*clamp(lean,-0.8,0.8)*sit;   /* (fix5: hips a little further to the inside with the leg out) */
+  let tx=lerp(bp.sx+0.10,-0.10+sy.hip,stand)+0.04*turn*sit+0.05*adab+0.05*hb, ty=lerp(bp.sy+0.10,1.25+sy.crouch,stand)-0.20*crouch*(0.5+0.5*stand)+(air?0.05:0), tz=0.075*Math.sign(dab)*adab+0.11*hb*lsg;   /* (fix5: hips a little further to the inside with the leg out; brief 82: and with the lean) */
   tx-=0.07*wh; ty-=0.04*wh;   /* (fix5: the whoops: the hips back over the rear fender, the knees a little more bent, the weight off the front wheel) */
   if(air&&pitchB<-0.05) tx-=Math.min(0.07,(-pitchB-0.05)*0.25);   /* nose down on the way down: the hips go back */
-  let tp=lerp(0.90,1.12,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)+0.05*turn*sit+clamp(-acc*0.012,-0.07,0.11)+pitchB*(air?0.78:0.5)+0.05*wh;   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
+  let tp=lerp(0.90,1.12,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)+0.05*turn*sit+0.10*hb+clamp(-acc*0.012,-0.07,0.11)+pitchB*(air?0.78:0.5)+0.05*wh;   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
   if(air&&Math.abs(pitchB)<0.02) tp-=0.06;
-  let tr=-(air?0.62:0.30)*lean-0.12*dab*adab;   /* torso roll relative to the bike: more upright than the bike (in the air he stays upright while the bike is whipped under him), the inside shoulder dropped with the foot out */
+  let tr=-(air?0.62:0.30)*lean*(1-hb)+0.15*hb*lsg;   /* torso roll relative to the bike: more upright than the bike on the straights and in the air (he stays upright while the bike is whipped under him), brief 82: in a hard turn the shoulders go IN past the bike's own lean (+0.15 rad), was 26 deg more upright than the bike */
   /* idle life: the rider works on the bike: shifts a little, faster with speed */
   const sw=Math.sin(rig.tw*(2.3+0.05*v)+rig.ph)*0.7+Math.sin(rig.tw*(5.1+0.1*v)+rig.ph*2.1)*0.3, spd=clamp(v/14,0,1);
   tr+=sw*0.025*(0.4+spd); tp+=Math.sin(rig.tw*3.7+rig.ph*1.3)*0.012*(0.4+spd);
-  const hyT=clamp(kk*9+sy.head*(1-turn),-0.55,0.55), hpT=-tp+0.02-0.15*pitchB;
+  const kEff=0.45*kk+0.55*clamp(st.kP||0,-0.25,0.25), hyT=clamp(-kEff*11+sy.head*(1-turn),-0.62,0.62), hpT=-tp+0.02-0.15*pitchB;   /* brief 82: the head turns INTO the turn, toward the exit (it turned to the outside: +k * 9, a positive yaw looks left), half on the bend he is in, half on the one 0.5 s ahead */
   if(!rig.init||teleport){ S[0]=tx; S[1]=0; S[2]=ty; S[3]=0; S[4]=tz; S[5]=0; S[6]=tp; S[7]=0; S[8]=tr; S[9]=0; S[10]=hpT; S[11]=0; S[12]=hyT; S[13]=0; rig.init=true; }
   rig.fl0=false;
   if(dt>0){
@@ -205,7 +240,8 @@ export function poseRide(rig,Bm,st,dt,out,base){
   const pitch=S[6], roll=S[8];
   Rz(T1,-pitch*0.28); Rx(T2,roll*0.30); mm(T2,T1,Rp);
   /* the contact targets: hands on the grips, the ankles over the pegs (the boot's ball on the peg; the inside foot out in a flat turn) */
-  const o=SKO; o.pitch=pitch; o.roll=roll; o.hpitch=S[10]; o.hyaw=S[12]; o.fwdX=HINT; o.herr=0;
+  const o=SKO; o.pitch=pitch; o.roll=roll; o.hpitch=S[10]; o.hyaw=S[12]; o.hroll=clamp(-0.36*(lean+S[8]),-0.5,0.5)*(air?0.4:1);   /* brief 82: the head stays nearer upright than the bike and the torso (the neck takes 36% of the lean back: the eyes level) */ o.fwdX=HINT; o.herr=0;
+  tearStep(rig,st,dt,air,teleport); o.toA=rig.to.A; o.toP=rig.to.P;   /* brief 82: the left hand's trip to the goggles (above) */
   /* the hands are on the grips AS THE BARS ARE TURNED (r3d-bike.js steerOf / steerXYZ: the same turn the bike draws), so the arms follow the steering */
   { const dl=steerOf(st); if(dl>1e-4||dl<-1e-4){ steerXYZ(bp.gx,bp.gy,-bp.gz,dl,o.hand,0); steerXYZ(bp.gx,bp.gy,bp.gz,dl,o.hand,3); } else { o.hand[0]=bp.gx; o.hand[1]=bp.gy; o.hand[2]=-bp.gz; o.hand[3]=bp.gx; o.hand[4]=bp.gy; o.hand[5]=bp.gz; } }
   o.knee[0]=bp.kx; o.knee[1]=bp.ky; o.knee[2]=bp.kz; o.kneeAim=clamp(0.78*(1-stand)+0.55*stand+sy.knee,0,1);   /* the knees press on the shrouds (BIKE.KNEE): the leg's IK bends toward that point (standing too: he grips the bike with his knees) */
@@ -215,10 +251,12 @@ export function poseRide(rig,Bm,st,dt,out,base){
     /* fix5 THE LEG OUT (the CEO, "maybe put their leg out as they're turning"): the inside foot comes off the peg UP first, then out and forward, and hangs a hand over the dirt, as a motocross rider's does in a
        flat corner: the target is a place over the DIRT (0.8 m in from the bike's ground line, 0.17 m over the dirt there: st.gl is the dirt's slope across the lane), turned into the bike's own frame by
        the lean it has now: the old target was a fixed point of the bike (0.30, 0.52, 0.46), which at 50 deg of lean is AT the dirt (the boot went through it, the leg dangled). The knee goes out and up. */
-    const R=dab>0, k=adab, i=R?3:0, s=R?1:-1, ph=clamp(lean*s,0,1.1), gin=clamp((st.gl||0)*s,-1,1), dF=0.80, hF=Math.max(0.10,gin*dF+0.17)+0.09,
+    const R=dab>0, k=adab, i=R?3:0, s=R?1:-1, ph=clamp(lean*s,0,1.1), gin=clamp((st.gl||0)*s,-1,1), dh=clamp(st.dabH||0,0,1), dF0=0.35+(0.80+0.14*dh-0.35)*sst(0.10,0.75,Math.abs(lean)), hF0=Math.max(0.06,(st.gFt!=null?st.gFt:gin*dF0)+0.14-0.11*dh)+0.09,   /* (brief 82: harder = further out and lower; st.gFt = the dirt's real height under the boot, 0.7-1.1 m inside the lane, over the lane's own) */
+      /* (the place over the dirt is low-passed at 70 ms (the dirt under the boot steps with every bump): no foot speed from the sampling) */
+      dF=rig.dFon&&dt>0?(rig.dFs+=(dF0-rig.dFs)*Math.min(1,dt*14)):(rig.dFs=dF0), hF=rig.dFon&&dt>0?(rig.hFs+=(hF0-rig.hFs)*Math.min(1,dt*14)):(rig.hFs=hF0),
       cp=Math.cos(ph), sp=Math.sin(ph), zl=dF*cp-hF*sp, yl=dF*sp+hF*cp, kx=sst(0.12,1,k), ku=sst(0,0.65,k), kz=sst(0.25,1,k);
     o.foot[i]=lerp(o.foot[i],0.24,kx); o.foot[i+1]=lerp(o.foot[i+1],yl,ku); o.foot[i+2]=lerp(o.foot[i+2],s*zl,kz);
-    o.dabSide=s; o.kneeX=0.38*k; o.kneeUp=0.55*k; o.kneeRel=0.9*k; }
+    o.dabSide=s; o.kneeX=0.38*k; o.kneeUp=0.55*k; o.kneeRel=0.9*k; rig.dFon=true; } else rig.dFon=false;
   o.toe[0]=o.toe[1]=0.12+0.28*(air?1:0)-0.1*stand; if(adab>0.01){ const k=adab; if(dab>0) o.toe[1]=lerp(o.toe[1],-0.35,k); else o.toe[0]=lerp(o.toe[0],-0.35,k); }
   /* the elbows (milestone 2; they were a straight 'wing' out to the side from behind): OUT and a little BACK with the arm visibly bent, as the cover's
      riders: from behind the upper arm drops about 30 degrees from the shoulder to the elbow, the forearm comes back in and down to the grip; each rider
@@ -235,15 +273,17 @@ export function poseRide(rig,Bm,st,dt,out,base){
     for(let sd=0;sd<2;sd++){ const S0=sd?SRr:SL, g=sd*3, dx=o.hand[g]-S0[0], dy=o.hand[g+1]-S0[1], dz=o.hand[g+2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }
     if(cm>0){ const c=Math.min(0.12,cm); P[0]+=dxs*c; P[1]+=dys*c; P[2]+=dzs*c*0.3; o.herr=0; skeleton(P,Rp,o); } }
   rig.err.hand=o.herr;
+  if(rig.to.ev===1){ rig.to.hx=o.toG[0]; rig.to.hy=o.toG[1]; rig.to.hz=o.toG[2]; }   /* (where the film leaves the hand, in the bike's frame) */
   emit(Bm,out,base);
 }
-const SKO={pitch:0,roll:0,hpitch:0,hyaw:0,fwdX:HINT,hand:[0,0,0,0,0,0],foot:[0,0,0,0,0,0],toe:[0,0],toeOut:0.12,kneeOut:0.28,elbowOut:0.9,elbowUp:0.55,elbowBack:0.25,herr:0,knee:[0.14,0.84,0.15],kneeAim:0,dabSide:0,kneeX:0,kneeUp:0,kneeRel:0};
+const SKO={toA:0,toP:0,toG:[0,0,0],pitch:0,roll:0,hpitch:0,hyaw:0,fwdX:HINT,hand:[0,0,0,0,0,0],foot:[0,0,0,0,0,0],toe:[0,0],toeOut:0.12,kneeOut:0.28,elbowOut:0.9,elbowUp:0.55,elbowBack:0.25,herr:0,knee:[0.14,0.84,0.15],kneeAim:0,dabSide:0,kneeX:0,kneeUp:0,kneeRel:0};
 
 /* ---------------- a crash: the body frame (a world matrix: origin the hip, +Y up the spine, +X the chest's front, +Z right) and limb parameters ---------------- */
 const BF=new Float64Array(16), BI=new Float64Array(9), wp=v3(), lp=v3();
 export function poseBody(rig,body,lim,dt,out,base){
   const L=lim||{}, spread=L.spread||0, walk=L.walk||0, ph=L.phase||0, stand=L.stand||0, reach=L.reach||0, gyG=L.gy!=null?L.gy:-1e9, prop=L.prop||0, hold=L.hold||0;   /* (fix46d: gy = the dirt under him: no limb is ever below it; prop = hands pushing on the dirt as he gets up; hold = a hand on the opposite shoulder) */
   rig.init=false;   /* (riding starts afresh when he is back on the bike) */
+  { const to=rig.to; to.on=false; to.stg=0; to.A=0; to.P=0; to.off=false; to.ev=0; }   /* (brief 82: a fall ends a tear-off: the hand is where the fall puts it) */
   const e=body.elements; for(let i=0;i<16;i++) BF[i]=e[i];
   /* the body frame's rotation (columns) and its transpose */
   const R=[BF[0],BF[4],BF[8], BF[1],BF[5],BF[9], BF[2],BF[6],BF[10]];
@@ -270,7 +310,7 @@ export function poseBody(rig,body,lim,dt,out,base){
   /* back into the body's frame */
   const loc=rig.loc||(rig.loc=new Float64Array(12));
   for(let k=0;k<4;k++){ const dx=rig.fl[k*3]-ox, dy=rig.fl[k*3+1]-oy, dz=rig.fl[k*3+2]-oz; loc[k*3]=BI[0]*dx+BI[1]*dy+BI[2]*dz; loc[k*3+1]=BI[3]*dx+BI[4]*dy+BI[5]*dz; loc[k*3+2]=BI[6]*dx+BI[7]*dy+BI[8]*dz; }
-  const o=SKO; o.pitch=spine; o.roll=0; o.hpitch=-spine*0.6+0.1*spread; o.hyaw=0.3*Math.sin(ph*0.7)*spread; o.fwdX=HINT; o.herr=0;
+  const o=SKO; o.pitch=spine; o.roll=0; o.hpitch=-spine*0.6+0.1*spread; o.hyaw=0.3*Math.sin(ph*0.7)*spread; o.fwdX=HINT; o.herr=0; o.hroll=0; o.toA=0; o.toP=0;
   o.hand[0]=loc[0]; o.hand[1]=loc[1]; o.hand[2]=loc[2]; o.hand[3]=loc[3]; o.hand[4]=loc[4]; o.hand[5]=loc[5];
   o.foot[0]=loc[6]; o.foot[1]=loc[7]; o.foot[2]=loc[8]; o.foot[3]=loc[9]; o.foot[4]=loc[10]; o.foot[5]=loc[11];
   o.toe[0]=o.toe[1]=0.25-0.4*spread; o.toeOut=0.15; o.kneeOut=0.35; o.elbowOut=0.8; o.elbowUp=0.2; o.elbowBack=0.4; o.kneeAim=0; o.elbowAdapt=false; o.shF=0; o.shU=0; o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0;

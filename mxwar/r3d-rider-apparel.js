@@ -11,18 +11,18 @@
 /* what the vertex shader hands the fragment shader */
 export const AP_VERT_DECL=`
 #ifdef MX_APPAREL
-varying vec3 vApP; varying vec4 vApI; varying vec3 vApT; varying vec4 vApA;
+varying vec3 vApP; varying vec4 vApI; varying vec3 vApT; varying vec4 vApA; varying float vApD;
 #endif
 `;
 export const AP_VERT_SET=`
 #ifdef MX_APPAREL
- vApP=position; vApI=vec4(aFx.w,aInstC.x,aInstC.y,aInstA.x); vApT=aInstA.yzw; vApA=aInstB;
+ vApP=position; vApI=vec4(aFx.w,aInstC.x,aInstC.y,aInstA.x); vApT=aInstA.yzw; vApA=aInstB; vApD=aInstD.x;   /* (vApD: brief 82, the dirt on the goggle lens 0..1) */
 #endif
 `;
 
 const AP_FS_DECL=`
 #ifdef MX_APPAREL
-varying vec3 vApP; varying vec4 vApI; varying vec3 vApT; varying vec4 vApA; uniform float uTime;
+varying vec3 vApP; varying vec4 vApI; varying vec3 vApT; varying vec4 vApA; varying float vApD; uniform float uTime;
 /* milestone 2 polish (director note D3): REAL MATERIALS per part of the outfit on the near riders of the physically based tiers, set while painting and read by the
    roughness / metalness and the physical lights below: knit jersey, heavy nylon pants, leather knee panels, synthetic-leather gloves, moulded boots on rubber soles,
    the glossy coated shell, a mirrored iridium goggle lens; mud makes any of them rough, takes the fabric sheen and the clear coat off */
@@ -165,7 +165,14 @@ const AP_FS_COLOR=`
    c=mix(c,vec3(0.105,0.064,0.033),smoothstep(0.66,0.80,sk)*sw2*0.85);
    apMk=max(mk*0.88,smoothstep(0.66,0.80,sk)*sw2*0.85);
    #ifdef MX_APPAREL_HELMET
-    if(part>8.5&&part<9.5){ apRo=0.07; apMe=0.9; apCc=0.0; c=mix(mix(vec3(0.40,0.22,0.06),vec3(0.07,0.18,0.42),float(sty&1)),c,apMk); }   /* the goggle lens: a mirror (orange or blue iridium) that catches the floodlight banks */
+    if(part>8.5&&part<9.5){ apRo=0.07; apMe=0.9; apCc=0.0; c=mix(mix(vec3(0.40,0.22,0.06),vec3(0.07,0.18,0.42),float(sty&1)),c,apMk);   /* the goggle lens: a mirror (orange or blue iridium) that catches the floodlight banks */
+     /* brief 82 THE DIRT ON THE LENS (vApD 0..1, r3d-fx.js: the roost thrown at him): speckle first, then splatter that runs together into a film, a dusty haze over it all; every bit of it is matte (the mirror's shine goes: roughness up,
+        metal down, through apMk). Readable from 5-15 m as the lens turning from a bright mirror to a dull brown patch; a clean lens (0) is exactly what it was */
+     float ld=vApD;
+     if(ld>0.004){ float n1=apN(P*vec3(190.0,230.0,190.0)+vApI.w*2.3), n2=apN(P*vec3(520.0,520.0,520.0)+7.7), n3=apN(P*vec3(60.0,70.0,60.0)+vApI.w*0.9), spk=0.45*n1+0.25*n2+0.30*n3;
+      float cov=smoothstep(0.98-ld*0.80,1.06-ld*0.80,spk+0.10*ld), hz=smoothstep(0.04,0.85,ld)*0.62;
+      vec3 dc=mix(vec3(0.095,0.060,0.032),vec3(0.26,0.185,0.115),smoothstep(0.35,0.85,n2)*0.8+0.2*ld);
+      float m=clamp(max(cov*0.94,hz),0.0,0.96); c=mix(c,dc,m); apMk=max(apMk,m); } }
     else if(part>7.5&&part<8.5){ apRo=0.86; apCc=0.0; }      /* the strap: woven elastic */
     else if(part>10.5){ apRo=0.52; apCc=0.2; }               /* the goggles' frame: moulded rubber */
    #else
@@ -176,6 +183,9 @@ const AP_FS_COLOR=`
    #endif
   #else
    float md=clamp(mud+0.08,0.0,1.0);
+   #ifdef MX_APPAREL_HELMET
+    if(part>8.5&&part<9.5) c=mix(c,vec3(0.17,0.115,0.07)+0.05*vApD,clamp(vApD*0.92+smoothstep(0.1,0.8,vApD)*0.2,0.0,0.88));   /* brief 82: the lens under dirt, flat (the Fire TV tier and the thin pack: a brown that grows, no speckle) */
+   #endif
    #ifndef MX_APPAREL_HELMET
     float lowK=(part>3.5&&part<4.5)?1.0:(part>2.5&&part<3.5)?(1.0-smoothstep(-0.55,-0.05,P.y)):0.0;
     c=mix(c,vec3(0.11,0.065,0.032),clamp(md*lowK*1.2,0.0,0.9));
