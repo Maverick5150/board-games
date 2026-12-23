@@ -1040,7 +1040,7 @@ function load3D(){
   var pre=MX.Course&&MX.Layouts&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js"].map(loadScript));
   pre.then(function(){ return imp(new URL("race3d.js",location.href).href); }).then(function(m){
     if(!m||!m.supported||!m.supported()){ v3state="failed"; v3gl=false; mode3D(); drawGfx(); released3D(); return; }   /* (no WebGL2 here after all: the classic 2D view for this visit) */
-    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); }
+    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); }
     catch(e){ v3state="failed"; V3=null; try{ console.warn("mxwar: no 3D view",e); }catch(x){} }
     mode3D(); drawGfx();
     if(ui.view==="race"&&ui.rc&&!setupShown()){ ui.trk3=null; layoutArena(); trackRiders(); trackShow(); }
@@ -1090,7 +1090,90 @@ function camLabel(){ var b=$("camBtn"), n=camName(); if(!b||!n) return; $("camNa
 function camNext(){ if(!race3D()||!V3.camNext) return; var id=V3.camNext(); lsSet(CAMK,id); lsSet(CAMK+"_v","2"); camLabel(); toast("Camera: "+camName(),{icon:"info",ms:1400}); }
 /* the moments the 3D picture shows (hooks.shown: the holeshot into turn 1, a crash, a pass into the top 10, a lapped rider, the checkered flag): the
    announcers call them as they show, and the page's own holeshot banner waits for it (seen3D) */
-function shown3D(kind,info){ if(!race3D()) return; annShown(kind,info); if(kind==="holeshot") v3wait.hsSeen=true; var w=v3wait[kind]; if(w){ v3wait[kind]=null; w.forEach(function(f){ try{ f(); }catch(e){} }); } }
+function shown3D(kind,info){ if(kind==="replay"||kind==="replayEnd") rpShown(kind,info); if(!race3D()) return; annShown(kind,info); if(kind==="holeshot") v3wait.hsSeen=true; var w=v3wait[kind]; if(w){ v3wait[kind]=null; w.forEach(function(f){ try{ f(); }catch(e){} }); } }
+/* ================= brief 72: INSTANT REPLAYS (the CEO 2026-12-22: "There should be occasional instant replays") =================
+   The 3D view (r3d-cams.js) picks the moments itself from what the picture really showed (a crash of the leader, a top-five rider or yours, a pass for the
+   lead, a pass for the podium late on, a big jump on Often, the winner's flag) and plays them in slow motion, at most one every 45 s of race (3 a race,
+   5 in a long one; Often 30 s, 5 / 8), never in the first 20 s, never from the white flag on, never while you are asked to flip (rpAsked). The page:
+   the setting (Menu, Graphics: Instant replays Off / Sometimes / Often, kept on this device), the INSTANT REPLAY badge and the LIVE ribbon (the live
+   leader and his gap: the race clock never stops), any key or tap skips it, R (or Rewind on a remote, or the Menu's button) replays the last big moment.
+   The Party TV (firestick/games/mxwar.js) has the same. No replay in the classic 2D view. */
+var RPK="bg_mxwar_replay", RP={on:false,info:null,t:0,want:0};
+function rpSet(){ var v=lsGet(RPK); return v==="off"||v==="often"?v:"some"; }
+function rpApply(){ if(V3&&V3.replaySet){ try{ V3.replaySet(rpSet()); V3.replayGate(rpGate); }catch(e){} } }
+function rpAsked(){ var rc=ui.rc; if(!rc||rc.over||rc.phase==="gate"||!RC.need) return false; var need=RC.need(rc); return raceHumans().some(function(s){ return need.indexOf(s)>=0&&!(rc.pick&&rc.pick[s])&&!autoOf(s); }); }
+function rpGate(){ return !!G&&race3D()&&ui.view==="race"&&!setupShown()&&!sheetUp()&&!resultsOpen()&&!document.hidden&&!rpAsked(); }
+function rpCss(){
+  if($("mxRpCss")) return;
+  var st=document.createElement("style"); st.id="mxRpCss";
+  /* (top centre, under the race clock chip: the tower holds the left edge and the YOU card the right one on a TV; the camera button is top-left on a phone) */
+  st.textContent=".mx-rp{position:absolute;top:2.7rem;left:50%;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:.3rem;opacity:0;transform:translate(-50%,-8px);transition:opacity .22s ease,transform .22s ease}"+
+    ".mx-rp.is-on{opacity:1;transform:translate(-50%,0)}"+
+    ".mx-rp__b{font:800 italic .95rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#fff;background:linear-gradient(100deg,#e0001b 0%,#9c0014 100%);padding:.42rem 1.1rem .42rem .7rem;border-left:4px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.5);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%);display:flex;align-items:center;gap:.45rem}"+
+    ".mx-rp__b i{display:inline-block;width:0;height:0;border-style:solid;border-width:.36em 0 .36em .55em;border-color:transparent transparent transparent #fff;transform:scaleX(-1)}"+
+    ".mx-rp__l{font:700 .78rem/1 system-ui,'Segoe UI',sans-serif;color:#fff;background:rgba(8,10,14,.84);padding:.32rem .55rem;border-radius:3px;display:flex;gap:.4rem;align-items:center;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}"+
+    ".mx-rp__l b{color:#ff3b3b;letter-spacing:.08em}"+
+    ".mx-rp__d{width:.5rem;height:.5rem;border-radius:50%;background:#ff2a2a;flex:none;animation:mxRpBl 1s steps(2,start) infinite}"+
+    ".mx-rp__s{font:600 .7rem/1 system-ui,sans-serif;color:rgba(255,255,255,.82);background:rgba(8,10,14,.6);padding:.25rem .5rem;border-radius:3px}"+
+    ".mx-rp.is-tv{top:3.3rem;gap:.45rem}.mx-rp.is-tv .mx-rp__b{font-size:1.55rem;padding:.6rem 1.6rem .6rem 1rem;border-left-width:6px}.mx-rp.is-tv .mx-rp__l{font-size:1.15rem;padding:.45rem .8rem}.mx-rp.is-tv .mx-rp__d{width:.7rem;height:.7rem}.mx-rp.is-tv .mx-rp__s{font-size:.95rem}"+
+    "@keyframes mxRpBl{to{visibility:hidden}}@media (prefers-reduced-motion:reduce){.mx-rp{transition:none}.mx-rp__d{animation:none}}";
+  document.head.appendChild(st);
+}
+function rpEl(){
+  var el=$("mxRp"); if(el) return el;
+  var ar=$("arena"); if(!ar) return null; rpCss();
+  el=document.createElement("div"); el.id="mxRp"; el.className="mx-rp"; el.setAttribute("aria-hidden","true");
+  el.innerHTML='<div class="mx-rp__b"><i></i>Instant replay</div><div class="mx-rp__l"><span class="mx-rp__d"></span><b>LIVE</b><span id="mxRpLive"></span></div><div class="mx-rp__s" id="mxRpSkip"></div>';
+  ar.appendChild(el); return el;
+}
+/* the LIVE ribbon: the leader now, from the tower's own rows (the live order), and his lead over the second */
+function rpLive(){
+  var t=$("mxRpLive"); if(!t) return;
+  var rows=null; try{ rows=liveRows(); }catch(e){ rows=null; }
+  var w="";
+  if(rows&&rows.length&&G){ var R=G.riders[seatId(rows[0].s)], c2=rows[1]?MX.Time.towerCells(rows[1]):null, g=c2&&c2.gap?String(c2.gap).replace(/^\+/,""):"";
+    w=(R?"#"+R.plate+" "+R.name+" leads":"")+(g&&/^[0-9.:]+$/.test(g)?" by "+g+(g.indexOf(":")<0?"s":""):""); }
+  if(t.textContent!==w) t.textContent=w;
+}
+function rpShown(kind,info){
+  var el=rpEl(); if(!el) return;
+  if(kind==="replay"){
+    RP.on=true; RP.info=info||{}; RP.t=Date.now();
+    el.classList.toggle("is-tv",onTV()); $("mxRpSkip").textContent=onTV()?"OK to skip":"Tap to skip";
+    rpLive(); el.classList.add("is-on");
+    clearInterval(RP.iv); RP.iv=setInterval(function(){ if(!RP.on){ clearInterval(RP.iv); return; } rpLive(); if(rpAsked()&&V3&&V3.replayStop) V3.replayStop(); },500);   /* (you are asked to flip: back to live at once) */
+  } else { RP.on=false; clearInterval(RP.iv); el.classList.remove("is-on"); }
+}
+function rpSkip(){ if(!RP.on||!V3||!V3.replayStop) return false; if(Date.now()-RP.t<350) return true; V3.replayStop(); return true; }   /* (a tap the same moment the replay starts is not a skip) */
+/* the last big moment, on demand (R, Rewind, the Menu's button): from the Menu the race is shown again first */
+function rpNow(){
+  if(!race3D()||!V3||!V3.camReplay) return false; if(RP.on){ rpSkip(); return true; }
+  if(rpSet()==="off"){ toast("Instant replays are Off (Menu, Graphics).",{icon:"info",ms:1800}); return false; }
+  var ok=false; try{ ok=V3.camReplay(); }catch(e){ ok=false; } if(!ok) toast("Nothing to replay just yet.",{icon:"info",ms:1400}); return ok; }
+function rpFromMenu(){
+  if(!G||G.over||!race3D()) return;
+  if(setupShown()) $("resumeBtn").click();
+  var t0=Date.now(); (function wait(){ if(Date.now()-t0>3000) return; if(!setupShown()&&!sheetUp()){ setTimeout(rpNow,450); return; } setTimeout(wait,120); })();   /* (the view starts again with the race: a few frames, then the replay) */
+}
+/* the Menu row (in Graphics, made here: the page's HTML is not touched) */
+function rpExtras(){
+  if($("rpSeg")) return;
+  var note=$("gfxNote"); if(!note||!note.parentNode) return;
+  var par=note.parentNode, nx=note.nextSibling;
+  var head=document.createElement("div"); head.className="bg-section mx-subhead"; head.innerHTML='<h2 class="bg-eyebrow" id="rpHead" data-stage-text>Instant replays</h2>';
+  var seg=document.createElement("div"); seg.className="bg-seg bg-seg--text"; seg.id="rpSeg"; seg.setAttribute("role","group"); seg.setAttribute("aria-labelledby","rpHead");
+  var rn=document.createElement("p"); rn.className="mx-legend"; rn.id="rpNote"; rn.setAttribute("data-stage-text",""); rn.setAttribute("aria-live","polite");
+  var btn=document.createElement("button"); btn.className="bg-btn bg-btn--secondary bg-btn--block"; btn.id="rpBtn"; btn.type="button"; btn.setAttribute("data-icon","play"); btn.style.marginTop=".75rem"; btn.textContent="Replay the last big moment";
+  [head,seg,rn,btn].forEach(function(x){ par.insertBefore(x,nx); });
+  btn.addEventListener("click",rpFromMenu);
+}
+function drawRp(){
+  rpExtras(); var box=$("rpSeg"); if(!box) return;
+  var cur=rpSet();
+  annSeg("rpSeg","data-rp",[["off","Off"],["some","Sometimes"],["often","Often"]],cur,function(x){ lsSet(RPK,x); rpApply(); drawRp(); });
+  $("rpNote").textContent={off:"No replays. The race stays live.",some:"Now and then a big moment (a crash up front, a pass for the lead, the finish) is shown again in slow motion while the race clock runs on.",often:"More replays, big jumps too, at most one every 30 seconds of race."}[cur]+(race3D()||want3D()?"":" (In the 3D view only.)");
+  var b=$("rpBtn"); if(b) b.hidden=!(G&&!G.over&&race3D()&&ui.rc&&!ui.rc.over);
+}
 function seen3D(kind,ms){ return new Promise(function(res){ if(kind==="holeshot"&&v3wait.hsSeen){ res(); return; } var done=false, f=function(){ if(!done){ done=true; res(); } }; (v3wait[kind]=v3wait[kind]||[]).push(f); setTimeout(f,ms); }); }
 /* the Menu's Graphics row: Auto (this device's own choice; FIRE TV on a TV) / Fire TV / Balanced / High / Ultra / Classic 2D, kept on this device */
 function drawGfx(){
@@ -1101,6 +1184,7 @@ function drawGfx(){
     box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ setGfx(b.getAttribute("data-gx")); }); });
   });
   $("gfxNote").textContent=gfxNote(cur);
+  drawRp();   /* brief 72 */
 }
 function gfxNote(cur){
   var dev=onTV()?"TV":"device";
@@ -1730,7 +1814,14 @@ document.addEventListener("keydown",function(e){
   if(!race3D()||!G||ui.view!=="race"||setupShown()||sheetUp()) return;
   var t=e.target, typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable);
   if(!typing&&(e.key==="c"||e.key==="C"||e.key==="MediaPlayPause"||e.keyCode===179)){ e.preventDefault(); camNext(); }
+  else if(!typing&&(e.key==="r"||e.key==="R"||e.key==="MediaRewind"||e.keyCode===227||e.keyCode===412)){ e.preventDefault(); rpNow(); }   /* brief 72: the last big moment again (R; Rewind on a remote) */
 });
+/* brief 72: any control skips a replay (OK, Back, an arrow, a tap): the key or tap does only that */
+document.addEventListener("keydown",function(e){ if(!RP.on||e.repeat) return; if(e.key==="Shift"||e.key==="Control"||e.key==="Alt"||e.key==="Meta"||e.key==="r"||e.key==="R"||e.key==="MediaRewind"||e.keyCode===227||e.keyCode===412) return; if(rpSkip()){ e.preventDefault(); e.stopPropagation(); } },true);
+document.addEventListener("pointerdown",function(e){ if(!RP.on) return; var a=$("arena"), btn=e.target&&e.target.closest&&e.target.closest("button");
+  if(btn){ rpSkip(); return; }   /* (a button still does its job: the replay just ends with it) */
+  if(a&&e.target&&a.contains(e.target)&&rpSkip()){ ui.rpTap=Date.now(); } },true);
+document.addEventListener("click",function(e){ if(ui.rpTap&&Date.now()-ui.rpTap<600){ ui.rpTap=0; e.preventDefault(); e.stopPropagation(); } },true);   /* (the tap that skipped is not also a flip) */
 $("arena").addEventListener("click",function(ev){ if(ev.target&&ev.target.closest&&ev.target.closest("#table")) return; if(bOn()&&ui.rc.phase!=="gate"){ if(raceHumans().length&&!ui.rc.over) beatTap(); return; } if(ui.rc&&!ui.rc.over&&raceHumans().length&&!busy&&(ui.rc.phase==="gate"||RC.need(ui.rc).length)){ intent=1; drive(); } else if(ui.rc&&ui.rc.phase==="gate"&&!ui.rc.over&&!busy&&annGateStage()){ intent=1; drive(); } });
 
 /* ================= mxbeat: THE BEAT (ACTION-PLAN-v3.md step 4; the CEO, 2026-10-19: "Every 10 seconds, there needs to be a card flip. If the user

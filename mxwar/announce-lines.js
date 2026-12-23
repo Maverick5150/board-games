@@ -2766,6 +2766,64 @@ triple_war:[
   "A|deep|How many ties can one war have? This many, apparently."]
 };
 Object.keys(ADD3).forEach(function(k){ if(E[k]) Array.prototype.push.apply(E[k].L,ADD3[k]); });
+/* brief 72 (the CEO 2026-12-22: "There should be occasional instant replays"): the replay's talk. The 3D view plays a moment again (announce.js shown("replay")):
+   Wes calls it up (replay_open), then Hutch says what it shows (replay_<kind>): who, where on the track ({atSection}: the view's own place), who got by whom. Only what
+   the picture showed: the cause of a fall is never said (it is not modelled); "still" (he is still there NOW, on the live tower when it is spoken), "lost" (he has
+   lost it since), "now" (the place he is back up in), "out" (his race is over) are checked as the line is said. No card talk. */
+E.replay_open={p:"H",t:"T1",w:[1,0],ttl:3,L:[
+  "C||Let's look at that again.",
+  "C||Here's the replay.",
+  "C||Let's see that one more time.",
+  "C||Have another look at this.",
+  "C||We'll show you that again.",
+  "C||Take a look at the replay.",
+  "C|fin|Let's see the finish again.",
+  "C|fin|Here's how it ended.",
+  "C|fin|One more look at the line."]};
+E.replay_crash={p:"N",t:"T1",w:[0,1],ttl:7,L:[
+  "A|section|Watch {last} here. He goes down {atSection}.",
+  "A|section|There's {last}, on the ground {atSection}.",
+  "A|section|That's where it happened for {last}, {atSection}.",
+  "A||Watch {last}. The bike gets away from him right there.",
+  "A||There it is. {last} goes down right there.",
+  "A|place|{last} was running {place} when he went down.",
+  "A|place section|Running {place}, and down {atSection}. That hurts {last}.",
+  "A|now|{last} goes down there, and he's back up in {now} now.",
+  "A|out|That's the one that ended {last}'s race.",
+  "A|you|Watch {you} here. That's the one that hurts.",
+  "C||There's the fall again for {last}."]};
+E.replay_lead={p:"N",t:"T1",w:[0,1],ttl:7,L:[
+  "A|by|Watch {last} here. He gets by {otherLast} for the lead.",
+  "A|by section|There's the move. {last} takes the lead from {otherLast} {atSection}.",
+  "A|by|That's how {last} took the lead from {otherLast}.",
+  "A|by still|{last} gets by {otherLast} right there, and he's still out front.",
+  "A|by lost|{last} took the lead from {otherLast} there, but he couldn't hold it.",
+  "A|section|Here's where {last} took the lead, {atSection}.",
+  "A||Here's the move for the lead, and it's {last} who makes it.",
+  "A|you by|Watch {you} go by {otherLast} for the lead!"]};
+E.replay_podium={p:"N",t:"T1",w:[0,1],ttl:7,L:[
+  "A|by place|Watch {last} get by {otherLast} for {place}.",
+  "A|by place section|There's the move for {place}. {last} gets by {otherLast} {atSection}.",
+  "A|by place still|{last} goes by {otherLast} for {place}, and he's held on to it.",
+  "A|by place lost|{last} took {place} from {otherLast} there, but he couldn't keep it.",
+  "A|place|That's the pass that put {last} up into {place}.",
+  "A|you place|Here's {you}, moving up into {place}."]};
+E.replay_jump={p:"N",t:"T1",w:[0,1],ttl:7,L:[
+  "A||Look at the height {last} gets there.",
+  "A|section|Watch {last} fly {atSection}.",
+  "A||Big air from {last}, and he lands it clean.",
+  "A||Smooth. {last} makes that look easy.",
+  "A|you|Look at {you} fly!"]};
+E.replay_finish={p:"N",t:"T1",w:[0,1],ttl:7,L:[
+  "A||There's {last} taking the checkered flag.",
+  "A||Watch {last} cross the line. That's the win.",
+  "A||{last} takes the flag, and that's the one he wanted.",
+  "A|by|{last} wins it, ahead of {otherLast}.",
+  "A|you|There's {you} taking the checkered flag!"]};
+E.replay_manual={p:"N",t:"T1",w:[0,1],ttl:6,L:[
+  "A||There's {last}.",
+  "A|place|That's {last}, running {place}.",
+  "A|section|There's {last}, {atSection}."]};
 
 /* the phonetic table: [name as in the data, first-name speech, last-name speech] for every rider whose name an engine would say wrong, made
    from the names dictionary (BG_audit/sprint/mxvoice/names/dict.json: every rider of the 112 season files, researched; DICT.md) by

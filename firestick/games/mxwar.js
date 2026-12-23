@@ -618,6 +618,16 @@
       '<p class="ps-vdesc" id="mxpGfxWhy"><b>Graphics:</b> ' + (nogl ? "this TV's browser has no WebGL2, so the race is drawn as the 2D track map." : g === "2d" ? "Classic 2D: the race is drawn as the 2D track map (chosen on this TV)." : "the 3D race. Auto starts at Fire TV and steps down to Fire TV Lite by itself if this TV is slow; it never drops to the 2D map for being slow.") +
       (last && last.text ? " Last race: " + esc(last.text) + "." : "") + "</p>";
   }
+  /* brief 72 (the CEO 2026-12-22 "There should be occasional instant replays"): the TV's "Instant replays" Off / Sometimes / Often, the same row (and the same key) as the solo Menu's
+     (mxwar/game.js rpSet), kept on this TV. In the race: the replay plays on the TV only; OK / Back skips it; Rewind on the remote (or a phone's Replay button) shows the last big moment */
+  var RPK = "bg_mxwar_replay";
+  function rpSet() { try { var v = localStorage.getItem(RPK); return v === "off" || v === "often" ? v : "some"; } catch (e) { return "some"; } }
+  var RPW = { off: "no replays: the race stays live.", some: "now and then a big moment (a crash up front, a pass for the lead, the finish) is shown again in slow motion while the race clock runs on. OK skips it; Rewind on the remote, or Replay on a phone, shows the last big moment.", often: "more replays, big jumps too, at most one every 30 seconds of race. OK skips one; Rewind on the remote, or Replay on a phone, shows the last big moment." };
+  function replayRow() {
+    var cur = rpSet();
+    return '<div class="bg-seg mxp-seg mxp-rseg" role="group" aria-label="Instant replays">' + [["off", "No replays"], ["some", "Replays sometimes"], ["often", "Replays often"]].map(function (s) { var on = s[0] === cur; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxr="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
+      '<p class="ps-vdesc" id="mxpRpWhy"><b>Instant replays:</b> ' + esc(RPW[cur]) + " (In the 3D race only.)</p>";
+  }
   /* [bcast] the broadcast's music (mxshow S0): the lobby's Music credits row and its sheet (the tracks, their authors and licences: MXWar.Music, mxwar/mxmusic.js) */
   var bcRuns = 0;
   function bcCredRow() {
@@ -640,7 +650,7 @@
   /* [/bcast] */
   function lobby(api, cfg, el) {
     fixSeason(cfg); keep(cfg);
-    var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : null);
+    var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : af.getAttribute("data-mxr") ? '[data-mxr="' + af.getAttribute("data-mxr") + '"]' : null);
     var sv = savedGame(); if (!sv) cfg.resume = false;
     api.rules({ versions: VERS, house: rows(), opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0];
@@ -660,11 +670,12 @@
         esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "<p class=\"ps-vdesc\">No season for this series.</p>") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every race runs on the real clock, and the places when the flag falls are the result; riders crashed out finish behind everyone still racing. The season saves after every lap.</p>" +
-      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + bikeRow() + graphicsRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
+      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + bikeRow() + graphicsRow() + replayRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
     if (vsec) vsec.insertAdjacentHTML("afterend", ssec); else el.insertAdjacentHTML("beforeend", ssec);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxk]"), function (b) { b.onclick = function () { try { MX.Engine.set(b.getAttribute("data-mxk") === "on"); } catch (e) { } api.redraw(); }; });   /* brief 59: Bike sounds */
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxr]"), function (b) { b.onclick = function () { try { localStorage.setItem(RPK, b.getAttribute("data-mxr")); } catch (e) { } api.redraw(); }; });   /* brief 72: Instant replays */
     var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxe]"), function (b) { b.onclick = function () { try { MX.Booth.store({ energy: b.getAttribute("data-mxe") }); } catch (e) { } api.redraw(); }; });   /* brief 71: Announcer energy */
     var abg = el.querySelector("#mxpAnnBig"); if (abg) abg.onclick = annBig;   /* brief 71: Hear a big moment */
@@ -821,6 +832,12 @@
       camName: function () { try { if (!is3() || !V3.camState) return ""; var id = V3.camState().mode, l = V3.camModes().filter(function (x) { return x.id === id; })[0]; return l ? l.name : id; } catch (e) { return ""; } },
       camModes: function () { try { return is3() && V3.camModes ? V3.camModes() : []; } catch (e) { return []; } },
       camSet: function (id) { try { if (!is3() || !V3.camMode) return null; var m = V3.camMode(id), l = V3.camModes().filter(function (x) { return x.id === m; })[0]; return l ? l.name : m; } catch (e) { return null; } },
+      /* brief 72: the instant replays (the same view calls the solo page makes: race3d.js V.replaySet / replayGate / replayStop / camReplay) */
+      replaySet: function (s) { try { if (V3 && V3.replaySet) return V3.replaySet(s); } catch (e) { } return null; },
+      replayGate: function (fn) { try { if (V3 && V3.replayGate) V3.replayGate(fn); } catch (e) { } },
+      replayStop: function () { try { return !!(is3() && V3.replayStop && V3.replayStop()); } catch (e) { return false; } },
+      replayNow: function () { try { return !!(is3() && V3.camReplay && V3.camReplay()); } catch (e) { return false; } },
+      replaying: function () { try { return !!(is3() && V3.camState && V3.camState().replay); } catch (e) { return false; } },
       setModel: function (rc) { if (T.setModel) T.setModel(rc); model = rc && rc.tm ? rc : null; if (V3 && race && !prep) try { V3.setModel(model, { clock: clock }); } catch (e) { } },   /* mxtime: the race clock of the time model rides the field (a 3D race still being built takes it with its riders: apply3) */
       modelOn: function () { return !!(T.model && T.model()); },
       rows: function () { return T.rows ? T.rows() : null; },                      /* the live timing tower at the race clock */
@@ -959,7 +976,7 @@
       var nm = rv.camSet(id); if (!nm) return false;
       saveTvCam(rv.camId()); camBtn(); H.toast("Camera: " + nm + " (set by " + H.name(c) + ")"); pushSoon(); return true;
     }
-    function camInfo() { var on = rv.is3D(); return { on: on, id: on ? rv.camId() : "", name: on ? rv.camName() : "", modes: on ? rv.camModes() : [] }; }
+    function camInfo() { var on = rv.is3D(), o = { on: on, id: on ? rv.camId() : "", name: on ? rv.camName() : "", modes: on ? rv.camModes() : [] }; if (on && typeof RPV !== "undefined") { if (RPV.on) o.rp = 1; if (rpSet() !== "off") o.rpOk = 1; } return o; }   /* brief 72: rp = a replay on the TV now; rpOk = the phone's Replay button works */
     if (MX.Booth && MX.Announce && window.BGVoice) {
       try {
         booth = MX.Booth.create({ speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: false, quiet: skipSheetUp() }; }, onChange: annBand,
@@ -973,7 +990,52 @@
     }
     stats.booth = booth;
     var hs3 = { seen: false, wait: [] };   /* the holeshot into turn 1 on the 3D picture (the banner waits for it) */
-    rv.onShown(function (k, i) { annShown(k, i); if (k === "holeshot") { hs3.seen = true; hs3.wait.splice(0).forEach(function (f) { try { f(); } catch (e) { } }); } });
+    /* ---------- brief 72: INSTANT REPLAYS on the TV (the same view and director as the solo page: r3d-cams.js picks the true moments and plays them in slow motion; the race clock
+       runs on). The TV shows the INSTANT REPLAY badge and the LIVE ribbon (the live leader and his lead), OK / Back skips, Rewind (or a phone's Replay) shows the last big moment;
+       the phones show "Replay on the TV" (st.cam.rp) ---------- */
+    var RPV = { on: false, t: 0, iv: 0, by: "" };
+    function rpEl() {
+      var el = $("mxpRp"); if (el) return el;
+      var host = $("mxpMain"); if (!host) return null;
+      if (!document.getElementById("mxpRpCss")) { var st = document.createElement("style"); st.id = "mxpRpCss";
+        st.textContent = ".mxp-rp{position:absolute;top:3.4rem;right:1.4rem;z-index:9;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:.5rem;opacity:0;transform:translateX(16px);transition:opacity .22s ease,transform .22s ease}" +
+          ".mxp-rp.is-on{opacity:1;transform:none}" +
+          ".mxp-rp__b{font:800 italic 1.55rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#fff;background:linear-gradient(100deg,#e0001b 0%,#9c0014 100%);padding:.6rem 1.6rem .6rem 1rem;border-left:6px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.5);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);display:flex;align-items:center;gap:.6rem}" +
+          ".mxp-rp__b i{display:inline-block;width:0;height:0;border-style:solid;border-width:.36em 0 .36em .55em;border-color:transparent transparent transparent #fff;transform:scaleX(-1)}" +
+          ".mxp-rp__l{font:700 1.15rem/1 system-ui,'Segoe UI',sans-serif;color:#fff;background:rgba(8,10,14,.84);padding:.45rem .8rem;border-radius:4px;display:flex;gap:.55rem;align-items:center;white-space:nowrap}" +
+          ".mxp-rp__l b{color:#ff3b3b;letter-spacing:.08em}.mxp-rp__d{width:.7rem;height:.7rem;border-radius:50%;background:#ff2a2a;flex:none;animation:mxpRpBl 1s steps(2,start) infinite}" +
+          ".mxp-rp__s{font:600 .95rem/1 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(8,10,14,.6);padding:.35rem .6rem;border-radius:4px}" +
+          "@keyframes mxpRpBl{to{visibility:hidden}}@media (prefers-reduced-motion:reduce){.mxp-rp{transition:none}.mxp-rp__d{animation:none}}";
+        document.head.appendChild(st); }
+      el = document.createElement("div"); el.id = "mxpRp"; el.className = "mxp-rp"; el.setAttribute("aria-hidden", "true");
+      el.innerHTML = '<div class="mxp-rp__b"><i></i>Instant replay</div><div class="mxp-rp__l"><span class="mxp-rp__d"></span><b>LIVE</b><span id="mxpRpLive"></span></div><div class="mxp-rp__s" id="mxpRpSkip">OK to skip</div>';
+      host.appendChild(el); return el;
+    }
+    function rpLive() {
+      var t = $("mxpRpLive"); if (!t) return;
+      var rows = null; try { rows = liveRows(); } catch (e) { rows = null; }
+      var w = "";
+      if (rows && rows.length) { var Rx = riderOfS(rows[0].s), c2 = rows[1] ? MX.Time.towerCells(rows[1]) : null, g = c2 && c2.gap ? String(c2.gap).replace(/^\+/, "") : "";
+        w = (Rx ? "#" + Rx.plate + " " + Rx.name + " leads" : "") + (g && /^[0-9.:]+$/.test(g) ? " by " + g + (g.indexOf(":") < 0 ? "s" : "") : ""); }
+      if (t.textContent !== w) t.textContent = w;
+    }
+    function rpShown(k) {
+      var el = rpEl(); if (!el) return;
+      if (k === "replay") { RPV.on = true; RPV.t = Date.now(); $("mxpRpSkip").textContent = RPV.by ? "Replay for " + RPV.by + " · OK to skip" : "OK to skip"; RPV.by = ""; rpLive(); el.classList.add("is-on");
+        clearInterval(RPV.iv); RPV.iv = setInterval(function () { if (!RPV.on) { clearInterval(RPV.iv); return; } rpLive(); }, 500); }
+      else { RPV.on = false; clearInterval(RPV.iv); el.classList.remove("is-on"); }
+      pushSoon();   /* (the phones: "Replay on the TV") */
+    }
+    function rpGate() { return rv.is3D() && ui.ph === "race" && !!ui.rc && !ui.rc.over && !skipSheetUp() && $("mxpPanel").hidden && !document.hidden; }
+    function rpSync() { rv.replaySet(rpSet()); rv.replayGate(rpGate); }
+    function rpNow(by) {
+      if (!rv.is3D() || ui.ph !== "race") return false;
+      if (RPV.on) { rv.replayStop(); return true; }
+      if (rpSet() === "off") { H.toast("Instant replays are Off (the lobby's Instant replays row)"); return false; }
+      RPV.by = by || ""; var ok = rv.replayNow(); if (!ok) { RPV.by = ""; H.toast("Nothing to replay just yet"); } return ok;
+    }
+    H.onEnd(function () { clearInterval(RPV.iv); });
+    rv.onShown(function (k, i) { if (k === "replay" || k === "replayEnd") rpShown(k); annShown(k, i); if (k === "holeshot") { hs3.seen = true; hs3.wait.splice(0).forEach(function (f) { try { f(); } catch (e) { } }); } });
     function seenHs(ms) { return new Promise(function (res) { if (hs3.seen) { res(); return; } var done = false, f = function () { if (!done) { done = true; res(); } }; hs3.wait.push(f); setTimeout(f, ms); }); }
 
     /* ---------- helpers on the season ---------- */
@@ -1079,6 +1141,7 @@
     H.onView(function (c, d) {
       stats.views++; if (!d || typeof d !== "object") return;
       if (beatView(c, d)) return;   /* mxbeat: a stamped flip, the Auto of a beat race */
+      if (d.cam === "replay") { stats.rpAsks = (stats.rpAsks || 0) + 1; rpNow(H.name(c)); H.push(c, safeSt(c, null)); return; }   /* brief 72: a phone's Replay button (the camera message: no new protocol) */
       if (d.cam != null) { stats.camSets = (stats.camSets || 0) + 1; if (camSetBy(c, String(d.cam))) H.push(c, safeSt(c, null)); return; }   /* fix46b: "TV camera" on a phone */
       if (d.auto != null) { auto[c] = !!d.auto; if (auto[c]) { H.interrupt(c); H.toast(H.name(c) + " turned on Auto"); } renderTower(null); H.push(c, safeSt(c, null)); }
     });
@@ -1094,7 +1157,7 @@
       placeSig = sig; placeAt = now; pushSoon();
     }
     pushTick = setInterval(function () { if (H.live() && ui.rc && ui.ph === "race" && !ui.rc.over && ui.rc.tm && !pushT) pushNow(); }, 5000);
-    var camIv = setInterval(function () { try { camBtn(); } catch (e) { } }, 400);   /* fix46b: the Camera button follows the phase and the 3D view */
+    var camIv = setInterval(function () { try { camBtn(); } catch (e) { } try { rpSync(); } catch (e) { } }, 400);   /* (brief 72: the replay setting and its gate follow the 3D view) */   /* fix46b: the Camera button follows the phase and the 3D view */
     $("mxpCam").onclick = function () { camCycle(); };
     H.onEnd(function () { clearInterval(camIv); clearInterval(twTimer); clearInterval(pushTick); clearTimeout(pushT); clearInterval(panelT); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); closeSkipSheet(); rv.destroy(); if (booth) try { booth.destroy(); } catch (e) { } });
 
@@ -1337,6 +1400,9 @@
     function onKey(ev) {
       var ok = ev.key === "Enter" || ev.key === " " || ev.keyCode === 13 || ev.keyCode === 23;
       var onCam = document.activeElement && document.activeElement.id === "mxpCam";   /* fix46b: OK on the focused Camera button changes the camera, it does not drop the gate */
+      var rew = ev.key === "MediaRewind" || ev.keyCode === 227 || ev.keyCode === 412 || ev.key === "r" || ev.key === "R";
+      if (RPV.on && !rew && !/^(Shift|Control|Alt|Meta)$/.test(ev.key) && !ev.repeat) { if (Date.now() - RPV.t > 350) rv.replayStop(); ev.preventDefault(); ev.stopPropagation(); return; }   /* brief 72: any key (OK, Back, an arrow) skips the replay, and does only that */
+      if (rew && rv.is3D() && ui.ph === "race") { rpNow(""); ev.preventDefault(); return; }   /* brief 72: Rewind on the remote (R on a keyboard): the last big moment again */
       if (ui.ph === "gate" && ok && !onCam) { skipGate = true; ev.preventDefault(); ev.stopPropagation(); return; }
       if ((ev.key === "c" || ev.key === "C" || ev.key === "MediaPlayPause" || ev.keyCode === 179) && rv.is3D() && (ui.ph === "race" || ui.ph === "gate")) { camCycle(); ev.preventDefault(); return; }   /* the 3D race's camera presets (also saved on this TV, announced to the phones) */
       if (panelT && !/^(Shift|Control|Alt|Meta)$/.test(ev.key)) stopCountdown();

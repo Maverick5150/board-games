@@ -22,7 +22,10 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,now,clear,clearDist} from "./r3d-util.js";
 import {motionMode} from "./r3d-quality.js";
-const MX=(typeof window!=="undefined"?window:globalThis).MXWar;
+import {commit,PB,NB,BIKE} from "./r3d-riders.js";   /* brief 72: the LITE replay ring re-poses the live riders' meshes from its samples */
+import {poseBike,hideBike} from "./r3d-bike.js";
+const GLB=typeof window!=="undefined"?window:globalThis;
+const MX=GLB.MXWar;
 const PI=Math.PI, TAU=PI*2, R2D=180/PI;
 const motion=motionMode;
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -1097,10 +1100,24 @@ export function createCams(VIEW){
   /* ---------------- the replay: slow motion from recorded frames (render time only: the race is never touched) ----------------
      Every frame the riders' and the particles' drawn state (every instanced matrix, every particle attribute, a plain object's transform) is copied into a ring of
      the last 7 s (about 50 KB a frame, 60 Hz at most), with where every rider was. A replay draws COPIES of those meshes (shared geometry and materials) from the ring, at
-     slow speed, through a low 3/4-rear camera and then a low side camera; the live meshes are hidden meanwhile and go on being updated by the race. */
+     slow speed, through a low 3/4-rear camera and then a low side camera; the live meshes are hidden meanwhile and go on being updated by the race.
+     THE LITE RING (brief 72, the CEO 2026-12-22 "There should be occasional instant replays", the FIRE TV tier and Reduce effects, where the full ring (about 25 MB) is too much):
+     the riders' drawn pose is NOT a pure function of the race clock (sprung axles, the lean and stand followers, the rider's spring rig, the pose blends, the crash scripts), so it
+     is RECORDED, compactly: 15 times a second for 7 s, every rider's bike pose (position + quaternion), what poseBike was given (r3d-riders.js R.pb: suspension, wheels, mud, bars,
+     red plate), his two blob shadows and his 17 bone matrices (3 x 4): LR = 255 floats a rider (about 1 KB), about 2.4 MB with 22 riders, 4.3 MB with 40. A lite replay draws the
+     LIVE meshes: after the live step has posed and committed them (their springs and plans go on untouched), liteApply() poses the bikes again from the ring, writes the
+     recorded bone rows and commits once more from the replay's camera; the live bone rows, the bikes' level-of-detail and wheel-blur memory are put back before the next step
+     (preStep), so the live race never sees the replay. The dust, the clods and the number tags are hidden in a lite replay. */
   const REPLAY_SECS=7.0, GH=14;
+  const LHZ=15, LSECS=7.0, LB=51, LR=LB+NB*12;   /* the lite ring: samples a second, seconds kept, the bone block's offset in a rider's row, a rider's row */
   let REC=null, RP=null, replays=0; const replayed=new Set();
+  /* THE AUTOMATIC REPLAYS (brief 72): the view's own true moments (race3d.js calls rpEvent: a crash, a pass for the lead, a pass for the podium late on, a big landing; rpFinish:
+     the winner's flag) become replays, at most one every 45 s of race clock (30 s Often), 3 a race (5 in a race of more than 8 minutes; Often 5 / 8), none in the first 20 s,
+     none from the white flag on (a running one is cut when the white or the checkered flag shows), none while the page says no (RPX.gate: an input asked, a sheet open);
+     the finish replay plays after the flag. set = "off" | "some" | "often" (the page's "Instant replays" option). */
+  const RPX={dbg:{clr:0,build:0,back:0},set:"some",n:0,nj:0,lastT:-1e9,pend:[],recent:null,log:[],gate:null,finT:-1,finWin:-1,finInfo:null,finDone:false,cut:""};
   function recBuild(){
+    if(VIEW.replayOK===false) return recBuildLite();
     const R=VIEW.R, FXv=VIEW.FX; if(!R||!R.grp) return null;
     const roots=[R.grp]; if(FXv&&FXv.group) roots.push(FXv.group);
     const ch=[]; let total=0;
@@ -1119,22 +1136,45 @@ export function createCams(VIEW){
     /* the skinned riders' bone matrices (a float data texture the riders' shader reads: one row a rider): the replay writes the recorded rows into it, the live frame rewrites them every step */
     if(R.bones&&R.boneTex){ ch.push({o:null,k:"bones",a:R.bones,len:R.bones.length,off:total}); total+=R.bones.length; }
     const ghOff=total; total+=VIEW.rs.length*GH;
-    return {R:R,FX:FXv,roots:roots,ch:ch,total:total,ghOff:ghOff,Q:[],lastT:-1e9,clones:null,nRs:VIEW.rs.length};
+    return {R:R,FX:FXv,roots:roots,ch:ch,total:total,ghOff:ghOff,Q:[],pool:[],lastT:-1e9,clones:null,nRs:VIEW.rs.length,sv:{},dirty:false};
   }
+  /* the lite ring's frame: LR floats a rider (layout in recLite), then the ghosts (GH a rider) the replay's cameras follow */
+  function recBuildLite(){
+    const R=VIEW.R; if(!R||!R.grp||!R.pb||!R.bones||!R.M||!R.M.shadow||!R.M.bk) return null;
+    const n=VIEW.rs.length, ghOff=n*LR;
+    return {lite:true,R:R,FX:VIEW.FX,roots:[],ch:[],total:ghOff+n*GH,ghOff:ghOff,Q:[],pool:[],lastT:-1e9,clones:null,nRs:n,sv:{sp:null,cur:null,dist:null,bones:null},dirty:false};
+  }
+  function recClear(){ if(!REC) return; RPX.dbg.clr++; for(let i=0;i<REC.Q.length;i++) REC.pool.push(REC.Q[i]); REC.Q.length=0; }
   function recDispose(){
     if(!REC) return;
     if(RP) replayEnd(true);
     if(REC.clones) REC.clones.forEach(c=>{ c.root.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); }); if(c.root.parent) c.root.parent.remove(c.root); });
     REC=null;
   }
+  /* one lite sample: a rider's row = [0..2] the bike's position, [3..6] its quaternion, 7 compF, 8 compR, 9 spinF, 10 spinR, 11 mud (-1 none), 12 the bars' turn, 13 red plate,
+     14 drawn (0 / 1), 15 the rider's wind, 16 his mud, [17..48] his two blob shadows' matrices, 49 / 50 their opacities, [51..] his NB bone matrices (12 floats each) */
+  const lm4=new THREE.Matrix4(), lq=new THREE.Quaternion();
+  function recLite(b){
+    const R=REC.R, n=REC.nRs, pb=R.pb, bo=R.bones, nb=NB*12, sm=R.M.shadow.instanceMatrix.array, sc=R.M.shadow.instanceColor?R.M.shadow.instanceColor.array:null;
+    for(let i=0;i<n;i++){ const o=i*LR, p=i*PB, vis=R.vis[i]?1:0;
+      b[o+14]=vis; if(!vis) continue;
+      b[o]=pb[p+12]; b[o+1]=pb[p+13]; b[o+2]=pb[p+14];
+      lm4.fromArray(pb,p); lq.setFromRotationMatrix(lm4); b[o+3]=lq.x; b[o+4]=lq.y; b[o+5]=lq.z; b[o+6]=lq.w;
+      b[o+7]=pb[p+16]; b[o+8]=pb[p+17]; b[o+9]=pb[p+18]; b[o+10]=pb[p+19]; b[o+11]=pb[p+20]; b[o+12]=pb[p+21]; b[o+13]=pb[p+22];
+      b[o+15]=R.wind[i]; b[o+16]=R.mud[i];
+      b.set(sm.subarray(i*32,i*32+32),o+17); b[o+49]=sc?sc[i*6]:1; b[o+50]=sc?sc[i*6+3]:1;
+      b.set(bo.subarray(i*nb,i*nb+nb),o+LB); }
+  }
   function record(){
     const T=VIEW.T;
-    if(!REC||REC.R!==VIEW.R||REC.FX!==VIEW.FX||REC.nRs!==VIEW.rs.length){ recDispose(); REC=recBuild(); if(!REC) return; }
-    if(T<REC.lastT) REC.Q.length=0;   /* the clock went back (a new gate): start again */
-    if(T-REC.lastT<1/31) return;   /* (30 Hz at most: a 7 s ring of the riders' state is about 30 MB at 60 Hz) */
+    if(!REC||REC.R!==VIEW.R||REC.FX!==VIEW.FX||REC.nRs!==VIEW.rs.length||!!REC.lite!==(VIEW.replayOK===false)){ RPX.dbg.build++; recDispose(); REC=recBuild(); if(!REC) return; }
+    if(T<REC.lastT-1.0){ recClear(); REC.lastT=-1e9; }   /* the clock went back (a new gate, a race picked up again): start again. (brief 72: the race clock of a time-model race steps back a few hundredths now and then as it follows the model: that is not a new race) */
+    if(T<REC.lastT){ RPX.dbg.back++; return; }
+    if(T-REC.lastT<(REC.lite?1/(LHZ+0.5):1/31)) return;   /* (full: 30 Hz at most: a 7 s ring of the riders' state is about 30 MB at 60 Hz; lite: 15 Hz) */
     REC.lastT=T;
-    let e; if(REC.Q.length&&T-REC.Q[0].T>REPLAY_SECS) e=REC.Q.shift(); else e={T:0,b:new Float32Array(REC.total)};
+    let e; if(REC.Q.length&&T-REC.Q[0].T>(REC.lite?LSECS:REPLAY_SECS)) e=REC.Q.shift(); else e=REC.pool.length?REC.pool.pop():{T:0,b:new Float32Array(REC.total)};   /* (brief 72: the frames of a cleared ring are kept for reuse: no new megabytes after each replay) */
     e.T=T; const b=e.b, ch=REC.ch;
+    if(REC.lite) recLite(b);
     for(let i=0;i<ch.length;i++){ const c=ch[i];
       if(c.k==="xf"){ const o=c.o, q=o.quaternion; let k=c.off; b[k++]=o.position.x; b[k++]=o.position.y; b[k++]=o.position.z; b[k++]=q.x; b[k++]=q.y; b[k++]=q.z; b[k++]=q.w; b[k++]=o.scale.x; b[k++]=o.scale.y; b[k++]=o.scale.z; b[k]=o.visible?1:0; }
       else if(c.k==="cnt"){ b[c.off]=c.o.visible?1:0; b[c.off+1]=c.o.count; }
@@ -1167,34 +1207,101 @@ export function createCams(VIEW){
     for(let i=0;i<n;i++){ const g=RP.gh[i], o=REC.ghOff+i*GH, L=k=>b0[o+k]+(b1[o+k]-b0[o+k])*f;
       g.pos.set(L(0),L(1),L(2)); g.th=b0[o+3]; g.D=L(4); g.lat=L(5); g.v=L(6); g.oy=L(7); g.gy=L(8); g.air=b0[o+9]>0.5; g.lean=L(10); g.crash=null; g.gone=b0[o+12]>0.5; g.s=b0[o+13]; g.onStart=false; }
   }
+  /* o = {subj (rider index), ev (race clock of the moment, null = the last seconds), pre / post (seconds of race before / after ev), k (crash | lead | podium | jump | finish | manual),
+     info (for the announcers), auto, fin (the finish replay: not cut by the flag)}. Never on a hidden page, in reduced motion, or with a ring too short */
   function replayStart(o){
     if(RP||!VIEW.R||!VIEW.rs.length||VIEW.mode!=="race"||motion()==="off") return false;
-    if(!REC||REC.R!==VIEW.R||REC.Q.length<24||o.subj<0) return false;
+    if(typeof document!=="undefined"&&document.hidden) return false;
+    const minN=+GLB.__mxRpMinN>0?+GLB.__mxRpMinN:6;   /* (a test of a page drawn at 1 frame a second, headless, sets fewer: never the game) */
+    if(!REC||REC.R!==VIEW.R||REC.Q.length<minN||o.subj==null||o.subj<0||!VIEW.rs[o.subj]) return false;
+    if(REC.Q[REC.Q.length-1].T-REC.Q[0].T<(minN<6?0.5:2.0)) return false;   /* (the ring must hold 2 s of race: by time, not by count: a slow device records fewer frames a second) */
     const Q=REC.Q, t1=Q[Q.length-1].T, t0=Q[0].T; let ts, te;
-    if(o.ev!=null){ ts=Math.max(t0,o.ev-1.3); te=Math.min(t1,o.ev+2.5); } else { ts=Math.max(t0,t1-5.2); te=t1; }
+    if(o.ev!=null){ ts=Math.max(t0,o.ev-(o.pre!=null?o.pre:1.3)); te=Math.min(t1,o.ev+(o.post!=null?o.post:2.5)); } else { ts=Math.max(t0,t1-5.2); te=t1; }
     if(te-ts<1.2) return false;
-    const cl=recClones();
-    RP={tp:ts,te:te,ts:ts,ev:o.ev!=null?o.ev:null,subj:o.subj,i:0,real:0,K0:newK(),K1:newK(),style:-1,spot:null,base:o.ev!=null?1.0:0.62,slow:0.3,
+    const cl=REC.lite?null:recClones(), ev=o.ev!=null?o.ev:null;
+    RP={tp:ts,te:te,ts:ts,ev:ev,subj:o.subj,i:0,real:0,K0:newK(),K1:newK(),style:-1,spot:null,base:ev!=null?(o.base!=null?o.base:1.0):0.62,slow:o.slow!=null?o.slow:0.3,sig:o.sig||0.75,
+      lite:!!REC.lite,k:o.k||"manual",auto:!!o.auto,fin:!!o.fin||!!VIEW.finished,info:o.info||{},T0:+VIEW.T||0,frames:0,maxReal:o.maxReal||13,cut:true,b0:null,b1:null,f:0,e0T:0,e1T:0,dtp:0,
       gh:VIEW.rs.map(()=>({pos:new THREE.Vector3(),th:0,D:0,lat:0,v:0,oy:0,gy:0,air:false,lean:0,crash:null,gone:false,s:0,onStart:false}))};
-    VIEW.R.grp.visible=false; if(VIEW.FX&&VIEW.FX.group) VIEW.FX.group.visible=false; cl.forEach(c=>{ c.root.visible=true; });
-    replays++; camS.snap=true; return true;
+    if(REC.lite){ if(VIEW.FX&&VIEW.FX.group) VIEW.FX.group.visible=false; }   /* (lite: the live meshes are re-posed from the ring; the dust and the clods are not recorded) */
+    else { VIEW.R.grp.visible=false; if(VIEW.FX&&VIEW.FX.group) VIEW.FX.group.visible=false; cl.forEach(c=>{ c.root.visible=true; }); }
+    replays++; camS.snap=true;
+    /* where the moment was (for the talk: "in turn three") and where the replay's first frame has him (the tests: within 1 m of the race at that time) */
+    const r=VIEW.rs[o.subj], gi=REC.ghOff+o.subj*GH; let ge=Q[0]; for(let q=0;q<Q.length;q++){ if(Q[q].T<=(ev!=null?ev:ts)) ge=Q[q]; else break; }
+    let g0=Q[0]; for(let q=0;q<Q.length;q++){ if(Q[q].T<=ts) g0=Q[q]; else break; }
+    const sec=VIEW.C&&VIEW.C.L>0?clamp(ge.b[gi+13]/VIEW.C.L,0,1):null;
+    RP.log={k:RP.k,auto:RP.auto,T:+(+VIEW.T||0).toFixed(2),ev:ev!=null?+ev.toFixed(2):null,ts:+ts.toFixed(2),te:+te.toFixed(2),seat:r?r.seat:-1,i:o.subj,lite:RP.lite,frames:0,real:0,cut:"",
+      p0:[+g0.b[gi].toFixed(2),+g0.b[gi+1].toFixed(2),+g0.b[gi+2].toFixed(2)],p0T:+g0.T.toFixed(3),sector:sec!=null?+sec.toFixed(3):null};
+    RPX.log.push(RP.log); if(RPX.log.length>40) RPX.log.shift();
+    RPX.lastT=+VIEW.T||0;
+    const inf=Object.assign({},RP.info,{s:r?r.seat:-1,kind:RP.k,auto:RP.auto,sector:sec});
+    try{ const S=GLB.MXWar&&GLB.MXWar.Sfx; if(S&&S.replay) S.replay("in"); }catch(e){}
+    if(VIEW.emit) VIEW.emit("replay",inf);
+    return true;
   }
   function replayEnd(quiet){
     if(!RP) return;
+    const P=RP;
     if(VIEW.R&&VIEW.R.grp) VIEW.R.grp.visible=true; if(VIEW.FX&&VIEW.FX.group) VIEW.FX.group.visible=true;
     if(REC&&REC.clones) REC.clones.forEach(c=>{ c.root.visible=false; });
-    RP=null; if(REC) REC.Q.length=0;   /* the ring starts again (live frames recorded after the gap would not join the old ones) */
+    RP=null; if(REC) recClear();   /* the ring starts again (live frames recorded after the gap would not join the old ones) */
+    if(P.log){ P.log.frames=P.frames; P.log.real=+P.real.toFixed(2); P.log.cut=RPX.cut||""; P.log.endT=+(+VIEW.T||0).toFixed(2); }
+    RPX.cut="";
     camS.snap=true; if(!quiet&&shot&&VIEW.mode==="race") pickShot(true);
+    try{ const S=GLB.MXWar&&GLB.MXWar.Sfx; if(S&&S.replay&&!quiet) S.replay("out"); }catch(e){}
+    if(VIEW.emit) VIEW.emit("replayEnd",{kind:P.k,s:P.log?P.log.seat:-1});
+  }
+  /* brief 72: the live riders' memory a lite replay frame (or the full replay's bone write) borrowed is given back before the next live step */
+  function preStep(){
+    if(!REC||!REC.dirty) return; REC.dirty=false;
+    const R=VIEW.R, sv=REC.sv; if(!R||R!==REC.R) return;
+    if(sv.bones&&sv.bones.length===R.bones.length) R.bones.set(sv.bones);
+    if(sv.lite){ sv.lite=false; R.vis.set(sv.vis); R.pos.set(sv.pos); R.mud.set(sv.mud); R.wind.set(sv.wind); R.M.shadow.instanceMatrix.array.set(sv.sm); if(sv.sc&&R.M.shadow.instanceColor) R.M.shadow.instanceColor.array.set(sv.sc); }
+  }
+  function saveBones(){ const R=VIEW.R, sv=REC.sv||(REC.sv={}); if(!sv.bones||sv.bones.length!==R.bones.length) sv.bones=new Float32Array(R.bones.length); if(!REC.dirty) sv.bones.set(R.bones); REC.dirty=true; }
+  function copyTo(dst,src){ if(!dst||dst.length!==src.length) dst=new src.constructor(src.length); dst.set(src); return dst; }
+  /* one lite frame onto the live meshes, from the replay's camera (called at the end of camera(), once the lens is placed) */
+  const lS={compF:0,compR:0,spinF:0,spinR:0,mud:0,steer:0,red:false,lodD:0,lodCut:false}, lP=new THREE.Vector3(), lQ0=new THREE.Quaternion(), lQ1=new THREE.Quaternion(), lS1=new THREE.Vector3(1,1,1), lBM=new THREE.Matrix4(), lV=new THREE.Vector3(), lCQ=new THREE.Quaternion();
+  function liteApply(P){
+    const R=REC.R; if(!P.b0||!R||R!==VIEW.R) return;
+    const K=R.M.bk, n=REC.nRs, b0=P.b0, b1=P.b1, f=P.f, nb=NB*12, sv=REC.sv, cam=VIEW.cam;
+    const sm=R.M.shadow.instanceMatrix.array, sc=R.M.shadow.instanceColor?R.M.shadow.instanceColor.array:null;
+    sv.sp=copyTo(sv.sp,K.sp); sv.cur=copyTo(sv.cur,K.cur); sv.dist=copyTo(sv.dist,K.dist); saveBones();
+    if(!sv.lite){ sv.vis=copyTo(sv.vis,R.vis); sv.pos=copyTo(sv.pos,R.pos); sv.mud=copyTo(sv.mud,R.mud); sv.wind=copyTo(sv.wind,R.wind); sv.sm=copyTo(sv.sm,sm); sv.sc=sc?copyTo(sv.sc,sc):null; sv.lite=true; }   /* (the live riders' drawn state: put back by preStep) */
+    const th2=Math.tan(cam.fov*PI/360), dtE=Math.max(1e-3,P.e1T-P.e0T);
+    cam.updateMatrixWorld(); lCQ.copy(cam.quaternion).invert();
+    for(let i=0;i<n;i++){ const o=i*LR, Bn=f<0.5?b0:b1;
+      if(!(Bn[o+14]>0.5)||!(b0[o+14]>0.5)&&!(b1[o+14]>0.5)){ hideBike(R.M,i); R.vis[i]=0; sm.fill(0,i*32,i*32+32); continue; }
+      const A=b0[o+14]>0.5?b0:b1, Z=b1[o+14]>0.5?b1:b0, L=k=>A[o+k]+(Z[o+k]-A[o+k])*f;   /* (a rider shown in only one of the two samples: that one) */
+      lP.set(L(0),L(1),L(2)); lQ0.set(A[o+3],A[o+4],A[o+5],A[o+6]); lQ1.set(Z[o+3],Z[o+4],Z[o+5],Z[o+6]); lQ0.slerp(lQ1,f); lBM.compose(lP,lQ0,lS1);
+      lS.compF=L(7); lS.compR=L(8); lS.spinF=L(9); lS.spinR=L(10); lS.mud=Bn[o+11]>=0?L(11):null; lS.steer=L(12); lS.red=Bn[o+13]>0.5;
+      const dx=lP.x-cam.position.x, dy=lP.y-cam.position.y, dz=lP.z-cam.position.z, dd=Math.sqrt(dx*dx+dy*dy+dz*dz);   /* the level of detail as from the replay's lens (race3d.js rider(): the same rule) */
+      lV.set(dx,dy+0.6,dz).applyQuaternion(lCQ); const dz2=-lV.z, off=dz2<-1||Math.abs(lV.x)>th2*cam.aspect*dz2+4||Math.abs(lV.y)>th2*dz2+4;
+      lS.lodD=dd*(th2/0.577)*(off?2.6:1); lS.lodCut=!!P.cut;
+      const vx=(Z[o]-A[o])/dtE, vz=(Z[o+2]-A[o+2])/dtE, dSp=Math.sqrt(vx*vx+vz*vz)*P.dtp/BIKE.WR;   /* the wheels' blur: how far they turn in this frame of the slowed clock */
+      K.sp[i*2]=lS.spinF-dSp; K.sp[i*2+1]=lS.spinR-dSp;
+      poseBike(R.M,i,lBM,lS);
+      R.pos[i*3]=lP.x; R.pos[i*3+1]=lP.y; R.pos[i*3+2]=lP.z; R.vis[i]=1; R.wind[i]=L(15); R.mud[i]=L(16);
+      const bb=i*nb, ob=o+LB, bo=R.bones; for(let k=0;k<nb;k++) bo[bb+k]=A[ob+k]+(Z[ob+k]-A[ob+k])*f;
+      for(let k=0;k<32;k++) sm[i*32+k]=A[o+17+k]+(Z[o+17+k]-A[o+17+k])*f;
+      if(sc){ const a=L(49), c2=L(50); sc[i*6]=sc[i*6+1]=sc[i*6+2]=a; sc[i*6+3]=sc[i*6+4]=sc[i*6+5]=c2; } }
+    const sdt=R.dt; commit(R,cam,0); R.dt=sdt;   /* (dt 0: the riders' clock and their springs' step are the live race's) */
+    R.M.shadow.instanceMatrix.needsUpdate=true; if(R.M.shadow.instanceColor) R.M.shadow.instanceColor.needsUpdate=true;
+    K.sp.set(sv.sp); K.cur.set(sv.cur); K.dist.set(sv.dist);   /* (the bikes' level-of-detail hysteresis and wheel-blur memory are the live race's) */
+    P.cut=false;
   }
   /* one replay frame: advance the playhead (slow around the event), write the interpolated state into the copies, place the camera */
   function replayFrame(dt){
     const Q=REC.Q, P=RP;
-    const d=P.ev!=null?Math.abs(P.tp-P.ev):9, sp=P.ev!=null?P.base+(P.slow-P.base)*Math.exp(-d*d/(2*0.75*0.75)):P.base;
-    P.tp=Math.min(P.te,P.tp+Math.max(0,dt)*sp); P.real+=Math.max(0,dt);
+    /* back to live: the flag (the white flag, or the checkered one for any replay but the finish's), the race view leaving the race */
+    if(!P.fin&&(VIEW.finished||(P.auto&&(VIEW.flag==="white"||VIEW.flag==="checkered")))){ RPX.cut="flag"; replayEnd(); return; }
+    if(!Q.length){ RPX.cut="ring"; replayEnd(); return; }
+    const d=P.ev!=null?Math.abs(P.tp-P.ev):9, sp=P.ev!=null?P.base+(P.slow-P.base)*Math.exp(-d*d/(2*P.sig*P.sig)):P.base;
+    const tp0=P.tp; P.tp=Math.min(P.te,P.tp+Math.max(0,dt)*sp); P.real+=Math.max(0,dt); P.dtp=P.tp-tp0; P.frames++;
     while(P.i<Q.length-2&&Q[P.i+1].T<=P.tp) P.i++;
     while(P.i>0&&Q[P.i].T>P.tp) P.i--;
     const e0=Q[P.i], e1=Q[Math.min(Q.length-1,P.i+1)], f=e1.T>e0.T?clamp((P.tp-e0.T)/(e1.T-e0.T),0,1):0, b0=e0.b, b1=e1.b;
-    REC.clones.forEach(cl=>{ REC.ch.forEach(c=>{ const o=c.c&&c.c[cl.src.id]; if(!o) return;
+    if(P.lite){ P.b0=b0; P.b1=b1; P.f=f; P.e0T=e0.T; P.e1T=e1.T; }   /* (drawn at the end of camera(), from the placed lens: liteApply) */
+    else REC.clones.forEach(cl=>{ REC.ch.forEach(c=>{ const o=c.c&&c.c[cl.src.id]; if(!o) return;
       if(c.k==="im"){ const a=o.instanceMatrix.array, off=c.off; for(let k=0;k<c.len;k++) a[k]=b0[off+k]+(b1[off+k]-b0[off+k])*f; o.instanceMatrix.needsUpdate=true; }
       else if(c.k==="at"){ const at=o.geometry.attributes[c.nm], a=at.array, off=c.off; for(let k=0;k<c.len;k++) a[k]=b0[off+k]+(b1[off+k]-b0[off+k])*f; at.needsUpdate=true; }
       else if(c.k==="imc"){ const a=o.instanceColor.array, off=c.off; for(let k=0;k<c.len;k++) a[k]=b0[off+k]; o.instanceColor.needsUpdate=true; }   /* (colours and counts are the earlier frame's: no blending of slots) */
@@ -1202,10 +1309,12 @@ export function createCams(VIEW){
       else if(c.k==="ib"){ const at=o.geometry.attributes[c.nm], a=at.array, off=c.off; for(let k=0;k<c.len;k++) a[k]=b0[off+k]; at.needsUpdate=true; }
       else if(c.k==="icnt"){ o.visible=b0[c.off]>0.5&&b0[c.off+1]>0; o.geometry.instanceCount=b0[c.off+1]|0; }
       else { const off=c.off, L=k=>b0[off+k]+(b1[off+k]-b0[off+k])*f; o.position.set(L(0),L(1),L(2)); rpq.set(L(3),L(4),L(5),L(6)).normalize(); o.quaternion.copy(rpq); o.scale.set(L(7),L(8),L(9)); o.visible=f<0.5?b0[off+10]>0.5:b1[off+10]>0.5; } }); });
-    { const bc=REC.ch[REC.ch.length-1]; if(bc&&bc.k==="bones"&&VIEW.R&&VIEW.R.bones===bc.a){ const a=bc.a, off=bc.off; for(let k=0;k<bc.len;k++) a[k]=b0[off+k]+(b1[off+k]-b0[off+k])*f; VIEW.R.boneTex.needsUpdate=true; } }   /* the riders' recorded bone matrices into the live bone texture (the clones read it; the live frame rewrites it at the next step) */
+    if(!P.lite){ const bc=REC.ch[REC.ch.length-1]; if(bc&&bc.k==="bones"&&VIEW.R&&VIEW.R.bones===bc.a){ saveBones(); const a=bc.a, off=bc.off; for(let k=0;k<bc.len;k++) a[k]=b0[off+k]+(b1[off+k]-b0[off+k])*f; VIEW.R.boneTex.needsUpdate=true; } }   /* the riders' recorded bone matrices into the live bone texture (the clones read it; the live frame rewrites it at the next step) */
     ghostsFrom(b0,b1,f);
     /* the cameras: a low 3/4 rear chase, then (at the event) a low side view from the track's edge, a long lens panning with the rider */
-    const g=P.gh[P.subj], second=P.ev!=null?P.tp>=P.ev-0.45:P.tp>=P.ts+(P.te-P.ts)*0.55;
+    const g=P.gh[P.subj];
+    if(P.frames===1&&P.log) P.log.first=[+g.pos.x.toFixed(3),+g.pos.y.toFixed(3),+g.pos.z.toFixed(3),+P.tp.toFixed(3)];   /* (the tests: the subject where the replay's first frame draws him, against the race at that clock) */
+    const second=P.ev!=null?P.tp>=P.ev-0.45:P.tp>=P.ts+(P.te-P.ts)*0.55;
     if(!second){ if(P.style!==0){ P.style=0; camS.snap=true; P.K0=newK(); } rigChase(g,-1,dt,camS.snap||dt<=0,{back:5.4,up:1.05,side:-2.6,fov:52,noCrash:true},P.K0,P.gh); RG.fov=52; }
     else {
       if(P.style!==1){ P.style=1; camS.snap=true; P.K1=newK(); P.spot=trackCam(g.s,1.3,[7,9,12,15,19],3.2,5.5,1.0); }
@@ -1214,21 +1323,79 @@ export function createCams(VIEW){
       T.set(K.tx.step(tv4.x,0.14,dt),K.ty.step(tv4.y,0.14,dt),K.tz.step(tv4.z,0.14,dt)); cFocus.copy(T);
       RG.fov=clamp(2*Math.atan(4.4/Math.max(4,E.distanceTo(T)))*R2D,20,50); RG.roll=0; RG.near=0.5; RG.clr=0.7; RG.follow=false;
     }
-    if(P.tp>=P.te-1e-4||P.real>13) replayEnd();
+    if(P.tp>=P.te-1e-4||P.real>P.maxReal){ RPX.cut=P.tp>=P.te-1e-4?"":"time"; replayEnd(); }
   }
-  /* auto replay: the person's own crash, once the live crash shot has run most of its course; on demand: the last few seconds of the person's rider (or the leader) */
+  /* THE AUTOMATIC REPLAYS (brief 72). rpEvent(kind, i, info): a true moment of the picture (race3d.js: "crash" as the bike goes down, "lead" / "podium" as the tower's order
+     changes on the track, "jump" a big landing of the leader or the person's rider); the biggest ones score first: the leader's crash 6, the person's own 5.5, a top-five crash 5,
+     a pass for the lead 4.5, a pass for the podium late in the race 3.5, a big jump 2 (Often only). A moment waits until the live picture has shown it (a crash 3.2 s, a pass 2.4 s)
+     and keeps until the ring could no longer hold its lead-in (4.3 s after it). A pass for the lead or a big crash LIVE ends a replay that has run 2 s (back to live). */
+  function rpLimits(){ const often=RPX.set==="often", est=(+VIEW.lenLaps||0)*((VIEW.C&&VIEW.C.Tlap)||60), long=est>480; return {gap:often?30:45,max:often?(long?8:5):(long?5:3),long:long}; }
+  function isMeI(i){ const r=VIEW.rs[i]; return !!(r&&VIEW.meSeats&&VIEW.meSeats.indexOf(r.seat)>=0); }
+  function rpEvent(k,i,info){
+    if(VIEW.mode!=="race"||i==null||i<0||!VIEW.rs[i]) return;
+    info=info||{}; const T=+VIEW.T||0, rank=info.rank!=null?info.rank:-1, me=isMeI(i);
+    RPX.dbg["e_"+k]=(RPX.dbg["e_"+k]|0)+1;
+    let sc=0;
+    if(k==="crash") sc=rank===0?6:me?5.5:(rank>=0&&rank<5)?5:0;
+    else if(k==="lead") sc=4.5;
+    else if(k==="podium") sc=3.5;
+    else if(k==="jump") sc=RPX.set==="often"?2:0;
+    if(sc<=0) return;
+    const ev=k==="jump"&&info.ev!=null?(info.ev+T)/2:T+(k==="crash"?0.35:0), e={k:k,i:i,T:T,ev:ev,sc:sc,info:info,wait:k==="crash"?3.2:2.4};
+    if(sc>=3.5) RPX.recent=e;   /* (the Replay button's "last big moment") */
+    if(RPX.set==="off") return;
+    RPX.pend.push(e); if(RPX.pend.length>8) RPX.pend.shift();
+    if(RP&&!RP.fin&&sc>=5.5&&RP.real>2){ RPX.cut="live:"+k; replayEnd(); }   /* (the leader or the person's rider goes down LIVE: back to live at once) */
+  }
+  /* the winner's flag (race3d.js, as the checkered flag is shown): the finish replay after it */
+  function rpFinish(i,info){ if(RPX.finT>=0||i==null||i<0) return; RPX.finT=+VIEW.T||0; RPX.finWin=i; RPX.finInfo=info||{}; RPX.recent={k:"finish",i:i,T:RPX.finT,ev:RPX.finT,sc:7,info:RPX.finInfo,wait:2.6}; }
+  function gateOK(){ if(typeof RPX.gate!=="function") return true; try{ return RPX.gate()!==false; }catch(e){ return true; } }
+  /* the leader is about to start his last lap (or is on it): no automatic replay now (it would cover the last lap) */
+  function lastLapNear(){
+    if(VIEW.flag==="white"||VIEW.flag==="checkered") return true;
+    const n=+VIEW.lapNo||0, L=+VIEW.lenLaps||0; if(L>0&&n>=L) return true;
+    if(L>0&&n===L-1&&VIEW.C){ const li=VIEW.leaderIdx(), r=li>=0?VIEW.rs[li]:null; if(r&&!r.onStart){ const tl=(VIEW.C.L-(r.s||0))/Math.max(4,r.v||8); if(tl<11) return true; } }
+    return false;
+  }
   function replayAuto(){
-    if(mode!=="auto"||RP||VIEW.mode!=="race"||VIEW.finished||VIEW.lapNo>=VIEW.lenLaps||!REC||!REC.Q.length) return;   /* never over the last lap and the flag */
-    VIEW.rs.forEach((r,i)=>{ const c=r.crash; if(!c||VIEW.meSeats.indexOf(r.seat)<0||replayed.has(c.T)) return;
-      if(VIEW.T-c.T>5.4&&REC.Q[0].T<=c.T-1.2){ replayed.add(c.T); replayStart({subj:i,ev:c.T+0.35}); } });
+    if(RP||VIEW.mode!=="race") return;
+    const T=+VIEW.T||0;
+    if(VIEW.finished){   /* after the winner's flag: one look at the finish, then nothing */
+      RPX.pend.length=0;
+      if(RPX.finT<0){ RPX.finT=T; RPX.finWin=VIEW.leaderIdx(); RPX.finInfo={}; }
+      const w=T-RPX.finT;
+      if(RPX.set!=="off"&&!RPX.finDone&&mode==="auto"&&REC&&REC.Q.length&&w>=1.5&&w<6.5&&T-RPX.lastT>8&&RPX.finWin>=0&&gateOK()){
+        RPX.finDone=true; replayStart({subj:RPX.finWin,ev:RPX.finT,pre:1.8,post:1.2,base:0.62,slow:0.4,sig:0.9,maxReal:11,k:"finish",fin:true,auto:true,info:RPX.finInfo}); }
+      else if(w>=6.5) RPX.finDone=true;   /* (a window, not a moment: a slow frame must not step over it) */
+      return;
+    }
+    if(RPX.set==="off"||mode!=="auto"||!REC||!REC.Q.length){ RPX.pend.length=0; return; }
+    RPX.pend=RPX.pend.filter(e=>T>=e.T&&T-e.ev<=4.3&&!(VIEW.rs[e.i]&&VIEW.rs[e.i].gone&&!VIEW.rs[e.i].crash));
+    if(!RPX.pend.length) return;
+    const L=rpLimits();
+    if(T<20||RPX.n>=L.max||T-RPX.lastT<L.gap||lastLapNear()||!gateOK()) return;   /* (the moments keep waiting: one that expires meanwhile is simply not replayed) */
+    let best=null; RPX.pend.forEach(e=>{ if(e.k==="jump"&&(RPX.nj>=2||RPX.n>=L.max-2)) return;   /* (Often: a big jump takes at most 2 of the slots and never the last 2: a crash or a lead change late in the race still gets its replay) */
+      if(T>=e.T+e.wait&&REC.Q[0].T<=e.ev-1.0&&(!best||e.sc>best.sc)) best=e; });
+    if(!best) return;
+    RPX.pend.splice(RPX.pend.indexOf(best),1);
+    if(replayStart({subj:best.i,ev:best.ev,pre:2.2,post:1.7,base:0.62,slow:0.4,sig:0.9,maxReal:11,k:best.k,auto:true,info:best.info})){ RPX.n++; if(best.k==="jump") RPX.nj++; RPX.pend.length=0; }
   }
-  function replayNow(o){ if(o&&o.subj!=null) return replayStart({subj:o.subj,ev:o.ev!=null?o.ev:null}); const me=meList(), subj=me.length?me[0]:VIEW.leaderIdx(); if(subj<0) return false; return replayStart({subj:subj,ev:null}); }
+  /* the Replay button: the last big moment while the ring still holds its lead-in, else the last seconds of the person's rider (or the leader) */
+  function replayNow(o){
+    if(o&&o.subj!=null) return replayStart({subj:o.subj,ev:o.ev!=null?o.ev:null,k:o.k||"manual"});
+    const e=RPX.recent, T=+VIEW.T||0;
+    if(e&&REC&&REC.Q.length&&VIEW.rs[e.i]&&REC.Q[0].T<=e.ev-1.0&&T-e.ev>=1.2&&T-e.ev<=4.8)
+      return replayStart({subj:e.i,ev:e.ev,pre:Math.min(2.2,e.ev-REC.Q[0].T),post:Math.min(1.7,T-e.ev),base:0.62,slow:0.4,sig:0.9,maxReal:11,k:e.k,info:e.info});
+    const me=meList(), subj=me.length?me[0]:VIEW.leaderIdx(); if(subj<0) return false; return replayStart({subj:subj,ev:null,k:"manual"});
+  }
+  function replayCancel(why,loud){ if(RP){ RPX.cut=why||"cancel"; replayEnd(!loud); } }   /* (loud: a skip cuts back with the whoosh and a fresh live shot; the view stopping, a new race or a camera change end it quietly) */
 
   /* ---------------- the camera: the chosen rig, the lens, the safety, then the THREE camera ---------------- */
   function camera(dt){
     if(!shot) return;
     const sh=shot.type, off=motion()==="off";
-    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&VIEW.replayOK!==false) record();
+    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off") record();   /* (brief 72: the full ring on the tiers with the flag replay, the lite ring on the others; nothing with Instant replays Off) */
+    else if(REC&&!RP&&RPX.set==="off") recDispose();
     let snap=camS.snap||dt<=0;
     const j=shot.subj>=0?shot.subj:VIEW.leaderIdx();
     const r=j>=0?VIEW.rs[j]:null, have=!!(r&&r.pos);
@@ -1266,6 +1433,7 @@ export function createCams(VIEW){
     if(Math.abs(cam.near-RG.near)>1e-4){ cam.near=RG.near; cam.updateProjectionMatrix(); }
     if(Math.abs(cam.fov-camS.fov)>0.01){ cam.fov=camS.fov; cam.updateProjectionMatrix(); }
     camS.roll=ROLL.x;
+    if(RP&&RP.lite) liteApply(RP);   /* brief 72: the lite replay's frame onto the live meshes, from the lens just placed */
     /* is the person's rider in the frame? (the director brings him back after 5 s out of it: milestone 2) */
     /* is the shot's subject in the frame? (shot.out: seconds he has been out of it: the director ends a shot whose subject is gone, and the tests read it) */
     if(!RP&&VIEW.mode==="race"&&shot.subj>=0&&sh!=="gate"&&sh!=="wide"&&sh!=="bcast"&&sh!=="line"&&sh!=="onboard"){ const q=VIEW.rs[shot.subj]; if(q&&q.pos){ cam.updateMatrixWorld(); tv3.copy(q.pos).project(cam); shot.out=(tv3.z<1&&Math.abs(tv3.x)<0.98&&Math.abs(tv3.y)<0.98)?0:(shot.out||0)+Math.max(0,dt); } }
@@ -1273,7 +1441,7 @@ export function createCams(VIEW){
   }
 
   /* ---------------- the presets and the tools ---------------- */
-  function setMode(m){ if(!m) return mode; if(!MODES.some(x=>x.id===m)) return mode; if(m===mode) return mode; mode=m; camS.snap=true; if(shot&&shot.type!=="gate"&&VIEW.mode==="race") pickShot(true); return mode; }
+  function setMode(m){ if(!m) return mode; if(!MODES.some(x=>x.id===m)) return mode; if(m===mode) return mode; mode=m; camS.snap=true; replayCancel("camera"); if(shot&&shot.type!=="gate"&&VIEW.mode==="race") pickShot(true); return mode; }
   function nextMode(){ const i=MODES.findIndex(x=>x.id===mode); return setMode(MODES[(i+1)%MODES.length].id); }
   /* tests: hold a shot as it would be chosen (pri 99: nothing cuts it) */
   function force(spec){ const s=Object.assign({pri:99,min:1e9,max:1e9,why:"test"},spec); if(s.type==="wide"||s.type==="bcast") lapWide=VIEW.lapNo; setShot(s); return shot; }
@@ -1283,10 +1451,18 @@ export function createCams(VIEW){
     get shotLog(){ return shotLog; }, get featLog(){ return featLog; }, get target(){ return cTarget; }, get focus(){ return cFocus; }, get keep(){ return KEEP; }, camS:camS,
     /* a new course: the grid of the dirt's heights (so no camera sits inside a jump), the corners; a new race: forget the shots */
     buildGrid:function(){ HG=heightGrid(); buildCorners(); RAILS=null; },
-    reset:function(){ gateRestore(); holeShown=false; camS.gp=null; shotLog=[]; featLog=[]; cornLog=[]; story=null; dLog=[]; recent=[]; crashShown=new Map(); evT=-1e9; ordPrev=null; leadPrev=-1; evPend={}; lastEvT=-1e9; evDeb={}; storyAlt=0; lastBoothT=-1e9; share=0.5; youOut=0; ACT.T=-1e9; ACT.pairs.clear(); ACT.list=[]; ACT.top=null; ACT.rank=[]; pairShown.clear(); styleLog=[]; lastBlimpT=-1e9; dirT=null; earlyT=-1e9; onbBlk=false; onbClrT=-1e9; lapWide=-1; launched=false; onbCool=0; wideSide=0; camS.offE=null; recDispose(); replayed.clear(); replays=0; },
+    reset:function(){ gateRestore(); holeShown=false; camS.gp=null; shotLog=[]; featLog=[]; cornLog=[]; story=null; dLog=[]; recent=[]; crashShown=new Map(); evT=-1e9; ordPrev=null; leadPrev=-1; evPend={}; lastEvT=-1e9; evDeb={}; storyAlt=0; lastBoothT=-1e9; share=0.5; youOut=0; ACT.T=-1e9; ACT.pairs.clear(); ACT.list=[]; ACT.top=null; ACT.rank=[]; pairShown.clear(); styleLog=[]; lastBlimpT=-1e9; dirT=null; earlyT=-1e9; onbBlk=false; onbClrT=-1e9; lapWide=-1; launched=false; onbCool=0; wideSide=0; camS.offE=null; recDispose(); replayed.clear(); replays=0;
+      RPX.n=0; RPX.nj=0; RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.cut=""; },
     snap:function(){ camS.snap=true; },
     modes:function(){ return MODES.map(m=>({id:m.id,name:m.name})); }, mode:setMode, nextMode:nextMode, replayNow:replayNow,
-    state:function(){ const sd=i=>{ const q=i!=null&&i>=0?VIEW.rs[i]:null; return q?q.seat:-1; }; return {mode:mode,shot:shot?{type:shot.type,style:shot.style||"",why:shot.why||"",kind:shot.story?shot.story.kind:"",subj:shot.subj,subjSeat:sd(shot.subj),victimSeat:sd(shot.victim),mount:shot.k&&shot.k.mount||"",fov:+camS.fov.toFixed(1),need:shot.fovNeed!=null?+shot.fovNeed.toFixed(1):0,out:+(shot.out||0).toFixed(1)}:null,act:ACT.top?{kind:ACT.top.kind,seats:ACT.top.idx.map(sd),score:+ACT.top.score.toFixed(2),n:ACT.list.length}:null,youOut:+youOut.toFixed(1),replay:!!RP,replays:replays,rec:REC?REC.Q.length:0,recMB:REC?+(REC.Q.length*REC.total*4/1048576).toFixed(1):0,share:+share.toFixed(2)}; },
+    /* brief 72: the automatic replays' moments (race3d.js), the live memory given back before each step, the page's controls (the setting, its gate, skip), the tests' log */
+    rpEvent:rpEvent, rpFinish:rpFinish, preStep:preStep, replayCancel:replayCancel,
+    replaySet:function(s){ if(s==="off"||s==="some"||s==="often"){ RPX.set=s; if(s==="off"){ RPX.pend.length=0; replayCancel("off"); } } return RPX.set; },
+    replayGate:function(fn){ RPX.gate=typeof fn==="function"?fn:null; },
+    replayLog:function(){ return RPX.log.map(x=>Object.assign({},x)); },
+    replayInfo:function(){ const L=rpLimits(); return {set:RPX.set,n:RPX.n,max:L.max,gap:L.gap,long:L.long,lastT:RPX.lastT,pend:RPX.pend.map(e=>({k:e.k,i:e.i,T:+e.T.toFixed(2),sc:e.sc})),finT:RPX.finT,lite:!!(REC&&REC.lite),
+      recFrame:REC?REC.total*4:0,recN:REC?REC.Q.length:0,subj:RP?RP.subj:-1,k:RP?RP.k:"",real:RP?+RP.real.toFixed(2):0,style:RP?RP.style:-1,tp:RP?+RP.tp.toFixed(2):0,dbg:Object.assign({},RPX.dbg)}; },
+    state:function(){ const sd=i=>{ const q=i!=null&&i>=0?VIEW.rs[i]:null; return q?q.seat:-1; }; return {mode:mode,shot:shot?{type:shot.type,style:shot.style||"",why:shot.why||"",kind:shot.story?shot.story.kind:"",subj:shot.subj,subjSeat:sd(shot.subj),victimSeat:sd(shot.victim),mount:shot.k&&shot.k.mount||"",fov:+camS.fov.toFixed(1),need:shot.fovNeed!=null?+shot.fovNeed.toFixed(1):0,out:+(shot.out||0).toFixed(1)}:null,act:ACT.top?{kind:ACT.top.kind,seats:ACT.top.idx.map(sd),score:+ACT.top.score.toFixed(2),n:ACT.list.length}:null,youOut:+youOut.toFixed(1),replay:!!RP,replays:replays,rec:REC?REC.Q.length:0,recMB:REC?+((REC.Q.length+(REC.pool?REC.pool.length:0))*REC.total*4/1048576).toFixed(1):0,recLite:!!(REC&&REC.lite),share:+share.toFixed(2)}; },
     setShot:setShot, pickShot:pickShot, director:director, camera:camera, force:force, focus:focus,
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },

@@ -3236,6 +3236,8 @@ function create(o){
       pull(function(x){ return x.race===r.key&&/crash/.test(x.ev)&&x.lap===r.lap; }); }
     else if(kind==="holeshot") pull(function(x){ return x.ev==="holeshot"; });
     else if(kind==="checkered") pull(function(x){ return x.ev==="checkered"||x.ev==="photo_finish"; });
+    else if(kind==="replay"&&info.s!=null&&info.s>=0&&seatId(info.s)){ replayTalk(info); }
+    else if(kind==="replayEnd"){ A.q=A.q.filter(function(x){ return !/^replay_/.test(x.ev); }); }   /* (back to live: what was not said about the replay is dropped) */
     else if(kind==="lapped"&&info.s!=null&&!r.ckSaid){   /* after the winner's call, traffic is no news */
       /* info.s = the rider being lapped, info.by = the rider lapping him (the view tells us): only a lap by the LEADER is called as the leader's */
       q("lapped",{ctx:function(){
@@ -3246,6 +3248,29 @@ function create(o){
         return c; },ttl:8,pri:1});
     }
     tick(A.now);
+  }
+  /* brief 72: an instant replay starts (the 3D view: info = {s, kind: crash | lead | podium | jump | finish | manual, by, place, out, sector}). Wes calls it up, Hutch says
+     what it shows; every claim about NOW ("still", "lost", "now") is checked on the live tower as it is said, the moment's own facts are the view's */
+  function replayTalk(info){
+    var rk=EV["replay_"+info.kind]?info.kind:"manual", ev="replay_"+rk, s=info.s;
+    A.q=A.q.filter(function(x){ return !/^replay_/.test(x.ev); });
+    /* (pri 3, rank 40: the replay is on screen now, so its words come now: they may cut a calm line of talk, never a BIG call (cutOK), and a live call of the race goes first (rank);
+       not held for the next cards, not counted against the talk budget) */
+    var op=q("replay_open",{role:"C",ttl:4,pri:3,rank:40,ctx:simpleCtx("replay_open",function(c){ if(rk==="finish") c.tags.fin=1; })});
+    q(ev,{role:"A",ttl:9,pri:3,rank:40,after:op?op.id:null,delay:250,subj:[s],ctx:function(){
+      var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(s); if(!id||!nameRec(id)) return null;
+      c.facts.ev=ev; c.facts.rid=id; c.facts.named=[id];
+      riderSlots(sl,id); if(nameRec(id).human){ t.you=1; c.human=true; }
+      /* (the rider passed is named only when he is not the person: a person is only ever "{you}", and the replay lines name the one passed by his last name) */
+      if(info.by!=null&&info.by>=0&&info.by!==s&&!isHumanSeat(info.by)&&seatId(info.by)&&nameRec(seatId(info.by))){ var oid=seatId(info.by); riderSlots(sl,oid,"other"); c.facts.oid=oid; c.facts.named.push(oid); t.by=1; }
+      var sec=info.sector!=null?sectionFor(info.sector):null; if(sec){ sl.section=sec.n; sl.atSection=sec.at; t.section=1; c.facts.section=sec.type; }
+      if(info.place>0){ sl.place=ordV(info.place); t.place=1; c.facts.place=info.place; }
+      var L=rstand(), p=placeIn(L,s), row=p?L[p-1]:null;
+      if((rk==="lead"||rk==="podium")&&info.place>0&&p>0){ if(p===info.place&&stillAt(s,info.place)) t.still=1; else if(p>info.place) t.lost=1; }
+      if(rk==="crash"){ if(info.out||(row&&row.out)) t.out=1; else if(row&&row.live&&p>0&&!row.down&&p!==info.place){ sl.now=ordV(p); t.now=1; } }
+      if(rk==="finish"&&info.place>0&&info.place!==1){ delete t.place; delete sl.place; }
+      c.story={kind:"replay",riders:[s].concat(t.by?[info.by]:[]),section:sec?sec.type:null};
+      return c; }});
   }
   function shot(s){ if(!s) { A.shotInfo=null; return; } A.shotInfo={kind:s.kind||null,riders:(s.riders||[]).slice(),section:s.section||null,at:A.now}; }
   function lineDone(id,now){ if(now!=null) A.now=now; var b=A.booth; b.fb=true; if(b.cur&&b.cur.id===id&&!b.cur.done){ b.cur.done=true; b.cur.end=A.now; b.until=A.now; b.lastEnd=A.now; } tick(A.now); }
