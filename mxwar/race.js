@@ -88,11 +88,25 @@ function defaultOpts(){
                        // turns it into 52 for a stadium race of more than 16 laps, else 26 (time.js cardsFor); here "auto" is read as 26
     len:30,            // battles ("laps") to the flag
     rank:null,         // "cards" = the CEO's rule (2026-12-20): the places of a beat race are the order of the cards held (beat.js rankOn); null = the old way (race times)
-    form:false         // House "Real form" (TASK.md, default OFF): riders with an edge (entrant.edge 1..2, the season gives it to the real
-                       // top 10 of that year) swap their lowest card for a better one from a rider with no edge, once per edge point
-                       // after the deal. Small on purpose: War stays a game of luck.
+    form:false,        // the OLD House "Real form" (TASK.md): riders with an edge (entrant.edge 1..2, the season gave it to the real top 10 of that year)
+                       // swap their lowest card for a better one from a rider with no edge, once per edge point after the deal. Kept for the saves made
+                       // with it on (an old form:true keeps these edges); the Menu's row is now "Real riders' strength" (real, below)
+    real:"off"         // "Real riders' strength" (brief 65/77, the CEO 2026-12-22): off | light | real (Realistic) | strong. Absent / off = every rider equal
+                       // (a race or season saved before keeps its meaning; the game's own default for a NEW season is "real"): see realEdge
   };
 }
+/* REAL RIDERS' STRENGTH (brief 65/77; BG_audit/games/mxwar/fix18). The CEO (2026-12-22): "The riders that finished the best that year ... should be the ones competing to
+   win ... it's still left up to the cards ... I don't want it to be impossible for the people playing to win." Every entrant carries a rating rt (0..1, season.js
+   ratingOf: the real year's final place, points per start and wins; the people at a good top-10 rider's level). After the deal, a rider rated above the gate's
+   9th best (the line) holds MORE cards, a rider rated below it FEWER (Tu / Td: share of a pile per unit of rating above / below the line; U: the most a rider
+   gains, so a dominant champion is not unbeatable; F: the most a rider gives; the cards given that the riders above do not take are set aside, out of play).
+   Only the NUMBER of cards changes (no card's value: a better deck was tried and made the stars crash far less than the rest, fix18 cal8-11): the cards still
+   decide every hand, the crashes come from the cards exactly as before
+   (the lowest card at the gate, a lost double / triple war), and the bikes reach the order of the stacks by pace (beat.js, ONE TRUTH). A star holds a bigger
+   stack, so he usually ends up at the front; he can still lose his stack in wars, crash, or be beaten. No random number is drawn (the piles are already shuffled),
+   only + - * / and round: the TV, the phones and a replay agree. A race is built with it only when o.real is light / real / strong (its own flag, saved with the race). */
+var REAL={ light:{Tu:0.5,Td:1.5,F:0.25,U:0.2,K:9,aside:1}, real:{Tu:1.0,Td:3.0,F:0.5,U:0.4,K:9,aside:1}, strong:{Tu:1.6,Td:4.5,F:0.6,U:0.7,K:9,aside:1} };
+var REAL_IDS=["off","light","real","strong"];
 var VERSIONS=[
   {id:"three",name:"Three-card War",tag:"3 down, the 4th decides",opts:{down:3}},
   {id:"classic",name:"Classic War",tag:"1 down, 1 up",opts:{down:1}}
@@ -106,7 +120,7 @@ var HOUSE=[
   ["acesWild","Aces are wild","bool",null,1],
   ["jokersWild","Jokers are wild","bool",null,1],
   ["wildAs","Wild cards count as","choice",[["top","Higher than every card"],["ace","An Ace"]],1],
-  ["form","Real form: the year's top riders get a small edge","bool",null,1]
+  ["real","Real riders' strength","choice",[["off","Off (every rider equal)"],["light","Light"],["real","Realistic"],["strong","Strong"]],1]
   /* (mxbeat: the "Cards per rider" row left the sheet: a beat race deals 52 cards per rider whatever it says; options.cards stays in saves for the per-lap races) */
 ];
 function mergeOpts(o){ var d=defaultOpts(); for(var k in (o||{})) if(o[k]!==undefined&&d.hasOwnProperty(k)) d[k]=o[k]; return d; }
@@ -116,6 +130,7 @@ function normalize(o,n){
   o.down=v.opts.down;
   ["onlyTied","outLoses","noDown","deucesWild","acesWild","jokersWild","form"].forEach(function(k){ o[k]=!!o[k]; });
   if(o.noDown) o.down=0;
+  if(REAL_IDS.indexOf(o.real)<1) delete o.real;   /* (off / unknown: no key at all, so a race with it off is exactly the race of before) */
   o.wildAs=(o.wildAs==="ace"&&!o.acesWild)?"ace":"top";   // as war/engine.js: with Aces wild, "counts as an Ace" means nothing
   o.cards=+o.cards; if(o.cards!==13&&o.cards!==52) o.cards=26;
   o.len=Math.max(1,Math.min(2000,Math.floor(+o.len||30)));
@@ -177,7 +192,8 @@ function newRace(opts,entrants,seed,tminfo){
   var deck=shuffle(G,buildDeck(o)), per=Math.floor(deck.length/n);
   for(i=0;i<per*n;i++) G.r[i%n].pk.push(deck[i]);
   for(;i<deck.length;i++) G.kitty.push(deck[i]);
-  if(o.form) formEdge(G);
+  if(o.real){ for(i=0;i<n;i++){ var e1=entrants[i], rt=e1&&+e1.rt>0?+e1.rt:0; G.r[i].rt=rt>1?1:Math.round(rt*1000)/1000; } realEdge(G); }
+  else if(o.form) formEdge(G);
   if(tminfo){ var TM0=TM(); if(TM0) TM0.init(G,tminfo); }   /* mxtime: the lap times of this race (info: series, year, kind, L, p, fl, b), right after the deal */
   log(G,n+" riders behind the gate: "+deck.length+" cards ("+o.nd+(o.nd>1?" decks":" deck")+"), "+per+" each.","gate");
   if(G.kitty.length) log(G,G.kitty.length+" left-over card"+(G.kitty.length>1?"s go":" goes")+" to the winner of the first war.","gate");
@@ -194,6 +210,30 @@ function formEdge(G){
     var them=G.r[pool[rint(G,pool.length)]].pk, j=rint(G,them.length);
     if(val(G,them[j])>val(G,me[lo])){ var t=me[lo]; me[lo]=them[j]; them[j]=t; }
   }
+}
+
+/* Real riders' strength (see REAL). THE LINE: the rating of the gate's K-th best rider (9th: the top-10 line; people included; in a small gate the best of its first half). A rider above it is dealt
+   Tu x (his rating - the line) more of a pile (U at most), a rider below it Td x (the line - his rating) less (F at most). The cards a rider gives are the last ones
+   of his pile and the cards a rider gets go to the end of his: the piles were dealt from a shuffled deck, so no draw is needed. What the riders below give and
+   the riders above may take are rarely equal: the smaller of the two moves (the givers give less, or the takers take less, in proportion), and the cards taken
+   but not wanted are set aside (out of play, as a dead heat's: a big gate of back-markers does not hand a star a mountain of cards). Largest remainder, seat
+   order on ties. */
+function realEdge(G){
+  var P=REAL[G.o.real]; if(!P) return;
+  var n=G.n, s, k, per=G.r[0].pk.length, want=[], give=[], pool=[], tot=0, up=0, dn=0, srt=[];
+  for(s=0;s<n;s++) srt.push(G.r[s].rt);
+  srt.sort(function(a,b){ return b-a; });
+  var ref=srt[Math.max(0,Math.min(P.K,Math.round(0.45*n))-1)];   /* (the line: the K-th best of the gate, or under half a small gate) */
+  for(s=0;s<n;s++){ var e=G.r[s].rt-ref, d=e>0?P.Tu*e:P.Td*e; d=d<-P.F?-P.F:d>P.U?P.U:d; want.push(d>0?d:0); give.push(d<0?-d:0); if(d>0) up+=d; else dn-=d; }
+  if(!(up>0)||!(dn>0)) return;
+  var kg=P.aside?1:(up<dn?up/dn:1), ku=up>dn?dn/up:1;   /* (aside: the givers always give their share; else only what the takers want) */
+  for(s=0;s<n;s++){ var g=Math.round(per*give[s]*kg); for(k=0;k<g;k++) pool.push(G.r[s].pk.pop()); }
+  tot=pool.length; if(!tot) return;
+  var use=Math.min(tot,Math.round(per*up*ku)), got=[], rem=[], left=use;
+  for(s=0;s<n;s++){ var q=use*want[s]/up, f=Math.floor(q); got.push(f); rem.push(q-f); left-=f; }
+  while(left>0){ var b=-1; for(s=0;s<n;s++) if(want[s]>0&&rem[s]>=0&&(b<0||rem[s]>rem[b])) b=s; if(b<0) break; got[b]++; rem[b]=-1; left--; }
+  var j=0; for(s=0;s<n;s++) for(k=0;k<got[s]&&j<tot;k++) G.r[s].pk.push(pool[j++]);
+  while(j<tot) G.aside.push(pool[j++]);
 }
 
 /* ---------------- moves ---------------- */
@@ -669,6 +709,6 @@ MX.Race={VER:VER,MINR:MINR,MAXR:MAXR,defaultOpts:defaultOpts,VERSIONS:VERSIONS,H
   newRace:newRace,legal:legal,apply:apply,step:step,battle:battle,run:run,defaultMove:defaultMove,need:needList,
   standings:standings,chest:chest,snapshot:snapshot,check:check,firstPlayer:firstPlayer,winnersOf:winnersOf,isWild:isWild,val:val,
   rank:rank,suit:suit,isRed:isRed,isJoker:isJoker,base:base,copyOf:copyOf,shortName:shortName,cardName:cardName,rankLabel:rankLabel,total:total,
-  isBeat:isBeat,lowestVal:lowestVal,canPlayB:canPlayB,handView:handView};
+  isBeat:isBeat,lowestVal:lowestVal,canPlayB:canPlayB,handView:handView,REAL:REAL,REAL_IDS:REAL_IDS};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Race;
 })(typeof window!=="undefined"?window:globalThis);
