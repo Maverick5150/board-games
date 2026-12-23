@@ -948,7 +948,12 @@ export function create(host,hooks){
     if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=leanCap(sg*gl0,Math.abs(r.dab||0)); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004; }
     // [/hook:motion]
-    if(r.air&&aF&&aF.A&&aF.A.b-aF.A.a>14&&!LO){ const u=aF.u; const wsg=((i*13)%3)-1; roll+=wsg*0.55*Math.sin(PI*clamp(u*1.15,0,1)); yaw+=wsg*0.18*Math.sin(PI*u); }
+    if(r.air&&aF&&aF.A&&aF.A.b-aF.A.a>14&&!LO){ const u=aF.u;
+      /* brief 75 (defect 10): the whip is the rider's choice on THIS jump on THIS lap (a seeded chance: the race, his seat, the jump, the lap; about 3 in 10 whip, either way), no longer
+         fixed by his index (the same third of the field whipped every big jump, the rest never). One hash per flight, kept on the rider; the replay ring records the drawn pose */
+      const wk=aF.A.a+"|"+(r.lapN||0);
+      if(r.whK!==wk){ r.whK=wk; const hw=MX.Course.hash(raceKey()+"|"+(r.seat!=null?r.seat:i)+"|"+wk); r.whS=(hw%1000)<300?((hw>>>10)&1?1:-1)*(0.75+0.25*((hw>>>11)%100)/100):0; }
+      const wsg=r.whS||0; if(wsg){ roll+=wsg*0.55*Math.sin(PI*clamp(u*1.15,0,1)); yaw+=wsg*0.18*Math.sin(PI*u); } }
     /* (scale, 2026-10-19: the CEO, "the suspension needs to be better") THE WHEELS: the dirt pushes a wheel up at once; off the dirt it comes back down no faster than the fork's and
        the shock's rebound (wheelExt), to full extension at most. Through the whoops the tyres ride the tops and leave the backs, the fork and the shock working from full extension to
        about 0.15 m at every crest; the drawn stroke ends at the real bottom (0.19 m from sag: 0.29 of the 0.30 m travel; it was drawn to 0.28 from sag, past the bottom) */

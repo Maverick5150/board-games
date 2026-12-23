@@ -138,7 +138,7 @@ function init(G,info){
   G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:L0, Lr:L0, fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:(+info.t1>0.015&&+info.t1<0.45?+info.t1:P.T1), P:P,
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
-  if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; }
+  if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
   return G.tm;
 }
 
@@ -266,6 +266,14 @@ function advance(tm,x,tau,rho,rho1){
   return x+U/(pM*rho)*tau;
 }
 function speed(tm,x,rho,rho1){ return (advance(tm,x,1000,rho,rho1)-x)/1000; }   /* units per ms */
+/* BRIEF 75 (fix25, the CEO 2026-12-22: "the riders physics needs to be better"; a race with tm.fq only): THE TURN-1 FUNNEL ENDS AT THE RIDER'S LAP PACE. The funnel used to be a straight
+   line from the gate to turn 1 (R.t1, the share t1 of lap 1): a rider placed later at turn 1 by the start stagger rode it slower than the lap 1 he rides after it, so his speed stepped up by
+   up to 26% at turn 1 (more on a short start). Now it is the curve x = t1u g(t / R.t1), g(f) = (2 - r) f + (r - 1) f^2 (g(0) = 0, g(1) = 1, g'(1) = r): the same turn-1 moment and place,
+   his speed at turn 1 IS his lap-1 pace (r = that pace over the funnel's average, R.fr, set at the gate's window), the stagger is in how he leaves the gate. The riders are given in gate
+   order a launch speed never above the rider's ahead, so two funnels from the gate never cross. Written as knots every FQ_MS (progressAt stays piecewise linear). */
+var FQ_MS=300, GP_MIN=0.25;
+function fG(r,f){ return f<=0?0:f>=1?1:(r>0&&r!==1?(2-r)*f+(r-1)*f*f:f); }
+function funF(pl,t){ var q=pl.fq, T=q.T, rs=pl.rideStart, a=fG(q.r,pl.S/T), b=fG(q.r,rs/T); if(!(b>a+1e-9)) return (t-pl.S)/Math.max(1,rs-pl.S); return (fG(q.r,Math.min(t,rs)/T)-a)/(b-a); }   /* the share of his window's funnel ridden by t */
 /* the plan of rider s over [S, E): the start funnel, the riding pieces (minus holds and a crash), the free end */
 function planOf(G,tm,s,S,E,rho,rho1,cr){
   var R=tm.r[s], x0=xAbs(R,tm), t1u=Math.round(tm.t1*U);
@@ -274,8 +282,10 @@ function planOf(G,tm,s,S,E,rho,rho1,cr){
   if(R.t1>S&&x0<t1u){
     /* a crash while he is still in his turn-1 funnel ends the funnel there: he goes down on his funnel line, and after the hold he rides at his normal
        pace (the funnel line never moved a rider who was down); writeWindow then sets R.t1 = the crash moment */
-    var fe=cr&&cr.tc>=S&&cr.tc<R.t1&&cr.tc<E?cr.tc:R.t1;
-    var lineAt=function(t){ return S===0?Math.round(t1u*t/R.t1):Math.round(x0+(t1u-x0)*(t-S)/(R.t1-S)); };   /* (from where he is; the gate's line when never held) */
+    var fe=cr&&cr.tc>=S&&cr.tc<R.t1&&cr.tc<E?cr.tc:R.t1, fr=tm.fq&&R.fr>0?R.fr:0;
+    if(fr) pl.fq={ r:fr, T:R.t1 };
+    var lineAt=fr?function(t){ var T=R.t1, g0=S===0?0:fG(fr,S/T); return S===0?Math.round(t1u*fG(fr,t/T)):Math.round(x0+(t1u-x0)*(fG(fr,t/T)-g0)/Math.max(1e-9,1-g0)); }   /* (brief 75: his funnel curve, from where he is) */
+      :function(t){ return S===0?Math.round(t1u*t/R.t1):Math.round(x0+(t1u-x0)*(t-S)/(R.t1-S)); };   /* (from where he is; the gate's line when never held) */
     if(fe>=E){ pl.funnel={ end:R.t1, xe:lineAt(E) }; pl.rideStart=E; pl.xRide0=pl.funnel.xe; }
     else { var xe=fe===R.t1?t1u:lineAt(fe); pl.funnel={ end:fe, xe:xe }; pl.rideStart=fe; pl.xRide0=xe; }
   }
@@ -298,12 +308,12 @@ function freeEnd(tm,pl){ var eff=Math.max(pl.riding*0.5,pl.riding-pl.slow); if(p
 /* his path as decided: the turn-1 funnel line (a whole window on it: to the end decided), then linear in riding time to the end decided */
 function planX(pl,t){
   if(t<=pl.S) return pl.x0;
-  if(pl.funnel&&t<=pl.rideStart){ var f=(t-pl.S)/Math.max(1,pl.rideStart-pl.S); return pl.x0+((pl.fw?pl.xEnd:pl.xRide0)-pl.x0)*f; }
+  if(pl.funnel&&t<=pl.rideStart){ var f=pl.fq?funF(pl,t):(t-pl.S)/Math.max(1,pl.rideStart-pl.S); return pl.x0+((pl.fw?pl.xEnd:pl.xRide0)-pl.x0)*f; }
   var done=0; for(var i=0;i<pl.pieces.length;i++){ var p0=pl.pieces[i][0], p1=pl.pieces[i][1]; if(t<=p0) break; done+=Math.min(t,p1)-p0; }
   return pl.riding>0?pl.xRide0+(pl.xEnd-pl.xRide0)*done/pl.riding:pl.xRide0;
 }
 function doneFrac(pl,t){
-  if(pl.fw) return t<=pl.S?0:Math.min(1,(t-pl.S)/(pl.E-pl.S));
+  if(pl.fw) return t<=pl.S?0:Math.min(1,pl.fq&&pl.funnel?funF(pl,t):(t-pl.S)/(pl.E-pl.S));
   if(pl.riding<=0||t<=pl.rideStart) return 0;
   var done=0; for(var i=0;i<pl.pieces.length;i++){ var p0=pl.pieces[i][0], p1=pl.pieces[i][1]; if(t<=p0) break; done+=Math.min(t,p1)-p0; }
   return done/pl.riding;
@@ -449,6 +459,11 @@ function beat(G){
     zz=zz<P.ZL?P.ZL:zz>P.ZH?P.ZH:zz; z[s]=zz;
     rho[s]=ratio(P,P.Z0-zz); rho1[s]=(1+P.P1*(rho[s]-1))*(1+(R.sg>0?R.sg/Math.max(1000,tm.fl*1000-TF):0));   /* (fix19: his lap 1 after turn 1 takes R.sg longer: the line time stays what the stagger made it) */
   });
+  /* brief 75 (tm.fq): each rider's funnel shape at the gate's window: r = his lap-1 pace at turn 1 over his funnel's average (0.6 .. 2), in gate order with a launch speed (2 - r) t1u / R.t1
+     never above the rider's ahead (two funnels from the gate never cross) */
+  if(b===1&&tm.fq&&tm.start){ var t1q=Math.round(tm.t1*U), aPrev=Infinity;
+    tm.start.ord.forEach(function(s){ var R=tm.r[s]; if(!(R.t1>0)||rho[s]==null){ return; } var avg=t1q/R.t1, r=speed(tm,t1q,rho[s],rho1[s])/avg; r=r<0.6?0.6:r>2?2:r;
+      if((2-r)*avg>aPrev) r=Math.min(2,2-aPrev/avg); R.fr=Math.min(2,Math.ceil(r*1000-1e-6)/1000); aPrev=Math.min(aPrev,(2-R.fr)*avg); }); }
   /* ---- crashes of this battle: when (the board shows the war first), how long (the card gap: a worse card falls harder) ----
      the gate-drop pile-up (the CEO's addendum; race.js marks it pile = 1): down in the bunch on his turn-1 funnel (just before turn 1, between 3 s and
      9 s from the drop), the lightest hold of a lost double war (no card gap) */
@@ -506,6 +521,10 @@ function beat(G){
         var lim=Infinity; pa.xEnd=xe;
         for(var j=ii-1;j>=0;j--){
           var d=ord[j], pd=PL[d]; if(X0[d]-X0[a]>=U/2) break;
+          /* brief 75 (tm.fq, the gate's window only): two riders out of the gate are held apart by no more than the time between them at turn 1 (the start's own spacing, at least
+             GP_MIN 0.25 s: a bike length at turn-1 speed; the stadium's own gap, so a stadium race is held as before), not the full following gap: the field leaves turn 1 as it went in and strings out from there (it used to be held 0.6-1.2 s apart at the window's end, outdoors,
+             with turn 1 inside the window: the riders behind the leader all but stopped after turn 1) */
+          var GP=tm.fq&&b===1&&tm.r[a].t10>0&&tm.r[d].t10>0?Math.max(GP_MIN,Math.min(P.GAP,(tm.r[a].t10-tm.r[d].t10)/1000)):P.GAP, gapU=GP*1000*vA;
           if(pa.fw&&pd.fw&&tm.r[a].t1===tm.r[a].t10&&tm.r[d].t1===tm.r[d].t10&&pd.xEnd>=Math.round(pd.xFree)) continue;   /* (two turn-1 funnel lines from the gate never cross; a line that was ever held or paused can) */
           var ca=crash[a], atEnd=xe>=pd.xEnd-gapU, beforeDown=!!ca&&planX(pa,ca.tc)>=planX(pd,ca.tc)-gapU;
           var kd=pd.funnel&&pd.rideStart>S&&pd.rideStart<E?pd.rideStart:null, beforeKink=kd!=null&&planX(pa,kd)>=planX(pd,kd)-gapU;   /* d's turn-1 funnel ends in this window: his path bends there (slow, then his pace) */
@@ -520,7 +539,7 @@ function beat(G){
             var lo=S, hi=tX; for(var q=0;q<22;q++){ var mid=(lo+hi)/2; if(planX(pa,mid)>planX(pd,mid)) hi=mid; else lo=mid; }
             var xc=planX(pa,hi), hiT=hi; if(ys2.some(function(y){ return hiT>=y.t0&&hiT<y.t1&&inSection(xc,y); })) ok=false; }
           if(!ok){
-            var sep=(pd.xEnd-xF)/vA/1000, pr=Math.max(0,Math.min(1,(P.GAP-sep)/(2*P.GAP))), hg=P.GAP*(1.25-0.65*pr)*1000*vA;
+            var sep=(pd.xEnd-xF)/vA/1000, pr=Math.max(0,Math.min(1,(GP-sep)/(2*GP))), hg=GP*(1.25-0.65*pr)*1000*vA;
             var cap=Infinity, f;
             if(atEnd){ cap=pd.xEnd-hg; if(dc){ f=doneFrac(pa,dc.tc); if(f>0) cap=Math.max(cap,st0+(planX(pd,dc.tc)-hg-st0)/f); } }   /* d goes down at tc: held behind him only until then */
             if(beforeDown){ f=doneFrac(pa,ca.tc); if(f>0) cap=Math.min(cap,st0+(planX(pd,ca.tc)-hg-st0)/f); }   /* he goes down at his tc: behind d until then */
@@ -597,7 +616,10 @@ function writeWindow(G,tm,s,pl,ev){
   pl.xEnd=Math.round(Math.max(pl.fw?pl.x0:pl.xRide0,pl.xEnd));
   var kn=[];
   if(pl.funnel&&!pl.fw&&pl.funnel.end<E) kn.push([pl.funnel.end,pl.xRide0]);
+  if(pl.fq&&pl.funnel){ var te=pl.fw?E:Math.min(pl.rideStart,E); for(var tq=S+FQ_MS;tq<te-FQ_MS*0.5;tq+=FQ_MS) kn.push([tq,Math.round(planX(pl,tq))]); }   /* (brief 75: his funnel curve as knots) */
   if(pl.funnel&&pl.cr&&pl.cr.tc===pl.funnel.end) R.t1=pl.cr.tc;   /* his funnel ended at his crash */
+  else if(pl.fw&&pl.funnel&&pl.fq){ var xu=pl.funnel.xe, vq=Math.round(tm.t1*U)*Math.max(0.05,(2-pl.fq.r)+2*(pl.fq.r-1)*Math.min(1,E/pl.fq.T))/pl.fq.T;   /* (brief 75: held on the start straight = behind his own funnel curve at the window's end: turn 1 later by that much at the curve's speed there) */
+    if(pl.xEnd<xu-0.5&&R.t10>0){ var t1m=R.t1+(xu-pl.xEnd)/vq; if(R.t1<=E) t1m=Math.max(t1m,E+(Math.round(tm.t1*U)-pl.xEnd)/vq); t1m=Math.round(t1m); if(t1m>R.t1) R.t1=t1m; } }   /* (held before his turn 1 inside the window: turn 1 after the window) */
   else if(pl.fw&&pl.funnel){ var t1u=Math.round(tm.t1*U); if(pl.xEnd<t1u&&R.t10>0){ var t1n=Math.round(E+(t1u-pl.xEnd)*R.t10/t1u); if(t1n>R.t1) R.t1=t1n; } }   /* held on the start straight: turn 1 later, at his funnel speed */
   pl.pieces.forEach(function(q){ var p0=q[0], p1=q[1]; if(p0>S) kn.push([p0,Math.round(planX(pl,p0))]); if(p1<E) kn.push([p1,Math.round(planX(pl,p1))]); });
   kn.sort(function(a,c){ return a[0]-c[0]; });
