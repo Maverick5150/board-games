@@ -274,9 +274,13 @@
     var cur = camLocal != null ? camLocal : cam.id, hit = cam.modes.filter(function (m) { return m.id === cur; })[0], nm = hit ? hit.name : cam.name;
     return '<div class="mxph-cam"><button type="button" class="mxph-camb" id="mxCam" aria-expanded="' + camOpen + '" aria-controls="mxCamList"><span>TV camera<small>Now: ' + esc(nm) + '</small></span><span class="mxph-camv" aria-hidden="true">' + (camOpen ? "Close" : "Change") + "</span></button>" +
       '<div class="mxph-camlist" id="mxCamList" role="group" aria-label="TV camera"' + (camOpen ? "" : " hidden") + ">" +
-      cam.modes.map(function (m) { var on = m.id === cur; return '<button type="button" class="mxph-camo' + (on ? " is-on" : "") + '" data-cam="' + esc(m.id) + '" data-nm="' + esc(m.name) + '" aria-pressed="' + on + '">' + esc(m.name) + "</button>"; }).join("") + "</div></div>";
+      cam.modes.map(function (m) { var on = m.id === cur; return '<button type="button" class="mxph-camo' + (on ? " is-on" : "") + '" data-cam="' + esc(m.id) + '" data-nm="' + esc(m.name) + '" aria-pressed="' + on + '">' + esc(m.name) + "</button>"; }).join("") + "</div>" +
+      /* brief 72: the instant replay: one line while the TV shows one, and a Replay button (the last big moment on the TV; the same {cam} message the camera uses) */
+      (cam.rp ? '<p class="mxph-rpl" role="status" style="margin:.5rem 0 0;font-weight:700;letter-spacing:.04em"><span aria-hidden="true" style="display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#e0001b;margin-right:.45rem;vertical-align:.05rem"></span>Replay on the TV</p>' : "") +
+      (cam.rpOk ? '<button type="button" class="mxph-camo mxph-rpb" id="mxRp" style="margin-top:.5rem;width:100%">' + (cam.rp ? "Back to live on the TV" : "Replay on the TV") + "</button>" : "") + "</div>";
   }
   function wireCam(api) {
+    var rb = document.getElementById("mxRp"); if (rb) rb.onclick = function () { rb.disabled = true; api.view({ cam: "replay" }); setTimeout(function () { if (rb.isConnected) rb.disabled = false; }, 1500); };   /* brief 72 (the TV toggles: a replay on = back to live) */
     var cb = document.getElementById("mxCam"); if (!cb) return;
     var list = document.getElementById("mxCamList"), opts = list ? list.querySelectorAll(".mxph-camo") : [];
     cb.onclick = function () { camOpen = !camOpen; if (list) list.hidden = !camOpen; cb.setAttribute("aria-expanded", String(camOpen)); var v = cb.querySelector(".mxph-camv"); if (v) v.textContent = camOpen ? "Close" : "Change"; };

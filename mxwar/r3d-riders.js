@@ -12,8 +12,9 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
-import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate} from "./r3d-bike.js";
+import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle} from "./r3d-bike.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
+export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
 import {newRig,poseRide,poseBody,blendStart,blendStep} from "./r3d-rider-pose.js";
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
@@ -211,6 +212,7 @@ export function createRiders(list,opts){
     fragmentShader:"uniform sampler2D map; varying vec2 vUv; void main(){ vec4 t=texture2D(map,vUv); if(t.a<0.05) discard; gl_FragColor=t; }"});
   M.tag=new THREE.InstancedMesh(tagG,tagMat,n); M.tag.frustumCulled=false; M.tag.renderOrder=20; grp.add(M.tag);
   const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),
+    pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
     rig:list.map((r,i)=>newRig(i)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
   /* scratch */
   R._m=new THREE.Matrix4(); R._q=new THREE.Quaternion(); R._e=new THREE.Euler(0,0,0,"YZX"); R._v=new THREE.Vector3(); R._s=new THREE.Vector3(1,1,1);
@@ -219,10 +221,13 @@ export function createRiders(list,opts){
 
 /* ---------------- posing ---------------- */
 const _m1=new THREE.Matrix4();
+/* brief 72: R.pb, a rider a row of PB floats: [0..15] the bike's world matrix B, 16 compF, 17 compR, 18 spinF, 19 spinR, 20 mud (-1: none given), 21 the bars' turn (steerAngle), 22 the red plate */
+export const PB=24;
 /* place one rider: B = the bike's world matrix (a Matrix4), st = the per-frame state (CONTRACT.md). Normal riding reads st.stand, dab, lean, crouch, pitch, acc, v, k, air, landed, impact
    (the bike's own acceleration is measured from B). A crash: st.body = the rider's body matrix and st.limbs = {spread, walk, phase, stand, reach} */
 export function poseRider(R,i,B,st){
   if(st.hide){ hideRider(R,i); return; }
+  if(R.pb){ const o=i*PB, e=B.elements, a=R.pb; for(let k=0;k<16;k++) a[o+k]=e[k]; a[o+16]=st.compF||0; a[o+17]=st.compR||0; a[o+18]=st.spinF||0; a[o+19]=st.spinR||0; a[o+20]=st.mud!=null?st.mud:-1; a[o+21]=steerAngle(st); a[o+22]=st.red?1:0; }
   poseBike(R.M,i,B,st);   /* the bike: wheels, suspension, fork, swingarm, plates (r3d-bike.js) */
   const e=B.elements, p=R.pos; p[i*3]=e[12]; p[i*3+1]=e[13]; p[i*3+2]=e[14]; R.vis[i]=1; R.wind[i]=Math.min(1,Math.max(0,(st.v||0)/16)); if(st.mud!=null) R.mud[i]=st.mud;
   /* milestone 2: a change of pose kind (riding -> the fall, the walk back -> riding again at the remount) BLENDS from the pose he showed last frame (0.16 s into a fall, 0.55 s onto the bike) */

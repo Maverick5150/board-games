@@ -102,7 +102,8 @@ export function create(host,hooks){
     /* read-only views for the cameras' own needs: the per-rider state (lean, pitch, stance), the riders' and the particles' meshes (the replay
        draws copies of them from recorded frames), the flag, a finished race, a TV screen */
     get st(){ return RST; }, get R(){ return R; }, get FX(){ return FX; }, get flag(){ return flag; }, get finished(){ return finished; }, get tv(){ return tv(); },
-    get replayOK(){ return QUAL.options(LO).replay!==false; }};   /* the replay ring is about 30 MB: not on the FIRE TV tier (r3d-quality.js, flag replay) */
+    get replayOK(){ return QUAL.options(LO).replay!==false; },   /* the full replay ring is about 30 MB: not on the FIRE TV tier (r3d-quality.js, flag replay): the cams' LITE ring there (brief 72) */
+    emit:(k,i)=>shown(k,i)};   /* brief 72: the cams tell the page a replay starts / ends (hooks.shown "replay" {s, kind, by, place, sector, ...} / "replayEnd"): the badge, the LIVE ribbon, the announcers */
   const CAMS=createCams(VIEW);
   /* the camera presets for the remote / phone button (game.js calls these; nothing here changes the race): V.camModes() -> [{id, name}], V.camMode(id?) -> the mode (sets it when given),
      V.camNext() -> the next mode, V.camReplay() -> true when a replay started (a slow-motion replay of the last few seconds, drawn from recorded frames: render time only), V.camState() -> {mode, shot, replay, replays, rec, recMB} (the HUD shows a REPLAY badge while replay is true) */
@@ -110,6 +111,10 @@ export function create(host,hooks){
   V.focus=function(st){ try{ return CAMS.focus(st); }catch(e){ return false; } };
   V.camLog=function(){ return CAMS.dirLog.slice(); }; V.camLogClear=function(){ CAMS.clearLog(); }; V.camStory=function(){ return CAMS.story(); };
   V.camModes=function(){ return CAMS.modes(); }; V.camMode=function(m){ return CAMS.mode(m); }; V.camNext=function(){ return CAMS.nextMode(); }; V.camReplay=function(){ return CAMS.replayNow(); }; V.camState=function(){ return CAMS.state(); };
+  /* brief 72 (instant replays): V.replaySet("off" | "some" | "often") -> the setting, V.replayGate(fn) (the page: false while an input is asked or a sheet covers the race),
+     V.replayStop() (skip: any control), V.replayLog() (the tests), V.replayInfo() */
+  V.replaySet=function(s){ return CAMS.replaySet(s); }; V.replayGate=function(fn){ CAMS.replayGate(fn); }; V.replayStop=function(){ if(!CAMS.replaying()) return false; CAMS.replayCancel("skip",true); return true; };
+  V.replayLog=function(){ return CAMS.replayLog(); }; V.replayInfo=function(){ return CAMS.replayInfo(); };
   // [/hook:cams]
 
   /* ---------------- the per-rider state the modules read every frame (CONTRACT.md "Per-rider state"): one object per rider, refilled in
@@ -427,11 +432,12 @@ export function create(host,hooks){
     const ord=rs.filter(r=>!r.gone&&!r.crash&&r.mpr!=null).sort((a,b)=>(b.mpr-a.mpr)||(a.k-b.k));
     rs.forEach(r=>{ r.cr=1e3; }); ord.forEach((r,j)=>{ r.cr=j; });
     /* the passes the tower shows (a rider moves up into the top 10 past a rider who is riding): the announcers' calls land with them */
-    if(!jump&&LIVE.ord&&dt>0){ const was=LIVE.ord; for(let j=0;j<Math.min(10,ord.length);j++){ const a=ord[j], ja=was.indexOf(a.seat), d=ord[j+1]; if(ja>j&&d&&was.indexOf(d.seat)>=0&&was.indexOf(d.seat)<ja) shown("pass",{s:a.seat}); } }
+    if(!jump&&LIVE.ord&&dt>0){ const was=LIVE.ord; for(let j=0;j<Math.min(10,ord.length);j++){ const a=ord[j], ja=was.indexOf(a.seat), d=ord[j+1]; if(ja>j&&d&&was.indexOf(d.seat)>=0&&was.indexOf(d.seat)<ja){ shown("pass",{s:a.seat});
+        if(j===0) CAMS.rpEvent("lead",a.k,{by:d.seat,place:1,lap:lapNo}); else if(j<=2&&lenLaps>1&&lapNo>=Math.ceil(lenLaps*0.6)) CAMS.rpEvent("podium",a.k,{by:d.seat,place:j+1,lap:lapNo}); } } }   /* brief 72: a pass for the lead, or for the podium late on: a replay of it */
     LIVE.ord=ord.map(r=>r.seat);
     if(lp>=0){ const nl=clamp(Math.floor(lp)+1,1,lenLaps); if(nl>lapNo||jump){ lapNo=nl; if(world.ctx.screen) world.ctx.screen(lapNo,lenLaps,null); } }   /* the leader's lap (the big screen) */
     liveYellow(ct);
-    if(!finished&&(tm.done||tm.v===4)&&tm.flag!=null&&ct>=tm.flag){ finished=true;   /* (mxbeat: a beat race knows its flag at the winner's line, long before the last rider is in) */ if(show) show.fire("done"); if(hooks.onFinish) setTimeout(()=>hooks.onFinish(),0); if(tm.win>=0) shown("checkered",{s:tm.win}); }
+    if(!finished&&(tm.done||tm.v===4)&&tm.flag!=null&&ct>=tm.flag){ finished=true;   /* (mxbeat: a beat race knows its flag at the winner's line, long before the last rider is in) */ if(show) show.fire("done"); if(hooks.onFinish) setTimeout(()=>hooks.onFinish(),0); if(tm.win>=0){ shown("checkered",{s:tm.win}); CAMS.rpFinish(rs.findIndex(r=>r.seat===tm.win),{s:tm.win}); } }
   }
   // [/hook:live]
   /* a lap's result: every rider rides from where they are to the new standings over the rest of the lap */
@@ -554,7 +560,7 @@ export function create(host,hooks){
     raf=requestAnimationFrame(tick);
   }
   function start(){ if(running||V.lost) return; if(document.hidden) return; running=true; lastT=0; raf=requestAnimationFrame(tick); }
-  V.stop=function(){ running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } if(MX.Engine) MX.Engine.stop(); };   /* (the engines fade and go: the Menu, the results, a hidden tab) */
+  V.stop=function(){ running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); };   /* (brief 72: a replay ends with the view: the Menu, a hidden tab, the results, a lost context) */   /* (the engines fade and go: the Menu, the results, a hidden tab) */
   V.show=function(on){ want=!!on; if(on) start(); else V.stop(); };
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) V.stop(); else if(want) start(); });
   V.resize=function(){
@@ -586,6 +592,7 @@ export function create(host,hooks){
   function step(dt){
     if(!C||!R) return;
     const tw=now()/1000, racing=mode==="race";
+    CAMS.preStep();   /* brief 72: the live riders' bone rows and drawn state a lite replay borrowed last frame are given back first */
     // [hook:live]
     const T0=T;   /* (the race clock before this frame: dtP below) */
     if(LIVE&&racing) liveStep(dt);   /* a time-model race: the model's clock (the lap loop below is the view's own clock) */
@@ -599,7 +606,7 @@ export function create(host,hooks){
       /* the leader starts a lap: the cards of that lap turn (the game); the end of the last lap is the checkered flag */
       while(!finished&&T>=lapStartT(lapNo+1)){
         if(show) show.fire("line");
-        if(lapNo>=lenLaps||(lapPlan&&lapPlan.over&&lapPlan.n>=lapNo)){ finished=true; if(show) show.fire("done"); if(hooks.onFinish) setTimeout(()=>hooks.onFinish(),0); { const Lw=leaderIdx(); if(Lw>=0) shown("checkered",{s:rs[Lw].seat}); } break; }
+        if(lapNo>=lenLaps||(lapPlan&&lapPlan.over&&lapPlan.n>=lapNo)){ finished=true; if(show) show.fire("done"); if(hooks.onFinish) setTimeout(()=>hooks.onFinish(),0); { const Lw=leaderIdx(); if(Lw>=0){ shown("checkered",{s:rs[Lw].seat}); CAMS.rpFinish(Lw,{s:rs[Lw].seat}); } } break; }
         if(show) show.fire("done");
         lapNo++;
         // [hook:stadium]
@@ -869,6 +876,8 @@ export function create(host,hooks){
       r.gF=gF; r.gR=gR;
       const inAir=!!(aF||aR);
       landed=r.air&&!inAir; if(landed) impact=Math.max(0,-vyIn);   /* (the dust: r3d-fx.js, FX.rider below) */
+      if(inAir&&!r.air) r.toT=T;
+      if(landed&&r.toT!=null&&T-r.toT>=1.15&&mode==="race"){ const rk=LIVE&&LIVE.ord?LIVE.ord.indexOf(r.seat):-1; if(rk===0||meSeats.indexOf(r.seat)>=0) CAMS.rpEvent("jump",i,{rank:rk,place:rk+1,air:+(T-r.toT).toFixed(2),ev:r.toT}); }   /* brief 72: a big jump of the leader or the person's rider (Often only) */
       r.air=inAir;
       r.stand+=clamp(standTarget(r,inAir)-r.stand,-dt*3.5,dt*3.5);
       r.lean+=clamp(leanTarget(r,gl0)-r.lean,-dt*1.9,dt*1.9);   /* (fix5: a touch quicker into the turn; the lean also comes a fifth of a second AHEAD of the bend, below) */
@@ -1174,6 +1183,7 @@ export function create(host,hooks){
     if(show){ show.fire("crash"); const S=show; setTimeout(()=>S.fire("yellow"),2400); }
     shown("crash",{s:r.seat,kind:c.kind,ck:r.crash.ck,sev:r.crash.sev,pack:r.crash.pack});   /* (ck: the kind of fall, for the booth: fix46d) */
     // [hook:cams]
+    { const rk=LIVE&&LIVE.ord?LIVE.ord.indexOf(r.seat):trackRank(i); CAMS.rpEvent("crash",i,{rank:rk,place:rk>=0?rk+1:0,ck:r.crash.ck||"",out:c.kind==="out"?1:0}); }   /* brief 72: a replay of it, if it is big enough (the place he had on the tower) */
     { const shot=CAMS.shot; if(shot&&shot.type!=="crash") CAMS.pickShot(true); }
     // [/hook:cams]
   }
@@ -1268,7 +1278,8 @@ export function create(host,hooks){
     if(!R) return;
     cam.updateMatrixWorld();
     const show2=[], camP=cam.position, th=Math.tan(cam.fov*PI/360)*2, px=tv()?clamp(Math.round((GL.innerHeight||1080)/36),15,30):24;   /* TV tags scale with the screen like its text */
-    rs.forEach((r,i)=>{ if((r.gone&&!r.crash)||!r.pos){ tagAt(R,i,null,0); return; } show2.push([camP.distanceTo(r.pos),i]); });
+    const rpl=CAMS.replaying();   /* brief 72: no number tags in a replay (they would sit over the live riders, not the replayed ones) */
+    rs.forEach((r,i)=>{ if(rpl||(r.gone&&!r.crash)||!r.pos){ tagAt(R,i,null,0); return; } show2.push([camP.distanceTo(r.pos),i]); });
     const max=LO?5:7, mine=new Set(meSeats.concat(redSeat>=0?[redSeat]:[]));
     show2.sort((a,b)=>(mine.has(b[1])-mine.has(a[1]))||a[0]-b[0]);   /* the person's and the red plate first, then the nearest */
     let k=0; const placed=[], pw=px*1.6*0.9, ph=px*1.05;   /* tags never touch (no stacks of plates over a pack) */
@@ -1288,6 +1299,7 @@ export function create(host,hooks){
   V.state=function(){ const shot=CAMS.shot, shotLog=CAMS.shotLog; return {mode:mode,lap:lapNo,len:lenLaps,T:+T.toFixed(2),lapT:C?+(T-lapStartT(lapNo)).toFixed(1):0,finished:finished,shot:shot?{type:shot.type,t:+shot.t.toFixed(2),subj:shot.subj,why:shot.why||""}:null,shots:shotLog.slice(),
     yellow:yellow?{lap:yellow.lap,s:+yellow.s.toFixed(0)}:null,riders:rs.map(r=>({s:r.seat,D:+r.D.toFixed(1),ls:+(r.s||0).toFixed(1),g:+r.g.toFixed(2),v:+(r.v||0).toFixed(1),lat:+r.lat.toFixed(2),air:!!r.air,stand:+r.stand.toFixed(2),crash:r.crash?r.crash.kind:null,ct:r.crash?+(T-r.crash.T).toFixed(2):null,plan:r.crashPlan?r.crashPlan.kind:null,gone:r.gone})),
     course:V.courseInfo,running:running,flag:flag,lo:LO}; };
+  V.posAll=function(){ const a=[+T.toFixed(3)]; rs.forEach(r=>{ const p=r.pos; a.push(p?+p.x.toFixed(3):null,p?+p.y.toFixed(3):null,p?+p.z.toFixed(3):null); }); return a; };   /* (brief 72, the tests: every rider's position at the view's clock) */
   V.order=function(){ return rs.filter(r=>!r.gone).slice().sort((a,b)=>b.D-a.D).map(r=>r.seat); };
   V.stats=function(){ const ft=stats.ft.slice().sort((a,b)=>a-b); return {calls:stats.calls,tris:stats.tris,jsMs:+stats.ms.toFixed(2),jsMsMax:+stats.msMax.toFixed(2),fps:+stats.fps.toFixed(1),frameMs50:ft.length?+ft[Math.floor(ft.length/2)].toFixed(1):0,frameMs90:ft.length?+ft[Math.floor(ft.length*0.9)].toFixed(1):0,pr:+QUAL.pr.toFixed(2),prCap:+QUAL.prCap.toFixed(2),prDrops:QUAL.stats.prDrops,W:W,H:H,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,frames:stats.frames}; };
   V.lapTime=function(){ return C?C.Tlap:0; };
