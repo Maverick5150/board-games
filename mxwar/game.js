@@ -85,8 +85,8 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
 /* the rules a new season starts with: the CEO's FIVE changes from Three-card War (his War rules screen, 2026-12-20): out of cards in a war = you lose, Jokers shuffled in
    and wild, Deuces wild, Aces wild (Decks by player count is the beat model's own: 52 cards a rider whatever the "cards" row says). STD_WAR is Three-card War as
    published, only the reference the lobby counts the changes against; a saved season keeps the rules it was made with (season.js stores them) */
-var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,cards:"auto"};
-var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,cards:"auto"};
+var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,real:"real",cards:"auto"};
+var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,real:"real",cards:"auto"};   /* (real: "Real riders' strength", brief 65/77: Realistic for a new season; STD_WAR has it too, so it is not counted as a changed War rule) */
 var cfg={series:"sx",sid:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,war:{}};
 var G=null, gen=0, timer=null, busy=false, intent=0, skipQ=false;   /* skipQ: "Skip to the finish" confirmed while a battle plays (never lost) */
 var ui={view:"season",rc:null,finished:-1,winShown:-1,result:false,rulesOpen:false,cont:false,order:[],lap:0,lastCards:{},bikes:{},sayN:0,
@@ -103,7 +103,10 @@ function fixSeason(){
   var si=seasonInfo(cfg.sid);
   if(!si||si.series!==cfg.series){ var list=seasonsOf(cfg.series); cfg.sid=list.length?list[0].id:null; }
 }
-function warOpts(){ var o={}, k; for(k in DEF_WAR) o[k]=DEF_WAR[k]; for(k in (cfg.war||{})) if(DEF_WAR.hasOwnProperty(k)) o[k]=cfg.war[k]; return o; }
+function warOpts(){ var o={}, k, w=cfg.war||{}; for(k in DEF_WAR) o[k]=DEF_WAR[k]; for(k in w) if(DEF_WAR.hasOwnProperty(k)) o[k]=w[k];
+  /* Real riders' strength: a setting saved before the row (it has the old "Real form" switch and no strength) keeps its meaning: form off = Off, form on = the old edges */
+  if(w.real===undefined&&w.form!==undefined) o.real=w.form?"form":"off"; o.form=o.real==="form";
+  return o; }
 function seasonOpts(){ return {length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill}; }
 function liveGame(){ return !!(G&&!G.over); }
 function setupShown(){ return $("setup").style.display!=="none"; }
@@ -527,7 +530,7 @@ var HDESC={
   noDown:"A tie is decided at once by the next face-up cards.",
   deucesWild:"Every 2 is wild.", acesWild:"Every Ace is wild (the CEO's house rule).", jokersWild:"Two jokers join every deck and they are wild.",
   wildAs:"A wild card beats every card that isn't wild, or counts as an Ace.",
-  form:"The year's real top 10 swap their lowest card for a better one after the deal (once; twice for the top 5). Small on purpose: War stays luck.",
+  real:"Realistic (the standard): the riders who finished best that real year usually fight for the wins, and the back of the field rarely wins. It is still War: luck decides every race, anyone can crash, and every player rides at the level of a good top-10 rider of that year, so anybody can win. Light: half as much. Strong: the stars win more often. Off: every rider equal.",
   cards:"Auto (the standard): a stadium race of more than 16 laps deals a full deck each (52), every other race half a deck (26). Or pick 13, 26 or 52 for every race. The decks scale with the gate (a 40-rider moto deals 20 decks)."
 };
 function ruleRow(key,label,type,choices,house,val,desc,onCh){
@@ -551,7 +554,8 @@ function drawRules(){
     box.appendChild(ruleRow("version","War version","choice",RC.VERSIONS.map(function(v){ return [v.id,v.name+" ("+v.tag+")"]; }),0,o.version,"Three-card War is the CEO's War: 3 face down, the 4th decides. Crashes (the CEO's rule): lose a double war and you go down and remount; lose a triple war (or deeper) and you crash out of the race (classified behind the finishers, your cards go to the winner). Every crash brings out the yellow flag.",function(v){ cfg.war.version=v; drawSetup(); }));
     RC.HOUSE.forEach(function(h){
       var key=h[0]; if(key==="wildAs"&&!(o.deucesWild||o.acesWild||o.jokersWild)) return;
-      box.appendChild(ruleRow(key,h[1],h[2],h[3],!!h[4],o[key],HDESC[key]||"",function(v){ cfg.war[key]=v; drawSetup(); }));
+      var ch=key==="real"&&o.real==="form"?h[3].concat([["form","The old Real form"]]):h[3];   /* (a setting saved with the old switch on shows it until another strength is picked) */
+      box.appendChild(ruleRow(key,h[1],h[2],ch,!!h[4],o[key],HDESC[key]||"",function(v){ cfg.war[key]=v; if(key==="real"&&v!=="form") cfg.war.form=false; drawSetup(); }));
     });
     box.appendChild(ruleRow("fill","Fill the gate","choice",[["full","The year's full program"],["roster","Real riders only (smaller races)"]],0,cfg.fill,"When the research lists fewer riders than the night needs, labelled privateers (made-up names) fill the gate; or race with the real riders only.",function(v){ cfg.fill=v; drawSetup(); }));
     box.appendChild(ruleRow("nonTitle","Rounds that paid no points","bool",null,0,cfg.nonTitle,"A few early nights were exhibitions (no championship points). On: race them too.",function(v){ cfg.nonTitle=!!v; drawSetup(); }));

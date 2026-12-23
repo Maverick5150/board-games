@@ -39,8 +39,8 @@
   var SHORTS = { sx: "Supercross", mx: "Motocross", smx: "SMX Playoffs" };
   /* the rules a new Party season starts with: the CEO's FIVE changes from Three-card War (his War rules screen, 2026-12-20; the same as mxwar/game.js DEF_WAR): out of
      cards in a war = you lose, Jokers shuffled in and wild, Deuces wild, Aces wild. STD_WAR is Three-card War as published: only what the lobby counts the changes against */
-  var STD_WAR = { version: "three", onlyTied: true, outLoses: false, noDown: false, deucesWild: false, acesWild: false, jokersWild: false, wildAs: "top", form: false, cards: "auto" };
-  var DEF_WAR = { version: "three", onlyTied: true, outLoses: true, noDown: false, deucesWild: true, acesWild: true, jokersWild: true, wildAs: "top", form: false, cards: "auto" };
+  var STD_WAR = { version: "three", onlyTied: true, outLoses: false, noDown: false, deucesWild: false, acesWild: false, jokersWild: false, wildAs: "top", form: false, real: "real", cards: "auto" };
+  var DEF_WAR = { version: "three", onlyTied: true, outLoses: true, noDown: false, deucesWild: true, acesWild: true, jokersWild: true, wildAs: "top", form: false, real: "real", cards: "auto" };   /* (real: "Real riders' strength", brief 65/77, as mxwar/game.js: Realistic for a new season, not counted as a changed War rule) */
   function BG() { return window.BGUI || null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
@@ -429,10 +429,13 @@
     fixSeason(d); keep(d);
     return d;
   }
-  function warOpts(c) { var o = {}, k; for (k in DEF_WAR) o[k] = DEF_WAR[k]; o.version = c.version || "three"; for (k in (c.over || {})) if (DEF_WAR.hasOwnProperty(k) && k !== "version") o[k] = c.over[k]; return o; }
+  function warOpts(c) { var o = {}, k, v = c.over || {}; for (k in DEF_WAR) o[k] = DEF_WAR[k]; o.version = c.version || "three"; for (k in v) if (DEF_WAR.hasOwnProperty(k) && k !== "version") o[k] = v[k];
+    if (v.real === undefined && v.form !== undefined) o.real = v.form ? "form" : "off";   /* (Real riders' strength: a lobby setting saved with the old "Real form" switch keeps its meaning: off = Off, on = the old edges) */
+    o.form = o.real === "form"; return o; }
   function effOpts(c) {
-    var w = RC.normalize(RC.mergeOpts(warOpts(c)), 22), o = {};
+    var wo = warOpts(c), w = RC.normalize(RC.mergeOpts(wo), 22), o = {};
     for (var k in DEF_WAR) o[k] = w[k];
+    o.real = w.real || (wo.real === "form" ? "form" : "off");   /* (race.js keeps no key for Off) */
     o.version = c.version; o.cards = warOpts(c).cards === "auto" ? "auto" : w.cards;   /* mxtime: Auto = 52 cards in a stadium race of more than 16 laps, else 26 (season.js) */
     o.fill = (c.over && c.over.fill) || (c.keep && c.keep.fill) || "full";
     o.nonTitle = (c.over && c.over.nonTitle != null) ? !!c.over.nonTitle : (c.keep && c.keep.nonTitle != null) ? !!c.keep.nonTitle : true;
@@ -444,11 +447,12 @@
   var HDESC = {
     onlyTied: "On (the usual way): only the riders tied for the top card go to war. Off: everyone joins the war (Pagat).",
     outLoses: "Official (off): your last card plays for the whole war. On: too few cards for a war and you are out of the race.",
-    form: "The year's real top 10 swap their lowest card for a better one after the deal (once; twice for the top 5)."
+    real: "Realistic (the standard): the riders who finished best that real year usually fight for the wins. Still War: luck decides, anyone can crash, and every player rides at a good top-10 rider's level, so anybody can win. Light: half as much. Strong: the stars win more often. Off: every rider equal."
   };
   var VERS = RC.VERSIONS.map(function (v) { return { id: v.id, name: v.name, tag: v.tag, desc: v.id === "three" ? "The CEO's War: 3 face down, the 4th decides every war. Lose a double war and you crash and remount; lose a triple war and you crash out of the race. Every crash brings out the yellow flag." : "1 face down, the next card decides. Crashes as in Three-card War: a lost double war = down and remount, a lost triple war = out." }; });
-  function rows() {
-    var out = RC.HOUSE.map(function (h) { return [h[0], h[1], h[2], h[3], h[4] ? 0 : 1]; });   /* race.js row[4] = House; the Party lobby's row[4] = official */
+  function rows(c) {
+    var legacy = !!c && warOpts(c).real === "form";   /* (a setting saved with the old Real form on shows it until another strength is picked) */
+    var out = RC.HOUSE.map(function (h) { return [h[0], h[1], h[2], h[0] === "real" && legacy ? h[3].concat([["form", "The old Real form"]]) : h[3], h[4] ? 0 : 1]; });   /* race.js row[4] = House; the Party lobby's row[4] = official */
     out.push(["fill", "Fill the gate", "choice", [["full", "The year's full program"], ["roster", "Real riders only (smaller races)"]], 1]);
     out.push(["nonTitle", "Race the rounds that paid no points", "bool", null, 1]);
     out.push(["others", "Races without phones", "choice", [["ask", "Ask: watch or sim"], ["sim", "Sim them to results"], ["watch", "Watch them"]], 0]);
@@ -652,7 +656,7 @@
     fixSeason(cfg); keep(cfg);
     var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : af.getAttribute("data-mxr") ? '[data-mxr="' + af.getAttribute("data-mxr") + '"]' : null);
     var sv = savedGame(); if (!sv) cfg.resume = false;
-    api.rules({ versions: VERS, house: rows(), opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
+    api.rules({ versions: VERS, house: rows(cfg), opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0];
     if (vsec) {   /* "5 rules changed from Three-card War": the lobby counts against the published rules (not against the new defaults) */
       var eo = effOpts(cfg), nch = 0, kk, fr = fillOf(cfg); for (kk in STD_WAR) if (kk !== "cards" && kk !== "version" && String(eo[kk]) !== String(STD_WAR[kk])) nch++; if (eo.jokersWild && !STD_WAR.jokersWild) nch++; /* (his War screen counts Jokers shuffled in and Jokers wild as two: 5 as on his screen) */ if (fr !== "full") nch++; if (!nonTitleOf(cfg)) nch++;

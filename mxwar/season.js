@@ -180,6 +180,26 @@ function startRound(G){
   return G.round;
 }
 function posKey(r){ return r.pos!=null?r.pos:500; }
+/* REAL RIDERS' STRENGTH (brief 65/77, BG_audit/games/mxwar/fix18): a real rider's rating (0..1) from how his real year went: his final championship place (4/(3+pos):
+   1 for the champion, 0.8 for 2nd, 0.5 for 5th, 0.31 for 10th, 0.17 for 20th), his points per start against the year's best (with a prior of 2 starts of no points,
+   so a rider who started 3 rounds is not rated like a full season) and his wins per start (x2, at most 1; the same prior). 45 / 35 / 20 per cent. A generated
+   privateer is 0. The people (and the seats they fill) all ride at one rating: that of a good top-10 rider of THAT year (the average of the year's 2nd to 5th): anybody's race,
+   never the champion's level, never the back of the field. + - * / only (every device the same bits); read from the riders' own data, so a season saved before needs nothing new. */
+var RT={hLo:2,hHi:5,hK:1};
+function ratingOf(G,id){
+  var r=G.riders[id]; if(!r) return 0;
+  if(r.kind==="human"){   /* a person: the average rating of that year's real riders who finished RT.hLo..RT.hHi (2nd to 5th) in the championship, x RT.hK */
+    var sum=0, c=0; G.roster.forEach(function(x){ var R=G.riders[x]; if(R.kind==="pro"&&R.pos!=null&&R.pos>=RT.hLo&&R.pos<=RT.hHi){ sum+=proRating(G,R); c++; } });
+    var h=c?RT.hK*sum/c:0.5; return Math.round((h>1?1:h)*1000)/1000; }
+  if(r.kind!=="pro") return 0;
+  return proRating(G,r);
+}
+function proRating(G,r){
+  var best=0; G.roster.forEach(function(x){ var R=G.riders[x], v=(+R.realPts||0)/((R.starts|0)+2); if(v>best) best=v; });
+  var pos=r.pos!=null&&r.pos>0?4/(3+r.pos):0, pps=best>0?((+r.realPts||0)/((r.starts|0)+2))/best:0, w=2*(r.realWins|0)/((r.starts|0)+2);
+  var rt=0.45*pos+0.35*pps+0.20*(w>1?1:w);
+  return Math.round((rt>1?1:rt<0?0:rt)*1000)/1000;
+}
 function seedPos(G,id){ var r=G.riders[id]; return r.kind==="human"?20:r.kind==="privateer"?600:posKey(r); }
 
 /* what comes next: {t:"race", ...} | {t:"over"} */
@@ -282,7 +302,7 @@ function startRace(G){
   var RG=G.round, r=Round.current(RG), ent=Round.entrants(RG);
   var o=clone(G.o.war); o.len=r.len;   /* (len: the round's laps, the season screen's estimate; a timed race finds its own laps on the clock) */
   if(o.cards==null) o.cards="auto";    /* mxbeat: every race is a beat race: 52 cards per rider whatever the House row says (race.js deals them; the row's value is kept as o.house) */
-  var list=ent.map(function(id){ var R=G.riders[id]; return {id:id,name:R.name,human:R.kind==="human",edge:R.edge|0}; });
+  var list=ent.map(function(id){ var R=G.riders[id]; return {id:id,name:R.name,human:R.kind==="human",edge:R.edge|0,rt:ratingOf(G,id)}; });
   G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),timeInfo(G,RG,r));
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
   var cal=G.cal[G.ri], R=Round.realRace(cal,RG.F,r.kind,r.i);
@@ -343,7 +363,7 @@ function adoptTime(G){
      its own deck). A race with no time model at all takes one first (MXWar.Time.adopt). */
   if(R.phase==="gate"&&!(R.battle>0)&&B4){
     var o=clone(G.o.war); o.len=r.len; if(o.cards==null) o.cards="auto";
-    var list=(G.rmap||[]).map(function(id){ var Rd=G.riders[id]; return {id:id,name:Rd.name,human:Rd.kind==="human",edge:Rd.edge|0}; });
+    var list=(G.rmap||[]).map(function(id){ var Rd=G.riders[id]; return {id:id,name:Rd.name,human:Rd.kind==="human",edge:Rd.edge|0,rt:ratingOf(G,id)}; });
     if(list.length!==R.n) return false;
     var NR=Race.newRace(o,list,R.rs>>>0,info); NR.kind=R.kind; NR.lapS=R.lapS; NR.fl=R.fl; G.race=NR; return true;
   }
@@ -530,6 +550,6 @@ function check(G){
 }
 
 MX.Season={timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
-  standings:standings,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat};
+  standings:standings,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Season;
 })(typeof window!=="undefined"?window:globalThis);
