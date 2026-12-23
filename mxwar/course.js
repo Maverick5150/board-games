@@ -216,6 +216,7 @@ function build(layout){
   C.L=L; C.ds=ds; C.N=N;
   /* the finish line is s = 0 (the layout starts the loop there); the flagger stands on the side given (or the inside) */
   C.finSide=Lo.finSide||-1;
+  fitArcs(C,Lo);
   speedProfile(C,Lo);
   startPath(C,Lo);
   clearStart(C);
@@ -316,6 +317,38 @@ function speedPass(C,Lo){
   var t=new Float64Array(N+1); t[0]=0;
   for(i=0;i<N;i++){ var j=(i+1)%N; t[i+1]=t[i]+ds/Math.max(0.5,(v[i]+v[j])/2); }
   C.t=t; C.Tlap=t[N];
+}
+/* brief 73 (fix25, the CEO 2026-12-22: "the riders physics needs to be better") NO SPEED STEP AT A JUMP. An arc's speed A.vx is the ballistic speed its geometry asks (the gap, the take-off
+   slope, the landing's height) and the profile holds it over the flight: the approach was braked down to it, but never accelerated up to it, and after the touch the profile restarts
+   from it. Measured over every course the game builds (fix25 prof25.js, 2221 courses, 15166 lips): 885 lips needed more than 8 m/s^2 in the last 1.5 m, 397 more than 15; the worst,
+   Hangtown's uphill table: 84 km/h on the face, 157 km/h in the air, 48 km/h at the touch (+1372 / -1735 m/s^2 drawn). Now each arc flies no faster than the road can bring the bike
+   to its lip (the profile without the jumps, 6% over it for the pop of the lip) and no faster than 1.2 x what the ground just past the touch allows (a jump into a corner is jumped
+   slower, as riders do): the take-off slope is raised to keep the same landing (a steeper, slower arc, up to 45 deg), never the other way (an arc is never made faster), drops untouched.
+   The flight stays ballistic (true gravity); the race's order, gaps and lap times are the model's, untouched (the profile is re-fitted to the same lap time). */
+var ARC_LIP=1.06, ARC_LAND=1.2, ARC_TAN=0.75;
+function fitArcs(C,Lo){
+  if(!C.arcs.length) return;
+  var arcs=C.arcs, N=C.N, ds=C.ds; C.arcs=[]; speedProfile(C,Lo); C.arcs=arcs;   /* the free profile: every jump ridden as ground */
+  var vf=C.v, tq=Math.round(2/ds);
+  arcs.forEach(function(A){
+    if(A.kind==="drop") return;
+    var ia=Math.round(A.a/ds), ib=Math.round(A.b/ds), d=A.b-A.a, dy=A.yb-A.ya, vL=1e9, q;
+    for(q=1;q<=tq;q++) vL=Math.min(vL,vf[(ib+q)%N]);
+    var want=Math.min(A.vx,ARC_LIP*vf[ia%N],ARC_LAND*vL);
+    if(!(want<A.vx-0.01)) return;
+    if(A.kind==="table"){
+      /* a table is filled: slower, the bike lands ON its top, short of the design touch (the take-off slope is the face's): the first point where the arc meets the dirt */
+      var x=Math.max(2,0.35*d), y, gx;
+      for(;x<d;x+=ds){ y=A.ya+x*A.tan-G*x*x/(2*want*want); q=Math.round((A.a+x)/ds)%N; gx=C.F[q]+C.y[q]; if(y<=gx+0.02) break; }
+      if(x>=d){ want=A.vx; return; }
+      A.vx=want; A.b=A.a+x; A.yb=C.F[q]+C.y[q];
+    } else {
+      var den1=d*ARC_TAN-dy; if(den1>0.05) want=Math.max(want,Math.sqrt(G*d*d/(2*den1)));   /* (a gap must be cleared: never steeper than ARC_TAN; the rest is the lip's pop) */
+      if(!(want<A.vx-0.01)) return;
+      A.vx=want; A.tan=dy/d+G*d/(2*want*want);
+    }
+    A.peak=A.ya+A.vx*A.vx*A.tan*A.tan/(2*G); A.land=A.tan-G*(A.b-A.a)/(A.vx*A.vx); A.fit=1;
+  });
 }
 /* time from the finish line to loop distance s on a flying lap, and its inverse */
 function tAt(C,s){ s=wrap(C,s); var f=s/C.ds, i=Math.floor(f); if(i>=C.N) return C.Tlap; return C.t[i]+(C.t[i+1]-C.t[i])*(f-i); }
