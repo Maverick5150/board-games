@@ -107,8 +107,12 @@ function hybrid(variant){
    on the way up to turn 1. */
 var OUT_PTS=[[0,222,0],[110,220,0],[220,216,0.5],[308,180,2],[348,110,6],[334,22,13],[286,-48,20],[209,-92,25],[110,-106,26],[11,-84,21],
   [-77,-33,12],[-165,18,4],[-238,66,1.5],[-238,136,0.5],[-176,172,1.5],[-110,136,6],[-84,79,9],[-33,84,8],[-18,143,4],[-33,194,1]];
+/* brief 75 (fix25, the CEO 2026-12-22: "real pace"): the template national was 2.03 km for its lap: drawn at 68 km/h on average (58-78), against a pro national's 57-65 km/h. The race's lap
+   time is the model's, so the average speed is the loop's length over it: the loop is now OUT_K = 1.11 x the points (about 1.85 km, was 1.22, 2.03 km); the start path keeps its own shape
+   and length (its points move with the join, OUT_SH), so the gate -> turn 1 run is the same road */
+var OUT_K=1.11, OUT_SH=[-15.6,-24.1];
 function outdoor(variant){
-  var R=rng(variant||11), pts=clone(OUT_PTS).map(function(p){ return [p[0]*1.22,p[1]*1.22,p[2]*1.15]; });   /* about 2 km */
+  var R=rng(variant||11), pts=clone(OUT_PTS).map(function(p){ return [p[0]*OUT_K,p[1]*OUT_K,p[2]*1.15]; });   /* about 1.85 km */
   if(variant){ /* every national its own shape: the hill taller or lower, the points pushed about (never past their neighbours) */
     var hk=0.65+R()*0.75;
     pts=pts.map(function(p,i){ return i<3?p:[p[0]+(R()-0.5)*26,p[1]+(R()-0.5)*20,p[2]*hk]; });
@@ -126,7 +130,7 @@ function outdoor(variant){
     {k:"jump",f:0.905,face:6,gap:22,down:9,h:2.2,hl:2.1,big:true,name:"The big double"}
   ];
   return {id:"outdoor"+(variant?"-v"+(variant%997):""),name:"Outdoor national",kind:"outdoor",width:9.5,berm:1.8,vtop:22.5,acc:0.86,grip:0.86,pts:pts,
-    start:{pts:[[-60,345,0.5],[40,343,0.8],[112,320,1.2],[150,272,1.5]],joinF:0.085,gateW:36,narrow0:30,narrow1:200,gateAt:2},   /* brief 73 (fix25): the gate WEST of the join, a straight and one smooth right-hand sweep down onto the finish straight (the old points ran east from the gate and doubled back to a join behind it: two cusps of 2-5 m radius, at 77 m with the start still 33 m wide (the outside riders swept sideways at 25 m/s, the field slowed to 19 km/h) and 18 m before the join (15 km/h)); the last point is dropped by course.js (the join replaces it) */   /* fix19 (the CEO 2026-12-22: the riders start at real pace): the gate 280 m from turn 1, like a real national's start straight (it was a 711 m start path: a first lap 26% longer than a lap and a 40 s ride to turn 1) */
+    start:{pts:[[-60,345,0.5],[40,343,0.8],[112,320,1.2],[150,272,1.5]].map(function(p){ return [p[0]+OUT_SH[0],p[1]+OUT_SH[1],p[2]]; }),joinF:0.085,gateW:36,narrow0:30,narrow1:200,gateAt:2},   /* brief 73 (fix25): the gate WEST of the join, a straight and one smooth right-hand sweep down onto the finish straight (the old points ran east from the gate and doubled back to a join behind it: two cusps of 2-5 m radius, at 77 m with the start still 33 m wide (the outside riders swept sideways at 25 m/s, the field slowed to 19 km/h) and 18 m before the join (15 km/h)); the last point is dropped by course.js (the join replaces it) */   /* fix19 (the CEO 2026-12-22: the riders start at real pace): the gate 280 m from turn 1, like a real national's start straight (it was a 711 m start path: a first lap 26% longer than a lap and a 40 s ride to turn 1) */
     floor:[-510,630,-400,530],finSide:1,features:feats,ds:0.5};
 }
 

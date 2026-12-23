@@ -169,7 +169,7 @@ function build(layout){
       var hL=f.h||2.0, hl=f.hl!=null?f.hl:hL*1.05;
       var lt=hL*1.7/Math.max(1,f.lip-f.s0);   /* the face's slope at the lip (ramp'(1) = 1.7) */
       if(f.table){ table(F,ds,f.s0,f.lip,f.end,f.s1,hL); ar.push({a:f.lip,b:f.touch||(f.end+(f.s1-f.end)*0.3),kind:"table",lt:lt}); }
-      else { face(F,ds,f.s0,f.lip,hL); if(f.mid) mound(F,ds,f.lip+2.2,f.lip+3.6,f.peak-3.6,f.peak-2.2,f.mid,1); landing(F,ds,f.peak-(f.up||2.4),f.peak,f.s1,hl); ar.push({a:f.lip,b:f.touch||(f.peak+1.4),kind:f.mid?"triple":"double",lt:lt}); }
+      else { face(F,ds,f.s0,f.lip,hL); if(f.mid) mound(F,ds,f.lip+2.2,f.lip+3.6,f.peak-3.6,f.peak-2.2,f.mid,1); landing(F,ds,f.peak-(f.up||2.4),f.peak,f.s1,hl); ar.push({a:f.lip,b:f.touch||(f.peak+1.4),kind:f.mid?"triple":"double",lt:lt,lr0:f.peak-(f.up||2.4),lr1:f.s1}); }   /* (lr0..lr1: the landing mound, brief 75) */
       C.feats.push({k:"jump",from:f.s0,to:f.s1,lip:f.lip,h:hL,table:!!f.table,big:!!f.big,name:f.name||(f.table?"The tabletop":f.mid?"The triple":"The double")});
       tagRange(C,f.s0,f.s1,f.big?"bigjump":"jump");
     } else if(k==="step"){
@@ -286,10 +286,17 @@ function frame(C,s,o){
 /* ---------------- the speed profile (a lap-time simulation) ---------------- */
 function accel(v,sand,f){ return Math.max(1.0,(6.2-0.19*v)*(1-0.35*sand)*(f||1)); }
 var BRAKE=7.2;
+/* brief 75 (fix25, the CEO 2026-12-22: "the riders physics needs to be better", "real pace"): a lap fitted to a quick race pace lifts the profile scale C.sc to 2-4 on the stadium and
+   researched courses, and the acceleration with it: corner exits were drawn at 12-15 m/s^2 (1.3-1.5 g; real dirt 0.6-0.9 g). The loop's drive out of a corner is now held to ACAP
+   (traction), the lap is still fitted to the same lap time (the corners and the rest of the lap carry it). The start from the gate is not scaled and stays below it (unchanged). */
+var ACAP=7.5;
+/* brief 75: the outdoor straights were drawn at 85-101 km/h p95 (max 110-120; a national's fastest straights 85-95): an outdoor course's straight-line top is lifted by C.sc to at most
+   TOPCAP_OUT (the stadium keeps TOPCAP) */
+var TOPCAP_OUT=1.08;
 var TOPCAP=1.3;   /* (brief 60, 2026-12-21) how far the profile scale C.sc lifts the straight-line top speed (was 1.12): a lap re-fitted to the quicker race pace lifts the straights and the accelerations as well as the corners */
 function grade(C,i){ var N=C.N, a=(i-2+N)%N, b=(i+2)%N; return (C.y[b]-C.y[a])/(4*C.ds); }   /* the hill's slope (rise over run) */
 function vLimit(C,i,Lo){
-  var R=Math.max(Lo.minR||5,1/Math.max(1e-4,Math.abs(C.k[i]))), b=Math.max(0,C.bank[i])/(Lo.berm||1.5), alat=(3.4+4.8*b)*(Lo.grip||1)*(C.sc||1), top=(Lo.vtop||(C.kind==="outdoor"?23:18))*(1-0.22*C.sand[i])*Math.min(TOPCAP,C.sc||1);
+  var R=Math.max(Lo.minR||5,1/Math.max(1e-4,Math.abs(C.k[i]))), b=Math.max(0,C.bank[i])/(Lo.berm||1.5), alat=(3.4+4.8*b)*(Lo.grip||1)*(C.sc||1), top=(Lo.vtop||(C.kind==="outdoor"?23:18))*(1-0.22*C.sand[i])*Math.min(C.kind==="outdoor"?TOPCAP_OUT:TOPCAP,C.sc||1);
   var v=Math.min(top,Math.sqrt(alat*R));
   /* (2026-10-19) no cap by section here: the section tags never reached this line until the C.N fix in build() (C.tag was empty), so every lap the game and its time model
      know was made without a whoops (14.5 m/s) or rollers (18 m/s) cap; they stay out, and the speed profile stays exactly what it was (when a rider reaches a point is the race's) */
@@ -310,7 +317,7 @@ function speedPass(C,Lo){
   for(i=0;i<N;i++) v[i]=fix[i]||vmax[i];
   /* forward (accelerate) and backward (brake) passes, around the loop three times so the lap is periodic */
   for(k=0;k<3;k++){
-    for(i=1;i<=N;i++){ var a=i-1, b=i%N; var lim=fix[b]||vmax[b]; var ac=Math.max(0.4,accel(v[a],C.sand[a],(Lo.acc||1)*(C.sc||1))-G*0.85*grade(C,a)); var acc=Math.sqrt(Math.max(0,v[a]*v[a]+2*ac*ds)); v[b]=fix[b]?fix[b]:Math.min(lim,acc); }
+    for(i=1;i<=N;i++){ var a=i-1, b=i%N; var lim=fix[b]||vmax[b]; var ac=Math.max(0.4,Math.min(ACAP,accel(v[a],C.sand[a],(Lo.acc||1)*(C.sc||1)))-G*0.85*grade(C,a)); var acc=Math.sqrt(Math.max(0,v[a]*v[a]+2*ac*ds)); v[b]=fix[b]?fix[b]:Math.min(lim,acc); }
     for(i=N-1;i>=0;i--){ var b2=(i+1)%N; var lim2=fix[i]||vmax[i]; var br=Math.max(3,BRAKE+G*0.8*grade(C,i)); var dec=Math.sqrt(v[b2]*v[b2]+2*br*ds); v[i]=fix[i]?fix[i]:Math.min(lim2,dec,v[i]); }
   }
   C.v=v; C.vmax=vmax; C.fix=fix;
@@ -325,7 +332,7 @@ function speedPass(C,Lo){
    to its lip (the profile without the jumps, 6% over it for the pop of the lip) and no faster than 1.2 x what the ground just past the touch allows (a jump into a corner is jumped
    slower, as riders do): the take-off slope is raised to keep the same landing (a steeper, slower arc, up to 45 deg), never the other way (an arc is never made faster), drops untouched.
    The flight stays ballistic (true gravity); the race's order, gaps and lap times are the model's, untouched (the profile is re-fitted to the same lap time). */
-var ARC_LIP=1.06, ARC_LAND=1.2, ARC_TAN=0.75;
+var ARC_LIP=1.06, ARC_LAND=1.2, ARC_TAN=0.75, LAND_DROP=0.6;
 function fitArcs(C,Lo){
   if(!C.arcs.length) return;
   var arcs=C.arcs, N=C.N, ds=C.ds; C.arcs=[]; speedProfile(C,Lo); C.arcs=arcs;   /* the free profile: every jump ridden as ground */
@@ -343,7 +350,12 @@ function fitArcs(C,Lo){
       if(x>=d){ want=A.vx; return; }
       A.vx=want; A.b=A.a+x; A.yb=C.F[q]+C.y[q];
     } else {
-      var den1=d*ARC_TAN-dy; if(den1>0.05) want=Math.max(want,Math.sqrt(G*d*d/(2*den1)));   /* (a gap must be cleared: never steeper than ARC_TAN; the rest is the lip's pop) */
+      var den1=d*ARC_TAN-dy;
+      /* brief 75 (defect 8): a gap the run-up cannot clear even at ARC_TAN (it asked for more speed than the road brings: 110 lips over 15 m/s^2, the big outdoor doubles) has its landing
+         LOWERED at build (the landing mound scaled down, at most LAND_DROP of its height at the touch) until the road's speed clears it; only what is still missing is asked of the lip */
+      if(A.lr0!=null&&den1>0.05&&G*d*d/(2*den1)>want*want){ var ibq=ib%N, hT=C.F[ibq], need=dy-(d*ARC_TAN-G*d*d/(2*want*want)), dd=Math.min(need,LAND_DROP*hT);
+        if(hT>0.1&&dd>0.02){ var fk=(hT-dd)/hT, q0=Math.round(A.lr0/ds), q1=Math.round(A.lr1/ds); for(q=q0;q<=q1;q++) C.F[((q%N)+N)%N]*=fk; A.yb-=dd; dy-=dd; den1=d*ARC_TAN-dy; A.low=+dd.toFixed(2); } }
+      if(den1>0.05) want=Math.max(want,Math.sqrt(G*d*d/(2*den1)));   /* (a gap must be cleared: never steeper than ARC_TAN; the rest is the lip's pop) */
       if(!(want<A.vx-0.01)) return;
       A.vx=want; A.tan=dy/d+G*d/(2*want*want);
     }
