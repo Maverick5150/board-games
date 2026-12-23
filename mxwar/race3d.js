@@ -35,7 +35,7 @@ import {clamp,sstep,now,clear,MX_KEEP} from "./r3d-util.js";
 import {isTV,motionMode,createQuality} from "./r3d-quality.js";
 import {createLook} from "./r3d-look.js";
 import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
-import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,setRed as atlasRed} from "./r3d-riders.js";
+import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,setRed as atlasRed} from "./r3d-riders.js";
 import {BIKE} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
 import {createCams} from "./r3d-cams.js";
@@ -853,7 +853,7 @@ export function create(host,hooks){
     FX.step(dt);   /* the particles move on (r3d-fx.js) */
     // [/hook:fx]
     // [hook:rider]
-    commit(R,cam,dt);   /* the riders' level of detail by distance to the camera, every instance buffer and the bone texture are uploaded (r3d-riders.js) */
+    /* (brief 99: commit() and the bikes' level of detail now run after the camera is placed: see relod below) */
     // [/hook:rider]
     // [hook:dirt]
     if(world.dirt&&world.dirt.frame) world.dirt.frame(dt,RST);   /* per-frame work for the track surface: tyre tracks, ruts (r3d-track.js addTrack().frame) */
@@ -876,6 +876,9 @@ export function create(host,hooks){
        a camera the capture harness placed elsewhere spares nobody */
     MX_KEEP.value.copy(CAMS.keep); if(cam.position.distanceToSquared(keepCam)>1e-10) MX_KEEP.value.w=0;
     if(hkKeep) MX_KEEP.value.set(hkKeep[0],hkKeep[1],hkKeep[2],hkKeep[3]);   /* (polish: a harness rig on a rider spares and un-smears its subject exactly as the game's chase does) */
+    // [hook:relod]
+    relod(R,cam); commit(R,cam,dt,H);   /* the bikes' level of detail and the riders' full model by the camera AS DRAWN, every instance buffer and the bone texture are uploaded (r3d-riders.js; brief 99: it used to run before the camera moved) */
+    // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
     LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
     tags();
@@ -1046,7 +1049,8 @@ export function create(host,hooks){
       const dd=Math.sqrt((cam.position.x-x)*(cam.position.x-x)+(cam.position.y-oy)*(cam.position.y-oy)+(cam.position.z-z)*(cam.position.z-z));
       bv.set(x-cam.position.x,oy+0.6-cam.position.y,z-cam.position.z).applyQuaternion(bq.copy(cam.quaternion).invert()); const dz2=-bv.z;
       const off=dz2<-1||Math.abs(bv.x)>th2*cam.aspect*dz2+4||Math.abs(bv.y)>th2*dz2+4;
-      st.lodD=dd*(th2/0.577)*(off?2.6:1);
+      /* brief 99: how big the bike is on the screen is its DEPTH along the view, not its distance (a bike off to the side of a wide lens is up to twice as big as its distance says: it was the far model at 110 px and more); the distance stays for a bike beside or behind the lens */
+      st.lodD=(dz2>0.5?Math.min(dd,dz2*1.02):dd)*(th2/0.577)*(off?2.6:1);
       st.mud=Math.min(1,(st.mud||0)+dt*r.v*0.00058*(1+2.5*(fr.sand||0))+(landed?0.03*Math.min(impact,8)/8:0)); }
     // [/hook:bike]
     // [hook:rider]
@@ -1421,6 +1425,8 @@ export function create(host,hooks){
   V.posAll=function(){ const a=[+T.toFixed(3)]; rs.forEach(r=>{ const p=r.pos; a.push(p?+p.x.toFixed(3):null,p?+p.y.toFixed(3):null,p?+p.z.toFixed(3):null); }); return a; };   /* (brief 72, the tests: every rider's position at the view's clock) */
   V.order=function(){ return rs.filter(r=>!r.gone).slice().sort((a,b)=>b.D-a.D).map(r=>r.seat); };
   V.stats=function(){ const ft=stats.ft.slice().sort((a,b)=>a-b); return {calls:stats.calls,tris:stats.tris,jsMs:+stats.ms.toFixed(2),jsMsMax:+stats.msMax.toFixed(2),fps:+stats.fps.toFixed(1),frameMs50:ft.length?+ft[Math.floor(ft.length/2)].toFixed(1):0,frameMs90:ft.length?+ft[Math.floor(ft.length*0.9)].toFixed(1):0,pr:+QUAL.pr.toFixed(2),prCap:+QUAL.prCap.toFixed(2),prDrops:QUAL.stats.prDrops,W:W,H:H,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,frames:stats.frames}; };
+  /* brief 99 (tests): V.probe(true, px) starts counting, per drawn frame, the riders in view taller than px (a thin rider, 1.8 m with the bike) and the far bikes taller than px (1.3 m); V.probe() reads it, V.probe(false) stops */
+  V.probe=function(on,px){ if(!R) return null; if(on===true) R.probe={px:px||110,frames:0,thinN:0,farN:0,bigN:0,thinF:0,farF:0,anyF:0,hist:new Array(13).fill(0),fd:[]}; else if(on===false) R.probe=null; return R.probe?JSON.parse(JSON.stringify(R.probe)):null; };
   V.lapTime=function(){ return C?C.Tlap:0; };
   /* tests: move the clock (T) to where the subject meets a section, and hold a named shot there */
   V.shot=function(name,o){
