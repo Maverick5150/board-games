@@ -75,6 +75,7 @@ function css() {
     "html[data-photo],html[data-photo] body.bg-app{background:transparent!important}" +
     ".ph-frame.ph-frame{background:none!important;box-shadow:none!important;border:0!important;outline-offset:0;border-radius:0!important;padding:0!important;position:absolute!important;left:calc(50% - var(--bs) / 2)!important;top:calc(50% - var(--bs) / 2 + var(--ph-dy,0px))!important;right:auto!important;bottom:auto!important;margin:0!important;width:var(--bs)!important;height:var(--bs)!important;overflow:visible!important}" +
     ".ph-area{position:relative}html[data-photo] body{overflow-x:hidden}@supports(overflow-x:clip){html[data-photo] body,html[data-photo] #main{overflow-x:clip}}" +   /* the photograph runs off the sides of a phone: the page never scrolls sideways for it */
+    "html[data-photo][data-pgame]{overflow:hidden}" +   /* the Party TV page of a game is one screen: a photograph that runs off its foot must not make it scroll */
     ".ph-pic{position:absolute;z-index:-1;max-width:none!important;pointer-events:none;user-select:none;-webkit-user-select:none}" +
     ".ph-plane{position:absolute;inset:0;z-index:1;transform:perspective(calc(var(--bs) * var(--ph-p,2.5))) rotateX(var(--ph-th,30deg));transform-origin:50% 50%}" +
     ".ph-u,.ph-b{position:absolute;left:-12%;top:-18%;width:124%;height:124%;background:center/100% 100% no-repeat;pointer-events:none;transition:transform .16s ease-out,opacity .16s ease-out}" +
