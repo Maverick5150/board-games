@@ -976,8 +976,8 @@ export function create(host,hooks){
       if(dt>0){ r.psi+=(psiT-r.psi)*Math.min(1,dt/(r.psiHold>0?0.35:0.12)); if(r.psiHold>0) r.psiHold-=dt; r.alF+=((r.air?0:(r.al||0))-r.alF)*Math.min(1,dt/0.15); }
       else if(!isFinite(r.psi)) r.psi=0; }
     const hd=th+r.psi+(r.seam?r.seam.h:0);   /* the bike's heading (brief 74: plus what is left of the start path's seam) */
-    let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.9,-0.32,0.32), yaw=-hd, pz=pitch+r.pa;
-    if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=leanCap(sg*gl0,Math.abs(r.dab||0),r.cmpA||0); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
+    let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.7,-0.22,0.22), yaw=-hd, pz=pitch+r.pa;
+    if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=Math.min(leanCap(sg*gl0,Math.abs(r.dab||0),r.cmpA||0),Math.max(natLean(sg*gl0),Math.abs(r.lean))+0.05); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004; }
     /* brief 76 (defect 9): THE LANDING. The axles fly the arc with the suspension hung out, then the front lands first and compresses while the rear still flies: the bike touched down
        nose-down 7-14 deg against its landing (lab p50 10 deg). In the last 0.2 s of a flight (past 35% of it) the bike's pitch is brought to the landing's own slope (the dirt under both
@@ -1238,7 +1238,11 @@ export function create(host,hooks){
      sideways acceleration, the bike leans atan(a / g); a little EARLY (the bend a fifth of a second ahead on the road, 65% of it: a bike is leaned before it turns), saturating where the inside peg / boot /
      bar end would meet the dirt (leanCap: the dirt's slope across the lane gives a berm more room, the leg out gives the boot room). What the physics asks above that is the rider's, not the bike's: his leg
      out and his hips in (r3d-rider-pose.js). r.leanD = the demand, signed, before the cap (the leg out reads it). */
-  const tmpL={}, tmpP={}, LEANRATE=2.6, LEANACC=16, LEANGAIN=1.0;
+  const tmpL={}, tmpP={}, LEANRATE=2.0, LEANACC=11, LEANGAIN=0.84;
+  /* THE NATURAL LEAN (brief 115; the CEO, 2026-12-24: "I feel like the riders are leaning in too hard. Just make their turns natural. And follow the physics"). The layouts are shorter than the real tracks, so the speed and the
+     radius of a turn ask for 55-65 degrees all the time; a real motocross bike leans about 30-40 in a flat turn and 45-50 only where a berm carries it. So: 84% of what the speed asks, easing out at 40 degrees on the flat plus half of
+     the bank's own slope (52 at the most), and it rolls in and out more gently. What is left is the rider's: he sits up over the bike */
+  const natLean=g=>0.70+Math.min(0.21,0.55*Math.max(0,Math.atan(g)));
   function leanTarget(r,gl){
     const f=r.fr, v=r.v||0, k0=f.k; let ka=k0;
     if(!r.onStart&&v>1){ const k2=MX.Course.frame(C,r.s+clamp(v*0.22,0.6,4),tmpL).k; ka=k0+(k2-k0)*0.65; }
@@ -1247,7 +1251,7 @@ export function create(host,hooks){
     if(Math.abs(dem)<0.05) return dem;
     const sg=dem<0?-1:1; let gI=sg*(gl||0);
     if(Math.abs(dem)>0.6){ const g0=MX.Course.ground(C,r.s,r.lat||0); for(let q=0;q<4;q++){ const off=0.10+0.10*q, sl=(MX.Course.ground(C,r.s,(r.lat||0)+sg*off)-g0)/off; if(sl>gI) gI=sl; } }   /* (brief 82: the dirt's rise to the inside as it really is 0.1-0.4 m in: the lane's own slope hides a rut or a lip; the steepest of them is the cap's) */
-    const cp=leanCap(gI,Math.abs(r.dab||0),r.cmpA||0);   /* (gl is dy per lateral metre, + rising to the right: toward the inside of a right lean that is gl, of a left lean its opposite) */
+    const cp=Math.min(leanCap(gI,Math.abs(r.dab||0),r.cmpA||0),natLean(gI));   /* (gl is dy per lateral metre, + rising to the right: toward the inside of a right lean that is gl, of a left lean its opposite) */
     return sg*satLean(Math.abs(dem),cp);
   }
   /* brief 82 THE LEG DOWN (the CEO, 2026-12-23: "leg down when turning hard"; VIEW ONLY: the model, the drawn path, speed and heading, every lap time are untouched, this reads them).
