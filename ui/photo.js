@@ -50,14 +50,14 @@ var B = {
   },
   piece: function (game, name, view) { return '<i class="ph-u" style="background-image:url(' + B.url(game, name, view + "-under") + ')"></i><i class="ph-b" style="background-image:url(' + B.url(game, name, view + "-body") + ')"></i>'; },
   preload: function (list) { return Promise.all(list.map(function (u) { return new Promise(function (res) { var i = new Image(); i.onload = function () { res(true); }; i.onerror = function () { res(false); }; i.src = u; }); })).then(function (a) { return a.every(Boolean); }); },
-  page: function (game, view) {
+  page: function (game, view, o) {   /* o (the card games): {src: another picture for behind the page, shade: how dark it is} */
     var h = d.documentElement, t = d.getElementById("phTable");
     if (!game || !B.on()) { B.cur = null; h.removeAttribute("data-photo"); if (t) t.remove(); return Promise.resolve(false); }
-    css(); view = view || B.view(); B.cur = game; var u = B.url(game, "table", g.innerWidth > g.innerHeight ? "tv" : "ph");   /* (the table alone: the wide one in a wide window) */
+    css(); view = view || B.view(); B.cur = game; var u = o && o.src || B.url(game, "table", g.innerWidth > g.innerHeight ? "tv" : "ph");   /* (the table alone: the wide one in a wide window) */
     return B.preload([u]).then(function (ok) {
       if (B.cur !== game) return false; if (!ok) { B.cur = null; return false; }
       var e = d.getElementById("phTable"); if (!e) { e = d.createElement("div"); e.id = "phTable"; e.setAttribute("aria-hidden", "true"); d.body.insertBefore(e, d.body.firstChild); }
-      e.style.backgroundImage = "url(" + u + ")"; h.setAttribute("data-photo", game); return true; });
+      e.style.backgroundImage = (o && o.shade ? "linear-gradient(rgba(0,0,0," + o.shade + "),rgba(0,0,0," + o.shade + "))," : "") + "url(" + u + ")"; h.setAttribute("data-photo", game); return true; });
   }
 };
 function css() {
