@@ -22,7 +22,7 @@ export const REST=[[0,0,0],[0,0.10,0],[0,0.26,0],[0.008,0.53,0],[0.012,0.61,0],
 export const LEN={UA:0.29,FA:0.27,HAND:0.075,TH:0.43,SH:0.45};
 
 /* ---------------- a tiny indexed-geometry builder ---------------- */
-function GB(){ this.P=[]; this.C=[]; this.K=[]; this.F=[]; this.I=[]; this.n=0; this.part=0; }
+function GB(){ this.P=[]; this.C=[]; this.K=[]; this.F=[]; this.G=null; this.I=[]; this.n=0; this.part=0; }
 /* every vertex also carries its PART of the outfit (PART.*, set with g.part before a loft): the fragment shader paints the jersey, sleeves, gloves, pants, boots and helmet from it (r3d-riders.js apparel) */
 GB.prototype.vert=function(p,col,sk,fx){ this.P.push(p[0],p[1],p[2]); this.C.push(col[0],col[1],col[2]); this.K.push(sk[0],sk[1],sk[2],sk[3]); this.F.push(fx[0],fx[1],fx[2],this.part); return this.n++; };
 export const PART={JERSEY:0,SLEEVE:1,GLOVE:2,PANTS:3,BOOT:4,GEAR:5,SHELL:6,TRIM:7,STRAP:8,LENS:9,CHIN:10,FRAME:11};
@@ -38,6 +38,7 @@ GB.prototype.geometry=function(){
   g.setAttribute("color",new THREE.BufferAttribute(new Float32Array(this.C),3));
   g.setAttribute("aSkin",new THREE.BufferAttribute(new Float32Array(this.K),4));   /* bone 0, bone 1, weight 0, weight 1 */
   g.setAttribute("aFx",new THREE.BufferAttribute(new Float32Array(this.F),4));     /* colour slot (0 team, 1 accent, 2 fixed), cloth flutter, mud weight, the outfit part (PART.*) */
+  if(this.G){ const G=new Float32Array(n*4); this.G.forEach(q=>G.set(q[1],q[0]*4)); g.setAttribute("aFing",new THREE.BufferAttribute(G,4)); }   /* brief 115: the fingers that reach for a lever: how far each vertex moves from the grip to the lever (x, y, z) and which hand (+1 right, -1 left) */
   g.setIndex(new THREE.BufferAttribute(n>65000?new Uint32Array(I):new Uint16Array(I),1));
   g.computeBoundingSphere(); return g;
 };
@@ -137,11 +138,17 @@ function addArm(g,sd,seg,lo){
     const hand=[[-0.062,0.002,0.026,0.038],[-0.080,0.004,0.021,0.043],[-0.099,0.006,0.019,0.045],[-0.116,0.008,0.017,0.044],[-0.128,0.009,0.012,0.040]].map(t=>ring([t[1],t[0],z],t[2],t[3],{bones:[HA,HA,0],col:COL.glove,slot:2,n:2.6,mud:0.45}));
     loft(g,hand,10,"b");
     const GY=-0.145, R=0.0245, sd2=sd;
-    [[-0.029,0.0094,-2.85],[-0.0095,0.0097,-2.95],[0.0095,0.0093,-2.85],[0.027,0.0082,-2.5]].forEach(f=>{
+    /* brief 115: the first finger (and on the right hand the second) has a second shape: reached out over the lever, its tip hooked round it (the lever sits about 5.6 cm in front of the grip, r3d-bike-model.js CTL; the paths are in the hand's own
+       frame at the angles PT.h0 / PT.hl of r3d-rider-pose.js). The shader blends the two by the rider's own hand (r3d-riders.js aInstD.y / .z): the same triangles. */
+    const reach=sd>0?[[0.0143,0.020],[0.0300,-0.012],[0.0285,-0.044],[0.0165,-0.0665],[0.0010,-0.0600]]:[[0.0143,0.020],[0.0255,-0.014],[0.0200,-0.047],[0.0065,-0.0690],[-0.0090,-0.0610]];
+    [[-0.029,0.0094,-2.85],[-0.0095,0.0097,-2.95],[0.0095,0.0093,-2.85],[0.027,0.0082,-2.5]].forEach((f,fi)=>{
       const zf=z+sd2*f[0], n=LITE?5:7, rows=[];
       for(let k=0;k<n;k++){ const th=0.95+(f[2]-0.95)*k/(n-1), r=f[1]*(1-0.18*k/(n-1)), ct=Math.cos(th), s2=Math.sin(th);
         rows.push(ring([R*ct,GY+R*s2,zf],r,r,{u:[ct,s2,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45})); }
-      loft(g,rows,LITE?5:6,"t"); });
+      const b0=loft(g,rows,LITE?5:6,"t");
+      if(fi===0||(fi===1&&sd>0)){ const m=reach.length-1, at=u=>{ const q=Math.min(m-1e-6,Math.max(0,u*m)), i=Math.floor(q), t=q-i, a=reach[Math.max(0,i-1)], b=reach[i], c=reach[i+1], d=reach[Math.min(m,i+2)], k=[0,0]; for(let j=0;j<2;j++) k[j]=0.5*((2*b[j])+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t); return k; };
+        const r2=rows.map((r,k)=>{ const u=k/(n-1), p=at(u), p0=at(Math.max(0,u-0.02)), p1=at(Math.min(1,u+0.02)), l=Math.hypot(p1[0]-p0[0],p1[1]-p0[1])||1, tx=(p1[0]-p0[0])/l, ty=(p1[1]-p0[1])/l; return ring([p[0],GY+p[1],zf],r.ru,r.rv,{u:[-ty,tx,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45}); });
+        const T=new GB(); loft(T,r2,LITE?5:6,"t"); g.G=g.G||[]; for(let j=0;j<T.n;j++) g.G.push([b0+j,[T.P[j*3]-g.P[(b0+j)*3],T.P[j*3+1]-g.P[(b0+j)*3+1],T.P[j*3+2]-g.P[(b0+j)*3+2],sd]]); } });
     { const zt=z-sd2*0.036, n=5, rows=[];
       for(let k=0;k<n;k++){ const th=2.55+(4.55-2.55)*k/(n-1), r=0.0105*(1-0.15*k/(n-1)), ct=Math.cos(th), s2=Math.sin(th), rr=R+0.002;
         rows.push(ring([rr*ct,GY+rr*s2,zt],r,r,{u:[ct,s2,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45})); }

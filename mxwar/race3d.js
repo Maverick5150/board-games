@@ -928,7 +928,8 @@ export function create(host,hooks){
       // [hook:motion]
       r.rem=false;
       // [/hook:motion]
-      r.stand=standTarget(r,aF||aR); r.lean=leanTarget(r,gl0); r.lv=0; r.dab=0; r.dBk=0; r.kPs=0; r.gFt=null; r.dOn=0; r.dabH=0; r.kP=0; r.gF=gF; r.gR=gR;
+      if(!r.init0||dt>0){ r.init0=true; r.aS=0; r.slo=0; r.wf=r.wfv=r.wr=r.wrv=0; r.slp=r.slpv=0; r.str=r.strv=0; }   /* (brief 115) */
+      r.stand=standTarget(r,aF||aR); r.lean=leanTarget(r,gl0); r.lv=0; r.dab=0; r.dBk=0; r.kPs=0; r.gFt=null; r.dOn=0; r.dX=0; r.dabH=0; r.kP=0; r.gF=gF; r.gR=gR;
     } else {
       const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub, vgF=(gF-r.gF)/dt, vgR=(gR-r.gR)/dt;
       const vyIn=(r.F.v+r.Rr.v)*0.5;
@@ -950,6 +951,15 @@ export function create(host,hooks){
       dabStep(r,inAir,dt);   /* brief 82: the leg comes out BEFORE a hard turn, stays through it, goes back on the exit (view only: below) */
     }
     let yF=r.F.y, yR=r.Rr.y; const LsEq=BIKE.TRAVEL-BIKE.SAG;
+    /* brief 115 THE BIKE ANSWERS HIS HANDS (the CEO, 2026-12-24: "it should move the way a bike should move"; VIEW ONLY: the point on the road, the speed and the clock are untouched). The weight goes forward on the brakes and back with
+       the power, ON THE SPRINGS: each end carries 2 a h / (g WB) more or less of its load, 1.25 cm of fork a m/s2 (7 m/s2 of brakes: the front down 9 cm, the back up 8, the nose 6 degrees down, both tyres on the dirt; the chain holds the
+       back up by half with the power). Two damped springs: the dive takes a fifth of a second, and when he lets go the fork comes back past its ride height once and settles. (It was a stiff pitch about one wheel: the fork never moved and
+       the front tyre hung 5 to 15 cm over the dirt all the way down a straight.) */
+    if(dt>0){ r.aS=(r.aS||0)+(clamp(acc,-12,12)-(r.aS||0))*Math.min(1,dt*11);
+      { const sl=isGate||r.air?0:clamp((tF-tR)/BIKE.WB,-1,1); r.slo=(r.slo||0)+(sl-(r.slo||0))*Math.min(1,dt*9); }   /* (the hill: what gravity takes on a jump's face or gives on its back is no brake and no throttle: it moves no weight) */
+      const aw=isGate||r.air?0:clamp((r.aS+G*r.slo/Math.sqrt(1+r.slo*r.slo))*(1-0.8*wh),-8,8), fT=aw<0?-0.0128*aw:-0.0100*aw, rT=aw<0?-0.0112*aw:-0.0060*aw, n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n;
+      for(let k=0;k<n;k++){ r.wfv+=(110*(fT-r.wf)-10.5*r.wfv)*h; r.wf+=r.wfv*h; r.wrv+=(81*(rT-r.wr)-11.5*r.wrv)*h; r.wr+=r.wrv*h; } }
+    yF-=clamp(r.wf||0,-0.09,0.12); yR+=clamp(r.wr||0,-0.06,0.09);
     /* fix11 THE BUMP STOP AND THE BELLY (measured: through the whoops the front tyre was up to 0.18 m under a crest and the frame up to 0.11 m: the shock ran out of travel and the drawn wheel went on
        into the dirt; the chassis hung between two faces with the crest between the wheels). (1) An axle point is never nearer the dirt than its wheel's centre plus the fork's last 1.2 cm (the fork
        has bottomed: the stop lifts the chassis, it never lets the tyre through); the spring state is lifted with it and its downward speed is killed (a bump stop). (2) The chassis' lowest line
@@ -957,7 +967,7 @@ export function create(host,hooks){
        extends: it rocks over the crest instead of cutting it). */
     if(!onStart){
       const fF=tF+BIKE.WR+0.012, fR=tR+BIKE.WR+0.012;
-      if(yF<fF){ yF=r.F.y=fF; if(r.F.v<0) r.F.v=0; } if(yR<fR){ yR=r.Rr.y=fR; if(r.Rr.v<0) r.Rr.v=0; }
+      if(yF<fF){ r.F.y+=fF-yF; yF=fF; if(r.F.v<0) r.F.v=0; } if(yR<fR){ r.Rr.y+=fR-yR; yR=fR; if(r.Rr.v<0) r.Rr.v=0; }
       if(!aF&&!aR&&!r.air){ let need=0;
         for(let q=0;q<3;q++){ const t=BELLYT[q], yc=yR+(yF-yR)*t-BIKE.WR-LsEq+BELLY, gb=MX.Course.ground(C,wR.s+(wF.s-wR.s)*t,wR.lat+(wF.lat-wR.lat)*t)+0.01-yc; if(gb>need) need=gb; }
         if(need>0){ yF+=need; yR+=need; } }
@@ -966,7 +976,10 @@ export function create(host,hooks){
     let oy=(yF+yR)/2-BIKE.WR-LsEq;
     /* polish: weight transfer: the bike squats and lifts its front under hard throttle (the gate drop, out of a turn) and dives on the
        brakes into a turn, pivoting on the wheel that stays down */
-    const paT=(isGate||r.air||onStart&&r.D<0.5)?0:clamp(acc*0.013,-0.06,0.1)+0.03*wh;   /* (fix5: the front wheel light through the whoops) */ r.pa=(r.pa||0)+(paT-(r.pa||0))*Math.min(1,dt*7);
+    /* brief 115: that is the springs' now (above). What is left here is the front wheel coming OFF the dirt: light in the whoops, and now and then out of a turn or off the gate, when he has more power than weight: a hand's width, for a moment
+       (r.wlS: his luck of this turn, a seeded third of them: dabStep; it is used up in about a second) */
+    if(r.wlS>0&&r.pa>0.02&&!onStart&&dt>0) r.wlS*=Math.exp(-1.3*dt);
+    const paT=(isGate||r.air||onStart&&r.D<0.5)?0:(onStart?0.055*sstep(3,6.5,r.aS||0)*(0.35+0.65*((i*7919)%10)/9):0.085*sstep(2.2,4.2,r.aS||0)*(r.wlS||0)*(1-sstep(0.35,0.7,Math.abs(r.lean||0))))+0.03*wh;   /* (fix5: the front wheel light through the whoops) */ r.pa=(r.pa||0)+(paT-(r.pa||0))*Math.min(1,dt*7);
     oy+=BIKE.WB/2*Math.abs(Math.sin(r.pa));
     // [hook:motion]
     /* THE BIKE POINTS WHERE IT GOES: its heading is the track's plus the angle of its own path (the lateral speed against the forward speed,
@@ -975,7 +988,13 @@ export function create(host,hooks){
     { const vf=Math.max(2,(r.v||0)*(1-fr.k*lat)), psiT=isGate?0:Math.atan2(r.vlD!=null?r.vlD:(r.vl||0),vf)*sstep(0.3,2.0,r.v||0);   /* (brief 74: r.vlD, the sideways speed as drawn, limits and all) */
       if(dt>0){ r.psi+=(psiT-r.psi)*Math.min(1,dt/(r.psiHold>0?0.35:0.12)); if(r.psiHold>0) r.psiHold-=dt; r.alF+=((r.air?0:(r.al||0))-r.alF)*Math.min(1,dt/0.15); }
       else if(!isFinite(r.psi)) r.psi=0; }
-    const hd=th+r.psi+(r.seam?r.seam.h:0);   /* the bike's heading (brief 74: plus what is left of the start path's seam) */
+    /* brief 115 THE BACK END STEPS OUT AND IS CAUGHT: with the power on in a leaned bike the rear tyre drifts to the outside (up to 8 degrees, more on sand, a little on the brakes at the way in), a quick damped spring, and THE BARS (st.steer below)
+       turn against it. The bars lead the bend: at walking and turning speed they turn in 0.2 s before the lean comes; at speed a lean is begun by a short push the other way, and a leaned bike needs less of them */
+    { const on=!onStart&&!r.air&&!isGate, sg=(r.lean||0)<0?-1:1, la=Math.abs(r.lean||0), v1=r.v||0;
+      if(dt>0){ const sT=on?sg*sstep(0.26,0.58,la)*(0.150*sstep(0.8,3.6,Math.max(r.aS,0.9*(RST[i].aP||0)))*(r.slS||0.7)+0.045*sstep(2,5.5,-r.aS))*clamp((v1-2)/3,0,1)*(1+0.4*(fr.sand||0)):0, n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n;
+        const kS=onStart?fr.k:MX.Course.frame(C,s+clamp(0.35+v1*0.17,0.5,2.8),tmpP).k, hi=sstep(5,13,v1), stT=isGate?0:r.air?Math.atan(BIKE.WB*fr.k)*0.25:Math.atan(BIKE.WB*kS/Math.max(0.35,1-kS*(r.lat||0)))*(1.0-0.40*hi)-0.036*(r.lv||0)*hi;
+        for(let k=0;k<n;k++){ r.slpv+=(78*(sT-r.slp)-9.4*r.slpv)*h; r.slp+=r.slpv*h; r.strv+=(360*(stT-r.str)-34*r.strv)*h; r.str+=r.strv*h; } r.slp=clamp(r.slp,-0.17,0.17); } }
+    const hd=th+r.psi+(r.slp||0)+(r.seam?r.seam.h:0);   /* the bike's heading (brief 74: plus what is left of the start path's seam) */
     let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.7,-0.22,0.22), yaw=-hd, pz=pitch+r.pa;
     if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=Math.min(leanCap(sg*gl0,Math.abs(r.dab||0),r.cmpA||0),Math.max(natLean(sg*gl0),Math.abs(r.lean))+0.05); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004; }
@@ -1012,7 +1031,7 @@ export function create(host,hooks){
       if(dF>0||dR>0){ oy+=(dF+dR)/2; pz+=(dF-dR)/BIKE.WB; } }
     eul.set(roll,yaw,pz,"YZX"); q.setFromEuler(eul);
     BW.compose(v3.set(x,oy,z),q,sc1);
-    { const vw=r.vi!=null?r.vi:r.v; r.spinF+=vw*dt/BIKE.WR; r.spinR+=vw*dt/BIKE.WR; }   /* the wheels turn with the bike's drawn speed this frame (hotfix: the smoothed speed spun them on a bike drawn standing still) */
+    { const vw=r.vi!=null?r.vi:r.v; r.spinF+=vw*dt/BIKE.WR; r.spinR+=vw*dt/BIKE.WR*(r.air||isGate?1:1+0.5*(RST[i].slip||0)*sstep(1,4,r.aS||0)-0.55*sstep(4,8,-(r.aS||0))); }   /* (brief 115: with the power on the back wheel turns faster than the road, on hard brakes it is half locked) */   /* the wheels turn with the bike's drawn speed this frame (hotfix: the smoothed speed spun them on a bike drawn standing still) */
     /* the rider crouches with the CHASSIS' load (the springs over the ground the chassis rides: a landing, a compression), not with a wheel punching a whoop's crest under a calm
        chassis (scale: the drawn wheels now track every crest, and a crouch from them bobbed the rider 4-5 cm at every whoop) */
     const crouch=clamp((2*LsEq-(yF-gF-BIKE.WR)-(yR-gR-BIKE.WR))*1.6,0,0.6)+(isGate?0.5:0);
@@ -1026,6 +1045,16 @@ export function create(host,hooks){
     st.air=r.air; st.landed=landed; st.impact=impact; st.hAir=hAir; st.gF=gF; st.gR=gR; st.tF=tF; st.tR=tR; st.gy=gy;
     st.compF=compF; st.compR=compR; st.spinF=r.spinF; st.spinR=r.spinR; st.stand=isGate?0:r.stand; st.dab=r.dab; st.dabH=r.dabH||0; st.kP=r.kP||0; st.gFt=r.gFt; st.lean=roll; st.gl=gl0; st.whoop=wh; st.crouch=crouch;
     st.crash=null; st.body=null; st.limbs=null; st.fallen=false;
+    /* brief 115: what his eyes and hands know (r3d-rider-pose.js workStep / poseRide): the change of speed a quarter of a second ahead (m/s2: the model's own schedule there, plus what this rider does
+       differently from it now, held up in traffic or catching up: he shuts the gas and reaches for the lever BEFORE the bike slows, and never brakes a bike that is pulling away), the bend
+       0.8 s ahead (he looks there first), the time left in the air, the bars' turn (against the slide: above) */
+    st.slo=r.slo||0;
+    { const D0=Math.max(0,r.D), vq=r.v||0; if(isGate||r.rem||r.boot){ st.aP=isGate?0:(r.aS||0); r.n1=r.n2=r.eA=0; }
+      else { const e=Math.max(0.5,vq*0.06), ld=Math.max(0.8,vq*0.24), ra=clamp(vq/Math.max(1,MX.Course.vOfD(C,D0)),0.5,1.4), a0=schedA(D0,e)*ra, a1=schedA(D0+ld,e)*ra;
+        if(dt>0){ r.n1=(r.n1||0)+(a0-(r.n1||0))*Math.min(1,dt*10); r.n2=(r.n2||0)+(r.n1-(r.n2||0))*Math.min(1,dt*11); r.eA=(r.eA||0)+(clamp((r.aS||0)-r.n2,-9,9)-(r.eA||0))*Math.min(1,dt*9); }
+        st.aP=clamp(a1+(r.eA||0),-12,12); }
+      st.kE=onStart||isGate?0:MX.Course.frame(C,s+Math.max(2,vq*0.8),tmpP).k; const J=r.air?(r.jF||r.jR):null; st.tl=null; if(J&&J.d>0){ const xf=MX.Course.wrap(C,s+BIKE.WB/2-J.a); st.tl=xf>J.d+BIKE.WB+2?0:Math.max(0,(J.d-xf)/Math.max(4,J.v)); }
+      st.steer=clamp((r.str||0)-(r.slp||0)*0.95,-BIKE.STEER_MAX,BIKE.STEER_MAX); }
     /* brief 82 THE TEAR-OFF'S GATES (view only: this reads the model's road and the drawn state and writes two flags for r3d-rider-pose.js; nothing flows back). st.toHold: this very moment is calm (a plain straight, on the
        ground, not just landed, not in the start, not in a remount's first 2.2 s, not in a hard turn, riding at pace). st.toOK: a tear-off may START: calm for 0.7 s, the dirt on the lens is worth it (checked only when it is over
        0.55), the road is plain for the next 30 m (the track's tag, its bend, and the model's own speed: a braking zone is a drop of 8% in the next 30 m), nobody within 5 m in front in his lane. */
@@ -1069,12 +1098,14 @@ export function create(host,hooks){
     // [/hook:motion]
     shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
     // [hook:motion]
-    r.pos=r.pos||new THREE.Vector3(); r.pos.set(x,oy+1.0,z); r.th=hd; r.oy=oy; r.gy=gy;   /* r.th = the bike's heading */
+    r.pos=r.pos||new THREE.Vector3(); r.pos.set(x,oy+1.0,z); r.th=hd-(r.slp||0); r.oy=oy; r.gy=gy;   /* r.th = the way he rides (brief 115: without the back end's slide: the cameras follow the rider, not the tail) */
     // [/hook:motion]
     // [hook:fx]
     FX.rider(st,dt);   /* landing dust, the roost off the rear wheel (r3d-fx.js) */
     // [/hook:fx]
   }
+  /* brief 115: how hard the model's own schedule speeds up or slows down at race distance D (m/s2: v dv/ds over 2 e metres) */
+  function schedA(D,e){ const p=MX.Course.vOfD(C,Math.max(0,D-e)), q=MX.Course.vOfD(C,D+e); return (q*q-p*p)/(4*e); }
   function gnd(r,s,onStart,off,W){ if(onStart) return startG(r,off); return W.g; }
   /* fix11 (the CEO, 2026-12-20: "the riders are riding through the dirt, through the jumps"; measured: a wheel was more than 3 cm under the drawn dirt in 44-49% of the corner samples, 5-26% of the
      jump faces and whoops, up to 0.42 m deep) THE TYRE ON THE DIRT. A wheel used to be ONE POINT on the lane line at s +- WB/2. But the bike is not always parallel to its lane (its heading is the
@@ -1086,7 +1117,7 @@ export function create(host,hooks){
   const BELLY=0.225, BELLYT=[0.3,0.5,0.7];   /* the chassis' lowest line above the bike's origin (the model's lowest frame point is 0.242), and where along the wheelbase it is checked */
   const WRING=[-0.24,-0.12,0,0.12,0.24], WRDROP=WRING.map(d=>BIKE.WR-Math.sqrt(BIKE.WR*BIKE.WR-d*d)), WF1={}, WPF={s:0,lat:0,g:0}, WPR={s:0,lat:0,g:0};
   function wheelGround(r,s,off,out){
-    const fr=r.fr, th=fr.th, psi=r.psi||0, hd=th+psi, lat=r.lat, Co=MX.Course;
+    const fr=r.fr, th=fr.th, psi=(r.psi||0)+(r.slp||0), hd=th+psi, lat=r.lat, Co=MX.Course;
     const px=fr.x-Math.sin(th)*lat+Math.cos(hd)*off, pz=fr.z+Math.cos(th)*lat+Math.sin(hd)*off;
     let sw=s+off*Math.cos(psi)/Math.max(0.35,1-fr.k*lat), f=Co.frame(C,sw,WF1), la=lat;
     for(let it=0;it<2;it++){ const dx=px-f.x, dz=pz-f.z, ct=Math.cos(f.th), sn=Math.sin(f.th); la=-dx*sn+dz*ct; if(it===1) break; sw+=(dx*ct+dz*sn)/Math.max(0.35,1-f.k*la); f=Co.frame(C,sw,WF1); }
@@ -1264,17 +1295,18 @@ export function create(host,hooks){
     const v=r.v||0, ld=r.leanD||0, aN=Math.abs(ld)>0.02?Math.tan(Math.min(1.2,Math.abs(ld)/LEANGAIN)):0, sgN=ld<0?-1:1;
     let aP1=0, aP2=0, sgP=sgN, klP=0, aPb=0, kP=0;
     if(v>3&&!r.onStart){
-      for(let q=0;q<2;q++){ const ds=v*(q?0.35:0.15), f2=MX.Course.frame(C,r.s+ds,tmpP), vv=Math.max(0,MX.Course.vOfD(C,Math.max(0,r.D)+ds)), d2=Math.max(0.3,1-f2.k*(r.lat||0)), a2=vv*vv*d2*Math.abs(f2.k)/G, w2=q?a2*0.77:a2;
+      for(let q=0;q<2;q++){ const ds=v*(q?0.24:0.12),   /* (brief 115: the leg goes out late, as he tips the bike in: it was 0.35 / 0.15 s ahead) */ f2=MX.Course.frame(C,r.s+ds,tmpP), vv=Math.max(0,MX.Course.vOfD(C,Math.max(0,r.D)+ds)), d2=Math.max(0.3,1-f2.k*(r.lat||0)), a2=vv*vv*d2*Math.abs(f2.k)/G, w2=q?a2*0.77:a2;
         if(q) { aP2=a2; kP=f2.k*d2; } else aP1=a2;
         if(w2>aPb){ aPb=w2; sgP=f2.k<0?-1:1; klP=Math.abs(f2.k)/d2; } }
     }
     r.kPs+=(kP-r.kPs)*Math.min(1,dt*7); r.kP=r.kPs;
     const aOn=Math.max(aN,aPb), aNear=Math.max(aN,aP1), nowBig=aN>=aPb, kl=nowBig?(r.kLane||0):klP, near=v>4.5&&!r.onStart;
-    if(!r.dOn){ if(near&&!inAir&&aOn>=0.40&&kl>=1/40){ r.dOn=1; r.dT=0; r.dLow=0; r.dSide=nowBig?sgN:sgP; } }
+    if(r.dX&&aOn<0.36) r.dX=0;   /* (dX: the side of the turn he has already taken the foot back in) */
+    if(!r.dOn){ if(near&&!inAir&&aOn>=0.40&&kl>=1/40&&(nowBig?sgN:sgP)!==(r.dX||0)){ { const hw=MX.Course.hash(raceKey()+"|"+r.seat+"|"+(r.lapN||0)+"|"+Math.round(r.s/12)); r.wlS=(hw%1000)<330?0.6+0.4*((hw>>>10)%100)/100:0; r.slS=0.35+0.65*((hw>>>17)%100)/100; }   /* (brief 115: how much the back end steps out of this turn, and whether the front wheel lifts: one hash a turn) */ r.dOn=1; r.dT=0; r.dLow=0; r.dSide=nowBig?sgN:sgP; } }
     else { r.dT+=dt;
       if(aN>=0.40&&sgN!==r.dSide) r.dSide=sgN;   /* (an S-bend: the other leg takes over) */
-      if(r.dT>0.4&&aNear<0.27) r.dLow+=dt; else r.dLow=0;
-      if(r.dLow>0.12||v<2.5||r.onStart) r.dOn=0; }
+      const pwr=(r.aS||0)>0.8&&aP2<0.50&&aN<0.85; if(r.dT>0.35&&(aNear<0.30||pwr)) r.dLow+=dt; else r.dLow=0;   /* (brief 115: back on the peg early: as soon as the power is on and the turn lets go a quarter of a second ahead) */
+      if(r.dLow>0.08||v<2.5||r.onStart){ r.dOn=0; r.dX=pwr?r.dSide:0; } }
     /* another bike alongside on the inside (within 1 m along the track, 0.3-1.35 m across): the leg stays in, as a rider's does */
     let blk=0;
     if(r.dOn&&Math.abs(r.dab)>0.04){ const sd=r.dSide||1; for(let j=0;j<rs.length;j++){ const o=rs[j]; if(o===r||o.gone||o.crash||o.onStart||!o.init) continue; const dD=apart(o.D-r.D); if(dD>-1.0&&dD<1.0){ const dl=((o.lat||0)-(r.lat||0))*sd; if(dl>0.3&&dl<1.35){ blk=1; break; } } } }

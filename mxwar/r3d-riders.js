@@ -12,10 +12,10 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
-import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle} from "./r3d-bike.js";
+import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle,workCode} from "./r3d-bike.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
-import {newRig,poseRide,poseBody,poseKick,blendStart,blendStep} from "./r3d-rider-pose.js";
+import {newRig,poseRide,poseBody,poseKick,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
@@ -68,10 +68,13 @@ function atlasMat(T,cols,rows,opts){
 
 /* ---------------- the skinned rider's shader: bone matrices from a data texture, two bones a vertex, colour slots, cloth flutter ---------------- */
 /* per vertex: aSkin (bone, bone, weight, weight), aFx (colour slot 0 team / 1 accent / 2 fixed, flutter, mud weight); per instance: aInstA (rider row, team rgb),
-   aInstB (accent rgb, wind), aInstC (mud, style, atlas column, atlas row), aInstD (brief 82: the dirt on the goggle lens 0..1, -, -, -). uBones: NB x 3 texels a row (the three rows of each bone's 3 x 4 matrix), one row a rider. */
+   aInstB (accent rgb, wind), aInstC (mud, style, atlas column, atlas row), aInstD (brief 82: the dirt on the goggle lens 0..1; brief 115: how far the right / the left hand's first finger is on its lever 0..1; -). uBones: NB x 3 texels a row (the three rows of each bone's 3 x 4 matrix), one row a rider. */
 const SKIN_DECL=`
 attribute vec4 aSkin; attribute vec4 aFx; attribute vec4 aInstA; attribute vec4 aInstB; attribute vec4 aInstC; attribute vec4 aInstD;
 uniform highp sampler2D uBones; uniform float uTime;
+#ifdef MX_FING
+attribute vec4 aFing;
+#endif
 #ifdef MX_WRINKLE
 varying vec3 vMxP; varying float vMxK;
 #endif
@@ -98,6 +101,9 @@ const SKIN_POS=`
  vec4 mxR0,mxR1,mxR2; mxRows(mxR0,mxR1,mxR2);
 #endif
 vec4 mxP=vec4(position,1.0);
+#ifdef MX_FING
+ mxP.xyz+=aFing.xyz*(aFing.w>0.5?aInstD.y:(aFing.w<-0.5?aInstD.z:0.0));
+#endif
 vec3 transformed=vec3(dot(mxR0,mxP),dot(mxR1,mxP),dot(mxR2,mxP));
 #ifdef MX_WRINKLE
  vMxP=position; vMxK=clamp(0.25+aFx.y*1.4,0.0,1.0);
@@ -124,6 +130,7 @@ function skinMat(mat,U,kind,opts){
          scene alpha is 0, the post chain's crumb mask (r3d-lead-post.js): never smeared, the depth of field still reads his depth. The canvas has no alpha: no effect without the chain) */
       .replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK; }
     if(kind==="main") sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n/* the near-lens fade (director note D12: no body ever fills the lens): a dithered dissolve between 1.15 m and 0.5 m from the camera (milestone 2 polish; was 1.7 / 0.8); never the chase subject (milestone 2 merge: r3d-util.js MX_KEEP) */\n { float mxZ=vViewPosition.z; if(mxZ<1.15&&!mxKept()){ float mxA=smoothstep(0.5,1.15,mxZ); if(mxA<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard; } }");
+    if(opts.fing) sh.vertexShader="#define MX_FING\n"+sh.vertexShader;   /* (brief 115: the near rider's fingers) */
     if(opts.wrinkle&&!opts.apparel){ sh.vertexShader="#define MX_WRINKLE\n"+sh.vertexShader;
       sh.fragmentShader="#define MX_WRINKLE\nvarying vec3 vMxP; varying float vMxK;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n { float w=sin(vMxP.y*46.0+2.2*sin(vMxP.x*29.0+vMxP.z*35.0))*0.55+sin(vMxP.y*83.0+vMxP.z*41.0+1.7)*0.25; diffuseColor.rgb*=1.0+0.06*w*vMxK; }"); }
     /* a rim of the rider's own colour on the edges facing away from the camera: the riders stand out of the dark stands as in a backlit cover */
@@ -135,7 +142,7 @@ function skinMat(mat,U,kind,opts){
     if(opts.atlas) vs=vs.replace("#include <uv_vertex>","#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv=vec2((aInstC.z+uv.x)*uGrid.x,1.0-(aInstC.w+1.0-uv.y)*uGrid.y);\n#endif");
     sh.vertexShader=vs;
   };
-  mat.customProgramCacheKey=()=>"mx-skin-"+kind+"-"+(opts.tag||"")+(opts.atlas?"-atlas":"")+(opts.rim?"-rim":"")+(opts.wrinkle&&!opts.apparel?"-wr":"")+(opts.apparel?"-ap"+opts.apparel+(opts.kind||""):"");   /* (a key of its own per material: three.js only calls onBeforeCompile for a program it has not built yet, so a second material with the same key would never get its uniforms) */
+  mat.customProgramCacheKey=()=>"mx-skin-"+kind+"-"+(opts.tag||"")+(opts.atlas?"-atlas":"")+(opts.rim?"-rim":"")+(opts.wrinkle&&!opts.apparel?"-wr":"")+(opts.apparel?"-ap"+opts.apparel+(opts.kind||""):"")+(opts.fing?"-fg":"");   /* (a key of its own per material: three.js only calls onBeforeCompile for a program it has not built yet, so a second material with the same key would never get its uniforms) */
   return mat;
 }
 /* an instanced geometry (a plain Mesh drawn instanced: no instance matrix) over a source geometry, sharing the per-instance attributes */
@@ -166,7 +173,7 @@ export function createRiders(list,opts){
   const apHi=(lo||KT==="low")?1:2;
   /* (milestone 2) the near riders' cloth on the high kit tier is the kit's FABRIC (a physically based cloth with a soft sheen at grazing angles: the folds catch the floodlights like the cover's jerseys); the pack keeps the plain standard cloth */
   const fabric=()=>{ const m=MAT.fabric(null,{vertexColors:true,roughness:0.9,envMapIntensity:0.42}); if(m.sheen!=null) m.sheen=0.32; return m; };
-  const mkCloth=(ap,tag)=>skinMat(KT==="low"?(lo?new THREE.MeshLambertMaterial({vertexColors:true}):new THREE.MeshPhongMaterial({vertexColors:true,shininess:22,specular:0x262626})):(KT==="high"&&tag==="hi"?fabric():new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92,metalness:0,envMapIntensity:0.42})),U,"main",{tag:"cloth"+KT+tag,rim:lo?0:(KT==="low"?0.34:0.09),wrinkle:!lo,apparel:ap,kind:"cloth"});
+  const mkCloth=(ap,tag)=>skinMat(KT==="low"?(lo?new THREE.MeshLambertMaterial({vertexColors:true}):new THREE.MeshPhongMaterial({vertexColors:true,shininess:22,specular:0x262626})):(KT==="high"&&tag==="hi"?fabric():new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92,metalness:0,envMapIntensity:0.42})),U,"main",{tag:"cloth"+KT+tag,rim:lo?0:(KT==="low"?0.34:0.09),wrinkle:!lo,apparel:ap,kind:"cloth",fing:tag==="hi"});
   const cloth=mkCloth(apHi,"hi"), clothLo=mkCloth(1,"lo");
   const shell=skinMat(KT==="low"?(lo?new THREE.MeshLambertMaterial({vertexColors:true}):new THREE.MeshPhongMaterial({vertexColors:true,shininess:120,specular:0x9a9a9a})):MAT.gloss(null,{vertexColors:true}),U,"main",{tag:"shell"+KT,rim:lo?0:(KT==="low"?0.22:0.05),apparel:apHi,kind:"shell"});
   const decal=skinMat(new THREE.MeshLambertMaterial({map:A.tex,vertexColors:true,alphaTest:0.4}),U,"main",{tag:"decal",atlas:new THREE.Vector2(1/A.cols,1/A.rows)});
@@ -216,7 +223,7 @@ export function createRiders(list,opts){
   { const fm=new THREE.PlaneGeometry(1,1), fx=new THREE.MeshLambertMaterial({color:0x857662,emissive:0x16120a,transparent:true,opacity:0.82,side:THREE.DoubleSide,depthWrite:false});
     fx.customProgramCacheKey=()=>"mx-film"; M.film=new THREE.InstancedMesh(fm,fx,n); M.film.frustumCulled=false; M.film.renderOrder=3; M.film.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(M.film);
     const za=M.film.instanceMatrix.array; za.fill(0); for(let k=0;k<n;k++) za[k*16+15]=1; }
-  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),film:M.film,fl:new Float32Array(n*16),filmLive:0,filmCap:lo?4:12,
+  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),fg:new Float32Array(n*2),fgK:new Int32Array(n).fill(-1),film:M.film,fl:new Float32Array(n*16),filmLive:0,filmCap:lo?4:12,
     pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
     rig:list.map((r,i)=>newRig(i)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),nHiMax:opts.riderHiMax|0,bigPx:opts.riderBigPx||0,sz:new Float32Array(n),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
   /* scratch */
@@ -232,6 +239,8 @@ export const PB=24;
    (the bike's own acceleration is measured from B). A crash: st.body = the rider's body matrix and st.limbs = {spread, walk, phase, stand, reach} */
 export function poseRider(R,i,B,st){
   if(st.hide){ hideRider(R,i); return; }
+  /* brief 115: his hands and feet first (they act before the bike answers); the levers, the pedals and the grip go to the bike's shader and to the replays in st.kc, above the kick lever's 9 bits */
+  if(!st.body&&!st.kk){ const w=workStep(R.rig[i],st,R.dt), fr=w.cvR>0.5?0.12+0.88*w.brF:0, cl=w.cvL>0.5?0.12+0.88*w.clu:0; st.kc=512*workCode(w.thr,fr,cl,w.brR,w.shf); R.fg[i*2]=w.cvR*(1-0.38*w.brF); R.fg[i*2+1]=w.cvL*(1-0.38*w.clu); R.fgK[i]=st.kc; }
   if(R.pb){ const o=i*PB, e=B.elements, a=R.pb; for(let k=0;k<16;k++) a[o+k]=e[k]; a[o+16]=st.compF||0; a[o+17]=st.compR||0; a[o+18]=st.spinF||0; a[o+19]=st.spinR||0; a[o+20]=st.mud!=null?st.mud:-1; a[o+21]=steerAngle(st); a[o+22]=st.red?1:0; a[o+23]=st.kc|0; }
   poseBike(R.M,i,B,st);   /* the bike: wheels, suspension, fork, swingarm, plates (r3d-bike.js) */
   const e=B.elements, p=R.pos; p[i*3]=e[12]; p[i*3+1]=e[13]; p[i*3+2]=e[14]; R.vis[i]=1; R.wind[i]=Math.min(1,Math.max(0,(st.v||0)/16)); if(st.mud!=null) R.mud[i]=st.mud; if(st.lens!=null) R.lens[i]=st.lens;
@@ -358,7 +367,9 @@ export function commit(R,cam,dt,hp){
     if(R.probe&&order[idx[q]*2+1]<1e3&&sz[i]<5000&&R.onS&&R.onS[i]){ const pr=R.probe, K=M.bk; if(sz[i]>=pr.px){ pr.bigN++; if(!hi) pr.thinN++; if(K.cur[i]===K.sets.length-1&&K.sets[K.cur[i]].far&&sz[i]*0.72>=pr.px){ pr.farN++; if(pr.fd.length<60) pr.fd.push([+K.dist[i].toFixed(1),Math.round(sz[i]*0.72),q,i,+Math.hypot(P[i*3]-cam.position.x,P[i*3+1]-cam.position.y,P[i*3+2]-cam.position.z).toFixed(1),+cam.fov.toFixed(1),K.cur[i],R.vis[i]]); } } }
     I.A.array[s*4]=i; I.A.array[s*4+1]=R.team[i*3]; I.A.array[s*4+2]=R.team[i*3+1]; I.A.array[s*4+3]=R.team[i*3+2];
     I.B.array[s*4]=R.acc[i*3]; I.B.array[s*4+1]=R.acc[i*3+1]; I.B.array[s*4+2]=R.acc[i*3+2]; I.B.array[s*4+3]=R.wind[i];
-    I.C.array[s*4]=R.mud[i]; I.C.array[s*4+1]=R.style[i]; I.C.array[s*4+2]=R.cell[i*2]; I.C.array[s*4+3]=R.cell[i*2+1]; I.D.array[s*4]=R.lens[i]; }
+    I.C.array[s*4]=R.mud[i]; I.C.array[s*4+1]=R.style[i]; I.C.array[s*4+2]=R.cell[i*2]; I.C.array[s*4+3]=R.cell[i*2+1]; I.D.array[s*4]=R.lens[i];
+    /* (brief 115: the fingers on the levers; in an instant replay the bike shows the recorded controls: the fingers follow those) */
+    { const kc=M.bk.kc[i], D=I.D.array; if(kc===R.fgK[i]){ D[s*4+1]=R.fg[i*2]; D[s*4+2]=R.fg[i*2+1]; } else { const w=kc>>9, f=(w>>4)&7, c=(w>>7)&7; D[s*4+1]=f?1-0.38*(f-1)/6:0; D[s*4+2]=c?1-0.38*(c-1)/6:0; } } }
   if(R.probe){ const pr=R.probe; if(R.skipN>0) pr.rep=(pr.rep||0)+1; if(R.skipN>0) pr.repF=pr.repF||0; pr.frames++; if(pr.thinN) pr.thinF++; if(pr.farN) pr.farF++; if(pr.thinN||pr.farN) pr.anyF++; pr.hist[Math.min(12,pr.bigN)]++; pr.thinN=0; pr.farN=0; pr.bigN=0; }
   H.A.needsUpdate=H.B.needsUpdate=H.C.needsUpdate=H.D.needsUpdate=true; L.A.needsUpdate=L.B.needsUpdate=L.C.needsUpdate=L.D.needsUpdate=true;
   const S=R.S; S.hiBody.geometry.instanceCount=nh; S.hiHelmet.geometry.instanceCount=nh; S.hiBack.geometry.instanceCount=nh; S.loBody.geometry.instanceCount=nl;

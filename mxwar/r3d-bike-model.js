@@ -35,6 +35,10 @@ export {axisPt,forkPt,UA,NF,A0};
    shader (r3d-bike.js) turns the arm about the pivot by s * KDEL (s 0 = ready, 1 = the bottom of the stroke) and folds the bar (f 0 = folded, 1 = out), from two numbers carried in the instance colour: no extra draw call, no extra part.
    kickTip(s, o) = the middle of the foot bar's top in the bike's frame (the rider's boot rests there), kickAxis(s, o) = the arm's direction. */
 export const KICK={PX:-0.06,PY:0.41,ZA:0.170,ZB:0.188,ZE:0.272,ARM:0.20,TH0:125*PI/180,DEL:108*PI/180,BAR:0.011};
+/* brief 115 (the CEO, 2026-12-24: "You should see them hitting the throttle. You see them hitting the clutch, the brake"): THE CONTROLS MOVE. A part built with ctl = 1 the front brake lever (right), 2 the clutch lever (left), 3 the throttle
+   (the right grip and its tube), 4 the rear brake pedal (right), 5 the gear lever (left) carries 64 * ctl in aMat.z; the bike's vertex shader (r3d-bike.js) turns it about its pivot by the state in the instance colour: no extra part, no extra draw
+   call. LV = the levers' pivots (x, y, z on the right) and axis (they swing toward the grip: back and a little up), PL = the angle at rest (a little out) and the pull (rad); TH the throttle's turn; BP / GS the pedals' pivots and turns. */
+export const CTL={LV:[0.420,1.101,0.262],AX:[0.5524,0.8336,0],PL:[-0.05,0.17],TH:[0.400,1.120,0.9],BP:[-0.055,0.395,-0.24],GS:[-0.020,0.405,0.20]};
 export function kickTip(s,o){ const a=KICK.TH0+s*KICK.DEL; o=o||[0,0,0]; o[0]=KICK.PX+KICK.ARM*Math.cos(a); o[1]=KICK.PY+KICK.ARM*Math.sin(a); o[2]=(KICK.ZB+KICK.ZE)*0.5; return o; }
 
 /* brief 87 (the CEO: "make the bikes look like real dirt bikes"): a modern 450's silencer is a short, slim can tucked up high on the right (about 0.40 m long, 95 mm across, its end near the rear axle's height over the swingarm), not a long mirror-chrome
@@ -73,7 +77,7 @@ export function Builder(){ this.P=[]; this.N=[]; this.C=[]; this.U=[]; this.A=[]
 Builder.prototype.add=function(g,o){
   o=o||{}; const pa=g.attributes.position, na=g.attributes.normal, cnt=pa.count, base=this.P.length/3, m=o.m||_I, flip=m.determinant()<0;
   _nm.getNormalMatrix(m);
-  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad;
+  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0)+64*(o.ctl||0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad;
   for(let i=0;i<cnt;i++){
     _v.fromBufferAttribute(pa,i).applyMatrix4(m); _n.fromBufferAttribute(na,i).applyMatrix3(_nm).normalize();
     this.P.push(_v.x,_v.y,_v.z); this.N.push(_n.x,_n.y,_n.z); this.C.push(c[0],c[1],c[2]);
@@ -89,7 +93,7 @@ Builder.prototype.add=function(g,o){
 };
 Builder.prototype.mark=function(name){ (this.marks||(this.marks=[])).push([name,this.I.length/3]); return this; };
 Builder.prototype.addM=function(g,o){ /* the part and its mirror image (the left side), for parts built on the right (z > 0) */
-  this.add(g,o); const m=new THREE.Matrix4().makeScale(1,1,-1); if(o&&o.m) m.multiply(o.m); this.add(g,Object.assign({},o,{m:m})); return this; };
+  this.add(g,o); const m=new THREE.Matrix4().makeScale(1,1,-1); if(o&&o.m) m.multiply(o.m); this.add(g,Object.assign({},o,{m:m,ctl:(o&&o.ctlL)||0})); return this; };   /* (brief 115: ctlL = the left one's own control) */
 Builder.prototype.geometry=function(){
   const g=new THREE.BufferGeometry(); if(this.marks) g.userData.marks=this.marks;
   g.setAttribute("position",new THREE.Float32BufferAttribute(this.P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(this.N,3));
@@ -356,8 +360,8 @@ function bodyBuild(d){
   B.addM(rod(V(-0.075,0.425,0.150),V(-0.075,0.425,0.222),0.011,0.011,S(d,6,4,4)),withMat(MAT.aluD));
   /* the pegs' teeth (milestone 2): two rows of cleats on each peg */
   if(d>=2) for(const ex of [-0.044,0.044]) for(let k=0;k<5;k++) B.addM(cyl(0.0034,0.0006,0.0075,4),withMat(MAT.steel,{m:Tm(-0.075+ex,0.4305,0.190+k*0.0075),uv:"none",ao:0.9}));
-  if(d>=1){ B.add(rod(V(-0.04,0.44,0.14),V(-0.28,0.40,0.205),0.0085,0.007,5),withMat(MAT.steel)); B.add(new THREE.BoxGeometry(0.045,0.01,0.03),withMat(MAT.steel,{m:Tm(-0.30,0.399,0.205)})); }
-  if(d>=2){ B.add(rod(V(0.08,0.395,-0.12),V(0.16,0.40,-0.18),0.0075,0.0075,5),withMat(MAT.steel)); B.add(rod(V(-0.25,0.84,-0.04),V(-0.25,0.84,0.04),0.012,0.012,6),withMat(MAT.steel,{ao:0.6}));
+  if(d>=1){ B.add(rod(V(CTL.BP[0],CTL.BP[1],0.152),V(0.004,0.418,0.206),0.0085,0.007,5),withMat(MAT.steel,{ctl:4})); B.add(new THREE.BoxGeometry(0.038,0.010,0.036),withMat(MAT.steel,{ctl:4,m:Tm(0.014,0.423,0.212)})); }   /* the rear brake pedal: in FRONT of the right peg, under the toe (it pointed back behind the peg) */
+  if(d>=2){ B.add(rod(V(CTL.GS[0],CTL.GS[1],-0.126),V(0.034,0.449,-0.186),0.0075,0.0070,5),withMat(MAT.steel,{ctl:5})); B.add(rod(V(0.036,0.450,-0.180),V(0.036,0.450,-0.218),0.0085,0.0085,5),withMat(MAT.rubber,{ctl:5}));   /* the gear lever: its tip at the left toe */ B.add(rod(V(-0.25,0.84,-0.04),V(-0.25,0.84,0.04),0.012,0.012,6),withMat(MAT.steel,{ao:0.6}));
     B.add(lathe([[0.001,0],[0.034,0],[0.034,0.008],[0.001,0.008]],12),withMat(MAT.steel,{m:Tm(-0.255,0.46,-0.152,-PI/2,0,0),uv:"none"})); }
   return B.geometry();
 }
@@ -393,13 +397,16 @@ function steerBuild(d){
   if(d>=2) B.addM(rod(V(0.386,1.098,0.108),V(0.382,1.150,0.115),0.0105,0.0105,6),withMat(MAT.alu));
   B.add(blob(0.034,0.034,0.118,3.5,S(d,4,3,3),S(d,10,6,5)),withMat(MAT.accent,{m:Tm(0.395,1.162,0),ao:0.95}));                      /* the bar pad */
   /* grips, throttle sleeve, end plugs */
-  B.addM(cyl(0.0182,0.0188,0.125,S(d,12,7,5)),withMat(MAT.grip,{m:Tm(0.400,1.120,0.362,PI/2,0,0),ao:1}));
-  if(d>=2){ B.addM(cyl(0.0205,0.0205,0.034,10),withMat(MAT.black,{m:Tm(0.400,1.120,0.282,PI/2,0,0)})); B.addM(cyl(0.0125,0.0125,0.012,8),withMat(MAT.anod,{m:Tm(0.400,1.120,0.428,PI/2,0,0)}));
-    for(let k=0;k<(d>=2?6:0);k++) B.addM(cyl(0.0191,0.0191,0.0042,12),withMat(MAT.rubber,{m:Tm(0.400,1.120,0.31+k*0.0175,PI/2,0,0)})); }
+  B.addM(cyl(0.0182,0.0188,0.125,S(d,12,7,5)),withMat(MAT.grip,{m:Tm(0.400,1.120,0.362,PI/2,0,0),ao:1,ctl:3}));
+  if(d>=2){ B.addM(cyl(0.0205,0.0205,0.034,10),withMat(MAT.black,{m:Tm(0.400,1.120,0.282,PI/2,0,0),ctl:3})); B.addM(cyl(0.0125,0.0125,0.012,8),withMat(MAT.anod,{m:Tm(0.400,1.120,0.428,PI/2,0,0)}));
+    for(let k=0;k<(d>=2?6:0);k++) B.add(cyl(0.0191,0.0191,0.0042,12),withMat(MAT.rubber,{m:Tm(0.400,1.120,-0.31-k*0.0175,PI/2,0,0)}));
+    /* (brief 115) the throttle grip has ribs ALONG it and a pale mark on its flange, so that its turn shows: they cost less than the six rings they replace */
+    for(let k=0;k<5;k++){ const a=k/5*TAU+0.3; B.add(new THREE.BoxGeometry(0.0042,0.0030,0.112),withMat(MAT.rubber,{ctl:3,m:Tm(0.400+Math.cos(a)*0.0188,1.120+Math.sin(a)*0.0188,0.362,0,0,a+PI/2)})); }
+    B.add(new THREE.BoxGeometry(0.012,0.0045,0.010),withMat(MAT.aluB,{ctl:3,m:Tm(0.400,1.1412,0.290)})); }
   /* perches and levers: clutch (left) and brake (right) */
   if(d>=2) B.addM(blob(0.036,0.019,0.022,3,4,8),withMat(MAT.black,{m:Tm(0.414,1.100,0.262),ao:0.9}));
   /* the levers (milestone 2): forged blades from the perches out along the bars, a little in front of the grips, the tips curled back */
-  B.addM(sweep([V(0.420,1.101,0.262),V(0.440,1.097,0.290),V(0.452,1.091,0.345),V(0.452,1.087,0.392),V(0.444,1.084,0.418)],t=>[0.0042-0.0012*t,0.0085-0.002*t],S(d,7,4,4),{per:S(d,3,1,1),caps:true}),withMat(MAT.lever,{ao:1}));
+  B.addM(sweep([V(0.420,1.101,0.262),V(0.440,1.097,0.290),V(0.452,1.091,0.345),V(0.452,1.087,0.392),V(0.444,1.084,0.418)],t=>[0.0042-0.0012*t,0.0085-0.002*t],S(d,7,4,4),{per:S(d,3,1,1),caps:true}),withMat(MAT.lever,{ao:1,ctl:1,ctlL:2}));
   /* the handguards (milestone 2): moulded shields in the team colour in front of the levers, curling round the bar ends, on alloy mounts */
   /* (brief 99: no big hand guards: racers on dry tracks do not wear them, and they read as mirrors) */
   /* the front brake line, the clutch cable and the throttle cables (milestone 2): black lines looping forward from the bars; they carry on below the
