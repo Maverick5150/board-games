@@ -75,7 +75,7 @@ const RP=[[0.05,0.80,0],[0.14,0.66,0],[0.14,0.30,0],[0,0.52,0.22],[0,0.52,-0.22]
 export function riderYmin(roll,pitch){ const cp=Math.cos(pitch), sp=Math.sin(pitch), cr=Math.cos(roll), sr=Math.sin(roll); let m=1e9; for(let i=0;i<RP.length;i++){ const p=RP[i], y=cr*(sp*p[0]+cp*p[1])-sr*p[2]; if(y<m) m=y; } return m; }
 /* the bike: a wheel is a disc (hub 0.74 m fore and aft, radius 0.34, a tyre 0.05 wide), the bars, the seat, the fenders, the engine's bottom */
 const BPTS=(function(){ const a=[]; for(const hx of [0.74,-0.74]) for(let q=0;q<4;q++){ const ph=q*PI/2; for(const zz of [0.05,-0.05]) a.push([hx+0.34*Math.cos(ph),0.34+0.34*Math.sin(ph),zz]); }
-  a.push([0.55,1.02,0.45],[0.55,1.02,-0.45],[-0.2,0.88,0],[0.62,0.9,0],[-0.85,0.72,0],[0,0.28,0]); return a; })();
+  a.push([0.22,1.22,0.42],[0.22,1.22,-0.42],[0.31,1.24,0],[-0.2,0.957,0],[0.62,0.985,0],[0.985,0.82,0],[-1.035,1.03,0],[0,0.33,0]); return a; })();   /* (brief 116: the new bike's bars, seat, fenders and skid plate: r3d-bike-model.js) */
 export function bikeYmin(roll,pitch){ const cp=Math.cos(pitch), sp=Math.sin(pitch), cr=Math.cos(roll), sr=Math.sin(roll); let m=1e9; for(let i=0;i<BPTS.length;i++){ const p=BPTS[i], y=sp*p[0]+cp*(cr*p[1]-sr*p[2]); if(y<m) m=y; } return m; }
 
 /* fix12 (brief 54, crashes that look real): the bike's slide is a braking run from the rider's real speed v0 (m/s, up to 18) at a deceleration a (m/s^2, 2.6..9.5; 7.5 = the old script):
@@ -144,9 +144,9 @@ function bikeFall(ck,t,ts,side,rd,v0,bk){
    closing to 0.70 m as the bike stands up), so a bike that lies with its bars to the left is lifted from the bars' side at a safe distance. FPT: the bike's points in its own frame (x forward, y up, z right). */
 const FPT=(function(){ const a=[]; for(const x of [0.71,-0.70]) for(let k=0;k<12;k++){ const ph=k/12*TAU; a.push([x+0.33*Math.cos(ph),0.34+0.33*Math.sin(ph),0]); }
   for(let x=-0.3;x<=0.35;x+=0.13) for(let y=0.35;y<=0.95;y+=0.12) for(const z of [-0.12,0.12]) a.push([x,y,z]);
-  for(const z of [-0.4,-0.25,-0.1,0.1,0.25,0.4]) a.push([0.36,1.12,z]); for(let x=-0.95;x<-0.3;x+=0.12) a.push([x,0.92,0]); return a; })();
+  for(const z of [-0.4,-0.25,-0.1,0.1,0.25,0.4]) a.push([0.22,1.22,z]); for(let x=-0.95;x<-0.3;x+=0.12) a.push([x,1.00,0]); return a; })();
 /* how far the bike's left reaches (negative z, in its own frame) when it is rolled by `roll` (the bars' end, the seat's left edge, the front wheel's rim): enough for the walk and the lift */
-const zLeft=roll=>{ const sr=Math.sin(roll), cr=Math.cos(roll); return Math.min(sr*1.12-cr*0.4, sr*0.95-cr*0.12, sr*0.67-cr*0.05); };
+const zLeft=roll=>{ const sr=Math.sin(roll), cr=Math.cos(roll); return Math.min(sr*1.22-cr*0.4, sr*0.95-cr*0.12, sr*0.67-cr*0.05); };
 const SPOT_X=-0.10, SPOT_Z=0.70, SPOT_GAP=0.40;
 const zlOf=roll=>Math.max(SPOT_Z,SPOT_GAP-zLeft(roll));
 const angW=a=>{ a=(a+PI)%TAU; if(a<0) a+=TAU; return a-PI; };

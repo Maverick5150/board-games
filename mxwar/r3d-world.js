@@ -1,6 +1,6 @@
 /* MOTOCROSS WAR 3D — THE WORLD AROUND THE TRACK (owner: stadium): the stands and the crowd, the suites, the padded wall, the light rigs and
-   their glow, the big screen, the sky, the start gate, the finish line and its flag stand, the flaggers and flag textures, the outdoor
-   terrain with trees, spectators, paddock and clouds, the speedway infield. Built once per layout from course.js (ES module, three.js r160
+   their glow, the big screen, the sky, the start gate, the finish line and its flag stand, the flaggers and flag textures, the speedway infield
+   (the outdoor nationals: r3d-outdoor.js). Built once per layout from course.js (ES module, three.js r160
    vendored at ui/vendor). Original art only: every texture is drawn in code, every model is plain geometry; no logos, no sponsor marks,
    no copied maps, no text but lap numbers on the big screen.
    buildWorld(C, look, q) -> {root, ctx, track, fin, info, matTrack, dirt, frame}. q = quality {lo: reduce effects}. The track surface itself
@@ -13,6 +13,7 @@ import {lin,mixc,clamp,sstep,fbm,pfbm,canvas,tex,rngf,merge,paint,xf,clear,getAn
 import {SOIL,dirtMaps,padMaps,trackMaterial,addTrack,addTrackSteps} from "./r3d-track.js";   /* ([live] addTrackSteps: buildWorldSteps) */
 import {stadium as stadiumBowl,glowSprites} from "./r3d-stadium-bowl.js";
 import {glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
+import {dress,outdoorSteps} from "./r3d-outdoor.js";
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course;
 
@@ -98,7 +99,7 @@ function gateBuild(C,look,n){
   /* the concrete pad behind the gate */
   /* the packed starting pad behind the gate: hard dirt with the floor's grain (polish: it was a flat brown slab from above) */
   const sk=look.soil||"stadium-dirt", pm=padMaps(sk);   /* drawn once per soil (the gate is rebuilt every race) */
-  const Sp=SOIL[look.soil]||SOIL["stadium-dirt"], pc=mixc(lin(Sp[0]),lin(Sp[2]),0.75);
+  const Sp=look.trk?[look.trk[1],look.trk[0],look.trk[2]]:SOIL[look.soil]||SOIL["stadium-dirt"], pc=mixc(lin(Sp[0]),lin(Sp[2]),look.trk?0.35:0.75);
   const pg=new THREE.PlaneGeometry(4.2,gw+1.0), PU=pg.attributes.uv; for(let i=0;i<PU.count;i++) PU.setXY(i,PU.getX(i)*4.2/6,PU.getY(i)*(gw+1)/6);
   const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2])}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
@@ -219,149 +220,7 @@ export function flagTex(kind){
 
 /* (the stadium itself - floor, wall, the bowl and its crowd, the light towers, the video boards - is r3d-stadium-bowl.js) */
 
-/* ---------------- outdoors: terrain carved round the track, trees, spectators, the paddock, far hills, a day sky ---------------- */
-function terrainHeightFn(C,look){
-  /* a smooth elevation field from the track's own heights (so the hills are where the track climbs), plus noise hills away from it */
-  /* fine samples (every ~3 m) for the carve along the track, every fourth one for the smooth elevation field */
-  const pts=[], st=Math.max(1,Math.round(3/C.ds));
-  for(let i=0;i<C.N;i+=st) pts.push([C.x[i],C.z[i],C.y[i],C.hw[i]]);
-  const nLoop=pts.length;
-  if(C.S&&C.S.n) for(let i=0;i<C.S.n;i+=st) pts.push([C.S.x[i],C.S.z[i],C.S.y[i]||0,C.S.hw[i]]);
-  const amp=look.around==="beach-speedway"?0.4:look.around==="farmland"?2.5:7;
-  /* a spatial hash for the nearest track point */
-  const cell=24, H={}; pts.forEach((p,i)=>{ const k=Math.floor(p[0]/cell)+","+Math.floor(p[1]/cell); (H[k]=H[k]||[]).push(i); });
-  function nearest(x,z){ let best=1e9, bi=-1; const cx=Math.floor(x/cell), cz=Math.floor(z/cell);
-    for(let r=0;r<4&&bi<0||r<2;r++) for(let a=-r;a<=r;a++) for(let b=-r;b<=r;b++){ if(Math.max(Math.abs(a),Math.abs(b))!==r) continue; const L=H[(cx+a)+","+(cz+b)]; if(!L) continue; L.forEach(i=>{ const p=pts[i], d=(p[0]-x)*(p[0]-x)+(p[1]-z)*(p[1]-z); if(d<best){ best=d; bi=i; } }); }
-    if(bi<0) return null;
-    /* the track's height right beside (x, z): along the centre-line between the two nearest samples, not the nearest sample's */
-    const p=pts[bi]; let y=p[2];
-    const nb=bi<nLoop?[(bi+1)%nLoop,(bi-1+nLoop)%nLoop]:[bi+1<pts.length?bi+1:bi,bi-1>=nLoop?bi-1:bi];
-    for(const j of nb){ if(j===bi) continue; const q=pts[j], ex=q[0]-p[0], ez=q[1]-p[1], L2=ex*ex+ez*ez||1, t=((x-p[0])*ex+(z-p[1])*ez)/L2; if(t>=0&&t<=1){ y=p[2]+(q[2]-p[2])*t; break; } }
-    return {d:Math.sqrt(best),p:p,y:y}; }
-  return function(x,z){
-    let sw=0, sy=0; for(let i=0;i<pts.length;i+=12){ const p=pts[i], d2=(p[0]-x)*(p[0]-x)+(p[1]-z)*(p[1]-z), w=1/(d2+2500); sw+=w; sy+=w*p[2]; }
-    let y=sy/sw+(fbm(x/140,z/140,4)-0.45)*amp*2.2;
-    const n=nearest(x,z);
-    /* carved flat a little under the track out to 12 m beyond its edge (wider than a terrain cell, so no grass triangle can rise through
-       the dirt), then easing back into the hills */
-    if(n){ const t=sstep(n.p[3]+12,n.p[3]+56,n.d); y=(n.y-0.25)*(1-t)+y*t; }
-    return y;
-  };
-}
-function outdoorWorld(C,look,q,root,ctx){
-  const [x0,x1,z0,z1]=C.layout.floor||[-500,600,-400,520], W=x1-x0, D=z1-z0, cx=(x0+x1)/2, cz=(z0+z1)/2;
-  const hf=terrainHeightFn(C,look), cs=q.lo?11:8, nx=Math.ceil(W/cs), nz=Math.ceil(D/cs);
-  const pos=new Float32Array((nx+1)*(nz+1)*3), col=new Float32Array((nx+1)*(nz+1)*3), uv=new Float32Array((nx+1)*(nz+1)*2), idx=[];
-  const g1=lin(look.around==="beach-speedway"?"#6f7f45":"#587a35"), g2=lin(look.around==="beach-speedway"?"#a59a6a":"#3f5f28"), dry=lin("#8f8a55");
-  for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++){ const x=x0+i*cs, z=z0+j*cs, y=hf(x,z), k=j*(nx+1)+i; pos[k*3]=x; pos[k*3+1]=y; pos[k*3+2]=z; uv[k*2]=x/9; uv[k*2+1]=z/9;
-    const n=fbm(x/60,z/60,3); let c=mixc(g1,g2,n); c=mixc(c,dry,clamp((fbm(x/25+9,z/25,2)-0.55)*2,0,0.5)); col[k*3]=c[0]; col[k*3+1]=c[1]; col[k*3+2]=c[2]; }
-  for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const a=j*(nx+1)+i, b=a+1, c2=a+nx+1, d=c2+1; idx.push(a,c2,b,b,c2,d); }
-  const tg=new THREE.BufferGeometry(); tg.setAttribute("position",new THREE.BufferAttribute(pos,3)); tg.setAttribute("color",new THREE.BufferAttribute(col,3)); tg.setAttribute("uv",new THREE.BufferAttribute(uv,2)); tg.setIndex(idx); tg.computeVertexNormals();
-  const gt=grassTex(q.lo);
-  const terr=new THREE.Mesh(tg,new THREE.MeshLambertMaterial({map:gt,vertexColors:true})); terr.receiveShadow=true; root.add(terr);
-  ctx.hf=hf;
-  /* far hills: a ring of low hills at the horizon */
-  const fh=[], R0=Math.max(W,D)*0.95, nseg=q.lo?36:64; for(let i=0;i<=nseg;i++){ const a=i/nseg*Math.PI*2; const h=30+fbm(i*0.3,4,3)*90; fh.push([cx+Math.cos(a)*R0,cz+Math.sin(a)*R0,h]); }
-  const hp=[], hi=[], hc=[]; fh.forEach((p,i)=>{ hp.push(p[0],-5,p[1], cx+(p[0]-cx)*1.25,p[2],cz+(p[1]-cz)*1.25); const c1=lin("#5d7350"), c2=lin("#8fa0a8"); hc.push(c1[0],c1[1],c1[2],c2[0],c2[1],c2[2]); });
-  for(let i=0;i<nseg;i++){ const a=i*2; hi.push(a,a+1,a+2,a+1,a+3,a+2); }
-  const hg=new THREE.BufferGeometry(); hg.setAttribute("position",new THREE.Float32BufferAttribute(hp,3)); hg.setAttribute("color",new THREE.Float32BufferAttribute(hc,3)); hg.setIndex(hi); hg.computeVertexNormals();
-  root.add(new THREE.Mesh(hg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
-  /* trees: pines and round trees in clumps, never on or near the track */
-  const R=rngf(C.L|0), trees=[], want=q.lo?260:620;
-  for(let k=0;k<want*6&&trees.length<want;k++){ const x=x0+R()*W, z=z0+R()*D; if(fbm(x/90,z/90,3)<0.47) continue; if(!clear(C,x,z,16)) continue; trees.push([x,z,hf(x,z),0.7+R()*0.7,R()<0.62?0:1]); }
-  const pine=merge([xf(paint(new THREE.ConeGeometry(2.2,5.5,7),lin("#1f3d22")),0,5.2,0),xf(paint(new THREE.ConeGeometry(1.7,4.4,7),lin("#28482a")),0,7.6,0),xf(paint(new THREE.CylinderGeometry(0.25,0.32,2.8,5),lin("#4a3424")),0,1.4,0)]);
-  const leafy=merge([xf(paint(new THREE.IcosahedronGeometry(3.0,0),lin("#35562a")),0,5.6,0),xf(paint(new THREE.IcosahedronGeometry(2.2,0),lin("#3f6630")),1.2,6.6,0.6),xf(paint(new THREE.CylinderGeometry(0.3,0.4,3.6,5),lin("#4a3424")),0,1.8,0)]);
-  const tmat=new THREE.MeshLambertMaterial({vertexColors:true});
-  [pine,leafy].forEach((geo,type)=>{ const L=trees.filter(t=>t[4]===type); if(!L.length) return; const m=new THREE.InstancedMesh(geo,tmat,L.length), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), E=new THREE.Euler(), V=new THREE.Vector3(), S=new THREE.Vector3();
-    const tc=new THREE.Color();
-    L.forEach((t,i)=>{ E.set(0,t[0]*1.7,0); Q.setFromEuler(E); V.set(t[0],t[2]-0.2,t[1]); S.set(t[3],t[3]*(0.85+0.3*((i*37)%10)/10),t[3]); M.compose(V,Q,S); m.setMatrixAt(i,M);
-      const k=0.82+((i*53)%17)/17*0.36; tc.setRGB(k*(type?1.04:0.96),k,k*(type?0.9:1.0)); m.setColorAt(i,tc); });
-    m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; root.add(m); });
-  /* the track's edges: stakes and a ribbon, as at a national */
-  stakesRibbon(C,look,q,root);
-  /* a few soft clouds */
-  ctx.clouds(C,q);
-  /* spectators along the fence at the jumps and the finish */
-  spectators(C,look,q,root,hf,R);
-  /* the paddock: trucks and tents near the start */
-  paddock(C,look,q,root,hf,R);
-  /* a deeper blue overhead, a soft haze at the horizon (polish: the old sky washed out to white under the tone mapping) */
-  ctx.sky(look.around==="desert"?0x6f9fd6:0x2e6cc4,0x78a9e0,0xcbd9e6,true);
-  ctx.fog(0xc6d4e2,320,1600);
-  return {cx:cx,cz:cz};
-}
-function spectators(C,look,q,root,hf,R){
-  const Co=CO(), list=[], o={};
-  const spots=C.feats.filter(f=>f.k==="jump"||f.k==="whoops"||f.k==="sand").map(f=>(f.from+f.to)/2).concat([0,C.L*0.5]);
-  spots.forEach(s0=>{ for(let k=0;k<(q.lo?14:34);k++){ const s=s0+(R()-0.5)*40, f=Co.frame(C,s,o), side=R()<0.5?-1:1, lat=side*(f.hw+7+R()*7);
-    const x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(!clear(C,x,z,5)) continue; list.push([x,z,hf?hf(x,z):0,R()]); } });
-  if(!list.length) return;
-  /* a person: shirt (the instance colour), arms, trousers, shoes, a head with hair or a cap (their own colours: aFix) */
-  /* (about 110 triangles a person: there are hundreds of them, small on screen) */
-  const shirt=xf(paint(new THREE.CylinderGeometry(0.2,0.17,0.62,6,1,true),[1,1,1]),0,1.1,0); shirt.scale(1,1,0.7);
-  const parts=[shirt,
-    xf(paint(new THREE.BoxGeometry(0.09,0.56,0.1),[1,1,1]),0.25,1.08,0,0,0,0.12),xf(paint(new THREE.BoxGeometry(0.09,0.56,0.1),[1,1,1]),-0.25,1.08,0,0,0,-0.12),
-    xf(paint(new THREE.BoxGeometry(0.15,0.8,0.16),lin("#2c3040")),0.09,0.4,0),xf(paint(new THREE.BoxGeometry(0.15,0.8,0.16),lin("#2c3040")),-0.09,0.4,0),
-    xf(paint(new THREE.SphereGeometry(0.12,6,4),lin("#c58c63")),0,1.56,0),xf(paint(new THREE.SphereGeometry(0.125,6,2,0,Math.PI*2,0,1.25),lin("#2a2018")),0,1.6,0)];
-  const fixN=[0,0,0,1,1,1,1];
-  parts.forEach((g,k)=>{ const n=g.attributes.position.count; g.setAttribute("aFix",new THREE.BufferAttribute(new Float32Array(n).fill(fixN[k]),1)); });
-  const body=mergeFix(parts);
-  const m=new THREE.InstancedMesh(body,fixMat(),list.length), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), V=new THREE.Vector3(), S=new THREE.Vector3(1,1,1), cl=new THREE.Color();
-  const shirts=["#d8d4cc","#c8102e","#1f4fc4","#f2cf1d","#2a2a2a","#57b947","#ff7a1a","#e6e6ea","#3a5ba0","#7a3b8f"];
-  list.forEach((p,i)=>{ Q.setFromAxisAngle(new THREE.Vector3(0,1,0),p[3]*6.28); V.set(p[0],p[2],p[1]); M.compose(V,Q,S); m.setMatrixAt(i,M); cl.set(shirts[i%shirts.length]); m.setColorAt(i,cl); });
-  m.instanceMatrix.needsUpdate=true; root.add(m);
-}
-/* a Lambert material where vertices marked aFix keep their own colour (not tinted by the instance colour): skin, trousers */
-export function fixMat(){
-  const m=new THREE.MeshLambertMaterial({vertexColors:true});
-  m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aFix;").replace("#include <color_vertex>","#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb=mix(vColor.rgb,color.rgb,aFix);\n#endif"); };
-  m.customProgramCacheKey=()=>"mx-wfix";
-  return m;
-}
-/* merge() that carries an aFix attribute along (non-indexed, in the same vertex order as merge) */
-function mergeFix(list){ const g=merge(list), F=new Float32Array(g.attributes.position.count); let n=0;
-  list.forEach(q=>{ const a=q.attributes.aFix, ix=q.index, c=ix?ix.count:q.attributes.position.count; for(let i=0;i<c;i++) F[n+i]=a?a.array[ix?ix.array[i]:i]:0; n+=c; });
-  g.setAttribute("aFix",new THREE.BufferAttribute(F,1)); return g; }
-/* outdoors: white stakes every few metres along both edges with a coloured ribbon between them (plain colours, no marks); none on another
-   lane, the start or a jump's run-out */
-function stakesRibbon(C,look,q,root){
-  const Co=CO(), o={}, step=q.lo?8:5.5, rows={"-1":[],"1":[]};
-  for(let s=0;s<C.L;s+=step){ const f=Co.frame(C,s,o), ii=Math.round(s/C.ds)%C.N;
-    for(const side of [-1,1]){
-      const out=(f.k>0?-1:1)===side, ext=1.3+(out?C.bank[ii]*0.7:0), lat=side*(f.hw+ext), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat;
-      if(!clear(C,x,z,1.0)){ rows[side].push(null); continue; }
-      const edge=Co.ground(C,s,side*f.hw), y=edge+(f.y-0.55-edge)*sstep(0,1,ext/2.21);
-      rows[side].push([x,y-0.12,z]); } }
-  const post=merge([xf(paint(new THREE.BoxGeometry(0.06,1.05,0.06),lin("#ecebe6")),0,0.52,0),xf(paint(new THREE.BoxGeometry(0.07,0.14,0.07),lin("#ff6a10")),0,1.05,0)]);
-  const all=rows["-1"].concat(rows["1"]).filter(Boolean);
-  if(!all.length) return;
-  const pm=new THREE.InstancedMesh(post,new THREE.MeshLambertMaterial({vertexColors:true}),all.length), M=new THREE.Matrix4();
-  all.forEach((p,i)=>{ M.makeTranslation(p[0],p[1],p[2]); pm.setMatrixAt(i,M); }); pm.instanceMatrix.needsUpdate=true; root.add(pm);
-  const P=[], Cc=[], rc=lin(look.around==="desert"?"#2a62d6":"#ff7a1a"), rc2=lin("#f4f2ea");
-  ["-1","1"].forEach(sd=>{ const L=rows[sd]; for(let i=0;i<L.length;i++){ const a=L[i], b=L[(i+1)%L.length]; if(!a||!b) continue; if(Math.hypot(a[0]-b[0],a[2]-b[2])>step*1.7) continue;
-    const c=(i%2)?rc:rc2; [[a,0.6],[a,0.74],[b,0.6],[b,0.74]].forEach(v=>{ P.push(v[0][0],v[0][1]+v[1],v[0][2]); Cc.push(c[0],c[1],c[2]); }); } });
-  if(!P.length) return;
-  const I=[]; for(let k=0;k<P.length/12;k++){ const a=k*4; I.push(a,a+2,a+1,a+1,a+2,a+3); }
-  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(Cc,3)); g.setIndex(I); g.computeVertexNormals();
-  root.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
-}
-function cloudTex(){
-  const W=256, H=128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(5);
-  for(let i=0;i<30;i++){ const u=0.14+R()*0.72, px=W*u, py=H*(0.62-Math.sin(u*Math.PI)*0.22+R()*0.12), r=H*(0.12+R()*0.18), g=x.createRadialGradient(px,py,0,px,py,r);
-    g.addColorStop(0,"rgba(255,255,255,.5)"); g.addColorStop(0.55,"rgba(255,255,255,.26)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.beginPath(); x.arc(px,py,r,0,7); x.fill(); }
-  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
-}
-function paddock(C,look,q,root,hf,R){
-  const Co=CO(), o={}; let f;
-  if(C.S&&C.S.n) f=Co.startFrame(C,0,o); else f=Co.frame(C,C.join,o);
-  const items=[], n=q.lo?8:18;
-  for(let k=0;k<n*4&&items.length<n;k++){ const x=f.x-Math.cos(f.th)*(40+R()*90)+(R()-0.5)*120, z=f.z-Math.sin(f.th)*(30+R()*40)+(R()-0.5)*120; if(!clear(C,x,z,14)) continue; items.push([x,z,hf?hf(x,z):0,R()]); }
-  const truck=merge([xf(paint(new THREE.BoxGeometry(13,3.6,2.6),[1,1,1]),0,2.2,0),xf(paint(new THREE.BoxGeometry(3,3,2.5),lin("#d8d8dc")),8.2,1.9,0),xf(paint(new THREE.BoxGeometry(16,0.5,2.4),lin("#1c1c20")),0.8,0.4,0)]);
-  const m=new THREE.InstancedMesh(truck,new THREE.MeshLambertMaterial({vertexColors:true}),items.length), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), V=new THREE.Vector3(), S=new THREE.Vector3(1,1,1), cl=new THREE.Color();
-  const cols=["#d62828","#1f4fc4","#57b947","#f2cf1d","#ff7a1a","#f2f4f8","#26292e","#a8101c"];
-  items.forEach((p,i)=>{ Q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.round(p[3]*4)*Math.PI/2+0.3); V.set(p[0],p[2],p[1]); M.compose(V,Q,S); m.setMatrixAt(i,M); cl.set(cols[i%cols.length]); m.setColorAt(i,cl); });
-  m.instanceMatrix.needsUpdate=true; root.add(m);
-}
+/* (outdoors - the land, the trees, the people, the fences, the horizon and the sky of every national - is r3d-outdoor.js: brief 112) */
 
 /* ---------------- the speedway infield (Daytona-style): flat sandy infield, the banked oval, a grandstand, light towers, palms, a lake ---------------- */
 function speedway(C,look,q,root,ctx){
@@ -420,7 +279,8 @@ function speedway(C,look,q,root,ctx){
    world over several tasks, none of them long; mxlive 2026-10-19). buildWorld() runs every step at once, exactly as before. */
 export function buildWorld(C,look,q){ const it=buildWorldSteps(C,look,q); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 export function* buildWorldSteps(C,look,q){
-  const root=new THREE.Group(), ctx={};
+  const root=new THREE.Group(), ctx={}, OUT=C.kind!=="stadium"&&look.around!=="beach-speedway"&&C.kind!=="hybrid";
+  if(OUT) dress(C,look);   /* the venue's look first: the dirt has its own colours there too */
   const tm=trackMaterial(look,q), matTrack=tm.mat; ctx.dirt=tm.dirt;
   ctx.glowTex=glowTex();
   /* the lights' glow (outdoor night lights, the speedway): instanced camera-facing soft lights, additive; list = [x, y, z, size] (r3d-stadium-bowl.js glowSprites: the same sprite shader as the stadium's towers) */
@@ -438,27 +298,16 @@ export function* buildWorldSteps(C,look,q){
       s.scale.set(420,420,1); ctx.sunMesh=s; root.add(s); }
   };
   ctx.fog=function(col,near,far){ ctx.fogC=[col,near,far]; };
-  /* soft clouds: camera-facing quads far out in the sky (one draw call; no fog) */
-  ctx.clouds=function(C2,q2){
-    const n=q2.lo?7:14, R=rngf((C2.L|0)+3), geo=new THREE.PlaneGeometry(1,1), M=new THREE.Matrix4(), list=[];
-    const F=C2.layout.floor||[-500,600,-400,520], cx=(F[0]+F[1])/2, cz=(F[2]+F[3])/2;
-    for(let i=0;i<n;i++){ const a=i/n*Math.PI*2+R()*0.4, d=1500+R()*600; list.push([cx+Math.cos(a)*d,240+R()*300,cz+Math.sin(a)*d,520+R()*480,150+R()*120]); }
-    const mat=new THREE.ShaderMaterial({uniforms:{map:{value:cloudTex()},col:{value:new THREE.Color(0xffffff)}},transparent:true,depthWrite:false,fog:false,
-      vertexShader:"varying vec2 vUv; void main(){ vUv=uv; vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.x+=position.x*length(instanceMatrix[0].xyz); c.y+=position.y*length(instanceMatrix[1].xyz); gl_Position=projectionMatrix*c; }",
-      fragmentShader:"uniform sampler2D map; uniform vec3 col; varying vec2 vUv; void main(){ vec4 t=texture2D(map,vUv); gl_FragColor=vec4(col*mix(0.8,1.0,vUv.y),t.a*0.9); }"});
-    const m=new THREE.InstancedMesh(geo,mat,list.length);
-    list.forEach((c,i)=>{ M.makeScale(c[3],c[4],1); M.setPosition(c[0],c[1],c[2]); m.setMatrixAt(i,M); });
-    m.instanceMatrix.needsUpdate=true; m.frustumCulled=false; m.renderOrder=-5; root.add(m);
-  };
   yield "world:around";   /* [live] */
   let info;
   if(C.kind==="stadium"){ info=stadiumBowl(C,look,q,root,ctx); ctx.bowlY=info.bowlY; ctx.signs=info.signs; }   /* ctx.signs: the hero sign panels on the floor's edge, [{x, z, hw, tx, tz, h}] (centre, half width, the panel's direction, height);   ctx.bowlY(x, z) -> {y, d}: the height of the stands at a place (for cameras) */
-  else if(look.around==="beach-speedway"||C.kind==="hybrid") info=speedway(C,look,q,root,ctx);
-  else info=outdoorWorld(C,look,q,root,ctx);
+  else if(!OUT) info=speedway(C,look,q,root,ctx);
+  else info=yield* outdoorSteps(C,look,q,root,ctx);
   yield "world:track";   /* [live] */
   const dirt=yield* addTrackSteps(C,look,q,root,matTrack), track=dirt.track;   /* ([live] the steps of addTrack) */   /* the track surface (r3d-track.js) joins the scene where it always did */
+  if(OUT) look.light=null;   /* (the shade map was for the dirt's colours only) */
   const fin=finishBuild(C,look); root.add(fin.grp);
-  return {root,ctx,track,fin,info,matTrack,dirt,frame:(info&&info.frame)||null};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
+  return {root,ctx,track,fin,info,matTrack,dirt,frame:(info&&info.frame)||null,after:(info&&info.after)||null};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
 }
 
 /* the helpers the old one-file module exported: still importable from here (they live in r3d-util.js now) */

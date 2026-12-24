@@ -424,10 +424,91 @@
   ].join("\n");
   (function addCSS() { if (document.getElementById("mxp-css")) return; var st = document.createElement("style"); st.id = "mxp-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
+  /* fix49 (briefs 108 A / 109): qualifying, the picks and the fantasy points: a css block of their own, for those three panels only. They take the caption band's room too (nobody talks on them). Nothing in them
+     is under 14 px on the 960x540 page a Fire TV gives (1rem = 12 px there: 1.17rem is the floor) */
+  var FKIND = ["quali", "picks", "fantasy"];
+  function fk(sel) { return FKIND.map(function (k) { return Q + '#mxpPanel[data-kind="' + k + '"]' + (sel ? " " + sel : ""); }).join(","); }
+  var FCSS = [
+    fk("") + "{bottom:0;right:0;gap:.5rem;padding:.9rem 1.4rem 1rem}",
+    fk(".bg-eyebrow") + "{font-size:1.17rem;letter-spacing:.12em}",
+    fk(".mxp-ph") + "{flex-wrap:nowrap;align-items:flex-start;gap:1.5rem}",
+    fk(".mxp-ph > div:first-child") + "{flex:1 1 auto;min-width:0}",
+    fk(".mxp-ph h2") + "{font-size:2.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    fk(".mxp-ph p") + "{margin-top:.25rem;font-size:1.25rem;line-height:1.3;color:var(--text-1)}",
+    fk(".mxp-ph p b") + "{color:var(--gold-100)}",
+    fk(".mxp-acts") + "{padding:.35rem .4rem .2rem}",
+    fk(".mxp-acts .bg-btn small") + "{font-size:1.17rem}",
+    Q + ".mxpf-mine{flex:0 1 auto;max-width:46%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.35rem .5rem;padding-top:.15rem}",
+    Q + ".mxpf-me{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .75rem;border-radius:var(--r-pill);background:#262038;box-shadow:inset 0 0 0 .14rem var(--seat,#e7ca90);font:var(--fw-ui-strong) 1.2rem/1.25 var(--font-ui);color:var(--text-1);white-space:nowrap}",
+    Q + ".mxpf-me b{color:var(--gold-100)}",
+    Q + ".mxpf-me.is-more{box-shadow:none;background:none;color:var(--text-2)}",
+    /* the fastest ten: two columns of five */
+    Q + ".mxpf-ten{list-style:none;margin:0;padding:0;height:calc(100% - 2rem);display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem 1.1rem}",
+    Q + ".mxpf-ten li," + Q + ".mxpf-list li," + Q + ".mxpf-tab li{display:grid;grid-template-columns:2.2rem auto minmax(0,1fr) auto;align-items:center;gap:.7rem;min-width:0;min-height:0;padding:0 .8rem 0 .3rem;border-radius:.55rem;background:var(--ink-3);overflow:hidden;color:var(--text-1)}",
+    Q + ".mxpf-ten li.is-me," + Q + ".mxpf-list li.is-me," + Q + ".mxpf-tab li.is-me{background:#262038;box-shadow:inset .35rem 0 0 var(--seat,#e7ca90)}",
+    Q + ".mxpf-p{font:400 1.85rem/1 var(--font-display);color:var(--gold-100);text-align:center;font-variant-numeric:tabular-nums}",
+    Q + ".mxpf-ten .mx-pl{font-size:1.4rem}",
+    Q + ".mxpf-n{display:grid;min-width:0}",
+    Q + ".mxpf-n b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) 1.5rem/1.28 var(--font-ui)}",
+    Q + ".mxpf-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui) 1.17rem/1.25 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums}",
+    Q + ".mxpf-t{display:grid;gap:.12rem;justify-items:end;font-variant-numeric:tabular-nums;white-space:nowrap}",
+    Q + ".mxpf-t b{font:800 1.7rem/1.05 var(--font-ui);color:var(--gold-100)}",
+    Q + ".mxpf-t span{font:var(--fw-ui) 1.17rem/1.15 var(--font-ui);color:var(--text-2)}",
+    Q + ".mxpf-cut{display:flex;justify-content:space-between;gap:1.2rem;margin:.35rem 0 0;font:var(--fw-ui) 1.2rem/1.35 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden}",
+    Q + ".mxpf-cut span{color:var(--text-3)}",
+    /* who is ready (left), today's fastest ten small (right) */
+    Q + ".mxpf-pk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:1.3rem;height:100%}",
+    Q + ".mxpf-pk section{display:flex;flex-direction:column;gap:.7rem;min-width:0;min-height:0}",
+    Q + ".mxpf-who{flex:0 1 auto;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-template-rows:repeat(var(--rows,4),minmax(1.9rem,2.9rem));gap:.3rem .7rem;min-height:0}",
+    Q + ".mxpf-w{display:flex;align-items:center;gap:.6rem;min-width:0;padding:0 .8rem 0 .35rem;border-radius:.55rem;background:var(--ink-3);color:var(--text-1);overflow:hidden}",
+    Q + ".mxpf-w i{flex:none;display:grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--seat,#e7ca90);color:var(--seat-ink,#0b0a12);font:var(--fw-caps) 1.17rem/1 var(--font-ui);font-style:normal}",
+    Q + ".mxpf-w b{flex:1 1 auto;display:flex;align-items:center;min-width:0;font:var(--fw-ui-strong) 1.35rem/1.3 var(--font-ui)}",
+    Q + ".mxpf-w b > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    Q + ".mxpf-w b .bg-ico{flex:none;width:1em;height:1em;margin-left:.35rem;color:var(--text-2)}",
+    Q + ".mxpf-w em{flex:none;font:var(--fw-ui) 1.17rem/1.1 var(--font-ui);font-style:normal;color:var(--text-2);white-space:nowrap}",
+    Q + ".mxpf-w.is-in em{color:#9fe0a8}",
+    Q + ".mxpf-how{margin:0;font:var(--fw-ui) 1.2rem/1.4 var(--font-ui);color:var(--text-2)}",
+    Q + ".mxpf-how[hidden]{display:none}",
+    Q + ".mxpf-list{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));gap:.18rem;min-height:0}",
+    Q + ".mxpf-list li{gap:.6rem}",
+    Q + ".mxpf-list .mxpf-p{font-size:1.4rem}",
+    Q + ".mxpf-list .mx-pl{font-size:1.17rem;line-height:1}",
+    Q + ".mxpf-list .mxpf-n b{font-size:1.3rem}",
+    Q + ".mxpf-list .mxpf-t b{font-size:1.3rem}",
+    /* the points: how it ended on top, then the round and the season */
+    Q + ".mxpf-fan{display:grid;grid-template-rows:auto minmax(0,1fr);gap:.6rem;height:100%}",
+    Q + ".mxpf-key{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:.5rem}",
+    Q + ".mxpf-key li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.15rem .45rem;padding:.35rem .6rem .4rem;border-radius:.55rem;background:#241d12;box-shadow:inset 0 0 0 .1rem rgba(231,202,144,.4);min-width:0}",
+    Q + ".mxpf-key li > span:first-child{grid-column:1 / -1;font:var(--fw-caps) 1.17rem/1.1 var(--font-ui);color:var(--gold-200)}",
+    Q + ".mxpf-key .mx-pl{font-size:1.17rem;line-height:1.05;min-width:2.2em}",
+    Q + ".mxpf-key b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) 1.2rem/1.3 var(--font-ui);color:var(--text-1)}",
+    Q + ".mxpf-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem;min-height:0}",
+    Q + ".mxpf-two section{display:flex;flex-direction:column;min-width:0;min-height:0}",
+    Q + ".mxpf-two h3{margin:0 0 .3rem;font:var(--fw-caps) 1.17rem/1.15 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
+    Q + ".mxpf-tab{flex:1 1 auto;list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-template-rows:repeat(var(--rows,4),minmax(0,2.7rem));gap:.22rem .6rem;min-height:0}",
+    Q + ".mxpf-tab li{grid-template-columns:2rem minmax(0,1fr) auto auto}",
+    Q + ".mxpf-tab .mxpf-p{font-size:1.4rem}",
+    Q + ".mxpf-tab .mxpf-n b{font-size:1.35rem}",
+    Q + ".mxpf-tab .mxpf-t b{font-size:1.45rem}",
+    Q + ".mxpf-tab em{font:var(--fw-ui) 1.17rem/1.1 var(--font-ui);font-style:normal;color:var(--text-2);white-space:nowrap}",
+    Q + ".mxpf-tab li.is-top{box-shadow:inset 0 0 0 .14rem var(--gold-300)}",
+    Q + ".mxpf-tab li.is-top.is-me{box-shadow:inset .35rem 0 0 var(--seat,#e7ca90),inset 0 0 0 .14rem var(--gold-300)}",
+    Q + ".mxpf-tab.is-two em{display:none}",
+    Q + ".mxpf-tab.is-two li{gap:.4rem;padding-right:.5rem;grid-template-columns:1.7rem minmax(0,1fr) auto}",
+    Q + ".mxpf-tab.is-two .mxpf-p{font-size:1.2rem}",
+    Q + ".mxpf-tab.is-two .mxpf-n b," + Q + ".mxpf-tab.is-two .mxpf-t b{font-size:1.2rem}",
+    fk("[data-fit].is-cond") + "{font-family:\"MXW Barlow Condensed\",\"Barlow Condensed\",\"Roboto Condensed\",\"sans-serif-condensed\",\"Arial Narrow\",sans-serif;font-weight:700;letter-spacing:.01em}",
+    /* the champion's screen: the fantasy winner's own line, on the right of the title */
+    Q + '#mxpPanel[data-kind="final"] .mxp-ph{flex-wrap:nowrap}',
+    Q + '#mxpPanel[data-kind="final"] .mxp-ph > div:first-child{flex:1 1 auto;min-width:0}',
+    Q + ".mxpf-champ{flex:0 0 auto;align-self:center;max-width:40%;padding:.45rem 1rem;border-radius:var(--r-lg);background:#46340f;box-shadow:inset 0 0 0 .14rem #f0d48a;font:var(--fw-ui-strong) 1.2rem/1.25 var(--font-ui);color:#f6e2b4}"
+  ].join("\n");
+  (function addFanCSS() { if (document.getElementById("mxp-fan-css")) return; var st = document.createElement("style"); st.id = "mxp-fan-css"; st.textContent = FCSS; document.head.appendChild(st); })();
+
   /* ================= the lobby =================
      cfg = {version, over: {the War rows + fill, nonTitle, others}, keep: {fill, nonTitle, others} (kept across a Version change, which
      clears cfg.over), series, sid, length, resume} */
-  var KEEPK = ["fill", "nonTitle", "others"];
+  var KEEPK = ["fill", "nonTitle", "others", "quali", "fantasy"];
   function defaults() { return { version: "three", over: {}, keep: { fill: "full", nonTitle: true, others: "ask" }, series: "sx", sid: null, length: "real", resume: false }; }
   function fixSeason(c) {
     if (!LONG[c.series]) c.series = "sx";
@@ -463,13 +544,17 @@
     o.fill = (c.over && c.over.fill) || (c.keep && c.keep.fill) || "full";
     o.nonTitle = (c.over && c.over.nonTitle != null) ? !!c.over.nonTitle : (c.keep && c.keep.nonTitle != null) ? !!c.keep.nonTitle : true;
     o.others = (c.over && c.over.others) || (c.keep && c.keep.others) || "ask";
+    if (MX.Quali) { o.quali = keptOn(c, "quali"); if (MX.Fantasy) o.fantasy = keptOn(c, "fantasy"); }   /* fix49 */
     return o;
   }
+  function keptOn(c, k) { return (c.over && c.over[k] != null) ? !!c.over[k] : (c.keep && c.keep[k] != null) ? !!c.keep[k] : true; }   /* fix49: qualifying and fantasy picks are On for a new season (not in defaults(): a changed default would make the TV forget its last lobby) */
   function fillOf(c) { return (c.over && c.over.fill) || (c.keep && c.keep.fill) || "full"; }
   function nonTitleOf(c) { return (c.over && c.over.nonTitle != null) ? !!c.over.nonTitle : (c.keep && c.keep.nonTitle != null) ? !!c.keep.nonTitle : true; }
   var HDESC = {
     onlyTied: "On (the usual way): only the riders tied for the top card go to war. Off: everyone joins the war (Pagat).",
     outLoses: "Official (off): your last card plays for the whole war. On: too few cards for a war and you are out of the race.",
+    quali: "Before every round all the riders do two timed sessions on that track. The TV shows the fastest ten, every phone how everybody did. A rider who is quick today is quick in the race too.",
+    fantasy: "After qualifying everybody picks on their own phone, in secret, who finishes 1st to 5th and who takes the bonus place. Points for every round, against the two announcers too.",
     real: "Realistic (the standard): the riders who finished best that real year usually fight for the wins. Still War: luck decides, anyone can crash, and every player rides at a good top-10 rider's level, so anybody can win. Light: half as much. Strong: the stars win more often. Off: every rider equal."
   };
   var VERS = RC.VERSIONS.map(function (v) { return { id: v.id, name: v.name, tag: v.tag, desc: v.id === "three" ? "The CEO's War: 3 face down, the 4th decides every war. Falls are few, as in a real race: about one in a heat, two or three in a main, about five in an outdoor moto of forty. A rider who falls loses real time and places, and a hard one ends his race. Every fall brings out the yellow flag." : "1 face down, the next card decides. Falls as in Three-card War: few, and they cost real time." }; });
@@ -479,6 +564,7 @@
     out.push(["fill", "Fill the gate", "choice", [["full", "The year's full program"], ["roster", "Real riders only (smaller races)"]], 1]);
     out.push(["nonTitle", "Race the rounds that paid no points", "bool", null, 1]);
     out.push(["others", "Races without phones", "choice", [["ask", "Ask: watch or sim"], ["sim", "Sim them to results"], ["watch", "Watch them"]], 0]);
+    if (MX.Quali) { out.push(["quali", "Qualifying laps", "bool", null, 1]); if (MX.Fantasy) out.push(["fantasy", "Fantasy top five", "bool", null, 0]); }   /* fix49 (briefs 108 A / 109) */
     return out;
   }
   function savedGame() {
@@ -679,7 +765,9 @@
     fixSeason(cfg); keep(cfg);
     var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : af.getAttribute("data-mxr") ? '[data-mxr="' + af.getAttribute("data-mxr") + '"]' : null);
     var sv = savedGame(); if (!sv) cfg.resume = false;
-    api.rules({ versions: VERS, house: rows(cfg), opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
+    var rowsL = rows(cfg);
+    api.rules({ versions: VERS, house: rowsL, opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] === "fantasy" ? !!o.quali : h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
+    Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"), function (b) { var row = rowsL[+b.getAttribute("data-k")], main = b.querySelector(".bg-row__main"); if (row && main && (row[0] === "quali" || row[0] === "fantasy")) main.insertAdjacentHTML("beforeend", '<span class="bg-row__desc">' + esc(HDESC[row[0]]) + "</span>"); });   /* fix49: the help line under the two rows (Rules in play quotes it) */
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0];
     if (vsec) {   /* "5 rules changed from Three-card War": the lobby counts against the published rules (not against the new defaults) */
       var eo = effOpts(cfg), nch = 0, kk, fr = fillOf(cfg); for (kk in STD_WAR) if (kk !== "cards" && kk !== "version" && String(eo[kk]) !== String(STD_WAR[kk])) nch++; if (eo.jokersWild && !STD_WAR.jokersWild) nch++; /* (his War screen counts Jokers shuffled in and Jokers wild as two: 5 as on his screen) */ if (fr !== "full") nch++; if (!nonTitleOf(cfg)) nch++;
@@ -1181,6 +1269,7 @@
         beatPhoneSt(st, c, s);   /* mxbeat: the beat it flips for, the TV's race clock and the lock (the ring), down, his locked card, the beat line */
       }
       if (ui.pinfo) st.panel = ui.pinfo;
+      try { fanSt(st, c, k); } catch (e) { stats.errors.push("fanSt: " + (e && e.message || e)); }   /* fix49: the qualifying list, this phone's own picks and points */
       if (G.carry && !G.results.length && !G.over) { var cw = S.carryWords(G, id), cp = G.carry.people && G.carry.people[id]; st.carry = { plate: [cw.plate].concat(cw.swap).filter(Boolean).join(" "), me: cp ? S.careerLine(cp) : "" }; }   /* brief 107: the first round of a season handed on: the plate and this rider's career */
       return st;
     }
@@ -1189,11 +1278,12 @@
     function pushNow() { clearTimeout(pushT); pushT = 0; stats.pushes++; H.pushAll(function (c) { return safeSt(c, null); }); }
     function pushSoon() { if (pushT) return; pushT = setTimeout(function () { pushT = 0; if (H.live()) pushNow(); }, 450); }
     H.onReconnect(function () { stats.reconnects++; pushNow(); });
-    H.onTakeOver(function (c) { stats.takes++; auto[c] = false; renderTower(null); H.push(c, safeSt(c, null)); });
-    H.onLeave(function (c) { stats.leaves++; auto[c] = false; renderTower(null); renderSignup(); pushNow(); });
+    H.onTakeOver(function (c) { stats.takes++; auto[c] = false; renderTower(null); fanSeat(c, true); H.push(c, safeSt(c, null)); });
+    H.onLeave(function (c) { stats.leaves++; auto[c] = false; renderTower(null); renderSignup(); fanSeat(c, false); pushNow(); });
     H.onView(function (c, d) {
       stats.views++; if (!d || typeof d !== "object") return;
       if (d.nx != null) { var pb = ui.ph === "over" && $("mxpPanel") && !$("mxpPanel").hidden ? $("mxpPanel").querySelector('[data-pb="' + String(d.nx).replace(/[^a-z]/g, "") + '"]') : null; if (pb) { stats.nxPress = (stats.nxPress || 0) + 1; pb.click(); } return; }   /* brief 107: any phone can press Next season (or The Victory) */
+      if (d.fan) { fanView(c, d.fan); return; }   /* fix49: fantasy picks */
       if (beatView(c, d)) return;   /* mxbeat: a stamped flip, the Auto of a beat race */
       if (d.cam === "replay") { stats.rpAsks = (stats.rpAsks || 0) + 1; rpNow(H.name(c)); H.push(c, safeSt(c, null)); return; }   /* brief 72: a phone's Replay button (the camera message: no new protocol) */
       if (d.cam != null) { stats.camSets = (stats.camSets || 0) + 1; if (camSetBy(c, String(d.cam))) H.push(c, safeSt(c, null)); return; }   /* fix46b: "TV camera" on a phone */
@@ -1238,8 +1328,9 @@
         take.sort(function (a, b) { return a.place - b.place; });
         var bits = [G.year + " " + SHORTS[G.series], o.length === "half" ? "Half length" : "Real length"];
         if (war.version && war.version !== "three") bits.push("Classic War");
+        var fch = fanFirst(); if (fch) bits.push("Fantasy: " + fch.name);   /* fix49, as the solo page writes it */
         var ok = window.Records.add({ game: ID, ver: String(war.version || "three"), vname: bits.join(" \u00b7 "), mode: "party", gid: "mxwar-party-" + (G.jr && G.jr.id ? G.jr.id : G.sid + "-" + G.rs),
-          players: take.map(function (r) { return { name: G.riders[r.id].name, cpu: !r.human, skill: r.human ? null : sk, place: Math.min(99, r.place), score: r.pts, text: plural(r.pts, "pt") }; }) });
+          players: take.map(function (r) { return { name: G.riders[r.id].name, cpu: !r.human, skill: r.human ? null : sk, place: Math.min(99, r.place), score: r.pts, text: plural(r.pts, "pt") + (r.human ? fanText(r.id) : "") }; }) });
         stats.records = (stats.records || 0) + (ok ? 1 : 0);
       } catch (e) { stats.errors.push("record: " + (e && e.message || e)); }
     }
@@ -1277,7 +1368,7 @@
       gt.style.left = Math.round(r.x - r.w / 2) + "px"; gt.style.top = Math.round(r.y) + "px"; gt.style.height = Math.round(r.h) + "px"; gt.style.width = Math.round(r.w) + "px";
       du.style.left = Math.round(r.x - r.h * .2) + "px"; du.style.top = Math.round(r.y - r.h * .2) + "px"; du.style.height = Math.round(r.h * 1.4) + "px"; du.style.width = Math.round(r.h * 3) + "px";
     }
-    function onResize() { layoutPip(); layoutTower(); if (ui.rc && ui.rc.phase === "gate") placeGate(); if (!$("mxpPanel").hidden) fitPanel(); }
+    function onResize() { layoutPip(); layoutTower(); if (ui.rc && ui.rc.phase === "gate") placeGate(); if (!$("mxpPanel").hidden) { fitPanel(); fitNames(); } }
     window.addEventListener("resize", onResize);
 
     /* ---------- the chips, the tower, the corner window ---------- */
@@ -2118,17 +2209,22 @@
       await panel({ kind: "podium", eyebrow: "Round " + (res.ri + 1) + " of " + G.cal.length + " · " + (c.venue || c.city), title: (c.city || c.venue) + " podium",
         sub: esc(G.riders[res.cls[0]].name + " wins the night" + (c.title ? "" : " (no points: an exhibition)")),
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
-        buttons: [{ id: "go", label: G.over ? "The champion" : "Season standings" }], countdown: 15000,
+        buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? "The champion" : "Season standings" }], countdown: 15000,
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
       annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
     async function standingsPanel(withNext) {
       var L = S.standings(G), top = L.length ? L[0].pts : 0, nxt = withNext ? nextRace() : null;
       var rowsX = capRows(L.map(function (r) { return r.id; }), 48).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, '<span class="mxp-rx">' + r.pts + (r.place > 1 ? " · -" + (top - r.pts) : " pts") + "</span>"); }).join("");
-      var btns = nxt ? nxt.buttons.slice() : [{ id: "back", label: "Back to the results" }];
-      var info = { kind: "standings", title: "Season standings", next: nxt ? (nxt.nx.round.city || nxt.nx.round.venue) + " · " + nxt.nx.label : "" };
-      return panel({ kind: "standings", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc("After " + plural(G.results.length, "round") + " of " + G.cal.length + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")),
+      var btns = nxt ? roundButtons(nxt) : [{ id: "back", label: "Back to the results" }];
+      if (nxt && fanLast()) btns.push({ id: "fan", label: "Fantasy points" });   /* fix49: the season's fantasy table again */
+      var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "" };
+      for (;;) {
+      var chS = await panel({ kind: "standings", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc("After " + plural(G.results.length, "round") + " of " + G.cal.length + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")),
         body: '<ol class="mxp-res" aria-label="Season standings">' + rowsX + "</ol>", buttons: btns, countdown: nxt ? 20000 : 0, info: info });
+      if (chS !== "fan" || !H.live()) return chS;
+      await fantasyPanel(true); if (!H.live()) return chS;
+      }
     }
     /* a race in real life, one line (the phone game's realLine, short): its laps, the winner, the winning time */
     function realBit(nx) {
@@ -2171,7 +2267,7 @@
       var nx = nextRace(), btns = nx.buttons.slice().sort(function (a, b) { return (a.id === ch ? 0 : 1) - (b.id === ch ? 0 : 1); }), rb = realBit(nx.nx);
       var title = heats.length > 1 ? "Tonight's heats" : heats.length ? "Tonight's " + heats[0].label : "The gate";
       var p = panel({ kind: "lineup", eyebrow: "Round " + (G.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: title,
-        sub: esc((heats.length > 1 ? "Balanced by team: every team's riders split as evenly as they can be over the heats, the top seeds alternating as in qualifying." : "Every rider on the gate, in gate-pick order.") + (mineW.length ? " " + (mineW.length > 4 ? plural(mineW.length, "rider") + " from this table" : mineW.join(" · ")) + "." : "") + (rb ? " " + rb : "")),
+        sub: esc((qOn() && !F.direct ? (heats.length > 1 ? "Balanced by team: every team's riders are split as evenly as they can be over the heats, and the fastest in qualifying alternate between them." : "Every rider on the gate, in gate-pick order: the fastest in qualifying picks first.") : heats.length > 1 ? "Balanced by team: every team's riders split as evenly as they can be over the heats, the top seeds alternating as in qualifying." : "Every rider on the gate, in gate-pick order.") + (mineW.length ? " " + (mineW.length > 4 ? plural(mineW.length, "rider") + " from this table" : mineW.join(" · ")) + "." : "") + (rb ? " " + rb : "")),
         body: body, buttons: btns, countdown: 20000, info: { kind: "lineup", title: title, mine: mine, next: (c.city || c.venue) + " · " + nx.nx.label } });
       var res = await p; luCols = null; return res;
     }
@@ -2265,6 +2361,186 @@
       });
     }
 
+    /* ================= QUALIFYING LAPS and FANTASY PICKS (fix49, briefs 108 A / 109; the CEO, 2026-12-24: "everybody picks their top 5 riders ... where they show you the qualifying laps and how
+       everybody did ... This way people can get an idea of who the top 5 riders could be") =================
+       mxwar/quali.js and mxwar/fantasy.js own the laps, the sheets and the points (the solo page uses the same two files). Here: before the round's first race the TV shows the fastest ten, then who is
+       ready; every phone shows the whole list and makes its picks in secret (api.view({fan: ...}): the way the camera and Next season already go); after the podium the points of the round and the season's
+       table. All of it lives in the season (G.ql, G.fan): the autosave keeps it, and a phone that comes back gets its screen again. The long list goes to a phone ONCE a round, then only its key (a phone
+       without the list asks for it): every phone's keep-alive makes the TV push to all of them. A season without the two options shows nothing of this. */
+    var qSent = {}, fanSaveT = 0;   /* qSent: seat colour -> the key of the qualifying list that phone was sent */
+    function qOn() { return !!(G && MX.Quali && MX.Quali.on(G)); }
+    function fOn() { return !!(qOn() && MX.Fantasy && MX.Fantasy.on(G)); }
+    function dayW() { return G.series === "mx" ? "today" : "tonight"; }
+    function finalW(ri) { try { var F = S.calFormat(G, G.cal[ri]).finals; return F.races > 1 ? "the overall of the " + (F.races === 2 ? "two " : F.races === 3 ? "three " : "") + (F.kind === "moto" ? "motos" : "Mains") : F.kind === "moto" ? "the moto" : "the " + (F.label || "Main Event"); } catch (e) { return "the final"; } }   /* what the picks count for (the solo page's words: game.js finalWords) */
+    function missW(ri) { try { var F = S.calFormat(G, G.cal[ri]).finals; return F.kind === "moto" ? "not in the motos" : F.races > 1 ? "not in the Mains" : "not in the " + (F.label || "Main Event"); } catch (e) { return "not in the final"; } }
+    function qualiDue() { return qOn() && lineupDue() && !!MX.Quali.ensure(G); }   /* before the round's first race only */
+    function roundButtons(nx) { if (!qualiDue()) return nx.buttons.slice(); var c = G.cal[G.ri]; return [{ id: "watch", label: "Next: " + MX.Quali.ensure(G).title, sub: (c.city || c.venue) + ", then " + nx.nx.label }]; }
+    function roundNext(nx) { var c = nx.nx.round; return (c.city || c.venue) + " · " + (qualiDue() ? MX.Quali.ensure(G).title : nx.nx.label); }
+    function fanBegin() {
+      var Q = MX.Quali.ensure(G), F = fOn() ? MX.Fantasy.ensure(G) : null; if (F && (F.locked || F.res)) F = null;
+      var f = ui.fan = { ri: G.ri, key: [G.sid, MX.Quali.seedOf(G), G.ri].join("|"), q: Q, f: F, open: !!F, ready: [], seq: [], ses: [], allIn: null, wire: null }; qSent = {};
+      if (F) G.humans.forEach(function (h, k) { var ph = SEATS[k] && H.isPhone(SEATS[k].color);
+        if (!ph) { if (!MX.Fantasy.done(G, "h" + k)) fanCpu(k); f.ready[k] = "cpu"; } else if (MX.Fantasy.done(G, "h" + k)) f.ready[k] = F.sheets["h" + k].skip ? "skip" : "in"; });   /* a seat without a phone is filled in; a saved season's sheets are still there */
+      return f;
+    }
+    /* a seat without a phone picks by itself, from today's times, each with a mind of its own (three computers never hand in the same sheet); the same numbers after a reload (quali.js hu, never Math.random) */
+    function fanCpu(k) {
+      var key = "h" + k, QL = MX.Quali, sd = QL.seedOf(G), bn = ui.fan.f.bonus, i, w = QL.racers(ui.fan.q).map(function (r, j) { return { id: r.id, v: j + 6 * QL.hu(sd, G.ri, QL.hs(key + "|" + r.id), 521) }; }).sort(function (a, b) { return a.v - b.v; });
+      for (i = 0; i < 5 && w[i]; i++) MX.Fantasy.pick(G, key, i, w[i].id); if (bn && w[bn - 1]) MX.Fantasy.pick(G, key, 5, w[bn - 1].id); MX.Fantasy.auto(G, key);
+    }
+    function fanAll() { var f = ui.fan; return !!(f && f.open && SEATS.every(function (s, k) { return !!f.ready[k] || !H.isHuman(s.color); })); }
+    function fanCheck() { var f = ui.fan; if (!fanAll()) return; setTimeout(function () { if (ui.fan === f && f.open && f.allIn && fanAll()) f.allIn("all"); }, dl(1400)); }
+    function fanSaveSoon() { if (fanSaveT) return; fanSaveT = setTimeout(function () { fanSaveT = 0; if (H.live()) save(); }, 2500); }
+    /* the whole sheet as the phone shows it: a message that got lost is made good by the next one */
+    function fanSet(key, p, b) {
+      var F = ui.fan.f, s = F.sheets[key], i, want = [0, 1, 2, 3, 4].map(function (j) { return p && p[j] != null ? String(p[j]) : null; }); want.push(b != null && F.bonus ? String(b) : null);
+      if (!s || s.p.concat([s.b]).every(function (x, j) { return (x || null) === want[j]; })) return;
+      for (i = 0; i < 6; i++) MX.Fantasy.pick(G, key, i, null);
+      for (i = 0; i < 6; i++) if (want[i]) MX.Fantasy.pick(G, key, i, want[i]);
+    }
+    /* a phone's picks: {r: the round, s: the phone's page, n: its counter, p: [5], b, auto: fill the empty places in, done, skip} or {want: 1} (it has no list) */
+    function fanView(c, d) {
+      var k = ixOf(c), f = ui.fan, FA = MX.Fantasy; if (k < 0 || !d || typeof d !== "object") return;
+      stats.fanMsgs = (stats.fanMsgs || 0) + 1;
+      if (d.want) { delete qSent[c]; H.push(c, safeSt(c, null)); return; }
+      var n = +d.n || 0, key = "h" + k, was = f && f.ready[k];
+      if (!f || !f.open || !f.f || f.f.locked || +d.r !== f.ri || (d.s === f.ses[k] && n <= (f.seq[k] || 0))) { H.push(c, safeSt(c, null)); return; }   /* too late, or said twice: the phone gets what the TV has */
+      f.ses[k] = d.s; f.seq[k] = n;
+      if (d.skip) FA.skip(G, key); else { FA.skip(G, key, false); fanSet(key, d.p, d.b); if (d.auto) FA.auto(G, key); }
+      f.ready[k] = d.skip ? "skip" : d.done && FA.done(G, key) ? "in" : "";
+      if (f.ready[k] && !was) stats.fanDone = (stats.fanDone || 0) + 1;
+      if (f.ready[k]) save(); else fanSaveSoon();
+      renderPicks(); H.push(c, safeSt(c, null)); fanCheck();
+    }
+    function fanSeat(c, back) {   /* a phone left (the computer fills its sheet in at the end) or somebody took the seat (a sheet the computer filled is his to change) */
+      var k = ixOf(c), f = ui.fan; if (k < 0 || !f || !f.open) return;
+      if (back) { delete qSent[c]; if (f.ready[k] === "cpu") f.ready[k] = ""; }
+      else if (!f.ready[k] && !H.isPhone(c)) { MX.Fantasy.auto(G, "h" + k); f.ready[k] = "cpu"; }
+      renderPicks(); fanCheck();
+    }
+    function fanClose() {   /* the TV goes on: whatever a person left empty is filled in for him (No picks today stays empty) */
+      var f = ui.fan; if (!f || !f.open) return; f.open = false;
+      G.humans.forEach(function (h, k) { if (!f.ready[k] && !MX.Fantasy.done(G, "h" + k)) MX.Fantasy.auto(G, "h" + k); });
+      save();
+    }
+    /* ---- what a phone gets ---- */
+    function qWire(f) {
+      var Q = f.q, T = MX.Quali.fmt, red = redId();
+      return { t: Q.title, w: Q.kind || "", s: Q.ses, cut: Q.cut, rows: Q.rows.map(function (r) {
+        var x = [r.id, r.place, r.plate, r.name, r.bike || "", r.t1 == null ? "" : T(r.t1), r.t2 == null ? "" : T(r.t2), T(r.best), r.place === 1 ? "" : MX.Time.fmtGap(r.gap / 1000), r.extra ? 2 : r.prov ? 1 : 0, r.town || "", r.extra ? "" : MX.Quali.story(G, r.id)];
+        if (r.id === red) x.push(1); return x; }) };
+    }
+    function fanMine(k, ri) {   /* this phone's scoring sheet */
+      var F = MX.Fantasy.at(G, ri), s = F && F.sheets["h" + k], r = F && F.res && F.res.byKey["h" + k]; if (!s) return null; if (!r) return { skip: 1 };
+      return { pts: r.pts, x: r.x, au: s.auto ? 1 : 0, rows: (r.rows || []).map(function (q) { var R = q.id && G.riders[q.id]; return [MX.Fantasy.slotName(F, q.slot), R ? R.plate : "", R ? R.name : "", R ? R.bike : "", q.place, q.how, q.pts, q.slot === 5 ? 1 : 0]; }) };
+    }
+    function fanMini(k) {   /* the closed sheet, small, while the round is raced: [[place, plate, name, bike, red]] */
+      if (!fOn() || !G.round || G.round.done || (ui.fan && ui.fan.open)) return null;
+      var F = MX.Fantasy.at(G, G.ri), s = F && !F.res && F.sheets["h" + k]; if (!s || s.skip || !s.p) return null;
+      return s.p.concat(F.bonus ? [s.b] : []).map(function (id, i) { var R = id && G.riders[id]; return R ? [MX.Fantasy.slotName(F, i), R.plate, R.name, R.bike, R.id === redId() ? 1 : 0] : null; }).filter(Boolean);
+    }
+    function fanSt(st, c, k) {
+      var f = ui.fan, pn = st.panel, kd = pn ? pn.kind : "";
+      if (f && (kd === "quali" || kd === "picks")) {
+        st.mid = G.humans[k]; st.q = { k: f.key }; if (qSent[c] !== f.key) { qSent[c] = f.key; st.q.d = f.wire || (f.wire = qWire(f)); }
+        var s = f.f && f.f.sheets["h" + k];
+        if (s) st.fan = { r: f.ri, o: f.open ? 1 : 0, bn: f.f.bonus, p: s.p, b: s.b, d: f.ready[k] || "", n: f.seq[k] || 0, s: f.ses[k] || "" };
+      } else if (kd === "fantasy") { st.mid = "h" + k; st.fan = { res: fanMine(k, pn.ri) }; }
+      else if (kd !== "season" && kd !== "podium" && kd !== "final") { var m = fanMini(k); if (m && m.length) st.fan = { m: m }; }
+    }
+    /* ---- the TV ---- */
+    function qPlate(r) { return '<span class="mx-pl' + (r.id === redId() ? " is-red" : "") + '" style="' + A.mkStyle(r.bike) + '">' + (r.plate != null ? r.plate : "-") + "</span>"; }
+    /* a name its row would cut: the condensed face first, then the first name as an initial, then the last name alone (as fitPanel does for the results; measured again once the face has loaded) */
+    function fitNames(again) {
+      var p = $("mxpPanel"), cond = false; if (!p || p.hidden) return;
+      Array.prototype.forEach.call(p.querySelectorAll("[data-fit]"), function (n) {
+        var full = n.getAttribute("data-fit"), cut = function () { return n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; }; if (n.textContent !== full) n.textContent = full; n.classList.remove("is-cond"); if (!cut()) return;
+        n.classList.add("is-cond"); cond = true; if (cut() && A.initialName) n.textContent = A.initialName(full); if (cut() && A.shortName) n.textContent = A.shortName(full);
+      });
+      if (cond && !again && document.fonts && document.fonts.load) try { if (!document.fonts.check('700 1em "MXW Barlow Condensed"')) document.fonts.load('700 1em "MXW Barlow Condensed"').then(function () { fitNames(true); }, function () { }); } catch (e) { }
+    }
+    function qLi(r, small) {
+      var k = kOfId(r.id), T = MX.Quali.fmt, lap = function (t) { return t == null ? "crashed" : T(t); };
+      return '<li class="' + (k >= 0 ? "is-me" : "") + '"' + (k >= 0 ? ' style="--seat:' + hex(k) + '"' : "") + '><span class="mxpf-p">' + r.place + "</span>" + qPlate(r) + '<span class="mxpf-n"><b data-fit="' + esc(r.name) + '">' + esc(r.name) + "</b>" +
+        (small ? "" : '<span>' + esc((r.bike || "Privateer") + " · " + lap(r.t1) + " · " + lap(r.t2)) + "</span>") + '</span><span class="mxpf-t"><b>' + T(r.best) + "</b>" + (small ? "" : "<span>" + (r.place === 1 ? "fastest" : esc(MX.Time.fmtGap(r.gap / 1000))) + "</span>") + "</span></li>";
+    }
+    function qualiPanel(picks) {
+      var f = ui.fan, Q = f.q, c = G.cal[G.ri], b = Q.rows[0], T = MX.Quali.fmt, last = Q.rows[Q.cut - 1], out = Q.rows.filter(function (r) { return r.extra; }).length;
+      var mine = G.humans.map(function (h, k) { return { k: k, r: MX.Quali.rowOf(Q, h) }; }).filter(function (x) { return x.r; }).sort(function (x, y) { return x.r.place - y.r.place; }), more = mine.length > 6 ? mine.length - 5 : 0;
+      var chips = (more ? mine.slice(0, 5) : mine).map(function (x) { return '<span class="mxpf-me" style="--seat:' + hex(x.k) + '"><b>' + ord(x.r.place) + "</b> " + esc(x.r.name) + (x.r.prov ? " (provisional)" : "") + "</span>"; }).join("") + (more ? '<span class="mxpf-me is-more">+' + more + " more on the phones</span>" : "");
+      var p = panel({ kind: "quali", eyebrow: "Round " + (G.ri + 1) + " of " + G.cal.length + " · " + (Q.kind || c.venue || ""), title: Q.title + " · " + Q.city,
+        sub: "Fastest today: <b>#" + esc(b.plate) + " " + esc(b.name) + "</b>, " + esc(T(b.best)), sum: '<div class="mxpf-mine">' + chips + "</div>",
+        body: '<ol class="mxpf-ten" aria-label="The ten fastest">' + Q.rows.slice(0, 10).map(function (r) { return qLi(r); }).join("") + '</ol><p class="mxpf-cut">' + esc("The fastest " + Q.cut + " ride " + dayW() + "." + (last ? " Last one in: #" + last.plate + " " + last.name + ", " + T(last.best) + "." : "") + (out ? " " + plural(out, "rider") + (out === 1 ? " goes home." : " go home.") : "")) + "<span>" + esc("Small: " + Q.ses.map(function (x) { return x.toLowerCase(); }).join(", ")) + "</span></p>",
+        buttons: [picks ? { id: "go", label: "Pick your top five", sub: "on your phones" } : { id: "go", label: "Next: the line-up" }], countdown: 30000, status: Q.title + ": " + Q.city, hint: picks ? "Phones: the whole list, and your picks" : "",
+        info: { kind: "quali", title: Q.title, city: Q.city, w: Q.kind || "", dw: dayW(), fw: finalW(G.ri) } });
+      fitNames(); return p;
+    }
+    function fanWho() {
+      var f = ui.fan, of = f.f.bonus ? 6 : 5, out = G.humans.map(function (h, k) { var c = SEATS[k].color, s = f.f.sheets["h" + k] || { p: [] }, n = s.p.filter(Boolean).length + (s.b ? 1 : 0), rd = f.ready[k];
+        return { n: G.riders[h].name, hex: hex(k), cpu: !H.isPhone(c), rd: !!rd, t: rd === "skip" ? "No picks" : rd ? "Ready" : H.isAway(c) ? "Away" : n ? n + " of " + of : "Choosing" }; });
+      Object.keys(f.f.sheets).forEach(function (key) { var s = f.f.sheets[key]; if (s.kind !== "human") out.push({ n: s.name, hex: "#c99f5e", rd: true, t: "Ready" }); });
+      return out;
+    }
+    function renderPicks() {
+      var box = $("mxpfWho"), f = ui.fan; if (!box || !f || !f.f) return;
+      var L = fanWho(), cols = L.length > 6 ? 2 : 1;
+      box.style.setProperty("--cols", String(cols)); box.style.setProperty("--rows", String(Math.ceil(L.length / cols)));
+      box.innerHTML = L.map(function (x) { return '<div class="mxpf-w' + (x.rd ? " is-in" : "") + '" style="' + H.seatStyle(x.hex) + '"><i aria-hidden="true">' + esc((x.n.trim().charAt(0) || "?").toUpperCase()) + '</i><b><span data-fit="' + esc(x.n) + '">' + esc(x.n) + "</span>" + (x.cpu ? cpuIco() : "") + "</b><em>" + esc(x.t) + "</em></div>"; }).join("");
+      var hw = $("mxpfHow"); if (hw) hw.hidden = L.length > 8; fitNames();
+    }
+    function picksPanel() {
+      var f = ui.fan, Q = f.q, bn = f.f.bonus, P0 = MX.Fantasy.PTS, ph = SEATS.filter(function (s) { return H.isPhone(s.color); }).length;
+      var p = panel({ kind: "picks", eyebrow: "Fantasy top five · round " + (G.ri + 1) + " · " + Q.city, title: "Pick your top five",
+        sub: esc("On your phones, in secret: who finishes 1st to 5th in " + finalW(G.ri) + "?" + (bn ? " And who finishes exactly " + ord(bn) + "?" : "")),
+        body: '<div class="mxpf-pk"><section><div class="mxpf-who" id="mxpfWho"></div><p class="mxpf-how" id="mxpfHow">' + esc("The exact place: " + P0.exact.slice(0, 4).join(", ") + " or " + P0.exact[4] + " points. One place off: " + P0.one + ". Somewhere else in the top five: " + P0.five + "." + (bn ? " The bonus place, " + ord(bn) + ": " + P0.bonus + "." : "")) + '</p></section><ol class="mxpf-list" aria-label="The ten fastest">' + Q.rows.slice(0, 10).map(function (r) { return qLi(r, true); }).join("") + "</ol></div>",
+        buttons: [{ id: "go", label: "Close the picks", sub: "it closes by itself when " + (ph > 1 ? "everybody is" : "you are") + " ready" }], countdown: Math.round(90000 / f0()), onClick: fanSure, status: "Fantasy top five", hint: "Players: pick your top five on your phones",
+        info: { kind: "picks", title: "Pick your top five", city: Q.city, w: Q.kind || "", dw: dayW(), fw: finalW(G.ri) } });
+      renderPicks(); return p;
+    }
+    function f0() { return f() || 1; }   /* (the 90 s are 90 s at every Game speed) */
+    /* OK pressed while somebody is still choosing: once more, please (OK pressed twice on the lap times must not close the picks); the end of the 90 s (panelT is 0 then) asks nobody */
+    function fanSure() {
+      var f = ui.fan, now = Date.now(), who; if (!panelT || !f || !f.open || fanAll()) return true;
+      if (now - (f.arm || 0) < 8000 && now - f.arm > 600) return true; f.arm = now;
+      who = SEATS.map(function (s, k) { return !f.ready[k] && H.isHuman(s.color) ? G.riders[G.humans[k]].name : ""; }).filter(Boolean);
+      H.toast((who.length > 3 ? who.length + " riders are" : listNames(who) + (who.length > 1 ? " are" : " is")) + " still choosing. Press OK again to close the picks."); stats.fanSure = (stats.fanSure || 0) + 1; return false;
+    }
+    async function qualiStep() {
+      if (!qualiDue()) return;
+      var f1 = fanBegin(); save();
+      var people = !!f1.f && SEATS.some(function (s) { return H.isHuman(s.color); }), allIn = new Promise(function (r) { f1.allIn = r; }), why = await Promise.race([qualiPanel(people), allIn]); if (!H.live()) return;
+      stats.quali = (stats.quali || 0) + 1;
+      if (people && why !== "all" && !fanAll()) { await Promise.race([picksPanel(), allIn]); if (!H.live()) return; }
+      fanClose();
+    }
+    /* ---- the points of the round and the season's table ---- */
+    function fanLast() { if (!fOn()) return null; var rs = G.results[G.results.length - 1], F = rs && MX.Fantasy.at(G, rs.ri); return F && F.res && !F.old ? { rs: rs, F: F } : null; }
+    function fanHex(key) { return /^h\d+$/.test(key) ? hex(+key.slice(1)) : "#c99f5e"; }
+    function fanTab(rows, lab) {   /* rows: [{key, name, place, pts, x}] */
+      var cols = rows.length > 8 ? 2 : 1, per = Math.ceil(rows.length / cols);
+      return '<ol class="mxpf-tab' + (cols > 1 ? " is-two" : "") + '" style="--cols:' + cols + ";--rows:" + per + '" aria-label="' + esc(lab) + '">' + rows.map(function (r) {
+        return '<li class="' + (/^h/.test(r.key) ? "is-me" : "") + (r.place === 1 ? " is-top" : "") + '" style="--seat:' + fanHex(r.key) + '"><span class="mxpf-p">' + r.place + '</span><span class="mxpf-n"><b data-fit="' + esc(r.name) + '">' + esc(r.name) + '</b></span><em>' + esc(r.x) + '</em><span class="mxpf-t"><b>' + esc(r.pts) + "</b></span></li>"; }).join("") + "</ol>";
+    }
+    async function fantasyPanel(back) {
+      var X = fanLast(); if (!X) return;
+      var F = X.F, rs = X.rs, c = G.cal[rs.ri], by = F.res.byKey, ks = Object.keys(F.sheets), FA = MX.Fantasy;
+      var tn = ks.filter(function (k) { return by[k]; }).sort(function (a, b) { return by[b].pts - by[a].pts || by[b].x - by[a].x || ks.indexOf(a) - ks.indexOf(b); }).map(function (k, i) { return { key: k, name: F.sheets[k].name, place: i + 1, pts: by[k].pts, x: by[k].x ? by[k].x + " exact" : "" }; });
+      var sz = FA.standings(G).map(function (r) { return { key: r.key, name: r.name, place: r.place, pts: r.pts, x: r.rounds > 1 ? "best " + r.best : "" }; });
+      var fin = rs.cls.filter(function (id) { return rs.main.indexOf(id) >= 0; }), slots = [0, 1, 2, 3, 4].concat(F.bonus ? [5] : []);
+      var key = '<ol class="mxpf-key" style="--n:' + slots.length + '" aria-label="How it ended">' + slots.map(function (s) { var id = fin[s < 5 ? s : F.bonus - 1], R = id && G.riders[id]; return '<li class="' + (s === 5 ? "is-bn" : "") + '"><span>' + esc(FA.slotName(F, s) + (s === 5 ? " (bonus)" : "")) + "</span>" + (R ? plateHTML(R) + '<b data-fit="' + esc(R.name) + '">' + esc(R.name) + "</b>" : "<b>-</b>") + "</li>"; }).join("") + "</ol>";
+      var w = tn[0], none = ks.filter(function (k) { return !by[k]; }).map(function (k) { return F.sheets[k].name; });
+      stats.fanPanels = (stats.fanPanels || 0) + 1;
+      var p = panel({ kind: "fantasy", eyebrow: "Round " + (rs.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: "Fantasy points",
+        sub: w && w.pts ? "Best of the round: <b>" + esc(w.name) + "</b>, with " + plural(w.pts, "point") + (w.pts >= FA.PTS.perfect ? ": a perfect round!" : ".") + (none.length ? " " + esc(listNames(none)) + ": no picks this round." : "") : "No points in this round.",
+        body: '<div class="mxpf-fan">' + key + '<div class="mxpf-two"><section><h3>' + (dayW() === "today" ? "Today" : "Tonight") + "</h3>" + fanTab(tn, "Points of this round") + "</section><section><h3>The season, " + plural(G.results.length, "round") + "</h3>" + fanTab(sz, "The season's fantasy table") + "</section></div></div>",
+        buttons: [{ id: "go", label: back ? "Back to the standings" : G.over ? "The champion" : "Season standings" }], countdown: 20000, status: "Fantasy points", hint: "Phones: your own sheet",
+        info: { kind: "fantasy", title: "Fantasy points", ri: rs.ri, city: c.city || c.venue, dw: dayW(), ms: missW(rs.ri), of: tn.length, tn: tn.map(function (r) { return [r.key, r.place, r.pts]; }), sz: sz.map(function (r) { return [r.key, r.place, r.name, r.pts, by[r.key] ? by[r.key].pts : null]; }) } });
+      fitNames(); await p;
+    }
+    function fanFirst() { if (!G || !G.over || !fOn()) return null; var T = MX.Fantasy.standings(G); return T.length && T[0].pts > 0 ? T[0] : null; }
+    function fanChampion() { var w = fanFirst(); return w ? "Fantasy top five: " + w.name + " wins with " + plural(w.pts, "point") + "." : ""; }   /* (the same words on the solo page's champion screen) */
+    function fanText(id) { if (!fOn()) return ""; var r = MX.Fantasy.standings(G).filter(function (x) { return x.key === id; })[0]; return r && r.rounds ? ", fantasy " + r.pts : ""; }
+
     /* ================= start ================= */
     layoutPip();
     if (sv) {
@@ -2281,7 +2557,7 @@
       ui.ph = "panel"; head();
     } else {
       var humans = await signup(); if (!H.live()) return;
-      var opts = { length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill() }, MAXH = S.MAXH || 8;
+      var opts = { length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill(), quali: effOpts(cfg).quali ? "on" : "off", fantasy: effOpts(cfg).quali && effOpts(cfg).fantasy ? "on" : "off" }, MAXH = S.MAXH || 8;
       G = S.newSeason(D, IDX, opts, humans.slice(0, MAXH)); redK = ""; cutK = "";
       if (humans.length > MAXH) addRiders(G, humans.slice(MAXH));
       var chk = S.check(G); if (chk.length) stats.errors.push("check: " + chk.join("; "));
@@ -2303,12 +2579,13 @@
             ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: plural(cl.length, "round") + ", " + G.roster.length + " real riders",
               sub: esc("Round 1: " + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". Tonight: " + progWords(G.round.F) + "." + carryTxt()),
               body: '<ol class="mxp-res" aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + esc(c.date ? fmtDate(c.date) : "") + (c.title ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>",
-              buttons: nx0.buttons, countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series], next: (cl[0].city || cl[0].venue) + " · " + nx0.nx.label } });
+              buttons: roundButtons(nx0), countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series], next: roundNext(nx0) } });
           } else ch = await standingsPanel(true);
         }
         if (!H.live()) return;
         if (ch !== "sim") ch = "watch";
-        if (lineupDue()) { var lc = await lineupPanel(ch); if (!H.live()) return; if (lc === "sim" || lc === "watch") ch = lc; }
+        if (lineupDue()) { await qualiStep(); if (!H.live()) return;   /* fix49: qualifying and the picks before the round's first line-up */
+          var lc = await lineupPanel(ch); if (!H.live()) return; if (lc === "sim" || lc === "watch") ch = lc; }
         r = await goNext(ch);
       }
       if (!H.live()) return;
@@ -2317,6 +2594,7 @@
       if (!H.live()) return;
       if (ui.pendRound) {
         await podiumPanel(); if (!H.live()) return;
+        await fantasyPanel(); if (!H.live()) return;   /* fix49: the picks' points */
         if (G.over) break;
         pend = await standingsPanel(true); if (!H.live()) return;
       } else pend = after === "sim" ? "sim" : "watch";
@@ -2337,11 +2615,11 @@
     var goOn = false;
     for (;;) {   /* the champion's panel: a failed download of the next year's file leaves it up (the finished season stays saved; only The Victory ends it) */
       var pick = await panel({ kind: "final", ph: "over", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls + " · season over", title: ch0.name + " is the " + G.year + " champion",
-        sub: esc("#" + ch0.plate + (ch0.bike ? ", " + ch0.bike : "") + " · " + plural(L[0].pts, "point") + " and " + plural(L[0].wins || 0, "win") + " in " + plural(G.cal.length, "round") + "." + (NW.note ? " " + NW.note : "")),
+        sub: esc("#" + ch0.plate + (ch0.bike ? ", " + ch0.bike : "") + " · " + plural(L[0].pts, "point") + " and " + plural(L[0].wins || 0, "win") + " in " + plural(G.cal.length, "round") + "." + (NW.note ? " " + NW.note : "")), sum: fanChampion() ? '<div class="mxpf-champ">' + esc(fanChampion()) + "</div>" : "",
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(L.slice(0, 3).map(function (r) { return r.id; }), function (id) { var x = L.filter(function (q) { return q.id === id; })[0]; return plural(x.pts, "pt"); }) + "</div>" +
           '<ol class="mxp-res" data-cols="2" aria-label="Final standings">' + capRows(L.map(function (r) { return r.id; }), 16).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, '<span class="mxp-rx">' + r.pts + "</span>"); }).join("") + "</ol></div>",
         buttons: fbtn, countdown: nxC.next ? 20000 : 12000, hint: nxC.next ? "OK: " + NW.main + " (or any phone)" : "",
-        info: { kind: "final", title: ch0.name + " is the champion", pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }), nx: fbtn.map(function (x) { return { id: x.id, label: x.label }; }) } });
+        info: { kind: "final", title: ch0.name + " is the champion", fc: fanChampion(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }), nx: fbtn.map(function (x) { return { id: x.id, label: x.label }; }) } });
       if (!H.live()) return;
     if (pick === "next" || pick === "other") {
       var tgt = pick === "other" ? nxC.other : nxC.next, D2 = null, G2 = null;
@@ -2351,7 +2629,7 @@
       if (D2) { try { G2 = S.nextSeason(G, D2, IDX); } catch (e) { stats.errors.push("nextSeason: " + (e && e.message || e)); H.toast("The next season can't be raced. Try again, or press The Victory."); ui.ph = "over"; continue; } }
       if (G2) {
         G = G2; D = D2; redK = ""; cutK = ""; G.o.skill = H.skill(); stats.nextSeasons = (stats.nextSeasons || 0) + 1;
-        ui.rc = null; ui.pendRound = null; ui.pendSeason = null; ui.lastDone = null; ui.lineSeen = null; ui.log = []; ui.order = []; ui.pinfo = null; ui.ph = "panel"; luCols = null;
+        ui.rc = null; ui.pendRound = null; ui.pendSeason = null; ui.lastDone = null; ui.lineSeen = null; ui.fan = null; ui.log = []; ui.order = []; ui.pinfo = null; ui.ph = "panel"; luCols = null;
         if (booth) booth.newSeason(null);   /* the announcers: a fresh commentator for the new season (the career book keeps what the people did) */
         var chk2 = S.check(G); if (chk2.length) stats.errors.push("check: " + chk2.join("; "));
         save(); head(); pushNow();

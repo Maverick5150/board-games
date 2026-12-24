@@ -68,6 +68,7 @@ export function createLook(renderer,opts){
     } else {
       hemi.color.set(0xcfe0ff); hemi.groundColor.set(0x6a5034); sun.color.set(0xfff4e0); sun.position.set(-160,150,90); fill.color.set(0x9fb4ff);
       Object.assign(base,{key:3.2,hemi:1.5,fill:0.4,rim:0.5,kick:0.3,bounce:0.5,amb:0.12}); venueExp=1.0; fogCol=0xc6d4e2; fogDen=0.0;
+      const D=world.ctx.day; if(D){ sun.position.set(D.sun[0],D.sun[1],D.sun[2]); sun.color.set(D.sunC); hemi.color.set(D.sky); hemi.groundColor.set(D.ground); base.key=D.key; base.hemi=D.hemi; }   /* (brief 112: a national's own day, r3d-outdoor.js) */
     }
     rim.color.set(night?0xffe0bc:0xfff1dc); kick.color.set(night?0xa9bcff:0xdfe8ff); bounce.color.set(night?0xd88a46:0xb88a5a);
     if(world.ctx.sunMesh){ world.ctx.sunMesh.position.copy(sun.position).normalize().multiplyScalar(2300); world.ctx.sunMesh.lookAt(0,0,0); }

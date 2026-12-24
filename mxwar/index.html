@@ -561,7 +561,7 @@
   #resBox .mx-res li{flex-wrap:wrap; justify-content:flex-end; row-gap:.2rem}
   #resBox .mx-res__n{flex:1 1 4.5rem}
   /* mxfix1: a name its row would cut (the results, the podium's top five) takes the board's condensed face first (game.js fitCond); one that still does not fit keeps its ellipsis */
-  #resSheet .mx-res__n.is-cond, #podSheet .mx-st__n.is-cond{font-family:var(--mx-cond); letter-spacing:.01em}
+  #resSheet .mx-res__n.is-cond, #podSheet .mx-st__n.is-cond, #pickSheet .mx-res__n.is-cond, #fanSheet .is-cond{font-family:var(--mx-cond); letter-spacing:.01em}
   .mx-res__x{flex:none; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); text-align:right}
   .mx-tag{flex:none; padding:.05rem .4rem; border-radius:var(--r-pill); font:var(--fw-caps) var(--fs-micro)/1.3 var(--font-ui); white-space:nowrap}
   .mx-tag--main{color:var(--text-on-gold); background:var(--gold-fill)}
@@ -615,6 +615,69 @@
   .mx-lu__l .mx-pl{font-size:var(--fs-micro)}
   @media (min-width: 40em){ .mx-lu.is-multi{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width: 30em){ .mx-lu__mk{display:none} }
+  /* ---------- fix49: the qualifying sheet, the top five picks, the fantasy points ---------- */
+  /* the two long sheets always fit the screen: the list takes the room that is left and scrolls, the buttons stay in sight (a phone on its side scrolls the whole sheet instead) */
+  @media (min-height: 33em){
+    #qualBox, #pickBox{display:flex; flex-direction:column; max-height:94vh; max-height:94dvh; overflow:hidden}
+    #qualSheet, #pickSheet{display:flex; flex-direction:column; flex:0 1 auto; min-height:0}
+    #qualSheet > *, #pickSheet > *{flex:none}
+    #qualSheet > .mx-ql, #pickSheet > .mx-pk{flex:0 1 auto; min-height:0}
+    #pickSheet > .mx-pk{display:flex; flex-direction:column}
+    .mx-pk > *{flex:none}
+    .mx-pk > .mx-pk__l{flex:0 1 auto; min-height:0}
+  }
+  .mx-ql{display:grid; gap:.25rem; margin:0 0 .75rem; padding:0 .2rem 0 0; list-style:none; overflow-y:auto; overscroll-behavior:contain}
+  .mx-ql li{display:grid; grid-template-columns:1.6rem auto minmax(0,1fr) auto; gap:.1rem .5rem; align-items:center; align-content:start; min-width:0; padding:.4rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1)}
+  .mx-ql li.is-me{box-shadow:inset 0 0 0 1.5px var(--gold-200); background:linear-gradient(90deg,rgba(231,202,144,.18),var(--ink-3))}
+  .mx-ql li.is-home{background:rgba(255,255,255,.03); color:var(--text-2)}
+  .mx-ql li.is-cut{display:block; padding:.5rem .6rem; border-radius:0; background:none; box-shadow:inset 0 2px 0 var(--gold-200); text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--gold-100)}
+  .mx-ql__p{text-align:right; font:800 var(--fs-md)/1 var(--font-ui); color:var(--gold-100); font-variant-numeric:tabular-nums}
+  .mx-ql__n{min-width:0; font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); overflow-wrap:break-word}
+  .mx-ql__t{font:400 var(--fs-xl)/1 var(--font-display); color:var(--gold-100); font-variant-numeric:tabular-nums; text-align:right}
+  .mx-ql li.is-home .mx-ql__t{color:var(--text-2)}
+  html:not([data-tv]) .mx-ql__s{font-size:.78rem; gap:.35rem}   /* (a phone: the bike and the two laps stay on one line) */
+  .mx-ql__s{grid-column:3 / -1; display:flex; justify-content:space-between; gap:.6rem; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2); font-variant-numeric:tabular-nums}
+  .mx-ql__s > .mx-ql__g{flex:none; color:var(--text-1)}
+  .mx-ql__h{grid-column:3 / -1; min-width:0; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--gold-100)}
+  .mx-ql__h i{font-style:normal; color:var(--text-2)}
+  .mx-qw{display:grid; gap:.2rem; margin:0 0 .75rem}
+  .mx-qw p{margin:0; font:var(--fw-ui) var(--fs-sm)/1.4 var(--font-ui); color:var(--text-2)}
+  .mx-qw p b{color:var(--text-1)}
+  .mx-qw p.is-hot, .mx-qw p.is-hot b{color:var(--gold-100)}
+  .mx-pk__s{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; margin:0 0 .6rem}
+  .mx-pk__s button, .mx-pk__l button{-webkit-appearance:none; appearance:none; border:0; margin:0; width:100%; text-align:left; cursor:pointer; color:var(--text-1); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); border-radius:var(--r-md)}
+  .mx-pk__s button{display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; align-content:center; gap:.15rem .45rem; min-height:3rem; padding:.3rem .55rem}
+  .mx-pk__s button.is-on{box-shadow:inset 0 0 0 2px var(--gold-200); background:linear-gradient(90deg,rgba(231,202,144,.24),var(--ink-3))}
+  .mx-pk__sl{grid-column:1 / -1; font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--gold-100)}
+  .mx-pk__s .mx-pl{font-size:var(--fs-micro)}
+  .mx-pk__sn{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-pk__sn.is-none{grid-column:1 / -1; font-weight:var(--fw-ui); color:var(--text-2)}
+  .mx-pk__l{display:grid; gap:.25rem; margin:0 0 .6rem; padding:0 .2rem 0 0; list-style:none; overflow-y:auto; overscroll-behavior:contain}
+  .mx-pk__l li{min-width:0}
+  .mx-pk__l button{display:grid; grid-template-columns:1.6rem auto minmax(0,1fr) auto; gap:.1rem .5rem; align-items:center; min-height:2.9rem; padding:.35rem .6rem}
+  .mx-pk__l button.is-used{box-shadow:inset 0 0 0 1.5px var(--gold-200); background:linear-gradient(90deg,rgba(231,202,144,.18),var(--ink-3))}
+  .mx-pk__l .mx-ql__t{font-size:var(--fs-lg)}
+  .mx-pk__tag{display:inline-block; margin-left:.4rem; padding:.05rem .45rem; border-radius:var(--r-pill); font:var(--fw-caps) var(--fs-micro)/1.35 var(--font-ui); color:var(--text-on-gold); background:var(--gold-fill); white-space:nowrap}
+  .mx-pk__tag:empty{display:none}
+  .mx-pk__rule{margin:0 0 .35rem; font:var(--fw-ui) var(--fs-xs)/1.35 var(--font-ui); color:var(--text-2)}
+  #pickBox .mx-sacts{gap:.5rem}
+  #pickBox .mx-sacts .mx-pk__no{flex:1 1 100%; min-height:2.5rem; font-size:var(--fs-sm)}
+  html:not([data-tv]) #fanPanel{margin-top:1rem}
+  .mx-fn{margin:0 0 .75rem}
+  .mx-fn h3{display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; margin:0 0 .35rem; font:400 var(--fs-lg)/1.2 var(--font-display); color:var(--gold-100)}
+  .mx-fn__l{display:grid; gap:.25rem; margin:0; padding:0; list-style:none}
+  .mx-fn__l li{display:grid; grid-template-columns:4.4rem auto minmax(0,1fr) auto; align-items:center; gap:.05rem .5rem; min-width:0; padding:.35rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1)}
+  .mx-fn__l li.is-exact{box-shadow:inset 0 0 0 1.5px var(--gold-200); background:linear-gradient(90deg,rgba(231,202,144,.28),rgba(231,202,144,.08))}
+  .mx-fn__s{grid-row:1 / span 2; font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:var(--gold-100)}
+  .mx-fn__l .mx-pl{grid-row:1 / span 2; font-size:var(--fs-xs)}
+  .mx-fn__n{grid-column:3; min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-fn__h{grid-column:3; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:var(--text-2)}
+  .mx-fn__v{grid-column:4; grid-row:1 / span 2; font:400 var(--fs-xl)/1 var(--font-display); color:var(--gold-100); font-variant-numeric:tabular-nums}
+  .mx-fn__l li.is-zero .mx-fn__v{color:var(--text-2)}
+  .mx-ft .mx-st__g{min-width:4.8rem}
+  .mx-next__two{display:flex; flex-wrap:wrap; gap:.6rem}
+  .mx-next__two[hidden]{display:none}
+  .mx-next__two .bg-btn{flex:1 1 9rem; min-width:0; margin-top:0}
   /* the podium: 2nd, 1st, 3rd on steps in the riders' team colours */
   .mx-pod{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:.5rem; margin:.25rem auto 1rem; width:min(100%,30rem)}
   .mx-pod__c{display:grid; justify-items:center; gap:.3rem; min-width:0; text-align:center}
@@ -836,6 +899,31 @@
   html[data-tv] #winBox .bg-win__actions{gap:.5rem 1.5rem; margin-top:.25rem}
   html[data-tv] #winBox .mx-winhome{margin-top:0}
   html[data-tv] #fullBox .mx-res li{scroll-margin:1rem}
+  /* fix49 on the TV: the qualifying list in two columns (the fastest at once, the remote's Up and Down go through the rest), the picks with the six places on the left and the riders on the right */
+  html[data-tv] #qualBox, html[data-tv] #pickBox{width:min(100%,78rem); max-height:96vh}
+  html[data-tv] #fanBox{width:min(100%,72rem); max-height:95vh}
+  html[data-tv] #qualBox .mx-shd, html[data-tv] #pickBox .mx-shd, html[data-tv] #fanBox .mx-shd{margin-bottom:.4rem}
+  html[data-tv] #qualBox .bg-sheet__grip, html[data-tv] #pickBox .bg-sheet__grip, html[data-tv] #fanBox .bg-sheet__grip{margin-bottom:.4rem}
+  html[data-tv] .mx-ql{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem 1rem; padding:var(--focus-room); margin:0 calc(-1 * var(--focus-room)) .4rem; overflow-x:hidden}
+  html[data-tv] .mx-ql li{padding:.3rem .7rem; scroll-margin:1rem}
+  html[data-tv] .mx-ql li.is-cut{grid-column:1 / -1}
+  html[data-tv] .mx-qw{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.1rem 1.5rem; margin-bottom:.4rem}
+  html[data-tv] #pickSheet > .mx-pk{display:grid; grid-template-columns:21rem minmax(0,1fr); grid-template-rows:minmax(0,1fr); column-gap:1.75rem; align-items:start}
+  html[data-tv] .mx-pk__s{grid-template-columns:minmax(0,1fr); gap:.6rem; margin:0}
+  html[data-tv] .mx-pk__s button{min-height:3.5rem; padding:.3rem .8rem}
+  html[data-tv] .mx-pk__s .mx-pl{font-size:var(--fs-xs)}
+  html[data-tv] .mx-pk__l{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem .8rem; max-height:100%; padding:var(--focus-room); margin:calc(-1 * var(--focus-room)); overflow-x:hidden}
+  html[data-tv] #pickBox .mx-sacts .mx-pk__no{flex:1 1 10rem; min-height:3.5rem; font-size:var(--fs-lg)}
+  html[data-tv] .mx-pk__l button{padding:.3rem .7rem; min-height:0; scroll-margin:1rem}
+  html[data-tv] .mx-fnw{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:1.75rem; align-items:start}
+  html[data-tv] .mx-fnw.is-one{grid-template-columns:minmax(0,1fr)}
+  html[data-tv] .mx-fn__l li{grid-template-columns:6.4rem auto minmax(0,1fr) auto; padding:.25rem .7rem}
+  html[data-tv] .mx-next__two{gap:1.5rem}
+  /* the fantasy table stands under the championship in the same column: the championship gives the room (game.js shows its top nine and the people) */
+  html[data-tv] body.mx-fan-on .mx-scol--b{display:flex; flex-direction:column; gap:1rem; grid-area:stand; min-height:0}
+  html[data-tv] body.mx-fan-on .mx-scol--b .mx-panel{flex:1 1 0; grid-area:auto}
+  html[data-tv] body.mx-fan-on .mx-scol--b #fanPanel{flex:none; padding:.5rem 1rem .6rem}
+  html[data-tv] #fanPanel h2{margin-bottom:.3rem}
 
   /* ---------- phone upright: the arena nearly edge to edge ---------- */
   @media (orientation: portrait) and (max-width: 36em){
@@ -1080,6 +1168,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
           <button class="bg-btn bg-btn--primary bg-btn--lg" id="goBtn" type="button" data-focus-first data-icon="play">To the gate</button>
           <button class="bg-btn bg-btn--secondary bg-btn--lg" id="simBtn" type="button" hidden>Sim to results</button>
         </div>
+        <div class="mx-next__two" id="nextTwo" hidden><button class="bg-btn bg-btn--ghost" id="qualBtn" type="button" data-icon="board" aria-haspopup="dialog" hidden>Qualifying times</button><button class="bg-btn bg-btn--ghost" id="pickBtn" type="button" data-icon="trophy" aria-haspopup="dialog" hidden>My top five</button></div>
         <button class="bg-btn bg-btn--ghost bg-btn--block" id="timesBtn" type="button" data-icon="info" aria-haspopup="dialog">Race times of this round</button>
         <button class="bg-btn bg-btn--ghost bg-btn--block" id="saveBtn" type="button" data-icon="save">Save the season</button>
       </section>
@@ -1093,6 +1182,11 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <h2 class="bg-eyebrow" id="standHead">Championship standings</h2>
         <ol class="mx-st" id="standList"></ol>
         <button class="bg-btn bg-btn--ghost bg-btn--block" id="fullBtn" type="button">All riders</button>
+      </section>
+      <section class="mx-panel" id="fanPanel" aria-labelledby="fanHead" hidden>
+        <h2 class="bg-eyebrow" id="fanHead">Fantasy top five</h2>
+        <ol class="mx-st mx-ft" id="fanList"></ol>
+        <button class="bg-btn bg-btn--ghost bg-btn--block" id="fanBtn" type="button" aria-haspopup="dialog">Points of the last round</button>
       </section>
     </div>
     <div class="mx-scol mx-scol--c">
@@ -1166,6 +1260,9 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
   <section class="bg-sheet" id="boardBox" aria-labelledby="boardTitle"><div id="boardSheet"></div></section>
   <section class="bg-sheet" id="lineBox" aria-labelledby="lineTitle"><div id="lineSheet"></div></section>
   <section class="bg-sheet" id="timesBox" aria-labelledby="timesTitle"><div id="timesSheet"></div></section>
+  <section class="bg-sheet" id="qualBox" aria-labelledby="qualTitle"><div id="qualSheet"></div></section>
+  <section class="bg-sheet" id="pickBox" aria-labelledby="pickTitle"><div id="pickSheet"></div></section>
+  <section class="bg-sheet" id="fanBox" aria-labelledby="fanTitle"><div id="fanSheet"></div></section>
   <!-- /* [bcast] */ --><section class="bg-sheet" id="credBox" aria-labelledby="credTitle"><div id="credSheet"></div></section><!-- /* [/bcast] */ -->
 
   <div class="bg-win" id="winBox" aria-labelledby="winTitle">
@@ -1199,7 +1296,8 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="beat.js"></script>
 <script src="round.js"></script>
 <script src="season.js"></script>
-<script src="course.js"></script><script src="layouts.js"></script><script src="data/tracks.js"></script>
+<script src="quali.js"></script><script src="fantasy.js"></script>
+<script src="course.js"></script><script src="layouts.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="site.js"></script>
 <script src="journal.js"></script>
 <script src="memory.js"></script>
 <script src="announce-lines.js"></script>

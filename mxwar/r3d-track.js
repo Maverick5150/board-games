@@ -31,6 +31,7 @@ export const SOIL={ "stadium-dirt":["#74461f","#a56c35","#6a3f1c"], loam:["#4e33
    milestone 1's 36 / 166 on the flat): a golden dry tan, a darker mid brown, a wet near-black brown in the ruts. */
 const TRK={ "stadium-dirt":["#a2723f","#6a4322","#3f2715","#28180c"], loam:["#7d6347","#4e3320","#2e1d10","#180f08"], clay:["#a8683c","#7a4326","#45260f","#26150a"],
   hardpack:["#b08354","#84603a","#573a20","#33210f"], sand:["#d6b986","#c2a170","#97784b","#6b5232"] };
+const trkOf=look=>look.trk||TRK[look.soil]||TRK["stadium-dirt"], edgeOf=look=>look.bare?[look.bare[0]*0.6,look.bare[1]*0.6,look.bare[2]*0.6]:lin("#4f6b33");   /* (brief 112) */
 /* the dirt's detail maps for the stadium FLOOR and the starting pad (r3d-world.js multiplies them by the soil colour and repeats them every 7 m): the same scans as the track, laid as a
    mosaic of k x k tiles, each turned or mirrored its own way, so no big blotch repeats across the floor. {map: a warm near-white luma detail (sRGB), normal: a tangent-space normal map}. */
 export function dirtMaps(soil,lo,floor){
@@ -306,7 +307,7 @@ function installMeshGround(R,G,list){
 
 /* ---------------- the track ribbon: a global grid, then chunks ---------------- */
 function trackBuild(C,look,q,tier,tiles){
-  const Co=CO(), hi=tier==="hi", S=TRK[look.soil]||TRK["stadium-dirt"], lite=lin(S[0]), base=lin(S[1]), dark=lin(S[2]), deep=lin(S[3]), sandc=lin(SOIL.sand[1]), grassEdge=lin("#4f6b33");
+  const Co=CO(), hi=tier==="hi", S=trkOf(look), lite=lin(S[0]), base=lin(S[1]), dark=lin(S[2]), deep=lin(S[3]), sandc=look.trk?mixc(lin(SOIL.sand[1]),lite,0.6):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
   const outdoor=C.kind!=="stadium", long=C.L>800;
   /* milestone 2: 61 columns on the near level (0.125 m across a 7.5 m track: a 20-28 cm rut is five to six vertices wide, not a crease); the TV's single mesh keeps 21 columns, so its ruts are
      drawn at 65% of the depth (a V that deep would read as a fold; the fine map's shading carries the rest) */
@@ -318,6 +319,9 @@ function trackBuild(C,look,q,tier,tiles){
   const PX=new Float32Array((ns+1)*nc), PY=new Float32Array((ns+1)*nc), PZ=new Float32Array((ns+1)*nc), CR=new Float32Array((ns+1)*nc*3), WT=new Float32Array((ns+1)*nc), TF=new Float32Array((ns+1)*nc), UVs=new Float32Array((ns+1)*nc), UVl=new Float32Array((ns+1)*nc);
   const PW=new Float32Array((ns+1)*nc), CR0=new Float32Array((ns+1)*nc*3), WT0=new Float32Array((ns+1)*nc);
   const o={}, o2={}, prevX=new Float64Array(nc), prevZ=new Float64Array(nc);
+  /* (brief 112, outdoors: where the loop runs over the start straight its pale dry edges and its verge lay across the start's dirt as tan polygons: there it takes the start's own tone) */
+  const SP=[]; if(outdoor&&C.S&&C.S.n) for(let k=0;k<C.S.n;k+=Math.max(1,Math.round(2/C.ds))) SP.push(C.S.x[k],C.S.z[k],C.S.hw[k]);
+  const onStart=(x,z,s)=>{ if(!SP.length) return 0; let ds=Math.abs(s-C.join); ds=Math.min(ds,C.L-ds); if(ds>170) return 0; let b=-9; for(let k=0;k<SP.length;k+=3){ const dx=SP[k]-x, dz=SP[k+1]-z, d=SP[k+2]-Math.sqrt(dx*dx+dz*dz); if(d>b) b=d; } return sstep(-0.4,2.6,b); };
   for(let i=0;i<=ns;i++){
     const s=i*R.ds, ss=i===ns?0:s, f=Co.frame(C,ss,o), hw=f.hw, nx=-Math.sin(f.th), nz=Math.cos(f.th), ii=Math.round(ss/C.ds)%C.N, sand=C.sand[ii]||0;
     const kk=Math.max(Math.abs(f.k),Math.abs(Co.frame(C,ss-1.5,o2).k),Math.abs(Co.frame(C,ss+1.5,o2).k)), Rk=1/Math.max(1e-4,kk), inSide=f.k>0?1:-1, lim=0.8*Rk, knee=0.55*lim;
@@ -330,7 +334,7 @@ function trackBuild(C,look,q,tier,tiles){
       if(Math.sign(lat)===inSide&&Math.abs(lat)>knee){ const xx=Math.abs(lat); lat=inSide*(knee+(lim-knee)*Math.tanh((xx-knee)/Math.max(0.01,lim-knee))); }   /* the inside of a tight turn is squeezed, never folded */
       let y;
       if(a<=1) y=Co.ground(C,ss,lat);                                                                 /* (the wrapped ground: the dirt as drawn) */
-      else { const edge=Co.ground(C,ss,Math.sign(u)*hw); y=edge+(f.y-(outdoor?0.55:0.3)-edge)*sstep(0,1,(a-1)/0.85); }   /* the shoulder dips under the ground at its outer edge */
+      else { const edge=Co.ground(C,ss,Math.sign(u)*hw); y=edge+(f.y+(C.tilt?Math.min(0,C.tilt[ii]*Math.sign(u)*hw):0)-(outdoor?0.55:0.3)-edge)*sstep(0,1,(a-1)/0.85); }   /* the shoulder dips under the ground at its outer edge */
       let vx=f.x+nx*lat, vz=f.z+nz*lat;
       if(i>0&&i<ns){ const al=(vx-prevX[c])*Math.cos(f.th)+(vz-prevZ[c])*Math.sin(f.th); if(al<0.02){ vx+=Math.cos(f.th)*(0.02-al); vz+=Math.sin(f.th)*(0.02-al); } }
       prevX[c]=vx; prevZ[c]=vz;
@@ -340,15 +344,17 @@ function trackBuild(C,look,q,tier,tiles){
       const inner=a<=1, latc=clamp(lat,-R.LATR+0.001,R.LATR-0.001), tone=R.at(R.tone,ss,latc)/255;
       const bermFace=a>0.55&&a<=1?C.bank[ii]/2:0;
       const hs=Fh>0.05?clamp(0.9+0.2*clamp(Fh/1.4,0,1)-0.14*clamp(Fs,0,1),0.7,1.12):1;   /* the tops of whoops, mounds and jumps catch the light, the steep faces are darker */
+      const lg=shade?0.36+0.64*shade(vx,vz):1, os=onStart(vx,vz,ss);
       for(let v2=0;v2<2;v2++){ const MA=v2?R.moist0:R.moist, CA=v2?CR0:CR, WA=v2?WT0:WT;
         let w=inner?R.at(MA,ss,latc)/255:R.at(MA,ss,Math.sign(lat)*(R.LATR-0.01))/255*0.6;
         /* the soil family by moisture (milestone 2): dry tan -> mid brown -> wet dark brown -> the deep wet of a rut's bottom */
         let col=mixc(mixc(mixc(lite,base,sstep(0.06,0.32,w)),dark,sstep(0.42,0.78,w)),deep,sstep(0.84,1.0,w));
         col=mixc(col,dark,bermFace*0.18);
-        const tn=(0.84+0.32*tone)*hs; col=[col[0]*tn,col[1]*tn,col[2]*tn];
+        const tn=(0.84+0.32*tone)*hs*lg; col=[col[0]*tn,col[1]*tn,col[2]*tn];
         if(sand>0) col=mixc(col,sandc,sand*0.85);
         if(!inner){ const hAbove=y-(f.y-0.55);
           col=outdoor?mixc(mixc(base,lite,0.3),grassEdge,sstep(1.05,1.8,a)*(1-sstep(0.35,1.1,hAbove))):mixc(mixc(base,dark,0.4),dark.map(v=>v*0.78),sstep(1.0,1.85,a)); w=0.25; }
+        if(os>0){ const tt=(0.9+0.2*tone)*lg, sc=mixc(base,dark,0.26); col=mixc(col,[sc[0]*tt,sc[1]*tt,sc[2]*tt],os*(inner?0.55+0.45*sstep(0.6,0.95,a):1)); }
         CA[k*3]=col[0]; CA[k*3+1]=col[1]; CA[k*3+2]=col[2]; WA[k]=sand>0.3?w*0.4:w; }
       TF[k]=inner?R.at(R.traf,ss,latc)/255:0; PW[k]=inner?R.wearAt(ss,lat):0;
     }
@@ -431,7 +437,7 @@ function clodGeo(){
   g.computeVertexNormals(); return CLODGEO=g;
 }
 function clodsFor(G,C,r0,r1,cx,cy,cz,mat,look){
-  const {R}=G, Co=G.Co, rnd=rngf(7001+r0*13), S=TRK[look.soil]||TRK["stadium-dirt"], lite=lin(S[0]), base=lin(S[1]), list=[], o={}, o2={};
+  const {R}=G, Co=G.Co, rnd=rngf(7001+r0*13), S=trkOf(look), lite=lin(S[0]), base=lin(S[1]), list=[], o={}, o2={};
   for(let r=r0;r<r1;r+=2){
     const s=(r+0.5)*R.ds, f=Co.frame(C,s,o), hw=f.hw, nx=-Math.sin(f.th), nz=Math.cos(f.th), rr=R.rows, ri=Math.min(rr.n-1,Math.floor(s/rr.ds)), roost=clamp(rr.accel[ri]*1.2+rr.A[ri]*0.5,0,1);   /* the roost lands round the line out of a corner */
     const kk=Math.max(Math.abs(f.k),Math.abs(Co.frame(C,s-1.5,o2).k),Math.abs(Co.frame(C,s+1.5,o2).k)), Rk=1/Math.max(1e-4,kk), inSide=f.k>0?1:-1, knee=0.55*0.8*Rk;
@@ -502,7 +508,7 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
     }
   } else {
     /* Reduce effects / the TV: ONE mesh, rows every 0.5 m where the dirt is shaped along the lap (a jump, whoops, sand) and every 1 m elsewhere (ruts and berms vary slowly along it) */
-    const rw=R.rows, shaped=i=>{ i=((i%R.ns)+R.ns)%R.ns; return rw.F[i]>0.004||rw.sand[i]>0.01||rw.whoop[i]>0; };
+    const rw=R.rows, RL=!!(C.layout&&C.layout.prof), shaped=i=>{ i=((i%R.ns)+R.ns)%R.ns; if(RL){ const a=(i-1+R.ns)%R.ns, b=(i+1)%R.ns; return Math.abs(rw.F[a]-2*rw.F[i]+rw.F[b])>0.055||rw.whoop[i]>0; } return rw.F[i]>0.004||rw.sand[i]>0.01||rw.whoop[i]>0; };   /* (brief 112: a measured course stands over its hill nearly everywhere: a row a metre only where the dirt really bends, under 3 cm off elsewhere; the wheels follow the same mesh) */
     const list=[0]; for(let i=1;i<R.ns;i++){ if(i%2===0||shaped(i)||shaped(i-1)||shaped(i+1)||shaped(i+2)) list.push(i); } list.push(R.ns);
     const m=gridMesh(G,list,1,0,0,0,false,mat); root.add(m); info.chunks=1; info.tris=m.geometry.index.count/3;
     installMeshGround(R,G,list);   /* fix11: the riders' wheels follow this mesh's own triangles (see installMeshGround) */
@@ -515,7 +521,7 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
 
 /* ---------------- the start path (a flatter strip: the same material, neutral track texture) ---------------- */
 function startMesh(C,look,q,mat){
-  const Co=CO(), S=TRK[look.soil]||TRK["stadium-dirt"], base=lin(S[1]), dark=lin(S[2]), outdoor=C.kind!=="stadium", grassEdge=lin("#4f6b33");
+  const Co=CO(), S=trkOf(look), base=lin(S[1]), dark=lin(S[2]), outdoor=C.kind!=="stadium", grassEdge=edgeOf(look), shade=look.light||null;
   if(!(C.S&&C.S.n)) return null;
   const P2=[], C2=[], U2=[], W2=[], I2=[], S2=C.S, fr2=[-1.5,-1,-0.6,-0.2,0,0.2,0.6,1,1.5], nl2=fr2.length, st2=Math.max(1,Math.round((q.lo?2:1)*C.ds/S2.ds));
   let rows=0;
@@ -523,7 +529,7 @@ function startMesh(C,look,q,mat){
   for(let i=0;i<S2.n;i+=st2){ rows++; const th=S2.th[i], nx=-Math.sin(th), nz=Math.cos(th), hw=S2.hw[i], y0=S2.y[i]||0;
     for(let j=0;j<nl2;j++){ const u=fr2[j], a=Math.abs(u), lat=u*hw+(a>1?(a-1)*3*Math.sign(u):0); let y=a<=1?y0+0.02+(vnoise(i*0.4,lat)-0.5)*0.012:y0-0.06;   /* (fix11: the bumps were +-2 cm; the riders' ground here is the flat y0 + 0.02, a tyre sank up to 4 cm: +-6 mm) */
       const px=S2.x[i]+nx*lat, pz=S2.z[i]+nz*lat; if(onLoop(px,pz)) y=Math.min(y,y0-0.14);
-      P2.push(px,y,pz); const c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(base,dark,Math.exp(-u*u*3)*0.25+0.12); C2.push(c[0],c[1],c[2]); U2.push(i*S2.ds,lat); W2.push(a>1?0.25:0.38); } }
+      P2.push(px,y,pz); const lg=shade?0.36+0.64*shade(px,pz):1, c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(base,dark,Math.exp(-u*u*3)*0.25+0.12); C2.push(c[0]*lg,c[1]*lg,c[2]*lg); U2.push(i*S2.ds,lat); W2.push(a>1?0.25:0.38); } }
   for(let k=0;k<rows-1;k++) for(let j=0;j<nl2-1;j++){ const a=k*nl2+j, b=a+1, c2=a+nl2, d=c2+1; I2.push(a,b,c2,b,d,c2); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P2,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(C2,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(U2,2));
   g.setAttribute("aWet",new THREE.Float32BufferAttribute(W2,1)); g.setAttribute("aTraf",new THREE.Float32BufferAttribute(new Float32Array(W2.length),1)); g.setIndex(I2); g.computeVertexNormals();

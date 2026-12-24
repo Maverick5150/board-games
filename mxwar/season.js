@@ -29,6 +29,11 @@ var VER=1, MAXH=8;
 function TM(){ return MX.Time||(typeof require==="function"?require("./time.js"):null); }
 /* mxann4: the season journal (mxwar/journal.js): what the booth remembers of every race and round; never part of the rules, never fatal */
 function JN(){ if(MX.Journal) return MX.Journal; try{ return typeof require==="function"?require("./journal.js"):null; }catch(e){ return null; } }
+/* fix49 (briefs 108 A, 109): qualifying (mxwar/quali.js) and the fantasy top five (mxwar/fantasy.js), both options of a NEW season (o.quali, o.fantasy); a season saved before has neither key and
+   runs exactly as it did; a page without the two files runs without them. The hooks: startRound (the sheet, the heats in qualifying order), startRace (the riders' form; the first gate closes the
+   fantasy sheets), endRound (the points), nextSeason (every person's best results by city go along) */
+function QL(){ if(MX.Quali) return MX.Quali; try{ return typeof require==="function"?require("./quali.js"):null; }catch(e){ return null; } }
+function FN(){ if(MX.Fantasy) return MX.Fantasy; try{ return typeof require==="function"?require("./fantasy.js"):null; }catch(e){ return null; } }
 
 function rnd(G){ var t=(G.rs=(G.rs+0x6D2B79F5)>>>0); t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }
 function rint(G,n){ return Math.floor(rnd(G)*n); }
@@ -41,7 +46,9 @@ function defaultOpts(){
     war:{},              // race.js options (Version, House rows, cards per rider, Real form)
     fill:"full",         // full: the era's full program (privateers fill a short roster) | roster: smaller races, real riders only
     nonTitle:true,       // play the rounds that paid no points (1974 Coliseum, 1976 Anaheim) as exhibition rounds
-    skill:"normal"       // the brains' skill (War has no decisions: it shapes their pace and talk, not the cards; brain.js)
+    skill:"normal",      // the brains' skill (War has no decisions: it shapes their pace and talk, not the cards; brain.js)
+    quali:"on",          // on | off: qualifying before every round (quali.js); no key (a season saved before) = off
+    fantasy:"on"         // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
   };
 }
 function normalize(o){
@@ -55,6 +62,7 @@ function normalize(o){
   d.fill=d.fill==="roster"?"roster":"full";
   d.nonTitle=d.nonTitle!==false;
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
+  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on";
   return d;
 }
 
@@ -73,6 +81,7 @@ function newSeason(season,index,opts,humans,seed){
     fmt:season.format,status:season.status,o:o,rs:(seed==null?Math.floor(Math.random()*4294967296):seed)>>>0,
     riders:{},roster:[],humans:[],priv:[],formats:{},cal:[],ri:0,round:null,race:null,rmap:null,rkey:null,
     results:[],pts:{},st:{},last:null,over:false,log:[],ai:{}};
+  if(o.quali==="on") G.qs=G.rs;   /* (fix49: the season's own seed, the root of every qualifying time and form) */
   var used={}, i, holder={};
   /* v2 (the CEO ~18:25): every rider of the season has their OWN number. The packer gives every rider a number (the real one where a
      source has it; a free one marked ns "a" = assigned, never shown as historical, where none does); a clash left in the data keeps the
@@ -174,6 +183,9 @@ function startRound(G){
     var idx={}; entry.forEach(function(id,k){ idx[id]=k; });
     entry.sort(function(a,b){ return (G.pts[b]||0)-(G.pts[a]||0)||seedPos(G,a)-seedPos(G,b)||idx[a]-idx[b]; });
   }
+  /* fix49: this round's qualifying; the riders stay the ones above, but they go to their heats and to the gate in qualifying order (SMX: the seeds keep their seed order) */
+  var Q0=QL(), q0=null; if(Q0&&Q0.on(G)) try{ q0=Q0.build(G,entry,F); }catch(x){ q0=null; }
+  if(q0&&!F.direct){ var qp={}; q0.rows.forEach(function(r){ qp[r.id]=r.place; }); entry.sort(function(a,b){ return qp[a]-qp[b]; }); }
   var team={}; entry.forEach(function(id){ team[id]=G.riders[id].bike||"Privateer"; });
   G.round=Round.newRound(F,G.ri,entry,G.o,team,{series:G.series,year:G.year,cal:cal});
   log(G,"Round "+(G.ri+1)+": "+(cal.city||cal.venue)+(cal.title?"":" (no points)")+".","round");
@@ -302,8 +314,10 @@ function startRace(G){
   var RG=G.round, r=Round.current(RG), ent=Round.entrants(RG);
   var o=clone(G.o.war); o.len=r.len;   /* (len: the round's laps, the season screen's estimate; a timed race finds its own laps on the clock) */
   if(o.cards==null) o.cards="auto";    /* mxbeat: every race is a beat race: 52 cards per rider whatever the House row says (race.js deals them; the row's value is kept as o.house) */
-  var list=ent.map(function(id){ var R=G.riders[id]; return {id:id,name:R.name,human:R.kind==="human",edge:R.edge|0,rt:ratingOf(G,id)}; });
-  G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),timeInfo(G,RG,r));
+  var list=ent.map(function(id){ var R=G.riders[id]; return {id:id,name:R.name,human:R.kind==="human",edge:R.edge|0,rt:ratingOf(G,id)}; }), tin=timeInfo(G,RG,r);
+  var Q1=QL(); if(Q1&&Q1.on(G)){ list.forEach(function(e){ var fm=Q1.form(G,e.id); if(fm!=null) e.form=fm; }); if(list.every(function(e){ return e.form!=null; })) tin.form=list.map(function(e){ return e.form; }); }   /* fix49: the form the qualifying times showed (beat.js fewInit) */
+  var F1=FN(); if(RG.cur===0&&F1&&F1.on(G)) try{ F1.lock(G); }catch(x){}   /* fix49: the first gate of the round: the fantasy sheets are closed */
+  G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),tin);
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
   var cal=G.cal[G.ri], R=Round.realRace(cal,RG.F,r.kind,r.i);
   log(G,(cal.city||cal.venue)+" "+r.label+": "+ent.length+" riders, "+r.len+" laps (a lap "+(Math.round(G.race.lapS*10)/10)+" s"+((r.src==="real"||r.src==="time")&&R&&R.w&&R.t?"; in real life won in "+R.t.replace(/\.\d+$/,"")+" by "+R.w+(r.src==="time"?", the laps worked out from that time":""):r.src==="rule"?"; no research for this race: the era's rule":"")+").","race");
@@ -448,6 +462,7 @@ function endRound(G){
   var pts={}; for(id in sc.pts) if(sc.pts[id]) pts[id]=sc.pts[id];
   G.results.push({ri:G.ri,n:cal.n,city:cal.city,venue:cal.venue,date:cal.date,title:cal.title,tc:RG.tc,fmt:RG.fmt,winner:sc.winner,cls:sc.cls,pts:pts,wins:sc.wins,hs:sc.hs,main:sc.main,
     races:RG.races.map(function(r){ return {key:r.key,label:r.label,kind:r.kind,res:r.res,hs:r.hs,why:r.why,len:r.len}; })});
+  var F2=FN(); if(F2&&F2.on(G)) try{ F2.score(G); }catch(x){}   /* fix49: the fantasy points of the round */
   log(G,"Round "+(G.ri+1)+" "+(cal.city||cal.venue)+": "+G.riders[sc.winner].name+" wins the night.","round");
   ev.push({e:"roundDone",ri:G.ri,winner:sc.winner,cls:sc.cls,pts:pts});
   var J2=JN(); if(J2) try{ J2.round(G); }catch(x){}   /* mxann4: the round in the journal */
@@ -611,8 +626,16 @@ function nextSeason(G,D2,index,o){
     champion:{id:champId,name:champR.name,human:humanChamp,pts:top.pts,wins:top.wins|0,plate:champR.plate},
     plate:{mode:mode,who:mode==="human"?champId:(mode==="pro"?champId:null),name:mode==="none"?null:champR.name,moved:moved},
     people:people,lines:lines};
+  var hr=hereOf(G); if(hr) G2.carry.here=hr;   /* fix49: every person's best result in every city so far (quali.js track) */
   /* (rivalries, injuries and suspensions of briefs 92C / 95 / 96 are put on G2.carry here) */
   return G2;
+}
+/* fix49: { person: { "series|city": [best place, year] } } of this season and the ones before it (a season without qualifying hands nothing on) */
+function hereOf(G){
+  if(!(G.o&&G.o.quali==="on")&&!(G.carry&&G.carry.here)) return null;
+  var out=G.carry&&G.carry.here?clone(G.carry.here):{};
+  G.humans.forEach(function(h){ var o=out[h]||(out[h]={}); G.results.forEach(function(r){ var p=r.cls.indexOf(h)+1, k=G.series+"|"+(r.city||r.venue); if(p>0&&(!o[k]||p<=o[k][0])) o[k]=[p,G.year]; }); });
+  return out;
 }
 /* what the new season says about where it came from (one line each; the solo page and the Party TV show the same words): the number 1 plate, then every person's career */
 function carryWords(G,only){

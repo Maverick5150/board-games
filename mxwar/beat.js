@@ -91,6 +91,7 @@ var CLS={
        (2025 Ironman and Pala 450 moto 1: 10th at 1:30, 18th to 21st a lap down; Detroit and Seattle mains: 8th at 45 s, 10th a lap down).
    A race saved before has no P.few and rides exactly as it did; G.o.falls "old" (tests) builds one like that. */
 var FEW={
+  QF:{sx:0.9,smx:0.65,mx:0.6}, DFQ:{sx:0.8,smx:0.55,mx:0.5}, WRQ:1.15,   /* fix49, a round with qualifying (by series): QF the share of a rider's luck of the day that is his form of the round (quali.js form), the same in every race of it; DFQ = DFW there; WRQ the real strength counts this much more there, so the best three of the real year win as often as without it. Tuned with fix49\meas49.js so that the fastest qualifier wins about 3 finals in 10 and is on the podium in about 6: a stadium Main needs a strong day for that, two motos of 40 riders average the luck out by themselves */
   rate:{ sxMain:0.0062, sxHeat:0.0062, sxLcq:0.0095, smxMoto:0.0060, mxMoto:0.0031 },
   out:{ sxMain:0.20, sxHeat:0.10, sxLcq:0.12, smxMoto:0.20, mxMoto:0.24 },
   pile:{ sxMain:0.10, sxHeat:0.07, sxLcq:0.12, smxMoto:0.10, mxMoto:0.15 },
@@ -105,12 +106,17 @@ var FEW={
 function eNeg(m){ var x=1-m/4096, i; for(i=0;i<12;i++) x*=x; return x; }
 function pois(m,u){ var p=eNeg(m), s=p, k=0; while(u>s&&k<60){ k++; p*=m/k; s+=p; } return k; }
 function lin(T,u){ if(u<=T[0][0]) return T[0][1]; for(var i=1;i<T.length;i++) if(u<=T[i][0]) return T[i-1][1]+(T[i][1]-T[i-1][1])*(u-T[i-1][0])/(T[i][0]-T[i-1][0]); return T[T.length-1][1]; }
-function fewInit(G,cls,ser){
+function fewInit(G,cls,ser,form){
   var tm=G.tm, P=tm.P, F=FEW, H=F.hold[ser==="mx"?"mx":"sx"], base=P.C*tm.p*Math.sqrt(tm.E), n=G.n, hand=dOf(tm)/1000, w1=w1Of(tm)/1000, i;
   P.few=1; P.FH=H.slice(); P.CG0=H[0]/base; P.CG1=(H[3]-H[0])/base;   /* (r3d-crash.js sevFromHold reads how hard a fall was back from these two: the picture stays the model's) */
   P.HRT=F.HRT; P.SHK=F.SHK; P.SPL=F.SPL; P.SPR=F.spr[cls].map(function(q){ return q.slice(); }); P.DFW=F.DFW; P.CB*=F.CBK; P.GV=F.GV.slice(); ["HLD","ATK","ATS","ATN","ATC","ZSM"].forEach(function(k){ P[k]=F[k]; }); P.QA=F.QA.slice();
   var wr=G.o.real?(F.DFR[G.o.real]||0):0, sc=[], q0=G.r.map(function(p,s){ return s; }).sort(function(a,b2){ return ((G.r[b2].rt||0)-(G.r[a].rt||0))||(a-b2); });   /* the form of the day: wr x the place of his rating at this gate + (1 - wr) x his luck, ranked 0 (the best man today) .. 1 */
-  q0.forEach(function(s,k){ sc[s]=wr*k/Math.max(1,n-1)+(1-wr)*hu(G.cs,s,7,316); }); q0.slice().sort(function(a,b2){ return (sc[a]-sc[b2])||(a-b2); }).forEach(function(s,k){ tm.r[s].df=r5(k/Math.max(1,n-1)); });
+  var sq=ser==="mx"||ser==="smx"?ser:"sx", QF=form&&form.length===n?F.QF[sq]:0, lk=[]; for(i=0;i<n;i++) lk[i]=hu(G.cs,i,7,316);
+  if(QF){ /* fix49, a round with qualifying: QF of a rider's luck of the day is the form his qualifying time showed, the rest is this race's own; ranked over the gate again, so the luck is spread as it is without
+     qualifying and the real strength weighs what it always did; and the day counts for more than the hands (DFQ): who is quick today is quick in the race */
+    P.DFW=F.DFQ[sq]; wr=Math.min(0.95,wr*F.WRQ); for(i=0;i<n;i++) lk[i]=QF*form[i]+(1-QF)*lk[i];
+    G.r.map(function(p,s){ return s; }).sort(function(a,b2){ return (lk[a]-lk[b2])||(a-b2); }).map(function(s,k){ return [s,k/Math.max(1,n-1)]; }).forEach(function(x){ lk[x[0]]=x[1]; }); }
+  q0.forEach(function(s,k){ sc[s]=wr*k/Math.max(1,n-1)+(1-wr)*lk[s]; }); q0.slice().sort(function(a,b2){ return (sc[a]-sc[b2])||(a-b2); }).forEach(function(s,k){ tm.r[s].df=r5(k/Math.max(1,n-1)); });
   var secs=tm.fmt?tm.fmt.min*60+(tm.fmt.plus+0.6)*tm.p:tm.L*tm.p, hands=Math.max(8,Math.floor((secs-w1)/hand)), l1=Math.max(2,Math.min(hands-4,Math.ceil((tm.fl-w1)/hand)));
   var mean=F.rate[cls]*n*secs/60, N=Math.min(pois(mean,hu(G.cs,1,0,301)),Math.ceil(mean*2.2)+1);
   tm.fp=[];
@@ -181,7 +187,7 @@ function init(G,info){
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
-  if(fast&&paceOn(G)&&G.o.falls!=="old") fewInit(G,cls,ser);   /* (brief 110) */
+  if(fast&&paceOn(G)&&G.o.falls!=="old") fewInit(G,cls,ser,info.form);   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
   return G.tm;
 }
 

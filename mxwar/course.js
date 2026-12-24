@@ -138,10 +138,13 @@ function build(layout){
   var w0=(Lo.width||7.5)/2;
   for(i=0;i<N;i++) C.hw[i]=w0;
   /* smooth the base elevation (outdoor hills) so faces and landings sit on it cleanly */
+  if(Lo.prof) realDirt(C,Lo.prof,L);   /* (brief 117: a real venue: every height, berm and width as measured) */
+  else {
   if(Lo.pts){ C.y=smooth(C.y,Math.round(6/ds),true); }
   /* berms: the outside edge of every turn tighter than ~26 m is raised (more for a hairpin); a "flat" feature cancels it */
   for(i=0;i<N;i++){ var R=1/Math.max(1e-4,Math.abs(C.k[i])); C.bank[i]=R<26?clamp((26-R)/26*(Lo.berm||1.5),0,Lo.berm||1.5):0; }
   C.bank=smooth(C.bank,Math.round(3/ds),true);
+  }
   /* the features */
   C.feats=[]; C.arcs=[]; C.mounds=[];
   var ar=[];   /* arcs: {a: lip s, b: touch s, ya, yb, tan: take-off slope, vx} */
@@ -216,7 +219,7 @@ function build(layout){
   C.L=L; C.ds=ds; C.N=N;
   /* the finish line is s = 0 (the layout starts the loop there); the flagger stands on the side given (or the inside) */
   C.finSide=Lo.finSide||-1;
-  fitArcs(C,Lo);
+  if(Lo.prof) realArcs(C,Lo); else fitArcs(C,Lo);
   speedProfile(C,Lo);
   startPath(C,Lo);
   clearStart(C);
@@ -241,6 +244,55 @@ function clearStart(C){
   for(pass=0;pass<2;pass++){ for(i=0;i<N;i++){ k=(i+1)%N; if(dd[i]+ds<dd[k]) dd[k]=dd[i]+ds; } for(i=N-1;i>=0;i--){ k=(i-1+N)%N; if(dd[i]+ds<dd[k]) dd[k]=dd[i]+ds; } }
   for(i=0;i<N;i++){ var w=1-sstep(0,6,dd[i]); if(w>0) C.bank[i]*=1-w; }
 }
+/* ---------------- a REAL venue (brief 117, the CEO 2026-12-24: "All the jumps, all the whoops, the same") ----------------
+   P = the measured course (site.js course()): y = the height of the dirt every metre, b4 = the hill under it every 4 m, bank / tilt / hw every 2 m, E = the edges where the dirt breaks downward
+   {s, up, dn: the slope before and after, h: how high it stands over the hill, hill: the hill's own slope}, W = the whoops. Nothing here is a standard jump: the shape is the ground's. */
+function cub(a,per,m,s){ var n=a.length, f=((s%m)+m)%m/per, i=Math.floor(f), t=f-i, p0=a[(i-1+n)%n], p1=a[i%n], p2=a[(i+1)%n], p3=a[(i+2)%n]; return p1+0.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0))); }
+function realDirt(C,P,L){
+  var N=C.N, q=P.m/L, i; C.tilt=new Float64Array(N);
+  for(i=0;i<N;i++){ var s=i*C.ds*q, t=cub(P.y,1,P.m,s), b=Math.min(cub(P.b4,4,P.m,s),t); C.y[i]=b; C.F[i]=t-b; C.bank[i]=Math.max(0,cub(P.bank,2,P.m,s)); C.tilt[i]=cub(P.tilt,2,P.m,s); C.hw[i]=cub(P.hw,2,P.m,s); }
+}
+/* where the riders fly on a real course: from every lip the farthest landing slope they can reach at the speed the road gives them, with a take-off a rider can make from that face (a flatter
+   one by scrubbing it, a steeper one by the pop of the lip); what is too far is jumped short: they land where the ground meets the arc. True ballistic flights over the measured dirt. */
+function realArcs(C,Lo){
+  var P=Lo.prof, q=C.L/P.m, L=C.L, ds=C.ds, N=C.N, E=P.E.map(function(e){ return {s:e.s*q,up:e.up,dn:e.dn,h:e.h,hill:e.hill}; }), n=E.length, i, j, last=-1e9, first=null, names=P.jumps||[];
+  C.arcs=[]; speedProfile(C,Lo); var vf=C.v, out=[];
+  function g(s){ var f=((s%L)+L)%L/ds, a=Math.floor(f), t=f-a, b=(a+1)%N; a%=N; return (C.y[a]+C.F[a])*(1-t)+(C.y[b]+C.F[b])*t; }
+  function v(s){ return vf[Math.round(((s%L)+L)%L/ds)%N]; }
+  function clears(a,d,tan,vx,ya){ for(var x=1;x<d-1.2;x+=0.5) if(ya+x*tan-G*x*x/(2*vx*vx)<g(a+x)-0.04) return false; return true; }
+  for(i=0;i<n;i++){
+    var e=E[i], a=e.s; if(a<last+1.5||(first!=null&&a+0.5>first+L)) continue;
+    if(e.up-e.dn<0.17||e.h<0.4||(e.up<0.05&&e.dn>-0.24)) continue;
+    var ya=g(a), vr=v(a), su=Math.max(e.up,(g(a)-g(a-1.5))/1.5), tmax=clamp(su*1.3+0.06,0.3,0.66), tmin=Math.max(e.up>0?0.6*su:e.up,-0.2), reach=e.h<0.9?15:e.h<1.5?24:36, best=null;
+    for(j=Math.min(n+i-1,i+12);j>=i&&!best;j--){
+      var f=E[j%n], b0=f.s+(j>=n?L:0); if(b0-a>reach||f.dn>f.hill-0.08&&f.dn>-0.1) continue;
+      var touch=b0+Math.min(3.2,1.2+0.06*(b0-a)), d=touch-a; if(d<3.4) continue;
+      var dy=g(touch)-ya, vt=Math.min(1.06*vr,1.25*v(touch+2)), tan=dy/d+G*d/(2*vt*vt);
+      if(tan>tmax) continue;
+      if(tan<tmin){ if(tmin-dy/d<0.02) continue; vt=Math.sqrt(G*d/(2*(tmin-dy/d))); if(vt<0.78*vr) continue; tan=tmin; }
+      for(var it=0;it<4&&!best;it++){ var tt=tan+(tmax-tan)*it/3, den=2*(tt-dy/d); if(den<=0.02) continue; var vx=Math.sqrt(G*d/den); if(vx<0.78*vr) break; if(clears(a,d,tt,vx,ya)) best={a:a,b:touch,tan:tt,vx:vx}; }
+    }
+    if(e.h>=0.55&&(su>=0.12||e.dn<-0.2)){   /* the flight the face and the speed give, down to where the ground is: when no landing is in reach, or when it goes farther and meets a slope that falls away (Henry Hill) */
+      var cliff=e.dn<-0.3&&e.h>1.2, tn=clamp(cliff?Math.max(su,0.22):su,-0.05,tmax), vx2=(best?1.03:0.97)*vr, x, fall, hit, lim=cliff?9.6:best?6.6:8.2, t0=Math.max(-0.05,0.5*su);
+      for(;;tn-=0.04){ for(x=1;x<60;x+=0.25) if(x>1.5&&ya+x*tn-G*x*x/(2*vx2*vx2)<=g(a+x)) break; fall=(g(a+x+1.5)-g(a+x-0.5))/2; hit=vx2*(fall-(tn-G*x/(vx2*vx2))); if(hit<lim||tn-0.04<t0) break; }   /* (hit: how fast the wheels come down onto the slope, m/s: a flatter take-off until it can be ridden) */
+      if(x>=3.4&&x<60&&(!best||(x>best.b-best.a+1.5&&hit<lim&&fall<-0.12))) best={a:a,b:a+x,tan:tn,vx:vx2,short:best||hit<lim?0:1};
+    }
+    if(!best) continue;
+    var A=best, D=A.b-A.a, k=0, lo=0; for(x=1;x<D-1;x+=0.5){ k++; if(g(A.a+x)>ya+(g(A.b)-ya)*x/D-0.55) lo++; }
+    A.ya=ya; A.yb=g(A.b); A.kind=A.yb-ya>1.1?"stepup":lo>0.6*k?"table":D>=22?"triple":"double"; A.h=e.h; A.peak=ya+A.vx*A.vx*A.tan*Math.abs(A.tan)/(2*G); A.land=A.tan-G*D/(A.vx*A.vx); A.real=1;
+    out.push(A); if(first==null) first=a; last=A.b;
+  }
+  C.arcs=out;
+  /* the features for the cameras, the riders and the booth: every flight with its face and its landing, the whoops, the big breaks that are not jumped; names from the venue's own */
+  function name(s,def){ var bn=null, bd=22; names.forEach(function(x){ var d=Math.abs(x[0]*q-s); d=Math.min(d,L-d); if(d<bd){ bd=d; bn=x[1]; } }); return bn||def; }
+  out.forEach(function(A){ var fr=A.a-clamp(A.h*2.4,3,10), D=A.b-A.a, to=A.b+4, big=D>=19||A.h>=2.4;
+    C.feats.push({k:"jump",from:fr<0?fr+L:fr,to:fr<0?to+L:to,lip:A.a,h:Math.max(0.8,A.h),table:A.kind==="table",big:big,name:name(A.a,A.kind==="table"?"The tabletop":A.kind==="stepup"?"The step-up":big?"The big jump":"The double")});
+    tagWrap(C,fr,to,big?"bigjump":"jump"); });
+  (P.W||[]).forEach(function(w){ var c=w.map(function(x){ return [x[0]*q,x[1]]; }), m=c.length, sp=(c[m-1][0]-c[0][0])/(m-1), h=0; c.forEach(function(x){ h+=x[1]/m; C.mounds.push({s:x[0],h:x[1],w:sp}); });
+    C.feats.push({k:"whoops",from:c[0][0]-sp/2,to:c[m-1][0]+sp/2,n:m,h:h,sp:sp,crests:c,name:name(c[0][0],"The whoops")}); tagWrap(C,c[0][0]-sp/2,c[m-1][0]+sp/2,"whoops"); });
+  C.feats.sort(function(x,y){ return x.from-y.from; });
+}
+function tagWrap(C,a,b,t){ for(var s=a;s<=b;s+=C.ds){ var i=((Math.round(s/C.ds)%C.N)+C.N)%C.N; if(!C.tag[i]) C.tag[i]=t; } }
 function tagRange(C,a,b,t){ for(var s=a;s<=b;s+=C.ds){ var i=Math.round(s/C.ds); if(i>=0&&i<C.N&&!C.tag[i]) C.tag[i]=t; } }
 /* a feature given by lap fraction (f = where it starts, f0..f1 = a range) and relative sizes (face, gap, top, down) -> metres */
 function metres(f,L){
@@ -262,7 +314,7 @@ function sample(C,A,s){ var q=idx(C,s); return A[q.i]+(A[q.j]-A[q.i])*q.f; }
 /* the arc over s, if s is in the air: {y, dy (slope), A} */
 function airAt(C,s){
   s=wrap(C,s);
-  for(var k=0;k<C.arcs.length;k++){ var A=C.arcs[k]; if(s>=A.a&&s<=A.b){ var x=s-A.a; return {y:A.ya+x*A.tan-G*x*x/(2*A.vx*A.vx),dy:A.tan-G*x/(A.vx*A.vx),A:A,u:x/(A.b-A.a)}; } }
+  for(var k=0;k<C.arcs.length;k++){ var A=C.arcs[k], x=s-A.a; if(x<0&&A.b>C.L) x+=C.L; if(x>=0&&x<=A.b-A.a){ return {y:A.ya+x*A.tan-G*x*x/(2*A.vx*A.vx),dy:A.tan-G*x/(A.vx*A.vx),A:A,u:x/(A.b-A.a)}; } }
   return null;
 }
 /* the dirt's height at (s, lateral offset): base + feature + the berm on the outside of a turn (lat + = right) */
@@ -273,7 +325,7 @@ function ground(C,s,lat){
   var bm=b>0?b*Math.pow(sstep(-0.1*hw,1.15*hw,out),1.6):0;
   /* the features fade toward the edges a little (rounded shoulders), so a jump isn't a box */
   var edge=1-0.25*sstep(0.75*hw,1.25*hw,Math.abs(lat));
-  return y+F*edge+bm;
+  return y+F*edge+bm+(C.tilt?C.tilt[i]*Math.max(-1.15*hw,Math.min(1.15*hw,lat)):0);   /* (tilt: a real lane that lies across a hillside, brief 117) */
 }
 function frame(C,s,o){
   var q=idx(C,s), i=q.i, j=q.j, f=q.f; o=o||{};
@@ -297,6 +349,7 @@ var TOPCAP=1.3;   /* (brief 60, 2026-12-21) how far the profile scale C.sc lifts
 function grade(C,i){ var N=C.N, a=(i-2+N)%N, b=(i+2)%N; return (C.y[b]-C.y[a])/(4*C.ds); }   /* the hill's slope (rise over run) */
 function vLimit(C,i,Lo){
   var R=Math.max(Lo.minR||5,1/Math.max(1e-4,Math.abs(C.k[i]))), b=Math.max(0,C.bank[i])/(Lo.berm||1.5), alat=(3.4+4.8*b)*(Lo.grip||1)*(C.sc||1), top=(Lo.vtop||(C.kind==="outdoor"?23:18))*(1-0.22*C.sand[i])*Math.min(C.kind==="outdoor"?TOPCAP_OUT:TOPCAP,C.sc||1);
+  if(Lo.prof){ var br=clamp(Math.max(C.bank[i]/1.4,(32-R)/26),0,1); alat=(4.6+3.8*br)*(Lo.grip||1)*(C.sc||1); }   /* (a real course: the measured berm, and in a tight bend the rut the bikes dig: about 0.5 g in a flat sweeper, 0.85 g in a berm) */
   var v=Math.min(top,Math.sqrt(alat*R));
   /* (2026-10-19) no cap by section here: the section tags never reached this line until the C.N fix in build() (C.tag was empty), so every lap the game and its time model
      know was made without a whoops (14.5 m/s) or rollers (18 m/s) cap; they stay out, and the speed profile stays exactly what it was (when a rider reaches a point is the race's) */
@@ -377,7 +430,7 @@ function startPath(C,Lo){
        heading (so it joins tangentially) */
     var js=(S.joinF||0)*C.L; frame(C,js,o);
     var pts=S.pts.slice(0,-1).concat([[o.x-Math.cos(o.th)*18,o.z-Math.sin(o.th)*18,o.y],[o.x,o.z,o.y]]);
-    P=spline(pts,false,0.25); S.join=js;
+    P=spline(S.asis?S.pts.slice(0,-1).concat([[o.x,o.z,o.y+sample(C,C.F,js)]]):pts,false,0.25); S.join=js;   /* (asis: a real start already runs into the lap, brief 117) */
   }
   var St={n:0,L:0};
   if(P){
@@ -397,7 +450,7 @@ function startPath(C,Lo){
   C.Ls=m*C.ds; C.m1=m;
   /* lap 1 = the start path, then the loop from join to the finish line; with the gate ON the loop just before the line, the first crossing
      doesn't count (the race starts behind the line): lap 1 runs on round to the line once more */
-  var d0=wrap(C,-join); if(!St.n&&d0<0.35*C.L) d0+=C.L;
+  var d0=wrap(C,-join); if((!St.n||Lo.prof)&&d0<0.35*C.L) d0+=C.L;
   var nl=Math.round(d0/C.ds), tot=m+nl, v=new Float64Array(tot+1), vm=new Float64Array(tot+1), fx=new Float64Array(tot+1), k, ji=Math.round(join/C.ds);
   for(k=0;k<=tot;k++){
     if(k<m){ var R=1/Math.max(1e-4,Math.abs(St.k[k])); vm[k]=Math.min(Lo.vtop||(C.kind==="outdoor"?23:18),Math.sqrt((4.0+4)*R)); fx[k]=0; }

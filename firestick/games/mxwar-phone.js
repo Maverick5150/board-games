@@ -197,6 +197,7 @@
   P.definePhone(ID, {
     show: function (st, ask, api) {
       css();
+      if (fanShow(st, api)) return;   /* fix49: qualifying, the picks and the fantasy points have screens of their own (below) */
       var esc = api.esc, me = st.me || {}, R = st.race, se = st.season, pn = st.panel;
       var A = api.ask && api.ask.st ? api.ask : null;
       var asking = !st.afk && api.asking() && !!A && A.st.step === st.step && sentStep !== st.step;
@@ -256,6 +257,8 @@
       }
       /* brief 107: the champion's panel on the TV: any phone can press Next season (or the same year's other series, or The Victory) */
       if (pn && pn.kind === "final" && pn.nx && pn.nx.length) html += '<div class="mxph-nx" role="group" aria-label="What next">' + pn.nx.map(function (b, i) { return '<button type="button" class="' + (i === 0 ? "opt bg-btn bg-btn--block opt--seat mxph-go" : "bg-btn bg-btn--secondary bg-btn--block mxph-alt") + '" data-seat="' + (api.seat() || 1) + '" data-nx="' + esc(b.id) + '">' + esc(b.label) + "</button>"; }).join("") + "</div>";
+      if (pn && pn.kind === "final" && pn.fc) html += '<p class="mxph-last">' + esc(pn.fc) + "</p>";   /* fix49: the fantasy champion */
+      if (st.fan && st.fan.m) html += fanMiniHTML(st.fan.m, api);   /* fix49: this phone's own picks, small, while the round is raced */
       if (st.carry && (st.carry.plate || st.carry.me)) html += '<p class="mxph-last">' + esc([st.carry.me, st.carry.plate].filter(Boolean).join(" ")) + "</p>";   /* the first round of a season handed on: this rider\'s career and the number 1 plate */
       if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
       else if (st.line && st.ph !== "signup") html += '<p class="mxph-last">' + esc(st.line) + "</p>";
@@ -284,7 +287,7 @@
       } else if (asking) api.focusFirst();
       beatDecorate(st, api, isAuto);   /* mxbeat: a beat race: the Flip button with its shot-clock ring (the TV's race clock), Auto at 0, stamped flips */
     },
-    reset: function () { sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "" }; bReset(); }
+    reset: function () { sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "" }; bReset(); fanStop(); fp = fanNew(); fq = null; }
   });
 
   /* fix46b: TV camera: the button names the TV's camera now; it opens the list (the TV's own presets, from the TV: Director, Chase, Broadcast ...); a tap sends {cam: id}
@@ -529,5 +532,216 @@
     if (bAuto()) { autoLocal = false; autoAt = Date.now(); api.view({ auto: false }); var au = document.getElementById("mxAuto"); if (au) au.setAttribute("aria-checked", "false"); }
     if (bst.sentK !== R.k && R.mine == null) { bst.sentK = R.k; api.view({ flip: R.k }); }
     bPaint();
+  }
+  /* ================= QUALIFYING and FANTASY PICKS on the phone (fix49, briefs 108 A / 109) =================
+     Three screens of their own (fanShow): the whole qualifying list with this phone's rider marked ("quali"), the picks sheet ("picks"; it can be opened while the TV still shows the fastest ten), and this
+     phone's scoring sheet with the season's fantasy table ("fantasy"). The TV owns everything: the long list comes once a round (st.q.d; later only its key st.q.k: a phone without the list asks for it);
+     every change of the sheet goes to the TV whole ({fan: {r, s, n, p, b, auto, done, skip}}) and is said again until the TV's answer carries its number (st.fan.n). Every phone's keep-alive makes the TV
+     push to all of them, so a screen that would look the same is not drawn again (a tap in the middle of it would be lost). */
+  var fq = null, fanSig = "", fanSized = false, fanT = 0, fanWantT = 0, FANS = Math.random().toString(36).slice(2, 8), fp = fanNew();
+  function fanNew() { return { k: "", r: 0, bn: 0, p: [null, null, null, null, null], b: null, d: "", n: 0, sel: 0, open: false, list: false, wait: false, tries: 0, msg: null, st: null, api: null }; }
+  function fanCss() {
+    if (document.getElementById("mxph-fan-css")) return;
+    var st = document.createElement("style"); st.id = "mxph-fan-css";
+    var F = ".mxf ";
+    st.textContent = [
+      ".mxph.mxf{display:flex;flex-direction:column;align-items:stretch;gap:.7rem}",   /* (a column, not a grid: the picks stay on top while the list scrolls under them) */
+      F + ".mxf-you{margin:0;padding:.65rem .85rem;border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(231,202,144,.18),rgba(231,202,144,.06));box-shadow:inset 0 0 0 1.5px var(--gold-300);text-align:left;font:var(--fw-ui) var(--fs-sm)/1.4 var(--font-ui);color:var(--text-1)}",
+      F + ".mxf-you b{display:block;font:400 var(--fs-xl)/1.15 var(--font-display);color:var(--gold-100)}",
+      F + ".mxf-you.is-prov{background:linear-gradient(180deg,rgba(255,176,82,.2),rgba(255,176,82,.06));box-shadow:inset 0 0 0 1.5px #ffb052}",
+      F + ".mxf-fast{margin:0;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-1);text-align:left}",
+      F + ".mxf-fast b{color:var(--gold-100)}",
+      F + ".mxph-lbl{text-align:left}",
+      F + ".mxf-rows{display:grid;gap:.25rem;margin:0;padding:.35rem;list-style:none;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge)}",
+      F + ".mxf-r{display:grid;grid-template-columns:1.75rem auto minmax(0,1fr) auto;align-items:center;gap:.5rem;box-sizing:border-box;width:100%;min-height:3rem;margin:0;padding:.35rem .6rem .35rem .2rem;border:0;border-radius:.55rem;background:var(--ink-3);color:var(--text-1);text-align:left;font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui)}",
+      F + "button.mxf-r{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
+      F + "button.mxf-r:focus-visible," + F + ".mxf-slot:focus-visible{outline:none;box-shadow:var(--focus-ring)}",
+      F + ".mxf-r.is-me{box-shadow:inset 0 0 0 2px var(--gold-300)}",
+      F + ".mxf-r.is-on{background:#46340f;box-shadow:inset 0 0 0 2px #f0d48a}",
+      F + ".mxf-r.is-out{opacity:.72}",
+      F + ".mxf-p{font:400 var(--fs-lg)/1 var(--font-display);color:var(--gold-100);text-align:center;font-variant-numeric:tabular-nums}",
+      F + ".mxf-r .mx-pl{font-size:var(--fs-sm)}",
+      F + ".mxf-n{display:grid;gap:.12rem;min-width:0}",
+      F + ".mxf-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui)}",
+      F + ".mxf-n small{font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums}",
+      F + ".mxf-n small.is-story{color:#f0d48a}",
+      F + ".mxf-t{display:grid;justify-items:end;gap:.12rem;font-variant-numeric:tabular-nums;white-space:nowrap}",
+      F + ".mxf-t b{font:800 var(--fs-md)/1.15 var(--font-ui);color:var(--gold-100)}",
+      F + ".mxf-t small{font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui);color:var(--text-2)}",
+      F + ".mxf-r.is-on .mxf-t small{padding:.05rem .45rem;border-radius:99px;background:#f0d48a;color:#14110a;font-weight:800}",
+      F + ".mxf-cut{display:flex;align-items:center;gap:.6rem;min-height:1.6rem;padding:0 .3rem;font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui);color:#f0d48a;text-align:center}",
+      F + ".mxf-cut::before," + F + ".mxf-cut::after{content:'';flex:1 1 1rem;height:2px;background:#f0d48a}",
+      F + ".mxf-top{position:sticky;top:var(--mxf-top,0px);z-index:5;display:grid;gap:.45rem;margin:0 -.4rem;padding:.55rem;border-radius:0 0 var(--r-lg) var(--r-lg);background:#121022;box-shadow:inset 0 0 0 1px var(--line-1),0 .6rem 1.2rem rgba(0,0,0,.55)}",
+      F + ".mxf-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}",
+      F + ".mxf-slot{display:grid;align-content:center;gap:.12rem;min-width:0;min-height:3rem;margin:0;padding:.3rem .55rem;border:0;border-radius:.6rem;background:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-2,rgba(255,255,255,.2));color:var(--text-2);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
+      F + ".mxf-slot span{font:var(--fw-caps) var(--fs-micro)/1.15 var(--font-ui);color:var(--gold-200)}",
+      F + ".mxf-slot b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui)}",
+      F + ".mxf-slot.is-full{background:#46340f;color:var(--text-1)}",
+      F + ".mxf-slot.is-sel{box-shadow:inset 0 0 0 2.5px #f0d48a}",
+      "@media (orientation:landscape) and (max-height:520px){.mxph.mxf{max-width:46rem}" + F + ".mxf-slots{grid-template-columns:repeat(6,minmax(0,1fr))}" + F + ".mxf-slot{min-height:2.75rem;padding:.2rem .45rem}" + F + ".mxf-top{padding:.35rem}}",   /* a phone on its side: the six places in one row */
+      F + ".mxf-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}",
+      F + ".mxf-btns .bg-btn{min-height:2.85rem;padding:.3rem .5rem;font-size:var(--fs-md)}",
+      F + ".mxf-btns #mxfDone:disabled{opacity:1;filter:none;background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1)}",   /* ("3 more to pick" is something to read, not a dead button) */
+      F + ".mxf-tip{margin:0;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2);text-align:center}",
+      F + ".mxf-lrow{display:flex;align-items:center;justify-content:space-between;gap:.75rem}",
+      F + ".mxf-lrow .bg-btn{flex:none;min-height:2.75rem;padding:.3rem .9rem;font-size:var(--fs-sm)}",
+      F + ".mxf-pts li{display:grid;grid-template-columns:3.1rem auto minmax(0,1fr) auto;align-items:center;gap:.5rem;min-height:3rem;padding:.35rem .7rem .35rem .5rem;border-radius:.55rem;background:var(--ink-3);text-align:left;color:var(--text-1)}",
+      F + ".mxf-pts li > span:first-child{font:400 var(--fs-lg)/1.05 var(--font-display);color:var(--gold-100)}",
+      F + ".mxf-pts li > span:first-child small{display:block;font:var(--fw-ui) var(--fs-micro)/1.1 var(--font-ui);color:var(--text-2)}",
+      F + ".mxf-pts li .mx-pl{font-size:var(--fs-sm)}",
+      F + ".mxf-pts li em{font:800 var(--fs-lg)/1 var(--font-ui);font-style:normal;font-variant-numeric:tabular-nums;color:var(--text-2)}",
+      F + ".mxf-pts li.is-some em{color:#9fe0a8}",
+      F + ".mxf-pts li.is-exact{background:#46340f;box-shadow:inset 0 0 0 2px #f0d48a}",
+      F + ".mxf-pts li.is-exact em{color:#f0d48a}",
+      F + ".mxf-tab li{display:grid;grid-template-columns:1.75rem minmax(0,1fr) auto 3.2rem;align-items:center;gap:.5rem;min-height:2.3rem;padding:0 .7rem 0 .2rem;border-radius:.5rem;background:var(--ink-3);text-align:left;color:var(--text-1);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui)}",
+      F + ".mxf-tab li.is-me{box-shadow:inset 0 0 0 2px var(--gold-300)}",
+      F + ".mxf-tab li small{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:#9fe0a8;font-variant-numeric:tabular-nums}",
+      F + ".mxf-tab li em{font:800 var(--fs-md)/1 var(--font-ui);font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--gold-100)}",
+      F + ".mxf-tab .mxf-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      ".mxph .mxf-mini{margin:0;padding:.55rem .7rem .65rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:left}",
+      ".mxph .mxf-mini ul{list-style:none;margin:.4rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.35rem .8rem}",
+      ".mxph .mxf-mini li{display:inline-flex;align-items:center;gap:.35rem;font:var(--fw-ui-strong) var(--fs-xs)/1.25 var(--font-ui);color:var(--text-1)}",
+      ".mxph .mxf-mini li > span:first-child{color:var(--gold-200)}",
+      ".mxph .mxf-mini .mx-pl{font-size:var(--fs-micro)}"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+  function fanStop() { clearTimeout(fanT); clearTimeout(fanWantT); fanWantT = 0; fanSig = ""; fp.wait = false; fp.open = false; }
+  function fanPut(sig, html) {   /* nothing new: the screen stays as it is (no redraw under a finger) */
+    if (sig === fanSig && document.getElementById("mxFan")) return false;
+    var same = fanSig.split("|")[0] === sig.split("|")[0]; fanSig = sig;
+    fp.api.put('<div class="pgph mxph mxf" id="mxFan">' + (fp.st.afk ? fp.api.afkHTML("mxTake") : "") + html() + "</div>");
+    var tk = document.getElementById("mxTake"); if (tk) tk.onclick = function () { fp.api.take(); tk.disabled = true; };
+    if (!same) try { window.scrollTo(0, 0); } catch (e) { }
+    return true;
+  }
+  function fanHead(title, sub) {
+    var st = fp.st, me = st.me || {}, esc = fp.api.esc;
+    return '<div class="mxph-who" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : "") + "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
+  }
+  function fanShow(st, api) {
+    var pn = st.panel, kd = st.ph === "panel" && pn ? pn.kind : "";
+    if (st.q && st.q.d) fq = { k: st.q.k, d: st.q.d };
+    if ((kd !== "quali" && kd !== "picks" && kd !== "fantasy") || (kd !== "fantasy" && !st.q)) { if (fanSig || fp.wait) fanStop(); return false; }
+    fanCss(); fp.st = st; fp.api = api;
+    if (kd === "fantasy") { clearTimeout(fanT); fanPut("pts|" + JSON.stringify([st.fan, pn.ri, pn.sz, st.afk ? 1 : 0]), fanPoints); return true; }
+    if (!fq || fq.k !== st.q.k) {   /* no list yet (it got lost, or this page is new): ask for it, again until it is here */
+      if (!fanWantT) { api.view({ fan: { want: 1 } }); fanWantT = setTimeout(function () { fanWantT = 0; if (fp.st === st && (!fq || fq.k !== st.q.k)) fanShow(st, fp.api); }, 2500); }
+      fanPut("load|" + st.q.k, function () { return fanHead(pn.kind === "picks" ? "Pick your top five" : pn.title.split(" · ")[0], pn.city || "") + '<p class="mxph-last" role="status">Loading the lap times...</p>'; });
+      return true;
+    }
+    fanTake(st);
+    if (st.fan && st.fan.o && !fp.list && (kd === "picks" || fp.open)) fanSheet(); else fanList();
+    return true;
+  }
+  /* the TV's sheet is the truth, except while a change of mine is still on its way to it */
+  function fanTake(st) {
+    var f = st.fan, a = fp.api; if (fp.k !== st.q.k) { clearTimeout(fanT); fp = fanNew(); fp.k = st.q.k; fp.st = st; fp.api = a; }
+    if (!f) return; fp.r = f.r; fp.bn = f.bn;
+    if (fp.wait && f.o && !(f.s === FANS && f.n >= fp.n)) { if (fp.tries >= 20) { fp.tries = 0; fanSay(); } return; }
+    if (fp.wait) { fp.wait = false; clearTimeout(fanT); }
+    var was = fanSlots().join(","), s; fp.p = f.p.slice(); fp.b = f.b; fp.d = f.d; s = fanSlots();
+    if (s.join(",") !== was || fp.sel >= s.length) fp.sel = s.indexOf(null);   /* (the TV filled places in: the next empty one; a place I tapped stays chosen) */
+  }
+  function fanSend(x) { fp.n++; fp.wait = true; fp.tries = 0; fp.msg = { r: fp.r, s: FANS, n: fp.n, p: fp.p.slice(), b: fp.b }; if (x) fp.msg[x] = 1; fanSay(); }
+  function fanSay() { clearTimeout(fanT); if (!fp.wait || !fp.api) return; fp.api.view({ fan: fp.msg }); if (++fp.tries < 20) fanT = setTimeout(fanSay, 2500); }
+  /* ---- the whole list ---- */
+  function fanRow(r, x) {   /* x: {btn: a rider to pick, laps: his two laps in the line} */
+    var esc = fp.api.esc, ses = fq.d.s || [], me = r[0] === fp.st.mid, lap = function (t) { return t || "crashed"; };
+    var l1 = x.laps ? (r[4] || "Privateer") + " · " + lap(r[5]) + " · " + lap(r[6]) : r[4] || "Privateer", l2 = r[9] === 2 ? r[10] + " \u00b7 going home" : r[9] === 1 ? "Provisional start" + (r[11] ? " · " + r[11] : "") : r[11] || (r[10] ? "From " + r[10] : "");
+    return "<" + (x.btn ? 'button type="button" data-id="' + esc(r[0]) + '" aria-pressed="false"' : "div") + ' class="mxf-r' + (me ? " is-me" : "") + (r[9] === 2 ? " is-out" : "") + '"><span class="mxf-p">' + r[1] + "</span>" + plate(r[2], mkOf(r[4]), r[12]) +
+      '<span class="mxf-n"><b>' + esc(r[3]) + (me ? " (you)" : "") + "</b><small>" + esc(l1) + "</small>" + (l2 ? '<small class="' + (r[9] === 2 ? "" : "is-story") + '">' + esc(l2) + "</small>" : "") + '</span><span class="mxf-t"><b>' + esc(r[7]) + "</b><small>" + esc(r[8] || "fastest") + "</small></span></" + (x.btn ? "button" : "div") + ">";
+  }
+  function fanRowsHTML() {   /* the list with its line at the cut */
+    var d = fq.d, dw = fp.st.panel.dw || "today", esc = fp.api.esc;
+    return '<p class="mxf-fast">Fastest today: <b>#' + esc(d.rows[0][2]) + " " + esc(d.rows[0][3]) + "</b>, " + esc(d.rows[0][7]) + '</p><p class="mxph-lbl">' + esc((d.s || []).join(" · ")) + ' · best lap</p><div class="mxf-rows" id="mxfList">' +
+      d.rows.map(function (r, i) { return (i === d.cut && i > 0 ? '<div class="mxf-cut"><span>The cut: the fastest ' + d.cut + " ride " + esc(dw) + "</span></div>" : "") + fanRow(r, { laps: true }); }).join("") + "</div>";
+  }
+  function fanMeRow() { return fq.d.rows.filter(function (r) { return r[0] === fp.st.mid; })[0] || null; }
+  function fanYou() {
+    var r = fanMeRow(), esc = fp.api.esc, dw = fp.st.panel.dw || "today"; if (!r) return "";
+    return '<p class="mxf-you' + (r[9] === 1 ? " is-prov" : "") + '"><b>You: ' + ord(r[1]) + ", " + esc(r[7]) + (r[8] ? " (" + esc(r[8]) + ")" : "") + "</b>" + esc(r[9] === 1 ? "Outside the cut, but you get a provisional start: you ride " + dw + "." : r[1] === 1 ? "The fastest of all. You ride " + dw + "." : "You ride " + dw + ".") + esc(!r[5] || !r[6] ? " You crashed in one session." : "") + "</p>";
+  }
+  function fanList() {
+    var st = fp.st, pn = st.panel, can = !!(st.fan && st.fan.o), d = fq.d;
+    fanPut(["list", fq.k, can ? 1 : 0, fp.d ? 1 : 0, st.afk ? 1 : 0].join("|"), function () {
+      return fanHead(d.t, pn.city + (d.w ? " · " + d.w : "")) + fanYou() + (can ? '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (fp.api.seat() || 1) + '" id="mxfOpen">' + (fp.d ? "Your picks" : "Pick your top five") + "<small>" + (fp.d ? "They are in; you can still change them" : "Who finishes 1st to 5th " + fp.api.esc(pn.dw || "today") + "?") + "</small></button>" : "") + fanRowsHTML();
+    });
+    var b = document.getElementById("mxfOpen"); if (b) b.onclick = function () { fp.open = true; fp.list = false; fanShow(fp.st, fp.api); };
+  }
+  /* ---- the sheet ---- */
+  function fanSlots() { var a = fp.p.map(function (x) { return x || null; }); if (fp.bn) a.push(fp.b || null); return a; }
+  function fanSlotW(i) { return i < 5 ? ord(i + 1) : ord(fp.bn); }
+  function fanSet(i, id) { if (i < 5) fp.p[i] = id; else fp.b = id; }
+  function fanShort(n) { return MXA && MXA.shortName ? MXA.shortName(n) : String(n).split(" ").pop(); }
+  function fanBy(id) { return fq.d.rows.filter(function (r) { return r[0] === id; })[0] || null; }
+  function fanSheet() {
+    var st = fp.st, pn = st.panel, esc = fp.api.esc, inn = fp.d === "in" || fp.d === "cpu", fw = pn.fw || "the final", dw = pn.dw || "today";
+    if (fp.d) {   /* in (or no picks today): what he said, and a way back */
+      fanPut(["in", fq.k, fp.d, fanSlots().join(","), st.afk ? 1 : 0].join("|"), function () {
+        return fanHead(inn ? "Your picks are in" : "No picks today", inn ? "Nobody else sees them. The TV goes on when everybody is ready." : "You sit this one out. The TV goes on when everybody is ready.") +
+          (inn ? '<ol class="mxf-rows mxf-pts" aria-label="Your picks">' + fanSlots().map(function (id, i) { var r = id && fanBy(id); return r ? "<li><span>" + fanSlotW(i) + (i === 5 ? "<small>bonus</small>" : "") + "</span>" + plate(r[2], mkOf(r[4]), r[12]) + '<span class="mxf-n"><b>' + esc(r[3]) + "</b><small>" + esc(ord(r[1]) + " today, " + r[7]) + "</small></span><em></em></li>" : ""; }).join("") + "</ol>" : "") +
+          '<button type="button" class="bg-btn bg-btn--secondary bg-btn--block mxph-alt" id="mxfBack">' + (inn ? "Change my picks" : "Pick after all") + "</button>" + fanRowsHTML();
+      });
+      var bk = document.getElementById("mxfBack"); if (bk) bk.onclick = function () { fp.d = ""; fp.open = true; fanSend(); fanShow2(); };
+      return;
+    }
+    var fresh = fanPut(["sheet", fq.k, st.afk ? 1 : 0].join("|"), function () {
+      return fanHead("Pick your top five", "Who finishes 1st to 5th in " + fw + "?" + (fp.bn ? " And who finishes exactly " + ord(fp.bn) + "?" : "")) +
+        '<div class="mxf-top" id="mxfTop"><div class="mxf-slots" role="group" aria-label="Your picks">' + fanSlots().map(function (id, i) { return '<button type="button" class="mxf-slot" data-slot="' + i + '"><span>' + (i < 5 ? fanSlotW(i) : "Bonus: " + fanSlotW(i)) + "</span><b></b></button>"; }).join("") + "</div>" +
+        '<div class="mxf-btns"><button type="button" class="bg-btn bg-btn--secondary" id="mxfFill">Fill in for me</button><button type="button" class="opt bg-btn opt--seat" data-seat="' + (fp.api.seat() || 1) + '" id="mxfDone">Done</button></div></div>' +
+        '<p class="mxf-tip" id="mxfTip"></p><div class="mxf-lrow"><p class="mxph-lbl">Riders ' + esc(dw) + ' · the fastest first</p><button type="button" class="bg-btn bg-btn--secondary" id="mxfAll">All the laps</button></div><div class="mxf-rows" id="mxfRows">' + fq.d.rows.filter(function (r) { return r[9] !== 2; }).map(function (r) { return fanRow(r, { btn: true }); }).join("") + "</div>" +
+        '<button type="button" class="bg-btn bg-btn--secondary bg-btn--block mxph-alt" id="mxfSkip">No picks today</button>';
+    });
+    if (fresh) {
+      var top = document.getElementById("mxfTop"); if (!fanSized) { fanSized = true; window.addEventListener("resize", fanTop); }
+      top.onclick = function (e) {
+        var s = e.target.closest && e.target.closest("[data-slot]"), i; if (!s) return; i = +s.getAttribute("data-slot");
+        if (fp.sel === i && fanSlots()[i]) { fanSet(i, null); fanSend(); }   /* tapped again: he is out */
+        fp.sel = i; fanPaint();
+      };
+      document.getElementById("mxfRows").onclick = function (e) {
+        var b = e.target.closest && e.target.closest("[data-id]"), id, i; if (!b) return; id = b.getAttribute("data-id"); i = fanSlots().indexOf(id);
+        if (i >= 0) { fanSet(i, null); fp.sel = i; }
+        else if (fp.sel < 0) { fp.api.toast("Every place is filled. Tap a place to change it."); return; }
+        else { i = fp.sel; fanSet(i, id); var s = fanSlots(), j, n = -1; for (j = 1; j <= s.length && n < 0; j++) if (!s[(i + j) % s.length]) n = (i + j) % s.length; fp.sel = n; }
+        fanSend(); fanPaint();
+      };
+      document.getElementById("mxfAll").onclick = function () { fp.list = true; fanShow(fp.st, fp.api); };   /* (the whole list again, with both laps; its big button leads back here) */
+      document.getElementById("mxfFill").onclick = function () { fanSend("auto"); fanPaint(); };
+      document.getElementById("mxfDone").onclick = function () { if (fanSlots().indexOf(null) >= 0) return; fanSend("done"); fp.d = "in"; fanShow2(); };
+      document.getElementById("mxfSkip").onclick = function () { fanSend("skip"); fp.d = "skip"; fanShow2(); };
+    }
+    fanPaint();
+  }
+  function fanTop() { var bar = document.querySelector(".bg-topbar"), top = document.getElementById("mxfTop"), h; if (!bar || !top) return; h = Math.round(bar.getBoundingClientRect().height) + "px"; if (top.style.getPropertyValue("--mxf-top") !== h) top.style.setProperty("--mxf-top", h); }   /* the picks stay right under the page's bar (it is lower when the phone lies on its side) */
+  function fanShow2() { var o = fp.st.fan && fp.st.fan.o; if (o) fanSheet(); }   /* the same state of the TV, my own change drawn at once */
+  function fanPaint() {   /* the open sheet follows the picks without being drawn again */
+    var top = document.getElementById("mxfTop"), rows = document.getElementById("mxfRows"); if (!top || !rows) return; fanTop();
+    var s = fanSlots(), left = s.filter(function (x) { return !x; }).length, filling = fp.wait && fp.msg && fp.msg.auto;
+    Array.prototype.forEach.call(top.querySelectorAll("[data-slot]"), function (el) {
+      var i = +el.getAttribute("data-slot"), r = s[i] && fanBy(s[i]), t = r ? "#" + r[2] + " " + fanShort(r[3]) : fp.sel === i ? "Tap a rider" : "-", b = el.querySelector("b");
+      if (b.textContent !== t) b.textContent = t; el.classList.toggle("is-full", !!r); el.classList.toggle("is-sel", fp.sel === i); el.setAttribute("aria-pressed", String(fp.sel === i));
+    });
+    Array.prototype.forEach.call(rows.querySelectorAll("[data-id]"), function (el) {
+      var id = el.getAttribute("data-id"), i = s.indexOf(id), on = i >= 0, r = fanBy(id), sm = el.querySelector(".mxf-t small"), t = on ? (i < 5 ? "your " + ord(i + 1) : "bonus") : r[8] || "fastest";
+      if (el.classList.contains("is-on") !== on) { el.classList.toggle("is-on", on); el.setAttribute("aria-pressed", String(on)); } if (sm.textContent !== t) sm.textContent = t;
+    });
+    var dn = document.getElementById("mxfDone"), fl = document.getElementById("mxfFill"), tip = document.getElementById("mxfTip"), tx;
+    tx = left ? left + " more to pick" : "Done"; if (dn.textContent !== tx) dn.textContent = tx; dn.disabled = left > 0; fl.disabled = !!filling || !left; tx = filling ? "Filling in..." : left === s.length ? "Fill in for me" : "Fill in the rest"; if (fl.textContent !== tx) fl.textContent = tx;
+    tx = !left ? "All picked. Tap Done, or tap a place to change it." : fp.sel >= 0 && s[fp.sel] ? "Tap another rider for this place, or tap the place again to take him out." : "Tap a rider for " + (fp.sel === 5 ? "the bonus place" : ord((fp.sel < 0 ? 0 : fp.sel) + 1) + " place") + ". " + left + " to go."; if (tip.textContent !== tx) tip.textContent = tx;
+  }
+  /* ---- the points ---- */
+  function fanPoints() {
+    var st = fp.st, pn = st.panel, r = st.fan && st.fan.res, esc = fp.api.esc, dw = pn.dw || "today", mine = (pn.tn || []).filter(function (x) { return x[0] === st.mid; })[0];
+    var HOW = { exact: "exact!", "one off": "one place off", "in the five": "in the top five" };
+    var h = r && r.rows ? fanHead(plural(r.pts, "point") + (r.pts >= 127 ? "!" : ""), (r.pts >= 127 ? "A perfect round · " : "") + (mine ? ord(mine[1]) + " of " + pn.of + " " + dw : "") + (r.x ? " · " + r.x + " exact" : "")) + (r.au ? '<p class="mxf-tip">The computer filled in your picks.</p>' : "") + '<ol class="mxf-rows mxf-pts" aria-label="Your picks and their points">' + r.rows.map(function (q) {
+      return '<li class="' + (q[5] === "exact" ? "is-exact" : q[6] ? "is-some" : "") + '"><span>' + esc(q[0]) + (q[7] ? "<small>bonus</small>" : "") + "</span>" + plate(q[1] === "" ? "-" : q[1], mkOf(q[3]), false) + '<span class="mxf-n"><b>' + esc(q[2] || "Nobody") + "</b><small>" + esc((q[4] ? "finished " + ord(q[4]) : pn.ms || "not in the final") + (HOW[q[5]] ? " · " + HOW[q[5]] : "")) + "</small></span><em>" + (q[6] ? "+" + q[6] : "0") + "</em></li>"; }).join("") + "</ol>"
+      : fanHead("No picks this round", "You sat it out.");
+    return h + '<p class="mxph-lbl">Fantasy top five · the season</p><ol class="mxf-rows mxf-tab" aria-label="The season\'s fantasy table">' + (pn.sz || []).map(function (x) { return '<li class="' + (x[0] === st.mid ? "is-me" : "") + '"><span class="mxf-p">' + x[1] + '</span><span class="mxf-nm">' + esc(x[2]) + (x[0] === st.mid ? " (you)" : "") + "</span><small>" + (x[4] != null ? "+" + x[4] : "") + "</small><em>" + x[3] + "</em></li>"; }).join("") + "</ol>";
+  }
+  function fanMiniHTML(m, api) {   /* the closed sheet, small, while the round is raced */
+    if (!m || !m.length) return ""; fanCss();
+    return '<div class="mxf-mini"><p class="mxph-lbl">Your picks</p><ul>' + m.map(function (x) { return "<li><span>" + api.esc(x[0]) + "</span>" + plate(x[1], mkOf(x[3]), x[4]) + "<span>" + api.esc(fanShort(x[2])) + "</span></li>"; }).join("") + "</ul></div>";
   }
 })();

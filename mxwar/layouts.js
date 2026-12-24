@@ -143,7 +143,7 @@ function fromShared(S){
   /* normalised 0..1 -> metres: scale so the closed polyline is lengthM long; centre on the origin; y down -> +z */
   var len=0; for(i=0;i<P.length;i++){ var a=P[i], b=P[(i+1)%P.length]; len+=Math.hypot(b[0]-a[0],b[1]-a[1]); }
   var k=len>0?L/len:1, cx=0, cz=0; P.forEach(function(p){ cx+=p[0]; cz+=p[1]; }); cx/=P.length||1; cz/=P.length||1;
-  var elev=S.elev||[], pts=P.map(function(p,i2){ var t=i2/P.length; return [(p[0]-cx)*k,(p[1]-cz)*k,elevAt(elev,t)]; });
+  var elev=S.elev||[], run=0, pts=P.map(function(p,i2){ if(i2) run+=Math.hypot(p[0]-P[i2-1][0],p[1]-P[i2-1][1]); return [(p[0]-cx)*k,(p[1]-cz)*k,elevAt(elev,len>0?run/len:0)]; });   /* (brief 117: the heights belong to the lap's DISTANCE; they were read by the number of the point, and the points are close in the bends and far apart on the straights: every hill stood in the wrong place) */
   var feats=[], fin=null, gate=0, startT1=0.04;
   (S.features||[]).forEach(function(f){ var t0=+f.t0||0, t1=f.t1!=null?+f.t1:t0; if(f.type==="finish") fin=t0; if(f.type==="start"){ gate=t0; startT1=Math.max(t1,t0+0.02); } });
   if(fin==null) fin=Math.min(0.995,startT1+0.0);
@@ -204,11 +204,15 @@ function lookFor(series,year,cal,shared){
   var day=/daytona/i.test(v);
   var soil=shared&&shared.soil||(series==="mx"?(/southwick|wick|daytona/i.test(v)?"sand":/hangtown|prairie city|glen helen|pala|fox raceway|carlsbad|lake elsinore/i.test(v)?"hardpack":"loam"):day?"sand":"stadium-dirt");
   return {soil:soil,around:around||(series==="mx"?"hills-trees":day?"beach-speedway":dome?"stadium-dome":"stadium-open"),era:year<1990?"old":year<2006?"mid":"modern",
-    night:series!=="mx",bales:year<1996,year:year};
+    night:series!=="mx",bales:year<1996,year:year,
+    venue:(cal&&cal.venue)||"",city:(cal&&cal.city)||"",state:(cal&&(cal.state||cal.st))||"",vk:series==="mx"?hash(((cal&&cal.venue)||"")+"|"+((cal&&cal.city)||"")).toString(36)+(year<1984?"a":year<2004?"b":"c"):""};   /* (brief 112: venue / city / state pick the place's own look in venues.js; vk = the look's key: the place and its era of fences) */
 }
 function pick(series,year,roundN,cal,data){
   var key=(series==="smx"?"smx":series)+"-"+year+"-r"+roundN, D=data||g.MXWarTracks, shared=null, lay=null;
-  if(D&&D.rounds&&D.rounds[key]){ var id=D.rounds[key]; (D.layouts||[]).forEach(function(l){ if(l.id===id) shared=l; }); }
+  /* brief 117 (the CEO, 2026-12-24: "I told you I wanted the real tracks"): a venue whose real ground has been measured is drawn as it is (site.js) */
+  var S=MX.Site, rid=series==="mx"&&S&&!data?S.forVenue(cal&&cal.venue,cal&&cal.city,year):null, real=rid?S.layout(rid):null;
+  if(real) lay=real;
+  if(!lay&&D&&D.rounds&&D.rounds[key]){ var id=D.rounds[key]; (D.layouts||[]).forEach(function(l){ if(l.id===id) shared=l; }); }
   if(shared){ try{ lay=fromShared(shared); }catch(e){ lay=null; } }
   var seed=hash(((cal&&cal.venue)||"")+"|"+((cal&&cal.city)||"")+"|"+(series==="mx"?"":year));
   var v=String((cal&&cal.venue)||"")+" "+String((cal&&cal.city)||"");

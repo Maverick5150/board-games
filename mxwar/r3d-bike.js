@@ -18,6 +18,8 @@ import {bone,canvas,clamp,MAT as KIT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEE
 import {BIKE,KICK,CTL,kickTip,buildBike,buildFarBike,buildWheel,buildBlurDisc,triCount,UA,A0,ARM} from "./r3d-bike-model.js";
 export {BIKE,KICK,kickTip};
 
+import {PLATE} from "./r3d-bike-model.js";
+
 /* ---------------- textures (made once per page, shared by every race) ---------------- */
 const TEX={};
 /* the night stadium as seen from the track: dark sky, a bright band of lights and crowd round the horizon, four light banks high up, the sun's own spot, a warm dirt floor.
@@ -37,48 +39,17 @@ function envTexture(size){
   const sg=x.createRadialGradient(px(0.918),py(0.7175),1,px(0.918),py(0.7175),h*0.10); sg.addColorStop(0,"rgba(255,248,230,1)"); sg.addColorStop(0.35,"rgba(255,236,200,0.85)"); sg.addColorStop(1,"rgba(255,230,190,0)"); x.fillStyle=sg; x.fillRect(px(0.918)-h*0.12,py(0.7175)-h*0.12,h*0.24,h*0.24);
   const t=new THREE.CanvasTexture(c); t.mapping=THREE.EquirectangularReflectionMapping; t.colorSpace=THREE.SRGBColorSpace; t.generateMipmaps=false; t.minFilter=THREE.LinearFilter; t.magFilter=THREE.LinearFilter; return t;
 }
-/* THE LIVERY v2 (milestone 2): four masks in one RGBA texture (a DataTexture packed from four canvases, so no channel is lost to premultiplied alpha):
-   r = the accent colour, g = black, b = white, a = where the team colour carries the team's fine pattern (hexes, halftone dots, pinstripes or shards, drawn by the shader).
-   The upper half is the side view (x LIV.x0..x1 across, y LIV.y1 at the top .. LIV.y0), the lower half the view from above for the fenders (x LIV.tx0..tx1, z -tz..tz).
-   The shader works the texture coordinates out from the model position, so every level of detail wears the same graphics. Original art: angular blades, pinstripes,
-   chevrons, no logos, no lettering but the rider's own number and name. */
-const LIV={x0:-0.86,x1:0.58,y0:0.56,y1:1.00,tx0:-1.17,tx1:1.19,tz:0.15};
+/* THE LIVERY (brief 116: big simple shapes that still read when the bike is 100 pixels long; no lines along the seat or the panels' edges): four masks in one RGBA texture (a DataTexture packed from four canvases, so no channel is lost to
+   premultiplied alpha): r = the accent colour, g = black, b = white, a = free.
+   It is the side view (x LIV.x0..x1 across, y LIV.y1 at the top .. LIV.y0). The shader works the texture coordinates out from the model position, so every level of detail wears the same graphics. Original art, no logos, no lettering but the rider's own number and name. */
+const LIV={x0:-0.72,x1:0.48,y0:0.60,y1:1.02};
 function liveryTexture(W){
   const H=W/2, cs=[0,1,2,3].map(()=>{ const c=canvas(W,H), x=c.getContext("2d"); x.fillStyle="#000"; x.fillRect(0,0,W,H); return {c:c,x:x}; });
-  const SX=v=>(v-LIV.x0)/(LIV.x1-LIV.x0)*W, SY=v=>(LIV.y1-v)/(LIV.y1-LIV.y0)*H/2, TX=v=>(v-LIV.tx0)/(LIV.tx1-LIV.tx0)*W, TZ=v=>H/2+(v+LIV.tz)/(2*LIV.tz)*H/2;
-  const path=(x,pts,top)=>{ x.beginPath(); pts.forEach((p,i)=>{ const u=top?TX(p[0]):SX(p[0]), v=top?TZ(p[1]):SY(p[1]); if(i) x.lineTo(u,v); else x.moveTo(u,v); }); };
-  const poly=(k,pts,top,al)=>{ const x=cs[k].x; x.fillStyle="rgba(255,255,255,"+(al==null?1:al)+")"; path(x,pts,top); x.closePath(); x.fill(); };
-  const line=(k,pts,wm,top)=>{ const x=cs[k].x; x.strokeStyle="#fff"; x.lineWidth=Math.max(1,wm*W/(top?(LIV.tx1-LIV.tx0):(LIV.x1-LIV.x0))); x.lineJoin="miter"; x.lineCap="butt"; path(x,pts,top); x.stroke(); };
-  const mir=pts=>pts.map(p=>[p[0],-p[1]]);
-  const AC=0, BK=1, WT=2, PT=3;
-  /* the pattern zones first (soft edges) */
-  cs[PT].x.filter="blur("+Math.max(1,Math.round(W/340))+"px)";
-  poly(PT,[[0.56,0.70],[0.56,0.80],[0.36,0.86],[0.20,0.93],[0.10,1.0],[-0.08,1.0],[-0.08,0.95],[0.06,0.885],[0.22,0.80],[0.42,0.73]],false,0.95);
-  poly(PT,[[-0.56,0.74],[-0.87,0.77],[-0.87,0.99],[-0.56,0.99]],false,0.85);
-  [1,-1].forEach(sg=>{ poly(PT,[[-0.42,0.046*sg],[-1.02,0.030*sg],[-1.02,0.12*sg],[-0.42,0.13*sg]],true,0.85); poly(PT,[[0.55,0.040*sg],[1.06,0.024*sg],[1.06,0.13*sg],[0.55,0.14*sg]],true,0.6); });
-  cs[PT].x.filter="none";
-  /* the shroud: a black lower band, a wide accent blade from the vent up to the tank, a thinner slash above it, white pinstripes */
-  poly(BK,[[0.57,0.550],[0.30,0.628],[0.10,0.722],[-0.08,0.782],[-0.08,0.815],[0.10,0.763],[0.28,0.680],[0.57,0.606]]);
-  poly(AC,[[0.57,0.700],[0.40,0.742],[0.26,0.812],[0.13,0.892],[0.02,0.960],[-0.08,1.0],[-0.08,0.925],[0.02,0.874],[0.15,0.800],[0.30,0.722],[0.57,0.650]]);
-  poly(AC,[[0.45,0.796],[0.30,0.862],[0.18,0.936],[0.10,0.988],[0.03,1.0],[0.10,0.944],[0.22,0.871],[0.36,0.806],[0.46,0.782]]);
-  poly(BK,[[0.20,0.792],[0.08,0.866],[0.03,0.866],[0.15,0.792]]);
-  line(WT,[[0.57,0.638],[0.30,0.709],[0.15,0.787],[0.02,0.862],[-0.08,0.913]],0.0075);
-  line(WT,[[0.57,0.619],[0.28,0.692],[0.10,0.776],[-0.08,0.827]],0.0050);
-  line(WT,[[0.47,0.776],[0.36,0.797],[0.22,0.864],[0.10,0.937],[0.02,0.988]],0.0042);
-  poly(WT,[[0.545,0.772],[0.47,0.800],[0.545,0.800]]);
-  /* the side panel: a black front corner, an accent band under the seat edge with a white pinstripe, two chevrons behind the number, a black tail */
-  poly(BK,[[-0.01,0.730],[-0.27,0.755],[-0.27,0.802],[-0.01,0.777]]);
-  poly(AC,[[-0.01,0.902],[-0.87,0.950],[-0.87,0.990],[-0.01,0.938]]);
-  line(WT,[[-0.01,0.895],[-0.87,0.943]],0.0042);
-  poly(AC,[[-0.598,0.790],[-0.668,0.790],[-0.632,0.872],[-0.668,0.950],[-0.598,0.950],[-0.562,0.872]]);
-  poly(WT,[[-0.688,0.805],[-0.736,0.805],[-0.706,0.874],[-0.736,0.950],[-0.688,0.950],[-0.658,0.874]]);
-  poly(BK,[[-0.775,0.800],[-0.87,0.812],[-0.87,0.990],[-0.795,0.990]]);
-  /* the fenders from above: an accent centre stripe with white pinstripes, a black chevron at the tip */
-  poly(AC,[[-0.39,-0.030],[-1.13,-0.012],[-1.13,0.012],[-0.39,0.030]],true); poly(AC,[[0.50,-0.026],[1.17,-0.010],[1.17,0.010],[0.50,0.026]],true);
-  [1,-1].forEach(sg=>{ poly(WT,[[-0.39,0.036*sg],[-1.10,0.017*sg],[-1.10,0.022*sg],[-0.39,0.043*sg]],true); poly(WT,[[0.50,0.032*sg],[1.15,0.015*sg],[1.15,0.020*sg],[0.50,0.039*sg]],true); });
-  poly(BK,[[-1.035,-0.13],[-1.18,-0.13],[-1.18,0.13],[-1.035,0.13],[-0.985,0.0]],true);
-  poly(BK,[[1.095,-0.13],[1.20,-0.13],[1.20,0.13],[1.095,0.13],[1.045,0.0]],true);
-  void mir;
+  const poly=(k,pts)=>{ const x=cs[k].x; x.fillStyle="#fff"; x.beginPath(); pts.forEach((p,i)=>{ const u=(p[0]-LIV.x0)/(LIV.x1-LIV.x0)*W, v=(LIV.y1-p[1])/(LIV.y1-LIV.y0)*H; if(i) x.lineTo(u,v); else x.moveTo(u,v); }); x.closePath(); x.fill(); };
+  const AC=0, BK=1;   /* (the white mask, 2, and the alpha are free) */
+  /* the shroud: its lower lobe black, a broad accent band over it that runs back to a point under the seat; the side panel carries the number only, the fenders are plain (the solid team colour, kind 3) */
+  poly(BK,[[0.50,0.905],[0.385,0.838],[0.262,0.792],[0.165,0.806],[0.10,0.840],[0.04,0.58],[0.50,0.58]]);
+  poly(AC,[[0.50,0.935],[0.392,0.864],[0.30,0.838],[0.17,0.846],[0.04,0.864],[-0.17,0.872],[-0.17,0.876],[0.02,0.893],[0.15,0.893],[0.27,0.900],[0.36,0.920],[0.47,0.965]]);
   /* pack the four masks into one RGBA texture */
   const d=new Uint8Array(W*H*4), im=cs.map(o=>o.x.getImageData(0,0,W,H).data);
   for(let i=0,j=0;i<W*H;i++,j+=4){ d[j]=im[0][j]; d[j+1]=im[1][j]; d[j+2]=im[2][j]; d[j+3]=im[3][j]; }
@@ -113,7 +84,7 @@ export function warmBike(lo){ tex(!!lo); }
 /* THE NUMBER ON THE SIDE PANELS (milestone 2): a per-race atlas, one cell per rider, three masks: r = the number background, g = the numerals and the rider's name, b = a thin
    border. The shader projects the cell onto both side panels (mirrored on the left so it reads the right way), paints the class colours (PLATE_CLASS: 450 = white
    with black numerals; the points leader's red plate with white numerals from the rider's st.red, no redraw), and the mud and the clear coat go over it like the rest of the plastic. */
-const DEC={x0:-0.560,w:0.320,y0:0.785,h:0.170};   /* the side-panel number: the front of the panel, above the muffler on the right */
+const DEC={x0:-0.545,w:0.240,y0:0.819,h:0.120,k:0.20};   /* the side-panel number: on the wedge, its foot rising toward the tail with the seat (k; y0 = at the back end) */
 export const PLATE_CLASS={"450":{bg:"#f4f1e8",fg:"#121216"},"250":{bg:"#121216",fg:"#f4f1e8"},red:{bg:"#c8101c",fg:"#ffffff"}};
 let plateClass="450";
 export function setPlateClass(c){ plateClass=PLATE_CLASS[c]?String(c):"450"; }
@@ -142,16 +113,9 @@ function drawDecal(D,i,R){
 function styleOf(col){ let h=43; const s=String(col||"").toLowerCase(); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; return (h>>>7)%4; }   /* (the seven modern makes spread over the four styles, at most two a style)
 
 /* ---------------- the material ---------------- */
-/* integer hashes (no float hash: frames stay byte-identical), value noise, the mud splats (one splat at most per cell, its size, place and presence from one hash),
-   the team's fine pattern; every high-frequency term fades to its mean where a pixel covers more than a cell (no shimmer on the FIRE TV tier, which has no anti-aliasing) */
+/* integer hashes (no float hash: frames stay byte-identical), value noise, the mud splats (one splat at most per cell, its size, place and presence from one hash); every high-frequency term fades to its mean where a pixel covers more than a cell (no shimmer on the FIRE TV tier, which has no anti-aliasing) */
 const GLSL_LIB=[
 "uint bkU(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return v.x^v.y^v.z; }",
-"float bkPat(vec2 p,float sty,float fw){ float v=0.0, avg=0.3, cs=0.024;",
-"  if(sty<0.5){ vec2 q=p/0.024, r=vec2(1.0,1.7320508), h=r*0.5; vec2 a=mod(q,r)-h, b=mod(q-h,r)-h; vec2 g=dot(a,a)<dot(b,b)?a:b; vec2 qa=abs(g); float d=max(dot(qa,vec2(0.5,0.8660254)),qa.x); v=smoothstep(0.40,0.46,d); avg=0.32; }",
-"  else if(sty<1.5){ cs=0.016; vec2 g=fract(p/cs)-0.5; float rr=0.10+0.27*smoothstep(-0.85,0.55,p.x); v=1.0-smoothstep(rr-0.07,rr+0.07,length(g)); avg=3.14159*rr*rr; }",
-"  else if(sty<2.5){ cs=0.011; float s=fract((p.x*0.8+p.y)/cs); v=smoothstep(0.24,0.31,s)*(1.0-smoothstep(0.62,0.69,s)); avg=0.38; }",
-"  else { cs=0.05; vec2 q=p/cs; q.x+=q.y*0.5; vec2 i=floor(q), f=fract(q); uint h=bkU(uvec3(uvec2(ivec2(i)+32768),uint(step(f.x,f.y))+11u)); v=step(0.60,float(h&255u)*(1.0/255.0)); avg=0.4; }",
-"  return mix(v,avg,smoothstep(0.35,0.9,fw/cs)); }",
 ""].join("\n");
 /* brief 100, THE KICK LEVER: the lever (aMat kind 7) is turned about its pivot by the stroke s (0..1 of KICK.DEL) and its foot bar folded about the knuckle (f 0 folded .. 1 out); both are carried in the instance colour of the bike's slot:
    instanceColor.b = mud (below 1) + 2 * code, code 0 = at rest (folded, ready), else 1 + round(s * 63) + 64 * round(f * 3) (r3d-bike.js kickCode) */
@@ -198,29 +162,26 @@ function bikeMaterial(lo,D,U){
       "{ float bkZ=vViewPosition.z; if(bkZ<1.15&&!mxKept()){ if(smoothstep(0.5,1.15,bkZ)<bkIgn) discard; } }",   /* the near-lens fade: no bike ever fills the lens (director note D12) */
       "if(bkK>0.5&&bkK<1.5&&vMud.z>0.02){ if(bkIgn<vMud.z*0.82) discard; }",   /* the spokes of a fast wheel thin out: the translucent blur disc shows the spinning wheel */
       "vec3 bkN=normalize(vNl); vec3 bkAN=abs(bkN); vec2 bkPP=bkAN.z>max(bkAN.x,bkAN.y)?vLoc.xy:(bkAN.y>bkAN.x?vLoc.xz:vLoc.zy); float bkFW=length(fwidth(bkPP));",
-      /* the livery: the side view for the team plastics, the view from above for the fenders */
-      "float bkTop=step(2.5,bkTn)*(1.0-step(3.5,bkTn));",
-      "vec4 bkL=texture2D(uLiv,mix(vec2((vLoc.x-("+f(LIV.x0)+"))/"+f(LIV.x1-LIV.x0)+",clamp(("+f(LIV.y1)+"-vLoc.y)/"+f(LIV.y1-LIV.y0)+",0.004,0.996)*0.5),vec2((vLoc.x-("+f(LIV.tx0)+"))/"+f(LIV.tx1-LIV.tx0)+",0.5+clamp((vLoc.z+"+f(LIV.tz)+")/"+f(2*LIV.tz)+",0.004,0.996)*0.5),bkTop));",
-      "float bkLk=(bkTn>0.5&&bkTn<1.5&&bkK<0.5)?1.0:(bkTop>0.5?0.85:0.0);",
+      /* the livery, on the team plastics (tint 1, kind 0) */
+      "vec4 bkL=texture2D(uLiv,vec2((vLoc.x-("+f(LIV.x0)+"))/"+f(LIV.x1-LIV.x0)+",clamp(("+f(LIV.y1)+"-vLoc.y)/"+f(LIV.y1-LIV.y0)+",0.004,0.996)));",
+      "float bkLk=(bkTn>0.5&&bkTn<1.5&&bkK<0.5)?1.0:0.0;",
       "vec3 b0=diffuseColor.rgb; float sty=vMud.y;",
-      "if(bkLk>0.0){ vec3 S=b0*0.42+0.004; b0=mix(b0,S,bkPat(bkPP,sty,bkFW)*bkL.a*0.85*bkLk);",
+      "if(bkLk>0.0){",
       "  vec3 cA=vAcc, cB=vec3(0.010), cC=vec3(0.60);",
       "  if(sty>0.5&&sty<1.5){ cA=vec3(0.010); cB=vAcc; } else if(sty>1.5&&sty<2.5){ cA=vec3(0.60); cC=vAcc; } else if(sty>2.5){ cA=vAcc; cB=vec3(0.60); cC=vec3(0.010); }",
       "  b0=mix(b0,cA,bkL.r*bkLk); b0=mix(b0,cB,bkL.g*bkLk); b0=mix(b0,cC,bkL.b*bkLk); }",
       /* the side-panel number: the rider's cell projected on both panels */
-      "vec2 bkDu=vec2((vLoc.x-("+f(DEC.x0)+"))/"+f(DEC.w)+",(vLoc.y-"+f(DEC.y0)+")/"+f(DEC.h)+");",
+      "vec2 bkDu=vec2((vLoc.x-("+f(DEC.x0)+"))/"+f(DEC.w)+",(vLoc.y+(vLoc.x-("+f(DEC.x0)+"))*"+f(DEC.k)+"-"+f(DEC.y0)+")/"+f(DEC.h)+");",
       "float bkDin=step(0.0,bkDu.x)*step(bkDu.x,1.0)*step(0.0,bkDu.y)*step(bkDu.y,1.0)*step(0.5,bkAN.z)*step(0.5,bkTn)*(1.0-step(1.5,bkTn))*(1.0-step(0.5,bkK));",
       "bkDu=clamp(bkDu,0.0,1.0); if(vLoc.z<0.0) bkDu.x=1.0-bkDu.x;",
       "float bkCi=floor(vMud.w+0.01), bkRed=step(0.25,vMud.w-bkCi), bkCol=mod(bkCi,uDecG.x), bkRow=floor(bkCi/uDecG.x+0.001);",
-      /* (the front plate's face, kind 6: the same cell in the plate's own frame (across = -z, up leaning back 0.30 rad), stretched tall over the plate as real front numbers are; one fetch for both) */
-      "vec3 bkFr=vLoc-vec3(0.508,1.035,0.0); vec2 bkFu=vec2((-bkFr.z/0.25+0.5-0.05)/0.90,(dot(bkFr.xy,vec2(-0.45399,0.89101))/0.215+0.5+0.08)/0.96);",
+      /* (the front plate's face, kind 6: the same cell in the plate's own frame (across = -z, up leaning back with the fork: PLATE in r3d-bike-model.js), stretched tall over the plate as real front numbers are; one fetch for both) */
+      "vec3 bkFr=vLoc-vec3("+f(PLATE.X)+","+f(PLATE.Y)+",0.0); vec2 bkFu=vec2((-bkFr.z/"+f(PLATE.W)+"+0.5-0.04)/0.92,(dot(bkFr.xy,vec2(-0.45399,0.89101))/"+f(PLATE.H)+"+0.5+0.06)/0.98);",
       "float bkFin=step(5.5,bkK)*(1.0-step(6.5,bkK))*step(0.0,bkFu.x)*step(bkFu.x,1.0)*step(0.0,bkFu.y)*step(bkFu.y,1.0); bkDu=mix(bkDu,clamp(bkFu,0.0,1.0),step(5.5,bkK));",
       "vec3 bkD=texture2D(uDec,vec2((bkCol+bkDu.x)/uDecG.x,1.0-(bkRow+1.0-bkDu.y)/uDecG.y)).rgb*max(bkDin,bkFin);",
       "b0=mix(b0,mix(uPlBg,vec3(0.578,0.005,0.012),bkRed),bkD.r); b0=mix(b0,mix(uPlFg,vec3(0.86),bkRed),bkD.g); b0=mix(b0,mix(vAcc,vec3(0.86),bkRed),bkD.b);",
-      /* the radiator vent behind the louvre fins */
-      "float bkVx=vLoc.x+(vLoc.y-0.742)*0.447; float bkVent=step(0.5,bkTn)*(1.0-step(1.5,bkTn))*(1.0-step(0.5,bkK))*step(0.6,bkAN.z)*step(0.286,bkVx)*step(bkVx,0.462)*step(abs(vLoc.y-0.742),0.060);",
-      "b0=mix(b0,vec3(0.012),bkVent); diffuseColor.rgb=b0;",
-      "float bkPl=step(0.5,bkTn)*(1.0-bkVent); float bkMk=0.0;",
+      "diffuseColor.rgb=b0;"+(std?"":" diffuseColor.rgb*=1.0-0.45*vMat.x;"),   /* (brief 116: the Fire TV's plain light knows no metal: bare aluminium came out as white plastic; the metals are darker there and keep their highlight, below) */
+      "float bkPl=step(0.5,bkTn); float bkMk=0.0;",
       /* the seat cover: gripper ribs across it */
       "float bkRib=0.0; if(bkK>4.5&&bkK<5.5){ bkRib=(1.0-smoothstep(0.30,0.55,abs(fract(vLoc.x/0.026)-0.5)*2.0))*(1.0-smoothstep(0.4,0.9,bkFW/0.026)); diffuseColor.rgb*=0.80+0.55*bkRib; }",
       /* the tyres: moulded marks and a raised ring on the sidewalls (the physically based tiers) */
@@ -348,7 +309,7 @@ export function drawPlate(x,rr,fit,px,py,cell,R,t){
 const _a=new THREE.Vector3(), _b=new THREE.Vector3(), _c=new THREE.Vector3(), _q1=new THREE.Quaternion(), _s1=new THREE.Vector3(1,1,1);
 const _m1=new THREE.Matrix4(), _m2=new THREE.Matrix4(), _m3=new THREE.Matrix4(), _S=new THREE.Matrix4(), _F=new THREE.Matrix4(), _fw=new THREE.Vector3();
 /* the number plates' fixed local matrices: the front plate (on the bars: it turns with them) and the two side plates */
-const PLATE_F=new THREE.Matrix4().compose(new THREE.Vector3(0.508,1.035,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI/2,27*Math.PI/180,"ZYX")),new THREE.Vector3(0.25,0.215,1));   /* brief 99: parallel to the fork (27 deg), above the fender */
+const PLATE_F=new THREE.Matrix4().compose(new THREE.Vector3(PLATE.X,PLATE.Y,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI/2,27*Math.PI/180,"ZYX")),new THREE.Vector3(PLATE.W,PLATE.H,1));   /* brief 99: parallel to the fork (27 deg), above the fender */
 export const PLATE_L=[PLATE_F,
   new THREE.Matrix4().compose(new THREE.Vector3(-0.42,0.835,0.1505),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,-0.03)),new THREE.Vector3(0.30,0.205,1)),
   new THREE.Matrix4().compose(new THREE.Vector3(-0.42,0.835,-0.1505),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI,0.03)),new THREE.Vector3(0.30,0.205,1))];

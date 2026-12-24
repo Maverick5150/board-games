@@ -87,7 +87,7 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
    published, only the reference the lobby counts the changes against; a saved season keeps the rules it was made with (season.js stores them) */
 var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,real:"real",cards:"auto"};
 var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,real:"real",cards:"auto"};   /* (real: "Real riders' strength", brief 65/77: Realistic for a new season; STD_WAR has it too, so it is not counted as a changed War rule) */
-var cfg={series:"sx",sid:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,war:{}};
+var cfg={series:"sx",sid:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",war:{}};
 var G=null, gen=0, timer=null, busy=false, intent=0, skipQ=false;   /* skipQ: "Skip to the finish" confirmed while a battle plays (never lost) */
 var ui={view:"season",rc:null,finished:-1,winShown:-1,result:false,rulesOpen:false,cont:false,order:[],lap:0,lastCards:{},bikes:{},sayN:0,
   pendRound:null,pendSeason:null,lastDone:null,showAll:false,shown:false,sheetGo:null,log:[],flipBusy:false,newOk:false};
@@ -107,7 +107,7 @@ function warOpts(){ var o={}, k, w=cfg.war||{}; for(k in DEF_WAR) o[k]=DEF_WAR[k
   /* Real riders' strength: a setting saved before the row (it has the old "Real form" switch and no strength) keeps its meaning: form off = Off, form on = the old edges */
   if(w.real===undefined&&w.form!==undefined) o.real=w.form?"form":"off"; o.form=o.real==="form";
   return o; }
-function seasonOpts(){ return {length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill}; }
+function seasonOpts(){ return {length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill,quali:cfg.quali,fantasy:cfg.fantasy}; }
 function liveGame(){ return !!(G&&!G.over); }
 function setupShown(){ return $("setup").style.display!=="none"; }
 function paused(){ return !!G&&setupShown(); }
@@ -131,7 +131,7 @@ function hubHref(){ var B=BG(); return B&&B.back&&B.back.hub?B.back.hub():"../in
    sheets that are not part of the show silence it; a save keeps its memory. The race view tells it what is on screen through ONE function,
    annShown: the 2D view calls it for the crash, the holeshot and the flag, the 3D view will call it for a pass and a lapped rider too.
    Settings (On / Captions only / Off, Chatter, volume, the two voices) are kept on this device; Off adds nothing to the page and slows nothing. */
-var BOOTH=null, QUIET_BOXES=["boardBox","fullBox","newBox","lineBox","skipBox","timesBox"], capEls=null;
+var BOOTH=null, QUIET_BOXES=["boardBox","fullBox","newBox","lineBox","skipBox","timesBox","qualBox","pickBox","fanBox"], capEls=null;
 function annOn(){ return !!(BOOTH&&BOOTH.callsRace()); }
 function annFeed(ev){ if(BOOTH&&G) try{ BOOTH.feed(G,ev); }catch(e){} }
 function annShown(kind,info){ if(BOOTH) try{ BOOTH.shown(kind,info); }catch(e){} }
@@ -560,12 +560,14 @@ function drawRules(){
     });
     box.appendChild(ruleRow("fill","Fill the gate","choice",[["full","The year's full program"],["roster","Real riders only (smaller races)"]],0,cfg.fill,"When the research lists fewer riders than the night needs, labelled privateers (made-up names) fill the gate; or race with the real riders only.",function(v){ cfg.fill=v; drawSetup(); }));
     box.appendChild(ruleRow("nonTitle","Rounds that paid no points","bool",null,0,cfg.nonTitle,"A few early nights were exhibitions (no championship points). On: race them too.",function(v){ cfg.nonTitle=!!v; drawSetup(); }));
+    if(MX.Quali) box.appendChild(ruleRow("quali","Qualifying laps","bool",null,null,cfg.quali!=="off","Before every round all the riders do two timed sessions on that track. You see how everybody did, and the races follow it: a rider who is quick today is quick in the race too.",function(v){ cfg.quali=v?"on":"off"; drawSetup(); }));   /* fix49 */
+    if(MX.Fantasy&&cfg.quali!=="off") box.appendChild(ruleRow("fantasy","Fantasy top five","bool",null,null,cfg.fantasy!=="off","After qualifying you pick who finishes 1st to 5th, and who takes the bonus place. Points for every round, against the two announcers.",function(v){ cfg.fantasy=v?"on":"off"; drawSetup(); }));
     box.appendChild(ruleRow("others","Races without you","choice",[["ask","Ask: watch or sim"],["sim","Always sim to results"]],null,cfg.others,"The other heat, or the LCQ when you went straight to the Main. The Main is always shown.",function(v){ cfg.others=v; drawSetup(); }));
   });
   syncRules();
 }
 function changedRules(){ var o=warOpts(), n=0, k; for(k in STD_WAR) if(k!=="cards"&&String(o[k])!==String(STD_WAR[k])) n++; if(o.jokersWild&&!STD_WAR.jokersWild) n++;   /* (his War screen counts "Jokers: shuffled in" and "Jokers are wild" as two changes; here one row does both: 5 as on his screen) */
-  if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; return n; }
+  if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; if(cfg.quali==="off"||cfg.fantasy==="off") n++; return n; }
 function syncRules(){
   var n=changedRules(), open=ui.rulesOpen;
   $("rulesDesc").textContent=n?n+(n===1?" rule":" rules")+" changed from Three-card War":"Three-card War, the year's real program. Open it to change any rule.";
@@ -826,7 +828,7 @@ if(window.MutationObserver){
 function applySettings(s){
   s=s||{}; cfg.series=LONG[s.series]?s.series:"sx"; cfg.sid=s.sid||null; cfg.humans=s.humans!=null?clamp(+s.humans|0,0,8):1; cfg.length=RD.MODE_OF[s.length]||"real";
   cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.auto=!!s.auto; cfg.others=s.others==="sim"?"sim":"ask"; cfg.fill=s.fill==="roster"?"roster":"full";
-  cfg.nonTitle=s.nonTitle!==false; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
+  cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
   setSpeedSeg(); setSkillSeg(); setAuto(cfg.auto); drawSetup();
 }
 var saveBar=Saves.bar({game:GAME,el:$("svbar"),version:1,snapNote:"exactly as it is now",saveToast:"Season saved",
@@ -955,7 +957,9 @@ function renderSeason(){
     ui.goSim=!nx.humanIn&&!final&&cfg.others==="sim"&&G.humans.length>0;
     setBtn(go,ui.goSim?"Sim to results":nx.humanIn||final?"To the gate":"Watch",ui.goSim?"":"play");
     sim.hidden=nx.humanIn||ui.goSim;   /* mxlaps: any race you are not in (the Main too) can be simmed */
+    if(qlDue()){ setBtn(go,"To qualifying","play"); sim.hidden=true; }   /* fix49: a new round begins with its qualifying */
   }
+  fanSeason();   /* fix49: today's fastest, the two buttons, the fantasy table */
   /* the calendar */
   $("calList").innerHTML=G.cal.map(function(c,i){
     var done=i<G.ri, nxt=i===G.ri&&!G.over, res=G.results.filter(function(r){ return r.ri===i; })[0], w=res?G.riders[res.winner]:null;
@@ -963,8 +967,8 @@ function renderSeason(){
       '<span class="mx-cal__w">'+(w?esc(w.name):nxt?"Next":c.title?"":"exhibition")+"</span></li>";
   }).join("");
   var none=!G.results.length;
-  $("standList").innerHTML=none?'<li class="is-gap">The points start after round 1. The real top riders of '+G.year+': '+esc(realTop(4))+'.</li>':standRows(L,onTV()?20:10);
-  $("fullBtn").hidden=none||L.length<=(onTV()?20:10);
+  $("standList").innerHTML=none?'<li class="is-gap">The points start after round 1. The real top riders of '+G.year+': '+esc(realTop(4))+'.</li>':standRows(L,onTV()?(fanAny()?9:20):10);
+  $("fullBtn").hidden=none||L.length<=(onTV()&&!fanAny()?20:10);
   var T=teamTable();
   $("teamList").innerHTML=T.length?T.slice(0,onTV()?10:8).map(function(r){ return '<li><span class="mx-st__p">'+r.place+'</span><span class="mx-mk" style="'+A.mkStyle(r.make)+'">'+esc(r.make)+'</span><span class="mx-st__n"></span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.wins?plural(r.wins,"win"):"")+"</span></li>"; }).join(""):
     '<li class="is-gap">After the first round</li>';
@@ -975,11 +979,11 @@ function setBtn(b,text,ic){ b.innerHTML=(ic?icon(ic):"")+esc(text); }
 $("goBtn").addEventListener("click",function(){
   if(!G||busy) return;
   if(G.over){ openWin(); return; }
-  if(lineupDue()){ var t=$("goBtn").textContent.trim(); openLineup(ui.goSim?simNow:enterRace,t||"To the gate"); return; }
+  if(lineupDue()){ var t=$("goBtn").textContent.trim(); if(qlOn()) t=goWord(); preRound(ui.goSim?simNow:enterRace,t||"To the gate"); return; }
   if(ui.goSim){ simNow(); return; }
   enterRace();
 });
-$("simBtn").addEventListener("click",function(){ if(!G||busy||G.over) return; if(lineupDue()){ openLineup(simNow,"Sim to results"); return; } simNow(); });
+$("simBtn").addEventListener("click",function(){ if(!G||busy||G.over) return; if(lineupDue()){ preRound(simNow,"Sim to results"); return; } simNow(); });
 $("saveBtn").addEventListener("click",function(){ if(!G||G.over) return; var ok=Saves.put(GAME,"save",pack()); toast(ok?"Season saved: Load saved game brings it back":"Couldn't save (storage blocked?)",{icon:"save"}); saveBar.refresh(); });
 $("fullBtn").addEventListener("click",function(){
   var L=S.standings(G), top=L.length?L[0].pts:0;
@@ -1046,7 +1050,7 @@ function load3D(){
   if(!imp){ v3state="failed"; return; }
   v3state="loading"; v3loadT=Date.now(); qualityAttr();
   setTimeout(function(){ if(v3state==="loading") released3D(); },V3LOADMAX+50);   /* a load that hangs (a stalled network) holds the race no longer: the 2D track rides on until the view comes */
-  var pre=MX.Course&&MX.Layouts&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js"].map(loadScript));
+  var pre=MX.Course&&MX.Layouts&&MX.Site&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js","data/real.js","data/ground.js","site.js"].map(loadScript));
   pre.then(function(){ return imp(new URL("race3d.js",location.href).href); }).then(function(m){
     if(!m||!m.supported||!m.supported()){ v3state="failed"; v3gl=false; mode3D(); drawGfx(); released3D(); return; }   /* (no WebGL2 here after all: the classic 2D view for this visit) */
     try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); }
@@ -2721,10 +2725,18 @@ function openPodium(){
     '<ol class="mx-tops">'+L.slice(0,5).map(function(r){ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="podGo" type="button">'+(G.over?"The champion":"Season standings")+"</button></div>";
   /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if(!(BCM&&BCM.plays())&&!reduced()) Sound.sfx("win"); /* [/bcast] */
-  sheetOpen($("podBox"),{focus:"#podGo",onClose:function(reason){ if(reason!=="go"){ annLeave(G.over?"season":""); setView("season"); if(G.over) finishSeason(); else drive(); } }});
+  if(fanDue()) $("podGo").textContent="Fantasy points";   /* fix49 */
+  sheetOpen($("podBox"),{focus:"#podGo",onClose:function(reason){ if(reason!=="go") afterPodium(); }});
   fitCond($("podSheet"));
-  $("podGo").addEventListener("click",function(){ sheetClose($("podBox"),"go"); annLeave(G.over?"season":""); setView("season"); if(G.over) finishSeason(); else drive(); });
+  $("podGo").addEventListener("click",function(){ sheetClose($("podBox"),"go"); afterPodium(); });
 }
+/* the podium is closed: the round's fantasy points (fix49), then the season (or its champion) */
+function afterPodium(){
+  annLeave(G.over?"season":""); setView("season");
+  if(fanDue()){ setTimeout(function(){ if(!G) return; if(setupShown()||sheetUp()) afterFan(); else openFan(afterFan); },60); return; }
+  afterFan();
+}
+function afterFan(){ if(!G) return; if(G.over) finishSeason(); else drive(); }
 /* ---- the record book (records.js): ONE entry when a season is over (never on Quit / Menu / New season). The rows are the RIDERS of the final standings (every place its own
    number, as the Victory list shows them): every person who raced, then the best of the pros, 16 at most (the record book's limit); each person is a human, every pro a computer.
    The play clock counts only while the page is on screen, and is kept in a save (rms). ---- */
@@ -2745,7 +2757,7 @@ function recordSeason(){
     var bits=[G.year+" "+SHORTS[G.series], o.length==="half"?"Half length":"Real length"];
     if(war.version&&war.version!=="three") bits.push("Classic War");
     Records.add({game:GAME, ver:String(war.version||"three"), vname:bits.join(" \u00b7 "), mode:G.humans.length>1?"hot":"solo", gid:ui.rid, mins:Math.round(recPlayMs()/60000),
-      players:take.map(function(r){ return {name:G.riders[r.id].name, cpu:!r.human, skill:r.human?null:normSkill(o.skill), place:Math.min(99,r.place), score:r.pts, text:plural(r.pts,"pt")}; })});
+      players:take.map(function(r){ return {name:G.riders[r.id].name, cpu:!r.human, skill:r.human?null:normSkill(o.skill), place:Math.min(99,r.place), score:r.pts, text:plural(r.pts,"pt")+(r.human?fanText(r.id):"")}; })});
   }catch(e){}
 }
 function finishSeason(){
@@ -2772,6 +2784,7 @@ function openWin(){
     '<li class="bg-stat"><b>'+ch.wins+'</b><span>champion\'s wins</span></li>');
   var ch=S.nextChoices(G,IDX), NW=S.nextWords(ch), bN=$("winNext"), bO=$("winOther");   /* brief 107: Next season is the main button (same series, the next year that has data), then the same year's other series */
   bN.hidden=!ch.next; if(ch.next) setBtn(bN,NW.main,"play"); bO.hidden=!ch.other; if(ch.other) bO.textContent=NW.other;
+  var fw=fanChampion(); if(fw) $("winSub").textContent+=" Fantasy top five: "+fw.name+(isYou(fw.name)?" win":" wins")+" with "+plural(fw.pts,"point")+".";   /* fix49 */
   if(NW.note) $("winSub").textContent+=" "+NW.note;
   closeSheets();
   B.win.open($("winBox"),{focus:ch.next?"#winNext":"#winAgain"});
@@ -2873,7 +2886,7 @@ function openLineup(go,label){
   var mine=me.map(function(h){ var col=cols.filter(function(x){ return x.ids.indexOf(h)>=0; })[0]; return col?(me.length>1?G.riders[h].name+": ":"You ride ")+col.label:null; }).filter(Boolean);
   $("lineSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(G.ri+1)+" of "+G.cal.length+" · "+esc(c.city||c.venue)+'</span>'+
     '<h2 class="bg-sheet__title" id="lineTitle">'+(heats.length>1?"Tonight's heats":heats.length?"Tonight's "+esc(heats[0].label):"The gate")+"</h2>"+
-    '<p class="bg-sheet__sub">'+(heats.length>1?"Balanced by team: every team's riders are split as evenly as they can be over the heats, and the top seeds alternate between them as in qualifying.":"Every rider on the gate, in gate-pick order.")+(mine.length?" <b>"+esc(mine.join(" · "))+".</b>":"")+"</p></div>"+
+    '<p class="bg-sheet__sub">'+(heats.length>1?"Balanced by team: every team's riders are split as evenly as they can be over the heats, and "+(qlNow()?"the fastest in qualifying alternate between them.":"the top seeds alternate between them as in qualifying."):"Every rider on the gate, in gate-pick order"+(qlNow()&&!F.direct?": the fastest in qualifying picks first.":"."))+(mine.length?" <b>"+esc(mine.join(" · "))+".</b>":"")+"</p></div>"+
     '<div class="mx-lu'+(cols.length>1?" is-multi":"")+'" style="--lu-cols:'+cols.length+'">'+html+"</div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="lineGo" type="button" data-icon="play">'+esc(label)+'</button><button class="bg-btn bg-btn--ghost bg-btn--lg" id="lineSeason" type="button">Season</button></div>';
   var B=BG(); if(B&&B.icon) $("lineSheet").querySelectorAll("[data-icon]").forEach(function(el){ el.insertAdjacentHTML("afterbegin",B.icon(el.getAttribute("data-icon"))); });
@@ -2882,13 +2895,149 @@ function openLineup(go,label){
   $("lineSeason").addEventListener("click",function(){ sheetClose($("lineBox")); renderSeason(); });
 }
 
+/* ================= fix49: qualifying and the fantasy top five (quali.js, fantasy.js: the model; briefs 108 A, 109) =================
+   The CEO (2026-12-24): "the fantasy motocross, where everybody picks their top 5 riders ... where they show you the qualifying laps and how everybody did". A new round of a season that has them
+   (G.o.quali / G.o.fantasy "on"): "To qualifying" -> the qualifying sheet -> everybody's six picks, one person after the other -> the line-up -> the gate. After the round's podium: the points. The
+   season screen keeps the round's times and the picks one press away and shows the fantasy table. A season saved before has neither key: qlOn() and faOn() are false and the page is what it was. */
+var QL=MX.Quali||null, FA=MX.Fantasy||null;
+function roundKey(){ return gen+"|"+G.ri; }
+function qlOn(){ return !!(QL&&G&&!G.over&&QL.on(G)); }
+function qlNow(){ var q=qlOn()&&G.ql?G.ql[G.ri]:null; return q&&q.rows?q:null; }   /* this round's times, once they are ridden */
+function qlDue(){ return qlOn()&&lineupDue()&&ui.qualSeen!==roundKey(); }
+function faOn(){ return !!(FA&&G&&FA.on(G)); }
+function faNow(){ return faOn()&&G.fan&&G.fan.rounds?G.fan.rounds[G.ri]||null:null; }
+function faPeople(F){ return Object.keys(F.sheets).filter(function(k){ return F.sheets[k].kind==="human"; }); }
+function rowRider(r){ return G.riders[r.id]||{id:r.id,name:r.name,plate:r.plate,bike:r.bike,kind:"local"}; }
+function isYou(n){ return /^you$/i.test(String(n||"")); }
+function goWord(){ var nx=S.next(G); return ui.goSim?"Sim to results":nx.humanIn||nx.kind==="main"||nx.kind==="moto"?"To the gate":"Watch"; }
+/* the next person who has not said his top five yet (asked once a round); null = nobody */
+function pickNext(){
+  if(!faOn()||G.over) return null; var F=FA.ensure(G); if(!F||F.locked) return null;
+  if(!ui.asked||ui.asked.k!==roundKey()) ui.asked={k:roundKey(),s:{}};
+  return faPeople(F).filter(function(k){ return !ui.asked.s[k]&&!FA.done(G,k); })[0]||null;
+}
+/* before the first race of a round: what is still to come, one sheet after the other */
+function preRound(go,label){
+  if(qlDue()){ var q=QL.ensure(G); ui.qualSeen=roundKey(); if(q){ if(faOn()) FA.ensure(G); save(); openQuali(function(){ preRound(go,label); }); return; } }
+  var k=pickNext(); if(k){ openPicks(k,function(){ preRound(go,label); }); return; }
+  openLineup(go,label);
+}
+function sheetHead(eye,id,title,sub){ return '<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">'+esc(eye)+'</span><h2 class="bg-sheet__title" id="'+id+'">'+esc(title)+"</h2>"+(sub?'<p class="bg-sheet__sub">'+esc(sub)+"</p>":"")+"</div>"; }
+function backToSeason(){ if(!G||setupShown()) return; save(); if(ui.view==="season") renderSeason(); setTimeout(function(){ if(onTV()&&!sheetUp()) focusTV($("goBtn")); },60); }
+
+/* ---- the qualifying sheet: go = what comes next (null: opened from the season screen) ---- */
+function openQuali(go){
+  var q=qlNow(); if(!q) return;
+  var c=G.cal[q.ri], sh=/practice/i.test(q.ses[0])?["P1","P2"]:["Q1","Q2"], me=G.humans, top=q.rows[0], tv=onTV(), last=-1, out=q.rows.some(function(r){ return r.extra; });
+  q.rows.forEach(function(r,i){ if(r.in) last=i; });
+  function lap(i,t){ return sh[i]+"\u00a0"+(t==null?"crashed":QL.fmt(t)); }
+  var tight=!tv&&top.best>=60000;   /* a phone and laps of a minute and more: the two laps have their line for themselves, the bike goes down to the next one */
+  var rows=q.rows.map(function(r,i){ var st=r.extra?"":QL.story(G,r.id), mine=me.indexOf(r.id)>=0, low=[tight?r.bike:"",r.town?"from "+r.town:""].filter(Boolean).join(" \u00b7 ");
+    return '<li class="'+(mine?"is-me":r.extra?"is-home":"")+(tv?" bg-focus":"")+'"'+(tv?' data-focus tabindex="-1"':"")+'><span class="mx-ql__p">'+r.place+"</span>"+plateHTML(rowRider(r))+'<span class="mx-ql__n">'+nameHTML(rowRider(r))+'</span><b class="mx-ql__t">'+esc(QL.fmt(r.best))+"</b>"+
+      '<span class="mx-ql__s"><span>'+esc([tight?"":r.bike,lap(0,r.t1),lap(1,r.t2)].filter(Boolean).join(" \u00b7 "))+'</span><span class="mx-ql__g">'+(r.place===1?"fastest":"+"+(r.gap/1000).toFixed(3))+"</span></span>"+
+      (low||st?'<span class="mx-ql__h">'+(low?"<i>"+esc(low)+"</i>":"")+(low&&st?" \u00b7 ":"")+esc(st)+"</span>":"")+(r.prov?'<span class="mx-ql__h">'+(isYou(r.name)?"You race anyway: a provisional start":"Races anyway: a provisional start")+"</span>":"")+"</li>"+
+      (i===last&&out?'<li class="is-cut">The cut: '+esc(QL.fmt(q.bubble))+". The "+q.cut+" above race today, the riders below go home.</li>":""); }).join("");
+  var own=me.map(function(h){ var r=QL.rowOf(q,h); return r?(me.length>1?r.name+" ":"")+ord(r.place)+", "+QL.fmt(r.best)+(r.note?" ("+r.note+")":""):null; }).filter(Boolean), k=go?pickNext():null;
+  $("qualSheet").innerHTML=sheetHead("Round "+(q.ri+1)+" of "+G.cal.length+" · "+(c.venue||c.city),"qualTitle",q.title+" · "+q.city,"Two sessions, "+sh[0]+" and "+sh[1]+", and the best lap counts: this is how everybody did on this track today.")+
+    '<div class="mx-qw"><p class="is-hot"><b>Fastest today:</b> #'+top.plate+" "+esc(top.name)+", "+esc(QL.fmt(top.best))+"</p><p><b>The track:</b> "+esc(q.kind)+"</p>"+(own.length?'<p class="is-hot"><b>'+(me.length>1?"Your riders":"You")+":</b> "+esc(own.join(" · "))+"</p>":"")+"</div>"+
+    '<ol class="mx-ql">'+rows+"</ol>"+
+    '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="qualGo" type="button">'+(!go?"Close":k?"Pick the top five":"The line-up")+"</button>"+(go?'<button class="bg-btn bg-btn--ghost bg-btn--lg" id="qualSeason" type="button">Season</button>':"")+"</div>";
+  sheetOpen($("qualBox"),{focus:"#qualGo",onClose:function(reason){ if(reason!=="go") backToSeason(); }});
+  $("qualGo").addEventListener("click",function(){ if(!go){ sheetClose($("qualBox")); return; } sheetClose($("qualBox"),"go"); go(); });
+  if($("qualSeason")) $("qualSeason").addEventListener("click",function(){ sheetClose($("qualBox")); });
+}
+
+/* ---- the picks: six places, the riders by today's time; tap a place, tap a rider (a place tapped again gives its rider back) ---- */
+function finalWords(ri){ var F=S.calFormat(G,G.cal[ri]).finals; return F.races>1?"the overall of the "+(F.races===2?"two ":F.races===3?"three ":"")+(F.kind==="moto"?"motos":"Mains"):F.kind==="moto"?"the moto":"the "+(F.label||"Main Event"); }
+function openPicks(key,go){
+  var F=FA.ensure(G), q=qlNow(), s=F&&F.sheets[key]; if(!s||!q||F.locked){ if(go) go(); return; }
+  var many=faPeople(F).length>1, n=F.bonus?6:5, slot=0, slots=[], i, box=$("pickSheet");
+  function all(){ return s.p.concat(F.bonus?[s.b]:[]); }
+  function lab(j){ return j<5?FA.slotName(F,j):"Bonus place: "+FA.slotName(F,5); }
+  function hop(){ var a=all(), k, j, s0=slot<0?0:slot; for(k=0;k<n;k++){ j=(s0+k)%n; if(!a[j]){ slot=j; return; } } slot=-1; }   /* the next empty place, from the one just filled on; -1 = all are filled */
+  hop();
+  for(i=0;i<n;i++) slots.push('<button type="button" data-sl="'+i+'"></button>');
+  box.innerHTML=sheetHead("Fantasy top five · round "+(F.ri+1)+" · "+q.city,"pickTitle",many?s.name+", pick your top five":"Pick your top five","Who finishes 1st to 5th in "+finalWords(F.ri)+"?"+(F.bonus?" And who finishes exactly "+FA.slotName(F,5)+"?":""))+
+    '<div class="mx-pk"><div class="mx-pk__s" role="group" aria-label="Your picks">'+slots.join("")+"</div>"+
+    '<ol class="mx-pk__l" aria-label="The riders, the fastest today first">'+QL.racers(q).map(function(r){ var st=[r.note,QL.story(G,r.id)].filter(Boolean).join(" · "); return '<li><button type="button" data-rd="'+esc(r.id)+'"><span class="mx-ql__p">'+r.place+"</span>"+plateHTML(rowRider(r))+'<span class="mx-ql__n">'+nameHTML(rowRider(r))+'<span class="mx-pk__tag"></span></span><b class="mx-ql__t">'+esc(QL.fmt(r.best))+"</b>"+
+      (st?'<span class="mx-ql__h">'+esc(st)+"</span>":"")+"</button></li>"; }).join("")+"</ol></div>"+
+    '<p class="mx-pk__rule">Points: the exact place 25, 22, 20, 18, 17; one place off 10; else in the top five 5'+(F.bonus?"; the bonus place 25":"")+".</p>"+
+    '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="pickDone" type="button">Done</button><button class="bg-btn bg-btn--secondary bg-btn--lg" id="pickAuto" type="button">Fill in for me</button><button class="bg-btn bg-btn--ghost mx-pk__no" id="pickSkip" type="button">No picks today</button></div>';
+  function sync(){
+    var a=all(), left=a.filter(function(x){ return !x; }).length, d=$("pickDone");
+    box.querySelectorAll("[data-sl]").forEach(function(b){ var j=+b.getAttribute("data-sl"), r=a[j]?QL.rowOf(q,a[j]):null, on=j===slot; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",String(on));
+      b.innerHTML='<span class="mx-pk__sl">'+esc(lab(j))+"</span>"+(r?plateHTML(rowRider(r))+'<span class="mx-pk__sn mx-res__n">'+esc(r.name)+"</span>":'<span class="mx-pk__sn is-none">'+(on?"Now pick a rider":"Empty")+"</span>"); });
+    box.querySelectorAll("[data-rd]").forEach(function(b){ var j=a.indexOf(b.getAttribute("data-rd")); b.classList.toggle("is-used",j>=0); b.querySelector(".mx-pk__tag").textContent=j>=0?FA.slotName(F,j):""; });
+    d.disabled=left>0; d.textContent=left?left+" more to pick":"Done"; $("pickAuto").disabled=!left;
+    fitCond(box);
+  }
+  function placed(){ save(); sync(); if(!$("pickDone").disabled) focusTV($("pickDone")); }
+  box.onclick=function(e){
+    var b=e.target.closest?e.target.closest("[data-sl],[data-rd]"):null, a=all(); if(!b||F.locked) return;
+    if(b.hasAttribute("data-sl")){ var j=+b.getAttribute("data-sl"); if(a[j]&&j===slot){ FA.pick(G,key,j,null); save(); } slot=j; sync(); return; }
+    var id=b.getAttribute("data-rd"), at=a.indexOf(id);
+    if(at>=0&&(at===slot||slot<0)){ FA.pick(G,key,at,null); slot=at; save(); sync(); return; }   /* a rider tapped again leaves the sheet */
+    if(slot<0){ toast("Every place is filled: tap the place you want to change first."); return; }
+    FA.pick(G,key,slot,id); hop(); placed();
+  };
+  function leave(){ if(!ui.asked||ui.asked.k!==roundKey()) ui.asked={k:roundKey(),s:{}}; ui.asked.s[key]=1; save(); sheetClose($("pickBox"),"go"); if(go) go(); else backToSeason(); }
+  $("pickDone").addEventListener("click",leave);
+  $("pickAuto").addEventListener("click",function(){ FA.auto(G,key); hop(); placed(); });
+  $("pickSkip").addEventListener("click",function(){ FA.skip(G,key); leave(); });
+  sync();
+  sheetOpen($("pickBox"),{focus:onTV()?".mx-pk__l button":".mx-pk__s button",onClose:function(reason){ if(reason!=="go") backToSeason(); }});
+  fitCond(box);
+}
+
+/* ---- the points: a person's six picks, everybody's points of the round and of the season ---- */
+function fanShown(){ if(!faOn()||!G.fan) return null; var F=G.over?null:faNow(); if(F&&F.locked&&!F.old) return F; var r=G.results[G.results.length-1], L=r?FA.at(G,r.ri):null; return L&&!L.old&&L.locked?L:null; }   /* the round under way once its picks are closed, else the last one */
+function fanDue(){ if(!faOn()||!G.results.length) return false; var r=G.results[G.results.length-1], F=FA.at(G,r.ri); return !!(F&&F.res&&!F.old&&ui.fanSeen!==gen+"|"+r.ri); }
+function fanChampion(){ if(!G||!G.over||!faOn()) return null; var T=FA.standings(G); return T.length&&T[0].pts>0?T[0]:null; }
+function fanText(id){ if(!faOn()) return ""; var r=FA.standings(G).filter(function(x){ return x.key===id; })[0]; return r&&r.rounds?", fantasy "+ord(r.place)+" ("+r.pts+")":""; }   /* (the record book: "312 pts, fantasy 2nd (640)") */
+function fanRows(F){   /* the season's table; F: with the points of that round */
+  return FA.standings(G).map(function(r){ var by=F&&F.res?F.res.byKey[r.key]:null; return '<li class="'+(r.kind==="human"?"is-me":"")+'"><span class="mx-st__p">'+r.place+'</span><span class="mx-st__n">'+esc(r.name)+(!F&&onTV()?"":r.kind==="fan"?' <span class="mx-st__x">a fan</span>':r.kind==="booth"?' <span class="mx-st__x">announcer</span>':"")+'</span><span class="mx-st__g">'+(F&&F.res?by?"+"+by.pts+" today":"":r.best?"best "+r.best:"")+'</span><span class="mx-st__v">'+r.pts+"</span></li>"; }).join("");
+}
+function openFan(go){
+  var F=fanShown(); if(!F){ if(go) go(); return; }
+  var c=G.cal[F.ri], res=F.res, ppl=faPeople(F), T=FA.standings(G), nr=T.reduce(function(m,r){ return Math.max(m,r.rounds); },0), fin=S.calFormat(G,c).finals, miss=fin.kind==="moto"?"not in the motos":fin.races>1?"not in the Mains":"not in the "+(fin.label||"Main Event");
+  var HOW={"exact":"exact!","one off":"one place off","in the five":"in the top five"};
+  if(res) ui.fanSeen=gen+"|"+F.ri;
+  var blocks=ppl.map(function(k){ var s=F.sheets[k], by=res?res.byKey[k]:null, head="<h3><span>"+esc(ppl.length>1||!isYou(s.name)?s.name:"Your top five")+"</span>"+(by?"<span>"+plural(by.pts,"point")+"</span>":"")+"</h3>";
+    if(s.skip||!s.p) return '<section class="mx-fn">'+head+'<p class="mx-line">No picks this round.</p></section>';
+    return '<section class="mx-fn">'+head+'<ol class="mx-fn__l">'+s.p.concat(F.bonus?[s.b]:[]).map(function(id,j){ var R=id?G.riders[id]:null, w=by?by.rows[j]:null;
+      return '<li class="'+(w&&w.how==="exact"?"is-exact":w&&!w.pts?"is-zero":"")+'"><span class="mx-fn__s">'+(j<5?FA.slotName(F,j):"Bonus "+FA.slotName(F,5))+"</span>"+(R?plateHTML(R):"<span></span>")+'<span class="mx-fn__n mx-res__n">'+esc(R?R.name:"Nobody")+'</span><span class="mx-fn__h">'+(w&&R?esc((w.place?"finished "+ord(w.place):miss)+(w.how?" · "+HOW[w.how]:"")):"")+'</span><span class="mx-fn__v">'+(w?(w.pts?"+"+w.pts:"0"):"")+"</span></li>"; }).join("")+"</ol></section>"; }).join("");
+  var one=ppl.length===1&&res?res.byKey[ppl[0]]:null, bk=res&&res.best, b=bk?F.sheets[bk]:null, bp=b?res.byKey[bk].pts:0;
+  $("fanSheet").innerHTML=sheetHead("Fantasy top five · round "+(F.ri+1)+" · "+(c.city||c.venue),"fanTitle",!res?"The picks are in":one?(one.pts>=127?"127 points: a perfect round!":plural(one.pts,"point")):"The points of the round",
+      !res?"The points come after "+finalWords(F.ri)+".":b&&bp>0?"Best of the round: "+(isYou(b.name)?"you":b.name)+", with "+plural(bp,"point")+".":"")+
+    '<div class="mx-fnw'+(nr?"":" is-one")+'"><div>'+blocks+"</div>"+(nr?'<section class="mx-fn"><h3><span>The season</span><span>'+plural(nr,"round")+'</span></h3><ol class="mx-st mx-ft">'+fanRows(F)+"</ol></section>":"")+"</div>"+
+    '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="fanGo" type="button">'+(go?(G.over?"The champion":"Season standings"):"Close")+"</button></div>";
+  sheetOpen($("fanBox"),{focus:"#fanGo",onClose:function(reason){ if(reason==="go") return; if(go) go(); else setTimeout(function(){ if(onTV()&&!sheetUp()) focusTV($("goBtn")); },60); }});
+  fitCond($("fanSheet"));
+  $("fanGo").addEventListener("click",function(){ if(!go){ sheetClose($("fanBox")); return; } sheetClose($("fanBox"),"go"); go(); });
+}
+
+/* ---- the season screen: today's fastest, the two buttons, the fantasy table ---- */
+function fanAny(){ return faOn()&&FA.standings(G).some(function(r){ return r.rounds>0; }); }   /* there is a table to show */
+function fanSeason(){
+  var q=qlNow(), F=G.over?null:faNow(), me=G.humans, any=fanAny();
+  $("qualBtn").hidden=!q; $("pickBtn").hidden=!(F&&!F.res); $("nextTwo").hidden=$("qualBtn").hidden&&$("pickBtn").hidden;
+  if(F) $("pickBtn").lastChild.nodeValue=faPeople(F).length>1?"The top fives":"My top five";
+  if(q){ var own=me.length===1?QL.rowOf(q,me[0]):null; $("nextSub").innerHTML+="<br><b>Fastest today:</b> "+esc(q.rows[0].name+" "+QL.fmt(q.rows[0].best)+(own&&own.place>1?" · "+(isYou(own.name)?"you were":own.name)+" "+ord(own.place):"")); }
+  $("fanPanel").hidden=!any; document.body.classList.toggle("mx-fan-on",any); $("fanBtn").hidden=!fanShown()||onTV();
+  if(any) $("fanList").innerHTML=fanRows(null);
+}
+$("qualBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return; openQuali(null); });
+$("pickBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return; var F=faNow(); if(!F) return; if(F.locked){ openFan(null); return; }
+  var L=faPeople(F), i=0; (function next(){ var k=L[i++]; if(k) openPicks(k,i<L.length?next:null); })(); });
+$("fanBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return; openFan(null); });
+
 /* ================= sheets ================= */
 function sheetOpen(el,o){ var B=BG(); el.classList.add("show"); if(luxe()&&!B.sheet.isOpen(el)) B.sheet.open(el,o); else if(!luxe()){ var f=el.querySelector((o&&o.focus)||"button"); if(f) try{ f.focus(); }catch(e){} } }
 function sheetClose(el,reason){ var B=BG(); el.classList.remove("show"); if(B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el,reason); }
-function closeSheets(){ ["resBox","podBox","fullBox","newBox","boardBox","lineBox","skipBox","timesBox"].forEach(function(id){ var el=$(id); if(el.classList.contains("show")||(BG()&&BG().sheet&&BG().sheet.isOpen(el))) sheetClose(el,"go"); }); }
+function closeSheets(){ ["resBox","podBox","fullBox","newBox","boardBox","lineBox","skipBox","timesBox","qualBox","pickBox","fanBox"].forEach(function(id){ var el=$(id); if(el.classList.contains("show")||(BG()&&BG().sheet&&BG().sheet.isOpen(el))) sheetClose(el,"go"); }); }
 function hintSync(){
   var B=BG();
-  if(luxe()) ["resBox","podBox","fullBox","newBox","boardBox","lineBox","skipBox","timesBox"].forEach(function(id){ var el=$(id); if(el&&el.classList.contains("show")&&!B.sheet.isOpen(el)) el.classList.remove("show"); });
+  if(luxe()) ["resBox","podBox","fullBox","newBox","boardBox","lineBox","skipBox","timesBox","qualBox","pickBox","fanBox"].forEach(function(id){ var el=$(id); if(el&&el.classList.contains("show")&&!B.sheet.isOpen(el)) el.classList.remove("show"); });
   /* a sheet closed by Back on the TV (the podium, All riders): the ring goes back to the main action, never left on the page body */
   if(!onTV()) return;
   var tries=0;
@@ -2897,7 +3046,7 @@ function hintSync(){
     setTimeout(function(){
       if(!G||setupShown()) return;
       if(sheetUp()||busy) return again();   /* a sheet still closing, or the next one opening: look again */
-      var a=document.activeElement, shut=a&&a.closest&&a.closest("#resBox,#podBox,#fullBox,#newBox,#winBox,#boardBox,#lineBox,#skipBox,#timesBox");
+      var a=document.activeElement, shut=a&&a.closest&&a.closest("#resBox,#podBox,#fullBox,#newBox,#winBox,#boardBox,#lineBox,#skipBox,#timesBox,#qualBox,#pickBox,#fanBox");
       var fine=a&&a!==document.body&&a.isConnected&&!a.hidden&&!shut&&a.getClientRects().length&&(!a.checkVisibility||a.checkVisibility({visibilityProperty:true}));
       if(!fine) focusTV(mainControl());
     },tries===1?260:180);

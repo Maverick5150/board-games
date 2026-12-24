@@ -53,7 +53,7 @@ function spring(S,i,target,w,z,dt,extra){
    carries them, how deep he crouches, how far forward he leans, how quickly he gets up on the pegs, where he looks, how far back his hips sit */
 function riderStyle(i){
   const h=k=>{ const x=Math.sin((i+1)*12.9898+k*78.233)*43758.5453; return x-Math.floor(x); };
-  return {flare:0.78+0.44*h(1), crouch:(h(2)-0.5)*0.10*PT.sp, pitch:(h(3)-0.5)*0.16*PT.sp, lag:0.05+0.17*h(4), head:(h(5)-0.5)*0.10, up:0.85+0.30*h(6), hip:(h(7)-0.5)*0.07*PT.sp, knee:(h(8)-0.5)*0.10*PT.sp,
+  return {flare:0.78+0.44*h(1), crouch:(h(2)-0.5)*0.10*PT.sp, pitch:(h(3)-0.5)*0.16*PT.sp+PT.bar, lag:0.05+0.17*h(4), head:(h(5)-0.5)*0.10, up:0.85+0.30*h(6), hip:(h(7)-0.5)*0.07*PT.sp, knee:(h(8)-0.5)*0.10*PT.sp,
     absorb:0.88+0.24*h(9), shift:0.80+0.40*h(10), bob:0.7+0.6*h(11), look:0.04+0.07*h(12), fwdSit:(h(13)-0.5)*0.06*PT.fsk};   /* brief 87: absorb = how much the legs and arms take out of a bump, shift = how far the body swings with the bike's acceleration, bob / look = the idle life, fwdSit = where he sits on the seat */
 }
 export function newRig(i){
@@ -270,6 +270,9 @@ function bikePts(){
   const g=BIKE.GRIP, p=BIKE.PEG, s=BIKE.SEAT||null, k=BIKE.KNEE||null;
   return {gx:g.x,gy:g.y,gz:g.z,px:p.x,py:p.y,pz:p.z,sx:s?s.x:-0.20,sy:s?s.y:1.00,kx:k?k.x:0.14,ky:k?k.y:0.84,kz:k?k.z:0.15};
 }
+/* brief 116: THE RIDER ON THE NEW BIKE. Its bars are where a real 450's are: 18 cm nearer to him and 10 cm higher than the old ones, so he sits 10 cm further back (BIKE.SEAT) and more upright (bar: rad, for every stance), and stands with his hips
+   back over the seat (sdx) and his chest as low as before (sdp gives the standing torso its lean back) */
+Object.assign(PT,{bar:-0.20,sdx:0.15,sdp:0.18});
 /* B = the bike's world matrix elements (column-major, 16), st = the per-rider state (CONTRACT.md section 5), dt the last step (s) */
 export function poseRide(rig,Bm,st,dt,out,base){
   const bp=bikePts(), S=rig.S;
