@@ -1,8 +1,9 @@
 // Offline cache for 500 Rummy (bump VERSION to force update)
-const VERSION = "rummy500-v35";
+const VERSION = "rummy500-v36";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./engine.js", "./game.js", "./brain.js", "./cards.js",
-  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
+  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "../ui/cards-photo.js",
+  "../ui/photo/cards/stock-white.webp", "../ui/photo/cards/back-rummy500.webp", "../ui/photo/cards/felt-rummy500.webp",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
   "../ui/art/icon-rummy500-192.png", "../ui/art/icon-rummy500-512.png", "../ui/art/icon-rummy500-maskable-512.png", "../ui/art/hero-rummy500-960.webp"];
