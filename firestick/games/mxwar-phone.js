@@ -126,6 +126,18 @@
       Q + ".mxph-tw{list-style:none;margin:0;padding:.4rem;display:grid;gap:.18rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge)}",
       Q + ".mxph-tw.is-two{grid-auto-flow:column;grid-template-rows:repeat(var(--rows,20),auto);grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.35rem}",
       Q + ".mxph-tw li{display:grid;grid-template-columns:1.5rem auto minmax(0,1fr) auto;align-items:center;gap:.35rem;min-height:1.75rem;padding:0 .4rem;border-radius:.4rem;background:var(--ink-3);font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-1);text-align:left}",
+      Q + ".mxph-tw:not(.is-two) li{grid-template-columns:1.5rem auto minmax(0,1fr) auto auto;gap:.45rem}",
+      Q + ".mxph-tw .mxph-ll{min-width:3.3rem;text-align:right;color:var(--text-2);font-variant-numeric:tabular-nums}",
+      Q + ".mxph-tw .mxph-ll.is-fl{color:#d9b3ff}",
+      Q + ".mxph-tw .mxph-g{min-width:3.6rem;text-align:right;font-variant-numeric:tabular-nums}",
+      Q + ".mxph-stat.is-t b{font:700 var(--fs-lg)/1.15 var(--font-ui)}",
+      Q + ".mxph-stat.is-fl b{color:#d9b3ff}",
+      Q + ".mxph-flagl{padding:.6rem .8rem;border-radius:var(--r-md);background:#4a1f14;font:var(--fw-ui-strong) var(--fs-md)/1.3 var(--font-ui);color:var(--text-1)}",
+      Q + ".mxph-flagl.is-yellow{background:#ffd21f;color:#1a1408}",
+      Q + ".mxph-say{margin:0;padding:.55rem .75rem;border-radius:var(--r-md);background:var(--ink-2);font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-1);text-align:left}",
+      Q + ".mxph-say b{margin-right:.35rem;color:#8ec5ff;font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.08em;text-transform:uppercase}",
+      Q + ".mxph-log{list-style:none;margin:0;padding:.5rem .75rem;display:grid;gap:.3rem;border-radius:var(--r-md);background:var(--ink-2);font:var(--fw-ui) var(--fs-xs)/1.35 var(--font-ui);color:var(--text-2);text-align:left}",
+      Q + ".mxph-log li:first-child{color:var(--text-1)}",
       Q + ".mxph-tw.is-two li{grid-template-columns:1.05rem auto minmax(0,1fr) auto;gap:.2rem;padding:0 .3rem 0 .15rem}",
       /* mxfix1 (review fix): the condensed face ships with the game (mxwar/assets/fonts/, SIL OFL 1.1; the same files and family name as mxwar/index.html) */
       '@font-face{font-family:"MXW Barlow Condensed";src:url("../mxwar/assets/fonts/barlowcondensed-600-latin.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}',
@@ -221,7 +233,8 @@
       var html = '<div class="pgph mxph">' + (st.afk ? api.afkHTML("mxTake") : "") + who;
       if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
       else if (R && (st.ph === "race" || st.ph === "gate")) {
-        if (R.inRace) {
+        if (R.inRace && R.beat) html += liveHTML(st, api);   /* brief 113: the timing page */
+        else if (R.inRace) {
           html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (R.out ? "Out" : R.gate ? "-" : ord(R.you ? R.you.place : R.place)) + "</b><span>of " + R.n + '</span></div><div class="mxph-stat"><b>' + (R.out || R.gate || !R.you ? "-" : R.you.place === 1 ? "Lead" : (R.you.gap || "-")) + "</b><span>to the leader</span></div>" + '<div class="mxph-stat"><b>' + (R.gate ? 0 : R.lap) + "</b><span>lap of " + R.len + "</span></div></div>";
           var handBlock = "";   /* NO CARD BOX (the CEO, 2026-12-21: "the cards shouldn't be on the screen at all ... focus on the race"): the YOU vs TOP CARD panel and the war view are not drawn; Flip and Auto stay */   /* the CEO: always YOU vs the TOP CARD (right under the stats, above everything else); a war at your table adds the war view */
           html += handBlock;
@@ -233,14 +246,15 @@
           else if (!R.gate) html += '<div class="mxph-box' + (R.yellow ? " is-yellow" : "") + '" role="status">' + "<span>" + (R.out ? (R.dnf === "crash" ? "You crashed out of the race." : "You're out of the race.") : R.yellow ? "Yellow flag: no passing there." : R.need && !isAuto ? "Wait for the TV to ask you..." : "Watch the TV.") + "</span></div>";
           if (R.cr && !R.out) html += '<p class="mxph-last">' + (R.cr > 1 ? "You crashed " + R.cr + " times and got back on." : "You crashed and got back on.") + "</p>";
         }
+        html += R.tw && R.tw.length ? timingHTML(R, api) : runHTML(R.top, api);
         if (R.hs) html += '<p class="mxph-last">Holeshot: ' + esc(R.hs) + "</p>";
         if (st.cam && st.cam.on && st.cam.modes && st.cam.modes.length) html += camHTML(st.cam, esc);   /* fix46b: the TV camera (phones do not run 3D: this asks the TV) */
-        html += R.tw && R.tw.length ? timingHTML(R, api) : runHTML(R.top, api);
       } else if (se) {
         html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
         if (se.leader) html += '<p class="mxph-last">Red plate (the points leader): ' + esc(se.leader) + "</p>";
       }
-      if (st.line && st.ph !== "signup") html += '<p class="mxph-last">' + esc(st.line) + "</p>";
+      if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
+      else if (st.line && st.ph !== "signup") html += '<p class="mxph-last">' + esc(st.line) + "</p>";
       if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + " · round " + se.ri + " of " + se.nr + " · " + se.city) + "</p>";
       html += "</div>";
       var act = document.activeElement, numFocus = act && act.id === "mxNum";
@@ -295,6 +309,17 @@
     });
   }
 
+  /* brief 113 (the CEO, 2026-12-24: "the rider's seconds, the rider's time and everything, all the other information should be displayed on everybody's phone"): this rider's race at a glance */
+  function liveHTML(st, api) {
+    var R = st.race, y = R.you, esc = api.esc, pre = R.gate || !y, cell = function (v, l, c) { return '<div class="mxph-stat' + (c ? " " + c : "") + '"><b>' + esc(v) + "</b><span>" + l + "</span></div>"; };
+    var h = '<div class="mxph-stats">' + cell(R.out ? "Out" : pre ? "-" : ord(y.place), "of " + R.n) + cell(R.out || pre ? "-" : y.place === 1 ? "Lead" : y.gap || "-", "to the leader") + cell(R.out || pre || y.place === 1 || y.int == null ? "-" : "+" + (Math.round(Math.abs(y.int) * 10) / 10).toFixed(1), "to the man ahead") +
+      cell(pre ? "-" : y.last || "-", "last lap", "is-t") + cell(pre ? "-" : y.best || "-", y && y.fl ? "best · race's fastest" : "best lap", "is-t" + (y && y.fl ? " is-fl" : "")) + cell(R.gate ? "-" : String(R.lap), "lap of " + R.len) + "</div>";
+    if (!R.gate && (R.out || R.yellow || (y && y.tag === "down"))) h += '<div class="mxph-flagl' + (R.yellow && !R.out ? " is-yellow" : "") + '" role="status">' + (R.out ? (R.dnf === "crash" ? "You crashed out of the race." : "You're out of the race.") : y && y.tag === "down" ? "You are down. Getting back on..." : "Yellow flag: no passing there.") + "</div>";
+    else if (!R.gate && R.cr) h += '<p class="mxph-last">You went down once and got back on.</p>';
+    if (y && y.line) h += '<div class="mxph-you"><p class="mxph-you__line">' + esc(y.line) + "</p></div>";
+    if (st.say) h += '<p class="mxph-say"><b>' + esc(st.say[0]) + "</b> " + esc(st.say[1]) + "</p>";
+    return h;
+  }
   function warHTML(w) {
     return "";   /* NO CARD BOX on the phone (the CEO, 2026-12-21): no war cards drawn; the Flip / Lay war cards button stays */
     var down = Math.min(3, w.down || 0), h = '<div class="mxph-box is-war" role="status"><span class="mxph-pile" aria-hidden="true">';
@@ -342,13 +367,13 @@
   /* mxfix1: two columns (a big gate) write the surname in a condensed face (the TV sends it: r[11], art.js shortNames, the same rule as everywhere) and the
      gaps short (r[10]: "+2.09", "+1:10.3"), so the names read in full on a phone */
   function timingHTML(R, api) {
-    var tw = R.tw, esc = api.esc, n = tw.length, two = n > 24;
+    var tw = R.tw, esc = api.esc, n = tw.length, two = false;   /* (brief 113: one list for every gate: place, number, name, last lap, gap) */
     var mine = two && !tw.every(function (r) { return r[11]; }) && MXA && MXA.shortNames ? MXA.shortNames(tw.map(function (r) { return String(r[3] || ""); })) : null;
-    var h = '<p class="mxph-lbl">Timing · gap to the leader' + (R.fl ? " · fastest lap " + esc(R.fl) : "") + '</p><ol class="mxph-tw' + (two ? " is-two" : "") + '" style="--rows:' + Math.ceil(n / 2) + '" aria-label="Timing">';
+    var h = '<p class="mxph-lbl">Timing · last lap · gap to the leader' + (R.fl ? " · fastest lap " + esc(R.fl) : "") + '</p><ol class="mxph-tw' + (two ? " is-two" : "") + '" style="--rows:' + Math.ceil(n / 2) + '" aria-label="Timing">';
     var cutAt = {}; if (R.cut && R.cut.ls) R.cut.ls.forEach(function (l) { cutAt[l[0]] = l; });   /* brief-47 F1: the advance line falls under the row at the cut, in the live order */
     tw.forEach(function (r, i) {
       var short = r[11] || (mine ? mine[i] : String(r[3] || "").split(" ").pop()), tag = r[5], gap = two && typeof r[10] === "string" ? r[10] : r[4], cl = cutAt[i + 1];
-      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
+      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
     });
     return h + "</ol>" + (R.cut && R.cut.rule ? '<p class="mxph-cutrule">' + esc(R.cut.rule) + "</p>" : "");
   }

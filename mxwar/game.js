@@ -1111,16 +1111,16 @@ function rpGate(){ return !!G&&race3D()&&ui.view==="race"&&!setupShown()&&!sheet
 function rpCss(){
   if($("mxRpCss")) return;
   var st=document.createElement("style"); st.id="mxRpCss";
-  /* (top centre, under the race clock chip: the tower holds the left edge and the YOU card the right one on a TV; the camera button is top-left on a phone) */
-  st.textContent=".mx-rp{position:absolute;top:2.7rem;left:50%;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:.3rem;opacity:0;transform:translate(-50%,-8px);transition:opacity .22s ease,transform .22s ease}"+
-    ".mx-rp.is-on{opacity:1;transform:translate(-50%,0)}"+
-    ".mx-rp__b{font:800 italic .95rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#fff;background:linear-gradient(100deg,#e0001b 0%,#9c0014 100%);padding:.42rem 1.1rem .42rem .7rem;border-left:4px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.5);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%);display:flex;align-items:center;gap:.45rem}"+
+  /* (brief 113, the CEO 2026-12-24: "don't have the words instant replay in the center of the screen because you can't see what's going on. Maybe have it up top or out of the way": one small word at the very top edge, in the place of the race clock while it plays; nothing else over the picture) */
+  st.textContent=".mx-rp{position:absolute;top:.35rem;left:50%;z-index:8;pointer-events:none;opacity:0;transform:translateX(-50%);transition:opacity .22s ease}"+
+    ".mx-rp.is-on{opacity:1}.is-rpon #lapChip{visibility:hidden}"+
+    ".mx-rp__b{font:800 .7rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.3rem .6rem;border-radius:.25rem;display:flex;align-items:center;gap:.4rem}"+
     ".mx-rp__b i{display:inline-block;width:0;height:0;border-style:solid;border-width:.36em 0 .36em .55em;border-color:transparent transparent transparent #fff;transform:scaleX(-1)}"+
     ".mx-rp__l{font:700 .78rem/1 system-ui,'Segoe UI',sans-serif;color:#fff;background:rgba(8,10,14,.84);padding:.32rem .55rem;border-radius:3px;display:flex;gap:.4rem;align-items:center;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}"+
     ".mx-rp__l b{color:#ff3b3b;letter-spacing:.08em}"+
     ".mx-rp__d{width:.5rem;height:.5rem;border-radius:50%;background:#ff2a2a;flex:none;animation:mxRpBl 1s steps(2,start) infinite}"+
     ".mx-rp__s{font:600 .7rem/1 system-ui,sans-serif;color:rgba(255,255,255,.82);background:rgba(8,10,14,.6);padding:.25rem .5rem;border-radius:3px}"+
-    ".mx-rp.is-tv{top:3.3rem;gap:.45rem}.mx-rp.is-tv .mx-rp__b{font-size:1.55rem;padding:.6rem 1.6rem .6rem 1rem;border-left-width:6px}.mx-rp.is-tv .mx-rp__l{font-size:1.15rem;padding:.45rem .8rem}.mx-rp.is-tv .mx-rp__d{width:.7rem;height:.7rem}.mx-rp.is-tv .mx-rp__s{font-size:.95rem}"+
+    ".mx-rp.is-tv{top:.9rem}.mx-rp.is-tv .mx-rp__b{font-size:.95rem;padding:.35rem .7rem}"+
     "@keyframes mxRpBl{to{visibility:hidden}}@media (prefers-reduced-motion:reduce){.mx-rp{transition:none}.mx-rp__d{animation:none}}";
   document.head.appendChild(st);
 }
@@ -1128,7 +1128,7 @@ function rpEl(){
   var el=$("mxRp"); if(el) return el;
   var ar=$("arena"); if(!ar) return null; rpCss();
   el=document.createElement("div"); el.id="mxRp"; el.className="mx-rp"; el.setAttribute("aria-hidden","true");
-  el.innerHTML='<div class="mx-rp__b"><i></i>Instant replay</div><div class="mx-rp__l"><span class="mx-rp__d"></span><b>LIVE</b><span id="mxRpLive"></span></div><div class="mx-rp__s" id="mxRpSkip"></div>';
+  el.innerHTML='<div class="mx-rp__b"><i></i>Replay</div><span id="mxRpLive" hidden></span><span id="mxRpSkip" hidden></span>';
   ar.appendChild(el); return el;
 }
 /* the LIVE ribbon: the leader now, from the tower's own rows (the live order), and his lead over the second */
@@ -1145,9 +1145,9 @@ function rpShown(kind,info){
   if(kind==="replay"){
     RP.on=true; RP.info=info||{}; RP.t=Date.now();
     el.classList.toggle("is-tv",onTV()); $("mxRpSkip").textContent=onTV()?"OK to skip":"Tap to skip";
-    rpLive(); el.classList.add("is-on");
+    rpLive(); el.classList.add("is-on"); document.body.classList.add("is-rpon");
     clearInterval(RP.iv); RP.iv=setInterval(function(){ if(!RP.on){ clearInterval(RP.iv); return; } rpLive(); if(rpAsked()&&V3&&V3.replayStop) V3.replayStop(); },500);   /* (you are asked to flip: back to live at once) */
-  } else { RP.on=false; clearInterval(RP.iv); el.classList.remove("is-on"); }
+  } else { RP.on=false; clearInterval(RP.iv); el.classList.remove("is-on"); document.body.classList.remove("is-rpon"); }
 }
 function rpSkip(){ if(!RP.on||!V3||!V3.replayStop) return false; if(Date.now()-RP.t<350) return true; V3.replayStop(); return true; }   /* (a tap the same moment the replay starts is not a skip) */
 /* the last big moment, on demand (R, Rewind, the Menu's button): from the Menu the race is shown again first */

@@ -394,6 +394,29 @@
     Q + ".mxp-cap .bgv-cap__who{font-size:var(--fs-micro)}",
     Q + ".mxp-capidle{position:absolute;left:.8rem;right:.8rem;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);opacity:.75;transition:opacity 180ms ease-out}",
     Q + ".mxp-cap .bgv-cap.is-on ~ .mxp-capidle{opacity:0}",
+    /* THE RACE FILLS THE TV (brief 113; the CEO, 2026-12-24: "on the TV, the race should take up the entire screen. And then the rider's seconds, the rider's time and everything, all the other information
+       should be displayed on everybody's phone ... make this look like a legit motocross race that you could watch on TV"): from the gate to the flag the picture has the whole screen; only a small race
+       clock and, for a moment, a line at the bottom left, as on TV. Any key of the remote brings the buttons and the top bar for a few seconds (.mx-ctl). The old split screen: "Times on the TV" */
+    Q + ".mxp.is-full{display:block;position:fixed;inset:0;z-index:15;width:100vw;height:100vh;background:#000}",
+    Q + ".mxp.is-full > .mxp-main{position:absolute;inset:0;border-radius:0;box-shadow:none}",
+    Q + ".mxp.is-full > .mxp-side," + Q + ".mxp.is-full > .mxp-cap{display:none}",
+    Q + ".mxp.is-full .mxp-chips{left:1.5rem;top:1rem;right:auto;gap:.4rem}",
+    Q + ".mxp.is-full .mxp-chip{padding:.28rem .8rem;background:rgba(8,9,14,.62);box-shadow:none;font-size:var(--fs-md)}",
+    Q + ".mxp.is-full .mxp-chip.is-yellow{background:#ffd21f}",
+    Q + ".mxp.is-full .mxp-chip.is-white{background:#f4f1e8}",
+    Q + ".mxp.is-full #mxpHsC," + Q + ".mxp.is-full #mxpFieldC," + Q + ".mxp.is-full .mxp-cambtn{display:none !important}",
+    Q + ".mxp.is-full .mxp-banner{left:1.5rem;top:auto;bottom:1.5rem;transform:none;display:flex;align-items:center;gap:.8rem;max-width:62%;padding:.5rem 1.1rem .55rem .9rem;border-radius:.35rem;border-left:.35rem solid #e0001b;background:rgba(8,9,14,.82);box-shadow:none}",
+    Q + ".mxp.is-full .mxp-banner b{display:flex;align-items:center;gap:.6rem;font:800 var(--fs-lg)/1.1 var(--font-ui);color:#fff;white-space:nowrap}",
+    Q + ".mxp.is-full .mxp-banner b br{display:none}",
+    Q + ".mxp.is-full .mxp-banner span{font-size:var(--fs-sm);color:#e9e4d6}",
+    Q + ".mxp.is-full .mxp-banner .mx-flag{width:2.1rem;height:1.4rem;margin:0}",
+    Q + ".mxp.is-full .mxp-banner.is-yellow{border-left-color:#ffd21f}",
+    Q + ".mxp-ctl{position:absolute;left:50%;bottom:1.6rem;z-index:12;display:flex;gap:.9rem;padding:.8rem 1rem;transform:translateX(-50%);border-radius:var(--r-lg);background:rgba(8,9,14,.86);box-shadow:0 .5rem 2rem rgba(0,0,0,.5)}",
+    Q + ".mxp-ctl[hidden]{display:none}",
+    Q + ".mxp-ctl .bg-btn{min-height:3rem;white-space:nowrap}",
+    'html[data-pgame="mxwar"] body.mx-full .bg-topbar,html[data-pgame="mxwar"] body.mx-full .bg-hintbar{display:none}',
+    'html[data-pgame="mxwar"] body.mx-full.mx-ctl .bg-topbar{display:flex;position:fixed;left:0;right:0;top:0;background:rgba(8,9,14,.86)}',
+    'html[data-pgame="mxwar"][data-tv] body.ps-ingame.mx-full .bg-toast{left:50%;bottom:6.5rem}',
     /* toasts stay over the tower's foot, clear of the race and the corner window */
     'html[data-pgame="mxwar"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5rem);max-width:20rem}',
     /* reduced effects: nothing moves */
@@ -915,8 +938,9 @@
       '<button type="button" class="bg-btn bg-btn--secondary mxp-cambtn" id="mxpCam" aria-label="Camera: Director. Press OK to change the camera." hidden><span>Camera: <b id="mxpCamN">Director</b></span><small>C / Play</small></button>' +
       '<div class="mxp-pip" id="mxpPip" hidden aria-hidden="true"><div class="mxp-duel" id="mxpDuel"></div><div class="mxp-war" id="mxpWar"></div><div class="mxp-note" id="mxpNote"></div></div>' +
       "</div>" +
-      '<aside class="mxp-side" aria-label="The timing tower"><div class="mxp-head"><div><b id="mxpTitle"></b><span id="mxpSub"></span></div><button type="button" class="bg-btn bg-btn--secondary mxp-skip" id="mxpSkip">Skip to the finish</button></div>' +
+      '<aside class="mxp-side" aria-label="The timing tower"><div class="mxp-head"><div><b id="mxpTitle"></b><span id="mxpSub"></span></div><button type="button" class="bg-btn bg-btn--secondary mxp-skip" id="mxpSkip">Skip to the finish</button><button type="button" class="bg-btn bg-btn--secondary mxp-skip" id="mxpBig">Race on the whole screen</button></div>' +
       '<p class="mxp-cutrule" id="mxpCut" hidden></p><ol class="mxp-tower" id="mxpTower" aria-label="Timing: places, gaps, last laps"></ol><ol class="mxp-log" id="mxpLog" aria-label="What happened"></ol></aside>' +
+      '<div class="mxp-ctl" id="mxpCtl" role="group" aria-label="The race" hidden><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlSkip">Skip to the finish</button><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlCam">Camera</button><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlRp">Replay</button><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlTimes">Times on the TV</button></div>' +
       '<div class="mxp-cap" id="mxpCap" aria-label="The announcers"></div><div class="mxp-panel" id="mxpPanel" hidden></div></div>', "Players: watch the TV");
     var $ = H.$;
     /* [bcast] the broadcast's music (mxshow S0): the CEO's picks through mxwar/mxmusic.js, the same director and the same moments as the game page (the TV
@@ -970,6 +994,27 @@
       b.hidden = !on; if (!on) return;
       b.setAttribute("data-n", nm); $("mxpCamN").textContent = nm; b.setAttribute("aria-label", "Camera: " + nm + ". Press OK to change the camera.");
     }
+    /* brief 113: the whole screen for the race; the buttons on demand */
+    var FKEY = "bg_mxwar_tvtimes", ctlT = 0;
+    function timesOnTv() { try { return localStorage.getItem(FKEY) === "1"; } catch (e) { return false; } }
+    function fullOn() { var b = $("mxp"); return !!(b && b.classList.contains("is-full")); }
+    function fullSync() {
+      var b = $("mxp"), pn = $("mxpPanel"); if (!b || !pn) return;
+      var on = !timesOnTv() && !!ui.rc && (ui.ph === "race" || ui.ph === "gate") && pn.hidden && !b.classList.contains("is-over");
+      if (on === fullOn()) return;
+      b.classList.toggle("is-full", on); document.body.classList.toggle("mx-full", on); if (!on) ctlShow(false);
+      try { layoutPip(); layoutTower(); rv.size(); if (ui.rc && ui.rc.phase === "gate") placeGate(); } catch (e) { }
+    }
+    function sheetOpen() { var B = BG(); try { return !!(B && B.sheet && B.sheet.isOpen && B.sheet.isOpen()); } catch (e) { return false; } }
+    function ctlOn() { var c = $("mxpCtl"); return !!(c && !c.hidden); }
+    function ctlShow(on) {
+      var c = $("mxpCtl"); if (!c) return; clearTimeout(ctlT);
+      if (on) {
+        var nm = rv.is3D() ? rv.camName() : ""; $("mxpCtlCam").textContent = "Camera: " + nm; $("mxpCtlCam").hidden = !nm; $("mxpCtlRp").hidden = !rv.is3D() || rpSet() === "off"; $("mxpCtlSkip").hidden = !ui.rc || ui.rc.over;
+        var was = c.hidden; c.hidden = false; document.body.classList.add("mx-ctl"); ctlT = setTimeout(function again() { if (sheetOpen()) { ctlT = setTimeout(again, 3000); return; } ctlShow(false); }, 7000);
+        if (was) { var f = $("mxpCtlSkip").hidden ? $("mxpCtlTimes") : $("mxpCtlSkip"), B = BG(); try { if (B && B.dpad && B.dpad.focus) B.dpad.focus(f); else f.focus(); } catch (e) { f.focus(); } }
+      } else { var a = document.activeElement; c.hidden = true; document.body.classList.remove("mx-ctl"); if (a && a !== document.body && (c.contains(a) || (a.closest && a.closest(".bg-topbar"))) && !sheetOpen()) { try { a.blur(); } catch (e) { } } }
+    }
     function camCycle() {
       if (!rv.is3D() || (ui.ph !== "race" && ui.ph !== "gate")) return false;
       var nm = rv.camNext(); if (!nm) return false;
@@ -1002,9 +1047,9 @@
       var el = $("mxpRp"); if (el) return el;
       var host = $("mxpMain"); if (!host) return null;
       if (!document.getElementById("mxpRpCss")) { var st = document.createElement("style"); st.id = "mxpRpCss";
-        st.textContent = ".mxp-rp{position:absolute;top:3.4rem;right:1.4rem;z-index:9;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:.5rem;opacity:0;transform:translateX(16px);transition:opacity .22s ease,transform .22s ease}" +
-          ".mxp-rp.is-on{opacity:1;transform:none}" +
-          ".mxp-rp__b{font:800 italic 1.55rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#fff;background:linear-gradient(100deg,#e0001b 0%,#9c0014 100%);padding:.6rem 1.6rem .6rem 1rem;border-left:6px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.5);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);display:flex;align-items:center;gap:.6rem}" +
+        st.textContent = ".mxp-rp{position:absolute;top:1rem;right:1.5rem;z-index:9;pointer-events:none;opacity:0;transition:opacity .22s ease}" +
+          ".mxp-rp.is-on{opacity:1}" +
+          ".mxp-rp__b{font:800 .95rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.35rem .7rem;border-radius:.25rem;display:flex;align-items:center;gap:.45rem}" +
           ".mxp-rp__b i{display:inline-block;width:0;height:0;border-style:solid;border-width:.36em 0 .36em .55em;border-color:transparent transparent transparent #fff;transform:scaleX(-1)}" +
           ".mxp-rp__l{font:700 1.15rem/1 system-ui,'Segoe UI',sans-serif;color:#fff;background:rgba(8,10,14,.84);padding:.45rem .8rem;border-radius:4px;display:flex;gap:.55rem;align-items:center;white-space:nowrap}" +
           ".mxp-rp__l b{color:#ff3b3b;letter-spacing:.08em}.mxp-rp__d{width:.7rem;height:.7rem;border-radius:50%;background:#ff2a2a;flex:none;animation:mxpRpBl 1s steps(2,start) infinite}" +
@@ -1012,7 +1057,7 @@
           "@keyframes mxpRpBl{to{visibility:hidden}}@media (prefers-reduced-motion:reduce){.mxp-rp{transition:none}.mxp-rp__d{animation:none}}";
         document.head.appendChild(st); }
       el = document.createElement("div"); el.id = "mxpRp"; el.className = "mxp-rp"; el.setAttribute("aria-hidden", "true");
-      el.innerHTML = '<div class="mxp-rp__b"><i></i>Instant replay</div><div class="mxp-rp__l"><span class="mxp-rp__d"></span><b>LIVE</b><span id="mxpRpLive"></span></div><div class="mxp-rp__s" id="mxpRpSkip">OK to skip</div>';
+      el.innerHTML = '<div class="mxp-rp__b"><i></i>Replay</div><span id="mxpRpLive" hidden></span><span id="mxpRpSkip" hidden></span>';
       host.appendChild(el); return el;
     }
     function rpLive() {
@@ -1088,8 +1133,11 @@
     function status(t) { H.status(esc(t)); }
 
     /* ---------- the phones: each one's rider and the race, slim (nothing is private in a race: snapshot(G, seat) hides nothing) ---------- */
+    /* brief 113: what the announcers are saying now, for the phones (the caption band's own words) */
+    function sayNow() { var cp = $("mxpCap"), el = cp && cp.querySelector(".bgv-cap.is-on"); if (!el) return null; var w = el.querySelector(".bgv-cap__who"), t = el.querySelector(".bgv-cap__text"); return t && t.textContent ? [w ? w.textContent : "", t.textContent] : null; }
+    if (window.MutationObserver && $("mxpCap")) { var sayL = "", sayO = new MutationObserver(function () { var s = sayNow(), k = s ? s.join("|") : ""; if (k && k !== sayL && ui.rc) { sayL = k; pushSoon(); } }); sayO.observe($("mxpCap"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] }); H.onEnd(function () { sayO.disconnect(); }); }
     function phoneSt(c, ask) {
-      var k = ixOf(c), st = { v: 1, step: ui.step || "", ph: ui.ph, ask: ask || null, auto: !!auto[c], n: n, line: ui.log.length ? ui.log[ui.log.length - 1] : "" };
+      var k = ixOf(c), st = { v: 1, step: ui.step || "", ph: ui.ph, ask: ask || null, auto: !!auto[c], n: n, line: ui.log.length ? ui.log[ui.log.length - 1] : "", lines: ui.log.slice(-3), say: sayNow() };
       if (ui.ph === "signup" && ui.su) {
         var pk = ui.picks[k] || {};
         st.step = "su:" + (pk.askN || 0);
@@ -1161,9 +1209,16 @@
       placeSig = sig; placeAt = now; pushSoon();
     }
     pushTick = setInterval(function () { if (H.live() && ui.rc && ui.ph === "race" && !ui.rc.over && ui.rc.tm && !pushT) pushNow(); }, 5000);
-    var camIv = setInterval(function () { try { camBtn(); } catch (e) { } try { rpSync(); } catch (e) { } }, 400);   /* (brief 72: the replay setting and its gate follow the 3D view) */   /* fix46b: the Camera button follows the phase and the 3D view */
+    var camIv = setInterval(function () { try { fullSync(); } catch (e) { } try { camBtn(); } catch (e) { } try { rpSync(); } catch (e) { } }, 400);   /* (brief 72: the replay setting and its gate follow the 3D view) */   /* fix46b: the Camera button follows the phase and the 3D view */
     $("mxpCam").onclick = function () { camCycle(); };
-    H.onEnd(function () { clearInterval(camIv); clearInterval(twTimer); clearInterval(pushTick); clearTimeout(pushT); clearInterval(panelT); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); closeSkipSheet(); rv.destroy(); if (booth) try { booth.destroy(); } catch (e) { } });
+    $("mxpCtlSkip").onclick = function () { ctlShow(false); $("mxpSkip").onclick(); };
+    $("mxpCtlCam").onclick = function () { camCycle(); ctlShow(true); };
+    $("mxpCtlRp").onclick = function () { ctlShow(false); rpNow(""); };
+    $("mxpCtlTimes").onclick = function () { try { localStorage.setItem(FKEY, "1"); } catch (e) { } fullSync(); H.toast("The times are on the TV. \"Race on the whole screen\" brings the big picture back."); };
+    $("mxpBig").onclick = function () { try { localStorage.removeItem(FKEY); } catch (e) { } fullSync(); };
+    function onPoint() { if (fullOn() && !ctlOn()) ctlShow(true); }
+    document.addEventListener("pointerdown", onPoint, true);
+    H.onEnd(function () { clearInterval(camIv); clearInterval(twTimer); clearInterval(pushTick); clearTimeout(pushT); clearInterval(panelT); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onPoint, true); clearTimeout(ctlT); document.body.classList.remove("mx-full", "mx-ctl"); closeSkipSheet(); rv.destroy(); if (booth) try { booth.destroy(); } catch (e) { } });
 
     /* ---------- the Victory: the season's top 16 (places 1..N, never shared: season.js standings break every tie) ---------- */
     H.standings(function () {
@@ -1339,7 +1394,7 @@
       var b = $("mxpBanner"); if (!b) return Promise.resolve();
       $("mxpBannerT").innerHTML = (icon ? icon + "<br>" : "") + esc(t); $("mxpBannerS").textContent = s || "";
       b.className = "mxp-banner is-on" + (cls ? " " + cls : "");
-      if (!reduced() && b.animate) try { b.animate([{ opacity: 0, transform: "translate(-50%,0) scale(.85)" }, { opacity: 1, transform: "translate(-50%,0) scale(1)" }], { duration: sp(220), easing: "cubic-bezier(.2,.8,.3,1.2)" }); } catch (e) { }
+      if (!reduced() && b.animate) try { b.animate([fullOn() ? { opacity: 0, transform: "translateX(-1.5rem)" } : { opacity: 0, transform: "translate(-50%,0) scale(.85)" }, fullOn() ? { opacity: 1, transform: "none" } : { opacity: 1, transform: "translate(-50%,0) scale(1)" }], { duration: sp(220), easing: "cubic-bezier(.2,.8,.3,1.2)" }); } catch (e) { }
       return wait(ms).then(function () { b.className = "mxp-banner"; });
     }
     function trackSync() {
@@ -1407,6 +1462,11 @@
       var rew = ev.key === "MediaRewind" || ev.keyCode === 227 || ev.keyCode === 412 || ev.key === "r" || ev.key === "R";
       if (RPV.on && !rew && !/^(Shift|Control|Alt|Meta)$/.test(ev.key) && !ev.repeat) { if (Date.now() - RPV.t > 350) rv.replayStop(); ev.preventDefault(); ev.stopPropagation(); return; }   /* brief 72: any key (OK, Back, an arrow) skips the replay, and does only that */
       if (rew && rv.is3D() && ui.ph === "race") { rpNow(""); ev.preventDefault(); return; }   /* brief 72: Rewind on the remote (R on a keyboard): the last big moment again */
+      if (fullOn() && !sheetOpen() && !ev.repeat) {   /* brief 113: the big picture: an arrow or OK brings the buttons (at the gate OK drops it, as before), Back puts them away */
+        var arrow = /^Arrow/.test(ev.key) || /^(Left|Right|Up|Down)$/.test(ev.key), bk = ev.key === "Escape" || ev.key === "GoBack" || ev.key === "BrowserBack" || ev.key === "Backspace";
+        if (ctlOn()) { if (bk) { ctlShow(false); ev.preventDefault(); ev.stopPropagation(); return; } if (arrow || ok) ctlShow(true); if (ok) return; }
+        else if (arrow || (ok && ui.ph === "race")) { ctlShow(true); ev.preventDefault(); ev.stopPropagation(); return; }
+      }
       if (ui.ph === "gate" && ok && !onCam) { skipGate = true; ev.preventDefault(); ev.stopPropagation(); return; }
       if ((ev.key === "c" || ev.key === "C" || ev.key === "MediaPlayPause" || ev.keyCode === 179) && rv.is3D() && (ui.ph === "race" || ui.ph === "gate")) { camCycle(); ev.preventDefault(); return; }   /* the 3D race's camera presets (also saved on this TV, announced to the phones) */
       if (panelT && !/^(Shift|Control|Alt|Meta)$/.test(ev.key)) stopCountdown();
@@ -1823,7 +1883,7 @@
       var rc = G.race; ui.rmap = G.rmap.slice(); ui.cal = G.cal[G.ri]; ui.rc = rc; ui.label = raceLabel(); ui.rnum = G.ri; ui.rkey = G.rkey; ui.hs = rc.hs >= 0 ? rc.hs : null; ui.lastCards = {}; ui.war = null; ui.warCards = {}; ui.lastWin = null; ui.lapAt = 0; ui.lastDone = null; ui.crashQ = []; skipQ = false; disp = null;
       ui.order = RC.standings(rc).map(function (r) { return r.s; }); ui.lap = rc.phase === "gate" ? 0 : Math.min(rc.battle + 1, rc.o.len); ui.need = []; ui.intents = {};
       if (rc.lastLap && rc.lastLap.c) Object.keys(rc.lastLap.c).forEach(function (s) { ui.lastCards[s] = rc.lastLap.c[s]; });
-      hidePanel(); ui.ph = rc.phase === "gate" ? "gate" : "race"; ui.pinfo = null; stats.races++;
+      hidePanel(); ui.ph = rc.phase === "gate" ? "gate" : "race"; ui.pinfo = null; stats.races++; fullSync();
       /* [bcast] no music from the gate to the flag (the booth runs the start procedure; engines and the booth only) */ if (BCM) BCM.at("race"); /* [/bcast] */
       head(); renderTower(null); layoutTower(); setupRace(); chips();
       if (rc.phase === "war" && rc.part && rc.part.length) { ui.war = { n: rc.warN, seats: rc.part.slice(), tied: [] }; drawWar(rc.part, false); } else { $("mxpWar").innerHTML = ""; pipNote(null); drawDuel(); }
@@ -1895,7 +1955,7 @@
       p.innerHTML = '<div class="mxp-ph"><div><span class="bg-eyebrow" data-stage-text>' + esc(o.eyebrow || "") + '</span><h2 id="mxpPTitle">' + esc(o.title || "") + "</h2>" + (o.sub ? "<p>" + o.sub + "</p>" : "") + "</div>" + (o.sum || "") + "</div>" +
         '<div class="mxp-pbody" id="mxpPBody">' + (o.body || "") + "</div>" +
         '<div class="mxp-acts">' + (o.buttons || []).map(function (b, i) { return '<button type="button" class="bg-btn bg-btn--lg ' + (i === 0 ? "bg-btn--primary" : "bg-btn--secondary") + '" data-pb="' + esc(b.id) + '"' + (i === 0 && o.countdown ? ' data-cd="1"' : "") + ' data-sub="' + esc(b.sub || "") + '">' + esc(b.label) + (b.sub || (i === 0 && o.countdown) ? "<small>" + esc(b.sub || "") + "</small>" : "") + "</button>"; }).join("") + "</div>";
-      p.hidden = false; p.setAttribute("data-kind", o.kind || ""); $("mxp").classList.add("is-panel");
+      p.hidden = false; p.setAttribute("data-kind", o.kind || ""); $("mxp").classList.add("is-panel"); fullSync();
       if (H.paintIcons) H.paintIcons(p);
       fitPanel();
       head(); $("mxpSkip").hidden = true; closeSkipSheet();
