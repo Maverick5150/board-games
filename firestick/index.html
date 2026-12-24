@@ -329,6 +329,7 @@
 <script src="../trouble/brain.js"></script>
 <script src="../trouble/photo.js"></script><!-- Trouble's photograph look: ONE file for the solo page and this Party host -->
 <script src="../sorry/brain.js"></script>
+<script src="../sorry/photo.js"></script><!-- Sorry!'s photograph look: ONE file for the solo page and this Party host -->
 <script src="../monopoly/brain.js"></script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
 <script>
@@ -2113,7 +2114,7 @@ function playSorry(){
     [["red",-1,-1],["blue",1,-1],["yellow",1,1],["green",-1,1]].forEach(function(g){ var K=SEATC[g[0]], x=300+g[1]*50, y=300+g[2]*50;
       s+='<path d="M'+x+' '+(y-9)+'L'+(x+9)+' '+y+'L'+x+' '+(y+9)+'L'+(x-9)+' '+y+'Z" fill="'+K.m+'" stroke="'+K.lo+'" stroke-width="1.4" stroke-linejoin="round"/><path d="M'+x+' '+(y-9)+'L'+(x+9)+' '+y+'L'+x+' '+y+'Z" fill="#fff" opacity=".28"/>'; });
     s+='<text x="300" y="316" text-anchor="middle" class="sr-title" fill="url(#srGold)">SORRY!</text></g><g id="srHint"></g><g id="srPawns"></g>';
-    svg.innerHTML=s; pegEls={}; renderPawns();
+    svg.innerHTML=s; if(window.SorryPhoto) SorryPhoto.dress(svg); pegEls={}; renderPawns();   // the photograph of the board goes under the drawing
   }
   function pawnXY(p,loc){ var l=loc||p.loc; if(l.t==="ring")return ringPx(l.i); if(l.t==="safe"){ var sc=SAFE_CELLS[p.color][l.j]; return px(sc[0],sc[1]); } var hc=(l.t==="home"?HOME_CELL:START_CELL)[p.color], b=px(hc[0],hc[1]); return [b[0]-12+(p.id%2)*24,b[1]-12+(p.id<2?0:24)]; }
   function pawnMarkup(c,id){
@@ -2124,6 +2125,7 @@ function playSorry(){
       '<circle cy="-8.6" r="5.9" fill="'+K.m+'" stroke="'+K.lo+'" stroke-width="1.1"/>'+
       '<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="url(#srGloss)"/><circle cy="-8.6" r="5.9" fill="url(#srGloss)"/>'+
       '<ellipse cx="-2" cy="-10.6" rx="2.3" ry="1.4" transform="rotate(-30 -2 -10.6)" fill="#fff" opacity=".6"/>'+
+      (window.SorryPhoto?SorryPhoto.pawn(c):'')+
       '<text y="6" text-anchor="middle" class="sr-pn">'+(id+1)+'</text>';
   }
   function hintRing(x,y,r,color){ return '<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="none" stroke="#06070f" stroke-opacity=".6" stroke-width="6"/><circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="3"/>'; }

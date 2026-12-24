@@ -267,6 +267,7 @@
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
 <script src="brain.js"></script>
+<script src="../ui/photo.js"></script><script src="photo.js"></script><!-- the photograph look (the Party TV shares it) -->
 </head>
 <body class="bg-app bg-app--scene sr-in-setup">
   <header class="bg-topbar">
@@ -856,6 +857,7 @@ function buildBoard(){
     s+=`<path d="M${x} ${y-9}L${x+9} ${y}L${x} ${y+9}L${x-9} ${y}Z" fill="${K.m}" stroke="${K.lo}" stroke-width="1.4" stroke-linejoin="round"/><path d="M${x} ${y-9}L${x+9} ${y}L${x} ${y}Z" fill="#fff" opacity=".28"/>`; });
   s+=`<text x="300" y="316" text-anchor="middle" class="sr-title" fill="url(#srGold)">SORRY!</text></g><g id="srHint"></g><g id="srPawns"></g>`;
   svg.innerHTML=s;
+  if(window.SorryPhoto) SorryPhoto.dress(svg);   // the photograph of the board goes under the drawing
   pegEls={};
   svg.querySelector("#srPawns").addEventListener("click",e=>{ const g=e.target.closest&&e.target.closest(".peg.movable"); if(g&&pawns[g.getAttribute("data-c")]) tapPawn(pawns[g.getAttribute("data-c")][+g.getAttribute("data-id")]); });
   renderPawns();
@@ -880,6 +882,7 @@ function pawnMarkup(c,id){
     `<circle cy="-8.6" r="5.9" fill="${CSS[c]}" stroke="${K.lo}" stroke-width="1.1"/>`+
     `<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="url(#srGloss)"/><circle cy="-8.6" r="5.9" fill="url(#srGloss)"/>`+
     `<ellipse cx="-2" cy="-10.6" rx="2.3" ry="1.4" transform="rotate(-30 -2 -10.6)" fill="#fff" opacity=".6"/>`+
+    (window.SorryPhoto?SorryPhoto.pawn(c):"")+   // the photograph of the pawn (photo.js); the drawn pawn stays, hidden while the look is on
     `<text y="6" text-anchor="middle" class="sr-pn">${id+1}</text>`;
 }
 function hintRing(x,y,r,color,dash){ return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="none" stroke="#06070f" stroke-opacity=".6" stroke-width="6"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="none" stroke="${color}" stroke-width="3"${dash?' stroke-dasharray="5 4"':""}/>`; }

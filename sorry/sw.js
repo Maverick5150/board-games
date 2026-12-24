@@ -1,11 +1,12 @@
 // Offline cache for Sorry! (bump VERSION to force update)
-const VERSION = "sorry-v36";
+const VERSION = "sorry-v37";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
-const ASSETS = ["./", "./index.html", "./brain.js", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js",
+const ASSETS = ["./", "./index.html", "./brain.js", "./photo.js", "../ui/photo.js", "../ui/photo/cards/stock-white.webp", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
-  "../ui/art/icon-sorry-192.png", "../ui/art/icon-sorry-512.png", "../ui/art/icon-sorry-maskable-512.png", "../ui/art/hero-sorry-960.webp"];
+  "../ui/art/icon-sorry-192.png", "../ui/art/icon-sorry-512.png", "../ui/art/icon-sorry-maskable-512.png", "../ui/art/hero-sorry-960.webp",
+  "../ui/photo/sorry/board.webp", "../ui/photo/sorry/pawn-red.webp", "../ui/photo/sorry/pawn-blue.webp", "../ui/photo/sorry/pawn-green.webp", "../ui/photo/sorry/pawn-yellow.webp", "../ui/photo/sorry/table-tv.webp", "../ui/photo/sorry/table-ph.webp"];
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
 // and takes over at once (skipWaiting + clients.claim). Pages and scripts are network-first, so a published update loads on the

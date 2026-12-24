@@ -14,12 +14,12 @@ function css() {
     /* the drawn board, the drawn dome: gone (only the words stay, on the photograph) */
     H + "#tbArt>:not(text):not(.ph-i){display:none}",
     H + ".dome>circle:not(.domeRing)," + H + ".dome>path," + H + ".dome>ellipse{display:none}",
-    H + "#boardWrap{background:#1a1008;box-shadow:0 0 0 1px rgba(0,0,0,.55),0 .5rem .6rem -.1rem rgba(0,0,0,.55),0 1.1rem 2.2rem rgba(0,0,0,.6)}",
+    H + "#boardWrap{background:none!important;border-radius:10.667%;box-shadow:0 .35rem .8rem rgba(0,0,0,.5),0 1rem 2.4rem rgba(0,0,0,.5)}",
     /* the words: cream with the colour of the seat round them, as if printed on the board */
     H + "#tbArt text.tb-lbl{fill:#fffaf0;stroke:#2a1204;stroke-width:3.1px;stroke-linejoin:round;paint-order:stroke;opacity:.97}",
     H + "#tbArt text.tb-lbl[fill='#ffa1ae']{stroke:#7c0f24}", H + "#tbArt text.tb-lbl[fill='#a2c2ff']{stroke:#0e2c82}", H + "#tbArt text.tb-lbl[fill='#90e5bf']{stroke:#065030}", H + "#tbArt text.tb-lbl[fill='#ffe199']{stroke:#6b4500}",
     H + "#tbArt text.tb-nm{fill:#fffaf0}",
-    H + "#board .tb-pop," + H + "#tboard .tb-pop{fill:#fffaf0;stroke:#0a0e24;stroke-width:5px;stroke-linejoin:round;paint-order:stroke;opacity:1}",
+    H + "#board .tb-pop," + H + "#tboard .tb-pop{fill:#fffaf0;stroke:#0a0e24;stroke-width:5px;stroke-linejoin:round;paint-order:stroke;opacity:1;font-size:17px;transform:translateY(64px)}",
     /* a peg that can move stands up a little: the ring round its foot stays */
     H + ".peg .ph-peg{transition:transform .16s ease-out}", H + ".peg.movable .ph-peg{transform:translateY(-4px)}"
   ].join("\n"); d.head.appendChild(s);
@@ -42,7 +42,7 @@ var A = {
   },
   rest: function (ox, oy, size, rot, drawn) {
     if (!PH.on()) return drawn; css(); var k = size / 62;
-    return '<g class="ph-d">' + drawn + '</g><g class="ph-i" opacity=".5" transform="rotate(' + rot + ' ' + ox + ' ' + oy + ')">' + img("", "die-5", ox - 62 * k, oy - 80 * k, 124 * k, 124 * k) + "</g>";
+    return '<g class="ph-d">' + drawn + '</g><g class="ph-i" transform="rotate(' + rot + ' ' + ox + ' ' + oy + ')">' + img("", "die-5", ox - 62 * k, oy - 80 * k, 124 * k, 124 * k) + "</g>";
   },
   /* after the page has put its board into the svg: the photograph of the board goes in first, the dome's photographs go round the die */
   dress: function (svg) {
