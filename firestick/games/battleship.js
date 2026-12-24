@@ -662,7 +662,8 @@
       if (askOpen[c]) { try { H.interrupt(c); } catch (e) { } }
       sync(); pushNow();
     });
-    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); });
+    if (window.BattleshipPhoto && window.BattleshipPhoto.on()) window.BattleshipPhoto.page("tv");
+    H.onEnd(function () { if (window.BGPhoto) window.BGPhoto.page(null); clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); });
     function onResize() { if (!H.live()) return; layoutBoard(); }
     g.addEventListener("resize", onResize);
 

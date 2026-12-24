@@ -330,6 +330,7 @@
   }
   /* ----- painting ----- */
   function shipCellsMap(ships) { var m = {}; (ships || []).forEach(function (sh) { sh.cells.forEach(function (q) { m[q[0] * 100 + q[1]] = sh; }); }); return m; }
+  function hulls(el, list) { var P = window.BattleshipPhoto; if (P && P.on()) P.hulls(el, list); }   /* the photograph look: a ship is one picture, not squares */
   function paintPlace(st, asking, locked) {
     var S = PS, size = st.size, pv = asking ? PM.preview(S) : null, ghost = {};
     if (pv) pv.cells.forEach(function (q) { ghost[q[0] * 100 + q[1]] = pv.ok ? "is-ok" : "is-bad"; });
@@ -345,6 +346,7 @@
         return cell(r, c, cls, 0, lab, !locked);
       });
       var el = $("bsPB"); el.innerHTML = html; el._h = html;
+      hulls(el, locked ? st.mine.ships : S.defs.filter(function (d) { return S.pos[d.id]; }).map(function (d) { var p = S.pos[d.id]; return { id: d.id, len: d.len, r: p.r, c: p.c, dir: p.dir }; }));
     }
     var w = PM.placeWords(S); var m = $("bsPMsg"); if (m) { m.className = "bsph-msg is-" + (asking ? w.kind : "info"); setText("bsPMsg", asking ? w.msg : ""); }
     var tray = S.defs.map(function (d) {
@@ -383,7 +385,7 @@
     if (bsig.own !== osig) {
       bsig.own = osig;
       var oh = miniHTML(size, function (r, c) { var sh = map[r * 100 + c], v = st.own[r * size + c]; return cell(r, c, sh ? "has-ship" + (sh.sunk ? " is-sunkship" : "") : "", v, cn(r, c) + (sh ? ", your " + sh.name : "") + (v === 1 ? ", they missed" : v >= 2 ? ", hit" : ""), false); });
-      var oe = $("bsOwn"); oe.innerHTML = oh; oe._h = oh;
+      var oe = $("bsOwn"); oe.innerHTML = oh; oe._h = oh; hulls(oe, ships);
     }
     var def = st.defs.length, hide = st.o.announce === "plain";
     var foeLine = hide ? (st.vid === "salvo" && st.foe.afloat >= 0 ? "Their volley: " + plural(st.foe.afloat, "shot") : "not announced") : st.foe.afloat + " of " + def;
@@ -394,7 +396,7 @@
     [0, 1].forEach(function (t) {
       var fl = (st.fleets || [])[t] || [], map = shipCellsMap(fl), grid = t === st.me ? st.own : st.tgt;
       var h = miniHTML(size, function (r, c) { var sh = map[r * 100 + c], v = grid[r * size + c]; return cell(r, c, sh ? "has-ship" + (sh.sunk ? " is-sunkship" : "") : "", v, cn(r, c) + (sh ? ", " + sh.name : ""), false); });
-      var bd = $(t === 0 ? "bsOvBA" : "bsOvBB"); if (bd && bd._h !== h) { bd._h = h; bd.innerHTML = h; }
+      var bd = $(t === 0 ? "bsOvBA" : "bsOvBB"); if (bd && bd._h !== h) { bd._h = h; bd.innerHTML = h; hulls(bd, fl); }
       var who = t === st.me ? "Your fleet" : nameOf(st, t) + "'s fleet", r0 = rows.filter(function (x) { return x.s === t; })[0];
       setText(t === 0 ? "bsOvA" : "bsOvB", who);
       setText(t === 0 ? "bsOvPA" : "bsOvPB", r0 ? r0.shots + " shots, " + r0.hits + " hits, " + plural(r0.afloat, "ship") + " left" : "");
@@ -498,7 +500,7 @@
     fit();
   }
   PG.definePhone(ID, {
-    show: function (st, ask, api) {
+    show: function (st, ask, api) { if (window.BattleshipPhoto && window.BattleshipPhoto.on() && window.BGPhoto.cur !== "battleship") window.BattleshipPhoto.page("ph");
       css(); curApi = api; bind(api);
       if (!st || st.me == null || !st.size || !st.mine) return;
       hooks.shows++; hooks.last = st;
@@ -506,6 +508,6 @@
       if (!root || !api.main.contains(root)) { api.put(skeleton(api)); bsig = {}; stepOf = ""; }
       draw(st);
     },
-    reset: function () { sentStep = ""; PS = null; FS = null; stepOf = ""; bsig = {}; live = { asking: false, why: "" }; st_mode = ""; }
+    reset: function () { if (window.BGPhoto && window.BGPhoto.cur === "battleship") window.BGPhoto.page(null); sentStep = ""; PS = null; FS = null; stepOf = ""; bsig = {}; live = { asking: false, why: "" }; st_mode = ""; }
   });
 })(typeof window !== "undefined" ? window : globalThis);

@@ -929,6 +929,7 @@ document.addEventListener("DOMContentLoaded",function(){
   register();
   mountNames(); drawSeats();
   var B=BG();
+  if (window.BattleshipPhoto && BattleshipPhoto.on()) try { BattleshipPhoto.page(); } catch (e) { }   /* the photograph look */
   if(B&&B.stage) B.stage(GAME,{frames:"#bsBoard"}); else Skins.apply(GAME);
   if(B&&B.back) B.back.on(backStep);
   else window.__tvBack=function(){
