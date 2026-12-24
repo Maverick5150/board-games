@@ -1,11 +1,12 @@
 // Offline cache for Scattergories (bump VERSION to force update)
-const VERSION = "scatter-v30";
+const VERSION = "scatter-v31";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./bank.js", "./engine.js", "./brain.js", "./research.js", "./referee.js", "./ui.js",
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./bank.js", "./engine.js", "./brain.js", "./research.js", "./referee.js", "./ui.js", "./photo.js", "../ui/photo.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
   "../ui/art/icon-scatter-192.png", "../ui/art/icon-scatter-512.png", "../ui/art/icon-scatter-maskable-512.png",
+  "../ui/photo/scatter/hgf.webp", "../ui/photo/scatter/die.webp", "../ui/photo/scatter/roll.webp", "../ui/photo/scatter/leather.webp", "../ui/photo/scatter/paper.webp", "../ui/photo/scatter/coil.webp", "../ui/photo/scatter/table-tv.webp", "../ui/photo/scatter/table-ph.webp",
   "../ui/art/hero-scatter-960.webp", "../ui/art/hero-scatter-1920.webp"];
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
