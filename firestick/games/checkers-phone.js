@@ -89,6 +89,7 @@
   function css() {
     if (document.getElementById("ckph-css")) return;
     var st = document.createElement("style"); st.id = "ckph-css";
+    var PB = g.BGPhoto ? g.BGPhoto.base + "checkers/" : "";
     st.textContent = [
       ".ckph{--ck-lt:#dccfa6;--ck-dk:#5b4222;--ck-dk2:#4a341a;--ck-l:#f4ecd2;--ck-lr:#a99a6e;--ck-d:#b8232f;--ck-dr:#f2d9d0;width:100%;max-width:26rem;margin:0 auto;display:grid;gap:.5rem;text-align:center;touch-action:manipulation}",
       ".ckph.ck-black{--ck-d:#2c2c34;--ck-dr:#d5d8e0}",
@@ -132,6 +133,23 @@
       ".ckph-me svg{display:block;width:100%;height:100%}",
       ".ckph-me.is-l .rim,.ckph-tok.is-l .rim{fill:var(--ck-lr)}.ckph-me.is-l .top,.ckph-tok.is-l .top{fill:var(--ck-l)}.ckph-me.is-l .inr{stroke:#c9b98a;stroke-width:3}.ckph-me.is-l .hi{fill:#fff;opacity:.55}",
       ".ckph-me.is-d .rim,.ckph-tok.is-d .rim{fill:var(--ck-dr)}.ckph-me.is-d .top,.ckph-tok.is-d .top{fill:var(--ck-d)}.ckph-me.is-d .inr{stroke:rgba(255,255,255,.28);stroke-width:3}.ckph-me.is-d .hi{fill:#fff;opacity:.22}",
+      /* the photograph look (ui/photo.js), as on the phone page of the game */
+      ".ckph-bdw.is-ph{height:var(--h,24rem);overflow-x:clip}",
+      ".ckph .ph-frame .ckph-bd{position:absolute;inset:0;width:auto;aspect-ratio:auto;background:none;box-shadow:none;overflow:visible;grid-template-rows:repeat(var(--n),minmax(0,1fr))}",
+      ".ckph .ph-frame .ckph-c{background:none;aspect-ratio:auto}",
+      ".ckph .ph-frame .ckph-c.is-pt{background:rgba(255,226,140,.32)}",
+      ".ckph .ph-frame .ckph-c.is-sel{background:rgba(255,214,120,.34);box-shadow:inset 0 0 0 3px #ffe9a8,0 0 12px rgba(255,220,130,.75)}",
+      ".ckph .ph-frame .ckph-c .ckph-n{left:5%;top:auto;bottom:1%;color:#e9c987;opacity:.8;text-shadow:0 1px 1px #000}",
+      ".ckph .ph-frame .ckph-c .ckph-f,.ckph .ph-frame .ckph-c .ckph-r{color:#ffe7b0;text-shadow:0 1px 1px #000,0 0 2px #000}",
+      ".ckph .ph-frame .ckph-c.has-p .ckph-n{display:none}",
+      ".ckph-pcs{position:absolute;inset:0;z-index:3;pointer-events:none}",
+      ".ckph-p2{position:absolute;left:0;top:0;width:calc(100% / var(--n,8));height:calc(100% / var(--n,8));pointer-events:none}",
+      ".ckph-p2.is-dim{opacity:.45}",
+      ".ckph .ph-frame .ckph-c.is-cap::before{transform:translateY(-6%)}",
+      ".ckph .ph-frame ~ *{position:relative}",
+      "html[data-photo='checkers'] .ckph-me{background:center 54%/152% no-repeat #1a0e07}",
+      "html[data-photo='checkers'] .ckph-me svg{display:none}",
+      "html[data-photo='checkers'] .ckph-me.is-l{background-image:url(" + PB + "m-l-ph-body.webp)}html[data-photo='checkers'] .ckph-me.is-d{background-image:url(" + PB + "m-d-ph-body.webp)}html[data-photo='checkers'] .ck-black .ckph-me.is-d{background-image:url(" + PB + "m-b-ph-body.webp)}",
       /* the last move, the lit pieces, the selection, the squares that can come next, the pieces the move would take */
       ".ckph-c.is-from{box-shadow:inset 0 0 0 3px var(--lm,#fff)}",
       ".ckph-c.is-to{box-shadow:inset 0 0 0 4px var(--lm,#fff),inset 0 0 12px rgba(255,255,255,.3)}",
@@ -175,12 +193,22 @@
   function skeleton(api) {
     return '<div class="pgph ckph" id="ckRoot"><div id="ckAfk"></div>' +
       '<div class="ckph-who" id="ckWho"><span class="ckph-me" id="ckMe" aria-hidden="true"></span><div><h1 id="ckTitle"></h1><p id="ckSub"></p></div><div class="ckph-cnt" id="ckCnt"></div></div>' +
-      '<div class="ckph-bdw"><div class="ckph-bd" id="ckBd" role="group" aria-label="The board: pick one of your pieces"></div></div>' +
+      '<div class="ckph-bdw' + (PH() ? " is-ph" : "") + '">' + (PH() ? '<div class="ckph-fr" id="ckFr">' : "") + '<div class="ckph-bd' + (PH() ? " ph-plane" : "") + '" id="ckBd" role="group" aria-label="The board: pick one of your pieces"></div>' + (PH() ? '<div class="ckph-pcs" id="ckPcs"></div></div>' : "") + '</div>' +
       '<div class="ckph-ev" id="ckEv" role="status" aria-live="polite"><b id="ckEvT"></b><span id="ckEvS"></span></div>' +
       '<div class="ckph-act" id="ckAct"><div class="ckph-sm"><button type="button" class="ckph-b2" id="ckUndo" disabled>Undo step</button><button type="button" class="ckph-b2" id="ckCancel" disabled>Cancel</button></div>' +
       '<button type="button" class="opt bg-btn bg-btn--block opt--seat ckph-go" data-seat="' + (api.seat() || 1) + '" id="ckGo" disabled>Move<small>Wait for your turn</small></button></div>' +
       '<p class="ckph-foot" id="ckFoot"></p></div>';
   }
+  /* the photograph look: the board is a photograph under clear squares, the men stand on their own layer (ui/photo.js) */
+  function PH() { return g.BGPhoto && g.BGPhoto.on() ? g.BGPhoto : null; }
+  function pieceName(st, p) { return (p >= 3 ? "k-" : "m-") + (colOf(p) === 0 ? "l" : st.vid === "english" ? "d" : "b"); }
+  function manHTML(st, sq, p, cls) { var W = wOf(st.b), rot = st.cs[st.me] === 1 ? 1 : 0, c = cellOf(sq, rot, W); return '<i class="ckph-p2' + (cls || "") + '" data-m="' + sq + '" style="z-index:' + (2 + c.r) + ";transform:" + PH().tf(c.c, c.r, W, "ph") + '">' + PH().piece("checkers", pieceName(st, p), "ph") + "</i>"; }
+  function menHTML(st) { var h = "", i; for (i = 0; i < st.b.length; i++) if (st.b[i]) h += manHTML(st, i, st.b[i]); return h; }
+  function fitPh(st) {
+    var fr = document.getElementById("ckFr"), P = PH(); if (!fr || !P || !st || !st.b) return; var W = wOf(st.b), a = fr.parentNode, f = P.fit(a.clientWidth || 390, 1e4, W, "ph", { min: 20 });
+    a.style.setProperty("--h", Math.round(f.bs * 1.075) + "px"); P.size(fr, f, W); fr.style.setProperty("--n", W); P.board(fr, { game: "checkers", pic: "board" + W, view: "ph" });
+  }
+  if (g.addEventListener) g.addEventListener("resize", function () { if (hooks.last) fitPh(hooks.last); });
   /* the board: rebuilt only when the pieces, the side, the colours or the last move change; the selection is painted on top without a rebuild */
   function boardHTML(st) {
     var rot = st.cs[st.me] === 1 ? 1 : 0, b = st.b, eng = numbered(st), h = "", r, c, sq, p, cls, W = wOf(b), NM = geo(W).NAMES;
@@ -194,10 +222,10 @@
     for (r = 0; r < W; r++) for (c = 0; c < W; c++) {
       sq = sqAtCell(c, r, rot, W);
       if (sq < 0) { h += '<div class="ckph-c" aria-hidden="true">' + edge(c, r) + "</div>"; continue; }
-      p = b[sq]; cls = "ckph-c is-dk";
+      p = b[sq]; cls = "ckph-c is-dk" + (p && PH() ? " has-p" : "");
       var lab = eng ? '<span class="ckph-n" aria-hidden="true">' + (sq + 1) + "</span>" : edge(c, r);
       var al = "Square " + (eng ? (sq + 1) + " (" + NM[sq] + ")" : NM[sq]) + (p ? (colOf(p) === st.cs[st.me] ? ", your " : ", their ") + (p >= 3 ? "king" : "man") : ", empty");
-      h += '<button type="button" class="' + cls + '" data-sq="' + sq + '" tabindex="-1" aria-label="' + al + '">' + lab + (p ? '<i class="ckph-pc ' + (colOf(p) === 0 ? "is-l" : "is-d") + (p >= 3 ? " is-k" : "") + '">' + pieceSVG(p) + "</i>" : "") + "</button>";
+      h += '<button type="button" class="' + cls + '" data-sq="' + sq + '" tabindex="-1" aria-label="' + al + '">' + lab + (p && !PH() ? '<i class="ckph-pc ' + (colOf(p) === 0 ? "is-l" : "is-d") + (p >= 3 ? " is-k" : "") + '">' + pieceSVG(p) + "</i>" : "") + "</button>";
     }
     return h;
   }
@@ -244,7 +272,7 @@
     for (k = 0; k < 2; k++) if (sq >= 0 && tiers[k].indexOf(sq) >= 0) return sq;
     for (k = 0; k < 2; k++) {
       best = -1; bestD = 44 * 44 + 1;
-      for (i = 0; i < tiers[k].length; i++) { c = cellOf(tiers[k][i], rot, w); dx = r.left + (c.c + .5) * cw - e.clientX; dy = r.top + (c.r + .5) * cw - e.clientY; d = dx * dx + dy * dy; if (d < bestD) { bestD = d; best = tiers[k][i]; } }
+      for (i = 0; i < tiers[k].length; i++) { c = cellOf(tiers[k][i], rot, w); if (PH()) { var fr = document.getElementById("ckFr").getBoundingClientRect(), pp = PH().project((c.c + .5) / w - .5, (c.r + .5) / w - .5, "ph"); dx = fr.left + fr.width * (.5 + pp.x) - e.clientX; dy = fr.top + fr.height * (.5 + pp.y) - e.clientY; } else { dx = r.left + (c.c + .5) * cw - e.clientX; dy = r.top + (c.r + .5) * cw - e.clientY; } d = dx * dx + dy * dy; if (d < bestD) { bestD = d; best = tiers[k][i]; } }
       if (best >= 0) return best;
     }
     return sq;
@@ -272,9 +300,11 @@
       el.tabIndex = (mv.indexOf(sq) >= 0 || nx.next.indexOf(sq) >= 0 || (P.length && sq === P[P.length - 1])) ? 0 : -1;
       var gp = el.querySelector(".ckph-pc"); if (gp) gp.style.opacity = sq === end ? "" : "";
     }
+    if (PH()) Array.prototype.forEach.call(document.querySelectorAll("#ckPcs .ckph-p2"), function (e) { var q = +e.getAttribute("data-m"), on = P.length > 0 && q === P[0]; e.classList.toggle("is-lift", on && P.length < 2); e.classList.toggle("is-dim", caps.indexOf(q) >= 0 || on && P.length > 1); });
     // the ghost: the piece shown on the square it would end on
-    var old = document.querySelector("#ckBd .ckph-ghost"); if (old) old.remove();
-    if (end >= 0) {
+    var old = document.querySelector("#ckBd .ckph-ghost, #ckPcs .ckph-ghost"); if (old) old.remove();
+    if (end >= 0 && PH()) { var pl2 = document.getElementById("ckPcs"), s2 = st.b[P[0]]; if (pl2 && s2) pl2.insertAdjacentHTML("beforeend", manHTML(st, end, s2, " ckph-ghost")); }
+    else if (end >= 0) {
       var ge = document.querySelector('#ckBd [data-sq="' + end + '"]'), src = st.b[P[0]];
       if (ge && src) { var gh = document.createElement("i"); gh.className = "ckph-pc ckph-ghost " + (colOf(src) === 0 ? "is-l" : "is-d") + (src >= 3 || end >= 0 && false ? " is-k" : ""); gh.style.opacity = ".7"; gh.innerHTML = pieceSVG(src); ge.appendChild(gh); }
     }
@@ -343,13 +373,14 @@
       var asking = !st.afk && !st.over && st.cur === me && api.asking() && !!A && A.st.step === st.step && sentStep !== st.step;
       live.asking = asking; live.why = st.afk ? "The computer is playing for you" : st.over ? "The game is over" : st.cur === me ? "Wait a moment…" : "Wait for your turn";
       if (selStep !== st.step) { S = fresh(); selStep = st.step; note = ""; }
+      if (PH() && PH().cur !== "checkers") PH().page("checkers", "ph");
       var root = document.getElementById("ckRoot");
       if (!root || !api.main.contains(root)) { api.put(skeleton(api)); root = document.getElementById("ckRoot"); bsig = ""; }
       root.classList.toggle("ck-black", st.vid !== "english"); root.classList.toggle("is-num", numbered(st));
       var hm = (st.pl[me] || {}).hex || "#888"; root.style.setProperty("--mine", hm);
       var lm = st.last ? (st.pl[st.last.s] || {}).hex : null; root.style.setProperty("--lm", lm || "#fff");
       var sg = JSON.stringify([st.b, me, st.cs, st.over ? 1 : 0, st.vid]);
-      if (sg !== bsig) { bsig = sg; var bd = document.getElementById("ckBd"); if (bd) { var bw = wOf(st.b); bd.style.setProperty("--n", bw); bd.setAttribute("data-w", bw); bd.innerHTML = boardHTML(st); } }
+      if (sg !== bsig) { bsig = sg; var bd = document.getElementById("ckBd"); if (bd) { var bw = wOf(st.b); bd.style.setProperty("--n", bw); bd.setAttribute("data-w", bw); bd.innerHTML = boardHTML(st); if (PH()) { document.getElementById("ckPcs").innerHTML = menHTML(st); fitPh(st); } } }
       var mc = st.cs[me], isMe = st.cur === me, tk = st.tk || [0, 0];
       var meEl = document.getElementById("ckMe"); if (meEl) { var mk = "ckph-me " + (mc === 0 ? "is-l" : "is-d"); if (meEl.className !== mk) { meEl.className = mk; meEl.innerHTML = pieceSVG(1); } }
       var title, sub;
@@ -366,6 +397,6 @@
       paint(st);
       setText("ckFoot", st.ver + " · " + (st.rule || ""));
     },
-    reset: function () { S = fresh(); sentStep = ""; selStep = ""; live = { asking: false, why: "" }; bsig = ""; note = ""; }
+    reset: function () { if (PH() && PH().cur === "checkers") PH().page(null); S = fresh(); sentStep = ""; selStep = ""; live = { asking: false, why: "" }; bsig = ""; note = ""; }
   });
 })(typeof window !== "undefined" ? window : globalThis);

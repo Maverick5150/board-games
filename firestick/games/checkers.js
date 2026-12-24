@@ -131,6 +131,7 @@
     } catch (e) { }
   })();
   /* a piece drawn as a small SVG (the TV board, the player chips); a king has a crown mark and a double rim, so it never relies on colour alone */
+  function PHCSS(Q) { var b = g.BGPhoto ? g.BGPhoto.base + "checkers/" : ""; return ("@Q@.ph-frame{--ck-lt:transparent; --ck-dk:transparent; --ck-dk2:transparent}\n@Q@.ph-frame .ck-bd{display:block; box-shadow:none}\n@Q@.ck-plane{display:grid; grid-template-columns:repeat(var(--n,8),1fr); grid-template-rows:repeat(var(--n,8),1fr)}\n@Q@.ph-frame .ck-pcs{z-index:3}\n@Q@.ph-frame .ck-pc.is-fly{z-index:30 !important}\n@Q@.ph-frame .ck-pc.is-lift svg{transform:none}\n@Q@.ph-frame .ck-sq .ck-n{left:5%; top:auto; bottom:1%; color:#e9c987; opacity:.7; text-shadow:0 1px 1px rgba(0,0,0,.8)}\n@Q@.ph-frame .ck-sq.is-pt{background:rgba(255,226,140,.30)}\n@Q@.ph-frame .ck-sq.is-sel{background:rgba(255,214,120,.36); box-shadow:inset 0 0 0 .16rem #ffe9a8, 0 0 .9rem rgba(255,220,130,.75)}\n@Q@.ph-frame .ck-files{top:calc(100% + var(--cw,12.5%) * .05); bottom:auto; left:0; right:0; height:calc(var(--cw,12.5%) * .36)}\n@Q@.ph-frame .ck-ranks{left:auto; right:calc(var(--cw,12.5%) * -.41); top:0; bottom:0; width:calc(var(--cw,12.5%) * .36)}\n@Q@.ph-frame .ck-files i, @Q@.ph-frame .ck-ranks i{display:grid; place-items:center; padding:0; color:#e7c07a; opacity:.85; text-shadow:0 1px 1px rgba(0,0,0,.9)}\n@Q@.ph-frame[data-phv=\"ph\"] .ck-ranks, @Q@.ph-frame[data-phv=\"ph\"] .ck-sq.has-p .ck-n{display:none}\n@Q@.ph-frame .ck-pc.is-jp .ph-b{filter:drop-shadow(0 0 .35rem #ff9f7a)}\n@Q@.ph-frame .ck-pc.ck-ghost .ph-u{opacity:.35}\nhtml[data-photo=\"checkers\"] .ck-tok{background:center 54%/152% no-repeat} html[data-photo=\"checkers\"] .ck-tok svg{display:none}\nhtml[data-photo=\"checkers\"] .ck-tok.is-l, html[data-photo=\"checkers\"] .is-l>.ck-tok{background-image:url(@B@m-l-ph-body.webp)} html[data-photo=\"checkers\"] .ck-tok.is-d, html[data-photo=\"checkers\"] .is-d>.ck-tok{background-image:url(@B@m-d-ph-body.webp)}\nhtml[data-photo=\"checkers\"].ck-black .ck-tok.is-d, html[data-photo=\"checkers\"].ck-black .is-d>.ck-tok, html[data-photo=\"checkers\"] .ck-tok.is-d.ck-black{background-image:url(@B@m-b-ph-body.webp)}").split("@Q@").join(Q).split("@B@").join(b); }
   function pieceSVG(code) {
     var k = code >= 3;
     return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rim" cx="50" cy="50" r="46"/>' + (k ? '<circle class="rim2" cx="50" cy="50" r="46" fill="none"/>' : "") + '<circle class="top" cx="50" cy="50" r="38"/><circle class="inr" cx="50" cy="50" r="29" fill="none"/>' +
@@ -195,6 +196,8 @@
     Q + ".ck-ranks{top:var(--pad);bottom:var(--pad);left:0;width:var(--pad);grid-template-rows:repeat(var(--n,8),1fr)}",
     Q + ".ck-files i,.ck-ranks i{display:grid;place-items:center;font-style:normal}",
     /* the side column: the two players, the log */
+    /* the photograph look (ui/photo.js), as on the phone page */
+    PHCSS(Q),
     Q + ".ck-side{display:flex;flex-direction:column;gap:.75rem;min-width:0;min-height:0;padding-top:.15rem}",
     Q + ".ck-meta{display:flex;flex-wrap:wrap;gap:.4rem .5rem}",
     Q + ".ck-chip{display:inline-flex;align-items:center;padding:.25rem .75rem;border-radius:var(--r-pill);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-1);font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-1);white-space:nowrap}",
@@ -368,9 +371,11 @@
       var sqn = BI.squareOf(rr0, cc0);   // row from the top with White at the bottom, column from the left; -1 = a light square
       sqHTML += sqn >= 0 ? '<div class="ck-sq is-dk" data-sq="' + sqn + '">' + (NUMBERED ? '<span class="ck-n" aria-hidden="true">' + (sqn + 1) + "</span>" : "") + "</div>" : '<div class="ck-sq"></div>';
     }
+    var LAB = '<div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div>";
+    var PH = g.BGPhoto && g.BGPhoto.on() ? g.BGPhoto : null; if (PH) PH.page(ID, "tv");
     H.frame('<div class="ck-t" id="ckt"><div class="ck-main"><div class="ck-turn" id="ckTurn" role="status" data-stage-text><div class="ck-idle" id="ckIdle"><span class="ck-sw" id="ckSw" aria-hidden="true"></span><span id="ckTurnT"></span></div>' +
       '<div class="ck-banner" id="ckBanner" aria-live="polite"><b id="ckBannerT"></b><span id="ckBannerS"></span></div></div>' +
-      '<div class="ck-area" id="ckArea"><div class="ck-frame' + (NUMBERED ? " ck-num" : "") + (O.version === "english" ? "" : " ck-black") + '" id="ckFrame" style="--n:' + W + ';--cw:' + (100 / W) + '%" data-w="' + W + '" data-stage-solid data-toast-avoid role="img" aria-label="The Checkers board"><div class="ck-bd" id="ckBd">' + sqHTML + '<div class="ck-pcs" id="ckPcs"></div></div><div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div></div></div>" +
+      '<div class="ck-area" id="ckArea"><div class="ck-frame' + (NUMBERED ? " ck-num" : "") + (O.version === "english" ? "" : " ck-black") + '" id="ckFrame" style="--n:' + W + ';--cw:' + (100 / W) + '%" data-w="' + W + '" data-stage-solid data-toast-avoid role="img" aria-label="The Checkers board"><div class="ck-bd" id="ckBd">' + (PH ? '<div class="ph-plane ck-plane">' + sqHTML + LAB + "</div>" : sqHTML) + '<div class="ck-pcs" id="ckPcs"></div></div>' + (PH ? "" : LAB) + "</div></div>" +
       '</div>' +
       '<aside class="ck-side" aria-label="The players"><div class="ck-meta"><span class="ck-chip ck-chip--v" id="ckVer"></span><span class="ck-chip" id="ckRule"></span><span class="ck-chip" id="ckMove"></span></div>' +
       '<ul class="bg-players" id="ckPl" aria-label="Players"></ul><p class="ck-stat" id="ckStat" role="status"></p><p class="ck-under" id="ckUnder" data-stage-text></p><p class="ck-say" id="ckSay" data-stage-text></p><ol class="ck-log" id="ckLog" aria-label="What happened"></ol></aside></div>',
@@ -382,7 +387,9 @@
     $("ckVer").textContent = version.name;
     $("ckRule").textContent = O.capture === "must" ? "Jumps compulsory" : "Jumps optional";
     H.music("rummy500");
-    function pieceHTML(code) { return pieceSVG(code); }
+    if (PH) PH.board(frame, { game: ID, pic: "board" + W, view: "tv" });
+    function pieceHTML(code) { return PH ? PH.piece(ID, (code >= 3 ? "k-" : "m-") + (colOf(code) === 0 ? "l" : O.version === "english" ? "d" : "b"), "tv") : pieceSVG(code); }
+    function zOf(e, sq) { if (PH) e.style.zIndex = 2 + cellOf(sq, 0, W).r; }
     function setLm(seat) {   // the last-move tint in the mover's seat colour (rgba steps computed here: no color-mix on an old TV browser)
       var h = String(hex(seat) || "#fff").replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&");
       var r = parseInt(h.slice(0, 2), 16) || 255, gg = parseInt(h.slice(2, 4), 16) || 255, bb = parseInt(h.slice(4, 6), 16) || 255, a = function (x) { return "rgba(" + r + "," + gg + "," + bb + "," + x + ")"; };
@@ -392,15 +399,15 @@
     function tokHTML(s) { return '<span class="ck-tok ' + (G.col[s] === 0 || hideStart() ? "is-l" : "is-d") + (O.version === "english" ? "" : " ck-black") + '">' + pieceSVG(1) + "</span>"; }
 
     // ---- the pieces: one element per piece, placed with a transform in units of its own size (12.5% of the board) ----
-    function tf(sq) { var c = cellOf(sq, 0, W); return "translate(" + c.c * 100 + "%," + c.r * 100 + "%)"; }
+    function tf(sq) { var c = cellOf(sq, 0, W); if (PH) return PH.tf(c.c, c.r, W, "tv"); return "translate(" + c.c * 100 + "%," + c.r * 100 + "%)"; }
     function mkPiece(code, sq) {
       var e = document.createElement("div"); e.className = "ck-pc " + (colOf(code) === 0 ? "is-l" : "is-d") + (code >= 3 ? " is-k" : ""); e._p = code; e.setAttribute("data-p", code); e.setAttribute("data-sq", sq);
-      e.innerHTML = pieceHTML(code); e.style.transform = tf(sq); pcs.appendChild(e); return e;
+      e.innerHTML = pieceHTML(code); e.style.transform = tf(sq); zOf(e, sq); pcs.appendChild(e); return e;
     }
     function paintSq(sq) {
       var v = DB[sq], e = els[sq];
       if (!v) { if (e) { e.remove(); els[sq] = null; } return; }
-      if (e && e._p === v) { e.style.transform = tf(sq); return; }
+      if (e && e._p === v) { e.style.transform = tf(sq); zOf(e, sq); return; }
       if (e) e.remove();
       els[sq] = mkPiece(v, sq);
     }
@@ -411,6 +418,7 @@
     function layoutBoard() {
       var a = $("ckArea"); if (!a || !a.isConnected) return false;
       var aw = a.clientWidth, ah = a.clientHeight; if (!aw || !ah) return false;
+      if (PH) { var pf = PH.fit(aw, ah, W, "tv"); BS = pf.bs; PAD = 0; PH.size(frame, pf, W); return true; }
       var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; PAD = Math.round(rem * 1.9);
       BS = Math.max(W * 16, Math.floor((Math.min(aw, ah) - PAD * 2) / W) * W);
       frame.style.setProperty("--bs", BS + "px"); frame.style.setProperty("--pad", PAD + "px"); frame.style.setProperty("--sq", (BS / W) + "px");
@@ -511,10 +519,17 @@
       try { return el.animate(keyframes, Object.assign({ duration: ms, easing: "ease-in-out", fill: "backwards" }, opts || {})).finished.then(function () { }, function () { }); } catch (e) { return Promise.resolve(); }
     }
     function dist(a, b) { var p = cellOf(a, 0, W), q = cellOf(b, 0, W); return Math.max(Math.abs(p.c - q.c), Math.abs(p.r - q.r)); }
+    /* a man leaves the board as he moves: a jump flies over the piece it takes, a step is a low lift; the shadow stays down (as checkers/board.js) */
+    function hop(el, ms, n) {
+      var up = n > 1 ? "-58%" : "-12%", b = el.querySelector(".ph-b"), u = el.querySelector(".ph-u"); if (!b) return;
+      fly(b, [{ transform: "translateY(0)" }, { transform: "translateY(" + up + ") scale(" + (n > 1 ? 1.06 : 1.02) + ")", offset: .5 }, { transform: "translateY(0)" }], ms, { easing: "ease-in-out" });
+      fly(u, [{ opacity: 1, transform: "none" }, { opacity: n > 1 ? .45 : .8, transform: "translateY(" + (n > 1 ? "12%" : "4%") + ") scale(1.08)", offset: .5 }, { opacity: 1, transform: "none" }], ms, { easing: "ease-in-out" });
+    }
     async function slide(from, to, ms) {
       var el = els[from]; if (!el) return;
       var a = tf(from), b = tf(to);
-      els[from] = null; els[to] = el; el.setAttribute("data-sq", to); el.classList.add("is-fly"); el.style.transform = b;
+      els[from] = null; els[to] = el; el.setAttribute("data-sq", to); el.classList.add("is-fly"); el.style.transform = b; zOf(el, to);
+      if (PH) hop(el, ms, dist(from, to));
       await fly(el, [{ transform: a }, { transform: b }], ms, { easing: "ease-in-out" });
       el.classList.remove("is-fly");
     }
@@ -695,7 +710,7 @@
       if (closeAskOpen === c) { try { H.interrupt(c); } catch (e) { } }
       setHover(null, null); sync(); pushNow();
     });
-    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); document.documentElement.classList.remove("ck-black"); });
+    H.onEnd(function () { if (PH) PH.page(null); clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); document.documentElement.classList.remove("ck-black"); });
     function onResize() { layoutBoard(); }
     g.addEventListener("resize", onResize);
 

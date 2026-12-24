@@ -115,8 +115,10 @@ Page.Pure = { GEO: GEO, W: W8, LET: LET, AT: AT, wOf: wOf, whyLong: whyLong, why
 
 /* ================= the board ================= */
 function create(frame, fx) {
+  /* PH = the photograph look (ui/photo.js): the board and the men are photographs, the squares lie in the same perspective over them; without it the drawn board as before */
+  var PH = g.BGPhoto && g.BGPhoto.on() ? g.BGPhoto : null, PV = PH ? PH.view() : "";
   var API = {}, rot = 0, nums = false, W = 8, NS = 32, sqEl = {}, els = [], DB = [], pcs = null, bd = null, BS = 0, PAD = 0, cbSq = null, cbHover = null, cbDbl = null, cbTargets = null, ptype = "mouse", ghost = null;
-  function tf(sq) { var c = cellOf(sq, rot, W); return "translate(" + c.c * 100 + "%," + c.r * 100 + "%)"; }
+  function tf(sq) { var c = cellOf(sq, rot, W); if (PH) return PH.tf(c.c, c.r, W, PV); return "translate(" + c.c * 100 + "%," + c.r * 100 + "%)"; }
   /* ---- build: the squares (W * W divs in the grid, the dark ones are the playable ones), the pieces layer, the labels ---- */
   function build(o) {
     rot = o && o.rot ? 1 : 0; nums = !!(o && o.nums); W = (o && o.W) || 8; NS = W * W / 2;
@@ -129,7 +131,9 @@ function create(frame, fx) {
     for (c = 0; c < W; c++) files += "<i>" + LET.charAt(rot ? W - 1 - c : c) + "</i>";
     for (r = 0; r < W; r++) ranks += "<i>" + (rot ? r + 1 : W - r) + "</i>";
     /* the file letters (bottom edge) and rank numbers (right edge) sit in the corners of the edge squares, over the pieces, so the board can run edge to edge */
-    frame.innerHTML = '<div class="ck-bd" id="ckBd">' + h + '<div class="ck-pcs" id="ckPcs"></div><div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div></div>";
+    var lab = '<div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div>";
+    frame.innerHTML = '<div class="ck-bd" id="ckBd">' + (PH ? '<div class="ph-plane ck-plane">' + h + lab + "</div>" : h) + '<div class="ck-pcs" id="ckPcs"></div>' + (PH ? "" : lab) + "</div>";
+    if (PH) PH.board(frame, { game: "checkers", pic: "board" + W, view: PV });
     frame.classList.toggle("ck-num", nums);
     frame.style.setProperty("--n", W); frame.style.setProperty("--cw", (100 / W) + "%"); frame.setAttribute("data-w", W);
     bd = frame.querySelector(".ck-bd"); pcs = frame.querySelector(".ck-pcs");
@@ -139,14 +143,17 @@ function create(frame, fx) {
     if (DB.length === NS) paintAll(DB); else DB = [];
   }
   /* ---- the pieces: one element per piece, placed with a transform in units of its own size (12.5% of the board) ---- */
+  function html(code) { return PH ? PH.piece("checkers", (code >= 3 ? "k-" : "m-") + (colOf(code) === 0 ? "l" : g.document.documentElement.classList.contains("ck-black") ? "b" : "d"), PV) : pieceSVG(code); }
+  function zOf(e, sq) { if (PH) { e.style.zIndex = 2 + cellOf(sq, rot, W).r; occ(sq, true); } }   /* a man in front stands before the one behind him */
+  function occ(sq, on) { if (PH && sqEl[sq]) sqEl[sq].classList.toggle("has-p", !!on); }   /* the number of a square a man stands on is hidden on a phone (he covers half of it) */
   function mkPiece(code, sq) {
     var e = document.createElement("div"); e.className = "ck-pc " + (colOf(code) === 0 ? "is-l" : "is-d") + (code >= 3 ? " is-k" : ""); e._p = code; e.setAttribute("data-p", code); e.setAttribute("data-sq", sq);
-    e.innerHTML = pieceSVG(code); e.style.transform = tf(sq); pcs.appendChild(e); return e;
+    e.innerHTML = html(code); e.style.transform = tf(sq); zOf(e, sq); pcs.appendChild(e); return e;
   }
   function paintSq(sq) {
     var v = DB[sq], e = els[sq];
-    if (!v) { if (e) { e.remove(); els[sq] = null; } return; }
-    if (e && e._p === v) { e.style.transform = tf(sq); return; }
+    if (!v) { if (e) { e.remove(); els[sq] = null; } occ(sq, false); return; }
+    if (e && e._p === v) { e.style.transform = tf(sq); zOf(e, sq); return; }
     if (e) e.remove();
     els[sq] = mkPiece(v, sq);
   }
@@ -172,12 +179,13 @@ function create(frame, fx) {
   /* the ghost: the selected piece shown, translucent, on the square its path ends on */
   function setGhost(sq, code) {
     clearGhost(); if (sq < 0 || !code || !pcs) return;
-    ghost = document.createElement("div"); ghost.className = "ck-pc ck-ghost " + (colOf(code) === 0 ? "is-l" : "is-d") + (code >= 3 ? " is-k" : ""); ghost.innerHTML = pieceSVG(code); ghost.style.transform = tf(sq); pcs.appendChild(ghost);
+    ghost = document.createElement("div"); ghost.className = "ck-pc ck-ghost " + (colOf(code) === 0 ? "is-l" : "is-d") + (code >= 3 ? " is-k" : ""); ghost.innerHTML = html(code); ghost.style.transform = tf(sq); if (PH) ghost.style.zIndex = 2 + cellOf(sq, rot, W).r; pcs.appendChild(ghost);
   }
   function clearGhost() { if (ghost) { ghost.remove(); ghost = null; } }
   /* ---- the size: the largest board the area allows (a multiple of W px, so every square is a whole number of pixels) ---- */
   function fit(area, o) {
     var aw = area.clientWidth, ah = area.clientHeight; if (!aw || !ah) return null;
+    if (PH) { var pf = PH.fit(aw, ah, W, PV, { min: 20 }); BS = pf.bs; PAD = 0; PH.size(frame, pf, W); API.bs = BS; API.sq = BS / W; API.pad = 0; return { bs: BS, sq: BS / W, pad: 0 }; }
     PAD = Math.max(0, Math.round((o && o.pad) || 0));
     var side = Math.min(aw, ah) - 2 * PAD;
     BS = Math.max(W * 20, Math.floor(side / W) * W);
@@ -191,21 +199,28 @@ function create(frame, fx) {
     try { return el.animate(keyframes, Object.assign({ duration: ms, easing: "ease-in-out", fill: "backwards" }, opts || {})).finished.then(function () { }, function () { }); } catch (e) { return Promise.resolve(); }
   }
   function dist(a, b) { var p = cellOf(a, 0, W), q = cellOf(b, 0, W); return Math.max(Math.abs(p.c - q.c), Math.abs(p.r - q.r)); }
+  /* a man leaves the board as he moves: a jump flies over the piece it takes, a step is a low lift; the shadow stays down */
+  function hop(el, ms, n) {
+    var up = n > 1 ? "-58%" : "-12%", b = el.querySelector(".ph-b"), u = el.querySelector(".ph-u"); if (!b) return;
+    fly(b, [{ transform: "translateY(0)" }, { transform: "translateY(" + up + ") scale(" + (n > 1 ? 1.06 : 1.02) + ")", offset: .5 }, { transform: "translateY(0)" }], ms, { easing: "ease-in-out" });
+    fly(u, [{ opacity: 1, transform: "none" }, { opacity: n > 1 ? .45 : .8, transform: "translateY(" + (n > 1 ? "12%" : "4%") + ") scale(1.08)", offset: .5 }, { opacity: 1, transform: "none" }], ms, { easing: "ease-in-out" });
+  }
   async function slide(from, to, ms) {
     var el = els[from]; if (!el) return;
     var a = tf(from), b = tf(to);
-    els[from] = null; els[to] = el; el.setAttribute("data-sq", to); el.classList.add("is-fly"); el.style.transform = b;
+    els[from] = null; els[to] = el; el.setAttribute("data-sq", to); el.classList.add("is-fly"); el.style.transform = b; occ(from, false); zOf(el, to);
+    if (PH) hop(el, ms, dist(from, to));
     await fly(el, [{ transform: a }, { transform: b }], ms, { easing: "ease-in-out" });
     el.classList.remove("is-fly");
   }
   async function vanish(sq, ms) {
-    var el = els[sq]; if (!el) return; els[sq] = null; var t = tf(sq);
+    var el = els[sq]; if (!el) return; els[sq] = null; occ(sq, false); var t = tf(sq);
     await fly(el, [{ transform: t + " scale(1)", opacity: 1 }, { transform: t + " scale(1.15)", opacity: 1, offset: .25 }, { transform: t + " scale(.3)", opacity: 0 }], ms, { fill: "forwards", easing: "ease-in" });
     el.remove();
   }
   async function crownFx(sq, code) {
     var el = els[sq]; if (!el) return;
-    var t = tf(sq); el._p = code; el.classList.add("is-k"); el.setAttribute("data-p", code); el.innerHTML = pieceSVG(code);
+    var t = tf(sq); el._p = code; el.classList.add("is-k"); el.setAttribute("data-p", code); el.innerHTML = html(code);
     if (fx.calm()) return;
     var ring = document.createElement("div"); ring.className = "ck-burst"; ring.style.transform = t; pcs.appendChild(ring);
     fly(ring, [{ transform: t + " scale(.4)", opacity: 1 }, { transform: t + " scale(2.1)", opacity: 0 }], fx.sp(900), { fill: "forwards", easing: "ease-out" }).then(function () { ring.remove(); });
@@ -222,7 +237,7 @@ function create(frame, fx) {
     for (k = 0; k < tiers.length; k++) if (sq >= 0 && tiers[k].indexOf(sq) >= 0) return sq;   // the square under the finger is itself pickable: exact
     for (k = 0; k < tiers.length; k++) {   // first tier (where a piece can go) before the second (another piece to pick up)
       best = -1; bestD = 44 * 44 + 1;
-      for (i = 0; i < tiers[k].length; i++) { c = cellOf(tiers[k][i], rot, W); dx = r.left + (c.c + .5) * cw - e.clientX; dy = r.top + (c.r + .5) * cw - e.clientY; d = dx * dx + dy * dy; if (d < bestD) { bestD = d; best = tiers[k][i]; } }
+      for (i = 0; i < tiers[k].length; i++) { c = cellOf(tiers[k][i], rot, W); if (PH) { var pp = PH.project((c.c + .5) / W - .5, (c.r + .5) / W - .5, PV); dx = r.left + r.width * (.5 + pp.x) - e.clientX; dy = r.top + r.height * (.5 + pp.y) - e.clientY; } else { dx = r.left + (c.c + .5) * cw - e.clientX; dy = r.top + (c.r + .5) * cw - e.clientY; } d = dx * dx + dy * dy; if (d < bestD) { bestD = d; best = tiers[k][i]; } }
       if (best >= 0) return best;
     }
     return sq;

@@ -591,7 +591,7 @@ function renderChips() {
 var YOU = { starts: "start", plays: "play", wins: "win", has: "have", is: "are" };
 function youFix(t) {
   t = String(t); if (t.indexOf("You ") !== 0) return t;
-  return t.replace(/^You (\w+)/, function (m, v) { return "You " + (YOU[v] || v); }).replace(/ and is crowned/, " and are crowned");
+  return t.replace(/^You (\w+)/, function (m, v) { return "You " + (YOU[v] || v); }).replace(/ and is crowned/, " and are crowned").replace(/ and starts as /, " and start as ");
 }
 function renderLog() {
   var ol = $("ckLog"); if (!ol) return;
@@ -1024,6 +1024,7 @@ document.addEventListener("DOMContentLoaded", function () {
   mountNames(); drawSeats();
   var B = BG();
   if (B && B.stage) B.stage(GAME, {}); else if (window.Skins && Skins.apply) { try { Skins.apply(GAME); } catch (e) { } }
+  if (window.BGPhoto) try { BGPhoto.page(GAME); } catch (e) { }   /* the photograph look: the table behind the page */
   if (B && B.back) B.back.on(backStep);
   else window.__tvBack = function () {
     if (window.Sound && Sound.panelOpen && Sound.panelOpen()) { Sound.closePanel(); return "panel"; }

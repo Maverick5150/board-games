@@ -198,6 +198,26 @@
   .ck-frame.is-bump{animation:ckbump .22s ease-in-out 1}
   @keyframes ckbump{0%,100%{transform:translateX(0)}30%{transform:translateX(-.25rem)}65%{transform:translateX(.25rem)}}
 
+  /* ---------- the photograph look (ui/photo.js): the picture on the game's tile is the board you play on. The squares are clear glass over the photographed ones; the marks stay ---------- */
+  .ph-frame{--ck-lt:transparent; --ck-dk:transparent; --ck-dk2:transparent}
+  .ph-frame .ck-bd{display:block; box-shadow:none}
+  .ck-plane{display:grid; grid-template-columns:repeat(var(--n,8),1fr); grid-template-rows:repeat(var(--n,8),1fr)}
+  .ph-frame .ck-pcs{z-index:3}
+  .ph-frame .ck-pc.is-fly{z-index:30 !important}
+  .ph-frame .ck-pc.is-lift svg{transform:none}
+  .ph-frame .ck-sq .ck-n{left:5%; top:auto; bottom:1%; color:#e9c987; opacity:.7; text-shadow:0 1px 1px rgba(0,0,0,.8)}
+  .ph-frame .ck-sq.is-pt{background:rgba(255,226,140,.30)}
+  .ph-frame .ck-sq.is-sel{background:rgba(255,214,120,.36); box-shadow:inset 0 0 0 .16rem #ffe9a8, 0 0 .9rem rgba(255,220,130,.75)}
+  .ph-frame .ck-files{top:calc(100% + var(--cw,12.5%) * .05); bottom:auto; left:0; right:0; height:calc(var(--cw,12.5%) * .36)}
+  .ph-frame .ck-ranks{left:auto; right:calc(var(--cw,12.5%) * -.41); top:0; bottom:0; width:calc(var(--cw,12.5%) * .36)}
+  .ph-frame .ck-files i, .ph-frame .ck-ranks i{display:grid; place-items:center; padding:0; color:#e7c07a; opacity:.85; text-shadow:0 1px 1px rgba(0,0,0,.9)}
+  .ph-frame[data-phv="ph"] .ck-ranks, .ph-frame[data-phv="ph"] .ck-sq.has-p .ck-n{display:none}
+  .ph-frame .ck-pc.is-jp .ph-b{filter:drop-shadow(0 0 .35rem #ff9f7a)}
+  .ph-frame .ck-pc.ck-ghost .ph-u{opacity:.35}
+  html[data-photo="checkers"] .ck-tok{background:center 54%/152% no-repeat} html[data-photo="checkers"] .ck-tok svg{display:none}
+  html[data-photo="checkers"] .ck-tok.is-l, html[data-photo="checkers"] .is-l>.ck-tok{background-image:url(../ui/photo/checkers/m-l-ph-body.webp)} html[data-photo="checkers"] .ck-tok.is-d, html[data-photo="checkers"] .is-d>.ck-tok{background-image:url(../ui/photo/checkers/m-d-ph-body.webp)}
+  html[data-photo="checkers"].ck-black .ck-tok.is-d, html[data-photo="checkers"].ck-black .is-d>.ck-tok, html[data-photo="checkers"] .ck-tok.is-d.ck-black{background-image:url(../ui/photo/checkers/m-b-ph-body.webp)}
+
   /* ---------- the controls ---------- */
   .ck-ctl{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; min-width:0}
   .ck-stat{margin:0; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1); min-height:2.6em; overflow-wrap:anywhere; display:flex; align-items:center; justify-content:center}
@@ -360,6 +380,7 @@
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
+<script src="../ui/photo.js"></script>
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
 <script src="../records.js"></script>
