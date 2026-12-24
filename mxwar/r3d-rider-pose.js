@@ -6,7 +6,7 @@
    parameters): the hands and feet are under-damped springs in the WORLD frame (limbs lag and flop behind the tumbling body). The result: per bone a 3 x 4 skinning
    matrix (world) written into the rider's row of the bone texture (r3d-riders.js). Bike frame: +X forward, +Y up, +Z right; angles in radians. */
 import {BN,NB,REST,LEN} from "./r3d-rider-model.js";
-import {BIKE,steerOf,steerXYZ} from "./r3d-bike.js";
+import {BIKE,KICK,kickTip,steerOf,steerXYZ} from "./r3d-bike.js";
 
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const sst=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
@@ -350,6 +350,59 @@ export function poseBody(rig,body,lim,dt,out,base){
 }
 function body_id(R){ R[0]=1; R[1]=0; R[2]=0; R[3]=0; R[4]=1; R[5]=0; R[6]=0; R[7]=0; R[8]=1; }
 
+/* ---------------- brief 100: THE KICK-START (the CEO: "show them kick starting the bike") ----------------
+   He stands astride the upright bike (it leans a little to his left), the LEFT foot flat on the dirt, the right boot on the kick lever's foot bar. Everything is in the bike's frame (the pose is drawn from the bike's own matrix: it leans, dips and rocks with it); the left ankle is found
+   on the dirt from the bike's matrix and the ground height under it (st.kk.gy); the hips ride the left leg's length (a leg that is nearly straight at the top of the hip rise and bent at the bottom of the drive: the hips go up KUP and down KDN, r3d-crash.js), the right ankle is kickTip(s) (the same function the lever's shader is
+   built on) plus the boot's own height, so the boot is on the bar through the whole stroke. st.kk = {sw (the swing over, 0..1), ks (the lever's stroke), kf (its bar out), kh (the hips above the rest, m), kb (bent over the bars), kfoot (the right boot to its peg), kseat, kleft (the left foot to its peg), kgl (a glance back), gy (the dirt's height), lean (the bike's roll)}. */
+const K_S0={x:-0.10,z:-0.70}, KAS={x:-0.15,z:-0.01}, KTMP=[0,0,0];
+const kz3=v3();
+export function poseKick(rig,Bm,st,dt,out,base){
+  const k=st.kk, bp=bikePts(), sw=k.sw, e1=sst(0.0,0.92,sw), lean=st.lean||0;
+  rig.init=false; { const to=rig.to; to.on=false; to.stg=0; to.A=0; to.P=0; to.off=false; to.ev=0; }
+  /* the left ankle: planted on the dirt at (xL, zL) in the bike's frame; before the swing is far on he steps in (the foot is up while it moves) */
+  const step=sst(0.0,0.35,sw), xL=lerp(-0.14,-0.10,step), zL=lerp(-0.66,-0.24,step), up=clamp(k.kh/KICK_UP,0,1), lift=0.07*Math.sin(Math.PI*step)*(sw<0.35?1:0)+0.05*up;
+  const gAnk=k.gy+0.10+lift;
+  let yL=(gAnk-Bm[13]-Bm[1]*xL-Bm[9]*zL)/Math.max(0.5,Bm[5]);
+  /* ...and after the engine fires it goes to its peg */
+  const lp=k.kleft; const pegX=bp.px-0.095, pegY=bp.py+0.115, pegZ=bp.pz;
+  const ax=lerp(xL,pegX,lp), ay=lerp(yL,pegY,lp), az=lerp(zL,-pegZ,lp);
+  /* the pelvis: from beside the bike (over it, then astride, a little over his left foot); its height from the left leg's length */
+  const dL=clamp(lerp(0.88,0.865,sst(0.15,1,sw))+k.kh,0.5,0.88), bend=k.kb;
+  let Px=lerp(K_S0.x,KAS.x,e1)-0.035*bend-0.07*clamp(-k.kh/KICK_DN,0,1)*e1, Pz=lerp(K_S0.z,KAS.z,e1);   /* (astride: his pelvis is to the left of the seat, the bike leans toward him) */
+  const hx=Px-xL, hz=(Pz-0.095)-zL, hh=Math.max(0.04,dL*dL-hx*hx-hz*hz);
+  let Py=yL+Math.sqrt(hh)+0.03;
+  const sq=k.kseat; Px=lerp(Px,bp.sx+0.10-0.02,sq); Pz=lerp(Pz,0,sq); Py=lerp(Py,bp.sy+0.10,sq);
+  P[0]=Px; P[1]=Py; P[2]=Pz;
+  /* the torso: forward over the bars (more when he bends to catch his breath, a little more in the drive), the shoulders roughly level with the world (the bike leans) */
+  const tp=0.50+0.30*bend+0.06*(1-sst(0,0.3,k.ks))*0+0.10*clamp(-k.kh/KICK_DN,0,1)+(0.35-0.50)*sq*0, tr=-0.85*lean;
+  Rz(T1,-tp*0.28); Rx(T2,tr*0.30); mm(T2,T1,Rp);
+  const o=SKO; o.pitch=tp; o.roll=tr; o.hpitch=-tp+0.02+0.25*(1-k.kgl)*Math.min(1,sw); o.hyaw=-0.18*Math.min(1,sw)*(1-k.kgl)-0.80*k.kgl; o.hroll=0; o.fwdX=HINT; o.herr=0; o.toA=0; o.toP=0;
+  /* the hands: the left reaches the left grip at once, the right goes over the tank to the right grip */
+  const e2=sst(0.35,1.0,sw), e3=sst(0.0,0.55,sw), e4=sst(0.45,1.0,sw);
+  o.hand[0]=lerp(-0.02,bp.gx,e2); o.hand[1]=lerp(0.90,bp.gy,e2); o.hand[2]=lerp(-0.78,-bp.gz,e2);
+  { const wx=0.22, wy=1.26, wz=-0.05, ux=lerp(-0.02,wx,e3), uy=lerp(0.88,wy,e3), uz=lerp(-0.58,wz,e3);
+    o.hand[3]=lerp(ux,bp.gx,e4); o.hand[4]=lerp(uy,bp.gy,e4); o.hand[5]=lerp(uz,bp.gz,e4); }
+  o.knee[0]=bp.kx; o.knee[1]=bp.ky; o.knee[2]=bp.kz; o.kneeAim=0.55*sst(0.5,1,sw);
+  o.foot[0]=ax; o.foot[1]=ay; o.foot[2]=az;
+  /* the right boot: over the seat and onto the lever's foot bar (swing), riding the bar through the stroke, then to its peg */
+  kickTip(k.ks,KTMP);
+  const fo=0.115+KICK.BAR, bx=KTMP[0]-0.085, by=KTMP[1]+fo+0.5*0.0, bz=KTMP[2];
+  { const r0x=-0.12, r0z=-0.82, r0y=(k.gy+0.10-Bm[13]-Bm[1]*r0x-Bm[9]*r0z)/Math.max(0.5,Bm[5]), tip0=kickTip(0,kz3);
+    const ex=sst(0.08,0.97,sw), tx0=tip0[0]-0.085, ty0=tip0[1]+fo, tz0=tip0[2];
+    let rx=lerp(r0x,tx0,ex), ry=lerp(r0y,ty0,ex)+0.78*Math.sin(Math.PI*ex)*(1-sst(0.9,1,sw)*0), rz=lerp(r0z,tz0,ex);
+    if(sw>=1){ rx=bx; ry=by; rz=bz; }
+    const fp=k.kfoot, px0=bp.px-0.095, py0=bp.py+0.115;
+    o.foot[3]=lerp(rx,px0,fp); o.foot[4]=lerp(ry,py0,fp); o.foot[5]=lerp(rz,bp.pz,fp); }
+  o.toe[0]=0.06+0.45*up*(1-lp); o.toe[1]=0.12+0.30*k.ks*(1-k.kfoot);
+  o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0; o.toeOut=0.12; o.kneeOut=0.22; o.elbowOut=0.62; o.elbowUp=0.0; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.03; o.shU=0.01;
+  { const lmax=LEN.UA+LEN.FA+LEN.HAND-0.025; let dxs=0, dys=0, dzs=0, cm=0;
+    skeleton(P,Rp,o);
+    for(let sd=0;sd<2;sd++){ const S0=sd?SRr:SL, g=sd*3, dx=o.hand[g]-S0[0], dy=o.hand[g+1]-S0[1], dz=o.hand[g+2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }
+    if(cm>0){ const c=Math.min(0.12,cm); P[0]+=dxs*c; P[1]+=dys*c; P[2]+=dzs*c*0.3; o.herr=0; skeleton(P,Rp,o); } }
+  rig.err.hand=o.herr;
+  emit(Bm,out,base);
+}
+const KICK_UP=0.015, KICK_DN=0.025;
 /* ---------------- milestone 2: a BLEND between two poses (the remount: from walking to the bike into the riding pose; the fall: from riding into the
    tumble), so nothing pops in one frame. blendStart takes the pose the rider showed LAST frame (his row of skinning matrices, still in `out`), expressed in
    the frame of reference of the new pose (the bike, or the crash body): it moves with that frame while it fades. blendStep (after the new pose has been
@@ -405,4 +458,4 @@ export function blendStep(rig,out,base,Bm,dt){
 }
 /* the bone frames as the last pose left them (tests) */
 export function lastFrames(){ return {O:O,RR:RR}; }
-export {skeleton,emit,ik2,frameDir,P as _P,SL as _SL,SRr as _SR,HL as _HL,HR as _HR,SKO as _SKO};
+export {skeleton,emit,ik2,KICK_UP,KICK_DN,frameDir,P as _P,SL as _SL,SRr as _SR,HL as _HL,HR as _HR,SKO as _SKO};

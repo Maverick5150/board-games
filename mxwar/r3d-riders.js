@@ -15,7 +15,7 @@ import {canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_D
 import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle} from "./r3d-bike.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
-import {newRig,poseRide,poseBody,blendStart,blendStep} from "./r3d-rider-pose.js";
+import {newRig,poseRide,poseBody,poseKick,blendStart,blendStep} from "./r3d-rider-pose.js";
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
@@ -226,20 +226,21 @@ export function createRiders(list,opts){
 
 /* ---------------- posing ---------------- */
 const _m1=new THREE.Matrix4();
-/* brief 72: R.pb, a rider a row of PB floats: [0..15] the bike's world matrix B, 16 compF, 17 compR, 18 spinF, 19 spinR, 20 mud (-1: none given), 21 the bars' turn (steerAngle), 22 the red plate */
+/* brief 72: R.pb, a rider a row of PB floats: [0..15] the bike's world matrix B, 16 compF, 17 compR, 18 spinF, 19 spinR, 20 mud (-1: none given), 21 the bars' turn (steerAngle), 22 the red plate, 23 the kick lever's code (r3d-bike.js kickCode) */
 export const PB=24;
 /* place one rider: B = the bike's world matrix (a Matrix4), st = the per-frame state (CONTRACT.md). Normal riding reads st.stand, dab, lean, crouch, pitch, acc, v, k, air, landed, impact
    (the bike's own acceleration is measured from B). A crash: st.body = the rider's body matrix and st.limbs = {spread, walk, phase, stand, reach} */
 export function poseRider(R,i,B,st){
   if(st.hide){ hideRider(R,i); return; }
-  if(R.pb){ const o=i*PB, e=B.elements, a=R.pb; for(let k=0;k<16;k++) a[o+k]=e[k]; a[o+16]=st.compF||0; a[o+17]=st.compR||0; a[o+18]=st.spinF||0; a[o+19]=st.spinR||0; a[o+20]=st.mud!=null?st.mud:-1; a[o+21]=steerAngle(st); a[o+22]=st.red?1:0; }
+  if(R.pb){ const o=i*PB, e=B.elements, a=R.pb; for(let k=0;k<16;k++) a[o+k]=e[k]; a[o+16]=st.compF||0; a[o+17]=st.compR||0; a[o+18]=st.spinF||0; a[o+19]=st.spinR||0; a[o+20]=st.mud!=null?st.mud:-1; a[o+21]=steerAngle(st); a[o+22]=st.red?1:0; a[o+23]=st.kc|0; }
   poseBike(R.M,i,B,st);   /* the bike: wheels, suspension, fork, swingarm, plates (r3d-bike.js) */
   const e=B.elements, p=R.pos; p[i*3]=e[12]; p[i*3+1]=e[13]; p[i*3+2]=e[14]; R.vis[i]=1; R.wind[i]=Math.min(1,Math.max(0,(st.v||0)/16)); if(st.mud!=null) R.mud[i]=st.mud; if(st.lens!=null) R.lens[i]=st.lens;
   /* milestone 2: a change of pose kind (riding -> the fall, the walk back -> riding again at the remount) BLENDS from the pose he showed last frame (0.16 s into a fall, 0.55 s onto the bike) */
-  const rig=R.rig[i], mode=st.body?"body":"ride", base=i*NB*12, ref=st.body?st.body.elements:e;
-  if(rig.mode&&rig.mode!==mode&&R.shown&&R.shown[i]) blendStart(rig,R.bones,base,ref,mode==="ride"?0.55:0.16);
+  const rig=R.rig[i], mode=st.body?"body":st.kk?"kick":"ride", base=i*NB*12, ref=st.body?st.body.elements:e;
+  if(rig.mode&&rig.mode!==mode&&R.shown&&R.shown[i]) blendStart(rig,R.bones,base,ref,mode==="ride"?(rig.mode==="kick"?0.30:0.55):mode==="kick"?0.12:0.16);
   rig.mode=mode;
   if(st.body) poseBody(rig,st.body,st.limbs,R.dt,R.bones,base);
+  else if(st.kk) poseKick(rig,e,st,R.dt,R.bones,base);   /* brief 100: he kick-starts the bike */
   else{ poseRide(rig,e,st,R.dt,R.bones,base);
     if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; filmSpawn(R,i,e,st,rig.to); } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
   blendStep(rig,R.bones,base,ref,R.dt);
@@ -302,7 +303,7 @@ export function tagAt(R,i,pos,size){ if(!size){ R.M.tag.setMatrixAt(i,_m1.makeSc
 /* brief 99: THE LEVEL OF DETAIL FROM THE CAMERA AS IT IS DRAWN. race3d.js step() places the camera AFTER the riders are posed, so a bike's level of detail (poseBike) and the riders' full model (commit) were chosen from the
    PREVIOUS frame's camera: on every camera cut the first frame showed the biggest bike as the far model and the biggest rider thin. relod(R, cam) runs once the camera is final: it poses every bike again from what poseBike
    was given (R.pb: the bike's matrix, the suspension, the wheels, the mud, the bars, the red plate) with the level of detail worked out from the camera now (the same depth rule as race3d.js: how big it is on the screen). */
-const _rS={compF:0,compR:0,spinF:0,spinR:0,mud:0,steer:0,red:false,lodD:0,lodCut:false,relod:true}, _rM=new THREE.Matrix4();
+const _rS={kc:0,compF:0,compR:0,spinF:0,spinR:0,mud:0,steer:0,red:false,lodD:0,lodCut:false,relod:true}, _rM=new THREE.Matrix4();
 export function relod(R,cam){
   if(!R.pb||!cam) return;
   cam.updateMatrixWorld(); const mi=cam.matrixWorldInverse.elements, cp=cam.position, th2=Math.tan(cam.fov*Math.PI/360), asp=cam.aspect, n=R.n, pb=R.pb, e=_rM.elements, S=_rS;
@@ -317,8 +318,8 @@ export function relod(R,cam){
     for(let k=0;k<16;k++) e[k]=pb[o+k];
     const x=e[12], y=e[13]+0.6, z=e[14], vx=mi[0]*x+mi[4]*y+mi[8]*z+mi[12], vy=mi[1]*x+mi[5]*y+mi[9]*z+mi[13], dz=-(mi[2]*x+mi[6]*y+mi[10]*z+mi[14]), dd=Math.sqrt((x-cp.x)*(x-cp.x)+(y-cp.y)*(y-cp.y)+(z-cp.z)*(z-cp.z));
     const off=dz<-1||Math.abs(vx)>th2*asp*dz+4||Math.abs(vy)>th2*dz+4;
-    S.lodD=(dz>0.5?Math.min(dd,dz*1.02):dd)*(th2/0.577)*(off?2.6:1); S.lodCut=cut;
-    S.compF=pb[o+16]; S.compR=pb[o+17]; S.spinF=pb[o+18]; S.spinR=pb[o+19]; S.mud=pb[o+20]>=0?pb[o+20]:0; S.steer=pb[o+21]; S.red=pb[o+22]>0;
+    S.lodD=(dz>0.5?Math.min(dd,dz*1.02):dd)*(th2/0.577)*(off?2.6:1); S.lodCut=cut; if(R.force===i) S.lodD=0;
+    S.compF=pb[o+16]; S.compR=pb[o+17]; S.spinF=pb[o+18]; S.spinR=pb[o+19]; S.mud=pb[o+20]>=0?pb[o+20]:0; S.steer=pb[o+21]; S.red=pb[o+22]>0; S.kc=pb[o+23]|0;
     poseBike(R.M,i,_rM,S);
   }
   R.skipN=skipN;   /* (the instant replay: the probe leaves those frames out) */
@@ -346,6 +347,7 @@ export function commit(R,cam,dt,hp){
       else score=1e4-vz; }
     else score=i;
     if(R.me[i]) score*=0.3;
+    if(R.force===i) score=-1e3;   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
     order.push(i,score); }
   /* sort the (index, score) pairs by score (n is at most 40) */
   const k=order.length/2, idx=[]; for(let j=0;j<k;j++) idx.push(j); idx.sort((a,b)=>order[a*2+1]-order[b*2+1]);

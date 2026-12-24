@@ -278,7 +278,7 @@ export function createFx(opts){
   const logn=(med,s,a,b)=>clamp(med*Math.exp(s*gauss()),a,b);
   const FX={group:grp,lo:lo,tier:T.n,budget:1,off:OFF,time:0};
   const noop=()=>{};
-  if(OFF){ FX.inputs=FX.rider=FX.step=FX.crashStart=FX.crashStep=FX.setBudget=FX.dispose=FX.focus=FX.debug=noop; FX.stats=()=>({tier:T.n,off:true}); FX.hash=()=>({off:true}); FX.emit=noop; FX.part={n:0,life:new Float32Array(0)}; return FX; }
+  if(OFF){ FX.kickPuff=noop; FX.inputs=FX.rider=FX.step=FX.crashStart=FX.crashStep=FX.setBudget=FX.dispose=FX.focus=FX.debug=noop; FX.stats=()=>({tier:T.n,off:true}); FX.hash=()=>({off:true}); FX.emit=noop; FX.part={n:0,life:new Float32Array(0)}; return FX; }
 
   /* ================= CLODS: an InstancedMesh of rocks ================= */
   const NC=T.clods, cPos=new Float32Array(NC*3), cVel=new Float32Array(NC*3), cLife=new Float32Array(NC), cRad=new Float32Array(NC), cSc=new Float32Array(NC*3), cAx=new Float32Array(NC*3),
@@ -563,6 +563,11 @@ export function createFx(opts){
     for(let k=0;k<nS;k++){ const a=rnd()*6.283, sp=1.5+5.5*rnd(), fw=v*(0.2+0.5*rnd()), chip=rnd()<0.3; speck(x+(rnd()-0.5)*0.8,g+0.1+0.5*rnd(),z+(rnd()-0.5)*0.8,Math.cos(a)*sp+cth*fw,1.5+5*rnd(),Math.sin(a)*sp+sth*fw,speckR(chip),0.6+0.7*rnd(),speckC(),g-0.05,chip?1:0,rnd()*0.4); }
     for(let k=0;k<nP;k++){ const a=(k/nP+rnd()*0.3)*6.283, sp=0.8+2.4*rnd(), fw=v*(0.12+0.3*rnd()); puff(x+Math.cos(a)*0.3,g+0.3+0.35*rnd(),z+Math.sin(a)*0.3,Math.cos(a)*sp+cth*fw,0.45+0.9*rnd(),Math.sin(a)*sp+sth*fw,(0.5+0.3*rnd())*1.6,(0.9+0.5*rnd())*1.3,2.1+1.2*rnd(),0.34+0.18*rnd(),COL.dust,0.22,1.2,g); }   /* (polish, N4: the crash cloud 1.6x / 1.3x) */
     burst.push([x,g,z,0.9]); if(burst.length>6) burst.shift();
+  };
+  /* brief 100: the kick-start catches: a puff of blue-grey exhaust smoke out of the silencer (x, y, z: its end; dx, dz: the way the bike points; n: 0 the first bang, 1 and 2 the blips) */
+  FX.kickPuff=function(x,y,z,dx,dz,n){
+    const k=n===0?5:3;
+    for(let q=0;q<k;q++){ const sp=0.9+1.4*rnd()*(n===0?1:0.6); puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.15+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.07+0.05*rnd(),1.6+0.8*rnd(),0.55+0.4*rnd(),(n===0?0.30:0.2)+0.08*rnd(),[0.78,0.80,0.84],0.12,2.2,y-0.5); }
   };
   /* the crash script, every frame: dust where the rider hits the dirt and at each bounce (c.fx counts them), a plough of dirt behind the sliding bike
      (c = the crash record, t = seconds since the fall, ts = how long the bike slides; (hx, hgy, hz) the rider, (bx, gy, bz) the bike, thB its heading) */

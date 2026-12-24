@@ -15,8 +15,8 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {bone,canvas,clamp,MAT as KIT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
-import {BIKE,buildBike,buildFarBike,buildWheel,buildBlurDisc,triCount,UA,A0,ARM} from "./r3d-bike-model.js";
-export {BIKE};
+import {BIKE,KICK,kickTip,buildBike,buildFarBike,buildWheel,buildBlurDisc,triCount,UA,A0,ARM} from "./r3d-bike-model.js";
+export {BIKE,KICK,kickTip};
 
 /* ---------------- textures (made once per page, shared by every race) ---------------- */
 const TEX={};
@@ -153,6 +153,13 @@ const GLSL_LIB=[
 "  else { cs=0.05; vec2 q=p/cs; q.x+=q.y*0.5; vec2 i=floor(q), f=fract(q); uint h=bkU(uvec3(uvec2(ivec2(i)+32768),uint(step(f.x,f.y))+11u)); v=step(0.60,float(h&255u)*(1.0/255.0)); avg=0.4; }",
 "  return mix(v,avg,smoothstep(0.35,0.9,fw/cs)); }",
 ""].join("\n");
+/* brief 100, THE KICK LEVER: the lever (aMat kind 7) is turned about its pivot by the stroke s (0..1 of KICK.DEL) and its foot bar folded about the knuckle (f 0 folded .. 1 out); both are carried in the instance colour of the bike's slot:
+   instanceColor.b = mud (below 1) + 2 * code, code 0 = at rest (folded, ready), else 1 + round(s * 63) + 64 * round(f * 3) (r3d-bike.js kickCode) */
+const f4=n=>n.toFixed(5);
+const KICK_GLSL=["vec3 bkKick(vec3 p,float s,float f,float foot,float pos){ vec3 q=p;",
+"  if(foot>0.5){ vec3 T=vec3("+f4(KICK.PX+KICK.ARM*Math.cos(KICK.TH0))+","+f4(KICK.PY+KICK.ARM*Math.sin(KICK.TH0))+","+f4(KICK.ZB)+")*pos, n=vec3("+f4(-Math.sin(KICK.TH0))+","+f4(Math.cos(KICK.TH0))+",0.0), d=q-T; float ps=-(1.0-f)*1.5708, c=cos(ps), sn=sin(ps); q=T+d*c+cross(n,d)*sn+n*dot(n,d)*(1.0-c); }",
+"  vec3 P0=vec3("+f4(KICK.PX)+","+f4(KICK.PY)+",0.0)*pos, r=q-P0; float a=s*"+f4(KICK.DEL)+", c2=cos(a), s2=sin(a); r.xy=vec2(c2*r.x-s2*r.y,s2*r.x+c2*r.y); return P0+r; }",""].join("\n");
+const KICK_VS="float bkRr=aMat.z-32.0*step(31.5,aMat.z); float bkLev=step(27.5,bkRr), bkFt=bkLev*step(0.187,position.z); float bkKc=floor(instanceColor.b*0.5+0.00002), bkKs=0.0, bkKf=0.0;\nif(bkKc>0.5){ float kq=bkKc-1.0, kf=floor(kq/64.0+0.0001); bkKs=(kq-64.0*kf)/63.0; bkKf=kf/3.0; }\n";
 const NBK=64;   /* bikes a race at most in the per-bike uniform arrays (a field is 22 to 40) */
 function bikeMaterial(lo,D,U){
   const T=tex(lo), std=!lo, phys=std&&getKitTier()==="high";
@@ -169,8 +176,10 @@ function bikeMaterial(lo,D,U){
     sh.uniforms.uMudCol={value:new THREE.Vector3(0.115,0.066,0.032)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
-      .replace("#include <common>","#include <common>\n"+KEEP_VS_DECL+"attribute vec4 aMat;\nuniform vec4 uBkC["+NBK+"];\nuniform vec4 uBkA["+NBK+"];\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;")
-      .replace("#include <color_vertex>","#include <color_vertex>\n{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float sty=mod(kc.w,8.0), red=step(7.5,kc.w);\n  float wl=step(31.5,aMat.z); float rr=aMat.z-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=rr-4.0*kd; vec3 fc=sty>0.5&&sty<1.5?vec3(0.62):(sty>1.5&&sty<2.5?ka.rgb:kc.rgb); vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b,sty,instanceColor.g,float(bi)+0.5*red); }\nvMat=aMat; vLoc=position; vNl=normal;");
+      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0);")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nif(bkLev>0.5) transformed=bkKick(transformed,bkKs,bkKf,bkFt,1.0);")
+      .replace("#include <common>","#include <common>\n"+KICK_GLSL+KEEP_VS_DECL+"attribute vec4 aMat;\nuniform vec4 uBkC["+NBK+"];\nuniform vec4 uBkA["+NBK+"];\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;")
+      .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float sty=mod(kc.w,8.0), red=step(7.5,kc.w);\n  float wl=step(31.5,aMat.z); float rr=aMat.z-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd)); vec3 fc=sty>0.5&&sty<1.5?vec3(0.62):(sty>1.5&&sty<2.5?ka.rgb:kc.rgb); vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty,instanceColor.g,float(bi)+0.5*red); }\nvMat=aMat; vLoc=position; vNl=normal;");
     let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
     const f=n=>n.toFixed(4);
     fs=fs.replace("#include <color_fragment>",[
@@ -347,6 +356,8 @@ export function steerXYZ(x,y,z,delta,o,k){
   const c=Math.cos(-delta), s=Math.sin(-delta), px=x-A0.x, py=y-A0.y, pz=z-A0.z, d=UA.x*px+UA.y*py+UA.z*pz, u=1-c;   /* Rodrigues: a turn of -delta about the steering axis UA through A0 (steerMatrix) */
   o[k]=A0.x+px*c+(UA.y*pz-UA.z*py)*s+UA.x*d*u; o[k+1]=A0.y+py*c+(UA.z*px-UA.x*pz)*s+UA.y*d*u; o[k+2]=A0.z+pz*c+(UA.x*py-UA.y*px)*s+UA.z*d*u;
 }
+/* the kick lever's state as the code the shader reads: s (0 ready .. 1 the bottom of the stroke), f (0 folded .. 1 out); 0 = at rest */
+export function kickCode(s,f){ if(!(s>0)&&!(f>0)) return 0; return 1+Math.round(clamp(s,0,1)*63)+64*Math.round(clamp(f,0,1)*3); }
 export function steerOf(st){ return steerAngle(st)*BIKE.steerGain; }
 export function steerAngle(st){ if(st.steer!=null) return st.steer; const k=st.k||0; return clamp(Math.atan(BIKE.WB*k)*(st.air?0.25:1)*0.9,-BIKE.STEER_MAX,BIKE.STEER_MAX); }
 function lodOf(K,i,d){
@@ -377,7 +388,7 @@ export function poseBike(M,i,B,st){
     blur=dsp>6?0:clamp((dsp-0.16)/0.5,0,0.9); K.bl[i]=blur; }
   for(const m of S0.meshes){ m.count=S0.cnt; m.visible=true; }
   /* this bike's colours and mud in its slot */
-  S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur,Math.max(st.mud||0,0.16)); S0.col.needsUpdate=true;   /* (polish: a bike in a main event is never clean: a floor of dirt on the lower parts, as the cover's) */
+  S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur,Math.min(Math.max(st.mud||0,0.16),0.999)+2*((st.kc|0)>0?(st.kc|0):0)); S0.col.needsUpdate=true;   /* (polish: a bike in a main event is never clean: a floor of dirt on the lower parts, as the cover's) */
   if(i<NBK) K.U.c[i*4+3]=K.style[i]+(st.red?8:0);   /* the red plate follows st.red (V.setRed) */
   let delta=0;
   if(S0.far){ S0.far.setMatrixAt(slot,B); } else {

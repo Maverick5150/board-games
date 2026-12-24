@@ -30,6 +30,13 @@ export const BIKE={WB:WB,WR:WR,FA:FA,RA:RA,HEAD:axisPt(0.745),PIVOT:PIVOT,GRIP:V
   RAKE:RAKE,UP:UA,FWD:NF,STEER_PT:A0,ARM:ARM,SEAT:V(-0.20,0.958,0),KNEE:V(0.14,0.84,0.15),
   SHOCK_TOP:V(-0.25,0.84,0),SHOCK_BOT:V(-0.20,0.352,0),SHOCK_STROKE:0.11,STEER_MAX:0.34,CHAIN_SPROCKET:V(-0.255,0.46,0)};
 export {axisPt,forkPt,UA,NF,A0};
+/* brief 100 (the CEO: "show them kick starting the bike"): THE KICK LEVER. A pivot on the right of the engine behind the clutch cover, an arm 0.20 m long standing up and back along the engine when the bike is ridden (angle KTH0 from the
+   bike's +X, counter-clockwise seen from the right) and a foot bar (0.08 m, along z) on a knuckle at its end, folded flat against the arm until the rider flips it out. Its geometry is built at the READY angle and unfolded; the bike's vertex
+   shader (r3d-bike.js) turns the arm about the pivot by s * KDEL (s 0 = ready, 1 = the bottom of the stroke) and folds the bar (f 0 = folded, 1 = out), from two numbers carried in the instance colour: no extra draw call, no extra part.
+   kickTip(s, o) = the middle of the foot bar's top in the bike's frame (the rider's boot rests there), kickAxis(s, o) = the arm's direction. */
+export const KICK={PX:-0.06,PY:0.41,ZA:0.170,ZB:0.188,ZE:0.272,ARM:0.20,TH0:125*PI/180,DEL:108*PI/180,BAR:0.011};
+export function kickTip(s,o){ const a=KICK.TH0+s*KICK.DEL; o=o||[0,0,0]; o[0]=KICK.PX+KICK.ARM*Math.cos(a); o[1]=KICK.PY+KICK.ARM*Math.sin(a); o[2]=(KICK.ZB+KICK.ZE)*0.5; return o; }
+
 /* brief 87 (the CEO: "make the bikes look like real dirt bikes"): a modern 450's silencer is a short, slim can tucked up high on the right (about 0.40 m long, 95 mm across, its end near the rear axle's height over the swingarm), not a long mirror-chrome
    pipe running past the axle: L = length (m), R = the radius scale on the old profile, D = its direction (a little steeper); the rear fender stops 15 cm past the seat instead of 33 cm. */
 const MUF={L:0.42,R:1.0,SX:0.96,SZ:1.147,D:V(-0.945,0.325,-0.015).normalize()};   /* brief 99: a short fat can, an oval of 0.125 x 0.105 m, 0.42 m long */
@@ -44,7 +51,7 @@ const SEATL=[[0.16,0.985,0.055],[0.02,0.968,0.070],[-0.18,0.958,0.078],[-0.42,0.
 /* ---------------- the material records ---------------- */
 /* tint: 0 fixed colour, 1 team colour (the livery and the side-panel number decal apply), 2 accent colour, 3 team colour seen from above (the fenders: the top livery).
    kind (milestone 2): 0 plain, 1 spoke (dithers away and leaves the blur disc when the wheel turns fast), 2 tyre (the sidewall's moulded marks, dirt packed between the knobs),
-   3 solid team colour with no graphics (handguards, louvre fins), 4 skid plate / under-side parts (they take the mud first), 5 the seat cover (gripper ribs), 6 the front number plate's face (the rider's number from the side-panel atlas). Packed into aMat.z = tint + 4 * kind + 32 * (a wheel or shock part). */
+   3 solid team colour with no graphics (handguards, louvre fins), 4 skid plate / under-side parts (they take the mud first), 5 the seat cover (gripper ribs), 6 the front number plate's face (the rider's number from the side-panel atlas), 7 the kick lever (brief 100: swung in the vertex shader by the code in the instance colour). Packed into aMat.z = tint + 4 * kind + 32 * (a wheel or shock part). */
 const K=(hex,mt,rg,tint,ao,kind)=>({c:lin(hex),mt:mt,rg:rg,tint:tint||0,ao:ao==null?1:ao,kind:kind||0});
 export const MAT={
   alu:K("#bcbfc7",0.92,0.34), aluD:K("#80848c",0.88,0.40), aluB:K("#d3d6dc",0.95,0.26),
@@ -141,6 +148,14 @@ export function smoothSecs(secs,sub){
   const out=[], ns=(secs.length-1)*sub; for(let i=0;i<=ns;i++){ const t=i/ns; out.push(curves.map(c=>c.getPoint(t))); } return out;
 }
 /* a crowned blade (a mudguard) from stations [x, y, half width]: the top is crowned along its middle, the edges turned down 3 cm, 8 mm thick; n = points round a section (a loop for loft()) */
+/* brief 100: the rear fender: the same crowned shell, its edges turned down 4 cm at the root, 2 cm at the tip (dep0, dep1), both faces in the plastic */
+export function shellSecs(st,d,dep0,dep1){
+  const n=st.length;
+  return st.map((p,i)=>{ const x=p[0], hw=Math.max(p[2],0.006), dp=dep0+(dep1-dep0)*i/(n-1), y=p[1]+0.004-0.006, k=dp/0.030;
+    const half=d>=1?[[0,y+0.010],[hw*0.30,y+0.006],[hw*0.62,y-0.002*k],[hw*0.86,y-0.016*k],[hw,y-dp],[hw*0.93,y-dp-0.008],[hw*0.55,y-0.021*k],[0.012,y-0.013]]
+                    :[[0,y+0.010],[hw*0.62,y-0.002*k],[hw,y-dp],[hw*0.9,y-dp-0.007],[0.012,y-0.013]];
+    return mirrorSec(x,half); });
+}
 export function bladeSecs(st,d){
   return st.map(p=>{ const x=p[0], y=p[1], hw=Math.max(p[2],0.006);
     const half=d>=1?[[0,y+0.010],[hw*0.30,y+0.006],[hw*0.62,y-0.002],[hw*0.86,y-0.016],[hw,y-0.030],[hw*0.93,y-0.038],[hw*0.55,y-0.021],[0.012,y-0.013]]
@@ -299,7 +314,7 @@ function bodyBuild(d){
   B.mark('before-fender');
   /* ---- the rear fender: long, a gentle upsweep at the tail ---- */
   const fnd=FNDR;
-  const fS=fnd.map(p=>superSec(p[0],0,p[1]-0.008,p[2],0.011,2.8,S(d,12,6,4)));
+  const fS=shellSecs(fnd,TV?0:d,0.040,0.020);
   B.add(loft(smoothSecs(fS,S(d,3,1,1)),{}),withMat(MAT.plastic,{uv:"top",ao:1,tint:3}));
   B.mark('before-exhaust');
   /* ---- the exhaust: header round the right of the engine, mid-pipe, the muffler ---- */
@@ -319,7 +334,7 @@ function bodyBuild(d){
       B.add(blob(0.20,0.022,0.036,4,4,10),withMat(MAT.aluB,{m:Tm(-0.47,0.780,0.150,0,0,0.10),ao:1}));   /* (milestone 2: the muffler bracket sits under the side-panel number, not across it) */ } }
   B.mark('before-hoses');
   /* radiator hoses, the water pump cover (milestone 2) */
-  if(d>=1){ const hs=S(d,7,5,4), hp={per:S(d,3,1,1),caps:true};
+  if(d>=1&&!TV){ const hs=S(d,7,5,4), hp={per:S(d,3,1,1),caps:true};   /* (brief 100: the Fire TV bike leaves the three thin radiator hoses out: 120 triangles that pay for the kick lever and the fender shell) */
     B.add(sweep([V(0.372,0.880,0.092),V(0.335,0.884,0.078),V(0.290,0.872,0.062),V(0.252,0.858,0.058)],0.0105,hs,hp),withMat(MAT.hose,{ao:0.75}));
     B.add(sweep([V(0.372,0.880,-0.092),V(0.330,0.880,-0.072),V(0.288,0.868,-0.058),V(0.250,0.856,-0.054)],0.0105,hs,hp),withMat(MAT.hose,{ao:0.75}));
     B.add(sweep([V(0.402,0.632,0.100),V(0.372,0.572,0.122),V(0.300,0.512,0.136),V(0.232,0.488,0.134)],0.0110,hs,hp),withMat(MAT.hose,{ao:0.7}));
@@ -330,6 +345,12 @@ function bodyBuild(d){
       B.add(sweep([V(0.448,0.945,0.062),V(0.410,0.900,0.060),V(0.330,0.850,0.045),V(0.160,0.805,0.040)],0.0034,5,{per:2,caps:true}),withMat(MAT.cable,{ao:0.6}));
     } }
   B.mark('before-pegs');
+  /* ---- the kick lever (brief 100; turned and folded by the shader: aMat kind 7; the foot bar is the part of it with z over 0.187) ---- */
+  { const KK=KICK, a0=KK.TH0, tip=V(KK.PX+KK.ARM*Math.cos(a0),KK.PY+KK.ARM*Math.sin(a0),KK.ZA), ms=S(d,8,6,5);
+    if(!TV) B.add(cyl(0.016,0.016,0.075,ms),withMat(MAT.lever,{kind:7,tint:0,m:Tm(KK.PX,KK.PY,0.1355,PI/2,0,0),uv:"none",ao:0.9}));                       /* the boss on the kick shaft */
+    B.add(rod(V(KK.PX,KK.PY,KK.ZA),tip,0.0125,0.0095,ms),withMat(MAT.lever,{kind:7,tint:0,uv:"none",ao:0.95}));                                      /* the arm */
+    if(!TV) B.add(cyl(0.0130,0.0130,0.0255,ms),withMat(MAT.lever,{kind:7,tint:0,m:Tm(tip.x,tip.y,0.1728,PI/2,0,0),uv:"none",ao:0.95}));                      /* the knuckle */
+    B.add(cyl(KK.BAR,KK.BAR,KK.ZE-KK.ZB,ms),withMat(MAT.steel,{kind:7,tint:0,m:Tm(tip.x,tip.y,(KK.ZB+KK.ZE)/2,PI/2,0,0),uv:"none",ao:0.95}));       /* the foot bar (folds against the arm) */ }
   /* ---- footpegs, brake pedal, shifter, shock mount ---- */
   B.addM(new THREE.BoxGeometry(0.10,0.018,0.036),withMat(MAT.steel,{m:Tm(-0.075,0.419,0.205),ao:0.9}));
   B.addM(rod(V(-0.075,0.425,0.150),V(-0.075,0.425,0.222),0.011,0.011,S(d,6,4,4)),withMat(MAT.aluD));
@@ -341,15 +362,6 @@ function bodyBuild(d){
   return B.geometry();
 }
 
-/* the right handguard's shield (milestone 2): a thin curved plate lofted along the bar, its face turning outward round the bar end (the left one is its mirror image) */
-function guardGeo(d){
-  const ns=S(d,12,7,5), nj=S(d,10,8,6), secs=[];
-  for(let i=0;i<=ns;i++){ const t=i/ns, wrap=sstep(0.60,1.0,t), phi=wrap*1.22;
-    const x=0.476-0.006*Math.sin(PI*t)-0.046*wrap*wrap, z=0.255+0.208*t-0.012*wrap, y=1.117+0.004*t, hh=0.017+0.017*Math.sin(PI*Math.min(1,t*1.08)), th=0.0034, nx=Math.cos(phi), nz=Math.sin(phi);
-    const sec=[]; for(let j=0;j<nj;j++){ const a=j/nj*TAU, c=Math.cos(a), sn=Math.sin(a), bow=0.010*(1-sn*sn); sec.push(V(x+nx*(th*c+bow),y+hh*sn,z+nz*(th*c+bow))); }
-    secs.push(sec); }
-  return loft(secs,{});
-}
 /* ---------------- the steered front: triple clamps, upper fork tubes, bars, levers, grips, plate bracket ---------------- */
 function steerBuild(d){
   const B=new Builder(), sg=S(d,12,6,4);
@@ -405,7 +417,7 @@ function steerBuild(d){
     const back=face.clone(); back.scale(1,1,1); back.translate(0,0,-0.0045); const bi=back.index.array; for(let i=0;i<bi.length;i+=3){ const t=bi[i+1]; bi[i+1]=bi[i+2]; bi[i+2]=t; } back.computeVertexNormals();
     B.add(face,withMat(MAT.plateF,{m:pf,uv:"none",ao:1})); B.add(back,withMat(MAT.plateK,{m:pf,uv:"none",ao:0.9})); }
   /* the number-plate bracket: two posts from the bars to where the plate stands */
-  B.addM(rod(V(0.395,1.145,0.082),V(0.494,1.040,0.082),0.008,0.008,5),withMat(MAT.alu));
+  B.addM(rod(V(0.395,1.145,0.082),V(0.471,1.065,0.082),0.008,0.008,5),withMat(MAT.alu));   /* (brief 100: the posts end at the plate's back, they poked 7 mm through it) */
   if(d>=2) B.add(rod(V(0.480,0.985,0),V(0.484,1.080,0),0.006,0.006,4),withMat(MAT.alu));
   return B.geometry();
 }
@@ -489,13 +501,12 @@ function shockBuild(d){
   return B.geometry();
 }
 
-/* ---------------- the far model: the whole bike as ONE static mesh (rest pose), about 1,500 triangles ---------------- */
-/* brief 99 (the CEO's own screen: the old far bike was an eight-sided toy with a solid dark plate for a wheel, a straight stick for bars, the fender on the tyre): the same true outline as the near bike. It is built at the model's REST pose, which already is the riding pose (race3d.js gives compF = 0 on flat ground; measured median 0.001 m over 50,000 rider-frames), so its wheels stand on the ground where the mid bike's do; round 16-sided wheels with an open rim and spokes (the shader thins
+/* ---------------- the far model: the whole bike as ONE static mesh (rest pose), about 1,170 triangles ---------------- */
+/* brief 99 (the CEO's own screen: the old far bike was an eight-sided toy with a solid dark plate for a wheel, a straight stick for bars, the fender on the tyre): the same true outline as the near bike. It is built at the model's REST pose, which already is the riding pose (race3d.js gives compF = 0 on flat ground; measured median 0.001 m over 50,000 rider-frames), so its wheels stand on the ground where the mid bike's do; round 12-sided wheels (18 in the middle bike on the TV) with an open rim and spokes (the shader thins
    the spokes out as the wheel blurs: nothing solid between the hub and the tyre), the inverted fork, the high front fender with air under it, bars with a bend and grips, the slim seat and the long tail. */
 const REST_C=0;
 function farBuild(){
   const B=new Builder(), C=REST_C, WF=FA.clone().addScaledVector(UA,C), sn=clamp((RA.y+C-PIVOT.y)/ARM,-0.97,0.97), WRr=V(PIVOT.x-ARM*Math.sqrt(1-sn*sn),PIVOT.y+sn*ARM,0);
-  const sa=-Math.asin(sn);   /* the swingarm's turn from the rest pose */
   /* wheels: round (16 sides), a tyre with a crown, an open rim, a hub, spokes in two planes */
   [[WF,TYRE_F,false],[WRr,TYRE_R,true]].forEach(([c,ty,rear])=>{ const w=ty.w, rb=rear?0.2413:0.2667, ri=rb-0.012, ex=rear?0.0247:0, mm=Tm(c.x,c.y,0,0,0,0), nm={uv:"none",noGrad:true};
     const t=lathe([[ri-0.004,-w*0.90],[rb+0.074+ex,0],[ri-0.004,w*0.90]],12); t.applyMatrix4(Zaxis); B.add(t,withMat(MAT.rubber,{m:mm,uv:"none",noGrad:true}));
@@ -535,7 +546,6 @@ function farBuild(){
   B.add(new THREE.PlaneGeometry(1,1),withMat(MAT.plateF,{m:new THREE.Matrix4().compose(V(0.508,1.035,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,PI/2,RAKE,"ZYX")),V(0.25,0.215,1)),uv:"none"}));
   /* swingarm (two slim arms at the riding angle) and the shock */
   [-1,1].forEach(sd=>B.add(rod(V(PIVOT.x,PIVOT.y,sd*0.088),V(WRr.x,WRr.y,sd*0.088),0.022,0.018,4),withMat(MAT.alu)));
-  void sa;
   B.add(rod(BIKE.SHOCK_BOT.clone().addScaledVector(BIKE.SHOCK_TOP.clone().sub(BIKE.SHOCK_BOT).normalize(),clamp(C/BIKE.TRAVEL,-0.45,1)*BIKE.SHOCK_STROKE),BIKE.SHOCK_TOP.clone(),0.035,0.035,5),withMat(MAT.spring));
   return B.geometry();
 }
