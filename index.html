@@ -288,7 +288,7 @@
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="monopoly" aria-hidden="true"></span><span class="bg-tile__name">Monopoly</span><span class="bg-tile__meta">Buy the board</span></span>
     </a>
     <a class="bg-tile" data-game="rummy500" href="rummy500/index.html" aria-label="500 Rummy, 2 to 8 players. Meld, lay off and go out, in every version.">
-      <span class="bg-tile__art"><picture><source media="(max-width: 30em)" srcset="ui/art/thumb-rummy500-sm.svg"><img src="ui/art/thumb-rummy500.svg" alt="" width="320" height="240" decoding="async"></picture><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-8</span></span>
+      <span class="bg-tile__art"><img src="ui/art/thumb-rummy500.jpg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-8</span></span>
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="rummy500" aria-hidden="true"></span><span class="bg-tile__name">500 Rummy</span><span class="bg-tile__meta">Melds on felt</span></span>
     </a>
     <a class="bg-tile" data-game="risk" href="risk/index.html" aria-label="Risk, 2 to 6 players. Wooden-cube armies, conquer the world.">
@@ -296,7 +296,7 @@
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="risk" aria-hidden="true"></span><span class="bg-tile__name">Risk</span><span class="bg-tile__meta">Take the world</span></span>
     </a>
     <a class="bg-tile" data-game="uno" href="uno/index.html" aria-label="Uno, 2 to 10 players. Classic, Flip, No Mercy and All Wild.">
-      <span class="bg-tile__art"><picture><source media="(max-width: 30em)" srcset="ui/art/thumb-uno-sm.svg"><img src="ui/art/thumb-uno.svg" alt="" width="320" height="240" decoding="async"></picture><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-10</span></span>
+      <span class="bg-tile__art"><img src="ui/art/thumb-uno.jpg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-10</span></span>
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="uno" aria-hidden="true"></span><span class="bg-tile__name">Uno</span><span class="bg-tile__meta">Match and dump</span></span>
     </a>
     <a class="bg-tile" data-game="scatter" href="scatter/index.html" aria-label="Scattergories, 2 to 8 players. Roll a letter, beat the clock, be unique.">
@@ -304,15 +304,15 @@
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="scatter" aria-hidden="true"></span><span class="bg-tile__name">Scattergories</span><span class="bg-tile__meta">Beat the clock</span></span>
     </a>
     <a class="bg-tile" data-game="war" href="war/index.html" aria-label="War, 2 to 16 players. Everyone flips at once, the high card takes them all, a tie means war.">
-      <span class="bg-tile__art"><img src="ui/art/thumb-war.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-16</span></span>
+      <span class="bg-tile__art"><img src="ui/art/thumb-war.jpg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-16</span></span>
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="war" aria-hidden="true"></span><span class="bg-tile__name">War</span><span class="bg-tile__meta">Flip and battle</span></span>
     </a>
     <a class="bg-tile" data-game="snakes" href="snakes/index.html" aria-label="Snakes and Ladders, 2 to 6 players. Climb the ladders, dodge the snakes, first to 100 wins.">
-      <span class="bg-tile__art"><img src="ui/art/thumb-snakes.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-6</span></span>
+      <span class="bg-tile__art"><img src="ui/art/thumb-snakes.jpg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-6</span></span>
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="snakes" aria-hidden="true"></span><span class="bg-tile__name">Snakes and Ladders</span><span class="bg-tile__meta">Climb and slide</span></span>
     </a>
     <a class="bg-tile" data-game="candy" href="candy/index.html" aria-label="Candy Land, 2 to 4 players. Draw a colour, hop along the sweet road, first to the spire wins.">
-      <span class="bg-tile__art"><img src="ui/art/thumb-candy.svg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-4</span></span>
+      <span class="bg-tile__art"><img src="ui/art/thumb-candy.jpg" alt="" width="320" height="240" decoding="async"><span class="bg-tile__badge" aria-hidden="true"><span data-hb-icon="user"></span>2-4</span></span>
       <span class="bg-tile__label"><span class="bg-tile__seal" data-hb-seal="candy" aria-hidden="true"></span><span class="bg-tile__name">Candy Land</span><span class="bg-tile__meta">Draw and hop</span></span>
     </a>
     <a class="bg-tile" data-game="egyptian" href="egyptian/index.html" aria-label="Egyptian War, 2 to 8 players. Slap doubles and sandwiches, answer face cards, win the pile.">
@@ -439,7 +439,6 @@
   function info(g) { return (isTV() && INFO_TV[g]) || INFO[g]; }
   /* pre-rendered backdrops: 1920 on a 1080p TV, 960 everywhere else (phone, desktop, 960x540 TV WebView) */
   function heroSrc(g) {
-    if (g === "war" || g === "snakes" || g === "candy" || g === "egyptian" || g === "connect4" || g === "mancala" || g === "crazy8s" || g === "checkers" || g === "yahtzee" || g === "golf" || g === "battleship" || g === "trash" || g === "guesswho" || g === "bingo" || g === "mxwar") return "ui/art/hero-" + g + ".svg";   /* the new games ship their poster as one SVG */
     return "ui/art/hero-" + g + "-" + (isTV() && innerWidth * (devicePixelRatio || 1) > 1280 ? 1920 : 960) + ".webp";
   }
   function setText(g) {

@@ -992,9 +992,9 @@ function screenSelect(){
     {id:"trouble", title:"Trouble", n:"2-4", meta:"Pop the dome", on:true},
     {id:"sorry", title:"Sorry!", n:"2-4", meta:"Slide and bump", on:true},
     {id:"monopoly", title:"Monopoly", n:"2-8", meta:"Buy the board", on:true},
-    {id:"rummy500", title:"500 Rummy", n:"2-8", meta:"Melds on felt", on:true},
+    {id:"rummy500", title:"500 Rummy", n:"2-8", meta:"Melds on felt", on:true, thumb:"../ui/art/thumb-rummy500.jpg"},
     {id:"risk", title:"Risk", n:"2-6", meta:"Take the world", on:true},
-    {id:"uno", title:"Uno", n:"2-10", meta:"Match and dump", on:true},
+    {id:"uno", title:"Uno", n:"2-10", meta:"Match and dump", on:true, thumb:"../ui/art/thumb-uno.jpg"},
     {id:"scatter", title:"Scattergories", n:"2-8", meta:"One letter, many lists", on:true}
   ];
   if(PG()) PG().list().forEach(function(e){ if(e&&e.id&&!games.some(function(x){ return x.id===e.id; })) games.push({id:e.id, title:e.title, n:e.n||((e.min||2)+"-"+(e.max||10)), meta:e.meta||"", on:true, plug:true, thumb:e.thumb}); });   // the plugin games (games/registry.js) after the built-in seven
