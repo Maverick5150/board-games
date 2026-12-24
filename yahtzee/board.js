@@ -270,7 +270,7 @@ PB.dice = function (box, nd, onTap) {
   els.forEach(function (d, i) { d.btn.addEventListener("click", function (e) { onTap(i, e); }); });
   return {
     els: els,
-    face: function (i, v) { var d = els[i]; if (!d || d.v === v) return; d.v = v; d.face.innerHTML = PU.dieSVG(v); label(i); },
+    face: function (i, v) { var d = els[i]; if (!d || d.v === v) return; d.v = v; d.face.innerHTML = (g.YahtzeePhoto && g.YahtzeePhoto.face(v)) || PU.dieSVG(v); label(i); },
     held: function (i, b) { var d = els[i]; if (!d || d.held === !!b) return; d.held = !!b; d.slot.classList.toggle("is-held", d.held); d.btn.setAttribute("aria-pressed", String(d.held)); label(i); },
     enabled: function (i, b) { var d = els[i]; if (!d) return; b = !!b; if (d.on === b && d.btn.disabled === !b) return; d.on = b; d.btn.disabled = !b; label(i); }
   };

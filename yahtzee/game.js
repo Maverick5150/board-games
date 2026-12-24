@@ -734,6 +734,11 @@ function tumble(idx, finals, ms) {
     if (!idx.length) return res();
     if (calm()) { idx.forEach(function (i) { dice.face(i, finals[i]); }); setTimeout(res, Math.round(60 * turbo())); return; }
     ui.anim = true;
+    /* the photograph look: the die itself tumbles (photo.js), then shows its value */
+    if (window.YahtzeePhoto && YahtzeePhoto.on()) {
+      idx.forEach(function (i, k) { dice.els[i].v = -2; YahtzeePhoto.roll(dice.els[i].face, ms + k * 40, k); setTimeout(function () { dice.face(i, finals[i]); }, Math.round((ms + k * 40) * .9)); });
+      setTimeout(function () { idx.forEach(function (i) { dice.face(i, finals[i]); }); ui.anim = false; res(); }, ms + idx.length * 40); return;
+    }
     var iv = setInterval(function () { idx.forEach(function (i) { dice.face(i, 1 + Math.floor(Math.random() * 6)); }); }, 85), tot = ms + idx.length * 40;
     idx.forEach(function (i, k) {
       var el = dice.els[i].face, dir = (i + k) % 2 ? 1 : -1;
@@ -929,6 +934,7 @@ document.addEventListener("DOMContentLoaded", function () {
   register();
   mountNames(); drawSeats();
   var B = BG();
+  if (window.YahtzeePhoto && YahtzeePhoto.on()) try { YahtzeePhoto.page(); } catch (e) { }   /* the photograph look: the teal mist behind the page */
   if (B && B.stage) B.stage(GAME, {}); else if (window.Skins && Skins.apply) { try { Skins.apply(GAME); } catch (e) { } }
   if (B && B.back) B.back.on(backStep);
   else window.__tvBack = function () {

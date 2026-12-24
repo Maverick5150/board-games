@@ -539,7 +539,7 @@
         box.appendChild(slot); diceEls.push({ slot: slot, die: slot.firstElementChild, v: -1 });
       }
     }
-    function setFace(i, v) { var d = diceEls[i]; if (!d || d.v === v) return; d.v = v; d.die.innerHTML = dieSVG(v); d.die.setAttribute("aria-label", v ? "Die showing " + v : "Die not rolled yet"); }
+    function setFace(i, v) { var d = diceEls[i]; if (!d || d.v === v) return; d.v = v; d.die.innerHTML = (g.YahtzeePhoto && g.YahtzeePhoto.face(v)) || dieSVG(v); d.die.setAttribute("aria-label", v ? "Die showing " + v : "Die not rolled yet"); }
     /* the dice that are marked HELD now: the replay's own marks while a move plays, else what the person on turn has picked on their phone */
     function heldNow() {
       var h = [], i;
@@ -663,6 +663,10 @@
       if (!idx.length) return Promise.resolve();
       stats.tumbles += idx.length;
       if (calm()) { idx.forEach(function (i) { setFace(i, finals[i]); }); return Promise.resolve(); }
+      if (g.YahtzeePhoto && g.YahtzeePhoto.on()) {   /* the photograph look: the die itself tumbles (yahtzee/photo.js), then shows its value */
+        idx.forEach(function (i, k) { tumbling[i] = true; diceEls[i].v = -2; g.YahtzeePhoto.roll(diceEls[i].die, ms + k * 40, k); setTimeout(function () { if (H.live()) setFace(i, finals[i]); }, Math.round((ms + k * 40) * .9)); });
+        return new Promise(function (res) { setTimeout(function () { idx.forEach(function (i) { delete tumbling[i]; if (H.live()) setFace(i, finals[i]); }); res(); }, ms + idx.length * 40); });
+      }
       idx.forEach(function (i, k) {
         tumbling[i] = true;
         try { diceEls[i].die.animate([{ transform: "translateY(0) rotate(0deg)" }, { transform: "translateY(-1.1rem) rotate(" + (k % 2 ? -150 : 150) + "deg)", offset: .4 }, { transform: "translateY(0) rotate(" + (k % 2 ? -360 : 360) + "deg)" }], { duration: ms + k * 40, easing: "cubic-bezier(.3,.7,.3,1)" }); } catch (e) { }
@@ -848,7 +852,8 @@
     });
     function onResize() { if (!H.live()) return; sync(); fitSoon(); }
     g.addEventListener("resize", onResize);
-    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); clearTimeout(sayT); clearTimeout(cueT); clearTimeout(newT); clearTimeout(fitT); if (fitObs) { fitObs.disconnect(); fitObs = null; } g.removeEventListener("resize", onResize); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
+    if (g.YahtzeePhoto && g.YahtzeePhoto.on()) g.YahtzeePhoto.page("tv");
+    H.onEnd(function () { if (g.BGPhoto) g.BGPhoto.page(null); clearInterval(dotsT); clearTimeout(pushT); clearTimeout(sayT); clearTimeout(cueT); clearTimeout(newT); clearTimeout(fitT); if (fitObs) { fitObs.disconnect(); fitObs = null; } g.removeEventListener("resize", onResize); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
 
     // the Victory rows: the winner(s), then by total
     H.standings(function () {

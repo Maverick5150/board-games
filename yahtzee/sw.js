@@ -1,8 +1,9 @@
 // Offline cache for Yahtzee (bump VERSION to force update)
-const VERSION = "yahtzee-v4";
+const VERSION = "yahtzee-v5";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./engine.js", "./brain.js", "./table.js", "./sheet.js", "./board.js", "./game.js",
-  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
+  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "./photo.js",
+  "../ui/photo/yahtzee/table-ph.webp", "../ui/photo/yahtzee/tray.webp", "../ui/photo/yahtzee/roll-body.webp", "../ui/photo/yahtzee/d1-body.webp", "../ui/photo/yahtzee/d1-under.webp", "../ui/photo/yahtzee/d2-body.webp", "../ui/photo/yahtzee/d2-under.webp", "../ui/photo/yahtzee/d3-body.webp", "../ui/photo/yahtzee/d3-under.webp", "../ui/photo/yahtzee/d4-body.webp", "../ui/photo/yahtzee/d4-under.webp", "../ui/photo/yahtzee/d5-body.webp", "../ui/photo/yahtzee/d5-under.webp", "../ui/photo/yahtzee/d6-body.webp", "../ui/photo/yahtzee/d6-under.webp",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
   "../ui/art/icon-yahtzee-192.png", "../ui/art/icon-yahtzee-512.png", "../ui/art/icon-yahtzee-maskable-512.png", "../ui/art/hero-yahtzee.jpg"];

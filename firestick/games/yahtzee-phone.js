@@ -238,7 +238,7 @@
     var btn = document.querySelectorAll("#yzDice .yzph-die"), i, can = live.asking && PURE.canToggle(st);
     for (i = 0; i < btn.length; i++) {
       var b = btn[i], v = st.dice[i] || 0, held = !!S.holds[i] && st.rolled > 0 && st.left > 0 && !!st.myturn && !st.over;
-      if (b._v !== v) { var was = b._v; b._v = v; b.innerHTML = dieSVG(v); if (was !== undefined && v && !hooks.calm) { b.classList.remove("is-roll"); void b.offsetWidth; b.classList.add("is-roll"); } }
+      if (b._v !== v) { var was = b._v; b._v = v; if (g.YahtzeePhoto && g.YahtzeePhoto.on() && v) { if (was !== undefined && !hooks.calm) g.YahtzeePhoto.land(b, v); else b.innerHTML = g.YahtzeePhoto.face(v); } else { clearTimeout(b._yzt); b.innerHTML = dieSVG(v); } if (was !== undefined && v && !hooks.calm) { b.classList.remove("is-roll"); void b.offsetWidth; b.classList.add("is-roll"); } }
       b.disabled = !can; b.classList.toggle("is-held", held); b.setAttribute("aria-pressed", String(held));
       b.setAttribute("aria-label", v ? "Die " + (i + 1) + ": " + v + (held ? ", held" : can ? ", tap to hold" : "") : "Die " + (i + 1) + ": not rolled yet");
     }
@@ -336,6 +336,7 @@
     show: function (st, ask, api) {
       css(); curApi = api; bind(api);
       if (!st || st.me == null || !st.dice) return;
+      if (g.YahtzeePhoto && g.YahtzeePhoto.on() && g.BGPhoto.cur !== "yahtzee") g.YahtzeePhoto.page("ph");
       if (!sheetMod()) { pending = [st, ask, api]; loadSheet().then(function () { var a = pending; pending = null; if (a && curApi === a[2]) PLUGIN.show(a[0], a[1], a[2]); }, function () { }); }
       hooks.shows++; hooks.last = st;
       var me = st.me, A = api.ask && api.ask.st ? api.ask : null;
@@ -382,7 +383,7 @@
       setText("yzFoot", st.ver + " · round " + st.rn + " of " + st.R + (st.rl !== 3 ? " · " + st.rl + " rolls a turn" : ""));
       fit();
     },
-    reset: function () { S = { step: "", holds: [false, false, false, false, false], pick: null, col: 0 }; sentStep = ""; live = { asking: false, why: "" }; lastView = ""; sheetH = null; sheetEl = null; sheetSig = ""; pending = null; }
+    reset: function () { if (g.BGPhoto && g.BGPhoto.cur === "yahtzee") g.BGPhoto.page(null); S = { step: "", holds: [false, false, false, false, false], pick: null, col: 0 }; sentStep = ""; live = { asking: false, why: "" }; lastView = ""; sheetH = null; sheetEl = null; sheetSig = ""; pending = null; }
   };
   PG.definePhone(ID, PLUGIN);
 })(typeof window !== "undefined" ? window : globalThis);
