@@ -274,7 +274,7 @@ function realArcs(C,Lo){
     }
     if(e.h>=0.55&&(su>=0.12||e.dn<-0.2)){   /* the flight the face and the speed give, down to where the ground is: when no landing is in reach, or when it goes farther and meets a slope that falls away (Henry Hill) */
       var cliff=e.dn<-0.3&&e.h>1.2, tn=clamp(cliff?Math.max(su,0.22):su,-0.05,tmax), vx2=(best?1.03:0.97)*vr, x, fall, hit, lim=cliff?9.6:best?6.6:8.2, t0=Math.max(-0.05,0.5*su);
-      for(;;tn-=0.04){ for(x=1;x<60;x+=0.25) if(x>1.5&&ya+x*tn-G*x*x/(2*vx2*vx2)<=g(a+x)) break; fall=(g(a+x+1.5)-g(a+x-0.5))/2; hit=vx2*(fall-(tn-G*x/(vx2*vx2))); if(hit<lim||tn-0.04<t0) break; }   /* (hit: how fast the wheels come down onto the slope, m/s: a flatter take-off until it can be ridden) */
+      for(;;){ for(x=1;x<60;x+=0.25) if(x>1.5&&ya+x*tn-G*x*x/(2*vx2*vx2)<=g(a+x)) break; fall=(g(a+x+1.5)-g(a+x-0.5))/2; hit=vx2*(fall-(tn-G*x/(vx2*vx2))); if(x>44&&tn-0.04<t0&&vx2>0.72*vr){ vx2*=0.96; continue; } if((hit<lim&&x<=44)||tn-0.04<t0) break; tn-=0.04; }   /* (never farther than about 44 m: a rider scrubs the lip, then shuts the gas) */   /* (hit: how fast the wheels come down onto the slope, m/s: a flatter take-off until it can be ridden) */
       if(x>=3.4&&x<60&&(!best||(x>best.b-best.a+1.5&&hit<lim&&fall<-0.12))) best={a:a,b:a+x,tan:tn,vx:vx2,short:best||hit<lim?0:1};
     }
     if(!best) continue;
