@@ -50,6 +50,12 @@ var B = {
   },
   piece: function (game, name, view) { return '<i class="ph-u" style="background-image:url(' + B.url(game, name, view + "-under") + ')"></i><i class="ph-b" style="background-image:url(' + B.url(game, name, view + "-body") + ')"></i>'; },
   preload: function (list) { return Promise.all(list.map(function (u) { return new Promise(function (res) { var i = new Image(); i.onload = function () { res(true); }; i.onerror = function () { res(false); }; i.src = u; }); })).then(function (a) { return a.every(Boolean); }); },
+  /* the shared die (.bg-die, BGUI.dice) in the photographs of the Yahtzee dice: a game asks for it when it dresses its page; seat-coloured and gold dice stay as they are */
+  dice: function () {
+    if (d.getElementById("ph-dice")) return; var s = d.createElement("style"), D = "html[data-photo] .bg-die[data-value]:not(.bg-die--seat):not(.bg-die--gold)", t = D + "{background:none;box-shadow:none}" + D + ">svg{opacity:0}" + D + "::before{content:'';position:absolute;inset:-23%;background:center/100% 100% no-repeat;pointer-events:none}", l = [B.url("yahtzee", "roll-body")], i; s.id = "ph-dice";
+    for (i = 1; i <= 6; i++) { l.push(B.url("yahtzee", "d" + i + "-body"), B.url("yahtzee", "d" + i + "-under")); t += D + "[data-value='" + i + "']::before{background-image:url(" + l[l.length - 2] + "),url(" + l[l.length - 1] + ")}"; }
+    s.textContent = t + D + ".is-rolling::before{background:url(" + l[0] + ") 0 0/1200% 100% no-repeat;animation:ph-die .44s steps(12) infinite}@keyframes ph-die{to{background-position:109.0909% 0}}"; d.head.appendChild(s); B.preload(l);
+  },
   page: function (game, view, o) {   /* o (the card games): {src: another picture for behind the page, shade: how dark it is} */
     var h = d.documentElement, t = d.getElementById("phTable");
     if (!game || !B.on()) { B.cur = null; h.removeAttribute("data-photo"); if (t) t.remove(); return Promise.resolve(false); }

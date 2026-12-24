@@ -252,6 +252,7 @@ function build(host,L,bd){
     '<g class="sn-lads">'+lad+'</g><g class="sn-snks">'+sn+'</g><g class="sn-nums">'+nums+'</g>'+rail+crest+'</svg>';
   st.svg=host.querySelector("svg"); st.numEls=[].slice.call(st.svg.querySelectorAll(".sn-num, .sn-railtxt")); st.numPx=0;
   placeNumbers(Math.max(24,Math.round(24*k)));
+  if(g.SnakesPhoto) g.SnakesPhoto.dress(st);   // the photograph look (photo.js): the page paints the squares, ladders and snakes under this drawing
   return st.svg;
 }
 function placeNumbers(fs){
@@ -268,6 +269,7 @@ function placeNumbers(fs){
 /* the square numbers stay at or above the text floor (phone 12 px, TV 21 px of the 1080p frame) at any board size: unitsPx = screen px per unit */
 function numbers(unitPx,floorPx){
   if(!st.svg||!unitPx) return;
+  if(g.SnakesPhoto) g.SnakesPhoto.fit(unitPx);
   var gm=cur(), fs=Math.max(Math.round(24*gm.k),Math.ceil((floorPx+.4)/unitPx));
   if(fs===st.numPx) return; st.numPx=fs;
   placeNumbers(fs);

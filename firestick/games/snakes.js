@@ -320,6 +320,7 @@
       '<ol class="snp-log" id="snpLog" aria-label="What happened"></ol></aside></div>',
       "Players: roll on your phones");
     var $ = H.$, art = $("snpArt"), tokEls = [], disp = [], fpShow = false, busy = false, mover = -1;
+    if (window.SnakesPhoto && window.SnakesPhoto.on()) window.SnakesPhoto.page("tv");
     BD.build($("snpSvg"), G.L, G.bd);
     art.setAttribute("aria-label", boardCap(G.bd) + ": " + Object.keys(G.L).filter(function (k) { return +G.L[k] > +k; }).length + " ladders and " + Object.keys(G.L).filter(function (k) { return +G.L[k] < +k; }).length + " snakes");
     $("snpCap").textContent = G.bd === "shuffle" ? "Shuffled fair board" : boardCap(G.bd);
@@ -405,7 +406,7 @@
     }
     function sync() { disp = G.players.map(function (p) { return p.pos; }); layout(); renderTokens(); renderStand(); renderLog(); dice(); }
     stats.sync = function () { if (!busy) { sync(); pushAll(false); } };   // tests: redraw after they set up a position
-    window.addEventListener("resize", onResize); H.onEnd(function () { window.removeEventListener("resize", onResize); });
+    window.addEventListener("resize", onResize); H.onEnd(function () { if (window.BGPhoto) window.BGPhoto.page(null); window.removeEventListener("resize", onResize); });
     function onResize() { if (!busy) { layout(); renderTokens(); } else layout(); }
 
     // ---- the phones: a slim view of the engine's snapshot (the board layout never goes to a phone) ----

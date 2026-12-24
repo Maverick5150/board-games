@@ -1015,6 +1015,7 @@ document.addEventListener("DOMContentLoaded",function(){
   register();
   mountNames(); drawSeats();
   var B=BG();
+  if (window.SnakesPhoto && SnakesPhoto.on()) try { SnakesPhoto.page(); } catch (e) { }   /* the photograph look */
   if(B&&B.stage) B.stage(GAME,{frames:"#sboard"}); else Skins.apply(GAME);
   if(B&&B.back) B.back.on(backStep);
   else window.__tvBack=function(){

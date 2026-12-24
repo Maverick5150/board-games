@@ -61,7 +61,7 @@
     return d.map(function (v) { return '<span class="bg-die" data-v="' + v + '" aria-hidden="true"></span>'; }).join("");
   }
   P.definePhone(ID, {
-    show: function (st, ask, api) {
+    show: function (st, ask, api) { if (window.SnakesPhoto && window.SnakesPhoto.on() && window.BGPhoto.cur !== "snakes") window.SnakesPhoto.page("ph");
       css();
       var last = st.last, who = st.rolling && last ? last.s : st.cur;   // while a roll plays out on the TV, the turn is still the roller's
       var esc = api.esc, me = st.me, cur = st.pl[who] || {}, mine = !st.over && who === me, asking = !st.rolling && !st.afk && mine && api.asking() && !!(api.ask && api.ask.st && api.ask.st.step === st.step);   // only a LIVE ask for this position (an ask that timed out while the phone was away stays behind on the phone)
@@ -88,6 +88,6 @@
       var tk = document.getElementById("snTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };
       if (asking) api.focusFirst();
     },
-    reset: function () { }
+    reset: function () { if (window.BGPhoto && window.BGPhoto.cur === "snakes") window.BGPhoto.page(null); }
   });
 })();

@@ -10,7 +10,7 @@
   "use strict";
   var LIST = [
     {id:"snakes", title:"Snakes and Ladders", n:"2-6", min:2, max:6, meta:"Climb and slide", colors:["red","blue","green","yellow","purple","teal"],
-     files:{tv:["../snakes/boards.js","../snakes/engine.js","../snakes/brain.js","../snakes/board.js","../ui/picker.js","games/snakes.js"], phone:["games/snakes-phone.js"]}},
+     files:{tv:["../snakes/boards.js","../snakes/engine.js","../snakes/brain.js","../snakes/board.js","../ui/picker.js","../ui/lit.js","../snakes/photo.js","games/snakes.js"], phone:["../ui/lit.js","../snakes/photo.js","games/snakes-phone.js"]}},
     {id:"candy", title:"Candy Land", n:"2-4", min:2, max:4, meta:"Draw a colour, hop the road", colors:["red","blue","green","yellow"], pickColors:true,
      files:{tv:["../candy/engine.js","../candy/brain.js","../candy/board.js","../ui/picker.js","games/candy.js"], phone:["../candy/board.js","games/candy-phone.js"]}},
     {id:"war", title:"War", n:"2-16", min:2, max:16, meta:"Flip, tie, declare war", thumb:"../ui/art/hero-war.svg", felt:true,
