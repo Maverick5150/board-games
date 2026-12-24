@@ -387,6 +387,7 @@
 <script src="net.js"></script>
 <script src="../ui/photo.js"></script>
 <script src="../ui/cards-photo.js"></script>
+<script src="../trouble/photo.js"></script>
 <script src="rulesview.js"></script><!-- brief 56: the rules in play (shared with the TV page: the list, its look, the wire format) -->
 <script src="monodata.js"></script>
 <script src="../rummy500/engine.js"></script>
@@ -434,7 +435,7 @@ function stageGame(g){
     document.body.classList.toggle("bg-app--scene", !felt);
     if(barName&&gameName(g)) barName.textContent=gameName(g);
     if(B&&B.stage){ try{ B.stage(g,{back:false}); }catch(e){} } else document.documentElement.setAttribute("data-game",g);
-    if(window.BGCardPhoto) try{ BGCardPhoto.game(g); }catch(e){} };   /* the card games' photograph look (ui/cards-photo.js) */
+    if(window.BGCardPhoto) try{ BGCardPhoto.game(g); }catch(e){} if(window.TroublePhoto) try{ TroublePhoto.game(g); }catch(e){} };   /* the card games' photograph look (ui/cards-photo.js) */
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",run); else run();
 }
 stageGame("party");

@@ -326,6 +326,7 @@
 <script src="partysave.js"></script><!-- brief 63: save a game in progress on this TV and continue it later (the storage helper and the Risk / 500 Rummy snapshot adapters; missing = no saving, nothing else changes) -->
 <script src="../trouble/rules.js"></script><!-- Trouble's rules (Versions, switches, who goes first, the extra pop, a 1): ONE file for the solo page and this Party host -->
 <script src="../trouble/brain.js"></script>
+<script src="../trouble/photo.js"></script><!-- Trouble's photograph look: ONE file for the solo page and this Party host -->
 <script src="../sorry/brain.js"></script>
 <script src="../monopoly/brain.js"></script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
@@ -1695,7 +1696,7 @@ function playTrouble(){
   function ang(i){ return (-90 + 360*i/TRACK)*Math.PI/180; }
   function trackXY(i){ var a=ang(i); return [cx+trackR*Math.cos(a), cy+trackR*Math.sin(a)]; }
   function absSpace(c,d){ return (START[c]+d)%TRACK; }
-  function pegXY(c,d){ if(d===null) return null; if(d<=27) return trackXY(absSpace(c,d)); var j=d-28,a=ang(START[c]),r=198-30*j; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; }
+  function pegXY(c,d){ if(d===null) return null; if(d<=27) return trackXY(absSpace(c,d)); var j=d-28,a=ang(START[c]),r=198-29*j; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; }
   var PADC={red:[70,70], green:[530,70], yellow:[530,530], blue:[70,530]}, PADW=110, PADH=112;   // each colour's home tray sits in a corner of the square board
   function homeSlotXY(c,k){ var p=PADC[c]; return [p[0]+(k%2?25:-25), p[1]+(k<2?-8:30)]; }
   function occupantAt(color,targetD){
@@ -1736,11 +1737,12 @@ function playTrouble(){
     var P={TL:[-o,-o],TR:[o,-o],ML:[-o,0],MC:[0,0],MR:[o,0],BL:[-o,o],BR:[o,o]};
     var MAP={1:["MC"],2:["TL","BR"],3:["TL","MC","BR"],4:["TL","TR","BL","BR"],5:["TL","TR","MC","BL","BR"],6:["TL","TR","ML","MR","BL","BR"]};
     MAP[v].forEach(function(key){ var dx=P[key][0], dy=P[key][1]; s+='<circle cx="'+(ox+dx)+'" cy="'+(oy+dy)+'" r="'+pr+'" fill="#1b2340"/><circle cx="'+(ox+dx-pr*0.3)+'" cy="'+(oy+dy-pr*0.35)+'" r="'+(pr*0.32)+'" fill="#fff" opacity=".35"/>'; });
-    return s+"</g>";
+    return window.TroublePhoto?TroublePhoto.die(v,ox,oy,size,rot,s+"</g>"):s+"</g>";   // the photograph look (trouble/photo.js)
   }
   function dieRestSVG(ox,oy,size,rot){   // the die waiting in the dome
     var h=size/2, r=size*0.18, x0=ox-h, y0=oy-h, x1=ox+h, y1=oy+h;
-    return '<g transform="rotate('+rot+' '+ox+' '+oy+')" opacity=".42"><path d="M'+(x0+r)+' '+y0+'H'+(x1-r)+'Q'+x1+' '+y0+' '+x1+' '+(y0+r)+'V'+(y1-r)+'Q'+x1+' '+y1+' '+(x1-r)+' '+y1+'H'+(x0+r)+'Q'+x0+' '+y1+' '+x0+' '+(y1-r)+'V'+(y0+r)+'Q'+x0+' '+y0+' '+(x0+r)+' '+y0+'Z" fill="url(#tbDie)" stroke="#2a2440" stroke-opacity=".5" stroke-width="2"/></g>';
+    var rs='<g transform="rotate('+rot+' '+ox+' '+oy+')" opacity=".42"><path d="M'+(x0+r)+' '+y0+'H'+(x1-r)+'Q'+x1+' '+y0+' '+x1+' '+(y0+r)+'V'+(y1-r)+'Q'+x1+' '+y1+' '+(x1-r)+' '+y1+'H'+(x0+r)+'Q'+x0+' '+y1+' '+x0+' '+(y1-r)+'V'+(y0+r)+'Q'+x0+' '+y0+' '+(x0+r)+' '+y0+'Z" fill="url(#tbDie)" stroke="#2a2440" stroke-opacity=".5" stroke-width="2"/></g>';
+    return window.TroublePhoto?TroublePhoto.rest(ox,oy,size,rot,rs):rs;
   }
   function holeDeep(x,y,c,r){ return '<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+(r+1.6)+'" fill="#03040a" opacity=".6"/><circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="url(#tbDeep)" stroke="'+SEATC[c].m+'" stroke-width="2.4"/><path d="M'+f1(x-r*0.62)+' '+f1(y+r*0.62)+'A'+f1(r*0.88)+' '+f1(r*0.88)+' 0 0 0 '+f1(x+r*0.62)+' '+f1(y+r*0.62)+'" fill="none" stroke="'+SEATC[c].hi+'" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/>'; }
   function lbl(c,txt,pos){ return '<text '+pos+' class="tb-lbl" fill="'+SEATC[c].hi+'">'+txt+'</text>'; }
@@ -1815,14 +1817,14 @@ function playTrouble(){
        '<path d="M'+(cx-62)+' '+(cy-34)+'A70 70 0 0 1 '+(cx-8)+' '+(cy-70)+'" fill="none" stroke="url(#tbSpec)" stroke-width="9" stroke-linecap="round"/>'+
        '<ellipse cx="'+(cx-30)+'" cy="'+(cy-42)+'" rx="15" ry="8" transform="rotate(-38 '+(cx-30)+' '+(cy-42)+')" fill="#fff" opacity=".3"/>'+
        '<path d="M'+(cx+52)+' '+(cy+40)+'A68 68 0 0 1 '+(cx+14)+' '+(cy+70)+'" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="5" stroke-linecap="round"/></g>';
-    svg.innerHTML=s; pegEls={}; renderPegs();
+    svg.innerHTML=s; if(window.TroublePhoto) TroublePhoto.dress(svg); pegEls={}; renderPegs();   // the photograph of the board and the dome goes under the drawing
   }
   function pegMarkup(c,k){
-    var K=SEATC[c];
-    return '<ellipse cx="1.5" cy="8.5" rx="11.5" ry="4.2" fill="#000" opacity=".5"/>'+
+    var K=SEATC[c], ph=window.TroublePhoto?TroublePhoto.peg(c,k):"";   // ph: the photograph of the peg; the drawn peg stays under it, hidden while the look is on
+    return (ph?'<g class="ph-d">':'')+'<ellipse cx="1.5" cy="8.5" rx="11.5" ry="4.2" fill="#000" opacity=".5"/>'+
       '<circle r="12" fill="'+K.m+'" stroke="'+K.lo+'" stroke-width="1.6"/><circle r="12" fill="url(#tbPeg)"/>'+
       '<ellipse cx="-4.2" cy="-5.6" rx="4.6" ry="2.9" transform="rotate(-34 -4.2 -5.6)" fill="#fff" opacity=".55"/>'+
-      '<text y="5.3" text-anchor="middle" class="tb-pn">'+(k+1)+'</text>';
+      '<text y="5.3" text-anchor="middle" class="tb-pn">'+(k+1)+'</text>'+(ph?'</g>'+ph:'');
   }
   function renderPegs(){
     var layer=svg.querySelector("#tbPegs"); if(!layer) return;

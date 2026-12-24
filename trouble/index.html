@@ -252,6 +252,7 @@
 <script src="../records.js"></script>
 <script src="rules.js"></script><!-- Trouble's rules (Versions, switches, who goes first, the extra pop, a 1): ONE file for this page and Party Mode -->
 <script src="brain.js"></script>
+<script src="../ui/photo.js"></script><script src="photo.js"></script><!-- the photograph look (the Party TV shares it) -->
 <script>window.Saves=window.Saves||{put:function(){return false;},get:function(){return null;},del:function(){},toast:function(){},auto:function(){},bar:function(){return {refresh:function(){}};}};</script>
 <script>window.Sound=window.Sound||{music:function(){},stop:function(){},skip:function(){},nowPlaying:function(){return "";},sfx:function(){},fromText:function(){},mountButton:function(){},openPanel:function(){}};window.Skins=window.Skins||{apply:function(){}};</script>
 </head>
@@ -619,11 +620,12 @@ function dieFaceSVG(v,ox,oy,size,rot){
   const P={TL:[-o,-o],TR:[o,-o],ML:[-o,0],MC:[0,0],MR:[o,0],BL:[-o,o],BR:[o,o]};
   const MAP={1:['MC'],2:['TL','BR'],3:['TL','MC','BR'],4:['TL','TR','BL','BR'],5:['TL','TR','MC','BL','BR'],6:['TL','TR','ML','MR','BL','BR']};
   for(const key of MAP[v]){ const [dx,dy]=P[key]; s+=`<circle cx="${ox+dx}" cy="${oy+dy}" r="${pr}" fill="#1b2340"/><circle cx="${ox+dx-pr*0.3}" cy="${oy+dy-pr*0.35}" r="${pr*0.32}" fill="#fff" opacity=".35"/>`; }
-  return s+'</g>';
+  return window.TroublePhoto?TroublePhoto.die(v,ox,oy,size,rot,s+'</g>'):s+'</g>';   // the photograph look (photo.js)
 }
 function dieRestSVG(ox,oy,size,rot){   // the die waiting in the dome (a path, not a rect: the dome only holds a rect while a number shows)
   const h=size/2, r=size*0.18, x0=ox-h, y0=oy-h, x1=ox+h, y1=oy+h;
-  return `<g transform="rotate(${rot} ${ox} ${oy})" opacity=".42"><path d="M${x0+r} ${y0}H${x1-r}Q${x1} ${y0} ${x1} ${y0+r}V${y1-r}Q${x1} ${y1} ${x1-r} ${y1}H${x0+r}Q${x0} ${y1} ${x0} ${y1-r}V${y0+r}Q${x0} ${y0} ${x0+r} ${y0}Z" fill="url(#tbDie)" stroke="#2a2440" stroke-opacity=".5" stroke-width="2"/></g>`;
+  const rs=`<g transform="rotate(${rot} ${ox} ${oy})" opacity=".42"><path d="M${x0+r} ${y0}H${x1-r}Q${x1} ${y0} ${x1} ${y0+r}V${y1-r}Q${x1} ${y1} ${x1-r} ${y1}H${x0+r}Q${x0} ${y1} ${x0} ${y1-r}V${y0+r}Q${x0} ${y0} ${x0+r} ${y0}Z" fill="url(#tbDie)" stroke="#2a2440" stroke-opacity=".5" stroke-width="2"/></g>`;
+  return window.TroublePhoto?TroublePhoto.rest(ox,oy,size,rot,rs):rs;
 }
 function renderDome(){
   const g=svg.querySelector(".dome"); if(!g) return;
@@ -722,6 +724,7 @@ function buildBoard(){
      `<path d="M${cx+52} ${cy+40}A68 68 0 0 1 ${cx+14} ${cy+70}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="5" stroke-linecap="round"/>`+
      `<circle class="domeRing" cx="${cx}" cy="${cy}" r="94" fill="none" stroke="#fff" stroke-width="5"/></g>`;
   svg.innerHTML=s;
+  if(window.TroublePhoto) TroublePhoto.dress(svg);   // the photograph of the board and the dome goes under the drawing
   pegEls={};
   svg.querySelector(".dome").addEventListener("click",doPop);   // always wired: doPop() itself checks that it's a human's turn to pop
   svg.querySelector("#tbPegs").addEventListener("click",e=>{ const p=e.target.closest&&e.target.closest(".peg.movable"); if(p) humanMove(+p.getAttribute("data-k")); });
@@ -731,13 +734,13 @@ function buildBoard(){
 // ---- pegs: one persistent glossy peg per (colour, number), glided to its place; hints + last move on their own light layer ----
 let pegEls={};
 function pegMarkup(c,k){
-  const K=SEATC[c];
-  return `<circle class="ring" r="21" fill="none" stroke="#fff3d1" stroke-width="3.6"/>`+
+  const K=SEATC[c], ph=window.TroublePhoto?TroublePhoto.peg(c,k):"";   // ph: the photograph of the peg (photo.js); the drawn peg stays under it, hidden while the look is on
+  return `<circle class="ring" r="21" fill="none" stroke="#fff3d1" stroke-width="3.6"/>`+(ph?'<g class="ph-d">':'')+
     `<ellipse cx="1.5" cy="8.5" rx="11.5" ry="4.2" fill="#000" opacity=".5"/>`+
     `<circle r="12" fill="${CSSCOL[c]}" stroke="${K.lo}" stroke-width="1.6"/>`+
     `<circle r="12" fill="url(#tbPeg)"/>`+
     `<ellipse cx="-4.2" cy="-5.6" rx="4.6" ry="2.9" transform="rotate(-34 -4.2 -5.6)" fill="#fff" opacity=".55"/>`+
-    `<text y="5.3" text-anchor="middle" class="tb-pn">${k+1}</text>`;
+    `<text y="5.3" text-anchor="middle" class="tb-pn">${k+1}</text>`+(ph?'</g>'+ph:'');
 }
 function renderPegs(){
   const layer=svg.querySelector("#tbPegs"); if(!layer) return;
