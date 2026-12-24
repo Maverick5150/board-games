@@ -344,7 +344,7 @@
   hooks.fresh = function () { return epoch(); };
 
   PG.definePhone(ID, {
-    show: function (st, ask, api) {
+    show: function (st, ask, api) { if (window.BingoPhoto && window.BingoPhoto.on() && window.BGPhoto.cur !== "bingo") window.BingoPhoto.page("ph");
       injectCSS(); curApi = api;
       if (st && st.ping != null && st.me == null) { pong(api, st.ping); return; }          // a clock measurement: answered, nothing redrawn
       if (!st || st.me == null || st.me < 0 || !st.cards) return;
@@ -355,7 +355,7 @@
       render();
       if (!tickT) tickT = setInterval(function () { if (V && root && root.isConnected) render(true); else { clearInterval(tickT); tickT = 0; } }, 700);
     },
-    reset: function () { clearInterval(tickT); tickT = 0; V = null; inp = newInput(); hooks.input = inp; root = null; downAt = 0; }
+    reset: function () { if (window.BGPhoto && window.BGPhoto.cur === "bingo") window.BGPhoto.page(null); clearInterval(tickT); tickT = 0; V = null; inp = newInput(); hooks.input = inp; root = null; downAt = 0; }
   });
   try { document.addEventListener("visibilitychange", function () { if (!document.hidden && curApi && V) { try { curApi.view({ a: "hi" }); } catch (e) { } } }); } catch (e) { }
 })(typeof window !== "undefined" ? window : globalThis);

@@ -734,7 +734,8 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
       var balls = 0, seenR = {}; G2.hist.forEach(function (h) { seenR[h.round] = Math.max(seenR[h.round] || 0, h.at | 0); }); seenR[G2.round] = G2.calls.length; Object.keys(seenR).forEach(function (r) { balls += seenR[r]; });   // brief 104: every ball of every game
       H.over(nm2, [[G2.round === 1 ? "game" : "games", G2.round], [balls === 1 ? "ball called" : "balls called", balls]]);
     }
-    H.onEnd(function () { clearInterval(loopT); clearTimeout(pushT); clearTimeout(saveT); Object.keys(sayT).forEach(function (k) { clearTimeout(sayT[k]); }); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
+    if (window.BingoPhoto && window.BingoPhoto.on()) window.BingoPhoto.page("tv");
+    H.onEnd(function () { if (window.BGPhoto) window.BGPhoto.page(null); clearInterval(loopT); clearTimeout(pushT); clearTimeout(saveT); Object.keys(sayT).forEach(function (k) { clearTimeout(sayT[k]); }); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
 
     // ---- test hooks (documented in README 20; players never use them) ----
     stats.state = function () { return { busy: fxBusy > 0, paused: T.paused, ph: T.G.ph, calls: T.G.calls.length, cw: !!T.G.cw, round: T.G.round, sg: T.G.sg, over: T.G.over, nextIn: T.nextCallAt - clock(), gate: !!gateDone, claimers: claimers.slice(), planned: Object.keys(plan).length, rev: $("bgtRev") ? $("bgtRev").classList.contains("is-on") : false }; };
