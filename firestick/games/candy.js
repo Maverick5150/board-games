@@ -333,7 +333,8 @@
       "Players: draw on your phones");
     var $ = H.$, art = $("cdpArt"), tokEls = [], disp = [], fpShow = false, busy = false, mover = -1;
     var fly = document.createElement("div"); fly.className = "cdp-fly"; fly.setAttribute("aria-hidden", "true"); document.body.appendChild(fly);
-    H.onEnd(function () { if (fly.parentNode) fly.parentNode.removeChild(fly); });
+    H.onEnd(function () { if (window.BGPhoto) window.BGPhoto.page(null); if (fly.parentNode) fly.parentNode.removeChild(fly); });
+    if (window.CandyPhoto && window.CandyPhoto.on()) window.CandyPhoto.page("tv");
     BD.build($("cdpSvg"), G.bd);
     art.setAttribute("aria-label", ver.name + " board: " + E.END + " squares from the start to " + E.GOAL_NAME + ", " + BRD.pics.length + " picture squares, " + Object.keys(BRD.short).length + " shortcuts and " + Object.keys(BRD.sticky).length + " " + (BRD.stickyKind === "until" ? "sticky" : "licorice") + " squares");
     $("cdpCap").textContent = ver.name + (G.o.older ? " · draw two" : "");

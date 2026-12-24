@@ -74,7 +74,7 @@
     }).join("") + "</ol>";
   }
   P.definePhone(ID, {
-    show: function (st, ask, api) {
+    show: function (st, ask, api) { if (window.CandyPhoto && window.CandyPhoto.on() && window.BGPhoto.cur !== "candy") window.CandyPhoto.page("ph");
       css();
       var esc = api.esc, me = st.me, who = st.busy && st.mover >= 0 ? st.mover : st.cur, cur = st.pl[who] || {}, mine = !st.over && who === me;
       var a = api.ask && api.ask.st, mode = !st.busy && !st.afk && mine && api.asking() && a && a.step === st.step && a.phase === st.phase ? a.ask : null;   // only a LIVE ask for this position
@@ -114,6 +114,6 @@
       var tk = document.getElementById("cdTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };
       if (mode) api.focusFirst();
     },
-    reset: function () { shown = null; }
+    reset: function () { if (window.BGPhoto && window.BGPhoto.cur === "candy") window.BGPhoto.page(null); shown = null; }
   });
 })();

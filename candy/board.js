@@ -120,6 +120,7 @@ function block(x,y,s,c){ return '<rect x="'+x+'" y="'+y+'" width="'+s+'" height=
 function cardSVG(cd,cls){
   var frame='<rect x="1.5" y="1.5" width="97" height="137" rx="11" fill="url(#cdCard)" stroke="#d9c2a2" stroke-width="2"/><rect x="7" y="7" width="86" height="126" rx="7.5" fill="none" stroke="#f0a8bf" stroke-width="1.6" stroke-opacity=".9"/>', body="";
   if(!cd) return backSVG(cls);
+  if(g.CandyPhoto&&g.CandyPhoto.on()) return g.CandyPhoto.card(cd,cls,PICS);   // the photograph look (photo.js)
   if(cd.pic!=null) body='<rect x="12" y="12" width="76" height="116" rx="8" fill="#ffd9e8"/><rect x="12" y="12" width="76" height="116" rx="8" fill="none" stroke="#ff8fc4" stroke-width="2"/>'+
     '<g transform="translate(13 30) scale(.74)">'+(PICS[cd.pic]||"")+"</g>"+
     '<path d="M50 112l-4-4a3 3 0 0 1 4-4 3 3 0 0 1 4 4z" fill="#ff8fc4"/>';
@@ -128,10 +129,11 @@ function cardSVG(cd,cls){
   return '<svg class="'+(cls||"cd-cardsvg")+'" viewBox="0 0 100 140" aria-hidden="true" focusable="false">'+frame+body+"</svg>";
 }
 function backSVG(cls){
-  return '<svg class="'+(cls||"cd-cardsvg")+'" viewBox="0 0 100 140" aria-hidden="true" focusable="false"><rect x="1.5" y="1.5" width="97" height="137" rx="11" fill="url(#cdBack)" stroke="#e7ca90" stroke-width="2"/>'+
+  var s='<svg class="'+(cls||"cd-cardsvg")+'" viewBox="0 0 100 140" aria-hidden="true" focusable="false"><rect x="1.5" y="1.5" width="97" height="137" rx="11" fill="url(#cdBack)" stroke="#e7ca90" stroke-width="2"/>'+
     '<rect x="8" y="8" width="84" height="124" rx="7" fill="url(#cdStripe)" fill-opacity=".55"/><rect x="8" y="8" width="84" height="124" rx="7" fill="none" stroke="#e7ca90" stroke-opacity=".8" stroke-width="1.5"/>'+
     '<circle cx="50" cy="70" r="24" fill="url(#cdGold)" stroke="#5a3a10" stroke-width="1.5"/>'+
     '<path d="M50 70m-3 0a3 3 0 1 1 6 0a7 7 0 1 1 -12 2a11 11 0 1 1 18 -6a15 15 0 1 1 -22 11" fill="none" stroke="#9d2c55" stroke-width="3.2" stroke-linecap="round"/></svg>';
+  return g.CandyPhoto&&g.CandyPhoto.on()?g.CandyPhoto.back(s):s;
 }
 /* the words for a card, for captions and the log */
 function cardWords(cd){ if(!cd) return ""; if(cd.pic!=null) return (E()&&E().PIC_NAMES[cd.pic])||"Picture card"; var w=CNAMES[cd.c]||""; return cd.n===2?"Double "+w:w.charAt(0).toUpperCase()+w.slice(1); }
@@ -275,6 +277,7 @@ function build(host,bd){
     '<path d="'+road+'" fill="none" stroke="#f3dcc0" stroke-width="'+(ROAD+2)+'" stroke-linejoin="round" stroke-linecap="round"/>'+
     '<g class="cd-shorts">'+sh+'</g><g class="cd-sqs">'+sq+'</g><g class="cd-shortsx">'+shx+'</g>'+start+'<g class="cd-marks"></g></svg>';
   st.svg=host.querySelector("svg"); st.label=st.svg.querySelector(".cd-startlbl"); st.labelPx=0; st.marks=st.svg.querySelector(".cd-marks");
+  if(g.CandyPhoto) g.CandyPhoto.dress(st);   // the photograph of this board goes under the drawing
   return st.svg;
 }
 /* the one label stays at or above the text floor (phone 12 px, TV 21 px at 1080p) at any board size */

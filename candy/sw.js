@@ -1,8 +1,8 @@
 // Offline cache for Candy Land (bump VERSION to force update)
-const VERSION = "candy-v14";
+const VERSION = "candy-v15";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./engine.js", "./brain.js", "./board.js", "./game.js",
-  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
+  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "./photo.js", "../ui/photo/candy/board-04.webp", "../ui/photo/candy/table-ph.webp", "../ui/photo/candy/man-shade.webp", "../ui/photo/candy/man-shine.webp", "../ui/photo/candy/man-rim.webp", "../ui/photo/candy/block-r.webp", "../ui/photo/candy/block-p.webp", "../ui/photo/candy/block-y.webp", "../ui/photo/candy/block-b.webp", "../ui/photo/candy/block-o.webp", "../ui/photo/candy/block-g.webp", "../ui/photo/cards/stock-white.webp",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
   "../ui/art/icon-candy-192.png", "../ui/art/icon-candy-512.png", "../ui/art/icon-candy-maskable-512.png", "../ui/art/hero-candy.svg"];

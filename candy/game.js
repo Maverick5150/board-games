@@ -1007,6 +1007,7 @@ document.addEventListener("DOMContentLoaded",function(){
   BD.defs();
   mountNames(); drawSeats();
   var B=BG();
+  if(window.CandyPhoto&&CandyPhoto.on()) try{ CandyPhoto.page(); }catch(e){}   /* the photograph look */
   if(B&&B.stage) B.stage(GAME,{frames:"#cboard"}); else Skins.apply(GAME);
   if(B&&B.back) B.back.on(backStep);
   else window.__tvBack=function(){
