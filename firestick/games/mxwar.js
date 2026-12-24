@@ -211,6 +211,9 @@
     Q + ".mxp-banner.is-war{background:linear-gradient(180deg,rgba(24,22,28,.97),rgba(12,11,15,.97));box-shadow:inset 0 0 0 2px #f72d2e,0 .8rem 2rem rgba(0,0,0,.6)}",
     Q + ".mxp-banner.is-war b{color:#f72d2e}",
     Q + ".mxp-banner.is-war span{color:#ecb967;letter-spacing:.04em;text-transform:uppercase}",
+    /* brief 118: the place's name while the lens flies over it: small, lower left */
+    Q + ".mxp-fly{position:absolute;left:1.6rem;bottom:1.6rem;z-index:9;display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem;max-width:min(60%,34rem);padding:.6rem 1.2rem .65rem;border-left:.3rem solid #e0001b;border-radius:.3rem;background:rgba(8,9,14,.72);color:#f4efe2;opacity:0;pointer-events:none;transition:opacity .35s ease}",
+    Q + ".mxp-fly.is-on{opacity:1}", Q + ".mxp-fly b{flex:0 0 100%;font:700 1.55rem/1.15 var(--font-ui,system-ui)}", Q + ".mxp-fly span," + Q + ".mxp-fly i{font:600 1rem/1.25 var(--font-ui,system-ui);font-style:normal;color:rgba(244,239,226,.86)}", Q + ".mxp-fly i{color:rgba(244,239,226,.6)}",
     Q + ".mxp-gate{position:absolute;z-index:3;pointer-events:none;transform-origin:50% 100%}",
     Q + ".mxp-gate svg{display:block;width:100%;height:100%}",
     Q + ".mxp-dust{position:absolute;z-index:3;pointer-events:none;opacity:0;background:radial-gradient(50% 50% at 30% 60%,rgba(214,180,140,.55),rgba(214,180,140,0))}",
@@ -847,7 +850,7 @@
   function raceView(host, host3) {
     var T = null, nop = function () { };
     try { T = MX.Track ? MX.Track.create(host) : null; } catch (e) { T = null; }
-    if (!T) return { ok: false, kind: "none", is3D: function () { return false; }, holding: function () { return false; }, gateWait: function () { return 0; }, onRelease: nop, prepare: nop, race3D: nop, hold: nop, onShown: nop, focus: nop, onMode: nop, camNext: function () { return null; }, camName: function () { return ""; }, camId: function () { return ""; }, camModes: function () { return []; }, camSet: function () { return null; }, state3D: function () { return "off"; }, setModel: nop, modelOn: function () { return false; }, rows: function () { return null; }, onEvent: nop, setRate: nop, setWait: nop, setTrack: nop, setHole: nop, size: nop, setRiders: nop, pace: nop, gate: nop, gateRect: function () { return null; }, drop: nop, resume: nop, standings: nop, lap: nop, crash: nop, yellow: nop, yellowOn: function () { return false; }, flag: nop, setRed: nop, ready: function () { return -1; }, untilLine: function () { return 0; }, onLap: nop, live: nop, destroy: nop, noHold: nop, running: function () { return false; }, onLive: nop, tick: function () { return 0; }, frameMs: function () { return 0; }, diag: function () { return "3D view: OFF because the race view could not start"; } };
+    if (!T) return { ok: false, kind: "none", is3D: function () { return false; }, holding: function () { return false; }, gateWait: function () { return 0; }, flight: function () { return null; }, flightStop: nop, onRelease: nop, prepare: nop, race3D: nop, hold: nop, onShown: nop, focus: nop, onMode: nop, camNext: function () { return null; }, camName: function () { return ""; }, camId: function () { return ""; }, camModes: function () { return []; }, camSet: function () { return null; }, state3D: function () { return "off"; }, setModel: nop, modelOn: function () { return false; }, rows: function () { return null; }, onEvent: nop, setRate: nop, setWait: nop, setTrack: nop, setHole: nop, size: nop, setRiders: nop, pace: nop, gate: nop, gateRect: function () { return null; }, drop: nop, resume: nop, standings: nop, lap: nop, crash: nop, yellow: nop, yellowOn: function () { return false; }, flag: nop, setRed: nop, ready: function () { return -1; }, untilLine: function () { return 0; }, onLap: nop, live: nop, destroy: nop, noHold: nop, running: function () { return false; }, onLive: nop, tick: function () { return 0; }, frameMs: function () { return 0; }, diag: function () { return "3D view: OFF because the race view could not start"; } };
     /* ---- the 3D race on the TV ---- */
     var V3 = null, st3 = "off", live = false, race = null, model = null, shownFn = null, modeFn = null, relFn = null, dead = false, loadT = 0, LOADMAX = 25000, gen3 = 0, prep = false;
     var noHold = false, liveFn = null, wasLive = null;   /* mxbeat: after a beat race's drop the clock never waits for the 3D picture (the CEO's addendum); liveFn hears the clock start / stop (the phones' rings freeze with it) */
@@ -936,6 +939,9 @@
     var diagIv = setInterval(function () { if (!dead && st3 === "on") try { localStorage.setItem("bg_mxwar_tvdiag", JSON.stringify({ t: Date.now(), text: diagText() })); } catch (e) { } }, 15000);   /* (the lobby's line shows the latest numbers) */
     return {
       ok: true, get kind() { return is3() ? "3d" : "2d"; }, is3D: is3, state3D: function () { return st3; },
+      /* brief 118: the flight over the place before the first race of a round (the same view call the solo page makes: race3d.js V.flight): done(why) when it is over; null = none here */
+      flight: function (done) { try { return is3() && !holding() && V3.flight ? V3.flight({ done: function (why) { relAt = Date.now(); done(why); } }) : null; } catch (e) { return null; } },
+      flightStop: function (why) { try { return !!(V3 && V3.flightStop && V3.flightStop(why || "skip")); } catch (e) { return false; } },
       holding: holding, gateWait: gateWait, onRelease: function (fn) { relFn = fn; },                  /* the 3D picture is loading or warming: the race waits (and the callback when it goes on) */
       prepare: function (o) { if (!V3 || st3 !== "on" || V3.lost || prep || !V3.prepareWorld || !o) return; try { if (!(V3.worldReady && V3.worldReady(o))) V3.prepareWorld(o); } catch (e) { } },   /* the next race's world, built over short tasks while a panel shows (V3.prepareWorld) */
       race3D: function (o) { race = o || null; model = null; apply3(); show(); },   /* {series, year, round, cal, len, lapT, riders: [{s, color, accent, num, name, red, me}]}; rv.setModel(rc) follows (the race clock) */
@@ -1268,6 +1274,7 @@
           cut: (function () { var cz = cutNow(); return cz && cz.lines && cz.lines.length ? { rule: cz.rule, ls: cz.lines.map(function (l) { return [l.at, l.text, l.to === "next" ? 1 : 0]; }) } : null; })(),   /* brief-47 F1: the advance lines */
           red: (function () { var rid = redId(); if (!rid || !G.riders[rid]) return null; var Rr = G.riders[rid]; return { n: Rr.name, pl: Rr.plate, mk: A.mk(Rr.bike), me: rid === id ? 1 : 0 }; })() };   /* brief-47 F2: the red plate (null: nobody yet) */
         st.cam = camInfo();   /* fix46b: the TV camera control on the phones (on = the TV shows the 3D race) */
+        if (typeof FLY !== "undefined" && FLY && FLY.on) st.fly = { k: FLY.info && FLY.info.kind === "camp" ? "camp" : "over", at: cal().venue || cal().city || "" };   /* brief 118: the TV flies over the place: any phone may end it */
         beatPhoneSt(st, c, s);   /* mxbeat: the beat it flips for, the TV's race clock and the lock (the ring), down, his locked card, the beat line */
       }
       if (ui.pinfo) st.panel = ui.pinfo;
@@ -1287,6 +1294,7 @@
       if (d.nx != null) { var pb = ui.ph === "over" && $("mxpPanel") && !$("mxpPanel").hidden ? $("mxpPanel").querySelector('[data-pb="' + String(d.nx).replace(/[^a-z]/g, "") + '"]') : null; if (pb) { stats.nxPress = (stats.nxPress || 0) + 1; pb.click(); } return; }   /* brief 107: any phone can press Next season (or The Victory) */
       if (d.fan) { fanView(c, d.fan); return; }   /* fix49: fantasy picks */
       if (beatView(c, d)) return;   /* mxbeat: a stamped flip, the Auto of a beat race */
+      if (d.fly === "skip") { flySkip(H.name(c)); return; }   /* brief 118: "Skip the flight" on any phone */
       if (d.cam === "replay") { stats.rpAsks = (stats.rpAsks || 0) + 1; rpNow(H.name(c)); H.push(c, safeSt(c, null)); return; }   /* brief 72: a phone's Replay button (the camera message: no new protocol) */
       if (d.cam != null) { stats.camSets = (stats.camSets || 0) + 1; if (camSetBy(c, String(d.cam))) H.push(c, safeSt(c, null)); return; }   /* fix46b: "TV camera" on a phone */
       if (d.auto != null) { auto[c] = !!d.auto; if (auto[c]) { H.interrupt(c); H.toast(H.name(c) + " turned on Auto"); } renderTower(null); H.push(c, safeSt(c, null)); }
@@ -1573,6 +1581,7 @@
       var onCam = document.activeElement && document.activeElement.id === "mxpCam";   /* fix46b: OK on the focused Camera button changes the camera, it does not drop the gate */
       var rew = ev.key === "MediaRewind" || ev.keyCode === 227 || ev.keyCode === 412 || ev.key === "r" || ev.key === "R";
       if (RPV.on && !rew && !/^(Shift|Control|Alt|Meta)$/.test(ev.key) && !ev.repeat) { if (Date.now() - RPV.t > 350) rv.replayStop(); ev.preventDefault(); ev.stopPropagation(); return; }   /* brief 72: any key (OK, Back, an arrow) skips the replay, and does only that */
+      if (FLY.on && !/^(Shift|Control|Alt|Meta)$/.test(ev.key) && !ev.repeat) { flySkip(); ev.preventDefault(); ev.stopPropagation(); return; }   /* brief 118: any key ends the flight, and does only that */
       if (rew && rv.is3D() && ui.ph === "race") { rpNow(""); ev.preventDefault(); return; }   /* brief 72: Rewind on the remote (R on a keyboard): the last big moment again */
       if (fullOn() && !sheetOpen() && !ev.repeat) {   /* brief 113: the big picture: an arrow or OK brings the buttons (at the gate OK drops it, as before), Back puts them away */
         var arrow = /^Arrow/.test(ev.key) || /^(Left|Right|Up|Down)$/.test(ev.key), bk = ev.key === "Escape" || ev.key === "GoBack" || ev.key === "BrowserBack" || ev.key === "Backspace";
@@ -1585,8 +1594,33 @@
     }
     document.addEventListener("keydown", onKey, true);
     function teamLine(rc) { var cnt = {}; rc.r.forEach(function (p, s) { var b = riderOfS(s).bike || "Privateer"; cnt[b] = (cnt[b] || 0) + 1; }); return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); }).map(function (b) { return b + " " + cnt[b]; }).join(" · "); }
+    /* brief 118: THE FLIGHT BEFORE THE RACE (the CEO, 2026-12-24: "For Unadilla, the cameras should, before the race, they should point to everybody who's camping out"): at the first race of a round at a
+       real outdoor place the picture opens with one flight that ends in the gate's own picture (mxwar/r3d-flight.js; the solo page has the same: game.js flyWait). OK or any key on the remote, a tap on the
+       TV's page or "Skip the flight" on any phone ends it at once (st.fly on the phones). Not for Continue, a later race of the round, or without the 3D picture. */
+    var FLY = { on: false, at: 0, arm: null, n: 0 };
+    function flyCap(info) {
+      var el = $("mxpFly"); if (!el) { if (!info || !$("mxpMain")) return; el = document.createElement("div"); el.id = "mxpFly"; el.className = "mxp-fly"; $("mxpMain").appendChild(el); }
+      if (!info) { el.classList.remove("is-on"); return; }
+      var c = cal(); el.innerHTML = "<b>" + esc(c.venue || c.city) + "</b><span>" + esc([c.city, c.state].filter(Boolean).join(", ") + (info.kind === "camp" ? " \u00b7 The campground" : "")) + "</span><i>OK or any phone: skip</i>"; el.classList.add("is-on");
+    }
+    function flySkip(by) { if (!FLY.on || Date.now() - FLY.at < 350) return false; FLY.by = by || ""; return rv.flightStop("skip"); }
+    async function flyShow() {
+      var rc = ui.rc; if (FLY.arm !== rc) return; FLY.arm = null;
+      if (rv.holding()) { status("The riders roll up to the gate..."); while (rv.holding() && H.live() && !skipGate) await raw(150); }
+      if (!H.live() || skipGate || !rv.is3D()) return;   /* (OK while the picture still loads: straight to the gate, as before) */
+      var over = null, info = rv.flight(function (why) { over = why || "end"; }); if (!info) return;
+      FLY.on = true; FLY.at = Date.now(); FLY.n++; FLY.info = info; flyCap(info); status(info.kind === "camp" ? "Over the campground, then to the gate" : "Over the track, to the gate"); H.hint("OK: skip the flight"); pushNow();
+      if (annOn() && booth.flight) try { booth.flight(Object.assign({ venue: cal().venue || cal().city }, info), G.year); } catch (e) { }
+      while (!over && H.live() && Date.now() - FLY.at < info.ms + 8000) { if (skipGate) { skipGate = false; flySkip(); } await raw(60); }
+      if (!over) rv.flightStop("late");
+      FLY.on = false; skipGate = false; flyCap(null); if (booth && booth.flightEnd) try { booth.flightEnd(over !== "end"); } catch (e) { } pushNow();
+    }
+    document.addEventListener("pointerdown", flyTap, true); H.onEnd(function () { document.removeEventListener("pointerdown", flyTap, true); });
+    function flyTap(ev) { if (FLY.on && !(ev.target && ev.target.closest && ev.target.closest("button"))) flySkip(); }
     async function gateShow() {
       var rc = ui.rc; ui.ph = "gate"; skipGate = false; pushNow();
+      try { await flyShow(); } catch (e) { FLY.on = false; rv.flightStop("error"); try { flyCap(null); booth.flightEnd(true); } catch (x) { } }   /* brief 118 (whatever goes wrong in it: the gate's picture and the commentator are back) */
+      if (!H.live()) return;
       status(ui.label + ": " + rc.n + " riders behind the gate");
       H.hint("OK: drop the gate now");
       logLine((cal().city || cal().venue) + " " + ui.label + ": " + rc.n + " riders behind the gate.");
@@ -2164,7 +2198,7 @@
         var done = null; ev.forEach(function (e) { if (e.e === "raceDone") done = e; if (e.e === "roundDone") ui.pendRound = e; if (e.e === "seasonOver") ui.pendSeason = e; });
         save(); return { done: done, simmed: true };
       }
-      if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); }   /* the race event opens the show */
+      if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done ? G.race : null; }   /* the race event opens the show; brief 118: the flight once a round, before its first gate */
       var d2 = await raceShow(); return { done: d2, simmed: false };
     }
     /* mxfix1: the results line says a table player's win like a win ("Ann wins Moto 2!") and a podium like a podium, as the phone game does */

@@ -10,6 +10,7 @@
      booth.feed(G, events)            the SAME event array the page plays (startRace, step / apply, simRace); skipped while the announcers are Off
      booth.shown(kind, info)          the race view's moments: "crash" {s}, "holeshot", "checkered" (2D); "pass" {s}, "lapped" {s, by} (3D, later)
      booth.shot(shot) / booth.setTrack({layout, sectionAt}) / booth.setLapMs(ms)    the camera director / the track / a compressed lap, for the 3D view
+     booth.flight({site, kind, ms, venue}, year) / booth.flightEnd(cut)   (brief 118) the lens flies over the place before the first race of a round: two or three true lines about it, the crowd under them; the commentator waits meanwhile
      booth.gate({G, key, people, drop(), stage(name)})   the start procedure (the opening, the 30-second board, sideways, the drop); .go() = a tap
      booth.state() / booth.restore(st) / booth.newSeason(st)         what a save keeps (the variety memory) / a fresh commentator
      booth.settings() / booth.set(key, value)   mode "voice" | "captions" | "off", chatter "less" | "normal" | "more", vol 0.2..1, a / b (voice names)
@@ -92,7 +93,8 @@ function create(o){
   /* ---------------- the commentator ---------------- */
   function say(line){
     var A=ann, id=line.id, done=false;
-    function fin(){ if(done) return; done=true; inflight=Math.max(0,inflight-1); try{ if(A) A.lineDone(id,now()); }catch(e){} }
+    function told(){ try{ if(A) A.lineDone(id,now()); }catch(e){} }
+    function fin(){ if(done) return; done=true; inflight=Math.max(0,inflight-1); if(fly) fly.wait.push(told); else told(); }   /* (during the flight the commentator is told afterwards: his next line waits) */
     inflight++;
     if(!on()||held||quiet||(g.document&&g.document.hidden)){ setTimeout(fin,0); return; }   /* nothing is said over a menu, with the announcers Off or on a hidden page */
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
@@ -231,6 +233,7 @@ function create(o){
     var t=now();
     sync(c||null);
     if(held||!ann||!on()) return;
+    if(fly) return;   /* brief 118: the flight's own lines first */
     try{ ann.tick(t); }catch(e){}
     if(gate&&!quiet) gate.step(t);   /* a sheet that is not the show is open: the start procedure waits for it (its calls would be dropped) */
   };
@@ -252,6 +255,28 @@ function create(o){
   B.queue=function(){ try{ return ann?ann.queue():[]; }catch(e){ return []; } };
   B.history=function(){ try{ return ann?ann.history():[]; }catch(e){ return []; } };
   B._ann=function(){ return ann; };
+
+  /* ---------------- brief 118: THE FLIGHT over the place before the race: its lines (announce-lines.js FLIGHT), one after another, the last one as the lens comes to the gate; the crowd under them.
+     The commentator's own opening waits in his queue and goes on at the gate; a skip stops a line of the flight at once ---------------- */
+  var fly=null;
+  B.flight=function(info,year){
+    B.flightEnd(false); if(!info) return 0;
+    try{ var EN=MX.Engine; if(EN&&typeof EN.roar==="function"&&info.kind==="camp") EN.roar(3,Math.min(9000,info.ms*0.7),0.75); }catch(e){}
+    if(!ann||!on()||!V||held) return 0;
+    var BK=MX.AnnounceLines, F=BK&&BK.flight, sets=F?(F[info.site]||F.other):null; if(!sets) return 0;
+    var me={wait:[],tm:0,out:0,L:[]};
+    sets.forEach(function(alts){ var ok=alts.map(function(x){ var p=String(x).split("|"); return {who:p[0]==="A"?"b":"a",from:+p[1]||0,t:p.slice(2).join("|").replace("{venue}",info.venue||"the track")}; }).filter(function(x){ return !(year>0)||x.from<=year; }), new1=ok.filter(function(x){ return x.from>0; }); if(new1.length&&Math.random()<0.6) ok=new1; if(ok.length) me.L.push(ok[Math.floor(Math.random()*ok.length)]); });
+    if(info.still) me.L=me.L.slice(0,1);
+    fly=me;
+    function put(k,ttl){ var l=me.L[k], got=null; if(!l) return; me.out++;
+      try{ got=V.speak(l.t,{who:l.who,say:AN&&AN.sayify?AN.sayify(l.t):l.t,tier:"T1",priority:2,ttl:Math.max(1200,ttl),energy:S.energy==="calm"?null:S.energy,onEnd:function(){ me.out--; }}); }catch(e){ got=null; }
+      if(got==null) me.out--; }
+    var n=me.L.length; put(0,info.ms-1200); if(n>2) put(1,info.ms*0.5);   /* (the first two go in one behind the other, before anything the opening still has waiting; the second is dropped when half the flight is over before its turn comes) */
+    if(n>1) me.tm=setTimeout(function(){ if(fly===me&&!held&&!quiet&&!(g.document&&g.document.hidden)) put(n-1,info.ms*0.4-1200); },info.ms*0.6);   /* (the last one is about the gate: as the lens comes to it; not over a Menu or a sheet) */
+    return n;
+  };
+  B.flightEnd=function(cut){ var me=fly; if(!me) return; fly=null; clearTimeout(me.tm); if(cut&&me.out>0&&V) try{ V.stop(); }catch(e){} me.wait.forEach(function(f){ f(); }); };
+  B.flying=function(){ return !!fly; };
 
   /* ---------------- the start procedure (AMA: the show opens, the 30-second board, the board turns sideways, the gate drops 5-10 s later) ----------------
      The opening is what the commentator says when the race is set up (the welcome, the intros, the engines): it is let finish, up to 32 s (14 s at Game speed Fast, where every hold is half as long too).

@@ -3203,6 +3203,18 @@ var WORDS=[
 /* the announcers (original characters; the voice / pitch / rate choices live in ui/voice.js) */
 var CREW={a:{role:"C",name:"Wes Calloway",short:"Calloway",job:"Play-by-play"},b:{role:"A",name:"Hutch Bramlett",short:"Bramlett",job:"Analyst"}};
 
-MX.AnnounceLines={ver:4,events:E,say:SAY,words:WORDS,crew:CREW};
+/* brief 118: what the two say while the lens flies over a real place before the first race of a round (booth.js flight): one line of each step, in this order. A line is "ROLE|from|text"; from = the first
+   season it may be said in (0 = any). Only what the picture shows, or the public pages in BG_audit/games/mxwar/fix57/CAMPING.md: camping is first come, first served and without hookups at Unadilla; fires and
+   grills at RedBud, fans from all over the country. No numbers. {venue} = the place's name */
+var FLIGHT={
+  unadilla:[["C|0|Race day at Unadilla, and look at this campground!","C|0|Welcome to the campground at Unadilla. What a party!"],
+    ["A|2022|First come, first served, no hookups, and nobody minds.","A|0|They bring grills, flags and all their friends."],
+    ["C|0|And there's the gate. The riders are waiting.","C|0|Down to the gate now. The riders are waiting."]],
+  redbud:[["C|0|The campground at RedBud, and they know how to throw a party!","C|0|Race day at RedBud, and the whole campground is up."],
+    ["A|2015|They come from all over the country for this one.","A|0|Grills, fire rings, and a flag on everything."],
+    ["C|0|Over the trees, and there's the gate.","C|0|And there's the gate, right behind the trees."]],
+  other:[["C|0|This is {venue} from the air.","C|0|There it is, {venue}, from the air."]] };
+
+MX.AnnounceLines={ver:4,events:E,say:SAY,words:WORDS,crew:CREW,flight:FLIGHT};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.AnnounceLines;
 })(typeof window!=="undefined"?window:globalThis);

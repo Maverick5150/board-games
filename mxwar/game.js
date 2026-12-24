@@ -999,7 +999,9 @@ $("fullBtn").addEventListener("click",function(){
 function raceLabel(){ if(!G||!G.round) return ""; var k=G.rkey; var r=G.round.races.filter(function(x){ return x.key===k; })[0]; return r?r.label:""; }
 function enterRace(){
   if(!G||G.over) return;
+  flyEnd(ui.fly,"new"); var fresh=!G.race;
   if(!G.race){ var ev0=S.startRace(G); annFeed(ev0); }   /* the race event opens the show: the welcome, the intros, the engines */
+  ui.fly=fresh&&G.race&&G.round&&G.round.cur===0&&!G.round.done?{s:"due",rc:G.race}:null;   /* brief 118: once a round, before its first gate */
   if(ui.gate){ try{ ui.gate.d.cancel(); }catch(e){} ui.gate=null; }
   skipQ=false; ui.rc=G.race; ui.rmap=G.rmap.slice(); ui.label=raceLabel(); ui.hs=null; ui.lap=0; ui.lastWin=null; pipReset(); disp=null; ui.lastCards={}; ui.bikes={}; ui.order=[]; ui.flagged=false; ui.trkKey=null; ui.lapAt=0; ui.facts={}; ui.you={}; ui.factK=G.race.tm?G.race.tm.k:0; ui.twMark=null; TW.key=""; ui.trk3=null; v3wait={}; v3prep=null;
   save();
@@ -1074,6 +1076,38 @@ function hold3D(){
   return race3D()&&!!V3.warming&&V3.warming();
 }
 function released3D(){ v3relT=Date.now(); holdUI(); if(!G||!ui.rc||ui.view!=="race") return; trackShow(); syncControls(); driveSoon(); }
+/* ================= brief 118: THE FLIGHT BEFORE THE RACE (the CEO, 2026-12-24: "For Unadilla, the cameras should, before the race, they should point to everybody who's camping out") =================
+   At the first race of a round at a real outdoor place (r3d-flight.js: Unadilla and RedBud over their campground, the others over the track) the picture opens with one flight that ends in the gate's own
+   picture; the start procedure (the 30-second board, the drop) waits for it. A tap, OK, any key or "Skip the flight" ends it at once. Never for Continue, a later race of the round, or the flat 2D view. The
+   Party TV has the same (firestick/games/mxwar.js flyShow). */
+function flyOn(){ return !!(ui.fly&&ui.fly.s==="on"); }
+function flyWait(rc){   /* the gate waits (true) while a flight is due or on */
+  var f=ui.fly; if(!f||f.rc!==rc) return false;
+  if(f.s==="on"){ if(intent){ intent=0; flySkip(); } return flyOn(); }
+  if(intent||!race3DWanted()||v3state==="failed"||v3state==="slow"){ ui.fly=null; return false; }   /* (a tap while the picture still loads: the person wants to go on; no 3D: no flight) */
+  if(hold3D()) return true;   /* (released3D drives on) */
+  if(!race3D()||!V3.flight){ ui.fly=null; return false; }
+  var info=null; try{ info=V3.flight({done:function(why){ flyEnd(f,why); }}); }catch(e){ info=null; }
+  if(!info){ ui.fly=null; return false; }
+  f.s="on"; f.at=Date.now(); f.info=info; f.t=setTimeout(function(){ flyEnd(f,"late"); },info.ms+8000);   /* (never stuck: a view that stopped drawing) */
+  flyCap(info); if(BOOTH&&BOOTH.flight) try{ BOOTH.flight(Object.assign({venue:flyPlace().venue||flyPlace().city},info),G.year); }catch(e){}
+  syncControls(); if(onTV()) focusTV($("flipBtn")); return true;
+}
+function flyEnd(f,why){
+  if(!f||ui.fly!==f) return; ui.fly=null; clearTimeout(f.t); if(f.s!=="on") return;
+  if(why==="late"&&V3&&V3.flightStop) try{ V3.flightStop("late"); }catch(e){}
+  flyCap(null); if(BOOTH&&BOOTH.flightEnd) try{ BOOTH.flightEnd(why!=="end"); }catch(e){}
+  v3relT=Date.now(); syncControls(); driveSoon();
+}
+function flySkip(){ var f=ui.fly; if(!f||f.s!=="on") return false; if(Date.now()-f.at<350) return true; try{ V3.flightStop("skip"); }catch(e){} flyEnd(f,"skip"); return true; }   /* (a tap the same moment it starts is not a skip) */
+function flyPlace(){ return G.cal[Math.min(G.ri,G.cal.length-1)]||{}; }
+/* the line of text: the place, small, in the lower left corner */
+function flyCap(info){
+  var el=$("flyCap"); if(!el){ if(!info) return; el=document.createElement("div"); el.id="flyCap"; el.className="mx-fly"; $("arena").appendChild(el); }
+  document.body.classList.toggle("mx-flying",!!info); if(!info){ el.classList.remove("is-on"); return; }
+  var c=flyPlace(); el.innerHTML="<b>"+esc(c.venue||c.city)+"</b><span>"+esc([c.city,c.state].filter(Boolean).join(", ")+(info.kind==="camp"?" · The campground":""))+"</span><i>"+(onTV()?"OK: skip":"Tap to skip")+"</i>"; el.classList.add("is-on");
+}
+document.addEventListener("keydown",function(e){ if(!flyOn()||e.repeat||sheetUp()||setupShown()||/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; if(flySkip()){ e.preventDefault(); e.stopPropagation(); } },true);
 /* the riders stand at the gate a moment once the picture shows them (GATE3D ms after the hold), so the drop is seen, and the picture's first frames (the
    stadium's captured light, the first draws) are behind it before the race moves */
 var v3relT=0, GATE3D=1500;
@@ -1769,14 +1803,16 @@ function syncControls(){
   if(beatControls()) return;   /* mxbeat: after the drop a beat race says what a tap does now (Flip, Your card is in, Auto, Down) */
   var hs=raceHumans(), alive=humansAlive(), need=rc.over?[]:RC.need(rc);
   var gate=rc.phase==="gate", proc=gate&&annOn(), gs=proc?annGateStage():null, peo=hs.length>0&&!cfg.auto;   /* proc: the announcers run the start procedure (booth.js); peo: a person decides when the show goes on */
-  f.hidden=(!hs.length&&!proc)||rc.over||(!gate&&!alive.length);
+  var fl=gate&&flyOn();   /* brief 118: the lens flies over the place: a tap ends that */
+  f.hidden=!fl&&((!hs.length&&!proc)||rc.over||(!gate&&!alive.length));
   auto.hidden=!hs.length||rc.over;
   skip.hidden=!!rc.over;   /* mxlaps: Skip to the finish on every race (it asks first) */
   var lbl="Flip", sub="";
   if(gate){ lbl="Drop the gate"; sub=hs.length>1?"then every rider turns a card":"";
     if(proc){   /* the button always says what a tap does now (and the status line below says the same): the board is up = drop at once; the show playing by itself (watching, Auto) = skip ahead */
       if(gs&&gs.stage!=="open"){ lbl="Drop now"; sub=""; }
-      else if(!peo){ lbl="Start now"; sub="skip the introduction"; } } }
+      else if(!peo){ lbl="Start now"; sub="skip the introduction"; } }
+    if(fl){ lbl="Skip the flight"; sub=""; } }
   else if(rc.phase==="war"&&need.length){ lbl="War: 3 down, flip the 4th"; }
   if(need.length&&(G.humans.length>1)){ var R=G.riders[seatId(need[0])]; sub=R.name+" · #"+R.plate; }
   $("flipLabel").textContent=lbl; $("flipSub").textContent=sub; $("flipSub").hidden=!sub;
@@ -1784,6 +1820,7 @@ function syncControls(){
   var t="";
   if(skipQ&&!rc.over) t="Skipping to the finish...";
   else if(rc.over) t="Checkered flag.";
+  else if(fl) t=ui.fly.info.kind==="camp"?"Over the campground, then to the gate. Tap to skip.":"Over the track, to the gate. Tap to skip.";
   else if(hold3D()&&!(gs&&gs.stage!=="open")) t=gate?"The riders roll up to the gate...":"The 3D race is getting ready: it goes on in a moment.";   /* (the 3D view loads or warms its shaders: the gate and the clock wait) */
   else if(!hs.length) t=proc?annGateText(gs,false,true):G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";
   else if(gate) t=proc?annGateText(gs,peo):cfg.auto?"The gate drops by itself (Auto).":"Riders ready: drop the gate.";
@@ -1794,7 +1831,7 @@ function syncControls(){
   else if(!need.length) t=intent?"Your flip is queued for the next lap.":"";
   else if(need.length) t=cfg.auto?"Auto: your card turns by itself.":(rc.phase==="war"?"War! Lay 3 down and turn the 4th.":(G.humans.length>1?G.riders[seatId(need[0])].name+": turn your card.":"Turn your card."));
   stat.textContent=noCards(t);
-  $("hintOk").textContent=gate&&(hs.length||proc)?lbl:need.length?"Flip":f.hidden&&!skip.hidden?"Skip to the finish":"Flip";
+  $("hintOk").textContent=fl?"Skip the flight":gate&&(hs.length||proc)?lbl:need.length?"Flip":f.hidden&&!skip.hidden?"Skip to the finish":"Flip";
   if(onTV()&&!busy){ var mc=mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
 }
 function sheetUp(){ var B=BG(); return !!(B&&B.sheet&&B.sheet.top&&B.sheet.top())||!!(B&&B.win&&B.win.isOpen&&B.win.isOpen()); }
@@ -1835,7 +1872,7 @@ document.addEventListener("pointerdown",function(e){ if(!RP.on) return; var a=$(
   if(btn){ rpSkip(); return; }   /* (a button still does its job: the replay just ends with it) */
   if(a&&e.target&&a.contains(e.target)&&rpSkip()){ ui.rpTap=Date.now(); } },true);
 document.addEventListener("click",function(e){ if(ui.rpTap&&Date.now()-ui.rpTap<600){ ui.rpTap=0; e.preventDefault(); e.stopPropagation(); } },true);   /* (the tap that skipped is not also a flip) */
-$("arena").addEventListener("click",function(ev){ if(ev.target&&ev.target.closest&&ev.target.closest("#table")) return; if(bOn()&&ui.rc.phase!=="gate"){ if(raceHumans().length&&!ui.rc.over) beatTap(); return; } if(ui.rc&&!ui.rc.over&&raceHumans().length&&!busy&&(ui.rc.phase==="gate"||RC.need(ui.rc).length)){ intent=1; drive(); } else if(ui.rc&&ui.rc.phase==="gate"&&!ui.rc.over&&!busy&&annGateStage()){ intent=1; drive(); } });
+$("arena").addEventListener("click",function(ev){ if(flyOn()&&!(ev.target&&ev.target.closest&&ev.target.closest("button"))){ flySkip(); return; } if(ev.target&&ev.target.closest&&ev.target.closest("#table")) return; if(bOn()&&ui.rc.phase!=="gate"){ if(raceHumans().length&&!ui.rc.over) beatTap(); return; } if(ui.rc&&!ui.rc.over&&raceHumans().length&&!busy&&(ui.rc.phase==="gate"||RC.need(ui.rc).length)){ intent=1; drive(); } else if(ui.rc&&ui.rc.phase==="gate"&&!ui.rc.over&&!busy&&annGateStage()){ intent=1; drive(); } });
 
 /* ================= mxbeat: THE BEAT (ACTION-PLAN-v3.md step 4; the CEO, 2026-10-19: "Every 10 seconds, there needs to be a card flip. If the user
    has auto flip off and the 10 seconds hits, then auto flip gets turned on.") =================
@@ -2273,6 +2310,7 @@ function drive(){
   var my=gen, hs=raceHumans();
   syncControls();
   if(rc.phase==="gate"){
+    if(flyWait(rc)) return;   /* brief 118: the flight over the place first (it drives on when it is over) */
     if(annGate(rc,hs)) return;   /* the announcers are on: the booth runs the start procedure (the opening, the 30-second board, sideways) and drops the gate */
     if(hold3D()) return;   /* the 3D picture loads or warms: the gate waits for it (released3D drives on; a tap meanwhile is kept: intent) */
     var gw=gateWait3D(); if(gw>0&&(intent||!hs.length||cfg.auto)){ later(my,drive,gw+20); return; }   /* (the riders seen at the gate a moment first) */

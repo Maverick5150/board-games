@@ -281,6 +281,16 @@
   @media (prefers-reduced-motion: reduce){ .mx-v3hold__bar::after{animation:none; width:100%; opacity:.6} }
   html[data-motion="reduce"] .mx-v3hold__bar::after{animation:none; width:100%; opacity:.6}
   html[data-tv] .mx-v3hold__t{font-size:var(--fs-sm,1rem)}
+  /* brief 118: the place's name while the lens flies over it (game.js flyCap): small, lower left, above the announcers' band */
+  .mx-fly{position:absolute; left:.8rem; bottom:calc(var(--cap-h,0px) + .8rem); z-index:7; display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem .6rem; max-width:min(80%,30rem); padding:.45rem .8rem .5rem; border-left:.25rem solid #e0001b; border-radius:.25rem; background:rgba(8,9,14,.72); color:#f4efe2; opacity:0; pointer-events:none; transition:opacity .35s ease}
+  .mx-fly.is-on{opacity:1}
+  .mx-fly b{font:700 var(--fs-md,1.05rem)/1.15 var(--font-ui,system-ui); flex:0 0 100%}
+  .mx-fly span,.mx-fly i{font:600 var(--fs-xs,.8rem)/1.25 var(--font-ui,system-ui); font-style:normal; color:rgba(244,239,226,.85)}
+  .mx-fly i{color:rgba(244,239,226,.6)}
+  html[data-tv] .mx-fly{left:2.25rem; bottom:calc(var(--cap-h,0px) + 1.4rem); padding:.6rem 1.1rem .65rem} html[data-tv] body.mx-3d .mx-fly{bottom:calc(var(--tvbar,0px) + var(--cap-h,0px) + .5rem)}   /* (over the announcers' line) */
+  html[data-tv] body.mx-3d .mx-tower,html[data-tv] body.mx-3d #lapChip,html[data-tv] body.mx-3d #camBtn{transition:opacity .4s ease} html[data-tv] body.mx-3d.mx-flying .mx-tower,html[data-tv] body.mx-3d.mx-flying #lapChip,html[data-tv] body.mx-3d.mx-flying #camBtn{opacity:0; pointer-events:none}   /* (the picture has the TV to itself while the lens flies) */
+  html[data-tv] .mx-fly b{font-size:var(--fs-xl,1.5rem)} html[data-tv] .mx-fly span,html[data-tv] .mx-fly i{font-size:var(--fs-sm,1rem)}
+  @media (prefers-reduced-motion: reduce){ .mx-fly{transition:none} }
   .mx-cambtn{position:absolute; left:.5rem; top:.5rem; z-index:7; align-items:center; gap:.4rem; min-height:2.75rem; margin:0; padding:.3rem .75rem .3rem .55rem; border:0; border-radius:var(--r-pill);
     background:rgba(8,6,4,.72); box-shadow:inset 0 0 0 1px rgba(231,202,144,.45); color:var(--gold-100); font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); cursor:pointer; -webkit-tap-highlight-color:transparent}
   .mx-cambtn .bg-ico{width:1.15rem; height:1.15rem}
