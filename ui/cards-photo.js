@@ -8,11 +8,11 @@ var PH = g.BGPhoto, d = g.document; if (!PH || !d || g.BGCardPhoto) return;
 /* per game: the stock of its cards, its cards' class and the class of a back, the table panels (solo page, Party TV), the small one on a Party phone */
 var GAMES = {
   crazy8s: { stock: "old", card: ".c8f", back: ".c8-back", table: "#czTable,#c8Table", small: ".c8ph-tbl", chips: 1 },
-  golf: { stock: "white", card: ".c8f", back: ".c8-back", table: "#gfTable", small: ".gfph-tbl" },
-  trash: { stock: "white", card: ".c8f", back: ".c8-back", table: "#trTable", small: ".trph-tbl" },
-  egyptian: { stock: "papyrus", card: ".ef", back: ".ef-back", table: "#etable,#egtTable", small: ".egph-pile" },
-  war: { stock: "old", card: ".wf", back: ".wf-back", table: "#wtable,#wptTable" },
-  rummy500: { stock: "white", card: ".pc", back: ".back", table: "#rtable,.bg-surface--felt" },
+  golf: { stock: "white", card: ".c8f", back: ".c8-back", table: "#gfTable", small: ".gfph-tbl", prop: "prop-golf" },
+  trash: { stock: "white", card: ".c8f", back: ".c8-back", table: "#trTable", small: ".trph-tbl", prop: "prop-trash" },
+  egyptian: { stock: "papyrus", card: ".ef", back: ".ef-back", table: "#etable,#egtTable", small: ".egph-pile", prop: "prop-egyptian" },
+  war: { stock: "old", card: ".wf", back: ".wf-back", table: "#wtable,#wptTable", prop: "chips" },
+  rummy500: { stock: "white", card: ".pc", back: ".back", table: "#rtable,.bg-surface--felt", prop: "chips" },
   uno: { table: "#unTable,.bg-surface--felt" }   /* Uno keeps its own bright cards: only the table is felt */
 };
 var u = function (n) { return PH.url("cards", n); };
@@ -24,6 +24,8 @@ function css() {
     if (G.card) out.push(H + G.card + G.back + "{background:url(" + u("back-" + id) + ") center/100% 100% no-repeat #1a130a;border-color:rgba(20,12,4,.85);box-shadow:0 calc(var(--cw,64px) * .02) calc(var(--cw,64px) * .03) rgba(0,0,0,.6),0 calc(var(--cw,64px) * .06) calc(var(--cw,64px) * .13) rgba(0,0,0,.5)}" + H + G.card + G.back + "::before," + H + G.card + G.back + "::after{content:none}" + H + G.card + G.back + ">svg{visibility:hidden}");
     out.push(all("") + "{background:url(" + u("felt-" + id) + ") center/cover no-repeat #0c0a08;box-shadow:inset 0 0 0 1.5px rgba(214,170,98,.42),inset 0 0 3.2rem rgba(0,0,0,.6),0 .8rem 2rem rgba(0,0,0,.6)}");
     if (G.small) out.push(H + G.small + "{background:url(" + u("felt-" + id) + ") center/cover no-repeat #0c0a08;box-shadow:inset 0 0 0 1.5px rgba(214,170,98,.38),inset 0 0 1.4rem rgba(0,0,0,.55)}");
+    /* on a wide screen (TV, desktop) the thing from the game's picture stands in the free corner of the page: the hole with its flag, the metal can, the golden scarab, chips */
+    if (G.prop) out.push("@media (min-aspect-ratio:13/10){" + H + "#phTable::after{content:'';position:absolute;right:1.6%;bottom:.5rem;width:24vw;height:min(24.5vh,11rem);background:url(" + u(G.prop) + ") right bottom/contain no-repeat;opacity:.94}}");
     if (G.chips) out.push(all("::before") + "{content:'';position:absolute;inset:auto 1.2% 1.5% auto;width:min(23%,8.5rem);aspect-ratio:1;border-radius:0;box-shadow:none;background:url(" + u("chips") + ") center/contain no-repeat;pointer-events:none}");
   });
   s.textContent = out.join("\n"); d.head.appendChild(s);
