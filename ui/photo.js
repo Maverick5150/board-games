@@ -27,7 +27,7 @@ Object.keys(RIG).forEach(function (k) { var r = RIG[k], a = r.th * Math.PI / 180
 function store(k, v) { try { if (v === undefined) return g.localStorage.getItem(k); if (v === null) g.localStorage.removeItem(k); else g.localStorage.setItem(k, v); } catch (e) { } return null; }
 function isTV() { try { return !!g.AndroidTV || /[?&]tv=1(&|$)/.test(g.location.search) || d.documentElement.hasAttribute("data-tv"); } catch (e) { return false; } }
 var B = {
-  RIG: RIG, base: BASE, cur: null,
+  RIG: RIG, base: BASE, cur: null, css: css, css: css, css: css, css: css,
   on: function () { return store(KEY) !== "drawn"; },
   set: function (on) { store(KEY, on ? null : "drawn"); },
   view: function () { return isTV() ? "tv" : "ph"; },
@@ -68,7 +68,7 @@ function css() {
     "html[data-photo] body.bg-app--felt::before,html[data-photo] body.bg-app--scene::before{display:none!important}" +
     "html[data-photo],html[data-photo] body.bg-app{background:transparent!important}" +
     ".ph-frame.ph-frame{background:none!important;box-shadow:none!important;border:0!important;outline-offset:0;border-radius:0!important;padding:0!important;position:absolute!important;left:calc(50% - var(--bs) / 2)!important;top:calc(50% - var(--bs) / 2 + var(--ph-dy,0px))!important;right:auto!important;bottom:auto!important;margin:0!important;width:var(--bs)!important;height:var(--bs)!important;overflow:visible!important}" +
-    ".ph-area{position:relative}html[data-photo] body{overflow-x:hidden}@supports(overflow-x:clip){html[data-photo] body{overflow-x:clip}}" +   /* the photograph runs off the sides of a phone: the page never scrolls sideways for it */
+    ".ph-area{position:relative}html[data-photo] body{overflow-x:hidden}@supports(overflow-x:clip){html[data-photo] body,html[data-photo] #main{overflow-x:clip}}" +   /* the photograph runs off the sides of a phone: the page never scrolls sideways for it */
     ".ph-pic{position:absolute;z-index:-1;max-width:none!important;pointer-events:none;user-select:none;-webkit-user-select:none}" +
     ".ph-plane{position:absolute;inset:0;z-index:1;transform:perspective(calc(var(--bs) * var(--ph-p,2.5))) rotateX(var(--ph-th,30deg));transform-origin:50% 50%}" +
     ".ph-u,.ph-b{position:absolute;left:-12%;top:-18%;width:124%;height:124%;background:center/100% 100% no-repeat;pointer-events:none;transition:transform .16s ease-out,opacity .16s ease-out}" +

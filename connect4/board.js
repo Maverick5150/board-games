@@ -51,13 +51,14 @@
       plate.innerHTML = s;
       discsEl.innerHTML = ""; ringsEl.innerHTML = ""; ghostEl.hidden = true; heldEl.hidden = true; colhl.hidden = true; frame.classList.remove("has-win");
       for (c = 0; c < W; c++) { b.DC[c] = []; b.dEls[c] = []; }
+      if (window.Connect4Photo) Connect4Photo.apply(frame, W, H, b.fix);   /* the photographed board (photo.js): the plate, the night and the wet table */
     };
 
     /* ---- the room: --cs is one cell, the biggest that fits the area (the strip above the plate takes 1.3 cells, the plate H + .6) ---- */
     b.layout = function (area) {
       if (!area || !area.isConnected || !b.W) return false;
       var aw = area.clientWidth, ah = area.clientHeight; if (!aw || !ah) return false;
-      b.cs = Math.max(12, Math.floor(Math.min(aw / (b.W + .6), ah / (b.H + 1.85))));
+      b.cs = window.Connect4Photo && Connect4Photo.on(b.W, b.H) ? Connect4Photo.cell(aw, ah, b.W, b.H) : Math.max(12, Math.floor(Math.min(aw / (b.W + .6), ah / (b.H + 1.85))));
       frame.style.setProperty("--cs", b.cs + "px");
       return true;
     };

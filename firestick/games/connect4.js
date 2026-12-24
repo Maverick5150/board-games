@@ -256,6 +256,7 @@
     var O = G.o, W = G.W, HT = G.H, version = versionOf(O.version);
 
     // ---- the TV screen ----
+    var PHO = window.Connect4Photo && window.Connect4Photo.on(W, HT) ? window.Connect4Photo : null; if (PHO) window.BGPhoto.page(ID, "tv");
     H.frame('<div class="c4t" id="c4t"><div class="c4t-main"><div class="c4t-turn" id="c4Turn" role="status" data-stage-text><div class="c4t-idle" id="c4Idle"><span class="c4-sw is-r" id="c4Sw" aria-hidden="true"></span><span id="c4TurnT"></span></div>' +
       '<div class="c4-banner" id="c4Banner" aria-live="polite"><b id="c4BannerT"></b><span id="c4BannerS"></span></div></div>' +
       '<div class="c4-area" id="c4Area"><div class="c4-frame" id="c4Frame" data-stage-solid data-toast-avoid role="img" aria-label="The Connect 4 board">' +
@@ -287,12 +288,13 @@
       if (G.fix.length) G.fix.forEach(function (c2) { s += '<rect x="' + (c2 + .4) + '" y=".4" width="1" height="' + HT + '" rx=".18" fill="none" stroke="#e7ca90" stroke-opacity=".5" stroke-width=".05"/>'; });   // the 5-in-a-Row sliders
       $("c4Plate").innerHTML = s;
     })();
+    if (PHO) PHO.apply(frame, W, HT, G.fix);   /* the photographed board (connect4/photo.js) */
 
     // ---- the board geometry: --cs is one cell (set from the room the area has) ----
     function layout() {
       var a = $("c4Area"); if (!a || !a.isConnected) return false;
       var aw = a.clientWidth, ah = a.clientHeight; if (!aw || !ah) return false;
-      CS = Math.max(12, Math.floor(Math.min(aw / (W + .6), ah / (HT + 1.85))));
+      CS = PHO ? PHO.cell(aw, ah, W, HT) : Math.max(12, Math.floor(Math.min(aw / (W + .6), ah / (HT + 1.85))));
       frame.style.setProperty("--cs", CS + "px");
       return true;
     }
@@ -332,10 +334,11 @@
       var h = $("c4Held"); if (c == null || c < 0) { h.hidden = true; return; }
       h.className = "c4-ghost is-held " + (s ? "is-y" : "is-r"); h.style.setProperty("--gc", c); h.hidden = false;
     }
-    function clearRings() { var r = $("c4Rings"); if (r) r.innerHTML = ""; Array.prototype.forEach.call($("c4Discs").querySelectorAll(".is-win"), function (e) { e.classList.remove("is-win"); }); }
+    function clearRings() { var r = $("c4Rings"); if (r) r.innerHTML = ""; if (PHO) $("c4Discs").classList.remove("has-win"); Array.prototype.forEach.call($("c4Discs").querySelectorAll(".is-win"), function (e) { e.classList.remove("is-win"); }); }
     function showWin(cells) {
       var box = $("c4Rings"); clearPopHl();
-      cells.forEach(function (p) { var rg = document.createElement("div"); rg.className = "c4-ring"; rg.style.setProperty("--dc", p[0]); rg.style.setProperty("--dr", HT - 1 - p[1]); box.appendChild(rg); });
+      cells.forEach(function (p) { var rg = document.createElement("div"); rg.className = "c4-ring"; rg.style.setProperty("--dc", p[0]); rg.style.setProperty("--dr", HT - 1 - p[1]); box.appendChild(rg); var wd = dEls[p[0]] && dEls[p[0]][p[1]]; if (wd) wd.classList.add("is-win"); });
+      if (PHO) $("c4Discs").classList.add("has-win");
       stats.winCells = cells.length;
     }
 
@@ -614,7 +617,7 @@
       if (closeAskOpen === c) { try { H.interrupt(c); } catch (e) { } }
       setGhost(null); sync(); pushNow();
     });
-    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); window.removeEventListener("resize", onResize); });
+    H.onEnd(function () { if (PHO) window.BGPhoto.page(null); clearInterval(dotsT); clearTimeout(pushT); window.removeEventListener("resize", onResize); });
     function onResize() { layout(); }
     window.addEventListener("resize", onResize);
 

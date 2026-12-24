@@ -224,6 +224,7 @@
       // the board: rebuilt only when it changed
       var sg = JSON.stringify([st.W, st.H, st.col, st.fix, st.last && [st.last.c, st.last.r, st.last.kind], st.over ? st.lines : 0, st.over ? 1 : 0]);
       if (sg !== bsig) { bsig = sg; var cols = document.getElementById("c4Cols"); if (cols) cols.innerHTML = boardHTML(st); }
+      if (window.Connect4Photo && window.Connect4Photo.phone(document.getElementById("c4Bd"), st.W, st.H) && window.BGPhoto.cur !== "connect4") window.BGPhoto.page("connect4", "ph");   /* the photographed board (connect4/photo.js) */
       // who / what now
       var title, sub, isMe = st.cur === me;
       if (st.over) { title = st.winner === me ? "You win!" : st.winner >= 0 ? nameOf(st, st.winner) + " wins" : "A draw"; sub = st.winner < 0 ? "Nobody wins this one." : st.why === "keep" ? "Kept " + st.kept[st.winner] + " discs." : st.why === "four" ? "Connected " + (NUM[st.k] || st.k) + "." : "Won on discs kept."; }
@@ -245,6 +246,6 @@
       setText("c4Foot", st.ver + " · " + st.W + " x " + st.H + " · " + (pop10 ? "keep " + st.target : (NUM[st.k] || st.k) + " in a row") + (st.pop ? " · pop" : ""));
       fit();
     },
-    reset: function () { sel = { step: "", mode: "drop", c: -1 }; sentStep = ""; live = { asking: false }; bsig = ""; last = null; }
+    reset: function () { if (window.BGPhoto && window.BGPhoto.cur === "connect4") window.BGPhoto.page(null); sel = { step: "", mode: "drop", c: -1 }; sentStep = ""; live = { asking: false }; bsig = ""; last = null; }
   });
 })();

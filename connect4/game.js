@@ -915,6 +915,7 @@ document.addEventListener("DOMContentLoaded", function () {
   register();
   mountNames(); drawSeats();
   var B = BG();
+  if (window.BGPhoto) try { BGPhoto.page(GAME); } catch (e) { }   /* the photograph look: the night behind the page */
   if (B && B.stage) B.stage(GAME, { frames: "#c4Plate" }); else if (window.Skins && Skins.apply) { try { Skins.apply(GAME); } catch (e) { } }
   if (B && B.back) B.back.on(backStep);
   else window.__tvBack = function () {
