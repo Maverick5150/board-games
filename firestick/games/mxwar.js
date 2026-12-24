@@ -389,6 +389,8 @@
     Q + ".mxp.has-cap > .mxp-cap{display:flex}",
     Q + ".mxp.has-cap > .mxp-panel{bottom:calc(var(--cap-h,4.9rem) + .6rem)}",
     Q + ".mxp.has-cap.is-panel > .mxp-panel{right:0}",
+    Q + ".mxp.has-cap.is-panel.is-list > .mxp-cap{display:none}",   /* list 27, number 25: the long lists (standings, line-up) take the announcers' box too: every place is on the screen at 960x540 */
+    Q + ".mxp.has-cap.is-panel.is-list > .mxp-panel{bottom:0}",
     Q + ".mxp-cap .bgv-cap{--bgv-left:.8rem; --bgv-right:.8rem; position:relative; left:auto; bottom:auto; flex-direction:row; align-items:baseline; gap:.6rem; margin:0 .8rem; max-width:calc(100% - 1.6rem); max-height:calc(var(--cap-h,4.9rem) - .5rem); padding:.25rem .9rem .3rem .8rem}",
     Q + ".mxp-cap .bgv-cap__text{font-size:var(--fs-sm);line-height:1.25;-webkit-line-clamp:3}",
     Q + ".mxp-cap .bgv-cap__who{font-size:var(--fs-micro)}",
@@ -2065,7 +2067,7 @@
       p.innerHTML = '<div class="mxp-ph"><div><span class="bg-eyebrow" data-stage-text>' + esc(o.eyebrow || "") + '</span><h2 id="mxpPTitle">' + esc(o.title || "") + "</h2>" + (o.sub ? "<p>" + o.sub + "</p>" : "") + "</div>" + (o.sum || "") + "</div>" +
         '<div class="mxp-pbody" id="mxpPBody">' + (o.body || "") + "</div>" +
         '<div class="mxp-acts">' + (o.buttons || []).map(function (b, i) { return '<button type="button" class="bg-btn bg-btn--lg ' + (i === 0 ? "bg-btn--primary" : "bg-btn--secondary") + '" data-pb="' + esc(b.id) + '"' + (i === 0 && o.countdown ? ' data-cd="1"' : "") + ' data-sub="' + esc(b.sub || "") + '">' + esc(b.label) + (b.sub || (i === 0 && o.countdown) ? "<small>" + esc(b.sub || "") + "</small>" : "") + "</button>"; }).join("") + "</div>";
-      p.hidden = false; p.setAttribute("data-kind", o.kind || ""); $("mxp").classList.add("is-panel"); fullSync();
+      p.hidden = false; p.setAttribute("data-kind", o.kind || ""); $("mxp").classList.add("is-panel"); $("mxp").classList.toggle("is-list", o.kind === "standings" || o.kind === "lineup"); fullSync();
       if (H.paintIcons) H.paintIcons(p);
       fitPanel();
       head(); $("mxpSkip").hidden = true; closeSkipSheet();
