@@ -140,6 +140,7 @@ function annStory(st){ if(V3&&V3.focus&&race3D()) try{ V3.focus(st); }catch(e){}
 /* the race clock the picture is at (the view riding the time model): the commentator reads its gaps, places and lap times at that moment */
 function annClock(){ var T=TRK; if(!T||!T.model||!T.model()||!ui.rc||!ui.rc.tm||ui.view!=="race") return null; return {t:T.clock(),rate:T.rate>0?T.rate:1}; }
 function annNew(st){ if(ui.gate){ try{ ui.gate.d.cancel(); }catch(e){} ui.gate=null; } if(BOOTH) try{ BOOTH.newSeason(st||null); }catch(e){} }
+function annLeave(keep){ if(BOOTH&&BOOTH.leave) try{ BOOTH.leave(keep||""); }catch(e){} }   /* brief 106: the race is over and its screen is gone: the announcers stop at once (keep: "round" the podium, "season" the champion) */
 function annTrack(layout,sectionAt){ if(BOOTH) try{ BOOTH.setTrack({layout:layout||null,sectionAt:sectionAt||null}); }catch(e){} }
 function sheetIsOpen(id){ var B=BG(), el=$(id); if(!el) return false; if(luxe()&&B.sheet.isOpen) return B.sheet.isOpen(el); return el.classList.contains("show"); }
 function quietUp(){ for(var i=0;i<QUIET_BOXES.length;i++) if(sheetIsOpen(QUIET_BOXES[i])) return true; return false; }
@@ -731,7 +732,7 @@ function showSetup(on,resume){
   var B=BG(); if(luxe()&&B.toast&&B.toast.place) B.toast.place();
 }
 function setView(v,keepBody){
-  var was=ui.view; ui.view=v; var b=document.body;
+  var was=ui.view; ui.view=v; var b=document.body; if(was==="race"&&v==="season"&&!ui.pendRound) annLeave(G&&G.over?"season":"");
   /* [bcast] */ bcSync(); /* [/bcast] */
   b.classList.toggle("mx-v-season",v==="season"); b.classList.toggle("mx-v-race",v==="race");
   var setup=setupShown();
@@ -2687,13 +2688,13 @@ function openResults(e,simmed){
     box.insertAdjacentHTML("beforeend",'<button class="bg-btn bg-btn--ghost bg-btn--lg" id="resSeason" type="button">Season</button>');
   }
   var B=BG(); if(B&&B.icon) box.querySelectorAll("[data-icon]").forEach(function(el){ el.insertAdjacentHTML("afterbegin",B.icon(el.getAttribute("data-icon"))); });
-  sheetOpen($("resBox"),{focus:"#resNext, #resSim",onClose:function(reason){ if(reason!=="go"){ ui.rc=null;
+  sheetOpen($("resBox"),{focus:"#resNext, #resSim",onClose:function(reason){ if(reason!=="go"){ ui.rc=null; if(!ui.pendRound) annLeave();
     /* closed with Back (or the scrim) after the round's last race: the podium still comes (the CEO's podium after every Main / overall) */
     if(ui.pendRound&&!setupShown()){ setView("season"); setTimeout(function(){ if(ui.pendRound&&!setupShown()&&!sheetUp()) openPodium(); },60); return; }
     ui.pendRound=null; if(!setupShown()){ setView("season"); drive(); } } }});
   fitCond($("resSheet"));
   if(simmed&&!reduced()) $("resSheet").querySelectorAll(".mx-res li").forEach(function(li,i){ if(i<14&&li.animate) try{ li.animate([{opacity:0,transform:"translateX(1.5rem)"},{opacity:1,transform:"none"}],{duration:sp(260),delay:dl(i*55),easing:"ease-out",fill:"backwards"}); }catch(x){} });
-  function go(fn){ return function(){ sheetClose($("resBox"),"go"); fn(); }; }
+  function go(fn){ return function(){ sheetClose($("resBox"),"go"); if(!ui.pendRound) annLeave(); fn(); }; }   /* (the results are closed: that race is not talked about any more) */
   var n1=$("resNext"), s1=$("resSim"), se=$("resSeason");
   if(n1) n1.addEventListener("click",go(function(){ if(ui.pendRound) openPodium(); else enterRace(); }));
   if(s1) s1.addEventListener("click",go(function(){ ui.rc=null; simNow(); }));
@@ -2706,7 +2707,7 @@ function podiumHTML(ids,sub){
     return '<div class="mx-pod__c'+(R.kind==="human"?" is-me":"")+'" data-p="'+(k+1)+'" style="'+A.mkStyle(R.bike)+'">'+bikeBox(R)+plateHTML(R)+'<span class="mx-pod__nm">'+esc(R.name)+'</span><span class="mx-pod__x">'+esc(sub(id,k))+'</span><span class="mx-pod__step">'+(k+1)+"</span></div>"; }).join("");
 }
 function openPodium(){
-  var e=ui.pendRound; ui.pendRound=null;
+  var e=ui.pendRound; ui.pendRound=null; annLeave("round");
   var res=G.results[G.results.length-1]; if(!res){ setView("season"); return; }
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
   var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"you finished ")+ord(p+1)+(res.pts[h]?", +"+plural(res.pts[h],"point"):""):null; }).filter(Boolean);
@@ -2716,9 +2717,9 @@ function openPodium(){
     '<ol class="mx-tops">'+L.slice(0,5).map(function(r){ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="podGo" type="button">'+(G.over?"The champion":"Season standings")+"</button></div>";
   /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if(!(BCM&&BCM.plays())&&!reduced()) Sound.sfx("win"); /* [/bcast] */
-  sheetOpen($("podBox"),{focus:"#podGo",onClose:function(reason){ if(reason!=="go"){ setView("season"); if(G.over) finishSeason(); else drive(); } }});
+  sheetOpen($("podBox"),{focus:"#podGo",onClose:function(reason){ if(reason!=="go"){ annLeave(G.over?"season":""); setView("season"); if(G.over) finishSeason(); else drive(); } }});
   fitCond($("podSheet"));
-  $("podGo").addEventListener("click",function(){ sheetClose($("podBox"),"go"); setView("season"); if(G.over) finishSeason(); else drive(); });
+  $("podGo").addEventListener("click",function(){ sheetClose($("podBox"),"go"); annLeave(G.over?"season":""); setView("season"); if(G.over) finishSeason(); else drive(); });
 }
 /* ---- the record book (records.js): ONE entry when a season is over (never on Quit / Menu / New season). The rows are the RIDERS of the final standings (every place its own
    number, as the Victory list shows them): every person who raced, then the best of the pros, 16 at most (the record book's limit); each person is a human, every pro a computer.
