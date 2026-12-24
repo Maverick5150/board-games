@@ -433,7 +433,8 @@ function stageGame(g){
     document.body.classList.toggle("bg-app--felt", felt);
     document.body.classList.toggle("bg-app--scene", !felt);
     if(barName&&gameName(g)) barName.textContent=gameName(g);
-    if(B&&B.stage){ try{ B.stage(g,{back:false}); }catch(e){} } else document.documentElement.setAttribute("data-game",g); };
+    if(B&&B.stage){ try{ B.stage(g,{back:false}); }catch(e){} } else document.documentElement.setAttribute("data-game",g);
+    if(window.BGCardPhoto) try{ BGCardPhoto.game(g); }catch(e){} };   /* the card games' photograph look (ui/cards-photo.js) */
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",run); else run();
 }
 stageGame("party");

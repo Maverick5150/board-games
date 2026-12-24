@@ -5,12 +5,12 @@
 (function (g) {
 "use strict";
 var PH = g.BGPhoto, d = g.document; if (!PH || !d || g.BGCardPhoto) return;
-/* per game: the stock of its cards, its cards' class and the class of a back, the table panels (solo page, Party TV) */
+/* per game: the stock of its cards, its cards' class and the class of a back, the table panels (solo page, Party TV), the small one on a Party phone */
 var GAMES = {
-  crazy8s: { stock: "old", card: ".c8f", back: ".c8-back", table: "#czTable,#c8Table", chips: 1 },
-  golf: { stock: "white", card: ".c8f", back: ".c8-back", table: "#gfTable" },
-  trash: { stock: "white", card: ".c8f", back: ".c8-back", table: "#trTable" },
-  egyptian: { stock: "papyrus", card: ".ef", back: ".ef-back", table: "#etable,#egtTable" },
+  crazy8s: { stock: "old", card: ".c8f", back: ".c8-back", table: "#czTable,#c8Table", small: ".c8ph-tbl", chips: 1 },
+  golf: { stock: "white", card: ".c8f", back: ".c8-back", table: "#gfTable", small: ".gfph-tbl" },
+  trash: { stock: "white", card: ".c8f", back: ".c8-back", table: "#trTable", small: ".trph-tbl" },
+  egyptian: { stock: "papyrus", card: ".ef", back: ".ef-back", table: "#etable,#egtTable", small: ".egph-pile" },
   war: { stock: "old", card: ".wf", back: ".wf-back", table: "#wtable,#wptTable" }
 };
 var u = function (n) { return PH.url("cards", n); };
@@ -21,6 +21,7 @@ function css() {
     out.push(H + G.card + ":not(" + G.back + "){background:url(" + u("stock-" + G.stock) + ") center/100% 100% no-repeat #efe3c6;border-color:rgba(96,66,26,.6);box-shadow:0 0 0 .5px rgba(60,40,12,.5),0 calc(var(--cw,64px) * .02) calc(var(--cw,64px) * .03) rgba(0,0,0,.55),0 calc(var(--cw,64px) * .06) calc(var(--cw,64px) * .13) rgba(0,0,0,.5)}");
     out.push(H + G.card + G.back + "{background:url(" + u("back-" + id) + ") center/100% 100% no-repeat #1a130a;border-color:rgba(20,12,4,.85);box-shadow:0 calc(var(--cw,64px) * .02) calc(var(--cw,64px) * .03) rgba(0,0,0,.6),0 calc(var(--cw,64px) * .06) calc(var(--cw,64px) * .13) rgba(0,0,0,.5)}" + H + G.card + G.back + "::before," + H + G.card + G.back + "::after{content:none}" + H + G.card + G.back + ">svg{visibility:hidden}");
     out.push(all("") + "{background:url(" + u("felt-" + id) + ") center/cover no-repeat #0c0a08;box-shadow:inset 0 0 0 1.5px rgba(214,170,98,.42),inset 0 0 3.2rem rgba(0,0,0,.6),0 .8rem 2rem rgba(0,0,0,.6)}");
+    if (G.small) out.push(H + G.small + "{background:url(" + u("felt-" + id) + ") center/cover no-repeat #0c0a08;box-shadow:inset 0 0 0 1.5px rgba(214,170,98,.38),inset 0 0 1.4rem rgba(0,0,0,.55)}");
     if (G.chips) out.push(all("::before") + "{content:'';position:absolute;inset:auto 1.2% 1.5% auto;width:min(23%,8.5rem);aspect-ratio:1;border-radius:0;box-shadow:none;background:url(" + u("chips") + ") center/contain no-repeat;pointer-events:none}");
   });
   s.textContent = out.join("\n"); d.head.appendChild(s);
@@ -28,7 +29,9 @@ function css() {
 var A = {
   GAMES: GAMES,
   page: function (id) { if (!GAMES[id] || !PH.on()) return false; css(); PH.page(id, null, { src: u("felt-" + id), shade: .62 }); PH.preload(["stock-" + GAMES[id].stock, "back-" + id].map(u)); return true; },
-  sync: function () { var h = d.documentElement, id = h.getAttribute("data-pgame") || h.getAttribute("data-game"); if (GAMES[id]) { if (PH.cur !== id) A.page(id); } else if (GAMES[PH.cur]) PH.page(null); }
+  /* the Party phone page has no attribute for its game: it says it here (play.html stageGame) */
+  forced: null, game: function (id) { A.forced = id || null; A.sync(); },
+  sync: function () { var h = d.documentElement, id = A.forced || h.getAttribute("data-pgame") || h.getAttribute("data-game"); if (GAMES[id]) { if (PH.cur !== id) A.page(id); } else if (GAMES[PH.cur]) PH.page(null); }
 };
 g.BGCardPhoto = A;
 if (g.MutationObserver) new MutationObserver(A.sync).observe(d.documentElement, { attributes: true, attributeFilter: ["data-pgame", "data-game"] });
