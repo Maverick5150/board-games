@@ -789,7 +789,8 @@
       if (askOpen[c]) { try { H.interrupt(c); } catch (e) { } }
       sync(); pushNow();
     });
-    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
+    if (window.GuessWhoPhoto && window.GuessWhoPhoto.on()) window.GuessWhoPhoto.page("tv");
+    H.onEnd(function () { if (window.BGPhoto) window.BGPhoto.page(null); clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); if (lobbyObs) { lobbyObs.disconnect(); lobbyObs = null; } });
     function onResize() { if (!H.live()) return; layoutBoard(); var l = $("gwLog"); if (l) { l._h = ""; renderLog(); } }
     g.addEventListener("resize", onResize);
 

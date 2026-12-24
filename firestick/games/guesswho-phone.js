@@ -428,7 +428,7 @@
     var sk = st.skip && st.skip[me]; if (sk && !over && mode !== "between") setText("gwMsg", S.msg || "You lose your next turn.");
   }
   PG.definePhone(ID, {
-    show: function (st, ask, api) {
+    show: function (st, ask, api) { if (window.GuessWhoPhoto && window.GuessWhoPhoto.on() && window.BGPhoto.cur !== "guesswho") window.GuessWhoPhoto.page("ph");
       css(); curApi = api; bind(api);
       if (!st || st.me == null || !st.cast || !st.mine) return;
       hooks.shows++; hooks.last = st;
@@ -436,6 +436,6 @@
       if (!root || !api.main.contains(root)) { api.put(skeleton(api)); sig = {}; stepOf = ""; }
       draw(st);
     },
-    reset: function () { sentStep = ""; S = null; stepOf = ""; sig = {}; live = { asking: false, why: "" }; }
+    reset: function () { if (window.BGPhoto && window.BGPhoto.cur === "guesswho") window.BGPhoto.page(null); sentStep = ""; S = null; stepOf = ""; sig = {}; live = { asking: false, why: "" }; }
   });
 })(typeof window !== "undefined" ? window : globalThis);

@@ -40,6 +40,8 @@
   var HATC = ["#c0392b", "#2b6cb6", "#2e8b57", "#8e44ad", "#e67e22", "#2c3e50", "#16a085", "#d4488a"];
   var INK = "#2a2230";
 
+  /* the photograph look (photo.js): a picture of the person instead of the drawing; opts.drawn asks for the drawing */
+  function photo(o) { var P = g.GuessWhoPhoto; return P && !(o && o.drawn) && P.on() ? P : null; }
   function rec(x) { return (typeof x === "number" || typeof x === "string") ? (roster()[+x] || null) : x; }
   function mouthShape(r, parts) {
     if (r.gender === "female") parts.push('<path d="M42.5 73 Q50 69.5 57.5 73 Q50 81 42.5 73 Z" fill="#c8485c"/><path d="M43.5 73.2 Q50 71 56.5 73.2" fill="none" stroke="#8f2a3c" stroke-width="1" stroke-linecap="round"/>');
@@ -49,6 +51,7 @@
   function inner(x, o) {
     var r = rec(x); o = o || {};
     if (o.down || !r) return backInner(o);
+    var ph = photo(o), pic = ph && roster()[r.id] === r ? ph.face(r.id) : ""; if (pic) return pic + (o.dim ? dimInner(o) : "");
     var id = r.id | 0, sk = SKIN[r.skin] || SKIN.tan, hc = r.hair === "bald" ? BALD : (HAIR[r.hair] || HAIR.brown), P = [], bald = r.hair === "bald" || r.style === "none", female = r.gender === "female";
     var shirt = SHIRT[id % 8], collar = COLLAR[Math.floor(id / 8) % 3], cv = (id + Math.floor(id / 8)) % 3, tint = TINT[id % 6], hatc = HATC[(id * 3 + 1) % 8];
     var hstroke = ' stroke="' + hc.s + '" stroke-width="1.4" stroke-linejoin="round"';
@@ -122,6 +125,7 @@
     return '<rect x="1" y="1" width="98" height="118" rx="9" fill="#0d1017" fill-opacity=".66"/>' + (o.cross === false ? "" : '<path d="M20 24 L80 96 M80 24 L20 96" fill="none" stroke="#f2e8d4" stroke-opacity=".78" stroke-width="5.5" stroke-linecap="round"/>');
   }
   function backInner(o) {
+    var ph = photo(o); if (ph) return ph.back() + (o && o.dim ? dimInner(o) : "");
     var d = "", i, j;
     for (i = 0; i < 3; i++) for (j = 0; j < 4; j++) d += '<path d="M' + (22 + i * 28) + " " + (18 + j * 26) + 'l5 5l-5 5l-5 -5z" fill="#a17a44" fill-opacity=".34"/>';
     return '<rect x="1" y="1" width="98" height="118" rx="9" fill="#2b2216" stroke="#a17a44" stroke-width="2"/><rect x="7.5" y="7.5" width="85" height="105" rx="5.5" fill="none" stroke="#a17a44" stroke-width="1.5" stroke-opacity=".8"/>' + d +
