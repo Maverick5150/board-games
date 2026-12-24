@@ -54,6 +54,7 @@
       Q + ".mxph-go{flex-direction:column;gap:.15rem;min-height:5.5rem !important;font-size:var(--fs-2xl) !important}",
       Q + ".mxph-go small{display:block;margin-top:.15rem;font:var(--fw-ui) var(--fs-sm)/1.2 var(--font-ui);opacity:.92}",
       Q + ".mxph-alt{min-height:3rem !important}",
+      Q + ".mxph-nx{display:grid;gap:.7rem}",   /* brief 107 fix: the season-end buttons never touch (a thumb a little low must not hit The Victory) */
       Q + ".mxph-auto{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;min-height:3rem;padding:.5rem .85rem;border:0;border-radius:var(--r-md);background:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);text-align:left;cursor:pointer}",
       Q + ".mxph-auto small{display:block;font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2)}",
       Q + ".mxph-auto[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--gold-300)}",
@@ -253,6 +254,9 @@
         html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
         if (se.leader) html += '<p class="mxph-last">Red plate (the points leader): ' + esc(se.leader) + "</p>";
       }
+      /* brief 107: the champion's panel on the TV: any phone can press Next season (or the same year's other series, or The Victory) */
+      if (pn && pn.kind === "final" && pn.nx && pn.nx.length) html += '<div class="mxph-nx" role="group" aria-label="What next">' + pn.nx.map(function (b, i) { return '<button type="button" class="' + (i === 0 ? "opt bg-btn bg-btn--block opt--seat mxph-go" : "bg-btn bg-btn--secondary bg-btn--block mxph-alt") + '" data-seat="' + (api.seat() || 1) + '" data-nx="' + esc(b.id) + '">' + esc(b.label) + "</button>"; }).join("") + "</div>";
+      if (st.carry && (st.carry.plate || st.carry.me)) html += '<p class="mxph-last">' + esc([st.carry.me, st.carry.plate].filter(Boolean).join(" ")) + "</p>";   /* the first round of a season handed on: this rider\'s career and the number 1 plate */
       if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
       else if (st.line && st.ph !== "signup") html += '<p class="mxph-last">' + esc(st.line) + "</p>";
       if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + " · round " + se.ri + " of " + se.nr + " · " + se.city) + "</p>";
@@ -270,6 +274,7 @@
       if (go) go.onclick = function () { if (!api.act("flip", {})) return; sentStep = st.step; go.disabled = true; go.innerHTML = "Sent<small>Your turn goes in at the line</small>"; };
       var au = document.getElementById("mxAuto");
       if (au) au.onclick = function () { autoLocal = !isAuto; autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); au.querySelector("small").textContent = autoLocal ? "On: the TV plays your turn every lap" : "Off: you tap Go every lap"; };
+      Array.prototype.forEach.call(document.querySelectorAll("[data-nx]"), function (b) { b.onclick = function () { api.view({ nx: b.getAttribute("data-nx") }); Array.prototype.forEach.call(document.querySelectorAll("[data-nx]"), function (x) { x.disabled = true; }); }; });
       var tk = document.getElementById("mxTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };
       wireCam(api);
       if (st.ph === "signup" && asking && kind === "signup") wireSignup(st, api, numFocus);

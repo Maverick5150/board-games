@@ -529,6 +529,120 @@ function snapshot(G,seat){
     standings:L,red:L.length&&L[0].pts>0?L[0].id:null,riders:riders,last:G.last,over:G.over,log:G.log.slice(-8).map(function(e){ return e.t; })};
 }
 
+/* ---------------- the next season (brief 107, the CEO 2026-12-23: "whatever season you start off on, whoever wins the title, they should move on to
+   the next season"). ONE place where a finished season hands what it knows to the next one: nextSeason(G, D2, index) -> the new G, with G.carry
+   (what was handed over: where it came from, the champion, the plate, every person's seasons / titles / wins). Rivalries, injuries and suspensions
+   (briefs 92C, 95, 96) are added to carry.* HERE and nowhere else. A season in progress, an old save and a season that finished before this brief are
+   not touched by any of it (G.carry is only ever read when it is there). Deterministic: the new seed comes from the old one (never Math.random). ---------------- */
+var ORDER=["sx","mx","smx"], OTHERW={sx:"supercross",mx:"outdoor",smx:"SMX playoffs"};
+function yearsOf(index,series){ return ((index&&index.seasons)||[]).filter(function(s){ return s.series===series; }).sort(function(a,b){ return a.year-b.year; }); }
+function pick(s){ return s?{id:s.id,year:s.year,series:s.series}:null; }
+/* what may follow a finished season: next = the same series' next year that HAS data (a gap in the years is jumped), or, after the last one we have,
+   the first year of that series (last: true); other = the same year's other series (the rider's year: supercross, then outdoors, then the playoffs), if that year has it */
+function nextChoices(G,index){
+  var list=yearsOf(index,G.series), nx=null, i;
+  for(i=0;i<list.length;i++) if(list[i].year>G.year){ nx=list[i]; break; }
+  var last=!nx; if(last) nx=list[0]||null;
+  var oth=((index&&index.seasons)||[]).filter(function(s){ return s.year===G.year&&s.series!==G.series; });
+  oth.sort(function(a,b){ var ia=ORDER.indexOf(a.series), ib=ORDER.indexOf(b.series), me=ORDER.indexOf(G.series); return ((ia<me)-(ib<me))||(ia-ib); });
+  return {next:pick(nx),last:last&&!!nx,other:pick(oth[0]||null)};
+}
+/* the words of the buttons (the solo page and the Party TV say the same) */
+function nextWords(ch){
+  if(!ch||!ch.next) return {main:"",note:"",other:""};
+  return {main:ch.last?"Start again in "+ch.next.year:"Next season: "+ch.next.year,
+    note:ch.last?"That was the last season we have.":"",
+    other:ch.other?"The "+ch.other.year+" "+(OTHERW[ch.other.series]||ch.other.series)+" season":""};
+}
+function ownNum(R){ return R.own!=null?R.own:(R.wanted!=null?R.wanted:R.plate); }
+function shallow(x){ var o={}, k; for(k in x) o[k]=x[k]; return o; }
+function times(n){ return n===1?"One-time":n===2?"Two-time":n===3?"Three-time":n+"-time"; }
+function careerLine(p){
+  if(!p||!p.seasons) return "";
+  return (p.titles>0?times(p.titles)+" champion":"No title yet")+". "+p.wins+(p.wins===1?" win":" wins")+" in "+p.seasons+(p.seasons===1?" season":" seasons")+".";
+}
+function nextSeason(G,D2,index,o){
+  if(!G||!G.over||!G.humans||!G.cal) throw new Error("The season is not over.");
+  if(!D2||!D2.rounds||!D2.riders) throw new Error("No season data.");
+  var L=standings(G), top=L[0], champId=top.id, champR=G.riders[champId], humanChamp=champR.kind==="human", old=(G.carry&&G.carry.people)||{};
+  var D2c=shallow(D2); D2c.riders=D2.riders.map(shallow);
+  var held={}, hold={}, mode="none", moved=null;
+  D2c.riders.forEach(function(r){ if(r.num!=null&&r.ns!=="a") held[r.num]=r; });
+  G.humans.forEach(function(h){ var R=G.riders[h], n=(h===champId)?1:ownNum(R); if(n!=null) hold[n]=1; });
+  function freeNext(){ for(var n=2;n<1000;n++) if(!held[n]&&!hold[n]) return n; return 999; }
+  /* a person's own number that a real rider holds in the new year: last season's number if it is free, else the free number nearest to his own
+     (the setup page's freeNear rule: the lower one first); never random. His own number stays his own and comes back as soon as it is free. */
+  function freeNearOwn(n){ for(var d=1;d<1000;d++){ var a=n-d, b=n+d; if(a>=2&&!held[a]&&!hold[a]) return a; if(b<=999&&!held[b]&&!hold[b]) return b; } return freeNext(); }
+  /* the real rider who has #1 in that year's data steps aside: his own career number (the number he wore in the season just finished), else the next free one */
+  function stepAside(r){
+    var was=null; for(var id in G.riders){ var P=G.riders[id]; if(P.kind==="pro"&&P.name===r.name){ was=P.realNum!=null?P.realNum:P.plate; break; } }
+    var to=(was!=null&&was!==1&&!held[was]&&!hold[was])?was:null, own=to!=null;
+    if(to==null) to=freeNext();
+    delete held[1]; r.num=to; r.ns=own?"c":"a"; held[to]=r; moved={name:r.name,from:1,to:to};
+  }
+  var holder=held[1]||null;
+  if(humanChamp){ mode="human"; if(holder) stepAside(holder); }
+  else {
+    var pr=null; D2c.riders.forEach(function(r){ if(!pr&&r.name===champR.name) pr=r; });
+    if(pr){ mode="pro"; if(pr.num!==1){ delete held[pr.num]; if(holder&&holder!==pr) stepAside(holder); pr.num=1; pr.ns="c"; held[1]=pr; } }
+  }
+  var swaps={};
+  var hl=G.humans.map(function(h){ var R=G.riders[h], n=h===champId?1:ownNum(R), by=n!=null?(held[n]||(n===1&&h!==champId&&humanChamp?{name:champR.name}:null)):null;   /* (somebody else at the table won the title: number 1 is his now, also when it was this person's own number) */
+    if(by){   /* taken by a real rider this year (a number only a real source gives; a number assigned by the game is free to take) */
+      var was=R.wanted==null?R.plate:null, to=(was!=null&&was!==n&&was>=2&&!held[was]&&!hold[was])?was:freeNearOwn(n);   /* (a number that was itself a fallback of an older save is not "last season's number") */
+      var dup=false; G.humans.forEach(function(g){ if(g!==h&&swaps[g]&&swaps[g].got===to) dup=true; });
+      if(dup) to=freeNearOwn(n);
+      swaps[h]={want:n,got:to,by:by.name}; hold[to]=1; n=to;
+    }
+    return {name:R.name,num:n,bike:R.bike}; });
+  var seed=((G.rs^Math.imul(+D2.year||1,0x9E3779B1))+0x7F4A7C15)>>>0;
+  var G2=newSeason(D2c,index,clone(o||G.o),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
+  if(hl.length>MAXH) addHumans(G2,hl.slice(MAXH));
+  /* every person keeps his own number (it comes back when he loses #1) and his seasons, titles and wins */
+  var people={}, lines=[];
+  G.humans.forEach(function(h,k){
+    var R=G.riders[h], me=standings(G).filter(function(x){ return x.id===h; })[0]||{}, p=old[h]||{titles:0,wins:0,seasons:0};
+    var rec={name:R.name,titles:(p.titles|0)+(h===champId?1:0),wins:(p.wins|0)+(me.wins|0),seasons:(p.seasons|0)+1,place:me.place|0,own:ownNum(R)};
+    if(swaps[h]) rec.swap=swaps[h]; people[h]=rec; if(G2.riders[h]) G2.riders[h].own=rec.own;
+  });
+  var multi=G.humans.length>1;
+  G.humans.map(function(h){ return {h:h,p:people[h]}; }).sort(function(a,b){ return (b.p.titles-a.p.titles)||(b.p.wins-a.p.wins); }).forEach(function(x){ lines.push((multi?x.p.name+": ":"")+careerLine(x.p)); });
+  G2.carry={v:1,from:{sid:G.sid,year:G.year,series:G.series,name:G.seriesName,cls:G.cls},
+    champion:{id:champId,name:champR.name,human:humanChamp,pts:top.pts,wins:top.wins|0,plate:champR.plate},
+    plate:{mode:mode,who:mode==="human"?champId:(mode==="pro"?champId:null),name:mode==="none"?null:champR.name,moved:moved},
+    people:people,lines:lines};
+  /* (rivalries, injuries and suspensions of briefs 92C / 95 / 96 are put on G2.carry here) */
+  return G2;
+}
+/* what the new season says about where it came from (one line each; the solo page and the Party TV show the same words): the number 1 plate, then every person's career */
+function carryWords(G,only){
+  var c=G&&G.carry; if(!c||!c.from) return {plate:"",swap:[],lines:[]};
+  var pl="", you=c.plate&&c.plate.name==="You";
+  if(c.plate&&c.plate.mode!=="none"&&c.plate.name) pl=c.plate.name+", the "+c.from.year+" champion, "+(you?"wear":"wears")+" the number 1 plate"+(c.plate.moved?" ("+c.plate.moved.name+" moves to #"+c.plate.moved.to+")":"")+".";
+  /* a person whose own number a real rider has this year says so (never a silent swap) */
+  var sw=[], ps=c.people||{}, multi=Object.keys(ps).length>1;
+  Object.keys(ps).forEach(function(h){ var p=ps[h]; if(!p||!p.swap||(only&&only!==h)) return;
+    var who=multi&&!only?p.name:"you", verb=who==="you"?"ride":"rides";
+    sw.push("#"+p.swap.want+" is "+p.swap.by+"'s number in "+G.year+": "+who+" "+verb+" #"+p.swap.got+" this season."); });
+  return {plate:pl,swap:sw,lines:(c.lines||[]).slice()};
+}
+/* a person beyond the first MAXH (a Party table of 9 to 16): joins the way newSeason adds its people: his number when free (an assigned number
+   of a real rider is free to take: that rider gets another), else a free one; his name made unique */
+function addHumans(Gs,list){
+  var used={}, names={}, id;
+  for(id in Gs.riders){ var R=Gs.riders[id]; if(R.plate!=null) used[R.plate]=id; if(R.kind==="human") names[R.name.toLowerCase()]=1; }
+  list.forEach(function(h){
+    var k=Gs.humans.length, hid="h"+k, name=String(h.name||("Rider "+(k+1))).trim().slice(0,24)||("Rider "+(k+1)), base=name, j=2;
+    while(names[name.toLowerCase()]) name=base+" "+(j++);
+    names[name.toLowerCase()]=1;
+    var num=Math.floor(+h.num); if(!(num>=0&&num<=999)) num=null;
+    if(num!=null&&used[num]!=null){ var o=Gs.riders[used[num]]; if(o&&o.kind==="pro"&&o.plateGen){ delete used[num]; o.plate=null; o.plate=plate(Gs,used); used[o.plate]=o.id; } else { num=null; } }
+    var gen=num==null; if(gen) num=plate(Gs,used);
+    Gs.riders[hid]={id:hid,name:name,kind:"human",seat:k,plate:num,plateGen:gen,bike:h.bike?String(h.bike).slice(0,20):null,country:null,pos:null};
+    used[num]=hid; Gs.humans.push(hid);
+  });
+}
+
 /* ---------------- invariants: [] = fine ---------------- */
 function check(G){
   var err=[], id, k;
@@ -550,6 +664,6 @@ function check(G){
 }
 
 MX.Season={timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
-  standings:standings,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
+  standings:standings,nextSeason:nextSeason,addHumans:addHumans,nextChoices:nextChoices,nextWords:nextWords,careerLine:careerLine,carryWords:carryWords,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Season;
 })(typeof window!=="undefined"?window:globalThis);

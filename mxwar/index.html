@@ -635,6 +635,8 @@
   .mx-line{margin:0 0 .75rem; font:var(--fw-ui) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
   .mx-line b{color:var(--text-1)}
   .mx-winhome{margin-top:.75rem}
+  #winBox .bg-win__actions{grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr))}   /* brief 107: Next season (and the same year's other series) on a row of their own, Menu and New season under them */
+  #winBox .mx-wgo{grid-column:1 / -1}
   #winBox .mx-pod{margin-bottom:.75rem}
   #winBox .mx-res{max-height:min(24vh,14rem); overflow-y:auto; width:min(100%,26rem); margin-inline:auto; text-align:left}
   html:not([data-tv]) #winBox .bg-win__card{max-height:calc(100vh - .5rem); overflow-y:auto; overscroll-behavior:contain}
@@ -647,6 +649,17 @@
     html:not([data-tv]) #winBox .mx-pod__c[data-p="3"] .mx-pod__step{height:2.2rem}
     html:not([data-tv]) #winBox .bg-win__sub{font-size:var(--fs-sm)}
     html:not([data-tv]) #winBox .bg-win__title{font-size:var(--fs-3xl)}
+  }
+  @media (orientation: portrait) and (max-width: 36em) and (max-height: 50em){
+    /* brief 107 fix: with the browser's bars showing, Next season must be on the screen when the champion opens: a smaller trophy, the buttons right after the list, the stats pills under them */
+    html:not([data-tv]) #winBox .bg-win__card{display:flex; flex-direction:column}
+    html:not([data-tv]) #winBox .bg-win__card > *{flex:none}   /* (a flex column would squeeze the list to nothing) */
+    html:not([data-tv]) #winBox .mx-res{max-height:4.6rem}
+    html:not([data-tv]) #winBox .bg-win__medal{width:4.5rem; height:3.8rem; margin-bottom:.1rem; flex:none}
+    html:not([data-tv]) #winBox .bg-win__sub{margin:.3rem 0 .5rem}
+    html:not([data-tv]) #winBox .bg-win__actions{order:5; margin-top:.6rem}
+    html:not([data-tv]) #winBox .mx-winhome{order:6}
+    html:not([data-tv]) #winBox .bg-win__stats{order:7; margin-top:.75rem}
   }
   /* fallbacks when ui/ui.js is missing */
   .mx-toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 90px); transform:translateX(-50%); max-width:90vw; padding:10px 16px; border-radius:12px; z-index:90;
@@ -819,7 +832,9 @@
   html[data-tv] #winBox .bg-win__medal{grid-area:medal} html[data-tv] #winEyebrow{grid-area:eye} html[data-tv] #winTitle{grid-area:title; font-size:var(--fs-4xl)}
   html[data-tv] #winSub{grid-area:sub} html[data-tv] #winPod{grid-area:pod; margin-top:0} html[data-tv] #winList{grid-area:list}
   html[data-tv] #winStats{grid-area:stats; align-self:start} html[data-tv] #winBox .bg-win__actions{grid-area:acts} html[data-tv] #winHome{grid-area:home}
-  html[data-tv] #winBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:.75rem; width:100%; max-height:min(30vh,14rem)}
+  html[data-tv] #winBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:.75rem; width:100%; max-height:min(21vh,9.5rem)}   /* brief 107: three rows of buttons now sit under the standings: the list gives room (the podium above shows the top three) */
+  html[data-tv] #winBox .bg-win__actions{gap:.5rem 1.5rem; margin-top:.25rem}
+  html[data-tv] #winBox .mx-winhome{margin-top:0}
   html[data-tv] #fullBox .mx-res li{scroll-margin:1rem}
 
   /* ---------- phone upright: the arena nearly edge to edge ---------- */
@@ -1164,9 +1179,11 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
       <div class="mx-pod" id="winPod"></div>
       <ol class="mx-res" id="winList" aria-label="Final standings"></ol>
       <ul class="bg-stats bg-win__stats" id="winStats"></ul>
-      <div class="bg-win__actions">
+      <div class="bg-win__actions" id="winActs">
+        <button class="bg-btn bg-btn--primary bg-btn--lg mx-wgo" type="button" id="winNext" data-icon="play" hidden>Next season</button>
+        <button class="bg-btn bg-btn--secondary bg-btn--lg mx-wgo" type="button" id="winOther" hidden></button>
         <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winMenu">Menu</button>
-        <button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgain" data-icon="play">New season</button>
+        <button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winAgain" data-icon="play">New season</button>
       </div>
       <a class="bg-btn bg-btn--ghost bg-btn--block mx-winhome" href="../index.html" id="winHome">All games</a>
     </div>
