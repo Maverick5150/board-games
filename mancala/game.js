@@ -997,6 +997,7 @@ document.addEventListener("DOMContentLoaded", function () {
   register();
   mountNames(); drawSeats();
   var B = BG();
+  if (window.MancalaPhoto && MancalaPhoto.on()) try { MancalaPhoto.page(); } catch (e) { }   /* the photograph look */
   if (B && B.stage) B.stage(GAME, {}); else if (window.Skins && Skins.apply) { try { Skins.apply(GAME); } catch (e) { } }
   if (B && B.back) B.back.on(backStep);
   else window.__tvBack = function () {

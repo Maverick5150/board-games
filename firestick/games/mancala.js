@@ -380,6 +380,7 @@
       var rs = Math.min(13, Math.sqrt(area * .55 / (m * Math.PI))), h = "", k;
       for (k = 0; k < m; k++) {
         var rr = Math.sqrt((k + .5) / m), a = k * 2.39996 + idx * .9, x = cx + rx * rr * Math.cos(a), y = cy + ry * rr * Math.sin(a);
+        if (window.MancalaPhoto && window.MancalaPhoto.on()) { h += window.MancalaPhoto.seed(x, y, rs, (idx * 3 + k * 5) % 6, k); continue; }   /* the photograph look: a glass stone (photo.js) */
         h += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rs.toFixed(1) + '" fill="' + PAL[(idx * 3 + k * 5) % 6] + '" stroke="rgba(0,0,0,.4)" stroke-width="1"/><circle cx="' + (x - rs * .3).toFixed(1) + '" cy="' + (y - rs * .32).toFixed(1) + '" r="' + (rs * .3).toFixed(1) + '" fill="#fff" fill-opacity=".5"/>';
       }
       return h;
@@ -401,7 +402,7 @@
     function layoutBoard() {
       var a = $("mkArea"); if (!a || !a.isConnected) return false;
       var aw = a.clientWidth, ah = a.clientHeight; if (!aw || !ah) return false;
-      CS = Math.max(12, Math.floor(Math.min(aw / (P + 3.7), ah / 3.2)));
+      CS = Math.max(12, Math.floor(Math.min(aw / (P + (window.MancalaPhoto && window.MancalaPhoto.on() ? window.MancalaPhoto.wide : 3.7)), ah / 3.2)));
       frame.style.setProperty("--cs", CS + "px");
       return true;
     }
@@ -718,7 +719,8 @@
       if (closeAskOpen === c) { try { H.interrupt(c); } catch (e) { } }
       setHover(null); sync(); pushNow();
     });
-    H.onEnd(function () { clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); });
+    if (window.MancalaPhoto && window.MancalaPhoto.on()) window.MancalaPhoto.page("tv");
+    H.onEnd(function () { if (window.BGPhoto) window.BGPhoto.page(null); clearInterval(dotsT); clearTimeout(pushT); g.removeEventListener("resize", onResize); });
     function onResize() { layoutBoard(); }
     g.addEventListener("resize", onResize);
 

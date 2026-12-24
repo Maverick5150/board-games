@@ -1,8 +1,9 @@
 // Offline cache for Mancala (bump VERSION to force update)
-const VERSION = "mancala-v5";
+const VERSION = "mancala-v6";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./engine.js", "./brain.js", "./board.js", "./music.js", "./game.js",
-  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
+  "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "./photo.js",
+  "../ui/photo/mancala/table-ph.webp", "../ui/photo/mancala/top-wide.webp", "../ui/photo/mancala/top-tall.webp", "../ui/photo/mancala/bowl.webp", "../ui/photo/mancala/store-v.webp", "../ui/photo/mancala/store-h.webp", "../ui/photo/mancala/side.webp", "../ui/photo/mancala/g0.webp", "../ui/photo/mancala/g1.webp", "../ui/photo/mancala/g2.webp", "../ui/photo/mancala/g3.webp", "../ui/photo/mancala/g4.webp", "../ui/photo/mancala/g5.webp",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
   "../ui/art/icon-mancala-192.png", "../ui/art/icon-mancala-512.png", "../ui/art/icon-mancala-maskable-512.png", "../ui/art/hero-mancala.jpg"];

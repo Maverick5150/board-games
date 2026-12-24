@@ -114,6 +114,7 @@ function seedsSVG(count, idx, kind) {
   var K = SEEDS[kind], m = Math.min(count, K.max), area = Math.PI * K.rx * K.ry, rs = Math.min(K.rmax, Math.sqrt(area * .55 / (m * Math.PI))), h = "", k;
   for (k = 0; k < m; k++) {
     var rr = Math.sqrt((k + .5) / m), a = k * 2.39996 + idx * .9, x = K.cx + K.rx * rr * Math.cos(a), y = K.cy + K.ry * rr * Math.sin(a);
+    if (window.MancalaPhoto && window.MancalaPhoto.on()) { h += window.MancalaPhoto.seed(x, y, rs, (idx * 3 + k * 5) % 6, k); continue; }   /* the photograph look: a glass stone (photo.js) */
     h += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rs.toFixed(1) + '" fill="' + PAL[(idx * 3 + k * 5) % 6] + '" stroke="rgba(0,0,0,.4)" stroke-width="1"/><circle cx="' + (x - rs * .3).toFixed(1) + '" cy="' + (y - rs * .32).toFixed(1) + '" r="' + (rs * .3).toFixed(1) + '" fill="#fff" fill-opacity=".5"/>';
   }
   return h;
@@ -185,7 +186,7 @@ function create(frame, fx) {
   /* ---- the size: the largest cell the area allows, in the layout that keeps the houses big enough to tap ---- */
   function fit(area) {
     var aw = area.clientWidth, ah = area.clientHeight; if (!aw || !ah || !P) return null;
-    var cw = Math.floor(Math.min(aw / (P + 3.7), ah / 3.2)), ct = Math.floor(Math.min(aw / (P + .3), ah / 4.45));
+    var PHO = window.MancalaPhoto && window.MancalaPhoto.on() ? window.MancalaPhoto : null, cw = Math.floor(Math.min(aw / (P + (PHO ? PHO.wide : 3.7)), ah / 3.2)), ct = Math.floor(Math.min(aw / (P + .3), ah / 4.45));
     var tight = ct < 44 && Math.floor(Math.min(aw / (P + .1), ah / 4.45)) > ct, pw = tight ? P + .1 : P + .3;
     if (tight) ct = Math.floor(Math.min(aw / pw, ah / 4.45));
     var want = fx.tv() ? "wide" : (cw >= 44 && cw >= ct * .6) ? "wide" : "tall";

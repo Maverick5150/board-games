@@ -99,6 +99,7 @@
     var m = Math.min(count, 14), h = "", k, rs = Math.min(15, Math.sqrt(3421 * .5 / (m * Math.PI)));
     for (k = 0; k < m; k++) {
       var rr = Math.sqrt((k + .5) / m), a = k * 2.39996 + idx * .9, x = 50 + 33 * rr * Math.cos(a), y = 50 + 33 * rr * Math.sin(a);
+      if (window.MancalaPhoto && window.MancalaPhoto.on()) { h += window.MancalaPhoto.seed(x, y, rs, (idx * 3 + k * 5) % 6, k); continue; }   /* the photograph look: a glass stone (photo.js) */
       h += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rs.toFixed(1) + '" fill="' + PAL[(idx * 3 + k * 5) % 6] + '" stroke="rgba(0,0,0,.4)" stroke-width="1.2"/>';
     }
     return '<svg viewBox="0 0 100 100" aria-hidden="true">' + h + "</svg>";
@@ -257,6 +258,7 @@
       // the board: rebuilt only when it changed
       var sg = JSON.stringify([st.P, st.b, me, st.last && [st.last.from, st.last.end], st.over ? 1 : 0, st.pl.map(function (p) { return p.hex + p.n; }), st.vid]);
       if (sg !== bsig) {
+        if (window.MancalaPhoto && window.MancalaPhoto.on() && window.BGPhoto.cur !== "mancala") window.MancalaPhoto.page("ph");
         bsig = sg; var bp = boardParts(st);
         var set = function (id, h) { var el = document.getElementById(id); if (el) { el.innerHTML = h; el._h = h; } };
         set("mkOppRow", bp.opp); set("mkTop", bp.top); set("mkBot", bp.bot); set("mkOwnRow", bp.own);
@@ -277,6 +279,6 @@
       setText("mkFoot", st.ver + " · " + (st.vid === "oware" ? "12 houses · first to 25" : st.P + " houses") + (st.pie ? " · pie rule" : ""));
       fit();
     },
-    reset: function () { sel = { step: "", p: -1 }; sentStep = ""; live = { asking: false, why: "" }; bsig = ""; disarm(); }
+    reset: function () { if (window.BGPhoto && window.BGPhoto.cur === "mancala") window.BGPhoto.page(null); sel = { step: "", p: -1 }; sentStep = ""; live = { asking: false, why: "" }; bsig = ""; disarm(); }
   });
 })();
