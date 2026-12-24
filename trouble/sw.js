@@ -1,11 +1,11 @@
 // Offline cache for Trouble (bump VERSION to force update)
-const VERSION = "trouble-v43";
+const VERSION = "trouble-v44";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./rules.js", "./brain.js", "./photo.js", "../ui/photo.js", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
-  "../ui/art/icon-trouble-192.png", "../ui/art/icon-trouble-512.png", "../ui/art/icon-trouble-maskable-512.png", "../ui/art/hero-trouble-960.webp",
+  "../ui/art/icon-trouble-192.png", "../ui/art/icon-trouble-512.png", "../ui/art/icon-trouble-maskable-512.png", "../ui/art/hero-trouble.jpg",
   "../ui/photo/trouble/board.webp", "../ui/photo/trouble/die-1.webp", "../ui/photo/trouble/die-2.webp", "../ui/photo/trouble/die-3.webp", "../ui/photo/trouble/die-4.webp", "../ui/photo/trouble/die-5.webp", "../ui/photo/trouble/die-6.webp", "../ui/photo/trouble/dome-body.webp", "../ui/photo/trouble/dome-glint.webp", "../ui/photo/trouble/dome-under.webp", "../ui/photo/trouble/peg-blue.webp", "../ui/photo/trouble/peg-green.webp", "../ui/photo/trouble/peg-red.webp", "../ui/photo/trouble/peg-yellow.webp", "../ui/photo/trouble/table-ph.webp", "../ui/photo/trouble/table-tv.webp"];
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
