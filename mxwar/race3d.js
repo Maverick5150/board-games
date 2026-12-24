@@ -244,17 +244,19 @@ export function create(host,hooks){
     m[o.k]={s:s,T:T}; return s;
   }
   function slotOf(k){ const n=gate.slots, mid=Math.floor(n/2); return clamp(mid+(k%2?1:-1)*Math.ceil(k/2),0,n-1); }   /* (kept for reference; the grid above replaces it) */
+  /* brief 110: the field strings out as a real one does, so the leaders come up on riders they lap: two riders a lap (or more) apart meet on the track like any two others. The distance between two riders is
+     taken round the loop (before, a lapped rider and a fallen one of another lap were air: they were ridden straight through) */
+  function apart(d){ const L=C&&C.L>0?C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; }
   const SEP=1.2;
   function passLine(r,a,ord,target,ia,ib,blk){
     let lo=ia, hi=ib; const bad=[], mem=r.sd||(r.sd={});
     for(let b=0;b<ord.length;b++){ const o=ord[b]; if(o===r||o.crash) continue;
-      const dD=o.D-r.D; if(dD<-1.6||dD>10) continue;
+      const dD=apart(o.D-r.D); if(dD<-1.6||dD>10) continue;
       if(dD<2.2){ /* level: never crossed */
         let sd=r.lat-o.lat; if(Math.abs(sd)<0.02){ const m=mem[o.k]; sd=m&&T-m.T<1.6?m.s:(r.k<o.k?-1:1); }
         if(sd>0) lo=Math.max(lo,o.lat+SEP); else hi=Math.min(hi,o.lat-SEP);
         mem[o.k]={s:sd>0?1:-1,T:T}; continue; }
-      if(b>a) continue;
-      const cl=Math.max(0,(r.v||0)-(o.v||0)), m=mem[o.k], want=r.sb>0.05||r.Dl>o.D-3.2;
+      const cl=Math.max(0,(r.v||0)-(o.v||0)), m=mem[o.k], want=r.sb>0.05||apart(o.D-r.Dl)<3.2;
       if((want&&dD<5+cl*1.4)||(m&&T-m.T<1.6&&dD<6)) bad.push(o); }
     if(lo>hi) return (lo+hi)/2;   /* squeezed between two level riders: the middle (the setback sorts out the rest) */
     /* the free gaps between the riders to pass, inside [lo, hi] */
@@ -363,7 +365,7 @@ export function create(host,hooks){
   function raceKey(){ const G0=LIVE&&LIVE.G; return String((G0&&(G0.rkey!=null?G0.rkey:G0.sid))||"")+"|"+(C&&C.name||"")+"|"+(lastRace&&(lastRace.key||lastRace.label||lastRace.name)||""); }
   function packAround(r){ let n=0, nb=0, bd=1e9;
     for(let q=0;q<rs.length;q++){ const o=rs[q]; if(o===r||o.gone||o.crash||!o.fr||o.onStart&&!r.onStart) continue;
-      const da=o.D-r.D, dl=o.lat-r.lat; if(da<-10||da>6||Math.abs(dl)>3.6) continue; n++; const sc=Math.abs(dl)+0.15*Math.abs(da); if(sc<bd){ bd=sc; nb=dl>=0?1:-1; } }
+      const da=apart(o.D-r.D), dl=o.lat-r.lat; if(da<-10||da>6||Math.abs(dl)>3.6) continue; n++; const sc=Math.abs(dl)+0.15*Math.abs(da); if(sc<bd){ bd=sc; nb=dl>=0?1:-1; } }
     return {n:n,nb:nb}; }
   function pickKind(r,c,plan){
     const out=c.kind==="out", key=raceKey(), seat=r.seat, lap=c.lap||lapNo; let terr; try{ terr=CR.terrain(MX.Course,C,c.s,tmpTr); }catch(e){ terr={}; }
@@ -687,9 +689,9 @@ export function create(host,hooks){
         const Lf=2.15+0.05*Math.max(0,r.v||0), kr=(r.fr&&r.fr.k)||0, sb0=r.sb||0, vr=Math.max(0,r.vi!=null?r.vi:(r.v||0));   /* nose to tail: the footprint (2 m) and a gap that grows with the speed (0.9 m at 15 m/s); more round a tight turn (the bikes are turned against each other) */
         let Tf=0; if(plan&&!r.air&&!r.onStart){ for(let q=0;q<C.arcs.length;q++){ const A=C.arcs[q]; if(MX.Course.wrap(C,A.a-(r.s||0))<14) Tf=Math.max(Tf,(A.b-A.a)/Math.max(4,vr)); } }   /* a take-off within 14 m: the flight's time (a flight keeps its speed, so the plan covers it before the lip) */
         for(let b=0;b<ordA.length;b++){ if(b===a||(!live&&b>a)) continue; const o=ordA[b]; if(o.crash) continue;   /* (a placement frame: only against the riders already placed) */
-          const oD=b<a?o.D:o.Dq, lead=oD-r.Dq;   /* (o.D: placed this frame; o.Dq: where he was drawn last frame) */
+          const oD=b<a?o.D:o.Dq, lead=apart(oD-r.Dq);   /* (o.D: placed this frame; o.Dq: where he was drawn last frame) */
           if(!(lead>1.25||(lead>=-1.25&&rightOf(o,r)))) continue;   /* he has the right of way over r */
-          const ah=oD-r.Dl, dl=Math.abs(o.lat-r.lat), cq=(1+2.4*Math.abs(kr))/Math.max(0.45,1-kr*(o.lat+r.lat)*0.5), Lq=Lf*(1-sstep(0.70,0.752,dl))*cq;   /* (the footprint is 0.75 m wide) */
+          const ah=apart(oD-r.Dl), dl=Math.abs(o.lat-r.lat), cq=(1+2.4*Math.abs(kr))/Math.max(0.45,1-kr*(o.lat+r.lat)*0.5), Lq=Lf*(1-sstep(0.70,0.752,dl))*cq;   /* (the footprint is 0.75 m wide) */
           const dlp=Math.min(dl,Math.abs(o.lat-r.lat+((o.vl||0)-(r.vl||0))*0.35),o.latT!=null&&r.latT!=null?Math.abs(o.latT-r.latT):9), Lp=Lf*(1-sstep(0.70,0.752,dlp))*cq; if(Lp<=0.001||ah>Lp+16) continue;   /* the plan: where the two lines will be in 0.35 s or are heading (a rider moving into his lane, two lines squeezed into one, is planned for before they meet), 16 m up his lane */
           if(Lq>0.001&&ah<=Lq){ const nd=Lq-ah; if(nd>need) need=nd; }
           if(plan){ const vo=b<a?Math.max(0,(o.D-o.Dp)/dtP):Math.max(0,o.vi!=null?o.vi:(o.v||0)), gap=ah-Lp+sb0, gp=gap-0.15-0.03*vr-Math.max(0,vr-vo)*Tf;   /* his speed as drawn; the free road to his tail as drawn; less a margin and what a flight ahead would close */
@@ -786,7 +788,7 @@ export function create(host,hooks){
          limit (1.45 m) and everyone slows through it */
       let blk=null, cz=0;
       for(let q1=0;q1<rs.length;q1++){ const o=rs[q1], c=o.crash; if(!c||o===r) continue;
-        for(let q2=0;q2<2;q2++){ const pd=q2?(c.rD!=null?c.rD:c.D):(c.bD!=null?c.bD:c.D), pl=q2?(c.rL!=null?c.rL:c.lat):(c.bL!=null?c.bL:c.lat), dd=pd-r.D;
+        for(let q2=0;q2<2;q2++){ const pd=q2?(c.rD!=null?c.rD:c.D):(c.bD!=null?c.bD:c.D), pl=q2?(c.rL!=null?c.rL:c.lat):(c.bL!=null?c.bL:c.lat), dd=apart(pd-r.D);
           if(Math.abs(pl)>hw+0.7) continue;   /* off the track: no obstacle */
           if(dd>-3&&dd<22){ (blk=blk||[]).push([pl-1.9,pl+1.9,pl,dd]); cz=Math.max(cz,1-sstep(12,22,dd)); } } }
       r.czone=cz;
@@ -822,7 +824,7 @@ export function create(host,hooks){
           const sd=toL<=toR?-1:1, goal=sd<0?z[0]:z[1]; r.lat+=clamp(goal-r.lat,-Math.max(0.02,6*dtM),Math.max(0.02,6*dtM)); if(r.vl*sd<0) r.vl=0; break; } } } }
       /* (hotfix) RIDERS ARE SOLID SIDEWAYS TOO: two riders level along the track (within 2 m) never slide into each other's footprint (0.76 m across): the one placed later stops at the
          other's edge, on his own side (most overlaps began as such a merge, which the old setback then stopped dead); his line waits while the speed plan drops him in behind */
-      if(dt>0&&(r.init||r.rem)){ for(let b2=0;b2<a;b2++){ const o=ordB[b2]; if(o.crash||o.gone||Math.abs(o.D-r.D)>=2.0) continue;
+      if(dt>0&&(r.init||r.rem)){ for(let b2=0;b2<a;b2++){ const o=ordB[b2]; if(o.crash||o.gone||Math.abs(apart(o.D-r.D))>=2.0) continue;
           const dp=lat0-(o.latP!=null?o.latP:o.lat); if(Math.abs(dp)<0.76||Math.abs(r.lat-o.lat)>=0.76) continue;   /* (inside each other already last frame: left to the speed plan) */
           const sg=dp>0?1:-1, nl=o.lat+sg*0.76; if(nl<ia-0.15||nl>ib+0.15) continue; const lm=Math.max(0.02,vSide*dtM); r.lat+=clamp(nl-r.lat,-lm,lm); if(r.vl*sg<0) r.vl=0; } }   /* (brief 74: at most vSide sideways, never a jump; the speed plan takes the rest) */
       r.vlD=dtM>0&&(r.init||r.rem)?(r.lat-lat0)/dtM:(r.vl||0);   /* (brief 74, defect 4) how fast he is REALLY drawn moving sideways this frame, every limit included: the heading follows it (rider(): the bike points where it goes) */
@@ -1033,7 +1035,7 @@ export function create(host,hooks){
       st.toWhy=calm?5:6;
       if(calm&&r.toQ>0.7&&(st.lens||0)>0.55){ let ok=true; const v0=r.v||0; st.toWhy=0;
         for(let d=6;d<=30&&ok;d+=6){ const f2=MX.Course.frame(C,r.s+d,tmpO); if(f2.tag!=="") { ok=false; st.toWhy=1; } else if(Math.abs(f2.k)>1/50){ ok=false; st.toWhy=2; } else if(MX.Course.vOfD(C,r.D+d)<v0*0.92){ ok=false; st.toWhy=3; } }
-        for(let q=0;q<rs.length&&ok;q++){ const o2=rs[q]; if(o2===r||o2.gone||o2.crash) continue; const dd=o2.D-r.D; if(dd>-1&&dd<5&&Math.abs((o2.lat||0)-r.lat)<1.1){ ok=false; st.toWhy=4; } }
+        for(let q=0;q<rs.length&&ok;q++){ const o2=rs[q]; if(o2===r||o2.gone||o2.crash) continue; const dd=apart(o2.D-r.D); if(dd>-1&&dd<5&&Math.abs((o2.lat||0)-r.lat)<1.1){ ok=false; st.toWhy=4; } }
         st.toOK=ok; } }
     // [hook:fx]
     /* the effects inputs (r3d-fx.js owns these formulas): the throttle and the rear wheel's wheelspin as 0..1 (st.throttle, st.slip), how hard it
@@ -1271,7 +1273,7 @@ export function create(host,hooks){
       if(r.dLow>0.12||v<2.5||r.onStart) r.dOn=0; }
     /* another bike alongside on the inside (within 1 m along the track, 0.3-1.35 m across): the leg stays in, as a rider's does */
     let blk=0;
-    if(r.dOn&&Math.abs(r.dab)>0.04){ const sd=r.dSide||1; for(let j=0;j<rs.length;j++){ const o=rs[j]; if(o===r||o.gone||o.crash||o.onStart||!o.init) continue; const dD=o.D-r.D; if(dD>-1.0&&dD<1.0){ const dl=((o.lat||0)-(r.lat||0))*sd; if(dl>0.3&&dl<1.35){ blk=1; break; } } } }
+    if(r.dOn&&Math.abs(r.dab)>0.04){ const sd=r.dSide||1; for(let j=0;j<rs.length;j++){ const o=rs[j]; if(o===r||o.gone||o.crash||o.onStart||!o.init) continue; const dD=apart(o.D-r.D); if(dD>-1.0&&dD<1.0){ const dl=((o.lat||0)-(r.lat||0))*sd; if(dl>0.3&&dl<1.35){ blk=1; break; } } } }
     r.dBk+=(blk-r.dBk)*Math.min(1,dt*10);
     const L=r.dOn?sstep(0.45,1.1,aNear):0, lock=1-sstep(0.25,0.6,r.stand);
     const dabT=(r.dOn&&!inAir&&v>2.5)?(r.dSide||1)*(0.82+0.18*L)*lock*(1-0.65*r.dBk):0, grow=Math.abs(dabT)>Math.abs(r.dab)&&dabT*r.dab>=0, rate=grow?3.0:2.6;

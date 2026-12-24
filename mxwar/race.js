@@ -91,6 +91,7 @@ function defaultOpts(){
     form:false,        // the OLD House "Real form" (TASK.md): riders with an edge (entrant.edge 1..2, the season gave it to the real top 10 of that year)
                        // swap their lowest card for a better one from a rider with no edge, once per edge point after the deal. Kept for the saves made
                        // with it on (an old form:true keeps these edges); the Menu's row is now "Real riders' strength" (real, below)
+    falls:null,        // brief 110: "old" (tests only) = the many falls of the races made before 2026-12-24; anything else = few falls that cost (beat.js FEW)
     real:"off"         // "Real riders' strength" (brief 65/77, the CEO 2026-12-22): off | light | real (Realistic) | strong. Absent / off = every rider equal
                        // (a race or season saved before keeps its meaning; the game's own default for a NEW season is "real"): see realEdge
   };
@@ -130,6 +131,7 @@ function normalize(o,n){
   o.down=v.opts.down;
   ["onlyTied","outLoses","noDown","deucesWild","acesWild","jokersWild","form"].forEach(function(k){ o[k]=!!o[k]; });
   if(o.noDown) o.down=0;
+  if(o.falls!=="old") delete o.falls;   /* (no key at all: an ordinary race) */
   if(REAL_IDS.indexOf(o.real)<1) delete o.real;   /* (off / unknown: no key at all, so a race with it off is exactly the race of before) */
   o.wildAs=(o.wildAs==="ace"&&!o.acesWild)?"ace":"top";   // as war/engine.js: with Aces wild, "counts as an Ace" means nothing
   o.cards=+o.cards; if(o.cards!==13&&o.cards!==52) o.cards=26;
@@ -485,6 +487,7 @@ function beatBattle(G,ev){
   G.lap.ch=b>1&&B&&G.tm?B.chases(G,live,tabs):{};
   tabs.forEach(function(seats,ti){ settleTable(G,seats,ti,ev); });
   if(b===1&&G.o.pileup!==false) pileUp(G,live,ev);
+  if(fewOn(G)) fewSolo(G,ev);
   endBeat(G,ev);
 }
 function winnersOfSeats(G,seats){ var best=-1, w=[]; seats.forEach(function(s){ var v=val(G,G.cur[s]); if(v>best){ best=v; w=[s]; } else if(v===best) w.push(s); }); return w; }
@@ -539,7 +542,38 @@ function settleTable(G,seats,ti,ev){
 /* the fast hands: a lost double / triple war falls on a share of the hands (tm.P.crq: a hand is a tenth of the old beat, so the falls per race stay about as they were), chosen by a stable hash of
    the race, the hand, the seat and the depth (never G.rs: the cards stay as they were dealt) */
 function fallsOn(G,s,depth){ var tm=G.tm, q=tm&&tm.P&&tm.P.crq!=null?tm.P.crq:1; if(q>=1) return true; var BT=BM(); return BT.hu(G.cs,G.battle+1,s,100+depth)<q; }
+/* ---------------- FEW FALLS THAT COST (brief 110, the CEO 2026-12-24; beat.js FEW) ----------------
+   A race with tm.P.few has its falls planned (tm.fp). A fall in a fight takes the loser of a double war (or deeper) at a table once one is due; a rider's own mistake, or a fight's fall that found no
+   fight in CW hands, takes anyone who is riding. The weights: hardly ever the leader, seldom a front runner, a weaker rider more than a star, almost never a man who has fallen already. A stable hash
+   (never G.rs): the TV, the phones, a replay and a simmed race agree. A rider who is out takes his cards with him (they used to go to the rider who beat him: a back-marker could win on a star's pile). */
+function fewOn(G){ return !!(G.tm&&G.tm.P&&G.tm.P.few); }
+var FEW_W=[0.12,0.3,0.3,0.5,0.5,0.5,0.8,0.8,0.8,0.8];
+function fewWeight(G,s,k){ var p=G.r[s]; return (k<FEW_W.length?FEW_W[k]:1)*(p.crashes>0?0.04:1)*(G.o.real&&p.rt!=null?1.25-0.65*p.rt:1); }
+function fallNow(G,s,kind,depth,by,ti,v,ev){
+  var p=G.r[s], e={e:"crash",s:s,kind:kind,depth:depth,by:by,tab:ti}; p.crashes++; G.st.crashes++; if(by<0) e.solo=1; ev.push(e);
+  G.lap.cr.push({s:s,kind:kind,depth:depth,by:by,tab:ti,v:v});
+  if(kind==="out"){ p.outN=p.pk.length; p.pk.forEach(function(c){ G.aside.push(c); }); p.pk=[]; p.out=true; p.outAt=G.battle+1; p.dnf={lap:G.battle+1,why:"crash"}; }
+  log(G,"Crash! "+nm(G,s)+(kind==="out"?" crashes out.":" goes down and remounts."),"crash");
+}
+function fewOrder(G,seats){ var B=BM(), t=B.winAt(G.tm,G.tm.k+1); return B.orderAt(G,t,seats); }
+function fewFight(G,w,losers,depth,ti,ev){
+  var B=BM(), b=G.battle+1, e=B.fallDue(G,b); if(!e||e[3]||b<3) return;
+  var live=[], s; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin) live.push(s);
+  var ord=fewOrder(G,live), t0=B.winAt(G.tm,G.tm.k+1), cand=losers.filter(function(x){ return B.stateAt(G,x,t0)==="run"; }).sort(function(a,c){ return B.hu(G.cs,b,a,311)-B.hu(G.cs,b,c,311)||a-c; });
+  for(var i=0;i<cand.length;i++){ if(B.hu(G.cs,b,cand[i],312)>=fewWeight(G,cand[i],ord.indexOf(cand[i]))) continue;
+    e[4]=b; fallNow(G,cand[i],e[1]?"out":"remount",depth,w,ti,e[2],ev);
+    var c2=cand[i+1]; if(c2!=null&&!G.r[c2].crashes&&B.hu(G.cs,b,c2,313)<B.FEW.two){ var e2=G.tm.fp.filter(function(q){ return !q[4]; })[0]; if(e2){ e2[4]=b; fallNow(G,c2,e2[1]?"out":"remount",depth,w,ti,e2[2],ev); } }   /* (two men down in one fight: the second is the next fall of the plan) */
+    return; }
+}
+function fewSolo(G,ev){
+  var B=BM(), b=G.battle+1, e=B.fallDue(G,b); if(!e||b<3||(!e[3]&&b<e[0]+B.FEW.CW)) return;
+  var t0=B.winAt(G.tm,G.tm.k+1), run=[], s, sum=0, w=[]; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin&&B.stateAt(G,s,t0)==="run"&&!G.lap.cr.some(function(c){ return c.s===s; })) run.push(s);
+  if(run.length<3) return;
+  fewOrder(G,run).forEach(function(x,k){ var q=fewWeight(G,x,k); w.push([x,q]); sum+=q; });
+  var u=B.hu(G.cs,b,e[0],314)*sum; for(var i=0;i<w.length;i++){ u-=w[i][1]; if(u<0||i===w.length-1){ e[4]=b; fallNow(G,w[i][0],e[1]?"out":"remount",0,-1,-1,e[2],ev); return; } }
+}
 function crashB(G,w,part,depth,ti,ev){
+  if(fewOn(G)){ if(depth>=3) G.st.d3++; else G.st.d2++; fewFight(G,w,part.filter(function(s){ return s!==w; }),depth,ti,ev); return; }
   var kind=depth>=3?"out":"remount", losers=part.filter(function(s){ return s!==w; }), gain=[];
   if(depth>=3) G.st.d3++; else G.st.d2++;
   losers=losers.filter(function(s){ return fallsOn(G,s,depth); });
@@ -557,7 +591,11 @@ function crashB(G,w,part,depth,ti,ev){
 function pileUp(G,live,ev){
   var lo=lowestVal(G), have={}, seats=[];
   G.lap.cr.forEach(function(c){ have[c.s]=1; });
-  live.forEach(function(s){ var c=G.lap.c[s]; if(c==null||have[s]||G.r[s].out||isWild(G,c)||val(G,c)!==lo) return; seats.push(s); });
+  if(fewOn(G)){   /* brief 110: the bunch goes down in the first turn only in some races (tm.pu riders, the lowest first cards) */
+    if(!(G.tm.pu>0)) return; var hsW=G.lap.tabs[0]?G.lap.tabs[0].win:-1;
+    seats=live.filter(function(s){ var c=G.lap.c[s]; return c!=null&&!have[s]&&!G.r[s].out&&!isWild(G,c)&&s!==hsW; }).sort(function(a,c){ return val(G,G.lap.c[a])-val(G,G.lap.c[c])||BM().hu(G.cs,1,a,315)-BM().hu(G.cs,1,c,315)||a-c; }).slice(0,G.tm.pu).sort(function(a,c){ return a-c; });
+  }
+  else live.forEach(function(s){ var c=G.lap.c[s]; if(c==null||have[s]||G.r[s].out||isWild(G,c)||val(G,c)!==lo) return; seats.push(s); });
   if(!seats.length) return;
   G.pile=seats.slice(); G.st.pile+=seats.length;
   ev.push({e:"pileup",seats:seats.slice(),r:lo,b:1});

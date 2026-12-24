@@ -552,7 +552,7 @@ function drawRules(){
   var box=$("houseRules"), o=warOpts();
   keepFocus(box,"data-k",function(){
     box.innerHTML="";
-    box.appendChild(ruleRow("version","War version","choice",RC.VERSIONS.map(function(v){ return [v.id,v.name+" ("+v.tag+")"]; }),0,o.version,"Three-card War is the CEO's War: 3 face down, the 4th decides. Crashes (the CEO's rule): lose a double war and you go down and remount; lose a triple war (or deeper) and you crash out of the race (classified behind the finishers, your cards go to the winner). Every crash brings out the yellow flag.",function(v){ cfg.war.version=v; drawSetup(); }));
+    box.appendChild(ruleRow("version","War version","choice",RC.VERSIONS.map(function(v){ return [v.id,v.name+" ("+v.tag+")"]; }),0,o.version,"Three-card War is the CEO's War: 3 face down, the 4th decides. Falls are few, as in a real race: about one in a heat, two or three in a main, about five in an outdoor moto of forty. A rider who falls loses real time and places, and a hard one ends his race. Every fall brings out the yellow flag.",function(v){ cfg.war.version=v; drawSetup(); }));
     RC.HOUSE.forEach(function(h){
       var key=h[0]; if(key==="wildAs"&&!(o.deucesWild||o.acesWild||o.jokersWild)) return;
       var ch=key==="real"&&o.real==="form"?h[3].concat([["form","The old Real form"]]):h[3];   /* (a setting saved with the old switch on shows it until another strength is picked) */
