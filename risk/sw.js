@@ -1,11 +1,11 @@
 // Offline cache for Risk (bump VERSION to force update)
-const VERSION = "risk-v28";
+const VERSION = "risk-v30";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./map.js", "./engine.js", "./brain.js", "./board.js", "./ctrl.js",
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./map.js", "./photo.js", "../ui/photo.js", "./engine.js", "./brain.js", "./board.js", "./ctrl.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
-  "../ui/art/icon-risk-192.png", "../ui/art/icon-risk-512.png", "../ui/art/icon-risk-maskable-512.png", "../ui/art/hero-risk-960.webp"];
+  "../ui/art/icon-risk-192.png", "../ui/art/icon-risk-512.png", "../ui/art/icon-risk-maskable-512.png", "../ui/art/hero-risk.jpg", "../ui/photo/risk/map.webp", "../ui/photo/yahtzee/d1-under.webp", "../ui/photo/yahtzee/d2-under.webp", "../ui/photo/yahtzee/d3-under.webp", "../ui/photo/yahtzee/d4-under.webp", "../ui/photo/yahtzee/d5-under.webp", "../ui/photo/yahtzee/d6-under.webp", "../ui/photo/risk/a-roll.webp", "../ui/photo/risk/table-tv.webp", "../ui/photo/risk/table-ph.webp", "../ui/photo/risk/a1-body.webp", "../ui/photo/risk/a2-body.webp", "../ui/photo/risk/a3-body.webp", "../ui/photo/risk/a4-body.webp", "../ui/photo/risk/a5-body.webp", "../ui/photo/risk/a6-body.webp"];
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
 // and takes over at once (skipWaiting + clients.claim). Pages and scripts are network-first, so a published update loads on the
