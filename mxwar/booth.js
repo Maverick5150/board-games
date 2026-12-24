@@ -205,6 +205,8 @@ function create(o){
     sync(); syncNames();
     evs=evs||[];
     for(var i=0;i<evs.length;i++) if(evs[i]&&evs[i].e==="race") fed[Gs.sid+"|"+evs[i].ri+"|"+evs[i].key]=true;
+    var fin=evs.some(function(e){ return e&&e.e==="raceDone"; });
+    if(fin&&V&&ann.liveLine&&ann.liveLine()) try{ V.stop(); }catch(e){}   /* brief 106: the race is over: a call from inside it stops at once (Skip to the finish) */
     try{ ann.feed(Gs,evs,now()); }catch(e){}
   };
   B.shown=function(kind,info){ sync(); if(ann&&on()&&!held) try{ ann.shown(kind,info||{},now()); }catch(e){} };
@@ -244,6 +246,8 @@ function create(o){
     ann=makeAnn(st?null:{state:function(){ return B.state(); }});
     if(ann&&st) try{ ann.restore(st,now()); }catch(e){}
   };
+  /* the race is over and the page has moved on (brief 106): the voice stops, the caption goes, nothing about that race is said any more */
+  B.leave=function(keep){ var cut=true; if(ann&&ann.leave) try{ cut=ann.leave(keep||"",now())!==false; }catch(e){} if(cut&&V) try{ V.stop(); }catch(e){} };   /* keep: "round" = the podium is up, "season" = the champion is up (their lines go on) */
   B.reset=function(){ if(gate) gate.cancel(); if(V) try{ V.stop(); }catch(e){} if(ann) try{ ann.reset(); }catch(e){} fed={}; };
   B.queue=function(){ try{ return ann?ann.queue():[]; }catch(e){ return []; } };
   B.history=function(){ try{ return ann?ann.history():[]; }catch(e){ return []; } };

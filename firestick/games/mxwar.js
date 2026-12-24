@@ -1982,7 +1982,9 @@
       if (!watch) btns.reverse();
       return { nx: nx, phones: phones, final: final, buttons: btns, sub: sub };
     }
+    function annLeave(keep) { if (booth && booth.leave) try { booth.leave(keep || ""); } catch (e) { } }   /* brief 106: the race is over and the TV has moved on: the announcers stop at once (keep: "round" the podium, "season" the champion) */
     async function goNext(choice) {
+      annLeave();
       if (choice === "sim") {
         var ev = S.simRaceAsync ? await S.simRaceAsync(G) : S.simRace(G); if (!H.live()) return { done: null, simmed: true }; try { if (BR) BR.observe(G, ev); } catch (e) { } stats.simmed++; annFeed(ev);   /* (mxbeat: in short slices, the TV stays live) */
         var done = null; ev.forEach(function (e) { if (e.e === "raceDone") done = e; if (e.e === "roundDone") ui.pendRound = e; if (e.e === "seasonOver") ui.pendSeason = e; });
@@ -2015,7 +2017,7 @@
           sum: '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (TX && topT ? '<span class="mxp-chip">Race time ' + esc(Tt.fmtRace(topT[2])) + "</span>" : "") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>",
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
           info: { kind: "results", title: e.label + " results", res: resultsFor(e) } });
-        if (ch !== "stand") return ch;
+        if (ch !== "stand") { annLeave(ui.pendRound ? "round" : ""); return ch; }   /* brief 106: the results are closed: nothing more is said about that race */
         await standingsPanel(false);
       }
     }
@@ -2037,6 +2039,7 @@
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
         buttons: [{ id: "go", label: G.over ? "The champion" : "Season standings" }], countdown: 15000,
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
+      annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
     async function standingsPanel(withNext) {
       var L = S.standings(G), top = L.length ? L[0].pts : 0, nxt = withNext ? nextRace() : null;

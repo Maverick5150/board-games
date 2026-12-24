@@ -927,7 +927,7 @@ function create(o){
     var pri=opt.pri!=null?opt.pri:PRI[E.p];
     var it={id:++A.seq,ev:ev,role:opt.role||"any",pri:pri,rank:opt.rank!=null?opt.rank:(E.rank||50),due:opt.due!=null?opt.due:A.now,
       exp:(opt.due!=null?opt.due:A.now)+(opt.ttl!=null?opt.ttl:(E.ttl||8))*1000,ctx:opt.ctx,key:opt.key||null,after:opt.after||null,delay:opt.delay||0,
-      follow:!!opt.follow,race:A.race?A.race.key:null,lap:lapNo(),build:!!opt.build,post:!!opt.post,budget:opt.budget!==false&&pri<3,story:opt.story||E.story||null,subj:opt.subj||null,
+      follow:!!opt.follow,race:A.race?A.race.key:null,lap:lapNo(),build:!!opt.build,post:!!opt.post,stg:opt.stg|0,budget:opt.budget!==false&&pri<3,story:opt.story||E.story||null,subj:opt.subj||null,
       followP:opt.followP||0,ttlMs:(opt.ttl!=null?opt.ttl:(E.ttl||8))*1000,alt:opt.alt||null,
       rc:A.race,rm:A.rmap,Rr:A.R};   /* the race this line is about: a line spoken after the next race has been set up still reads ITS race (its seats, its lap, its kind) */
     if(it.key){ A.q=A.q.filter(function(x){ return x.key!==it.key||x.pri>it.pri; }); if(A.q.some(function(x){ return x.key===it.key; })) return null; }
@@ -981,7 +981,7 @@ function create(o){
     if(typeof o.estimate==="function"){ try{ var ee=+o.estimate(line); if(ee>0) line.est=Math.round(ee); }catch(e){} }   /* a clip pack knows how long its recording is */
     if(ctx.story) line.story=ctx.story;
     var b=A.booth;
-    b.cur={id:line.id,at:A.now,est:line.est,pri:it.pri,who:who,done:false,ev:it.ev,lv:lvr?lvr.lv:0,post:!!it.post};
+    b.cur={id:line.id,at:A.now,est:line.est,pri:it.pri,who:who,done:false,ev:it.ev,lv:lvr?lvr.lv:0,post:!!it.post,stg:it.stg|0};   /* stg (brief 106): 0 = about the race, 1 = the round (the podium), 2 = the season (the champion): what a later screen may still hear */
     b.until=A.now+line.est; b.run=b.lastWho===who?b.run+1:1; b.lastWho=who; b.lastPri=it.pri; b.lastEv=it.ev;
     if(it.pri===3&&role==="C") b.lastAction=A.now;
     A.recent.push(out.tpl); if(A.recent.length>12) A.recent.shift(); A.used[out.tpl]=A.now;
@@ -2186,6 +2186,7 @@ function create(o){
   function lapEndAt(){ var r=A.race, R=A.R, T=TMm(); if(!T||!r||!r.gated||r.lap<1) return null; if(r.flagged) return r.flagAt||null; if(r.lap>=r.len||R.tm.k<r.lap) return null; var tl=T.leaderLine(R,r.lap); return tl==null?null:screenAt(tl)-350; }
   function talkOK(){
     var r=A.race; if(!(r&&r.gated&&!r.sim&&!A.paused&&!r.sideways&&A.R)) return false;
+    if(r.skipped||r.left) return false;   /* brief 106 (the CEO: "After the race, the announcers keep talking about the race. It's already over."): skipped to the finish, or the page has gone on: flagAt (the checkered moment as it was expected) says nothing any more */
     if(r.flagged) return A.now<(r.flagAt||0)-1500;   /* the flag is decided as the last lap STARTS: that lap is talked through, up to the checkered call */
     return !r.done&&!A.R.over;
   }
@@ -2370,6 +2371,7 @@ function create(o){
     if(Gs){ if(A.G!==Gs){ A.G=Gs; if(A.sid!==Gs.sid){ A.names={}; A.sid=Gs.sid; } } }
     evs=evs||[]; flags=flags||{};
     if(A.paused) return;
+    if(A.race&&A.race.left&&!A.race.done) A.race.left=false;   /* (a race picked up again) */
     /* a whole race in one batch (Sim to results / Skip to the finish): the engine's run() returns no lap events, only the result */
     var hasDone=evs.some(function(e){ return e.e==="raceDone"; }), hasFlag=evs.some(function(e){ return e.e==="flag"; }), hasRace=evs.some(function(e){ return e.e==="race"; });
     var lapDone=false;
@@ -2963,7 +2965,8 @@ function create(o){
     var r=A.race; if(!r) return;
     r.flagged=true;
     var b=r.lap, L=lapLen(b), at=Math.max(A.now,r.lapAt+L);
-    if(TMm()&&A.R.tm.done&&A.R.tm.flag!=null) at=Math.max(A.now,screenAt(A.R.tm.flag));   /* mxtime: the leader's own line on the race clock */
+    if(TMm()&&A.R.tm.v===4) at=A.now;   /* brief 106: in a beat race this event comes as the winner crosses the line (beat.js bridge.flag): it is the flag. The lap's estimate said up to 18 s later, and the race was still called for that long after it was won */
+    else if(TMm()&&A.R.tm.done&&A.R.tm.flag!=null) at=Math.max(A.now,screenAt(A.R.tm.flag));   /* mxtime: the leader's own line on the race clock */
     r.flagAt=at;
     if(r.leadEv||r.crashQ.length) { /* handled by onLapDone below (same batch) */ }
     var order=e.order.slice(), R=A.R, photo=false;
@@ -3043,7 +3046,7 @@ function create(o){
     var Gs=A.G;
     if(!watched){
       /* Sim to results / Skip to the finish: a short summary from the result (the engine's run() gives no lap events) */
-      var live=r.gated&&r.lap>0;
+      var live=r.gated&&r.lap>0; r.skipped=true;   /* brief 106: no live talk after this, only the short result below */
       if(!live){ if((A.rmap||[]).some(isHumanId)) dropQ(function(x){ return x.race===r.key&&x.opening&&x.build&&((x.ev==="season_story"&&x.role==="C")||x.ev==="career_note"); });   /* the person skipped a race of theirs: the round is being simmed, the lead story only */
         A.q.forEach(function(x){ if(x.race===r.key&&x.opening&&x.build){ x.build=false; x.post=true; } }); }   /* mxann4: the round's opening outlives a first race simmed after its call (the sim summary follows it) */
       A.q=A.q.filter(function(x){ return x.race!==r.key||x.post; });
@@ -3054,6 +3057,7 @@ function create(o){
       else { ch("sim_open",{role:"C",ctx:sc}); ch("sim_wars",{role:"C",ctx:sc}); ch("sim_result",{role:"C",ctx:sc}); if(chance(0.35)) ch("sim_close",{role:"A",ctx:sc}); }
       r.postTail=prev?prev.id:null;
     }
+    else if(A.R&&A.R.tm&&A.R.tm.v===4) dropQ(function(x){ return x.race===r.key&&!x.post&&!x.build&&x.id!==r.flagItem; });   /* brief 106: the last rider is in (or the rest was skipped after the winner): nothing live is still true */
     r.done=true; r.doneEv=e;
     var after=r.postTail||null, delay=1200;
     function ch2(ev,opt){ opt=opt||{}; opt.post=true; opt.after=after; opt.delay=opt.delay!=null?opt.delay:delay; opt.due=opt.due!=null?opt.due:A.now; var it=q(ev,opt); if(it) after=it.id; return it; }
@@ -3102,7 +3106,7 @@ function create(o){
   }
   function onRoundDone(e){
     var Gs=A.G, rc=roundCtxFor(e.ri), res=(Gs.results||[]).filter(function(x){ return x.ri===e.ri; })[0]||Gs.results[Gs.results.length-1], after=A.postAfter||null;
-    function ch(ev,opt){ opt=opt||{}; opt.post=true; opt.after=after; opt.delay=opt.delay!=null?opt.delay:1300; opt.due=A.now; var it=q(ev,opt); if(it) after=it.id; return it; }
+    function ch(ev,opt){ opt=opt||{}; opt.post=true; opt.stg=1; opt.after=after; opt.delay=opt.delay!=null?opt.delay:1300; opt.due=A.now; var it=q(ev,opt); if(it) after=it.id; return it; }
     var cls=e.cls.slice(), F=rc&&rc.F||(res&&Gs.formats[res.fmt]);
     var finals=res?res.races.filter(function(x){ return x.kind==="main"||x.kind==="moto"; }):[];
     if(finals.length>1){ ch("overall",{role:"C",ctx:overallCtx(cls,finals,res)}); if(chance(0.5)) ch("overall",{role:"A",ctx:overallCtx(cls,finals,res),delay:600}); }
@@ -3195,13 +3199,13 @@ function create(o){
   }
   function onSeasonOver(e){
     var after=A.postAfter||null, ch=e.champion;
-    var it=q("season_champion",{role:"C",post:true,after:after,delay:1500,ttl:40,ctx:function(){ var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="season_champion"; c.facts.rid=ch; c.facts.named=[ch];
+    var it=q("season_champion",{role:"C",post:true,stg:2,after:after,delay:1500,ttl:40,ctx:function(){ var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="season_champion"; c.facts.rid=ch; c.facts.named=[ch];
       sl.champion=nameRec(ch).full; var sp=splace(ch); if(sp&&sp.wins>=3){ t.wins=1; sl.winsN=cntV(sp.wins,"win","wins"); c.facts.wins=sp.wins; } else if(sp) t.fewwins=1; sl.rounds=numV(A.G.cal.length);
       var pi=personOf(ch), hh=pi!=null?riderHist(pi):null, tn=(hh?hh.titlesSer:0)+1; if(tn>=2){ t.titles=1; sl.titlesN=cntV(tn,"title","titles"); c.facts.titles=tn; } if(rider(ch).kind==="human"){ t.you=1; sl.you=nameRec(ch).full; c.human=true; } c.story={kind:"podium"}; return c; },followP:1});
     if(it) A.postAfter=it.id;
     /* mxann4: the person's season, and the analyst's season scorecard */
     if(memOn()){ var aft=A.postAfter||null;
-      [["round_wrap",{role:"any",ctx:wrapCtx("you")}],["pick_result",{role:"A",ctx:pickResCtx(true)}]].forEach(function(z){ var op=z[1]; op.post=true; op.after=aft; op.delay=1200; op.due=A.now; op.ttl=40; var x=q(z[0],op); if(x) aft=x.id; });
+      [["round_wrap",{role:"any",ctx:wrapCtx("you")}],["pick_result",{role:"A",ctx:pickResCtx(true)}]].forEach(function(z){ var op=z[1]; op.post=true; op.stg=2; op.after=aft; op.delay=1200; op.due=A.now; op.ttl=40; var x=q(z[0],op); if(x) aft=x.id; });
       A.postAfter=aft; }
   }
 
@@ -3226,7 +3230,7 @@ function create(o){
   }
   function shown(kind,info,now){
     if(now!=null) A.now=now; info=info||{};
-    var r=A.race; if(!r) return;
+    var r=A.race; if(!r||r.left) return;   /* (left: the picture of a race nobody is watching any more) */
     function pull(f){ A.q.forEach(function(x){ if(f(x)&&x.due>A.now){ var d=x.due-A.now; x.due=A.now; x.exp=Math.max(x.exp-d,A.now+(x.pri>=3?6500:3000)); } }); }   /* a big call pulled to the picture keeps time to wait for a BIG line that is never cut */
     /* a pass the picture shows pulls the call of THAT pass (the view says who passed whom for which place): a pass for second never pulls the
        lead change the same rider makes later in the lap */
@@ -3287,6 +3291,19 @@ function create(o){
   function restore(st,now){ if(!st||st.v!==1) return; if(now!=null) A.now=now; if(Array.isArray(st.recent)) A.recent=st.recent.slice(-12); if(st.age) for(var k in st.age) A.used[k]=A.now-(+st.age[k]||0); if(st.sit) for(var k2 in st.sit) A.sit[k2]=st.sit[k2]; if(st.said&&typeof st.said==="object") for(var h in st.said) A.said[h]=A.now-(+st.said[h]||0);
     if(st.mem&&typeof st.mem==="object"&&st.mem.v===1&&st.mem.jid) try{ A.mem=JSON.parse(JSON.stringify(st.mem)); }catch(e){} }   /* an older state without it restores as before; a ledger of another season is dropped on its first use (memL: the journal's id) */
   function set(k,v){ if(k==="speed"||k==="chatter"||k==="era"||k==="lapMs") o[k]=v; if(k==="sayNames"){ sayNames=v||{}; A.names={}; } }
+  /* brief 106 (the CEO: "After the race, the announcers keep talking about the race. It's already over."): the page has moved on from the race. Nothing live is said about it
+     any more and its waiting lines are dropped; keep "round" = the podium shows (the round's and the season's lines stay), "season" = the champion shows (only those stay).
+     Lines of another race stay. Returns true when the line being said now has to stop (the booth stops the voice, the caption goes) */
+  function leave(keep,now){
+    if(now!=null) A.now=now; var r=A.race, b=A.booth, lv=keep==="season"?2:keep==="round"?1:0;
+    if(r) r.left=true;
+    dropQ(function(x){ return !(r&&x.race&&x.race!==r.key)&&!(lv&&(x.stg|0)>=lv); });
+    var c=b.cur, cut=!(c&&!c.done&&lv&&(c.stg|0)>=lv);
+    if(cut){ if(c&&!c.done){ c.done=true; c.end=A.now; resolveAfter(c.id); } b.until=A.now; b.lastEnd=A.now; }
+    return cut;
+  }
+  /* a call from inside the race is being said (not the flag, not a result): the booth cuts it when the race is over */
+  function liveLine(){ var c=A.booth.cur; return !!(c&&!c.done&&!c.post&&A.race&&A.race.gated&&c.ev!=="checkered"&&c.ev!=="photo_finish"&&(A.booth.fb||A.now<A.booth.until)); }
   function reset(){ A.q=[]; A.race=null; A.R=null; A.rmap=null; A.rounds={}; var b=A.booth; b.until=0; b.cur=null; }
 
   /* the booth must never break the game: a bug in here is swallowed (and logged once), the race goes on. create({debug:true}) throws instead
@@ -3294,7 +3311,7 @@ function create(o){
   var warned=false;
   function safe(f,def){ return function(){ try{ return f.apply(null,arguments); }catch(e){ if(o.debug) throw e; if(!warned){ warned=true; try{ if(g.console&&g.console.warn) g.console.warn("announce.js:",e&&e.message); }catch(x){} } return def; } }; }
   return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
-    state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),pause:safe(pause),resume:safe(resume),
+    state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),leave:safe(leave,true),liveLine:safe(liveLine,false),pause:safe(pause),resume:safe(resume),
     history:function(){ return A.hist.slice(); },queue:function(){ return A.q.map(function(x){ return {ev:x.ev,pri:x.pri,due:x.due,exp:x.exp,after:x.after}; }); },
     clockLeft:safe(clockLeft,null),   /* the seconds left on the race clock as the announcer knows them (a test compares it with the clock on the screen) */
     _A:A};
