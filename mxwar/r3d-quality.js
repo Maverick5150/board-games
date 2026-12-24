@@ -75,7 +75,7 @@ export const TIERS={
     fx:{particles:360,scale:1},
     crowd:{detail:0.7,anim:false},
     scenery:{trees:0.7,terrain:0.8},
-    riders:{full:8,mid:8,near:22,far:60},riderHi:4,riderHiMax:7,riderBigPx:100,bikeLod:[6,17],bikeHi:2,dirtTier:"hi",replay:false,
+    riders:{full:8,mid:8,near:22,far:60},riderHi:4,riderHiMax:7,riderBigPx:100,bikeLod:[6,17],bikeHi:2,dirtTier:"hi",replay:true,
     stadium:{nearPeople:0,cardRows:3,twinkle:true,roofBanks:12,heroSigns:22,shaftI:0.065},
     tex:{max:1024,aniso:4,budgetMB:48},
     budget:{calls:60,tris:200000,geoMB:10}},

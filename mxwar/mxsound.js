@@ -625,6 +625,70 @@ function swoosh(C,t,amp,lat,d){
   s.start(t,Math.random()*1.5); s.stop(t+0.7);
   s.onended=function(){ evEnd[slot]=0; evFree(list); };
 }
+/* brief 100: THE KICK-START, in step with the picture. r3d-crash.js lays the strokes out on the hold's clock (st.crash.kick: tb[j] the lever's bottom, td[j] the drive's start, tf the engine fires, post how long the settling lasts; st.crash.t the clock now);
+   every control update the events that fall in the next 0.15 s are scheduled on the audio clock at t + (event - now), so a clunk is heard the moment the boot hits the bottom. A stroke that does not catch: a heavy clunk and the engine turning over
+   without firing (a dull chug); the last: the clunk, a bang, a stumble, an idle burble, two blips (then the voice's own idle takes over). The 2-stroke is higher and snappier, the 4-stroke deeper. */
+var KSS=[], KLA=0.15;
+function ksOf(i){ return KSS[i]||(KSS[i]={k:null,m:0,heard:0}); }
+function kickHit(C,t,amp,lat,d,two,fire){
+  var slot, own=true;
+  if(amp<0.02) return false; slot=evSlot(t,0.5); if(slot<0) return false;
+  var o=C.createOscillator(), og=C.createGain(), s=C.createBufferSource(), f=C.createBiquadFilter(), sg=C.createGain(), o2=C.createOscillator(), g2=C.createGain(), dest=evDest(C,lat,d,null);
+  o.type="triangle"; o.frequency.setValueAtTime(two?170:135,t); o.frequency.exponentialRampToValueAtTime(52,t+0.07);
+  og.gain.setValueAtTime(0.0001,t); og.gain.linearRampToValueAtTime(amp,t+0.004); og.gain.setTargetAtTime(0,t+0.006,0.04);
+  f.type="bandpass"; f.frequency.value=two?2600:1900; f.Q.value=1.4; s.buffer=RES.noise; sg.gain.setValueAtTime(0.0001,t); sg.gain.linearRampToValueAtTime(amp*0.8,t+0.002); sg.gain.setTargetAtTime(0,t+0.003,0.012);
+  o2.type="sine"; o2.frequency.setValueAtTime(two?96:68,t+0.02); o2.frequency.exponentialRampToValueAtTime(two?58:40,t+0.2); g2.gain.setValueAtTime(0.0001,t+0.02); g2.gain.linearRampToValueAtTime(amp*(fire?0.2:0.65),t+0.05); g2.gain.setTargetAtTime(0,t+0.07,0.05);
+  o.connect(og); og.connect(dest); s.connect(f); f.connect(sg); sg.connect(dest); o2.connect(g2); g2.connect(dest);
+  var list=[o,og,s,f,sg,o2,g2]; evN[slot]=list.length+(dest!==master?1:0); if(dest!==master) list.push(dest);
+  o.start(t); o.stop(t+0.4); s.start(t,Math.random()*1.5); s.stop(t+0.2); o2.start(t+0.02); o2.stop(t+0.45);
+  o.onended=function(){ evEnd[slot]=0; evFree(list); };
+  return true;
+}
+/* a short rev of the engine (a blip of the throttle): a buzzing saw through a low-pass that rises and falls, the 2-stroke higher */
+function kickBlip(C,t,amp,lat,d,two){
+  var slot;
+  if(amp<0.02) return false; slot=evSlot(t,0.3); if(slot<0) return false;
+  var o=C.createOscillator(), og=C.createGain(), f=C.createBiquadFilter(), dest=evDest(C,lat,d,null), b=two?118:78;
+  o.type="sawtooth"; o.frequency.setValueAtTime(b*0.7,t); o.frequency.linearRampToValueAtTime(b*2.1,t+0.07); o.frequency.linearRampToValueAtTime(b*0.8,t+0.2);
+  f.type="lowpass"; f.frequency.setValueAtTime(500,t); f.frequency.linearRampToValueAtTime(two?2400:1500,t+0.07); f.frequency.linearRampToValueAtTime(450,t+0.2); f.Q.value=0.8;
+  og.gain.setValueAtTime(0.0001,t); og.gain.linearRampToValueAtTime(amp,t+0.03); og.gain.linearRampToValueAtTime(amp*0.7,t+0.09); og.gain.setTargetAtTime(0,t+0.12,0.045);
+  o.connect(f); f.connect(og); og.connect(dest);
+  var list=[o,f,og]; evN[slot]=list.length+(dest!==master?1:0); if(dest!==master) list.push(dest);
+  o.start(t); o.stop(t+0.3); o.onended=function(){ evEnd[slot]=0; evFree(list); };
+  return true;
+}
+/* the idle after the catch (brief 100, fix round 1): the engine does not go quiet between the blips and the ride away. A low pulse train at the idle's firing rate (a four-stroke single about 11 a second, a two-stroke about 27) through a low-pass, a second voice an octave up,
+   fading in over 0.15 s, held until the ride away (the rider's own voice takes over 0.3 to 0.5 s after the hold ends) and fading out over its last 0.45 s: no gap, no step. */
+function kickIdle(C,t,dur,amp,lat,d,two){
+  var slot;
+  if(amp<0.015||dur<0.3) return false; slot=evSlot(t,dur+0.1); if(slot<0) return false;
+  var o=C.createOscillator(), o2=C.createOscillator(), f=C.createBiquadFilter(), og=C.createGain(), g2=C.createGain(), dest=evDest(C,lat,d,null), fr=two?27:11.4, lf=C.createOscillator(), lg=C.createGain();
+  o.type="sawtooth"; o.frequency.setValueAtTime(fr,t); o2.type="square"; o2.frequency.setValueAtTime(fr*2.02,t); g2.gain.value=0.35;
+  lf.type="sine"; lf.frequency.value=3.1; lg.gain.value=fr*0.035; lf.connect(lg); lg.connect(o.frequency);   /* (the lumpy single: the pitch wanders a little) */
+  f.type="lowpass"; f.frequency.setValueAtTime(two?1100:560,t); f.Q.value=0.9;
+  og.gain.setValueAtTime(0.0001,t); og.gain.linearRampToValueAtTime(amp,t+0.15); og.gain.setValueAtTime(amp,t+Math.max(0.16,dur-0.45)); og.gain.linearRampToValueAtTime(0.0001,t+dur);
+  o.connect(f); o2.connect(g2); g2.connect(f); f.connect(og); og.connect(dest);
+  var list=[o,o2,f,og,g2,lf,lg]; evN[slot]=list.length+(dest!==master?1:0); if(dest!==master) list.push(dest);
+  o.start(t); o.stop(t+dur+0.05); o2.start(t); o2.stop(t+dur+0.05); lf.start(t); lf.stop(t+dur+0.05); o.onended=function(){ evEnd[slot]=0; evFree(list); };
+  return true;
+}
+function kickSound(C,t,i,s,d,lat,eK,subj,P2){
+  var K=ksOf(i), c=s.crash, kk=c.kick, ct=c.t, n=kk.n, j, two=twoOf(i,P2), g=Math.min(1,gdOf(d)*(i===subj?1.5:1))*eK, pp=Math.max(0.2,(kk.post||0.5)-0.03), ta, e, hit=false;
+  if(K.k!==kk){ K.k=kk; K.m=0; }
+  if(g<0.03) return;
+  for(j=0;j<n;j++){
+    e=kk.tb[j]; if(!(K.m&(1<<j))&&e<=ct+KLA){ K.m|=1<<j; if(e>ct-0.06){ ta=t+Math.max(0,e-ct); hit=kickHit(C,ta,AMP.thump*1.05*g,lat,d,two,j===n-1)||hit; if(TEST&&TEST.klog) TEST.klog({i:i,ev:"stroke"+j,e:e,ct:ct,ta:ta,t:t}); } }
+  }
+  e=kk.tf;
+  if(!(K.m&(1<<4))&&e<=ct+KLA){ K.m|=1<<4; if(e>ct-0.06){ ta=t+Math.max(0,e-ct); pop(C,ta,AMP.pop*1.1*g,lat,d,null,two); hit=true; if(TEST&&TEST.klog) TEST.klog({i:i,ev:"fire",e:e,ct:ct,ta:ta,t:t}); } }
+  e=kk.tf+0.09; if(!(K.m&(1<<5))&&e<=ct+KLA){ K.m|=1<<5; if(e>ct-0.06){ pop(C,t+Math.max(0,e-ct),AMP.pop*0.6*g,lat,d,null,two); hit=true; } }   // the stumble
+  e=kk.tf+0.12; if(!(K.m&(1<<6))&&e<=ct+KLA){ K.m|=1<<6; if(e>ct-0.06) pop(C,t+Math.max(0,e-ct),AMP.pop*0.3*g,lat,d,null,two); }   // the lever springs back
+  e=kk.tf+0.19; if(!(K.m&(1<<7))&&e<=ct+KLA){ K.m|=1<<7; if(e>ct-0.06){ pop(C,t+Math.max(0,e-ct),AMP.pop*0.4*g,lat,d,null,two); hit=true; } }
+  e=kk.tf+0.16*pp; if(!(K.m&(1<<8))&&e<=ct+KLA){ K.m|=1<<8; if(e>ct-0.06){ ta=t+Math.max(0,e-ct); hit=kickBlip(C,ta,AMP.thump*0.55*g,lat,d,two)||hit; if(TEST&&TEST.klog) TEST.klog({i:i,ev:"blip1",e:e,ct:ct,ta:ta,t:t}); } }
+  e=kk.tf+0.34*pp; if(!(K.m&(1<<9))&&e<=ct+KLA){ K.m|=1<<9; if(e>ct-0.06){ ta=t+Math.max(0,e-ct); hit=kickBlip(C,ta,AMP.thump*0.65*g,lat,d,two)||hit; if(TEST&&TEST.klog) TEST.klog({i:i,ev:"blip2",e:e,ct:ct,ta:ta,t:t}); } }
+  e=kk.tf+0.2; if(!(K.m&(1<<10))&&e<=ct+KLA&&kk.end){ K.m|=1<<10; ta=t+Math.max(0,e-ct); var dI=Math.max(0.4,kk.end-e)+0.5; if(e>ct-0.06) hit=kickIdle(C,ta,dI,AMP.thump*0.30*g,lat,d,two)||hit; else if(kk.end+0.3>ct){ dI=Math.max(0.4,kk.end-ct)+0.5; hit=kickIdle(C,t,dI,AMP.thump*0.30*g,lat,d,two)||hit; } if(TEST&&TEST.klog) TEST.klog({i:i,ev:"idle",e:e,ct:ct,ta:ta,t:t}); }   // the idle: from 0.2 s after the catch to the ride away (and a little over: the rider's own voice takes over)
+  if(hit) K.heard=1;
+}
 /* a kick-start: three coughs, then it catches (the event envelope on the voice) */
 function crankUp(v,t){
   var p=v.evN.gain; try{ p.cancelScheduledValues(t); p.setValueAtTime(0,t); p.linearRampToValueAtTime(0.9,t+0.04); p.linearRampToValueAtTime(0.1,t+0.12); p.linearRampToValueAtTime(0.85,t+0.2);
@@ -710,7 +774,7 @@ function ctrl(I,dtc){
   for(i=0;i<N;i++){
     s=st[i]; if(!s||!s.visible){ score[i]=1e9; dist[i]=1e9; if(crashed[i]) crashed[i]=0; RS[i].seen=0; continue; }
     dx=s.x-C0.x; dy=s.y-C0.y; dz=s.z-C0.z; d=Math.sqrt(dx*dx+dy*dy+dz*dz); dist[i]=d;
-    if(s.crash){ crashed[i]=1; score[i]=1e9; RS[i].seen=0; continue; }
+    if(s.crash){ crashed[i]=1; score[i]=1e9; RS[i].seen=0; if(s.crash.kick&&!gate&&!I.replay&&dist[i]<150){ dx=s.x-C0.x; dy=s.y-C0.y; dz=s.z-C0.z; kickSound(C,t,i,s,dist[i],dx*C0.rx+dy*C0.ry+dz*C0.rz,eK,subj,P2); } continue; }
     score[i]=i===subj?d-1000:((vOf[i]>=0||mOf[i]>=0)?d*0.7:d); any++;
   }
   /* who has a voice (every 0.3 s, or when the one the camera follows changes): the nearest K a full voice, the next M a pack voice */
@@ -753,7 +817,7 @@ function ctrl(I,dtc){
       r.rpm*=0.55; setP(v.envN.gain,v,"en",0,0.05,t,0.0004); setP(v.gnN.gain,v,"gn",0,0.05,t,0.0004); setP(v.gH.gain,v,"hs",0,0.05,t,0.0003); setP(v.dL.gain,v,"ch",0,0.05,t,0.0003);
       var f0=Math.max(8,r.rpm/120*r.pm); setP(v.o1.frequency,v,"fr",f0,0.05,t,f0*0.01); v.o2.frequency.setTargetAtTime(f0*1.006,t,0.05);
       continue; }
-    if(crashed[v.ri]){ crashed[v.ri]=0; crankUp(v,t); v.age=Math.max(v.age,0.3); }
+    if(crashed[v.ri]){ crashed[v.ri]=0; if(ksOf(v.ri).heard){ ksOf(v.ri).heard=0; v.crank=0; RS[v.ri].rpm=1000; v.age=Math.max(v.age,0.3); try{ v.evN.gain.cancelScheduledValues(t); v.evN.gain.setValueAtTime(1,t); }catch(e){} } else { crankUp(v,t); v.age=Math.max(v.age,0.3); } }   /* (brief 100: a kick-start that was heard already ran the engine up: no second three coughs) */
     d=dist[v.ri]; dx=s.x-C0.x; dy=s.y-C0.y; dz=s.z-C0.z;
     var lat=dx*C0.rx+dy*C0.ry+dz*C0.rz, fwd=dx*C0.fx+dy*C0.fy+dz*C0.fz, isS=v.ri===subj, load=r.load, air=!!s.air&&!gate;
     var gd=gdOf(d); if(isS) gd=Math.max(gd,0.42/(1+(d/28)*(d/28)));
