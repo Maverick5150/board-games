@@ -45,7 +45,7 @@ function sxGeom(k,r,m){
   var zA=z0-2*r*m, zS=zA-14*m, lenS=102*k;
   var zs=[zS-11*m,zA+6*r*m+12*m].sort(function(a,b){ return a-b; });
   return {path:path,x0:x0,z0:z0,slots:{A:A0,D:D0,C:C0,B:B0},Ll:Ll,join:A0,
-    start:{x0:Ll/2-lenS,z0:zS,th0:0,path:[["S",lenS],[T[1],7,180]],join:A0,gateW:17,narrow0:14,narrow1:lenS*0.9,gateAt:2},
+    start:{x0:Ll/2-lenS,z0:zS,th0:0,path:[["S",lenS],[T[1],7,180]],join:A0,gateW:20,narrow0:14,narrow1:lenS*0.9,gateAt:2},
     floor:[Math.min(-Ll/2-dx-14,Ll/2-lenS-7),Ll/2+r+9,Math.min(zs[0],-r*3-14),Math.max(zs[1],r*3+12)],roughFrom:A0+Ll+dx-10,roughTo:D0};
 }
 function sxPack(kind,a,R){
@@ -97,7 +97,7 @@ function hybrid(variant){
   if(variant&&R()<0.5){ feats[2].combo=[3,1]; }
   var lapT=variant?60+R()*5:62;   /* the speedway infield's longer, sandier lap */
   return {id:"hybrid"+(variant?"-v"+(variant%997):""),name:"Speedway infield",kind:"hybrid",lapT:lapT,width:9,berm:1.7,vtop:18.5,acc:0.8,grip:0.84,x0:0,z0:30,th0:0,path:HY_PATH,
-    start:{x0:-110,z0:-12,th0:0,path:[["S",146],["R",18,90],["S",38]],join:62,gateW:20,narrow0:20,narrow1:150,gateAt:2},
+    start:{x0:-110,z0:-12,th0:0,path:[["S",146],["R",18,90],["S",38]],join:62,gateW:22,narrow0:20,narrow1:150,gateAt:2},
     floor:[-150,90,-40,125],finSide:-1,features:feats};
 }
 
@@ -130,7 +130,7 @@ function outdoor(variant){
     {k:"jump",f:0.905,face:6,gap:22,down:9,h:2.2,hl:2.1,big:true,name:"The big double"}
   ];
   return {id:"outdoor"+(variant?"-v"+(variant%997):""),name:"Outdoor national",kind:"outdoor",width:9.5,berm:1.8,vtop:22.5,acc:0.86,grip:0.86,pts:pts,
-    start:{pts:[[-60,345,0.5],[40,343,0.8],[112,320,1.2],[150,272,1.5]].map(function(p){ return [p[0]+OUT_SH[0],p[1]+OUT_SH[1],p[2]]; }),joinF:0.085,gateW:36,narrow0:30,narrow1:200,gateAt:2},   /* brief 73 (fix25): the gate WEST of the join, a straight and one smooth right-hand sweep down onto the finish straight (the old points ran east from the gate and doubled back to a join behind it: two cusps of 2-5 m radius, at 77 m with the start still 33 m wide (the outside riders swept sideways at 25 m/s, the field slowed to 19 km/h) and 18 m before the join (15 km/h)); the last point is dropped by course.js (the join replaces it) */   /* fix19 (the CEO 2026-12-22: the riders start at real pace): the gate 280 m from turn 1, like a real national's start straight (it was a 711 m start path: a first lap 26% longer than a lap and a 40 s ride to turn 1) */
+    start:{pts:[[-60,345,0.5],[40,343,0.8],[112,320,1.2],[150,272,1.5]].map(function(p){ return [p[0]+OUT_SH[0],p[1]+OUT_SH[1],p[2]]; }),joinF:0.085,gateW:38.5,narrow0:30,narrow1:200,gateAt:2},   /* brief 73 (fix25): the gate WEST of the join, a straight and one smooth right-hand sweep down onto the finish straight (the old points ran east from the gate and doubled back to a join behind it: two cusps of 2-5 m radius, at 77 m with the start still 33 m wide (the outside riders swept sideways at 25 m/s, the field slowed to 19 km/h) and 18 m before the join (15 km/h)); the last point is dropped by course.js (the join replaces it) */   /* fix19 (the CEO 2026-12-22: the riders start at real pace): the gate 280 m from turn 1, like a real national's start straight (it was a 711 m start path: a first lap 26% longer than a lap and a 40 s ride to turn 1) */
     floor:[-510,630,-400,530],finSide:1,features:feats,ds:0.5};
 }
 
@@ -172,7 +172,7 @@ function fromShared(S){
   });
   var out={id:S.id,name:S.name||S.venue||S.id,kind:S.kind==="stadium"?"stadium":"outdoor",width:w,berm:S.kind==="stadium"?1.5:1.8,vtop:S.kind==="stadium"?15.5:22.5,acc:S.kind==="stadium"?0.72:0.86,grip:S.kind==="stadium"?0.74:0.86,
     pts:rot(pts,Math.round(fin*pts.length)),features:feats,shared:true,status:S.status,source:S.source,soil:S.soil,around:S.surroundings,
-    gateS:sOf(gate),gateW:S.kind==="stadium"?17:36,startLen:((startT1-gate+1)%1)*L,minR:7,vavg:S.kind==="stadium"?10.0:15.5};
+    gateS:sOf(gate),gateW:S.kind==="stadium"?20:38.5,startLen:((startT1-gate+1)%1)*L,minR:7,vavg:S.kind==="stadium"?10.0:15.5};
   if(S.kind==="stadium"){
     /* a real stadium lap is 50-60 s (the CEO): from the track's length at a stadium's average speed, kept inside that range */
     out.vavg=L/Math.max(48,Math.min(58,L/10.5));
@@ -209,6 +209,7 @@ function cset(s,st,off){ var o=[], i; for(i=0;i<s.length;i++) o.push(off+cn(s,i)
 function nums(s){ return s?s.split(" ").map(Number):[]; }
 function rows(s){ return s?s.split(";").map(nums):[]; }
 var GK={r:"rhythm",j:"jump",s:"step"};
+var GATE_FWD={"sx-2017-r17-las-vegas":2};   /* (brief 91: metres the gate stands further on than traced: the row stood half a metre inside a lane of the lap, eight riders in the side of a 1.7 m jump) */
 function fromPacked(q){
   if(q._l) return q._l;
   var xs=crun(q.x,q.x0,0.07), zs=crun(q.z,q.z0,0.07), pts=xs.map(function(x,i){ return [x,zs[i],0]; }), hy=!!q.k, st=q.st;
@@ -218,7 +219,7 @@ function fromPacked(q){
   rows(q.S).forEach(function(r){ fe.push({k:"sand",from:r[0]/2,to:r[1]/2}); });
   var L={id:q.i,name:q.n,kind:hy?"hybrid":"stadium",width:q.w,berm:hy?1.6:1.5,vtop:hy?18.5:15.5,acc:hy?0.8:0.72,grip:hy?0.84:0.74,minR:4.5,pts:pts,hwA:q.h?cset(q.h,0.05,2):null,features:fe,
     shared:true,real:q.s===1?1:2,status:q.s===1?"TRACED":"SKETCHED",soil:q.d,around:q.a,floor:q.fl,finSide:q.f||-1,vavg:q.v,startHs:q.hs||0,line1:q.u||0,deck:q.X?rows(q.X).map(function(r){ return [r[0]/2,r[1]/2,r[2]/20]; }):null,
-    start:{pts:(function(){ var a=crun(st.x,st.x0,0.07), b=crun(st.z,st.z0,0.07); return a.map(function(x,i){ return [x,b[i],0]; }); })(),asis:true,joinF:st.j/10000,gateW:st.w,hwA:cset(st.h,0.12,2),gateAt:2}};
+    start:{pts:(function(){ var a=crun(st.x,st.x0,0.07), b=crun(st.z,st.z0,0.07); return a.map(function(x,i){ return [x,b[i],0]; }); })(),asis:true,fwd:GATE_FWD[q.i]||0,joinF:st.j/10000,gateW:st.w,hwA:cset(st.h,0.12,2),gateAt:2}};
   return q._l=L;
 }
 /* is this round's course the real one? (traced on the official track map, or measured: the outdoor venues of site.js): the pages put the tag "Real track" on the round. A sketch from the reports, or a template: false */
@@ -270,7 +271,7 @@ function startInfo(series,year,roundN,cal,lapT){
   if(lapT>0&&Math.abs(C.Tlap/lapT-1)>0.04){ var want=Math.max(C.Tlap*0.70,Math.min(C.Tlap*1.15,lapT)), fit={}, k; for(k in pk.layout) if(Object.prototype.hasOwnProperty.call(pk.layout,k)) fit[k]=pk.layout[k]; fit.vavg=C.L/want; C=Co.build(fit); }
   var T1=C.T1, th=Math.max(0.05*T1,Math.min(0.6*T1,Co.tOfD(C,C.hsD)));
   if(!(T1>0)||!(C.Tlap>0)||!(th>0)) return null;
-  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */
+  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
 }
 
 MX.Layouts={sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};

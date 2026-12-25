@@ -29,6 +29,18 @@ var D=10000, U=100000;   /* beat ms of the LEGACY beat (a race built or saved be
    0.83 with a 2.5 s lead, 0.93 with 4 s; the clock eases down only when the room left is under 30% of the lead, track.js easeMs). PACE: the race's lap times are PACE x the researched real lap (the CEO:
    "the riders are going real slow, they should go at a natural speed, like on TV": the researched laps are real but the layouts' lengths make 36 km/h on a stadium
    and 53 km/h outdoors). A race made before this keeps every old rule: all of it hangs on tm.D / tm.w1 / tm.lk / tm.P.hv and the P values built in init(). */
+/* brief 91: THE GATE START (the CEO, 2026-12-23: "all riders should be lined up equally on the gate, as soon as that gate drops the riders go quick! There should be no delay"; Menu row "Fast gate start", race.js o.fg,
+   new races only: tm.fg = 1, tm.lc = the launch). Before, a rider's place in the start order was a slower ride from the gate to turn 1 on the lap simulation's gentle drive: the back of the field left at a walk, seconds
+   after the front. Now EVERYBODY rides the same hard launch from the same instant (tm.lc, course.js launch(): the front rider's real ride to turn 1 on this start), and a rider further back in the start order
+   loses his time to turn 1 (FG_DT ms a place) a little at a time on the way there (lcU: nothing at the drop, growing over the first seventh of the way, then evenly): nobody waits, nobody leaps, the speed only climbs until the
+   brakes for turn 1, and two riders from the gate never cross. The rest of the start's stagger is carried through lap 1 as before (R.sg): the gaps at the line are the same. FG_K1: a race whose course is not known
+   (no scripts): the old line from the gate, with a small stagger */
+var FG_K1=0.15, FG_DT={ sx:110, smx:90, mx:80 }, LCX=0.15;   /* (a stadium's start is narrower: the pack needs a little more length) */
+function lcU(T,R,t){ var x=t/R, c=1/(1-LCX/2), s=x<LCX?c*x*x/(2*LCX):c*(x-LCX/2); return t-(R-T)*s; }   /* a rider who reaches turn 1 at R ms (the front rider: T) is at time t where the front rider was at this time */
+function lcF(lc,R,f){ if(f<=0) return 0; if(f>=1) return 1; var m=lc.q.length-1, g=lcU(lc.T,R,f*R)/lc.T*m, i=Math.floor(g); return i<0?0:i>=m?1:(lc.q[i]+(lc.q[i+1]-lc.q[i])*(g-i))/10000; }
+function sgAt(tm,x){ var y=(x/U-tm.t1)/Math.max(0.05,1-tm.t1); return SGF*(y<=0?SGA:y<SGB?SGA+(1-SGA)*y/SGB:1); }   /* the stagger of lap 1 comes in over the first quarter of the ride after turn 1 (mean 1 over the lap: the gaps at the line are the same): the pack leaves turn 1 at its own pace and strings out, nobody brakes where the start joins the lap; a rider's own slower pace comes in over the same stretch */
+var SGA=0.2, SGB=0.25, SGF=1/(1-(1-SGA)*SGB/2);
+function lcStep(t){ return t<1000?125:t<3000?200:300; }   /* ms between the knots of the launch */
 var HAND_MS=1250, START_MS=10000, LOCK_MS=4000, PACE=0.85;   /* (HAND_MS 1250: a hand about every 1.25 s; LOCK_MS 4000: the cards turn 4 s before their window; PACE 0.85: laps 15% quicker than researched = the pace of mxwar-v31..v39, the reference the lap counts are kept to) */
 /* THE SECOND LIFT (the CEO, 2026-12-21, "Riders are moving way too slow", the second time; brief 60): a stadium (Supercross, the SMX stadium nights) lap is PACE_SX x the researched lap, an outdoor lap PACE_MX x.
    Measured (BG_audit/games/mxwar/fix16): at 0.85 the stadium average was 35-50 km/h (peaks 55-71) and the outdoor 55-83 (the researched laps are real, the layouts are short: Anaheim 658 m, not 0.9-1.2 km).
@@ -198,6 +210,7 @@ function init(G,info){
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
   if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
   if(G.tm.P.few&&info.rv) G.tm.rv=info.rv;   /* (brief 95 B: the rivals on this gate, [[seat, seat, heat 0..1] ...]; a race made without the rivalries, or saved before, has no key and rides as it did) */
+  if(fast&&G.o&&G.o.fg==="on"){ G.tm.fg=1; var lc=info.lc; if(lc&&lc.T>1000&&lc.q&&lc.q.length>4) G.tm.lc={ T:lc.T, q:lc.q.slice() }; else P.K1=FG_K1; }   /* (brief 91: THE GATE START, above; a race saved before has no tm.fg and rides as it did) */
   return G.tm;
 }
 
@@ -334,7 +347,8 @@ function speed(tm,x,rho,rho1){ return (advance(tm,x,1000,rho,rho1)-x)/1000; }   
    order a launch speed never above the rider's ahead, so two funnels from the gate never cross. Written as knots every FQ_MS (progressAt stays piecewise linear). */
 var FQ_MS=300, GP_MIN=0.25;
 function fG(r,f){ return f<=0?0:f>=1?1:(r>0&&r!==1?(2-r)*f+(r-1)*f*f:f); }
-function funF(pl,t){ var q=pl.fq, T=q.T, rs=pl.rideStart, a=fG(q.r,pl.S/T), b=fG(q.r,rs/T); if(!(b>a+1e-9)) return (t-pl.S)/Math.max(1,rs-pl.S); return (fG(q.r,Math.min(t,rs)/T)-a)/(b-a); }   /* the share of his window's funnel ridden by t */
+function fS(q,f){ return q.lc?lcF(q.lc,q.T,f):fG(q.r,f); }   /* the shape of his ride to turn 1 (brief 91: the launch) */
+function funF(pl,t){ var q=pl.fq, T=q.T, rs=pl.rideStart, a=fS(q,pl.S/T), b=fS(q,rs/T); if(!(b>a+1e-9)) return (t-pl.S)/Math.max(1,rs-pl.S); return (fS(q,Math.min(t,rs)/T)-a)/(b-a); }   /* the share of his window's funnel ridden by t */
 /* the plan of rider s over [S, E): the start funnel, the riding pieces (minus holds and a crash), the free end */
 function planOf(G,tm,s,S,E,rho,rho1,cr){
   var R=tm.r[s], x0=xAbs(R,tm), t1u=Math.round(tm.t1*U);
@@ -343,9 +357,9 @@ function planOf(G,tm,s,S,E,rho,rho1,cr){
   if(R.t1>S&&x0<t1u){
     /* a crash while he is still in his turn-1 funnel ends the funnel there: he goes down on his funnel line, and after the hold he rides at his normal
        pace (the funnel line never moved a rider who was down); writeWindow then sets R.t1 = the crash moment */
-    var fe=cr&&cr.tc>=S&&cr.tc<R.t1&&cr.tc<E?cr.tc:R.t1, fr=tm.fq&&R.fr>0?R.fr:0;
-    if(fr) pl.fq={ r:fr, T:R.t1 };
-    var lineAt=fr?function(t){ var T=R.t1, g0=S===0?0:fG(fr,S/T); return S===0?Math.round(t1u*fG(fr,t/T)):Math.round(x0+(t1u-x0)*(fG(fr,t/T)-g0)/Math.max(1e-9,1-g0)); }   /* (brief 75: his funnel curve, from where he is) */
+    var fe=cr&&cr.tc>=S&&cr.tc<R.t1&&cr.tc<E?cr.tc:R.t1, fr=tm.lc?1:tm.fq&&R.fr>0?R.fr:0;
+    if(fr) pl.fq={ r:fr, T:R.t1, lc:tm.lc||null };
+    var lineAt=fr?function(t){ var T=R.t1, g0=S===0?0:fS(pl.fq,S/T); return S===0?Math.round(t1u*fS(pl.fq,t/T)):Math.round(x0+(t1u-x0)*(fS(pl.fq,t/T)-g0)/Math.max(1e-9,1-g0)); }   /* (brief 75: his funnel curve, from where he is) */
       :function(t){ return S===0?Math.round(t1u*t/R.t1):Math.round(x0+(t1u-x0)*(t-S)/(R.t1-S)); };   /* (from where he is; the gate's line when never held) */
     if(fe>=E){ pl.funnel={ end:R.t1, xe:lineAt(E) }; pl.rideStart=E; pl.xRide0=pl.funnel.xe; }
     else { var xe=fe===R.t1?t1u:lineAt(fe); pl.funnel={ end:fe, xe:xe }; pl.rideStart=fe; pl.xRide0=xe; }
@@ -522,7 +536,8 @@ function beat(G){
     var hs=L0.tabs&&L0.tabs[0]?L0.tabs[0].win:-1, cv=function(s){ return L0.c[s]!=null?cval(G,L0.c[s]):0; }, fw=function(s){ return L0.w&&L0.w[s]?1:0; };
     var so=rankOn(G)?rankOrder(G,act):act.slice().sort(function(a,c){ return (c===hs)-(a===hs)||(cv(c)-cv(a))||(fw(c)-fw(a))||(tm.r[c].q-tm.r[a].q)||(a-c); });   /* (rank by cards: the order of the stacks after the gate's hand) */
     tm.start={ ph:tm.t1, ord:so.slice(), t:[] }; tm.hs=hs; if(hs>=0) ev.push({ e:"holeshot", s:hs, t:0 });
-    so.forEach(function(s,j){ var sp=P.S1*p*sE*(j+0.02*j*j), k1=P.K1!=null?P.K1:1; tm.r[s].t1=Math.round(TF+sp*k1*1000); tm.r[s].t10=tm.r[s].t1; tm.r[s].sg=k1<1?Math.round(sp*(1-k1)*1000):0; tm.start.t.push(tm.r[s].t1); });   /* (fix19: a race made before has no P.K1 and keeps the whole stagger at turn 1; R.sg = the stagger carried through lap 1) */
+    if(tm.lc) so.forEach(function(s,j){ var sp1=P.S1*p*sE*(j+0.02*j*j)*1000, d1=Math.min(sp1,(FG_DT[tm.ser]||90)*j); tm.r[s].t1=tm.r[s].t10=Math.round(tm.lc.T+d1); tm.r[s].sg=Math.round(sp1-d1); tm.start.t.push(tm.r[s].t1); });   /* (brief 91: FG_DT ms a place at turn 1, the rest of the stagger through lap 1) */
+    else so.forEach(function(s,j){ var sp=P.S1*p*sE*(j+0.02*j*j), k1=P.K1!=null?P.K1:1; tm.r[s].t1=Math.round(TF+sp*k1*1000); tm.r[s].t10=tm.r[s].t1; tm.r[s].sg=k1<1?Math.round(sp*(1-k1)*1000):0; tm.start.t.push(tm.r[s].t1); });   /* (fix19: a race made before has no P.K1 and keeps the whole stagger at turn 1; R.sg = the stagger carried through lap 1) */
   }
   var ord=orderAt(G,S,act);
   var gapAhead={}, i; for(i=1;i<ord.length;i++) gapAhead[ord[i]]=intervalAt(G,ord[i-1],ord[i],S)/1000;
@@ -552,11 +567,11 @@ function beat(G){
     var ga=gapAhead[s]; if(b>1&&ga!=null&&isFinite(ga)&&ga<P.GC) zz+=P.CB*(1-ga/P.GC);
     zz=zz<P.ZL?P.ZL:zz>P.ZH?P.ZH:zz; z[s]=zz;
     if(fF){ zz=R.zs==null?zz:R.zs+(zz-R.zs)*P.ZSM; R.zs=r5(zz); }
-    rho[s]=fF?ratio(P,P.Z0-zz)*fF[s]:ratio(P,P.Z0-zz); rho1[s]=(1+P.P1*(rho[s]-1))*(1+(R.sg>0?R.sg/Math.max(1000,tm.fl*1000-TF):0));   /* (fix19: his lap 1 after turn 1 takes R.sg longer: the line time stays what the stagger made it) */
+    rho[s]=fF?ratio(P,P.Z0-zz)*fF[s]:ratio(P,P.Z0-zz); var sa=tm.lc?sgAt(tm,X0[s]):1; rho1[s]=(1+P.P1*(rho[s]-1)*(sa<1?sa:1))*(1+(R.sg>0?R.sg/Math.max(1000,tm.fl*1000-TF)*sa:0));   /* (fix19: his lap 1 after turn 1 takes R.sg longer: the line time stays what the stagger made it) */
   });
   /* brief 75 (tm.fq): each rider's funnel shape at the gate's window: r = his lap-1 pace at turn 1 over his funnel's average (0.6 .. 2), in gate order with a launch speed (2 - r) t1u / R.t1
      never above the rider's ahead (two funnels from the gate never cross) */
-  if(b===1&&tm.fq&&tm.start){ var t1q=Math.round(tm.t1*U), aPrev=Infinity;
+  if(b===1&&tm.fq&&!tm.lc&&tm.start){ var t1q=Math.round(tm.t1*U), aPrev=Infinity;
     tm.start.ord.forEach(function(s){ var R=tm.r[s]; if(!(R.t1>0)||rho[s]==null){ return; } var avg=t1q/R.t1, r=speed(tm,t1q,rho[s],rho1[s])/avg; r=r<0.6?0.6:r>2?2:r;
       if((2-r)*avg>aPrev) r=Math.min(2,2-aPrev/avg); R.fr=Math.min(2,Math.ceil(r*1000-1e-6)/1000); aPrev=Math.min(aPrev,(2-R.fr)*avg); }); }
   /* ---- crashes of this battle: when (the board shows the war first), how long (the card gap: a worse card falls harder) ----
@@ -656,7 +671,10 @@ function beat(G){
       pa.xEnd=xe; heldBy[a]=xe<xF?by:null;
     }
   }
-  if(P.few&&b>1){ fewRide(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b); crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); }); }   /* (brief 110) */
+  if(tm.lc&&b===1){   /* brief 91: the launch: nobody is held in the first window. Two riders from the gate never cross on the way to turn 1, and the traffic rule (fewRide) takes over gently with the next hand; the old holds put a whole gap into the tenths
+       that were left of the window after turn 1 (Ironman: the last ten riders from 17 to 2 m/s on the open straight) */
+    act.forEach(function(s){ PL[s].xEnd=Math.round(PL[s].xFree); heldBy[s]=null; }); crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); }); }
+  else if(P.few&&b>1){ fewRide(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b); crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); }); }   /* (brief 110) */
   else if((rankOn(G)||(paceOn(G)&&tm.flag==null))&&b>1){   /* (one truth, o.rank "pace": the same steering, the bikes' order stays the truth; after the flag every rider rides home at his own pace) RANK BY CARDS: the track order is the card order (no pass rules: the cards decide who is ahead), every rider within his reach of one beat */
     rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy);
     crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); });
@@ -716,9 +734,9 @@ function writeWindow(G,tm,s,pl,ev){
   pl.xEnd=Math.round(Math.max(pl.fw?pl.x0:pl.xRide0,pl.xEnd));
   var kn=[];
   if(pl.funnel&&!pl.fw&&pl.funnel.end<E) kn.push([pl.funnel.end,pl.xRide0]);
-  if(pl.fq&&pl.funnel){ var te=pl.fw?E:Math.min(pl.rideStart,E); for(var tq=S+FQ_MS;tq<te-FQ_MS*0.5;tq+=FQ_MS) kn.push([tq,Math.round(planX(pl,tq))]); }   /* (brief 75: his funnel curve as knots) */
+  if(pl.fq&&pl.funnel){ var te=pl.fw?E:Math.min(pl.rideStart,E); for(var tq=S+(pl.fq.lc?lcStep(S):FQ_MS);tq<te-(pl.fq.lc?lcStep(tq):FQ_MS)*0.5;tq+=pl.fq.lc?lcStep(tq):FQ_MS) kn.push([tq,Math.round(planX(pl,tq))]); }   /* (brief 75: his funnel curve as knots) */
   if(pl.funnel&&pl.cr&&pl.cr.tc===pl.funnel.end) R.t1=pl.cr.tc;   /* his funnel ended at his crash */
-  else if(pl.fw&&pl.funnel&&pl.fq){ var xu=pl.funnel.xe, vq=Math.round(tm.t1*U)*Math.max(0.05,(2-pl.fq.r)+2*(pl.fq.r-1)*Math.min(1,E/pl.fq.T))/pl.fq.T;   /* (brief 75: held on the start straight = behind his own funnel curve at the window's end: turn 1 later by that much at the curve's speed there) */
+  else if(pl.fw&&pl.funnel&&pl.fq){ var xu=pl.funnel.xe, fe1=Math.min(1,E/pl.fq.T), vq=pl.fq.lc?Math.round(tm.t1*U)*Math.max(0.05,(fS(pl.fq,fe1)-fS(pl.fq,fe1-0.02))/0.02)/pl.fq.T:Math.round(tm.t1*U)*Math.max(0.05,(2-pl.fq.r)+2*(pl.fq.r-1)*fe1)/pl.fq.T;   /* (brief 75: held on the start straight = behind his own funnel curve at the window's end: turn 1 later by that much at the curve's speed there) */
     if(pl.xEnd<xu-0.5&&R.t10>0){ var t1m=R.t1+(xu-pl.xEnd)/vq; if(R.t1<=E) t1m=Math.max(t1m,E+(Math.round(tm.t1*U)-pl.xEnd)/vq); t1m=Math.round(t1m); if(t1m>R.t1) R.t1=t1m; } }   /* (held before his turn 1 inside the window: turn 1 after the window) */
   else if(pl.fw&&pl.funnel){ var t1u=Math.round(tm.t1*U); if(pl.xEnd<t1u&&R.t10>0){ var t1n=Math.round(E+(t1u-pl.xEnd)*R.t10/t1u); if(t1n>R.t1) R.t1=t1n; } }   /* held on the start straight: turn 1 later, at his funnel speed */
   pl.pieces.forEach(function(q){ var p0=q[0], p1=q[1]; if(p0>S) kn.push([p0,Math.round(planX(pl,p0))]); if(p1<E) kn.push([p1,Math.round(planX(pl,p1))]); });

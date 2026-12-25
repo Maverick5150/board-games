@@ -85,8 +85,8 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
 /* the rules a new season starts with: the CEO's FIVE changes from Three-card War (his War rules screen, 2026-12-20): out of cards in a war = you lose, Jokers shuffled in
    and wild, Deuces wild, Aces wild (Decks by player count is the beat model's own: 52 cards a rider whatever the "cards" row says). STD_WAR is Three-card War as
    published, only the reference the lobby counts the changes against; a saved season keeps the rules it was made with (season.js stores them) */
-var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,real:"real",cards:"auto"};
-var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,real:"real",cards:"auto"};   /* (real: "Real riders' strength", brief 65/77: Realistic for a new season; STD_WAR has it too, so it is not counted as a changed War rule) */
+var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};
+var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};   /* (real: "Real riders' strength", brief 65/77: Realistic for a new season; STD_WAR has it too, so it is not counted as a changed War rule) */
 var cfg={series:"sx",sid:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",rivals:"on",war:{}};
 var G=null, gen=0, timer=null, busy=false, intent=0, skipQ=false;   /* skipQ: "Skip to the finish" confirmed while a battle plays (never lost) */
 var ui={view:"season",rc:null,finished:-1,winShown:-1,result:false,rulesOpen:false,cont:false,order:[],lap:0,lastCards:{},bikes:{},sayN:0,
@@ -193,6 +193,7 @@ function annGate(rc,hs){
   if(!ui.gate||ui.gate.key!==key||ui.gate.d.state().cancelled){
     var d=BOOTH.gate({G:G,label:ui.label,people:people,
       drop:function(){ if(my!==gen||!G||ui.rc!==rc||rc.phase!=="gate"||rc.over) return true; if(busy||setupShown()||ui.view!=="race"||hold3D()||gateWait3D()>0) return false; var ok=act({t:"drop"}); if(ok) ui.gate=null; return !!ok; },   /* (hold3D: the 3D picture is not ready yet, or has shown the gate only a moment: asked again at the booth's next tick) */
+      rev:function(ms){ return my===gen?gateRev(ms):false; },   /* brief 91: the engines rev for ms before the drop (the 3D view and its sound; false = nothing to rev: the drop does not wait) */
       stage:function(name){ if(my!==gen) return;
         if(name==="board") banner("30-second board","The riders are on the gate",dl(1700),"is-calm");
         else if(name==="side") banner("Board sideways","The gate drops any moment",dl(1500),"is-calm");
@@ -206,9 +207,29 @@ function annGate(rc,hs){
   syncControls();
   return true;
 }
+/* brief 91: THE REV before every drop (3D): the engines go up to the limiter for REVMS, then the gate drops with the boom. The booth asks for it through its own stages; with the announcers Off gateRevDrop() does the same for the plain drop */
+var REVMS=2200; var revT=0;
+function gateRev(ms){ if(!race3D()) return hold3D()?"wait":false; return V3&&V3.revUp&&V3.revUp(ms||REVMS)?true:"wait"; }   /* ("wait": the 3D picture is wanted but still loading: the booth asks again) */
+function gateRevDrop(my,fn){   /* true = the drop waits for the revs and fn runs after them; false = no revs (2D): drop now. A 3D picture still loading is waited for (20 s at most), never dropped in silence (round 1) */
+  if(!race3D()&&!hold3D()) return false;
+  if(ui.revWait===my) return true;
+  var rc=ui.rc, tries=0, away=false; ui.revWait=my; syncControls();
+  /* a timer of their own: the turn's timer (later) is cleared by drive() at every touch (a second tap, the Auto switch, the Menu opened and closed, back from another app), and then nobody dropped the gate any more */
+  function at(f,ms){ clearTimeout(revT); revT=setTimeout(function tick(){
+    if(my!==gen) return;
+    if(!G||ui.rc!==rc||rc.phase!=="gate"||rc.over){ ui.revWait=0; return; }   /* (skipped to the finish meanwhile) */
+    if(paused()||busy||(typeof document!=="undefined"&&document.hidden)){ away=true; revT=setTimeout(tick,200); return; }   /* the Menu or another app is in front: the gate waits */
+    if(away){ away=false; revT=setTimeout(tick,400); return; }   /* (back: the picture and the engines are there a moment, then it drops) */
+    f(); },ms); }
+  function go(){ var r=gateRev(REVMS); if(r===true) at(drop,REVMS+40); else if(r==="wait"&&++tries<80) at(go,250); else drop(); }   /* (false: the 3D view is gone, nothing revs: it drops now) */
+  function drop(){ if((hold3D()||race3D()&&V3.revState&&!V3.revState().on)&&++tries<80){ go(); return; } ui.revWait=0; fn(); }   /* (a 3D picture built anew meanwhile (Graphics in the Menu) is still getting ready, or has not revved yet) */
+  go();
+  return true;
+}
 function annGateText(gs,people,watch){   /* the status line at the gate: it says what the button does (people: a person decides; watch: nobody of this phone races; else Auto) */
   if(gs&&gs.stage==="board") return "The 30-second board is up. Tap again to drop the gate now.";
   if(gs&&gs.stage==="side") return "The board is sideways: the gate drops any moment.";
+  if(gs&&gs.stage==="rev") return "The engines are revving: the gate drops!";
   if(gs&&gs.stage==="drop") return "The gate drops!";
   return people?"Riders ready: drop the gate.":watch?"The show is opening: tap Start now to skip ahead.":"The show is opening (Auto): tap Start now to skip ahead.";
 }
@@ -574,6 +595,7 @@ var HDESC={
   noDown:"A tie is decided at once by the next face-up cards.",
   deucesWild:"Every 2 is wild.", acesWild:"Every Ace is wild (the CEO's house rule).", jokersWild:"Two jokers join every deck and they are wild.",
   wildAs:"A wild card beats every card that isn't wild, or counts as an Ace.",
+  fg:"On (the standard): the gate drops and everybody goes at the same moment, full gas, like a real start; the pack goes into turn 1 together and strings out on the first lap. Off: the old start, the back of the field leaves slowly. A race already under way keeps its start.",
   real:"Realistic (the standard): the riders who finished best that real year usually fight for the wins, and the back of the field rarely wins. It is still War: luck decides every race, anyone can crash, and every player rides at the level of a good top-10 rider of that year, so anybody can win. Light: half as much. Strong: the stars win more often. Off: every rider equal.",
   cards:"Auto (the standard): a stadium race of more than 16 laps deals a full deck each (52), every other race half a deck (26). Or pick 13, 26 or 52 for every race. The decks scale with the gate (a 40-rider moto deals 20 decks)."
 };
@@ -1089,6 +1111,18 @@ function slowMarked(){ return !!lsGet(SLOWK); }
 function want3D(){ var g=gfx(); return g!=="2d"&&!(g==="auto"&&slowMarked())&&webgl(); }
 function use3D(){ return v3state==="on"&&!!V3&&!V3.lost&&want3D(); }
 /* the race on screen is drawn in 3D: the view is on and the race has a time model (its clock places the 3D riders; a race without one stays on the 2D track) */
+/* brief 91 round 1: the part of the 3D picture the panels leave free (the TV layout lays the timing table over the picture's left and the rider's card over its top right): {l, r, t, b} as fractions of the picture,
+   read by the start shot (r3d-cams.js rigStart) so the front of the pack is never framed under a panel. null = the whole picture (the phone layout has its panels beside the picture) */
+function safeRect(){
+  var h=document.documentElement; if(!h.hasAttribute("data-tv")||!document.body.classList.contains("mx-3d")) return null;
+  var c=$("v3"); if(!c) return null; var b=c.getBoundingClientRect(); if(!(b.width>300&&b.height>200)) return null;
+  var r={l:0.03,r:0.985,t:0.12,b:0.88}, tw=$("tower"), yb=$("youBox");
+  if(tw){ var q=tw.getBoundingClientRect(); if(q.width>20&&q.height>20) r.l=Math.max(r.l,Math.min(0.42,(q.right+10-b.left)/b.width)); }
+  if(yb&&!yb.hidden){ var q2=yb.getBoundingClientRect(); if(q2.width>20&&q2.height>20) r.t=Math.max(r.t,Math.min(0.4,(q2.bottom+8-b.top)/b.height)); }
+  var cb=$("camBtn"); if(cb&&!cb.hidden){ var q3=cb.getBoundingClientRect(); if(q3.width>20&&q3.height>10&&q3.top>b.top+b.height*0.5) r.b=Math.min(r.b,Math.max(0.55,(q3.top-8-b.top)/b.height)); }   /* the camera button at the picture's right edge is BELOW the row (round 2: the row uses the width up to the picture's right edge) */
+  var bn=$("banner"); if(bn&&bn.classList.contains("is-on")){ var q4=bn.getBoundingClientRect(); if(q4.width>20&&q4.height>10) r.t=Math.max(r.t,Math.min(0.45,(q4.bottom+6-b.top)/b.height)); }   /* a banner (a flag, the first lap) over the top of the picture */
+  return r;
+}
 function race3D(){ return use3D()&&!!(ui.rc&&ui.rc.tm&&MX.Time&&MX.Time.walker); }
 /* the quality the view starts at (r3d-quality.js reads html[data-quality] when the view is made): the Menu's tier, or Auto (a TV: FIRE TV) */
 function qualityAttr(){ var g=gfx(), h=document.documentElement, q=g!=="auto"&&g!=="2d"?g:(tvLike()?"firetv":null); if(q) h.setAttribute("data-quality",q); else h.removeAttribute("data-quality"); }
@@ -1102,7 +1136,7 @@ function load3D(){
   var pre=MX.Course&&MX.Layouts&&MX.Site&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js","data/real.js","data/ground.js","site.js"].map(loadScript));
   pre.then(function(){ if(G) loadTracks(G.sid).then(realTags); return imp(new URL("race3d.js",location.href).href); }).then(function(m){
     if(!m||!m.supported||!m.supported()){ v3state="failed"; v3gl=false; mode3D(); drawGfx(); released3D(); return; }   /* (no WebGL2 here after all: the classic 2D view for this visit) */
-    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); }
+    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); if(V3.setSafeFn) V3.setSafeFn(safeRect); }
     catch(e){ v3state="failed"; V3=null; try{ console.warn("mxwar: no 3D view",e); }catch(x){} }
     mode3D(); drawGfx();
     if(ui.view==="race"&&ui.rc&&!setupShown()){ ui.trk3=null; layoutArena(); trackRiders(); trackShow(); }
@@ -1853,6 +1887,7 @@ function syncControls(){
   var hs=raceHumans(), alive=humansAlive(), need=rc.over?[]:RC.need(rc);
   var gate=rc.phase==="gate", proc=gate&&annOn(), gs=proc?annGateStage():null, peo=hs.length>0&&!cfg.auto;   /* proc: the announcers run the start procedure (booth.js); peo: a person decides when the show goes on */
   var fl=gate&&flyOn();   /* brief 118: the lens flies over the place: a tap ends that */
+  var rv=gate&&!fl&&!hold3D()&&(ui.revWait===gen||!!gs&&gs.stage==="rev");   /* brief 91: the engines rev, the drop is timed: a tap changes nothing */
   f.hidden=!fl&&((!hs.length&&!proc)||rc.over||(!gate&&!alive.length));
   auto.hidden=!hs.length||rc.over;
   skip.hidden=!!rc.over;   /* mxlaps: Skip to the finish on every race (it asks first) */
@@ -1861,7 +1896,8 @@ function syncControls(){
     if(proc){   /* the button always says what a tap does now (and the status line below says the same): the board is up = drop at once; the show playing by itself (watching, Auto) = skip ahead */
       if(gs&&gs.stage!=="open"){ lbl="Drop now"; sub=""; }
       else if(!peo){ lbl="Start now"; sub="skip the introduction"; } }
-    if(fl){ lbl="Skip the flight"; sub=""; } }
+    if(fl){ lbl="Skip the flight"; sub=""; }
+    if(rv){ lbl="Engines revving"; sub=""; } }
   else if(rc.phase==="war"&&need.length){ lbl="War: 3 down, flip the 4th"; }
   if(need.length&&(G.humans.length>1)){ var R=G.riders[seatId(need[0])]; sub=R.name+" · #"+R.plate; }
   $("flipLabel").textContent=lbl; $("flipSub").textContent=sub; $("flipSub").hidden=!sub;
@@ -1871,6 +1907,7 @@ function syncControls(){
   else if(rc.over) t="Checkered flag.";
   else if(fl) t=ui.fly.info.kind==="camp"?"Over the campground, then to the gate. Tap to skip.":"Over the track, to the gate. Tap to skip.";
   else if(hold3D()&&!(gs&&gs.stage!=="open")) t=gate?"The riders roll up to the gate...":"The 3D race is getting ready: it goes on in a moment.";   /* (the 3D view loads or warms its shaders: the gate and the clock wait) */
+  else if(rv) t=annGateText({stage:"rev"});
   else if(!hs.length) t=proc?annGateText(gs,false,true):G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";
   else if(gate) t=proc?annGateText(gs,peo):cfg.auto?"The gate drops by itself (Auto).":"Riders ready: drop the gate.";
   else if(!alive.length) t=hs.some(function(s){ return rc.r[s].dnf&&rc.r[s].dnf.why==="crash"; })?"Crashed out: the race runs on without you. Skip to the finish?":"Out of the race: the race runs on without you. Skip to the finish?";
@@ -2360,11 +2397,13 @@ function drive(){
   syncControls();
   if(rc.phase==="gate"){
     if(flyWait(rc)) return;   /* brief 118: the flight over the place first (it drives on when it is over) */
+    if(ui.revWait===my){ intent=0; return; }   /* (brief 91: the engines are revving: the drop is timed (gateRevDrop) and comes once, whatever is touched now) */
     if(annGate(rc,hs)) return;   /* the announcers are on: the booth runs the start procedure (the opening, the 30-second board, sideways) and drops the gate */
+    if(race3D()&&V3.revState&&V3.revState().on) intent=1;   /* (the announcers were switched Off in the middle of the booth's own revs: the drop had been asked for) */
     if(hold3D()) return;   /* the 3D picture loads or warms: the gate waits for it (released3D drives on; a tap meanwhile is kept: intent) */
     var gw=gateWait3D(); if(gw>0&&(intent||!hs.length||cfg.auto)){ later(my,drive,gw+20); return; }   /* (the riders seen at the gate a moment first) */
-    if(hs.length&&!cfg.auto){ if(intent){ intent=0; act({t:"drop"}); } else focusTV($("flipBtn")); return; }
-    later(my,function(){ if(hold3D()||gateWait3D()>0){ drive(); return; } act({t:"drop"}); },dl(hs.length?900:1300)); return;
+    if(hs.length&&!cfg.auto){ if(intent){ intent=0; if(!gateRevDrop(my,function(){ act({t:"drop"}); })) act({t:"drop"}); } else focusTV($("flipBtn")); return; }
+    later(my,function(){ if(hold3D()||gateWait3D()>0){ drive(); return; } if(!gateRevDrop(my,function(){ act({t:"drop"}); })) act({t:"drop"}); },dl(hs.length?900:1300)); return;
   }
   if(hold3D()) return;   /* a race picked up again or a new 3D picture mid-race: no lap's cards turn until the picture shows the race (released3D drives on) */
   /* mxcrash: riding, a lap's cards turn as the leader STARTS that lap (T.ready), and the field rides the result round it; a person's flip

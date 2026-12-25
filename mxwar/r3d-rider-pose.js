@@ -307,6 +307,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   const airY=st.tl!=null?lerp(PT.airM,PT.airL,(1-sst(0.12,0.42,st.tl))):0.05;   /* (brief 115: in the air he draws the bike up under him, knees bent; the legs reach out again for the landing) */
   let tx=lerp(bp.sx+0.10,-0.10-PT.sdx+sy.hip,stand)+0.04*turn*sit+0.03*adab+0.02*hb, ty=lerp(bp.sy+0.10,1.25-PT.sdy+sy.crouch,stand)-0.20*crouch*(0.5+0.5*stand)+(air?airY:0), tz=0.045*Math.sign(dab)*adab-0.03*hb*lsg;   /* (brief 115, the CEO 2026-12-24: natural turns: he sits on the outer edge of the seat and pushes the bike down under him, he does not hang off the inside) */   /* (fix5: hips a little further to the inside with the leg out; brief 82: and with the lean) */
   tx-=0.07*wh; ty-=0.04*wh;
+  const rvv=st.gate?st.rev||0:0; if(rvv>0){ ty-=0.12*rvv; tx+=0.06*rvv; }   /* brief 91 round 1: on the revs he drops over the bars (hips 12 cm down, 6 cm forward, the chest pitched below) */
   /* brief 87: THE WEIGHT SWINGS WITH THE BIKE. Hard on the brakes: the hips are pushed back over the rear fender and the chest drops over the bars (the arms brace); on the gas: the chest drives forward over the bars, the hips are left behind a little (the arms take the pull). The passive part is the spring's own forcing below (aLx). */
   /* (brief 115: he does it himself and a little BEFORE the bike does (wk.bk, wk.gas): on the brakes the hips go back over the rear fender and the arms brace, nearly straight, the chest held up against the stop; with the power he slides up to
      the tank and puts his chest over the bars) */
@@ -315,6 +316,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   tx-=st.mB||0; ty+=st.mU||0;   /* (brief 98: a mistake before a fall: his hips thrown back, up off the bike) */
   if(air&&pitchB<-0.05) tx-=Math.min(0.07,(-pitchB-0.05)*0.25);   /* nose down on the way down: the hips go back */
   let tp=lerp(0.90,1.12+PT.sdp,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)-PT.sitUp*sst(0.12,0.50,Math.abs(lean))*(air?0:sit)+(PT.gp*wk.gas*(1-0.35*stand)*wk.push-PT.bkp*wk.bk)*sy.shift-clamp(rig.afx*0.005,-0.05,0.05)*(air?0.3:1)+pitchB*(air?0.78:0.5)+0.05*wh+0.012*Math.sin(rig.tw*2.45*sy.bob+rig.ph*1.9)+0.02*Math.sin(rig.tw*0.62+rig.ph*2.3)*sy.bob*(1-0.5*clamp(v/14,0,1))+clamp(rig.sfv*0.045,-0.08,0.10);   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
+  tp+=0.30*rvv;
   if(air&&Math.abs(pitchB)<0.02) tp-=0.06; tp+=st.mP||0;
   const tnS=air?0:clamp(lean/0.62,-1,1);   /* (brief 115: how deep in a turn, + = to the right) */
   let tr=-(air?0.62:0.36)*lean;   /* (brief 115: his shoulders stay about a third more upright than the bike in every turn, as a motocross rider's do; brief 82 had rolled them in past the bike) */   /* torso roll relative to the bike: more upright than the bike on the straights and in the air (he stays upright while the bike is whipped under him), brief 82: in a hard turn the shoulders go IN past the bike's own lean (+0.15 rad), was 26 deg more upright than the bike */

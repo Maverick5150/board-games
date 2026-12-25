@@ -92,6 +92,7 @@ function defaultOpts(){
                        // swap their lowest card for a better one from a rider with no edge, once per edge point after the deal. Kept for the saves made
                        // with it on (an old form:true keeps these edges); the Menu's row is now "Real riders' strength" (real, below)
     falls:null,        // brief 110: "old" (tests only) = the many falls of the races made before 2026-12-24; anything else = few falls that cost (beat.js FEW)
+    fg:"off",          // "Fast gate start" (brief 91, the CEO 2026-12-23: the riders go quick off the gate, no delay): off | on. The bunch is tight at turn 1 (beat.js FG_K1: the back riders are not held back for seconds on the straight, the stagger is carried through lap 1); absent / off = the start of before. The game's own default for a NEW season is "on" (a race or season saved before has no key = Off = it replays exactly as it did)
     real:"off"         // "Real riders' strength" (brief 65/77, the CEO 2026-12-22): off | light | real (Realistic) | strong. Absent / off = every rider equal
                        // (a race or season saved before keeps its meaning; the game's own default for a NEW season is "real"): see realEdge
   };
@@ -121,7 +122,8 @@ var HOUSE=[
   ["acesWild","Aces are wild","bool",null,1],
   ["jokersWild","Jokers are wild","bool",null,1],
   ["wildAs","Wild cards count as","choice",[["top","Higher than every card"],["ace","An Ace"]],1],
-  ["real","Real riders' strength","choice",[["off","Off (every rider equal)"],["light","Light"],["real","Realistic"],["strong","Strong"]],1]
+  ["real","Real riders' strength","choice",[["off","Off (every rider equal)"],["light","Light"],["real","Realistic"],["strong","Strong"]],1],
+  ["fg","Fast gate start","choice",[["off","Off (the old start)"],["on","On"]],1]
   /* (mxbeat: the "Cards per rider" row left the sheet: a beat race deals 52 cards per rider whatever it says; options.cards stays in saves for the per-lap races) */
 ];
 function mergeOpts(o){ var d=defaultOpts(); for(var k in (o||{})) if(o[k]!==undefined&&d.hasOwnProperty(k)) d[k]=o[k]; return d; }
@@ -132,6 +134,7 @@ function normalize(o,n){
   ["onlyTied","outLoses","noDown","deucesWild","acesWild","jokersWild","form"].forEach(function(k){ o[k]=!!o[k]; });
   if(o.noDown) o.down=0;
   if(o.falls!=="old") delete o.falls;   /* (no key at all: an ordinary race) */
+  if(o.fg!=="on") delete o.fg;   /* (brief 91: off / unknown: no key at all, so a race with it off is exactly the race of before) */
   if(REAL_IDS.indexOf(o.real)<1) delete o.real;   /* (off / unknown: no key at all, so a race with it off is exactly the race of before) */
   o.wildAs=(o.wildAs==="ace"&&!o.acesWild)?"ace":"top";   // as war/engine.js: with Aces wild, "counts as an Ace" means nothing
   o.cards=+o.cards; if(o.cards!==13&&o.cards!==52) o.cards=26;

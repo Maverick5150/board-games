@@ -41,8 +41,8 @@
   var SHORTS = { sx: "Supercross", mx: "Motocross", smx: "SMX Playoffs" };
   /* the rules a new Party season starts with: the CEO's FIVE changes from Three-card War (his War rules screen, 2026-12-20; the same as mxwar/game.js DEF_WAR): out of
      cards in a war = you lose, Jokers shuffled in and wild, Deuces wild, Aces wild. STD_WAR is Three-card War as published: only what the lobby counts the changes against */
-  var STD_WAR = { version: "three", onlyTied: true, outLoses: false, noDown: false, deucesWild: false, acesWild: false, jokersWild: false, wildAs: "top", form: false, real: "real", cards: "auto" };
-  var DEF_WAR = { version: "three", onlyTied: true, outLoses: true, noDown: false, deucesWild: true, acesWild: true, jokersWild: true, wildAs: "top", form: false, real: "real", cards: "auto" };   /* (real: "Real riders' strength", brief 65/77, as mxwar/game.js: Realistic for a new season, not counted as a changed War rule) */
+  var STD_WAR = { version: "three", onlyTied: true, outLoses: false, noDown: false, deucesWild: false, acesWild: false, jokersWild: false, wildAs: "top", form: false, real: "real", fg: "on", cards: "auto" };
+  var DEF_WAR = { version: "three", onlyTied: true, outLoses: true, noDown: false, deucesWild: true, acesWild: true, jokersWild: true, wildAs: "top", form: false, real: "real", fg: "on", cards: "auto" };   /* (real: "Real riders' strength", brief 65/77, as mxwar/game.js: Realistic for a new season, not counted as a changed War rule) */
   function BG() { return window.BGUI || null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
@@ -608,6 +608,7 @@
   function effOpts(c) {
     var wo = warOpts(c), w = RC.normalize(RC.mergeOpts(wo), 22), o = {};
     for (var k in DEF_WAR) o[k] = w[k];
+    o.fg = w.fg || "off";   /* (brief 91: race.js keeps no key for Off) */
     o.real = w.real || (wo.real === "form" ? "form" : "off");   /* (race.js keeps no key for Off) */
     o.version = c.version; o.cards = warOpts(c).cards === "auto" ? "auto" : w.cards;   /* mxtime: Auto = 52 cards in a stadium race of more than 16 laps, else 26 (season.js) */
     o.fill = (c.over && c.over.fill) || (c.keep && c.keep.fill) || "full";
@@ -626,6 +627,7 @@
     quali: "Before every round all the riders do two timed sessions on that track. The TV shows the fastest ten, every phone how everybody did. A rider who is quick today is quick in the race too.",
     fantasy: "After qualifying everybody picks on their own phone, in secret, who finishes 1st to 5th and who takes the bonus place. Points for every round, against the two announcers too.",
     rivals: MX.Rivals ? MX.Rivals.HELP : "",   /* brief 95 B */
+    fg: "On (the standard): the gate drops and everybody goes at the same moment, full gas, like a real start; the pack goes into turn 1 together and strings out on the first lap. Off: the old start, the back of the field leaves slowly. A race already under way keeps its start.",
     real: "Realistic (the standard): the riders who finished best that real year usually fight for the wins. Still War: luck decides, anyone can crash, and every player rides at a good top-10 rider's level, so anybody can win. Light: half as much. Strong: the stars win more often. Off: every rider equal."
   };
   var VERS = RC.VERSIONS.map(function (v) { return { id: v.id, name: v.name, tag: v.tag, desc: v.id === "three" ? "The CEO's War: 3 face down, the 4th decides every war. Falls are few, as in a real race: about one in a heat, two or three in a main, about five in an outdoor moto of forty. Every fall has a reason you can see: too much gas on a jump, a bad landing, the whoops, a bad rut, too fast into a turn, or contact with another rider. A rider who falls loses real time and places, and a hard one ends his race. Every fall brings out the yellow flag." : "1 face down, the next card decides. Falls as in Three-card War: few, and they cost real time." }; });
@@ -895,7 +897,7 @@
     var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : af.getAttribute("data-mxr") ? '[data-mxr="' + af.getAttribute("data-mxr") + '"]' : null);
     var rowsL = rows(cfg);
     api.rules({ versions: VERS, house: rowsL, opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] === "fantasy" ? !!o.quali : h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
-    Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"), function (b) { var row = rowsL[+b.getAttribute("data-k")], main = b.querySelector(".bg-row__main"); if (row && main && (row[0] === "quali" || row[0] === "fantasy" || row[0] === "rivals")) main.insertAdjacentHTML("beforeend", '<span class="bg-row__desc">' + esc(HDESC[row[0]]) + "</span>"); });   /* fix49: the help line under the two rows (Rules in play quotes it) */
+    Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"), function (b) { var row = rowsL[+b.getAttribute("data-k")], main = b.querySelector(".bg-row__main"); if (row && main && (row[0] === "quali" || row[0] === "fantasy" || row[0] === "rivals" || row[0] === "fg")) main.insertAdjacentHTML("beforeend", '<span class="bg-row__desc">' + esc(HDESC[row[0]]) + "</span>"); });   /* fix49: the help line under these rows (Rules in play quotes it; brief 91: Fast gate start too) */
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0];
     if (vsec) {   /* "5 rules changed from Three-card War": the lobby counts against the published rules (not against the new defaults) */
       var eo = effOpts(cfg), nch = 0, kk, fr = fillOf(cfg); for (kk in STD_WAR) if (kk !== "cards" && kk !== "version" && String(eo[kk]) !== String(STD_WAR[kk])) nch++; if (eo.jokersWild && !STD_WAR.jokersWild) nch++; /* (his War screen counts Jokers shuffled in and Jokers wild as two: 5 as on his screen) */ if (fr !== "full") nch++; if (!nonTitleOf(cfg)) nch++;
@@ -1086,6 +1088,7 @@
       pace: function (lapMs, firstMs) { T.setPace(lapMs); if (T.setFirst) T.setFirst(firstMs || 0); },
       gate: function (on) { T.gate(on); },
       gateRect: function () { return T.gateRect(); },
+      revUp: function (ms) { return is3() ? (V3 && V3.revUp && V3.revUp(ms) ? true : "wait") : holding() ? "wait" : false; },   /* brief 91: the engines rev before the drop (the 3D view and its sound; false = nothing to rev) */
       drop: function (len) { T.gate(false); T.lap(0, len); if (is3()) try { V3.drop(); } catch (e) { } },
       resume: function (laps, len, parked, yel) { T.gate(false); T.setLaps(laps, len); (parked || []).forEach(function (p) { T.park(p.s, p.sector); }); if (yel) T.setYellow(yel.lap, yel.s, yel.sector); },
       standings: function (order, cnt, outs) { T.update(order, cnt, outs); },
@@ -1762,7 +1765,7 @@
       var gd = null, dropped = false;
       if (annOn()) {
         /* the announcers call the start (booth.js): the opening, the 30-second board, the board sideways, the drop; OK skips ahead (a second OK drops the gate at once) */
-        gd = booth.gate({ G: G, label: ui.label, people: false, drop: function () { if (rv.holding() || rv.gateWait() > 0) return false; dropped = true; return true; },   /* (the 3D picture is not ready yet, or has shown the gate only a moment: the booth asks again at its next tick) */
+        gd = booth.gate({ G: G, label: ui.label, people: false, rev: function (ms) { return rv.revUp(ms); }, drop: function () { if (rv.holding() || rv.gateWait() > 0) return false; dropped = true; return true; },   /* (the 3D picture is not ready yet, or has shown the gate only a moment: the booth asks again at its next tick) */
           stage: function (n) { if (n === "board") banner("30-second board", "The riders are on the gate", dl(1700), "is-calm"); else if (n === "side") banner("Board sideways", "The gate drops any moment", dl(1500), "is-calm"); } });
         H.hint("OK: skip ahead to the gate drop");
       }
@@ -1773,7 +1776,8 @@
         await b;
         if (!skipGate) { banner("30-second board", "The gate drops", dl(1200), "is-calm"); for (t = 0; t < 14 && !skipGate && H.live(); t++) await wait(100); }
       }
-      if (rv.holding()) { status("The riders roll up to the gate..."); while (rv.holding() && H.live()) await raw(150); }   /* the 3D picture loads or warms its shaders: the gate drops once it can show it */
+      if (rv.holding()) { status("The riders roll up to the gate..."); while (rv.holding() && H.live()) await raw(150); }
+      if (!gd && !dropped && H.live()) { var ru = rv.revUp(2200); for (var rw = 0; ru === "wait" && rw < 80 && H.live(); rw++) { await raw(250); ru = rv.revUp(2200); } if (ru === true) { status("The engines are revving..."); await raw(2240); } }   /* brief 91: with the announcers Off the same revs come before the drop (with them the booth timed them) */   /* the 3D picture loads or warms its shaders: the gate drops once it can show it */
       while (rv.gateWait() > 0 && H.live()) await raw(Math.min(250, rv.gateWait() + 20));   /* (and once it has shown the riders at the gate a moment) */
       if (!H.live()) return;
       ui.ph = "race";

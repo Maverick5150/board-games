@@ -311,11 +311,15 @@ function isHuman(G,id){ return G.riders[id]&&G.riders[id].kind==="human"; }
 function raceLabel(G){ var RG=G.round; if(!RG) return ""; var r=RG.races.filter(function(x){ return x.key===G.rkey; })[0]; return r?r.label:""; }
 
 /* ---------------- a race ---------------- */
+/* brief 91: "Fast gate start" in a season started before the row existed (no key in its rules): its NEXT races have the new start, as a new season's do (a season with the row Off holds "off" and stays Off; a race that is
+   already built, on the gate or under way, keeps the start it was made with) */
+function gateStart(o){ if(o&&o.war&&o.war.fg==null) o.war.fg="on"; return o; }
 function startRace(G){
   if(G.over) return [];
   if(G.race) return [];
   if(!G.round) startRound(G);
   var RG=G.round, r=Round.current(RG), ent=Round.entrants(RG);
+  gateStart(G.o);
   var o=clone(G.o.war); o.len=r.len;   /* (len: the round's laps, the season screen's estimate; a timed race finds its own laps on the clock) */
   if(o.cards==null) o.cards="auto";    /* mxbeat: every race is a beat race: 52 cards per rider whatever the House row says (race.js deals them; the row's value is kept as o.house) */
   var list=ent.map(function(id){ var R=G.riders[id]; return {id:id,name:R.name,human:R.kind==="human",edge:R.edge|0,rt:ratingOf(G,id)}; }), tin=timeInfo(G,RG,r);
@@ -355,7 +359,7 @@ function firstLap(G,info){
   var rate2=si.Tlap/p, flG=si.T1/rate2, tau=si.th/si.T1;   /* flG: lap 1's road at the later laps' pace (model seconds); tau: the standing start's share of it */
   var lo=flG*(tau+(1-tau)/(1+FL_BAND)), hi=flG*(tau+(1-tau)/(1-FL_BAND));   /* the first laps whose ride after turn 1 is within the band of lap 2 */
   var fl=info.fl>0?info.fl*pace:flG; fl=Math.max(lo,Math.min(hi,fl));
-  info.fl=Math.round(fl/pace*1000)/1000; info.t1=Math.round(si.th/rate2/fl*10000)/10000;
+  info.fl=Math.round(fl/pace*1000)/1000; info.t1=Math.round(si.th/rate2/fl*10000)/10000; if(si.lc) info.lc=si.lc;   /* (lc, brief 91: the launch off the gate; only a race with "Fast gate start" on uses it, beat.js) */
   var CZ=MX.Causes||(typeof require==="function"?require("./causes.js"):null); if(CZ&&si.C) try{ var hz=CZ.places(si.C,info.t1); if(hz) info.hz=hz; }catch(e){}   /* (brief 98: every fall has a reason: the places of this course where one can happen, on the course the 3D view builds) */
 }
 /* mxbeat: the race's real format (ACTION-PLAN-v3.md 2.4): "M min + K laps" = a timed race (the clock runs M minutes, x 0.5 at Half length, then the
@@ -621,7 +625,7 @@ function nextSeason(G,D2,index,o){
     }
     return {name:R.name,num:n,bike:R.bike}; });
   var seed=((G.rs^Math.imul(+D2.year||1,0x9E3779B1))+0x7F4A7C15)>>>0;
-  var G2=newSeason(D2c,index,clone(o||G.o),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
+  var G2=newSeason(D2c,index,gateStart(clone(o||G.o)),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
   if(hl.length>MAXH) addHumans(G2,hl.slice(MAXH));
   /* every person keeps his own number (it comes back when he loses #1) and his seasons, titles and wins */
   var people={}, lines=[];

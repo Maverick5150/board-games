@@ -356,6 +356,7 @@ export function commit(R,cam,dt,hp){
       else score=1e4-vz; }
     else score=i;
     if(R.me[i]) score*=0.3;
+    if(R.lod[i]===1) score-=1.5;   /* brief 91 round 1: a rider who has the full model keeps it unless another is at least 1.5 m nearer (a row is 1 m apart; the camera moving along it must not swap them) (a standing row: every rider about as far from the lens, the choice flipped with every tiny move: numbers and helmet stripes popped on and off) */
     if(R.force===i) score=-1e3;   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
     order.push(i,score); }
   /* sort the (index, score) pairs by score (n is at most 40) */

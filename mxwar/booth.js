@@ -86,9 +86,9 @@ function fallNow(evs){ var c=[], i, e; for(i=0;i<evs.length;i++){ e=evs[i]; if(!
 var OPENING={show_open:1,party_welcome:1,smx_playoff:1,triple_crown:1,championship_math:1,race_intro_heat:1,race_intro_semi:1,race_intro_lcq:1,race_intro_qual:1,race_intro_main:1,race_intro_moto:1,engines:1,
   season_story:1,career_note:1,analyst_pick:1,rival_gate:1};   /* mxann4: the storylines coming in, the person's earlier seasons, the pick */
 OPENING.quali_open=OPENING.quali_story=OPENING.wes_pick=OPENING.talk_place=1;   /* fix61: today's qualifying, Wes's favorite, a fact about the place */
-var T={openMin:1800,openMax:32000,openTail:600,lineupAfter:1500,stageMin:900,noLine:900,boardHold:1800,boardCap:11000,sideHoldLo:2600,sideHoldHi:4200,sideCap:14000};
+var T={openMin:1800,openMax:32000,openTail:600,lineupAfter:1500,stageMin:900,noLine:900,boardHold:1800,boardCap:11000,sideHoldLo:2600,sideHoldHi:4200,sideCap:14000,rev:2200,after:1500};   /* rev: the engines' rev before the drop (brief 91); after: the booth stays quiet this long after the drop */
 /* Game speed Fast: the same show, about a third shorter (the opening is let run to 14 s, the holds are half as long: the gate drops after about 24 s instead of 37-40 s); Medium and Slow keep the full procedure */
-var TFAST={openMin:1500,openMax:14000,openTail:400,lineupAfter:1200,stageMin:700,noLine:600,boardHold:900,boardCap:6000,sideHoldLo:1400,sideHoldHi:2400,sideCap:8000};
+var TFAST={openMin:1500,openMax:14000,openTail:400,lineupAfter:1200,stageMin:700,noLine:600,boardHold:900,boardCap:6000,sideHoldLo:1400,sideHoldHi:2400,sideCap:8000,rev:1800,after:1200};
 
 function create(o){
   o=o||{};
@@ -96,6 +96,7 @@ function create(o){
   var now=o.now||function(){ return g.performance&&g.performance.now?g.performance.now():Date.now(); };
   var storeKey=o.store===false?null:(o.storeKey||KEY);
   var S=cleanSettings(storeKey?lsGet(storeKey):null);
+  var hushT=0;   /* brief 91: the booth says nothing from the start of the engines' rev until a moment after the drop (0 = off; Infinity = the rev is on; else the wall time it ends) */
   var ann=null, inflight=0, held=false, quiet=false, fed={}, strips=[], gate=null, timer=0;
   var B={_inflight:function(){ return inflight; }};
 
@@ -117,6 +118,7 @@ function create(o){
     function told(){ try{ if(A) A.lineDone(id,now()); }catch(e){} }
     function fin(){ if(done) return; done=true; if(onAir===line) onAir=null; inflight=Math.max(0,inflight-1); if(fly) fly.wait.push(told); else told(); }   /* (during the flight the commentator is told afterwards: his next line waits) */
     inflight++;
+    if(hushT&&(hushT===Infinity||now()<hushT)){ setTimeout(fin,0); return; }   /* brief 91: the engines rev, the gate drops: nothing is said over them */
     if(!on()||held||quiet||(g.document&&g.document.hidden)){ setTimeout(fin,0); return; }   /* nothing is said over a menu, with the announcers Off or on a hidden page */
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
@@ -329,25 +331,37 @@ function create(o){
       B.feed(op.G,[{e:"race",ri:op.G.ri,key:op.G.rkey,label:op.label||"",kind:rc.kind,n:rc.n,len:rc.o?rc.o.len:0,riders:(op.G.rmap||[]).slice()}]);
     }
     function enter(stage){ st.stage=stage; st.stageAt=st.last; st.phased=false; st.qs=0; try{ if(typeof op.stage==="function") op.stage(stage); }catch(e){} }
+    /* brief 91: THE REV. The engines rev for Tk.rev before every drop: op.rev(ms) starts it (the view and its sound); the booth is silent from then on. In the sideways stage it starts that long before the hold ends, so the drop time
+       (the wait the stage already had) does not move; a tap that drops the gate at once, or a drop with no stage left, gets the same revs first and the drop follows when they are up */
+    function startRev(){
+      if(st.revd) return;
+      var r=false; try{ r=typeof op.rev==="function"?op.rev(Tk.rev):false; }catch(e){ r=false; }
+      /* "wait" = a 3D picture is wanted but still loading (round 1: it used to count as "no 3D view" and the gate dropped in silence): asked again at every tick, for 20 s at most */
+      if(r==="wait"){ if(!st.revWait) st.revWait=st.last; if(st.last-st.revWait<20000){ st.stage="rev"; return; } r=false; }
+      st.revd=true; st.revAt=st.last; st.stage="rev"; hushT=Infinity; if(V) try{ V.stop(); }catch(e){}
+      if(r===false){ st.revAt=st.last-Tk.rev; hushT=0; }   /* (false = no 3D view to rev: no wait) */
+    }
     function dropNow(){
       if(st.done||st.cancelled) return;
+      if(typeof op.rev==="function"){ if(!st.revd) startRev(); if(!st.revd||st.last-st.revAt<Tk.rev) return; }
       st.stage="drop";
       var ok=true; try{ ok=typeof op.drop==="function"?op.drop()!==false:true; }catch(e){ ok=true; }
-      if(ok){ st.done=true; if(gate===G2) gate=null; }   /* not ok = the page is busy (a battle plays): asked again at the next tick */
+      if(ok){ st.done=true; hushT=now()+Tk.after; if(gate===G2) gate=null; }   /* not ok = the page is busy (a battle plays): asked again at the next tick */
     }
     /* one stage of the call: its commentator phase once, then the line made and spoken, then a hold, then the next stage */
-    function callStage(ev,phase,holdLo,holdHi,cap,next){
+    function callStage(ev,phase,holdLo,holdHi,cap,next,withRev){
       var sa=st.last-st.stageAt;
       if(!st.phased){ st.phased=true; st.since=st.last; st.holdMs=holdLo+Math.random()*(holdHi-holdLo); B.phase(phase); }
       var set={}; set[ev]=1; set.lineup_gate=1;
       if(quietNow(set)){ if(!st.qs) st.qs=st.last; } else st.qs=0;
       var made=lineMade(ev,st.since), hold=made?st.holdMs:Tk.noLine;
+      if(withRev&&typeof op.rev==="function"){ hold=Math.max(hold,Tk.rev+200); if(sa>=Tk.stageMin&&((st.qs&&st.last-st.qs>=hold-Tk.rev)||sa>=cap-Tk.rev)){ startRev(); return; } }   /* (the revs start the last Tk.rev of the hold) */
       if(sa>=cap||(sa>=Tk.stageMin&&st.qs&&st.last-st.qs>=hold)) next();
     }
     var G2={
       state:function(){ return {stage:st.stage,openDone:st.openDone,done:st.done,cancelled:st.cancelled,people:st.people}; },
       people:function(p){ st.people=!!p; },
-      cancel:function(){ st.cancelled=true; st.done=true; if(gate===G2) gate=null; },
+      cancel:function(){ st.cancelled=true; st.done=true; if(hushT===Infinity) hushT=0; if(gate===G2) gate=null; },
       /* a tap: the opening still playing = skip it (to the sideways call); the opening over = run the board; during the board = drop now. A double tap
          (two taps within 0.8 s) counts as one: it must not skip the whole show by accident */
       go:function(){
@@ -360,7 +374,7 @@ function create(o){
         if(st.done||st.cancelled) return;
         var dt=t-st.last; if(dt<0) dt=0; if(dt>1500) dt=1500;   /* a gap between ticks (a hidden page, a Menu) is not time spent waiting */
         st.last+=dt;
-        if(st.stage==="drop"){ dropNow(); return; }
+        if(st.stage==="drop"||st.stage==="rev"){ dropNow(); return; }
         if(!st.people&&st.last-st.t0>100000){ dropNow(); return; }   /* a safety net: Auto / watching never waits longer than the longest procedure (about 60 s) plus a margin */
         if(st.stage==="open"){
           var el=st.last-st.t0;
@@ -371,7 +385,7 @@ function create(o){
             else if(!st.lineupAt&&wait>=Tk.lineupAfter){ st.lineupAt=st.last; B.phase("lineup"); }   /* the gate-pick talk fills the wait for the person's tap */
           }
         } else if(st.stage==="board") callStage("board_30","board30",Tk.boardHold,Tk.boardHold,Tk.boardCap,function(){ enter("side"); });
-        else if(st.stage==="side") callStage("board_sideways","sideways",Tk.sideHoldLo,Tk.sideHoldHi,Tk.sideCap,dropNow);
+        else if(st.stage==="side") callStage("board_sideways","sideways",Tk.sideHoldLo,Tk.sideHoldHi,Tk.sideCap,dropNow,true);
       }
     };
     gate=G2;

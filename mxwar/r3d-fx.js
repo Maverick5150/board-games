@@ -37,7 +37,7 @@ const TIERS={
   medium:{n:"medium", specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
   low:   {n:"low",    specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
   ultra: {n:"ultra",  specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
-  stick: {n:"stick",  specks:1400, spk:0.55, clods:160,  puffs:40,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.22, maxPx:9,  bank:0.10, size:1.7}
+  stick: {n:"stick",  specks:1400, spk:0.55, clods:160,  puffs:110, puffsRace:40, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.22, maxPx:9,  bank:0.10, size:1.7}
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
 function tierOf(o){
@@ -361,6 +361,7 @@ export function createFx(opts){
 
   /* ================= SPRITES: dust puffs and haze, one instanced draw call ================= */
   const NPF=T.puffs, NHZ=T.haze, NS=NPF+NHZ, H0=NPF;
+  let PCe=T.puffsRace||NPF;   /* brief 91 round 2: the dust the emitters may keep alive: the whole pool (110 on the Fire TV tier) for the revs and the first seconds of the start only, then the tier's race pool (40: the cost the stick has always paid) */
   const sPos=new Float32Array(NS*3), sVel=new Float32Array(NS*3), sLife=new Float32Array(NS), sMax=new Float32Array(NS), sSize=new Float32Array(NS), sGrow=new Float32Array(NS), sA0=new Float32Array(NS),
     sDrag=new Float32Array(NS), sBuoy=new Float32Array(NS);
   const aA=new Float32Array(NS*4), aB=new Float32Array(NS*4), aC=new Float32Array(NS*4), aD=new Float32Array(NS*4);
@@ -398,7 +399,7 @@ export function createFx(opts){
   }
   /* a puff of dust: radius r0 growing, a life, a peak alpha, a variant of the atlas; gy = the ground under it (the shader thins it with height) */
   function puff(x,y,z,vx,vy,vz,r0,grow,life,alpha,col,buoy,drag,gy){
-    if(NPF<1) return; const k=nextPf; nextPf=(nextPf+1)%NPF; const m=0.88+0.24*rnd();
+    if(NPF<1) return; const k=nextPf; nextPf=(nextPf+1)%PCe; const m=0.88+0.24*rnd();
     sprite(k,x,y,z,vx,vy,vz,r0,grow,life,alpha,[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,drag==null?1.5:drag,buoy==null?0.2:buoy,gy==null?y-0.3:gy);
   }
   function haze(x,y,z,vx,vy,vz,r0,grow,life,alpha,col,gy){
@@ -564,6 +565,14 @@ export function createFx(opts){
     for(let k=0;k<nP;k++){ const a=(k/nP+rnd()*0.3)*6.283, sp=0.8+2.4*rnd(), fw=v*(0.12+0.3*rnd()); puff(x+Math.cos(a)*0.3,g+0.3+0.35*rnd(),z+Math.sin(a)*0.3,Math.cos(a)*sp+cth*fw,0.45+0.9*rnd(),Math.sin(a)*sp+sth*fw,(0.5+0.3*rnd())*1.6,(0.9+0.5*rnd())*1.3,2.1+1.2*rnd(),0.34+0.18*rnd(),COL.dust,0.22,1.2,g); }   /* (polish, N4: the crash cloud 1.6x / 1.3x) */
     burst.push([x,g,z,0.9]); if(burst.length>6) burst.shift();
   };
+  /* brief 91: the rev before the drop: a thin blue-grey wisp out of the silencer, more as the revs climb (rv 0..1; x, y, z the silencer's end, dx, dz the way the bike points); a few per second per bike, the tier's rate, the same pool as the dust (nothing else puffs on the gate) */
+  FX.early=function(on){ PCe=on?NPF:(T.puffsRace||NPF); };   /* (race3d.js: the gate and the first 3 s after the drop) */
+  FX.revPuff=function(x,y,z,dx,dz,rv,dt,i){
+    /* (round 1: it was a faint haze, alpha 0.10-0.22 at 1.2-8 puffs a second: 7 of 255 on the picture. Now a grey-blue plume, about 0.8 m wide a metre behind the bike on the 720-line picture, thicker as the revs climb) */
+    const e=recOf(i); e.rA=(e.rA||0)+(3+11*rv)*Math.min(dt,0.1)*RATE*PS.p; let n=e.rA|0; e.rA-=n; if(n>2) n=2;
+    while(n-->0){ const sp=0.9+2.0*rnd()*rv; puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.18+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.12+0.05*rnd(),1.0+0.5*rnd(),0.8+0.4*rnd(),0.30+0.22*rv+0.06*rnd(),[0.80,0.82,0.86],0.12,2.0,y-0.5); }
+  };
+
   /* brief 100: the kick-start catches: a puff of blue-grey exhaust smoke out of the silencer (x, y, z: its end; dx, dz: the way the bike points; n: 0 the first bang, 1 and 2 the blips) */
   FX.kickPuff=function(x,y,z,dx,dz,n){
     const k=n===0?5:3;
@@ -615,7 +624,7 @@ export function createFx(opts){
     let lk=0; for(let k=0;k<NK;k++){ const o=k*4; if(simT-kP[o+3]<kV[o+3]) lk++; } liveK=lk;
     /* the regulator: a pool that is filling up slows its emitters down (so 22 riders on the gate share the budget); the budget scales it all */
     FRAME++; const bd=FX.budget*(LIVE&&LIVE.particleScale!=null?clamp(LIVE.particleScale,0.05,1):1);
-    PS.c=clamp(1.7*(1-cLive/NC),0.08,1)*bd; PS.k=clamp(1.6*(1-liveK/NK),0.06,1)*bd; PS.p=clamp(1.7*(1-liveP/Math.max(1,NPF)),0.06,1)*bd; PS.h=NHZ?clamp(1.7*(1-liveH/NHZ),0.05,1)*bd:0;
+    PS.c=clamp(1.7*(1-cLive/NC),0.08,1)*bd; PS.k=clamp(1.6*(1-liveK/NK),0.06,1)*bd; PS.p=clamp(1.7*(1-liveP/Math.max(1,PCe)),0.06,1)*bd; PS.h=NHZ?clamp(1.7*(1-liveH/NHZ),0.05,1)*bd:0;
   };
 
   function stepOnce(h){

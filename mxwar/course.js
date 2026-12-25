@@ -476,10 +476,12 @@ function startPath(C,Lo){
   var St={n:0,L:0};
   if(P){
     St=resample(P,false,C.ds);
+    if(S.fwd>0){ var fw=Math.min(St.n-40,Math.round(S.fwd/St.ds)); if(fw>0){ ["x","z","y","th","k"].forEach(function(q){ St[q]=St[q].slice(fw); }); St.n-=fw; } }   /* (brief 91: the gate a few metres further on: layouts.js GATE_FWD) */
     St.L=(St.n-1)*St.ds;
     /* the start's width: the gate's width at the gate, easing to the loop's width by the first turn */
     var gw=S.gateW||24, nw=St.n; St.hw=new Float64Array(nw);
     for(var i=0;i<nw;i++){ var s=i*St.ds; St.hw[i]=S.hwA?lerpA(S.hwA,i/Math.max(1,nw-1),false):lerp(gw/2,(Lo.width||7.5)/2,sstep(S.narrow0||10,S.narrow1||(St.L*0.75),s)); }
+    oneRow(St,C.kind==="outdoor"?ROW_MX:ROW_SX);
   } else if(Lo.startLen){
     /* the gate on the loop (the shared format): the start straight is the loop itself, widened for the gate */
     var g0=S.join||0;
@@ -497,18 +499,72 @@ function startPath(C,Lo){
     if(k<m){ var R=1/Math.max(1e-4,Math.abs(St.k[k])); vm[k]=Math.min(Lo.vtop||(C.kind==="outdoor"?23:18),Math.sqrt((4.0+4)*R)); fx[k]=0; }
     else { var li=((ji+(k-m))%C.N+C.N)%C.N; vm[k]=C.vmax[li]; fx[k]=C.fix[li]; }
   }
-  v[0]=0;
-  for(k=1;k<=tot;k++){ var a=k-1; var acc=Math.sqrt(v[a]*v[a]+2*accel(v[a],0,Lo.acc)*C.ds*(a<m?1.15:1)); v[k]=fx[k]?fx[k]:Math.min(vm[k],acc); }
-  for(k=tot-1;k>=1;k--){ var dec=Math.sqrt(v[k+1]*v[k+1]+2*BRAKE*C.ds); v[k]=fx[k]?fx[k]:Math.min(v[k],dec,vm[k]); }
-  /* the end of lap 1 meets the flying lap at the line */
-  v[tot]=C.v[0];
-  var t=new Float64Array(tot+1); t[0]=0;
-  for(k=0;k<tot;k++) t[k+1]=t[k]+C.ds/Math.max(0.6,(v[k]+v[k+1])/2);
-  C.v1=v; C.t1=t; C.n1=St.n; C.D1=tot*C.ds; C.T1=t[tot];
+  function prof(){
+    v[0]=0;
+    for(k=1;k<=tot;k++){ var a=k-1; var acc=Math.sqrt(v[a]*v[a]+2*accel(v[a],0,Lo.acc)*C.ds*(a<m?1.15:1)); v[k]=fx[k]?fx[k]:Math.min(vm[k],acc); }
+    for(k=tot-1;k>=1;k--){ var dec=Math.sqrt(v[k+1]*v[k+1]+2*BRAKE*C.ds); v[k]=fx[k]?fx[k]:Math.min(v[k],dec,vm[k]); }
+    /* the end of lap 1 meets the flying lap at the line */
+    v[tot]=C.v[0];
+    var t=new Float64Array(tot+1); t[0]=0;
+    for(k=0;k<tot;k++) t[k+1]=t[k]+C.ds/Math.max(0.6,(v[k]+v[k+1])/2);
+    return {v:v,t:t,T:t[tot]};
+  }
+  C.n1=St.n; C.D1=tot*C.ds; C.asis=!!(S.asis&&St.n); C.traced=prof(); C.ridden=null; road(C,false);
+  if(C.asis){ evenStart(St); vm=vm.slice(); v=new Float64Array(tot+1); for(k=0;k<m;k++) vm[k]=Math.min(Lo.vtop||(C.kind==="outdoor"?23:18),Math.sqrt(8/Math.max(1e-4,Math.abs(St.k[k])))); C.ridden=prof(); }
+  C.vm1=vm; C.acc1=Lo.acc||1;   /* (vm1, acc1: the road's own limits on lap 1, for the launch below) */
   /* brief 76 (fix25, the outdoor slip frame): lap 1's loop part is nl samples long (rounded) but the road from the join to the line is d0, up to half a sample (0.25 m) more or less, so at
      the line a bike was drawn 0.24 m BACK along the loop in one frame (Southwick: s 0.19 -> 0.05; a stall drawn up to 164 deg off the path, every rider, every lap 1 -> 2). The loop
      position on lap 1 is stretched by k1 (0.9999 .. 1.0001) so it reaches the line exactly at D1. Drawing only: D1, T1, the profile and the lap times are as before */
   C.k1=nl>0&&C.kind==="outdoor"?d0/(nl*C.ds):1;   /* (outdoor courses for now: the stadium lab stays as it was, brief 76; the same seam is there, queued) */
+}
+/* brief 91: which times lap 1 goes by (v1, t1, T1). A measured or traced start road has small kinks; as traced each of them is a slow spot (one "allowed" 13 km/h where the road that is ridden allows 34). C.traced = with them: every
+   race made before the gate start, and every race with the row Off, is timed and drawn by it as ever. C.ridden = the evened road: only a race with the gate start goes by it (its launch and its drawing, race3d.js setModel) */
+function road(C,ridden){ var R=ridden&&C.ridden?C.ridden:C.traced; if(R){ C.v1=R.v; C.t1=R.t; C.T1=R.T; } return C; }
+/* brief 91: ONE EQUAL ROW (the CEO: "all riders lined up equally on the gate"): the start is at least this wide (half, in metres) at the gate: 22 riders in a stadium, 40 outdoors, about 1 m each. A traced start that is narrower
+   (it stands on the lap's own lane, or a lane runs beside it: 9 of 175, the ground there is flat) is as wide at the gate and closes in to its own width over the first 45 m (outdoors 14) */
+var ROW_SX=10.04, ROW_MX=19.4;
+function oneRow(St,need){ var a=Math.min(St.n-1,Math.round(2/St.ds)), i, w; if(St.hw[a]>=0.93*need) return; var to=need===ROW_MX?14:Math.min(45,0.6*St.L); for(i=0;i<St.n;i++){ w=lerp(need,St.hw[i],sstep(4,to,i*St.ds)); if(w>St.hw[i]) St.hw[i]=w; } }
+/* the rows on the gate (race3d.js gridBuild: the riders, r3d-world.js gateBuild: the pads): hw = the start's half width there. ONE row, about 1 m between neighbours; only where the field is far too big for the gate (the 40 riders
+   of a Triple Crown night's qualifying race on a stadium's 20 m) two rows, one behind the other, a bike's length apart */
+function gateRows(n,hw){ var use=Math.max(1.5,hw-0.55), one=n<=11||2*use/Math.max(1,n-1)>=0.86, rows=one?1:Math.ceil(n/(Math.floor(2*use/0.9)+1)), per=Math.ceil(n/rows); return {use:use,rows:rows,per:per,P:Math.min(n>11?1.0:2.0,2*use/Math.max(1,per-1)),back:2.35}; }
+/* brief 91: a measured start road has small kinks (a few centimetres every 3 m: the points are rounded to 10 cm). On a line 4 m wide nobody sees them; on a gate 40 m wide a rider 15 m from the middle swings like the
+   end of a lever: his speed over the ground jumped by half and more, again and again, in the first 30 m. The line is evened out over about 7 m (its two ends stay where they are), for the road that is drawn and ridden;
+   the times as traced (C.traced) stay as they are */
+function evenStart(St){
+  var n=St.n, W=Math.round(7/St.ds), q, i, j, A=[St.x,St.z];
+  if(n<4*W) W=Math.floor(n/4); if(W<2) return;
+  for(q=0;q<2;q++) for(var pass=0;pass<3;pass++){ var a=A[q], b=new Float64Array(n);
+    for(i=0;i<n;i++){ var wi=Math.floor(W*Math.min(1,(n-1-i)*St.ds/25)), s=0; for(j=-wi;j<=wi;j++) s+=i+j<0?2*a[0]-a[-i-j]:a[i+j]; b[i]=s/(2*wi+1); }   /* (less and less over the last 25 m: the bend into the lap stays) */
+    for(i=0;i<n;i++) a[i]=b[i]; }
+  for(i=0;i<n;i++){ var p0=Math.max(0,i-1), p1=Math.min(n-1,i+1); St.th[i]=Math.atan2(St.z[p1]-St.z[p0],St.x[p1]-St.x[p0]); }
+  var w=Math.max(1,Math.round(2/St.ds)), K=new Float64Array(n); for(i=0;i<n;i++){ var u=Math.max(0,i-w), v=Math.min(n-1,i+w), d=St.th[v]-St.th[u]; while(d>PI) d-=TAU; while(d<-PI) d+=TAU; K[i]=d/((v-u)*St.ds); }
+  St.k=smooth(K,Math.max(1,Math.round(3/St.ds)),false);
+}
+/* ---------------- brief 91: THE LAUNCH (the CEO, 2026-12-23: "as soon as that gate drops the riders go quick! There should be no delay") ----------------
+   The standing start above is the gentle drive of a lap simulation (0 to 50 km/h in 3.7 s). This is how a race bike leaves the gate: full gas at once (LA0 m/s^2, less by LA1 for every m/s: 0 to 50 km/h in about
+   2.2 s), up to the road's own speed limit, off the gas only for turn 1. rate = course seconds per race second (the race's pace); th = the course time of turn 1 (as race3d.js tauPr and layouts.js startInfo have it).
+   -> {T: ms from the drop to turn 1, q: the share (of 10000) of the road's time to turn 1 that is ridden after every T / (q.length - 1) ms}. It is the SHAPE of the front rider's start in the race model (beat.js lcF);
+   the view turns the share back into metres with dOfT, so what is drawn, timed and called is this one ride. The road's profile (v1, t1) is not touched: races saved before ride and look as they did */
+var LA0=7.6, LA1=0.17;
+function launch(C,rate,th){
+  var was=C.t1; road(C,true); if(C.ridden) th=Math.max(0.05*C.T1,Math.min(0.6*C.T1,tOfD(C,C.hsD)));   /* (the share of the road that is ridden: race3d.js draws a race with the gate start by it) */
+  try{ return launch1(C,rate,th); } finally { road(C,was!==C.traced.t); }
+}
+function launch1(C,rate,th){
+  var ds=C.ds, t1=C.t1, kh=1, k, q=rate>0?rate:1, h=0.005; while(kh<t1.length-1&&t1[kh]<th) kh++;
+  var cap=new Float64Array(kh+1); cap[kh]=C.v1[kh]; for(k=kh-1;k>=0;k--) cap[k]=Math.min(C.vm1[k],Math.sqrt(cap[k+1]*cap[k+1]+2*BRAKE*ds));
+  function capAt(D){ var f=D/ds, i=Math.floor(f); return i>=kh?cap[kh]:cap[i]+(cap[i+1]-cap[i])*(f-i); }
+  var v, D, tau, off, n, T, vm, e, cor=1e9;   /* (cor: the first real corner: a bend that takes more than a fifth of his speed) */
+  function ride(first){ v=0; D=0; tau=[0]; off=false; n=0; T=0; vm=0; e=0;
+    while(n<12000){ var a=off?q*q*accel(v/q,0,C.acc1)*1.15:Math.max(1.5,LA0-LA1*v), w=v+a*h, c=q*capAt(D+v*h); if(w>c){ if(c<v-1e-9) off=true; w=c; }   /* (off: he is on the brakes for turn 1: from there the lap's own drive) */
+      D+=(v+w)/2*h; v=w; n++; if(D<cor){ if(v>vm) vm=v; if(v>=0.985*vm) e=D; else if(first&&v<0.8*vm) cor=D; } var x=tOfD(C,D); tau.push(x); if(x>=th){ T=(n-1+(th-tau[n-1])/Math.max(1e-9,x-tau[n-1]))*h; break; } } }
+  ride(true);
+  /* THE SPEED ONLY CLIMBS up to the brakes for turn 1, or for a real corner before it (e): a mild bend in the start road before them (Ironman: one long right-hander, 20 m/s allowed at its start, 17.7 in its middle, 21 behind it) is ridden at the speed of its
+     tightest spot from the first metre he has it, never braked for (he braked at up to 9 m/s^2 for it in the middle of the start) */
+  if(T>0){ for(k=Math.min(kh,Math.floor(e/ds))-1;k>=0;k--) if(cap[k]>cap[k+1]) cap[k]=cap[k+1]; ride(false); }
+  if(!(T>0)) return null;
+  T=Math.round(T*100)*10; var m=Math.max(4,Math.round(T/100)), out=[0]; for(k=1;k<m;k++){ var g=k*T/m/1000/h, j=Math.min(tau.length-2,Math.floor(g)); out.push(Math.round(Math.min(1,(tau[j]+(tau[j+1]-tau[j])*(g-j))/th)*10000)); } out.push(10000);
+  return {T:T,q:out,e:Math.round(e*10)/10};   /* (e: the metres from the gate where the open straight ends: the brakes for the first corner) */
 }
 /* race distance D (the gate = 0; lap 1 ends at D1, then every lap is L) -> where the rider is */
 function atD(C,D,o){
@@ -526,15 +582,17 @@ function vOfD(C,D){
   if(D<C.D1){ var f=Math.max(0,D)/C.ds, i=Math.floor(f), j=Math.min(i+1,C.v1.length-1); return C.v1[i]+(C.v1[j]-C.v1[i])*(f-i); }
   var x=D-C.D1, n=Math.floor(x/C.L); return vAt(C,x-n*C.L);
 }
-/* the leader's clock: time since the gate drop at race distance D, and the inverse */
+/* the leader's clock: time since the gate drop at race distance D, and the inverse. (GCELL, brief 91: in the first 40 m from the gate a bike gathers speed evenly INSIDE each half metre of the road; it used to ride
+   every half metre at one speed: 1 m/s, then 3, then 4: a stair in the first second off the gate. The times at the half metres are as they were) */
+var GCELL=80;
 function tOfD(C,D){
   if(D<=0) return 0;
-  if(D<C.D1){ var f=D/C.ds, i=Math.floor(f); return C.t1[i]+(C.t1[Math.min(i+1,C.t1.length-1)]-C.t1[i])*(f-i); }
+  if(D<C.D1){ var f=D/C.ds, i=Math.floor(f), u=f-i; if(i<GCELL){ var a=C.v1[i], b=C.v1[i+1]; u=u*(a+b)/Math.max(1e-9,a+Math.sqrt(a*a+(b*b-a*a)*u)); } return C.t1[i]+(C.t1[Math.min(i+1,C.t1.length-1)]-C.t1[i])*u; }
   var x=D-C.D1, n=Math.floor(x/C.L); return C.T1+n*C.Tlap+tAt(C,x-n*C.L);
 }
 function dOfT(C,T){
   if(T<=0) return 0;
-  if(T<C.T1){ var A=C.t1, lo=0, hi=A.length-1; while(hi-lo>1){ var m=(lo+hi)>>1; if(A[m]<=T) lo=m; else hi=m; } return (lo+(T-A[lo])/Math.max(1e-9,A[lo+1]-A[lo]))*C.ds; }
+  if(T<C.T1){ var A=C.t1, lo=0, hi=A.length-1; while(hi-lo>1){ var m=(lo+hi)>>1; if(A[m]<=T) lo=m; else hi=m; } var u=(T-A[lo])/Math.max(1e-9,A[lo+1]-A[lo]); if(lo<GCELL){ var a=C.v1[lo], b=C.v1[lo+1]; u=u*(2*a+(b-a)*u)/Math.max(1e-9,a+b); } return (lo+u)*C.ds; }
   var x=T-C.T1, n=Math.floor(x/C.Tlap); return C.D1+n*C.L+sAt(C,x-n*C.Tlap);
 }
 /* lap n (1-based) starts at race distance: 0 for lap 1 (the gate), D1 + (n - 2) L after */
@@ -595,7 +653,7 @@ function gaps(order,cnt,lapT,o){
   return g;
 }
 
-MX.Course={build:build,ground:ground,frame:frame,airAt:airAt,wrap:wrap,sample:sample,tAt:tAt,sAt:sAt,vAt:vAt,vOfD:vOfD,atD:atD,tOfD:tOfD,dOfT:dOfT,
+MX.Course={build:build,ground:ground,frame:frame,airAt:airAt,wrap:wrap,sample:sample,tAt:tAt,sAt:sAt,vAt:vAt,vOfD:vOfD,atD:atD,tOfD:tOfD,dOfT:dOfT,launch:launch,road:road,gateRows:gateRows,
   lapStartD:lapStartD,dInLap:dInLap,startFrame:startFrame,gaps:gaps,hash:hash,rng:rng,turtle:turtle,spline:spline,G:G};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Course;
 })(typeof window!=="undefined"?window:globalThis);

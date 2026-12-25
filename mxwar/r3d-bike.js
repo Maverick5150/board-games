@@ -273,7 +273,7 @@ export function createBike(n,lo,mk,q){
     const s0=sets.find(S=>S.lod===0), s1=sets.find(S=>S.lod===1), far=buildFarBike();
     if(s0&&s1){ PARTS.forEach(k=>{ const src=s0.parts[k]; M["bk0_shadow_"+k]=prox(s0,d1[k],src); src.castShadow=false; }); }
     if(s1){ M.bk1_shadow=prox(s1,far,s1.parts.body); PARTS.forEach(k=>{ s1.parts[k].castShadow=false; }); } }
-  M.bk={n:n,lo:!!lo,sets:sets,cur:new Int8Array(n).fill(-1),lastI:1e9,hiMax:q.bikeHi!=null?q.bikeHi:(lo?0:4),dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
+  M.bk={n:n,lo:!!lo,sets:sets,cur:new Int8Array(n).fill(-1),lastI:1e9,hiMax:q.bikeHi!=null?q.bikeHi:(lo?0:4),nearMax:lo?14:0,cutN:1e9,dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
     /* the distances at which a bike leaves one level for the next (m): hysteresis of 8% */
     th:lo?[q.bikeLod&&q.bikeLod[0]||8]:(q.bikeLod&&q.bikeLod.length>1?q.bikeLod:[9.5,36]),sp:new Float32Array(n*2),
     /* milestone 2: the side-panel number atlas, each team's graphic style */
@@ -341,17 +341,20 @@ function lodOf(K,i,d){
   return l;
 }
 /* the close level of detail (LOD 0, 21.8k triangles a bike, drawn twice with the shadow pass) is for the nearest q.bikeHi bikes only: the cut distance is the N-th nearest of the last frame (polish step, director note D6: the tier flag the bike never read) */
-function capHi(K,l,d){ return (l===0&&!K.lo&&K.sets[0].lod===0&&(d>K.cutD||K.hiMax<=0))?1:l; }
+function capHi(K,l,d,i){ if(K.lo) return (l===0&&K.nearMax>0&&d>K.cutN*(K.cur[i]===0?1:0.9))?1:l;   /* (brief 91 round 1: the Fire TV tier draws the nearest K.nearMax bikes with the real wheels, the rest with the far bike: a crash shot with the whole field inside 10 m cost 22 mid bikes) */
+  return (l===0&&K.sets[0].lod===0&&(d>K.cutD||K.hiMax<=0))?1:l; }
 /* every frame starts with the first bike posed or hidden again (the riders are posed in order, each once a frame): the sets are emptied */
 function newFrame(K,i){ if(i<=K.lastI){ for(const S of K.sets){ S.cnt=0; for(const m of S.meshes){ m.count=0; m.visible=false; } if(S.blur){ S.blur.count=0; S.blur.visible=false; } }
-    const n=K.n, hm=K.hiMax; if(hm>0&&hm<n){ const a=Array.prototype.slice.call(K.dist); a.sort((x,y)=>x-y); K.cutD=a[hm-1]+0.001; } else K.cutD=1e9; K.dist.fill(1e9); }
+    const n=K.n, hm=K.hiMax, nm=K.lo?K.nearMax:0;   /* the cut distances = the hm-th / nm-th nearest of the last frame: one typed buffer made once, sorted in place (no array made per frame, round 2) */
+    if((hm>0&&hm<n)||(nm>0&&nm<n)){ const sb=K.sb||(K.sb=new Float32Array(n)); sb.set(K.dist); sb.sort(); K.cutD=hm>0&&hm<n?sb[hm-1]+0.001:1e9; K.cutN=nm>0&&nm<n?sb[nm-1]+0.001:1e9; } else { K.cutD=1e9; K.cutN=1e9; }
+    K.dist.fill(1e9); }
   K.lastI=i; }
 /* the bike's pose: B = the bike's world matrix; st = the per-frame state (compF, compR, spinF, spinR, lodD, mud, steer, k) */
 export function poseBike(M,i,B,st){
   const K=M.bk; newFrame(K,i);
   if(st.lodCut) K.cur[i]=-1;
   K.dist[i]=(st.lodD!=null&&isFinite(st.lodD))?st.lodD:1e9;
-  const li=capHi(K,lodOf(K,i,st.lodD),st.lodD); K.cur[i]=li;
+  const li=capHi(K,lodOf(K,i,st.lodD),st.lodD,i); K.cur[i]=li;
   const S0=K.sets[li], slot=S0.cnt++, cf=st.compF||0, cr=st.compR||0;
   /* how far the wheels turned since the last frame: past a spoke's spacing the spokes alias, so they fade (screen-door dither) as the wheel blurs */
   /* (brief 99: st.relod = the second pass of the frame, after the camera is placed (r3d-riders.js relod): the wheels' blur is the first pass's, the spin is not counted twice) */

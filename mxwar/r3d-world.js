@@ -89,9 +89,10 @@ function trussParts(len,y,x,steel,lamp,nLamps){ const P=[], cs=0.5, st=1.2;
 
 /* ---------------- the starting gate: a long beam, one pad per rider slot, the concrete pad behind it ---------------- */
 function gateBuild(C,look,n){
-  const Co=CO(), grp=new THREE.Group(), o={};
+  const Co=CO(), grp=new THREE.Group(), o={}; let steelMesh=null;
   let f; if(C.S&&C.S.n) f=Co.startFrame(C,C.gateAt||2,o); else f=Co.frame(C,C.join+(C.gateAt||0),o);
-  const th=f.th, gw=Math.max(n*0.9,C.gateW*0.92), slots=Math.max(n,Math.round(gw/0.9)), pad=gw/slots;
+  /* brief 91: one pad per rider of the front row, the riders' own pitch (course.js gateRows: the same rule as race3d.js gridBuild) */
+  const GR=Co.gateRows(n,f.hw||8), th=f.th, slots=GR.per, pad=GR.P, gw=slots*pad;
   const beamG=new THREE.BoxGeometry(0.16,0.16,gw+0.6); const beam=new THREE.Mesh(beamG,new THREE.MeshLambertMaterial({color:0x4a4d55})); beam.position.set(0,0.12,0); grp.add(beam);
   const padG=new THREE.BoxGeometry(0.05,0.55,pad*0.86); padG.translate(0,0.275,0);
   const pads=new THREE.InstancedMesh(padG,new THREE.MeshLambertMaterial({color:0xb9bcc4}),slots);
@@ -110,9 +111,9 @@ function gateBuild(C,look,n){
     for(const sd of [-1,1]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.34,7.2,0.34),steel),-0.35,3.6,sd*(span/2)), xf(steelPart(new THREE.BoxGeometry(0.9,0.12,0.9),steel,0.8),-0.35,0.06,sd*(span/2)));
     parts.push.apply(parts,trussParts(span,6.9,-0.35,steel,lamp,Math.max(6,Math.round(span/1.6))));
     const bw=span-0.6, bq1=bannerQuad(bw,1.8,PROPS.gate,1), bq2=bannerQuad(bw,1.8,PROPS.gate,-1); xf(bq1,-0.2,5.5,0); xf(bq2,-0.5,5.5,0); parts.push(bq1,bq2);
-    grp.add(propsMesh(parts)); }
+    steelMesh=propsMesh(parts); grp.add(steelMesh); }
   grp.position.set(f.x,(f.y||0)+0.01,f.z); grp.rotation.y=-th;
-  const state={grp:grp,pads:pads,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1};
+  const state={grp:grp,pads:pads,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
   state.set=function(a){ /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
     const M=new THREE.Matrix4(), Q=new THREE.Quaternion(), E=new THREE.Euler(), V=new THREE.Vector3(), S=new THREE.Vector3(1,1,1);
