@@ -85,15 +85,20 @@ function toYou(t){ t=String(t); if(!/\bYou\b/.test(t)) return t; LIST.forEach(fu
 /* the same in a few words, for the rider's own line ("Down: a bad rut. Back on the bike in 6 s") */
 var BRIEF={over:"too much gas on the jump",short:"came up short on the jump",nose:"landed on the front wheel",crook:"crossed up in the air",whoops:"lost the front in the whoops",swap:"swapped out in the whoops",rut:"a bad rut",hot:"too fast into the turn",contact:"contact with another rider"};
 function brief(why,o){ return why==="contact"&&o?"contact with "+o:BRIEF[why]||""; }
+/* number 8: THE WORDS SAY WHAT WAS SEEN. A planned touch can come out as a fall of his own in the 3D picture (the other rider was out of reach at that moment: race3d.js beginCrash): then the flag's line, the log, his own line and the phones say
+   that, not "contact with #X". The page hands over its view once (MX.Causes.eyes = function(){ return the view or null }); seen(seat, t, back): the last fall of that seat the picture drew, from back ms before the race clock t to 1.5 s after it, when it has
+   a reason: {why, o}, else null (no 3D picture, a fall that was not drawn: the model's word stands). now(G, seat, t) = beat.js whyNow with the picture's word over it */
+function seen(s,t,back){ try{ var V=MX.Causes.eyes?MX.Causes.eyes():null, L=V&&V.crashes?V.crashes():null, i, f; if(!L) return null; for(i=L.length-1;i>=0;i--){ f=L[i]; if(f.s!==s) continue; var d=t-f.T*1000; return f.why&&d<(back||9500)&&d>-1500?{ why:f.why, o:f.o>=0?f.o:-1 }:null; } }catch(e){} return null; }
+function now(G,s,t){ var w=MX.Beat&&MX.Beat.whyNow?MX.Beat.whyNow(G,s,t):null; return w?seen(s,t,48000)||w:null; }
 /* the yellow flag's line, on the solo page and on the Party TV: why its riders are down, in a few words ("too fast into the turn"; several who went down against each other: "they touched"). by = their seats, t = the moment they went down (ms, the flag's own),
    nm(seat) = plate and name. "" = a race without reasons, or not one reason for all of them: the pages' own line then */
 function flagWhy(G,by,t,nm){ var B=MX.Beat, tm=G&&G.tm, w=null, i, x; if(!B||!B.whyNow||!tm||tm.v!==4||!tm.hz||!by||!by.length) return "";
-  for(i=0;i<by.length;i++){ x=B.whyNow(G,by[i],t); if(!x||(w&&x.why!==w.why)) return ""; w=w||x; }
+  for(i=0;i<by.length;i++){ x=now(G,by[i],t); if(!x||(w&&x.why!==w.why)) return ""; w=w||x; }
   return by.length>1&&w.why==="contact"?"they touched":brief(w.why,by.length<2&&w.o>=0&&nm?nm(w.o):""); }
 /* the group a cause belongs to (the statistics, the cameras): landing | gas | whoops | rut | turn | contact */
 var GROUP={over:"gas",short:"landing",nose:"landing",crook:"landing",whoops:"whoops",swap:"whoops",rut:"rut",hot:"turn",contact:"contact"};
 /* how deep the ruts are for a share p of the round's program (0 = the first heat's gate .. 1 = the last flag): r3d-track.js nightLevels, the same curve without pow */
 function wear(p){ p=clamp(p,0,1); return 0.12+1.08*p*(0.55+0.45*p); }
-MX.Causes={LIST:LIST,IX:IX,U:U,places:places,xOf:xOf,told:told,TOLD:TOLD,toYou:toYou,brief:brief,BRIEF:BRIEF,flagWhy:flagWhy,GROUP:GROUP,wear:wear,slide:slide,sst:sst};
+MX.Causes={LIST:LIST,IX:IX,U:U,places:places,xOf:xOf,told:told,TOLD:TOLD,toYou:toYou,brief:brief,BRIEF:BRIEF,flagWhy:flagWhy,seen:seen,now:now,eyes:null,GROUP:GROUP,wear:wear,slide:slide,sst:sst};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Causes;
 })(typeof window!=="undefined"?window:globalThis);

@@ -132,7 +132,25 @@ const CTL_GLSL=["vec3 bkCtlR(vec3 p,float c,float wk,float pos){ vec3 P0, u=vec3
 "  else if(c<4.5){ P0=vec3("+f4(CTL.BP[0])+","+f4(CTL.BP[1])+",0.0); a=mod(floor(wk/1024.0+0.001),4.0)/3.0*"+f4(CTL.BP[2])+"; }",
 "  else { P0=vec3("+f4(CTL.GS[0])+","+f4(CTL.GS[1])+",0.0); float g=floor(wk/4096.0+0.0002); a=g<0.5?0.0:(g<1.5?"+f4(CTL.GS[2])+":"+f4(-CTL.GS[2])+"); }",
 "  P0*=pos; vec3 d=p-P0; float cs=cos(a), sn=sin(a); return P0+d*cs+cross(u,d)*sn+u*dot(u,d)*(1.0-cs); }",""].join("\n");
-const KICK_VS="float bkCt=floor(aMat.z*0.015625+0.001), bkMz=aMat.z-64.0*bkCt, bkWk=floor(instanceColor.g*0.5+0.0002);\nfloat bkRr=bkMz-32.0*step(31.5,bkMz); float bkLev=step(27.5,bkRr), bkFt=bkLev*step(0.187,position.z); float bkKc=floor(instanceColor.b*0.5+0.00002), bkKs=0.0, bkKf=0.0;\nif(bkKc>0.5){ float kq=bkKc-1.0, kf=floor(kq/64.0+0.0001); bkKs=(kq-64.0*kf)/63.0; bkKf=kf/3.0; }\n";
+/* number 8 (the CEO: "bike damage like in real life"): THE DAMAGE of a bike is one number D (0 = whole), read from how it hit the ground (r3d-crash.js damageOf) and kept until the flag; the shader finds it by the bike's index in uBkA[].w: no extra part, no extra draw call.
+   bits 0-2 how far a bar end is bent (0..7), 3 which one (1 = the right), 4 the number plate is gone, 5 the rear fender is broken off behind the seat, 6-7 a lever hangs down (1 the brake's, 2 the clutch's), 8-9 a wheel is out of true (1 front, 2 rear), 10 / 11 the plate / the fender lies on the ground
+   (r3d-riders.js looseStep). The replays carry it in the recorded mud number (mud + 4 D): r3d-riders.js poseRider, poseBike below. */
+export const DMG={BAR:7,RIGHT:8,PLATE:16,FENDER:32,LEVER:64,WHEEL:256,PLATE_LIES:1024,FENDER_LIES:2048};
+const BARP=[0.305,1.180,0.060], BARA=0.060, BART=0.024;   /* where the bar bends, how much a step of the bend is (rad): the end goes down and back, and how far the whole bar is twisted in its clamps */
+export const barTwist=D=>{ const b=D&7; return b?(D&8?1:-1)*b*BART:0; };
+/* a point of the bars (bike space) where the bent bar has it: o[k..k+2] in place */
+export function barBend(D,o,k){ const b=D&7; if(!b) return; const s=D&8?1:-1, z=o[k+2]*s, w=z<=0.05?0:z>=0.17?1:(z-0.05)/0.12; if(w<=0) return; const e=w*w*(3-2*w)*b*BARA, c=Math.cos(e), n=Math.sin(e), y=o[k+1]-BARP[1], q=z-BARP[2]; o[k+1]=BARP[1]+y*c-q*n; o[k+2]=(BARP[2]+y*n+q*c)*s; o[k]-=q*n*0.75; }
+/* the grip s (0 left, 1 right) in bike space, where bent and twisted bars have it, the wheel straight: o[k..k+2] (the rider's hands: r3d-rider-pose.js, r3d-getup.js) */
+export function gripAt(D,s,o,k){ const g=BIKE.GRIP; o[k]=g.x; o[k+1]=g.y; o[k+2]=s?g.z:-g.z; if(D){ barBend(D,o,k); const w=barTwist(D); if(w) steerXYZ(o[k],o[k+1],o[k+2],w,o,k); } return o; }
+/* how much more than the steering the bars are turned: twisted in their clamps, shaken by a front wheel out of true */
+export const barShake=(D,st)=>(((D>>8)&3)===1?0.030*Math.sin(st.spinF||0):0);
+const BREAK_GLSL=["vec3 bkBreak(vec3 p,float d,float ct,float mz){ float kd=floor((mod(mz+0.01,32.0)+0.5)/4.0), b=mod(d+0.01,8.0), s=mod(floor(d/8.0+0.001),2.0)*2.0-1.0, lv=mod(floor(d/64.0+0.0002),4.0); b=floor(b);",
+"  if(mod(floor(d/16.0+0.0005),2.0)>0.5&&(ct>5.5||(kd>5.5&&kd<6.5))) return vec3(0.42,1.0,0.0);",
+"  if(mod(floor(d/32.0+0.0003),2.0)>0.5&&kd>2.5&&kd<3.5&&p.x<-0.62){ float j=-0.655+0.028*sin(p.z*63.0); if(p.x<j) p=vec3(j,p.y>0.985?0.985:p.y,p.z); }",
+"  if(ct>0.5&&ct<2.5&&abs(lv-ct)<0.5){ vec2 P0=vec2("+CTL.LV[0].toFixed(4)+","+CTL.LV[1].toFixed(4)+"), q=p.xy-P0; p.xy=P0+vec2(0.42*q.x+0.91*q.y,-0.91*q.x*1.0+0.42*q.y); p.y-=0.30*max(0.0,abs(p.z)-"+CTL.LV[2].toFixed(3)+"); }",
+"  if(b>0.5&&p.y>1.150&&ct<5.5&&!(kd>5.5&&kd<6.5)){ float z=p.z*s, w=smoothstep(0.05,0.17,z); if(w>0.0){ float e=w*b*"+BARA.toFixed(4)+", c=cos(e), n=sin(e), y=p.y-"+BARP[1].toFixed(3)+", q=z-"+BARP[2].toFixed(3)+"; p=vec3(p.x-q*n*0.75,"+BARP[1].toFixed(3)+"+y*c-q*n,("+BARP[2].toFixed(3)+"+y*n+q*c)*s); } }",
+"  return p; }",""].join("\n");
+const KICK_VS="float bkDm=floor(uBkA[int(instanceColor.r)].w+0.5); float bkCt=floor(aMat.z*0.015625+0.001), bkMz=aMat.z-64.0*bkCt, bkWk=floor(instanceColor.g*0.5+0.0002);\nfloat bkRr=bkMz-32.0*step(31.5,bkMz); float bkLev=step(27.5,bkRr), bkFt=bkLev*step(0.187,position.z); float bkKc=floor(instanceColor.b*0.5+0.00002), bkKs=0.0, bkKf=0.0;\nif(bkKc>0.5){ float kq=bkKc-1.0, kf=floor(kq/64.0+0.0001); bkKs=(kq-64.0*kf)/63.0; bkKf=kf/3.0; }\n";
 const NBK=64;   /* bikes a race at most in the per-bike uniform arrays (a field is 22 to 40) */
 function bikeMaterial(lo,D,U){
   const T=tex(lo), std=!lo, phys=std&&getKitTier()==="high";
@@ -149,9 +167,9 @@ function bikeMaterial(lo,D,U){
     sh.uniforms.uMudCol={value:new THREE.Vector3(0.115,0.066,0.032)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
-      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\nif(bkLev>0.5) transformed=bkKick(transformed,bkKs,bkKf,bkFt,1.0); else if(bkCt>0.5) transformed=bkCtlR(transformed,bkCt,bkWk,1.0);")
-      .replace("#include <common>","#include <common>\n"+KICK_GLSL+CTL_GLSL+KEEP_VS_DECL+"attribute vec4 aMat;\nuniform vec4 uBkC["+NBK+"];\nuniform vec4 uBkA["+NBK+"];\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;")
+      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nif(bkLev>0.5) transformed=bkKick(transformed,bkKs,bkKf,bkFt,1.0); else if(bkCt>0.5&&bkCt<5.5) transformed=bkCtlR(transformed,bkCt,bkWk,1.0);\nif(bkDm>0.5) transformed=bkBreak(transformed,bkDm,bkCt,bkMz);")
+      .replace("#include <common>","#include <common>\n"+KICK_GLSL+CTL_GLSL+BREAK_GLSL+KEEP_VS_DECL+"attribute vec4 aMat;\nuniform vec4 uBkC["+NBK+"];\nuniform vec4 uBkA["+NBK+"];\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;")
       .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float sty=mod(kc.w,8.0), red=step(7.5,kc.w);\n  float wl=step(31.5,bkMz); float rr=bkMz-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd)); vec3 fc=sty>0.5&&sty<1.5?vec3(0.62):(sty>1.5&&sty<2.5?ka.rgb:kc.rgb); vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); }\nvMat=vec4(aMat.x,aMat.y,bkMz,aMat.w); vLoc=position; vNl=normal;");
     let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
     const f=n=>n.toFixed(4);
@@ -273,7 +291,7 @@ export function createBike(n,lo,mk,q){
     const s0=sets.find(S=>S.lod===0), s1=sets.find(S=>S.lod===1), far=buildFarBike();
     if(s0&&s1){ PARTS.forEach(k=>{ const src=s0.parts[k]; M["bk0_shadow_"+k]=prox(s0,d1[k],src); src.castShadow=false; }); }
     if(s1){ M.bk1_shadow=prox(s1,far,s1.parts.body); PARTS.forEach(k=>{ s1.parts[k].castShadow=false; }); } }
-  M.bk={n:n,lo:!!lo,sets:sets,cur:new Int8Array(n).fill(-1),lastI:1e9,hiMax:q.bikeHi!=null?q.bikeHi:(lo?0:4),nearMax:lo?14:0,cutN:1e9,dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
+  M.bk={n:n,lo:!!lo,sets:sets,cur:new Int8Array(n).fill(-1),lastI:1e9,hiMax:q.bikeHi!=null?q.bikeHi:(lo?0:4),nearMax:lo?14:0,cutN:1e9,dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),dm:new Int32Array(n),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
     /* the distances at which a bike leaves one level for the next (m): hysteresis of 8% */
     th:lo?[q.bikeLod&&q.bikeLod[0]||8]:(q.bikeLod&&q.bikeLod.length>1?q.bikeLod:[9.5,36]),sp:new Float32Array(n*2),
     /* milestone 2: the side-panel number atlas, each team's graphic style */
@@ -306,7 +324,7 @@ export function drawPlate(x,rr,fit,px,py,cell,R,t){
 }
 
 /* ---------------- posing ---------------- */
-const _a=new THREE.Vector3(), _b=new THREE.Vector3(), _c=new THREE.Vector3(), _q1=new THREE.Quaternion(), _s1=new THREE.Vector3(1,1,1);
+const _a=new THREE.Vector3(), _b=new THREE.Vector3(), _c=new THREE.Vector3(), _q1=new THREE.Quaternion(), _q2=new THREE.Quaternion(), _s1=new THREE.Vector3(1,1,1);
 const _m1=new THREE.Matrix4(), _m2=new THREE.Matrix4(), _m3=new THREE.Matrix4(), _S=new THREE.Matrix4(), _F=new THREE.Matrix4(), _fw=new THREE.Vector3();
 /* the number plates' fixed local matrices: the front plate (on the bars: it turns with them) and the two side plates */
 const PLATE_F=new THREE.Matrix4().compose(new THREE.Vector3(PLATE.X,PLATE.Y,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI/2,27*Math.PI/180,"ZYX")),new THREE.Vector3(PLATE.W,PLATE.H,1));   /* brief 99: parallel to the fork (27 deg), above the fender */
@@ -350,8 +368,10 @@ function newFrame(K,i){ if(i<=K.lastI){ for(const S of K.sets){ S.cnt=0; for(con
     K.dist.fill(1e9); }
   K.lastI=i; }
 /* the bike's pose: B = the bike's world matrix; st = the per-frame state (compF, compR, spinF, spinR, lodD, mud, steer, k) */
-export function poseBike(M,i,B,st){
+export function poseBike(M,i,B,st,dm){
   const K=M.bk; newFrame(K,i);
+  /* the damage: given (the live race) or taken out of the mud number (a replay's sample, the second pass of a frame: mud + 4 D; between two samples of a replay the number can fall between two codes for one picture: the last good one stands) */
+  let mud=st.mud||0, D=dm; if(D==null){ D=0; if(mud>=3.5){ D=Math.floor(mud/4+0.0005); mud-=4*D; if(mud>1.01||mud<-0.01||D>4095){ D=K.dm[i]; mud=0.5; } } } K.dm[i]=D;
   if(st.lodCut) K.cur[i]=-1;
   K.dist[i]=(st.lodD!=null&&isFinite(st.lodD))?st.lodD:1e9;
   const li=capHi(K,lodOf(K,i,st.lodD),st.lodD,i); K.cur[i]=li;
@@ -364,38 +384,33 @@ export function poseBike(M,i,B,st){
   for(const m of S0.meshes){ m.count=S0.cnt; m.visible=true; }
   /* this bike's colours and mud in its slot */
   const kc=(st.kc|0)>0?(st.kc|0):0; K.kc[i]=kc;   /* (brief 115: the low 9 bits are the kick lever's, the rest the controls') */
-  S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur+2*(kc>>9),Math.min(Math.max(st.mud||0,0.16),0.999)+2*(kc&511)); S0.col.needsUpdate=true;   /* (polish: a bike in a main event is never clean: a floor of dirt on the lower parts, as the cover's) */
-  if(i<NBK) K.U.c[i*4+3]=K.style[i]+(st.red?8:0);   /* the red plate follows st.red (V.setRed) */
+  S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur+2*(kc>>9),Math.min(Math.max(mud,0.16),0.999)+2*(kc&511)); S0.col.needsUpdate=true;   /* (polish: a bike in a main event is never clean: a floor of dirt on the lower parts, as the cover's) */
+  if(i<NBK){ K.U.c[i*4+3]=K.style[i]+(st.red?8:0); K.U.a[i*4+3]=D; }   /* the red plate follows st.red (V.setRed) */
   let delta=0;
   if(S0.far){ S0.far.setMatrixAt(slot,B); } else {
-    const P=S0.parts; delta=steerOf(st);
+    const P=S0.parts, wob=(D>>8)&3; delta=steerOf(st)+barShake(D,st);   /* (a front wheel out of true shakes the bars) */
     /* the steered frame S = B * steer; the lower fork slides up the fork axis by the compression */
     if(Math.abs(delta)>1e-4){ steerMatrix(delta,_m1); _S.multiplyMatrices(B,_m1); } else _S.copy(B);
-    P.body.setMatrixAt(slot,B); P.steer.setMatrixAt(slot,_S);
+    P.body.setMatrixAt(slot,B); if(D&7){ steerMatrix(delta+barTwist(D),_m1); _m2.multiplyMatrices(B,_m1); P.steer.setMatrixAt(slot,_m2); } else P.steer.setMatrixAt(slot,_S);   /* (bars twisted in their clamps: they stand askew while the wheel runs straight) */
     _a.copy(UA).multiplyScalar(cf); _m2.makeTranslation(_a.x,_a.y,_a.z); _F.multiplyMatrices(_S,_m2); P.fork.setMatrixAt(slot,_F);
     /* the front wheel: at the axle on the sliding fork, spinning about z */
-    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinF||0)); _a.copy(BIKE.FA).addScaledVector(UA,cf); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(_S,_m1); P.wheelF.setMatrixAt(slot,_m2);
+    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinF||0)); if(wob===1) _q1.multiply(_q2.setFromAxisAngle(_c.set(1,0,0),0.085)); _a.copy(BIKE.FA).addScaledVector(UA,cf); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(_S,_m1); P.wheelF.setMatrixAt(slot,_m2);
     if(S0.blur){ S0.blur.count=S0.cnt*2; S0.blur.visible=true; S0.blur.instanceColor.setXYZ(slot*2,blur,0,0); _m3.makeScale(BLUR_R[0],BLUR_R[0],1); _m1.multiplyMatrices(_m2,_m3); S0.blur.setMatrixAt(slot*2,_m1); }
     /* the swingarm pivots; the rear axle rides its arc */
     const sn=clamp((BIKE.RA.y+cr-BIKE.PIVOT.y)/ARM,-0.97,0.97), ang=-Math.asin(sn), rax=BIKE.PIVOT.x-ARM*Math.sqrt(1-sn*sn), ray=BIKE.PIVOT.y+sn*ARM;
     _q1.setFromAxisAngle(_c.set(0,0,1),ang); _m1.compose(BIKE.PIVOT,_q1,_s1); _m2.multiplyMatrices(B,_m1); P.swing.setMatrixAt(slot,_m2);
-    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinR||0)); _a.set(rax,ray,0); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(B,_m1); P.wheelR.setMatrixAt(slot,_m2);
+    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinR||0)); if(wob===2) _q1.multiply(_q2.setFromAxisAngle(_c.set(1,0,0),0.085)); _a.set(rax,ray,0); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(B,_m1); P.wheelR.setMatrixAt(slot,_m2);
     if(S0.blur){ S0.blur.instanceColor.setXYZ(slot*2+1,blur,0,0); _m3.makeScale(BLUR_R[1],BLUR_R[1],1); _m1.multiplyMatrices(_m2,_m3); S0.blur.setMatrixAt(slot*2+1,_m1); S0.blur.instanceColor.needsUpdate=true; S0.blur.instanceMatrix.needsUpdate=true; }
     /* the shock: from the linkage (it rises as the wheel does) to the frame mount */
     _a.copy(BIKE.SHOCK_TOP).sub(BIKE.SHOCK_BOT).normalize(); _b.copy(BIKE.SHOCK_BOT).addScaledVector(_a,clamp(cr/BIKE.TRAVEL,-0.45,1)*BIKE.SHOCK_STROKE).applyMatrix4(B); _c.copy(BIKE.SHOCK_TOP).applyMatrix4(B);
     _fw.set(1,0,0).transformDirection(B); bone(P.shock,slot,_b,_c,1,_fw);
   }
-  /* plates (fixed slots, 3 a bike): the front one turns with the bars, the sides stay on the panels */
-  if(Math.abs(delta)>1e-4){ steerMatrix(delta,_m1); _m3.multiplyMatrices(_m1,PLATE_L[0]); _m2.multiplyMatrices(B,_m3); } else _m2.multiplyMatrices(B,PLATE_L[0]);
-  M.plate.setMatrixAt(i*3,_m2);
-  for(let k=1;k<3;k++) M.plate.setMatrixAt(i*3+k,_Z);
+  /* (number 8: the plates' own meshes are only for plates that lie on the ground now: r3d-riders.js looseStep; the ones on the bikes are painted: below) */
   /* (milestone 2: the numbers are part of the bike now: the side panels and the curved front plate (steer group) are painted by the bike's shader from the rider's cell, with the mud,
-     the clear coat and the near-lens fade of the bike; the riders' flat plate quads are kept posed for old callers but not drawn: one draw call less) */
-  if(M.plate.visible) M.plate.visible=false;
+     the clear coat and the near-lens fade of the bike) */
 }
 export function hideBike(M,i){
   const K=M.bk; newFrame(K,i); K.cur[i]=-1; K.dist[i]=1e9;
-  for(let k=0;k<3;k++) M.plate.setMatrixAt(i*3+k,_Z);
 }
 /* how many bikes each level of detail holds this frame (tests, the viewer) */
 export function lodCounts(M){ return M.bk.sets.map(S=>S.cnt); }

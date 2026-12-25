@@ -12,10 +12,11 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
-import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle,workCode} from "./r3d-bike.js";
+import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
-import {newRig,poseRide,poseBody,poseKick,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
+import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
+export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
@@ -48,10 +49,11 @@ function atlas(riders,scale){
     x.fillStyle=R.me?"#ffd76a":R.red?"#ff6b6b":"#ffffff"; fit(t,cell-26,64); x.fillText(t,gx+cell/2,gy+cell/2+3);
     cells[R.s]={plate:p,decal:d,tag:g};
   });
+  const blank=k; x.fillStyle="#ffffff"; x.fillRect((blank%cols)*cell,Math.floor(blank/cols)*cell,cell,cell);   /* (number 8: one plain white cell: the film off the goggles and a broken fender take their colour from their slot) */
   /* the FIRE TV tier (q.texMax 512): the atlas is drawn at 2048 px and kept at half size (the cells keep their place: the UVs are fractions of the grid): 1.7 MB with mipmaps instead of 7 MB, the biggest texture of that tier */
   let img=c; if(scale&&scale<1){ img=canvas(Math.round(c.width*scale),Math.round(c.height*scale)); const g=img.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(c,0,0,img.width,img.height); }
   const T=new THREE.CanvasTexture(img); T.colorSpace=THREE.SRGBColorSpace; T.anisotropy=4; T.generateMipmaps=true; T.minFilter=THREE.LinearMipmapLinearFilter;
-  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img};
+  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img,blank:blank};
 }
 /* a Lambert material whose map is one atlas cell per instance (attribute aCell = column, row) */
 function atlasMat(T,cols,rows,opts){
@@ -60,9 +62,9 @@ function atlasMat(T,cols,rows,opts){
     sh.uniforms.uGrid={value:new THREE.Vector2(1/cols,1/rows)}; sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's plates are never dissolved near the lens: r3d-util.js MX_KEEP) */
     sh.vertexShader="attribute vec2 aCell;\nuniform vec2 uGrid;\n"+sh.vertexShader.replace("#include <common>","#include <common>\n"+KEEP_VS_DECL).replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET).replace("#include <uv_vertex>","#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv=vec2((aCell.x+uv.x)*uGrid.x,1.0-(aCell.y+1.0-uv.y)*uGrid.y);\n#endif");
     /* milestone 2 (director's note: a ghost bike near the lens kept an opaque number plate): the plates fade with the bike and the rider (the same dither, 1.15 m to 0.5 m from the lens) */
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL).replace("#include <color_fragment>","#include <color_fragment>\n { float mxZ=vViewPosition.z; if(mxZ<1.15&&!mxKept()){ float mxA=smoothstep(0.5,1.15,mxZ); if(mxA<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard; } }");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL).replace("#include <color_fragment>","#include <color_fragment>\n { float mxZ=vViewPosition.z; if(mxZ<1.15&&!mxKept()){ float mxA=smoothstep(0.5,1.15,mxZ); if(mxA<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard; } if(!gl_FrontFacing) diffuseColor.rgb=vColor*0.30; }");   /* (number 8: the back of a plate is plain plastic) */
   };
-  m.customProgramCacheKey=()=>"atlas-fade"+cols+"x"+rows;
+  m.customProgramCacheKey=()=>"atlas-loose"+cols+"x"+rows;
   return m;
 }
 
@@ -186,15 +188,17 @@ export function createRiders(list,opts){
   if(!lo){ S.hiShadow=part(instGeo(loModel.body,hiInst),clothLo,true); S.hiShadow.layers.set(1); S.hiBody.castShadow=false; S.hiHelmet.castShadow=false; }
   /* the near riders receive the key's shadow (the helmet's on the shoulders, the arm's on the jersey, the bike's on the legs): the physically based tiers only */
   if(KT!=="low"&&!lo){ S.hiBody.receiveShadow=true; S.hiHelmet.receiveShadow=true; S.loBody.receiveShadow=true; }
-  /* plates (3 a bike) use the atlas */
-  const pg=plateGeo(), cellA=new Float32Array(n*3*2);
-  list.forEach((R,i)=>{ const c=A.cells[R.s]; for(let k=0;k<3;k++){ cellA[(i*3+k)*2]=c.plate%A.cols; cellA[(i*3+k)*2+1]=Math.floor(c.plate/A.cols); } });
-  const pgA=pg.clone(); pgA.setAttribute("aCell",new THREE.InstancedBufferAttribute(cellA,2));
-  M.plate=mk(pgA,n*3,atlasMat(A.tex,A.cols,A.rows,{side:THREE.DoubleSide}));
+  /* number 8: THE LOOSE THINGS, one mesh for all that is not on a bike any more (it took the place of the film's own mesh and of the old plates' that was never drawn: no draw call more than before, and none at all while nothing is loose). Slot i: what flies off rider i now: the film he tears off his
+     goggles (brief 82), his number plate or the end of his rear fender (the replays record this slot); slot n + i: his number plate lying on the dirt; slot 2 n + i: his fender's end lying there. The colour of a slot is its instance colour, its face an atlas cell */
+  const pgA=plateGeo(), cellA=new Float32Array(n*3*2);
+  { const put=(s,c)=>{ cellA[s*2]=c%A.cols; cellA[s*2+1]=Math.floor(c/A.cols); }; list.forEach((R,i)=>{ put(i,A.blank); put(n+i,A.cells[R.s].plate); put(2*n+i,A.blank); }); }
+  pgA.setAttribute("aCell",new THREE.InstancedBufferAttribute(cellA,2)); pgA.attributes.aCell.setUsage(THREE.DynamicDrawUsage);
+  M.plate=mk(pgA,n*3,atlasMat(A.tex,A.cols,A.rows,{side:THREE.DoubleSide,alphaTest:0.5})); M.plate.instanceMatrix.array.fill(0);
   /* team colours: the bike's plastics and trim (r3d-bike.js), the riders' tints (linear rgb) */
   const col=new THREE.Color(), team=new Float32Array(n*3), acc=new Float32Array(n*3), cell=new Float32Array(n*2), style=new Uint8Array(n);
   list.forEach((R,i)=>{
     colorBike(M,i,R);
+    M.plate.setColorAt(i,col.set(FILM_COL)); M.plate.setColorAt(n+i,col.set("#ffffff")); M.plate.setColorAt(2*n+i,col.set(R.color||"#888"));
     col.set(R.color||"#888"); team[i*3]=col.r; team[i*3+1]=col.g; team[i*3+2]=col.b;
     col.set(R.accent||"#f2f2f6"); acc[i*3]=col.r; acc[i*3+1]=col.g; acc[i*3+2]=col.b;
     const c=A.cells[R.s]; cell[i*2]=c.decal%A.cols; cell[i*2+1]=Math.floor(c.decal/A.cols); style[i]=((R.s|0)*5+2)&7;   /* which zones (chest band and biceps / side panels / pants) take the accent colour */
@@ -218,12 +222,11 @@ export function createRiders(list,opts){
     vertexShader:"attribute vec2 aCell; uniform vec2 uGrid; varying vec2 vUv; void main(){ vUv=vec2((aCell.x+uv.x)*uGrid.x,1.0-(aCell.y+1.0-uv.y)*uGrid.y); vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float s=length(instanceMatrix[0].xyz); c.xyz+=normalize(-c.xyz)*min(1.8,0.25*length(c.xyz)); c.xy+=position.xy*s; gl_Position=projectionMatrix*c; }",
     fragmentShader:"uniform sampler2D map; varying vec2 vUv; void main(){ vec4 t=texture2D(map,vUv); if(t.a<0.05) discard; gl_FragColor=t; }"});
   M.tag=new THREE.InstancedMesh(tagG,tagMat,n); M.tag.frustumCulled=false; M.tag.renderOrder=20; grp.add(M.tag);
-  /* brief 82 THE TEAR-OFF FILM: the dirty sheet a rider pulls off his goggles, one slot a rider (his next tear-off is 3.6 s after the last, the film lives 2.4 s: never two), 7 cm square, a translucent grey-brown;
-     one draw call for the whole field, the slots are zero-scaled while idle; at most R.filmCap of them fly at once (4 on the Fire TV tier, 12 elsewhere); nothing is allocated per frame (R.fl holds the state) */
-  { const fm=new THREE.PlaneGeometry(1,1), fx=new THREE.MeshLambertMaterial({color:0x857662,emissive:0x16120a,transparent:true,opacity:0.82,side:THREE.DoubleSide,depthWrite:false});
-    fx.customProgramCacheKey=()=>"mx-film"; M.film=new THREE.InstancedMesh(fm,fx,n); M.film.frustumCulled=false; M.film.renderOrder=3; M.film.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(M.film);
-    const za=M.film.instanceMatrix.array; za.fill(0); for(let k=0;k<n;k++) za[k*16+15]=1; }
-  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),fg:new Float32Array(n*2),fgK:new Int32Array(n).fill(-1),film:M.film,fl:new Float32Array(n*16),filmLive:0,filmCap:lo?4:12,
+  /* brief 82 THE TEAR-OFF FILM: the dirty sheet a rider pulls off his goggles, one slot a rider (his next tear-off is 3.6 s after the last, the film lives 2.4 s: never two), 7 cm square, grey-brown (number 8: in the loose things' mesh, above);
+     the slots are zero-scaled while idle; at most R.filmCap of them fly at once (4 on the Fire TV tier, 12 elsewhere); nothing is allocated per frame (R.fl holds the state) */
+  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),fg:new Float32Array(n*2),fgK:new Int32Array(n).fill(-1),film:M.plate,fl:new Float32Array(n*16),dmg:new Int32Array(n),slotK:new Int8Array(n).fill(-1),looseM:new Float32Array(n*2*16),looseF:new Uint8Array(n*2),   /* (number 8: what is broken on each bike (r3d-bike.js DMG); what each flying slot shows (-1 the film, 0 a plate, 1 a fender's end); where the lost pieces are) */
+    filmLive:0,filmCap:lo?4:12,
+    lb:new Float32Array(n*16),   /* (number 8: the LIVE bike's world matrix of the last step: a replay borrows R.pb and does not give it back) */
     pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
     rig:list.map((r,i)=>newRig(i)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),nHiMax:opts.riderHiMax|0,bigPx:opts.riderBigPx||0,sz:new Float32Array(n),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
   /* scratch */
@@ -240,15 +243,17 @@ export const PB=24;
 export function poseRider(R,i,B,st){
   if(st.hide){ hideRider(R,i); return; }
   /* brief 115: his hands and feet first (they act before the bike answers); the levers, the pedals and the grip go to the bike's shader and to the replays in st.kc, above the kick lever's 9 bits */
-  if(!st.body&&!st.kk){ const w=workStep(R.rig[i],st,R.dt), fr=w.cvR>0.5?0.12+0.88*w.brF:0, cl=w.cvL>0.5?0.12+0.88*w.clu:0; st.kc=512*workCode(w.thr,fr,cl,w.brR,w.shf); R.fg[i*2]=w.cvR*(1-0.38*w.brF); R.fg[i*2+1]=w.cvL*(1-0.38*w.clu); R.fgK[i]=st.kc; }
-  if(R.pb){ const o=i*PB, e=B.elements, a=R.pb; for(let k=0;k<16;k++) a[o+k]=e[k]; a[o+16]=st.compF||0; a[o+17]=st.compR||0; a[o+18]=st.spinF||0; a[o+19]=st.spinR||0; a[o+20]=st.mud!=null?st.mud:-1; a[o+21]=steerAngle(st); a[o+22]=st.red?1:0; a[o+23]=st.kc|0; }
-  poseBike(R.M,i,B,st);   /* the bike: wheels, suspension, fork, swingarm, plates (r3d-bike.js) */
+  if(!st.body&&!st.kk&&!st.J){ const w=workStep(R.rig[i],st,R.dt), fr=w.cvR>0.5?0.12+0.88*w.brF:0, cl=w.cvL>0.5?0.12+0.88*w.clu:0; st.kc=512*workCode(w.thr,fr,cl,w.brR,w.shf); R.fg[i*2]=w.cvR*(1-0.38*w.brF); R.fg[i*2+1]=w.cvL*(1-0.38*w.clu); R.fgK[i]=st.kc; }
+  const dm=st.dm=R.dmg[i];   /* (number 8: what is broken; the replays and the frame's second pass read it from the mud number) */
+  if(R.pb){ const o=i*PB, e=B.elements, a=R.pb, l=R.lb, q=i*16; for(let k=0;k<16;k++) l[q+k]=a[o+k]=e[k]; a[o+16]=st.compF||0; a[o+17]=st.compR||0; a[o+18]=st.spinF||0; a[o+19]=st.spinR||0; a[o+20]=(st.mud!=null?st.mud:dm?0:-1)+4*dm; a[o+21]=steerAngle(st); a[o+22]=st.red?1:0; a[o+23]=st.kc|0; }
+  poseBike(R.M,i,B,st,dm);   /* the bike: wheels, suspension, fork, swingarm, plates (r3d-bike.js) */
   const e=B.elements, p=R.pos; p[i*3]=e[12]; p[i*3+1]=e[13]; p[i*3+2]=e[14]; R.vis[i]=1; R.wind[i]=Math.min(1,Math.max(0,(st.v||0)/16)); if(st.mud!=null) R.mud[i]=st.mud; if(st.lens!=null) R.lens[i]=st.lens;
   /* milestone 2: a change of pose kind (riding -> the fall, the walk back -> riding again at the remount) BLENDS from the pose he showed last frame (0.16 s into a fall, 0.55 s onto the bike) */
-  const rig=R.rig[i], mode=st.body?"body":st.kk?"kick":"ride", base=i*NB*12, ref=st.body?st.body.elements:e;
-  if(rig.mode&&rig.mode!==mode&&R.shown&&R.shown[i]) blendStart(rig,R.bones,base,ref,mode==="ride"?(rig.mode==="kick"?0.30:0.55):mode==="kick"?0.12:0.16);
+  const rig=R.rig[i], mode=st.body||st.J?"body":st.kk?"kick":"ride", base=i*NB*12, ref=st.body?st.body.elements:e;   /* (st.J, number 8: the drawn joints of the falling body or of the get-up, in the world) */
+  if(rig.mode&&rig.mode!==mode&&R.shown&&R.shown[i]&&!st.J) blendStart(rig,R.bones,base,ref,mode==="ride"?(rig.mode==="kick"?0.30:0.55):mode==="kick"?0.24:0.16); if(st.J) rig.blOn=false;   /* (a fall starts from the pose he has on the bike: nothing to blend) */
   rig.mode=mode;
-  if(st.body) poseBody(rig,st.body,st.limbs,R.dt,R.bones,base);
+  if(st.J) poseJoints(rig,st.J,R.bones,base);
+  else if(st.body) poseBody(rig,st.body,st.limbs,R.dt,R.bones,base);
   else if(st.kk) poseKick(rig,e,st,R.dt,R.bones,base);   /* brief 100: he kick-starts the bike */
   else{ poseRide(rig,e,st,R.dt,R.bones,base);
     if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; filmSpawn(R,i,e,st,rig.to); } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
@@ -259,9 +264,22 @@ export function poseRider(R,i,B,st){
 /* ---------------- brief 82: the film that comes off the goggles ---------------- */
 function filmZero(R,i){ const a=R.film.instanceMatrix.array, o=i*16; for(let k=0;k<16;k++) a[o+k]=0; a[o+15]=1; }
 function filmKill(R,i){ R.fl[i*16]=0; R.filmLive=Math.max(0,R.filmLive-1); filmZero(R,i); }
+/* number 8: what the flying slot of rider i shows: k -1 the film, 0 his number plate, 1 the end of his rear fender */
+const FILM_COL=0x857662, _lc=new THREE.Color();
+function slotLook(R,i,k){ if(R.slotK[i]===k) return; R.slotK[i]=k; const M=R.M.plate, a=M.geometry.attributes.aCell, c=k===0?R.A.cells[R.list[i].s].plate:R.A.blank; a.setXY(i,c%R.A.cols,Math.floor(c/R.A.cols)); a.needsUpdate=true; M.setColorAt(i,_lc.set(k<0?FILM_COL:k===0?"#ffffff":(R.list[i].color||"#888"))); M.instanceColor.needsUpdate=true; }
+/* a piece off rider i's bike (k: 0 the plate, 1 the fender's end), its matrix m (16 numbers, in the world, its size in it): in the air in his flying slot (second = another one is in that slot: it flies in its own place on the ground), then lying where it stopped, for the rest of the race (DMG.PLATE_LIES << k says it lies) */
+export function looseAt(R,i,k,m,lies,second){
+  const q=(i*2+k)*16; for(let j=0;j<16;j++) R.looseM[q+j]=m[j]; const a=R.film.instanceMatrix.array, o=i*16;
+  if(lies){ R.looseF[i*2+k]=0; if(!second&&R.slotK[i]===k) filmZero(R,i); return; }
+  if(second){ R.looseF[i*2+k]=1; return; } if(R.fl[o]!==0) filmKill(R,i); slotLook(R,i,k); for(let j=0;j<16;j++) a[o+j]=m[j]; }
+/* once a frame (commit): what lies on the ground (the live race's, or the replay's own moment: r3d-bike.js bk.dm), and whether there is anything to draw at all */
+function looseShow(R){ const M=R.M.plate, a=M.instanceMatrix.array, n=R.n, dm=R.M.bk.dm; let any=false;
+  for(let i=0;i<n;i++){ const o=i*16; if(a[o]!==0||a[o+1]!==0||a[o+2]!==0) any=true;
+    for(let k=0;k<2;k++){ const s=(n*(k+1)+i)*16; if((dm[i]&(DMG.PLATE_LIES<<k))||R.looseF[i*2+k]){ any=true; const q=(i*2+k)*16; for(let j=0;j<16;j++) a[s+j]=R.looseM[q+j]; } else if(a[s+15]!==0) for(let j=0;j<16;j++) a[s+j]=0; } }
+  M.visible=any; }
 /* the film leaves the hand (to.hx..hz: the hand in the bike's frame), carried at the bike's speed, thrown a little out to the left and up */
 function filmSpawn(R,i,e,st,to){
-  if(!R.film||R.filmLive>=R.filmCap||R.fl[i*16]!==0) return;
+  if(!R.film||R.filmLive>=R.filmCap||R.fl[i*16]!==0) return; slotLook(R,i,-1);
   const f=R.fl, o=i*16, hx=to.hx, hy=to.hy, hz=to.hz;
   const fl=Math.hypot(e[0],e[2])||1, fx=e[0]/fl, fz=e[2]/fl, lz=Math.hypot(e[8],e[10])||1, lx=-e[8]/lz, lzz=-e[10]/lz, v=st.v||0;   /* (forward and left, flat) */
   f[o]=1; f[o+1]=0; f[o+2]=e[0]*hx+e[4]*hy+e[8]*hz+e[12]; f[o+3]=e[1]*hx+e[5]*hy+e[9]*hz+e[13]; f[o+4]=e[2]*hx+e[6]*hy+e[10]*hz+e[14];
@@ -294,7 +312,7 @@ function filmStep(R,i,dt){
   a[o+12]=f[o+2]; a[o+13]=f[o+3]; a[o+14]=f[o+4]; a[o+15]=1;
 }
 export function hideRider(R,i){
-  hideBike(R.M,i); R.vis[i]=0; if(R.shown) R.shown[i]=0; if(R.fl[i*16]!==0) filmKill(R,i);
+  hideBike(R.M,i); R.vis[i]=0; if(R.shown) R.shown[i]=0; if(R.fl[i*16]!==0) filmKill(R,i); R.M.bk.dm[i]=R.dmg[i];
   const z=_m1.makeScale(0,0,0); R.M.shadow.setMatrixAt(i*2,z); R.M.shadow.setMatrixAt(i*2+1,z); R.M.tag.setMatrixAt(i,z);
 }
 const _sCol=new THREE.Color();
@@ -336,7 +354,7 @@ export function relod(R,cam){
 /* once a frame, after posing: the nearest riders (R.nHi, by distance to the camera) are drawn as the full model, the rest as the thin one; every buffer is uploaded.
    cam = the camera (its position), dt = the step just taken (the next frame's poses use it for their springs) */
 export function commit(R,cam,dt,hp){
-  const M=R.M; Object.keys(M).forEach(k=>{ if(M[k].instanceMatrix) M[k].instanceMatrix.needsUpdate=true; });
+  looseShow(R); const M=R.M; Object.keys(M).forEach(k=>{ if(M[k].instanceMatrix) M[k].instanceMatrix.needsUpdate=true; });
   if(M.shadow.instanceColor) M.shadow.instanceColor.needsUpdate=true;
   R.dt=dt>=1/240?Math.min(0.05,dt):0; if(dt>0){ R.t+=dt; R.U.uTime.value=R.t%1000; }
   const n=R.n, order=R.order, P=R.pos; order.length=0;

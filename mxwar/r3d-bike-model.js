@@ -447,7 +447,7 @@ function steerBuild(d){
   if(d>=2){ B.add(blob(0.028,0.022,0.020,3,4,8),withMat(MAT.anod,{m:Tm(0.226,1.228,0.255),ao:0.9})); B.add(cyl(0.012,0.012,0.034,8),withMat(MAT.black,{m:Tm(0.225,1.250,0.255)})); }   /* brake master cylinder + reservoir */
   /* the front number plate: a curved plastic plate in the team colour, broad at the top and narrower at the foot (the shader paints the rider's number background, numerals and name from the side-panel atlas onto its face, kind 6),
      a dark back; its frame: PLATE's middle, leaning back with the fork */
-  B.add(plateFace(S(d,10,6,4),S(d,8,4,3),1),withMat(MAT.plateF,{m:PLATE_M,uv:"none",ao:1})); B.add(plateFace(S(d,10,6,4),S(d,8,4,3),-1),withMat(MAT.plateK,{m:PLATE_M,uv:"none",ao:0.9}));
+  B.add(plateFace(S(d,10,6,4),S(d,8,4,3),1),withMat(MAT.plateF,{m:PLATE_M,uv:"none",ao:1})); B.add(plateFace(S(d,10,6,4),S(d,8,4,3),-1),withMat(MAT.plateK,{m:PLATE_M,uv:"none",ao:0.9,ctl:6}));   /* (number 8: ctl 6: the plate's back goes with the plate when it is torn off) */
   /* its straps: from the bars and to the lower clamp */
   if(!TV) B.addM(rod(V(0.312,1.198,0.070),V(0.366,1.168,0.070),0.006,0.006,4),withMat(MAT.black));
   return B.geometry();

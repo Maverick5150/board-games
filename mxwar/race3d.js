@@ -35,8 +35,8 @@ import {clamp,sstep,now,clear,MX_KEEP} from "./r3d-util.js";
 import {isTV,motionMode,createQuality} from "./r3d-quality.js";
 import {createLook} from "./r3d-look.js";
 import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
-import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,setRed as atlasRed} from "./r3d-riders.js";
-import {BIKE,kickCode} from "./r3d-bike.js";
+import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,looseAt,NB,setRed as atlasRed} from "./r3d-riders.js";
+import {BIKE,kickCode,gripAt} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
 import {createCams} from "./r3d-cams.js";
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
@@ -657,7 +657,7 @@ export function create(host,hooks){
   };
   V.markOut=function(seat){ const r=rs[seat]; if(r) r.gone=true; };
   // [hook:motion]
-  V.gate=function(){ FLY.stop("gate"); mode="gate"; revOn=false; if(gate.steel) gate.steel.position.y=0; gate.set(0); gate.drop=0; gate.dropT=-1; T=0; lapNo=1; rs.forEach((r,k)=>{ r.lat=gridLat(k); r.latT=r.lat; r.vl=0; r.vlD=0; r.seam=null; r.vlS=null; r.al=0; r.alF=0; r.psi=0; r.sb=0; r.sbv=0; r.sd={}; r.jF=null; r.jR=null; r.jDone=null; r.rem=false; r.init=false; r.crash=null; r.crashPlan=null; r.g=0; r.tg=null; }); rs.forEach(r=>{ r.ly=null; }); CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); renderOnce(); };
+  V.gate=function(){ FLY.stop("gate"); mode="gate"; revOn=false; if(gate.steel) gate.steel.position.y=0; gate.set(0); gate.drop=0; gate.dropT=-1; T=0; lapNo=1; rs.forEach((r,k)=>{ r.lat=gridLat(k); r.latT=r.lat; r.vl=0; r.vlD=0; r.seam=null; r.vlS=null; r.al=0; r.alF=0; r.psi=0; r.sb=0; r.sbv=0; r.sd={}; r.jF=null; r.jR=null; r.jDone=null; r.rem=false; r.init=false; r.crash=null; r.crashPlan=null; r.g=0; r.tg=null; r.smk=null; }); if(R&&R.dmg){ R.dmg.fill(0); R.looseF.fill(0); }   /* (number 8: every bike is whole at the gate) */ rs.forEach(r=>{ r.ly=null; }); CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); renderOnce(); };
   // [/hook:motion]
   /* brief 91: THE REV: every engine goes up to the limiter over the last ms of the wait (the sound: mxsound.js reads ENG.rev; the riders crouch and bounce, a puff of exhaust at every silencer). The game / the booth call it ms before the drop; V.revState() -> {on, t, len} (seconds). Nothing in the race changes */
   V.revUp=function(ms){ if(!C||mode!=="gate"||drawHold) return false; if(revOn) return true; revLen=clamp(+ms||2200,800,4000); revT0=now(); revOn=true; return true; };
@@ -790,7 +790,7 @@ export function create(host,hooks){
     }
     if(gate&&gate.steel&&racing&&mode==="race"&&C.kind!=="outdoor"&&T>3.1&&gate.steel.position.y>-8.4) gate.steel.position.y=-8.5;   /* brief 91 round 1: the START tower's inner leg stands on a racing lane of a stadium (the start is 14 m from lane A): the steel is down for the rest of the race once the start shot has sunk it (r3d-cams.js towerStays) */
     if(gate&&racing){ const a=gate.dropT>0?clamp((now()-gate.dropT)/260,0,1):1; if(a!==gate.drop){ gate.drop=a; gate.set(a*a); } }
-    const atGate=mode==="gate";
+    const atGate=mode==="gate"; if(atGate&&dt>0) CR.warmUp();   /* (number 8: the falling body's code is ready before the first fall) */
     if(FX&&FX.early) FX.early(atGate||(mode==="race"&&T<3.2));   /* brief 91 round 2: the big dust pool of the Fire TV tier is for the revs and the first 3 s only */
     // [hook:motion]
     /* THE MOTION (the motion specialist, milestone 2): how the race MOVES. The engine and the cards decide each rider's race distance (his gap to
@@ -926,13 +926,13 @@ export function create(host,hooks){
       if(r.crash) continue;
       let ia=-hw+0.55, ib=hw-0.55, iaS, ibS;
       if(!r.onStart){ /* the inside of a tight turn is not a line: nobody rides a radius under 4 m (a hairpin is ridden on its berm, two or three wide, not on its apex) */
-        const k1=fr.k, k2=MX.Course.frame(C,r.s+6,tmpO).k, kk=Math.abs(k2)>Math.abs(k1)?k2:k1;
-        if(kk>1/40) ib=Math.max(ia+0.6,Math.min(ib,1/kk-4)); else if(kk<-1/40) ia=Math.min(ib-0.6,Math.max(ia,-(1/-kk-4)));
+        const k1=fr.k, k2=MX.Course.frame(C,r.s+6,tmpO).k, kk=Math.abs(k2)>Math.abs(k1)?k2:k1, RT=4-1.7*(r.czone||0);   /* (number 8: when a man and his bike lie in the turn, its tight inside is a way round them) */
+        if(kk>1/40) ib=Math.max(ia+0.6,Math.min(ib,1/kk-RT)); else if(kk<-1/40) ia=Math.min(ib-0.6,Math.max(ia,-(1/-kk-RT)));
         /* (brief 74, defect 4) the LINE sees that hairpin early: 6 + 1.8 v m ahead (the follower needs about that to move over at its own 3 m/s), so he steers out to the berm in
            time; the hard limit above (6 m ahead) used to find him still inside and drag him over at 6 m/s with the bike still pointing down the track (drawn sliding sideways) */
         const vq=Math.max(0,r.v||0); let kp=Math.max(0,kk), kn=Math.min(0,kk);
         for(let q=1;q<=3;q++){ const k3=MX.Course.frame(C,r.s+6+0.6*q*vq,tmpO).k; if(k3>kp) kp=k3; else if(k3<kn) kn=k3; }
-        ibS=kp>1/40?Math.max(ia+0.6,Math.min(ib,1/kp-4)):ib; iaS=kn<-1/40?Math.min(ibS-0.6,Math.max(ia,-(1/-kn-4))):ia; }
+        ibS=kp>1/40?Math.max(ia+0.6,Math.min(ib,1/kp-RT)):ib; iaS=kn<-1/40?Math.min(ibS-0.6,Math.max(ia,-(1/-kn-RT))):ia; }
       else if(sl&&LG&&LG.C===C&&LG.hi){ const vq=Math.max(0,r.v||0); ia=Math.max(ia,slLim(r.D,0)); ib=Math.min(ib,slLim(r.D,1)); iaS=Math.min(ib-0.6,Math.max(ia,slLim(r.D+0.6*vq,0))); ibS=Math.max(iaS+0.6,Math.min(ib,slLim(r.D+0.6*vq,1))); }   /* (brief 91: clear of a jump's side that reaches into the start road) */
       else { iaS=ia; ibS=ib; }
       if(atGate){ r.lat=gridLat(r.k); r.latT=r.lat; r.vl=0; r.al=0; r.alF=0; r.psi=0; continue; }   /* the grid: still, each in his own slot */
@@ -955,6 +955,8 @@ export function create(host,hooks){
       let blk=null, cz=0;
       for(let q1=0;q1<rs.length;q1++){ const o=rs[q1], c=o.crash; if(!c||o===r) continue;
         for(let q2=0;q2<2;q2++){ const pd=q2?(c.rD!=null?c.rD:c.D):(c.bD!=null?c.bD:c.D), pl=q2?(c.rL!=null?c.rL:c.lat):(c.bL!=null?c.bL:c.lat), dd=apart(pd-r.D);
+          /* (number 8: while he and his bike are still sliding, a rider who comes from further back already goes for the side where neither of them will lie: the falling body knows where it stops before the picture shows it) */
+          if(dd>5&&c.P&&c.P.ready&&T-c.T<c.P.rest&&c.kind){ const fl=c.lat+(q2?c.P.rll:c.P.latEnd), fd=apart(c.D+(q2?c.P.rdd:c.P.slideEnd)-r.D); if(fd>-3&&fd<26&&Math.abs(fl)<=hw+0.7) (blk=blk||[]).push([fl-1.9,fl+1.9,fl,fd]); }
           if(Math.abs(pl)>hw+0.7) continue;   /* off the track: no obstacle */
           if(dd>-3&&dd<22){ (blk=blk||[]).push([pl-1.9,pl+1.9,pl,dd]); cz=Math.max(cz,1-sstep(12,22,dd)); } } }
       r.czone=cz;
@@ -1267,6 +1269,7 @@ export function create(host,hooks){
     // [/hook:rider]
     if(FIN) FIN.state(i,r,st);
     poseRider(R,i,BW,st);   /* the bike, then the rider on it (r3d-riders.js, r3d-bike.js) */
+    if(r.smk){ if(T>r.smk.t) r.smk=null; else smokeStep(r,dt,r.smk.rate,BW.elements,cth*r.v*0.35,sth*r.v*0.35); }   /* (number 8: he rides on with a smoking engine for a while) */
     const gl=gl0;
     let shx=x, shz=z, shy=(tF+tR)/2;
     if(hAir>0.25&&!onStart){ const k=Math.min(6,hAir)/Math.max(0.35,SUN.y), ox=-SUN.x*k, oz=-SUN.z*k, al=ox*cth+oz*sth, lt=ox*nx+oz*nz; shx=x+ox; shz=z+oz; shy=MX.Course.ground(C,s+al,lat+lt); }
@@ -1561,7 +1564,7 @@ export function create(host,hooks){
     const vr=Math.min(CR.V_MAX,c.vm||99,Math.max(6,r.v||MX.Course.vOfD(C,r.D)));   /* (fix12: vr = his real speed; the script's slide speed v0 is capped at 10 as before except in a PLANNED live fall, which brakes from vr over the road to the model's point) */
     r.crash={T:T,lap:lapNo,kind:c.kind,s:c.s,tau:T-r.g,D:Math.max(0,r.D),side:c.side,vr:vr,v0:Math.min(10,vr),a:null,lat:r.lat,down:c.kind==="out"?1e9:(c.down||4.6),th:r.fr?r.fr.th:0,fx:0};
     if(r.hs0&&c.D!=null){ r.crash.st0={r:r.hs0.r,p:r.hs0.p,y:r.hs0.y}; r.crash.lat+=r.hs0.l; } if(c.lead) r.crash.lead=c.lead; if(c.pile) r.crash.pile=1;   /* (brief 98: the fall starts from the mistake's own lean, pitch and heading) */
-    r.tg=null;
+    r.tg=null; r.crashAir=!!(r.air||c.A);   /* (number 8: he comes down out of the air: the falling body has that speed) */
     pickKind(r,r.crash,c);
     { const cz=r.crash.cz, o=cz&&cz.o>=0?rs[cz.o]:null, dr=cz&&!cz.late;   /* brief 98: what it was, for whoever asks: the booth, the replays, the shows (V.crashes()) */
       if(o&&cz.k==="contact"){ o.hit={k:r.k,T:T}; if(o.crashPlan&&o.crashPlan.cz&&o.crashPlan.cz.k==="contact"&&(o.crashPlan.cz.o===r.k||o.crashPlan.pile)) o.crashPlan.D=Math.min(o.crashPlan.D,o.D+0.16*Math.max(5,o.v||0)); else if(!o.crash) o.wb={T:T,sd:o.lat>=r.lat?1:-1,a:1}; r.ct=null; if(o.ct&&o.ct.o===r.k) o.ct=null; }
@@ -1590,7 +1593,7 @@ export function create(host,hooks){
       if(!clear(C,x,z,0.5)) continue;
       let sc=ds===8?1:ds===3?0.7:ds===13?0.45:0.2;
       if(camP){ const ax=fc.x-camP.x, az=fc.z-camP.z, bx=x-camP.x, bz=z-camP.z, da=Math.hypot(ax,az)||1, db=Math.hypot(bx,bz)||1, cosA=(ax*bx+az*bz)/(da*db);
-        if(db<da+1.5) sc-=4; else if(cosA<0.86) sc-=1.5; else sc+=1+(db-da)*0.02;
+        if(db<da+1.5) sc-=4; else if(cosA<0.86) sc-=1.5; else sc+=1+(db-da)*0.02; if(db<7) sc-=2+1.5*(7-db);   /* (number 8: never at the lens itself: his flag filled the whole picture in a tight turn) */
         if(!CAMS.sees(camP,v3.set(x,MX.Course.ground(C,s+ds,sd*f.hw)+1.8,z),0.1)) sc-=3;   /* hidden behind a jump from the crash camera */
         if(rest){ const rx=rest.x-camP.x, rz=rest.z-camP.z, L=Math.hypot(rx,rz)||1, al=(bx*rx+bz*rz)/L; if(al>0&&al<L-0.8&&Math.abs(bx*rz-bz*rx)/L<2.2+0.25*rest.hw) sc-=4; } }   /* (between the lens and the place where he lies: 2.2 m for the flag, and the lane's width as he may lie on either side of it) */
       else sc+=sd===(side||1)?0.5:0;   /* on the bike's side (the rider tumbles the other way) */
@@ -1609,7 +1612,7 @@ export function create(host,hooks){
   function marshalAt(sy){ if(marshal&&marshal.grp.visible&&marshal.s!=null){ let d=Math.abs(marshal.s-sy); d=Math.min(d,C.L-d); if(d<4) return; } placeMarshalS(sy); }
   V.yellowAt=function(sector){ if(!C) return; marshalAt(crashSpot(MX.Course.wrap(C,sector*C.L))); };
   V.yellowOff=function(){ if(marshal&&!rs.some(r=>r.crash)) marshal.grp.visible=false; };
-  const CM=new THREE.Matrix4(), BM=new THREE.Matrix4(), cq=new THREE.Quaternion(), ce=new THREE.Euler(0,0,0,"YZX"), cv3=new THREE.Vector3(), cv4=new THREE.Vector3();
+  const BM=new THREE.Matrix4();
   /* a point on the dirt as it is drawn: race distance D, lateral lat (+ right): {px, py, pz} and the frame (th, hw) in o */
   function surfY(s,lat,f,x,z){ const a=Math.abs(lat); let y;
     if(a<=f.hw) y=MX.Course.ground(C,s,lat);
@@ -1618,57 +1621,65 @@ export function create(host,hooks){
   function trackXZ(D,lat,o){ const l=MX.Course.atD(C,Math.max(0,D),o), on=l.onStart, sl=l.s;
     const f=on?MX.Course.startFrame(C,Math.max(0,D),o):MX.Course.frame(C,sl,o);
     o.px=f.x-Math.sin(f.th)*lat; o.pz=f.z+Math.cos(f.th)*lat; o.py=on?(f.y||0)+0.02:surfY(sl,lat,f,o.px,o.pz); return o; }
-  const tmpCB={}, tmpCR={};
-  // [hook:motion]
-  const tmpCW={};
-  // [/hook:motion]
   /* polish: the bike and the rider part company (the bike slides off to its side, the rider is thrown further and tumbles the other way:
      the old script left the rider lying under his own bike); both follow the track's curve and stand on the dirt as it is drawn (the
      shoulders too) while the rider walks back to the bike or off the track; a rider out of the race turns to watch it */
   /* fix46d (the CEO: "there needs to be variations for when a rider crashes"): the fall is one of r3d-crash.js's seven kinds (lowside, highside, over the bars, case on a jump, whoops,
      collision, tip-over), laid out on the hold's own clock (c.down: the time model's, unchanged): the fall and slide, how long he lies, how he gets up (bounces up / pushes up / holds a
      shoulder), the walk back, the bike lifted, the kick-start, the swing on; or, out of the race, the walk off the track. Every pose keeps the bike and the rider on or above the dirt. */
-  const ce2=new THREE.Euler(0,0,0,"YXZ"), KK={sw:0,ks:0,kf:0,kh:0,kb:0,kfoot:0,kseat:0,kleft:0,kgl:0,gy:0};
+  /* number 8 (the CEO: "Each crash must have real body physics"): the rider is a falling body (crashsim.js) that starts from the pose and the speed he is drawn with; it is worked out a few ticks a frame ahead of the picture; then he gets up from where and how he lies (r3d-getup.js).
+     The fall's own frame: x along the track from where he goes down (c.D), z across it from c.lat; fallIn() gives it the track's dirt, the way into the world, and what lies in the way. */
+  const KK={sw:0,ks:0,kf:0,kh:0,kb:0,kfoot:0,kseat:0,kleft:0,kgl:0,gy:0}, tmpW1={}, tmpW2={}, pbM=new Float64Array(16), nearO=[0,1,2,3].map(()=>({x:0,z:0,hx:0,hz:0,th:0,h:0}));
+  function dirtAt(c,x,z){ let D=c.wD!=null?c.wD:c.D, la=0; for(let it=0;it<3;it++){ const l=MX.Course.atD(C,Math.max(0,D),tmpW1), f=l.onStart?MX.Course.startFrame(C,Math.max(0,D),tmpW1):MX.Course.frame(C,l.s,tmpW1), dx=x-f.x, dz=z-f.z, ct=Math.cos(f.th), sn=Math.sin(f.th), al=dx*ct+dz*sn; la=-dx*sn+dz*ct; if(Math.abs(al)<0.01) break; D+=al/Math.max(0.35,1-(f.k||0)*la); }
+    c.wD=D; return trackXZ(D,la,tmpW2).py; }   /* (the dirt under a point of the world near the fall: the point is put back into the track's own distance and side; the last one is where the next search starts) */
+  function fallIn(i,r,c,hw0){
+    const key=raceKey(), lp=c.lap||lapNo, h=k=>CR.hash01(key,r.seat,lp,"fall"+k), out=c.kind==="out", posts=[];
+    if(c.J0===undefined){ c.J0=null; if(R.shown[i]&&R.rig[i].mode==="ride"&&T-c.T<0.5){ for(let k=0;k<16;k++) pbM[k]=R.lb[i*16+k]; const J=new Float64Array(56); if(jointsOf(R.bones,i*NB*12,pbM,J)&&Math.abs(J[0]+0.2)<1&&J[1]>0.4&&J[1]<2.1&&Math.abs(J[2])<0.9) c.J0=J; }   /* (only a pose that is on the bike) */ c.vy=r.crashAir?clamp(((r.F.v||0)+(r.Rr.v||0))/2,-6.5,1.5):0; }
+    /* who lies there, or will: the others who are down: their bikes and themselves where they come to rest, from the moment they do (seconds of this fall) */
+    const SL=CR.slideInfo(c.v0,c.a).end; for(let q=0;q<rs.length;q++){ const o=rs[q], k=o.crash; if(o===r||!k) continue; const Q=k.P, still=Q&&Q.ready&&T-k.T>Q.rest; for(let e=0;e<2;e++){ let D, l, t0=0;
+      if(still){ if(k.bD==null) continue; D=e?k.rD:k.bD; l=e?k.rL:k.bL; } else if(e){ if(!Q) continue; D=k.D+(Q.ready?Q.rdd:Q.S.env.X); l=k.lat+(Q.ready?Q.rll:Q.S.env.Z); t0=k.T+(Q.ready?Q.rest-0.3:2.2)-c.T; }
+      else { const si=CR.slideInfo(k.v0,k.a), b=k.kind==="out"?hw0+1.5:hw0-0.6; D=k.D+si.end; l=Q?k.lat+Q.latEnd:clamp(k.lat+k.side*Math.min(si.lm,0.9*si.ts),-b,b); t0=k.T+si.ts-0.2-c.T; }
+      const x=apart(D-c.D), z=l-c.lat; if(x>-1.5&&x<SL+7&&Math.abs(z)<6&&(t0>0.5||x>0.8)) posts.push([x,z,e?0.34:0.50,trackXZ(c.D+x,c.lat+z,tmpW2).py+(e?0.34:0.50),0,0,Math.max(0,t0)]); } }
+    if(VIEW.props&&VIEW.props.near){ const seen=[]; for(let x=0;x<=SL+6;x+=2.5){ for(const sd of [-1,1]){ const p=trackXZ(c.D+x,sd*(hw0+0.6),tmpW2), px=p.px, pz=p.pz, n=VIEW.props.near(px,pz,2.4,nearO)|0; for(let q=0;q<n&&q<4;q++){ const o=nearO[q], id=o.x.toFixed(1)+"|"+o.z.toFixed(1); if(seen.indexOf(id)>=0) continue; seen.push(id); const dx=o.x-px, dz=o.z-pz, ct=Math.cos(p.th), sn=Math.sin(p.th), bx=x+dx*ct+dz*sn, bz=sd*(hw0+0.6)-dx*sn+dz*ct-c.lat, a=(o.th||0)-p.th, l=Math.max(o.hx,o.hz), w=Math.max(0.12,Math.min(o.hx,o.hz)), m=Math.max(1,Math.round(l/w)), lx=o.hx>=o.hz?Math.cos(a):-Math.sin(a), lz=o.hx>=o.hz?Math.sin(a):Math.cos(a);
+        for(let e=0;e<m;e++){ const u=m>1?(e/(m-1)*2-1)*(l-w):0; posts.push([bx+lx*u,bz+lz*u,w,p.py+(o.h||0.6),1,0]); } } } } }   /* (the blocks beside the track, when they are there (r3d-props.js): a row of posts as wide as the block) */
+    if(c.dm0==null) c.dm0=R.dmg[i];   /* (number 8: what was broken before this fall) */
+    const P=CR.build({D0:c.dm0,ck:c.ck,v0:c.v0,a:c.a,side:c.side,sev:c.sev,kind:c.kind,kc:c.kc,nb:c.nb,hw:Math.max(hw0,Math.abs(c.lat)+0.6),lat0:c.lat,bk:c.bk,kh:CR.hash01(key,r.seat,lp,"kicks"),r:[h(0),h(1),h(2),h(3),h(4),h(5)],J0:c.J0,vy:c.vy,st0:c.st0||null,down:out?null:c.down,posts:posts.length?posts:null,
+      gnd:(x,z)=>trackXZ(c.D+x,c.lat+z,tmpW2).py,world:{map:(x,z,o)=>trackXZ(c.D+x,c.lat+z,o),gy:(x,z)=>dirtAt(c,x,z)}}); return P; }
+  /* number 8: a hurt engine smokes (view only): e = the bike's matrix, rate puffs a second, (vx, vz) the wind of its own way; o keeps its count. The bike of a rider who is out smokes on where it lies */
+  const SMOKE=[0.46,0.47,0.50], bitM=new Float64Array(16);
+  function smokeStep(o,dt,rate,e,vx,vz){ if(!(dt>0)||!FX||!FX.emit) return; o.skA=(o.skA||0)+dt*rate; while(o.skA>=1){ o.skA-=1; const n=o.skN=(o.skN|0)+1, a=(n*0.618034)%1, b=(n*0.754878)%1, lx=0.05+0.2*(a-0.5), ly=0.62+0.22*b, lz=0.16*(b-0.5); FX.emit(e[0]*lx+e[4]*ly+e[8]*lz+e[12],e[1]*lx+e[5]*ly+e[9]*lz+e[13],e[2]*lx+e[6]*ly+e[10]*lz+e[14],vx+0.5*(a-0.5),0.55+0.5*a,vz+0.5*(b-0.5),0.31+0.09*b,1.7+0.9*a,SMOKE); } }
+  /* what is broken at t: the bike shows it from the blow on (it rides on with it until the flag), the plate or the fender's end flies and lies where it stopped */
+  function breakStep(i,r,c,P,L,t,dt,out){
+    R.dmg[i]=CR.breakAt(P,t); if(!P.gripL&&P.ready&&(P.D1&7)) P.gripL=gripAt(P.D1,0,[0,0,0],0);   /* (he lifts it by the grip where the bent bar has it) */
+    for(let q=0;q<P.bits.length;q++){ const b=P.bits[q]; if(b.done||t<b.t0) continue; b.done=t>=b.t1; looseAt(R,i,b.k,CR.bitAt(P,b,t,bitM),b.done,q>0); }
+    if(P.smk>0&&t>P.smkT){ const u=t-P.smkT; smokeStep(r,dt,out?(u<7?8:u<45?3:0):P.smk*(t<L.t4?7:3),BM.elements,0,0); if(!out){ const k=r.smk||(r.smk={t:0,rate:0}); k.t=T+18; k.rate=P.smk*3.5; } } }
   function crashPose(i,r,tw,dt){
     const c=r.crash; if(!c.ck) pickKind(r,c,{hms:c.hms});
-    const side=c.side, t=T-c.T, out=c.kind==="out", hw0=(r.fr&&r.fr.hw)||4;
+    const side=c.side, t=Math.max(0,T-c.T), out=c.kind==="out", hw0=(r.fr&&r.fr.hw)||4;
     const pk=c.v0.toFixed(2)+"|"+(c.a||0).toFixed(2)+"|"+hw0.toFixed(1)+"|"+c.ck+"|"+side+"|"+c.lat.toFixed(2);
-    if(!c.P||c.Pk!==pk){ if(c.kfx==null) c.kfx=0; c.P=CR.build({ck:c.ck,v0:c.v0,a:c.a,side:side,sev:c.sev,kind:c.kind,kc:c.kc,nb:c.nb,hw:Math.max(hw0,Math.abs(c.lat)+0.6),lat0:c.lat,bk:c.bk,kh:CR.hash01(raceKey(),r.seat,c.lap||lapNo,"kicks")}); c.Pk=pk; c.fxT=c.P.fxT; }
-    const P=c.P, L=CR.layout(P,out?1e9:c.down,out), S=CR.sample(P,L,t), b=S.b, q=S.r, ts=P.ts;
-    /* the bike: falls the way its kind says (a lowside drops on its inside, a case cartwheels), slides to a stop along the track, and its lowest point rests on the dirt; lifted again for a remount */
-    const slide=b.dd, latB=c.lat+b.lat, lift=b.lift;
-    trackXZ(c.D+slide,latB,tmpCB); const bx=tmpCB.px, bz=tmpCB.pz, gy=tmpCB.py, thB=tmpCB.th;
-    // [hook:motion]
-    /* the remount: as the bike is lifted it settles onto its own two wheels (the height and pitch of the dirt under them, as the riding branch will draw it), so riding on from here starts exactly where the lifted bike stands: no pop in height or pitch */
-    let pzB=b.pitch+0.05*Math.sin(t*6)*(t<ts?1:0)+(b.kpitch||0), rollB=b.roll+(b.klean||0)+(b.kroll||0), yawB=b.yaw; if(c.st0&&t<0.26){ const w=1-sstep(0,0.26,t); rollB+=c.st0.r*w; pzB+=c.st0.p*w; yawB-=c.st0.y*w; }   /* (brief 98: from the mistake into the fall with no step) */ const ymB=CR.bikeYmin(rollB,pzB); let yB=gy-ymB+0.015+b.hop;
-    if(lift>0){ const wf=trackXZ(c.D+slide+BIKE.WB/2,latB,tmpCW).py, wr=trackXZ(c.D+slide-BIKE.WB/2,latB,tmpCW).py; pzB+=(Math.atan2(wf-wr,BIKE.WB)-pzB)*lift; yB+=((wf+wr)/2-yB)*lift; }
-    ce.set(rollB,-thB+yawB,pzB,"YZX"); cq.setFromEuler(ce);
-    BM.compose(cv3.set(bx,yB,bz),cq,sc1);
-    // [/hook:motion]
+    if(!c.P||c.Pk!==pk){ if(c.kfx==null) c.kfx=0; c.P=fallIn(i,r,c,hw0); c.Pk=pk; c.fxT=c.P.fxT; c.wv=Math.max(0,c.v0)/BIKE.WR; }
+    const P=c.P; CR.fallRun(P,t,Math.max(2,Math.min(8,Math.ceil(dt*75)))); const L=CR.layout(P,out?1e9:c.down,out), S=CR.sample(P,L,t,BM.elements), q=S.r, bn=CR.bikeAtNow, be=BM.elements;   /* (a few ticks more than the picture needs: the fall is known to its end long before it is over) */
+    const bx=be[12], bz=be[14], gy=bn.gy, thB=bn.th, slide=S.b.dd, latB=c.lat+S.b.lat; c.bD=c.D+slide; c.bL=latB; r.bikeP=(r.bikeP||new THREE.Vector3()).set(bx,gy+0.4,bz); r.pos=r.pos||new THREE.Vector3(); r.gy=gy;
+    if(dt>0&&c.wv>0.2){ c.wv*=Math.exp(-dt*(t<P.ts?1.1:2.4)); r.spinF+=c.wv*0.7*dt; r.spinR+=c.wv*dt; }   /* (the wheels run down) */
+    if(dt>0){ if(c.px!=null&&t<P.ts+0.6&&VIEW.props&&VIEW.props.hit){ const vx=(bx-c.px)/dt, vz=(bz-c.pz)/dt; if(vx*vx+vz*vz>0.6) VIEW.props.hit(bx,bz,vx,vz,104,0.75); } c.px=bx; c.pz=bz; }   /* (the sliding bike pushes what stands beside the track: r3d-props.js, when it is there) */
+    breakStep(i,r,c,P,L,t,dt,out);
     if(q.mode==="ride"){   /* back on the bike where it stands: riding pose (he rides on from here: the hand-off in the motion zone) */
-      poseRider(R,i,BM,{stand:0.3,dab:0,lean:rollB,crouch:0.2,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR}); shadowAt(R,i*2,bx,gy,bz,thB,2.1,0.9,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
-      r.pos=r.pos||new THREE.Vector3(); r.pos.set(bx,gy+1,bz); r.th=thB; r.gy=gy; r.bikeP=(r.bikeP||new THREE.Vector3()).set(bx,gy+0.4,bz); c.bD=c.D+slide; c.bL=latB; c.rD=c.bD; c.rL=latB;
-      crashState(i,c,t,bx,gy,bz,thB,bx,gy+1,bz); return; }
+      poseRider(R,i,BM,{stand:0.3,dab:0,lean:bn.roll,crouch:0.2,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR}); shadowAt(R,i*2,bx,gy,bz,thB,2.1,0.9,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
+      r.pos.set(bx,gy+1,bz); r.th=thB; c.rD=c.bD; c.rL=latB; crashState(i,c,t,bx,gy,bz,thB,bx,gy+1,bz); return; }
     if(q.mode==="kick"){   /* brief 100: THE KICK-START: astride the leaning bike, the boot on the lever, the hips rise and drop; the lever and its foot bar are drawn from the same stroke (r3d-bike.js kickCode) */
-      if(FX.kickPuff&&c.kfx<3){ const pp=Math.max(0.2,(L.post||0.5)-0.03), tn=c.kfx===0?L.tf:L.tf+(c.kfx===1?0.16:0.34)*pp; if(t>=tn){ const e=BM.elements, lx=-0.66, ly=0.80, lz=0.15; FX.kickPuff(e[0]*lx+e[4]*ly+e[8]*lz+e[12],e[1]*lx+e[5]*ly+e[9]*lz+e[13],e[2]*lx+e[6]*ly+e[10]*lz+e[14],e[0],e[2],c.kfx); c.kfx++; } }   /* the exhaust's puffs: the bang and the two blips */
+      if(FX.kickPuff&&c.kfx<3){ const pp=Math.max(0.2,(L.post||0.5)-0.03), tn=c.kfx===0?L.tf:L.tf+(c.kfx===1?0.16:0.34)*pp; if(t>=tn){ const e=be, lx=-0.66, ly=0.80, lz=0.15; FX.kickPuff(e[0]*lx+e[4]*ly+e[8]*lz+e[12],e[1]*lx+e[5]*ly+e[9]*lz+e[13],e[2]*lx+e[6]*ly+e[10]*lz+e[14],e[0],e[2],c.kfx); c.kfx++; } }   /* the exhaust's puffs: the bang and the two blips */
       const kk=KK; kk.sw=q.ksw; kk.ks=q.ks; kk.kf=q.kf; kk.kh=q.kh; kk.kb=q.kb; kk.kfoot=q.kfoot; kk.kseat=q.kseat; kk.kleft=q.kleft; kk.kgl=q.kgl; kk.gy=gy;
-      poseRider(R,i,BM,{kk:kk,kc:kickCode(q.ks,q.kf),compR:b.kdip*1.3,compF:b.kdip*0.5,lean:rollB,stand:0,dab:0,crouch:0,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR}); shadowAt(R,i*2,bx,gy,bz,thB,2.1,0.9,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
-      r.pos=r.pos||new THREE.Vector3(); r.pos.set(bx,gy+1,bz); r.th=thB; r.gy=gy; r.bikeP=(r.bikeP||new THREE.Vector3()).set(bx,gy+0.4,bz); c.bD=c.D+slide; c.bL=latB; c.rD=c.bD; c.rL=latB;
-      crashState(i,c,t,bx,gy,bz,thB,bx,gy+1,bz,L,q); return; }
-    /* the rider: the kind's fall (a small rigid-body table in r3d-crash.js), lying, up, to the bike (remount) or off the track (out) */
-    const Dr=c.D+q.dd, latR=clamp(c.lat+q.lat,-hw0-1.5,hw0+1.5);
-    trackXZ(Dr,latR,tmpCR); const hx=tmpCR.px, hz=tmpCR.pz, hgy=tmpCR.py, thR=tmpCR.th, bodyYaw=-(thR+q.face);
-    const hy=Math.max(q.hy,-CR.riderYmin(q.roll,q.pitch)+0.02);   /* the lowest point of the body is on the dirt, never under it */
-    c.bD=c.D+slide; c.bL=latB; c.rD=Dr; c.rL=latR;   /* where the bike and the rider are (the others steer round them) */
+      poseRider(R,i,BM,{kk:kk,kc:kickCode(q.ks,q.kf),compR:S.b.kdip*1.3,compF:S.b.kdip*0.5,lean:bn.roll,stand:0,dab:0,crouch:0,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR}); shadowAt(R,i*2,bx,gy,bz,thB,2.1,0.9,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
+      r.pos.set(bx,gy+1,bz); r.th=thB; c.rD=c.bD; c.rL=latB; crashState(i,c,t,bx,gy,bz,thB,bx,gy+1,bz,L,q); return; }
+    /* falling, lying, getting up, walking, lifting: his drawn joints (S.J) */
+    const J=S.J, hx=J[0], hz=J[2], hgy=J[1]-q.hy, hy=q.hy; c.rD=c.D+q.dd; c.rL=c.lat+q.lat;   /* where the bike and the rider are (the others steer round them) */
+    if(VIEW.props&&VIEW.props.hit&&P.S.log.length>(c.hitN|0)){ const G8=P.S.log; for(;(c.hitN=c.hitN|0)<G8.length&&G8[c.hitN].t<=t;c.hitN++){ const e=G8[c.hitN]; if(e.part!=="block") continue; const m=trackXZ(c.D+e.x,c.lat+e.z,tmpW2), ct=Math.cos(m.th), sn=Math.sin(m.th); VIEW.props.hit(m.px,m.pz,e.vx*ct-e.vz*sn,e.vx*sn+e.vz*ct,60,0.35); } }   /* (he strikes a block: it is pushed in the moment the picture shows it) */
     // [hook:fx]
-    FX.crashStep(c,t,dt,hx,hgy,hz,bx,gy,bz,thB,ts);   /* dust where the rider hits the dirt, a trail behind the sliding bike (r3d-fx.js) */
+    FX.crashStep(c,t,dt,hx,hgy,hz,bx,gy,bz,thB,P.ts);   /* dust where the rider hits the dirt, a trail behind the sliding bike (r3d-fx.js) */
     // [/hook:fx]
-    ce2.set(q.roll,bodyYaw,q.pitch,"YXZ"); cq.setFromEuler(ce2); CM.compose(cv4.set(hx,hgy+hy,hz),cq,sc1);
-    poseRider(R,i,BM,{body:CM,limbs:{spread:q.spread,walk:q.walk,phase:q.phase,stand:q.stand,reach:q.reach,gy:hgy,hold:q.hold,prop:q.prop,kick:q.kick},mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR});
-    shadowAt(R,i*2,bx,gy,bz,thB+b.yaw,2.0,1.0,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,hx,hgy,hz,thR,1.0,0.8,clamp(1-hy/2,0.3,1),0,0,LOOK.blobOp(hx,hgy,hz));
-    r.bikeP=(r.bikeP||new THREE.Vector3()).set(bx,gy+0.4,bz);
-    r.pos=r.pos||new THREE.Vector3(); r.pos.set(hx,hgy+hy+0.4,hz); r.th=thR; r.gy=gy;
-    crashState(i,c,t,bx,gy,bz,thB,hx,hgy+hy,hz);
+    poseRider(R,i,BM,{J:J,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR});
+    shadowAt(R,i*2,bx,gy,bz,thB+S.b.yaw,2.0,1.0,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,hx,hgy,hz,thB,1.0,0.8,clamp(1-hy/2,0.3,1),0,0,LOOK.blobOp(hx,hgy,hz));
+    r.pos.set(hx,hgy+hy+0.4,hz); r.th=thB; crashState(i,c,t,bx,gy,bz,thB,hx,hgy+hy,hz);
   }
 
   /* number tags over riders that are small on screen (always the person's and the red plate), at most 7, a constant size on screen */
