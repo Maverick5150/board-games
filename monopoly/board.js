@@ -33,6 +33,8 @@
   function plain(s) { return String(s).replace(/ /g, " "); }
   function esc(s) { return plain(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   var uid = 0;
+  /* the photograph look (monopoly/photo.js, brief 123): once its pictures are in, LOOK() hands out photographs of the pieces, icons and buildings and dresses the static board; null = the drawn look, exactly as before */
+  function LOOK() { var p = g.MonoPhoto; return p && p.up && p.up() ? p : null; }
 
   /* editions (2026-10-16): each mount draws ONE edition (mount option `edition`, built by monopoly/edition.js engine().board): its names
      as printed, its group colours and names, its money, the GO salary, the deck names and the railroad / utility numbers. The module's
@@ -165,7 +167,7 @@
     house: '<path d="M4 31L32 8l28 23h-8v22H12V31z" fill="#1f9d54" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/><path d="M4 31L32 8l28 23h-8v22H12V31z" fill="#1f9d54" stroke="#0a3d20" stroke-width="1.4" stroke-linejoin="round"/><rect x="27" y="36" width="10" height="17" fill="#0a3d20"/>',
     hotel: '<rect x="6" y="14" width="52" height="40" rx="3" fill="#d7263d" stroke="#fff" stroke-width="3.4"/><rect x="6" y="14" width="52" height="40" rx="3" fill="#d7263d" stroke="#6a0f1c" stroke-width="1.4"/><g fill="#ffe9ad"><rect x="13" y="21" width="8" height="8"/><rect x="28" y="21" width="8" height="8"/><rect x="43" y="21" width="8" height="8"/><rect x="13" y="35" width="8" height="8"/><rect x="43" y="35" width="8" height="8"/></g><rect x="27" y="36" width="10" height="18" fill="#6a0f1c"/>'
   };
-  function icon(name, px, cls) { return '<svg class="mb-ic' + (cls ? " " + cls : "") + '" viewBox="0 0 64 64" width="' + (px || 24) + '" height="' + (px || 24) + '" aria-hidden="true" focusable="false">' + (ICONS[name] || "") + "</svg>"; }
+  function icon(name, px, cls) { var P = LOOK(), h = P && P.icon(name, px, cls); if (h) return h; return '<svg data-ic="' + name + '" class="mb-ic' + (cls ? " " + cls : "") + '" viewBox="0 0 64 64" width="' + (px || 24) + '" height="' + (px || 24) + '" aria-hidden="true" focusable="false">' + (ICONS[name] || "") + "</svg>"; }
   function iconFor(i) { return i === 2 || i === 17 || i === 33 ? "chest" : i === 7 || i === 22 || i === 36 ? "chance" : i % 10 === 5 ? "train" : i === 12 ? "bulb" : i === 28 ? "tap" : i === 4 ? "coin" : i === 38 ? "ring" : i === 10 ? "jail" : i === 20 ? "parking" : i === 30 ? "gotojail" : ""; }
 
   /* the eight pieces: a seat-coloured polished metal (gradient), dark outline, a bright edge and a soft contact shadow */
@@ -190,8 +192,10 @@
   var TOKID = { "top-hat": "Top Hat", "race-car": "Race Car", "scottie-dog": "Dog", "battleship": "Battleship", "boot": "Boot", "shoe": "Boot", "thimble": "Thimble", "wheelbarrow": "Wheelbarrow", "horse-rider": "Horse & Rider" };
   var TOKEN_NAMES = ["Top Hat", "Race Car", "Dog", "Battleship", "Boot", "Thimble", "Wheelbarrow", "Horse & Rider"];
   function tokenSVG(name, seat, px, cls) {
-    var art = TOKART[name] || TOKART[TOKID[name]] || TOKART["Top Hat"], s = SEATS[seat] || SEATS[1], id = "mbg" + (++uid);
-    return '<svg class="mb-tkv' + (cls ? " " + cls : "") + '" viewBox="0 0 64 64"' + (px ? ' width="' + px + '" height="' + px + '"' : "") + ' aria-hidden="true" focusable="false"><defs><linearGradient id="' + id + '" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="' + s.hi + '"/><stop offset=".48" stop-color="' + s.c + '"/><stop offset="1" stop-color="' + s.lo + '"/></linearGradient></defs><ellipse cx="32" cy="58.5" rx="21" ry="3.2" fill="#000" opacity=".3"/>' + art("url(#" + id + ")") + "</svg>";
+    name = TOKART[name] ? name : TOKART[TOKID[name]] ? TOKID[name] : "Top Hat";   // an edition's token id becomes the piece's own name (data-tk too: photo.js changes the drawn pieces over by it)
+    var P = LOOK(), ph = P && P.token(name, seat, px, cls); if (ph) return ph;
+    var art = TOKART[name], s = SEATS[seat] || SEATS[1], id = "mbg" + (++uid);
+    return '<svg data-tk="' + esc(name) + "|" + (seat | 0) + '" class="mb-tkv' + (cls ? " " + cls : "") + '" viewBox="0 0 64 64"' + (px ? ' width="' + px + '" height="' + px + '"' : "") + ' aria-hidden="true" focusable="false"><defs><linearGradient id="' + id + '" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="' + s.hi + '"/><stop offset=".48" stop-color="' + s.c + '"/><stop offset="1" stop-color="' + s.lo + '"/></linearGradient></defs><ellipse cx="32" cy="58.5" rx="21" ry="3.2" fill="#000" opacity=".3"/>' + art("url(#" + id + ")") + "</svg>";
   }
 
   /* ---------------- the static board ---------------- */
@@ -284,12 +288,14 @@
     var f = sizes()[r.side], pf = Math.min(19, f * 1.45), top = D - STRIP, fill = sc ? "#0b0a12" : INK;
     if (mo) out += '<rect class="mb-mort" width="' + W + '" height="' + top + '" fill="url(#mbHatch' + SFX + ')"/>';
     if (s || amtTxt) {
-      if (sc) out += '<rect class="mb-own" y="' + top + '" width="' + W + '" height="' + STRIP + '" fill="' + sc.c + '"/><path d="M0 ' + top + 'H' + W + '" stroke="' + K + '" stroke-opacity=".55" stroke-width="1.4"/>';
+      if (sc && LOOK()) out += LOOK().strip(i, sc.c, top, RECTS[i]);
+      else if (sc) out += '<rect class="mb-own" y="' + top + '" width="' + W + '" height="' + STRIP + '" fill="' + sc.c + '"/><path d="M0 ' + top + 'H' + W + '" stroke="' + K + '" stroke-opacity=".55" stroke-width="1.4"/>';
       else if (mo) out += '<rect class="mb-mort" y="' + top + '" width="' + W + '" height="' + STRIP + '" fill="url(#mbHatch' + SFX + ')"/>';
       out += amtTxt ? amtSVG(amtTxt, pf, fill) : priceText(MONEY(s.price), MONEY === MONEY0 ? pf : Math.min(pf, fitSize(MONEY(s.price), (W - 2 * PAD) * SX, pf)), D - 12.5, fill);
     }
     if (isBand(i) && h > 0) {
-      if (h === 5) out += '<g transform="translate(' + (W / 2 - 22) + " 4) scale(" + r2(44 / 64) + " " + r2(22 / 64) + ')">' + ICONS.hotel + "</g>";
+      if (LOOK()) out += LOOK().buildings(h, RECTS[i]);
+      else if (h === 5) out += '<g transform="translate(' + (W / 2 - 22) + " 4) scale(" + r2(44 / 64) + " " + r2(22 / 64) + ')">' + ICONS.hotel + "</g>";
       else { x0 = W / 2 - h * 11.5; for (k = 0; k < h; k++) out += '<g transform="translate(' + r2(x0 + k * 23) + " 5) scale(" + r2(21 / 64) + " " + r2(20 / 64) + ')">' + ICONS.house + "</g>"; }
     }
     if (mo) {
@@ -410,6 +416,7 @@
 
     function drawStatic() {
       use(ctx); sizes(); svgBox.innerHTML = staticSVG(); paintBands(svgBox, sq);
+      if (LOOK()) LOOK().dress(svgBox.firstChild, { icon: iconFor, rects: RECTS, band: isBand });
       inst.svg = svgBox.firstChild; inst.dyn = svgBox.querySelector("#mbDyn"); last = [];
       if (st.own || st.houses) paintDyn(true);
       if (st.toks) setToks(st.toks);   // a redraw (the font arrived) can move the free room under a name: the pieces follow
@@ -434,6 +441,7 @@
     }
     unit(); if (g.ResizeObserver) new ResizeObserver(unit).observe(host); else g.addEventListener("resize", unit);
     drawStatic();
+    document.addEventListener("monophoto", function () { if (host.isConnected) drawStatic(); });   // the photographs have arrived: once more, with them
     // the font arrives after the first draw: lay the names out again if the measured widths changed
     if (document.fonts && document.fonts.load) {
       var again = function () { use(ctx); var was = SIGW; SIZES = null; wcache = {}; cxTried = false; cx = null; sizes(); if (Math.abs(SIGW - was) > 0.5) drawStatic(); else SIZES = SIZES; };
@@ -461,7 +469,7 @@
         var grp = by[key(t)], idx = grp.indexOf(t), el = tokEls[t.id];
         seen[t.id] = 1;
         if (!el) { el = tokEls[t.id] = document.createElement("div"); el.className = "mb-pos"; toks.appendChild(el); el._sig = ""; }
-        var sig = t.tok + "|" + t.seat + "|" + (t.cur ? 1 : 0) + "|" + (t.title || "");
+        var sig = t.tok + "|" + t.seat + "|" + (t.cur ? 1 : 0) + "|" + (t.title || "") + (LOOK() ? "|ph" : "");
         if (el._sig !== sig) {
           var wasCur = el._cur; el._sig = sig; el._cur = !!t.cur;
           el.innerHTML = '<span class="mb-hw"><span class="tkp' + (t.cur ? " cur" : "") + '"><span class="tk" style="--pc:' + (SEATS[t.seat] || SEATS[1]).c + '"' + (t.title ? ' title="' + esc(t.title).replace(/"/g, "&quot;") + '"' : "") + ">" + tokenSVG(t.tok, t.seat) + "</span></span></span>";   // .mb-hw: the plain wrapper a hop lifts (step 10)

@@ -314,6 +314,7 @@
 <script src="../ui/cards-photo.js"></script>
 <script src="../scatter/photo.js"></script>
 <script src="../risk/photo.js"></script>
+<script src="../monopoly/photo.js"></script><!-- Monopoly's photograph look: ONE file for the solo page, this Party host and the phones -->
 <script src="../saves.js"></script>
 <script src="../names.js"></script>
 <script src="../records.js"></script><!-- the record book (Records.add from announceOver; Records.open from the Records button) -->
@@ -1051,7 +1052,7 @@ function screenSelect(){
   var games=[
     {id:"trouble", title:"Trouble", n:"2-4", meta:"Pop the dome", on:true, thumb:"../ui/art/thumb-trouble.jpg"},
     {id:"sorry", title:"Sorry!", n:"2-4", meta:"Slide and bump", on:true, thumb:"../ui/art/thumb-sorry.jpg"},
-    {id:"monopoly", title:"Monopoly", n:"2-8", meta:"Buy the board", on:true},
+    {id:"monopoly", title:"Monopoly", n:"2-8", meta:"Buy the board", on:true, thumb:"../ui/art/thumb-monopoly.jpg"},
     {id:"rummy500", title:"500 Rummy", n:"2-8", meta:"Melds on felt", on:true, thumb:"../ui/art/thumb-rummy500.jpg"},
     {id:"risk", title:"Risk", n:"2-6", meta:"Take the world", on:true, thumb:"../ui/art/thumb-risk.jpg"},
     {id:"uno", title:"Uno", n:"2-10", meta:"Match and dump", on:true, thumb:"../ui/art/thumb-uno.jpg"},
@@ -1073,9 +1074,14 @@ function screenSelect(){
 }
 var chosenGame="trouble";
 var cpuCount=3;           // how many computer players to add (capped by free seats)
-var monoRules={fpJackpot:false,noAuction:false,doubleGo:false,snakeEyes:false,noRentJail:false,lux75:false,unlimited:false,evenBuild:true,mustPassGo:true,tradeLock:true,tradeLimit:true,tradeWait:true,fairTrade:true,fastGame:false,pickLook:true,incomeTaxChoice:true};
+var monoRules={fpJackpot:false,noAuction:false,doubleGo:false,snakeEyes:false,noRentJail:false,lux75:false,unlimited:false,evenBuild:true,mustPassGo:true,tradeLock:true,tradeLimit:true,tradeWait:true,fairTrade:true,fastGame:false,pickLook:true,incomeTaxChoice:true,fpSeed500:false,mustLeaveAfter3:true,hotelsRequire4:true,buildFullSet:true,threeDoublesJail:true};
 var MONO_DEFAULT=JSON.stringify(monoRules);
-var MONO_RULE_DEFS=[["fpJackpot","Free Parking jackpot"],["noAuction","No auctions"],["doubleGo","$400 for landing on GO"],["snakeEyes","Snake-eyes bonus $500"],["noRentJail","No rent while in Jail"],["lux75","Luxury tax $75"],["unlimited","Unlimited houses & hotels"],["evenBuild","Even building (official)"],
+var MONO_OFFICIAL={evenBuild:1,mustLeaveAfter3:1,hotelsRequire4:1,buildFullSet:1,threeDoublesJail:1};   // the rulebook's own rules (tag "official"), on at the start; the rest are home rules
+var MONO_RULE_DEFS=[["fpJackpot","Free Parking jackpot"],["fpSeed500","Seed the pool with $500","With the Free Parking jackpot: when claimed, the pool resets to $500 instead of empty."],["noAuction","No auctions"],["doubleGo","$400 for landing on GO"],["snakeEyes","Snake-eyes bonus $500"],["noRentJail","No rent while in Jail"],["lux75","Luxury tax $75"],["unlimited","Unlimited houses & hotels"],["evenBuild","Even building (official)"],
+ ["mustLeaveAfter3","Must leave Jail after 3 turns","After 3 turns you must pay $50 and move (official rule). Off: you may stay and keep rolling for doubles."],
+ ["hotelsRequire4","Hotels require 4 houses","A hotel needs 4 houses first; building it returns them to the bank (official)."],
+ ["buildFullSet","Build only with full set","Houses require owning the whole color group (official)."],
+ ["threeDoublesJail","Three doubles: go to Jail","Rolling doubles 3 times in one turn sends you to Jail (official)."],
  ["mustPassGo","Must pass GO to buy","You cannot buy until you have gone past GO once; landing exactly on GO does not count the first time."],
  ["tradeLock","Trading locked until all owned","No trades until all 28 properties are owned. In a Fast game trading is open from the start."],
  ["tradeLimit","Trade limit: 5 per player","Each player may take part in at most 5 trades a game, whether they propose the trade or accept it."],
@@ -1086,7 +1092,7 @@ var MONO_RULE_DEFS=[["fpJackpot","Free Parking jackpot"],["noAuction","No auctio
  ["incomeTaxChoice","Income Tax: $200 or 10%","On Income Tax you choose: pay $200 or 10% of your total worth."]];
 function renderRules(){ var el=$("ruleBtns"); if(!el) return;
   var fa=document.activeElement, fk=fa&&el.contains(fa)?fa.getAttribute("data-k"):null;
-  el.innerHTML=MONO_RULE_DEFS.map(function(r){ var on=!!monoRules[r[0]], tag=r[0]==="evenBuild"?"official":"house";
+  el.innerHTML=MONO_RULE_DEFS.map(function(r){ var on=!!monoRules[r[0]], tag=MONO_OFFICIAL[r[0]]?"official":"house";
     return '<div class="ps-rule"><span class="bg-tag bg-tag--'+tag+'">'+tag+'</span><button type="button" class="bg-row aibtn'+(on?" on":"")+'" role="switch" aria-checked="'+on+'" data-k="'+r[0]+'"><span class="bg-row__main"><span class="bg-row__title">'+r[1]+'</span>'+(r[2]?'<span class="bg-row__desc">'+r[2]+'</span>':'')+'</span><span class="bg-toggle" aria-hidden="true"></span></button></div>'; }).join("");
   Array.prototype.forEach.call(el.querySelectorAll("button"),function(b){ b.onclick=function(){ monoRules[b.dataset.k]=!monoRules[b.dataset.k]; renderRules(); }; });
   if(fk){ var nf=el.querySelector('button[data-k="'+fk+'"]'); if(nf){ nf.focus(); var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); } } }
@@ -1734,7 +1740,7 @@ function psSaveQuit(){
 
 /* the lobby's rules as the game starts them: Play again plays the same rules even if a game's own code touched its settings */
 function cfgSnap(){ try{ return JSON.stringify({cpu:cpuCount,mono:monoRules,rv:rvCfg,rk:rkCfg,un:unCfg,sc:scCfg,tr:trCfg,pg:plugE()?pgCfg:null}); }catch(e){ return null; } }
-function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; if(o.mono) monoRules=o.mono; if(o.rv) rvCfg=o.rv; if(o.rk) rkCfg=o.rk; if(o.un) unCfg=o.un; if(o.sc) scCfg=o.sc; if(o.tr) trCfg=trClean(o.tr); if(o.pg&&plugE()) pgCfg=o.pg; }catch(e){} }
+function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; if(o.mono) monoRules=Object.assign(JSON.parse(MONO_DEFAULT),o.mono); if(o.rv) rvCfg=o.rv; if(o.rk) rkCfg=o.rk; if(o.un) unCfg=o.un; if(o.sc) scCfg=o.sc; if(o.tr) trCfg=trClean(o.tr); if(o.pg&&plugE()) pgCfg=o.pg; }catch(e){} }   // mono: a game saved before a rule row existed gets that row's standard value (missing would count as Off)
 function startWatch(){ if(!inLobby||screenState!=="lobby"||psMode||Object.keys(seat).length) return; Sound.sfx("tap"); startGame(); }   // brief 124: every seat a computer, no phone needed
 function startGame(){
   var again=rematching, cont=psRes; rematching=false;   // Play again (playAgain below): the same seats, names and rules, a new game. cont: a saved game is being continued (psStart): its seats, computers' names and rules are already back
@@ -2412,7 +2418,7 @@ function playMonopoly(){
   function centerRender(){ var el=boardEl&&boardEl.querySelector(".mcenter"); if(!el) return; var h=centerView||centerGame; el.innerHTML = h?('<div class="mcw">'+h+'</div>'):(window.MonoBoard?MonoBoard.plateHTML():'MONOPOLY'); }
   function setGameCenter(h){ centerGame=h||""; centerRender(); }
   function deedBox(i,who){ return '<div class="mwho">'+who+'</div><div class="mdeed">'+window.monoDeedHTML(i)+'</div>'; }
-  function cardBox(deckName,c,text){ var isCh=deckName==="chance", col=isCh?"#f08d1c":"#2b7be0"; return '<div class="mwho">'+esc(nm(c))+' draws…</div><div class="mcard" style="border-color:'+col+'"><h2 style="color:'+col+'">'+(isCh?"CHANCE":"COMMUNITY CHEST")+'</h2><p>'+esc(text)+'</p></div>'; }
+  function cardBox(deckName,c,text){ var isCh=deckName==="chance", col=isCh?"#f08d1c":"#2b7be0"; return '<div class="mwho">'+esc(nm(c))+' draws…</div><div class="mcard'+(isCh?"":" is-chest")+'" style="border-color:'+col+'"><h2 style="color:'+col+'">'+(isCh?"CHANCE":"COMMUNITY CHEST")+'</h2><p>'+esc(text)+'</p></div>'; }
   function colorOfPid(pid){ for(var k in seat) if(seat[k]===pid) return k; return null; }
   viewHandler=function(o){ var c=colorOfPid(o.pid); var sp=(o.i!=null)?BOARD[o.i]:null;
     if(!c||!sp||!sp.price){ centerView=""; } else { centerView=deedBox(o.i,esc(nm(c))+" is looking at "+esc(sp.n)); }
@@ -2519,15 +2525,16 @@ function playMonopoly(){
   }
 
   // ---------- build / mortgage ----------
-  function canBuild(c,i){ var s=BOARD[i]; if(s.t!=="prop"||owner[i]!==c) return false; if(!ownsGroup(c,s.g)) return false; if(GROUPS[s.g].some(function(x){return mort[x];})) return false; if(houses[i]>=5) return false; if(houses[i]===4){ if(R.evenBuild&&GROUPS[s.g].some(function(x){return houses[x]<4;})) return false; return R.unlimited||hotelsLeft>0; } if(!R.unlimited&&housesLeft<=0) return false; if(!R.evenBuild) return true; var min=Math.min.apply(null,GROUPS[s.g].map(function(x){return houses[x];})); return houses[i]===min; }
-  function buildHouse(c,i){ var s=BOARD[i]; if(!canBuild(c,i)||cash[c]<s.house) return; cash[c]-=s.house; if(houses[i]===4){ houses[i]=5; hotelsLeft--; housesLeft+=4; } else { houses[i]++; housesLeft--; } }
-  function canSell(c,i){ var s=BOARD[i]; if(s.t!=="prop"||owner[i]!==c||houses[i]<=0) return false; if(!R.evenBuild) return true; var max=Math.max.apply(null,GROUPS[s.g].map(function(x){return houses[x];})); return houses[i]===max; }
+  function canBuild(c,i){ var s=BOARD[i]; if(s.t!=="prop"||owner[i]!==c) return false; if(R.buildFullSet&&!ownsGroup(c,s.g)) return false; if(GROUPS[s.g].some(function(x){return mort[x];})) return false; if(houses[i]>=5) return false; if(houses[i]===4){ if(R.evenBuild&&GROUPS[s.g].some(function(x){return houses[x]<4;})) return false; return !R.hotelsRequire4||R.unlimited||hotelsLeft>0; } if(!R.unlimited&&housesLeft<=0) return false; if(!R.evenBuild) return true; var min=Math.min.apply(null,GROUPS[s.g].map(function(x){return houses[x];})); return houses[i]===min; }
+  function buildHouse(c,i){ var s=BOARD[i]; if(!canBuild(c,i)||cash[c]<s.house) return; cash[c]-=s.house; if(houses[i]===4){ houses[i]=5; if(!R.unlimited){ hotelsLeft=Math.max(0,hotelsLeft-1); if(R.hotelsRequire4) housesLeft+=4; } } else { houses[i]++; if(!R.unlimited) housesLeft--; } }   // the bank's stock as on the solo page (monopoly/index.html buildHouse)
+  function canSell(c,i){ var s=BOARD[i]; if(s.t!=="prop"||owner[i]!==c||houses[i]<=0) return false; if(!R.evenBuild) return true; var max=Math.max.apply(null,ownLots(i).map(function(x){return houses[x];})); return houses[i]===max; }
+  function ownLots(i){ return GROUPS[BOARD[i].g].filter(function(x){ return owner[x]===owner[i]; }); }   // without "Build only with full set" a colour group can have several owners with houses: only the owner's own lots count
   // a hotel sold back is exchanged for 4 houses; in a housing shortage it is sold down to the houses the bank has left
-  function hotelShort(i){ return houses[i]===5 && !R.unlimited && housesLeft<4; }
+  function hotelShort(i){ return houses[i]===5 && R.hotelsRequire4 && !R.unlimited && housesLeft<4; }
   function sellGain(i){ var half=Math.floor(BOARD[i].house/2); return hotelShort(i)?(5-Math.max(0,housesLeft))*half:half; }
-  function sellHouse(c,i){ if(!canSell(c,i)) return; cash[c]+=sellGain(i); if(houses[i]===5){ var back=R.unlimited?4:Math.min(4,Math.max(0,housesLeft)); houses[i]=back; hotelsLeft++; housesLeft-=back; } else { houses[i]--; housesLeft++; } }
+  function sellHouse(c,i){ if(!canSell(c,i)) return; cash[c]+=sellGain(i); if(houses[i]===5){ houses[i]=4; if(!R.unlimited){ hotelsLeft++; if(R.hotelsRequire4){ var back=Math.min(4,Math.max(0,housesLeft)); houses[i]=back; housesLeft-=back; } } } else { houses[i]--; if(!R.unlimited) housesLeft++; } }
   // official: every building in the colour group must be sold before any lot of it is mortgaged (or traded)
-  function groupBare(i){ var s=BOARD[i]; return s.t!=="prop" || GROUPS[s.g].every(function(x){return houses[x]===0;}); }
+  function groupBare(i){ var s=BOARD[i]; return s.t!=="prop" || ownLots(i).every(function(x){return houses[x]===0;}); }
   function doMort(c,i){ var s=BOARD[i]; if(owner[i]!==c||mort[i]||!groupBare(i)) return; mort[i]=true; cash[c]+=s.mort; }
   function unMort(c,i){ var s=BOARD[i]; if(owner[i]!==c||!mort[i]) return; var cost=Math.ceil(s.mort*1.1); if(cash[c]<cost) return; cash[c]-=cost; mort[i]=false; }
   async function manage(c){
@@ -2654,7 +2661,7 @@ function playMonopoly(){
         var opts=[{id:"bid",label:"Bid "+money(need),color:"green"},{id:"pass",label:"Pass",color:"red"}];
         if(cash[c]<need) opts=[{id:"pass",label:"Pass (can’t afford "+money(need)+")",color:"red"}];
         turnBanner(c,"Auction "+BOARD[i].n+" — high "+(price?money(price):"none"));
-        var pk=await ask(c,"Auction: "+BOARD[i].n,"High bid "+(price?money(price)+" by "+nm(high):"none"),opts,{dflt:"pass"});
+        var pk=await ask(c,"Auction: "+BOARD[i].n,"High bid "+(price?money(price)+" by "+nm(high):"none"),opts,{dflt:"pass",deed:i});
         bid = pk.id==="bid";
       } else { await sleep(500); var val=aiBid(c,i,price,high); bid = (need<=val && cash[c]>=need); }
       if(bid){ price=need; high=c; idx++; } else { var at=idx%bidders.length; bidders.splice(at,1); idx=bidders.length?at%bidders.length:0; }   // the next bidder moves up into this seat
@@ -2710,7 +2717,7 @@ function playMonopoly(){
     if(human(c)){
       var opts=[{id:"buy",label:"✅ Buy "+s.n+" for "+money(s.price),color:"green"},{id:"no",label:R.noAuction?"❌ Don’t buy":"❌ Decline, then auction",color:"red"}];
       if(cash[c]<s.price) opts=[{id:"no",label:R.noAuction?"Can’t afford":"Can’t afford — to Auction",color:"red"}];
-      var pk=await ask(c,"Buy property?",s.n+" — "+money(s.price)+" · you have "+money(cash[c]),opts,{dflt:"no"});
+      var pk=await ask(c,"Buy property?",s.n+" — "+money(s.price)+" · you have "+money(cash[c]),opts,{dflt:"no",deed:i});
       if(pk.id==="buy"&&cash[c]>=s.price){ cash[c]-=s.price; owner[i]=c; toast(nm(c)+" buys "+s.n); renderBoard(); } else { await declineBuy(i); }
     } else {
       if(aiBuy(c,i)){ cash[c]-=s.price; owner[i]=c; toast(nm(c)+" buys "+s.n); renderBoard(); } else { await declineBuy(i); }
@@ -2727,7 +2734,7 @@ function playMonopoly(){
   }
   async function resolveLanding(c,wasDouble){ var i=pos[c], s=BOARD[i];
     if(s.t==="go"){ if(R.doubleGo){ cash[c]+=200; toast(nm(c)+" landed on GO — extra $200!"); } }
-    else if(s.t==="fp"){ if(R.fpJackpot&&fpPool>0){ toast(nm(c)+" collects the Free Parking pot "+money(fpPool)+"!"); cash[c]+=fpPool; fpPool=0; } }
+    else if(s.t==="fp"){ if(R.fpJackpot&&fpPool>0){ toast(nm(c)+" collects the Free Parking pot "+money(fpPool)+"!"); cash[c]+=fpPool; fpPool=R.fpSeed500?500:0; } }
     else if(s.t==="jail"){ }
     else if(s.t==="gotojail"){ toast(nm(c)+" goes to Jail"); goJail(c); }
     else if(s.t==="tax"){ var amt = s.tax==="income"?await incomeTaxAmt(c):(R.lux75?75:100); toast(nm(c)+" pays "+(s.tax==="income"?"Income":"Luxury")+" Tax "+money(amt)); await payBank(c,amt); }
@@ -2746,7 +2753,7 @@ function playMonopoly(){
 
   // ---------- trading ----------
   function assetVal(i){ var sp=BOARD[i]; var v=mort[i]?Math.floor(sp.price/2):sp.price; if(sp.t==="prop") v+=houses[i]*sp.house; return v; }
-  function tradeableOf(c){ var a=[]; for(var i=0;i<40;i++) if(owner[i]===c && !(BOARD[i].t==="prop"&&GROUPS[BOARD[i].g].some(function(x){return houses[x]>0;}))) a.push({i:i,m:mort[i]}); return a; }
+  function tradeableOf(c){ var a=[]; for(var i=0;i<40;i++) if(owner[i]===c && groupBare(i)) a.push({i:i,m:mort[i]}); return a; }
   function aiTradeOK(p,inc,inCash,inJ,out,outCash,outJ){ var v=0; inc.forEach(function(i){v+=assetVal(i);}); v+=inCash+inJ*50; out.forEach(function(i){v-=assetVal(i);}); v-=outCash+outJ*50;
     inc.forEach(function(i){ var sp=BOARD[i]; if(sp.t==="prop"){ var after=GROUPS[sp.g].filter(function(x){return owner[x]===p||inc.indexOf(x)>=0;}).length; if(after===GROUPS[sp.g].length) v+=sp.price; } });
     out.forEach(function(i){ var sp=BOARD[i]; if(sp.t==="prop"&&ownsGroup(p,sp.g)) v-=Math.floor(sp.price*1.5); });
@@ -2765,7 +2772,7 @@ function playMonopoly(){
     var tr=await ask(c,"Trade","",[{id:"cancel",label:"Cancel"}],{kind:"trade",note:g0.label,partner:{name:nm(p),color:p},mine:tradeableOf(c),theirs:tradeableOf(p),myCash:cash[c],theirCash:cash[p],myJokers:jokers[c],theirJokers:jokers[p]});
     if(tr.id!=="offer"||!tr.data) return;
     var d=tr.data;
-    var okT=function(who,i){ return i>=0&&i<40&&owner[i]===who && !(BOARD[i].t==="prop"&&GROUPS[BOARD[i].g].some(function(x){return houses[x]>0;})); };
+    var okT=function(who,i){ return i>=0&&i<40&&owner[i]===who && groupBare(i); };
     var uniq=function(v,k,a){ return a.indexOf(v)===k; };
     var give=(d.give||[]).map(Number).filter(function(i){return okT(c,i);}).filter(uniq);
     var get=(d.get||[]).map(Number).filter(function(i){return okT(p,i);}).filter(uniq);
@@ -2850,13 +2857,13 @@ function playMonopoly(){
           var jopts=[{id:"roll",label:"🎲 Roll for doubles",color:"blue"}];
           if(cash[c]>=50) jopts.push({id:"pay",label:"Pay $50 to get out",color:"green"});
           if(jokers[c]>0) jopts.push({id:"card",label:"Use Get Out of Jail Free"});
-          var jp = human(c)? await ask(c,"You’re in Jail","Turn "+(jailT[c]+1)+" of 3",jopts) : {id:aiJail(c)};
+          var jp = human(c)? await ask(c,"You’re in Jail",R.mustLeaveAfter3?"Turn "+(jailT[c]+1)+" of 3":"You may stay as long as you like",jopts) : {id:aiJail(c)};
           if(!human(c)&&jp.id==="roll"&&mb(c,"build")) await aiPreRoll(c);   // step 10: the brain trades and builds from Jail too
           if(jp.id==="card"){ jokers[c]--; returnJoker(); injail[c]=false; jailT[c]=0; toast(nm(c)+" uses Jail card"); }
           else if(jp.id==="pay"){ await payBank(c,50); injail[c]=false; jailT[c]=0; }
           else { // roll for doubles
             await rollDice(c); if(dice[0]===dice[1]){ injail[c]=false; jailT[c]=0; toast(nm(c)+" rolled doubles — out!"); await stepTo(c,dice[0]+dice[1]); await resolveLanding(c,false); endTurn=true; break; }
-            else { jailT[c]++; if(jailT[c]>=3){ await payBank(c,50); if(bankrupt[c]){ endTurn=true; break; } injail[c]=false; jailT[c]=0; toast(nm(c)+" pays $50, leaves Jail"); await stepTo(c,dice[0]+dice[1]); await resolveLanding(c,false); } else { toast(nm(c)+" stays in Jail"); } endTurn=true; break; }   // bankrupted by the fine: no move
+            else { jailT[c]=Math.min(3,jailT[c]+1); if(jailT[c]>=3&&R.mustLeaveAfter3){ await payBank(c,50); if(bankrupt[c]){ endTurn=true; break; } injail[c]=false; jailT[c]=0; toast(nm(c)+" pays $50, leaves Jail"); await stepTo(c,dice[0]+dice[1]); await resolveLanding(c,false); } else { toast(nm(c)+" stays in Jail"); } endTurn=true; break; }   // bankrupted by the fine: no move
           }
         }
         // pre-roll menu
@@ -2870,7 +2877,7 @@ function playMonopoly(){
         // roll + move
         await rollDice(c);
         if(R.snakeEyes&&dice[0]===1&&dice[1]===1){ cash[c]+=500; toast(nm(c)+" rolled snake-eyes — +$500!"); }
-        if(dice[0]===dice[1]){ doublesCount++; if(doublesCount===3){ toast(nm(c)+" rolled 3 doubles — Jail!"); goJail(c); endTurn=true; break; } }
+        if(dice[0]===dice[1]){ doublesCount++; if(R.threeDoublesJail&&doublesCount===3){ toast(nm(c)+" rolled 3 doubles — Jail!"); goJail(c); endTurn=true; break; } }
         await stepTo(c, dice[0]+dice[1]);
         await resolveLanding(c,false);
         if(over) return;
@@ -2899,7 +2906,7 @@ function playMonopoly(){
     var w=alive()[0]; over=true; tv('<span class="dot" style="background:'+(w?PC(w):"#fff")+'"></span> '+(w?nm(w):"?")+" wins!"); announceOver(w?nm(w):"?",[[plur(mTurns,"turn","turns"),mTurns],["net worth",money(w?netWorth(w):0)]]); showPlayAgain();
   }
   async function rollDice(c){
-    var face=function(){ return '<div class="mwho">'+esc(nm(c))+' rolls…</div><div class="mdice"><div class="mdie">'+dice[0]+'</div><div class="mdie">'+dice[1]+'</div></div>'; };
+    var face=function(){ return '<div class="mwho">'+esc(nm(c))+' rolls…</div><div class="mdice"><div class="mdie" data-v="'+dice[0]+'">'+dice[0]+'</div><div class="mdie" data-v="'+dice[1]+'">'+dice[1]+'</div></div>'; };
     Sound.sfx("dice");
     for(var k=0;k<6;k++){ dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)]; turnBanner(c,"Dice "+dice[0]+" + "+dice[1]); setGameCenter(face()); await sleep(90); }
     dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
@@ -2918,6 +2925,7 @@ function playMonopoly(){
     for(var mi=0;mi<40;mi++){ owner[mi]=S.owner[mi]; houses[mi]=S.houses[mi]; mort[mi]=S.mort[mi]; }
     housesLeft=S.housesLeft; hotelsLeft=S.hotelsLeft; chanceDeck=S.chanceDeck.slice(); chanceDisc=S.chanceDisc.slice(); chestDeck=S.chestDeck.slice(); chestDisc=S.chestDisc.slice();
     dice=S.dice.slice(); turn=S.turn; mTurns=S.mTurns; fpPool=S.fpPool; heldCh=S.heldCh; heldCs=S.heldCs; ts=MR.fixTradeState(JSON.parse(JSON.stringify(S.ts))); hOff=JSON.parse(JSON.stringify(S.hOff));
+    var RD=JSON.parse(MONO_DEFAULT); ["fpSeed500","mustLeaveAfter3","hotelsRequire4","buildFullSet","threeDoublesJail"].forEach(function(k){ R[k]=RD[k]; });   // a game saved before these rows existed was played with their standard values
     for(var rk2 in S.R) R[rk2]=S.R[rk2];
     doublesCount=0;
   }
