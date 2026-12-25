@@ -429,7 +429,7 @@
   ].join("\n");
   (function addCSS() { if (document.getElementById("mxp-css")) return; var st = document.createElement("style"); st.id = "mxp-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
-  /* fix49 (briefs 108 A / 109): qualifying, the picks and the fantasy points: a css block of their own, for those three panels only. They take the caption band's room too (nobody talks on them). Nothing in them
+  /* fix49 (briefs 108 A / 109): qualifying, the picks and the fantasy points: a css block of their own, for those three panels only. They take the caption band's room too (the band sits inside the first two, beside the button: fix61). Nothing in them
      is under 14 px on the 960x540 page a Fire TV gives (1rem = 12 px there: 1.17rem is the floor) */
   var FKIND = ["quali", "picks", "fantasy"];
   function fk(sel) { return FKIND.map(function (k) { return Q + '#mxpPanel[data-kind="' + k + '"]' + (sel ? " " + sel : ""); }).join(","); }
@@ -447,6 +447,13 @@
     Q + ".mxpf-me{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .75rem;border-radius:var(--r-pill);background:#262038;box-shadow:inset 0 0 0 .14rem var(--seat,#e7ca90);font:var(--fw-ui-strong) 1.2rem/1.25 var(--font-ui);color:var(--text-1);white-space:nowrap}",
     Q + ".mxpf-me b{color:var(--gold-100)}",
     Q + ".mxpf-me.is-more{box-shadow:none;background:none;color:var(--text-2)}",
+    /* fix61: the announcers talk over the qualifying and the picks: these panels use the whole height, so the announcers' band sits inside them, to the right of the one button (it never covers it) */
+    Q + ".mxp.has-cap.is-annshow > .mxp-cap{position:absolute;grid-area:auto;left:auto;right:1.4rem;bottom:.45rem;width:calc(50% - 2rem);height:4.9rem;margin:0;z-index:21}",
+    Q + ".mxp.is-annshow > .mxp-cap .bgv-cap{margin:0 .3rem;max-width:calc(100% - .6rem);max-height:calc(100% - .3rem)}",
+    Q + ".mxp.is-annshow > .mxp-cap .bgv-cap__text{font-size:1.17rem;line-height:1.2}",
+    Q + ".mxp.is-annshow > .mxp-panel .mxp-acts .bg-btn small{min-width:0;white-space:normal;text-align:left;line-height:1.15}",
+    Q + ".mxp.has-cap.is-annshow > .mxp-panel .mxp-acts{max-width:calc(50% - .4rem)}",
+    Q + ".mxp.has-cap.is-annshow > .mxp-panel .mxp-acts .bg-btn{max-width:100%}",
     /* the fastest ten: two columns of five */
     Q + ".mxpf-ten{list-style:none;margin:0;padding:0;height:calc(100% - 2rem);display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem 1.1rem}",
     Q + ".mxpf-ten li," + Q + ".mxpf-list li," + Q + ".mxpf-tab li{display:grid;grid-template-columns:2.2rem auto minmax(0,1fr) auto;align-items:center;gap:.7rem;min-width:0;min-height:0;padding:0 .8rem 0 .3rem;border-radius:.55rem;background:var(--ink-3);overflow:hidden;color:var(--text-1)}",
@@ -2185,9 +2192,12 @@
           var left = Math.max(5, Math.round(dl(o.countdown) / 1000));
           var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in " + left + " s"; };
           tick();
-          panelT = setInterval(function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } if (document.hidden) return; left--; tick(); if (left <= 0) { stopCountdown(); first.click(); } }, 1000);
+          panelT = setInterval(function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } if (document.hidden) return; left--;
+            if (left <= 0 && left > -10 && o.hold && o.hold()) { var sm = first.querySelector("small"); if (sm) sm.textContent = first.getAttribute("data-sub") || ""; return; }   /* fix61: its time is up, but a line is still to be said over it (10 s at most) */
+            tick(); if (left <= 0) { stopCountdown(); first.click(); } }, 1000);
         } else if (o.countdown && first) {
-          panelT = setInterval(function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } stopCountdown(); first.click(); }, dl(o.countdown));
+          var more = 0, due = function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } if (more < 10 && o.hold && o.hold()) { if (!more++) { clearInterval(panelT); panelT = setInterval(due, 1000); } return; } stopCountdown(); first.click(); };
+          panelT = setInterval(due, dl(o.countdown));
         }
       });
     }
@@ -2261,6 +2271,8 @@
       return { nx: nx, phones: phones, final: final, buttons: btns, sub: sub };
     }
     function annLeave(keep) { if (booth && booth.leave) try { booth.leave(keep || ""); } catch (e) { } }   /* brief 106: the race is over and the TV has moved on: the announcers stop at once (keep: "round" the podium, "season" the champion) */
+    /* fix61: is this line of the announcers still to come, or being said right now? */
+    function annWaits(ev) { try { if (!booth || !booth.callsRace()) return false; var h = booth.history(), l = h[h.length - 1]; return booth.queue().some(function (x) { return x.ev === ev; }) || !!(l && l.ev === ev && booth._inflight() > 0); } catch (e) { return false; } }
     async function goNext(choice) {
       annLeave();
       if (choice === "sim") {
@@ -2315,7 +2327,7 @@
       await panel({ kind: "podium", eyebrow: "Round " + (res.ri + 1) + " of " + G.cal.length + " · " + (c.venue || c.city), title: (c.city || c.venue) + " podium",
         sub: esc(G.riders[res.cls[0]].name + " wins the night" + (c.title ? "" : " (no points: an exhibition)")),
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
-        buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? "The champion" : "Season standings" }], countdown: 15000,
+        buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? "The champion" : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
       annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
@@ -2611,13 +2623,16 @@
       who = SEATS.map(function (s, k) { return !f.ready[k] && H.isHuman(s.color) ? G.riders[G.humans[k]].name : ""; }).filter(Boolean);
       H.toast((who.length > 3 ? who.length + " riders are" : listNames(who) + (who.length > 1 ? " are" : " is")) + " still choosing. Press OK again to close the picks."); stats.fanSure = (stats.fanSure || 0) + 1; return false;
     }
+    /* fix61 (brief 121): the announcers talk over the qualifying screen and the picks screen (the same calls as the solo page: game.js annShow; announce.js show61). When the picks are closed they
+       may finish what they are saying over the line-up, but nobody is asked for a pick any more */
+    function annShow(kind) { var bx = $("mxp"); if (bx) bx.classList.toggle("is-annshow", !!kind); if (booth && booth.phase && G) try { booth.phase(kind || "showend", { G: G, keep: !kind }); } catch (e) { } }
     async function qualiStep() {
       if (!qualiDue()) return;
       var f1 = fanBegin(); save();
-      var people = !!f1.f && SEATS.some(function (s) { return H.isHuman(s.color); }), allIn = new Promise(function (r) { f1.allIn = r; }), why = await Promise.race([qualiPanel(people), allIn]); if (!H.live()) return;
+      var people = !!f1.f && SEATS.some(function (s) { return H.isHuman(s.color); }), allIn = new Promise(function (r) { f1.allIn = r; }), qp = qualiPanel(people); annShow("quali"); var why = await Promise.race([qp, allIn]); if (!H.live()) return;
       stats.quali = (stats.quali || 0) + 1;
-      if (people && why !== "all" && !fanAll()) { await Promise.race([picksPanel(), allIn]); if (!H.live()) return; }
-      fanClose();
+      if (people && why !== "all" && !fanAll()) { var pp = picksPanel(); annShow("picks"); await Promise.race([pp, allIn]); if (!H.live()) return; }
+      annShow(""); fanClose();
     }
     /* ---- the points of the round and the season's table ---- */
     function fanLast() { if (!fOn()) return null; var rs = G.results[G.results.length - 1], F = rs && MX.Fantasy.at(G, rs.ri); return F && F.res && !F.old ? { rs: rs, F: F } : null; }

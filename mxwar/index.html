@@ -672,6 +672,21 @@
   .mx-pk__rule{margin:0 0 .35rem; font:var(--fw-ui) var(--fs-xs)/1.35 var(--font-ui); color:var(--text-2)}
   #pickBox .mx-sacts{gap:.5rem}
   #pickBox .mx-sacts .mx-pk__no{flex:1 1 100%; min-height:2.5rem; font-size:var(--fs-sm)}
+  /* fix61: the announcers talk over these two sheets before a round; the sheets fill the screen, so their words have a strip of their own above the buttons (game.js showCap puts the caption there) */
+  .mx-showcap{display:none}
+  html[data-ann] body.mx-annshow .mx-showcap{position:relative; display:block; height:4.4rem; margin:0 0 .35rem; border-radius:var(--r-md); overflow:hidden;
+    background:linear-gradient(180deg,rgba(26,18,11,.97),rgba(14,10,7,.99)); box-shadow:inset 0 0 0 1px rgba(231,202,144,.26)}
+  .mx-showcap.is-talk .mx-capidle{opacity:0}
+  html:root body.mx-annshow .bgv-cap.mx-capfix.is-in-sheet{top:auto; bottom:var(--cap-bot,auto); left:var(--cap-left,1rem); max-width:var(--cap-w,90vw); box-shadow:inset 0 0 0 1px rgba(232,226,255,.14)}
+  /* a low phone (game.js capRoom) has no room for the strip: the riders' list keeps all of it, the strip sits on the sheet's head and shows only while they speak: over the title and the subtitle, never over the places, the list or the buttons */
+  #qualBox .mx-shd, #pickBox .mx-shd{position:relative}
+  html[data-ann]:not([data-tv]) body.mx-annshow .mx-shd > .mx-showcap{position:absolute; inset:-.35rem 0 -.3rem; height:auto; margin:0; pointer-events:none; opacity:0; transition:opacity 180ms ease-out; background:linear-gradient(180deg,rgb(26,18,11),rgb(14,10,7))}
+  html[data-ann]:not([data-tv]) body.mx-annshow .mx-shd > .mx-showcap.is-talk{opacity:1}
+  html:root .bgv-cap.mx-capfix.is-away{visibility:hidden}
+  @media (min-height: 33em) and (max-height: 37.49em) and (max-width: 23.39em){ .mx-pk__rule{display:none} }   /* the smallest phones: the points rule would lie on the places */
+  @media (max-width: 30em) and (min-height: 33em){ html[data-ann]:not([data-tv]) body.mx-annshow .mx-showcap{height:5.1rem}   /* a phone upright: the speaker's name above his words */
+    html:root:not([data-tv]) body.mx-annshow .bgv-cap.mx-capfix.is-in-sheet{flex-direction:column; gap:.05rem; padding:.3rem .6rem .35rem .5rem} }
+  html[data-tv][data-ann] body.mx-annshow .mx-showcap{height:3rem; margin:.1rem 0 .3rem}
   html:not([data-tv]) #fanPanel{margin-top:1rem}
   .mx-fn{margin:0 0 .75rem}
   .mx-fn h3{display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; margin:0 0 .35rem; font:400 var(--fs-lg)/1.2 var(--font-display); color:var(--gold-100)}
@@ -1307,6 +1322,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="round.js"></script>
 <script src="season.js"></script>
 <script src="quali.js"></script><script src="fantasy.js"></script>
+<script src="places.js"></script>
 <script src="course.js"></script><script src="layouts.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="site.js"></script>
 <script src="journal.js"></script>
 <script src="memory.js"></script>

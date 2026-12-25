@@ -13,6 +13,8 @@
      booth.flight({site, kind, ms, venue}, year) / booth.flightEnd(cut)   (brief 118) the lens flies over the place before the first race of a round: two or three true lines about it, the crowd under them; the commentator waits meanwhile
      booth.gate({G, key, people, drop(), stage(name)})   the start procedure (the opening, the 30-second board, sideways, the drop); .go() = a tap
      booth.state() / booth.restore(st) / booth.newSeason(st)         what a save keeps (the variety memory) / a fresh commentator
+     booth.phase("quali" | "picks", {G}) / booth.phase("showend", {keep})   (fix61) the qualifying screen and the picks screen are up / gone: the announcers talk about today's times, then each
+                                     names his favorite (announce.js show61); keep = they may finish (the TV's line-up), without it what is not said yet is dropped
      booth.settings() / booth.set(key, value)   mode "voice" | "captions" | "off", chatter "less" | "normal" | "more", vol 0.2..1, a / b (voice names)
      booth.voiceStatus() / booth.testVoice()   (fix46b) the plain sentence "Voice: ON, male English voice X" / "Voice: OFF because ..." and the Test voice button
      booth.hearList() / booth.hearNames({onName(i, entry, n), done(count, cut)}) / booth.stopHear()   (fix10) "Hear the rider names": the announcer's voice says 8 hard names one after another, the page shows each as it is spoken
@@ -73,6 +75,7 @@ function roar(energy,tier,est){
 /* what the opening of a race is made of (announce.js: the round's show open, the race intro, the engines): the start procedure waits for these */
 var OPENING={show_open:1,party_welcome:1,smx_playoff:1,triple_crown:1,championship_math:1,race_intro_heat:1,race_intro_semi:1,race_intro_lcq:1,race_intro_qual:1,race_intro_main:1,race_intro_moto:1,engines:1,
   season_story:1,career_note:1,analyst_pick:1};   /* mxann4: the storylines coming in, the person's earlier seasons, the pick */
+OPENING.quali_open=OPENING.quali_story=OPENING.wes_pick=OPENING.talk_place=1;   /* fix61: today's qualifying, Wes's favorite, a fact about the place */
 var T={openMin:1800,openMax:32000,openTail:600,lineupAfter:1500,stageMin:900,noLine:900,boardHold:1800,boardCap:11000,sideHoldLo:2600,sideHoldHi:4200,sideCap:14000};
 /* Game speed Fast: the same show, about a third shorter (the opening is let run to 14 s, the holds are half as long: the gate drops after about 24 s instead of 37-40 s); Medium and Slow keep the full procedure */
 var TFAST={openMin:1500,openMax:14000,openTail:400,lineupAfter:1200,stageMin:700,noLine:600,boardHold:900,boardCap:6000,sideHoldLo:1400,sideHoldHi:2400,sideCap:8000};

@@ -37,6 +37,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/time.js"); if (j >= 0 && t.indexOf("../mxwar/beat.js") < 0) t.splice(j + 1, 0, "../mxwar/beat.js"); if (/every lap a War flip/.test(LIST[i].meta || "")) LIST[i].meta = "A real season, a War flip every 10 seconds"; } })();
   /* fix49 (briefs 108 A, 109): qualifying (mxwar/quali.js) and the fantasy top five (mxwar/fantasy.js) load right after the season they belong to (a line of its own, as above); the phones load neither: the TV sends them the lists */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/quali.js") < 0) t.splice(j + 1, 0, "../mxwar/quali.js", "../mxwar/fantasy.js"); } })();
+  /* fix61 (brief 121): what the announcers know about the real tracks (mxwar/places.js) loads before them; the phones never load it */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/announce-lines.js"); if (j >= 0 && t.indexOf("../mxwar/places.js") < 0) t.splice(j, 0, "../mxwar/places.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {

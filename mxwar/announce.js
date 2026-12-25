@@ -71,6 +71,10 @@ function HIST(){ if(g.MXWarHistory) return g.MXWarHistory; req("./data/history.j
 /* mxann4: the season's memory (mxwar/journal.js keeps it in G.jr, mxwar/memory.js forms the opinions); without them the booth is v3 */
 function MEM(){ return MX.Memory||req("./memory.js"); }
 
+/* [fix61] brief 121: the qualifying laps (quali.js), the fantasy sheets (fantasy.js), the real places (places.js); each is optional */
+function QLM(){ return MX.Quali||req("./quali.js"); }
+function PLC(){ return MX.Places||req("./places.js"); }
+
 /* ---------------- words for speech (ANNOUNCERS.md E.2) ---------------- */
 var ONES=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
 var TENS=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
@@ -355,6 +359,7 @@ var MEMSLOT={last:"nl",oldLast:"nl",aLast:"nl",bLast:"nl",rivalLast:"nl",pickLas
   cityA:"c",cityB:"c",bestCity:"c",lastCity:"c",city:"c",rowN:"w",
   leadN:["point","points"],ptsN:["point","points"],timesN:["time","times"],roundsN:["round","rounds"],upN:["spot","spots"],winsN:["win","wins"],podN:["podium","podiums"],
   hitsN:["winner","winners"],picksN:["pick","picks"],seasonsN:["season","seasons"],hsN:["holeshot","holeshots"],marginS:"g",hyear:"y",hseries:"s",heatLabel:"r"};
+MEMSLOT.qPlace="o";   /* [fix61] his place in today's qualifying (the pick's reason) */
 /* the memory events (a line of these is a memory line: its facts carry claims) */
 var MEMEV={season_story:1,analyst_pick:1,pick_result:1,talk_memory:1,round_wrap:1,career_note:1};
 /* the post-race talk: the lines about the season (the table) and a simmed race's own summary (not post-race talk) */
@@ -399,6 +404,12 @@ function featureOf(L){
   return null;
 }
 
+/* [fix61] the bank grows by the real places' own lines (one event, places.js); an event the intensity table does not know is calm or lively, never more */
+function story61Bank(B){
+  var P=PLC(), D, E=B.events; if(P&&!E.talk_place) E.talk_place={p:"F",t:"T0",w:[1,1],ttl:6,L:P.lines()};
+  INT(); D=MX.IntensityData; if(D&&D.events) ["quali_open","quali_story","fan_open","wes_pick","talk_quali","talk_picks","fan_best","talk_place"].forEach(function(k){ if(!D.events[k]) D.events[k]={base:/^talk_place|fan_open/.test(k)?0:1,lo:0,hi:1,rules:[],lines:[]}; });
+}
+
 /* =====================================================================================================================================
    the commentator
    ===================================================================================================================================== */
@@ -407,6 +418,7 @@ function create(o){
   var B=BANK(); if(!B) throw new Error("MXWar.AnnounceLines is not loaded.");
   buildSay();
   var EV=B.events;
+  story61Bank(B);   /* [fix61] the lines about the real places, the levels of the new events */
   var A={G:null,R:null,rmap:null,race:null,round:null,now:0,q:[],seq:0,id:0,rs:((o.seed==null?(Date.now()&0x7fffffff):o.seed)>>>0)||1,
     booth:{until:0,cur:null,lastEnd:-1e9,lastWho:null,run:0,lastAction:-1e9,lastPri:0,lastEv:"",fb:false},
     recent:[],hype:{},bags:{},named:{},cd:{},names:{},sid:null,rounds:{},used:{},
@@ -767,6 +779,7 @@ function create(o){
       if(Gs.year>=2012) tags.redplate=1;
       if(/^450/.test(String(Gs.cls))) tags.fourfifty=1;
       sl.rn=numV(ri+1); sl.rounds=numV(Gs.cal.length);
+      slots61(sl,ri);   /* [fix61] {dayw}, {qword} */
       if(ri===0) tags.first=1; if(ri===Gs.cal.length-1) tags.last=1;
       var hum=Gs.humans||[]; if(hum.length) sl.humans=listV(hum,false);
       var red=redPre(); if(red){ sl.red=nameRec(red)?nameRec(red).full:null; var L=standNow(); if(L[1]){ sl.second=nameRec(L[1].id).full; var ld=L[0].pts-L[1].pts; if(ld>0) sl.leadN=cntV(ld,"point","points"); if(ld>0&&ld<=10) tags.ptsclose=1; } if(L[2]) sl.third=nameRec(L[2].id).full; }
@@ -993,6 +1006,7 @@ function create(o){
     if(ctx.memMark&&tplTags(out.tpl).indexOf("red")>=0) memMark(ctx.memMark,tplText(out.tpl));
     if(ctx.memMarkBy) tplTags(out.tpl).forEach(function(x){ if(ctx.memMarkBy[x]) memMark(ctx.memMarkBy[x],""); });   /* an older line that states a season fact (v3's first-win call): marked said, not a memory line */
     if(ctx.facts.mem&&ctx.facts.mem.length) memSaid(ctx,it);
+    if(typeof ctx.said==="function") ctx.said(it);   /* [fix61] the ledger of the qualifying, the picks and the places: only what was really said counts */
     /* mxann4: the race's flag and its post lines as they are said (not a simmed race's summary): how many, and how many are the season (the points, a
        memory line). The wrap lines (wrapBudget) keep the round's post-race talk within 45% the season */
     if(A.race&&(it.post||it.ev==="checkered"||it.ev==="photo_finish")&&!SIMSUM[it.ev]){ var wq=A.race; wq.wrapL=(wq.wrapL|0)+1; if(WRAPPTS[it.ev]||(ctx.facts.mem&&ctx.facts.mem.length)) wq.wrapS=(wq.wrapS|0)+1; }
@@ -2005,16 +2019,18 @@ function create(o){
   /* ---- the finals intro: Hutch's pick (the person on this gate for the first time this round: a you line that names the person too) ---- */
   function pickCtx(yf){
     return function(){
-      if(!memOn()) return null; var Gs=A.G, r=A.race, R=memRi(), M=MEM(), m=memL(); if(!r||!memRoom(R)) return null;
+      if(!memOn()) return null; var Gs=A.G, r=A.race, R=memRi(), M=MEM(), m=memL(), sh=fav61("bram"); if((!r&&!sh)||!memRoom(R)) return null;   /* [fix61] sh: the rider he put first on his fantasy sheet is his pick; on the qualifying and picks screens there is no race yet */
       if(m.picks[R]&&m.picks[R].said) return null;
-      var p=M.pick(Gs,R,(A.rmap||[]).slice(),memEnv(),m); if(!p) return null;
+      var env=memEnv(); env.sheet=sh; env.qp=function(id){ var w=qRow61(q61(R),id); return w?w.place:0; };
+      var p=M.pick(Gs,R,r?(A.rmap||[]).slice():field61(R),env,m); if(!p) return null;
       var hum=(A.rmap||[]).filter(isHumanId);
       if(p.v==="none"&&yf&&hum.length) return null;   /* no pick to give, and the person must be named: the old intro line */
       var s={kind:"pick",key:"pick|"+R,ver:"1",v:p.v,tags:["pick",p.v],d:p.d||{},claims:p.claims.slice(),ids:p.id?[p.id]:[]};
       if(p.v!=="none"&&!p.you&&MEM().anySaid(s,m.claims[R]||{})){ s.v="plain"; s.tags=["pick","plain"]; s.d={last:p.id}; s.claims=[{k:"pick|"+R,v:p.id}]; }   /* its reason was said this round already: the pick alone */
-      if(p.you){ s.you=p.you; s.tags.push("you"); }
-      else if(yf&&hum.length&&p.id){ s.v="youIn"; s.tags=["pick","youIn","you"]; s.d={last:p.id,you:hum[0]}; s.claims=[{k:"pick|"+R,v:p.id}]; s.you=hum[0]; s.ids=[p.id,hum[0]]; }
-      var c=memCtx(s,"analyst_pick"); if(!c) return null;
+      if(sh&&p.v!=="gone"&&x61().w[R]&&x61().w[R].id===p.id&&lastEv61("wes_pick")){ s.v=p.you?"sameYou":"same"; s.tags=["pick",s.v]; s.d=p.you?{}:{last:p.id}; s.claims=[{k:"pick|"+R,v:p.id}]; }   /* [fix61] Wes has just named the same rider (a person: Hutch agrees without saying the name again a second later) */
+      if(p.you&&s.v!=="sameYou"){ s.you=p.you; s.tags.push("you"); }
+      else if(yf&&hum.length&&p.id&&!/^(same|sameYou|gone)$/.test(s.v)){ s.v="youIn"; s.tags=["pick","youIn","you"]; s.d={last:p.id,you:hum[0]}; s.claims=[{k:"pick|"+R,v:p.id}]; s.you=hum[0]; s.ids=[p.id,hum[0]]; }
+      var c=memCtx(s,"analyst_pick"); if(!c) return null; if(sh) full61(c);
       c.memDone=function(){ m.picks[R]={id:p.id,why:p.why,v:s.v,said:1}; };
       return c;
     };
@@ -2066,7 +2082,7 @@ function create(o){
         if(NP[v]&&M.anySaid(s,m.claims[R]||{})){ s.v=NP[v]; s.tags=["pickres",s.v]; s.d=you?{you:p.id}:{last:p.id}; s.claims=[{k:"pick|"+R,v:p.id},{k:"pickgrade|"+R+"|"+p.id,v:g.cls}]; }   /* its place was said already: the grade without the number */
         if(you){ s.you=p.id; s.tags.push("you"); }
       }
-      var c=memCtx(s,"pick_result"); if(!c) return null;
+      var c=memCtx(s,"pick_result"); if(!c) return null; if(f61(R)) full61(c);   /* [fix61] */
       c.memDone=function(){ if(s.v==="back"||s.v==="backout") m.missAt=R; if(s.v==="score"||s.v==="hitscore"||s.v==="final") m.scoreAt=R; };
       return c;
     };
@@ -2146,6 +2162,220 @@ function create(o){
     };
   }
 
+  /* [fix61] =================================================================================================================================
+     THE STORY OF THE DAY (brief 121, number 22 of the CEO's list): the qualifying laps, everybody's fantasy picks, the real history of the real tracks.
+     Everything is read from the season: G.ql (quali.js: today's times), G.fan (fantasy.js: the sheets and the points), places.js (real, published facts).
+       on the qualifying screen  the fastest rider and by how much, the story of the session, the person's own time (phase "quali"; what is not heard there comes in the round's opening)
+       on the picks screen       each announcer's own favorite and why: the rider HE put first on his sheet (phase "picks"; else at the first final's intro)
+       in a final                a rider who qualified badly and is up front now, a fast one who is nowhere; what a person's sheet says and how it stands (only after the gate has dropped, at
+                                 most twice a race for one person); a fact about the place, when the leader reaches that hill or in a quiet moment (two a race at most, never twice a season)
+       after the round           whose sheet was the best
+     The ledger A.mem.x61 (kept in the save): pl {fact: round}, q / w {round: said}, s {round: {story: 1}}. Every line's facts are in line.facts (story61.js checks them against the season).
+     ================================================================================================================================= */
+  var EV61={quali_open:1,quali_story:1,fan_open:1,wes_pick:1,talk_place:1};
+  LIVEFACT.talk_quali=1; LIVEFACT.talk_picks=1; LIVEFACT.talk_place=1;
+  function x61(){ var m=memL(), x=m.x61||(m.x61={pl:{},q:{},s:{},w:{}}), ri=memRi(), k; for(k in x.s) if(+k<ri-1) delete x.s[k]; return x; }
+  function q61(ri){ var Gs=A.G; if(!Gs||!Gs.o||Gs.o.quali!=="on"||!Gs.ql) return null; var w=Gs.ql[ri==null?memRi():ri]; return w&&w.rows&&w.rows.length>3?w:null; }
+  function qRow61(w,id){ if(w) for(var i=0;i<w.rows.length;i++) if(w.rows[i].id===id) return w.rows[i]; return null; }
+  function field61(ri){ var w=q61(ri); return w?w.rows.filter(function(x){ return !x.extra; }).map(function(x){ return x.id; }):[]; }
+  function f61(ri){ var Gs=A.G; if(!Gs||!Gs.o||Gs.o.quali!=="on"||Gs.o.fantasy!=="on"||!Gs.fan||!Gs.fan.rounds) return null; var F=Gs.fan.rounds[ri==null?memRi():ri]; return F&&F.sheets&&!F.old?F:null; }
+  function fav61(key){ var F=f61(), s=F&&F.sheets[key], id=s&&s.p?s.p[0]:null; return id&&rider(id)?id:null; }
+  function lastEv61(ev){ var L=A.hist[A.hist.length-1]; return !!(L&&L.ev===ev&&A.now-lastEnd()<9000); }
+  function slots61(sl,ri){ var Gs=A.G, w=q61(ri); sl.dayw=V(Gs.series==="mx"?"today":"tonight"); if(w) sl.qword=V(/practice/i.test(w.title)?"timed practice":"qualifying"); }
+  function sesV(note){ var m=String(note||"").match(/^crashed in ([a-z]+) (\d)$/); return m?V((m[2]==="1"?"the first ":"the second ")+(m[1]==="practice"?"practice":"qualifying session")):null; }
+  function ctx61(ev,v){ var c=baseCtx(); c.facts.ev=ev; c.facts.v=v; c.facts.ri=memRi(); c.facts.named=[]; c.tags[v]=1; c.must=v; return c; }
+  function person61(c,id){ c.tags.you=1; c.human=true; c.facts.you=id; c.slots.you=nameRec(id).full; }
+  /* two riders of one last name on today's list (the Lawrences, the Martins): "Lawrence is down in 12th" right after "Jett Lawrence was fastest" says nothing: these lines use the whole name then */
+  function twin61(id){ var w=q61(), n=nameRec(id), k=w&&n&&!n.human?String(n.last.c).toLowerCase():""; if(!k) return false;
+    return w.rows.some(function(x){ if(x.id===id) return false; var m=nameRec(x.id); return m?!m.human&&String(m.last.c).toLowerCase()===k:String(x.name||"").toLowerCase().split(" ").pop()===k; }); }
+  function full61(c){ if(c) ["last","last1","last2","last3"].forEach(function(k){ var v=c.slots[k]; if(v&&v.rid!=null&&twin61(v.rid)) c.slots[k]=nameRec(v.rid).full; }); return c; }
+
+  /* ---- the headline: who was fastest, and by how much ---- */
+  function qOpenCtx61(){
+    return function(){
+      var R=memRi(), w=q61(R), x=x61(); if(!w||x.q[R]) return null;
+      var a=w.rows[0], b=w.rows[1], na=nameRec(a.id), nb=nameRec(b.id), g1=(b.best-a.best)/1000; if(!na||!nb) return null;
+      var v=g1<0.1?"qtight":g1>=(A.G.series==="mx"?1.2:0.5)?"qbig":"qtop", c=ctx61("quali",v), sl=c.slots;
+      sl.p1=na.full; sl.p2=nb.full; sl.qtime=lapTimeV(a.best/1000); sl.qgap=gapSecV(g1); c.facts.named=[a.id,b.id]; c.facts.q={p1:a.id,p2:b.id,t:a.best,gap:b.best-a.best};
+      if(na.human||nb.human){ c.human=true; c.nameAlways=true; }   /* the headline of the day says a person's name, never his number */
+      c.said=function(){ x.q[R]=1; }; return c;
+    };
+  }
+  /* ---- the stories of the session, the best first: a crash, a contender far down, somebody up there who is nowhere in the points, a privateer in the top ten, the points leader on top, three
+          riders in nothing, the last spot; and the people's own time ---- */
+  function qStories61(R){
+    var w=q61(R), out=[]; if(!w) return out; var L=sstand(), pp={}, any=L.length&&L[0].pts>0, nres=(A.G.results||[]).length, env=null; if(any) L.forEach(function(x){ pp[x.id]=x.place; });
+    function add(v,id,wt,d){ out.push({v:v,id:id,key:v+"|"+id,w:wt,d:d||{}}); }
+    var inn=w.rows.filter(function(x){ return x.in; }), lastIn=inn[inn.length-1], out1=w.rows.filter(function(x){ return !x.in&&!x.prov; })[0], cal=A.G.cal[R]||{};
+    w.rows.forEach(function(x){
+      if(x.extra||!rider(x.id)) return; var R0=rider(x.id), hum=R0.kind==="human", p=pp[x.id]||0, ses=sesV(x.note);
+      if(hum){ if(x.place<=2) return;   /* (the headline has just named him: not his name again) */
+        add(ses?"qyoucrash":x.prov?"qprov":x.place<=5?"qyoutop":"qyou",x.id,2,{you:1,ses:ses}); return; }
+      var known=any&&nres>=2&&p>=1&&p<=8;
+      if(ses&&x.place>=9&&(known||(R0.pos!=null&&nres<2&&bookPos61(x.id)))) add("qcrash",x.id,3.2-(p||5)*0.05,{ses:ses});
+      else if(!ses&&any&&nres>=2&&p>=1&&p<=5&&x.place>=11) add(p===1?"qslowred":"qslow",x.id,2.8+(x.place-11)*0.03,{pts:p});
+      else if(!ses&&nres<2&&x.place>=11){ var b=bookPos61(x.id); if(b>=1&&b<=5) add(b===1?"qchamp":"qlast",x.id,2.6-b*0.1,{hpos:b}); }
+      if(any&&nres>=2&&x.place<=5&&p>=11) add(p>25?"qjumpfar":"qjump",x.id,2.7+Math.min(p-11,15)*0.02,{pts:p});
+      if(x.place<=10&&(R0.kind==="privateer"||/^privateer$/i.test(String(R0.bike||"")))) add("qpriv",x.id,2.2);
+      if(x.place===1&&any&&nres>=1&&p===1) add("qred",x.id,1.9);
+    });
+    var t3=w.rows[2]; if(t3&&t3.gap<=(A.G.series==="mx"?500:250)) add("qclose",w.rows[0].id,1.7,{ids:[w.rows[0].id,w.rows[1].id,t3.id],gap:t3.gap});
+    if(lastIn&&out1&&rider(lastIn.id)&&rider(lastIn.id).kind!=="human"&&out1.best>lastIn.best) add("qcut",lastIn.id,1.4,{gap:out1.best-lastIn.best});
+    out.sort(function(a,b){ return b.w-a.w||(a.key<b.key?-1:1); }); return out;
+  }
+  function bookPos61(id){ try{ var b=memEnv().book(id); return b&&b.pos?b.pos:0; }catch(e){ return 0; } }
+  function qStoryCtx61(who){   /* who: "you" = the people's own time, else the best story not told yet */
+    return function(){
+      var R=memRi(), w=q61(R), x=x61(), told=x.s[R]||{}; if(!w) return null;
+      var L=qStories61(R).filter(function(z){ return !told[z.key]&&!!z.d.you===(who==="you")&&!(z.v==="qred"&&told.qclose)&&!(z.v==="qclose"&&(told.qred||z.d.ids.some(function(id){ return isHumanId(id)&&!pnFree(id); }))); });   /* (a person the headline has just named: another story) */
+      if(who==="you") L.sort(function(a,b){ return (b.w-a.w)||(qRow61(w,a.id).place-qRow61(w,b.id).place); });
+      var z=L[0]; if(!z) return null; var r0=qRow61(w,z.id), c=ctx61("quali",z.v), sl=c.slots;
+      c.facts.rid=z.id; c.facts.named=z.d.ids?z.d.ids.slice():[z.id]; c.facts.qp=r0.place; c.facts.q={id:z.id,qp:r0.place,gap:z.d.gap!=null?z.d.gap:r0.gap,pts:z.d.pts||0,hpos:z.d.hpos||0,note:r0.note||""};
+      riderSlots(sl,z.id); sl.qplace=ordV(r0.place); sl.qses=z.d.ses||null; if(z.d.pts) sl.ptsPlace=ordV(z.d.pts); if(z.d.hpos) sl.hpos=ordV(z.d.hpos);
+      sl.qgap=gapSecV((z.d.gap!=null?z.d.gap:r0.gap)/1000);
+      if(z.v==="qred") sl.red=nameRec(z.id).full;
+      if(z.v==="qclose") ["last1","last2","last3"].forEach(function(k,i){ sl[k]=nameRec(z.d.ids[i]).last; });
+      if(z.d.you) person61(c,z.id); else if(c.facts.named.some(isHumanId)){ c.human=true; c.nameAlways=true; }
+      c.said=function(){ (x.s[R]=x.s[R]||{})[z.key]=1; x.s[R][z.v]=1; }; return full61(c);
+    };
+  }
+
+  /* ---- the picks: the sheets are open; Wes's favorite (the rider he put first) and why ---- */
+  function fanOpenCtx61(){ return function(){ var F=f61(); if(!F||F.locked||F.res) return null; var c=ctx61("picks","fopen"); if(F.bonus){ c.tags.fbonus=1; c.slots.bonus=ordV(F.bonus); c.facts.bonus=F.bonus; } return c; }; }
+  function wesCtx61(){
+    return function(){
+      var R=memRi(), x=x61(), id=fav61("cal"); if(!id||x.w[R]) return null;
+      var w=q61(R), row=qRow61(w,id), hum=isHumanId(id), vs=[], v="wplain", c, sl, d={};
+      if(A.race&&A.rmap&&A.rmap.indexOf(id)<0) v="wgone";
+      else if(hum) v="wyou";
+      else {
+        var res=resNow(), n=res.length, r1=res[n-1], r2=res[n-2], p1=r1?r1.cls.indexOf(id)+1:0, p2=r2?r2.cls.indexOf(id)+1:0, T=null; try{ T=QLM().track(A.G,id); }catch(e){ T=null; }
+        if(row&&row.place===1) vs.push({v:"wqtop",w:2.6}); else if(row&&row.place<=5) vs.push({v:"whigh",w:1.7});
+        if(T&&T.place===1&&T.year<A.G.year) vs.push({v:"where",w:2.3,y:T.year});
+        if(r1&&r1.winner===id&&placeV(r1.city)) vs.push({v:"wlast",w:2.2});
+        else if(p1>=1&&p1<=5&&p2>=1&&p2<=5) vs.push({v:"wform",w:2});
+        if(redNow()===id) vs.push({v:"wred",w:1.6});
+        vs.forEach(function(z){ z.w*=0.75+0.5*rnd(); }); vs.sort(function(a,b){ return b.w-a.w; }); if(vs[0]){ v=vs[0].v; d=vs[0]; }
+      }
+      c=ctx61("picks",v); sl=c.slots; c.facts.rid=id; c.facts.named=[id]; c.facts.pick={key:"cal",id:id,v:v}; riderSlots(sl,id);
+      if(hum) person61(c,id);
+      if(v==="wqtop"||v==="whigh"){ sl.qplace=ordV(row.place); if(row.gap) sl.qgap=gapSecV(row.gap/1000); c.facts.qp=row.place; c.facts.pick.gap=row.gap; }
+      else if(v==="where"){ sl.hyear=V(String(d.y),yearWords(d.y)); c.facts.pick.y=d.y; }
+      else if(v==="wlast"){ sl.lastCity=placeV(r1.city); c.facts.pick.city=r1.city; }
+      else if(v==="wform"){ sl.placeA=ordV(p2); sl.placeB=ordV(p1); c.facts.pick.ab=[p2,p1]; }
+      c.said=function(){ x.w[R]={id:id,v:v}; }; return full61(c);
+    };
+  }
+
+  /* ---- the two screens before the round (game.js, firestick/games/mxwar.js: booth.phase("quali" | "picks" | "showend", {G})) ----
+     The last race is over: nothing of it is in these lines. Chatter Less: the headline, the person's own time and the two picks; More: one story more. */
+  function show61(kind,info){
+    var Gs=info&&info.G, prev=null, less=o.chatter==="less";
+    if(kind==="showend"){ dropQ(function(x){ return !!x.show&&(!(info&&info.keep)||x.ev==="fan_open"); }); return; }
+    if(Gs&&A.G!==Gs){ A.G=Gs; if(A.sid!==Gs.sid){ A.names={}; A.sid=Gs.sid; } }
+    if(!A.G||A.G.over) return;
+    if(A.race){ if(A.race.ri===A.G.ri&&!A.race.done) return; A.race=null; A.R=null; A.rmap=null; }   /* (a race of this round is under way: the screens are long gone) */
+    if(kind==="picks") dropQ(function(x){ return !!x.show&&x.ev==="quali_story"; });
+    A.q.forEach(function(x){ if(x.show) prev=x; });
+    function sh(ev,opt){ opt.pri=1; opt.budget=false; opt.ttl=opt.ttl||25; opt.after=prev?prev.id:null; opt.delay=prev?600:0; opt.due=A.now+(prev?0:900); var it=q(ev,opt); if(it){ it.show=1; prev=it; } }
+    var ri=A.G.ri, x=x61(), sk=kind+"|"+ri; if(A.show61===sk+"|"+A.G.sid) return; A.show61=sk+"|"+A.G.sid;   /* (several people pick one after the other on one phone: the talk starts once) */
+    if(kind==="quali"){ if(!q61(ri)) return;
+      sh("quali_open",{role:"C",ctx:qOpenCtx61()}); if(!less) sh("quali_story",{role:"A",ctx:qStoryCtx61("")});
+      if((A.G.humans||[]).length) sh("quali_story",{role:"any",ctx:qStoryCtx61("you")}); if(!less) sh("quali_story",{role:"any",ctx:qStoryCtx61("")}); if(o.chatter==="more") sh("quali_story",{role:"any",ctx:qStoryCtx61("")}); }
+    else { if(!f61(ri)) return;
+      if(!x.q[ri]&&!A.q.some(function(z){ return z.ev==="quali_open"; })) sh("quali_open",{role:"C",ctx:qOpenCtx61()});
+      if(!less) sh("fan_open",{role:"any",ctx:fanOpenCtx61()}); sh("wes_pick",{role:"C",ctx:wesCtx61()}); sh("analyst_pick",{role:"A",ctx:pickCtx(false)}); }
+  }
+  /* the round's opening at the gate, in the place of Wes's second season story: the headline of the qualifying when nobody has heard it, else (not when that story is about a person) a fact about
+     this real track */
+  function open61(chain){
+    var R=memRi(), x=x61();
+    if(q61(R)&&!x.q[R]){ chain("quali_open",{role:"C",ctx:qOpenCtx61()}); return true; }
+    var L=facts61().filter(function(f){ return f.open; }); if(!L.length) return false;
+    try{ var m=memL(), s2=memOn()&&R>=1?MEM().second(A.G,R,memEnv(),m,m.claims[R]||{},null,{standingsSaid:true}):null; if(s2&&s2.kind==="you") return false; }catch(e){ if(o.debug) throw e; }
+    chain("talk_place",{role:"any",pri:1,ttl:40,ctx:placeCtx61(L[Math.floor(rnd()*L.length)].id),alt:{ev:"season_story",role:"C",ctx:storyCtx("second")}}); return true;
+  }
+
+  /* ---- in a final: qualifying against the race now ---- */
+  function qNow61(w,x,lap){   /* what a rider's qualifying says against his place now: {v, w} or null */
+    var p=x.place, k=w.place; if(k>=12&&p<=6&&k-p>=8) return {v:"tqup",w:2+(k-p)*0.03}; if(k<=3&&p>=10) return {v:"tqdown",w:1.3}; if(k===1&&p===1&&lap>=3) return {v:"tqlead",w:1.1}; return null;
+  }
+  function topicQuali(rows,cl){
+    var r=A.race, w; if(!r.isFinal||(r.lap|0)<2||!(w=q61(r.ri))) return null; var T=r.q61||(r.q61={}), best=null;
+    if((r.q61n|0)>=(o.chatter==="less"?1:o.chatter==="more"?5:3)) return null;
+    rows.forEach(function(x){ if(!racingRow(x)) return; var id=seatId(x.s), k=qRow61(w,id), z=k&&!k.extra?qNow61(k,x,r.lap):null; if(!z||T[id]||A.now-(A.tk.rider[id]||-1e9)<9000) return; if(isHumanId(id)&&!pnFree(id)) return; var sc=z.w*(0.85+0.3*rnd()); if(!best||sc>best.sc) best={s:x.s,id:id,v:z.v,sc:sc}; });
+    if(!best) return null; var b=best;
+    return {k:"quali",ev:"talk_quali",sc:1,fp:0,subj:[b.s],mark:function(){ T[b.id]=1; r.q61n=(r.q61n|0)+1; A.tk.rider[b.id]=A.now; },ctx:function(){
+      var c2=rclock(), rw=c2!=null?liveRows(c2):null, x=rw&&rowOf(rw,b.s), k=qRow61(q61(r.ri),b.id), z=x&&racingRow(x)&&k?qNow61(k,x,r.lap):null; if(!z||z.v!==b.v) return null;
+      var c=talkBase("quali",c2,rw), sl=c.slots; c.tags[b.v]=1; c.must=b.v; c.facts.v=b.v; riderSlots(sl,b.id); sl.qplace=ordV(k.place); sl.place=ordV(x.place);
+      c.facts.rid=b.id; c.facts.named=[b.id]; c.facts.lp=x.place; c.facts.livePlace=x.place; c.facts.qp=k.place; if(isHumanId(b.id)) person61(c,b.id); c.story={kind:"battle",riders:[b.s]}; return full61(c); }};
+  }
+  /* ---- in a final: the sheets against the race now. Only after the drop (the sheets are closed), only what is on them; a person at most twice a race, the announcers' favorite once ---- */
+  function sheet61(key){   /* what one sheet says now: [{v, slot, id, w}] */
+    var r=A.race, F=f61(r.ri), s=F&&F.sheets[key], out=[]; if(!s||!s.p||s.skip) return out; var cl=rclock(), rows=cl!=null?liveRows(cl):null; if(!rows) return out;
+    function row(id){ var k=(A.rmap||[]).indexOf(id); return k>=0?rowOf(rows,k):null; }
+    var ok=0; s.p.forEach(function(id,i){ var x=id?row(id):null; if(!racingRow(x)) return; var p=x.place, w0=1.7-i*0.12;
+      if(p===i+1){ ok++; out.push({v:"exact",slot:i+1,id:id,p:p,w:w0+0.7}); } else if(p<=5&&Math.abs(p-i-1)===1) out.push({v:"near",slot:i+1,id:id,p:p,w:w0}); else if(i<3&&p>=8) out.push({v:"bad",slot:i+1,id:id,p:p,w:w0-0.2}); });
+    if(F.bonus&&s.b){ var y=row(s.b); if(racingRow(y)){ if(y.place===F.bonus) out.push({v:"bonusok",slot:F.bonus,id:s.b,p:y.place,w:2.1}); else if(Math.abs(y.place-F.bonus)<=2) out.push({v:"bonus",slot:F.bonus,id:s.b,p:y.place,w:1.2}); } }
+    if(ok>=2) out.push({v:"count",slot:0,id:null,p:ok,w:2.2+ok*0.2});
+    return out;
+  }
+  function topicPicks(rows,cl){
+    var r=A.race, F; if(!r.isFinal||!r.gated||(r.lap|0)<3||r.lap>=r.len||!(F=f61(r.ri))||!F.locked) return null;
+    if(o.chatter==="less"&&((r.p61n|0)>=1||A.now-lastEnd()<7000)) return null; if((r.p61n|0)>=(o.chatter==="more"?7:5)) return null;
+    var T=r.p61||(r.p61={}), best=null, P=[];
+    (A.G.humans||[]).forEach(function(h,k){ P.push({key:"h"+k,id:h}); }); if(!P.length) P.push({key:"you",id:null});
+    P.forEach(function(p){ if((T[p.key]|0)>=2||(p.id!=null&&!pnFree(p.id))) return; var last=T["at"+p.key]||0; sheet61(p.key).forEach(function(z){ if(T[p.key+z.v+z.slot]||(z.id!=null&&(z.id===p.id||(isHumanId(z.id)&&!pnFree(z.id))))) return; var sc=z.w*(0.8+0.4*rnd())+(last?0:0.5); if(!best||sc>best.sc) best={key:p.key,you:p.id,z:z,sc:sc}; }); });
+    if(!T.cal){ sheet61("cal").forEach(function(z){ if(z.slot!==1||z.v==="near"&&z.p>3||(isHumanId(z.id)&&!pnFree(z.id))) return; var v=z.p<=3?"wpgood":z.v==="bad"?"wpbad":null, sc=1.5*(0.8+0.4*rnd()); if(v&&(!best||sc>best.sc)) best={key:"cal",you:null,z:z,wv:v,sc:sc}; }); }
+    if(!best) return null; var b=best, z0=b.z;
+    return {k:"picks",ev:"talk_picks",sc:1,fp:0,subj:z0.id!=null?[(A.rmap||[]).indexOf(z0.id)]:null,mark:function(){ T[b.key]=(T[b.key]|0)+1; T["at"+b.key]=A.now; T[b.key+z0.v+z0.slot]=1; r.p61n=(r.p61n|0)+1; },ctx:function(){
+      var z=sheet61(b.key).filter(function(y){ return y.v===z0.v&&y.slot===z0.slot&&y.id===z0.id&&(z0.v!=="count"||y.p>=2); })[0]; if(!z||(b.wv==="wpgood"&&z.p>3)||(z.id!=null&&isHumanId(z.id)&&!pnFree(z.id))) return null;   /* (a person who was just named: "my favorite, the leader, is first" says nothing) */
+      var c2=rclock(), rw=liveRows(c2), c=talkBase("picks",c2,rw), sl=c.slots, v=b.wv||(b.key==="you"?"tpw":"tp")+z.v; if(b.key==="you"&&(z.v==="bonus"||z.v==="bonusok")) return null;
+      c.tags[v]=1; c.must=v; c.facts.v=v; c.facts.sheet={key:b.key,slot:z.slot,id:z.id,p:z.p,v:z.v}; c.facts.named=[];
+      if(z.id!=null){ riderSlots(sl,z.id); delete sl.you; c.facts.rid=z.id; c.facts.named.push(z.id); c.facts.lp=z.p; c.facts.livePlace=z.p; sl.place=ordV(z.p); if(isHumanId(z.id)) c.human=true; else c.tags.pr=1; c.story={kind:"battle",riders:[(A.rmap||[]).indexOf(z.id)]}; }
+      else sl.okN=cntV(z.p,"rider","riders");
+      if(z.v==="bonus"||z.v==="bonusok") sl.bonus=ordV(z.slot); else if(z.slot) sl.slot=ordV(z.slot);
+      if(b.you!=null){ person61(c,b.you); c.facts.named.push(b.you); }
+      return full61(c); }};
+  }
+  /* ---- after the round: whose sheet was the best ---- */
+  function best61(ri){
+    var F=f61(ri), rs=F&&F.res; if(!rs||!rs.best||!rs.byKey[rs.best]||!(rs.byKey[rs.best].pts>0)) return null;
+    var k=rs.best, b=rs.byKey[k], pts=b.pts, ex=b.x|0, n=0, i, s=F.sheets[k], hid=/^h\d+$/.test(k)?(A.G.humans||[])[+k.slice(1)]:null; for(i in rs.byKey) if(rs.byKey[i].pts===pts) n++;
+    return function(){
+      var v=n>1?"fbtie":hid!=null?(ex>=6?"fbperfect":"fbyou"):k==="cal"?"fbwes":k==="bram"?"fbhutch":k==="you"?"fbwatch":"fbfan", c=ctx61("fan_best",v), sl=c.slots;
+      sl.ptsN=cntV(pts,"point","points"); c.facts.best={ri:ri,key:k,pts:pts,x:ex,n:n}; if(ex>=2){ c.tags.fbx=1; sl.exN=cntV(ex,"rider","riders"); } if(v==="fbfan"){ sl.fan=nameV(s.name); if(!sl.fan) return null; }
+      if(v==="fbyou"||v==="fbperfect"){ person61(c,hid); c.facts.named=[hid]; c.nameAlways=true; }
+      c.story={kind:"podium"}; return c;
+    };
+  }
+
+  /* ---- the real places (places.js) ---- */
+  function facts61(){ var P=PLC(), Gs=A.G, cal=Gs&&Gs.cal[memRi()]; if(!P||!cal||Gs.series!=="mx") return []; var key=P.forVenue(cal.venue); if(!key) return []; var told=x61().pl; return P.facts(key,Gs.year).filter(function(f){ return told[f.id]==null; }); }
+  /* a fact's context; when Wes has said it and it has an answer (then), the same context asked again (the follow-up) is Hutch's answer */
+  function placeCtx61(id){
+    var r0=A.race, done=false;
+    return function(){
+      var P=PLC(), Gs=A.G, x=x61(), R=memRi(), f=P.get(id), ans=done; if(ans){ f=f&&f.then?P.facts(f.place,Gs.year).filter(function(z){ return z.id===f.then||(f.id==="bc_henry"&&z.id==="bc_96"); })[0]:null; }
+      if(!f||x.pl[f.id]!=null||!(f.y<+Gs.year)) return null;
+      var r=A.race||r0; if(r&&(r.placeN|0)>=2) return null;
+      var c=ctx61("place","pl_"+f.id), sl=c.slots, k; if(!ans) c.tags.nf=1; else c.must="fol";
+      sl.c125=V("125","one twenty-five"); sl.c250=V("250","two-fifty"); sl.c500=V("500","five hundred"); for(k in (f.n||{})) sl[k]=nameV(f.n[k]); for(k in (f.s||{})) sl[k]=V(f.s[k][0],f.s[k][1]);
+      c.facts.topic="place"; c.facts.place=undefined; delete c.facts.place; c.facts.fact={id:f.id,at:f.at||null,ans:ans}; if(A.race&&A.race.gated){ var cl=rclock(), rows=cl!=null?liveRows(cl):null, ld=rows&&rows.filter(racingRow)[0]; if(ld){ c.facts.fact.f=ld.pr>=1?+(ld.pr-Math.floor(ld.pr)).toFixed(3):null; if(f.at) c.story={kind:"leader",riders:[ld.s]}; } }
+      c.said=function(){ x.pl[f.id]=R; if(r){ r.placeN=(r.placeN|0)+1; r.placeAt=A.now; } done=true; };
+      return c;
+    };
+  }
+  function topicPlace(rows,cl){
+    var r=A.race; if((r.lap|0)<1||(r.placeN|0)>=2||A.now-(r.placeAt||-1e9)<90000) return null; var L=facts61(); if(!L.length) return null;
+    var ld=rows.filter(racingRow)[0], f=ld&&ld.pr>=1?ld.pr-Math.floor(ld.pr):-1, hill=L.filter(function(z){ return z.at&&f>=z.at[0]&&f<=z.at[1]; })[0];
+    if(!hill&&(r.lap<2||r.lap>=r.len-1||A.now-lastEnd()<1200)) return null;
+    var pl=x61().pl, z=hill; if(!z){ var Q=L.filter(function(y){ return !y.at&&(!y.only||(y.L.some(function(t){ return t.split("|")[1]==="nf"; })&&PLC().list[y.place].some(function(u){ return u.then===y.id&&pl[u.id]!=null; }))); });   /* (an answer that never came, Hutch was cut off: told later on its own) */
+      if((r.placeN|0)===1&&L.some(function(y){ return y.at; })&&r.lap<r.len*0.6) return null; z=Q.length?Q[Math.floor(rnd()*Q.length)]:null; }   /* (a race with a famous hill keeps its second one for it) */
+    if(!z) return null; var pair=!!z.then&&(r.placeN|0)===0;
+    return {k:"place",ev:"talk_place",sc:hill?7:1,role:pair?"C":"any",fp:pair?1:0,ctx:placeCtx61(z.id),mark:function(){}};
+  }
+
   /* ---- the choice: the race topics first (higher weight, shorter rest), the context ones when the race has been told. In the closing laps (and
      with Chatter Less) the talk is the race: the context comes only after every race topic has failed (with Chatter Less, after 10 s of quiet).
      The review: the closing laps went silent for up to 52 s when the person was winning by a margin; the CEO, 2026-10-18: "talk the entire time,
@@ -2153,6 +2383,7 @@ function create(o){
   var TOPICS=[["open",topicOpen,9,6000,1],["battle",topicBattle,10,7000,1],["you",topicYou,9,13000,1],["leader",topicLeader,8,17000,1],["crash",topicCrash,7.5,18000,1],
     ["laps",topicLaps,6,22000,1],["recap",topicRecap,5.5,24000,1],["top5",topicTop5,5.5,30000,1],["points",topicPoints,5,40000,1],["stats",topicStats,4.5,40000,1],["pack",topicPack,4,28000,1],
     ["memory",topicMemory,4,45000,0],["season",topicSeason,3.6,26000,0],["rider",topicRider,3.2,34000,0],["colour",topicColour,2.6,34000,0],["venue",topicVenue,1.1,140000,0],["series",topicSeries,1,190000,0]];
+  TOPICS.push(["quali",topicQuali,4.8,45000,1],["picks",topicPicks,4.6,55000,1],["place",topicPlace,2.4,80000,0]);   /* [fix61] */
   function talkCands(rows,cl){
     var r=A.race, t=A.now, out=[], late=r.lap>=r.len-1, less=o.chatter==="less", tk=A.tk, quiet=t-lastEnd();
     /* the context (season, history, colour) gets about one talk line in five: more when it has been quiet for a while, none in a row */
@@ -2221,7 +2452,7 @@ function create(o){
     function tryList(list){
       for(var i=0;i<list.length;i++){
         if(held&&held.length&&!list[i].race&&list[i].k!=="memory"){ var hq=held; held=[]; if(tryList(hq)) return true; }   /* the person's lines held back come before the context (the season memory keeps its place: it is about the riders in focus) */
-        var cd=list[i], it=q(cd.ev,{pri:0,ctx:cd.ctx,ttl:4,budget:false,story:cd.story||null,followP:cd.fp||0,subj:cd.subj||null});
+        var cd=list[i], it=q(cd.ev,{pri:0,role:cd.role||"any",ctx:cd.ctx,ttl:4,budget:false,story:cd.story||null,followP:cd.fp||0,subj:cd.subj||null});
         if(!it) continue;
         it.talk=cd.k;
         var pre=inRace(it,function(){ return prepare(it); });
@@ -2431,7 +2662,7 @@ function create(o){
          the second story at Medium and Slow; the person's earlier seasons once a season. A simmed round: the lead story only */
       if(memOn()){
         chain("season_story",{role:"A",ctx:storyCtx("lead"),alt:{ev:"show_open",role:"A",ctx:introCtx("show_open")},delay:700});
-        if(!simmed&&o.speed!=="fast"&&o.chatter!=="less") chain("season_story",{role:"C",ctx:storyCtx("second")});
+        if(!simmed&&o.speed!=="fast"&&o.chatter!=="less"&&!open61(chain)) chain("season_story",{role:"C",ctx:storyCtx("second")});   /* [fix61] open61: the qualifying headline (when the qualifying screen did not say it) or a fact about this real track takes the second story's place */
         if(!simmed) chain("career_note",{role:"any",ctx:careerCtx()});
       }
       else chain("show_open",{role:"A",ctx:introCtx("show_open"),delay:700});
@@ -2449,6 +2680,7 @@ function create(o){
     /* mxann4: the round's first final (the Main, Main 1 of a Triple Crown night, Moto 1): Hutch's pick in his intro slot (the old line when there is none) */
     var pickNow=r.isFinal&&!rc.pickAsked&&memOn();
     if(EV[ik]){ chain(ik,{role:"C",ctx:introCtx(ik)});
+      if(pickNow&&fav61("cal")&&!x61().w[r.ri]&&o.speed!=="fast"&&o.chatter!=="less") chain("wes_pick",{role:"C",ctx:wesCtx61(),delay:450});   /* [fix61] each announcer names his favorite before the gate */
       if(pickNow){ rc.pickAsked=true; chain("analyst_pick",{role:"A",ctx:pickCtx(yf),alt:{ev:ik,role:"A",ctx:introCtx(ik,yf)},delay:650}); }
       else if(yf||chance(0.8)) chain(ik,{role:"A",ctx:introCtx(ik,yf),delay:650}); }
     if(o.autoEngines!==false) chain("engines",{ctx:introCtx("engines"),delay:900});
@@ -3109,9 +3341,12 @@ function create(o){
     function ch(ev,opt){ opt=opt||{}; opt.post=true; opt.stg=1; opt.after=after; opt.delay=opt.delay!=null?opt.delay:1300; opt.due=A.now; var it=q(ev,opt); if(it) after=it.id; return it; }
     var cls=e.cls.slice(), F=rc&&rc.F||(res&&Gs.formats[res.fmt]);
     var finals=res?res.races.filter(function(x){ return x.kind==="main"||x.kind==="moto"; }):[];
-    if(finals.length>1){ ch("overall",{role:"C",ctx:overallCtx(cls,finals,res)}); if(chance(0.5)) ch("overall",{role:"A",ctx:overallCtx(cls,finals,res),delay:600}); }
+    /* [fix61] whose fantasy sheet was the best of the round: right after the first line about the round (the overall; the podium line when there is one final), before Hutch's extra line and the
+       points: at Game speed Fast, or when a person presses on, only the first lines are heard before the next screen */
+    function chFan(){ var fb=!A.race||!A.race.sim?best61(e.ri):null; if(fb) ch("fan_best",{role:"any",ctx:fb,delay:600}); }
+    if(finals.length>1){ ch("overall",{role:"C",ctx:overallCtx(cls,finals,res)}); chFan(); if(chance(0.5)) ch("overall",{role:"A",ctx:overallCtx(cls,finals,res),delay:600}); }
     if(finals.length>1){ ch("round_podium",{role:"C",ctx:podiumCtx(cls)}); if(chance(0.45)) ch("round_podium",{role:"A",ctx:podiumCtx(cls),delay:600}); }
-    else if(chance(0.5)) ch("round_podium",{role:"A",ctx:podiumCtx(cls),delay:600});
+    else { if(chance(0.5)) ch("round_podium",{role:"A",ctx:podiumCtx(cls),delay:600}); chFan(); }
     var redA=redNow(), redB=rc?rc.redBefore:null;
     if(res&&res.title){
       var firstRed=A.sit.redHist.length===(Gs.results.length-1)&&A.sit.redHist.indexOf(redA)<0;
@@ -3219,10 +3454,11 @@ function create(o){
       case "lineup": if(r&&!r.gated) q("lineup_gate",{ctx:introCtx("lineup_gate"),build:true,ttl:25}); break;
       case "engines": if(r&&!r.gated&&!r.enginesSaid){ A.q=A.q.filter(function(x){ return x.ev!=="engines"; }); q("engines",{ctx:introCtx("engines"),build:true,ttl:20}); } break;
       case "board30": if(r&&!r.gated){ A.q=A.q.filter(function(x){ return x.ev!=="lineup_gate"&&x.ev!=="engines"; });
-        dropQ(function(x){ return x.race===r.key&&MEMEV[x.ev]&&!x.post; });   /* mxann4: a storyline or the pick not said by the 30-second board is not said at the gate */
+        dropQ(function(x){ return x.race===r.key&&(MEMEV[x.ev]||EV61[x.ev])&&!x.post; });   /* mxann4: a storyline or the pick not said by the 30-second board is not said at the gate */
         q("board_30",{role:"C",ctx:simpleCtx("board_30"),build:true,ttl:10,pri:2}); } break;
       case "sideways": if(r&&!r.gated){ A.q=A.q.filter(function(x){ return !x.build; }); q("board_sideways",{role:"C",ctx:simpleCtx("board_sideways"),build:true,ttl:5}); } break;
       case "podium": break;
+      case "quali": case "picks": case "showend": show61(kind,info); break;   /* [fix61] the qualifying screen, the picks screen (both pages), and their end */
       case "pause": pause(); break;
       case "resume": resume(now); break;
     }

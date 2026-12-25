@@ -13,7 +13,7 @@
      Memory.wrap(G, ri, env, led)              the storylines round ri (scored) created or changed
      Memory.notes(G, ri, id, env, led)         what the booth knows about one rider coming into round ri (the in-race context line)
      Memory.arc(G, ri, hid) / youNotes(G, ri, hid) / heatNote(G, ri, id)   the person's arc; the person's notes; a rider's race earlier in round ri
-     Memory.pick(G, ri, ids, env, led)         the analyst's pick among the finalists ids;  Memory.grade(G, ri, id): how it did
+     Memory.pick(G, ri, ids, env, led)         the analyst's pick among the finalists ids (fix61: env.sheet = the rider he put first on his fantasy sheet: then that is his pick; env.qp(id) = a rider's place in today's qualifying, which can be his reason);  Memory.grade(G, ri, id): how it did
      Memory.records(G, upto) / rivals(G, upto) / weights(G, ri, env) / career(G, hid, env)
    A story: {kind, key, ver, score, needs "results" | "details", v (its variant: the one tag every template of it carries), tags [...],
    d {slot: raw value} (a rider id for a name slot, a number for an ordinal or a count, a city for a place slot), claims [{k, v}] (what it states,
@@ -343,7 +343,7 @@ function careerStory(G,R,hid,env){
    fresh in the ledger, not the same kind as last round's lead unless it scores 0.9+, none of its claims said. The title leads only when the
    standings were not said and it scores 0.85+ (and not two openings running unless the last two rounds). The second (Wes): the person's story
    (the person featured least recently, a milestone first), else the title (when the standings were not said), else the next story of another kind */
-var SOFT={city:1,lastround:1,daygap:1,left:1,maxpts:1,careeryear:1,pick:1,view:1};   /* context, not a fact told: "my pick", the city a round was in */
+var SOFT={city:1,lastround:1,daygap:1,left:1,maxpts:1,careeryear:1,pick:1,view:1,qplace:1};   /* context, not a fact told: "my pick", the city a round was in */
 function claimSaid(c,said){ var t=String(c.k).split("|")[0]; if(SOFT[t]) return false; return !!said&&(c.k in said)&&String(said[c.k])===String(c.v); }
 function anySaid(s,said){ return s.claims.some(function(c){ return claimSaid(c,said); }); }
 function fresh(s,led,R){ var t=led&&led.told&&led.told[s.key]; if(!t) return true; return t.ver!==s.ver; }
@@ -480,6 +480,16 @@ function youNotes(G,R,hid){
 function pick(G,R,ids,env,led){
   ids=(ids||[]).filter(function(id){ return !!rider(G,id); }); if(!ids.length) return null;
   var L=before(G,R);
+  /* fix61 (one truth): with the fantasy top five on, the analyst's pick is the rider HE put first on his sheet (the sheet is on the screen after the round); a rider who is not in this race: "gone" */
+  var force=env&&env.sheet!=null&&rider(G,env.sheet)?env.sheet:null, qp=force!=null&&env.qp?env.qp(force)|0:0;
+  if(force!=null&&ids.indexOf(force)<0) return {id:force,why:"gone",v:"gone",d:{last:force},claims:[C("pick|"+R,force)]};
+  if(!L.length&&force!=null){
+    if(isHuman(G,force)) return {id:force,why:"you",v:"pickYou",you:force,d:{last:force,you:force},claims:[C("pick|"+R,force)]};
+    var fb=env.book?env.book(force):null, fv=qp===1?"qtop":fb&&fb.pos?(fb.defending?"defending":"lastyear"):qp>=2&&qp<=5?"qhigh":"plain", fo={id:force,why:fv,v:fv,d:{last:force},claims:[C("pick|"+R,force)]};
+    if(fv==="qtop"||fv==="qhigh"){ if(qp>1) fo.d.qPlace=qp; fo.claims.push(C("qplace|"+R+"|"+force,qp)); }
+    else if(fv!=="plain"){ if(!fb.defending) fo.d.ptsPlace=fb.pos; fo.claims.push(C("book|"+force+"|"+G.sid,fb.defending?"champ":"pos"+fb.pos)); }
+    return fo;
+  }
   if(!L.length){
     var best=null; ids.forEach(function(id){ if(isHuman(G,id)) return; var b=env&&env.book?env.book(id):null; if(!b||!b.pos) return; var s=(b.defending?100:0)+(100-b.pos); if(!best||s>best.s||(s===best.s&&id<best.id)) best={id:id,s:s,b:b}; });
     if(!best) return {id:null,why:"none",v:"none",claims:[C("pick|"+R,"none")],d:{}};
@@ -490,9 +500,9 @@ function pick(G,R,ids,env,led){
   ids.forEach(function(id){ fr[id]=pickForm(G,id,R,env); pts[id]=ptsAfter(G,r,id); if(fr[id]>maxF) maxF=fr[id]; if(pts[id]>maxP) maxP=pts[id]; });
   /* variety: not the same rider three rounds running unless he won or podiumed one of the last two (only picks that were said count) */
   var P=led&&led.picks||{}, p1=P[R-1], p2=P[R-2], cold=null;
-  if(p1&&p2&&p1.id&&p1.id===p2.id){ var q1=fplace(resAt(G,R-1),p1.id), q2=fplace(resAt(G,R-2),p1.id); if(!((q1>=1&&q1<=3)||(q2>=1&&q2<=3))) cold=p1.id; }
+  if(force==null&&p1&&p2&&p1.id&&p1.id===p2.id){ var q1=fplace(resAt(G,R-1),p1.id), q2=fplace(resAt(G,R-2),p1.id); if(!((q1>=1&&q1<=3)||(q2>=1&&q2<=3))) cold=p1.id; }
   var best2=null;
-  ids.forEach(function(id){ if(id===cold) return; var fs=maxF>0?fr[id]/maxF:0, ps=maxP>0?pts[id]/maxP:0, s=wf*fs+(1-wf)*ps+0.05*streak(G,id,r,"win");
+  ids.forEach(function(id){ if(id===cold||(force!=null&&id!==force)) return; var fs=maxF>0?fr[id]/maxF:0, ps=maxP>0?pts[id]/maxP:0, s=wf*fs+(1-wf)*ps+0.05*streak(G,id,r,"win");
     if(!best2||s>best2.s+1e-9||(Math.abs(s-best2.s)<=1e-9&&(pts[id]>pts[best2.id]||(pts[id]===pts[best2.id]&&id<best2.id)))) best2={id:id,s:s,fs:wf*fs,ps:(1-wf)*ps}; });
   if(!best2) return null;
   var id=best2.id, out={id:id,w:wf,d:{last:id},claims:[C("pick|"+R,id)]};
@@ -508,6 +518,7 @@ function pick(G,R,ids,env,led){
   else if(tbr&&tbr[2]>0){ out.why="points"; out.d.ptsPlace=tbr[1]; out.claims.push(C("ptsplace|"+id+"|"+r,tbr[1])); }
   else if(l3.length>=2&&l3.slice(-2).every(function(p){ return p>=1&&p<=20; })){ out.why="form2"; out.d.placeA=l3[l3.length-2]; out.d.placeB=l3[l3.length-1]; out.claims.push(C("place|"+L[L.length-2].ri+"|"+id,l3[l3.length-2]),C("place|"+L[L.length-1].ri+"|"+id,l3[l3.length-1])); }
   else { out.why="hunch"; }
+  if(force!=null&&qp>=1&&qp<=5&&(/^(hunch|form2|points)$/.test(out.why)||(out.why==="form"&&R%2===1))){ out.why=qp===1?"qtop":"qhigh"; out.d={last:id}; if(qp>1) out.d.qPlace=qp; out.claims=[C("pick|"+R,id),C("qplace|"+R+"|"+id,qp)]; }   /* fix61: what he saw in qualifying today */
   out.v=out.why;
   /* the last pick: kept after a bad night, or changed (a crash out, no final, or tenth and worse) */
   if(cold){ out.v="cold"; out.d={last:id,oldLast:cold}; out.claims=[C("pick|"+R,id),C("pick|"+(R-1),cold),C("pick|"+(R-2),cold)]; }

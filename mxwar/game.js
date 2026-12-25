@@ -139,11 +139,30 @@ function annShown(kind,info){ if(BOOTH) try{ BOOTH.shown(kind,info); }catch(e){}
 function annStory(st){ if(V3&&V3.focus&&race3D()) try{ V3.focus(st); }catch(e){} }
 /* the race clock the picture is at (the view riding the time model): the commentator reads its gaps, places and lap times at that moment */
 function annClock(){ var T=TRK; if(!T||!T.model||!T.model()||!ui.rc||!ui.rc.tm||ui.view!=="race") return null; return {t:T.clock(),rate:T.rate>0?T.rate:1}; }
-function annNew(st){ if(ui.gate){ try{ ui.gate.d.cancel(); }catch(e){} ui.gate=null; } if(BOOTH) try{ BOOTH.newSeason(st||null); }catch(e){} }
+function annNew(st){ annShow(""); if(ui.gate){ try{ ui.gate.d.cancel(); }catch(e){} ui.gate=null; } if(BOOTH) try{ BOOTH.newSeason(st||null); }catch(e){} }
 function annLeave(keep){ if(BOOTH&&BOOTH.leave) try{ BOOTH.leave(keep||""); }catch(e){} }   /* brief 106: the race is over and its screen is gone: the announcers stop at once (keep: "round" the podium, "season" the champion) */
 function annTrack(layout,sectionAt){ if(BOOTH) try{ BOOTH.setTrack({layout:layout||null,sectionAt:sectionAt||null}); }catch(e){} }
 function sheetIsOpen(id){ var B=BG(), el=$(id); if(!el) return false; if(luxe()&&B.sheet.isOpen) return B.sheet.isOpen(el); return el.classList.contains("show"); }
-function quietUp(){ for(var i=0;i<QUIET_BOXES.length;i++) if(sheetIsOpen(QUIET_BOXES[i])) return true; return false; }
+function quietUp(){ for(var i=0;i<QUIET_BOXES.length;i++) if(sheetIsOpen(QUIET_BOXES[i])&&!(ui.annShow&&(QUIET_BOXES[i]==="qualBox"||QUIET_BOXES[i]==="pickBox"))) return true; return false; }   /* fix61: before a round the qualifying sheet and the picks are part of the show */
+/* fix61 (brief 121): the announcers talk over the qualifying sheet and the picks of the round to come (announce.js show61): kind "quali" | "picks"; "" = that is over (the line-up, the season screen) */
+function annShow(kind){ if(!kind&&!ui.annShow) return; ui.annShow=!!kind; ui.capFor=""; document.body.classList.toggle("mx-annshow",!!kind); if(BOOTH&&BOOTH.phase&&G) try{ BOOTH.phase(kind||"showend",{G:G}); }catch(e){} }
+/* these two sheets fill the screen (above them is no room for a caption): the words have a strip of their own in the sheet, above its buttons (shown only while the announcers are on and talk there) */
+var CAPSTRIP='<div class="mx-showcap" aria-hidden="true"><span class="mx-capidle">Calloway and Bramlett on the call</span></div>';
+/* the strip costs the riders' list about 5 rem. A low phone does not have them (a Galaxy in Chrome, an iPhone in Safari: no whole row of the picks was left to tap): there the strip gives way, the list keeps all its
+   room and the words lie over the sheet's head (title and subtitle) while they are spoken. Measured when a sheet of the show opens and when the window changes: with the strip the picks have to keep two whole rows,
+   the qualifying list what the same phone needs for that (its sheet has about 10 rem more room for the list, so both sheets of a phone go the same way). A sheet that scrolls as a whole (a phone on its side) has no
+   place for a strip either. The TV always keeps its strip */
+function capRoom(st,sc){
+  var k=st.id+"|"+window.innerWidth+"x"+window.innerHeight, l=st.querySelector(".mx-ql,.mx-pk__l"), acts=st.querySelector(".mx-sacts"), rem, h; if(k===ui.capFor||!l||!acts) return; ui.capFor=k;
+  if(sc.nextSibling!==acts) acts.parentNode.insertBefore(sc,acts); if(onTV()) return;
+  rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16; h=l.clientHeight;
+  if(st.scrollHeight>st.clientHeight+2||(l.scrollHeight>h+2&&h<(st.id==="qualBox"?16.4:6)*rem)) st.querySelector(".mx-shd").appendChild(sc);
+}
+function showCap(el,st){   /* where the caption goes: {b, l, w} from the strip of the open sheet, or null; away = there is no room for it now (a low phone: the head is scrolled out of sight) */
+  var sc=ui.annShow&&st&&st.querySelector?st.querySelector(".mx-showcap"):null, q, h=el.offsetHeight, away, on; if(!sc) return null; capRoom(st,sc); q=sc.getBoundingClientRect(); if(q.height<8) return null;
+  away=sc.parentNode.className==="mx-shd"&&(q.top<st.getBoundingClientRect().top||h>q.height); on=!away&&el.classList.contains("is-on"); if(sc.classList.contains("is-talk")!==on) sc.classList.toggle("is-talk",on);
+  return {b:Math.round(window.innerHeight-(q.top+q.bottom+h)/2),l:Math.round(q.left+8),w:Math.round(q.width-16),away:away};
+}
 /* asked on every tick: the Menu pauses the booth, a sheet that is not the show silences it; and where the captions show: in the band under the
    track while the race is on screen, on top (just above the open sheet, or under the top bar) otherwise */
 function annCtx(){
@@ -152,7 +171,9 @@ function annCtx(){
   if(top!==ui.capTop){ ui.capTop=top; document.body.classList.toggle("mx-capfix-on",top); }
   if(top&&capEls&&capEls.top){
     var st=B&&B.sheet&&B.sheet.top?B.sheet.top():null, r=st?st.getBoundingClientRect():null, off=r&&r.top>0?Math.round(window.innerHeight-r.top+8):"";
-    var el=capEls.top.el; if(el.getAttribute("data-b")!==String(off)){ el.setAttribute("data-b",String(off)); if(off!=="") el.style.setProperty("--cap-bot",off+"px"); else el.style.removeProperty("--cap-bot"); }
+    var el=capEls.top.el, sc=showCap(el,st), sw=sc?sc.l+"|"+sc.w+(sc.away?"|away":""):""; if(sc) off=sc.b;
+    if(sw!==(ui.capIn||"")){ ui.capIn=sw; el.classList.toggle("is-in-sheet",!!sc); el.classList.toggle("is-away",!!(sc&&sc.away)); if(sc){ el.style.setProperty("--cap-left",sc.l+"px"); el.style.setProperty("--cap-w",sc.w+"px"); } }
+    if(el.getAttribute("data-b")!==String(off)){ el.setAttribute("data-b",String(off)); if(off!=="") el.style.setProperty("--cap-bot",off+"px"); else el.style.removeProperty("--cap-bot"); }
     if(st!==ui.capSheet){ ui.capSheet=st; el.classList.toggle("is-over-sheet",!!st); }
   }
   return {hold:hold,quiet:quiet};
@@ -2956,12 +2977,12 @@ function pickNext(){
 }
 /* before the first race of a round: what is still to come, one sheet after the other */
 function preRound(go,label){
-  if(qlDue()){ var q=QL.ensure(G); ui.qualSeen=roundKey(); if(q){ if(faOn()) FA.ensure(G); save(); openQuali(function(){ preRound(go,label); }); return; } }
-  var k=pickNext(); if(k){ openPicks(k,function(){ preRound(go,label); }); return; }
-  openLineup(go,label);
+  if(qlDue()){ var q=QL.ensure(G); ui.qualSeen=roundKey(); if(q){ if(faOn()) FA.ensure(G); save(); openQuali(function(){ preRound(go,label); }); annShow("quali"); return; } }
+  var k=pickNext(); if(k){ openPicks(k,function(){ preRound(go,label); }); annShow("picks"); return; }
+  annShow(""); openLineup(go,label);
 }
 function sheetHead(eye,id,title,sub){ return '<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">'+esc(eye)+'</span><h2 class="bg-sheet__title" id="'+id+'">'+esc(title)+"</h2>"+(sub?'<p class="bg-sheet__sub">'+esc(sub)+"</p>":"")+"</div>"; }
-function backToSeason(){ if(!G||setupShown()) return; save(); if(ui.view==="season") renderSeason(); setTimeout(function(){ if(onTV()&&!sheetUp()) focusTV($("goBtn")); },60); }
+function backToSeason(){ annShow(""); if(!G||setupShown()) return; save(); if(ui.view==="season") renderSeason(); setTimeout(function(){ if(onTV()&&!sheetUp()) focusTV($("goBtn")); },60); }
 
 /* ---- the qualifying sheet: go = what comes next (null: opened from the season screen) ---- */
 function openQuali(go){
@@ -2978,7 +2999,7 @@ function openQuali(go){
   var own=me.map(function(h){ var r=QL.rowOf(q,h); return r?(me.length>1?r.name+" ":"")+ord(r.place)+", "+QL.fmt(r.best)+(r.note?" ("+r.note+")":""):null; }).filter(Boolean), k=go?pickNext():null;
   $("qualSheet").innerHTML=sheetHead("Round "+(q.ri+1)+" of "+G.cal.length+" · "+(c.venue||c.city),"qualTitle",q.title+" · "+q.city,"Two sessions, "+sh[0]+" and "+sh[1]+", and the best lap counts: this is how everybody did on this track today.")+
     '<div class="mx-qw"><p class="is-hot"><b>Fastest today:</b> #'+top.plate+" "+esc(top.name)+", "+esc(QL.fmt(top.best))+"</p><p><b>The track:</b> "+esc(q.kind)+"</p>"+(own.length?'<p class="is-hot"><b>'+(me.length>1?"Your riders":"You")+":</b> "+esc(own.join(" · "))+"</p>":"")+"</div>"+
-    '<ol class="mx-ql">'+rows+"</ol>"+
+    '<ol class="mx-ql">'+rows+"</ol>"+CAPSTRIP+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="qualGo" type="button">'+(!go?"Close":k?"Pick the top five":"The line-up")+"</button>"+(go?'<button class="bg-btn bg-btn--ghost bg-btn--lg" id="qualSeason" type="button">Season</button>':"")+"</div>";
   sheetOpen($("qualBox"),{focus:"#qualGo",onClose:function(reason){ if(reason!=="go") backToSeason(); }});
   $("qualGo").addEventListener("click",function(){ if(!go){ sheetClose($("qualBox")); return; } sheetClose($("qualBox"),"go"); go(); });
@@ -2999,7 +3020,7 @@ function openPicks(key,go){
     '<div class="mx-pk"><div class="mx-pk__s" role="group" aria-label="Your picks">'+slots.join("")+"</div>"+
     '<ol class="mx-pk__l" aria-label="The riders, the fastest today first">'+QL.racers(q).map(function(r){ var st=[r.note,QL.story(G,r.id)].filter(Boolean).join(" · "); return '<li><button type="button" data-rd="'+esc(r.id)+'"><span class="mx-ql__p">'+r.place+"</span>"+plateHTML(rowRider(r))+'<span class="mx-ql__n">'+nameHTML(rowRider(r))+'<span class="mx-pk__tag"></span></span><b class="mx-ql__t">'+esc(QL.fmt(r.best))+"</b>"+
       (st?'<span class="mx-ql__h">'+esc(st)+"</span>":"")+"</button></li>"; }).join("")+"</ol></div>"+
-    '<p class="mx-pk__rule">Points: the exact place 25, 22, 20, 18, 17; one place off 10; else in the top five 5'+(F.bonus?"; the bonus place 25":"")+".</p>"+
+    '<p class="mx-pk__rule">Points: the exact place 25, 22, 20, 18, 17; one place off 10; else in the top five 5'+(F.bonus?"; the bonus place 25":"")+".</p>"+CAPSTRIP+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="pickDone" type="button">Done</button><button class="bg-btn bg-btn--secondary bg-btn--lg" id="pickAuto" type="button">Fill in for me</button><button class="bg-btn bg-btn--ghost mx-pk__no" id="pickSkip" type="button">No picks today</button></div>';
   function sync(){
     var a=all(), left=a.filter(function(x){ return !x; }).length, d=$("pickDone");
@@ -3068,6 +3089,7 @@ $("qualBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return
 $("pickBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return; var F=faNow(); if(!F) return; if(F.locked){ openFan(null); return; }
   var L=faPeople(F), i=0; (function next(){ var k=L[i++]; if(k) openPicks(k,i<L.length?next:null); })(); });
 $("fanBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return; openFan(null); });
+["qualBox","pickBox"].forEach(function(id){ $(id).addEventListener("scroll",function(){ if(ui.annShow) annCtx(); },{passive:true}); });   /* fix61: a phone on its side: the words over the sheet's head go when it scrolls away, not a tick later */
 
 /* ================= sheets ================= */
 function sheetOpen(el,o){ var B=BG(); el.classList.add("show"); if(luxe()&&!B.sheet.isOpen(el)) B.sheet.open(el,o); else if(!luxe()){ var f=el.querySelector((o&&o.focus)||"button"); if(f) try{ f.focus(); }catch(e){} } }
