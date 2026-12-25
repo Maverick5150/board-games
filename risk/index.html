@@ -485,7 +485,7 @@ let nameUI=null;
 function humanNames(n){ const B=BG(); return nameUI&&B&&B.names?B.names.list(n,nameUI.values()):null; }
 function colorName(s){ return PCOLS.some(c=>c.name===s); }
 function mountNames(){ const B=BG(); if(!B||!B.names||nameUI) return; nameUI=B.names.mount("#nameCard",{count:cfg.humans,seat:i=>SEAT_OF_CI[seatColors()[i]]||(i+1),token:i=>tokenOf(PCOLS[seatColors()[i]].name),onChange:()=>{ drawSeats(); }}); }
-let cfg={version:"1959",over:{},mode:"classic",humans:1,cpus:2,speed:"medium",skill:"normal",tint:false,hcolors:[0]};
+let cfg={version:"1959",over:{},mode:"classic",humans:1,cpus:2,speed:"medium",skill:"normal",sk:[],tint:false,hcolors:[0]};
 let G=null,V=null,gen=0,handoffOk=null,board=null,ctrl=null,lastEv=0,aiTimer=null;
 const esc=R.Ctrl.esc;
 function curOpts(){ const o=E.versionOpts(cfg.version,cfg.over); if(cfg.over.mode===undefined) o.mode=cfg.mode||"classic"; return o; }
@@ -579,7 +579,7 @@ function drawSeats(){
   const o=curOpts(), hs=$("humanSeg"), cs=$("cpuSeg");
   clampSeats();
   keepFocus(hs,"data-n",()=>{
-    hs.innerHTML=[1,2,3,4,5,6].map(n=>`<button type="button" data-n="${n}" class="${cfg.humans===n?"on":""}" aria-pressed="${cfg.humans===n}">${n}</button>`).join("");
+    hs.innerHTML=[0,1,2,3,4,5,6].map(n=>`<button type="button" data-n="${n}" class="${cfg.humans===n?"on":""}" aria-pressed="${cfg.humans===n}">${n}</button>`).join("");
     hs.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.humans=+b.dataset.n; clampSeats(); drawSetup(); }));
   });
   keepFocus(cs,"data-n",()=>{
@@ -640,8 +640,14 @@ function syncRules(){
 $("rulesToggle").addEventListener("click",()=>{ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
 function setSpeedSeg(){ cfg.speed=normSpeed(cfg.speed); window.bgGameSpeed=cfg.speed; $("speedSeg").querySelectorAll("button").forEach(x=>{ const on=x.dataset.s===cfg.speed; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 $("speedSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.speed=b.dataset.s; setSpeedSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("risk",pk); } }));   // applies at once; the running game's save keeps it
-function setSkillSeg(){ cfg.skill=normSkill(cfg.skill); if(G) G.skill=cfg.skill; $("skillSeg").querySelectorAll("button").forEach(x=>{ const on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
-$("skillSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.skill=b.dataset.k; setSkillSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("risk",pk); } }));   // applies at once; the running game's save keeps it
+/* brief 124: EACH COMPUTER ITS OWN SKILL. cfg.sk = ["", "hard", ...] for the 1st, 2nd ... computer ("" = the Computer skill row, "all the same"). The buttons under that row are BGUI.eachSkill (ui/ui.js); Party Mode has the same on its seat cards */
+function skList(a){ return (Array.isArray(a)?a:[]).slice(0,16).map(function(v){ return v?normSkill(v):""; }); }
+function skIn(g){ var k=0, a=cfg.sk||[]; g.players.forEach(function(p){ if(p.human||p.neutral) return; p.skill=a[k++]||cfg.skill; }); }   // every brain reads the player's own skill first
+function skEach(){ var B=BG(); if(!B||!B.eachSkill) return;
+  B.eachSkill({seg:"#skillSeg",n:cfg.cpus,all:cfg.skill,list:cfg.sk,names:G&&!G.over?G.players.filter(function(p){ return !p.human&&!p.neutral; }).map(function(p){ return p.name; }):null,
+    on:function(l,a){ cfg.sk=l; cfg.skill=a; setSkillSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("risk",pk); } }}); }
+function setSkillSeg(){ cfg.skill=normSkill(cfg.skill); if(G){ G.skill=cfg.skill; skIn(G); } $("skillSeg").querySelectorAll("button").forEach(x=>{ const on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); skEach(); }
+$("skillSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.skill=b.dataset.k; cfg.sk=[]; setSkillSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("risk",pk); } }));   // applies at once; the running game's save keeps it
 setSkillSeg();
 setSpeedSeg();
 $("tintCb").addEventListener("change",e=>{ cfg.tint=e.target.checked; if(board) board.setTint(cfg.tint); });
@@ -649,16 +655,17 @@ $("tintCb").addEventListener("change",e=>{ cfg.tint=e.target.checked; if(board) 
 function deviceCopy(){
   const tv=onTV(), t=tv?"Players on this TV":"Players on this phone";
   $("humansTitle").textContent=t; $("humanSeg").setAttribute("aria-label",t);
-  $("humansDesc").textContent="Hot seat: pass the "+(tv?"remote":"phone")+" when it's your turn.";
+  $("humansDesc").textContent="0 = watch the computers play. Two or more: pass the "+(tv?"remote":"phone")+" when it's your turn.";
 }
 // the dock: a Start button that confirms the setup ("Start Risk / 3 players · 1959 Original · Conquer the World"); mid-game Resume leads
 // (gold) and "New game" is the secondary beside it, at half the width, so its sub-label is the players and the version only. The
 // sub-label breaks only between its "·" parts
 function subParts(parts){ return parts.map((s,i)=>'<span class="rk-nw">'+esc(s)+(i<parts.length-1?" ·":"")+"</span>").join(" "); }
 function syncStart(){
+  skEach(); { const nc=$("nameCard"), ns=nc&&nc.closest("section"); if(ns) ns.hidden=!cfg.humans; }   // brief 124: nobody plays on this device: no name to type
   const o=curOpts(), tot=cfg.humans+cfg.cpus, v=E.VERSIONS.filter(x=>x.id===cfg.version)[0]||E.VERSIONS[0], rb=$("resumeBtn"), sb=$("startBtn"), resumable=rb.style.display!=="none";
   $("startLabel").textContent=resumable?"New game":"Start Risk";
-  const parts=[tot+" players",v.name], custom=changedRules()>0;
+  const parts=[tot+(cfg.humans?" players":" computers"),v.name], custom=changedRules()>0;
   if(!resumable){
     if(o.mode!=="classic") parts.push(o.mode==="mission"?"Mission":"Capital"); else if(!custom) parts.push(modeName(o.mode));
     if(custom) parts.push("custom rules");
@@ -713,7 +720,7 @@ function packG(){ if(!G) return null; const c=JSON.parse(JSON.stringify(G,(k,v)=
 function loadSaved(d){
   gen++; clearTimeout(aiTimer); clearTimeout(ui.winT); ui.winT=0; ui.defA=null;
   G=d.G; G.rnd=Math.random; Object.assign(cfg,d.cfg||{}); handoffOk=null; setSpeedSeg();   // an old save's "normal" reads as medium
-  cfg.skill=normSkill((d.cfg||{}).skill||G.skill); G.skill=cfg.skill; if(R.Brain&&R.Brain.afterLoad) R.Brain.afterLoad(G); setSkillSeg();   // old saves = Normal
+  cfg.skill=normSkill((d.cfg||{}).skill||G.skill); cfg.sk=skList((d.cfg||{}).sk); G.skill=cfg.skill; if(R.Brain&&R.Brain.afterLoad) R.Brain.afterLoad(G); setSkillSeg();   // old saves = Normal
   stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; seenLog=G.log.length; ui.winShown=-1;   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing ui.result=false; ui.strip=""; ui.hoKey=""; ui.focusKey="";
   $("setup").classList.remove("show"); $("winBox").classList.remove("show"); closeWin(); Sound.skip();
   drawSetup();   // the New game page shows the loaded game's settings
@@ -735,9 +742,9 @@ if(window.MutationObserver){
   new MutationObserver(()=>{ const B=BG(), m=$("svtoast").textContent; if(luxe()&&B.toast&&m) B.toast(m,{icon:"save",ms:2400}); }).observe($("svtoast"),{childList:true,characterData:true,subtree:true});
 }
 const saveBar=Saves.bar({game:"risk",el:$("svbar"),snapNote:"exactly as it is now",saveToast:"Game saved",
-  getSettings:()=>({version:cfg.version,over:cfg.over,mode:cfg.mode,humans:cfg.humans,cpus:cfg.cpus,speed:cfg.speed,skill:cfg.skill,tint:cfg.tint,hcolors:cfg.hcolors}),
-  applySettings:s=>{ cfg.version=s.version||"1959"; cfg.over=s.over||{}; cfg.mode=s.mode||"classic"; cfg.humans=s.humans||1; cfg.cpus=s.cpus!=null?s.cpus:2; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.tint=!!s.tint; cfg.hcolors=s.hcolors||[0]; setSpeedSeg(); setSkillSeg(); drawSetup(); },
-  standard:()=>{ cfg={version:"1959",over:{},mode:"classic",humans:1,cpus:2,speed:"medium",skill:"normal",tint:false,hcolors:[0]}; setSpeedSeg(); setSkillSeg(); drawSetup(); },
+  getSettings:()=>({version:cfg.version,over:cfg.over,mode:cfg.mode,humans:cfg.humans,cpus:cfg.cpus,speed:cfg.speed,skill:cfg.skill,sk:cfg.sk,tint:cfg.tint,hcolors:cfg.hcolors}),
+  applySettings:s=>{ cfg.version=s.version||"1959"; cfg.over=s.over||{}; cfg.mode=s.mode||"classic"; cfg.humans=s.humans!=null?s.humans:1; cfg.cpus=s.cpus!=null?s.cpus:2; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.sk=skList(s.sk); cfg.tint=!!s.tint; cfg.hcolors=s.hcolors||[0]; setSpeedSeg(); setSkillSeg(); drawSetup(); },
+  standard:()=>{ cfg={version:"1959",over:{},mode:"classic",humans:1,cpus:2,speed:"medium",skill:"normal",sk:[],tint:false,hcolors:[0]}; setSpeedSeg(); setSkillSeg(); drawSetup(); },
   getSnapshot:()=>(G&&!G.over)?packG():null,
   loadSnapshot:loadSaved});
 $("menuBtn").addEventListener("click",()=>{
@@ -768,7 +775,7 @@ function startGame(){
   // picks at random, as before
   const B=BG(), fp=B&&B.firstPlayer;
   const res=fp?fp.resolve(total,()=>1+Math.floor(Math.random()*6)):null;
-  G=E.newGame(Object.assign({names:names,humans:humans,colors:colors,opts:curOpts(),skill:normSkill(cfg.skill)},res?{first:res.winner}:{})); G.skill=normSkill(cfg.skill);
+  G=E.newGame(Object.assign({names:names,humans:humans,colors:colors,opts:curOpts(),skill:normSkill(cfg.skill)},res?{first:res.winner}:{})); G.skill=normSkill(cfg.skill); skIn(G);
   stats={ms:0,turns:0}; ui.rid=recId(); ui.rver=cfg.version; seenLog=0; clearTimeout(ui.winT); ui.winT=0; ui.winShown=-1; ui.result=false; ui.strip=""; ui.hoKey=""; ui.focusKey="";
   handoffOk=null; startUI(); clockOn();
   if(!res){ drive(); return; }
@@ -959,7 +966,7 @@ function recordGame(){
     const ps=G.players.map((p,i)=>({p:p,i:i,n:E.owned(G,i).length})).filter(r=>!r.p.neutral).sort((a,b)=>(a.i===G.winner?-1:b.i===G.winner?1:0)||((b.p.alive?1:0)-(a.p.alive?1:0))||(b.n-a.n)||(a.i-b.i));
     const v=E.VERSIONS.filter(x=>x.id===ui.rver)[0]||E.VERSIONS[0], hum=ps.filter(r=>r.p.human).length;
     Records.add({game:"risk",ver:v.id,vname:v.name,mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),
-      players:ps.map((r,i)=>({name:r.p.name,cpu:!r.p.human,skill:r.p.human?null:normSkill(G.skill),place:r.i===G.winner?1:i+1,text:r.p.alive?r.n+" territor"+(r.n===1?"y":"ies"):"Out"}))});
+      players:ps.map((r,i)=>({name:r.p.name,cpu:!r.p.human,skill:r.p.human?null:normSkill(r.p.skill||G.skill),place:r.i===G.winner?1:i+1,text:r.p.alive?r.n+" territor"+(r.n===1?"y":"ies"):"Out"}))});
   }catch(e){}
 }
 function showWin(){ recordGame();

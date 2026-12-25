@@ -56,6 +56,7 @@ are the host's own rows: nothing to do. Style the lobby with CSS scoped by `html
 | `H.isPhone(c)` / `H.isHuman(c)` / `H.isAway(c)` | a phone holds the seat now / and its player is not away (a phone that leaves mid-game: the computer plays that seat from then on) |
 | `H.isPerson(c)` | the seat is a person's: a phone holds it, or its person is only away (left, or not back yet in a continued game); false = a computer's seat |
 | `H.skill()` | "easy" / "normal" / "hard" (the lobby's Computer skill) for your AI brain |
+| `H.skill(c)` | the skill of the computer in seat `c` (brief 124: each computer has its own on its seat card in the lobby; the Computer skill row and the Menu make them all the same). Use it wherever you create or refresh a computer: `skill: H.skill(c)`. With `expertSeats: true` in your definition a seat can also be `"expert"` |
 
 | Time | |
 |---|---|
@@ -96,6 +97,7 @@ are the host's own rows: nothing to do. Style the lobby with CSS scoped by `html
 | `H.standings(fn)` | `fn()` returns rows `{name, color: hex, v: "12 pts", s: [score, tie-breakers...] (bigger first), win, at, k}`. The Victory screen (TV and phones) lists them in UNIQUE places 1 to N (up to 16): the winner, then `s`, then `at` (who got there first: a time or sequence number, smaller first), then `k` (seat order). Never two players on one place |
 | `H.rank(rows)` | the same order for a live standings panel: a sorted copy, each row with `place` 1..N |
 | `H.over(winnerName [, stats])` | the end: the phones' "X wins!" + Victory, the TV's Victory a moment later (Play again / New game / See the board). Optional `stats` = an array of up to 4 `[label, value]` pairs of real numbers from the game (e.g. `[["turns", 31], ["bumps", 4]]`): they show as pills before players / time on the TV Victory and on every phone's end card and Victory. Leave it out and the Victory is the usual one |
+| `H.over(winner, stats, {title, sub})` | a game ONE person played alone (registry `min:1`; Yahtzee): the TV's and the phone's end say `title` ("Final score 231") and `sub` ("A new best score! The old one was 210.") instead of "Victory" and "Ann wins"; the record book keeps it as played alone |
 | `H.onSkill(fn(skill))` | the Menu's Computer skill changed during the game (`"easy"` / `"normal"` / `"hard"`): update the computers you already created. Only needed when the game copies `H.skill()` once at the start (a game that reads `H.skill()` at every move already follows it); `H.pace()` is always read live, so Game speed needs nothing |
 
 The Party save: the lobby's Save / Load keep the settings (`cfg` rides along as `pg`, per game: `party-<id>`). The lobby also opens on what this TV used the last time (brief 103, the host does it: key `bgfs_last_<id>`, through your `restore(s)`; `youngest` and `resume` are never remembered; when your `defaults()` change, old records are dropped). A game's own music style lives in `../<id>/music.js`, loaded by the solo page and listed in the registry before the plugin (brief 105); `H.music(ID)` plays it. Pass the solo page's Victory facts to `H.over(winner, stats)` (all 14 plugin games do, brief 104). A phone that drops reconnects to its seat and gets its view back.
@@ -130,6 +132,7 @@ attrs, color)` (a seat-coloured button), `api.afkHTML(id)` (the "computer is pla
 1. The engine is the phone game's own (no copy). `snapshot(G, seat)` hides other players' private cards.
 2. The registry line; `games/<id>.js` (lobby with Version + house rules, start); `games/<id>-phone.js` if the phone needs more than buttons.
 3. Computers: the game's AI brain with `H.skill()`; every computer action visible and paced with `H.sleep`; hops one space at a time.
+   A game can be WATCHED (brief 124, the lobby's "Watch the computers play"): it starts with no phone at all, so never wait for a phone without a way on (a computer deals, presses Next, claims for itself after a beat). A phone may take a computer's seat later (Menu, Invite): `H.onTakeOver` / `H.onRejoin`.
 4. Who goes first with `H.firstResolve` + `H.first`; standings with `H.standings`; the end with `H.over`.
 5. Test: the TV at 960x540 with 2 device px (`{width:960,height:540,scale:2}`: the page a Fire TV app really gives) AND at 1920x1080. SIZE THE TV TABLE IN rem, never in px (1rem = 24px on a 1920 page, 12px on a 960 page; brief 102: Battleship and Guess Who were drawn in px and were twice too big on a real TV; BG_audit/party-tvsize/sweep.js photographs every game). TV 1920x1080 `?tv=1` + 2 phones (real keys on the TV, taps on the phones): lobby, start, turns, a phone reloaded mid-game,
    a phone that leaves, Back twice, Victory with places 1..N. Tests live under BG_audit; never in this folder.

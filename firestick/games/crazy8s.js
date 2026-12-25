@@ -321,6 +321,7 @@
     var base = E.defaultOpts();
     if (c.over && typeof c.over === "object") Object.keys(c.over).forEach(function (k) { if (base.hasOwnProperty(k) && k !== "version") d.over[k] = c.over[k]; });
     d.cpu = c.cpu === "expert" ? "expert" : "skill";
+    if (typeof c.dealer === "string" && c.dealer && c.dealer !== "draw") d.dealer = c.dealer.slice(0, 12);   // brief 124: a seat (its colour) deals first instead of the draw
     return d;
   }
   /* the options the table is played with: the engine's normalize() (locked Version options, the deal cap for this many players) */
@@ -411,6 +412,7 @@
       localStorage.removeItem(KEY);
     } catch (e) { }
   })();
+  function sigOf(t) { return t.map(function (x) { return "|" + x.name; }).join(""); }
   var lobbyObs = null, lobbySig = "";
   function lobby(api, cfg, el) {
     if (!cfg.over) cfg.over = {};
@@ -434,17 +436,22 @@
       '<button type="button" class="bg-row aibtn' + (ex ? " on" : "") + '" role="switch" aria-checked="' + ex + '" id="c8pExpert"><span class="bg-row__main"><span class="bg-row__title">Expert computer</span>' +
       '<span class="bg-row__desc">Off: a computer plays at the Computer skill row (Easy, Normal = Medium, Hard). On: every computer plays at Expert, whatever that row says. Expert imagines hundreds of deals before it moves and thinks a little longer. Only used when a computer plays.</span></span>' +
       '<span class="bg-sr">: ' + (ex ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div></section>');
+    // who deals first (brief 124; the solo page has it too): everybody draws a card, or a press picks a seat
+    var tb = api.table ? api.table() : [], dl = -1, rsec = el.querySelectorAll(".ps-rules")[1]; tb.forEach(function (x, i) { if (x.c === cfg.dealer) dl = i; });
+    if (rsec) rsec.insertAdjacentHTML("afterbegin", '<div class="ps-rule"><span class="bg-tag bg-tag--' + (dl < 0 ? "official" : "house") + '">' + (dl < 0 ? "official" : "house") + '</span><button type="button" class="bg-row aibtn" id="c8pDealer"><span class="bg-row__main"><span class="bg-row__title">Who deals first</span>' +
+      '<span class="bg-row__desc">' + (dl < 0 ? "Everybody draws a card and the lowest card deals (Ace is low, a tie draws again). Press OK to pick the first dealer yourself instead." : "No draw: " + esc(tb[dl].name) + " deals the first round. After that the deal goes on as the rules below say.") + '</span></span><span class="bg-sr">: </span><span class="ps-val">' + (dl < 0 ? "Draw a card" : esc(tb[dl].name)) + '</span><span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button></div>');
     if (api.paintIcons) api.paintIcons(el);
+    var db = el.querySelector("#c8pDealer"); if (db) db.onclick = function () { var nx = dl + 1; if (nx >= tb.length) delete cfg.dealer; else cfg.dealer = tb[nx].c; api.redraw(); };
     var eb = el.querySelector("#c8pExpert"); if (eb) eb.onclick = function () { cfg.cpu = cfg.cpu === "expert" ? "skill" : "expert"; api.redraw(); };
     if (B && B.focus && keepId) { var k2 = document.getElementById(keepId); if (k2) { if (B.focus.enabled && B.focus.set) B.focus.set(k2); else try { k2.focus({ preventScroll: true }); } catch (e) { } } }
     // the player count changes in the host's own rows: redraw this box (the deal, the decks, the saved game's seat count)
     var pl = document.getElementById("players");
-    lobbySig = String(seatCount(api));
+    lobbySig = String(seatCount(api)) + sigOf(tb);
     if (pl && g.MutationObserver && (!lobbyObs || lobbyObs.el !== pl)) {
       if (lobbyObs) lobbyObs.disconnect();
       lobbyObs = new MutationObserver(function () {
         if (!pl.isConnected || document.documentElement.getAttribute("data-pgame") !== ID) { lobbyObs.disconnect(); lobbyObs = null; return; }
-        var sig = String(seatCount(api));
+        var sig = String(seatCount(api)) + sigOf(api.table ? api.table() : []);
         if (sig !== lobbySig) { lobbySig = sig; api.redraw(); }
       });
       lobbyObs.el = pl; lobbyObs.observe(pl, { childList: true });
@@ -473,11 +480,11 @@
       pushes: 0, asks: 0, rejected: 0, mismatch: 0, mismatchLog: [], saves: 0, events: [], scale: 1, finished: false, resumed: false, keyDeals: 0, E: E, PURE: PURE, sent: [] };
 
     // ---- the players: seat 0 = bottom, then clockwise (phones keep their names; computers get fresh random names from the host) ----
-    function cpuSkill(away) {
-      var k = cfg.cpu === "expert" ? "expert" : (H.skill() === "easy" ? "easy" : H.skill() === "hard" ? "hard" : "medium");
+    function cpuSkill(away, c) {
+      var h = H.skill(c), k = cfg.cpu === "expert" || h === "expert" ? "expert" : h === "easy" ? "easy" : h === "hard" ? "hard" : "medium";   // brief 124: this computer's own skill
       return away && k === "easy" ? "medium" : k;
     }
-    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c)), color: c }; }
+    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c), c), color: c }; }
     var players = SEATS.map(function (s, i) { return playerRec(i); });
     // a phone that is away or that left plays through the Brain: keep the engine's seat records in step with the host
     function syncPlayers() { G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; p.color = r.color; }); }
@@ -489,7 +496,7 @@
       resumed = true; stats.resumed = true;
       G.players.forEach(function (p, i) { p.name = players[i].name; p.human = players[i].human; p.skill = players[i].skill; p.color = players[i].color; });
     }
-    if (!G) G = E.newGame(eff(cfg, n), players, null, PREV && PREV.sig === sig ? { dealer: PREV.dealer } : null);
+    if (!G) G = E.newGame(eff(cfg, n), players, null, PREV && PREV.sig === sig ? { dealer: PREV.dealer } : ixOf(cfg.dealer) >= 0 ? { dealer: (ixOf(cfg.dealer) - 1 + n) % n } : null);   // brief 124: the lobby's "Who deals first" (the engine gives the deal to the seat after prev.dealer, as the solo page does)
     stats.G = G;
     var O = G.o, version = versionOf(O.version), POWER = O.version === "power", TARGET = E.targetOf(O, n);
 
@@ -1221,6 +1228,7 @@
     lobby: lobby,
     start: start,
     noWait: true,
+    expertSeats: true,   // brief 124: a computer of its own can play at Expert (the host's seat cards)
     saveKit: { gv: SAVEV, pack: packSave, unpack: unpackSave, text: textOf, convertOld: convertOld, KEY: KEY, defaults: defaults, eff: eff }   // brief 79: the pure save pieces (the node tests use them; the host ignores this)
   });
 })(typeof window !== "undefined" ? window : globalThis);

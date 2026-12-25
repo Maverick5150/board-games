@@ -149,6 +149,13 @@
   .players .prow .bg-seatcard__name{font-size:var(--fs-lg);}
   .players .empty .bg-seatcard__name{font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui);white-space:normal;color:var(--text-3);}
   .players .cpuname{text-transform:capitalize;}
+  .ps-sk{display:inline-flex;align-items:center;justify-content:center;gap:.15rem;min-height:2.1rem;min-width:5.75rem;padding:.2rem .35rem .2rem .7rem;border:0;border-radius:var(--r-pill);background:var(--tag-house-bg);color:var(--tag-house-ink);box-shadow:inset 0 0 0 1px rgba(171,133,255,.6);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);cursor:pointer;}   /* brief 124: a computer's own skill on its seat card */
+  .ps-sk .bg-ico-slot{flex:none;display:grid;place-items:center;width:1.1rem;opacity:.8;}
+  .ps-sk .bg-ico{width:.95rem;height:.95rem;}
+  .players .ps-sk{margin-top:.2rem;scroll-margin-top:7.5rem;}   /* the remote's ring reaches .5rem past the button: clear of the word above; a scrolled lobby shows the whole card with its number ... */
+  .players.ps-colors .ps-sk{margin-bottom:.2rem;}   /* ... and, on the cards with less padding (Trouble, Sorry!), of the card's edge */
+  #watchBtn{justify-self:start;}
+  #watchBtn[hidden]{display:none;}
   .ps-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.25rem;align-items:start;}
   .ps-two .bg-seg{width:100%;}
   #cpuBtns.bg-seg--grid5{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-flow:row;}
@@ -369,7 +376,12 @@ function setMode(mode){   /* "select" | "lobby" | "game": the page background, t
   var rb=$("recbtn"); if(rb) rb.style.display=mode==="game"?"none":"";   // the Records button (the record book) on the game picker and the lobby
   var B=BG(); if(B&&B.toast&&B.toast.place) B.toast.place();
 }
-function hintBar(text,legend){ return '<div class="bg-hintbar" data-stage-text><span id="hint">'+text+'</span><span><span class="bg-key">OK</span> Choose</span><span><span class="bg-key">Back</span> '+(legend||"Quit (press twice)")+'</span></div>'; }
+/* WATCH THE COMPUTERS PLAY (brief 124): a game that started with nobody on a phone. The same games and computers; a line that tells the players to use their phones says how to join instead */
+var watching=false;
+function nobodyHere(){ return watching&&!Object.keys(seat).length; }
+function hintSay(t){ return nobodyHere()?String(t==null?"":t).replace(/^Players: (?:use|slap on|flip on|roll on|draw on) your phones\.?/,"Watching the computers play. The Menu lets a phone take a seat."):t; }
+function nextWait(){ return nobodyHere()?9000:25000; }   // how long a round's table waits for somebody to press Next round
+function hintBar(text,legend){ return '<div class="bg-hintbar" data-stage-text><span id="hint">'+hintSay(text)+'</span><span><span class="bg-key">OK</span> Choose</span><span><span class="bg-key">Back</span> '+(legend||"Quit (press twice)")+'</span></div>'; }
 /* a game is on: the top bar shows its name and room, and the status line takes the bar's middle */
 /* the rules in play, in one short line for the top bar and the Menu ("Hasbro 2022 · custom rules", "Standard rules"): the title of the summary frozen when the game started (RULES IN PLAY below). Trouble's words are unchanged */
 function rulesLine(){ try{ return rulesNow&&rulesNow.title?String(rulesNow.title):""; }catch(e){ return ""; } }
@@ -420,11 +432,44 @@ var CPU_SKILL="normal";
 function normCpuSkill(v){ return v==="easy"||v==="hard"?v:"normal"; }
 try{ CPU_SKILL=normCpuSkill(localStorage.getItem("bgfs_skill")); }catch(e){}
 function setCpuSkill(v){ CPU_SKILL=normCpuSkill(v); try{ localStorage.setItem("bgfs_skill",CPU_SKILL); }catch(e){} }
+/* EACH COMPUTER ITS OWN SKILL (brief 124; the solo pages have it in their setup rows). skList: the lobby's list, the computers at the table in seat order (1st, 2nd ...), "" = as the Computer skill row says ("all the same").
+   skMap: the same per seat colour, frozen when a game starts; Play again keeps it, a saved game brings its own back, the Menu's Computer skill row makes every computer the same again. "expert" only where the game has that
+   level (a plugin's expertSeats: the games with an "Expert computer" switch, and Bingo). Every brain takes a skill per player already. Motocross War has one skill for its whole season */
+var skList=[], skMap={}, SKN={easy:"Easy",normal:"Normal",hard:"Hard",expert:"Expert"};
+function skClean(a){ return (Array.isArray(a)?a:[]).slice(0,16).map(function(v){ return SKN.hasOwnProperty(v)?v:""; }); }
+function skillOf(c){ return (c&&skMap[c])||CPU_SKILL; }
+function skSeats(){ return chosenGame!=="mxwar"; }
+function skExpert(){ var d=plugD(); return !!(d&&d.expertSeats); }
+function skAllExpert(){ return !!(plugE()&&pgCfg&&pgCfg.cpu==="expert"); }   // the game's own "Expert computer" switch is on: every computer plays at Expert
+function skShown(i){ var v=skList[i]; return skAllExpert()?"expert":(v&&(v!=="expert"||skExpert())?v:CPU_SKILL); }   // the i-th computer of the lobby: what its card says and how it will play
+function skCpus(){ return computeActive(ORDER()).filter(function(c){ return !seat[c]; }); }
+function skMixed(k){ for(var i=1;i<k;i++) if(skShown(i)!==skShown(0)) return true; return false; }
+/* a press on a computer's card: the next level for that one; when they are all alike again, the row (or the Expert switch) says it and the list is empty */
+function skPress(i){
+  var k=skCpus().length, L=["easy","normal","hard"].concat(skExpert()?["expert"]:[]), cur=[], j; for(j=0;j<k;j++) cur.push(skShown(j)); if(!(i>=0&&i<k)) return;
+  cur[i]=L[(L.indexOf(cur[i])+1)%L.length]; if(skAllExpert()) pgCfg.cpu="skill";
+  if(!cur.every(function(v){ return v===cur[0]; })) skList=cur;
+  else if(cur[0]!=="expert"){ skList=[]; setCpuSkill(cur[0]); }
+  else if(pgCfg&&"cpu" in pgCfg){ skList=[]; pgCfg.cpu="expert"; } else skList=cur;
+  renderPgRules(); renderLobby();
+}
+function skAllSame(v){ skList=[]; setCpuSkill(v); if(skAllExpert()) pgCfg.cpu="skill"; renderPgRules(); renderLobby(); }   // the Computer skill row: the quick way, every computer the same
+function skSaved(env,q){   // a saved game's computer q: its own skill (k), or the one an older Bingo save keeps in the game's settings (cfg.pg.skills: the 1st, 2nd ... computer; "medium" = Normal); "" = as the Computer skill row says
+  var L=env.cfg&&env.cfg.pg&&env.cfg.pg.skills, v=typeof q.k==="string"&&SKN.hasOwnProperty(q.k)?q.k:Array.isArray(L)?L[env.seats.filter(function(s){ return !s.human; }).indexOf(q)]:"";
+  return v==="medium"?"normal":typeof v==="string"&&SKN.hasOwnProperty(v)?v:"";
+}
+function skStart(env){   // a game starts: the lobby's list (or the saved game's) goes to the seats
+  skMap={}; if(!skSeats()) return;
+  if(env) (env.seats||[]).forEach(function(q){ var k=q.human?"":skSaved(env,q); if(k) skMap[q.c]=k; });
+  else if(!skAllExpert()) skCpus().forEach(function(c,i){ var v=skShown(i); if(v!==CPU_SKILL) skMap[c]=v; });
+}
+function skTableMixed(){ return gameCols.some(function(c){ return !seat[c]&&skillOf(c)!==CPU_SKILL; }); }
+function skInto(G,cols){ G.players.forEach(function(p,i){ var c=cols[i], k=c&&!seat[c]?skMap[c]:""; if(k) p.skill=k; else delete p.skill; }); }   // Rummy, Risk, Uno, Scattergories: a player's own skill goes before the game's (each brain's skillOf)
 var AISTAT={trouble:0,sorry:0,mono:0,fallback:0,errors:0};   // how often a Party brain decided (read by the harnesses; presentation-free)
 /* step 10: the computers' names. startGame() draws a fresh set from names.js for the seats no phone holds (never a joined phone's name); every Party game reads cpuName(colour) */
 var CPUN={};
 function cpuName(c){ return CPUN[c]||CNAME[c]; }
-window.__fs={get PACE(){ return PACE; },get rules(){ return rulesNow; },get CPUN(){ return CPUN; },get SKILL(){ return CPU_SKILL; },get AI(){ return AISTAT; },drawCpuNames:function(){ drawCpuNames(); return CPUN; },
+window.__fs={get PACE(){ return PACE; },get rules(){ return rulesNow; },get CPUN(){ return CPUN; },get SKILL(){ return CPU_SKILL; },get skills(){ return gameCols.map(function(c){ return seat[c]?"":skillOf(c); }); },get watching(){ return watching; },get AI(){ return AISTAT; },drawCpuNames:function(){ drawCpuNames(); return CPUN; },
   rejoin:{get gone(){ return gone; },get invites(){ return invites; },get asks(){ return rjAsks; },get seat(){ return seat; },open:function(){ return rjLive()?gameCols.filter(seatOpen):[]; }}};   // read-only view for the harnesses (getting back in)
 function drawCpuNames(keep){   // keep (Play again): a computer that sat in the last game keeps its name; only a seat with no name yet draws one
   var humans=Object.keys(seat).map(function(c){ return players[seat[c]]&&players[seat[c]].name; }).filter(Boolean);
@@ -710,8 +755,8 @@ function menuRefresh(){ if(menuOpen()) renderMenu(); }
 /* brief 57: Game speed and Computer skill, in the Menu of a game that has at least one computer at the table (a seat no phone holds, or a phone that is away); the same words as the lobby */
 function hasComputers(){ return gameCols.some(function(c){ return !seat[c]||rjAway(c); }); }
 function segHTML(id,lab,items,cur,key){ return '<div class="pm-ctl"><h3 class="bg-eyebrow" id="'+id+'L">'+lab+'</h3><div class="bg-seg bg-seg--text pm-seg" id="'+id+'" role="group" aria-labelledby="'+id+'L">'+items.map(function(p){ var on=cur===p[1]; return '<button type="button" class="aibtn'+(on?" on":"")+'" aria-pressed="'+on+'" id="'+id+'_'+p[1]+'" data-'+key+'="'+p[1]+'">'+p[0]+'</button>'; }).join("")+'</div></div>'; }
-function menuCtlHTML(){ if(!hasComputers()) return ""; return '<section class="pm-sec" aria-label="Computer players"><div class="pm-ctls">'+segHTML("pmSpeed","Game speed",[["Slow","slow"],["Medium","medium"],["Fast","fast"]],modeOfPace(PACE),"sp")+segHTML("pmSkill","Computer skill",[["Easy","easy"],["Normal","normal"],["Hard","hard"]],CPU_SKILL,"sk")+'</div></section>'; }
-function menuSet(kind,v){ if(kind==="sp") setSpeedMode(v); else { setCpuSkill(v); skillChanged(); } renderMenu(); }   // applies at once: the next pause is scaled by the new speed, the next computer move uses the new skill
+function menuCtlHTML(){ if(!hasComputers()) return ""; return '<section class="pm-sec" aria-label="Computer players"><div class="pm-ctls">'+segHTML("pmSpeed","Game speed",[["Slow","slow"],["Medium","medium"],["Fast","fast"]],modeOfPace(PACE),"sp")+segHTML("pmSkill",skTableMixed()?"Computer skill · mixed":"Computer skill",[["Easy","easy"],["Normal","normal"],["Hard","hard"]],skTableMixed()?"":CPU_SKILL,"sk")+'</div></section>'; }
+function menuSet(kind,v){ if(kind==="sp") setSpeedMode(v); else { skMap={}; setCpuSkill(v); skillChanged(); } renderMenu(); }   // applies at once: the next pause is scaled by the new speed, the next computer move uses the new skill
 function menuCtlKeys(el){   // the D-pad on a segment: Left / Right changes the value (and the focus goes with it); OK on a segment sets it; Up / Down leave the control as everywhere
   if(el._ctlKeys) return; el._ctlKeys=true;
   el.addEventListener("keydown",function(e){
@@ -733,7 +778,7 @@ function renderMenu(){
       '<span class="pm-seat__t"><span class="pm-seat__nm">'+esc(nm)+(w==="cpu"&&B&&B.icon?'<span class="bg-player__cpu" title="Computer">'+B.icon("cpu")+'</span>':"")+'</span><span class="pm-seat__why">'+esc(nm+(w==="left"&&gone[c]&&gone[c].saved?" has not come back yet. The computer plays the seat.":why[w]))+'</span>'+
       (iv?'<span class="pm-seat__exp" data-exp="'+attr(c)+'">Seat code '+esc(iv.code)+' · '+mmss(iv.exp-now)+' left</span>':'')+'</span>'+
       '<button type="button" class="bg-btn bg-btn--secondary pm-inv" data-inv="'+attr(c)+'" aria-label="'+attr((iv?"Show the invite for ":"Invite ")+nm+" back")+'"><span data-icon="qr" aria-hidden="true"></span>'+(iv?"Show code":"Invite")+'</button></li>'; }).join("");
-  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the phones keep playing while this is open')+'</p></div></div>'+
+  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the '+(nobodyHere()?'computers':'phones')+' keep playing while this is open')+'</p></div></div>'+
     '<div class="pm-acts">'+(gameOver?'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmSee"><span data-icon="trophy" aria-hidden="true"></span>See the result</button>':'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmResume"><span data-icon="resume" aria-hidden="true"></span>Resume</button>')+
     (gameOver&&canPlayAgain()?'<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmAgain" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmRulesBtn" aria-label="Rules in play"><span data-icon="info" aria-hidden="true"></span>Rules in play</button>'+
@@ -930,6 +975,8 @@ function cpuSkillOf(nm){ /* a computer's real skill: the game's own lobby settin
         if(sk==="medium") return "normal";
       }
     }
+    var kc=null; gameCols.forEach(function(q){ if(!kc&&String(colName(q)).trim().toLowerCase()===String(nm==null?"":nm).trim().toLowerCase()) kc=q; });
+    if(kc) return skillOf(kc);
   }catch(e){}
   return CPU_SKILL;
 }
@@ -974,8 +1021,10 @@ function gsReset(){ gs={turns:0,bumps:0,played:0}; lastStats=null; }
 function plur(n,one,many){ return n===1?one:many; }
 function turnsBumps(){ return [[plur(gs.turns,"turn","turns"),gs.turns],[plur(gs.bumps,"bump","bumps"),gs.bumps]]; }   // Trouble and Sorry!: the solo page's "N turns" and "N bumps"
 function cleanStats(a,max){ if(!Array.isArray(a)) return null; var o=[]; a.forEach(function(p){ if(o.length<(max||4)&&Array.isArray(p)&&p.length>=2&&p[0]!=null&&p[1]!=null&&String(p[0])!==""&&String(p[1])!=="") o.push([String(p[0]).slice(0,24),String(p[1]).slice(0,12)]); }); return o.length?o:null; }
-function announceOver(name,stats,mine){ gameOver=true; psDone(); rjOver();   // psDone (brief 63): a finished game clears its saved slot, it is never offered again
-  winnerName=name; lastStand=standRows(); lastStats=cleanStats(stats); recordGame(name); Sound.sfx("win"); lastOverMsg={t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}; if(lastStats) lastOverMsg.stats=lastStats;
+var lastSolo=null;   // {title, sub}: a game one person played alone ends with these words instead of a winner (Yahtzee)
+function announceOver(name,stats,mine,solo){ if(mine&&mine.title&&!solo){ solo=mine; mine=null; }   // the third argument is either mine (brief 120) or solo (brief 124)
+  gameOver=true; lastSolo=solo&&solo.title?{title:String(solo.title).slice(0,40),sub:String(solo.sub||"").slice(0,160)}:null; psDone(); rjOver();   // psDone (brief 63): a finished game clears its saved slot, it is never offered again
+  winnerName=name; lastStand=standRows(); lastStats=cleanStats(stats); recordGame(name); Sound.sfx("win"); lastOverMsg={t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}; if(lastStats) lastOverMsg.stats=lastStats; if(lastSolo) lastOverMsg.solo=lastSolo;
   if(mine){ var mo={}, mk=0; Object.keys(mine).forEach(function(c){ var l=cleanStats(mine[c],6); if(l){ mo[c]=l; mk++; } }); if(mk) lastOverMsg.mine=mo; }   // brief 120, optional: seat colour -> that person's own numbers (Motocross War: every rider's season); a phone shows its own instead of the table's
   send(lastOverMsg, true); }
 
@@ -1042,13 +1091,14 @@ function renderRules(){ var el=$("ruleBtns"); if(!el) return;
   Array.prototype.forEach.call(el.querySelectorAll("button"),function(b){ b.onclick=function(){ monoRules[b.dataset.k]=!monoRules[b.dataset.k]; renderRules(); }; });
   if(fk){ var nf=el.querySelector('button[data-k="'+fk+'"]'); if(nf){ nf.focus(); var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); } } }
 var screenState="select";
+function minPlayers(){ return plugE()?Math.max(1,plugE().min||2):2; }   // a plugin game says its own minimum (registry line "min": 1 for Yahtzee and Motocross War); the built-in games need 2
 function computeActive(order){
   if(psCols) return order.filter(function(c){ return psCols.indexOf(c)>=0; });   // brief 63: a continued game keeps the table it was saved with
   var seated=order.filter(function(c){return seat[c];});
   var free=order.filter(function(c){return !seat[c];});
   var nCpu=Math.min(cpuCount, order.length-seated.length);
   if(partnersOn()) nCpu=Math.max(0,Math.min(free.length,4-seated.length));   // Partners (500 Rummy, Uno): exactly 4 at the table, the computers fill it
-  var minP=plugE()?Math.max(1,plugE().min||2):2;   // a plugin game says its own minimum (registry line "min"); the built-in games need 2
+  var minP=minPlayers();
   if(seated.length+nCpu<minP) nCpu=Math.min(free.length, minP-seated.length);  // need 2+ players
   var cpu=free.slice(0,nCpu);
   if(chosenGame==="sorry"&&seated.length===1&&nCpu===1){ var opp={red:"yellow",yellow:"red",blue:"green",green:"blue"}[seated[0]]; if(free.indexOf(opp)>=0) cpu=[opp]; }   // Sorry! 2 players sit on opposite sides
@@ -1120,9 +1170,9 @@ function attr(s){ return esc(s).replace(/"/g,"&quot;"); }
    "Standard rules" in the lobby puts everything back. A saved game that is continued brings its own settings (psStart) and does not change the record.
    ============================================================ */
 var cpuPicked=false, lastOn=false;   // cpuPicked: somebody pressed a number under "Computer players" (now or last time): only then it is remembered, else the computers fill the table as usual. lastOn: this lobby opened on last time's settings
-function lobbyStandard(){ monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{},tint:false}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); cpuCount=3; cpuPicked=false; }   // every game's standard rules
-function lobbyApply(s){ if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{},tint:!!s.rk.tint}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.tr&&chosenGame==="trouble") trCfg=trClean(s.tr); if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); }
-function lobbyCfg(){ var g=chosenGame, o={mono:g==="monopoly"?monoRules:null,rv:g==="rummy500"?rvCfg:null,rk:g==="risk"?rkCfg:null,un:g==="uno"?unCfg:null,sc:g==="scatter"?scCfg:null,tr:g==="trouble"?trCfg:null}; if(plugE()) o.pg=pgCfg; return o; }   // a plugin game's lobby settings ride in "pg"
+function lobbyStandard(){ monoRules=JSON.parse(MONO_DEFAULT); rvCfg=rvStart(); rkCfg={version:"1959",over:{},tint:false}; unCfg={version:"classic",over:{}}; scCfg={version:"classic",over:{}}; trCfg={version:"classic",over:{}}; pgCfg=pgDefaults(); cpuCount=3; cpuPicked=false; skList=[]; }   // every game's standard rules
+function lobbyApply(s){ skList=skClean(s.sk); if(s.mono&&chosenGame==="monopoly") monoRules=Object.assign(JSON.parse(MONO_DEFAULT),s.mono); if(s.rv&&chosenGame==="rummy500") rvCfg={version:s.rv.version||"standard",over:s.rv.over||{}}; if(s.rk&&chosenGame==="risk") rkCfg={version:s.rk.version||"1959",over:s.rk.over||{},tint:!!s.rk.tint}; if(s.un&&chosenGame==="uno") unCfg={version:s.un.version||"classic",over:s.un.over||{}}; if(s.sc&&chosenGame==="scatter") scCfg={version:s.sc.version||"classic",over:s.sc.over||{}}; if(s.tr&&chosenGame==="trouble") trCfg=trClean(s.tr); if(s.pg&&typeof s.pg==="object"&&plugE()) pgCfg=pgRestore(s.pg); }
+function lobbyCfg(){ var g=chosenGame, o={mono:g==="monopoly"?monoRules:null,rv:g==="rummy500"?rvCfg:null,rk:g==="risk"?rkCfg:null,un:g==="uno"?unCfg:null,sc:g==="scatter"?scCfg:null,tr:g==="trouble"?trCfg:null}; if(plugE()) o.pg=pgCfg; if(skList.some(Boolean)) o.sk=skList.slice(); return o; }   // a plugin game's lobby settings ride in "pg"; sk: the computers that have their own skill
 function lobbyBase(){ var g=chosenGame; return JSON.stringify(plugE()?pgDefaults():g==="rummy500"?rvStart():g==="monopoly"?JSON.parse(MONO_DEFAULT):{}); }
 function lastKeep(){
   if(!chosenGame) return;
@@ -1137,15 +1187,15 @@ function lastApply(){
     lobbyApply(o.s); var g=chosenGame; if(g==="rummy500") rvOpts(); else if(g==="risk") rkOpts(); else if(g==="uno") unOpts(); else if(g==="scatter") scOpts(); else if(g==="trouble") trRules();
     if((g==="rummy500"||g==="risk"||g==="uno"||g==="scatter")&&!versionName()) throw new Error("no such Version");
     if(typeof o.s.cpu==="number"&&o.s.cpu>=0&&o.s.cpu<=16){ cpuCount=Math.floor(o.s.cpu); cpuPicked=true; }
-    var now=JSON.parse(JSON.stringify(lobbyCfg())), std; if(now.pg) delete now.pg.youngest; now=JSON.stringify(now); var keep=[monoRules,rvCfg,rkCfg,unCfg,scCfg,trCfg,pgCfg,cpuCount,cpuPicked]; lobbyStandard(); std=JSON.parse(JSON.stringify(lobbyCfg())); if(std.pg) delete std.pg.youngest;
-    monoRules=keep[0]; rvCfg=keep[1]; rkCfg=keep[2]; unCfg=keep[3]; scCfg=keep[4]; trCfg=keep[5]; pgCfg=keep[6]; cpuCount=keep[7]; cpuPicked=keep[8]; lastOn=now!==JSON.stringify(std)||cpuPicked;   // the line under Save and load only appears when something differs from the standard rules
+    var now=JSON.parse(JSON.stringify(lobbyCfg())), std; if(now.pg) delete now.pg.youngest; now=JSON.stringify(now); var keep=[monoRules,rvCfg,rkCfg,unCfg,scCfg,trCfg,pgCfg,cpuCount,cpuPicked,skList]; lobbyStandard(); std=JSON.parse(JSON.stringify(lobbyCfg())); if(std.pg) delete std.pg.youngest;
+    monoRules=keep[0]; rvCfg=keep[1]; rkCfg=keep[2]; unCfg=keep[3]; scCfg=keep[4]; trCfg=keep[5]; pgCfg=keep[6]; cpuCount=keep[7]; cpuPicked=keep[8]; skList=keep[9]; lastOn=now!==JSON.stringify(std)||cpuPicked;   // the line under Save and load only appears when something differs from the standard rules
   }catch(e){ try{ localStorage.removeItem(k); }catch(x){} lobbyStandard(); }
 }
 try{ window.addEventListener("pagehide",function(){ if(screenState==="lobby"&&!psMode) lastKeep(); }); }catch(e){}
 function screenLobby(){
   lobbyStandard(); lastApply();      // the standard rules, then what this TV used the last time (brief 103)
   pgLobbyMark(); rulesNow=null; rulesTo={}; pgRuleSnap=null;   // a plugin game opens on its official rules too
-  psCols=null; psRes=null; psStop(); inLobby=true; screenState="lobby"; setBack("Back", true); Skins.apply(chosenGame); Sound.music(chosenGame);
+  psCols=null; psRes=null; psStop(); watching=false; skMap={}; inLobby=true; screenState="lobby"; setBack("Back", true); Skins.apply(chosenGame); Sound.music(chosenGame);
   startRoom();                                                          // new random code + new QR for this game
   guardHistory();
   setMode("lobby"); setBar("Party Mode · scan to join",gameTitle(chosenGame));
@@ -1157,10 +1207,10 @@ function screenLobby(){
     '<div class="codewrap"><span class="bg-eyebrow" data-stage-text>Room code</span><div class="code" aria-label="Room code">'+room.split("").map(function(ch){ return "<span>"+esc(ch)+"</span>"; }).join("")+'</div></div>'+
     '<div class="ps-cta"><button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start '+esc(gameTitle(chosenGame))+'</span><span class="bg-btn__sub" id="startSub"></span></button></div>'+
     '</div><div class="rcol"><div id="psSave"></div>'+
-    '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>At the table</h2></div><div class="players" id="players"></div><p class="ps-line" id="lobhint" role="status"></p></section>'+
+    '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>At the table</h2></div><div class="players" id="players"></div><p class="ps-line" id="lobhint" role="status"></p><button class="bg-btn bg-btn--secondary bg-btn--lg" id="watchBtn" type="button"><span data-icon="play" aria-hidden="true"></span>Watch the computers play</button></section>'+
     '<div class="ps-two"><section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Computer players</h2></div><div class="bg-seg bg-seg--grid5" id="cpuBtns" role="group" aria-label="Computer players"></div></section>'+
     '<div class="ps-stack"><section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Game speed</h2></div><div class="bg-seg bg-seg--text" id="paceBtns" role="group" aria-label="Game speed"></div></section>'+
-    '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Computer skill</h2></div><div class="bg-seg bg-seg--text" id="skillBtns" role="group" aria-label="Computer skill"></div></section></div></div>'+
+    '<section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" id="skHead" data-stage-text>Computer skill</h2></div><div class="bg-seg bg-seg--text" id="skillBtns" role="group" aria-label="Computer skill"></div></section></div></div>'+
     (chosenGame==="monopoly"?'<div class="rulebox"><section class="ps-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>House rules</h2></div><div class="ps-rules" id="ruleBtns"></div><p class="ps-legend" data-stage-text><span class="bg-tag bg-tag--official">official</span> in the rulebook, on at the start · <span class="bg-tag bg-tag--house">house</span> a popular home rule, off at the start</p></section></div>':'')+
     (chosenGame==="rummy500"?rule("rvbox"):"")+
     (chosenGame==="risk"?rule("rkbox"):"")+
@@ -1186,7 +1236,7 @@ function screenLobby(){
   dressSaveBar();
   psLobbyLoad();   // brief 63: a saved game of this game is offered first ("Continue last game")
   broadcastLobby();
-  $("startBtn").onclick=startGame;
+  $("startBtn").onclick=startGame; $("watchBtn").onclick=startWatch;
   lobbyFocus();
   if($("psCont")) psFocusId("psCont");   // a saved game: the remote starts on Continue
 }
@@ -1229,20 +1279,23 @@ function renderLobby(){
   var isRv=chosenGame==="rummy500"||chosenGame==="risk"||chosenGame==="uno"||chosenGame==="scatter", order=ORDER(), teams=partnersOn();
   var seated=Object.keys(seat).length;
   if(teams) cpuCount=Math.max(0,4-seated);
-  var activeNow=computeActive(order);
+  var activeNow=computeActive(order), cix={}, nk=0, minP=minPlayers(), skb=fa&&fa.classList&&fa.classList.contains("ps-sk")?fa.getAttribute("data-sk"):null; activeNow.forEach(function(c){ if(!seat[c]) cix[c]=nk++; });   // cix: the 1st, 2nd ... computer at the table (brief 124: its card shows its own skill, a press changes it)
   var utm={}; if(teams&&chosenGame==="uno") activeNow.forEach(function(c,i){ utm[c]=i; });   // Uno Partners: the seats at the table wear the two team colours, as on the solo page
   el.innerHTML=order.map(function(c,i){
     var pid=seat[c], col=utm[c]!=null?unoTeamHex(utm[c]):COL[c], sn=utm[c]!=null?unoTeamSeat(utm[c]):seatNo(c), ink=inkFor(col), colTag=pickColors()?'<span class="ps-col">'+CNAME[c]+'</span>':"";   // step 10: Trouble / Sorry! seat cards name their colour (each phone picks one)
     if(pid){ var nm=players[pid].name;
       return '<div class="bg-seatcard" data-seat="'+sn+'"><div class="prow"><span class="bg-token pdot" data-ch="'+attr((nm.trim().charAt(0)||"?").toUpperCase())+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span><span class="bg-seatcard__name">'+esc(nm)+'</span></div>'+colTag+'<span class="bg-status bg-status--ready">Ready</span></div>'; }
     var isCpu=activeNow.indexOf(c)>=0;
-    return '<div class="bg-seatcard bg-seatcard--empty" data-seat="'+sn+'"><div class="prow empty"><span class="bg-token pdot" data-ch="'+(i+1)+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span><span class="bg-seatcard__name'+(isCpu?" cpuname":"")+'">'+(isCpu?"computer":"open — sits out")+'</span></div>'+colTag+(isCpu?'<span class="bg-status bg-status--cpu">CPU</span>':'<span class="bg-status bg-status--joining">Open</span>')+'</div>';
+    return '<div class="bg-seatcard bg-seatcard--empty" data-seat="'+sn+'"><div class="prow empty"><span class="bg-token pdot" data-ch="'+(i+1)+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span><span class="bg-seatcard__name'+(isCpu?" cpuname":"")+'">'+(isCpu?"computer":"open — sits out")+'</span></div>'+colTag+(isCpu?(skSeats()?'<button type="button" class="ps-sk bg-focus" data-sk="'+cix[c]+'" aria-label="Computer '+(cix[c]+1)+': '+SKN[skShown(cix[c])]+'. Press to change the skill of this one">'+SKN[skShown(cix[c])]+'<span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button>':'<span class="bg-status bg-status--cpu">CPU</span>'):'<span class="bg-status bg-status--joining">Open</span>')+'</div>';
   }).join("");
+  paintIcons(el); Array.prototype.forEach.call(el.querySelectorAll(".ps-sk"),function(b){ b.onclick=function(){ skPress(+b.getAttribute("data-sk")); }; });
+  if(skb!=null){ var sf=el.querySelector('.ps-sk[data-sk="'+skb+'"]')||el.querySelector(".ps-sk"); if(sf){ var Bk=BG(); if(Bk&&Bk.focus&&Bk.focus.enabled&&Bk.focus.set) Bk.focus.set(sf); else sf.focus(); } }
   var sb=$("startBtn"); if(sb) sb.disabled = seated<1||(teams&&seated>4);
+  var wb=$("watchBtn"); if(wb) wb.hidden=seated>0;   // somebody sat down: they play
   var maxC=order.length-seated; if(cpuCount>maxC) cpuCount=maxC; if(cpuCount<0) cpuCount=0;
   var cb=$("cpuBtns");
   if(cb){
-    cb.innerHTML=order.map(function(_,i){ return i; }).map(function(n){ var off=(n>maxC||teams); return '<button type="button" class="aibtn'+(n===cpuCount?" on":"")+'" aria-pressed="'+(n===cpuCount)+'"'+(off?' disabled':'')+' data-n="'+n+'">'+n+'</button>'; }).join("");
+    cb.innerHTML=order.concat([0]).map(function(_,i){ return i; }).map(function(n){ var off=(n>maxC||teams);   /* the last number, every seat a computer, is for watching */ return '<button type="button" class="aibtn'+(n===cpuCount?" on":"")+'" aria-pressed="'+(n===cpuCount)+'"'+(off?' disabled':'')+' data-n="'+n+'">'+n+'</button>'; }).join("");
     cb.querySelectorAll("button:not([disabled])").forEach(function(b){ b.onclick=function(){ cpuCount=+b.dataset.n; cpuPicked=true; renderLobby(); }; });
   }
   var total=Math.min(order.length, seated+cpuCount);
@@ -1253,18 +1306,19 @@ function renderLobby(){
     Array.prototype.forEach.call(pbx.querySelectorAll("button"),function(b){ b.onclick=function(){ setSpeedMode(b.dataset.p); renderLobby(); }; }); }
   var skx=$("skillBtns");   // step 10: Computer skill, every Party game
   if(skx){ var SO=[["Easy","easy"],["Normal","normal"],["Hard","hard"]];
-    skx.innerHTML=SO.map(function(p){ var on=CPU_SKILL===p[1]; return '<button type="button" class="aibtn'+(on?" on":"")+'" aria-pressed="'+on+'" data-s="'+p[1]+'">'+p[0]+'</button>'; }).join("");
-    Array.prototype.forEach.call(skx.querySelectorAll("button"),function(b){ b.onclick=function(){ setCpuSkill(b.dataset.s); renderLobby(); }; }); }
+    var mix=skMixed(nk), hd=$("skHead"); if(hd) hd.textContent="Computer skill"+(skAllExpert()?" · Expert":mix?" · mixed":"");
+    skx.innerHTML=SO.map(function(p){ var on=!mix&&!skAllExpert()&&(nk?skShown(0):CPU_SKILL)===p[1]; return '<button type="button" class="aibtn'+(on?" on":"")+'" aria-pressed="'+on+'" data-s="'+p[1]+'">'+p[0]+'</button>'; }).join("");
+    Array.prototype.forEach.call(skx.querySelectorAll("button"),function(b){ b.onclick=function(){ skAllSame(b.dataset.s); }; }); }
   if(fsel){ var nf=document.querySelector(fsel); if(nf&&!nf.disabled) nf.focus(); }
   if(wasOff&&sb&&!sb.disabled&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".rulebox,#svbar,#psSave"))) sb.focus();
   lobbyFocus();
   if(chosenGame==="uno"&&$("unbox")&&unSeatSig!==seated+"|"+(teams?1:0)) renderUnRules();   // a phone joined or left: the Partners row says how many are seated
   var unT=teams&&chosenGame==="uno", nC=Math.max(0,4-seated);
-  var h=$("lobhint"), msg=(teams&&seated>4? (unT?"Partners need exactly 4 players, and "+seated+" phones are seated. Switch Partners off to play with everyone, or ask someone to leave.":"Partnership games need exactly 4 players — pick another version for "+seated+" people.") : unT? "Partners need exactly 4 players, in two teams with partners opposite (1 & 3 vs 2 & 4): "+seated+" human + "+nC+" computer"+(nC===1?"":"s")+" at the table." : total<2? "Add a computer player or another human (need 2+)." : total+" players: "+seated+" human + "+Math.min(cpuCount,maxC)+" computer"+(teams?" (partners sit opposite)":"")+".");
-  if(h){ h.textContent=msg; h.classList.toggle("is-warn",total<2||(teams&&seated>4)); }
+  var h=$("lobhint"), msg=(teams&&seated>4? (unT?"Partners need exactly 4 players, and "+seated+" phones are seated. Switch Partners off to play with everyone, or ask someone to leave.":"Partnership games need exactly 4 players — pick another version for "+seated+" people.") : unT? "Partners need exactly 4 players, in two teams with partners opposite (1 & 3 vs 2 & 4): "+seated+" human + "+nC+" computer"+(nC===1?"":"s")+" at the table." : !seated? (nk===1?"1 computer":nk+" computers")+" at the table. Scan the code to play, or watch them play." : total<minP? "Add a computer player or another human (need 2+)." : total===1? "1 player: "+players[seat[Object.keys(seat)[0]]].name+" plays alone." : total+" players: "+seated+" human + "+Math.min(cpuCount,maxC)+" computer"+(Math.min(cpuCount,maxC)===1?"":"s")+(teams?" (partners sit opposite)":"")+".")+(nk>1&&skSeats()&&seated?" Press a computer’s skill to change only that one.":"");
+  if(h){ h.textContent=msg; h.classList.toggle("is-warn",!!seated&&total<minP||(teams&&seated>4)); }
   var sl=$("startLabel"), ss=$("startSub");
   if(sl) sl.textContent="Start "+gameTitle(chosenGame);
-  if(ss){ var vn=versionName(); ss.textContent= seated<1 ? "Waiting for the first phone" : teams&&seated>4 ? "Partners need exactly 4 players" : total<2 ? "Add a computer or another phone" : total+" players"+(vn?" · "+vn:"")+(unT?" · Partners":""); }
+  if(ss){ var vn=versionName(); ss.textContent= seated<1 ? "Waiting for the first phone" : teams&&seated>4 ? "Partners need exactly 4 players" : total<minP ? "Add a computer or another phone" : total+(total===1?" player":" players")+(vn?" · "+vn:"")+(unT?" · Partners":""); }
 }
 function gameTitle(id){ var pe=plugE(id); if(pe) return pe.title; return id==="trouble"?"Trouble":id==="sorry"?"Sorry!":id==="rummy500"?"500 Rummy":id==="risk"?"Risk":id==="uno"?"Uno":id==="scatter"?"Scattergories":"Monopoly"; }
 /* the Version cards and the rule rows of a lobby box. Every button keeps what the harnesses and old saves read: data-v / data-k, the .on
@@ -1370,6 +1424,8 @@ function pgLobbyApi(){ return {
   rules:function(o){ pgRuleSnap={args:o,help:(pgRuleSnap&&pgRuleSnap.help)||{}}; if(!pgCfg.version&&o.versions&&o.versions[0]) pgCfg.version=o.versions[0].id; if(!pgCfg.over) pgCfg.over={};
     renderRuleBox("pgbox",pgCfg,o.versions||[],o.house||[],function(){ return o.opts?o.opts(pgCfg):(pgCfg.over||{}); },o.show||null,renderPgRules); },
   seated:function(){ return Object.keys(seat).length; }, players:function(){ return computeActive(ORDER()).length; },
+  table:function(){ var k=0; return computeActive(ORDER()).map(function(c){ return {c:c,name:seat[c]&&players[seat[c]]?players[seat[c]].name:"Computer "+(++k),cpu:!seat[c]}; }); },   // brief 124: the seats at the table now, in seat order (c: the colour key)
+  skills:function(a){ skList=skClean(a); setTimeout(function(){ if(screenState==="lobby"&&!psMode) renderLobby(); },0); },   // a plugin's older list of skills moves to the seat cards
   esc:esc, attr:attr, BG:BG, toast:toast, paintIcons:paintIcons
 }; }
 /* the standings in place order 1..N (standCmp: winner, the game's keys, who got there first, seat order); rows get "place" */
@@ -1407,7 +1463,7 @@ function pgHost(myRun,e,rs){
     isPerson:function(c){ return !!seatPerson(c); },       // a person's seat: a phone holds it, or its person is only away (left, or not back yet in a continued game: the computer plays it until then); false = a computer's seat
     playMs:function(){ return gameStartedAt?Math.max(0,Date.now()-gameStartedAt-hidTotal()):0; },   // the play time so far in ms, as recordGame counts it (a continued game: the evenings before included; never the time the page was hidden)
     /* time: every pause is scaled by the Game speed; a quit game never resumes (its sleeps and asks never resolve) */
-    live:live, sleep:gate.sleep, pace:function(){ return PACE; }, speed:function(){ return modeOfPace(PACE); }, skill:function(){ return CPU_SKILL; },
+    live:live, sleep:gate.sleep, pace:function(){ return PACE; }, speed:function(){ return modeOfPace(PACE); }, skill:function(c){ return c?skillOf(c):CPU_SKILL; },   /* skill(colour): that computer's own skill (brief 124: "easy" | "normal" | "hard", and "expert" when the plugin's definition says expertSeats); without a colour the Computer skill row */
     /* the phones */
     send:function(o,retain){ if(live()) send(o,retain); },
     sendTo:function(c,o){ var pid=seat[c]; if(!pid||!live()) return false; o.pid=pid; send(o); return true; },
@@ -1429,7 +1485,7 @@ function pgHost(myRun,e,rs){
     onView:function(fn){ pgView=fn; }, onLeave:function(fn){ pgLeave=fn; }, onTakeOver:function(fn){ pgTake=fn; }, onRejoin:function(fn){ pgRejoin=fn; }, onEnd:function(fn){ pgEnds.push(fn); }, onSkill:function(fn){ if(typeof fn==="function") skillHooks.push(function(k){ if(live()) fn(k); }); },
     /* the TV */
     frame:function(html,hint){ enterGame(); wrap.innerHTML=html+hintBar(hint||"Players: use your phones"); paintIcons(wrap); return wrap; },
-    status:setStatus, hint:function(t){ var h=$("hint"); if(h) h.textContent=t; }, toast:toast,
+    status:setStatus, hint:function(t){ var h=$("hint"); if(h) h.textContent=hintSay(t); }, toast:toast,
     css:function(text){ var st=document.createElement("style"); st.setAttribute("data-pgame",id); st.textContent=text; document.head.appendChild(st); pgEnds.push(function(){ if(st.parentNode) st.parentNode.removeChild(st); }); return st; },
     chipHTML:chipHTML, markTurn:markTurn, seatStyle:seatStyle, inkFor:inkFor, esc:esc, attr:attr, paintIcons:paintIcons, BG:BG, $:$,
     back:function(fn){ var B=BG(); if(B&&B.back&&B.back.on){ var off=B.back.on(function(src){ return live()?fn(src):false; }); if(typeof off==="function") pgEnds.push(off); } },
@@ -1440,7 +1496,7 @@ function pgHost(myRun,e,rs){
     fpPlayer:fpPlayer, fpPlayers:function(){ return cols.map(fpPlayer); },
     /* standings (rows {name, color: hex, v: text, s: [keys, bigger first], win, at: when they got there, k: seat}) and the end */
     standings:function(fn){ standFn=fn; }, rank:pgRank,
-    over:function(winner,stats,mine){ if(!live()||gameOver) return; gameSnap=null; pgView=null; announceOver(winner,stats,mine); showPlayAgain(); },   // stats (optional): [[label, value], ...] shown as pills on the Victory screens; mine (optional, brief 120): {seat colour: [[label, value], ... up to 6]}, what that seat's phone shows instead
+    over:function(winner,stats,mine){ if(!live()||gameOver) return; gameSnap=null; pgView=null; announceOver(winner,stats,mine); showPlayAgain(); },   // stats (optional): [[label, value], ...] shown as pills on the Victory screens; the third (optional) is either mine (brief 120): {seat colour: [[label, value], ... up to 6]}, what that seat's phone shows instead, or solo (brief 124): {title, sub}, a game one person played alone: these words instead of "Victory, Ann wins"
     isOver:function(){ return gameOver; },
     /* brief 63, optional: a game that can be saved and continued says so. o = {snapshot(): plain data (JSON-safe) or null when there is nothing to keep right now, restore(snap): put that data back,
        text(): a few plain words for the Continue line ("turn 14"), gv: your own save format number}. Call it ONCE at the start, with your state built (or about to be restored). Returns true when this game is a
@@ -1559,7 +1615,7 @@ function psTake(){ var r=psRes; psRes=null; return r; }   // the game that is st
 function psBuild(){
   var hk=psHook; if(!hk||gameOver||!gameCols.length) return null;
   var snap=hk.snapshot(); if(!snap) return null;
-  var seats=gameCols.map(function(c){ var p=seatPerson(c); return {c:c,name:String(p||cpuName(c)),human:!!p}; }), cfg=null;
+  var seats=gameCols.map(function(c){ var p=seatPerson(c); var q={c:c,name:String(p||cpuName(c)),human:!!p}; if(!p&&skMap[c]) q.k=skMap[c]; return q; }), cfg=null;   // k: a computer's own skill (brief 124)
   try{ cfg=rematchSnap?JSON.parse(rematchSnap):null; }catch(e){ cfg=null; }
   try{ var own=hk.cfg&&cfg?hk.cfg():null; if(own&&typeof own==="object") cfg.pg=own; }catch(e){}
   var prog=""; try{ prog=hk.text?String(hk.text()||""):""; }catch(e){}
@@ -1582,6 +1638,7 @@ function psMatch(env){
   return {by:by,missing:missing,sitout:sitout,fresh:fresh,n:Object.keys(by).length};
 }
 function psSeatName(s,pid){ var p=pid&&players[pid]; return p&&psKey(p.name)!==psKey(s.name)?p.name:s.name; }   // who sits there now: the saved name, or the new person's
+function psWatched(env){ return !(env.seats||[]).some(function(q){ return q.human; }); }   // brief 124: a game nobody played on a phone: it goes on without one
 function psSavedMeta(id){ var P=PSV(), o=P&&P.peek(id); return o?"Saved game · "+P.ago(o.ts):""; }   // the picker's tile says it has one
 function psLobbyLoad(){   // the lobby of this game opens: is there a save, and can it be used? (one that cannot is removed and says why; the lobby works either way)
   var P=PSV(); psEnv=null; psMode=false; psMsg=""; psDelArm=0;
@@ -1602,19 +1659,20 @@ function psLobbyDraw(){
   } else {
     var m=psMatch(env), cards=env.seats.map(function(s){
       var col=COL[s.c]||"#888888", ink=inkFor(col), sn=seatNo(s.c), who=psSeatName(s,m.by[s.c]), ch=(String(who).trim().charAt(0)||"?").toUpperCase(), here=!!m.by[s.c], tok='<span class="bg-token pdot" data-ch="'+attr(ch)+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span>';
-      if(!s.human&&!here) return '<div class="bg-seatcard" data-seat="'+sn+'"><div class="prow">'+tok+'<span class="bg-seatcard__name cpuname">'+esc(s.name)+'</span></div><span class="bg-status bg-status--cpu">CPU</span></div>';
+      if(!s.human&&!here) return '<div class="bg-seatcard" data-seat="'+sn+'"><div class="prow">'+tok+'<span class="bg-seatcard__name cpuname">'+esc(s.name)+'</span></div><span class="bg-status bg-status--cpu">'+(skSeats()?SKN[skSaved(env,s)||(env.cfg&&env.cfg.pg&&env.cfg.pg.cpu==="expert"?"expert":normCpuSkill(env.skill))]:"CPU")+'</span></div>';
       return '<div class="bg-seatcard'+(here?"":" bg-seatcard--empty")+'" data-seat="'+sn+'"><div class="prow'+(here?"":" empty")+'">'+tok+'<span class="bg-seatcard__name">'+esc(who)+'</span></div>'+(here?'<span class="bg-status bg-status--ready">'+(who===s.name?'Phone here':'For '+esc(s.name))+'</span>':'<span class="bg-status bg-status--joining">Waiting for the phone</span>')+'</div>'; }).join("");
     var names=function(a){ return a.map(function(s){ return typeof s==="string"?s:s.name; }).join(", "); }, lines=[], word=psOpen(), freeS=word?env.seats.filter(function(s){ return !s.human&&!m.by[s.c]; }).length:0;
-    if(!m.n) lines.push(["Waiting for a saved player's phone. Each person joins on their phone with the same name as before and gets their own "+(word||"seat")+" back."+(freeS?" Somebody new can take a computer's "+word+".":""),true]);
+    if(psWatched(env)&&!m.n) lines.push(["Nobody was on a phone in this game: the computers play on by themselves. "+(word?"A phone that joins takes a computer's "+word+".":"The Menu lets a phone take a seat."),false]);
+    else if(!m.n) lines.push(["Waiting for a saved player's phone. Each person joins on their phone with the same name as before and gets their own "+(word||"seat")+" back."+(freeS?" Somebody new can take a computer's "+word+".":""),true]);
     else if(m.missing.length) lines.push(["Not here yet: "+names(m.missing)+". If you continue now, a computer plays "+(m.missing.length===1?"that seat":"those seats")+" (the Menu can invite "+(m.missing.length===1?"that person":"them")+" back later).",true]);
     else lines.push(["Everyone is here. Press Continue to put the game back exactly as it was saved.",false]);
     if(psAdNote()) lines.push([psAdNote(),false]);
     if(m.fresh.length) lines.push(["New at the table: "+m.fresh.map(function(f){ return f.name+" takes over "+f.was+"’s "+word; }).join(", ")+".",false]);
-    if(m.sitout.length) lines.push([names(m.sitout)+(m.sitout.length===1?" is":" are")+" not in the saved game"+(word?" and no computer’s "+word+" is free":"")+", so "+(m.sitout.length===1?"that phone":"those phones")+" cannot join it. The name has to be the same as when the game was saved.",true]);
+    if(m.sitout.length&&(word||!psWatched(env))) lines.push([names(m.sitout)+(m.sitout.length===1?" is":" are")+" not in the saved game"+(word?" and no computer’s "+word+" is free":"")+", so "+(m.sitout.length===1?"that phone":"those phones")+" cannot join it. The name has to be the same as when the game was saved.",true]);
     h='<section class="ps-sec" aria-labelledby="psH"><div class="bg-section"><h2 class="bg-eyebrow" id="psH" data-stage-text>Continue last game</h2></div><p class="ps-line" id="psLine">'+esc(P.describe(env,Date.now()))+'</p>'+
       '<div class="players" id="psSeats" aria-label="Saved seats">'+cards+'</div>'+
       lines.map(function(l,i){ return '<p class="ps-line'+(l[1]?" is-warn":"")+'" id="psLn'+i+'" role="status">'+esc(l[0])+'</p>'; }).join("")+
-      '<div class="pm-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="psGo"'+(m.n?"":" disabled")+'><span data-icon="resume" aria-hidden="true"></span>Continue '+esc(gameTitle(chosenGame))+'</button>'+
+      '<div class="pm-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="psGo"'+(m.n||psWatched(env)?"":" disabled")+'><span data-icon="resume" aria-hidden="true"></span>Continue '+esc(gameTitle(chosenGame))+'</button>'+
       '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="psNew"><span data-icon="play" aria-hidden="true"></span>Start a new game instead</button></div></section>';
   }
   var g0=$("psGo"), goOff=!!(g0&&g0.disabled);
@@ -1638,7 +1696,7 @@ function psStart(){
   if(!psMode||!psEnv||!inLobby) return false;
   var P=PSV(), r=P&&P.get(chosenGame);
   if(!r||!r.ok){ psEnv=null; psMode=false; psMsg=(r&&r.msg)||"The saved game could not be used, so it was cleared."; psLobbyDraw(); lobbyFocus(); return false; }   // it changed under us (or the game refuses it): plain words, the lobby still works
-  var env=r.env, m=psMatch(env); if(!m.n){ psEnv=env; psLobbyDraw(); return false; }
+  var env=r.env, m=psMatch(env); if(!m.n&&!psWatched(env)){ psEnv=env; psLobbyDraw(); return false; }
   if(env.cfg){ try{ cfgBack(JSON.stringify(env.cfg)); }catch(e){} }
   if(env.speed==="slow"||env.speed==="medium"||env.speed==="fast") setSpeedMode(env.speed);
   if(env.skill) setCpuSkill(env.skill);
@@ -1655,7 +1713,7 @@ function psStart(){
   out.forEach(function(p){ send({t:"nojoin",pid:p,why:"started",max:maxPlayers(),rejoin:1,bad:undefined}); });   // a phone the save has no seat for: the usual "ask the host for an invite" screen
   var who=Object.keys(seat).map(function(c){ return players[seat[c]].name; });
   if(psFailed) psFailed=false;   // a plugin that could not restore has already said so (a new game): no "Continuing" on top of it
-  else toast("Continuing "+gameTitle(chosenGame)+": "+who.join(", ")+(m.fresh.length?" ("+m.fresh.map(function(f){ return f.name+" for "+f.was; }).join(", ")+")":"")+(m.missing.length?". A computer plays "+m.missing.map(function(s){ return s.name; }).join(", ")+"’s seat.":"."));
+  else toast("Continuing "+gameTitle(chosenGame)+": "+(who.length?who.join(", ")+(m.fresh.length?" ("+m.fresh.map(function(f){ return f.name+" for "+f.was; }).join(", ")+")":""):"the computers play on")+(m.missing.length?". A computer plays "+m.missing.map(function(s){ return s.name; }).join(", ")+"’s seat.":"."));
   menuRefresh();
   return true;
 }
@@ -1677,9 +1735,11 @@ function psSaveQuit(){
 /* the lobby's rules as the game starts them: Play again plays the same rules even if a game's own code touched its settings */
 function cfgSnap(){ try{ return JSON.stringify({cpu:cpuCount,mono:monoRules,rv:rvCfg,rk:rkCfg,un:unCfg,sc:scCfg,tr:trCfg,pg:plugE()?pgCfg:null}); }catch(e){ return null; } }
 function cfgBack(s){ try{ var o=JSON.parse(s); if(o.cpu!=null) cpuCount=o.cpu; if(o.mono) monoRules=o.mono; if(o.rv) rvCfg=o.rv; if(o.rk) rkCfg=o.rk; if(o.un) unCfg=o.un; if(o.sc) scCfg=o.sc; if(o.tr) trCfg=trClean(o.tr); if(o.pg&&plugE()) pgCfg=o.pg; }catch(e){} }
+function startWatch(){ if(!inLobby||screenState!=="lobby"||psMode||Object.keys(seat).length) return; Sound.sfx("tap"); startGame(); }   // brief 124: every seat a computer, no phone needed
 function startGame(){
   var again=rematching, cont=psRes; rematching=false;   // Play again (playAgain below): the same seats, names and rules, a new game. cont: a saved game is being continued (psStart): its seats, computers' names and rules are already back
-  if(again) drawCpuNames(true); else { if(plugD()){ try{ renderPgRules(); }catch(e){} } if(!cont){ drawCpuNames(); lastKeep(); } rematchSnap=cfgSnap(); trP1=null; }   // trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
+  if(again) drawCpuNames(true); else { if(plugD()){ try{ renderPgRules(); }catch(e){} } if(!cont){ drawCpuNames(); lastKeep(); } rematchSnap=cfgSnap(); trP1=null; skStart(cont&&cont.env); }   // skStart: each computer's own skill goes to its seat (a rematch keeps them). trP1: Trouble's "Player 1" (the youngest player when that rule is on) is picked once per lobby game and kept by Play again   // step 10: fresh random names for the computers of a new lobby game; a rematch keeps the names it had
+  watching=!Object.keys(seat).length;   // nobody on a phone: the computers play and the TV shows it
   lastOverMsg=null; gsReset(); skillHooks=[]; psStop();   // psStop: the last game's saver ends; a game that opts in registers its own
   rjReset(); gameCols=computeActive(ORDER()); cpuAtStart=gameCols.filter(function(c){ return !seat[c]; }); hidMs=0; hidAt=document.hidden?Date.now():0; Object.keys(seat).forEach(function(c){ lastSeen[seat[c]]=Date.now(); });   // getting back in: this game's seats; the games set rejoinHandler / awayFn
   inLobby=false; gameOver=false; leaveHandler=null; standFn=null; lastStand=null; Sound.skip(); winnerName=""; gameStartedAt=Date.now()-(cont&&cont.env&&cont.env.ms>0?cont.env.ms:0); gamePhones=Object.keys(seat).length; gamePlayers=computeActive(ORDER()).length;   // each game sets its own leaveHandler
@@ -1888,8 +1948,8 @@ function playTrouble(){
   var aiBrains={};
   function cpuMove(c,moves){
     var TB=window.TroubleBrain;
-    if(TB&&TB.useFor&&TB.useFor[CPU_SKILL]){
-      try{ var mv=TB.choose({color:c,moves:moves,pegs:pegs,players:active,START:START,skill:CPU_SKILL,brains:aiBrains,rnd:Math.random,name:cpuName(c),rules:rules,die:die,sixStreak:sixStreak});
+    if(TB&&TB.useFor&&TB.useFor[skillOf(c)]){
+      try{ var mv=TB.choose({color:c,moves:moves,pegs:pegs,players:active,START:START,skill:skillOf(c),brains:aiBrains,rnd:Math.random,name:cpuName(c),rules:rules,die:die,sixStreak:sixStreak});
         if(mv&&moves.indexOf(mv)>=0){ AISTAT.trouble++; return mv; } }catch(e){ AISTAT.errors++; }
     }
     AISTAT.fallback++; return aiPick(moves);
@@ -2215,8 +2275,8 @@ function playSorry(){
   function outcome(a){ if(a.k==="swap"||a.k==="sorry"||a.k==="split") return simAfter(a); var L=boardNow(); if(a.k!=="pass"){ var d=landsOn(a.p.color,a,a.p); if(d) simLand(L,a.p,d); } return L; }
   function cpuAct(c,acts){
     var SB=window.SorryBrain;
-    if(SB&&SB.useFor&&SB.useFor[CPU_SKILL]){
-      try{ var a=SB.choose({color:c,skill:CPU_SKILL,name:cpuName(c),brains:sBrains,rnd:Math.random,players:active.slice(),pawns:allP(),
+    if(SB&&SB.useFor&&SB.useFor[skillOf(c)]){
+      try{ var a=SB.choose({color:c,skill:skillOf(c),name:cpuName(c),brains:sBrains,rnd:Math.random,players:active.slice(),pawns:allP(),
           moves:acts.map(function(x){ return {a:x,after:outcome(x)}; }),geo:{START_EXIT:START_EXIT,SAFE_ENTRY:SAFE_ENTRY,SLIDES:SLIDES}});
         if(a&&acts.indexOf(a)>=0){ AISTAT.sorry++; return a; } }catch(e){ AISTAT.errors++; }
     }
@@ -2486,7 +2546,7 @@ function playMonopoly(){
   // G.ai (one brain per computer: plain data, nothing saved) lives on; every call refreshes the view first. The old code below each call
   // is the fallback: no brain.js, a person, a throw, or an answer that fails this page's own checks.
   var MG={players:[],owner:[],houses:houses,mort:mort,housesLeft:32,stats:{turns:0},skill:CPU_SKILL}, mTurns=0, brainDone=false;
-  function mg(){ MG.players=active.map(function(c,k){ return {id:k,name:nm(c),cash:cash[c],pos:pos[c],jail:!!injail[c],jailTurns:jailT[c],jokers:jokers[c],bankrupt:!!bankrupt[c],human:human(c)}; });
+  function mg(){ MG.players=active.map(function(c,k){ return {id:k,name:nm(c),cash:cash[c],pos:pos[c],jail:!!injail[c],jailTurns:jailT[c],jokers:jokers[c],bankrupt:!!bankrupt[c],human:human(c),skill:human(c)?null:skillOf(c)}; });
     for(var i=0;i<40;i++) MG.owner[i]=owner[i]==null?-1:active.indexOf(owner[i]);
     MG.houses=houses; MG.mort=mort; MG.housesLeft=R.unlimited?99:housesLeft; MG.stats.turns=mTurns; MG.skill=CPU_SKILL; return MG; }
   function mb(c,what){ try{ if(!(window.MonoBrain&&MonoBrain.ready)) return null; var p=mg().players[active.indexOf(c)]; return p&&MonoBrain.on(MG,p,what)?p:null; }catch(e){ return null; } }
@@ -2883,7 +2943,7 @@ function playRummy(){
     G=PA.unpack(rs.env.snap); active.forEach(function(c,i){ var p=G.players[i]; if(!p) return; p.human=!!seat[c]; if(seat[c]) p.name=players[seat[c]].name; });
     names=G.players.map(function(p){ return p.name; }); humans=G.players.map(function(p){ return p.human; });
   } else G=GM.newGame(fpCut?{names:names,humans:humans,opts:opts,dealer:(fpCut.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts});
-  G.skill=CPU_SKILL; skillHooks.push(function(k){ G.skill=k; });
+  G.skill=CPU_SKILL; skInto(G,active); skillHooks.push(function(k){ G.skill=k; skInto(G,active); });
   function keep(){ if(PA&&PA.mayPack(G)) rvLast=PA.pack(G); }   // brief 63: a snapshot at the start of every turn and between rounds (never in the middle of a turn: its undo copy and "must use" state are not kept, as on the solo page)
   if(PA){ keep(); psRegister({gv:PA.gv,snapshot:function(){ return rvLast; },text:function(){ return PA.progress(G); }}); }
   standFn=function(){ var U=G.units||G.players.map(function(p,i){ return [i]; }); return U.map(function(u,ui){ var sc=G.scores?G.scores[ui]:G.players[u[0]].score; return {name:u.map(function(i){ return G.players[i].name; }).join(" & "),color:COL[active[u[0]]],k:ui,s:[sc|0],v:(sc|0)+" pts"}; }); };   // step 10: the Computer skill row (rummy500/brain.js reads G.skill)
@@ -2948,7 +3008,7 @@ function playRummy(){
     setStatus(G.over?esc(G.roundOver.winnerName)+(/ & /.test(G.roundOver.winnerName)?" win!":" wins!"):"Round "+G.round+" complete");
     if(G.over) return;
     var b=document.createElement("button"); b.className="big bg-btn bg-btn--primary bg-btn--lg"; b.type="button"; b.textContent="Next round"; b.style.marginTop="1vh"; el.appendChild(b); b.focus();
-    await new Promise(function(res){ var done=false,fin=function(){ if(!done){ done=true; res(); } }; b.onclick=fin; setTimeout(fin,25000); });
+    await new Promise(function(res){ var done=false,fin=function(){ if(!done){ done=true; res(); } }; b.onclick=fin; setTimeout(fin,nextWait()); });
   }
   async function run(){
     var resMid=!!rs&&!G.roundOver, resBetween=!!rs&&!!G.roundOver&&!G.over;   // brief 63: a saved game goes on in the same round (no new deal), or at the round table between two rounds
@@ -2991,7 +3051,7 @@ function playRisk(){
     G=PA.unpack(rs.env.snap); rkBase=PA.base(rs.env.snap); G.skill=CPU_SKILL;
     active.forEach(function(c,i){ var p=G.players[i]; if(!p) return; p.human=!!seat[c]; if(seat[c]) p.name=players[seat[c]].name; });
   } else G=E.newGame(fpRes?{names:names,humans:humans,colors:colors,opts:opts,skill:CPU_SKILL,first:fpRes.winner}:{names:names,humans:humans,colors:colors,opts:opts,skill:CPU_SKILL});
-  skillHooks.push(function(k){ G.skill=k; });
+  skInto(G,active); skillHooks.push(function(k){ G.skill=k; skInto(G,active); });
   if(PA) psRegister({gv:PA.gv,snapshot:function(){ return G&&!G.over?PA.pack(G,rkBase):null; },text:function(){ return PA.progress(G,PA.turns(G,rkBase)); }});   // brief 63: Risk keeps itself on this TV (a write after the moves, at the end of a turn at the latest)
   standFn=function(){ return G.players.map(function(p,i){ if(p.neutral) return null; var n=(G.terr||[]).filter(function(t){ return t.o===i; }).length; return {name:p.name,color:COL[active[i]]||"#888",k:i,win:G.winner===i,s:[p.alive?1:0,n],v:p.alive?n+" territor"+(n===1?"y":"ies"):"Out"}; }).filter(Boolean); };   // step 10: skill known before a random setup (risk/brain.js)
   var afk={}, askingIdx=-1, shown=0;
@@ -3141,7 +3201,7 @@ function playUno(){
     active.forEach(function(c,i){ var p=G.players[i]; if(!p) return; p.human=!!seat[c]; if(seat[c]) p.name=players[seat[c]].name; });
     names=G.players.map(function(p){ return p.name; }); humans=G.players.map(function(p){ return p.human; });
   } else G=UE.newGame(fpRes?{names:names,humans:humans,opts:opts,dealer:(fpRes.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts});
-  G.skill=CPU_SKILL; skillHooks.push(function(k){ G.skill=k; });
+  G.skill=CPU_SKILL; skInto(G,active); skillHooks.push(function(k){ G.skill=k; skInto(G,active); });
   if(PAu) psRegister({gv:PAu.gv,snapshot:function(){ return G&&!G.over&&G.round>=1?PAu.pack(G,{cols:active,played:gs.played}):null; },text:function(){ return PAu.progress({G:G}); }});   // the live game is kept after every move (at most one write every 1.5 s) and at the round table; the log keeps what the computers' brains have not read yet
   standFn=function(){ var wn=G.roundOver&&G.roundOver.gameWinnerName; return G.players.map(function(p,i){ return {name:p.name,color:cols[i],k:i,win:!!wn&&(wn===p.name||String(wn).split(" & ").indexOf(p.name)>=0),s:[p.alive===false?0:1,p.score|0],v:(p.score|0)+" pts"}; }); };   // step 10: uno/brain.js reads G.skill
   var afk={}, askingIdx=-1;
@@ -3240,7 +3300,7 @@ function playUno(){
     setStatus(ro.over?esc(ro.gameWinnerName)+" wins!":"Round "+G.round+" complete");
     if(ro.over) return;
     var b=document.createElement("button"); b.className="big bg-btn bg-btn--primary bg-btn--lg"; b.type="button"; b.textContent="Next round"; b.style.marginTop="1vh"; el.appendChild(b); b.focus();
-    await new Promise(function(res){ var done=false,fin=function(){ if(!done){ done=true; res(); } }; b.onclick=fin; setTimeout(fin,25000); });
+    await new Promise(function(res){ var done=false,fin=function(){ if(!done){ done=true; res(); } }; b.onclick=fin; setTimeout(fin,nextWait()); });
   }
   async function run(){
     var resMid=!!unRes&&!G.roundOver, resBetween=!!unRes&&!!G.roundOver&&!G.over;   // brief 78: a saved game goes on in the same round (no new deal), or at the round table between two rounds
@@ -3287,7 +3347,7 @@ function playScatter(){
     active.forEach(function(c,i){ var p=G.players[i]; if(!p) return; p.human=!!seat[c]; if(seat[c]) p.name=players[seat[c]].name; });
     names=G.players.map(function(p){ return p.name; }); humans=G.players.map(function(p){ return p.human; });
   } else G=SE.newGame(fpFirst!=null?{names:names,humans:humans,opts:opts,first:fpFirst}:{names:names,humans:humans,opts:opts});
-  skillHooks.push(function(k){ if(G.o) G.o.cpuSkill=k; });   // scatter/brain.js reads G.o.cpuSkill at every decision
+  skInto(G,active); skillHooks.push(function(k){ if(G.o) G.o.cpuSkill=k; skInto(G,active); });   // scatter/brain.js reads a player's own skill, else G.o.cpuSkill, at every decision
   function scKeep(state){ if(!PAs||G.over) return; try{ scLast=PAs.pack({cols:active,state:state,G:SE.serialize(G),hist:scHist}); }catch(e){} }   // brief 78: kept at the start of a round's writing and when a round is scored (never mid-round: the timer, the sheets being typed, the referee's lookup and the votes are not kept)
   function scHistAdd(){ try{ scHist.push({round:G.round,letter:G.letter||null,keyword:G.keyword||null,answers:JSON.parse(JSON.stringify(G.answers)),pts:G.result?JSON.parse(JSON.stringify(G.result.totals)):{}}); if(scHist.length>30) scHist.shift(); }catch(e){} }
   if(PAs) psRegister({gv:PAs.gv,snapshot:function(){ return scLast; },text:function(){ return PAs.progress(scLast); },quitNote:function(){ if(!scLast||phase==="idle"||phase==="scored") return ""; return scLast.state==="write"?"The round in progress starts again from its start: the same letter and categories, the answers written so far are lost.":"The round just starting begins again with a new letter."; }});
@@ -3385,7 +3445,7 @@ function playScatter(){
     var stops=G.players.filter(function(p){ return !p.human&&SE.allFilled(G,p.id); }).map(function(){ return G.o.timer*(0.55+Math.random()*0.3); });
     endAt=Date.now()+G.o.timer*1000; var stopped=false, t0=Date.now();
     G.players.forEach(function(p,i){ if(p.human) SE.setAnswers(G,i,[]); });
-    drawWrite(); ringStart(); setStatus("Round "+G.round+" — everybody write! (use your phones)");
+    drawWrite(); ringStart(); setStatus("Round "+G.round+(nobodyHere()?" — the computers are writing":" — everybody write! (use your phones)"));
     var asks=[];
     G.players.forEach(function(p,i){ if(p.human&&seat[active[i]]&&!SE.inPlay(G,i)) send({t:"scs",pid:seat[active[i]],st:snapFor(i)}); });   // sitting out a tie-break
     G.players.forEach(function(p,i){ if(p.human&&seat[active[i]]&&SE.inPlay(G,i)){ var color=active[i], pid=seat[color];
@@ -3442,7 +3502,7 @@ function playScatter(){
       hs=seatedHumans();
       var open=Object.keys(G.challenges).some(function(s){ return Object.keys(G.challenges[s]).some(function(k){ return G.challenges[s][k].state==="open"; }); });
       if(!open&&!G.refBusy&&hs.length&&hs.every(function(i){ return ready[i]; })) break;
-      if(!hs.length) break;
+      if(!hs.length){ if(nobodyHere()) await sleep(3000); break; }   // the computers are being watched: a moment to read the last answer
       await sleep(500);
     }
     RS.tok++; RS.ch=null; closeRulingSheet();   // the time is up: a ruling still on screen ends with the round
@@ -3558,7 +3618,7 @@ function playScatter(){
     setStatus(G.over?esc(G.winners.map(function(i){ return G.players[i].name; }).join(" & "))+(G.winners.length>1?" tie!":" wins!"):"Round "+G.round+" complete");
     if(G.over) return;
     var el=$("scTv"), b=document.createElement("button"); b.className="big scNext bg-btn bg-btn--primary bg-btn--lg"; b.type="button"; b.textContent=(G.tiebreak?"Tie-break round":"Next round"); el.appendChild(b); b.focus();
-    await new Promise(function(res){ var done=false,fin=function(){ if(!done){ done=true; clearInterval(iv); res(); } }; b.onclick=fin; var t0=Date.now(); var iv=setInterval(function(){ var hs=seatedHumans(); if(!alive()||(hs.length&&hs.every(function(i){ return nexts[i]; }))||Date.now()-t0>30000) fin(); },400); });
+    await new Promise(function(res){ var done=false,fin=function(){ if(!done){ done=true; clearInterval(iv); res(); } }; b.onclick=fin; var t0=Date.now(); var iv=setInterval(function(){ var hs=seatedHumans(); if(!alive()||(hs.length&&hs.every(function(i){ return nexts[i]; }))||Date.now()-t0>(nobodyHere()?nextWait():30000)) fin(); },400); });
   }
   async function run(){
     if(fpFirst!=null){
@@ -3592,8 +3652,8 @@ function openVictory(){
   if(menuOpen()) return false;   // a win while the Menu is open: its See the result opens the Victory screen
   var wn=winnerName||"Someone", team=/ & /.test(wn), rm=canPlayAgain();
   winShown=true; winEl=document.createElement("div"); winEl.className="bg-win"+(lastStand&&(lastStand.length>10||lastStand.length>4&&lastStats)?" ps-many":""); winEl.id="winBox"; winEl.setAttribute("aria-labelledby","winTitle");
-  winEl.innerHTML='<div class="bg-win__scrim"></div><div class="bg-win__rays"></div><div class="bg-win__card"><div class="bg-win__medal"></div><p class="bg-eyebrow">Game over · '+esc(gameTitle(chosenGame))+'</p><h2 class="bg-win__title" id="winTitle">Victory</h2>'+
-    '<p class="bg-win__sub"><b>'+esc(wn)+'</b> '+(team?"win":"wins")+' the game.</p>'+standHTML(lastStand)+'<ul class="bg-stats bg-win__stats">'+statPills(lastStats)+'<li class="bg-stat"><b>'+gamePlayers+'</b><span>players</span></li><li class="bg-stat"><b>'+gamePhones+'</b><span>'+(gamePhones===1?"phone":"phones")+'</span></li><li class="bg-stat"><b>'+fmtTime(Date.now()-gameStartedAt)+'</b><span>time</span></li></ul>'+
+  winEl.innerHTML='<div class="bg-win__scrim"></div><div class="bg-win__rays"></div><div class="bg-win__card"><div class="bg-win__medal"></div><p class="bg-eyebrow">Game over · '+esc(gameTitle(chosenGame))+'</p><h2 class="bg-win__title" id="winTitle">'+(lastSolo?esc(lastSolo.title):"Victory")+'</h2>'+
+    '<p class="bg-win__sub">'+(lastSolo?esc(lastSolo.sub):'<b>'+esc(wn)+'</b> '+(team?"win":"wins")+' the game.')+'</p>'+(lastSolo?"":standHTML(lastStand))+'<ul class="bg-stats bg-win__stats">'+statPills(lastStats)+(gamePlayers>1?'<li class="bg-stat"><b>'+gamePlayers+'</b><span>'+(gamePhones?"players":"computers")+'</span></li>':'')+(gamePhones&&gamePlayers>1?'<li class="bg-stat"><b>'+gamePhones+'</b><span>'+(gamePhones===1?"phone":"phones")+'</span></li>':'')+'<li class="bg-stat"><b>'+fmtTime(Date.now()-gameStartedAt)+'</b><span>time</span></li></ul>'+
     '<div class="bg-win__actions"><button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winBoard">See the board</button><button class="bg-btn '+(rm?'bg-btn--secondary':'bg-btn--primary')+' bg-btn--lg" type="button" id="winAgain"><span data-icon="play" aria-hidden="true"></span>New game</button>'+
     (rm?'<button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winRematch" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+'</div></div>';
   document.body.appendChild(winEl); paintIcons(winEl);
@@ -3607,7 +3667,7 @@ function openVictory(){
 /* Play again (the CEO, 2026-12-20): the room, the seated phones, their names, colours and seats, the computer seats (and their names), the Version and every rule
    stay exactly as they were, and a fresh game of the same game starts through the normal start path (its own deal, its who-goes-first show, its intro). The old
    "New game" stays: it closes the room and goes back to the picker (a different game or different people). Needs one seated phone. */
-function canPlayAgain(){ return screenState==="game"&&gameOver&&!!chosenGame&&Object.keys(seat).length>0; }
+function canPlayAgain(){ return screenState==="game"&&gameOver&&!!chosenGame&&(Object.keys(seat).length>0||watching); }
 function playAgain(){
   if(!canPlayAgain()) return false;
   var m=$("pmMenu"); if(m&&menuOpen()){ m._quiet=true; closeMenu(); m._quiet=false; }

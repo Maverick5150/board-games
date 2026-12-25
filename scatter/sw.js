@@ -1,5 +1,5 @@
 // Offline cache for Scattergories (bump VERSION to force update)
-const VERSION = "scatter-v32";
+const VERSION = "scatter-v33";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./bank.js", "./engine.js", "./brain.js", "./research.js", "./referee.js", "./ui.js", "./photo.js", "../ui/photo.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",

@@ -1,5 +1,5 @@
 // Offline cache for Mancala (bump VERSION to force update)
-const VERSION = "mancala-v6";
+const VERSION = "mancala-v7";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./engine.js", "./brain.js", "./board.js", "./music.js", "./game.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "./photo.js",

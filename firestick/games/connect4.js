@@ -231,11 +231,11 @@
       pushes: 0, asks: 0, rejected: 0, saves: 0, events: [], scale: 1, shows: 0, finished: false, resumed: false, E: E };
 
     // ---- the players: seat 0 = red, seat 1 = yellow (phones keep their names; computers get fresh random names from the host) ----
-    function cpuSkill(away) {
-      var k = cfg.cpu === "expert" ? "expert" : (H.skill() === "easy" ? "easy" : H.skill() === "hard" ? "hard" : "medium");
+    function cpuSkill(away, c) {
+      var h = H.skill(c), k = cfg.cpu === "expert" || h === "expert" ? "expert" : h === "easy" ? "easy" : h === "hard" ? "hard" : "medium";   // brief 124: this computer's own skill
       return away && k === "easy" ? "medium" : k;
     }
-    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c)), color: c }; }
+    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c), c), color: c }; }
     var players = SEATS.map(function (s, i) { return playerRec(i); });
     // a phone that is away or that left plays through the Brain: keep the engine's seat records in step with the host
     function syncPlayers() { G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; }); }
@@ -707,6 +707,7 @@
     lobby: lobby,
     start: start,
     noWait: true,
+    expertSeats: true,   // brief 124: a computer of its own can play at Expert (the host's seat cards)
     saveKit: SAVE   // brief 101: the pure save pieces (the node tests use them; the host ignores this)
   });
 })();

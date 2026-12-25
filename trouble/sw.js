@@ -1,5 +1,5 @@
 // Offline cache for Trouble (bump VERSION to force update)
-const VERSION = "trouble-v44";
+const VERSION = "trouble-v45";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./rules.js", "./brain.js", "./photo.js", "../ui/photo.js", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",

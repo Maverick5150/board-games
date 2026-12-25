@@ -411,6 +411,7 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
   function lobby(api, cfg, el) {
     if (!cfg.over) cfg.over = {};
     if (!cfg.speed) cfg.speed = "normal"; if (!Array.isArray(cfg.skills)) cfg.skills = [];
+    if (cfg.skills.some(Boolean) && api.skills) { api.skills(cfg.skills.map(function (x) { return x === "medium" ? "normal" : x; })); cfg.skills = []; }   // brief 124: a list kept by this game's older lobby moves to the seat cards
     var n = seatCount(api), o = eff(cfg, n), B = api.BG ? api.BG() : null, rowList = rows(cfg, n), cpus = Math.max(0, api.players() - api.seated());
     var af = document.activeElement, keepId = af && af.id && /^bgp/.test(af.id) ? af.id : null;
     api.rules({ versions: E.VERSIONS, house: rowList, opts: function (c) { return eff(c, n); } });
@@ -423,15 +424,10 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
     var sp = speedOf(cfg.speed);
     var h = '<section class="ps-sec bgp-sec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>The caller</h2></div><div class="ps-rules">' +
       '<div class="ps-rule"><span class="bg-tag bg-tag--house">house</span><button type="button" class="bg-row aibtn" id="bgpSpeed"><span class="bg-row__main"><span class="bg-row__title">Calling speed</span><span class="bg-row__desc">How often the caller draws a ball: Slow 8 seconds, Normal 5, Fast 3. You can change it, pause and call the next ball yourself during the game.</span></span><span class="bg-sr">: </span><span class="ps-val">' + esc(sp[1] + " (" + sp[2] / 1000 + " s)") + '</span><span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button></div>';
-    for (var k = 0; k < cpus; k++) {
-      var sk = cfg.skills[k] || "";
-      h += '<div class="ps-rule"><span class="bg-tag bg-tag--house">house</span><button type="button" class="bg-row aibtn" id="bgpSk' + k + '" data-ck="' + k + '"><span class="bg-row__main"><span class="bg-row__title">Computer ' + (k + 1) + ' skill</span>' + (k === 0 ? '<span class="bg-row__desc">' + esc(TXT_SKILL) + "</span>" : "") + '</span><span class="bg-sr">: </span><span class="ps-val">' + esc(sk ? SKILLNAME[sk] : "Same as the Computer skill above") + '</span><span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button></div>';
-    }
-    h += "</div></section>";
+    h += "</div>" + (cpus ? '<p class="ps-legend" data-stage-text>' + esc(TXT_SKILL) + "</p>" : "") + "</section>";   // brief 124: each computer's skill is on its seat card (the host's), the same place in every game
     el.insertAdjacentHTML("beforeend", h);
     if (api.paintIcons) api.paintIcons(el);
     var sb = el.querySelector("#bgpSpeed"); if (sb) sb.onclick = function () { var i = 0; SPEEDS.forEach(function (x, j) { if (x[0] === cfg.speed) i = j; }); cfg.speed = SPEEDS[(i + 1) % SPEEDS.length][0]; api.redraw(); };
-    Array.prototype.forEach.call(el.querySelectorAll("button[data-ck]"), function (b) { b.onclick = function () { var k2 = +b.getAttribute("data-ck"), cur = cfg.skills[k2] || "", i = SKILLS.indexOf(cur), nx = i + 1 >= SKILLS.length ? "" : SKILLS[i + 1]; while (cfg.skills.length < k2) cfg.skills.push(""); cfg.skills[k2] = nx; api.redraw(); }; });
     if (B && B.focus && keepId) { var k3 = document.getElementById(keepId); if (k3) { if (B.focus.enabled && B.focus.set) B.focus.set(k3); else try { k3.focus({ preventScroll: true }); } catch (e) { } } }
     var pl = document.getElementById("players");        // the seat count changes in the host's own rows: redraw this box
     lobbySig = String(seatCount(api)) + "/" + api.seated();
@@ -473,7 +469,7 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
       toolate: 0, forgiven: 0, deals: 0, pings: 0, pongs: 0, finished: false, resumed: false, E: E, P: P, events: [], banners: [] };
     function skillFor(s) {
       var k = cpuSeats.indexOf(s), sk = cfg.skills && cfg.skills[k]; if (SKILLS.indexOf(sk) >= 0) return sk;
-      var h = H.skill(); return h === "easy" ? "easy" : h === "hard" ? "hard" : "medium";
+      var h = H.skill(colorOf(s)); return h === "easy" || h === "hard" || h === "expert" ? h : "medium";
     }
     function playerRec(s) { var human = !!SEATS[s].phone; return { name: nameOf(s), human: human, skill: human ? null : skillFor(s), color: colorOf(s) }; }
     function syncPlayers() { if (!T || !T.G) return; T.G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; p.color = r.color; }); }
@@ -592,6 +588,7 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
           if (spec.gate) {
             var rd = $("bgtRD"); rd.innerHTML = '<button type="button" class="bg-btn bg-btn--accent bg-btn--lg" id="bgtNext">Next game</button><span>Press OK, or tap Next game on a phone.</span>';
             var btn = $("bgtNext"); btn.onclick = function () { doDeal(); }; gateDone = fin;
+            var idle = 0, gt = setInterval(function () { if (!H.live() || gateDone !== fin) { clearInterval(gt); return; } idle = SEATS.some(function (x) { return H.isHuman(x.color); }) ? 0 : idle + 500; if (idle >= 9000 * spd()) { clearInterval(gt); doDeal(); } }, 500);   // brief 124: nobody on a phone (the computers are being watched): the next game starts by itself
             var B = H.BG(); setTimeout(function () { try { if (B && B.focus && B.focus.enabled && B.focus.set) B.focus.set(btn); else btn.focus(); } catch (e) { } }, 60);
           } else wait(spec.ms || 6000).then(fin);
         });
@@ -758,5 +755,5 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
     pushAll(); saveSoon();
   }
 
-  PG.define(ID, { defaults: defaults, restore: function (s) { return clean(s); }, versionName: versionName, lobby: lobby, start: start, noWait: true, saveKit: SAVE });   // saveKit (brief 101): the pure save pieces (the node tests use them; the host ignores this)
+  PG.define(ID, { defaults: defaults, restore: function (s) { return clean(s); }, versionName: versionName, lobby: lobby, start: start, noWait: true, expertSeats: true, saveKit: SAVE });   // saveKit (brief 101): the pure save pieces (the node tests use them; the host ignores this)
 })(typeof window !== "undefined" ? window : globalThis);

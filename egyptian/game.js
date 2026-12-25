@@ -67,7 +67,7 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
 }
 
 /* ================= state ================= */
-var cfg={version:E.VERSIONS[0].id,over:{},humans:1,cpus:2,speed:"medium",skill:"normal",auto:onTV()};
+var cfg={version:E.VERSIONS[0].id,over:{},humans:1,cpus:2,speed:"medium",skill:"normal",sk:[],auto:onTV()};
 var G=null, gen=0, timer=null, busy=false, intent=[];
 var ui={dealing:false,dealSkip:false,winShown:-1,result:false,rulesOpen:false,finished:-1,takeKey:"",needSync:false,lastTurn:-1,landAt:0,pre:null,ans:null,cont:false,fpClosedAt:0,say:null};
 var stats={ms:0}, clock0=0, clockSent=0;
@@ -217,12 +217,19 @@ function drawSetup(){ clampSeats(); drawVersions(); drawSeats(); drawHouse(); sk
 $("rulesToggle").addEventListener("click",function(){ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
 function setSpeedSeg(){ cfg.speed=normSpeed(cfg.speed); window.bgGameSpeed=cfg.speed; $("speedSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.s===cfg.speed; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 $("speedSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.speed=b.dataset.s; setSpeedSeg(); save(); }); });
+/* brief 124: EACH COMPUTER ITS OWN SKILL. cfg.sk = ["", "hard", ...] for the 1st, 2nd ... computer ("" = the Computer skill row, "all the same"). The buttons under that row are BGUI.eachSkill (ui/ui.js); Party Mode has the same on its seat cards */
+function skList(a){ return (Array.isArray(a)?a:[]).slice(0,16).map(function(v){ return v?normSkill(v):""; }); }
+function skIn(g){ var k=0, a=cfg.sk||[]; g.players.forEach(function(p){ if(p.human||p.neutral) return; p.skill=a[k++]||cfg.skill; }); }   // every brain reads the player's own skill first
+function skEach(){ var B=BG(); if(!B||!B.eachSkill) return;
+  B.eachSkill({seg:"#skillSeg",n:cfg.cpus,all:cfg.skill,list:cfg.sk,names:G&&!G.over?G.players.filter(function(p){ return !p.human&&!p.neutral; }).map(function(p){ return p.name; }):null,
+    on:function(l,a){ cfg.sk=l; cfg.skill=a; setSkillSeg(); save(); }}); }
 function setSkillSeg(){
   cfg.skill=normSkill(cfg.skill);
-  if(G) G.players.forEach(function(p){ if(!p.human) p.skill=cfg.skill; });
+  if(G) skIn(G);
   $("skillSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); });
+  skEach();
 }
-$("skillSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.skill=b.dataset.k; setSkillSeg(); save(); }); });
+$("skillSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.skill=b.dataset.k; cfg.sk=[]; setSkillSeg(); save(); }); });
 function setAuto(on){ cfg.auto=!!on; $("autoRow").setAttribute("aria-checked",String(cfg.auto)); $("autoBtn").setAttribute("aria-checked",String(cfg.auto)); }
 $("autoRow").addEventListener("click",function(){ setAuto(!cfg.auto); save(); });
 $("autoBtn").addEventListener("click",function(){ setAuto(!cfg.auto); save(); syncControls(); drive(); });   // the switch and the status line show it (a toast would cover the table)
@@ -236,6 +243,7 @@ function deviceCopy(){
 }
 function subParts(parts){ return parts.map(function(s,i){ return '<span class="eg-nw">'+esc(s)+(i<parts.length-1?" ·":"")+"</span>"; }).join(" "); }
 function syncStart(){
+  skEach();
   var rb=$("resumeBtn"), sb=$("startBtn"), resumable=rb.style.display!=="none";
   $("startLabel").textContent=resumable?"New game":"Start Egyptian War";
   var parts=[nPlayers()+" players",SHORT[cfg.version]||"Standard"];
@@ -293,7 +301,7 @@ function loadSaved(d){
   var bad=E.check(d.G); if(bad.length) throw new Error("save fails its check: "+bad[0]);
   gen++; clearTimeout(timer); clearCpu(); clearSlaps(); busy=false; intent=[];
   G=d.G; var c=d.cfg||{}; for(var k in c) if(Object.prototype.hasOwnProperty.call(cfg,k)) cfg[k]=c[k];
-  cfg.version=versionOf(cfg.version).id; cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill(c.skill); setSkillSeg(); setAuto(cfg.auto);
+  cfg.version=versionOf(cfg.version).id; cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill(c.skill); cfg.sk=skList(c.sk); setSkillSeg(); setAuto(cfg.auto);
   stats={ms:Math.max(0,+((d.stats||{}).ms)||0)}; clock0=0; clockSent=stats.ms;
   ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=G.over?"":recId(); ui.dealing=false; ui.takeKey=""; ui.landAt=now(); ui.pre=null;
   closeSheets(); closeWin();
@@ -314,7 +322,7 @@ if(window.MutationObserver){
 }
 function applySettings(s){
   s=s||{}; cfg.version=versionOf(s.version).id; cfg.over=s.over||{}; cfg.humans=s.humans!=null?s.humans:1; cfg.cpus=s.cpus!=null?s.cpus:2;
-  cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.auto=s.auto!=null?!!s.auto:onTV();
+  cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.sk=skList(s.sk); cfg.auto=s.auto!=null?!!s.auto:onTV();
   setSpeedSeg(); setSkillSeg(); setAuto(cfg.auto); drawSetup();
 }
 var saveBar=Saves.bar({game:GAME,el:$("svbar"),version:1,snapNote:"exactly as it is now",saveToast:"Game saved",
@@ -358,7 +366,7 @@ function startGame(prev){
   var n=nPlayers(), hn=humanNames(cfg.humans)||[], i;
   for(i=hn.length;i<cfg.humans;i++) hn.push(cfg.humans===1?"You":"Player "+(i+1));
   var cn=cpuNames(cfg.cpus,hn), players=[];
-  for(i=0;i<n;i++){ var h=i<cfg.humans; players.push({name:h?hn[i]:cn[i-cfg.humans],human:h,skill:h?null:normSkill(cfg.skill)}); }
+  for(i=0;i<n;i++){ var h=i<cfg.humans; players.push({name:h?hn[i]:cn[i-cfg.humans],human:h,skill:h?null:(cfg.sk&&cfg.sk[i-cfg.humans])||normSkill(cfg.skill)}); }
   G=E.newGame(curOpts(),players,null,prev||null);
   stats={ms:0}; clock0=0; clockSent=0; ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=recId(); ui.takeKey=""; ui.lastTurn=-1; ui.landAt=0; ui.pre=null; ui.ans=null; ui.say=null;
   ui.dealing=true; ui.dealSkip=false;

@@ -309,6 +309,7 @@
         <div class="bg-card sr-card">
           <div class="sr-field"><span class="bg-row__title" id="humansTitle">Players on this phone</span><span class="bg-row__desc" id="humansDesc">Pick names and colours below. Pass the phone when it's your turn.</span></div>
           <div class="bg-seg" id="humanSeg" role="group" aria-label="Players on this phone">
+            <button type="button" data-n="0" aria-pressed="false">0</button>
             <button type="button" data-n="1" class="on" aria-pressed="true">1</button>
             <button type="button" data-n="2" aria-pressed="false">2</button>
             <button type="button" data-n="3" aria-pressed="false">3</button>
@@ -492,7 +493,13 @@ let gameSpeed="medium"; window.bgGameSpeed="medium";
 // the skills in SorryBrain.useFor (brain.js); the rest keep the old scorer (oldPickAction). One brain per computer, per game (aiBrains).
 let cpuSkill="normal", aiBrains={};
 function normSkill(v){ return v==="easy"||v==="hard"?v:"normal"; }
-function setSkill(v){ cpuSkill=normSkill(v); document.querySelectorAll("#skillSeg button").forEach(x=>{ const on=x.dataset.k===cpuSkill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
+/* brief 124: EACH COMPUTER ITS OWN SKILL. cpuList = ["", "hard", ...] for the 1st, 2nd ... computer of the table ("" = the Computer skill row, "all the same"). The buttons under that row are BGUI.eachSkill (ui/ui.js); Party Mode has the same on its seat cards */
+let cpuList=[];
+function skClean(a){ return (Array.isArray(a)?a:[]).slice(0,4).map(v=>v?normSkill(v):""); }
+function skOf(c){ const i=players.filter(x=>!isHuman[x]).indexOf(c); return (i>=0&&cpuList[i])||cpuSkill; }
+function skEach(){ const B=BG(); if(!B||!B.eachSkill) return;
+  B.eachSkill({seg:"#skillSeg",n:cpuCount,all:cpuSkill,list:cpuList,names:armed&&!gameOver?players.filter(c=>!isHuman[c]).map(c=>pn(c)):null,on:(l,a)=>{ cpuList=l; setSkill(a); keepInSave(); }}); }
+function setSkill(v){ cpuSkill=normSkill(v); document.querySelectorAll("#skillSeg button").forEach(x=>{ const on=x.dataset.k===cpuSkill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); skEach(); }
 function speedFactor(){ return ({slow:1.75, fast:0.5})[window.bgGameSpeed] || 1 }
 function setSpeed(v){
   gameSpeed=(v==="slow"||v==="fast")?v:"medium"; window.bgGameSpeed=gameSpeed;
@@ -1014,7 +1021,7 @@ function drawCard(){
 let armed=false, lastSnap=null;
 function takeSnap(){
   if(!armed||gameOver) return;
-  lastSnap=JSON.parse(JSON.stringify({players:players,isHuman:isHuman,cpuNames:cpuNames,humanNames:humanNames,pawns:pawns,turn:turn,deck:deck,humanCount:humanCount,cpuCount:cpuCount,speed:gameSpeed,skill:cpuSkill,stats:{turns:stats.turns,bumps:stats.bumps,ms:playMs()}}));
+  lastSnap=JSON.parse(JSON.stringify({players:players,isHuman:isHuman,cpuNames:cpuNames,humanNames:humanNames,pawns:pawns,turn:turn,deck:deck,humanCount:humanCount,cpuCount:cpuCount,speed:gameSpeed,skill:cpuSkill,skills:cpuList,stats:{turns:stats.turns,bumps:stats.bumps,ms:playMs()}}));
   Saves.auto("sorry",lastSnap);
 }
 function beginTurn(){
@@ -1103,7 +1110,7 @@ function recordGame(win){
     const order=players.slice().sort((a,b)=>(a===win?-1:b===win?1:0)||(home(b)-home(a))||(safe(b)-safe(a))||(out(b)-out(a))||(players.indexOf(a)-players.indexOf(b)));
     const hum=players.filter(c=>isHuman[c]).length;
     Records.add({game:"sorry",mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),
-      players:order.map((c,i)=>({name:isHuman[c]?(humanNames[c]||(hum>1?NAME[c]:"You")):pn(c),cpu:!isHuman[c],skill:isHuman[c]?null:cpuSkill,place:c===win?1:i+1,text:home(c)+" of 4 home"}))});
+      players:order.map((c,i)=>({name:isHuman[c]?(humanNames[c]||(hum>1?NAME[c]:"You")):pn(c),cpu:!isHuman[c],skill:isHuman[c]?null:skOf(c),place:c===win?1:i+1,text:home(c)+" of 4 home"}))});
   }catch(e){}
 }
 function declareWinner(c){
@@ -1172,12 +1179,12 @@ function scoreAction(a){
 // the computer's choice (step 10): the brain decides where it is enabled; if it is missing, returns null or throws, the old scorer decides
 function oldPickAction(acts){ let best=acts[0], bs=-1e9; for(const a of acts){ const s=scoreAction(a); if(s>bs){bs=s;best=a;} } return best; }
 function brainCtx(c,acts){   // what the brain reads: the pawns, and each legal action with the board after it (the page's own dry run)
-  return {color:c, skill:cpuSkill, name:cpuNames[c]||"", brains:aiBrains, rnd:Math.random, players:players.slice(), pawns:allPawns(),
+  return {color:c, skill:skOf(c), name:cpuNames[c]||"", brains:aiBrains, rnd:Math.random, players:players.slice(), pawns:allPawns(),
     moves:acts.map(a=>({a:a, after:outcome(a)})), geo:{START_EXIT:START_EXIT, SAFE_ENTRY:SAFE_ENTRY, SLIDES:SLIDES}};
 }
 function pickComputerMove(c,acts){
   const SB=window.SorryBrain;
-  if(SB&&SB.useFor&&SB.useFor[cpuSkill]){
+  if(SB&&SB.useFor&&SB.useFor[skOf(c)]){
     try{ const a=SB.choose(brainCtx(c,acts)); if(a) return a; }catch(e){ /* the old scorer below takes over */ }
   }
   return oldPickAction(acts);
@@ -1510,7 +1517,7 @@ function menuResult(){
 function deviceCopy(){
   const tv=onTV(), t=tv?"Players on this TV":"Players on this phone";
   document.getElementById("humansTitle").textContent=t;
-  document.getElementById("humansDesc").textContent="Pick names and colours"+(tv?" on the left":" below")+". Pass the "+(tv?"remote":"phone")+" when it's your turn.";
+  document.getElementById("humansDesc").textContent="0 = watch the computers play. Pick names and colours"+(tv?" on the left":" below")+". Pass the "+(tv?"remote":"phone")+" when it's your turn.";
   document.getElementById("humanSeg").setAttribute("aria-label",t);
 }
 // step 10: each human picks a colour (Player 1 first; settings + save). The computers take the rest: with two players the one
@@ -1533,6 +1540,7 @@ function seatsFor(total,humans){
 }
 function humanList(){ const B=BG(); return (nameUI&&B&&B.names)?nameUI.names():null; }
 function syncStart(){
+  skEach(); { const nc=document.getElementById("nameCard"), ns=nc&&nc.closest("section"); if(ns) ns.hidden=!humanCount; }   // brief 124: 0 people = watch the computers play: no name or colour to pick
   const total=Math.min(4,Math.max(2,humanCount+cpuCount)), cols=seatsFor(total), tv=onTV();
   const resumable=armed&&players.length>0&&!gameOver;
   // mid-game the dock leads with Resume (gold) and keeps "New game" beside it as the secondary
@@ -1541,7 +1549,7 @@ function syncStart(){
   startBtn.classList.toggle("bg-btn--primary",!resumable); startBtn.classList.toggle("bg-btn--secondary",resumable);
   resumeBtn.classList.toggle("bg-btn--primary",resumable); resumeBtn.classList.toggle("bg-btn--secondary",!resumable);
   paintNames(); const hn=humanList();
-  startSub.textContent=total+" players · "+(humanCount===1?(hn&&hn[0]!=="You"?hn[0]:"you"):humanCount+(tv?" on this TV":" on this phone"))+(cpuCount?" + "+cpuCount+(cpuCount===1?" computer":" computers"):"");
+  startSub.textContent=total+" players · "+(humanCount===1?(hn&&hn[0]!=="You"?hn[0]:"you"):humanCount?humanCount+(tv?" on this TV":" on this phone"):"watch")+(cpuCount?(humanCount?" + ":" ")+cpuCount+(cpuCount===1?" computer":" computers"):"");
   seatPreview.innerHTML=`<span class="sr-seats__tokens">`+cols.map(c=>`<span class="bg-token" data-seat="${SEAT[c]}" aria-hidden="true">${NAME[c].charAt(0)}</span>`).join("")+`</span>`+
     `<span class="sr-seats__txt"><b>${total} at the table</b>`+cols.map(c=>{ const hi=hcol(total).slice(0,humanCount).indexOf(c); return NAME[c]+(hi>=0?(hn?" ("+esc(hn[hi])+")":humanCount===1?" (you)":tv?" (player)":" (phone)"):" CPU"); }).join(", ")+`</span>`;
 }
@@ -1585,7 +1593,7 @@ document.addEventListener("keydown",e=>{
 let humanCount=1, cpuCount=1;
 function drawCpuSeg(){
   const seg=document.getElementById("cpuSeg");
-  const maxCpu=4-humanCount, minCpu=humanCount>=2?0:1;
+  const maxCpu=4-humanCount, minCpu=Math.max(0,2-humanCount);
   if(cpuCount>maxCpu) cpuCount=maxCpu; if(cpuCount<minCpu) cpuCount=minCpu;
   const had=seg.contains(document.activeElement)?document.activeElement.getAttribute("data-n"):null;   // keep keyboard / D-pad focus across the redraw
   seg.innerHTML=[0,1,2,3].map(n=>`<button type="button" data-n="${n}" class="${cpuCount===n?'on':''}" aria-pressed="${cpuCount===n}"${(n>maxCpu||n<minCpu)?' disabled':''}>${n}</button>`).join("");
@@ -1595,23 +1603,23 @@ function drawCpuSeg(){
 }
 function setHumanSeg(){ document.querySelectorAll("#humanSeg button").forEach(x=>{ const on=+x.dataset.n===humanCount; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 // step 10 review: a change from the Menu mid-game also goes into the running game's last save, so a reload + Continue keeps it
-function keepInSave(){ if(armed&&!gameOver&&lastSnap){ lastSnap.speed=gameSpeed; lastSnap.skill=cpuSkill; Saves.auto("sorry",lastSnap); } }
+function keepInSave(){ if(armed&&!gameOver&&lastSnap){ lastSnap.speed=gameSpeed; lastSnap.skill=cpuSkill; lastSnap.skills=cpuList; Saves.auto("sorry",lastSnap); } }
 document.querySelectorAll("#speedSeg button").forEach(b=>b.addEventListener("click",()=>{ setSpeed(b.dataset.speed); keepInSave(); }));
-document.querySelectorAll("#skillSeg button").forEach(b=>b.addEventListener("click",()=>{ setSkill(b.dataset.k); keepInSave(); }));
+document.querySelectorAll("#skillSeg button").forEach(b=>b.addEventListener("click",()=>{ cpuList=[]; setSkill(b.dataset.k); keepInSave(); }));
 setSkill(cpuSkill);
 document.querySelectorAll("#humanSeg button").forEach(b=>b.addEventListener("click",()=>{ humanCount=+b.dataset.n; setHumanSeg(); drawCpuSeg(); }));
 drawCpuSeg();
 const saveBar=Saves.bar({game:"sorry",el:document.getElementById("svbar"),
-  getSettings:()=>Object.assign({humans:humanCount,cpus:cpuCount,speed:gameSpeed,skill:cpuSkill},humanColors?{colors:humanColors.slice()}:{}),
-  applySettings:s=>{ humanCount=s.humans||1; cpuCount=s.cpus!=null?s.cpus:1; setSpeed(s.speed); setSkill(normSkill(s.skill)); humanColors=Array.isArray(s.colors)?normColors(s.colors):null; setHumanSeg(); drawCpuSeg(); },
-  standard:()=>{ humanCount=1; cpuCount=1; setSpeed("medium"); setSkill("normal"); humanColors=null; setHumanSeg(); drawCpuSeg(); },
+  getSettings:()=>Object.assign({humans:humanCount,cpus:cpuCount,speed:gameSpeed,skill:cpuSkill,skills:cpuList},humanColors?{colors:humanColors.slice()}:{}),
+  applySettings:s=>{ humanCount=s.humans!=null?s.humans:1; cpuCount=s.cpus!=null?s.cpus:1; setSpeed(s.speed); cpuList=skClean(s.skills); setSkill(normSkill(s.skill)); humanColors=Array.isArray(s.colors)?normColors(s.colors):null; setHumanSeg(); drawCpuSeg(); },
+  standard:()=>{ humanCount=1; cpuCount=1; setSpeed("medium"); cpuList=[]; setSkill("normal"); humanColors=null; setHumanSeg(); drawCpuSeg(); },
   getSnapshot:()=>(armed&&!gameOver)?lastSnap:null,
   loadSnapshot:d=>{ Sound.skip(); loadGame(d); showSetup(false); }});
 function loadGame(d){
   gen++;   // the previous game's pending timers must not act on the loaded one
   ui.rid=recId();   // a loaded game is a new game for the record book (a fresh id)
-  players=d.players; isHuman=d.isHuman; cpuNames=(d.cpuNames&&typeof d.cpuNames==="object")?d.cpuNames:{}; humanNames=(d.humanNames&&typeof d.humanNames==="object")?d.humanNames:{}; pawns=d.pawns; turn=d.turn; deck=d.deck; humanCount=d.humanCount||humanCount; cpuCount=d.cpuCount!=null?d.cpuCount:cpuCount;
-  setSkill(d.skill); aiBrains={};   // optional field: saves from before the brain are Normal; a loaded game starts its brains fresh
+  players=d.players; isHuman=d.isHuman; cpuNames=(d.cpuNames&&typeof d.cpuNames==="object")?d.cpuNames:{}; humanNames=(d.humanNames&&typeof d.humanNames==="object")?d.humanNames:{}; pawns=d.pawns; turn=d.turn; deck=d.deck; humanCount=d.humanCount!=null?d.humanCount:humanCount; cpuCount=d.cpuCount!=null?d.cpuCount:cpuCount;
+  cpuList=skClean(d.skills); setSkill(d.skill); aiBrains={};   // optional field: saves from before the brain are Normal; a loaded game starts its brains fresh
   setSpeed(d.speed);   // optional field: saves from before Game speed play at Medium
   card=null; gameOver=false; busy=false; armed=true;
   stats=readStats(d.stats); clockOn(); ui.result=false;   // saves from before the stats field start fresh counters

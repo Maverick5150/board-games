@@ -386,7 +386,7 @@
       saves: 0, pings: 0, pongs: 0, lands: [], slapLog: [], pushes: 0, autoPlays: 0, cpuPlays: 0, phonePlays: 0, takeovers: 0, events: [], batchLog: [], seen: {}, resumed: false, arb: ARB, E: E, windowMs: ARB.WINDOW_MS };
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
-    var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), skill: H.isPhone(s.color) ? null : H.skill(), color: s.color }; });
+    var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), skill: H.isPhone(s.color) ? null : H.skill(s.color), color: s.color }; });
     // brief 79: the host's Save and continue. egLast = the last kept copy of the game (the last card boundary); a continued game gives it back here (a throw = "could not be loaded", a new game starts)
     var egLast = null, resumed = false;
     if (H.saveable({ gv: SAVEV, snapshot: function () { return egLast; }, text: function () { return textOf(egLast); },
@@ -1003,7 +1003,7 @@
     H.onTakeOver(function (c) { stats.takes++; var i = ixOf(c); if (i >= 0) { G.players[i].human = true; G.players[i].name = H.name(c); } auto[c] = false; names(); syncLite(); H.push(c, phoneSt(c, null)); sendPing(c); if (!busy && !dealing && !G.over) drive(); });
     H.onLeave(function (c) {
       stats.leaves++; var i = ixOf(c); auto[c] = false;
-      if (i >= 0) { G.players[i].human = H.isPhone(c); G.players[i].name = H.name(c); G.players[i].skill = H.isPhone(c) ? null : H.skill(); delete links[i]; }
+      if (i >= 0) { G.players[i].human = H.isPhone(c); G.players[i].name = H.name(c); G.players[i].skill = H.isPhone(c) ? null : H.skill(c); delete links[i]; }
       closeAsk(); names(); sync(); pushNow(); if (!busy && !dealing && !G.over) drive();
     });
     H.onEnd(function () { clearInterval(pingT); clearInterval(clockT); clearTimeout(timer); clearTimeout(pushT); clearCpu(); col.clear(); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); });

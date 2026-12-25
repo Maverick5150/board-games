@@ -305,7 +305,7 @@
     var stats = window.__warp = { battles: 0, phoneActs: 0, cpuActs: 0, autoActs: 0, wars: 0, maxWar: 0, flips: 0, reconnects: 0, takes: 0, leaves: 0, views: 0, saves: 0, pushes: 0, resumed: false, asks: 0, events: [], seen: {} };
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
-    var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), skill: H.isPhone(s.color) ? null : H.skill() }; });
+    var players = SEATS.map(function (s) { return { name: H.name(s.color), human: H.isPhone(s.color), skill: H.isPhone(s.color) ? null : H.skill(s.color) }; });
     // brief 79: the host's Save and continue. warLast = the last kept copy of the game (the start of a battle); a continued game gives it back here (a throw = "could not be loaded", a new game starts)
     var warLast = null, kept = 0;
     if (H.saveable({ gv: SAVEV, snapshot: function () { return warLast; }, text: function () { return textOf(warLast); },
@@ -569,7 +569,7 @@
     function pushSoon() { if (pushT) return; pushT = setTimeout(function () { pushT = 0; if (H.live()) pushNow(); }, 450); }
     H.onReconnect(function () { stats.reconnects++; pushNow(); });
     H.onTakeOver(function (c) { stats.takes++; var i = ixOf(c); if (i >= 0) G.players[i].human = true; auto[c] = false; tags(); renderRail(); H.push(c, phoneSt(c, null)); });
-    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); auto[c] = false; if (i >= 0) { G.players[i].human = false; G.players[i].name = H.name(c); G.players[i].skill = H.skill(); } names(); sync(); pushNow(); });
+    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); auto[c] = false; if (i >= 0) { G.players[i].human = false; G.players[i].name = H.name(c); G.players[i].skill = H.skill(c); } names(); sync(); pushNow(); });
     H.onView(function (c, d) {
       stats.views++; if (!d || typeof d !== "object") return;
       if (d.auto != null) { auto[c] = !!d.auto; if (auto[c]) H.interrupt(c); tags(); renderRail(); H.push(c, phoneSt(c, null)); if (auto[c]) H.toast(H.name(c) + " turned on Auto"); }

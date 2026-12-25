@@ -1,5 +1,5 @@
 // Offline cache for Yahtzee (bump VERSION to force update)
-const VERSION = "yahtzee-v5";
+const VERSION = "yahtzee-v6";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./engine.js", "./brain.js", "./table.js", "./sheet.js", "./board.js", "./game.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "./photo.js",

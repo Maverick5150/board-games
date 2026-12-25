@@ -177,6 +177,7 @@
     var rows = E.standings(G), out = [], best = 0, nm = function (r) { return r.name; };
     var yz = rows.filter(function (r) { return r.yahtzees > 0; }), ubw = rows.filter(function (r) { return r.upperBonus; }), z = rows.slice().sort(function (a, b) { return b.zeros - a.zeros || a.s - b.s; });
     var word = G.o.version === "yatzy" ? "Yatzy" : "Yahtzee";
+    if (rows.length === 1) { var me = rows[0]; return [me.yahtzees ? plural(me.yahtzees, word) : "No " + word + " this time", me.upperBonus ? "Upper bonus reached" : "No upper bonus", me.zeros ? (me.zeros === 1 ? "1 box" : me.zeros + " boxes") + " with a zero" : "No box with a zero"]; }   // one player alone
     rows.forEach(function (r) { if (r.yahtzees > best) best = r.yahtzees; });
     if (best > 0) out.push("Most " + word + "s: " + yz.filter(function (r) { return r.yahtzees === best; }).map(nm).join(" & ") + " (" + best + ")");
     else out.push("Nobody rolled a " + word);
@@ -242,6 +243,7 @@
       places: S.over ? S.standings.map(function (r) { var q = { s: r.s, p: r.place, t: r.total }; if (tri && r.cols) q.c = r.cols.map(function (c) { return c.total; }); return q; }) : null,
       wins: S.winners.slice(), ev: X.ev || null, say: X.say || null
     };
+    if (X.solo) V.solo = X.solo;   // one player alone: the words under the final score
     if (tri) { V.nc = 3; V.mc = mine && mine.cols ? mine.cols.map(function (c) { return { up: c.up, ub: c.ub, yb: c.yb, tot: c.tot }; }) : []; if (X.pv) V.pv = X.pv; }
     return V;
   }
@@ -362,7 +364,7 @@
     var o = eff(c, n);
     return E.houseRows(o.version, n, o).map(function (h) { return [h[0], h[1], h[2], h[3], h[4] ? 0 : 1]; });
   }
-  function seatCount(api) { return clamp(api.players(), 2, 8); }
+  function seatCount(api) { return clamp(api.players(), 1, 8); }
   /* ---------- brief 79: Party save and continue ----------
      snap = {v:1, G: the engine state (plain JSON)}. The game is kept at the START OF EVERY TURN (after every score; the dice and the hold marks of a turn in progress are not kept: that turn starts again
      with the same dice, the engine's random state is part of G). unpackSave() checks a snap STRICTLY and THROWS on anything damaged, old, for another game or impossible (the engine's own check re-adds every
@@ -381,7 +383,7 @@
     var G = null, i, k; try { G = clone(sn.G); } catch (e) { bad("unreadable"); }
     if (G.id !== "yahtzee") bad("not a Yahtzee game");
     if (G.over !== false) bad("a finished game");
-    if (!isInt(n) || n < 2 || n > 8 || G.n !== n || !Array.isArray(G.players) || G.players.length !== n) bad("seats");
+    if (!isInt(n) || n < 1 || n > 8 || G.n !== n || !Array.isArray(G.players) || G.players.length !== n) bad("seats");
     if (!G.o || typeof G.o !== "object" || Array.isArray(G.o)) bad("rules");
     var want = eff(cfg || defaults(), n);   // the rules the lobby showed = the rules the saved game was played with
     var ks = {}; for (k in want) ks[k] = 1; for (k in G.o) ks[k] = 1;
@@ -442,7 +444,7 @@
       var ds = E.HDESC[row[0]]; if (ds) main.insertAdjacentHTML("beforeend", '<span class="bg-row__desc">' + esc(ds) + "</span>");
     });
     var secs = el.querySelectorAll(".ps-sec"), vsec = secs[0], vd = vsec && vsec.querySelector(".ps-vdesc");
-    if (vd) vd.insertAdjacentHTML("beforeend", " <b>" + n + " at the table:</b> " + esc(E.describe(o, n) + ". " + ((YZ.Brain && YZ.Brain.NOTE) || "")) +
+    if (vd) vd.insertAdjacentHTML("beforeend", " <b>" + (n === 1 ? "One player, alone:" : n + " at the table:") + "</b> " + (n === 1 ? "you try to beat your best score. " : "") + esc(E.describe(o, n) + ". " + ((YZ.Brain && YZ.Brain.NOTE) || "")) +
       " Every die and every box is public: the TV shows the whole table, and your phone holds your own dice and score buttons.");
     // the Expert computer switch (the host's Computer skill row gives Easy / Normal / Hard)
     var ex = cfg.cpu === "expert";
@@ -474,7 +476,7 @@
   /* ================= the game ================= */
   async function start(H, cfg) {
     var SEATS = H.seats, n = SEATS.length, G = null, resumed = false;
-    if (n < 2 || n > 8) throw new Error("Yahtzee needs 2 to 8 seats");
+    if (n < 1 || n > 8) throw new Error("Yahtzee is for 1 to 8 seats");   // brief 124: one person can play alone (the solo page's solitaire)
     if (!YZ.Sheet) { await loadSheet(); if (!H.live()) return; }
     var SH = YZ.Sheet;
     var spd = function () { return g.__yzSpeed > 0 ? +g.__yzSpeed : 1; };                 // tests only: a factor on every pause and animation
@@ -491,15 +493,18 @@
       pushes: 0, asks: 0, rejected: 0, mismatch: 0, mismatchLog: [], saves: 0, events: [], moves: 0, errors: 0, finished: false, resumed: false, E: E, PURE: PURE, sent: [], tumbles: 0, holdsShown: 0 };
 
     // ---- the players: seat 0 = first column (phones keep their names; computers get fresh random names from the host) ----
-    function cpuSkill(away) {
-      var k = cfg.cpu === "expert" ? "expert" : (H.skill() === "easy" ? "easy" : H.skill() === "hard" ? "hard" : "medium");
+    function cpuSkill(away, c) {
+      var h = H.skill(c), k = cfg.cpu === "expert" || h === "expert" ? "expert" : h === "easy" ? "easy" : h === "hard" ? "hard" : "medium";   // brief 124: this computer's own skill
       return away && k === "easy" ? "medium" : k;
     }
-    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c)), color: c }; }
+    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c), c), color: c }; }
     var players = SEATS.map(function (s, i) { return playerRec(i); });
     // a phone that is away or that left plays through the Brain: keep the engine's seat records in step with the host
     function syncPlayers() { G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; p.color = r.color; }); }
     var sig = players.map(function (p) { return p.name; }).join("|");
+    /* one player alone (brief 124): no winner, the score against this player's own best in this Version, from the TV's record book (records.js); the words are the engine's (the solo page says the same) */
+    var bestWas = null;
+    function readBest(ver) { if (n !== 1 || !H.isPhone(colorOf(0))) return; try { var R = g.Records, l = H.name(colorOf(0)).trim().toLowerCase(); if (R && R.summary) R.summary({ game: ID, ver: ver }).byPlayer.forEach(function (x) { if (!x.cpu && x.name.toLowerCase() === l && typeof x.bestScore === "number") bestWas = x.bestScore; }); } catch (e) { } }
     // brief 79: the host's Save and continue. yzLast = the last kept copy of the game (the start of the last turn); a continued game gives it back here (a throw = "could not be loaded", a new game starts)
     var yzLast = null;
     if (H.saveable({ gv: SAVEV, snapshot: function () { return yzLast; }, text: function () { return textOf(yzLast); },
@@ -511,6 +516,7 @@
     stats.G = G;
     var O = G.o, version = versionOf(O.version), WORD = O.version === "yatzy" ? "Yatzy" : "Yahtzee";
     var CATS = E.categories(O.version), tri = isTri(O.version), NC = tri ? E.NCOLS : 1, sheet = null, spec = null, LAY = null, statusNote = "";
+    readBest(O.version);
     var expertOn = (O.version === "yahtzee" || tri) && (cfg.cpu === "expert" || G.players.some(function (p) { return p.skill === "expert"; }));
     if (expertOn) { try { if (YZ.Brain && YZ.Brain.preload) YZ.Brain.preload(); } catch (e) { } }   // the Expert table loads while the roll-off plays
 
@@ -682,7 +688,7 @@
     function xFor() {
       var hexes = [], cpus = [], aways = [], i;
       for (i = 0; i < n; i++) { var c = colorOf(i); hexes.push(hex(i)); cpus.push(!H.isPhone(c)); aways.push(H.isAway(c) && H.isPhone(c)); }
-      return { hex: hexes, cpu: cpus, away: aways, ev: evLine, say: say ? { s: say.s, t: say.text } : null, ver: version.name, busy: busy, kept: keptNow.slice() };
+      return { solo: n === 1 && G.over ? E.soloWords(G.tot[0], bestWas) : "", hex: hexes, cpu: cpus, away: aways, ev: evLine, say: say ? { s: say.s, t: say.text } : null, ver: version.name, busy: busy, kept: keptNow.slice() };
     }
     function phoneSt(c, kind) {
       var i = ixOf(c); if (i < 0) return null;
@@ -868,13 +874,13 @@
 
     // ---- the end screen: standings (ties share a place) and a few facts ----
     function showOver() {
-      var rows = E.standings(G), el = $("yzOver"), t = G.winners.length > 1 ? "A tie at the top: " + G.winners.map(nm).join(" & ") : nm(G.winner) + " wins with " + G.tot[G.winner] + "!";
+      var rows = E.standings(G), el = $("yzOver"), t = n === 1 ? "Final score " + G.tot[0] : G.winners.length > 1 ? "A tie at the top: " + G.winners.map(nm).join(" & ") : nm(G.winner) + " wins with " + G.tot[G.winner] + "!";
       $("yzOverT").textContent = t;
       $("yzOverL").innerHTML = rows.map(function (r) {
         var tied = rows.filter(function (q) { return q.place === r.place; }).length > 1;
         return '<li class="' + (r.win ? "is-win" : "") + '" style="--seat:' + hex(r.s) + '"><b>' + r.place + (tied ? "=" : "") + "</b><span>" + esc(r.name) + "</span><i>" + totalsText(r) + "</i></li>";
       }).join("");
-      $("yzOverF").textContent = factsFor(G).join(" · ");
+      $("yzOverF").textContent = (n === 1 && H.isPhone(colorOf(0)) ? E.soloWords(G.tot[0], bestWas) + " " : "") + factsFor(G).join(" · ");
       el.classList.add("is-on"); var tv = $("yzt"); if (tv) tv.classList.add("is-over");
     }
 
@@ -909,6 +915,9 @@
         var rounds = fp.rounds.map(function (r) { var vals = {}; r.who.forEach(function (w) { vals[w] = r.dice[w]; }); return { who: r.who, vals: vals, top: r.top }; });
         await H.first({ mode: "dice", dice: G.nd, eyebrow: "Who goes first?", title: fp.title, players: H.fpPlayers(), rounds: rounds, winner: fp.winner, result: function () { return fp.result; } }, colorOf(fp.first), null);
         if (!H.live()) return;
+      } else if (n === 1) {
+        cue(nm(0) + (H.isPhone(colorOf(0)) ? " plays alone" : " plays"), !H.isPhone(colorOf(0)) ? "one computer, " + plural(G.R, "round") : bestWas == null ? "Set a first best score" : "Your best so far: " + bestWas, "calm", 2200);
+        await wait(1700); if (!H.live()) return;
       } else if (fp.mode !== "dice") {
         cue(nm(fp.first) + " starts", fp.rule === "rotate" ? "the start passes on each game" : "player 1 starts", "calm", 1800);
         await wait(1200); if (!H.live()) return;
@@ -916,8 +925,8 @@
       fpShow = false; busy = true; sync();
       var tw = 0; if (expertOn) { await new Promise(function (res) { var done = false, fin = function () { if (!done) { done = true; res(); } }; try { YZ.Brain.whenReady(fin); } catch (e) { fin(); } setTimeout(fin, 4500); }); }
       if (!H.live()) return;
-      cue(nm(fp.first) + " starts", WORD + " · " + plural(G.R, "round"), "calm", 1500);
-      await wait(900);
+      if (n > 1) { cue(nm(fp.first) + " starts", WORD + " · " + plural(G.R, "round"), "calm", 1500);
+      await wait(900); }
       if (!H.live()) return;
       commit(); busy = false; saveLive(); sync(); pushNow();
     }
@@ -931,13 +940,13 @@
     PREV = { sig: sig, first: G.first };
     commit(); sync(); pushNow(); H.hint("Game over");
     var wn = G.winners.length > 1 ? G.winners.map(nm).join(" & ") : nm(G.winner);
-    H.status(esc(G.winners.length > 1 ? "A tie at the top" : wn + " wins the game!"));
+    H.status(esc(n === 1 ? "Final score " + G.tot[0] : G.winners.length > 1 ? "A tie at the top" : wn + " wins the game!"));
     showOver();
     await wait(5400);
     if (!H.live()) return;
     stats.overCalls = (stats.overCalls || 0) + 1;   // test hook: H.over is called exactly once a game
     var yz = 0, ubn = 0, zr = 0; E.standings(G).forEach(function (r) { yz += r.yahtzees; if (r.upperBonus) ubn++; zr += r.zeros; });   // brief 104: the solo page's facts
-    H.over(wn, [["rounds", G.R], [yz === 1 ? WORD : WORD + "s", yz], [ubn === 1 ? "upper bonus" : "upper bonuses", ubn], [zr === 1 ? "zero" : "zeros", zr]]);
+    H.over(wn, [["rounds", G.R], [yz === 1 ? WORD : WORD + "s", yz], [ubn === 1 ? "upper bonus" : "upper bonuses", ubn], [zr === 1 ? "zero" : "zeros", zr]], n === 1 && H.isPhone(colorOf(0)) ? { title: "Final score " + G.tot[0], sub: nm(0) + " played alone. " + E.soloWords(G.tot[0], bestWas) } : null);
   }
 
   PG.define(ID, {
@@ -947,6 +956,7 @@
     lobby: lobby,
     start: start,
     noWait: true,
+    expertSeats: true,   // brief 124: a computer of its own can play at Expert (the host's seat cards)
     saveKit: { gv: SAVEV, pack: packSave, unpack: unpackSave, text: textOf, convertOld: convertOld, KEY: KEY, defaults: defaults, eff: eff }   // brief 79: the pure save pieces (the node tests use them; the host ignores this)
   });
 })(typeof window !== "undefined" ? window : globalThis);

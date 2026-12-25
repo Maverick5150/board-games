@@ -173,7 +173,7 @@ function drawMatch(){
   $("targetDesc").textContent=o.target==="round"?"A single round: whoever goes out wins the match.":(pen?"The match ends when somebody reaches "+T2+" points; the lowest total wins.":"First to "+T2+" points wins the match (50 a player: "+(50*n)+" with "+n+" players).");
 }
 function drawDealSel(){
-  var sel=$("dealSel"), labels=seatLabels(), cur=cfg.dealer, i, h='<option value="draw">Draw for the deal</option>';
+  var sel=$("dealSel"), labels=seatLabels(), cur=cfg.dealer, i, h='<option value="draw">Draw a card (the lowest card deals)</option>';
   if(cur!=="draw"&&(+cur<0||+cur>=cfg.n)){ cur="draw"; cfg.dealer="draw"; }
   for(i=0;i<cfg.n;i++) h+='<option value="'+i+'">Seat '+(i+1)+': '+esc(labels[i])+' deals first</option>';
   sel.innerHTML=h; sel.value=String(cur);

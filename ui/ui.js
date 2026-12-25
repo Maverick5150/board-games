@@ -2038,8 +2038,40 @@
     if (dirOf(e)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 
+  /* ---------------- a skill for each computer (brief 124) ----------------
+     BGUI.eachSkill(o): under a setup page's "Computer skill" row, one small button per computer ("Computer 1: Normal"); a press gives that one the next level. The row stays the quick way: all the same.
+       o = {seg: the row (element or selector), n: how many computers, all: the row's own value, list: ["", "hard", ...] ("" = as the row; the 1st, 2nd ... computer), names: the computers' names while their game
+       runs (used when there are n of them), on(list, all): a press changed something: keep both, repaint, save}.
+     The levels are the row's own buttons (data-k). When a press makes them all alike again, list is [] and all is that level. Call it again after every change (it keeps the focus). Fewer than two computers: the row says
+     it all, nothing is drawn. BGUI.skillOf(list, i, all) = the i-th computer's level. Party Mode shows the same on its seat cards (firestick/index.html). */
+  function skillOf(list, i, all) { var v = list && list[i]; return v || all; }
+  function eachSkill(o) {
+    var seg = typeof o.seg === "string" ? d.querySelector(o.seg) : o.seg; if (!seg || !seg.parentNode) return;
+    var L = $$("button[data-k]", seg).map(function (b) { return [b.getAttribute("data-k"), b.textContent.replace(/\s+/g, " ").trim()]; }), n = o.n | 0, cur = [], i;
+    var box = seg.nextElementSibling && seg.nextElementSibling.classList.contains("bg-each") ? seg.nextElementSibling : null;
+    var a = d.activeElement, keep = box && a && box.contains(a) ? a.getAttribute("data-i") : null;
+    for (i = 0; i < n; i++) cur.push(skillOf(o.list, i, o.all));
+    var mixed = cur.some(function (v) { return v !== cur[0]; }), row = mixed ? null : n ? cur[0] : o.all;   // the row shows the level they all have; none when they differ
+    $$("button[data-k]", seg).forEach(function (b) { var on = b.getAttribute("data-k") === row; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    if (n < 2 || seg.hidden) { if (box) box.hidden = true; return; }
+    if (!box) { box = d.createElement("div"); box.className = "bg-each"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "A skill for each computer"); seg.parentNode.insertBefore(box, seg.nextSibling); }
+    var word = function (v) { for (var j = 0; j < L.length; j++) if (L[j][0] === v) return L[j][1]; return v; }, names = o.names && o.names.length === n ? o.names : null;
+    box.hidden = false; box.classList.toggle("is-mixed", mixed);
+    box.innerHTML = cur.map(function (v, k) {
+      var nm = names ? names[k] : "Computer " + (k + 1);
+      return '<button type="button" class="bg-each__b bg-focus" data-i="' + k + '" aria-label="' + esc(nm).replace(/"/g, "&quot;") + ": " + esc(word(v)) + '. Press to change only this one"><span>' + esc(nm) + "</span><b>" + esc(word(v)) + "</b></button>";
+    }).join("");
+    $$(".bg-each__b", box).forEach(function (b) { b.addEventListener("click", function () {
+      var k = +b.getAttribute("data-i"), at = 0, nx = cur.slice(); L.forEach(function (x, j) { if (x[0] === cur[k]) at = j; }); nx[k] = L[(at + 1) % L.length][0];
+      if (nx.every(function (v) { return v === nx[0]; })) o.on([], nx[0]); else o.on(nx, o.all);
+    }); });
+    if (keep != null) { var kb = box.querySelector('[data-i="' + keep + '"]'); if (kb) { if (focus.enabled && focus.set) focus.set(kb); else kb.focus(); } }
+  }
+
   /* ---------------- export ---------------- */
-  BGUI.version = "2.5.2";
+  BGUI.version = "2.5.3";
+  BGUI.eachSkill = eachSkill;
+  BGUI.skillOf = skillOf;
   BGUI.reducedMotion = reducedMotion;
   BGUI.setReducedMotion = setReducedMotion;
   BGUI.haptic = haptic;

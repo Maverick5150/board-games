@@ -418,6 +418,9 @@ function firstPlayer(G){
     title:rule==="roll"?"Highest roll starts":rule==="rotate"?"The start rotates":"Player 1 starts",result:{title:p+" starts",sub:"Play passes to the left"},why:why,version:G.o.version};
 }
 
+/* one player alone: the final score against the best this player had before in this Version (null = none yet): the solo page and the Party TV say the same */
+function soloWords(total,best){ return best==null?"This is the first score to beat.":total>best?"A new best score! The old one was "+best+".":total===best?"Exactly as good as the best score so far.":"The best score so far is "+best+"."; }
+
 /* ---------------- a new game ---------------- */
 /* players: [{name, human, skill, color}], 1..8; prev: {first} of the last game (House: the start rotates) */
 function newGame(opts,players,seed,prev){
@@ -846,7 +849,7 @@ function versionInfo(id){
     upperIds:ids.filter(isUpper),lowerIds:ids.filter(function(x){ return !isUpper(x); }),columns:columns,multipliers:mult,ub:sp.ub,ubAt:UPPER_AT,
     yb:(v.id==="yatzy")?0:YB,extraYahtzee:v.id==="triple"?"all three Yahtzee boxes filled":v.id==="yahtzee"?"the Yahtzee box filled":"none",maxScore:MAXSCORE[v.id]};
 }
-YZ.Engine={VER:VER,MINP:MINP,MAXP:MAXP,UPPER_AT:UPPER_AT,YB:YB,SPEC:SPEC,NAMES:NAMES,FACE:FACE,UPPER:UPPER,JOKER_PTS:JOKER_PTS,
+YZ.Engine={soloWords:soloWords,VER:VER,MINP:MINP,MAXP:MAXP,UPPER_AT:UPPER_AT,YB:YB,SPEC:SPEC,NAMES:NAMES,FACE:FACE,UPPER:UPPER,JOKER_PTS:JOKER_PTS,
   VERSIONS:VERSIONS,HOUSE:HOUSE,HDESC:HDESC,houseFor:houseFor,houseRows:houseRows,houseDesc:houseDesc,versionInfo:versionInfo,TRIPLE:TRIPLE,NCOLS:NCOLS,
   defaultOpts:defaultOpts,mergeOpts:mergeOpts,versionOf:versionOf,versionOpts:versionOpts,normalize:normalize,maxPlayers:maxPlayers,describe:describe,ubValue:ubValue,
   categories:categories,catIds:catIds,isUpper:isUpper,score:scoreRaw,counts:counts,

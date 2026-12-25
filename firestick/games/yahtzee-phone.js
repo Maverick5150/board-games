@@ -357,6 +357,7 @@
       var title, sub, isMe = st.need === me, cur = st.cur;
       if (st.over) {
         var iw = (st.wins || []).indexOf(me) >= 0; title = iw ? (st.wins.length > 1 ? "You tie for the win!" : "You win!") : st.wins && st.wins.length > 1 ? "A tie at the top" : nameOf(st, st.wins[0]) + " wins"; sub = "Final scores below.";
+        if (st.n === 1) { title = "Final score " + (p.t || 0); sub = st.solo || ""; }   // one player alone: no winner, their own best
       } else if (st.wait) { title = "Getting ready"; sub = "The TV is deciding who goes first."; }
       else if (asking) { title = "Your turn"; sub = st.rolled === 0 ? "Press Roll to throw the dice." : st.left > 0 ? "Roll " + (st.rolled + 1) + " of " + st.rl + " is next." : "Pick a box to score."; }
       else if (isMe) { title = sentStep === st.step ? "Sent" : "Your turn"; sub = sentStep === st.step ? "Watch it on the TV." : st.busy ? "The dice are still moving." : "One moment…"; }

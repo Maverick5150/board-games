@@ -55,7 +55,7 @@ function register() {
 /* the music: this game's own style is in music.js (one copy for this page and the Party TV) */
 
 /* ================= state ================= */
-function defaults() { return { version: "kalah", over: {}, seats: ["p", "c"], speed: "medium", skill: "medium", youngest: 0, tapOnce: false }; }
+function defaults() { return { version: "kalah", over: {}, seats: ["p", "c"], speed: "medium", skill: "medium", sk: [], youngest: 0, tapOnce: false }; }
 var cfg = defaults();
 var G = null, gen = 0, timer = null, busy = false, intent = [];
 var ui = { intro: false, finished: -1, winShown: -1, result: false, cont: false, rulesOpen: false, sel: -1, selAt: 0, pre: false, mouseSel: false, hint: null, evText: "", say: null, sayT: 0, thinking: -1, cpuPick: null, cpuRun: false,
@@ -69,7 +69,7 @@ function applyCfg(s) {
   var d = defaults();
   cfg.version = versionOf(s.version).id; cfg.over = (s.over && typeof s.over === "object") ? JSON.parse(JSON.stringify(s.over)) : {};
   cfg.seats = (Array.isArray(s.seats) && s.seats.length === 2) ? s.seats.map(function (w) { return w === "c" ? "c" : "p"; }) : d.seats;
-  cfg.speed = normSpeed(s.speed); cfg.skill = normSkill(s.skill); cfg.youngest = s.youngest === 1 ? 1 : 0; cfg.tapOnce = !!s.tapOnce;
+  cfg.speed = normSpeed(s.speed); cfg.skill = normSkill(s.skill); cfg.sk = skList(s.sk); cfg.youngest = s.youngest === 1 ? 1 : 0; cfg.tapOnce = !!s.tapOnce;
 }
 function versionOf(id) { return E.VERSIONS.filter(function (v) { return v.id === id; })[0] || E.VERSIONS[0]; }
 function humansCfg() { var a = []; cfg.seats.forEach(function (w, i) { if (w === "p") a.push(i); }); return a; }
@@ -197,7 +197,7 @@ function drawSeats() {
   for (i = 0; i < 2; i++) {
     var pb = $("who" + i).querySelector('button[data-w="p"]'); if (pb) pb.textContent = humLabel(i);
     segSet($("who" + i), "data-w", cfg.seats[i]);
-    $("seatSub" + i).textContent = cfg.seats[i] === "p" ? hn[h.indexOf(i)] || "Person" : "Computer · " + SKILLS[cfg.skill];
+    $("seatSub" + i).textContent = cfg.seats[i] === "p" ? hn[h.indexOf(i)] || "Person" : "Computer · " + SKILLS[skAt(i)];
   }
   if (nameUI) { nameUI.count(Math.max(1, h.length)); nameUI.refresh(); }
   $("nameCard").closest("section").hidden = !h.length;
@@ -225,17 +225,25 @@ function who(i, w) { cfg.seats[i] = w; saveCfg(); drawSetup(); }
 $("tapBtn").addEventListener("click", function () { cfg.tapOnce = !cfg.tapOnce; saveCfg(); $("tapBtn").setAttribute("aria-checked", String(cfg.tapOnce)); });
 function setSpeedSeg() { cfg.speed = normSpeed(cfg.speed); window.bgGameSpeed = cfg.speed; segSet($("speedSeg"), "data-s", cfg.speed); }
 $("speedSeg").querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { cfg.speed = b.dataset.s; setSpeedSeg(); saveCfg(); save(); }); });
+/* brief 124: EACH COMPUTER ITS OWN SKILL. cfg.sk = ["", "hard", ...] for the 1st, 2nd ... computer ("" = the Computer skill row, "all the same"). The buttons under that row are BGUI.eachSkill (ui/ui.js); Party Mode has the same on its seat cards */
+function skList(a){ return (Array.isArray(a)?a:[]).slice(0,16).map(function(v){ return v?normSkill(v):""; }); }
+function skIn(g){ var k=0, a=cfg.sk||[]; g.players.forEach(function(p){ if(p.human||p.neutral) return; p.skill=a[k++]||cfg.skill; }); }   // every brain reads the player's own skill first
+function skAt(i){ return (cfg.sk&&cfg.sk[cfg.seats.slice(0,i).filter(function(w){ return w!=="p"; }).length])||cfg.skill; }   // seat i
+function skEach(){ var B=BG(); if(!B||!B.eachSkill) return;
+  B.eachSkill({seg:"#skillSeg",n:cfg.seats.filter(function(w){ return w!=="p"; }).length,all:cfg.skill,list:cfg.sk,names:G&&!G.over?G.players.filter(function(p){ return !p.human&&!p.neutral; }).map(function(p){ return p.name; }):null,
+    on:function(l,a){ cfg.sk=l; cfg.skill=a; setSkillSeg(); drawSeats(); saveCfg(); save(); }}); }
 function setSkillSeg() {
   cfg.skill = normSkill(cfg.skill);
-  if (G) G.players.forEach(function (p) { if (!p.human) p.skill = cfg.skill; });
-  segSet($("skillSeg"), "data-k", cfg.skill);
+  if (G) skIn(G);
+  segSet($("skillSeg"), "data-k", cfg.skill); skEach();
   $("skillNote").textContent = BR && BR.NOTE ? BR.NOTE : "Skill sets how far ahead the computer looks.";
 }
-$("skillSeg").querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { cfg.skill = b.dataset.k; setSkillSeg(); drawSeats(); saveCfg(); save(); }); });
+$("skillSeg").querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { cfg.skill = b.dataset.k; cfg.sk = []; setSkillSeg(); drawSeats(); saveCfg(); save(); }); });
 function drawSetup() { drawVersions(); drawSeats(); drawHouse(); setSkillSeg(); syncStart(); }
 function seatSummary() { var h = humansCfg().length; return h === 2 ? "2 people" : h === 1 ? "You vs Computer" : "Computer vs Computer"; }
 function subParts(parts) { return parts.map(function (s, i) { return '<span class="mk-nw">' + esc(s) + (i < parts.length - 1 ? " ·" : "") + "</span>"; }).join(" "); }
 function syncStart() {
+  segSet($("skillSeg"), "data-k", cfg.skill); skEach();
   var rb = $("resumeBtn"), sb = $("startBtn"), resumable = rb.style.display !== "none";
   $("startLabel").textContent = resumable ? "New game" : "Start Mancala";
   var parts = [versionOf(cfg.version).name, seatSummary()];
@@ -356,7 +364,7 @@ function resetTransient() {
 }
 function startGame(prev) {
   gen++; clearTimeout(timer); busy = false; intent = []; resetTransient();
-  var names = seatNames(), players = cfg.seats.map(function (w, i) { var h = w === "p"; return { name: names[i], human: h, skill: h ? null : cfg.skill, color: i ? "yellow" : "blue" }; });
+  var names = seatNames(), players = cfg.seats.map(function (w, i) { var h = w === "p"; return { name: names[i], human: h, skill: h ? null : skAt(i), color: i ? "yellow" : "blue" }; });
   G = E.newGame(curOpts(), players, null, prev || null);
   stats = { ms: 0 }; clock0 = 0; ui.winShown = -1; ui.result = false; ui.finished = -1; ui.rid=recId(); ui.intro = true;
   startUI(); save();

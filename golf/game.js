@@ -177,7 +177,7 @@ function drawMatch(){
   $("holesDesc").textContent=o.holes===1?"A single hole: the lowest score wins.":o.holes+" holes, the lowest total wins ("+(o.holes===9?"nine is the standard game":o.holes===18?"eighteen is a long game":"a shorter game")+").";
 }
 function drawDealSel(){
-  var sel=$("dealSel"), labels=seatLabels(), cur=cfg.dealer, i, h='<option value="draw">Draw for the deal</option>';
+  var sel=$("dealSel"), labels=seatLabels(), cur=cfg.dealer, i, h='<option value="draw">Draw a card (the lowest card deals)</option>';
   if(cur!=="draw"&&(+cur<0||+cur>=cfg.n)){ cur="draw"; cfg.dealer="draw"; }
   for(i=0;i<cfg.n;i++) h+='<option value="'+i+'">Seat '+(i+1)+': '+esc(labels[i])+' deals first</option>';
   sel.innerHTML=h; sel.value=String(cur);

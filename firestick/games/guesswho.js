@@ -365,11 +365,11 @@
       pushes: 0, askOpen: 0, rejected: 0, mismatch: 0, saves: 0, events: [], scale: 1, finished: false, resumed: false, reveals: 0, errors: 0, nexts: 0, E: E, PURE: PURE };
 
     // ---- the players: seat 0 = left gallery, seat 1 = right gallery (phones keep their names; computers get fresh random names from the host) ----
-    function cpuSkill(away) {
-      var k = H.skill() === "easy" ? "easy" : H.skill() === "hard" ? "hard" : "medium";
+    function cpuSkill(away, c) {
+      var h = H.skill(c), k = h === "easy" ? "easy" : h === "hard" ? "hard" : "medium";   // brief 124: this computer's own skill
       return away && k === "easy" ? "medium" : k;
     }
-    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c)), color: c }; }
+    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: human ? null : cpuSkill(H.isPhone(c), c), color: c }; }
     var players = SEATS.map(function (s, i) { return playerRec(i); });
     // a phone that is away or that left plays through the Brain: keep the engine's seat records in step with the host
     function syncPlayers() { G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; p.color = r.color; }); }

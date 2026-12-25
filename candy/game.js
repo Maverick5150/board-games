@@ -69,7 +69,7 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
 }
 
 /* ================= state ================= */
-var cfg={version:"v2004",over:{},humans:1,cpus:1,speed:"medium",skill:"normal",colors:[1,2,3,4],youngest:0};
+var cfg={version:"v2004",over:{},humans:1,cpus:1,speed:"medium",skill:"normal",sk:[],colors:[1,2,3,4],youngest:0};
 var G=null, gen=0, timer=null, busy=false, intent=false, disp=[], tokEls=[], standEls=[];
 var dk={n:64,top:null,dn:0,hand:[],aside:0,landed:{}};
 var ui={fpShow:false,winShown:-1,result:false,rulesOpen:false,finished:-1,needSync:false,lastTurn:-1,warnTurn:-1,cont:false,say:null,mover:-1,status:"",pickBusy:false};
@@ -243,12 +243,19 @@ function drawSetup(){ clampSeats(); drawVersions(); drawSeats(); drawHouse(); sk
 $("rulesToggle").addEventListener("click",function(){ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
 function setSpeedSeg(){ cfg.speed=normSpeed(cfg.speed); window.bgGameSpeed=cfg.speed; $("speedSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.s===cfg.speed; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 $("speedSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.speed=b.dataset.s; setSpeedSeg(); save(); saveCfg(); }); });
+/* brief 124: EACH COMPUTER ITS OWN SKILL. cfg.sk = ["", "hard", ...] for the 1st, 2nd ... computer ("" = the Computer skill row, "all the same"). The buttons under that row are BGUI.eachSkill (ui/ui.js); Party Mode has the same on its seat cards */
+function skList(a){ return (Array.isArray(a)?a:[]).slice(0,16).map(function(v){ return v?normSkill(v):""; }); }
+function skIn(g){ var k=0, a=cfg.sk||[]; g.players.forEach(function(p){ if(p.human||p.neutral) return; p.skill=a[k++]||cfg.skill; }); }   // every brain reads the player's own skill first
+function skEach(){ var B=BG(); if(!B||!B.eachSkill) return;
+  B.eachSkill({seg:"#skillSeg",n:cfg.cpus,all:cfg.skill,list:cfg.sk,names:G&&!G.over?G.players.filter(function(p){ return !p.human&&!p.neutral; }).map(function(p){ return p.name; }):null,
+    on:function(l,a){ cfg.sk=l; cfg.skill=a; setSkillSeg(); save(); saveCfg(); }}); }
 function setSkillSeg(){
   cfg.skill=normSkill(cfg.skill);
-  if(G) G.players.forEach(function(p){ if(!p.human) p.skill=cfg.skill; });
+  if(G) skIn(G);
   $("skillSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); });
+  skEach();
 }
-$("skillSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.skill=b.dataset.k; setSkillSeg(); save(); saveCfg(); }); });
+$("skillSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.skill=b.dataset.k; cfg.sk=[]; setSkillSeg(); save(); saveCfg(); }); });
 setSpeedSeg();
 function deviceCopy(){
   var tv=onTV(), t=tv?"Players on this TV":"Players on this phone";
@@ -259,6 +266,7 @@ function deviceCopy(){
 }
 function subParts(parts){ return parts.map(function(s,i){ return '<span class="cd-nw">'+esc(s)+(i<parts.length-1?" ·":"")+"</span>"; }).join(" "); }
 function syncStart(){
+  skEach();
   var rb=$("resumeBtn"), sb=$("startBtn"), resumable=rb.style.display!=="none";
   $("startLabel").textContent=resumable?"New game":"Start the game";
   var parts=[nPlayers()+" players",versionOf(cfg.version).name];
@@ -313,14 +321,14 @@ function barTitle(){
 /* ================= saving ================= */
 function pack(){ if(!G) return null; return {G:JSON.parse(JSON.stringify(G)),cfg:JSON.parse(JSON.stringify(cfg)),stats:{ms:Math.round(playMs())}}; }
 function save(){ if(!G) return; if(G.over){ Saves.del(GAME,"auto"); return; } var pk=pack(); if(pk) Saves.auto(GAME,pk); }
-function saveCfg(){ try{ localStorage.setItem("candy_cfg",JSON.stringify({version:cfg.version,over:cfg.over,humans:cfg.humans,cpus:cfg.cpus,speed:cfg.speed,skill:cfg.skill,colors:cfg.colors,youngest:cfg.youngest})); }catch(e){} }
+function saveCfg(){ try{ localStorage.setItem("candy_cfg",JSON.stringify({version:cfg.version,over:cfg.over,humans:cfg.humans,cpus:cfg.cpus,speed:cfg.speed,skill:cfg.skill,sk:cfg.sk,colors:cfg.colors,youngest:cfg.youngest})); }catch(e){} }
 function loadCfg(){ try{ var c=JSON.parse(localStorage.getItem("candy_cfg")||"null"); if(c&&typeof c==="object") applySettings(c,true); }catch(e){} }
 function loadSaved(d){
   if(!d||!d.G||d.G.id!=="candy"||d.G.v!==E.VER) throw new Error("not a Candy Land save");
   var bad=E.check(d.G); if(bad.length) throw new Error("save fails its check: "+bad[0]);
   gen++; clearTimeout(timer); busy=false; intent=false; clearFly();
   G=d.G; var c=d.cfg||{}; for(var k in c) if(Object.prototype.hasOwnProperty.call(cfg,k)) cfg[k]=c[k];
-  cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill(cfg.skill); setSkillSeg(); fixColours();
+  cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill(cfg.skill); cfg.sk=skList(c.sk); setSkillSeg(); fixColours();
   stats={ms:Math.max(0,+((d.stats||{}).ms)||0)}; clock0=0;
   ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=G.over?"":recId(); ui.fpShow=false; ui.say=null; ui.lastTurn=-1; ui.warnTurn=-1; say(null);
   closeWin();
@@ -341,7 +349,7 @@ if(window.MutationObserver){
 }
 function applySettings(s,quiet){
   s=s||{}; cfg.version=versionOf(s.version).id; cfg.over=(s.over&&typeof s.over==="object")?s.over:{}; cfg.humans=s.humans!=null?+s.humans:1; cfg.cpus=s.cpus!=null?+s.cpus:1;
-  cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.colors=Array.isArray(s.colors)?s.colors.slice():[1,2,3,4]; cfg.youngest=s.youngest!=null&&isFinite(+s.youngest)?+s.youngest:0;
+  cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.sk=skList(s.sk); cfg.colors=Array.isArray(s.colors)?s.colors.slice():[1,2,3,4]; cfg.youngest=s.youngest!=null&&isFinite(+s.youngest)?+s.youngest:0;
   fixColours(); setSpeedSeg(); setSkillSeg(); if(!quiet) drawSetup();
 }
 var saveBar=Saves.bar({game:GAME,el:$("svbar"),version:1,snapNote:"exactly as it is now",saveToast:"Game saved",
@@ -386,7 +394,7 @@ function startGame(){
   var n=nPlayers(), hn=humanNames(cfg.humans)||[], i;
   for(i=hn.length;i<cfg.humans;i++) hn.push(cfg.humans===1?"You":"Player "+(i+1));
   var cn=cpuNames(cfg.cpus,hn), cols=seatColours(cfg.humans,n), players=[];
-  for(i=0;i<n;i++){ var h=i<cfg.humans; players.push({name:h?hn[i]:cn[i-cfg.humans],human:h,color:String(cols[i]),skill:h?null:normSkill(cfg.skill)}); }
+  for(i=0;i<n;i++){ var h=i<cfg.humans; players.push({name:h?hn[i]:cn[i-cfg.humans],human:h,color:String(cols[i]),skill:h?null:(cfg.sk&&cfg.sk[i-cfg.humans])||normSkill(cfg.skill)}); }
   G=E.newGame(rawOpts(),players);
   stats={ms:0}; clock0=0; ui.winShown=-1; ui.result=false; ui.finished=-1; ui.rid=recId(); ui.lastTurn=-1; ui.warnTurn=-1; ui.say=null;
   say(null);

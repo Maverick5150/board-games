@@ -528,6 +528,13 @@ html[data-tv] .bg-seg, html[data-tv] .bg-seg--grid5 { gap: 1.5rem; }
 .bg-tag--paper { color: var(--tag-paper-ink); background: var(--tag-paper-bg); box-shadow: inset 0 0 0 1px rgba(29, 26, 42, .16); }
 .bg-tag--new { color: var(--tag-new-ink); background: var(--gold-fill); }
 .bg-tag--ok { color: var(--tag-ok-ink); background: var(--tag-ok-bg); box-shadow: inset 0 0 0 1px rgba(79, 214, 156, .45); }
+/* a skill for each computer, under a setup page's Computer skill row (ui.js eachSkill, brief 124) */
+.bg-each { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.6rem, 1fr)); gap: .5rem; margin-top: .75rem; padding: 0; }   /* "Computer 2 · Normal" is never cut: two a row on a 390 px phone, one a row on the narrow cards of a 360 px one */
+html[data-tv] .bg-each { grid-template-columns: repeat(auto-fill, minmax(11.75rem, 1fr)); gap: 1.5rem; }   /* two a row, never cut; 1.5rem apart like every row on the TV, so the ring never touches the next button */
+.bg-each[hidden] { display: none; }
+.bg-each__b { display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-width: 0; min-height: var(--tap); padding: .35rem .6rem; border: 0; border-radius: var(--r-md); background: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); font: var(--fw-ui) var(--fs-sm)/1.2 var(--font-ui); color: var(--text-2); text-align: left; cursor: pointer; }
+.bg-each__b > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-each__b > b { flex: none; font-weight: var(--fw-ui-strong); color: var(--tag-house-ink); }
 /* lobby seat status (Party Mode): HOST / READY / JOINING / CPU */
 .bg-status { display: inline-flex; align-items: center; gap: .35rem; min-height: 1.5rem; padding: .2rem .55rem; border-radius: var(--r-pill);
   font: var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing: var(--track-caps); text-transform: uppercase; white-space: nowrap; color: var(--text-2); background: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }

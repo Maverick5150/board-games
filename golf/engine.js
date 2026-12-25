@@ -332,8 +332,8 @@ function firstPlayer(G){
     :rule==="seat0"?"House rule: the first seat always starts."
     :"The deal passes to the left. The player to the dealer's left plays first.";
   return {rule:rule,mode:rule==="low"?"card":"none",rounds:f.rounds||[],winner:f.first,dealer:f.dealer,first:f.first,rank:"low",
-    title:rule==="low"?"Lowest card deals":rule==="winner"?"The winner starts":rule==="seat0"?"The first seat starts":"The deal passes to the left",
-    result:{title:d+" deals",sub:p+" plays first"},why:why,version:G.o.version};
+    title:rule==="low"?"Draw a card for the deal":rule==="winner"?"The winner starts":rule==="seat0"?"The first seat starts":"The deal passes to the left",
+    result:{title:d+(d==="You"?" deal":" deals"),sub:(rule==="low"?"The lowest card deals. ":"")+p+(p==="You"?" play first.":" plays first.")},why:why,version:G.o.version};
 }
 /* the deal: one card at a time, clockwise, starting at the dealer's left [PAG BIC WIK] -> the seat of each card in deal order */
 function dealSeq(G){ var a=[], t=G.n*G.cells; for(var k=0;k<t;k++) a.push((G.dealer+1+k)%G.n); return a; }

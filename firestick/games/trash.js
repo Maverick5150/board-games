@@ -408,8 +408,8 @@
       leaves: 0, reconnects: 0, pushes: 0, asks: 0, rejected: 0, mismatch: 0, mismatchLog: [], saves: 0, events: [], scale: 1, finished: false, resumed: false, keyDeals: 0, keySkips: 0, errors: 0, E: E, PURE: PURE };
 
     // ---- the players: seat 0 = bottom right, then clockwise (phones keep their names; computers get random names from the host) ----
-    function cpuSkill() { var k = H.skill(); return k === "easy" ? "easy" : k === "hard" ? "hard" : "medium"; }
-    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: H.isPhone(c) ? null : cpuSkill(), color: c }; }
+    function cpuSkill(c) { var k = H.skill(c); return k === "easy" ? "easy" : k === "hard" ? "hard" : "medium"; }
+    function playerRec(s) { var c = colorOf(s), human = H.isHuman(c); return { name: H.name(c), human: human, skill: H.isPhone(c) ? null : cpuSkill(c), color: c }; }
     var players = SEATS.map(function (x, i) { return playerRec(i); });
     // a phone that went away plays through the plain move: keep the engine's seat records in step with the host
     function syncPlayers() { if (!G) return; G.players.forEach(function (p, s) { var r = playerRec(s); p.name = r.name; p.human = r.human; p.skill = r.skill; p.color = r.color; }); }

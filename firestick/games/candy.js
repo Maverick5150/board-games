@@ -300,7 +300,7 @@
     var stats = window.__cdp = { ask: null, seq: [], cards: 0, phoneDraws: 0, phonePicks: 0, cpuMoves: 0, hops: 0, glides: 0, flips: 0, reshuffles: 0, banners: [], reconnects: 0, takes: 0, leaves: 0, saves: 0, resumed: false };
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
-    var players = SEATS.map(function (s) { var ph = H.isPhone(s.color); return { name: H.name(s.color), human: ph, color: String(s.seat), skill: ph ? null : H.skill() }; });
+    var players = SEATS.map(function (s) { var ph = H.isPhone(s.color); return { name: H.name(s.color), human: ph, color: String(s.seat), skill: ph ? null : H.skill(s.color) }; });
     // brief 101: the host's Save and continue. kept = the last kept copy of the game; a continued game gives it back here (a throw = "could not be loaded", a new game starts)
     var kept = null;
     if (SAVE && H.saveable({ gv: SAVE.gv, snapshot: function () { return kept; }, text: function () { return SAVE.text(kept); }, restore: function (sn) { G = SAVE.unpack(sn, n, cfg).G; kept = SAVE.pack(G); } })) {
@@ -481,7 +481,7 @@
     function pushAll(playing) { H.pushAll(function (c) { return phoneSt(c, null, playing); }); }
     H.onReconnect(function () { stats.reconnects++; pushAll(busy); });
     H.onTakeOver(function (c) { stats.takes++; var i = ixOf(c); if (i >= 0) G.players[i].human = true; H.push(c, phoneSt(c, null, busy)); renderStand(); });
-    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); if (i >= 0) { G.players[i].human = false; G.players[i].skill = H.skill(); G.players[i].name = H.name(c); var t = tokEls[i] && tokEls[i].querySelector(".cd-ini"); if (t) t.textContent = ini(G.players[i].name); } renderStand(); pushAll(busy); });
+    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); if (i >= 0) { G.players[i].human = false; G.players[i].skill = H.skill(c); G.players[i].name = H.name(c); var t = tokEls[i] && tokEls[i].querySelector(".cd-ini"); if (t) t.textContent = ini(G.players[i].name); } renderStand(); pushAll(busy); });
     // the Victory's rows in the same order as E.standings (the host sorts: winner, s keys bigger first, at smaller first, k)
     H.standings(function () {
       return G.players.map(function (p, s) {

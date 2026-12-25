@@ -1,5 +1,5 @@
 // Offline cache for Snakes and Ladders (bump VERSION to force update)
-const VERSION = "snakes-v19";
+const VERSION = "snakes-v20";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./boards.js", "./engine.js", "./brain.js", "./board.js", "./game.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "../ui/lit.js", "./photo.js", "../ui/photo/snakes/lacquer.webp", "../ui/photo/snakes/table-ph.webp", "../ui/photo/bingo/ball-shade.webp", "../ui/photo/bingo/ball-shine.webp", "../ui/photo/yahtzee/roll-body.webp", "../ui/photo/yahtzee/d1-body.webp", "../ui/photo/yahtzee/d1-under.webp", "../ui/photo/yahtzee/d2-body.webp", "../ui/photo/yahtzee/d2-under.webp", "../ui/photo/yahtzee/d3-body.webp", "../ui/photo/yahtzee/d3-under.webp", "../ui/photo/yahtzee/d4-body.webp", "../ui/photo/yahtzee/d4-under.webp", "../ui/photo/yahtzee/d5-body.webp", "../ui/photo/yahtzee/d5-under.webp", "../ui/photo/yahtzee/d6-body.webp", "../ui/photo/yahtzee/d6-under.webp",

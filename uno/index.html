@@ -377,7 +377,7 @@ const SHORT={classic:"Classic",flip:"Flip",nomercy:"No Mercy",allwild:"All Wild"
 const SV_ICON={ss:"save",ls:"load",std:"reset",sg:"save",lg:"load",au:"resume"};
 // step 10: Computer skill (easy / normal / hard; normal = the new brain, uno/brain.js): saved with the settings and the game; a change from the Menu applies at once; old saves = normal
 function normSkill(v){ return v==="easy"||v==="hard"?v:"normal"; }
-let cfg={version:"classic",over:{},humans:1,cpus:3,speed:"medium",skill:"normal"};
+let cfg={version:"classic",over:{},humans:1,cpus:3,speed:"medium",skill:"normal",sk:[]};
 let G=null,V=null,gen=0,handoffOk=null,ctrl=null,timer=null,lastActor=-1;
 const esc=s=>String(s==null?"":s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 function curOpts(){ return E.versionOpts(cfg.version,cfg.over); }
@@ -446,7 +446,7 @@ function seatNames(){ const hn=humanNames(cfg.humans), names=[]; for(let i=0;i<c
 function drawSeats(){
   const o=curOpts(), hs=$("humanSeg"), cs=$("cpuSeg");
   keepFocus(hs,"data-n",()=>{
-    hs.innerHTML=[1,2,3,4].map(n=>`<button type="button" data-n="${n}" class="${cfg.humans===n?"on":""}" aria-pressed="${cfg.humans===n}">${n}</button>`).join("");
+    hs.innerHTML=[0,1,2,3,4].map(n=>`<button type="button" data-n="${n}" class="${cfg.humans===n?"on":""}" aria-pressed="${cfg.humans===n}">${n}</button>`).join("");
     hs.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.humans=+b.dataset.n; clampSeats(); drawSetup(); }));
   });
   keepFocus(cs,"data-n",()=>{
@@ -493,23 +493,30 @@ function syncRules(){
 $("rulesToggle").addEventListener("click",()=>{ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
 function setSpeedSeg(){ cfg.speed=normSpeed(cfg.speed); window.bgGameSpeed=cfg.speed; $("speedSeg").querySelectorAll("button").forEach(x=>{ const on=x.dataset.s===cfg.speed; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 $("speedSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.speed=b.dataset.s; setSpeedSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("uno",pk); } }));   // applies at once; the running game's save keeps it
-function setSkillSeg(){ cfg.skill=normSkill(cfg.skill); if(G) G.skill=cfg.skill; $("skillSeg").querySelectorAll("button").forEach(x=>{ const on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
-$("skillSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.skill=b.dataset.k; setSkillSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("uno",pk); } }));   // applies at once; the running game's save keeps it
+/* brief 124: EACH COMPUTER ITS OWN SKILL. cfg.sk = ["", "hard", ...] for the 1st, 2nd ... computer ("" = the Computer skill row, "all the same"). The buttons under that row are BGUI.eachSkill (ui/ui.js); Party Mode has the same on its seat cards */
+function skList(a){ return (Array.isArray(a)?a:[]).slice(0,16).map(function(v){ return v?normSkill(v):""; }); }
+function skIn(g){ var k=0, a=cfg.sk||[]; g.players.forEach(function(p){ if(p.human||p.neutral) return; p.skill=a[k++]||cfg.skill; }); }   // every brain reads the player's own skill first
+function skEach(){ var B=BG(); if(!B||!B.eachSkill) return;
+  B.eachSkill({seg:"#skillSeg",n:cfg.cpus,all:cfg.skill,list:cfg.sk,names:G&&!G.over?G.players.filter(function(p){ return !p.human&&!p.neutral; }).map(function(p){ return p.name; }):null,
+    on:function(l,a){ cfg.sk=l; cfg.skill=a; setSkillSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("uno",pk); } }}); }
+function setSkillSeg(){ cfg.skill=normSkill(cfg.skill); if(G){ G.skill=cfg.skill; skIn(G); } $("skillSeg").querySelectorAll("button").forEach(x=>{ const on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); skEach(); }
+$("skillSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ cfg.skill=b.dataset.k; cfg.sk=[]; setSkillSeg(); if(G&&!G.over){ const pk=packG(); if(pk) Saves.auto("uno",pk); } }));   // applies at once; the running game's save keeps it
 setSpeedSeg();
 // the copy follows the device: "Players on this TV" and "the remote" on the TV, the phone wording elsewhere
 function deviceCopy(){
   const tv=onTV(), t=tv?"Players on this TV":"Players on this phone";
   $("humansTitle").textContent=t; $("humanSeg").setAttribute("aria-label",t);
-  $("humansDesc").textContent="Hot seat: pass the "+(tv?"remote":"phone")+" when it's your turn.";
+  $("humansDesc").textContent="0 = watch the computers play. Two or more: pass the "+(tv?"remote":"phone")+" when it's your turn.";
   const tip=$("tip"); if(tip) tip.textContent=tv?"Press OK on a glowing card to play it":"Tap a glowing card to play it · tap the draw pile to draw";
 }
 // the dock: a Start button that confirms the setup ("Start Uno / 4 players · Classic · to 500"); mid-game Resume leads (gold) and
 // "New game" is the secondary beside it. The sub-label breaks only between its "·" parts; its text is unchanged
 function subParts(parts){ return parts.map((s,i)=>'<span class="un-nw">'+esc(s)+(i<parts.length-1?" ·":"")+"</span>").join(" "); }
 function syncStart(){
+  skEach(); { const nc=$("nameCard"), ns=nc&&nc.closest("section"); if(ns) ns.hidden=!cfg.humans; }   // brief 124: nobody plays on this device: no name to type
   const o=curOpts(), tot=cfg.humans+cfg.cpus, rb=$("resumeBtn"), sb=$("startBtn"), resumable=rb.style.display!=="none";
   $("startLabel").textContent=resumable?"New game":"Start Uno";
-  const parts=[tot+" players",SHORT[cfg.version]||"Uno"];
+  const parts=[tot+(cfg.humans?" players":" computers"),SHORT[cfg.version]||"Uno"];
   if(!resumable){ parts.push(o.target>0?"to "+o.target:"one round"); if(changedRules()) parts.push("custom rules"); }
   $("startSub").innerHTML=subParts(parts);
   $("startDock").classList.toggle("has-resume",resumable);
@@ -560,7 +567,7 @@ function barTitle(){
 function packG(){ if(!G) return null; const c=JSON.parse(JSON.stringify(G,(k,v)=>(k==="log"||k==="evq")?undefined:v)); c.log=G.log.slice(-30); c.evq=[]; return {G:c,cfg:JSON.parse(JSON.stringify(cfg)),stats:{ms:Math.round(playMs()),played:stats.played}}; }
 function loadSaved(d){
   gen++; clearTimeout(timer); G=d.G; G.rnd=Math.random; Object.assign(cfg,d.cfg||{}); handoffOk=null; setSpeedSeg();
-  cfg.skill=normSkill((d.cfg||{}).skill||G.skill); G.skill=cfg.skill; if(U.Brain&&U.Brain.afterLoad) U.Brain.afterLoad(G); setSkillSeg();
+  cfg.skill=normSkill((d.cfg||{}).skill||G.skill); cfg.sk=skList((d.cfg||{}).sk); G.skill=cfg.skill; if(U.Brain&&U.Brain.afterLoad) U.Brain.afterLoad(G); setSkillSeg();
   stats=readStats(d.stats); ui.rid=G.over?"":recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; closeBox(); closeHandoff(); closeWin();   // the record book: a loaded game is a new game (fresh id); one that is already over records nothing
   Sound.skip(); startUI(); showSetup(false); drawSetup(); clockOn(); armBack(); drive();
   if(G.roundOver) showRound();   // saved at the end of a round (or by an older version at game over): show the table and its buttons
@@ -581,9 +588,9 @@ if(window.MutationObserver){
   new MutationObserver(()=>{ const B=BG(), m=$("svtoast").textContent; if(luxe()&&B.toast&&m) B.toast(m,{icon:"save",ms:2400}); }).observe($("svtoast"),{childList:true,characterData:true,subtree:true});
 }
 const saveBar=Saves.bar({game:"uno",el:$("svbar"),snapNote:"exactly as it is now",saveToast:"Game saved",
-  getSettings:()=>({version:cfg.version,over:cfg.over,humans:cfg.humans,cpus:cfg.cpus,speed:cfg.speed,skill:cfg.skill}),
-  applySettings:s=>{ cfg.version=s.version||"classic"; cfg.over=s.over||{}; cfg.humans=s.humans||1; cfg.cpus=s.cpus!=null?s.cpus:3; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); setSpeedSeg(); setSkillSeg(); drawSetup(); },
-  standard:()=>{ cfg.version="classic"; cfg.over={}; cfg.humans=1; cfg.cpus=3; cfg.speed="medium"; cfg.skill="normal"; setSpeedSeg(); setSkillSeg(); drawSetup(); },
+  getSettings:()=>({version:cfg.version,over:cfg.over,humans:cfg.humans,cpus:cfg.cpus,speed:cfg.speed,skill:cfg.skill,sk:cfg.sk}),
+  applySettings:s=>{ cfg.version=s.version||"classic"; cfg.over=s.over||{}; cfg.humans=s.humans!=null?s.humans:1; cfg.cpus=s.cpus!=null?s.cpus:3; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.sk=skList(s.sk); setSpeedSeg(); setSkillSeg(); drawSetup(); },
+  standard:()=>{ cfg.version="classic"; cfg.over={}; cfg.humans=1; cfg.cpus=3; cfg.speed="medium"; cfg.skill="normal"; cfg.sk=[]; setSpeedSeg(); setSkillSeg(); drawSetup(); },
   getSnapshot:()=>(G&&!G.over)?packG():null,loadSnapshot:loadSaved});
 
 /* ---- the round table and the hand-off share the sheet machinery ---- */
@@ -634,7 +641,7 @@ function startGame(){
     res=fp.resolve(total,()=>pool.pop(),{rank:v=>typeof v[1]==="number"?v[1]:0});
     dealer=(res.winner-1+total)%total;   // startRound moves the deal one seat on: the high card deals the first round
   }
-  G=E.newGame(Object.assign({names,humans,opts:curOpts()},fp?{dealer}:{})); G.skill=normSkill(cfg.skill); E.startRound(G); handoffOk=null;
+  G=E.newGame(Object.assign({names,humans,opts:curOpts()},fp?{dealer}:{})); G.skill=normSkill(cfg.skill); skIn(G); E.startRound(G); handoffOk=null;
   stats={ms:0,played:0}; ui.rid=recId(); ui.rver=cfg.version; ui.winShown=-1; ui.result=false; closeHandoff();
   startUI(); clockOn();
   if(!fp){ drive(); return; }
@@ -651,6 +658,7 @@ function startGame(){
 function startUI(){
   Skins.apply("uno"); Sound.music("uno");
   if(!ctrl) ctrl=U.Ctrl.create({root:$("uctrl"),toast,send,luxe:true,seatOf:i=>(i%10)+1,seatColor:i=>SEATC[i%SEATC.length],tv:onTV,pulse:()=>!setupShown()&&!document.hidden,gameKey:()=>gen,scrollStrip:phoneSideways});
+  { const t=$("tip"); if(t) t.style.display=G&&!G.players.some(p=>p.human)?"none":""; }   // the computers are being watched: no card to tap
   refresh();
 }
 /* step 11: a phone on its side shows the players as one scrolling row (the panel beside the table is narrow; ui.js scrolls it to whose
@@ -673,7 +681,7 @@ function recordGame(){
     const Us=G.units||G.players.map((p,i)=>[i]), wu=G.winner, tally=G.o.scoring==="tally", pl=[];
     const order=Us.map((u,k)=>({u:u,k:k,sc:(G.uscore[k])|0})).sort((a,b)=>(a.k===wu?-1:b.k===wu?1:0)||(tally?a.sc-b.sc:b.sc-a.sc)||(a.k-b.k));
     const v=E.VERSIONS.filter(x=>x.id===ui.rver)[0]||E.VERSIONS[0], hum=G.players.filter(p=>p.human).length;
-    order.forEach((r,i)=>r.u.forEach(pi=>{ const p=G.players[pi]; pl.push({name:p.name,cpu:!p.human,skill:p.human?null:normSkill(G.skill),place:r.k===wu?1:i+1,score:r.sc,text:r.sc+" pts"}); }));
+    order.forEach((r,i)=>r.u.forEach(pi=>{ const p=G.players[pi]; pl.push({name:p.name,cpu:!p.human,skill:p.human?null:normSkill(p.skill||G.skill),place:r.k===wu?1:i+1,score:r.sc,text:r.sc+" pts"}); }));
     Records.add({game:"uno",ver:v.id,vname:v.name,mode:hum>1?"hot":"solo",gid:ui.rid,mins:Math.round(playMs()/60000),players:pl});
   }catch(e){}
 }
@@ -781,6 +789,11 @@ function showRound(){
   // the Menu: between rounds Resume brings this table back; after the last round it offers "See the result" until the Victory has opened
   $("rbMenu").addEventListener("click",()=>{ closeBox(); $("menuBtn").click(); });
 }
+
+/* brief 124: nobody plays on this device (0 people = watch the computers play): the round table goes on by itself after a while, as in the newer games; a tap goes on at once */
+let watchN=0;
+setInterval(()=>{ const on=G&&G.roundOver&&!setupShown()&&!document.hidden&&!G.players.some(p=>p.human)&&$("roundBox").classList.contains("show"), b=on?($("rbNext")||$("rbResult")):null;
+  if(!b){ watchN=0; return; } if(++watchN>=9*speedFactor()){ watchN=0; b.click(); } },1000);
 
 /* ---------------- the Victory screen: the trophy, the ray wheel and confetti (BGUI.win + BGUI.celebrate) with real numbers ---------------- */
 function openWin(){

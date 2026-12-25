@@ -876,8 +876,13 @@ function recordGame(){
         return {name:r.name, cpu:!p.human, skill:k==="medium"?"normal":k, place:win(r)?1:i+1, text:(r.cols?r.cols.map(function(c){ return c.total; }).join(" + ")+" = "+r.total:r.total+(r.total===1?" point":" points"))+(rows.filter(function(x){ return x.place===r.place; }).length>1?" \u00b7 tied "+ordn(r.place):""), score:r.total}; })});
   }catch(e){}
 }
+/* one player alone: the best score this player had before in this Version, from the record book (null = none yet); read before this game goes into the book. The words are the engine's: the Party TV says the same */
+function bestBefore() {
+  var b = null; try { if (G.n === 1 && isHuman(0) && window.Records && Records.summary) Records.summary({ game: GAME, ver: G.o.version }).byPlayer.forEach(function (x) { if (!x.cpu && x.name.toLowerCase() === String(G.players[0].name).trim().toLowerCase() && typeof x.bestScore === "number") b = x.bestScore; }); } catch (e) { }
+  return b;
+}
 function finishGame() {
-  if (ui.finished === gen) return; ui.finished = gen; recordGame();
+  if (ui.finished === gen) return; ui.finished = gen; ui.bestWas = bestBefore(); recordGame();
   try { var br = BR(); if (br && br.finish) br.finish(G); } catch (e) { }
   Saves.del(GAME, "auto"); clockOff(); ui.cpuRun = false; ui.thinking = -1;
   syncControls();
@@ -890,7 +895,7 @@ function openWin() {
   var ms = playMs(), min = Math.round(ms / 60000), rows = E.standings(G), ws = G.winners, single = nHumans() === 1, tied = ws.length > 1;
   $("winEyebrow").textContent = "Game over · " + (min < 1 ? "under a minute" : min === 1 ? "1 minute" : min + " minutes");
   $("winTitle").textContent = G.n === 1 ? "Final score " + G.tot[0] : tied ? "A tie at the top" : (isHuman(G.winner) && single) ? "Victory" : nm(G.winner) + vb(G.winner, " win", " wins");
-  $("winSub").textContent = "All " + G.R + " boxes are filled" + (G.n === 1 ? ". " + nm(0) + vb(0, " scored ", " scored ") + G.tot[0] + "." : ": the highest total wins. " + resultLine());
+  $("winSub").textContent = "All " + G.R + " boxes are filled" + (G.n === 1 ? ". " + nm(0) + vb(0, " scored ", " scored ") + G.tot[0] + "." + (isHuman(0) && E.soloWords ? " " + E.soloWords(G.tot[0], ui.bestWas == null ? null : ui.bestWas) : "") : ": the highest total wins. " + resultLine());
   $("winList").classList.toggle("is-t3", isTriple());
   $("winList").innerHTML = rows.map(function (r) {
     var shared = rows.filter(function (x) { return x.place === r.place; }).length > 1, mark = r.place + (shared ? "=" : "");
