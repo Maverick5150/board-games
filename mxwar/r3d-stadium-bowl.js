@@ -1,17 +1,18 @@
 /* MOTOCROSS WAR 3D — THE STADIUM BOWL (owner: stadium): the enormous lit stadium of the cover. A deep three-tier bowl lofted round the floor
    (lower seats, a cross aisle, upper lower-seats, the concourse and its LED ribbon, the suites' windows, the cantilever, the upper deck, the rim
-   with its ribbon and a roof edge of lights), a crowd of tens of thousands drawn by a shader from a 64-person atlas (every seat its own person,
-   cheering groups, a wave rolling round the bowl, camera flashes), the ad boards round the floor, light towers with banks of floodlights and
+   with its ribbon and a roof edge of lights), a crowd of tens of thousands (r3d-crowd.js: our own studio people, one card a seat on the lower tier, rows of
+   them on the slopes above; they follow the leader and get up), the ad boards round the floor, light towers with banks of floodlights and
    their glow and flares, big video boards (lap, leader, race clock), haze cones from the banks. ES module on three.js r160 (vendored at
-   ui/vendor). Original art only: every texture is drawn in code (r3d-stadium-art.js).
-   stadium(C, look, q, root, ctx) -> {cx, cz, frame(dt, tw, cam, T, lap, len, leaderNum), board}. q = quality options (q.lo = Reduce effects / the Stick;
+   ui/vendor). Original art only: every texture but the people is drawn in code (r3d-stadium-art.js).
+   stadium(C, look, q, root, ctx) -> {cx, cz, frame(dt, tw, cam, T, lap, len, leaderNum, RST, leader, done), board}. q = quality options (q.lo = Reduce effects / the Stick;
    optional tier fields, all with defaults from q.lo: q.segs, q.fancy, q.towers, q.haze). The bowl's footprint is a superellipse (e = 6) round the floor:
    r3d-cams.js keeps cameras inside a smaller one (e = 4), so every camera stays inside. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,canvas,tex,rngf,merge,paint,xf,clear} from "./r3d-util.js";
 import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
-import {CROWD,crowdAtlas,boardsTex,ribbonTex,suitesTex,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
+import {crowdState,crowdRows,seatCards} from "./r3d-crowd.js";
+import {boardsTex,ribbonTex,suitesTex,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
 
 const sgn=v=>v<0?-1:1;
 /* Reduce effects or reduced motion (the page's own attributes, as game.js sets them): the world stays still */
@@ -55,119 +56,6 @@ function loft(M,LV,segs,pr,sub,fn){
   for(let s=0;s<sub;s++) for(let i=0;i<segs;i++) M.quad(rows[s][i],rows[s][i+1],rows[s+1][i],rows[s+1][i+1]);
 }
 
-/* the night crowd's tops (linear RGB): every seat's shirt is recoloured from this palette by a hash (the atlas draws shirts grey and marks them in alpha:
-   r3d-stadium-art.js SHIRT_GREY). PAL_MEAN is its weighted mean (the far crowd's colour). Shared by the slope, the near cards and the near people. */
-const PAL_GLSL=`
-vec3 shirtCol(float h,float k){
-  vec3 c=vec3(0.014,0.014,0.018)+vec3(0.026)*k;                 /* 30% black and charcoal */
-  if(h>0.30) c=vec3(0.018,0.026,0.075)*(0.8+0.4*k);             /* navy */
-  if(h>0.40) c=vec3(0.50,0.50,0.52)*(0.62+0.38*k);              /* white, light grey */
-  if(h>0.52) c=vec3(0.10,0.10,0.11)*(0.8+0.4*k);                /* mid grey */
-  if(h>0.58) c=vec3(0.62,0.025,0.03)*(0.55+0.45*k);             /* the war red: the crowd's colour */
-  if(h>0.72) c=vec3(0.03,0.07,0.26);                            /* royal blue, muted */
-  if(h>0.78) c=vec3(0.45,0.30,0.03);                            /* gold */
-  if(h>0.82) c=vec3(0.03,0.12,0.04);                            /* dark green */
-  if(h>0.86) c=vec3(0.45,0.12,0.02);                            /* orange */
-  if(h>0.89) c=vec3(0.18,0.02,0.03);                            /* maroon */
-  if(h>0.92) c=vec3(0.30,0.22,0.12);                            /* tan */
-  if(h>0.95) c=vec3(0.02,0.12,0.12);                            /* teal */
-  if(h>0.975) c=k>0.5?vec3(0.35,0.55,0.03):vec3(0.16,0.04,0.26); /* a rare bright pop */
-  return c;
-}
-const vec3 PAL_MEAN=vec3(0.195,0.119,0.103);
-uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
-float rnd(uvec2 p,uint k){ return float(pcg(p.x*1973u+p.y*9277u+k*26699u+1u))*(1.0/4294967295.0); }`;
-/* three.js' fog, weaker on the crowd (uFogK): the stadium air is lit by the floodlights, the far stands must not sink into the night (milestone 2: the upper decks read dark) */
-const FOG_K=`#ifdef USE_FOG
-	#ifdef FOG_EXP2
-		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-	#else
-		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
-	#endif
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor*uFogK );
-#endif`;
-/* the crowd: every seat is one person from the atlas, picked by a hash of its place: no repeating wallpaper. Basic material (the floodlights are
-   baked into the vertex colour per row and per place round the bowl: warm pools by the light banks, a cool night level, the floor's bounce), the person lookup
-   replaces the map fragment. Milestone 2: every shirt recoloured per seat from the palette; poses on every tier (5.5% arms up, 6% standing, 6.5% filming);
-   a LOW-PASS by distance (a seat under a pixel shows the crowd's mean colour per section, no per-seat noise: the far decks no longer crawl); the wave and a slow
-   section shimmer reach the far decks; camera flashes in coarser cells far away (still at least a pixel). FANCY: cheering groups, the wave's arms, sway. */
-function crowdMaterial(atlas,U,fancy,animNow,twink){
-  const m=new THREE.MeshBasicMaterial({map:atlas,vertexColors:true,side:THREE.DoubleSide});
-  m.defines=fancy?{FANCY:1}:twink?{TWINK:1}:{};   /* TWINK (the tiers without crowd animation: FIRE TV, BALANCED): only the phone flashes, a hash a pixel, no wave or sway */
-  m.onBeforeCompile=sh=>{
-    sh.uniforms.uTime=U.uTime; sh.uniforms.uGain=U.uGain; sh.uniforms.uFogK=U.uFogK; sh.uniforms.uNear=U.uNear; sh.uniforms.uLp=U.uLp;
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec2 aRing; varying vec2 vRing;").replace("#include <begin_vertex>","#include <begin_vertex>\n vRing=aRing;");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vRing; uniform float uTime; uniform float uGain; uniform float uFogK; uniform vec2 uNear; uniform vec2 uLp;\n"+PAL_GLSL)
-    .replace("#include <fog_fragment>",FOG_K)
-    .replace("#include <map_fragment>",`
-#ifdef USE_MAP
-{
-  vec2 cu=vMapUv; vec2 gx=dFdx(cu), gy=dFdy(cu); float fw=max(length(gx),length(gy)), fwy=max(abs(gx.y),abs(gy.y));
-  vec2 id=floor(cu); vec2 f=cu-id; uvec2 ui=uvec2(id);
-  float r0=rnd(ui,0u), r1=rnd(ui,1u), r2=rnd(ui,2u), r3=rnd(ui,3u), r4=rnd(ui,4u);
-  float ar=fract(vRing.x*44.0); bool aisle=ar<vRing.y;
-  float blk=rnd(uvec2(floor(id.x/28.0),floor(id.y/9.0)),5u), sec=0.84+0.32*blk;
-  /* milestone 2: three regimes by the size of a seat on the screen (fw = seats a pixel): the person's sprite (a seat over 3 px); the SEAT'S OWN colour (its shirt, a pixel or two:
-     a fine speckle in rows, heads lit above the shadowed riser); further, the speckle's contrast falls to 30% round the block's mean (several seats a pixel: a calm grain, little crawl).
-     (A fade straight to the atlas' mean, or to the block's mean, read as a flat grey: an empty stand.) */
-  float l1=smoothstep(0.35,0.9,fw), l2=smoothstep(uLp.x,uLp.y,fw);
-  float rowK=mix(mix(1.3,0.5,smoothstep(0.45,0.9,f.y)),1.0,smoothstep(0.35,0.8,fwy));
-  vec3 blockC=(vec3(0.035)+0.30*PAL_MEAN)*sec*vec3(1.08,1.0,0.9);
-  float wave=0.0;
-#ifdef FANCY
-  float wp=fract(vRing.x*3.0-uTime*0.045); wave=smoothstep(0.0,0.015,wp)*(1.0-smoothstep(0.05,0.09,wp));
-  blockC*=1.0+0.05*sin(uTime*0.6+blk*40.0)+0.45*wave;
-#endif
-  bool under=id.y>=uNear.x&&id.y<uNear.y;   /* a row where the 3D people stand: its own seats show empty under them */
-  vec3 col;
-  if(aisle){
-    vec2 fa=vec2(clamp(ar/vRing.y,0.03,0.97),clamp(f.y,0.015,0.985));
-    vec4 sa=textureGrad(map,(vec2(6.0,0.0)+fa)/8.0,gx*0.16,gy*0.16);
-    col=mix(mix(sa.rgb,vec3(0.05,0.048,0.055),l1),blockC*0.7,l2*0.7);
-  } else {
-    float arms=0.0;
-#ifdef FANCY
-    float fld=sin(id.x*0.09+uTime*0.37)+sin(id.y*0.17-uTime*0.29)+sin((id.x+id.y*1.7)*0.06+uTime*0.21);
-    arms=max(wave,step(2.3,fld+(r2-0.5)*0.6));
-#endif
-    bool empty=under||r0<0.035;
-    int sp;
-    if(empty) sp=60+int(r1*2.0);
-    else if(arms>0.5||r0>0.945) sp=36+int(r1*12.0);
-    else if(r0<0.10) sp=48+int(r1*8.0);
-    else if(r0<0.16) sp=56+int(r1*4.0);
-    else if(r0<0.165) sp=63;
-    else sp=int(r1*36.0);
-    vec2 fl=f;
-#ifdef FANCY
-    fl.x+=sin(uTime*(0.9+r2*0.6)+r2*40.0)*0.03;
-#endif
-    if(r2>0.5) fl.x=1.0-fl.x;
-    fl=clamp(fl,0.015,0.985);
-    vec2 a0=vec2(float(sp-(sp/8)*8),7.0-float(sp/8));
-    vec4 s=textureGrad(map,(a0+fl)/8.0,gx*0.16,gy*0.16);
-    float mk=clamp((1.0-s.a)*2.0,0.0,1.0), shd=(0.78+0.3*r3)*sec;
-    s.rgb=mix(s.rgb,s.rgb*shirtCol(r4,r3)*2.09,mk)*shd;
-    vec3 seatC=(empty?vec3(0.03):vec3(0.035)+0.30*shirtCol(r4,r3))*shd*rowK;
-    col=mix(s.rgb,seatC,l1); col=blockC+(col-blockC)*(1.0-0.7*l2);   /* far away the seats keep 30% of their contrast: a crowd's grain, not a flat grey (a flat block mean read as empty concrete) */
-#if defined(FANCY)||defined(TWINK)
-    if(!under){
-      float g=fw>0.6?3.0:1.0; vec2 c2=cu/vec2(g,g*0.66); vec2 i2=floor(c2); vec2 f2=c2-i2; uvec2 u2=uvec2(i2);
-      float tt=uTime*1.7+rnd(u2,2u)*137.0; uint ti=uint(floor(tt)); float kk=fract(tt);
-      float fon=step(0.991,rnd(u2,ti+31u));   /* about 0.9% of the cells: dozens of phone flashes in a wide frame (the QD: more pops) */
-      float spot=1.0-smoothstep(0.0,0.3,length((f2-vec2(0.5,0.72))*vec2(0.6,0.9)));
-      col+=vec3(1.0,0.96,0.88)*fon*exp(-kk*5.0)*spot*7.0;
-    }
-#endif
-  }
-  diffuseColor.rgb*=col*uGain;
-}
-#endif`);
-  };
-  m.customProgramCacheKey=()=>"mx-crowd2"+(m.defines&&m.defines.FANCY?"F":m.defines&&m.defines.TWINK?"T":"");
-  return m;
-}
-
 /* a sprite glow: instanced camera-facing quads (soft light or starburst from the sheet), additive; per instance: position + size (the matrix), a tint (instance colour), the sprite and a
    twinkle. Tone mapping and the colour space are the frame's own (so the glow looks the same drawn directly or through a post chain). */
 export function glowSprites(sheet,list,U){
@@ -185,116 +73,6 @@ void main(){ vec2 uv=vec2(vUv.x*0.5+0.5*vK,vUv.y); vec4 t=texture2D(map,uv); gl_
   list.forEach((g,i)=>{ M.makeScale(g.s,g.s,g.s); M.setPosition(g.x,g.y,g.z); m.setMatrixAt(i,M); c.setRGB(g.r,g.g,g.b); m.setColorAt(i,c); kind[i]=g.k||0; amp[i]=g.a==null?1:g.a; ph[i]=g.p==null?(i*0.6180339)%1:g.p; });
   geo.setAttribute("aKind",new THREE.InstancedBufferAttribute(kind,1)); geo.setAttribute("aAmp",new THREE.InstancedBufferAttribute(amp,1)); geo.setAttribute("aPh",new THREE.InstancedBufferAttribute(ph,1));
   mat.userData.hdr=true; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.renderOrder=5; return m;   /* userData.hdr: already written for the HDR chain (the lead's L.apply leaves it alone) */
-}
-
-/* the near rows: upright cut-out people standing on the slope (one card per seat, facing the floor): they overlap like a real crowd, bob, sway, cheer and flash; the lookup is
-   the same hash idea as the slope's shader. Fog, tone mapping and the colour space are the frame's own. */
-function crowdCards(ring,LV,pr,segs,U,atlasCut,lightFn,band,skipRows,maxRows){
-  const slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/CROWD.row)), nA=44, aw=1.2*CROWD.seat, list=[], R=rngf(8821);
-  for(let r=0;r<rows;r++){ const t=(r+0.5)/rows, d=pr[0]+(pr[2]-pr[0])*t, y=pr[1]+(pr[3]-pr[1])*t, L=LV(d), aisleW=aw*nA/L.len; let i=0;
-    for(let s=0.3;s<L.len-0.3;s+=CROWD.seat){ while(i<segs-1&&L.U[i+1]<s) i++; const f=(s-L.U[i])/((L.U[i+1]-L.U[i])||1), rf=(i+f)/segs; if(((rf*nA)%1)<aisleW) continue;
-      const x=L.X[i]+(L.X[i+1]-L.X[i])*f, z=L.Z[i]+(L.Z[i+1]-L.Z[i])*f, p0=ring.pts[i], p1=ring.pts[(i+1)%segs]; let nx=p0.nx+(p1.nx-p0.nx)*f, nz=p0.nz+(p1.nz-p0.nz)*f; const nl=Math.hypot(nx,nz)||1; nx/=nl; nz/=nl;
-      const jx=(R()-0.5)*0.12, jd=(R()-0.5)*0.14, a=R(), b=R(), c=R();
-      if(r<(skipRows||0)) continue;   /* (the first rows are the near people: nearPeople) */
-      if(maxRows&&r>=maxRows) continue;   /* (FIRE TV: only the first rows stand up as cards) */
-      list.push({x:x-nz*jx+nx*jd,y:y,z:z+nx*jx+nz*jd,th:Math.atan2(-nx,-nz),L:lightFn(band,t,rf,L.len),rf:rf,a:a,b:b,c:c}); } }
-  const n=list.length, geo=new THREE.PlaneGeometry(1,1); geo.translate(0,0.5,0);
-  const uni=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{map:{value:atlasCut}}]); uni.uTime=U.uTime; uni.uGain=U.uGainC||U.uGain; uni.uFogK=U.uFogK;
-  /* milestone 2: the shirt recoloured per person (the atlas' alpha: 0 empty, 0.62 shirt, 1 the rest), poses on every tier, the light of the place (instance colour =
-     the baked floodlight level), and the cards sink into the slope beyond 60-115 m (each is then a pixel or two: the slope's own low-passed crowd takes over, no noise) */
-  const mat=new THREE.ShaderMaterial({uniforms:uni,fog:true,side:THREE.DoubleSide,
-    vertexShader:`attribute vec4 aInst; varying vec2 vUv; varying vec3 vCol; varying float vY; varying vec2 vSh; uniform float uTime;
-#include <fog_pars_vertex>
-void main(){
-  float s0=aInst.x, s1=aInst.y, s2=aInst.z; vec3 wp=instanceMatrix[3].xyz;
-  float ph=fract(aInst.w*3.0-uTime*0.045); float wave=smoothstep(0.0,0.015,ph)*(1.0-smoothstep(0.05,0.09,ph));
-  float fld=sin(wp.x*0.11+uTime*0.37)+sin(wp.z*0.13-uTime*0.29)+sin((wp.x+wp.z)*0.07+uTime*0.21);
-  float arms=max(wave,step(2.3,fld+(s2-0.5)*0.6));
-  int sp;
-  if(arms>0.5||s0>0.945) sp=36+int(s1*12.0); else if(s0<0.065) sp=48+int(s1*8.0); else if(s0<0.125) sp=56+int(s1*4.0); else sp=int(s1*36.0);
-  vec2 a0=vec2(float(sp-(sp/8)*8),7.0-float(sp/8)); vec2 q=uv; if(s2>0.5) q.x=1.0-q.x; q=clamp(q,0.012,0.988);
-  vUv=(a0+q)/8.0; vCol=instanceColor; vY=uv.y; vSh=vec2(fract(s1*7.31+s2*3.7),fract(s0*5.13+s1*1.9));
-  float bob=arms*0.07*abs(sin(uTime*5.0+s1*40.0)); float sway=sin(uTime*(0.9+s2*0.6)+s2*40.0)*0.03;
-  vec4 cpos=modelViewMatrix*instanceMatrix[3]; float sink=1.0-smoothstep(60.0,115.0,-cpos.z);
-  vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position.x+sway,(position.y+bob)*sink,position.z,1.0);
-  gl_Position=projectionMatrix*mvPosition;
-#include <fog_vertex>
-}`,
-    fragmentShader:`uniform sampler2D map; uniform float uGain; uniform float uFogK; varying vec2 vUv; varying vec3 vCol; varying float vY; varying vec2 vSh;
-#include <fog_pars_fragment>
-${PAL_GLSL}
-void main(){ vec4 t=texture2D(map,vUv); if(t.a<0.3) discard;
-  float mk=clamp((0.9-t.a)*4.0,0.0,1.0); vec3 c=mix(t.rgb,t.rgb*shirtCol(vSh.x,vSh.y)*2.09,mk);
-  if(!gl_FrontFacing) c=mix(c,vec3(0.02,0.016,0.013)+c*0.12,smoothstep(0.62,0.72,vY)*(1.0-mk));   /* seen from behind (a camera in the stands above them): the backs of their heads */
-  gl_FragColor=vec4(c*vCol*uGain*0.86*mix(0.5,1.0,smoothstep(0.0,0.5,vY)),1.0);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-${FOG_K}
-}`});
-  const m=new THREE.InstancedMesh(geo,mat,n), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), P=new THREE.Vector3(), S=new THREE.Vector3(0.62,0.95,1), Y=new THREE.Vector3(0,1,0), c=new THREE.Color(), inst=new Float32Array(n*4);
-  list.forEach((g,i)=>{ Q.setFromAxisAngle(Y,g.th); P.set(g.x,g.y,g.z); M.compose(P,Q,S); m.setMatrixAt(i,M); c.setRGB(g.L[0],g.L[1],g.L[2]); m.setColorAt(i,c); inst[i*4]=g.a; inst[i*4+1]=g.b; inst[i*4+2]=g.c; inst[i*4+3]=g.rf; });
-  geo.setAttribute("aInst",new THREE.InstancedBufferAttribute(inst,4)); m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; return m;
-}
-
-/* the first rows as real people (milestone 2, HIGH / ULTRA): instanced low-poly bodies (a tapered torso with shoulders, a head with hair, two arms on shoulder pivots:
-   36 triangles), facing the floor, shirt and skin from the same palette, lit by the floodlights (a key from above the far banks, the place's baked light); arms
-   rest, one waves, some pump both fists, everybody's go up when the wave passes; a few stand. They sink into the slope beyond 60-115 m like the cards. ONE draw call.
-   (36 triangles a person in the paused first try: facets and a diamond head; now 47 with smooth shading.) */
-function nearPeople(ring,LV,pr,segs,U,lightFn,nRows){
-  const slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/CROWD.row)), nA=44, aw=1.2*CROWD.seat, list=[], R=rngf(8821);
-  for(let r=0;r<Math.min(nRows,rows);r++){ const t=(r+0.5)/rows, d=pr[0]+(pr[2]-pr[0])*t, y=pr[1]+(pr[3]-pr[1])*t, L=LV(d), aisleW=aw*nA/L.len; let i=0;
-    for(let s=0.3;s<L.len-0.3;s+=CROWD.seat){ while(i<segs-1&&L.U[i+1]<s) i++; const f=(s-L.U[i])/((L.U[i+1]-L.U[i])||1), rf=(i+f)/segs; if(((rf*nA)%1)<aisleW) continue;
-      const x=L.X[i]+(L.X[i+1]-L.X[i])*f, z=L.Z[i]+(L.Z[i+1]-L.Z[i])*f, p0=ring.pts[i], p1=ring.pts[(i+1)%segs]; let nx=p0.nx+(p1.nx-p0.nx)*f, nz=p0.nz+(p1.nz-p0.nz)*f; const nl=Math.hypot(nx,nz)||1; nx/=nl; nz/=nl;
-      const jx=(R()-0.5)*0.12, jd=(R()-0.5)*0.14, a=R(), b=R(), c=R();
-      if(a<0.04) continue;   /* an empty seat */
-      list.push({x:x-nz*jx+nx*jd,y:y,z:z+nx*jx+nz*jd,th:Math.atan2(-nx,-nz)+(c-0.5)*0.5,L:lightFn(0,t,rf,L.len),a:a,b:b,c:c,rf:rf}); } }
-  /* the body in person space (+z = the front, toward the floor; y = 0 the seat): colour.r = the part (0 torso, 1 head, 2 left arm, 3 right arm) */
-  /* smooth normals (each part keeps its own: a rounded body under the lights, not facets): a 5-sided torso with a top, a 5 x 3 head, 3-sided arms: 47 triangles */
-  const torso=new THREE.CylinderGeometry(0.215,0.16,0.5,5,1,true); torso.rotateY(Math.PI/10); torso.scale(1,1,0.6); torso.translate(0,0.27,0);
-  const top=new THREE.CircleGeometry(0.215,5); top.rotateX(-Math.PI/2); top.scale(1,1,0.6); top.translate(0,0.52,0);   /* the shoulders' top (no bottom cap: they sit on a seat) */
-  const head=new THREE.SphereGeometry(0.105,5,3); head.scale(0.92,1.12,1.0); head.translate(0,0.68,0.01);
-  const arm=s=>{ const g=new THREE.CylinderGeometry(0.068,0.05,0.52,3,1,true); g.translate(0,-0.26,0); g.translate(s*0.215,0.47,0.0); return g; };
-  const parts=[paint(torso,[0,0,0]),paint(top,[0,0,0]),paint(head,[1,0,0]),paint(arm(-1),[2,0,0]),paint(arm(1),[3,0,0])], geo=merge(parts);
-  const n=list.length;
-  const uni=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{}]); uni.uTime=U.uTime; uni.uGain=U.uGainC||U.uGain; uni.uFogK=U.uFogK;
-  const mat=new THREE.ShaderMaterial({uniforms:uni,fog:true,vertexColors:true,
-    vertexShader:`attribute vec4 aP; varying vec3 vCol; varying vec3 vN; varying float vPart; varying float vHy; varying float vPy; varying vec2 vSh; uniform float uTime;
-#include <fog_pars_vertex>
-void main(){
-  vec3 p=position, nn=normal; float part=color.r;
-  float stand=step(0.9,fract(aP.y*13.7)); p.y+=stand*0.32;
-  float ph=fract(aP.w*3.0-uTime*0.045); float wave=smoothstep(0.0,0.015,ph)*(1.0-smoothstep(0.05,0.09,ph));
-  if(part>1.5){ float side=part<2.5?-1.0:1.0, th=0.16;
-    if(aP.x<0.16&&side>0.0) th=2.45+0.5*sin(uTime*6.0+aP.z*30.0);
-    else if(aP.x>=0.16&&aP.x<0.25) th=2.75+0.3*sin(uTime*7.5+aP.z*20.0);
-    th=max(th,wave*2.9);
-    vec2 sh=vec2(side*0.215,0.47+stand*0.32); vec2 q=p.xy-sh; float c=cos(th*side), s=sin(th*side);
-    p.xy=sh+vec2(c*q.x-s*q.y,s*q.x+c*q.y); nn.xy=vec2(c*nn.x-s*nn.y,s*nn.x+c*nn.y); }
-  p.y+=wave*0.12*(part<1.5?1.0:1.0);
-  vec4 cpos=modelViewMatrix*instanceMatrix[3]; float sink=1.0-smoothstep(60.0,115.0,-cpos.z);
-  p.y*=sink;
-  vCol=instanceColor; vN=nn; vPart=part; vHy=position.y-0.68; vPy=position.y; vSh=vec2(fract(aP.y*7.31+aP.z*3.7),fract(aP.x*5.13+aP.y*1.9));
-  vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
-#include <fog_vertex>
-}`,
-    fragmentShader:`uniform float uGain; uniform float uFogK; varying vec3 vCol; varying vec3 vN; varying float vPart; varying float vHy; varying float vPy; varying vec2 vSh;
-#include <fog_pars_fragment>
-${PAL_GLSL}
-void main(){
-  vec3 alb=shirtCol(vSh.x,vSh.y);
-  if(vPart>0.5&&vPart<1.5){ float sk=fract(vSh.x*9.7+vSh.y*3.1); alb=mix(vec3(0.62,0.40,0.27),vec3(0.10,0.05,0.03),sk*sk);
-    if(vHy>0.035) alb=mix(vec3(0.012,0.009,0.007),vec3(0.30,0.20,0.10),step(0.8,fract(vSh.y*11.3))); }
-  if(vPart>1.5&&vPy<0.2){ float sk=fract(vSh.x*9.7+vSh.y*3.1); alb=mix(vec3(0.62,0.40,0.27),vec3(0.10,0.05,0.03),sk*sk); }   /* the forearms and hands */
-  vec3 n=normalize(vN); float sh=0.5+0.55*max(dot(n,normalize(vec3(0.0,0.72,0.69))),0.0)+0.15*max(dot(n,normalize(vec3(0.0,0.3,-0.95))),0.0);
-  gl_FragColor=vec4(alb*sh*vCol*uGain*0.8,1.0);   /* (as bright as the cards behind them: the first try was half as bright, a dark row) */
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-${FOG_K}
-}`});
-  /* ONE draw call for the whole ring (measured: 8 frustum-culled sectors cost +6-8 draw calls in the wide and chase frames, where most sectors are in view, and saved few triangles) */
-  const m=new THREE.InstancedMesh(geo,mat,n), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), P=new THREE.Vector3(), S=new THREE.Vector3(1,1,1), Y=new THREE.Vector3(0,1,0), c=new THREE.Color(), inst=new Float32Array(n*4);
-  list.forEach((g,i)=>{ Q.setFromAxisAngle(Y,g.th); P.set(g.x,g.y+0.42,g.z); M.compose(P,Q,S); m.setMatrixAt(i,M); c.setRGB(g.L[0],g.L[1],g.L[2]); m.setColorAt(i,c); inst[i*4]=g.a; inst[i*4+1]=g.b; inst[i*4+2]=g.c; inst[i*4+3]=g.rf; });
-  geo.setAttribute("aP",new THREE.InstancedBufferAttribute(inst,4)); m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.name="mx-near-people"; return m;
 }
 
 export function stadium(C,look,q,root,ctx){
@@ -325,37 +103,23 @@ export function stadium(C,look,q,root,ctx){
      lamps under the decks: brighter where a bank is, darker between them), the upper rows nearer the banks, the floor's warm bounce on the first rows. Baked
      per vertex (the slope) or per person (the cards, the near people): no per-pixel lights. ---- */
   const towerF=[]; for(let k=0;k<nTow;k++) towerF.push((((k+0.5)/nTow+0.037)%1+1)%1);
-  const COOL=[0.80,0.86,1.0], WARM=[1.0,0.79,0.55], lightK=lo?1.12:1.0;
+  const lightK=lo?1.12:1.0;
   function poolAt(rf,len){ const sg=Math.max(18,0.36*len/nTow); let s=0; for(const f of towerF){ let d=Math.abs(rf-f); d=Math.min(d,1-d)*len; s+=Math.exp(-(d*d)/(sg*sg)); } return Math.min(1.25,s); }
+  /* -> [how much of the cool level, how much of the warm pools] (their colours: r3d-crowd.js COOL, WARM) */
   function lightAt(band,t,rf,len){ const p=poolAt(rf,len), w=0.92+0.08*Math.sin(rf*Math.PI*2*7+0.7)+0.05*Math.sin(rf*Math.PI*2*17); let base,pw;
     if(band===0){ base=0.95+0.22*(1-t); pw=0.5; } else if(band===1){ base=0.86; pw=0.62; } else { base=0.66+0.12*t; pw=0.5+0.7*t; }
-    const k=lightK*w; return [k*(base*COOL[0]+pw*p*WARM[0]),k*(base*COOL[1]+pw*p*WARM[1]),k*(base*COOL[2]+pw*p*WARM[2])]; }
-  U.uGain={value:lo?0.68:1.0}; U.uGainC={value:lo?1.05:1.18}; U.uFogK={value:0.55}; U.uNear={value:new THREE.Vector2(0,0)}; U.uLp={value:lo?new THREE.Vector2(1.0,3.0):new THREE.Vector2(1.2,3.5)};   /* calibrated against the tone curve: the stands land near luma 45-55 (milestone 1: about 30) */
-  /* ---- the crowd: three lofted strips of seats ---- */
-  const MC=Mesher();
-  const crowdBand=(pr,sub,band,uoff,voff)=>{ const slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/CROWD.row)), nA=44;
-    loft(MC,LV,segs,pr,sub,(t,r,Uu,o)=>{ const Lv=LV(pr[0]+(pr[2]-pr[0])*t), c=lightAt(band,t,r,Lv.len); o.u=Uu/CROWD.seat+uoff; o.v=t*rows+voff; o.r=c[0]; o.g=c[1]; o.b=c[2]; o.ar=1.2*CROWD.seat*nA/Lv.len; }); };
-  crowdBand(PR.low1,6,0,37.1,11.0);
-  crowdBand(PR.low2,6,1,521.3,63.0);
-  crowdBand(PR.up,8,2,1042.7,121.0);
-  /* the twinkle of phone flashes on the tiers without crowd animation; never with Reduce effects or reduced motion (those ask for a still world) */
-  const twink=!fancy&&(q.twinkle!=null?!!q.twinkle:!stillWorld());
-  let animOn=fancy; const atlas=crowdAtlas(lo), cm=crowdMaterial(atlas,U,fancy,()=>animOn,twink);
-  const bowl=new THREE.Mesh(MC.geo(),cm); bowl.frustumCulled=false; root.add(bowl);
-  const nearRows=q.nearPeople!=null?q.nearPeople:((det>=1&&!lo)?(q.tier==="ultra"?3:2):0);   /* the first rows as 3D people: HIGH 2 rows, ULTRA 3 */
-  if(nCards>0){ const cut=crowdAtlas(false,true); const c1=crowdCards(ring,LV,PR.low1,segs,U,cut,lightAt,0,nearRows); root.add(c1);
-    if(nCards>1) root.add(crowdCards(ring,LV,PR.low2,segs,U,cut,lightAt,1,0)); }
-  if(nearRows){ root.add(nearPeople(ring,LV,PR.low1,segs,U,lightAt,nearRows)); U.uNear.value.set(11,11+nearRows); }   /* (11: the first row's v in the slope's texture: crowdBand(PR.low1, ..., 11.0)) */
-  /* FIRE TV (milestone 2: its lower stands read dark and flat): the first 3 rows stand up as cut-out people on the small atlas (about 2,000 cards: +1 draw call, +4k triangles);
-     not with Reduce effects or reduced motion (a still, simpler world) */
-  const tvRows=q.cardRows!=null?q.cardRows:(nCards===0&&!stillWorld()?3:0);
-  if(nCards===0&&tvRows>0) root.add(crowdCards(ring,LV,PR.low1,segs,U,crowdAtlas(true,true),lightAt,0,0,tvRows));
+    const k=lightK*w; return [k*base,k*pw*p]; }
+  /* ---- the crowd (r3d-crowd.js): the lower tier one upright card a seat (ULTRA: the second tier too), every slope the rows of people as one picture; still with Reduce effects or reduced motion ---- */
+  const still=stillWorld(), bands=[{pr:PR.low1,sub:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:6,k:nCards>1?1.5:1.12,cards:nCards>1},{pr:PR.up,sub:8,k:1.05,cards:false}];   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
+  const CR=crowdState({gain:lo?0.62:0.72,gainC:lo?0.75:0.86,far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
+  root.add(crowdRows({ring:ring,LV:LV,segs:segs,bands:bands,light:lightAt,U:CR}));
+  for(let k=0;k<Math.min(2,nCards);k++) root.add(seatCards({ring:ring,LV:LV,segs:segs,pr:bands[k].pr,band:k,light:lightAt,U:CR,hi:q.rank>=2}));
   /* ---- the structure: dark concrete, rails, the concourse, the cantilever, the roof edge, the back, the wall's padded cap (vertex colours, unlit, fogged): one mesh ---- */
   const MS=Mesher(), flat=(rgb)=>(t,r,Uu,o)=>{ o.r=rgb[0]; o.g=rgb[1]; o.b=rgb[2]; };
   const conc=lin("#1d1c24"), concL=lin("#34333c"), dark=lin("#0b0b11"), navy=lin("#141b38"), steel=lin("#2a2c36");
   /* the structure near the floor takes the warm spill of the banks too (milestone 2: the bowl was unlit by its own lights): brighter and warmer under a bank */
   const lit=(rgb,d)=>{ const Ld=LV(d).len; return (t,r,Uu,o)=>{ const p=poolAt(r,Ld), k=0.8+0.45*p; o.r=rgb[0]*k*(1+0.14*p); o.g=rgb[1]*k; o.b=rgb[2]*k*(1-0.14*p); }; };
-  loft(MS,LV,segs,PR.apron,1,lit(lin("#16151c"),0));
+  loft(MS,LV,segs,PR.apron,1,lit(lin("#16151c"),0)); loft(MS,LV,segs,[0.92,2.4,0.92,3.2],1,lit(lin("#1b2136"),1)); loft(MS,LV,segs,[0.92,3.2,0.92,3.27],1,lit(lin("#8d909c"),1));   /* (the front of the stands: a padded wall with a steel rail: the first row's knees are behind it) */
   loft(MS,LV,segs,PR.aisle,1,lit(concL,14)); loft(MS,LV,segs,PR.rail,1,lit(conc,15.6));
   loft(MS,LV,segs,PR.conc,1,flat(concL)); loft(MS,LV,segs,PR.trim,1,flat(conc)); loft(MS,LV,segs,PR.under,1,flat(dark));
   loft(MS,LV,segs,PR.roof,1,flat(dark)); loft(MS,LV,segs,PR.back,1,flat(dark)); loft(MS,LV,segs,PR.cap,1,flat(steel));
@@ -470,11 +234,9 @@ export function stadium(C,look,q,root,ctx){
   ctx.sky(0x04060e,0x101838,0x26253f);
   ctx.fog(0x141a2e,140,600);
   /* per frame: the clock of the shaders, the ribbon's scroll, the board's clock */
-  function frame(dt,tw,cam,T,lap,len,num){
-    U.uTime.value=tw%3600; rt.offset.x=(tw*0.011)%1;
+  function frame(dt,tw,cam,T,lap,len,num,RST,Li,done){
+    CR.frame(dt,tw,T,lap,len,RST,Li,done); U.uTime.value=tw%3600; rt.offset.x=(tw*0.011)%1;
     if(shafts){ const lp=q.live&&q.live.post; shafts.visible=!lp||lp.shafts!==false; }
-    /* the adaptive ladder can switch the crowd's animation off under load (q.live.crowdAnim from r3d-quality.js): the shader is rebuilt without it */
-    const lv=q.live; if(lv&&fancy&&lv.crowdAnim!=null&&!!lv.crowdAnim!==animOn){ animOn=!!lv.crowdAnim; cm.defines=animOn?{FANCY:1}:{TWINK:1}; cm.needsUpdate=true; }   /* (the ladder's cut keeps the flashes: a hash a pixel) */
     if(len!=null){ let ch=false; if(len!==board.len){ board.len=len|0; ch=true; } if(lap!=null&&lap!==board.lap){ board.lap=lap|0; ch=true; } if(num!=null&&num!==board.num){ board.num=num; ch=true; }
       if(T!=null&&lap>0){ const s=Math.floor(T); if(s!==board.sec){ board.sec=s; board.T=T; ch=true; } } else if(board.T!=null&&!(lap>0)){ board.T=null; ch=true; }
       if(ch) redraw(); }

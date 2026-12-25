@@ -24,11 +24,14 @@ const hashS=s=>{ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCod
 
 /* ---------------- the photographs: one texture per picture, kept for the page (a world's end frees only the GPU copy) ---------------- */
 const PICS={};
-function photo(file,onload){
+export function photo(file,onload){
   let t=PICS[file]; if(!t){ t=PICS[file]=new THREE.Texture(); t.name=file; t.flipY=false; t.premultiplyAlpha=true; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true;
-    t.userData={cb:[],ok:false}; const im=new Image(), done=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; t.userData.cb.splice(0).forEach(f=>{ try{ f(im); }catch(e){} }); };
-    im.onload=()=>{ if(im.decode) im.decode().then(done,done); else done(); }; im.onerror=()=>{ t.userData.bad=true; };   /* (no picture: nothing is drawn of it, the race goes on) */
-    im.src=new URL("./"+file,import.meta.url).href; }
+    const D=t.userData={cb:[],ok:false,bad:false}, url=new URL("./"+file,import.meta.url).href; let n=0;
+    /* no picture: nothing is drawn of it, the race goes on; but it is asked for again (four times, then at every new world): Party Mode has no offline copy, and one lost file left the stands empty for the evening */
+    D.get=()=>{ if(D.ok) return; D.bad=false; const im=new Image(), done=()=>{ if(D.ok) return; t.image=im; t.needsUpdate=true; D.ok=true; D.cb.splice(0).forEach(f=>{ try{ f(im); }catch(e){} }); };
+      im.onload=()=>{ if(im.decode) im.decode().then(done,done); else done(); }; im.onerror=()=>{ D.bad=true; if(n<4) setTimeout(D.get,[1000,3000,8000,20000][n++]); }; im.src=url; };
+    D.get(); }
+  else if(t.userData.bad) t.userData.get();
   if(onload){ if(t.userData.ok&&t.image) onload(t.image); else t.userData.cb.push(onload); }
   return t; }
 
