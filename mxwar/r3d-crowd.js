@@ -60,7 +60,7 @@ export function crowdState(o){
     if(RST) for(let i=0;i<RST.length;i++){ const s=RST[i]; if(!s||!s.visible) continue; if(s.crash){ if(s.crash.t<3.5) put(100+i,s.x,s.z,30,0.8); } else if(s.air&&s.hAir>1.1&&i!==Li) put(i,s.x,s.z,27,0.42+Math.min(0.46,s.hAir*0.13)); }
     for(let i=0;i<6;i++){ if(hold[i]>0) hold[i]-=h; else { want[i]=0; } const s=spots[i], t=want[i]; s.w+=clamp(t-s.w,-h*0.34,h*2.6); if(s.w<0.004){ s.w=0; if(t<=0) key[i]=-1; } }
     /* everywhere: a few on their feet all the time; the whole stadium for the gate drop and for the flag, more on the last lap */
-    if(done){ if(doneT<0) doneT=0; doneT+=h; } else doneT=-1;
+    if(done){ if(doneT<0) doneT=0; doneT+=h; } else doneT=-1; if(o.flash) U.uFlash.value=done&&doneT<11?7:1;   /* (number 12: cameras flash all round the stadium at the flag) */
     const a=done?(doneT<16?0.95:0.40):clk!=null&&clk<6.5?0.94:clk!=null&&lap>0&&lap>=len?0.26:0.05; U.uAll.value+=clamp(a-U.uAll.value,-h*0.16,h*0.9); };
   if(o.still) U.uAll.value=0.05;
   return U; }
@@ -187,7 +187,7 @@ void main(){
   if(uFlash>0.5&&show>0.5){   /* the phones' flashes: a round point at the head of the row the line of sight meets there (flat on the slope they were white dashes) */
     float fr0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), fd=abs(vf-(fr0+0.5)), fi=max(0.0,floor(1.25/kap-fd+0.5)), fw=fr0-dir*fi, fs=vLen.x+vLen.y*(fw+0.5)-gt/ag*(fd+fi)*a, g=px<14.0?1.65:0.55;
     if(fw>-0.5&&fw<rows-0.5){ uvec2 u2=uvec2(uint(fs/g+64.0),uint(fw+0.5)+64u*uint(band+1.0)); float tt=uT*1.7+rnd(u2,2u)*137.0; uint ti=uint(floor(tt));
-      if(rnd(u2,ti+31u)>0.9972) col+=vec3(1.0,0.96,0.88)*exp(-fract(tt)*5.0)*(1.0-smoothstep(0.0,max(0.17,1.4*mpp),length(vec2((fract(fs/g)-0.5)*g,(fd+fi)*kap-1.25))))*6.0; } }
+      if(rnd(u2,ti+31u)>1.0-0.0028*uFlash) col+=vec3(1.0,0.96,0.88)*exp(-fract(tt)*5.0)*(1.0-smoothstep(0.0,max(0.17,1.4*mpp),length(vec2((fract(fs/g)-0.5)*g,(fd+fi)*kap-1.25))))*6.0; } }
   gl_FragColor=vec4(col*(vLt.x*${COOL}+vLt.y*${WARM})*uGain,1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>

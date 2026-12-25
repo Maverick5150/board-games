@@ -63,7 +63,7 @@ const HERO={fov:67,fovV:0.9,fovMax:10,mounts:[   /* (brief 60, 2026-12-21: 66 / 
   crash:{id:"crash",b:7,s:-2.4,u:2.8,x:0,y:-0.1,pref:0}};
 const heroFov=v=>HERO.fov+clamp(((v||0)-8)*HERO.fovV,0,HERO.fovMax);
 /* the lens of a frame: a phone held upright gets a wider vertical field (the sides crop, the riders stay big); not the gate, the crash or the broadcast, which frame their scene's width for the frame's shape themselves */
-function lensFov(fov,asp,sh){ return asp<1&&sh!=="gate"&&sh!=="crash"&&sh!=="bcast"&&sh!=="act"?clamp(2*Math.atan(Math.tan(fov*PI/360)/Math.max(0.78,Math.pow(asp,0.55)))*R2D,10,84):fov; }
+function lensFov(fov,asp,sh){ return asp<1&&sh!=="gate"&&sh!=="crash"&&sh!=="bcast"&&sh!=="act"&&sh!=="show"?clamp(2*Math.atan(Math.tan(fov*PI/360)/Math.max(0.78,Math.pow(asp,0.55)))*R2D,10,84):fov; }
 
 export function createCams(VIEW){
   /* ---------------- the cameras' own state ---------------- */
@@ -276,7 +276,8 @@ export function createCams(VIEW){
   const shotKey=s=>s.type+"|"+(s.style||"")+"|"+(s.why||"")+"|"+(s.subj!=null?s.subj:"")+"|"+(s.victim!=null?s.victim:"");
   /* brief 91 round 1: in a stadium or an infield the wider start puts a leg of the START tower on a racing lane (the start line is 14 m from lane A): the steel stays down for the rest of the race once the start shot has ended (it used to come back with every cut) */
   function towerStays(){ const C=VIEW.C; return !!C&&C.kind!=="outdoor"&&VIEW.mode==="race"; }
-  function setShot(s){ if(gateSunk&&!(s.type==="gate")&&!towerStays()) gateRestore(); else if(!gateSunk&&s.type!=="gate"&&towerStays()){ const st=gateSteel(); if(st){ st.position.y=-8.5; gateSunk=st; } } if(s.why==="holeshot") holeShown=true; else if(s.type==="gate") holeShown=false; shot=s; shot.t=0; shot.k=newK(); shot.out=0; shot.T0=VIEW.T; camS.snap=true; if(s.why==="yellow"&&VIEW.yellow) VIEW.yellow.shown=true; shot.cam=typeof s.cam==="function"?s.cam():(s.cam||null); shotLog.push(s.type+(s.why?":"+s.why:"")); if(shotLog.length>12) shotLog.shift(); if(s.type==="onboard") onbCool=30;
+  function setShot(s){ if(shot&&shot.own&&!s.own&&s.type!=="gate"&&shot.own()) return;   /* (number 12: the finish show holds the picture: r3d-finish.js) */
+    if(gateSunk&&!(s.type==="gate")&&!towerStays()) gateRestore(); else if(!gateSunk&&s.type!=="gate"&&towerStays()){ const st=gateSteel(); if(st){ st.position.y=-8.5; gateSunk=st; } } if(s.why==="holeshot") holeShown=true; else if(s.type==="gate") holeShown=false; shot=s; shot.t=0; shot.k=newK(); shot.out=0; shot.T0=VIEW.T; camS.snap=true; if(s.why==="yellow"&&VIEW.yellow) VIEW.yellow.shown=true; shot.cam=typeof s.cam==="function"?s.cam():(s.cam||null); shotLog.push(s.type+(s.why?":"+s.why:"")); if(shotLog.length>12) shotLog.shift(); if(s.type==="onboard") onbCool=30;
     if(s.type!=="gate"||!recent.length||recent[recent.length-1].type!=="gate"){ recent.push({key:shotKey(s),type:s.type,subj:s.subj,T:VIEW.T}); if(recent.length>8) recent.shift(); }
     if(s.victim!=null&&s.subj>=0) pairShown.set(pairKey(s.subj,s.victim),+VIEW.T||0);   /* the pair on the screen now (no cut back to it within a few seconds unless a pass brings it back) */
     if(s.style){ styleLog.push(s.style); if(styleLog.length>4) styleLog.shift(); if(s.style==="blimp") lastBlimpT=+VIEW.T||0; }
@@ -754,7 +755,7 @@ export function createCams(VIEW){
     crashCands().forEach(c=>L.push(c));   /* a rider going down or down: the whole sequence (see crashSeq) */
     if(HELD.length&&BIG.kind&&BIG.kind!=="holeshot"&&BIG.b>=0&&!(shot&&shot.victim!=null&&pairKey(shot.subj,shot.victim)===pairKey(BIG.a,BIG.b))) actShots({kind:BIG.kind,idx:[BIG.a,BIG.b],key:pairKey(BIG.a,BIG.b),score:1.3,gap:0,swapAge:0,chain:2},0,L);   /* (brief 84) */
     if(!r.onStart){ const toLine=VIEW.C.L-r.s, tl=toLine/Math.max(4,r.v), over=!VIEW.finished&&finalLap(), tw=over?VIEW.C.Tlap-MX.Course.tAt(VIEW.C,r.s):tl;   /* (tw: the winner is 3.6 s away by the course's own clock; his speed of the moment said 3.4 s when it was 5 to 7) */
-      if(tw<(over?3.6:3.4)&&!(over&&tw>1.2&&!lineSees(r,tw))&&(over||VIEW.lapNo===VIEW.lenLaps-1||VIEW.lapNo%3===0)) L.push({type:"line",subj:lead,pri:over?10.8:VIEW.lapNo===VIEW.lenLaps-1?7:4,min:3.2,max:over?7:5,cam:lineCam}); }
+      if(!(over&&VIEW.finale)&&tw<(over?3.6:3.4)&&!(over&&tw>1.2&&!lineSees(r,tw))&&(over||VIEW.lapNo===VIEW.lenLaps-1||VIEW.lapNo%3===0)) L.push({type:"line",subj:lead,pri:over?10.8:VIEW.lapNo===VIEW.lenLaps-1?7:4,min:3.2,max:over?7:5,cam:lineCam}); }   /* (VIEW.finale, number 12: the winner's crossing belongs to the finish show: r3d-finish.js) */
     if(story&&VIEW.T<story.until){ const c=storyShot(story); if(c&&c.type!=="crash") L.push(c); }
     /* the yellow lap: once, the first rider (in running order) about to ride through the yellow section, with the marshal in the frame */
     if(VIEW.yellow&&VIEW.yellow.lap===VIEW.lapNo&&!VIEW.yellow.shown){ const ys=VIEW.yellow.s; let yi=-1;
@@ -835,6 +836,7 @@ export function createCams(VIEW){
     if(onbCool>0) onbCool-=dt;
     if(VIEW.mode!=="race") return;
     replayAuto(); if(RP) return;
+    if(shot.own&&shot.own()) return;   /* (number 12: the finish show cuts its own shots) */
     { const on=meList().length?(youOut===0?1:0):(isMe(shot.subj)?1:0); share+=(on-share)*Math.min(1,dt/28); }   /* the person's share of the screen over about the last half minute: the time his rider was really in the frame (milestone 2; it counted the shots whose subject he was) */
     if(shot.type==="gate"&&!shot.why&&shot.t<shot.min) return;
     if(mode!=="auto"){   /* a preset: it holds; the shot is only renewed when its rider changes (a crash out), and the broadcast re-picks its spot as the rider passes */
@@ -1774,9 +1776,9 @@ export function createCams(VIEW){
     if(VIEW.finished){   /* after the winner's flag: one look at the finish when it was a close one, then nothing */
       RPX.pend.length=0; if(JOB&&JOB.k!=="finish") JOB=null;
       if(RPX.finT<0){ RPX.finT=T; RPX.finWin=VIEW.leaderIdx(); RPX.finInfo={}; }
-      if(RPX.finDone) return; const w=T-RPX.finT;
-      if(RPX.set==="off"||mode!=="auto"||w>=5.2||RPX.finWin<0||T-RPX.lastT<=8){ RPX.finDone=true; JOB=null; return; }
-      if(JOB){ jobTurn(w>=1.5,true); if(RP||!JOB) RPX.finDone=true; return; }
+      if(RPX.finDone) return; const w=T-RPX.finT, sh=!!VIEW.show;   /* (number 12: while the finish show has the picture a close finish is planned and its frames are kept (RPX.keep: the ring rests); its replay comes after the winner's trick) */
+      if(RPX.set==="off"||mode!=="auto"||(w>=5.2&&!RPX.keep)||RPX.finWin<0||T-RPX.lastT<=8){ RPX.finDone=true; RPX.keep=false; JOB=null; return; }
+      if(JOB){ if(sh&&JOB.done&&JOB.ok){ RPX.keep=true; return; } jobTurn(w>=1.5&&!sh,true); if(RP||!JOB){ RPX.finDone=true; RPX.keep=false; } return; }
       if(w<0.8||!ringOK()) return;
       const e={k:"finish",i:RPX.finWin,T:RPX.finT,info:RPX.finInfo||{}}, A=windowOf(e,T); if(A===false){ RPX.finDone=true; RPX.why="finish: not close"; } else if(A) jobFor(e,A);
       return;
@@ -1813,7 +1815,7 @@ export function createCams(VIEW){
   function camera(dt){
     if(!shot) return;
     const sh=shot.type, off=motion()==="off"; if(SG.i>=0&&SG.G&&!off) sightFill(VIEW.mode==="race"?14:60); else if(VIEW.mode!=="race"&&VIEW.C&&VIEW.world&&VIEW.world.fin&&!VIEW.world.fin.__line) lineCam();
-    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off"){ record(); keepStep(); }   /* (brief 72: nothing with Instant replays Off) */
+    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off"){ if(!RPX.keep){ record(); keepStep(); } }   /* (brief 72: nothing with Instant replays Off) */
     else if(REC&&!RP&&RPX.set==="off") recDispose();
     let snap=camS.snap||dt<=0;
     const j=shot.subj>=0?shot.subj:VIEW.leaderIdx();
@@ -1824,7 +1826,8 @@ export function createCams(VIEW){
       /* reduced motion: a still wide frame, re-placed every few seconds (inside the wall in a stadium, never in the stands) */
       if(have&&(snap||!camS.offT||now()-camS.offT>6000)){ camS.offT=now(); cTarget.copy(r.pos); const p=inFloor({x:r.pos.x+24,z:r.pos.z+20}); E.set(p.x,r.pos.y+24,p.z); safeCam(E,6); camS.offE=E.clone(); }
       if(camS.offE) E.copy(camS.offE); T.copy(cTarget); RG.fov=50; RG.roll=0; RG.near=0.5; RG.clr=6; RG.follow=false;
-    } else if(sh==="gate"&&VIEW.gate) rigStart(dt,snap);
+    } else if(shot.rig&&have){ shot.rig(dt,snap,E,T,RG,shot); cFocus.copy(T); }   /* (a shot that brings its own rig: r3d-finish.js) */
+    else if(sh==="gate"&&VIEW.gate) rigStart(dt,snap);
     else if(!have){ set=false; /* nothing to follow */ }
     else if(sh==="chase"){ if(shot.wide) rigChase(r,j,dt,snap,{back:CHASE.back,up:CHASE.up,side:shot.why==="launch"?-1.5:CHASE.side,fov:CHASE.fov}); else rigHero(r,j,dt,snap); }   /* the hero chase (milestone 2) unless the shot asks for the wide one */
     else if(sh==="act") rigAct(r,j,dt,snap);
@@ -1840,7 +1843,7 @@ export function createCams(VIEW){
     snap=snap||camS.snap;   /* a rig may cut inside its own shot (the broadcast changing sides): the lens snaps with it */
     /* the lens: smoothed across frames (a cut snaps it); a phone held upright gets a wider vertical field so the sides crop and the riders stay big */
     const asp=VIEW.W/Math.max(1,VIEW.H), fov=lensFov(RG.fov,asp,RP?"replay":sh);
-    if(snap){ FS.snap(fov); ROLL.snap(RG.roll); camS.snap=false; } else { FS.step(fov,sh==="chase"&&!RP?0.12:sh==="gate"?0.16:sh==="act"&&!RP?0.04:0.3,dt); ROLL.step(RG.roll,0.05,dt); }   /* (the hero chase aims with the lens it asked for: a quick follower keeps its composition) */
+    if(snap){ FS.snap(fov); ROLL.snap(RG.roll); camS.snap=false; } else { FS.step(fov,sh==="chase"&&!RP?0.12:sh==="gate"?0.16:(sh==="act"||sh==="show")&&!RP?0.04:0.3,dt); ROLL.step(RG.roll,0.05,dt); }   /* (the hero chase aims with the lens it asked for: a quick follower keeps its composition) */
     camS.fov=FS.x;
     /* never inside the dirt, a berm or a wall: the fixed spots are kept above the grid's dirt, the followers above the exact ground under them */
     if(!RG.follow){ safeCam(E,RG.clr); if(VIEW.C.kind==="stadium"&&sh!=="wide"&&sh!=="heli"&&sh!=="gate"&&!(sh==="bcast"&&!RP)) inFloor(E); }   /* (the broadcast stands in the stands, like the stadium-wide) */
@@ -1873,7 +1876,7 @@ export function createCams(VIEW){
     /* a new course: the grid of the dirt's heights (so no camera sits inside a jump), the corners; a new race: forget the shots */
     buildGrid:function(){ HG=heightGrid(); sightGrid(); buildCorners(); RAILS=null; }, way:way,
     reset:function(){ gateRestore(); holeShown=false; camS.gp=null; shotLog=[]; featLog=[]; cornLog=[]; story=null; dLog=[]; recent=[]; crashShown=new Map(); evT=-1e9; ordPrev=null; leadPrev=-1; evPend={}; lastEvT=-1e9; evDeb={}; storyAlt=0; lastBoothT=-1e9; share=0.5; youOut=0; ACT.T=-1e9; ACT.pairs.clear(); ACT.list=[]; ACT.top=null; ACT.rank=[]; pairShown.clear(); styleLog=[]; lastBlimpT=-1e9; dirT=null; earlyT=-1e9; onbBlk=false; onbClrT=-1e9; lapWide=-1; launched=false; onbCool=0; wideSide=0; camS.offE=null; recDispose(); replayed.clear(); replays=0;
-      RPX.n=0; RPX.nj=0; RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.cut=""; RPX.why=""; JOB=null; if(SOL&&SOL.w!==VIEW.world) SOL=null;
+      RPX.n=0; RPX.nj=0; RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.keep=false; RPX.cut=""; RPX.why=""; JOB=null; if(SOL&&SOL.w!==VIEW.world) SOL=null;
       BIG.T=-1e9; BIG.kind=""; BIG.end=-1e9; HELD.length=0; MINE.clear(); CUTF.clear(); FRONT[0]=FRONT[1]=FRONT[2]=null; lateSt=null; KEPT.e=null; KEPT.Q.length=0; KEPT.done=false; },   /* (the old world is not kept alive by the list of its solid things) */
     snap:function(){ camS.snap=true; },
     modes:function(){ return MODES.map(m=>({id:m.id,name:m.name})); }, mode:setMode, nextMode:nextMode, replayNow:replayNow,

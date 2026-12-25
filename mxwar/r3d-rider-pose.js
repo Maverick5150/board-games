@@ -135,6 +135,7 @@ export function workStep(rig,st,dt){
   w.clu=clamp(spring(S,12,cl,27,0.95,dt,0),0,1); w.cvL=clamp(spring(S,14,cl>0.02?1:cL,17,1,dt,0),0,1); w.bk=clamp(spring(S,16,bk,8.6/w.lag,0.9,dt,0),0,1.1); w.gas=clamp(spring(S,18,gas,8.0/w.lag,0.85,dt,0),0,1.8);
   return w;
 }
+export const TRK={fn:null};   /* number 12: the winner's trick after the flag (r3d-finish.js puts it here): fn(P, Rp, o, st.trk) moves the pelvis, its frame and the targets of the hands and feet, all in the bike's frame; o.rel [L, R] = how far a hand is off its grip, o.relT its place, o.relP its elbow's side */
 /* scratch */
 const Rp=new Float64Array(9), Rs=new Float64Array(9), Rc=new Float64Array(9), Rn=new Float64Array(9), Rh=new Float64Array(9);
 const O=new Float64Array(NB*3), RR=new Float64Array(NB*9);   /* every bone's frame (local space): origin and rotation */
@@ -168,9 +169,10 @@ function skeleton(Pp,Rpel,o){
     if(L&&o.toA>0.0005){   /* (brief 82: the tear-off: the left hand's target goes from the grip to the goggles' left edge (3 cm in front of the lens, in the head's own frame) and, in the pull, forward and out) */
       const a=o.toA, p=o.toP||0; mulv(Rh,0.19+0.11*p,0.145-0.045*p,-0.07-0.055*p,tv);
       G[0]=lerp(G[0],Oh[0]+tv[0],a); G[1]=lerp(G[1],Oh[1]+tv[1],a); G[2]=lerp(G[2],Oh[2]+tv[2],a); o.toG[0]=G[0]; o.toG[1]=G[1]; o.toG[2]=G[2]; }
+    const rl=o.grip?o.rel[L?0:1]:0; if(rl>0.0005){ const q=o.relS[L?0:1]; G[0]=lerp(G[0],o.relT[h]+q*S[0],rl); G[1]=lerp(G[1],o.relT[h+1]+q*S[1],rl); G[2]=lerp(G[2],o.relT[h+2]+q*S[2],rl); }   /* (number 12: a hand off the bars; relS 1: measured from his own shoulder) */
     /* the pole: out to the side and up in the chest's frame, a little back */
     pole[0]=-o.elbowBack; pole[1]=o.elbowUp*(o.elbowAdapt?clamp((S[1]-G[1]-0.17)/0.17,0.25,1):1); pole[2]=sd*o.elbowOut;   /* out to the side and up, in the bike's frame (milestone 2: less up when the shoulders are low over the bars, so the elbows never rise over the shoulders: the gate's 'scarecrows') */
-    const ta=o.grip&&L&&o.toA>0.0005?o.toA:0;
+    const ta=Math.max(rl,o.grip&&L&&o.toA>0.0005?o.toA:0);
     if(L&&o.toA>0.0005&&!o.grip){ const a=o.toA; pole[0]=lerp(pole[0],0.05,a); pole[1]=lerp(pole[1],-0.32,a); pole[2]=lerp(pole[2],-1.05,a); }   /* (brief 82: reaching the goggles the elbow goes out and down, not up over the helmet) */
     let hx=0, hy=0, hz=0, zx=0, zy=0, zz=0;
     if(o.grip){   /* brief 115: the hand on its bar, then the arm to the WRIST, the elbow out to the side at a height of its own under the shoulder (o.ed, m, measured against the horizon: o.uy / o.uz is the world's up in the leaned bike's frame):
@@ -188,7 +190,7 @@ function skeleton(Pp,Rpel,o){
         let a0=o0-oe*ex, a1=o1-oe*ey, a2=o2-oe*ez; const la=Math.sqrt(a0*a0+a1*a1+a2*a2)||1; a0/=la; a1/=la; a2/=la; const au=a1*uy+a2*uz;
         const m0=-ue*ex-au*a0, m1=uy-ue*ey-au*a1, m2=uz-ue*ez-au*a2, lm=m0*m0+m1*m1+m2*m2, b=PT.eMx*Math.tanh((-o.ed[sI]-x*ue-h*au)/(h*(lm+PT.eG))/PT.eMx);
         pole[0]=a0+b*m0; pole[1]=a1+b*m1; pole[2]=a2+b*m2;
-        if(ta>0){ pole[0]=lerp(pole[0],0.05,ta); pole[1]=lerp(pole[1],-0.32,ta); pole[2]=lerp(pole[2],-1.05,ta); }   /* (brief 82: reaching the goggles the elbow goes out and down) */
+        if(rl>0.0005){ const p0=L?0:3; pole[0]=lerp(pole[0],o.relP[p0],ta); pole[1]=lerp(pole[1],o.relP[p0+1],ta); pole[2]=lerp(pole[2],o.relP[p0+2],ta); } else if(ta>0){ pole[0]=lerp(pole[0],0.05,ta); pole[1]=lerp(pole[1],-0.32,ta); pole[2]=lerp(pole[2],-1.05,ta); }   /* (brief 82: reaching the goggles the elbow goes out and down) */
         ik2(S,Wt,LEN.UA,LEN.FA,pole,E); if(pass) break;
         const fx=Wt[0]-E[0], fy=Wt[1]-E[1], fz=Wt[2]-E[2], fu=fx*by[0]+fy*by[1]+fz*by[2], ff=fx*bx[0]+fy*bx[1]+fz*bx[2], fl=fx*bz[0]+fy*bz[1]+fz*bz[2], fa=Math.atan2(fu,ff), df=al-fa;
         al+=(fa+PT.wmax*Math.tanh(df/PT.wmax)-al)*(1-ta); lt=PT.wlat*fl/Math.max(0.10,Math.sqrt(fu*fu+ff*ff)); lt=0.8*Math.tanh(lt/0.8)*(1-ta); }   /* (a wrist bends about 60 deg each way: near its end the hand gives way on the grip) */
@@ -217,7 +219,7 @@ function skeleton(Pp,Rpel,o){
     mulv(Rpel,ho[0],ho[1],ho[2],tv); H[0]=Pp[0]+tv[0]; H[1]=Pp[1]+tv[1]; H[2]=Pp[2]+tv[2];
     A[0]=o.foot[h]; A[1]=o.foot[h+1]; A[2]=o.foot[h+2];
     const dsd=o.dabSide===sd;   /* (fix5: the leg that is out: the knee goes out and up, and lets go of the shroud) */
-    mulv(Rpel,1-(dsd?o.kneeF:0),0.12+(dsd?o.kneeUp:0),sd*(o.kneeOut+(dsd?o.kneeX:0)),pole);
+    mulv(Rpel,1-o.kneeB-(dsd?o.kneeF:0),0.12+o.kneeU+(dsd?o.kneeUp:0),sd*(o.kneeOut+(dsd?o.kneeX:0)),pole);
     if(o.kneeAim>0){ const kx=o.knee[0]-H[0], ky=o.knee[1]-H[1], kz=sd*o.knee[2]-H[2], kl=Math.sqrt(kx*kx+ky*ky+kz*kz)||1, w=o.kneeAim*(dsd?1-o.kneeRel:1), pm=Math.sqrt(pole[0]*pole[0]+pole[1]*pole[1]+pole[2]*pole[2])||1;   /* the pole turns toward the bike's knee point */
       pole[0]=pole[0]*(1-w)+kx/kl*pm*w; pole[1]=pole[1]*(1-w)+ky/kl*pm*w; pole[2]=pole[2]*(1-w)+kz/kl*pm*w; }
     ik2(H,A,LEN.TH,LEN.SH,pole,Kn);
@@ -392,21 +394,22 @@ export function poseRide(rig,Bm,st,dt,out,base){
   o.toeOut=0.12+0.15*adab; o.kneeOut=0.20+0.06*stand; o.elbowOut=(0.62+0.06*turn)*sy.flare; o.elbowUp=(sy.up-1.0)*0.5-0.04+0.05*stand; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.022+0.026*stand+0.018*wk.gas-0.014*wk.bk; o.shU=0.008+0.014*stand;
   /* brief 115: the two elbows: about level with the shoulders, each rider his own way; the outside one comes up in a turn (he pushes the bars down with it), the inside one drops; the right one sinks as the wrist rolls the gas open and rises as it shuts */
   { const ln=S[16], tn=clamp(ln/0.62,-1,1), a=tn*tn*(3-2*Math.abs(tn)), l=tn>0, b=PT.eDr-(sy.up-1)*0.22-0.02*wk.gas; o.ed[0]=b+(l?-PT.eOut:PT.eIn)*a; o.ed[1]=b+(l?PT.eIn:-PT.eOut)*a+PT.eTh*(wk.thr-0.4); o.uy=Math.cos(ln); o.uz=-Math.sin(ln); }
+  o.rel[0]=o.rel[1]=0; o.relS[0]=o.relS[1]=0; o.trk=0; o.kneeU=0; o.kneeB=0; if(st.trk&&TRK.fn) TRK.fn(P,Rp,o,st.trk);   /* (number 12: the winner's trick, his fist in the air) */
   /* the reach: the pelvis is pulled / pushed along the line to the pegs so the legs neither overstretch nor fold flat */
   { const hx=P[0], hy=P[1]-0.03, hz=P[2], ax=(o.foot[0]+o.foot[3])*0.5, ay=(o.foot[1]+o.foot[4])*0.5, az=(o.foot[2]+o.foot[5])*0.5;
     let dx=ax-hx, dy=ay-hy, dz=az-hz, d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
     const lmax=adab>0.5?0.80:0.855, lmin=0.34; let c=0; if(d>lmax) c=d-lmax; else if(d<lmin) c=d-lmin;
-    if(c!==0){ P[0]+=dx/d*c; P[1]+=dy/d*c; P[2]+=dz/d*c; } }
+    if(c!==0){ c*=1-o.trk; P[0]+=dx/d*c; P[1]+=dy/d*c; P[2]+=dz/d*c; } }
   /* the arms: if the shoulders are further from the grips than the arms are long, the whole upper body moves toward the bars (a little) */
   skeleton(P,Rp,o);
   for(let it=0;it<3;it++){ const lmax=LEN.UA+LEN.FA-0.022; let dxs=0, dys=0, dzs=0, cm=0;   /* (brief 115: to the wrists; asked again when one pull is not enough: the inside arm in the deepest turns) */
-    for(let sd=0;sd<2;sd++){ const S0=sd?SRr:SL, W0=sd?WR:WL, dx=W0[0]-S0[0], dy=W0[1]-S0[1], dz=W0[2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }
+    for(let sd=0;sd<2;sd++){ if(o.rel[sd]>0.35) continue; const S0=sd?SRr:SL, W0=sd?WR:WL, dx=W0[0]-S0[0], dy=W0[1]-S0[1], dz=W0[2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }
     if(!(cm>1e-4)) break; const c=Math.min(0.12,cm); P[0]+=dxs*c; P[1]+=dys*c*0.7; P[2]+=dzs*c*0.6; o.herr=0; skeleton(P,Rp,o); }
   rig.err.hand=o.herr;
   if(rig.to.ev===1){ rig.to.hx=o.toG[0]; rig.to.hy=o.toG[1]; rig.to.hz=o.toG[2]; }   /* (where the film leaves the hand, in the bike's frame) */
   emit(Bm,out,base);
 }
-const SKO={grip:0,bx:v3(),by:v3(),bz:v3(),al:[0,0],yaw:0,ed:[0,0],uy:1,uz:0,toeW:[0,0],toA:0,toP:0,toG:[0,0,0],pitch:0,roll:0,hpitch:0,hyaw:0,fwdX:HINT,hand:[0,0,0,0,0,0],foot:[0,0,0,0,0,0],toe:[0,0],toeOut:0.12,kneeOut:0.28,elbowOut:0.9,elbowUp:0.55,elbowBack:0.25,herr:0,knee:[0.14,0.84,0.15],kneeAim:0,dabSide:0,kneeX:0,kneeUp:0,kneeF:0,kneeRel:0};
+const SKO={rel:[0,0],relS:[0,0],relT:[0,0,0,0,0,0],relP:[0,0,0,0,0,0],trk:0,kneeU:0,kneeB:0,grip:0,bx:v3(),by:v3(),bz:v3(),al:[0,0],yaw:0,ed:[0,0],uy:1,uz:0,toeW:[0,0],toA:0,toP:0,toG:[0,0,0],pitch:0,roll:0,hpitch:0,hyaw:0,fwdX:HINT,hand:[0,0,0,0,0,0],foot:[0,0,0,0,0,0],toe:[0,0],toeOut:0.12,kneeOut:0.28,elbowOut:0.9,elbowUp:0.55,elbowBack:0.25,herr:0,knee:[0.14,0.84,0.15],kneeAim:0,dabSide:0,kneeX:0,kneeUp:0,kneeF:0,kneeRel:0};
 
 /* ---------------- a crash: the body frame (a world matrix: origin the hip, +Y up the spine, +X the chest's front, +Z right) and limb parameters ---------------- */
 const BF=new Float64Array(16), BI=new Float64Array(9), wp=v3(), lp=v3();
@@ -443,7 +446,7 @@ export function poseBody(rig,body,lim,dt,out,base){
   const o=SKO; o.pitch=spine; o.roll=0; o.hpitch=-spine*0.6+0.1*spread; o.hyaw=0.3*Math.sin(ph*0.7)*spread; o.fwdX=HINT; o.herr=0; o.hroll=0; o.toA=0; o.toP=0; o.grip=0; o.yaw=0; rig.wk.on=false;
   o.hand[0]=loc[0]; o.hand[1]=loc[1]; o.hand[2]=loc[2]; o.hand[3]=loc[3]; o.hand[4]=loc[4]; o.hand[5]=loc[5];
   o.foot[0]=loc[6]; o.foot[1]=loc[7]; o.foot[2]=loc[8]; o.foot[3]=loc[9]; o.foot[4]=loc[10]; o.foot[5]=loc[11];
-  o.toe[0]=o.toe[1]=0.25-0.4*spread; o.toeOut=0.15; o.kneeOut=0.35; o.elbowOut=0.8; o.elbowUp=0.2; o.elbowBack=0.4; o.kneeAim=0; o.elbowAdapt=false; o.shF=0; o.shU=0; o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0;
+  o.toe[0]=o.toe[1]=0.25-0.4*spread; o.toeOut=0.15; o.kneeOut=0.35; o.elbowOut=0.8; o.elbowUp=0.2; o.elbowBack=0.4; o.kneeAim=0; o.elbowAdapt=false; o.shF=0; o.shU=0; o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0; o.kneeU=0; o.kneeB=0;
   P[0]=P[1]=P[2]=0;
   body_id(Rp);
   skeleton(P,Rp,o);
@@ -495,7 +498,7 @@ export function poseKick(rig,Bm,st,dt,out,base){
     const fp=k.kfoot, px0=bp.px-0.095, py0=bp.py+0.115;
     o.foot[3]=lerp(rx,px0,fp); o.foot[4]=lerp(ry,py0,fp); o.foot[5]=lerp(rz,bp.pz,fp); }
   o.toe[0]=0.06+0.45*up*(1-lp); o.toe[1]=0.12+0.30*k.ks*(1-k.kfoot);
-  o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0; o.toeOut=0.12; o.kneeOut=0.22; o.elbowOut=0.62; o.elbowUp=0.0; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.03; o.shU=0.01;
+  o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0; o.kneeU=0; o.kneeB=0; o.toeOut=0.12; o.kneeOut=0.22; o.elbowOut=0.62; o.elbowUp=0.0; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.03; o.shU=0.01;
   { const lmax=LEN.UA+LEN.FA+LEN.HAND-0.025; let dxs=0, dys=0, dzs=0, cm=0;
     skeleton(P,Rp,o);
     for(let sd=0;sd<2;sd++){ const S0=sd?SRr:SL, g=sd*3, dx=o.hand[g]-S0[0], dy=o.hand[g+1]-S0[1], dz=o.hand[g+2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }

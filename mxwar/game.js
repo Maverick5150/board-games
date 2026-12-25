@@ -1136,7 +1136,7 @@ function load3D(){
   var pre=MX.Course&&MX.Layouts&&MX.Site&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js","data/real.js","data/ground.js","site.js"].map(loadScript));
   pre.then(function(){ if(G) loadTracks(G.sid).then(realTags); return imp(new URL("race3d.js",location.href).href); }).then(function(m){
     if(!m||!m.supported||!m.supported()){ v3state="failed"; v3gl=false; mode3D(); drawGfx(); released3D(); return; }   /* (no WebGL2 here after all: the classic 2D view for this visit) */
-    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); if(V3.setSafeFn) V3.setSafeFn(safeRect); }
+    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D,finShot:function(n){ document.body.classList.toggle("mx-cross",n==="finish"); }}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); if(V3.setSafeFn) V3.setSafeFn(safeRect); }
     catch(e){ v3state="failed"; V3=null; try{ console.warn("mxwar: no 3D view",e); }catch(x){} }
     mode3D(); drawGfx();
     if(ui.view==="race"&&ui.rc&&!setupShown()){ ui.trk3=null; layoutArena(); trackRiders(); trackShow(); }
@@ -2694,8 +2694,8 @@ function banner1(t,s,ms,cls,flagIcon,white){
   var b=$("banner");
   $("bannerT").innerHTML=(flagIcon?A.flag()+"<br>":white?A.wflag()+"<br>":/is-yellow/.test(cls||"")?A.yflag()+"<br>":"")+esc(t); $("bannerS").textContent=s||"";
   b.className="mx-banner is-on"+(cls?" "+cls:"");
-  var p=Promise.resolve();
-  if(!reduced()&&b.animate){ try{ p=b.animate([{opacity:0,transform:"translate(-50%,0) scale(.85)"},{opacity:1,transform:"translate(-50%,0) scale(1)"}],{duration:sp(220),easing:"cubic-bezier(.2,.8,.3,1.2)"}).finished.then(function(){},function(){}); }catch(e){} }
+  var p=Promise.resolve(), px=race3D()&&onTV()&&/is-flag/.test(cls||"")?"0":"-50%";   /* (number 12: the flag's line stands at the left foot of the TV picture: index.html .is-flag) */
+  if(!reduced()&&b.animate){ try{ p=b.animate([{opacity:0,transform:"translate("+px+",0) scale(.85)"},{opacity:1,transform:"translate("+px+",0) scale(1)"}],{duration:sp(220),easing:"cubic-bezier(.2,.8,.3,1.2)"}).finished.then(function(){},function(){}); }catch(e){} }
   return p.then(function(){ return sleep(ms); }).then(function(){ b.className="mx-banner"; });
 }
 

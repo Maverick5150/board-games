@@ -69,6 +69,18 @@ S.addSfx("mxReplayOut",function(t,out,C,nb){
   o.connect(gn); gn.connect(out); o.start(t2); o.stop(t2+0.05);
 },{pri:6,solo:true});
 
+/* number 12 (the finish line): the fire: gas out of a nozzle: a thump, a deep roar that jumps up in 40 ms, flutters while it burns and sinks away. mxFire = the winner's, mxFireS = a rider's behind him */
+function flame(C,nb,t,out,A,hold,top){
+  var s=C.createBufferSource(), lp=C.createBiquadFilter(), hp=C.createBiquadFilter(), gn=C.createGain(), o=C.createOscillator(), og=C.createGain(), e=t+hold, i;
+  s.buffer=nb; s.loop=true; hp.type="highpass"; hp.frequency.value=70; lp.type="lowpass"; lp.Q.value=0.5;
+  lp.frequency.setValueAtTime(320,t); lp.frequency.exponentialRampToValueAtTime(top,t+0.07); lp.frequency.exponentialRampToValueAtTime(top*0.62,e); lp.frequency.exponentialRampToValueAtTime(150,e+0.75);
+  gn.gain.setValueAtTime(0.0001,t); gn.gain.exponentialRampToValueAtTime(A,t+0.045); for(i=1;t+0.045+i*0.11<e;i++) gn.gain.linearRampToValueAtTime(A*(i%2?0.72:0.95),t+0.045+i*0.11);
+  gn.gain.setTargetAtTime(0.0001,e,0.17); s.connect(hp); hp.connect(lp); lp.connect(gn); gn.connect(out); s.start(t,Math.random()*0.5); s.stop(e+0.95);
+  o.type="sine"; o.frequency.setValueAtTime(96,t); o.frequency.exponentialRampToValueAtTime(38,t+0.2); og.gain.setValueAtTime(0.0001,t); og.gain.exponentialRampToValueAtTime(A*0.62,t+0.012); og.gain.exponentialRampToValueAtTime(0.0001,t+0.26); o.connect(og); og.connect(out); o.start(t); o.stop(t+0.28);
+}
+S.addSfx("mxFire",function(t,out,C,nb){ flame(C,nb,t,out,0.62,1.35,1500); },{pri:5});
+S.addSfx("mxFireS",function(t,out,C,nb){ flame(C,nb,t,out,0.30,0.38,1100); },{pri:3});
+
 /* ---------- S2: Sound.show ---------- */
 var BUDGET=(function(){ try{ var m=g.navigator&&g.navigator.deviceMemory; return m&&m<=1?14e6:28e6; }catch(e){ return 28e6; } })(), RACE_SET=["whooshIn","whooshOut","checkered","war"], SHOW_SET=["open","theme","hit","outro","whooshIn","whooshOut"];
 var WHOOSH_SFX=0.307;  // a package whoosh in a live replay rides the effects bus at the synthesized pair's level (-22 LUFS momentary)
@@ -354,6 +366,7 @@ MXW.Sfx={
     if(r&&C){ try{ play(r,{bus:"sfx",gain:WHOOSH_SFX/dbl(r.c.gainDb)}); return "pkg"; }catch(e){} }
     S.sfx(dir==="out"?"mxReplayOut":"mxReplayIn"); return "synth";
   },
+  fire:function(big){ var st=S.state||{}; if(st.sm||hidden()) return "off"; S.sfx(big?"mxFire":"mxFireS"); return "synth"; },   /* number 12: the jets at the finish line (r3d-finish.js) */
   cue:function(name){
     if(name==="menu"){ if(P.man){ bed("menu").catch(function(e){ if(!(e&&e.stale)) synthOn(); }); return "pkg"; } S.music("mxwar"); return "synth"; }
     var old={checkered:"win",podium:"win",war:"cannon"}[name]; if(!old) return "none";
