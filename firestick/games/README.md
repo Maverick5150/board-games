@@ -54,12 +54,14 @@ are the host's own rows: nothing to do. Style the lobby with CSS scoped by `html
 | `H.seats` | `[{i, color, hex, seat, name, phone, cpu}]` in seat order: the phones' seats and the computers (fresh random names from names.js, robot badge via `chipHTML({cpu:true})`) |
 | `H.colors`, `H.name(c)`, `H.hex(c)`, `H.seatNo(c)` | seat keys; the live name (a computer that took over a left phone gets its own name) |
 | `H.isPhone(c)` / `H.isHuman(c)` / `H.isAway(c)` | a phone holds the seat now / and its player is not away (a phone that leaves mid-game: the computer plays that seat from then on) |
+| `H.isPerson(c)` | the seat is a person's: a phone holds it, or its person is only away (left, or not back yet in a continued game); false = a computer's seat |
 | `H.skill()` | "easy" / "normal" / "hard" (the lobby's Computer skill) for your AI brain |
 
 | Time | |
 |---|---|
 | `H.sleep(ms)` | a pause scaled by Game speed: it waits `ms x H.pace()`, and the pace is 1.8 at Medium (0.9 Fast, 3.15 Slow), so `H.sleep(ms / 1.8)` waits `ms` at Medium like the phone game's `dl(ms)`; animation lengths: `ms * H.pace() / 1.8` (`H.speed()` "slow"/"medium"/"fast"). After a quit it never resolves, so the game loop just stops |
 | `H.live()` | false once the game was quit (Back twice, New game) |
+| `H.playMs()` | the play time so far in ms, as the record book counts it (a continued game: the evenings before included; never the time the page was hidden) |
 
 | Phones | |
 |---|---|

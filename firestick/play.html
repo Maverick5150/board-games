@@ -986,7 +986,7 @@ var winEl=null;
 function closeVictory(){ var B=BG(); if(winEl){ try{ if(B&&B.win&&B.win.isOpen()) B.win.close(winEl); }catch(e){} if(winEl.parentNode) winEl.parentNode.removeChild(winEl); } winEl=null; }
 function fmtTime(ms){ var m=Math.floor(ms/60000), s=Math.floor(ms/1000)%60; return m+":"+(s<10?"0":"")+s; }
 /* brief 57: the game's own numbers ("12 turns", "3 bumps"; the TV sends [[label, value], ...] in over.stats): pills like the solo Victory's. An old host sends none: nothing is added */
-function gamePills(a){ if(!Array.isArray(a)) return ""; return a.slice(0,4).filter(function(p){ return Array.isArray(p)&&p.length>=2&&p[0]!=null&&p[1]!=null; }).map(function(p){ return '<li class="bg-stat game-stat"><b>'+esc(String(p[1]).slice(0,12))+'</b><span>'+esc(String(p[0]).slice(0,24))+'</span></li>'; }).join(""); }
+function gamePills(a,max){ if(!Array.isArray(a)) return ""; return a.slice(0,max||4).filter(function(p){ return Array.isArray(p)&&p.length>=2&&p[0]!=null&&p[1]!=null; }).map(function(p){ return '<li class="bg-stat game-stat"><b>'+esc(String(p[1]).slice(0,12))+'</b><span>'+esc(String(p[0]).slice(0,24))+'</span></li>'; }).join(""); }
 function standHTML(rows){ if(!Array.isArray(rows)||!rows.length) return "";
   return '<ol class="ph-stand" aria-label="Standings">'+rows.slice(0,16).map(function(r,i){ return '<li><span class="ph-stand__n">'+(i+1)+'</span><span class="dotc" style="background:'+esc(r.color||"#888").replace(/"/g,"")+'" aria-hidden="true"></span><span class="ph-stand__nm">'+esc(r.name)+'</span><span class="ph-stand__v">'+esc(r.v)+'</span></li>'; }).join("")+'</ol>'; }
 /* Play again: any seated phone's button asks the TV for a new game with the same people and rules ({t:"again"}); the TV answers with "started", which closes this end screen */
@@ -1004,8 +1004,8 @@ function showOver(o){
   var win=o.winner||"", team=/ & /.test(win), B=BG();
   main.className="big"; closeVictory();
   var st=standHTML(o.standings);   // review step 10: the standings, the winner on top (sent by the TV)
-  var gp=gamePills(o.stats);   // the game's numbers: on the quiet end card and on the Victory card
-  put('<div class="ph-wait" aria-hidden="true" data-icon="trophy"></div><h1 class="title">'+esc(win)+(team?' win!':' wins!')+'</h1>'+st+(gp?'<ul class="bg-stats ph-gamestats" aria-label="The game in numbers">'+gp+'</ul>':'')+'<p class="sub">Thanks for playing. Play again with the same players and rules, or the host can pick another game.</p>'+againHTML());
+  var own=o.mine&&myColor&&Array.isArray(o.mine[myColor])?o.mine[myColor]:null, gp=own?gamePills(own,6):gamePills(o.stats), numsUl=gp?'<ul class="bg-stats ph-gamestats" aria-label="'+(own?'Your season in numbers':'The game in numbers')+'">'+gp+'</ul>':'';   // the game's numbers: on the quiet end card and on the Victory card (brief 120: this phone's own when the TV sends them, o.mine[colour]: they come before the long list)
+  put('<div class="ph-wait" aria-hidden="true" data-icon="trophy"></div><h1 class="title">'+esc(win)+(team?' win!':' wins!')+'</h1>'+(own?numsUl+st:st+numsUl)+'<p class="sub">Thanks for playing. Play again with the same players and rules, or the host can pick another game.</p>'+againHTML());
   wireAgain();
   if(!B||!B.win) return;
   var stats=gp;
@@ -1013,7 +1013,7 @@ function showOver(o){
   if(o.ms>0) stats+='<li class="bg-stat"><b>'+fmtTime(+o.ms)+'</b><span>time</span></li>';
   winEl=document.createElement("div"); winEl.className="bg-win"; winEl.id="winph"; winEl.setAttribute("aria-labelledby","winTitle");
   winEl.innerHTML='<div class="bg-win__scrim"></div><div class="bg-win__rays"></div><div class="bg-win__card"><div class="bg-win__medal"></div><p class="bg-eyebrow">Game over'+(gameName(curGame)?' · '+esc(gameName(curGame)):'')+'</p><h2 class="bg-win__title" id="winTitle">Victory</h2>'+
-    '<p class="bg-win__sub"><b>'+esc(win)+'</b> '+(team?"win":"wins")+' the game.</p>'+st+(stats?'<ul class="bg-stats bg-win__stats">'+stats+'</ul>':'')+
+    '<p class="bg-win__sub"><b>'+esc(win)+'</b> '+(team?"win":"wins")+' the game.</p>'+(own?'':st)+(stats?'<ul class="bg-stats bg-win__stats"'+(own?' style="margin-bottom:.75rem"':'')+'>'+stats+'</ul>':'')+(own?st:'')+
     '<div class="bg-win__actions" style="grid-template-columns:1fr 1.7fr"><button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winOk">Continue</button><button class="bg-btn bg-btn--primary bg-btn--lg" type="button" id="winAgainPh" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button></div></div>';
   document.body.appendChild(winEl); paintIcons(winEl);
   $("winOk").onclick=function(){ B.win.close(winEl); };

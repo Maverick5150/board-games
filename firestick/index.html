@@ -106,6 +106,10 @@
   .lobby.ps-cont .ps-cta{display:none;}
   .lobby.ps-cont .rcol > *:not(#psSave){display:none;}
   #psSeats{margin-top:.25rem;}
+  /* every game: with four or more seats a card is narrower than "Waiting for the phone": the label breaks into lines inside its own card (it ran into the next one and pushed the token and the name aside) */
+  #psSeats .bg-seatcard{grid-template-columns:minmax(0,1fr);}
+  #psSeats .bg-status{max-width:100%;white-space:normal;text-align:center;line-height:1.1;}
+  #psSeats .bg-status::before{flex:none;}
   /* getting back in (the CEO, 2026-10-16): the Menu during a game, a seat's invite (room code + seat code + QR), a returning player's request */
   .ps-rj.bg-sheet{width:min(94vw,66rem);}
   .pm-acts{display:flex;flex-wrap:wrap;gap:1.5rem;margin:.25rem calc(-1 * var(--focus-room)) .75rem;padding:var(--focus-room);}
@@ -933,7 +937,8 @@ function hidTotal(){ return hidMs+(hidAt?Date.now()-hidAt:0); }
 try{ document.addEventListener("visibilitychange",function(){ if(document.hidden){ if(!hidAt) hidAt=Date.now(); } else if(hidAt){ hidMs+=Date.now()-hidAt; hidAt=0; } }); }catch(e){}
 function recordGame(win){
   try{
-    var R=window.Records; if(!R||!R.add) return;
+    var R=window.Records, own=plugD(); if(!R||!R.add) return;
+    if(own&&own.ownRecords) return;   // brief 120: Motocross War writes one entry for every finished season itself (its own id); a second one here put the last season in the book twice
     recNames();
     var low=function(s){ return String(s==null?"":s).trim().toLowerCase(); }, hum={}, known={}, rows=lastStand&&lastStand.length?lastStand:null;
     Object.keys(seat).forEach(function(c){ var p=players[seat[c]]; if(p&&p.name){ hum[low(p.name)]=1; known[low(p.name)]=1; } });
@@ -968,9 +973,11 @@ function skillChanged(){ skillHooks.forEach(function(f){ try{ f(CPU_SKILL); }cat
 function gsReset(){ gs={turns:0,bumps:0,played:0}; lastStats=null; }
 function plur(n,one,many){ return n===1?one:many; }
 function turnsBumps(){ return [[plur(gs.turns,"turn","turns"),gs.turns],[plur(gs.bumps,"bump","bumps"),gs.bumps]]; }   // Trouble and Sorry!: the solo page's "N turns" and "N bumps"
-function cleanStats(a){ if(!Array.isArray(a)) return null; var o=[]; a.forEach(function(p){ if(o.length<4&&Array.isArray(p)&&p.length>=2&&p[0]!=null&&p[1]!=null&&String(p[0])!==""&&String(p[1])!=="") o.push([String(p[0]).slice(0,24),String(p[1]).slice(0,12)]); }); return o.length?o:null; }
-function announceOver(name,stats){ gameOver=true; psDone(); rjOver();   // psDone (brief 63): a finished game clears its saved slot, it is never offered again
-  winnerName=name; lastStand=standRows(); lastStats=cleanStats(stats); recordGame(name); Sound.sfx("win"); lastOverMsg={t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}; if(lastStats) lastOverMsg.stats=lastStats; send(lastOverMsg, true); }
+function cleanStats(a,max){ if(!Array.isArray(a)) return null; var o=[]; a.forEach(function(p){ if(o.length<(max||4)&&Array.isArray(p)&&p.length>=2&&p[0]!=null&&p[1]!=null&&String(p[0])!==""&&String(p[1])!=="") o.push([String(p[0]).slice(0,24),String(p[1]).slice(0,12)]); }); return o.length?o:null; }
+function announceOver(name,stats,mine){ gameOver=true; psDone(); rjOver();   // psDone (brief 63): a finished game clears its saved slot, it is never offered again
+  winnerName=name; lastStand=standRows(); lastStats=cleanStats(stats); recordGame(name); Sound.sfx("win"); lastOverMsg={t:"over", winner:name, n:gamePlayers, ms:gameStartedAt?Date.now()-gameStartedAt:0, standings:lastStand}; if(lastStats) lastOverMsg.stats=lastStats;
+  if(mine){ var mo={}, mk=0; Object.keys(mine).forEach(function(c){ var l=cleanStats(mine[c],6); if(l){ mo[c]=l; mk++; } }); if(mk) lastOverMsg.mine=mo; }   // brief 120, optional: seat colour -> that person's own numbers (Motocross War: every rider's season); a phone shows its own instead of the table's
+  send(lastOverMsg, true); }
 
 /* ---------- toast ---------- */
 var toastT;
@@ -1397,6 +1404,8 @@ function pgHost(myRun,e,rs){
     isPhone:function(c){ return !!seat[c]; },               // a phone holds this seat now (it left: a computer plays it)
     isHuman:function(c){ return !!seat[c]&&!pgAfk[c]; },     // ... and its player is not away
     isAway:function(c){ return !!pgAfk[c]; },
+    isPerson:function(c){ return !!seatPerson(c); },       // a person's seat: a phone holds it, or its person is only away (left, or not back yet in a continued game: the computer plays it until then); false = a computer's seat
+    playMs:function(){ return gameStartedAt?Math.max(0,Date.now()-gameStartedAt-hidTotal()):0; },   // the play time so far in ms, as recordGame counts it (a continued game: the evenings before included; never the time the page was hidden)
     /* time: every pause is scaled by the Game speed; a quit game never resumes (its sleeps and asks never resolve) */
     live:live, sleep:gate.sleep, pace:function(){ return PACE; }, speed:function(){ return modeOfPace(PACE); }, skill:function(){ return CPU_SKILL; },
     /* the phones */
@@ -1431,20 +1440,21 @@ function pgHost(myRun,e,rs){
     fpPlayer:fpPlayer, fpPlayers:function(){ return cols.map(fpPlayer); },
     /* standings (rows {name, color: hex, v: text, s: [keys, bigger first], win, at: when they got there, k: seat}) and the end */
     standings:function(fn){ standFn=fn; }, rank:pgRank,
-    over:function(winner,stats){ if(!live()||gameOver) return; gameSnap=null; pgView=null; announceOver(winner,stats); showPlayAgain(); },   // stats (optional): [[label, value], ...] shown as pills on the Victory screens
+    over:function(winner,stats,mine){ if(!live()||gameOver) return; gameSnap=null; pgView=null; announceOver(winner,stats,mine); showPlayAgain(); },   // stats (optional): [[label, value], ...] shown as pills on the Victory screens; mine (optional, brief 120): {seat colour: [[label, value], ... up to 6]}, what that seat's phone shows instead
     isOver:function(){ return gameOver; },
     /* brief 63, optional: a game that can be saved and continued says so. o = {snapshot(): plain data (JSON-safe) or null when there is nothing to keep right now, restore(snap): put that data back,
        text(): a few plain words for the Continue line ("turn 14"), gv: your own save format number}. Call it ONCE at the start, with your state built (or about to be restored). Returns true when this game is a
        CONTINUED one and restore() has just put the saved data back: skip your deal and your who-goes-first show and go on from the state. A restore() that throws, or no restore(), gives false
-       (a new game, the host says so). Then call H.turnDone() after every finished turn (the host writes the snapshot, at most once every 1.5 s). Never calling saveable() = nothing changes for your game. */
+       (a new game, the host says so). Then call H.turnDone() after every finished turn (the host writes the snapshot, at most once every 1.5 s; H.turnDone(true): now). Never calling saveable() = nothing changes for your game.
+       cfg() (optional, brief 120): the lobby settings to keep with the game when they are no longer the ones it started with (Motocross War: the season went on to the next year). */
     saveable:function(o){
       if(!live()||!o||typeof o.snapshot!=="function") return false;
-      psRegister({gv:o.gv||1,snapshot:o.snapshot,text:o.text||null});
+      psRegister({gv:o.gv||1,snapshot:o.snapshot,text:o.text||null,cfg:typeof o.cfg==="function"?o.cfg:null});
       if(!rs) return false;
       if(typeof o.restore!=="function") return false;
       try{ o.restore(rs.env.snap); return true; }catch(err){ try{ console.warn(err); }catch(x){} psFailed=true; var P=PSV(); if(P) P.del(id); toast("The saved game could not be loaded, so this is a new game."); return false; }
     },
-    turnDone:function(){ if(live()) psNote(); }
+    turnDone:function(now){ if(!live()) return; if(now&&psSaver&&!gameOver){ try{ psSaver.flush(); }catch(e){} } else psNote(); }
   };
   return H;
 }
@@ -1534,6 +1544,8 @@ function openRulesSheet(){
    Continue: the lobby of a game with a save offers "Continue last game" first. The room code is new (the phones scan it again); each phone takes ITS OWN seat back by NAME (same name as saved = same seat);
    a saved person's seat nobody takes back is played by a computer (said in plain words in the lobby and again when the game starts; it stays an open seat in the Menu's Invite back, so that person can still come
    back); a phone whose name is not in the save sits out (it gets the usual "ask the host for an invite" screen). A finished game clears its slot. Games that did not opt in show nothing new.
+   Brief 120: a plugin whose definition says openSeats (its word for a seat: "rider", Motocross War) lets NEW people in on Continue: a phone whose name is not in the save takes a seat a computer held, in
+   seat order; the seats of people who are missing stay theirs. Every other game is as before.
    ============================================================ */
 var psSaver=null, psHook=null, psRes=null, psCols=null, psEnv=null, psMode=false, psMsg="", psMenuMsg="", psDelArm=0, psQuitMsg="", psFailed=false;
 function PSV(){ return window.PartySave||null; }
@@ -1549,18 +1561,27 @@ function psBuild(){
   var snap=hk.snapshot(); if(!snap) return null;
   var seats=gameCols.map(function(c){ var p=seatPerson(c); return {c:c,name:String(p||cpuName(c)),human:!!p}; }), cfg=null;
   try{ cfg=rematchSnap?JSON.parse(rematchSnap):null; }catch(e){ cfg=null; }
+  try{ var own=hk.cfg&&cfg?hk.cfg():null; if(own&&typeof own==="object") cfg.pg=own; }catch(e){}
   var prog=""; try{ prog=hk.text?String(hk.text()||""):""; }catch(e){}
   return {ts:Date.now(),ms:Math.max(0,Date.now()-gameStartedAt-hidTotal()),gv:hk.gv,title:gameTitle(chosenGame),vname:versionName(),prog:prog,seats:seats,cfg:cfg,speed:modeOfPace(PACE),skill:CPU_SKILL,snap:snap};
 }
 try{ window.addEventListener("pagehide",psFlushDirty); document.addEventListener("visibilitychange",function(){ if(document.hidden) psFlushDirty(); }); }catch(e){}   // the Fire TV sleeping / the page leaving: a waiting write goes out first
 function psKey(n){ return String(n==null?"":n).replace(/\s+/g," ").trim().toLowerCase(); }
-/* which phone takes which saved person's seat: the same name (not case, not spaces); a name twice goes to the first phone that joined; {by: colour -> pid, missing: saved seats nobody took, sitout: names of phones the save has no seat for} */
+function psOpen(){ var d=plugD(); return d&&d.openSeats?String(d.openSeats):""; }   // brief 120: "" = nobody new can join a continued game
+/* which phone takes which saved person's seat: the same name (not case, not spaces); a name twice goes to the first phone that joined; {by: colour -> pid, missing: saved seats nobody took, sitout: names of phones the save has no seat for,
+   fresh: [{c, name, was}] new people on a computer's seat (openSeats only; there a phone named like a computer's seat gets that very seat)} */
 function psMatch(env){
-  var pids=Object.keys(players), used={}, by={}, missing=[], sitout=[];
-  env.seats.forEach(function(s){ if(!s.human) return; var k=psKey(s.name), hit=null; pids.forEach(function(p){ if(!hit&&!used[p]&&psKey(players[p].name)===k) hit=p; }); if(hit){ used[hit]=1; by[s.c]=hit; } else missing.push(s); });
+  var pids=Object.keys(players), used={}, by={}, missing=[], sitout=[], fresh=[], open=!!psOpen();
+  var named=function(s){ var k=psKey(s.name), hit=null; pids.forEach(function(p){ if(!hit&&!used[p]&&psKey(players[p].name)===k) hit=p; }); if(hit){ used[hit]=1; by[s.c]=hit; } return !!hit; };
+  env.seats.forEach(function(s){ if(s.human&&!named(s)) missing.push(s); });
+  if(open){
+    env.seats.forEach(function(s){ if(!s.human) named(s); });
+    env.seats.forEach(function(s){ if(s.human||by[s.c]) return; var p=pids.filter(function(x){ return !used[x]; })[0]; if(p){ used[p]=1; by[s.c]=p; fresh.push({c:s.c,name:players[p].name,was:s.name}); } });
+  }
   pids.forEach(function(p){ if(!used[p]) sitout.push(players[p].name); });
-  return {by:by,missing:missing,sitout:sitout,n:Object.keys(by).length};
+  return {by:by,missing:missing,sitout:sitout,fresh:fresh,n:Object.keys(by).length};
 }
+function psSeatName(s,pid){ var p=pid&&players[pid]; return p&&psKey(p.name)!==psKey(s.name)?p.name:s.name; }   // who sits there now: the saved name, or the new person's
 function psSavedMeta(id){ var P=PSV(), o=P&&P.peek(id); return o?"Saved game · "+P.ago(o.ts):""; }   // the picker's tile says it has one
 function psLobbyLoad(){   // the lobby of this game opens: is there a save, and can it be used? (one that cannot is removed and says why; the lobby works either way)
   var P=PSV(); psEnv=null; psMode=false; psMsg=""; psDelArm=0;
@@ -1580,28 +1601,31 @@ function psLobbyDraw(){
       '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="psDel"><span data-icon="close" aria-hidden="true"></span><span id="psDelL">'+(psDelArm?"Press again to delete it":"Delete saved game")+'</span></button></div></section>';
   } else {
     var m=psMatch(env), cards=env.seats.map(function(s){
-      var col=COL[s.c]||"#888888", ink=inkFor(col), sn=seatNo(s.c), ch=(String(s.name).trim().charAt(0)||"?").toUpperCase(), here=!!m.by[s.c], tok='<span class="bg-token pdot" data-ch="'+attr(ch)+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span>';
-      if(!s.human) return '<div class="bg-seatcard" data-seat="'+sn+'"><div class="prow">'+tok+'<span class="bg-seatcard__name cpuname">'+esc(s.name)+'</span></div><span class="bg-status bg-status--cpu">CPU</span></div>';
-      return '<div class="bg-seatcard'+(here?"":" bg-seatcard--empty")+'" data-seat="'+sn+'"><div class="prow'+(here?"":" empty")+'">'+tok+'<span class="bg-seatcard__name">'+esc(s.name)+'</span></div>'+(here?'<span class="bg-status bg-status--ready">Phone here</span>':'<span class="bg-status bg-status--joining">Waiting for the phone</span>')+'</div>'; }).join("");
-    var names=function(a){ return a.map(function(s){ return typeof s==="string"?s:s.name; }).join(", "); }, lines=[];
-    if(!m.n) lines.push(["Waiting for a saved player's phone. Each person joins on their phone with the same name as before and gets their own seat back.",true]);
+      var col=COL[s.c]||"#888888", ink=inkFor(col), sn=seatNo(s.c), who=psSeatName(s,m.by[s.c]), ch=(String(who).trim().charAt(0)||"?").toUpperCase(), here=!!m.by[s.c], tok='<span class="bg-token pdot" data-ch="'+attr(ch)+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span>';
+      if(!s.human&&!here) return '<div class="bg-seatcard" data-seat="'+sn+'"><div class="prow">'+tok+'<span class="bg-seatcard__name cpuname">'+esc(s.name)+'</span></div><span class="bg-status bg-status--cpu">CPU</span></div>';
+      return '<div class="bg-seatcard'+(here?"":" bg-seatcard--empty")+'" data-seat="'+sn+'"><div class="prow'+(here?"":" empty")+'">'+tok+'<span class="bg-seatcard__name">'+esc(who)+'</span></div>'+(here?'<span class="bg-status bg-status--ready">'+(who===s.name?'Phone here':'For '+esc(s.name))+'</span>':'<span class="bg-status bg-status--joining">Waiting for the phone</span>')+'</div>'; }).join("");
+    var names=function(a){ return a.map(function(s){ return typeof s==="string"?s:s.name; }).join(", "); }, lines=[], word=psOpen(), freeS=word?env.seats.filter(function(s){ return !s.human&&!m.by[s.c]; }).length:0;
+    if(!m.n) lines.push(["Waiting for a saved player's phone. Each person joins on their phone with the same name as before and gets their own "+(word||"seat")+" back."+(freeS?" Somebody new can take a computer's "+word+".":""),true]);
     else if(m.missing.length) lines.push(["Not here yet: "+names(m.missing)+". If you continue now, a computer plays "+(m.missing.length===1?"that seat":"those seats")+" (the Menu can invite "+(m.missing.length===1?"that person":"them")+" back later).",true]);
     else lines.push(["Everyone is here. Press Continue to put the game back exactly as it was saved.",false]);
     if(psAdNote()) lines.push([psAdNote(),false]);
-    if(m.sitout.length) lines.push([names(m.sitout)+(m.sitout.length===1?" is":" are")+" not in the saved game, so "+(m.sitout.length===1?"that phone":"those phones")+" cannot join it. The name has to be the same as when the game was saved.",true]);
+    if(m.fresh.length) lines.push(["New at the table: "+m.fresh.map(function(f){ return f.name+" takes over "+f.was+"’s "+word; }).join(", ")+".",false]);
+    if(m.sitout.length) lines.push([names(m.sitout)+(m.sitout.length===1?" is":" are")+" not in the saved game"+(word?" and no computer’s "+word+" is free":"")+", so "+(m.sitout.length===1?"that phone":"those phones")+" cannot join it. The name has to be the same as when the game was saved.",true]);
     h='<section class="ps-sec" aria-labelledby="psH"><div class="bg-section"><h2 class="bg-eyebrow" id="psH" data-stage-text>Continue last game</h2></div><p class="ps-line" id="psLine">'+esc(P.describe(env,Date.now()))+'</p>'+
       '<div class="players" id="psSeats" aria-label="Saved seats">'+cards+'</div>'+
       lines.map(function(l,i){ return '<p class="ps-line'+(l[1]?" is-warn":"")+'" id="psLn'+i+'" role="status">'+esc(l[0])+'</p>'; }).join("")+
       '<div class="pm-acts"><button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="psGo"'+(m.n?"":" disabled")+'><span data-icon="resume" aria-hidden="true"></span>Continue '+esc(gameTitle(chosenGame))+'</button>'+
       '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="psNew"><span data-icon="play" aria-hidden="true"></span>Start a new game instead</button></div></section>';
   }
+  var g0=$("psGo"), goOff=!!(g0&&g0.disabled);
   el.innerHTML=h; paintIcons(el);
+  if(fk&&psOpen()&&(g0=$("psGo"))){ if(g0.disabled){ if(fk==="psGo") fk="psNew"; } else if(goOff&&fk==="psNew") fk="psGo"; }   // brief 120: the first phone is here: the remote stands on Continue (it stood on "Start a new game instead", the only button while nobody was here); the last one left: back
   var b;
   if((b=$("psCont"))) b.onclick=psEnter; if((b=$("psDel"))) b.onclick=psDelete; if((b=$("psGo"))) b.onclick=psStart; if((b=$("psNew"))) b.onclick=psLeave;
   if(fk){ var nf=$(fk)||$("psGo")||$("psNew")||$("psCont"); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); } }
 }
 function psAdNote(){ var P=PSV(), ad=P&&P.adapters&&P.adapters[chosenGame]; return ad&&typeof ad.note==="string"?ad.note:""; }   // brief 78: a game's own plain sentence about what its save keeps (Scattergories: the round in progress)
-function psFocusId(id){ var nf=$(id); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); } }
+function psFocusId(id){ var nf=$(id); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); if(id==="psCont"){ var rc=document.querySelector(".lobby .rcol"); if(rc) rc.scrollTop=0; } } }   // (brief 120: the first focus of a lobby sits further down, so the list had scrolled and the words above Continue, whose game and how long ago, were out of sight on a TV)
 function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
 function psLeave(){ psMode=false; renderLobby(); broadcastLobby(); psLobbyDraw(); psFocusId("psCont"); }   // "Start a new game instead": the ordinary lobby again (the same room, the phones stay)
 function psDelete(){
@@ -1619,7 +1643,7 @@ function psStart(){
   if(env.speed==="slow"||env.speed==="medium"||env.speed==="fast") setSpeedMode(env.speed);
   if(env.skill) setCpuSkill(env.skill);
   var oldPlayers=players, newSeat={}, newPlayers={}, out=[];
-  env.seats.forEach(function(s){ var pid=m.by[s.c]; if(pid){ newSeat[s.c]=pid; newPlayers[pid]={pid:pid,name:s.name,color:s.c}; } });
+  env.seats.forEach(function(s){ var pid=m.by[s.c]; if(pid){ newSeat[s.c]=pid; newPlayers[pid]={pid:pid,name:psSeatName(s,pid),color:s.c}; } });
   Object.keys(oldPlayers).forEach(function(p){ if(!newPlayers[p]) out.push(p); });
   seat=newSeat; players=newPlayers; psCols=env.seats.map(function(s){ return s.c; }); psEnv=null; psMode=false;
   CPUN={}; env.seats.forEach(function(s){ if(!s.human) CPUN[s.c]=s.name; });
@@ -1631,7 +1655,7 @@ function psStart(){
   out.forEach(function(p){ send({t:"nojoin",pid:p,why:"started",max:maxPlayers(),rejoin:1,bad:undefined}); });   // a phone the save has no seat for: the usual "ask the host for an invite" screen
   var who=Object.keys(seat).map(function(c){ return players[seat[c]].name; });
   if(psFailed) psFailed=false;   // a plugin that could not restore has already said so (a new game): no "Continuing" on top of it
-  else toast("Continuing "+gameTitle(chosenGame)+": "+who.join(", ")+(m.missing.length?". A computer plays "+m.missing.map(function(s){ return s.name; }).join(", ")+"’s seat.":"."));
+  else toast("Continuing "+gameTitle(chosenGame)+": "+who.join(", ")+(m.fresh.length?" ("+m.fresh.map(function(f){ return f.name+" for "+f.was; }).join(", ")+")":"")+(m.missing.length?". A computer plays "+m.missing.map(function(s){ return s.name; }).join(", ")+"’s seat.":"."));
   menuRefresh();
   return true;
 }

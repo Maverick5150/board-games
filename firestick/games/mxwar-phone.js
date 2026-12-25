@@ -257,6 +257,7 @@
         html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
         if (se.leader) html += '<p class="mxph-last">Red plate (the points leader): ' + esc(se.leader) + "</p>";
       }
+      if (pn && pn.kind === "final" && pn.mine && pn.mine[api.color()]) html += '<div class="mxph-stats" aria-label="Your season in numbers">' + pn.mine[api.color()].slice(1).map(function (x) { return '<div class="mxph-stat"><b>' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>"; }).join("") + "</div>";   /* brief 120: titles, wins, podiums, best place, fantasy points */
       /* brief 107: the champion's panel on the TV: any phone can press Next season (or the same year's other series, or The Victory) */
       if (pn && pn.kind === "final" && pn.nx && pn.nx.length) html += '<div class="mxph-nx" role="group" aria-label="What next">' + pn.nx.map(function (b, i) { return '<button type="button" class="' + (i === 0 ? "opt bg-btn bg-btn--block opt--seat mxph-go" : "bg-btn bg-btn--secondary bg-btn--block mxph-alt") + '" data-seat="' + (api.seat() || 1) + '" data-nx="' + esc(b.id) + '">' + esc(b.label) + "</button>"; }).join("") + "</div>";
       if (pn && pn.kind === "final" && pn.fc) html += '<p class="mxph-last">' + esc(pn.fc) + "</p>";   /* fix49: the fantasy champion */

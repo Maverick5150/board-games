@@ -21,9 +21,11 @@
      2026-10-18) draws the race on the TV wherever WebGL2 works, at the FIRE TV quality by default (the TV; a device's own Graphics choice in the phone
      game's Menu wins); it rides THE race clock of the time model, which mxwar/track.js keeps in model mode (the 2D track: the clock, the events, and the
      fallback drawing: no WebGL2, Graphics = Classic 2D, a lost GPU, a device too slow for 3D). The phones stay controllers (their YOU card and timing list).
-   - An autosave after every lap and every race (localStorage "party-mxwar-live"; Continue in the lobby when the table has the same number
-     of riders); a phone that reloads gets its view back (onReconnect); a phone that leaves is ridden by the computer (Auto) and gets it
-     back by Take over or the host's invite.
+   - Save and quit / Continue last game (brief 120): the host's one saved game (H.saveable, firestick/partysave.js), kept after every race, at every
+     screen between races, about every 12 s of a race and at the moment the player asks; SAVE below packs and checks it. People get their own riders
+     back by name, a missing person's rider is ridden by the computer until he joins, a new person may take a computer's rider (openSeats). The old
+     private autosave ("party-mxwar-live", the same number of riders only) is moved over once. A phone that reloads gets its view back (onReconnect);
+     a phone that leaves is ridden by the computer (Auto) and gets it back by Take over or the host's invite.
    - mxtime (the CEO, 2026-10-17: "the cards decide REAL lap times"): the TV is the authority. Every battle is one lap with real seconds (mxwar/time.js);
      the track rides the race clock (track.js model mode), the timing tower lists every rider live with the gap in seconds and the last lap, the log says
      what a lap was worth to each phone's rider, and every phone gets the same standings (all riders, gaps, laps down) and its YOU readout in its snapshot
@@ -34,7 +36,7 @@
   if (!P || !MX || !MX.Season || !MX.Race || !MX.Round || !MX.Art || !IDX) return;
   var S = MX.Season, RC = MX.Race, RD = MX.Round, BR = MX.Brain || null, A = MX.Art;
   var DATA = window.MXWarData = window.MXWarData || {};
-  var ID = "mxwar", KEY = "party-mxwar-live", SAVEV = 1;
+  var ID = "mxwar", OLDKEY = "party-mxwar-live", SAVEV = 1;   /* OLDKEY: the private autosave of the versions before brief 120 (read once: SAVE.adopt); SAVEV: the format of what the host keeps for this game */
   var LONG = { sx: "AMA Supercross", mx: "AMA Pro Motocross", smx: "SuperMotocross Playoffs" };
   var SHORTS = { sx: "Supercross", mx: "Motocross", smx: "SMX Playoffs" };
   /* the rules a new Party season starts with: the CEO's FIVE changes from Three-card War (his War rules screen, 2026-12-20; the same as mxwar/game.js DEF_WAR): out of
@@ -49,8 +51,6 @@
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function remPx() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   function reduced() { var B = BG(), h = document.documentElement; return h.getAttribute("data-motion") === "reduce" || h.getAttribute("data-effects") === "reduced" || !!(B && B.reducedMotion && B.reducedMotion()) || document.hidden; }
-  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
   function setFocus(el) { var B = BG(); if (!el) return; if (B && B.focus && B.focus.enabled && B.focus.set) B.focus.set(el); else try { el.focus({ preventScroll: true }); } catch (e) { } }
   function warWordP(n) { return n === 2 ? "Double war" : n === 3 ? "Triple war" : "War x" + n; }
   var RNAME = { 11: "Jack", 12: "Queen", 13: "King", 14: "Ace", 15: "Joker" };
@@ -534,8 +534,7 @@
     if (LONG[x.series]) d.series = x.series;
     if (seasonInfo(x.sid)) d.sid = x.sid;
     if (x.length) d.length = x.length;
-    d.resume = !!x.resume;
-    fixSeason(d); keep(d);
+    fixSeason(d); keep(d);   /* (resume stays false: the host's Continue last game took its place, brief 120) */
     return d;
   }
   function warOpts(c) { var o = {}, k, v = c.over || {}; for (k in DEF_WAR) o[k] = DEF_WAR[k]; o.version = c.version || "three"; for (k in v) if (DEF_WAR.hasOwnProperty(k) && k !== "version") o[k] = v[k];
@@ -572,13 +571,69 @@
     if (MX.Quali) { out.push(["quali", "Qualifying laps", "bool", null, 1]); if (MX.Fantasy) out.push(["fantasy", "Fantasy top five", "bool", null, 0]); }   /* fix49 (briefs 108 A / 109) */
     return out;
   }
-  function savedGame() {
-    var s = lsGet(KEY);
-    if (!s || s.v !== SAVEV || !s.G || s.G.id !== "mxwar" || !Array.isArray(s.G.humans) || !s.G.humans.length) return null;
-    try { if (S.check(s.G).length) return null; } catch (e) { return null; }
-    return s;
-  }
-  function ago(t) { var m = Math.round((Date.now() - (+t || 0)) / 60000); return m < 1 ? "just now" : m < 60 ? plural(m, "minute") + " ago" : m < 1440 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago"; }
+  /* ================= SAVE AND CONTINUE (brief 120) =================
+     What the host keeps for this game: {v, G, ann, at, ms0}. ms0 = the play clock when this season began. G = the whole season, plain JSON, a race under way included (the solo page saves the same: it goes on at the hand it was saved at, with the same
+     cards, so the same race); ann = the announcers' memory; at = the screen the evening was left at {k: the panel, sim}. Pure pieces, no DOM (tests: PartyGames.tv("mxwar").saveKit). A save that is
+     damaged, of another format or not of this table is refused by a throw: the host then says so and starts a new season. */
+  var SAVE = (function () {
+    var PANELS = /^(season|standings|quali|picks|lineup|results|podium|fantasy|final)$/;
+    function bad(why) { throw new Error("Motocross War save refused: " + why); }
+    function obj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
+    /* the words of the Continue line: "1998 Motocross, round 5 of 12, Moto 2 under way" */
+    function text(sn) {
+      try {
+        var G = sn.G, r = G.race && G.round ? G.round.races.filter(function (x) { return x.key === G.rkey; })[0] : null;
+        return G.year + " " + SHORTS[G.series] + (G.over ? ", season over" : ", round " + Math.min(G.ri + 1, G.cal.length) + " of " + G.cal.length + (r ? ", " + r.label + (G.race.phase === "gate" ? " on the gate" : " under way") : ""));
+      } catch (e) { return ""; }
+    }
+    function unpack(sn, n) {
+      if (!obj(sn)) bad("no data"); if (sn.v !== SAVEV) bad("another format");
+      var G = sn.G, errs = null; if (!obj(G)) bad("no season");
+      if (G.id !== ID || G.v !== S.VER) bad("not a season of this game");
+      if (!LONG[G.series] || !obj(G.o) || !obj(G.riders) || !obj(G.pts) || !obj(G.st) || !Array.isArray(G.cal) || !G.cal.length || !Array.isArray(G.results) || !Array.isArray(G.roster) || !Array.isArray(G.log) || !Array.isArray(G.humans) || !G.humans.length) bad("not a whole season");
+      if (n != null && G.humans.length !== n) bad(G.humans.length + " riders of the table, not " + n);
+      try {   /* everything the screens read is read once here, and a race under way turns one hand on a copy: what cannot be played never reaches the game */
+        S.upgrade(G); errs = S.check(G);
+        if (!errs.length) {
+          var nx = S.next(G); S.standings(G); S.redPlate(G); S.nextChoices(G, IDX);
+          G.cal.forEach(function (c) { S.calFormat(G, c).finals.kind.length; }); G.humans.forEach(function (h) { if (!G.riders[h].name) throw new Error("a rider without a name"); });
+          if (!G.over && !(nx && nx.t === "race" && nx.round)) errs = ["nothing comes next"];
+          if (G.round) { S.cuts(G); if (!G.race && !RD.entrants(G.round).length) errs = ["an empty race"]; }
+          if (G.race) { RC.standings(G.race); if (!G.round || !G.round.races.some(function (r) { return r.key === G.rkey; }) || !G.rmap.every(function (id) { return !!G.riders[id]; })) errs = ["the race under way"]; else if (!G.race.over) RC.step(JSON.parse(JSON.stringify(G.race))); }
+          if (MX.Fantasy && G.fan) MX.Fantasy.standings(G);
+        }
+      } catch (e) { bad("unreadable: " + String(e && e.message || e)); }
+      if (errs && errs.length) bad("does not add up: " + errs[0]);
+      return { G: G, ann: obj(sn.ann) && sn.ann.v === 1 ? sn.ann : null, at: obj(sn.at) && PANELS.test(String(sn.at.k)) ? { k: String(sn.at.k), sim: sn.at.sim ? 1 : 0 } : null, ms0: +sn.ms0 > 0 ? +sn.ms0 : 0 };
+    }
+    /* the lobby settings of a season (an old save kept none): its year, length and rules */
+    function cfgOf(G) {
+      var c = defaults(), w = G.o.war || {}, k; c.version = w.version || "three"; c.series = G.series; c.sid = G.sid; c.length = G.o.length;
+      for (k in DEF_WAR) if (k !== "version" && k !== "form" && w[k] !== undefined && String(w[k]) !== String(DEF_WAR[k])) c.over[k] = w[k];
+      c.keep.fill = G.o.fill; c.keep.nonTitle = G.o.nonTitle; c.keep.quali = G.o.quali === "on"; c.keep.fantasy = G.o.fantasy === "on";
+      return clean(c);
+    }
+    /* the old private autosave {v: 1, G, t, ann} as the host's saved game, or null. It never said who was a person: the phones sit down first, so the computers are the last seats, and their names are from names.js */
+    function convertOld(old, colors) {
+      try {
+        if (!obj(old) || old.v !== 1 || !obj(old.G) || !Array.isArray(old.G.humans) || !colors || old.G.humans.length > colors.length) return null;
+        var sn = { v: SAVEV, G: old.G, ann: old.ann || null, at: null }, G = sn.G, n = G.humans.length, k = n, N = window.Names; unpack(sn, n);
+        while (k > 1 && N && N.has && N.has(G.riders[G.humans[k - 1]].name)) k--;
+        var cfg = cfgOf(G);
+        return { ts: +old.t > 0 ? +old.t : Date.now(), gv: SAVEV, title: "Motocross War", vname: versionName(cfg), prog: text(sn), seats: G.humans.map(function (h, i) { return { c: colors[i], name: String(G.riders[h].name), human: i < k }; }),
+          cfg: { cpu: n - k, pg: cfg }, speed: "medium", skill: G.o.skill || "normal", snap: sn };
+      } catch (e) { return null; }
+    }
+    /* once: the first time the game is picked after the update. A host save wins; a move that fails (storage full) or a save that cannot be used leaves the old key alone (nothing else reads it) */
+    function adopt() {
+      try {
+        var PS = window.PartySave, ent = P.get && P.get(ID), raw = localStorage.getItem(OLDKEY); if (raw == null || !PS || !PS.put || !ent || !ent.colors) return false;
+        if (!PS.peek(ID)) { var env = convertOld(JSON.parse(raw), ent.colors), r = env && PS.put(ID, env); if (!r || !r.ok) return false; }
+        localStorage.removeItem(OLDKEY); return true;
+      } catch (e) { return false; }
+    }
+    return { gv: SAVEV, text: text, unpack: unpack, cfgOf: cfgOf, convertOld: convertOld, adopt: adopt };
+  })();
   /* the season's BIG PREVIEW (the picker): its track drawn big, the year, the series, the calendar and the year's top riders (as mxwar/game.js preview) */
   var pvSeq = 0;
   function preview(id) {
@@ -769,7 +824,6 @@
   function lobby(api, cfg, el) {
     fixSeason(cfg); keep(cfg);
     var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : af.getAttribute("data-mxr") ? '[data-mxr="' + af.getAttribute("data-mxr") + '"]' : null);
-    var sv = savedGame(); if (!sv) cfg.resume = false;
     var rowsL = rows(cfg);
     api.rules({ versions: VERS, house: rowsL, opts: function (c) { keep(c); return effOpts(c); }, show: function (h, o) { return h[0] === "fantasy" ? !!o.quali : h[0] !== "wildAs" || !!(o.deucesWild || o.acesWild || o.jokersWild); } });
     Array.prototype.forEach.call(el.querySelectorAll("button[data-k]"), function (b) { var row = rowsL[+b.getAttribute("data-k")], main = b.querySelector(".bg-row__main"); if (row && main && (row[0] === "quali" || row[0] === "fantasy")) main.insertAdjacentHTML("beforeend", '<span class="bg-row__desc">' + esc(HDESC[row[0]]) + "</span>"); });   /* fix49: the help line under the two rows (Rules in play quotes it) */
@@ -802,21 +856,10 @@
     var anb = el.querySelector("#mxpAnnNames"); if (anb) anb.onclick = annNames;   /* (fix10) Hear the rider names */
     var avb = el.querySelector("#mxpAnnVoice"); if (avb) avb.onclick = annVoiceNext;   /* (v48) Announcer voice */   /* fix46b: Test voice, and the status line follows the voice engine */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
-    if (sv) {
-      var sh = sv.G.humans.length, ok = sh === n, names = sv.G.humans.map(function (h) { return sv.G.riders[h].name; });
-      var res = '<section class="ps-sec mxp-res0"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Saved season</h2></div><div class="ps-rules"><div class="ps-rule"><span class="bg-tag bg-tag--official">saved</span>' +
-        '<button type="button" class="bg-row aibtn' + (cfg.resume ? " on" : "") + '" role="switch" aria-checked="' + !!cfg.resume + '" id="mxpResume"><span class="bg-row__main"><span class="bg-row__title">Continue the saved season</span>' +
-        '<span class="bg-row__desc">' + esc(sv.G.year + " " + SHORTS[sv.G.series] + (sv.G.over ? " · season over" : " · round " + Math.min(sv.G.ri + 1, sv.G.cal.length) + " of " + sv.G.cal.length) + " · " + plural(sh, "rider") + " (" + (names.length > 5 ? names.slice(0, 4).join(", ") + " and " + (names.length - 4) + " more" : names.join(", ")) + ") · saved " + ago(sv.t)) + '</span></span>' +
-        '<span class="bg-sr">: ' + (cfg.resume ? "ON" : "off") + '</span><span class="bg-toggle" aria-hidden="true"></span></button></div></div>' +
-        (cfg.resume && !ok ? '<p class="ps-vdesc" role="status" style="color:#ffd9a0">The saved season had ' + plural(sh, "rider") + " from this table and this table has " + n + ". Seat " + sh + " (phones and computers) to continue it; otherwise a new season starts.</p>" : "") +
-        (cfg.resume && ok ? '<p class="ps-vdesc">The saved season keeps its own year and rules; the phones take its riders in order.</p>' : "") + "</section>";
-      el.insertAdjacentHTML("afterbegin", res);
-    }
     if (api.paintIcons) api.paintIcons(el);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year; cfg.series = s; var same = seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxl]"), function (b) { b.onclick = function () { cfg.length = b.getAttribute("data-mxl"); api.redraw(); }; });
     var yb = el.querySelector("#mxpYear"); if (yb) yb.onclick = function () { openYears(api, cfg); };
-    var rb = el.querySelector("#mxpResume"); if (rb) rb.onclick = function () { cfg.resume = !cfg.resume; api.redraw(); };
     if (keepSel) { var k2 = el.querySelector(keepSel); if (k2) setFocus(k2); }
     if (si) loadSeason(si.id).then(function () { }, function () { });   /* warm the season file */
     var pl = document.getElementById("players");
@@ -831,7 +874,6 @@
     }
   }
   function versionName(c) {
-    if (c.resume && savedGame()) return "Continue the saved season";
     fixSeason(c);
     var si = seasonInfo(c.sid), bits = [];
     if (si) bits.push(si.year + " " + SHORTS[si.series]);
@@ -1015,11 +1057,17 @@
     var ixOf = function (c) { for (var i = 0; i < n; i++) if (SEATS[i].color === c) return i; return -1; };
     var hex = function (k) { return SEATS[k] ? SEATS[k].hex : "#888"; };
 
+    /* ---- brief 120: save and continue. The host asks for the season whenever it writes (a moment after save(), at once for Save and quit); `where` = the panel the TV shows between two races, so a
+       continued evening opens on the same screen; a race whose flag has fallen but whose results are not up yet counts as its results. True = this is a continued season: G is there, no sign-up ---- */
+    var where = { k: "" }, back = null, ms0 = 0;   /* ms0: the host's play clock when THIS season began: a season handed on has its own minutes in the record book, as on the solo page */
+    function whereNow() { return !G || G.race ? null : ui.rc ? { k: "results", sim: 0 } : where.k ? { k: where.k, sim: where.sim ? 1 : 0 } : null; }
+    var cont = H.saveable({ gv: SAVEV, text: function () { return SAVE.text({ G: G }); },
+      snapshot: function () { return G ? { v: SAVEV, G: G, ann: booth ? booth.state() : back ? back.ann : null, at: whereNow(), ms0: ms0 } : null; },   /* (the live season: the host turns it into text at once) */
+      cfg: function () { var c = clean(cfg); if (G) { c.series = G.series; c.sid = G.sid; } return c; },   /* a season handed on to the next year comes back as that year */
+      restore: function (sn) { var r = SAVE.unpack(sn, n); G = r.G; back = r; ms0 = r.ms0; if (r.at) where = r.at; } });
+
     /* ---- the season file ---- */
-    var sv = cfg.resume ? savedGame() : null;
-    if (sv && sv.G.humans.length !== n) { H.toast("The saved season had " + plural(sv.G.humans.length, "rider") + ": a new season starts."); sv = null; }
-    var sid = sv ? sv.G.sid : cfg.sid;
-    try { D = await loadSeason(sid); } catch (e) { if (!sv) throw new Error("Couldn't load the season (offline?). Pick another year or go online once."); }
+    try { D = await loadSeason(cont ? G.sid : cfg.sid); } catch (e) { if (!cont) throw new Error("Couldn't load the season (offline?). Pick another year or go online once."); }
     if (!H.live()) return;
 
     /* ---- the TV screen ---- */
@@ -1201,6 +1249,9 @@
     function plateHTML(R) { var red = R.id === redId(), gen = R.plateGen && R.kind !== "human"; return '<span class="mx-pl' + (gen ? " is-gen" : "") + (red ? " is-red" : "") + '" style="' + A.mkStyle(R.bike) + '">' + (R.plate != null ? R.plate : "-") + "</span>"; }
     function cpuIco() { var B = BG(); return B && B.icon ? B.icon("cpu") : ""; }
     function isCpuRider(R) { if (!R || R.kind !== "human") return false; var k = kOfId(R.id); return k >= 0 && !H.isPhone(SEATS[k].color); }
+    /* a PERSON's rider. The table's computers are riders of the table too (kind "human" in the season), but nobody's. A person who is only away stays one: he left, or he is not back yet on a continued evening, and the
+       computer rides for him. (A host page left open over an update cannot tell that: there, whoever holds a phone.) */
+    function isPerson(id) { var k = kOfId(id), c = SEATS[k] && SEATS[k].color; return !!c && (H.isPerson ? H.isPerson(c) : H.isPhone(c)); }
     function nameHTML(R) { return esc(R.name) + (R.kind === "privateer" ? " (privateer)" : "") + (isCpuRider(R) ? cpuIco() : ""); }
     function lapMs() { var o = +window.__mxpLap; if (o > 0) return o; try { return Math.round(S.lapOf(G) * 1000); } catch (e) { return 55000; } }
     function firstMs() { if (+window.__mxpLap > 0) return 0; try { var x = S.firstLapOf(G); return x > 0 ? Math.round(x * 1000) : 0; } catch (e) { return 0; } }
@@ -1287,7 +1338,7 @@
     function pushNow() { clearTimeout(pushT); pushT = 0; stats.pushes++; H.pushAll(function (c) { return safeSt(c, null); }); }
     function pushSoon() { if (pushT) return; pushT = setTimeout(function () { pushT = 0; if (H.live()) pushNow(); }, 450); }
     H.onReconnect(function () { stats.reconnects++; pushNow(); });
-    H.onTakeOver(function (c) { stats.takes++; auto[c] = false; renderTower(null); fanSeat(c, true); H.push(c, safeSt(c, null)); });
+    H.onTakeOver(function (c) { stats.takes++; auto[c] = false; seatName(ixOf(c)); renderTower(null); fanSeat(c, true); if (G) save(); H.push(c, safeSt(c, null)); });
     H.onLeave(function (c) { stats.leaves++; auto[c] = false; renderTower(null); renderSignup(); fanSeat(c, false); pushNow(); });
     H.onView(function (c, d) {
       stats.views++; if (!d || typeof d !== "object") return;
@@ -1328,7 +1379,8 @@
       return S.standings(G).slice(0, 16).map(function (r) { var R = G.riders[r.id], k = kOfId(r.id); return { name: "#" + R.plate + " " + R.name, color: k >= 0 ? hex(k) : A.mk(R.bike)[0], v: plural(r.pts, "pt"), s: [1000 - r.place], win: r.place === 1, k: r.place }; });
     });
     /* the record book (brief 107): the host records a game only when it ends (H.over), and its own rows carry the plate ("#77 Ann"), which it takes for computers.
-       A season that goes on to the next one never ends there, so each finished season is entered here: people cpu:false, pros cpu:true, names without the plate. */
+       A season that goes on to the next one never ends there, so each finished season is entered here: the people (a person who is only away too) cpu:false, the table's computers and the pros cpu:true with the
+       season's skill, names without the plate, and the minutes this season was played. */
     function recordPartySeason() {
       try {
         if (!window.Records || !G || !G.over) return;
@@ -1339,14 +1391,23 @@
         var bits = [G.year + " " + SHORTS[G.series], o.length === "half" ? "Half length" : "Real length"];
         if (war.version && war.version !== "three") bits.push("Classic War");
         var fch = fanFirst(); if (fch) bits.push("Fantasy: " + fch.name);   /* fix49, as the solo page writes it */
-        var ok = window.Records.add({ game: ID, ver: String(war.version || "three"), vname: bits.join(" \u00b7 "), mode: "party", gid: "mxwar-party-" + (G.jr && G.jr.id ? G.jr.id : G.sid + "-" + G.rs),
-          players: take.map(function (r) { return { name: G.riders[r.id].name, cpu: !r.human, skill: r.human ? null : sk, place: Math.min(99, r.place), score: r.pts, text: plural(r.pts, "pt") + (r.human ? fanText(r.id) : "") }; }) });
+        var ok = window.Records.add({ game: ID, ver: String(war.version || "three"), vname: bits.join(" \u00b7 "), mode: "party", gid: "mxwar-party-" + (G.jr && G.jr.id ? G.jr.id : G.sid + "-" + G.rs), mins: H.playMs ? Math.round(Math.max(0, H.playMs() - ms0) / 60000) : undefined,
+          players: take.map(function (r) { var cpu = !isPerson(r.id); return { name: G.riders[r.id].name, cpu: cpu, skill: cpu ? sk : null, place: Math.min(99, r.place), score: r.pts, text: plural(r.pts, "pt") + (r.human ? fanText(r.id) : "") }; }) });
         stats.records = (stats.records || 0) + (ok ? 1 : 0);
       } catch (e) { stats.errors.push("record: " + (e && e.message || e)); }
     }
-    function save() { if (!G) return; try { if (MX.Journal) MX.Journal.keep(G); } catch (e) { }   /* mxann4: the career book (the people's seasons on this TV), as the phone page keeps it */
-      stats.saves++;   /* brief 107: a season that is over and not yet continued stays saved (the champion's panel comes back with the same buttons) */
-      var as = booth ? booth.state() : null; lsSet(KEY, as ? { v: SAVEV, G: G, t: Date.now(), ann: as } : { v: SAVEV, G: G, t: Date.now() }); }
+    function save(now) { if (!G) return; try { if (MX.Journal) MX.Journal.keep(G); } catch (e) { }   /* mxann4: the career book (the people's seasons on this TV), as the phone page keeps it */
+      stats.saves++; H.turnDone(now === true); }   /* (the host writes: at most every 1.5 s, one text of the season) brief 107: a season that is over and not yet continued stays saved (the champion's panel comes back with the same buttons) */
+    /* the TV goes to sleep, or the page is left: written now, up to this moment of the race (else the last save is up to 12 s old) */
+    function onHide(ev) { if (H.live() && !H.isOver() && (document.hidden || ev.type === "pagehide")) save(true); }
+    document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", onHide);
+    H.onEnd(function () { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", onHide); });
+    /* the rider of seat k has his player's name: a new person took a computer's rider (on Continue, or with a seat code during the season) */
+    function seatName(k) {
+      var c = SEATS[k] && SEATS[k].color, id = G && G.humans[k]; if (!id || !H.isPhone(c)) return;
+      var now = String(H.name(c)).trim().toLowerCase(), was = String(G.riders[id].name).toLowerCase(); if (!now || now === was || (was.indexOf(now + " ") === 0 && /^\d+$/.test(was.slice(now.length + 1)))) return;   /* ("Ann 2": the second Ann of the table) */
+      S.rename(G, id, H.name(c)); snMemo = { rc: null, a: null }; TWK.key = "";
+    }
 
     /* ---------- layout: the tower's rows and columns, the corner window, the gate ---------- */
     function layoutTower() {
@@ -2024,6 +2085,12 @@
       }
     }
 
+    /* brief 120: a beat race picked up again: its lap and its flag are the model's at the race clock (as the solo page: game.js bFlagNow), never the count of the hands; the words of its clock ("12:34 + 2 laps") */
+    function beatBack(rc) {
+      var t = rv.clock(), tm = rc.tm, k = 0, l, f; for (;;) { l = MX.Beat.leaderLine(rc, k + 1); if (l == null || l > t) break; k++; }
+      ui.lap = Math.max(1, Math.min(k + 1, tm.L || k + 1)); f = tm.flag != null && t >= tm.flag ? "checkered" : tm.white != null && t >= tm.white ? "white" : null;
+      ui.white = f ? raceKey() : null; ui.flagged = f === "checkered"; rv.flag(f); chips(); return MX.Beat.clockHead(rc, t);
+    }
     /* ---------- a race: the gate, the laps, the flag ---------- */
     async function raceShow() {
       var rc = G.race; ui.rmap = G.rmap.slice(); ui.cal = G.cal[G.ri]; ui.rc = rc; ui.label = raceLabel(); ui.rnum = G.ri; ui.rkey = G.rkey; ui.hs = rc.hs >= 0 ? rc.hs : null; ui.lastCards = {}; ui.war = null; ui.warCards = {}; ui.lastWin = null; ui.lapAt = 0; ui.lastDone = null; ui.crashQ = []; skipQ = false; disp = null;
@@ -2033,9 +2100,11 @@
       /* [bcast] no music from the gate to the flag (the booth runs the start procedure; engines and the booth only) */ if (BCM) BCM.at("race"); /* [/bcast] */
       head(); renderTower(null); layoutTower(); setupRace(); chips();
       if (rc.phase === "war" && rc.part && rc.part.length) { ui.war = { n: rc.warN, seats: rc.part.slice(), tied: [] }; drawWar(rc.part, false); } else { $("mxpWar").innerHTML = ""; pipNote(null); drawDuel(); }
+      var hold0 = $("mxp") && $("mxp").querySelector(".mxp-v3hold__t"); if (hold0) hold0.textContent = rc.phase === "gate" ? "The riders roll up to the gate" : "Back to the race";   /* brief 120: the card while the 3D picture loads */
       pushNow();
       if (rc.phase === "gate") await gateShow();
-      else { status("Welcome back: " + ui.label + ", lap " + ui.lap + " of " + rc.o.len); await banner("Welcome back", ui.label + " · lap " + ui.lap + " of " + rc.o.len, dl(1400), "is-calm"); }
+      else { var wb = "lap " + ui.lap + " of " + rc.o.len; if (beatOn()) wb = beatBack(rc);
+        status("Welcome back: " + ui.label + ", " + wb.charAt(0).toLowerCase() + wb.slice(1)); await banner("Welcome back", ui.label + " · " + wb, dl(1400), "is-calm"); }
       var fails = 0;
       while (H.live() && !rc.over) {
         if (skipQ) {
@@ -2097,6 +2166,7 @@
       stopCountdown();
       /* [bcast] */ bcPanel(o.kind); /* [/bcast] */
       var p = $("mxpPanel"); ui.ph = o.ph || "panel"; ui.pinfo = o.info || null; ui.rc = o.keepRace ? ui.rc : null; stats.panels.push(o.kind);
+      if (G && !o.stay) { where = { k: o.kind, sim: o.sim ? 1 : 0 }; save(); }   /* brief 120: every screen between two races is a place the evening can be left at (stay: a look at another list, the screen under it counts) */
       if (!o.keepRace) { rv.live(false); chips(); prepNext(); }
       p.innerHTML = '<div class="mxp-ph"><div><span class="bg-eyebrow" data-stage-text>' + esc(o.eyebrow || "") + '</span><h2 id="mxpPTitle">' + esc(o.title || "") + "</h2>" + (o.sub ? "<p>" + o.sub + "</p>" : "") + "</div>" + (o.sum || "") + "</div>" +
         '<div class="mxp-pbody" id="mxpPBody">' + (o.body || "") + "</div>" +
@@ -2196,7 +2266,7 @@
       if (choice === "sim") {
         var ev = S.simRaceAsync ? await S.simRaceAsync(G) : S.simRace(G); if (!H.live()) return { done: null, simmed: true }; try { if (BR) BR.observe(G, ev); } catch (e) { } stats.simmed++; annFeed(ev);   /* (mxbeat: in short slices, the TV stays live) */
         var done = null; ev.forEach(function (e) { if (e.e === "raceDone") done = e; if (e.e === "roundDone") ui.pendRound = e; if (e.e === "seasonOver") ui.pendSeason = e; });
-        save(); return { done: done, simmed: true };
+        where = { k: "results", sim: 1 }; save(); return { done: done, simmed: true };
       }
       if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done ? G.race : null; }   /* the race event opens the show; brief 118: the flight once a round, before its first gate */
       var d2 = await raceShow(); return { done: d2, simmed: false };
@@ -2220,7 +2290,7 @@
       var btns = ui.pendRound ? [{ id: "podium", label: "The podium", sub: (c.city || c.venue) + ": 1st, 2nd and 3rd" }] : nxt ? nxt.buttons : [];
       btns.push({ id: "stand", label: "Season standings" });
       for (;;) {
-        var ch = await panel({ kind: "results", eyebrow: "Round " + (e.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue) + (simmed ? " · simmed" : ""), title: e.label + " results",
+        var ch = await panel({ kind: "results", sim: simmed, eyebrow: "Round " + (e.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue) + (simmed ? " · simmed" : ""), title: e.label + " results",
           sub: resultLine(e),
           sum: '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (TX && topT ? '<span class="mxp-chip">Race time ' + esc(Tt.fmtRace(topT[2])) + "</span>" : "") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>",
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
@@ -2256,7 +2326,7 @@
       if (nxt && fanLast()) btns.push({ id: "fan", label: "Fantasy points" });   /* fix49: the season's fantasy table again */
       var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "" };
       for (;;) {
-      var chS = await panel({ kind: "standings", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc("After " + plural(G.results.length, "round") + " of " + G.cal.length + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")),
+      var chS = await panel({ kind: "standings", stay: !withNext, eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc("After " + plural(G.results.length, "round") + " of " + G.cal.length + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")),
         body: '<ol class="mxp-res" aria-label="Season standings">' + rowsX + "</ol>", buttons: btns, countdown: nxt ? 20000 : 0, info: info });
       if (chS !== "fan" || !H.live()) return chS;
       await fantasyPanel(true); if (!H.live()) return chS;
@@ -2566,7 +2636,7 @@
       var key = '<ol class="mxpf-key" style="--n:' + slots.length + '" aria-label="How it ended">' + slots.map(function (s) { var id = fin[s < 5 ? s : F.bonus - 1], R = id && G.riders[id]; return '<li class="' + (s === 5 ? "is-bn" : "") + '"><span>' + esc(FA.slotName(F, s) + (s === 5 ? " (bonus)" : "")) + "</span>" + (R ? plateHTML(R) + '<b data-fit="' + esc(R.name) + '">' + esc(R.name) + "</b>" : "<b>-</b>") + "</li>"; }).join("") + "</ol>";
       var w = tn[0], none = ks.filter(function (k) { return !by[k]; }).map(function (k) { return F.sheets[k].name; });
       stats.fanPanels = (stats.fanPanels || 0) + 1;
-      var p = panel({ kind: "fantasy", eyebrow: "Round " + (rs.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: "Fantasy points",
+      var p = panel({ kind: "fantasy", stay: !!back, eyebrow: "Round " + (rs.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: "Fantasy points",
         sub: w && w.pts ? "Best of the round: <b>" + esc(w.name) + "</b>, with " + plural(w.pts, "point") + (w.pts >= FA.PTS.perfect ? ": a perfect round!" : ".") + (none.length ? " " + esc(listNames(none)) + ": no picks this round." : "") : "No points in this round.",
         body: '<div class="mxpf-fan">' + key + '<div class="mxpf-two"><section><h3>' + (dayW() === "today" ? "Today" : "Tonight") + "</h3>" + fanTab(tn, "Points of this round") + "</section><section><h3>The season, " + plural(G.results.length, "round") + "</h3>" + fanTab(sz, "The season's fantasy table") + "</section></div></div>",
         buttons: [{ id: "go", label: back ? "Back to the standings" : G.over ? "The champion" : "Season standings" }], countdown: 20000, status: "Fantasy points", hint: "Phones: your own sheet",
@@ -2577,20 +2647,38 @@
     function fanChampion() { var w = fanFirst(); return w ? "Fantasy top five: " + w.name + " wins with " + plural(w.pts, "point") + "." : ""; }   /* (the same words on the solo page's champion screen) */
     function fanText(id) { if (!fOn()) return ""; var r = MX.Fantasy.standings(G).filter(function (x) { return x.key === id; })[0]; return r && r.rounds ? ", fantasy " + r.pts : ""; }
 
+    /* ---------- brief 120: THE SEASON IN NUMBERS for the Victory (as the other games show theirs; the solo page: rounds, your place, wins, holeshots) ----------
+       A person: his place, his titles (every season handed on counts), wins, podiums, his best place when he won nothing, his fantasy points, his holeshots. The TV: the rounds and the numbers of the best-placed PERSON at
+       the table (who is only away counts too), with his name when there are more people; a computer's, always with his name, only when nobody is a person; every phone: its own rider's. */
+    function numsOf(id) {
+      var r = S.standings(G).filter(function (x) { return x.id === id; })[0]; if (!r) return [];
+      var p = G.carry && G.carry.people && G.carry.people[id], t = (p ? p.titles | 0 : 0) + (G.over && r.place === 1 ? 1 : 0), w = r.wins | 0, pd = r.pod | 0, out = [["place", ord(r.place)]];
+      if (t) out.push([t === 1 ? "title" : "titles", t]); if (w) out.push([w === 1 ? "win" : "wins", w]); out.push([pd === 1 ? "podium" : "podiums", pd]); if (!w && r.best) out.push(["best place", ord(r.best)]);
+      if (fOn()) { var f = MX.Fantasy.standings(G).filter(function (x) { return x.key === id; })[0]; if (f && f.rounds) out.push([f.pts === 1 ? "fantasy point" : "fantasy points", f.pts]); }
+      return out;
+    }
+    function minesOf() { var o = {}; G.humans.forEach(function (h, k) { if (SEATS[k]) { var l = numsOf(h); if (l.length) { var q = (G.st[h] || {}).hsAll | 0; l[0] = ["your place", l[0][1]]; if (q && l.length < 6) l.push([q === 1 ? "holeshot" : "holeshots", q]); o[SEATS[k].color] = l; } } }); return o; }
+    function tvNums() {
+      var table = S.standings(G).filter(function (x) { return x.human; }), men = table.filter(function (x) { return isPerson(x.id); }), best = men[0] || table[0], nr = G.cal.length, out = [[nr === 1 ? "round" : "rounds", nr]]; if (!best) return out;
+      var many = men.length > 1, named = many || !men.length, l = numsOf(best.id).slice(1), nm0 = G.riders[best.id].name; if (l.length > 3) l = l.filter(function (x) { return x[0] !== "best place"; });
+      if (l.length > 3) out = []; l.forEach(function (x) { out.push([named ? x[0].replace("fantasy points", "fantasy").replace("fantasy point", "fantasy") + ", " + nm0 : x[0], x[1]]); }); return out.slice(0, 4);
+    }
+
     /* ================= start ================= */
     layoutPip();
-    if (sv) {
-      G = JSON.parse(JSON.stringify(sv.G)); redK = ""; cutK = ""; stats.resumed = true;
-      if (booth) booth.newSeason(sv.ann && sv.ann.v === 1 ? sv.ann : null);   /* the announcers: a fresh commentator with what the saved season remembered */
+    var at = null;   /* brief 120: the screen a continued season opens on */
+    if (cont) {
+      redK = ""; cutK = ""; stats.resumed = true; at = back.at;
+      if (booth) booth.newSeason(back.ann);   /* the announcers: a fresh commentator with what the saved season remembered */
       try { if (D && S.attachTiming) S.attachTiming(G, D); else S.upgrade(G); } catch (e) { }
       if (G.lenNote) {   /* an old save's race under way now runs its real length (season.js): said once, as mxwar/game.js lenWords does */
         var ln = G.lenNote; delete G.lenNote;
         var lw = ln.half ? "half its real length" : "its real length";
         setTimeout(function () { if (H.live()) H.toast(ln.done >= ln.real ? "This race now runs " + lw + ": " + plural(ln.real, "lap") + ". " + ln.done + " are done, so the checkered flag falls this lap." : "This race now runs " + lw + ": " + plural(ln.len, "lap") + (ln.done > 0 ? " (" + ln.done + " done)" : "") + "."); }, 2600);
       }
-      G.humans.forEach(function (hid, k) { var c = SEATS[k].color; if (H.isPhone(c)) G.riders[hid].name = H.name(c); });
+      G.humans.forEach(function (hid, k) { seatName(k); });   /* (a new person on a computer's rider: his name; everybody else is called what he was) */
       G.o.skill = H.skill();
-      ui.ph = "panel"; head();
+      ui.ph = "panel"; head(); save();
     } else {
       var humans = await signup(); if (!H.live()) return;
       var opts = { length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill(), quali: effOpts(cfg).quali ? "on" : "off", fantasy: effOpts(cfg).quali && effOpts(cfg).fantasy ? "on" : "off" }, MAXH = S.MAXH || 8;
@@ -2601,12 +2689,18 @@
     }
     head(); pushNow();
     /* the season: race (or sim) -> its results -> (the round's last race) the podium and the standings -> the next race */
-    var learnedOver = !!(sv && sv.G && sv.G.over);   /* a finished season picked up again from the save was learned from when it finished */
+    var learnedOver = !!(cont && G.over && !(at && /^(results|podium|fantasy)$/.test(at.k)));   /* a finished season picked up again from the save was learned from when it finished */
     for (;;) {   /* brief 107: one season after another: after the champion the same table goes on to the next season */
-    var pend = null;
-    while (H.live() && !G.over) {
+    var pend = null, from = "", straight = false;
+    if (at && !G.race) {   /* brief 120: back to the screen the evening was left at (when it still fits the season: else the standings, as always) */
+      var Lr = G.last, shown = !!(Lr && Lr.order && Lr.ri === (G.round ? G.ri : G.ri - 1) && (!G.round || G.round.cur > 0)), ended = !G.round && G.results.length > 0 && G.results[G.results.length - 1].ri === G.ri - 1;
+      if (at.k === "results" && shown && (G.round || ended)) from = "results"; else if ((at.k === "podium" || at.k === "fantasy") && ended) from = at.k;
+      else if (/^(quali|picks|lineup)$/.test(at.k) && lineupDue()) { pend = "watch"; straight = at.k === "lineup"; }   /* (the picks: the lap times first, once more) */
+    }
+    while (H.live() && (!G.over || from)) {
       var r;
-      if (G.race) r = { done: await raceShow(), simmed: false };
+      if (from) r = { done: G.last, simmed: !!(at && at.sim) };
+      else if (G.race) r = { done: await raceShow(), simmed: false };
       else {
         var ch = pend; pend = null;
         if (!ch) {
@@ -2620,22 +2714,24 @@
         }
         if (!H.live()) return;
         if (ch !== "sim") ch = "watch";
-        if (lineupDue()) { await qualiStep(); if (!H.live()) return;   /* fix49: qualifying and the picks before the round's first line-up */
+        if (lineupDue()) { if (!straight) await qualiStep(); straight = false; if (!H.live()) return;   /* fix49: qualifying and the picks before the round's first line-up */
           var lc = await lineupPanel(ch); if (!H.live()) return; if (lc === "sim" || lc === "watch") ch = lc; }
         r = await goNext(ch);
       }
       if (!H.live()) return;
       if (!r.done) continue;
-      var after = await resultsPanel(r.done, r.simmed);
+      var after = "", now = from || "results"; if (from && !G.round) ui.pendRound = { e: "roundDone", ri: G.ri - 1 }; from = "";
+      if (now === "results") after = await resultsPanel(r.done, r.simmed);
       if (!H.live()) return;
       if (ui.pendRound) {
-        await podiumPanel(); if (!H.live()) return;
+        if (now !== "fantasy") await podiumPanel(); ui.pendRound = null; if (!H.live()) return;
         await fantasyPanel(); if (!H.live()) return;   /* fix49: the picks' points */
         if (G.over) break;
         pend = await standingsPanel(true); if (!H.live()) return;
       } else pend = after === "sim" ? "sim" : "watch";
     }
     if (!H.live()) return;
+    at = null;
     /* ---- the season's end: the champion's podium, then the next season (brief 107) or the Victory ---- */
     try { if (BR && BR.learn && !learnedOver) BR.learn(G); } catch (e) { }
     learnedOver = false;
@@ -2655,7 +2751,7 @@
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(L.slice(0, 3).map(function (r) { return r.id; }), function (id) { var x = L.filter(function (q) { return q.id === id; })[0]; return plural(x.pts, "pt"); }) + "</div>" +
           '<ol class="mxp-res" data-cols="2" aria-label="Final standings">' + capRows(L.map(function (r) { return r.id; }), 16).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, '<span class="mxp-rx">' + r.pts + "</span>"); }).join("") + "</ol></div>",
         buttons: fbtn, countdown: nxC.next ? 20000 : 12000, hint: nxC.next ? "OK: " + NW.main + " (or any phone)" : "",
-        info: { kind: "final", title: ch0.name + " is the champion", fc: fanChampion(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }), nx: fbtn.map(function (x) { return { id: x.id, label: x.label }; }) } });
+        info: { kind: "final", title: ch0.name + " is the champion", fc: fanChampion(), mine: minesOf(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }), nx: fbtn.map(function (x) { return { id: x.id, label: x.label }; }) } });
       if (!H.live()) return;
     if (pick === "next" || pick === "other") {
       var tgt = pick === "other" ? nxC.other : nxC.next, D2 = null, G2 = null;
@@ -2664,7 +2760,7 @@
       if (!H.live()) return;
       if (D2) { try { G2 = S.nextSeason(G, D2, IDX); } catch (e) { stats.errors.push("nextSeason: " + (e && e.message || e)); H.toast("The next season can't be raced. Try again, or press The Victory."); ui.ph = "over"; continue; } }
       if (G2) {
-        G = G2; D = D2; redK = ""; cutK = ""; G.o.skill = H.skill(); stats.nextSeasons = (stats.nextSeasons || 0) + 1;
+        G = G2; D = D2; redK = ""; cutK = ""; where = { k: "" }; ms0 = H.playMs ? H.playMs() : 0; G.o.skill = H.skill(); stats.nextSeasons = (stats.nextSeasons || 0) + 1;
         ui.rc = null; ui.pendRound = null; ui.pendSeason = null; ui.lastDone = null; ui.lineSeen = null; ui.fan = null; ui.log = []; ui.order = []; ui.pinfo = null; ui.ph = "panel"; luCols = null;
         if (booth) booth.newSeason(null);   /* the announcers: a fresh commentator for the new season (the career book keeps what the people did) */
         var chk2 = S.check(G); if (chk2.length) stats.errors.push("check: " + chk2.join("; "));
@@ -2677,20 +2773,23 @@
     if (goOn) continue;
     break;
     }   /* (the end of the loop of seasons) */
-    lsSet(KEY, null);
-    hidePanel(); ui.pinfo = { kind: "final", title: ch0.name + " is the champion", pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }) };
+    hidePanel(); ui.pinfo = { kind: "final", title: ch0.name + " is the champion", mine: minesOf(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }) };
     status(ch0.name + " is the " + G.year + " champion"); H.hint("Season over");
     pushNow();
-    H.over(ch0.name);
+    H.over(ch0.name, tvNums(), minesOf());   /* (the host clears the saved game: a finished season is never offered again) */
     var mp = $("mxp"); if (mp) mp.classList.add("is-over");
   }
 
   P.define(ID, {
     defaults: defaults,
-    restore: function (s) { var c = clean(s); c.resume = false; return c; },
+    restore: clean,
+    openSeats: "rider",   /* brief 120: when a saved season is continued a new person may take a rider the computer rode (the host's word for a seat) */
+    saveKit: SAVE,
+    ownRecords: true,   /* brief 120: recordPartySeason writes the record book, once for every finished season (the host's own entry at the Victory was a second one) */
     versionName: versionName,
     lobby: lobby,
     start: start,
     noWait: true
   });
+  SAVE.adopt();   /* the old private autosave moves into the host's saved game, once */
 })();

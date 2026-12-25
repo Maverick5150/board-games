@@ -666,6 +666,23 @@ function addHumans(Gs,list){
   });
 }
 
+/* brief 120 (Party save and continue): a rider of the table gets another name (a new person takes over a computer's rider): everywhere the season keeps it: the rider, the race under way, the
+   qualifying list, the fantasy sheets, the career that goes along. Unique among the people, as in newSeason. Nothing else changes: the number, the team, the points and every result are the rider's.
+   Returns the name he has now. */
+function rename(G,id,name){
+  var R=G&&G.riders&&G.riders[id], k, j=2; if(!R||R.kind!=="human") return R?R.name:"";
+  var base=String(name==null?"":name).replace(/\s+/g," ").trim().slice(0,24), nm=base, taken={}; if(!base) return R.name;
+  G.humans.forEach(function(h){ if(h!==id&&G.riders[h]) taken[G.riders[h].name.toLowerCase()]=1; });
+  while(taken[nm.toLowerCase()]) nm=base+" "+(j++);
+  if(nm===R.name) return nm;
+  R.name=nm;
+  if(G.race&&G.rmap){ var s=G.rmap.indexOf(id); if(s>=0&&G.race.r[s]) G.race.r[s].name=nm; }
+  for(k in (G.ql||{})) ((G.ql[k]&&G.ql[k].rows)||[]).forEach(function(r){ if(r.id===id) r.name=nm; });
+  if(G.fan&&G.fan.rounds) for(k in G.fan.rounds){ var sh=G.fan.rounds[k].sheets; if(sh&&sh[id]) sh[id].name=nm; }
+  if(G.carry&&G.carry.people&&G.carry.people[id]) G.carry.people[id].name=nm;
+  return nm;
+}
+
 /* ---------------- invariants: [] = fine ---------------- */
 function check(G){
   var err=[], id, k;
@@ -687,6 +704,6 @@ function check(G){
 }
 
 MX.Season={timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
-  standings:standings,nextSeason:nextSeason,addHumans:addHumans,nextChoices:nextChoices,nextWords:nextWords,careerLine:careerLine,carryWords:carryWords,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
+  standings:standings,rename:rename,nextSeason:nextSeason,addHumans:addHumans,nextChoices:nextChoices,nextWords:nextWords,careerLine:careerLine,carryWords:carryWords,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Season;
 })(typeof window!=="undefined"?window:globalThis);
