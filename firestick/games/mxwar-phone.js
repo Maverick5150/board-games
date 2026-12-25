@@ -247,7 +247,7 @@
           if (asking && (kind === "flip" || kind === "war")) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxGo">' + "Go<small>Lap " + R.lap + " of " + R.len + "</small></button>" + (!handBlock && R.war && (R.war.won || R.war.lost || R.war.won === false) ? warHTML(R.war) : "");
           else if (handBlock) { /* drawn above, under the stats */ }
           else if (R.war && (R.warOn || R.war.won || R.war.lost)) html += warHTML(R.war);
-          else if (!R.gate) html += '<div class="mxph-box' + (R.yellow ? " is-yellow" : "") + '" role="status">' + "<span>" + (R.out ? (R.dnf === "crash" ? "You crashed out of the race." : "You're out of the race.") : R.yellow ? "Yellow flag: no passing there." : R.need && !isAuto ? "Wait for the TV to ask you..." : "Watch the TV.") + "</span></div>";
+          else if (!R.gate) html += '<div class="mxph-box' + (R.yellow ? " is-yellow" : "") + '" role="status">' + "<span>" + (R.out ? (R.dnf === "crash" ? "You crashed out of the race" + (R.dw ? ": " + esc(R.dw) : "") + "." : "You're out of the race.") : R.yellow ? "Yellow flag: no passing there." : R.need && !isAuto ? "Wait for the TV to ask you..." : "Watch the TV.") + "</span></div>";
           if (R.cr && !R.out) html += '<p class="mxph-last">' + (R.cr > 1 ? "You crashed " + R.cr + " times and got back on." : "You crashed and got back on.") + "</p>";
         }
         html += R.tw && R.tw.length ? timingHTML(R, api) : runHTML(R.top, api);
@@ -326,7 +326,7 @@
     var R = st.race, y = R.you, esc = api.esc, pre = R.gate || !y, cell = function (v, l, c) { return '<div class="mxph-stat' + (c ? " " + c : "") + '"><b>' + esc(v) + "</b><span>" + l + "</span></div>"; };
     var h = '<div class="mxph-stats">' + cell(R.out ? "Out" : pre ? "-" : ord(y.place), "of " + R.n) + cell(R.out || pre ? "-" : y.place === 1 ? "Lead" : y.gap || "-", "to the leader") + cell(R.out || pre || y.place === 1 || y.int == null ? "-" : "+" + (Math.round(Math.abs(y.int) * 10) / 10).toFixed(1), "to the man ahead") +
       cell(pre ? "-" : y.last || "-", "last lap", "is-t") + cell(pre ? "-" : y.best || "-", y && y.fl ? "best · race's fastest" : "best lap", "is-t" + (y && y.fl ? " is-fl" : "")) + cell(R.gate ? "-" : String(R.lap), "lap of " + R.len) + "</div>";
-    if (!R.gate && (R.out || R.yellow || (y && y.tag === "down"))) h += '<div class="mxph-flagl' + (R.yellow && !R.out ? " is-yellow" : "") + '" role="status">' + (R.out ? (R.dnf === "crash" ? "You crashed out of the race." : "You're out of the race.") : y && y.tag === "down" ? "You are down. Getting back on..." : "Yellow flag: no passing there.") + "</div>";
+    if (!R.gate && (R.out || R.yellow || (y && y.tag === "down"))) h += '<div class="mxph-flagl' + (R.yellow && !R.out ? " is-yellow" : "") + '" role="status">' + (R.out ? (R.dnf === "crash" ? "You crashed out of the race" + (R.dw ? ": " + esc(R.dw) : "") + "." : "You're out of the race.") : y && y.tag === "down" ? "You are down" + (R.dw ? ": " + esc(R.dw) : "") + ". Getting back on..." : "Yellow flag: no passing there.") + "</div>";
     else if (!R.gate && R.cr) h += '<p class="mxph-last">You went down once and got back on.</p>';
     if (y && y.line) h += '<div class="mxph-you"><p class="mxph-you__line">' + esc(y.line) + "</p></div>";
     if (st.say) h += '<p class="mxph-say"><b>' + esc(st.say[0]) + "</b> " + esc(st.say[1]) + "</p>";

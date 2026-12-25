@@ -595,7 +595,7 @@ function drawRules(){
   var box=$("houseRules"), o=warOpts();
   keepFocus(box,"data-k",function(){
     box.innerHTML="";
-    box.appendChild(ruleRow("version","War version","choice",RC.VERSIONS.map(function(v){ return [v.id,v.name+" ("+v.tag+")"]; }),0,o.version,"Three-card War is the CEO's War: 3 face down, the 4th decides. Falls are few, as in a real race: about one in a heat, two or three in a main, about five in an outdoor moto of forty. A rider who falls loses real time and places, and a hard one ends his race. Every fall brings out the yellow flag.",function(v){ cfg.war.version=v; drawSetup(); }));
+    box.appendChild(ruleRow("version","War version","choice",RC.VERSIONS.map(function(v){ return [v.id,v.name+" ("+v.tag+")"]; }),0,o.version,"Three-card War is the CEO's War: 3 face down, the 4th decides. Falls are few, as in a real race: about one in a heat, two or three in a main, about five in an outdoor moto of forty. Every fall has a reason you can see: too much gas on a jump, a bad landing, the whoops, a bad rut, too fast into a turn, or contact with another rider. A rider who falls loses real time and places, and a hard one ends his race. Every fall brings out the yellow flag.",function(v){ cfg.war.version=v; drawSetup(); }));
     RC.HOUSE.forEach(function(h){
       var key=h[0]; if(key==="wildAs"&&!(o.deucesWild||o.acesWild||o.jokersWild)) return;
       var ch=key==="real"&&o.real==="form"?h[3].concat([["form","The old Real form"]]):h[3];   /* (a setting saved with the old switch on shows it until another strength is picked) */
@@ -1803,7 +1803,8 @@ function onTrackEvent(e){
       chips();
       var by=(e.by||[]).filter(function(x){ return rc.r[x]; }), outN=by.filter(function(x){ return rc.tm.r[x].dnf&&rc.tm.r[x].dnf.why==="crash"; }).length;
       var who=by.map(function(x){ var R=G.riders[seatId(x)]; return "#"+R.plate+" "+R.name; }), plur=who.length>1||(by.length===1&&/^you$/i.test(G.riders[seatId(by[0])].name));
-      var sub=(who.length>2?who.length+" riders":listNames(who))+(outN?(plur?" are":" is")+" out of the race":(plur?" go down and remount":" goes down and remounts"))+(beatRace()?" · no passing there":" · no passing there next lap");
+      var yw=MX.Causes&&MX.Causes.flagWhy?MX.Causes.flagWhy(rc,by,e.t,nameOfSeat):"";   /* (brief 98: why he is down, in the flag's own line; the Party TV's is the same) */
+      var sub=(who.length>2?who.length+" riders":listNames(who))+(yw?(plur?" are ":" is ")+(outN?"out of the race: ":"down: ")+yw:(outN?(plur?" are":" is")+" out of the race":(plur?" go down and remount":" goes down and remounts"))+(beatRace()?" · no passing there":" · no passing there next lap"));
       logLine(T.eventLine(rc,e,nameOfSeat,me)); banner("Yellow flag",sub,dl(1500),"is-yellow"); break; }
     case "pass": if(e.pos<=10&&!e.crash&&!race3D()) annShown("pass",{s:e.a,d:e.d,pos:e.pos}); { var pl=T.eventLine(rc,e,nameOfSeat,me); if(pl) logLine(pl); } break;
     case "lapped": if(!race3D()) annShown("lapped",{s:e.s,by:e.by}); if(me(e.s)||me(e.by)) logLine(T.eventLine(rc,e,nameOfSeat,me)); break;
@@ -1811,7 +1812,7 @@ function onTrackEvent(e){
   }
 }
 /* "You" is the person when they raced without a name: "You win", never "You wins" */
-function youVerb(t){ return String(t).replace(/\bYou (wins|takes|moves|gets|grabs|turns|leads|holds|keeps|pulls|snaps|runs|flips)\b/g,function(m,v){ return "You "+v.slice(0,-1); }).replace(/\bYou has\b/g,"You have").replace(/\bYou is\b/g,"You are").replace(/\bYou's\b/g,"Your"); }
+function youVerb(t){ t=String(t); if(MX.Causes&&MX.Causes.toYou) t=MX.Causes.toYou(t); return t.replace(/\bYou (wins|takes|moves|gets|grabs|turns|leads|holds|keeps|pulls|snaps|runs|flips)\b/g,function(m,v){ return "You "+v.slice(0,-1); }).replace(/\bYou has\b/g,"You have").replace(/\bYou is\b/g,"You are").replace(/\bYou's\b/g,"Your"); }
 /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no card word ever reaches the screen. noCards() drops the parts of a line that talk about cards, decks, flips, kitties
    or wars (a parenthesis, a " \u00B7 " part, a sentence) and keeps the rest, so a crash or a penalty is still told, without the cards behind it ("" when nothing is left). */
 var CARDRE=/\b(?:cards?|decks?|flip(?:s|ped|ping)?|dealt|shuffl\w*|kitty|wars?|jokers?)\b|[\u2660-\u2667]/i;
@@ -2297,7 +2298,7 @@ function beatYou(rows){
   if(pre){ var ctB=cutNow(); line=(ctB&&ctB.rule?ctB.rule+". ":"")+(MX.Time.rulesBeat?MX.Time.rulesBeat(rc.tm):MX.Time.RULES_BEAT); }   /* (brief-47 F1: the advance rule in one line at the gate) */
   else if(ui.you[s]&&ui.you[s].s===s&&ui.youAt&&Date.now()-ui.youAt<6000*speedFactor()) line=null;   /* (his lap just ended: the lap's own line for a few seconds, then the beat line again) */
   else { var bl=MX.Beat.beatLine(rc,s,nameOfSeat), ct=bClock(), dl=bDownLeft(s,ct);
-    if(dl>0&&!(rc.pile&&rc.pile.indexOf(s)>=0&&rc.tm.r[s].hold.length===1&&rc.tm.r[s].hold[0][0]<MX.Beat.w1Of(rc.tm))) line="Down: back on the bike in "+dl+" s";
+    if(dl>0&&!(rc.pile&&rc.pile.indexOf(s)>=0&&rc.tm.r[s].hold.length===1&&rc.tm.r[s].hold[0][0]<MX.Beat.w1Of(rc.tm))) { var wn=MX.Causes&&MX.Beat.whyNow?MX.Beat.whyNow(rc,s,ct):null, wb=wn?MX.Causes.brief(wn.why,wn.o>=0?nameOfSeat(wn.o):""):""; line="Down: "+(wb?wb+". Back":"back")+" on the bike in "+dl+" s"; }
     else if(dl>0) line="Down in the pack off the gate · back on the bike in "+dl+" s";
     else if(bl&&(bl.kind==="D"||bl.kind==="P")) line="Back on the bike: race on";
     else if(bl) line=bl.text; }

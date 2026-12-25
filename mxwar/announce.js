@@ -2934,6 +2934,9 @@ function create(o){
     r.crashQ=[]; r.leadEv=null;
   }
   /* ---------------- line contexts (the facts are captured now, checked again when spoken) ---------------- */
+  /* brief 98: which reason each older line by the kind of fall fits; the other rider of a touch: his name (never a person's: a person is only ever {you}), whether both are down */
+  var CKWHY={lowside:["hot"],highside:["hot","swap"],bars:["nose","rut"],"case":["short"],whoops:["whoops","swap"],tangle:["contact"],tip:["rut"]};
+  function whoWith(c,o,both){ if(!(o>=0)||!seatId(o)||!nameRec(seatId(o))) return; var id=seatId(o); c.tags[both?"w-both":"w-one"]=1; c.facts.oid=id; if(!isHumanSeat(o)){ riderSlots(c.slots,id,"other"); c.tags["w-with"]=1; c.facts.named.push(id); } }
   var CKINDS=["lowside","highside","bars","case","whoops","tangle","tip"];   /* the kinds of fall r3d-crash.js draws (the view's) */
   function crashCtx(cq,sector,gain){
     var r=A.race, cur=r.cur.slice(), b=r.lap;
@@ -2948,7 +2951,11 @@ function create(o){
       if(cq.every(function(x){ return x.pile; })) t[cq.length>1?"many":"one"]=1;
       if(cq[0].kind==="out"&&gain>0) t.gain=1;
       /* the kind of fall the view drew for this rider (r.viewCrash: shown("crash",{s,kind,ck})): lines that name it (a call about a lowside is only said over a lowside) */
-      { var vc=cq.length===1&&!cq[0].pile&&r.viewCrash?r.viewCrash[s0]:null; if(vc&&vc.lap===b&&CKINDS.indexOf(vc.ck)>=0){ t[vc.ck]=1; c.facts.ck=vc.ck; if(chance(0.75)) c.only=vc.ck; } }
+      { var vc=cq.length===1&&!cq[0].pile&&r.viewCrash?r.viewCrash[s0]:null; if(vc&&(vc.lap===b||A.now-vc.at<6000)&&(CKINDS.indexOf(vc.ck)>=0||vc.ck==="slam")){ c.facts.ck=vc.ck;
+          /* brief 98: the reason the picture drew (causes.js): the lines that tell it (w-<reason>) first; the older lines by the kind of fall only where they say the same (a "contact" when nobody was touched, a "rut" that was not there: never) */
+          if(vc.why){ t["w-"+vc.why]=1; c.facts.why=vc.why; whoWith(c,vc.o,vc.both); }
+          if(vc.why?(CKWHY[vc.ck]||[]).indexOf(vc.why)>=0:vc.ck!=="tangle"&&vc.ck!=="tip"){ t[vc.ck]=1; if(!vc.why&&chance(0.75)) c.only=vc.ck; }
+          if(vc.why&&chance(0.9)) c.only="w-"+vc.why; } }
       /* the war the crash came out of: "double" is a remount, "triple", "quadruple" ... a crash out (the lines name the depth from the engine's own number) */
       var dp=cq[0].depth|0; if(dp>=2){ sl.depthw=V(depthWord(dp)); c.facts.depth=dp; }
       /* a yellow flag flies on the NEXT lap: none when this was the last lap (the race is over) */
@@ -3472,7 +3479,7 @@ function create(o){
        lead change the same rider makes later in the lap */
     if(kind==="pass") pull(function(x){ if(!(x.race===r.key&&x.lap===r.lap&&x.pri>=2&&x.subj&&x.subj.indexOf(info.s)>=0)) return false;
       if(info.pos!=null&&x.passPos!=null&&x.passPos!==info.pos) return false; if(info.d!=null&&x.passD!=null&&x.passD!==info.d) return false; return true; });
-    else if(kind==="crash"){ if(info.s!=null&&info.ck){ (r.viewCrash=r.viewCrash||{})[info.s]={ck:String(info.ck),lap:r.lap,at:A.now}; }   /* fix46d: the kind of fall the picture shows (a lowside, a highside, over the bars, a case, the whoops, a collision, a tip-over): the call can say it */
+    else if(kind==="crash"){ if(info.s!=null&&info.ck){ (r.viewCrash=r.viewCrash||{})[info.s]={ck:String(info.ck),lap:r.lap,at:A.now,why:info.why?String(info.why):"",o:info.o!=null?info.o:-1,both:!!info.both}; }   /* fix46d: the kind of fall the picture shows (a lowside, a highside, over the bars, a case, the whoops, a collision, a tip-over): the call can say it */
       pull(function(x){ return x.race===r.key&&/crash/.test(x.ev)&&x.lap===r.lap; }); }
     else if(kind==="holeshot") pull(function(x){ return x.ev==="holeshot"; });
     else if(kind==="checkered") pull(function(x){ return x.ev==="checkered"||x.ev==="photo_finish"; });
@@ -3507,6 +3514,7 @@ function create(o){
       if(info.place>0){ sl.place=ordV(info.place); t.place=1; c.facts.place=info.place; }
       var L=rstand(), p=placeIn(L,s), row=p?L[p-1]:null;
       if((rk==="lead"||rk==="podium")&&info.place>0&&p>0){ if(p===info.place&&stillAt(s,info.place)) t.still=1; else if(p>info.place) t.lost=1; }
+      if(rk==="crash"&&info.why){ t["w-"+info.why]=1; c.facts.why=info.why; if(info.by!=null&&info.by>=0) whoWith(c,info.by,false); if(chance(0.85)) c.only="w-"+info.why; }   /* (brief 98: the replay shows why) */
       if(rk==="crash"){ if(info.out||(row&&row.out)) t.out=1; else if(row&&row.live&&p>0&&!row.down&&p!==info.place){ sl.now=ordV(p); t.now=1; } }
       if(rk==="finish"&&info.place>0&&info.place!==1){ delete t.place; delete sl.place; }
       c.story={kind:"replay",riders:[s].concat(t.by?[info.by]:[]),section:sec?sec.type:null};

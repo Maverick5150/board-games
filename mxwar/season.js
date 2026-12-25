@@ -330,6 +330,7 @@ function timeInfo(G,RG,r){
   var R=null; try{ R=Round.realRace(G.cal[G.ri],RG.F,r.kind,r.i); }catch(e){ R=null; }
   var info={series:G.series,year:G.year,kind:r.kind,L:r.len,p:r.lap>0?r.lap:(RG.lapS||lapOf(G)),fl:r.fl>0?r.fl:0,b:R&&R.b>0?R.b:0,beat:true,fmt:raceFmt(G,RG,r,R),keepLen:!!(G.o.len&&+G.o.len[r.kind]>=1)};   /* (keepLen: a lap count the player or a test chose is never scaled to the quicker laps, beat.js PACE_SX) */
   try{ firstLap(G,info); }catch(e){}   /* (fix19: the first lap on this round's course; nothing when the course scripts are not loaded) */
+  if(info.hz&&RG.races&&RG.races.length){ var b0=0, tot=0, me=0; RG.races.forEach(function(x){ var l=Math.max(0,+x.len||0); tot+=l; if(x===r){ me=l; b0=tot-l; } }); if(tot>0) info.wr=[Math.round(b0/tot*1000)/1000,Math.round((b0+me)/tot*1000)/1000]; }   /* (brief 98: how worn the track is when this race starts and ends: the share of the round's laps, as the 3D dirt counts it (race3d.js nightOf): the ruts get deeper) */
   return info;
 }
 /* THE FIRST LAP AT THE LAP'S OWN PACE (fix19, the CEO 2026-12-22: "with the older tracks they start off slowly ... the riders and physics should be real pace"; BG_audit/games/mxwar/fix19).
@@ -350,6 +351,7 @@ function firstLap(G,info){
   var lo=flG*(tau+(1-tau)/(1+FL_BAND)), hi=flG*(tau+(1-tau)/(1-FL_BAND));   /* the first laps whose ride after turn 1 is within the band of lap 2 */
   var fl=info.fl>0?info.fl*pace:flG; fl=Math.max(lo,Math.min(hi,fl));
   info.fl=Math.round(fl/pace*1000)/1000; info.t1=Math.round(si.th/rate2/fl*10000)/10000;
+  var CZ=MX.Causes||(typeof require==="function"?require("./causes.js"):null); if(CZ&&si.C) try{ var hz=CZ.places(si.C,info.t1); if(hz) info.hz=hz; }catch(e){}   /* (brief 98: every fall has a reason: the places of this course where one can happen, on the course the 3D view builds) */
 }
 /* mxbeat: the race's real format (ACTION-PLAN-v3.md 2.4): "M min + K laps" = a timed race (the clock runs M minutes, x 0.5 at Half length, then the
    leader's next crossing starts the last K laps), else a lap count (null). The race's own researched rule ("20 min + 1 lap" in the night's lap chart)

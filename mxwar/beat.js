@@ -97,6 +97,10 @@ var FEW={
   pile:{ sxMain:0.10, sxHeat:0.07, sxLcq:0.12, smxMoto:0.10, mxMoto:0.15 },
   hold:{ sx:[7.5,10.5,17,27], mx:[10,16,27,45] },          /* s down: the quickest get-up, the end of the quick ones, of the normal ones, of the hard ones */
   shQ:0.55, shN:0.88,                                       /* 55% quick, 33% normal, 12% hard */
+  /* brief 98, EVERY FALL HAS A REASON (causes.js; a race made with its course's places, tm.hz): why = how often each reason of a rider's own is wanted where the course has it (contact comes from the falls in a fight: two riders really
+     side by side); vk = how much more or less often in a quick fall / in the hardest one; WT = hands the wanted reason waits for its place before any other will do; CT = the share of the falls in a fight that are a touch (the rest: he asked too much of himself); NA / NB = how far ahead / behind the other rider may be (ms) for the two to
+     touch; TWO = how often he goes down too; ARM = hands ahead a fall is armed */
+  why:{ over:0.16, short:0.13, nose:0.09, crook:0.07, whoops:0.19, swap:0.19, rut:0.21, hot:0.22 }, vk:{ over:[0.6,1.7], short:[0.7,1.5], nose:[1.1,1.0], crook:[0.5,1.8], whoops:[1.1,0.9], swap:[0.9,1.3], rut:[1.35,0.5], hot:[1.25,0.6] }, WT:8, ARM:2, CT:0.6, NA:300, NB:430, TWO:0.3,
   L1:0.18, solo:0.6, two:0.16, CW:20,                       /* a share of the falls comes on lap 1; a rider alone / in a fight with the ones around him; now and then his rival goes down too; hands a fight's fall waits for its fight */
   HRT:0.012, SHK:0.02, SPL:0.7, DFW:0.5, DFR:{ light:0.3, real:0.55, strong:0.8 }, CBK:0.5, GV:[0.45,1.0], HLD:0.03, ATK:0.035, ATS:0.012, ATN:30, ATC:8, QA:[0.010,5,0.001,0.6], ZSM:0.15, /* after a fall: slower for good / shaken, fading over 1.5 laps; laps his place takes to show in his pace; DFW: how much of it is the form of the day (fixed at the gate: his rating DFR and his luck) and not the hands; the tow of the rider ahead halved; the gap a follower keeps, GV x GAP: every rider his own, changing every two laps (it was the same 1.1 s for a queue of twenty); a follower eases by HLD at most, an attack rides ATK over his own pace (ATS a hand more or less), ATN hands at most, ATC hands apart; QA: the chance a hand that he goes for it (at equal pace, more per share he is quicker, least, most); ZSM: his hand shows in his pace over some seconds (a surge), not as a jolt every 1.25 s */
   spr:{ mxMoto:[[0,0],[0.1,0.012],[0.23,0.030],[0.49,0.052],[0.74,0.074],[1,0.108]], sxMain:[[0,0],[0.19,0.012],[0.43,0.027],[0.67,0.047],[1,0.075]], smxMoto:[[0,0],[0.19,0.012],[0.43,0.027],[0.67,0.047],[1,0.075]],
@@ -125,6 +129,9 @@ function fewInit(G,cls,ser,form){
   tm.fp.sort(function(a,c){ return a[0]-c[0]; });
   tm.pu=n>=8&&hu(G.cs,2,0,306)<F.pile[cls]?2+Math.floor(3*hu(G.cs,3,0,307)):0;   /* (the riders who go down in the first turn's bunch: none in most races) */
 }
+/* brief 98: THE FIRST-TURN BUNCH OUTDOORS. Forty riders leave the gate strung out: when it went down (9 s after the drop) its riders, the last ones, were 3 m from the gate, alone, metres apart. In a race with reasons these falls (as many, as hard) wait for
+   two riders who really are side by side in the first corners (e[6] = 1: contact, and both go down). The stadiums, where the field gets to the first turn together, keep the bunch */
+function firstTurns(G){ var tm=G.tm, m=tm.pu|0; if(!m) return; tm.pu=0; for(var i=0;i<m;i++) tm.fp.push([3,0,r3(0.9*hu(G.cs,i,11,304)),0,0,"",1]); tm.fp.sort(function(a,c){ return a[0]-c[0]; }); }
 function fallDue(G,b){ var fp=G.tm&&G.tm.fp; if(fp) for(var i=0;i<fp.length&&fp[i][0]<=b;i++) if(!fp[i][4]) return fp[i]; return null; }
 function holdFew(P,v){ var H=P.FH, a=FEW.shQ, c=FEW.shN; return v<a?H[0]+(H[1]-H[0])*v/a:v<c?H[1]+(H[2]-H[1])*(v-a)/(c-a):H[2]+(H[3]-H[2])*(v-c)/(1-c); }
 function assign(t){ for(var i=1;i<arguments.length;i++){ var s=arguments[i]; if(s) for(var k in s) if(Object.prototype.hasOwnProperty.call(s,k)) t[k]=s[k]; } return t; }
@@ -187,7 +194,7 @@ function init(G,info){
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
-  if(fast&&paceOn(G)&&G.o.falls!=="old") fewInit(G,cls,ser,info.form);   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
+  if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
   return G.tm;
 }
 
@@ -230,6 +237,8 @@ function timeAt(G,s,pr){
   var x0=kx[lo], x1=kx[hi]; if(x1<=x0) return kt[hi];
   return kt[lo]+(kt[hi]-kt[lo])*(X-x0)/(x1-x0);
 }
+/* brief 98: the place a rider is at t (units, laps x U) and his speed over the last 0.6 s (units / ms): what a fall's place is chosen by */
+function xAt(G,s,t){ return progressAt(G,s,t)*U; }
 function holdAt(R,t){ for(var i=R.hold.length-1;i>=0;i--){ var h=R.hold[i]; if(t>=h[0]&&t<h[1]) return h; } return null; }
 function stateAt(G,s,t){   /* run | down | out | pits | fin */
   var R=G.tm.r[s];
@@ -549,11 +558,14 @@ function beat(G){
     var c=crashed[s]; if(!c) return;
     var tc=c.pile?Math.max(S+P.CRD*2,Math.min(tm.r[s].t1-400,S+9000)):S+P.CRD*Math.min(3,P.few?Math.max(1,c.depth):c.depth);
     if(P.hv&&!c.pile) tc=Math.min(E-60,tc+Math.round(0.3*dH*hu(G.cs,b,s,3)));   /* (fast hands: the fall's own moment inside its hand) */
+    if(c.xs!=null) tc=Math.max(S+60,Math.min(E-60,S+Math.round((c.xs-X0[s])/Math.max(1e-9,speed(tm,X0[s],rho[s],rho1[s])))));   /* (brief 98: the moment he gets to the place the race chose for it) */
     if(c.kind==="remount"){ var wc=L0.tabs[c.tab]?L0.tabs[c.tab].wc:null, dv=c.pile?0:Math.max(0,Math.min(12,cval(G,wc)-cval(G,lastUp(L0,s)))); var H=P.C*p*sE*(P.CG0+P.CG1*dv/12);
       if(P.few){ H=holdFew(P,c.v!=null?c.v:0.9*hu(G.cs,b,s,308)); dv=Math.max(0,Math.min(12,Math.round(12*(H-P.FH[0])/(P.FH[3]-P.FH[0])))); }   /* (brief 110) */
       else if(P.hv) H=holdFast(G,P.C*p*sE,s,b,c,dv);
       crash[s]={ kind:"remount", tc:tc, H:Math.round(H*1000), dv:dv }; if(c.pile) crash[s].pile=1; }
     else crash[s]={ kind:"out", tc:tc };
+    if(c.pile&&c.why==="contact"&&!(c.o>=0)&&tm.start){ var so2=tm.start.ord, i2=so2.indexOf(s), bd2=1e9; so2.forEach(function(x,j){ if(x!==s&&crashed[x]&&crashed[x].pile){ var d2=Math.abs(j-i2)*2+(j>i2?1:0); if(d2<bd2){ bd2=d2; c.o=x; } } }); }   /* (the bunch of the first turn: the one next to him in the order into it) */
+    if(c.why){ crash[s].why=c.why; crash[s].xf=c.xf; crash[s].o=c.o; }
   });
   if(P.hv) spreadHolds(G,tm,P,act,crash,S,p*sE*P.C);   /* (fast hands: two riders are never back on their bikes within gapMin of each other) */
   /* ---- the plans; the cruise, the yellow flag and the blue flag take time off the riding ---- */
@@ -705,9 +717,11 @@ function writeWindow(G,tm,s,pl,ev){
   var last=-1; kn.forEach(function(k){ var t=k[0], x=k[1]; if(t>S&&t<E&&t!==last){ R.ik.push([Math.round(t),x]); last=t; } });
   R.ik.sort(function(a,c){ return a[0]-c[0]; });
   R.x.push(pl.xEnd-xAbs(R,tm));
-  if(pl.cr&&pl.cr.kind==="remount"){ var xc=Math.round(planX(pl,pl.cr.tc)); pl.cr.x=xc; R.hold.push([pl.cr.tc,pl.cr.tc+pl.cr.H,xc]); R.cr++; if(tm.P.few){ R.fire=0; R.fb=tm.k+1; } else R.fire=Math.round(tm.P.FIREL*tm.p/(dOf(tm)/1000));
-    var ce={ e:"crash", s:s, kind:"remount", t:pl.cr.tc, up:pl.cr.tc+pl.cr.H, at:r3(xc/U-Math.floor(xc/U)), lap:Math.floor(xc/U)+1, loss:r1(pl.cr.H/1000), dv:pl.cr.dv }; if(pl.cr.pile) ce.pile=1; ev.push(ce); }
-  if(pl.cr&&pl.cr.kind==="out"){ var xc2=pl.xEnd; pl.cr.x=xc2; R.dnf={ why:"crash", lap:Math.floor(xc2/U)+1, at:r3(xc2/U-Math.floor(xc2/U)), t:pl.cr.tc, x:xc2 }; ev.push({ e:"crash", s:s, kind:"out", t:pl.cr.tc, at:R.dnf.at, lap:R.dnf.lap }); }
+  /* brief 98: a fall with a reason keeps it: the hold [t0, t1, x, why, where the fall starts (units), the other rider's seat (contact) or -1]; a crash-out: dnf.cz = the same last three */
+  var cw=pl.cr&&pl.cr.why?[pl.cr.why,pl.cr.xf!=null?Math.round(pl.cr.xf):-1,pl.cr.o!=null?pl.cr.o:-1]:null;
+  if(pl.cr&&pl.cr.kind==="remount"){ var xc=Math.round(planX(pl,pl.cr.tc)); pl.cr.x=xc; R.hold.push([pl.cr.tc,pl.cr.tc+pl.cr.H,xc].concat(cw||[])); R.cr++; if(tm.P.few){ R.fire=0; R.fb=tm.k+1; } else R.fire=Math.round(tm.P.FIREL*tm.p/(dOf(tm)/1000));
+    var ce={ e:"crash", s:s, kind:"remount", t:pl.cr.tc, up:pl.cr.tc+pl.cr.H, at:r3(xc/U-Math.floor(xc/U)), lap:Math.floor(xc/U)+1, loss:r1(pl.cr.H/1000), dv:pl.cr.dv }; if(pl.cr.pile) ce.pile=1; if(cw){ ce.why=cw[0]; ce.o=cw[2]; } ev.push(ce); }
+  if(pl.cr&&pl.cr.kind==="out"){ var xc2=pl.xEnd; pl.cr.x=xc2; R.dnf={ why:"crash", lap:Math.floor(xc2/U)+1, at:r3(xc2/U-Math.floor(xc2/U)), t:pl.cr.tc, x:xc2 }; if(cw) R.dnf.cz=cw; var co={ e:"crash", s:s, kind:"out", t:pl.cr.tc, at:R.dnf.at, lap:R.dnf.lap }; if(cw){ co.why=cw[0]; co.o=cw[2]; } ev.push(co); }
   var L0=Math.floor(pl.x0/U), L1=Math.floor(pl.xEnd/U);
   for(var L=L0+1;L<=L1;L++){ var t=timeAt(G,s,L); if(t!=null&&(!R.dnf||t<=R.dnf.t)) R.T.push(Math.round(t)); }
 }
@@ -817,6 +831,17 @@ function crashOn(G,s,k){
   var R=G.tm.r[s], d=R.dnf;
   if(d&&d.why==="crash"&&d.lap===k) return [d.at,"out"];
   for(var i=0;i<R.hold.length;i++){ var h=R.hold[i]; if(Math.floor(h[2]/U)+1===k) return [h[2]/U-(k-1),"remount"]; }
+  return null;
+}
+/* brief 98: why rider s goes down on lap k: {why, xf (where the fall starts, units; -1 unknown), o (the other rider, -1), kind, t} or null (a race without reasons, no fall there) */
+/* the reason of the fall rider s is down with at clock t (or that ended his race), or null: {why, o} */
+function whyNow(G,s,t){ var R=G.tm&&G.tm.r[s]; if(!R) return null; if(R.dnf&&R.dnf.why==="crash"&&t>=R.dnf.t) return R.dnf.cz?{ why:R.dnf.cz[0], o:R.dnf.cz[2] }:null; var h=holdAt(R,t); return h&&h[3]?{ why:h[3], o:h[4]<0?-1:h[5] }:null; }   /* (the bunch of the first turn, no place of its own: no name) */
+/* the fall that is armed for rider s and has not happened yet (race.js whyFall, tm.pf), or null: {why, xs, xf, o, out, v} */
+function armed(G,s){ var L=G.tm&&G.tm.pf; if(L) for(var i=0;i<L.length;i++){ var p=L[i]; if(p[0]===s) return { why:p[1], xs:p[2], xf:p[3], o:p[4], out:!!p[5], v:p[6] }; } return null; }
+function whyOf(G,s,k){
+  var R=G.tm&&G.tm.r[s], d=R&&R.dnf; if(!R) return null;
+  if(d&&d.why==="crash"&&d.lap===k) return d.cz?{ why:d.cz[0], xf:d.cz[1], o:d.cz[2], kind:"out", t:d.t }:null;
+  for(var i=0;i<R.hold.length;i++){ var h=R.hold[i]; if(Math.floor(h[2]/U)+1===k) return h[3]?{ why:h[3], xf:h[4], o:h[5], kind:"remount", t:h[0] }:null; }
   return null;
 }
 /* the yellow flags of the race in the per-lap model's shape: [{lap, c, z, t0, from, to, by}] (from the crash, flying until t1) */
@@ -1038,7 +1063,7 @@ function bridge(){
   };
 }
 
-var MX_Beat={ FEW:FEW, fallDue:fallDue, orderAt:orderAt, paceOf:paceOf, hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
+var MX_Beat={ FEW:FEW, fallDue:fallDue, xAt:xAt, whyOf:whyOf, whyNow:whyNow, armed:armed, orderAt:orderAt, paceOf:paceOf, hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
   standings:standings, result:result, tower:tower, progressAt:progressAt, timeAt:timeAt, stateAt:stateAt, intervalAt:intervalAt, walker:walker, leaderLine:leaderLine, clockLimit:clockLimit,
   nextLock:nextLock, winAt:winAt, packet:packet, events:events, knotsOf:knotsOf, advance:advance, adopt4:adopt4, holdWindow:holdWindow, crashOn:crashOn, yellowWindows:yellowWindows,
   lapStats:lapStats, beatLine:beatLine, clockHead:clockHead, eventLine:eventLine, timeBanner:timeBanner, flagText:flagText, rankOn:rankOn, cmpRank:cmpRank, rankOrder:rankOrder };

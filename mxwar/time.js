@@ -710,7 +710,8 @@ function towerCells(r){
 function eventLine(G,e,nameOf,me){
   var nm=nameOf||function(x){ return "#"+(x+1); }, human=me||function(){ return false; };
   switch(e.e){
-    case "down": return e.kind==="out"?"Crash! "+nm(e.s)+" is down and out of the race.":"Crash! "+nm(e.s)+" is down: "+secText((e.ms||0)/1000,0)+" to get going again.";
+    case "down": { var wy=BT()&&BT().whyOf&&MX.Causes?BT().whyOf(G,e.s,e.k):null; if(wy){ var tw=MX.Causes.told(wy.why,wy.o>=0&&wy.xf>=0?nm(wy.o):""); if(tw) return "Crash! "+nm(e.s)+" "+tw+(e.kind==="out"?": out of the race.":": "+secText((e.ms||0)/1000,0)+" to get going again."); } }   /* (brief 98: why; the reason of a race made with them) */
+      return e.kind==="out"?"Crash! "+nm(e.s)+" is down and out of the race.":"Crash! "+nm(e.s)+" is down: "+secText((e.ms||0)/1000,0)+" to get going again.";
     case "up": return nm(e.s)+" is back on the bike.";
     case "pass": if(e.crash) return null; if(e.pos<=3||human(e.a)||human(e.d)) return nm(e.a)+" passes "+nm(e.d)+" for "+ordText(e.pos)+"."; return null;
     case "lapped": return nm(e.by)+" laps "+nm(e.s)+".";

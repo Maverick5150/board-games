@@ -549,14 +549,16 @@ function fallsOn(G,s,depth){ var tm=G.tm, q=tm&&tm.P&&tm.P.crq!=null?tm.P.crq:1;
 function fewOn(G){ return !!(G.tm&&G.tm.P&&G.tm.P.few); }
 var FEW_W=[0.12,0.3,0.3,0.5,0.5,0.5,0.8,0.8,0.8,0.8];
 function fewWeight(G,s,k){ var p=G.r[s]; return (k<FEW_W.length?FEW_W[k]:1)*(p.crashes>0?0.04:1)*(G.o.real&&p.rt!=null?1.25-0.65*p.rt:1); }
-function fallNow(G,s,kind,depth,by,ti,v,ev){
-  var p=G.r[s], e={e:"crash",s:s,kind:kind,depth:depth,by:by,tab:ti}; p.crashes++; G.st.crashes++; if(by<0) e.solo=1; ev.push(e);
-  G.lap.cr.push({s:s,kind:kind,depth:depth,by:by,tab:ti,v:v});
+function fallNow(G,s,kind,depth,by,ti,v,ev,cz){
+  var p=G.r[s], e={e:"crash",s:s,kind:kind,depth:depth,by:by,tab:ti}, c={s:s,kind:kind,depth:depth,by:by,tab:ti,v:v}; p.crashes++; G.st.crashes++; if(by<0) e.solo=1; ev.push(e);
+  if(cz){ e.why=c.why=cz.why; e.o=c.o=cz.o; c.xf=cz.xf; c.xs=cz.xs; if(cz.o>=0) delete e.solo; }
+  G.lap.cr.push(c);
   if(kind==="out"){ p.outN=p.pk.length; p.pk.forEach(function(c){ G.aside.push(c); }); p.pk=[]; p.out=true; p.outAt=G.battle+1; p.dnf={lap:G.battle+1,why:"crash"}; }
-  log(G,"Crash! "+nm(G,s)+(kind==="out"?" crashes out.":" goes down and remounts."),"crash");
+  log(G,"Crash! "+nm(G,s)+(cz?" "+CZ().told(cz.why,cz.o>=0?nm(G,cz.o):"")+(kind==="out"?" and crashes out.":", goes down and remounts."):kind==="out"?" crashes out.":" goes down and remounts."),"crash");
 }
 function fewOrder(G,seats){ var B=BM(), t=B.winAt(G.tm,G.tm.k+1); return B.orderAt(G,t,seats); }
 function fewFight(G,w,losers,depth,ti,ev){
+  if(G.tm.hz) return;   /* (brief 98: a fall with a reason does not ask the cards: whyFall) */
   var B=BM(), b=G.battle+1, e=B.fallDue(G,b); if(!e||e[3]||b<3) return;
   var live=[], s; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin) live.push(s);
   var ord=fewOrder(G,live), t0=B.winAt(G.tm,G.tm.k+1), cand=losers.filter(function(x){ return B.stateAt(G,x,t0)==="run"; }).sort(function(a,c){ return B.hu(G.cs,b,a,311)-B.hu(G.cs,b,c,311)||a-c; });
@@ -566,11 +568,65 @@ function fewFight(G,w,losers,depth,ti,ev){
     return; }
 }
 function fewSolo(G,ev){
+  if(G.tm.hz&&CZ()){ whyFall(G,ev); return; }
   var B=BM(), b=G.battle+1, e=B.fallDue(G,b); if(!e||b<3||(!e[3]&&b<e[0]+B.FEW.CW)) return;
   var t0=B.winAt(G.tm,G.tm.k+1), run=[], s, sum=0, w=[]; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin&&B.stateAt(G,s,t0)==="run"&&!G.lap.cr.some(function(c){ return c.s===s; })) run.push(s);
   if(run.length<3) return;
   fewOrder(G,run).forEach(function(x,k){ var q=fewWeight(G,x,k); w.push([x,q]); sum+=q; });
   var u=B.hu(G.cs,b,e[0],314)*sum; for(var i=0;i<w.length;i++){ u-=w[i][1]; if(u<0||i===w.length-1){ e[4]=b; fallNow(G,w[i][0],e[1]?"out":"remount",0,-1,-1,e[2],ev); return; } }
+}
+/* ---------------- EVERY FALL HAS A REASON (brief 98, the CEO: "For a rider to crash there had to be a reason ...") ----------------
+   The plan (tm.fp) says from which hand a fall is due, how hard it is and whether it is a rider's own mistake; the course says where one can happen (tm.hz: causes.js places()). A hand is 1.25 s, the field is spread round the lap: the fall
+   takes the rider who is AT such a place in this hand, by the weights a fall always had (fewWeight). A mistake of his own waits up to WT hands for the reason that is wanted (FEW.why: the mix), then takes any other; a fall in a fight waits
+   up to CW hands for two riders who really are side by side in a turn or its braking zone (never more than about 4 m to make up), now and then both go down. xs = where the bike lies still (the model's crash point), xf = where the fall
+   starts, a slide before it. THE FALL IS ARMED FEW.ARM HANDS AHEAD (tm.pf: [seat, why, xs, xf, other, out, how hard, the plan's number, the hand it was armed]) and happens in the hand he gets to xs: the picture has the seconds it needs for the take-off,
+   the flight and the slide (a hand is decided only 4 s before it is ridden). Stable hashes only. */
+function CZ(){ return MX.Causes||(typeof require==="function"?require("./causes.js"):null); }
+function whyAt(G,s,mask,t0,x0,v,d0,d1,b,C){   /* the places with one of the causes in mask that rider s can come to rest at in this hand: [[xs, xf, the causes there], ...] */
+  var hz=G.tm.hz, U=C.U, out=[], lo=x0+v*d0, hi=x0+v*d1, n0=Math.floor(x0/U)+1, n, i;
+  for(n=Math.max(1,n0-1);n<=n0+1;n++) for(i=0;i<hz.length;i++){ var e=hz[i]; if(!(e[0]&mask)) continue; var c=C.xOf(e,3,n); if(c==null||c>hi) continue; var d=C.xOf(e,4,n); if(d<lo) continue;
+    var a=Math.max(lo,c), z=Math.min(hi,d); if(z<a) continue; var xs=a+(z-a)*(0.25+0.5*BM().hu(G.cs,b,s,331)), xa=C.xOf(e,1,n), xb=C.xOf(e,2,n), xf=xs-((c-xa)+(d-xb))/2; out.push([xs,xf<xa?xa:xf>xb?xb:xf,e[0]&mask]); }
+  return out; }
+/* the armed falls whose rider gets to his place in this hand happen now */
+function whyRun(G,ev){
+  var B=BM(), tm=G.tm, L=tm.pf; if(!L||!L.length) return; var b=G.battle+1, S=B.winAt(tm,tm.k+1), dH=B.winLen(tm,b), U=1e5, keep=[];
+  L.forEach(function(p){ var s=p[0], e=tm.fp[p[7]], x=B.xAt(G,s,S), v=(x-B.xAt(G,s,S-800))/800;
+    if(G.r[s].out||G.r[s].fin||B.stateAt(G,s,S)!=="run"||!(v>1e-9)||b>p[8]+9){ if(e){ e[4]=0; e[0]=Math.max(e[0],b); } return; }   /* (out of cards, in, or held up for long: the fall is due again, for somebody else) */
+    if(p[2]>x+v*(dH-60)){ keep.push(p); return; }
+    var why=p[1], o=p[4];
+    if(why==="contact"&&o>=0){ var t=S+(p[3]-x)/v, xo=B.xAt(G,o,Math.min(S,t)), vo=(B.xAt(G,o,S)-B.xAt(G,o,S-800))/800, d=p[3]-(t>S?xo+vo*(t-S):xo); d-=U*Math.round(d/U); if(B.stateAt(G,o,Math.min(S,t))!=="run"||Math.abs(d/v)>650){ why="hot"; o=-1; } }   /* (the two have come apart meanwhile: he went into the turn too fast) */
+    if(e){ e[4]=b; e[5]=why; } fallNow(G,s,p[5]?"out":"remount",0,-1,-1,p[6],ev,{why:why,o:o,xs:p[2],xf:p[3]}); });
+  tm.pf=keep; }
+function whyFall(G,ev){
+  whyRun(G,ev);
+  var B=BM(), C=CZ(), F=B.FEW, tm=G.tm, b=G.battle+1, e=B.fallDue(G,b); if(!e||b<3) return;
+  var S=B.winAt(tm,tm.k+1), dH=B.winLen(tm,b), U=C.U, run=[], X={}, V={}, s, AR=F.ARM*dH, pf=tm.pf||(tm.pf=[]); if(tm.flag!=null) return; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin&&B.stateAt(G,s,S)==="run"&&B.stateAt(G,s,S-1500)==="run"&&!G.lap.cr.some(function(c){ return c.s===s; })&&!pf.some(function(p){ return p[0]===s||p[4]===s; })) run.push(s);
+  if(run.length<3) return;
+  run.forEach(function(x){ X[x]=B.xAt(G,x,S); V[x]=Math.max(1e-9,(X[x]-B.xAt(G,x,S-800))/800); });
+  var ord=fewOrder(G,run), W={}; ord.forEach(function(x,k){ W[x]=fewWeight(G,x,k); });
+  function pick(L,salt){ var sum=0, i; L.forEach(function(q){ sum+=q.w; }); var u=B.hu(G.cs,b,e[0],salt)*sum; for(i=0;i<L.length;i++){ u-=L[i].w; if(u<0||i===L.length-1) return L[i]; } return null; }
+  function down(q,e1,cz){ e1[4]=b; e1[5]=cz.why; pf.push([q,cz.why,Math.round(cz.xs),Math.round(cz.xf),cz.o,e1[1]?1:0,e1[2],tm.fp.indexOf(e1),b]); }
+  /* where rider x is at t (ms): the past as ridden, the next hand at his speed now */
+  function at(x,t){ return t<=S?B.xAt(G,x,t):X[x]+V[x]*(t-S); }
+  function mates(x,p){ var t=p[1]<=X[x]?B.timeAt(G,x,p[1]/U):S+(p[1]-X[x])/V[x]; if(t==null) return null; var best=null, nk=tm.ser==="mx"?0.7:1;   /* (outdoors they ride half as fast again: the same metres are fewer ms) */
+    run.forEach(function(o){ if(o===x||B.stateAt(G,o,t)!=="run") return; var d=(p[1]-at(o,t)); d-=U*Math.round(d/U); d/=V[x]; if(d>F.NA*nk||d<-F.NB*nk) return; if(!best||Math.abs(d+60)<Math.abs(best.d+60)) best={o:o,d:d,t:t}; }); return best; }
+  var fight=!e[3]&&(!!e[6]||B.hu(G.cs,e[0],8,337)<F.CT);
+  if(fight){   /* a fall in a fight: two riders side by side */
+    var L=[]; run.forEach(function(x){ whyAt(G,x,1<<C.IX.contact,S,X[x],V[x],AR+80,AR+dH-80,b,C).some(function(p){ var m=mates(x,p); if(!m) return false; var cl=1.2-Math.abs(m.d+60)/430; L.push({s:x,w:W[x]*cl*cl,p:p,m:m}); return true; }); });   /* (the nearer the two, the likelier) */
+    if(L.length){ var q=pick(L,332), o=q.m.o, e2; down(q.s,e,{why:"contact",o:o,xs:q.p[0],xf:q.p[1]});
+      if(!G.r[o].crashes&&(e[6]||B.hu(G.cs,b,o,333)<F.TWO*Math.min(1,2*W[o]))&&(e2=tm.fp.filter(function(z){ return !z[4]&&(!e[6]||z[6]); })[0])){ var xf=at(o,q.m.t), xs=xf+(q.p[0]-q.p[1])*1.06; down(o,e2,{why:"contact",o:q.s,xs:xs,xf:xf}); }   /* (the other man goes down too: he is the next fall of the plan) */
+      return; }
+    if(b<e[0]+F.CW) return; }
+  /* his own mistake: the wanted reason first */
+  var wear=tm.wr?C.wear(tm.wr[0]+(tm.wr[1]-tm.wr[0])*Math.min(1,S/Math.max(1,(tm.fmt?tm.fmt.min*60000+tm.p*1000:tm.L*tm.p*1000)))):0.8, all=0, seen=0, T=[], tot=0;
+  tm.hz.forEach(function(h){ seen|=h[0]; });
+  C.LIST.forEach(function(k,i){ if(k==="contact") return; all|=1<<i; if(!(seen&(1<<i))) return; var vk=F.vk[k], w=(F.why[k]||0)*(vk[0]+(vk[1]-vk[0])*e[2])*(e[1]&&(k==="rut"||k==="hot")?0.6:1)*(k==="rut"?Math.max(0.12,Math.min(1.3,(wear-0.18)/0.55)):1); T.push([1<<i,w,k]); tot+=w; });
+  var u=B.hu(G.cs,e[0],7,334)*tot, want=0, wk="", late=b-e[0]-(fight?F.CW:0)>=F.WT; T.some(function(t){ u-=t[1]; want=t[0]; wk=t[2]; return u<0; });
+  for(var pass=0;pass<(late?2:1);pass++){
+    var M=pass?all&~want:want, Q=[]; run.forEach(function(x){ var P=whyAt(G,x,M,S,X[x],V[x],AR+80,AR+dH-80,b,C); if(P.length) Q.push({s:x,w:W[x],P:P}); });
+    if(!Q.length) continue;
+    var r=pick(Q,314), p=r.P[Math.floor(B.hu(G.cs,b,r.s,335)*r.P.length)], why=wk; if(pass){ var z=T.filter(function(t){ return p[2]&t[0]; }), zs=0; z.forEach(function(t){ zs+=t[1]; }); var u2=B.hu(G.cs,b,r.s,336)*zs; z.some(function(t){ u2-=t[1]; why=t[2]; return u2<0; }); }
+    down(r.s,e,{why:why,o:-1,xs:p[0],xf:p[1]}); return; }
 }
 function crashB(G,w,part,depth,ti,ev){
   if(fewOn(G)){ if(depth>=3) G.st.d3++; else G.st.d2++; fewFight(G,w,part.filter(function(s){ return s!==w; }),depth,ti,ev); return; }
@@ -602,6 +658,7 @@ function pileUp(G,live,ev){
   seats.forEach(function(s){ var p=G.r[s]; p.crashes++; G.st.crashes++;
     ev.push({e:"crash",s:s,kind:"remount",depth:0,by:-1,tab:0,pile:1});
     G.lap.cr.push({s:s,kind:"remount",depth:0,by:-1,tab:0,pile:1}); });
+  if(G.tm&&G.tm.hz) G.lap.cr.forEach(function(c){ if(c.pile&&seats.length>1){ c.why="contact"; c.o=-1; } else if(c.pile) c.why="hot"; });   /* (brief 98: a bunch goes down over each other: who touched whom is the start's order, beat.js) */
   log(G,"Trouble in turn one: "+names(G,seats)+(seats.length>1?" go":" goes")+" down in the pack.","crash");
 }
 function endBeat(G,ev){

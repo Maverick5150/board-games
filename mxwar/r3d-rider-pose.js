@@ -312,9 +312,10 @@ export function poseRide(rig,Bm,st,dt,out,base){
      the tank and puts his chest over the bars) */
   tx+=sy.fwdSit*sit+(-PT.bkx*wk.bk*(0.60+0.40*stand)+PT.gx*wk.gas*(sit-0.3*stand)*wk.push)*sy.shift; ty-=0.06*wk.bk*stand;
   tx+=0.012*Math.sin(rig.tw*0.9+rig.ph*0.7)*sy.bob*(0.4+0.6*stand);   /* (the weight drifts a little back and forth) */   /* (fix5: the whoops: the hips back over the rear fender, the knees a little more bent, the weight off the front wheel) */
+  tx-=st.mB||0; ty+=st.mU||0;   /* (brief 98: a mistake before a fall: his hips thrown back, up off the bike) */
   if(air&&pitchB<-0.05) tx-=Math.min(0.07,(-pitchB-0.05)*0.25);   /* nose down on the way down: the hips go back */
   let tp=lerp(0.90,1.12+PT.sdp,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)-PT.sitUp*sst(0.12,0.50,Math.abs(lean))*(air?0:sit)+(PT.gp*wk.gas*(1-0.35*stand)*wk.push-PT.bkp*wk.bk)*sy.shift-clamp(rig.afx*0.005,-0.05,0.05)*(air?0.3:1)+pitchB*(air?0.78:0.5)+0.05*wh+0.012*Math.sin(rig.tw*2.45*sy.bob+rig.ph*1.9)+0.02*Math.sin(rig.tw*0.62+rig.ph*2.3)*sy.bob*(1-0.5*clamp(v/14,0,1))+clamp(rig.sfv*0.045,-0.08,0.10);   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
-  if(air&&Math.abs(pitchB)<0.02) tp-=0.06;
+  if(air&&Math.abs(pitchB)<0.02) tp-=0.06; tp+=st.mP||0;
   const tnS=air?0:clamp(lean/0.62,-1,1);   /* (brief 115: how deep in a turn, + = to the right) */
   let tr=-(air?0.62:0.36)*lean;   /* (brief 115: his shoulders stay about a third more upright than the bike in every turn, as a motocross rider's do; brief 82 had rolled them in past the bike) */   /* torso roll relative to the bike: more upright than the bike on the straights and in the air (he stays upright while the bike is whipped under him), brief 82: in a hard turn the shoulders go IN past the bike's own lean (+0.15 rad), was 26 deg more upright than the bike */
   /* idle life: the rider works on the bike: shifts a little, faster with speed */

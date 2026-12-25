@@ -342,7 +342,7 @@ export function createCams(VIEW){
     const ord=[];
     rs.forEach((k,i)=>{ if(k.gone&&!k.crash) return;
       if(k.crash){ if(crashShown.get(i)===ckey(k.crash)&&!(shot&&shot.type==="crash"&&shot.subj===i&&shot.seq&&!shot.seq.over)) return; if((+VIEW.T||0)-k.crash.T>5&&!(shot&&shot.type==="crash"&&shot.subj===i)) return; ord.push([k.crash.T,i]); }   /* (a fall of more than 5 s ago is yesterday's news: its replay may still come) */
-      else if(k.crashPlan&&!k.gone&&!k.onStart&&k.lapN>=k.crashPlan.lap){ const d=MX.Course.wrap(VIEW.C,k.crashPlan.s-k.s); if(d>0&&d<Math.max(8,k.v*1.8)) ord.push([1e9+d,i]); } });
+      else if(k.crashPlan&&!k.gone&&!k.onStart&&k.lapN>=k.crashPlan.lap){ const d=MX.Course.wrap(VIEW.C,k.crashPlan.s-k.s); if(d>0&&d<Math.max(8,k.v*(k.crashPlan.lead||1.8))) ord.push([1e9+d,i]); } });   /* (brief 98: the lens is there for the mistake: a jump gone wrong from the take-off on) */
     ord.sort((a,b)=>a[0]-b[0]).forEach((e,q)=>{ const c=crashCand(e[1],q); if(f20&&e[1]!==lead&&rankOf(e[1])>2) c.pri=7; out.push(c); });
     return out;
   }
@@ -1032,7 +1032,8 @@ export function createCams(VIEW){
       base=2.2; vel=0;
     }
     else if(sh==="crash"){ /* the rider is up and riding off (the tail of a remount) or the look-ahead: the rider and a little of the road ahead of him, a wider lens as he gains speed */
-      const ah=pathAt(r.D+Math.max(3,(r.v||0)*0.9),r.lat,pb); tv4.x+=(ah.x-tv4.x)*0.25; tv4.z+=(ah.z-tv4.z)*0.25; spread=Math.min(10,(r.v||0)*0.9+2); base=3.0; vel=0.5; }
+      const P=r.crashPlan, near=P&&P.cz&&!P.cz.late&&P.D!=null?1-sstep(1.1,2.1,(P.D-r.D)/Math.max(5,r.v||0)):0, wa=0.25-0.13*near;   /* (brief 98: the mistake has to be seen: the lens closes in on him for the last second or two before he goes down: about 11 m across, 13 on a jump, it was 19) */
+      const ah=pathAt(r.D+Math.max(3,(r.v||0)*0.9),r.lat,pb); tv4.x+=(ah.x-tv4.x)*wa; tv4.z+=(ah.z-tv4.z)*wa; spread=Math.min(10,(r.v||0)*0.9+2)*(1-(P&&P.A?0.5:0.68)*near); base=3.0; vel=0.5; }
     else if(shot.victim!=null&&rs[shot.victim]&&rs[shot.victim].pos){ tv4.lerp(rs[shot.victim].pos,0.45); spread=Math.min(14,rs[shot.victim].pos.distanceTo(r.pos)); }
     else if(sh==="line"&&VIEW.world.fin){ /* the flagger's flag in the frame with the rider */
       const fp=VIEW.world.fin.flagAt, dm=Math.hypot(fp.x-r.pos.x,fp.z-r.pos.z); tv4.set(tv4.x+(fp.x-tv4.x)*0.4,tv4.y+(fp.y+1.6-tv4.y)*0.4,tv4.z+(fp.z-tv4.z)*0.4); spread=Math.min(18,dm*0.9+2); }
@@ -1312,12 +1313,12 @@ export function createCams(VIEW){
     if(mn>-0.8||mx<0.8) return false;
     return {sh:"pass",a:a,b:b,b0:-1e9,b1:1e9,bike:false,ev:tx,t0:t0,t1:tx+1.38,d0:tx-0.75,d1:tx+0.6,pts:[]}; }
   /* a fall that began at T0: from 1.5 s before it (he sees why) until man and bike lie still */
-  function crashOf(i,T0,now){
+  function crashOf(i,T0,now,lead){
     const Q=REC.Q; let still=-1, n=0;
     for(let q=1;q<Q.length;q++){ const t=Q[q].T, dt=t-Q[q-1].T; if(t<T0+0.9||!(dt>0)) continue; if(gv(q,i,11)<0.5) { still=t-0.3; break; } const m=Math.hypot(gv(q,i,0)-gv(q-1,i,0),gv(q,i,2)-gv(q-1,i,2))/dt, b=Math.hypot(gv(q,i,14)-gv(q-1,i,14),gv(q,i,16)-gv(q-1,i,16))/dt; if(m<0.7&&b<0.7){ if(++n>=2){ still=t; break; } } else n=0; }
     if(still<0){ if(now<T0+3.5) return null; still=T0+3.1; }
-    const t1=clamp(still+0.45,T0+1.7,T0+3.5); if(now<t1+0.05) return null;
-    return {sh:"crash",a:i,b:mateOf(i,T0,3.4),b0:T0-0.9,b1:T0+0.25,bike:true,ev:T0,t0:T0-1.5,t1:t1,d0:T0-0.4,d1:T0+1.0,pts:[]}; }   /* (b: the one he touched, if any: in the picture round the moment) */
+    const t1=clamp(still+0.45,T0+1.7,T0+3.5); if(now<t1+0.05) return null; const ld=clamp(lead||0,1.5,2.3);   /* (brief 98: the replay starts before the mistake: the take-off of the jump, the touch) */
+    return {sh:"crash",a:i,b:mateOf(i,T0,3.4),b0:T0-0.9,b1:T0+0.25,bike:true,ev:T0,t0:T0-ld,t1:t1,d0:T0-(lead>0?0.85:0.4),d1:T0+(lead>0?0.75:1.0),pts:[]}; }   /* (b: the one he touched, if any: in the picture round the moment) */
   /* the finish: the winner over the line and the man behind him; false when he is more than about a second back (no photo finish), or when the drawn race has somebody else in front at the line (a dead heat the
      setbacks turned round: slow motion would show the wrong man first) */
   function finishOf(a,T0,now){
@@ -1329,7 +1330,7 @@ export function createCams(VIEW){
   function jumpOf(i,T0,T1,now){ if(now<T1+0.75) return null; const a=frameOf(T0), b=frameOf(T1);
     return {sh:"jump",a:i,b:-1,b0:0,b1:0,bike:false,ev:T0+(T1-T0)*0.75,t0:T0-0.8,t1:T1+0.7,d0:T0+(T1-T0)*0.3,d1:T1+0.35,pts:[gv(a,i,0),gv(a,i,8),gv(a,i,2),T0-0.1,T0+(T1-T0)*0.35,gv(b,i,0),gv(b,i,8),gv(b,i,2),T0+(T1-T0)*0.6,T1+0.1]}; }
   function windowOf(e,now){ if(!REC||REC.Q.length<2) return null;
-    return e.k==="crash"?crashOf(e.i,e.T,now):e.k==="finish"?finishOf(e.i,e.T,now):e.k==="jump"?jumpOf(e.i,e.info.ev!=null?e.info.ev:e.T-1.2,e.T,now):passOf(e.i,byIdx(e.info.by),e.T,now); }
+    return e.k==="crash"?crashOf(e.i,e.T,now,e.info.lead):e.k==="finish"?finishOf(e.i,e.T,now):e.k==="jump"?jumpOf(e.i,e.info.ev!=null?e.info.ev:e.T-1.2,e.T,now):passOf(e.i,byIdx(e.info.by),e.T,now); }
   /* ---------------- the plan, step by step ---------------- */
   function newJob(A,e,must){ const J=A; J.k=e.k; J.info=e.info||{}; J.must=!!must; J.st=0; J.lk=0; J.cut=0; J.n=0; J.ms=0; J.frames=0; J.maxMs=0; J.ok=false; J.done=false; J.mom=[[],[]]; J.list=null; return J; }
   function sample(J){

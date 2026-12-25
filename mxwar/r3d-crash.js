@@ -17,8 +17,21 @@
    then the heading): lying face down = pitch -PI/2, on his back = pitch +PI/2, on his side = a roll of +-PI/2 on top of that. Bike frame: +X forward, +Y up, +Z right, order YZX. */
 const PI=Math.PI, TAU=2*PI, G=9.8;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, sst=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }, lerp=(a,b,t)=>a+(b-a)*t;
-export const KINDS=["lowside","highside","bars","case","whoops","tangle","tip"];
-export const NAMES={lowside:"lowside",highside:"highside",bars:"over the bars",case:"case on a jump",whoops:"whoops crash",tangle:"collision",tip:"tip-over"};
+export const KINDS=["lowside","highside","bars","case","whoops","tangle","tip","slam"];   /* (slam, brief 98: over-jumped, down flat and hard: the bike bottoms, bucks and throws him over the front. Only a fall with that reason: choose() never picks it) */
+export const NAMES={lowside:"lowside",highside:"highside",bars:"over the bars",case:"case on a jump",whoops:"whoops crash",tangle:"collision",tip:"tip-over",slam:"flat landing"};
+/* brief 98: THE FALL THAT FITS THE REASON (causes.js; the model's: race.js whyFall). why = the reason, sev 0..1, v (m/s), h = a stable number 0..1 */
+export function kindOf(why,sev,v,h){
+  switch(why){
+    case "over": return "slam";
+    case "short": return "case";
+    case "nose": return "bars";
+    case "crook": return "highside";
+    case "whoops": return "whoops";
+    case "swap": return h<0.55||sev>0.6?"highside":"whoops";
+    case "rut": return v<9&&sev<0.45?"tip":h<0.25?"lowside":"bars";   /* (the front wheel stops in it and he goes on: mostly over the bars; the front washing out is what "too fast" looks like) */
+    case "hot": return sev>0.62||h<0.22?"highside":"lowside";
+    case "contact": return "tangle"; }
+  return null; }
 
 /* a stable number in [0,1) from the race, the seat and the lap (FNV-1a): the same crash on every screen */
 export function hash01(key,seat,lap,salt){
@@ -52,7 +65,7 @@ export function terrain(Course,C,s,tmp){
 /* ---------------- the choice ----------------
    f = {out: a crash out, sev 0..1, v: his riding speed (m/s), terr: terrain(), pack: riders within reach (count), first: the first-turn bunch, h: hash01 in [0,1)} */
 export function choose(f){
-  const T=f.terr||{}, sev=clamp(f.sev==null?0.4:f.sev,0,1), v=f.v||10, fast=clamp((v-7)/9,0,1), w={lowside:0,highside:0,bars:0,case:0,whoops:0,tangle:0,tip:0};
+  const T=f.terr||{}, sev=clamp(f.sev==null?0.4:f.sev,0,1), v=f.v||10, fast=clamp((v-7)/9,0,1), w={lowside:0,highside:0,bars:0,case:0,whoops:0,tangle:0,tip:0,slam:0};
   if(T.whoops){ w.whoops+=6; w.bars+=0.7; }
   if(T.jump){ w.case+=(T.rhythm?3.2:4.2)*(0.55+0.6*fast)*(T.jumpPast<14?1:0.55); w.bars+=1.6; w.whoops+=T.rhythm?0.4:0; }
   if(T.corner&&!T.whoops){ const c=T.tight?1.25:1; w.lowside+=3.4*c*(1.2-sev); w.highside+=2.7*c*(0.25+sev)*(0.45+0.7*fast); w.tip+=(T.tight||v<8.5)&&sev<0.4?3.2*(1-sev*2):0.3; w.bars+=T.jump?0:0.5; }
@@ -117,9 +130,10 @@ const SPEC={   /* vx: his launch speed along the track in v0 (the slide speed), 
   highside:{vx:0.8,vy:4.0,vz:0.22,wr:6.0,wp:-1.2,wy:0.4,mu:0.9,e:0.22,il:0.5,damp:1.8,lies:["down","back","sideL"],y0:1.2,d:[2.8,2.4]},
   bars:{vx:1.0,vy:3.0,vz:0.04,wr:0,wp:-6.4,wy:0,mu:0.9,e:0.2,il:0.5,damp:1.6,lies:["back","down"],y0:1.15,d:[3.2,0.7]},
   case:{vx:1.0,vy:5.0,vz:0.10,wr:2.6,wp:-4.6,wy:0.6,mu:0.9,e:0.25,il:0.45,damp:1.4,lies:["down","back","sideL"],y0:1.3,d:[4.6,1.3]},
-  whoops:{vx:0.85,vy:2.4,vz:0.05,wr:0,wp:-3.6,wy:0,mu:1.0,e:0.12,il:0.5,damp:2.2,lies:["down"],y0:1.1,d:[2.2,0.5]},
+  whoops:{vx:0.85,vy:2.8,vz:0.05,wr:0,wp:-5.6,wy:0,mu:1.0,e:0.12,il:0.5,damp:1.6,lies:["back"],y0:1.1,d:[2.2,0.5]},   /* (brief 98: over the front onto his back; with half the turn (-3.6) he slid along standing on his head for two seconds) */
   tangle:{vx:0.7,vy:1.9,vz:0.4,wr:-2.6,wp:-2.0,wy:3.2,mu:0.9,e:0.18,il:0.55,damp:2.0,lies:["down","sideL","back"],y0:1.1,d:[2.2,2.0]},
-  tip:{vx:0.55,vy:0.5,vz:0.20,wr:2.2,wp:0.5,wy:0,mu:0.6,e:0.05,il:1,damp:3.0,lies:["sideL","back"],y0:1.0,d:[-0.9,1.0]}
+  tip:{vx:0.55,vy:0.5,vz:0.20,wr:2.2,wp:0.5,wy:0,mu:0.6,e:0.05,il:1,damp:3.0,lies:["sideL","back"],y0:1.0,d:[-0.9,1.0]},
+  slam:{vx:1.0,vy:3.4,vz:0.07,wr:1.2,wp:-5.4,wy:0.3,mu:0.95,e:0.24,il:0.5,damp:1.6,lies:["back","down"],y0:0.95,d:[3.8,1.1]}
 };
 /* the bike's own fall (closed forms of the time t, the slide time ts): rotations (roll toward rd, pitch, yaw toward side) and a hop (m) */
 function bikeFall(ck,t,ts,side,rd,v0,bk){
@@ -132,6 +146,7 @@ function bikeFall(ck,t,ts,side,rd,v0,bk){
     case "whoops": pitch=-0.75*sst(0,0.28,t)*(1-sst(0.32,0.7,t)); roll=rd*1.38*sst(0.45,1.0,t); yaw=side*0.9*sst(0.2,1.1,t); hop=0.25*Math.max(0,Math.sin(clamp(t/0.6,0,1)*PI)); break;
     case "tangle": roll=rd*1.34*sst(0.18,0.75,t); yaw=side*1.25*sst(0.0,0.9,t); hop=0.18*Math.max(0,Math.sin(clamp(t/0.5,0,1)*PI)); break;
     case "tip": roll=rd*1.42*sst(0,1.0,t); yaw=side*0.3*sst(0,1.2,t); break;
+    case "slam": { const u=clamp((t-0.07)/0.72,0,1); hop=0.62*Math.max(0,Math.sin(u*PI)); pitch=-0.95*sst(0.07,0.42,t)*(1-sst(0.62,1.05,t)); roll=rd*1.38*sst(0.42,1.05,t); yaw=side*0.8*sst(0.12,1.1,t); break; }   /* flat on both wheels, bottomed: the back bucks up, the nose digs in, over on its side */
     default: roll=rd*1.25*sst(0,0.38,t); yaw=side*0.9*(1-Math.exp(-t*2.2));
   }
   roll*=bk;   /* a bike that ends nearly upright (leaning on its stand against the berm) instead of flat on its side */
@@ -216,7 +231,7 @@ export function build(c){
 /* ---------------- the whole sequence on the hold's clock ---------------- */
 /* three ways to get up and go on, by how hard it was: fast (bounces up, jogs to the bike), normal, slow (lies still, holds a shoulder, limps) */
 const STY={fast:{lie:0.25,rise:0.85,sp:2.6,lift:0.8,mount:0.6,fr:[0.2,0.8],hold:0},normal:{lie:0.7,rise:1.5,sp:1.6,lift:0.95,mount:0.75,fr:[0.5,0.5],hold:0},slow:{lie:1.6,rise:2.6,sp:0.95,lift:1.1,mount:0.9,fr:[0.85,0.15],hold:1}};
-export function styleOf(ck,sev,out){ if(ck==="tip"||(ck==="lowside"&&sev<0.45)||(ck==="whoops"&&sev<0.3)||(ck==="bars"&&sev<0.25)) return "fast"; if(sev>0.7||ck==="case"||ck==="highside"||(out&&sev>0.55)) return "slow"; return "normal"; }
+export function styleOf(ck,sev,out){ if(ck==="tip"||(ck==="lowside"&&sev<0.45)||(ck==="whoops"&&sev<0.3)||(ck==="bars"&&sev<0.25)) return "fast"; if(sev>0.7||ck==="case"||ck==="highside"||ck==="slam"||(out&&sev>0.55)) return "slow"; return "normal"; }
 /* brief 100 (the CEO: "show them kick starting the bike"): THE KICK-START on the hold's clock. After the bike is up (t4) he swings his leg over it (sw), stands astride with his left foot on the dirt and the right boot on the kick lever's foot bar (pre: he flips the bar out), then
    n strokes: prep (the hips rise on the left leg), drive (the hips drop, the boot rides the lever down: the lever's bottom is kBt), return (the lever springs back); after a failed stroke he bends over the bars and catches his breath (breath); the last stroke fires the engine (tf): a puff, the bike shivers,
    two blips, the lever is tucked in, the left foot goes to its peg, a glance over the shoulder (post), then he rides on (t6, the old riding pose) at exactly the model's moment (down). The times are the sound's too (kickInfo). Quick bounce-up falls kick once in about 1.4 s, the others take 2.2 s or more; the time is taken from the lying first, then a quicker walk, never from the hold. */

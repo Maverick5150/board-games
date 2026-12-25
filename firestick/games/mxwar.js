@@ -584,7 +584,7 @@
     fantasy: "After qualifying everybody picks on their own phone, in secret, who finishes 1st to 5th and who takes the bonus place. Points for every round, against the two announcers too.",
     real: "Realistic (the standard): the riders who finished best that real year usually fight for the wins. Still War: luck decides, anyone can crash, and every player rides at a good top-10 rider's level, so anybody can win. Light: half as much. Strong: the stars win more often. Off: every rider equal."
   };
-  var VERS = RC.VERSIONS.map(function (v) { return { id: v.id, name: v.name, tag: v.tag, desc: v.id === "three" ? "The CEO's War: 3 face down, the 4th decides every war. Falls are few, as in a real race: about one in a heat, two or three in a main, about five in an outdoor moto of forty. A rider who falls loses real time and places, and a hard one ends his race. Every fall brings out the yellow flag." : "1 face down, the next card decides. Falls as in Three-card War: few, and they cost real time." }; });
+  var VERS = RC.VERSIONS.map(function (v) { return { id: v.id, name: v.name, tag: v.tag, desc: v.id === "three" ? "The CEO's War: 3 face down, the 4th decides every war. Falls are few, as in a real race: about one in a heat, two or three in a main, about five in an outdoor moto of forty. Every fall has a reason you can see: too much gas on a jump, a bad landing, the whoops, a bad rut, too fast into a turn, or contact with another rider. A rider who falls loses real time and places, and a hard one ends his race. Every fall brings out the yellow flag." : "1 face down, the next card decides. Falls as in Three-card War: few, and they cost real time." }; });
   function rows(c) {
     var legacy = !!c && warOpts(c).real === "form";   /* (a setting saved with the old Real form on shows it until another strength is picked) */
     var out = RC.HOUSE.map(function (h) { return [h[0], h[1], h[2], h[0] === "real" && legacy ? h[3].concat([["form", "The old Real form"]]) : h[3], h[4] ? 0 : 1]; });   /* race.js row[4] = House; the Party lobby's row[4] = official */
@@ -1572,7 +1572,8 @@
           stats.yellows++; chips();
           var by = (e.by || []).filter(function (x) { return rc.r[x]; }), outN = by.filter(function (x) { return rc.tm.r[x].dnf && rc.tm.r[x].dnf.why === "crash"; }).length, who = by.map(function (x) { var R = riderOfS(x); return "#" + R.plate + " " + R.name; });
           logLine(T.eventLine(rc, e, nameOfSeat, me)); pushSoon();
-          banner("Yellow flag", (who.length > 2 ? who.length + " riders" : listNames(who)) + (outN ? (who.length > 1 ? " are" : " is") + " out of the race" : (who.length > 1 ? " go down and remount" : " goes down and remounts")) + (beatOn() ? " · no passing there" : " · no passing there next lap"), dl(1500), "is-yellow", A.yflag());
+          var yw = MX.Causes && MX.Causes.flagWhy ? MX.Causes.flagWhy(rc, by, e.t, nameOfSeat) : "";   /* (brief 98: why he is down, in the flag's own line, as on the solo page) */
+          banner("Yellow flag", (who.length > 2 ? who.length + " riders" : listNames(who)) + (yw ? (who.length > 1 ? " are " : " is ") + (outN ? "out of the race: " : "down: ") + yw : (outN ? (who.length > 1 ? " are" : " is") + " out of the race" : (who.length > 1 ? " go down and remount" : " goes down and remounts")) + (beatOn() ? " · no passing there" : " · no passing there next lap")), dl(1500), "is-yellow", A.yflag());
           break; }
         case "yellowOff": chips(); pushSoon(); break;
         case "pass": if (e.pos <= 10 && !e.crash && !rv.is3D()) annShown("pass", { s: e.a, d: e.d, pos: e.pos }); { var pl = T.eventLine(rc, e, nameOfSeat, me); if (pl) logLine(pl); } break;
@@ -1831,6 +1832,7 @@
       var ct = rv.clock(), lk = MX.Beat.nextLock(rc);
       R.beat = 1; if (fastB()) { R.fast = 1; R.hz = MX.Beat.dOf(rc.tm); R.hw = handWord(); } R.k = rc.battle + 1; R.lock = isFinite(lk) ? Math.round(lk) : -1; R.clk = { t: Math.round(ct), run: !!(rv.running() && ui.ph === "race" && !rc.over), rate: +modelRate(rc).toFixed(4) };
       R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = Math.max(1, ui.lap);
+      if (s >= 0) { var wn = MX.Causes && MX.Beat.whyNow ? MX.Beat.whyNow(rc, s, ct) : null; R.dw = wn ? MX.Causes.brief(wn.why, wn.o >= 0 ? nameOfSeat(wn.o) : "") : ""; }   /* brief 98: why he is down (or out), as the solo page's own line says it */
       if (s >= 0) { var w4 = bWalk(s, ct); R.downTo = w4 && w4.state === "down" ? Math.round(w4.h1) : 0; R.down = bDownLeft(s, ct); R.fin = !!rc.tm.r[s].fin; R.mine = rc.pick[s] && rc.r[s].pk.length ? rc.r[s].pk[0] : null; R.need = RC.need(rc).indexOf(s) >= 0 && !rc.pick[s];
         var bl = MX.Beat.beatLine(rc, s, nameOfSeat); R.bline = bl ? bl.text : ""; R.pile = !!(rc.pile && rc.pile.indexOf(s) >= 0 && rc.battle <= 2); R.own = rc.r[s].own | 0; R.autoN = rc.r[s].auto | 0; R.hand = handSt(s); }
     }
