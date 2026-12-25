@@ -33,6 +33,9 @@ function JN(){ if(MX.Journal) return MX.Journal; try{ return typeof require==="f
    runs exactly as it did; a page without the two files runs without them. The hooks: startRound (the sheet, the heats in qualifying order), startRace (the riders' form; the first gate closes the
    fantasy sheets), endRound (the points), nextSeason (every person's best results by city go along) */
 function QL(){ if(MX.Quali) return MX.Quali; try{ return typeof require==="function"?require("./quali.js"):null; }catch(e){ return null; } }
+/* brief 95 B: the rivalries (mxwar/rivals.js), an option of a NEW season (o.rivals); a season saved before has no key and runs exactly as it did. The hooks: startRace (the pairs on the gate go to the race), endRace
+   (what the race did between the riders), endRound (they cool, the title), nextSeason (the book goes along) */
+function RV(){ if(MX.Rivals) return MX.Rivals; try{ return typeof require==="function"?require("./rivals.js"):null; }catch(e){ return null; } }
 function FN(){ if(MX.Fantasy) return MX.Fantasy; try{ return typeof require==="function"?require("./fantasy.js"):null; }catch(e){ return null; } }
 
 function rnd(G){ var t=(G.rs=(G.rs+0x6D2B79F5)>>>0); t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }
@@ -48,7 +51,8 @@ function defaultOpts(){
     nonTitle:true,       // play the rounds that paid no points (1974 Coliseum, 1976 Anaheim) as exhibition rounds
     skill:"normal",      // the brains' skill (War has no decisions: it shapes their pace and talk, not the cards; brain.js)
     quali:"on",          // on | off: qualifying before every round (quali.js); no key (a season saved before) = off
-    fantasy:"on"         // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
+    fantasy:"on",        // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
+    rivals:"on"          // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
   };
 }
 function normalize(o){
@@ -62,7 +66,7 @@ function normalize(o){
   d.fill=d.fill==="roster"?"roster":"full";
   d.nonTitle=d.nonTitle!==false;
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
-  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on";
+  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on";
   return d;
 }
 
@@ -317,6 +321,7 @@ function startRace(G){
   var list=ent.map(function(id){ var R=G.riders[id]; return {id:id,name:R.name,human:R.kind==="human",edge:R.edge|0,rt:ratingOf(G,id)}; }), tin=timeInfo(G,RG,r);
   var Q1=QL(); if(Q1&&Q1.on(G)){ list.forEach(function(e){ var fm=Q1.form(G,e.id); if(fm!=null) e.form=fm; }); if(list.every(function(e){ return e.form!=null; })) tin.form=list.map(function(e){ return e.form; }); }   /* fix49: the form the qualifying times showed (beat.js fewInit) */
   var F1=FN(); if(RG.cur===0&&F1&&F1.on(G)) try{ F1.lock(G); }catch(x){}   /* fix49: the first gate of the round: the fantasy sheets are closed */
+  var V1=RV(); if(V1&&V1.on(G)) try{ tin.rv=V1.seats(G,ent)||[]; }catch(x){ tin.rv=[]; }   /* brief 95 B: the rivals on this gate (beat.js fewRide) */
   G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),tin);
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
   var cal=G.cal[G.ri], R=Round.realRace(cal,RG.F,r.kind,r.i);
@@ -445,6 +450,7 @@ function endRace(G){
   var cal=G.cal[G.ri];
   log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
   ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null});
+  var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));
@@ -468,9 +474,11 @@ function endRound(G){
   log(G,"Round "+(G.ri+1)+" "+(cal.city||cal.venue)+": "+G.riders[sc.winner].name+" wins the night.","round");
   ev.push({e:"roundDone",ri:G.ri,winner:sc.winner,cls:sc.cls,pts:pts});
   var J2=JN(); if(J2) try{ J2.round(G); }catch(x){}   /* mxann4: the round in the journal */
+  var V3=RV(); if(V3&&V3.on(G)) try{ V3.round(G); }catch(x){}   /* brief 95 B: the rivalries cool a little; the title race keeps two of them warm */
   G.round=null; G.ri++;
   if(G.ri>=G.cal.length){
     G.over=true; var L=standings(G);
+    if(V3&&V3.on(G)) try{ V3.season(G,L); }catch(x){}   /* brief 95 B: a title decided between two riders */
     log(G,G.riders[L[0].id].name+" is the "+G.year+" champion.","champion");
     ev.push({e:"seasonOver",champion:L[0].id,standings:L.map(function(x){ return x.id; })});
   }
@@ -629,7 +637,8 @@ function nextSeason(G,D2,index,o){
     plate:{mode:mode,who:mode==="human"?champId:(mode==="pro"?champId:null),name:mode==="none"?null:champR.name,moved:moved},
     people:people,lines:lines};
   var hr=hereOf(G); if(hr) G2.carry.here=hr;   /* fix49: every person's best result in every city so far (quali.js track) */
-  /* (rivalries, injuries and suspensions of briefs 92C / 95 / 96 are put on G2.carry here) */
+  var V4=RV(), rb=null; if(V4) try{ rb=V4.carry(G,G2); }catch(x){ rb=null; } if(rb) G2.carry.rivals=rb;   /* brief 95 B: the rivalries go along (G2.rv: half the heat a year; the pairs of whom one stays at home wait there too) */
+  /* (injuries and suspensions of briefs 92C / 96 are put on G2.carry here) */
   return G2;
 }
 /* fix49: { person: { "series|city": [best place, year] } } of this season and the ones before it (a season without qualifying hands nothing on) */

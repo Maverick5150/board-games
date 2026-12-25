@@ -20,6 +20,25 @@
     var Q = ".mxph ";
     st.textContent = [
       ".mxph{width:100%;max-width:26rem;margin:0 auto;display:grid;gap:.7rem;text-align:center}",
+      /* brief 95 B: this rider's rivals */
+      Q + ".mxph-rvs{display:grid;gap:.5rem;text-align:left}",
+      Q + ".mxph-rv{display:grid;gap:.3rem;padding:.6rem .8rem .65rem;border-radius:.8rem;background:rgba(11,16,32,.86);box-shadow:inset 0 0 0 1px rgba(231,202,144,.4)}",
+      Q + ".mxph-rv.is-blood{box-shadow:inset 0 0 0 1.5px #ff8d86}",
+      Q + ".mxph-rv__who{display:flex;align-items:center;gap:.5rem;min-width:0;font-size:1.05rem}",
+      Q + ".mxph-rv__who b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      Q + ".mxph-rv__who em{flex:none;padding:.12rem .55rem .15rem;border-radius:999px;background:rgba(231,202,144,.16);color:#f3dfae;font-style:normal;font-weight:700;font-size:.78rem}",
+      Q + ".mxph-rv.is-blood em{background:#4a1016;color:#ffd3cf}",
+      Q + ".mxph-rv__h{position:relative;height:.32rem;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}",
+      Q + ".mxph-rv__h i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:linear-gradient(90deg,#c9a55a,#f3dfae)}",
+      Q + ".mxph-rv.is-blood .mxph-rv__h i{background:linear-gradient(90deg,#a3151f,#ff6a5e)}",
+      Q + ".mxph-rv__y{font-size:.95rem;line-height:1.35}",
+      Q + ".mxph-rv__s{font-size:.82rem;line-height:1.4;opacity:.9}",
+      Q + ".mxph-rv__s b{color:#f3dfae}",
+      Q + ".mxph-rv1{display:flex;align-items:center;gap:.6rem;padding:.55rem .8rem;border-radius:.8rem;background:rgba(11,16,32,.86);box-shadow:inset 0 0 0 1px rgba(231,202,144,.4);text-align:left;font-size:.95rem;line-height:1.3}",
+      Q + ".mxph-rv1.is-blood{box-shadow:inset 0 0 0 1px #ff8d86}",
+      Q + ".mxph-rv1.is-near{background:#4a1016}",
+      Q + ".mxph-tw li.is-rival{box-shadow:inset 0 0 0 1.5px #ff8d86}",
+      Q + ".mxph-tw li.is-rival .mxph-n::after{content:\" rival\";font-weight:800;color:#ff9d94}",
       Q + ".mx-mk{display:inline-flex;align-items:center;flex:none;padding:.1rem .45rem;border-radius:var(--r-xs);font:var(--fw-caps) var(--fs-micro)/1.25 var(--font-ui);color:var(--mk-ink,#fff);background:var(--mk,#3a3a44);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);white-space:nowrap}",
       Q + ".mx-pl{display:inline-grid;place-items:center;flex:none;min-width:2.6em;padding:.1rem .3rem .1rem .55em;border-radius:var(--r-xs);font:800 var(--fs-sm)/1.1 var(--font-ui);font-variant-numeric:tabular-nums;color:#121216;background:#f4f1e8;box-shadow:inset .3em 0 0 var(--mk,#3a3a44),inset 0 0 0 1px rgba(0,0,0,.4)}",
       Q + ".mx-pl.is-red{color:#fff;background:#c8101c;box-shadow:inset .3em 0 0 var(--mk,#3a3a44),inset 0 0 0 1px rgba(255,255,255,.35)}",
@@ -250,11 +269,13 @@
           else if (!R.gate) html += '<div class="mxph-box' + (R.yellow ? " is-yellow" : "") + '" role="status">' + "<span>" + (R.out ? (R.dnf === "crash" ? "You crashed out of the race" + (R.dw ? ": " + esc(R.dw) : "") + "." : "You're out of the race.") : R.yellow ? "Yellow flag: no passing there." : R.need && !isAuto ? "Wait for the TV to ask you..." : "Watch the TV.") + "</span></div>";
           if (R.cr && !R.out) html += '<p class="mxph-last">' + (R.cr > 1 ? "You crashed " + R.cr + " times and got back on." : "You crashed and got back on.") + "</p>";
         }
-        html += R.tw && R.tw.length ? timingHTML(R, api) : runHTML(R.top, api);
+        html += rivLine(st, api) + (R.tw && R.tw.length ? timingHTML(R, api, st.rvS) : runHTML(R.top, api));   /* (brief 95 B: his rival and where he is) */
         if (R.hs) html += '<p class="mxph-last">Holeshot: ' + esc(R.hs) + "</p>";
         if (st.cam && st.cam.on && st.cam.modes && st.cam.modes.length) html += camHTML(st.cam, esc);   /* fix46b: the TV camera (phones do not run 3D: this asks the TV) */
       } else if (se) {
         html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
+        if (st.rvR) html += '<p class="mxph-last"><b>You and your rival:</b> ' + esc(st.rvR) + "</p>";
+        html += rivHTML(st, api);   /* brief 95 B: this rider's rivals */
         if (se.leader) html += '<p class="mxph-last">Red plate (the points leader): ' + esc(se.leader) + "</p>";
       }
       if (pn && pn.kind === "final" && pn.mine && pn.mine[api.color()]) html += '<div class="mxph-stats" aria-label="Your season in numbers">' + pn.mine[api.color()].slice(1).map(function (x) { return '<div class="mxph-stat"><b>' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>"; }).join("") + "</div>";   /* brief 120: titles, wins, podiums, best place, fantasy points */
@@ -332,6 +353,19 @@
     if (st.say) h += '<p class="mxph-say"><b>' + esc(st.say[0]) + "</b> " + esc(st.say[1]) + "</p>";
     return h;
   }
+  /* brief 95 B (the CEO, 2026-12-23: "real competition between any 2 riders ... bad blood could exist between them for years"): this rider's rivals, from the TV (games/mxwar.js rivSt; every word is mxwar/rivals.js's) */
+  function rivHTML(st, api) {
+    var L = st.rv, esc = api.esc; if (!L || !L.length) return "";
+    return '<p class="mxph-lbl">' + (L.length > 1 ? "Your rivals" : "Your rival") + '</p><div class="mxph-rvs">' + L.map(function (r, i) {
+      return '<div class="mxph-rv' + (r[5] ? " is-blood" : "") + '"><span class="mxph-rv__who">' + plate(r[1], r[2], r[3]) + "<b>" + esc(r[0]) + '</b><em>' + esc(r[6]) + '</em></span><span class="mxph-rv__h"><i style="width:' + Math.max(4, r[4]) + '%"></i></span><span class="mxph-rv__y">' + esc(r[7]) + "</span>" +
+        '<span class="mxph-rv__s">' + (r[8] ? "<b>" + esc(r[8]) + "</b> · " : "") + esc(r[9]) + "</span>" + (i === 0 && r[10] && r[10].length ? '<span class="mxph-rv__s">' + r[10].map(esc).join("<br>") + "</span>" : "") + "</div>"; }).join("") + '</div><p class="mxph-foot">Rivalries are made up by the game from its own races.</p>';
+  }
+  function rivLine(st, api) {
+    var R = st.race, esc = api.esc, r = st.rv && st.rv[0], tw = R && R.tw, a = null, b = null, i; if (!r || !tw || st.rvS == null || !R.inRace) return "";
+    for (i = 0; i < tw.length; i++) { if (tw[i][0] === R.meS) a = i; if (tw[i][0] === st.rvS) b = i; } if (a == null || b == null) return "";
+    var tag = tw[b][5], n = Math.abs(a - b), t = R.gate ? r[7] : tag === "out" || tag === "pits" ? "Out of the race." : tag === "down" ? "He is down." : ord(tw[b][1]) + ", " + (n === 1 ? "right " + (b < a ? "ahead of" : "behind") + " you" : plural(n, "place") + (b < a ? " ahead" : " behind")) + ".";
+    return '<div class="mxph-rv1' + (r[5] ? " is-blood" : "") + (n === 1 && !R.gate ? " is-near" : "") + '" role="status">' + plate(r[1], r[2], r[3]) + "<span><b>Your rival " + esc(r[0]) + ":</b> " + esc(t) + "</span></div>";
+  }
   function warHTML(w) {
     return "";   /* NO CARD BOX on the phone (the CEO, 2026-12-21): no war cards drawn; the Flip / Lay war cards button stays */
     var down = Math.min(3, w.down || 0), h = '<div class="mxph-box is-war" role="status"><span class="mxph-pile" aria-hidden="true">';
@@ -378,14 +412,14 @@
   /* the timing: every rider (two compact columns for a big gate), the gap in seconds or the laps down, DNF; this rider's row is ringed */
   /* mxfix1: two columns (a big gate) write the surname in a condensed face (the TV sends it: r[11], art.js shortNames, the same rule as everywhere) and the
      gaps short (r[10]: "+2.09", "+1:10.3"), so the names read in full on a phone */
-  function timingHTML(R, api) {
+  function timingHTML(R, api, rv) {
     var tw = R.tw, esc = api.esc, n = tw.length, two = false;   /* (brief 113: one list for every gate: place, number, name, last lap, gap) */
     var mine = two && !tw.every(function (r) { return r[11]; }) && MXA && MXA.shortNames ? MXA.shortNames(tw.map(function (r) { return String(r[3] || ""); })) : null;
     var h = '<p class="mxph-lbl">Timing · last lap · gap to the leader' + (R.fl ? " · fastest lap " + esc(R.fl) : "") + '</p><ol class="mxph-tw' + (two ? " is-two" : "") + '" style="--rows:' + Math.ceil(n / 2) + '" aria-label="Timing">';
     var cutAt = {}; if (R.cut && R.cut.ls) R.cut.ls.forEach(function (l) { cutAt[l[0]] = l; });   /* brief-47 F1: the advance line falls under the row at the cut, in the live order */
     tw.forEach(function (r, i) {
       var short = r[11] || (mine ? mine[i] : String(r[3] || "").split(" ").pop()), tag = r[5], gap = two && typeof r[10] === "string" ? r[10] : r[4], cl = cutAt[i + 1];
-      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
+      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
     });
     return h + "</ol>" + (R.cut && R.cut.rule ? '<p class="mxph-cutrule">' + esc(R.cut.rule) + "</p>" : "");
   }

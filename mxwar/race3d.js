@@ -88,7 +88,7 @@ export function create(host,hooks){
   /* ---------------- state ---------------- */
   let C=null, look=null, world=null, worldKey="", R=null, FX=null, rs=[], N=0, list=[], gate=null, flagger=null, marshal=null;
   let T=0, lapNo=1, lenLaps=30, mode="idle", show=null, holdInfo=null, flag=null, running=false, want=false, raf=0, lastT=0, yellow=null, lapPlan=null, finished=false, stillT=0;
-  let meSeats=[], redSeat=-1, lappedK=[], shownHs=false;   /* (the announcers' seam, hooks.shown: lappedK = how many laps down each rider was last seen, shownHs = the holeshot was called) */
+  let meSeats=[], redSeat=-1, lappedK=[], shownHs=false, rvOf=null;   /* (rvOf, brief 95 B: how hot it is between two seats of this race, "a|b" -> 0..1; null = no rivalries) */   /* (the announcers' seam, hooks.shown: lappedK = how many laps down each rider was last seen, shownHs = the holeshot was called) */
   const texFlags={};
   const stats={frames:0,ms:0,msMax:0,calls:0,tris:0,fpsT0:now(),fpsN:0,fps:0,ft:[]};
   const tmpO={}, tmpO2={}, q=new THREE.Quaternion(), eul=new THREE.Euler(0,0,0,"YZX"), v3=new THREE.Vector3(), sc1=new THREE.Vector3(1,1,1);
@@ -98,7 +98,7 @@ export function create(host,hooks){
   const VIEW={cam:cam,leaderIdx:leaderIdx,
     get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; },
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
-    get holdInfo(){ return holdInfo; }, get yellow(){ return yellow; }, get lapPlan(){ return lapPlan; }, get meSeats(){ return meSeats; },
+    get holdInfo(){ return holdInfo; }, get yellow(){ return yellow; }, get lapPlan(){ return lapPlan; }, get meSeats(){ return meSeats; }, rivalry:(a,b)=>rvOf&&rvOf[a<b?a+"|"+b:b+"|"+a]||0,
     get W(){ return W; }, get H(){ return H; },
     /* read-only views for the cameras' own needs: the per-rider state (lean, pitch, stance), the riders' and the particles' meshes (the replay
        draws copies of them from recorded frames), the flag, a finished race, a TV screen */
@@ -593,6 +593,7 @@ export function create(host,hooks){
      again, a new screen) is placed at once, the gate down. V.setModel(null): the view's own clock. V.model() -> on. V.liveState(): the tests' look at it. */
   V.setModel=function(G0,o){
     LIVE=G0&&G0.tm&&MX.Time&&MX.Time.walker?{G:G0,walk:MX.Time.walker(G0),clock:(o&&typeof o.clock==="function")?o.clock:()=>0,ct:-1,rate:1,yk:-1,yw:[],ord:null}:null;
+    { const L=G0&&G0.tm&&G0.tm.rv; rvOf=null; if(L&&L.length){ rvOf={}; L.forEach(x=>{ rvOf[x[0]+"|"+x[1]]=x[2]; }); } }   /* brief 95 B: the rivals on this gate, for the cameras (r3d-cams.js actScan) */
     if(!C||!R) return !!LIVE;
     rs.forEach(r=>{ r.mpr=null; r.mst=null; r.lastH0=null; r.lastK=null; r.outSeen=false; r.rmt=null; });
     if(LIVE&&G0.phase!=="gate"){

@@ -197,6 +197,7 @@ function init(G,info){
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
   if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
+  if(G.tm.P.few&&info.rv) G.tm.rv=info.rv;   /* (brief 95 B: the rivals on this gate, [[seat, seat, heat 0..1] ...]; a race made without the rivalries, or saved before, has no key and rides as it did) */
   return G.tm;
 }
 
@@ -438,20 +439,26 @@ function rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy){
    follows him at his own following gap (he eases a little, HLD at most) until he goes for it: the quicker he is than the man ahead, the sooner (QA; two equals fight for a minute or two). An attack is ridden:
    ATK over his own pace, side by side for some seconds, given up after ATN hands. A rider who is down is ridden past, nobody passes in a yellow section, a lapped rider is no rival (his blue flag is in the
    pace, BL). After the flag it is the same ride home (the old pass rules spread a group out to a second each on its last lap: the "1.1 s between every two places" of the results). Stable hashes only. */
+var RVS={ q:2.2, g:0.45, k:0.3, n:0.6, c:0.5, t:0.0035 };
 function fewRide(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b){
   act.forEach(function(a){ PL[a].xEnd=Math.round(PL[a].xFree); heldBy[a]=null; });
+  /* RIVALS (brief 95 B, tm.rv): two men with a history go for it sooner (RV.q), follow closer (RV.g), the one ahead gives way later (the attack takes longer, RV.k, and is not given up as soon, RV.n) and it
+     begins again sooner (RV.c). What the one gains the other loses; while they really fight it costs both of them a little (RV.t of their ride: about 0.2 s a lap). Nothing of it when there is no rival near */
+  var rvM=null, prs=null; if(tm.rv&&tm.rv.length){ rvM={}; prs={}; tm.rv.forEach(function(x){ rvM[x[0]*64+x[1]]=rvM[x[1]*64+x[0]]=x[2]; });
+    act.forEach(function(a){ var t0=tm.r[a].at, h0=t0&&b<=t0[1]?rvM[a*64+t0[0]]||0:0; if(h0>(prs[t0?t0[0]:-1]||0)) prs[t0[0]]=h0; }); }
+  function hot(a,d){ return rvM?rvM[a*64+d]||0:0; }
   var runs={}; act.forEach(function(a){ runs[a]=!crash[a]&&stateAt(G,a,S)==="run"&&stateAt(G,a,E-1)==="run"; });
   for(var i=0;i<ord.length;i++){
     var a=ord[i], pa=PL[a], R=tm.r[a], d0=R.dl||0; if(!(pa.riding>0||pa.fw)||crash[a]){ R.dl=0; R.at=null; continue; }
     var st0=Math.round(pa.fw?pa.x0:pa.xRide0), xf=Math.round(pa.xFree), adv=Math.max(0,xf-st0), v=Math.max(1e-9,pa.v), ms=1000*v, at=R.at, by=-1, lim=Infinity;
-    if(at&&(b>at[1]||!runs[at[0]]||X0[a]-X0[at[0]]>0.12*ms)){ R.at=at=null; R.ac=b+P.ATC; }   /* (done, given up, or the man ahead is gone) */
+    if(at&&(b>at[1]||!runs[at[0]]||X0[a]-X0[at[0]]>0.12*ms)){ var h1=hot(a,at[0]); R.at=at=null; R.ac=b+(h1>0?Math.round(P.ATC*(1-RVS.c*h1)):P.ATC); }   /* (done, given up, or the man ahead is gone) */
     var g=P.GAP*(P.GV[0]+P.GV[1]*hu(G.cs,a,Math.floor(X0[a]/U/2),317))*ms, ga=at?Math.min(g,0.15*ms):g;
     for(var j=i-1;j>=0&&j>=i-6;j--){ var d=ord[j], pd=PL[d], sep=X0[d]-X0[a]; if(sep>3*ms) break; if(!runs[d]) continue;
-      if(!at&&b>=(R.ac|0)&&sep<1.5*g){ var df=fF[d]/fF[a]-1, q=P.QA[0]+(df>0?P.QA[1]*df:df); q=q<P.QA[2]?P.QA[2]:q>P.QA[3]?P.QA[3]:q;
-        if(hu(G.cs,b,a*64+d,318)<q&&!ys.some(function(y){ return inSection(X0[d],y); })){ R.at=at=[d,b+P.ATN]; ga=Math.min(g,0.15*ms); if(by>=0){ lim=Infinity; by=-1; j=i; continue; } } }
+      if(!at&&b>=(R.ac|0)&&sep<1.5*g){ var df=fF[d]/fF[a]-1, q=P.QA[0]+(df>0?P.QA[1]*df:df); q=q<P.QA[2]?P.QA[2]:q>P.QA[3]?P.QA[3]:q; var h2=hot(a,d); if(h2>0) q=Math.min(P.QA[3],q*(1+RVS.q*h2));
+        if(hu(G.cs,b,a*64+d,318)<q&&!ys.some(function(y){ return inSection(X0[d],y); })){ R.at=at=[d,b+(h2>0?Math.round(P.ATN*(1+RVS.n*h2)):P.ATN)]; ga=Math.min(g,0.15*ms); if(by>=0){ lim=Infinity; by=-1; j=i; continue; } } }
       if(at&&at[0]===d) continue;
-      var cap=pd.xEnd-ga; if(cap<lim){ lim=cap; by=d; } }
-    var want=at?P.ATK:0; if(at&&ys.some(function(y){ return inSection(X0[a],y); })) want=0;
+      var h3=at?0:hot(a,d), cap=pd.xEnd-(h3>0?ga*(1-RVS.g*h3):ga); if(cap<lim){ lim=cap; by=d; } }
+    var h4=at?hot(a,at[0]):0, want=at?(h4>0?P.ATK*(1-RVS.k*h4)-RVS.t*h4:P.ATK):0; if(prs&&prs[a]>0) want-=RVS.t*prs[a]; if(at&&ys.some(function(y){ return inSection(X0[a],y); })) want=0;
     if(xf+want*adv>lim) want=adv>0?Math.max(-P.HLD,(lim-xf)/adv):0; else by=-1;
     var dl=want>d0+P.ATS?d0+P.ATS:want<d0-2*P.ATS?d0-2*P.ATS:want; dl=Math.round(dl*1e4)/1e4; R.dl=dl;
     pa.xEnd=Math.max(st0,xf+Math.round(dl*adv)); if(by>=0&&dl<0) heldBy[a]=by; }
@@ -1065,7 +1072,7 @@ function bridge(){
   };
 }
 
-var MX_Beat={ FEW:FEW, fallDue:fallDue, xAt:xAt, whyOf:whyOf, whyNow:whyNow, armed:armed, orderAt:orderAt, paceOf:paceOf, hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
+var MX_Beat={ FEW:FEW, RVS:RVS, fallDue:fallDue, xAt:xAt, whyOf:whyOf, whyNow:whyNow, armed:armed, orderAt:orderAt, paceOf:paceOf, hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
   standings:standings, result:result, tower:tower, progressAt:progressAt, timeAt:timeAt, stateAt:stateAt, intervalAt:intervalAt, walker:walker, leaderLine:leaderLine, clockLimit:clockLimit,
   nextLock:nextLock, winAt:winAt, packet:packet, events:events, knotsOf:knotsOf, advance:advance, adopt4:adopt4, holdWindow:holdWindow, crashOn:crashOn, yellowWindows:yellowWindows,
   lapStats:lapStats, beatLine:beatLine, clockHead:clockHead, eventLine:eventLine, timeBanner:timeBanner, flagText:flagText, rankOn:rankOn, cmpRank:cmpRank, rankOrder:rankOrder };

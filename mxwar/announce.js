@@ -70,6 +70,8 @@ function INT(){ return MX.Intensity||(req("./intensity-data.js"),req("./intensit
 function HIST(){ if(g.MXWarHistory) return g.MXWarHistory; req("./data/history.js"); return g.MXWarHistory||null; }
 /* mxann4: the season's memory (mxwar/journal.js keeps it in G.jr, mxwar/memory.js forms the opinions); without them the booth is v3 */
 function MEM(){ return MX.Memory||req("./memory.js"); }
+/* brief 95 B: the rivalries (mxwar/rivals.js keeps them in G.rv); a season without them, or saved before: the booth says nothing of it */
+function RIV(){ return MX.Rivals||req("./rivals.js"); }
 
 /* [fix61] brief 121: the qualifying laps (quali.js), the fantasy sheets (fantasy.js), the real places (places.js); each is optional */
 function QLM(){ return MX.Quali||req("./quali.js"); }
@@ -350,8 +352,8 @@ var YOULOW={halfway:1,laps_to_go:1,white_flag:1,show_open:1,race_intro_heat:1,ra
 var NAMED=/\{(rider|last|num|you|by|p1|last1|a|red|cutRider|bubble|star|riders|humans|aLast|bLast|cLast|otherLast|last2|bestBy|quickLast|redLast|secondLast|leaderLast|aheadLast|behindLast|hsLast|wLast|lLast|p4|p5|hchamp|hwinner|champion|oldLast|rivalLast|pickLast)\}/;
 /* the talk and the passes on the track: an analyst line said on its own (not as the answer to a call) must name who it is about, or the
    room hears "that's a proper fight" without knowing whose */
-var TALKEV={talk_battle:1,talk_you:1,talk_leader:1,talk_top5:1,talk_laps:1,talk_crash:1,talk_points:1,talk_stats:1,talk_season:1,talk_history:1,talk_venue:1,talk_series:1,talk_open:1,talk_recap:1,track_pass:1,talk_memory:1};
-var TALKSOLO={talk_battle:1,talk_leader:1,talk_top5:1,talk_laps:1,talk_crash:1,talk_points:1,talk_stats:1,talk_season:1,talk_history:1,talk_recap:1,track_pass:1,talk_memory:1};
+var TALKEV={talk_battle:1,talk_you:1,talk_leader:1,talk_top5:1,talk_laps:1,talk_crash:1,talk_points:1,talk_stats:1,talk_season:1,talk_history:1,talk_venue:1,talk_series:1,talk_open:1,talk_recap:1,track_pass:1,talk_memory:1,rival_meet:1};
+var TALKSOLO={talk_battle:1,talk_leader:1,talk_top5:1,talk_laps:1,talk_crash:1,talk_points:1,talk_stats:1,talk_season:1,talk_history:1,talk_recap:1,track_pass:1,talk_memory:1,rival_meet:1};
 /* mxann4: the memory slots and what each holds (memory.js gives raw values: a rider id, a number, a city): nl / nf a rider's last / full name,
    o an ordinal, c a place, w a number in words, [one, many] a count, g a gap in seconds, y a year (the career only), s a series, r a race */
 var MEMSLOT={last:"nl",oldLast:"nl",aLast:"nl",bLast:"nl",rivalLast:"nl",pickLast:"nl",red:"nf",second:"nf",third:"nf",you:"nf",
@@ -1007,6 +1009,7 @@ function create(o){
     if(ctx.memMarkBy) tplTags(out.tpl).forEach(function(x){ if(ctx.memMarkBy[x]) memMark(ctx.memMarkBy[x],""); });   /* an older line that states a season fact (v3's first-win call): marked said, not a memory line */
     if(ctx.facts.mem&&ctx.facts.mem.length) memSaid(ctx,it);
     if(typeof ctx.said==="function") ctx.said(it);   /* [fix61] the ledger of the qualifying, the picks and the places: only what was really said counts */
+    if(typeof ctx.done==="function") try{ ctx.done(it); }catch(e){}   /* (brief 95 B: this fact of a rivalry has been told) */
     /* mxann4: the race's flag and its post lines as they are said (not a simmed race's summary): how many, and how many are the season (the points, a
        memory line). The wrap lines (wrapBudget) keep the round's post-race talk within 45% the season */
     if(A.race&&(it.post||it.ev==="checkered"||it.ev==="photo_finish")&&!SIMSUM[it.ev]){ var wq=A.race; wq.wrapL=(wq.wrapL|0)+1; if(WRAPPTS[it.ev]||(ctx.facts.mem&&ctx.facts.mem.length)) wq.wrapS=(wq.wrapS|0)+1; }
@@ -1101,7 +1104,7 @@ function create(o){
   var FACTSLOT=/\{(?!(rider|last|other|otherLast|you|by|p[1-5]|last[1-5]|a|b|c|aLast|bLast|cLast|red|redLast|second|secondLast|third|first|cutRider|bubble|star|riders|others|humans|lapper|champion|champ|next|old|m1winner|bestBy|quickLast|leaderLast|aheadLast|behindLast|hsLast|wLast|lLast|hwinner|hchamp|num)\})[A-Za-z0-9]+\}/;   /* a slot that is a fact (any slot but a name or a plate) */
   var ATLINE={track_pass:1,pass_top:1,big_move:1,you_up:1,you_down:1,crash_pile:1,crash_remount:1,crash_out:1,multi_crash:1,last_lap_battle:1,transfer_change:1};   /* still news after the winner's call */
   function dropQ(pred){ var gone=[]; A.q=A.q.filter(function(x){ if(pred(x)){ gone.push(x.id); return false; } return true; }); gone.forEach(resolveAfter); }
-  var LIVEFACT={lapped:1,track_pass:1,talk_battle:1,talk_you:1,talk_leader:1,talk_top5:1,talk_laps:1,talk_crash:1,talk_points:1,talk_stats:1,talk_season:1,talk_history:1,talk_venue:1,talk_series:1,talk_recap:1,talk_memory:1};
+  var LIVEFACT={lapped:1,track_pass:1,talk_battle:1,talk_you:1,talk_leader:1,talk_top5:1,talk_laps:1,talk_crash:1,talk_points:1,talk_stats:1,talk_season:1,talk_history:1,talk_venue:1,talk_series:1,talk_recap:1,talk_memory:1,rival_meet:1};
   function nextDue(t,minPri){ var best=null; for(var i=0;i<A.q.length;i++){ var x=A.q[i]; if(x.after!=null||x.due<=t||(minPri!=null&&x.pri<minPri)) continue; if(!best||x.due<best.due) best=x; } return best; }
   /* the next moment a big call may start: the next interrupt in the queue, or the next lap's cards (a war), or the flag */
   function nextBigAt(t){ var n3=nextDue(t,3), at=n3?n3.due:Infinity, le=lapEndAt(); if(le!=null&&le>t-500&&le<at) at=le; return at; }
@@ -2376,11 +2379,61 @@ function create(o){
     return {k:"place",ev:"talk_place",sc:hill?7:1,role:pair?"C":"any",fp:pair?1:0,ctx:placeCtx61(z.id),mark:function(){}};
   }
 
+  /* ---- 15. brief 95 B: THE RIVALRIES (rivals.js; the CEO: "real competition between any 2 riders"): on the gate (rivalGate, onRace) and when the two are right behind each other on the track. One fact out of the book a
+     line, each told once a round (a final may bring up a heat's pair again, with something else); a pair at most twice a race, three such calls a race. Only what happened in the game's own races ---- */
+  function rivOn(){ var V=RIV(), Gs=A.G; return V&&Gs&&Gs.rv&&V.on(Gs)?V:null; }
+  function rivTold(a,b){ var r=A.race, rc=(r&&r.rc)||{}, m=rc.rvTold||(rc.rvTold={}), k=a<b?a+"|"+b:b+"|"+a; return m[k]||(m[k]={}); }
+  /* the same two are on every gate all season: a fact that was told is not told again for the next three rounds (a new score, a new fall is a new fact) */
+  function rivSaid(P,q,mark){ var m=A.rvSaid||(A.rvSaid={}), k=P.a+"|"+P.b+"|"+q[0]+"|"+q[2].join("."), n=A.G.year*100+A.G.ri; if(mark) m[k]=n; return m[k]!=null&&Math.abs(n-m[k])<4&&n!==m[k]; }
+  function rivalGate(){
+    var V=rivOn(), r=A.race; if(!V||!r||!A.rmap) return null; var best=null;
+    V.top(A.G,12,{ids:A.rmap,min:V.K.tell}).forEach(function(P){ if(!rivalFacts(V,P).some(function(q){ return !rivSaid(P,q); })) return; var h=V.heat(P), hum=isHumanId(P.a)||isHumanId(P.b), sc=h+(hum?0.3:0)-(rivTold(P.a,P.b).gate?1:0); if(!best||sc>best.sc) best={P:P,h:h,hum:hum,sc:sc}; });
+    if(!best||(rivTold(best.P.a,best.P.b).gate&&!r.isFinal)) return null; return best;
+  }
+  /* what can be said of a pair, the best first: [variant, slots] */
+  function rivalFacts(M,P){
+    var Gs=A.G, out=[], n=function(id){ return nameRec(id); }, cn=Gs.cal[Math.min(Gs.ri,Gs.cal.length-1)]||{}, here=cn.city||cn.venue||"";
+    M.reasons(Gs,P).forEach(function(e){ if(e[2]===Gs.year&&(e[3]===Gs.ri+1||e[4]===here)) return;   /* (from an earlier race of this same day, or of this year's first visit to this city: "in Tampa" said in Tampa is nobody's English) */
+      var w=e[1]===1?P.b:P.a, x=e[1]===1?P.a:P.b, old=e[2]!==Gs.year, d={rvCity:placeV(e[4]),rvYear:V2(e[2])}, v=null; if(e[1]>=0){ d.last=n(w).last; d.otherLast=n(x).last; }
+      if(e[0]==="dn") v=old?"dny":"dn"; else if(e[0]==="t1") v=old?null:"t1"; else if(e[0]==="ti"){ v="ti"; d.rvPtsN=cntV(e[5],"point","points"); if(!(e[5]>0)) v=null; } else if(e[0]==="ll") v=old?"lly":"ll"; else if(e[0]==="tr") v=old?null:"tr"; else if(e[0]==="sw"){ v=old?"swy":"sw"; d.timesN=cntV(e[5],"time","times"); }
+      if(v&&!out.some(function(q){ return q[0]===v; })) out.push([v,d,e.slice()]); });
+    var a=P.w[0], b=P.w[1], hi=Math.max(a,b), lo=Math.min(a,b), sc={rvScore:V(hi+" to "+lo,words(hi)+" to "+words(lo)),rvFightsN:cntV(P.n,"battle","battles")};
+    if(P.n>=3&&hi>lo){ sc.leadLast=n(a>b?P.a:P.b).last; out.push(["score",sc,[a,b]]); } else if(P.n>=4&&hi===lo) out.push(["level",sc,[a,b]]);
+    if(P.y[0]<Gs.year) out.push(["since",{sinceYear:V2(P.y[0])},[P.y[0]]]);
+    return out;
+  }
+  function V2(y){ return V(String(y),yearWords(y)); }
+  /* seats: null = on the gate; [ahead, behind] = on the track right now */
+  function rivalCtx(q,seats){
+    return function(){
+      var V=rivOn(); if(!V||!A.race) return null; var P=q.P, told=rivTold(P.a,P.b), L=rivalFacts(V,P), c, sl, t, pick=null, i, ia=P.a, ib=P.b, a=null, b=null;
+      if(seats){ var cl=rclock(), rows=cl!=null?liveRows(cl):null; if(!rows) return null; a=rowOf(rows,seats[0]); b=rowOf(rows,seats[1]); if(!racingRow(a)||!racingRow(b)) return null; if(a.place>b.place){ var z=a; a=b; b=z; }
+        if(b.place!==a.place+1||b.int==null||b.int>1.6) return null; ia=seatId(a.s); ib=seatId(b.s); if(!told["meet@"+A.race.key]) L.unshift(["meet",{},[]]); }
+      for(i=0;i<L.length&&!pick;i++) if(!told[L[i][0]+(L[i][0]==="meet"?"@"+A.race.key:"")]&&(L[i][0]==="meet"||!rivSaid(P,L[i]))) pick=L[i];
+      if(!pick) return null;
+      c=baseCtx(); sl=c.slots; t=c.tags; ["last","otherLast"].forEach(function(k){ delete sl[k]; });
+      sl.aLast=nameRec(ia).last; sl.bLast=nameRec(ib).last; for(var k in pick[1]) sl[k]=pick[1][k];
+      if(a){ sl.place=ordV(a.place); c.facts.seats=[a.s,b.s]; c.facts.places=[a.place,b.place]; c.facts.gapS=b.int; c.facts.livePlace=a.place; c.story={kind:"battle",riders:[a.s,b.s]}; }
+      t[pick[0]]=1; c.must=pick[0]; c.facts.ev=seats?"rival_meet":"rival_gate"; c.facts.named=[ia,ib]; c.facts.rival={a:P.a,b:P.b,v:pick[0],e:pick[2]};
+      if(isHumanId(ia)||isHumanId(ib)) c.human=true;
+      c.done=function(){ told[pick[0]+(pick[0]==="meet"?"@"+A.race.key:"")]=1; if(!seats) told.gate=1; if(pick[0]!=="meet") rivSaid(P,pick,true); };
+      return c;
+    };
+  }
+  function topicRival(rows,cl){
+    var V=rivOn(), r=A.race, R=A.R; if(!V||!r||!R||!R.tm||!R.tm.rv||!R.tm.rv.length||(r.rvN|0)>=3||!(cl>=V.K.open)) return null; var best=null, m=r.rvAt||(r.rvAt={});
+    R.tm.rv.forEach(function(x){ if(x[2]<V.K.tell) return; var a=rowOf(rows,x[0]), b=rowOf(rows,x[1]); if(!racingRow(a)||!racingRow(b)||Math.abs(a.place-b.place)!==1) return; var f=a.place<b.place?a:b, s=f===a?b:a; if(s.int==null||s.int>1.2) return;
+      var key=x[0]+"|"+x[1], at=m[key]; if(at&&(at[0]>=2||A.now-at[1]<150000)) return; var hum=isHumanSeat(a.s)||isHumanSeat(b.s); if(!hum&&f.place>10) return;   /* (as the line on the screen: two others only in the top ten, a person's own rival anywhere) */
+      var sc=x[2]+(hum?0.4:0)-Math.min(f.place,15)*0.02; if(!best||sc>best.sc) best={sc:sc,key:key,f:f.s,s:s.s,ids:[seatId(x[0]),seatId(x[1])]}; });
+    if(!best) return null; var P=V.pair(A.G,best.ids[0],best.ids[1]); if(!P) return null;
+    return {k:"rival",ev:"rival_meet",sc:1+best.sc,fp:0.6,ctx:rivalCtx({P:P},[best.f,best.s]),subj:[best.f,best.s],mark:function(){ m[best.key]=[(m[best.key]?m[best.key][0]:0)+1,A.now]; r.rvN=(r.rvN|0)+1; A.tk.pair[Math.min(best.f,best.s)+"|"+Math.max(best.f,best.s)]=A.now; }};
+  }
+
   /* ---- the choice: the race topics first (higher weight, shorter rest), the context ones when the race has been told. In the closing laps (and
      with Chatter Less) the talk is the race: the context comes only after every race topic has failed (with Chatter Less, after 10 s of quiet).
      The review: the closing laps went silent for up to 52 s when the person was winning by a margin; the CEO, 2026-10-18: "talk the entire time,
      even if they got to bring up history. But it should be talking about the race itself" ---- */
-  var TOPICS=[["open",topicOpen,9,6000,1],["battle",topicBattle,10,7000,1],["you",topicYou,9,13000,1],["leader",topicLeader,8,17000,1],["crash",topicCrash,7.5,18000,1],
+  var TOPICS=[["rival",topicRival,13,40000,1],["open",topicOpen,9,6000,1],["battle",topicBattle,10,7000,1],["you",topicYou,9,13000,1],["leader",topicLeader,8,17000,1],["crash",topicCrash,7.5,18000,1],
     ["laps",topicLaps,6,22000,1],["recap",topicRecap,5.5,24000,1],["top5",topicTop5,5.5,30000,1],["points",topicPoints,5,40000,1],["stats",topicStats,4.5,40000,1],["pack",topicPack,4,28000,1],
     ["memory",topicMemory,4,45000,0],["season",topicSeason,3.6,26000,0],["rider",topicRider,3.2,34000,0],["colour",topicColour,2.6,34000,0],["venue",topicVenue,1.1,140000,0],["series",topicSeries,1,190000,0]];
   TOPICS.push(["quali",topicQuali,4.8,45000,1],["picks",topicPicks,4.6,55000,1],["place",topicPlace,2.4,80000,0]);   /* [fix61] */
@@ -2683,6 +2736,8 @@ function create(o){
       if(pickNow&&fav61("cal")&&!x61().w[r.ri]&&o.speed!=="fast"&&o.chatter!=="less") chain("wes_pick",{role:"C",ctx:wesCtx61(),delay:450});   /* [fix61] each announcer names his favorite before the gate */
       if(pickNow){ rc.pickAsked=true; chain("analyst_pick",{role:"A",ctx:pickCtx(yf),alt:{ev:ik,role:"A",ctx:introCtx(ik,yf)},delay:650}); }
       else if(yf||chance(0.8)) chain(ik,{role:"A",ctx:introCtx(ik,yf),delay:650}); }
+    /* brief 95 B: two rivals on this gate: Wes brings it up; Hutch adds something when it is a big one and the show has no round to open */
+    var rvg=rivalGate(); if(rvg){ chain("rival_gate",{role:"C",ctx:rivalCtx(rvg,null),delay:600}); if(!first&&o.speed!=="fast"&&o.chatter!=="less"&&(rvg.h>=0.4||rvg.hum)) chain("rival_gate",{role:"A",ctx:rivalCtx(rvg,null),delay:500}); }
     if(o.autoEngines!==false) chain("engines",{ctx:introCtx("engines"),delay:900});
   }
   function introCtx(ev,youFirst){

@@ -553,6 +553,7 @@ function fallNow(G,s,kind,depth,by,ti,v,ev,cz){
   var p=G.r[s], e={e:"crash",s:s,kind:kind,depth:depth,by:by,tab:ti}, c={s:s,kind:kind,depth:depth,by:by,tab:ti,v:v}; p.crashes++; G.st.crashes++; if(by<0) e.solo=1; ev.push(e);
   if(cz){ e.why=c.why=cz.why; e.o=c.o=cz.o; c.xf=cz.xf; c.xs=cz.xs; if(cz.o>=0) delete e.solo; }
   G.lap.cr.push(c);
+  var om=by>=0?by:cz&&cz.why==="contact"&&cz.o>=0?cz.o:-1; if(om>=0&&G.tm.rv) (G.tm.rf||(G.tm.rf=[])).push([G.battle+1,s,om,kind==="out"?1:0]);   /* (brief 95 B: who went down fighting whom, for the rivalries: rivals.js falls; since every fall has a reason (brief 98) that is a contact with a rider who really is beside him) */
   if(kind==="out"){ p.outN=p.pk.length; p.pk.forEach(function(c){ G.aside.push(c); }); p.pk=[]; p.out=true; p.outAt=G.battle+1; p.dnf={lap:G.battle+1,why:"crash"}; }
   log(G,"Crash! "+nm(G,s)+(cz?" "+CZ().told(cz.why,cz.o>=0?nm(G,cz.o):"")+(kind==="out"?" and crashes out.":", goes down and remounts."):kind==="out"?" crashes out.":" goes down and remounts."),"crash");
 }

@@ -74,7 +74,7 @@ function roar(energy,tier,est){
 
 /* what the opening of a race is made of (announce.js: the round's show open, the race intro, the engines): the start procedure waits for these */
 var OPENING={show_open:1,party_welcome:1,smx_playoff:1,triple_crown:1,championship_math:1,race_intro_heat:1,race_intro_semi:1,race_intro_lcq:1,race_intro_qual:1,race_intro_main:1,race_intro_moto:1,engines:1,
-  season_story:1,career_note:1,analyst_pick:1};   /* mxann4: the storylines coming in, the person's earlier seasons, the pick */
+  season_story:1,career_note:1,analyst_pick:1,rival_gate:1};   /* mxann4: the storylines coming in, the person's earlier seasons, the pick */
 OPENING.quali_open=OPENING.quali_story=OPENING.wes_pick=OPENING.talk_place=1;   /* fix61: today's qualifying, Wes's favorite, a fact about the place */
 var T={openMin:1800,openMax:32000,openTail:600,lineupAfter:1500,stageMin:900,noLine:900,boardHold:1800,boardCap:11000,sideHoldLo:2600,sideHoldHi:4200,sideCap:14000};
 /* Game speed Fast: the same show, about a third shorter (the opening is let run to 14 s, the holds are half as long: the gate drops after about 24 s instead of 37-40 s); Medium and Slow keep the full procedure */

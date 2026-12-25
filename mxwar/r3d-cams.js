@@ -378,7 +378,7 @@ export function createCams(VIEW){
      two riders battling, just like on TV") ----------------
      The director's own eyes. Four times a second the running riders are ranked by race distance and every neighbouring pair is scored by how much a TV director would want it: how close
      the two are (metres and seconds), for how long (a few seconds close = a battle), where they run (the lead, the podium, the top five), side by side, in a turn, in the air, a pass in the last
-     seconds, one closing fast on the one ahead, the last laps. Three or more close riders in a row are a pack. The person's rider gets NO bonus (a 0.03 tie-break, and only when he is in a story
+     seconds, one closing fast on the one ahead, the last laps, two rivals (brief 95 B, a small bonus). Three or more close riders in a row are a pack. The person's rider gets NO bonus (a 0.03 tie-break, and only when he is in a story
      already). ACT.list = the stories, best first; ACT.top = the best (when nothing much is going on: the best-placed pair, never the person). The shots that tell them are made in actShots(). */
   const ACT={T:-1e9,pairs:new Map(),list:[],top:null,rank:[],nRun:0};
   const pairShown=new Map(), PAIR_FRESH=20;
@@ -402,6 +402,7 @@ export function createCams(VIEW){
         pa2=T0-p.swap<5?1-(T0-p.swap)/5:0, cl=p.close>0.8&&gap<30?clamp(p.close/4,0,1)*clamp(1-gap/30,0,1):0;
       let sc=prox*(0.25+0.75*dur)*(0.45+0.55*posw)+0.22*sbs*prox+0.12*turn+0.1*air*prox+0.5*pa2*(0.5+0.5*posw)+0.45*cl*(0.5+0.5*posw);
       if(last) sc*=1.2; if(early) sc*=1.15;
+      const hot=VIEW.rivalry?VIEW.rivalry(a.seat,b.seat):0; if(hot>0&&near&&!early) sc+=0.35*hot*prox*dur;   /* brief 95 B: two rivals who really run together: a little more (0.1 for new rivals, 0.2 for big ones), never in the first bunch */
       if(sc>0.3&&(isMe(a.k)||isMe(b.k))) sc+=0.03;   /* (a tie-break, and only when he is in it) */
       const kind=pa2>0.25?(q===0?"lead-change":"pass"):(cl>0.25&&prox<0.45)?"closing":q===0?"battle-lead":"battle";
       const st={kind:kind,idx:[a.k,b.k],key:key,score:sc,q:q,gap:gap,gT:gT,near:p.near,chain:2,swapAge:T0-p.swap}; rowP.push({st:st,near:near}); list.push(st);
