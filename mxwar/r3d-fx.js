@@ -692,6 +692,15 @@ export function createFx(opts){
   FX.emit=function(x,y,z,vx,vy,vz,size,life,dirt){ if(size>0.3) puff(x,y,z,vx,vy,vz,size,0.5,life,0.25,dirt||COL.dust,0.2,1.5,y-0.3); else clod(x,y,z,vx,vy,vz,Math.max(0.006,size*0.4),life,dirt||COL.clod,y-0.1,-1,0,0); };
   FX.stats=function(){ return {tier:T.n,clods:cLive,clodPool:NC,specks:liveK,speckPool:NK,puffs:liveP,puffPool:NPF,haze:liveH,hazePool:NHZ,motes:T.motes,lens:T.lens,budget:FX.budget,veil:{cov:+veil.cov.toFixed(3),gain:+veil.gain.toFixed(3),cap:VEIL},regulator:{c:+PS.c.toFixed(2),k:+PS.k.toFixed(2),p:+PS.p.toFixed(2)}}; };
   FX.part={n:NC,pos:cPos,vel:cVel,life:cLife,max:cMax,get next(){ return cNext; }};
+  /* brief 93: something struck a block beside the track (r3d-props.js): the crust of roost that lay on it bursts off, a puff of dust off the padding; a bale of hay sheds straw. (x, y, z) the place, (nx, nz) the way it was pushed, f how hard (m/s),
+     kind 0 a riding bike, 1 a sliding bike, 2 a man, (vx, vz) the speed of what struck it */
+  const STRAW=[0.56,0.40,0.15], STRAWD=[0.34,0.24,0.09];
+  FX.knock=function(x,y,z,nx,nz,f,kind,bale,vx,vz){
+    const p=clamp(f/9,0.12,1), g=y-0.2, w=RATE*(0.5+0.5*care(x,z)), nS=Math.round((bale?46:34)*(0.35+p)*w*Math.max(0.6,SPK)), nC=Math.round((bale?0:5)*(0.3+p)*w), nP=Math.max(1,Math.round((bale?3:3)*(0.3+p)*Math.min(1,0.4+RATE)));
+    for(let k=0;k<nS;k++){ const s=(rnd()+rnd()-1)*2.6, u=0.4+rnd(), chip=rnd()<(bale?0.85:0.3), c=bale?(rnd()<0.7?STRAW:STRAWD):speckC(); speck(x+(rnd()-0.5)*0.5,y+(rnd()-0.3)*0.3,z+(rnd()-0.5)*0.5,nx*f*0.35*u-nz*s+vx*0.18*rnd(),0.8+(bale?2.6:3.2)*rnd()*(0.5+p),nz*f*0.35*u+nx*s+vz*0.18*rnd(),speckR(chip)*(bale?1.5:1),(bale?0.9:0.5)+0.6*rnd(),c,g,chip?1:0,rnd()*0.3); }
+    for(let k=0;k<nC;k++){ const s=(rnd()-0.5)*3; clod(x+(rnd()-0.5)*0.4,y,z+(rnd()-0.5)*0.4,nx*f*0.3*rnd()-nz*s,1.0+2.4*rnd()*(0.5+p),nz*f*0.3*rnd()+nx*s,clodR(),0.9+0.6*rnd(),clodC(),g,-1,0,0); }
+    for(let k=0;k<nP;k++) puff(x+(rnd()-0.5)*0.5,y+0.1*rnd(),z+(rnd()-0.5)*0.5,nx*f*0.22*rnd()+vx*0.08,0.35+0.5*rnd(),nz*f*0.22*rnd()+vz*0.08,0.26+0.2*rnd()+0.14*p,0.8+0.5*rnd(),0.8+0.6*rnd(),0.16+0.16*p+0.06*rnd(),bale?STRAW:COL.dust,0.2,1.6,g);
+    if(kind===0&&burst.length<5) burst.push([x,y,z,0.2+0.25*p]); };
   FX.dispose=function(){ rocks.dispose(); rockG.dispose(); rockM.dispose(); kg.dispose(); km.dispose(); sg.dispose(); sm.dispose(); atlasTex.dispose(); if(motes){ motes.geometry.dispose(); mm.dispose(); } if(lens){ lg.dispose(); lm.dispose(); } };
   return FX;
 }

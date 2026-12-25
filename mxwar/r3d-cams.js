@@ -1871,7 +1871,7 @@ export function createCams(VIEW){
   function force(spec){ const s=Object.assign({pri:99,min:1e9,max:1e9,why:"test"},spec); if(s.type==="wide"||s.type==="bcast") lapWide=VIEW.lapNo; setShot(s); return shot; }
 
   return {
-    get shot(){ return shot; }, subject:function(){ return shot&&shot.subj!=null?shot.subj:-1; }, replaying:function(){ return !!RP; },   /* (the engine sounds' two cheap reads, every frame: the rider the lens follows, and a replay on) */
+    get shot(){ return shot; }, subject:function(){ return shot&&shot.subj!=null?shot.subj:-1; }, replaying:function(){ return !!RP; }, get replayT(){ return RP?RP.tp:-1; },   /* (brief 93: replayT = the race time a replay is showing, -1 = live: the blocks beside the track are drawn as they were then) */   /* (the engine sounds' two cheap reads, every frame: the rider the lens follows, and a replay on) */
     get shotLog(){ return shotLog; }, get featLog(){ return featLog; }, get target(){ return cTarget; }, get focus(){ return cFocus; }, get keep(){ return KEEP; }, camS:camS,
     /* a new course: the grid of the dirt's heights (so no camera sits inside a jump), the corners; a new race: forget the shots */
     buildGrid:function(){ HG=heightGrid(); sightGrid(); buildCorners(); RAILS=null; }, way:way,

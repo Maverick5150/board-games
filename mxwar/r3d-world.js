@@ -14,8 +14,10 @@ import {SOIL,dirtMaps,padMaps,trackMaterial,addTrack,addTrackSteps} from "./r3d-
 import {stadium as stadiumBowl,glowSprites} from "./r3d-stadium-bowl.js";
 import {glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
 import {dress,outdoorSteps} from "./r3d-outdoor.js";
+import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
+import {createCrew} from "./r3d-crew.js";
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
-const CO=()=>MXG.Course;
+const CO=()=>MXG.Course, PI=Math.PI;
 
 /* ---------------- textures drawn in code ---------------- */
 function grassTex(lo){
@@ -77,14 +79,32 @@ function steelPart(g,rgb,k){ g=g.index?g.toNonIndexed():g; const m=g.attributes.
   g.setAttribute("color",new THREE.BufferAttribute(c,3)); g.setAttribute("uv",new THREE.BufferAttribute(uv,2)); return g; }
 /* a light: no shading, brighter than white (the frame's bloom picks it up) */
 function lampPart(g,rgb){ g=steelPart(g,rgb,1); const c=g.attributes.color; for(let i=0;i<c.count;i++) c.setXYZ(i,rgb[0],rgb[1],rgb[2]); return g; }
-function bannerQuad(w,h,rect,face){ const g=new THREE.PlaneGeometry(w,h), uv=g.attributes.uv, r=propsUV(rect), m=g.attributes.position.count, c=new Float32Array(m*3).fill(1);
+/* (brief 93: a banner is cloth: held along its top, its lower edge swings and ripples, more when the pack goes by; userData.cl = how freely each point hangs) */
+function bannerQuad(w,h,rect,face){ const g=new THREE.PlaneGeometry(w,h,Math.max(6,Math.round(w/1.5)),2), Yb=g.attributes.position, cl=[]; for(let i=0;i<Yb.count;i++){ const f=0.5-Yb.getY(i)/h; cl.push(f*f); } g.userData.cl=cl; const uv=g.attributes.uv, r=propsUV(rect), m=g.attributes.position.count, c=new Float32Array(m*3).fill(1);
   for(let i=0;i<m;i++) uv.setXY(i,r[0]+(r[2]-r[0])*uv.getX(i),r[1]+(r[3]-r[1])*uv.getY(i)); g.rotateY(face>0?Math.PI/2:-Math.PI/2); g.setAttribute("color",new THREE.BufferAttribute(c,3)); return g; }
-function propsMesh(parts){ const t=propsTex(), m=new THREE.MeshBasicMaterial({map:t,vertexColors:true,side:THREE.DoubleSide}); m.userData.keepMaps=true; return new THREE.Mesh(merge(parts),m); }   /* the props texture is shared: never freed with a gate or a world */
+/* one mesh of steel and cloth. These parts are not lit (their shading is in the colours), so their normals carry the cloth: xz = the way a point swings x how freely, 0 = steel; y = 1 + the number of its feather flag, 0 = none
+   (HIDF: the flags left out of this shot, one bit each: they would stand in front of the riders) */
+const HIDF={value:0};
+function propsMesh(parts){ const t=propsTex(), m=new THREE.MeshBasicMaterial({map:t,vertexColors:true,side:THREE.DoubleSide}); m.userData.keepMaps=true;
+  parts=parts.map(g=>{ const n=g.attributes.position.count, c=g.userData.cl, d=g.userData.dir||[1,0], N=new Float32Array(n*3), fk=g.userData.fk||0; if(fk) for(let i=0;i<n;i++) N[i*3+1]=fk; if(c) for(let i=0;i<n;i++){ N[i*3]=d[0]*c[i]; N[i*3+2]=d[1]*c[i]; } g.setAttribute("normal",new THREE.BufferAttribute(N,3)); return g; });
+  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,WIND); sh.uniforms.uHid=HIDF; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uHid;\n"+GLSL_WIND).replace("#include <begin_vertex>",`#include <begin_vertex>
+{ float w=length(normal.xz); if(w>0.001){ vec2 nn=normal.xz/w, wp=(modelMatrix*vec4(position,1.0)).xz; float a1=position.z*0.9+position.x*0.9, g=gustAt(wp), ph=uT*2.6+a1*1.15+position.y*0.9, p2=uT*(7.0+5.0*g)+a1*2.3-position.y*1.4;
+  transformed.xz+=nn*w*(0.19*sin(ph)+0.07*sin(p2)+g*(0.20+0.26*sin(p2*1.35))); vColor.rgb*=1.0+w*(0.16*cos(ph)+(0.10+0.22*g)*cos(p2)); }
+  if(normal.y>0.5&&mod(floor(uHid/exp2(floor(normal.y-0.5))+0.001),2.0)>0.5) transformed=vec3(0.0,-900.0,0.0); }`); }; m.customProgramCacheKey=()=>"mx-props-cloth";
+  return new THREE.Mesh(merge(parts),m); }
+/* tall feather flags on the floor beside the lanes (the four tall banners' art; the finish arch's mesh draws them): a bent pole, the cloth held along it. They stand where nobody rides and no lens is blocked for long */
+function featherFlags(C,f,lat0,ground,signs,lo){ const Co=CO(), o={}, out=[], put=[]; out.at=put; const F=C.layout&&C.layout.floor, steel=lin("#2c2f3a"), ct=Math.cos(f.th), st=Math.sin(f.th), want=lo?6:9; if(!ground||C.kind==="outdoor") return out;
+  for(let q=0;q<want*3&&put.length<want;q++){ const s=C.L*((q+0.62)/(want*3)), fr=Co.frame(C,s,o); for(const sd of [1,-1]){ const lat=sd*(fr.hw+2.1), x=fr.x-Math.sin(fr.th)*lat, z=fr.z+Math.cos(fr.th)*lat; if(F&&(x<F[0]+1||x>F[1]-1||z<F[2]+1||z>F[3]-1)) continue; const g=ground(x,z); if(-g.in<1.7||put.some(p=>Math.hypot(p[0]-x,p[1]-z)<15)||Math.hypot(x-f.x,z-f.z)<9) continue; put.push([x,z,g.y,fr.th]); break; } }
+  put.forEach((p,k)=>{ const H=3.5, W=0.78, nx=2, ny=5, pg=steelPart(new THREE.CylinderGeometry(0.02,0.03,H,3,1,true),steel); xf(pg,0,H/2,0); const cg=new THREE.PlaneGeometry(W,H-0.5,nx,ny), P=cg.attributes.position, uv=cg.attributes.uv, r=propsUV(PROPS.ban[k%4]), cl=[], c=new Float32Array(P.count*3).fill(1.15);
+    for(let i=0;i<P.count;i++){ const u=P.getX(i)/W+0.5, v=P.getY(i)/(H-0.5)+0.5, cut=u*Math.max(0,0.30-v)*1.6; P.setXYZ(i,u*W*(0.72+0.28*Math.sin(v*PI)),0.45+v*(H-0.5)+cut,0); uv.setXY(i,r[0]+(r[2]-r[0])*u,r[1]+(r[3]-r[1])*v); cl.push(u*1.5); } cg.setAttribute("color",new THREE.BufferAttribute(c,3));
+    const a=p[3]+PI/2, dx=p[0]-f.x, dz=p[1]-f.z, lx=dx*ct+dz*st, lz=-dx*st+dz*ct, ry=-(a-f.th); xf(pg,lx,p[2]-(f.y||0),lz,0,ry,0); xf(cg,lx,p[2]-(f.y||0),lz,0,ry,0); cg.userData.cl=cl; cg.userData.dir=[Math.sin(ry),Math.cos(ry)]; pg.userData.fk=cg.userData.fk=k+1; out.push(pg,cg); if(signs) signs.push({x:p[0],z:p[1],hw:0.4,tx:Math.cos(a),tz:Math.sin(a),h:3.4}); }); return out; }   /* the props texture is shared: never freed with a gate or a world */
 /* a truss: two chords, struts and zig-zag braces, along z from -len/2 to len/2 */
+let LOQ=false;   /* (the TV's world: thin steel is flat strips, not boxes; buildWorldSteps sets it) */
+const thin=(w,h,d)=>LOQ?new THREE.PlaneGeometry(d,h).rotateY(Math.PI/2):new THREE.BoxGeometry(w,h,d);
 function trussParts(len,y,x,steel,lamp,nLamps){ const P=[], cs=0.5, st=1.2;
   P.push(xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y+cs/2,0), xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y-cs/2,0));
-  const nn=Math.max(2,Math.round(len/st)); for(let i=0;i<=nn;i++){ const z=-len/2+len*i/nn; P.push(xf(steelPart(new THREE.BoxGeometry(0.08,cs,0.08),steel),x,y,z)); if(i<nn){ const zc=z+len/nn/2, L=Math.hypot(cs,len/nn), a=Math.atan2(len/nn,cs); P.push(xf(steelPart(new THREE.BoxGeometry(0.06,L,0.06),steel,0.9),x,y,zc,a*(i%2?1:-1)+0,0,0)); } }
-  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps; P.push(xf(lampPart(new THREE.BoxGeometry(0.28,0.2,0.28),lamp),x+0.12,y-cs/2-0.18,z)); }
+  const nn=Math.max(2,Math.round(len/st)); for(let i=0;i<=nn;i++){ const z=-len/2+len*i/nn; P.push(xf(steelPart(thin(0.08,cs,0.08),steel),x,y,z)); if(i<nn){ const zc=z+len/nn/2, L=Math.hypot(cs,len/nn), a=Math.atan2(len/nn,cs); P.push(xf(steelPart(thin(0.06,L,0.06),steel,0.9),x,y,zc,a*(i%2?1:-1)+0,0,0)); } }
+  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps; P.push(xf(lampPart(thin(0.28,0.2,0.28),lamp),x+0.12,y-cs/2-0.18,z)); }
   return P; }
 
 /* ---------------- the starting gate: a long beam, one pad per rider slot, the concrete pad behind it ---------------- */
@@ -125,8 +145,8 @@ function gateBuild(C,look,n){
 }
 
 /* ---------------- the finish line: a checkered stripe across the track, the flagger's stand ---------------- */
-function finishBuild(C,look){
-  const Co=CO(), o={}, f=Co.frame(C,0,o), grp=new THREE.Group();
+function finishBuild(C,look,ground,signs,lo){
+  const Co=CO(), o={}, f=Co.frame(C,0,o), grp=new THREE.Group(); let feathers=[]; HIDF.value=0;
   const stripe=new THREE.Mesh(new THREE.PlaneGeometry(1.1,f.hw*2+0.4),new THREE.MeshBasicMaterial({map:checkerTex(),transparent:false}));
   stripe.material.map.repeat.set(1,Math.max(2,Math.round(f.hw*2/1.1))*0.5);
   stripe.rotation.x=-Math.PI/2; stripe.position.set(0,Co.ground(C,0,0)-(f.y||0)+0.04,0); grp.add(stripe);
@@ -145,70 +165,17 @@ function finishBuild(C,look){
   { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], zi=-side*(f.hw+2.3), zo=side*(f.hw+3.5), z0=Math.min(zi,zo), z1=Math.max(zi,zo), span=z1-z0, zc=(z0+z1)/2, parts=[];
     for(const zz of [zi,zo]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.36,7.6,0.36),steel),0,3.8,zz), xf(steelPart(new THREE.BoxGeometry(1.0,0.12,1.0),steel,0.8),0,0.06,zz));
     const nPre=parts.length; parts.push.apply(parts,trussParts(span+0.4,7.3,0,steel,lamp,Math.max(5,Math.round(span/1.6)))); parts.forEach((p,i)=>{ if(i>=nPre) p.translate(0,0,zc); });
-    const bq1=bannerQuad(span-0.2,1.15,PROPS.finish,1), bq2=bannerQuad(span-0.2,1.15,PROPS.finish,-1); xf(bq1,0.12,6.3,zc); xf(bq2,-0.12,6.3,zc); parts.push(bq1,bq2);
+    const bq1=bannerQuad(span-0.2,1.15,PROPS.finish,1), bq2=bannerQuad(span-0.2,1.15,PROPS.finish,-1); xf(bq1,0.12,6.3,zc); xf(bq2,-0.12,6.3,zc); parts.push(bq1,bq2); const ff=featherFlags(C,f,lat,ground,signs,lo); parts.push.apply(parts,ff); feathers=ff.at;
     grp.add(propsMesh(parts)); }
   grp.position.set(f.x,f.y||0,f.z); grp.rotation.y=-f.th;
-  return {grp:grp,flagAt:new THREE.Vector3(f.x+Math.cos(f.th)*0.9-Math.sin(f.th)*lat,(f.y||0)+2.47,f.z+Math.sin(f.th)*0.9+Math.cos(f.th)*lat),th:f.th,side:side,lat:lat};
+  return {grp:grp,flagAt:new THREE.Vector3(f.x+Math.cos(f.th)*0.9-Math.sin(f.th)*lat,(f.y||0)+2.47,f.z+Math.sin(f.th)*0.9+Math.cos(f.th)*lat),th:f.th,side:side,lat:lat,
+    /* at a cut: a feather flag between the lens and the riders is left out for this shot */
+    clear:function(e,way){ let b=0; for(let k=0;k<feathers.length;k++) if(inTheWay(e,way,feathers[k][0],feathers[k][1],0.8,feathers[k][2]+0.4,feathers[k][2]+3.5)) b+=1<<k; HIDF.value=b; return b; }};
 }
 
-/* ---------------- a flagger (a person on a stand or beside the track) waving a flag ----------------
-   Milestone 2: a real figure instead of boxes (about 1.4k triangles, smooth low-poly limbs: shoes, shins, thighs, hips, a tapered torso, shoulders, a neck, a head with a cap
-   and its brim; the free arm hangs bent with a gloved hand; the starter in a white shirt and dark trousers, a marshal in a hi-vis orange vest with two reflective bands),
-   and the flag is CLOTH: a 14 x 8 grid that a wave travels along from the pole to the free edge, flutters at the edge, gathers toward the pole as it swings and sags when it
-   rests, with its normals recomputed every frame so the folds catch the floodlights (it used to be a flat square that glowed its own colour). API unchanged:
-   {grp, arm, flag, wave(t, amp), setTex(tex)}; front = +z, the flag arm at the right shoulder. */
-export function flaggerBuild(flagTex,o){
-  o=o||{}; const mar=!!o.marshal, grp=new THREE.Group(), lo=!!o.lo, cs=lo?6:10, ss=lo?8:12, sh=lo?6:9;   /* o.lo (FIRE TV, Reduce effects): coarser limbs, about half the triangles */
-  const shirt=lin(mar?"#2a2c34":"#ecebe6"), pants=lin(mar?"#1c1e25":"#23252c"), shoe=lin("#131316"), skin=lin(mar?"#b07a52":"#c58c63"), cap=lin(mar?"#ff6a12":"#1d2a4a"), glove=lin(mar?"#2a2a30":"#e8e6e0");
-  const vest=lin("#ff6a12"), refl=[0.92,0.94,0.96], hair=lin("#2a1e16");
-  const cyl=(r0,r1,h,c,x,y,z,rx,rz,sz)=>{ const g=paint(new THREE.CylinderGeometry(r0,r1,h,cs,1,false),c); if(sz) g.scale(1,1,sz); return xf(g,x,y,z,rx||0,0,rz||0); };
-  const sph=(r,c,x,y,z,sx,sy,sz)=>{ const g=paint(new THREE.SphereGeometry(r,ss,sh),c); g.scale(sx||1,sy||1,sz||1); return xf(g,x,y,z); };
-  const parts=[];
-  for(const s of [-1,1]){
-    parts.push(xf(paint(new THREE.BoxGeometry(0.11,0.075,0.27),shoe),s*0.1,0.038,0.04));                                   /* the shoes */
-    parts.push(cyl(0.056,0.046,0.46,pants,s*0.1,0.31,0,0,s*0.03));                                                          /* the shins */
-    parts.push(cyl(0.078,0.06,0.44,pants,s*0.1,0.74,0,0,s*0.03));                                                           /* the thighs */
-  }
-  parts.push(cyl(0.165,0.15,0.22,pants,0,0.98,0,0,0,0.7));                                                                    /* the hips */
-  parts.push(cyl(0.192,0.152,0.52,shirt,0,1.3,0,0,0,0.64));                                                                   /* the torso */
-  parts.push(sph(0.088,shirt,-0.19,1.5,0,1,0.85,0.9), sph(0.088,mar?vest:shirt,0.19,1.5,0,1,0.85,0.9));                       /* the shoulders */
-  parts.push(cyl(0.05,0.056,0.12,skin,0,1.61,0));                                                                             /* the neck */
-  parts.push(sph(0.104,skin,0,1.735,0.005,0.92,1.08,1.0));                                                                    /* the head */
-  { const h=paint(new THREE.SphereGeometry(0.111,ss,lo?4:6,0,Math.PI*2,0,Math.PI*0.5),cap); h.scale(1,0.9,1.04); parts.push(xf(h,0,1.755,0)); }   /* the cap */
-  { const b=paint(new THREE.CylinderGeometry(0.075,0.078,0.014,ss),cap); b.scale(1,1,1.25); parts.push(xf(b,0,1.758,0.105)); }             /* its brim */
-  parts.push(sph(0.06,hair,0,1.70,-0.07,1.4,0.9,0.6));                                                                        /* the hair at the back */
-  /* the free (left) arm: hanging a little out and bent forward, a glove */
-  parts.push(cyl(0.05,0.044,0.3,mar?vest:shirt,-0.22,1.34,0.0,0,-0.1));
-  parts.push(cyl(0.044,0.037,0.27,skin,-0.24,1.07,0.06,-0.35,-0.06));
-  parts.push(sph(0.046,glove,-0.25,0.92,0.11,0.9,1.1,0.8));
-  if(mar){ parts.push(cyl(0.2,0.166,0.42,vest,0,1.32,0,0,0,0.7));                                                             /* the hi-vis vest */
-    parts.push(cyl(0.203,0.19,0.036,refl,0,1.23,0,0,0,0.71), cyl(0.2,0.196,0.036,refl,0,1.4,0,0,0,0.71)); }                 /* its reflective bands */
-  else parts.push(cyl(0.194,0.154,0.06,lin("#1d2a4a"),0,1.08,0,0,0,0.65));                                                 /* the starter's belt */
-  const man=new THREE.Mesh(merge(parts),new THREE.MeshLambertMaterial({vertexColors:true})); grp.add(man);
-  /* the flag arm: a pivot at the right shoulder, the arm raised (upper arm, forearm, glove), the pole in the hand, the cloth on the pole */
-  const arm=new THREE.Group(); arm.position.set(0.2,1.49,0);
-  const ap=[cyl(0.05,0.045,0.3,mar?vest:shirt,0,0.15,0), cyl(0.045,0.038,0.27,mar?vest:shirt,0,0.43,0), sph(0.047,glove,0,0.6,0.01,0.9,1.1,0.85)];
-  const armM=new THREE.Mesh(merge(ap),new THREE.MeshLambertMaterial({vertexColors:true})); arm.add(armM);
-  const fw=mar?1.25:0.9, fh=mar?0.86:0.6, pl=mar?1.5:1.1;
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.016,pl,6),new THREE.MeshLambertMaterial({color:0xd8d8dc})); pole.position.set(0,0.52+pl/2,0.0); arm.add(pole);
-  const NX=lo?9:14, NY=lo?5:8, fg=new THREE.PlaneGeometry(fw,fh,NX,NY); fg.translate(fw/2,0,0);
-  /* a little of the cloth's own colour so it reads in the shade; the folds are lit by the floodlights */
-  const flag=new THREE.Mesh(fg,new THREE.MeshLambertMaterial({map:flagTex,side:THREE.DoubleSide,emissive:0xffffff,emissiveMap:flagTex,emissiveIntensity:mar?0.2:0.13}));
-  flag.position.set(0.012,0.52+pl-fh/2-0.02,0); arm.add(flag);
-  grp.add(arm);
-  const P=fg.attributes.position, X0=Float32Array.from(P.array);
-  return {grp,arm,flag,wave(t,amp){
-      const a=Math.min(1,amp), sag=(1-a)*0.42*fh;
-      for(let i=0;i<P.count;i++){ const x=X0[i*3], y=X0[i*3+1], u=x/fw, v=y/fh;
-        const w=Math.sin(t*7.4-u*6.2+v*1.3)*0.11*u*a*fw+Math.sin(t*13.1-u*11.0+v*3.1)*0.032*u*u*a*fw+Math.sin(t*1.7+v*2.0)*0.02*u;
-        P.array[i*3]=x-Math.abs(w)*0.4*u-sag*0.25*u*u;
-        P.array[i*3+1]=y-sag*u*u+Math.sin(t*4.6-u*4.2)*0.03*u*a*fw;
-        P.array[i*3+2]=w; }
-      P.needsUpdate=true; fg.computeVertexNormals();
-      if(mar){ arm.rotation.z=-0.15+Math.sin(t*5.2)*0.75*amp; arm.rotation.x=Math.sin(t*2.6)*0.22*amp; flag.rotation.y=Math.sin(t*5.2+0.9)*0.95*amp; }   /* a marshal waves it hard, side to side over the head, the cloth sweeping round the pole (it shows from every side) */
-      else { arm.rotation.z=-0.35+Math.sin(t*6)*0.55*amp; arm.rotation.x=Math.sin(t*3)*0.1*amp; } },
-    setTex(t){ flag.material.map=t; flag.material.emissiveMap=t; flag.material.needsUpdate=true; }};
-}
+/* ---------------- the starter and the marshal at a fall: two of the crew (r3d-crew.js, brief 93): the same calls as before: {grp, wave(t, amp), setTex(tex)}; race3d.js makes them right after a world is built ---------------- */
+let CREW=null;
+export function flaggerBuild(flagTex,o){ const m=CREW.flagman(o||{}); m.setTex(flagTex); return m; }
 export function flagTex(kind){
   /* the cloth: a plain colour with a hemmed edge and a little weave shading (the checkered flag keeps its squares) */
   const c=canvas(128,96), x=c.getContext("2d");
@@ -216,7 +183,7 @@ export function flagTex(kind){
   else { x.fillStyle=kind==="white"?"#fbfaf5":kind==="yellow"?"#f6d21c":kind==="green"?"#2fa84f":"#c8102e"; x.fillRect(0,0,128,96);
     x.fillStyle="rgba(0,0,0,0.10)"; for(let yy=0;yy<96;yy+=3) x.fillRect(0,yy,128,1); }
   x.fillStyle="rgba(0,0,0,0.16)"; x.fillRect(0,0,6,96); x.fillRect(0,0,128,3); x.fillRect(0,93,128,3); x.fillRect(125,0,3,96);   /* the hem and the pole sleeve */
-  return tex(c,false);
+  const t=tex(c,false); t.userData.flag=kind; return t;
 }
 
 /* (the stadium itself - floor, wall, the bowl and its crowd, the light towers, the video boards - is r3d-stadium-bowl.js) */
@@ -280,7 +247,7 @@ function speedway(C,look,q,root,ctx){
    world over several tasks, none of them long; mxlive 2026-10-19). buildWorld() runs every step at once, exactly as before. */
 export function buildWorld(C,look,q){ const it=buildWorldSteps(C,look,q); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 export function* buildWorldSteps(C,look,q){
-  const root=new THREE.Group(), ctx={}, OUT=C.kind!=="stadium"&&look.around!=="beach-speedway"&&C.kind!=="hybrid";
+  LOQ=!!q.lo; const root=new THREE.Group(), ctx={}, OUT=C.kind!=="stadium"&&look.around!=="beach-speedway"&&C.kind!=="hybrid";
   if(OUT) dress(C,look);   /* the venue's look first: the dirt has its own colours there too */
   const tm=trackMaterial(look,q), matTrack=tm.mat; ctx.dirt=tm.dirt;
   ctx.glowTex=glowTex();
@@ -307,8 +274,16 @@ export function* buildWorldSteps(C,look,q){
   yield "world:track";   /* [live] */
   const dirt=yield* addTrackSteps(C,look,q,root,matTrack), track=dirt.track;   /* ([live] the steps of addTrack) */   /* the track surface (r3d-track.js) joins the scene where it always did */
   if(OUT) look.light=null;   /* (the shade map was for the dirt's colours only) */
-  const fin=finishBuild(C,look); root.add(fin.grp);
-  return {root,ctx,track,fin,info,matTrack,dirt,frame:(info&&info.frame)||null,after:(info&&info.after)||null};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
+  /* (brief 93) the ground beside the lanes for whoever stands there: the blocks' own, outdoors the hills */
+  let props=dirt.props; if(!props){ props=createBlocks(C,look,q,{bales:true,floor:ctx.hf?(x,z)=>ctx.hf(x,z):()=>-0.55,list:placeBales}); if(props.n) root.add(props.mesh); yield "world:bales"; }   /* (outdoors: bales of hay at the turns and the landings, solid like the blocks) */
+  const GR=props.ground, gAt=(x,z)=>GR.exact(x,z), signs=ctx.signs||(C.kind==="stadium"?ctx.signs=[]:null);
+  const fin=finishBuild(C,look,gAt,signs,!!q.lo); root.add(fin.grp);
+  yield "world:crew";   /* [live] */
+  const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs}); root.add(crew.mesh);
+  const around=info&&info.frame, frame=function(dt,tw,cam,T,lap,len,num,RST,Li,done){ windFrame(dt,tw,cam,RST); if(around) around(dt,tw,cam,T,lap,len,num,RST,Li,done); };
+  /* (brief 84's rule for brief 93's things) at every cut, live or in a replay: whoever and whatever of ours stands between the lens and the riders' way (CAMS.way) is left out until the next one */
+  const after0=info&&info.after, eyeL=new THREE.Vector3(1e9,0,0); let shotL=null; const after=function(cam,tgt,shot,way){ if(after0) after0(cam,tgt,shot,way); const p=cam.position, on=shot===shotL&&eyeL.distanceToSquared(p)<9; eyeL.copy(p); if(on) return; shotL=shot; const w=way?way():null; crew.clear(p,w); fin.clear(p,w); props.clear(p,w); };
+  return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
 }
 
 /* the helpers the old one-file module exported: still importable from here (they live in r3d-util.js now) */

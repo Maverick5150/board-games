@@ -104,8 +104,8 @@ export function createFinish(o){
   function begin(tm,ct){
     const w=V.rs.findIndex(r=>r.seat===tm.win), t=(ct-tm.flag)/1000; S={tm,tf:tm.flag,ct,w,seat:tm.win,late:w<0||t>0.9||o.motion()==="off",lo:o.motion()!=="full",DL:Co().lapStartD(V.C,tm.L+1),x:null,lct:ct,q:1,wq:0.42,tl:null,tk:null,p:null,cur:null,pd:false,px:0,enc:false,home:[],job:null,fp:null,on:false,ph:0,shot:"",end:0,t0:0,air:false,X:0,lift:0,fist:0,log:null};
     TK.w=TK.e=TK.fist=0; ATT.on=false; if(!S.late) S.job=plan(tm); }   /* (nothing is left of a trick that a Skip cut short in the race before) */
-  /* the search for the two lenses looks through a few hundred places: 3 of them a frame (in one frame it was a tenth of a second on a stick, outdoors); whatever is left at 2.75 s before the flag at once */
-  function work(t){ try{ for(let n=t>-2.75?1e4:3;n-->0;) if(S.job.next().done){ S.job=null; break; } }catch(e){ S.job=null; S.late=true; if(GL.console) console.warn("mxwar: the finish",e); } return !S.job&&!S.late; }
+  /* the search for the two lenses looks through 64 to 144 places: 2 of them a frame, 4 from 3.6 s before the flag on (all in one frame it was a tenth of a second on a stick, outdoors); whatever is left at 2.75 s before the flag at once */
+  function work(t){ try{ for(let n=t>-2.75?1e4:t>-3.6?4:2;n-->0;) if(S.job.next().done){ S.job=null; break; } }catch(e){ S.job=null; S.late=true; if(GL.console) console.warn("mxwar: the finish",e); } return !S.job&&!S.late; }
   /* a point of a rider's way (race distance D, lateral lat), h over the bike's ground point: in a jump's arc the arc */
   function way(D,lat,h,out){ const C=V.C, K=Co(), l=K.atD(C,Math.max(0,D),tA), f=l.onStart?K.startFrame(C,Math.max(0,D),tB):K.frame(C,l.s,tB); let y=l.onStart?(f.y||0):K.ground(C,l.s,lat); const th=f.th, x=f.x, z=f.z; if(!l.onStart){ const a=K.airAt(C,l.s); if(a&&a.y>y) y=a.y; } return out.set(x-Math.sin(th)*lat,y+h,z+Math.cos(th)*lat); }
   function* plan(tm){
@@ -279,7 +279,7 @@ export function createFinish(o){
     if(f>0.002){ /* the fist in the air (the left hand: the right one stays on the gas) */
       const b=Math.sin(k.t*17)*0.055; o.pitch=lerp(o.pitch,0.34,f*0.75); P[1]+=0.03*f; pp=lerp(pp,0.10,f*0.7); pelvis(Rp,pp,pr,py); o.hpitch=lerp(o.hpitch,-0.30,f); o.hyaw=lerp(o.hyaw,0.30*-cs,f*0.8); const up=0.585+b; hand(o,true,f,0.04+b*0.4,up*o.uy,up*o.uz-0.07,-0.30,-0.1,-1); o.relS[0]=1; } };
 
-  const takes=()=>o.motion()!=="off"&&!(S&&S.late)&&!!placed;   /* the winner's crossing will be this show's picture */
+  const takes=()=>{ const tm=o.tm(); return !!tm&&tm.v===4&&o.motion()!=="off"&&!(S&&S.late)&&!!placed; };   /* the winner's crossing will be this show's picture (v 4: the race that knows its flag ahead; an old saved race of an earlier kind keeps the director's line shot) */
   return {get on(){ return !!(S&&S.on); },takes,get tl(){ return S?S.tl:null; },reset,clock,after,time,att,hold,lift,state,frame,hot,
     info:()=>S?{on:S.on?S.shot:"",late:S.late,t:+ctS().toFixed(2),seat:S.seat,k:S.tk?S.tk.k:"",p:S.p?S.p.k+" "+(S.p.D-S.DL).toFixed(0)+" m "+S.p.t.toFixed(2)+" s":"",px:+S.px.toFixed(2),d:S.tk?+(S.tk.D-S.DL).toFixed(1):null,air:S.tk?+S.tk.t.toFixed(2):0,clr:S.tk?+S.tk.clr.toFixed(2):0,wq:+S.wq.toFixed(2),X:+S.X.toFixed(2),e:+(TK.w>0?TK.e:0).toFixed(2),fist:+S.fist.toFixed(2),tl:S.tl!=null?+((S.tl-S.tf)/1000).toFixed(2):null,c1:S.c1?{s:+S.c1.s.toFixed(2),h:+(S.c1.y-S.c1.ly).toFixed(1),from:+S.c1.from.toFixed(0)}:null,c2:S.c2?{s:+S.c2.s.toFixed(1),d:+S.c2.d.toFixed(1),cs:S.c2.cs,ln:+S.c2.ln.toFixed(1)}:null,home:S.home.length,jets:FL&&FL.jets?FL.jets.filter(j=>j.ok).length:0,log:S.log}:null};
 }

@@ -109,6 +109,7 @@ export function create(host,hooks){
        draws copies of them from recorded frames), the flag, a finished race, a TV screen */
     get st(){ return RST; }, get R(){ return R; }, get FX(){ return FX; }, get flag(){ return flag; }, get finished(){ return finished; }, get tv(){ return tv(); },
     get replayOK(){ return QUAL.options(LO).replay!==false; },   /* the full replay ring is about 30 MB: not on the FIRE TV tier (r3d-quality.js, flag replay): the cams' LITE ring there (brief 72) */
+    get props(){ return world&&world.props||null; },   /* brief 93: the blocks beside the track (r3d-props.js): hit(x, z, vx, vz, mass, radius), near(x, z, r, out) for whoever makes something slide or tumble */
     emit:(k,i)=>shown(k,i)};   /* brief 72: the cams tell the page a replay starts / ends (hooks.shown "replay" {s, kind, by, place, sector, ...} / "replayEnd"): the badge, the LIVE ribbon, the announcers */
   const CAMS=createCams(VIEW);
   /* the camera presets for the remote / phone button (game.js calls these; nothing here changes the race): V.camModes() -> [{id, name}], V.camMode(id?) -> the mode (sets it when given),
@@ -145,7 +146,7 @@ export function create(host,hooks){
   /* a fallen rider's state: the bike where it lies (bx, by, bz, heading bth), the rider's hip where he is (hx, hy, hz) */
   function crashState(i,c,t,bx,by,bz,bth,hx,hy,hz,L,q){
     const st=RST[i]; st.visible=true; st.x=bx; st.y=by; st.z=bz; st.th=bth; st.yaw=-bth; st.pitch=0; st.lean=0; st.v=0; st.acc=0; st.throttle=0; st.slip=0; st.roost=0;
-    st.air=false; st.landed=false; st.impact=0; st.gate=false; st.hAir=0; st.whoop=0; st.gy=by; st.crash={kind:c.kind,ck:c.ck||null,t:t,hx:hx,hy:hy,hz:hz,kick:L&&L.kick||null,kn:q&&q.kn||0,kbl:q&&q.kbl||0,ks:q&&q.ks||0};
+    st.air=false; st.landed=false; st.impact=0; st.gate=false; st.hAir=0; st.whoop=0; st.gy=by; st.crash={kind:c.kind,ck:c.ck||null,t:t,hx:hx,hy:hy,hz:hz,kick:L&&L.kick||null,kn:q&&q.kn||0,kbl:q&&q.kbl||0,ks:q&&q.ks||0}; { const e=BM.elements, k=st.crash; k.fx=e[0]; k.fz=e[2]; k.ux=e[4]; k.uz=e[6]; }   /* (brief 93: which way the bike lies, along it and up it, for the blocks beside the track: r3d-props.js) */
     if(!st.fallen){ st.fallen=true; st.lens=Math.min(1,(st.lens||0)+0.5); if(R&&R.lens) R.lens[i]=st.lens; }   /* (brief 82: a fall puts half a lens of dirt on his goggles, once) */
     st.toOK=false; st.toHold=false;
   }
@@ -191,6 +192,7 @@ export function create(host,hooks){
     // [hook:fx]
     FX=createFx(Object.assign({C:C,look:look,cam:cam},QUAL.options(LO))); scene.add(FX.group);   /* the roost and dust particles: a new system for every race (r3d-fx.js) */
     // [/hook:fx]
+    if(world.props){ world.props.reset(); world.props.onHit=FX.knock||null; } if(world.crew) world.crew.reset();   /* brief 93: a new race: every block back in its row; a knock throws up dirt (r3d-fx.js) */
     if(gate){ world.root.remove(gate.grp); disposeTree(gate.grp); }
     gate=gateBuild(C,look,N); world.root.add(gate.grp);
     // [hook:motion]
@@ -1036,11 +1038,13 @@ export function create(host,hooks){
     if(flagger&&flagger.grp.visible) flagger.wave(tw,flag?1:0.05);
     if(marshal&&marshal.grp.visible) marshal.wave(tw*1.2,1);
     if(world.frame){ const Lx=racing?leaderIdx():-1; world.frame(dt,tw,cam,racing?T:null,racing?lapNo:0,lenLaps,Lx>=0&&list[Lx]?list[Lx].num:null,racing?RST:null,Lx,finished||!!(FIN&&FIN.hot())); } if(FIN) FIN.frame(dt,tw);   /* per-frame work for the surroundings: the crowd, lights, the big screen (race clock, lap, the leader's number) (r3d-world.js buildWorld().frame) */
+    if(world.props) world.props.frame(dt,T,racing?RST:null);   /* brief 93: who touches a block knocks it over; the ones on the move go on (r3d-props.js) */
     // [/hook:stadium]
     // [hook:cams]
     CAMS.director(dt);   /* which shot next */
     CAMS.camera(dt);     /* the camera: position, look-at, field of view */
     // [/hook:cams]
+    if(world.props){ const rt=CAMS.replayT; if(rt>=0) world.props.at(rt); else world.props.live(); }   /* brief 93: a replay shows the blocks as they were then */
     keepCam.copy(cam.position);   /* (where the director put the lens: the near-lens keep sphere below holds only for the director's own camera) */
     // [hook:harness]
     let hkKeep=null;
@@ -1051,6 +1055,7 @@ export function create(host,hooks){
        a camera the capture harness placed elsewhere spares nobody */
     MX_KEEP.value.copy(CAMS.keep); if(cam.position.distanceToSquared(keepCam)>1e-10) MX_KEEP.value.w=0;
     if(hkKeep) MX_KEEP.value.set(hkKeep[0],hkKeep[1],hkKeep[2],hkKeep[3]);   /* (polish: a harness rig on a rider spares and un-smears its subject exactly as the game's chase does) */
+    if(world.crew) world.crew.frame(dt,tw,T,racing?RST:null,cam);   /* brief 93: the marshals, the starter, the photographers, the pit boards: posed for the lens as it stands now (r3d-crew.js) */
     // [hook:relod]
     { const sj=CAMS.subject(); R.force=(sj>=0&&rs[sj]&&rs[sj].crash&&rs[sj].pos&&!CAMS.replaying()&&Math.hypot(rs[sj].pos.x-cam.position.x,rs[sj].pos.z-cam.position.z)<14)?sj:-1; }   /* (brief 100: the rider the lens is on while he is down, gets up and kicks his bike: the best bike and the full model, on the Fire TV too) */
     relod(R,cam); commit(R,cam,dt,H);   /* the bikes' level of detail and the riders' full model by the camera AS DRAWN, every instance buffer and the bone texture are uploaded (r3d-riders.js; brief 99: it used to run before the camera moved) */

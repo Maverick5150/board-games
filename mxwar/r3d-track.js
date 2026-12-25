@@ -17,6 +17,7 @@ import {decodePNG} from "./r3d-dirt-png.js";
 import {DIRT_TILES_PNG} from "./assets/dirt/dirt-tiles.js";
 import {DIRT_TILES_LO_PNG} from "./assets/dirt/dirt-tiles-lo.js";
 import {buildRelief,buildStartFine} from "./r3d-dirt-relief.js";
+import {createBlocks} from "./r3d-props.js";
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course;
 
@@ -421,6 +422,13 @@ function lodMesh(G,r0,r1,base,sc,tol,cx,cy,cz,mat){
   for(let k=0;k<base.length-1;k++){ splitR(base[k],base[k+1]); out.push(base[k+1]); }
   return gridMesh(G,out,sc,cx,cy,cz,true,mat,cols);
 }
+/* brief 93: one mesh of nr rows as n pieces that share its vertices: each its own run of triangles and its own culling sphere (the TV drew the whole lap in every frame, half of it behind the lens) */
+function pieces(root,m,nr,n,mat){
+  const g=m.geometry, ix=g.index.array, per=ix.length/(nr-1), P=g.attributes.position, ncc=P.count/nr;
+  for(let k=0;k<n;k++){ const a=Math.round(k*(nr-1)/n), b=Math.round((k+1)*(nr-1)/n); if(b<=a) continue; const h=new THREE.BufferGeometry(); for(const q in g.attributes) h.setAttribute(q,g.attributes[q]); h.setIndex(new THREE.BufferAttribute(ix.slice(a*per,b*per),1));
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9; for(let v=a*ncc;v<(b+1)*ncc;v++){ const x=P.getX(v), y=P.getY(v), z=P.getZ(v); if(x<x0) x0=x; if(x>x1) x1=x; if(y<y0) y0=y; if(y>y1) y1=y; if(z<z0) z0=z; if(z>z1) z1=z; }
+    h.boundingSphere=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),Math.hypot(x1-x0,y1-y0,z1-z0)/2+0.6); const c=new THREE.Mesh(h,mat); c.receiveShadow=true; root.add(c); }
+  return n; }
 const RT=()=>+new Date();   /* the real clock: the capture harness virtualizes performance.now and Date.now */
 
 /* ---------------- CLODS resting on the dirt (milestone 2: the cover's chunky loose dirt, as real lit geometry near the lens) ----------------
@@ -510,7 +518,7 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
     /* Reduce effects / the TV: ONE mesh, rows every 0.5 m where the dirt is shaped along the lap (a jump, whoops, sand) and every 1 m elsewhere (ruts and berms vary slowly along it) */
     const rw=R.rows, RL=!!(C.layout&&C.layout.prof), shaped=i=>{ i=((i%R.ns)+R.ns)%R.ns; if(RL){ const a=(i-1+R.ns)%R.ns, b=(i+1)%R.ns; return Math.abs(rw.F[a]-2*rw.F[i]+rw.F[b])>0.055||rw.whoop[i]>0; } return rw.F[i]>0.004||rw.sand[i]>0.01||rw.whoop[i]>0; };   /* (brief 112: a measured course stands over its hill nearly everywhere: a row a metre only where the dirt really bends, under 3 cm off elsewhere; the wheels follow the same mesh) */
     const list=[0]; for(let i=1;i<R.ns;i++){ if(i%2===0||shaped(i)||shaped(i-1)||shaped(i+1)||shaped(i+2)) list.push(i); } list.push(R.ns);
-    const m=gridMesh(G,list,1,0,0,0,false,mat); root.add(m); info.chunks=1; info.tris=m.geometry.index.count/3;
+    const m=gridMesh(G,list,1,0,0,0,false,mat); info.tris=m.geometry.index.count/3; info.chunks=pieces(root,m,list.length,Math.max(3,Math.min(8,Math.round(R.L/(C.L>1000?290:170)))),mat);   /* (brief 93: the same mesh in pieces along the lap: a piece out of the picture is not drawn) */
     installMeshGround(R,G,list);   /* fix11: the riders' wheels follow this mesh's own triangles (see installMeshGround) */
   }
   root.traverse(o=>{ if(o.isMesh) o.geometry.addEventListener("dispose",()=>{ track.dispose(); if(wearT) wearT.dispose(); }); });
@@ -541,59 +549,7 @@ function startMesh(C,look,q,mat){
 }
 
 
-/* a tuff block: a chamfered, slightly tapered slab (an octagonal cross-section extruded along the lane, smooth normals through the chamfers: it reads as moulded plastic) with 28 triangles;
-   dusty brown toward the foot where the dirt kicks up on it */
-function blockGeo(L,H,W,c){
-  const t=0.035, P=[[-W/2+c,0],[W/2-c,0],[W/2,c],[W/2-t,H-c],[W/2-t-c*0.8,H],[-W/2+t+c*0.8,H],[-W/2+t,H-c],[-W/2,c]], n=P.length, pos=[], nor=[], col=[], idx=[], dust=lin("#7a5230");
-  const edgeN=k=>{ const a=P[k], b=P[(k+1)%n], dz=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dz,dy)||1; return [dy/l,-dz/l]; };   /* outward normal (z, y) of the edge k -> k+1 */
-  const shade=(y,x,z)=>{ const tt=clamp(1-y/(H*0.62),0,1), grime=0.5+0.5*vnoise(x*7+z*3,y*5), k=tt*tt*0.78*grime; return [1+(dust[0]-1)*k,1+(dust[1]-1)*k,1+(dust[2]-1)*k]; };
-  for(let e=0;e<2;e++){ const x=(e?1:-1)*L/2; for(let k=0;k<n;k++){ const n0=edgeN((k-1+n)%n), n1=edgeN(k), nz=n0[0]+n1[0], ny=n0[1]+n1[1], l=Math.hypot(nz,ny)||1;
-    pos.push(x,P[k][1],P[k][0]); nor.push(0,ny/l,nz/l); const cc=shade(P[k][1],x,P[k][0]); col.push(cc[0],cc[1],cc[2]); } }
-  for(let k=0;k<n;k++){ const a=k, b=(k+1)%n, c2=n+k, d=n+(k+1)%n; idx.push(a,c2,b,b,c2,d); }
-  for(let e=0;e<2;e++){ const base=pos.length/3, x=(e?1:-1)*L/2; pos.push(x,H*0.5,0); nor.push(e?1:-1,0,0); col.push(1,1,1);
-    for(let k=0;k<n;k++){ pos.push(x,P[k][1],P[k][0]); nor.push(e?1:-1,0,0); const cc=shade(P[k][1],x,P[k][0]); col.push(cc[0],cc[1],cc[2]); }
-    for(let k=0;k<n;k++){ const a=base+1+k, b=base+1+(k+1)%n; if(e) idx.push(base,b,a); else idx.push(base,a,b); } }
-  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.setIndex(idx); return g;
-}
-function baleGeo(){ const g=new THREE.BoxGeometry(1.2,0.5,0.55), n=g.attributes.position.count, c=new Float32Array(n*3).fill(1); g.setAttribute("color",new THREE.BufferAttribute(c,3)); return g; }
-
-/* ---------------- tuff blocks (modern stadium) or hay bales (old eras) along the lane edges ---------------- */
-function edgeBlocks(C,look,q){
-  const Co=CO(), list=[], o={}, step=look.bales?2.6:2.0;
-  for(let s=0;s<C.L;s+=step){
-    const f=Co.frame(C,s,o);
-    [-1,1].forEach(side=>{
-      const nx=-Math.sin(f.th)*side, nz=Math.cos(f.th)*side;
-      let gap=-1;
-      for(let d=1.2;d<=9;d+=0.6){ const x=f.x+nx*(f.hw+d), z=f.z+nz*(f.hw+d); if(!clear(C,x,z,0.05)){ gap=d; break; } }
-      if(gap<1.4) return;
-      if(Math.abs(f.k)>1/28&&Math.sign(f.k)!==side) return;
-      const lat=side*(f.hw+gap/2), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat;
-      if(list.some(b=>(b[0]-x)*(b[0]-x)+(b[1]-z)*(b[1]-z)<2.4)) return;
-      if(!clear(C,x,z,0.35)) return;
-      list.push([x,z,f.th,(f.y||0)]);
-    });
-  }
-  const geo=look.bales?baleGeo():blockGeo(1.3,0.44,0.5,0.06), hi=!q.lo;
-  const mat=hi?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.62,metalness:0}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true});
-  /* polish: moulded plastic that has been in a race: dirt splotches, a dusty foot, rubbed edges and scuffs (a procedural pattern on the block's own position, per block by its place on the track: no texture) */
-  /* milestone 2: the FIRE TV tier's blocks get the same raced-in pattern (they were clean plastic there; Lambert has no roughness chunk, so that line is a no-op there),
-     every block a crust of roost on its top, the colours a little sun-faded */
-  if(!look.bales){ mat.onBeforeCompile=sh=>{
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>"+"\n"+"varying vec3 vBk; varying float vBh;").replace("#include <begin_vertex>","#include <begin_vertex>"+"\n"+"vBk=position+vec3(instanceMatrix[3].x*0.37,instanceMatrix[3].z*0.53,instanceMatrix[3].x+instanceMatrix[3].z); vBh=position.y;");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>"+"\n"+"varying vec3 vBk; varying float vBh; float bkH(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float bkN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(mix(bkH(i),bkH(i+vec3(1,0,0)),f.x),mix(bkH(i+vec3(0,1,0)),bkH(i+vec3(1,1,0)),f.x),f.y),mix(mix(bkH(i+vec3(0,0,1)),bkH(i+vec3(1,0,1)),f.x),mix(bkH(i+vec3(0,1,1)),bkH(i+vec3(1,1,1)),f.x),f.y),f.z); }")
-      .replace("#include <color_fragment>","#include <color_fragment>"+"\n"+"{ float n=0.6*bkN(vBk*vec3(6.0,10.0,9.0))+0.4*bkN(vBk*vec3(21.0,31.0,27.0)); float low=1.0-smoothstep(0.02,0.28,vBh); float dirt=clamp(smoothstep(0.58,0.86,n)*0.5+low*0.6*n,0.0,0.85); float top=smoothstep(0.33,0.43,vBh); float dep=smoothstep(0.42,0.78,0.7*bkN(vBk*vec3(9.0,5.0,9.0))+0.3*bkN(vBk*vec3(37.0,11.0,41.0)))*top; dirt=max(dirt,dep*0.88); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.3,0.59,0.11))),0.14); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.075,0.042,0.02)*(0.7+0.6*n),dirt); float scuff=smoothstep(0.82,0.94,bkN(vBk*vec3(3.0,40.0,34.0)))*0.45; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.62,scuff); }")
-      .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>"+"\n"+"roughnessFactor=clamp(roughnessFactor+0.08*bkN(vBk*13.0),0.0,1.0);");
-  }; mat.customProgramCacheKey=()=>"mx-tuff"; }
-  const m=new THREE.InstancedMesh(geo,mat,Math.max(1,list.length)), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), E=new THREE.Euler(0,0,0,"YXZ"), V=new THREE.Vector3(), Sx=new THREE.Vector3(1,1,1), cl=new THREE.Color();
-  /* tuff blocks in plain colours (the CEO's broadcast photo: yellow, red, blue, white), every albedo at 0.6 or less in linear light (the near-white blocks reached 1.4-1.7 under the key and glowed neon: lead's request, director note D5); no brand, no lettering */
-  const tints=look.bales?["#c9a55a","#b8944e","#d4b066"]:["#c8a010","#b82430","#2a5cb8","#bfc1c8","#c8a010","#b82430","#2a5cb8"];
-  const rnd=rngf(7919+list.length);
-  list.forEach((b,i)=>{ const jy=(rnd()-0.5)*0.09, jr=(rnd()-0.5)*0.05, jl=(rnd()-0.5)*0.18, drop=0.025+rnd()*0.03; E.set(0,-b[2]+jy,jr); Q.setFromEuler(E);
-    V.set(b[0]+Math.cos(b[2])*jl,b[3]+(look.bales?0.25:0.22)-drop,b[1]+Math.sin(b[2])*jl); M.compose(V,Q,Sx); m.setMatrixAt(i,M); cl.set(tints[i%tints.length]); m.setColorAt(i,cl); });
-  m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true;
-  return m;
-}
+/* (the lane-edge blocks and bales, and everything about how they are pushed and where they end: r3d-props.js, brief 93) */
 
 /* how far (x, z) is from the nearest OTHER part of the track: samples within skip m of loop distance s don't count (its own section) */
 function roomBeside(C,x,z,s,skip){
@@ -624,10 +580,10 @@ export function* addTrackSteps(C,look,q,root,mat){
   const sm=dirtMaterial(tier,tiles,sheenOf(look)), st=startMesh(C,look,q,sm);
   if(st){ const sf=buildStartFine(C,tier==="hi"?1024:512,tier==="hi"?128:64), stex=trackTexture(sf,false); sm.userData.mx.uTrack.value=stex; sm.userData.mx.uTm.value.set(1/sf.L,sf.LAT,1/(2*sf.LAT),1);
     st.geometry.addEventListener("dispose",()=>stex.dispose()); root.add(st); }
-  if(C.kind!=="outdoor"&&look.around!=="hills-trees") root.add(edgeBlocks(C,look,q));
+  let props=null; if(C.kind!=="outdoor"&&look.around!=="hills-trees"){ yield "track:blocks"; props=createBlocks(C,look,q); if(props.n) root.add(props.mesh); }   /* (brief 93: the coloured blocks along the edges, solid things: r3d-props.js) */
   T.info.totalMs=RT()-tb; T.info.tilesMs=T.info.tilesMs||0;
   const nf=nightFrame([mat,sm,T.clodMat],C.L,T.relief);
-  return {track:T.root,frame:nf,setNight:nf.setNight,night:nf.state,relief:T.relief,info:T.info,tier:tier};
+  return {track:T.root,frame:nf,setNight:nf.setNight,night:nf.state,relief:T.relief,info:T.info,tier:tier,props:props};
 }
 /* THE NIGHT'S WEAR (2026-10-19, the CEO: "the ruts get deeper as the night goes on. So for the heat races ... the track should be perfect, but the ruts get deeper and deeper as
    the night goes on, just like actual motocross physics"). race3d.js calls frame(dt, riders) every frame (the dirt zone) and setNight({base, total, len}) for every race: the laps the
