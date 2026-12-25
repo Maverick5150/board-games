@@ -125,6 +125,22 @@ function face(F,ds,s0,lip,h){ for(var s=s0;s<=lip;s+=ds*0.5){ var u=(s-s0)/(lip-
 function landing(F,ds,up0,peak,s1,h){ for(var s=up0;s<=s1;s+=ds*0.5){ var y=s<peak?h*sstep(up0,peak,s):h*(1-Math.pow((s-peak)/(s1-peak),1.15)); put(F,ds,s,Math.max(0,y)); } }
 function table(F,ds,s0,lip,end,s1,h){ for(var s=s0;s<=s1;s+=ds*0.5){ var y; if(s<lip){ var u=(s-s0)/(lip-s0); y=h*ramp(u); } else if(s<=end) y=h; else y=h*(1-Math.pow((s-end)/(s1-end),1.1)); put(F,ds,s,y); } }
 
+/* a row of numbers spread evenly over a closed lap or an open path, read at the fraction u (brief 119) */
+function lerpA(a,u,closed){ var n=a.length, x=u*(closed?n:n-1), i=Math.floor(x), f=x-i, p=a[closed?i%n:clamp(i,0,n-1)], q=a[closed?(i+1)%n:clamp(i+1,0,n-1)]; return p+(q-p)*f; }
+/* ---------------- a REAL Supercross track (brief 119, the CEO 2026-12-24: "I told you I wanted the real tracks. All the jumps, all the whoops, the same") ----------------
+   f.o = every obstacle of the official map in driving order, [foot, top, end of the top, far foot, height, 1 = a rounded roller], metres from the finish line (one may lie over the line);
+   f.fl = the flights the riders take, [from obstacle, to obstacle, metres past its top where they touch]; f.g = what a stretch is, [kind, first, last, name, big] for the cameras and the booth */
+function realObs(C,f,ar){
+  var F=C.F, ds=C.ds, N=C.N, L=C.L, o=f.o, VW=clamp(1.2*(C.layout.vavg||11),12.5,18);   /* (VW: the speed over the jumps goes with the lap's pace: a quick lap is ridden with low, quick jumps, not with slow jumps and mad turns) */
+  o.forEach(function(q){ var a=q[0], b=q[1], c=q[2], d=q[3], h=q[4], s, y, i;
+    for(s=a;s<=d+1e-6;s+=ds*0.5){ y=q[5]?h*(s<b?sstep(a,b,s):s<=c?1:sstep(d,c,s)):s<b?h*ramp((s-a)/(b-a)):s<=c?h:h*(1-Math.pow(Math.min(1,(s-c)/(d-c)),1.15)); i=((Math.round(s/ds)%N)+N)%N; if(y>F[i]) F[i]=y; }
+    C.mounds.push({s:(b+c)/2,h:h,w:d-a}); });
+  (f.fl||[]).forEach(function(w){ var A=o[w[0]], B=o[w[1]], a=A[1], b=B[2]+w[2]; if(b<a) b+=L; if(a>=L){ a-=L; b-=L; } ar.push({a:a,b:b,kind:w[0]===w[1]?"table":b-a>=16.5?"triple":"double",vw:VW}); });
+  (f.g||[]).forEach(function(w){ var A=o[w[1]], B=o[w[2]], from=((A[0]%L)+L)%L, to=B[3]; while(to<from) to+=L; var hm=0, n=w[2]-w[1]+1; for(var i=w[1];i<=w[2];i++) hm=Math.max(hm,o[i][4]);
+    if(w[0]==="rhythm") C.feats.push({k:"rhythm",from:from,to:to,n:n,combo:[2],h:hm,name:w[3]||"The rhythm lane"});
+    else C.feats.push({k:w[0]==="step"?"step":"jump",from:from,to:to,lip:A[1],h:hm,table:n===1&&A[2]-A[1]>2,big:!!w[4],name:w[3]||(w[0]==="step"?"The step-up":n===1&&A[2]-A[1]>2?"The tabletop":n>2?"The triple":"The double")});
+    tagWrap(C,from,to,w[0]==="rhythm"?"rhythm":w[4]?"bigjump":"jump"); });
+}
 function build(layout){
   var Lo=layout, ds=Lo.ds||0.5, i, j;
   /* the loop */
@@ -137,6 +153,7 @@ function build(layout){
   C.hw=new Float64Array(N); C.bank=new Float64Array(N); C.F=new Float64Array(N); C.sand=new Float64Array(N); C.rough=new Float64Array(N); C.tag=new Array(N);
   var w0=(Lo.width||7.5)/2;
   for(i=0;i<N;i++) C.hw[i]=w0;
+  if(Lo.hwA) for(i=0;i<N;i++) C.hw[i]=lerpA(Lo.hwA,i/N,true);   /* (brief 119: a real stadium's lanes, narrower where two of them run close by) */
   /* smooth the base elevation (outdoor hills) so faces and landings sit on it cleanly */
   if(Lo.prof) realDirt(C,Lo.prof,L);   /* (brief 117: a real venue: every height, berm and width as measured) */
   else {
@@ -175,6 +192,7 @@ function build(layout){
       else { face(F,ds,f.s0,f.lip,hL); if(f.mid) mound(F,ds,f.lip+2.2,f.lip+3.6,f.peak-3.6,f.peak-2.2,f.mid,1); landing(F,ds,f.peak-(f.up||2.4),f.peak,f.s1,hl); ar.push({a:f.lip,b:f.touch||(f.peak+1.4),kind:f.mid?"triple":"double",lt:lt,lr0:f.peak-(f.up||2.4),lr1:f.s1}); }   /* (lr0..lr1: the landing mound, brief 75) */
       C.feats.push({k:"jump",from:f.s0,to:f.s1,lip:f.lip,h:hL,table:!!f.table,big:!!f.big,name:f.name||(f.table?"The tabletop":f.mid?"The triple":"The double")});
       tagRange(C,f.s0,f.s1,f.big?"bigjump":"jump");
+    } else if(k==="obs"){ realObs(C,f,ar);   /* (brief 119: every obstacle of a real Supercross track) */
     } else if(k==="step"){
       /* a step-up: a small face, the jump up onto a high top (h2), the top, then (down) a drop off its far edge to a landing */
       var h1=f.h1||1.1, h2=f.h2||2.1;
@@ -204,11 +222,13 @@ function build(layout){
   /* soften the dirt profile a touch so no face has a kink (keeps lips and peaks crisp: a 1-sample blur) */
   /* the arcs: take-off slope from the face just before the lip, ballistic flight to the touch point */
   ar.forEach(function(A){
-    var ia=Math.round(A.a/ds), ib=Math.round(A.b/ds);
+    var ia=Math.round(A.a/ds)%N, ib=Math.round(A.b/ds)%N;   /* (a flight over the finish line ends in the next lap: brief 119) */
     A.ya=C.F[ia]+C.y[ia]; A.yb=C.F[ib]+C.y[ib];
     var i0=Math.max(0,ia-Math.round(2/ds)), slope=(A.lt!=null?A.lt:0)+(C.y[ia]-C.y[i0])/((ia-i0)*ds||1);   /* + the hill's own slope */
     A.tan=clamp(slope,0.2,A.kind==="rhythm"?0.45:A.kind==="stepup"?0.8:(C.kind==="outdoor"&&Lo.shared?0.5:0.72)); if(A.kind==="drop") A.tan=0.08+(C.y[ia]-C.y[i0])/((ia-i0)*ds||1);
-    var d=A.b-A.a, den=d*A.tan-(A.yb-A.ya);
+    var d=A.b-A.a, den;
+    if(A.vw){ var dy0=A.yb-A.ya, lo=clamp(0.14+dy0/d,-0.05,0.14), xx; for(xx=A.kind==="table"?2:1;xx<d-1.4;xx+=0.5) lo=Math.max(lo,(C.F[Math.round((A.a+xx)/ds)%N]+(A.kind==="table"?0.02:0.12)-C.F[ia]-dy0*xx*xx/(d*d))/(xx*(1-xx/d))); A.lo=Math.min(0.7,lo); A.tan=clamp(dy0/d+G*d/(2*A.vw*A.vw),A.lo,Math.max(A.lo,0.62)); }   /* (brief 119: as riders do, a low take-off where the gap is short and a high one where it is long, at the speed vw, always over what lies between) */
+    den=d*A.tan-(A.yb-A.ya);
     if(den<0.05){ A.tan=(A.yb-A.ya)/d+0.35; den=d*A.tan-(A.yb-A.ya); }
     A.vx=Math.sqrt(G*d*d/(2*den));
     A.peak=A.ya+A.vx*A.vx*A.tan*A.tan/(2*G);
@@ -218,13 +238,22 @@ function build(layout){
   C.arcs.sort(function(a,b){ return a.a-b.a; });
   C.L=L; C.ds=ds; C.N=N;
   /* the finish line is s = 0 (the layout starts the loop there); the flagger stands on the side given (or the inside) */
-  C.finSide=Lo.finSide||-1;
+  C.finSide=Lo.finSide||-1; C.level=!!Lo.real;
   if(Lo.prof) realArcs(C,Lo); else fitArcs(C,Lo);
+  if(Lo.real) evenArcs(C);
   speedProfile(C,Lo);
   startPath(C,Lo);
   clearStart(C);
   cameraSpots(C);
+  if(Lo.deck) decks(C,Lo.deck);
+  if(Lo.real){ C.layout=Object.create(Lo); C.layout.prof=1; }   /* (brief 119: the TV's one dirt mesh gives a measured course a row only where the dirt really bends, under 3 cm off elsewhere (r3d-track.js reads layout.prof): a real lap is up to half as long again as the template's and full of jumps, 70 to 150 rows less. Set after the build: a build itself never sees it) */
   return C;
+}
+/* brief 119: a real over-under bridge. The upper lane climbs a dirt ramp (a table in C.F, so its sides run down to the floor); over the lane below the same height is the deck: the base is lifted, so the dirt there is a slab
+   with nothing under it and the lower lane runs through. deck = [[from, to, height], ...]. Last of all: the speeds, the flights and the start are made on the plain heights (the sum is the same) */
+function decks(C,D){
+  D.forEach(function(w){ var h=w[2]-0.45; for(var s=w[0];s<=w[1];s+=C.ds){ var i=((Math.round(s/C.ds)%C.N)+C.N)%C.N; if(C.F[i]>=h&&!(C.y[i]>h*0.5)){ C.y[i]+=h; C.F[i]-=h; } } });
+  C.deck=D;
 }
 /* fix11 (the CEO, 2026-12-20: "the riders are riding through the dirt"): the start path leaves the gate beside lane A, turns and merges into the loop; where it runs over the loop's outer berm
    (the stadium's first hairpin: a 1 m bank lying across the start's turn, every race, lap 1) the riders on the start rode through the berm. The berm is taken away over the rows the start's
@@ -324,7 +353,7 @@ function ground(C,s,lat){
   var out=k>0?-lat:lat;   /* a right turn (k > 0) raises the left side (the outside) */
   var bm=b>0?b*Math.pow(sstep(-0.1*hw,1.15*hw,out),1.6):0;
   /* the features fade toward the edges a little (rounded shoulders), so a jump isn't a box */
-  var edge=1-0.25*sstep(0.75*hw,1.25*hw,Math.abs(lat));
+  var edge=1-0.25*sstep(0.75*hw,1.25*hw,Math.abs(lat)); if(C.level&&F>0.05){ if(F>1.2) edge=1-(1-edge)*1.2/F; var fs=wrap(C,s); fs=Math.min(fs,C.L-fs); if(fs<2.6) edge+=(1-edge)*(1-sstep(1.2,2.6,fs)); }   /* (brief 119: a bridge's high ramp keeps its width; the finish line lies on a jump's top that is level from edge to edge) */
   return y+F*edge+bm+(C.tilt?C.tilt[i]*Math.max(-1.15*hw,Math.min(1.15*hw,lat)):0);   /* (tilt: a real lane that lies across a hillside, brief 117) */
 }
 function frame(C,s,o){
@@ -373,6 +402,7 @@ function speedPass(C,Lo){
     for(i=1;i<=N;i++){ var a=i-1, b=i%N; var lim=fix[b]||vmax[b]; var ac=Math.max(0.4,Math.min(ACAP,accel(v[a],C.sand[a],(Lo.acc||1)*(C.sc||1)))-G*0.85*grade(C,a)); var acc=Math.sqrt(Math.max(0,v[a]*v[a]+2*ac*ds)); v[b]=fix[b]?fix[b]:Math.min(lim,acc); }
     for(i=N-1;i>=0;i--){ var b2=(i+1)%N; var lim2=fix[i]||vmax[i]; var br=Math.max(3,BRAKE+G*0.8*grade(C,i)); var dec=Math.sqrt(v[b2]*v[b2]+2*br*ds); v[i]=fix[i]?fix[i]:Math.min(lim2,dec,v[i]); }
   }
+  if(Lo.real) for(i=2*N-1;i>=0;i--){ var i2=i%N, b3=(i2+1)%N; if(!fix[i2]) v[i2]=Math.min(v[i2],Math.sqrt(v[b3]*v[b3]+2*Math.max(3,BRAKE+G*0.8*grade(C,i2))*ds)); }   /* (brief 119: a jump just past the finish line is braked for before the line too) */
   C.v=v; C.vmax=vmax; C.fix=fix;
   var t=new Float64Array(N+1); t[0]=0;
   for(i=0;i<N;i++){ var j=(i+1)%N; t[i+1]=t[i]+ds/Math.max(0.5,(v[i]+v[j])/2); }
@@ -415,6 +445,17 @@ function fitArcs(C,Lo){
     A.peak=A.ya+A.vx*A.vx*A.tan*A.tan/(2*G); A.land=A.tan-G*(A.b-A.a)/(A.vx*A.vx); A.fit=1;
   });
 }
+/* brief 119: a real track's lanes are jump after jump: a flight is never quicker than the bike can get from the last landing to this lip (ACAP), nor so quick that it could not be slowed for the next one (BRAKE):
+   the take-off gets steeper and the flight slower, down to the same landing (as fitArcs) */
+function evenArcs(C){
+  var A=C.arcs, n=A.length, L=C.L, it, i; if(n<2) return;
+  function slow(q,v){ if(q.vx<=v+0.02||q.kind==="drop") return; var d=q.b-q.a, dy=q.yb-q.ya, vmin=Math.sqrt(G*d*d/(2*Math.max(0.05,d*ARC_TAN-dy))); v=Math.max(v,vmin); if(q.vx<=v+0.02) return; q.vx=v; q.tan=dy/d+G*d/(2*v*v); q.peak=q.ya+v*v*q.tan*Math.abs(q.tan)/(2*G); q.land=q.tan-G*d/(v*v); q.fit=1; }
+  A.forEach(function(q){ var ib=Math.round(q.b/C.ds), vL=1e9; for(i=1;i<=6;i++) vL=Math.min(vL,C.v[(ib+i)%C.N]); slow(q,1.03*vL); });   /* (C.v: still the free profile of fitArcs: a jump into a corner lands no quicker than the corner's braking allows) */
+  for(it=0;it<3;it++){
+    for(i=0;i<n*2;i++){ var p=A[i%n], q=A[(i+1)%n], g=((q.a-p.b)%L+L)%L; if(g<L*0.5) slow(q,Math.sqrt(p.vx*p.vx+2*ACAP*0.8*Math.max(0.5,g))); }
+    for(i=n*2;i>0;i--){ var p2=A[(i-1)%n], q2=A[i%n], g2=((q2.a-p2.b)%L+L)%L; if(g2<L*0.5) slow(p2,Math.sqrt(q2.vx*q2.vx+2*BRAKE*0.9*Math.max(0.5,g2))); }
+  }
+}
 /* time from the finish line to loop distance s on a flying lap, and its inverse */
 function tAt(C,s){ s=wrap(C,s); var f=s/C.ds, i=Math.floor(f); if(i>=C.N) return C.Tlap; return C.t[i]+(C.t[i+1]-C.t[i])*(f-i); }
 function sAt(C,t){ t=((t%C.Tlap)+C.Tlap)%C.Tlap; var T=C.t, lo=0, hi=C.N; while(hi-lo>1){ var m=(lo+hi)>>1; if(T[m]<=t) lo=m; else hi=m; } return (lo+(t-T[lo])/Math.max(1e-9,T[lo+1]-T[lo]))*C.ds; }
@@ -438,7 +479,7 @@ function startPath(C,Lo){
     St.L=(St.n-1)*St.ds;
     /* the start's width: the gate's width at the gate, easing to the loop's width by the first turn */
     var gw=S.gateW||24, nw=St.n; St.hw=new Float64Array(nw);
-    for(var i=0;i<nw;i++){ var s=i*St.ds; St.hw[i]=lerp(gw/2,(Lo.width||7.5)/2,sstep(S.narrow0||10,S.narrow1||(St.L*0.75),s)); }
+    for(var i=0;i<nw;i++){ var s=i*St.ds; St.hw[i]=S.hwA?lerpA(S.hwA,i/Math.max(1,nw-1),false):lerp(gw/2,(Lo.width||7.5)/2,sstep(S.narrow0||10,S.narrow1||(St.L*0.75),s)); }
   } else if(Lo.startLen){
     /* the gate on the loop (the shared format): the start straight is the loop itself, widened for the gate */
     var g0=S.join||0;
@@ -450,7 +491,7 @@ function startPath(C,Lo){
   C.Ls=m*C.ds; C.m1=m;
   /* lap 1 = the start path, then the loop from join to the finish line; with the gate ON the loop just before the line, the first crossing
      doesn't count (the race starts behind the line): lap 1 runs on round to the line once more */
-  var d0=wrap(C,-join); if((!St.n||Lo.prof)&&d0<0.35*C.L) d0+=C.L;
+  var d0=wrap(C,-join); if((!St.n||Lo.prof||(Lo.real&&!Lo.line1))&&d0<0.35*C.L) d0+=C.L;   /* (line1, brief 119: this round's real first lap shows that the first time over the line was lap 1) */
   var nl=Math.round(d0/C.ds), tot=m+nl, v=new Float64Array(tot+1), vm=new Float64Array(tot+1), fx=new Float64Array(tot+1), k, ji=Math.round(join/C.ds);
   for(k=0;k<=tot;k++){
     if(k<m){ var R=1/Math.max(1e-4,Math.abs(St.k[k])); vm[k]=Math.min(Lo.vtop||(C.kind==="outdoor"?23:18),Math.sqrt((4.0+4)*R)); fx[k]=0; }

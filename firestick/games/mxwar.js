@@ -84,9 +84,24 @@
   }
 
   /* ---------- the season files: one per year, on demand (the same path rule as mxwar/game.js loadSeason, from firestick/) ---------- */
-  var loading = {};
+  var loading = {}, trkLoad = {};
+  /* brief 119: the season's own Supercross tracks (mxwar/data/tracks-<season>.js) come with the season's file, as on the phone page (mxwar/game.js loadTracks): none, or one that does not load = the template, never an error */
+  function loadTracks(id) {
+    var f = null; try { f = MX.Layouts && MX.Layouts.trackFile ? MX.Layouts.trackFile(id) : null; } catch (e) { f = null; }
+    if (!f || (window.MXWarTracksSX && window.MXWarTracksSX[id])) return Promise.resolve();
+    if (!trkLoad[id]) trkLoad[id] = new Promise(function (res) {
+      var s = document.createElement("script"), t = setTimeout(res, 6000); s.src = "../mxwar/" + f; s.async = true;
+      s.onload = function () { clearTimeout(t); res(); }; s.onerror = function () { clearTimeout(t); delete trkLoad[id]; s.remove(); res(); };
+      document.head.appendChild(s);
+    });
+    return trkLoad[id];
+  }
   function loadSeason(id) {
-    if (DATA[id]) return Promise.resolve(DATA[id]);
+    var tr = loadTracks(id), withTracks = function (D) { return tr.then(function () { return D; }); };
+    if (DATA[id]) return withTracks(DATA[id]);
+    return seasonFile(id).then(withTracks);
+  }
+  function seasonFile(id) {
     if (loading[id]) return loading[id];
     loading[id] = new Promise(function (res, rej) {
       var s = document.createElement("script"); s.src = "../mxwar/data/" + id + ".js"; s.async = true;
@@ -329,6 +344,7 @@
     Q + ".mxp.is-panel > .mxp-main," + Q + ".mxp.is-panel > .mxp-side{visibility:hidden}",   /* a panel stands alone: nothing behind it shows through or takes the focus */
     Q + ".mxp-ph{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap}",
     Q + ".mxp-ph h2{margin:.1rem 0 0;font:400 var(--fs-2xl)/1.1 var(--font-display);color:var(--text-1)}",
+    Q + ".mx-tag--real{display:inline-block;vertical-align:middle;margin-left:.4rem;padding:.05rem .5rem;border-radius:var(--r-pill);font:var(--fw-caps) var(--fs-micro)/1.35 var(--font-ui);letter-spacing:0;text-transform:none;white-space:nowrap;color:#0b0a12;background:#8fe0b0}",   /* brief 119: the course is the real one */
     Q + ".mxp-ph p{margin:.2rem 0 0;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
     Q + ".mxp-ph p .mxp-winline{color:var(--gold-100);font-weight:var(--fw-ui-strong)}",   /* mxfix1: a table player's win or podium, said like one */
     Q + ".mxp-sum{display:flex;flex-wrap:wrap;gap:.4rem}",
@@ -2175,7 +2191,7 @@
       var p = $("mxpPanel"); ui.ph = o.ph || "panel"; ui.pinfo = o.info || null; ui.rc = o.keepRace ? ui.rc : null; stats.panels.push(o.kind);
       if (G && !o.stay) { where = { k: o.kind, sim: o.sim ? 1 : 0 }; save(); }   /* brief 120: every screen between two races is a place the evening can be left at (stay: a look at another list, the screen under it counts) */
       if (!o.keepRace) { rv.live(false); chips(); prepNext(); }
-      p.innerHTML = '<div class="mxp-ph"><div><span class="bg-eyebrow" data-stage-text>' + esc(o.eyebrow || "") + '</span><h2 id="mxpPTitle">' + esc(o.title || "") + "</h2>" + (o.sub ? "<p>" + o.sub + "</p>" : "") + "</div>" + (o.sum || "") + "</div>" +
+      p.innerHTML = '<div class="mxp-ph"><div><span class="bg-eyebrow" data-stage-text>' + esc(o.eyebrow || "") + (o.real ? ' <span class="mx-tag mx-tag--real">Real track</span>' : "") + '</span><h2 id="mxpPTitle">' + esc(o.title || "") + "</h2>" + (o.sub ? "<p>" + o.sub + "</p>" : "") + "</div>" + (o.sum || "") + "</div>" +
         '<div class="mxp-pbody" id="mxpPBody">' + (o.body || "") + "</div>" +
         '<div class="mxp-acts">' + (o.buttons || []).map(function (b, i) { return '<button type="button" class="bg-btn bg-btn--lg ' + (i === 0 ? "bg-btn--primary" : "bg-btn--secondary") + '" data-pb="' + esc(b.id) + '"' + (i === 0 && o.countdown ? ' data-cd="1"' : "") + ' data-sub="' + esc(b.sub || "") + '">' + esc(b.label) + (b.sub || (i === 0 && o.countdown) ? "<small>" + esc(b.sub || "") + "</small>" : "") + "</button>"; }).join("") + "</div>";
       p.hidden = false; p.setAttribute("data-kind", o.kind || ""); $("mxp").classList.add("is-panel"); $("mxp").classList.toggle("is-list", o.kind === "standings" || o.kind === "lineup"); fullSync();
@@ -2368,6 +2384,8 @@
         ol.innerHTML = rowsX.map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var R = G.riders[x.id]; return resLi(x.id, x.p, '<span class="mx-mk" style="' + A.mkStyle(R.bike) + '">' + esc(R.bike || "Privateer") + "</span>"); }).join("");
       });
     }
+    /* brief 119: is this round's course the real one (traced on the official map, or measured)? The same tag as on the phone page (mxwar/game.js realOn): never where this TV draws the race in the classic 2D picture */
+    function realOf(c, i) { try { var st = rv.state3D ? rv.state3D() : "off"; return (st === "on" || st === "loading") && !!(MX.Layouts && MX.Layouts.realTrack(G.series, G.year, c.n || (i + 1), c)); } catch (e) { return false; } }
     async function lineupPanel(ch) {
       ui.lineSeen = G.ri;
       var RG = G.round, c = G.cal[G.ri], F = RG.F, heats = RG.races.filter(function (r) { return r.st === 0 && r.ent; }), cols = [];
@@ -2384,7 +2402,7 @@
       }).join("") + "</div>";
       var nx = nextRace(), btns = nx.buttons.slice().sort(function (a, b) { return (a.id === ch ? 0 : 1) - (b.id === ch ? 0 : 1); }), rb = realBit(nx.nx);
       var title = heats.length > 1 ? "Tonight's heats" : heats.length ? "Tonight's " + heats[0].label : "The gate";
-      var p = panel({ kind: "lineup", eyebrow: "Round " + (G.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: title,
+      var p = panel({ kind: "lineup", real: realOf(c, G.ri), eyebrow: "Round " + (G.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: title,
         sub: esc((qOn() && !F.direct ? (heats.length > 1 ? "Balanced by team: every team's riders are split as evenly as they can be over the heats, and the fastest in qualifying alternate between them." : "Every rider on the gate, in gate-pick order: the fastest in qualifying picks first.") : heats.length > 1 ? "Balanced by team: every team's riders split as evenly as they can be over the heats, the top seeds alternating as in qualifying." : "Every rider on the gate, in gate-pick order.") + (mineW.length ? " " + (mineW.length > 4 ? plural(mineW.length, "rider") + " from this table" : mineW.join(" · ")) + "." : "") + (rb ? " " + rb : "")),
         body: body, buttons: btns, countdown: 20000, info: { kind: "lineup", title: title, mine: mine, next: (c.city || c.venue) + " · " + nx.nx.label } });
       var res = await p; luCols = null; return res;
@@ -2723,7 +2741,7 @@
             var nx0 = nextRace(), cl = G.cal;
             ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: plural(cl.length, "round") + ", " + G.roster.length + " real riders",
               sub: esc("Round 1: " + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". Tonight: " + progWords(G.round.F) + "." + carryTxt()),
-              body: '<ol class="mxp-res" aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + esc(c.date ? fmtDate(c.date) : "") + (c.title ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>",
+              body: '<ol class="mxp-res" aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + (realOf(c, i) ? '<span class="mx-tag mx-tag--real">Real track</span> ' : "") + esc(c.date ? fmtDate(c.date) : "") + (c.title ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>",
               buttons: roundButtons(nx0), countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series], next: roundNext(nx0) } });
           } else ch = await standingsPanel(true);
         }

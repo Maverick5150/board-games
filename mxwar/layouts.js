@@ -197,6 +197,37 @@ function rot(a,n){ n=((n%a.length)+a.length)%a.length; return a.slice(n).concat(
 function elevAt(E,t){ if(!E||!E.length) return 0; var i; for(i=0;i<E.length-1;i++){ if(t>=E[i][0]&&t<=E[i+1][0]){ var u=(t-E[i][0])/Math.max(1e-6,E[i+1][0]-E[i][0]); return E[i][1]+(E[i+1][1]-E[i][1])*u; } } return E[E.length-1][1]; }
 function comboFor(n){ var c=[]; while(n>0){ if(n>=5){ c.push(3); n-=3; } else if(n>=2){ c.push(2); n-=2; } else { c.push(1); n-=1; } } return c; }
 
+/* ---------------- THE REAL SUPERCROSS TRACKS (brief 119, the CEO 2026-12-24: "These aren't the actual tracks ... I told you I wanted the real tracks. All the jumps, all the whoops, the same") ----------------
+   data/tracks-<season>.js = the season's tracks traced on the official track maps (or sketched from the reports), one file per season, loaded with the season's own file (game.js and
+   firestick/games/mxwar.js loadSeason); packed by BG_audit/games/mxwar/fix59/pack59.js: our own numbers (the lap's line, every obstacle with its foot, top and height, the whoops, the sand, the
+   start from its gate), never a picture. A round without one (or a file that did not load) = the template. TRACK_SEASONS = the seasons that have a file (nothing is asked of the net for the others). */
+var TRACK_SEASONS="smx-2024 smx-2026 sx-1974 sx-1975 sx-1976 sx-1990 sx-1991 sx-1992 sx-1997 sx-1998 sx-2002 sx-2003 sx-2004 sx-2006 sx-2007 sx-2015 sx-2016 sx-2017 sx-2018 sx-2021 sx-2022 sx-2023 sx-2024 sx-2025 sx-2026";
+function trackFile(sid){ return (" "+TRACK_SEASONS+" ").indexOf(" "+sid+" ")>=0?"data/tracks-"+sid+".js":null; }
+function cn(s,i){ var c=s.charCodeAt(i)-35; return c>57?c-1:c; }   /* one character = one number 0..90 (codes 35..126 without the backslash: as site.js) */
+function crun(s,v0,st){ var o=[v0], v=Math.round(v0/st), i; for(i=0;i<s.length;i++){ v+=cn(s,i)-45; o.push(v*st); } return o; }
+function cset(s,st,off){ var o=[], i; for(i=0;i<s.length;i++) o.push(off+cn(s,i)*st); return o; }
+function nums(s){ return s?s.split(" ").map(Number):[]; }
+function rows(s){ return s?s.split(";").map(nums):[]; }
+var GK={r:"rhythm",j:"jump",s:"step"};
+function fromPacked(q){
+  if(q._l) return q._l;
+  var xs=crun(q.x,q.x0,0.07), zs=crun(q.z,q.z0,0.07), pts=xs.map(function(x,i){ return [x,zs[i],0]; }), hy=!!q.k, st=q.st;
+  var o=rows(q.o).map(function(r){ return [r[0]/2,r[1]/2,r[2]/2,r[3]/2,r[4]/20,r[5]||0]; }), fe=[];
+  if(o.length) fe.push({k:"obs",o:o,fl:rows(q.j).map(function(r){ return [r[0],r[1],r[2]/10]; }),g:(q.g?q.g.split(";"):[]).map(function(t){ var r=t.split(" "); return [GK[r[0]],+r[1],+r[2],r.length>4?r.slice(4).join(" "):null,+r[3]]; })});
+  rows(q.W).forEach(function(r){ fe.push({k:"whoops",from:r[0]/2,to:r[1]/2,n:r[2],h:r[3]/20}); });
+  rows(q.S).forEach(function(r){ fe.push({k:"sand",from:r[0]/2,to:r[1]/2}); });
+  var L={id:q.i,name:q.n,kind:hy?"hybrid":"stadium",width:q.w,berm:hy?1.6:1.5,vtop:hy?18.5:15.5,acc:hy?0.8:0.72,grip:hy?0.84:0.74,minR:4.5,pts:pts,hwA:q.h?cset(q.h,0.05,2):null,features:fe,
+    shared:true,real:q.s===1?1:2,status:q.s===1?"TRACED":"SKETCHED",soil:q.d,around:q.a,floor:q.fl,finSide:q.f||-1,vavg:q.v,startHs:q.hs||0,line1:q.u||0,deck:q.X?rows(q.X).map(function(r){ return [r[0]/2,r[1]/2,r[2]/20]; }):null,
+    start:{pts:(function(){ var a=crun(st.x,st.x0,0.07), b=crun(st.z,st.z0,0.07); return a.map(function(x,i){ return [x,b[i],0]; }); })(),asis:true,joinF:st.j/10000,gateW:st.w,hwA:cset(st.h,0.12,2),gateAt:2}};
+  return q._l=L;
+}
+/* is this round's course the real one? (traced on the official track map, or measured: the outdoor venues of site.js): the pages put the tag "Real track" on the round. A sketch from the reports, or a template: false */
+function realTrack(series,year,roundN,cal){
+  try{ if(series==="mx") return !!(MX.Site&&MX.Site.forVenue(cal&&cal.venue,cal&&cal.city,year)); var q=packedFor(series,year,roundN); return !!(q&&q.s===1); }catch(e){ return false; }
+}
+/* the season's packed tracks: window.MXWarTracksSX[season] = {rounds: {"<round>": track, ...}} */
+function packedFor(series,year,roundN){ var D=g.MXWarTracksSX, y=D&&D[series+"-"+year], q=y&&y.rounds&&y.rounds[roundN]; return q||null; }
+
 /* ---------------- the pick: a round -> its layout and its look ---------------- */
 function lookFor(series,year,cal,shared){
   var v=String((cal&&cal.venue)||"")+" "+String((cal&&cal.city)||""), around=shared&&shared.around;
@@ -212,6 +243,7 @@ function pick(series,year,roundN,cal,data){
   /* brief 117 (the CEO, 2026-12-24: "I told you I wanted the real tracks"): a venue whose real ground has been measured is drawn as it is (site.js) */
   var S=MX.Site, rid=series==="mx"&&S&&!data?S.forVenue(cal&&cal.venue,cal&&cal.city,year):null, real=rid?S.layout(rid):null;
   if(real) lay=real;
+  if(!lay&&series!=="mx"&&!data){ var q=packedFor(series,year,roundN); if(q) try{ lay=fromPacked(q); }catch(e){ lay=null; } }   /* brief 119: this very round's own track */
   if(!lay&&D&&D.rounds&&D.rounds[key]){ var id=D.rounds[key]; (D.layouts||[]).forEach(function(l){ if(l.id===id) shared=l; }); }
   if(shared){ try{ lay=fromShared(shared); }catch(e){ lay=null; } }
   var seed=hash(((cal&&cal.venue)||"")+"|"+((cal&&cal.city)||"")+"|"+(series==="mx"?"":year));
@@ -241,6 +273,6 @@ function startInfo(series,year,roundN,cal,lapT){
   return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th};
 }
 
-MX.Layouts={sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo};
+MX.Layouts={sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Layouts;
 })(typeof window!=="undefined"?window:globalThis);

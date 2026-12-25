@@ -580,6 +580,11 @@
   .mx-tag--k{color:var(--text-1); background:var(--ink-3); font-variant-numeric:tabular-nums}
   .mx-tag--red{color:#fff; background:#c8101c}
   .mx-tag--pts{color:#0b0a12; background:#b6e04e}
+  .mx-tag--real,.mx-cal__c span .mx-tag--real{display:inline-block; vertical-align:middle; margin:0 .25rem 0 0; overflow:visible; font-size:var(--fs-micro); letter-spacing:0; text-transform:none; color:#0b0a12; background:#8fe0b0}   /* brief 119: the course is the real one */
+  .mx-tag--real[hidden],.mx-cal__c span .mx-tag--real[hidden]{display:none}
+  .mx-cal__v{font-style:normal}
+  html:not([data-tv]) .mx-cal__c span .mx-tag--real{margin-top:.15rem}
+  html[data-tv] .mx-cal__c .mx-tag--real:not([hidden]) ~ .mx-cal__v{display:none}   /* (the TV's calendar has one line a round: the tag and the date; the stadium stands on the round's card) */
   .mx-sum{display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .75rem}
   .mx-sacts{display:flex; flex-wrap:wrap; gap:.625rem; margin:0 calc(-1 * var(--focus-room)); padding:var(--focus-room)}
   .mx-sacts .bg-btn{flex:1 1 10rem; min-width:0}

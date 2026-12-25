@@ -216,8 +216,30 @@ function annGateStage(){ var g0=ui.gate&&ui.gate.d?ui.gate.d.state():null; retur
 
 /* ================= the season files (one per year, loaded on demand; sw.js caches each on first use) ================= */
 var loading={};
+/* brief 119 (the CEO, 2026-12-24: "I told you I wanted the real tracks"): the season's own Supercross tracks (data/tracks-<season>.js, layouts.js trackFile) come with the season's file. A season that has none, a file
+   that does not load or takes too long: the round rides the template, never an error. The same rule on the Party TV (firestick/games/mxwar.js). */
+var trkLoad={};
+function loadTracks(id){
+  var f=null; try{ f=MX.Layouts&&MX.Layouts.trackFile?MX.Layouts.trackFile(id):null; }catch(e){ f=null; }
+  if(!f||(window.MXWarTracksSX&&window.MXWarTracksSX[id])) return Promise.resolve();
+  if(!trkLoad[id]) trkLoad[id]=new Promise(function(res){
+    var s=document.createElement("script"), t=setTimeout(res,6000); s.src=f; s.async=true;
+    s.onload=function(){ clearTimeout(t); res(); }; s.onerror=function(){ clearTimeout(t); delete trkLoad[id]; s.remove(); res(); };
+    document.head.appendChild(s);
+  });
+  return trkLoad[id];
+}
 function loadSeason(id){
-  if(DATA[id]) return Promise.resolve(DATA[id]);
+  var tr=loadTracks(id), withTracks=function(D){ return tr.then(function(){ return D; }); };
+  if(DATA[id]) return withTracks(DATA[id]);
+  return seasonFile(id).then(withTracks);
+}
+/* brief 119: the tag of a round whose course is the real one (traced on the official map, or measured); nothing on a round whose course is made up, nor where the race is drawn in the classic 2D picture (it draws no real course).
+   The season screen is often there before the course scripts and the tracks' file (load3D comes 0.7 s after it): the tag waits hidden, realTags() shows it when they have come */
+function realOn(i){ var c=G&&G.cal[i]; if(!c||!want3D()||v3state==="failed") return false; try{ return !!(MX.Layouts&&MX.Layouts.realTrack(G.series,G.year,c.n||(i+1),c)); }catch(e){ return false; } }
+function realTag(i){ return '<span class="mx-tag mx-tag--real" data-real="'+i+'"'+(realOn(i)?"":" hidden")+'>Real track</span> '; }
+function realTags(){ var L=document.querySelectorAll("[data-real]"), i; for(i=0;i<L.length;i++) L[i].hidden=!realOn(+L[i].getAttribute("data-real")); }
+function seasonFile(id){
   if(loading[id]) return loading[id];
   loading[id]=new Promise(function(res,rej){
     var s=document.createElement("script"); s.src="data/"+id+".js"; s.async=true;
@@ -794,6 +816,7 @@ function loadSaved(d){
   annNew(d.ann&&d.ann.v===1?d.ann:null);   /* the announcers: a fresh commentator with the memory this save kept (an older save has none) */
   cfg.length=RD.MODE_OF[cfg.length]||"real";
   cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill((G.o&&G.o.skill)||cfg.skill); setSkillSeg(); setAuto(cfg.auto);
+  loadTracks(G.sid);   /* (brief 119: the season picked up again rides its real tracks) */
   resetUI();
   ui.rid=G.over?(d.recd===false&&G.jr&&G.jr.id?"mxwar-"+G.jr.id:""):recId(); recMs=+d.rms>0?+d.rms:0; recOn(); if(G.over&&d.recd!==false) ui.recGen=gen;   /* the record book: a loaded season is a new game (fresh id); one that is already over records nothing */
   ui.view=G.race?"race":"season"; ui.rc=G.race; ui.lap=0; ui.rmap=G.rmap?G.rmap.slice():null; ui.label=G.race?raceLabel():"";
@@ -964,7 +987,7 @@ function renderSeason(){
     setBtn(go,"The champion","trophy"); sim.hidden=true; $("timesBtn").hidden=true;
   } else {
     var nx=S.next(G), c=nx.round, F=S.calFormat(G,c);
-    $("nextEyebrow").textContent="Round "+(G.ri+1)+" of "+n+(c.title?"":" · no points (exhibition)")+(c.mult>1?" · points x"+c.mult:"");
+    $("nextEyebrow").innerHTML=esc("Round "+(G.ri+1)+" of "+n+(c.title?"":" · no points (exhibition)")+(c.mult>1?" · points x"+c.mult:""))+" "+realTag(G.ri);
     $("nextTitle").textContent=(c.city||c.venue)+" · "+nx.label;
     var bits=[];
     if(c.venue&&c.city) bits.push(esc(c.venue)); if(c.date) bits.push(esc(fmtDate(c.date)));
@@ -984,7 +1007,7 @@ function renderSeason(){
   /* the calendar */
   $("calList").innerHTML=G.cal.map(function(c,i){
     var done=i<G.ri, nxt=i===G.ri&&!G.over, res=G.results.filter(function(r){ return r.ri===i; })[0], w=res?G.riders[res.winner]:null;
-    return '<li class="'+(done?"is-done":"")+(nxt?" is-next":"")+'"><span class="mx-cal__n">'+(i+1)+'</span><span class="mx-cal__c"><b>'+esc(c.city||c.venue)+"</b><span>"+esc([c.venue&&c.city?c.venue:"",fmtDate(c.date)].filter(Boolean).join(" · "))+"</span></span>"+
+    return '<li class="'+(done?"is-done":"")+(nxt?" is-next":"")+'"><span class="mx-cal__n">'+(i+1)+'</span><span class="mx-cal__c"><b>'+esc(c.city||c.venue)+"</b><span>"+realTag(i)+(c.venue&&c.city?'<em class="mx-cal__v">'+esc(c.venue)+(c.date?" · ":"")+"</em>":"")+esc(c.date?fmtDate(c.date):"")+"</span></span>"+
       '<span class="mx-cal__w">'+(w?esc(w.name):nxt?"Next":c.title?"":"exhibition")+"</span></li>";
   }).join("");
   var none=!G.results.length;
@@ -1074,7 +1097,7 @@ function load3D(){
   v3state="loading"; v3loadT=Date.now(); qualityAttr();
   setTimeout(function(){ if(v3state==="loading") released3D(); },V3LOADMAX+50);   /* a load that hangs (a stalled network) holds the race no longer: the 2D track rides on until the view comes */
   var pre=MX.Course&&MX.Layouts&&MX.Site&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js","data/real.js","data/ground.js","site.js"].map(loadScript));
-  pre.then(function(){ return imp(new URL("race3d.js",location.href).href); }).then(function(m){
+  pre.then(function(){ if(G) loadTracks(G.sid).then(realTags); return imp(new URL("race3d.js",location.href).href); }).then(function(m){
     if(!m||!m.supported||!m.supported()){ v3state="failed"; v3gl=false; mode3D(); drawGfx(); released3D(); return; }   /* (no WebGL2 here after all: the classic 2D view for this visit) */
     try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D}); window.__mxv3=V3; v3state="on"; var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); }
     catch(e){ v3state="failed"; V3=null; try{ console.warn("mxwar: no 3D view",e); }catch(x){} }
@@ -1489,8 +1512,7 @@ function riders3D(){
   if(TRK&&!(beatRace()&&rc.phase!=="gate"&&ui.bRan===rc)) TRK.setLive(false);   /* (mxbeat: once its clock has run on screen after the drop a beat race never waits) the view's build takes a few tasks and its warm a few seconds: the race clock waits (trackShow starts it again once the picture is ready) */
   /* the world first, over several short tasks (V3.prepareWorld: the course, the stadium, the track; nothing when this layout is built already), then the riders in one task */
   var my=gen, tok=v3prep={k:key};
-  var pw=null; try{ pw=V3.prepareWorld?V3.prepareWorld(o):null; }catch(e){ pw=null; }
-  Promise.resolve(pw).then(function(){ return new Promise(function(r){ setTimeout(r,0); }); }).then(function(){   /* (the riders in a task of their own: not inside the tap that entered the race) */
+  loadTracks(G.sid).then(function(){ if(v3prep!==tok) return null; try{ return V3.prepareWorld?V3.prepareWorld(o):null; }catch(e){ return null; } }).then(null,function(){}).then(function(){ return new Promise(function(r){ setTimeout(r,0); }); }).then(function(){   /* (the riders in a task of their own: not inside the tap that entered the race) */
     if(v3prep!==tok) return; v3prep=null;
     if(my!==gen||ui.rc!==rc||ui.trk3!==key||!race3D()){ released3D(); return; }
     try{ V3.setRace(o); V3.setModel(rc,{clock:clock3D}); }catch(e){ fail3D(e); return; }
@@ -1513,7 +1535,7 @@ function prepareNext3D(ms){
     if(!use3D()||!V3.prepareWorld||!G||G.over||ui.view!=="season"||setupShown()||sheetUp()) return;
     var nx=null; try{ nx=S.next(G); }catch(e){ nx=null; } if(!nx||nx.t!=="race") return;
     var c=G.cal[Math.min(G.ri,G.cal.length-1)], o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,lapT:nx.lapS||realLap()};
-    try{ if(V3.worldReady&&V3.worldReady(o)) return; V3.prepareWorld(o); }catch(e){}
+    loadTracks(G.sid).then(function(){ realTags(); if(!use3D()||ui.view!=="season") return; try{ if(V3.worldReady&&V3.worldReady(o)) return; V3.prepareWorld(o); }catch(e){} });
   },ms==null?1200:ms);
 }
 function fail3D(e){ try{ console.warn("mxwar: 3D race",e); }catch(x){} v3state="failed"; ui.trk3=null; to2D(); }
@@ -2944,7 +2966,7 @@ function openLineup(go,label){
   }).join("");
   var mine=me.map(function(h){ var col=cols.filter(function(x){ return x.ids.indexOf(h)>=0; })[0]; return col?(me.length>1?G.riders[h].name+": ":"You ride ")+col.label:null; }).filter(Boolean);
   $("lineSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(G.ri+1)+" of "+G.cal.length+" · "+esc(c.city||c.venue)+'</span>'+
-    '<h2 class="bg-sheet__title" id="lineTitle">'+(heats.length>1?"Tonight's heats":heats.length?"Tonight's "+esc(heats[0].label):"The gate")+"</h2>"+
+    '<h2 class="bg-sheet__title" id="lineTitle">'+(heats.length>1?"Tonight's heats":heats.length?"Tonight's "+esc(heats[0].label):"The gate")+" "+realTag(G.ri)+"</h2>"+
     '<p class="bg-sheet__sub">'+(heats.length>1?"Balanced by team: every team's riders are split as evenly as they can be over the heats, and "+(qlNow()?"the fastest in qualifying alternate between them.":"the top seeds alternate between them as in qualifying."):"Every rider on the gate, in gate-pick order"+(qlNow()&&!F.direct?": the fastest in qualifying picks first.":"."))+(mine.length?" <b>"+esc(mine.join(" · "))+".</b>":"")+"</p></div>"+
     '<div class="mx-lu'+(cols.length>1?" is-multi":"")+'" style="--lu-cols:'+cols.length+'">'+html+"</div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="lineGo" type="button" data-icon="play">'+esc(label)+'</button><button class="bg-btn bg-btn--ghost bg-btn--lg" id="lineSeason" type="button">Season</button></div>';
