@@ -2788,7 +2788,8 @@ function create(o){
     r.curWar=null; }
   function onHoleshot(e){
     var r=A.race; if(!r) return; r.hs=e.s;
-    var L1=lapLen(1), d=Math.max(1500,Math.min(L1*0.12,8000));
+    /* the leader is at turn 1 after THIS course's share of the first lap (the race's own number: 10 s at Seattle, not the old 12 percent: the call came 5 s before anybody was there); the 3D picture pulls the call to the very moment (shown); 1.22: off a standing start the leader is there a little later than the share says) */
+    var tm=A.G&&A.G.race&&A.G.race.tm, sh=tm&&tm.v===4&&tm.t1>0&&tm.t1<1?tm.t1:0, L1=lapLen(1), d=Math.max(1500,sh?Math.min(L1*sh*1.22,22000):Math.min(L1*0.12,8000));
     q("holeshot",{role:"C",ctx:holeshotCtx(e.s),due:Math.max(A.now,(r.gateAt||A.now)+d),ttl:6,followP:L1>=15000?0.5:0.2,story:"holeshot"});
   }
   function holeshotCtx(s){ return function(){ var c=baseCtx(), id=seatId(s); c.facts.ev="holeshot"; c.facts.rid=id; c.facts.seat=s; c.facts.named=[id]; riderSlots(c.slots,id); var n=nameRec(id); if(n.human){ c.tags.you=1; c.human=true; } if(n.make) c.tags.make=1; if(id===redNow()) c.tags.red=1; c.story={kind:"holeshot",riders:[s]}; return c; }; }

@@ -26,7 +26,7 @@ function sst(a,b,x){ var t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }
 function slide(v){ return [Math.max(3.4,v*v/15),clamp(v*v/7.4,4.4,38)]; }
 function places(C,t1){
   var Co=CO(); if(!Co||!C||!(C.Tlap>0)) return null;
-  var L=C.L, T=C.Tlap, ds=C.ds, N=C.N, out=[], i, T1=C.T1, th=clamp(Co.tOfD(C,C.hsD),0.05*T1,0.6*T1), t=t1>0&&t1<0.5?t1:0.12, s2=(T1-th)/(1-t);
+  var L=C.L, T=C.Tlap, ds=C.ds, N=C.N, out=[], i, T1=C.T1, th=clamp(Co.tOfD(C,C.hsD),0.05*T1,0.6*T1), t=t1>0&&t1<0.62?t1:0.12, s2=(T1-th)/(1-t);
   function wr(s){ return Co.wrap(C,s); }
   function ph(s){ var k=Math.floor(s/L); return k+Co.tAt(C,s-k*L)/T; }
   function vs(s){ return Co.vAt(C,wr(s)); }

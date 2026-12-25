@@ -327,7 +327,7 @@ export function create(host,hooks){
      THIS course's turn 1 (the end of the start, C.hsD): the gate -> turn 1 and turn 1 -> the line each the share of their own course time */
   function tauPr(pr){
     if(pr<=0) return 0; if(pr>=1) return C.T1+(pr-1)*C.Tlap;
-    const t1=LIVE&&LIVE.G.tm&&LIVE.G.tm.t1>0&&LIVE.G.tm.t1<0.5?LIVE.G.tm.t1:0.12, th=clamp(MX.Course.tOfD(C,C.hsD),0.05*C.T1,0.6*C.T1);
+    const t1=LIVE&&LIVE.G.tm&&LIVE.G.tm.t1>0&&LIVE.G.tm.t1<1?LIVE.G.tm.t1:0.12, th=clamp(MX.Course.tOfD(C,C.hsD),0.05*C.T1,0.6*C.T1);   /* (number 5: the model's own share, whatever beat.js accepted; a second, lower limit here (0.5) drew the start of a race with 0.52 as if it were 0.12) */
     /* (brief 74, the turn-1 lurch) the two rates meet in a smooth bend, not a corner: within h of t1 (about 0.4 s of the race either side) the slope eases from the funnel's to the
        lap's (a quadratic: same value and slope at both ends, monotone), so a slow starter no longer jumps +25..+47 m/s^2 (or -60) in one frame at turn 1. The model's numbers, the
        line (pr = 1) and every progress outside the bend are untouched: only the drawn place inside those 0.8 s */

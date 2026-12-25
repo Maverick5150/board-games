@@ -252,10 +252,13 @@ export function createCams(VIEW){
   function crashCam(s,ex0,sg){   /* (ex: where the fallen rider is now: a walker off the track's edge, the lens takes him in with the rest; fix12: a point or a list of points: the others down in the same pile-up) */
     const exA=ex0?(Array.isArray(ex0)?ex0:[ex0]):null, ex=exA&&exA.length?exA[0]:null;
     /* (the crash shot holds for the whole sequence: the rider lands up to 6 m past the plan's spot, the bike slides on, he walks back to it: the spot looks at the middle of that, 4.5 m on, and sees the bike's end of it too) */
-    const f=MX.Course.frame(VIEW.C,s+4.5,tmpO), tgt=new THREE.Vector3(f.x,MX.Course.ground(VIEW.C,s+4.5,0)+0.7,f.z), fe=MX.Course.frame(VIEW.C,s+8,{}), t2=new THREE.Vector3(fe.x,MX.Course.ground(VIEW.C,s+8,0)+0.5,fe.z);
+    /* (number 5: a fall on the START straight has no place on the lap: race3d.js gives it s = 0, the finish line, and on a real track that lies anywhere: the lens stood 35 m off, behind a jump. The spot is then made round the
+       fallen rider's own place on the way from the gate, his race distance; crash.s === 0: also when the fall began on the start straight and he slid onto the lap) */
+    const kS=shot&&shot.type==="crash"?VIEW.rs[shot.subj]:null, oS=!!(kS&&VIEW.C.S&&VIEW.C.S.n&&(kS.onStart||kS.crash&&kS.crash.s===0)), pS=d=>{ const p=pathAt(Math.max(0,kS.D||0)+d,0,{}); p.y=0; return p; };
+    const f=oS?pS(3):MX.Course.frame(VIEW.C,s+4.5,tmpO), tgt=new THREE.Vector3(f.x,(oS?f.g:MX.Course.ground(VIEW.C,s+4.5,0))+0.7,f.z), fe=oS?pS(6):MX.Course.frame(VIEW.C,s+8,{}), t2=new THREE.Vector3(fe.x,(oS?fe.g:MX.Course.ground(VIEW.C,s+8,0))+0.5,fe.z);
     /* a rider who walks off the track (out) walks to the side away from the bike: the lens stands on the bike's side, so he walks away from it across the frame and never past it */
     const sd=sg?{lx:-Math.sin(f.th),lz:Math.cos(f.th),sg:sg,w:1.8}:null;
-    return spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},exA?[tgt,t2].concat(exA):[tgt,t2],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd)||(exA&&exA.length>1?spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},[tgt,t2,ex],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd):null)||spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},ex?[tgt,ex]:[tgt],[8,9.5,11.5,14],[2.4,3.6,5.5,8],9.5,null,sd)||trackCam(s+5,2.4,[6,8.5,11,14,18],3.2,5);
+    return spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},exA?[tgt,t2].concat(exA):[tgt,t2],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd)||(exA&&exA.length>1?spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},[tgt,t2,ex],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd):null)||spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},ex?[tgt,ex]:[tgt],[8,9.5,11.5,14],[2.4,3.6,5.5,8],9.5,null,sd)||(oS?safeCam(new THREE.Vector3(f.x-Math.cos(f.th)*9,f.g+6,f.z-Math.sin(f.th)*9),1.2):trackCam(s+5,2.4,[6,8.5,11,14,18],3.2,5));
   }
   /* the yellow lap: the marshal waving the flag and the riders coming into the section, both in sight */
   function yellowCam(ys){
