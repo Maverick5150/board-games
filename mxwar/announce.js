@@ -732,6 +732,7 @@ function create(o){
     A.race=r;
     if(Gs&&Gs.race&&Gs.rkey===key){ A.R=Gs.race; A.rmap=Gs.rmap?Gs.rmap.slice():(ids?ids.slice():null); }
     else { A.R=null; A.rmap=ids?ids.slice():null; }
+    recLaps(r);
     checkCompressed();
     return r;
   }
@@ -798,7 +799,7 @@ function create(o){
       if(r.olympic) tags.olympic=1; else if(r.isFinal&&r.motos>1) tags.pointsov=1;
       if(r.stage){ if(r.tm>0) tags.direct=1; else if(r.tn>0) tags.nodirect=1; if(r.rest) tags.rest=1; if(r.elim) tags.elim=1; tags[r.tm===1?"tm1":"tmn"]=1;
         sl.tm=numV(r.tm||r.tn); sl.tmN=cntV(r.tm,"spot","spots"); sl.tn=numV(r.tn); if(r.cut>0){ sl.cut=ordV(r.cut); tags.cut=1; } if(r.next) sl.nextStage=stageName(r.next); }
-      var lap=lapNo(); if(lap>0){ sl.lap=numV(lap); var left=r.len-lap+1; if(left>=2){ sl.left=numV(left); sl.leftN=cntV(left,"lap","laps"); } if(lap>r.len*2/3) tags.late=1; if(left>=5) tags.plenty=1; if(left>=3) tags.time=1; if(left<=1) tags.lastlap=1; }
+      var lap=lapNo(); if(lap>0){ sl.lap=numV(lap); var left=r.len-lap+1; if(left>=2&&lapsKnown()){ sl.left=numV(left); sl.leftN=cntV(left,"lap","laps"); } var cl0=lapsKnown()?null:clockLeft(); if(cl0!=null){ if(cl0<r.timed.sec/3) tags.late=1; if(cl0>=180) tags.plenty=1; if(cl0>=75) tags.time=1; } else { if(lap>r.len*2/3) tags.late=1; if(left>=5) tags.plenty=1; if(left>=3) tags.time=1; if(left<=1) tags.lastlap=1; } }
       var humIn=(A.rmap||[]).filter(function(id){ var R=rider(id); return R&&R.kind==="human"; });
       if(humIn.length>=2) tags.party=1;
       if(A.rmap&&A.rmap[0]) sl.first=nameRec(A.rmap[0])?nameRec(A.rmap[0]).full:null;
@@ -830,6 +831,13 @@ function create(o){
   /* the seconds left on the race clock. THE CLOCK ON THE SCREEN is the authority (the CEO, 2026-12-21: "the announcer says one minute to go when there are two
      minutes to go plus a lap"): beat.js clockHead counts the format's minutes down against the race clock the picture is at (rclock), and the laps shown
      are the quicker ones (PACE_SX / PACE_MX), so the old sum of the researched laps below ran about 1 / pace too fast. It stays only for a race with no time model. */
+  /* the laps the race itself counts (o.len: the number the bridge counts in, beat.js synth) and its own clock (tm.fmt). The round's estimate (rdef.len) is older than the quicker laps (beat.js init raises o.len):
+     in a timed main event the last lap was called up to seven laps early, with minutes still on the clock */
+  function recLaps(r){
+    var R=A.R, tm=R&&R.tm; if(!r||!tm||tm.v!==4||!R.o||!(R.o.len>0)) return;
+    r.len=R.o.len|0; r.timed=tm.fmt&&tm.fmt.min>0?{min:tm.fmt.min,sec:tm.fmt.min*60,k0:Math.max(1,r.len-(tm.fmt.plus|0)),plus:tm.fmt.plus|0}:null;
+  }
+  function lapsKnown(){ var r=A.race; return !(r&&r.timed&&A.R&&A.R.tm&&A.R.tm.fmt)||!!(r.timeUp&&r.lap>r.len-r.timed.plus); }   /* a timed race: the laps to go are known when the leader comes round after the clock has run out; until then nobody says "three laps to go" */
   function clockLeft(){
     var r=A.race; if(!r||!r.timed||!r.gated) return null;
     var tm=A.R&&A.R.tm;
@@ -1870,7 +1878,7 @@ function create(o){
   function recapFacts(rows,al,cl,ls){
     var r=A.race, lid=seatId(ls), KL=lapsBy(ls,cl), lr=lineLapsLed(ls,KL), b2=al[1], c3=al[2];
     var nl=al.filter(function(x){ return lapsDown(rows,x)>0; }).length, mx=(r.lapMax=r.lapMax||{}); if(!(mx[ls]>=nl)) mx[ls]=nl;
-    var ld=rowOf(rows,ls), fin=r.lap>=r.len&&r.len>1&&ld&&ld.pr!=null&&ld.pr-(r.len-1)>=0.55&&ld.pr<r.len;   /* the leader is past the middle of the last lap */
+    var Ln=A.R&&A.R.tm&&A.R.tm.Lf>0?A.R.tm.Lf:r.len, ld=rowOf(rows,ls), fin=r.lap>=r.len&&r.len>1&&ld&&ld.pr!=null&&ld.pr-(Ln-1)>=0.55&&ld.pr<Ln;   /* the leader is past the middle of the last lap */
     return {KL:KL,led:lr.led,since:lr.run>=3&&lr.run<KL?KL-lr.run+1:0,start:(r.startPlace&&r.startPlace[ls])|0,wins:winsNow(lid),lapped:mx[ls],fin:!!fin,
       g23:racingRow(b2)&&c3&&c3.int!=null&&c3.int>=2&&!lapsDown(rows,c3)?c3.int:null};
   }
@@ -2784,7 +2792,7 @@ function create(o){
     if(!r.gated){ r.gated=true; r.gateAt=A.now; }
     var b=e.b;
     if(r.lap>=1&&b===r.lap+1&&r.lapAt>0){ var d=A.now-r.lapAt; if(r.lap>=2&&d>800) r.lapLens.push(d); }
-    A.q=A.q.filter(function(x){ return x.post||x.build||x.race!==r.key||x.lap>=b||((x.held||CARRY[x.ev])&&x.exp>A.now); });   /* the last lap's unsaid lines are stale now (a line held back for the cards, and the call of a crash or a new leader that came at the very end of the lap, keep their own time to live: still true a moment later) */
+    A.q=A.q.filter(function(x){ return x.post||x.build||x.race!==r.key||x.lap>=b||((x.held||CARRY[x.ev]||x.ev==="gate_drop")&&x.exp>A.now); });   /* the last lap's unsaid lines are stale now (a line held back for the cards, and the call of a crash or a new leader that came at the very end of the lap, keep their own time to live: still true a moment later) */
     r.lap=b; r.lapAt=A.now; r.cards={}; r.up={}; r.warLap=null; r.crashQ=[]; r.crashGain=0; r.leadEv=null; r.winEv=null; r.dead=null;
     checkCompressed();
     (e.cards||[]).forEach(function(x){ r.cards[x.s]=x.c; r.up[x.s]=x.c; });
@@ -2796,7 +2804,7 @@ function create(o){
     var left=r.len-b+1;
     if(b===2&&r.cur&&!r.milestones.first){ r.milestones.first=true; q("first_lap_order",{role:"C",ctx:orderCtx("first_lap_order"),due:A.now+Math.min(1800,lapLen(b)*0.1),ttl:8,pri:2,followP:lapLen(b)>=40000?0.3:0}); }
     if(b===r.len&&r.len>1&&!r.milestones.white){ r.milestones.white=true; q("white_flag",{role:"C",ctx:whiteCtx(),ttl:5,followP:0.25}); }
-    else if(b===Math.floor(r.len/2)+1&&r.len>=6&&!r.milestones.half){ r.milestones.half=true; q("halfway",{ctx:milestoneCtx("halfway",b-1),due:A.now+300,ttl:8}); }
+    else if((r.timed&&A.R&&A.R.tm&&A.R.tm.fmt?clockLeft()<=r.timed.sec/2&&clockLeft()>r.timed.sec*0.3:b===Math.floor(r.len/2)+1)&&r.len>=6&&!r.milestones.half){ r.milestones.half=true; q("halfway",{ctx:milestoneCtx("halfway",b-1),due:A.now+300,ttl:8}); }
     else if((left===5||left===3||left===2)&&r.len>=8&&!r.milestones["l"+left]&&(!r.timed||b>r.timed.k0)){ r.milestones["l"+left]=true; q("laps_to_go",{ctx:milestoneCtx("laps_to_go",b),due:A.now+300,ttl:8}); }
     /* the yellow flag flies on this lap where the last one went down (CRASH-CONTRACT.md: the game's rule) */
     if(r.yellowNext&&r.yellowNext.lap===b){ var y=r.yellowNext, cw=null; r.yellowNext=null;
@@ -3184,7 +3192,7 @@ function create(o){
       if(ev==="halfway"){ sl.lap=numV(lapShown); }
       var al=cur.filter(function(x){ return !x.out; });
       if(al.length>=2){ c.facts.order=al.slice(0,3).map(function(x){ return seatId(x.s); }); }
-      var left=r.len-r.lap+1; c.facts.left=left; if(left>=2) sl.left=numV(left);
+      var left=r.len-r.lap+1; c.facts.left=left; if(left>=2&&lapsKnown()) sl.left=numV(left);
       if(ev==="laps_to_go"&&left===2){ t.two=1; if(al[1]&&isClose(al[1],al.length)) t.close=1; }   /* brief 71: two to go and the first two are close: the lines written for it ("shout two close") */
       if(r.cut>0){ var cr=cur[r.cut-1], bu=cur[r.cut]; if(cr&&bu&&!bu.out&&bubbleNear(cr,bu)){ t.bubble=1; sl.bubble=nameRec(seatId(bu.s)).full; c.facts.bubble=seatId(bu.s); } }
       var hs=al.filter(function(x){ return isHumanSeat(x.s); })[0]; if(hs){ t.you=1; sl.you=nameRec(seatId(hs.s)).full; sl.place=ordV(placeIn(cur,hs.s)); c.facts.you=seatId(hs.s); c.facts.place=placeIn(cur,hs.s); c.human=true; }
