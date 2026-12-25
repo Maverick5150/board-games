@@ -98,6 +98,8 @@ export function create(host,hooks){
   const VIEW={cam:cam,leaderIdx:leaderIdx,
     get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; },
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
+    /* (brief 84) is the leader, as he is drawn, on the race's real last lap? A timed race knows its number of laps only when its clock has run out (beat.js tm.Lf); lenLaps is the estimate it began with. null: not a race of the beat model */
+    get finalLap(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4||!C) return null; if(tm.fmt&&tm.Lf==null) return false; const r=rs[leaderIdx()]; return !!r&&r.D>=MX.Course.lapStartD(C,tm.L); },
     get holdInfo(){ return holdInfo; }, get yellow(){ return yellow; }, get lapPlan(){ return lapPlan; }, get meSeats(){ return meSeats; }, rivalry:(a,b)=>rvOf&&rvOf[a<b?a+"|"+b:b+"|"+a]||0,
     get W(){ return W; }, get H(){ return H; },
     /* read-only views for the cameras' own needs: the per-rider state (lean, pitch, stance), the riders' and the particles' meshes (the replay
@@ -935,7 +937,7 @@ export function create(host,hooks){
     let hkKeep=null;
     if(V.camHook){ const h=V.camHook(dt,rs,T); if(h){ hkKeep=h.keep||null; cam.position.set(h.eye[0],h.eye[1],h.eye[2]); CAMS.target.set(h.target[0],h.target[1],h.target[2]); cam.lookAt(CAMS.target); if(h.fov&&Math.abs(cam.fov-h.fov)>1e-4){ cam.fov=h.fov; cam.updateProjectionMatrix(); } } }   /* the capture harness' camera (demo.js; null in the game): after the director, before the sky and the shadow box follow the lens */
     // [/hook:harness]
-    if(FLY.on){ FLY.step(dt,cam,CAMS.target); if(!FLY.on) stillT=9; } else if(world.after) world.after(cam,CAMS.target,CAMS.shot);   /* (brief 112, outdoors: at a cut, what stands between the lens and the track is hidden for the whole shot: r3d-outdoor.js) */
+    if(FLY.on){ FLY.step(dt,cam,CAMS.target); if(!FLY.on) stillT=9; } else if(world.after) world.after(cam,CAMS.target,CAMS.shot,CAMS.way);   /* (brief 112, outdoors: at a cut, what stands between the lens and the track is hidden for the whole shot: r3d-outdoor.js) */
     /* the chase subject is spared from the riders' and bikes' near-lens fade (milestone 2 merge, the cams' request: CAMS.keep = his hip and a radius, w = 0 for nobody; r3d-util.js MX_KEEP);
        a camera the capture harness placed elsewhere spares nobody */
     MX_KEEP.value.copy(CAMS.keep); if(cam.position.distanceToSquared(keepCam)>1e-10) MX_KEEP.value.w=0;
@@ -1455,17 +1457,18 @@ export function create(host,hooks){
     // [hook:fx]
     FX.crashStart(f,r.gy||0,r);   /* the burst of dirt and dust where the rider goes down (r3d-fx.js) */
     // [/hook:fx]
-    { const shot=CAMS.shot; placeMarshalS(r.s,r.crash.side,shot&&shot.type==="crash"?shot.cam:null,r.crash.kind); }
+    { const shot=CAMS.shot, LP=r.livePlan; placeMarshalS(r.s,r.crash.side,shot&&shot.type==="crash"?shot.cam:null,r.crash.kind,LP&&LP.Dc!=null?clamp(LP.Dc-r.D,0,45):0); }   /* (brief 84: how far he slides on: LP.Dc = where he comes to rest) */
     if(show){ show.fire("crash"); const S=show; setTimeout(()=>S.fire("yellow"),2400); }
-    { const F1=FALLS[FALLS.length-1]; shown("crash",{s:r.seat,kind:c.kind,ck:r.crash.ck,sev:r.crash.sev,pack:r.crash.pack,why:F1.why||null,o:F1.o,both:F1.o>=0&&bothDown(r.k,rs[c.cz.o])}); }   /* (ck: the kind of fall, for the booth: fix46d) */
+    const rk=LIVE&&LIVE.ord?LIVE.ord.indexOf(r.seat):trackRank(i), F1=FALLS[FALLS.length-1];
+    shown("crash",{s:r.seat,kind:c.kind,ck:r.crash.ck,sev:r.crash.sev,pack:r.crash.pack,why:F1.why||null,o:F1.o,both:F1.o>=0&&bothDown(r.k,rs[c.cz.o]),rank:rk,me:meSeats.indexOf(r.seat)>=0});   /* (ck: the kind of fall, for the booth: fix46d; rank: his place on the tower, 0 = the leader: brief 84, how loud the call is) */
     // [hook:cams]
-    { const rk=LIVE&&LIVE.ord?LIVE.ord.indexOf(r.seat):trackRank(i); CAMS.rpEvent("crash",i,{rank:rk,place:rk>=0?rk+1:0,ck:r.crash.ck||"",out:c.kind==="out"?1:0,lead:r.crash.lead||0,why:FALLS[FALLS.length-1].why||"",by:FALLS[FALLS.length-1].o>=0?FALLS[FALLS.length-1].o:null}); }   /* brief 72: a replay of it, if it is big enough (the place he had on the tower) */
-    { const shot=CAMS.shot; if(shot&&shot.type!=="crash") CAMS.pickShot(true); }
+    CAMS.rpEvent("crash",i,{rank:rk,place:rk>=0?rk+1:0,ck:r.crash.ck||"",out:c.kind==="out"?1:0,lead:r.crash.lead||0,why:F1.why||"",by:F1.o>=0?F1.o:null});   /* brief 72: a replay of it, if it is big enough (the place he had on the tower) */
+    CAMS.fell(i,rk);   /* (brief 84: the director decides: the fall now, or the race first and then the fall) */
     // [/hook:cams]
   }
   /* the marshal: beside the track a little past the crash, on the far side from the camera that shows it (never in front of the lens) */
-  function placeMarshalS(s,side,camP,kind){
-    if(!marshal) return;
+  function placeMarshalS(s,side,camP,kind,sl){
+    if(!marshal) return; const rest=camP&&sl>4?MX.Course.frame(C,s+sl,{}):null;   /* (brief 84: the middle of the lane where the rider comes to rest, sl metres on: the lens pans after him, and the marshal and his flag must not stand between the two then either) */
     /* polish: right at the track's edge near the crash (the old 11 m on and 2.2 m out left the flag a speck); where the camera that shows
        the crash sees him BEHIND the action, never between the lens and the rider; with no camera, the far side */
     const fc=MX.Course.frame(C,s+3,{}), cands=[];
@@ -1475,7 +1478,8 @@ export function create(host,hooks){
       let sc=ds===8?1:ds===3?0.7:ds===13?0.45:0.2;
       if(camP){ const ax=fc.x-camP.x, az=fc.z-camP.z, bx=x-camP.x, bz=z-camP.z, da=Math.hypot(ax,az)||1, db=Math.hypot(bx,bz)||1, cosA=(ax*bx+az*bz)/(da*db);
         if(db<da+1.5) sc-=4; else if(cosA<0.86) sc-=1.5; else sc+=1+(db-da)*0.02;
-        if(!CAMS.sees(camP,v3.set(x,MX.Course.ground(C,s+ds,sd*f.hw)+1.8,z),0.1)) sc-=3; }   /* hidden behind a jump from the crash camera */
+        if(!CAMS.sees(camP,v3.set(x,MX.Course.ground(C,s+ds,sd*f.hw)+1.8,z),0.1)) sc-=3;   /* hidden behind a jump from the crash camera */
+        if(rest){ const rx=rest.x-camP.x, rz=rest.z-camP.z, L=Math.hypot(rx,rz)||1, al=(bx*rx+bz*rz)/L; if(al>0&&al<L-0.8&&Math.abs(bx*rz-bz*rx)/L<2.2+0.25*rest.hw) sc-=4; } }   /* (between the lens and the place where he lies: 2.2 m for the flag, and the lane's width as he may lie on either side of it) */
       else sc+=sd===(side||1)?0.5:0;   /* on the bike's side (the rider tumbles the other way) */
       if(kind==="out"&&sd===-(side||1)&&ds>=3&&ds<=13) sc-=2.5;   /* never where a crashed-out rider walks off the track */
       cands.push({sc:sc,f:f,lat:lat,x:x,z:z,s:s+ds});

@@ -88,37 +88,143 @@ export function createCams(VIEW){
     const grow=(x,z)=>{ if(x<x0) x0=x; if(x>x1) x1=x; if(z<z0) z0=z; if(z>z1) z1=z; };
     for(let i=0;i<VIEW.C.N;i++) grow(VIEW.C.x[i],VIEW.C.z[i]); if(S) for(let i=0;i<S.n;i++) grow(S.x[i],S.z[i]);
     const cs=2, m=16; x0-=m; z0-=m; x1+=m; z1+=m;
-    const nx=Math.ceil((x1-x0)/cs)+1, nz=Math.ceil((z1-z0)/cs)+1, H=new Float32Array(nx*nz).fill(-1e9);
-    const put=(x,z,y)=>{ const i=Math.floor((x-x0)/cs), j=Math.floor((z-z0)/cs); if(i<0||j<0||i>=nx||j>=nz) return; const k=j*nx+i; if(y>H[k]) H[k]=y; };
+    const nx=Math.ceil((x1-x0)/cs)+1, nz=Math.ceil((z1-z0)/cs)+1, H=new Float32Array(nx*nz).fill(-1e9), DK=!!VIEW.C.deck, B=DK?new Float32Array(nx*nz).fill(1e9):null, U=DK?new Float32Array(nx*nz).fill(-1e9):null, D=[]; let slab=1e9;   /* (a real track's bridge, course.js decks(): B = the underside of the slab over a cell, U = the highest dirt of the lane below it, D = the slab's own rows, one a metre: x, z, the way it runs, half its width, its top) */
+    const put=(x,z,y)=>{ const i=Math.floor((x-x0)/cs), j=Math.floor((z-z0)/cs); if(i<0||j<0||i>=nx||j>=nz) return; const k=j*nx+i; if(y>H[k]) H[k]=y; if(DK){ if(slab<1e8){ if(slab<B[k]) B[k]=slab; } else if(y>U[k]) U[k]=y; } };
     const o={};
     const out=VIEW.C.kind!=="stadium";
-    for(let i=0;i<VIEW.C.N;i++){ const s=i*VIEW.C.ds, f=MX.Course.frame(VIEW.C,s,o), ax=-Math.sin(f.th), az=Math.cos(f.th), hw=f.hw;
+    for(let i=0;i<VIEW.C.N;i++){ const s=i*VIEW.C.ds, f=MX.Course.frame(VIEW.C,s,o), ax=-Math.sin(f.th), az=Math.cos(f.th), hw=f.hw; slab=DK&&f.y>1.4?f.y-0.3:1e9; if(slab<1e8&&(i%Math.max(1,Math.round(1/VIEW.C.ds)))===0) D.push(f.x,f.z,Math.cos(f.th),Math.sin(f.th),hw,MX.Course.ground(VIEW.C,s,0));
       for(let l=-hw;l<=hw+0.01;l+=1) put(f.x+ax*l,f.z+az*l,MX.Course.ground(VIEW.C,s,l));
       /* the shoulders as the dirt is drawn (r3d-world trackMesh): from the edge down to the ground, wider beside a tall jump outdoors */
       for(const sd of [-1,1]){ const edge=MX.Course.ground(VIEW.C,s,sd*hw), eh=edge-f.y, sw=out&&eh>=0.45?2.6*(1+Math.min(eh,4)*0.55):2.6, ext=0.85*sw;
         for(let e=0;e<=ext+1.01;e+=1){ const y=edge+(f.y-(out?0.55:0.3)-edge)*sstep(0,1,e/ext), l=sd*(hw+e); put(f.x+ax*l,f.z+az*l,y); } } }
-    if(S) for(let i=0;i<S.n;i++){ const ax=-Math.sin(S.th[i]), az=Math.cos(S.th[i]); for(let l=-S.hw[i]-1;l<=S.hw[i]+1.01;l+=1) put(S.x[i]+ax*l,S.z[i]+az*l,(S.y[i]||0)+0.1); }
-    return {x0:x0,z0:z0,cs:cs,nx:nx,nz:nz,H:H};
+    slab=1e9; if(S) for(let i=0;i<S.n;i++){ const ax=-Math.sin(S.th[i]), az=Math.cos(S.th[i]); for(let l=-S.hw[i]-1;l<=S.hw[i]+1.01;l+=1) put(S.x[i]+ax*l,S.z[i]+az*l,(S.y[i]||0)+0.1); }
+    return {x0:x0,z0:z0,cs:cs,nx:nx,nz:nz,H:H,B:B,U:U,D:D,t1:DK?Math.max.apply(null,VIEW.C.deck.map(w=>w[2])):0};
   }
   function dirtTop(x,z){
-    if(!HG) return -1e9; const i=Math.floor((x-HG.x0)/HG.cs), j=Math.floor((z-HG.z0)/HG.cs); let y=-1e9;
-    for(let b=j-1;b<=j+1;b++){ if(b<0||b>=HG.nz) continue; for(let a=i-1;a<=i+1;a++){ if(a<0||a>=HG.nx) continue; const v=HG.H[b*HG.nx+a]; if(v>y) y=v; } }
-    return y;
+    if(!HG) return -1e9; const i=Math.floor((x-HG.x0)/HG.cs), j=Math.floor((z-HG.z0)/HG.cs), B=HG.B; let y=-1e9, lo=-1e9, dk=false;
+    for(let b=j-1;b<=j+1;b++){ if(b<0||b>=HG.nz) continue; for(let a=i-1;a<=i+1;a++){ if(a<0||a>=HG.nx) continue; const k=b*HG.nx+a, v=HG.H[k]; if(v>y) y=v; if(B){ const s=B[k]<1e8, w=s?HG.U[k]:v; if(s) dk=true; if(w>lo) lo=w; } } }
+    return dk&&deckTop(x,z,1)<-1e8?lo:y;   /* (beside a bridge, a metre clear of its slab: the ground is the lane and the floor: a lens may stand low there and look under it) */
   }
   /* the dirt's height in the one cell under (x, z) (no neighbours: for sight lines and the close chase) */
   function dirtCell(x,z){ if(!HG) return -1e9; const i=Math.floor((x-HG.x0)/HG.cs), j=Math.floor((z-HG.z0)/HG.cs); if(i<0||j<0||i>=HG.nx||j>=HG.nz) return -1e9; return HG.H[j*HG.nx+i]; }
-  /* the ground under (x, z): the dirt cell, the outdoor terrain, a stadium's floor */
-  function floorFine(x,z){ const hf=VIEW.world&&VIEW.world.ctx.hf; return Math.max(dirtCell(x,z),hf?hf(x,z):-1e9,VIEW.C&&VIEW.C.kind==="stadium"?-0.16:-1e9); }
+  /* A BRIDGE (brief 84; 18 of the 160 real Supercross tracks lead one lane over another): ceilAt = the underside of the slab over the 2 m cell of (x, z), 1e9 where there is none; under = the cell's height is the slab's, y there is over the lane below: free (the slab itself: slabHit).
+     (With the top of the dirt alone a bridge was a wall down to the floor: a rider seen clearly under it or behind it counted as hidden, and the lens left him for a worse place) */
+  function ceilAt(x,z){ if(!HG||!HG.B) return 1e9; const i=Math.floor((x-HG.x0)/HG.cs), j=Math.floor((z-HG.z0)/HG.cs); return i<0||j<0||i>=HG.nx||j>=HG.nz?1e9:HG.B[j*HG.nx+i]; }
+  const lowAt=(x,z)=>HG.U[Math.floor((z-HG.z0)/HG.cs)*HG.nx+Math.floor((x-HG.x0)/HG.cs)];   /* (only where ceilAt has a slab) */
+  function under(x,z,y){ return ceilAt(x,z)<1e8&&y>lowAt(x,z)+0.04; }
+  function deckTop(x,z,m){ const D=HG.D, w=2.2+m; for(let q=0;q<D.length;q+=6){ const dx=x-D[q], dz=z-D[q+1], al=dx*D[q+2]+dz*D[q+3]; if(al>0.75+m||al<-0.75-m) continue; const e=Math.abs(dz*D[q+2]-dx*D[q+3])-D[q+4]; if(e<w) return e<=0?D[q+5]:D[q+5]-0.75*sstep(0,1,e/2.2); } return -1e9; }   /* the top of the slab over (x, z) or within m metres of it, its shoulders too (as r3d-track.js draws them); -1e9: no slab there */
+  /* does the line from (ex, ey, ez) along (dx, dy, dz) go through a slab? Only the piece of it at the slab's own height is looked at, metre by metre, right up to the rider (a lens high over him looks through it at the very end) */
+  function slabHit(ex,ey,ez,dx,dy,dz){ if(!HG||!HG.B) return false; let a=0, b=1; const h1=HG.t1+0.15, h0=HG.t1-1.0; if(Math.abs(dy)<1e-3){ if(ey<h0||ey>h1) return false; } else { a=(h1-ey)/dy; b=(h0-ey)/dy; if(a>b){ const q=a; a=b; b=q; } a=Math.max(0,a); b=Math.min(1,b); if(a>=b) return false; }
+    const n=Math.max(1,Math.ceil(Math.sqrt(dx*dx+dz*dz)*(b-a)/0.7)); for(let k=0;k<=n;k++){ const u=a+(b-a)*k/n, x=ex+dx*u, z=ez+dz*u; if(ceilAt(x,z)<1e8&&ey+dy*u<=deckTop(x,z,0.3)+0.15) return true; } return false; }   /* (a hand's breadth round it: he is a body, not a point) */
+  /* a camera that rides along with a rider goes under the bridge with him: below the slab from the moment he is under it (a fifth of a second), until it is out itself */
+  function duck(K,S,dt){ if(!HG||!HG.B) return; const be=ceilAt(E.x,E.z), b=Math.min(be,ceilAt((E.x+S.x)/2,(E.z+S.z)/2),ceilAt(S.x,S.z)), on=b<1e8&&S.y<b-0.3; K.dk=clamp((K.dk||0)+(on?5:-5)*Math.max(0,dt),0,1); if(on) K.dkY=b-0.45; if(K.dk>0&&E.y>K.dkY) E.y+=(K.dkY-E.y)*(on&&be<1e8?1:K.dk); }
+  /* the ground under (x, z): the dirt cell, the outdoor terrain, a stadium's floor (yS: the height of the rider this camera follows: when he rides under a bridge it is the lane below) */
+  function floorFine(x,z,yS){ const hf=VIEW.world&&VIEW.world.ctx.hf; if(yS!==undefined){ const b=ceilAt(x,z); if(b<1e8&&yS<b-0.3) return Math.max(lowAt(x,z),-0.16); } return Math.max(dirtCell(x,z),hf?hf(x,z):-1e9,VIEW.C&&VIEW.C.kind==="stadium"?-0.16:-1e9); }
   /* can a camera at a see b over the dirt (a jump, a landing, a berm in between)? the far end's own cell doesn't count */
   function sees(a,b,margin){
     const d=Math.hypot(b.x-a.x,b.z-a.z), n=Math.max(2,Math.ceil(d/1.2)), m=margin!=null?margin:0.25;
     const hf=VIEW.world&&VIEW.world.ctx.hf;
+    if(slabHit(a.x,a.y,a.z,b.x-a.x,b.y-a.y,b.z-a.z)) return false;
     if(a.y<8&&(legInSight(a,b,0.75)||legInFrame(a,b))) return false;   /* a finish-arch leg across the sight line (milestone 2), or standing inside the frame near the lens (the merge) */
-    for(let k=1;k<n;k++){ const t=k/n; if(t*d>d-2.2) break; const x=a.x+(b.x-a.x)*t, z=a.z+(b.z-a.z)*t, y=a.y+(b.y-a.y)*t; if(dirtCell(x,z)>y-m) return false; if(hf&&hf(x,z)>y-m-0.3) return false; }   /* the dirt, and outdoors the hills */
+    for(let k=1;k<n;k++){ const t=k/n; if(t*d>d-2.2) break; const x=a.x+(b.x-a.x)*t, z=a.z+(b.z-a.z)*t, y=a.y+(b.y-a.y)*t; if(dirtCell(x,z)>y-m&&!under(x,z,y)) return false; if(hf&&hf(x,z)>y-m-0.3) return false; }   /* the dirt, and outdoors the hills */
     return true;
   }
   /* a camera at p stays at least clr above the dirt and the ground under it */
   function safeCam(p,clr){ const y=Math.max(dirtTop(p.x,p.z),VIEW.world&&VIEW.world.ctx.hf?VIEW.world.ctx.hf(p.x,p.z):-1e9,VIEW.C&&VIEW.C.kind==="stadium"?-0.16:-1e9); if(p.y<y+clr) p.y=y+clr; return p; }
+
+  /* ================ brief 84: NOTHING IN FRONT OF THE RIDERS ================
+     (the CEO, 2026-12-24: banners, people's backs, the arch's legs and hills stand in front of the riders) Every fixed lens is looked through BEFORE the cut: where the rider (and the one he fights with) will be over
+     the next seconds is known well enough from the course's own speed (wayOf), and the line from the lens to him is tested against what is solid: the dirt and the hills (SG: a grid of the ground's tops, filled as it
+     is asked) and the steel (the arch's legs and banner, the gate, the flagger's stand, the marshal). A place that loses him, or shows him smaller than about an eighth of the picture, is not taken: another place
+     (goodSpot), another look, or the chase. While a shot is on the same test runs every frame, the other riders included (seenNow): hidden for 0.4 s = a cut to a clear look (director()). Trees, people, fences and tents
+     between the lens and the riders' way are taken out of the picture at the cut (r3d-outdoor.js after(), which asks way()). Nothing here is allocated per frame. */
+  const szK=()=>clamp(VIEW.W/Math.max(1,VIEW.H)/1.5,0.55,1);   /* (an eighth of the height is the TV's measure: a picture held upright is narrow, there the second rider of a pair counts more than the size of the first) */
+  const SGC=4, SG={x0:0,z0:0,nx:0,nz:0,G:null,i:0}, STEEL={P:[],B:[],T:-1e9};
+  function sightGrid(){ const C=VIEW.C, S=C.S&&C.S.n?C.S:null, m=66; let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; const g=(x,z)=>{ if(x<x0) x0=x; if(x>x1) x1=x; if(z<z0) z0=z; if(z>z1) z1=z; };
+    for(let i=0;i<C.N;i+=2) g(C.x[i],C.z[i]); if(S) for(let i=0;i<S.n;i+=2) g(S.x[i],S.z[i]);
+    SG.x0=x0-m; SG.z0=z0-m; SG.nx=Math.ceil((x1-x0+2*m)/SGC); SG.nz=Math.ceil((z1-z0+2*m)/SGC); SG.G=VIEW.world.ctx.hf?new Float32Array(SG.nx*SG.nz).fill(NaN):null; SG.i=0; STEEL.T=-1e9; }
+  function sgAt(i,j){ const k=j*SG.nx+i; let y=SG.G[k]; if(y!==y) y=SG.G[k]=VIEW.world.ctx.hf(SG.x0+i*SGC,SG.z0+j*SGC); return y; }
+  function topAt(x,z){ const d=dirtCell(x,z); if(!SG.G) return VIEW.C.kind==="stadium"&&d<-0.16?-0.16:d; const u=(x-SG.x0)/SGC, v=(z-SG.z0)/SGC, i=Math.floor(u), j=Math.floor(v); if(i<0||j<0||i>=SG.nx-1||j>=SG.nz-1) return Math.max(d,VIEW.world.ctx.hf(x,z));
+    const a=u-i, b=v-j, h=(sgAt(i,j)*(1-a)+sgAt(i+1,j)*a)*(1-b)+(sgAt(i,j+1)*(1-a)+sgAt(i+1,j+1)*a)*b; return d>h?d:h; }
+  /* the ground along the whole course, 32 m to either side, n points a frame (camera()): done in a few seconds at the gate, so that no cut has to wait for it */
+  function sightFill(n){ if(!SG.G||SG.i<0) return; const C=VIEW.C, N=Math.ceil(C.L/4)*17; while(n-->0){ if(SG.i>=N){ SG.i=-1; return; } const f=MX.Course.frame(C,Math.floor(SG.i/17)*4,tmpO), l=(SG.i%17-8)*4, i=Math.round((f.x-Math.sin(f.th)*l-SG.x0)/SGC), j=Math.round((f.z+Math.cos(f.th)*l-SG.z0)/SGC); SG.i++; if(i>=0&&j>=0&&i<SG.nx&&j<SG.nz) sgAt(i,j); } }
+  /* the steel: posts [x, z, radius, top] (the arch's legs, the gate's ends, the marshal) and what hangs between two of them [x, z, x, z, bottom, top] (the finish and the start banner: riders and lines pass under) */
+  function steelOf(P,B){ P.length=0; B.length=0; const lg=archLegs(), fin=VIEW.world.fin, g=VIEW.gate, m=VIEW.marshal;
+    if(lg){ const y=fin.grp?fin.grp.position.y:0; for(let q=0;q<2;q++) P.push(lg[q].x,lg[q].z,0.4,y+7.6); B.push(lg[0].x,lg[0].z,lg[1].x,lg[1].z,y+5.6,y+7.7); }
+    if(g&&g.grp){ const c=Math.cos(g.th), s=Math.sin(g.th), w=g.gw/2+1.1, x=g.x-0.35*c, z=g.z-0.35*s; P.push(x-s*w,z+c*w,0.4,g.y+7.2,x+s*w,z-c*w,0.4,g.y+7.2); B.push(x-s*w,z+c*w,x+s*w,z-c*w,g.y+4.5,g.y+7.4); }
+    if(m&&m.grp.visible){ const p=m.grp.position; P.push(p.x,p.z,0.5,p.y+2.5); B.push(p.x-1.4,p.z,p.x+1.4,p.z,p.y+2,p.y+3.6,p.x,p.z-1.4,p.x,p.z+1.4,p.y+2,p.y+3.6); } }   /* (and his yellow flag, waved from side to side over his head: 1.25 m of cloth that covered the fallen rider) */
+  function steelNow(){ const t=+VIEW.T||0; if(Math.abs(t-STEEL.T)<0.5) return; STEEL.T=t; steelOf(STEEL.P,STEEL.B); const fa=VIEW.world.fin&&VIEW.world.fin.flagAt; if(fa) STEEL.P.push(fa.x,fa.z,0.95,fa.y+1.9); }
+  /* 1 = nothing solid between the lens and a point (the last 1.9 m before it do not count: it is on that dirt) */
+  function clearTo(ex,ey,ez,px,py,pz){
+    const dx=px-ex, dy=py-ey, dz=pz-ez, L2=dx*dx+dz*dz||1, d=Math.sqrt(L2), n=Math.ceil(d/1.4), P=STEEL.P, B=STEEL.B; if(slabHit(ex,ey,ez,dx,dy,dz)) return 0;
+    for(let k=1;k<n;k++){ const u=k/n; if((1-u)*d<1.9) break; if(topAt(ex+dx*u,ez+dz*u)>ey+dy*u-0.04&&!under(ex+dx*u,ez+dz*u,ey+dy*u)) return 0; }
+    for(let q=0;q<P.length;q+=4){ const u=((P[q]-ex)*dx+(P[q+1]-ez)*dz)/L2; if(u<0.01||u>0.99) continue; const a=ex+dx*u-P[q], b=ez+dz*u-P[q+1]; if(a*a+b*b<P[q+2]*P[q+2]&&ey+dy*u<P[q+3]) return 0; }
+    for(let q=0;q<B.length;q+=6){ const bx=B[q+2]-B[q], bz=B[q+3]-B[q+1], den=dx*bz-dz*bx; if(Math.abs(den)<1e-6) continue; const wx=B[q]-ex, wz=B[q+1]-ez, u=(wx*bz-wz*bx)/den, v=(wx*dz-wz*dx)/den; if(u>0&&u<1&&v>0&&v<1){ const y=ey+dy*u; if(y>B[q+4]&&y<B[q+5]) return 0; } }
+    return 1; }
+  /* 1 = another rider (his wheels, his body, his helmet) is on that line now */
+  function inWay(ex,ey,ez,px,py,pz,me){
+    const rs=VIEW.rs, dx=px-ex, dy=py-ey, dz=pz-ez, L2=dx*dx+dz*dz||1, L3=L2+dy*dy, d=Math.sqrt(L3);
+    for(let j=0;j<rs.length;j++){ const o=rs[j]; if(j===me||!o.pos||(o.gone&&!o.crash)) continue; const jx=o.pos.x-ex, jz=o.pos.z-ez, u=(jx*dx+jz*dz)/L2; if(u<0.02||u>1.02) continue; const a=jx-dx*u, b=jz-dz*u; if(a*a+b*b>1.7) continue;
+      const dn=!!o.crash, c=Math.cos(o.th||0), s=Math.sin(o.th||0), np=dn?1:4; for(let p=0;p<np;p++){ const q=p*3, qx=jx+(dn?0:c*BOD[q]), qy=o.pos.y-ey+(dn?-0.3:BOD[q+1]), qz=jz+(dn?0:s*BOD[q]), t=(qx*dx+qy*dy+qz*dz)/L3; if(t<0||(1-t)*d<0.45) continue; const rx=qx-dx*t, ry=qy-dy*t, rz=qz-dz*t; if(rx*rx+ry*ry+rz*rz<(dn?0.16:BOD[q+2])) return 1; } }
+    return 0; }
+  /* how much of rider j shows from the lens now, 0 to 1 (his helmet, his hip, the wheels; down on the dirt: the man) */
+  function seenNow(ex,ey,ez,j){ const r=VIEW.rs[j], p=r.pos, one=(y)=>clearTo(ex,ey,ez,p.x,y,p.z)&&!inWay(ex,ey,ez,p.x,y,p.z,j)?1:0; steelNow(); return r.crash?0.5*one(p.y-0.15)+0.5*one(p.y+0.25):0.4*one(p.y+0.55)+0.35*one(p.y)+0.25*one(p.y-0.6); }
+  /* where rider r will be over the next T seconds: n points of his hip (x, y, z) into W, at the pace the course is ridden (his own now, over a jump on its arc) */
+  const WN=9, WA=new Float32Array(WN*3), WB=new Float32Array(WN*3), wO={};
+  function wayOf(r,T,W,n){ const C=VIEW.C, D0=Math.max(0,r.D||0); n=n||WN;
+    if(r.crash||VIEW.mode!=="race"){ for(let i=0;i<n;i++){ W[i*3]=r.pos.x; W[i*3+1]=r.pos.y; W[i*3+2]=r.pos.z; } return; }
+    const t0=MX.Course.tOfD(C,D0), k=clamp((r.v||8)/Math.max(4,MX.Course.vOfD(C,D0)),0.7,1.1);
+    for(let i=0;i<n;i++){ const t=T*i/(n-1); pathAt(i?MX.Course.dOfT(C,t0+t*(t<1.2?k:0.5*(1+k))):D0,r.lat||0,wO); let y=wO.g; if(!wO.onStart){ const a=MX.Course.airAt(C,wO.s); if(a&&a.y>y) y=a.y; } W[i*3]=wO.x; W[i*3+1]=y+1.0; W[i*3+2]=wO.z; } }
+  /* a lens at (ex, ey, ez) looked through before the cut: v = the share of the way in WA it sees him, a = of the first second and a half, b = the second rider's (WB) */
+  const VW={v:0,a:0,b:1};
+  function viewFrom(ex,ey,ez,two){ let v=0, a=0, b=0; for(let i=0;i<WN;i++){ const q=i*3, x=WA[q], y=WA[q+1], z=WA[q+2], dx=x-ex, dz=z-ez, s=dx*dx+dz*dz<12?0.4:0.5*clearTo(ex,ey,ez,x,y+0.5,z)+0.5*clearTo(ex,ey,ez,x,y-0.2,z); v+=s; if(i<3) a+=s; if(two) b+=clearTo(ex,ey,ez,WB[q],WB[q+1]+0.2,WB[q+2]); } VW.v=v/WN; VW.a=a/3; VW.b=two?b/WN:1; return VW; }
+  /* a trackside spot that will see rider r (and b) from now until the shot is over: places beside his way dD metres on (both sides, near ones first), each at up to three heights; the best, or null when none sees most of it */
+  const SIDE={h:2.2,dist:[11,14,18,24],ds:[0,9,-7,18],ups:[0,2.2,4.6],room:3,off:5.5,T:5.6}, AHD={h:2.5,dist:[14,18,24,30],ds:[0,10,-9],ups:[0,2.2,4.6],room:3,off:6,T:5.8}, TURN={h:2.0,dist:[10,13,18,24],ds:[0,-7,7],ups:[0,2.0,4.4],room:3,off:5,T:4.8},
+    JUMP={h:1.5,dist:[10,13,17,22],ds:[4,-4,11],ups:[0,1.6,3.6],room:3,off:6,T:4.6}, ROVE={h:2.8,dist:[10,14,18,23],ds:[0,9,-7],ups:[0,2.2,4.6],room:3.2,off:6,T:5.6}, HOLE={h:4.4,dist:[13,17,22,28],ds:[-10,0,-20,8],ups:[0,2.4,5],room:2.4,off:8.5,T:6.5};
+  const gO={};
+  /* does another lane run between the lens and the riders' way (WA)? Outdoors its riders would ride through the picture three times as big as he is, and its fences and people stand in the middle of it. 0 to 1 */
+  function laneBetween(ex,ez,hw){ const R2=(hw+7)*(hw+7); let c=0;
+    for(let i=2;i<=6;i+=2){ const dx=WA[i*3]-ex, dz=WA[i*3+2]-ez, d=Math.sqrt(dx*dx+dz*dz)||1;
+      for(let k=2;k<0.62*d;k+=2){ const x=ex+dx*k/d, z=ez+dz*k/d; if(dirtCell(x,z)<-1e8) continue; let own=false; for(let q=0;q<WN&&!own;q++){ const a=WA[q*3]-x, b=WA[q*3+2]-z; own=a*a+b*b<R2; } if(!own){ c++; break; } } }   /* (his own lane does not count) */
+    return c/3; }
+  function goodSpot(r,b,dD,o){
+    if(!r||!r.pos) return null; const C=VIEW.C, two=!!(b&&b.pos); steelNow(); wayOf(r,o.T,WA); if(two) wayOf(b,o.T,WB);
+    const out=C.kind!=="stadium"; let bs=-1e9, bx=0, by=0, bz=0, bv=0, ba=0, n=0;
+    for(let e=0;e<o.ds.length;e++){ pathAt((r.D||0)+dD+o.ds[e],0,gO); const fx=gO.x, fz=gO.z, sn=Math.sin(gO.th), cs=Math.cos(gO.th), hw=gO.hw, fy=gO.g;
+      for(let q=0;q<o.dist.length&&!(bs>15.3);q++) for(let sd=1;sd>=-1;sd-=2){
+        const lat=sd*(hw+o.dist[q]), p=inFloor({x:fx-sn*lat,z:fz+cs*lat}); if(blocked(p.x,p.z,0.8)) continue; const off=Math.hypot(p.x-fx,p.z-fz); if(off<hw+o.off) continue; const cd=clearDist(C,p.x,p.z); if(cd<o.room) continue;
+        const base=Math.max(topAt(p.x,p.z),out?-1e9:fy), dt=dirtTop(p.x,p.z)+1.2; let lb=-1;
+        for(let u=0;u<o.ups.length;u++){ n++; const ey=Math.max(base+o.h+o.ups[u],dt), V=viewFrom(p.x,ey,p.z,two); let sc=10*V.v+4*V.a+2*V.b-0.3*o.ups[u]-0.045*(o.dist[q]-o.dist[0])-0.02*Math.abs(o.ds[e])+0.12*Math.min(cd,5); if(out&&sc>bs){ if(lb<0) lb=laneBetween(p.x,p.z,hw); sc-=2.4*lb; } if(sc>bs){ bs=sc; bx=p.x; by=ey; bz=p.z; bv=V.v; ba=V.a; } if(V.v>0.96&&V.a>0.96) break; } }
+      if(bs>15.3||n>=60||(n>=28&&bv>0.85&&ba>0.9)) break; }   /* (a very good one is there: no more are looked at) */
+    return bs>-1e8&&bv>=0.72&&ba>=0.6?safeCam(new THREE.Vector3(bx,by,bz),1.2):null; }
+  /* THE WIDE SHOT OUTDOORS: a crane near the pack. (It stood beyond the venue's edge, 200 to 620 m away: the riders were 1.4 to 4.5 % of the picture's height, 10 to 30 pixels on a TV: an empty picture.) 46 to 78 m
+     from where rider r will be in the middle of the shot, 15 to 28 m up, on the side and at the height from which nothing stands between it and the pack until the shot is over; null: no such place, no wide shot now */
+  const CRANE={dist:[46,60,78],ds:[0,24,-20],ups:[15,21,28],T:7.4};
+  function craneCam(r){
+    if(!r||!r.pos||r.onStart) return null; const C=VIEW.C, v=Math.max(8,r.v||0); let b=null; for(let i=0;i<VIEW.rs.length;i++){ const o=VIEW.rs[i]; if(o===r||o.gone||o.crash||!o.pos||o.D>=r.D||r.D-o.D>30) continue; if(!b||o.D<b.D) b=o; }
+    steelNow(); wayOf(r,CRANE.T,WA); if(b) wayOf(b,CRANE.T,WB); let bs=-1e9, bx=0, by=0, bz=0; const m=((WN-1)>>1)*3, e=(WN-1)*3;
+    for(let q=0;q<CRANE.ds.length&&bs<14.6;q++){ pathAt((r.D||0)+v*3.4+CRANE.ds[q],0,gO); const fx=gO.x, fz=gO.z, sn=Math.sin(gO.th), cs=Math.cos(gO.th), hw=gO.hw;
+      for(let k=0;k<CRANE.dist.length&&bs<14.6;k++) for(let sd=1;sd>=-1;sd-=2){ const lat=sd*(hw+CRANE.dist[k]), x=fx-sn*lat, z=fz+cs*lat, g=Math.max(topAt(x,z),dirtTop(x,z)), d0=Math.hypot(WA[0]-x,WA[2]-z), d1=Math.hypot(WA[m]-x,WA[m+2]-z), d2=Math.hypot(WA[e]-x,WA[e+2]-z), far=Math.max(d0,d1,d2); if(Math.min(d0,d1,d2)<24||far>125) continue;
+        for(let u=0;u<CRANE.ups.length;u++){ const y=Math.max(g+CRANE.ups[u],WA[m+1]+10), dep=Math.atan2(y-WA[m+1],d1)*R2D; if(dep>38) break; const V=viewFrom(x,y,z,!!b), sc=10*V.v+4*V.a+2*V.b-0.02*Math.max(0,far-80)-0.05*Math.max(0,12-dep)-0.25*u-0.15*k; if(sc>bs&&V.v>=0.85&&V.a>=0.8){ bs=sc; bx=x; by=y; bz=z; } if(V.v>0.97&&V.a>0.97) break; } } }
+    return bs>0?new THREE.Vector3(bx,by,bz):null; }
+  const crane=r=>VIEW.C&&VIEW.C.kind!=="stadium"?{cam:()=>craneCam(r)}:null;   /* (a stadium has its platform in the stands: rigBroadcast) */
+  /* the shot's lens, worked out before the cut: false = something would stand in front of him (or he would leave its sight at once): the next candidate is looked at */
+  function clearView(c){
+    if(c.type==="bcast"&&c.cam){ if(typeof c.cam==="function") c.cam=c.cam(); c.__v=c.__a=c.cam?1:0; return !!c.cam; }
+    if(c.type==="crash"&&c.seq&&!c.seq.active&&typeof c.cam==="function"){ const r=VIEW.rs[c.subj], p=r&&r.crashPlan; if(p){ if(!p.lens||+VIEW.T-p.lensT>0.5){ p.lens=c.cam(); p.lensT=+VIEW.T; } if(p.lens){ c.cam=p.lens.clone(); steelNow(); wayOf(r,p.D!=null?clamp((p.D-(r.D||0))/Math.max(5,r.v||0),1.2,3):1.8,WA); const V=viewFrom(c.cam.x,c.cam.y,c.cam.z,false); return V.v>=0.75&&V.a>=0.6; } } }   /* (a fall that is coming: its lens has to see him from now until then; else he is filmed from behind (firstClear) until he goes down) */
+    if(c.type==="crash"||c.type==="gate"||c.type==="bcast"||c.type==="wide"||!c.cam) return c.cam!==null||c.type!=="bcast";
+    if(c.__v===undefined){ if(typeof c.cam==="function") c.cam=c.cam(); const r=VIEW.rs[c.subj], b=c.victim!=null?VIEW.rs[c.victim]:null; if(!c.cam||!r||!r.pos){ c.__v=c.cam?1:0; c.__a=c.__v; return !!c.cam; }
+      steelNow(); wayOf(r,c.type==="line"?3.0:5,WA); if(b&&b.pos) wayOf(b,5,WB); const V=viewFrom(c.cam.x,c.cam.y,c.cam.z,!!(b&&b.pos)); c.__v=V.v; c.__a=V.a; }
+    return c.__a>=0.7&&c.__v>=0.75; }
+  /* the riders' way through the shot that has just begun, for the world: what stands between the lens and these points is taken out of the picture (r3d-outdoor.js after()). A lens that rides along: nothing (n = 0) */
+  const WAY={n:0,P:new Float32Array(3*160)}, WL=new Float32Array(3*24);
+  function way(){ const P=WAY.P; let n=0; const put=(x,y,z)=>{ if(n<160){ P[n*3]=x; P[n*3+1]=y; P[n*3+2]=z; n++; } };
+    if(RP&&RP.A){ const J=RP.A, X=PL.X, L=LK[RP.style], st=Math.max(1,Math.ceil((L.k1-L.k0)/36)); for(let k=L.k0;k<=L.k1;k+=st){ let w=(k*PL.nr+J.a)*RW; put(X[w],X[w+1],X[w+2]); if(J.bike) put(X[w+4],X[w+5]+0.6,X[w+6]); if(J.b>=0){ w=(k*PL.nr+J.b)*RW; put(X[w],X[w+1],X[w+2]); } } }
+    else if(shot&&shot.cam&&VIEW.mode==="race"){ const add=i=>{ const r=VIEW.rs[i]; if(!r||!r.pos) return; put(r.pos.x,r.pos.y,r.pos.z); if(r.crash){ if(r.bikeP) put(r.bikeP.x,r.bikeP.y+0.6,r.bikeP.z); return; } wayOf(r,Math.min(10,(shot.max||8)+1.5),WL,24); for(let q=0;q<24;q++) put(WL[q*3],WL[q*3+1],WL[q*3+2]); };
+      add(shot.subj>=0?shot.subj:VIEW.leaderIdx()); if(shot.victim!=null) add(shot.victim); if(shot.type==="crash"&&VIEW.marshal&&VIEW.marshal.grp.visible){ const m=VIEW.marshal.grp.position; if(Math.hypot(m.x-shot.cam.x,m.z-shot.cam.z)<40) put(m.x,m.y+1.2,m.z); }
+      if(shot.type==="turn1"){ let q=0; for(let i=0;i<VIEW.rs.length&&q<4;i++) if(i!==shot.subj&&rankOf(i)<5){ add(i); q++; } }
+      if(shot.type==="bcast"){ let q=0; const D=VIEW.rs[shot.subj]?VIEW.rs[shot.subj].D||0:0; for(let i=0;i<VIEW.rs.length&&q<4;i++) if(i!==shot.subj&&Math.abs((VIEW.rs[i].D||0)-D)<30){ add(i); q++; } } }
+    WAY.n=n; return WAY; }
 
   /* the finish tower (the flagger's stand) and the finish arch's two steel legs (0.36 m boxes, 7.6 m tall, either side of the lane: r3d-world.js finishBuild) are solid things the dirt
      grid does not know: no fixed camera stands inside or against them (milestone 2, QD look #10: a leg filled 12% of a jump camera's frame) */
@@ -238,27 +344,27 @@ export function createCams(VIEW){
     for(const d of dists) for(let k=0;k<16;k++){ const a=k/16*PI*2, p=inFloor({x:cx+Math.cos(a)*d,z:cz+Math.sin(a)*d}), dd=Math.hypot(p.x-cx,p.z-cz);
       if(dd<d*0.6) continue;
       if(avoid&&avoid.some(o=>Math.hypot(p.x-o.x,p.z-o.z)<o.d)) continue;   /* too close to someone who must be in the frame */
-      const cd=clearDist(VIEW.C,p.x,p.z); if(cd<1.2||blocked(p.x,p.z,0.8)) continue;
+      const cd=clearDist(VIEW.C,p.x,p.z); if(cd<(side===undefined?1.2:2.4)||blocked(p.x,p.z,0.8)) continue;   /* (brief 84: a crash's lens, side given or null: 2.4 m from the lane, a bike going by filled a third of the picture) */
       const ahead=((p.x-cx)*fdir.x+(p.z-cz)*fdir.z)/dd; cand.push({p:p,cd:cd,sc:Math.min(cd,3.5)*1.2-Math.abs(dd-want)*0.4+ahead*0.9+(side?side.w*side.sg*(((p.x-cx)*side.lx+(p.z-cz)*side.lz)/dd):0)}); }
     cand.sort((a,b)=>b.sc-a.sc);
     let best=null, bs=-1e9;
     for(const c0 of cand){ if(c0.sc<=bs) break;
       const base=terrainAt(c0.p.x,c0.p.z,fy); let hi=0;
-      for(const h of heights){ if(c0.sc-hi*0.8<=bs) break; const q=safeCam(new THREE.Vector3(c0.p.x,base+h+(c0.cd<3?1:0),c0.p.z),1.2); if(targets.every(t=>sees(q,t))){ bs=c0.sc-hi*0.8; best=q; break; } hi++; } }
+      for(const h of heights){ if(c0.sc-hi*0.8<=bs) break; const q=safeCam(new THREE.Vector3(c0.p.x,base+h+(c0.cd<3?1:0),c0.p.z),1.2); if(targets.every(t=>sees(q,t)&&(side===undefined||clearTo(q.x,q.y,q.z,t.x,t.y,t.z)))){ bs=c0.sc-hi*0.8; best=q; break; } hi++; } }
     return best;
   }
   /* the crash camera: close (about 9.5 m from where the rider lands), low, looking over the riders passing the crash, beside or a little ahead of
      the crash so the rider tumbles toward the lens */
-  function crashCam(s,ex0,sg){   /* (ex: where the fallen rider is now: a walker off the track's edge, the lens takes him in with the rest; fix12: a point or a list of points: the others down in the same pile-up) */
+  function crashCam(s,ex0,sg,who){   /* (who: the fallen rider; a lens is worked out before its shot is on the screen, brief 84) (ex: where the fallen rider is now: a walker off the track's edge, the lens takes him in with the rest; fix12: a point or a list of points: the others down in the same pile-up) */
     const exA=ex0?(Array.isArray(ex0)?ex0:[ex0]):null, ex=exA&&exA.length?exA[0]:null;
     /* (the crash shot holds for the whole sequence: the rider lands up to 6 m past the plan's spot, the bike slides on, he walks back to it: the spot looks at the middle of that, 4.5 m on, and sees the bike's end of it too) */
     /* (number 5: a fall on the START straight has no place on the lap: race3d.js gives it s = 0, the finish line, and on a real track that lies anywhere: the lens stood 35 m off, behind a jump. The spot is then made round the
        fallen rider's own place on the way from the gate, his race distance; crash.s === 0: also when the fall began on the start straight and he slid onto the lap) */
-    const kS=shot&&shot.type==="crash"?VIEW.rs[shot.subj]:null, oS=!!(kS&&VIEW.C.S&&VIEW.C.S.n&&(kS.onStart||kS.crash&&kS.crash.s===0)), pS=d=>{ const p=pathAt(Math.max(0,kS.D||0)+d,0,{}); p.y=0; return p; };
+    const kS=who||(shot&&shot.type==="crash"?VIEW.rs[shot.subj]:null), oS=!!(kS&&VIEW.C.S&&VIEW.C.S.n&&(kS.onStart||kS.crash&&kS.crash.s===0)), pS=d=>{ const p=pathAt(Math.max(0,kS.D||0)+d,0,{}); p.y=0; return p; };
     const f=oS?pS(3):MX.Course.frame(VIEW.C,s+4.5,tmpO), tgt=new THREE.Vector3(f.x,(oS?f.g:MX.Course.ground(VIEW.C,s+4.5,0))+0.7,f.z), fe=oS?pS(6):MX.Course.frame(VIEW.C,s+8,{}), t2=new THREE.Vector3(fe.x,(oS?fe.g:MX.Course.ground(VIEW.C,s+8,0))+0.5,fe.z);
     /* a rider who walks off the track (out) walks to the side away from the bike: the lens stands on the bike's side, so he walks away from it across the frame and never past it */
     const sd=sg?{lx:-Math.sin(f.th),lz:Math.cos(f.th),sg:sg,w:1.8}:null;
-    return spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},exA?[tgt,t2].concat(exA):[tgt,t2],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd)||(exA&&exA.length>1?spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},[tgt,t2,ex],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd):null)||spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},ex?[tgt,ex]:[tgt],[8,9.5,11.5,14],[2.4,3.6,5.5,8],9.5,null,sd)||(oS?safeCam(new THREE.Vector3(f.x-Math.cos(f.th)*9,f.g+6,f.z-Math.sin(f.th)*9),1.2):trackCam(s+5,2.4,[6,8.5,11,14,18],3.2,5));
+    return spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},exA?[tgt,t2].concat(exA):[tgt,t2],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd)||(exA&&exA.length>1?spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},[tgt,t2,ex],[9,10.5,12,14.5],[2.4,3.6,5.5,8],10,null,sd):null)||spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},ex?[tgt,ex]:[tgt],[8,9.5,11.5,14],[2.4,3.6,5.5,8],9.5,null,sd)||(ex?spotCam(f.x,f.z,f.y,{x:Math.cos(f.th),z:Math.sin(f.th)},[ex],[8,9.5,11.5,14],[1.7,2.4,3.6,5.5,8],9.5,null,sd):null)||(oS?safeCam(new THREE.Vector3(f.x-Math.cos(f.th)*9,f.g+6,f.z-Math.sin(f.th)*9),1.2):trackCam(s+5,2.4,[6,8.5,11,14,18],3.2,5));   /* (the last but one: him alone, whatever is round him) */
   }
   /* the yellow lap: the marshal waving the flag and the riders coming into the section, both in sight */
   function yellowCam(ys){
@@ -277,22 +383,33 @@ export function createCams(VIEW){
     for(const sd of [1,-1]){ const p=inFloor({x:g.x+fx*fwd+rx*lat*sd,z:g.z+fz*fwd+rz*lat*sd}), cd=clearDist(VIEW.C,p.x,p.z); if(cd>bd){ bd=cd; best=p; } }
     return new THREE.Vector3(best.x,terrainAt(best.x,best.z,g.y)+ht+(bd<2?2.5:0),best.z);
   }
-  function turn1Cam(){
+  function secondTo(li){ let b=-1, bd=-1e9; const rs=VIEW.rs, D=rs[li]?rs[li].D:0; for(let i=0;i<rs.length;i++){ const o=rs[i]; if(i===li||o.gone||o.crash||!o.pos) continue; if(o.D<=D&&o.D>bd){ bd=o.D; b=i; } } return b; }
+  function turn1Cam(){ const p0=turn1Spot(), li=VIEW.leaderIdx(), r=li>=0?VIEW.rs[li]:null; if(!r||!r.pos||VIEW.mode!=="race") return p0; const bi=secondTo(li), b=bi>=0?VIEW.rs[bi]:null;   /* (brief 84: looked through first: the leaders all the way through the turn) */
+    steelNow(); wayOf(r,HOLE.T,WA); if(b) wayOf(b,HOLE.T,WB); const V=viewFrom(p0.x,p0.y,p0.z,!!b); if(V.v>=0.9&&V.a>=0.9&&V.b>=0.85&&Math.hypot(p0.x-WA[12],p0.z-WA[14])<34) return p0; return goodSpot(r,b,(VIEW.C.hsD||60)-(r.D||0),HOLE)||p0; }
+  function turn1Spot(){
     let f; if(VIEW.C.S.n){ f=MX.Course.startFrame(VIEW.C,Math.max(0,VIEW.C.Ls-16),tmpO); } else f=MX.Course.frame(VIEW.C,VIEW.C.join+Math.max(10,VIEW.C.hsD-16),tmpO);
     const side=-Math.sign(f.k||1)||1;
     for(const dist of [14,20,26]){ const lat=side*(f.hw+dist), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(clear(VIEW.C,x,z,2)){ const p=inFloor({x:x,z:z}); return new THREE.Vector3(p.x,terrainAt(p.x,p.z,f.y)+6.5,p.z); } }
     const p=inFloor({x:f.x+20,z:f.z+20}); return new THREE.Vector3(p.x,terrainAt(p.x,p.z,0)+6.5,p.z);
   }
   /* the line: from beyond it, low, across the track from the flagger: the riders come at the lens over the stripe, the flagger and the
-     flag up on the tower behind them */
-  function lineCam(){ const fin=VIEW.world.fin, f=MX.Course.frame(VIEW.C,0,{}), th=f.th, sd0=-Math.sign(fin.lat||1);
-    /* it must see the riders coming to the line and the flag over any jump or landing just past it (polish: at a traced track with a
-       jump right after the line the lens saw only the landing's back); the first spot that does, from the classic low one up */
-    const T0=[secPt(0,1),secPt(-22,1),fin.flagAt.clone().add(v3.set(0,1.2,0))];
-    for(const h of [1.6,2.4,3.6,5.5,8]) for(const fw of [11,8,15,20]) for(const sd of [sd0,-sd0]){ const lat=sd*(f.hw+3.5);
-      const p=inFloor({x:f.x+Math.cos(th)*fw-Math.sin(th)*lat,z:f.z+Math.sin(th)*fw+Math.cos(th)*lat}); if(clearDist(VIEW.C,p.x,p.z)<1.5) continue;
-      const c=safeCam(new THREE.Vector3(p.x,terrainAt(p.x,p.z,f.y)+h,p.z),1.2); if(T0.every(t=>sees(c,t))) return c; }
-    const lat=sd0*(f.hw+3.5), p=inFloor({x:f.x+Math.cos(th)*11-Math.sin(th)*lat,z:f.z+Math.sin(th)*11+Math.cos(th)*lat}); return safeCam(new THREE.Vector3(p.x,terrainAt(p.x,p.z,f.y)+5.5,p.z),1.2); }
+     flag up on the tower behind them (a track with a jump there: lineSpot) */
+  function lineCam(){ const fin=VIEW.world.fin; return (fin.__line||(fin.__line=lineSpot())).clone(); }   /* (one place a track, looked for once) */
+  /* (brief 84) looked through like every other fixed lens: the winner's way over the line, from 3.6 s before it to 2.4 s after it, on the ground or on the arc of his jump (a real finish line lies on a jump or right behind one:
+     from low beyond it the lens saw the jump's back and no winner), a little to both sides of the middle; the second round the flag counts most. The classic low place is taken when it sees him all the way; else the lowest,
+     nearest one that sees most. Worked out at the gate (camera()), a few milliseconds, once a track */
+  function lineSpot(){ const C=VIEW.C, fin=VIEW.world.fin, f=MX.Course.frame(C,0,{}), cs=Math.cos(f.th), sn=Math.sin(f.th), sd0=-Math.sign(fin.lat||1), W=[], o={}, L=[]; let sum=0; steelNow();
+    const v=s=>Math.max(4,MX.Course.vAt(C,MX.Course.wrap(C,s)))*0.4, put=(t,s0)=>{ const s=MX.Course.wrap(C,s0), g=MX.Course.frame(C,s,o), a=MX.Course.airAt(C,s), w=t<-1.9?0.6:t<-0.9?1:t<0.6?2.4:0.6; let y=MX.Course.ground(C,s,0); if(a&&a.y>y) y=a.y; W.push(g.x,y+1,g.z,w,-Math.sin(g.th)*0.4*g.hw,Math.cos(g.th)*0.4*g.hw); sum+=w; };
+    for(let q=0,s=0;q<=9;q++){ put(-0.4*q,s); s-=v(s); } for(let q=1,s=v(0);q<=6;q++){ put(0.4*q,s); s+=v(s); }
+    const see=(p,all)=>{ let n=0; for(let i=0;i<W.length;i+=6){ let a=0; if(!all) a=clearTo(p.x,p.y,p.z,W[i],W[i+1],W[i+2]); else for(let e=-1;e<=1;e+=2) for(let h=0;h<2;h++) a+=0.25*clearTo(p.x,p.y,p.z,W[i]+e*W[i+4],W[i+1]+(h?0.45:-0.2),W[i+2]+e*W[i+5]); n+=a*W[i+3]; } return n/sum; };
+    const spot=(h,fw,m,sd)=>{ const lat=sd*(f.hw+m), p=inFloor({x:f.x+cs*fw-sn*lat,z:f.z+sn*fw+cs*lat}); return clearDist(C,p.x,p.z)<1.5||blocked(p.x,p.z,0.8)?null:safeCam(new THREE.Vector3(p.x,terrainAt(p.x,p.z,f.y)+h,p.z),1.2); };
+    const H=[1.6,2.4,3.6,5.5,8], F=[11,8,15,20,26], M=[3.5,7,11];
+    for(let a=0;a<H.length;a++) for(let b=0;b<F.length;b++) for(let c=0;c<M.length;c++) for(let d=0;d<2;d++){ const p=spot(H[a],F[b],M[c],d?-sd0:sd0); if(!p) continue; const k=0.03*a+0.012*b+0.02*c+0.03*d, x=see(p,false); if(x>0.995&&see(p,true)>0.97) return p; L.push({p:p,k:k,x:x-k}); }
+    if(!L.length){ const lat=sd0*(f.hw+3.5), p=inFloor({x:f.x+cs*11-sn*lat,z:f.z+sn*11+cs*lat}); return safeCam(new THREE.Vector3(p.x,terrainAt(p.x,p.z,f.y)+5.5,p.z),1.2); }
+    L.sort((a,b)=>b.x-a.x); let bp=L[0].p, bs=-1e9; for(let i=0;i<L.length&&i<12;i++){ const p=L[i].p, x=see(p,true)-L[i].k+(clearTo(p.x,p.y,p.z,fin.flagAt.x,fin.flagAt.y+1.2,fin.flagAt.z)?0.04:0); if(x>bs){ bs=x; bp=p; } }
+    return bp; }
+  /* does the lens at the line see rider r from now until he is there (tw s)? (he may have to go behind the jump before the last straight once more) */
+  function lineSees(r,tw){ const p=VIEW.world.fin&&VIEW.world.fin.__line; if(!p||!r.pos) return true; steelNow(); wayOf(r,tw,WA); const V=viewFrom(p.x,p.y,p.z,false); return V.a>=0.8&&V.v>=0.88; }   /* (in sight at the cut, and behind something for one look of nine at most: a leg of the arch) */
   /* a corner: low inside the berm, a little before the apex, so the riders rail it toward the lens (memoised: the spot does not depend on the rider) */
   function cornerCam(c){
     if(c.spot!==undefined) return c.spot||null;
@@ -333,17 +450,20 @@ export function createCams(VIEW){
   /* fix12: the others down in the same pile-up (within 20 m along the track): the crash shot takes them in with the first (a gate pile-up of five is one picture, not one rider and four off-screen) */
   function CR_slide(c){ const v=Math.min(18,Math.max(3,c.v0||6)), a=Math.min(9.5,Math.max(2.6,c.a||7.5)); return v*v/(2*a); }
   function grpPts(i){ const k=VIEW.rs[i], out=[]; if(!k) return null; VIEW.rs.forEach((o,q)=>{ if(q===i||!o.pos||!(o.crash||o.crashPlan)||(o.gone&&!o.crash)) return; if(Math.abs((o.D||0)-(k.D||0))>20) return; out.push(o.pos.clone().add(v3.set(0,0.3,0))); }); return out.length?out.slice(0,3):null; }
+  /* where rider i comes to rest (known when his fall is planned: he slides 10 to 40 m), then the others who are down there: what the crash lens must see */
+  function restPts(i){ const k=VIEW.rs[i], c=k.crash, pl=k.crashPlan||k.livePlan, D=pl&&pl.Dc!=null?pl.Dc:c&&c.a?c.D+CR_slide(c):null, g=grpPts(i); if(D==null) return g; const q=pathAt(D,0,{}); return [new THREE.Vector3(q.x,q.g+0.7,q.z)].concat(g||[]); }
   function crashCand(i,order){
     const k=VIEW.rs[i], c=k.crash, pl=k.crashPlan, cs=c?(c.s!=null?c.s:(k.s||0)):pl.s, kind=c?c.kind:pl.kind, sdr=(c?c.side:pl.side)||0;
     const SL=c&&c.v0?CR_slide(c):(pl&&pl.Dc!=null&&pl.D!=null?pl.Dc-pl.D:0), sh=Math.min(5,Math.max(0,0.18*SL-1));   /* (fix12: a long slide: the lens looks a little way down it (a few metres: the respot follows the rest)) */
-    return {type:"crash",subj:i,pri:9.5-(order||0)*0.01,min:1.5,max:1e9,cam:()=>crashCam(cs+sh,grpPts(i),kind==="out"?sdr:0),seq:{cs:cs,kind:kind,sg:kind==="out"?sdr:0,active:!!c,endT:null,spotT:-1e9,key:c?ckey(c):null,n:0},why:"crash",reason:c?"fall":"look-ahead"};
+    return {type:"crash",subj:i,pri:9.5-(order||0)*0.01,min:1.5,max:1e9,cam:()=>crashCam(cs+sh,restPts(i),kind==="out"?sdr:0,k),seq:{cs:cs,kind:kind,sg:kind==="out"?sdr:0,active:!!c,endT:null,spotT:-1e9,key:c?ckey(c):null,n:0},why:"crash",reason:c?"fall":"look-ahead"};
   }
   /* the crashes the picture should show, first-down first; the last 20 s of the last lap belong to the leader and the podium */
   function crashCands(){
-    const rs=VIEW.rs, out=[], lead=VIEW.leaderIdx(), r=lead>=0?rs[lead]:null; let f20=false;
-    if(r&&!r.onStart&&VIEW.lapPlan&&VIEW.lapPlan.over&&VIEW.lapPlan.n>=VIEW.lapNo) f20=(VIEW.C.L-r.s)/Math.max(4,r.v)<20;
+    const rs=VIEW.rs, out=[], lead=VIEW.leaderIdx(), r=lead>=0?rs[lead]:null, M=bigNow(); let f20=false;
+    if(r&&!r.onStart&&finalLap()) f20=(VIEW.C.L-r.s)/Math.max(4,r.v)<20;
     const ord=[];
     rs.forEach((k,i)=>{ if(k.gone&&!k.crash) return;
+      if(M&&(k.crash||k.crashPlan)&&!inBig(i,M)&&!(k.crash&&MINE.get(i)===ckey(k.crash))&&!(shot&&shot.type==="crash"&&shot.subj===i)) return;   /* (brief 84: the race first) */
       if(k.crash){ if(crashShown.get(i)===ckey(k.crash)&&!(shot&&shot.type==="crash"&&shot.subj===i&&shot.seq&&!shot.seq.over)) return; if((+VIEW.T||0)-k.crash.T>5&&!(shot&&shot.type==="crash"&&shot.subj===i)) return; ord.push([k.crash.T,i]); }   /* (a fall of more than 5 s ago is yesterday's news: its replay may still come) */
       else if(k.crashPlan&&!k.gone&&!k.onStart&&k.lapN>=k.crashPlan.lap){ const d=MX.Course.wrap(VIEW.C,k.crashPlan.s-k.s); if(d>0&&d<Math.max(8,k.v*(k.crashPlan.lead||1.8))) ord.push([1e9+d,i]); } });   /* (brief 98: the lens is there for the mistake: a jump gone wrong from the take-off on) */
     ord.sort((a,b)=>a[0]-b[0]).forEach((e,q)=>{ const c=crashCand(e[1],q); if(f20&&e[1]!==lead&&rankOf(e[1])>2) c.pri=7; out.push(c); });
@@ -353,24 +473,28 @@ export function createCams(VIEW){
   /* THE CEO, 2026-12-24: "when the rider gets back on his bike and starts to bike up, we don't need to see that whole process like once in a while. You don't need a special camera view for him": the shot shows the fall and the
      rider down, about 4 s, then the race again. One fall in eight (by the rider and the lap: the same on every screen) is followed until he rides off, with this same camera, 16 s at most. */
   const getUpToo=(i,c)=>c.kind==="remount"&&(seatOf(i)*73+(c.lap|0)*151)%8===0;
+  /* the lens' next place, round the man where he is now (he slides 10 to 40 m: round a turn, under a bridge) */
+  function manCam(k,sq,P){ const c=k.crash, l=c&&c.rD!=null?MX.Course.atD(VIEW.C,Math.max(0,c.rD),{}):null, s=l&&!l.onStart?MX.Course.wrap(VIEW.C,l.s-4.5):c&&c.s!=null?c.s:sq.cs; return crashCam(s,P||k.pos.clone().add(v3.set(0,0.3,0)),sq.sg||0,k); }   /* (P: what it must see: him, or him and his bike) */
   /* the sequence's own clock: what the director does while the crash shot is up. Returns true when it acted (the shot is changed or ends) */
   function crashSeq(){
     const sq=shot.seq, k=VIEW.rs[shot.subj], T0=+VIEW.T||0; if(!sq) return false;
     if(k&&k.crash){ if(!sq.active){ sq.active=true; sq.cs=k.crash.s!=null?k.crash.s:sq.cs; } sq.key=ckey(k.crash); sq.kind=k.crash.kind; sq.endT=null; crashShown.set(shot.subj,sq.key); }
     else if(sq.active&&sq.endT==null) sq.endT=T0;
     let end=false;
+    /* brief 84: something big begins (a pass for the lead ...) while a fall that is not part of it is on the screen: once he is down (1.9 s) the picture goes back to the race and does not return; the replay shows the rest */
+    { const M=bigNow(); if(M&&sq.active&&k&&k.crash&&MINE.get(shot.subj)!==sq.key&&!inBig(shot.subj,M)&&T0-k.crash.T>1.9&&shot.t>(sq.late?2.4:1.6)&&(M.hot||!sq.late)){ if(!sq.late) holdFall(shot.subj,rankOf(shot.subj),M.kind,true); sq.over=true; pickShot(true); return true; } }
     if(sq.active){
-      if(k&&k.crash){ const t=T0-k.crash.T; sq.all=getUpToo(shot.subj,k.crash); if(k.crash.kind==="out"?t>5.4:sq.all?t>16:(t>4.2&&shot.t>2.4)) end=true; }   /* (out: he walks off the track; the script ends at 5.6 s) */
-      else if(!k||k.gone||T0-sq.endT>(sq.all?2.4:0.5)) end=true;   /* a remount: on the bike and riding off */
+      if(k&&k.crash){ const t=T0-k.crash.T; sq.all=!sq.late&&getUpToo(shot.subj,k.crash); if(k.crash.kind==="out"?t>5.4:sq.all?t>16:(t>4.2&&shot.t>(sq.late?3.8:2.4))) end=true; }   /* (out: he walks off the track; the script ends at 5.6 s) */
+      else if(!k||k.gone||(T0-sq.endT>(sq.all?2.4:0.5)&&(!sq.late||shot.t>2.6))) end=true;   /* a remount: on the bike and riding off */
     } else if(shot.t>6.5) end=true;   /* the plan was dropped (a restart of the model): nothing happened */
     if(shot.t>20) end=true;
     /* the fall is in view first; a second fallen rider is cut to while the first is up and away (or has ridden off): at least 4 s on each */
     const nx=nextCrash(shot.subj);
     if(nx>=0&&sq.active&&((k&&k.crash&&T0-k.crash.T>3.2&&shot.t>4)||!(k&&k.crash)||end)){ const c=crashCand(nx,0); c.reason="next fall"; setShot(c); return true; }
     /* the lens must see him: a berm or a landing that came between (he walks back to the bike) moves the spot, once in 2 s at most */
-    if(!end&&shot.cam&&shot.t>1.2&&T0-sq.spotT>2.0&&k&&k.pos){ if(!sees(shot.cam,k.pos,0.15)){ sq.spotT=T0; const nc=crashCam(sq.cs); if(nc&&nc.distanceTo(shot.cam)>1.5){ shot.cam=nc; camS.snap=true; sq.n++; dLog.push({T:+T0.toFixed(2),type:"crash",why:"respot",subj:seatOf(shot.subj),victim:null,story:"",reason:"blocked sight",pri:9.5}); } } }
+    if(!end&&shot.cam&&shot.t>1.2&&T0-sq.spotT>2.0&&k&&k.pos){ if((shot.hid||0)>0.35){ sq.spotT=T0; shot.hid=0; const nc=manCam(k,sq); if(nc&&nc.distanceTo(shot.cam)>1.5){ shot.cam=nc; camS.snap=true; sq.n++; dLog.push({T:+T0.toFixed(2),type:"crash",why:"respot",subj:seatOf(shot.subj),victim:null,story:"",reason:"blocked sight",pri:9.5}); } } }
     /* ... and the frame must hold him (a walker off the track edge, or a camera that came across from the first fallen rider): the camera moves to where it does, once in 1.5 s */
-    if(!end&&shot.cam&&shot.t>1.0&&shot.out>0.7&&T0-sq.spotT>1.5&&k&&k.pos){ sq.spotT=T0; sq.n++; const nc=crashCam(k.crash&&k.crash.s!=null?k.crash.s:sq.cs,k.pos.clone().add(v3.set(0,0.3,0)),sq.sg||0); if(nc&&nc.distanceTo(shot.cam)>1.5){ shot.cam=nc; camS.snap=true; shot.out=0; dLog.push({T:+T0.toFixed(2),type:"crash",why:"respot",subj:seatOf(shot.subj),victim:null,story:"",reason:"out of frame",pri:9.5}); } }
+    if(!end&&shot.cam&&shot.t>1.0&&shot.out>0.7&&T0-sq.spotT>1.5&&k&&k.pos){ sq.spotT=T0; sq.n++; const nc=manCam(k,sq); if(nc&&nc.distanceTo(shot.cam)>1.5){ shot.cam=nc; camS.snap=true; shot.out=0; dLog.push({T:+T0.toFixed(2),type:"crash",why:"respot",subj:seatOf(shot.subj),victim:null,story:"",reason:"out of frame",pri:9.5}); } }
     if(end){ sq.over=true; pickShot(true); return true; }
     return false;
   }
@@ -386,7 +510,7 @@ export function createCams(VIEW){
   function actScan(){
     const T0=+VIEW.T||0, dtS=T0-ACT.T; if(dtS>=0&&dtS<0.25) return; ACT.T=T0; const dtc=dtS>0&&dtS<1?dtS:0.25;
     const rs=VIEW.rs, run=[]; for(let i=0;i<rs.length;i++){ const r=rs[i]; if(r&&!r.gone&&!r.crash&&r.pos&&(!r.onStart||r.D>6)) run.push(r); }   /* (the riders still on the start straight count once they are past the gate: the first seconds have their battles too) */
-    ACT.nRun=run.length; ACT.rank=[]; if(run.length<2){ ACT.list=[]; ACT.top=null; return; }
+    ACT.nRun=run.length; ACT.rank=[]; FRONT[0]=FRONT[1]=FRONT[2]=null; lateSt=null; if(run.length<2){ ACT.list=[]; ACT.top=null; return; }
     run.sort((a,b)=>(b.D-a.D)||(a.k-b.k)); run.forEach((r,q)=>{ ACT.rank[r.k]=q; });
     const last=VIEW.lapNo>=VIEW.lenLaps-1||!!(VIEW.lapPlan&&VIEW.lapPlan.over), early=VIEW.lapNo===1&&run[0].D<((VIEW.C&&VIEW.C.hsD)||0)+60;
     const list=[], live=new Set(), rowP=[];
@@ -406,6 +530,7 @@ export function createCams(VIEW){
       if(sc>0.3&&(isMe(a.k)||isMe(b.k))) sc+=0.03;   /* (a tie-break, and only when he is in it) */
       const kind=pa2>0.25?(q===0?"lead-change":"pass"):(cl>0.25&&prox<0.45)?"closing":q===0?"battle-lead":"battle";
       const st={kind:kind,idx:[a.k,b.k],key:key,score:sc,q:q,gap:gap,gT:gT,near:p.near,chain:2,swapAge:T0-p.swap}; rowP.push({st:st,near:near}); list.push(st);
+      if(q<3) FRONT[q]=st; if(q<10&&!lateSt&&lastLap()&&(st.swapAge<3||(gap<=3&&p.near>1.5))) lateSt=st;
     }
     ACT.pairs.forEach((p,k)=>{ if(!live.has(k)) ACT.pairs.delete(k); });
     /* a run of close pairs: three or more riders running together are a pack (the high shot's story) */
@@ -419,6 +544,56 @@ export function createCams(VIEW){
   /* is rider i (an index) in the action: in a story worth a picture now, or just passed / was passed */
   function inAction(i){ for(let q=0;q<ACT.list.length;q++){ const st=ACT.list[q]; if(st.idx.indexOf(i)>=0&&(st.score>=0.3||st.swapAge<6)) return true; } return false; }
   const rankOf=i=>ACT.rank[i]!=null?ACT.rank[i]:99;
+  /* ---------------- brief 84: THE RACE FIRST, THEN THE FALL ----------------
+     (the CEO: "If theres a major pass or battle happening the same time someone crashes, dont focus on the crash all the time theres always instant replay", and "the focus should continue on the race itself like the
+     holeshot, then cut to the crash".) BIG = what is so big at this moment that a fall somewhere else does not take the picture: the holeshot, until the leader is 3 s past turn 1, and the fight for the lead right
+     after it; a change of the lead (4 s); the first two within 0.55 s or 4.5 m of each other; a pass for second or third (3 s), or two riders within 0.3 s or 3 m for it (side by side, or for the first 10 s: in a stadium third and fourth ride like that for a quarter of the race); on the last lap two riders wheel to wheel
+     for any place in the first ten. The fall of the leader, or of one of the two in that story, IS the story. A fall that had to wait stands in HELD: when the story has let go (or after 9 s of a battle that only
+     goes on) the picture cuts to him if he is still down, about 4 s; the fall itself is kept on a ring of its own (KEPT, at the replay) and shown as an instant replay in the next quiet moment. The voice calls every
+     fall at once, whatever the picture shows (booth.js). */
+  const BIG={T:-1e9,kind:"",a:-1,b:-1,hot:false,end:-1e9}, FRONT=[null,null,null], HELD=[], MINE=new Map(), CUTF=new Map(); let lateSt=null;   /* (MINE: falls that are the story; CUTF: falls the picture has left for good) */
+  const finalLap=()=>{ const f=VIEW.finalLap; return f!=null?f:!!(VIEW.lapPlan&&VIEW.lapPlan.over&&VIEW.lapPlan.n>=VIEW.lapNo)||(VIEW.lenLaps>1&&VIEW.lapNo>=VIEW.lenLaps); };   /* the leader is on his last lap (the race itself says it: race3d.js; it has no lapPlan). Without it the shot of the winner coming to the line never came by itself: the picture waited for the announcer, up to 4 s after the flag */
+  const lastLap=()=>VIEW.finalLap!=null?finalLap():VIEW.flag==="white"||finalLap();   /* (not by the flagger's white flag: he goes by the estimated number of laps, a timed race is mostly one to three longer) */
+  function bigNow(){
+    const T0=+VIEW.T||0; if(VIEW.mode!=="race"||mode!=="auto"){ BIG.kind=""; return null; }
+    if(T0>=BIG.T&&T0-BIG.T<0.2) return BIG.kind?BIG:null; BIG.T=T0; actScan();
+    const li=VIEW.leaderIdx(), r=li>=0?VIEW.rs[li]:null, hs=(VIEW.C&&VIEW.C.hsD)||0, F0=FRONT[0]; let k="", s=null, hot=false;
+    if(r&&!VIEW.finished){ const v=Math.max(6,r.v||0);
+      if(VIEW.lapNo===1&&T0<45&&r.D<hs+3*v){ k="holeshot"; s=F0; hot=true; }
+      else if(F0&&F0.swapAge<4){ k="lead-change"; s=F0; hot=true; }
+      else if(F0&&VIEW.lapNo===1&&T0<60&&r.D<hs+9*v&&F0.gT<0.9){ k="first-lap"; s=F0; hot=F0.gap<=2.2; }
+      else if(F0&&F0.near>1&&(F0.gT<=0.55||F0.gap<=4.5)){ k="battle-lead"; s=F0; hot=F0.gap<=2.6; }
+      else { for(let q=1;q<3&&!k;q++){ const f=FRONT[q]; if(!f) continue; if(f.swapAge<3){ k="pass"; s=f; hot=true; } else if(f.near>1.5&&(f.gap<=2.3||(f.near<10&&(f.gT<=0.3||f.gap<=3)))){ k="battle"; s=f; hot=f.gap<=2.0; } }
+        if(!k&&lateSt){ k="last-lap"; s=lateSt; hot=true; } } }
+    if(k){ BIG.kind=k; BIG.a=s?s.idx[0]:li; BIG.b=s?s.idx[1]:-1; BIG.hot=hot; } else if(BIG.kind){ BIG.kind=""; BIG.end=T0; }
+    return BIG.kind?BIG:null; }
+  const inBig=(i,M)=>i===M.a||i===M.b||i===VIEW.leaderIdx()||rankOf(i)===0;
+  /* race3d.js: rider i goes down now (rank: his place on the tower, 0 = the leader) */
+  function fell(i,rank){
+    const k=VIEW.rs[i]; if(!shot||!k||!k.crash) return; STEEL.T=-1e9; steelNow();   /* (the marshal has just been put in his place: the lens must know it) */
+    const M=mode==="auto"&&BIG.kind?BIG:null, rk=rank>=0?rank:rankOf(i);   /* (what was going on as he went down) */
+    if(!M||rk===0||inBig(i,M)){ if(M||rk===0) MINE.set(i,ckey(k.crash)); if(shot.type!=="crash") pickShot(true); return; }
+    if(shot.type==="crash"&&shot.subj===i) return;   /* (the picture is on him already: crashSeq leaves him once he is down) */
+    holdFall(i,rk,M.kind,false); if(shot.type==="chase"&&shot.why==="crash"&&shot.subj===i) pickShot(true); }   /* (the camera that waited behind him for the fall goes back to the race) */
+  function holdFall(i,rk,why,cut){ const c=VIEW.rs[i].crash, key=ckey(c), T0=+VIEW.T||0; crashShown.set(i,key); if(cut) CUTF.set(i,key); const old=HELD.filter(h=>h.i===i&&h.key===key)[0]; if(old) old.cut=old.cut||!!cut; else { HELD.push({i:i,key:key,T:c.T,rank:rk,out:c.kind==="out",cut:!!cut}); if(HELD.length>6) HELD.shift(); }
+    keepFall(i,c.T); dLog.push({T:+T0.toFixed(2),type:"hold",why:"crash",subj:seatOf(i),victim:null,story:why,reason:cut?"back to the race: "+why:"the race first: "+why,pri:0}); }
+  /* how long a fall waits for this story (s) before the picture cuts to him, and before its replay may run: the holeshot to its end; a change of the lead and the last lap's fights as long as they are news; the first
+     lap 5 s (12 s side by side), the lead 9 s (15), second and third 6 s (11). A race that is tight at the front from the gate to the flag still shows its falls */
+  const waitFor=M=>M.kind==="holeshot"||M.kind==="last-lap"?1e9:M.kind==="first-lap"?(M.hot?12:5):M.kind==="battle"||M.kind==="pass"?(M.hot?11:6):M.hot?15:9;
+  /* how many seconds a fallen rider will still be down (the model's hold; the view's fall begins a little before it) */
+  const downFor=c=>c.kind==="out"?c.T+5.4-(+VIEW.T||0):(c.hms!=null&&isFinite(c.hms)?c.T+c.hms/1000:c.T+(c.down<1e8?c.down:4.6))-(+VIEW.T||0);
+  /* the fall that waited gets its picture (true = cut): the story is over for 1.2 s, or it has had its time (waitFor) */
+  function heldTurn(){
+    if(!HELD.length) return false; const T0=+VIEW.T||0, M=bigNow();
+    for(let q=HELD.length-1;q>=0;q--){ const h=HELD[q], k=VIEW.rs[h.i]; if(h.cut||!k||!k.crash||ckey(k.crash)!==h.key||T0-h.T>26||downFor(k.crash)<3) HELD.splice(q,1); }   /* (on his feet in less than 3 s: no picture of him for a blink, the replay tells it) */
+    if(!HELD.length) return false; let b=HELD[0]; for(let q=1;q<HELD.length;q++) if(HELD[q].rank<b.rank) b=HELD[q];
+    if(M?T0-b.T<waitFor(M):T0-BIG.end<1.2) return false;
+    if(lastLap()&&VIEW.C&&(()=>{ const r=VIEW.rs[VIEW.leaderIdx()]; return !r||(VIEW.C.L-(r.s||0))/Math.max(4,r.v||8)<20; })()) return false;   /* (the last 20 s are the leader's and the podium's) */
+    if(shot.type==="gate"||shot.type==="crash"||shot.type==="line"||shot.t<2.0||(shot.why==="holeshot"&&shot.t<shot.min)) return false;
+    HELD.length=0; const c=crashCand(b.i,0), k=VIEW.rs[b.i]; c.seq.late=true; c.reason="the race first, then the fall"; c.min=2.5;
+    c.cam=()=>{ const P=[k.pos.clone().add(v3.set(0,0.3,0))]; if(k.bikeP) P.push(k.bikeP.clone().add(v3.set(0,0.5,0))); return manCam(k,c.seq,P); };
+    setShot(c); return true; }
+
   /* ---------------- the story: what the picture is about ---------------- */
   const KEEP_MIN={crash:4,"lead-change":4.5,pass:4,battle:6,"battle-lead":6,bubble:6,war:8,you:5,leader:5,runaway:5,"white-flag":5,"last-lap":6,section:4,start:3,holeshot:3,yellow:5,checkered:6,podium:6};
   function idxOfSeats(seats){ const o=[]; (seats||[]).forEach(s=>{ const i=VIEW.rs.findIndex(x=>x.seat===s); if(i>=0&&o.indexOf(i)<0) o.push(i); }); return o; }
@@ -426,21 +601,22 @@ export function createCams(VIEW){
   const ridingNow=i=>{ const k=VIEW.rs[i]; return !!k&&!k.gone&&!!k.pos&&(!k.onStart||k.D>6); };   /* (also the riders still on a long start straight, past the gate: a battle there is a story too) */
   /* the shot that tells a story: a pair (the one behind chases, the one ahead is in the frame: the hero chase, or a camera ahead on the track that sees both), a rider alone (the hero chase),
      a crash (the sequence), the line */
+  const rolledOn=()=>VIEW.finished&&RPX.finT>=0&&(+VIEW.T||0)-RPX.finT>3;   /* the winner is 3 s past the line */
   function storyShot(st){
     if(!st) return null; const rs=VIEW.rs, kind=st.kind, idx=st.idx.filter(ridingNow), lead=VIEW.leaderIdx();
     const hold=clamp(st.until-VIEW.T,3,9), base={pri:st.pri,why:"story:"+kind,story:st,reason:st.src,min:Math.min(hold,5.5),max:Math.min(hold+1.5,8.5)};   /* (a booth line can run 12 s: its picture does not: a TV shot is 4-9 s, then another look at the same story) */
     const alone=i=>{ if(i<0||!rs[i]||!rs[i].pos) return null; if(storyAlt%2===1&&running(i)){ const s=mkAct(rs[i],null,"side",base); s.story=st; s.min=base.min; s.max=base.max; return s; } return Object.assign({type:"chase",subj:i},base); };   /* a rider alone: the hero chase, or a long lens beside the line when the first did not hold him */
     const pair=(i,j)=>{ const a=rs[i].D>=rs[j].D?i:j, b=a===i?j:i; if(rs[a].D-rs[b].D>=42) return alone(a); return pairShot(a,b,base,storyAlt)||alone(a); };
     switch(kind){
-      case "start": case "holeshot": case "yellow": return null;   /* the start's wide shot, the holeshot shot and the yellow flag's shot are their own */
-      case "crash": { let ci=st.idx.find(i=>rs[i]&&(rs[i].crash||rs[i].crashPlan)); if(ci==null) ci=nextCrash(-1); if(ci==null||ci<0) return null; const k=rs[ci]; if(!k.crash&&!k.crashPlan) return null; const c=crashCand(ci,0); c.story=st; return c; }
-      case "checkered": case "podium": return lead>=0&&!rs[lead].onStart?Object.assign({type:"line",subj:lead,cam:lineCam},base,{pri:Math.min(st.pri,8.9)}):null;
+      case "start": case "holeshot": case "yellow": case "replay": return null;   /* the start's wide shot, the holeshot shot and the yellow flag's shot are their own */
+      case "crash": { let ci=st.idx.find(i=>rs[i]&&(rs[i].crash||rs[i].crashPlan)); if(ci==null) ci=nextCrash(-1); if(ci==null||ci<0) return null; const k=rs[ci]; if(!k.crash&&!k.crashPlan) return null; { const M=bigNow(); if((M&&!inBig(ci,M)&&!(k.crash&&MINE.get(ci)===ckey(k.crash)))||HELD.some(h=>h.i===ci)||(k.crash&&CUTF.get(ci)===ckey(k.crash))) return null; }   /* (brief 84: the voice calls it, the picture stays on the race) */ const c=crashCand(ci,0); c.story=st; return c; }
+      case "checkered": case "podium": { if(lead<0||rs[lead].onStart) return null; const c=Object.assign({type:"line",subj:lead,cam:lineCam},base,{pri:Math.min(st.pri,8.9)}); return rolledOn()&&(shot&&shot.type==="line"?shot.bad:!clearView(c))?alone(lead)||c:c; }   /* (brief 84: the finish is the line's picture; then he rides on, behind a bridge or a jump, and the camera goes with him) */
       case "you": { /* the booth talks about the person: the picture goes to him only when he is in the action (a battle, a pass); otherwise the camera stays with what is happening (fix 7: the CEO, "not focused on the player") */
         const me=meList().filter(i=>!rs[i].crash&&running(i)); if(!me.length) return null; const q=ACT.list.filter(x=>x.idx.indexOf(me[0])>=0&&x.kind!=="pack").sort((x,y)=>y.score-x.score)[0];
         return q&&(q.score>=0.3||q.swapAge<6)?pair(q.idx[0],q.idx[1]):null; }
       case "leader": case "runaway": case "white-flag": return alone(idx.length?idx[0]:lead);
       case "war": { const w=VIEW.holdInfo&&VIEW.holdInfo.war?VIEW.holdInfo.war.filter(running):idx; const a=w[0]!=null?w[0]:idx[0]; if(a==null) return null; if(w[1]!=null) return pair(w[0],w[1]); return Object.assign({type:"chase",subj:a},base); }
-      case "section": return idx.length?Object.assign({type:"track",subj:idx[0],cam:()=>trackCam(rs[idx[0]].s+Math.max(8,rs[idx[0]].v*2.2),3.4)},base):null;
+      case "section": return idx.length?Object.assign({type:"track",subj:idx[0],cam:()=>goodSpot(rs[idx[0]],null,Math.max(8,rs[idx[0]].v*2.2),ROVE)||trackCam(rs[idx[0]].s+Math.max(8,rs[idx[0]].v*2.2),3.4)},base):null;
       default: {   /* a pass, a battle, a bubble fight, a new leader, the last lap: a pair if there is one */
         if(!idx.length) return lead>=0?alone(lead):null;
         if(idx.length===1) return alone(idx[0]);
@@ -463,13 +639,14 @@ export function createCams(VIEW){
     const st=story; if(!st||st.applied||!shot||mode!=="auto"||VIEW.mode!=="race") return;
     if(VIEW.T>st.until){ story=null; return; }
     if(VIEW.T<st.applyAt) return;
-    const c=storyShot(st); if(!c){ st.applied=true; return; }
+    let c=storyShot(st); if(!c){ st.applied=true; return; }
     const pk=x=>x.victim!=null&&x.subj>=0?pairKey(x.subj,x.victim):null, kk=pk(shot);
-    const samePair=(shot.type==="act"||shot.type==="chase")&&(c.type==="act"||c.type==="chase")&&shot.t>=0.8&&((kk&&kk===pk(c))||(!kk&&pk(c)==null&&shot.subj===c.subj));   /* the picture already shows this pair (a long lens or the chase): the line keeps it, no second cut of the same two riders */
-    const same=shot.story===st||samePair||(shot.type===c.type&&shot.subj===c.subj&&(c.victim==null||shot.victim===c.victim)&&(shot.why===c.why||c.type==="crash"));
+    const samePair=!shot.bad&&(shot.type==="act"||shot.type==="chase")&&(c.type==="act"||c.type==="chase")&&shot.t>=0.8&&((kk&&kk===pk(c))||(!kk&&pk(c)==null&&shot.subj===c.subj));   /* the picture already shows this pair (a long lens or the chase): the line keeps it, no second cut of the same two riders */
+    const same=!shot.bad&&(shot.story===st||samePair||(shot.type===c.type&&shot.subj===c.subj&&(c.victim==null||shot.victim===c.victim)&&(shot.why===c.why||c.type==="crash")));   /* (bad: the director is leaving this shot because he cannot be seen in it, brief 84: without that the line kept the very picture that had lost him) */
     if(same){ shot.story=st; st.applied=true; if(shot.type!=="crash") shot.max=Math.max(shot.max,Math.min(shot.t+(st.until-VIEW.T)+1,samePair&&shot.type==="act"?10:1e9)); return; }
     if(protectedNow(c.pri)){ st.applyAt=VIEW.T+0.3; return; }
     if(c.type==="crash"){ if(shot.type==="crash"&&shot.seq&&shot.seq.active) { st.applied=true; return; } }
+    if(!clearView(c)){ if((st.alt=(st.alt|0)+1)<3){ storyAlt++; st.applyAt=VIEW.T; return; } c=firstClear([c]); }   /* (brief 84: another look at the same story, three at most, then the chase) */
     st.applied=true; c.min=Math.min(c.min,Math.max(2.5,st.until-VIEW.T)); setShot(c);
   }
   /* CAMS.focus({seats, kind, hold | at+until}) : the booth tells the director what its line is about, at the moment the line starts (seats = the game's seats; kind = the story's kind: start, holeshot, pass,
@@ -520,21 +697,21 @@ export function createCams(VIEW){
     o=o||{}; const v=Math.max(7,a.v||0), s0=a.s||0, h=HOLD[style]||HOLD.side;
     const spec={type:"act",style:style,subj:a.k,victim:b?b.k:null,min:h[0],max:h[1],pri:o.pri!=null?o.pri:4,why:o.why||"act",reason:o.reason||"action",score:o.score||0};
     if(o.extra) spec.extra=o.extra;
-    if(style==="side") spec.cam=()=>trackCam(s0+Math.max(9,v*2.5),2.2,[11,14,18,24],4.5,6,1.0);   /* (brief 60: the trackside crew closer and lower, 11-24 m from the lane edge (was 16-34 m) and 2.2 m up (was 3.0): the riders sweep past the lens, the pan has to keep up) */
-    else if(style==="ahead") spec.cam=()=>trackCam(s0+Math.max(14,v*4.4),2.6,[14,18,24,32],4.5,7,1.0);   /* (brief 60: ahead of him, 14-32 m out (was 22-44) and 2.6 m up (was 3.6): he grows in the lens and goes past) */
-    else if(style==="turn"&&o.corner){ spec.corner=o.corner; spec.cam=()=>trackCam(o.corner.sa-2,2.0,[10,13,18,24],4.5,5.5,1.0); }   /* (the lens at the apex, 10-24 m out (brief 60; was 15-33 m), pans with the pair through the turn) */
-    else if(style==="jump"&&o.feat){ spec.feat=o.feat; spec.cam=()=>featCam(o.feat); }
+    if(style==="side") spec.cam=()=>goodSpot(a,b,Math.max(9,v*2.3),SIDE)||trackCam(s0+Math.max(9,v*2.5),2.2,[11,14,18,24],4.5,6,1.0);   /* (brief 60: the trackside crew closer and lower, 11-24 m from the lane edge (was 16-34 m) and 2.2 m up (was 3.0): the riders sweep past the lens, the pan has to keep up) */
+    else if(style==="ahead") spec.cam=()=>goodSpot(a,b,Math.max(14,v*3.8),AHD)||trackCam(s0+Math.max(14,v*4.4),2.6,[14,18,24,32],4.5,7,1.0);   /* (brief 60: ahead of him, 14-32 m out (was 22-44) and 2.6 m up (was 3.6): he grows in the lens and goes past) */
+    else if(style==="turn"&&o.corner){ spec.corner=o.corner; spec.cam=()=>goodSpot(a,b,MX.Course.wrap(VIEW.C,o.corner.sa-2-s0),TURN)||trackCam(o.corner.sa-2,2.0,[10,13,18,24],4.5,5.5,1.0); }   /* (the lens at the apex, 10-24 m out (brief 60; was 15-33 m), pans with the pair through the turn) */
+    else if(style==="jump"&&o.feat){ spec.feat=o.feat; spec.cam=()=>{ const c=featCam(o.feat); if(c){ steelNow(); wayOf(a,JUMP.T,WA); const V=viewFrom(c.x,c.y,c.z,false); if(V.v>=0.85&&V.a>=0.8) return c; } return goodSpot(a,b,MX.Course.wrap(VIEW.C,(o.feat.lip!=null?o.feat.lip:o.feat.from)-s0),JUMP)||c; }; }
     return spec;
   }
   /* the looks a pair can have now and how well each fits (added to the story's priority): a turn or a jump coming up for them is the TV's favourite spot; a long lens beside the line is the
      everyday shot; the camera bike behind them suits a pair with a gap between; the same look twice in a row is worse (no roulette: the choice is the numbers, never a die) */
   function styleFits(a,b,st){
     const v=Math.max(7,a.v||0), gapm=a.D-b.D, st0=a.onStart||b.onStart||gapm>16, out=st0?[]:[{style:"side",fit:0},{style:"ahead",fit:-0.15}];   /* (on the start straight: only the camera bike behind them, and the chase) */
-    out.push({style:"behind",fit:st0?0.4:gapm>=2.5?0.15:-0.6});
+    if(gapm<=9) out.push({style:"behind",fit:st0?0.4:gapm>=2.5?0.15:-0.6});   /* (brief 84: further apart the one in front is a speck from behind: the chase) */
     const nc=st0?null:nextCorner(a.s||0), nf=st0?null:nextFeat(a.s||0);
     if(nc&&cornerCam(nc.c)){ const tt=nc.d/v; if(tt<3.4&&tt>0.6) out.push({style:"turn",corner:nc.c,fit:cornLog.slice(-3).indexOf(nc.c.sa)>=0?-1.0:0.95}); }
     if(nf){ const tt=nf.d/v; if(tt<3.0&&tt>0.3) out.push({style:"jump",feat:nf.f,fit:(featLog.slice(-2).indexOf(nf.f.from)>=0?-1.0:0.4)+(nf.f.big?0.4:0)}); }
-    if(gapm>=2.5&&gapm<=22) out.push({style:"chase",fit:-0.1});   /* (brief 60: the hero chase was a -0.6 last choice: it is the look where the dirt streams under the lens fastest) */
+    if((gapm>=2.5&&gapm<=22)||!out.length) out.push({style:"chase",fit:-0.1});   /* (brief 60: the hero chase was a -0.6 last choice: it is the look where the dirt streams under the lens fastest) */
     out.forEach(f=>{ if(styleLog.length&&f.style===styleLog[styleLog.length-1]) f.fit-=0.9; else if(styleLog.length>1&&f.style===styleLog[styleLog.length-2]) f.fit-=0.4; });
     return out;
   }
@@ -543,7 +720,7 @@ export function createCams(VIEW){
     const rs=VIEW.rs, T0=+VIEW.T||0;
     if(st.kind==="pack"){ const m=st.idx.map(i=>rs[i]).filter(x=>x&&x.pos&&!x.gone); if(m.length<3) return;
       if(T0-lastBlimpT<45) return;   /* the high shot is a once-in-a-while look: not twice within 45 s */
-      L.push({type:"bcast",subj:m[0].k,style:"blimp",pri:3.2+3.0*Math.min(1.4,st.score)-0.3-ix*0.15,min:4.8,max:7.6,why:"pack",reason:"pack of "+m.length,score:st.score}); return; }
+      L.push(Object.assign({type:"bcast",subj:m[0].k,style:"blimp",pri:3.2+3.0*Math.min(1.4,st.score)-0.3-ix*0.15,min:4.8,max:7.2,why:"pack",reason:"pack of "+m.length,score:st.score},crane(m[0]))); return; }
     const a=rs[st.idx[0]], b=rs[st.idx[1]]; if(!a||!b||!a.pos||!b.pos) return;
     const fresh=pairShown.has(st.key)?T0-pairShown.get(st.key):1e9; let base=3.2+3.0*Math.min(1.4,st.score)-ix*0.15;
     if(fresh<PAIR_FRESH&&st.kind!=="pass"&&st.kind!=="lead-change") base-=2.2*(1-fresh/PAIR_FRESH)+0.8;   /* no ping-pong: not back to the pair just shown unless something new (a pass) happened */
@@ -554,7 +731,7 @@ export function createCams(VIEW){
   /* a booth line's pair as a shot: the look follows the story's variant (the first look, then the others when the subject leaves the frame), the best-fitting first */
   function pairShot(fi,bi,base,variant){
     const rs=VIEW.rs, a=rs[fi], b=rs[bi]; if(!a||!b||!a.pos||!b.pos) return null;
-    const fits=styleFits(a,b,null).filter(f=>f.style!=="chase").sort((x,y)=>y.fit-x.fit), f=fits[variant%fits.length];
+    const fits=styleFits(a,b,null).filter(f=>f.style!=="chase").sort((x,y)=>y.fit-x.fit), f=fits[variant%fits.length]; if(!f) return Object.assign({type:"chase",subj:bi,victim:fi},base);
     const o=Object.assign({},base,{pri:base.pri,why:base.why,reason:base.reason,corner:f.corner,feat:f.feat});
     const s=mkAct(a,b,f.style,o); s.story=base.story; s.min=Math.min(base.min,8); s.max=Math.min(base.max,8.5); return s;
   }
@@ -563,12 +740,13 @@ export function createCams(VIEW){
     const rs=VIEW.rs, r=rs[lead];
     if(VIEW.lapNo===1&&r.D<VIEW.C.hsD&&VIEW.C.hsD-r.D<62&&!holeShown&&!(shot&&shot.type==="turn1")) L.push({type:"turn1",subj:lead,pri:9.2,min:4.5,max:8,cam:turn1Cam,why:"holeshot",reason:"holeshot"});   /* the holeshot: never missed */
     crashCands().forEach(c=>L.push(c));   /* a rider going down or down: the whole sequence (see crashSeq) */
-    if(!r.onStart){ const toLine=VIEW.C.L-r.s, tl=toLine/Math.max(4,r.v), over=VIEW.lapPlan&&VIEW.lapPlan.over&&VIEW.lapPlan.n>=VIEW.lapNo;
-      if(tl<3.4&&(over||VIEW.lapNo===VIEW.lenLaps-1||VIEW.lapNo%3===0)) L.push({type:"line",subj:lead,pri:over?10.8:VIEW.lapNo===VIEW.lenLaps-1?7:4,min:3.2,max:over?7:5,cam:lineCam}); }
+    if(HELD.length&&BIG.kind&&BIG.kind!=="holeshot"&&BIG.b>=0&&!(shot&&shot.victim!=null&&pairKey(shot.subj,shot.victim)===pairKey(BIG.a,BIG.b))) actShots({kind:BIG.kind,idx:[BIG.a,BIG.b],key:pairKey(BIG.a,BIG.b),score:1.3,gap:0,swapAge:0,chain:2},0,L);   /* (brief 84) */
+    if(!r.onStart){ const toLine=VIEW.C.L-r.s, tl=toLine/Math.max(4,r.v), over=!VIEW.finished&&finalLap(), tw=over?VIEW.C.Tlap-MX.Course.tAt(VIEW.C,r.s):tl;   /* (tw: the winner is 3.6 s away by the course's own clock; his speed of the moment said 3.4 s when it was 5 to 7) */
+      if(tw<(over?3.6:3.4)&&!(over&&tw>1.2&&!lineSees(r,tw))&&(over||VIEW.lapNo===VIEW.lenLaps-1||VIEW.lapNo%3===0)) L.push({type:"line",subj:lead,pri:over?10.8:VIEW.lapNo===VIEW.lenLaps-1?7:4,min:3.2,max:over?7:5,cam:lineCam}); }
     if(story&&VIEW.T<story.until){ const c=storyShot(story); if(c&&c.type!=="crash") L.push(c); }
     /* the yellow lap: once, the first rider (in running order) about to ride through the yellow section, with the marshal in the frame */
     if(VIEW.yellow&&VIEW.yellow.lap===VIEW.lapNo&&!VIEW.yellow.shown){ const ys=VIEW.yellow.s; let yi=-1;
-      rs.map((k,i)=>i).filter(i=>!rs[i].gone&&!rs[i].crash&&!rs[i].onStart).sort((a,b)=>rs[b].D-rs[a].D).some(i=>{ const k=rs[i], d=MX.Course.wrap(VIEW.C,VIEW.yellow.s0-k.s); if(d>2&&d<Math.max(8,k.v*1.8)&&d<30){ yi=i; return true; } return false; });   /* (milestone 2, QD motion #6: it cut in 4.5 s out and filmed an empty corner for up to 6 s: now about 1.8 s out, the first rider within 30 m) */
+      rs.map((k,i)=>i).filter(i=>!rs[i].gone&&!rs[i].crash&&!rs[i].onStart).sort((a,b)=>rs[b].D-rs[a].D).some(i=>{ const k=rs[i], d=MX.Course.wrap(VIEW.C,ys-k.s); if(d>4&&d<Math.max(12,k.v*1.9)&&d<32){ yi=i; return true; } return false; });   /* (brief 84: from the flag itself, where the lens looks: the zone may begin 50 m before it, and the marshal waved at nobody) */   /* (milestone 2, QD motion #6: it cut in 4.5 s out and filmed an empty corner for up to 6 s: now about 1.8 s out, the first rider within 30 m) */
       if(yi>=0) L.push({type:"track",subj:yi,pri:6.5,min:4.5,max:7,cam:()=>yellowCam(ys),why:"yellow"}); }
     if(urgent) return L;
     /* THE ACTION (fix 7): what the field is doing decides, not who the person is. The best stories of the moment (battles, passes, a rider closing in, a pack), each with the looks that fit it */
@@ -578,10 +756,10 @@ export function createCams(VIEW){
       if(w.length>=2){ const a=w[0].D>=w[1].D?w[0]:w[1], b=a===w[0]?w[1]:w[0]; if(a.D-b.D<42) actShots({kind:"war",idx:[a.k,b.k],key:pairKey(a.k,b.k),score:0.65,gap:a.D-b.D,swapAge:99,chain:2},0,L); }
       else if(w.length===1) L.push({type:"chase",subj:w[0].k,pri:4.4,min:4,max:9,why:"war"}); }
     /* a wide establishing shot of the whole night: once a lap, in a quiet moment (high over the pack, not round any one rider) */
-    if(lapWide!==VIEW.lapNo&&!r.onStart&&(VIEW.lapNo>1||r.D>VIEW.C.hsD+20)&&VIEW.C.kind!==undefined&&motion()!=="off"&&(+VIEW.T||0)-lastBlimpT>12){ const t0=ACT.top&&rs[ACT.top.idx[0]]?ACT.top.idx[0]:lead; L.push({type:"bcast",subj:t0,style:"blimp",pri:5.2,min:4.8,max:7.2,why:"wide",reason:"once a lap"}); }
+    if(lapWide!==VIEW.lapNo&&!r.onStart&&(VIEW.lapNo>1||r.D>VIEW.C.hsD+20)&&VIEW.C.kind!==undefined&&motion()!=="off"&&(+VIEW.T||0)-lastBlimpT>12){ const t0=ACT.top&&rs[ACT.top.idx[0]]?ACT.top.idx[0]:lead; L.push(Object.assign({type:"bcast",subj:t0,style:"blimp",pri:5.2,min:4.8,max:7.2,why:"wide",reason:"once a lap"},crane(rs[t0]))); }
     /* the leader alone from his own eyes now and then (a clear track ahead of him and nobody on his tail), and the chase on him: the last choices, for a quiet moment */
     if(!r.onStart){ if(onbCool<=0&&VIEW.C.kind==="stadium"&&packAround(lead,3.5)===0&&motion()!=="off") L.push({type:"onboard",subj:lead,pri:4.6,min:3.6,max:5.4,why:"leader",reason:"leader's eyes"});
-      const rsd=r.s+Math.max(8,r.v*2.2); L.push({type:"track",subj:lead,pri:2.1,min:4,max:8,cam:()=>trackCam(rsd,3.4),why:"roving"}); }
+      const rsd=r.s+Math.max(8,r.v*2.2); L.push({type:"track",subj:lead,pri:2.1,min:4,max:8,cam:()=>goodSpot(r,null,Math.max(8,r.v*2.2),ROVE)||trackCam(rsd,3.4),why:"roving"}); }
     L.push({type:"chase",subj:lead,pri:2.9,min:5,max:9,why:"lead"});   /* (brief 60: pri 2 -> 2.9) */
     if(!r.onStart&&r.pos){ ["side","ahead"].forEach((sty,ix)=>{ const c=mkAct(r,null,sty,{pri:2.1-ix*0.05,why:"lead",reason:"leader alone"}); if(styleLog.length&&styleLog[styleLog.length-1]===sty) c.pri-=0.9; else if(styleLog.length>1&&styleLog[styleLog.length-2]===sty) c.pri-=0.4; L.push(c); }); }   /* (the leader alone: a long lens beside the line, or ahead of him, as often as the chase: no 20 s of one camera) */
     /* never an empty track: a chase with nobody near it is the last choice; nor a chase with riders right behind the subject (the lens would sit among them) */
@@ -605,13 +783,17 @@ export function createCams(VIEW){
       case "chase": return {type:"chase",subj:subj,pri:2,min:1e9,max:1e9,why:"preset"};
       case "onboard": return r.crash||onbBlocked(subj)?{type:"chase",subj:subj,pri:2,min:1e9,max:1e9,why:"preset"}:{type:"onboard",subj:subj,pri:2,min:1e9,max:1e9,why:"preset"};   /* (milestone 2, QD look #8: a rival alongside the bars was a dithered ghost filling half the lens: the hero chase, whose lens keeps clear of bodies, until he is 2.2 m away for 1.5 s) */
       case "stadium": return {type:"wide",subj:subj,pri:2,min:1e9,max:1e9,why:"preset"};
-      case "broadcast": return {type:"bcast",subj:subj,pri:2,min:1e9,max:1e9,why:"preset"};   /* (milestone 2: the elevated stadium broadcast from the stands, panning and zooming with the pack round the person's rider; it was the trackside long lens) */
+      case "broadcast": if(VIEW.C.kind!=="stadium"&&!r.onStart){ const old=shot&&shot.type==="bcast"?shot.cam:null; return {type:"bcast",subj:subj,pri:2,min:4,max:7.4,cam:()=>craneCam(r)||old,why:"preset"}; } return {type:"bcast",subj:subj,pri:2,min:1e9,max:VIEW.C.kind!=="stadium"?3:1e9,why:"preset"};   /* (brief 84, outdoors: from crane to crane along the lap; the far tower only while he is on the start straight) (milestone 2: the elevated stadium broadcast from the stands, panning and zooming with the pack round the person's rider; it was the trackside long lens) */
       case "trackside": { if(r.onStart) return {type:"gate",subj:subj,pri:2,min:0.1,max:1e9,why:"preset"};   /* milestone 1's "broadcast" button, kept as its own preset: a crane beside the track ahead of the rider, re-picked as he passes it (still on the start path: the gate camera) */
-        const rsd=(r.s||0)+Math.max(10,(r.v||10)*2.6); return {type:"track",subj:subj,pri:2,min:4,max:7.5,cam:()=>trackCam(rsd,3.6,[14,18,23,29],5.5,9),why:"preset"}; }
+        const rsd=(r.s||0)+Math.max(10,(r.v||10)*2.6); return {type:"track",subj:subj,pri:2,min:4,max:7.5,cam:()=>goodSpot(r,null,Math.max(10,(r.v||10)*2.4),ROVE)||trackCam(rsd,3.6,[14,18,23,29],5.5,9),why:"preset"}; }
     }
     return null;
   }
-  function pickShot(force){
+  /* brief 84: the first of the candidates (best first) whose lens sees him; none: the chase on the one behind (always a clear view of him, the other ahead) */
+  function firstClear(L){ let alt=null, n=0; for(let i=0;i<L.length&&i<8&&n<4;i++){ const x=L[i]; if(x.cam) n++; if(clearView(x)) return x; if(!alt||(x.__v||0)>(alt.__v||0)) alt=x; }
+    const q=L[0], rs=VIEW.rs, v=q.victim!=null&&rs[q.victim]&&rs[q.victim].pos&&!rs[q.victim].gone?q.victim:-1, j=v>=0&&rs[v].D<rs[q.subj].D?v:q.subj; if(alt&&alt.__a>=0.65&&alt.__v>=0.65) return alt; if(q.type==="line"&&q.cam) return q;
+    return Object.assign({type:"chase",subj:j,pri:q.pri,min:Math.min(q.min||4,4.6),max:Math.min(q.max||8,8.4),why:q.why,reason:"the clear look",score:q.score},v>=0?{victim:j===v?q.subj:v}:null,q.story?{story:q.story}:null); }
+  function pickShot(force,avoid){
     if(mode!=="auto"&&VIEW.mode==="race"){ const s=lockedShot(); if(s){ if(!force&&shot&&shot.why==="preset"&&shot.type===s.type&&shot.subj===s.subj&&!s.cam){ shot.t=0; return; } setShot(s); return; } }
     const L=candidates(); if(!L.length) return;
     /* NO SHOT ROULETTE: no dice (the same race gets the same cuts); a shot just shown is not cut back to (the last four shots, within 16 s) and the one on the screen that has had its time is
@@ -619,9 +801,10 @@ export function createCams(VIEW){
     const nowT=+VIEW.T||0, rec=recent.filter(x=>nowT-x.T<16&&nowT>=x.T).slice(-4);
     L.forEach((c,qi)=>{ const k=shotKey(c); const cur=shot&&shotKey(shot)===k;
       if(c.pri<8&&!c.story){ if(cur){ if(shot.t>=shot.max) c.pri-=1.6; } else if(rec.some(x=>x.key===k)) c.pri-=2.4; else if(c.feat&&featLog.slice(-2).indexOf(c.feat.from)>=0) c.pri-=0.6; }
+      if(avoid&&k===avoid) c.pri-=4;
       c.pri+=((qi*37+(VIEW.lapNo||0)*11+(c.subj>=0?c.subj:0)*7)%9)*0.004; });   /* (a fixed tie-break, not chance) */
     L.sort((a,b)=>b.pri-a.pri);
-    const c=L[0];
+    const c=firstClear(L);
     if(!force&&shot&&c.type===shot.type&&c.subj===shot.subj&&c.why===shot.why&&c.style===shot.style&&c.victim===shot.victim&&!c.cam&&c.type!=="wide"&&c.type!=="bcast"&&(+VIEW.T||0)-(+shot.T0||0)<8){ shot.t=0; shot.out=0; return; }   /* the same moving camera: just keep it (a TV shot does not run for ever: it is renewed after 8 s, as another look when one fits) */
     if(c.feat){ featLog.push(c.feat.from); if(featLog.length>6) featLog.shift(); }
     if(c.corner){ cornLog.push(c.corner.sa); if(cornLog.length>6) cornLog.shift(); }
@@ -645,15 +828,20 @@ export function createCams(VIEW){
     if(mode!=="auto"){   /* a preset: it holds; the shot is only renewed when its rider changes (a crash out), and the broadcast re-picks its spot as the rider passes */
       if(shot.why==="start"){ if(shot.t>=shot.min) pickShot(true); return; }   /* (the start's wide shot is the picture of any preset too, for its first seconds: the person's rider is in it) */
       const s=lockedShot(); if(!s){ return; }
-      if(shot.why!=="preset"||shot.type!==s.type||shot.subj!==s.subj||(shot.type==="track"&&shot.t>=shot.max)) pickShot(true);
+      if(shot.why!=="preset"||shot.type!==s.type||shot.subj!==s.subj||((shot.type==="track"||(shot.type==="bcast"&&s.cam))&&shot.t>=shot.max)) pickShot(true);
       else if(shot.type==="track"&&shot.cam){ const r=VIEW.rs[shot.subj]; if(r&&r.pos){ dirA.subVectors(shot.cam,r.pos); fwA.set(Math.cos(r.th||0),0,Math.sin(r.th||0)); if(dirA.dot(fwA)<-18||dirA.length()<4.5) pickShot(true); } }
       return; }
     /* THE CRASH SEQUENCE: the shot stays on the fallen rider until he is riding off (or walked off), whatever else is happening (crashSeq) */
-    if(shot.type==="crash"&&shot.seq&&crashSeq()) return;
+    bigNow(); if(shot.type==="crash"&&shot.seq&&crashSeq()) return;
+    if(heldTurn()) return;
     /* the director's own eyes, and the booth's line waiting for a free moment */
     actScan(); scanEvents(); if(story&&!story.applied) applyStory();
     /* (fix 7) a crash, the holeshot, the checkered flag cut in at once; a pass (a story of the director's own eyes) after 1.2 s; anything else that is worth far more than the shot on the screen only after 2.5 s: a TV cut is never under 2.5 s but for a crash or a pass */
-    if(shot.pri<10&&shot.t>0.6){ const L=candidates(true).filter(c=>c.pri>shot.pri+(shot.pri>=9?0.05:0)&&(c.pri>=9.4||((c.pri>=9||c.pri>shot.pri+1.4)&&shot.t>(c.story&&c.story.src==='event'?2.0:2.5)))).sort((a,b)=>b.pri-a.pri); if(L.length){ if(L[0].why==="launch") launched=true; if(!L[0].reason) L[0].reason="interrupt"; setShot(L[0]); return; } }   /* a crash, the holeshot, the checkered flag cut in at once; the white flag or the yellow section over a filler shot */
+    if(shot.pri<10&&shot.t>0.6){ const L=candidates(true).filter(c=>c.pri>shot.pri+(shot.pri>=9?0.05:0)&&(c.pri>=9.4||((c.pri>=9||c.pri>shot.pri+1.4)&&shot.t>(c.story&&c.story.src==='event'?2.0:2.5)))).sort((a,b)=>b.pri-a.pri); if(L.length){ const c=firstClear(L); if(c.why==="launch") launched=true; if(!c.reason) c.reason="interrupt"; setShot(c); return; } }   /* a crash, the holeshot, the checkered flag cut in at once; the white flag or the yellow section over a filler shot */
+    /* (brief 84) something has stood in front of him for 0.4 s, or he has been a speck for 1.3 s: another look at the same story, or the next pick. (Not the flag, not the planned wide shots.) */
+    if((((shot.hid||0)>0.4&&shot.t>0.7)||((shot.small||0)>1.3&&shot.t>2.2&&shot.type!=="bcast"))&&shot.type!=="crash"&&shot.type!=="gate"&&(shot.type!=="bcast"||shot.cam)&&shot.type!=="wide"&&shot.why!=="yellow"&&!(shot.type==="line"&&shot.pri>=10)){
+      const key=shotKey(shot); dLog.push({T:+(+VIEW.T||0).toFixed(2),type:"leave",why:shot.type+":"+(shot.style||""),subj:seatOf(shot.subj),victim:null,story:"",reason:(shot.hid||0)>0.4?"something in front of him":"too small",pri:0}); shot.hid=0; shot.small=0; shot.out=0; shot.bad=true;
+      if(shot.story&&story===shot.story&&VIEW.T<story.until-1){ storyAlt++; story.applied=false; story.applyAt=VIEW.T; story.alt=0; shot.story=null; shot.t=Math.max(shot.t,2.6); applyStory(); if(!story||story.applied) return; } pickShot(true,key); return; }
     /* the start: the wide shot holds the whole field through the first seconds, then the holeshot shot, then the broadcast (nothing else cuts in but a crash) */
     if(shot.why==="start"){
       if(shot.t>=shot.min){ const t1=candidates(true).find(c=>c.type==="turn1"); if(t1){ t1.reason="start done"; setShot(t1); return; } }
@@ -673,7 +861,7 @@ export function createCams(VIEW){
       if(typeof shot.why==="string"&&shot.why.indexOf("story:")===0&&!shot.grace&&shot.out===0&&shot.t<9){ shot.grace=true; shot.max+=2.5; }
       else { if(shot.story&&story===shot.story&&VIEW.T<story.until-3) storyAlt++; pickShot(); return; } }   /* (a line that goes on for over 3 s more after its picture ran out: the next picture is another look at the same story) */
     /* the subject has been out of the frame for over 1.4 s (it went behind scenery or past the lens): another view of the same story, or the next pick */
-    if(shot.out>1.4&&shot.t>=Math.min(shot.min,2.5)&&shot.pri<9){ if(shot.story&&story===shot.story&&VIEW.T<story.until){ storyAlt++; story.applied=false; story.applyAt=VIEW.T; shot.story=null; shot.out=0; applyStory(); if(!story||story.applied) return; } shot.out=0; pickShot(); return; }
+    if(shot.out>1.4&&shot.t>=Math.min(shot.min,2.5)&&shot.pri<9){ shot.bad=true; if(shot.story&&story===shot.story&&VIEW.T<story.until){ storyAlt++; story.applied=false; story.applyAt=VIEW.T; shot.story=null; shot.out=0; applyStory(); if(!story||story.applied) return; } shot.out=0; pickShot(); return; }
     if(shot.t>=shot.min){
       const r=VIEW.rs[shot.subj];
       /* CUT ON THE ACTION (fix 7): the shot has had its minimum and something better is going on (a battle that has grown, a rider closing in) or this one has gone quiet (the pair has come apart): the next pick. Checked twice a second. */
@@ -683,7 +871,7 @@ export function createCams(VIEW){
         if(shot.type==="act"&&key&&(!here||here.score<0.1)&&shot.t>=shot.min+1){ pickShot(); return; } }
       if(shot.feat&&r&&!r.onStart){ const d=MX.Course.wrap(VIEW.C,r.s-shot.feat.to); if(d<VIEW.C.L/2&&d>3){ pickShot(); return; } }
       if(shot.corner&&r&&!r.onStart){ const d=MX.Course.wrap(VIEW.C,r.s-shot.corner.s1); if(d<VIEW.C.L/2&&d>4){ pickShot(); return; } }
-      if(shot.cam&&r&&r.pos&&shot.type!=="crash"&&shot.type!=="line"){ dirA.subVectors(shot.cam,r.pos); fwA.set(Math.cos(r.th||0),0,Math.sin(r.th||0)); const far=shot.type==="track"?18:shot.type==="act"?(shot.style==="side"||shot.style==="ahead"?24:14):6; if(dirA.dot(fwA)<-far||dirA.length()<4.2){ pickShot(); return; } }
+      if(shot.cam&&r&&r.pos&&shot.type!=="crash"&&shot.type!=="line"){ dirA.subVectors(shot.cam,r.pos); fwA.set(Math.cos(r.th||0),0,Math.sin(r.th||0)); const far=shot.type==="track"?18:shot.type==="bcast"?85:shot.type==="act"?(shot.style==="side"||shot.style==="ahead"?24:14):6; if(dirA.dot(fwA)<-far||dirA.length()<4.2){ pickShot(); return; } }
     }
   }
 
@@ -715,9 +903,9 @@ export function createCams(VIEW){
     /* height: above the dirt under the lens, smoothed (the whoops don't bounce it), lifted a little with the bike over a jump, and high enough to see him over a crest */
     const hAir=Math.max(0,(r.oy!=null&&r.gy!=null?r.oy-r.gy:0)), air=K.air.step(hAir,0.25,dt);
     let yT=pc.g+up+0.55*Math.min(3,air)+1.5*K.near;   /* (polish: lifted over his head: a rider's helmet is at 1.7 m) */
-    { let need=-1e9; for(let q=1;q<=3;q++){ const t=q*0.25, px=lerp(E.x,S.x,t), pz=lerp(E.z,S.z,t), g=floorFine(px,pz)+0.28; need=Math.max(need,(g-t*S.y)/(1-t)); } if(need>yT) yT=need; }
+    { let need=-1e9; for(let q=1;q<=3;q++){ const t=q*0.25, px=lerp(E.x,S.x,t), pz=lerp(E.z,S.z,t), g=floorFine(px,pz,S.y)+0.28; need=Math.max(need,(g-t*S.y)/(1-t)); } if(need>yT) yT=need; }
     if(!K.init||snap) K.y.snap(yT); const ys=K.y.step(yT,0.24,dt);
-    E.y=Math.max(ys,pc.g+0.42,floorFine(E.x,E.z)+0.4);
+    E.y=Math.max(ys,pc.g+0.42,floorFine(E.x,E.z,S.y)+0.4); duck(K,S,dt);
     if(VIEW.C.kind==="stadium") inFloor(E);
     /* where to look: the subject in the right third (x 0.30..0.60 of the half screen), the track ahead and the riders in front of him in the rest */
     const tanV=Math.tan(o.fov*PI/360), tanH=tanV*asp, thMin=Math.atan(0.3*tanH), thMax=Math.atan(0.6*tanH);
@@ -776,6 +964,8 @@ export function createCams(VIEW){
     const f=r.fr; if(f&&!r.crash){ const c=Math.cos(f.th), s=Math.sin(f.th), lt=(r.lat||0)+(hm.x-S.x)*-s+(hm.z-S.z)*c, over=Math.abs(lt)-(f.hw-0.35); if(over>0) P+=0.25+over*0.5;
       if(groundNear(r,hm.x-S.x,hm.z-S.z)>gS+0.75) P+=0.35; }
     if(VIEW.C.kind==="stadium"&&VIEW.C.layout.floor){ hw2.x=hm.x; hw2.z=hm.z; inFloor(hw2); if(Math.hypot(hw2.x-hm.x,hw2.z-hm.z)>0.3) P+=0.6; }
+    /* (brief 84: a battle is two riders: a mount from which the one he chases stands behind his own back costs 1.1) */
+    if(shot.victim!=null&&!r.crash){ const q=rs[shot.victim]; if(q&&q.pos&&!q.gone&&q.D>r.D&&q.D-r.D<24){ const dx=q.pos.x-hm.x, dz=q.pos.z-hm.z, L2=dx*dx+dz*dz||1, u=((S.x-hm.x)*dx+(S.z-hm.z)*dz)/L2; if(u>0&&u<1&&hm.y+(q.pos.y+0.35-hm.y)*u-S.y<0.8){ const a=hm.x+dx*u-S.x, b=hm.z+dz*u-S.z; P+=1.1*clamp((0.95-Math.sqrt(a*a+b*b))/0.5,0,1); } } }
     return {cost:P,I:I};
   }
   function rigHero(r,j,dt,snap){
@@ -855,6 +1045,7 @@ export function createCams(VIEW){
     if(!crash){ const keep=(px,py,pz,Dk)=>{ const dx=E.x-px, dy=E.y-py, dz=E.z-pz, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d<Dk&&d>1e-4){ const k=Dk/d; E.x=px+dx*k; E.y=py+dy*k; E.z=pz+dz*k; } };
       keep(S.x,S.y,S.z,1.8); const rsK=VIEW.rs; for(let i2=0;i2<rsK.length;i2++){ const o=rsK[i2]; if(o===r||(o.gone&&!o.crash)||!o.pos) continue; keep(o.pos.x,o.pos.y-0.2,o.pos.z,1.4); }
       E.y=Math.max(E.y,floor); }
+    duck(K,S,dt);
     /* a landing: the camera drops with the bike and comes back (a soft shake) */
     const vy=dt>0?(S.y-K.py)/dt:0; K.py=S.y; if(r.air){ if(!K.wasAir) K.vyMin=0; K.vyMin=Math.min(K.vyMin,vy); }
     if(K.wasAir&&!r.air&&!crash){ K.shkA=clamp(-K.vyMin*0.017,0.03,0.14); K.shkT=0; }
@@ -881,7 +1072,7 @@ export function createCams(VIEW){
      the frame) and zooms OUT at once but IN slowly (an operator catches the action first), the horizon stays level, and a handheld camera wobbles a few hundredths of a degree (deterministic, a function of the
      race clock). It costs a few dozen multiplications a frame. */
   const aF=new THREE.Vector3(), aR=new THREE.Vector3(), aU=new THREE.Vector3(), aV=new THREE.Vector3();
-  const ACT_LENS={side:[7,34],ahead:[7,30],turn:[8,42],jump:[9,52],behind:[26,56]};
+  const ACT_LENS={side:[7,34],ahead:[7,30],turn:[8,42],jump:[9,52],behind:[24,44]};
   function actSubjects(j){ const rs=VIEW.rs, o=[]; const add=i=>{ const q=rs[i]; if(q&&q.pos&&!q.gone&&o.indexOf(q)<0) o.push(q); }; add(j); if(shot.victim!=null) add(shot.victim); if(shot.extra) shot.extra.forEach(add); return o; }
   function rigAct(r,j,dt,snap){
     const K=shot.k, asp=VIEW.W/Math.max(1,VIEW.H), style=shot.style||"side", first=!K.init||snap, port=asp<1, sub=actSubjects(j); if(!sub.length) sub.push(r);
@@ -890,18 +1081,23 @@ export function createCams(VIEW){
     cx/=n; cy/=n; cz/=n; vx/=n; vz/=n; latM/=n;
     /* the eye */
     if(style==="behind"){
-      const vv=Math.max(6,rear.v||0), spread=Math.max(0,front.D-rear.D), back=clamp(7.0+spread*0.6+Math.max(0,vv-12)*0.22,7.5,15), hw=rear.fr?rear.fr.hw:5;
+      const vv=Math.max(6,rear.v||0), spread=Math.max(0,front.D-rear.D), hw=rear.fr?rear.fr.hw:5;
+      if(first||+VIEW.T-(K.bkT||0)>0.3){ K.bkT=+VIEW.T; const m=first?-1:clearDist(VIEW.C,(E.x+rear.pos.x)/2,(E.z+rear.pos.z)/2); K.bkG=m>0.7?Math.max(0.55,(K.bkG||1)-0.15):Math.min(1,(K.bkG||1)+0.08); }   /* (brief 84: in a tight turn the line from the camera bike to the pair crosses the inside of it, the fence and the people there: it closes up) */
+      const back=clamp(5.0+spread*0.35+Math.max(0,vv-12)*0.12,5.4,9)*(K.bkG||1);
       if(first||K.bSide===undefined) K.bSide=latM>0?-1:1;   /* the side of the track's middle */
       const latE=clamp(latM+K.bSide*2.3,-(hw-0.7),hw-0.7);
-      if(first){ K.eD=new Sd(rear.D+vv*0.45-back); K.eL=new Sd(latE); K.eH=new Sd(0); }
+      if(first){ K.eD=new Sd(rear.D-back); K.eD.v=vv; K.eL=new Sd(latE); K.eH=new Sd(0); }   /* (brief 84: from the first frame where it will ride; it began 0.45 s of his speed too far forward, beside the rear rider) */
       const eD=K.eD.step(rear.D+vv*0.45-back,0.45,dt), eL=K.eL.step(latE,0.6,dt), pc=pathAt(eD,eL,pa);   /* (fed forward by his speed: no lag: the camera bike keeps its distance) */
       E.x=pc.x; E.z=pc.z;
       let near=0; for(let i=0;i<VIEW.rs.length;i++){ const o=VIEW.rs[i]; if((o.gone&&!o.crash)||!o.pos) continue; const fo=Math.cos(o.th||0), go=Math.sin(o.th||0); let tq=(E.x-o.pos.x)*fo+(E.z-o.pos.z)*go; tq=clamp(tq,-1.05,1.05);
         let dx=E.x-(o.pos.x+fo*tq), dz=E.z-(o.pos.z+go*tq), d=Math.hypot(dx,dz); if(d<2.4){ if(d<0.35){ dx=-go*0.35; dz=fo*0.35; d=0.35; } const k=(2.4-d)/d; E.x+=dx*k; E.z+=dz*k; near=Math.max(near,1-d/2.4); } }   /* riders are solid: a rider close to the lens pushes it away and lifts it over his head */
       if(VIEW.C.kind==="stadium") inFloor(E);
-      const hAir=Math.max(0,(rear.oy!=null&&rear.gy!=null?rear.oy-rear.gy:0)), gE=floorFine(E.x,E.z), yT=Math.max(pc.g,gE)+2.1+clamp((back-8)*0.12,0,0.7)+0.4*Math.min(2.5,hAir)+1.2*near;
-      if(first) K.eH.snap(yT); E.y=Math.max(K.eH.step(yT,0.35,dt),gE+0.55);
+      const hAir=Math.max(0,(rear.oy!=null&&rear.gy!=null?rear.oy-rear.gy:0)), gE=floorFine(E.x,E.z,rear.pos.y), yT=Math.max(pc.g,gE)+2.1+clamp((back-8)*0.12,0,0.7)+0.4*Math.min(2.5,hAir)+1.2*near;
+      if(first) K.eH.snap(yT); E.y=Math.max(K.eH.step(yT,0.35,dt),gE+0.55); duck(K,rear.pos,dt);
     } else if(shot.cam) E.copy(shot.cam); else E.copy(shot.cam=trackCam(r.s||0,3));
+    /* (brief 84: the shot's own rider is an eighth of the picture's height at least: where the two are too far apart for that, the aim goes toward him and the other may leave the picture) */
+    const dR=Math.max(3,Math.sqrt((r.pos.x-E.x)*(r.pos.x-E.x)+(r.pos.y-E.y)*(r.pos.y-E.y)+(r.pos.z-E.z)*(r.pos.z-E.z))), zk=szK(), capF=2*Math.atan(1.85/(2*dR*(n>1?0.128:0.138)*zk));
+    if(n>1){ const hw=0.62*asp*1.85/(2*0.128*zk), ox=cx-r.pos.x, oz=cz-r.pos.z, o1=Math.sqrt(ox*ox+oz*oz); if(o1>hw){ const k=hw/o1; cx=r.pos.x+ox*k; cz=r.pos.z+oz*k; cy=r.pos.y+(cy-r.pos.y)*k; } }
     /* the aim: a point a third of a second ahead of the riders' middle, followed with the operator's lag (its own angular speed fed forward: the pan keeps up with a pair riding past the lens) */
     const tauP=style==="behind"?0.3:(style==="turn"||style==="jump")?0.2:0.32, lead=0.3;
     /* (the aim also leads the riders' climb and fall: a pair going up a jump face is followed up, not caught late) */
@@ -917,8 +1113,8 @@ export function createCams(VIEW){
     for(let i=0;i<n;i++){ const o=sub[i], fo=Math.cos(o.th||0), go=Math.sin(o.th||0);
       for(let e=-1;e<=1;e+=2) for(let h=0;h<2;h++){ aV.set(o.pos.x+fo*1.15*e-E.x,o.pos.y+(h?1.3:-1.05)-E.y,o.pos.z+go*1.15*e-E.z);
         const z=Math.max(0.8,aV.dot(aF)), ax=Math.abs(Math.atan2(aV.dot(aR),z)), ay=Math.abs(Math.atan2(aV.dot(aU),z)); if(ax>hx) hx=ax; if(ay>hy) hy=ay; } }
-    const lens=ACT_LENS[style]||ACT_LENS.side, need=Math.max(hy,Math.atan(Math.tan(Math.min(hx,1.4))/asp))*2*1.16+0.0175, lo=lens[0], hi=port?Math.min(70,lens[1]*1.5):lens[1], want=clamp(need*R2D,lo,hi);
-    if(first) K.fv=new Sd(clamp(want*1.25,lo,hi)); const fv=K.fv.step(want,want>K.fv.x?0.2:1.4,dt);   /* zooms out fast, in slowly */
+    const lens=ACT_LENS[style]||ACT_LENS.side, need=Math.max(hy,Math.atan(Math.tan(Math.min(hx,1.4))/asp))*2*1.16+0.0175, lo=lens[0], hi=port?Math.min(70,lens[1]*1.5):lens[1], want=Math.min(clamp(need*R2D,lo,hi),Math.max(5,capF*R2D));
+    if(first) K.fv=new Sd(Math.min(clamp(want*1.25,lo,hi),Math.max(5,capF*R2D))); let fv=K.fv.step(want,want>K.fv.x?0.2:1.4,dt); { const mx=Math.max(5,capF*R2D)*1.04; if(fv>mx) fv=K.fv.x=mx; }   /* zooms out fast, in slowly, but never so slowly that he gets small while he rides away (brief 84) */
     K.clip=need*R2D>hi*1.04?(K.clip||0)+Math.max(0,dt):Math.max(0,(K.clip||0)-2*Math.max(0,dt)); if(K.clip>1.4) shot.out=Math.max(shot.out||0,2);   /* the lens cannot hold them (too far apart): the director ends the shot */
     /* a handheld camera's wobble (a long lens shows it most; the camera bike's more): deterministic */
     let wy=0, wp=0; if(motion()==="full"){ const t=+VIEW.T||0, a=(style==="behind"?0.0016:0.0011)*(0.6+fv/45); wy=a*(Math.sin(t*1.9+1.3)*0.6+Math.sin(t*3.7)*0.4); wp=a*(Math.sin(t*2.3+0.4)*0.6+Math.sin(t*4.1+2.0)*0.4); }
@@ -983,21 +1179,23 @@ export function createCams(VIEW){
     if(!sw){ sx=r.pos.x; sy=r.pos.y-1; sz=r.pos.z; sw=1; } sx/=sw; sy/=sw; sz/=sw;
     let ext=0; for(let i=0;i<rs.length;i++){ const o=rs[i]; if((o.gone&&!o.crash)||!o.pos) continue; if(i!==j&&Math.abs((o.D||0)-D0)>30) continue; ext=Math.max(ext,Math.hypot(o.pos.x-sx,o.pos.z-sz)); }
     ext=Math.min(ext,40);
-    const v=r.v||0, th=r.th||0; bT.set(sx+Math.cos(th)*v*0.45,sy+0.6,sz+Math.sin(th)*v*0.45);   /* led by the pack's speed: the pan never trails */
+    const v=r.v||0, th=r.th||0, R=bcastRails(), cr=!R.length&&!!shot.cam;   /* (cr: the crane outdoors, brief 84: near the pack, so the pack may draw the aim only so far that its first rider stays in the picture, and the pan is quicker) */
+    if(cr){ const lim=0.55*asp*1.85/(2*0.082*szK()), ox=sx-r.pos.x, oz=sz-r.pos.z, o1=Math.sqrt(ox*ox+oz*oz); if(o1>lim){ const k=lim/o1; sx=r.pos.x+ox*k; sz=r.pos.z+oz*k; } }
+    const ld=cr?0.55:0.45, tau=cr?0.45:0.9; bT.set(sx+Math.cos(th)*v*ld,sy+0.6,sz+Math.sin(th)*v*ld);   /* led by the pack's speed: the pan never trails */
     /* the eye: a rail in the stands (or the outdoor tower) */
-    const R=bcastRails(); K.bt=(K.bt||0)+Math.max(0,dt);
+    K.bt=(K.bt||0)+Math.max(0,dt);
     if(R.length){
       const eyeOn=(ri,x)=>{ const rl=R[ri], xx=clamp(x,rl.x0,rl.x1), b=BY(xx,rl.z); return bV.set(xx,(b?Math.max(b.y,0):10)+6.5,rl.z); };
       const score=ri=>{ const e=eyeOn(ri,bT.x*0.6), d=Math.hypot(e.x-bT.x,e.z-bT.z), dep=Math.atan2(e.y-bT.y,d)*R2D; return Math.abs(d-55)*0.035+(d<35?(35-d)*0.06:0)+(dep<10?(10-dep)*0.1:0)+(dep>32?(dep-32)*0.1:0)-(ri===K.ri?0.6:0); };   /* across the floor (about 55 m), looking down 10-32 degrees: the far stands behind the pack */
       if(K.ri===undefined||snap){ K.ri=score(0)<=score(1)?0:1; K.bt=0; K.ex=new Sd(clamp(bT.x*0.6,R[K.ri].x0,R[K.ri].x1)); K.init=false; }
       else if(K.bt>5&&R.length>1){ const o=1-K.ri; if(score(o)<score(K.ri)-0.25){ K.ri=o; K.bt=0; K.ex=new Sd(clamp(bT.x*0.6,R[o].x0,R[o].x1)); K.init=false; camS.snap=true; } }   /* a cut to the other side */
       const ex=K.ex.step(clamp(bT.x*0.6,R[K.ri].x0,R[K.ri].x1),3.0,dt); E.copy(eyeOn(K.ri,ex));
-    } else { if(!shot.wide) shot.wide=wideSpot(0); E.copy(shot.wide.pos); }
+    } else if(shot.cam) E.copy(shot.cam); else { if(!shot.wide) shot.wide=wideSpot(0); E.copy(shot.wide.pos); }
     /* the pan and the zoom */
     if(!K.init){ K.tx.snap(bT.x); K.ty.snap(bT.y); K.tz.snap(bT.z); }
-    T.set(K.tx.step(bT.x,0.9,dt),K.ty.step(bT.y,0.9,dt),K.tz.step(bT.z,0.9,dt));
-    const dist=Math.max(8,E.distanceTo(T)), wantW=clamp(ext*1.6+12,est?60:20,est?110:70), hf=2*Math.atan(wantW/2/dist);   /* (the pack over about 60% of the frame's width, as in the CEO's broadcast reference: at ext*2+16 it filled a third) */
-    let vf=clamp(2*Math.atan(Math.tan(hf/2)/Math.max(0.56,asp))*R2D,12,est?50:42);
+    T.set(K.tx.step(bT.x,tau,dt),K.ty.step(bT.y,0.9,dt),K.tz.step(bT.z,tau,dt));
+    const dist=Math.max(8,E.distanceTo(T)), wantW=clamp(ext*1.6+12,est&&!cr?60:cr?26:20,est&&!cr?110:70), hf=2*Math.atan(wantW/2/dist);   /* (the pack over about 60% of the frame's width, as in the CEO's broadcast reference: at ext*2+16 it filled a third) */
+    let vf=clamp(2*Math.atan(Math.tan(hf/2)/Math.max(0.56,asp))*R2D,cr?9:12,est?50:42); if(cr) vf=Math.max(9,Math.min(vf,2*Math.atan(1.85/(2*Math.max(12,E.distanceTo(r.pos))*0.082*szK()))*R2D));   /* (brief 84: from the crane every rider of the pack is a twelfth of the picture's height at least) */
     /* THE LIGHTS IN THE FRAME (milestone 2 polish, director note N6, the CEO's broadcast reference): the establishing frame and the first 5 s of the Broadcast button widen
        (at most 60 degrees) and tilt so the lowest light bank within 26 degrees of the aim sits in the top of the frame, the pack at about a fifth of the height; then the lens closes in */
     let lift=0; const LB=VIEW.world&&VIEW.world.ctx&&VIEW.world.ctx.lightBanks;
@@ -1050,9 +1248,10 @@ export function createCams(VIEW){
     else if(!cr&&sh!=="gate"&&sh!=="line"){ /* the pack round him: the aim moves toward the riders within 12 m of him along the lap, the lens takes them in */
       let gx=0,gy=0,gz=0,gn=0,gd=0; rs.forEach((x,q)=>{ if(q===j||x.gone||!x.pos||x.crash) return; const dd=Math.abs(x.D-r.D); if(dd>14) return; gx+=x.pos.x; gy+=x.pos.y; gz+=x.pos.z; gn++; gd=Math.max(gd,x.pos.distanceTo(r.pos)); });
       if(gn){ const k=Math.min(sh==="jump"||sh==="whoops"?0.2:0.5,gn*0.18); tv4.x+=(gx/gn-tv4.x)*k; tv4.y+=(gy/gn-tv4.y)*k; tv4.z+=(gz/gn-tv4.z)*k; spread=Math.min(sh==="track"?8:14,gd*0.9); } }
+    if(sh!=="crash"&&shot.why!=="yellow"){ const dS=Math.max(4,E.distanceTo(r.pos)), hw=0.5*asp*1.85/(2*(sh==="turn1"||sh==="line"?0.146:0.155)*szK()), ox=tv4.x-r.pos.x, oy=tv4.y-r.pos.y, oz=tv4.z-r.pos.z, o1=Math.sqrt(ox*ox+oz*oz), hw1=Math.min(hw,0.35*dS); if(o1>hw1&&dS>4){ const k=hw1/o1; tv4.x=r.pos.x+ox*k; tv4.y=r.pos.y+oy*k; tv4.z=r.pos.z+oz*k; } }   /* (brief 84: the pack may draw the aim only so far that he stays well inside the picture) */
     tv4.y-=0.3;
     /* the pan: a damped follower with the subject's speed fed forward (no lag behind a fast rider) */
-    const lead=sh==="jump"||sh==="whoops"||sh==="corner"?0.13:0.07, th=r.th||0, vx=Math.cos(th)*(r.v||0)*lead*vel, vz=Math.sin(th)*(r.v||0)*lead*vel;
+    const lead=sh==="jump"||sh==="whoops"||sh==="corner"?0.13:sh==="crash"?0.07:0.17, th=r.th||0, vx=Math.cos(th)*(r.v||0)*lead*vel, vz=Math.sin(th)*(r.v||0)*lead*vel;
     if(!K.init||snap){ K.tx.snap(tv4.x+vx); K.ty.snap(tv4.y); K.tz.snap(tv4.z+vz); K.init=true; }
     const tau=cr?0.18:sh==="jump"||sh==="whoops"?0.1:sh==="corner"?0.12:0.2;
     T.set(K.tx.step(tv4.x+vx,tau,dt),K.ty.step(tv4.y,tau,dt),K.tz.step(tv4.z+vz,tau,dt)); cFocus.copy(T);
@@ -1061,6 +1260,7 @@ export function createCams(VIEW){
     fov=clamp(fov,lo,hi);
     if(dist>16&&(sh==="track"||sh==="jump"||sh==="whoops"||sh==="corner")) fov=Math.min(fov,34);   /* a far camera takes a long lens */
     if(sh==="turn1") fov=clamp(fov,26,64);
+    if(sh!=="crash"&&shot.why!=="yellow"&&r.pos){ const dS=Math.max(4,E.distanceTo(r.pos)); fov=Math.max(6.5,Math.min(fov,2*Math.atan(1.85/(2*dS*(sh==="turn1"||sh==="line"?0.146:0.155)*szK()))*R2D)); }   /* (brief 84: whatever is round him, he is an eighth of the picture's height or more) */
     if(shot.why==="yellow"){ const as=Math.max(0.8,asp); fov=clamp(2*Math.atan((11+spread*0.5)/as/(2*dist))*R2D,14,52); }   /* the yellow section about 12 m across */
     if(sh==="crash"){ /* the crash: framed by the scene's width (the rider, the bike, then the marshal): about 7 m across, never a speck */
       /* (the width across the screen whatever its shape: an upright phone gets the same scene, taller) */
@@ -1131,7 +1331,7 @@ export function createCams(VIEW){
   function recDispose(){
     if(!REC) return;
     if(RP) replayEnd(true);
-    REC=null;
+    REC=null; KEPT.e=null; KEPT.Q.length=0; KEPT.done=false;
   }
   /* one lite sample: a rider's row = [0..2] the bike's position, [3..6] its quaternion, 7 compF, 8 compR, 9 spinF, 10 spinR, 11 mud (-1 none), 12 the bars' turn, 13 red plate,
      14 drawn (0 / 1), 15 the rider's wind, 16 his mud, [17..48] his two blob shadows' matrices, 49 / 50 their opacities, 51 the dirt on his goggle lens, [52..67] the tear-off film's matrix (brief 82: zero-scaled when none), [68..] his NB bone matrices (12 floats each) */
@@ -1201,17 +1401,13 @@ export function createCams(VIEW){
         const i0=Math.max(0,Math.floor((x-r)/GC)), i1=Math.min(GN-1,Math.floor((x+r)/GC)), j0=Math.max(0,Math.floor((z-r)/GC)), j1=Math.min(GN-1,Math.floor((z+r)/GC));
         for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const a=(i+0.5)*GC-x, b=(j+0.5)*GC-z; if(a*a+b*b<r*r&&T[j*GN+i]<L[q+3]) T[j*GN+i]=L[q+3]; } }
       /* the posts (the arch's legs, the gate's ends, the marshal) and what hangs between them (the finish and the start banner: riders and lines pass under) */
-      const P=PL.post, B=PL.bar; P.length=0; B.length=0; const lg=archLegs(), fin=VIEW.world.fin, g=VIEW.gate, m=VIEW.marshal;
-      if(lg){ const y=fin.grp?fin.grp.position.y:0; lg.forEach(p=>P.push(p.x,p.z,0.4,y+7.6)); B.push(lg[0].x,lg[0].z,lg[1].x,lg[1].z,y+5.6,y+7.7); }
-      if(g&&g.grp){ const c=Math.cos(g.th), s=Math.sin(g.th), w=g.gw/2+1.1, x=g.x-0.35*c, z=g.z-0.35*s; P.push(x-s*w,z+c*w,0.4,g.y+7.2,x+s*w,z-c*w,0.4,g.y+7.2); B.push(x-s*w,z+c*w,x+s*w,z-c*w,g.y+4.5,g.y+7.4); }
-      if(m&&m.grp.visible){ const p=m.grp.position; P.push(p.x,p.z,0.5,p.y+2.5); }
-      return true; }
+      steelOf(PL.post,PL.bar); return true; }
     return false; }
   function mapTop(M,x,z){ const a=Math.floor((x-PL.x0)/GC), b=Math.floor((z-PL.z0)/GC); let y=-1e9; for(let j=b-1;j<=b+1;j++) for(let i=a-1;i<=a+1;i++) if(i>=0&&j>=0&&i<GN&&j<GN&&M[j*GN+i]>y) y=M[j*GN+i]; return y; }
   /* 1 = nothing solid between the lens and a point (the last 2 m before the point do not count: it is on that dirt) */
   function lineTo(ex,ey,ez,px,py,pz){
-    const dx=px-ex, dy=py-ey, dz=pz-ez, L2=dx*dx+dz*dz||1, d=Math.sqrt(L2), n=Math.ceil(d/1.1), T=PL.T;
-    for(let k=1;k<n;k++){ const u=k/n; if((1-u)*d<2) break; const i=((ex+dx*u-PL.x0)/GC)|0, j=((ez+dz*u-PL.z0)/GC)|0; if(i>=0&&j>=0&&i<GN&&j<GN&&T[j*GN+i]>ey+dy*u-0.05) return 0; }
+    const dx=px-ex, dy=py-ey, dz=pz-ez, L2=dx*dx+dz*dz||1, d=Math.sqrt(L2), n=Math.ceil(d/1.1), T=PL.T; if(slabHit(ex,ey,ez,dx,dy,dz)) return 0;
+    for(let k=1;k<n;k++){ const u=k/n; if((1-u)*d<2) break; const i=((ex+dx*u-PL.x0)/GC)|0, j=((ez+dz*u-PL.z0)/GC)|0; if(i>=0&&j>=0&&i<GN&&j<GN&&T[j*GN+i]>ey+dy*u-0.05&&!under(ex+dx*u,ez+dz*u,ey+dy*u)) return 0; }
     const P=PL.post, B=PL.bar;
     for(let q=0;q<P.length;q+=4){ const u=((P[q]-ex)*dx+(P[q+1]-ez)*dz)/L2; if(u<0.01||u>0.99) continue; const a=ex+dx*u-P[q], b=ez+dz*u-P[q+1]; if(a*a+b*b<P[q+2]*P[q+2]&&ey+dy*u<P[q+3]) return 0; }
     for(let q=0;q<B.length;q+=6){ const bx=B[q+2]-B[q], bz=B[q+3]-B[q+1], den=dx*bz-dz*bx; if(Math.abs(den)<1e-6) continue; const wx=B[q]-ex, wz=B[q+1]-ez, u=(wx*bz-wz*bx)/den, v=(wx*dz-wz*dx)/den; if(u>0&&u<1&&v>0&&v<1){ const y=ey+dy*u; if(y>B[q+4]&&y<B[q+5]) return 0; } }
@@ -1317,11 +1513,12 @@ export function createCams(VIEW){
     if(mn>-0.8||mx<0.8) return false;
     return {sh:"pass",a:a,b:b,b0:-1e9,b1:1e9,bike:false,ev:tx,t0:t0,t1:tx+1.38,d0:tx-0.75,d1:tx+0.6,pts:[]}; }
   /* a fall that began at T0: from 1.5 s before it (he sees why) until man and bike lie still */
+  const leadOf=l=>clamp(l||0,1.5,2.3);   /* how long before the fall its replay begins (s) */
   function crashOf(i,T0,now,lead){
     const Q=REC.Q; let still=-1, n=0;
     for(let q=1;q<Q.length;q++){ const t=Q[q].T, dt=t-Q[q-1].T; if(t<T0+0.9||!(dt>0)) continue; if(gv(q,i,11)<0.5) { still=t-0.3; break; } const m=Math.hypot(gv(q,i,0)-gv(q-1,i,0),gv(q,i,2)-gv(q-1,i,2))/dt, b=Math.hypot(gv(q,i,14)-gv(q-1,i,14),gv(q,i,16)-gv(q-1,i,16))/dt; if(m<0.7&&b<0.7){ if(++n>=2){ still=t; break; } } else n=0; }
     if(still<0){ if(now<T0+3.5) return null; still=T0+3.1; }
-    const t1=clamp(still+0.45,T0+1.7,T0+3.5); if(now<t1+0.05) return null; const ld=clamp(lead||0,1.5,2.3);   /* (brief 98: the replay starts before the mistake: the take-off of the jump, the touch) */
+    const t1=clamp(still+0.45,T0+1.7,T0+3.5); if(now<t1+0.05) return null; const ld=leadOf(lead);   /* (brief 98: the replay starts before the mistake: the take-off of the jump, the touch) */
     return {sh:"crash",a:i,b:mateOf(i,T0,3.4),b0:T0-0.9,b1:T0+0.25,bike:true,ev:T0,t0:T0-ld,t1:t1,d0:T0-(lead>0?0.85:0.4),d1:T0+(lead>0?0.75:1.0),pts:[]}; }   /* (b: the one he touched, if any: in the picture round the moment) */
   /* the finish: the winner over the line and the man behind him; false when he is more than about a second back (no photo finish), or when the drawn race has somebody else in front at the line (a dead heat the
      setbacks turned round: slow motion would show the wrong man first) */
@@ -1376,7 +1573,8 @@ export function createCams(VIEW){
     const Q=REC.Q, ev=A.ev, ts=PL.t0+LK[0].k0/PHZ, te=PL.t0+LK[0].k1/PHZ; if(Q[0].T>ts+0.25) return false;   /* (the ring has let its first frames go meanwhile) */
     RP={tp:ts,te:te,ts:ts,ev:ev,subj:A.a,i:0,real:0,style:0,A:A,k:o.k||"manual",auto:!!o.auto,fin:!!o.fin||!!VIEW.finished,info:o.info||{},T0:+VIEW.T||0,frames:0,maxReal:14,cut:true,sw:false,b0:null,b1:null,f:0,e0T:0,e1T:0,dtp:0,log:null};
     if(VIEW.FX&&VIEW.FX.group) VIEW.FX.group.visible=false;   /* (the live meshes are re-posed from the ring; the dust and the clods are not recorded) */
-    replays++; camS.snap=true;
+    replays++; camS.snap=true; if(shot&&shot.type==="crash"&&shot.seq&&o.k==="crash"&&shot.subj===A.a) shot.seq.over=true;   /* (brief 84: he has been seen going down twice: after this the race again) */
+    if(KEPT.e&&(!KEPT.done||(o.k==="crash"&&KEPT.e.i===A.a))) keepDrop();   /* (brief 84: a held fall's own recording goes when this replay shows that very fall, or when it is not whole yet: the ring stops now and starts again after the replay, so its last seconds would never come and the picture would stand still) */
     /* where the moment was (for the talk: "in turn three") and where the replay's first frame has him (the tests: within 1 m of the race at that time) */
     const r=VIEW.rs[A.a], gi=REC.ghOff+A.a*GH; let ge=Q[0], g0=Q[0]; for(let q=0;q<Q.length;q++){ if(Q[q].T<=ev) ge=Q[q]; if(Q[q].T<=ts) g0=Q[q]; }
     const sec=VIEW.C&&VIEW.C.L>0?clamp(ge.b[gi+13]/VIEW.C.L,0,1):null;
@@ -1499,17 +1697,31 @@ export function createCams(VIEW){
     if(L>0&&n===L-1&&VIEW.C){ const li=VIEW.leaderIdx(), r=li>=0?VIEW.rs[li]:null; if(r&&!r.onStart){ const tl=(VIEW.C.L-(r.s||0))/Math.max(4,r.v||8); if(tl<11) return true; } }
     return false;
   }
+  /* brief 84: A FALL THE PICTURE DID NOT SHOW (holdFall): its frames, from the mistake before it (1.7 to 2.5 s) to 3.7 s after it, are copied off the ring as they come (four a frame at most: well under a tenth of a millisecond each) and
+     wait, one fall at a time (the biggest), for the next quiet moment: no big story for 2 s, not the last lap, no other replay in the last 30 s, the race's own number of replays not used up, 45 s at the longest.
+     Then it is planned and shown like any other (windowOf, planStep, replayStart): only the frames come from KEPT.Q. */
+  const KEPT={e:null,Q:[],T:0,done:false};
+  function keepDrop(){ if(REC) while(KEPT.Q.length) REC.pool.push(KEPT.Q.pop()); KEPT.Q.length=0; KEPT.e=null; KEPT.done=false; }
+  function keepFall(i,T0){ if(RPX.set==="off"||!REC||REC.R!==VIEW.R) return; const p=RPX.pend.filter(x=>x.k==="crash"&&x.i===i&&Math.abs(x.T-T0)<0.6)[0]; if(!p) return;
+    RPX.pend.splice(RPX.pend.indexOf(p),1); if(JOB&&JOB.src===p) JOB=null; if(KEPT.e&&KEPT.e.sc>=p.sc&&T0-KEPT.e.T<30) return;   /* (a bigger one waits already: this one gets no replay, least of all in the middle of the battle) */ keepDrop(); KEPT.e=p; p.wait=0; KEPT.T=p.T-leadOf(p.info.lead)-0.25; }
+  function keepStep(){ const K=KEPT, Q=REC&&REC.Q; if(!K.e||K.done||!Q) return; let n=0; for(let q=0;q<Q.length&&n<4;q++){ const f=Q[q]; if(f.T<=K.T) continue; if(f.T>K.e.T+3.75){ K.done=true; break; }
+      let c=REC.pool.length?REC.pool.pop():{T:0,b:new Float32Array(REC.total)}; c.T=f.T; c.b.set(f.b); K.Q.push(c); K.T=f.T; n++; } }
+  function onRing(Q,f){ const q=REC.Q; REC.Q=Q; try{ return f(); } finally{ REC.Q=q; } }
+  const quiet=T0=>{ const M=bigNow(), t=+VIEW.T||0; if(M?(M.kind==="lead-change"||M.kind==="pass"||t-T0<waitFor(M)+4):t-BIG.end<=2) return false; return quietShot(); };
+  const quietShot=()=>!HELD.length&&shot&&shot.type!=="crash"&&shot.type!=="line"&&shot.type!=="gate"&&shot.type!=="turn1"&&shot.t>1.5&&!lastLapNear();
   let autoT=0, BUD=1.5;   /* ms of planning a frame: about 9% of the frame's length (1.5 at 60 frames a second, 3 at 30: a slow device must be done in time too) */
   const minRing=()=>+GLB.__mxRpMinN>0?+GLB.__mxRpMinN:6;   /* (a test of a page drawn at 1 frame a second, headless, sets fewer: never the game) */
   const ringOK=()=>{ const Q=REC?REC.Q:null, n=minRing(); return !!Q&&Q.length>=n&&Q[Q.length-1].T-Q[0].T>=(n<6?0.5:2.0); };   /* (2 s of race: by time, not by count: a slow device records fewer frames a second) */
   /* a planned job goes on for this frame's share, then starts once the live picture has had its time (ready); true while it is this job's turn */
   function jobTurn(ready,fin){
     const J=JOB; if(!J) return false;
-    if(!REC||REC.R!==VIEW.R||!REC.Q.length||REC.Q[0].T>J.t0+J.k00){ RPX.dbg.late=(RPX.dbg.late|0)+1; JOB=null; return false; }   /* (its first frames have left the ring) */
-    if(!J.done){ planStep(J,BUD); return true; }
-    if(!J.ok){ RPX.dbg["no_"+J.k]=(RPX.dbg["no_"+J.k]|0)+1; RPX.why=J.k+": "+J.why; if(J.src) J.src.no=true; JOB=null; return false; }
+    const kq=J.src===KEPT.e&&KEPT.e?KEPT.Q:null, RQ=kq||(REC&&REC.Q);
+    if(!REC||REC.R!==VIEW.R||!RQ.length||RQ[0].T>J.t0+J.k00){ RPX.dbg.late=(RPX.dbg.late|0)+1; JOB=null; if(kq) keepDrop(); return false; }   /* (its first frames have left the ring) */
+    if(!J.done){ if(kq) onRing(kq,()=>planStep(J,BUD)); else planStep(J,BUD); return true; }
+    if(!J.ok){ RPX.dbg["no_"+J.k]=(RPX.dbg["no_"+J.k]|0)+1; RPX.why=J.k+": "+J.why; if(J.src) J.src.no=true; JOB=null; if(kq) keepDrop(); return false; }
     if(!ready||!gateOK()) return true;
-    JOB=null; if(replayStart({A:J,k:J.k,auto:true,fin:fin,info:J.info})&&!fin){ RPX.n++; if(J.k==="jump") RPX.nj++; RPX.pend.length=0; } return true; }
+    if(kq){ if((+VIEW.T||0)-J.src.T>45){ JOB=null; keepDrop(); return false; } if(!quiet(J.src.T)) return true; recClear(); KEPT.Q=REC.Q; REC.Q=kq; KEPT.e=null; KEPT.done=false; RPX.dbg.kept=(RPX.dbg.kept|0)+1; }   /* (the kept frames are the ring now: the replay's end clears it as ever) */
+    JOB=null; const ok=replayStart({A:J,k:J.k,auto:true,fin:fin,info:J.info}); if(ok&&!fin){ RPX.n++; if(J.k==="jump") RPX.nj++; RPX.pend.length=0; } if(!ok&&kq) recClear(); return true; }
   function jobFor(e,A){ const J=newJob(A,e,false); J.src=e; J.k00=0.2; JOB=J; }
   function replayAuto(){
     if(RP||VIEW.mode!=="race") return;
@@ -1525,7 +1737,9 @@ export function createCams(VIEW){
       return;
     }
     if(RPX.set==="off"||mode!=="auto"||!REC||!REC.Q.length){ RPX.pend.length=0; JOB=null; return; }
+    if(JOB&&KEPT.e&&JOB.src===KEPT.e&&RPX.pend.some(x=>!x.no&&x.sc>KEPT.e.sc)) JOB=null;   /* (a bigger moment, shown live just now, goes first) */
     if(JOB){ if(lastLapNear()){ JOB=null; return; } jobTurn(T>=JOB.src.T+JOB.src.wait,false); return; }
+    if(KEPT.e){ const e=KEPT.e; if(T-e.T>45||T<e.T||lastLapNear()) keepDrop(); else if(KEPT.done&&T-RPX.lastT>=30&&RPX.n<rpLimits().max&&quiet(e.T)&&gateOK()&&!RPX.pend.some(x=>x.sc>e.sc)){ const A=onRing(KEPT.Q,()=>KEPT.Q.length>8?windowOf(e,T):false); if(A){ jobFor(e,A); return; } keepDrop(); } }
     if(!RPX.pend.length) return;
     for(let q=RPX.pend.length-1;q>=0;q--){ const e=RPX.pend[q]; if(e.no||T<e.T||T-e.ev>(e.k==="crash"?4.6:e.k==="jump"?4.1:5.6)){ if(!e.no) RPX.why=e.k+": too late"; RPX.pend.splice(q,1); } }   /* (a pass: the ring only has to hold the picture's own moment, windowOf) */
     const L=rpLimits();
@@ -1553,8 +1767,8 @@ export function createCams(VIEW){
   /* ---------------- the camera: the chosen rig, the lens, the safety, then the THREE camera ---------------- */
   function camera(dt){
     if(!shot) return;
-    const sh=shot.type, off=motion()==="off";
-    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off") record();   /* (brief 72: nothing with Instant replays Off) */
+    const sh=shot.type, off=motion()==="off"; if(SG.i>=0&&SG.G&&!off) sightFill(VIEW.mode==="race"?14:60); else if(VIEW.mode!=="race"&&VIEW.C&&VIEW.world&&VIEW.world.fin&&!VIEW.world.fin.__line) lineCam();
+    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off"){ record(); keepStep(); }   /* (brief 72: nothing with Instant replays Off) */
     else if(REC&&!RP&&RPX.set==="off") recDispose();
     let snap=camS.snap||dt<=0;
     const j=shot.subj>=0?shot.subj:VIEW.leaderIdx();
@@ -1596,7 +1810,8 @@ export function createCams(VIEW){
     if(RP) liteApply(RP);   /* brief 72: the replay's frame onto the live meshes, from the lens just placed */
     /* is the person's rider in the frame? (the director brings him back after 5 s out of it: milestone 2) */
     /* is the shot's subject in the frame? (shot.out: seconds he has been out of it: the director ends a shot whose subject is gone, and the tests read it) */
-    if(!RP&&VIEW.mode==="race"&&shot.subj>=0&&sh!=="gate"&&sh!=="wide"&&sh!=="bcast"&&sh!=="line"&&sh!=="onboard"){ const q=VIEW.rs[shot.subj]; if(q&&q.pos){ cam.updateMatrixWorld(); tv3.copy(q.pos).project(cam); shot.out=(tv3.z<1&&Math.abs(tv3.x)<0.98&&Math.abs(tv3.y)<0.98)?0:(shot.out||0)+Math.max(0,dt); } }
+    if(!RP&&VIEW.mode==="race"&&shot.subj>=0&&sh!=="gate"&&sh!=="wide"&&(sh!=="bcast"||shot.cam)&&(sh!=="line"||rolledOn())&&sh!=="onboard"){ const q=VIEW.rs[shot.subj]; if(q&&q.pos){ cam.updateMatrixWorld(); tv3.copy(q.pos).project(cam); shot.out=(tv3.z<1&&Math.abs(tv3.x)<0.98&&Math.abs(tv3.y)<0.98)?0:(shot.out||0)+Math.max(0,dt);
+      shot.wT=(shot.wT||0)+Math.max(0,dt); if(shot.wT>=0.1||shot.seen===undefined){ const d9=shot.wT, sv=seenNow(cam.position.x,cam.position.y,cam.position.z,shot.subj), sz=1.85/(2*Math.max(1,cam.position.distanceTo(q.pos))*Math.tan(camS.fov*PI/360)); shot.seen=sv; shot.sz=sz; shot.hid=sv<0.4?(shot.hid||0)+d9:Math.max(0,(shot.hid||0)-1.5*d9); shot.small=sz<0.115*szK()?(shot.small||0)+d9:0; shot.wT=0; } } }   /* (brief 84: how much of him shows, how big he is: the director leaves a shot that has lost him) */
     { const me=VIEW.mode==="race"&&!RP?meList():null; if(me&&me.length){ const q=VIEW.rs[me[0]]; if(q&&q.pos){ cam.updateMatrixWorld(); tv3.copy(q.pos).project(cam); youOut=(shot.type==="onboard"&&shot.subj===me[0])||(tv3.z<1&&Math.abs(tv3.x)<1&&Math.abs(tv3.y)<1)?0:youOut+Math.max(0,dt); } } }   /* (his own onboard: his eyes are the picture) */
   }
 
@@ -1610,19 +1825,20 @@ export function createCams(VIEW){
     get shot(){ return shot; }, subject:function(){ return shot&&shot.subj!=null?shot.subj:-1; }, replaying:function(){ return !!RP; },   /* (the engine sounds' two cheap reads, every frame: the rider the lens follows, and a replay on) */
     get shotLog(){ return shotLog; }, get featLog(){ return featLog; }, get target(){ return cTarget; }, get focus(){ return cFocus; }, get keep(){ return KEEP; }, camS:camS,
     /* a new course: the grid of the dirt's heights (so no camera sits inside a jump), the corners; a new race: forget the shots */
-    buildGrid:function(){ HG=heightGrid(); buildCorners(); RAILS=null; },
+    buildGrid:function(){ HG=heightGrid(); sightGrid(); buildCorners(); RAILS=null; }, way:way,
     reset:function(){ gateRestore(); holeShown=false; camS.gp=null; shotLog=[]; featLog=[]; cornLog=[]; story=null; dLog=[]; recent=[]; crashShown=new Map(); evT=-1e9; ordPrev=null; leadPrev=-1; evPend={}; lastEvT=-1e9; evDeb={}; storyAlt=0; lastBoothT=-1e9; share=0.5; youOut=0; ACT.T=-1e9; ACT.pairs.clear(); ACT.list=[]; ACT.top=null; ACT.rank=[]; pairShown.clear(); styleLog=[]; lastBlimpT=-1e9; dirT=null; earlyT=-1e9; onbBlk=false; onbClrT=-1e9; lapWide=-1; launched=false; onbCool=0; wideSide=0; camS.offE=null; recDispose(); replayed.clear(); replays=0;
-      RPX.n=0; RPX.nj=0; RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.cut=""; RPX.why=""; JOB=null; if(SOL&&SOL.w!==VIEW.world) SOL=null; },   /* (the old world is not kept alive by the list of its solid things) */
+      RPX.n=0; RPX.nj=0; RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.cut=""; RPX.why=""; JOB=null; if(SOL&&SOL.w!==VIEW.world) SOL=null;
+      BIG.T=-1e9; BIG.kind=""; BIG.end=-1e9; HELD.length=0; MINE.clear(); CUTF.clear(); FRONT[0]=FRONT[1]=FRONT[2]=null; lateSt=null; KEPT.e=null; KEPT.Q.length=0; KEPT.done=false; },   /* (the old world is not kept alive by the list of its solid things) */
     snap:function(){ camS.snap=true; },
     modes:function(){ return MODES.map(m=>({id:m.id,name:m.name})); }, mode:setMode, nextMode:nextMode, replayNow:replayNow,
     /* brief 72: the automatic replays' moments (race3d.js), the live memory given back before each step, the page's controls (the setting, its gate, skip), the tests' log */
-    rpEvent:rpEvent, rpFinish:rpFinish, preStep:preStep, replayCancel:replayCancel,
+    rpEvent:rpEvent, rpFinish:rpFinish, preStep:preStep, replayCancel:replayCancel, fell:fell, big:function(){ const M=bigNow(); return M?{kind:M.kind,a:seatOf(M.a),b:seatOf(M.b),hot:M.hot}:null; }, held:function(){ return {held:HELD.map(h=>({s:seatOf(h.i),T:+h.T.toFixed(2),rank:h.rank,cut:h.cut})),kept:KEPT.e?{s:seatOf(KEPT.e.i),n:KEPT.Q.length,done:KEPT.done}:null}; },
     replaySet:function(s){ if(s==="off"||s==="some"||s==="often"){ RPX.set=s; if(s==="off"){ RPX.pend.length=0; replayCancel("off"); } } return RPX.set; },
     replayGate:function(fn){ RPX.gate=typeof fn==="function"?fn:null; },
     replayLog:function(){ return RPX.log.map(x=>Object.assign({},x)); },
     replayInfo:function(){ const L=rpLimits(); return {set:RPX.set,n:RPX.n,max:L.max,gap:L.gap,long:L.long,lastT:RPX.lastT,pend:RPX.pend.map(e=>({k:e.k,i:e.i,T:+e.T.toFixed(2),sc:e.sc})),finT:RPX.finT,lite:!!(REC&&REC.lite),
       recFrame:REC?REC.total*4:0,recN:REC?REC.Q.length:0,subj:RP?RP.subj:-1,k:RP?RP.k:"",plan:RP?planInfo(RP.A):JOB?{st:JOB.st,n:JOB.n}:null,why:RPX.why||"",real:RP?+RP.real.toFixed(2):0,style:RP?RP.style:-1,tp:RP?+RP.tp.toFixed(2):0,dbg:Object.assign({},RPX.dbg)}; },
-    state:function(){ const sd=i=>{ const q=i!=null&&i>=0?VIEW.rs[i]:null; return q?q.seat:-1; }; return {mode:mode,shot:shot?{type:shot.type,style:shot.style||"",why:shot.why||"",kind:shot.story?shot.story.kind:"",subj:shot.subj,subjSeat:sd(shot.subj),victimSeat:sd(shot.victim),mount:shot.k&&shot.k.mount||"",fov:+camS.fov.toFixed(1),need:shot.fovNeed!=null?+shot.fovNeed.toFixed(1):0,out:+(shot.out||0).toFixed(1)}:null,act:ACT.top?{kind:ACT.top.kind,seats:ACT.top.idx.map(sd),score:+ACT.top.score.toFixed(2),n:ACT.list.length}:null,youOut:+youOut.toFixed(1),replay:!!RP,replays:replays,rec:REC?REC.Q.length:0,recMB:REC?+((REC.Q.length+(REC.pool?REC.pool.length:0))*REC.total*4/1048576).toFixed(1):0,recLite:!!(REC&&REC.lite),share:+share.toFixed(2)}; },
+    state:function(){ const sd=i=>{ const q=i!=null&&i>=0?VIEW.rs[i]:null; return q?q.seat:-1; }; return {mode:mode,shot:shot?{type:shot.type,style:shot.style||"",why:shot.why||"",kind:shot.story?shot.story.kind:"",subj:shot.subj,subjSeat:sd(shot.subj),victimSeat:sd(shot.victim),mount:shot.k&&shot.k.mount||"",fov:+camS.fov.toFixed(1),need:shot.fovNeed!=null?+shot.fovNeed.toFixed(1):0,out:+(shot.out||0).toFixed(1)}:null,act:ACT.top?{kind:ACT.top.kind,seats:ACT.top.idx.map(sd),score:+ACT.top.score.toFixed(2),n:ACT.list.length}:null,youOut:+youOut.toFixed(1),replay:!!RP,replays:replays,rec:REC?REC.Q.length:0,recMB:REC?+((REC.Q.length+KEPT.Q.length+(REC.pool?REC.pool.length:0))*REC.total*4/1048576).toFixed(1):0,recLite:!!(REC&&REC.lite),share:+share.toFixed(2)}; },
     setShot:setShot, pickShot:pickShot, director:director, camera:camera, force:force, focus:focus,
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },

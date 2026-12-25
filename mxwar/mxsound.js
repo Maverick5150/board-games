@@ -408,6 +408,7 @@ var RES=null;                       // per context: the noise buffers and the pu
 var built=false, active=false, K=0, M=0, RV=0, NODES=0, BAD=0, master=null, outHP=null, bus=null, busName="", voices=[], mics=[], pk=null, amb=null, rev=null, dispT=0, wd=0;
 var lastWall=0, acc=0, ctrlN=0, tick=0, lastRef=null, lastN=-1, lastTier="", lastMode="", lastSubj=-2, assignT=0, gateT=0, launchT=99, finT=0, stallT=0, mfLast=-1, baseNodes=0, evDone=0, swell=0, lastVenue=-1, camSp=0, camX=0, camY=0, camZ=0, camSet=0, lastP2=-1;
 var ROARW=1.8, roarK=0, roarEnd=0, roarV=0, flatRoars=[];   /* THE ROAR (brief 71): how loud the crowd answers a big call (0..1), until when (wall ms), where it is now; the flat view's one-shot chains */
+var fdK=1, fdEnd=0, fdV=1;   /* brief 84: how far the bikes step back under the call of a fall, until when (wall ms), where that is now */
 var evEnd=new Float64Array(10), evN=new Int8Array(10);
 var dist=new Float32Array(MAXN), score=new Float32Array(MAXN), vOf=new Int8Array(MAXN), mOf=new Int8Array(MAXN), crashed=new Uint8Array(MAXN), taken=new Uint8Array(MAXN), sel=new Int16Array(MAXSEL+2);
 var RS=[], i0;
@@ -548,7 +549,7 @@ function stopNow(ms){
   if(!built) return;
   var C=ctxOf(), t=C?now(C):0;
   if(active&&C&&master){ try{ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0,t,0.05); if(rev){ rev.out.gain.cancelScheduledValues(t); rev.out.gain.setTargetAtTime(0,t,0.08); } }catch(e){} }
-  active=false; mfLast=0; roarK=0; roarEnd=0;
+  active=false; mfLast=0; roarK=0; roarEnd=0; fdEnd=0; fdV=1;
   if(dispT){ clearTimeout(dispT); dispT=0; }
   if(!TEST||TEST.realtime) dispT=setTimeout(function(){ dispT=0; if(!active) dispose(); },ms||900);
 }
@@ -756,6 +757,9 @@ function ctrl(I,dtc){
   if(fin) finT+=dtc; else finT=0;
   if(!gate&&!fin){ if(I.clock>0.0004) stallT=0; else stallT+=dtc; }
   var launch=launchT<2.1&&!fin, stalled=stallT>0.6, eK=fin?clamp(1-(finT-0.6)/3.4,0,1):1, tens=gate?clamp((gateT-2.5)/9,0,1):0;
+  /* brief 84 (the CEO: "When the riders fall, the announcers voice should be amplifier"): under the call of a fall the engines step back (E.fallDuck: 0.1 s down, 0.7 s back up), on top of the mixer's own duck;
+     the crowd does not: its gasp and its swell come through. Every engine level is a multiple of eK, so nothing else has to know. */
+  { var fdT=wall()<fdEnd?fdK:1; fdV+=(fdT-fdV)*(1-Math.exp(-dtc/(fdT<fdV?0.10:0.70))); if(fdT===1&&fdV>0.995) fdV=1; eK*=fdV; }
   if(camSet){ dx=p.x-camX; dy=p.y-camY; dz=p.z-camZ; camSp+=(Math.sqrt(dx*dx+dy*dy+dz*dz)/dtc-camSp)*0.2; if(camSp>60) camSp=60; } else { camSp=0; camSet=1; }
   camX=p.x; camY=p.y; camZ=p.z;
   /* what the whole mix does: the Effects volume, the gate's long wait, a paused clock, a replay */
@@ -918,6 +922,8 @@ E.roar=function(lv,ms,k){
   if(active&&built&&amb){ roarK=Math.max(k,roarV>0.05&&wall()<roarEnd?roarK:0); roarEnd=wall()+ms+250; return "engine"; }
   return flatRoar(k,ms)?"flat":"";
 };
+/* E.fallDuck(k, ms) (brief 84): the bikes at k (0.2 to 1) of their level for ms milliseconds: the call of a fall (booth.js) */
+E.fallDuck=function(k,ms){ if(!on) return 0; fdK=clamp(+k>0?+k:0.6,0.2,1); fdEnd=wall()+clamp(+ms>0?+ms:1800,500,9000); return fdK; };
 function flatRoar(k,ms){
   var C=ctxOf(); if(!C||(!TEST&&C.state&&C.state!=="running")) return false;
   var b=TEST&&TEST.bus?TEST.bus:(S.mix.bus("race")||S.mix.bus("sfx")); if(!b) return false;
@@ -946,7 +952,7 @@ E.state=function(){
   var vs=[], i, v; for(i=0;i<voices.length;i++){ v=voices[i]; vs.push({k:v.k,ri:v.ri,rpm:Math.round(v.ri>=0?RS[v.ri].rpm:0),gear:v.ri>=0?RS[v.ri].g+1:0,two:v.ri>=0?RS[v.ri].two:0,env:+v.en.toFixed(4),freq:+v.fr.toFixed(2),lp:Math.round(v.lp),pan:+(v.pn||0).toFixed(2),noise:+v.gn.toFixed(4),hiss:+v.hs.toFixed(4)}); }
   var ms=[]; for(i=0;i<mics.length;i++) ms.push({ri:mics[i].ri,env:+mics[i].en.toFixed(4),freq:+mics[i].fr.toFixed(1)});
   return {on:on,built:built,active:active,bus:busName,voices:K,mics:M,rev:RV,nodes:NODES+evNodes(),thumps:evLive(),thumpDone:evDone,ctrl:ctrlN,mode:lastMode,launch:launchT,gate:gateT,fin:finT,stall:stallT,pack:pk?+pk.rv.toFixed(3):0,
-    master:+(mfLast).toFixed(3),swell:+swell.toFixed(3),roar:+roarV.toFixed(3),flat:flatRoars.length,flatEnd:flatRoars.map(function(r){ return +r.end.toFixed(2); }),crowd:amb?+amb.cg.toFixed(4):0,wind:amb?+amb.wg.toFixed(4):0,wet:rev?+rev.og.toFixed(4):0,bad:BAD,v:vs,m:ms};
+    master:+(mfLast).toFixed(3),swell:+swell.toFixed(3),roar:+roarV.toFixed(3),fall:+fdV.toFixed(3),flat:flatRoars.length,flatEnd:flatRoars.map(function(r){ return +r.end.toFixed(2); }),crowd:amb?+amb.cg.toFixed(4):0,wind:amb?+amb.wg.toFixed(4):0,wet:rev?+rev.og.toFixed(4):0,bad:BAD,v:vs,m:ms};
 };
 if(g.document&&g.document.addEventListener){ g.document.addEventListener("visibilitychange",function(){ if(g.document.hidden&&active) stopNow(); }); g.addEventListener("pagehide",function(){ if(active) stopNow(150); }); }
 E.nodes=function(){ var t=0, i, C=flatRoars.length?ctxOf():null, tt=C?now(C):0; for(i=0;i<flatRoars.length;i++) if(flatRoars[i].end>tt) t+=flatRoars[i].n; return NODES+evNodes()+t; };

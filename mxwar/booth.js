@@ -72,6 +72,16 @@ function roar(energy,tier,est){
   try{ var EN=MX.Engine; if(!energy||energy==="calm"||(tier!=="T3"&&tier!=="T2")||!EN||typeof EN.roar!=="function") return ""; return EN.roar(tier==="T3"?3:2,est,ROARK[energy]||1); }catch(e){ return ""; }
 }
 
+/* ---- brief 84: A FALL IS ALWAYS A SHOUT (the CEO, 2026-12-23: "When the riders fall, the announcers voice should be amplifier and the focus should continue on the race itself like the holeshot, then cut to
+   the crash") ----
+     The caller's call of a fall is BIG whoever goes down, and HUGE when it is one of the first three, a person's rider, more than one rider, or somebody thrown over the high side: the full volume, the shout's pitch and
+     pace. Under it the bikes are at about 40 % (the mixer's duck and mxsound.js E.fallDuck together) and come back slowly; the crowd gasps as he goes down and swells under the call. Announcer energy scales it as it
+     scales every shout; at Calm a fall is still said a level above the talk, with the bikes further down.
+     And it comes AT the fall. The picture shows a fall up to 1.7 s before the engine's own event reaches the commentator, so the view's word ("he is down now") found no call to pull, and the call of a rider who was not
+     on the leader's lap then waited half a lap (measured: 20 and 44 s after the fall). B.feed says it again once the event is in. Nothing here makes or changes a line: which words, about whom, is announce.js. */
+var FALLEV={crash_remount:1,crash_out:1,crash_pile:1,multi_crash:1}, FALLK={3:0.60,2:0.75};
+/* the engine's word of a fall that happens now (beat.js bridge.down: a crash with no cards in the same breath); a whole lap's events, a race skipped to its end: null */
+function fallNow(evs){ var c=[], i, e; for(i=0;i<evs.length;i++){ e=evs[i]; if(!e) continue; if(e.e==="reveal"||e.e==="race"||e.e==="gate"||e.e==="raceDone"||e.e==="roundDone") return null; if(e.e==="crash"||e.e==="pileup") c.push(e); } return c.length?c:null; }
 /* what the opening of a race is made of (announce.js: the round's show open, the race intro, the engines): the start procedure waits for these */
 var OPENING={show_open:1,party_welcome:1,smx_playoff:1,triple_crown:1,championship_math:1,race_intro_heat:1,race_intro_semi:1,race_intro_lcq:1,race_intro_qual:1,race_intro_main:1,race_intro_moto:1,engines:1,
   season_story:1,career_note:1,analyst_pick:1,rival_gate:1};   /* mxann4: the storylines coming in, the person's earlier seasons, the pick */
@@ -94,17 +104,25 @@ function create(o){
   function on(){ return S.mode!=="off"; }
 
   /* ---------------- the commentator ---------------- */
+  /* brief 84: the falls the picture has just shown ({s, at, info}: 8 s of them), and the line on the air */
+  var falls=[], onAir=null;
+  function fallOf(s){ for(var i=falls.length-1;i>=0;i--) if(falls[i].s===s&&now()-falls[i].at<8000) return falls[i].info; return null; }
+  function bigFall(i){ return !!i&&((i.rank!=null&&i.rank>=0&&i.rank<3)||!!i.me||(i.ck==="highside"&&(i.sev>0.6||i.kind==="out"))); }
+  /* the level of the call of a fall: 0 = this line is not one */
+  function fallLv(line){ if(!FALLEV[line.ev]||line.who!=="a"||line.follow) return 0; var f=line.facts||{}, L=f.crash||[], p=f.place|0; return (line.lv|0)>=3||L.length>1||(p>0&&p<=3)||L.some(function(x){ return bigFall(fallOf(x.s)); })?3:2; }
+  function fallDuck(lv,est){ try{ var EN=MX.Engine; if(EN&&typeof EN.fallDuck==="function") EN.fallDuck(S.energy==="calm"?0.75:FALLK[lv],est+250); }catch(e){} }
   function say(line){
-    var A=ann, id=line.id, done=false;
+    var A=ann, id=line.id, done=false, fl=fallLv(line), tier=fl?"T"+fl:line.tier, ln=line;
+    if(fl){ ln={}; for(var k in line) ln[k]=line[k]; ln.lv=fl; ln.tier=tier; }   /* (the commentator's own record of the line stays as it was) */
     function told(){ try{ if(A) A.lineDone(id,now()); }catch(e){} }
-    function fin(){ if(done) return; done=true; inflight=Math.max(0,inflight-1); if(fly) fly.wait.push(told); else told(); }   /* (during the flight the commentator is told afterwards: his next line waits) */
+    function fin(){ if(done) return; done=true; if(onAir===line) onAir=null; inflight=Math.max(0,inflight-1); if(fly) fly.wait.push(told); else told(); }   /* (during the flight the commentator is told afterwards: his next line waits) */
     inflight++;
     if(!on()||held||quiet||(g.document&&g.document.hidden)){ setTimeout(fin,0); return; }   /* nothing is said over a menu, with the announcers Off or on a hidden page */
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
     try{
-      got=V.speak(line.text,{who:line.who,say:line.say,tier:line.tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:line,energy:S.energy==="calm"?null:S.energy,
-        onStart:function(){ try{ if(A) A.lineStart(id,now()); }catch(e){} roar(S.energy,line.tier,line.est); },
+      got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
+        onStart:function(){ onAir=line; try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
@@ -213,8 +231,17 @@ function create(o){
     var fin=evs.some(function(e){ return e&&e.e==="raceDone"; });
     if(fin&&V&&ann.liveLine&&ann.liveLine()) try{ V.stop(); }catch(e){}   /* brief 106: the race is over: a call from inside it stops at once (Skip to the finish) */
     try{ ann.feed(Gs,evs,now()); }catch(e){}
+    var dn=fallNow(evs); if(dn) fallHere(dn);
   };
-  B.shown=function(kind,info){ sync(); if(ann&&on()&&!held) try{ ann.shown(kind,info||{},now()); }catch(e){} };
+  /* a fall that is happening now is in the commentator's hands: he says it at once (his queue had it for later), and a HUGE one does not wait for the end of a BIG line about something else */
+  function fallHere(dn){
+    var big=false; if(held||quiet) return;
+    dn.forEach(function(e){ if(e.e==="pileup"){ big=true; return; } var i=fallOf(e.s); if(bigFall(i)) big=true; try{ ann.shown("crash",i||{s:e.s},now()); }catch(x){} });
+    if(big&&V&&onAir&&(onAir.lv|0)===2&&!FALLEV[onAir.ev]) try{ V.stop(); }catch(x){}
+  }
+  B.shown=function(kind,info){ sync(); if(!ann||!on()||held) return; info=info||{};
+    if(kind==="crash"&&info.s!=null){ var t=now(); falls=falls.filter(function(x){ return t-x.at<8000; }); falls.push({s:info.s,at:t,info:info}); if(!quiet) roar(S.energy,bigFall(info)?"T3":"T2",900); }   /* (the crowd sees it before anybody has said a word) */
+    try{ ann.shown(kind,info,now()); }catch(e){} };
   B.shot=function(s){ if(ann) try{ ann.shot(s); }catch(e){} };
   B.setTrack=function(t){ if(ann) try{ ann.setTrack(t); }catch(e){} };
   B.phase=function(kind,info){ sync(); if(ann&&on()&&!held) try{ ann.phase(kind,info||null,now()); }catch(e){} };
@@ -248,7 +275,7 @@ function create(o){
   B.newSeason=function(st){
     if(gate) gate.cancel();
     if(V) try{ V.stop(); }catch(e){}
-    fed={}; namesSig="";
+    fed={}; namesSig=""; falls=[]; onAir=null;
     ann=makeAnn(st?null:{state:function(){ return B.state(); }});
     if(ann&&st) try{ ann.restore(st,now()); }catch(e){}
   };
