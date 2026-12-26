@@ -352,6 +352,11 @@ export function create(host,hooks){
   function slotOf(k){ const n=gate.slots, mid=Math.floor(n/2); return clamp(mid+(k%2?1:-1)*Math.ceil(k/2),0,n-1); }   /* (kept for reference; the grid above replaces it) */
   /* brief 110: the field strings out as a real one does, so the leaders come up on riders they lap: two riders a lap (or more) apart meet on the track like any two others. The distance between two riders is
      taken round the loop (before, a lapped rider and a fallen one of another lap were air: they were ridden straight through) */
+  /* THE LINE IS THE TRUTH (2026-12-26): a rider is drawn up to 6 m behind his place on the race clock (traffic) or 2 m ahead of it (jumps), so two men 0.002 s apart were drawn the wrong way round at the flag.
+     Over the last 1.9 s of his race a rider with another one within 0.45 s of him comes back to his real place (who still has a man in front of him in his own lane stays behind him, if that man really finishes first) */
+  function lineW(r){ const tm=LIVE&&LIVE.G.tm, R=tm&&tm.r[r.seat]; if(!R||!R.fin||R.dnf||r.crash||r.ex) return 0; const left=(R.fin.t-LIVE.ct)/1000; if(!(left<1.9&&left>-0.3)) return 0;
+    if(r.lwT!==R.fin.t){ let n=false; for(let i=0;i<rs.length&&!n;i++){ const o=rs[i], Q=o!==r&&tm.r[o.seat]; if(!Q||Q.dnf||o.gone||o.crash) continue; n=Q.fin?Q.fin.laps===R.fin.laps&&Math.abs(Q.fin.t-R.fin.t)<450:o.Dl!=null&&Math.abs(apart(o.Dl-r.Dl))<0.45*Math.max(8,r.v||0); } if(!n) return 0; r.lwT=R.fin.t; }
+    return 1-sstep(0.05,1.9,left); }
   function apart(d){ const L=C&&C.L>0?C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; }
   const SEP=1.2;
   const LN=createLines({Co:MX.Course,walk:(s,t)=>LIVE?LIVE.walk.at(s,t):null,ct:()=>LIVE?LIVE.ct:0,key:()=>raceKey(),name:k=>list[k]?list[k].name:"",len:()=>lenLaps,apart:d=>apart(d)});   /* (the lines through the turns: r3d-lines.js) */
@@ -582,7 +587,7 @@ export function create(host,hooks){
     LIVE.ct=ct; T=ct/1000; if(FIN&&FIN.joy&&(tm.flag==null||ct<tm.flag)) FIN.joy.watch(tm,ct); if(FIN) FIN.clock(ct);   /* (the finish show: it knows the winner and his time about 4 s ahead) */
     let lp=-1;
     for(let i=0;i<N;i++){
-      const r=rs[i], Rm=tm.r[r.seat]; if(!Rm) continue;
+      const r=rs[i], Rm=tm.r[r.seat]; if(!Rm) continue; r.fT=Rm.fin?Rm.fin.t:1e15;
       let pr=W.at(r.seat,ct); const st=W.state;
       if(st==="fin"&&Rm.fin) pr+=(ct-Rm.fin.t)/(tm.p*1000/0.55);   /* past his flag he rolls on, cooling down (as the 2D track does) */
       r.mpr=pr; r.mst=st; r.mprS=st==="run"&&tm.v===4&&MX.Beat&&MX.Beat.knotsOf?(b76on()?boxPr(Rm,tm,ct):tm.lc?startPr(Rm,tm,pr,ct):null):null;
@@ -860,7 +865,7 @@ export function create(host,hooks){
       if(r.ex){ r.Dp=r.init?r.D:r.exD; r.D=r.P=r.exD; const lx=MX.Course.atD(C,Math.max(0,r.D),tmpO); r.onStart=lx.onStart; r.s=lx.onStart?0:lx.s; r.lapN=lx.lap; continue; }
       let sb=r.crash?r.sb:0;
       if(!r.crash&&!atGate){
-        let need=0, vS=1e9, vB=1e9, inside=0, hb=0, tl=9; const ct=r.ct;   /* (hb, brief 98: the setback this rider needs for the touch) */
+        let need=0, nF=0, vS=1e9, vB=1e9, inside=0, hb=0, tl=9; const ct=r.ct;   /* (hb, brief 98: the setback this rider needs for the touch) */
         if(ct){ const o2=rs[ct.o]; if(T>ct.end||r.crash||!o2||o2.gone||o2.crash||!ct.c.P||(!rs[ct.c.f].crashPlan&&!rs[ct.c.f].crash)) r.ct=null; else { tl=touchLeft(ct.c); const pl0=ct.c.P.pile; if(tl<(pl0?6.5:C.kind==="outdoor"?3.4:2.6)) hb=Math.min(pl0||C.kind==="outdoor"?SBMAX:4.8,(o2.sb||0)+(ct.c.f===r.k?1:-1)*(apart(rs[ct.c.f].Dl-rs[ct.c.g].Dl)-ct.c.want)); } }
         const Lf=2.15+0.05*Math.max(0,r.v||0), kr=(r.fr&&r.fr.k)||0, sb0=r.sb||0, vr=Math.max(0,r.vi!=null?r.vi:(r.v||0));   /* nose to tail: the footprint (2 m) and a gap that grows with the speed (0.9 m at 15 m/s); more round a tight turn (the bikes are turned against each other) */
         let Tf=0, nA=null, nd=1e9; if(plan&&!r.air&&!r.onStart){ for(let q=0;q<C.arcs.length;q++){ const A=C.arcs[q], u=MX.Course.wrap(C,A.a-(r.s||0)); if(u<14) Tf=Math.max(Tf,(A.b-A.a)/Math.max(4,vr)); if(u<nd){ nd=u; nA=A; } } }   /* a take-off within 14 m: the flight's time (a flight keeps its speed, so the plan covers it before the lip) */
@@ -870,10 +875,11 @@ export function create(host,hooks){
           if(!(lead>1.25||(lead>=-1.25&&rightOf(o,r)))) continue;   /* he has the right of way over r */
           const ah=apart(oD-r.Dl), dl=Math.abs(o.lat-r.lat), cq=(1+2.4*Math.abs(kr))/Math.max(0.45,1-kr*(o.lat+r.lat)*0.5), Lq=Lf*(1-sstep(0.70,0.752,dl))*cq;   /* (the footprint is 0.75 m wide) */
           const dlp=Math.min(dl,Math.abs(o.lat-r.lat+((o.vl||0)-(r.vl||0))*0.35),o.latT!=null&&r.latT!=null?Math.abs(o.latT-r.latT):9), Lp=Lf*(1-sstep(0.70,0.752,dlp))*cq; if(Lp<=0.001||ah>Lp+16) continue;   /* the plan: where the two lines will be in 0.35 s or are heading (a rider moving into his lane, two lines squeezed into one, is planned for before they meet), 16 m up his lane */
-          if(Lq>0.001&&ah<=Lq){ const nd=Lq-ah; if(nd>need) need=nd; }
+          if(Lq>0.001&&ah<=Lq){ const nd=Lq-ah; if(nd>need) need=nd; if(nd>nF&&(o.fT||1e15)<=(r.fT||1e15)) nF=nd; }
           if(plan){ const vo=b<a?Math.max(0,(o.D-o.Dp)/dtP):Math.max(0,o.vi!=null?o.vi:(o.v||0)), gap=ah-Lp+sb0, gp=gap-0.15-0.03*vr-Math.max(0,vr-vo)*Tf;   /* his speed as drawn; the free road to his tail as drawn; less a margin and what a flight ahead would close */
             const vs=gp>0?vo+Math.sqrt(8*gp):vo+gp/0.35; if(vs<vS){ vS=vs; vB=vo; } if(Lq>0.001&&sb0<Lq-ah) inside=Math.max(inside,Lq-ah-sb0); } }   /* the fastest he can be and still slow (4 m/s^2) to his speed at his tail; closer, slower than him (the gap opens) */
         if(plan){
+          r.nF=nF;
           /* (hotfix, QD milestone 2 defect 2: the yield was an invisible wall, 177 one-tick stops in 332 s, 13 of them in the air) SPEED PLANNING, like a rider: the setback's rate
              sbv (how much slower than his schedule he is drawn) changes at most 7 m/s^2 when he brakes (up to 20 for a moment once he is inside the bike ahead) and 5 m/s^2 when he lets
              go; he plans for the bike ahead in his lane (above: its speed, a small margin, a flight ahead, a rider moving into his lane), is never drawn slower than 40% of his own speed
@@ -924,8 +930,8 @@ export function create(host,hooks){
         } else if(live||still) sb=sb0;   /* ([hook:live] the race clock waits, or a frame of no time: nobody moves, the plan waits with him) */
         else { sb=LIVE?Math.min(SBMAX,need):need; r.sbv=0; r.vAir=null; r.vlS=null; }   /* a placement frame (the race restored, a test jump): placed at once ([hook:live] the setback cap holds here too) */
       }
-      let D=r.Dl-sb;
-      if((live||still)&&D<r.D){ D=r.D; sb=r.Dl-D; }   /* never backwards */
+      let D=r.Dl-sb; const fw=live||still?lineW(r):0; if(fw>0) D+=(sb-(sb>0?Math.min(sb,r.nF||0):0))*fw;
+      if((live||still)&&D<r.D){ D=r.D; if(!(fw>0)) sb=r.Dl-D; }   /* never backwards */
       r.sb=sb;
       r.Dp=(r.init||r.rem)?r.D:D; r.D=D;
       r.P=D+Math.max(0,-r.Db);   /* where he is drawn on the start: the front row stands at the start path's first metre while the clock's first 0.95 m pass (the wheel spins) */
