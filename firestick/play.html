@@ -629,9 +629,9 @@ function onMsg(o){
   if(window.MXRemote){ if(o.t==="gfx"){ if(o.pid===myPid) MXRemote.phone.msg(o.d); } else gfxSync(); }
 }
 /* number 32: this phone draws Motocross War for the TV (games/mxwar-remote.js): the switch is there while it sits in a room of that game; ?gfx=1 = the TV's "Connect your phone" code: on from the start */
-/* 2026-12-26: the Fire Stick app shut off in a race a phone was drawing (too much for its memory): the phone's picture is OFF unless somebody turns it on by hand, and a switch left on from before is let go once */
+/* 2026-12-26: the first phone in the room draws by itself (the CEO: "this should automatically be on"), unless he turned it off by hand; the TV keeps only one race in memory now and has a guard (games/mxwar-remote.js); a switch left on from before the fix is let go once */
 try{ if(!localStorage.getItem("bg_gfx_off1226")){ localStorage.setItem("bg_gfx_off1226","1"); localStorage.removeItem("bg_mxwar_phonegfx"); } }catch(e){}
-function gfxSync(){ if(!window.MXRemote) return; var n=net; MXRemote.phone.sync(joined&&n?{game:curGame,auto:false,send:function(d){ if(net===n) n.send({t:"gfx",pid:myPid,d:d}); }}:null); }
+function gfxSync(){ if(!window.MXRemote) return; var n=net; MXRemote.phone.sync(joined&&n?{game:curGame,auto:params.get("gfx")==="1"||!!(lobLast&&lobLast.players&&lobLast.players[0]&&lobLast.players[0].pid===myPid),send:function(d){ if(net===n) n.send({t:"gfx",pid:myPid,d:d}); }}:null); }
 function pgLoad(g){
   var fin=function(){ pgReady[g]=true; try{ window.PartyGames.palette(g,COL,null,SEATNO); }catch(e){} var q=pgQ||[]; pgQ=null; q.forEach(function(m){ onMsg(m); }); };
   window.PartyGames.load(g,"phone").then(fin,function(err){ try{ console.warn(err); }catch(e){} toast("This game's controls didn't load. The basic buttons still work."); fin(); });
