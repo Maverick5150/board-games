@@ -19,8 +19,8 @@ function CF(){ return MX.Craft||req("./racecraft.js"); }
 function RG(){ return MX.Rough||req("./rough.js"); }
 
 var K={
-  min:0.36,         /* the bad blood (after tonight's reason) from which two men can come to blows */
-  p:0.50,           /* the chance at the lowest line, before his temper; tuned over many seasons (n11\progress.md) */
+  min:0.30,         /* the bad blood (after tonight's reason) from which two men can come to blows */
+  p:0.60,           /* the chance at the lowest line, before his temper; tuned over many seasons (n11\progress.md) */
   tf:[0.55,1.55],   /* the starter's temper: a cool head (100) takes 0.55 of it, a hothead (0) 1.55 */
   cap:4,            /* the most in one season */
   again:0.55,       /* a pair that already came to blows this season: a chance of this much of the other */
