@@ -10,7 +10,7 @@ import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const HIP=0.93, KNEE=0.50, SHO=1.44, ELB=1.15, SHZ=0.215;
-const FLAGS={yellow:1,white:2,green:3,checkered:4,red:5,blue:6}, CAMERA=10, BOARD=11;
+const FARB=46, FLAGS={yellow:1,white:2,green:3,checkered:4,red:5,blue:6}, CAMERA=10, BOARD=11;
 
 /* ---------------- the figure: standing, arms hanging, facing +x; every vertex knows its joint and its part of the clothes ----------------
    joints: 0 hips, 1 chest, 2 head, 3 / 4 left upper arm / forearm, 5 / 6 right, 7 / 8 left thigh / shin, 9 / 10 right; 11 what the right hand holds, 12 the camera at the eyes. zones: 0 as painted, 1 shirt or vest, 2 trousers, 3 flag cloth, 5 the vest's band, 6 the pit board */
@@ -71,13 +71,30 @@ function posts(C,look,q,ground,avoid,exit){
     if(b) add("usher",b.x,b.z,Math.atan2(m.z-b.z,m.x-b.x),{sd:b.sd}); }
   out.forEach((p,i)=>{ p.c=lin(p.k==="usher"?VEST[0]:p.k==="post"?VEST[i%3]:SHIRT[(R()*SHIRT.length)|0]); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; }); return out; }
 
+/* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */
+const NAID=12, AIDC={m:lin("#ff6a12"),d:lin("#d9dbd6")};
+function aidPose(p,col,x,y,z,h,v,g,since,act,ph,t){ p.x=x; p.y=y; p.z=z; p.th=h; p.c=AIDC[col]||AIDC.m; p.tr=0; p.side=0; p.ph=ph; p.v=v; p.gait=g*(v>2.5?2.7:3.9); p.item=0; p.fl=0; p.hp=-0.2; const s=Math.sin(p.gait)*Math.min(1,v/2), a=Math.sin(t*2.3+ph), b=Math.sin(t*1.7+2*ph), w=sstep(0,0.6,since), run=clamp((v-1.2)/3,0,1);
+  let aP=0.10+0.04*a, aA=0.10, aE=0.30, bP=0.10-0.04*a, bA=0.10, bE=0.30, lean=0.04, cr=0, hy=0.35*Math.sin(t*0.4+ph), tw=0;
+  if(act==="go"){ lean=0.06+0.18*run; aP=s*0.9; bP=-s*0.9; aE=bE=0.4+0.95*run; hy=0; }
+  else if(act==="push"){ lean=0.42; aP=1.30; bP=1.30; aE=bE=0.30; aA=bA=0.02; hy=0; p.hp=0.1; }
+  else if(act==="bars"){ lean=0.24; aP=0.95; aE=0.45; aA=-0.10; bP=1.15; bE=0.25; bA=-0.05; hy=0; }
+  else if(act==="lift"){ const u=0.5+0.5*Math.cos(Math.min(PI,since*1.35)); lean=0.18+0.55*u*w; cr=0.42*u*w; aP=0.9+0.3*u; bP=0.9+0.3*u; aE=bE=0.2; hy=0; p.hp=-0.35; }
+  else if(act==="ready"){ lean=0.14; aP=0.75+0.1*a; bP=0.7-0.1*a; aE=bE=0.6; hy=0; }
+  else if(act==="kneel"){ cr=0.80*w; lean=0.34*w; aP=0.85+0.14*a; aE=0.55+0.2*b; bP=0.70+0.16*b; bE=0.70+0.18*a; aA=bA=0.02; hy=0.12*b; p.hp=-0.45; }
+  else if(act==="help"){ cr=0.16; lean=0.34; aP=1.0; bP=1.0; aE=bE=0.35; hy=0; p.hp=-0.3; }
+  else if(act==="esc0"||act==="esc1"){ lean=0.08; const inR=act==="esc0"; if(inR){ aP=0.55; aA=0.55; aE=0.65; bP=1.0; bE=1.2; } else { bP=0.55; bA=0.55; bE=0.65; aP=1.0; aE=1.2; } hy=inR?0.4:-0.4; }
+  else if(act==="flag"){ aP=0.62; aE=1.35; aA=0.18; bP=0.25; hy=0.55*Math.sin(t*0.5+ph); p.item=FLAGS.yellow; p.fl=0.5; if(since<26){ const q=t*4.6+ph; aP=2.55+0.12*Math.sin(q*0.5); aA=0.18+0.7*Math.sin(q); aE=0.25+0.18*Math.sin(q+0.8); p.fl=1.1; } }
+  p.lean=lean; p.cr=cr; p.aP=aP; p.aA=aA; p.aE=aE; p.bP=bP; p.bA=bA; p.bE=bE; p.hy=hy; p.tw=tw; }
+
 export function createCrew(C,look,q,opt){
-  const ground=opt.ground, lo=!!q.lo, U={uT:{value:0}}, geo=figure(lo), mat=crewMat(U), A=posts(C,look,q,ground,opt.avoid,opt.exit), MAXN=A.length+2, AT=["iP","iL","iT","iR","iQ","iC"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
+  const ground=opt.ground, lo=!!q.lo, U={uT:{value:0}}, geo=figure(lo), mat=crewMat(U), A=posts(C,look,q,ground,opt.avoid,opt.exit), MAXN=A.length+2+NAID, AT=["iP","iL","iT","iR","iQ","iC"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
   const mesh=new THREE.Mesh(geo,mat); mesh.name="mx-crew"; mesh.frustumCulled=false; geo.instanceCount=0; const PXM=13, Co=CO(), ST={drawn:0,runs:0,steps:0};
   /* a person: home, where he is now, his pose (every number is eased toward what he wants) */
   const API={ex:null};   /* (number 13: ex() -> VIEW.exit, who comes to the way out next: r3d-cams.js sets it) */
   const mk=(d,i)=>({k:d.k,x0:d.x,z0:d.z,th0:d.th,x:d.x,z:d.z,y:0,th:d.th,s:d.s||0,sd:d.sd||1,c:d.c,tr:d.tr||0,ph:d.ph||0,w:d.w||1,v:0,gait:0,cr:0,crT:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,bP:0.1,bA:0.12,bE:0.25,fl:0,flT:0,item:d.k==="photo"?CAMERA:d.k==="board"?BOARD:d.k==="post"?FLAGS.yellow:0,near:-1,nd:99,job:null,tx:d.x,tz:d.z,hop:0,wait:0,up:0,i:i,on:true,yG:NaN,r:d.k==="photo"||d.k==="board"?1.6:2.6,see:-1});
   const P=A.map(mk), F=[]; for(const p of P) p.yG=ground(p.x,p.z).y;
+  const AID=[]; for(let i=0;i<NAID;i++){ const p=mk({k:"aid",x:0,z:0,th:0,c:AIDC.m},90+i); p.r=2.2; p.on=false; AID.push(p); } let nAid=0;
+  API.aid=(M,col,x,y,z,h,v,g,since,act,ph,t)=>{ if(nAid<NAID) aidPose(AID[nAid++],col,x,y,z,h,v,g,since,act,ph,t); };   /* (said anew for every picture: race3d.js crashPose) */
   /* the starter on his stand and the marshal at a fall: race3d.js places and waves them as before */
   function flagman(o){ o=o||{}; const p=mk({k:o.marshal?"fall":"starter",x:0,z:0,th:0,c:lin(o.marshal?"#ff6a12":"#e8e6e0"),tr:0,ph:0.4},P.length+F.length); p.item=FLAGS[o.marshal?"yellow":"white"]; p.amp=0; p.t=0; p.side=2; const grp=new THREE.Object3D(); p.grp=grp; F.push(p); /* (flag.scale.set(k, k, 1): a bigger cloth, up to 2.8 times: r3d-finish.js, the checkered flag at the winner) */ const flag={scale:{x:1,y:1,z:1,set(x,y,z){ this.x=x; this.y=y; this.z=z; p.fs=clamp((x-1)/4,0,0.45); }},position:{x:0,y:0,z:0}};
     return {grp,arm:null,flag,wave(t,a){ p.t=t; p.amp=a; },setTex(t){ const k=t&&t.userData&&t.userData.flag; p.item=FLAGS[k]||FLAGS.red; }}; }
@@ -95,6 +112,9 @@ export function createCrew(C,look,q,opt){
   function live(p,dt,tw,RST){
     /* who comes by: the nearest rider, looked for every fourth frame */
     if(RST&&(turn+p.i)%4===0){ let b=-1, bd=1e9; for(let i=0;i<RST.length;i++){ const st=RST[i]; if(!st||st.visible===false) continue; const cr=st.crash, dx=(cr?cr.hx:st.x)-p.x, dz=(cr?cr.hz:st.z)-p.z; let d=dx*dx+dz*dz; if(p.job&&i===p.job.i) d*=0.04; else if(!cr){ const ap=-(dx*Math.cos(st.th)+dz*Math.sin(st.th)); if(ap<0) d*=2.2; } if(d<bd){ bd=d; b=i; } } p.near=b; p.nd=Math.sqrt(bd); }
+    /* (2026-12-26, the blue flag: a man about to be lapped comes up to this post: he is shown it until he is by. The colour changes while the cloth hangs rolled) */
+    if(p.k==="post"&&RST&&(turn+p.i)%4===0){ let b=-1, bd=FARB*FARB; if(!p.job) for(let i=0;i<RST.length;i++){ const st=RST[i]; if(!st||!st.blue||st.visible===false||st.crash) continue; const dx=st.x-p.x, dz=st.z-p.z, d=dx*dx+dz*dz; if(d<bd&&CO().wrap(C,p.s+2-st.s)<FARB+2){ bd=d; b=i; } } if(b>=0){ p.near=b; p.nd=Math.sqrt(bd); p.bl=1.2; } }
+    if(p.bl>0) p.bl-=dt;
     if(p.k==="usher"){ const X=API.ex?API.ex():null, n2=X&&X.on?X.next():-1; if(n2>=0&&RST&&RST[n2]&&RST[n2].visible!==false){ p.near=n2; p.go=1; } else p.go=0; }   /* (who comes next is his man) */
     const st=RST&&p.near>=0?RST[p.near]:null, tx=st?(st.crash?st.crash.hx:st.x):p.x+Math.cos(p.th0)*9, tz=st?(st.crash?st.crash.hz:st.z):p.z+Math.sin(p.th0)*9, ty=st?st.y+0.9:p.y+1.4, dx=tx-p.x, dz=tz-p.z, d=Math.sqrt(dx*dx+dz*dz);
     /* walking: to a job, back home, a step back from a bike that comes too close */
@@ -105,6 +125,8 @@ export function createCrew(C,look,q,opt){
     const walk=p.v>0.4, sw=Math.sin(p.gait)*Math.min(1,p.v/2);
     let aP=0.10+0.05*idle, aA=0.10, aE=0.30, bP=0.08-0.05*idle, bA=0.10, bE=0.30, lean=0.03+0.02*id2, cr=0, fl=0;
     if(p.k==="post"){ const fallen=!!p.job, danger=st&&(st.crash&&d<42); fl=0.55+0.25*idle; aP=0.62; aE=1.35+0.1*idle; aA=0.18;   /* the flag held ready in front of him */
+      const blue=p.bl>0&&!fallen&&!danger&&!walk, col=blue?FLAGS.blue:FLAGS.yellow; if(p.item!==col){ if(p.fl<0.16||fallen||danger) p.item=col; else fl=-0.3; }
+      if(blue&&p.item===col){ const t=tw*3.6+p.ph; aP=2.05+0.10*Math.sin(t*0.5); aA=0.30+0.62*Math.sin(t); aE=0.30+0.16*Math.sin(t+0.8); fl=1.1; bP=0.2; lean=0.12; ST.blue=(ST.blue||0)+1; }
       if(fallen&&!walk||danger&&!walk){ const t=tw*5.1+p.ph; aP=2.75+0.12*Math.sin(t*0.5); aA=0.18+0.78*Math.sin(t); aE=0.22+0.18*Math.sin(t+0.8); fl=1.15; bP=1.0+0.5*Math.sin(t*0.6+1); bA=0.55; bE=0.5; if(fallen&&wd<0.3) cr=0.16; lean=0.10; }
       else if(st&&d<9&&!walk) lean=-0.05; }
     else if(p.k==="photo"){ const close=st&&d<26; cr=close?0.62+0.06*id2:0.10; aP=close?1.42:0.55; aE=close?1.78:1.5; aA=0.10; bP=close?1.50:0.6; bE=close?1.62:1.4; bA=-0.10; lean=close?0.20:0.10; p.hp*=0.8; }
@@ -134,8 +156,9 @@ export function createCrew(C,look,q,opt){
   function frame(dt,tw,T,RST,cam){ U.uT.value=tw%600; turn++; dt=Math.min(dt,0.12); let n=0; lens(cam);
     if(dt>0&&RST) jobs(RST); for(const p of P){ if(dt>0||p.first!==1){ p.first=1; live(p,dt>0?dt:0.001,tw,RST); } p.see=p.hid!==1&&inPic(p)?1:-1; if(p.see>0) write(p,n++,tw); }
     for(const p of F){ if(!p.grp.visible){ p.vis=0; continue; } if(p.k!=="fall"||!runIn(p,dt)) waveMan(p,dt||0.016,tw); if(inPic(p)) write(p,n++,tw); }
+    for(let i=0;i<nAid;i++) if(inPic(AID[i])) write(AID[i],n++,tw); nAid=0;
     geo.instanceCount=n; mesh.visible=n>0; ST.drawn=n; if(n) for(const a of BUF){ a.clearUpdateRanges(); a.addUpdateRange(0,n*4); a.needsUpdate=true; } }
   /* at a cut: whoever stands between the lens and the riders, or right before a lens that stands still (7 m: a man's back), is left out for this whole shot (nobody pops in or out during one) */
   function clear(e,way){ let n=0; const still=!!(way&&way.n); for(const p of P){ if(p.k==="usher"){ p.hid=(p.x-e.x)*(p.x-e.x)+(p.z-e.z)*(p.z-e.z)<6.8?1:0; n+=p.hid; continue; }   /* (number 13: he belongs in the picture of the way out: he stands on the side nobody comes from) */ p.hid=still&&(p.x-e.x)*(p.x-e.x)+(p.z-e.z)*(p.z-e.z)<49||inTheWay(e,way,p.x,p.z,p.k==="post"?0.6:0.45,p.y,p.y+(p.k==="post"||p.k==="board"?2.35:1.85))?1:0; n+=p.hid; } ST.hid=n; return n; }
   function reset(){ SEEN.clear(); for(const p of P){ p.hid=0; p.x=p.x0; p.z=p.z0; p.th=p.th0; p.tx=p.x0; p.tz=p.z0; p.job=null; p.hop=0; p.v=0; p.yG=ground(p.x,p.z).y; p.up=0; } }
-  return Object.assign(API,{mesh,frame,flagman,reset,clear,people:P,flagmen:F,stats:()=>({people:P.length,drawn:ST.drawn,tris:geo.userData.tris,runs:ST.runs,steps:ST.steps,hid:ST.hid||0})}); }
+  return Object.assign(API,{mesh,frame,flagman,reset,clear,people:P,flagmen:F,stats:()=>({people:P.length,drawn:ST.drawn,tris:geo.userData.tris,runs:ST.runs,steps:ST.steps,hid:ST.hid||0,blue:ST.blue||0})}); }

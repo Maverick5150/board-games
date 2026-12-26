@@ -41,10 +41,11 @@ import {createFx} from "./r3d-fx.js";
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
+import {createLines} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
 const FIT_LO=0.70, FIT_HI=1.15;
-import * as CR from "./r3d-crash.js";   /* fix46d: the crash kinds (lowside, highside, over the bars, case, whoops, collision, tip-over): the same file on the solo page and the Party TV */
+import * as RD from "./r3d-riding.js"; import * as CR from "./r3d-crash.js";   /* fix46d: the crash kinds (lowside, highside, over the bars, case, whoops, collision, tip-over): the same file on the solo page and the Party TV */
 const THREE=THREE_NS;
 const GL=typeof window!=="undefined"?window:globalThis;
 const MX=GL.MXWar;
@@ -351,6 +352,7 @@ export function create(host,hooks){
      taken round the loop (before, a lapped rider and a fallen one of another lap were air: they were ridden straight through) */
   function apart(d){ const L=C&&C.L>0?C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; }
   const SEP=1.2;
+  const LN=createLines({Co:MX.Course,walk:(s,t)=>LIVE?LIVE.walk.at(s,t):null,ct:()=>LIVE?LIVE.ct:0,key:()=>raceKey(),name:k=>list[k]?list[k].name:"",len:()=>lenLaps,apart:d=>apart(d)});   /* (the lines through the turns: r3d-lines.js) */
   function passLine(r,a,ord,target,ia,ib,blk){
     let lo=ia, hi=ib; const bad=[], mem=r.sd||(r.sd={});
     for(let b=0;b<ord.length;b++){ const o=ord[b]; if(o===r||o.crash) continue;
@@ -833,7 +835,7 @@ export function create(host,hooks){
       if(r.crash&&r.crash.kind==="remount"&&T-r.crash.T>=r.crash.down){ /* back on the bike where it lies: the logical distance becomes the bike's, he rides on from there from a stop */
         const c=r.crash, SI=CR.slideInfo(c.v0,c.a), hw0=(r.fr&&r.fr.hw)||4; r.g=T-MX.Course.tOfD(C,c.D+SI.end); r.lat=clamp(c.lat+c.side*Math.min(SI.lm,0.9*SI.ts),-hw0+0.6,hw0-0.6);
         r.crash=null; r.boot={t:0}; r.init=false; r.rem=true; r.sb=0; r.sbv=0; r.vlS=null; r.vl=0; r.al=0; r.alF=0; r.psi=-c.side*0.18; r.psiHold=0.8; r.pa=0; r.jF=null; r.jR=null; r.jDone=null; r.jDz=null; r.jH=null; r.jN=null; r.jT=null; r.jG=false; r.jb=null; r.jy=0; r.czone=0; }
-      if(r.crash&&r.crash.kind==="out"&&lapNo>r.crash.lap+1){ r.crash=null; r.gone=true; hideRider(R,i); continue; }   /* cleared after the yellow lap */
+      if(r.crash&&r.crash.kind==="out"&&lapNo>r.crash.lap+1&&(lapNo>r.crash.lap+3||!r.crash.St||!inPicture(r))){ r.crash=null; r.gone=true; hideRider(R,i); continue; }   /* cleared after the yellow lap */
       if(r.leave&&lapNo>r.leave&&!r.crash){ r.gone=true; r.leave=0; hideRider(R,i); continue; }
       const tau=atGate?0:tauOf(i), d0=MX.Course.dOfT(C,Math.max(0,tau));
       const Db=atGate?0:d0;   /* (brief 91, NO DELAY: the old D held the front row 0.95 m back for the clock's first 0.95 m (the rear wheel spinning, not drawn): the front row stood still for the first 0.2 to 1 s after the drop; now the first metre is drawn as it happens) */
@@ -892,6 +894,7 @@ export function create(host,hooks){
           { const nw=Math.max(9,0.85*vr); if(nA&&nd<nw&&vr>4&&!(r.crashPlan&&r.crashPlan.A===nA)&&r.mst!=="fin"&&!r.rem&&!w1){ const rt=C.rate||1; if(!r.jN||r.jN.A!==nA||r.jN.lap!==r.lapN){ const tl=nd/Math.max(5,vr); r.jN=jumpHow(r,nA,nA.vx*rt,tl+(nA.b-nA.a)/(nA.vx*rt)); r.jN.lap=r.lapN; const vn=nA.vx*rt; r.jN.vF=jumpPlan(r,nA,r.jN,vn,0.92,1.08).v; }
               const w=1-sstep(1.5,nw,nd), dv=Math.min(clamp(r.jN.vF-vl,-0.16*vl,0.12*vl),(sb0+1.9)*nA.vx*rt/(nA.b-nA.a))*w; if(dv<-0.1) vt=Math.min(vt,vl+dv); else if(dv>0.1&&cz<=0&&!r.ct){ r.jG=true; if(sb0>-0.9) vt=Math.max(vt,vl+dv); } } }   /* (number 17: he sets his speed for this jump) */
           if(r.jT!=null){ const u=T-r.jT; if(!(u>=0&&u<1.5)) r.jT=null; else if(!r.air&&cz<=0&&!r.ct&&!w1){ const w=1-sstep(0.55,1.35,u); if(r.jmv<0) vt=Math.min(vt,vl+r.jmv*w); else if(r.jmv>0){ r.jG=true; if(sb0>-2.0) vt=Math.max(vt,vl+r.jmv*w); } } }   /* (number 17: out of a perfect landing he gains, out of a bad one he has to build his speed again) */
+          if(r.yl>0&&!r.air){ if(sb0<r.yl-0.05) vt=Math.min(vt,vl-Math.min(1.8,0.3+(r.yl-sb0)*1.4)); else if(sb0<r.yl+0.5) vt=Math.min(vt,vl); }   /* (the blue flag: he shuts the gas for a moment and lets him go: r3d-lines.js) */
           if(cz>0) vt=Math.min(vt,vl-2.6*cz);   /* a crash ahead: slower through it (up to 2.6 m/s), made up afterwards */
           if(r.ct&&tl<(r.ct.c.P&&r.ct.c.P.pile?6.5:C.kind==="outdoor"?3.4:2.6)){ if(hb>sb0+0.04) vt=Math.min(vt,vl-Math.min(3.2,0.25+(hb-sb0)*1.8)); else if(hb>0.05) vt=Math.min(vt,vl); }   /* (brief 98: he checks up; then holds it until they touch) */
           const vmin=Math.max(0.25*vl,Math.min(0.4*vl,Math.max(0,vB-0.3-3*Math.min(1,inside/0.5)))); vt=Math.max(vmin,Math.min(vt,vS));   /* (behind a slower rider: down to his speed, under it while he is in his bike; never under a quarter of his own: never a stop) */
@@ -973,7 +976,7 @@ export function create(host,hooks){
         let line=r.bias*hw*0.45; { const kk=r.onStart?MX.Course.startFrame(C,Math.min(C.Ls,Math.max(0,r.P)+9),tmpO).k:MX.Course.frame(C,r.s+9,tmpO).k; if(Math.abs(kk)>1/30) line=-Math.sign(kk)*hw*0.36+r.bias*0.5; }
         if(sl&&r.ly!=null){ const wL=sstep(SLN.l,SLN.l+SLO,r.D); target=r.ly*(1-wL)+line*wL; pushes=wL>0.02; }   /* (brief 91: his own lane until the start has its last width) */
         else { target=lane*(1-wS)+line*wS; pushes=wS>0.02||!!LIVE; }   /* (from where the lanes start to bend to the racing line, level riders keep their sides; [hook:live] on the time model's clock the riders launch at their own pace: a quicker one finds room round a slower one on the start too) */
-      } else { const kk=MX.Course.frame(C,r.s+9,tmpO).k; target=Math.abs(kk)>1/30?-Math.sign(kk)*hw*0.36+r.bias*0.5:r.bias*hw*0.45; }
+      } else { const kk=MX.Course.frame(C,r.s+9,tmpO).k; target=Math.abs(kk)>1/30?-Math.sign(kk)*hw*0.36+r.bias*0.5:r.bias*hw*0.45; target=LN.target(C,r,ordB,hw,target); }
       /* passing room, solved across the track (not one push after another): a rider LEVEL with him (overlapping along the track) is never crossed:
          he stays on his side of him, at least SEP away; a rider just ahead that he is closing on, is held back by or is already passing must not be
          in his lane: the line goes to the free gap nearest the racing line, with hysteresis (moving costs, a pass keeps its side for 1.6 s). A rider
@@ -1120,7 +1123,9 @@ export function create(host,hooks){
     if(r.seam){ if(dt>0){ const f=Math.exp(-dt/r.seam.T); r.seam.x*=f; r.seam.z*=f; r.seam.h*=f; } if(r.crash||Math.abs(r.seam.x)+Math.abs(r.seam.z)<0.002) r.seam=null; else { x+=r.seam.x; z+=r.seam.z; } }
     let v=r.ex?r.exV:r.rem?0:r.init&&dt>0?(r.D-r.Dp)/dt:(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem) */
     if(!isFinite(v)||v<0) v=0; r.vp=r.v; r.v=r.init?r.v+(v-r.v)*Math.min(1,dt*10):v; r.vi=v;   /* (r.vi: this frame's own speed, unsmoothed: the jump arcs plan with it) */
-    const acc=dt>0?(r.v-r.vp)/dt:0;
+    /* (2026-12-26, the lines: how fast he really rides: on the inside of a turn his way is shorter than the lane's, round the outside longer. The brakes, the springs, the gas, the dirt off his tyre and the engine's note follow this speed) */
+    { const q=onStart||r.ex||r.rem?1:r.air&&r.wp!=null?r.wp:clamp(1-fr.k*lat,0.62,1.40); if(r.wp==null||!r.init||!(dt>0)) r.wp=q; else r.wp+=(q-r.wp)*Math.min(1,dt*5); r.vw0=r.vw; r.vw=r.v*r.wp; }
+    const acc=dt>0&&r.init&&r.vw0!=null?(r.vw-r.vw0)/dt:0;
     const wF=onStart?null:wheelGround(r,s,BIKE.WB/2,WPF), wR=onStart?null:wheelGround(r,s,-BIKE.WB/2,WPR);   /* (fix11: where each tyre really stands, and the dirt it really meets) */
     const gF=ride(r,s,onStart,BIKE.WB/2,wF), gR=ride(r,s,onStart,-BIKE.WB/2,wR), tF=gnd(r,s,onStart,BIKE.WB/2,wF), tR=gnd(r,s,onStart,-BIKE.WB/2,wR);
     const gl0=onStart?0:clamp(MX.Course.ground(C,s,lat+0.5)-MX.Course.ground(C,s,lat-0.5),-1.2,1.2);   /* the dirt's slope across the lane (dy per lateral metre, + = rises to the right): the shadow and the lean's cap read it */
@@ -1244,7 +1249,7 @@ export function create(host,hooks){
       if(dF>0||dR>0){ oy+=(dF+dR)/2; pz+=(dF-dR)/BIKE.WB; } }
     eul.set(roll,yaw,pz,"YZX"); q.setFromEuler(eul);
     BW.compose(v3.set(x,isGate&&rv>0?oy+rv*(0.022*Math.sin(tw*47+i*2.1)+0.012*Math.sin(tw*31+i*1.3)):oy,z),q,sc1); if(FIN) FIN.hold(i,BW,roll,yaw,pz);   /* (brief 91 round 1: the bike and the rider on it shake about 5 cm top to bottom at 7 and 5 times a second on the limiter) */
-    { const vw=r.vi!=null?r.vi:r.v; r.spinF+=vw*dt/BIKE.WR; r.spinR+=vw*dt/BIKE.WR*(r.air||isGate?1:1+0.5*(RST[i].slip||0)*sstep(1,4,r.aS||0)-0.55*sstep(4,8,-(r.aS||0))); }   /* (brief 115: with the power on the back wheel turns faster than the road, on hard brakes it is half locked) */   /* the wheels turn with the bike's drawn speed this frame (hotfix: the smoothed speed spun them on a bike drawn standing still) */
+    { const vw=(r.vi!=null?r.vi:r.v)*(r.wp||1); r.spinF+=vw*dt/BIKE.WR; r.spinR+=vw*dt/BIKE.WR*(r.air||isGate?1:1+0.5*(RST[i].slip||0)*sstep(1,4,r.aS||0)-0.55*sstep(4,8,-(r.aS||0))); }   /* (brief 115: with the power on the back wheel turns faster than the road, on hard brakes it is half locked) */   /* the wheels turn with the bike's drawn speed this frame (hotfix: the smoothed speed spun them on a bike drawn standing still) */
     /* the rider crouches with the CHASSIS' load (the springs over the ground the chassis rides: a landing, a compression), not with a wheel punching a whoop's crest under a calm
        chassis (scale: the drawn wheels now track every crest, and a crouch from them bobbed the rider 4-5 cm at every whoop) */
     const crouch=clamp((2*LsEq-(yF-gF-BIKE.WR)-(yR-gR-BIKE.WR))*1.6,0,0.6)+(isGate?0.5+0.22*rv+0.045*rv*Math.sin(tw*23+i*1.9):0);   /* (brief 91: on the revs he crouches over the bars and bounces a little) */
@@ -1254,7 +1259,7 @@ export function create(host,hooks){
     // [hook:motion]
     st.visible=true; st.me=!!list[i].me; st.red=!!list[i].red; st.x=x; st.y=oy; st.z=z; st.th=hd; st.yaw=yaw; st.pitch=pz;   /* st.th = the bike's heading (the track's + its path angle): the roost leaves the real rear wheel */
     // [/hook:motion]
-    st.v=r.v; st.acc=acc; st.lat=r.lat; st.s=s; st.D=r.D; st.onStart=onStart; st.k=fr.k; st.tag=fr.tag||""; st.sand=fr.sand||0; st.gate=isGate;
+    st.v=r.vw; st.acc=acc; st.lat=r.lat; st.s=s; st.D=r.D; st.onStart=onStart; st.k=fr.k; st.tag=fr.tag||""; st.sand=fr.sand||0; st.gate=isGate;
     st.air=r.air; st.landed=landed; st.impact=impact; st.hAir=hAir; st.gF=gF; st.gR=gR; st.tF=tF; st.tR=tR; st.gy=gy;
     st.compF=compF; st.compR=compR; st.spinF=r.spinF; st.spinR=r.spinR; st.stand=isGate?0:r.stand; st.dab=r.dab; st.dabH=r.dabH||0; st.kP=r.kP||0; st.gFt=r.gFt; st.lean=roll; st.gl=gl0; st.whoop=wh; st.crouch=Math.min(0.8,crouch+(r.awc||0)+(!r.air&&!isGate&&r.jN&&r.jN.A?airPre(MX.Course.wrap(C,r.jN.A.a-s-BIKE.WB/2)/Math.max(5,r.v||0),r.jN.A.b-r.jN.A.a):0)); st.rev=rv;
     st.crash=null; st.body=null; st.limbs=null; st.fallen=false;
@@ -1302,7 +1307,7 @@ export function create(host,hooks){
     /* extra pose inputs for the rider (read by r3d-riders.js poseRider): st.stand 0..1, st.dab -1..1, st.crouch, st.lean; the bike's own acceleration is measured from the matrix there */
     /* (the rider branch raised st.mud toward 1 with a 50 s time constant here: in the merged build st.mud has ONE physical source, the bike zone above (distance ridden, sand, landings: the bike specialist's request) plus the roost of other riders (r3d-fx.js FX.inputs); a second, time-based writer would have every bike and rider fully caked after two laps). The skinned riders' shader browns the boots, legs, gloves and chest with st.mud. */
     // [/hook:rider]
-    if(FIN) FIN.state(i,r,st); if(EXIT) EXIT.state(i,r,st);
+    if(FIN) FIN.state(i,r,st); if(EXIT) EXIT.state(i,r,st); LN.state(r,st,dt);
     poseRider(R,i,BW,st);   /* the bike, then the rider on it (r3d-riders.js, r3d-bike.js) */
     if(r.smk){ if(T>r.smk.t) r.smk=null; else smokeStep(r,dt,r.smk.rate,BW.elements,cth*r.v*0.35,sth*r.v*0.35); }   /* (number 8: he rides on with a smoking engine for a while) */
     const gl=gl0;
@@ -1462,7 +1467,7 @@ export function create(host,hooks){
     /* (number 17) his flight: along the ramp, at the speed he came with (a little of it is the bike's pop off the lip), down where gravity takes him */
     { const H=(r.jN&&r.jN.A===A&&r.jN.lap===r.lapN?r.jN:null)||(mode==="race"&&r.mst!=="fin"&&!r.rem?jumpHow(r,A,v,d/v):{A:A,k:"good",sd:1,e:0,h:0,y:0,pop:0,q:0.5,sev:0,mv:0,hit:0,T1:null,u:0.45,g:0}), vn=clamp(v,0.55*A.vx*rt,1.2*A.vx*rt), p=jumpPlan(r,A,H,vn,0.99,1.01); r.jN=null;   /* (17b: the speed he HAS, not the one the jump was built for: he was shot forward at the lip (40 to 59 km/h in a tenth of a second on lap 1) and braked in the air) */
       J=r.jF={A:A,a:A.a,d:p.d,ya:p.ya,tan:p.tan,v:p.v,H:H}; r.jDone=A; H.hit=Math.max(0,p.v*((gAt(p.d+0.4)-gAt(p.d-0.4))/0.8-(p.tan-G*p.d/(p.v*p.v)))); H.d=p.d; H.dd=d; if(mode==="race"&&r.mst!=="fin") r.jH=H;
-      if(!r.onStart&&!r.rem&&r.fr){ const sl=MX.Course.wrap(C,A.a+p.d), hw1=MX.Course.frame(C,sl,tmpO).hw-0.7, l0=r.lat||0; flyLine(r,C,MX.Course,r.s,l0,sl,clamp(l0+clamp((r.vl||0)*p.d/p.v*0.5,-0.8,0.8),-hw1,hw1),r.th); } }   /* (hit: how fast the wheels meet the dirt, across it, m/s) */
+      if(!r.onStart&&!r.rem&&r.fr){ const sl=MX.Course.wrap(C,A.a+p.d), hw1=MX.Course.frame(C,sl,tmpO).hw-0.7, l0=r.lat||0; flyLine(r,C,MX.Course,r.s,l0,sl,LN.land(C,sl,p.d,clamp(l0+clamp((r.vl||0)*p.d/p.v*0.5,-0.8,0.8),-hw1,hw1)),r.th); } }   /* (hit: how fast the wheels meet the dirt, across it, m/s) */
     const x=MX.Course.wrap(C,s-J.a); return x<=J.d?arcY(J,x):null;
   }
   // [/hook:motion]
@@ -1711,7 +1716,7 @@ export function create(host,hooks){
      The fall's own frame: x along the track from where he goes down (c.D), z across it from c.lat; fallIn() gives it the track's dirt, the way into the world, and what lies in the way. */
   const KK={sw:0,ks:0,kf:0,kh:0,kb:0,kfoot:0,kseat:0,kleft:0,kgl:0,gy:0}, tmpW1={}, tmpW2={}, pbM=new Float64Array(16), nearO=[0,1,2,3].map(()=>({x:0,z:0,hx:0,hz:0,th:0,h:0}));
   function dirtAt(c,x,z){ let D=c.wD!=null?c.wD:c.D, la=0; for(let it=0;it<3;it++){ const l=MX.Course.atD(C,Math.max(0,D),tmpW1), f=l.onStart?MX.Course.startFrame(C,Math.max(0,D),tmpW1):MX.Course.frame(C,l.s,tmpW1), dx=x-f.x, dz=z-f.z, ct=Math.cos(f.th), sn=Math.sin(f.th), al=dx*ct+dz*sn; la=-dx*sn+dz*ct; if(Math.abs(al)<0.01) break; D+=al/Math.max(0.35,1-(f.k||0)*la); }
-    c.wD=D; return trackXZ(D,la,tmpW2).py; }   /* (the dirt under a point of the world near the fall: the point is put back into the track's own distance and side; the last one is where the next search starts) */
+    c.wD=D; c.wL=la; return trackXZ(D,la,tmpW2).py; }   /* (the dirt under a point of the world near the fall: the point is put back into the track's own distance and side; the last one is where the next search starts) */
   function fallIn(i,r,c,hw0){
     const key=raceKey(), lp=c.lap||lapNo, h=k=>CR.hash01(key,r.seat,lp,"fall"+k), out=c.kind==="out", posts=[];
     if(c.J0===undefined){ c.J0=null; if(R.shown[i]&&R.rig[i].mode==="ride"&&T-c.T<0.5){ for(let k=0;k<16;k++) pbM[k]=R.lb[i*16+k]; const J=new Float64Array(56); if(jointsOf(R.bones,i*NB*12,pbM,J)&&Math.abs(J[0]+0.2)<1&&J[1]>0.4&&J[1]<2.1&&Math.abs(J[2])<0.9) c.J0=J; }   /* (only a pose that is on the bike) */ c.vy=r.crashAir?clamp(((r.F.v||0)+(r.Rr.v||0))/2,-6.5,1.5):0; }
@@ -1733,12 +1738,20 @@ export function create(host,hooks){
     R.dmg[i]=CR.breakAt(P,t); if(!P.gripL&&P.ready&&(P.D1&7)) P.gripL=gripAt(P.D1,0,[0,0,0],0);   /* (he lifts it by the grip where the bent bar has it) */
     for(let q=0;q<P.bits.length;q++){ const b=P.bits[q]; if(b.done||t<b.t0) continue; b.done=t>=b.t1; looseAt(R,i,b.k,CR.bitAt(P,b,t,bitM),b.done,q>0); }
     if(P.smk>0&&t>P.smkT){ const u=t-P.smkT; smokeStep(r,dt,out?(u<7?8:u<45?3:0):P.smk*(t<L.t4?7:3),BM.elements,0,0); if(!out){ const k=r.smk||(r.smk={t:0,rate:0}); k.t=T+18; k.rate=P.smk*3.5; } } }
+  /* 2026-12-26 (the CEO: "What would happen in real life?"): a rider whose race is over has a story of the minutes after his fall (r3d-after.js, loaded by itself; without it he walks off the track as before): made once when he lies still, a function of the race's time */
+  function inPicture(r){ if(!r.pos||cam.position.distanceTo(r.pos)>70) return false; tagP.copy(r.pos).project(cam); if(tagP.z<1&&Math.abs(tagP.x)<1.15&&Math.abs(tagP.y)<1.2) return true; if(!r.bikeP) return false; tagP.copy(r.bikeP).project(cam); return tagP.z<1&&Math.abs(tagP.x)<1.15&&Math.abs(tagP.y)<1.2; }   /* (nobody vanishes while he is looked at) */
+  let AFT=null; import("./r3d-after.js").then(m=>{ AFT=m; },()=>{}); V.story=k=>{ const r=rs.find(q=>q.seat===k), S=r&&r.crash&&r.crash.St; return S?{kind:S.kind,tA:S.tA,seg:S.seg.map(q=>+q.t0.toFixed(1)),push:S.push?[S.push.t0,S.push.t1]:null}:null; };   /* (V.story: tests) */
+  const aftO=[{x:0,z:0,hx:0,hz:0,th:0,h:0}];
+  function storyOf(i,r,c,P,hw0){ if(c.St===null||c.St&&c.St.done||!P.ready||!AFT||!world||!world.props||!world.props.ground) return c.St||null;
+    if(c.Sg){ try{ do{ const q=c.Sg.next(); if(q.done){ c.St=q.value||null; c.Sg=null; } }while(c.Sg&&T-c.T>c.St.tA-0.4); }catch(e){ c.St=null; c.Sg=null; try{ console.warn("mxwar: after the fall",e); }catch(x){} } return c.St; }
+    c.St=null; const key=raceKey(), G=world.props.ground, L=list[r.k]||{}, st=RD.styleOf(L.name), a=RD.digit(st,0);
+    try{ c.Sg=AFT.storySteps(P,CR,{h:k=>CR.hash01(key,r.seat,c.lap||lapNo,"after"+k),map:(x,z,o)=>trackXZ(c.D+x,c.lat+z,o),gy:(x,z)=>dirtAt(c,x,z),to:(x,z,o)=>{ dirtAt(c,x,z); o.dd=c.wD-c.D; o.lat=c.wL-c.lat; },free:(x,z)=>G.exact(x,z).in,near:(x,z,q)=>!!(world.props.near&&world.props.near(x,z,q,aftO)),folk:(x,z)=>!!(world.crew&&world.crew.people.some(p=>Math.hypot(p.x0-x,p.z0-z)<1.6)),hw:hw0,lat0:c.lat,agg:a||4+3*CR.hash01(key,r.seat,0,"nature"),force:V.storyForce||null}); c.St=c.Sg.next().value||null; }catch(e){ try{ console.warn("mxwar: after the fall",e); }catch(x){} } return c.St; }
   function crashPose(i,r,tw,dt){
     const c=r.crash; if(!c.ck) pickKind(r,c,{hms:c.hms});
     const side=c.side, t=Math.max(0,T-c.T), out=c.kind==="out", hw0=(r.fr&&r.fr.hw)||4;
     const pk=c.v0.toFixed(2)+"|"+(c.a||0).toFixed(2)+"|"+hw0.toFixed(1)+"|"+c.ck+"|"+side+"|"+c.lat.toFixed(2);
     if(!c.P||c.Pk!==pk){ if(c.kfx==null) c.kfx=0; c.P=fallIn(i,r,c,hw0); c.Pk=pk; c.fxT=c.P.fxT; c.wv=Math.max(0,c.v0)/BIKE.WR; }
-    const P=c.P; CR.fallRun(P,t,Math.max(2,Math.min(8,Math.ceil(dt*75)))); const L=CR.layout(P,out?1e9:c.down,out), S=CR.sample(P,L,t,BM.elements), q=S.r, bn=CR.bikeAtNow, be=BM.elements;   /* (a few ticks more than the picture needs: the fall is known to its end long before it is over) */
+    const P=c.P; CR.fallRun(P,t,Math.max(2,Math.min(8,Math.ceil(dt*75)))); const St=out?storyOf(i,r,c,P,hw0):null, L=St?St.L:CR.layout(P,out?1e9:c.down,out), S=St?AFT.sampleStory(St,t,BM.elements):CR.sample(P,L,t,BM.elements), q=S.r, bn=CR.bikeAtNow, be=BM.elements;   /* (a few ticks more than the picture needs: the fall is known to its end long before it is over) */
     const bx=be[12], bz=be[14], gy=bn.gy, thB=bn.th, slide=S.b.dd, latB=c.lat+S.b.lat; c.bD=c.D+slide; c.bL=latB; r.bikeP=(r.bikeP||new THREE.Vector3()).set(bx,gy+0.4,bz); r.pos=r.pos||new THREE.Vector3(); r.gy=gy;
     if(dt>0&&c.wv>0.2){ c.wv*=Math.exp(-dt*(t<P.ts?1.1:2.4)); r.spinF+=c.wv*0.7*dt; r.spinR+=c.wv*dt; }   /* (the wheels run down) */
     if(dt>0){ if(c.px!=null&&t<P.ts+0.6&&VIEW.props&&VIEW.props.hit){ const vx=(bx-c.px)/dt, vz=(bz-c.pz)/dt; if(vx*vx+vz*vz>0.6) VIEW.props.hit(bx,bz,vx,vz,104,0.75); } c.px=bx; c.pz=bz; }   /* (the sliding bike pushes what stands beside the track: r3d-props.js, when it is there) */
@@ -1760,6 +1773,7 @@ export function create(host,hooks){
     poseRider(R,i,BM,{J:J,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR});
     shadowAt(R,i*2,bx,gy,bz,thB+S.b.yaw,2.0,1.0,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,hx,hgy,hz,thB,1.0,0.8,clamp(1-hy/2,0.3,1),0,0,LOOK.blobOp(hx,hgy,hz));
     r.pos.set(hx,hgy+hy+0.4,hz); r.th=thB; crashState(i,c,t,bx,gy,bz,thB,hx,hgy+hy,hz);
+    if(St&&world.crew&&world.crew.aid){ St.now=J; St.hd=Math.atan2(2*(J[3]*J[5]-J[6]*J[4]),1-2*(J[4]*J[4]+J[5]*J[5])); AFT.menOf(St,t,world.crew.aid); }   /* (the marshals and medics who are with him) */
   }
 
   /* number tags over riders that are small on screen (always the person's and the red plate), at most 7, a constant size on screen */
@@ -2067,7 +2081,7 @@ export function create(host,hooks){
   // [/hook:live]
   V.dispose=function(){ V.stop(); if(world) disposeTree(world.root); if(R) disposeTree(R.grp); if(FX) disposeTree(FX.group); LOOK.dispose(); renderer.dispose(); cv.remove(); };
   V.renderer=renderer; V.scene=scene; V.camera=cam;
-  V._dbg={exitP:()=>VIEW.exit.place,exit:()=>EXIT,kickForce:n=>CR.kickForce(n),b76all:x=>{B76ALL=!!x;},forceCk:k=>{FORCE_CK=k||null;},course:()=>C,rigs:()=>rs,crashOf:k=>{ const r=rs.find(x=>x.seat===k); const c=r&&r.crash; return c?{ck:c.ck,sev:+(c.sev||0).toFixed(2),pack:c.pack,kind:c.kind,side:c.side,v0:+c.v0.toFixed(2),down:c.down>1e8?null:+c.down.toFixed(2),t:+(T-c.T).toFixed(2),lay:c.P&&c.P._l?{rest:+c.P._l.rest.toFixed(2),t1:+c.P._l.t1.toFixed(2),t2:+c.P._l.t2.toFixed(2),t3:+c.P._l.t3.toFixed(2),t4:+c.P._l.t4.toFixed(2),t5:+c.P._l.t5.toFixed(2),t6:+c.P._l.t6.toFixed(2),style:c.P._l.name,tS:+(c.P._l.tS<1e8?c.P._l.tS:0).toFixed(3),n:c.P._l.n,tf:+(c.P._l.tf<1e8?c.P._l.tf:0).toFixed(3),kBt:c.P._l.kBt.slice(0,c.P._l.n),kDn:c.P._l.kDn.slice(0,c.P._l.n),kSt:c.P._l.kSt.slice(0,c.P._l.n),post:+(c.P._l.post||0).toFixed(3)}:null}:null; },crashMod:()=>CR,riders:()=>R,fx:()=>FX,look:()=>LOOK,quality:()=>QUAL,cams:()=>CAMS,state:()=>RST,gate:()=>gate,world:()=>world,marshal:()=>marshal,target:()=>CAMS.target.clone(),sees:(a,b)=>CAMS.sees(a,b),dirt:(x,z)=>CAMS.dirtTop(x,z),hf:(x,z)=>world.ctx.hf?world.ctx.hf(x,z):null,yellow:()=>yellow,shot:()=>CAMS.shot,pos:k=>{ const r=rs.find(x=>x.seat===k); return r&&r.pos?{x:+r.pos.x.toFixed(2),y:+r.pos.y.toFixed(2),z:+r.pos.z.toFixed(2),crash:r.crash?r.crash.kind:null,gy:r.gy!=null?+r.gy.toFixed(2):null,bike:r.bikeP?{x:+r.bikeP.x.toFixed(2),y:+r.bikeP.y.toFixed(2),z:+r.bikeP.z.toFixed(2)}:null}:null; },
+  V._dbg={lines:LN,exitP:()=>VIEW.exit.place,exit:()=>EXIT,kickForce:n=>CR.kickForce(n),b76all:x=>{B76ALL=!!x;},forceCk:k=>{FORCE_CK=k||null;},course:()=>C,rigs:()=>rs,crashOf:k=>{ const r=rs.find(x=>x.seat===k); const c=r&&r.crash; return c?{ck:c.ck,sev:+(c.sev||0).toFixed(2),pack:c.pack,kind:c.kind,side:c.side,v0:+c.v0.toFixed(2),down:c.down>1e8?null:+c.down.toFixed(2),t:+(T-c.T).toFixed(2),lay:c.P&&c.P._l?{rest:+c.P._l.rest.toFixed(2),t1:+c.P._l.t1.toFixed(2),t2:+c.P._l.t2.toFixed(2),t3:+c.P._l.t3.toFixed(2),t4:+c.P._l.t4.toFixed(2),t5:+c.P._l.t5.toFixed(2),t6:+c.P._l.t6.toFixed(2),style:c.P._l.name,tS:+(c.P._l.tS<1e8?c.P._l.tS:0).toFixed(3),n:c.P._l.n,tf:+(c.P._l.tf<1e8?c.P._l.tf:0).toFixed(3),kBt:c.P._l.kBt.slice(0,c.P._l.n),kDn:c.P._l.kDn.slice(0,c.P._l.n),kSt:c.P._l.kSt.slice(0,c.P._l.n),post:+(c.P._l.post||0).toFixed(3)}:null}:null; },crashMod:()=>CR,riders:()=>R,fx:()=>FX,look:()=>LOOK,quality:()=>QUAL,cams:()=>CAMS,state:()=>RST,gate:()=>gate,world:()=>world,marshal:()=>marshal,target:()=>CAMS.target.clone(),sees:(a,b)=>CAMS.sees(a,b),dirt:(x,z)=>CAMS.dirtTop(x,z),hf:(x,z)=>world.ctx.hf?world.ctx.hf(x,z):null,yellow:()=>yellow,shot:()=>CAMS.shot,pos:k=>{ const r=rs.find(x=>x.seat===k); return r&&r.pos?{x:+r.pos.x.toFixed(2),y:+r.pos.y.toFixed(2),z:+r.pos.z.toFixed(2),crash:r.crash?r.crash.kind:null,gy:r.gy!=null?+r.gy.toFixed(2):null,bike:r.bikeP?{x:+r.bikeP.x.toFixed(2),y:+r.bikeP.y.toFixed(2),z:+r.bikeP.z.toFixed(2)}:null}:null; },
     clearance:(k,full)=>{ const r=rs.find(x=>x.seat===k); if(!r||!r.crash||!r.pos) return null; const P=[r.pos,r.bikeP].filter(Boolean); let m=1e9, who=null;
       rs.forEach(o=>{ if(o===r||o.crash||o.gone||!o.pos) return; P.forEach((p,pi)=>{ const d=Math.hypot(o.pos.x-p.x,o.pos.z-p.z); if(d<m){ m=d; who={seat:o.seat,D:+o.D.toFixed(1),lat:+o.lat.toFixed(2),latT:+o.latT.toFixed(2),what:pi?"bike":"rider"}; } }); });
       if(!full) return +m.toFixed(2); const c=r.crash; return {m:+m.toFixed(2),who:who,crash:{D:+c.D.toFixed(1),bD:c.bD!=null?+c.bD.toFixed(1):null,bL:c.bL!=null?+c.bL.toFixed(2):null,rD:c.rD!=null?+c.rD.toFixed(1):null,rL:c.rL!=null?+c.rL.toFixed(2):null,t:+(T-c.T).toFixed(2)},hw:r.fr?+r.fr.hw.toFixed(2):null}; }};   /* tests only */

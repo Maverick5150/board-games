@@ -152,9 +152,10 @@ export function walkAt(P,t,J,stand){
   const W=P.W, o=W.o; boot(W,0,t); boot(W,1,t); let h=(E[2]+E[6])/2; const x=(E[0]+E[4])/2, z=(E[1]+E[5])/2, gy=P.world.gy, g=gy(x,z), c=Math.cos(h), s=Math.sin(h), jog=o.jog||0, T=W.tau;
   const go=stand?0:sst(W.t0,W.t0+0.8*T,t)*(1-sst(W.t1-0.7*T,W.t1+0.1*T,t)), lead=clamp(((E[0]-E[4])*c+(E[1]-E[5])*s)/Math.max(0.3,o.step),-1,1);   /* (which boot is in front: the arms go against it) */
   const limp=o.hurt.leg?0.030*go*(0.5+0.5*o.hurt.leg*lead):0, idle=(stand||t<W.t0||t>W.t1)?0.008*Math.sin(t*1.1)*sst(0,0.6,stand?1:t<W.t0?W.t0-t:t-W.t1):0; C[0]=x+s*0.0+idle*s; C[2]=z-idle*c; C[1]=hipY(x,z,h,g+0.955-0.012*go-0.03*jog*go)-limp;
-  const lean=(3+6*go+9*jog*go)*D, tw=0.17*lead*go; C[3]=h+tw*0.6; C[4]=lean*0.6; C[5]=0; C[6]=h-tw; C[7]=lean+2*D+(o.hurt.arm?6*D:0); C[8]=0; C[9]=h+(P.look?angW(P.look-h)*0.6:0); C[10]=(8-3*jog)*D; C[11]=0;
+  const lean=(3+6*go+9*jog*go)*D+(o.bend||0)*(0.35+0.65*go), tw=0.17*lead*go; C[3]=h+tw*0.6; C[4]=lean*0.6; C[5]=0; C[6]=h-tw; C[7]=lean+2*D+(o.hurt.arm?6*D:0); C[8]=0; C[9]=h+(P.look?angW(P.look-h)*0.6:0); C[10]=(8-3*jog)*D; C[11]=0;
   for(let f=0;f<2;f++){ const sg=f?1:-1, sw=(f?lead:-lead)*go, b=0.05+0.27*sw*(0.8+0.4*jog)+0.10*jog*go, up=0.905-0.0+0.05*Math.abs(sw)+jog*go*0.16, k=12+f*3; C[k]=x+c*b-s*0.275*sg; C[k+1]=g+up+(C[1]-g-0.955); C[k+2]=z+s*b+c*0.275*sg; side1(h,sg,0.30,0.92,18+f*3); const e=24+f*3; C[e]=c*(0.18+0.5*jog*go); C[e+1]=-0.98+0.4*jog*go; C[e+2]=s*(0.18+0.5*jog*go); }
   if(o.hurt.arm) holdArm(J,x,C[1],z,h,o.hurt.arm,sst(W.t0,W.t0+0.7,t)*0.95);
+  if(o.mod) o.mod(C,t,x,z,h,g);   /* (r3d-after.js: his hands on the bike he pushes, over the shoulders of two medics) */
   legs(h); if(P.G){ P.G.w0=P.G.wh=P.G.wf=0; } body(P,J,t); return J;
 }
 

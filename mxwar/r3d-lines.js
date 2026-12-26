@@ -1,0 +1,125 @@
+/* MOTOCROSS WAR 3D - THE LINE THROUGH EVERY TURN (point T, the CEO, 2026-12-26: "how the riders make the turns. Each one is different. They can really cut inside. Although cutting inside they would have to slow down for physics ... every race is
+   different. Everything's different"). VIEW ONLY: where a rider is ALONG the track, his place, his time and every result stay the model's; this says only where ACROSS the track he rides. Before, everybody aimed at one line in every turn (0.36 of the half
+   width to the outside, half a metre by rider). On the inside he covers less ground in the same time, so he really is slower there and quicker round the outside (race3d.js: his own path's speed feeds the lean, the brakes, the engine, the dirt).
+   THE SEVEN WAYS THROUGH A TURN (u = across the track: +1 = the tightest inside there is, -1 = the top of the berm; at the way in, at two places in the turn, on the way out):
+     M main    the deep rut everybody uses                                  B berm    wide in, high on the berm all the way round, gas on
+     R middle  the rut inside of it                                         I inside  tight round the marker, slow, short, the bike turned on its rear wheel
+     C cut     wide in, and cut under the man ahead on the way out          S square  late in, deep, the bike squared off, straight out
+     D dive    up the inside on the brakes, across his nose, out wide
+   WHO TAKES WHICH: his own favourite for this turn (who he is: r3d-riding.js, aggression, smoothness, corners; what the turn offers: how tight, how long, how high its berm), kept most laps with small changes; behind a man the line that man does not take; with
+   a man on his rear wheel he closes the inside; on the last lap he dives. When the race's model lets him by in this turn the pass is ridden as one: up the inside and out in front of him, round the outside of a man who sits inside, or cut under him at the end.
+   Seeded by race, rider, lap and turn. Decided once a turn, on the way in; no allocation in a normal frame. The follower in race3d.js (its limits on speed and force across the track) rides the line, the passing solver keeps the bikes apart. */
+import {clamp,sstep} from "./r3d-util.js";
+import {styleOf,digit} from "./r3d-riding.js";
+const LEAD=0.36, RATE=2.15;   /* the follower's lag (s); how fast a planned line may cross the track (m/s) */
+/*            way in  turn1  at   turn2  at    out */
+const WAY={ M:[-0.32,-0.38,0.35,-0.36,0.70,-0.30], R:[-0.05, 0.08,0.35, 0.06,0.70,-0.10], B:[-0.55,-0.88,0.38,-0.90,0.72,-0.72], I:[0.20,0.86,0.40,0.84,0.66,0.25],
+            C:[-0.80,-0.72,0.36, 0.35,0.78, 0.62], S:[-0.50,-0.66,0.42, 0.22,0.74, 0.12], D:[0.55,0.82,0.30,0.10,0.70,-0.62] };
+const KS=["M","R","B","I","C","S"], W=new Float64Array(6);
+
+/* the turns of a course (once a course) */
+export function turnsOf(C,Co){
+  const N=C.N, ds=C.ds, L=C.L, q=i=>((i%N)+N)%N, T=[]; let i0=0; while(i0<N&&Math.abs(C.k[i0])>1/30) i0++; if(i0>=N) return T;
+  for(let a=0;a<N;a++){ const k0=C.k[q(i0+a)]; if(Math.abs(k0)<=1/30) continue; const sg=k0>0?1:-1; let e=a, gap=0, turn=0, kM=0, m=0, mw=0, bk=0;
+    for(let b=a;b<a+N;b++){ const k=C.k[q(i0+b)]*sg; if(k>1/30){ e=b; gap=0; } else if(k<-1/30||(gap+=ds)>3) break; const w=Math.max(0,k); turn+=w*ds; m+=w*(b-a)*ds; mw+=w; if(k>kM) kM=k; bk=Math.max(bk,C.bank[q(i0+b)]); }
+    if(turn>0.35){ const s0=q(i0+a)*ds, len=(e-a)*ds; T.push({a:s0,b:Co.wrap(C,s0+len),len:len,sg:sg,turn:turn,R:1/kM,apex:mw>0?m/mw/Math.max(1,len):0.5,hw:C.hw[q(i0+((a+e)>>1))],bank:bk,pre:60,nx:60}); }
+    a=e; }
+  /* the last touch before it, the foot of the next jump after it */
+  for(const K of T) for(const A of C.arcs||[]){ const u=Co.wrap(C,K.a-A.b); if(u<K.pre&&u<L/2) K.pre=u;
+    let f=0; while(f<9&&C.F[q(Math.round((A.a-f)/ds))]>0.08) f+=0.5; const d=Co.wrap(C,A.a-Math.max(3,f)-4.5-K.b+8)-8; if(d<K.nx) K.nx=d; }
+  return T; }
+
+/* THE BLUE FLAG (the CEO, 2026-12-26: "out of respect, the riders who are getting lapped would move over and let the leaders go"). VIEW ONLY too. A man with somebody a lap (or more) up on him coming from behind is shown the blue flag (r3d-crew.js reads st.blue), looks
+   over his shoulder, leaves the racing line two or three seconds before the other one is on him, for the side where he will not go, sits up and shuts the gas for a moment, rides at the edge until he and everybody close behind him on that lap are by, then takes his
+   own line again. In a turn he goes wide and leaves the inside, or stays tight when the leader rides the berm; right before a jump's face, in the air and in the whoops he holds his lane. One in eight sees it late (one in four when he fights for his own place in the
+   last laps): then the leader has to find a way round him. A man on the lead lap moves over for nobody.
+   r.yd = {on, by: whose, sd: the side he goes to (-1 left, 1 right), y: where to (m), blue: 0..2, late ..}; r.yl = how far behind his schedule he lets himself fall for it (m; race3d.js's speed plan): the other one is by in two or three seconds and he stays behind him */
+const FARB=34, YSEP=1.95;
+
+/* o = {Co, walk(seat, ms) -> laps + phase | null, ct() ms, key() the race, name(k), len() laps, apart(d)} */
+export function createLines(o){
+  const Co=o.Co, API={off:false,noYield:false,yields:0}; let C0=null, T=[];   /* (off, noYield: tests only) */
+  function byK(ord,k){ if(k>=0) for(let i=0;i<ord.length;i++) if(ord[i].k===k) return ord[i]; return null; }
+  function gapAt(C,x,r,ms){ const a=o.walk(x.seat,ms), b=o.walk(r.seat,ms); if(a==null||b==null) return -1e9; const d=a-b; return (d-Math.round(d))*C.L; }   /* (how far x will be past r then, m) */
+  /* who a lap up is on his way past him: 0 nobody, 1 in sight (the flag), 2 time to move over; Y.by = the nearest of them */
+  function coming(C,r,ord,Y){ const ct=o.ct(); let w=0, b2=-1, g2=-1e9, b1=-1, g1=-1e9;
+    for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x===r||x.crash||x.gone||x.ex||x.mpr==null||x.mst!=="run"||x.mpr-r.mpr<0.5) continue; const g=o.apart(x.D-r.D); if(g>2.6||g<-FARB-12) continue;
+      const soon=g>-5||g>-10&&Y.on||gapAt(C,x,r,ct+3000)>-3; if(soon){ w=2; if(g>g2){ g2=g; b2=x.k; } } else if(g>-FARB&&gapAt(C,x,r,ct+6500)>-3){ if(!w) w=1; if(g>g1){ g1=g; b1=x.k; } } }
+    Y.by=b2>=0?b2:b1; return w; }
+  /* a flight that comes down right before a hairpin: he aims it at the room there is (never at the marker), up to 8 cm sideways a metre of flight */
+  function land(C,s,d,l){ turns(C); if(!T.length) return l; const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)>9) return l; const w=clamp(K.R-3.95,0.1,9), g=K.sg>0?Math.min(l,w):Math.max(l,-w); return l+clamp(g-l,-0.08*d,0.08*d); }
+  /* which side he leaves the line for */
+  function side(C,r,B,ord,hw){
+    for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x!==r&&x.yd&&x.yd.on&&x.yd.by===B.k&&Math.abs(o.apart(x.D-r.D))<14) return x.yd.sd; }   /* (two who fight each other both give way, to the same side) */
+    const v=Math.max(5,r.v||0), g=-o.apart(B.D-r.D), dl=r.lat-B.lat; if(g<4&&Math.abs(dl)>0.7) return dl>0?1:-1;   /* (he is there already: never across his nose) */
+    if(T.length){ const j=near(C,r.s), K=T[j], d=Co.wrap(C,K.a-r.s), inIt=d>C.L*0.5;
+      if(inIt||d<3.2*v){ if(inIt&&g<9&&Math.abs(r.lat)>0.32*hw) return r.lat>0?1:-1; const k=B.lp&&B.lp.C===C&&B.lp.for===j?B.lp.k:"", high=k!==""&&WAY[k][1]<-0.6&&WAY[k][3]<0; return high&&K.R>6?K.sg:-K.sg; } }
+    if(Math.abs(dl)>0.9) return dl>0?1:-1; if(Math.abs(r.lat)>0.4) return r.lat>0?1:-1; return Co.hash(o.key()+"|side|"+r.seat+"|"+(r.lapN|0))&1?1:-1; }
+  function way(C,r,ord,hw,tg){ let Y=r.yd; const t=o.ct()/1000; r.yl=0;
+    if(r.mpr==null||r.mst!=="run"||r.rem||!r.init){ if(Y){ Y.on=false; Y.w=Y.blue=0; } return tg; }
+    if(!Y) Y=r.yd={on:false,by:-1,sd:0,y:0,blue:0,w:0,n:r.k%7,t0:-9,off:0,late:false,seen:0,hold:null,lq:1e9,ls:-1,lt:-9,l2:false,mine:0,lb:-1,b2:-1,t1:-99,g:{k:4,e:0,t:0,s:1,rx:0,hon:0}};
+    if(++Y.n%7===0) Y.w=coming(C,r,ord,Y); Y.blue=Y.w; const B=byK(ord,Y.by), g=B?o.apart(B.D-r.D):-99;
+    if(Y.w&&B&&!Y.seen){ Y.seen=1; let fight=false; if((r.lapN|0)>=o.len()-2) for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x!==r&&!x.crash&&x.mpr!=null&&Math.abs(x.mpr-r.mpr)<0.5&&Math.abs(o.apart(x.D-r.D))<12) fight=true; }
+      Y.late=Co.hash(o.key()+"|blue|"+r.seat+"|"+Math.round(B.mpr-r.mpr)+"|"+B.seat)%8<(fight?2:1); Y.lq=Y.late?1e9:t; Y.l2=false; }
+    if(!Y.on){ if(Y.w===2&&B&&(!Y.late||g>-3.2)){ Y.on=true; Y.t0=t; Y.off=0; Y.sd=side(C,r,B,ord,hw); if(Y.late) Y.lq=t; else if(Y.ls<0&&Y.lq>1e8&&t-Y.lt>1.6) Y.lq=t+0.2; API.yields++; } else if(!Y.w) Y.seen=0; }
+    else if(Y.w<2){ if(++Y.off>18&&t-Y.t0>0.9){ Y.on=false; Y.seen=0; Y.t1=t; Y.lb=Y.b2; } } else Y.off=0;
+    if(Y.on){ if(B) Y.b2=Y.by; const v=Math.max(5,r.v||0), K=T.length?T[near(C,r.s)]:null; let y=Y.sd*(hw-0.85); if(K){ const d=Co.wrap(C,K.a-r.s); if(d>C.L*0.5||d<1.7*v) y=Y.sd*K.sg>0?Y.sd*clamp(Math.min(K.hw-0.75,K.R-4.1),0.3,hw-0.75):Y.sd*(K.hw-0.75); }
+      const tag=r.fr?r.fr.tag:""; let hold=!!r.air||tag==="whoops"; if(!hold&&tag!=="rhythm"){ const as=C.arcs||[]; for(let i=0;i<as.length;i++) if(Co.wrap(C,as[i].a-r.s)<4.5+0.22*v){ hold=true; break; } }   /* (he holds his lane there) */
+      if(hold){ if(Y.hold==null) Y.hold=r.lat+clamp((r.vl||0)*0.3,-0.6,0.6); y=Y.hold; } else Y.hold=null;
+      Y.y=y; if(B&&g>-13) r.yl=clamp(o.apart(r.Dl-B.Dl)+(B.sb||0)+3.6,0,5.2); return y; }
+    if(Y.lb>=0){ const X=byK(ord,Y.lb), d=X?o.apart(X.D-r.D):-9, w=X?o.apart(r.Dl-X.Dl)+(X.sb||0)+3.6:0; if(d>0.8&&d<9&&w>0&&t-Y.t1<12) r.yl=Math.min(w,5.2); else Y.lb=-1; }   /* (he is by: he stays behind him until the race's own clock has them in that order) */
+    /* the one who goes by takes the free side of a man who gives way */
+    for(let i=0;i<ord.length;i++){ const x=ord[i], z=x.yd; if(x===r||!z||!z.on||x.crash||x.mpr==null||r.mpr-x.mpr<0.5) continue; const d=o.apart(x.D-r.D); if(d<-2.6||d>17) continue; if(z.sd>0) tg=Math.min(tg,Math.max(0.75-hw,Math.min(x.lat,z.y)-YSEP)); else tg=Math.max(tg,Math.min(hw-0.75,Math.max(x.lat,z.y)+YSEP)); }
+    return tg; }
+  /* what the picture shows of it: the marshals read st.blue, his head turns, he sits up (r3d-rider-pose.js gesture 4). Called once a picture, after the other hands' gestures */
+  function state(r,st,dt){ const Y=r.yd; st.blue=Y&&!r.ex&&!r.crash?Y.blue:0; if(!Y||r.ex||r.crash||st.home) return; const G=Y.g, t=o.ct()/1000, calm=!r.air&&Math.abs(st.lean||0)<0.62&&!(st.whoop>0.1);
+    if(dt>0) G.rx+=((Y.on&&calm?0.75:0)-G.rx)*Math.min(1,dt*3.2);
+    if(Y.ls<0){ G.e=0; if(Y.blue&&calm&&t>=Y.lq){ Y.ls=t; Y.lq=1e9; const B=Y.on?Y.sd:0; G.s=(B||(r.lat>0?1:-1))>0?-1:1; } }   /* (over the shoulder on the open side) */
+    if(Y.ls>=0){ const u=t-Y.ls; G.t=u; G.e=sstep(0,0.20,u)*(1-sstep(0.62,0.92,u)); if(u>0.95||u<0){ Y.ls=-1; Y.lt=t; G.e=0; if(Y.blue&&!Y.l2){ Y.l2=true; Y.lq=t+1.1; } } }
+    if((G.e>0.002||G.rx>0.01)&&!st.trk){ st.ges=G; st.toOK=false; Y.mine=1; } else if(Y.mine){ Y.mine=0; if(st.ges===G) st.ges=null; } }
+  function turns(C){ if(C0!==C){ C0=C; T=turnsOf(C,Co); } return T; }
+  function near(C,s){ let j=-1, d=1e9; for(let i=0;i<T.length;i++){ const u=Co.wrap(C,T[i].b-s); if(u<d){ d=u; j=i; } } return j; }
+  /* the target across the track (m, + = right) for a rider on the lap; base = where he would be without a plan */
+  function target(C,r,ord,hw,base){ turns(C); const y=API.off?base:line(C,r,ord,hw,base); return API.noYield?y:way(C,r,ord,hw,y); }
+  function line(C,r,ord,hw,base){
+    if(!T.length) return base; const s=r.s, v=Math.max(5,r.v||0); let P=r.lp;
+    if(!P||P.C!==C||!r.init||r.rem) P=r.lp={C:C,j:0,n:0,s0:s,D:0,u:new Float64Array(8),y:new Float64Array(8),k:"",k0:"",for:-1,att:0,lap:0};
+    P.j=near(C,s); const K=T[P.j];
+    if((P.for!==P.j||r.D-P.D>C.L*0.5)&&!r.air){ const d=Co.wrap(C,K.a-s), inIt=d>C.L*0.5, ap=Math.min(clamp(1.35*v,9,22)+LEAD*v,Math.max(1.5,K.pre-0.2)); if(inIt||d<ap) plan(C,r,K,ord,inIt?-Co.wrap(C,s-K.a):d,v,hw); }
+    if(!P.n) return base;
+    const u=Co.wrap(C,s-P.s0+4)-4+LEAD*v, U=P.u, Y=P.y; if(u<=U[0]) return Y[0]; for(let i=1;i<P.n;i++) if(u<U[i]){ const w=(u-U[i-1])/(U[i]-U[i-1]); return Y[i-1]+(Y[i]-Y[i-1])*w*w*(3-2*w); }
+    return Y[P.n-1]; }
+  function plan(C,r,K,ord,d,v,hw){
+    const P=r.lp, j=P.j, lap=r.lapN|0, seat=r.seat, H=Co.hash(o.key()+"|line|"+seat+"|"+lap+"|"+j), HF=Co.hash(o.key()+"|fav|"+seat+"|"+j), q=(h,n)=>((h>>>n)&255)/255;
+    const st=styleOf(o.name(r.k)), hm=Co.hash("man|"+(o.name(r.k)||seat)), ag=digit(st,0)?digit(st,0)/10:0.30+0.5*q(hm,3), sm=digit(st,1)?digit(st,1)/10:0.30+0.5*q(hm,9), cn=digit(st,4)?digit(st,4)/10:0.35+0.4*q(hm,15);
+    const sg=K.sg, wO=Math.max(0.6,K.hw-0.72), wI=clamp(Math.min(K.hw-0.65,K.R-4.1),0.25,wO), u0=r.lat*sg>=0?r.lat*sg/wI:r.lat*sg/wO;
+    const vr=clamp(v/Math.max(3,C.v[Math.round(r.s/C.ds)%C.N]),0.6,1.5), vAt=u=>Math.max(4,C.v[Math.round(Co.wrap(C,r.s+u)/C.ds)%C.N]*vr), tm=(a,b)=>Math.max(0,b-a)/((vAt(a)+vAt((a+b)/2)+vAt(b))/3);
+    const dp=Math.max(0,d), tA=tm(0,dp), tB=tA+tm(dp,d+K.len);
+    /* what the turn offers and what he likes */
+    const tight=1-sstep(11,26,K.R), long=sstep(1.1,2.2,K.turn), berm=sstep(0.15,0.9,K.bank), am=Math.max(0.45,1-0.55*sstep(16,40,K.R));
+    W[0]=1.15; W[1]=0.50; W[2]=(0.30+0.85*berm)*(0.45+0.95*sm); W[3]=(0.20+0.70*tight)*(0.45+0.95*ag); W[4]=0.50*long*(0.35+0.95*cn); W[5]=0.45*long*(0.35+0.5*cn+0.5*ag);
+    /* who is round him: the man ahead, the man behind, how many beside him */
+    let A=null, B=null, gA=1e9, gB=1e9, n=0; for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x===r||x.crash||x.gone||x.ex) continue; const g=o.apart(x.D-r.D); if(Math.abs(g)<6) n++; if(g>=0&&g<gA&&!(g===0&&x.k>r.k)){ gA=g; A=x; } else if(g<0&&-g<gB){ gB=-g; B=x; } }
+    const kA=A&&gA<1.1*v+3&&A.lp&&A.lp.C===C&&A.lp.for===j?A.lp.k:"", inA=kA?WAY[kA][1]>0.3:A?A.lat*sg>0.8:false;
+    /* the race's own truth: who comes past whom before the turn is over (0 = nobody; 1 = by its middle; 2 = by its end) */
+    const swap=(x,y)=>{ if(!x||!y||x.mst==="down"||y.mst==="down") return 0; const t=o.ct(), f=(z,dt)=>o.walk(z.seat,t+dt*1000), dl=dt=>{ const a=f(x,dt), b=f(y,dt); if(a==null||b==null) return -1; const e=a-b; return e-Math.round(e); }; return dl(tA+(tB-tA)*0.55)>0?1:dl(tB+0.5)>0?2:0; };
+    const over=gA<9&&A?swap(r,A):0, bL=B&&B.mpr!=null&&r.mpr!=null&&B.mpr-r.mpr>0.5, under=gB<9&&B&&!bL?swap(B,r):0, last=lap>=o.len(), e=q(H,8), free=A&&gA<26&&A.yd&&A.yd.on&&r.mpr-A.mpr>0.5?-A.yd.sd*sg:0; let k="", att=0;
+    if(free){ att=3; k=free>0?(e<0.45?"I":e<0.80?"R":"D"):(e<0.60?"B":"M"); }   /* (a lapped man has moved over: the side he left free) */
+    else if(over&&n<5){ att=1; k=inA?(over===2&&e<0.45?"C":"B"):over===1?(e<0.78?"D":"I"):(e<0.50?"C":e<0.85?"D":"I"); }   /* (he gets by in this turn: that is how) */
+    else if(under&&n<5){ k=e<0.45?"M":e<0.80?"B":"S"; att=-1; }   /* (somebody comes by: the door he leaves open) */
+    else if(last&&A&&gA<0.8*v&&n<4&&e<0.30+0.5*ag){ k=inA?"C":e<0.22+0.3*ag?"D":"C"; att=2; }   /* (the last lap: he tries, whatever comes of it) */
+    else if(B&&!bL&&gB<0.55*v&&n<4&&e<0.10+0.30*ag){ k=e<0.03+0.13*ag?"I":"R"; att=-2; }   /* (a man on his rear wheel: he shuts the inside) */
+    else {
+      /* his favourite for this turn; behind a man the other line; in the pack the one nearest to where he is */
+      let fv=0, fb=-1; for(let i=0;i<6;i++){ const x=W[i]*(0.25+q(Math.imul(HF^(i*2654435),2654435761)>>>0,11)); if(x>fb){ fb=x; fv=i; } }
+      let s=0; const crowd=n>=3?1:n===2?0.4:0; for(let i=0;i<6;i++){ const kk=KS[i], w=WAY[kk]; let x=W[i]; if(i===fv) x=x*2+0.9; if(kA){ const same=(w[1]>0.3)===inA&&Math.abs(w[1]-WAY[kA][1])<0.45; x*=same?0.30:1.35; }
+        const need=Math.abs(w[0]*am-u0)*(wI+wO)*0.5/(RATE*Math.max(0.3,tA+0.4)); x*=need>1.15?0.12:1; if(crowd) x*=Math.exp(-3.2*crowd*Math.abs((d<0?w[1]:w[0])-u0)); W[i]=x+1e-6; s+=W[i]; }
+      let z=e*s, i=0; while(i<5&&(z-=W[i])>0) i++; k=KS[i]; }
+    /* laid down: the knots, each no further across than he can ride */
+    const Y=WAY[k], a2=(k==="B"||k==="M")?Math.max(0.7,am):am, ji=(q(H,16)-0.5)*0.24+(q(hm,20)-0.5)*0.14, lat=x=>{ x=clamp(x,-1,1); return x>=0?sg*x*wI:sg*x*wO; }, U=P.u, V=P.y; let m=0; const s1=d+K.len;
+    P.s0=r.s; P.D=r.D; U[0]=0; V[0]=r.lat; m=1; const add=(u,y)=>{ const p=m-1; if(u<=U[p]+0.8) return; const mx=RATE*tm(U[p],u); U[m]=u; V[m]=V[p]+clamp(y-V[p],-mx,mx); m++; };
+    const end=Math.min(s1,d+K.len+Math.min(0,K.nx)); add(d+Math.min(1,K.len*0.05),lat(Y[0]*a2+ji)); if(d+K.len*Y[2]<end) add(d+K.len*Y[2],lat(Y[1]*a2+ji)); if(d+K.len*Y[4]<end) add(d+K.len*Y[4],lat(Y[3]*a2+ji)); const N2=T[(j+1)%T.length], w2=clamp(N2.R-3.9,0.2,9), nxt=y=>N2.sg>0?Math.min(y,w2):Math.max(y,-w2), yE=lat(Y[5]*a2+ji); if(end>0) add(end,Co.wrap(C,N2.a-K.b)<45?nxt(yE):yE);   /* (nobody rides on the inside of a hairpin's marker: the next turn's own room counts already on the way out of this one) */
+    /* the straight after it: his lane; before a jump's face he is there and rides straight */
+    const own=(q(Co.hash(HF+"lane"),7)-0.5)*0.9*hw+(q(H,22)-0.5)*0.5, x0=V[m-1], fr=clamp(K.nx,0,60), ln=x0+(nxt(own)-x0)*clamp(fr/34,0,0.85); if(fr>2) add(Math.max(0,s1)+Math.min(fr,26),ln);
+    P.n=m; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; if(API.log) API.log(r,K,P,j); }
+  return Object.assign(API,{target,land,state,turns,WAY}); }

@@ -120,7 +120,7 @@ const _t9=new Float64Array(9);
 const axY=(q,k)=>1-2*(q[k]*q[k]+q[k+2]*q[k+2]), axZy=(q,k)=>2*(q[k+1]*q[k+2]-q[k+3]*q[k]);
 export const rollOf=(q,k)=>Math.atan2(-axZy(q,k),axY(q,k)), yawOf=(q,k)=>Math.atan2(-2*(q[k]*q[k+2]-q[k+3]*q[k+1]),1-2*(q[k+1]*q[k+1]+q[k+2]*q[k+2]));
 /* set down on the dirt with the turn q at (x, z): how high its own origin is then (its lowest corner touches, on a slope too) */
-const DOWN=BPTS.map(b=>[b[0],b[1],b[2],b[3]]).concat((()=>{ const a=[]; for(const [hx,r] of [[0.74,0.05],[-0.74,0.055]]) for(let j=0;j<8;j++) a.push([hx+(0.34-r)*Math.cos(j*PI/4),0.34+(0.34-r)*Math.sin(j*PI/4),0,r]); return a; })());
+export const DOWN=BPTS.map(b=>[b[0],b[1],b[2],b[3]]).concat((()=>{ const a=[]; for(const [hx,r] of [[0.74,0.05],[-0.74,0.055]]) for(let j=0;j<8;j++) a.push([hx+(0.34-r)*Math.cos(j*PI/4),0.34+(0.34-r)*Math.sin(j*PI/4),0,r]); return a; })());
 function setDown(P,q,k,x,z){ const a=q[k], b=q[k+1], c=q[k+2], w=q[k+3]; let m=-1e9; for(let i=0;i<DOWN.length;i++){ const d=DOWN[i], tx=2*(b*d[2]-c*d[1]), ty=2*(c*d[0]-a*d[2]), tz=2*(a*d[1]-b*d[0]), rx=d[0]+w*tx+b*tz-c*ty, ry=d[1]+w*ty+c*tx-a*tz, rz=d[2]+w*tz+a*ty-b*tx, y=P.dirt(x+rx,z+rz,_t9)+d[3]-ry; if(y>m) m=y; } return m; }
 
 /* ---------------- brief 100 (fix round 1): HOW HE GOES TO THE BIKE ----------------
@@ -133,7 +133,7 @@ const FPT=(function(){ const a=[]; for(const x of [0.71,-0.70]) for(let k=0;k<12
 /* how far the bike's left reaches (negative z, in its own frame) when it is rolled by `roll` (the bars' end, the seat's left edge, the front wheel's rim): enough for the walk and the lift */
 const zLeft=roll=>{ const sr=Math.sin(roll), cr=Math.cos(roll); return Math.min(sr*1.22-cr*0.4, sr*0.95-cr*0.12, sr*0.67-cr*0.05); };
 const SPOT_X=-0.10, SPOT_Z=0.70, SPOT_GAP=0.40;
-const zlOf=roll=>Math.max(SPOT_Z-0.24*Math.max(0,Math.sin(roll)),SPOT_GAP-zLeft(roll));   /* (number 8: a bike whose bars lie away from him is lifted from close to its wheels) */
+export const zlOf=roll=>Math.max(SPOT_Z-0.24*Math.max(0,Math.sin(roll)),SPOT_GAP-zLeft(roll));   /* (number 8: a bike whose bars lie away from him is lifted from close to its wheels) */
 const angW=a=>{ a=(a+PI)%TAU; if(a<0) a+=TAU; return a-PI; };
 function plen(c){ let L=0; for(let i=1;i<c.length;i++) L+=Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]); return L; }
 function pathOf(P){
@@ -326,7 +326,7 @@ function kickFill(P,L,t,r,b){
 }
 /* the bike at t: b = {dd, lat (from the crash spot), roll, yaw, lift, klean, kdip, kpitch, kroll, q: its turn in the fall's frame [x y z w], y its origin's height} */
 const _b7=new Float64Array(7), _q2=new Float64Array(8);
-function bikeState(P,L,t,b){
+export function bikeState(P,L,t,b){
   const out=L.end>=1e8, q=b.q||(b.q=new Float64Array(4)); bikeTab(P.B,t,_b7); b.dd=_b7[0]; b.y=_b7[1]; b.lat=_b7[2]; for(let k=0;k<4;k++) q[k]=_b7[3+k];
   b.lift=out||t<=L.t3?0:liftOf((t-L.t3)/Math.max(0.05,L.t4-L.t3)); b.roll=b.lift>0||t>P.B.rest?P.end.roll*(1-b.lift):rollOf(q,0); b.yaw=b.lift>0?P.end.yaw+(P.side*0.18-P.end.yaw)*b.lift:yawOf(q,0); b.klean=0; b.kdip=0; b.kpitch=0; b.kroll=0; return b; }
 /* the bike's matrix in the world (column-major 4 x 4) from its state: as it falls and lies: its own body's; as it is lifted it turns up over the line of its tyres, its lowest corner on the dirt, and settles onto its two wheels (the height and the pitch of the dirt under them, as the riding
