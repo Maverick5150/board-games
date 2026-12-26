@@ -123,13 +123,15 @@ function ask(G,seat,now){ var C=G&&G.tm&&G.tm.ro, of=C&&C.of; if(!of||C.m<2||G.t
     return {id:o.id,vs:o.vs,name:R?R.name:"him",why:o.why,left:Math.max(0,7000-(now-o.t))}; } return null; }
 function pick(G,id,lvl){ var C=G&&G.tm&&G.tm.ro, of=C&&C.of; if(!of) return false; var i, o=null; for(i=0;i<of.length;i++) if(of[i].id===id) o=of[i]; if(!o) return false;
   C.an=C.an||{}; if(C.an[id]!=null) return false; lvl=lvl>=2?2:lvl===1?1:0; C.an[id]=lvl; if(lvl>0){ (C.hc=C.hc||{})[o.seat]={lvl:lvl,vs:o.vs,pend:1,until:0}; C.ok[o.seat]=1; } return true; }
+/* a gesture: small, short, rare: at most two in a race (one of them the finger), and each one has its reason (the incident: [4]) in the memory of that pair (after) */
+function gpush(C,g){ C.gn=C.gn|0; if(C.gn>=2||(g[2]===5&&C.gf)) return; C.gn++; if(g[2]===5) C.gf=1; C.g.push(g); }
 /* the record of an incident; its gesture (the one who was wronged shows it a little later, on a calm stretch: the view decides where). t = the race clock (ms) */
 function note(G,kind,a,v,res,t,x){
   var C=G.tm&&G.tm.ro; if(!C) return null; var lap=Math.floor((x||0)/U)+1, I=[(G.tm.k|0)+1,kind,a,v,res,lap,Math.round(t)]; C.L.push(I);
   var heavy=SEV[kind]>=2, u=hu(G.cs,C.L.length,a*64+v,510);
   var gk, e=heavy?0.80:0.45; if(u<e){ var w=hu(G.cs,C.L.length,v*64+a,511); gk=heavy?(w<0.22&&C.m>=2?5:w<0.45?1:w<0.65?2:w<0.82?4:0):(w<0.5?3:w<0.8?0:2); if(C.m<2&&gk===5) gk=1;
-    C.g.push([Math.round(t+1500+2500*hu(G.cs,C.L.length,v,512)),v,gk,a]); if(C.g.length>12) C.g.shift(); }
-  if(heavy&&hu(G.cs,C.L.length,a,513)<0.35&&C.m>=2) C.g.push([Math.round(t+2200+2500*hu(G.cs,C.L.length,a,514)),a,hu(G.cs,C.L.length,a,515)<0.5?3:0,v]);   /* (and he, the one who did it, shrugs: "he was in my way") */
+    gpush(C,[Math.round(t+1500+2500*hu(G.cs,C.L.length,v,512)),v,gk,a,kind]); }
+  if(heavy&&hu(G.cs,C.L.length,a,513)<0.35&&C.m>=2) gpush(C,[Math.round(t+2200+2500*hu(G.cs,C.L.length,a,514)),a,hu(G.cs,C.L.length,a,515)<0.5?3:0,v,kind]);   /* (and he, the one who did it, shrugs: "he was in my way") */
   if(C.hu[v]&&!C.hu[a]&&(SEV[kind]>=0.9||res===1)) offerPush(C,v,a,"hit",t);   /* a person was hit hard or knocked down: the strip for a few seconds */
   return I;
 }
@@ -187,6 +189,7 @@ function after(G,R,r){
     if(!(bk.n.rulings>1)&&q.txt) q.txt+=" (made up by the game from what happens in the race)";   /* the first ruling of a season says it plainly */
     bk.L.push({ri:ri,key:q.key,id:q.id,t:q.t,sec:q.sec,pl:q.pl,rounds:q.rounds,txt:q.txt}); if(bk.L.length>40) bk.L.shift(); });
   C.L.forEach(function(I){ if(I[1]==="take") bk.n.takeouts=(bk.n.takeouts|0)+1; });
+  if(!bk.gm) bk.gm=[]; (C.g||[]).forEach(function(g){ var A=R&&R.r&&R.r[g[1]], Bq=R&&R.r&&R.r[g[3]]; if(A&&Bq){ bk.gm.push({ri:ri,id:A.id,to:Bq.id,k:g[2],why:g[4]||""}); if(bk.gm.length>40) bk.gm.shift(); } });   /* (the memory of the pair: who showed what to whom, and why) */
 }
 /* who is not riding this round (a suspension): season.js startRound leaves him out of the field; "back at round N" for the entry list */
 function away(G,id){ var s=G&&G.ro&&G.ro.s&&G.ro.s[id]; return s&&(G.ri|0)>=s[0]&&(G.ri|0)<=s[1]?s:null; }

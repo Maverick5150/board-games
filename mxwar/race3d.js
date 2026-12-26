@@ -1297,8 +1297,8 @@ export function create(host,hooks){
        that stops being calm ends it. The picture only: nothing flows back into the model. */
     { const gl=LIVE&&LIVE.G&&LIVE.G.tm&&LIVE.G.tm.ro&&LIVE.G.tm.ro.g; let Y=st.rg;
       if(gl&&gl.length&&!r.crash&&!r.gone&&!st.home&&!st.trk){ const ct=LIVE.ct;
-        if(!Y||Y.k===0){ for(let q=0;q<gl.length;q++){ const x=gl[q]; if(x[1]===r.seat&&ct>=x[0]&&ct<x[0]+8000&&x[0]!==(Y&&Y.done)&&st.toHold&&r.toQ>0.5){ const od=rs.find(o2=>o2.seat===x[3]); Y=st.rg={k:RG_K[x[2]]||2,e:0,t:0,s:od?(od.lat>r.lat?1:-1):1,rx:0,hon:0,done:x[0],len:x[2]===5?1.5:1.1,fin:x[2]===5,on:1}; break; } } }
-        if(Y&&Y.on){ Y.t+=dt; const ok=st.toHold||Y.t>0.35; const up=Math.min(1,Y.t/0.25), dn=Math.min(1,Math.max(0,(Y.len-Y.t)/0.25)); Y.e=ok?Math.min(up,dn):Math.max(0,Y.e-dt*5); if(Y.t>=Y.len||(!ok&&Y.e<=0.001)){ Y.on=0; Y.e=0; Y.k=0; } }
+        if(!Y||Y.k===0){ for(let q=0;q<gl.length;q++){ const x=gl[q]; if(x[1]===r.seat&&ct>=x[0]&&ct<x[0]+6000&&x[0]!==(Y&&Y.done)&&st.toHold&&r.toQ>0.5&&r.pos&&cam.position.distanceTo(r.pos)<28&&inPicture(r)){ const od=rs.find(o2=>o2.seat===x[3]); Y=st.rg={k:RG_K[x[2]]||2,e:0,t:0,s:od?(od.lat>r.lat?1:-1):1,rx:0,hon:0,done:x[0],len:x[2]===5?1.0:0.8,fin:x[2]===5,on:1}; break; } } }
+        if(Y&&Y.on){ Y.t+=dt; const ok=st.toHold||Y.t>0.35; const up=Math.min(1,Y.t/0.25), dn=Math.min(1,Math.max(0,(Y.len-Y.t)/0.25)); Y.e=ok?0.8*Math.min(up,dn):Math.max(0,Y.e-dt*5);   /* small and short: seen when the camera is there anyway */ if(Y.t>=Y.len||(!ok&&Y.e<=0.001)){ Y.on=0; Y.e=0; Y.k=0; } }
         if(Y&&Y.on&&Y.e>0.001&&!st.ges){ st.ges=Y; st.toOK=false; } }
       if(Y&&!Y.on&&st.ges===Y) st.ges=null; }
     // [hook:fx]
