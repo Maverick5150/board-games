@@ -10,14 +10,14 @@
      4. THE STRAIGHTS (his order of the same evening: "Riders should speed up on straight aways"): straights(), see there.
    shapeCourse(C, p) -> C: p = the race's own lap time (s): the picture runs C.Tlap / p times as fast as the course was laid out for, so that is the speed the flights are made for. flightOf(C, A, lat, v, target, pop): one flight. */
 import {clamp,sstep} from "./r3d-util.js";
-import {leaps,clearWay} from "./r3d-settle.js";   /* point J: no mound without a reason */
+import {leaps,clearWay,calm,soakOf} from "./r3d-settle.js";   /* point J: no mound without a reason */
 const G=9.81, GL=typeof window!=="undefined"?window:globalThis, Co=()=>GL.MXWar.Course;
 
 /* ---------------- one flight: from the lip of A to the landing `target` metres on, at about v m/s (as drawn), `pop` = a little steeper (+) or flatter (-) than the ramp gives. The rider picks the speed the jump asks for (within 10 %) and works the
    lip with his legs (within about 5 degrees); after that gravity has it: {d: where it comes down, tan, v, ya} ---------------- */
 export function flightOf(C,A,lat,v,target,pop,vlo,vhi){
   const K=Co(), g=u=>K.ground(C,A.a+u,lat), ya=g(0), m=A.tan, dy=g(target)-ya; let tn=m+(pop||0), den=2*(target*tn-dy), vF=den>0.05?Math.sqrt(G*target*target/den):v*1.1; vF=clamp(vF,v*(vlo||0.90),v*(vhi||1.12));
-  tn=clamp(dy/target+G*target/(2*vF*vF),m-0.11,m+0.10); const ed=A.edge>1?Math.min(A.edge,target-0.1):target-1.4; for(let x=1;x<ed;x+=0.5){ const q=(g(x)+Math.min(0.10,0.02*x)-ya)/x+G*x/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; } if(A.edge>1&&target>A.edge-0.3){ const q=(g(ed)+0.05-ya)/ed+G*ed/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; }   /* (over whatever stands between, and over the landing's own top) */
+  tn=clamp(dy/target+G*target/(2*vF*vF),m-0.11,m+0.10); const ed=A.edge>1?Math.min(A.edge,target-0.1):target-1.4; for(let x=1;x<ed;x+=0.5){ const q=(g(x)+Math.min(0.10,0.02*x,Math.max(0,0.06*(target-0.6-x)))-ya)/x+G*x/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; } if(A.edge>1&&target>A.edge-0.3){ const q=(g(ed)+Math.min(0.05,Math.max(0,0.06*(target-0.6-ed)))-ya)/ed+G*ed/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; }   /* (over whatever stands between, and over the landing's own top) */
   let x=Math.max(1.4,target*0.55); const e=target*1.7+8; while(x<e&&ya+x*tn-G*x*x/(2*vF*vF)>g(x)) x+=0.1; return {d:x,tan:tn,v:vF,ya:ya}; }
 
 export function shapeCourse(c,p){
@@ -45,9 +45,10 @@ export function shapeCourse(c,p){
        four metres of ground between them, and left the first mound of a lane to be bounced over on the way to the first lip.) So: the mounds of a lane are read from the dirt; the lane keeps its time, ridden at an even speed; and of all the ways to
        fly it the one is taken that asks least of nature: no flight too flat or too steep for that speed, room between the landing and the next lip */
     const seam=A.reduce((q,x)=>x.b>L-1?Math.max(q,x.b-L+1.5):q,3), hop=s=>(c.feats||[]).some(f=>f.k==="whoops"&&s>f.from-0.5&&s<f.to+0.5), M=[]; for(let k=1;k<N-1;){ if(at(k)<0.08){ k++; continue; } let f=k-1, h=0, l=k, e=k; while(k<N-1&&at(k)>=0.08){ const y=at(k); if(y>h+0.004){ h=y; l=k; e=k; } else if(y>=h-0.03) e=k; if(y<h-0.15&&at(k+1)>y+0.004){ let m=k, up=y; while(m<N-1&&at(m+1)>=at(m)-1e-6&&at(m)<y+0.2) m++; if(at(m)>=y+0.15) break; } k++; } while(l>f+1&&at(l-1)>=h-0.03) l--; if(l*ds>seam&&!hop(l*ds)) M.push({f:f,l:l,e:e,g:k,h:h}); if(at(k)>=0.08) k++; }
-    const land=m=>(m.e*ds)+clamp(0.36*(m.g-m.e)*ds,0.5,1.4), out=[];
+    const land=m=>m.ld!=null?m.ld:(m.e*ds)+clamp(0.36*(m.g-m.e)*ds,0.5,1.4), out=[];
     const lane=(m,own)=>{   /* m: the mounds of a chain (feet nearly touching), own: the course's flights in it -> the flights it is ridden with, or null (left as it is) */
-      const n=m.length, sA=m[0].l*ds, sB=land(m[n-1]); if(n<2||own.some(q=>q.kind==="stepup"||q.kind==="drop")||own.length===1&&own[0].a<sA+0.6&&own[0].b>m[n-1].e*ds-0.5) return null; for(let s=m[0].f;s<=m[n-1].g;s++) if(stop(s*ds)||Math.abs(base(s)-base(s+1))>0.09) return null;      const T=tt(sB)-tt(sA), vD=(sB-sA)/T*rate; if(!(vD>6)) return null; const yl=q=>c.y[q.l]+q.h, yt=q=>g(land(q));
+      const n=m.length, sA=m[0].l*ds, sB=land(m[n-1]); if(n<2||own.some(q=>q.kind==="stepup"||q.kind==="drop")||own.length===1&&own[0].a<sA+0.6&&own[0].b>m[n-1].e*ds-0.5) return null; for(let s=m[0].f;s<=m[n-1].g;s++) if(stop(s*ds)||Math.abs(base(s)-base(s+1))>0.09) return null;      const T=tt(sB)-tt(sA), vD=(sB-sA)/T*rate; if(!(vD>6)) return null; for(let j=0;j<n-1;j++){ const b=land(m[j]), s=0.33*vD-(m[j+1].l*ds-b); if(s>0) m[j].ld=Math.max(m[j].e*ds+0.3,b-Math.min(0.9,s)); }   /* (point J: at least a third of a second on the ground before the next lip: he touches nearer to the top) */
+      const yl=q=>c.y[q.l]+q.h, yt=q=>g(land(q));
       const free0=(()=>{ let r=0; while(r<9/ds&&at(m[0].f-1-r)<0.04) r++; return r*ds; })(), roomOf=k=>k?(m[k].l-m[k-1].g)*ds:(m[0].l-m[0].f)*ds+free0;
       const best=new Array(n+1).fill(1e9), how=new Array(n).fill(-1); best[n]=0; for(let k=n-1;k>=0;k--){ const roll=k===n-1?0.34+0.10*m[k].h:0.62+0.10*m[k].h; best[k]=best[k+1]+roll; how[k]=-1; for(let j=k;j<n;j++){ const a=m[k].l*ds, b=land(m[j]), d=b-a; if(d>27) break; if(d<5||j===k&&(m[k].e-m[k].l)*ds<2) continue; if(turn(a,b)>0.28) break; const w=(yt(m[j])-yl(m[k]))/d+G*d/(2*vD*vD), dn=G*d/(vD*vD)-w, bk=m[j].h/Math.max(1,(m[j].g-m[j].e)*ds); if(w>0.86) break;
           const gp=j+1<n?m[j+1].l*ds-b:9, R=topOf(d,vD*vD)/rampOf(w+SCRUB,roomOf(k),2.0), q=0.06+Math.max(0,(d<16.5?0.22:0.30)-w)*3+Math.max(0,w-0.52)*4+(d<8?0.5+0.15*(8-d):0)+Math.max(0,11-d)*0.10+(d>16.5?0.15+0.04*(d-16.5)+Math.max(0,d-22.5)*0.15:0)+Math.max(0,R-1.5)*1.3+Math.max(0,6.2-gp)*0.07+Math.max(0,4.2-gp)*0.30+Math.max(0,0.36*vD-gp)*0.45+Math.max(0,0.60*bk-dn)*1.2+best[j+1]; if(q<best[k]-1e-9){ best[k]=q; how[k]=j; } } }
@@ -75,6 +76,7 @@ export function shapeCourse(c,p){
       for(let it=0;it<4;it++){ const yb=ib<=own?base(ib)+at(ib)*H/H0:yb0; m=(yb-(base(il)+H))/d+G*d/(2*v*v); for(let x=1;x<=q.edge+0.01;x+=0.5) m=Math.max(m,(hh(x,H)+0.06-(base(il)+H))/x+G*x/(2*v*v)); m=clamp(m+(q.lane?SCRUB*clamp((9-room)/4,0,1):0),0.12,0.82); { const k=3.2*G/(v*v); Lr=clamp(Math.max(2.05*H/m,(Math.sqrt(4*m*m+24*H*k)-2*m)/(2*k)),1.8,room); } if(!bridge) for(H=H0;H>0.12;H-=0.02){ if(6*H-2*m*Lr>3.6*G*Lr*Lr/(v*v)&&H>0.32) continue; let hump=0;   /* (point J: no face so short that he is thrown up it: at most about three and a half g at his speed: longer, else lower) */ for(let t=0.3;t<1;t+=0.05) hump=Math.max(hump,slope(t,H,m,Lr)-m); if(hump<0.03) break; } }
       const n=Math.max(3,Math.round(Lr/ds)); Lr=n*ds; for(let k=Math.min(s0,il-n);k<=il;k++){ const t=1-(il-k)/n; put(k,t<=0?0:Math.max(0,H*(3*t*t-2*t*t*t)+m*Lr*(t*t*t-t*t))); } const f=H/H0;
       if(f<0.995&&!bridge) for(let k=il+1;k<=own;k++) put(k,at(k)*f); q.ramp=+Lr.toFixed(1); }
+    calm(c,A,{at:at,put:put,base:base,rate:rate,hop:hop});
     clearWay(A,{at:at,put:put,base:base,need:need,ds:ds,g:g});
   } else {
     /* 3. MEASURED GROUND (never changed; number 17b): the ground decides, as in life. Every place on the face he can leave from (up to 8 m before the top), flown at the road's speed along the face's own slope there, a little scrubbed or popped
@@ -98,7 +100,7 @@ export function shapeCourse(c,p){
   for(const q of A){ const d=q.b-q.a, T=tt(q.b)-tt(q.a), v=d/T, i0=Math.round(q.a/ds), i1=Math.round(q.b/ds); q.vx=v; q.ya=g(q.a); q.yb=g(K.wrap(c,q.b)); const w=need(q.a,q.b); q.need=w.t; if(!real) q.tan=clamp(w.t,0.10,0.82); else q.tan=q.tn!=null?clamp(q.tn,w.t-0.10,w.t+0.10):clamp((g(q.a+0.05)-g(q.a-0.55))/0.6,w.t-0.16,w.t+0.10); q.land=w.t-G*d/(w.v*w.v); q.peak=q.ya+w.v*w.v*q.tan*Math.abs(q.tan)/(2*G); q.jl=null;
     if((q.two||q.lift)&&!q.lane&&!q.sp&&(q.a<3||q.b>L-3)){ const t0=c.t[Math.min(N,i0)], t1=i1<=N?c.t[i1]:null; for(let i=i0;i<=i1;i++){ c.fix[i%N]=v; c.v[i%N]=v; if(t1!=null&&i>i0&&i<i1) c.t[i]=t0+(t1-t0)*(i-i0)/(i1-i0); } } }
   A.forEach((q,i)=>{ const p=A[(i+A.length-1)%A.length]; q.run=A.length>1?K.wrap(c,q.a-K.wrap(c,p.b)):c.L; });   /* (point J: how much ground he has before this lip: r3d-air.js airPre) */
-  c.arcs=A; return c; }
+  c.arcs=A; soakOf(c); return c; }
 
 /* ---------------- LAP 1 (number 17b). The first lap from the gate has a time table of its own (course.js: C.traced / C.ridden {v, t, T}, read as C.v1, C.t1): it was made with the course, before all this, so on lap 1 the riders rode by the old speeds
    (35 km/h at a lip built for 51) while their flights were made for the new ones: shot forward at every lip, braked in the air. Here lap 1 rides the same road: from where it has picked up the lap's own pace it is that road to the line; a jump before that
