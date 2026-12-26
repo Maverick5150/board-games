@@ -152,7 +152,7 @@
    {
     "y0": 2019,
     "y1": 2019,
-    "text": "Webb won Arlington in 2019 by 0.028 seconds, the closest ever."
+    "text": "Webb won Arlington by 0.028 seconds, the closest ever."
    }
   ]
  },
