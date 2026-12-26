@@ -46,6 +46,16 @@ export function createShow(o){
   const legsOf=()=>{ const f=V.world&&V.world.fin; return f&&f.__legs||null; };
   const legPen=(q,P)=>{ const lg=legsOf(); if(!lg||!P.length) return 0; let n=0; for(let i=0;i<P.length;i++){ const p=P[i], dx=p.x-q.x, dz=p.z-q.z, L2=dx*dx+dz*dz||1, L=Math.sqrt(L2); for(let j=0;j<lg.length;j++){ const g=lg[j], t=clamp(((g.x-q.x)*dx+(g.z-q.z)*dz)/L2,0,1), vx=g.x-q.x, vz=g.z-q.z, d=Math.hypot(vx,vz);
       if(t>0.02&&Math.hypot(q.x+dx*t-g.x,q.z+dz*t-g.z)<1.1||d<9&&d>0.05&&(vx*dx+vz*dz)/(d*L)>0.9){ n++; break; } } } return n/P.length*6; };
+  /* WHAT STANDS IN FRONT OF THE LENS (round 2: blocks and berms across the bottom of the picture): the solids near the spot (blocks, bales, signs: the cams' list, filtered once), and a few steps along the way to the riders: a block or a berm higher than the sight line less 0.15 m, or a dirt face at the lens, costs. */
+  let nS=null, nSk="";
+  const solidsAround=(x,z)=>{ const L=CAMS.solidList&&CAMS.solidList(), k=Math.round(x/6)+","+Math.round(z/6); if(!L) return null; if(nS&&nSk===k) return nS; nS=[]; nSk=k; for(let i=0;i<L.length;i+=4){ if(L[i+3]>0.5&&Math.hypot(L[i]-x,L[i+1]-z)<34) nS.push(L[i],L[i+1],L[i+2],L[i+3]); } return nS; };
+  const fore=(q,P)=>{ if(!P.length) return 0; const S=solidsAround(q.x,q.z); let pen=0; const n=Math.min(3,P.length), st=Math.max(1,P.length/n|0);
+    for(let u=0;u<n;u++){ const p=P[Math.min(P.length-1,u*st)], dx=p.x-q.x, dz=p.z-q.z, d=Math.hypot(dx,dz)||1, ux=dx/d, uz=dz/d;
+      for(let t=1.2;t<d-2.5&&t<16;t+=1.4){ const x=q.x+ux*t, z=q.z+uz*t, y=q.y+(p.y-q.y)*t/d;
+        if(S) for(let i=0;i<S.length;i+=4){ if(S[i+3]>y-0.15&&Math.abs(S[i]-x)<S[i+2]+0.15&&Math.abs(S[i+1]-z)<S[i+2]+0.15){ pen+=1; break; } }
+        if(t<7&&CAMS.dirtTop(x,z)>y-0.9) pen+=1; } }
+    return Math.min(4,pen*0.35); };
+  const near=(q,P)=>{ let d=0; for(let i=0;i<P.length;i++) d+=Math.hypot(P[i].x-q.x,P[i].z-q.z); return d/Math.max(1,P.length); };   /* (the mean distance to the riders' places) */
   const seesW=(q,P,W)=>{ let s=0; for(let i=0;i<P.length;i++) if(!flagStand(q,P[i])&&CAMS.sees(q,P[i],0.12)) s+=W[i]; return s; };   /* (the first call sets the legs) */
 
   /* the lens for a pass: candidates {al: metres along the road from the spot, sd: the side, off: metres beyond the lane's edge, h: heights}; best by what it sees of P (weights W) and by taste (bias(q, al, off, h)).
@@ -53,7 +63,7 @@ export function createShow(o){
   function* findLens(frameAt,al,off,hs,P,W,bias,out){
     const C=V.C; let bs=-1e9, best=null, all=0; for(let i=0;i<W.length;i++) all+=W[i];
     for(const a of al) for(const sd of [-1,1]) for(const ofs of off){ const fa=frameAt(a), l=sd*((fa.hw||5)+ofs), p=CAMS.inFloor({x:fa.x-Math.sin(fa.th)*l,z:fa.z+Math.cos(fa.th)*l}), cd=clearDist(C,p.x,p.z)-0.1, g0=CAMS.terrainAt(p.x,p.z,fa.y);
-      for(const h of hs){ if(h<minH(cd)) continue; const q=CAMS.safeCam(q1.set(p.x,g0+h,p.z),0.7), s=seesW(q,P,W)/all, v=9*s-tight(cd)-legPen(q,P)+bias(q,a,ofs,h,sd); if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,sd,a,of:ofs,h,v}; } if(s>0.985) break; }
+      for(const h of hs){ if(h<minH(cd)) continue; const q=CAMS.safeCam(q1.set(p.x,g0+h,p.z),0.7), s=seesW(q,P,W)/all, v=9*s-tight(cd)-legPen(q,P)-fore(q,P)+bias(q,a,ofs,h,sd); if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,sd,a,of:ofs,h,v}; } if(s>0.985) break; }
       yield; }
     out.best=best; return best; }
 
@@ -70,7 +80,7 @@ export function createShow(o){
       a0=Math.min(a0,a-h); a1=Math.max(a1,a+h); e0=Math.min(e0,Math.atan2(p.y-0.2-E.y,d)); e1=Math.max(e1,Math.atan2(p.y+1.8-E.y,d)); n++; dn+=d; }
     if(!n){ a0=-0.1; a1=0.1; e0=Math.atan2(P.ly-0.5-E.y,dL); e1=e0+0.2; }
     if(P.line){ const h=Math.atan(P.line/dL); a0=Math.min(a0,-h); a1=Math.max(a1,h); e0=Math.min(e0,Math.atan2(P.ly-0.3-E.y,dL)); e1=Math.max(e1,Math.atan2(P.ly+1.2-E.y,dL)); }   /* (the line itself is in the picture: who was ahead) */
-    const v=clamp(Math.max(vOfH((a1-a0)*1.30),(e1-e0)*1.55),P.fmin*PI/180,P.fmax*PI/180), am=(a0+a1)/2, ep=(e0+e1)/2+0.04*v, want=v*R2D, fresh=snap||!FR.on||FR.pass!==CL.pi;
+    const v=clamp(Math.max(vOfH((a1-a0)*1.20),(e1-e0)*1.45),P.fmin*PI/180,P.fmax*PI/180), am=(a0+a1)/2, ep=(e0+e1)/2+0.04*v, want=v*R2D, fresh=snap||!FR.on||FR.pass!==CL.pi;
     if(fresh){ FR.am=am; FR.ep=ep; FR.f=want; FR.on=true; FR.pass=CL.pi; } else if(dt>0){ const k=P.pan; FR.am=fol(FR.am,am,k,dt); FR.ep=fol(FR.ep,ep,k*1.2,dt); FR.f=fol(FR.f,want,k*2.2,dt); }
     const ay=b+FR.am; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f,6,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
 
@@ -79,15 +89,16 @@ export function createShow(o){
   function* planFinish(sp){
     const C=V.C, K=Co(), f=K.frame(C,0,{}), tm=sp.tm, subj=[idxOf(sp.a),idxOf(sp.d)].filter(i=>i>=0); if(!subj.length) return false;
     const P1=[], W1=[]; for(const d of [-30,-21,-14,-8,-4,-1.5,0,2]){ P1.push(roadPt(d,0,1.1,new V3())); W1.push(d>-6?1.4:0.7); }
+    const PL=[]; for(const d of [-2,0,2]) PL.push(roadPt(d,0,1.1,new V3()));   /* (the line itself: how far the lens is from it) */
     const P2=[], W2=[]; for(const d of [-6,-3,0,3]) for(const lt of [-2,0,2]){ P2.push(roadPt(d,lt,1.1,new V3())); W2.push(d===0?2.2:1); }
     const o1={}, o2={}, lx=f.x, lz=f.z, ly=f.y||0, onLine=a=>K.frame(C,K.wrap(C,a),tA);
     /* the action lens: beyond the line, beside the lane, low: the pair grows out of the road and sweeps past the line */
-    yield* findLens(onLine,[4,8,12],[5.5,8.5,12],[1.0,1.7,2.6],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-1.9)-0.05*Math.abs(of-8.5)-0.04*Math.abs(a-8),o1); if(!o1.best) return false;
+    yield* findLens(onLine,[4,7,10],[4.5,6.5,9],[1.5,2.0,2.8],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-2.0)-0.05*Math.abs(of-6.5)-0.04*Math.abs(a-7)-0.05*near(q,PL),o1); if(!o1.best) return false;
     /* the high side lens: level with the line, seen from over the lane: who was ahead */
-    yield* findLens(onLine,[-11,-8,-5,5,8,11],[10,14,18],[3.5,5,7,9.5],P2,W2,(q,a,of,h,sd)=>-0.03*Math.abs(Math.abs(a)-6)-0.04*Math.abs(of-14)-0.04*Math.abs(h-5.5)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)+(sd!==o1.best.sd?0.4:0),o2);
+    yield* findLens(onLine,[-9,-6,-3,3,6,9],[6,8,11,14],[2.4,3.4,4.6,6.5],P2,W2,(q,a,of,h,sd)=>-0.03*Math.abs(Math.abs(a)-5)-0.06*Math.abs(of-9)-0.05*Math.abs(h-3.6)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)+(sd!==o1.best.sd?0.4:0),o2);
     const slow=clamp(sp.slow>0?sp.slow:0.3,0.12,1), lo=sp.t0!=null?sp.t0:0, hi=sp.t1!=null?sp.t1:1e12, P=[];
-    P.push({from:Math.max(lo,tm-3000),to:Math.min(hi,tm+1500),sa:tm/1000-1.0,sb:tm/1000+0.7,slow:slow,eye:o1.best,subj:subj,lx:lx,lz:lz,ly:ly,line:3.2,fmin:9,fmax:44,pan:0.10,name:"action"});
-    if(o2.best) P.push({from:Math.max(lo,tm-2600),to:Math.min(hi,tm+1100),sa:tm/1000-0.9,sb:tm/1000+0.5,slow:Math.max(0.12,slow*0.8),eye:o2.best,subj:subj,lx:lx,lz:lz,ly:ly,line:5.5,fmin:12,fmax:46,pan:0.14,name:"side"});
+    P.push({from:Math.max(lo,tm-3000),to:Math.min(hi,tm+1500),sa:tm/1000-1.0,sb:tm/1000+0.7,slow:slow,eye:o1.best,subj:subj,lx:lx,lz:lz,ly:ly,line:2.6,fmin:7,fmax:44,pan:0.10,name:"action"});
+    if(o2.best) P.push({from:Math.max(lo,tm-2600),to:Math.min(hi,tm+1100),sa:tm/1000-0.9,sb:tm/1000+0.5,slow:Math.max(0.12,slow*0.8),eye:o2.best,subj:subj,lx:lx,lz:lz,ly:ly,line:3.4,fmin:9,fmax:46,pan:0.14,name:"side"});
     return P.filter(p=>p.to>p.from+500); }
 
   /* ANY OTHER MOMENT (a pass, the lead, a fall, the holeshot, a person's moment): where the riders were round the moment (the model's walker through o.where), a lens beside that piece of road that sees all of it, and a second one high above it for the
@@ -96,12 +107,12 @@ export function createShow(o){
   const ptD=(D,lat,h,out)=>{ const C=V.C, K=Co(), l=K.atD(C,Math.max(0,D),tA), onS=l.onStart, sS=l.s, f=onS?K.startFrame(C,Math.max(0,D),tB):K.frame(C,sS,tB), g=onS?(f.y||0):K.ground(C,sS,lat); return out.set(f.x-Math.sin(f.th)*lat,g+h,f.z+Math.cos(f.th)*lat); };
   function* planAt(sp){
     const C=V.C, tm=sp.tm, k=sp.k, seats=[sp.a,sp.d].filter(x=>x!=null&&x>=0), subj=seats.map(idxOf).filter(i=>i>=0); if(!subj.length) return false;
-    const P1=[], W1=[]; let D0=null; for(const dt of [-2500,-1700,-1000,-500,0,400,900]){ for(const seat of seats){ const w=o.where(seat,tm+dt); if(!w||w.D==null) continue; if(dt===0&&D0==null) D0=w.D; P1.push(ptD(w.D,0,k==="fall"?0.55:1.1,new V3())); W1.push(dt>=-500&&dt<=400?1.6:0.8); } }
+    const P1=[], W1=[]; let D0=null; const PM=[]; for(const dt of [-2500,-1700,-1000,-500,0,400,900]){ for(const seat of seats){ const w=o.where(seat,tm+dt); if(!w||w.D==null) continue; if(dt===0&&D0==null) D0=w.D; if(dt===0) PM.push(ptD(w.D,0,1,new V3())); P1.push(ptD(w.D,0,k==="fall"?0.55:1.1,new V3())); W1.push(dt>=-500&&dt<=400?1.6:0.8); } }
     if(D0==null||!P1.length) return false; const mid=ptD(D0,0,0,new V3()), fm=frameD(D0), lx=mid.x, lz=mid.z, ly=mid.y, here=a=>frameD(D0+a), o1={}, o2={};
-    const fallK=k==="fall"; yield* findLens(here,[-14,-8,-4,4,8,14],fallK?[6,9,13]:[4,7,10],fallK?[2.2,3.2,4.6]:[1.2,1.9,3.0],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-(fallK?2.8:1.9))-0.05*Math.abs(of-(fallK?9:7))-0.03*Math.abs(a-4),o1);   /* (a man on the ground is hidden by the blocks beside the track from a low lens: a fall is filmed from over them) */ if(!o1.best) return false;
+    const fallK=k==="fall"; yield* findLens(here,[-14,-8,-4,4,8,14],fallK?[6,9,13]:[4,6,9],fallK?[2.2,3.2,4.6]:[1.5,2.1,3.0],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-(fallK?2.8:2.0))-0.05*Math.abs(of-(fallK?9:6))-0.03*Math.abs(a-4)-0.05*near(q,PM),o1);   /* (a man on the ground is hidden by the blocks beside the track from a low lens: a fall is filmed from over them) */ if(!o1.best) return false;
     const fall=k==="fall", slow=clamp(sp.slow>0?sp.slow:fall?0.35:0.4,0.12,1), lo=sp.t0!=null?sp.t0:0, hi=sp.t1!=null?sp.t1:1e12, pre=fall?3600:3000, post=fall?3200:2000, P=[];
     P.push({from:Math.max(lo,tm-pre),to:Math.min(hi,tm+post),sa:tm/1000-(fall?0.9:0.8),sb:tm/1000+(fall?1.7:1.0),slow:slow,eye:o1.best,subj:subj,lx:lx,lz:lz,ly:ly,line:0,fmin:9,fmax:46,pan:0.12,name:"action"});
-    if(sp.two!==false&&(fall||k==="pass"||k==="lead")){ yield* findLens(here,[-10,-5,0,5,10],[9,13,18],[3.5,5.5,8],P1,W1,(q,a,of,h,sd)=>-0.04*Math.abs(of-13)-0.04*Math.abs(h-5)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)+(sd!==o1.best.sd?0.4:0),o2);
+    if(sp.two!==false&&(fall||k==="pass"||k==="lead")){ yield* findLens(here,[-10,-5,0,5,10],fall?[8,12,16]:[8,11,15],fall?[6,8.5,11]:[3.5,5,7],P1,W1,(q,a,of,h,sd)=>-0.04*Math.abs(of-(fall?12:11))-0.05*Math.abs(h-(fall?8.5:5))-0.04*near(q,PM)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)+(sd!==o1.best.sd?0.4:0),o2);
       if(o2.best) P.push({from:Math.max(lo,tm-(fall?2200:1800)),to:Math.min(hi,tm+(fall?2600:1300)),sa:tm/1000-0.7,sb:tm/1000+(fall?1.2:0.6),slow:Math.max(0.12,slow*0.8),eye:o2.best,subj:subj,lx:lx,lz:lz,ly:ly,line:0,fmin:12,fmax:48,pan:0.16,name:"high"}); }
     return P.filter(p=>p.to>p.from+500); }
 
