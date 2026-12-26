@@ -6,7 +6,7 @@
    The layouts carry the years: until 1985 plain jerseys, padded stripes and leather boots; 1986 to 1995 the loud ones; from 1996 printed patterns.
    gearOf(R, year) -> what this rider wears: {lay, hel, sty (the packed number the shader reads), c: [three colours, linear], num (the colours of the number on it)}: from his name, his number and his make alone: the same man wears the same gear
    in every race of a year, the first riders of a make wear one team's design, everybody else his own mix.
-   liveryTexture(scale) -> the bikes' graphics (four designs), the same kind of weights (r accent, g black, b white, a = how bright: 1 untouched). */
+   liveryTexture(year, scale) -> the bikes' graphics: four designs, the same kind of weights (1 the make's colour, 2 the accent, 3 the make's colour in the dark, white, black): both sides, the two fenders from above, the fork guards. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {canvas,lin} from "./r3d-util.js";
@@ -221,3 +221,31 @@ export function gearSet(list,year){
 }
 /* a colour (linear rgb 0..1) as one float: 3 x 8 bits, square-rooted (r3d-riders.js unpacks it in the vertex shader) */
 export function packRGB(c){ const q=v=>Math.round(Math.sqrt(Math.max(0,Math.min(1,v)))*255); return q(c[0])+256*q(c[1])+65536*q(c[2]); }
+
+/* ---------------- THE BIKES' GRAPHICS: four designs in rows of 512 x 128: the right and the left side of the shrouds and the side panels (metres of the bike's side view: x BL.X0 .. X0 + XW, y down from BL.Y1), the front and the rear fender from
+   above (along the bike, across it), the fork guard (up the leg, round it) ---------------- */
+export const BREG={R:[0,0,208,96],L:[208,0,208,96],FF:[416,0,96,64],RF:[416,64,96,64],GU:[0,96,208,32]}, BL={X0:-0.68,XW:1.14,Y1:1.02,YH:0.40,W:512,H:128};
+const SHROUD=[0.46,0.98,0.40,0.80,0.25,0.62,0.05,0.80,-0.16,0.85,-0.16,0.91,0.05,1.00,0.22,1.02], PANEL=[-0.09,0.91,-0.42,0.74,-0.54,0.78,-0.68,0.87,-0.66,1.0,-0.30,0.94];
+/* sp: a shape in metres; wd: a word in metres (it reads the right way on both sides) */
+const SIDES=[
+  (sp,wd,W)=>{ sp("k",[0.46,0.90,0.36,0.835,0.24,0.79,0.12,0.815,0.02,0.85,0.02,0.60,0.46,0.60]); sp("w",[0.46,0.925,0.36,0.858,0.24,0.812,0.12,0.835,0.00,0.868,0.02,0.85,0.12,0.815,0.24,0.79,0.36,0.835,0.46,0.90]); wd("w","WAR",0.305,0.905,0.20,0.066,0.16); wd("w","WAR",0.262,0.745,0.13,0.050,0.5); sp("k",[-0.09,0.92,-0.30,0.90,-0.30,0.80]); },
+  (sp,wd,W)=>{ sp(2,[0.46,1.02,0.30,1.02,0.10,0.80,0.24,0.60,0.46,0.60]); sp(3,[0.30,1.02,0.26,1.02,0.055,0.80,0.10,0.80]); wd("k","WAR",0.292,0.845,0.17,0.085,0.32); sp(3,[-0.30,1.0,-0.24,1.0,-0.36,0.70,-0.42,0.70]); sp(2,[-0.60,1.02,-0.68,1.02,-0.68,0.80,-0.55,0.76]); },
+  (sp,wd,W)=>{ sp(3,[0.46,0.60,0.46,0.86,0.10,0.90,-0.16,0.86,-0.16,0.60]); sp(2,[0.46,0.86,0.46,0.895,0.10,0.925,-0.16,0.880,-0.16,0.86,0.10,0.90]); sp("k",[0.46,0.60,0.46,0.74,0.20,0.80,0.10,0.60]); wd("w","ROOST",0.245,0.832,0.25,0.062,0.10); sp(3,[-0.09,0.92,-0.68,0.86,-0.68,0.70,-0.09,0.70]); },
+  (sp,wd,W)=>{ for(let k=0;k<4;k++) sp(k%2?2:"k",[0.46-k*0.11,1.02,0.42-k*0.11,1.02,0.25-k*0.10,0.60,0.33-k*0.10,0.60]); sp("k",[0.46,0.80,0.20,0.66,0.10,0.60,0.46,0.60]); wd("w","PINNED",0.265,0.900,0.26,0.058,0.10); sp(2,[-0.09,0.94,-0.68,0.98,-0.68,0.95,-0.09,0.905]); }
+];
+/* before 1986: plain plastics, a stripe and a word on the tank */
+const SIDES_OLD=[(sp,wd,W)=>{ sp(2,[0.46,0.93,-0.16,0.89,-0.16,0.86,0.46,0.88]); wd("w",W[0],0.16,0.84,0.24,0.040,0); },(sp,wd,W)=>{ sp("k",[0.46,0.80,-0.16,0.84,-0.16,0.60,0.46,0.60]); wd("w",W[4],0.17,0.89,0.26,0.044,0); },(sp)=>{ sp(2,[0.46,0.95,-0.16,0.90,-0.16,0.88,0.46,0.92]); sp("k",[0.46,0.90,-0.16,0.865,-0.16,0.845,0.46,0.87]); },(sp,wd,W)=>{ sp(2,[0.40,0.93,0.02,0.915,0.02,0.845,0.36,0.80]); wd("k",W[2],0.18,0.870,0.24,0.042,0); }];
+const LIVT={};
+export function liveryTexture(year,scale){
+  const old=eraOf(year)===0, S=scale||1, key=(old?"o":"n")+S; if(LIVT[key]) return LIVT[key]; const p=new Pen(BL.W,BL.H*4,S), D=old?SIDES_OLD:SIDES;
+  for(let i=0;i<4;i++){ const oy=i*BL.H, W=WORDS.map((w,q)=>WORDS[(q*5+i*3)%12]);
+    for(const left of [0,1]){ const X=x=>{ const u=(x-BL.X0)/BL.XW*208; return left?208-u:u; }, Y=y=>(BL.Y1-y)/BL.YH*96; p.at(0,oy,left?BREG.L:BREG.R); p.fill(1);
+      D[i]((c,v)=>p.poly(c,v.map((q,k)=>k%2?Y(q):X(q))),(c,t,x,y,w,h,rot)=>p.word(c,t,X(x),Y(y),w/BL.XW*208,h/BL.YH*96,{rot:left?-rot:rot,k:-0.2}),W);
+      /* the light and the dark of pressed plastic: a bright shoulder, a darker lower edge, the gap between the shroud and the panel, bolts */
+      const x=p.x[1]; x.save(); x.globalCompositeOperation="lighter"; x.fillStyle="rgba(255,0,0,.07)"; x.beginPath(); [[0.46,0.97],[0.20,0.985],[-0.16,0.915],[-0.16,0.900],[0.20,0.955],[0.46,0.935]].forEach((q,k)=>k?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1]))); x.fill(); x.restore();
+      p.fade("k",0,Y(0.80),0,Y(0.62),0,Y(0.80),208,45,0,0.55); p.line("k",[X(-0.150),Y(1.0),X(-0.150),Y(0.78)],1.6,0.9); [[0.205,0.955],[0.375,0.79],[-0.02,0.875],[-0.20,0.875]].forEach(q=>{ p.circ("k",X(q[0]),Y(q[1]),2.2,0.8); p.circ(0.55,X(q[0]),Y(q[1]),1.3); }); p.end(); }
+    p.at(0,oy,BREG.FF); p.fill(1); if(!old){ [()=>{ p.rect("k",0,0,22,64); p.rect("w",22,0,3,64); p.poly("k",[96,22,70,26,70,38,96,42]); p.word("w",W[0],46,32,34,9,{rot:Math.PI/2,k:0}); },()=>{ p.rect(2,0,20,96,24); p.word("k",W[1],48,32,40,14,{rot:Math.PI/2,k:0}); p.rect(3,86,0,10,64); },()=>{ p.poly(3,[0,0,70,0,96,24,96,40,70,64,0,64]); p.poly(1,[0,8,60,8,84,32,60,56,0,56]); p.word("w",W[2],40,32,36,10,{rot:Math.PI/2,k:0}); },()=>{ p.poly("k",[96,0,96,14,30,32,96,50,96,64,60,64,0,38,0,26,60,0]); p.poly(2,[96,14,96,20,42,32,96,44,96,50,30,32]); }][i](); } p.fade("k",0,0,0,9,0,0,96,9,0.45,0); p.fade("k",0,64,0,55,0,55,96,9,0.45,0); p.rect("k",12,31,74,1.4,0.35); p.end();
+    p.at(0,oy,BREG.RF); p.fill(1); if(!old){ [()=>{ p.poly("k",[0,14,60,26,60,38,0,50]); p.rect("k",84,0,12,64); },()=>{ p.rect(2,0,22,96,20); p.rect(3,0,18,96,4); p.rect(3,0,42,96,4); },()=>{ p.rect(3,0,0,40,64); p.poly(3,[40,0,60,32,40,64]); p.word("w",W[2],72,32,40,9,{rot:-Math.PI/2,k:0}); },()=>{ p.poly("k",[0,0,96,20,96,44,0,64]); p.poly(2,[0,10,96,26,96,38,0,54]); }][i](); } p.fade("k",0,0,26,0,0,0,26,64,0.7,0); p.fade("k",0,0,0,9,0,0,96,9,0.45,0); p.fade("k",0,64,0,55,0,55,96,9,0.45,0); p.end();
+    p.at(0,oy,BREG.GU); p.fill(1); if(!old){ p.rect([3,2,"k",2][i],0,0,46,32); p.poly("w",[46,0,52,0,62,32,56,32]); p.word(i===1?"k":"w",W[5],128,16,96,13,{k:-0.2}); } p.fade("k",150,0,208,0,150,0,58,32,0,0.45); p.end(); }
+  return (LIVT[key]=p.texture(1));
+}

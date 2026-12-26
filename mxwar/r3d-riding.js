@@ -1,0 +1,19 @@
+/* MOTOCROSS WAR 3D - HOW THE REAL RIDERS RIDE (number 29, the CEO, 2026-12-25: "Do research on the culture of each track and each rider"). What people who watched them wrote about each man's riding, as numbers from 1 to 10 (A = 10, 5 = an average factory
+   rider, 0 = nobody wrote about it: the game does not guess, he rides like any other then). Pure data, made by BG_audit/games/mxwar/culture/pack-riding.py from culture/riders/*.json (every number's sources are there): change it there.
+   The eleven digits: aggression, smoothness, starts, whoops, corners, how low he stays over a jump (the scrub), how much he whips it, fitness late in a race, mud, sand, how often he falls. styleOf(name) -> the string or null; digit(s, i) -> 0..10. */
+const S={
+ "Aaron Plessinger":"07000007800", "Bob Hannah":"A0800009000", "Brad Lackey":"70000000000", "Brian Swink":"66756555445", "Broc Glover":"09000000000", "Chase Sexton":"68000000000", "Cooper Webb":"07000008000", 
+ "Damon Bradshaw":"97888786857", "Damon Huffman":"66656556555", "Danny Chandler":"A200000000A", "Darrell Shultz":"82000000808", "David Vuillemin":"70000000000", "Donnie Hansen":"00A00000000", 
+ "Doug Dubach":"67566557664", "Doug Henry":"76666557957", "Dylan Ferrandis":"80008000006", "Eli Tomac":"80880008906", "Ezra Lusk":"87777657665", "Gary Jones":"06000000000", "Goat Breker":"70000000000", 
+ "Greg Albertyn":"69788658794", "Haiden Deegan":"80000000000", "James Stewart":"80700A00006", "Jason Anderson":"80000080000", "Jean-Michel Bayle":"7978A767674", "Jeff Emig":"77788677675", 
+ "Jeff Matiasevich":"76766575555", "Jeff Stanton":"76677549664", "Jeff Ward":"70000000700", "Jeremy McGrath":"6A789A88683", "Jett Lawrence":"69008000000", "Jim Pomeroy":"80000000000", "Jim Weinert":"80000000000", 
+ "Jimmy Button":"85656555557", "Jimmy Ellis":"07000000000", "John Dowd":"85676548955", "Johnny O'Mara":"07008009000", "Jorge Prado":"08800000000", "Justin Barcia":"A4000000008", "Justin Brayton":"06000000000", 
+ "Ken Roczen":"59088000084", "Kent Howerton":"67000000000", "Kevin Moranz":"00700000000", "Kevin Windham":"09000000000", "Larry Ward":"66756655445", "Mark Barnett":"70000000000", "Marty Smith":"08000000000", 
+ "Marty Tripes":"00000003000", "Marvin Musquin":"49008000000", "Mickael Pichon":"77768676675", "Micky Dymond":"00000070003", "Mike Alessi":"00800000000", "Mike Kiedrowski":"57667548664", 
+ "Mike LaRocco":"67377549664", "Phil Lawrence":"66756555445", "Pierre Karsmakers":"70000009000", "Rick Burgett":"00000000800", "Rick Johnson":"80000090000", "Ricky Carmichael":"88700009000", 
+ "Robbie Reynard":"59667666554", "Ron Lechien":"09008000000", "Ryan Dungey":"58000008003", "Ryan Hughes":"66656556555", "Ryan Villopoto":"07008700006", "Shane McElrath":"00700000800", 
+ "Steve Lamson":"78779668664", "Tony DiStefano":"70000000000", "Trey Canard":"90000000008", "Vince Friese":"90000000000", "Weston Peick":"83000000000"
+};
+export const DIGITS=["aggression","smooth","starts","whoops","corners","scrub","whip","late","mud","sand","falls"];
+export function styleOf(name){ return name&&S[name]||null; }
+export function digit(s,i){ if(!s) return 0; const c=s.charCodeAt(i); return c===65?10:c-48; }

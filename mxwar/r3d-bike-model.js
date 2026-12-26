@@ -552,7 +552,7 @@ function farBuild(){
   const B=new Builder(), v3=p=>V(p[0],p[1],p[2]), nm={uv:"none",noGrad:true};
   /* wheels: round (12 sides), a tyre with a crown, the rim's inside, a hub, spokes in two planes (the shader thins them out as the wheel blurs: nothing solid between the hub and the tyre) */
   [[FA,TYRE_F,false],[RA,TYRE_R,true]].forEach(([c,ty,rear])=>{ const w=ty.w, rb=rear?0.2413:0.2667, ri=rb-0.012, ex=rear?0.0247:0, mm=Tm(c.x,c.y,0,0,0,0);
-    const t=lathe([[ri-0.004,-w*0.86],[rb+0.066+ex,-w*0.92],[rb+0.066+ex,w*0.92],[ri-0.004,w*0.86]],12); t.applyMatrix4(Zaxis); B.add(t,withMat(MAT.rubber,Object.assign({m:mm},nm)));
+    const t=lathe([[ri-0.004,-w*0.86],[rb+0.066+ex,-w*0.92],[rb+0.066+ex,w*0.92],[ri-0.004,w*0.86]],12); t.applyMatrix4(Zaxis); B.add(t,withMat(MAT.rubber,Object.assign({m:mm,c:lin("#2a1f17")},nm)));
     const rim=lathe([[ri-0.002,w*0.80],[ri-0.002,-w*0.80]],12); rim.applyMatrix4(Zaxis); B.add(rim,withMat(MAT.rimK,Object.assign({m:mm},nm)));
     const hub=lathe([[0.012,-0.044],[0.040,0],[0.012,0.044]],6); hub.applyMatrix4(Zaxis); B.add(hub,withMat(MAT.hub,Object.assign({m:mm},nm)));
     for(let k=0;k<6;k++){ const th=k/6*TAU, sd=k%2?1:-1, a=V(Math.cos(th)*0.042,Math.sin(th)*0.042,sd*0.040), b=V(Math.cos(th+0.30*sd)*(ri-0.002),Math.sin(th+0.30*sd)*(ri-0.002),sd*0.016);

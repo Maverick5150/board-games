@@ -1413,8 +1413,8 @@ export function create(host,hooks){
     n=0; while(e>Math.max(2,d-9)&&(g(e)-g(e-0.5))/0.5<-0.06&&n++<60) e-=0.25; n=0; while((g(f+0.5)-g(f))/0.5<-0.07&&n++<64) f+=0.25; o=f; n=0; while((g(o+0.5)-g(o))/0.5<0.12&&n++<56) o+=0.25;
     for(let k=0;k<C.arcs.length;k++){ const q=C.arcs[k]; if(q===A) continue; const u=MX.Course.wrap(C,q.a-A.a); if(u>d-1&&u-1.4<o) o=u-1.4; } A.edge=e; return A.jl={edge:e,foot:f,room:o}; }
   /* what a rider knows when his wheels leave the lip (r3d-air.js airPick reads it once a flight): his own seed for this jump on this lap, who he is, how far up he runs, whether a man is close beside him */
-  const AIRW={i:0,J:null,o:{seed:0,man:0,rank:0,lap1:false,near:0,big:true}};
-  function airCtx(){ const i=AIRW.i, r=rs[i], J=AIRW.J, o=AIRW.o, w=list[i]||{}; o.seed=MX.Course.hash(raceKey()+"|air|"+(r.seat!=null?r.seat:i)+"|"+(J.A?J.A.a:0)+"|"+(r.lapN||0)); o.man=MX.Course.hash("man|"+(w.name||w.num||r.seat||i)); o.rank=r.cr<900&&N>1?r.cr/(N-1):0.5; o.lap1=mode==="race"&&(r.lapN||1)<=1; o.near=0;
+  const AIRW={i:0,J:null,o:{seed:0,man:0,name:"",year:0,rank:0,lap1:false,near:0,big:true}};
+  function airCtx(){ const i=AIRW.i, r=rs[i], J=AIRW.J, o=AIRW.o, w=list[i]||{}; o.seed=MX.Course.hash(raceKey()+"|air|"+(r.seat!=null?r.seat:i)+"|"+(J.A?J.A.a:0)+"|"+(r.lapN||0)); o.name=w.name||""; o.year=lastRace&&lastRace.year||0; o.man=MX.Course.hash("man|"+(w.name||w.num||r.seat||i)); o.rank=r.cr<900&&N>1?r.cr/(N-1):0.5; o.lap1=mode==="race"&&(r.lapN||1)<=1; o.near=0;
     for(let k=0;k<N;k++){ const q=rs[k]; if(k===i||q.gone||q.crash) continue; const dl=(q.lat||0)-(r.lat||0); if(Math.abs((q.D||0)-(r.D||0))<3.2&&Math.abs(dl)<1.7){ o.near=dl<0?-1:1; break; } } return o; }
   function jumpHow(r,A,v,tf){
     let z=MX.Course.hash(raceKey()+"|jump|"+(r.seat!=null?r.seat:r.k)+"|"+A.a+"|"+(r.lapN||0))>>>0; const rn=()=>{ z=(Math.imul(z,1664525)+1013904223)>>>0; return ((z>>>8)&0xffff)/65536; }; rn();

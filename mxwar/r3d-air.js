@@ -12,15 +12,18 @@
    left / nobody / on his right, big: is it allowed to be a big one}: read only when a new flight begins. It writes r.awr (roll, + = right), r.awy (the heading, + = the nose to the right), r.awn (the nose, + = up), r.awc (how much lower he is over it).
    airPre(tl, d): the sinking on the face, tl = seconds to the lip. No allocation after a rider's first flight. */
 import {clamp,sstep} from "./r3d-util.js";
+import {styleOf,digit} from "./r3d-riding.js";   /* how the real riders rode (number 29) */
 export const HC=0.95;
 const TWO32=4294967296;
 function rnd(w){ w.z=(Math.imul(w.z,1664525)+1013904223)>>>0; return ((w.z>>>8)&0xffff)/65536; }
 export function airPick(r,J,o){
   const w=r.aw||(r.aw={z:1,J:null,k:0,s:1,ro:0,ya:0,no:0,cr:0,tr:0.3,tf:0.3,g:1}); w.J=J; w.g=1; r.whS=1; w.z=(o.seed>>>0)||1; rnd(w); rnd(w);
-  const T=J.d/Math.max(4,J.v), H=J.H, bad=H&&H.sev>0, me=((Math.imul((o.man>>>0)+77,2654435761)>>>0)/TWO32), me2=((Math.imul((o.man>>>0)+1913,2246822519)>>>0)/TWO32), a=rnd(w), b=rnd(w), c=rnd(w), e=rnd(w);   /* (me, me2: what kind of rider he is: how much he likes to scrub, to whip, and to which side) */
-  const pack=(o.lap1?0.55:1)*(o.near?0.6:1), like=(0.45+0.95*me)*(1.15-0.45*clamp(o.rank,0,1)), pS=T<0.62||bad?0:clamp(0.52*like*sstep(0.62,0.95,T)*pack,0,0.80), pW=T<1.05||bad||!o.big?0:clamp((0.05+0.26*me2*me2)*pack*sstep(1.05,1.35,T),0,0.30);
-  w.k=a<pW?2:a<pW+pS?1:0; w.s=o.near||(b<0.22+0.56*me2?1:-1);   /* (a man beside him: he leans his way, so the wheels swing away from that man) */
-  if(w.k===1){ w.ro=(0.34+0.50*c)*(0.75+0.25*like); w.ya=w.ro*(0.28+0.20*e); w.no=-0.05-0.05*e; w.cr=0.30+0.22*c; w.tr=0.27; w.tf=0.30; }
+  const T=J.d/Math.max(4,J.v), H=J.H, bad=H&&H.sev>0, sty=styleOf(o.name), d5=digit(sty,5), d6=digit(sty,6), me=d5?(d5-1)/9:((Math.imul((o.man>>>0)+77,2654435761)>>>0)/TWO32), sd=((Math.imul((o.man>>>0)+1913,2246822519)>>>0)/TWO32), me2=d6?(d6-1)/9:sd, a=rnd(w), b=rnd(w), c=rnd(w), e=rnd(w);   /* (me, me2: what kind of rider he is: how much he likes to scrub and to whip: what was written about the real one, else his own chance; sd: to which side) */
+  /* the years: nobody scrubbed a jump before the early 2000s (James Stewart made it known); in the nineties the quick ones soaked it up and stayed low with little lean; in the eighties a rider with style threw a whip */
+  const y=o.year||2020, eS=y<1984?0.05:y<1992?0.12:y<2003?0.45:1, eA=y<2003?0.6:1, eW=y<1984?0.8:y<1996?1.4:1;
+  const pack=(o.lap1?0.55:1)*(o.near?0.6:1), like=(0.45+0.95*me)*(1.15-0.45*clamp(o.rank,0,1)), pS=T<0.62||bad?0:clamp(0.52*like*sstep(0.62,0.95,T)*pack*eS,0,0.85), pW=T<1.05||bad||!o.big?0:clamp((0.05+0.26*me2*me2)*eW*pack*sstep(1.05,1.35,T),0,0.38);
+  w.k=a<pW?2:a<pW+pS?1:0; w.s=o.near||(b<0.22+0.56*sd?1:-1);   /* (a man beside him: he leans his way, so the wheels swing away from that man) */
+  if(w.k===1){ w.ro=(0.34+0.50*c)*(0.75+0.25*like)*eA; w.ya=w.ro*(0.28+0.20*e); w.no=-0.05-0.05*e; w.cr=0.30+0.22*c; w.tr=0.27; w.tf=0.30; }
   else if(w.k===2){ w.ro=0.42+0.34*c; w.ya=0.26+0.24*e; w.no=0.02+0.05*e; w.cr=0.10; w.tr=0.42; w.tf=0.36; }
   else { w.ro=(0.03+0.13*c*c)*(T>0.5?1:0.5); w.ya=0.015+0.055*e*e; w.no=(b-0.5)*0.05; w.cr=0.10*c; w.tr=Math.min(0.40,0.45*T); w.tf=Math.min(0.32,0.45*T); }
   if(o.near&&w.k) w.ro*=0.6; const f=clamp((T-0.06)/(w.tr+w.tf+0.05),0.3,1); w.ro=Math.min(0.80,w.ro*f); w.ya*=f; w.T=T; return w; }
