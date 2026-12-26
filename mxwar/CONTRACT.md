@@ -995,3 +995,12 @@ Step 3 of 3 of the milestone 2 integration. **No game code changed in this step*
 5. The far crowd reads as striped noise; the sky is flat dark navy (half the frame when the low chase looks up over a jump).
 6. Small camera faults in `chase.mp4`: the finish-arch leg passes 1-2 m from the low chase lens at the start of the whoops (a thin dark pole for about a second), a rival being passed dithers at the frame's edge for 4 frames.
 7. Speed: no tier at 60 fps at 1080p on this laptop; ladder steps stall the real game page 1.1-2.5 s; FIRE TV 211k triangles at its peak (budget 150k), HIGH 560k (350k); the Stick unmeasured.
+
+### number 31: every winner his own way (r3d-joy.js; r3d-finish.js, r3d-exit.js, r3d-crew.js)
+- View only. `V.setRace({..., season: () => G})` (both pages): the season's record, read to know how he won (heat, routine, far, plain, close, first, title, back, blood, home); without it he is judged by the race alone.
+- r3d-joy.js has the catalogue (ACTS on the ground, AIR over a jump, WHEEL four wheelies, STOP six stops), the choice (nature from r3d-riding.js manOf / styleOf, the year, how he won, seeded by race and rider) and the poses (TRK.joy: gesture numbers 20 and up; airPose).
+- What the last 40 winners did is kept in localStorage `bg_mxwar_joy` ({k race, n name, a [movements], m 1 a main}); the same race finds its own line again and shows the same. It is no part of a save.
+- The finish show (r3d-finish.js) asks over() / mode() / air() / wheel() / stop() while it plans, commit() writes it down. A stop: from his flag r3d-exit.js rolls him to JOY.at (metres after the line) at the side the way out is not on; JOY.holding() keeps the lens on him.
+- One of the men with a pit board (r3d-crew.js, p.mine 1) runs out to a winner who stands; reset() puts him back.
+- r3d-exit.js homeAct(): what the others do on their way home; two in three nothing.
+- Tests: `window.__mxJoy = {mode, over, way, air, wheel, stop, after, pre, hon}` forces a choice; V.finish().joy tells it. Tools: BG_audit/games/mxwar/fix70/W-*.js.

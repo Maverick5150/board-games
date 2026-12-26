@@ -90,7 +90,7 @@ export function createJoy(o){
   const near=(e,E)=>Math.exp(-(e-E)*(e-E)/0.62);
   function pick(L){ let s=0; for(const x of L) s+=x[1]; if(!(s>0)) return L.length?L[0][0]:""; let u=rn()*s; for(const x of L){ u-=x[1]; if(u<=0) return x[0]; } return L[L.length-1][0]; }
   const old=(k,m)=>{ let q=1; if(W.near.indexOf(k)>=0) q*=0.004; if(W.own.indexOf(k)>=0) q*=0.02; if(W.far.indexOf(k)>=0) q*=0.45; return q*(m||1); };
-  function reset(){ S=null; W=null; P=null; H=null; stopT=-1; A.k=""; A.a=null; A.e=0; G.k=0; G.e=0; GR.on=false; worst.fill(0); wT=-1e9; }
+  function reset(){ back(); S=null; W=null; P=null; H=null; stopT=-1; A.k=""; A.a=null; A.e=0; G.k=0; G.e=0; GR.on=false; worst.fill(0); wT=-1e9; }
   /* the race, once a second from the second lap on: how far back was each man? */
   function watch(tm,ct){ if(ct-wT<1000&&ct>=wT) return; wT=ct; const rs=V.rs; for(let i=0;i<rs.length&&i<64;i++){ const r=rs[i]; if(r.mpr>1&&r.cr<900&&r.cr>worst[i]) worst[i]=r.cr; } }
 
@@ -113,7 +113,7 @@ export function createJoy(o){
   function over(t,c){ if(W.f&&W.f.over!=null) return P.over=W.f.over; let k=W.gap<0.35?"plain":pick(airList(t,c,W.E-0.5)); if(k==="plain") k=""; if(k) W.used.push(k); return P.over=k; }
   /* what the track after the line allows: a jump {t, c}, a straight for a wheelie, a place to stop */
   function mode(h){ const F=W.f; if(F&&F.mode) return F.mode; const L=[], E=W.E, big=h.air?Math.min(1.6,0.5+h.air.t*0.7):0; if(h.air) L.push(["air",2.6*big*(W.c==="heat"?0.5:1)]); if(h.wheel) L.push(["wheel",(h.air?0.8:1.4)*(E<0.4?0.4:1)*(W.near.some(x=>WHEEL[x])?0.12:1)]);
-    if(h.stop){ let w=2.5*sstep(0.9,2.3,E)*(W.gap<1.2?0.7:1)*(W.near.some(x=>STOP[x])?0.35:1); if(!h.air) w*=1.5; if(W.name==="Jett Lawrence") w*=2.2; if(W.c==="title"||W.c==="first") w*=1.9; L.push(["stop",w]); } L.push(["none",W.c==="heat"?3:W.c==="routine"?1.2:E<1.2?0.9:0.45]); return pick(L); }
+    if(h.stop){ let w=3.8*sstep(0.9,2.3,E)*(W.gap<1.2?0.7:1)*(W.near.some(x=>STOP[x])?0.35:1); if(!h.air) w*=1.5; if(W.name==="Jett Lawrence") w*=2.2; if(W.c==="title"||W.c==="first") w*=1.9; L.push(["stop",w]); } L.push(["none",W.c==="heat"?3:W.c==="routine"?1.2:E<1.2?0.9:0.45]); return pick(L); }
   function air(t,c){ if(W.f&&W.f.air) return P.air=W.f.air; let L=airList(t,c,W.E,P.over); const M=L.filter(x=>x[0]!=="plain"); if(M.length) L=M; const k=pick(L)||"onehand"; W.used.push(k); return P.air=k; }
   function wheel(){ if(W.f&&W.f.wheel) return P.wheel=W.f.wheel; const L=[]; for(const k in WHEEL) L.push([k,near(WHEEL[k].e,W.E)*old(k)*(k==="long"&&W.smooth>=7?1.8:1)]); const k=pick(L); W.used.push(k); return P.wheel=k; }
   function stop(){ if(W.f&&W.f.stop) return P.stop=W.f.stop; const L=[]; for(const k in STOP){ const a=STOP[k]; if(a.w&&W.show<4) continue; let w=near(a.e,W.E)*old(k,a.w0)*(a.act?old(a.act):1); if(W.show<=2&&!a.q) w*=0.3; if(k==="burn"&&W.name==="Jett Lawrence") w=Math.max(w,0.05)*8; L.push([k,w]); } const k=pick(L); W.used.push(k); if(STOP[k].act) W.used.push(STOP[k].act); return P.stop=k; }
@@ -133,11 +133,18 @@ export function createJoy(o){
       else if(P.after&&c.ta>(seen?0.35:3)&&c.ta<9&&!holding()&&room(P.after)){ k=P.after; P.after=""; slot="after"; d=Math.min(ACTS[k].d,c.calm+0.1); }
       else if(c.u>6&&hN<P.hon.length&&!holding()){ if((hT-=dt)<0&&room(P.hon[hN])&&c.calm>1.6){ k=P.hon[hN++]; slot="honour"; hT=5+7*rn(); } }
       if(k&&!(d<0.75&&d>0)) play(k,slot,d); }
-    if(stopT>=0&&P.stop){ stopT+=dt; if(stopT>STOP[P.stop].d){ stopT=-2; P.done=true; } } }
+    if(stopT>=0&&P.stop){ stopT+=dt; if(stopT>STOP[P.stop].d){ stopT=-2; P.done=true; home(); } } }
   /* he stops: the place (metres after the line) belongs to r3d-exit.js, which brakes him into it; there() when he stands */
   let seen=false;   /* (is a lens on him that shows what he does? r3d-finish.js) */
-  function halt(x){ P.at=x; stopT=-1; P.done=false; P.sd=0; } const holding=()=>!!(P&&P.stop&&P.at!=null&&!P.done); function there(){ if(stopT===-1&&holding()) stopT=0; }
-  function giveUp(){ if(P){ P.done=true; if(stopT>=0) stopT=-2; } }
+  /* his mechanic runs out to him, the pit board up, and pats his back (only when the rider stands and does not turn the bike round). He is one of the men with a board (r3d-crew.js draws him): one nobody sees just now is put behind the blocks beside the place,
+     as far out as there is a free way in, and stays there when the rider has gone; the next race puts him back */
+  let mech=null; const M0={x:0,z:0,th:0};
+  function send(){ const cr=V.world&&V.world.crew, C=V.C, q=STOP[P.stop]; back(); if(!cr||!cr.free||!q||q.turn) return; const K=Co(), f=K.frame(C,K.wrap(C,P.at),{}), sd=P.side||1, l=sd*Math.max(0,f.hw-1.6), c=Math.cos(f.th), s=Math.sin(f.th), at=(o,a)=>[f.x-s*o+c*a,f.z+c*o+s*a], T=at(l+sd*0.62,-0.98); let S0=null;
+    for(const u of [9,7.5,6,5,4]){ for(const a of [-7,-5,-9,-3,0,3]){ const B=at(l+sd*u,a); if(cr.free(B[0],B[1],T[0],T[1])){ S0=B; break; } } if(S0) break; } if(!S0) return; for(const p of cr.people) if(p.k==="board"&&!p.job&&!(p.see>0)){ mech=p; break; } if(!mech) return; const p=mech; M0.x=p.x0; M0.z=p.z0; M0.th=p.th0; p.x=p.x0=S0[0]; p.z=p.z0=S0[1]; p.th=p.th0=Math.atan2(T[1]-S0[1],T[0]-S0[0]); p.yG=NaN; p.hop=0; p.v=0; p.run=1; p.mine=1; p.hid=0; p.tx=T[0]; p.tz=T[1]; p.wait=clamp(P.at/8.2+0.4-Math.hypot(T[0]-S0[0],T[1]-S0[1])/5,0.3,9); }
+  function home(){ if(mech){ mech.run=0; mech.tx=mech.x0; mech.tz=mech.z0; mech.wait=0.6; } }
+  function back(){ if(mech){ const p=mech; p.run=0; p.x=p.tx=p.x0=M0.x; p.z=p.tz=p.z0=M0.z; p.th=p.th0=M0.th; p.yG=NaN; mech=null; p.mine=0; } }
+  function halt(x){ P.at=x; stopT=-1; P.done=false; P.sd=0; send(); } const holding=()=>!!(P&&P.stop&&P.at!=null&&!P.done); function there(){ if(stopT===-1&&holding()) stopT=0; }
+  function giveUp(){ home(); if(P){ P.done=true; if(stopT>=0) stopT=-2; } }
 
   /* the bike under him while he stands: he turns it round its front wheel (toward the edge of the track: the others ride past on the other side), or lets the back wheel spin */
   function spin(){ if(!(stopT>=0)||!P||!P.stop) return 0; const q=STOP[P.stop], u=stopT/q.d; if(q.turn===1) return TAU*2*sstep(0.04,0.96,u)*(P.side||1); if(q.turn===2) return 0.46*Math.sin(u*TAU*2.5)*sstep(0.03,0.2,u)*(1-sstep(0.82,0.97,u)); return 0; }
@@ -150,7 +157,7 @@ export function createJoy(o){
     if(A.k&&A.e>0.001){ st.trk=null; st.ges=G; st.toOK=false; if(A.a.st!=null&&!(stopT>=0)) st.stand=lerp(st.stand||0,A.a.st,Math.min(1,A.e*1.5)); } else if(st.ges&&st.ges!==G&&st.ges.k) st.ges=null; }
   return {reset,watch,begin,over,mode,air,wheel,stop,commit,tick,state,ground,halt,there,holding,giveUp,get at(){ return P?P.at:null; },set side(s){ if(P) P.side=s; },set seen(v){ seen=v; },get standing(){ return stopT>=0; },get acting(){ return A.k?A.slot:""; },get stand(){ return hs; },get e(){ return W?W.E:1; },WHEEL,STOP,
     get way(){ return !!(P&&P.way); },get more(){ return !!(P&&(P.after||P.way)); },wheelOf:()=>P?WHEEL[P.wheel]||null:null,clear:()=>{ if(A.k){ A.off=true; } },
-    info:()=>W?{c:W.c,name:W.name,show:W.show,E:+W.E.toFixed(2),gap:+W.gap.toFixed(2),plan:Object.assign({},P),now:A.k,slot:A.slot,e:+A.e.toFixed(2),stopT:+stopT.toFixed(2),year:W.year}:null};
+    info:()=>W?{c:W.c,name:W.name,show:W.show,E:+W.E.toFixed(2),gap:+W.gap.toFixed(2),plan:Object.assign({},P),now:A.k,slot:A.slot,e:+A.e.toFixed(2),stopT:+stopT.toFixed(2),year:W.year,mech:mech?+Math.hypot(mech.x-mech.tx,mech.z-mech.tz).toFixed(1):null}:null};
 }
 
 /* ================ THE OTHERS on their way home (r3d-exit.js gest): what the man of rank rk (0 = the winner) does next: [pose number, seconds] or null = nothing. Real life: most men look for the way out ================

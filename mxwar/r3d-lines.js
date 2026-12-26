@@ -46,8 +46,8 @@ export function createLines(o){
     for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x===r||x.crash||x.gone||x.ex||x.mpr==null||x.mst!=="run"||x.mpr-r.mpr<0.5) continue; const g=o.apart(x.D-r.D); if(g>2.6||g<-FARB-12) continue;
       const soon=g>-5||g>-10&&Y.on||gapAt(C,x,r,ct+3000)>-3; if(soon){ w=2; if(g>g2){ g2=g; b2=x.k; } } else if(g>-FARB&&gapAt(C,x,r,ct+6500)>-3){ if(!w) w=1; if(g>g1){ g1=g; b1=x.k; } } }
     Y.by=b2>=0?b2:b1; return w; }
-  /* a flight that comes down right before a hairpin: he aims it at the room there is (never at the marker), up to 8 cm sideways a metre of flight */
-  function land(C,s,d,l){ turns(C); if(!T.length) return l; const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)>9) return l; const w=clamp(K.R-3.95,0.1,9), g=K.sg>0?Math.min(l,w):Math.max(l,-w); return l+clamp(g-l,-0.08*d,0.08*d); }
+  /* a flight that comes down right before a hairpin: he aims it at the room there is (never at the marker), up to 8 cm sideways a metre of flight; a man who moves over (or goes by one) uses his flights for it, a little */
+  function land(C,s,d,r,l){ turns(C); if(r.lz>0||r.yd&&r.yd.on){ const y=r.yd&&r.yd.on?r.yd.sd*Math.min(r.yd.mx,C.hw[Math.round(s/C.ds)%C.N]-0.9):r.lz>1?r.lzy:l; l+=clamp(y-l,-0.055*d,0.055*d); } if(!T.length) return l; const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)>9) return l; const w=clamp(K.R-3.95,0.1,9), g=K.sg>0?Math.min(l,w):Math.max(l,-w); return l+clamp(g-l,-0.08*d,0.08*d); }
   /* which side he leaves the line for */
   function side(C,r,B,ord,hw){
     for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x!==r&&x.yd&&x.yd.on&&x.yd.by===B.k&&Math.abs(o.apart(x.D-r.D))<14) return x.yd.sd; }   /* (two who fight each other both give way, to the same side) */
@@ -57,19 +57,20 @@ export function createLines(o){
     if(Math.abs(dl)>0.9) return dl>0?1:-1; if(Math.abs(r.lat)>0.4) return r.lat>0?1:-1; return Co.hash(o.key()+"|side|"+r.seat+"|"+(r.lapN|0))&1?1:-1; }
   function way(C,r,ord,hw,tg){ let Y=r.yd; const t=o.ct()/1000; r.yl=0;
     if(r.mpr==null||r.mst!=="run"||r.rem||!r.init){ if(Y){ Y.on=false; Y.w=Y.blue=0; } return tg; }
-    if(!Y) Y=r.yd={on:false,by:-1,sd:0,y:0,blue:0,w:0,n:r.k%7,t0:-9,off:0,late:false,seen:0,hold:null,lq:1e9,ls:-1,lt:-9,l2:false,mine:0,lb:-1,b2:-1,t1:-99,g:{k:4,e:0,t:0,s:1,rx:0,hon:0}};
+    if(!Y) Y=r.yd={on:false,by:-1,sd:0,y:0,blue:0,w:0,n:r.k%7,t0:-9,off:0,late:false,seen:0,hold:null,lq:1e9,ls:-1,lt:-9,l2:false,mine:0,lb:-1,b2:-1,t1:-99,mx:9,g:{k:4,e:0,t:0,s:1,rx:0,hon:0}};
     if(++Y.n%7===0) Y.w=coming(C,r,ord,Y); Y.blue=Y.w; const B=byK(ord,Y.by), g=B?o.apart(B.D-r.D):-99;
     if(Y.w&&B&&!Y.seen){ Y.seen=1; let fight=false; if((r.lapN|0)>=o.len()-2) for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x!==r&&!x.crash&&x.mpr!=null&&Math.abs(x.mpr-r.mpr)<0.5&&Math.abs(o.apart(x.D-r.D))<12) fight=true; }
       Y.late=Co.hash(o.key()+"|blue|"+r.seat+"|"+Math.round(B.mpr-r.mpr)+"|"+B.seat)%8<(fight?2:1); Y.lq=Y.late?1e9:t; Y.l2=false; }
     if(!Y.on){ if(Y.w===2&&B&&(!Y.late||g>-3.2)){ Y.on=true; Y.t0=t; Y.off=0; Y.sd=side(C,r,B,ord,hw); if(Y.late) Y.lq=t; else if(Y.ls<0&&Y.lq>1e8&&t-Y.lt>1.6) Y.lq=t+0.2; API.yields++; } else if(!Y.w) Y.seen=0; }
     else if(Y.w<2){ if(++Y.off>18&&t-Y.t0>0.9){ Y.on=false; Y.seen=0; Y.t1=t; Y.lb=Y.b2; } } else Y.off=0;
     if(Y.on){ if(B) Y.b2=Y.by; const v=Math.max(5,r.v||0), K=T.length?T[near(C,r.s)]:null; let y=Y.sd*(hw-0.85); if(K){ const d=Co.wrap(C,K.a-r.s); if(d>C.L*0.5||d<1.7*v) y=Y.sd*K.sg>0?Y.sd*clamp(Math.min(K.hw-0.75,K.R-4.1),0.3,hw-0.75):Y.sd*(K.hw-0.75); }
+      Y.mx=9; for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x!==r&&!x.crash&&!x.gone&&x.lat!=null&&Math.abs(o.apart(x.D-r.D))<3.4&&(x.lat-r.lat)*Y.sd>0) Y.mx=Math.min(Y.mx,Math.max(0,x.lat*Y.sd-1.2)); } if(y*Y.sd>Y.mx) y=Y.sd*Y.mx;   /* (somebody rides at that edge already: beside him, not into him) */
       const tag=r.fr?r.fr.tag:""; let hold=!!r.air||tag==="whoops"; if(!hold&&tag!=="rhythm"){ const as=C.arcs||[]; for(let i=0;i<as.length;i++) if(Co.wrap(C,as[i].a-r.s)<4.5+0.22*v){ hold=true; break; } }   /* (he holds his lane there) */
       if(hold){ if(Y.hold==null) Y.hold=r.lat+clamp((r.vl||0)*0.3,-0.6,0.6); y=Y.hold; } else Y.hold=null;
       Y.y=y; if(B&&g>-13) r.yl=clamp(o.apart(r.Dl-B.Dl)+(B.sb||0)+3.6,0,5.2); return y; }
     if(Y.lb>=0){ const X=byK(ord,Y.lb), d=X?o.apart(X.D-r.D):-9, w=X?o.apart(r.Dl-X.Dl)+(X.sb||0)+3.6:0; if(d>0.8&&d<9&&w>0&&t-Y.t1<12) r.yl=Math.min(w,5.2); else Y.lb=-1; }   /* (he is by: he stays behind him until the race's own clock has them in that order) */
     /* the one who goes by takes the free side of a man who gives way */
-    for(let i=0;i<ord.length;i++){ const x=ord[i], z=x.yd; if(x===r||!z||!z.on||x.crash||x.mpr==null||r.mpr-x.mpr<0.5) continue; const d=o.apart(x.D-r.D); if(d<-2.6||d>17) continue; if(z.sd>0) tg=Math.min(tg,Math.max(0.75-hw,Math.min(x.lat,z.y)-YSEP)); else tg=Math.max(tg,Math.min(hw-0.75,Math.max(x.lat,z.y)+YSEP)); }
+    r.lz=0; for(let i=0;i<ord.length;i++){ const x=ord[i], z=x.yd; if(x===r||!z||!z.on||x.crash||x.mpr==null||r.mpr-x.mpr<0.5) continue; const d=o.apart(x.D-r.D); if(d<-2.6||d>17) continue; if(z.sd>0) tg=Math.min(tg,Math.max(0.75-hw,Math.min(x.lat,z.y)-YSEP)); else tg=Math.max(tg,Math.min(hw-0.75,Math.max(x.lat,z.y)+YSEP)); r.lz=2; r.lzy=tg; }
     return tg; }
   /* what the picture shows of it: the marshals read st.blue, his head turns, he sits up (r3d-rider-pose.js gesture 4). Called once a picture, after the other hands' gestures */
   function state(r,st,dt){ const Y=r.yd; st.blue=Y&&!r.ex&&!r.crash?Y.blue:0; if(!Y||r.ex||r.crash||st.home) return; const G=Y.g, t=o.ct()/1000, calm=!r.air&&Math.abs(st.lean||0)<0.62&&!(st.whoop>0.1);
@@ -83,7 +84,7 @@ export function createLines(o){
   function target(C,r,ord,hw,base){ turns(C); const y=API.off?base:line(C,r,ord,hw,base); return API.noYield?y:way(C,r,ord,hw,y); }
   function line(C,r,ord,hw,base){
     if(!T.length) return base; const s=r.s, v=Math.max(5,r.v||0); let P=r.lp;
-    if(!P||P.C!==C||!r.init||r.rem) P=r.lp={C:C,j:0,n:0,s0:s,D:0,u:new Float64Array(8),y:new Float64Array(8),k:"",k0:"",for:-1,att:0,lap:0};
+    if(!P||P.C!==C||!r.init||r.rem) P=r.lp={C:C,j:0,n:0,s0:s,D:0,u:new Float64Array(8),y:new Float64Array(8),k:"",k0:"",for:-1,att:0,lap:0,slip:1,rt:4};
     P.j=near(C,s); const K=T[P.j];
     if((P.for!==P.j||r.D-P.D>C.L*0.5)&&!r.air){ const d=Co.wrap(C,K.a-s), inIt=d>C.L*0.5, ap=Math.min(clamp(1.35*v,9,22)+LEAD*v,Math.max(1.5,K.pre-0.2)); if(inIt||d<ap) plan(C,r,K,ord,inIt?-Co.wrap(C,s-K.a):d,v,hw); }
     if(!P.n) return base;
@@ -92,7 +93,7 @@ export function createLines(o){
   function plan(C,r,K,ord,d,v,hw){
     const P=r.lp, j=P.j, lap=r.lapN|0, seat=r.seat, H=Co.hash(o.key()+"|line|"+seat+"|"+lap+"|"+j), HF=Co.hash(o.key()+"|fav|"+seat+"|"+j), q=(h,n)=>((h>>>n)&255)/255;
     const st=styleOf(o.name(r.k)), hm=Co.hash("man|"+(o.name(r.k)||seat)), ag=digit(st,0)?digit(st,0)/10:0.30+0.5*q(hm,3), sm=digit(st,1)?digit(st,1)/10:0.30+0.5*q(hm,9), cn=digit(st,4)?digit(st,4)/10:0.35+0.4*q(hm,15);
-    const sg=K.sg, wO=Math.max(0.6,K.hw-0.72), wI=clamp(Math.min(K.hw-0.65,K.R-4.1),0.25,wO), u0=r.lat*sg>=0?r.lat*sg/wI:r.lat*sg/wO;
+    const sg=K.sg, wO=Math.max(0.6,K.hw-0.72), wI=clamp(Math.min(K.hw-0.65,K.R-3.15),0.25,wO), u0=r.lat*sg>=0?r.lat*sg/wI:r.lat*sg/wO;
     const vr=clamp(v/Math.max(3,C.v[Math.round(r.s/C.ds)%C.N]),0.6,1.5), vAt=u=>Math.max(4,C.v[Math.round(Co.wrap(C,r.s+u)/C.ds)%C.N]*vr), tm=(a,b)=>Math.max(0,b-a)/((vAt(a)+vAt((a+b)/2)+vAt(b))/3);
     const dp=Math.max(0,d), tA=tm(0,dp), tB=tA+tm(dp,d+K.len);
     /* what the turn offers and what he likes */
@@ -121,5 +122,5 @@ export function createLines(o){
     const end=Math.min(s1,d+K.len+Math.min(0,K.nx)); add(d+Math.min(1,K.len*0.05),lat(Y[0]*a2+ji)); if(d+K.len*Y[2]<end) add(d+K.len*Y[2],lat(Y[1]*a2+ji)); if(d+K.len*Y[4]<end) add(d+K.len*Y[4],lat(Y[3]*a2+ji)); const N2=T[(j+1)%T.length], w2=clamp(N2.R-3.9,0.2,9), nxt=y=>N2.sg>0?Math.min(y,w2):Math.max(y,-w2), yE=lat(Y[5]*a2+ji); if(end>0) add(end,Co.wrap(C,N2.a-K.b)<45?nxt(yE):yE);   /* (nobody rides on the inside of a hairpin's marker: the next turn's own room counts already on the way out of this one) */
     /* the straight after it: his lane; before a jump's face he is there and rides straight */
     const own=(q(Co.hash(HF+"lane"),7)-0.5)*0.9*hw+(q(H,22)-0.5)*0.5, x0=V[m-1], fr=clamp(K.nx,0,60), ln=x0+(nxt(own)-x0)*clamp(fr/34,0,0.85); if(fr>2) add(Math.max(0,s1)+Math.min(fr,26),ln);
-    P.n=m; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; if(API.log) API.log(r,K,P,j); }
+    P.n=m; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; P.rt=k==="M"||k==="R"||k==="B"?4:3;   /* (the tightest he may turn, m: a bike turned on its back wheel at the marker needs three; the race's own angle through the turn stays, so he is slow there) */ P.slip=k==="I"||k==="S"?1.35:k==="C"||k==="D"?1.15:k==="B"?0.55:0.9;   /* (tight inside and squared off he turns the bike on its back wheel; on the berm it carries him round) */ if(API.log) API.log(r,K,P,j); }
   return Object.assign(API,{target,land,state,turns,WAY}); }
