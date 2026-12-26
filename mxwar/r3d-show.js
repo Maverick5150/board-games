@@ -8,7 +8,7 @@
    THE LENS IS FOUND BEFORE THE CLOCK MOVES (a search of a few ms a frame, never more than 5 ms: the live picture goes on meanwhile), so a clip begins without a stall.
    V.seen() = WHAT THE LIVE PICTURE SHOWED, for Show.moments (r3d-show.js sampled at 10 Hz, small, nothing allocated per frame): seen.share(seatA, seatB, t0ms, t1ms) -> 0..1, the share of that time in which the riders were in the frame (at least a
    twelfth of its height tall); seatB < 0 = one rider; seen.n = samples kept; seen.hz. No sample = not seen.
-   createShow({view, cams, tm, seek, motion, now}) -> {on, ct, pre(dt), sample(cam), clip(spec), stop(why), info(), seen}. */
+   createShow({view, cams, tm, seek, motion, now, where, fin}) -> {on, ct, pre(dt), sample(cam), clip(spec), stop(why), info(), seen}. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,clearDist} from "./r3d-util.js";
@@ -42,14 +42,18 @@ export function createShow(o){
   const minH=cd=>cd>=0.95?0:cd>=0.35?1.8:4.2, tight=cd=>cd>=0.95?0:cd>=0.35?0.5:1.6;   /* (as r3d-finish.js: beside a lane a lens looks over the riders, over a lane it hangs well above them) */
   const roadPt=(s,lat,h,out)=>{ const C=V.C, K=Co(), w=K.wrap(C,s), l=K.frame(C,w,tB), g=K.ground(C,w,lat); return out.set(l.x-Math.sin(l.th)*lat,g+h,l.z+Math.cos(l.th)*lat); };
   const flagStand=(q,p)=>{ const f=V.world&&V.world.fin&&V.world.fin.flagAt; if(!f) return false; const dx=p.x-q.x, dz=p.z-q.z, L2=dx*dx+dz*dz||1, t=clamp(((f.x-q.x)*dx+(f.z-q.z)*dz)/L2,0,1); return t<0.97&&Math.hypot(q.x+dx*t-f.x,q.z+dz*t-f.z)<1.35&&q.y+(p.y-q.y)*t<f.y+1.9; };   /* (the flagger's stand in the line of sight) */
-  const seesW=(q,P,W)=>{ let s=0; for(let i=0;i<P.length;i++) if(!flagStand(q,P[i])&&CAMS.sees(q,P[i],0.12)) s+=W[i]; return s; };
+  /* the finish arch's two legs (r3d-cams.js keeps them on the finish: found by the first look it takes): a leg across the sight line, or a post filling a band of the frame close to the lens, spoils the picture */
+  const legsOf=()=>{ const f=V.world&&V.world.fin; return f&&f.__legs||null; };
+  const legPen=(q,P)=>{ const lg=legsOf(); if(!lg||!P.length) return 0; let n=0; for(let i=0;i<P.length;i++){ const p=P[i], dx=p.x-q.x, dz=p.z-q.z, L2=dx*dx+dz*dz||1, L=Math.sqrt(L2); for(let j=0;j<lg.length;j++){ const g=lg[j], t=clamp(((g.x-q.x)*dx+(g.z-q.z)*dz)/L2,0,1), vx=g.x-q.x, vz=g.z-q.z, d=Math.hypot(vx,vz);
+      if(t>0.02&&Math.hypot(q.x+dx*t-g.x,q.z+dz*t-g.z)<1.1||d<9&&d>0.05&&(vx*dx+vz*dz)/(d*L)>0.9){ n++; break; } } } return n/P.length*6; };
+  const seesW=(q,P,W)=>{ let s=0; for(let i=0;i<P.length;i++) if(!flagStand(q,P[i])&&CAMS.sees(q,P[i],0.12)) s+=W[i]; return s; };   /* (the first call sets the legs) */
 
   /* the lens for a pass: candidates {al: metres along the road from the spot, sd: the side, off: metres beyond the lane's edge, h: heights}; best by what it sees of P (weights W) and by taste (bias(q, al, off, h)).
      A generator: it yields after every place, the show's frame loop gives it a few ms at a time. The result goes to out.best */
-  function* findLens(s0,al,off,hs,P,W,bias,out){
-    const C=V.C, K=Co(), f=K.frame(C,K.wrap(C,s0),{}); let bs=-1e9, best=null, all=0; for(let i=0;i<W.length;i++) all+=W[i];
-    for(const a of al) for(const sd of [-1,1]) for(const ofs of off){ const fa=K.frame(C,K.wrap(C,s0+a),tA), l=sd*(fa.hw+ofs), p=CAMS.inFloor({x:fa.x-Math.sin(fa.th)*l,z:fa.z+Math.cos(fa.th)*l}), cd=clearDist(C,p.x,p.z)-0.1, g0=CAMS.terrainAt(p.x,p.z,fa.y);
-      for(const h of hs){ if(h<minH(cd)) continue; const q=CAMS.safeCam(q1.set(p.x,g0+h,p.z),0.7), s=seesW(q,P,W)/all, v=9*s-tight(cd)+bias(q,a,ofs,h,sd); if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,sd,a,of:ofs,h,v}; } if(s>0.985) break; }
+  function* findLens(frameAt,al,off,hs,P,W,bias,out){
+    const C=V.C; let bs=-1e9, best=null, all=0; for(let i=0;i<W.length;i++) all+=W[i];
+    for(const a of al) for(const sd of [-1,1]) for(const ofs of off){ const fa=frameAt(a), l=sd*((fa.hw||5)+ofs), p=CAMS.inFloor({x:fa.x-Math.sin(fa.th)*l,z:fa.z+Math.cos(fa.th)*l}), cd=clearDist(C,p.x,p.z)-0.1, g0=CAMS.terrainAt(p.x,p.z,fa.y);
+      for(const h of hs){ if(h<minH(cd)) continue; const q=CAMS.safeCam(q1.set(p.x,g0+h,p.z),0.7), s=seesW(q,P,W)/all, v=9*s-tight(cd)-legPen(q,P)+bias(q,a,ofs,h,sd); if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,sd,a,of:ofs,h,v}; } if(s>0.985) break; }
       yield; }
     out.best=best; return best; }
 
@@ -76,30 +80,47 @@ export function createShow(o){
     const C=V.C, K=Co(), f=K.frame(C,0,{}), tm=sp.tm, subj=[idxOf(sp.a),idxOf(sp.d)].filter(i=>i>=0); if(!subj.length) return false;
     const P1=[], W1=[]; for(const d of [-30,-21,-14,-8,-4,-1.5,0,2]){ P1.push(roadPt(d,0,1.1,new V3())); W1.push(d>-6?1.4:0.7); }
     const P2=[], W2=[]; for(const d of [-6,-3,0,3]) for(const lt of [-2,0,2]){ P2.push(roadPt(d,lt,1.1,new V3())); W2.push(d===0?2.2:1); }
-    const o1={}, o2={}, lx=f.x, lz=f.z, ly=f.y||0;
+    const o1={}, o2={}, lx=f.x, lz=f.z, ly=f.y||0, onLine=a=>K.frame(C,K.wrap(C,a),tA);
     /* the action lens: beyond the line, beside the lane, low: the pair grows out of the road and sweeps past the line */
-    yield* findLens(0,[4,8,12],[5.5,8.5,12],[1.0,1.7,2.6],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-1.9)-0.05*Math.abs(of-8.5)-0.04*Math.abs(a-8),o1); if(!o1.best) return false;
+    yield* findLens(onLine,[4,8,12],[5.5,8.5,12],[1.0,1.7,2.6],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-1.9)-0.05*Math.abs(of-8.5)-0.04*Math.abs(a-8),o1); if(!o1.best) return false;
     /* the high side lens: level with the line, seen from over the lane: who was ahead */
-    yield* findLens(0,[-11,-8,-5,5,8,11],[10,14,18],[3.5,5,7,9.5],P2,W2,(q,a,of,h,sd)=>-0.03*Math.abs(Math.abs(a)-6)-0.04*Math.abs(of-14)-0.04*Math.abs(h-5.5)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)+(sd!==o1.best.sd?0.4:0),o2);
+    yield* findLens(onLine,[-11,-8,-5,5,8,11],[10,14,18],[3.5,5,7,9.5],P2,W2,(q,a,of,h,sd)=>-0.03*Math.abs(Math.abs(a)-6)-0.04*Math.abs(of-14)-0.04*Math.abs(h-5.5)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)+(sd!==o1.best.sd?0.4:0),o2);
     const slow=clamp(sp.slow>0?sp.slow:0.3,0.12,1), lo=sp.t0!=null?sp.t0:0, hi=sp.t1!=null?sp.t1:1e12, P=[];
     P.push({from:Math.max(lo,tm-3000),to:Math.min(hi,tm+1500),sa:tm/1000-1.0,sb:tm/1000+0.7,slow:slow,eye:o1.best,subj:subj,lx:lx,lz:lz,ly:ly,line:3.2,fmin:9,fmax:44,pan:0.10,name:"action"});
     if(o2.best) P.push({from:Math.max(lo,tm-2600),to:Math.min(hi,tm+1100),sa:tm/1000-0.9,sb:tm/1000+0.5,slow:Math.max(0.12,slow*0.8),eye:o2.best,subj:subj,lx:lx,lz:lz,ly:ly,line:5.5,fmin:12,fmax:46,pan:0.14,name:"side"});
+    return P.filter(p=>p.to>p.from+500); }
+
+  /* ANY OTHER MOMENT (a pass, the lead, a fall, the holeshot, a person's moment): where the riders were round the moment (the model's walker through o.where), a lens beside that piece of road that sees all of it, and a second one high above it for the
+     second look. The lens is searched before the clock moves, so it sees the road as the riders will ride it. */
+  const frameD=D=>{ const C=V.C, K=Co(), l=K.atD(C,Math.max(0,D),tA); return l.onStart?K.startFrame(C,Math.max(0,D),tB):K.frame(C,l.s,tB); };
+  const ptD=(D,lat,h,out)=>{ const C=V.C, K=Co(), l=K.atD(C,Math.max(0,D),tA), onS=l.onStart, sS=l.s, f=onS?K.startFrame(C,Math.max(0,D),tB):K.frame(C,sS,tB), g=onS?(f.y||0):K.ground(C,sS,lat); return out.set(f.x-Math.sin(f.th)*lat,g+h,f.z+Math.cos(f.th)*lat); };
+  function* planAt(sp){
+    const C=V.C, tm=sp.tm, k=sp.k, seats=[sp.a,sp.d].filter(x=>x!=null&&x>=0), subj=seats.map(idxOf).filter(i=>i>=0); if(!subj.length) return false;
+    const P1=[], W1=[]; let D0=null; for(const dt of [-2500,-1700,-1000,-500,0,400,900]){ for(const seat of seats){ const w=o.where(seat,tm+dt); if(!w||w.D==null) continue; if(dt===0&&D0==null) D0=w.D; P1.push(ptD(w.D,0,1.1,new V3())); W1.push(dt>=-500&&dt<=400?1.6:0.8); } }
+    if(D0==null||!P1.length) return false; const mid=ptD(D0,0,0,new V3()), fm=frameD(D0), lx=mid.x, lz=mid.z, ly=mid.y, here=a=>frameD(D0+a), o1={}, o2={};
+    yield* findLens(here,[-14,-8,-4,4,8,14],[4,7,10],[1.2,1.9,3.0],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-1.9)-0.05*Math.abs(of-7)-0.03*Math.abs(a-4),o1); if(!o1.best) return false;
+    const fall=k==="fall", slow=clamp(sp.slow>0?sp.slow:fall?0.35:0.4,0.12,1), lo=sp.t0!=null?sp.t0:0, hi=sp.t1!=null?sp.t1:1e12, pre=fall?3600:3000, post=fall?3200:2000, P=[];
+    P.push({from:Math.max(lo,tm-pre),to:Math.min(hi,tm+post),sa:tm/1000-(fall?0.9:0.8),sb:tm/1000+(fall?1.7:1.0),slow:slow,eye:o1.best,subj:subj,lx:lx,lz:lz,ly:ly,line:0,fmin:9,fmax:46,pan:0.12,name:"action"});
+    if(sp.two!==false&&(fall||k==="pass"||k==="lead")){ yield* findLens(here,[-10,-5,0,5,10],[9,13,18],[3.5,5.5,8],P1,W1,(q,a,of,h,sd)=>-0.04*Math.abs(of-13)-0.04*Math.abs(h-5)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)+(sd!==o1.best.sd?0.4:0),o2);
+      if(o2.best) P.push({from:Math.max(lo,tm-(fall?2200:1800)),to:Math.min(hi,tm+(fall?2600:1300)),sa:tm/1000-0.7,sb:tm/1000+(fall?1.2:0.6),slow:Math.max(0.12,slow*0.8),eye:o2.best,subj:subj,lx:lx,lz:lz,ly:ly,line:0,fmin:12,fmax:48,pan:0.16,name:"high"}); }
     return P.filter(p=>p.to>p.from+500); }
 
   /* ---------------- the clip ---------------- */
   function clip(sp){
     if(CL||V.mode!=="race"||o.motion()==="off"||!V.C||!V.world||!(sp&&sp.tm>=0)||!o.tm()) return Promise.resolve(false);
     return new Promise(res=>{ CL={sp,res,phase:"prep",P:null,pi:0,ct:0,wall:0,rate:1,tm:o.tm(),gen:null,rate0:1,log:[]}; CL.gen=planOf(sp); }); }
-  function* planOf(sp){ const P=yield* planFinish(sp); CL.P=P||null; return P; }
+  function* planOf(sp){ if(sp.k==='win'){ const f=o.tm()&&o.tm().flag; if(!(f>0)) return false; CL.P=[{from:Math.max(sp.t0!=null?sp.t0:0,f-4700),to:f+16000,slow:1,fin:true,subj:[],eye:null,name:"winner"}]; return CL.P; }   /* the winner's celebration: the finish show itself runs again on the clock (r3d-finish.js: the crossing, his ride, his trick), from its own lenses */
+    const P=sp.k==='finish'?yield* planFinish(sp):yield* planAt(sp); CL.P=P||null; return P; }
   function finish(ok){ if(!CL) return; const c=CL; c.phase="done"; if(c.seeked) o.seek(false); CL=null; if(ok) CAMS.pickShot(true); try{ c.res(!!ok); }catch(e){} }
-  function cut(i){ const P=CL.P[i]; CL.pi=i; CL.ct=P.from; CL.log.push([i,P.name]); o.seek(true); CL.seeked=true; FR.on=false;
+  function cut(i){ const P=CL.P[i]; CL.pi=i; CL.ct=P.from; CL.log.push([i,P.name]); o.seek(true); CL.seeked=true; FR.on=false; if(P.fin){ CAMS.pickShot(true); return; }
     CAMS.setShot({type:"show",subj:P.subj[0],pri:99,min:1e9,max:1e9,own:()=>!!CL&&CL.phase==="play",why:"clip",reason:"the show",free:true,rig:rigFrame,cam:null}); }
   function pre(dt){
     if(!CL) return; if(CL.tm!==o.tm()||V.mode!=="race"||!V.world){ finish(false); return; }
     if(CL.phase==="prep"){ try{ const t0=o.now(); while(o.now()-t0<BUDGET){ const r=CL.gen.next(); if(r.done){ if(!CL.P||!CL.P.length){ finish(false); return; } CAMS.replayCancel("clip"); CL.phase="play"; cut(0); break; } } }catch(e){ if(GL.console) console.warn("mxwar: the clip's lens",e); finish(false); } return; }
     if(CL.phase!=="play"||!(dt>0)) return;
     const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
+    if(P.fin&&CL.ct>P.from+1500&&o.fin){ const fi=o.fin(), e=fi?fi.info():null; if(!e||!e.on&&e.t>1.5&&(e.late||e.t>0.8&&CL.ct>P.from+5000)||e.tl!=null&&e.t>e.tl+2.4) CL.ct=P.to; }
     if(CL.ct>=P.to){ if(CL.pi+1<CL.P.length) cut(CL.pi+1); else finish(true); } else if(CL.wall>(CL.sp.maxS||40)) finish(true); }
   const info=()=>CL?{k:CL.sp.k||"",phase:CL.phase,pass:CL.pi,of:CL.P?CL.P.length:0,name:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].name:"",ct:Math.round(CL.ct),t:+CL.wall.toFixed(2),rate:+CL.rate.toFixed(2),log:CL.log}:null;
-  return {get on(){ return !!CL&&CL.phase==="play"; },get ct(){ return CL?CL.ct:0; },pre,sample,clip,stop:why=>{ if(!CL) return false; if(CL.phase==="prep"){ const c=CL; CL=null; try{ c.res(false); }catch(e){} return true; } finish(true); return true; },info,seen};
+  return {get on(){ return !!CL&&CL.phase==="play"; },get fin(){ return !!CL&&CL.phase==="play"&&!!CL.P&&!!CL.P[CL.pi]&&!!CL.P[CL.pi].fin; },get ct(){ return CL?CL.ct:0; },pre,sample,clip,stop:why=>{ if(!CL) return false; if(CL.phase==="prep"){ const c=CL; CL=null; try{ c.res(false); }catch(e){} return true; } finish(true); return true; },info,seen};
 }

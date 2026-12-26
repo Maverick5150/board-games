@@ -144,7 +144,7 @@ export function create(host,hooks){
   /* number 14 (the post-race show): V.clip(spec) plays any piece of the race AGAIN from the model's own clock and a new camera (r3d-show.js); V.clipStop() ends it at once; V.seen() what the live picture showed (who was in the frame, 10 times a second);
      V.clipInfo() where it is. While it runs the view's clock is the clip's (the game's own clock is still asked every frame and goes on as it did), nothing is told to the announcers or the replay ring, and when it ends every rider is placed where the game's clock has him. */
   let SHOW=null; Object.defineProperty(VIEW,"clip",{get:()=>!!(SHOW&&SHOW.on),enumerable:true});
-  import("./r3d-show.js").then(m=>{ SHOW=m.createShow({view:VIEW,cams:CAMS,tm:()=>LIVE&&LIVE.G.tm||null,seek:on=>clipSeek(on),motion:motion,now:()=>now()}); },()=>{});
+  import("./r3d-show.js").then(m=>{ SHOW=m.createShow({view:VIEW,cams:CAMS,tm:()=>LIVE&&LIVE.G.tm||null,seek:on=>clipSeek(on),motion:motion,now:()=>now(),fin:()=>FIN,where:(seat,ct)=>{ if(!LIVE||!C) return null; try{ const pr=LIVE.walk.at(seat,ct); if(pr==null||!isFinite(pr)) return null; return {D:MX.Course.dOfT(C,tauPr(pr)),pr:pr}; }catch(e){ return null; } }}); },()=>{});
   V.clip=function(spec){ if(!SHOW||V.lost||!C||!R||!LIVE||V.disposed) return Promise.resolve(false); try{ return SHOW.clip(spec||{}); }catch(e){ try{ console.warn("mxwar: the clip",e); }catch(x){} return Promise.resolve(false); } };
   V.clipStop=function(){ return SHOW?SHOW.stop("stop"):false; }; V.clipInfo=()=>SHOW?SHOW.info():null; V.seen=()=>SHOW?SHOW.seen:null;
   // [/hook:clip]
@@ -592,7 +592,7 @@ export function create(host,hooks){
     const tm=LIVE.G.tm, W=LIVE.walk; if(!tm||!W) return;
     const gct=+LIVE.clock()||0, ct=Math.max(0,SHOW&&SHOW.on?SHOW.ct:gct), jump=!!LIVE.force||LIVE.ct>=0&&Math.abs(ct-LIVE.ct)>1500; LIVE.force=false;   /* (number 14: in a clip the clip's clock; the game's own is asked all the same) */   /* a jump of the clock (a race picked up again, reduced motion, a long pause): placed at once */
     if(dt>0&&LIVE.ct>=0&&!jump) LIVE.rate+=(clamp((ct-LIVE.ct)/(dt*1000),0,12)-LIVE.rate)*Math.min(1,dt/0.4);   /* the clock's rate (race s per wall s, smoothed): 1 in the game, 0 while it waits */
-    LIVE.ct=ct; T=ct/1000; const cl=!!(SHOW&&SHOW.on); if(!cl){ if(FIN&&FIN.joy&&(tm.flag==null||ct<tm.flag)) FIN.joy.watch(tm,ct); if(FIN) FIN.clock(ct); }   /* (the finish show: it knows the winner and his time about 4 s ahead) */
+    LIVE.ct=ct; T=ct/1000; const cl=!!(SHOW&&SHOW.on); if(!cl||SHOW.fin){ if(FIN&&FIN.joy&&(tm.flag==null||ct<tm.flag)) FIN.joy.watch(tm,ct); if(FIN) FIN.clock(ct); }   /* (the finish show: it knows the winner and his time about 4 s ahead) */
     let lp=-1;
     for(let i=0;i<N;i++){
       const r=rs[i], Rm=tm.r[r.seat]; if(!Rm) continue; r.fT=Rm.fin?Rm.fin.t:1e15;
