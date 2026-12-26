@@ -1,0 +1,146 @@
+/* MOTOCROSS WAR — RACECRAFT AND THE FORM OF THE DAY (MXWar.Craft; numbers 39 and 18 of his list). Pure, no DOM, ES5. Node: module.exports = MXWar.Craft; browser: window.MXWar.Craft (before a race is made; beat.js,
+   quali.js and season.js find it lazily: a page without this file rides as before).
+   The CEO, 2026-12-26: "a smart rider will be patient, and wait for his move, and then boom, make his move. Wait for like a mistake or something ... the guy whose spot he just gave up, he's trying to get that spot back ...
+   a lot of the times it's right at the end of the race ... You never know who's gonna win." "There's a chance that you're gonna crash ... that's what keeps the riders hesitant." "You never know how a rider is riding that day.
+   That's the purpose of the qualifying."
+   THE MARK: tm.rc, set when a race is made (season.js startRace -> info.rc -> beat.js init). A race saved before has none and rides exactly as it did (beat.js fewRide).
+   THE DAY (day): once per rider and round, from the season's own seed: steady, sharp, flat, off, sore after last week's hard fall ...: a share of a lap for the whole round, about +-0.6 % for most and up to 1.5 %; the qualifying
+   times have it in them (quali.js keeps it in Q.dy) and so has every race of the round. What is behind it is never told: these are real men's names; the words may say what is SEEN ("does not look like himself").
+   THE HEAD (brain): four numbers per rider from his name (the same man is the same man every season): patience, daring, a cool head, skill (his real strength counts half).
+   THE RIDE (ride; in place of beat.js fewRide): he catches a man, sits 0.2 to 0.7 s behind him and looks (R.sk), from two turns to two laps, the hothead short, the old fox long, a much quicker man shorter; the man in front makes a
+   mistake now and then, more with a wheel beside him (R.mk): there it comes, in the same turn. Or he runs out of patience and chooses a KIND of try for the ground ahead: hard through the whoops, more gas over the big jump, the gas on
+   the straight, the cut inside (R.at). Every try is decided when it starts: made, a near miss (he drops back and waits again) or, seldom, a fall, and that fall is one of the falls the race had planned anyway (tm.fp): trying hard
+   moves a fall to the man who tried, it does not add one. Who has been passed wants it back at once (R.an): about one move in three is answered, and one or two fights a race go back and forth. Two laps to go: no more waiting.
+   All of it by stable hashes of the race's own seed (never Math.random, never G.rs): the TV, a phone and a replay agree. */
+(function(g){
+"use strict";
+var MX=g.MXWar=g.MXWar||{};
+if(MX.Craft) return;
+function req(p){ try{ return typeof require==="function"?require(p):null; }catch(e){ return null; } }
+function BT(){ return MX.Beat||req("./beat.js"); }
+function CZ(){ return MX.Causes||req("./causes.js"); }
+function QL(){ return MX.Quali||req("./quali.js"); }
+var U=100000;
+var KIND=["whoops","triple","gas","inside","under","wide"];   /* the kinds of a try: ... , under = the answer in the same turn, wide = he takes what the other man's mistake gives him */
+var K={
+  see:1.7, gap:[0.20,0.50], gs:{sx:0.85,smx:0.85,mx:1.15},          /* he stalks inside see x his following gap; the gap (s): from, and how much more, his own, changing every two laps */
+  pat:[6,2.6], fast:200, first:[2,8], endP:0.40, hld:0.06,                   /* patience: hands at least, laps at most; shorter the quicker he is; on lap 1 hands; in the last two laps this share of what is left */
+  mis:0.0032, misF:0.0008, misE:1.5, misT:[0.055,0.055],            /* a mistake a hand: with a man on his wheel / alone; in the last two laps; how much of his pace it costs for two hands */
+  p0:0.42, pd:15, ps:0.30, pMis:0.27, pAns:0.04, pEnd:0.13,        /* a try is made: at equal pace, per share he is quicker, per skill, after a mistake, an answer, at the end */
+  risk:{whoops:0.10,triple:0.10,gas:0.03,inside:0.09,under:0.05,wide:0.01}, riskE:1.7, two:0.25,   /* a try that is not made ends in a fall; more at the end; both go down */
+  go:0.065, give:0.045, near:0.05, up:0.03, dn:0.045, ATN:9, cool:[0.6,1.2], slow:-0.0015,   /* the pace of the move, what the other man loses of his, what a near miss costs, how quickly it comes and goes a hand, the longest move (hands), laps until he starts again; a man who is slower than that (share of a lap) sits and hopes for a mistake, he does not try */
+  ans:[0.55,0.40], ansE:0.15, duel:0.88, duels:2, chain:5,          /* who is passed answers: at least, by his daring, at the end; the one or two fights a race that go on and on, how many changes at most */
+  push:[0.008,4.5,3.1], dfw:1.12,                                   /* the last laps: who has a man within so many seconds ahead finds this much more, from so many laps to go on (the most when he is close); the day counts this much more against the luck of the hands */
+  lead:{sx:[1.4,0.006,0.016],smx:[1.4,0.006,0.016],mx:[2.4,0.004,0.016]},   /* the leader manages his lead: from so many seconds on, this much of his pace a second, at most */
+  best:260, trip:0.4                                                          /* how much what worked and what went wrong last time changes his choice */
+};
+function tune(o){ for(var k in o) K[k]=o[k]; }
+
+/* ---------------- the head ---------------- */
+function low(s){ return String(s||"").toLowerCase(); }
+function brain(name,rt){ var Q=QL(), h=Q?Q.hs(low(name)):0, u=function(i){ return Q?Q.hu(h,i,7,461):0.5; }, r=rt==null?0.5:rt;
+  return [Math.round(100*u(1)),Math.round(100*u(2)),Math.round(100*(0.55*u(3)+0.45*r)),Math.round(100*(0.5*u(4)+0.5*r))]; }   /* [patience, daring, cool head, skill] 0..100 */
+
+/* ---------------- the day ---------------- */
+/* [the share of a lap in 1/100000 (+ = slower), how he is: 0 steady 1 on fire 2 sharp 3 flat 4 off 5 sore 6 far from himself]: a model's number, never shown and never named */
+function day(G,id){
+  var Q=QL(); if(!Q) return [0,0]; var sd=Q.seedOf(G), ri=G.ri, h=Q.hs(id), u=Q.hu(sd,ri,h,451), v=Q.hu(sd,ri,h,452), x=0, st=0, m=G.cft&&G.cft[id];
+  if(m&&m.f===ri-1&&Q.hu(sd,ri,h,453)<0.6){ st=5; x=350+700*v; }
+  else if(u<0.06){ st=1; x=-(650+650*v); } else if(u<0.24){ st=2; x=-(250+350*v); } else if(u<0.72){ x=400*v-200; } else if(u<0.88){ st=3; x=250+350*v; } else if(u<0.95){ st=4; x=600+400*v; } else { st=6; x=1000+500*v; }
+  try{ var T=Q.track(G,id); if(T&&T.place===1) x-=150; }catch(e){}   /* (he has won here: a good place) */
+  if(m&&m.h&&m.h[(G.cal[ri]||{}).venue||"?"]) x+=150;                /* (he went down hard here before) */
+  return [Math.round(x<-1400?-1400:x>1500?1500:x),st];
+}
+/* what the race needs of the riders on this gate (season.js startRace). A round whose qualifying was built before the update: its times do not show a day, so there is none */
+function info(G,ids,rts){
+  var q=G.ql&&G.ql[G.ri], d=ids.map(function(id){ return (q&&q.rows?(q.dy&&q.dy[id]||[0,0]):day(G,id)).slice(); });
+  if(!q||!q.rows||q.dy) rts.map(function(x,i){ return i; }).sort(function(a,b){ return ((rts[b]||0)-(rts[a]||0))||(a-b); }).forEach(function(i,k){ d[i][0]+=Math.round(K.best*(2*k/Math.max(1,ids.length-1)-1)); });   /* (the best stay the best, a little: with all the rest left open) */
+  return { day:d, br:ids.map(function(id,i){ return brain(G.riders[id].name,rts[i]); }), me:ids.map(function(id){ var m=G.cft&&G.cft[id]; return m?[m.w|0,m.x|0]:[0,0]; }) };
+}
+function init(G,x){ var n=G.n; if(!x||!x.day||x.day.length!==n) return;
+  G.tm.P.DFW=Math.min(0.95,G.tm.P.DFW*K.dfw); G.tm.rc={ v:1, day:x.day.map(function(d){ return d[0]|0; }), st:x.day.map(function(d){ return d[1]|0; }), b:x.br, me:x.me, w:x.br.map(function(){ return [0,0]; }), du:[], n:{t:0,m:0,f:0,w:0,a:0,am:0,e:0}, L:[] }; }
+/* after the race: what he takes with him to the next one (what worked, what put him down, a hard fall) */
+function after(G,R){ var tm=R&&R.tm, C=tm&&tm.rc; if(!C) return; var M=G.cft||(G.cft={}), v=(G.cal[G.ri]||{}).venue||"?";
+  tm.r.forEach(function(Rm,s){ var id=R.r[s].id, w=C.w[s], hard=(Rm.dnf&&Rm.dnf.why==="crash")||Rm.hold.some(function(h){ return h[1]-h[0]>1000*tm.P.FH[2]; }); if(!w[0]&&!w[1]&&!hard) return;
+    var m=M[id]||(M[id]={}); if(w[0]) m.w=w[0]; if(w[1]) m.x=w[1]; if(hard){ m.f=G.ri; (m.h||(m.h={}))[v]=1; } }); }
+
+/* ---------------- the ground ahead ---------------- */
+/* the places of the course in [x0, x1] (units): [[mask, start, end, rest from, rest to] ...] */
+function ahead(tm,x0,x1){ var hz=tm.hz, C=CZ(), out=[], n0=Math.floor(x0/U)+1, n, i; if(!hz||!C) return out;
+  for(n=n0;n<=n0+1;n++) for(i=0;i<hz.length;i++){ var a=C.xOf(hz[i],1,n); if(a!=null&&a>=x0&&a<=x1) out.push([hz[i][0],a,C.xOf(hz[i],2,n),C.xOf(hz[i],3,n),C.xOf(hz[i],4,n)]); }
+  return out; }
+function kindsOf(mask){ var I=CZ().IX, o=[]; if(mask&((1<<I.whoops)|(1<<I.swap))) o.push(0); if(mask&((1<<I.over)|(1<<I.nose)|(1<<I.crook))) o.push(1); if(mask&((1<<I.contact)|(1<<I.hot)|(1<<I.rut))) o.push(3); return o; }
+var WHY=[["swap","whoops"],["over","crook","nose"],["hot"],["contact","hot"],["contact","hot"],["hot"]];
+/* a try that goes wrong: the next fall the race has planned becomes his, at the next place where this kind of try can end like that; false = no fall left, or no such place: a near miss. race.js whyRun lets it happen */
+function arm(G,tm,a,d,kind,x,v,xd,vd,b,S,dH){
+  var C=CZ(), B=BT(), i, j, w, e=null, ei=-1, pf=tm.pf||(tm.pf=[]); if(!tm.hz||!C||tm.flag!=null||G.r[a].crashes) return false;
+  for(i=0;i<tm.fp.length;i++) if(!tm.fp[i][4]&&!tm.fp[i][6]){ e=tm.fp[i]; ei=i; break; } if(!e||pf.some(function(p){ return p[0]===a||p[4]===a||p[0]===d||p[4]===d; })) return false;
+  var P=ahead(tm,x+v*300,x+v*5.5*dH), lo=x+v*(2*dH+80);
+  for(w=0;w<WHY[kind].length;w++) for(j=0;j<P.length;j++){ var why=WHY[kind][w], p=P[j]; if(!(p[0]&(1<<C.IX[why]))||p[3]==null||p[4]<lo) continue;
+    var c=Math.max(p[3],lo), xs=c+(p[4]-c)*(0.25+0.5*B.hu(G.cs,b,a,331)), xf=xs-((p[3]-p[1])+(p[4]-p[2]))/2; xf=xf<p[1]?p[1]:xf>p[2]?p[2]:xf; var o=why==="contact"?d:-1;
+    e[4]=b; e[5]=why; pf.push([a,why,Math.round(xs),Math.round(xf),o,e[1]?1:0,e[2],ei,b]);
+    if(o>=0&&!G.r[d].crashes&&B.hu(G.cs,b,d,333)<K.two){ var e2=null, k2; for(k2=0;k2<tm.fp.length;k2++) if(!tm.fp[k2][4]&&!tm.fp[k2][6]){ e2=tm.fp[k2]; break; }
+      if(e2){ var t=(xf-x)/v, f2=xd+vd*t; e2[4]=b; e2[5]=why; pf.push([d,why,Math.round(f2+(xs-xf)*1.06),Math.round(f2),a,e2[1]?1:0,e2[2],k2,b]); } }   /* (both of them: the next fall of the plan too) */
+    return true; }
+  return false; }
+
+/* ---------------- one hand of the ride ---------------- */
+var RVS={ q:0.5, g:0.45, t:0.0035 };   /* rivals (rivals.js, tm.rv): less patience, closer, a little time lost while they fight */
+function ride(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b,ev,stateAt,inSection){
+  var B=BT(), hu=B.hu, C=tm.rc, dH=E-S, mB=tm.p*1000/dH, cs=G.cs, i, known=!tm.fmt||tm.Lf!=null;
+  act.forEach(function(a){ PL[a].xEnd=Math.round(PL[a].xFree); heldBy[a]=null; });
+  var rvM=null; if(tm.rv&&tm.rv.length){ rvM={}; tm.rv.forEach(function(x){ rvM[x[0]*64+x[1]]=rvM[x[1]*64+x[0]]=x[2]; }); }
+  function hot(a,d){ return rvM?rvM[a*64+d]||0:0; }
+  function yel(x){ return ys.some(function(y){ return inSection(x,y); }); }
+  function left(a){ return known?Math.max(0,tm.L-X0[a]/U):Math.max(0,(tm.fmt.min*60000-S)/(tm.p*1000)+tm.fmt.plus+0.5); }   /* laps to go (a timed race before its clock is out: about) */
+  function tell(a,q,r){ var o=[b,a,q[0],q[2],r,q[4],q[5],q[6]]; C.L.push(o); if(C.L.length>24) C.L.shift(); if(r===1) C.w[a][0]=q[2]+1; else if(r===2) C.w[a][1]=q[2]+1; ev.push({ e:"try", a:a, d:q[0], kind:KIND[q[2]], res:r, t:S, t0:q[4], x:q[5], wait:q[6] }); }
+  var runs={}, pos={}; act.forEach(function(a){ runs[a]=!crash[a]&&stateAt(G,a,S)==="run"&&stateAt(G,a,E-1)==="run"; }); ord.forEach(function(a,k){ pos[a]=k; });
+  for(i=0;i<ord.length;i++){
+    var a=ord[i], pa=PL[a], R=tm.r[a], d0=R.dl||0, br=C.b[a]; if(!(pa.riding>0||pa.fw)||crash[a]){ R.dl=0; R.at=R.sk=R.an=R.gv=null; continue; }
+    var st0=Math.round(pa.fw?pa.x0:pa.xRide0), xf=Math.round(pa.xFree), adv=Math.max(0,xf-st0), v=Math.max(1e-9,pa.v), ms=1000*v, x=X0[a], lf=left(a), end=lf<2.6, lap1=x<U, at=R.at, by=-1, lim=Infinity, d, j;
+    /* ---- the end of a try ---- */
+    if(at){ d=at[0]; var ab=X0[d]-x;
+      if(!runs[d]||ab>2.5*ms){ R.at=at=null; R.ac=b+2; }
+      else if(ab<-0.12*ms){ tell(a,at,1); C.n.m++; if(at[7]) C.n.am++; if(end) C.n.e++; var Rd=tm.r[d], bd=C.b[d], ch=(at[7]|0)+1, pk=Math.min(a,d)*64+Math.max(a,d), du=C.du.indexOf(pk)>=0;
+        if(!du&&ch===2&&C.du.length<K.duels&&hu(cs,pk,1,471)<0.6){ C.du.push(pk); du=true; }
+        var pA=K.ans[0]+K.ans[1]*bd[1]/100+(end?K.ansE:0)+0.2*hot(a,d); if(du) pA=K.duel; if(ch>K.chain) pA=0;
+        Rd.sk=null; if(hu(cs,b,d,472)<pA&&!(fF[d]>fF[a]*1.02)){ Rd.an=[a,b+Math.max(4,Math.round(0.5*mB)),ch]; Rd.ac=0; } else { Rd.an=null; Rd.ac=b+Math.round(mB*(K.cool[0]+K.cool[1]*hu(cs,b,d,473))*(end?0.12:1)); }
+        R.at=at=null; R.an=R.sk=null; R.ac=b+1; }
+      else if(b>at[1]){ if(at[3]===0) tell(a,at,0); R.at=at=null; R.an=null; R.sk=null; R.gv=[b+2,K.near]; R.ac=b+Math.round(mB*(K.cool[0]+K.cool[1]*hu(cs,b,a,474))*(end?0.12:1)); } }
+    if(R.an&&(b>R.an[1]||!runs[R.an[0]]||X0[R.an[0]]<x)) R.an=null;
+    /* ---- his own mistake: a wheel beside him makes it likelier ---- */
+    if(!R.mk||b>R.mk[1]+6){ var bh=ord[i+1], press=bh!=null&&runs[bh]&&x-X0[bh]<0.75*ms, cool=br[2]/100, stt=C.st[a], qm=(press?K.mis:K.misF)*Math.sqrt(40/Math.max(20,mB))*(1.7-1.3*cool)*(end&&press?K.misE:1)*(stt===1?0.6:stt>=4?1.4:1);
+      if(!at&&!lap1&&runs[a]&&hu(cs,b,a,475)<qm){ var pl=ahead(tm,x,x+v*2*dH)[0], mk=pl?kindsOf(pl[0]):[]; R.mk=[b,b+1,K.misT[0]+K.misT[1]*hu(cs,b,a,476),mk.length?mk[0]:3]; C.n.w++; ev.push({ e:"wide", s:a, t:S, kind:KIND[R.mk[3]], press:press?1:0 }); } }
+    /* ---- the traffic: how close he follows, whom he looks at ---- */
+    var g0=(K.gap[0]+K.gap[1]*hu(cs,a,Math.floor(x/U/2),317))*(K.gs[tm.ser]||1)*ms, look=hu(cs,b>>1,a,477)<0.22, ga=look?0.55*g0:g0, first=true;
+    for(j=i-1;j>=0&&j>=i-6;j--){ d=ord[j]; var pd=PL[d], sep=X0[d]-x; if(sep>3*ms) break; if(!runs[d]) continue;
+      if(first&&!at){ first=false; var Rq=tm.r[d], h=hot(a,d), df=fF[d]/fF[a]-1, slip=Rq.mk&&b<=Rq.mk[1]+1, an=R.an&&R.an[0]===d;
+        if(sep<K.see*g0||(slip&&sep<1.2*ms)){
+          if(!R.sk||R.sk[0]!==d){ var N=K.pat[0]+(K.pat[1]*mB-K.pat[0])*Math.pow(br[0]/100,1.2); N*=0.6+0.8*hu(cs,b,a,478); if(R.cr>0) N*=1.3; if(df>0) N/=1+K.fast*df; N*=1-RVS.q*h; if(lap1) N=K.first[0]+K.first[1]*hu(cs,b,a,479); R.sk=[d,b,b+Math.round(N)]; }
+          if(end) R.sk[2]=Math.min(R.sk[2],R.sk[1]+2+Math.round(K.endP*mB*2*hu(cs,a,d,480)),b+Math.round(Math.max(0,lf-0.35)*mB*0.7));
+          var free=!yel(X0[d])&&!yel(x)&&!yel(x+3*dH*v)&&tm.r[d].at==null&&runs[a];
+          if(free&&((slip&&sep<1.2*ms&&b>=(R.ac|0)-4)||(an&&b>R.sk[1])||(b>=(R.ac|0)&&b>=R.sk[2]&&sep<1.5*g0&&(df>K.slow||end&&df>14*K.slow||h>0)))){
+            /* BOOM: which way? the ground ahead says it, and what he likes */
+            var kd=2, xs=x+v*dH, chn=an?R.an[2]:0; if(slip) kd=5; else { var L=ahead(tm,x+v*0.3*dH,x+v*2.6*dH), T=[], tot=0; L.forEach(function(p){ kindsOf(p[0]).forEach(function(k){ T.push([k,p[1]]); }); }); T.push([2,xs]);
+              T.forEach(function(t){ var w=t[0]===3?1.1:t[0]===2?0.40:0.5+0.9*br[1]/100; if(C.me[a][0]===t[0]+1) w*=1+K.trip; if(C.me[a][1]===t[0]+1||C.w[a][1]===t[0]+1) w*=1-K.trip; t[2]=w; tot+=w; });
+              var u=hu(cs,b,a,481)*tot; for(var q=0;q<T.length;q++){ u-=T[q][2]; if(u<0||q===T.length-1){ kd=T[q][0]; xs=T[q][1]; break; } } if(an&&kd===3) kd=4; }
+            var up=K.pd*df, p=K.p0+(up>0.3?0.3:up<-0.25?-0.25:up)+K.ps*(br[3]-C.b[d][3])/100+(slip?K.pMis:0)+(an?K.pAns:0)+(end?K.pEnd:0)-0.05*h; p=p<0.1?0.1:p>0.93?0.93:p;
+            var ur=hu(cs,b,a*64+d,482), rk=K.risk[KIND[kd]]*(0.55+0.9*br[1]/100)*(end?K.riskE:1)*(i<4?0.6:1)*(1.3-0.6*br[3]/100), res=ur<p?1:0;
+            if(!res&&hu(cs,b,a*64+d,483)<rk/(1-Math.min(0.9,p))*0.55&&arm(G,tm,a,d,kd,x,v,X0[d],Math.max(1e-9,pd.v),b,S,dH)){ res=2; C.n.f++; }
+            at=R.at=[d,b+(res===1?K.ATN:res===2?7:3),kd,res,S,Math.round(xs),Math.round((b-R.sk[1])*dH),chn]; C.n.t++; if(chn) C.n.a++; if(res===2) tell(a,at,2);
+            if(res===1) Rq.gv=[b+4,K.give]; } }
+        else if(R.sk&&(R.sk[0]!==d||sep>2.6*g0)) R.sk=null; }
+      if(at&&at[0]===d&&at[3]===1&&!yel(x)) continue;
+      var h3=hot(a,d), gg=at&&at[0]===d?(yel(x)?0.15*ms:0.02*ms):at?Math.min(ga,0.15*ms):h3>0?ga*(1-RVS.g*h3):ga, cap=pd.xEnd-gg; if(cap<lim){ lim=cap; by=d; } }
+    if(first&&R.sk) R.sk=null;
+    var want=at?K.go:0; if(!at&&lf<K.push[2]&&i>0){ var ah=(X0[ord[i-1]]-x)/ms; if(ah>0&&ah<K.push[1]&&runs[ord[i-1]]) want=K.push[0]*(1-ah/K.push[1]/2)*(0.6+0.8*br[1]/100); }
+    if(i===0&&!end&&!lap1&&ord.length>1&&!at){ var LD=K.lead[tm.ser]||K.lead.sx, gl=(x-X0[ord[1]])/ms-LD[0]; if(gl>0) want=-Math.min(LD[2],gl*LD[1]); } if(at&&yel(x)){ want=0; at[1]++; } if(rvM&&(at?hot(a,at[0]):R.sk?hot(a,R.sk[0]):0)>0) want-=RVS.t; if(R.gv){ if(b<=R.gv[0]) want-=R.gv[1]; else R.gv=null; } if(R.mk&&b<=R.mk[1]) want-=R.mk[2];
+    if(xf+want*adv>lim) want=adv>0?Math.min(want,Math.max(-K.hld,(lim-xf)/adv)):0; else by=-1;
+    var dl=want>d0+K.up?d0+K.up:want<d0-K.dn?d0-K.dn:want; dl=Math.round(dl*1e4)/1e4; R.dl=dl;
+    pa.xEnd=Math.max(st0,xf+Math.round(dl*adv)); if(by>=0&&dl<0) heldBy[a]=by; }
+}
+function stats(R){ var n=R.tm.rc.n; return { tries:n.t, made:n.m, fell:n.f, mistakes:n.w, answers:n.a, answered:n.am, endmoves:n.e }; }
+
+MX.Craft={K:K,KIND:KIND,tune:tune,brain:brain,day:day,info:info,init:init,after:after,ride:ride,stats:stats};
+if(typeof module!=="undefined"&&module.exports) module.exports=MX.Craft;
+})(typeof window!=="undefined"?window:globalThis);

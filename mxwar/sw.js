@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v114";
+const VERSION = "mxwar-v115";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -22,6 +22,7 @@ const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fon
 const once = l => { const seen = new Set(); return l.filter(u => { const k = new URL(u, self.location).href; if (seen.has(k)) return false; seen.add(k); return true; }); };
 ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantasy top five (the model)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
+ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)
 ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the picture and the words read it)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)

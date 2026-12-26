@@ -326,6 +326,7 @@ function startRace(G){
   var Q1=QL(); if(Q1&&Q1.on(G)){ list.forEach(function(e){ var fm=Q1.form(G,e.id); if(fm!=null) e.form=fm; }); if(list.every(function(e){ return e.form!=null; })) tin.form=list.map(function(e){ return e.form; }); }   /* fix49: the form the qualifying times showed (beat.js fewInit) */
   var F1=FN(); if(RG.cur===0&&F1&&F1.on(G)) try{ F1.lock(G); }catch(x){}   /* fix49: the first gate of the round: the fantasy sheets are closed */
   var V1=RV(); if(V1&&V1.on(G)) try{ tin.rv=V1.seats(G,ent)||[]; }catch(x){ tin.rv=[]; }   /* brief 95 B: the rivals on this gate (beat.js fewRide) */
+  if(MX.Craft) try{ tin.rc=MX.Craft.info(G,ent,list.map(function(e){ return e.rt; })); }catch(x){}   /* number 39: every rider's head and his day (racecraft.js) */
   G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),tin);
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
   var cal=G.cal[G.ri], R=Round.realRace(cal,RG.F,r.kind,r.i);
@@ -455,6 +456,7 @@ function endRace(G){
   log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
   ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null});
   var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
+  if(MX.Craft) try{ MX.Craft.after(G,R); }catch(x){}   /* number 39: what he remembers of it */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));

@@ -143,7 +143,8 @@ function build(G,entry,F){
     var t1=c1?null:lap(x,l1,0), t2=c2?null:lap(x,l2,1);
     return {t1:t1,t2:t2,best:Math.min(t1==null?1e12:t1,t2==null?1e12:t2),note:c1||c2?"crashed in "+ses[c1?0:1].toLowerCase():""};
   }
-  var rows=ord.map(function(id){ var R=G.riders[id], r=row(id,K.half*lin(spr,u[id]),hs(id));
+  var dy=null; if(MX.Craft){ dy={}; entry.forEach(function(id){ dy[id]=MX.Craft.day(G,id); }); }   /* number 39: the form of the day (racecraft.js): the times show it, every race of the round has it */
+  var rows=ord.map(function(id){ var R=G.riders[id], r=row(id,K.half*lin(spr,u[id])+(dy?K.half*dy[id][0]/1e5:0),hs(id));
     return {id:id,name:R.name,plate:R.plate,bike:R.bike||"",town:R.kind==="privateer"?homeOf(G,id):"",human:R.kind==="human",extra:false,t1:r.t1,t2:r.t2,best:r.best,gap:0,place:0,in:true,prov:false,note:r.note}; });
   /* the cut: every rider of the program who is not a person makes it; the locals are all slower than the last of them */
   var bubble=0; rows.forEach(function(r){ if(!r.human&&r.best>bubble) bubble=r.best; });
@@ -155,7 +156,7 @@ function build(G,entry,F){
   rows.sort(function(a,b){ return a.best-b.best; });
   rows.forEach(function(r,k){ r.place=k+1; r.gap=r.best-rows[0].best; });
   var cut=rows.filter(function(r){ return r.in; }).length;
-  var q={v:1,ri:ri,city:cal.city||cal.venue||"",venue:cal.venue||"",title:old?"Timed practice":"Qualifying",ses:ses,kind:kd.words,cut:cut,bubble:bubble,best:rows[0].id,n:n,rows:rows,f:f};
+  var q={v:1,ri:ri,city:cal.city||cal.venue||"",venue:cal.venue||"",title:old?"Timed practice":"Qualifying",ses:ses,kind:kd.words,cut:cut,bubble:bubble,best:rows[0].id,n:n,rows:rows,f:f}; if(dy) q.dy=dy;
   var keep={}; for(i in (G.ql||{})) if(+i!==ri) keep[i]={ri:+i,best:G.ql[i].best}; keep[ri]=q; G.ql=keep;   /* (an older round keeps only who was fastest: the save stays small) */
   return q;
 }
