@@ -480,7 +480,7 @@ function styAfter(G,R){
     var Rm=tm&&tm.r&&seat>=0?tm.r[seat]:null, hard=!!(Rm&&((Rm.dnf&&Rm.dnf.why==="crash")||(Rm.hold&&tm.P&&tm.P.FH&&Rm.hold.some(function(h){ return h[1]-h[0]>1000*tm.P.FH[2]; })))),
         e=n>1?(ex[id]-p)/(n-1):0, st=G.st&&G.st[id], k=st&&st.races<=4?1.6:1, w=p===0?1:0;
     for(var i=0;i<6;i++) d[i]*=0.93;
-    d[0]+=k*(0.012*e+0.015*w-(hard?0.02:0)); d[1]+=k*(hard?0.012:-0.003*Math.max(e,0)); d[2]+=k*0.006*e; d[4]+=k*(0.010*e-(hard?0.02:0)+0.006*w); d[5]+=k*long;
+    d[0]+=k*(0.012*e+0.015*w-(hard?0.02:0)); d[1]+=k*(hard?0.012:-0.003*Math.max(e,0)); d[2]+=k*0.006*e; d[4]+=k*(0.010*e-(hard?0.02:0)+0.006*w); d[5]+=k*long*(0.5+0.5*e);
     for(i=0;i<6;i++) d[i]=Math.round(Math.max(-0.15,Math.min(0.15,d[i]))*10000)/10000; }); }
 function styDev(G,name){ var d=G&&G.sty&&name?G.sty[name]:null; return d||null; }
 function endRound(G){

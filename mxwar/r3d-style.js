@@ -34,8 +34,8 @@ export function traitsOf(name,dev){
 export function poseStyle(T,name,PT){
   const hm=fnv("pose|"+(name||"")), g=n=>((hm>>>n)&255)/255-0.5, sp=PT&&PT.sp!=null?PT.sp:1, bar=PT&&PT.bar!=null?PT.bar:0, fsk=PT&&PT.fsk!=null?PT.fsk:0.5;
   const ag=T.ag-0.5, sm=T.sm-0.5, wp=T.wp-0.5, ins=T.ins-0.5, bd=T.bd-0.5;
-  return {flare:cl(1.0+0.26*ag+0.22*g(1),0.78,1.22), crouch:(-0.06*ag+0.05*g(2))*sp, pitch:(0.08*ag+0.08*g(3))*sp+bar, lag:cl(0.215-0.17*T.ag+0.10*g(4),0.05,0.22), head:0.10*g(5), up:cl(0.98+0.20*ag+0.16*g(6),0.85,1.15),
+  return {flare:cl(1.0+0.55*ag+0.30*g(1),0.72,1.38), crouch:(-0.16*ag+0.06*g(2))*sp, pitch:(0.34*ag+0.12*g(3))*sp+bar, lag:cl(0.215-0.17*T.ag+0.10*g(4),0.05,0.22), head:0.10*g(5), up:cl(0.98+0.45*ag+0.20*g(6),0.82,1.32),
     hip:0.07*g(7)*sp, knee:0.10*g(8)*sp, absorb:cl(0.96+0.16*sm+0.10*wp+0.06*g(9),0.86,1.14), shift:cl(1.0-0.30*sm+0.15*g(10),0.8,1.25), bob:cl(1.0-0.45*sm+0.20*g(11),0.6,1.35), look:0.04+0.07*(g(12)+0.5), fwdSit:(0.03*ins+0.03*g(13))*fsk,
     /* number 19: the whoops (hips back, hips down), the turn (forward in it, sat up on the outer edge, the hips out, the leg out: how far, how fast), how loose he is, how deep he sinks before a jump and how low he flies over it */
-    whB:0.07+0.06*wp, whD:0.04+0.03*wp, inF:0.04+0.05*ins, sitK:1.0-0.6*ins, hbZ:0.03-0.03*ins, legK:0.85+0.35*T.ins, legQ:0.8+0.5*T.ins, loose:cl(0.7+0.8*T.lo,0.7,1.5), pre:0.85+0.35*T.bd, air:0.6+0.8*T.bd};
+    whB:0.08+0.16*wp, whD:0.045+0.08*wp, inF:0.045+0.12*ins, sitK:1.0-1.0*ins, hbZ:0.03-0.05*ins, legK:0.95+0.75*ins, legQ:0.8+0.9*ins, loose:cl(0.55+1.5*T.lo,0.6,1.9), pre:0.7+0.8*T.bd, air:1, airH:-0.22*bd, airP:0.34*bd, tire:cl(1.1-T.ft,0.1,1)};   /* tire: how much of the late laps' tiredness shows on him (r3d-rider-pose.js st.tir: 0 .. 1 over the last half of a race) */
 }
