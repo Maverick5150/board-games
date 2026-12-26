@@ -31,6 +31,9 @@ float apH(vec3 p){ uvec3 q=uvec3(ivec3(p)+ivec3(32768)); uint h=(q.x*1597334677u
 float apN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(apH(i),apH(i+vec3(1,0,0)),f.x),mix(apH(i+vec3(0,1,0)),apH(i+vec3(1,1,0)),f.x),f.y),
               mix(mix(apH(i+vec3(0,0,1)),apH(i+vec3(1,0,1)),f.x),mix(apH(i+vec3(0,1,1)),apH(i+vec3(1,1,1)),f.x),f.y),f.z); }
+/* the same on a sheet: four corners instead of eight, one multiply each (the plain-light tier) */
+float apH2(vec2 p){ uvec2 q=uvec2(ivec2(p)+ivec2(32768)); uint h=(q.x*1597334677u)^(q.y*3812015801u); h^=h>>15; h*=2246822519u; return float((h>>8)&65535u)*1.52590e-5; }
+float apN2(vec2 x){ vec2 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(apH2(i),apH2(i+vec2(1,0)),f.x),mix(apH2(i+vec2(0,1)),apH2(i+vec2(1,1)),f.x),f.y); }
 float apBand(float d,float a,float b,float fw){ return smoothstep(a-fw,a+fw,d)*(1.0-smoothstep(b-fw,b+fw,d)); }
 /* one read of the atlas: reg = the region in its cell (px), q = the place in it (0..1), d = atlas px a screen pixel, lay = the layout */
 vec4 apTex(vec4 reg,vec2 q,float d,int lay){ vec2 e=min(vec2(0.5*d),reg.zw*0.45), px=reg.xy+clamp(q*reg.zw,e,reg.zw-e)+${f2(CELL)}*vec2(float(lay-(lay/${COLS})*${COLS}),float(lay/${COLS})); return textureLod(uGear,px*vec2(${(1/(CELL*COLS)).toFixed(9)},${(1/(CELL*ROWS)).toFixed(9)}),log2(d)+uGearL); }
@@ -119,8 +122,8 @@ const AP_FS_COLOR=`
     if(part>8.5&&part<9.5){ float k=clamp(vApD*0.92+smoothstep(0.1,0.8,vApD)*0.2,0.0,0.88); c=mix(c,vec3(0.17,0.115,0.07)+0.05*vApD,k); apMk=k; }   /* brief 82: the lens under dirt, flat (the Fire TV tier and the thin pack: a brown that grows, no speckle) */
    #endif
    /* the dirt, cheaply: one step of noise for the patches, crossed waves for the crumbs in them, a film of dust between them */
-   { float md=clamp(mud,0.0,1.0)*wgt, n=apN(P*vec3(31.0,37.0,31.0)+vApI.w*1.7)*0.80+0.10+0.10*sin(P.y*211.0+9.0*sin(P.x*61.0+P.z*47.0))*sin(P.x*173.0-P.z*149.0), th=1.05-md*1.02;
-     float k=smoothstep(th-0.30,th+0.22,n)*step(0.004,md); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),md*0.42); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.86); }
+   { float md=clamp(mud,0.0,1.0)*wgt; if(md>0.004){ float n=apN2(vec2(P.x*29.0+P.z*33.0,P.y*37.0-P.x*13.0+P.z*9.0)+vApI.w*1.7)*0.82+0.09+0.09*sin(P.y*211.0+P.x*97.0)*sin(P.x*173.0-P.z*149.0), th=1.05-md*1.02;
+     float k=smoothstep(th-0.30,th+0.22,n); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),md*0.42); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.86); } }
   #endif
   diffuseColor.rgb=c;
 }

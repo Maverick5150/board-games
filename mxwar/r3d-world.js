@@ -122,10 +122,11 @@ function gateBuild(C,look,n){
   /* the packed starting pad behind the gate: hard dirt with the floor's grain (polish: it was a flat brown slab from above) */
   const sk=look.soil||"stadium-dirt", pm=padMaps(sk);   /* drawn once per soil (the gate is rebuilt every race) */
   const Sp=look.trk?[look.trk[1],look.trk[0],look.trk[2]]:SOIL[look.soil]||SOIL["stadium-dirt"], pc=mixc(lin(Sp[0]),lin(Sp[2]),0.35);
-  const pg=new THREE.PlaneGeometry(4.2,gw+1.0), PU=pg.attributes.uv; for(let i=0;i<PU.count;i++) PU.setXY(i,PU.getX(i)*4.2/6,PU.getY(i)*(gw+1)/6);
-  const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2])}));
+  const pad0=look.edge?6.4:4.2, pg=look.edge?new THREE.PlaneGeometry(pad0,gw+3.2,4,14):new THREE.PlaneGeometry(4.2,gw+1.0), PU=pg.attributes.uv; for(let i=0;i<PU.count;i++) PU.setXY(i,PU.getX(i)*pad0/6,PU.getY(i)*(gw+(look.edge?3.2:1))/6);
+  if(look.edge){ /* (number 30 D, outdoors: its rim takes the colour of the land it lies in: no dark rectangle behind the gate) */ const P=pg.attributes.position, c=new Float32Array(P.count*3); for(let i=0;i<P.count;i++){ const e=Math.max(Math.abs(P.getX(i)+1.0)/(pad0/2-1.0),(Math.abs(P.getY(i))-(gw/2-1))/2.6), k=sstep(0.45,1,e); for(let a=0;a<3;a++) c[i*3+a]=1+(look.edge[a]*1.9/pc[a]-1)*k; } pg.setAttribute("color",new THREE.BufferAttribute(c,3)); }
+  const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:!!look.edge}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
-  conc.rotation.x=-Math.PI/2; conc.position.set(-2.2,0.025,0); conc.receiveShadow=true; grp.add(conc);
+  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc);
   grp.add(pads);
   /* the gate's steel: two end posts, a truss over the whole gate with a MOTOCROSS WAR START banner hung under it (both faces), lamps along it; one draw call */
   { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], span=gw+2.2, parts=[];
