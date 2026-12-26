@@ -11,7 +11,7 @@
    Only the awake blocks' rows of the instance buffer go up to the GPU. ES module (three.js r160). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
-import {lin,clamp,sstep,vnoise,rngf} from "./r3d-util.js";
+import {lin,clamp,sstep,vnoise,rngf,canvas} from "./r3d-util.js";
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course;
 const G=9.81, H=1/60, PI=Math.PI;
@@ -36,6 +36,9 @@ export function inTheWay(e,way,x,z,r,y0,y1){ const dx=x-e.x, dz=z-e.z, d=Math.sq
   return false; }
 
 /* ---------------- the ground beside the track, as drawn ---------------- */
+/* (number 30 B) A STADIUM LANE'S SIDE: a jump is cut by a machine: a steep side with a crumbled foot, not a round shoulder; a flat lane runs out gently as before. eh = how high the lane's edge stands over the shoulder's outer end (m) ->
+   [how far out the cut ends, how far out the foot ends (m), how much of the height the cut takes] (r3d-track.js draws it, exact() below stands things on it) */
+export function shoulderOf(eh){ const k=sstep(0.35,0.8,eh); return [0.91+(0.08+eh*0.42-0.91)*k,2.21+(0.3+eh*0.95-2.21)*k,0.37+0.25*k]; }
 export function groundOf(C,floor,cell){
   const Co=CO(), cs=cell||0.5, B=5, hash=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), out=C.kind!=="stadium", dip=out?0.55:0.3, st=Math.max(1,Math.round(1/C.ds)), o={};
   const put=(x,z,v)=>{ const k=key(Math.floor(x/B),Math.floor(z/B)); let a=hash.get(k); if(!a) hash.set(k,a=[]); a.push(v); };
@@ -53,7 +56,7 @@ export function groundOf(C,floor,cell){
     let bi=null, bd=1e9, prev=null;
     const take=()=>{ if(bi==null) return; if(bi<0){ const i=-1-bi, S=C.S, dx=x-S.x[i], dz=z-S.z[i], la=-dx*Math.sin(S.th[i])+dz*Math.cos(S.th[i]), al=dx*Math.cos(S.th[i])+dz*Math.sin(S.th[i]), a=Math.abs(la), hw=S.hw[i]; if(Math.abs(al)<1.6){ if(a<hw+1.5){ const g=(S.y[i]||0)+(a<=hw?0.02:0.02-0.08*(a-hw)/1.5); if(g>y) y=g; } if(hw-a>inn) inn=hw-a; } }
       else { const i=bi, dx=x-C.x[i], dz=z-C.z[i], cth=Math.cos(C.th[i]), sth=Math.sin(C.th[i]), la=-dx*sth+dz*cth, al=(dx*cth+dz*sth)/Math.max(0.35,1-C.k[i]*la), a=Math.abs(la), hw=C.hw[i], s=i*C.ds+clamp(al,-1.5,1.5);
-        if(Math.abs(al)<3&&a<hw+(out?9:2.6)){ let g; if(a<=hw) g=Co.ground(C,s,la); else { const edge=Co.ground(C,s,la<0?-hw:hw), f=Co.frame(C,s,o); g=edge+((f.y||0)+(C.tilt?Math.min(0,C.tilt[i]*la):0)-dip-edge)*sstep(0,1,(a-hw)/2.2); } if(g>y) y=g; if(hw-a>inn) inn=hw-a; } }
+        if(Math.abs(al)<3&&a<hw+(out?9:2.9)){ let g; if(a<=hw) g=Co.ground(C,s,la); else { const edge=Co.ground(C,s,la<0?-hw:hw), f=Co.frame(C,s,o); const lo=(f.y||0)+(C.tilt?Math.min(0,C.tilt[i]*la):0)-dip; if(out) g=edge+(lo-edge)*sstep(0,1,(a-hw)/2.2); else { const h=shoulderOf(edge-lo), d=a-hw; g=edge+(lo-edge)*(d<h[0]?h[2]*d/h[0]:d<h[1]?h[2]+(1-h[2])*(d-h[0])/(h[1]-h[0]):1); } } if(g>y) y=g; if(hw-a>inn) inn=hw-a; } }
       bi=null; bd=1e9; };
     for(let q=0;q<near.length;q++){ const v=near[q]; if(prev!=null&&Math.abs(v-prev)>st*4+1) take(); prev=v; const X=v<0?C.S.x[-1-v]:C.x[v], Z=v<0?C.S.z[-1-v]:C.z[v], d=(X-x)*(X-x)+(Z-z)*(Z-z); if(d<bd){ bd=d; bi=v; } }
     take(); R.y=y; R.in=inn; return R; }
@@ -68,7 +71,7 @@ export function groundOf(C,floor,cell){
    Both edges of every lane, the inner face FACE m inside the dirt's edge (a rider's wheels stay 0.4 m inside it, his boots and pegs reach 0.3 m out: who uses the whole lane clips one), one row where two lanes share a
    narrow strip (it changes from one lane's edge to the other's every 14 m), up the sides of the jumps, on the lip of a berm, two or three at the inside of a turn, both sides of the start straight */
 export function placeBlocks(C,look,q,Y,size){
-  const Co=CO(), o={}, o2={}, L=C.L, F=C.layout&&C.layout.floor, cand=[], out=[], FACE=q.blockFace!=null?q.blockFace:0.50, HX=size[0]/2, HZ=size[2]/2, step=size[0]+(q.lo?1.0:0.78), st=Math.max(1,Math.round(1/C.ds)), rnd=rngf(7919+Math.round(L*10));
+  const Co=CO(), o={}, o2={}, L=C.L, F=C.layout&&C.layout.floor, cand=[], out=[], FACE=q.blockFace!=null?q.blockFace:0.50, HX=size[0]/2, HZ=size[2]/2, step=size[0]+(q.lo?0.95:0.72), st=Math.max(1,Math.round(1/C.ds)), rnd=rngf(7919+Math.round(L*10));
   /* how far (x, z) is from the nearest edge of any OTHER piece of dirt (its own piece within skip m of s does not count) */
   const other=(x,z,s,skip)=>{ let b=1e9; for(let i=0;i<C.N;i+=st){ if(s>=0){ let d=Math.abs(i*C.ds-s); d=Math.min(d,L-d); if(d<skip) continue; } const dx=C.x[i]-x, dz=C.z[i]-z, d=Math.sqrt(dx*dx+dz*dz)-C.hw[i]; if(d<b) b=d; }
     if(C.S&&C.S.n&&s>=0) for(let i=0;i<C.S.n;i+=st){ const dx=C.S.x[i]-x, dz=C.S.z[i]-z, d=Math.sqrt(dx*dx+dz*dz)-C.S.hw[i]; if(d<b) b=d; } return b; };
@@ -85,7 +88,7 @@ export function placeBlocks(C,look,q,Y,size){
   /* first the start, then every other stretch of 14 m, then the rest: two lanes side by side share one row */
   const pass=c=>c.pr===0?0:c.pr===2?1:c.seg%2?3:2; cand.forEach((c,i)=>{ c.i=i; c.p=pass(c); }); cand.sort((a,b)=>a.p-b.p||a.i-b.i);
   for(const c of cand){ let ok=true; for(const b of out){ const dx=c.x-b.x, dz=c.z-b.z; if(dx*dx+dz*dz>12) continue; const cs=Math.cos(b.th), sn=Math.sin(b.th), u=Math.abs(dx*cs+dz*sn), v=Math.abs(-dx*sn+dz*cs); if(u<size[0]+0.12&&v<size[2]+0.12||u<1.1&&v<2.5&&!(b.s<0)!==!(c.s<0)||u<1.1&&v<2.5&&b.s>=0&&c.s>=0){ ok=false; break; } } if(ok) out.push(c); }
-  const cap=Math.max(120,(q.blockMax||(q.lo?310:q.rank>=2?620:460))-nWay); if(out.length>cap){ /* too many for this screen: whole stretches of the plain straights go first */ const keep=out.map((c,i)=>({c,i,w:(c.pr===0?5:c.pr===2?4:0)+(c.tag==="rhythm"?2.5:c.tag==="jump"||c.tag==="bigjump"?2.3:c.tag==="whoops"?2.3:c.turn?2.8:1.9)+(((c.seg*7+c.sd+3)*2654435761)>>>0)%1000/1000})); keep.sort((a,b)=>b.w-a.w); out.length=0; keep.slice(0,cap).forEach(k=>out.push(k.c)); }
+  const cap=Math.max(120,(q.blockMax||(q.lo?290:q.rank>=2?620:460))-nWay); if(out.length>cap){ /* too many for this screen: whole stretches of the plain straights go first */ const keep=out.map((c,i)=>({c,i,w:(c.pr===0?5:c.pr===2?4:0)+(c.tag==="rhythm"?2.5:c.tag==="jump"||c.tag==="bigjump"?2.3:c.tag==="whoops"?2.3:c.turn?2.8:1.9)+(((c.seg*7+c.sd+3)*2654435761)>>>0)%1000/1000})); keep.sort((a,b)=>b.w-a.w); out.length=0; keep.slice(0,cap).forEach(k=>out.push(k.c)); }
   out.sort((a,b)=>(a.sd-b.sd)||(a.s-b.s));
   return lay(out,Y,size,rnd); }
 /* the pose of each on the ground: along the lane, leaning with the dirt under its four feet, sunk a little, set by hand (a few degrees and centimetres off) */
@@ -105,36 +108,44 @@ export function placeBales(C,look,q,Y,size){
   return lay(out,Y,size,rnd); }
 
 /* ---------------- what a block looks like ---------------- */
-/* a chamfered, slightly tapered slab along x, its middle at the origin, dusty toward the foot; the TV's: six sides (20 triangles), above: eight (28) */
+/* (number 30 B) THE COVERS: foam blocks 1.5 m long in printed vinyl covers, two colours that go together at every venue. One small sheet of prints (512 x 128: eight cells of 256 x 32 would be too low to read; four of 256 x 64): R = the
+   second colour's mask, G = white, B = black; the shader paints them on both long sides and a band over the top */
+const PAIRS=[["#c01f28","#e9e9ea"],["#1f4fae","#e9e9ea"],["#d8a80e","#17181c"],["#e6e6e8","#c01f28"],["#17181c","#d8a80e"],["#17306e","#e06a14"],["#1c7a45","#e9e9ea"],["#d95f12","#17181c"]];
+let COVERT=null; function coverTex(){ if(COVERT) return COVERT; const c=canvas(512,128), x=c.getContext("2d"), W=[["MOTOCROSS WAR",0],["HOLESHOT",1],["FULL SEND",2],["BIG AIR",3]]; x.fillStyle="#000"; x.fillRect(0,0,512,128);
+  W.forEach(([w,k])=>{ const X=(k%2)*256, Y=(k>>1)*64; x.save(); x.beginPath(); x.rect(X,Y,256,64); x.clip(); x.translate(X,Y); x.fillStyle="#f00"; if(k===0){ x.fillRect(0,0,34,64); x.fillRect(222,0,34,64); } else if(k===1){ for(let q=-1;q<3;q++){ x.beginPath(); x.moveTo(q*18+4,64); x.lineTo(q*18+30,0); x.lineTo(q*18+40,0); x.lineTo(q*18+14,64); x.fill(); x.beginPath(); x.moveTo(256-(q*18+4),64); x.lineTo(256-(q*18+30),0); x.lineTo(256-(q*18+40),0); x.lineTo(256-(q*18+14),64); x.fill(); } } else if(k===2){ x.fillRect(0,46,256,9); x.fillRect(0,8,256,5); } else { x.beginPath(); x.moveTo(0,0); x.lineTo(60,0); x.lineTo(24,64); x.lineTo(0,64); x.fill(); x.beginPath(); x.moveTo(256,64); x.lineTo(196,64); x.lineTo(232,0); x.lineTo(256,0); x.fill(); }
+    x.font="italic 900 34px Arial, Helvetica, sans-serif"; x.textAlign="center"; x.textBaseline="middle"; const m=Math.min(1,(k===0?176:150)/x.measureText(w).width); x.translate(128,k===2?30:33); x.scale(m,1); x.fillStyle="#0f0"; x.fillText(w,0,0); x.restore(); });
+  const d=x.getImageData(0,0,512,128).data, t=new THREE.DataTexture(new Uint8Array(d.buffer),512,128,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=2; t.needsUpdate=true; return COVERT=t; }
+/* a slab along x, its middle at the origin, its upper edges rounded, soiled toward the foot; the TV's: six sides (20 triangles), above: eight (28) */
 function blockGeo(L,h,W,c,lo){
-  const t=0.035, P=lo?[[-W/2,0],[W/2,0],[W/2-t*0.5,h-c*1.3],[W/2-t-c*1.1,h],[-W/2+t+c*1.1,h],[-W/2+t*0.5,h-c*1.3]]:[[-W/2+c,0],[W/2-c,0],[W/2,c],[W/2-t,h-c],[W/2-t-c*0.8,h],[-W/2+t+c*0.8,h],[-W/2+t,h-c],[-W/2,c]], n=P.length, pos=[], nor=[], col=[], idx=[], dust=lin("#7a5230");
+  const t=0.03, P=lo?[[-W/2,0],[W/2,0],[W/2-t,h-c*1.1],[W/2-t-c*1.1,h],[-W/2+t+c*1.1,h],[-W/2+t,h-c*1.1]]:[[-W/2+c,0],[W/2-c,0],[W/2,c],[W/2-t,h-c],[W/2-t-c*0.8,h],[-W/2+t+c*0.8,h],[-W/2+t,h-c],[-W/2,c]], n=P.length, pos=[], nor=[], col=[], idx=[], dust=lin("#6e543e");
   const edgeN=k=>{ const a=P[k], b=P[(k+1)%n], dz=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dz,dy)||1; return [dy/l,-dz/l]; };
-  const shade=(y,x,z)=>{ const tt=clamp(1-y/(h*0.62),0,1), grime=0.5+0.5*vnoise(x*7+z*3,y*5), k=tt*tt*0.78*grime; return [1+(dust[0]-1)*k,1+(dust[1]-1)*k,1+(dust[2]-1)*k]; };
+  const shade=(y,x,z)=>{ const tt=clamp(1-y/(h*0.62),0,1), grime=0.5+0.5*vnoise(x*7+z*3,y*5), k=tt*tt*0.6*grime; return [1+(dust[0]-1)*k,1+(dust[1]-1)*k,1+(dust[2]-1)*k]; };
   for(let e=0;e<2;e++){ const x=(e?1:-1)*L/2; for(let k=0;k<n;k++){ const n0=edgeN((k-1+n)%n), n1=edgeN(k), nz=n0[0]+n1[0], ny=n0[1]+n1[1], l=Math.hypot(nz,ny)||1; pos.push(x,P[k][1]-h/2,P[k][0]); nor.push(0,ny/l,nz/l); const cc=shade(P[k][1],x,P[k][0]); col.push(cc[0],cc[1],cc[2]); } }
   for(let k=0;k<n;k++){ const a=k, b=(k+1)%n, c2=n+k, d=n+(k+1)%n; idx.push(a,c2,b,b,c2,d); }
   for(let e=0;e<2;e++){ const base=pos.length/3, x=(e?1:-1)*L/2; for(let k=0;k<n;k++){ pos.push(x,P[k][1]-h/2,P[k][0]); nor.push(e?1:-1,0,0); const cc=shade(P[k][1],x,P[k][0]); col.push(cc[0],cc[1],cc[2]); } for(let k=1;k<n-1;k++){ if(e) idx.push(base,base+k+1,base+k); else idx.push(base,base+k,base+k+1); } }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.setIndex(idx); return g; }
 function baleGeo(size){ const g=new THREE.BoxGeometry(size[0],size[1],size[2]), n=g.attributes.position.count, c=new Float32Array(n*3).fill(1); g.setAttribute("color",new THREE.BufferAttribute(c,3)); return g; }
 /* padded plastic that has been in a race: dirt splotches, a dusty foot, a crust of roost on top, rubbed edges (a pattern on the block itself: it goes with the block when it is knocked over; aBk = the block's own seed and its extra dirt) */
-const FS_BK="{ float n=0.6*bkN(vBk*vec3(6.0,10.0,9.0))+0.4*bkN(vBk*vec3(21.0,31.0,27.0)); float low=1.0-smoothstep(0.02,0.28,vBh); float dirt=clamp(smoothstep(0.58-0.16*vBd,0.86-0.12*vBd,n)*(0.5+0.3*vBd)+low*0.6*n,0.0,0.88); float top=smoothstep(0.33,0.43,vBh); float dep=smoothstep(0.42-0.1*vBd,0.78-0.1*vBd,0.7*bkN(vBk*vec3(9.0,5.0,9.0))+0.3*bkN(vBk*vec3(37.0,11.0,41.0)))*top; dirt=max(dirt,dep*0.88); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.3,0.59,0.11))),0.14); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.075,0.042,0.02)*(0.7+0.6*n),dirt); float scuff=smoothstep(0.82,0.94,bkN(vBk*vec3(3.0,40.0,34.0)))*0.45; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.62,scuff); }";
+const FS_BK="{ float cb=step(0.5,vBc.x); vec3 cA=mix(uCA,uCB,cb), cB=mix(uCB,uCA,cb), pc=cA; if(abs(vBn.z)>0.35&&abs(vBn.x)<0.5){ vec2 q=vec2((vBn.z>0.0?vBx:-vBx)/uBL.x+0.5,clamp((vBh-0.05)/(uBL.y*0.82),0.01,0.99)); vec4 p=texture2D(uCover,vec2((vBc.y+q.x*0.98+0.01)*0.5,(vBc.z+1.0-q.y)*0.5)); pc=mix(cA,cB,p.r); pc=mix(pc,mix(vec3(0.86),vec3(0.03),step(0.42,dot(cA,vec3(0.3,0.59,0.11)))),p.g); } else if(abs(vBn.x)<0.5) pc=mix(cA,cB,step(abs(abs(vBx)-uBL.x*0.31),0.055)); pc*=1.0-0.35*smoothstep(0.012,0.0,abs(abs(vBx)-uBL.x*0.47)); diffuseColor.rgb*=pc; }\n{ float n=0.6*bkN(vBk*vec3(6.0,10.0,9.0))+0.4*bkN(vBk*vec3(21.0,31.0,27.0)); float low=1.0-smoothstep(0.02,0.28,vBh); float dirt=clamp(smoothstep(0.52-0.16*vBd,0.95-0.12*vBd,n)*(0.42+0.3*vBd)+low*0.75*n,0.0,0.88); float top=smoothstep(0.33,0.43,vBh); float dep=smoothstep(0.42-0.1*vBd,0.78-0.1*vBd,0.7*bkN(vBk*vec3(9.0,5.0,9.0))+0.3*bkN(vBk*vec3(37.0,11.0,41.0)))*top; dirt=max(dirt,dep*0.88); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(0.3,0.59,0.11))),0.10); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.088,0.056,0.036)*(0.7+0.6*n),dirt); float scuff=smoothstep(0.82,0.94,bkN(vBk*vec3(3.0,40.0,34.0)))*0.45; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.62,scuff); }";
 const FS_BALE="{ float s=bkN(vBk*vec3(5.0,70.0,60.0)), t=bkN(vBk*vec3(60.0,9.0,14.0)), w=smoothstep(0.022,0.012,abs(abs(vBx)-0.26)); diffuseColor.rgb*=0.62+0.62*s*0.7+0.3*t; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.16,0.10,0.05),clamp((1.0-smoothstep(0.02,0.2,vBh))*0.5+0.25*vBd*t,0.0,0.8)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.05,0.02),w*0.8); }";
-function blockMat(hi,bales){
-  const mat=hi?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:bales?0.95:0.62,metalness:0}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), hh=bales?0.25:0.22;
-  mat.onBeforeCompile=sh=>{
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec4 aBk; varying vec3 vBk; varying float vBh; varying float vBd; varying float vBx;").replace("#include <begin_vertex>","#include <begin_vertex>\nvBk=position+aBk.xyz; vBh=position.y+"+hh.toFixed(2)+"; vBd=aBk.w; vBx=position.x;\n{ vec3 vc=(viewMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz; transformed*=1.0-(1.0-smoothstep(2.6,3.8,-vc.z))*(1.0-smoothstep(1.2,1.9,abs(vc.x)))*step(vc.z,0.6); }");   /* (nothing stands in the lens: a block right in front of it, under 2.6 m, is not drawn) */
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vBk; varying float vBh; varying float vBd; varying float vBx; float bkH(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float bkN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(mix(bkH(i),bkH(i+vec3(1,0,0)),f.x),mix(bkH(i+vec3(0,1,0)),bkH(i+vec3(1,1,0)),f.x),f.y),mix(mix(bkH(i+vec3(0,0,1)),bkH(i+vec3(1,0,1)),f.x),mix(bkH(i+vec3(0,1,1)),bkH(i+vec3(1,1,1)),f.x),f.y),f.z); }")
+function blockMat(hi,bales,pair){
+  const mat=hi?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:bales?0.95:0.62,metalness:0}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), hh=bales?0.25:0.275, UC={uCover:{value:null},uCA:{value:new THREE.Color()},uCB:{value:new THREE.Color()},uBL:{value:new THREE.Vector2(1.5,0.55)}};
+  if(!bales){ const p=PAIRS[pair%PAIRS.length]; UC.uCover.value=coverTex(); UC.uCA.value.set(p[0]); UC.uCB.value.set(p[1]); }
+  mat.onBeforeCompile=sh=>{ if(!bales) Object.assign(sh.uniforms,UC);
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aBc; varying vec3 vBc; varying vec3 vBn; attribute vec4 aBk; varying vec3 vBk; varying float vBh; varying float vBd; varying float vBx;").replace("#include <begin_vertex>","#include <begin_vertex>\nvBc=aBc; vBn=normal; vBk=position+aBk.xyz; vBh=position.y+"+hh.toFixed(2)+"; vBd=aBk.w; vBx=position.x;\n{ vec3 vc=(viewMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz; transformed*=1.0-(1.0-smoothstep(2.6,3.8,-vc.z))*(1.0-smoothstep(1.2,1.9,abs(vc.x)))*step(vc.z,0.6); }");   /* (nothing stands in the lens: a block right in front of it, under 2.6 m, is not drawn) */
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uCover; uniform vec3 uCA; uniform vec3 uCB; uniform vec2 uBL; varying vec3 vBc; varying vec3 vBn; varying vec3 vBk; varying float vBh; varying float vBd; varying float vBx; float bkH(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float bkN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(mix(bkH(i),bkH(i+vec3(1,0,0)),f.x),mix(bkH(i+vec3(0,1,0)),bkH(i+vec3(1,1,0)),f.x),f.y),mix(mix(bkH(i+vec3(0,0,1)),bkH(i+vec3(1,0,1)),f.x),mix(bkH(i+vec3(0,1,1)),bkH(i+vec3(1,1,1)),f.x),f.y),f.z); }")
       .replace("#include <color_fragment>","#include <color_fragment>\n"+(bales?FS_BALE:FS_BK)).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+0.08*bkN(vBk*13.0),0.0,1.0);"); };
-  mat.customProgramCacheKey=()=>bales?"mx-bale2":"mx-tuff2"; return mat; }
+  mat.customProgramCacheKey=()=>bales?"mx-bale30":"mx-tuff30"; return mat; }
 
 /* ---------------- the blocks: drawn, pushed, remembered ---------------- */
-const TINT=["#c8a010","#b82430","#2a5cb8","#bfc1c8","#c8a010","#b82430","#2a5cb8"], TINTB=["#c9a55a","#b8944e","#d4b066"];
+const TINT=["#ffffff"], TINTB=["#c9a55a","#b8944e","#d4b066"];
 export function createBlocks(C,look,q,opt){
-  opt=opt||{}; const bales=opt.bales!=null?opt.bales:!!look.bales, size=bales?[1.2,0.5,0.55]:[1.3,0.44,0.5], fl=opt.floor||(()=>-0.16), Y=groundOf(C,fl,opt.cell), list=opt.list?opt.list(C,look,q,Y,size):placeBlocks(C,look,q,Y,size), N=list.length;
+  opt=opt||{}; const bales=opt.bales!=null?opt.bales:!!look.bales, size=bales?[1.2,0.5,0.55]:[1.5,0.55,0.5], fl=opt.floor||(()=>-0.16), Y=groundOf(C,fl,opt.cell), list=opt.list?opt.list(C,look,q,Y,size):placeBlocks(C,look,q,Y,size), N=list.length;
   const HX=size[0]/2, HY=size[1]/2, HZ=size[2]/2, RB=0.24, BU=[-(HX-RB),0,HX-RB], MU=bales?0.95:0.6, REST=bales?0.05:0.24, MASS=bales?24:18, KEEP=0.42;
   const iIx=12/(size[1]*size[1]+size[2]*size[2]), iIy=12/(size[0]*size[0]+size[2]*size[2]), iIz=12/(size[0]*size[0]+size[1]*size[1]);   /* (for a mass of one: every impulse here is a change of speed) */
-  const hi=!q.lo, SOFT=q.lo?8:24, HARD=q.lo?14:36, geo=bales?baleGeo(size):blockGeo(size[0],size[1],size[2],0.06,!hi), mat=blockMat(hi,bales), mesh=new THREE.InstancedMesh(geo,mat,Math.max(1,N)); mesh.name="mx-blocks";
+  const hi=!q.lo, SOFT=q.lo?8:24, HARD=q.lo?14:36, geo=bales?baleGeo(size):blockGeo(size[0],size[1],size[2],0.06,!hi), mat=blockMat(hi,bales,[...String(C.id||"")].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)), mesh=new THREE.InstancedMesh(geo,mat,Math.max(1,N)); mesh.name="mx-blocks";
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const IM=mesh.instanceMatrix, ma=IM.array, bk=new Float32Array(Math.max(1,N)*4), aB=new THREE.InstancedBufferAttribute(bk,4); geo.setAttribute("aBk",aB);
-  { const cl=new THREE.Color(), t=bales?TINTB:TINT; for(let i=0;i<N;i++){ cl.set(t[i%t.length]); mesh.setColorAt(i,cl); const c=list[i]; bk[i*4]=c.x*0.37; bk[i*4+1]=c.z*0.53; bk[i*4+2]=c.x+c.z; } if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true; }
+  { const cl=new THREE.Color(), t=bales?TINTB:TINT, bc=new Float32Array(Math.max(1,N)*3); geo.setAttribute("aBc",new THREE.InstancedBufferAttribute(bc,3)); for(let i=0;i<N;i++){ const w=(i*7+(i>>3))%4; bc[i*3]=i%2; bc[i*3+1]=w%2; bc[i*3+2]=w>>1; cl.set(t[i%t.length]); mesh.setColorAt(i,cl); const c=list[i]; bk[i*4]=c.x*0.37; bk[i*4+1]=c.z*0.53; bk[i*4+2]=c.x+c.z; } if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true; }
   /* the state: home pose HP (x y z, quaternion), now P / Q / V / W, asleep or awake */
   const HP=new Float32Array(N*7), P=new Float32Array(N*3), Q=new Float32Array(N*4), V=new Float32Array(N*3), W=new Float32Array(N*3), RM=new Float32Array(N*9), AWK=new Uint8Array(N), MOVED=new Uint8Array(N), CALM=new Float32Array(N), AGE=new Float32Array(N), NC=new Uint8Array(N), SQ=new Float32Array(N*2), SA=new Uint8Array(N), HITT=new Float32Array(N).fill(-9), HITO=new Int16Array(N).fill(-1), LAST=new Float32Array(N).fill(-1e9);
   const AW=new Int16Array(HARD+2); let nAw=0;
