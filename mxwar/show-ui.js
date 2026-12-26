@@ -14,7 +14,7 @@ var doc=g.document, root=null, st=null, CSSID="mxShowCss";
 var CSS=[
 ".mxs{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9500;color:#fff;font-family:'MXW Barlow Condensed','Barlow Condensed','Arial Narrow',Arial,sans-serif;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}",
 ".mxs *{box-sizing:border-box}",
-".mxs-bg{position:absolute;left:0;top:0;right:0;bottom:0;background:radial-gradient(120% 90% at 30% 35%,rgba(30,42,68,.97) 0%,rgba(10,14,24,.98) 60%,rgba(5,7,12,.99) 100%);transition:opacity .35s}",
+".mxs-bg{position:absolute;left:0;top:0;right:0;bottom:0;background:radial-gradient(120% 90% at 30% 35%,#1e2a44 0%,#0a0e18 60%,#05070c 100%);transition:opacity .35s}",
 ".mxs.is-still .mxs-bg{background:radial-gradient(120% 90% at 30% 35%,#26334d 0%,#0c111c 60%,#05070c 100%)}",
 ".mxs.is-clip:not(.is-still) .mxs-bg{background:linear-gradient(180deg,rgba(0,0,0,0) 62%,rgba(0,0,0,.62) 100%)}",
 ".mxs-top{position:absolute;left:3vh;top:2.6vh;display:flex;align-items:stretch;height:6vh;transition:opacity .3s}",
@@ -57,7 +57,9 @@ var CSS=[
 ".mxs.is-quiet .mxs-main,.mxs.is-quiet .mxs-top{opacity:0}",
 ".mxs.is-quiet .mxs-lt{transform:translateX(-102%)}",
 ".mxs.is-reduced *{transition:none!important}",
-"body.mx-showing .bg-topbar,body.mx-showing #youBox,body.mx-showing #tower,body.mx-showing #towerHead,body.mx-showing #towerSub,body.mx-showing #camBtn,body.mx-showing #banner,body.mx-showing #flipBtn,body.mx-showing .mx-fly,body.mx-showing #mxpTower,body.mx-showing #mxpHead,body.mx-showing #mxpFly{visibility:hidden!important}"
+"body.mx-showing .bg-topbar,body.mx-showing #youBox,body.mx-showing #tower,body.mx-showing #towerHead,body.mx-showing #towerSub,body.mx-showing #camBtn,body.mx-showing #banner,body.mx-showing #flipBtn,body.mx-showing .mx-fly,body.mx-showing #mxpTower,body.mx-showing #mxpHead,body.mx-showing #mxpFly,body.mx-showing #v3hold,body.mx-showing .mx-rhead,body.mx-showing .mx-acts,body.mx-showing .mx-stat,body.mx-showing #capBand,body.mx-showing #mxpCap,body.mx-showing .bg-hintbar,body.mx-showing .mx-gate,body.mx-showing #gate,body.mx-showing #rivChip,body.mx-showing #lapChip,body.mx-showing #stdBtn,body.mx-showing #skipBtn,body.mx-showing #autoBtn,body.mx-showing .mx-tower,body.mx-showing .mx-chip,body.mx-showing .mx-dust,body.mx-showing .mxp-chip,body.mx-showing #mxpPip,body.mx-showing #mxpClock,body.mx-showing .mxp-bar{visibility:hidden!important}",
+".mxs-cap{position:absolute;left:3vh;bottom:2.2vh;max-width:78vw;font-weight:600;font-size:3.2vh;line-height:1.2;color:#e8ecf5;background:rgba(8,11,19,.78);padding:.5vh 1.6vh;border-left:.6vh solid #ffb300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+".mxs-cap:empty{display:none}"
 ].join("\n");
 
 function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
@@ -75,7 +77,7 @@ function mount(kind,api){
   css(); unmount();
   root=doc.createElement("div"); root.id="mxShow"; root.className="mxs"+(reduced()?" is-reduced":""); root.setAttribute("data-show",kind); root.setAttribute("role","status"); root.setAttribute("aria-live","polite");
   root.innerHTML='<div class="mxs-bg"></div><div class="mxs-still" id="mxsStill"></div><div class="mxs-top" id="mxsTop"></div><div class="mxs-tag" id="mxsTag" hidden></div><div class="mxs-main" id="mxsMain"></div>'+
-    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div>';
+    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div>';
   doc.body.appendChild(root); try{ doc.body.classList.add("mx-showing"); }catch(e){}
   return root;
 }
@@ -110,7 +112,7 @@ function run(kind,G,api){
       if(!segs||!segs.length){ resolve("none"); return; }
       start(kind,G,api,segs,resolve);
     }
-    if(kind==="pre"){ go(SH.pre(G,G.ri,api.race||G.race,{fast:!!api.fast})); return; }
+    if(kind==="pre"){ var t0=Date.now(), W=function(){ var ok=true; try{ ok=!api.ready||api.ready(); }catch(e){ ok=true; } if(ok||Date.now()-t0>14000) go(SH.pre(G,G.ri,api.race||G.race,{fast:!!api.fast})); else setTimeout(W,150); }; W(); return; }   /* (the first picture of the 3D view stands before the show starts: never a dark empty screen) */
     /* post: the scan of the finished race (started when the flag fell) may still be running: wait for it a few seconds at most, never longer */
     var done=false, to=setTimeout(function(){ if(done) return; done=true; resolve("none"); },5000);
     SH.prepare(G,false);
@@ -128,14 +130,14 @@ function start(kind,G,api,segs,resolve){
   var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last();
   var order=null; try{ var lr=G.last; if(kind==="post"&&lr&&lr.order){ order=lr.order.slice(0,6); order.label="FINAL"; } }catch(e){}
   var prog=$("mxsProg"); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join("");
-  var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}; where=(c.city||c.venue||"")+" · "+(pst?kp.label:segs[0].big); }catch(e){}
+  var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}; where=(c.city||c.venue||"")+" · "+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}
   if(kind==="post"&&MX.Photos){ try{ var cc=G.cal[kp&&kp.ri!=null?kp.ri:G.ri]||{}; MX.Photos.begin({key:(kp&&kp.key)||"",venue:cc.venue||cc.city||"",label:kp&&kp.label||"",year:G.year}); }catch(e){} }   /* number 14-pre: this race's stills for the next place's look back */
   $("mxsTop").innerHTML='<b class="mxs-bug">'+(kind==="pre"?"Coming up":"Highlights")+'</b><span class="mxs-where">'+esc(where)+"</span>";
   if(order&&order.length){ $("mxsTick").innerHTML=tickHTML(G,order); $("mxsTick").hidden=false; }
   st={ kind:kind, el:el, segs:segs, i:-1, end:end, V:V };
 
   function end(why){
-    if(over) return; over=true; clearTimeout(T); st=null;
+    if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
     try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
     if(MX.ShowPics) MX.ShowPics.off(V);
     g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true);
@@ -150,7 +152,7 @@ function start(kind,G,api,segs,resolve){
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
-  var inGame=false;
+  var inGame=false, capT=setInterval(function(){ try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+" ":"")+t.textContent).replace(/\s+/g," ").trim():""; if(cp.textContent!==v) cp.textContent=v; }catch(e){} },250);
   function show(seg){
     if(seg.ph==="game") inGame=true; else if(seg.ph==="back"||seg.ph==="fwd"||seg.ph==="race") inGame=false;
     var main=$("mxsMain"), lt=$("mxsLt"), still=$("mxsStill"), tag=$("mxsTag");

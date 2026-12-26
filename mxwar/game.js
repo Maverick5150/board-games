@@ -2796,7 +2796,7 @@ function preWait(rc){   /* the gate waits (true) while the show before the race 
   if(setupShown()||sheetUp()){ p.tries=(p.tries|0)+1; if(p.tries>16){ ui.pre=null; return false; } setTimeout(function(){ if(ui.pre===p) driveSoon(); },250); return true; }   /* (a sheet is still closing: wait for it, 4 s at most) */
   p.s="on";
   var done=function(){ if(ui.pre!==p) return; ui.pre=null; v3relT=Date.now(); syncControls(); driveSoon(); };
-  MX.ShowUI.run("pre",G,{V:race3D()?V3:null,fast:cfg.speed==="fast",tv:onTV(),race:rc,seg:showSeg("pre"),end:showEnd("pre")}).then(done,done);
+  MX.ShowUI.run("pre",G,{V:race3D()?V3:null,ready:function(){ return !race3D()||!hold3D(); },fast:cfg.speed==="fast",tv:onTV(),race:rc,seg:showSeg("pre"),end:showEnd("pre")}).then(done,done);
   return ui.pre===p;
 }
 function simNow(){

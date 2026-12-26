@@ -296,6 +296,7 @@ function create(o){
         var tg=String(seg.tag||"");
         if(tg==="POINTS LEADER"){ sp.k="lead"; sp.lead="red"; sp.aId=ids[0]; }
         else if(tg==="FASTEST IN QUALIFYING"){ sp.k="pole"; sp.aId=ids[0]; if(seg.ph==="game") sp.first={ ph:"pre", k:"game_story", ms:seg.ms, now:tNow }; }
+        else if(tg==="LAST YEAR'S CHAMPION"||tg==="THE FAVOURITE"||tg==="THE CHALLENGER"){ sp.k="lead"; sp.lead="form"; sp.aId=ids[0]; }   /* (round one: the lines about the one to watch, said only when he is in the picture) */
         else if(tg==="THE PICKS"){ sp.k="game_picks"; }
         else if(tg==="LAST RACE") return null;
         else if(tg==="RIVALS"){ sp.k="rival"; sp.aId=ids[0]; sp.dId=ids[1]; }
