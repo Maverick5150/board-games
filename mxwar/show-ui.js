@@ -52,7 +52,8 @@ var CSS=[
 ".mxs-row em{font-style:normal;width:6vh;color:#9fb0cf}",
 ".mxs.is-quiet .mxs-main,.mxs.is-quiet .mxs-top{opacity:0}",
 ".mxs.is-quiet .mxs-lt{transform:translateX(-102%)}",
-".mxs.is-reduced *{transition:none!important}"
+".mxs.is-reduced *{transition:none!important}",
+"body.mx-showing .bg-topbar,body.mx-showing #youBox,body.mx-showing #tower,body.mx-showing #towerHead,body.mx-showing #towerSub,body.mx-showing #camBtn,body.mx-showing #banner,body.mx-showing #flipBtn,body.mx-showing .mx-fly,body.mx-showing #mxpTower,body.mx-showing #mxpHead,body.mx-showing #mxpFly{visibility:hidden!important}"
 ].join("\n");
 
 function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
@@ -145,7 +146,7 @@ function start(kind,G,api,segs,resolve){
   function show(seg){
     var main=$("mxsMain"), lt=$("mxsLt"), still=$("mxsStill"), tag=$("mxsTag");
     el.classList.remove("is-clip","is-still","is-quiet"); lt.classList.remove("is-on"); still.innerHTML="";
-    tag.hidden=!seg.tag||seg.k==="title"; if(!tag.hidden) tag.textContent=seg.tag;
+    tag.hidden=!seg.tag||seg.k==="title"||seg.k==="spot"||seg.k==="next"||seg.k==="points"; if(!tag.hidden) tag.textContent=seg.tag;
     var h="";
     if(seg.k==="title"){ h=(seg.eyebrow?'<div class="mxs-eye">'+esc(seg.eyebrow)+"</div>":"")+'<div class="mxs-big">'+esc(seg.big)+'</div><div class="mxs-small">'+esc(seg.small)+"</div>"; }
     else if(seg.k==="spot"){ h='<div class="mxs-eye">'+esc(seg.tag)+'</div><div class="mxs-big is-mid">'+(seg.plate&&seg.ids&&seg.ids[0]?chip(G,seg.ids[0]):"")+esc(seg.big)+'</div><div class="mxs-small">'+esc(seg.small)+"</div>"; }

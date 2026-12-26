@@ -154,6 +154,8 @@ function seenFn(seen){
   return null;
 }
 function markSeen(ms,seen){
+  if(seen&&typeof seen.share==="function"){   /* helper A: seen.share(seatA, seatB, t0, t1) = the share (0..1) of that time in which both were in the live frame */
+    ms.forEach(function(m){ m.seen=false; try{ m.seen=seen.share(m.a,m.d>=0?m.d:m.a,m.tm-1500,m.tm+1500)>=0.5; }catch(e){} }); return ms; }
   var f=seenFn(seen); ms.forEach(function(m){ m.seen=false; if(!f) return; try{ m.seen=!!(f(m.tm,m.a)&&(m.d<0||f(m.tm,m.d))); }catch(e){ m.seen=false; } });
   return ms;
 }
