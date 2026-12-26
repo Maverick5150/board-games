@@ -34,7 +34,8 @@ var K={
   both:0.28,                     /* the one who does it goes down too */
   tkw:[3,1.5],                   /* the take-out waits at most this many laps after its first hand */
   tkp:0.55,                      /* a hand with the two really side by side in a turn: it happens */
-  kick:0.18                      /* of the heat above 0.55: the kick at the bike instead of the shove */
+  kick:0.18,                     /* of the heat above 0.55: the kick at the bike instead of the shove */
+  keep:4                         /* rounds a person's choice stays in force */
 };
 var SEV={ blk:0.4, cut:0.9, brk:1.1, lean:1.2, kick:2.4, take:3.0, fist:4.0 };
 var SEEN={ blk:0.12, cut:0.25, brk:0.30, lean:0.30, kick:0.80, take:0.95, fist:1 };   /* the officials saw it */
@@ -50,18 +51,21 @@ function zOf(p){ var z=K.zb*p[3]/1000+K.zc*Math.max(0,p[2]-p[3])/1000; return z>
 
 /* ---------------- a race on the gate: the mark (season.js startRace -> tin.ro) ---------------- */
 function info(G,ent,tin){
-  var L=level(G); if(!L) return null; var R1=RV(), at={}, pr=[], bk=R1&&G.rv&&G.rv.p?G.rv.p:[], i;
+  var L=level(G); if(!L) return null; var R1=RV(), at={}, pr=[], bk=R1&&G.rv&&G.rv.p?G.rv.p:[], i, bo0=book(G);
   ent.forEach(function(id,s){ at[id]=s; });
   for(i=0;i<bk.length;i++){ var P=bk[i], a=at[P.a], b=at[P.b]; if(a==null||b==null) continue; var h=Math.min(1,P.c+P.m);
     var f=P.f||[0,0]; pr.push(a<b?[a,b,Math.round(1000*h),Math.round(1000*P.m),f[0]|0,f[1]|0]:[b,a,Math.round(1000*h),Math.round(1000*P.m),f[1]|0,f[0]|0]); }
+  var ok=ent.map(function(){ return 0; });   /* the person's choice after a race he was wronged in (G.ro.g): "Race him hard next time" (1) warms the pair, "Get him back" (2) lets HIS rider start something with him, once or twice, for a few rounds */
+  if(bo0&&bo0.g) Object.keys(bo0.g).forEach(function(hid){ var c=bo0.g[hid], a=at[hid], b=at[c.a]; if(a==null||b==null||!c.l||(G.ri|0)-c.ri>K.keep) return; var q=a<b?[a,b,0,0,0,0]:[b,a,0,0,0,0], i2; for(i2=0;i2<pr.length;i2++) if(pr[i2][0]===q[0]&&pr[i2][1]===q[1]) q=pr[i2];
+      if(q!==pr[i2]) pr.push(q); q[2]=Math.max(q[2],c.l>1?800:500); q[3]=Math.max(q[3],c.l>1?700:300); if(c.l>1) ok[a]=1; });
   pr=pr.filter(function(p){ return zOf(p)>=K.zmin; }).sort(function(p,q){ return zOf(q)-zOf(p)||p[0]-q[0]||p[1]-q[1]; }).slice(0,8);
-  var br=tin&&tin.rc&&tin.rc.br, bo=book(G), kind=(G.race&&G.race.kind)||(tin&&tin.kind)||"";
+  var br=tin&&tin.rc&&tin.rc.br, bo=bo0, kind=(G.race&&G.race.kind)||(tin&&tin.kind)||"";
   var tp=ent.map(function(id,s){ var b=br&&br[s]; return b?Math.round(0.6*b[1]+0.4*(100-b[2])):50; });
   var wn=ent.map(function(id){ return Math.round((bo.w[id]||0)*10)/10; });
   var hum=ent.map(function(id){ var R=G.riders[id]; return R&&R.kind==="human"?1:0; });
   var nr=Math.max(1,(G.cal&&G.cal.length)||1), late=Math.min(1,((G.ri|0)+1)/nr), fin=tin&&(tin.kind==="main"||tin.kind==="final"||tin.kind==="moto")||/main|final/i.test(kind);
   var st=Math.round(1000*(0.40+0.30*late+(fin?0.30:0)));
-  return { v:1, m:L, pr:pr, tp:tp, wn:wn, hu:hum, st:st, tk:null, cd:{}, L:[], g:[] };
+  return { v:1, m:L, pr:pr, tp:tp, wn:wn, hu:hum, ok:ok, st:st, tk:null, cd:{}, L:[], g:[] };
 }
 /* the model's own start: beat.js init (a race without the mark rides as it did). Plans the take-out: decided HERE (seeded: the race's own hash), carried out only where the two really are side by side in a turn (race.js whyFall) */
 function init(G,x){
@@ -69,7 +73,7 @@ function init(G,x){
   if(x.m<2||!x.pr.length||!tm.hz) return;
   var dH=B.dOf(tm), mB=tm.p*1000/dH, hands=Math.max(8,Math.floor(((tm.fmt?tm.fmt.min*60+(tm.fmt.plus+0.6)*tm.p:tm.L*tm.p)*1000)/dH)), i, best=null;
   for(i=0;i<x.pr.length;i++){ var p=x.pr[i], z=zOf(p); if(z<0.2) continue;
-    var a=p[0], b=p[1], ta=x.hu[a]?-1:x.tp[a]/100, tb=x.hu[b]?-1:x.tp[b]/100, ag, vi;   /* the aggressor: the one who went down more in their fights (payback), then the hotter head; a person never starts anything */
+    var a=p[0], b=p[1], ta=x.hu[a]&&!x.ok[a]?-1:x.tp[a]/100, tb=x.hu[b]&&!x.ok[b]?-1:x.tp[b]/100, ag, vi;   /* the aggressor: the one who went down more in their fights (payback), then the hotter head; a person never starts anything */
     if(ta<0&&tb<0) continue; if(ta<0) { ag=b; vi=a; } else if(tb<0){ ag=a; vi=b; } else { ag=(p[4]>p[5]||(p[4]===p[5]&&ta>=tb))?a:b; vi=ag===a?b:a; }
     var tf=0.5+x.tp[ag]/100, pp=K.ptk*z*z*tf*(0.5+x.st/1000)*(1+0.3*Math.min(3,x.wn[ag]));
     var u=hu(G.cs,ag,vi,520); if(u<pp&&(!best||u/pp<best.q)) best={q:u/pp,a:ag,v:vi}; }
@@ -81,11 +85,12 @@ function init(G,x){
 function ride(G,tm,act,ord,PL,X0,b,S,E,ev){
   var C=tm.ro; if(!C||!C.pr.length) return; var i, pos={}; ord.forEach(function(s,k){ pos[s]=k; });
   for(i=0;i<C.pr.length;i++){ var p=C.pr[i], a=p[0], d=p[1]; if(pos[a]==null||pos[d]==null||Math.abs(pos[a]-pos[d])!==1) continue;
-    var lead=pos[a]<pos[d]?a:d, tr=lead===a?d:a; if(!(PL[lead].riding>0)||!(PL[tr].riding>0)) continue; if(C.hu[lead]) continue;   /* a person's rider never starts anything */
+    var lead=pos[a]<pos[d]?a:d, tr=lead===a?d:a; if(!(PL[lead].riding>0)||!(PL[tr].riding>0)) continue; if(C.hu[lead]&&!C.ok[lead]) continue;   /* a person's rider never starts anything by himself (only after his own choice: G.ro.g) */
     var xl=X0[lead], xt=X0[tr]; if(xl<U||tm.flag!=null) continue; var ms=1000*Math.max(1e-9,PL[tr].v), gap=(xl-xt)/ms; if(gap>K.gapMax||gap<K.gapMin) continue;
     var key=a*64+d, z=zOf(p); if(z<K.zmin) continue; if(C.cd[key]!=null&&b<C.cd[key]) continue;
     var R=tm.r[tr]; if(R.gv&&b<=R.gv[0]) continue; if(R.dnf||tm.r[lead].dnf) continue;
     var tf=0.5+C.tp[lead]/100, ps=0.5+C.st/1000, pw=K.ph*z*tf*ps*(1+0.25*Math.min(3,C.wn[lead]));
+    C.q=(C.q||0)+pw/K.ph;   /* (what a hand like this is worth at a rate of 1: the tuning's sum) */
     if(hu(G.cs,b,key,501)>=pw) continue;
     var u=hu(G.cs,b,key,502), k=u<K.w.blk?"blk":u<K.w.blk+K.w.cut?"cut":u<K.w.blk+K.w.cut+K.w.brk?"brk":"lean";
     var q=K.pull[k]; R.gv=[b+q[1],q[0]]; C.cd[key]=b+K.cool[0]+Math.round(K.cool[1]*hu(G.cs,b,key,503));
@@ -110,7 +115,7 @@ function plate(G,s){ var R=G.riders&&G.riders[G.r[s].id]; return R&&R.plate!=nul
 /* the rulings of a race: a pure function of its incidents and of what each rider had on his record when it began. sev: what he did (SEV), more with every warning he already had; the officials saw it by SEEN */
 function rule(G,st){
   var tm=G.tm, C=tm&&tm.ro; if(!C) return []; var out=[], per={}, ri=G.ri|0, key=G.rkey||"", n=C.L.length;
-  C.L.forEach(function(I,i){ var a=I[2], v=I[3], k=I[1]; if(C.hu[a]) return;   /* (a person is ruled on only for what he chose: nothing in this build) */
+  C.L.forEach(function(I,i){ var a=I[2], v=I[3], k=I[1]; if(C.hu[a]&&!C.ok[a]) return;   /* (a person is ruled on only for what he chose) */
     if(hu(G.cs,i,a*64+v,530)>=(SEEN[k]||0.3)*(C.m>=2?1:0.8)) return;
     var s=SEV[k]+(I[4]===1||I[4]===2?0.5:0)+0.9*Math.min(4,C.wn[a])+0.3*(per[a]?per[a].length:0);
     (per[a]=per[a]||[]).push([i,s]); });
@@ -126,6 +131,7 @@ function rule(G,st){
     else if(s<4.9){ rl.t="dsq"; rl.txt="Thrown out of the race: "+what; }
     else if(s<5.6){ rl.t="eject"; rl.txt="Thrown out for the night: "+what; }
     else { rl.t="susp"; rl.rounds=s<6.4?1:2; rl.txt="Suspended for "+rl.rounds+(rl.rounds>1?" rounds":" round")+": "+what; }
+    if(C.hu[a]&&rl.t==="susp"){ rl.t="eject"; rl.rounds=0; rl.txt="Thrown out for the night: "+what; }   /* (a person always races the next round) */
     rl.why=what; if(rl.t!=="none") out.push(rl); });
   out.sort(function(p,q){ return p.seat-q.seat; });
   return out;
@@ -141,6 +147,10 @@ function order(G,ord,st){
   Object.keys(pls).forEach(function(id){ var i=fin.indexOf(id), j=Math.min(fin.length-1,i+pls[id]); if(i>=0&&j>i){ fin.splice(i,1); fin.splice(j,0,id); } });
   return fin.concat(dn,dd);
 }
+/* the person wronged in this race: [[his rider's id, the other's id, his name, what it was]] (the results sheet asks him once what to do; no answer = let it go) */
+function wronged(G,R){ var C=R&&R.tm&&R.tm.ro, out=[]; if(!C||C.m<2) return out;
+  C.L.forEach(function(I){ if(!C.hu[I[3]]||C.hu[I[2]]||!(I[4]===1||I[4]===2||I[1]==="kick")) return; var h=R.r[I[3]].id, o=R.r[I[2]].id; if(!out.some(function(x){ return x[0]===h&&x[1]===o; })) out.push([h,o,R.r[I[2]].name,I[1]]); }); return out; }
+function choose(G,hid,oid,lvl){ var bk=book(G); if(!bk.g) bk.g={}; if(!(lvl>0)){ delete bk.g[hid]; return; } bk.g[hid]={a:oid,l:lvl>1?2:1,ri:G.ri|0}; }
 /* the season's book: warnings, thrown out for the night, suspensions (once a race, season.js endRace) */
 function after(G,R,r){
   var C=R&&R.tm&&R.tm.ro; if(!C||C.ap) return; C.ap=1; var bk=book(G), ri=G.ri|0;
@@ -156,6 +166,6 @@ function away(G,id){ var s=G&&G.ro&&G.ro.s&&G.ro.s[id]; return s&&(G.ri|0)>=s[0]
 function text(G,R){ var C=R&&R.tm&&R.tm.ro; return C&&C.rl?C.rl.map(function(q){ return q.txt; }).filter(Boolean):[]; }
 function names(G,R){ var C=R&&R.tm&&R.tm.ro; return C?{rl:C.rl||[],raw:C.raw||null}:null; }
 
-MX.Rough={K:K,SEV:SEV,KINDS:KINDS,HELP:HELP,level:level,on:on,info:info,init:init,ride:ride,note:note,add:add,rule:rule,order:order,after:after,away:away,text:text,names:names,zOf:zOf,book:book};
+MX.Rough={wronged:wronged,choose:choose,K:K,SEV:SEV,KINDS:KINDS,HELP:HELP,level:level,on:on,info:info,init:init,ride:ride,note:note,add:add,rule:rule,order:order,after:after,away:away,text:text,names:names,zOf:zOf,book:book};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Rough;
 })(typeof window!=="undefined"?window:globalThis);

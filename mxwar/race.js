@@ -620,6 +620,7 @@ function whyFall(G,ev){
      (a reason: contact; its own plan entry), marked dl = 1 (the one who was taken out) / 2 (the one who did it, down as well). Only inside its window; never forced. */
   if(RT){ if(b>RT.to) RT.done=2; else if(b>=RT.from&&run.indexOf(RT.a)>=0&&run.indexOf(RT.v)>=0){
     var hit=null; [[RT.v,RT.a],[RT.a,RT.v]].some(function(pr){ return whyAt(G,pr[0],1<<C.IX.contact,S,X[pr[0]],V[pr[0]],AR+80,AR+dH-80,b,C).some(function(p){ var m=mates(pr[0],p); if(!m||m.o!==pr[1]) return false; hit={s:pr[0],p:p,m:m}; return true; }); });
+    if(hit) RT.h=(RT.h|0)+1;
     if(hit&&B.hu(G.cs,b,RT.v,505)<MX.Rough.K.tkp){
       var e1=[b,RT.out,RT.hard,0,0,"",1,1], e2=[b,0,Math.round(80*RT.hard)/100,0,0,"",1,1], xv, xa;
       if(hit.s===RT.v){ xv=[hit.p[0],hit.p[1]]; var fa=at(RT.a,hit.m.t); xa=[fa+(hit.p[0]-hit.p[1])*1.06,fa]; } else { xa=[hit.p[0],hit.p[1]]; var fv=at(RT.v,hit.m.t); xv=[fv+(hit.p[0]-hit.p[1])*1.06,fv]; }
