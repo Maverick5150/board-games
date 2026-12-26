@@ -2966,6 +2966,17 @@ function create(o){
   }
 
   /* ---------------- before the gate ---------------- */
+  /* ===== NUMBER 9: INJURIES (injury.js; the words are words-9.js: level, short, no detail, never about a real man: it is the game that makes them up). The opening of a round says who is out and who is back, once; a rider who will not race again
+     (or has died: made-up riders only, and only when the very worst is on) takes the whole opening: nothing else is said after it. ===== */
+  function injCtx(ev,id,you){ return function(){ if(!A.race) return null; var c=baseCtx(), sl=c.slots, t=c.tags, n=nameRec(id); if(!n) return null; delete sl.last; sl.last=n.last; if(you){ t.you=1; sl.you=n.full; c.human=true; } c.facts.ev=ev; c.facts.named=[id]; return c; }; }
+  function injOpen(chain,rc){
+    var I=MX.Injury, Gs=A.G, nr=I&&Gs&&I.on(Gs)&&Gs.inj?Gs.inj.nr:null; if(!nr||nr.ri!==Gs.ri||!EV.inj_miss||rc.injSaid) return; rc.injSaid=1;
+    function top(L){ return L.slice().sort(function(a,b){ return ((Gs.pts[b]|0)-(Gs.pts[a]|0))||(a<b?-1:1); })[0]; }
+    function say(ev,id){ if(!id||!EV[ev]||!nameRec(id)) return false; var you=isHumanId(id); chain(ev,{role:"C",ctx:injCtx(ev,id,you),delay:900}); if(chance(0.7)) chain(ev,{role:"A",ctx:injCtx(ev,id,you),delay:700}); return true; }
+    if(nr.gone.length&&say("inj_gone",nr.gone[0])) return;
+    if(nr.end.length&&say("inj_end",nr.end[0])) return;
+    say("inj_miss",top(nr.miss)); say("inj_back",top(nr.back));
+  }
   function onRace(e,simmed){
     /* the last race's leftovers: its post-race lines may finish (8 s at most); nothing else from it is still true */
     A.q=A.q.filter(function(x){ return x.post; }); A.q.forEach(function(x){ x.hard=A.now+8000; x.exp=Math.min(x.exp,x.hard); });
@@ -2991,6 +3002,7 @@ function create(o){
       if(RG&&RG.tc) chain("triple_crown",{role:"C",ctx:introCtx("triple_crown")});
       if((Gs.humans||[]).length>=2&&!A.sit.party){ A.sit.party=true; chain("party_welcome",{role:"C",ctx:introCtx("party_welcome")}); chain("party_welcome",{role:"A",ctx:introCtx("party_welcome")}); }
       var cm=champCtx("intro"); if(cm) chain("championship_math",{role:"C",ctx:cm});
+      if(!simmed) injOpen(chain,rc);   /* number 9 */
       A.q.forEach(function(x){ if(x.id>seq0) x.opening=true; });
     }
     if(simmed) return;
