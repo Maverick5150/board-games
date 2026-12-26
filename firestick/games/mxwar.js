@@ -1343,7 +1343,7 @@
     function camInfo() { var on = rv.is3D(), o = { on: on, id: on ? rv.camId() : "", name: on ? rv.camName() : "", modes: on ? rv.camModes() : [] }; if (on && typeof RPV !== "undefined") { if (RPV.on) o.rp = 1; if (rpSet() !== "off") o.rpOk = 1; } return o; }   /* brief 72: rp = a replay on the TV now; rpOk = the phone's Replay button works */
     if (MX.Booth && MX.Announce && window.BGVoice) {
       try {
-        booth = MX.Booth.create({ speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: false, quiet: skipSheetUp() }; }, onChange: annBand,
+        booth = MX.Booth.create({ sayNames: function () { return MX.Booth.say.all(); }, speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: false, quiet: skipSheetUp() }; }, onChange: annBand,
           onStory: function (st) { try { rv.focus(st); } catch (e) { } },   /* what the line is about: the director's picture follows it (solo and Party share r3d-cams.js) */
           clock: function () { return modelOn() ? { t: rv.clock(), rate: modelRate(ui.rc) } : null; },
           career: function (n) { try { return MX.Journal ? MX.Journal.career(null, n) : []; } catch (e) { return []; } } });   /* mxann4: the people's earlier seasons on this TV */   /* the race clock the picture is at: the commentator reads the race at that moment */
@@ -2687,6 +2687,7 @@
           if (r && r.id === "ready") {
             var d = r.data || {}, num = d.num === "" || d.num == null ? null : Math.floor(+d.num);
             if (d.bike && makes.indexOf(d.bike) >= 0) p.bike = d.bike;
+            try { if (d.say && MX.Booth && MX.Booth.say.setProf) MX.Booth.say.setProf(p.name, d.say); } catch (e) { }   /* number 33: how this person's name is said (kept on this TV by the typed name) */
             if (num == null) { p.num = freeNum(j, -1); p.ready = true; p.err = ""; }
             else { var bad = numFree(num, j); if (bad) { p.err = bad; p.want = null; renderSignup(); askSeat(j); return; } p.num = num; p.ready = true; p.err = ""; }
             stats.phoneActs++;

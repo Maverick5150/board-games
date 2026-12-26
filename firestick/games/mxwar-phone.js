@@ -210,6 +210,14 @@
   function plate(p, mk, red) { return p == null ? "" : '<span class="mx-pl' + (red ? " is-red" : "") + '" style="' + mkStyle(mk) + '">' + p + "</span>"; }
   function cardName(id) { if (id == null || !MXA) return ""; var c = MXA.info(id), R = { 11: "Jack", 12: "Queen", 13: "King", 14: "Ace", 15: "Joker" }; return c.r === 15 ? "a Joker" : (c.r === 14 || c.r === 8 ? "an " : "a ") + (R[c.r] || c.r) + ({ S: " of Spades", H: " of Hearts", D: " of Diamonds", C: " of Clubs", J: "" }[c.s] || ""); }
   function remember() { try { return JSON.parse(localStorage.getItem(LKEY) || "null") || {}; } catch (e) { return {}; } }
+  /* number 33 (the CEO, 2026-12-26): "How do you say your name?": first, last and how each is said; kept on this phone, sent with Ready; the TV's announcers use it */
+  var SAYK = "bg_mxwar_mysay", SN = function () { return window.MXWar && MXWar.SayNames || null; };
+  function mySay(name) { var S = SN(), p = null; try { p = JSON.parse(localStorage.getItem(SAYK) || "null"); } catch (e) { p = null; } p = S && S.clean(p); return p || (S ? Object.assign({ sf: "", sl: "" }, S.split(name || "")) : { f: name || "", l: "", sf: "", sl: "" }); }
+  function keepSay(p) { try { localStorage.setItem(SAYK, JSON.stringify(p)); } catch (e) { } }
+  function sayLine(p, bike, long) { var S = SN(), c = S && S.clean(p); if (!c) return long ? "The announcers use last names, and now and then first and last." : "Tell the announcers"; if (long) return S.note(c, bike); var v = S.voice(c); return "They call you " + (v.last ? c.l : v.first ? c.f : "the " + bike + " rider"); }
+  function sayHTML(esc, p, bike, open) { var inp = function (k, lab, ph) { return "<label>" + lab + '<input class="bg-input" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="' + k + '" value="' + esc(p[k] || "") + '" placeholder="' + ph + '"></label>'; };
+    return '<details class="mxph-say" id="mxSay"' + (open ? " open" : "") + '><summary><b>How do you say your name?</b><small id="mxSayS">' + esc(sayLine(p, bike)) + "</small></summary>" +
+      '<div class="mxph-say2">' + inp("f", "First name", "First") + inp("l", "Last name", "Last") + inp("sf", "Say it like", "MAV-er-ick") + inp("sl", "Say it like", "COO-per") + '</div><p class="mxph-nst" id="mxSayN" aria-live="polite">' + esc(sayLine(p, bike, true)) + "</p></details>"; }
   function keepPick(num, bike) { try { localStorage.setItem(LKEY, JSON.stringify({ num: num, bike: bike })); } catch (e) { } }
   function cleanNum(v) { return String(v == null ? "" : v).replace(/\D/g, "").slice(0, 3); }
 
@@ -312,7 +320,7 @@
       } else if (asking) api.focusFirst();
       beatDecorate(st, api, isAuto);   /* mxbeat: a beat race: the Flip button with its shot-clock ring (the TV's race clock), Auto at 0, stamped flips */
     },
-    reset: function () { sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "" }; bReset(); fanStop(); fp = fanNew(); fq = null; }
+    reset: function () { sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "", say: null, sayOpen: false }; bReset(); fanStop(); fp = fanNew(); fq = null; }
   });
 
   /* fix46b: TV camera: the button names the TV's camera now; it opens the list (the TV's own presets, from the TV: Director, Chase, Broadcast ...); a tap sends {cam: id}
@@ -464,6 +472,7 @@
       '<p class="mxph-lbl">Number</p><div class="mxph-num"><input class="bg-input" id="mxNum" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Your number (empty: any free number)" placeholder="Any" value="' + esc(su.num) + '">' +
       '<button type="button" class="bg-btn bg-btn--secondary mxph-alt" id="mxAny">Pick for me</button></div>' +
       '<p class="mxph-nst" id="mxNst" aria-live="polite"></p><div class="mxph-free" id="mxFree"></div>' +
+      sayHTML(esc, su.say || (su.say = mySay(api.name ? api.name() : "")), su.bike, su.sayOpen) +
       '<details class="mxph-taken"><summary>Taken numbers in ' + esc(String(S0.year)) + " (" + taken.length + ")</summary><ul>" + taken.map(function (t) { return "<li><b>" + t[0] + "</b> " + esc(t[1]) + "</li>"; }).join("") + "</ul></details>" +
       '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxReady">Ready<small id="mxReadySub"></small></button>';
   }
@@ -477,14 +486,16 @@
       fr.innerHTML = want.map(function (n) { return '<button type="button" class="bg-btn bg-btn--secondary" data-free="' + n + '" aria-label="Take number ' + n + '">' + n + "</button>"; }).join("");
       Array.prototype.forEach.call(fr.querySelectorAll("[data-free]"), function (b) { b.onclick = function () { su.num = b.getAttribute("data-free"); inp.value = su.num; paint(); }; });
       rd.disabled = !x.ok;
+      var ss = document.getElementById("mxSayS"), sn2 = document.getElementById("mxSayN"); if (ss) ss.textContent = sayLine(su.say, su.bike); if (sn2) sn2.textContent = sayLine(su.say, su.bike, true);
       document.getElementById("mxReadySub").textContent = (su.num === "" ? "Any free number" : "#" + su.num) + " · " + su.bike;
     }
     inp.addEventListener("input", function () { var v = cleanNum(inp.value); if (v !== inp.value) inp.value = v; su.num = v; paint(); });
+    var sb = document.getElementById("mxSay"); if (sb) { sb.addEventListener("toggle", function () { su.sayOpen = sb.open; }); sb.addEventListener("input", function (e) { var k = e.target.getAttribute && e.target.getAttribute("data-sy"); if (!k) return; su.say[k] = e.target.value; keepSay(su.say); paint(); }); }
     any.onclick = function () { su.num = ""; inp.value = ""; paint(); };
     Array.prototype.forEach.call(document.querySelectorAll(".mxph-team"), function (b) { b.onclick = function () { su.bike = b.getAttribute("data-bike"); Array.prototype.forEach.call(document.querySelectorAll(".mxph-team"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); paint(); }; });
     rd.onclick = function () {
       if (!numCheck(st).ok) return;
-      if (!api.act("ready", { num: su.num === "" ? null : +su.num, bike: su.bike })) return;
+      var S = SN(), sy = S ? S.clean(su.say) : null; if (!api.act("ready", sy ? { num: su.num === "" ? null : +su.num, bike: su.bike, say: sy } : { num: su.num === "" ? null : +su.num, bike: su.bike })) return;
       sentStep = st.step; keepPick(su.num, su.bike); rd.disabled = true; rd.innerHTML = "Sent<small>Waiting for the TV</small>";
     };
     paint();
@@ -629,6 +640,7 @@
       F + ".mxf-pts li .mx-pl{font-size:var(--fs-sm)}",
       F + ".mxf-pts li em{font:800 var(--fs-lg)/1 var(--font-ui);font-style:normal;font-variant-numeric:tabular-nums;color:var(--text-2)}",
       F + ".mxf-pts li.is-some em{color:#9fe0a8}",
+      ".mxph-say{margin:.75rem 0 0;border-radius:14px;background:rgba(10,14,32,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);text-align:left}", ".mxph-say summary{list-style:none;cursor:pointer;padding:.7rem .9rem;min-height:3.2rem;display:grid;gap:.1rem}", ".mxph-say summary::-webkit-details-marker{display:none}", ".mxph-say summary b{font:var(--fw-ui-strong) var(--fs-md)/1.25 var(--font-ui);color:var(--text-1)}", ".mxph-say summary small{font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2)}", ".mxph-say2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem .7rem;padding:0 .9rem}", ".mxph-say2 label{display:grid;gap:.2rem;font:var(--fw-ui) var(--fs-sm)/1.2 var(--font-ui);color:var(--text-2)}", ".mxph-say .mxph-nst{margin:.5rem .9rem .8rem}",
       F + ".mxf-pts li.is-exact{background:#46340f;box-shadow:inset 0 0 0 2px #f0d48a}",
       F + ".mxf-pts li.is-exact em{color:#f0d48a}",
       F + ".mxf-tab li{display:grid;grid-template-columns:1.75rem minmax(0,1fr) auto 3.2rem;align-items:center;gap:.5rem;min-height:2.3rem;padding:0 .7rem 0 .2rem;border-radius:.5rem;background:var(--ink-3);text-align:left;color:var(--text-1);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui)}",

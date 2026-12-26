@@ -286,6 +286,20 @@ function bikeOptions(cur){
   if(cur&&list.indexOf(cur)<0) list.push(cur);
   return list.map(function(b){ return '<option value="'+esc(b)+'"'+(b===cur?" selected":"")+">"+esc(b)+"</option>"; }).join("");
 }
+/* number 33 (the CEO, 2026-12-26: "you can ask ... how to say your first and last name, like how to pronounce it. You can type it in there"): first name, last name and how each is said; the line under them says what Adam and
+   Eric (or this device's voice) will call the person, and "Hear it" says it. Kept on this device by the typed name (MX.Booth.say.prof) */
+function sayName(i){ return humanNames(cfg.humans)[i]||""; }
+function sayProf(i){ var nm=sayName(i), S=MX.SayNames; if(!S||!nm) return {f:"",l:"",sf:"",sl:""}; var p=MX.Booth&&MX.Booth.say.prof?MX.Booth.say.prof(nm):null; if(p) return p; if(/^(you|player \d+)$/i.test(nm)) return {f:"",l:"",sf:"",sl:""}; var old=MX.Booth?MX.Booth.say.get(nm):"", s=S.split(nm); return {f:s.f,l:s.l,sf:s.l?"":old,sl:""}; }
+function sayBlock(i){ if(!MX.SayNames) return ""; var p=sayProf(i), inp=function(k,lab,ph){ return '<label>'+lab+'<input class="bg-input" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="'+k+'" data-i="'+i+'" value="'+esc(p[k]||"")+'" placeholder="'+ph+'"></label>'; };
+  return '<div class="mx-sayb" data-sayb="'+i+'"><button type="button" class="mx-sayb__t bg-focus" data-syt="'+i+'" aria-expanded="false"><span><b>How do you say your name?</b><small data-sys="'+i+'">'+esc(sayShort(p,i))+'</small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>'+
+    '<div class="mx-sayb__b" hidden><div class="mx-rx">'+inp("f","First name","First")+inp("l","Last name","Last")+'</div><div class="mx-rx">'+inp("sf","Say it like","MAV-er-ick")+inp("sl","Say it like","COO-per")+'</div><p data-syn="'+i+'" aria-live="polite">'+esc(sayNote(p,i))+'</p><button type="button" class="bg-btn bg-btn--secondary bg-btn--block" data-syh="'+i+'">Hear it</button></div></div>'; }
+function recVoice(){ var C=MX.BoothClips; try{ return !!(C&&C.on&&C.on()); }catch(e){ return false; } }
+function sayNote(p,i){ var S=MX.SayNames, c=S.clean(p); if(!c) return "The announcers use last names, and now and then first and last."; if(recVoice()) return S.note(c,rx(i).bike); return "This device\u2019s voice will call you "+(c.l||c.f)+(c.f&&c.l?", and now and then "+c.f+" "+c.l:"")+"."; }
+function sayShort(p,i){ var S=MX.SayNames, c=S.clean(p); if(!c) return "Tell the announcers"; if(!recVoice()) return "They call you "+(c.l||c.f); var v=S.voice(c); return "They call you "+(v.last?c.l:v.first?c.f:"the "+(rx(i).bike||"home")+" rider"); }
+function sayRead(i){ var o={}; document.querySelectorAll('#nameCard [data-sy][data-i="'+i+'"]').forEach(function(e){ o[e.getAttribute("data-sy")]=e.value; }); return o; }
+function sayPaint(i,p){ var n=document.querySelector('#nameCard [data-syn="'+i+'"]'), s=document.querySelector('#nameCard [data-sys="'+i+'"]'); p=p||sayProf(i); if(n) n.textContent=sayNote(p,i); if(s) s.textContent=sayShort(p,i); }
+function sayHear(i){ var S=MX.SayNames, c=S.clean(sayRead(i)), C=MX.BoothClips; if(!c) return; if(recVoice()){ var v=S.voice(c); if(!v.call) return sayPaint(i,c); var two=v.last&&v.first&&C.pairOk&&C.pairOk("a",v.first+",",v.last+"!"); C.sayUnits(two?[v.first+",\u2060",v.last+"!"]:[v.call+"!"],two?c.f+" "+c.l:(v.last?c.l:c.f)); return; }
+  try{ var V=window.BGVoice; if(V&&V.speak){ var w=function(a,b){ return b?String(b).toLowerCase():a; }; V.stop(); V.speak([c.f?w(c.f,c.sf):"",c.l?w(c.l,c.sl):""].join(" ").trim(),{who:"a",interrupt:true,priority:2,ttl:15000,tier:"T1"}); } }catch(e){} }
 function mountNames(){
   var B=BG(); if(!B||!B.names||nameUI) return;
   nameUI=B.names.mount("#nameCard",{count:Math.max(1,cfg.humans),seat:function(i){ return i+1; },onChange:function(){ syncStart(); syncSay(); },
@@ -293,12 +307,15 @@ function mountNames(){
     extra:function(i){ var r=rx(i); return '<div class="mx-rx"><label>Team<select class="bg-select" data-rx="bike" data-i="'+i+'">'+bikeOptions(r.bike)+"</select></label>"+
       '<label>Number<input class="bg-input" type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-rx="num" data-i="'+i+'" value="'+esc(r.num)+'" placeholder="Any"></label></div>'+
       '<p class="mx-numst" data-rx="st" data-i="'+i+'" aria-live="polite"></p><div class="mx-free" data-rx="free" data-i="'+i+'"></div>'+
-      '<label class="mx-saylab">How should the announcers say your name?<input class="bg-input" type="text" maxlength="30" autocomplete="off" data-rx="say" data-i="'+i+'" value="'+esc(annSay(i))+'" placeholder="As typed"></label>'; }});
+      sayBlock(i); }});
   var nc=$("nameCard");
   nc.addEventListener("input",function(e){ var t=e.target; if(!t.getAttribute||t.getAttribute("data-rx")!=="num") return; var v=cleanNum(t.value); if(v!==t.value) t.value=v; rx(+t.getAttribute("data-i")).num=v; writeRiders(); syncNums(); });
   nc.addEventListener("change",function(e){ var t=e.target, k=t.getAttribute&&t.getAttribute("data-rx"); if(!k||k==="st"||k==="free") return;
     if(k==="say"){ var nm=humanNames(cfg.humans)[+t.getAttribute("data-i")]; if(nm&&MX.Booth){ MX.Booth.say.set(nm,t.value); t.value=MX.Booth.say.get(nm); } return; }   /* the announcers' spelling of the name, kept by name */
     var r=rx(+t.getAttribute("data-i")); if(k==="bike") r.bike=t.value; else r.num=cleanNum(t.value); writeRiders(); syncNums(); });
+  nc.addEventListener("input",function(e){ var t=e.target; if(!t.getAttribute||!t.getAttribute("data-sy")) return; var i=+t.getAttribute("data-i"), o=sayRead(i); if(MX.Booth&&MX.Booth.say.setProf) MX.Booth.say.setProf(sayName(i),o); sayPaint(i,o); });
+  nc.addEventListener("change",function(e){ var t=e.target; if(t.getAttribute&&t.getAttribute("data-rx")==="bike") setTimeout(function(){ sayPaint(+t.getAttribute("data-i")); },0); });
+  nc.addEventListener("click",function(e){ var q=e.target.closest?e.target.closest("[data-syt],[data-syh]"):null; if(!q) return; if(q.hasAttribute("data-syh")){ sayHear(+q.getAttribute("data-syh")); return; } var y=q.getAttribute("aria-expanded")!=="true"; q.setAttribute("aria-expanded",String(y)); q.nextElementSibling.hidden=!y; });
   nc.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("button[data-free]"); if(!b) return; var i=+b.getAttribute("data-i"), n=b.getAttribute("data-free"); rx(i).num=n; writeRiders();
     var inp=nc.querySelector('input[data-rx="num"][data-i="'+i+'"]'); if(inp) inp.value=n; syncNums(); focusIn(inp); });
 }
@@ -774,7 +791,7 @@ if(!drawAnn.bound){
 /* number 28: the recorded announcers' index is fetched once; when it is there the Menu's Announcers section gets its row (no file = nothing changes) */
 if(window.MXWar&&MXWar.BoothClips) MXWar.BoothClips.init().then(function(ok){ if(ok) try{ drawAnn(); }catch(e){} });
 function annSay(i){ var nm=humanNames(cfg.humans)[i]; return nm&&MX.Booth?MX.Booth.say.get(nm):""; }
-function syncSay(){ document.querySelectorAll('#nameCard input[data-rx="say"]').forEach(function(inp){ var v=annSay(+inp.getAttribute("data-i")); if(document.activeElement!==inp&&inp.value!==v) inp.value=v; }); }
+function syncSay(){ if(!MX.SayNames) return; document.querySelectorAll('#nameCard [data-sayb]').forEach(function(b){ var i=+b.getAttribute("data-sayb"), p=sayProf(i); b.querySelectorAll("[data-sy]").forEach(function(inp){ var v=p[inp.getAttribute("data-sy")]||""; if(document.activeElement!==inp&&inp.value!==v) inp.value=v; }); sayPaint(i,p); }); }
 function deviceCopy(){
   var tv=onTV(), t=tv?"Riders on this TV":"Riders on this phone";
   $("humansTitle").textContent=t; $("humanSeg").setAttribute("aria-label",t);

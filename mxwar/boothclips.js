@@ -90,10 +90,15 @@ function sync(){
   var V=g.BGVoice; if(!V||typeof V.useEngine!=="function") return;
   if(on()){ V.useEngine(ENGINE); D.attached=true; } else if(D.attached){ V.useEngine(null); D.attached=false; }
 }
-function has(who,unit){ return !!clips()[W(who)+"|"+unit]; }
+/* number 33: a first name ends in "\u2060": it runs straight into the last name (no breath between them); the clip is the plain unit's */
+var TIGHT=/\u2060/g;
+function U(u){ return String(u).replace(TIGHT,""); }
+/* the recorded first name (a) and last name (b) go together when the voice does not jump between them (4 semitones; unknown pitch: no) */
+function pairOk(who,a,b){ var c=clips(), x=c[W(who)+"|"+a], y=c[W(who)+"|"+b]; if(!x||!y||!(x[6]>0)||!(y[5]>0)) return false; return Math.abs(12*Math.log(y[5]/x[6])/Math.LN2)<=4; }
+function has(who,unit){ return !!clips()[W(who)+"|"+U(unit)]; }
 function hasLine(line){
   var us=line&&line.units; if(!us||!us.length||!D.idx) return false; var w=W(line.who);
-  for(var i=0;i<us.length;i++) if(!clips()[w+"|"+us[i]]) return false;
+  for(var i=0;i<us.length;i++) if(!clips()[w+"|"+U(us[i])]) return false;
   return true;
 }
 
@@ -247,11 +252,11 @@ function warm(x){
     if(v==null) return;
     if(typeof v==="string"){ keys.push(v); return; }
     if(Array.isArray(v)){ v.forEach(add); return; }
-    if(v.units&&v.units.length){ var w=W(v.who); v.units.forEach(function(u){ keys.push(w+"|"+u); }); return; }
+    if(v.units&&v.units.length){ var w=W(v.who); v.units.forEach(function(u){ keys.push(w+"|"+U(u)); }); return; }
     if(v.who&&v.unit) keys.push(W(v.who)+"|"+v.unit);
   })(x);
   var need=packsOf(keys), jobs=[];
-  if(x&&!Array.isArray(x)&&typeof x==="object"&&x.units&&x.units.length){ var ks=x.units.map(function(u){ return W(x.who)+"|"+u; }); if(ks.every(function(k){ return clips()[k]; })) need=packsOfPlan(ks,String(x.id||x.text||ks.join("|"))); }
+  if(x&&!Array.isArray(x)&&typeof x==="object"&&x.units&&x.units.length){ var ks=x.units.map(function(u){ return W(x.who)+"|"+U(u); }); if(ks.every(function(k){ return clips()[k]; })) need=packsOfPlan(ks,String(x.id||x.text||ks.join("|"))); }
   for(var i in need){ if(!(D.packs[i]&&D.packs[i].state==="ready")) jobs.push(loadPack(i).catch(function(){})); else D.packs[i].used=now(); }
   return Promise.all(jobs).then(function(){ return jobs.length; });
 }
@@ -296,7 +301,7 @@ function warmAhead(spec){
   /* the people at home: their names in one breath with what is said about them most ("Maverick takes the lead!"): five more packs (a rider's packs lie in the order of use; a pro's first pack holds his names and his biggest calls) */
   (spec.people||[]).forEach(function(n){ var p=" "+String(n).toLowerCase()+" ", at={}, c=clips(); ki.texts.forEach(function(x){ if(x[0].indexOf(p)===0&&!at[c[x[1]][0]]) at[c[x[1]][0]]=x[1]; }); addKeys(Object.keys(at).map(Number).sort(function(a,b){ return a-b; }).slice(0,5).map(function(i){ return at[i]; })); });
   (spec.keys||[]).forEach(function(k){ if(clips()[k]) addKeys([k]); });
-  (spec.lines||[]).forEach(function(l){ if(l&&l.units&&l.units.length){ var w=W(l.who); addKeys(l.units.map(function(u){ return w+"|"+u; }).filter(function(k){ return clips()[k]; })); } });
+  (spec.lines||[]).forEach(function(l){ if(l&&l.units&&l.units.length){ var w=W(l.who); addKeys(l.units.map(function(u){ return w+"|"+U(u); }).filter(function(k){ return clips()[k]; })); } });
   (spec.places||[]).forEach(function(pl){
     var p=" "+String(pl||"").toLowerCase().replace(/[^a-z0-9' ]+/g," ").trim()+" "; if(p.length<4) return;
     var n=0; for(var i=0;i<ki.texts.length&&n<24;i++) if(ki.texts[i][0].indexOf(p)>=0){ addKeys([ki.texts[i][1]]); n++; }
@@ -364,13 +369,13 @@ function pickTakes(keys,seed,strict){
   return out;
 }
 function plan(units,who,seed,sr,strict){
-  var w=W(who), keys=units.map(function(u){ return w+"|"+u; }), pick=pickTakes(keys,seed||"",strict); if(!pick) return null;
+  var w=W(who), keys=units.map(function(u){ return w+"|"+U(u); }), pick=pickTakes(keys,seed||"",strict); if(!pick) return null;
   var t=0, out=[], a=sr||0;
   for(var i=0;i<units.length;i++){
     var tk=takesOf(keys[i]), e=tk[pick[i]];
     var dur=e[2]/1000, at=t; if(a){ at=Math.round(at*a)/a; dur=Math.round(dur*a)/a; }
     out.push({key:keys[i],unit:units[i],pack:e[0],piece:pieceOf(e),off:e[1],dur:dur,at:at,gain:e[3]||0,kind:e[4]||0,take:pick[i],f0:[e[5]||0,e[6]||0]});
-    if(i<units.length-1) t=at+dur+gapMs(units[i],e[4],seed,i)/1000;
+    if(i<units.length-1) t=at+dur+(/\u2060$/.test(units[i])?0:gapMs(units[i],e[4],seed,i)/1000);
     else t=at+dur;
   }
   return {items:out,total:t};
@@ -416,7 +421,7 @@ function play(line,done){
   var t0=now(), us=line&&line.units, w=W(line&&line.who);
   if(!Array.isArray(us)||!us.length){ miss(line,""); return captionOnly(line,done,"nounits"); }
   var c=clips(), keys=[];
-  for(var i=0;i<us.length;i++){ var k=w+"|"+us[i]; if(!c[k]){ miss(line,us[i]); return captionOnly(line,done,"unit"); } keys.push(k); }
+  for(var i=0;i<us.length;i++){ var k=w+"|"+U(us[i]); if(!c[k]){ miss(line,us[i]); return captionOnly(line,done,"unit"); } keys.push(k); }
   var cx=ctx(); if(!cx) return captionOnly(line,done,"noaudio");
   stop();
   var seed=String(line.id||line.text||keys.join("|"));
@@ -493,7 +498,10 @@ function hear(cb){
   return {queued:q,said:said.join(" ")};
 }
 
-MX.BoothClips={init:init,ready:ready,available:available,on:on,setOn:setOn,has:has,hasLine:hasLine,warm:warm,warmAhead:warmAhead,play:play,stop:stop,hear:hear,canHear:canHear,plan:plan,
+/* the page's "Hear it": a name as they will say it (the units of one line, Adam's voice), through the voice queue */
+function sayUnits(units,text,cb){ var V=g.BGVoice; if(!V||!on()||!units||!units.length) return false; var l={id:"say"+Date.now(),who:"a",text:text,say:text,units:units,tier:"T1"}; if(!hasLine(l)) return false; warm(l); try{ V.stop(); return V.speak(text,{who:"a",say:text,tier:"T1",interrupt:true,priority:2,ttl:15000,line:l,onEnd:cb||null})!=null; }catch(e){ return false; } }
+
+MX.BoothClips={init:init,ready:ready,available:available,on:on,setOn:setOn,has:has,pairOk:pairOk,sayUnits:sayUnits,hasLine:hasLine,warm:warm,warmAhead:warmAhead,play:play,stop:stop,hear:hear,canHear:canHear,plan:plan,
   stats:function(){ var s=D.st; return {played:s.played,captionOnly:s.captionOnly,missing:s.missing,missingKeys:s.missingKeys.slice(),late:s.late,unloaded:s.unloaded,fetches:s.fetches,ahead:s.ahead||0,
       fetchedBytes:s.fetchedBytes,decoded:s.decoded,decodedMs:Math.round(s.decodedMs||0),evicted:s.evicted,firstMs:s.firstMs.slice(),lines:s.lines}; },
   memory:function(){ var n=0; for(var k in D.packs) if(D.packs[k].state==="ready") n++; return {bytes:used()+usedRaw(),packs:n,budget:budgetAll(),sliced:sliced(),mp3:usedRaw()}; },

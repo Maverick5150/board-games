@@ -135,7 +135,7 @@ function create(o){
   /* number 28: while Adam and Eric are the voices the commentator speaks from the recorded bank (announce-rec.js), and only lines whose every unit the recording has; with the device's voice, or captions only, the live bank
      as always. Asked before every feed and at every tick, so the switch works in the middle of a race */
   function syncRec(){ if(!ann||!ann.set) return; var r=S.mode==="voice"&&recOn(); if(!!ann.__rec===r) return; ann.__rec=r;
-    try{ ann.set("recHas",r?function(who,unit){ return MX.BoothClips.has(who,unit); }:null); ann.set("rec",r); }catch(e){} }
+    try{ ann.set("recHas",r?function(who,unit){ return MX.BoothClips.has(who,unit); }:null); ann.set("recPair",r&&MX.BoothClips.pairOk?function(who,a,b){ return MX.BoothClips.pairOk(who,a,b); }:null); ann.set("rec",r); }catch(e){} }
   /* how long a recorded line really is (its clips and the breaths between them): the next line is planned from that */
   function estOf(line){ if(line&&line.units&&recOn()) try{ var p=MX.BoothClips.plan(line.units,line.who,String(line.id||line.text||"")); if(p) return Math.round(p.total*1000)+60; }catch(e){} return typeof o.estimate==="function"?o.estimate(line):0; }
   function makeAnn(prev){
@@ -175,6 +175,8 @@ function create(o){
   B.setSpeed=function(s){ if(ann) ann.set("speed",s==="slow"||s==="fast"?s:"medium"); };
   /* a view that paces a lap shorter than the real lap (not the 2D view: it rides the real lap time) tells the commentator the lap's length on screen, in ms; 0 = real */
   B.setLapMs=function(ms){ if(ann) ann.set("lapMs",+ms>0?+ms:0); };
+  /* number 33: the recorded names a person is called by: [the last name (or the first), the first name] */
+  function peopleNames(name){ var S=MX.SayNames; if(!S) return []; var m=sayMap(), p=m[name], v=S.voice(p&&typeof p==="object"?p:S.split(name)); return v.call?[v.call,v.last&&v.first?v.first:null]:[]; }
   /* the people's own names, said as they asked ("How should the announcers say your name?"): re-read before a feed when it changed */
   var namesSig="";
   function syncNames(){ if(!ann) return; var m=sayMap(), sig=JSON.stringify(m); if(sig!==namesSig){ namesSig=sig; ann.set("sayNames",m); } }
@@ -249,7 +251,7 @@ function create(o){
     try{
       var top=function(id){ var r=Gs.riders&&Gs.riders[id]; return r&&r.pos>0?+r.pos:999; }, ids=(Gs.rmap&&Gs.rmap.length?Gs.rmap:(Gs.humans||[]).concat((Gs.roster||[]).slice().sort(function(a,b){ return top(a)-top(b); }).slice(0,14))), names=[], people=[], seenN={};   /* (before the race is known, over the qualifying and the picks: the people and the season's best; a whole season's names were 3.8 MB, most of them of riders who are not in this race) */
       var WH=(MX.AnnounceRec&&MX.AnnounceRec.RecWhole)||{};   /* (always said by the whole name: Jett Lawrence) */
-      for(var i=0;i<ids.length;i++){ var R=Gs.riders&&Gs.riders[ids[i]]; if(!R) continue; var me=R.kind==="human", n=me?String(R.name||"").trim().split(/\s+/)[0]:WH[R.name]?String(R.name):lastOf(R.name); if(n&&!seenN[n]){ seenN[n]=1; if(me){ names.unshift(n); people.push(n); } else names.push(n); } }   /* (the people at home first) */
+      for(var i=0;i<ids.length;i++){ var R=Gs.riders&&Gs.riders[ids[i]]; if(!R) continue; var me=R.kind==="human", pn=me?peopleNames(R.name):null, n=me?pn[0]||String(R.name||"").trim().split(/\s+/)[0]:WH[R.name]?String(R.name):lastOf(R.name); if(n&&!seenN[n]){ seenN[n]=1; if(me){ names.unshift(n); people.push(n); } else names.push(n); } if(pn&&pn[1]&&!seenN[pn[1]]){ seenN[pn[1]]=1; names.push(pn[1]); } }   /* (the people at home first) */
       var cal=Gs.cal&&Gs.cal[Gs.ri], places=cal?[cal.city,cal.venue].filter(Boolean):[];
       MX.BoothClips.warmAhead({names:names,people:people,places:places,series:/^mx/.test(String(Gs.sid||""))?"mx":"sx"});
     }catch(e){}
@@ -518,6 +520,9 @@ MX.Booth={create:create,KEY:KEY,SAYKEY:SAYKEY,clean:cleanSettings,stored:stored,
   /* the typed name -> how to say it, kept on this device (the setup's "How should the announcers say your name?") */
   say:{all:function(){ var m=lsGet(SAYKEY); return m&&typeof m==="object"?m:{}; },
     get:function(name){ var m=lsGet(SAYKEY); return m&&name&&typeof m[name]==="string"?m[name]:""; },
-    set:function(name,txt){ if(!name) return; var m=lsGet(SAYKEY); if(!m||typeof m!=="object") m={}; txt=String(txt==null?"":txt).replace(/[^A-Za-z0-9' .-]/g,"").replace(/\s+/g," ").trim().slice(0,30); if(txt) m[String(name).slice(0,40)]=txt; else delete m[name]; lsSet(SAYKEY,m); }}};
+    set:function(name,txt){ if(!name) return; var m=lsGet(SAYKEY); if(!m||typeof m!=="object") m={}; txt=String(txt==null?"":txt).replace(/[^A-Za-z0-9' .-]/g,"").replace(/\s+/g," ").trim().slice(0,30); if(txt) m[String(name).slice(0,40)]=txt; else delete m[name]; lsSet(SAYKEY,m); },
+    /* number 33: first name, last name and how each is said (saynames.js clean), kept by the typed name */
+    prof:function(name){ var m=lsGet(SAYKEY), p=m&&name?m[name]:null; return p&&typeof p==="object"&&MX.SayNames?MX.SayNames.clean(p):null; },
+    setProf:function(name,p){ if(!name) return; var m=lsGet(SAYKEY); if(!m||typeof m!=="object") m={}; p=MX.SayNames?MX.SayNames.clean(p):null; if(p) m[String(name).slice(0,40)]=p; else delete m[name]; lsSet(SAYKEY,m); }}};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Booth;
 })(typeof window!=="undefined"?window:globalThis);

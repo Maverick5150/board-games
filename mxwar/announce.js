@@ -462,9 +462,9 @@ function recLead(pre,next){
   return null;
 }
 function recFill(text,sl){
-  var re=/\{([A-Za-z0-9]+)\}|~/g, m, last=0, cur={c:"",s:"",k:[]}, units=[], parts=[], cp;
-  function push(){ if(/[A-Za-z0-9]/.test(cur.c)){ var uc=sentenceCase(cur.c), us=sentenceCase(cur.s); var un={c:uc,s:us,k:cur.k}; if(cur.nm) un.nm=true; var f0=/[A-Za-z]/.exec(cur.c); if(f0&&f0[0]===f0[0].toLowerCase()) un.low=true; units.push(un); } cur={c:"",s:"",k:[]}; }
-  function lit(t){ if(!t) return; var tc=t.replace(/\d+/g,function(d){ return d.length===4&&+d>=1900&&+d<2100?yearWords(+d):words(+d); }); cur.c+=tc; cur.s+=sayLit(t); parts.push({t:"lit",c:tc,s:sayLit(t)}); }
+  var re=/\{([A-Za-z0-9]+)\}|~/g, m, last=0, cur={c:"",s:"",q:"",k:[]}, units=[], parts=[], cp;
+  function push(){ if(/[A-Za-z0-9]/.test(cur.c)){ var uc=sentenceCase(cur.c), us=sentenceCase(cur.s); var un={c:uc,s:us,k:cur.k}; if(cur.q!==cur.c) un.key=sentenceCase(cur.q); if(cur.nm){ un.nm=true; if(cur.rid!=null){ un.rid=cur.rid; if(cur.first){ un.first=cur.first; un.firstC=cur.firstC; } } } var f0=/[A-Za-z]/.exec(cur.c); if(f0&&f0[0]===f0[0].toLowerCase()) un.low=true; units.push(un); } cur={c:"",s:"",q:"",k:[]}; }
+  function lit(t){ if(!t) return; var tc=t.replace(/\d+/g,function(d){ return d.length===4&&+d>=1900&&+d<2100?yearWords(+d):words(+d); }); cur.c+=tc; cur.q+=tc; cur.s+=sayLit(t); parts.push({t:"lit",c:tc,s:sayLit(t)}); }
   while((m=re.exec(text))){
     lit(text.slice(last,m.index)); last=re.lastIndex;
     if(m[0]==="~"){ push(); continue; }
@@ -473,8 +473,8 @@ function recFill(text,sl){
     if(RECAT[k0]) v=recSpot(v); else if(k0==="plusMore") v=V(String(v.c).replace(/\s+laps?$/," more"),String(v.s).replace(/\s+laps?$/," more")); else if(k0==="atSection"&&v.c==="on the double") v=V("over the double");   /* ("on the double" is an idiom: in a hurry) */
     else if(RECWHO[k0]&&v.rid==null){ var rw=recWhole(v.c)?v.c:recLast(v.c); v={c:rw,s:rw,who:1}; }
     var rv=recSlot(v); if(!rv||rv.c==null||rv.c==="") return null;
-    if(rv.c==="first"){ if(/\bfinishes\s*$/i.test(cur.c)) return null;   /* (nobody "finishes first": he takes the win, another line) */ var ld=recLead(cur.c,text.slice(last).split("~")[0]); if(ld){ cur.c=ld[0]; cur.s=ld[0]; rv=V(ld[1]); } }
-    cur.c+=rv.c; cur.s+=rv.s; cur.k.push(k0); if(v.rid!=null||v.pr||v.who) cur.nm=(cur.k.length===1&&!cur.c.replace(rv.c,"").replace(/[^A-Za-z0-9]/g,""));
+    if(rv.c==="first"){ if(/\bfinishes\s*$/i.test(cur.c)) return null;   /* (nobody "finishes first": he takes the win, another line) */ var ld=recLead(cur.c,text.slice(last).split("~")[0]); if(ld){ cur.c=ld[0]; cur.q=ld[0]; cur.s=ld[0]; rv=V(ld[1]); } }
+    cur.c+=rv.c; cur.q+=rv.key||rv.c; cur.s+=rv.s; if(v.rid!=null){ cur.rid=v.rid; cur.first=v.first; cur.firstC=v.firstC; } cur.k.push(k0); if(v.rid!=null||v.pr||v.who) cur.nm=(cur.k.length===1&&!cur.c.replace(rv.c,"").replace(/[^A-Za-z0-9]/g,""));
     var pt={t:"slot",k:k0,c:rv.c,s:rv.s}; if(v.rid!=null) pt.rid=v.rid; if(v.pr) pt.pr=v.pr; parts.push(pt);
   }
   lit(text.slice(last)); push();
@@ -486,9 +486,9 @@ function recFill(text,sl){
 var RECVERB=/^(?!(?:points|plus|this|always|second|seconds|laps|less|across|riders|(?:just|only|still|never) (?:hold|bring|finish|the|enjoy|below|behind|ahead))\b)(?:is|isn't|has|hasn't|had|was|wasn't|can|can't|won't|will|did|didn't|doesn't|couldn't|won|took|came|led|went|got|made|fell|lost|beat|swept|stole|started|finished|finally|crashed|qualified|looked|used|rode|missed|paid|proved|found|fought|called|wrote|let|said|kept|held|gave|hit|ran|set|put|just|only|already|never|still|[a-z]+s)\b/;
 function recCap(units){
   var c="", s="";
-  units.forEach(function(u,ui){ var uc=u.c, us=u.s, nx=units[ui+1];
+  units.forEach(function(u,ui){ var uc=u.c, us=u.s, nx=units[ui+1]; if(u.fn){ c+=(c?" ":"")+uc; s+=(s?" ":"")+us; return; }
     if(c&&u.low&&!u.nm&&!/[.!?]$/.test(c)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);
-    if(u.nm&&/[,!]$/.test(uc)&&nx&&!nx.nm&&nx.low&&!(ui&&units[ui-1].nm)&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))) uc=uc.slice(0,-1);
+    if(u.nm&&/[,!]$/.test(uc)&&nx&&!nx.nm&&nx.low&&!(ui&&units[ui-1].nm&&!units[ui-1].fn)&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))) uc=uc.slice(0,-1);
     if(s&&u.low&&!u.nm&&!/[.!?]$/.test(s)) us=us.charAt(0).toLowerCase()+us.slice(1);
     c+=(c?" ":"")+uc; s+=(s?" ":"")+us; });
   return {c:c,s:s};
@@ -499,8 +499,8 @@ function recJoin(role,out,has){
   if(typeof has!=="function"||!out||!out.units) return out;
   var us=out.units, v=[], i, n=0;
   for(i=0;i<us.length;i++){ var a=us[i], b=us[i+1];
-    if(a.nm&&b&&!b.nm&&b.low&&!(i&&us[i-1].nm)){ var sep=RECVERB.test(b.c.charAt(0).toLowerCase()+b.c.slice(1))?" ":", ", j=function(x,y){ return x.replace(/[,!.]+$/,"")+sep+y.charAt(0).toLowerCase()+y.slice(1); }, t=j(a.c,b.c), ok=false; try{ ok=!!has(role,t); }catch(e){ ok=false; }
-      if(ok){ v.push({c:t,s:j(a.s,b.s),k:a.k.concat(b.k),joined:true}); i++; n++; continue; } }
+    if(a.nm&&b&&!b.nm&&b.low&&!(i&&us[i-1].nm)){ var sep=RECVERB.test(b.c.charAt(0).toLowerCase()+b.c.slice(1))?" ":", ", j=function(x,y){ return x.replace(/[,!.]+$/,"")+sep+y.charAt(0).toLowerCase()+y.slice(1); }, t=j(a.key||a.c,b.key||b.c), tc=j(a.c,b.c), ok=false; try{ ok=!!has(role,t); }catch(e){ ok=false; }
+      if(ok){ var ju={c:tc,s:j(a.s,b.s),k:a.k.concat(b.k),joined:true}; if(t!==tc) ju.key=t; v.push(ju); i++; n++; continue; } }
     v.push(a); }
   if(n){ out.units=v; var cp=recCap(v); out.c=cp.c; out.s=cp.s; out.joined=n; }
   return out;
@@ -607,23 +607,39 @@ function create(o){
     if(human){
       var ov=sayNames[id]||sayNames[R.name];
       if(!/[A-Za-z]/.test(raw)||/^you$/i.test(raw)||rude(raw)){ capFull=capLast=numv?numv.c:"the home rider"; sFull=sLast=numv?numv.s:"the home rider"; }   /* no letters, "You" or a rude word: the number, never read aloud on the family's TV */
-      else { capLast=capFull; sFull=sLast=ov?String(ov):humanSay(core.replace(/[^A-Za-z0-9' .-]/g," ").replace(/\s+/g," ").trim())+sufS; }   /* the typed name (dots kept: "R.J." is two letters), its suffix said in full */
+      else { capLast=capFull; sFull=sLast=ov&&typeof ov!=="object"?String(ov):humanSay(core.replace(/[^A-Za-z0-9' .-]/g," ").replace(/\s+/g," ").trim())+sufS; }   /* the typed name (dots kept: "R.J." is two letters), its suffix said in full */
+      /* number 33 (the CEO, 2026-12-26: "how to say your first and last name ... You can type it in there. The announcers should say last names only"): first, last and how each is said (saynames.js); a two-word name without it is split */
+      var SN=MX.SayNames, pf=SN?SN.clean(ov&&typeof ov==="object"?ov:parts.length>1&&!ov&&!/^you$/i.test(raw)?SN.split(core):null):null;
+      if(pf&&!rude(pf.f+" "+pf.l)){ var sayW=function(w,s){ return s?String(s).toLowerCase():humanSay(String(w).replace(/[^A-Za-z0-9' .-]/g," ").replace(/\s+/g," ").trim()); };
+        capLast=pf.l||pf.f; sLast=pf.l?sayW(pf.l,pf.sl):sayW(pf.f,pf.sf); capFull=pf.f&&pf.l?pf.f+" "+pf.l:capLast; sFull=pf.f&&pf.l?sayW(pf.f,pf.sf)+" "+sLast:sLast; }
+      else pf=null;
     }
     var mk=R.bike&&!/^(privateer|null|unknown)$/i.test(String(R.bike))?String(R.bike):null;
     c={id:id,full:V(capFull,sFull),last:V(capLast,sLast),num:numv,make:mk?V(mk,sayify(mk)):null,human:human,kind:R.kind,plate:plate};
+    c.whole=c.full; c.whole.rid=id; if(capFull!==capLast){ c.full=V(capLast,sLast); c.full.whole=c.whole; }   /* number 33: "{rider}" is the last name now; fill() says the whole one now and then (wnOk), or where two of one name ride (wnTwin) */
+    if(human&&pf) c.pf=pf;
     c.full.rid=id; c.last.rid=id; if(numv) numv.rid=id;   /* a recorded-voice player can tell which rider a slot names */
     if(REC) recName(c,R,raw,human,numv,id);   /* number 28: the recording knows last names and a list of first names; nobody else is called by it */
     A.names[id]=c; return c;
   }
+  /* number 33: LAST NAMES ONLY, the first name too "once in a while when they're talking about somebody": never in a call of the action, a rider's whole name at most every 5 minutes, any whole name at most once a minute */
+  var WNEV=/^(talk_|show_open|race_intro|lineup_gate|round_podium|overall|season_|analyst_pick|pick_result|career_note|round_wrap|quali_|wes_pick|fan_|crash_update|records)/;
+  function wnOk(id){ if(id==null||!A.fillEv||!WNEV.test(A.fillEv)) return false; var w=A.wn||(A.wn={}); return A.now-(w[id]!=null?w[id]:-1e9)>300000&&A.now-(A.wnAt!=null?A.wnAt:-1e9)>60000; }
+  /* two of one last name in this race (Jett and Hunter Lawrence): always the whole name */
+  function wnTwin(id){ if(id==null) return false; if(A.twM!==A.rmap){ A.twM=A.rmap; A.tw={}; } if(A.tw[id]!=null) return A.tw[id]; var n=nameRec(id), l=n?String(n.last.c).toLowerCase():"", m=A.rmap||[], y=false, i, o2; if(l) for(i=0;i<m.length&&!y;i++) if(m[i]!=null&&m[i]!==id){ o2=nameRec(m[i]); y=!!(o2&&String(o2.last.c).toLowerCase()===l); } A.tw[id]=y; return y; }
+  function wnSaid(parts){ (parts||[]).forEach(function(p){ if(p.w&&p.rid!=null){ (A.wn||(A.wn={}))[p.rid]=A.now; A.wnAt=A.now; } }); }
   /* number 28: in the recorded booth a rider is called by his last name; two well-known riders of one last name in one season (Jett and Hunter Lawrence) by the whole name (announce-rec.js RecFull has them);
      a person who typed a name that is not in the recorded list (MXWar.RecNames; of two words the first one) is called by his bike ("the Honda rider"), else "the home rider" */
   function recTwin(id,l){ var Rs=A.G&&A.G.riders, k; for(k in Rs) if(k!==String(id)&&Rs[k]&&Rs[k].kind!=="human"&&recLast(String(Rs[k].name||"").replace(/\s*\([^)]*\)/g," ").replace(/\s*"[^"]*"\s*/g," ").trim())===l) return true; return false; }
   function recName(c,R,raw,human,numv,id){
     var v;
-    if(!human){ v=c.last; var rl=recLast(raw); if(RB&&RB.RecSame&&RB.RecSame[rl]) rl=RB.RecSame[rl]; if(rl&&rl!==v.c) v=V(rl,v.s); if(RB&&RB.RecFull&&RB.RecFull[raw]===1&&(recWhole(raw)||recTwin(id,rl))) v=V(raw,c.full.s); v.rid=id; }   /* the caption is the surname as the plan has it: prefix words kept (De Coster, Van Nest), never a nickname or a second first name (Jet Browne -> Browne), a capital first letter */
+    if(!human){ v=c.last; var rl=recLast(raw); if(RB&&RB.RecSame&&RB.RecSame[rl]) rl=RB.RecSame[rl]; if(rl&&rl!==v.c) v=V(rl,v.s); if(RB&&RB.RecFull&&RB.RecFull[raw]===1&&(recWhole(raw)||recTwin(id,rl))) v=V(raw,c.whole.s); else { var f1=MX.SayNames?MX.SayNames.exact(raw.split(" ")[0]):null; if(f1&&raw.split(" ").length>1){ v=V(v.c,v.s); v.first=f1; v.firstC=f1; } } v.rid=id; }   /* the caption is the surname as the plan has it: prefix words kept (De Coster, Van Nest), never a nickname or a second first name (Jet Browne -> Browne), a capital first letter */
     else {
       var RK=(RB&&RB.RecNames)||{}, core=String(raw).replace(/\s+/g," ").trim(), w1=core.split(" ")[0], d=/^[A-Za-z][A-Za-z'-]*$/.test(w1)?RK[w1.toLowerCase()]:null;
-      if(d) v=V(d,d);
+      var SV=c.pf&&MX.SayNames?MX.SayNames.voice(c.pf):null, sf=!SV&&!d&&MX.SayNames&&w1?MX.SayNames.find(w1):null;   /* number 33: the last name he typed, else the first, found among the recorded ones by spelling or by sound; the caption keeps his spelling */
+      if(SV&&SV.call){ var cw=SV.last?c.pf.l:c.pf.f; v=V(cw,SV.call); if(SV.call!==cw) v.key=SV.call; if(SV.last&&SV.first){ v.first=SV.first; v.firstC=c.pf.f; } }
+      else if(d&&!c.pf) v=V(d,d);
+      else if(sf&&!c.pf){ v=V(w1,sf); if(sf!==w1) v.key=sf; }
       else if(R.bike&&RB&&RB.RecMakes&&RB.RecMakes.indexOf(String(R.bike))>=0) { v=V("the "+R.bike+" rider","the "+sayify(R.bike)+" rider"); c.byBike=true; }
       else { v=V("the home rider"); c.byBike=true; }
       v.rid=id;
@@ -1067,7 +1083,9 @@ function create(o){
   function fill(text,sl){
     if(REC) return recFill(text,sl);   /* number 28: the recorded bank (units) */
     var miss=false, c="", s="", last=0, re=/\{([A-Za-z0-9]+)\}/g, m, parts=[];
-    while((m=re.exec(text))){ var lit=text.slice(last,m.index); c+=lit; s+=sayLit(lit); if(lit) parts.push({t:"lit",c:lit,s:sayLit(lit)}); var v=sl[m[1]]; if(typeof v==="function") v=v(); if(!v||v.c==null||v.c===""){ miss=true; break; } c+=v.c; s+=v.s; var pt={t:"slot",k:m[1],c:v.c,s:v.s}; if(v.rid!=null) pt.rid=v.rid; if(v.pr) pt.pr=v.pr; parts.push(pt); last=re.lastIndex; }
+    while((m=re.exec(text))){ var lit=text.slice(last,m.index); c+=lit; s+=sayLit(lit); if(lit) parts.push({t:"lit",c:lit,s:sayLit(lit)}); var v=sl[m[1]], wn=0; if(typeof v==="function") v=v(); if(!v||v.c==null||v.c===""){ miss=true; break; }
+      if(v.whole&&(wnTwin(v.rid)||(!parts.some(function(p){ return p.w; })&&wnOk(v.rid)&&(wn=1)))) v=v.whole;   /* number 33 */
+      c+=v.c; s+=v.s; var pt={t:"slot",k:m[1],c:v.c,s:v.s}; if(wn) pt.w=1; if(v.rid!=null) pt.rid=v.rid; if(v.pr) pt.pr=v.pr; parts.push(pt); last=re.lastIndex; }
     if(miss) return null;
     var tail=text.slice(last); c+=tail; s+=sayLit(tail); if(tail) parts.push({t:"lit",c:tail,s:sayLit(tail)});
     return {c:sentenceCase(c),s:sentenceCase(s),parts:parts};
@@ -1084,13 +1102,20 @@ function create(o){
       if(/^The leader/.test(us[i].c)&&!(nx&&RECLEADOK.test(nx.c))) return true;
       if(/^The leader/.test(us[i].c)&&us.some(function(u,k){ return k!==i&&/\b(the lead|first|leads|in front|out front)\b/i.test(u.c); })) return true; }
     return false; }
-  function recAll(role,out){ var h=o.recHas; if(typeof h!=="function") return true; var us=out.units||[]; for(var i=0;i<us.length;i++){ var ok=false; try{ ok=!!h(role,us[i].c); }catch(e){ ok=false; }
-    if(!ok&&us[i].nm&&/\.$/.test(us[i].c)){ var alt=us[i].c.replace(/\.$/,","); try{ ok=!!h(role,alt); }catch(e){ ok=false; } if(ok) us[i].key=alt; }   /* a name said "closing" is recorded only for the names heard most: the level way stands in for it (the caption keeps its full stop) */
+  function recAll(role,out){ var h=o.recHas; if(typeof h!=="function") return true; var us=out.units||[]; for(var i=0;i<us.length;i++){ var ok=false; try{ ok=!!h(role,us[i].key||us[i].c); }catch(e){ ok=false; }
+    if(!ok&&us[i].nm&&/\.$/.test(us[i].c)){ var alt=(us[i].key||us[i].c).replace(/\.$/,","); try{ ok=!!h(role,alt); }catch(e){ ok=false; } if(ok) us[i].key=alt; }   /* a name said "closing" is recorded only for the names heard most: the level way stands in for it (the caption keeps its full stop) */
     if(!ok) return false; } return true; }
+  /* number 33, the recorded men: "Roczen, ..." becomes "Ken Roczen, ..." once in a while in the talk: the recorded first name goes straight into the last one (o.recPair: both are there and the voice does not jump) */
+  function recWholeName(role,out){
+    var us=out.units||[], h=o.recPair, i; if(typeof h!=="function") return;
+    for(i=0;i<us.length;i++){ var u=us[i]; if(!u.nm||u.rid==null||!u.first||(i&&us[i-1].nm)||(us[i+1]&&us[i+1].nm)||!wnOk(u.rid)) continue; var ok=false; try{ ok=!!h(role,u.first+",",u.key||u.c); }catch(e){ ok=false; } if(!ok) continue;
+      us.splice(i,0,{c:u.firstC||u.first,s:u.first,key:u.first+",\u2060",k:[],nm:true,fn:true}); var cp=recCap(us); out.c=cp.c; out.s=cp.s; (out.parts=out.parts||[]).push({t:"w",rid:u.rid,w:1}); return; }
+  }
   function render(ev,role,ctx,strict){
     if(CARDEV[ev]&&!o.cards) return null;   /* no card talk: a war, the wild card, the kitty and the deadlock are not called */
     var P=parse(ev).filter(function(tp){ return tp.role===role&&eligible(tp,ctx); });
     if(!P.length) return null;
+    A.fillEv=ev;   /* number 33: is this talk, or a call of the action? */
     var now=A.now, rec={}; A.recent.forEach(function(id){ rec[id]=1; });
     /* a line that names a home rider never says he / him / his (a person is only ever "{you}") unless its template is tagged you */
     var humanRef=!!ctx.human||((ctx.facts&&ctx.facts.named)||[]).some(function(id){ var R=rider(id); return !!(R&&R.kind==="human"); }), solo=role==="A"&&!ctx.follow&&(ACTION[ev]||TALKSOLO[ev]);
@@ -1142,7 +1167,7 @@ function create(o){
           if(!out) continue;
           if(!out.c||/undefined|null|NaN|\{|\}/.test(out.c+out.s)) continue;
           var pp=pnPass(ev,tp,ctx,out,lvPreview(ev,tp.id,ctx)>=2); if(pp===false) continue; if(pp) out=pp;   /* mxann4: the person's name, as the rules allow */
-          if(REC){ if(recStand(out)||recLeadClash(ev,tp,ctx)||recUsed(ev,tp)||recListed(tp)||(ctx.follow&&ctx.call&&recEcho(out.c,ctx.call.text))) continue; recJoin(role,out,o.recHas); if(String(out.c).length>84||!recAll(role,out)) continue; }   /* number 28: a name and its words in one breath where they were recorded together; a unit the recording does not have makes the line give way to another; no recorded line runs over 7 s (12 characters a second) */
+          if(REC){ if(recStand(out)||recLeadClash(ev,tp,ctx)||recUsed(ev,tp)||recListed(tp)||(ctx.follow&&ctx.call&&recEcho(out.c,ctx.call.text))) continue; recJoin(role,out,o.recHas); if(String(out.c).length>84||!recAll(role,out)) continue; recWholeName(role,out); }   /* number 28: a name and its words in one breath where they were recorded together; a unit the recording does not have makes the line give way to another; no recorded line runs over 7 s (12 characters a second) */
           var heard=A.said[fnv(out.c)];
           if(heard!=null&&now-heard<SAIDMS){ if(PRI[EV[ev].p]>=3&&heard<fbAt&&!ctx.noRep){ fbAt=heard; fb={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units}; } continue; }
           var got={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units};
@@ -1248,7 +1273,7 @@ function create(o){
     if(A.race) (A.race.usedT=A.race.usedT||{})[out.tpl]=1;
     var low=out.text.toLowerCase(); HYPE.forEach(function(h){ if(low.indexOf(h)>=0) A.hype[h]=A.now; });
     (ctx.facts.named||[]).forEach(function(id){ A.named[id]=A.now; });
-    if(out.refs&&out.refs.length) ctx.facts.refs=out.refs; pnSaid(out.refs,ctx);   /* mxann4: who the line referred to, and how (the person's name rules) */
+    if(out.refs&&out.refs.length) ctx.facts.refs=out.refs; pnSaid(out.refs,ctx); wnSaid(out.parts);   /* mxann4: who the line referred to, and how (the person's name rules) */
     if(/\b(Hutch|Wes)\b/.test(out.text)) A.tk.handAt=A.now;   /* mxann4: one of them named the other (a hand-off): not again for a while */
     if(A.race&&it.budget&&!it.build&&!it.post) A.race.tokens-=1;
     if(A.race){ var lc=A.race.lineCount; lc[lapNo()]=(lc[lapNo()]||0)+1; }
@@ -1560,7 +1585,7 @@ function create(o){
       if(t.lostStart&&!youFresh("lostStart",c.facts)) delete t.lostStart;
       if(youFresh("placeNew",c.facts)){ t.placeNew=1; if(p===1) t.leadNew=1; }   /* "he leads" is a fact too: not again inside 90 s (the review) */
       if(p===1&&iB!=null&&iB>=0&&iB<=1.5) t.leadClose=1;   /* the intensity: his lead under pressure (a lead told while he is clear is not BIG) */
-      c.story={kind:"you",riders:[s],label:nameRec(id).full.c};
+      c.story={kind:"you",riders:[s],label:nameRec(id).whole.c};
       return c;
     };
   }
@@ -2428,7 +2453,7 @@ function create(o){
   /* two riders of one last name on today's list (the Lawrences, the Martins): "Lawrence is down in 12th" right after "Jett Lawrence was fastest" says nothing: these lines use the whole name then */
   function twin61(id){ var w=q61(), n=nameRec(id), k=w&&n&&!n.human?String(n.last.c).toLowerCase():""; if(!k) return false;
     return w.rows.some(function(x){ if(x.id===id) return false; var m=nameRec(x.id); return m?!m.human&&String(m.last.c).toLowerCase()===k:String(x.name||"").toLowerCase().split(" ").pop()===k; }); }
-  function full61(c){ if(c) ["last","last1","last2","last3"].forEach(function(k){ var v=c.slots[k]; if(v&&v.rid!=null&&twin61(v.rid)) c.slots[k]=nameRec(v.rid).full; }); return c; }
+  function full61(c){ if(c) ["last","last1","last2","last3"].forEach(function(k){ var v=c.slots[k]; if(v&&v.rid!=null&&twin61(v.rid)) c.slots[k]=nameRec(v.rid).whole; }); return c; }
 
   /* ---- the headline: who was fastest, and by how much ---- */
   function qOpenCtx61(){
@@ -3394,7 +3419,7 @@ function create(o){
       if(r.cut>0&&((m.d>0&&m.p<=r.cut&&m.p0>r.cut)||(m.d<0&&m.p>r.cut&&m.p0<=r.cut))) t.transfer=1;
       /* podium: on it now. top10: has just come INTO the top ten. near10: still outside it, 11th to 15th ("the top ten is coming") */
       if(m.d>0&&m.p<=3) t.podium=1; if(m.d>0&&m.p<=10&&m.p0>10) t.top10=1; if(m.d>0&&m.p>10&&m.p<=15) t.near10=1;
-      c.story={kind:"you",riders:[m.s],label:nameRec(id).full.c}; return c; };
+      c.story={kind:"you",riders:[m.s],label:nameRec(id).whole.c}; return c; };
   }
   function orderCtx(ev){
     var r=A.race, b=r.lap, cur=r.cur.slice(), prev=(r.prev||[]).slice(), ledRun=r.ledRun|0, gh=(r.gapHist||[]).slice(0,ev==="first_lap_order"?0:undefined),
@@ -3838,7 +3863,7 @@ function create(o){
     return JSON.parse(JSON.stringify(out)); }   /* said: the texts of the last 10 minutes (hashes), so a reload never repeats them */
   function restore(st,now){ if(!st||st.v!==1) return; if(now!=null) A.now=now; if(Array.isArray(st.recent)) A.recent=st.recent.slice(-12); if(st.age) for(var k in st.age) A.used[k]=A.now-(+st.age[k]||0); if(st.sit) for(var k2 in st.sit) A.sit[k2]=st.sit[k2]; if(st.said&&typeof st.said==="object") for(var h in st.said) A.said[h]=A.now-(+st.said[h]||0);
     if(st.mem&&typeof st.mem==="object"&&st.mem.v===1&&st.mem.jid) try{ A.mem=JSON.parse(JSON.stringify(st.mem)); }catch(e){} }   /* an older state without it restores as before; a ledger of another season is dropped on its first use (memL: the journal's id) */
-  function set(k,v){ if(k==="rec"){ setRec(v); return; } if(k==="recHas"){ o.recHas=typeof v==="function"?v:null; return; } if(k==="speed"||k==="chatter"||k==="era"||k==="lapMs") o[k]=v; if(k==="sayNames"){ sayNames=v||{}; A.names={}; } }
+  function set(k,v){ if(k==="rec"){ setRec(v); return; } if(k==="recHas"){ o.recHas=typeof v==="function"?v:null; return; } if(k==="recPair"){ o.recPair=typeof v==="function"?v:null; return; } if(k==="speed"||k==="chatter"||k==="era"||k==="lapMs") o[k]=v; if(k==="sayNames"){ sayNames=v||{}; A.names={}; } }
   /* brief 106 (the CEO: "After the race, the announcers keep talking about the race. It's already over."): the page has moved on from the race. Nothing live is said about it
      any more and its waiting lines are dropped; keep "round" = the podium shows (the round's and the season's lines stay), "season" = the champion shows (only those stay).
      Lines of another race stay. Returns true when the line being said now has to stop (the booth stops the voice, the caption goes) */
