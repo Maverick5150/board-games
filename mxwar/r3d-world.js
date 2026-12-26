@@ -16,6 +16,7 @@ import {glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
 import {dress,outdoorSteps} from "./r3d-outdoor.js";
 import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
 import {createCrew} from "./r3d-crew.js";
+import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course, PI=Math.PI;
 
@@ -94,7 +95,7 @@ function propsMesh(parts){ const t=propsTex(), m=new THREE.MeshBasicMaterial({ma
   return new THREE.Mesh(merge(parts),m); }
 /* tall feather flags on the floor beside the lanes (the four tall banners' art; the finish arch's mesh draws them): a bent pole, the cloth held along it. They stand where nobody rides and no lens is blocked for long */
 function featherFlags(C,f,lat0,ground,signs,lo){ const Co=CO(), o={}, out=[], put=[]; out.at=put; const F=C.layout&&C.layout.floor, steel=lin("#2c2f3a"), ct=Math.cos(f.th), st=Math.sin(f.th), want=lo?6:9; if(!ground||C.kind==="outdoor") return out;
-  for(let q=0;q<want*3&&put.length<want;q++){ const s=C.L*((q+0.62)/(want*3)), fr=Co.frame(C,s,o); for(const sd of [1,-1]){ const lat=sd*(fr.hw+2.1), x=fr.x-Math.sin(fr.th)*lat, z=fr.z+Math.cos(fr.th)*lat; if(F&&(x<F[0]+1||x>F[1]-1||z<F[2]+1||z>F[3]-1)) continue; const g=ground(x,z); if(-g.in<1.7||put.some(p=>Math.hypot(p[0]-x,p[1]-z)<15)||Math.hypot(x-f.x,z-f.z)<9) continue; put.push([x,z,g.y,fr.th]); break; } }
+  for(let q=0;q<want*3&&put.length<want;q++){ const s=C.L*((q+0.62)/(want*3)), fr=Co.frame(C,s,o); for(const sd of [1,-1]){ const lat=sd*(fr.hw+2.1), x=fr.x-Math.sin(fr.th)*lat, z=fr.z+Math.cos(fr.th)*lat; if(F&&(x<F[0]+1||x>F[1]-1||z<F[2]+1||z>F[3]-1)) continue; const g=ground(x,z); if(-g.in<1.7||C.exit&&C.exit.near(x,z)<4.5||put.some(p=>Math.hypot(p[0]-x,p[1]-z)<15)||Math.hypot(x-f.x,z-f.z)<9) continue; put.push([x,z,g.y,fr.th]); break; } }
   put.forEach((p,k)=>{ const H=3.5, W=0.78, nx=2, ny=5, pg=steelPart(new THREE.CylinderGeometry(0.02,0.03,H,3,1,true),steel); xf(pg,0,H/2,0); const cg=new THREE.PlaneGeometry(W,H-0.5,nx,ny), P=cg.attributes.position, uv=cg.attributes.uv, r=propsUV(PROPS.ban[k%4]), cl=[], c=new Float32Array(P.count*3).fill(1.15);
     for(let i=0;i<P.count;i++){ const u=P.getX(i)/W+0.5, v=P.getY(i)/(H-0.5)+0.5, cut=u*Math.max(0,0.30-v)*1.6; P.setXYZ(i,u*W*(0.72+0.28*Math.sin(v*PI)),0.45+v*(H-0.5)+cut,0); uv.setXY(i,r[0]+(r[2]-r[0])*u,r[1]+(r[3]-r[1])*v); cl.push(u*1.5); } cg.setAttribute("color",new THREE.BufferAttribute(c,3));
     const a=p[3]+PI/2, dx=p[0]-f.x, dz=p[1]-f.z, lx=dx*ct+dz*st, lz=-dx*st+dz*ct, ry=-(a-f.th); xf(pg,lx,p[2]-(f.y||0),lz,0,ry,0); xf(cg,lx,p[2]-(f.y||0),lz,0,ry,0); cg.userData.cl=cl; cg.userData.dir=[Math.sin(ry),Math.cos(ry)]; pg.userData.fk=cg.userData.fk=k+1; out.push(pg,cg); if(signs) signs.push({x:p[0],z:p[1],hw:0.4,tx:Math.cos(a),tz:Math.sin(a),h:3.4}); }); return out; }   /* the props texture is shared: never freed with a gate or a world */
@@ -207,7 +208,8 @@ function speedway(C,look,q,root,ctx){
     op.push(inn[0],inn[1],inn[2],out[0],out[1],out[2],wall[0],wall[1],wall[2]); const g=lin("#3a3b40"), w=lin("#d9d9de"); oc.push(g[0],g[1],g[2],g[0]*1.1,g[1]*1.1,g[2]*1.1,w[0],w[1],w[2]); }
   for(let i=0;i<segs;i++){ const a=i*3; oi.push(a,a+3,a+1,a+1,a+3,a+4,a+1,a+4,a+2,a+2,a+4,a+5); }
   const og=new THREE.BufferGeometry(); og.setAttribute("position",new THREE.Float32BufferAttribute(op,3)); og.setAttribute("color",new THREE.Float32BufferAttribute(oc,3)); og.setIndex(oi); og.computeVertexNormals();
-  root.add(new THREE.Mesh(og,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+  const EX=exitPlace(C,{hf:(x,z)=>hf(x,z)-0.15});   /* number 13: the pit road the riders leave by (part of this mesh) */
+  root.add(new THREE.Mesh(EX?merge([og].concat(roadParts(EX))):og,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
   /* the grandstand along the front stretch (south), with the crowd */
   const gsW=900, gs=new THREE.Mesh(new THREE.PlaneGeometry(gsW,60),new THREE.MeshLambertMaterial({map:(()=>{ const t=crowdTex(q.lo,true); t.repeat.set(gsW/(CROWD.cols*CROWD.seat),60/(CROWD.rows*CROWD.row)); return t; })(),side:THREE.DoubleSide}));
   gs.position.set(cx,22,cz+B+40+28); gs.rotation.x=-0.78; root.add(gs);
@@ -225,12 +227,12 @@ function speedway(C,look,q,root,ctx){
   lake.rotation.x=-Math.PI/2; lake.scale.set(1.6,1,1); lake.position.set(cx+60,0.02,cz-220); root.add(lake);
   /* palms and light towers round the track */
   const R=rngf(4242), palms=[], towers=[];
-  for(let k=0;k<400&&palms.length<(q.lo?30:70);k++){ const x=cx+(R()-0.5)*520, z=cz+(R()-0.5)*360; if(!clear(C,x,z,12)) continue; palms.push([x,z,0.8+R()*0.6]); }
+  for(let k=0;k<400&&palms.length<(q.lo?30:70)-(EX?5:0);k++){ const x=cx+(R()-0.5)*520, z=cz+(R()-0.5)*360; if(!clear(C,x,z,12)||EX&&(EX.near(x,z)<7||EX.yard(x,z))) continue; palms.push([x,z,0.8+R()*0.6]); }
   const palm=merge([xf(paint(new THREE.CylinderGeometry(0.22,0.34,9,6),lin("#6b5238")),0,4.5,0)].concat([0,1,2,3,4,5,6].map(i=>{ const g2=paint(new THREE.ConeGeometry(0.7,4.2,4),lin("#3c6b2c")); g2.rotateZ(Math.PI/2.2); g2.translate(2.0,0,0); g2.rotateY(i/7*Math.PI*2); g2.translate(0,9,0); return g2; })));
   const pm=new THREE.InstancedMesh(palm,new THREE.MeshLambertMaterial({vertexColors:true}),palms.length), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), V=new THREE.Vector3(), S=new THREE.Vector3();
   palms.forEach((p,i)=>{ Q.setFromAxisAngle(new THREE.Vector3(0,1,0),p[0]); V.set(p[0],0,p[1]); S.set(p[2],p[2],p[2]); M.compose(V,Q,S); pm.setMatrixAt(i,M); }); pm.instanceMatrix.needsUpdate=true; root.add(pm);
   const glows=[];
-  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, x=cx+Math.cos(a)*150, z=cz+Math.sin(a)*95; if(!clear(C,x,z,8)) continue; towers.push([x,z]); glows.push([x,31,z,10]); }
+  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, x=cx+Math.cos(a)*150, z=cz+Math.sin(a)*95; if(!clear(C,x,z,8)||EX&&(EX.near(x,z)<6||EX.yard(x,z))) continue; towers.push([x,z]); glows.push([x,31,z,10]); }
   const tg=paint(new THREE.CylinderGeometry(0.35,0.5,30,6),lin("#3a3c44")); tg.translate(0,15,0);
   const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
   /* stadium-style lights along the far grandstand roof */
@@ -279,11 +281,12 @@ export function* buildWorldSteps(C,look,q){
   const GR=props.ground, gAt=(x,z)=>GR.exact(x,z), signs=ctx.signs||(C.kind==="stadium"?ctx.signs=[]:null);
   const fin=finishBuild(C,look,gAt,signs,!!q.lo); root.add(fin.grp);
   yield "world:crew";   /* [live] */
-  const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs}); root.add(crew.mesh);
+  const exit=exitPlace(C,{ground:GR,hf:ctx.hf,road:ctx.exitRoad});   /* (the place was chosen before the wall, the fences and the blocks were made: C.exit; now its heights and its lenses) */
+  const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs,exit:exit}); root.add(crew.mesh);
   const around=info&&info.frame, frame=function(dt,tw,cam,T,lap,len,num,RST,Li,done){ windFrame(dt,tw,cam,RST); if(around) around(dt,tw,cam,T,lap,len,num,RST,Li,done); };
   /* (brief 84's rule for brief 93's things) at every cut, live or in a replay: whoever and whatever of ours stands between the lens and the riders' way (CAMS.way) is left out until the next one */
   const after0=info&&info.after, eyeL=new THREE.Vector3(1e9,0,0); let shotL=null; const after=function(cam,tgt,shot,way){ if(after0) after0(cam,tgt,shot,way); const p=cam.position, on=shot===shotL&&eyeL.distanceToSquared(p)<9; eyeL.copy(p); if(on) return; shotL=shot; const w=way?way():null; crew.clear(p,w); fin.clear(p,w); props.clear(p,w); };
-  return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
+  return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,exit:exit,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
 }
 
 /* the helpers the old one-file module exported: still importable from here (they live in r3d-util.js now) */

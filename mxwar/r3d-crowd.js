@@ -81,6 +81,7 @@ export function seatCards(o){
         const fr=front?front[Math.min(front.length-1,line.length)]:-1; let id=0; for(let k=0;k<6;k++){ id=R()<0.07?PPL.kid[(R()*2)|0]:(R()*14)|0; if(id!==prev&&id!==fr) break; } prev=id; line.push(id);
         if(grp>0) grp--; else { col=-1; if(R()<0.07){ grp=1+((R()*4)|0); col=[7,9,5,0,3,2,10,7,13,14][(R()*10)|0]; } }   /* friends who came in the same colour */
         const sh=col>=0?col:pickI(PAL.shirt,R,0,PAL.shirt.length), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(o.band,t,rf,L.len);
+        if(o.skip&&o.skip(x,z)) continue;   /* (number 13: the mouth of the riders' tunnel) */
         P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
     front=line; }
   const n=P.length/4, g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3)); g.setIndex([0,1,2,0,2,3]);

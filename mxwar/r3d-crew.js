@@ -6,7 +6,7 @@
    createCrew(C, look, q, {ground(x, z) -> {y, in}}) -> {mesh, frame(dt, tw, T, RST, cam), flagman({marshal}) -> {grp, wave(t, amp), setTex(tex)} (the API of flaggerBuild), stats()} */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
-import {lin,clamp,rngf} from "./r3d-util.js";
+import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const HIP=0.93, KNEE=0.50, SHO=1.44, ELB=1.15, SHZ=0.215;
@@ -58,19 +58,24 @@ const VEST=["#ff6a12","#ff6a12","#d8e020"], SHIRT=["#1d2a4a","#3a3d46","#7a1f24"
 const FEET=[0.4,0,-0.4,0,0,0.4,0,-0.4], STEEP=0.40;
 function rise(ground,x,z){ let a=ground(x,z).y, b=a; for(let k=0;k<8;k+=2){ const y=ground(x+FEET[k],z+FEET[k+1]).y; if(y<a) a=y; else if(y>b) b=y; } return b-a; }
 function steep(ground,x,z){ return rise(ground,x,z)>STEEP; }
-function posts(C,look,q,ground,avoid){
+function posts(C,look,q,ground,avoid,exit){
   const Co=CO(), o={}, L=C.L, out=[], R=rngf(4177+Math.round(L)), outd=C.kind==="outdoor", add=(k,x,z,th,extra)=>{ out.push(Object.assign({k,x,z,th},extra||{})); };
   /* a free place beside the lane at s: `off` metres outside its edge, clear of every other lane by `room`, nobody within 7 m, ground to stand on */
-  const place=(s,offs,room,near)=>{ for(const off of offs) for(const sd of near||[1,-1]){ const f=Co.frame(C,s,o), lat=sd*(f.hw+off), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat, F=C.layout&&C.layout.floor; if(F&&!outd&&(x<F[0]+0.6||x>F[1]-0.6||z<F[2]+0.6||z>F[3]-0.6)) continue; const g=ground(x,z); if(-g.in<room) continue; if(out.some(p=>Math.hypot(p.x-x,p.z-z)<7)||(avoid||[]).some(p=>Math.hypot(p.x-x,p.z-z)<(p.hw||0)+2.6)||steep(ground,x,z)) continue; return {x,z,th:Math.atan2(-Math.cos(f.th)*sd,Math.sin(f.th)*sd),s,sd}; } return null; };
+  const place=(s,offs,room,near)=>{ for(const off of offs) for(const sd of near||[1,-1]){ const f=Co.frame(C,s,o), lat=sd*(f.hw+off), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat, F=C.layout&&C.layout.floor; if(F&&!outd&&(x<F[0]+0.6||x>F[1]-0.6||z<F[2]+0.6||z>F[3]-0.6)) continue; const g=ground(x,z); if(-g.in<room||C.exit&&C.exit.near(x,z)<(outd?4.2:3.4)) continue; if(out.some(p=>Math.hypot(p.x-x,p.z-z)<7)||(avoid||[]).some(p=>Math.hypot(p.x-x,p.z-z)<(p.hw||0)+2.6)||steep(ground,x,z)) continue; return {x,z,th:Math.atan2(-Math.cos(f.th)*sd,Math.sin(f.th)*sd),s,sd}; } return null; };
   const n=outd?10:7; for(let i=0;i<n;i++){ for(let q2=0;q2<8;q2++){ const s=L*((i+0.35)/n)+q2*3.5, p=place(s,[1.35,1.8],1.05); if(p){ add("post",p.x,p.z,p.th,{s:p.s,sd:p.sd}); break; } } }
   const J=C.feats.filter(f=>f.k==="jump"||f.k==="step"||f.k==="rhythm").sort((a,b)=>(b.big?1:0)-(a.big?1:0)||(b.h||0)-(a.h||0)); let np=0; for(const f of J){ if(np>=(outd?5:4)) break; for(const ds of [f.to-2,f.to+4,(f.from+f.to)/2]){ const p=place(ds,[2.0,2.6,1.6],1.4); if(p){ add("photo",p.x,p.z,p.th,{s:p.s,sd:p.sd}); np++; break; } } }
   { let nb=0; for(let s=18;s<70&&nb<3;s+=5.5){ const p=place(s,[1.5,2.0],1.2); if(p){ add("board",p.x,p.z,p.th,{s:p.s,sd:p.sd}); nb++; } } }
-  out.forEach((p,i)=>{ p.c=lin(p.k==="post"?VEST[i%3]:SHIRT[(R()*SHIRT.length)|0]); p.tr=p.k==="post"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; }); return out; }
+  /* number 13: the marshal at the way out (r3d-exitgate.js): beside the mouth, on the side they do not come from, clear of their way and of every lane, on level ground, not right before the lens that looks at them */
+  if(exit){ const g=exit.gate, l=exit.lane, c=Math.cos(g.th), s=Math.sin(g.th), P=exit.P, m=P[Math.max(0,Math.round(exit.kind==="tunnel"?(exit.L-14)/0.5:g.i-8))], from=Math.sign(-(m.x-g.x)*s+(m.z-g.z)*c)||1, LE=exit.lenses||[]; let b=null;
+    for(const far of [3.5,0]) for(const sd of [-from,from]) for(const [a,w] of l?[[0.4,3.3],[-0.4,3.5],[1.2,3.4],[2.2,3.4]]:[[-1.15,3.35],[-1.7,3.3],[-0.75,3.7],[-0.8,4.3],[-1.6,4.3],[-0.8,5.2],[-1.8,5.2]]){ if(b) break; const x=g.x+c*a-s*w*sd, z=g.z+s*a+c*w*sd; if(ground(x,z).in>-0.35||exit.near(x,z)<1.7||LE[0]&&Math.hypot(LE[0].x-x,LE[0].z-z)<far||far&&steep(ground,x,z)) continue; b={x,z,sd}; }
+    if(b) add("usher",b.x,b.z,Math.atan2(m.z-b.z,m.x-b.x),{sd:b.sd}); }
+  out.forEach((p,i)=>{ p.c=lin(p.k==="usher"?VEST[0]:p.k==="post"?VEST[i%3]:SHIRT[(R()*SHIRT.length)|0]); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; }); return out; }
 
 export function createCrew(C,look,q,opt){
-  const ground=opt.ground, lo=!!q.lo, U={uT:{value:0}}, geo=figure(lo), mat=crewMat(U), A=posts(C,look,q,ground,opt.avoid), MAXN=A.length+2, AT=["iP","iL","iT","iR","iQ","iC"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
+  const ground=opt.ground, lo=!!q.lo, U={uT:{value:0}}, geo=figure(lo), mat=crewMat(U), A=posts(C,look,q,ground,opt.avoid,opt.exit), MAXN=A.length+2, AT=["iP","iL","iT","iR","iQ","iC"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
   const mesh=new THREE.Mesh(geo,mat); mesh.name="mx-crew"; mesh.frustumCulled=false; geo.instanceCount=0; const PXM=13, Co=CO(), ST={drawn:0,runs:0,steps:0};
   /* a person: home, where he is now, his pose (every number is eased toward what he wants) */
+  const API={ex:null};   /* (number 13: ex() -> VIEW.exit, who comes to the way out next: r3d-cams.js sets it) */
   const mk=(d,i)=>({k:d.k,x0:d.x,z0:d.z,th0:d.th,x:d.x,z:d.z,y:0,th:d.th,s:d.s||0,sd:d.sd||1,c:d.c,tr:d.tr||0,ph:d.ph||0,w:d.w||1,v:0,gait:0,cr:0,crT:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,bP:0.1,bA:0.12,bE:0.25,fl:0,flT:0,item:d.k==="photo"?CAMERA:d.k==="board"?BOARD:d.k==="post"?FLAGS.yellow:0,near:-1,nd:99,job:null,tx:d.x,tz:d.z,hop:0,wait:0,up:0,i:i,on:true,yG:NaN,r:d.k==="photo"||d.k==="board"?1.6:2.6,see:-1});
   const P=A.map(mk), F=[]; for(const p of P) p.yG=ground(p.x,p.z).y;
   /* the starter on his stand and the marshal at a fall: race3d.js places and waves them as before */
@@ -90,10 +95,11 @@ export function createCrew(C,look,q,opt){
   function live(p,dt,tw,RST){
     /* who comes by: the nearest rider, looked for every fourth frame */
     if(RST&&(turn+p.i)%4===0){ let b=-1, bd=1e9; for(let i=0;i<RST.length;i++){ const st=RST[i]; if(!st||st.visible===false) continue; const cr=st.crash, dx=(cr?cr.hx:st.x)-p.x, dz=(cr?cr.hz:st.z)-p.z; let d=dx*dx+dz*dz; if(p.job&&i===p.job.i) d*=0.04; else if(!cr){ const ap=-(dx*Math.cos(st.th)+dz*Math.sin(st.th)); if(ap<0) d*=2.2; } if(d<bd){ bd=d; b=i; } } p.near=b; p.nd=Math.sqrt(bd); }
+    if(p.k==="usher"){ const X=API.ex?API.ex():null, n2=X&&X.on?X.next():-1; if(n2>=0&&RST&&RST[n2]&&RST[n2].visible!==false){ p.near=n2; p.go=1; } else p.go=0; }   /* (who comes next is his man) */
     const st=RST&&p.near>=0?RST[p.near]:null, tx=st?(st.crash?st.crash.hx:st.x):p.x+Math.cos(p.th0)*9, tz=st?(st.crash?st.crash.hz:st.z):p.z+Math.sin(p.th0)*9, ty=st?st.y+0.9:p.y+1.4, dx=tx-p.x, dz=tz-p.z, d=Math.sqrt(dx*dx+dz*dz);
     /* walking: to a job, back home, a step back from a bike that comes too close */
     if(p.hop>0){ p.hop-=dt; if(p.hop<=0&&!p.job){ p.tx=p.x0; p.tz=p.z0; } } else if(st&&!st.crash&&!p.job&&d<2.7&&st.v>5&&Math.abs(-dx*Math.sin(st.th)+dz*Math.cos(st.th))<1.75){ p.hop=1.3+0.5*p.w; ST.steps++; const l=d||1, bx=p.x-dx/l*0.95, bz=p.z-dz/l*0.95; if(ground(bx,bz).in<-0.6&&!steep(ground,bx,bz)){ p.tx=bx; p.tz=bz; } }
-    if(p.wait>0) p.wait-=dt; const wx=p.tx-p.x, wz=p.tz-p.z, wd=Math.sqrt(wx*wx+wz*wz), go=wd>0.12&&p.wait<=0, vT=go?Math.min(p.job?5.2:p.hop>0?2.6:1.5,wd*3):0; p.v=E(p.v,vT,Math.min(1,dt*6)); let face; if(p.v>0.1&&wd>1e-3){ const m=Math.min(wd,p.v*dt); p.x+=wx/wd*m; p.z+=wz/wd*m; p.gait+=m*(p.v>2.5?2.7:3.9)*(p.hop>0&&!p.job?-1:1); const g=ground(p.x,p.z).y; p.yG=E(p.yG,g,Math.min(1,dt*12)); face=p.hop>0&&!p.job?Math.atan2(dz,dx):Math.atan2(wz,wx); } else { const a=Math.atan2(dz,dx), da=wrap(a-p.th0); face=p.job?a:p.th0+clamp(da,-1.15,1.15)*(d<40?1:0.3); }
+    if(p.wait>0) p.wait-=dt; const wx=p.tx-p.x, wz=p.tz-p.z, wd=Math.sqrt(wx*wx+wz*wz), go=wd>0.12&&p.wait<=0, vT=go?Math.min(p.job?5.2:p.hop>0?2.6:1.5,wd*3):0; p.v=E(p.v,vT,Math.min(1,dt*6)); let face; if(p.v>0.1&&wd>1e-3){ const m=Math.min(wd,p.v*dt); p.x+=wx/wd*m; p.z+=wz/wd*m; p.gait+=m*(p.v>2.5?2.7:3.9)*(p.hop>0&&!p.job?-1:1); const g=ground(p.x,p.z).y; p.yG=E(p.yG,g,Math.min(1,dt*12)); face=p.hop>0&&!p.job?Math.atan2(dz,dx):Math.atan2(wz,wx); } else { const a=Math.atan2(dz,dx), da=wrap(a-p.th0); face=p.job?a:p.th0+clamp(da,-1.15,1.15)*(d<40?1:0.3); if(p.k==="usher"&&p.go) face=a; }
     p.y=p.yG; { const df=wrap(face-p.th), r=(p.v>0.6?7:p.k==="photo"?3.4:2.2)*dt; p.th=wrap(p.th+clamp(df*Math.min(1,dt*7),-r,r)); }
     const seen=wrap(Math.atan2(dz,dx)-p.th), k6=Math.min(1,dt*7), k3=Math.min(1,dt*3.2), idle=Math.sin(tw*0.43*p.w+p.ph), id2=Math.sin(tw*0.27*p.w+p.ph*2.1); p.hy=E(p.hy,clamp(seen,-1.15,1.15)*(d<60?0.86:0.2)+0.12*id2,k6); p.hp=E(p.hp,clamp(Math.atan2(ty-p.y-1.65,Math.max(1,d)),-0.6,0.6),k3); p.tw=E(p.tw,clamp(seen*0.32,-0.4,0.4),k3);
     const walk=p.v>0.4, sw=Math.sin(p.gait)*Math.min(1,p.v/2);
@@ -103,6 +109,7 @@ export function createCrew(C,look,q,opt){
       else if(st&&d<9&&!walk) lean=-0.05; }
     else if(p.k==="photo"){ const close=st&&d<26; cr=close?0.62+0.06*id2:0.10; aP=close?1.42:0.55; aE=close?1.78:1.5; aA=0.10; bP=close?1.50:0.6; bE=close?1.62:1.4; bA=-0.10; lean=close?0.20:0.10; p.hp*=0.8; }
     else if(p.k==="board"){ if(st&&!st.crash&&d<24&&d>3) p.up=2.2; if(p.up>0) p.up-=dt; const u=p.up>0; aP=u?2.72+0.10*Math.sin(tw*3.1+p.ph):0.12; aE=u?0.20:0.22; aA=u?0.05:0.12; bP=u?0.5:0.9; bE=u?1.0:1.3; bA=0.25; lean=u?0.10:0.03; }
+    else if(p.k==="usher"&&p.go&&d<46&&!walk){ /* the near arm sweeps from the rider to the mouth: this way, in; the other one is up and keeps them coming */ const u0=(tw*0.78+p.ph)%1, u=u0<0.62?sstep(0,0.62,u0):1-sstep(0.62,1,u0), sP=1.62*(1-u)+0.12, sA=0.16+1.28*u, sE=0.14+0.55*Math.sin(u*PI)*(u0<0.62?0.5:1), w=tw*4.4+p.ph, hP=2.35+0.35*Math.sin(w), hA=0.28+0.16*Math.sin(w*0.5), hE=0.45+0.40*Math.sin(w+0.9); if(p.sd>0){ aP=sP; aA=sA; aE=sE; bP=hP; bA=hA; bE=hE; } else { bP=sP; bA=sA; bE=sE; aP=hP; aA=hA; aE=hE; } lean=0.05+0.05*u; p.tw=E(p.tw,(p.sd>0?1:-1)*0.45*u,k6); }
     if(p.hop>0&&!p.job&&p.k!=="photo"){ bP=1.1; bA=0.7; bE=0.5; lean=-0.16; }
     if(walk){ lean=p.v>2.5?0.24:0.07; bP=-sw*0.9; bE=p.v>2.5?1.35:0.4; bA=0.12; if(p.k!=="board"&&p.k!=="photo"){ aP=sw*0.8+0.2; aE=p.v>2.5?1.35:0.8; } cr=0; }
     p.aP=E(p.aP,aP,Math.min(1,dt*(fl>1?16:7))); p.aA=E(p.aA,aA,Math.min(1,dt*(fl>1?18:7))); p.aE=E(p.aE,aE,k6); p.bP=E(p.bP,bP,k6); p.bA=E(p.bA,bA,k6); p.bE=E(p.bE,bE,k6); p.lean=E(p.lean,lean,k6); p.cr=E(p.cr,cr,k3); p.fl=E(p.fl,fl,k3); }
@@ -129,6 +136,6 @@ export function createCrew(C,look,q,opt){
     for(const p of F){ if(!p.grp.visible){ p.vis=0; continue; } if(p.k!=="fall"||!runIn(p,dt)) waveMan(p,dt||0.016,tw); if(inPic(p)) write(p,n++,tw); }
     geo.instanceCount=n; mesh.visible=n>0; ST.drawn=n; if(n) for(const a of BUF){ a.clearUpdateRanges(); a.addUpdateRange(0,n*4); a.needsUpdate=true; } }
   /* at a cut: whoever stands between the lens and the riders, or right before a lens that stands still (7 m: a man's back), is left out for this whole shot (nobody pops in or out during one) */
-  function clear(e,way){ let n=0; const still=!!(way&&way.n); for(const p of P){ p.hid=still&&(p.x-e.x)*(p.x-e.x)+(p.z-e.z)*(p.z-e.z)<49||inTheWay(e,way,p.x,p.z,p.k==="post"?0.6:0.45,p.y,p.y+(p.k==="post"||p.k==="board"?2.35:1.85))?1:0; n+=p.hid; } ST.hid=n; return n; }
+  function clear(e,way){ let n=0; const still=!!(way&&way.n); for(const p of P){ if(p.k==="usher"){ p.hid=(p.x-e.x)*(p.x-e.x)+(p.z-e.z)*(p.z-e.z)<6.8?1:0; n+=p.hid; continue; }   /* (number 13: he belongs in the picture of the way out: he stands on the side nobody comes from) */ p.hid=still&&(p.x-e.x)*(p.x-e.x)+(p.z-e.z)*(p.z-e.z)<49||inTheWay(e,way,p.x,p.z,p.k==="post"?0.6:0.45,p.y,p.y+(p.k==="post"||p.k==="board"?2.35:1.85))?1:0; n+=p.hid; } ST.hid=n; return n; }
   function reset(){ SEEN.clear(); for(const p of P){ p.hid=0; p.x=p.x0; p.z=p.z0; p.th=p.th0; p.tx=p.x0; p.tz=p.z0; p.job=null; p.hop=0; p.v=0; p.yG=ground(p.x,p.z).y; p.up=0; } }
-  return {mesh,frame,flagman,reset,clear,people:P,flagmen:F,stats:()=>({people:P.length,drawn:ST.drawn,tris:geo.userData.tris,runs:ST.runs,steps:ST.steps,hid:ST.hid||0})}; }
+  return Object.assign(API,{mesh,frame,flagman,reset,clear,people:P,flagmen:F,stats:()=>({people:P.length,drawn:ST.drawn,tris:geo.userData.tris,runs:ST.runs,steps:ST.steps,hid:ST.hid||0})}); }

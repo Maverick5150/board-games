@@ -728,7 +728,8 @@ function riderStep(i,s,d,dtc,t,F){
     else r.rv=0;
     if(F.rev<=0&&r.blip<=0){ r.rev=0.35+(0.3+0.9*F.tens)*Math.random(); r.blip=(4+Math.random()*8)*(1-F.tens)+(0.7+Math.random()*1.8)*F.tens; r.gasp=0.2; }
     if(F.rev<=0&&r.rev>0){ rpmT=6200+F.tens*3400*Math.min(1,r.rev/0.5)+1500*Math.sin(t*9+i); load=0.8; }
-  } else { r.rv=0; rpmT=gearRpm(r,sp); if(sp<0.35&&!air){ load=0.2; rpmT=IDLE+110*Math.sin(t*2.1+i); } }
+  } else { r.rv=0; rpmT=gearRpm(r,sp); if(sp<0.35&&!air){ load=0.2; rpmT=IDLE+110*Math.sin(t*2.1+i); }
+    if(s.home&&!air){ rpmT=1800+290*Math.min(sp,14)+900*clamp(acc2/2.2,0,1)+90*Math.sin(t*2.6+i*1.9); load=0.15+0.20*thr+0.16*clamp(acc2/2.2,0,1); r.cut=0; r.flick=0; r.blip-=dtc; if(r.blip<=0){ r.blip=3.5+Math.random()*8; r.rev=0.22+0.16*Math.random(); } } }   // number 13: he rolls home: the gas nearly shut, low revs, a short blip now and then
   if(!gate) rpmT*=1+0.012*Math.sin(t*3.1+i*1.7)+0.008*Math.sin(t*7.3+i*0.9);
   if(F.launch){ rpmT=Math.max(rpmT,10400-300*launchT); load=1; }
   if(air){ r.air+=dtc; if(r.air<0.14){ load=0.04; rpmT=rpmT*0.84; } else { rpmT=Math.min(REDL+400,rpmT+2900); load=0.9; } } else r.air=0;
@@ -743,12 +744,12 @@ function riderStep(i,s,d,dtc,t,F){
   if(s.sand>0.3&&!air&&!gate&&sp>2){ rpmT*=1-0.1*s.sand; load=Math.max(load,0.85); }   // deep sand: the engine lugs
   if(r.rev>0){ r.rev-=dtc; rpmT+=1500*Math.min(1,r.rev/0.1); }
   r.lim=0; if(rpmT>REDL-200&&(air||F.launch||gate)){ rpmT=REDL-200+((tick&1)?600:-200); r.lim=1; }
-  if(F.fin) rpmT=Math.max(IDLE,rpmT*0.7);
+  if(F.fin&&!F.home) rpmT=Math.max(IDLE,rpmT*0.7);
   r.rpm+=(rpmT-r.rpm)*(1-Math.exp(-dtc/(rpmT>r.rpm?0.07:0.15)));
   r.load=load; r.sp=sp; if(r.cut>0) r.cut-=dtc;
   /* the decel burble: the throttle shuts at speed with the revs up (a corner entry): three to seven pops; the 2-stroke cracks higher */
   if(r.popCool>0) r.popCool-=dtc;
-  if(!gate&&!air&&!F.fin&&r.pops<=0&&r.popCool<=0&&r.thrS>0.55&&thr<0.18&&r.rpm>7000&&sp>7){ r.pops=(r.two?4:3)+((Math.random()*4)|0); r.popT=0.03+Math.random()*0.05; r.popCool=1.3; }
+  if(!gate&&!air&&(!F.fin||F.home&&!s.home)&&r.pops<=0&&r.popCool<=0&&r.thrS>0.55&&thr<0.18&&r.rpm>7000&&sp>7){ r.pops=(r.two?4:3)+((Math.random()*4)|0); r.popT=0.03+Math.random()*0.05; r.popCool=1.3; }
   if(r.pops>0){ r.popT-=dtc;
     if(r.popT<=0){ var gdp=gdOf(d)*(i===F.subj?1.5:1); if(gdp>0.1) pop(C,t,AMP.pop*Math.min(1,gdp)*(0.55+0.45*Math.random())*F.eK,gLat,d,vOf[i]>=0?voices[vOf[i]]:null,r.two); r.pops--; r.popT=0.06+Math.random()*0.14; } }
   /* the upshift flick: a small crack on the hard shifts */
@@ -773,7 +774,7 @@ function ctrl(I,dtc){
   lastMode=mode;
   if(fin) finT+=dtc; else finT=0;
   if(!gate&&!fin){ if(I.clock>0.0004) stallT=0; else stallT+=dtc; }
-  var launch=launchT<2.1&&!fin, stalled=stallT>0.6, eK=fin?clamp(1-(finT-0.6)/3.4,0,1):1, tens=gate?clamp((gateT-2.5)/9,0,1):0;
+  var launch=launchT<2.1&&!fin, stalled=stallT>0.6, eK=fin?clamp(1-(finT-0.6)/3.4,I.home?0.6:0,1):1, tens=gate?clamp((gateT-2.5)/9,0,1):0;
   /* brief 84 (the CEO: "When the riders fall, the announcers voice should be amplifier"): under the call of a fall the engines step back (E.fallDuck: 0.1 s down, 0.7 s back up), on top of the mixer's own duck;
      the crowd does not: its gasp and its swell come through. Every engine level is a multiple of eK, so nothing else has to know. */
   { var fdT=wall()<fdEnd?fdK:1; fdV+=(fdT-fdV)*(1-Math.exp(-dtc/(fdT<fdV?0.10:0.70))); if(fdT===1&&fdV>0.995) fdV=1; eK*=fdV; }
@@ -789,7 +790,7 @@ function ctrl(I,dtc){
   var rt=(roarK>0&&wall()<roarEnd)?roarK:0;
   roarV+=(rt-roarV)*(1-Math.exp(-dtc/(rt>roarV?0.15:0.8))); if(rt===0&&roarV<0.003) roarV=0;
   var F=I._F||(I._F={});   // (the frame's flags, one object kept on the caller's: nothing allocated per update)
-  F.C=C; F.gate=gate; F.launch=launch; F.fin=fin; F.stalled=stalled; F.replay=!!I.replay; F.P2=P2; F.tens=tens; F.eK=eK; F.rev=gate?(I.rev||0):0; F.revSec=I.revSec||0; F.revL=I.revLen||2.2; F.subj=subj;
+  F.C=C; F.gate=gate; F.launch=launch; F.fin=fin; F.home=!!I.home; F.stalled=stalled; F.replay=!!I.replay; F.P2=P2; F.tens=tens; F.eK=eK; F.rev=gate?(I.rev||0):0; F.revSec=I.revSec||0; F.revL=I.revLen||2.2; F.subj=subj;
   /* riders: distance to the camera, crashes, the pack */
   var near=0, vsum=0, any=0, ri;
   for(i=0;i<N;i++){

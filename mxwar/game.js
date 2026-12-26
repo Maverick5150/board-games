@@ -1605,7 +1605,7 @@ function trackShow(){
   holdUI();
   /* 3D: the 2D track keeps the clock running (live) without drawing; the 3D view draws while the race is on screen or only covered by the battle board, and
      rests under the results; while the view is still loading (the first race of a visit) the flat track is not shown, so it does not flash before the 3D race */
-  if(race3D()||v3state==="loading"&&want3D()&&(hold3D()||!ui.rc)){ if(T){ T.setLive(on&&bLive()); T.show(false); bRanNow(T); } if(V3&&race3D()) V3.show(on&&!resultsOpen()); return; }   /* (hold3D: the clock waits for the picture: the view loading or warming) */
+  if(race3D()||v3state==="loading"&&want3D()&&(hold3D()||!ui.rc)){ if(T){ T.setLive(on&&bLive()); T.show(false); bRanNow(T); } if(V3&&race3D()&&!(on&&resultsOpen()&&V3.rolling&&V3.rolling())) V3.show(on&&!resultsOpen()); return; }   /* (hold3D: the clock waits for the picture: the view loading or warming) */
   if(V3) V3.show(false);
   if(!T) return; T.setLive(on&&(!beatRace()||!document.hidden)); T.show(on&&!boardOpen()); bRanNow(T);
 }
@@ -2794,7 +2794,7 @@ var COND=['600 1em "MXW Barlow Condensed"','700 1em "MXW Barlow Condensed"'];
 function condReady(fn){ try{ var F=document.fonts; if(!F||!F.load) return; var need=COND.filter(function(c){ return !F.check(c); }); if(need.length) Promise.all(need.map(function(c){ return F.load(c); })).then(function(){ fn(); },function(){}); }catch(e){} }
 function openResults(e,simmed){
   var T=track(); if(T) T.show(false);
-  if(V3) V3.show(false);   /* the 3D race rests under the results */
+  if(V3&&!(!simmed&&race3D()&&V3.rollOut&&V3.rollOut(25))) V3.show(false);   /* the 3D race rests under the results (number 13: once the last riders have left the track) */
   if(boardOpen()) sheetClose($("boardBox"),"go");
   var c=G.cal[e.ri], me=G.humans, order=e.order, rcStats=G.last||{}, rw=resultWords(e,order,me);
   var head='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(e.ri+1)+" · "+esc(c.city||c.venue)+(simmed?" · simmed":"")+'</span>'+

@@ -130,12 +130,25 @@ export function workStep(rig,st,dt){
       if(w.sT<0.26){ const u=w.sT; cL=1; if(w.sD>0){ gs=bump(u,0,0.08,0.22); cl=Math.max(cl,0.8*bump(u,0,0.07,0.17)); thr*=1-0.8*bump(u,0,0.07,0.17); } else { gs=-bump(u,0,0.08,0.22); cl=Math.max(cl,0.9*bump(u,0,0.08,0.22)); thr=Math.max(thr,0.55*bump(u,0.03,0.11,0.22)); } }   /* a gear: the clutch dabbed, the gas shut (up) or blipped (down), the left toe */
       if(w.land<0.22&&aH>-1.5) thr=Math.max(thr,0.75); }
   }
-  if(rig.to.on){ cl=0; cL=0; }   /* (the left hand is at his goggles) */
+  if(rig.to.on||st.ges&&st.ges.e>0.02&&st.ges.k!==4&&st.ges.k!==5){ cl=0; cL=0; }   /* (the left hand is at his goggles) */
   w.thr=clamp(spring(S,0,thr,21,0.95,dt,0),0,1); w.brF=clamp(spring(S,2,bf,19,1,dt,0),0,1); w.brR=clamp(spring(S,4,br,15,1,dt,0),0,1); w.shf=clamp(spring(S,8,gs,30,0.9,dt,0),-1,1); w.cvR=clamp(spring(S,10,Math.max(cR,bf>0.02?1:0),17,1,dt,0),0,1);
   w.clu=clamp(spring(S,12,cl,27,0.95,dt,0),0,1); w.cvL=clamp(spring(S,14,cl>0.02?1:cL,17,1,dt,0),0,1); w.bk=clamp(spring(S,16,bk,8.6/w.lag,0.9,dt,0),0,1.1); w.gas=clamp(spring(S,18,gas,8.0/w.lag,0.85,dt,0),0,1.8);
   return w;
 }
 export const TRK={fn:null};   /* number 12: the winner's trick after the flag (r3d-finish.js puts it here): fn(P, Rp, o, st.trk) moves the pelvis, its frame and the targets of the hands and feet, all in the bike's frame; o.rel [L, R] = how far a hand is off its grip, o.relT its place, o.relP its elbow's side */
+/* number 13: THE MEN RIDE HOME (r3d-exit.js says what and when; view only). g = {k: 1 a wave to the stands, 2 a fist, 3 the arm hangs and is shaken out, 4 a look back over a shoulder (s: + right), 5 he hangs his head, 6 a hand over to the man beside him on the
+   left, 7 the left hand rests on his thigh; e 0..1 how far; t its seconds; rx 0..1 he has sat up; hon: the winner on the pegs}. The left hand: the right one stays on the gas. Up and sideways are the world's (o.uy, o.uz: the leaned bike's own view of it) */
+function gesHand(o,e,f,up,rt,p0,p1,p2){ o.rel[0]=e; o.relS[0]=1; o.relT[0]=f; o.relT[1]=up*o.uy-rt*o.uz; o.relT[2]=up*o.uz+rt*o.uy; o.relP[0]=p0; o.relP[1]=p1; o.relP[2]=p2; }
+function gesture(P,Rp,o,g,stand){
+  const e=g.e*g.e*(3-2*g.e), t=g.t, k=g.k; if(!(e>0.001)) return; let pt=o.pitch;
+  if(k===1){ const w=Math.sin(t*8.8); gesHand(o,e,0.10,0.50-0.05*w*w,-0.25+0.17*w,-0.30,-0.35,-1); pt=lerp(pt,0.30,e*(0.45+0.25*stand)); o.hpitch-=0.16*e; o.hyaw+=0.45*e; }
+  else if(k===2){ const w=Math.sin(t*8.2); gesHand(o,e,0.10,0.53+0.075*w,-0.04,-0.35,-0.2,-1); pt=lerp(pt,0.30,e*(0.45+0.25*stand)); P[1]+=0.02*e; o.hpitch-=0.20*e; o.hyaw+=0.12*e*g.s; }
+  else if(k===3){ const w=Math.sin(t*30), b=sst(0.35,0.6,t); gesHand(o,e,-0.05+0.03*Math.sin(t*30+1.4)*b,-0.50+0.025*w*b,-0.17+0.06*w*b,-1,-0.1,-0.5); pt=lerp(pt,0.36,e*0.6); o.hyaw+=0.40*e; o.hpitch+=0.22*e; }
+  else if(k===4){ o.hyaw=lerp(o.hyaw,-g.s*1.12,e); o.yaw=lerp(o.yaw,-g.s*0.42,e); pt=lerp(pt,0.42,e*0.5); o.hpitch+=0.05*e; }
+  else if(k===5){ o.hpitch+=0.80*e; o.hyaw+=0.17*Math.sin(t*4.0)*sst(0.5,0.9,t)*(1-sst(2.2,2.8,t))*e; pt+=0.13*e; o.shU-=0.02*e; }
+  else if(k===6){ const w=Math.sin(t*13)*sst(0.45,0.6,t)*(1-sst(1.0,1.2,t)); gesHand(o,e,0.07,-0.02+0.045*w,-0.60,-0.30,-0.35,-0.6); pt=lerp(pt,0.36,e*0.5); o.hyaw+=0.85*e; o.roll-=0.13*e; }
+  else if(k===7){ o.rel[0]=e; o.relS[0]=0; o.relT[0]=lerp(P[0],o.knee[0],0.58); o.relT[1]=lerp(P[1],o.knee[1],0.58)+0.085; o.relT[2]=-0.165; o.relP[0]=-0.6; o.relP[1]=0.0; o.relP[2]=-1; pt=lerp(pt,0.26,e*0.7); }
+  if(pt!==o.pitch){ o.hpitch-=(pt-o.pitch)*0.9; o.pitch=pt; Rz(T1,-pt*0.28); Rx(T2,o.roll*0.30); mm(T2,T1,Rp); } }
 /* scratch */
 const Rp=new Float64Array(9), Rs=new Float64Array(9), Rc=new Float64Array(9), Rn=new Float64Array(9), Rh=new Float64Array(9);
 const O=new Float64Array(NB*3), RR=new Float64Array(NB*9);   /* every bone's frame (local space): origin and rotation */
@@ -318,7 +331,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   tx-=st.mB||0; ty+=st.mU||0;   /* (brief 98: a mistake before a fall: his hips thrown back, up off the bike) */
   if(air&&pitchB<-0.05) tx-=Math.min(0.07,(-pitchB-0.05)*0.25);   /* nose down on the way down: the hips go back */
   let tp=lerp(0.90,1.12+PT.sdp,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)-PT.sitUp*sst(0.12,0.50,Math.abs(lean))*(air?0:sit)+(PT.gp*wk.gas*(1-0.35*stand)*wk.push-PT.bkp*wk.bk)*sy.shift-clamp(rig.afx*0.005,-0.05,0.05)*(air?0.3:1)+pitchB*(air?0.78:0.5)+0.05*wh+0.012*Math.sin(rig.tw*2.45*sy.bob+rig.ph*1.9)+0.02*Math.sin(rig.tw*0.62+rig.ph*2.3)*sy.bob*(1-0.5*clamp(v/14,0,1))+clamp(rig.sfv*0.045,-0.08,0.10);   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
-  tp+=0.30*rvv;
+  tp+=0.30*rvv; if(st.ges) tp-=st.ges.rx*(0.32*sit+(st.ges.hon?0.42*stand:0.10*stand));   /* (number 13: the race is over: he sits up) */
   if(air&&Math.abs(pitchB)<0.02) tp-=0.06; tp+=st.mP||0;
   const tnS=air?0:clamp(lean/0.62,-1,1);   /* (brief 115: how deep in a turn, + = to the right) */
   let tr=-(air?0.62:0.36)*lean;   /* (brief 115: his shoulders stay about a third more upright than the bike in every turn, as a motocross rider's do; brief 82 had rolled them in past the bike) */   /* torso roll relative to the bike: more upright than the bike on the straights and in the air (he stays upright while the bike is whipped under him), brief 82: in a hard turn the shoulders go IN past the bike's own lean (+0.15 rad), was 26 deg more upright than the bike */
@@ -394,7 +407,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   o.toeOut=0.12+0.15*adab; o.kneeOut=0.20+0.06*stand; o.elbowOut=(0.62+0.06*turn)*sy.flare; o.elbowUp=(sy.up-1.0)*0.5-0.04+0.05*stand; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.022+0.026*stand+0.018*wk.gas-0.014*wk.bk; o.shU=0.008+0.014*stand;
   /* brief 115: the two elbows: about level with the shoulders, each rider his own way; the outside one comes up in a turn (he pushes the bars down with it), the inside one drops; the right one sinks as the wrist rolls the gas open and rises as it shuts */
   { const ln=S[16], tn=clamp(ln/0.62,-1,1), a=tn*tn*(3-2*Math.abs(tn)), l=tn>0, b=PT.eDr-(sy.up-1)*0.22-0.02*wk.gas; o.ed[0]=b+(l?-PT.eOut:PT.eIn)*a; o.ed[1]=b+(l?PT.eIn:-PT.eOut)*a+PT.eTh*(wk.thr-0.4); o.uy=Math.cos(ln); o.uz=-Math.sin(ln); }
-  o.rel[0]=o.rel[1]=0; o.relS[0]=o.relS[1]=0; o.trk=0; o.kneeU=0; o.kneeB=0; if(st.trk&&TRK.fn) TRK.fn(P,Rp,o,st.trk);   /* (number 12: the winner's trick, his fist in the air) */
+  o.rel[0]=o.rel[1]=0; o.relS[0]=o.relS[1]=0; o.trk=0; o.kneeU=0; o.kneeB=0; if(st.trk&&TRK.fn) TRK.fn(P,Rp,o,st.trk); else if(st.ges&&st.ges.k) gesture(P,Rp,o,st.ges,stand);   /* (number 12: the winner's trick, his fist in the air) */
   /* the reach: the pelvis is pulled / pushed along the line to the pegs so the legs neither overstretch nor fold flat */
   { const hx=P[0], hy=P[1]-0.03, hz=P[2], ax=(o.foot[0]+o.foot[3])*0.5, ay=(o.foot[1]+o.foot[4])*0.5, az=(o.foot[2]+o.foot[5])*0.5;
     let dx=ax-hx, dy=ay-hy, dz=az-hz, d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
