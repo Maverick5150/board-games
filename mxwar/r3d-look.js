@@ -29,6 +29,9 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 	return saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
 }`;
 { const K=THREE.ShaderChunk, a="vec3 CustomToneMapping( vec3 color ) { return color; }"; if(K.tonemapping_pars_fragment.indexOf(a)>=0) K.tonemapping_pars_fragment=K.tonemapping_pars_fragment.replace(a,FILM_FS); }
+/* THE AIR (number 30 C): three.js' linear fog runs from nothing to a solid wall of its colour: far land went white in front of hills that are not fogged. Real air grows evenly and never hides everything: half of it after about a quarter of
+   the way, at the most 65 parts in 100 (r3d-crowd.js has the same line for the stands) */
+{ const K=THREE.ShaderChunk, a="float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );"; if(K.fog_fragment.indexOf(a)>=0) K.fog_fragment=K.fog_fragment.replace(a,"float fogFactor = 0.65 - 0.65 * exp( min( fogNear - vFogDepth, 0.0 ) * 2.5 / fogFar );"); }
 const filmOf=(x,e)=>{ x=Math.max(0,x)*e; return Math.min(1,x*(2.35*x+0.21)/(x*(2.25*x+0.86)+0.25)); }, srgbOf=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055;
 
 /* THE GLASS (number 30 C): one triangle over the finished picture on the tiers without the post chain: a little light of the lamps lying on the whole picture (more toward them), corners a touch darker, a breath of grain that never stands
@@ -265,7 +268,7 @@ export function createLook(renderer,opts){
     if(F.fog==="exp"&&venueNight&&fogDen>0){ scene.fog=new THREE.FogExp2(fogCol,fogDen); }
     else { scene.fog=world.ctx.fogC?new THREE.Fog(world.ctx.fogC[0],world.ctx.fogC[1],world.ctx.fogC[2]):null;
       /* (number 30 C: three.js mixes the fog in AFTER the film curve: on the plain frame its colour has to be the finished one, else a pale horizon fogs the far hills dark) */
-      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(!venueNight){ scene.fog.near*=0.35; scene.fog.far*=0.5; }   /* (the air of a summer day: the trees behind the track are already a little blue) */ if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else c.setRGB(srgbOf(filmOf(c.r,e)),srgbOf(filmOf(c.g,e)),srgbOf(filmOf(c.b,e)),THREE.LinearSRGBColorSpace); } }
+      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else c.setRGB(srgbOf(filmOf(c.r,e)),srgbOf(filmOf(c.g,e)),srgbOf(filmOf(c.b,e)),THREE.LinearSRGBColorSpace); } }
   }
 
   /* ---- the physically based stand-ins: a Phong material (the base bike, the helmets) gets a Physical one that reflects the environment; the originals are kept for the low tiers ---- */

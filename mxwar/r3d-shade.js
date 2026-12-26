@@ -4,7 +4,7 @@
    shadow to store and nothing pops. The further the light has to go to the ground, the softer the edge (a bank of floodlights is ten metres wide, the sun is a point) and the fainter a thin arm: that is what says "three metres up".
    THE GROUND. The quad is a small net of points and each one finds the ground itself: the vertex shader walks down the light's direction onto a height map of this course (made once a race from the very triangles that are drawn), so a
    shadow bends over a lip, slides down a landing and climbs a berm. Under a bridge the map holds the bridge: there the plane of the rider's own ground is used.
-   Drawn after the ground and before the bikes, as a multiplication: never over a wheel, no sorting, one draw call, 50 triangles a shadow, nothing allocated per picture.
+   Drawn after the ground and before the bikes, as a multiplication: never over a wheel, no sorting, one draw call, 32 triangles a shadow, nothing allocated per picture.
    createShade(n) -> {mesh, world(world, C, wear), lamps(list), update(R, cam, H), dispose()}; r3d-look.js owns it.   lamps: [{x, y, z (toward the lamp), s: how dark, w: how wide the lamp is as seen from the floor (0.01 the sun, 0.1 a bank), far: also for the small ones}]; {down: true} = what the sky does: a soft dark patch straight below */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
@@ -12,7 +12,7 @@ import {clamp} from "./r3d-util.js";
 import {REST,NB} from "./r3d-rider-model.js";
 import {BIKE} from "./r3d-bike-model.js";
 
-const NP=16, NV=8, SEG=5, BIG=12;   /* points a body, vec4s they take, the net's cells a side, how many bikes throw a full set */
+const NP=16, NV=8, SEG=4, BIG=12;   /* points a body, vec4s they take, the net's cells a side, how many bikes throw a full set */
 /* the bike's own points (x forward, y up, z right, m): the hubs, the end of the seat, the head of the fork, the engine */
 const WR=BIKE.WR||0.35, BP=[[BIKE.RA?BIKE.RA.x:-0.72,BIKE.RA?BIKE.RA.y:WR,0],[BIKE.FA?BIKE.FA.x:0.76,BIKE.FA?BIKE.FA.y:WR,0],[-0.78,0.93,0],[0.40,0.95,0],[-0.02,0.50,0]];
 /* the rider's: which bone, and where on it from its joint: hips, neck, head, knee, ankle, knee, ankle, elbow, hand, elbow, hand */
@@ -43,18 +43,31 @@ void main(){
   float px=length(fwidth(vQ))*0.6, w=vW.w+px, a=clamp(0.5-d/(2.0*w),0.0,1.0); a*=a*(3.0-2.0*a)*vS; if(a<0.004) discard;
   gl_FragColor=vec4(vec3(1.0)-a*uTint,1.0); }`;
 
-/* THE FOOT OF A BLOCK: a foam block or a bale that stands on the dirt darkens it round its foot and throws one short shadow. One flat piece a block, on the block's own matrix (it goes with it when it is hit, and is gone while it
-   tumbles or lies on its side): nothing to work out per picture. o: {mesh (the blocks), size [long, high, wide]} */
+/* THE FOOT OF A BLOCK: a foam block or a bale that stands on the dirt darkens it round its foot and throws one short shadow down the slope. A small net (3 by 2) a block; every point of it finds the ground on the same height map as the
+   bikes' shadows, so it lies on the side of a jump instead of hanging in the air; where the ground falls away more than a metre it fades out. Only the blocks that are big enough in the picture (at most BN, nearest first by a sliding
+   limit); a block that tumbles or lies on its side has none. o: {mesh (the blocks), size [long, high, wide], U {uH, uHr} (the height map)} */
+const BN=80;
 export function blockShade(o){
-  const g=new THREE.PlaneGeometry(1,1); g.rotateX(-Math.PI/2); const n=o.mesh.instanceMatrix.count, U={uS:{value:new THREE.Vector3(o.size[0]/2,o.size[1],o.size[2]/2)},uL:{value:new THREE.Vector2(0,0)},uA:{value:new THREE.Vector2(0.5,0.4)}};
+  const g=new THREE.InstancedBufferGeometry(), P=[], I=[], data=new Float32Array(BN*16), ib=new THREE.InstancedInterleavedBuffer(data,16,1); ib.setUsage(THREE.DynamicDrawUsage);
+  for(let j=0;j<3;j++) for(let i=0;i<4;i++) P.push(i/3,0,j/2); for(let j=0;j<2;j++) for(let i=0;i<3;i++){ const a=j*4+i; I.push(a,a+4,a+1,a+1,a+4,a+5); }
+  g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); ["iX","iY","iZ","iF"].forEach((s,k)=>g.setAttribute(s,new THREE.InterleavedBufferAttribute(ib,4,k*4))); g.instanceCount=0;
+  const U={uH:o.U.uH,uHr:o.U.uHr,uS:{value:new THREE.Vector3(o.size[0]/2,o.size[1],o.size[2]/2)},uL:{value:new THREE.Vector2(0,0)},uA:{value:new THREE.Vector2(0.5,0.4)}};
   const m=new THREE.ShaderMaterial({uniforms:U,side:THREE.DoubleSide,depthWrite:false,transparent:false,toneMapped:false,fog:false,blending:THREE.CustomBlending,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
-    vertexShader:`uniform vec3 uS; uniform vec2 uL; varying vec2 vP; flat varying vec2 vL; flat varying float vK;
-void main(){ mat3 R=mat3(instanceMatrix); vK=smoothstep(0.75,0.9,R[1].y); vec3 l=vec3(uL.x,-1.0,uL.y)*R; vL=l.xz/max(0.4,-l.y)*uS.y;   /* (the lamp in the block's own frame: where its upper edge lands) */
-  vP=position.xz*2.0*(uS.xz+vec2(0.42))+max(sign(position.xz)*vL,0.0)*sign(position.xz); vec4 mv=viewMatrix*instanceMatrix*vec4(vP.x,-uS.y*0.5+0.05,vP.y,1.0); float d=length(mv.xyz); mv.xyz*=1.0-min(0.12/d,0.2); gl_Position=vK>0.01?projectionMatrix*mv:vec4(2.0,2.0,2.0,1.0); }`,
-    fragmentShader:`uniform vec3 uS; uniform vec2 uA; varying vec2 vP; flat varying vec2 vL; flat varying float vK;
+    vertexShader:`attribute vec4 iX; attribute vec4 iY; attribute vec4 iZ; attribute vec4 iF; uniform sampler2D uH; uniform vec4 uHr; uniform vec3 uS; uniform vec2 uL; varying vec2 vP; flat varying vec2 vL; varying float vK;
+void main(){ mat3 R=mat3(iX.xyz,iY.xyz,iZ.xyz); vec3 l=vec3(uL.x,-1.0,uL.y)*R; vL=l.xz/max(0.4,-l.y)*uS.y;   /* (the lamp in the block's own frame: where its upper edge lands) */
+  vP=mix(min(vL,0.0)-uS.xz-0.42,max(vL,0.0)+uS.xz+0.42,position.xz); vec3 w=vec3(iX.w,iY.w,iZ.w)+R*vec3(vP.x,-uS.y*0.5,vP.y);
+  vec2 u=(w.xz-uHr.xy)*uHr.zw; float h=w.y; if(u.x>0.0&&u.y>0.0&&u.x<1.0&&u.y<1.0){ h=textureLod(uH,u,0.0).r; if(h>w.y+0.8) h=w.y; } vK=iF.x*(1.0-smoothstep(0.7,1.4,w.y-h)); h=max(h,w.y-1.5);
+  vec4 mv=viewMatrix*vec4(w.x,h+0.03,w.z,1.0); float d=length(mv.xyz); mv.xyz*=1.0-min(0.40/d,0.2); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`uniform vec3 uS; uniform vec2 uA; varying vec2 vP; flat varying vec2 vL; varying float vK;
 float bx(vec2 p){ vec2 q=abs(p)-uS.xz+0.05; return length(max(q,0.0))+min(max(q.x,q.y),0.0)-0.05; }
-void main(){ float a=1.0-smoothstep(-0.02,0.34,bx(vP)); a*=a*uA.x; float t=clamp(dot(vP,vL)/(dot(vL,vL)+1e-4),0.0,1.0), b=(1.0-smoothstep(-0.05,0.05+0.07*t,bx(vP-vL*t)))*uA.y; gl_FragColor=vec4(vec3((1.0-a*vK)*(1.0-b*vK)),1.0); }`});
-  const me=new THREE.InstancedMesh(g,m,n); me.instanceMatrix=o.mesh.instanceMatrix; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=0.5; me.name="mx-shade-blocks"; me.userData.lamp=(M,ao)=>{ U.uL.value.set(-M.x/M.y,-M.z/M.y); U.uA.value.set(ao,M.s*0.95); }; return me; }
+void main(){ float a=1.0-smoothstep(-0.02,0.34,bx(vP)); a*=a*uA.x; float t=clamp(dot(vP,vL)/(dot(vL,vL)+1e-4),0.0,1.0), b=(1.0-smoothstep(-0.05,0.06+0.12*t,bx(vP-vL*t)))*uA.y*(1.0-0.35*t); gl_FragColor=vec4(vec3((1.0-a*vK)*(1.0-b*vK)),1.0); }`});
+  const me=new THREE.Mesh(g,m); me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=0.5; me.name="mx-shade-blocks"; let lim=5;
+  me.userData.lamp=(M,ao)=>{ U.uL.value.set(-M.x/M.y,-M.z/M.y); U.uA.value.set(ao,M.s*0.95); };
+  me.userData.pick=(cp,fx,fy,fz,k,wide)=>{ const A=o.mesh.instanceMatrix.array, n=Math.min(o.mesh.count,A.length/16); let c=0, all=0;   /* k: how many points of the picture a metre is at a metre; wide: the tangent of the corner's angle */
+    for(let i=0;i<n;i++){ const q=i*16; if(A[q+5]<0.75) continue; const x=A[q+12]-cp.x, y=A[q+13]-cp.y, z=A[q+14]-cp.z, dz=x*fx+y*fy+z*fz; if(dz<-1) continue; const px=o.size[1]*k/Math.max(1,dz); if(px<lim) continue; const off=x*x+y*y+z*z-dz*dz, w=dz*wide+3; if(w<0||off>w*w) continue; all++; if(c>=BN) continue;
+      const d=c*16; data[d]=A[q]; data[d+1]=A[q+1]; data[d+2]=A[q+2]; data[d+3]=A[q+12]; data[d+4]=A[q+4]; data[d+5]=A[q+5]; data[d+6]=A[q+6]; data[d+7]=A[q+13]; data[d+8]=A[q+8]; data[d+9]=A[q+9]; data[d+10]=A[q+10]; data[d+11]=A[q+14]; data[d+12]=Math.min(1,(px-lim)/(lim*0.8))*Math.min(1,(A[q+5]-0.75)*7); c++; }
+    if(all>BN) lim*=1.12; else if(all<BN*0.7&&lim>5) lim=Math.max(5,lim*0.94); g.instanceCount=c; me.visible=c>0; if(c){ ib.clearUpdateRanges(); ib.addUpdateRange(0,c*16); ib.needsUpdate=true; } };
+  return me; }
 
 export function createShade(cap){
   const N=Math.max(8,cap|0), g=new THREE.InstancedBufferGeometry(), P=[], I=[];
@@ -76,8 +89,8 @@ export function createShade(cap){
 
   /* the blocks and the marshals of this world */
   let BS=null, CW=null; const lampB=()=>{ const M=L.filter(q=>!q.down)[0], d=L.filter(q=>q.down)[0]; if(M) BS.userData.lamp(M,d?Math.min(0.55,d.s+0.12):0.4); };
-  S.things=world=>{ if(CW===world) return null; CW=world; const was=BS; BS=null; if(was){ if(was.parent) was.parent.remove(was); was.geometry.dispose(); was.material.dispose(); } const p=world.props; if(p&&p.n&&p.mesh&&p.size){ BS=blockShade({mesh:p.mesh,size:p.size}); lampB(); } return BS; };
-  S.show=on=>{ if(BS) BS.visible=on; if(!on) mesh.visible=false; };
+  S.things=world=>{ if(CW===world) return null; CW=world; const was=BS; BS=null; if(was){ if(was.parent) was.parent.remove(was); was.geometry.dispose(); was.material.dispose(); } const p=world.props; if(p&&p.n&&p.mesh&&p.size){ BS=blockShade({mesh:p.mesh,size:p.size,U:U}); lampB(); p.mesh.renderOrder=0.55;   /* (after the shadows: they never lie on a block) */ } return BS; };
+  S.show=on=>{ if(!on){ if(BS) BS.visible=false; mesh.visible=false; } };
   /* the course's height map, from the triangles that are drawn (the lanes and the start, outdoors the land), the highest one of each place */
   S.world=function(world,C,wear){
     if(wd===world) return; const t0=typeof performance!=="undefined"?performance.now():0; wd=world;
@@ -117,7 +130,7 @@ export function createShade(cap){
   /* once a drawn picture, the lens final */
   S.update=function(R,cam,H,crew){
     nOut=0; const n=R.n, th=Math.tan(cam.fov*Math.PI/360), cp=cam.position, ce=cam.matrixWorld.elements, fx=-ce[8], fy=-ce[9], fz=-ce[10], sm=R.M.shadow.instanceMatrix.array; who.length=0;
-    for(let i=0;i<n;i++){ big[i]=0; if(!R.vis[i]) continue; const x=R.pos[i*3]-cp.x, y=R.pos[i*3+1]-cp.y, z=R.pos[i*3+2]-cp.z, dz=x*fx+y*fy+z*fz, d=Math.sqrt(x*x+y*y+z*z); if(dz<-6||d>8&&Math.sqrt(Math.max(0,d*d-dz*dz))>dz*th*Math.hypot(1,cam.aspect)+9) continue; big[i]=0.9*(H||720)/(th*Math.max(2,dz)); if(big[i]<9) continue; let k=who.length; who.push(i); while(k>0&&big[who[k-1]]<big[i]){ who[k]=who[k-1]; k--; } who[k]=i; }
+    for(let i=0;i<n;i++){ big[i]=0; if(!R.vis[i]) continue; const x=R.pos[i*3]-cp.x, y=R.pos[i*3+1]-cp.y, z=R.pos[i*3+2]-cp.z, dz=x*fx+y*fy+z*fz, d=Math.sqrt(x*x+y*y+z*z); if(dz<-6||d>8&&Math.sqrt(Math.max(0,d*d-dz*dz))>dz*th*Math.hypot(1,cam.aspect)+9) continue; big[i]=0.9*(H||720)/(th*Math.max(2,dz)); if(big[i]<11) continue; let k=who.length; who.push(i); while(k>0&&big[who[k-1]]<big[i]){ who[k]=who[k-1]; k--; } who[k]=i; }
     for(let w=0;w<who.length&&nOut<N;w++){ const i=who[w], pb=R.pb, o=i*24, bo=i*NB*12, bn=R.bones; for(let k=0;k<16;k++) BE[k]=pb[o+k]; const e=BE, bx=e[12], by=e[13], bz=e[14];
       for(let k=0;k<5;k++){ const q=BP[k]; X[k]=e[0]*q[0]+e[4]*q[1]+e[8]*q[2]+bx; Y[k]=e[1]*q[0]+e[5]*q[1]+e[9]*q[2]+by; Z[k]=e[2]*q[0]+e[6]*q[1]+e[10]*q[2]+bz; }
       for(let k=0;k<11;k++){ const q=RP[k], m=bo+q[0]*12, r=REST[q[0]], a=r[0]+q[1], b=r[1]+q[2], c=r[2]+q[3]; X[5+k]=bn[m]*a+bn[m+1]*b+bn[m+2]*c+bn[m+3]; Y[5+k]=bn[m+4]*a+bn[m+5]*b+bn[m+6]*c+bn[m+7]; Z[5+k]=bn[m+8]*a+bn[m+9]*b+bn[m+10]*c+bn[m+11]; }
@@ -126,7 +139,7 @@ export function createShade(cap){
       /* apart: the bike with the rider's points on its engine, then the rider with the bike's on his hips */
       for(let k=5;k<NP;k++){ TX[k]=X[k]; TY[k]=Y[k]; TZ[k]=Z[k]; X[k]=X[4]; Y[k]=Y[4]; Z[k]=Z[4]; } put(bx,by,bz,e,gB,full);
       for(let k=5;k<NP;k++){ X[k]=TX[k]; Y[k]=TY[k]; Z[k]=TZ[k]; } for(let k=0;k<5;k++){ X[k]=X[5]; Y[k]=Y[5]; Z[k]=Z[5]; } let lo=1e9; for(let k=5;k<NP;k++) if(Y[k]<lo) lo=Y[k]; lo-=0.08; const gR=ground(X[5],lo,Z[5],gB); e[0]=e[2]=e[1]=e[4]=e[5]=e[6]=0; put(X[5],Math.max(lo,gR),Z[5],e,gR,full); }
-    people(crew,cp,fx,fy,fz);
+    people(crew,cp,fx,fy,fz); if(BS) BS.userData.pick(cp,fx,fy,fz,(H||720)/(2*th),th*Math.hypot(1,cam.aspect));
     g.instanceCount=nOut; mesh.visible=nOut>0; if(nOut){ ib.clearUpdateRanges(); ib.addUpdateRange(0,nOut*ST); ib.needsUpdate=true; } S.stats.n=nOut; };
   const TX=new Float32Array(NP), TY=new Float32Array(NP), TZ=new Float32Array(NP);
   /* the ground under (x, z) for somebody at height y: the map, but never a bridge over his head (then what the model said) */

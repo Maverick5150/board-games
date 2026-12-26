@@ -35,7 +35,7 @@ const FOG_K=`#ifdef USE_FOG
 	#ifdef FOG_EXP2
 		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
 	#else
-		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+		float fogFactor = 0.65 - 0.65 * exp( min( fogNear - vFogDepth, 0.0 ) * 2.5 / fogFar );
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor*uFogK );
 #endif`;
@@ -68,8 +68,10 @@ export function crowdState(o){
 /* ---------------- 1. one card for every seat ---------------- */
 const pickI=(L,R,a,b)=>{ let s=0; for(let i=a;i<b;i++) s+=L[i][3]; let x=R()*s; for(let i=a;i<b;i++){ x-=L[i][3]; if(x<=0) return i; } return a; };
 /* o: {ring, LV, segs, pr: [d0, y0, d1, y1] (the slope), band, light(band, t, ringFrac, len) -> [base, pool], U, hi} */
+const SIX=6;
 export function seatCards(o){
-  const pr=o.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)), R=rngf(8821+o.band), P=[], D=[], nA=SEATS.aisles, segs=o.segs, ring=o.ring; let front=null;
+  const pr=o.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)), R=rngf(8821+o.band), PS=[], DS=[], nA=SEATS.aisles, segs=o.segs, ring=o.ring; let front=null;   /* (PS, DS: one list for each sixth of the bowl: only the sixths in the picture are drawn) */
+  for(let k=0;k<SIX;k++){ PS.push([]); DS.push([]); }
   for(let r=0;r<rows;r++){ const t=(r+0.5)/rows, d=pr[0]+(pr[2]-pr[0])*t, y=pr[1]+(pr[3]-pr[1])*t, L=o.LV(d), line=[], at=fr=>{ const q=fr*segs, j=Math.min(segs-1,Math.floor(q)); return L.U[j]+(L.U[j+1]-L.U[j])*(q-j); }; let i=0;
     for(let a=0;a<nA;a++){ const s0=at(a/nA)+SEATS.aisle, s1=at((a+1)/nA); let grp=0, col=-1, prev=-1, left=0;
       for(let s=s0+0.18+R()*0.22;s<s1-0.16;s+=SEATS.w*(0.93+R()*0.16)){
@@ -82,10 +84,11 @@ export function seatCards(o){
         if(grp>0) grp--; else { col=-1; if(R()<0.07){ grp=1+((R()*4)|0); col=[7,9,5,0,3,2,10,7,13,14][(R()*10)|0]; } }   /* friends who came in the same colour */
         const sh=col>=0?col:pickI(PAL.shirt,R,0,PAL.shirt.length), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(o.band,t,rf,L.len);
         if(o.skip&&o.skip(x,z)) continue;   /* (number 13: the mouth of the riders' tunnel) */
-        P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
+        const P=PS[Math.min(SIX-1,rf*SIX|0)], D=DS[Math.min(SIX-1,rf*SIX|0)]; P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
     front=line; }
-  const n=P.length/4, g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
-  g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); g.setAttribute("aD",new THREE.InstancedBufferAttribute(new Float32Array(D),4)); g.instanceCount=n;
+  const quad=new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3), qi=new THREE.BufferAttribute(new Uint16Array([0,1,2,0,2,3]),1);
+  const geo=(P,D)=>{ const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",quad); g.setIndex(qi); g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); g.setAttribute("aD",new THREE.InstancedBufferAttribute(new Float32Array(D),4)); g.instanceCount=P.length/4;
+    const c=new THREE.Vector3(), b=new THREE.Box3(); for(let i=0;i<P.length;i+=4) b.expandByPoint(c.set(P[i],P[i+1]+1,P[i+2])); g.boundingSphere=b.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=2.5; g.boundingBox=b; return g; };
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-"+(o.hi?"hi":"lo")+".webp")},uMs:{value:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uBlur:LENS.blur});
   const F2=a=>"vec2["+a.length+"]("+a.map(q=>"vec2("+q[0].toFixed(3)+","+q[1].toFixed(3)+")").join(",")+")";
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,   /* (the alpha only sets the coverage: smooth edges on the Fire TV's multisampled canvas) */
@@ -132,7 +135,7 @@ void main(){ vec4 t=texture2D(map,vUv,uBlur*0.8); float a=t.a;
 #include <colorspace_fragment>
 ${FOG_K}
 }`});
-  const me=new THREE.Mesh(g,m); me.name="mx-stand-people"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1; me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; }; me.userData={people:n}; return me; }
+  const all=new THREE.Group(); all.name="mx-stand-people"; all.matrixAutoUpdate=false; for(let k=0;k<SIX;k++){ if(!PS[k].length) continue; const me=new THREE.Mesh(geo(PS[k],DS[k]),m); me.name="mx-stand-people"; me.matrixAutoUpdate=false; me.renderOrder=1; me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; }; me.userData={people:PS[k].length/4}; all.add(me); } return all; }
 const MSC=new WeakMap();   /* is the canvas itself multisampled (the Fire TV's is) */
 function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const a=r.getContext().getContextAttributes(); v=a&&a.antialias&&r.getContext().getParameter(0x80A9)>1?1:0; }catch(e){} MSC.set(r,v); } return v; }
 

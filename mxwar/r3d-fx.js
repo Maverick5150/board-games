@@ -38,7 +38,7 @@ const TIERS={
   medium:{n:"medium", specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
   low:   {n:"low",    specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
   ultra: {n:"ultra",  specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
-  stick: {n:"stick",  specks:1000, spk:0.62, shut:1/75, clods:130,  puffs:110, puffsRace:40, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.55}   /* (number 30 C: the TV's lamps are white and strong now: the crumbs keep the ground's own tone) */
+  stick: {n:"stick",  specks:720, spk:0.40, spray:1, shut:1/75, clods:80,  puffs:110, puffsRace:40, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.55}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
 function tierOf(o){
@@ -94,6 +94,22 @@ function atlasTexture(cell){
   t.colorSpace=THREE.NoColorSpace; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.needsUpdate=true; return t;
 }
 
+/* ---------------- the spray (number 30 B): what a driving knobby throws, seen at a TV camera's shutter: hundreds of crumbs drawn out into short streaks, a few clods, a thin veil behind them, denser along the middle and at the wheel (left), ragged
+   at the far end. Two of them side by side, 256 x 128 each. R = tone (128 = the soil's own), A = how much of it. Painted by code, no canvas: the same on every device ---------------- */
+let SPRAY=null;
+function sprayTexture(){
+  if(SPRAY) return SPRAY; const CW=256, H=128, W=CW*2, A=new Float32Array(W*H), T2=new Float32Array(W*H).fill(1), out=new Uint8Array(W*H*4);
+  let sd=771203; const R=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; }, G=()=>(R()+R()+R()-1.5)*0.67;
+  for(let v=0;v<2;v++){ const ox=v*CW, lobe=[]; for(let q=0;q<5;q++) lobe.push([G()*0.75,0.10+0.16*R(),0.55+0.45*R()]);
+    /* the veil: soft, thin */
+    for(let j=0;j<H;j++) for(let i=0;i<CW;i++){ const x=i/CW, y=(j+0.5)/H*2-1, w=0.16+0.66*Math.pow(x,0.7); let d=0; for(const l of lobe){ const e=(y-l[0]*w)/(l[1]+w*0.32); if(x<l[2]) d+=Math.exp(-e*e*2.2)*sstep(0,0.3,l[2]-x+0.05); } A[j*W+ox+i]=Math.min(0.40,d*0.21)*sstep(0.0,0.10,x)*sstep(1,0.55,x); T2[j*W+ox+i]=1.0; }
+    const N=1250; for(let k=0;k<N;k++){ const l=lobe[(R()*5)|0], x=0.03+Math.pow(R(),1.25)*0.93, w=0.16+0.66*Math.pow(x,0.7), y=(l[0]*0.9+G()*0.75)*w; if(R()>1.25-x*0.75||Math.abs(y)>0.93) continue;
+      const big=R()<0.03, r=big?2.0+2.4*R():0.65+1.0*R()*R(), len=(big?r*1.6:5+17*R())*(0.5+0.8*x), tn=0.55+0.62*R(), al=big?1:0.45+0.45*R(), sl=y/w*0.42*0.5, cx=ox+x*CW, cy=(y*0.5+0.5)*H;
+      for(let i=Math.floor(cx-len-1);i<=cx+len+1;i++){ if(i<ox+1||i>ox+CW-2) continue; const u=(i-cx)/len; for(let j=Math.floor(cy-r-3);j<=cy+r+3;j++){ if(j<1||j>H-2) continue; const e=Math.abs(j-cy-(i-cx)*sl)/r, q=u*u+e*e; if(q>1.5) continue; const a=al*Math.min(1,(1.5-q)*1.6), p=j*W+i; T2[p]=T2[p]*(1-a)+tn*a; A[p]=A[p]+(1-A[p])*a; } } } }
+  for(let k=0;k<W*H;k++){ const v=Math.round(Math.max(0,Math.min(1,T2[k]*0.5))*255); out[k*4]=out[k*4+1]=out[k*4+2]=v; out[k*4+3]=Math.round(Math.max(0,Math.min(1,A[k]))*255); }
+  const t=new THREE.DataTexture(out,W,H,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.needsUpdate=true; return SPRAY=t;
+}
+
 /* ---------------- one clod: a jittered low-poly rock (flat faces, so it catches the light like a lump of dirt) ---------------- */
 function rockGeometry(tris){
   const g0=tris>=20?new THREE.IcosahedronGeometry(1,0):new THREE.OctahedronGeometry(1,0), g=g0.index?g0.toNonIndexed():g0, p=g.attributes.position, seen=new Map();
@@ -121,6 +137,16 @@ const LIGHT_FN=[
 "  #endif",
 "  return L*RECIPROCAL_PI;",
 "}"].join("\n");
+/* (number 30 B) THE LIGHT ON THE LEVEL GROUND: flying dirt is the ground's own soil under the same lamps, so every lump takes this light and is only a little brighter or darker by its side: never glowing, never black, whatever the venue */
+const GROUND_FN=[
+"vec3 groundLight(){ vec3 up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz), L=ambientLightColor;",
+"  #if NUM_HEMI_LIGHTS > 0",
+"  for(int i=0;i<NUM_HEMI_LIGHTS;i++) L+=getHemisphereLightIrradiance(hemisphereLights[i],up);",
+"  #endif",
+"  #if NUM_DIR_LIGHTS > 0",
+"  for(int i=0;i<NUM_DIR_LIGHTS;i++) L+=directionalLights[i].color*max(0.0,dot(up,directionalLights[i].direction));",
+"  #endif",
+"  return L*RECIPROCAL_PI; }"].join("\n");
 const SPR_VS=[
 "attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD;",   /* aA = x y z radius; aB = vx vy vz alpha; aC = r g b kind (1..4 puff variants); aD = rotation, the ground under it, -, - */
 "uniform float uH; uniform float uVeil; uniform float uCapR; uniform float uBank;",
@@ -167,19 +193,35 @@ const SPK_VS=[
 "attribute vec4 aP; attribute vec4 aV; attribute vec4 aS; attribute vec4 aK;",   /* aP = x0 y0 z0 t0 (thrown); aV = vx vy vz life; aS = the ground y, radius, drag, seed; aK = r g b, kind (0 grain, 1 chip) */
 "uniform float uTime; uniform float uH; uniform float uShutter; uniform float uMaxPx; uniform float uBank; uniform vec3 uCamV; uniform float uMaxTrail;",
 "varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vGlint; varying vec3 vVP; varying float vBank; varying float vLen; varying vec2 vDir;",
+"varying vec3 vLit; uniform vec3 uSoil;",
+"#include <common>",
 "#include <fog_pars_vertex>",
+"#include <lights_pars_begin>",
+GROUND_FN,
 "void main(){",
-"  vUv=position.xy; vCol=aK.rgb; vA=0.0; vGlint=0.0; vVP=vec3(0.0,0.0,-1.0); vBank=0.0; vLen=1.0; vDir=vec2(1.0,0.0);",
+"  vUv=position.xy; vLit=vec3(0.0); vCol=aK.rgb; vA=0.0; vGlint=0.0; vVP=vec3(0.0,0.0,-1.0); vBank=0.0; vLen=1.0; vDir=vec2(1.0,0.0);",
 "  float age=uTime-aP.w, life=aV.w;",
 "  if(age<0.0||age>=life){ gl_Position=vec4(0.0,0.0,2.0,1.0); return; }",
 "  float k=aS.z, e=exp(-k*age); vec3 vt=vec3(0.0,-9.81/k,0.0);",                     /* the exact flight with linear air drag: v(t) = vt + (v0 - vt) e^(-kt) */
 "  vec3 p=aP.xyz+vt*age+(aV.xyz-vt)*((1.0-e)/k), v=vt+(aV.xyz-vt)*e;",
 "  float sink=aS.x-p.y;",                                                            /* under the dirt it is gone (the clods do the settling) */
 "  float alpha=(1.0-step(0.0,sink))*smoothstep(0.0,0.025,age)*(1.0-smoothstep(0.7*life,life,age));",
-"  if(sink>0.0){ p.y=aS.x; v=vec3(0.0); }",
+"  bool card=aK.w>1.5;",
+"  if(card) alpha=smoothstep(0.0,0.05,age)*(1.0-smoothstep(0.45*life,life,age))*aK.b;",
+"  if(sink>0.0){ p.y=aS.x; if(!card) v=vec3(0.0); }",
 "  vec4 mvPosition=modelViewMatrix*vec4(p,1.0);",
 "  float depth=-mvPosition.z;",
 "  if(depth<0.12||alpha<0.002){ gl_Position=vec4(0.0,0.0,2.0,1.0); return; }",
+"  vLit=groundLight();",
+"  if(card){",   /* a card of spray: it lies along the way the dirt leaves the bike (its flight less the bike's own speed, aK.rg), opens as it flies, stands on the ground; its near end is the wheel's */
+"    float gr=aS.y*(0.55+1.9*age/life), ppc=uH*0.5*projectionMatrix[1][1]/depth; vec3 ax=vec3(v.x-aK.r*0.55,max(v.y,-0.6),v.z-aK.g*0.55); vec4 h1=projectionMatrix*(modelViewMatrix*vec4(p+normalize(ax)*0.3,1.0)), h0=projectionMatrix*mvPosition;",
+"    vec2 q2=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.0)*(uH*0.5), e2=h1.xy/max(h1.w,0.05)*q2-h0.xy/h0.w*q2; float el=length(e2); vec2 dr=el>0.01?e2/el:vec2(0.0,1.0); float sh=clamp(el/(0.3*ppc),0.45,1.0);",
+"    float hw2=min(gr*ppc,0.16*uH), hl2=min(gr*ppc*1.9*sh,0.30*uH); alpha*=smoothstep(1.2,2.6,depth)*(1.0-smoothstep(55.0,90.0,depth))*clamp(hw2/3.0,0.0,1.0);",
+"    vec2 s2=h0.xy/h0.w*q2+dr*(position.x*hl2+0.45*hl2)+vec2(-dr.y,dr.x)*(position.y*hw2);",
+"    vUv=vec2((position.x*0.5+0.5)*0.5+(aS.w>0.5?0.5:0.0),(fract(aS.w*7.0)>0.5?-1.0:1.0)*position.y*0.5+0.5); vCol=uSoil*(0.86+0.28*fract(aS.w*17.0)); vA=alpha; vLen=-1.0; vVP=mvPosition.xyz; mvPosition=vec4(mvPosition.xyz,1.0);",
+"    gl_Position=vec4(s2/q2*h0.w,h0.z-0.0004*h0.w,h0.w);",
+"    #include <fog_vertex>",
+"    return; }",
 "  float ppm=uH*0.5*projectionMatrix[1][1]/depth, rad=aS.y, px=rad*ppm;",           /* pixels a metre at its depth; its radius in pixels */
 "  float kw=px<0.7?0.7/max(px,1e-4):1.0;",                                          /* never thinner than about 1.4 px across ... */
 "  alpha*=clamp(px/0.7,0.18,1.0);",                                                 /* ... a sub-pixel crumb fades instead of shimmering (m2: but not below 0.18: a far roost of hundreds still reads from the stands) */
@@ -199,13 +241,20 @@ const SPK_VS=[
 "  #include <fog_vertex>",
 "}"].join("\n");
 const SPK_FS=[
-"uniform float uGain;",
+"uniform float uGain; uniform sampler2D uSpray; varying vec3 vLit;",
 "varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vGlint; varying vec3 vVP; varying float vBank; varying float vLen; varying vec2 vDir;",
 "#include <common>",
 "#include <fog_pars_fragment>",
-"#include <lights_pars_begin>",
-LIGHT_FN,
 "void main(){",
+"  vec4 sp=texture2D(uSpray,vUv);",   /* (read before the branch: its derivatives) */
+"  if(vLen<0.0){ float a=sp.a*vA;",
+"  #ifdef SPK_DEPTH",
+"    if(a<0.05) discard;",
+"  #else",
+"    if(a<0.004) discard;",
+"  #endif",
+"    gl_FragColor=vec4(vCol*vLit*uGain*sp.r*1.75,a);",
+"  } else {",
 "  float x=vUv.x*vLen, ex=max(abs(x)-(vLen-1.0),0.0)*sign(x); vec2 q=vec2(ex,vUv.y); float r=length(q); { float an=atan(q.y,q.x+1e-4); r*=1.12+0.20*sin(an*3.0+vGlint*31.0)+0.12*sin(an*5.0+vGlint*57.0); }",   /* m2: a capsule, not a stretched disc (a stretched disc read as a leaf or a coin) */
 "  #ifdef SPK_DEPTH",
 "  if(r>0.92||vA<0.012) discard;",                      /* a crumb has a hard edge: its core goes into the depth buffer, so the depth of field keeps it at its own distance */
@@ -214,11 +263,9 @@ LIGHT_FN,
 "  float a=vA*(1.0-smoothstep(0.62,1.0,r));",
 "  if(a<0.004) discard;",
 "  #endif",
-"  vec3 vd=normalize(vVP);",
-"  vec2 sv=q.x*vDir+q.y*vec2(-vDir.y,vDir.x); vec3 n=normalize(vec3(sv,sqrt(max(0.0,1.0-dot(sv,sv)))+0.15));",   /* m2: a lump of dirt: the normal of a ball under the fragment (a lit side and a dark side) */
-"  vec3 L=sceneLight(n,vd,0.4); L=mix(L,vec3(dot(L,vec3(0.3,0.5,0.2))),0.75);",   /* (number 30 B: a crumb keeps the soil's own hue whatever lamp is on it) */
-"  vec3 col=vCol*min(L,vec3(0.9))*uGain*0.6+vCol*vBank*(0.2+0.6*r)*0.5;",
-"  gl_FragColor=vec4(col,a);",
+"  float side=0.80+0.30*(q.x*vDir.y+q.y*vDir.x);",   /* a lit upper side, a darker lower one */
+"  vec3 col=vCol*vLit*uGain*side*(1.0+vBank*0.5);",
+"  gl_FragColor=vec4(col,a); }",
 "  #include <tonemapping_fragment>",
 "  #include <colorspace_fragment>",
 "  #include <fog_fragment>",
@@ -274,6 +321,7 @@ export function createFx(opts){
   /* (number 30 B: THE FLYING DIRT IS THE GROUND'S OWN: moist clumps, the body of the track, a little of its dry crust; the dust is its dry colour, paler and greyer, and in a stadium, where the floor is watered, there is little of it) */
   const S30=soilOf(look), grey=c=>{ const l=c[0]*0.3+c[1]*0.59+c[2]*0.11; return mix3(c,[l*1.06,l,l*0.92],0.35); }, WETAIR=stadium?0.5:1;
   const COL={wet:mix3(S30[2],S30[1],0.25),mid:mix3(S30[1],S30[0],0.12),dry:mix3(S30[1],S30[0],0.3),dust:mul(grey(S30[0]),1.05),loose:B0.loose};
+  if(stadium&&!T.pbr) for(const k of ["wet","mid","dry"]) COL[k]=mul(COL[k],0.78);   /* (the TV's packed clay is drawn that much darker: r3d-track.js dimOf) */
   COL.clod=COL.mid;
   /* a private generator: the effects never touch Math.random (same race = same dirt) */
   let sd=0x5EEDF00D|0; const rnd=()=>{ sd=(sd+0x6D2B79F5)|0; let t=Math.imul(sd^(sd>>>15),1|sd); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
@@ -290,7 +338,7 @@ export function createFx(opts){
   const rockG=rockGeometry(T.rock);
   /* m2: moist dark dirt. The high tiers: a physically based material (rough 0.55: a wet sheen catches the floodlights), the weak tiers Lambert; no warm emissive floor (it lifted every clod to tan) */
   const rockM=T.pbr?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.56,metalness:0,envMapIntensity:0.55}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:0x000000});
-  rockM.onBeforeCompile=function(sh){ sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n  transformed*=smoothstep(0.35,1.6,-(modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).z);\n#endif");   if(!T.pbr) sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>","reflectedLight.indirectDiffuse*=1.7; reflectedLight.directDiffuse*=0.20;"); };   /* (m2: shrink inside 1.6 m of the lens, not 1.1: no clod is ever a blob on the lens) */
+  rockM.onBeforeCompile=function(sh){ sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n  transformed*=smoothstep(0.35,1.6,-(modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).z);\n#endif");   sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>","{ vec3 gu=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz), gl=ambientLightColor;\n#if NUM_HEMI_LIGHTS > 0\n gl+=getHemisphereLightIrradiance(hemisphereLights[0],gu);\n#endif\n#if NUM_DIR_LIGHTS > 0\n#pragma unroll_loop_start\nfor(int i=0;i<NUM_DIR_LIGHTS;i++){ gl+=directionalLights[ i ].color*max(0.0,dot(gu,directionalLights[ i ].direction)); }\n#pragma unroll_loop_end\n#endif\n reflectedLight.indirectDiffuse=vec3(0.0); reflectedLight.directDiffuse=diffuseColor.rgb*RECIPROCAL_PI*gl*("+(T.pbr?"0.52+0.16":"0.80+0.30")+"*dot(normal,gu)); }"); };   /* (m2: shrink inside 1.6 m of the lens, not 1.1: no clod is ever a blob on the lens) */
   const rocks=new THREE.InstancedMesh(rockG,rockM,NC); rocks.frustumCulled=false; rocks.receiveShadow=true; rocks.castShadow=false; rocks.name="fx-clods";
   rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0,new THREE.Color(1,1,1)); rocks.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const cm=rocks.instanceMatrix.array, ccol=rocks.instanceColor.array;
@@ -313,13 +361,13 @@ export function createFx(opts){
     const q1=0.7+0.65*rnd(), q2=0.6+0.6*rnd(), q3=0.7+0.6*rnd(); cSc[o]=q1; cSc[o+1]=q2; cSc[o+2]=q3;
     let ax=rnd()-0.5, ay=rnd()-0.5, az=rnd()-0.5; const al=Math.sqrt(ax*ax+ay*ay+az*az)||1; cAx[o]=ax/al; cAx[o+1]=ay/al; cAx[o+2]=az/al; cAng[k]=rnd()*6.28; cSpin[k]=(rnd()<0.5?-1:1)*(4+14*rnd());
     cS0[k]=s0; cL0[k]=lat0; cCs[k]=Math.cos(th0); cSn[k]=Math.sin(th0); cX0[k]=x; cZ0[k]=z; cG0[k]=gy;
-    const m=0.7+0.6*rnd(), tint=1+0.14*(rnd()-0.5); ccol[o]=col[0]*m*tint; ccol[o+1]=col[1]*m; ccol[o+2]=col[2]*m/tint; colDirty=true;
+    const m=0.88+0.3*rnd(), tint=1+0.10*(rnd()-0.5); ccol[o]=col[0]*m*tint; ccol[o+1]=col[1]*m; ccol[o+2]=col[2]*m/tint; colDirty=true;
     if(!cAlive[k]){ cAlive[k]=1; cLive++; }
   }
   /* m2: clod sizes are log-normal (radius about 1-3.4 cm, 4% big chunks of 3.2-6.5 cm: the first cut's 0.5-2 cm were under a pixel or two at the chase distance
      of 3-8 m and the storm did not show in the captures), clod colours from wet to the soil (moist chunks are darker) */
   const SZ=T.size||1, clodR=()=>SZ*(rnd()<0.04?logn(0.045,0.25,0.032,0.065):logn(0.018,0.4,0.009,0.034));
-  const clodC=()=>mix3(COL.wet,COL.mid,rnd()*0.8);
+  const clodC=()=>mix3(COL.wet,COL.mid,0.35+0.65*rnd());
 
   /* ================= SPECKS: the storm of crumbs, ballistic on the GPU ================= */
   const NK=Math.max(16,T.specks), kP=new Float32Array(NK*4), kV=new Float32Array(NK*4), kS=new Float32Array(NK*4), kC=new Float32Array(NK*4);
@@ -329,19 +377,21 @@ export function createFx(opts){
   const jP=new THREE.InstancedBufferAttribute(kP,4).setUsage(THREE.DynamicDrawUsage), jV=new THREE.InstancedBufferAttribute(kV,4).setUsage(THREE.DynamicDrawUsage),
     jS=new THREE.InstancedBufferAttribute(kS,4).setUsage(THREE.DynamicDrawUsage), jC=new THREE.InstancedBufferAttribute(kC,4).setUsage(THREE.DynamicDrawUsage);
   kg.setAttribute("aP",jP); kg.setAttribute("aV",jV); kg.setAttribute("aS",jS); kg.setAttribute("aK",jC); kg.instanceCount=NK;
-  const km=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uShutter:{value:T.shut||1/250},uMaxPx:{value:T.maxPx},uGain:{value:T.gain||1},uBank:{value:T.bank||0},uCamV:{value:new THREE.Vector3()},uMaxTrail:{value:40}}]),
+  const km=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uShutter:{value:T.shut||1/250},uMaxPx:{value:T.maxPx},uGain:{value:1},uBank:{value:T.bank||0},uCamV:{value:new THREE.Vector3()},uMaxTrail:{value:40},uSpray:{value:null},uSoil:{value:new THREE.Vector3(COL.mid[0]*0.55+COL.wet[0]*0.45,COL.mid[1]*0.55+COL.wet[1]*0.45,COL.mid[2]*0.55+COL.wet[2]*0.45).multiplyScalar(stadium&&!T.pbr?1:0.92)}}]),
     vertexShader:SPK_VS,fragmentShader:SPK_FS,lights:true,fog:true,transparent:true,depthWrite:!!T.depth,depthTest:true,defines:T.depth?{SPK_DEPTH:1}:{},
     /* THE CRUMB MASK (milestone 2 merge, the lead's request): the colour blends as before, the scene target's ALPHA becomes 1 - the crumb's coverage, so the post chain's half-resolution
-       camera motion blur (r3d-lead-post.js: a scene alpha under 0.5 packs a negative depth) leaves the crumbs alone: they already streak themselves with their own shutter. The canvas has no
-       alpha (alpha: false), so a frame drawn straight to the screen (FIRE TV) is unchanged. */
+       camera motion blur (r3d-lead-post.js: a scene alpha under 0.5 packs a negative depth) leaves the crumbs alone: they already streak themselves with their own shutter.
+       (number 30 B: three.js r160 makes every canvas WITH an alpha channel, whatever `alpha: false` says: drawn straight to the screen (the Fire TV) every crumb was a hole in the canvas, black in a picture of it and the page's
+       own colour on the screen. onBeforeRender below keeps the canvas' alpha; only a render target gets the mask) */
     blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor});
+  km.uniforms.uSpray.value=sprayTexture();
   const specks=new THREE.Mesh(kg,km); specks.frustumCulled=false; specks.renderOrder=3.5; specks.name="fx-specks";   /* after the dust (renderOrder 3) */
   const _v2=new THREE.Vector2();
   function targetH(r){ const rt=r.getRenderTarget(); return rt?rt.height:r.getDrawingBufferSize(_v2).y; }
   /* the shutter needs the lens' own motion over the last tick: FX.step notes where the camera was before the cams moved it (the pose of the previous tick: a pure
      function of the tick, like the camera itself), the draw takes the difference; a cut (over 40 m/s) or another camera draws with none */
   const LCAM=opts.cam||null, camPrev=new THREE.Vector3(); let camPrevOk=false, camDt=1/60;
-  specks.onBeforeRender=function(r,sc,camera){ const U=km.uniforms, h=targetH(r); U.uH.value=h; U.uMaxTrail.value=0.055*h; const cv=U.uCamV.value;
+  specks.onBeforeRender=function(r,sc,camera){ const U=km.uniforms, h=targetH(r); km.blendDstAlpha=r.getRenderTarget()?THREE.OneMinusSrcAlphaFactor:THREE.OneFactor; U.uH.value=h; U.uMaxTrail.value=0.055*h; const cv=U.uCamV.value;
     if(camPrevOk&&camera===LCAM&&camDt>1e-7){ cv.subVectors(camera.position,camPrev).multiplyScalar(1/camDt); if(cv.lengthSq()>1600) cv.set(0,0,0); } else cv.set(0,0,0); };
   grp.add(specks);
   let kNext=0, kFirst=-1, kNew=0, liveK=0, simT=0, stepDt=1/60;
@@ -356,6 +406,9 @@ export function createFx(opts){
     kS[o]=gy; kS[o+1]=rad; kS[o+2]=kd; kS[o+3]=rnd();
     const m=0.82+0.36*rnd(); kC[o]=col[0]*m; kC[o+1]=col[1]*m; kC[o+2]=col[2]*m; kC[o+3]=kind;
   }
+  /* a card of spray off a driving wheel: r = its half width at the wheel (m), (bvx, bvz) the bike's own speed, a = how thick */
+  function spray(x,y,z,vx,vy,vz,r,life,bvx,bvz,a,gy,u){ const k=kNext; kNext=(kNext+1)%NK; const o=k*4; if(kFirst<0) kFirst=k; kNew++;
+    kP[o]=x; kP[o+1]=y; kP[o+2]=z; kP[o+3]=simT+stepDt-(u||0)*stepDt; kV[o]=vx; kV[o+1]=vy; kV[o+2]=vz; kV[o+3]=life; kS[o]=gy; kS[o+1]=r; kS[o+2]=1.1; kS[o+3]=rnd(); kC[o]=bvx; kC[o+1]=bvz; kC[o+2]=a; kC[o+3]=2; }
   /* the colour of a crumb: 30% wet dark, 40% the soil, 30% light dry tan (airborne crumbs must read against the dark stands too) */
   const speckC=()=>{ const r=rnd(); return r<0.35?COL.wet:r<0.8?COL.mid:COL.dry; };
   /* radius (m): about 0.4-2.6 cm, median 1 cm (the cover's crumbs near the lead rider are 2-5 px at 720p, 2-3 m from the lens); the first cut's 1.3-10 mm drew
@@ -446,7 +499,8 @@ export function createFx(opts){
   }
 
   /* ================= the per-rider memory and the emission regulator ================= */
-  function recOf(i){ let e=rec[i]; if(!e){ e={f:-9,air:false,x:0,y:0,z:0,spray:0,acc:0,power:0,berm:0,launch:0,ls:0,cA:0,kA:0,dA:0,hA:0,fA:0,mudS:0}; rec[i]=e; } return e; }
+  function recOf(i){ let e=rec[i]; if(!e){ e={f:-9,wA:0,air:false,x:0,y:0,z:0,spray:0,acc:0,power:0,berm:0,launch:0,ls:0,cA:0,kA:0,dA:0,hA:0,fA:0,mudS:0}; rec[i]=e; } return e; }
+  let bdK=1;   /* the budget alone: the cards of spray are few, the full crumb pool does not hold them back */
   const PS={c:1,k:1,p:1,h:1};   /* how much of the wanted emission the pools take now (from last frame's fill) */
   const RATE=T.rate, LENSK=0.0226;   /* (brief 82: the lens dirt's growth per second per unit of roost behind him: calibrated in fix27/lab27.js, 1-3 tear-offs a 100 s race for a pack rider) */
   let FRAME=1, slowT=0, fastT=0;   /* FRAME counts the steps: a rider's memory is current if FX.rider ran for it this frame or the last */
@@ -524,15 +578,19 @@ export function createFx(opts){
     e.spray+=(clamp(pw*0.9+bm*0.9+sand*cruise*0.5,0,1)-e.spray)*Math.min(1,dt*4);
     const gR=st.tR+0.03, gF=st.tF+0.03, s0R=st.onStart?-1:st.s-0.8, s0F=st.onStart?-1:st.s+0.8, sgn=st.k>0?1:-1, lift=0.55+0.45*Math.min(1,ef+0.3);
     /* clods: a fan thrown up and back off the rear tyre (in the world's frame the dirt barely moves while the bike drives away from it); in a turn the back end slides and throws them to the outside */
-    e.cA+=(1+6*cruise+230*pw+230*bm+60*sand*cruise)*(1-0.35*e.ls)*dt*PS.c*imp; let n=e.cA|0; e.cA-=n; if(n>30) n=30;
+    e.cA+=(T.pbr?0.55:0.4)*(1+6*cruise+230*pw+230*bm+60*sand*cruise)*(1-0.35*e.ls)*dt*PS.c*imp; let n=e.cA|0; e.cA-=n; if(n>30) n=30;
     while(n-->0){
       const up=(2.4+6.0*Math.pow(rnd(),0.9))*lift, bk=(rnd()-0.25)*(1.4+3.6*ef)+0.06*v, sd=(rnd()+rnd()-1)*(1.6+1.8*bm)-sgn*bm*(1.5+3.5*rnd()), cr=(0.1+0.25*rnd())*v, u=rnd();
       const bx=st.x-cth*(0.8+v*dt*u)+rx*(rnd()-0.5)*0.14, bz=st.z-sth*(0.8+v*dt*u)+rz*(rnd()-0.5)*0.14;
       clod(bx,gR+0.05+0.1*rnd(),bz,cth*cr-cth*bk+rx*sd,up,sth*cr-sth*bk+rz*sd,clodR()*(1+0.6*e.ls),0.9+0.9*rnd(),clodC(),gR,s0R,st.lat,st.th);   /* (m2: the launch digs bigger chunks off the start pad: the gate roost must read from the gate camera and the stands) */
     }
+    /* THE FAN (number 30 B): under power the wheel throws one low, dense sheet of soil: a stream of spray cards, each a painted piece of it, 12 to 40 degrees up, straight back, in a turn out over the edge; strongest out of a corner, nothing when he rolls or brakes */
+    { const gas=clamp(e.acc/2.6,0,1)*(1.05-0.45*cruise)+(e.acc>-0.4?0.16*cruise:0), dv=clamp(Math.max(gas,pw,bm*0.75)*1.1+0.25*sand*cruise-0.06,0,1); e.wA=(e.wA||0)+(dv>0.05?(8+12*dv)*(1-0.6*e.ls):0)*dt*bdK*Math.min(1,imp/RATE*1.3); n=e.wA|0; e.wA-=n; if(n>3) n=3;
+      while(n-->0){ const u=rnd(), el=0.24+0.42*rnd()*(0.5+0.5*dv), S=(3.6+6.0*dv)*(0.75+0.4*rnd()), bk=S*Math.cos(el), up=S*Math.sin(el)+0.4, sd=(rnd()+rnd()-1)*0.9-sgn*bm*S*(0.25+0.4*rnd()), cr=0.10*v;
+        spray(st.x-cth*(0.74+v*dt*u),gR+0.05,st.z-sth*(0.74+v*dt*u),cth*(cr-bk)+rx*sd,up,sth*(cr-bk)+rz*sd,(0.25+0.13*rnd())*(0.8+0.4*dv),0.42+0.26*rnd(),cth*v,sth*v,(0.72+0.28*dv),gR-0.02,u); } }
     /* THE STORM (m2): hundreds of crumbs a second off the rear tyre. Under power a tight ROOSTER TAIL (thrown back at the wheelspin speed, a clear arc that reads
        from the chase and from the stands) inside a wider fan; in a berm the back end slides and sprays to the outside; at speed the knobs keep throwing a steady spray (up to 450 a second) */
-    e.kA+=(110*cruise+2600*pw+2000*bm+500*sand*cruise)*SPK*(0.4+0.6*(1-e.ls)*(1-e.ls))*dt*PS.k*imp;   /* (m2: 40% on the start pad, was 3%: the old cut was for milestone 1's big cream spray sprites; dark 1 cm crumbs do not veil the gate) */
+    e.kA+=(T.spray?0.5:1)*(110*cruise+2600*pw+2000*bm+500*sand*cruise)*SPK*(0.4+0.6*(1-e.ls)*(1-e.ls))*dt*PS.k*imp;   /* (m2: 40% on the start pad, was 3%: the old cut was for milestone 1's big cream spray sprites; dark 1 cm crumbs do not veil the gate) */
     n=e.kA|0; e.kA-=n; if(n>KMAX) n=KMAX;
     while(n-->0){
       const tail=rnd()<0.5*ef, u=rnd(), chip=rnd()<0.25;
@@ -626,7 +684,7 @@ export function createFx(opts){
     }
     let lk=0; for(let k=0;k<NK;k++){ const o=k*4; if(simT-kP[o+3]<kV[o+3]) lk++; } liveK=lk;
     /* the regulator: a pool that is filling up slows its emitters down (so 22 riders on the gate share the budget); the budget scales it all */
-    FRAME++; const bd=FX.budget*(LIVE&&LIVE.particleScale!=null?clamp(LIVE.particleScale,0.05,1):1);
+    FRAME++; const bd=FX.budget*(LIVE&&LIVE.particleScale!=null?clamp(LIVE.particleScale,0.05,1):1); bdK=bd;
     PS.c=clamp(1.7*(1-cLive/NC),0.08,1)*bd; PS.k=clamp(1.6*(1-liveK/NK),0.06,1)*bd; PS.p=clamp(1.7*(1-liveP/Math.max(1,PCe)),0.06,1)*bd; PS.h=NHZ?clamp(1.7*(1-liveH/NHZ),0.05,1)*bd:0;
   };
 
@@ -704,6 +762,6 @@ export function createFx(opts){
     for(let k=0;k<nC;k++){ const s=(rnd()-0.5)*3; clod(x+(rnd()-0.5)*0.4,y,z+(rnd()-0.5)*0.4,nx*f*0.3*rnd()-nz*s,1.0+2.4*rnd()*(0.5+p),nz*f*0.3*rnd()+nx*s,clodR(),0.9+0.6*rnd(),clodC(),g,-1,0,0); }
     for(let k=0;k<nP;k++) puff(x+(rnd()-0.5)*0.5,y+0.1*rnd(),z+(rnd()-0.5)*0.5,nx*f*0.22*rnd()+vx*0.08,0.35+0.5*rnd(),nz*f*0.22*rnd()+vz*0.08,0.26+0.2*rnd()+0.14*p,0.8+0.5*rnd(),0.8+0.6*rnd(),0.16+0.16*p+0.06*rnd(),bale?STRAW:COL.dust,0.2,1.6,g);
     if(kind===0&&burst.length<5) burst.push([x,y,z,0.2+0.25*p]); };
-  FX.dispose=function(){ rocks.dispose(); rockG.dispose(); rockM.dispose(); kg.dispose(); km.dispose(); sg.dispose(); sm.dispose(); atlasTex.dispose(); if(motes){ motes.geometry.dispose(); mm.dispose(); } if(lens){ lg.dispose(); lm.dispose(); } };
+  FX.dispose=function(){ rocks.dispose(); rockG.dispose(); rockM.dispose(); kg.dispose(); km.dispose(); if(SPRAY){ SPRAY.dispose(); } sg.dispose(); sm.dispose(); atlasTex.dispose(); if(motes){ motes.geometry.dispose(); mm.dispose(); } if(lens){ lg.dispose(); lm.dispose(); } };
   return FX;
 }

@@ -53,7 +53,7 @@ Pen.prototype={
   fold(q,w,al){ const N=10, C=[], S=[]; for(let i=0;i<=N;i++){ const t=i/N, u=1-t, x=u*u*u*q[0]+3*u*u*t*q[2]+3*u*t*t*q[4]+t*t*t*q[6], y=u*u*u*q[1]+3*u*u*t*q[3]+3*u*t*t*q[5]+t*t*t*q[7], dx=3*(u*u*(q[2]-q[0])+2*u*t*(q[4]-q[2])+t*t*(q[6]-q[4])), dy=3*(u*u*(q[3]-q[1])+2*u*t*(q[5]-q[3])+t*t*(q[7]-q[5])), l=Math.hypot(dx,dy)||1, m=Math.pow(Math.sin(Math.PI*(0.06+0.90*t)),0.8); C.push([x,y,-dy/l*m,dx/l*m]); }
     const cres=k=>{ const v=[]; C.forEach(c=>v.push(c[0]-c[2]*0.4,c[1]-c[3]*0.4)); for(let i=N;i>=0;i--){ const c=C[i]; v.push(c[0]+c[2]*k,c[1]+c[3]*k); } return v; };
     for(let j=1;j<=6;j++) this.poly("k",cres(w*Math.pow(j/6,1.5)),al*0.24);
-    const v=cres(-w*0.42), x=this.x[1]; x.save(); x.globalCompositeOperation="lighter"; x.fillStyle="rgba(255,0,0,"+(al*0.13)+")"; x.beginPath(); for(let i=0;i<v.length;i+=2) i?x.lineTo(v[i],v[i+1]):x.moveTo(v[i],v[i+1]); x.fill(); x.restore(); return this; },
+    const v=cres(-w*0.42), x=this.x[1]; x.save(); x.globalCompositeOperation="lighter"; x.fillStyle="rgba(255,0,0,"+(al*0.045)+")"; x.beginPath(); for(let i=0;i<v.length;i+=2) i?x.lineTo(v[i],v[i+1]):x.moveTo(v[i],v[i+1]); x.fill(); x.restore(); return this; },
   texture(aniso){ const w=this.W*this.S, h=this.H*this.S, A=this.x[0].getImageData(0,0,w,h).data, B=this.x[1].getImageData(0,0,w,h).data; for(let i=0;i<A.length;i+=4) A[i+3]=B[i];
     const t=new THREE.DataTexture(new Uint8Array(A.buffer),w,h,THREE.RGBAFormat,THREE.UnsignedByteType); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=aniso||1; t.needsUpdate=true; return t; }
 };

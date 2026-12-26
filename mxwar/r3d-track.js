@@ -58,9 +58,13 @@ const GL_KEY2=`
    the lanes' feet (trackBuild) run out in the same tone (floorTone) */
 export function floorTone(look){ const S=SOIL[look&&look.soil]||SOIL["stadium-dirt"], c=mixc(lin(S[0]),lin(S[2]),0.6); return [c[0]*0.86,c[1]*0.86,c[2]*0.86]; }
 let PATCHT=null;
+/* where the loader and the water truck drove: pairs of wide wheel tracks in big arcs, 41 m of floor, wraps (128 = nothing, darker = pressed, lighter = the crumbs pushed up beside it) */
+function loaderArcs(W){ const o=new Uint8Array(W*W).fill(128), rnd=rngf(4711), M=41/W, put=(x,y,v)=>{ const k=((Math.round(y/M)%W+W)%W)*W+((Math.round(x/M)%W+W)%W); o[k]=v<128?Math.min(o[k],v):Math.max(o[k]===128?128:0,o[k]<128?o[k]:v); };
+  for(let q=0;q<11;q++){ const R=7+16*rnd(), cx=41*rnd(), cy=41*rnd(), a0=6.283*rnd(), al=(0.9+1.6*rnd())*(q%3?1:0.6), dk=34+40*rnd(), st=0.10/R; for(let a=0;a<al;a+=st){ const e=Math.min(1,a/0.25,(al-a)/0.25), lug=(a*R/0.55)%1<0.55?1:0.55; for(const w of [-0.95,0.95]) for(let j=-0.42;j<=0.42;j+=0.12){ const r=R+w+j, ed=Math.abs(j)>0.34; put(cx+Math.cos(a0+a)*r,cy+Math.sin(a0+a)*r,ed?128+26*e:128-dk*e*lug); } } }
+  return o; }
 function patchTex(){
-  if(PATCHT) return PATCHT; const W=128, d=new Uint8Array(W*W*4);
-  for(let y=0;y<W;y++) for(let x=0;x<W;x++){ const p=(y*W+x)*4, a=pfbm(x/W*4,y/W*4,4,3), b=pfbm(x/W*6+3.1,y/W*6+1.7,6,2); d[p]=Math.round(clamp(a,0,1)*255); d[p+1]=Math.round(clamp(b,0,1)*255); d[p+2]=128; d[p+3]=255; }
+  if(PATCHT) return PATCHT; const W=256, d=new Uint8Array(W*W*4), arc=loaderArcs(W);
+  for(let y=0;y<W;y++) for(let x=0;x<W;x++){ const p=(y*W+x)*4, a=pfbm(x/W*4,y/W*4,4,3), b=pfbm(x/W*6+3.1,y/W*6+1.7,6,2); d[p]=Math.round(clamp(a,0,1)*255); d[p+1]=Math.round(clamp(b,0,1)*255); d[p+2]=arc[y*W+x]; d[p+3]=255; }
   const t=new THREE.DataTexture(d,W,W,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.needsUpdate=true;
   return PATCHT=t;
 }
@@ -76,11 +80,11 @@ uniform sampler2D uPatch; uniform sampler2D uCrumb; uniform vec4 uKey2; varying 
       .replace("#include <map_fragment>",`#include <map_fragment>
 vec4 fA=texture2D(uCrumb,vFxz*0.4167), fB=texture2D(uCrumb,vec2(0.8253*vFxz.x-0.5646*vFxz.y,0.5646*vFxz.x+0.8253*vFxz.y)*0.137+vec2(0.37,0.11));
 { vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)); float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), t=fA.r*2.0*mix(1.0,fB.r*2.0,0.8); t*=t;
-  diffuseColor.rgb*=t*(1.0-0.36*damp)*(1.0+0.22*dry); }`)
+  float arc=pt.b*2.0-1.0; diffuseColor.rgb*=t*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${dimOf(look,!lo)>0?"0.80":"1.0"}; }`)
       .replace("#include <normal_fragment_maps>",`{ vec2 g=(fA.gb*2.0-1.0)*0.75; float c8=0.8253, s8=0.5646; vec2 h=(fB.gb*2.0-1.0)*0.6; g+=vec2(c8*h.x+s8*h.y,-s8*h.x+c8*h.y); normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
       .replace("#include <aomap_fragment>",GL_KEY2+`reflectedLight.directDiffuse*=0.25+0.75*fA.a*fB.a; reflectedLight.indirectDiffuse*=fA.a*fB.a;`);
   };
-  m.customProgramCacheKey=()=>"mx-floor30";
+  m.customProgramCacheKey=()=>"mx-floor30"+(dimOf(look,!lo)>0?"d":"");
   return m;
 }
 
@@ -127,17 +131,39 @@ float mxGv=0.0, mxGd=0.0; vec2 mxGw=vec2(0.0);
   mxC=vec4(mxC.r*c2.r*2.0,mxC.g+(0.62*(c2.g-0.5)+0.785*(c2.b-0.5))*0.7,mxC.b+(-0.785*(c2.g-0.5)+0.62*(c2.b-0.5))*0.7,mxC.a*c2.a);
   mxGv=w.a<0.995?smoothstep(w.a,w.a+0.07,uWear.x):0.0; mxGd=w.b*mxGv; mxGw=(w.rg*2.0-1.0)*mxGv; }
 #endif
+#ifdef MX_START
+/* THE START STRAIGHT: vTraf = how far inside the lap's own lane this point lies (m, minus = outside): the sheet ends there along a ragged line; vDir.w = the place across, -1 .. 1.
+   A line a rider from the gate toward the first turn, dark and deep where the wheels spun, broken and crossed further on */
+if(vTraf+(mxC.r-0.5)*0.7+0.16*sin(vWxz.x*2.3+vWxz.y*1.1)>0.22) discard;
+float mxU=abs(vDir.w), mxS=vTm.x, mxNear=1.0-smoothstep(6.0,60.0,mxS), mxWr=0.0;
+float mxBl=sin(vWxz.x*0.23+1.4*sin(vWxz.y*0.15))*sin(vWxz.y*0.19+1.2*sin(vWxz.x*0.12+0.7));
+vec2 mxL2=vec2(vDir.w*13.0,vDir.w*8.5+mxS*0.034), mxLi=floor(mxL2), mxLh=fract(sin(mxLi*vec2(12.99,41.23)+vec2(3.1,7.7))*4375.85);
+vec2 mxLd=fract(mxL2)-0.5-0.30*sin(mxS*(0.05+0.07*mxLh.yx)+mxLh*6.28)-0.06*sin(mxS*vec2(0.41,0.33)+mxLh*23.0), mxLa=abs(mxLd);
+vec2 mxLw=vec2(0.10,0.07)*(0.75+0.7*mxLh)*vec2(1.0+0.6*mxNear,1.0);
+vec2 mxLg=(1.0-smoothstep(mxLw*0.55,mxLw*1.35,mxLa+(mxC.r-0.5)*0.05))*vec2(mix(smoothstep(-0.30,0.45,sin(mxS*0.15+mxLh.x*40.0)+0.5*mxBl)*0.55,1.0,mxNear*(0.45+0.55*mxLh.y)),smoothstep(-0.2,0.6,sin(mxS*0.17+mxLh.y*31.0))*0.55)*(1.0-smoothstep(0.93,1.02,mxU));
+float mxG=max(mxLg.x,mxLg.y), mxGe=dot(sign(mxLd)*mxLg*(1.0-mxLg)*4.0,vec2(1.0));
+float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.75*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
+#else
 float mxWr=clamp(uWear.x*vTraf,0.0,1.0);
 float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
-float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*uTile.w;
-float mxLu=mix(1.0+(mxM.r*2.0-1.0)*uTile.w,mxC.r*2.0,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK);
-float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,uTile.w),mxC.a,mxK);
+#endif
+float mxSl=vDir.z*8.0, mxBr=smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+vTm.x*0.07))+sin(vTm.x*0.19-mxSl*0.9)), mxTw=uTile.w*mix(0.62,1.0,mxBr);   /* (the tracks are not equally fresh everywhere: no even wood grain) */
+float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*mxTw;
+float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxC.r*2.0,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK);
+float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
 float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22,0.0,1.0);
+#ifdef MX_START
+mxLu=mix(mxLu,1.0,0.35*(1.0-mxK))*(1.0+0.20*mxBl)*(1.0-0.50*mxG); mxWet=clamp(mxWet+0.35*mxG-0.12*mxBl,0.0,1.0);
+#endif
 `;
-const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.35,1.7)*(1.0-0.30*smoothstep(0.35,1.0,mxWet))*(1.0+0.16*mxK*(1.0-vWet));
+const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.35,1.7)*(1.0-0.30*smoothstep(0.35,1.0,mxWet))*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));
 `;
 const GL_NORMAL=`vec3 mxNg=normal;
 { vec2 d=normalize(vDir.xy), gt=(mxT.rg*2.0-1.0)*uTun.x*(1.0-0.35*mxWr)*uNight.z+(mxM.gb*2.0-1.0)*uTun.y*mxPk+mxGw*uTun.x;
+  
+#ifdef MX_START
+  gt.y+=mxGe*0.55;
+#endif
   vec2 g=d*gt.x+vec2(-d.y,d.x)*gt.y+(mxC.gb*2.0-1.0)*uTun.z*mxK;
   normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }
 `;
@@ -157,19 +183,21 @@ reflectedLight.indirectSpecular+=uSheen*(mxFr*mxWs*0.22*mxAO);
 `;
 const GL_ROUGH=`float roughnessFactor=clamp(mix(0.97,0.60,mxWet*mxWet)-0.08*mxWr+0.2*mxK,0.5,1.0);\n`;
 
+/* (number 30 B: watered stadium clay is nearly chocolate where it is packed, pale only as dry crumbs: how much of the light the TV's plain material takes off the packed dirt) */
+const dimOf=(look,hi)=>!hi&&look&&(look.night||String(look.around||"").indexOf("stadium")===0)?0.27:0;
 /* a neutral wear map (no grooves) for the start strip */
 let NOWEAR=null;
 function noWear(){ if(NOWEAR) return NOWEAR; const t=new THREE.DataTexture(new Uint8Array([128,128,0,255]),1,1,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.needsUpdate=true; return NOWEAR=t; }
 
 /* the material of one strip of dirt. tier "hi": physically based; "lo" (Reduce effects, the TV): Lambert, fewer samples. */
-function dirtMaterial(tier,tiles,look){
+function dirtMaterial(tier,tiles,look,start){
   const hi=tier==="hi", night=!!(look&&(look.night||String(look.around||"").indexOf("stadium")===0));
   const m=hi?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0,vertexColors:true,side:THREE.DoubleSide})
             :new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
   const k2=KEY2(); if(!night) k2.w=0;
   const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look))},uKey2:{value:k2},
-    uTun:{value:new THREE.Vector4(1.0,0.85,1.0,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,0,0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
-  m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1});
+    uTun:{value:new THREE.Vector4(1.0,0.85,1.0,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
+  m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GL_VS_PARS).replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n"+GL_VS_NORMAL)
@@ -180,7 +208,7 @@ function dirtMaterial(tier,tiles,look){
     if(hi) f=f.replace("#include <roughnessmap_fragment>",GL_ROUGH);
     sh.fragmentShader=f;
   };
-  m.customProgramCacheKey=()=>"mx-dirt30-"+tier;
+  m.customProgramCacheKey=()=>"mx-dirt30-"+tier+(start?"-start":"");
   return m;
 }
 /* the track-space texture (slopes of the fine detail, cavity, loose mask) from the relief */
@@ -213,7 +241,7 @@ function installMeshGround(R,G,list){
 
 /* ---------------- the track ribbon: a global grid, then chunks ---------------- */
 function trackBuild(C,look,q,tier,tiles){
-  const Co=CO(), hi=tier==="hi", S=trkOf(look), lite=lin(S[0]), base=lin(S[1]), dark=lin(S[2]), deep=lin(S[3]), sandc=look.trk?mixc(lin(SOIL.sand[1]),lite,0.6):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
+  const Co=CO(), hi=tier==="hi", S=trkOf(look), lite=lin(S[0]), base=lin(S[1]), dark=lin(S[2]), deep=lin(S[3]), sandc=look.trk?mixc(lin(SOIL.sand[1]),lite,0.6):C.kind==="stadium"?lin("#a08767"):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
   const outdoor=C.kind!=="stadium", long=C.L>(outdoor||hi?800:1000);   /* (number 30 B: a stadium keeps a row every half metre: its lips and the feet of its jumps lie on them) */
   /* milestone 2: 61 columns on the near level (0.125 m across a 7.5 m track: a 20-28 cm rut is five to six vertices wide, not a crease); the TV's single mesh keeps 21 columns, so its ruts are
      drawn at 65% of the depth (a V that deep would read as a fold; the fine map's shading carries the rest) */
@@ -227,22 +255,26 @@ function trackBuild(C,look,q,tier,tiles){
   const PW=new Float32Array((ns+1)*nc), CR0=new Float32Array((ns+1)*nc*3), WT0=new Float32Array((ns+1)*nc);
   const o={}, o2={}, prevX=new Float64Array(nc), prevZ=new Float64Array(nc);
   /* (brief 112, outdoors: where the loop runs over the start straight its pale dry edges and its verge lay across the start's dirt as tan polygons: there it takes the start's own tone) */
-  const FLR=floorTone(look);
+  const FK=dimOf(look,hi)>0?0.78:1, FLR=floorTone(look).map(x=>x*FK);
   const SP=[]; if(outdoor&&C.S&&C.S.n) for(let k=0;k<C.S.n;k+=Math.max(1,Math.round(2/C.ds))) SP.push(C.S.x[k],C.S.z[k],C.S.hw[k]);
   const onStart=(x,z,s)=>{ if(!SP.length) return 0; let ds=Math.abs(s-C.join); ds=Math.min(ds,C.L-ds); if(ds>170) return 0; let b=-9; for(let k=0;k<SP.length;k+=3){ const dx=SP[k]-x, dz=SP[k+1]-z, d=SP[k+2]-Math.sqrt(dx*dx+dz*dz); if(d>b) b=d; } return sstep(-0.4,2.6,b); };
+  /* (number 30 B: how steep the lap is at every row, over 1.6 m: where a face ends and the flat begins the dirt changes over a stride with a ragged border, not along a ruler) */
+  const HS=new Float32Array(ns), FS=new Float32Array(ns), NW=Math.max(1,Math.round(0.8/R.ds)); { const a=new Float32Array(ns), b=new Float32Array(ns); for(let i=0;i<ns;i++){ const s=i*R.ds, y=Co.ground(C,s,0), q=Math.round(s/C.ds)%C.N; a[i]=2*Math.min(Math.abs(Co.ground(C,s+0.5,0)-y),Math.abs(Co.ground(C,s-0.5,0)-y)); b[i]=Math.abs((C.F[(q+1)%C.N]||0)-(C.F[(q-1+C.N)%C.N]||0))/(2*C.ds); }
+    for(let i=0;i<ns;i++){ let x=0, y=0; for(let k=-NW;k<=NW;k++){ const j=(i+k+ns)%ns; x+=a[j]; y+=b[j]; } HS[i]=x/(2*NW+1); FS[i]=y/(2*NW+1); } }
   for(let i=0;i<=ns;i++){
     const s=i*R.ds, ss=i===ns?0:s, f=Co.frame(C,ss,o), hw=f.hw, nx=-Math.sin(f.th), nz=Math.cos(f.th), ii=Math.round(ss/C.ds)%C.N, sand=C.sand[ii]||0;
     const kk=Math.max(Math.abs(f.k),Math.abs(Co.frame(C,ss-1.5,o2).k),Math.abs(Co.frame(C,ss+1.5,o2).k)), Rk=1/Math.max(1e-4,kk), inSide=f.k>0?1:-1, lim=0.8*Rk, knee=0.55*lim;
-    const Fh=C.F[ii]||0, Fs=Math.abs((C.F[(ii+1)%C.N]||0)-(C.F[(ii-1+C.N)%C.N]||0))/(2*C.ds);
-    const sideW=[2.6,2.6], shp=[null,null], yG=Co.ground(C,ss,0), hG=2*Math.min(Math.abs(Co.ground(C,ss+0.5,0)-yG),Math.abs(Co.ground(C,ss-0.5,0)-yG)); DX[i]=Math.cos(f.th); DZ[i]=Math.sin(f.th); LN[i]=R.lineAt(ss); if(!outdoor) [-1,1].forEach((sd,m)=>{ shp[m]=shoulderOf(Co.ground(C,ss,sd*hw)-(f.y-0.3)); });
-    if(outdoor) [-1,1].forEach((sd,m)=>{ const eh=Co.ground(C,ss,sd*hw)-f.y; if(eh<0.45) return; let w=2.6*(1+Math.min(eh,4)*0.55);
+    const Fh=C.F[ii]||0;
+    const sideW=[2.6,2.6], shp=[null,null], cutK=[0,0]; DX[i]=Math.cos(f.th); DZ[i]=Math.sin(f.th); LN[i]=R.lineAt(ss); if(!outdoor) [-1,1].forEach((sd,m)=>{ const eh=Co.ground(C,ss,sd*hw)-(f.y-0.3); shp[m]=shoulderOf(eh); cutK[m]=sstep(0.45,0.95,eh); });
+    if(outdoor) [-1,1].forEach((sd,m)=>{ const eh=Co.ground(C,ss,sd*hw)-f.y; cutK[m]=sstep(0.45,1.1,eh); if(eh<0.45) return; let w=2.6*(1+Math.min(eh,4)*0.55);
       const room=roomBeside(C,f.x+nx*sd*hw,f.z+nz*sd*hw,ss,30); w=Math.max(2.6,Math.min(w,room-1.5)); sideW[m]=w; });
     for(let c=0;c<nc;c++){
-      const u=U[c], a=Math.abs(u); let lat=a<=1?u*hw:Math.sign(u)*(hw+(outdoor?(a-1)*sideW[u<0?0:1]:shp[u<0?0:1][a<1.5?0:1]));
+      const u=U[c], a=Math.abs(u), jr=((i+Math.round((vnoise(ss*0.9+7,c*0.83)-0.5)*2.6/R.ds))%ns+ns)%ns, hG=HS[jr], Fs=FS[jr], ck=a>=0.999?cutK[u<0?0:1]:0, r1=ck>0?vnoise(ss*1.7+c*5.3,3.7+c):0.5, r2=ck>0?vnoise(ss*0.8+c*2.1,9.1+c):0.5; let lat=a<=1?u*hw:Math.sign(u)*(hw+(outdoor?(a-1)*sideW[u<0?0:1]:shp[u<0?0:1][a<1.5?0:1]));
       if(Math.sign(lat)===inSide&&Math.abs(lat)>knee){ const xx=Math.abs(lat); lat=inSide*(knee+(lim-knee)*Math.tanh((xx-knee)/Math.max(0.01,lim-knee))); }   /* the inside of a tight turn is squeezed, never folded */
       let y;
       if(a<=1) y=Co.ground(C,ss,lat);                                                                 /* (the wrapped ground: the dirt as drawn) */
       else { const edge=Co.ground(C,ss,Math.sign(u)*hw); y=edge+(f.y+(C.tilt?Math.min(0,C.tilt[ii]*Math.sign(u)*hw):0)-(outdoor?0.55:0.3)-edge)*(outdoor?sstep(0,1,(a-1)/0.85):a<1.5?shp[u<0?0:1][2]:1); }   /* the shoulder dips under the ground at its outer edge */
+      if(ck>0){ if(a<1.01) y-=ck*0.13*Math.max(0,r1*0.7+r2*0.5-0.42); else { lat+=Math.sign(u)*ck*(a<1.5?0.16*(r2+r1-1):0.30*(r2-0.5)); if(a<1.5) y+=ck*0.15*(r1-0.5); } }   /* (number 30 B: a shovel's edge: bites out of the top, a crumbled wall, a ragged foot; no triangle more) */
       let vx=f.x+nx*lat, vz=f.z+nz*lat;
       if(i>0&&i<ns){ const al=(vx-prevX[c])*Math.cos(f.th)+(vz-prevZ[c])*Math.sin(f.th); if(al<0.02){ vx+=Math.cos(f.th)*(0.02-al); vz+=Math.sin(f.th)*(0.02-al); } }
       prevX[c]=vx; prevZ[c]=vz;
@@ -261,7 +293,7 @@ function trackBuild(C,look,q,tier,tiles){
         const tn=(0.84+0.32*tone)*hs*lg; col=[col[0]*tn,col[1]*tn,col[2]*tn];
         if(sand>0) col=mixc(col,sandc,sand*0.85);
         if(!inner){ const hAbove=y-(f.y-0.55);
-          col=outdoor?mixc(mixc(base,lite,0.3),grassEdge,sstep(1.05,1.8,a)*(1-sstep(0.35,1.1,hAbove))):mixc(mixc(base,dark,0.2),FLR,sstep(0.9,1.4,a)); w=0.25; }
+          col=outdoor?mixc(mixc(base,lite,0.3),grassEdge,sstep(1.05,1.8,a)*(1-sstep(0.35,1.1,hAbove))):mixc(mixc(base,dark,0.2),FLR,sstep(0.9,1.4,a)); w=0.25; if(ck>0&&a<1.5){ col=mixc(col,[dark[0]*0.85,dark[1]*0.85,dark[2]*0.85],ck*0.7); w=0.25+0.3*ck; } }   /* (the foot of a cut: moist, in the shade) */
         if(os>0){ const tt=(0.9+0.2*tone)*lg, sc=mixc(base,dark,0.26); col=mixc(col,[sc[0]*tt,sc[1]*tt,sc[2]*tt],os*(inner?0.55+0.45*sstep(0.6,0.95,a):1)); }
         CA[k*3]=col[0]; CA[k*3+1]=col[1]; CA[k*3+2]=col[2]; WA[k]=sand>0.3?w*0.4:w; }
       LO[k]=inner?0.85*sstep(0.52,0.78,hG)*(R.rows.whoop[i%ns]>0?0.35:1)-0.22*sstep(0.06,0.2,hG)*sstep(0.6,0.5,hG)*sstep(1.0,0.7,a)+0.42*sstep(0.72,1.0,a)+0.3*sand:0.9;
@@ -273,13 +305,16 @@ function trackBuild(C,look,q,tier,tiles){
 
 /* one mesh from a list of grid rows (ascending; any spacing), columns every sc (the shoulders always), positions relative to (cx, cy, cz); skirts hide the cracks between levels of detail */
 /* (number 30 B) WHERE THE DIRT HAS AN EDGE: the rows where the slope along the lap breaks by more than 13 degrees from one to the next (a lip, the knuckle of a landing, the foot of a steep back). A row like that is written twice, its first
-   normals from the side before, its second from the side after: the edge is drawn as an edge, not as a cushion. No triangle more */
-function creases(PY,ns,nc,c,R){ const o=new Uint8Array(ns+1), y=i=>PY[((i%ns+ns)%ns)*nc+c]; for(let i=1;i<ns;i++){ const a=Math.atan((y(i)-y(i-1))/R.ds), b=Math.atan((y(i+1)-y(i))/R.ds); if(!(R.rows.whoop[i]>0)&&Math.abs(b-a)>0.23) o[i]=1; } return o; }
-const twice=(l,cr)=>{ const o=[l[0]]; for(let i=1;i<l.length-1;i++){ o.push(l[i]); if(cr[l[i]]) o.push(l[i]); } o.push(l[l.length-1]); return o; };
+   normals from the side before, its second from the side after: the edge is drawn as an edge, not as a cushion. No triangle more.
+   Only OUTWARD edges (bit 1). At the foot of a landing or a face (bit 2: the slope turns up or runs out) tyres have pressed a hollow: there the normals reach over the rows on both sides, no line across the track */
+function creases(PY,ns,nc,c,R){ const W=Math.max(1,Math.round(0.8/R.ds)), o=new Uint8Array(ns+1), y=i=>PY[((i%ns+ns)%ns)*nc+c]; for(let i=1;i<ns;i++){ const a=Math.atan((y(i)-y(i-1))/R.ds), b=Math.atan((y(i+1)-y(i))/R.ds); if(R.rows.whoop[i]>0) continue; if(a-b>0.23) o[i]=1; else if(b-a>0.10) for(let k=-W;k<=W;k++){ const j=((i+k)%ns+ns)%ns; if(!(o[j]&1)) o[j]|=2; } } return o; }
+const twice=(l,cr)=>{ const o=[l[0]]; for(let i=1;i<l.length-1;i++){ o.push(l[i]); if(cr[l[i]]&1) o.push(l[i]); } o.push(l[l.length-1]); return o; };
 /* (number 30 B) CLODS ON THE TV: some hundred lumps of dirt that lie where a machine and forty tyres leave them: along the foot of the faces and the backs, on the cut sides, at the lane's edge. Part of the track's own mesh (no draw call more), eight triangles
    each. -> [row, s, lat, radius, turn, tone] sorted along the lap */
-function clodList(G,C,want){ const {R,PY,nc,ns,LO}=G, rnd=rngf(7331), W=[], out=[]; let sum=0; for(let i=2;i<ns-2;i++){ const c=2+(R.nl>>1), y=PY[i*nc+c], b=Math.min(PY[Math.max(0,i-3)*nc+c],PY[Math.min(ns,i+3)*nc+c]), up=Math.max(PY[Math.max(0,i-3)*nc+c],PY[Math.min(ns,i+3)*nc+c]), foot=clamp((up-y)*1.6,0,1)*clamp(1-(y-b)*4,0,1); sum+=0.10+foot*2.2+clamp(LO[i*nc+c],0,1)*0.8+(R.rows.A[i]||0)*0.35; W.push(sum); }
-  for(let q=0;q<want;q++){ const t=rnd()*sum; let lo=0, hi=W.length-1; while(lo<hi){ const m=(lo+hi)>>1; if(W[m]<t) lo=m+1; else hi=m; } const i=lo+2, s=(i+rnd()-0.5)*R.ds, hw=R.rows.hw[i], w0=(W[lo]-(lo?W[lo-1]:0))>0.8, e=rnd(), lat=(rnd()<0.5?-1:1)*(w0&&e<0.45?hw*rnd():hw*(0.80+0.24*rnd())), r=0.035+0.05*Math.pow(rnd(),2)+(rnd()<0.12?0.05*rnd():0); if(Math.abs(lat-R.lineAt(s))<0.9&&!w0) continue; out.push([i,s,lat,r,rnd()*6.283,0.8+0.35*rnd()]); }
+function clodList(G,C,want){ const {R,PX,PY,PZ,nc,ns,LO}=G, rnd=rngf(7331), W=[], out=[]; let sum=0; for(let i=2;i<ns-2;i++){ const c=2+(R.nl>>1), y=PY[i*nc+c], b=Math.min(PY[Math.max(0,i-3)*nc+c],PY[Math.min(ns,i+3)*nc+c]), up=Math.max(PY[Math.max(0,i-3)*nc+c],PY[Math.min(ns,i+3)*nc+c]), foot=clamp((up-y)*1.6,0,1)*clamp(1-(y-b)*4,0,1); sum+=0.10+foot*2.2+clamp(LO[i*nc+c],0,1)*0.8+(R.rows.A[i]||0)*0.35; W.push(sum); }
+  for(let q=0;q<want;q++){ const t=rnd()*sum; let lo=0, hi=W.length-1; while(lo<hi){ const m=(lo+hi)>>1; if(W[m]<t) lo=m+1; else hi=m; } const i=lo+2, s=(i+rnd()-0.5)*R.ds, hw=R.rows.hw[i], w0=(W[lo]-(lo?W[lo-1]:0))>0.8, e=rnd(), lat=(rnd()<0.5?-1:1)*(w0&&e<0.45?hw*rnd():hw*(0.80+0.24*rnd())), r=0.035+0.05*Math.pow(rnd(),2)+(rnd()<0.12?0.05*rnd():0); if(Math.abs(lat-R.lineAt(s))<0.9&&!w0) continue; const it=[i,s,lat,r,rnd()*6.283,0.8+0.35*rnd()];
+    { const l=lat<0, e1=i*nc+(l?2:nc-3), k1=i*nc+(l?1:nc-2), k2=i*nc+(l?0:nc-1); if(Math.abs(lat)>hw*0.78&&PY[e1]-PY[k2]>0.75){ const t=0.10+0.55*rnd()*rnd(), al=(rnd()-0.5)*R.ds; it[2]=(l?-1:1)*(hw+0.5); it[3]=r*1.15; it.push(PX[k1]+(PX[k2]-PX[k1])*t+G.DX[i]*al,PY[k1]+(PY[k2]-PY[k1])*t,PZ[k1]+(PZ[k2]-PZ[k1])*t+G.DZ[i]*al); } }   /* (what falls off a cut side lies in a heap along its foot) */
+    out.push(it); }
   return out.sort((a,b)=>a[0]-b[0]); }
 function gridMesh(G,rowList,sc,cx,cy,cz,skirts,mat,colList,clods){
   const {R,PX,PY,PZ,CR,WT,TF,UVs,UVl,nc,ns,PW,CR0,WT0,LO,DX,DZ,LN}=G, nl=R.nl, r0=rowList[0], r1=rowList[rowList.length-1];
@@ -292,9 +327,9 @@ function gridMesh(G,rowList,sc,cx,cy,cz,skirts,mat,colList,clods){
   const dir=new Int16Array(nv*4), rut=new Int16Array(nv), nw=new Int8Array(nv*3), c0=new Uint8Array(nv*4);
   const at=(r,c)=>{ if(r>=ns) return (r===ns?ns:r-ns)*nc+c; if(r<0) return (r+ns)*nc+c; return r*nc+c; };
   let v=0;
-  for(let ri=0;ri<nr;ri++){ const r=rowList[ri], rp=ri>0?rowList[ri-1]:r-(rowList[Math.min(1,nr-1)]-r||1), rn=ri<nr-1?rowList[ri+1]:r+(r-(ri>0?rowList[ri-1]:r-1));
+  for(let ri=0;ri<nr;ri++){ const r=rowList[ri], rp=ri>0?rowList[ri-1]:r-(rowList[Math.min(1,nr-1)]-r||1), rn=ri<nr-1?rowList[ri+1]:r+(r-(ri>0?rowList[ri-1]:r-1)), soft=G.crease&&(G.crease[((r%ns)+ns)%ns]&2)&&ri>0&&ri<nr-1; let ru=rp, rd=rn; if(soft){ let j=ri; while(j>0&&(r-rowList[j])*R.ds<0.95) j--; ru=rowList[j]; j=ri; while(j<nr-1&&(rowList[j]-r)*R.ds<0.95) j++; rd=rowList[j]; }
     for(let ci=0;ci<ncc;ci++){ const c=cols[ci], k=at(r,c);
-      const cm=cols[Math.max(0,ci-1)], cp=cols[Math.min(ncc-1,ci+1)], kl=at(r,cm), kr=at(r,cp), ku=at(rp,c), kd=at(rn,c);
+      const cm=cols[Math.max(0,ci-1)], cp=cols[Math.min(ncc-1,ci+1)], kl=at(r,cm), kr=at(r,cp), ku=at(ru,c), kd=at(rd,c);
       for(let q=0;q<2;q++){   /* the groomed surface's normal, then the worn one's (the heights plus the wear at 1) */
         const ax=PX[kr]-PX[kl], ay=PY[kr]-PY[kl]+(q?PW[kr]-PW[kl]:0), az=PZ[kr]-PZ[kl], bx=PX[kd]-PX[ku], by=PY[kd]-PY[ku]+(q?PW[kd]-PW[ku]:0), bz=PZ[kd]-PZ[ku];
         /* lateral x along-the-track: up (the lap runs along +s, lat to the right) */
@@ -312,7 +347,7 @@ function gridMesh(G,rowList,sc,cx,cy,cz,skirts,mat,colList,clods){
       rut[d]=rut[s0]; for(let q=0;q<4;q++) dir[d*4+q]=dir[s0*4+q]; nw[d*3]=nw[s0*3]; nw[d*3+1]=nw[s0*3+1]; nw[d*3+2]=nw[s0*3+2]; for(let q=0;q<4;q++) c0[d*4+q]=c0[s0*4+q]; }
       for(let ci=0;ci<ncc-1;ci++){ const t0=ri*ncc+ci, t1=t0+1, b0=base0+ci, b1=b0+1; I.push(t0,b0,t1,t1,b0,b1); } });
   }
-  const KI=nk?[]:null; if(nk){ const o={}, S=G.S, OC=[[1,0,0],[0,0,1],[-1,0,0],[0,0,-1],[0,1,0],[0,-0.6,0]], OT=[0,4,1,1,4,2,2,4,3,3,4,0,0,1,5,1,2,5,2,3,5,3,0,5]; clods.forEach((q,n)=>{ const v0=nv-nk*6+n*6, f=G.Co.frame(R.C,q[1],o), x=f.x-Math.sin(f.th)*q[2], z=f.z+Math.cos(f.th)*q[2], y=G.Co.ground(R.C,q[1],q[2]), inl=Math.abs(q[2])<=f.hw, y1=inl?y:y-0.10, w=inl?R.wearAt(q[1],q[2]):0, cs=Math.cos(q[4]), sn=Math.sin(q[4]);
+  const KI=nk?[]:null; if(nk){ const o={}, S=G.S, OC=[[1,0,0],[0,0,1],[-1,0,0],[0,0,-1],[0,1,0],[0,-0.6,0]], OT=[0,4,1,1,4,2,2,4,3,3,4,0,0,1,5,1,2,5,2,3,5,3,0,5]; clods.forEach((q,n)=>{ const v0=nv-nk*6+n*6, f=G.Co.frame(R.C,q[1],o), ft=q.length>6, x=ft?q[6]:f.x-Math.sin(f.th)*q[2], z=ft?q[8]:f.z+Math.cos(f.th)*q[2], y=ft?q[7]:G.Co.ground(R.C,q[1],q[2]), inl=Math.abs(q[2])<=f.hw, y1=inl||ft?y:y-0.10, w=inl?R.wearAt(q[1],q[2]):0, cs=Math.cos(q[4]), sn=Math.sin(q[4]);
       for(let j=0;j<6;j++){ const p=OC[j], jr=q[3]*(0.72+0.56*(((n*7+j*13)*0.6180339)%1)), px=p[0]*jr*1.15, pz=p[2]*jr*0.95, v2=v0+j; pos[v2*3]=x+px*cs-pz*sn-cx; pos[v2*3+1]=y1+p[1]*jr*0.85+q[3]*0.25-cy; pos[v2*3+2]=z+px*sn+pz*cs-cz; const nx=p[0]*cs-p[2]*sn, nz=p[0]*sn+p[2]*cs, ny=p[1]+0.25, l=Math.hypot(nx,ny,nz); nor[v2*3]=nw[v2*3]=nx/l*127; nor[v2*3+1]=nw[v2*3+1]=ny/l*127; nor[v2*3+2]=nw[v2*3+2]=nz/l*127;
         const c=S[j===5?1:0], t=q[5]*(j===4?1:0.8); for(let e=0;e<3;e++){ const cv=(S[0][e]*0.45+S[1][e]*0.55)*t; col[v2*3+e]=cv; c0[v2*4+e]=Math.round(Math.sqrt(clamp(cv,0,1))*255); } c0[v2*4+3]=wet[v2]=60; uv[v2*2]=q[1]; uv[v2*2+1]=q[2]; rut[v2]=Math.round(clamp(w/0.5,-1,1)*32767); dir[v2*4]=Math.cos(f.th)*32767; dir[v2*4+1]=Math.sin(f.th)*32767; dir[v2*4+3]=32767; }
       const t=[]; for(const j of OT) t.push(v0+j); KI.push(t); for(const j of t) I.push(j); }); }
@@ -453,18 +488,18 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
 function startMesh(C,look,q,mat){
   const Co=CO(), S=trkOf(look), base=lin(S[1]), dark=lin(S[2]), outdoor=C.kind!=="stadium", grassEdge=edgeOf(look), shade=look.light||null;
   if(!(C.S&&C.S.n)) return null;
-  const P2=[], C2=[], U2=[], W2=[], I2=[], S2=C.S, fr2=[-1.5,-1,-0.6,-0.2,0,0.2,0.6,1,1.5], nl2=fr2.length, st2=Math.max(1,Math.round((q.lo?2:1)*C.ds/S2.ds));
+  const P2=[], C2=[], U2=[], W2=[], I2=[], S2=C.S, fr2=[-1.5,-1,-0.75,-0.5,-0.25,0,0.25,0.5,0.75,1,1.5], nl2=fr2.length, st2=Math.max(1,Math.round((q.lo?2:1)*C.ds/S2.ds));
   let rows=0;
   const real=!!(C.layout&&(C.layout.site==="steelcity"||C.layout.site==="lorettalynn"||C.layout.site==="thundervalley")), lapUnder=(x,z)=>{ let bi=-1, bd=0.6; for(let i=0;i<C.N;i+=2){ const dx=C.x[i]-x, dz=C.z[i]-z, d=Math.sqrt(dx*dx+dz*dz)-C.hw[i]; if(d<bd){ bd=d; bi=i; } } if(bi<0) return 1e9; let j=Math.abs(bi*C.ds-C.join); j=Math.min(j,C.L-j); if(j<12) return 1e9; const la=-(x-C.x[bi])*Math.sin(C.th[bi])+(z-C.z[bi])*Math.cos(C.th[bi]); return Co.ground(C,bi*C.ds,Math.max(-C.hw[bi],Math.min(C.hw[bi],la)))-0.2; };   /* (fix62: at Steel City and Loretta Lynn's the start field's edge is at most 3 m wide and where it meets the lap's lane it lies 0.2 m under the lap's own dirt, so no panel covers the rollers or the riders' wheels) */
-  const lst=Math.max(1,Math.round(1/C.ds)), onLoop=(x,z)=>{ for(let i=0;i<C.N;i+=lst){ const dx=C.x[i]-x, dz=C.z[i]-z, r=C.hw[i]+0.3; if(dx*dx+dz*dz<r*r) return true; } return false; };
+  const lst=Math.max(1,Math.round(1/C.ds)), inLoop=(x,z)=>{ let b=-6; for(let i=0;i<C.N;i+=lst){ const dx=C.x[i]-x, dz=C.z[i]-z, r=C.hw[i]-b; if(dx*dx+dz*dz<r*r) b=C.hw[i]-Math.sqrt(dx*dx+dz*dz); } return b; }, IN2=[];   /* (how far inside the lap's lane, m; minus outside: the shader cuts the sheet along that line) */
   for(let i=0;i<S2.n;i+=st2){ rows++; const th=S2.th[i], nx=-Math.sin(th), nz=Math.cos(th), hw=S2.hw[i], y0=S2.y[i]||0;
     for(let j=0;j<nl2;j++){ const u=fr2[j], a=Math.abs(u), lat=u*hw+(a>1?(real?Math.min(1.5,3-(a-1)*hw):outdoor?3-(a-1)*hw:(a-1)*3)*Math.sign(u):0); let y=a<=1?y0+0.02+(vnoise(i*0.4,lat)-0.5)*0.012:y0-(outdoor?0.32:0.06);   /* (number 30 D: outdoors the start field's rim is 3 m wide and runs under the land, which is painted with the same dirt, ragged: it was half a field wide, with edges like a ruler's) */   /* (fix11: the bumps were +-2 cm; the riders' ground here is the flat y0 + 0.02, a tyre sank up to 4 cm: +-6 mm) */
-      const px=S2.x[i]+nx*lat, pz=S2.z[i]+nz*lat; if(onLoop(px,pz)) y=Math.min(y,y0-0.14); if(real){ const g=lapUnder(px,pz); if(g<y) y=g; }
+      const px=S2.x[i]+nx*lat, pz=S2.z[i]+nz*lat; const il=inLoop(px,pz); IN2.push(il); if(il>2.2) y=Math.min(y,y0-0.14); if(real){ const g=lapUnder(px,pz); if(g<y) y=g; }
       P2.push(px,y,pz); const lg=shade?0.36+0.64*shade(px,pz):1, c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(base,dark,Math.exp(-u*u*3)*0.25+0.12); C2.push(c[0]*lg,c[1]*lg,c[2]*lg); U2.push(i*S2.ds,lat); W2.push(a>1?0.25:0.38); } }
-  for(let k=0;k<rows-1;k++) for(let j=0;j<nl2-1;j++){ const a=k*nl2+j, b=a+1, c2=a+nl2, d=c2+1; I2.push(a,b,c2,b,d,c2); }
+  for(let k=0;k<rows-1;k++) for(let j=0;j<nl2-1;j++){ const a=k*nl2+j, b=a+1, c2=a+nl2, d=c2+1; if(Math.min(IN2[a],IN2[b],IN2[c2],IN2[d])>0.85) continue; I2.push(a,b,c2,b,d,c2); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P2,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(C2,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(U2,2));
-  g.setAttribute("aWet",new THREE.Float32BufferAttribute(W2,1)); g.setAttribute("aTraf",new THREE.Float32BufferAttribute(new Float32Array(W2.length),1)); g.setIndex(I2);
-  { const d=new Float32Array(W2.length*4); for(let v=0;v<W2.length;v++){ const i=Math.min(S2.n-1,Math.floor(v/nl2)*st2), a=Math.abs(fr2[v%nl2]); d[v*4]=Math.cos(S2.th[i]); d[v*4+1]=Math.sin(S2.th[i]); d[v*4+2]=U2[v*2+1]/8; d[v*4+3]=a>1?0.9:a>0.9?0.5:0; } g.setAttribute("aDir",new THREE.Float32BufferAttribute(d,4)); } g.computeVertexNormals();
+  g.setAttribute("aWet",new THREE.Float32BufferAttribute(W2,1)); g.setAttribute("aTraf",new THREE.Float32BufferAttribute(new Float32Array(IN2),1)); g.setIndex(I2);
+  { const d=new Float32Array(W2.length*4); for(let v=0;v<W2.length;v++){ const i=Math.min(S2.n-1,Math.floor(v/nl2)*st2); d[v*4]=Math.cos(S2.th[i]); d[v*4+1]=Math.sin(S2.th[i]); d[v*4+2]=U2[v*2+1]/8; d[v*4+3]=fr2[v%nl2]; } g.setAttribute("aDir",new THREE.Float32BufferAttribute(d,4)); } g.computeVertexNormals();
   /* (the night's wear: the start path is groomed for every race: no ruts, the same colour and moisture both ways) */
   { const n=W2.length, c0=new Float32Array(n*4); for(let k=0;k<n;k++){ c0[k*4]=Math.sqrt(Math.max(0,C2[k*3])); c0[k*4+1]=Math.sqrt(Math.max(0,C2[k*3+1])); c0[k*4+2]=Math.sqrt(Math.max(0,C2[k*3+2])); c0[k*4+3]=W2[k]; }   /* (the start strip: aRut 0 (Float32: as is), aCol0 = the square root of its colour, as the track's) */
     g.setAttribute("aRut",new THREE.Float32BufferAttribute(new Float32Array(n),1)); g.setAttribute("aNw",g.attributes.normal.clone()); g.setAttribute("aCol0",new THREE.Float32BufferAttribute(c0,4)); }
@@ -499,7 +534,7 @@ export function* addTrackSteps(C,look,q,root,mat){
   const tb=RT(), tier=mat.userData.tier||tierOf(q), tiles=mat.userData.tiles||soilTiles();
   const T=yield* trackMeshSteps(C,look,q,mat,tier,tiles); root.add(T.root);
   yield "track:start";   /* [live] */
-  const sm=dirtMaterial(tier,tiles,look), st=startMesh(C,look,q,sm);
+  const sm=dirtMaterial(tier,tiles,look,true), st=startMesh(C,look,q,sm);
   if(st){ const sf=buildStartFine(C,tier==="hi"?1024:512,tier==="hi"?128:64), stex=trackTexture(sf,false); sm.userData.mx.uTrack.value=stex; sm.userData.mx.uTm.value.set(1/sf.L,sf.LAT,1/(2*sf.LAT),1);
     st.geometry.addEventListener("dispose",()=>stex.dispose()); root.add(st); }
   let props=null; if(C.kind!=="outdoor"&&look.around!=="hills-trees"){ yield "track:blocks"; props=createBlocks(C,look,q); if(props.n) root.add(props.mesh); }   /* (brief 93: the coloured blocks along the edges, solid things: r3d-props.js) */
@@ -525,7 +560,7 @@ function nightFrame(mats,L,Rl){
   const N={base:1,total:2,len:1,p:-1};   /* (until setNight: the second half of a night of two races) */
   let last=-1;
   const apply=(p,laps)=>{ const lv=nightLevels(p); if(Rl) Rl.m=lv.m; N.p=p; N.m=lv.m; N.wN=lv.wN;
-    for(const m of mats){ const U=m&&m.userData.mx; if(!U) continue; if(U.uNight) U.uNight.value.set(lv.m,lv.wN,lv.kF,lv.kA); if(U.uTile) U.uTile.value.w=0.62+0.38*Math.min(1,lv.wN); if(U.uWear) U.uWear.value.set(lv.ws,laps,0,0); } };
+    for(const m of mats){ const U=m&&m.userData.mx; if(!U) continue; if(U.uNight) U.uNight.value.set(lv.m,lv.wN,lv.kF,lv.kA); if(U.uTile) U.uTile.value.w=0.62+0.38*Math.min(1,lv.wN); if(U.uWear){ U.uWear.value.x=lv.ws; U.uWear.value.y=laps; } } };
   const f=function(dt,RST){
     let Dm=0; if(RST) for(let i=0;i<RST.length;i++){ const st=RST[i]; if(st&&st.visible!==false&&typeof st.D==="number"&&st.D>Dm) Dm=st.D; }
     const laps=Dm/L, p=clamp((N.base+Math.min(N.len,laps))/Math.max(1e-6,N.total),0,1);
