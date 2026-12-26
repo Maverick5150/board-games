@@ -421,6 +421,7 @@ var RES=null;                       // per context: the noise buffers and the pu
 var built=false, active=false, K=0, M=0, RV=0, NODES=0, BAD=0, master=null, outHP=null, bus=null, busName="", voices=[], mics=[], pk=null, amb=null, rev=null, dispT=0, wd=0;
 var lastWall=0, acc=0, ctrlN=0, tick=0, lastRef=null, lastN=-1, lastTier="", lastMode="", lastSubj=-2, assignT=0, gateT=0, launchT=99, finT=0, stallT=0, mfLast=-1, baseNodes=0, evDone=0, swell=0, lastVenue=-1, camSp=0, camX=0, camY=0, camZ=0, camSet=0, lastP2=-1;
 var ROARW=1.8, roarK=0, roarEnd=0, roarV=0, flatRoars=[];   /* THE ROAR (brief 71): how loud the crowd answers a big call (0..1), until when (wall ms), where it is now; the flat view's one-shot chains */
+var bdK=1, bdV=1;   /* number 14: the show bed (E.showBed(k)): the bikes stay at k of their level while a clip of the pre / post show plays, until E.showBed(1) */
 var fdK=1, fdEnd=0, fdV=1;   /* brief 84: how far the bikes step back under the call of a fall, until when (wall ms), where that is now */
 var evEnd=new Float64Array(10), evN=new Int8Array(10);
 var dist=new Float32Array(MAXN), score=new Float32Array(MAXN), vOf=new Int8Array(MAXN), mOf=new Int8Array(MAXN), crashed=new Uint8Array(MAXN), taken=new Uint8Array(MAXN), sel=new Int16Array(MAXSEL+2);
@@ -562,7 +563,7 @@ function stopNow(ms){
   if(!built) return;
   var C=ctxOf(), t=C?now(C):0;
   if(active&&C&&master){ try{ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0,t,0.05); if(rev){ rev.out.gain.cancelScheduledValues(t); rev.out.gain.setTargetAtTime(0,t,0.08); } }catch(e){} }
-  active=false; mfLast=0; roarK=0; roarEnd=0; fdEnd=0; fdV=1;
+  active=false; mfLast=0; roarK=0; roarEnd=0; fdEnd=0; fdV=1; bdK=1; bdV=1;
   if(dispT){ clearTimeout(dispT); dispT=0; }
   if(!TEST||TEST.realtime) dispT=setTimeout(function(){ dispT=0; if(!active) dispose(); },ms||900);
 }
@@ -777,7 +778,7 @@ function ctrl(I,dtc){
   var launch=launchT<2.1&&!fin, stalled=stallT>0.6, eK=fin?clamp(1-(finT-0.6)/3.4,I.home?0.6:0,1):1, tens=gate?clamp((gateT-2.5)/9,0,1):0;
   /* brief 84 (the CEO: "When the riders fall, the announcers voice should be amplifier"): under the call of a fall the engines step back (E.fallDuck: 0.1 s down, 0.7 s back up), on top of the mixer's own duck;
      the crowd does not: its gasp and its swell come through. Every engine level is a multiple of eK, so nothing else has to know. */
-  { var fdT=wall()<fdEnd?fdK:1; fdV+=(fdT-fdV)*(1-Math.exp(-dtc/(fdT<fdV?0.10:0.70))); if(fdT===1&&fdV>0.995) fdV=1; eK*=fdV; }
+  { var fdT=wall()<fdEnd?fdK:1; fdV+=(fdT-fdV)*(1-Math.exp(-dtc/(fdT<fdV?0.10:0.70))); if(fdT===1&&fdV>0.995) fdV=1; eK*=fdV; bdV+=(bdK-bdV)*(1-Math.exp(-dtc/0.35)); if(bdK===1&&bdV>0.995) bdV=1; eK*=bdV; }
   if(camSet){ dx=p.x-camX; dy=p.y-camY; dz=p.z-camZ; camSp+=(Math.sqrt(dx*dx+dy*dy+dz*dz)/dtc-camSp)*0.2; if(camSp>60) camSp=60; } else { camSp=0; camSet=1; }
   camX=p.x; camY=p.y; camZ=p.z;
   /* what the whole mix does: the Effects volume, the gate's long wait, a paused clock, a replay */
@@ -941,6 +942,8 @@ E.roar=function(lv,ms,k){
   return flatRoar(k,ms)?"flat":"";
 };
 /* E.fallDuck(k, ms) (brief 84): the bikes at k (0.2 to 1) of their level for ms milliseconds: the call of a fall (booth.js) */
+/* number 14: E.showBed(0.3) while a clip of the show plays (the announcers talk over it), E.showBed(1) when it ends or the show is skipped */
+E.showBed=function(k){ bdK=clamp(+k>0?+k:1,0.1,1); return bdK; };
 E.fallDuck=function(k,ms){ if(!on) return 0; fdK=clamp(+k>0?+k:0.6,0.2,1); fdEnd=wall()+clamp(+ms>0?+ms:1800,500,9000); return fdK; };
 function flatRoar(k,ms){
   var C=ctxOf(); if(!C||(!TEST&&C.state&&C.state!=="running")) return false;
