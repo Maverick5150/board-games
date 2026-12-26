@@ -464,7 +464,7 @@
     function keep() { keepPick(p.num, p.bike); try { localStorage.setItem(SETK, String(Date.now())); } catch (e) { } paint(1); }
     el.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".mxph-team"); if (!b) return; p.bike = b.getAttribute("data-bike"); Array.prototype.forEach.call(el.querySelectorAll(".mxph-team"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); keep(); });
     el.addEventListener("input", function (e) { if (e.target === inp) { var v = cleanNum(inp.value); if (v !== inp.value) inp.value = v; p.num = v; keep(); return; } var k = e.target.getAttribute && e.target.getAttribute("data-sy"); if (k) { p.say[k] = e.target.value; keepSay(p.say); su.say = null; keep(); } });
-    paint(); return el; } };
+    paint(); if (window.MXWar && MXWar.NameBank) { MXWar.NameBank.onNew(function () { try { paint(lobbySet()); } catch (e) { } }); MXWar.NameBank.ensure([p.say]); } return el; } };
 
   /* the sign-up: the season's teams, the number (empty = any free one), its check against the taken numbers, Ready */
   function takenMap(st) { var m = {}; (st.su.taken || []).forEach(function (t) { m[t[0]] = t[1]; }); return m; }

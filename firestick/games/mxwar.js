@@ -851,7 +851,8 @@
   })();
   /* a phone saved how its person's name is said (the CEO, 2026-12-26: "a save button, and it will literally save your name into the game right there and then"): kept on this TV at once; in the lobby Adam says it out loud
      (never over a race), and the phone hears back what they will call the person */
-  window.MXSay = function (name, d, reply) {
+  window.MXSay = function (name, d, reply, again) {
+    if (MX.NameBank && !again) { MX.NameBank.ensure([d]).then(function () { window.MXSay(name, d, reply, true); }); return; }   /* number 40: his name out of the big bank first */
     var S = MX.SayNames, c = S && S.clean(d); if (!c || !MX.Booth || !MX.Booth.say || !MX.Booth.say.setProf) return;
     MX.Booth.say.setProf(name, c); var v = S.voice(c), what = S.spoken(c), C = MX.BoothClips; if (reply) reply({ ok: 1, call: what });
     if (!v.call || document.getElementById("mxpCap")) return;
@@ -1578,6 +1579,8 @@
     /* the record book (brief 107): the host records a game only when it ends (H.over), and its own rows carry the plate ("#77 Ann"), which it takes for computers.
        A season that goes on to the next one never ends there, so each finished season is entered here: the people (a person who is only away too) cpu:false, the table's computers and the pros cpu:true with the
        season's skill, names without the plate, and the minutes this season was played. */
+    /* number 40: the names of the people at home out of the big bank (mxwar/namebank.js) */
+    function bankNames() { try { if (MX.NameBank && G) MX.NameBank.ensure(G.humans.map(function (id) { var n = G.riders[id].name; return (MX.Booth && MX.Booth.say.prof ? MX.Booth.say.prof(n) : null) || n; })); } catch (e) { } }
     /* number 36: the one race's name and its winner */
     function oneNm() { var c = G.cal[Math.max(0, Math.min(G.cal.length - 1, G.ri - (G.over ? 1 : 0)))]; return MX.OneRace ? MX.OneRace.name({ series: G.series, rounds: G.cal }, c) : c.city || c.venue || ""; }
     function oneWin() { return G.results.length ? G.results[G.results.length - 1].winner : S.standings(G)[0].id; }
@@ -2715,7 +2718,7 @@
           if (r && r.id === "ready") {
             var d = r.data || {}, num = d.num === "" || d.num == null ? null : Math.floor(+d.num);
             if (d.bike && makes.indexOf(d.bike) >= 0) p.bike = d.bike;
-            try { if (d.say && MX.Booth && MX.Booth.say.setProf) MX.Booth.say.setProf(p.name, d.say); } catch (e) { }   /* number 33: how this person's name is said (kept on this TV by the typed name) */
+            try { if (d.say && MX.Booth && MX.Booth.say.setProf) MX.Booth.say.setProf(p.name, d.say); if (d.say && MX.NameBank) MX.NameBank.ensure([d.say]); } catch (e) { }   /* number 33: how this person's name is said (kept on this TV by the typed name) */
             if (num == null) { p.num = freeNum(j, -1); p.ready = true; p.err = ""; }
             else { var bad = numFree(num, j); if (bad) { p.err = bad; p.want = null; renderSignup(); askSeat(j); return; } p.num = num; p.ready = true; p.err = ""; }
             stats.phoneActs++;
@@ -2968,14 +2971,14 @@
         var lw = ln.half ? "half its real length" : "its real length";
         setTimeout(function () { if (H.live()) H.toast(ln.done >= ln.real ? "This race now runs " + lw + ": " + plural(ln.real, "lap") + ". " + ln.done + " are done, so the checkered flag falls this lap." : "This race now runs " + lw + ": " + plural(ln.len, "lap") + (ln.done > 0 ? " (" + ln.done + " done)" : "") + "."); }, 2600);
       }
-      G.humans.forEach(function (hid, k) { seatName(k); });   /* (a new person on a computer's rider: his name; everybody else is called what he was) */
+      G.humans.forEach(function (hid, k) { seatName(k); }); bankNames();   /* (a new person on a computer's rider: his name; everybody else is called what he was) */
       G.o.skill = H.skill();
       ui.ph = "panel"; head(); save();
     } else {
       var humans = await signup(); if (!H.live()) return;
       if (cfg.one && MX.OneRace) { var r1 = MX.OneRace.find(D, cfg.oneN); cfg.oneN = r1 ? r1.n : null; }
       var opts = { one: cfg.one ? cfg.oneN : null, length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill(), quali: effOpts(cfg).quali ? "on" : "off", fantasy: effOpts(cfg).quali && effOpts(cfg).fantasy ? "on" : "off", rivals: MX.Rivals && effOpts(cfg).rivals ? "on" : "off" }, MAXH = S.MAXH || 8;
-      G = S.newSeason(D, IDX, opts, humans.slice(0, MAXH)); redK = ""; cutK = "";
+      G = S.newSeason(D, IDX, opts, humans.slice(0, MAXH)); bankNames(); redK = ""; cutK = "";
       if (humans.length > MAXH) addRiders(G, humans.slice(MAXH));
       var chk = S.check(G); if (chk.length) stats.errors.push("check: " + chk.join("; "));
       save();
