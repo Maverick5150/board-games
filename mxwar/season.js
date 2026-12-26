@@ -456,7 +456,8 @@ function endRace(G){
   R.r.forEach(function(p){ if(p.dnf) dnf[p.id]={lap:p.dnf.lap,why:p.dnf.why}; if(p.crashes) cr[p.id]=p.crashes; });
   if(bt){ /* mxbeat: the model's record (its laps, not the beats; a crash voided after his line never happened) */
     dnf={}; cr={}; R.tm.r.forEach(function(Rm,s){ var id=R.r[s].id; if(Rm.dnf) dnf[id]={lap:Rm.dnf.lap,why:Rm.dnf.why}; var c=Rm.cr+(Rm.dnf&&Rm.dnf.why==="crash"?1:0); if(c) cr[id]=c; }); }
-  var tr=Round.record(RG,order,hs,R.why,dnf);
+  var ej=null; if(R.tm&&R.tm.ro&&R.tm.ro.rl) R.tm.ro.rl.forEach(function(q){ if(q.t==="eject"){ (ej=ej||[]).push(q.id); } });   /* number 10: the officials threw him out for the night */
+  var tr=Round.record(RG,order,hs,R.why,dnf,ej);
   order.forEach(function(id,p){ var s=stOf(G,id); s.races++; if(fin){ s.finals++; } if(cr[id]) s.crashes=(s.crashes|0)+cr[id]; if(dnf[id]&&dnf[id].why==="crash") s.dnfs=(s.dnfs|0)+1; });
   if(hs!=null){ var sh=stOf(G,hs); sh.hsAll++; if(fin) sh.hs++; }
   G.last={ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,battles:bt?R.tm.L:R.battle,len:R.o.len,wars:R.wars,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,dnf:dnf,crashes:cr,tm:timeSummary(R)};

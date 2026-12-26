@@ -378,6 +378,11 @@
   html:not([data-tv]) .mx-table.is-pip .mx-fight__more{flex:none; width:min-content; white-space:normal; text-align:center; font-size:var(--fs-micro); line-height:1.1; position:relative; z-index:1}
   /* the banners over the 3D picture on a phone: under the row of the camera button and the cards chip, beside the open cards window */
   html:not([data-tv]) body.mx-3d .mx-banner{top:3.5rem; left:calc((100% - var(--tbl-w,0px)) / 2); max-width:calc(100% - var(--tbl-w,0px) - 1rem)}
+  .mx-rough{display:flex; flex-direction:column; gap:.4rem; padding:.5rem .6rem; border-radius:.7rem; background:rgba(20,18,24,.94); box-shadow:inset 0 0 0 2px #ecb967; width:100%}
+  .mx-rough[hidden]{display:none}
+  .mx-rough__q{margin:0; font-weight:700; text-align:center}
+  .mx-rough__b{display:flex; gap:.4rem}
+  .mx-rough__b .bg-btn{flex:1; min-height:3.2rem}
   .mx-banner.is-war{background:linear-gradient(180deg,rgba(24,22,28,.97),rgba(12,11,15,.97)); box-shadow:inset 0 0 0 2px #f72d2e, 0 .8rem 2rem rgba(0,0,0,.6)}
   .mx-banner.is-war b{color:#f72d2e; letter-spacing:.02em}
   .mx-banner.is-war span{color:#ecb967; letter-spacing:.04em; text-transform:uppercase}

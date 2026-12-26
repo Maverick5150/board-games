@@ -1005,7 +1005,7 @@
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (api.paintIcons) api.paintIcons(el);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year; cfg.series = s; var same = seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
-    Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { var v = b.getAttribute("data-mxo"); keep(cfg); cfg.over.rough = v; cfg.keep.rough = v; if (G && G.o) G.o.rough = v; api.redraw(); }; });   /* number 10: Rough stuff */
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { var v = b.getAttribute("data-mxo"); keep(cfg); cfg.over.rough = v; cfg.keep.rough = v; api.redraw(); }; });   /* number 10: Rough stuff */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxl]"), function (b) { b.onclick = function () { cfg.length = b.getAttribute("data-mxl"); api.redraw(); }; });
     var yb = el.querySelector("#mxpYear"); if (yb) yb.onclick = function () { openYears(api, cfg); };
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { cfg.one = b.getAttribute("data-mxo") === "1"; api.redraw(); }; });   /* number 36 */
@@ -1525,6 +1525,7 @@
           phase: rc.phase, need: s >= 0 && ui.need.indexOf(s) >= 0 && !ui.intents[s], hs: ui.hs != null ? nm(ui.hs) : "", yellow: !!(rc.yellow && !rc.over), top: top,
           cut: (function () { var cz = cutNow(); return cz && cz.lines && cz.lines.length ? { rule: cz.rule, ls: cz.lines.map(function (l) { return [l.at, l.text, l.to === "next" ? 1 : 0]; }) } : null; })(),   /* brief-47 F1: the advance lines */
           red: (function () { var rid = redId(); if (!rid || !G.riders[rid]) return null; var Rr = G.riders[rid]; return { n: Rr.name, pl: Rr.plate, mk: A.mk(Rr.bike), me: rid === id ? 1 : 0 }; })() };   /* brief-47 F2: the red plate (null: nobody yet) */
+        if (s >= 0 && MX.Rough && MX.Rough.ask && rc.tm && rc.tm.ro) { var ra = MX.Rough.ask(rc, s, rv.clock()); if (ra) st.rg = { id: ra.id, nm: ra.name, why: ra.why, ms: ra.left }; }   /* number 10: the person's choice (the strip on his phone) */
         st.cam = camInfo();   /* fix46b: the TV camera control on the phones (on = the TV shows the 3D race) */
         if (typeof FLY !== "undefined" && FLY && FLY.on) st.fly = { k: FLY.info && FLY.info.kind === "camp" ? "camp" : "over", at: cal().venue || cal().city || "" };   /* brief 118: the TV flies over the place: any phone may end it */
         beatPhoneSt(st, c, s);   /* mxbeat: the beat it flips for, the TV's race clock and the lock (the ring), down, his locked card, the beat line */
@@ -1547,12 +1548,19 @@
       if (d.nx != null) { var pb = ui.ph === "over" && $("mxpPanel") && !$("mxpPanel").hidden ? $("mxpPanel").querySelector('[data-pb="' + String(d.nx).replace(/[^a-z]/g, "") + '"]') : null; if (pb) { stats.nxPress = (stats.nxPress || 0) + 1; pb.click(); } return; }   /* brief 107: any phone can press Next season (or The Victory) */
       if (d.fan) { fanView(c, d.fan); return; }   /* fix49: fantasy picks */
       if (beatView(c, d)) return;   /* mxbeat: a stamped flip, the Auto of a beat race */
+      if (d.rg && typeof d.rg === "object") { var rs0 = sOfK(ixOf(c)); if (ui.rc && rs0 >= 0 && MX.Rough && MX.Rough.ask) { var ra0 = MX.Rough.ask(ui.rc, rs0, rv.clock()); if (ra0 && ra0.id === (d.rg.id | 0)) MX.Rough.pick(ui.rc, ra0.id, d.rg.l | 0); } rgSig = "x"; H.push(c, safeSt(c, null)); return; }   /* number 10: "Ride clean / Lean on him / Take him out": the model takes it at its next beat */
       if (d.fly === "skip") { flySkip(H.name(c)); return; }   /* brief 118: "Skip the flight" on any phone */
       if (d.cam === "replay") { stats.rpAsks = (stats.rpAsks || 0) + 1; rpNow(H.name(c)); H.push(c, safeSt(c, null)); return; }   /* brief 72: a phone's Replay button (the camera message: no new protocol) */
       if (d.cam != null) { stats.camSets = (stats.camSets || 0) + 1; if (camSetBy(c, String(d.cam))) H.push(c, safeSt(c, null)); return; }   /* fix46b: "TV camera" on a phone */
       if (d.auto != null) { auto[c] = !!d.auto; if (auto[c]) { H.interrupt(c); H.toast(H.name(c) + " turned on Auto"); } renderTower(null); H.push(c, safeSt(c, null)); }
     });
-    twTimer = setInterval(function () { if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } } }, 250);
+    var rgSig = "";
+    function roughPush() {   /* number 10: a new offer (or an old one gone) goes to the phone within a quarter of a second */
+      if (!H.live() || ui.ph !== "race" || !ui.rc || ui.rc.over || !ui.rc.tm || !ui.rc.tm.ro || !ui.rc.tm.ro.of || !MX.Rough) return;
+      var t = rv.clock(), sig = ""; ui.rc.r.forEach(function (p, s) { if (p.human) { var a = MX.Rough.ask(ui.rc, s, t); if (a) sig += s + ":" + a.id + ","; } });
+      if (sig !== rgSig) { rgSig = sig; pushNow(); }
+    }
+    twTimer = setInterval(function () { try { roughPush(); } catch (e) { }  if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } } }, 250);
     /* ONE TRUTH (brief 70): a person's place on the track changed: the phones hear it within about a second (the 5 s push alone left a phone's place up to 5 s behind the TV tower) */
     var placeSig = "", placeAt = 0;
     function placePush() {
@@ -2539,7 +2547,7 @@
     }
     async function standingsPanel(withNext) {
       var L = S.standings(G), top = L.length ? L[0].pts : 0, nxt = withNext ? nextRace() : null;
-      var rvH = rivHead(), rowsX = capRows(L.map(function (r) { return r.id; }), 48).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, '<span class="mxp-rx">' + r.pts + (r.place > 1 ? " · -" + (top - r.pts) : " pts") + "</span>"); }).join("");
+      var rvH = rivHead(), rowsX = capRows(L.map(function (r) { return r.id; }), 48).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, (MX.Rough && MX.Rough.back && MX.Rough.back(G, r.id) ? '<span class="mxp-tag mxp-tag--dnf">suspended, back at round ' + MX.Rough.back(G, r.id) + "</span>" : "") + '<span class="mxp-rx">' + r.pts + (r.place > 1 ? " · -" + (top - r.pts) : " pts") + "</span>"); }).join("");
       var btns = nxt ? roundButtons(nxt) : [{ id: "back", label: "Back to the results" }];
       if (nxt && fanLast()) btns.push({ id: "fan", label: "Fantasy points" });   /* fix49: the season's fantasy table again */
       if (rvH) btns.push({ id: "riv", label: "All rivalries" });   /* brief 95 B */

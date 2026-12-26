@@ -1034,9 +1034,10 @@ function myId(){ return G&&G.humans.length?G.humans[0]:null; }
 function plateHTML(R){ var red=R.id===redId(), gen=R.plateGen&&R.kind!=="human"; /* review fix: a person's number is theirs (picked, or picked for them), never "assigned" */
   return '<span class="mx-pl'+(gen?" is-gen":"")+(red?" is-red":"")+'" style="'+A.mkStyle(R.bike)+'" title="'+(red?"Red plate: the points leader. ":"")+(gen?"Number assigned for the game (no source gives it)":"")+'">'+(R.plate!=null?R.plate:"-")+"</span>"; }
 function nameHTML(R){ return esc(R.name)+(R.kind==="privateer"?' <span class="mx-priv">(privateer)</span>':""); }
+function suspTag(id){ var b=MX.Rough&&MX.Rough.back?MX.Rough.back(G,id):0; return b?'<span class="mx-tag mx-tag--dnf">suspended, back at round '+b+"</span>":""; }   /* number 10 */
 function stRow(r,meIds,top){
   var R=rider(r.id), me=meIds.indexOf(r.id)>=0;
-  return '<li class="'+(me?"is-me":"")+'"'+rvAttr(r.id)+'><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+nameHTML(R)+"</span>"+rvTag(r.id)+(me&&!(G.humans.length===1&&/^you$/i.test(R.name))?'<span class="mx-you">'+(G.humans.length>1?"P"+(R.seat+1):"You")+"</span>":"")+
+  return '<li class="'+(me?"is-me":"")+'"'+rvAttr(r.id)+'><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+nameHTML(R)+"</span>"+rvTag(r.id)+suspTag(r.id)+(me&&!(G.humans.length===1&&/^you$/i.test(R.name))?'<span class="mx-you">'+(G.humans.length>1?"P"+(R.seat+1):"You")+"</span>":"")+
     '<span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place===1?(r.wins?plural(r.wins,"win"):"leader"):"-"+(top-r.pts))+"</span></li>";
 }
 function standRows(L,max){
@@ -1877,6 +1878,18 @@ function legacyTower(mark){
   $("youBox").hidden=true;
 }
 setInterval(function(){ if(G&&ui.rc&&ui.view==="race"&&!setupShown()&&!document.hidden&&ui.rc.tm) try{ drawTower(); }catch(e){} },250);
+/* number 10: THE PERSON'S CHOICE: a strip with three big buttons for a few seconds (in the action area, nothing over the race); no answer = ride clean. The model takes the answer at its next beat (rough.js pick). */
+function roughStrip(){
+  var box=$("roughAsk"), rc=ui.rc, q=null, s;
+  if(G&&rc&&rc.tm&&ui.view==="race"&&!setupShown()&&!document.hidden&&MX.Rough&&MX.Rough.ask&&rc.tm.ro&&rc.tm.ro.of){ var ct=bClock(); for(s=0;s<rc.r.length&&!q;s++) if(rc.r[s].human){ var a=MX.Rough.ask(rc,s,ct); if(a) q=a; } }
+  if(!q){ if(box&&!box.hidden) box.hidden=true; return; }
+  if(!box){ var ac=$("acts"); if(!ac) return; box=document.createElement("div"); box.id="roughAsk"; box.className="mx-rough"; box.setAttribute("role","group"); box.setAttribute("aria-label","What do you do?"); ac.insertBefore(box,ac.firstChild); }
+  if(box.getAttribute("data-id")!==String(q.id)){ box.setAttribute("data-id",String(q.id)); box.hidden=false;
+    box.innerHTML='<p class="mx-rough__q">'+esc(q.why==="hit"?q.name+" hit you.":q.name+" is just ahead.")+'</p><div class="mx-rough__b"><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="0">Ride clean</button><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="1">Lean on him</button><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="2">Take him out</button></div>';
+    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ MX.Rough.pick(ui.rc,q.id,+b.getAttribute("data-l")); box.hidden=true; }); }); }
+  else box.hidden=false;
+}
+setInterval(function(){ try{ roughStrip(); }catch(e){} },250);
 setInterval(function(){ if(G&&ui.rc&&ui.view==="race"&&!setupShown()&&!document.hidden&&restable()) try{ pipAvoid(); }catch(e){} },125);   /* mxfix1: the cards window keeps off the person's rider */
 
 /* mxtime: what each person's cards were worth, kept right after the battle (the battle's data is gone by the time the rider ends the lap) */

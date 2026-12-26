@@ -83,7 +83,9 @@ function init(G,x){
 
 /* ---------------- the ride: what two rivals side by side do to each other, a hand at a time (beat.js, just before the riders' own traffic rule) ---------------- */
 function ride(G,tm,act,ord,PL,X0,b,S,E,ev){
-  var C=tm.ro; if(!C||!C.pr.length) return; var i, pos={}; ord.forEach(function(s,k){ pos[s]=k; });
+  var C=tm.ro; if(!C) return; var i, pos={}; ord.forEach(function(s,k){ pos[s]=k; });
+  if(tm.flag==null) mine(G,tm,C,ord,PL,X0,b,S,pos);   /* the person's own choice, and the offers (a person at home) */
+  if(!C.pr.length) return;
   for(i=0;i<C.pr.length;i++){ var p=C.pr[i], a=p[0], d=p[1]; if(pos[a]==null||pos[d]==null||Math.abs(pos[a]-pos[d])!==1) continue;
     var lead=pos[a]<pos[d]?a:d, tr=lead===a?d:a; if(!(PL[lead].riding>0)||!(PL[tr].riding>0)) continue; if(C.hu[lead]&&!C.ok[lead]) continue;   /* a person's rider never starts anything by himself (only after his own choice: G.ro.g) */
     var xl=X0[lead], xt=X0[tr]; if(xl<U||tm.flag!=null) continue; var ms=1000*Math.max(1e-9,PL[tr].v), gap=(xl-xt)/ms; if(gap>K.gapMax||gap<K.gapMin) continue;
@@ -97,6 +99,30 @@ function ride(G,tm,act,ord,PL,X0,b,S,E,ev){
     note(G,k,lead,tr,0,S,xl);
   }
 }
+/* ---------------- THE PERSON'S CHOICE (number 10): "Ride clean / Lean on him / Take him out" ----------------
+   An offer comes up when a person's rider is hit hard or knocked down by a rival (note), or has a rival just ahead in the last laps (mine). The page shows a strip for a few seconds; no answer = clean.
+   pick() only writes the answer (tm.ro.an, tm.ro.hc); the model takes it at the next beat (mine): "Lean on him" = for a while his rider shoves, blocks and cuts on that man whenever they are side by side; "Take him out" = the race
+   plans ONE take-out (the same one rough.js plans for the rivals: it needs the two really side by side in a turn, it can fail, and it can put him down too). His rider is then ruled on like everybody (rule). */
+function offerPush(C,seat,vs,why,t){ var of=C.of||(C.of=[]), n=0, i; for(i=0;i<of.length;i++){ if(of[i].seat===seat){ n++; if(of[i].vs===vs&&of[i].why===why) return null; if(why==="ahead"&&of[i].why==="ahead") return null; } } if(n>=3) return null;
+  var o={id:of.length+1,t:Math.round(t),seat:seat,vs:vs,why:why}; of.push(o); return o; }
+function mine(G,tm,C,ord,PL,X0,b,S,pos){
+  var B=BT(), i, k;
+  if(C.hc) for(k in C.hc){ var h=C.hc[k]; if(!h.pend) continue; h.pend=0; h.until=b+24; var a=+k;
+    if(h.lvl>=2&&(!C.tk||C.tk.done)&&C.m>=2){ var mB=Math.max(8,tm.p*1000/B.dOf(tm)); C.tk={a:a,v:h.vs,from:b+1,to:b+Math.round(1.2*mB),out:0,hard:0.6,done:0,hu:1}; h.take=1; } else h.lvl=1; }
+  if(C.hc) for(k in C.hc){ var q=C.hc[k], ag=+k, vc=q.vs; if(q.lvl!==1||b>q.until) continue; if(pos[ag]==null||pos[vc]==null||Math.abs(pos[ag]-pos[vc])!==1) continue;
+    if(!(PL[ag].riding>0)||!(PL[vc].riding>0)||tm.r[ag].dnf||tm.r[vc].dnf) continue; var xa=X0[ag], xv=X0[vc]; if(xa<U) continue; var gap=Math.abs(xa-xv)/(1000*Math.max(1e-9,PL[vc].v)); if(gap>0.6) continue;
+    var key=ag*64+vc; if(C.cd[key]!=null&&b<C.cd[key]) continue; var Rv=tm.r[vc]; if(Rv.gv&&b<=Rv.gv[0]) continue;
+    if(hu(G.cs,b,key,531)>=0.25) continue; var u=hu(G.cs,b,key,532), kd=u<0.30?"blk":u<0.55?"cut":u<0.80?"brk":"lean", qq=K.pull[kd];
+    Rv.gv=[b+qq[1],qq[0]]; C.cd[key]=b+14+Math.round(14*hu(G.cs,b,key,533)); note(G,kd,ag,vc,0,S,xa); }
+  var lap0=tm.L>0?tm.L-1:0; if(!lap0||!C.hu) return;
+  for(i=0;i<C.hu.length;i++){ if(!C.hu[i]||pos[i]==null||pos[i]<1||!(PL[i].riding>0)||tm.r[i].dnf) continue; var rv=ord[pos[i]-1]; if(C.hu[rv]||!(PL[rv].riding>0)||tm.r[rv].dnf) continue;
+    var lp=Math.floor(X0[i]/U)+1; if(lp<lap0) continue; var gp=(X0[rv]-X0[i])/(1000*Math.max(1e-9,PL[i].v)); if(gp<0||gp>0.7) continue; offerPush(C,i,rv,"ahead",S); }
+}
+function ask(G,seat,now){ var C=G&&G.tm&&G.tm.ro, of=C&&C.of; if(!of||C.m<2||G.tm.flag!=null) return null; var i, an=C.an||{};
+  for(i=of.length-1;i>=0;i--){ var o=of[i]; if(o.seat!==seat||an[o.id]!=null) continue; if(now-o.t>7000) return null; if(now<o.t) return null; var R=G.r&&G.r[o.vs];
+    return {id:o.id,vs:o.vs,name:R?R.name:"him",why:o.why,left:Math.max(0,7000-(now-o.t))}; } return null; }
+function pick(G,id,lvl){ var C=G&&G.tm&&G.tm.ro, of=C&&C.of; if(!of) return false; var i, o=null; for(i=0;i<of.length;i++) if(of[i].id===id) o=of[i]; if(!o) return false;
+  C.an=C.an||{}; if(C.an[id]!=null) return false; lvl=lvl>=2?2:lvl===1?1:0; C.an[id]=lvl; if(lvl>0){ (C.hc=C.hc||{})[o.seat]={lvl:lvl,vs:o.vs,pend:1,until:0}; C.ok[o.seat]=1; } return true; }
 /* the record of an incident; its gesture (the one who was wronged shows it a little later, on a calm stretch: the view decides where). t = the race clock (ms) */
 function note(G,kind,a,v,res,t,x){
   var C=G.tm&&G.tm.ro; if(!C) return null; var lap=Math.floor((x||0)/U)+1, I=[(G.tm.k|0)+1,kind,a,v,res,lap,Math.round(t)]; C.L.push(I);
@@ -104,6 +130,7 @@ function note(G,kind,a,v,res,t,x){
   var gk, e=heavy?0.80:0.45; if(u<e){ var w=hu(G.cs,C.L.length,v*64+a,511); gk=heavy?(w<0.22&&C.m>=2?5:w<0.45?1:w<0.65?2:w<0.82?4:0):(w<0.5?3:w<0.8?0:2); if(C.m<2&&gk===5) gk=1;
     C.g.push([Math.round(t+1500+2500*hu(G.cs,C.L.length,v,512)),v,gk,a]); if(C.g.length>12) C.g.shift(); }
   if(heavy&&hu(G.cs,C.L.length,a,513)<0.35&&C.m>=2) C.g.push([Math.round(t+2200+2500*hu(G.cs,C.L.length,a,514)),a,hu(G.cs,C.L.length,a,515)<0.5?3:0,v]);   /* (and he, the one who did it, shrugs: "he was in my way") */
+  if(C.hu[v]&&!C.hu[a]&&(SEV[kind]>=0.9||res===1)) offerPush(C,v,a,"hit",t);   /* a person was hit hard or knocked down: the strip for a few seconds */
   return I;
 }
 /* number 11 (and anything after the flag): an incident of a kind of its own */
@@ -163,9 +190,11 @@ function after(G,R,r){
 }
 /* who is not riding this round (a suspension): season.js startRound leaves him out of the field; "back at round N" for the entry list */
 function away(G,id){ var s=G&&G.ro&&G.ro.s&&G.ro.s[id]; return s&&(G.ri|0)>=s[0]&&(G.ri|0)<=s[1]?s:null; }
+/* the round (1-based) he is back at while a suspension is still to run (until it is over: 0); the season sheet marks him "suspended, back at round N" */
+function back(G,id){ var s=G&&G.ro&&G.ro.s&&G.ro.s[id]; return s&&(G.ri|0)<=s[1]?s[1]+2:0; }
 function text(G,R){ var C=R&&R.tm&&R.tm.ro; return C&&C.rl?C.rl.map(function(q){ return q.txt; }).filter(Boolean):[]; }
 function names(G,R){ var C=R&&R.tm&&R.tm.ro; return C?{rl:C.rl||[],raw:C.raw||null}:null; }
 
-MX.Rough={wronged:wronged,choose:choose,K:K,SEV:SEV,KINDS:KINDS,HELP:HELP,level:level,on:on,info:info,init:init,ride:ride,note:note,add:add,rule:rule,order:order,after:after,away:away,text:text,names:names,zOf:zOf,book:book};
+MX.Rough={ask:ask,pick:pick,back:back,wronged:wronged,choose:choose,K:K,SEV:SEV,KINDS:KINDS,HELP:HELP,level:level,on:on,info:info,init:init,ride:ride,note:note,add:add,rule:rule,order:order,after:after,away:away,text:text,names:names,zOf:zOf,book:book};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Rough;
 })(typeof window!=="undefined"?window:globalThis);
