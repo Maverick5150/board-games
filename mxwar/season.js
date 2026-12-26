@@ -71,7 +71,7 @@ function normalize(o){
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
   d.one=d.one!=null&&+d.one>=1?Math.floor(+d.one):null;
   d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on";
-  d.rough=d.rough==="off"||d.rough===false?"off":d.rough==="clean"?"clean":"on";
+  d.rough=d.rough==="off"||d.rough===false?"off":"on";
   return d;
 }
 

@@ -620,7 +620,7 @@
     o.others = (c.over && c.over.others) || (c.keep && c.keep.others) || "ask";
     if (MX.Quali) { o.quali = keptOn(c, "quali"); if (MX.Fantasy) o.fantasy = keptOn(c, "fantasy"); }   /* fix49 */
     if (MX.Rivals) o.rivals = keptOn(c, "rivals");   /* brief 95 B */
-    if (MX.Rough) o.rough = (c.over && c.over.rough) || (c.keep && c.keep.rough) || "on";   /* number 10: rough stuff: on | clean | off (the same default as the solo page) */
+    if (MX.Rough) o.rough = ((c.over && c.over.rough) || (c.keep && c.keep.rough)) === "off" ? "off" : "on";   /* number 10: rough stuff: on | clean | off (the same default as the solo page) */
     return o;
   }
   function keptOn(c, k) { if (k === "quali" || k === "fantasy" || k === "rivals") return true;   /* (the CEO, 2026-12-26: "no fantasy picks in party mode": the TV had kept Off from a season of before; the rule rows are gone, so a new season always has them) */ return (c.over && c.over[k] != null) ? !!c.over[k] : (c.keep && c.keep[k] != null) ? !!c.keep[k] : true; }   /* fix49: qualifying and fantasy picks are On for a new season (not in defaults(): a changed default would make the TV forget its last lobby) */
@@ -645,7 +645,6 @@
     out.push(["others", "Races without phones", "choice", [["ask", "Ask: watch or sim"], ["sim", "Sim them to results"], ["watch", "Watch them"]], 0]);
     if (MX.Quali) { out.push(["quali", "Qualifying laps", "bool", null, 1]); if (MX.Fantasy) out.push(["fantasy", "Fantasy top five", "bool", null, 0]); }   /* fix49 (briefs 108 A / 109) */
     if (MX.Rivals) out.push(["rivals", "Rivalries", "bool", null, 0]);   /* brief 95 B */
-    if (MX.Rough) out.push(["rough", "Rough stuff", "choice", [["on", "On"], ["clean", "Clean fights only"], ["off", "Off"]], 0]);   /* number 10: rough riding, rulings, suspensions */
     return out;
   }
   /* ================= SAVE AND CONTINUE (brief 120) =================
@@ -981,6 +980,7 @@
         esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every race runs on the real clock, and the places when the flag falls are the result; riders crashed out finish behind everyone still racing. The season saves after every lap.</p>" +
+      (MX.Rough ? '<p class="ps-vdesc"><b>Rough stuff</b> (riders get rough, the officials rule on it; the game makes it up from the race)</p><div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="Rough stuff">' + [["on", "On"], ["off", "Off"]].map(function (s) { var on = s[0] === effOpts(cfg).rough; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxo="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" : "") +   /* number 10: the one switch, here only */
       '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? "Computer skill: " + BR.skillNote.charAt(0).toLowerCase() + BR.skillNote.slice(1) : "") + "</p>";
     var am = MX.Booth ? MX.Booth.stored().mode : "off", gn = (TVGFX.filter(function (x) { return x[0] === tvGfx(); })[0] || ["", "Auto"])[1], rs = rpSet(), lenW = cfg.length === "half" ? "Half length" : "Real length", annW = am === "voice" ? (recOn() ? "Adam and Eric" : "This TV's voice") : am === "off" ? "Off" : "Captions only";
     var picW = gn + " · Replays " + (rs === "off" ? "off" : rs === "often" ? "often" : "sometimes");
@@ -1005,6 +1005,7 @@
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (api.paintIcons) api.paintIcons(el);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year; cfg.series = s; var same = seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { var v = b.getAttribute("data-mxo"); keep(cfg); cfg.over.rough = v; cfg.keep.rough = v; if (G && G.o) G.o.rough = v; api.redraw(); }; });   /* number 10: Rough stuff */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxl]"), function (b) { b.onclick = function () { cfg.length = b.getAttribute("data-mxl"); api.redraw(); }; });
     var yb = el.querySelector("#mxpYear"); if (yb) yb.onclick = function () { openYears(api, cfg); };
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { cfg.one = b.getAttribute("data-mxo") === "1"; api.redraw(); }; });   /* number 36 */

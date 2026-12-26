@@ -667,13 +667,12 @@ function drawRules(){
     if(MX.Quali) box.appendChild(ruleRow("quali","Qualifying laps","bool",null,null,cfg.quali!=="off","Before every round all the riders do two timed sessions on that track. You see how everybody did, and the races follow it: a rider who is quick today is quick in the race too.",function(v){ cfg.quali=v?"on":"off"; drawSetup(); }));   /* fix49 */
     if(MX.Fantasy&&cfg.quali!=="off") box.appendChild(ruleRow("fantasy","Fantasy top five","bool",null,null,cfg.fantasy!=="off","After qualifying you pick who finishes 1st to 5th, and who takes the bonus place. Points for every round, against the two announcers.",function(v){ cfg.fantasy=v?"on":"off"; drawSetup(); }));
     if(MX.Rivals) box.appendChild(ruleRow("rivals","Rivalries","bool",null,null,cfg.rivals!=="off",MX.Rivals.HELP,function(v){ cfg.rivals=v?"on":"off"; drawSetup(); }));   /* brief 95 B */
-    if(MX.Rough) box.appendChild(ruleRow("rough","Rough stuff","choice",[["on","On"],["clean","Clean fights only"],["off","Off"]],null,cfg.rough,MX.Rough.HELP,function(v){ cfg.rough=v; drawSetup(); }));   /* number 10: rough riding, rulings, suspensions */
     box.appendChild(ruleRow("others","Races without you","choice",[["ask","Ask: watch or sim"],["sim","Always sim to results"]],null,cfg.others,"The other heat, or the LCQ when you went straight to the Main. The Main is always shown.",function(v){ cfg.others=v; drawSetup(); }));
   });
   syncRules();
 }
 function changedRules(){ var o=warOpts(), n=0, k; for(k in STD_WAR) if(k!=="cards"&&String(o[k])!==String(STD_WAR[k])) n++; if(o.jokersWild&&!STD_WAR.jokersWild) n++;   /* (his War screen counts "Jokers: shuffled in" and "Jokers are wild" as two changes; here one row does both: 5 as on his screen) */
-  if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; if(cfg.quali==="off"||cfg.fantasy==="off") n++; if(cfg.rivals==="off") n++; if(cfg.rough!=="on") n++; return n; }
+  if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; if(cfg.quali==="off"||cfg.fantasy==="off") n++; if(cfg.rivals==="off") n++; return n; }
 function syncRules(){
   var n=changedRules(), open=ui.rulesOpen;
   $("rulesDesc").textContent=n?n+(n===1?" rule":" rules")+" changed from Three-card War":"Three-card War, the year's real program. Open it to change any rule.";
@@ -962,7 +961,7 @@ if(window.MutationObserver){
 function applySettings(s){
   s=s||{}; cfg.series=LONG[s.series]?s.series:"sx"; cfg.sid=s.sid||null; cfg.humans=s.humans!=null?clamp(+s.humans|0,0,8):1; cfg.length=RD.MODE_OF[s.length]||"real";
   cfg.one=!!s.one; cfg.oneN=+s.oneN||null; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.auto=!!s.auto; cfg.others=s.others==="sim"?"sim":"ask"; cfg.fill=s.fill==="roster"?"roster":"full";
-  cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.rivals=s.rivals==="off"?"off":"on"; cfg.rough=s.rough==="off"?"off":s.rough==="clean"?"clean":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
+  cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.rivals=s.rivals==="off"?"off":"on"; cfg.rough=s.rough==="off"?"off":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
   setSpeedSeg(); setSkillSeg(); setAuto(cfg.auto); drawSetup();
 }
 var saveBar=Saves.bar({game:GAME,el:$("svbar"),version:1,snapNote:"exactly as it is now",saveToast:"Season saved",
@@ -1370,6 +1369,22 @@ function rpExtras(){
   [head,seg,rn,btn].forEach(function(x){ par.insertBefore(x,nx); });
   btn.addEventListener("click",rpFromMenu);
 }
+/* number 10: THE ONE SWITCH, "Rough stuff", On / Off, in the Settings drop-down only (Players and race): nothing on the start screens. Off: no gestures, no take-outs on purpose, no fights (number 11 reads the same G.o.rough). A race under way keeps what it was made with; the next one follows the switch. */
+function roughExtras(){
+  if($("roughSeg")) return;
+  var ls=$("lengthSeg"); if(!ls||!ls.parentNode) return;
+  var par=ls.parentNode, nx=ls.nextSibling;
+  var head=document.createElement("div"); head.className="bg-section mx-subhead"; head.innerHTML='<h2 class="bg-eyebrow" id="roughHead" data-stage-text>Rough stuff</h2>';
+  var seg=document.createElement("div"); seg.className="bg-seg bg-seg--text"; seg.id="roughSeg"; seg.setAttribute("role","group"); seg.setAttribute("aria-labelledby","roughHead");
+  var rn=document.createElement("p"); rn.className="mx-legend"; rn.id="roughNote"; rn.setAttribute("data-stage-text",""); rn.setAttribute("aria-live","polite");
+  [head,seg,rn].forEach(function(x){ par.insertBefore(x,nx); });
+}
+function drawRough(){
+  if(!MX.Rough) return; roughExtras(); if(!$("roughSeg")) return;
+  var cur=cfg.rough==="off"?"off":"on";
+  annSeg("roughSeg","data-rg",[["on","On"],["off","Off"]],cur,function(x){ cfg.rough=x; if(G&&G.o) G.o.rough=x; save(); drawRough(); });
+  $("roughNote").textContent=cur==="on"?"Riders get rough with each other, and the officials rule on it. The game makes it all up from what happens in the race.":"A clean race: no rough riding on purpose, no gestures, no fights.";
+}
 function drawRp(){
   rpExtras(); var box=$("rpSeg"); if(!box) return;
   var cur=rpSet();
@@ -1388,6 +1403,7 @@ function drawGfx(){
   });
   $("gfxNote").textContent=gfxNote(cur);
   drawRp();   /* brief 72 */
+  drawRough();   /* number 10 */
 }
 function gfxNote(cur){
   var dev=onTV()?"TV":"device";
