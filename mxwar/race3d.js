@@ -196,7 +196,7 @@ export function create(host,hooks){
     // [/hook:fx]
     list=o.riders.map((r,k)=>({s:r.s!=null?r.s:k,color:r.color,accent:r.accent,num:r.num,name:r.name,red:!!r.red,me:!!r.me}));
     N=list.length; meSeats=list.filter(r=>r.me).map(r=>r.s); redSeat=(list.find(r=>r.red)||{s:-1}).s;
-    R=createRiders(list,QUAL.options(LO)); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
+    R=createRiders(list,Object.assign({year:o.year},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
     // [hook:fx]
     FX=createFx(Object.assign({C:C,look:look,cam:cam},QUAL.options(LO))); scene.add(FX.group);   /* the roost and dust particles: a new system for every race (r3d-fx.js) */
     // [/hook:fx]
@@ -884,7 +884,7 @@ export function create(host,hooks){
              a metre (and, for a drop, up to 0.8 m ahead for a moment, coming back at about 1.5 m/s); only on lap 1 round turn 1, where the funnel meets the lap; the model's numbers,
              places and times are untouched */
           const h1=C.hsD||0, w1=r.Dl>h1-30&&r.Dl<h1+60&&r.Dl<(C.D1||1e9), sbF=w1?-0.8*(1-sstep(h1+25,h1+60,r.Dl)):r.jG?-2.2:0;
-          if(w1&&r.vlS!=null&&!r.air){ const dv=vl-r.vlS, lim=20*dtP; if(dv>lim) sbv+=Math.min(dv-lim,4); else if(dv<-lim) sbv+=Math.max(dv+lim,-4); }   /* (at most 4 m/s of a step: a lag of 1.6 m at most; a bigger step (a rider let out of a stopped queue) is only softened, never turned into a long lag that would park him at the cap) */
+          if((w1||LIVE&&!r.rem&&!r.boot&&r.mst!=="fin")&&r.vlS!=null&&!r.air){ const dv=vl-r.vlS, lim=(w1?20:16)*dtP; if(dv>lim) sbv+=Math.min(dv-lim,4); else if(dv<-lim){ sbv+=Math.max(dv+lim,-4); if(!w1) r.jG=true; } }   /* (17b: and at every other step of his schedule: the model's pace changes from knot to knot, 10 to 20 km/h in one picture at the line after lap 1) */   /* (at most 4 m/s of a step: a lag of 1.6 m at most; a bigger step (a rider let out of a stopped queue) is only softened, never turned into a long lag that would park him at the cap) */
           const bq=b76on(), sy=slY>0&&r.lapN<=1&&r.D<slY&&cz<=0; if(bq||sy){ const aR=r.vlS!=null&&!r.rem?clamp((vl-r.vlS)/dtP,-40,40):0; r.aRw=aR; r.aSc=(r.aSc||0)+(aR-(r.aSc||0))*Math.min(1,dtP/0.12); }   /* (brief 76: his schedule's own acceleration, smoothed over 0.12 s) */
           r.vlS=r.rem?null:vl;
           if(sb0<0) vt=vl-(r.jG?Math.min(0.7,0.08+0.6*(-sb0)):Math.min(1.5,0.15+2*(-sb0))); else if(r.jG&&r.jT==null) r.jG=false;   /* (ahead of his schedule after a drop: back onto it gently) */
@@ -907,8 +907,9 @@ export function create(host,hooks){
              And the setback stopped DEAD at its cap (sbv to 0 in one frame: +28..+50 m/s^2, the worst corner frames): he now eases into it at CAP_A, as a rider coming off the brakes) */
           if(bq&&LIVE&&!r.air){ const room=Math.max(0,SBMAX+(inside>0.02?SBX:0)-sb0), svM=Math.sqrt(2*CAP_A*room); if(sbv>svM){ sbv=Math.max(svM,Math.min(sbv,(r.sbv||0)-2*CAP_A*dtP)); if(r.air) r.vAir=vl-sbv; } }   /* (in the air too: a flight that would cross the cap eases its speed instead of stepping) */
           sbv=Math.min(sbv,vl-vmin);
-          sb=sb0+sbv*dtP; const sbG=r.air?Math.min(sbF,-2.2):Math.min(sbF,sb0+1.5*dtP); if(r.air&&sb<0) r.jG=true;   /* (17b: nothing brakes or pushes a bike in the air: a flight may bring him a little ahead of his schedule (he hands it back on the ground), or leave him a little further behind it than the cap allows) */
-          if(sb<sbG){ sb=sbG; sbv=Math.max(sbG<0?Math.min(0,(sbG-sb0)/dtP):0,sbv); if(r.air) r.vAir=vl-sbv; }   /* (back on his schedule: he rides it, in the air too) */
+          sb=sb0+sbv*dtP; if(r.air&&sb<0) r.jG=true;   /* (17b: nothing brakes or pushes a bike in the air: a flight may bring him a little ahead of his schedule (he hands it back on the ground), or leave him a little further behind it than the cap allows) */
+          if(r.air?sb<-2.2:sb<sbF){ if(!r.air){ sbv=Math.max(sbv,Math.min(1,(r.sbv||0)+8*dtP)); sb=sb0+sbv*dtP; }   /* (17b: the floor is soft: he comes back to his schedule off the gas, never in one picture) */
+            const hard=r.air?-2.2:-2.4; if(sb<hard){ sb=Math.max(hard,Math.min(sb0,hard+0.4)); sbv=Math.max(Math.min(0,(sb-sb0)/dtP),sbv); sb=sb0+sbv*dtP; if(r.air) r.vAir=vl-sbv; } }   /* (back on his schedule: he rides it, in the air too) */
           /* (brief 74, defect 5: at the cap he rode his schedule straight into the tail of a bike in his lane that was itself held back: 4 of the 9 nose-in-tail moments of a 150 s race)
              while he is inside the bike ahead the cap gives a little more, SBX (1.2 m); once clear the plan's usual catch-up brings him back under SBMAX, never a jump forward */
           if(LIVE){ const capT=SBMAX+(inside>0.02?SBX:0)+(bq?0.6:0)+(r.air?3:0);   /* (brief 76: the hard cap 0.6 m past the soft one: only what the easing cannot take) */

@@ -18,17 +18,18 @@ export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a ri
 import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
 export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
+import {gearTexture,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
 
 /* ---------------- the number atlas: plates (white / red), the jersey-back numbers and the floating tags, drawn in code ---------------- */
-function atlas(riders,scale){
+function atlas(riders,scale,wear){
   const cols=16, cell=128, rows=Math.ceil((riders.length*3+2)/cols), c=canvas(cols*cell,Math.max(1,rows)*cell), x=c.getContext("2d");
   const cells={};
   let k=0;
   function rr(px,py,w,h,r){ x.beginPath(); x.moveTo(px+r,py); x.lineTo(px+w-r,py); x.quadraticCurveTo(px+w,py,px+w,py+r); x.lineTo(px+w,py+h-r); x.quadraticCurveTo(px+w,py+h,px+w-r,py+h); x.lineTo(px+r,py+h); x.quadraticCurveTo(px,py+h,px,py+h-r); x.lineTo(px,py+r); x.quadraticCurveTo(px,py,px+r,py); x.closePath(); }
   function fit(t,max,base){ let fs=base; x.font="800 "+fs+"px Manrope, system-ui, sans-serif"; while(x.measureText(t).width>max&&fs>30){ fs-=4; x.font="800 "+fs+"px Manrope, system-ui, sans-serif"; } return fs; }
-  riders.forEach(R=>{
+  riders.forEach((R,ri)=>{
     const t=String(R.num==null?"":R.num);
     const p=k++, px=(p%cols)*cell, py=Math.floor(p/cols)*cell;
     drawPlate(x,rr,fit,px,py,cell,R,t);   /* the plate: r3d-bike.js */
@@ -36,12 +37,11 @@ function atlas(riders,scale){
     const d=k++, dx=(d%cols)*cell, dy=Math.floor(d/cols)*cell;
     /* (milestone 2) the NAME across the shoulders and the number under it, both plain text, the number with a dark stitched-on edge */
     { const nm=String(R.name||"").trim().split(/\s+/).pop().toUpperCase().slice(0,11);
-      x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round";
-      if(nm){ let fs=24; x.font="800 "+fs+"px Manrope, system-ui, sans-serif"; while(x.measureText(nm).width>cell-12&&fs>12){ fs-=2; x.font="800 "+fs+"px Manrope, system-ui, sans-serif"; }
-        x.lineWidth=5; x.strokeStyle="rgba(10,10,14,.85)"; x.strokeText(nm,dx+cell/2,dy+15); x.fillStyle="#f4f5f7"; x.fillText(nm,dx+cell/2,dy+15); }
-      fit(t,cell-10,100); const ny=dy+(nm?cell*0.615:cell/2+4);   /* (the number as big as the cover's: across the whole upper back) */
-      x.lineWidth=12; x.strokeStyle="rgba(10,10,14,.92)"; x.strokeText(t,dx+cell/2,ny); x.lineWidth=4; x.strokeStyle="rgba(255,255,255,.55)"; x.strokeText(t,dx+cell/2,ny);
-      x.fillStyle=R.red?"#ff5a5a":"#ffffff"; x.fillText(t,dx+cell/2,ny); }
+      /* (number 30: printed on the jersey by the rider's shader, the back whole, the chest without the name: dark on a light jersey, white on a dark one, as heavy as a real jersey's) */
+      x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round"; const ink=wear&&wear[ri]?wear[ri].num:{fill:"#f7f8fa",edge:"#0a0b0f"}, F=" Manrope, system-ui, sans-serif";
+      if(nm){ let fs=25; x.font="900 "+fs+"px"+F; while(x.measureText(nm).width>cell-8&&fs>12){ fs-=1; x.font="900 "+fs+"px"+F; } x.fillStyle=ink.fill; x.fillText(nm,dx+cell/2,dy+14); }
+      { let fs=118; x.font="900 "+fs+"px"+F; while(x.measureText(t).width>cell-14&&fs>30){ fs-=3; x.font="900 "+fs+"px"+F; } } const ny=dy+80;
+      x.lineWidth=9; x.strokeStyle=ink.edge; x.strokeText(t,dx+cell/2,ny); x.fillStyle=ink.fill; x.fillText(t,dx+cell/2,ny); }
     /* the floating tag: the plate on a dark pill (gold ring for a person, red for the leader) */
     const g=k++, gx=(g%cols)*cell, gy=Math.floor(g/cols)*cell;
     x.fillStyle="rgba(10,10,16,.82)"; rr(gx+2,gy+24,cell-4,cell-48,22); x.fill();
@@ -70,7 +70,7 @@ function atlasMat(T,cols,rows,opts){
 
 /* ---------------- the skinned rider's shader: bone matrices from a data texture, two bones a vertex, colour slots, cloth flutter ---------------- */
 /* per vertex: aSkin (bone, bone, weight, weight), aFx (colour slot 0 team / 1 accent / 2 fixed, flutter, mud weight); per instance: aInstA (rider row, team rgb),
-   aInstB (accent rgb, wind), aInstC (mud, style, atlas column, atlas row), aInstD (brief 82: the dirt on the goggle lens 0..1; brief 115: how far the right / the left hand's first finger is on its lever 0..1; -). uBones: NB x 3 texels a row (the three rows of each bone's 3 x 4 matrix), one row a rider. */
+   aInstB (accent rgb, wind), aInstC (mud, style, atlas column, atlas row), aInstD (brief 82: the dirt on the goggle lens 0..1; brief 115: how far the right / the left hand's first finger is on its lever 0..1; number 30: the gear's third colour, packed). uBones: NB x 3 texels a row (the three rows of each bone's 3 x 4 matrix), one row a rider. */
 const SKIN_DECL=`
 attribute vec4 aSkin; attribute vec4 aFx; attribute vec4 aInstA; attribute vec4 aInstB; attribute vec4 aInstC; attribute vec4 aInstD;
 uniform highp sampler2D uBones; uniform float uTime;
@@ -117,7 +117,7 @@ ${AP_VERT_SET}
 `;
 const SKIN_COLOR=`
 #include <color_vertex>
-#ifdef USE_COLOR
+#if defined(USE_COLOR) && !defined(MX_APPAREL)   /* (the printed gear takes its colours in the fragment shader: the vertex colours only mark what is dark) */
  { float sl=aFx.x; int sty=int(aInstC.y+0.5); vec3 tint=sl<0.5?aInstA.yzw:(sl<1.5?aInstB.xyz:(sl<2.5?vec3(1.0):(sl<3.5?(((sty&1)!=0)?aInstB.xyz:aInstA.yzw):(sl<4.5?(((sty&2)!=0)?aInstB.xyz:aInstA.yzw):(((sty&4)!=0)?aInstB.xyz:aInstA.yzw))))); vColor.rgb*=tint; vColor.rgb=mix(vColor.rgb,vec3(0.26,0.17,0.10),aFx.z*aInstC.x*0.78); }
 #endif
 `;
@@ -126,7 +126,7 @@ function skinMat(mat,U,kind,opts){
   opts=opts||{};
   mat.onBeforeCompile=sh=>{
     sh.uniforms.uBones=U.uBones; sh.uniforms.uTime=U.uTime;
-    if(opts.apparel) applyApparel(sh,opts.apparel,opts.kind||"cloth");
+    if(opts.apparel) applyApparel(sh,opts.apparel,opts.kind||"cloth",opts.G);
     if(kind==="main"){ sh.uniforms.uMxKeep=MX_KEEP; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL)
       /* (milestone 2 polish, director notes D3 / N3: the chase subject rides WITH the lens, so the camera motion blur smeared his own body and bike into ghosts; inside the keep sphere the
          scene alpha is 0, the post chain's crumb mask (r3d-lead-post.js): never smeared, the depth of field still reads his depth. The canvas has no alpha: no effect without the chain) */
@@ -160,12 +160,12 @@ export function createRiders(list,opts){
   const n=list.length, lo=!!opts.lo, grp=new THREE.Group();
   const mk=(geo,count,mat)=>{ const m=new THREE.InstancedMesh(geo,mat,count); m.frustumCulled=false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m); return m; };
   const aScale=(opts.texMax||2048)<=512?0.5:1;
-  const A=atlas(list,aScale);
+  const wear=gearSet(list,opts.year), A=atlas(list,aScale,wear), GT=gearTexture(opts.year,(opts.texMax||2048)<=1024||lo?1:2);   /* (number 30: what each man wears; the gear atlas: 1024 x 768, twice that on the tiers with big textures) */
   const M=createBike(n,lo,mk,opts);   /* the bike's instanced parts in three levels of detail (r3d-bike.js: opts.bikeLod = the distances at which a bike leaves one level for the next, from the quality tier) */
   /* ---- the skinned riders ---- */
   const boneData=new Float32Array(n*NB*12), boneTex=new THREE.DataTexture(boneData,NB*3,n,THREE.RGBAFormat,THREE.FloatType);
   boneTex.minFilter=boneTex.magFilter=THREE.NearestFilter; boneTex.generateMipmaps=false; boneTex.needsUpdate=true;
-  const U={uBones:{value:boneTex},uTime:{value:0}};
+  const U={uBones:{value:boneTex},uTime:{value:0}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale)}};
   const hiModel=buildRider(1,lo), loModel=buildRider(0);   /* (milestone 2: the near rider is 5,500 triangles on the physically based tiers; the FIRE TV tier / Reduce effects build the lite one, 4,100, about the old cost) */
   const hiInst=instAttrs(n), loInst=instAttrs(n);
   /* THE LEAD'S MATERIAL KIT on the gear (integrate step): the jersey, pants and gloves are physically based cloth (rough, a touch of the stadium's light from the environment map), the helmet is a glossy clear-coat shell that reflects the floodlights; the kit tier follows the quality tier (r3d-look.js), "low" / Reduce effects keep the old Lambert / Phong parts.
@@ -175,14 +175,13 @@ export function createRiders(list,opts){
   const apHi=(lo||KT==="low")?1:2;
   /* (milestone 2) the near riders' cloth on the high kit tier is the kit's FABRIC (a physically based cloth with a soft sheen at grazing angles: the folds catch the floodlights like the cover's jerseys); the pack keeps the plain standard cloth */
   const fabric=()=>{ const m=MAT.fabric(null,{vertexColors:true,roughness:0.9,envMapIntensity:0.42}); if(m.sheen!=null) m.sheen=0.32; return m; };
-  const mkCloth=(ap,tag)=>skinMat(KT==="low"?(lo?new THREE.MeshLambertMaterial({vertexColors:true}):new THREE.MeshPhongMaterial({vertexColors:true,shininess:22,specular:0x262626})):(KT==="high"&&tag==="hi"?fabric():new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92,metalness:0,envMapIntensity:0.42})),U,"main",{tag:"cloth"+KT+tag,rim:lo?0:(KT==="low"?0.34:0.09),wrinkle:!lo,apparel:ap,kind:"cloth",fing:tag==="hi"});
+  const mkCloth=(ap,tag)=>skinMat(KT==="low"?(lo?new THREE.MeshLambertMaterial({vertexColors:true}):new THREE.MeshPhongMaterial({vertexColors:true,shininess:22,specular:0x262626})):(KT==="high"&&tag==="hi"?fabric():new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92,metalness:0,envMapIntensity:0.42})),U,"main",{tag:"cloth"+KT+tag,rim:lo?0:(KT==="low"?0.34:0.09),wrinkle:!lo,apparel:ap,kind:"cloth",G:G,fing:tag==="hi"});
   const cloth=mkCloth(apHi,"hi"), clothLo=mkCloth(1,"lo");
-  const shell=skinMat(KT==="low"?(lo?new THREE.MeshLambertMaterial({vertexColors:true}):new THREE.MeshPhongMaterial({vertexColors:true,shininess:120,specular:0x9a9a9a})):MAT.gloss(null,{vertexColors:true}),U,"main",{tag:"shell"+KT,rim:lo?0:(KT==="low"?0.22:0.05),apparel:apHi,kind:"shell"});
-  const decal=skinMat(new THREE.MeshLambertMaterial({map:A.tex,vertexColors:true,alphaTest:0.4}),U,"main",{tag:"decal",atlas:new THREE.Vector2(1/A.cols,1/A.rows)});
+  const shell=skinMat(KT==="low"?(lo?new THREE.MeshLambertMaterial({vertexColors:true}):new THREE.MeshPhongMaterial({vertexColors:true,shininess:120,specular:0x9a9a9a})):MAT.gloss(null,{vertexColors:true}),U,"main",{tag:"shell"+KT,rim:lo?0:(KT==="low"?0.22:0.05),apparel:apHi,kind:"shell",G:G});
   const depth=skinMat(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}),U,"depth",{tag:"shadow"});
   cloth.addEventListener("dispose",()=>{ boneTex.dispose(); depth.dispose(); });   /* (the bone texture and the shadow pass material are not reached by a tree walk) */
   const part=(geo,mat,shadow,order)=>{ const m=new THREE.Mesh(geo,mat); m.frustumCulled=false; m.castShadow=!!shadow; if(shadow) m.customDepthMaterial=depth; if(order) m.renderOrder=order; grp.add(m); return m; };
-  const S={hiBody:part(instGeo(hiModel.body,hiInst),cloth,true), hiHelmet:part(instGeo(hiModel.helmet,hiInst),shell,true), hiBack:part(instGeo(hiModel.back,hiInst),decal,false), loBody:part(instGeo(loModel.body,loInst),clothLo,true)};
+  const S={hiBody:part(instGeo(hiModel.body,hiInst),cloth,true), hiHelmet:part(instGeo(hiModel.helmet,hiInst),shell,true), loBody:part(instGeo(loModel.body,loInst),clothLo,true)};
   /* SHADOW PROXY (milestone 2 polish, director notes D6 / N7: tier cost): the near riders cast their shadow through the thin model (816 triangles instead of 5,496 a rider,
      one draw call instead of two): it lives on layer 1 only, which the key light's shadow camera sees (r3d-look.js) and no scene camera does; same bones, same instances */
   if(!lo){ S.hiShadow=part(instGeo(loModel.body,hiInst),clothLo,true); S.hiShadow.layers.set(1); S.hiBody.castShadow=false; S.hiHelmet.castShadow=false; }
@@ -195,13 +194,12 @@ export function createRiders(list,opts){
   pgA.setAttribute("aCell",new THREE.InstancedBufferAttribute(cellA,2)); pgA.attributes.aCell.setUsage(THREE.DynamicDrawUsage);
   M.plate=mk(pgA,n*3,atlasMat(A.tex,A.cols,A.rows,{side:THREE.DoubleSide,alphaTest:0.5})); M.plate.instanceMatrix.array.fill(0);
   /* team colours: the bike's plastics and trim (r3d-bike.js), the riders' tints (linear rgb) */
-  const col=new THREE.Color(), team=new Float32Array(n*3), acc=new Float32Array(n*3), cell=new Float32Array(n*2), style=new Uint8Array(n);
+  const col=new THREE.Color(), team=new Float32Array(n*3), acc=new Float32Array(n*3), cell=new Float32Array(n*2), style=new Uint16Array(n), third=new Float32Array(n);
   list.forEach((R,i)=>{
     colorBike(M,i,R);
     M.plate.setColorAt(i,col.set(FILM_COL)); M.plate.setColorAt(n+i,col.set("#ffffff")); M.plate.setColorAt(2*n+i,col.set(R.color||"#888"));
-    col.set(R.color||"#888"); team[i*3]=col.r; team[i*3+1]=col.g; team[i*3+2]=col.b;
-    col.set(R.accent||"#f2f2f6"); acc[i*3]=col.r; acc[i*3+1]=col.g; acc[i*3+2]=col.b;
-    const c=A.cells[R.s]; cell[i*2]=c.decal%A.cols; cell[i*2+1]=Math.floor(c.decal/A.cols); style[i]=((R.s|0)*5+2)&7;   /* which zones (chest band and biceps / side panels / pants) take the accent colour */
+    const w=wear[i]; for(let k=0;k<3;k++){ team[i*3+k]=w.c[0][k]; acc[i*3+k]=w.c[1][k]; } third[i]=packRGB(w.c[2]);   /* (number 30: the gear's three colours; the bike keeps its make's) */
+    const c=A.cells[R.s]; cell[i*2]=c.decal%A.cols; cell[i*2+1]=Math.floor(c.decal/A.cols); style[i]=w.sty;   /* which layout, helmet, boots (r3d-gear.js gearSet) */
   });
   Object.values(M).forEach(m=>{ if(m.instanceColor) m.instanceColor.needsUpdate=true; });
   /* blob shadows: one quad under each bike and one under each rider (for crashes); a soft dark ellipse */
@@ -224,7 +222,7 @@ export function createRiders(list,opts){
   M.tag=new THREE.InstancedMesh(tagG,tagMat,n); M.tag.frustumCulled=false; M.tag.renderOrder=20; grp.add(M.tag);
   /* brief 82 THE TEAR-OFF FILM: the dirty sheet a rider pulls off his goggles, one slot a rider (his next tear-off is 3.6 s after the last, the film lives 2.4 s: never two), 7 cm square, grey-brown (number 8: in the loose things' mesh, above);
      the slots are zero-scaled while idle; at most R.filmCap of them fly at once (4 on the Fire TV tier, 12 elsewhere); nothing is allocated per frame (R.fl holds the state) */
-  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),fg:new Float32Array(n*2),fgK:new Int32Array(n).fill(-1),film:M.plate,fl:new Float32Array(n*16),dmg:new Int32Array(n),slotK:new Int8Array(n).fill(-1),looseM:new Float32Array(n*2*16),looseF:new Uint8Array(n*2),   /* (number 8: what is broken on each bike (r3d-bike.js DMG); what each flying slot shows (-1 the film, 0 a plate, 1 a fender's end); where the lost pieces are) */
+  const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,third,wear,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),fg:new Float32Array(n*2),fgK:new Int32Array(n).fill(-1),film:M.plate,fl:new Float32Array(n*16),dmg:new Int32Array(n),slotK:new Int8Array(n).fill(-1),looseM:new Float32Array(n*2*16),looseF:new Uint8Array(n*2),   /* (number 8: what is broken on each bike (r3d-bike.js DMG); what each flying slot shows (-1 the film, 0 a plate, 1 a fender's end); where the lost pieces are) */
     filmLive:0,filmCap:lo?4:12,
     lb:new Float32Array(n*16),   /* (number 8: the LIVE bike's world matrix of the last step: a replay borrows R.pb and does not give it back) */
     pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
@@ -386,14 +384,14 @@ export function commit(R,cam,dt,hp){
     if(R.probe&&order[idx[q]*2+1]<1e3&&sz[i]<5000&&R.onS&&R.onS[i]){ const pr=R.probe, K=M.bk; if(sz[i]>=pr.px){ pr.bigN++; if(!hi) pr.thinN++; if(K.cur[i]===K.sets.length-1&&K.sets[K.cur[i]].far&&sz[i]*0.72>=pr.px){ pr.farN++; if(pr.fd.length<60) pr.fd.push([+K.dist[i].toFixed(1),Math.round(sz[i]*0.72),q,i,+Math.hypot(P[i*3]-cam.position.x,P[i*3+1]-cam.position.y,P[i*3+2]-cam.position.z).toFixed(1),+cam.fov.toFixed(1),K.cur[i],R.vis[i]]); } } }
     I.A.array[s*4]=i; I.A.array[s*4+1]=R.team[i*3]; I.A.array[s*4+2]=R.team[i*3+1]; I.A.array[s*4+3]=R.team[i*3+2];
     I.B.array[s*4]=R.acc[i*3]; I.B.array[s*4+1]=R.acc[i*3+1]; I.B.array[s*4+2]=R.acc[i*3+2]; I.B.array[s*4+3]=R.wind[i];
-    I.C.array[s*4]=R.mud[i]; I.C.array[s*4+1]=R.style[i]; I.C.array[s*4+2]=R.cell[i*2]; I.C.array[s*4+3]=R.cell[i*2+1]; I.D.array[s*4]=R.lens[i];
+    I.C.array[s*4]=R.mud[i]; I.C.array[s*4+1]=R.style[i]; I.C.array[s*4+2]=R.cell[i*2]; I.C.array[s*4+3]=R.cell[i*2+1]; I.D.array[s*4]=R.lens[i]; I.D.array[s*4+3]=R.third[i];
     /* (brief 115: the fingers on the levers; in an instant replay the bike shows the recorded controls: the fingers follow those) */
     { const kc=M.bk.kc[i], D=I.D.array; if(kc===R.fgK[i]){ D[s*4+1]=R.fg[i*2]; D[s*4+2]=R.fg[i*2+1]; } else { const w=kc>>9, f=(w>>4)&7, c=(w>>7)&7; D[s*4+1]=f?1-0.38*(f-1)/6:0; D[s*4+2]=c?1-0.38*(c-1)/6:0; } } }
   if(R.probe){ const pr=R.probe; if(R.skipN>0) pr.rep=(pr.rep||0)+1; if(R.skipN>0) pr.repF=pr.repF||0; pr.frames++; if(pr.thinN) pr.thinF++; if(pr.farN) pr.farF++; if(pr.thinN||pr.farN) pr.anyF++; pr.hist[Math.min(12,pr.bigN)]++; pr.thinN=0; pr.farN=0; pr.bigN=0; }
   H.A.needsUpdate=H.B.needsUpdate=H.C.needsUpdate=H.D.needsUpdate=true; L.A.needsUpdate=L.B.needsUpdate=L.C.needsUpdate=L.D.needsUpdate=true;
-  const S=R.S; S.hiBody.geometry.instanceCount=nh; S.hiHelmet.geometry.instanceCount=nh; S.hiBack.geometry.instanceCount=nh; S.loBody.geometry.instanceCount=nl;
+  const S=R.S; S.hiBody.geometry.instanceCount=nh; S.hiHelmet.geometry.instanceCount=nh; S.loBody.geometry.instanceCount=nl;
   if(S.hiShadow){ S.hiShadow.geometry.instanceCount=nh; S.hiShadow.visible=nh>0; }
-  S.hiBody.visible=S.hiHelmet.visible=S.hiBack.visible=nh>0; S.loBody.visible=nl>0; R.stats.hi=nh; R.stats.lo=nl;
+  S.hiBody.visible=S.hiHelmet.visible=nh>0; S.loBody.visible=nl>0; R.stats.hi=nh; R.stats.lo=nl;
   R.boneTex.needsUpdate=true;
 }
-export function setRed(R,list){ /* the red plate moved: redraw the atlas */ const A=atlas(list,R.aScale||1); R.A.tex.image=A.canvas; R.A.tex.needsUpdate=true; }
+export function setRed(R,list){ /* the red plate moved: redraw the atlas */ const A=atlas(list,R.aScale||1,R.wear); R.A.tex.image=A.canvas; R.A.tex.needsUpdate=true; }

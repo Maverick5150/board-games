@@ -90,7 +90,7 @@ const K1=[1,1,1];
 function skinY(y,stops){ if(y>=stops[0][0]) return [stops[0][1],stops[0][1],0]; for(let i=1;i<stops.length;i++){ if(y>=stops[i][0]){ const a=stops[i-1], b=stops[i], t=(a[0]-y)/(a[0]-b[0]); return [a[1],b[1],t]; } } const l=stops[stops.length-1]; return [l[1],l[1],0]; }
 const SK_TORSO=[[0.62,BN.NECK],[0.50,BN.CHEST],[0.26,BN.CHEST],[0.10,BN.SPINE],[0.0,BN.PELVIS]];
 /* the jersey's surface at height y (the back number is laid on it) */
-const TORSO=[[0.000,-0.004,0.156,0.196],[0.060,0.000,0.138,0.172],[0.120,0.004,0.130,0.162],[0.190,0.008,0.136,0.172],[0.280,0.016,0.152,0.200],[0.380,0.020,0.154,0.222],[0.455,0.012,0.136,0.240],[0.510,0.004,0.104,0.190],[0.545,0.004,0.076,0.112]];   /* (milestone 2: a loose hem, squarer shoulders over the chest protector's cups) */
+const TORSO=[[0.000,-0.004,0.156,0.196],[0.060,0.000,0.138,0.172],[0.120,0.004,0.130,0.162],[0.190,0.008,0.136,0.172],[0.280,0.018,0.156,0.204],[0.380,0.022,0.160,0.228],[0.455,0.012,0.142,0.243],[0.510,0.004,0.108,0.196],[0.545,0.004,0.076,0.112]];   /* (milestone 2: a loose hem, squarer shoulders over the chest protector's cups) */
 function torsoAt(y){ for(let i=1;i<TORSO.length;i++) if(y<=TORSO[i][0]||i===TORSO.length-1){ const a=TORSO[i-1], b=TORSO[i], t=Math.max(0,Math.min(1,(y-a[0])/(b[0]-a[0]))), s=t*t*(3-2*t); return {cx:a[1]+(b[1]-a[1])*s,rx:a[2]+(b[2]-a[2])*s,rz:a[3]+(b[3]-a[3])*s}; } }
 
 /* ---------------- the parts ---------------- */
@@ -119,8 +119,8 @@ function addNeck(g,seg,lo){
 function addArm(g,sd,seg,lo){
   const z=0.215*sd, UA=sd<0?BN.UAL:BN.UAR, FA=sd<0?BN.FAL:BN.FAR, HA=sd<0?BN.HAL:BN.HAR;
   /* the sleeve: shoulder cap, upper arm, elbow, forearm, cuff (the accent colour); the elbow gets a bulge so the bend doesn't pinch */
-  const S=[[0.565,0.048,0.048,[BN.CHEST,UA,0.5],0],[0.520,0.066,0.064,[BN.CHEST,UA,0.55],0],[0.470,0.064,0.062,[BN.CHEST,UA,0.7],0.006],[0.400,0.058,0.056,[UA,UA,0],0.006],[0.300,0.052,0.050,[UA,UA,0],0.006],[0.235,0.052,0.050,[UA,FA,0.18],0.007],
-    [0.200,0.058,0.056,[UA,FA,0.5],0.008],[0.165,0.054,0.052,[UA,FA,0.82],0.007],[0.090,0.052,0.050,[FA,FA,0],0.006],[0.010,0.050,0.048,[FA,FA,0],0.004],[-0.036,0.047,0.047,[FA,HA,0.15],0],[-0.050,0.045,0.046,[FA,HA,0.3],0]];   /* (milestone 2: the sleeve ends over the glove's cuff) */
+  const S=[[0.565,0.048,0.048,[BN.CHEST,UA,0.5],0],[0.520,0.068,0.066,[BN.CHEST,UA,0.55],0],[0.470,0.069,0.067,[BN.CHEST,UA,0.7],0.006],[0.400,0.065,0.063,[UA,UA,0],0.006],[0.300,0.060,0.058,[UA,UA,0],0.006],[0.235,0.052,0.050,[UA,FA,0.18],0.007],
+    [0.200,0.057,0.055,[UA,FA,0.5],0.008],[0.165,0.057,0.055,[UA,FA,0.82],0.007],[0.090,0.054,0.052,[FA,FA,0],0.006],[0.010,0.045,0.043,[FA,FA,0],0.004],[-0.036,0.039,0.039,[FA,HA,0.15],0],[-0.050,0.037,0.038,[FA,HA,0.3],0]];   /* (milestone 2: the sleeve ends over the glove's cuff) */
   const rows=thin(S,lo).map(t=>{ const y=t[0], ep=lo?0:(1-Math.min(1,Math.abs(y-0.200)/0.05)); return ring([0,y,z],t[1],t[2],{bones:t[3],fold:lo?0:t[4],flap:y<0.15?0.7:y<0.3?0.25:0,mud:y<0.1?0.35:0,slot:(y>0.29&&y<0.40)?3:y<0.03?1:0,col:K1,
     k:ep>0?(a=>1+0.20*ep*Math.pow(Math.max(0,-Math.cos(a)),3)):null}); });   /* (milestone 2: an elbow guard under the sleeve, a bulge at the back of the elbow) */
   g.part=PART.SLEEVE; loft(g,rows,seg,"tb");
@@ -133,7 +133,7 @@ function addArm(g,sd,seg,lo){
     g.part=PART.GLOVE; loft(g,gr,7,"b");
   } else {
     g.part=PART.GLOVE;
-    const cuff=[[-0.028,0.043,0.048,[FA,FA,0]],[-0.050,0.046,0.051,[FA,HA,0.5]],[-0.066,0.040,0.047,[FA,HA,0.85]]].map(t=>ring([0.002,t[0],z],t[1],t[2],{bones:t[3],col:[0.9,0.9,0.9],slot:1,n:2.4,mud:0.3}));
+    const cuff=[[-0.028,0.036,0.040,[FA,FA,0]],[-0.050,0.040,0.045,[FA,HA,0.5]],[-0.066,0.037,0.046,[FA,HA,0.85]]].map(t=>ring([0.002,t[0],z],t[1],t[2],{bones:t[3],col:[0.9,0.9,0.9],slot:1,n:2.4,mud:0.3}));
     loft(g,cuff,10,"");
     const hand=[[-0.062,0.002,0.026,0.038],[-0.080,0.004,0.021,0.043],[-0.099,0.006,0.019,0.045],[-0.116,0.008,0.017,0.044],[-0.128,0.009,0.012,0.040]].map(t=>ring([t[1],t[0],z],t[2],t[3],{bones:[HA,HA,0],col:COL.glove,slot:2,n:2.6,mud:0.45}));
     loft(g,hand,10,"b");
@@ -160,7 +160,7 @@ function addLeg(g,sd,seg,lo){
   const z=0.095*sd, TH=sd<0?BN.THL:BN.THR, SH=sd<0?BN.SHL:BN.SHR, FT=sd<0?BN.FTL:BN.FTR;
   /* pants: thigh, knee, calf to the boot top; the team colour darkened (milestone 2: the knee brace is UNDER the pants, a bulk at the knee, not a robot shell on it) */
   const P=[[0.030,0.098,0.096,[BN.PELVIS,TH,0.55],0],[-0.060,0.100,0.095,[BN.PELVIS,TH,0.9],0.01],[-0.180,0.094,0.090,[TH,TH,0],0.012],[-0.300,0.085,0.081,[TH,TH,0],0.012],[-0.390,0.086,0.081,[TH,SH,0.2],0.012],
-    [-0.455,0.091,0.085,[TH,SH,0.5],0.012],[-0.520,0.083,0.077,[TH,SH,0.85],0.01],[-0.575,0.070,0.066,[SH,SH,0],0.01],[-0.610,0.064,0.060,[SH,SH,0],0.006]];
+    [-0.455,0.093,0.086,[TH,SH,0.5],0.012],[-0.520,0.088,0.081,[TH,SH,0.85],0.01],[-0.575,0.079,0.074,[SH,SH,0],0.01],[-0.610,0.067,0.062,[SH,SH,0],0.006]];
   const pr=thin(P,lo).map(t=>{ const y=t[0], kn=lo?0:(1-Math.min(1,Math.abs(y+0.455)/0.08)); return ring([0.003+(y<-0.2?0.006:0),y,z],t[1],t[2],{bones:t[3],fold:lo?0:t[4],col:[0.46,0.46,0.46],slot:5,flap:0.18,mud:sstp(-0.30,-0.62,y)*0.6,
     k:kn>0?(a=>1+0.10*kn*Math.pow(Math.max(0,Math.cos(a)),2)+0.04*kn*Math.pow(Math.abs(Math.sin(a)),6)):null}); });
   g.part=PART.PANTS; loft(g,pr,seg,"");
