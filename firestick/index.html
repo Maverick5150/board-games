@@ -662,6 +662,7 @@ function onMsg(o){
     var cp=players[o.pid], nc=o.color; if(!cp||!inLobby||!pickColors()||psMode) return;
     if(nc!==cp.color&&ORDER().indexOf(nc)>=0&&!seat[nc]){ if(seat[cp.color]===o.pid) delete seat[cp.color]; cp.color=nc; seat[nc]=o.pid; if(window.Sound&&Sound.sfx) Sound.sfx("tap"); }
     send({t:"you", pid:o.pid, color:cp.color, name:cp.name}); broadcastLobby(); renderLobby();
+  } else if(o.t==="gfx"){ var gp=players[o.pid]; if(gp&&chosenGame==="mxwar"&&window.MXRemote) MXRemote.tv.msg(o.pid,gp.name,o.d,function(d){ send({t:"gfx",pid:o.pid,d:d}); });   // number 32: a phone that draws Motocross War's picture (games/mxwar-remote.js)
   } else if(o.t==="view"){ if(viewHandler) viewHandler(o);
   } else if(o.t==="again"){   // "Play again" on a seated phone's end screen: the same people and rules, a new game (any seated phone may press it)
     var ap=players[o.pid]; if(ap&&canPlayAgain()){ toast(ap.name+" started a new game"); playAgain(); }
@@ -1286,6 +1287,7 @@ function versionName(){
   return "";
 }
 function renderLobby(){
+  if(chosenGame==="mxwar"&&window.MXRemote) try{ MXRemote.tv.lobby({url:JOIN_URL,n:Object.keys(seat).length}); }catch(e){}   // number 32: first the code that connects your phone, then the code that invites the others
   if(psMode&&psEnv){ psLobbyDraw(); return; }   // brief 63: continuing a saved game: the saved seats and who is here (the ordinary lobby below is hidden)
   var el=$("players"); if(!el) return;
   el.classList.toggle("ps-colors",pickColors());   // Trouble / Sorry!: the seat cards carry a colour line (a little less padding keeps the lobby height)

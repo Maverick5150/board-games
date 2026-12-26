@@ -498,7 +498,7 @@ function hubLink(){ return '<a href="../index.html" class="bg-btn bg-btn--ghost 
 /* stop talking to this room (Leave, or the TV said we can't sit down) and forget the seat */
 function stopNet(){
   if(joinTimer){ clearInterval(joinTimer); joinTimer=null; }
-  var old=net; net=null; wantJoin=false; netReady=false; netRoom=null; if(old){ try{ old.close(); }catch(e){} }
+  var old=net; if(window.MXRemote&&old) MXRemote.phone.sync(null); net=null; wantJoin=false; netReady=false; netRoom=null; if(old){ try{ old.close(); }catch(e){} }
   joined=false; started=false; curReq=null; overShown=false; lastSnap=null; myColor=null; rulesMsg=null;
   try{ Rummy.Party.resetUI(); }catch(e){} try{ if(sc&&sc.ctrl) sc.ctrl.destroy(); }catch(e){} sc=null; main.style.justifyContent="";
   $("plbtn").style.display="none"; chrome(false); closeOv(); closeVictory(); connEl.textContent=""; connEl.removeAttribute("data-state"); setRoom("Room —");
@@ -626,7 +626,10 @@ function onMsg(o){
   if(pgQ){ pgQ.push(o); return; }
   if(o&&o.game&&pgEntry(o.game)&&!pgReady[o.game]){ pgQ=[o]; pgLoad(o.game); return; }
   onMsg0(o);
+  if(window.MXRemote){ if(o.t==="gfx"){ if(o.pid===myPid) MXRemote.phone.msg(o.d); } else gfxSync(); }
 }
+/* number 32: this phone draws Motocross War for the TV (games/mxwar-remote.js): the switch is there while it sits in a room of that game; ?gfx=1 = the TV's "Connect your phone" code: on from the start */
+function gfxSync(){ if(!window.MXRemote) return; var n=net; MXRemote.phone.sync(joined&&n?{game:curGame,auto:params.get("gfx")==="1",send:function(d){ if(net===n) n.send({t:"gfx",pid:myPid,d:d}); }}:null); }
 function pgLoad(g){
   var fin=function(){ pgReady[g]=true; try{ window.PartyGames.palette(g,COL,null,SEATNO); }catch(e){} var q=pgQ||[]; pgQ=null; q.forEach(function(m){ onMsg(m); }); };
   window.PartyGames.load(g,"phone").then(fin,function(err){ try{ console.warn(err); }catch(e){} toast("This game's controls didn't load. The basic buttons still work."); fin(); });

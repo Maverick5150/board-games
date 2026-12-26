@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!-- MOTOCROSS WAR: the frame in which a phone draws the race for the TV (number 32; games/mxwar-remote.js MXRemote.draw). Opened by play.html's switch only; nobody opens it by hand. data-tv: the TV's cameras and sizes. -->
+<html lang="en" data-tv data-pgame="mxwar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Motocross War: drawing for the TV</title>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05060a}#v3{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden}#v3 canvas{display:block}</style>
+</head>
+<body>
+<div id="v3"></div>
+<script src="games/registry.js"></script>
+<script src="games/mxwar-remote.js"></script>
+<script>MXRemote.draw();</script>
+</body>
+</html>
