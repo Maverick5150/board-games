@@ -2276,5 +2276,7 @@ var EV={}; Object.keys(E).forEach(function(k){ var e={L:E[k]}, m=META[k]; for(va
 var FLIGHT={"unadilla":[["C|0|It's race day at Unadilla. ~Look at this campground.","C|0|Welcome to the campground at Unadilla. ~What a party."],["A|2022|First come, first served, no hookups, and nobody minds.","A|0|They bring grills, flags and all their friends."],["C|0|And there's the gate. ~The riders are waiting.","C|0|Down to the gate now. ~The riders are waiting."]],"redbud":[["C|0|This is the campground at RedBud. ~They know how to throw a party.","C|0|It's race day at RedBud. ~The whole campground is up."],["A|2015|They come from all over the country for this one.","A|0|Grills, fire rings, and a flag on everything."],["C|0|Over the trees now. ~And there's the gate.","C|0|And there's the gate. ~The riders are waiting."]],"other":[["C|0|There it is, from the air.","C|0|This is where we race today. ~The riders are waiting."]]};
 MX.RecNames=FIRST;
 MX.AnnounceRec={ver:2,events:EV,RecNames:RecNames,RecMakes:RecMakes,RecFull:RecFull,RecWhole:RecWhole,RecSame:RecSame,Spots:Spots,flight:FLIGHT};
+MX.AnnounceRec.add=function(E,M){ if(MX.Words) MX.Words.add(E,M); };   /* (the files words-*.js come through words.js) */
+if(MX.Words) MX.Words.flush();
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.AnnounceRec;
 })(typeof window!=="undefined"?window:globalThis);
