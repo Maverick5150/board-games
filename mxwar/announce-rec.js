@@ -2450,7 +2450,47 @@ show_bridge:[
   "C|shout|Look at this!",
   "A|fol|Wait until you see this one.",
   "A|fol|This one is good too.",
-  "A|fol|I love this next one."]
+  "A|fol|I love this next one."],
+show_back:[
+  "C||First, ~a look back at the last race.",
+  "C||Before we go, ~let's see how the last one went.",
+  "C||Let's start with the last race.",
+  "C||Here's what happened last time out.",
+  "C|shout|The last race was wild! ~Look at this!",
+  "A|fol|It still matters out there today.",
+  "A|fol|Some of this will carry over.",
+  "A|fol|Watch how they fought for it.",
+  "A|fol|A lot happened in that one."],
+show_forward:[
+  "C||That's behind them. ~Now, ~this race.",
+  "C||Now, ~on to this race.",
+  "C||And now, ~the gate is waiting.",
+  "C||That was then. ~This is now.",
+  "A|fol|They will all want to answer that on the track.",
+  "A|fol|Now it starts over for everybody.",
+  "A|fol|Everyone has something to prove now."],
+show_game_open:[
+  "C||Welcome to the pre-game show.",
+  "C||We're on the air. ~The big day starts here.",
+  "C||The pre-game show starts now.",
+  "A|fol|Plenty to talk about today.",
+  "A|fol|I like what I'm seeing already."],
+show_game_story:[
+  "C||Here's what everybody is talking about.",
+  "C||Let's talk about the day so far.",
+  "A|fol|Qualifying told us a lot.",
+  "A|fol|Some riders look ready, ~and some do not.",
+  "A|fol|Watch the rivals today.",
+  "A|fol|The track will decide a lot."],
+show_game_picks:[
+  "C||And the picks are in.",
+  "C||Let's see who is picked today.",
+  "A|fol|Some bold picks out there today.",
+  "A|fol|Pick a good one. ~It matters."],
+show_game_close:[
+  "C||Stay right there. ~The racing is next.",
+  "C||That's the pre-game. ~Now we race.",
+  "A|fol|It's going to be a good one."]
 /* ===== end number 14 ===== */
 };
 /* the event table (priority, tier, who talks, how long a line lives) is the live one, copied at build time */
@@ -2458,7 +2498,7 @@ var META={"show_open":{"p":"N","t":"T1","w":[1,1],"ttl":40,"story":"start"},"par
 
 
 /* number 14 META */
-["show_pre_open","show_pre_lead","show_pre_pole","show_pre_rival","show_pre_you","show_pre_stakes","show_pre_title","show_pre_go","show_post_open","show_post_finish","show_post_lead","show_post_pass","show_post_fall","show_post_holeshot","show_post_you","show_post_win","show_post_points","show_post_next","show_post_close","show_bridge"].forEach(function(k){ META[k]={"p":"N","t":"T1","w":[1,1],"ttl":14}; });
+["show_pre_open","show_pre_lead","show_pre_pole","show_pre_rival","show_pre_you","show_pre_stakes","show_pre_title","show_pre_go","show_post_open","show_post_finish","show_post_lead","show_post_pass","show_post_fall","show_post_holeshot","show_post_you","show_post_win","show_post_points","show_post_next","show_post_close","show_bridge","show_back","show_forward","show_game_open","show_game_story","show_game_picks","show_game_close"].forEach(function(k){ META[k]={"p":"N","t":"T1","w":[1,1],"ttl":14}; });
 /* end number 14 META */
 var EV={}; Object.keys(E).forEach(function(k){ var e={L:E[k]}, m=META[k]; for(var f in m) e[f]=m[f]; EV[k]=e; });
 /* the flight over the place before the first race (booth.js flight): "ROLE|from|text" */

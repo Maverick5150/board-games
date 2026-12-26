@@ -50,6 +50,10 @@ var CSS=[
 ".mxs-row{display:flex;align-items:center;font-weight:700;font-size:5vh;background:rgba(10,13,22,.82);padding:.8vh 2vh;max-width:78vw}",
 ".mxs-row span{margin-left:auto;padding-left:4vh;color:#ffb300}",
 ".mxs-row em{font-style:normal;width:6vh;color:#9fb0cf}",
+".mxs.is-photo .mxs-still{display:block;left:0;right:0;top:0;bottom:0}",
+".mxs-ph{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform-origin:60% 55%;animation:mxsPush 5s linear forwards}",
+"@keyframes mxsPush{from{transform:scale(1)}to{transform:scale(1.09)}}",
+".mxs.is-photo .mxs-bg{background:#05070c}",
 ".mxs.is-quiet .mxs-main,.mxs.is-quiet .mxs-top{opacity:0}",
 ".mxs.is-quiet .mxs-lt{transform:translateX(-102%)}",
 ".mxs.is-reduced *{transition:none!important}",
@@ -106,7 +110,7 @@ function run(kind,G,api){
       if(!segs||!segs.length){ resolve("none"); return; }
       start(kind,G,api,segs,resolve);
     }
-    if(kind==="pre"){ go(SH.pre(G,G.ri,api.race||G.race)); return; }
+    if(kind==="pre"){ go(SH.pre(G,G.ri,api.race||G.race,{fast:!!api.fast})); return; }
     /* post: the scan of the finished race (started when the flag fell) may still be running: wait for it a few seconds at most, never longer */
     var done=false, to=setTimeout(function(){ if(done) return; done=true; resolve("none"); },5000);
     SH.prepare(G,false);
@@ -135,6 +139,7 @@ function start(kind,G,api,segs,resolve){
     g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true);
     eatLater();
     unmount();
+    try{ MX.Show.noteEnd(G,why,kind); if(kind==="post") MX.Show.commitPhotos(G); }catch(e){}
     if(api.end) try{ api.end(why,kind); }catch(e){}
     resolve(why);
   }
@@ -143,9 +148,12 @@ function start(kind,G,api,segs,resolve){
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
+  var inGame=false;
   function show(seg){
+    if(seg.ph==="game") inGame=true; else if(seg.ph==="back"||seg.ph==="fwd"||seg.ph==="race") inGame=false;
     var main=$("mxsMain"), lt=$("mxsLt"), still=$("mxsStill"), tag=$("mxsTag");
-    el.classList.remove("is-clip","is-still","is-quiet"); lt.classList.remove("is-on"); still.innerHTML="";
+    el.classList.remove("is-clip","is-still","is-quiet","is-photo"); lt.classList.remove("is-on"); still.innerHTML="";
+    try{ var bg=el.querySelector(".mxs-bug"); if(bg) bg.textContent=kind==="post"?"Highlights":seg.back||seg.ph==="back"?"Look back":seg.ph==="game"||seg.ph==="picks"||inGame?"Pre-game":"Coming up"; }catch(e){}
     tag.hidden=!seg.tag||seg.k==="title"||seg.k==="spot"||seg.k==="next"||seg.k==="points"; if(!tag.hidden) tag.textContent=seg.tag;
     var h="";
     if(seg.k==="title"){ h=(seg.eyebrow?'<div class="mxs-eye">'+esc(seg.eyebrow)+"</div>":"")+'<div class="mxs-big">'+esc(seg.big)+'</div><div class="mxs-small">'+esc(seg.small)+"</div>"; }
@@ -155,6 +163,7 @@ function start(kind,G,api,segs,resolve){
     main.innerHTML=h; main.style.display=seg.k==="clip"?"none":"";
     if(seg.k==="title"&&kind==="pre") $("mxsTop").style.opacity="0"; else $("mxsTop").style.opacity="";
     if(seg.k==="clip"){ el.classList.add("is-clip"); }
+    if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
   }
   function showLower(seg){
     var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
@@ -169,14 +178,17 @@ function start(kind,G,api,segs,resolve){
     var seg=segs[i]; mark(); show(seg);
     if(api.seg) try{ api.seg(seg,i,segs.length); }catch(e){}
     var hold=seg.ms||4000;
+    if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
     if(seg.k==="clip"){
       var played=false, settled=false, tgo=null;
       var fallback=function(){ if(settled||over) return; settled=true; el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
-        var p=null; try{ p=V.clip({ t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, slow:seg.slow?1:0 }); }catch(e){ p=null; }
+        var p=null; try{ p=V.clip({ t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, slow:seg.slow?1:0, rec:seg.rec||null, back:seg.back?1:0 }); }catch(e){ p=null; }
         if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+4000);   /* (a clip that never ends) */
           p.then(function(ok){ if(settled||over) return; if(ok){ settled=true; clearTimeout(T); setTimeout(function(){ next(); },250); } else fallback(); },function(){ fallback(); });
-          setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450); return; }
+          setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450);
+          if(kind==="post"&&!seg.back&&V.photo&&kp&&(kp.kind==="main"||kp.kind==="moto")&&kp.photos&&kp.photos.length<4) setTimeout(function(){ if(over||settled||segs[i]!==seg) return; try{ var q=V.photo(); if(q&&q.then) q.then(function(u){ if(u&&!over) MX.Show.addPhoto({ u:u, id:seg.lt.id, name:seg.lt.name, l2:seg.lt.l2 }); },function(){}); }catch(e){} },1900);   /* a still for next week's look back (V.photo: 14-pre) */
+          return; }
       }
       fallback(); return;
     }

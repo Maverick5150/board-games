@@ -1185,6 +1185,7 @@ function create(o){
   var PRI={I:3,H:2,N:1,F:0};
   function q(ev,opt){
     var E=EV[ev]; if(!E) return null;
+    if(A.showUntil>A.now&&!/^show_/.test(ev)) return null;   /* number 14: while a show speaks the old chain (opening, winner talk) is silent */
     if(A.G&&A.G.one&&/^(season_champion|championship_math|red_plate_change|points_update)$/.test(ev)) return null;   /* number 36: one race: no title, no points race */
     opt=opt||{};
     var pri=opt.pri!=null?opt.pri:PRI[E.p];
@@ -3930,9 +3931,9 @@ function create(o){
     };
   }
   function showTalk(seg){
-    seg=seg||{}; if(!A.G) return false;
+    seg=seg||{}; if(!A.G) return false; if(seg.now!=null) A.now=seg.now;
     var m=seg.m||seg, ph=(seg.ph==="pre"||seg.show==="pre")?"pre":"post", k=String(seg.k||m.k||""); k=SHOWKIND[k]||k;
-    var ev=k==="bridge"?"show_bridge":"show_"+ph+"_"+k;
+    var ev=k==="bridge"?"show_bridge":(k==="back"||k==="forward"||/^game_/.test(k))?"show_"+k:"show_"+ph+"_"+k;   /* (the look back, the way from it to the gate, the pre-game: events of their own) */
     if(!EV[ev]) return false;
     var ttl=Math.max(6,Math.min(40,Math.round(((+seg.ms||8000)/1000)+2)));
     var it=q(ev,{role:"C",ttl:ttl,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:1,delay:150,budget:false,ctx:showCtx(ev,ph,k,m,seg)});
@@ -3940,8 +3941,20 @@ function create(o){
     return !!it;
   }
   /* the press that skips the show (or the end of it): every waiting show line goes; true = a show line is being said and the voice has to stop */
+  /* number 14: a show is on (until: its own segment plus a margin; every segment moves it on, so a show that never ended cannot silence the booth for long): what the old chain had waiting goes, and
+     a line of it that is being said is cut (true = the voice has to stop); until showOff / showStop nothing but show_* lines is made */
+  function showBegin(now,ms){
+    if(now!=null) A.now=now;
+    A.showUntil=Math.max(A.showUntil||0,A.now+(+ms||8000)+6000);
+    var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&!/^show_/.test(c.ev));
+    dropQ(function(x){ return !/^show_/.test(x.ev); });
+    if(cut){ c.done=true; c.end=A.now; b.until=A.now; b.lastEnd=A.now; resolveAfter(c.id); }
+    return cut;
+  }
+  function showOff(now){ if(now!=null) A.now=now; A.showUntil=0; }
   function showStop(now){
     if(now!=null) A.now=now;
+    A.showUntil=0;
     var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&/^show_/.test(c.ev));
     dropQ(function(x){ return /^show_/.test(x.ev); });
     if(cut){ c.done=true; c.end=A.now; b.until=A.now; b.lastEnd=A.now; resolveAfter(c.id); }
@@ -3981,7 +3994,7 @@ function create(o){
      (the tests). */
   var warned=false;
   function safe(f,def){ return function(){ try{ return f.apply(null,arguments); }catch(e){ if(o.debug) throw e; if(!warned){ warned=true; try{ if(g.console&&g.console.warn) g.console.warn("announce.js:",e&&e.message); }catch(x){} } return def; } }; }
-  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
+  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showBegin:safe(showBegin,false),showOff:safe(showOff),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
     state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),leave:safe(leave,true),liveLine:safe(liveLine,false),pause:safe(pause),resume:safe(resume),
     history:function(){ return A.hist.slice(); },queue:function(){ return A.q.map(function(x){ return {ev:x.ev,pri:x.pri,due:x.due,exp:x.exp,after:x.after}; }); },
     clockLeft:safe(clockLeft,null),   /* the seconds left on the race clock as the announcer knows them (a test compares it with the clock on the screen) */

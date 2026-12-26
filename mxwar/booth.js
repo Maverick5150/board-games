@@ -280,6 +280,56 @@ function create(o){
   B.shot=function(s){ if(ann) try{ ann.shot(s); }catch(e){} };
   B.setTrack=function(t){ if(ann) try{ ann.setTrack(t); }catch(e){} };
   B.phase=function(kind,info){ sync(); if(ann&&on()&&!held){ if(info&&info.G) warmAheadFor(info.G); try{ ann.phase(kind,info||null,now()); }catch(e){} } };
+  /* ---------------- number 14: the pre-race and post-race shows (mxwar/show.js builds the segments, show-ui.js draws them; both pages call showSeg for every segment that goes on and showEnd when the show is over) ----------------
+     Adam and Eric speak to the segment on (announce.js ann.show: the facts of the segment only); the old chain (the opening, the winner talk) is silent while the show speaks (ann.showBegin); the bikes sit low under a
+     clip (MXWar.Engine.showBed); a press that skips the show cuts the voice. Nothing here touches the race. */
+  function showOrd(s){ var m=/(\d+)(?:st|nd|rd|th)/.exec(String(s||"")); return m?+m[1]:0; }
+  function showNext(txt){ txt=String(txt||""); if(/last chance|lcq/i.test(txt)) return "lcq"; if(/semi/i.test(txt)) return "semi"; if(/heat/i.test(txt)) return "heat"; if(/moto/i.test(txt)) return "moto"; if(/main/i.test(txt)) return "main"; return "none"; }
+  function showSpec(seg,n,kind,tNow){
+    var pre=kind==="pre", sp={ph:pre?"pre":"post",ms:seg.ms,now:tNow}, m=seg.m||null, ids=seg.ids||[], K=null, Mx=null;
+    try{ K=MX.Show&&MX.Show.last?MX.Show.last():null; Mx=K&&K.moments?K.moments:[]; }catch(e){ Mx=[]; }
+    if(pre&&seg.back&&seg.k==="clip"&&m){ sp.ph="post"; pre=false; }   /* (a clip of the look back is told like the post-race show's) */
+    else if(pre&&seg.back&&seg.k==="photo") return null;
+    if(pre){
+      if(seg.k==="title"){ sp.k=seg.ph==="game"?"game_open":seg.ph==="back"?"back":seg.ph==="fwd"?"forward":n>1?"open":"title"; }
+      else if(seg.k==="spot"){
+        var tg=String(seg.tag||"");
+        if(tg==="POINTS LEADER"){ sp.k="lead"; sp.lead="red"; sp.aId=ids[0]; }
+        else if(tg==="FASTEST IN QUALIFYING"){ sp.k="pole"; sp.aId=ids[0]; if(seg.ph==="game") sp.first={ ph:"pre", k:"game_story", ms:seg.ms, now:tNow }; }
+        else if(tg==="THE PICKS"){ sp.k="game_picks"; }
+        else if(tg==="LAST RACE") return null;
+        else if(tg==="RIVALS"){ sp.k="rival"; sp.aId=ids[0]; sp.dId=ids[1]; }
+        else if(tg==="YOUR RIDER"){ sp.k="you"; sp.aId=ids[0]; sp.qplace=showOrd(seg.small); }
+        else if(tg==="AT THE GATE") sp.k="go";
+        else return null;
+      } else return null;
+      return sp;
+    }
+    if(seg.k==="title"){ sp.k="open"; sp.unseen=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }); sp.close=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }); return sp; }
+    if(seg.k==="clip"&&m){
+      var mk=m.k==="near"?"finish":m.k; sp.k=mk; sp.a=m.a; sp.d=m.d; sp.place=m.place; sp.gap=m.gap; sp.seen=!!m.seen; sp.m={};
+      if(mk==="fall"){ sp.why=m.cause; sp.out=!!m.out; sp.up=!m.out; }
+      if(mk==="lead"||mk==="pass"){ sp.ll=!!m.late; sp.sector=m.sector; }
+      if(mk==="lead"){ var lastLead=null; for(var i=0;i<Mx.length;i++) if(Mx[i].k==="lead") lastLead=Mx[i]; sp.win=!!(lastLead===m&&K&&K.rows&&K.rows[0]&&K.rows[0].s===m.a); }
+      if(mk==="finish"&&m.k==="near"&&m.cut) sp.spot=true;
+      return sp;
+    }
+    if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
+    if(seg.k==="next"){ sp.k="next"; sp.next=showNext(seg.big); return sp; }
+    return null;
+  }
+  B.showSeg=function(seg,i,n,kind){
+    try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}
+    sync(); if(!ann||!on()||held||quiet||!seg) return;
+    var t=now(); try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
+    var sp=null; try{ sp=showSpec(seg,n,kind,t); }catch(e){ sp=null; }
+    if(sp){ try{ if(sp.first) ann.show(sp.first); ann.show(sp); if(seg.endGame) ann.show({ ph:"pre", k:"game_close", ms:seg.ms, now:t }); }catch(e){} }
+  };
+  B.showEnd=function(why,kind){
+    try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(1); }catch(e){}
+    if(!ann) return; var t=now();
+    try{ if(why==="skip"){ if(ann.showStop(t)&&V) V.stop(); } else ann.showOff(t); }catch(e){}
+  };
   B.story=function(){ try{ return ann?ann.story():null; }catch(e){ return null; } };
   function setHold(h){
     if(h===held) return;
