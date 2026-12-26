@@ -1099,7 +1099,7 @@ export function create(host,hooks){
     // [hook:relod]
     { const sj=CAMS.subject(); R.force=(sj>=0&&rs[sj]&&rs[sj].crash&&rs[sj].pos&&!CAMS.replaying()&&Math.hypot(rs[sj].pos.x-cam.position.x,rs[sj].pos.z-cam.position.z)<14)?sj:-1; }   /* (brief 100: the rider the lens is on while he is down, gets up and kicks his bike: the best bike and the full model, on the Fire TV too) */
     if(INTV&&INTV.on) R.force=INTV.i;
-    relod(R,cam); if(INTV&&INTV.on) R.S.hiHelmet.visible=false; commit(R,cam,dt,H); if(INTV&&INTV.on) R.S.hiHelmet.visible=false;   /* (number 15: helmet off) */   /* the bikes' level of detail and the riders' full model by the camera AS DRAWN, every instance buffer and the bone texture are uploaded (r3d-riders.js; brief 99: it used to run before the camera moved) */
+    relod(R,cam); commit(R,cam,dt,H);   /* the bikes' level of detail and the riders' full model by the camera AS DRAWN, every instance buffer and the bone texture are uploaded (r3d-riders.js; brief 99: it used to run before the camera moved) */
     // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
     LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
@@ -1754,19 +1754,20 @@ export function create(host,hooks){
   let AFT=null; import("./r3d-after.js").then(m=>{ AFT=m; },()=>{}); V.story=k=>{ const r=rs.find(q=>q.seat===k), S=r&&r.crash&&r.crash.St; return S?{kind:S.kind,tA:S.tA,seg:S.seg.map(q=>+q.t0.toFixed(1)),push:S.push?[S.push.t0,S.push.t1]:null}:null; };   /* (V.story: tests) */
 
   /* ---------------- number 15: the rider interview (r3d-interview.js): one man, helmet off, in front of the race's wall; the other riders are not drawn ---------------- */
-  let INTV=null, intLevel=0, intTalk=false, intShot="close", intU=0, intT0=0, intLen=20, intBM=new THREE.Matrix4(), intMod=null;
+  let INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intShot="close", intU=0, intT0=0, intLen=20, intMod=null, intOY=0.0;
   function intFrame(dt){ const k=INTV.i; for(let i=0;i<N;i++) if(i!==k){ hideRider(R,i); RST[i].visible=false; }
-    intU=clamp((T-intT0)/intLen,0,1); const J=INTV.frame(dt,intLevel,intTalk); if(!J||!AFT) return;
-    intBM.makeTranslation(0,-60,0); poseRider(R,k,intBM,{J:J,mud:0.4,spinF:0,spinR:0}); hideBike(R.M,k); INTV.place(R.bones,k*NB*12,dt);
-    const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(J[0],J[1]+0.6,J[2]); } }
+    intU=clamp((T-intT0)/intLen,0,1); const st=RST[k]; INTV.pose(st,dt,intLevel,intTalk,intTone,intAsk);
+    eul.set(0,INTV.yaw,0,"YZX"); q.setFromEuler(eul); BW.compose(v3.set(INTV.x,INTV.y+intOY,INTV.z),q,sc1); poseRider(R,k,BW,st);   /* (number 15: the man on his own bike, engine off, helmet and goggles on: the ordinary rider and bike, posed by r3d-interview.js) */
+    INTV.late(R.bones,k*NB*12); shadowAt(R,k*2,INTV.x,INTV.y+0.02,INTV.z,-INTV.yaw,2.1,0.9,1,0,0,LOOK.blobOp(INTV.x,INTV.y,INTV.z)); shadowAt(R,k*2+1,0,-999,0,0,0,0,0);
+    const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(INTV.x,INTV.y+0.6,INTV.z); } }
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
-    const go=m=>{ if(!AFT||!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,stanceAt:AFT.stanceAt,poses:AFT._poses,NJ:56,NB:NB,BN:{HEAD:4}});
-      const o={}, lat=Math.max(0,(sp.lat!=null?sp.lat:0)), D0=(sp.D!=null?sp.D:C.L-30); trackXZ(D0,0,o); const y0=o.py, sx=SUN.x, sz=SUN.z, sl=Math.hypot(sx,sz)||1;
-      const spec=Object.assign({i:k,x:o.px,z:o.pz,y:y0,g:()=>y0+0.054,cx:sx/sl,cz:sz/sl,skin:0,seed:1,id:"x",dirt:0.5,sweat:0.5,voice:0,title:"",sub:""},sp);
-      if(sp.camOut) spec.camOut=sp.camOut; intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; INTV.start(spec); return true; };
+    const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,NB:NB,BN:{HEAD:4}});
+      const o={}, D0=(sp.D!=null?sp.D:C.L-30); trackXZ(D0,0,o); const y0=o.py, sx=SUN.x, sz=SUN.z, sl=Math.hypot(sx,sz)||1;
+      const spec=Object.assign({i:k,x:o.px,z:o.pz,y:y0,cx:sx/sl,cz:sz/sl,skin:0,seed:1,id:"x",voice:0},sp);
+      intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; INTV.start(spec); INTV.camera(intShot,0); return true; };
     if(intMod) return go(intMod); import("./r3d-interview.js").then(m=>{ intMod=m; go(m); },()=>{}); return null; };
-  V.interviewStop=function(){ if(INTV&&INTV.on){ INTV.stop(); const k=0; for(let i=0;i<N;i++) if(rs[i]&&!rs[i].gone) { /* the riders come back by the next ordinary frame */ } if(R&&R.S) R.S.hiHelmet.visible=true; R.force=-1; } };
-  V.interviewSay=function(level,talking){ intLevel=level||0; intTalk=!!talking; };   /* the booth: 0..1 how loud his voice is, and whether he is speaking */
+  V.interviewStop=function(){ if(INTV&&INTV.on){ INTV.stop(); R.force=-1; } };
+  V.interviewSay=function(level,talking,tone,ask){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking */
   V.interviewShot=function(n){ intShot=n==="wide"?"wide":"close"; };
   V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0}:{on:false}; };
   const aftO=[{x:0,z:0,hx:0,hz:0,th:0,h:0}];

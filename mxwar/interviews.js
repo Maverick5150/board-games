@@ -43,7 +43,10 @@ function wanted(G){
 }
 
 /* ---------------- the voice of a rider ---------------- */
-function voiceOf(id){ var W=WD(), n=W&&W.voices?W.voices.length:12; return hashS("iv|"+id)%n; }
+function voiceOf(id,G){ var W=WD(), n=W&&W.voices?W.voices.length:12, R=G&&G.riders&&G.riders[id], c=R&&R.country?String(R.country):"", nm=R&&R.name?String(R.name):"";
+  /* number 15 (the lead): Australian riders (the Lawrence brothers and everybody the data marks as Australian) get voice 5, British ones voice 10 or 11 (by the rider's own hash), the rest by hash */
+  if(n>11){ if(c==="Australia"||/Lawrence$/.test(nm)&&c==="") return 5; if(c==="United Kingdom"||c==="England"||c==="Great Britain") return 10+(hashS("iv|uk|"+id)&1); }
+  return hashS("iv|"+id)%n; }
 
 /* ---------------- what he remembers ---------------- */
 function nm(G,id){ var R=G&&G.riders&&G.riders[id]; return R?R.name:""; }
@@ -211,12 +214,15 @@ function okHas(has,role,u){ if(typeof has!=="function") return true; try{ return
 function ageS(v,t){ var S=store(), a=S.s[v], l=a&&a[sid(t)]; return l==null?1e9:(S.vn[v]|0)-l; }
 function ageQ(t){ var S=store(), l=S.q[sid(t)]; return l==null?1e9:S.n-l; }
 /* one sentence of a voice for a key and a role (1 = answers, 2 = adds): never one heard in the last K.fresh interviews of that voice, none twice in this round, no first three words twice in this round; the longest unheard first */
+/* number 15 (the lead): no line says he is fine when he was hurt or carried off, and no "nothing hurt" after a hold of more than 12 s: a man who went out, or lay a long time, is never "fine" in his own words */
+var FINE=/\b(nothing hurt|not hurt|unhurt|no pain|i'?m (fine|okay|ok|all good|alright|good)|everything'?s fine|i'?m like, okay, bike'?s fine|walked away)\b/i;
+function hurtOf(m){ if(m.dnf) return true; var f=m.falls||[]; for(var i=0;i<f.length;i++) if(f[i].out||(f[i].t1-f[i].tm)>12000) return true; return false; }
 function pickSent(ctx,v,key,r,seed){
   var W=WD(), V=W&&W.voices&&W.voices[v], A=V&&V.s&&V.s[key], list=A&&A[r-1]; if(!list||!list.length) return null;
-  var best=null, role="V"+v; list.forEach(function(t){ if(ctx.used[t]||ctx.f3[f3(t)]||!okHas(ctx.has,role,t)) return; var age=ageS(v,t); if(age<K.fresh) return; var h=hashS(seed+"|"+t); if(!best||age>best.age||(age===best.age&&h<best.h)) best={t:t,age:age,h:h}; });
+  var best=null, role="V"+v; list.forEach(function(t){ if(ctx.used[t]||ctx.f3[f3(t)]||!okHas(ctx.has,role,t)||(ctx.hurt&&FINE.test(t))) return; var age=ageS(v,t); if(age<K.fresh) return; var h=hashS(seed+"|"+t); if(!best||age>best.age||(age===best.age&&h<best.h)) best={t:t,age:age,h:h}; });
   return best?best.t:null; }
 function useSent(ctx,t){ ctx.used[t]=1; ctx.f3[f3(t)]=1; }
-function hasFresh(ctx,v,key,r){ var W=WD(), V=W&&W.voices&&W.voices[v], A=V&&V.s&&V.s[key], list=A&&A[r-1]; if(!list) return false; for(var i=0;i<list.length;i++){ var t=list[i]; if(!ctx.used[t]&&!ctx.f3[f3(t)]&&okHas(ctx.has,"V"+v,t)&&ageS(v,t)>=K.fresh) return true; } return false; }
+function hasFresh(ctx,v,key,r){ var W=WD(), V=W&&W.voices&&W.voices[v], A=V&&V.s&&V.s[key], list=A&&A[r-1]; if(!list) return false; for(var i=0;i<list.length;i++){ var t=list[i]; if(!ctx.used[t]&&!ctx.f3[f3(t)]&&okHas(ctx.has,"V"+v,t)&&!(ctx.hurt&&FINE.test(t))&&ageS(v,t)>=K.fresh) return true; } return false; }
 /* an answer: 1 to 3 whole sentences of his voice, put one after the other: the one that answers (role 1), the one that adds (role 2), and what the add-ons give */
 function answer(G,key,v,o,seed,ctx,more){
   ctx=ctx||newCtx(o); var s1=pickSent(ctx,v,key,1,seed); if(!s1) return null; useSent(ctx,s1); var out=[s1], ks=[key], extra=more||{};
@@ -254,7 +260,7 @@ function otherOf(m,key,c){
   if(key==="took_lead"||key==="pass"||key==="l_pass") return c.clip?c.clip.d:null; if(key==="passed"||key==="l_lost") return c.clip?c.clip.a:null;
   if(key==="battle") return m.battle?m.battle.w:null; if(key==="l_held") return m.held?m.held.d:null; if(key==="l_out") return m.outBy; if(/^fall_contact$/.test(key)){ var f=null; m.falls.forEach(function(q){ if(q.o>=0&&!f) f=q; }); return f?f.o:null; } return null; }
 function talk(G,m,voice,o,ctx){
-  ctx=ctx||newCtx(o); var seed=(KEPT?KEPT.key:"")+"|"+m.id+"|"+(store().n|0), head=headline(m), Cs=candidates(m), tries=m.tries, win=!m.dnf&&m.place===1;
+  ctx=ctx||newCtx(o); ctx.hurt=hurtOf(m); var seed=(KEPT?KEPT.key:"")+"|"+m.id+"|"+(store().n|0), head=headline(m), Cs=candidates(m), tries=m.tries, win=!m.dnf&&m.place===1;
   /* the facts of his race that his voice can tell fresh: the result first of all candidates by score, then the others */
   var facts=[]; Cs.forEach(function(c){ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:c.clip,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
   if(hasFresh(ctx,voice,head,1)) facts.push({key:head,t:0.5,score:SCORE[head]||20,clip:null,grp:"res",c:{},qk:null,other:null,res:true});
@@ -309,7 +315,7 @@ function plan(G,o){
     if(!o.two&&seats.length>1&&!(G.humans||[]).length&&(hashS((Kp.key||"")+"|two"+(S.n|0))&3)!==0) seats.pop();   /* the second interview is not every time: three races in four */
     var usedV={};
     seats.forEach(function(s,si){
-      var m=memory(G,s); if(!m) return; var v=voiceOf(m.id), W=WD(), nv=W&&W.voices?W.voices.length:12; while(usedV[v]) v=(v+1)%nv; usedV[v]=1;
+      var m=memory(G,s); if(!m) return; var v=voiceOf(m.id,G), W=WD(), nv=W&&W.voices?W.voices.length:12; while(usedV[v]) v=(v+1)%nv; usedV[v]=1;
       var t=talk(G,m,v,o,ctx); if(!t.steps.length) return;
       var tag=m.dnf?"Out of the race":m.place===1?(Kp.kind==="main"||Kp.fin?"Race winner":"Winner"):ord(m.place)+" place";
       if(m.falls.length&&!m.dnf&&m.place!==1) tag+=", fell and got back up";
