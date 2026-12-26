@@ -63,9 +63,23 @@
   /* ---------- setup page (also the in-game Menu) ---------- */
   .mx-setup{display:flex; flex-direction:column; width:min(100%,40rem); margin:0 auto; padding:0 var(--gutter)}
   .mx-col{display:contents}
-  .mx-hero{order:1} .mx-sec--series{order:2} .mx-sec--players{order:3} .mx-sec--names{order:4} .mx-sec--length{order:5} .mx-sec--speed{order:6}
-  .mx-sec--ann{order:7} .mx-sec--gfx{order:8} .mx-sec--rules{order:9} .mx-sec--save{order:10} .mx-back{order:11} .mx-dock{order:12}
-  /* [bcast] */ .mx-sec--music{order:10} html[data-tv] .mx-sec--music{order:4} #credBox .mxm-cred{margin-bottom:.75rem} /* [/bcast] */
+  .mx-hero{order:1} .mx-sec--series{order:2} .mx-sec--names{order:3} .mx-set{order:4} .mx-getl{order:5} .mx-back{order:6} .mx-dock{order:7}
+  /* [bcast] */ #credBox .mxm-cred{margin-bottom:.75rem} /* [/bcast] */
+  /* the Settings drop-down: one button, five groups, one open at a time (setbox.js) */
+  .mx-set{margin-top:1.25rem; min-width:0}
+  .mx-set__t,.mx-g__h{display:flex; align-items:center; justify-content:space-between; gap:.75rem; width:100%; min-height:3.5rem; margin:0; padding:.7rem 1rem; border:0; text-align:left; cursor:pointer; color:var(--text-1); -webkit-tap-highlight-color:transparent}
+  .mx-set__t{border-radius:var(--r-lg); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  .mx-g{border-radius:var(--r-lg); background:rgba(10,14,32,.55); box-shadow:inset 0 0 0 1px var(--line-1)}
+  .mx-g__h{background:none; border-radius:var(--r-lg)}
+  .mx-g__m{display:grid; gap:.1rem; min-width:0} .mx-g__m b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui)} .mx-g__m small{font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .mx-g__m small:empty,.mx-g[hidden],#svbar [data-a="std"]{display:none}
+  .mx-set__t .mx-chev,.mx-g__h .mx-chev{flex:0 0 1.4rem; transition:transform .18s ease} .mx-set__t[aria-expanded="true"] .mx-chev,.mx-g__h[aria-expanded="true"] .mx-chev{transform:rotate(90deg)}
+  .mx-set__b{display:grid; gap:.6rem; padding:.6rem 0 0} .mx-set__b[hidden],.mx-g__b[hidden]{display:none}
+  .mx-g__b{padding:0 .9rem 1rem} .mx-g__b>.mx-sec:first-child>.bg-section:first-child{margin-top:.25rem}
+  .mx-getl{display:flex; align-items:center; justify-content:center; gap:.6rem; width:100%; min-height:3.25rem; margin:.75rem 0 0; border:0; cursor:pointer; padding:.6rem 1rem; border-radius:var(--r-lg); text-decoration:none; color:#fff; background:linear-gradient(90deg,#1d5fb8,#27408f)} .mx-getl[hidden]{display:none}
+  .mx-getl b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui)} .mx-getl__i{display:inline-flex; width:1.6rem; height:1.6rem} .mx-getl__i svg{width:100%; height:100%}
+  #seasonCard .bg-tag{display:none} #namesNote{display:none}   /* (how sure the research is stands in the year list; the note said what the fields say) */
+  html[data-effects="reduced"] .mx-set .mx-chev, html[data-motion="reduce"] .mx-set .mx-chev{transition:none}
   .mx-hero{position:relative; min-height:0; margin:0 calc(-1 * var(--gutter)); padding-top:46%; border-radius:0; background:transparent}
   .mx-hero .bg-hero__layer{bottom:auto; height:auto; aspect-ratio:16/9; border-radius:0; background-color:transparent;
     background-image:linear-gradient(0deg,rgba(7,9,22,.88) 0%,rgba(7,9,22,.5) 32%,rgba(7,9,22,0) 64%),url("../ui/art/hero-mxwar.jpg"); background-size:100% 100%,100% auto; background-position:0 0,100% 0;
@@ -813,7 +827,7 @@
   html[data-tv] #seriesSeg, html[data-tv] #lengthSeg, html[data-tv] #speedSeg, html[data-tv] #skillSeg, html[data-tv] #versionSeg, html[data-tv] #gfxSeg, html[data-tv] #bikeSeg{gap:1.5rem}
   html[data-tv] .mx-rules .bg-row{min-height:0; padding:.5rem .875rem}
   html[data-tv] .mx-col--b{display:flex; flex-direction:column}
-  html[data-tv] .mx-sec--players{order:1} html[data-tv] .mx-dock{order:2} html[data-tv] .mx-sec--speed{order:3} html[data-tv] .mx-sec--gfx{order:3} html[data-tv] .mx-sec--save{order:4} html[data-tv] .mx-back{order:5}
+  html[data-tv] .mx-dock{order:1} html[data-tv] .mx-set{order:2} html[data-tv] .mx-getl{order:3; margin-top:1.5rem} html[data-tv] .mx-back{order:5} html[data-tv] .mx-set{margin-top:1.5rem}
   html[data-tv] .mx-dock{position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}
   html[data-tv] .bg-topbar__end, html[data-tv] .bg-topbar__start{gap:1.5rem}
   html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
@@ -1156,39 +1170,28 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="bg-hero__body">
           <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Gate drop · holeshot · war</span>
           <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Motocross War</h1>
-          <p class="bg-hero__pitch" data-stage-text>Race a real season against the pros of that year. Every heat, LCQ, Main and moto is a game of War.</p>
+          <p class="bg-hero__pitch" data-stage-text>Race a real season against the real pros of that year.</p>
         </div>
       </section>
       <section class="mx-sec mx-sec--series" aria-labelledby="seriesHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="seriesHead" data-stage-text>Series and year</h2></div>
         <div class="bg-seg bg-seg--text" id="seriesSeg" role="group" aria-labelledby="seriesHead"></div>
         <button class="mx-scard bg-focus" id="seasonCard" type="button" aria-haspopup="dialog"></button>
-        <p class="mx-vdesc" id="seasonDesc" aria-live="polite"></p>
       </section>
       <section class="mx-sec mx-sec--names" aria-labelledby="namesHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Your rider</h2></div>
         <div class="bg-card mx-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Pick your team and a free number for the season; the pros race as themselves.</p></div>
       </section>
-      <section class="mx-sec mx-sec--length" aria-labelledby="lengthHead">
-        <div class="bg-section"><h2 class="bg-eyebrow" id="lengthHead" data-stage-text>Race length</h2></div>
-        <div class="bg-card mx-card">
-          <div class="bg-seg bg-seg--text" id="lengthSeg" role="group" aria-labelledby="lengthHead"></div>
-          <p class="mx-vdesc" id="lengthDesc" aria-live="polite" style="margin:0"></p>
-        </div>
-      </section>
-      <section class="mx-sec mx-sec--rules" aria-labelledby="rulesHead">
-        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
-        <div class="bg-rows">
-          <button class="bg-row mx-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
-            <span class="bg-row__main"><span class="bg-row__title">War rules, the program and house rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
-            <span class="mx-chev" data-icon="chevron" aria-hidden="true"></span>
-          </button>
-        </div>
-        <div class="bg-rows mx-rules" id="houseRules" hidden></div>
-        <p class="mx-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> War's rules and the year's real program · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
-      </section>
     </div>
     <div class="mx-col mx-col--b">
+      <!-- THE SETTINGS IN ONE DROP-DOWN (the CEO, 2026-12-26: "There's too many settings on there ... organized in like maybe a drop-down screen"): picture, season, your rider and Start stay on the page, everything else is
+           in five groups, one open at a time (mxwar/setbox.js). In a season (the Menu) the list of groups is open at once. -->
+      <section class="mx-set" id="setBox">
+        <button class="mx-set__t bg-focus" type="button" id="setToggle" aria-expanded="false" aria-controls="setBody"><span class="mx-g__m"><b>Settings</b><small id="setSum"></small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
+        <div class="mx-set__b" id="setBody" hidden>
+        <div class="mx-g" data-g="race">
+          <button class="mx-g__h bg-focus" type="button" id="gh-race" aria-expanded="false" aria-controls="gb-race"><span class="mx-g__m"><b>Players and race</b><small id="gs-race"></small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
+          <div class="mx-g__b" id="gb-race" role="region" aria-labelledby="gh-race" hidden>
       <section class="mx-sec mx-sec--players" aria-labelledby="playersHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="playersHead" data-stage-text>Riders</h2></div>
         <div class="bg-card mx-card">
@@ -1203,6 +1206,14 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
           </div>
         </div>
       </section>
+      <section class="mx-sec mx-sec--length" aria-labelledby="lengthHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="lengthHead" data-stage-text>Race length</h2></div>
+        <div class="bg-card mx-card">
+          <div class="bg-seg bg-seg--text" id="lengthSeg" role="group" aria-labelledby="lengthHead"></div>
+          <p class="mx-vdesc" id="lengthDesc" aria-live="polite" style="margin:0"></p>
+        </div>
+      </section>
+        <p class="mx-vdesc" id="seasonDesc" aria-live="polite"></p>
       <section class="mx-sec mx-sec--speed" aria-labelledby="speedHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="speedHead" data-stage-text>Game speed</h2></div>
         <div class="bg-seg bg-seg--text" id="speedSeg" role="group" aria-labelledby="speedHead"><button type="button" data-s="slow" aria-pressed="false">Slow</button><button type="button" data-s="medium" class="on" aria-pressed="true">Medium</button><button type="button" data-s="fast" aria-pressed="false">Fast</button></div>
@@ -1211,6 +1222,11 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="bg-seg bg-seg--text" id="skillSeg" role="group" aria-labelledby="skillHead"><button type="button" data-k="easy" aria-pressed="false">Easy</button><button type="button" data-k="normal" class="on" aria-pressed="true">Normal</button><button type="button" data-k="hard" aria-pressed="false">Hard</button></div>
         <p class="mx-legend" id="skillNote" data-stage-text></p>
       </section>
+          </div>
+        </div>
+        <div class="mx-g" data-g="ann">
+          <button class="mx-g__h bg-focus" type="button" id="gh-ann" aria-expanded="false" aria-controls="gb-ann"><span class="mx-g__m"><b>Announcers and sound</b><small id="gs-ann"></small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
+          <div class="mx-g__b" id="gb-ann" role="region" aria-labelledby="gh-ann" hidden>
       <section class="mx-sec mx-sec--ann" id="annSec" aria-labelledby="annHead" hidden>
         <div class="bg-section"><h2 class="bg-eyebrow" id="annHead" data-stage-text>Announcers</h2></div>
         <div class="bg-seg bg-seg--text" id="annSeg" role="group" aria-labelledby="annHead"></div>
@@ -1235,11 +1251,6 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="bg-seg bg-seg--text" id="bikeSeg" role="group" aria-labelledby="bikeHead"></div>
         <p class="mx-legend" id="bikeNote" data-stage-text aria-live="polite"></p>
       </section>
-      <section class="mx-sec mx-sec--gfx" id="gfxSec" aria-labelledby="gfxHead">
-        <div class="bg-section"><h2 class="bg-eyebrow" id="gfxHead" data-stage-text>Graphics</h2></div>
-        <div class="bg-seg bg-seg--text" id="gfxSeg" role="group" aria-labelledby="gfxHead"></div>
-        <p class="mx-legend" id="gfxNote" data-stage-text aria-live="polite"></p>
-      </section>
       <!-- /* [bcast] */ the music's credits (game.js shows this section when the music director is on) -->
       <section class="mx-sec mx-sec--music" id="musicSec" aria-labelledby="musicHead" hidden>
         <div class="bg-section"><h2 class="bg-eyebrow" id="musicHead" data-stage-text>Music</h2></div>
@@ -1251,10 +1262,46 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         </div>
       </section>
       <!-- /* [/bcast] */ -->
+          </div>
+        </div>
+        <div class="mx-g" data-g="pic">
+          <button class="mx-g__h bg-focus" type="button" id="gh-pic" aria-expanded="false" aria-controls="gb-pic"><span class="mx-g__m"><b>Picture and replays</b><small id="gs-pic"></small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
+          <div class="mx-g__b" id="gb-pic" role="region" aria-labelledby="gh-pic" hidden>
+      <section class="mx-sec mx-sec--gfx" id="gfxSec" aria-labelledby="gfxHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="gfxHead" data-stage-text>Graphics</h2></div>
+        <div class="bg-seg bg-seg--text" id="gfxSeg" role="group" aria-labelledby="gfxHead"></div>
+        <p class="mx-legend" id="gfxNote" data-stage-text aria-live="polite"></p>
+      </section>
+          </div>
+        </div>
+        <div class="mx-g" data-g="rules" hidden><!-- the CEO, 2026-12-26: "Take the rule setting out of there. Nobody even needs to know about that. It plays perfect right now." -->
+          <button class="mx-g__h bg-focus" type="button" id="gh-rules" aria-expanded="false" aria-controls="gb-rules"><span class="mx-g__m"><b>Rules</b><small id="gs-rules"></small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
+          <div class="mx-g__b" id="gb-rules" role="region" aria-labelledby="gh-rules" hidden>
+      <section class="mx-sec mx-sec--rules" aria-labelledby="rulesHead">
+        <div class="bg-section"><h2 class="bg-eyebrow" id="rulesHead" data-stage-text>Rules</h2></div>
+        <div class="bg-rows">
+          <button class="bg-row mx-disclose" id="rulesToggle" type="button" aria-expanded="false" aria-controls="houseRules">
+            <span class="bg-row__main"><span class="bg-row__title">War rules, the program and house rules</span><span class="bg-row__desc" id="rulesDesc"></span></span>
+            <span class="mx-chev" data-icon="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="bg-rows mx-rules" id="houseRules" hidden></div>
+        <p class="mx-legend" id="rulesLegend" data-stage-text hidden><span class="bg-tag bg-tag--official">official</span> War's rules and the year's real program · <span class="bg-tag bg-tag--house">house</span> a popular home rule</p>
+      </section>
+          </div>
+        </div>
+        <div class="mx-g" data-g="save">
+          <button class="mx-g__h bg-focus" type="button" id="gh-save" aria-expanded="false" aria-controls="gb-save"><span class="mx-g__m"><b>Save and load</b><small id="gs-save"></small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
+          <div class="mx-g__b" id="gb-save" role="region" aria-labelledby="gh-save" hidden>
       <section class="mx-sec mx-sec--save" aria-labelledby="saveHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="saveHead" data-stage-text>Save and load</h2></div>
         <div id="svbar"></div>
       </section>
+          </div>
+        </div>
+        </div>
+      </section>
+      <button type="button" class="mx-getl bg-focus" id="getGame"><span class="mx-getl__i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/></svg></span><b>Put this game on your phone</b></button>
       <a href="../index.html" class="bg-btn bg-btn--ghost bg-btn--block mx-back" id="backHub" data-icon="home" data-stage-text>Back to all games</a>
       <div class="mx-dock" id="startDock" data-toast-avoid>
         <button class="bg-btn bg-btn--secondary mx-resume" id="resumeBtn" type="button" style="display:none"><span><span class="bg-btn__label" id="resumeLabel">Resume</span><span class="bg-btn__sub" id="resumeSub">Back to the season</span></span></button>
@@ -1431,6 +1478,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="booth.js"></script>
 <script src="boothclips.js"></script>
 <script src="game.js"></script>
-<script src="../ui/getapp.js" data-name="Motocross War"></script>
+<script src="setbox.js"></script>
+<script src="../ui/getapp.js" data-name="Motocross War" data-page="mxwar/index.html"></script>
 </body>
 </html>

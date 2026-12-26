@@ -311,6 +311,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" async></script><!-- async: the screen never waits for the CDN; net.js opens the relays once it is in -->
 <script src="qr.js"></script>
+<script src="../ui/getapp.js"></script><!-- "Put this game on your phone": iPhone or Android, then the QR code -->
 <script src="net.js"></script>
 <script src="monodata.js"></script>
 <script src="monorules.js"></script>
@@ -1300,7 +1301,7 @@ function renderLobby(){
     if(pid){ var nm=players[pid].name;
       return '<div class="bg-seatcard" data-seat="'+sn+'"><div class="prow"><span class="bg-token pdot" data-ch="'+attr((nm.trim().charAt(0)||"?").toUpperCase())+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span><span class="bg-seatcard__name">'+esc(nm)+'</span></div>'+colTag+'<span class="bg-status bg-status--ready">Ready</span></div>'; }
     var isCpu=activeNow.indexOf(c)>=0;
-    return '<div class="bg-seatcard bg-seatcard--empty" data-seat="'+sn+'"><div class="prow empty"><span class="bg-token pdot" data-ch="'+(i+1)+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span><span class="bg-seatcard__name'+(isCpu?" cpuname":"")+'">'+(isCpu?"computer":"open — sits out")+'</span></div>'+colTag+(isCpu?(skSeats()?'<button type="button" class="ps-sk bg-focus" data-sk="'+cix[c]+'" aria-label="Computer '+(cix[c]+1)+': '+SKN[skShown(cix[c])]+'. Press to change the skill of this one">'+SKN[skShown(cix[c])]+'<span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button>':'<span class="bg-status bg-status--cpu">CPU</span>'):'<span class="bg-status bg-status--joining">Open</span>')+'</div>';
+    return '<div class="bg-seatcard bg-seatcard--empty'+(isCpu?"":" is-out")+'" data-seat="'+sn+'"><div class="prow empty"><span class="bg-token pdot" data-ch="'+(i+1)+'" aria-hidden="true" style="background:'+col+';color:'+ink+'"></span><span class="bg-seatcard__name'+(isCpu?" cpuname":"")+'">'+(isCpu?"computer":"open — sits out")+'</span></div>'+colTag+(isCpu?(skSeats()?'<button type="button" class="ps-sk bg-focus" data-sk="'+cix[c]+'" aria-label="Computer '+(cix[c]+1)+': '+SKN[skShown(cix[c])]+'. Press to change the skill of this one">'+SKN[skShown(cix[c])]+'<span class="bg-ico-slot" aria-hidden="true" data-icon="chevron"></span></button>':'<span class="bg-status bg-status--cpu">CPU</span>'):'<span class="bg-status bg-status--joining">Open</span>')+'</div>';
   }).join("");
   paintIcons(el); Array.prototype.forEach.call(el.querySelectorAll(".ps-sk"),function(b){ b.onclick=function(){ skPress(+b.getAttribute("data-sk")); }; });
   if(skb!=null){ var sf=el.querySelector('.ps-sk[data-sk="'+skb+'"]')||el.querySelector(".ps-sk"); if(sf){ var Bk=BG(); if(Bk&&Bk.focus&&Bk.focus.enabled&&Bk.focus.set) Bk.focus.set(sf); else sf.focus(); } }

@@ -778,7 +778,7 @@ function syncSay(){ document.querySelectorAll('#nameCard input[data-rx="say"]').
 function deviceCopy(){
   var tv=onTV(), t=tv?"Riders on this TV":"Riders on this phone";
   $("humansTitle").textContent=t; $("humanSeg").setAttribute("aria-label",t);
-  $("humansDesc").textContent="0 = watch the pros race the season. Two or more share the "+(tv?"remote":"phone")+": each rider turns their own card.";
+  $("humansDesc").textContent="0 = watch the pros race the season. Two or more share the "+(tv?"remote":"phone")+".";
   if($("humanSeg").querySelector(".bg-stepper__btn")) drawRiders();
   syncControls();
 }
@@ -786,7 +786,7 @@ function syncStart(){
   var rb=$("resumeBtn"), sb=$("startBtn"), resumable=rb.style.display!=="none", si=seasonInfo(cfg.sid);
   $("startLabel").textContent=resumable?"New season":"Start the season";
   var parts=[]; if(si){ parts.push(si.year+" "+SHORTS[si.series]); parts.push(plural(si.rounds,"round")); }
-  if(!resumable){ parts.push(LEN_NAME[RD.MODE_OF[cfg.length]||"real"]); if(changedRules()) parts.push("custom rules"); }
+  if(!resumable){ parts.push(LEN_NAME[RD.MODE_OF[cfg.length]||"real"]); }
   $("startSub").innerHTML=subParts(parts);
   $("startDock").classList.toggle("has-resume",resumable);
   sb.classList.toggle("bg-btn--primary",!resumable); sb.classList.toggle("bg-btn--secondary",resumable);

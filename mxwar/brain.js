@@ -58,7 +58,7 @@ function readMood(G,id,b,race,L){
 function decide(G,s){ return Race.defaultMove(G,s); }      // G = a race: the only legal move
 function baseline(G,s){ return Race.defaultMove(G,s); }
 function hasDecisions(){ return false; }
-var skillNote="War has no choices to make: the cards decide every race. Computer skill sets how the riders talk and remember rivals, never the cards.";
+var skillNote="How well the riders remember their rivals. It never changes who is fast.";
 
 /* ---------------- pace: how long the field takes at the Game speed ---------------- */
 function think(G,id,speed){

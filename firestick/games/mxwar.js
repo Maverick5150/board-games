@@ -168,6 +168,9 @@
     /* the lobby: the season row (its picture, the year big), the series and length segments, the preview in the picker */
     Q + ".mxp-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}",
     Q + ".mxp-seg--2{grid-template-columns:repeat(2,minmax(0,1fr))}",
+    Q + "#players .bg-seatcard.is-out{display:none}",   /* (16 seats: only the taken ones and the computers) */
+    Q + ".mxp-gh{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1rem;width:100%;margin:0;padding:.7rem 1rem;text-align:left;border-radius:var(--r-lg);background:var(--panel-fill);box-shadow:var(--panel-edge),var(--elev-1)}", Q + ".mxp-gh .mxp-chev{transition:transform .18s ease}", Q + ".mxp-gh[aria-expanded=true] .mxp-chev{transform:rotate(90deg)}",
+    Q + ".mxp-gs{display:grid;gap:.75rem;margin-top:.75rem;min-width:0}", Q + ".mxp-gb{display:grid;gap:.6rem;min-width:0;padding:.25rem .25rem 1rem}", Q + ".mxp-gb[hidden]," + Q + ".mxp-out[hidden]," + Q + ".mxp-shut{display:none !important}", Q + "#svbar [data-a=std]," + Q + "#pmRulesBtn{display:none}", Q + ".mxp-gh.mxp-get{background:linear-gradient(90deg,#1d5fb8,#27408f)}", Q + ".mxp-set>.mxp-sett{min-height:4rem}",
     Q + ".mxp-year{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1rem;width:100%;margin-top:1.5rem;text-align:left}",
     Q + ".mxp-ythumb{position:relative;display:block;width:9rem;height:5.4rem;border-radius:var(--r-md);overflow:hidden;background:#140f0c;box-shadow:inset 0 0 0 1px rgba(231,202,144,.35)}",
     Q + ".mxp-ythumb svg{position:absolute;inset:0;width:100%;height:100%}",
@@ -911,6 +914,28 @@
     });
   }
   /* [/bcast] */
+  /* THE SETTINGS IN ONE DROP-DOWN (the CEO, 2026-12-26: "There's too many settings on there ... organized in like maybe a drop-down screen"): the lobby shows the table, the season and Start; "Settings" opens its groups,
+     one open at a time. The rows are the old ones; the last two groups open the page's own rows (computers, speed and skill; save and load), which stand under the plugin's box. */
+  var setOn = false, setG = "";
+  function setHead(id, title, sub, open, extra) { return '<button type="button" class="bg-row aibtn mxp-gh' + (extra || "") + '" id="' + id + '" aria-expanded="' + !!open + '"><span class="bg-row__main"><span class="bg-row__title">' + title + "</span>" + (sub ? '<span class="bg-row__desc">' + esc(sub) + "</span>" : "") + '</span><span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>'; }
+  function setGroup(k, title, sub, body) { var o = setG === k; return setHead("mxpG_" + k, title, sub, o) + '<div class="mxp-gb"' + (o ? "" : " hidden") + ' id="mxpB_' + k + '">' + body + "</div>"; }
+  /* the page's own two rows (outside this box, made once per lobby): a head in front of each, shown with the settings */
+  function setOuter(api) {
+    var rc = document.querySelector(".lobby .rcol"), two = rc && rc.querySelector(".ps-two"), sv = rc && document.getElementById("svbar"), sec = sv && sv.closest ? sv.closest(".ps-sec") : null; if (!rc) return;
+    [["cpu", "Computers and speed", two], ["save", "Save and load", sec]].forEach(function (x) {
+      var k = x[0], n = x[2], h = document.getElementById("mxpG_" + k); if (!n) return;
+      if (!h) { var d = document.createElement("div"); d.className = "mxp-out"; d.innerHTML = setHead("mxpG_" + k, x[1], "", false); n.parentNode.insertBefore(d, n); h = d.firstChild; h.onclick = function () { setG = setG === k ? "" : k; api.redraw(); }; if (api.paintIcons) api.paintIcons(d); }
+      h.parentNode.hidden = !setOn; h.setAttribute("aria-expanded", String(setOn && setG === k)); n.classList.toggle("mxp-shut", !(setOn && setG === k));
+      h.parentNode.style.order = k === "cpu" ? 2 : 4; n.style.order = k === "cpu" ? 3 : 5;
+    });
+    var pb = document.getElementById("pgbox"); if (pb) pb.style.order = 1;
+    if (!document.getElementById("mxpGet")) {   /* "Put this game on your phone": iPhone or Android, then the QR code (ui/getapp.js) */
+      var g = document.createElement("div"); g.className = "mxp-getsec"; g.style.order = 9;
+      g.innerHTML = '<button type="button" class="bg-row aibtn mxp-gh mxp-get" id="mxpGet"><span class="bg-row__main"><span class="bg-row__title">Put this game on your phone</span><span class="bg-row__desc">Pick iPhone or Android and scan the QR code</span></span><span class="mxp-chev" aria-hidden="true" data-icon="qr"></span></button>';
+      rc.appendChild(g); if (api.paintIcons) api.paintIcons(g);
+      g.firstChild.onclick = function () { if (window.BGGet) BGGet.open({ name: "Motocross War", page: "mxwar/index.html", tv: true, back: function () { var x = document.getElementById("mxpGet"); if (x) setFocus(x); } }); };
+    }
+  }
   function lobby(api, cfg, el) {
     fixSeason(cfg); keep(cfg);
     var B = BG(), af = document.activeElement, keepSel = af && af.getAttribute && (af.id && /^mxp/.test(af.id) ? "#" + af.id : af.getAttribute("data-mxs") ? '[data-mxs="' + af.getAttribute("data-mxs") + '"]' : af.getAttribute("data-mxl") ? '[data-mxl="' + af.getAttribute("data-mxl") + '"]' : af.getAttribute("data-mxa") ? '[data-mxa="' + af.getAttribute("data-mxa") + '"]' : af.getAttribute("data-mxg") ? '[data-mxg="' + af.getAttribute("data-mxg") + '"]' : af.getAttribute("data-mxk") ? '[data-mxk="' + af.getAttribute("data-mxk") + '"]' : af.getAttribute("data-mxr") ? '[data-mxr="' + af.getAttribute("data-mxr") + '"]' : null);
@@ -930,12 +955,21 @@
         '<span class="mxp-ythumb" aria-hidden="true">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxpy" + (++pvSeq)) + "<b>" + si.year + "</b></span>" +
         '<span class="bg-row__main"><span class="bg-row__title">' + esc(si.year + " " + LONG[si.series] + " · " + si.cls) + '</span><span class="bg-row__desc">' + esc(plural(si.rounds, "round") + " · " + si.riders + " real riders · champion " + si.champion + (si.status === "VERIFIED" ? " · verified" : " · partly inferred")) + "</span></span>" +
         '<span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' +
-        '<p class="ps-vdesc"><b>A night' + (si.series === "mx" ? " outdoors" : " in the stadium") + ":</b> " + esc(progWords(F)) + ". " + esc(pointsWords(F)) + " " +
-        esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "<p class=\"ps-vdesc\">No season for this series.</p>") +
+        "" : '<p class="ps-vdesc">No season for this series.</p>') + "</section>";
+    var raceB = (si ? '<p class="ps-vdesc"><b>A night' + (si.series === "mx" ? " outdoors" : " in the stadium") + ":</b> " + esc(progWords(F)) + ". " + esc(pointsWords(F)) + " " +
+        esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every race runs on the real clock, and the places when the flag falls are the result; riders crashed out finish behind everyone still racing. The season saves after every lap.</p>" +
-      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? BR.skillNote : "War has no choices to make: the cards decide every race.") + "</p>" + announcersRow() + bikeRow() + graphicsRow() + replayRow() + /* [bcast] */ bcCredRow() + /* [/bcast] */ "</section>";
-    if (vsec) vsec.insertAdjacentHTML("afterend", ssec); else el.insertAdjacentHTML("beforeend", ssec);
+      '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? "Computer skill: " + BR.skillNote.charAt(0).toLowerCase() + BR.skillNote.slice(1) : "") + "</p>";
+    var am = MX.Booth ? MX.Booth.stored().mode : "off", gn = (TVGFX.filter(function (x) { return x[0] === tvGfx(); })[0] || ["", "Auto"])[1], rs = rpSet(), lenW = cfg.length === "half" ? "Half length" : "Real length", annW = am === "voice" ? (recOn() ? "Adam and Eric" : "This TV's voice") : am === "off" ? "Off" : "Captions only";
+    var picW = gn + " · Replays " + (rs === "off" ? "off" : rs === "often" ? "often" : "sometimes");
+    var sset = '<section class="ps-sec mxp-set">' + setHead("mxpSet", "Settings", lenW + " · " + annW + " · Picture " + gn, setOn, " mxp-sett") + (setOn ? '<div class="mxp-gs">' + setGroup("race", "Race length", lenW, raceB) + setGroup("ann", "Announcers and sound", annW, announcersRow() + bikeRow() + /* [bcast] */ bcCredRow() /* [/bcast] */) + setGroup("pic", "Picture and replays", picW, graphicsRow() + replayRow()) + "</div>" : "") + "</section>";
+    var rsec = [].slice.call(el.children).filter(function (x) { return x !== vsec && x.classList.contains("ps-sec"); })[0];   /* the box's own Rules section */
+    if (vsec) vsec.insertAdjacentHTML("beforebegin", ssec + sset); else el.insertAdjacentHTML("beforeend", ssec + sset);
+    [vsec, rsec].forEach(function (x) { if (x) x.classList.add("mxp-shut"); });   /* the CEO, 2026-12-26: "Take the rule setting out of there. Nobody even needs to know about that. It plays perfect right now." (kept in the page, not shown: the kept choices work on) */
+    var stb = el.querySelector("#mxpSet"); if (stb) stb.onclick = function () { setOn = !setOn; if (!setOn) setG = ""; api.redraw(); };
+    ["race", "ann", "pic"].forEach(function (k) { var h = el.querySelector("#mxpG_" + k); if (h) h.onclick = function () { setG = setG === k ? "" : k; api.redraw(); }; });
+    setOuter(api);
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxa]"), function (b) { b.onclick = function () { try { MX.Booth.store({ mode: b.getAttribute("data-mxa") }); } catch (e) { } api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxg]"), function (b) { b.onclick = function () { try { var v = b.getAttribute("data-mxg"); if (v === "auto") localStorage.removeItem(TVGFXK); else localStorage.setItem(TVGFXK, v); } catch (e) { } api.redraw(); }; });   /* fix2: this TV's Graphics */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxk]"), function (b) { b.onclick = function () { try { MX.Engine.set(b.getAttribute("data-mxk") === "on"); } catch (e) { } api.redraw(); }; });   /* brief 59: Bike sounds */
