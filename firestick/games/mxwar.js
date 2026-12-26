@@ -174,14 +174,17 @@
     Q + ".mxp-year{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1rem;width:100%;margin-top:1.5rem;text-align:left}",
     Q + ".mxp-ythumb{position:relative;display:block;width:9rem;height:5.4rem;border-radius:var(--r-md);overflow:hidden;background:#140f0c;box-shadow:inset 0 0 0 1px rgba(231,202,144,.35)}",
     Q + ".mxp-ythumb svg{position:absolute;inset:0;width:100%;height:100%}",
+    Q + ".mxp-ythumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}",
     Q + ".mxp-ythumb b{position:absolute;left:.4rem;bottom:.25rem;font:400 var(--fs-2xl)/1 var(--font-display);color:var(--gold-100);text-shadow:0 1px 3px #000}",
     Q + ".mxp-chev{display:inline-flex;width:1.4rem;height:1.4rem;color:var(--gold-200)}",
     Q + ".mxp-lseg{margin-top:1.5rem}",
     ".mx-pv{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;overflow:hidden;border-radius:var(--r-md);color:var(--text-1);background:linear-gradient(180deg,#1a1620,#100d14);font-size:var(--pv-fs,12px)}",
     ".mx-pv__band{position:relative;display:flex;align-items:flex-end;gap:.6em;min-height:5.2em;padding:.5em .8em .45em;overflow:hidden}",
     ".mx-pv__art{position:absolute;inset:0;z-index:0}",
-    ".mx-pv__art svg{display:block;width:100%;height:100%}",
+    ".mx-pv__art svg,.mx-pv__art img{display:block;width:100%;height:100%;object-fit:cover}",
     ".mx-pv__band::after{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(16,13,20,0) 25%,rgba(16,13,20,.92))}",
+    ".mx-pv__band.has-pic{min-height:0;aspect-ratio:16/9}",
+    ".mx-pv__band.has-pic::after{background:linear-gradient(180deg,rgba(16,13,20,0) 55%,rgba(16,13,20,.88))}",
     ".mx-pv__y{position:relative;z-index:2;font:400 2.6em/1 var(--font-display);color:var(--gold-100)}",
     ".mx-pv__h{position:relative;z-index:2;display:grid;gap:.15em;min-width:0;padding-bottom:.2em}",
     ".mx-pv__s{font:var(--fw-ui-strong) 1.08em/1.2 var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
@@ -718,7 +721,7 @@
     el.innerHTML = '<div class="mx-pv__band"><div class="mx-pv__art">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxp" + (++pvSeq)) + '</div><span class="mx-pv__y">' + si.year + '</span>' +
       '<span class="mx-pv__h"><span class="mx-pv__s">' + esc(LONG[si.series] + " · " + si.cls) + '</span><span class="mx-pv__c">' + esc(plural(si.rounds, "round") + " · " + (F && F.finals.kind === "moto" ? "motos and overall" : F && F.qual.length ? F.qual.map(function (q) { return q.label; }).join(", ") + ", " + F.finals.label : "Main")) + '</span></span></div>' +
       '<div class="mx-pv__body"><span class="mx-pv__load">Loading the season...</span></div>';
-    loadSeason(id).then(function (D) { fillPreview(el, D); }, function () { var l = el.querySelector(".mx-pv__load"); if (l) l.textContent = "Offline: this season loads when you are online."; });
+    loadSeason(id).then(function (D) { if (MX.PlacePic) MX.PlacePic.fill(el.querySelector(".mx-pv__art"), D); fillPreview(el, D); }, function () { var l = el.querySelector(".mx-pv__load"); if (l) l.textContent = "Offline: this season loads when you are online."; });
     return el;
   }
   function fillPreview(el, D) {
@@ -745,9 +748,12 @@
     if (ol) { var li = [].slice.call(ol.children), m = li.length; li.forEach(function (x) { x.hidden = false; }); while (m > 1 && ol.scrollHeight > ol.clientHeight + 1) { m--; li[m].hidden = true; } }
   }
   /* number 36 (the CEO, 2026-12-26: "exhibition or just a single race"): the whole season or one race of it, picked by its track (mxwar/onerace.js, the same as on the phone page) */
+  /* number 35: the picture of the season's first place with one, and of the race picked (mxwar/placepic.js); the season is loaded when the list is built, else the track drawing stays */
+  function yPic(sid) { var PP = MX.PlacePic, D = window.MXWarData && window.MXWarData[sid], r = PP && D && PP.season(D), u = r ? PP.src(D.series, r) : ""; return u ? '<img src="' + u + '" alt="">' : ""; }
+  function rPic(cfg, D, r) { var PP = MX.PlacePic, u = PP && D && r ? PP.src(D.series, r) : ""; return u ? '<span class="mxp-ythumb" aria-hidden="true"><img src="' + u + '" alt=""><b>' + r.n + "</b></span>" : ""; }
   function oneHTML(cfg) { var O = MX.OneRace, D = window.MXWarData && window.MXWarData[cfg.sid]; if (!O) return ""; var r = cfg.one && D ? O.find(D, cfg.oneN) : null, x = r ? O.words(D, r) : null; if (r) { cfg.oneN = r.n; cfg.oneW = x.name; }
     return '<div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="The whole season or one race">' + [["0", "Whole season"], ["1", "One race"]].map(function (s) { var on = (s[0] === "1") === !!cfg.one; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxo="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
-      (cfg.one ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpRound" aria-label="Race: ' + esc(x ? x.name : "choose") + '. Choose the race"><span class="bg-row__main"><span class="bg-row__title">' + esc(x ? x.name : "Choose the race") + '</span><span class="bg-row__desc">' + esc(x ? x.sub : "loading the season") + '</span></span><span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' : ""); }
+      (cfg.one ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpRound" aria-label="Race: ' + esc(x ? x.name : "choose") + '. Choose the race">' + rPic(cfg, D, r) + '<span class="bg-row__main"><span class="bg-row__title">' + esc(x ? x.name : "Choose the race") + '</span><span class="bg-row__desc">' + esc(x ? x.sub : "loading the season") + '</span></span><span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' : ""); }
   function openRounds(api, cfg) { var B = BG(), O = MX.OneRace, id = cfg.sid; if (!B || !B.picker || !O) { api.toast("The race list didn't load."); return; }
     loadSeason(id).then(function (D) { var r = O.find(D, cfg.oneN); B.picker.open({ eyebrow: "Choose the race", title: D.year + " " + LONG[D.series], sub: "One race on its real track, with the real riders of that year.", groups: [{ head: plural(D.rounds.length, "race"), items: O.items(D) }], chosen: String(r.n), aspect: 4 / 3,
       render: function (n) { return O.pic(D, n); }, pickLabel: "Race here", keepLabel: "Keep this race", refocus: "#mxpRound", onPick: function (n) { cfg.oneN = +n; api.redraw(); } }); }, function () { api.toast("Couldn't load that season (offline?)."); }); }
@@ -970,7 +976,7 @@
     var ssec = '<section class="ps-sec mxp-ssec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Season</h2></div>' +
       '<div class="bg-seg mxp-seg" role="group" aria-label="Series">' + [["sx", "Supercross"], ["mx", "Motocross"], ["smx", "SMX Playoffs"]].map(function (s) { var on = s[0] === cfg.series; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxs="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       (si ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpYear" aria-label="Season ' + si.year + " " + esc(LONG[si.series]) + '. Choose the year">' +
-        '<span class="mxp-ythumb" aria-hidden="true">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxpy" + (++pvSeq)) + "<b>" + si.year + "</b></span>" +
+        '<span class="mxp-ythumb" aria-hidden="true">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxpy" + (++pvSeq)) + yPic(cfg.sid) + "<b>" + si.year + "</b></span>" +
         '<span class="bg-row__main"><span class="bg-row__title">' + esc(si.year + " " + LONG[si.series] + " · " + si.cls) + '</span><span class="bg-row__desc">' + esc(plural(si.rounds, "round") + " · " + si.riders + " real riders · champion " + si.champion + (si.status === "VERIFIED" ? " · verified" : " · partly inferred")) + "</span></span>" +
         '<span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' +
         oneHTML(cfg) : '<p class="ps-vdesc">No season for this series.</p>') + "</section>";

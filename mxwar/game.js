@@ -400,7 +400,7 @@ function drawSeasonCard(){
     '<span class="mx-scard__t"><span class="bg-tag '+(si.status==="VERIFIED"?"bg-tag--official":"bg-tag--paper")+'">'+(si.status==="VERIFIED"?"verified":"partly inferred")+"</span></span>";
   c.setAttribute("aria-label","Season "+si.year+" "+LONG[si.series]+". Change the year");
   $("seasonDesc").innerHTML="<b>A night"+(si.series==="mx"?" outdoors":" in the stadium")+":</b> "+esc(progWords(F))+". "+esc(pointsWords(F));
-  loadSeason(si.id).then(function(){ if(cfg.sid===si.id){ refreshBikeSelects(); drawRiders(); drawLength(); } },function(){});
+  loadSeason(si.id).then(function(D){ if(cfg.sid===si.id){ if(MX.PlacePic) MX.PlacePic.card($("seasonCard"),D); refreshBikeSelects(); drawRiders(); drawLength(); } },function(){});
   drawOne();
 }
 /* number 36 (the CEO, 2026-12-26: "exhibition or just a single race"): the whole season or one race of it, picked by its track (onerace.js, the same on the Party TV) */
@@ -409,7 +409,7 @@ function drawOne(){
   Array.prototype.forEach.call(w.children,function(b){ b.setAttribute("aria-pressed",String((b.getAttribute("data-one")==="1")===!!cfg.one)); });
   c.hidden=!cfg.one; if(!cfg.one){ syncStart(); return; }
   loadSeason(id).then(function(D){ if(cfg.sid!==id||!cfg.one) return; var r=O.find(D,cfg.oneN); if(!r) return; cfg.oneN=r.n; var x=O.words(D,r); cfg.oneW=x.name;
-    c.innerHTML='<span class="mx-scard__y">'+r.n+'</span><span class="mx-scard__n">'+esc(x.name)+'</span><span class="mx-scard__go">'+icon("chevron")+'Change race</span><span class="mx-scard__m">'+esc(x.sub)+"</span>"; c.setAttribute("aria-label","Race: "+x.name+". Change the race"); syncStart(); },function(){});
+    c.innerHTML='<span class="mx-scard__y">'+r.n+'</span><span class="mx-scard__n">'+esc(x.name)+'</span><span class="mx-scard__go">'+icon("chevron")+'Change race</span><span class="mx-scard__m">'+esc(x.sub)+"</span>"; if(MX.PlacePic) MX.PlacePic.card(c,D,r); c.setAttribute("aria-label","Race: "+x.name+". Change the race"); syncStart(); },function(){});
 }
 function openRoundPicker(){
   var B=BG(), O=MX.OneRace, id=cfg.sid; if(!B||!B.picker||!O){ toast("The race list needs the page to finish loading."); return; }
@@ -442,7 +442,7 @@ function preview(id){
   el.innerHTML='<div class="mx-pv__band"><div class="mx-pv__art">'+A.track(si.series==="mx"?"outdoor":"stadium","pv"+(++pvSeq))+'</div><span class="mx-pv__y">'+si.year+'</span>'+
     '<span class="mx-pv__h"><span class="mx-pv__s">'+esc(LONG[si.series]+" · "+si.cls)+'</span><span class="mx-pv__c">'+esc(plural(si.rounds,"round")+" · "+(F&&F.finals.kind==="moto"?"motos and overall":F&&F.qual.length?F.qual.map(function(q){ return q.label; }).join(", ")+", "+F.finals.label:"Main"))+'</span></span></div>'+
     '<div class="mx-pv__body"><span class="mx-pv__load">Loading the season...</span></div>';
-  loadSeason(id).then(function(D){ fillPreview(el,D); },function(){ var l=el.querySelector(".mx-pv__load"); if(l) l.textContent="Offline: this season loads when you are online."; });
+  loadSeason(id).then(function(D){ if(MX.PlacePic) MX.PlacePic.fill(el.querySelector(".mx-pv__art"),D); fillPreview(el,D); },function(){ var l=el.querySelector(".mx-pv__load"); if(l) l.textContent="Offline: this season loads when you are online."; });
   return el;
 }
 function fillPreview(el,D){
