@@ -1178,6 +1178,7 @@
       /* brief 118: the flight over the place before the first race of a round (the same view call the solo page makes: race3d.js V.flight): done(why) when it is over; null = none here */
       flight: function (done) { try { return is3() && !holding() && V3.flight ? V3.flight({ done: function (why) { relAt = Date.now(); done(why); } }) : null; } catch (e) { return null; } },
       flightStop: function (why) { try { return !!(V3 && V3.flightStop && V3.flightStop(why || "skip")); } catch (e) { return false; } },
+      view: function () { return V3 && st3 === "on" && !V3.lost && !far() ? V3 : null; },   /* number 14: the 3D view for the shows (V.clip / V.seen); null = none (the shows play as stills) */
       holding: holding, gateWait: gateWait, onRelease: function (fn) { relFn = fn; },                  /* the 3D picture is loading or warming: the race waits (and the callback when it goes on) */
       prepare: function (o) { if (!V3 || st3 !== "on" || V3.lost || prep || !V3.prepareWorld || !o) return; try { if (!(V3.worldReady && V3.worldReady(o))) V3.prepareWorld(o); } catch (e) { } },   /* the next race's world, built over short tasks while a panel shows (V3.prepareWorld) */
       race3D: function (o) { race = o || null; model = null; if (race) pick(); apply3(); show(); },   /* {series, year, round, cal, len, lapT, riders: [{s, color, accent, num, name, red, me}]}; rv.setModel(rc) follows (the race clock) */
@@ -1526,6 +1527,7 @@
         beatPhoneSt(st, c, s);   /* mxbeat: the beat it flips for, the TV's race clock and the lock (the ring), down, his locked card, the beat line */
       }
       if (ui.pinfo) st.panel = ui.pinfo;
+      if (typeof SHW !== "undefined" && SHW && SHW.on) st.show = { k: SHW.kind, cap: SHW.cap, i: SHW.i, n: SHW.n };   /* number 14: a show is on the TV: one line and a Skip button */
       try { rivSt(st, id); } catch (e) { stats.errors.push("rivSt: " + (e && e.message || e)); }   /* brief 95 B: this rider's rivals */
       try { fanSt(st, c, k); } catch (e) { stats.errors.push("fanSt: " + (e && e.message || e)); }   /* fix49: the qualifying list, this phone's own picks and points */
       if (G.carry && !G.results.length && !G.over) { var cw = S.carryWords(G, id), cp = G.carry.people && G.carry.people[id]; st.carry = { plate: [cw.plate].concat(cw.swap).filter(Boolean).join(" "), me: cp ? S.careerLine(cp) : "" }; }   /* brief 107: the first round of a season handed on: the plate and this rider's career */
@@ -1544,6 +1546,7 @@
       if (d.fan) { fanView(c, d.fan); return; }   /* fix49: fantasy picks */
       if (beatView(c, d)) return;   /* mxbeat: a stamped flip, the Auto of a beat race */
       if (d.fly === "skip") { flySkip(H.name(c)); return; }   /* brief 118: "Skip the flight" on any phone */
+      if (d.show === "skip") { if (MX.ShowUI) MX.ShowUI.skip(); return; }   /* number 14: "Skip" on any phone ends the show */
       if (d.cam === "replay") { stats.rpAsks = (stats.rpAsks || 0) + 1; rpNow(H.name(c)); H.push(c, safeSt(c, null)); return; }   /* brief 72: a phone's Replay button (the camera message: no new protocol) */
       if (d.cam != null) { stats.camSets = (stats.camSets || 0) + 1; if (camSetBy(c, String(d.cam))) H.push(c, safeSt(c, null)); return; }   /* fix46b: "TV camera" on a phone */
       if (d.auto != null) { auto[c] = !!d.auto; if (auto[c]) { H.interrupt(c); H.toast(H.name(c) + " turned on Auto"); } renderTower(null); H.push(c, safeSt(c, null)); }
@@ -1863,6 +1866,22 @@
        real outdoor place the picture opens with one flight that ends in the gate's own picture (mxwar/r3d-flight.js; the solo page has the same: game.js flyWait). OK or any key on the remote, a tap on the
        TV's page or "Skip the flight" on any phone ends it at once (st.fly on the phones). Not for Continue, a later race of the round, or without the 3D picture. */
     var FLY = { on: false, at: 0, arm: null, n: 0 };
+    /* ---- number 14: the shows on the TV (mxwar/show.js builds them, show-ui.js draws them over the TV page; the same code as the solo page): pre = before the gate, post = after the flag, before the results.
+       The phones get one line (SHW) and a Skip button; OK on the remote, a tap or Skip on any phone ends the show at once. */
+    var SHW = { on: false, kind: "", cap: "", i: 0, n: 0 };
+    function showCap(seg) { return seg.k === "clip" ? (seg.tag ? seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + seg.lt.l2 : "") : (seg.big || ""); }
+    async function tvShow(kind) {
+      if (!MX.ShowUI || !MX.Show || !H.live() || SHW.on) return "none";
+      var V = null; try { V = rv.view ? rv.view() : null; } catch (e) { V = null; }
+      SHW.on = true; SHW.kind = kind; SHW.cap = ""; SHW.i = 0; SHW.n = 0;
+      var why = "none";
+      try {
+        why = await MX.ShowUI.run(kind, G, { V: V, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc,
+          seg: function (seg, i, n) { SHW.cap = showCap(seg); SHW.i = i; SHW.n = n; pushNow(); if (booth && booth.showSeg) try { booth.showSeg(seg, i, n, kind); } catch (e) { } },
+          end: function (w) { if (booth && booth.showEnd) try { booth.showEnd(w, kind); } catch (e) { } } });
+      } catch (e) { stats.errors.push("show: " + (e && e.message || e)); }
+      SHW.on = false; pushNow(); return why;
+    }
     function flyCap(info) {
       var el = $("mxpFly"); if (!el) { if (!info || !$("mxpMain")) return; el = document.createElement("div"); el.id = "mxpFly"; el.className = "mxp-fly"; $("mxpMain").appendChild(el); }
       if (!info) { el.classList.remove("is-on"); return; }
@@ -2285,7 +2304,7 @@
           await banner("Checkered flag", nm(w) + " wins", dl(1500), "is-flag", A.flag());
           return;
         }
-        case "raceDone": { ui.lastDone = e; var rl = null; try { rl = BR && BR.react(G, e); } catch (x) { } logLine(rl ? rl + " (" + e.label + ")" : (G.riders[e.order[0]] || {}).name + " wins " + e.label + "."); return; }
+        case "raceDone": { ui.lastDone = e; try { if (MX.Show && MX.Show.prepare) MX.Show.prepare(G); } catch (x) { }   /* number 14: the scan for the highlights runs while the riders come in */ var rl = null; try { rl = BR && BR.react(G, e); } catch (x) { } logLine(rl ? rl + " (" + e.label + ")" : (G.riders[e.order[0]] || {}).name + " wins " + e.label + "."); return; }
         case "roundDone": ui.pendRound = e; return;
         case "seasonOver": ui.pendSeason = e; return;
       }
@@ -2299,7 +2318,7 @@
     }
     /* ---------- a race: the gate, the laps, the flag ---------- */
     async function raceShow() {
-      var rc = G.race; ui.rmap = G.rmap.slice(); ui.cal = G.cal[G.ri]; ui.rc = rc; ui.label = raceLabel(); ui.rnum = G.ri; ui.rkey = G.rkey; ui.hs = rc.hs >= 0 ? rc.hs : null; ui.lastCards = {}; ui.war = null; ui.warCards = {}; ui.lastWin = null; ui.lapAt = 0; ui.lastDone = null; ui.crashQ = []; skipQ = false; disp = null;
+      var rc = G.race; ui.noShow = false; ui.rmap = G.rmap.slice(); ui.cal = G.cal[G.ri]; ui.rc = rc; ui.label = raceLabel(); ui.rnum = G.ri; ui.rkey = G.rkey; ui.hs = rc.hs >= 0 ? rc.hs : null; ui.lastCards = {}; ui.war = null; ui.warCards = {}; ui.lastWin = null; ui.lapAt = 0; ui.lastDone = null; ui.crashQ = []; skipQ = false; disp = null;
       ui.order = RC.standings(rc).map(function (r) { return r.s; }); ui.lap = rc.phase === "gate" ? 0 : Math.min(rc.battle + 1, rc.o.len); ui.need = []; ui.intents = {};
       if (rc.lastLap && rc.lastLap.c) Object.keys(rc.lastLap.c).forEach(function (s) { ui.lastCards[s] = rc.lastLap.c[s]; });
       hidePanel(); ui.ph = rc.phase === "gate" ? "gate" : "race"; ui.pinfo = null; stats.races++; fullSync();
@@ -2314,7 +2333,7 @@
       var fails = 0;
       while (H.live() && !rc.over) {
         if (skipQ) {
-          skipQ = false; ui.ph = "race";
+          skipQ = false; ui.ph = "race"; ui.noShow = true;   /* (skipped to the finish: no picture of it, so no show) */
           var ev = beatOn() && S.simRaceAsync ? await S.simRaceAsync(G) : S.simRace(G); if (!H.live()) return null; try { if (BR) BR.observe(G, ev); } catch (e) { } annFeed(ev); save();   /* (mxbeat: a beat race runs to the flag in short slices: the TV stays live) */
           ui.order = RC.standings(rc).map(function (r) { return r.s; }); ui.lap = rc.o.len; disp = null; renderTower(null); chips(); rv.flag("checkered");
           await playEvents(ev.filter(function (e) { return e.e === "raceDone" || e.e === "roundDone" || e.e === "seasonOver"; }));
@@ -2481,7 +2500,9 @@
         var done = null; ev.forEach(function (e) { if (e.e === "raceDone") done = e; if (e.e === "roundDone") ui.pendRound = e; if (e.e === "seasonOver") ui.pendSeason = e; });
         where = { k: "results", sim: 1 }; save(); return { done: done, simmed: true };
       }
-      if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done ? G.race : null; }   /* the race event opens the show; brief 118: the flight once a round, before its first gate */
+      var fresh0 = !G.race;
+      if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done ? G.race : null; }
+      if (fresh0 && G.race) { try { await tvShow("pre"); } catch (e) { stats.errors.push("pre show: " + (e && e.message || e)); } if (!H.live()) return { done: null, simmed: false }; }   /* number 14: the show before the gate (a race picked up again has none) */   /* the race event opens the show; brief 118: the flight once a round, before its first gate */
       var d2 = await raceShow(); return { done: d2, simmed: false };
     }
     /* mxfix1: the results line says a table player's win like a win ("Ann wins Moto 2!") and a podium like a podium, as the phone game does */
@@ -3021,6 +3042,7 @@
       if (!H.live()) return;
       if (!r.done) continue;
       var after = "", now = from || "results"; if (from && !G.round) ui.pendRound = { e: "roundDone", ri: G.ri - 1 }; from = "";
+      if (now === "results" && !r.simmed && !ui.noShow && r.done && MX.Show && MX.Show.last && MX.Show.last() && MX.Show.last().key === r.done.key) { try { await tvShow("post"); } catch (e) { stats.errors.push("post show: " + (e && e.message || e)); } if (!H.live()) return; }   /* number 14: the show after the flag: this race's highlights, then the results */
       if (now === "results") after = await resultsPanel(r.done, r.simmed);
       if (!H.live()) return;
       if (ui.pendRound) {
