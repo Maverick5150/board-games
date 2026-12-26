@@ -2617,7 +2617,7 @@ function create(o){
   }
 
   /* ---- the real places (places.js) ---- */
-  function facts61(){ var P=PLC(), Gs=A.G, cal=Gs&&Gs.cal[memRi()]; if(!P||!cal||Gs.series!=="mx") return []; var key=P.forVenue(cal.venue); if(!key) return []; var told=x61().pl; return P.facts(key,Gs.year).filter(function(f){ return told[f.id]==null; }); }
+  function facts61(){ var P=PLC(), Gs=A.G, cal=Gs&&Gs.cal[memRi()]; if(!P||!cal||(Gs.series!=="mx"&&Gs.series!=="sx")) return [];   /* (number 29: Daytona and Anaheim have facts too) */ var key=P.forVenue(cal.venue); if(!key) return []; var told=x61().pl; return P.facts(key,Gs.year).filter(function(f){ return told[f.id]==null; }); }
   /* a fact's context; when Wes has said it and it has an answer (then), the same context asked again (the follow-up) is Hutch's answer */
   function placeCtx61(id){
     var r0=A.race, done=false;

@@ -21,6 +21,7 @@ import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,canvas,rngf,getAniso} from "./r3d-u
 import {WIND,GLSL_WIND,windKnock} from "./r3d-props.js";   /* brief 93: the wind, the gusts of the pack, the knocks */
 import {exitPlan,laneParts} from "./r3d-exitgate.js";   /* number 13: the lane the riders leave by */
 import {soilTiles} from "./r3d-track.js";   /* number 30 D: the same loose dirt beside the track as on its edge */
+import {place as placeMarks,paint as paintMarks} from "./r3d-marks.js";   /* number 29: what stands at a real place */
 import {pitches,campSteps,campers} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
@@ -396,7 +397,7 @@ const SHEET={};
 const VPROF={ car:[[-2.28,0.36],[-2.3,0.90],[-1.62,0.98],[-1.02,1.42],[0.48,1.42],[1.18,0.98],[2.22,0.82],[2.3,0.36]], pickup:[[-2.6,0.46],[-2.6,1.06],[-0.36,1.06],[-0.24,1.70],[0.56,1.70],[1.22,1.12],[2.5,1.0],[2.58,0.46]], van:[[-2.42,0.40],[-2.45,1.92],[-2.2,2.02],[1.30,2.02],[1.95,1.22],[2.42,1.02],[2.45,0.40]], home:[[-4.7,0.55],[-4.75,3.0],[4.1,3.05],[4.6,2.55],[4.15,2.35],[3.75,2.25],[4.45,1.42],[4.75,1.3],[4.78,0.55]] };
 const VSIDE={car:[2,256.6,149.2,320,4.6,1.98],pickup:[158,256.6,324.4,320,5.2,1.98],van:[334,256,490.8,320,4.9,2.0],home:[2,324.2,165.2,382,9.6,3.4]};   /* its place on the sheet, how many metres long and high that is */
 /* the sheet (512 x 384 design units; number 30 D: 256-384: the sides of the vehicles): rows of fence that repeat along u, a row of banners, vehicles' sides, the flag, a white block for plain colours */
-function sheetTex(lo){ const key=lo?1:2; if(SHEET[key]) return SHEET[key]; const c=canvas(512*key,384*key), x=c.getContext("2d"), R=rngf(77); x.scale(key,key); x.clearRect(0,0,512,384);
+function sheetTex(lo){ const key=lo?1:2; if(SHEET[key]) return SHEET[key]; const c=canvas(512*key,512*key), x=c.getContext("2d"), R=rngf(77); x.scale(key,key); x.clearRect(0,0,512,512);
   /* 0-48: the wooden snow fence, 16 m wide: slats on two wires */
   for(let i=0;i<128;i++){ const px=i*4, t=R(), g=120+t*60; x.fillStyle=t<0.55?`rgb(${g+26|0},${g*0.62|0},${g*0.44|0})`:`rgb(${g*0.96|0},${g*0.86|0},${g*0.72|0})`; const y0=2+R()*3; x.fillRect(px+0.6,y0,2.3,47-y0-R()*2); } x.fillStyle="#6a6258"; x.fillRect(0,11,512,1.2); x.fillRect(0,35,512,1.2);
   /* 48-96: the orange plastic fence of the nineties */
@@ -424,12 +425,13 @@ function sheetTex(lo){ const key=lo?1:2; if(SHEET[key]) return SHEET[key]; const
     side(158,320,32,5.2,VPROF.pickup,[[[-0.15,1.12],[-0.08,1.62],[0.5,1.62],[1.05,1.12]]],[-1.62,1.68],0.38,(px,py,sc)=>{ line(px,py,-0.32,0.5,1.6); x.fillStyle="rgba(0,0,0,.18)"; x.fillRect(px(-2.6),py(1.02),2.2*sc,1.4); });
     side(334,320,32,4.9,VPROF.van,[[[0.95,1.2],[0.95,1.72],[1.45,1.72],[1.95,1.2]],[[-0.1,1.2],[-0.1,1.72],[0.8,1.72],[0.8,1.2]],[[-2.2,1.2],[-2.2,1.72],[-0.3,1.72],[-0.3,1.2]]],[-1.5,1.55],0.35,(px,py)=>{ line(px,py,0.87,0.4,1.8); line(px,py,-0.2,0.4,1.8); });
     side(2,382,17,9.6,VPROF.home,[[[3.3,1.5],[3.3,2.15],[3.75,2.15],[4.35,1.5]],[[-3.9,1.75],[-3.9,2.45],[-2.5,2.45],[-2.5,1.75]],[[-0.2,1.75],[-0.2,2.45],[1.0,2.45],[1.0,1.75]]],[-2.6,3.35],0.42,(px,py,sc)=>{ x.fillStyle="#a8643a"; x.fillRect(px(-4.8),py(1.45),8.0*sc,2.2); x.fillStyle="#6a4630"; x.fillRect(px(-4.8),py(1.2),8.0*sc,1.2); x.fillStyle="rgba(0,0,0,.14)"; x.fillRect(px(-1.7),py(2.5),0.9*sc,2.0*sc); }); }
+  paintMarks(x);   /* (number 29: 384-512 are the boards and pictures of the real places, r3d-marks.js) */
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=getAniso(); t.needsUpdate=true; t.name="sheet"; return SHEET[key]=t; }
 /* a growing list of triangles on the sheet: position, normal, colour, uv */
 function Soup(){ this.P=[]; this.N=[]; this.C=[]; this.U=[]; this.O=[]; this.o=[0,0,0,0]; this.W=[]; this.w=null; }   /* (brief 93: w = [a, b, c, d, kind] while cloth is drawn: how freely each corner of a quad moves 0..1; kind 0 fence, 0.25 a fence's back, 1 a flag) */
 Soup.prototype.piece=function(x,z,top,r,low){ this.o=[x,z,top,low?r:0]; const T=this.tall=this.tall||[], n=this.P.length/3; if(T.length&&T[T.length-1].b<0) T[T.length-1].b=n; const W=this.lows=this.lows||[]; if(W.length&&W[W.length-1].b<0) W[W.length-1].b=n; (low?W:T).push({x,z,top,r,a:n,b:-1,v:1}); return this; };   /* (what follows is one thing: its middle, the height of its top, how far it reaches) */
 Soup.prototype.quad=function(a,b,c,d,n,col,r){ /* a b c d: bottom left, bottom right, top right, top left; r = [u0, v0 (top), u1, v1 (bottom)] in design units or null = plain */
-  const u0=r?r[0]/512:0.95, u1=r?r[2]/512:0.96, v0=r?1-r[1]/384:0.44, v1=r?1-r[3]/384:0.435, V=[a,b,c,a,c,d], T=[[u0,v1],[u1,v1],[u1,v0],[u0,v1],[u1,v0],[u0,v0]]; for(let i=0;i<6;i++){ this.P.push(V[i][0],V[i][1],V[i][2]); this.N.push(n[0],n[1],n[2]); this.C.push(col[0],col[1],col[2]); this.U.push(T[i][0],T[i][1]); this.O.push(this.o[0],this.o[1],this.o[2],this.o[3]); const w=this.w; this.W.push(w?Math.round(w[i===0||i===3?0:i===1?1:i===5?3:2]*255):0,w?Math.round(w[4]*255):0); } };
+  const u0=r?r[0]/512:0.95, u1=r?r[2]/512:0.96, v0=r?1-r[1]/512:0.58, v1=r?1-r[3]/512:0.5762, V=[a,b,c,a,c,d], T=[[u0,v1],[u1,v1],[u1,v0],[u0,v1],[u1,v0],[u0,v0]]; for(let i=0;i<6;i++){ this.P.push(V[i][0],V[i][1],V[i][2]); this.N.push(n[0],n[1],n[2]); this.C.push(col[0],col[1],col[2]); this.U.push(T[i][0],T[i][1]); this.O.push(this.o[0],this.o[1],this.o[2],this.o[3]); const w=this.w; this.W.push(w?Math.round(w[i===0||i===3?0:i===1?1:i===5?3:2]*255):0,w?Math.round(w[4]*255):0); } };
 /* a box at (x, y0, z), turned by th (its length along the heading), length l, height h, width w; no bottom; side / end = sheet rects for its faces; tp = taper of the top */
 Soup.prototype.box=function(x,y,z,th,l,h,w,col,side,end,tp,tcol){ const c=Math.cos(th), s=Math.sin(th), t=tp||0, p=(a,b,e)=>[x+c*a-s*e,y+b,z+s*a+c*e], L=l/2, W=w/2, lt=L*(1-t), wt=W*(1-t*0.6), ty=(sd)=>[-s*sd,0.25,c*sd];
   this.quad(p(-L,0,W),p(L,0,W),p(lt,h,wt),p(-lt,h,wt),ty(1),col,side); this.quad(p(L,0,-W),p(-L,0,-W),p(-lt,h,-wt),p(lt,h,-wt),ty(-1),col,side);
@@ -506,7 +508,8 @@ function props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane){ const yr=look
   /* the line: the scoring tower across from the flagger, flags; the big flag where the venue is known for it */
   { const f=Co.frame(C,-9,o), sg=-(C.finSide||-1), lat=sg*(f.hw+12), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(G.d(x,z,14)>4) tower(S,x,y(x,z),z,f.th,era===0?3.6:5.2); }
   const nf=V.m==="flags"?(lo?16:28):6; for(let i=0;i<nf;i++){ const k=((i*0.618+0.07)%1*E.n)|0, sd=i%2, a=E.side[sd][k], sg=sd?1:-1, x=a.x-Math.sin(a.th)*sg*3.4, z=a.z+Math.cos(a.th)*sg*3.4; if(!a.ok||G.d(x,z,8)<3.6||C.exit&&C.exit.near(x,z)<4.5) continue; flag(S,x,y(x,z),z,4.6,1.7,false,V.m==="flags"&&i%3===0?null:lin(tc[1+(i%5)]),2.1); }
-  if(V.m==="flags"){ const f=Co.frame(C,14,o), sg=(C.finSide||-1); for(const e of [20,28,36]){ const lat=sg*(f.hw+e), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(G.d(x,z,14)<5) continue; flag(S,x,y(x,z),z,16,8.4,true,null,2.1); break; } } }
+  if(V.m==="flags"){ const f=Co.frame(C,14,o), sg=(C.finSide||-1); for(const e of [20,28,36]){ const lat=sg*(f.hw+e), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(G.d(x,z,14)<5) continue; flag(S,x,y(x,z),z,16,8.4,true,null,2.1); break; } }
+  { const k=look.vl&&look.vl.key; if(k) placeMarks(S,{C,G,L,E,SI,Co,key:k,yr,rnd,flag,FENCE,lin}); }   /* (number 29) */ }
 
 /* ---------------- the horizon: ridges (unlit, already hazed) and a far line of real trees ---------------- */
 function ridges(G,V,hor,lo){
