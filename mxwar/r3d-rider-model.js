@@ -54,10 +54,10 @@ function loft(g,rings,seg,caps){
   for(let j=0;j<rows;j++){ const r=rings[j];
     for(let k=0;k<seg;k++){ const a=k/seg*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
       let cx=ca, sz=sa; if(r.n!==2){ const e=2/r.n; cx=Math.sign(ca)*Math.pow(Math.abs(ca),e); sz=Math.sign(sa)*Math.pow(Math.abs(sa),e); }
-      let m=r.k?r.k(a):1; if(r.fold){ const y=r.c[1]+r.c[0]*3; m*=1+r.fold*(0.6*Math.sin(5*a+9*y)+0.4*Math.sin(11*a-17*y+1.3)); }
-      const px=r.c[0]+(r.u[0]*r.ru*cx+r.v[0]*r.rv*sz)*m, py=r.c[1]+(r.u[1]*r.ru*cx+r.v[1]*r.rv*sz)*m, pz=r.c[2]+(r.u[2]*r.ru*cx+r.v[2]*r.rv*sz)*m;
+      let m=r.k?r.k(a):1; const ry=r.dy?r.dy(a):0; if(r.fold){ const y=r.c[1]+r.c[0]*3; m*=1+r.fold*(0.6*Math.sin(5*a+9*y)+0.4*Math.sin(11*a-17*y+1.3)); }
+      const px=r.c[0]+(r.u[0]*r.ru*cx+r.v[0]*r.rv*sz)*m, py=r.c[1]+ry+(r.u[1]*r.ru*cx+r.v[1]*r.rv*sz)*m, pz=r.c[2]+(r.u[2]*r.ru*cx+r.v[2]*r.rv*sz)*m;
       const col=typeof r.col==="function"?r.col(a):r.col, slot=typeof r.slot==="function"?r.slot(a):r.slot, b=r.bones;
-      g.vert([px,py,pz],col,[b[0],b[1],1-b[2],b[2]],[slot,r.flap,typeof r.mud==="function"?r.mud(a):r.mud]); } }
+      g.vert([px,py,pz],col,[b[0],b[1],1-b[2],b[2]],[slot,typeof r.flap==="function"?r.flap(a):r.flap,typeof r.mud==="function"?r.mud(a):r.mud]); } }
   const T=[];
   for(let j=0;j<rows-1;j++) for(let k=0;k<seg;k++){ const a=base+j*seg+k, b=base+j*seg+(k+1)%seg, c=base+(j+1)*seg+k, d=base+(j+1)*seg+(k+1)%seg; T.push(a,c,b,b,c,d); }
   /* orient: the faces must point away from the loft's axis (the rings' centres) */
@@ -84,13 +84,13 @@ const thin=(a,on)=>on?a.filter((x,i)=>i===0||i===a.length-1||i%2===0):a;
 let LITE=false;   /* (set by buildRider while it builds the lite near rider) */
 
 /* ---------------- the colours (linear) ---------------- */
-const COL={white:lin("#dfe2e8"),boot:lin("#e6e8ee"),dark:lin("#15161b"),mid:lin("#2a2c33"),glove:lin("#1a1b20"),strap:lin("#e9eaee"),sole:lin("#101114"),metal:lin("#8a8e98"),lens:lin("#1a2234")};
+const COL={white:lin("#dfe2e8"),boot:lin("#e6e8ee"),dark:lin("#15161b"),mid:lin("#2a2c33"),glove:lin("#1a1b20"),strap:lin("#e9eaee"),sole:lin("#101114"),metal:lin("#8a8e98"),belt:lin("#6d7078"),lens:lin("#1a2234")};
 const K1=[1,1,1];
 /* bones along y: the weights blend between the stops (a stop = a bone's joint height, so a ring between two joints is shared by both) */
 function skinY(y,stops){ if(y>=stops[0][0]) return [stops[0][1],stops[0][1],0]; for(let i=1;i<stops.length;i++){ if(y>=stops[i][0]){ const a=stops[i-1], b=stops[i], t=(a[0]-y)/(a[0]-b[0]); return [a[1],b[1],t]; } } const l=stops[stops.length-1]; return [l[1],l[1],0]; }
 const SK_TORSO=[[0.62,BN.NECK],[0.50,BN.CHEST],[0.26,BN.CHEST],[0.10,BN.SPINE],[0.0,BN.PELVIS]];
 /* the jersey's surface at height y (the back number is laid on it) */
-const TORSO=[[0.000,-0.004,0.156,0.196],[0.060,0.000,0.138,0.172],[0.120,0.004,0.130,0.162],[0.190,0.008,0.136,0.172],[0.280,0.018,0.156,0.204],[0.380,0.022,0.160,0.228],[0.455,0.012,0.142,0.243],[0.510,0.004,0.108,0.196],[0.545,0.004,0.076,0.112]];   /* (milestone 2: a loose hem, squarer shoulders over the chest protector's cups) */
+const TORSO=[[0.000,-0.010,0.172,0.212],[0.060,-0.006,0.155,0.188],[0.120,0.000,0.139,0.172],[0.190,0.006,0.139,0.175],[0.280,0.018,0.156,0.204],[0.380,0.022,0.160,0.228],[0.455,0.012,0.142,0.243],[0.510,0.004,0.108,0.196],[0.545,0.004,0.076,0.112]];   /* (milestone 2: a loose hem, squarer shoulders over the chest protector's cups) */
 function torsoAt(y){ for(let i=1;i<TORSO.length;i++) if(y<=TORSO[i][0]||i===TORSO.length-1){ const a=TORSO[i-1], b=TORSO[i], t=Math.max(0,Math.min(1,(y-a[0])/(b[0]-a[0]))), s=t*t*(3-2*t); return {cx:a[1]+(b[1]-a[1])*s,rx:a[2]+(b[2]-a[2])*s,rz:a[3]+(b[3]-a[3])*s}; } }
 
 /* ---------------- the parts ---------------- */
@@ -99,29 +99,30 @@ function addTorso(g,seg,lo){
   const Y=lo?[0.0,0.07,0.15,0.25,0.33,0.40,0.46,0.51,0.545]:[0.0,0.06,0.12,0.19,0.25,0.30,0.345,0.40,0.455,0.51,0.545];
   const rows=Y.map(y=>{ const t=torsoAt(y), sk=skinY(y,SK_TORSO);
     const cp=lo?0:sstp(0.22,0.32,y)*(1-sstp(0.44,0.50,y)), cu=lo?0:sstp(0.42,0.47,y)*(1-sstp(0.50,0.54,y));
-    return ring([t.cx,y,0],t.rx,t.rz,{bones:sk,fold:lo?0:(y<0.15?0.008:0.004),flap:y<0.02?1:y<0.12?0.5:0,mud:a=>Math.max(0,Math.cos(a))*0.42*(1-sstp(0.08,0.5,y)),
+    return ring([t.cx,y,0],t.rx,t.rz,{bones:sk,fold:lo?0:(y<0.02?0.030:y<0.15?0.022:y<0.35?0.010:0.004),dy:y<0.02?(a=>-0.040*Math.max(0,-Math.cos(a))+0.010*Math.sin(3*a+0.9)):null,   /* (number 30: the hem hangs loose over the trousers, longer behind, never a clean cut) */
+      flap:a=>(y<0.02?1.15:y<0.12?0.65:y<0.30?0.18:0)*(1+0.55*Math.max(0,-Math.cos(a))),mud:a=>Math.max(0,Math.cos(a))*0.42*(1-sstp(0.08,0.5,y)),
       k:(cp>0||cu>0)?(a=>1+0.045*cp*Math.pow(Math.max(0,Math.cos(a)),2)+0.05*cu*Math.pow(Math.abs(Math.sin(a)),4)):null,   /* the chest protector's plate and shoulder cups under the jersey */
       /* the jersey in the team colour; the side panels under the arms, a band across the chest and the shoulder yoke in the accent colour */
       slot:a=>y>0.45?1:(y<0.40&&Math.abs(Math.sin(a))>0.8)?4:(y>0.29&&y<0.36&&Math.cos(a)>0.15)?3:0,
       col:a=>{ let c=1; if(y<0.09) c=0.86+0.14*sstp(-0.05,0.09,y); if(y>0.20&&y<0.30&&Math.cos(a)<-0.2) c*=0.95; if(Math.abs(Math.sin(a))>0.9&&y>0.15&&y<0.45) c*=0.72; if(Math.cos(a)<-0.985&&y>0.1&&y<0.45) c*=0.86; return [c,c,c]; } }); });
   g.part=PART.JERSEY; loft(g,rows,seg,"t");
   /* the belt and the pants' waist under the jersey hem, the pelvis */
-  const pel=[[-0.17,0.0,0.112,0.168],[-0.10,0.0,0.128,0.184],[-0.03,0.0,0.136,0.184],[0.04,0.0,0.132,0.176]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.PELVIS,BN.PELVIS,0],col:[0.46,0.46,0.46],slot:a=>Math.abs(Math.sin(a))>0.9?4:5,fold:lo?0:0.006}));
+  const pel=[[-0.17,0.0,0.112,0.168],[-0.10,0.0,0.128,0.184],[-0.03,0.0,0.136,0.184],[0.04,0.0,0.132,0.176]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.PELVIS,BN.PELVIS,0],col:[0.46,0.46,0.46],slot:a=>Math.abs(Math.sin(a))>0.9?4:5,fold:lo?0:0.012,k:a=>1+0.13*Math.max(0,-Math.cos(a))}));
   g.part=PART.PANTS; loft(g,thin(pel,lo),seg,"b");
 }
 function addNeck(g,seg,lo){
-  /* the neck brace: a collar over the shoulders, higher at the front and back; the neck inside it */
-  const nb=[[0.488,0.012,0.114,0.156],[0.530,0.008,0.102,0.132],[0.572,0.008,0.090,0.106],[0.603,0.010,0.083,0.090]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.CHEST,BN.NECK,sstp(0.46,0.64,t[0])],col:t[0]>0.555?COL.dark:COL.mid,slot:2,   /* (milestone 2: it rises to the helmet's rim: no neck shows; dark plastic, not a grey bib) */k:a=>1+0.05*Math.pow(Math.abs(Math.cos(a)),6)}));   /* (polish: a coloured collar over the shoulders with a dark pad at its top, not a grey funnel) */
-  g.part=PART.GEAR; loft(g,thin(nb,lo),seg,"t");
-  const nk=[[0.53,0.008,0.050],[0.62,0.012,0.046]].map(t=>ring([t[1],t[0],0],t[2],t[2],{bones:[BN.NECK,BN.HEAD,sstp(0.54,0.62,t[0])],col:COL.dark,slot:2}));
-  g.part=PART.GEAR; loft(g,nk,lo?8:Math.max(6,seg-2),"t");
+  /* number 30: the jersey runs up to a thin collar (painted as jersey), then a hand's width of dark neck under the helmet; it was a black brace as wide as the shoulders: the helmet seemed to float over a bib */
+  const nb=[[0.500,0.006,0.106,0.176],[0.541,0.007,0.080,0.108],[0.572,0.011,0.066,0.073]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.CHEST,BN.NECK,sstp(0.48,0.66,t[0])],col:K1,slot:1}));
+  g.part=PART.JERSEY; loft(g,lo?nb.slice(1):nb,seg,"");
+  const nk=[[0.560,0.010,0.063,0.068],[0.628,0.014,0.060,0.062]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.NECK,BN.HEAD,sstp(0.54,0.64,t[0])],col:COL.dark,slot:2}));
+  g.part=PART.GEAR; loft(g,nk,lo?7:Math.max(7,seg-2),"");
 }
 function addArm(g,sd,seg,lo){
   const z=0.215*sd, UA=sd<0?BN.UAL:BN.UAR, FA=sd<0?BN.FAL:BN.FAR, HA=sd<0?BN.HAL:BN.HAR;
   /* the sleeve: shoulder cap, upper arm, elbow, forearm, cuff (the accent colour); the elbow gets a bulge so the bend doesn't pinch */
-  const S=[[0.565,0.048,0.048,[BN.CHEST,UA,0.5],0],[0.520,0.068,0.066,[BN.CHEST,UA,0.55],0],[0.470,0.069,0.067,[BN.CHEST,UA,0.7],0.006],[0.400,0.065,0.063,[UA,UA,0],0.006],[0.300,0.060,0.058,[UA,UA,0],0.006],[0.235,0.052,0.050,[UA,FA,0.18],0.007],
-    [0.200,0.057,0.055,[UA,FA,0.5],0.008],[0.165,0.057,0.055,[UA,FA,0.82],0.007],[0.090,0.054,0.052,[FA,FA,0],0.006],[0.010,0.045,0.043,[FA,FA,0],0.004],[-0.036,0.039,0.039,[FA,HA,0.15],0],[-0.050,0.037,0.038,[FA,HA,0.3],0]];   /* (milestone 2: the sleeve ends over the glove's cuff) */
-  const rows=thin(S,lo).map(t=>{ const y=t[0], ep=lo?0:(1-Math.min(1,Math.abs(y-0.200)/0.05)); return ring([0,y,z],t[1],t[2],{bones:t[3],fold:lo?0:t[4],flap:y<0.15?0.7:y<0.3?0.25:0,mud:y<0.1?0.35:0,slot:(y>0.29&&y<0.40)?3:y<0.03?1:0,col:K1,
+  const S=[[0.566,0.022,0.022,[BN.CHEST,UA,0.5],0],[0.535,0.057,0.055,[BN.CHEST,UA,0.55],0],[0.470,0.069,0.067,[BN.CHEST,UA,0.7],0.006],[0.400,0.068,0.066,[UA,UA,0],0.026],[0.300,0.065,0.062,[UA,UA,0],0.040],[0.235,0.057,0.055,[UA,FA,0.18],0.036],
+    [0.200,0.061,0.058,[UA,FA,0.5],0.024],[0.165,0.066,0.062,[UA,FA,0.82],0.036],[0.090,0.064,0.060,[FA,FA,0],0.044],[0.010,0.056,0.053,[FA,FA,0],0.050],[-0.030,0.048,0.047,[FA,HA,0.12],0.036],[-0.050,0.037,0.038,[FA,HA,0.3],0]];   /* (milestone 2: the sleeve ends over the glove's cuff) */
+  const rows=thin(S,lo).map(t=>{ const y=t[0], ep=lo?0:(1-Math.min(1,Math.abs(y-0.200)/0.05)); return ring([0,y,z],t[1],t[2],{bones:t[3],fold:lo?0:t[4],flap:y<-0.02?0.1:y<0.15?0.65:y<0.42?0.35:0,mud:y<0.1?0.35:0,slot:(y>0.29&&y<0.40)?3:y<0.03?1:0,col:K1,
     k:ep>0?(a=>1+0.20*ep*Math.pow(Math.max(0,-Math.cos(a)),3)):null}); });   /* (milestone 2: an elbow guard under the sleeve, a bulge at the back of the elbow) */
   g.part=PART.SLEEVE; loft(g,rows,seg,"tb");
   /* the glove (milestone 2: it was a mitten 12 cm across): the near rider's hand WRAPS THE GRIP. In the hand bone's rest frame the grip is a bar along z through
@@ -159,9 +160,9 @@ function addArm(g,sd,seg,lo){
 function addLeg(g,sd,seg,lo){
   const z=0.095*sd, TH=sd<0?BN.THL:BN.THR, SH=sd<0?BN.SHL:BN.SHR, FT=sd<0?BN.FTL:BN.FTR;
   /* pants: thigh, knee, calf to the boot top; the team colour darkened (milestone 2: the knee brace is UNDER the pants, a bulk at the knee, not a robot shell on it) */
-  const P=[[0.030,0.098,0.096,[BN.PELVIS,TH,0.55],0],[-0.060,0.100,0.095,[BN.PELVIS,TH,0.9],0.01],[-0.180,0.094,0.090,[TH,TH,0],0.012],[-0.300,0.085,0.081,[TH,TH,0],0.012],[-0.390,0.086,0.081,[TH,SH,0.2],0.012],
-    [-0.455,0.093,0.086,[TH,SH,0.5],0.012],[-0.520,0.088,0.081,[TH,SH,0.85],0.01],[-0.575,0.079,0.074,[SH,SH,0],0.01],[-0.610,0.067,0.062,[SH,SH,0],0.006]];
-  const pr=thin(P,lo).map(t=>{ const y=t[0], kn=lo?0:(1-Math.min(1,Math.abs(y+0.455)/0.08)); return ring([0.003+(y<-0.2?0.006:0),y,z],t[1],t[2],{bones:t[3],fold:lo?0:t[4],col:[0.46,0.46,0.46],slot:5,flap:0.18,mud:sstp(-0.30,-0.62,y)*0.6,
+  const P=[[0.030,0.098,0.096,[BN.PELVIS,TH,0.55],0],[-0.060,0.103,0.098,[BN.PELVIS,TH,0.9],0.014],[-0.180,0.099,0.094,[TH,TH,0],0.022],[-0.300,0.094,0.089,[TH,TH,0],0.030],[-0.390,0.096,0.090,[TH,SH,0.2],0.034],
+    [-0.455,0.095,0.088,[TH,SH,0.5],0.016],[-0.520,0.091,0.086,[TH,SH,0.85],0.026],[-0.575,0.088,0.083,[SH,SH,0],0.034],[-0.615,0.070,0.065,[SH,SH,0],0.020]];
+  const pr=thin(P,lo).map(t=>{ const y=t[0], kn=lo?0:(1-Math.min(1,Math.abs(y+0.455)/0.08)); return ring([0.003+(y<-0.2?0.006:0),y,z],t[1],t[2],{bones:t[3],fold:lo?0:t[4],col:[0.46,0.46,0.46],slot:5,flap:0.22,mud:sstp(-0.30,-0.62,y)*0.6,
     k:kn>0?(a=>1+0.10*kn*Math.pow(Math.max(0,Math.cos(a)),2)+0.04*kn*Math.pow(Math.abs(Math.sin(a)),6)):null}); });
   g.part=PART.PANTS; loft(g,pr,seg,"");
   /* the boot (milestone 2: a size that fits the leg): the padded collar, the shaft with a shin plate in front, the ankle, buckles on the outer side */
@@ -173,14 +174,14 @@ function addLeg(g,sd,seg,lo){
   const F=[[-0.082,-0.950,0.042,0.047],[-0.045,-0.942,0.050,0.058],[0.030,-0.953,0.043,0.061],[0.110,-0.962,0.035,0.063],[0.168,-0.967,0.029,0.058],[0.202,-0.972,0.018,0.040]];
   const fr=thin(F,lo).map(t=>ring([t[0],t[1],z],t[2],t[3],{u:Y,v:Z,bones:[FT,FT,0],mud:0.9,n:2.4,col:a=>Math.cos(a)<-0.5?COL.sole:(t[0]>0.12&&Math.cos(a)>0.55?COL.mid:COL.boot),slot:2}));
   g.part=PART.BOOT; loft(g,fr,lo?8:Math.max(8,seg),"tb");
-  if(!lo){ /* four straps from the front round the outer side, each with a buckle */
+  if(!lo){ /* three slim grey straps on the outer side only, each with a buckle (number 30: four black ones right round the front read as the rungs of a ladder) */
     const so=sd;   /* the outer side */
-    [-0.628,-0.700,-0.772,-0.842].forEach((y,i)=>{ const rr=B.find(b=>b[0]<=y)||B[B.length-1], rx=rr[2]+0.0045, rz=rr[3]+0.0045, cx=rr[1];
-      const row=dy=>{ const pts=[]; for(let k=0;k<=8;k++){ const a=-0.55+2.45*k/8; pts.push([cx+rx*Math.cos(a)*(1+0.07*Math.pow(Math.max(0,Math.cos(a)),4)),y+dy,z+so*rz*Math.sin(a)]); } return pts; };
-      g.part=PART.GEAR; band(g,row(-0.0065),row(0.0065),false,COL.dark,2,[SH,SH,1,0],(m,n)=>n[0]*(m[0]-cx)+n[2]*(m[2]-z)>0);
-      const a=1.30, bx=cx+(rx+0.006)*Math.cos(a), bz=z+so*(rz+0.006)*Math.sin(a), ux=Math.cos(a), uz=so*Math.sin(a);
-      const bk=[-1,1].map(q=>ring([bx-uz*0.016*q,y,bz+ux*0.016*q],0.007,0.015,{u:[ux,0,uz],v:Y,n:3,bones:[SH,SH,0],col:i===1?K1:COL.metal,slot:i===1?1:2}));
-      loft(g,bk,6,"tb"); }); }
+    [-0.640,-0.722,-0.806].forEach((y,i)=>{ const rr=B.find(b=>b[0]<=y)||B[B.length-1], rx=rr[2]+0.0045, rz=rr[3]+0.0045, cx=rr[1];
+      const row=dy=>{ const pts=[]; for(let k=0;k<=4;k++){ const a=0.62+1.55*k/4; pts.push([cx+rx*Math.cos(a)*(1+0.07*Math.pow(Math.max(0,Math.cos(a)),4)),y+dy+0.012*(k/4-0.5),z+so*rz*Math.sin(a)]); } return pts; };
+      g.part=PART.GEAR; band(g,row(-0.0042),row(0.0042),false,COL.belt,2,[SH,SH,1,0],(m,n)=>n[0]*(m[0]-cx)+n[2]*(m[2]-z)>0);
+      const a=1.18, bx=cx+(rx+0.005)*Math.cos(a), bz=z+so*(rz+0.005)*Math.sin(a), ux=Math.cos(a), uz=so*Math.sin(a);
+      const bk=[-1,1].map(q=>ring([bx-uz*0.013*q,y,bz+ux*0.013*q],0.005,0.0105,{u:[ux,0,uz],v:Y,n:3,bones:[SH,SH,0],col:COL.metal,slot:2}));
+      loft(g,bk,5,"tb"); }); }
 }
 /* ---------------- milestone 2: THE HELMET, a real motocross shell (it was a ball with a flat 'duck bill' on top and a robot neck under it) ----------------
    a long shell (longer at the back, a flatter crown, the lower back flared out over the neck brace, the rim low enough to hide the neck), the face recessed; a CHIN

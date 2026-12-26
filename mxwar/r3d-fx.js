@@ -217,7 +217,7 @@ LIGHT_FN,
 "  vec3 vd=normalize(vVP);",
 "  vec2 sv=q.x*vDir+q.y*vec2(-vDir.y,vDir.x); vec3 n=normalize(vec3(sv,sqrt(max(0.0,1.0-dot(sv,sv)))+0.15));",   /* m2: a lump of dirt: the normal of a ball under the fragment (a lit side and a dark side) */
 "  vec3 L=sceneLight(n,vd,0.4); L=mix(L,vec3(dot(L,vec3(0.3,0.5,0.2))),0.75);",   /* (number 30 B: a crumb keeps the soil's own hue whatever lamp is on it) */
-"  vec3 col=vCol*L*uGain*0.9+vCol*vBank*(0.2+0.6*r);",
+"  vec3 col=vCol*min(L,vec3(0.9))*uGain*0.6+vCol*vBank*(0.2+0.6*r)*0.5;",
 "  gl_FragColor=vec4(col,a);",
 "  #include <tonemapping_fragment>",
 "  #include <colorspace_fragment>",
@@ -273,7 +273,7 @@ export function createFx(opts){
   const mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
   /* (number 30 B: THE FLYING DIRT IS THE GROUND'S OWN: moist clumps, the body of the track, a little of its dry crust; the dust is its dry colour, paler and greyer, and in a stadium, where the floor is watered, there is little of it) */
   const S30=soilOf(look), grey=c=>{ const l=c[0]*0.3+c[1]*0.59+c[2]*0.11; return mix3(c,[l*1.06,l,l*0.92],0.35); }, WETAIR=stadium?0.5:1;
-  const COL={wet:mix3(S30[2],S30[1],0.25),mid:mix3(S30[1],S30[0],0.12),dry:mix3(S30[1],S30[0],0.6),dust:mul(grey(S30[0]),1.05),loose:B0.loose};
+  const COL={wet:mix3(S30[2],S30[1],0.25),mid:mix3(S30[1],S30[0],0.12),dry:mix3(S30[1],S30[0],0.3),dust:mul(grey(S30[0]),1.05),loose:B0.loose};
   COL.clod=COL.mid;
   /* a private generator: the effects never touch Math.random (same race = same dirt) */
   let sd=0x5EEDF00D|0; const rnd=()=>{ sd=(sd+0x6D2B79F5)|0; let t=Math.imul(sd^(sd>>>15),1|sd); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
@@ -290,7 +290,7 @@ export function createFx(opts){
   const rockG=rockGeometry(T.rock);
   /* m2: moist dark dirt. The high tiers: a physically based material (rough 0.55: a wet sheen catches the floodlights), the weak tiers Lambert; no warm emissive floor (it lifted every clod to tan) */
   const rockM=T.pbr?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.56,metalness:0,envMapIntensity:0.55}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:0x000000});
-  rockM.onBeforeCompile=function(sh){ sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n  transformed*=smoothstep(0.35,1.6,-(modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).z);\n#endif");   if(!T.pbr) sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>","reflectedLight.indirectDiffuse*=1.7; reflectedLight.directDiffuse*=0.75;"); };   /* (m2: shrink inside 1.6 m of the lens, not 1.1: no clod is ever a blob on the lens) */
+  rockM.onBeforeCompile=function(sh){ sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n  transformed*=smoothstep(0.35,1.6,-(modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).z);\n#endif");   if(!T.pbr) sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>","reflectedLight.indirectDiffuse*=1.7; reflectedLight.directDiffuse*=0.20;"); };   /* (m2: shrink inside 1.6 m of the lens, not 1.1: no clod is ever a blob on the lens) */
   const rocks=new THREE.InstancedMesh(rockG,rockM,NC); rocks.frustumCulled=false; rocks.receiveShadow=true; rocks.castShadow=false; rocks.name="fx-clods";
   rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0,new THREE.Color(1,1,1)); rocks.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const cm=rocks.instanceMatrix.array, ccol=rocks.instanceColor.array;

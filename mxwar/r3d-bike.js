@@ -66,33 +66,28 @@ function tex(lo){ const k=lo?"lo":"hi"; if(!TEX[k]) TEX[k]={env:lo?null:envTextu
 /* [live] the bike's once-a-page textures made ahead (race3d.js V.prepareWorld calls it in a task of its own, so the first race's riders take less time to build) */
 export function warmBike(lo){ tex(!!lo); }
 
-/* THE NUMBER ON THE SIDE PANELS (milestone 2): a per-race atlas, one cell per rider, three masks: r = the number background, g = the numerals and the rider's name, b = a thin
-   border. The shader projects the cell onto both side panels (mirrored on the left so it reads the right way), paints the class colours (PLATE_CLASS: 450 = white
+/* THE NUMBER ON THE SIDE PANELS AND THE FRONT PLATE (milestone 2): a per-race atlas, one cell per rider, two masks: r = the number background, g = the numerals (number 30, second round: nothing but the number, as heavy and as big as the plate
+   takes, three quarters of its height; the small name and the border are gone, two bytes a pixel instead of four: half as fine again for the same memory). The shader projects the cell onto both side panels (mirrored on the left so it reads the right way), paints the class colours (PLATE_CLASS: 450 = white
    with black numerals; the points leader's red plate with white numerals from the rider's st.red, no redraw), and the mud and the clear coat go over it like the rest of the plastic. */
 const DEC={x0:-0.545,w:0.240,y0:0.819,h:0.120,k:0.20};   /* the side-panel number: on the wedge, its foot rising toward the tail with the seat (k; y0 = at the back end) */
 export const PLATE_CLASS={"450":{bg:"#f4f1e8",fg:"#121216"},"250":{bg:"#121216",fg:"#f4f1e8"},red:{bg:"#c8101c",fg:"#ffffff"}};
 let plateClass="450";
 export function setPlateClass(c){ plateClass=PLATE_CLASS[c]?String(c):"450"; }
-function surname(nm){ const w=String(nm||"").trim().split(/\s+/); return (w[w.length-1]||"").toUpperCase(); }
 function rrect(x,px,py,w,h,r){ x.beginPath(); x.moveTo(px+r,py); x.lineTo(px+w-r,py); x.quadraticCurveTo(px+w,py,px+w,py+r); x.lineTo(px+w,py+h-r); x.quadraticCurveTo(px+w,py+h,px+w-r,py+h); x.lineTo(px+r,py+h); x.quadraticCurveTo(px,py+h,px,py+h-r); x.lineTo(px,py+r); x.quadraticCurveTo(px,py,px+r,py); x.closePath(); }
-function fitFont(x,t,max,base,min,style){ let fs=base; x.font=style+" "+fs+"px Manrope, system-ui, sans-serif"; while(x.measureText(t).width>max&&fs>min){ fs-=1; x.font=style+" "+fs+"px Manrope, system-ui, sans-serif"; } return fs; }
 function decalAtlas(n,lo){
-  const CW=lo?64:128, CH=lo?36:72, cols=8, rows=Math.max(1,Math.ceil(n/cols)), c=canvas(cols*CW,rows*CH), x=c.getContext("2d");
-  x.fillStyle="#000"; x.fillRect(0,0,c.width,c.height);
-  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.NoColorSpace; t.anisotropy=4; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter;
-  return {c:c,x:x,t:t,CW:CW,CH:CH,cols:cols,rows:rows};
+  const CW=lo?96:192, CH=lo?48:96, cols=8, rows=Math.max(1,Math.ceil(n/cols)), W=cols*CW, H=rows*CH, c=canvas(CW,CH), x=c.getContext("2d",{willReadFrequently:true}), px=new Uint8Array(W*H*2);
+  const t=new THREE.DataTexture(px,W,H,THREE.RGFormat,THREE.UnsignedByteType); t.colorSpace=THREE.NoColorSpace; t.anisotropy=4; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.needsUpdate=true;
+  return {c:c,x:x,t:t,px:px,W:W,H:H,CW:CW,CH:CH,cols:cols,rows:rows};
 }
 function drawDecal(D,i,R){
-  const x=D.x, k=D.CW/128, px=(i%D.cols)*D.CW, py=Math.floor(i/D.cols)*D.CH, num=String(R.num==null?"":R.num), nm=surname(R.name);
-  x.save(); x.beginPath(); x.rect(px,py,D.CW,D.CH); x.clip(); x.globalCompositeOperation="source-over"; x.fillStyle="#000"; x.fillRect(px,py,D.CW,D.CH);
-  x.globalCompositeOperation="lighter";
-  const bx=px+4*k, by=py+4*k, bw=D.CW-8*k, bh=53*k;
-  rrect(x,bx,by,bw,bh,7*k); x.fillStyle="rgb(255,0,0)"; x.fill();
-  x.lineWidth=2.2*k; x.strokeStyle="rgb(0,0,255)"; rrect(x,bx+1.1*k,by+1.1*k,bw-2.2*k,bh-2.2*k,6*k); x.stroke();
-  x.fillStyle="rgb(0,255,0)"; x.textAlign="center"; x.textBaseline="middle";
-  if(nm){ fitFont(x,nm,bw-16*k,Math.round(10.5*k),Math.max(5,Math.round(6*k)),"800"); x.fillText(nm,px+D.CW/2,by+8.5*k); }
-  fitFont(x,num,bw-14*k,Math.round(40*k),Math.round(18*k),"italic 900"); x.fillText(num,px+D.CW/2,by+(nm?33:28)*k);
-  x.restore(); D.t.needsUpdate=true;
+  const x=D.x, W=D.CW, H=D.CH, num=String(R.num==null?"":R.num);
+  x.setTransform(1,0,0,1,0,0); x.globalCompositeOperation="source-over"; x.fillStyle="#000"; x.fillRect(0,0,W,H); x.globalCompositeOperation="lighter";
+  x.fillStyle="rgb(255,0,0)"; rrect(x,1,1,W-2,H-2,H*0.13); x.fill();
+  x.fillStyle=x.strokeStyle="rgb(0,255,0)"; x.textAlign="center"; x.textBaseline="alphabetic"; x.lineJoin="round"; x.font="italic 900 100px Manrope, system-ui, sans-serif";
+  const m=x.measureText(num), w=m.width||1, up=m.actualBoundingBoxAscent||72, sy=H*0.74/up, sx=Math.min(sy*1.12,(W*0.93)/w); x.setTransform(sx,0,-0.0*sy,sy,W/2,H*0.5+up*sy/2); x.lineWidth=5; x.strokeText(num,0,0); x.fillText(num,0,0); x.setTransform(1,0,0,1,0,0);
+  const q=x.getImageData(0,0,W,H).data, ox=(i%D.cols)*W, oy=D.H-(Math.floor(i/D.cols)+1)*H;   /* (the texture's first row is its lowest: the shader's v runs up) */
+  for(let r=0;r<H;r++) for(let k=0;k<W;k++){ const a=(r*W+k)*4, o=((oy+H-1-r)*D.W+ox+k)*2; D.px[o]=q[a]; D.px[o+1]=q[a+1]; }
+  D.t.needsUpdate=true;
 }
 /* a team's graphic style (0..3: which mask takes which colour, and the fine pattern) from its colour, so a team's bikes match */
 function styleOf(col){ let h=43; const s=String(col||"").toLowerCase(); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; return (h>>>7)%4; }   /* (the seven modern makes spread over the four styles, at most two a style)
@@ -152,10 +147,10 @@ function bikeMaterial(lo,D,U,year){
     sh.uniforms.uMudCol={value:new THREE.Vector3(0.115,0.066,0.032)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
-      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);")
+      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);\nif(abs(bkRr-13.0)<0.5&&position.y>0.76) objectNormal=normalize(objectNormal+vec3(0.0,0.0,position.z*5.0)); else if(abs(bkRr-1.0)<0.5&&abs(normal.z)>0.4) objectNormal=normalize(objectNormal+vec3(0.0,(position.y-(position.x>-0.09?0.86:0.88))*4.2,0.0));   /* (number 30: pressed plastic is round) */")
       .replace("#include <begin_vertex>","#include <begin_vertex>\nif(bkLev>0.5) transformed=bkKick(transformed,bkKs,bkKf,bkFt,1.0); else if(bkCt>0.5&&bkCt<5.5) transformed=bkCtlR(transformed,bkCt,bkWk,1.0);\nif(bkDm>0.5) transformed=bkBreak(transformed,bkDm,bkCt,bkMz);")
       .replace("#include <common>","#include <common>\n"+KICK_GLSL+CTL_GLSL+BREAK_GLSL+KEEP_VS_DECL+"attribute vec4 aMat;\nuniform vec4 uBkC["+NBK+"];\nuniform vec4 uBkA["+NBK+"];\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;")
-      .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float sty=mod(kc.w,8.0), red=step(7.5,kc.w);\n  float wl=step(31.5,bkMz); float rr=bkMz-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd)); vec3 fc=sty>0.5&&sty<1.5?vec3(0.62):(sty>1.5&&sty<2.5?ka.rgb:kc.rgb); vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); }\nvMat=vec4(aMat.x,aMat.y,bkMz,aMat.w); vLoc=position; vNl=normal;");
+      .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float nd=floor(kc.w/16.0+0.001), sw=kc.w-16.0*nd, sty=mod(sw,8.0), red=step(7.5,sw);\n  float wl=step(31.5,bkMz); float rr=bkMz-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd)); vec3 fc=sty>0.5&&sty<1.5?vec3(0.62):(sty>1.5&&sty<2.5?ka.rgb:kc.rgb); vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); }\nvMat=vec4(aMat.x,aMat.y,bkMz,aMat.w); vLoc=position; vNl=normal;");
     let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform float uLivL;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
     const f=n=>n.toFixed(4), rv=r=>"vec4("+r.map(f).join(",")+")";
     fs=fs.replace("#include <color_fragment>",[
@@ -166,16 +161,16 @@ function bikeMaterial(lo,D,U,year){
       "if(bkK>0.5&&bkK<1.5&&vMud.z>0.02){ if(bkIgn<vMud.z*0.82) discard; }",   /* the spokes of a fast wheel thin out: the translucent blur disc shows the spinning wheel */
       "vec3 bkN=normalize(vNl); vec3 bkAN=abs(bkN); vec2 bkPP=bkAN.z>max(bkAN.x,bkAN.y)?vLoc.xy:(bkAN.y>bkAN.x?vLoc.xz:vLoc.zy); float bkFW=length(fwidth(bkPP));",
       /* the printed graphics, on the team plastics (tint 1): kind 0 the shrouds and the side panels from the side, kind 3 the fenders from above and the fork guards round the leg; one read, its mip level worked out here (no seam where two views meet) */
-      "vec3 b0=diffuseColor.rgb; float sty=vMud.y;",
+      "vec3 b0=diffuseColor.rgb; float bkNd=floor((vMud.y+0.5)/8.0), sty=vMud.y-8.0*bkNd;",
       "vec3 bkDx=dFdx(vLoc), bkDy=dFdy(vLoc); float bkMp=sqrt(max(length(bkDx)*length(bkDy),1e-12));",
       "if(bkTn>0.5&&bkTn<1.5&&(bkK<0.5||(bkK>2.5&&bkK<3.5))){ vec4 rg; vec2 q; float den=200.0;",
       "  if(bkK<0.5){ q=vec2((vLoc.x-("+f(BL.X0)+"))/"+f(BL.XW)+",("+f(BL.Y1)+"-vLoc.y)/"+f(BL.YH)+"); if(vLoc.z<0.0){ q.x=1.0-q.x; rg="+rv(BREG.L)+"; } else rg="+rv(BREG.R)+"; }",
-      "  else if(vLoc.x<-0.42){ q=vec2((-0.480-vLoc.x)/0.570,0.5+vLoc.z*4.4); rg="+rv(BREG.RF)+"; }",
+      "  else if(vLoc.x<-0.42){ q=vec2((-0.480-vLoc.x)/0.570,0.5-vLoc.z*4.4); rg="+rv(BREG.RF)+"; }",
       "  else if(vLoc.y>0.76){ q=vec2((vLoc.x-0.330)/0.665,0.5+vLoc.z*4.4); rg="+rv(BREG.FF)+"; }",
-      "  else { vec2 d2=vLoc.xy-vec2("+f(BIKE.FA.x)+","+f(BIKE.FA.y)+"); q=vec2((dot(d2,vec2("+f(UA.x)+","+f(UA.y)+"))+0.035)/0.390,0.5+(vLoc.z<0.0?-1.0:1.0)*(abs(vLoc.z)-0.112)*9.0); rg="+rv(BREG.GU)+"; den=400.0; }",
+      "  else { vec2 d2=vLoc.xy-vec2("+f(BIKE.FA.x)+","+f(BIKE.FA.y)+"); q=vec2((dot(d2,vec2("+f(UA.x)+","+f(UA.y)+"))+0.035)/0.390,0.5+(vLoc.z<0.0?1.0:-1.0)*(abs(vLoc.z)-0.112)*9.0); rg="+rv(BREG.GU)+"; den=400.0; }",
       "  float dd=clamp(bkMp*den,1.0,8.0); vec2 e=min(vec2(0.5*dd),rg.zw*0.45); vec2 px=rg.xy+clamp(q*rg.zw,e,rg.zw-e)+vec2(0.0,"+f(BL.H)+"*floor(sty+0.5));",
       "  vec4 g=textureLod(uLiv,px*vec2("+(1/BL.W).toFixed(9)+","+(1/(BL.H*4)).toFixed(9)+"),log2(dd)+uLivL); vec3 tc=diffuseColor.rgb;",
-      "  b0=tc*g.r+vAcc*g.g*0.92+(tc*0.16+vec3(0.006,0.007,0.010))*g.b+vec3(0.72,0.73,0.75)*g.a+vec3(0.007); }",
+      "  b0=tc*g.r+vAcc*g.g*0.92+(tc*0.16+vec3(0.006,0.007,0.010))*g.b+vec3(0.72,0.73,0.75)*g.a+vec3(0.007); if(bkK>2.5&&bkN.y<-0.15&&vLoc.y>0.76) b0=tc*0.34; }",
       /* the side-panel number: the rider's cell projected on both panels */
       "vec2 bkDu=vec2((vLoc.x-("+f(DEC.x0)+"))/"+f(DEC.w)+",(vLoc.y+(vLoc.x-("+f(DEC.x0)+"))*"+f(DEC.k)+"-"+f(DEC.y0)+")/"+f(DEC.h)+");",
       "float bkDin=step(0.0,bkDu.x)*step(bkDu.x,1.0)*step(0.0,bkDu.y)*step(bkDu.y,1.0)*step(0.5,bkAN.z)*step(0.5,bkTn)*(1.0-step(1.5,bkTn))*(1.0-step(0.5,bkK));",
@@ -183,9 +178,9 @@ function bikeMaterial(lo,D,U,year){
       "float bkCi=floor(vMud.w+0.01), bkRed=step(0.25,vMud.w-bkCi), bkCol=mod(bkCi,uDecG.x), bkRow=floor(bkCi/uDecG.x+0.001);",
       /* (the front plate's face, kind 6: the same cell in the plate's own frame (across = -z, up leaning back with the fork: PLATE in r3d-bike-model.js), stretched tall over the plate as real front numbers are; one fetch for both) */
       "vec3 bkFr=vLoc-vec3("+f(PLATE.X)+","+f(PLATE.Y)+",0.0); vec2 bkFu=vec2((-bkFr.z/"+f(PLATE.W)+"+0.5-0.04)/0.92,(dot(bkFr.xy,vec2(-0.45399,0.89101))/"+f(PLATE.H)+"+0.5+0.06)/0.98);",
-      "float bkFin=step(5.5,bkK)*(1.0-step(6.5,bkK))*step(0.0,bkFu.x)*step(bkFu.x,1.0)*step(0.0,bkFu.y)*step(bkFu.y,1.0); bkDu=mix(bkDu,clamp(bkFu,0.0,1.0),step(5.5,bkK));",
-      "vec3 bkD=texture2D(uDec,vec2((bkCol+bkDu.x)/uDecG.x,1.0-(bkRow+1.0-bkDu.y)/uDecG.y)).rgb*max(bkDin,bkFin);",
-      "b0=mix(b0,mix(uPlBg,vec3(0.578,0.005,0.012),bkRed),bkD.r); b0=mix(b0,mix(uPlFg,vec3(0.86),bkRed),bkD.g); b0=mix(b0,mix(vAcc,vec3(0.86),bkRed),bkD.b);",
+      "float bkFin=step(5.5,bkK)*(1.0-step(6.5,bkK))*step(0.0,bkFu.x)*step(bkFu.x,1.0)*step(0.0,bkFu.y)*step(bkFu.y,1.0); bkDu=mix(bkDu,clamp(bkFu,0.0,1.0),step(5.5,bkK)); if(bkK>5.5) bkDu.x=0.5+(bkDu.x-0.5)*(bkNd<1.5?0.44:(bkNd<2.5?0.76:1.0));",
+      "vec2 bkD=texture2D(uDec,vec2((bkCol+bkDu.x)/uDecG.x,1.0-(bkRow+1.0-bkDu.y)/uDecG.y),-0.7).rg*max(bkDin,bkFin);",
+      "b0=mix(b0,mix(uPlBg,vec3(0.578,0.005,0.012),bkRed),bkD.r); b0=mix(b0,mix(uPlFg,vec3(0.86),bkRed),bkD.g);",
       "diffuseColor.rgb=b0;"+(std?"":" diffuseColor.rgb*=1.0-0.45*vMat.x;"),   /* (brief 116: the Fire TV's plain light knows no metal: bare aluminium came out as white plastic; the metals are darker there and keep their highlight, below) */
       "float bkPl=step(0.5,bkTn); float bkMk=0.0;",
       /* the seat cover: gripper ribs across it */
@@ -201,11 +196,12 @@ function bikeMaterial(lo,D,U,year){
       "float mudK=0.0, bkWet=0.5;",
       "if(vMud.x>0.002){ float mud=vMud.x; float low=1.0-smoothstep(0.28,0.86,vLoc.y), rear=smoothstep(0.15,-0.95,vLoc.x)*0.35, under=smoothstep(0.15,-0.7,bkN.y)*0.55;",
       "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); if(bkK>1.5&&bkK<2.5) w=max(w,0.95);",
-      "  vec2 sp=bkPP*vec2(bkAN.y>0.8?1.0:0.55,1.0); float d1=clamp(mud*(0.20+0.95*w),0.0,0.9), d2=clamp(mud*(0.28+1.15*w),0.0,0.94);",
-      "  vec4 bkM1=texture2D(uMudT,sp*2.5); float nz=bkM1.g;",   /* a 0.40 m tile: the big splats, the coat's noise */
+      "  float bkSc=mix(2.5,6.5,bkPl); if(bkPl>0.5&&bkK>2.5&&bkK<3.5&&vLoc.x<-0.42) w=0.12+0.85*smoothstep(-1.02,-0.52,vLoc.x)+under;",
+      "  vec2 sp=bkPP*vec2(mix(bkAN.y>0.8?1.0:0.55,0.24,bkPl),1.0); float d1=clamp(mud*(0.20+0.95*w),0.0,0.9), d2=clamp(mud*(0.28+1.15*w),0.0,0.94);",
+      "  vec4 bkM1=texture2D(uMudT,sp*bkSc); float nz=bkM1.g;",   /* a 0.40 m tile: the big splats, the coat's noise */
       std?"  vec4 bkM2=texture2D(uMudT,sp*7.7+0.37); nz=nz*0.62+bkM2.b*0.38;":"",   /* a 0.13 m tile: the drops, the finer noise */
       "  float thr=1.0-mud*w*1.02; float coat=smoothstep(thr-0.13,thr+0.13,nz);",
-      "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep(1.0,3.0,bkFW*2.5*"+(lo?"256.0":"512.0")+"));",
+      "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep(1.0,3.0,bkFW*bkSc*"+(lo?"256.0":"512.0")+"));",
       std?"  float c2=mix(smoothstep(0.965-d2,1.035-d2,bkM2.r),d2*0.30,smoothstep(1.0,3.0,bkFW*7.7*512.0));\n  mudK=max(coat,max(c1,c2*0.9)); bkWet=bkM1.b;"
          :"  mudK=max(coat,c1);",
       "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
@@ -228,16 +224,16 @@ function bikeMaterial(lo,D,U,year){
       sh.uniforms.uLensRim=LENS.rim; fs="uniform float uLensRim;\n"+fs.replace("#include <emissivemap_fragment>",["#include <emissivemap_fragment>"+RIM_FS,   /* (number 30 C: the rim of floodlight; A: the mirror of metal and plastic) */
         "{ vec3 bkV=normalize(vViewPosition); float bkNv=clamp(dot(normal,bkV),0.0,1.0), bkFr=1.0-bkNv; bkFr*=bkFr*bkFr; float bkDry=1.0-mudK;",
         "#if NUM_DIR_LIGHTS > 0",
-        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0); totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,130.0)*0.26+pow(bkNh,24.0)*0.020)+vMat.x*pow(bkNh,38.0)*0.26));",
+        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0); totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,130.0)*0.26+pow(bkNh,20.0)*0.060)+vMat.x*pow(bkNh,38.0)*0.26));",
         "#endif",
         /* number 30: what the plastics and the metal mirror, without a texture: dark dirt below, a bright band of lights at the horizon, a dim sky (metal shows it whole, plastic at its edges) */
         " vec3 bkRf=reflect(-bkV,normal); float bkUp=dot(bkRf,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); vec3 bkEn=mix(vec3(0.050,0.032,0.019),vec3(0.060,0.072,0.100),smoothstep(-0.06,0.10,bkUp))+vec3(0.62,0.58,0.50)*smoothstep(0.02,0.14,bkUp)*(1.0-smoothstep(0.20,0.46,bkUp));",
-        " totalEmissiveRadiance+=bkEn*vMat.w*bkDry*(vMat.x*0.42*(0.35+0.65*vColor.rgb)+bkPl*(0.012+0.42*bkFr)); }",
+        " totalEmissiveRadiance+=bkEn*vMat.w*bkDry*(vMat.x*0.42*(0.35+0.65*vColor.rgb)+bkPl*(0.040+0.42*bkFr)); }",
         ""].join("\n")); }
     fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider) */
     sh.fragmentShader=fs;
   };
-  m.customProgramCacheKey=()=>"mxbike4-"+(phys?"phys":std?"std":"lam");
+  m.customProgramCacheKey=()=>"mxbike5-"+(phys?"phys":std?"std":"lam");
   m.addEventListener("dispose",()=>{ D.t.dispose(); });
   return m;
 }
@@ -293,7 +289,7 @@ export function createBike(n,lo,mk,q){
     /* the distances at which a bike leaves one level for the next (m): hysteresis of 8% */
     th:lo?[q.bikeLod&&q.bikeLod[0]||8]:(q.bikeLod&&q.bikeLod.length>1?q.bikeLod:[9.5,36]),sp:new Float32Array(n*2),
     /* milestone 2: the side-panel number atlas, each team's graphic style */
-    dec:D,style:new Uint8Array(n),U:U};
+    dec:D,style:new Uint8Array(n),nd:new Uint8Array(n).fill(2),U:U};
   return M;
 }
 /* the team colours of rider i's bike: the plastics in the team colour, the graphics in the accent colour (written into the sets' instance attributes as the bikes are posed);
@@ -302,22 +298,21 @@ const _col=new THREE.Color();
 export function colorBike(M,i,R){
   const K=M.bk; _col.set(R.color||"#888"); K.pc[i*3]=_col.r; K.pc[i*3+1]=_col.g; K.pc[i*3+2]=_col.b;
   _col.set(R.accent||"#f2f2f6"); K.ac[i*3]=_col.r; K.ac[i*3+1]=_col.g; K.ac[i*3+2]=_col.b;
-  K.style[i]=(parseInt(R.num,10)||999)<100?styleOf(R.color):hash((R.name||i)+"|b")%4;   /* (number 30: the known riders of a make carry one design, the others their own) */ if(K.dec) drawDecal(K.dec,i,R);
-  if(i<NBK){ const c=K.U.c, a=K.U.a; c[i*4]=K.pc[i*3]; c[i*4+1]=K.pc[i*3+1]; c[i*4+2]=K.pc[i*3+2]; c[i*4+3]=K.style[i]+(R.red?8:0); a[i*4]=K.ac[i*3]; a[i*4+1]=K.ac[i*3+1]; a[i*4+2]=K.ac[i*3+2]; a[i*4+3]=0; }
+  K.style[i]=(parseInt(R.num,10)||999)<100?styleOf(R.color):hash((R.name||i)+"|b")%4;   /* (number 30: the known riders of a make carry one design, the others their own) */ K.nd[i]=clamp(String(R.num==null?"":R.num).length,1,3); if(K.dec) drawDecal(K.dec,i,R);
+  if(i<NBK){ const c=K.U.c, a=K.U.a; c[i*4]=K.pc[i*3]; c[i*4+1]=K.pc[i*3+1]; c[i*4+2]=K.pc[i*3+2]; c[i*4+3]=K.style[i]+(R.red?8:0)+16*K.nd[i]; a[i*4]=K.ac[i*3]; a[i*4+1]=K.ac[i*3+1]; a[i*4+2]=K.ac[i*3+2]; a[i*4+3]=0; }
 }
 /* the front number plate's face in the riders' atlas (milestone 2): the team-coloured plastic plate with a dark rim, the rider's name across its top, the number background
    in the class colours (PLATE_CLASS: 450 white with black numerals; the points leader red with white numerals), a gold ring for the person's own rider.
    x = the atlas canvas context, rr = rounded-rect path helper, fit = shrink the font to the plate, (px, py) = the cell's corner */
 export function drawPlate(x,rr,fit,px,py,cell,R,t){
-  const cl=R.red?PLATE_CLASS.red:(PLATE_CLASS[R.cls]||PLATE_CLASS[plateClass]||PLATE_CLASS["450"]), k=cell/128, nm=surname(R.name);
+  const cl=R.red?PLATE_CLASS.red:(PLATE_CLASS[R.cls]||PLATE_CLASS[plateClass]||PLATE_CLASS["450"]), k=cell/128;
   x.fillStyle="#0b0b0e"; rr(px+2*k,py+4*k,cell-4*k,cell-8*k,19*k); x.fill();
   x.fillStyle=R.color||"#444"; rr(px+5*k,py+7*k,cell-10*k,cell-14*k,16*k); x.fill();
   const g=x.createLinearGradient(0,py+7*k,0,py+cell-7*k); g.addColorStop(0,"rgba(255,255,255,.16)"); g.addColorStop(0.45,"rgba(255,255,255,0)"); g.addColorStop(1,"rgba(0,0,0,.22)"); x.fillStyle=g; rr(px+5*k,py+7*k,cell-10*k,cell-14*k,16*k); x.fill();
-  x.fillStyle=cl.bg; rr(px+12*k,py+29*k,cell-24*k,cell-44*k,10*k); x.fill();
-  x.lineWidth=2.5*k; x.strokeStyle=R.me?"#f0c040":"rgba(0,0,0,.55)"; rr(px+12*k,py+29*k,cell-24*k,cell-44*k,10*k); x.stroke();
+  x.fillStyle=cl.bg; rr(px+11*k,py+20*k,cell-22*k,cell-34*k,11*k); x.fill();
+  x.lineWidth=2.5*k; x.strokeStyle=R.me?"#f0c040":"rgba(0,0,0,.55)"; rr(px+11*k,py+20*k,cell-22*k,cell-34*k,11*k); x.stroke();
   x.textAlign="center"; x.textBaseline="middle";
-  if(nm){ const c=new THREE.Color(R.color||"#444"), lum=0.2126*c.r+0.7152*c.g+0.0722*c.b; x.fillStyle=lum>0.45?"#121216":"#ffffff"; let fs=Math.round(15*k); x.font="800 "+fs+"px Manrope, system-ui, sans-serif"; while(x.measureText(nm).width>cell-30*k&&fs>8){ fs--; x.font="800 "+fs+"px Manrope, system-ui, sans-serif"; } x.fillText(nm,px+cell/2,py+18.5*k); }
-  x.fillStyle=cl.fg; fit(t,cell-34*k,Math.round(70*k)); x.fillText(t,px+cell/2,py+cell/2+14*k);
+  x.fillStyle=cl.fg; fit(t,cell-28*k,Math.round(92*k)); x.fillText(t,px+cell/2,py+cell/2+6*k);
   x.fillStyle="#2a2a2e"; [[px+15*k,py+15*k],[px+cell-15*k,py+15*k]].forEach(p=>{ x.beginPath(); x.arc(p[0],p[1],2.4*k,0,Math.PI*2); x.fill(); });
 }
 
@@ -383,7 +378,7 @@ export function poseBike(M,i,B,st,dm){
   /* this bike's colours and mud in its slot */
   const kc=(st.kc|0)>0?(st.kc|0):0; K.kc[i]=kc;   /* (brief 115: the low 9 bits are the kick lever's, the rest the controls') */
   S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur+2*(kc>>9),Math.min(Math.max(mud,0.05),0.999)+2*(kc&511)); S0.col.needsUpdate=true;   /* (number 30: nearly clean on the gate, then the race makes it dirty) */
-  if(i<NBK){ K.U.c[i*4+3]=K.style[i]+(st.red?8:0); K.U.a[i*4+3]=D; }   /* the red plate follows st.red (V.setRed) */
+  if(i<NBK){ K.U.c[i*4+3]=K.style[i]+(st.red?8:0)+16*K.nd[i]; K.U.a[i*4+3]=D; }   /* the red plate follows st.red (V.setRed) */
   let delta=0;
   if(S0.far){ S0.far.setMatrixAt(slot,B); } else {
     const P=S0.parts, wob=(D>>8)&3; delta=steerOf(st)+barShake(D,st);   /* (a front wheel out of true shakes the bars) */

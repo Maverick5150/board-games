@@ -49,6 +49,11 @@ Pen.prototype={
   fade(c,x0,y0,x1,y1,px,py,w,h,a0,a1){ this.ink(c); this.all(x=>{ const col=x.fillStyle, m=/(\d+), ?(\d+), ?(\d+)/.exec(col), rgb=m?m[1]+","+m[2]+","+m[3]:[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)).join(","), g=x.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,"rgba("+rgb+","+(a0==null?0:a0)+")"); g.addColorStop(1,"rgba("+rgb+","+(a1==null?1:a1)+")"); x.fillStyle=g; x.fillRect(px,py,w,h); }); return this; },
   /* baked light and dark: a soft dark crease (black over everything) with a light edge beside it (white added) */
   crease(p,lw,al,dx,dy){ for(let k=3;k>0;k--) this.bez("k",p,lw*(0.45+0.55*(k-1)),al*0.42); const q=p.map((v,i)=>v+(i%2?(dy==null?lw*0.9:dy):(dx||0))), x=this.x[1]; x.save(); x.globalCompositeOperation="lighter"; x.strokeStyle="rgba(255,0,0,"+(al*0.16)+")"; x.lineWidth=lw*0.9; x.beginPath(); x.moveTo(q[0],q[1]); for(let i=2;i<q.length;i+=6) x.bezierCurveTo(q[i],q[i+1],q[i+2],q[i+3],q[i+4],q[i+5]); x.stroke(); x.restore(); return this; },
+  /* number 30, second round: a FOLD of loose cloth along a curve (x0,y0, two handles, x1,y1): sharp and dark on one side, running out softly on the other (w px wide at its middle, w < 0 = to the other side), thin at both ends, a light ridge on the sharp side */
+  fold(q,w,al){ const N=10, C=[], S=[]; for(let i=0;i<=N;i++){ const t=i/N, u=1-t, x=u*u*u*q[0]+3*u*u*t*q[2]+3*u*t*t*q[4]+t*t*t*q[6], y=u*u*u*q[1]+3*u*u*t*q[3]+3*u*t*t*q[5]+t*t*t*q[7], dx=3*(u*u*(q[2]-q[0])+2*u*t*(q[4]-q[2])+t*t*(q[6]-q[4])), dy=3*(u*u*(q[3]-q[1])+2*u*t*(q[5]-q[3])+t*t*(q[7]-q[5])), l=Math.hypot(dx,dy)||1, m=Math.pow(Math.sin(Math.PI*(0.06+0.90*t)),0.8); C.push([x,y,-dy/l*m,dx/l*m]); }
+    const cres=k=>{ const v=[]; C.forEach(c=>v.push(c[0]-c[2]*0.4,c[1]-c[3]*0.4)); for(let i=N;i>=0;i--){ const c=C[i]; v.push(c[0]+c[2]*k,c[1]+c[3]*k); } return v; };
+    for(let j=1;j<=6;j++) this.poly("k",cres(w*Math.pow(j/6,1.5)),al*0.24);
+    const v=cres(-w*0.42), x=this.x[1]; x.save(); x.globalCompositeOperation="lighter"; x.fillStyle="rgba(255,0,0,"+(al*0.13)+")"; x.beginPath(); for(let i=0;i<v.length;i+=2) i?x.lineTo(v[i],v[i+1]):x.moveTo(v[i],v[i+1]); x.fill(); x.restore(); return this; },
   texture(aniso){ const w=this.W*this.S, h=this.H*this.S, A=this.x[0].getImageData(0,0,w,h).data, B=this.x[1].getImageData(0,0,w,h).data; for(let i=0;i<A.length;i+=4) A[i+3]=B[i];
     const t=new THREE.DataTexture(new Uint8Array(A.buffer),w,h,THREE.RGBAFormat,THREE.UnsignedByteType); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=aniso||1; t.needsUpdate=true; return t; }
 };
@@ -90,7 +95,7 @@ const J_LOUD=[
 ];
 
 /* ---------------- THE SLEEVES on 48 x 112 (the outside at x 24, the front of the arm to the right; the shoulder at y 14, the elbow at y 64, the wrist at y 107) ---------------- */
-const elbow=p=>{ for(let k=0;k<4;k++) p.rect("k",1,55+k*5,15,3.2,0.75); };
+const elbow=p=>p.poly("k",[8,54,15,56,17,64,15,73,8,76,4,65],0.55);
 const S_NEW=[
   p=>{ p.fill(2); p.rect(3,0,44,48,2.5); p.rect(1,0,46.5,48,66); p.poly(2,[12,112,16,60,32,60,36,112]); },
   p=>{ p.fill(1); p.poly(2,[0,20,48,44,48,66,0,42]); p.poly(3,[0,42,48,66,48,71,0,47]); p.rect("k",0,92,48,20); },
@@ -99,18 +104,19 @@ const S_NEW=[
   p=>{ p.fill(2); p.rect("k",0,0,48,16); p.rect("w",0,36,48,5); p.rect(3,0,41,48,12); p.rect("w",0,53,48,5); },
   p=>{ p.fill(1); p.poly(2,[14,0,34,0,30,112,18,112]); p.rect(3,0,96,48,16); },
   (p,W,r)=>{ p.fill("k"); for(let k=0;k<16;k++){ const x=r()*48,y=16+r()*90,s=6+r()*12; p.poly([1,2,3,1][k%4],[x,y,x+s,y-s*0.4,x+s*0.4,y+s*0.6]); } },
-  p=>{ p.fill(1); for(let k=0;k<7;k++) p.rect(k%3===1?3:2,0,22+k*8,48,4.6-k*0.4); p.rect(2,0,0,48,14); },
+  p=>{ p.fill(1); for(let k=0;k<4;k++) p.poly(k%3===1?3:2,[8,26+k*11,38,16+k*11,38,20+k*11,8,33+k*10]); p.rect(2,0,0,48,14); },
   p=>{ p.fill(1); p.rect("k",0,48,48,64); p.rect(3,0,45,48,3); },
   p=>{ p.fill(2); p.rect("w",0,38,48,3); for(let j=0;j<5;j++) for(let i=0;i<7;i++) if((i+j)%2) p.rect(1,i*7,44+j*6,7,6); },
   p=>{ p.fill(1); p.rect(3,22,8,4,98); p.rect("k",0,86,48,26); },
   p=>{ p.fill(1); p.rect(2,0,30,48,16); p.rect(3,0,34,48,8); p.rect("w",0,28,48,2); p.rect("w",0,46,48,2); }
 ];
+const SHO=[[1,2,1,1,2,1],[2,2,1,1,1,"k"],[2,1,"k",3,2,1,"k",2,1,2,1,2]];   /* (the jersey's own shoulder, by era and layout) */
 const S_OLD=[p=>{ p.fill(1); p.rect(2,18,0,12,112); p.rect(3,15,0,2.5,112); p.rect(3,30.5,0,2.5,112); },p=>{ p.fill(2); p.rect(1,0,40,48,72); },p=>{ p.fill(1); p.rect(2,0,28,48,7); p.rect(2,0,40,48,7); },p=>{ p.fill(1); for(let k=0;k<3;k++) p.rect(k===1?3:2,0,24+k*6,48,4.6); },p=>{ p.fill(2); p.rect(3,20,0,8,112); },p=>{ p.fill(1); p.rect(2,0,92,48,20); p.rect(2,0,30,48,12); }];
 const S_LOUD=[(p,W,r)=>{ p.fill(1); for(let k=0;k<34;k++) p.circ([2,3,"w","k"][k%4],r()*48,r()*112,0.8+r()*r()*5); },p=>{ p.fill(2); for(let k=0;k<4;k++) p.poly(k%2?3:"k",[0,24+k*18,24,34+k*18,48,24+k*18,48,31+k*18,24,41+k*18,0,31+k*18]); },(p,W,r)=>{ p.fill(1); for(let k=0;k<14;k++){ const x=r()*48,y=r()*112,s=6+r()*10; p.poly([2,3,"w","k"][k%4],[x,y,x+s,y+s*0.4,x+s*0.2,y+s]); } },p=>{ p.fill(2); p.poly(3,[0,30,48,10,48,40,0,60]); p.poly("w",[0,60,48,40,48,44,0,64]); },p=>{ p.fill("k"); p.rect(1,14,0,20,112); p.rect(3,22,0,4,112); },(p,W,r)=>{ p.fill(1); for(let k=0;k<7;k++) p.poly([2,3,"w"][k%3],[0,14+k*14,48,8+k*14+r()*8,48,13+k*14+r()*8,0,20+k*14]); }];
 
 /* ---------------- THE TROUSERS on 112 x 144 (the outside of the leg at x 56, the front at x 84, the seat at x 28, the inside at both edges; the waist at y 3, the knee at y 106, the boot's top at y 137) ---------------- */
 const thigh=(p,c,t,o)=>p.word(c,t,o&&o.x||56,73,50,o&&o.h||17,Object.assign({rot:Math.PI/2,k:0},o||{}));
-const knee=(p,c,ribs)=>{ p.poly(c,[70,84,98,84,102,104,97,128,72,128,67,106]); for(let k=0;k<4;k++) p.rect("k",70,88+k*4,28,1.4,0.55); if(ribs) p.poly(ribs,[76,104,92,104,94,112,84,124,74,112]); };
+const knee=(p,c,ribs)=>{ p.poly(c,[70,84,98,84,102,104,97,128,72,128,67,106]); if(ribs) p.poly(ribs,[76,104,92,104,94,112,84,124,74,112]); };
 const waist=(p,c)=>{ p.rect("k",0,0,112,7); p.rect(c,60,1,14,5); };
 const P_NEW=[
   (p,W)=>{ p.fill(1); p.poly(2,[36,0,76,0,72,96,66,144,46,144,40,96]); p.rect(3,36,8,3,88); p.rect(3,73,8,3,88); thigh(p,"w",W[0],{edge:"k",ew:5}); knee(p,"k",2); },
@@ -120,7 +126,7 @@ const P_NEW=[
   (p,W)=>{ p.fill(2); p.rect("w",34,0,44,144); p.rect(1,38,0,36,144); thigh(p,"w",W[4],{h:20}); knee(p,"k",1); },
   (p,W)=>{ p.fill(1); p.poly(3,[40,0,74,0,70,144,48,144]); p.poly("w",[74,0,77,0,73,144,70,144]); p.poly("w",[40,0,37,0,45,144,48,144]); thigh(p,"k",W[5],{h:15}); knee(p,2,"k"); },
   (p,W,r)=>{ p.fill("k"); for(let k=0;k<30;k++){ const x=r()*112,y=10+r()*130,s=9+r()*17,a=0.9+r()*0.5; p.poly([1,2,3,1,"w"][k%5],[x,y,x+s*Math.cos(a),y+s*Math.sin(a),x+s*0.6,y+s*0.2]); } knee(p,"k",1); thigh(p,"w",W[6],{edge:"k",ew:9}); },
-  (p,W)=>{ p.fill(1); for(let k=0;k<8;k++) p.rect(k%3===1?3:2,30,16+k*10,52,6-k*0.5); knee(p,"k",2); p.word("w",W[7],56,132,30,8,{edge:"k"}); },
+  (p,W)=>{ p.fill(1); for(let k=0;k<5;k++) p.poly(k%3===1?3:2,[34,20+k*15,80,8+k*15,80,14+k*15,34,30+k*14]); knee(p,"k",2); p.word("w",W[7],56,132,30,8,{edge:"k"}); },
   (p,W,r)=>{ p.fill(2); for(let k=0;k<16;k++){ const x=r()*112,y=r()*144,q=[]; for(let j=0;j<8;j++){ const a=j/8*6.283,d=(8+r()*9); q.push(x+Math.cos(a)*d,y+Math.sin(a)*d*1.6); } p.poly(k%3?1:"k",q); } knee(p,"k",3); thigh(p,3,W[8],{edge:"k",ew:7}); },
   (p,W)=>{ p.fill(1); p.rect(2,40,0,32,144); for(let j=0;j<9;j++) for(let i=0;i<4;i++) if((i+j)%2) p.rect("k",40+i*8,86+j*7,8,7); thigh(p,"w",W[9],{h:18}); knee(p,"k",2); },
   (p,W)=>{ p.fill("k"); p.poly(1,[24,0,88,0,80,70,76,144,36,144,32,70]); p.rect(3,45,8,3,130); p.rect(3,64,8,3,130); thigh(p,"w",W[10],{h:13}); knee(p,"k",3); },
@@ -152,31 +158,38 @@ const H_OLD=[p=>{ p.fill(1); arc(p,2,10,200,0.88,1.05); },p=>{ p.fill(1); arc(p,
 /* the face's opening, the neck roll, the vents: on every helmet */
 const helmAll=p=>{ p.poly("k",[...H(17,1.1),...H(17,0.80),...H(0,0.72),...H(-14,0.74),...H(-16,1.1)]); p.poly("k",[0,82,34,86,70,84,70,96,0,96],0.85); p.poly("k",[70,30,80,24,82,28,72,34]); p.poly("k",[10,40,18,34,19,38,12,44]); };
 
-/* ---------------- THE BOOTS on 48 x 96: 1 the shell, 2 the plates, 3 the accents; the outside at x 24, the shin at x 36, the calf at x 12; the straps at y 16, 32, 47, 63, the ankle at y 76, the sole from y 92 ---------------- */
+/* ---------------- THE BOOTS on 48 x 96: 1 the shell, 2 the plates, 3 the accents; the outside at x 24, the shin at x 36, the calf at x 12, the inside at both edges; the model's three straps at y 18, 36, 55, the ankle at y 74, the sole from y 91 ---------------- */
 const boot=(p,i,old)=>{ p.fill(1);
-  if(old){ p.rect(2,30,8,12,60); p.rect("k",0,0,48,9); [16,32,47,63].forEach(y=>{ p.rect("k",18,y-2.4,30,4.8); p.rect("w",22,y-2,5,4); }); p.rect("k",0,86,48,10); return; }
-  p.poly(2,[30,9,43,9,44,40,42,66,30,66,28,40]); p.poly(i%3===1?3:"k",[32,14,41,14,40,24,33,24]); p.rect("k",29,40,15,2); p.rect("k",29,52,15,2);   /* the shin plate, its joints */
-  p.poly(i%2?3:2,[4,10,17,10,14,52,18,72,4,72]); p.rect("k",0,0,48,8); p.rect(3,0,8,48,2.2);                                                      /* the calf guard, the collar */
-  p.circ(2,24,74,8.5); p.circ("k",24,74,5); p.circ(3,24,74,2.6);                                                                                  /* the ankle's hinge */
-  [16,32,47,63].forEach((y,k)=>{ p.rect("k",13,y-1.9,24,3.8,0.72); p.rect(k===1?3:0.5,20,y-2.6,7,5.2); p.rect("k",22,y-1.0,3,2); });                 /* straps and buckles */
-  p.poly(2,[30,80,48,80,48,90,28,90]); p.rect("k",0,90,48,6); };
+  if(old){ p.rect(2,30,8,12,60); p.rect("k",0,0,48,9); [16,32,47,63].forEach(y=>{ p.rect("k",18,y-2.4,30,4.8,0.7); p.rect("w",22,y-2,5,4); }); p.rect("k",0,86,48,10); p.fade("k",0,0,9,0,0,0,9,96,0.7,0); return; }
+  p.poly(2,[29,8,44,8,45,34,43,58,39,72,33,68,29,42]); p.line("k",[29,8,29,42,33,68,39,72],0.9,0.45);                                       /* one big smooth plate over the shin */
+  p.fade("k",29,0,34,0,29,8,5,62,0.42,0); p.fade("k",45,0,40,0,40,8,5,62,0.45,0); p.fade("w",36,0,38.5,0,36,14,2.5,40,0,0.55); p.fade("w",41,0,38.5,0,38.5,14,2.5,40,0,0.55);   /* round: it falls away at both sides, one long light down its middle */
+  p.poly(i%2?2:1,[10,12,18,12,17,50,20,66,10,66]); if(i%3) p.poly(3,[16,60,28,60,26,68,18,68]);                                               /* the calf's plate, a small accent over the ankle */
+  p.rect("k",0,0,48,6,0.85); p.rect(3,0,6,48,1.6);                                                                                            /* the gaiter, its edge */
+  p.circ(2,24,75,7.5); p.ring("k",24,75,7.5,0.8,0,6.283,0.5); p.circ("k",24,75,2.2,0.7);                                                       /* the ankle's hinge */
+  [18,36,55].forEach(y=>p.fade("k",0,y+1,0,y+7,15,y+1,18,6,0.55,0));                                                                           /* the soft shadow under each buckle (the straps are the model's) */
+  p.fade("k",0,64,0,80,8,64,40,16,0,0.22); p.poly(i%3===1?3:2,[31,82,42,82,45,89,29,89],0.9);                                                 /* the bend over the instep, the toe */
+  p.fade("k",3,0,13,0,0,6,13,90,0.86,0); p.rect("k",0,6,3,90,0.86); p.fade("k",48,0,44,0,44,6,4,90,0.80,0);                                    /* the inner side: dark leather against the engine */
+  p.fade("k",0,86,0,91,0,86,48,5,0,0.6); p.rect("k",0,91,48,5); };
 
 /* ---------------- light and dark baked once, laid over every layout: folds, seams, the shade under the arms, between the legs and under the helmet ---------------- */
-function shadeCell(p,ox,oy){
+function shadeCell(p,ox,oy,n){
+  const r=rng(n*131+7), jit=(q,d)=>q.map(v=>v+(r()-0.5)*2*d), F=(L,al,d)=>L.forEach(c=>p.fold(jit(c.slice(0,8),d),c[8]*(0.85+0.4*r()),al*(c[9]||1)*(0.8+0.4*r())));   /* (every layout hangs a little differently) */
   for(const k of ["JF","JB"]){ p.at(ox,oy,REG[k]); const b=k==="JB";
-    p.fade("k",0,0,18,0,0,0,18,112,0.72,0); p.fade("k",104,0,86,0,86,0,18,112,0.72,0);          /* the sides, where the arms keep the light off */
-    p.fade("k",0,0,0,b?10:20,0,0,104,b?10:20,b?0.55:0.72,0);                                    /* under the helmet and the chin */
-    p.fade("k",0,96,0,110,0,96,104,16,0,0.5);
-    for(const s of [0,1]){ const m=x=>s?104-x:x, c=a=>a.map((v,i)=>i%2?v:m(v));                  /* folds from the armpit across the ribs, the gathers at the waist */
-      p.crease(c([8,34,20,40,28,50,30,64]),2.6,0.62); p.crease(c([8,46,18,54,24,66,24,80]),2.8,0.66); p.crease(c([10,62,20,72,34,78,46,76]),2.6,0.55); p.crease(c([14,78,26,88,40,90,56,86]),3.0,0.60); p.crease(c([12,92,26,98,44,99,60,95]),2.6,0.52);
-      if(!b) p.crease(c([20,20,26,28,30,38,30,48]),2.2,0.40); else { p.crease(c([14,18,24,24,34,26,46,22]),2.6,0.38); p.crease(c([50,30,48,46,49,62,51,82]),2.0,0.24); } }
-    p.line("k",[52-46,14,52-40,60,52-37,106],0.8,0.7); p.line("k",[52+46,14,52+40,60,52+37,106],0.8,0.7); p.rect("k",0,104.5,104,1.2,0.8); p.end(); }
-  p.at(ox,oy,REG.SL); p.fade("k",0,0,13,0,0,0,13,112,0.75,0); p.fade("k",48,0,38,0,38,0,10,112,0.70,0);
-  [[2,26,14,30,30,30,46,24],[2,38,16,44,32,42,46,34],[0,52,14,58,30,57,48,50],[0,66,16,66,34,70,48,64],[2,76,18,80,32,82,46,74],[4,90,18,93,32,95,46,90],[2,100,16,103,32,104,46,100]].forEach((c,i)=>p.crease(c,2.6,i===2||i===3?0.72:0.50)); p.rect("k",0,103,48,1,0.7); p.end();
-  p.at(ox,oy,REG.PT); p.fade("k",0,0,22,0,0,0,22,144,0.80,0); p.fade("k",112,0,94,0,94,0,18,144,0.78,0); p.fade("k",0,6,0,20,0,6,112,16,0.55,0); p.fade("k",0,126,0,142,0,126,112,18,0,0.6);
-  [[112,14,96,22,80,28,62,22],[112,24,96,34,78,42,62,40],[4,20,18,30,34,32,50,24],[0,34,16,44,30,48,46,44],[104,56,92,62,80,66,70,62],[2,94,16,100,30,102,44,98],[2,104,16,108,32,110,48,106],[4,116,18,118,32,120,46,116],[62,126,76,132,90,133,106,128],[20,130,34,136,50,137,64,134],[30,64,40,72,50,76,62,74]].forEach((c,i)=>p.crease(c,3.0,i>4&&i<8?0.72:0.56));
-  p.line("k",[36,6,38,70,42,144],0.8,0.6); p.line("k",[76,6,74,70,66,86,66,130],0.8,0.6); p.end();
-  p.at(ox,oy,REG.BT); p.fade("k",0,0,9,0,0,0,9,96,0.7,0); p.fade("k",48,0,43,0,43,0,5,96,0.5,0); [[4,68,18,71,30,71,46,67],[6,78,18,80,32,82,46,76]].forEach(c=>p.crease(c,2.2,0.6)); p.fade("k",0,84,0,96,0,84,48,12,0,0.6); p.end();
+    p.fade("k",0,0,14,0,0,16,14,96,0.62,0); p.fade("k",104,0,90,0,90,16,14,96,0.62,0);           /* the sides, where the arms keep the light off */
+    p.fade("k",0,4,0,b?9:14,24,4,56,b?5:10,b?0.35:0.60,0);                                       /* right under the chin and the helmet only */
+    p.rect(b?2:3,0,0,104,3.2); p.rect("k",0,3.2,104,0.9,0.55);                                   /* the collar: a thin ribbed band */
+    p.fade("k",0,98,0,110,0,98,104,14,0,0.35);
+    /* cloth pulled from the armpits across the ribs, a sag over the belly / the small of the back, the hem's own waves: no two alike, nothing goes all the way round */
+    F(b?[[9,26,18,30,30,30,42,24,4.5,0.7],[95,30,86,36,74,36,64,30,4,0.6],[10,44,20,56,26,66,27,82,-5.5,1],[94,40,86,52,80,66,80,78,6,1],[14,70,30,84,46,86,62,80,6.5,1.1],[92,84,74,92,60,93,48,88,-6,1],[20,92,34,99,50,99,60,94,5,0.9],[50,34,47,48,49,62,46,80,3.5,0.5]]
+       :[[9,30,20,38,28,50,31,66,-5,1],[95,34,84,42,78,52,74,64,5,1],[12,52,24,62,40,66,52,62,5.5,0.8],[91,58,80,70,66,75,52,72,6,1],[14,76,30,88,46,90,60,84,-6.5,1.1],[90,82,76,94,62,97,46,93,6,1],[24,96,40,102,56,101,70,97,4,0.8],[30,16,36,24,38,30,36,40,3,0.5]],b?0.72:0.78,2.2);
+    p.line("k",[6,14,9,60,14,106],0.8,0.45); p.line("k",[98,14,95,60,90,106],0.8,0.45); p.rect("k",0,104.5,104,1.2,0.7); p.end(); }
+  /* the sleeve: gathered in the crook of the arm (x 36, y 64), dragged across the outside, bunched over the glove; the back of the arm nearly smooth */
+  p.at(ox,oy,REG.SL); p.fade("k",0,0,11,0,0,0,11,112,0.62,0); p.fade("k",48,0,40,0,40,0,8,112,0.55,0);
+  F([[44,20,36,24,28,34,24,46,4,0.8],[40,64,34,56,26,48,18,44,-5,1.2],[41,62,34,60,27,60,16,66,4.5,1.0],[41,67,35,72,28,80,24,92,5.5,1.3],[43,70,40,80,39,88,33,98,4,0.8],[8,28,14,36,16,44,13,54,3.5,0.6],[10,84,18,92,28,95,38,91,4.5,0.9],[14,99,22,103,30,103,36,99,-3.5,1.0],[30,30,34,38,38,44,45,47,3.5,0.7]],0.84,1.8); p.rect("k",0,104,48,1,0.6); p.end();
+  /* the trousers: from the hip's fold across the thigh, a bag above the knee, a deep gather behind it (x 28, y 106), broken over the boot */
+  p.at(ox,oy,REG.PT); p.fade("k",0,0,18,0,0,0,18,144,0.70,0); p.fade("k",112,0,98,0,98,0,14,144,0.66,0); p.fade("k",0,6,0,16,0,6,112,12,0.5,0); p.fade("k",0,130,0,143,0,130,112,14,0,0.5);
+  F([[106,12,92,16,76,26,64,42,6.5,1.1],[106,22,96,34,88,44,84,60,5.5,0.9],[8,22,20,36,34,42,48,38,6.5,1.0],[14,46,24,56,36,60,46,56,-5,0.7],[22,104,32,94,42,84,56,78,-6.5,1.2],[20,106,34,104,44,106,58,100,5,1.0],[22,109,34,116,44,126,48,136,6.5,1.2],[100,72,90,82,78,86,64,82,6,1.1],[62,122,74,132,88,133,102,126,5,1.0],[26,128,38,136,52,137,66,131,-4.5,0.9],[60,48,58,58,61,68,58,78,4,0.6]],0.84,2.6);
+  p.line("k",[36,6,38,70,42,144],0.8,0.45); p.line("k",[76,6,74,70,66,86,66,130],0.8,0.45); p.end();
   p.at(ox,oy,REG.HE); p.fade("k",0,62,0,96,0,62,96,34,0,0.6); { const x=p.x[1]; x.save(); x.globalCompositeOperation="lighter"; const g=x.createRadialGradient(44,18,2,44,18,34); g.addColorStop(0,"rgba(255,0,0,.13)"); g.addColorStop(1,"rgba(255,0,0,0)"); x.fillStyle=g; x.fillRect(0,0,96,70); x.restore(); } p.end();
 }
 
@@ -188,7 +201,7 @@ export function gearTexture(year,scale){
   const p=new Pen(CELL*COLS,CELL*ROWS,S), J=[J_OLD,J_LOUD,J_NEW][era], SL=[S_OLD,S_LOUD,S_NEW][era], P=[P_OLD,P_LOUD,P_NEW][era], HM=era===0?H_OLD:H_NEW;
   for(let i=0;i<12;i++){ const ox=(i%COLS)*CELL, oy=Math.floor(i/COLS)*CELL, r=rng(977*(i+1)+era*31), n=J.length, k=i%n, W=WORDS.map((w,q)=>WORDS[(q+i+(i>=n?5:0))%12]); p.perm=i>=n?[2,0,1]:[0,1,2];   /* (six old layouts, six loud ones: the second six are the same cut in the colours turned round, with other words) */
     p.at(ox,oy,REG.JF); J[k](p,false,W,r); p.end(); p.at(ox,oy,REG.JB); J[k](p,true,W,r); p.end();
-    p.at(ox,oy,REG.SL); SL[k](p,W,r); if(era!==1) elbow(p); p.end();
+    p.at(ox,oy,REG.SL); SL[k](p,W,r); p.poly(SHO[era][k%SHO[era].length],[0,0,48,0,48,24,36,17,24,11,12,15,0,22]); p.line("k",[0,22,12,15,24,11,36,17,48,24],0.8,0.4); if(era!==1) elbow(p); p.end();
     p.at(ox,oy,REG.PT); P[k](p,W,r); waist(p,3); p.end();
     p.perm=[0,1,2];
     p.at(ox,oy,REG.HE); HM[i%HM.length](p,W,r); helmAll(p); p.end();
@@ -197,7 +210,7 @@ export function gearTexture(year,scale){
     p.at(ox,oy,REG.ST); p.fill([3,"k",2,"w"][i%4]); p.rect(i%4===3?3:"w",0,0,96,3); p.rect(i%4===3?3:"w",0,21,96,3); p.word(i%4===1?3:i%4===3?"k":"w",W[4],48,12,56,11,i%4===1?null:{edge:i%4===3?"w":"k",ew:5}); p.end();
     p.at(ox,oy,REG.GL); p.fill("k"); p.poly([1,3,2][i%3],[5,0,43,0,40,14,8,14]); p.poly("w",[14,3,34,3,32,7,16,7]); for(let q=0;q<4;q++) p.rect([3,"w",1][i%3],6+q*9.6,16,7,6); p.end();
     p.at(ox,oy,REG.CH); p.fill([1,2,1,3][i%4]); p.rect("k",0,19,48,5); p.poly([3,1,2,"k"][i%4],[0,12,48,6,48,12,0,18]); p.rect("k",38,6,10,8); p.end();
-    shadeCell(p,ox,oy); }
+    shadeCell(p,ox,oy,i+12*era); }
   return (TEX[key]=p.texture(1));
 }
 
@@ -228,14 +241,14 @@ export const BREG={R:[0,0,208,96],L:[208,0,208,96],FF:[416,0,96,64],RF:[416,64,9
 const SHROUD=[0.46,0.98,0.40,0.80,0.25,0.62,0.05,0.80,-0.16,0.85,-0.16,0.91,0.05,1.00,0.22,1.02], PANEL=[-0.09,0.91,-0.42,0.74,-0.54,0.78,-0.68,0.87,-0.66,1.0,-0.30,0.94];
 /* sp: a shape in metres; wd: a word in metres (it reads the right way on both sides) */
 const SIDES=[
-  (sp,wd,W)=>{ sp("k",[0.46,0.90,0.36,0.835,0.24,0.79,0.12,0.815,0.02,0.85,0.02,0.60,0.46,0.60]); sp("w",[0.46,0.925,0.36,0.858,0.24,0.812,0.12,0.835,0.00,0.868,0.02,0.85,0.12,0.815,0.24,0.79,0.36,0.835,0.46,0.90]); wd("w","WAR",0.305,0.905,0.20,0.066,0.16); wd("w","WAR",0.262,0.745,0.13,0.050,0.5); sp("k",[-0.09,0.92,-0.30,0.90,-0.30,0.80]); },
-  (sp,wd,W)=>{ sp(2,[0.46,1.02,0.30,1.02,0.10,0.80,0.24,0.60,0.46,0.60]); sp(3,[0.30,1.02,0.26,1.02,0.055,0.80,0.10,0.80]); wd("k","WAR",0.292,0.845,0.17,0.085,0.32); sp(3,[-0.30,1.0,-0.24,1.0,-0.36,0.70,-0.42,0.70]); sp(2,[-0.60,1.02,-0.68,1.02,-0.68,0.80,-0.55,0.76]); },
-  (sp,wd,W)=>{ sp(3,[0.46,0.60,0.46,0.86,0.10,0.90,-0.16,0.86,-0.16,0.60]); sp(2,[0.46,0.86,0.46,0.895,0.10,0.925,-0.16,0.880,-0.16,0.86,0.10,0.90]); sp("k",[0.46,0.60,0.46,0.74,0.20,0.80,0.10,0.60]); wd("w","ROOST",0.245,0.832,0.25,0.062,0.10); sp(3,[-0.09,0.92,-0.68,0.86,-0.68,0.70,-0.09,0.70]); },
-  (sp,wd,W)=>{ for(let k=0;k<4;k++) sp(k%2?2:"k",[0.46-k*0.11,1.02,0.42-k*0.11,1.02,0.25-k*0.10,0.60,0.33-k*0.10,0.60]); sp("k",[0.46,0.80,0.20,0.66,0.10,0.60,0.46,0.60]); wd("w","PINNED",0.265,0.900,0.26,0.058,0.10); sp(2,[-0.09,0.94,-0.68,0.98,-0.68,0.95,-0.09,0.905]); }
+  (sp,wd,W)=>{ sp("k",[0.46,0.96,0.30,0.935,0.12,0.915,0.02,0.90,0.02,0.60,0.46,0.60]); sp("w",[0.46,0.985,0.30,0.958,0.12,0.938,-0.16,0.915,-0.16,0.895,0.02,0.90,0.12,0.915,0.30,0.935,0.46,0.96]); wd("w","WAR",0.272,0.843,0.215,0.125,0.16); sp("k",[-0.09,0.92,-0.30,0.90,-0.30,0.80]); },
+  (sp,wd,W)=>{ sp(2,[0.46,1.02,0.30,1.02,0.08,0.80,0.20,0.60,0.46,0.60]); sp(3,[0.30,1.02,0.25,1.02,0.030,0.80,0.08,0.80]); wd("k","WAR",0.274,0.850,0.212,0.130,0.20); sp(3,[-0.30,1.0,-0.24,1.0,-0.36,0.70,-0.42,0.70]); sp(2,[-0.60,1.02,-0.68,1.02,-0.68,0.80,-0.55,0.76]); },
+  (sp,wd,W)=>{ sp(3,[0.46,0.60,0.46,0.92,0.10,0.94,-0.16,0.89,-0.16,0.60]); sp(2,[0.46,0.92,0.46,0.955,0.10,0.965,-0.16,0.905,-0.16,0.89,0.10,0.94]); wd("w","ROOST",0.243,0.862,0.275,0.105,0.10); sp("k",[0.46,0.60,0.46,0.70,0.24,0.76,0.10,0.60]); sp(3,[-0.09,0.92,-0.68,0.86,-0.68,0.70,-0.09,0.70]); },
+  (sp,wd,W)=>{ sp("k",[0.46,1.02,0.38,1.02,0.14,0.60,0.46,0.60]); sp(2,[0.38,1.02,0.31,1.02,0.07,0.60,0.14,0.60]); sp(2,[0.27,1.02,0.235,1.02,0.0,0.60,0.035,0.60]); wd(2,"13",0.335,0.835,0.115,0.150,0.10); sp(2,[-0.09,0.94,-0.68,0.98,-0.68,0.95,-0.09,0.905]); }
 ];
 /* before 1986: plain plastics, a stripe and a word on the tank */
-const SIDES_OLD=[(sp,wd,W)=>{ sp(2,[0.46,0.93,-0.16,0.89,-0.16,0.86,0.46,0.88]); wd("w",W[0],0.16,0.84,0.24,0.040,0); },(sp,wd,W)=>{ sp("k",[0.46,0.80,-0.16,0.84,-0.16,0.60,0.46,0.60]); wd("w",W[4],0.17,0.89,0.26,0.044,0); },(sp)=>{ sp(2,[0.46,0.95,-0.16,0.90,-0.16,0.88,0.46,0.92]); sp("k",[0.46,0.90,-0.16,0.865,-0.16,0.845,0.46,0.87]); },(sp,wd,W)=>{ sp(2,[0.40,0.93,0.02,0.915,0.02,0.845,0.36,0.80]); wd("k",W[2],0.18,0.870,0.24,0.042,0); }];
-const LIVT={};
+const SIDES_OLD=[(sp,wd,W)=>{ sp(2,[0.46,0.93,-0.16,0.89,-0.16,0.86,0.46,0.88]); wd("w",W[0],0.16,0.82,0.30,0.070,0); },(sp,wd,W)=>{ sp("k",[0.46,0.80,-0.16,0.84,-0.16,0.60,0.46,0.60]); wd("w",W[4],0.17,0.89,0.30,0.070,0); },(sp)=>{ sp(2,[0.46,0.95,-0.16,0.90,-0.16,0.88,0.46,0.92]); sp("k",[0.46,0.90,-0.16,0.865,-0.16,0.845,0.46,0.87]); },(sp,wd,W)=>{ sp(2,[0.40,0.93,0.02,0.915,0.02,0.845,0.36,0.80]); wd("k",W[2],0.18,0.868,0.29,0.062,0); }];
+const LIVT={}, ridge=p=>{ for(const y of [23,39]) p.rect("k",4,y,88,2,0.42); p.fade("w",0,25,0,32,4,25,88,7,0,0.22); p.fade("w",0,39,0,32,4,32,88,7,0,0.22); p.fade("k",0,41,0,64,4,41,88,23,0.05,0.35); p.fade("k",0,23,0,0,4,0,88,23,0.05,0.35); };   /* the raised rib of a pressed fender */
 export function liveryTexture(year,scale){
   const old=eraOf(year)===0, S=scale||1, key=(old?"o":"n")+S; if(LIVT[key]) return LIVT[key]; const p=new Pen(BL.W,BL.H*4,S), D=old?SIDES_OLD:SIDES;
   for(let i=0;i<4;i++){ const oy=i*BL.H, W=WORDS.map((w,q)=>WORDS[(q*5+i*3)%12]);
@@ -244,8 +257,8 @@ export function liveryTexture(year,scale){
       /* the light and the dark of pressed plastic: a bright shoulder, a darker lower edge, the gap between the shroud and the panel, bolts */
       const x=p.x[1]; x.save(); x.globalCompositeOperation="lighter"; x.fillStyle="rgba(255,0,0,.07)"; x.beginPath(); [[0.46,0.97],[0.20,0.985],[-0.16,0.915],[-0.16,0.900],[0.20,0.955],[0.46,0.935]].forEach((q,k)=>k?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1]))); x.fill(); x.restore();
       p.fade("k",0,Y(0.80),0,Y(0.62),0,Y(0.80),208,45,0,0.55); p.line("k",[X(-0.150),Y(1.0),X(-0.150),Y(0.78)],1.6,0.9); [[0.205,0.955],[0.375,0.79],[-0.02,0.875],[-0.20,0.875]].forEach(q=>{ p.circ("k",X(q[0]),Y(q[1]),2.2,0.8); p.circ(0.55,X(q[0]),Y(q[1]),1.3); }); p.end(); }
-    p.at(0,oy,BREG.FF); p.fill(1); if(!old){ [()=>{ p.rect("k",0,0,22,64); p.rect("w",22,0,3,64); p.poly("k",[96,22,70,26,70,38,96,42]); p.word("w",W[0],46,32,34,9,{rot:Math.PI/2,k:0}); },()=>{ p.rect(2,0,20,96,24); p.word("k",W[1],48,32,40,14,{rot:Math.PI/2,k:0}); p.rect(3,86,0,10,64); },()=>{ p.poly(3,[0,0,70,0,96,24,96,40,70,64,0,64]); p.poly(1,[0,8,60,8,84,32,60,56,0,56]); p.word("w",W[2],40,32,36,10,{rot:Math.PI/2,k:0}); },()=>{ p.poly("k",[96,0,96,14,30,32,96,50,96,64,60,64,0,38,0,26,60,0]); p.poly(2,[96,14,96,20,42,32,96,44,96,50,30,32]); }][i](); } p.fade("k",0,0,0,9,0,0,96,9,0.45,0); p.fade("k",0,64,0,55,0,55,96,9,0.45,0); p.rect("k",12,31,74,1.4,0.35); p.end();
-    p.at(0,oy,BREG.RF); p.fill(1); if(!old){ [()=>{ p.poly("k",[0,14,60,26,60,38,0,50]); p.rect("k",84,0,12,64); },()=>{ p.rect(2,0,22,96,20); p.rect(3,0,18,96,4); p.rect(3,0,42,96,4); },()=>{ p.rect(3,0,0,40,64); p.poly(3,[40,0,60,32,40,64]); p.word("w",W[2],72,32,40,9,{rot:-Math.PI/2,k:0}); },()=>{ p.poly("k",[0,0,96,20,96,44,0,64]); p.poly(2,[0,10,96,26,96,38,0,54]); }][i](); } p.fade("k",0,0,26,0,0,0,26,64,0.7,0); p.fade("k",0,0,0,9,0,0,96,9,0.45,0); p.fade("k",0,64,0,55,0,55,96,9,0.45,0); p.end();
-    p.at(0,oy,BREG.GU); p.fill(1); if(!old){ p.rect([3,2,"k",2][i],0,0,46,32); p.poly("w",[46,0,52,0,62,32,56,32]); p.word(i===1?"k":"w",W[5],128,16,96,13,{k:-0.2}); } p.fade("k",150,0,208,0,150,0,58,32,0,0.45); p.end(); }
+    p.at(0,oy,BREG.FF); p.fill(1); if(!old){ [()=>{ p.rect("k",0,0,22,64); p.rect("w",22,0,3,64); p.poly("k",[96,22,70,26,70,38,96,42]); p.word("w",W[0],50,32,46,17,{rot:-Math.PI/2,k:0}); },()=>{ p.rect(2,0,20,96,24); p.word("k",W[1],52,32,44,20,{rot:-Math.PI/2,k:0}); p.rect(3,86,0,10,64); },()=>{ p.poly(3,[0,0,70,0,96,24,96,40,70,64,0,64]); p.poly(1,[0,8,60,8,84,32,60,56,0,56]); p.word("w",W[2],42,32,42,17,{rot:-Math.PI/2,k:0}); },()=>{ p.poly("k",[96,0,96,14,30,32,96,50,96,64,60,64,0,38,0,26,60,0]); p.poly(2,[96,14,96,20,42,32,96,44,96,50,30,32]); }][i](); } p.fade("k",0,0,0,9,0,0,96,9,0.45,0); p.fade("k",0,64,0,55,0,55,96,9,0.45,0); ridge(p); p.end();
+    p.at(0,oy,BREG.RF); p.fill(1); if(!old){ [()=>{ p.poly("k",[0,14,60,26,60,38,0,50]); p.rect("k",84,0,12,64); },()=>{ p.rect(2,0,22,96,20); p.rect(3,0,18,96,4); p.rect(3,0,42,96,4); },()=>{ p.rect(3,0,0,40,64); p.poly(3,[40,0,60,32,40,64]); p.word("w",W[2],72,32,46,14,{rot:-Math.PI/2,k:0}); },()=>{ p.poly("k",[0,0,96,20,96,44,0,64]); p.poly(2,[0,10,96,26,96,38,0,54]); }][i](); } ridge(p); p.fade("k",0,0,22,0,0,0,22,64,0.80,0); p.fade("k",84,0,96,0,84,0,12,64,0,0.35); p.fade("k",0,0,0,9,0,0,96,9,0.45,0); p.fade("k",0,64,0,55,0,55,96,9,0.45,0); p.end();
+    p.at(0,oy,BREG.GU); p.fill(1); if(!old){ p.rect([3,2,"k",2][i],0,0,46,32); p.poly("w",[46,0,52,0,62,32,56,32]); p.word(i===1?"k":"w",W[5],128,16,104,17,{k:-0.2}); } p.fade("k",150,0,208,0,150,0,58,32,0,0.45); p.end(); }
   return (LIVT[key]=p.texture(1));
 }

@@ -16,7 +16,7 @@ export const AP_VERT_SET=`
 #ifdef MX_APPAREL
  vApP=position; vApI=vec4(aFx.w,aInstC.x,aInstC.y,aInstA.x); vApT=aInstA.yzw; vApA=aInstB; vApN=aInstC.zw;
  { float q=aInstD.w; vec3 e=vec3(mod(q,256.0),mod(floor(q/256.0),256.0),floor(q/65536.0))/255.0; vApC=e*e; }   /* (the third colour, packed: r3d-gear.js packRGB) */
- vApD=aInstD.x;   /* (vApD: brief 82, the dirt on the goggle lens 0..1) */
+ vApD=aFx.w>5.5?aInstD.x:mxBd;   /* (vApD: on the helmet the dirt on the goggle lens 0..1 (brief 82), on the body how far the joint is bent) */
 #endif
 `;
 
@@ -37,6 +37,8 @@ float apN2(vec2 x){ vec2 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(m
 float apBand(float d,float a,float b,float fw){ return smoothstep(a-fw,a+fw,d)*(1.0-smoothstep(b-fw,b+fw,d)); }
 /* one read of the atlas: reg = the region in its cell (px), q = the place in it (0..1), d = atlas px a screen pixel, lay = the layout */
 vec4 apTex(vec4 reg,vec2 q,float d,int lay){ vec2 e=min(vec2(0.5*d),reg.zw*0.45), px=reg.xy+clamp(q*reg.zw,e,reg.zw-e)+${f2(CELL)}*vec2(float(lay-(lay/${COLS})*${COLS}),float(lay/${COLS})); return textureLod(uGear,px*vec2(${(1/(CELL*COLS)).toFixed(9)},${(1/(CELL*ROWS)).toFixed(9)}),log2(d)+uGearL); }
+/* cloth: the baked folds (what is missing of the four weights) deepen where the joint closes (k > 0) and are pulled flat where it stretches (k < 0) */
+vec3 apCloth(vec4 g,vec3 a,vec3 b,vec3 c,float k){ return ((a*g.r+b*g.g+c*g.b)*0.84+vec3(0.70,0.71,0.73)*g.a)*max(0.12,1.0-(1.0-min(1.0,g.r+g.g+g.b+g.a))*k)+vec3(0.0085); }
 vec3 apMix(vec4 g,vec3 a,vec3 b,vec3 c){ return (a*g.r+b*g.g+c*g.b)*0.84+vec3(0.70,0.71,0.73)*g.a+vec3(0.0085); }
 #endif
 `;
@@ -52,17 +54,17 @@ const AP_FS_COLOR=`
   vec3 HA=hp==0?C1:(hp==1?C2:C3), HB=hp==0?C2:C1, HC=hp==2?C2:C3; float dk=1.0-smoothstep(0.02,0.09,max(max(vc.r,vc.g),vc.b));   /* (the modelled dark parts stay: vents, the padding, the sole) */
   #ifndef MX_APPAREL_HELMET
    if(part<0.5){ bool bk=P.x<0.008; vec2 q=vec2(bk?0.5+P.z/${f2(MAP.JW)}:0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)});
-     c=apMix(apTex(bk?${v4(REG.JB)}:${v4(REG.JF)},q,dd,lay),C1,C2,C3);
+     c=apCloth(apTex(bk?${v4(REG.JB)}:${v4(REG.JF)},q,dd,lay),C1,C2,C3,vApD*(bk?-0.8:2.0));
      vec2 n=bk?vec2(0.5+P.z/${f2(NUMB.BW*2)},(P.y-${f2(NUMB.BY)})/${f2(NUMB.BH)}):vec2(0.5-P.z/${f2(NUMB.FW*2)},(P.y-${f2(NUMB.FY)})/${f2(NUMB.FH)}*${f2(NUMB.FV)});
      if(n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<(bk?0.99:${f2(NUMB.FV)})){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z*(bk?${f2(1/(NUMB.BW*2))}:${f2(1/(NUMB.FW*2))}),1.0)));
        float fold=0.80+0.20*smoothstep(0.0,0.5,dot(c,vec3(0.5))); c=mix(c,t.rgb*0.80*fold,t.a); }
      apGl=0.030; apGp=7.0; }
-   else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; c=apMix(apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),C1,C2,C3); apGl=0.030; apGp=7.0; }
+   else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; c=apCloth(apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; }
    else if(part<2.5){ vec2 q=vec2(0.5+(az-0.215)*10.0*(P.z<0.0?-1.0:1.0),(-0.040-P.y)/0.115); vec4 g=apTex(${v4(REG.GL)},q,dd,lay); c=mix(vec3(0.016),apMix(g,C1,C2,C3),smoothstep(0.000,0.010,P.x)); }
    else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5; if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
-     bool sw=((sty>>12)&1)==1; c=apMix(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3); apGl=0.05; apGp=10.0; }
+     bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
    else if(part<4.5){ float a=atan(P.x-0.010,az-0.095)*0.1591549+0.5; vec3 W=vec3(0.80,0.81,0.83), K=vec3(0.030,0.031,0.036);
-     vec3 m=bt==0?W:(bt==1?K:(bt==2?C3:W)), e=bt==0?vec3(0.10,0.105,0.12):(bt==1?vec3(0.42,0.43,0.45):(bt==2?W:C2));
+     vec3 m=bt==0?W:(bt==1?K*2.0:(bt==2?C3:W)), e=bt==0?vec3(0.46,0.47,0.50):(bt==1?vec3(0.17,0.175,0.19):(bt==2?W:C2));
      float vk=smoothstep(0.05,0.20,max(max(vc.r,vc.g),vc.b)); c=mix(vc,apMix(apTex(${v4(REG.BT)},vec2(a,(${f2(MAP.BT)}-P.y)/${f2(MAP.BH)}),dd,lay),m,e,C3),vk); apGl=0.16*vk; apGp=26.0; }
    else if(part<5.5) c=vc;
    else
@@ -76,6 +78,9 @@ const AP_FS_COLOR=`
      c=t*(0.10+0.30*g)+mix(t,vec3(0.9),0.45)*b*(0.35+0.40*smoothstep(-0.02,0.09,P.z*(sty>127?1.0:-1.0))); apGl=1.1; apGp=90.0; }
    else if(part<10.5){ c=mix(apMix(apTex(${v4(REG.CH)},vec2((P.x-0.02)*5.0,(0.702-P.y)*10.0),dd,hel),HA,HB,HC),vc,dk); apGl=0.40; apGp=60.0; }
    else c=mix(mix(vec3(0.018),HC*0.5,0.35),vc,dk);
+  #ifndef MX_APPAREL_HELMET
+   if(part>3.5&&part<4.5) c=mix(c,vec3(0.150,0.100,0.062),0.10+0.26*smoothstep(-0.72,-0.96,P.y));   /* (nobody's boots are clean, not even on the gate) */
+  #endif
   float wgt=1.0;   /* where the dirt lands: the boots and the shins first, then the seat, the forearms, the chin bar */
   #ifdef MX_APPAREL_HELMET
    wgt=(part>7.5&&part<9.5)?0.07:((part>9.5&&part<10.5)||(part>6.5&&part<7.5))?0.34:0.20;
@@ -122,7 +127,7 @@ const AP_FS_COLOR=`
     if(part>8.5&&part<9.5){ float k=clamp(vApD*0.92+smoothstep(0.1,0.8,vApD)*0.2,0.0,0.88); c=mix(c,vec3(0.17,0.115,0.07)+0.05*vApD,k); apMk=k; }   /* brief 82: the lens under dirt, flat (the Fire TV tier and the thin pack: a brown that grows, no speckle) */
    #endif
    /* the dirt, cheaply: one step of noise for the patches, crossed waves for the crumbs in them, a film of dust between them */
-   { float md=clamp(mud,0.0,1.0)*wgt; if(md>0.004){ float n=apN2(vec2(P.x*29.0+P.z*33.0,P.y*37.0-P.x*13.0+P.z*9.0)+vApI.w*1.7)*0.82+0.09+0.09*sin(P.y*211.0+P.x*97.0)*sin(P.x*173.0-P.z*149.0), th=1.05-md*1.02;
+   { float md=clamp(mud,0.0,1.0)*wgt; if(md>0.004){ float n0=apN2(vec2(P.x*29.0+P.z*33.0,P.y*37.0-P.x*13.0+P.z*9.0)+vApI.w*1.7), n=n0*0.86+0.07+0.07*sin(P.y*131.0+P.x*57.0+n0*17.0), th=1.05-md*1.02;
      float k=smoothstep(th-0.30,th+0.22,n); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),md*0.42); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.86); } }
   #endif
   diffuseColor.rgb=c;

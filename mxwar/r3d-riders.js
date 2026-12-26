@@ -81,12 +81,13 @@ attribute vec4 aFing;
 varying vec3 vMxP; varying float vMxK;
 #endif
 ${AP_VERT_DECL}
+float mxBd=0.0;   /* (number 30: how far the joint under this vertex is bent, 0 straight .. 1 a right angle: the folds of the cloth deepen with it) */
 void mxRows(out vec4 R0,out vec4 R1,out vec4 R2){
   int row=int(aInstA.x+0.5), b0=int(aSkin.x+0.5)*3, b1=int(aSkin.y+0.5)*3;
   vec4 a0=texelFetch(uBones,ivec2(b0,row),0), a1=texelFetch(uBones,ivec2(b0+1,row),0), a2=texelFetch(uBones,ivec2(b0+2,row),0);
   if(aSkin.w>0.001){
     vec4 c0=texelFetch(uBones,ivec2(b1,row),0), c1=texelFetch(uBones,ivec2(b1+1,row),0), c2=texelFetch(uBones,ivec2(b1+2,row),0);
-    R0=a0*aSkin.z+c0*aSkin.w; R1=a1*aSkin.z+c1*aSkin.w; R2=a2*aSkin.z+c2*aSkin.w;
+    R0=a0*aSkin.z+c0*aSkin.w; R1=a1*aSkin.z+c1*aSkin.w; R2=a2*aSkin.z+c2*aSkin.w; mxBd=1.0-dot(vec3(a0.y,a1.y,a2.y),vec3(c0.y,c1.y,c2.y));
   } else { R0=a0; R1=a1; R2=a2; }
 }
 `;
