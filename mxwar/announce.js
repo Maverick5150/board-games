@@ -1320,6 +1320,7 @@ function create(o){
     if(now!=null) A.now=now;
     if(A.paused) return;
     var b=A.booth, t=A.now;
+    lineScan();   /* n16: the inside and outside lines */
     A.q=A.q.filter(function(x){ if(x.after==null&&x.exp<=t){ resolveAfter(x.id); return false; } return true; });
     if(A.race&&A.race.gated&&!A.race.flagged) clockCheck();
     var due=A.q.filter(function(x){ return x.after==null&&x.due<=t; });
@@ -3244,6 +3245,7 @@ function create(o){
           var tpi=q("track_pass",{ctx:trackPassCtx(e,b,tp2),due:Math.max(A.now,screenAt(tp2)+400),ttl:5,pri:2,subj:[e.a],story:"pass",followP:L>=40000?0.2:0}); if(tpi){ tpi.passPos=e.pos; tpi.passD=e.d; }
         });
     }
+
     /* outs (no crash: an empty hand), a dead heat, the spare cards */
     (r.outQ||[]).forEach(function(oq){ q("out_of_cards",{ctx:outCtx(oq),due:t0+L*0.45,ttl:8,pri:1}); }); r.outQ=[];
     if(r.dead){ q("deadlock",{ctx:deadCtx(r.dead),due:t0+Math.min(L*0.3,4000),ttl:8,pri:1}); }
@@ -3413,6 +3415,80 @@ function create(o){
       c.story={kind:"pass",riders:[e.a,e.d]};
       return c;
     };
+  }
+  /* ---------------- n16: the inside and outside lines (the CEO: "take the inside or the outside ... a smart rider will be patient, and wait for his move, and then boom") ----------------
+     The model's tries (racecraft.js: ev {e:"try", a, d, kind, res: 0 near miss | 1 made | 2 fall, t, t0, x, wait} and {e:"wide", s, t, kind, press}) are called as they happen, by their kind: the look 1.5 s before
+     the move, the move itself (line_go), how it ended (line_end: made, a near miss, the door shut, a fall) and a man's mistake (line_wide). Only for riders who matter (a person at home, the podium, a transfer spot,
+     a move that took a long wait), at most 1 / 2 / 3 a lap by the lap's length, never two inside 6 s, never over a bigger call (they are the second tier). A made move takes the place of the pass call
+     (the pass call is its fallback) and says the place. The kinds are the event's own kinds (a try that raced.js reports as "outside" is called as the outside). */
+  var LINEK={inside:"inside",outside:"outside",under:"under",wide:"under",triple:"triple",whoops:"whoops",gas:"gas"};
+  function lineMatter(e,s,d,clk,lapR){
+    var r=A.race, T=TMm(), sc=0, rows=null;
+    if(isHumanSeat(s)||(d!=null&&isHumanSeat(d))) sc=4;
+    try{ var lim=T.clockLimit(A.R); if(!(isFinite(lim)&&clk>lim)) rows=liveRows(clk); }catch(x){ rows=null; }
+    if(rows){ var ra=rowOf(rows,s), rd=d!=null?rowOf(rows,d):ra; if(!onTrack(ra)||!onTrack(rd)) return 0;
+      var pl=Math.min(ra.place,rd.place);
+      if(pl<=3) sc=Math.max(sc,3); else if(r.cut>0&&pl>=r.cut-1&&pl<=r.cut+1) sc=Math.max(sc,2); else if(pl<=5||(pl<=8&&e.wait!=null&&e.wait>=lapR)) sc=Math.max(sc,1); }
+    if(e.wait!=null&&e.wait>=1.8*lapR) sc=Math.max(sc,2);
+    return sc;
+  }
+  function lineCtx(ev,e,b,mode,lapR){
+    return function(){
+      var r=A.race, T=TMm(); if(!r||!T) return null;
+      var cl=rclock(); if(cl==null) return null;
+      var wide=mode==="wide", t0=wide?e.t:e.t0;
+      if(mode==="end") cl=Math.max(cl,Math.round(e.t)+500);
+      else if(mode==="look"?cl>t0+400:mode==="go"?cl>(e.res===1?e.t:t0+4000):cl>e.t+9000) return null;   /* (the moment has gone by) */
+      var lim=T.clockLimit(A.R); if(isFinite(lim)&&cl>lim) return null;
+      var rows=liveRows(cl); if(!rows) return null;
+      var sa=wide?e.s:e.a, ra=rowOf(rows,sa), rd=wide?null:rowOf(rows,e.d); if(!onTrack(ra)||(!wide&&!onTrack(rd))) return null;
+      var c=talkBase("pass",cl,rows), sl=c.slots, t=c.tags, ia=seatId(sa), idd=wide?null:seatId(e.d);
+      c.facts.ev=ev; c.facts.seats=wide?[sa]:[e.a,e.d]; c.facts.lap=b; c.facts.named=wide?[ia]:[ia,idd]; c.facts.livePlace=ra.place;
+      riderSlots(sl,ia); if(idd!=null) riderSlots(sl,idd,"other");
+      var kt=LINEK[e.kind]; if(kt) t[kt]=1; if(wide&&e.press) t.press=1;
+      if(!wide){ if(mode==="end"){ if(e.res===1) t.made=1; else if(e.res===2) t.fall=1; else { t.near=1; if(e.kind==="inside") t.door=1; } }
+        if(e.back&&(mode==="go"||e.res===1)) t.back=1;
+        if(e.wait!=null&&e.wait>=0.8*lapR) t.w1=1; if(e.wait!=null&&e.wait>=1.8*lapR) t.w2=1; }
+      if(mode==="end"&&e.res===1&&ra.place<=10){ sl.place=ordV(ra.place); t.pl=1; c.only="pl"; }
+      if(isHumanSeat(sa)){ t.you=1; sl.you=nameRec(ia).full; c.human=true; c.onlyYou=(mode!=="end"||!e.goSaid); c.nameAlways=true; } else if(!wide&&isHumanSeat(e.d)) c.human=true;
+      if(mode==="end"){ if(e.goSaid) t.go=1; else t.nm=1; } if(mode==="go") c.done=function(){ e.goSaid=1; };
+      c.story={kind:"pass",riders:wide?[sa]:[e.a,e.d]};
+      return c;
+    };
+  }
+  function lineScan(){   /* every tick: the beats the model has written since the last look (the model is ahead of the picture by a few seconds) */
+    var r=A.race, R=A.R; if(!r||!R||!R.tm||!R.tm.rc||!R.tm.ev||!r.gated||r.done||r.flagged||!TMm()) return;
+    var k=R.tm.k; if(r.lineK===k) return; r.lineK=k; var b=Math.max(1,r.lap|0), L=lapLen(b); if(!(L>=15000)) return;
+    try{ lineCalls(b,L); }catch(lx){ if(o.debug) throw lx; } }
+  function lineCalls(b,L){
+    var r=A.race, R=A.R, tm=R.tm, lapR=(tm.p>0?tm.p:60)*1000, cap=L>=90000?3:L>=40000?2:1, tk=r.tryK|0, mx=tk, evs=[], list=[], st=r.lineSt; if(!st||st.b!==b) st=r.lineSt={b:b,n:0,taken:{}}; var taken=st.taken;
+    tm.ev.forEach(function(bk){ if(bk.k<=tk) return; if(bk.k>mx) mx=bk.k; (bk.ev||[]).forEach(function(e){ if(e.e==="try"||e.e==="wide") evs.push(Object.assign({},e)); }); });
+    r.tryK=mx; if(!evs.length) return;
+    evs.forEach(function(e){ if(e.e==="try"&&e.res===1){ var m=r.lineMade; if(m&&m.a===e.d&&m.d===e.a&&e.t-m.t<lapR*1.5) e.back=1; r.lineMade={a:e.a,d:e.d,t:e.t}; } });
+    evs.forEach(function(e){ var w=e.e==="wide", s=w?e.s:e.a, d=w?null:e.d, sc=lineMatter(e,s,d,w?e.t:e.t0,lapR); if(w){ if(!e.press) return; sc=Math.min(sc,2); } if(sc>=(e.res===0?3:1)) list.push({e:e,s:s,d:d,sc:sc}); });
+    list.sort(function(x,y){ return y.sc-x.sc||x.e.t-y.e.t; });
+    r.lineDue=r.lineDue||[];
+    var far=function(due){ return r.lineDue.every(function(z){ return Math.abs(z-due)>=6000; }); };
+    list.forEach(function(x){
+      if(st.n>=cap||taken[x.s]||(x.d!=null&&taken[x.d])) return;
+      var e=x.e, wide=e.e==="wide", tS=wide?e.t:e.t0, due=screenAt(wide?e.t:tS)+300, endDue=wide?due:screenAt(e.t)+500, it=null, hasGo=false;
+      if(!(due>=A.now-200)&&(wide||e.res!==1)) return;   /* it is over already */
+      if(!wide&&e.res===1&&due<A.now-200) due=A.now;
+      if(!far(wide||e.res!==1?due:Math.max(due,endDue))) return;
+      var tp=null; if(!wide&&e.res===1) A.q.forEach(function(z){ if(z.ev==="track_pass"&&z.subj&&z.subj[0]===e.a&&z.passD===e.d) tp=z; });
+      var hash=(e.a|0)*7+(e.d|0)*13+b, fp=L>=40000?0.4:0.2;
+      if(wide){ it=q("line_wide",{role:"C",ctx:lineCtx("line_wide",e,b,"wide",lapR),due:due,ttl:5,pri:1,subj:[x.s],story:"pass",followP:e.press?fp:0}); if(it) r.lineDue.push(due); }
+      else {
+        if(x.sc>=3&&hash%2===0&&due-1500>A.now+300){ var lk=q("line_look",{role:"C",ctx:lineCtx("line_look",e,b,"look",lapR),due:due-1500,ttl:3,pri:1,subj:[x.s],story:"pass"}); if(lk) r.lineDue.push(due-1500); }
+        var gi=null; if(x.sc>=2&&due>=A.now-200&&(e.res!==1||endDue-due>=1800||hash%3===0)){ gi=q("line_go",{role:"C",ctx:lineCtx("line_go",e,b,"go",lapR),due:due,ttl:4,pri:2,subj:[x.s],story:"pass"}); if(gi){ r.lineDue.push(due); hasGo=true; } }
+        var ed=hasGo?Math.max(endDue,due+2600):Math.max(endDue,A.now);
+        var opt={role:"C",ctx:lineCtx("line_end",e,b,"end",lapR),due:ed,ttl:10,pri:2,subj:[x.s],story:"pass",followP:e.res===1?fp:0.15};
+        if(gi){ opt.after=gi.id; opt.delay=250; }
+        if(tp) opt.alt={ev:"track_pass",role:"C",ctx:tp.ctx};
+        it=q("line_end",opt); if(it){ r.lineDue.push(ed); if(tp){ it.passPos=tp.passPos; it.passD=tp.passD; dropQ(function(z){ return z===tp; }); } } }
+      if(it||hasGo){ st.n++; taken[x.s]=1; if(x.d!=null) taken[x.d]=1; }
+    });
+    if(r.lineDue.length>12) r.lineDue.splice(0,r.lineDue.length-12);
   }
   function youCtx(m){
     var r=A.race, b=r.lap;
