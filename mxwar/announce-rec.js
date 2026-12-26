@@ -1,12 +1,12 @@
-/* MOTOCROSS WAR - announce-rec.js: the RECORDED booth's words (number 28 of the list; Adam plays Wes Calloway, the caller, "C"; Eric plays Hutch Bramlett, the analyst, "A").
+/* MOTOCROSS WAR - announce-rec.js: the RECORDED booth's words (number 28 of the list; Adam is the caller, "C"; Eric is the analyst, "A").
    Built by BG_audit/games/mxwar/fix63/build-bank-c.js from the hand-written bankC/*.js: change the words there, never here: every unit here was recorded once.
    The same shape as announce-lines.js (events, "ROLE|tags|text", the live bank's tags and {slots}) with one addition: "~" cuts a line into UNITS. A unit is a whole spoken phrase with its own natural beginning
    and end; a line is its units one after the other (announce.js, set("rec",true), gives line.units = the caption of each). RULES OF A UNIT:
-   - a rider's name ({last} {aLast} {you} {p1} ...) stands alone: "{last}!" shouted (Wes) or "{last}," level and going on; a level name never ends a line. A phrase with a name INSIDE ("Here comes {last}!") was
+   - a rider's name ({last} {aLast} {you} {p1} ...) stands alone: "{last}!" shouted (Adam) or "{last}," level and going on; a level name never ends a line. A phrase with a name INSIDE ("Here comes {last}!") was
      recorded whole for the well-known riders only: for the others announce.js takes another line (recHas).
    - a name and the words it runs into ("{last}! ~takes the lead!") are one unit where the recording has them together (announce.js recJoin).
    - a slot with a few values stays inside its phrase and the phrase was recorded for every value ({place} {gap} {make} {leftN} {atCity} = "in San Diego" / "at RedBud" ...).
-   - a line of Wes is all shouted ("shout", every unit ends in "!") or all level. No line runs over 7 seconds. No word about cards. Every claim is the live bank's claim (the same tags).
+   - a line of Adam is all shouted ("shout", every unit ends in "!") or all level. No line runs over 7 seconds. No word about cards. Every claim is the live bank's claim (the same tags).
    The page loads this file only when audio/booth/index.json is there (boothclips.js). */
 (function(g){
 "use strict";
@@ -288,7 +288,7 @@ first_lap_order:[
   "C||{p1}, ~{p2}, ~{p3}, ~after one lap.",
   "C||That's one lap. ~{p1}, ~leads. ~{p2}, ~in second.",
   "C|star|{star}, ~is buried in the pack. ~That's a long way back.",
-  "C|pickback|Hutch, your pick is way back. ~{pickLast}, ~in {pickPlace}.",
+  "C|pickback|Eric, ~your pick is way back. ~{pickLast}, ~in {pickPlace}.",
   "A||The first lap is chaos. Now the order starts to settle.",
   "A||Now we see who has the pace.",
   "A|you|{you}, ~in {place}. ~One lap in the books.",
@@ -1330,21 +1330,19 @@ talk_recap:[
   "A|ybest you|{you}, ~has been further up. The speed is there.",
   "A|yled you|{you}, ~has led this race already. Go get it back."],
 talk_throw:[
-  "C|hand thRecap|What are you seeing out there, Hutch?",
-  "C|hand thStats|What are you seeing out there, Hutch?",
-  "C|hand thRecap|Hutch, what do you make of this one?",
-  "C|hand thStats|Hutch, what do you make of this one?",
-  "C|hand thRecap|Hutch, what's the story so far?",
-  "C|hand thRecap|Hutch, how did we get here?",
-  "C|hand thLaps|Hutch, what are the lap times telling you?",
-  "C|hand thStats|Hutch, what do the numbers say?",
-  "C|hand thCrash|Hutch, what does a crash like that cost?",
-  "C|hand thSeason|Hutch, you've been watching this season closely.",
-  "C|hand thMemory|Hutch, you've had an eye on the earlier rounds.",
-  "C|hand thRider|Hutch, there's some history out there.",
-  "C|hand thColour|Hutch, you've ridden tracks like this one.",
-  "C|hand thVenue|Hutch, this place has seen some racing.",
-  "C|hand thSeries|Hutch, you've been around this series a long time."],
+  "C|hand thRecap|Eric, ~what do you make of this one?",
+  "C|hand thStats|Eric, ~what do you make of this one?",
+  "C|hand thRecap|Eric, ~what's the story so far?",
+  "C|hand thRecap|Eric, ~how did we get here?",
+  "C|hand thLaps|Eric, ~what are the lap times telling you?",
+  "C|hand thStats|Eric, ~what do the numbers say?",
+  "C|hand thCrash|Eric, ~what does a crash like that cost?",
+  "C|hand thSeason|Eric, ~you've been watching this season closely.",
+  "C|hand thMemory|Eric, ~you've had an eye on the earlier rounds.",
+  "C|hand thRider|Eric, ~there's some history out there.",
+  "C|hand thColour|Eric, ~you've ridden tracks like this one.",
+  "C|hand thVenue|Eric, ~this place has seen some racing.",
+  "C|hand thSeries|Eric, ~you've been around this series a long time."],
 color_technique:[
   "A|section:whoops|Skim the tops of the whoops, or jump them in rhythm.",
   "A|section:rhythm|In a rhythm section, one bobble costs you two jumps.",
@@ -1505,7 +1503,7 @@ season_story:[
   "A|slump slump|{last}, ~hasn't been up front lately. A contender can't afford that.",
   "C|slump slumpdnf|{last}, ~crashed out, ~{atLast}. ~Let's see the answer.",
   "A|mind mind|{last}, ~proved me wrong. I said he was struggling.",
-  "C|mind mind|{last}, ~is back up there. ~Hutch, you said he was struggling.",
+  "C|mind mind|{last}, ~is back up there. ~Eric, ~you said he was struggling.",
   "C|pattern formwins|The hot rider keeps winning this year.",
   "A|pattern formwins|Momentum has been everything this season.",
   "C|pattern formfails|Momentum hasn't meant a thing lately.",
@@ -1581,9 +1579,9 @@ talk_memory:[
   "C|heat heatwin|{last}, ~won the heat earlier.",
   "A|heat heatwin|{last}, ~won the heat, and that confidence carries over.",
   "C|heat heatplace|{last}, ~was {heatPlace} in the heat.",
-  "C|pick pickLead|Hutch, your pick is out front. ~{last}, ~leads.",
+  "C|pick pickLead|Eric, ~your pick is out front. ~{last}, ~leads.",
   "A|pick pickLead|{last}, ~was my pick, and he's right where I want him.",
-  "C|pick pickBack|Hutch, your pick is way back. ~{last}, ~in {place}.",
+  "C|pick pickBack|Eric, ~your pick is way back. ~{last}, ~in {place}.",
   "A|pick pickBack|{last}, ~was my pick. There's a lot of work to do.",
   "C|you youBest|{you}, ~in {place}. ~That would be the best finish of the season.",
   "A|you youBest|{you}, ~is on pace for a season best. Hold on to it.",
@@ -1678,7 +1676,7 @@ analyst_pick:[
   "A|qtop|My pick is {last}. ~The clock doesn't lie.",
   "A|qhigh|{last}, ~looked fast in {qword}. ~That's my pick.",
   "A|same|{last}, ~that's my pick too.",
-  "A|same|My pick is {last}. ~Wes, we agree for once.",
+  "A|same|My pick is {last}. ~Adam, ~we agree for once.",
   "A|sameYou|Same here. That's my pick too.",
   "A|gone|{last}, ~was my pick, and he isn't even in this race."],
 pick_result:[
@@ -1788,21 +1786,18 @@ talk_picks:[
   "C|tpwbad|{last}, ~isn't where your sheet says.",
   "C|tpwcount|You've got a good sheet going at home.",
   "C|wpgood|My favorite is right up there. ~{last}, ~in {place}.",
-  "A|wpgood hand|Wes, your favorite is right up there. Not bad.",
+  "A|wpgood hand|Adam, ~your favorite is right up there. Not bad.",
   "C|wpbad|{last}, ~was my favorite. ~I don't want to talk about it.",
-  "A|wpbad hand|Wes, your favorite is way back. Just saying."],
+  "A|wpbad hand|Adam, ~your favorite is way back. Just saying."],
 fan_best:[
   "C|you fbyou|{you}, ~had the best top five of the round.",
   "A|you fbyou|{you}, ~had the best sheet of the round. Well done.",
   "C|you fbyou fbx|{you}, ~had the best top five of the round. ~That's how you do it.",
   "C|you fbperfect|A perfect sheet. ~{you}, ~got every one of them right.",
   "C|fbwes|I had the best top five of the round. ~Thank you very much.",
-  "A|fbwes|Wes had the best sheet. We'll hear about that all week.",
-  "C|fbhutch|Hutch had the best top five of the round.",
   "A|fbhutch|Best top five of the round. Mine. Write that down.",
   "C|fbwatch|You had the best top five of the round. ~Congratulations.",
   "C|fbfan|A fan had the best top five of the round.",
-  "A|fbfan|A fan beat us both, Wes.",
   "C|fbtie|It's a tie for the best sheet of the round."],
 rival_gate:[
   "C|dn|There's history on this gate. ~{last}, ~went down fighting a rival, ~{atRv}.",

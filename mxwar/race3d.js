@@ -1837,7 +1837,7 @@ export function create(host,hooks){
   /* tests: where the camera is, how far above the dirt under it, the shadows */
   V.camInfo=function(){ const p=cam.position, shot=CAMS.shot, dirtTop=CAMS.dirtTop; return {x:+p.x.toFixed(1),y:+p.y.toFixed(2),z:+p.z.toFixed(1),aboveDirt:+(p.y-Math.max(dirtTop(p.x,p.z),-50)).toFixed(2),fov:+cam.fov.toFixed(1),shot:shot?shot.type+(shot.why?":"+shot.why:""):"",shadows:LOOK.shadows,shHalf:LOOK.shHalf,weakGPU:QUAL.weakGPU}; };
   V.setShadows=function(on){ LOOK.setShadows(on); };
-  V.fixPR=function(p){ QUAL.fix(p,W,H); };
+  V.hold30=on=>{ QUAL.hold30=!!on; }; V.fixPR=function(p){ QUAL.fix(p,W,H); };
   // [hook:perf]
   /* THE QUALITY TIERS (r3d-quality.js, CONTRACT.md section 3 and 9.4): V.qualityNames() -> ["firetv","balanced","high","ultra"]; V.setQuality(name) (also "auto", and the old names stick / low / medium) applies the
      run-time flags at once (render scale, shadows, the ladder) and rebuilds the world when the tier's build flags differ and no race is running; V.quality() = what was chosen and why;

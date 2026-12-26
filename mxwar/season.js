@@ -98,7 +98,7 @@ function newSeason(season,index,opts,humans,seed){
   /* the human riders */
   var hn={};
   humans.forEach(function(h,k){
-    var name=String((h&&h.name)||("Rider "+(k+1))).trim().slice(0,24)||("Rider "+(k+1)), base=name, j=2;
+    var name=String((h&&h.name)||("Rider "+(k+1))).trim().slice(0,60)||("Rider "+(k+1)), base=name, j=2;
     while(hn[name.toLowerCase()]) name=base+" "+(j++);
     hn[name.toLowerCase()]=1;
     var num=Math.floor(+(h&&h.num)); if(!(num>=0&&num<=999)) num=null;
@@ -670,7 +670,7 @@ function addHumans(Gs,list){
   var used={}, names={}, id;
   for(id in Gs.riders){ var R=Gs.riders[id]; if(R.plate!=null) used[R.plate]=id; if(R.kind==="human") names[R.name.toLowerCase()]=1; }
   list.forEach(function(h){
-    var k=Gs.humans.length, hid="h"+k, name=String(h.name||("Rider "+(k+1))).trim().slice(0,24)||("Rider "+(k+1)), base=name, j=2;
+    var k=Gs.humans.length, hid="h"+k, name=String(h.name||("Rider "+(k+1))).trim().slice(0,60)||("Rider "+(k+1)), base=name, j=2;
     while(names[name.toLowerCase()]) name=base+" "+(j++);
     names[name.toLowerCase()]=1;
     var num=Math.floor(+h.num); if(!(num>=0&&num<=999)) num=null;
@@ -686,7 +686,7 @@ function addHumans(Gs,list){
    Returns the name he has now. */
 function rename(G,id,name){
   var R=G&&G.riders&&G.riders[id], k, j=2; if(!R||R.kind!=="human") return R?R.name:"";
-  var base=String(name==null?"":name).replace(/\s+/g," ").trim().slice(0,24), nm=base, taken={}; if(!base) return R.name;
+  var base=String(name==null?"":name).replace(/\s+/g," ").trim().slice(0,60), nm=base, taken={}; if(!base) return R.name;
   G.humans.forEach(function(h){ if(h!==id&&G.riders[h]) taken[G.riders[h].name.toLowerCase()]=1; });
   while(taken[nm.toLowerCase()]) nm=base+" "+(j++);
   if(nm===R.name) return nm;

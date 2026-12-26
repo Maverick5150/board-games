@@ -196,7 +196,7 @@ function create(o){
     if(!V||typeof V.test!=="function"||!on()) return {queued:0,said:"",status:voiceStatus(V,S.mode)};
     if(recOn()&&S.mode==="voice"){ var h=MX.BoothClips.hear(); return {queued:h.queued,said:h.said,status:voiceStatus(V,S.mode)}; }
     var r=null; try{ r=V.test(); }catch(e){ r=null; }
-    return {queued:r?r.queued:0,said:"Wes Calloway here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?",status:voiceStatus(V,S.mode)};
+    return {queued:r?r.queued:0,said:"Adam here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?",status:voiceStatus(V,S.mode)};
   };
   /* a test line in a voice (the settings' "Hear the announcers"): returns the text said, or "" when the announcers are Off; queue = after the line playing.
      With lv (0 calm, 1 lively, 2 BIG, 3 HUGE; Hutch tops out at BIG) it is a REAL line of the phrase bank with no slot, said at that level (the
@@ -209,7 +209,7 @@ function create(o){
     who=who==="b"?"b":"a";
     if(recOn()&&S.mode==="voice"){ if(who==="b") return ""; return MX.BoothClips.hear().said; }   /* number 28: "Hear them": two recorded lines, once */
     var text, line=null, tier="T1", pri=1;
-    if(lv==null){ text=who==="a"?"Wes Calloway here, and the gate is about to drop!":"Hutch Bramlett with you. Watch the first corner."; }
+    if(lv==null){ text=who==="a"?"Adam here, and the gate is about to drop!":"Eric with you. Watch the first corner."; }
     else { var L=LADDER[who], i=clamp(lv|0,0,L.length-1), pk=L[i]; text=pk[1]; tier="T"+i; pri=i>=3?3:1;
       line={id:"smp"+(++sampleN),who:who,tpl:tplOf(pk[0],pk[1]),ev:pk[0],lv:i,E:i,tier:tier,text:text,say:text,pri:pri,parts:[{t:"lit",c:text,s:text}]}; }
     try{ return V.speak(text,{who:who,say:text,tier:tier,interrupt:!queue,priority:pri,ttl:8000,line:line})!=null?text:""; }catch(e){ return ""; }
@@ -230,7 +230,7 @@ function create(o){
     var out={};
     ["band","top"].forEach(function(k){
       if(!hosts[k]) return;
-      try{ var st=V.captions(hosts[k],{names:{a:"Calloway",b:"Bramlett"}}); if(st){ strips.push(st); out[k]=st; } }catch(e){}
+      try{ var st=V.captions(hosts[k],{names:{a:"Adam",b:"Eric"}}); if(st){ strips.push(st); out[k]=st; } }catch(e){}
     });
     return out;
   };

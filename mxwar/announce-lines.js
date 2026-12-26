@@ -1,6 +1,6 @@
 /* MOTOCROSS WAR — the announcers' phrase bank (data only; mxwar/announce.js reads it). Node: module.exports = MXWar.AnnounceLines.
-   Two ORIGINAL characters with INVENTED names (checked against every rider in the season data: no clash): Wes Calloway, the lead
-   play-by-play caller ("C", voice "a"), and Hutch Bramlett, the analyst, a fictional retired racer ("A", voice "b"). The research, the
+   Two ORIGINAL characters with INVENTED names (checked against every rider in the season data: no clash): Adam, the lead
+   play-by-play caller ("C", voice "a"), and Eric, the analyst, a fictional retired racer ("A", voice "b"). The research, the
    event list, the pacing and the sources: BG_audit/games/mxwar/ANNOUNCERS.md. Every line here is original to this project: no real
    broadcaster's name, likeness, voice or signature catchphrase, no sponsor or network names, generic sport words only.
    A line is "ROLE|tags|text". Tags (space separated) must ALL hold for the line to be used (era tags e70..e20 and ranges such as
@@ -26,15 +26,15 @@
    Version 4 (mxann4; the CEO, 2026-10-19: "The announcers should remember previous races, like previous tracks ... they should remember weeks one
    and two, and give their analysis on how riders did in the previous races ... just make it sound like a normal announcer on TV throughout the
    season"): the season's memory (mxwar/journal.js, mxwar/memory.js). season_story is the storylines coming into a round (the pre-race show),
-   analyst_pick Hutch's pick at the first final's intro, pick_result how it did, talk_memory the context line in the race about a rider in focus,
+   analyst_pick Eric's pick at the first final's intro, pick_result how it did, talk_memory the context line in the race about a rider in focus,
    round_wrap the round in the season story, career_note the person's earlier seasons on this device (years before the season only, counts only).
    The first tag after a memory event's kind is its VARIANT: announce.js renders a memory line only from templates that carry it, so every template
    of a variant states the same facts (its claims, line.facts.mem). No year in a memory line (career_note and the career milestone excepted), "last
    week" only with the lastweek tag, a person only ever {you}; all of them calm or lively.
    The two-man booth (mxann4; the CEO, 2026-10-19 evening: "Seems like they are saying my name a lot, the announcers. They gotta get better with
    announcing more natural"): announce.js holds the person's name back (30 s between two mentions in the race outside the big moments; the number, the surname
-   or no name at all in between); talk_throw is Wes handing over to Hutch by name before Hutch's analysis; the tag fol marks Hutch's ANSWERS to
-   Wes's call (said only as its follow-up: no name, no he / him / his); the tag hand marks a line that names the other voice (180 s apart). */
+   or no name at all in between); talk_throw is Adam handing over to Eric by name before Eric's analysis; the tag fol marks Eric's ANSWERS to
+   Adam's call (said only as its follow-up: no name, no he / him / his); the tag hand marks a line that names the other voice (180 s apart). */
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{};
@@ -271,9 +271,9 @@ first_lap_order:{p:"H",t:"T1",w:[3,1],ttl:8,story:"leader",L:[
   "A|you plenty|{you} comes around {place} after one. Plenty of race left.",
   "A|you|{you} comes around {place} after one. Now it's about the next lap.",
   "A||You can win a race in the first lap and lose it in the second. Let's see who settles in.",
-  "C|pickback|Hutch's pick, {pickLast}, is back in {pickPlace} after one lap.",
-  "C|pickback|After one lap, Hutch's pick, {pickLast}, is down in {pickPlace}.",
-  "C|pickback|One lap in, and Hutch's pick {pickLast} is back in {pickPlace}.",
+  "C|pickback|Eric's pick, {pickLast}, is back in {pickPlace} after one lap.",
+  "C|pickback|After one lap, Eric's pick, {pickLast}, is down in {pickPlace}.",
+  "C|pickback|One lap in, and Eric's pick {pickLast} is back in {pickPlace}.",
   "A|fol|Lap one done. Now we see who has the pace.",
   "A|fol you plenty|Plenty of race left from there."]},
 lap_win:{p:"H",t:"T2",w:[2,1],ttl:6,story:"pass",L:[
@@ -423,7 +423,7 @@ you_up:{p:"N",t:"T1",w:[1,1],ttl:8,story:"you",L:[
   "A|fol transfer|That's a ticket to the next race, if it holds.",
   "A|fol podium|On the podium. Now keep it clean.",
   "A|fol top10|Top ten now. Keep that going.",
-  "A|fol hand|See that, Wes? That's a rider on a charge.",
+  "A|fol hand|See that, Adam? That's a rider on a charge.",
   "C|shout|{you} charges up to {place}!",
   "C|shout|Here comes {you}, up to {place}!"]},
 you_down:{p:"N",t:"T1",w:[1,1],ttl:8,story:"you",L:[
@@ -609,7 +609,7 @@ war_won:{p:"H",t:"T2",w:[2,1],ttl:6,story:"pass",L:[
   "A|fol up|And that's a big swing in the order.",
   "A|fol you|Right card, right moment.",
   "A|fol youOut plenty|Bad luck there. Plenty of cards still to turn.",
-  "A|fol hand up|Wes, that war just changed the whole picture."]},
+  "A|fol hand up|Adam, that war just changed the whole picture."]},
 double_war:{p:"I",t:"T3",rank:9.1,w:[1,0],ttl:4,story:"war",L:[
   "C||Tied again! Double war.",
   "C||Double war! {riders} still can't be separated.",
@@ -1264,7 +1264,7 @@ idle_filler:{p:"F",t:"T0",w:[1,2],ttl:12,L:[
    of these whenever the booth has been quiet for a moment and no call is coming, the race first: the live battles (the gap in seconds and its
    trend at the line, side by side, the war that decided a fight), the person's own rider, the leader and the top five, lap times, crashes and
    what they cost, the points as they run, the race's numbers; then the riders' season so far (this season, as raced here), their history in
-   EARLIER seasons (data/history.js: only seasons over before this round), the venue and the series last. Wes (C) calls the race, Hutch (A)
+   EARLIER seasons (data/history.js: only seasons over before this round), the venue and the series last. Adam (C) calls the race, Eric (A)
    explains it. Every fact is read from the race clock the picture is at; {gap} is a gap in seconds. ---------------- */
 talk_battle:{p:"F",t:"T1",w:[3,2],ttl:6,story:"battle",L:[
   "C||{aLast} and {bLast} are fighting over {place}.",
@@ -1376,8 +1376,8 @@ talk_battle:{p:"F",t:"T1",w:[3,2],ttl:6,story:"battle",L:[
   "A|fol many|A whole train of them. One mistake and everybody shuffles.",
   "A|fol youBehind|Patience. The pass will be there.",
   "A|fol youAhead|Just hold the line. Make them go around.",
-  "A|fol hand|Wes, I'd rather be the one chasing in that fight.",
-  "A|fol hand close|Wes, a gap like that is nothing out there."]},
+  "A|fol hand|Adam, I'd rather be the one chasing in that fight.",
+  "A|fol hand close|Adam, a gap like that is nothing out there."]},
 talk_you:{p:"F",t:"T1",w:[3,2],ttl:6,story:"you",L:[
   "C|ahead|{you} is running {place}, {gapA} behind {aheadLast}.",
   "C|ahead|{you} sits {place}. {aheadLast} is the next target, {gapA} up the road.",
@@ -1446,7 +1446,7 @@ talk_you:{p:"F",t:"T1",w:[3,2],ttl:6,story:"you",L:[
   "A|fol lapped|Keep racing the riders around you. That's all that counts now.",
   "A|fol gainedStart|That's solid progress from the opening lap.",
   "A|fol lostStart|Those spots can come back. Stay with it.",
-  "A|fol hand gainedStart|Wes, that's the kind of ride that builds a season."]},
+  "A|fol hand gainedStart|Adam, that's the kind of ride that builds a season."]},
 talk_leader:{p:"F",t:"T0",w:[3,2],ttl:6,story:"leader",L:[
   "C|gapF|{last1} leads the race by {gap} over {last2}.",
   "C|gapF|Out front, {last1} has {gap} on {last2}.",
@@ -1484,7 +1484,7 @@ talk_leader:{p:"F",t:"T0",w:[3,2],ttl:6,story:"leader",L:[
   "A|fol big|Plenty of breathing room up there.",
   "A|fol small|That's no lead at all out here.",
   "A|fol ledall|Every lap at the front so far. Impressive.",
-  "A|fol hand shrinking|Wes, I think we're going to get a fight up front."]},
+  "A|fol hand shrinking|Adam, I think we're going to get a fight up front."]},
 talk_top5:{p:"F",t:"T0",w:[3,1],ttl:6,story:"leader",L:[
   "C|order5|The top five right now: {last1}, {last2}, {last3}, {last4} and {p5}.",
   "C|order5|{p4} and {p5} round out the top five behind {last1}, {last2} and {last3}.",
@@ -1846,7 +1846,7 @@ season_story:{p:"N",t:"T1",w:[1,1],ttl:40,story:"start",L:[
   "C|venue venue|We raced here in {city} earlier this season, and {last} won.",
   "A|venue venue|{last} already won in {city} this season. That rider knows the way around here.",
   "A|mind mind|I said {last} was struggling. {placeA} and {placeB} since. I'll take that back.",
-  "C|mind mind|Hutch, you had {last} struggling. {placeA} and {placeB} since.",
+  "C|mind mind|Eric, you had {last} struggling. {placeA} and {placeB} since.",
   "A|mind mind1|I had {last} down as struggling. {placeA} last time out says otherwise.",
   "C|pattern formwins|The rider in the best form has won {timesN} in the last {roundsN}.",
   "A|pattern formwins|Form has been everything this season. The rider in form has won {timesN} in the last {roundsN}.",
@@ -2094,9 +2094,9 @@ talk_memory:{p:"F",t:"T0",w:[2,3],ttl:6,L:[
   "C|heat heatwin|{last} won {heatLabel} earlier.",
   "A|heat heatwin|{last} won {heatLabel} earlier, and that carries over.",
   "C|heat heatplace|{last} was {heatPlace} in {heatLabel} earlier.",
-  "C|pick pickLead|Hutch's pick, {last}, is out front.",
+  "C|pick pickLead|Eric's pick, {last}, is out front.",
   "A|pick pickLead|My pick, {last}, is right where I want. Out front.",
-  "C|pick pickBack|Hutch's pick, {last}, is back in {place}.",
+  "C|pick pickBack|Eric's pick, {last}, is back in {place}.",
   "A|pick pickBack|My pick, {last}, is {place}. A lot of work to do.",
   "C|you youBest|{you} is {place} right now. The best finish so far is {bestPlace}.",
   "A|you youBest|{place} right now would be the best finish of the season for {you}.",
@@ -2142,11 +2142,11 @@ talk_memory:{p:"F",t:"T0",w:[2,3],ttl:6,L:[
   "A|lastwin|{last} took the win in {lastCity}. Everybody is chasing that now.",
   "C|bounce bounce|{last} went down and out in {lastCity} last time.",
   "A|bounce bounce|{last} crashed out in {lastCity}. A clean race matters here.",
-  "C|pick pickLead|{last}, Hutch's pick, is leading.",
+  "C|pick pickLead|{last}, Eric's pick, is leading.",
   "A|pick pickLead|My pick, {last}, leads. So far, so good.",
   "A|pick pickLead|There's my pick, {last}, out front. I like what I see.",
-  "C|pick pickBack|Hutch picked {last}, and {last} is {place} right now.",
-  "C|pick pickBack|{last}, Hutch's pick, is running {place}.",
+  "C|pick pickBack|Eric picked {last}, and {last} is {place} right now.",
+  "C|pick pickBack|{last}, Eric's pick, is running {place}.",
   "A|pick pickBack|{last}, my pick, is down in {place}. Plenty of laps left.",
   "A|pick pickBack|My pick is {place} right now. Come on, {last}.",
   "C|you youLast|{you} finished {lastPlace} last time and is running {place} now.",
@@ -2266,26 +2266,26 @@ career_note:{p:"N",t:"T1",w:[1,1],ttl:40,story:"start",L:[
   "A|you plain|{you} is back. The last time out with us was {hyear}."]},
 /* ---------------- mxann4: the two-man booth (see the header) ---------------- */
 talk_throw:{p:"F",t:"T0",w:[1,0],ttl:4,L:[
-  "C|hand|What are you seeing out there, Hutch?",
-  "C|hand|Hutch, what do you make of this one?",
-  "C|hand|Hutch, give me your read on it.",
-  "C|hand|Your thoughts on this, Hutch?",
-  "C|hand thRecap|Hutch, what's the story of this race so far?",
-  "C|hand thRecap|How has this one played out, Hutch?",
-  "C|hand thLaps|Hutch, what are the lap times telling you?",
-  "C|hand thLaps|What stands out in those lap times for you, Hutch?",
-  "C|hand thStats|Hutch, what do the numbers say about this race?",
-  "C|hand thCrash|Hutch, what does a crash like that cost?",
-  "C|hand thCrash|How much did that one hurt, Hutch?",
-  "C|hand thSeason|Hutch, you've been watching this season closely.",
-  "C|hand thMemory|Hutch, you've had an eye on the earlier rounds.",
-  "C|hand thMemory|What have the earlier rounds told you, Hutch?",
-  "C|hand thRider|Hutch, there's some history on this gate.",
-  "C|hand thRider|Hutch, you know the record books.",
-  "C|hand thColour|Hutch, you've ridden tracks like this one.",
-  "C|hand thColour|What does it take to go fast out there, Hutch?",
-  "C|hand thVenue|Hutch, this place has seen some racing.",
-  "C|hand thSeries|Hutch, you've been around this series a long time."]}
+  "C|hand|What are you seeing out there, Eric?",
+  "C|hand|Eric, what do you make of this one?",
+  "C|hand|Eric, give me your read on it.",
+  "C|hand|Your thoughts on this, Eric?",
+  "C|hand thRecap|Eric, what's the story of this race so far?",
+  "C|hand thRecap|How has this one played out, Eric?",
+  "C|hand thLaps|Eric, what are the lap times telling you?",
+  "C|hand thLaps|What stands out in those lap times for you, Eric?",
+  "C|hand thStats|Eric, what do the numbers say about this race?",
+  "C|hand thCrash|Eric, what does a crash like that cost?",
+  "C|hand thCrash|How much did that one hurt, Eric?",
+  "C|hand thSeason|Eric, you've been watching this season closely.",
+  "C|hand thMemory|Eric, you've had an eye on the earlier rounds.",
+  "C|hand thMemory|What have the earlier rounds told you, Eric?",
+  "C|hand thRider|Eric, there's some history on this gate.",
+  "C|hand thRider|Eric, you know the record books.",
+  "C|hand thColour|Eric, you've ridden tracks like this one.",
+  "C|hand thColour|What does it take to go fast out there, Eric?",
+  "C|hand thVenue|Eric, this place has seen some racing.",
+  "C|hand thSeries|Eric, you've been around this series a long time."]}
 };
 
 /* v48 (the CEO, 2026-12-20: "the announcers sound so robotic. I want them to sound normal, like human beings talking"): more ways to say the same things, the way a
@@ -2828,7 +2828,7 @@ triple_war:[
 };
 Object.keys(ADD3).forEach(function(k){ if(E[k]) Array.prototype.push.apply(E[k].L,ADD3[k]); });
 /* brief 72 (the CEO 2026-12-22: "There should be occasional instant replays"): the replay's talk. The 3D view plays a moment again (announce.js shown("replay")):
-   Wes calls it up (replay_open), then Hutch says what it shows (replay_<kind>): who, where on the track ({atSection}: the view's own place), who got by whom. Only what
+   Adam calls it up (replay_open), then Eric says what it shows (replay_<kind>): who, where on the track ({atSection}: the view's own place), who got by whom. Only what
    the picture showed: the cause of a fall is never said (it is not modelled); "still" (he is still there NOW, on the live tower when it is spoken), "lost" (he has
    lost it since), "now" (the place he is back up in), "out" (his race is over) are checked as the line is said. No card talk. */
 E.replay_open={p:"H",t:"T1",w:[1,0],ttl:3,L:[
@@ -3036,9 +3036,9 @@ E.talk_picks={p:"F",t:"T1",w:[1,1],ttl:6,story:"battle",L:[
   "C|wpgood|My favorite, {last}, is {place}. I'll take it.",
   "C|wpgood|I said {last} before the gate, and there he is: {place}.",
   "C|wpgood|There's my favorite, {last}, {place}. So far, so good.",
-  "A|wpgood hand|Wes picked {last}, and he's {place}. Not bad.",
+  "A|wpgood hand|Adam picked {last}, and he's {place}. Not bad.",
   "C|wpbad|My favorite was {last}. He's {place}. I don't want to talk about it.",
-  "A|wpbad hand|Wes, your favorite is {place} right now. Just saying.",
+  "A|wpbad hand|Adam, your favorite is {place} right now. Just saying.",
   "C|wpbad|{place} for {last}, and he was my favorite.",
   "C|wpbad|I picked {last} to win. {place} is not what I had in mind."]};
 E.fan_best={p:"N",t:"T1",w:[2,1],ttl:30,story:"podium",L:[
@@ -3049,19 +3049,19 @@ E.fan_best={p:"N",t:"T1",w:[2,1],ttl:30,story:"podium",L:[
   "A|you fbyou|{ptsN} for {you}, and that's the best top five of the round.",
   "C|you fbyou fbx|{you} had the best sheet: {ptsN}, and {exN} in exactly the right place.",
   "C|you fbperfect|A perfect sheet from {you}! All six riders in exactly the right place, {ptsN}.",
-  "A|fbwes|Wes had the best sheet of the round, {ptsN}. We'll hear about that all week.",
-  "A|fbwes|{ptsN} for Wes, the best sheet of the round. Don't look so pleased, Wes.",
+  "A|fbwes|Adam had the best sheet of the round, {ptsN}. We'll hear about that all week.",
+  "A|fbwes|{ptsN} for Adam, the best sheet of the round. Don't look so pleased, Adam.",
   "C|fbwes|I had the best top five of the round: {ptsN}. Thank you very much.",
-  "C|fbhutch|Hutch had the best top five of the round: {ptsN}.",
-  "C|fbhutch|The best sheet of the round belongs to Hutch. {ptsN}, and I'll never hear the end of it.",
+  "C|fbhutch|Eric had the best top five of the round: {ptsN}.",
+  "C|fbhutch|The best sheet of the round belongs to Eric. {ptsN}, and I'll never hear the end of it.",
   "A|fbhutch|Best top five of the round: mine. {ptsN}.",
   "C|fbfan|A fan had the best top five of the round: {fan}, with {ptsN}.",
-  "A|fbfan|{fan} beat us both, Wes. {ptsN}, the best sheet of the round.",
+  "A|fbfan|{fan} beat us both, Adam. {ptsN}, the best sheet of the round.",
   "C|fbwatch|You had the best top five of the round: {ptsN}.",
   "A|fbwatch|The best sheet of the round was yours. {ptsN}.",
   "C|fbtie|Nobody had more than {ptsN} on the fantasy sheets, and more than one got there.",
   "C|fbtie|The best top five of the round is shared: {ptsN}."]};
-/* the analyst's pick is the first rider on his own sheet (memory.js pick): what he saw in qualifying, the same rider as Wes, a rider who did not make the final */
+/* the analyst's pick is the first rider on his own sheet (memory.js pick): what he saw in qualifying, the same rider as Adam, a rider who did not make the final */
 Array.prototype.push.apply(E.analyst_pick.L,[
   "A|qtop|My pick is {last}. Fastest in {qword} {dayw}, and that's no accident.",
   "A|qtop|I'm going with the fastest rider in {qword}, {last}.",
@@ -3071,7 +3071,7 @@ Array.prototype.push.apply(E.analyst_pick.L,[
   "A|qhigh|I'm taking {last}. {qPlace} in {qword} tells me the speed is there.",
   "A|same|Same for me. {last} is my pick too.",
   "A|same|I have {last} first as well. We can't both be wrong.",
-  "A|same hand|I'm with Wes on this one. {last}.",
+  "A|same hand|I'm with Adam on this one. {last}.",
   "A|sameYou|Same here. That's my pick too.",
   "A|sameYou|I have the same name at the top of my sheet. We can't both be wrong.",
   "A|sameYou|Then we agree. Same pick for me.",
@@ -3455,7 +3455,7 @@ var WORDS=[
 ];
 WORDS.push(["LaRocco","luh-rock-oh"],["Iroquois","ear-uh-kwoy"],["Chicopee","chick-uh-pee"],["Hartwig","hart-wig"]);   /* [fix61] names in the lines about the real places */
 /* the announcers (original characters; the voice / pitch / rate choices live in ui/voice.js) */
-var CREW={a:{role:"C",name:"Wes Calloway",short:"Calloway",job:"Play-by-play"},b:{role:"A",name:"Hutch Bramlett",short:"Bramlett",job:"Analyst"}};
+var CREW={a:{role:"C",name:"Adam",short:"Adam",job:"Play-by-play"},b:{role:"A",name:"Eric",short:"Eric",job:"Analyst"}};
 
 /* brief 118: what the two say while the lens flies over a real place before the first race of a round (booth.js flight): one line of each step, in this order. A line is "ROLE|from|text"; from = the first
    season it may be said in (0 = any). Only what the picture shows, or the public pages in BG_audit/games/mxwar/fix57/CAMPING.md: camping is first come, first served and without hookups at Unadilla; fires and

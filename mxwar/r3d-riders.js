@@ -24,7 +24,7 @@ export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the p
 
 /* ---------------- the number atlas: plates (white / red), the jersey-back numbers and the floating tags, drawn in code ---------------- */
 function atlas(riders,scale,wear){
-  const cols=16, cell=128, rows=Math.ceil((riders.length*3+2)/cols), c=canvas(cols*cell,Math.max(1,rows)*cell), x=c.getContext("2d");
+  const cols=16, cell=128, rows=Math.ceil((riders.length*3+2)/cols), PS=typeof window!=="undefined"&&window.__MXPHOTO?2:1, c=canvas(cols*cell*PS,Math.max(1,rows)*cell*PS), x=c.getContext("2d"); x.scale(PS,PS);   /* (PS: a photograph of the game is printed twice as sharp) */
   const cells={};
   let k=0;
   function rr(px,py,w,h,r){ x.beginPath(); x.moveTo(px+r,py); x.lineTo(px+w-r,py); x.quadraticCurveTo(px+w,py,px+w,py+r); x.lineTo(px+w,py+h-r); x.quadraticCurveTo(px+w,py+h,px+w-r,py+h); x.lineTo(px+r,py+h); x.quadraticCurveTo(px,py+h,px,py+h-r); x.lineTo(px,py+r); x.quadraticCurveTo(px,py,px+r,py); x.closePath(); }
@@ -39,7 +39,7 @@ function atlas(riders,scale,wear){
     { const nm=String(R.name||"").trim().split(/\s+/).pop().toUpperCase().slice(0,11);
       /* (number 30: printed on the jersey by the rider's shader, the back whole, the chest without the name: dark on a light jersey, white on a dark one, as heavy as a real jersey's) */
       x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round"; const ink=wear&&wear[ri]?wear[ri].num:{fill:"#f7f8fa",edge:"#0a0b0f"}, F=" Manrope, system-ui, sans-serif";
-      if(nm){ let fs=25; x.font="900 "+fs+"px"+F; while(x.measureText(nm).width>cell-8&&fs>12){ fs-=1; x.font="900 "+fs+"px"+F; } x.fillStyle=ink.fill; x.fillText(nm,dx+cell/2,dy+14); }
+      if(nm){ let fs=35; x.font="900 "+fs+"px"+F; while(x.measureText(nm).width>cell-6&&fs>12){ fs-=1; x.font="900 "+fs+"px"+F; } x.fillStyle=ink.fill; x.fillText(nm,dx+cell/2,dy+15); }
       { let fs=118; x.font="900 "+fs+"px"+F; while(x.measureText(t).width>cell-14&&fs>30){ fs-=3; x.font="900 "+fs+"px"+F; } } const ny=dy+80;
       x.lineWidth=9; x.strokeStyle=ink.edge; x.strokeText(t,dx+cell/2,ny); x.fillStyle=ink.fill; x.fillText(t,dx+cell/2,ny); }
     /* the floating tag: the plate on a dark pill (gold ring for a person, red for the leader) */
@@ -53,7 +53,7 @@ function atlas(riders,scale,wear){
   /* the FIRE TV tier (q.texMax 512): the atlas is drawn at 2048 px and kept at half size (the cells keep their place: the UVs are fractions of the grid): 1.7 MB with mipmaps instead of 7 MB, the biggest texture of that tier */
   let img=c; if(scale&&scale<1){ img=canvas(Math.round(c.width*scale),Math.round(c.height*scale)); const g=img.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(c,0,0,img.width,img.height); }
   const T=new THREE.CanvasTexture(img); T.colorSpace=THREE.SRGBColorSpace; T.anisotropy=4; T.generateMipmaps=true; T.minFilter=THREE.LinearMipmapLinearFilter;
-  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img,blank:blank};
+  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img,blank:blank,PS:PS};
 }
 /* a Lambert material whose map is one atlas cell per instance (attribute aCell = column, row) */
 function atlasMat(T,cols,rows,opts){
@@ -167,7 +167,7 @@ export function createRiders(list,opts){
   /* ---- the skinned riders ---- */
   const boneData=new Float32Array(n*NB*12), boneTex=new THREE.DataTexture(boneData,NB*3,n,THREE.RGBAFormat,THREE.FloatType);
   boneTex.minFilter=boneTex.magFilter=THREE.NearestFilter; boneTex.generateMipmaps=false; boneTex.needsUpdate=true;
-  const U={uBones:{value:boneTex},uTime:{value:0}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale)}};
+  const U={uBones:{value:boneTex},uTime:{value:0}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale*(A.PS||1))}};
   const hiModel=buildRider(1,lo), loModel=buildRider(0);   /* (milestone 2: the near rider is 5,500 triangles on the physically based tiers; the FIRE TV tier / Reduce effects build the lite one, 4,100, about the old cost) */
   const hiInst=instAttrs(n), loInst=instAttrs(n);
   /* THE LEAD'S MATERIAL KIT on the gear (integrate step): the jersey, pants and gloves are physically based cloth (rough, a touch of the stadium's light from the environment map), the helmet is a glossy clear-coat shell that reflects the floodlights; the kit tier follows the quality tier (r3d-look.js), "low" / Reduce effects keep the old Lambert / Phong parts.

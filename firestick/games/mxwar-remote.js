@@ -99,7 +99,7 @@
       else if (cur) drop(cur, "again");
       var c = cur = { id: d.id, pid: pid, name: name, reply: reply, up: false, vis: true, has: false, stream: null, view: null, d: 0 };
       var pc = c.pc = new GL.RTCPeerConnection({ iceServers: STUN, bundlePolicy: "max-bundle" });
-      pc.ontrack = function (e) { c.stream = e.streams && e.streams[0] || new MediaStream([e.track]); c.rx = e.receiver; try { e.receiver.jitterBufferTarget = 0; } catch (x) { } try { e.receiver.playoutDelayHint = 0; } catch (x) { } if (c.view) c.view.stream(); };
+      pc.ontrack = function (e) { c.stream = e.streams && e.streams[0] || new MediaStream([e.track]); c.rx = e.receiver; /* (the CEO on his Fire Stick, 2026-12-26: "very choppy ... needs to be smoother": with no cushion every picture was shown the moment it came, and over Wi-Fi they come unevenly; 0.13 s of cushion evens them out, the phone draws that much ahead: lead()) */ try { e.receiver.jitterBufferTarget = 130; } catch (x) { } try { e.receiver.playoutDelayHint = 0.13; } catch (x) { } if (c.view) c.view.stream(); };
       pc.ondatachannel = function (e) { var ch = e.channel; if (ch.label === "r") { c.r = ch; ch.onmessage = readBig(function (o) { if (!c.dead) from(c, o); }); ch.onclose = function () { drop(c, "gone"); }; ch.onopen = change; change(); } else { c.f = ch; ch.binaryType = "arraybuffer"; ch.onmessage = function (ev) { if (!c.dead && c.view) c.view.engine(ev.data); }; } };
       pc.onconnectionstatechange = function () { var s = pc.connectionState; if (s === "failed" || s === "closed") drop(c, "gone"); };
       pc.setRemoteDescription({ type: "offer", sdp: d.sdp }).then(function () { c.has = true; add(c, orphans[d.id]); orphans = {}; return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
@@ -125,7 +125,7 @@
 
     /* ---- the view: race3d.js's calls, answered by the phone. hooks: shown(kind, info), lost(why): the picture is no longer there; clock comes with setModel ---- */
     function view(host, hooks) {
-      var c = null, epoch = 0, ready = false, waitR = null, readyT = 0, on = false, seen = false, clock = null, model = null, copy = null, iv = 0, pokeAt = 0, gateFn = null, fly = null, flyDone = null, st = {}, falls = [], sizeK = "", prepK = "", vfc = 0, frames = 0, fT = 0, hist = [], failed = false, I = null, eT = 0, kicks = [], askT = 0;
+      var c = null, epoch = 0, ready = false, waitR = null, readyT = 0, on = false, seen = false, clock = null, model = null, copy = null, iv = 0, pokeAt = 0, gateFn = null, fly = null, flyDone = null, st = {}, falls = [], sizeK = "", prepK = "", vfc = 0, frames = 0, fT = 0, hist = [], failed = false, I = null, eT = 0, kicks = [], askT = 0, tickT = 0, blackN = 0;
       var v = document.createElement("video"), fr = document.createElement("canvas");
       v.muted = true; v.defaultMuted = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.setAttribute("disablepictureinpicture", ""); v.className = "mxr-video";
       v.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#05060a;display:none;z-index:3"; fr.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:4";
@@ -137,7 +137,7 @@
       function stream() { if (!c || !c.stream || v.srcObject === c.stream) return; v.srcObject = c.stream; var p = v.play(); if (p && p.catch) p.catch(function (e) { warn("play", e); }); watchFrames(); }
       function fail(why) {
         if (failed) return; failed = true; ready = false; if (waitR) { waitR.no(why); waitR = null; }
-        var name = c ? c.name : "The"; if (c && !c.dead && why !== "sleep") { cool(why === "slow" ? 30000 : 10000); tx({ k: "slow", why: why }); } else if (c && !c.dead) cool(3000);
+        var name = c ? c.name : "The"; tx({ k: "show", v: 0 }); if (c && !c.dead && why !== "sleep") { cool(why === "slow" ? 30000 : 10000); tx({ k: "slow", why: why }); } else if (c && !c.dead) cool(3000);
         try { if (seen && v.videoWidth) { fr.width = Math.min(1280, v.videoWidth); fr.height = Math.round(fr.width * v.videoHeight / v.videoWidth); fr.getContext("2d").drawImage(v, 0, 0, fr.width, fr.height); fr.style.display = "block"; } } catch (e) { }
         stopEngine(); v.style.display = "none"; clearInterval(iv); iv = 0; on = false;
         try { if (hooks.lost) hooks.lost(why, name); } catch (e) { warn("lost", e); }
@@ -145,17 +145,20 @@
       function stopEngine() { I = null; try { if (GL.MXWar && GL.MXWar.Engine) GL.MXWar.Engine.stop(); } catch (e) { } }
       function poke() { if (!model || !copy || failed) return; pokeAt = now(); var p = null; try { p = diff(model, copy); } catch (e) { warn("the race's changes", e); fail("error"); return; } T.dms = now() - pokeAt; if (p) { T.patches = (T.patches | 0) + 1; tx({ k: "p", e: epoch, p: p }); } }
       function tick() {
-        if (failed || !c) return; var t = now();
+        if (failed || !c) return; var t = now(); if (tickT && t - tickT > 600) { fT = t; hist.length = 0; } tickT = t;   /* (this TV was busy itself for a moment: no blame for the picture) */
         if (clock && c.f && c.f.readyState === "open") { var g = 1; if (gateFn) try { g = gateFn() ? 1 : 0; } catch (e) { g = 0; } try { c.f.send("[" + (++askT) + "," + Math.round(t * 10) / 10 + "," + Math.round(clock() * 10) / 10 + "," + g + "]"); } catch (e) { } }
         if (t - pokeAt > 220) poke();
         if (!v.requestVideoFrameCallback) { var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : v.webkitDecodedFrameCount || 0; if (q !== frames) { frames = q; fT = t; } }
         if (!on || !ready || document.hidden) { hist.length = 0; return; }
         hist.push([t, frames]); while (hist.length > 2 && t - hist[0][0] > 5200) hist.shift();
         T.fps = hist.length > 1 ? (frames - hist[0][1]) * 1000 / Math.max(1, t - hist[0][0]) : 0;
+        if (seen && blackN < 2 && t - readyT > (blackN ? 4000 : 1200)) { blackN++; if (black()) tx({ k: "black" }); }
         if (seen && t - fT > maxGap()) { fail("nopic"); return; }
         if (!seen && t - readyT > 8000) { fail("nopic"); return; }
         if (seen && hist[0] && t - hist[0][0] >= 5000 && T.fps < minFps()) fail("slow");
       }
+      /* some phones film their 3D drawing as plain black: seen here, the phone then films a copy of it */
+      function black() { try { var q = document.createElement("canvas"); q.width = 32; q.height = 18; var g = q.getContext("2d"), i, m = 0, d; g.drawImage(v, 0, 0, 32, 18); d = g.getImageData(0, 0, 32, 18).data; for (i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]); return m < 24; } catch (e) { return false; } }
       function reveal() { v.style.display = "block"; v.style.visibility = "visible"; }
       function out(k, i) { try { if (hooks.shown) hooks.shown(k, i || {}); } catch (e) { warn("shown", e); } }
       var V = {
@@ -188,7 +191,7 @@
         crashes: function () { return falls; }, poke: poke,
         dispose: function () { failed = true; clearInterval(iv); iv = 0; vfc++; stopEngine(); if (c && !c.dead) { tx({ k: "idle" }); if (c.view === V) c.view = null; } try { v.srcObject = null; } catch (e) { } v.remove(); fr.remove(); c = null; },
         from: function (o) {
-          if (o.k === "ready") { if (o.e !== epoch || failed) return; ready = true; readyT = now(); fly = o.fl || null; seen = false; hist.length = 0; fT = now(); var f0 = frames, t0 = now(), w = waitR; waitR = null; if (o.st) st = o.st;
+          if (o.k === "ready") { if (o.e !== epoch || failed) return; ready = true; readyT = now(); blackN = 0; fly = o.fl || null; seen = false; hist.length = 0; fT = now(); var f0 = frames, t0 = now(), w = waitR; waitR = null; if (o.st) st = o.st;
             (function go() { if (failed) return; if (v.requestVideoFrameCallback ? frames > f0 : v.videoWidth) { seen = true; } if (seen || now() - t0 > 2500) { if (w) w.ok(); if (!seen) { var q = setInterval(function () { if (failed || seen) { clearInterval(q); return; } if (frames > f0) { seen = true; clearInterval(q); } }, 100); } return; } setTimeout(go, 40); })(); return; }
           if (o.k === "st") { st = o.st; if (o.falls) falls = o.falls; return; }
           if (o.k === "falls") { falls = o.falls; return; }
@@ -256,7 +259,7 @@
     function kept() { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } }
     function draw() {
       if (!el) return; var no = can(), b = el.querySelector(".mxr-sw"); el.classList.toggle("is-on", on); el.classList.toggle("is-live", kind === "live"); b.hidden = !!no; b.setAttribute("aria-checked", on ? "true" : "false"); b.textContent = on ? "Turn off" : "Turn on";
-      el.querySelector(".mxr-say").textContent = no || text || (on ? "Getting ready..." : "Your phone draws the race, the TV shows it. Same Wi-Fi needed.");
+      el.querySelector(".mxr-say").textContent = no || text || (on ? "Getting ready..." : "Your phone draws the race, the TV shows it. Same Wi-Fi needed; a charger helps.");
     }
     function say(t, k) { text = t; kind = k || ""; draw(); }
     function awake() { if (!on || document.hidden || !navigator.wakeLock) return; navigator.wakeLock.request("screen").then(function (l) { if (!on) l.release(); else lock = l; }).catch(function () { }); }
@@ -286,14 +289,18 @@
   function draw() {
     var up = GL.parent !== GL && GL.parent.__mxDrawHost || { say: function () { }, send: function () { }, dead: function () { } }, host = document.getElementById("v3"), V = null, pc = null, r = null, f = null, id = "", track = null, stopped = false, has = false, early = [], tries = 0, connT = 0, tx = null;
     var E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
-    try { var l0 = localStorage.getItem(LKEY); if (l0 != null && +l0 >= 0 && +l0 < LEVELS.length) level = +l0; } catch (e) { }
+    try { var l0 = localStorage.getItem(LKEY); if (l0 != null && +l0 >= 0 && +l0 < LEVELS.length) level = Math.min(2, +l0); } catch (e) { }
     function say(t, k) { up.say(t, k); } function send(o) { return sendBig(r, o); }
     /* one frame at a time, 60 a second at most (a 120 Hz phone would draw twice as much for nothing), on the page's own clock: it runs wherever the frame lies on the page */
     (function () {
       var W = GL.parent || GL, nr = W.requestAnimationFrame.bind(W), off = 0, live = {}, n = 0, due = 0, last = -1; try { off = W.performance.timeOrigin - performance.timeOrigin; } catch (e) { } if (!isFinite(off)) off = 0;
-      GL.requestAnimationFrame = function (cb) { var h = ++n; live[h] = 1; (function go() { nr(function (t) { if (!live[h] || stopped) return; if (t !== last) { if (t < due - 2.5) { go(); return; } last = t; due = Math.max(due + 1000 / 60, t - 20); } delete live[h]; cb(t + off); }); })(); return h; };
+      GL.requestAnimationFrame = function (cb) { var h = ++n; live[h] = 1; (function go() { nr(function (t) { if (!live[h] || stopped) return; if (t !== last) { if (t < due - 2.5) { go(); return; } last = t; due = Math.max(due + 1000 / 60, t - 20); } delete live[h]; cb(t + off); if (copy) copyNow(); }); })(); return h; };
       GL.cancelAnimationFrame = function (h) { delete live[h]; };
     })();
+    /* the copy that is filmed when this phone films its 3D drawing as black (the TV says so): taken right after each drawing */
+    var copy = null, copyG = null;
+    function copyNow() { var cv = V && V.renderer.domElement; if (!cv || !cv.width) return; if (copy.width !== cv.width || copy.height !== cv.height) { copy.width = cv.width; copy.height = cv.height; } try { copyG.drawImage(cv, 0, 0); } catch (e) { } }
+    function useCopy() { if (copy || !V || !tx) return false; copy = document.createElement("canvas"); copyG = copy.getContext("2d", { alpha: false }); copy.width = 64; copy.height = 36; copy.style.cssText = "position:absolute;left:0;top:0;width:100%;z-index:-1"; document.body.appendChild(copy); var old = track; track = copy.captureStream(60).getVideoTracks()[0]; try { track.contentHint = "motion"; } catch (e) { } tx.replaceTrack(track).catch(function (e) { warn("the copy", e); }).then(function () { try { old.stop(); } catch (e) { } }); return true;   /* (both filmed at once cost ten times as much) */ }
     /* the sounds are the TV's: the view's calls to the engine and the effects go there */
     GL.MXWar = GL.MXWar || {}; var acc = { t: 0, land: [], clock: 0 }, buf = null;
     GL.MXWar.Sfx = { replay: function (d) { send({ k: "sfx", f: "replay", a: [d] }); }, fire: function (a) { send({ k: "sfx", f: "fire", a: [plain(a)] }); } };
@@ -343,15 +350,18 @@
         case "show": shown = !!m.v; setShow(); if (!shown) say("Ready: this phone draws the next race", "ready"); break;
         case "call": if (E.built) call(m); else E.todo.push(m); break;
         case "fly": try { if (!V.flight({ done: function (why) { send({ k: "flyEnd", why: why }); } })) send({ k: "flyEnd", why: "none" }); } catch (e) { send({ k: "flyEnd", why: "error" }); } break;
+        case "black": useCopy(); break;
         case "tvs": tvd = tvd * 0.6 + m.d * 0.4; tvf = m.fps; break;
-        case "slow": if (m.why === "slow" || m.why === "nopic") { setLevel(Math.max(0, level - 1)); say("The picture was too slow: the TV draws for now, this phone tries again with a lighter picture."); } break;
+        case "slow": if (m.why === "slow" || m.why === "nopic") { if (m.why === "slow") tooMuch(); say("The picture was too slow: the TV draws for now, this phone tries again with a lighter picture."); } break;
         case "idle": shown = false; setShow(); say("Ready: this phone draws the next race", "ready"); break;
       }
     }
     function setLevel(l) { level = l; try { localStorage.setItem(LKEY, String(l)); } catch (e) { } }
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */
-    var hold = { n: 0, t: 0, bad: 0 }, pf = 0, pe = null;
+    var hold = { n: 0, t: 0, bad: 0, was: 0, thirty: false }, pf = 0, pe = null, top = 2; /* (720p at most: LEVELS 3 and 4, 1080p, wait until a real Fire Stick has been seen to carry them) */ try { var l1 = localStorage.getItem(LKEY + "max"); if (l1 != null && +l1 >= 0) top = Math.min(top, +l1); } catch (e) { }
+    function tooMuch() { top = Math.max(0, level - 1); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(top); }   /* (what this phone could not hold is not tried again) */
+    function steady() { hold.thirty = true; hold.bad = 0; try { V.hold30(true); } catch (e) { } if (scale !== 1) { scale = 1; fit(); } }
     var iv = setInterval(function () {
       if (stopped || !pc || !tx) return; mirror();
       tx.getStats().then(function (rep) { rep.forEach(function (s) {
@@ -360,8 +370,10 @@
       }); }).catch(function () { });
       if (!shown || !E.built || document.hidden || now() < hold.t) return;
       say("Drawing for the TV: " + fps + " pictures a second" + (D.out && D.out.h ? " · " + D.out.h + "p" : ""), "live"); hold.n++; pf = pf ? pf * 0.8 + fps * 0.2 : fps;
-      if (fps < 45) { if (++hold.bad >= 4 && scale > 0.7) { hold.bad = 0; scale = scale > 0.9 ? 0.85 : 0.7; fit(); } else if (hold.bad === 12 && level > 0) setLevel(level - 1); } else hold.bad = 0;   /* too slow: a smaller picture now, a lighter one from the next race */
-      if (hold.n === 60 && pf > 57 && scale === 1 && level < LEVELS.length - 1) { var ms = 99; try { ms = V.stats().jsMs; } catch (e) { } if (ms < 7) setLevel(level + 1); }   /* a minute at full speed with room to spare: better from the next race */
+      /* smooth before sharp: 60 at an even beat, else (a smaller picture did not help, or the phone's battery saver holds it at 30 from the start) 30 at an even beat; never 35 to 55 up and down: that is what looks choppy on a TV */
+      if (!hold.thirty) { if (fps < 52) { hold.bad++; if (hold.bad >= 3 && scale === 1 && fps <= 33) steady(); else if (hold.bad >= 4) { hold.bad = 0; if (scale > 0.7) { scale = scale > 0.9 ? 0.85 : 0.7; fit(); } else steady(); } } else hold.bad = 0; }
+      else if (fps < 26) { if (++hold.bad >= 4) { hold.bad = 0; if (scale > 0.7) { scale = scale > 0.9 ? 0.85 : 0.7; fit(); } else if (level > 0) tooMuch(); } } else hold.bad = 0;   /* too slow for 30: a smaller picture now, a lighter one from the next race */
+      if (hold.n === 60 && pf > 57 && scale === 1 && level < top) { var ms = 99; try { ms = V.stats().jsMs; } catch (e) { } if (ms < 7) setLevel(level + 1); }   /* a minute at full speed with room to spare: better from the next race */
     }, 1000);
 
     /* ---- the connection: the phone offers, the TV answers; again when it breaks ---- */
@@ -369,22 +381,24 @@
       if (stopped || document.hidden || !track) return; clearTimeout(connT); if (pc) { var o = pc; pc = null; try { o.close(); } catch (e) { } } has = false; early = []; id = Math.random().toString(36).slice(2, 10); var me = id, P = pc = new RTCPeerConnection({ iceServers: STUN, bundlePolicy: "max-bundle" }); tries++;
       say(tries > 1 ? "Looking for the TV again..." : "Connecting to the TV..."); r = P.createDataChannel("r", { ordered: true }); f = P.createDataChannel("f", { ordered: false, maxRetransmits: 0 }); f.binaryType = "arraybuffer"; f.onmessage = fast; r.onmessage = readBig(function (m) { if (pc === P) on(m); });
       r.onopen = function () { tries = 0; clearTimeout(connT); send({ k: "up", v: document.hidden ? 0 : 1 }); say("Ready: this phone draws the next race", "ready"); }; r.onclose = function () { lostNow(P); }; P.onconnectionstatechange = function () { if (P.connectionState === "failed") lostNow(P); };
-      var tr; try { tr = P.addTransceiver(track, { direction: "sendonly", sendEncodings: [{ maxBitrate: 14e6, maxFramerate: 60 }] }); } catch (e) { tr = P.addTransceiver(track, { direction: "sendonly" }); } tx = tr.sender; pe = null;
+      var tr; try { tr = P.addTransceiver(track, { direction: "sendonly", sendEncodings: [{ maxBitrate: 9e6, maxFramerate: 60 }] }); } catch (e) { tr = P.addTransceiver(track, { direction: "sendonly" }); } tx = tr.sender; pe = null;
       try { var C = RTCRtpSender.getCapabilities("video").codecs, h = C.filter(function (c) { return /h264/i.test(c.mimeType); }), hb = h.filter(function (c) { return /packetization-mode=1/.test(c.sdpFmtpLine || ""); }); if (h.length && tr.setCodecPreferences) tr.setCodecPreferences(hb.concat(h.filter(function (c) { return hb.indexOf(c) < 0; }), C.filter(function (c) { return !/h264/i.test(c.mimeType); }))); } catch (e) { }   /* H.264: the Fire TV decodes it in hardware */
-      P.createOffer().then(function (o) { return P.setLocalDescription(o); }).then(function () { try { var p = tx.getParameters(); p.degradationPreference = "maintain-framerate"; if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 14e6; p.encodings[0].maxFramerate = 60; } tx.setParameters(p).catch(function () { }); } catch (e) { } return gathered(P, 1500, function (l) { if (pc === P) up.send({ k: "c", id: me, c: l }); }); })
+      P.createOffer().then(function (o) { return P.setLocalDescription(o); }).then(function () { try { var p = tx.getParameters(); p.degradationPreference = "maintain-framerate"; if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 9e6; p.encodings[0].maxFramerate = 60; } tx.setParameters(p).catch(function () { }); } catch (e) { } return gathered(P, 1500, function (l) { if (pc === P) up.send({ k: "c", id: me, c: l }); }); })
         .then(function () { if (pc === P) up.send({ k: "o", id: me, sdp: P.localDescription.sdp }); }).catch(function (e) { warn("offer", e); });
       connT = setTimeout(function () { if (pc !== P || r.readyState === "open") return; say(tries >= 2 ? "Your phone and the Fire Stick must be on the same Wi-Fi. The TV draws the race itself; this phone keeps trying." : "No answer yet, trying again..."); connT = setTimeout(connect, tries > 3 ? 45000 : 6000); }, 14000);
     }
     function lostNow(P) { if (pc !== P || stopped) return; r = f = null; shown = false; if (V) setShow(); E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }; ctl.at = 0; ctl.seq = 0; say("The connection to the TV broke, trying again..."); clearTimeout(connT); connT = setTimeout(connect, 1500); }
+    /* a sharp picture from the first second: the sending starts at 8 Mbit/s instead of feeling its way up from 0.3. And H.264 level 4.2 (1080p at 60): browsers name 3.1 out of habit (720p at 30), and an iPhone's encoder keeps to what it is told */
+    function sharp(s) { return String(s).replace(/(profile-level-id=[0-9a-f]{4})[0-9a-f]{2}/gi, "$12a").replace(/(a=fmtp:\d+ [^\r\n]*(?:packetization-mode|profile-id)[^\r\n]*)/g, "$1;x-google-start-bitrate=8000;x-google-max-bitrate=14000"); }
     function signal(d) {
-      if (d.k === "a" && d.id === id && pc && !has) { var P = pc; has = true; P.setRemoteDescription({ type: "answer", sdp: d.sdp }).then(function () { early.splice(0).forEach(function (x) { P.addIceCandidate(x).catch(function () { }); }); }).catch(function (e) { warn("answer", e); }); }
+      if (d.k === "a" && d.id === id && pc && !has) { var P = pc; has = true; P.setRemoteDescription({ type: "answer", sdp: sharp(d.sdp) }).then(function () { early.splice(0).forEach(function (x) { P.addIceCandidate(x).catch(function () { }); }); }).catch(function (e) { warn("answer", e); }); }
       else if (d.k === "c" && d.id === id && pc) { if (has) (d.c || []).forEach(function (x) { pc.addIceCandidate(x).catch(function () { }); }); else early = early.concat(d.c || []); }
       else if (d.k === "no" && d.id === id) { stop(); up.dead(d.why || "The TV cannot show this phone's picture."); }
     }
     function stop() { stopped = true; clearInterval(iv); clearTimeout(connT); send({ k: "bye" }); var P = pc; pc = null; setTimeout(function () { try { if (P) P.close(); } catch (e) { } }, 100); try { if (V) V.dispose(); } catch (e) { } }
     document.addEventListener("visibilitychange", function () { var h = document.hidden; send({ k: "vis", v: h ? 0 : 1 }); if (V && E.built) setShow(); if (!h && (!r || r.readyState !== "open") && V) connect(); });
     GL.addEventListener("pagehide", function () { send({ k: "vis", v: 0 }); });
-    var D = GL.MXDraw = { signal: signal, stop: stop, out: null, get V() { return V; }, clock: function () { return { C: ctl.C, T: ctl.T, ct: ctl.ct, slope: ctl.slope, lead: lead(), age: now() - ctl.at }; }, race: function () { return E; }, level: function () { return { level: level, scale: scale, fps: fps }; } };
+    var D = GL.MXDraw = { signal: signal, stop: stop, copy: useCopy, out: null, get V() { return V; }, clock: function () { return { C: ctl.C, T: ctl.T, ct: ctl.ct, slope: ctl.slope, lead: lead(), age: now() - ctl.at }; }, race: function () { return E; }, level: function () { return { level: level, scale: scale, fps: fps }; } };
 
     /* ---- the game's own files: the list the TV loads, without the voices, the music and the TV's screen ---- */
     var L = (GL.PartyGames && PartyGames.get(ID) || { files: { tv: [] } }).files.tv.filter(function (u) { return !/voice|booth|mxsound|mxmusic|announce|picker|history|intensity|games\/mxwar/.test(u); });
@@ -410,7 +424,7 @@
       ".mxr-step small{display:block;margin-top:.1rem;font:var(--fw-body,400) var(--fs-sm,.95rem)/1.25 var(--font-ui);color:var(--text-2,#cfc9dc)}",
       ".mxr-who{margin:0;max-width:23rem;font:var(--fw-ui,600) var(--fs-sm,.95rem)/1.3 var(--font-ui);color:var(--text-2,#cfc9dc)}.mxr-who.is-on{color:#9be7b0}",
       ".lobby .lcol.mxr-lcol{gap:.6rem}.lobby .lcol.mxr-lcol .qrimg{width:min(14rem,40vh)}.lobby .lcol.mxr-lcol .join-url{font-size:var(--fs-sm,.95rem)}.lobby .lcol.mxr-lcol .code span{width:2.9rem;height:3.4rem}.lobby .lcol.mxr-lcol .code{font-size:var(--fs-3xl,2.2rem)}",
-      ".mxr-bar{position:sticky;bottom:0;z-index:20;display:flex;align-items:center;gap:.7rem;width:calc(100% - 1.5rem);max-width:26rem;margin:.75rem auto;padding:.6rem .7rem;border-radius:1rem;background:rgba(14,14,26,.96);box-shadow:0 0 0 1px rgba(231,202,144,.45),0 .6rem 1.4rem rgba(0,0,0,.6);text-align:left}",
+      ".mxr-bar{display:flex;align-items:center;gap:.7rem;width:calc(100% - 1.5rem);max-width:26rem;margin:.75rem auto;padding:.6rem .7rem;border-radius:1rem;background:rgba(14,14,26,.96);box-shadow:0 0 0 1px rgba(231,202,144,.45),0 .6rem 1.4rem rgba(0,0,0,.6);text-align:left}",
       ".mxr-pic{display:none;flex:none;width:6rem;height:3.375rem;border-radius:.4rem;overflow:hidden;background:#05060a}.mxr-bar.is-on .mxr-pic{display:block}.mxr-pic iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}",
       ".mxr-txt{flex:1 1 auto;min-width:0;display:grid;gap:.15rem}.mxr-txt b{font:var(--fw-ui-strong,700) .95rem/1.2 var(--font-ui);color:var(--text-1,#fff)}.mxr-txt span{font:var(--fw-body,400) .82rem/1.3 var(--font-ui);color:var(--text-2,#cfc9dc)}.mxr-bar.is-live .mxr-txt span{color:#9be7b0}",
       ".mxr-sw{flex:none;min-height:2.75rem}"

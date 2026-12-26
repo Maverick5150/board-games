@@ -581,7 +581,7 @@ export function createQuality(env){
   Q.frameCost=ms=>{ if(ms>0&&ms<5000) jsEma=jsEma?jsEma*0.85+ms*0.15:ms; return jsEma; };
   Q.skipFrame=function(t){
     if(!Q.fixed&&Q.spacing&&dev.tv&&jsEma>40){   /* (a TV only: a phone keeps its frames) */ if(t-lastDraw<jsEma*1.5) return true; lastDraw=t; }
-    else if(!(targetFps()>30||Q.fixed)){ if(t-lastDraw<28.3) return true; lastDraw=t; }
+    else if(Q.hold30||!(targetFps()>30||Q.fixed)){ if(t-lastDraw<28.3) return true; lastDraw=t; }   /* (hold30: a phone that draws for the TV and cannot keep 60 gives 30 at an even beat: firestick/games/mxwar-remote.js) */
     pollFence(); applyPending();
     return false;
   };

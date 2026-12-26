@@ -1274,7 +1274,7 @@ function create(o){
     var low=out.text.toLowerCase(); HYPE.forEach(function(h){ if(low.indexOf(h)>=0) A.hype[h]=A.now; });
     (ctx.facts.named||[]).forEach(function(id){ A.named[id]=A.now; });
     if(out.refs&&out.refs.length) ctx.facts.refs=out.refs; pnSaid(out.refs,ctx); wnSaid(out.parts);   /* mxann4: who the line referred to, and how (the person's name rules) */
-    if(/\b(Hutch|Wes)\b/.test(out.text)) A.tk.handAt=A.now;   /* mxann4: one of them named the other (a hand-off): not again for a while */
+    if(/\b(Eric|Adam)\b(?! [A-Z])/.test(out.text)) A.tk.handAt=A.now;   /* mxann4: one of them named the other (a hand-off): not again for a while */
     if(A.race&&it.budget&&!it.build&&!it.post) A.race.tokens-=1;
     if(A.race){ var lc=A.race.lineCount; lc[lapNo()]=(lc[lapNo()]||0)+1; }
     setStory(it,ctx,line);

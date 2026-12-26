@@ -621,7 +621,7 @@
     if (MX.Rivals) o.rivals = keptOn(c, "rivals");   /* brief 95 B */
     return o;
   }
-  function keptOn(c, k) { return (c.over && c.over[k] != null) ? !!c.over[k] : (c.keep && c.keep[k] != null) ? !!c.keep[k] : true; }   /* fix49: qualifying and fantasy picks are On for a new season (not in defaults(): a changed default would make the TV forget its last lobby) */
+  function keptOn(c, k) { if (k === "quali" || k === "fantasy" || k === "rivals") return true;   /* (the CEO, 2026-12-26: "no fantasy picks in party mode": the TV had kept Off from a season of before; the rule rows are gone, so a new season always has them) */ return (c.over && c.over[k] != null) ? !!c.over[k] : (c.keep && c.keep[k] != null) ? !!c.keep[k] : true; }   /* fix49: qualifying and fantasy picks are On for a new season (not in defaults(): a changed default would make the TV forget its last lobby) */
   function fillOf(c) { return (c.over && c.over.fill) || (c.keep && c.keep.fill) || "full"; }
   function nonTitleOf(c) { return (c.over && c.over.nonTitle != null) ? !!c.over.nonTitle : (c.keep && c.keep.nonTitle != null) ? !!c.keep.nonTitle : true; }
   var HDESC = {
@@ -763,7 +763,7 @@
   /* (v48) the lobby also asks BGVoice to use the voice picked here (kept on this TV), so the status line and the Test voice are in the picked voice before any race exists */
   function annApplyPick() { try { var s = MX.Booth.stored(); if (window.BGVoice && BGVoice.setVoice) { BGVoice.setVoice("a", s.a || ""); BGVoice.setVoice("b", s.b || ""); } } catch (e) { } }
   function annStatus() { try { if (recOn() && MX.Booth.stored().mode === "voice") return MX.Booth.voiceStatus("voice"); annApplyPick(); return window.BGVoice && BGVoice.status ? BGVoice.status({ mode: MX.Booth.stored().mode }) : null; } catch (e) { return null; } }
-  function annWhyHTML() { var st = annStatus(); var rec = false; try { rec = recOn() && MX.Booth.stored().mode === "voice"; } catch (e) { } return "<b>Announcers:</b> " + esc(st ? st.text : "Voice: starting.") + (rec ? " Adam calls the race and Eric adds the colour, out loud and in captions on the TV; the phones stay silent." : " Two commentators, Wes Calloway and Hutch Bramlett, call every race on the TV, out loud and in captions; the phones stay silent."); }
+  function annWhyHTML() { var st = annStatus(); var rec = false; try { rec = recOn() && MX.Booth.stored().mode === "voice"; } catch (e) { } return "<b>Announcers:</b> " + esc(st ? st.text : "Voice: starting.") + (rec ? " Adam calls the race and Eric adds the colour, out loud and in captions on the TV; the phones stay silent." : " Two commentators, Adam and Eric, call every race on the TV, out loud and in captions; the phones stay silent."); }
   var annWatched = false;
   function annWatch() {
     if (annWatched || !window.BGVoice || !BGVoice.onReady) return; annWatched = true;
@@ -789,14 +789,14 @@
     try { MX.Booth.store({ a: next }); V.setVoice("a", next); } catch (e) { }
     var d = document.getElementById("mxpAnnVoiceD"); if (d) d.textContent = annVoiceDesc();
     var w = document.getElementById("mxpAnnWhy"); if (w) w.innerHTML = annWhyHTML();
-    if (MX.Booth.stored().mode === "voice") { try { V.mode("voice"); V.stop(); V.speak("Wes Calloway here, and this is how I sound. Ready when you are.", { who: "a", interrupt: true, ttl: 15000, tier: "T1" }); } catch (e) { } }
+    if (MX.Booth.stored().mode === "voice") { try { V.mode("voice"); V.stop(); V.speak("Adam here, and this is how I sound. Ready when you are.", { who: "a", interrupt: true, ttl: 15000, tier: "T1" }); } catch (e) { } }
   }
   function annTest() {
     var V = window.BGVoice, d = document.getElementById("mxpAnnTestD"), m = MX.Booth.stored().mode; if (!V || !V.test || !d) return;
     if (m !== "voice") { d.textContent = m === "off" ? "The announcers are Off: choose Announcers on, then press Test voice." : "Captions only is selected, so nothing is spoken: choose Announcers on, then press Test voice."; return; }
     try { V.mode("voice"); V.stop(); } catch (e) { }
     if (recOn()) { var rh = MX.BoothClips.hear({ onLine: function (i, text) { var x = document.getElementById("mxpAnnTestD"); if (x && x.isConnected) x.textContent = "Now: " + text; } }); d.textContent = rh.queued ? "Playing: " + rh.said : "Nothing recorded to play yet."; return rh; }
-    var r = V.test(); d.textContent = "Playing: Wes Calloway here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?";
+    var r = V.test(); d.textContent = "Playing: Adam here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?";
     setTimeout(function () {
       var st = V.status({ mode: m }), x = document.getElementById("mxpAnnTestD"), w = document.getElementById("mxpAnnWhy"); if (w && w.isConnected) w.innerHTML = annWhyHTML();
       if (x && x.isConnected) x.textContent = (st.lastText ? st.lastText + " " : "") + (st.ok ? "If you heard nothing, turn the TV up or check its speech settings." : st.text);
@@ -1049,21 +1049,25 @@
        race clock does not run, the gate does not drop, no lap's cards turn) while the view loads (at most LOADMAX) or warms; onRelease(fn) says when it goes on */
     /* number 32 (games/mxwar-remote.js): A PHONE DRAWS. RM = the link to the phone; R3 = the view that answers from it; L3 = this TV's own 3D view, asleep while R3 is the picture (built a while after the phone's
        picture runs, so it is there at once when the phone leaves). V3 is the one that counts; everything below works on V3 as before */
-    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0;
+    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0, backT = 0;
     function far() { return !!R3 && V3 === R3; }
+    /* (the CEO, 2026-12-26: "The entire app just shut off on the Fire Stick", in a race his phone was drawing: the phone's film AND a sleeping 3D race of the TV's own were too much for its memory) LEAN = a Fire TV: it keeps ONE of the two:
+       its own view is let go when a phone draws, and made again when the phone leaves */
+    var LEAN = window.__mxLean != null ? !!window.__mxLean : /AFT[A-Z0-9]*[ ;)]|Fire ?TV/i.test(navigator.userAgent || "");
+    function rest3() { if (!L3) return; try { L3.show(false); } catch (e) { } if (!LEAN) return; var l = L3; L3 = null; lRace = null; lOn = false; genL++; clearTimeout(standT); try { l.dispose(); } catch (e) { } }
     function eyes() { if (MX.Causes) MX.Causes.eyes = function () { return is3() ? V3 : null; }; }   /* (number 8: the words of a fall follow the picture: the flag's line, the log, the phones) */
     function dress(v) { try { var cm = tvCam(); if (cm !== "auto" && v.camMode) v.camMode(cm); } catch (e) { } try { if (lastRp != null && v.replaySet) v.replaySet(lastRp); if (lastGate && v.replayGate) v.replayGate(lastGate); if (lastFlag) v.setFlag(lastFlag); if (lastRed != null) v.setRed(lastRed); } catch (e) { } }
     function farView() { if (!R3) R3 = RM.view(host3, { shown: function (k, i) { if (shownFn && far()) try { shownFn(k, i); } catch (e) { } }, lost: fell }); else if (R3.lost) R3.again(); return R3.lost ? null : R3; }
     /* before a race: the phone when it is there */
     function pick() {
-      rTry++; if (far() && !R3.lost) return; if (!RM || !RM.usable() || !farView()) return; if (L3) try { L3.show(false); } catch (e) { }
+      rTry++; if (far() && !R3.lost) return; if (!RM || !RM.usable() || !farView()) return; rest3();
       gen3++; prep = false; V3 = R3; st3 = "on"; window.__mxpv3 = V3; eyes(); dress(R3); diag("on", "drawn by a phone"); if (RM.say) RM.say("The picture comes from " + R3.name + "'s phone");
     }
     /* in a race the TV draws itself: the phone gets ready behind the picture, then it takes over */
     function comeBack() {
-      if (dead || !RM || !RM.usable() || far()) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding() || !farView()) return;
+      if (dead || !RM || !RM.usable() || far()) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding()) { clearTimeout(backT); backT = setTimeout(comeBack, 3000); return; } if (!farView()) return;
       var t = ++rTry, r0 = race, go = function () { if (t !== rTry || dead || race !== r0 || R3.lost) return; if (!R3.flowing()) { setTimeout(go, 200); return; }
-        if (L3) try { L3.show(false); } catch (e) { } gen3++; prep = false; V3 = R3; st3 = "on"; window.__mxpv3 = V3; eyes(); diag("on", "drawn by a phone"); show(); stand(20000); if (RM.say) RM.say("The picture comes from " + R3.name + "'s phone"); };
+        rest3(); gen3++; prep = false; V3 = R3; st3 = "on"; window.__mxpv3 = V3; eyes(); diag("on", "drawn by a phone"); show(); stand(20000); if (RM.say) RM.say("The picture comes from " + R3.name + "'s phone"); };
       try { R3.setRace(race); dress(R3); if (model) R3.setModel(model, { clock: clock }); R3.quiet(); R3.warm().then(go, function () { }); } catch (e) { }
     }
     /* the phone's picture is gone (the hook of the far view): the TV's own at once; the race clock never waited for it */
@@ -1076,7 +1080,7 @@
     }
     /* the TV's own view, asleep: loaded and built for this race while the phone draws */
     function stand(ms) {
-      clearTimeout(standT); standT = setTimeout(function () {
+      clearTimeout(standT); if (LEAN) return; standT = setTimeout(function () {
         if (dead || !far() || !race || gfx() === "2d" || !gl2()) return; if (!L3) { load(true); return; } if (L3.lost || lRace === race) return;
         var g = ++genL, r = race; lOn = false; lRace = null; Promise.resolve(L3.prepareWorld ? L3.prepareWorld(r) : null).then(function () { return new Promise(function (z) { setTimeout(z, 50); }); }).then(function () {
           if (g !== genL || dead || !far() || race !== r) return; L3.setRace(r); if (model) L3.setModel(model, { clock: clock }); lRace = r; return L3.warm ? L3.warm() : null; }).then(function () { if (g === genL && lRace === r) lOn = true; }).catch(function (e) { try { console.warn("mxwar party: the TV's own view", e); } catch (x) { } });
@@ -1097,7 +1101,7 @@
     }
     function apply3() {
       if (!V3 || !race || dead) return; if (V3 === L3) { lRace = race; lOn = true; genL++; }
-      var g = ++gen3, done = false, fin = function () { if (done) return; done = true; if (g === gen3 && !dead) { released(); if (far()) stand(12000); } };
+      var g = ++gen3, done = false, fin = function () { if (done) return; done = true; if (g === gen3 && !dead) { released(); if (far()) stand(5000); } };
       var fail = function (e) { prep = false; st3 = "failed"; try { console.warn("mxwar party: the 3D race", e); } catch (x) { } setTimeout(fin, 0); };
       if (!noHold) T.setLive(false);   /* the build takes a few tasks and the warm a few seconds: the race clock waits (released() starts it again; mxbeat: never once a beat race's clock has run after its drop) */
       /* the world first, over several short tasks (V3.prepareWorld: nothing when this layout is built already), then the riders in one task, so nothing blocks the TV long */
@@ -1116,7 +1120,7 @@
     }
     document.addEventListener("visibilitychange", show);   /* mxbeat: the TV in the background: the race clock stops (no shot clock runs out there) */
     function load(quiet) {   /* quiet: the phone draws; this TV's own view is made and sleeps (number 32) */
-      if (quiet) { if (!host3 || gfx() === "2d" || !gl2()) return; var iq = null; try { iq = new Function("u", "return import(u)"); } catch (e) { return; } setTier(); iq(new URL("../mxwar/race3d.js", location.href).href).then(function (m) { if (dead || L3 || !far() || !m || !m.supported || !m.supported()) return; L3 = make(m); stand(500); }).catch(function () { }); return; }
+      if (quiet) { if (LEAN) return; if (!host3 || gfx() === "2d" || !gl2()) return; var iq = null; try { iq = new Function("u", "return import(u)"); } catch (e) { return; } setTier(); iq(new URL("../mxwar/race3d.js", location.href).href).then(function (m) { if (dead || L3 || !far() || !m || !m.supported || !m.supported()) return; L3 = make(m); stand(500); }).catch(function () { }); return; }
       if (!host3) { diag("off", "no 3D area on this screen"); return; }
       if (gfx() === "2d") { st3 = "off"; diag("off", "Graphics is set to Classic 2D in this TV's lobby"); return; }
       if (/[?&]gl=0(&|$)/.test(location.search)) { diag("off", "the page was opened with ?gl=0"); return; }
@@ -1126,7 +1130,7 @@
       setTimeout(function () { if (st3 === "loading" && !dead) { diag("loading", "the 3D view took over " + Math.round(LOADMAX / 1000) + " s to load: the race goes on in 2D until it is ready"); released(); } }, LOADMAX + 50);   /* a load that hangs holds the race no longer: the 2D track rides on */
       setTier();
       imp(new URL("../mxwar/race3d.js", location.href).href).then(function (m) {
-        if (dead) return; if (far()) { if (!L3 && m && m.supported && m.supported()) { L3 = make(m); stand(4000); } return; }   /* (the phone took over while this TV's view loaded) */
+        if (dead) return; if (far()) { if (!LEAN && !L3 && m && m.supported && m.supported()) { L3 = make(m); stand(4000); } return; }   /* (the phone took over while this TV's view loaded) */
         if (!m || !m.supported || !m.supported()) { st3 = "failed"; diag("off", "this TV could not make a WebGL2 (3D) picture"); released(); return; }
         eyes(); V3 = L3 = make(m);
         window.__mxpv3 = V3; st3 = "on";
@@ -1205,7 +1209,7 @@
       tick: function () { return T.tick ? T.tick() : T.clock(); },
       diag: diagText,
       frameMs: function () { if (!is3()) return 0; try { var q = V3.quality(); return Math.min(1000, q && q.ladderMean || 0); } catch (e) { return 0; } },   /* fix2: the 3D picture's mean frame (the early lock) */
-      destroy: function () { dead = true; clearInterval(diagIv); document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (offRM) offRM(); clearTimeout(standT); if (R3) { try { R3.dispose(); } catch (e) { } if (V3 === R3) V3 = null; R3 = null; } if (L3 && L3 !== V3) { try { L3.dispose(); } catch (e) { } } L3 = null; if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
+      destroy: function () { dead = true; clearInterval(diagIv); document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (offRM) offRM(); clearTimeout(standT); clearTimeout(backT); if (R3) { try { R3.dispose(); } catch (e) { } if (V3 === R3) V3 = null; R3 = null; } if (L3 && L3 !== V3) { try { L3.dispose(); } catch (e) { } } L3 = null; if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
     };
   }
 
@@ -1298,7 +1302,7 @@
     function annIdle() {
       var cap = $("mxpCap"), i = cap && cap.querySelector(".mxp-capidle"); if (!i || !booth) return;
       var st = null; try { st = booth.voiceStatus(); } catch (e) { st = null; }
-      i.textContent = "Calloway and Bramlett on the call" + (st && st.short ? " · " + st.short : "");
+      i.textContent = "Adam and Eric on the call" + (st && st.short && st.short !== "Adam and Eric" ? " · " + st.short : "");
     }
     /* fix46b: the CAMERA button over the 3D picture: OK / a click (and C, Play/Pause) cycles the view's own list (Director, Chase, Broadcast, ... rv.camModes()); the choice is
        kept on this TV (tvCam) and applied to every new 3D view; a phone's "TV camera" asks for a mode the same way (camSetBy) and the TV says who. Hidden in the 2D fallback. */
@@ -1348,7 +1352,7 @@
           clock: function () { return modelOn() ? { t: rv.clock(), rate: modelRate(ui.rc) } : null; },
           career: function (n) { try { return MX.Journal ? MX.Journal.career(null, n) : []; } catch (e) { return []; } } });   /* mxann4: the people's earlier seasons on this TV */   /* the race clock the picture is at: the commentator reads the race at that moment */
         var capEls = booth.attach({ band: $("mxpCap") });
-        if (capEls && capEls.band) { var idle = document.createElement("span"); idle.className = "mxp-capidle"; idle.textContent = "Calloway and Bramlett on the call"; $("mxpCap").appendChild(idle); }
+        if (capEls && capEls.band) { var idle = document.createElement("span"); idle.className = "mxp-capidle"; idle.textContent = "Adam and Eric on the call"; $("mxpCap").appendChild(idle); }
         annBand(); try { window.BGVoice.onReady(function () { annIdle(); }); } catch (e) { }
       } catch (e) { booth = null; }
     }
@@ -2717,7 +2721,7 @@
       for (id in Gs.riders) { var R = Gs.riders[id]; if (R.plate != null) used[R.plate] = id; if (R.kind === "human") names[R.name.toLowerCase()] = 1; }
       function free() { for (var t = 0; t < 500; t++) { var x = 2 + Math.floor(Math.random() * 998); if (used[x] == null) return x; } for (x = 2; x < 1000; x++) if (used[x] == null) return x; return 999; }
       list.forEach(function (h) {
-        var k = Gs.humans.length, hid = "h" + k, name = String(h.name || "Rider " + (k + 1)).trim().slice(0, 24) || "Rider " + (k + 1), base = name, j = 2;
+        var k = Gs.humans.length, hid = "h" + k, name = String(h.name || "Rider " + (k + 1)).trim().slice(0, 60) || "Rider " + (k + 1), base = name, j = 2;
         while (names[name.toLowerCase()]) name = base + " " + (j++);
         names[name.toLowerCase()] = 1;
         var num = Math.floor(+h.num); if (!(num >= 0 && num <= 999)) num = null;

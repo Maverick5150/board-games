@@ -222,12 +222,19 @@ const PAL_OLD=[["#e8c21c","#17181c","#c81e24"],["#ece6d6","#c3202a","#1b2a5c"],[
 const PAL_LOUD=[["#ff2f92","#12131a","#d8ff1e"],["#f4f4f6","#ff2f92","#18c9ff"],["#d8ff1e","#4b1fa0","#ff5a14"],["#16b9ff","#ffe21a","#ff2f7a"],["#7a22c9","#2fe6b0","#ffe21a"],["#ff5a14","#1a2f9c","#f4f4f6"],["#12131a","#24e36a","#ff2f92"],["#f4f4f6","#6a24c9","#ffb91a"],["#e81c34","#ffe21a","#1a2fae"],["#1ac9b0","#ff3f7a","#f4f4f6"]];
 const _lc=new Map(), L=h=>{ let v=_lc.get(h); if(!v){ v=lin(h); _lc.set(h,v); } return v; }, lum=c=>0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
 /* a make's first riders (its two or three lowest numbers in the field) ride for its team: one design in the make's colour with white and black */
+/* (the CEO, 2026-12-26: "not what the riders really wear": the men ride in the colours of their real teams, by their make: Honda red and white, Yamaha blue, Kawasaki black and green, KTM orange and navy, Suzuki yellow and blue, Husqvarna white, navy and yellow ...; no company's
+   logo. ground, second, third. A number of 100 and more = a man without a factory team: every second one of them wears what he likes) */
+const TEAM={"#d62828":[["#d3131f","#f3f4f6","#14151a"],["#f3f4f6","#d3131f","#14151a"],["#14151a","#d3131f","#f3f4f6"],["#f3f4f6","#152a5a","#d3131f"]],"#1f4fc4":[["#1440b8","#f3f4f6","#101217"],["#f3f4f6","#1440b8","#101217"],["#101217","#1d55d8","#f3f4f6"],["#0e1f52","#f3f4f6","#2f7bff"]],
+  "#57b947":[["#101317","#43bf36","#f3f4f6"],["#43bf36","#101317","#f3f4f6"],["#f3f4f6","#43bf36","#101317"]],"#f2cf1d":[["#f5d20f","#12244f","#f3f4f6"],["#f3f4f6","#12244f","#f5d20f"],["#12244f","#f5d20f","#f3f4f6"],["#111317","#f5d20f","#f3f4f6"]],
+  "#ff7a1a":[["#f36a10","#14213f","#f3f4f6"],["#14213f","#f36a10","#f3f4f6"],["#f3f4f6","#f36a10","#14213f"],["#111317","#f36a10","#f3f4f6"]],"#f2f4f8":[["#f3f4f6","#15233f","#ffd21a"],["#15233f","#f3f4f6","#ffd21a"],["#101217","#f3f4f6","#ffd21a"]],
+  "#a8101c":[["#c8101e","#f3f4f6","#101217"],["#f3f4f6","#c8101e","#101217"],["#101217","#c8101e","#f3f4f6"]],"#c8101e":[["#c8101e","#101217","#f3f4f6"],["#101217","#c8101e","#f3f4f6"],["#f3f4f6","#c8101e","#101217"]],
+  "#1b1b1e":[["#111317","#f3f4f6","#e3ea1c"],["#f3f4f6","#111317","#e3ea1c"],["#111317","#e3ea1c","#f3f4f6"]],"#c3102a":[["#c3102a","#f3f4f6","#152a5a"],["#f3f4f6","#c3102a","#152a5a"],["#152a5a","#f3f4f6","#c3102a"]]};
+const teamPal=(T,q)=>{ const a=TEAM[T]; if(a) return a[q%a.length]; const lt=lum(L(T)); if(lt>0.6) return [["#f0f1f4","#15233f","#ffc21a"],["#15233f","#f0f1f4","#ffc21a"]][q%2]; if(lt<0.03) return ["#15161b","#eceef1","#d9202c"]; return [["#f0f1f4",T,"#13151b"],["#13151b",T,"#f0f1f4"],[T,"#f0f1f4","#13151b"],["#111c38",T,"#f0f1f4"]][q%4]; };
 export function gearSet(list,year){
   const era=eraOf(year), by={}; list.forEach(R=>{ (by[R.color]=by[R.color]||[]).push(R); });
   const team=new Set(); Object.keys(by).forEach(k=>{ const a=by[k].slice().sort((p,q)=>(parseInt(p.num,10)||999)-(parseInt(q.num,10)||999)); if(a.length>=3&&(parseInt(a[0].num,10)||999)<100) a.slice(0,a.length>=7?3:2).forEach(R=>{ if((parseInt(R.num,10)||999)<100) team.add(R); }); });
-  return list.map(R=>{ const fac=team.has(R), h=hash(fac?"team"+R.color+year:(R.name||R.s)+"|"+R.num+"|"+year), own=hash((R.name||R.s)+"|"+R.num); let lay=h%12, pal;
-    if(fac){ const T=R.color, lt=lum(L(T)), q=(h>>>8)%4; if(lt>0.6) pal=[["#f0f1f4","#15233f","#ffc21a"],["#15233f","#f0f1f4","#ffc21a"]][q%2]; else if(lt<0.03) pal=["#15161b","#eceef1","#d9202c"]; else pal=[["#f0f1f4",T,"#13151b"],["#13151b",T,"#f0f1f4"],[T,"#f0f1f4","#13151b"],["#111c38",T,"#f0f1f4"]][q]; }
-    else { const P=[PAL_OLD,PAL_LOUD,PAL_NEW][era]; pal=P[(h>>>8)%P.length]; }
+  return list.map(R=>{ const own=hash((R.name||R.s)+"|"+R.num), h=hash((R.name||R.s)+"|"+R.num+"|"+year), nu=parseInt(R.num,10)||999, fac=team.has(R)||nu<100||((h>>>21)&1)===0; let lay=h%12, pal;
+    if(fac) pal=teamPal(R.color,(h>>>8)&255); else { const P=[PAL_OLD,PAL_LOUD,PAL_NEW][era]; pal=P[(h>>>8)%P.length]; }
     const c=pal.map(L), hel=(own>>>4)%12, bt=[0,1,0,2,1,3][(own>>>9)%6], hp=(own>>>13)%3, sw=(h>>>17)%3===0?1:0, d=lum(c[0])>0.20;
     /* the number on it: dark on a light jersey, white on a dark one, edged the other way (the loud colour when it stands off) */
     return {lay:lay,hel:hel,team:fac,c:c,sty:lay+16*hel+256*bt+1024*hp+4096*sw,num:{fill:d?"#0d0e12":"#f7f8fa",edge:d?"#f7f8fa":"#0a0b0f"}}; });

@@ -657,19 +657,23 @@ function pgReset(){ pgAsk=null; var d=pgPhone(curGame); if(d&&d.reset){ try{ d.r
 /* the CEO, 2026-12-26: "a QR code to connect your phone, and then a QR code ... for other players to join": who is in shows this phone to the others, or sends them the link */
 function joinLink(){ return location.href.replace(/[?#].*$/,"")+"?room="+encodeURIComponent(room); }
 function joinQrHTML(){ var q=""; try{ q=window.QR?QR.svg(joinLink(),{margin:2}):""; }catch(e){ q=""; }
-  return '<div class="ph-join"><p class="ph-join__t">Other players: scan to join</p>'+(q?'<div class="ph-qr" role="img" aria-label="QR code: join room '+esc(room)+'">'+q+'</div>':'')+
-    '<button type="button" class="bg-btn bg-btn--secondary bg-btn--block" id="phShare">'+(navigator.share?"Send them the link":"Copy the link")+'</button></div>'; }
+  return '<div class="ph-join"><p class="ph-join__t">More players?</p><button type="button" class="bg-btn bg-btn--secondary bg-btn--block" id="phShare">'+(navigator.share?"Send them the link":"Copy the link")+'</button>'+
+    (q?'<p class="ph-join__t" style="opacity:.8">or let them scan this</p><div class="ph-qr" role="img" aria-label="QR code: join room '+esc(room)+'">'+q+'</div>':'')+'</div>'; }
 main.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("#phShare"); if(!b) return; var u=joinLink(), ok=function(){ b.textContent="Copied"; setTimeout(function(){ if(b.isConnected) b.textContent="Copy the link"; },2500); };
   if(navigator.share) navigator.share({title:"Join the game",text:"Join room "+room,url:u}).catch(function(){}); else if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,function(){ toast(u); }); else toast(u); });
+var lobH="", lobLast=null, riderEl=null, riderT=0;
 function showLobby(o){
+  lobLast=o; var mxr=curGame==="mxwar"; if(mxr&&!window.MXRider&&riderT++<25) setTimeout(function(){ if(joined&&!started&&lobLast) showLobby(lobLast); },500);   // Motocross War: the rider is chosen here, before Start (games/mxwar-phone.js MXRider)
   var me=(o.players||[]).filter(function(p){return p.pid===myPid;})[0];
   if(!me) return;            // only confirm once the TV has actually seated us
   joined=true; main.className="big"; chrome(true);
   var n=sn(me.color);
   var list=(o.players||[]).map(function(p){ return '<span class="bg-chip" data-seat="'+sn(p.color)+'"><span class="bg-chip__dot"></span>'+esc(p.name)+(p.pid===myPid?" (you)":"")+'</span>'; }).join("");
-  put('<span class="bg-token mytoken" data-seat="'+n+'" aria-hidden="true">'+esc((myName||"?").trim().charAt(0).toUpperCase())+'</span><h1 class="title">You’re in!</h1><p class="sub"><b class="seatword" data-seat="'+n+'">'+esc(myName)+(me&&me.color?(" — "+me.color.toUpperCase()):"")+'</b></p>'+
-    '<div class="seatrow">'+list+'</div>'+colPickHTML(o,me)+joinQrHTML()+
-    '<p class="sub ph-status" role="status"><span data-icon="hourglass" aria-hidden="true"></span> Waiting for the host to start on the TV…</p>');
+  var h='<span class="bg-token mytoken" data-seat="'+n+'" aria-hidden="true">'+esc((myName||"?").trim().charAt(0).toUpperCase())+'</span><h1 class="title">You’re in!</h1><p class="sub"><b class="seatword" data-seat="'+n+'">'+esc(myName)+(me&&me.color?(" — "+me.color.toUpperCase()):"")+'</b></p>'+
+    '<div class="seatrow">'+list+'</div><p class="sub ph-status" role="status"><span data-icon="hourglass" aria-hidden="true"></span> Waiting for the host to start on the TV…</p>'+
+    (mxr&&window.MXRider?'<div id="phRider" style="width:100%;text-align:left"></div>':'')+colPickHTML(o,me)+joinQrHTML();
+  if(h===lobH&&riderEl&&main.contains(riderEl)) return;   // (nothing new: the box somebody types in stays as it is)
+  lobH=h; put(h); var at=$("phRider"); if(at){ if(!riderEl) riderEl=MXRider.make(myName); at.appendChild(riderEl); }
 }
 /* step 10 colour pick (Trouble, Sorry!, Risk): the TV's lobby lists the game's colours; a colour another phone holds is greyed out */
 var CNAMES={red:"Red",blue:"Blue",green:"Green",yellow:"Yellow",black:"Black",pink:"Pink"};   // Risk (brief 58) also seats black and pink

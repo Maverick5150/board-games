@@ -1724,7 +1724,7 @@
      names.list(humans, raw) gives the names a game uses (raw = the fields; an empty field = "You" for a lone human, "Player n" in
      hot-seat; a duplicate gets its seat number); names.cpu(n, humanNames) draws the computers' names from names.js, never one of the
      humans' (nor "You"). */
-  var NAME_KEY = "bg_player_name", NAMES_KEY = "bg_player_names", NAME_MAX = 16;
+  var NAME_KEY = "bg_player_name", NAMES_KEY = "bg_player_names", NAME_MAX = 60;
   function nmClean(v) { return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim(); }
   function nmArr() { try { var a = JSON.parse(w.localStorage.getItem(NAMES_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function nmGet(i) {

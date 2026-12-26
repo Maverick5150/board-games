@@ -215,7 +215,7 @@
   function mySay(name) { var S = SN(), p = null; try { p = JSON.parse(localStorage.getItem(SAYK) || "null"); } catch (e) { p = null; } p = S && S.clean(p); return p || (S ? Object.assign({ sf: "", sl: "" }, S.split(name || "")) : { f: name || "", l: "", sf: "", sl: "" }); }
   function keepSay(p) { try { localStorage.setItem(SAYK, JSON.stringify(p)); } catch (e) { } }
   function sayLine(p, bike, long) { var S = SN(), c = S && S.clean(p); if (!c) return long ? "The announcers use last names, and now and then first and last." : "Tell the announcers"; if (long) return S.note(c, bike); var v = S.voice(c); return "They call you " + (v.last ? c.l : v.first ? c.f : "the " + bike + " rider"); }
-  function sayHTML(esc, p, bike, open) { var inp = function (k, lab, ph) { return "<label>" + lab + '<input class="bg-input" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="' + k + '" value="' + esc(p[k] || "") + '" placeholder="' + ph + '"></label>'; };
+  function sayHTML(esc, p, bike, open) { var inp = function (k, lab, ph) { return "<label>" + lab + '<input class="bg-input" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="' + k + '" value="' + esc(p[k] || "") + '" placeholder="' + ph + '"></label>'; };
     return '<details class="mxph-say" id="mxSay"' + (open ? " open" : "") + '><summary><b>How do you say your name?</b><small id="mxSayS">' + esc(sayLine(p, bike)) + "</small></summary>" +
       '<div class="mxph-say2">' + inp("f", "First name", "First") + inp("l", "Last name", "Last") + inp("sf", "Say it like", "MAV-er-ick") + inp("sl", "Say it like", "COO-per") + '</div><p class="mxph-nst" id="mxSayN" aria-live="polite">' + esc(sayLine(p, bike, true)) + "</p></details>"; }
   function keepPick(num, bike) { try { localStorage.setItem(LKEY, JSON.stringify({ num: num, bike: bike })); } catch (e) { } }
@@ -446,6 +446,22 @@
       return '<li style="--seat:' + esc(r.hex) + '"><i aria-hidden="true"></i><span>' + esc(r.n) + (r.cpu ? " · computer" : "") + "</span>" + (r.ready ? plate(r.num, mkOf(r.bike), false) + '<span class="mx-mk" style="' + mkStyle(mkOf(r.bike)) + '">' + esc(r.bike) + "</span>" : "<em>choosing...</em>") + "</li>";
     }).join("") + "</ul>";
   }
+  /* (the CEO, 2026-12-26: "There's also no options for me to pick my team and number and how to say my name. This is party mode on the Fire Stick.") YOUR RIDER IN THE LOBBY, before Start (play.html showLobby):
+     team, number, how your name is said; kept on this phone; the sign-up after Start then answers by itself, or asks again when the number is a real rider's that season */
+  var SETK = "bg_mxwar_riderset", MKS = ["Honda", "Yamaha", "Kawasaki", "KTM", "Suzuki", "Husqvarna", "GasGas", "Triumph", "Ducati", "Beta"];
+  function lobbySet() { try { return Date.now() - (+localStorage.getItem(SETK) || 0) < 6 * 3600e3; } catch (e) { return false; } }
+  window.MXRider = { make: function (name) {
+    css(); var el = document.createElement("section"), r = remember(), p = { bike: MKS.indexOf(r.bike) >= 0 ? r.bike : "Honda", num: r.num == null ? "" : String(r.num), say: mySay(name) };
+    el.className = "mxph mxph-lob"; el.setAttribute("aria-label", "Your rider");
+    el.innerHTML = '<h2 class="title" style="font-size:1.5rem;margin:.2rem 0 .4rem">Your rider</h2><p class="mxph-lbl">Team</p><div class="mxph-teams" role="group" aria-label="Team">' + MKS.map(function (b) { return '<button type="button" class="mxph-team" data-bike="' + b + '" aria-pressed="' + (b === p.bike) + '" style="' + mkStyle(mkOf(b)) + '"><i aria-hidden="true"></i>' + b + "</button>"; }).join("") + "</div>" +
+      '<p class="mxph-lbl">Number</p><div class="mxph-num"><input class="bg-input" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Your number (empty: any free number)" placeholder="Any" value="' + bEsc(p.num) + '" data-rn></div>' + sayHTML(bEsc, p.say, p.bike, true) + '<p class="mxph-nst is-ok" data-rk aria-live="polite"></p>';
+    var q = function (s) { return el.querySelector(s); }, inp = q("[data-rn]");
+    function paint(k) { q("#mxSayS").textContent = sayLine(p.say, p.bike); q("#mxSayN").textContent = sayLine(p.say, p.bike, true); q("[data-rk]").textContent = k || lobbySet() ? "Saved: " + p.bike + ", " + (p.num === "" ? "any free number" : "#" + p.num) + "." : ""; }
+    function keep() { keepPick(p.num, p.bike); try { localStorage.setItem(SETK, String(Date.now())); } catch (e) { } paint(1); }
+    el.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".mxph-team"); if (!b) return; p.bike = b.getAttribute("data-bike"); Array.prototype.forEach.call(el.querySelectorAll(".mxph-team"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); keep(); });
+    el.addEventListener("input", function (e) { if (e.target === inp) { var v = cleanNum(inp.value); if (v !== inp.value) inp.value = v; p.num = v; keep(); return; } var k = e.target.getAttribute && e.target.getAttribute("data-sy"); if (k) { p.say[k] = e.target.value; keepSay(p.say); su.say = null; keep(); } });
+    paint(); return el; } };
+
   /* the sign-up: the season's teams, the number (empty = any free one), its check against the taken numbers, Ready */
   function takenMap(st) { var m = {}; (st.su.taken || []).forEach(function (t) { m[t[0]] = t[1]; }); return m; }
   function numCheck(st) {
@@ -499,6 +515,8 @@
       sentStep = st.step; keepPick(su.num, su.bike); rd.disabled = true; rd.innerHTML = "Sent<small>Waiting for the TV</small>";
     };
     paint();
+    /* chosen in the lobby already (MXRider below) and it fits this season: this phone says Ready by itself */
+    var rm = remember(); if (lobbySet() && !su.auto && !(st.su.mine || {}).err && rm.bike === su.bike && String(rm.num == null ? "" : rm.num) === su.num && numCheck(st).ok) { su.auto = true; rd.click(); return; }
     if (numFocus) { try { inp.focus({ preventScroll: true }); var L = inp.value.length; inp.setSelectionRange(L, L); } catch (e) { } }
   }
   /* ================= mxbeat: A BEAT RACE ON THE PHONE (ACTION-PLAN-v3.md step 9) =================

@@ -18,7 +18,7 @@ function key(t){
 function load(){ if(L) return; L={}; S={}; if(NAMES) NAMES.split("|").forEach(function(n){ L[n.toLowerCase().replace(/[^a-z]/g,"")]=n; var k=key(n); if(k&&!S[k]) S[k]=n; }); if(SOUND) SOUND.split("|").forEach(function(x){ var i=x.indexOf("="), k=x.slice(0,i); if(k&&!S[k]) S[k]=x.slice(i+1); }); }
 function find(name,say){ load(); var a=String(name||"").toLowerCase().replace(/[^a-z]/g,""), b=String(say||"").toLowerCase().replace(/[^a-z]/g,""); if(b){ var y=L[b]||S[key(b)]; if(y) return y; } return a?(L[a]||(b?null:S[key(a)])||null):null; }
 function exact(n){ load(); return L[String(n||"").toLowerCase().replace(/[^a-z]/g,"")]||null; }
-function word(t){ return String(t==null?"":t).replace(/[^A-Za-z\u00c0-\u024f0-9' .-]/g,"").replace(/\s+/g," ").trim().slice(0,24); }
+function word(t){ return String(t==null?"":t).replace(/[^A-Za-z\u00c0-\u024f0-9' .-]/g,"").replace(/\s+/g," ").trim().slice(0,40); }
 function clean(p){ if(!p||typeof p!=="object") return null; var o={f:word(p.f),l:word(p.l),sf:word(p.sf),sl:word(p.sl)}; return o.f||o.l?o:null; }
 var PRE=/^(de|van|der|den|di|da|du|la|le|von|ten|ter|st|mc|mac)$/i;
 function split(n){ var w=word(n).split(" ").filter(Boolean); if(w.length<2) return {f:w[0]||"",l:""}; var k=w.length-1; while(k>1&&PRE.test(w[k-1])) k--; return {f:w.slice(0,k).join(" "),l:w.slice(k).join(" ")}; }

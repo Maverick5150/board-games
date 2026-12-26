@@ -147,7 +147,7 @@ function quietUp(){ for(var i=0;i<QUIET_BOXES.length;i++) if(sheetIsOpen(QUIET_B
 /* fix61 (brief 121): the announcers talk over the qualifying sheet and the picks of the round to come (announce.js show61): kind "quali" | "picks"; "" = that is over (the line-up, the season screen) */
 function annShow(kind){ if(!kind&&!ui.annShow) return; ui.annShow=!!kind; ui.capFor=""; document.body.classList.toggle("mx-annshow",!!kind); if(BOOTH&&BOOTH.phase&&G) try{ BOOTH.phase(kind||"showend",{G:G}); }catch(e){} }
 /* these two sheets fill the screen (above them is no room for a caption): the words have a strip of their own in the sheet, above its buttons (shown only while the announcers are on and talk there) */
-var CAPSTRIP='<div class="mx-showcap" aria-hidden="true"><span class="mx-capidle">Calloway and Bramlett on the call</span></div>';
+var CAPSTRIP='<div class="mx-showcap" aria-hidden="true"><span class="mx-capidle">Adam and Eric on the call</span></div>';
 /* the strip costs the riders' list about 5 rem. A low phone does not have them (a Galaxy in Chrome, an iPhone in Safari: no whole row of the picks was left to tap): there the strip gives way, the list keeps all its
    room and the words lie over the sheet's head (title and subtitle) while they are spoken. Measured when a sheet of the show opens and when the window changes: with the strip the picks have to keep two whole rows,
    the qualifying list what the same phone needs for that (its sheet has about 10 rem more room for the list, so both sheets of a phone go the same way). A sheet that scrolls as a whole (a phone on its side) has no
@@ -290,7 +290,7 @@ function bikeOptions(cur){
    Eric (or this device's voice) will call the person, and "Hear it" says it. Kept on this device by the typed name (MX.Booth.say.prof) */
 function sayName(i){ return humanNames(cfg.humans)[i]||""; }
 function sayProf(i){ var nm=sayName(i), S=MX.SayNames; if(!S||!nm) return {f:"",l:"",sf:"",sl:""}; var p=MX.Booth&&MX.Booth.say.prof?MX.Booth.say.prof(nm):null; if(p) return p; if(/^(you|player \d+)$/i.test(nm)) return {f:"",l:"",sf:"",sl:""}; var old=MX.Booth?MX.Booth.say.get(nm):"", s=S.split(nm); return {f:s.f,l:s.l,sf:s.l?"":old,sl:""}; }
-function sayBlock(i){ if(!MX.SayNames) return ""; var p=sayProf(i), inp=function(k,lab,ph){ return '<label>'+lab+'<input class="bg-input" type="text" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="'+k+'" data-i="'+i+'" value="'+esc(p[k]||"")+'" placeholder="'+ph+'"></label>'; };
+function sayBlock(i){ if(!MX.SayNames) return ""; var p=sayProf(i), inp=function(k,lab,ph){ return '<label>'+lab+'<input class="bg-input" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="'+k+'" data-i="'+i+'" value="'+esc(p[k]||"")+'" placeholder="'+ph+'"></label>'; };
   return '<div class="mx-sayb" data-sayb="'+i+'"><button type="button" class="mx-sayb__t bg-focus" data-syt="'+i+'" aria-expanded="false"><span><b>How do you say your name?</b><small data-sys="'+i+'">'+esc(sayShort(p,i))+'</small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>'+
     '<div class="mx-sayb__b" hidden><div class="mx-rx">'+inp("f","First name","First")+inp("l","Last name","Last")+'</div><div class="mx-rx">'+inp("sf","Say it like","MAV-er-ick")+inp("sl","Say it like","COO-per")+'</div><p data-syn="'+i+'" aria-live="polite">'+esc(sayNote(p,i))+'</p><button type="button" class="bg-btn bg-btn--secondary bg-btn--block" data-syh="'+i+'">Hear it</button></div></div>'; }
 function recVoice(){ var C=MX.BoothClips; try{ return !!(C&&C.on&&C.on()); }catch(e){ return false; } }
@@ -750,8 +750,8 @@ function drawAnn(){
   var st=BOOTH.voiceStatus(), note=st.text;
   var recNow=!!(window.MXWar&&MXWar.BoothClips&&MXWar.BoothClips.on&&MXWar.BoothClips.on());   /* recorded mode: Adam and Eric are the two names everywhere on this screen (the same words on the Party TV) */
   if(!off&&s.mode==="voice"&&st.ok&&recNow) note+=" Adam calls the race and Eric adds the colour, out loud and in captions.";
-  else if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"&&!v.canPick?" This app is older and picks the voice itself, so there is no voice list to choose from here: install the newer app.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
-  else if(!off&&s.mode==="voice"&&v.ready) note+=" Wes Calloway and Hutch Bramlett show as captions.";
+  else if(!off&&s.mode==="voice"&&st.ok) note+=" Adam calls the race and Eric adds the colour, out loud and in captions."+(v.engine==="native"&&!v.canPick?" This app is older and picks the voice itself, so there is no voice list to choose from here: install the newer app.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
+  else if(!off&&s.mode==="voice"&&v.ready) note+=" Adam and Eric show as captions.";
   else if(!off&&s.mode==="captions"&&recNow) note+=" Adam and Eric show as captions.";
   $("annNote").textContent=note;
 }
@@ -3385,7 +3385,7 @@ if(MX.Booth&&MX.Announce&&window.BGVoice){
     BOOTH=MX.Booth.create({speed:function(){ return cfg.speed; },ctx:annCtx,sayNames:annNames,onChange:annMode,onStory:annStory,clock:annClock,career:annCareer});
     capEls=BOOTH.attach({band:$("capBand"),top:document.body})||null;
     if(capEls&&capEls.top) capEls.top.el.classList.add("mx-capfix");
-    if(capEls&&capEls.band){ var idle=document.createElement("span"); idle.className="mx-capidle"; idle.textContent="Calloway and Bramlett on the call"; $("capBand").appendChild(idle); }
+    if(capEls&&capEls.band){ var idle=document.createElement("span"); idle.className="mx-capidle"; idle.textContent="Adam and Eric on the call"; $("capBand").appendChild(idle); }
     window.BGVoice.onReady(function(){ drawAnn(); });
     annMode();
   }catch(e){ BOOTH=null; try{ console.warn("mxwar: announcers off:",e&&e.message); }catch(x){} }
