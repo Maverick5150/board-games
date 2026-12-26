@@ -85,7 +85,7 @@ function drawShape(key){
     var R=rng(base+tr*7919), liked=[], pool=SUBJ.slice();
     var nl=2+Math.floor(R()*2);
     while(liked.length<nl){ var j=Math.floor(R()*pool.length); liked.push(pool.splice(j,1)[0]); }
-    var style=STYLE[Math.floor(R()*4)], eric=0.30+R()*0.20, hand=0.2+R()*0.7, gapK=0.8+R()*0.65, quiet=0.06+R()*0.2, calm=gapK>1.15;
+    var style=STYLE[Math.floor(R()*4)], eric=0.30+R()*0.20, hand=0.2+R()*0.7, gapK=0.8+R()*0.4, quiet=0.03+R()*0.09, calm=gapK>1.05;
     var id=liked.slice().sort().join("+")+"|"+style+"|"+(calm?"calm":"busy");
     var sh={id:id,liked:liked,style:style,eric:Math.round(eric*100)/100,hand:Math.round(hand*100)/100,gapK:Math.round(gapK*100)/100,quiet:Math.round(quiet*100)/100,calm:calm};
     if(!best) best=sh;
