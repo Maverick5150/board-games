@@ -7,7 +7,7 @@
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{};
-var HAVE={"mx-high-point-raceway":1,"mx-redbud-mx":1,"mx-unadilla-mx":1,"mx-washougal-mx-park":1,"sx-angel-stadium":1,"sx-astrodome":1,"sx-daytona-international-speedway":1,"sx-lucas-oil-stadium":1,"sx-sam-boyd-stadium":1,"sx-silverdome":1};
+var HAVE={"mx-high-point-raceway":1,"mx-redbud-mx":1,"mx-unadilla-mx":1,"mx-washougal-mx-park":1,"sx-anaheim-stadium":1,"sx-angel-stadium":1,"sx-astrodome":1,"sx-at-t-stadium":1,"sx-bank-one-ballpark":1,"sx-centurylink-field":1,"sx-chase-field":1,"sx-daytona-international-speedway":1,"sx-dome-at-americas-center":1,"sx-edward-jones-dome":1,"sx-georgia-dome":1,"sx-giants-stadium":1,"sx-kingdome":1,"sx-los-angeles-memorial-coliseum":1,"sx-lucas-oil-stadium":1,"sx-memorial-stadium":1,"sx-metlife-stadium":1,"sx-nrg-stadium":1,"sx-oakland-alameda-county-coliseum":1,"sx-petco-park":1,"sx-qualcomm-stadium":1,"sx-qwest-field":1,"sx-rice-eccles-stadium":1,"sx-rogers-centre":1,"sx-rose-bowl":1,"sx-sam-boyd-stadium":1,"sx-silverdome":1,"sx-spartan-stadium":1,"sx-state-farm-stadium":1,"sx-sun-devil-stadium":1,"sx-tampa-stadium":1,"sx-texas-stadium":1,"sx-trans-world-dome":1};
 var BASE=(function(){ try{ var s=g.document&&document.currentScript&&document.currentScript.src; return s?s.replace(/[^\/]*$/,""):""; }catch(e){ return ""; } })();
 function slug(s){ return String(s).toLowerCase().replace(/['\u2019]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
 function key(series,r){ var nm=r&&(r.venue||r.city||r.name); return nm?series+"-"+slug(nm):""; }
