@@ -113,7 +113,7 @@ export function stadium(C,look,q,root,ctx){
     if(band===0){ base=0.95+0.22*(1-t); pw=0.5; } else if(band===1){ base=0.86; pw=0.62; } else { base=0.66+0.12*t; pw=0.5+0.7*t; }
     const k=lightK*w; return [k*base,k*pw*p]; }
   /* ---- the crowd (r3d-crowd.js): the lower tier one upright card a seat (ULTRA: the second tier too), every slope the rows of people as one picture; still with Reduce effects or reduced motion ---- */
-  const still=stillWorld(), bands=[{pr:PR.low1,sub:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:6,k:nCards>1?1.5:1.12,cards:nCards>1},{pr:PR.up,sub:8,k:1.05,cards:false}];   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
+  const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?3:6,k:nCards>1?1.5:1.12,cards:nCards>1},{pr:PR.up,sub:lo?4:8,k:1.05,cards:false}];   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
   const CR=crowdState({gain:lo?0.50:0.72,gainC:lo?0.60:0.86,far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
   { const cr=crowdRows({ring:ring,LV:LV,segs:segs,bands:bands,light:lightAt,U:CR}); if(EX) cr.geometry=open(cr.geometry); root.add(cr); }
   for(let k=0;k<Math.min(2,nCards);k++) root.add(seatCards({ring:ring,LV:LV,segs:segs,pr:bands[k].pr,band:k,light:lightAt,U:CR,hi:q.rank>=2,skip:EX?(x,z)=>atMouth(x,z,4.7,3.05):null}));
@@ -200,8 +200,8 @@ export function stadium(C,look,q,root,ctx){
     glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.3,r:1.0,g:0.86,b:0.62,k:0,a:0.24}); roofC.push([c0.x,c0.y,c0.z]);
   }
   ctx.lightBanks=banks.map(b=>[b.c.x,b.c.y,b.c.z]).concat(roofC);   /* (milestone 2 polish, director note N6: where the light banks are, for the broadcast camera's establishing frame) */
-  const discs=bulbs.map(b=>{ const g=new THREE.CircleGeometry(b.rim?0.52:0.8,lo?8:12); g.applyMatrix4(b.M); return paint(g,[4.2,4.0,3.5]); });
-  root.add(new THREE.Mesh(merge([open(MA.geo())].concat(parts,discs)),new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false})));
+  const discs=bulbs.map(b=>{ const g=new THREE.CircleGeometry(b.rim?0.52:0.8,lo?6:12); g.applyMatrix4(b.M); return paint(g,[4.2,4.0,3.5]); });
+  const lamps=merge([open(MA.geo())].concat(parts,discs));   /* (number 30 C: drawn with the video boards below: one draw call for both; the boards' texture has a white strip for whatever is plain) */
   const sheet=glowSheet(), gm=glowSprites(sheet,glows,U); root.add(gm); ctx.glowMesh=gm;
   /* ---- the roof of a dome ---- */
   if(dome){ const rr=W/2+95, roof=new THREE.Mesh(new THREE.SphereGeometry(rr,32,10,0,Math.PI*2,0,Math.PI*0.36),new THREE.MeshBasicMaterial({color:0x14141c,side:THREE.BackSide})); roof.scale.set(1,0.3,(D/2+95)/rr); roof.position.set(cx,29,cz); root.add(roof); }
@@ -231,7 +231,7 @@ export function stadium(C,look,q,root,ctx){
     const fr=xf(solid(paint(new THREE.BoxGeometry(bw2+1.4,bh2+1.4,0.9),steel)),0,0,0); const Mf=new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(-p.nx,0,-p.nz)); Mf.setPosition(qx+p.nx*0.65,yc,qz+p.nz*0.65); fr.applyMatrix4(Mf); parts2.push(fr);
     for(const s2 of [-1,1]){ const post=xf(solid(paint(new THREE.BoxGeometry(0.8,8,0.8),steel)),qx+tx*s2*(bw2/2-1.2)+p.nx*0.6,yc-bh2/2-3.2,qz+tz*s2*(bw2/2-1.2)+p.nz*0.6); parts2.push(post); }
   });
-  root.add(new THREE.Mesh(merge([MBd.geo()].concat(parts2)),new THREE.MeshBasicMaterial({map:bt2,vertexColors:true,side:THREE.DoubleSide,fog:false})));
+  root.add(new THREE.Mesh(merge([MBd.geo(),solid(lamps)].concat(parts2)),new THREE.MeshBasicMaterial({map:bt2,vertexColors:true,side:THREE.DoubleSide,fog:false})));
   const redraw=()=>{ drawBoard(bx,512,256,board); bt2.needsUpdate=true; board.dirty=false; };
   ctx.screen=function(lap,len,num){ board.lap=lap|0; board.len=len|0; if(num!=null) board.num=num; if(!lap) board.T=null; board.dirty=true; redraw(); };
   ctx.screen(0,0,null);
