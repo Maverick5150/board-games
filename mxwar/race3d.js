@@ -144,7 +144,7 @@ export function create(host,hooks){
   /* number 14 (the post-race show): V.clip(spec) plays any piece of the race AGAIN from the model's own clock and a new camera (r3d-show.js); V.clipStop() ends it at once; V.seen() what the live picture showed (who was in the frame, 10 times a second);
      V.clipInfo() where it is. While it runs the view's clock is the clip's (the game's own clock is still asked every frame and goes on as it did), nothing is told to the announcers or the replay ring, and when it ends every rider is placed where the game's clock has him. */
   let SHOW=null; Object.defineProperty(VIEW,"clip",{get:()=>!!(SHOW&&SHOW.on),enumerable:true});
-  import("./r3d-show.js").then(m=>{ SHOW=m.createShow({view:VIEW,cams:CAMS,tm:()=>LIVE&&LIVE.G.tm||null,seek:on=>clipSeek(on),motion:motion,now:()=>now(),fin:()=>FIN,where:(seat,ct)=>{ if(!LIVE||!C) return null; try{ const pr=LIVE.walk.at(seat,ct); if(pr==null||!isFinite(pr)) return null; return {D:MX.Course.dOfT(C,tauPr(pr)),pr:pr}; }catch(e){ return null; } }}); },()=>{});
+  import("./r3d-show.js").then(m=>{ SHOW=m.createShow({view:VIEW,cams:CAMS,tm:()=>LIVE&&LIVE.G.tm||null,seek:(on,G)=>clipSeek(on,G),fits:G=>clipFits(G),motion:motion,now:()=>now(),fin:()=>FIN,where:(seat,ct,G)=>{ if(!LIVE||!C) return null; try{ const pr=(G?walkOf(G):LIVE.walk).at(seat,ct); if(pr==null||!isFinite(pr)) return null; return {D:MX.Course.dOfT(C,tauPr(pr)),pr:pr}; }catch(e){ return null; } }}); },()=>{});
   V.clip=function(spec){ if(!SHOW||V.lost||!C||!R||!LIVE||V.disposed) return Promise.resolve(false); try{ return SHOW.clip(spec||{}); }catch(e){ try{ console.warn("mxwar: the clip",e); }catch(x){} return Promise.resolve(false); } };
   V.clipStop=function(){ return SHOW?SHOW.stop("stop"):false; }; V.clipInfo=()=>SHOW?SHOW.info():null; V.seen=()=>SHOW?SHOW.seen:null;
   // [/hook:clip]
@@ -635,8 +635,12 @@ export function create(host,hooks){
   }
   // [/hook:live]
   /* number 14: put every rider where the clock now is, as a race picked up again is (setModel's own reset, without touching the race's flags): on = a clip begins (saves the clock's rate and the holeshot flag), off = it has ended */
-  let clipSv=null;
-  function clipSeek(on){ if(!LIVE||!C||!R) return; if(on&&!clipSv) clipSv={rate:LIVE.rate,hs:shownHs}; if(!on&&clipSv){ LIVE.rate=clipSv.rate; shownHs=clipSv.hs; clipSv=null; } else if(on) LIVE.rate=1;
+  let clipSv=null; const WK=typeof WeakMap!=="undefined"?new WeakMap():null;
+  /* a race that is not the live one (the pre-race show's look back at the race before, Show.keep): its walker, made once; clipFits(G): can the view's riders show it (the same seats, the same track) */
+  function walkOf(G){ let w=WK&&WK.get(G); if(!w){ w=MX.Time.walker(G); if(WK) WK.set(G,w); } return w; }
+  function clipFits(G){ if(!G||!G.tm||!G.tm.r||!MX.Time||!MX.Time.walker||!rs.length) return false; if(G===(LIVE&&LIVE.G)) return true; const n=G.tm.r.length; if(n!==rs.length) return false; for(let i=0;i<rs.length;i++) if(!(rs[i].seat>=0&&rs[i].seat<n&&G.tm.r[rs[i].seat])) return false; return true; }
+  function clipSeek(on,G){ if(!LIVE||!C||!R) return; if(on&&!clipSv) clipSv={rate:LIVE.rate,hs:shownHs,live:LIVE,rv:rvOf,flag:flag}; if(on&&G&&G!==clipSv.live.G&&clipSv.live===LIVE){ LIVE={G:G,walk:walkOf(G),clock:()=>0,ct:-1,rate:1,yk:-1,yw:[],ord:null}; { const L=G.tm&&G.tm.rv; rvOf=null; if(L&&L.length){ rvOf={}; L.forEach(x=>{ rvOf[x[0]+"|"+x[1]]=x[2]; }); } } try{ MX.Course.road(C,slOn()); realLaps(); }catch(e){} }
+    if(!on&&clipSv){ if(LIVE!==clipSv.live){ LIVE=clipSv.live; rvOf=clipSv.rv; try{ MX.Course.road(C,slOn()); realLaps(); }catch(e){} } LIVE.rate=clipSv.rate; shownHs=clipSv.hs; clipSv=null; } else if(on) LIVE.rate=1;
     holdInfo=null; lapPlan=null; lappedK=[]; yellow=null; if(marshal) marshal.grp.visible=false; rs.forEach(r=>{ r.mpr=null; r.mst=null; r.lastH0=null; r.lastK=null; r.outSeen=false; r.rmt=null; r.init=false; r.tg=null; r.boot=null; r.crashPlan=null; r.livePlan=null; r.crash=null; r.gone=false; r.pt=0; });
     if(EXIT) EXIT.reset(); LIVE.ord=null; LIVE.force=true; }
   /* a lap's result: every rider rides from where they are to the new standings over the rest of the lap */
