@@ -85,6 +85,7 @@ let LITE=false;   /* (set by buildRider while it builds the lite near rider) */
 
 /* ---------------- the colours (linear) ---------------- */
 const COL={white:lin("#dfe2e8"),boot:lin("#e6e8ee"),dark:lin("#15161b"),mid:lin("#2a2c33"),glove:lin("#1a1b20"),strap:lin("#e9eaee"),sole:lin("#101114"),metal:lin("#8a8e98"),belt:lin("#6d7078"),lens:lin("#1a2234")};
+const SKIN=lin("#a9745a");   /* number 30e: the face under the goggles */
 const K1=[1,1,1];
 /* bones along y: the weights blend between the stops (a stop = a bone's joint height, so a ring between two joints is shared by both) */
 function skinY(y,stops){ if(y>=stops[0][0]) return [stops[0][1],stops[0][1],0]; for(let i=1;i<stops.length;i++){ if(y>=stops[i][0]){ const a=stops[i-1], b=stops[i], t=(a[0]-y)/(a[0]-b[0]); return [a[1],b[1],t]; } } const l=stops[stops.length-1]; return [l[1],l[1],0]; }
@@ -274,6 +275,12 @@ function addHelmet(g,hi){
         const dx=SP[0]-HC[0], dy=SP[1]-HC[1], dz=SP[2]-HC[2], l=Math.hypot(dx,dy,dz)||1; pts.push([SP[0]+dx/l*0.0035,SP[1]+dy/l*0.0035,SP[2]+dz/l*0.0035]); } return pts; };
     band(g,row(gy-0.019),row(gy+0.021),false,K1,1,sk,(m,n)=>n[0]*(m[0]-HC[0])+n[1]*(m[1]-HC[1])+n[2]*m[2]>0); }
 }
+function addFace(g){
+  /* number 30e (in the BODY mesh: the helmet mesh paints every part as shell): a FACE. Under the goggles and over the chin bar the shell was empty: a black hole, so the rider had no face. Now a small block of skin (cheeks, nose and mouth, in the helmet's shade, darker towards the throat) sits in that opening: about 40 triangles, painted from its vertex colour (PART.GEAR). */
+  { g.part=PART.GEAR; const fc=(y,k)=>[SKIN[0]*k,SKIN[1]*k,SKIN[2]*k];
+    const fr=[[0.618,0.052,0.060,0.45],[0.652,0.078,0.080,0.80],[0.684,0.086,0.086,1.0],[0.716,0.080,0.084,0.92]].map(t=>ring([0.082,t[0],0],t[1],t[2],{bones:[BN.HEAD,BN.HEAD,0],col:fc(t[0],t[3]),slot:2}));
+    loft(g,fr,LITE?8:10,"tb"); }
+}
 /* the number patch on the jersey's back: a curved grid 0.30 x 0.30 m laid 7 mm above the jersey; u runs to the rider's right, v up (the atlas cell: the name over the number) */
 function addBack(g,hi){
   const nu=hi?(LITE?6:8):4, nv=hi?(LITE?5:7):3, w=0.150, y0=0.170, y1=0.470; const P0=g.n;   /* (milestone 2: 30 x 30 cm: the name across the shoulders, the number under it) */
@@ -291,7 +298,7 @@ function addBack(g,hi){
 export function buildRider(detail,lite){
   const hi=detail>0, seg=hi?(lite?10:20):7, lo=!hi, body=new GB(), ls=hi?(lite?7:12):6;   /* (brief 99 fix 1: the thin rider is still round, 8 sides on the torso, 6 on the arms, 7 on the legs, a 14 x 7 helmet shell, about 1,150 triangles; the Fire TV full rider 10 sides, 7 on the limbs, a 16 x 8 helmet, a 6 x 5 number patch: about 3,200 [was 1,500 / 4,100]) */
   LITE=!!lite&&hi;
-  addTorso(body,seg,lo); addNeck(body,seg,lo); addArm(body,-1,ls,lo); addArm(body,1,ls,lo); addLeg(body,-1,hi?ls:7,lo); addLeg(body,1,hi?ls:7,lo);
+  addTorso(body,seg,lo); addNeck(body,seg,lo); if(hi) addFace(body); addArm(body,-1,ls,lo); addArm(body,1,ls,lo); addLeg(body,-1,hi?ls:7,lo); addLeg(body,1,hi?ls:7,lo);
   let helmet=null;
   if(hi){ const h=new GB(); addHelmet(h,true); helmet=h.geometry(); } else addHelmet(body,false);
   const gb=body.geometry();
