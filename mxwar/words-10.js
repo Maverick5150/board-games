@@ -67,6 +67,6 @@ var E={
   ]
 };
 MX.Words10=E;
-if(MX.AnnounceRec&&typeof MX.AnnounceRec.add==="function") MX.AnnounceRec.add(E,{n:10});   /* (the lead adds AnnounceRec.add; until then the bank only stands here) */
+if(MX.Words){ var E2={}; Object.keys(E).forEach(function(k){ E2["rough10_"+k]=E[k]; }); MX.Words.add(E2,{p:"I",t:"T3",rank:6,w:[1,0],ttl:7,story:"rough"}); }   /* the one door (words.js): the lines go into the live and the recorded bank */
 if(typeof module!=="undefined"&&module.exports) module.exports=E;
 })(typeof window!=="undefined"?window:globalThis);

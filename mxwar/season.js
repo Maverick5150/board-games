@@ -333,7 +333,7 @@ function startRace(G){
   var Q1=QL(); if(Q1&&Q1.on(G)){ list.forEach(function(e){ var fm=Q1.form(G,e.id); if(fm!=null) e.form=fm; }); if(list.every(function(e){ return e.form!=null; })) tin.form=list.map(function(e){ return e.form; }); }   /* fix49: the form the qualifying times showed (beat.js fewInit) */
   var F1=FN(); if(RG.cur===0&&F1&&F1.on(G)) try{ F1.lock(G); }catch(x){}   /* fix49: the first gate of the round: the fantasy sheets are closed */
   var V1=RV(); if(V1&&V1.on(G)) try{ tin.rv=V1.seats(G,ent)||[]; }catch(x){ tin.rv=[]; }   /* brief 95 B: the rivals on this gate (beat.js fewRide) */
-  if(MX.Craft) try{ tin.rc=MX.Craft.info(G,ent,list.map(function(e){ return e.rt; })); }catch(x){}   /* number 39: every rider's head and his day (racecraft.js) */
+  if(MX.Craft) try{ tin.rc=MX.Craft.info(G,ent,list.map(function(e){ return e.rt; }),tin); }catch(x){}   /* number 39: every rider's head and his day (racecraft.js) */
   var H1=RH(); if(H1&&H1.on(G)) try{ tin.ro=H1.info(G,ent,tin); }catch(x){ tin.ro=null; }   /* number 10: the rival pairs on this gate, their tempers and what is on the line (rough.js; tm.ro) */
   G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),tin);
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
@@ -369,7 +369,8 @@ function firstLap(G,info){
   var lo=flG*(tau+(1-tau)/(1+FL_BAND)), hi=flG*(tau+(1-tau)/(1-FL_BAND));   /* the first laps whose ride after turn 1 is within the band of lap 2 */
   var fl=info.fl>0?info.fl*pace:flG; fl=Math.max(lo,Math.min(hi,fl));
   info.fl=Math.round(fl/pace*1000)/1000; info.t1=Math.round(si.th/rate2/fl*10000)/10000; if(si.lc) info.lc=si.lc;   /* (lc, brief 91: the launch off the gate; only a race with "Fast gate start" on uses it, beat.js) */
-  var CZ=MX.Causes||(typeof require==="function"?require("./causes.js"):null); if(CZ&&si.C) try{ var hz=CZ.places(si.C,info.t1); if(hz) info.hz=hz; }catch(e){}   /* (brief 98: every fall has a reason: the places of this course where one can happen, on the course the 3D view builds) */
+  var CZ=MX.Causes||(typeof require==="function"?require("./causes.js"):null); if(CZ&&si.C) try{ var hz=CZ.places(si.C,info.t1); if(hz) info.hz=hz; }catch(e){}
+  if(MX.Craft&&MX.Craft.turnsU&&si.C) try{ var tn=MX.Craft.turnsU(si.C); if(tn.length) info.tn=tn; }catch(e){}   /* (number 16: the turns of this course as the model counts them (racecraft.js): the choice of the line counts in a race made with them) */   /* (brief 98: every fall has a reason: the places of this course where one can happen, on the course the 3D view builds) */
 }
 /* mxbeat: the race's real format (ACTION-PLAN-v3.md 2.4): "M min + K laps" = a timed race (the clock runs M minutes, x 0.5 at Half length, then the
    leader's next crossing starts the last K laps), else a lap count (null). The race's own researched rule ("20 min + 1 lap" in the night's lap chart)

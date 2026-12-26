@@ -548,7 +548,7 @@ function beat(G){
   var fF=null;
   if(P.few){ fF={};   /* brief 110: his place in the hidden order sets how strong he rides today (smoothed over SPL laps); a fall leaves its mark */
     var kc={}; rankOrder(G,act).forEach(function(s,i){ kc[s]=(1-P.DFW)*i/Math.max(1,n-1)+P.DFW*(tm.r[s].df||0); });
-    act.slice().sort(function(a,c){ return (kc[a]-kc[c])||(a-c); }).forEach(function(s,i){ var R=tm.r[s], u=i/Math.max(1,n-1); R.pl=R.pl==null?r5(u):r5(R.pl+(u-R.pl)/Math.max(1,P.SPL*mB)); fF[s]=(1+lin(P.SPR,R.pl))*(R.cr>0?1+P.HRT+P.SHK*Math.max(0,1-(b-(R.fb|0))/(1.5*mB)):1); if(tm.rc) fF[s]*=1+tm.rc.day[s]/1e5; }); }   /* (tm.rc.day, number 39: the form of the day) */
+    act.slice().sort(function(a,c){ return (kc[a]-kc[c])||(a-c); }).forEach(function(s,i){ var R=tm.r[s], u=i/Math.max(1,n-1); R.pl=R.pl==null?r5(u):r5(R.pl+(u-R.pl)/Math.max(1,P.SPL*mB)); fF[s]=(1+lin(P.SPR,R.pl))*(R.cr>0?1+P.HRT+P.SHK*Math.max(0,1-(b-(R.fb|0))/(1.5*mB)):1); if(tm.rc){ fF[s]*=1+tm.rc.day[s]/1e5; if(tm.rc.v===2&&MX.Craft) fF[s]*=MX.Craft.pace(G,tm,s,X0[s],U*(E-S)/(tm.p*1000)); } }); }   /* (number 16: the lines through the turns, racecraft.js: tm.rc.v 2 = a race made with them) */   /* (tm.rc.day, number 39: the form of the day) */
   var z={}, rho={}, rho1={}, xv={};
   act.forEach(function(s){
     var R=tm.r[s], c=L0.c?L0.c[s]:null, x=xOf(G,c), r=res[s]||{ alone:true };
