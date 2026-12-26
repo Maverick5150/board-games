@@ -226,7 +226,7 @@
     function seasonOf(o) {
       try { var G = o && typeof o.season === "function" ? o.season() : null; if (!G) return null; var races = function (l) { return (l || []).map(function (r) { return { kind: r.kind, key: r.key, res: r.res && r.res.length ? [r.res[0]] : null }; }); }, R = {}, id;
         for (id in G.riders || {}) R[id] = { kind: G.riders[id].kind, realWins: G.riders[id].realWins };
-        return plain({ sid: G.sid, year: G.year, series: G.series, ri: G.ri, rkey: G.rkey, pts: G.pts, riders: R, cal: (G.cal || []).map(function (x) { return { state: x.state, title: x.title }; }), results: (G.results || []).map(function (r) { return { ri: r.ri, races: races(r.races) }; }), round: G.round ? { races: races(G.round.races) } : null, o: { rivals: G.o && G.o.rivals }, rv: G.rv || null }); } catch (e) { warn("the season", e); return null; }
+        return plain({ sid: G.sid, year: G.year, series: G.series, ri: G.ri, rkey: G.rkey, pts: G.pts, riders: R, cal: (G.cal || []).map(function (x) { return { state: x.state, title: x.title }; }), results: (G.results || []).map(function (r) { return { ri: r.ri, races: races(r.races) }; }), round: G.round ? { races: races(G.round.races) } : null, o: { rivals: G.o && G.o.rivals }, rv: G.rv || null, cut: (function () { try { var c = window.MXWar.Season.cuts(G); return c ? { lines: c.lines.map(function (l) { return { at: l.at }; }) } : null; } catch (e) { return null; } })() }); } catch (e) { warn("the season", e); return null; }
     }
 
     /* ---- the lobby: first the code that connects your phone, then the code that invites the others (the CEO, 2026-12-26: "There should be a QR code to connect your phone, and then a QR code to invite other players.") ---- */

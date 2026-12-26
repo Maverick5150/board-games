@@ -170,6 +170,7 @@ export function createFinish(o){
     S.dct=ct-S.ct; S.ct=ct; if(S.late) return; const t=ctS(), r=rsW(); if(S.job&&!work(t)) return;
     /* the riders home behind him: a burst each */
     if(t>0&&t<9.2&&S.home.length<14) for(let i=0;i<V.rs.length;i++){ const Rm=tm.r[V.rs[i].seat]; if(i===S.w||!Rm||!Rm.fin||V.rs[i].homeB===S) continue; const b=(Rm.fin.t-S.tf)/1000; if(b>0.9&&t>b-0.35){ V.rs[i].homeB=S; if(b<9) S.home.push([b-0.25,0.42]); } }
+    if(V.dir) V.dir.home(S,t,HM);   /* (number 38: a fight behind him, or a person, at the line: r3d-director.js) */
     if(!r||r.gone||r.crash){ if(S.on) stop("gone"); return; }
     direct(t,r); }
   /* past his own flag: where rider i is drawn, in laps (pr = the model's own number, laps + the old cool-down: untouched). Everybody comes down from his race pace to the cool-down pace in 2.6 s; the winner stays on the gas to the trick */
@@ -230,7 +231,10 @@ export function createFinish(o){
   function cut(name,spec){ S.shot=name; told(name); S.t0=S.ct; (S.log||(S.log=[])).push([+ctS().toFixed(2),name]); CAMS.setShot(Object.assign({subj:S.w,pri:99,min:1e9,max:1e9,own,why:name,reason:"the finish"},spec)); }
   function stop(why){ if(!S||!S.on) return; S.on=false; S.shot=""; told(""); (S.log||(S.log=[])).push([+ctS().toFixed(2),"end "+(why||"")]); CAMS.pickShot(true); }
   function show(t,r){ JOY.seen=S.on?(S.shot==="winner"||S.shot==="trick"&&S.go)&&S.ct-S.t0>250:S.done||t>1; show1(t,r); }
+  const HM={told,eye:c=>eye(c)};
   function show1(t,r){
+    if(V.dir&&V.dir.on){ S.hm=true; S.bl=0; return; }
+    if(S.hm){ S.hm=false; if(S.on&&!S.done){ if(t>12.5||S.tl!=null&&!JOY.holding()&&S.ct-S.tl>7000){ S.done=true; stop("home"); return; } if(S.c2&&seen(r)&&(JOY.holding()||S.tl==null&&S.go)) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); else { S.rs=rideSide(r); S.enc=S.tl!=null; cut("winner",{type:"show",rig:rigRide}); } return; } }   /* (number 38: they are across: back to the winner, where he is now) */
     if(S.done||t<T_IN) return; if(!S.on){ if(S.c1&&t<0.7&&mayShow()&&t>=T_IN){ S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),rig:rigCross}); } else if(t>0.7) S.done=true; return; }
     if(!mayShow()){ S.done=true; stop("camera"); return; }
     /* number 31: a lens that rides along may come to a bank or a bridge the man goes round slowly: a fifth of a second blind is enough */

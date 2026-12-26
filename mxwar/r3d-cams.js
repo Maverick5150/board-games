@@ -282,7 +282,7 @@ export function createCams(VIEW){
   function setShot(s){ if(shot&&shot.own&&!s.own&&s.type!=="gate"&&shot.own()) return;   /* (number 12: the finish show holds the picture: r3d-finish.js) */
     if(gateSunk&&!(s.type==="gate")&&!towerStays()) gateRestore(); else if(!gateSunk&&s.type!=="gate"&&towerStays()){ const st=gateSteel(); if(st){ st.position.y=-8.5; gateSunk=st; } } if(s.why==="holeshot") holeShown=true; else if(s.type==="gate") holeShown=false; shot=s; shot.t=0; shot.k=newK(); shot.out=0; shot.T0=VIEW.T; camS.snap=true; if(s.why==="yellow"&&VIEW.yellow) VIEW.yellow.shown=true; shot.cam=typeof s.cam==="function"?s.cam():(s.cam||null); shotLog.push(s.type+(s.why?":"+s.why:"")); if(shotLog.length>12) shotLog.shift(); if(s.type==="onboard") onbCool=30;
     if(s.type!=="gate"||!recent.length||recent[recent.length-1].type!=="gate"){ recent.push({key:shotKey(s),type:s.type,subj:s.subj,T:VIEW.T}); if(recent.length>8) recent.shift(); }
-    if(s.victim!=null&&s.subj>=0) pairShown.set(pairKey(s.subj,s.victim),+VIEW.T||0);   /* the pair on the screen now (no cut back to it within a few seconds unless a pass brings it back) */
+    if(s.victim!=null&&s.subj>=0){ pairShown.set(pairKey(s.subj,s.victim),+VIEW.T||0); if(VIEW.dir) VIEW.dir.lateShown(pairKey(s.subj,s.victim)); }   /* the pair on the screen now (no cut back to it within a few seconds unless a pass brings it back) */
     if(s.style){ styleLog.push(s.style); if(styleLog.length>4) styleLog.shift(); if(s.style==="blimp") lastBlimpT=+VIEW.T||0; }
     dLog.push({T:+(+VIEW.T||0).toFixed(2),type:s.type,style:s.style||"",why:s.why||"",subj:seatOf(s.subj),victim:s.victim!=null?seatOf(s.victim):null,story:s.story?s.story.kind:(story&&s.why&&s.why.indexOf("story")===0?story.kind:""),reason:s.reason||"",pri:+(+s.pri||0).toFixed(1),act:+(+s.score||0).toFixed(2)}); if(dLog.length>600) dLog.shift(); }
   function nextFeat(s){
@@ -811,7 +811,7 @@ export function createCams(VIEW){
       if(yi>=0) L.push({type:"track",subj:yi,pri:6.5,min:4.5,max:7,cam:()=>yellowCam(ys),why:"yellow"}); }
     if(urgent) return L;
     /* THE ACTION (fix 7): what the field is doing decides, not who the person is. The best stories of the moment (battles, passes, a rider closing in, a pack), each with the looks that fit it */
-    actScan(); ACT.list.slice(0,4).forEach((st,ix)=>actShots(st,ix,L));
+    actScan(); ACT.list.slice(0,4).forEach((st,ix)=>actShots(st,ix,L)); { const q=VIEW.dir&&VIEW.dir.late(ACT); if(q) actShots(q,0,L); }   /* (number 38: the fight for the transfer spot, or with a person in it, once in the last lap and a half) */
     /* a card war on the table: the two riders at war are the story (their picture lasts while the cards wait) */
     if(VIEW.holdInfo&&VIEW.holdInfo.war){ const w=VIEW.holdInfo.war.map(j=>rs[j]).filter(x=>x&&!x.gone&&!x.onStart&&x.pos&&!x.crash);
       if(w.length>=2){ const a=w[0].D>=w[1].D?w[0]:w[1], b=a===w[0]?w[1]:w[0]; if(a.D-b.D<42) actShots({kind:"war",idx:[a.k,b.k],key:pairKey(a.k,b.k),score:0.65,gap:a.D-b.D,swapAge:99,chain:2},0,L); }
@@ -879,7 +879,7 @@ export function createCams(VIEW){
   const dirA=new THREE.Vector3(), fwA=new THREE.Vector3();
   function director(dt){
     if(!shot) return;
-    if(RP) return;   /* a replay is running: the live director waits */
+    if(RP){ if(RP.auto&&!RP.fin&&RP.real>1.2&&DR()){ actScan(); const w=DR().breaks(ACT,bigNow()); if(w){ RPX.cut="live:"+w; replayEnd(); } } if(RP) return; }   /* a replay is running: the live director waits (number 38: back to live at once when something happens there) */
     /* a shot's age is the race clock's too: a slow screen (a few frames a second, each step capped at half a second) must not make a 9 s shot last 20 s of the race */
     { const Tn=+VIEW.T||0, dR=(dirT!=null&&Tn>dirT&&VIEW.mode==="race")?Math.min(2,Tn-dirT):0; dirT=Tn; shot.t+=Math.max(dt,dR); }
     if(onbCool>0) onbCool-=dt;
@@ -1464,7 +1464,7 @@ export function createCams(VIEW){
   function recDispose(){
     if(!REC) return;
     if(RP) replayEnd(true);
-    REC=null; KEPT.e=null; KEPT.Q.length=0; KEPT.done=false;
+    REC=null; KEPT.e=null; KEPT.Q.length=0; KEPT.done=false; MORE.length=0; WAIT.length=0;
   }
   /* one lite sample: a rider's row = [0..2] the bike's position, [3..6] its quaternion, 7 compF, 8 compR, 9 spinF, 10 spinR, 11 mud (-1 none), 12 the bars' turn, 13 red plate,
      14 drawn (0 / 1), 15 the rider's wind, 16 his mud, [17..48] his two blob shadows' matrices, 49 / 50 their opacities, 51 the dirt on his goggle lens, [52..67] the tear-off film's matrix (brief 82: zero-scaled when none), [68..] his NB bone matrices (12 floats each) */
@@ -1708,6 +1708,7 @@ export function createCams(VIEW){
     if(VIEW.FX&&VIEW.FX.group) VIEW.FX.group.visible=false;   /* (the live meshes are re-posed from the ring; the dust and the clods are not recorded) */
     replays++; camS.snap=true; if(shot&&shot.type==="crash"&&shot.seq&&o.k==="crash"&&shot.subj===A.a) shot.seq.over=true;   /* (brief 84: he has been seen going down twice: after this the race again) */
     if(KEPT.e&&(!KEPT.done||(o.k==="crash"&&KEPT.e.i===A.a))) keepDrop();   /* (brief 84: a held fall's own recording goes when this replay shows that very fall, or when it is not whole yet: the ring stops now and starts again after the replay, so its last seconds would never come and the picture would stand still) */
+    WAIT.length=0; for(let q=MORE.length-1;q>=0;q--) if(!MORE[q].done||o.k==="crash"&&MORE[q].e.k==="crash"&&MORE[q].e.i===A.a&&Math.abs(MORE[q].e.T-ev)<2) dropMore(q);
     /* where the moment was (for the talk: "in turn three") and where the replay's first frame has him (the tests: within 1 m of the race at that time) */
     const r=VIEW.rs[A.a], gi=REC.ghOff+A.a*GH; let ge=Q[0], g0=Q[0]; for(let q=0;q<Q.length;q++){ if(Q[q].T<=ev) ge=Q[q]; if(Q[q].T<=ts) g0=Q[q]; }
     const sec=VIEW.C&&VIEW.C.L>0?clamp(ge.b[gi+13]/VIEW.C.L,0,1):null;
@@ -1813,16 +1814,17 @@ export function createCams(VIEW){
     else if(k==="lead") sc=4.5;
     else if(k==="podium") sc=3.5;
     else if(k==="jump") sc=RPX.set==="often"?2:0;
+    else if(k==="pass"){ if(RPX.set==="off"||RP||!((info.sc||0)>=LM().sc)) return; WAIT.push({k:k,i:i,T:T,ev:T,sc:info.sc,info:info,wait:0,no:false}); if(WAIT.length>8) WAIT.shift(); return; }   /* (number 38: a pass that means something: a replay only when the picture did not show it) */
     if(sc<=0) return;
     const ev=k==="jump"&&info.ev!=null?(info.ev+T)/2:T+(k==="crash"?0.35:0), e={k:k,i:i,T:T,ev:ev,sc:sc,info:info,wait:k==="crash"?3.2:k==="jump"?1.0:2.4,no:false};
     if(sc>=3.5) RPX.recent=e;   /* (the Replay button's "last big moment") */
     if(RPX.set==="off") return;
-    RPX.pend.push(e); if(RPX.pend.length>8) RPX.pend.shift();
+    RPX.pend.push(e); if(RPX.pend.length>8) RPX.pend.shift(); if(k!=="jump"&&!RP&&DR()){ WAIT.push(e); if(WAIT.length>8) WAIT.shift(); }
     if(RP&&!RP.fin&&sc>=5.5&&RP.real>2){ RPX.cut="live:"+k; replayEnd(); }   /* (the leader or the person's rider goes down LIVE: back to live at once) */
   }
   /* the winner's flag (race3d.js, as the checkered flag is shown): the finish replay after it */
   function rpFinish(i,info){ if(RPX.finT>=0||i==null||i<0) return; RPX.finT=+VIEW.T||0; RPX.finWin=i; RPX.finInfo=info||{}; RPX.recent={k:"finish",i:i,T:RPX.finT,ev:RPX.finT,sc:7,info:RPX.finInfo,wait:2.6}; }
-  function gateOK(){ if(typeof RPX.gate!=="function") return true; try{ return RPX.gate()!==false; }catch(e){ return true; } }
+  function gateOK(){ if(VIEW.finished&&VIEW.dir&&VIEW.dir.soon(7)) return false; if(typeof RPX.gate!=="function") return true; try{ return RPX.gate()!==false; }catch(e){ return true; } }
   /* the leader is about to start his last lap (or is on it): no automatic replay now (it would cover the last lap) */
   function lastLapNear(){
     if(VIEW.flag==="white"||VIEW.flag==="checkered") return true;
@@ -1834,10 +1836,20 @@ export function createCams(VIEW){
      wait, one fall at a time (the biggest), for the next quiet moment: no big story for 2 s, not the last lap, no other replay in the last 30 s, the race's own number of replays not used up, 45 s at the longest.
      Then it is planned and shown like any other (windowOf, planStep, replayStart): only the frames come from KEPT.Q. */
   const KEPT={e:null,Q:[],T:0,done:false};
+  /* number 38 ("we can always pan back to a certain moment"): MORE = the other missed moments' clips (KEPT is the next one to be shown), WAIT = the moments of the last seconds: were they in the live picture? (r3d-director.js missed) */
+  const MORE=[], WAIT=[], DR=()=>VIEW.dir, lifeOf=e=>DR()?DR().life(e):45, LM=()=>DR()?DR().limits(RPX.set):{max:0,gap:30,sc:9};
+  const freeQ=Q=>{ if(REC) while(Q.length) REC.pool.push(Q.pop()); Q.length=0; }, dropMore=q=>{ freeQ(MORE[q].Q); MORE.splice(q,1); };
+  function putBy(){ if(KEPT.e){ MORE.push({e:KEPT.e,Q:KEPT.Q,T:KEPT.T,done:KEPT.done}); KEPT.e=null; KEPT.Q=[]; KEPT.done=false; } while(MORE.length>2){ let w=0; for(let q=1;q<MORE.length;q++) if(MORE[q].e.sc<MORE[w].e.sc) w=q; dropMore(w); } }   /* (three clips at the most, the least of them goes) */
+  function pickKept(T){ for(let q=MORE.length-1;q>=0;q--){ const m=MORE[q]; if(T-m.e.T>lifeOf(m.e)||T<m.e.T||m.done&&DR()&&DR().stale(m.e)) dropMore(q); } if(JOB&&KEPT.e&&JOB.src===KEPT.e||!MORE.length||KEPT.e&&!KEPT.done) return; let b=-1; for(let q=0;q<MORE.length;q++) if(MORE[q].done&&(b<0||MORE[q].e.sc>MORE[b].e.sc)) b=q; if(b<0||KEPT.e&&KEPT.e.sc>=MORE[b].e.sc) return; const m=MORE.splice(b,1)[0]; putBy(); KEPT.e=m.e; KEPT.Q=m.Q; KEPT.T=m.T; KEPT.done=true; }
+  /* a moment that has run its course: was it in the live picture? Not: its frames are kept for a quiet spell */
+  function missStep(){ const T=+VIEW.T||0, D=DR(); if(!D||!REC||!REC.Q.length) return; for(let q=WAIT.length-1;q>=0;q--){ const e=WAIT[q]; if(e.kept||T<e.T||T-e.T>5.2){ WAIT.splice(q,1); continue; } if(T-e.T<1.2) continue; const A=windowOf(e,T); if(A===null) continue; WAIT.splice(q,1); if(!A){ RPX.dbg["x_"+e.k]=(RPX.dbg["x_"+e.k]|0)+1; continue; } if(!D.missed(e,A)){ RPX.dbg["s_"+e.k]=(RPX.dbg["s_"+e.k]|0)+1; continue; }
+      const p=RPX.pend.indexOf(e); if(p>=0) RPX.pend.splice(p,1); if(JOB&&JOB.src===e) JOB=null; if(MISS.length<60) MISS.push({k:e.k,s:seatOf(e.i),T:+e.T.toFixed(2),sc:e.sc}); if(REC.Q[0].T>A.t0+0.3) continue; const low=MORE.length>=2&&KEPT.e&&MORE.every(m=>m.e.sc>=e.sc)&&KEPT.e.sc>=e.sc; if(low) continue; putBy(); KEPT.e=e; e.kept=true; e.wait=0; KEPT.T=A.t0-0.25; e.to=A.t1+0.12; } }
+  const MISS=[];
   function keepDrop(){ if(REC) while(KEPT.Q.length) REC.pool.push(KEPT.Q.pop()); KEPT.Q.length=0; KEPT.e=null; KEPT.done=false; }
   function keepFall(i,T0){ if(RPX.set==="off"||!REC||REC.R!==VIEW.R) return; const p=RPX.pend.filter(x=>x.k==="crash"&&x.i===i&&Math.abs(x.T-T0)<0.6)[0]; if(!p) return;
-    RPX.pend.splice(RPX.pend.indexOf(p),1); if(JOB&&JOB.src===p) JOB=null; if(KEPT.e&&KEPT.e.sc>=p.sc&&T0-KEPT.e.T<30) return;   /* (a bigger one waits already: this one gets no replay, least of all in the middle of the battle) */ keepDrop(); KEPT.e=p; p.wait=0; KEPT.T=p.T-leadOf(p.info.lead)-0.25; }
-  function keepStep(){ const K=KEPT, Q=REC&&REC.Q; if(!K.e||K.done||!Q) return; let n=0; for(let q=0;q<Q.length&&n<4;q++){ const f=Q[q]; if(f.T<=K.T) continue; if(f.T>K.e.T+3.75){ K.done=true; break; }
+    RPX.pend.splice(RPX.pend.indexOf(p),1); if(JOB&&JOB.src===p) JOB=null; if(DR()){ const n=DR().pile(i,T0); if(n>1){ p.pile=n; p.sc+=0.4*Math.min(n-1,4); if(KEPT.e&&KEPT.e.pile&&Math.abs(KEPT.e.T-T0)<1.8) keepDrop(); for(let q=MORE.length-1;q>=0;q--) if(MORE[q].e.pile&&Math.abs(MORE[q].e.T-T0)<1.8) dropMore(q); } putBy(); } else { if(KEPT.e&&KEPT.e.sc>=p.sc&&T0-KEPT.e.T<30) return; keepDrop(); } KEPT.e=p; p.wait=0; p.kept=true; if(MISS.length<60) MISS.push({k:p.k,s:seatOf(p.i),T:+p.T.toFixed(2),sc:p.sc,held:1}); KEPT.T=p.T-leadOf(p.info.lead)-0.25; }
+  function keepStep(){ keepClip(KEPT); for(let q=0;q<MORE.length;q++) keepClip(MORE[q]); }
+  function keepClip(K){ const Q=REC&&REC.Q; if(!K.e||K.done||!Q) return; let n=0; for(let q=0;q<Q.length&&n<4;q++){ const f=Q[q]; if(f.T<=K.T) continue; if(f.T>(K.e.to||K.e.T+3.75)){ K.done=true; break; }
       let c=REC.pool.length?REC.pool.pop():{T:0,b:new Float32Array(REC.total)}; c.T=f.T; c.b.set(f.b); K.Q.push(c); K.T=f.T; n++; } }
   function onRing(Q,f){ const q=REC.Q; REC.Q=Q; try{ return f(); } finally{ REC.Q=q; } }
   const quiet=T0=>{ const M=bigNow(), t=+VIEW.T||0; if(M?(M.kind==="lead-change"||M.kind==="pass"||t-T0<waitFor(M)+4):t-BIG.end<=2) return false; return quietShot(); };
@@ -1853,16 +1865,20 @@ export function createCams(VIEW){
     if(!J.done){ if(kq) onRing(kq,()=>planStep(J,BUD)); else planStep(J,BUD); return true; }
     if(!J.ok){ RPX.dbg["no_"+J.k]=(RPX.dbg["no_"+J.k]|0)+1; RPX.why=J.k+": "+J.why; if(J.src) J.src.no=true; JOB=null; if(kq) keepDrop(); return false; }
     if(!ready||!gateOK()) return true;
-    if(kq){ if((+VIEW.T||0)-J.src.T>45){ JOB=null; keepDrop(); return false; } if(!quiet(J.src.T)) return true; recClear(); KEPT.Q=REC.Q; REC.Q=kq; KEPT.e=null; KEPT.done=false; RPX.dbg.kept=(RPX.dbg.kept|0)+1; }   /* (the kept frames are the ring now: the replay's end clears it as ever) */
-    JOB=null; const ok=replayStart({A:J,k:J.k,auto:true,fin:fin,info:J.info}); if(ok&&!fin){ RPX.n++; if(J.k==="jump") RPX.nj++; RPX.pend.length=0; } if(!ok&&kq) recClear(); return true; }
+    if(!kq&&!fin&&DR()&&J.src){ const M=bigNow(); if(M&&M.hot&&(M.kind!=="lead-change"||FRONT[0]&&FRONT[0].gap<=2.6)){ const e=J.src, p=RPX.pend.indexOf(e); if(p>=0) RPX.pend.splice(p,1); JOB=null; putBy(); KEPT.e=e; KEPT.Q.length=0; KEPT.done=false; e.kept=true; e.wait=0; KEPT.T=J.t0-0.25; e.to=J.t1+0.12; return false; } }   /* (number 38: two are side by side at the front right now: this replay waits for a quiet spell too) */
+    if(kq){ const d9=(+VIEW.T||0)-J.src.T; if(d9>lifeOf(J.src)||DR()&&DR().stale(J.src)){ JOB=null; keepDrop(); return false; } if(VIEW.finished&&DR()?DR().soon(9):!quiet(J.src.T)||busy9(d9,J.src)) return true; J.src.shown=true; recClear(); KEPT.Q=REC.Q; REC.Q=kq; KEPT.e=null; KEPT.done=false; RPX.dbg.kept=(RPX.dbg.kept|0)+1; }   /* (the kept frames are the ring now: the replay's end clears it as ever) */
+    JOB=null; const ok=replayStart({A:J,k:J.k,auto:true,fin:fin,info:J.info}); if(ok&&!fin){ if(kq&&DR()) RPX.nk=(RPX.nk|0)+1; else RPX.n++; if(RP&&RP.log){ RP.log.missed=!!kq; RP.log.age=+((+VIEW.T||0)-J.src.T).toFixed(1); RP.log.live={big:BIG.kind,top:ACT.top?+ACT.top.score.toFixed(2):0,g:FRONT.map(f=>f?+f.gT.toFixed(2):null),place:J.src.info&&(J.src.info.place||0)}; } if(J.k==="jump") RPX.nj++; RPX.pend.length=0; } if(!ok&&kq) recClear(); return true; }
+  const busy9=(age,e)=>{ const D=DR(); if(!D) return ""; actScan(); const w=D.busy(ACT,bigNow(),age,e); if(w) RPX.why="waits: "+w; return w; };
   function jobFor(e,A){ const J=newJob(A,e,false); J.src=e; J.k00=0.2; JOB=J; }
+  /* number 38: a moment of the last lap (or one that found no quiet spell) that the picture missed: once, after the winner's show, when nobody who matters is about to come to the line */
+  function afterFlag(T){ const D=DR(); if(!D||RPX.set==="off"||mode!=="auto"||VIEW.show||RPX.pf||T-RPX.finT<3||T-RPX.finT>60||T-RPX.lastT<4||!REC){ RPX.dbg.pf=[VIEW.show?1:0,RPX.pf|0,+(T-RPX.finT).toFixed(1),+(T-RPX.lastT).toFixed(1)].join(); return; } if(JOB){ if(JOB.src!==KEPT.e){ JOB=null; return; } jobTurn(!D.soon(9),false); if(RP) RPX.pf=1; return; } pickKept(T); const e=KEPT.e; RPX.dbg.pf="k"+(e?e.k+KEPT.done+D.soon(12):"-"); if(!e||!KEPT.done||e.sc<4||D.soon(12)||KEPT.Q.length<8) return; const A=onRing(KEPT.Q,()=>windowOf(e,T)); if(A) jobFor(e,A); else keepDrop(); }
   function replayAuto(){
     if(RP||VIEW.mode!=="race") return;
     const T=+VIEW.T||0; BUD=clamp((T-autoT)*90,1.5,14); autoT=T;
     if(VIEW.finished){   /* after the winner's flag: one look at the finish when it was a close one, then nothing */
-      RPX.pend.length=0; if(JOB&&JOB.k!=="finish") JOB=null;
+      RPX.pend.length=0; if(JOB&&JOB.k!=="finish"&&!RPX.finDone) JOB=null;
       if(RPX.finT<0){ RPX.finT=T; RPX.finWin=VIEW.leaderIdx(); RPX.finInfo={}; }
-      if(RPX.finDone) return; const w=T-RPX.finT, sh=!!VIEW.show;   /* (number 12: while the finish show has the picture a close finish is planned and its frames are kept (RPX.keep: the ring rests); its replay comes after the winner's trick) */
+      if(RPX.finDone){ afterFlag(T); return; } const w=T-RPX.finT, sh=!!VIEW.show;   /* (number 12: while the finish show has the picture a close finish is planned and its frames are kept (RPX.keep: the ring rests); its replay comes after the winner's trick) */
       if(RPX.set==="off"||mode!=="auto"||(w>=5.2&&!RPX.keep)||RPX.finWin<0||T-RPX.lastT<=8){ RPX.finDone=true; RPX.keep=false; JOB=null; return; }
       if(JOB){ if(sh&&JOB.done&&JOB.ok){ RPX.keep=true; return; } jobTurn(w>=1.5&&!sh,true); if(RP||!JOB){ RPX.finDone=true; RPX.keep=false; } return; }
       if(w<0.8||!ringOK()) return;
@@ -1871,8 +1887,8 @@ export function createCams(VIEW){
     }
     if(RPX.set==="off"||mode!=="auto"||!REC||!REC.Q.length){ RPX.pend.length=0; JOB=null; return; }
     if(JOB&&KEPT.e&&JOB.src===KEPT.e&&RPX.pend.some(x=>!x.no&&x.sc>KEPT.e.sc)) JOB=null;   /* (a bigger moment, shown live just now, goes first) */
-    if(JOB){ if(lastLapNear()){ JOB=null; return; } jobTurn(T>=JOB.src.T+JOB.src.wait,false); return; }
-    if(KEPT.e){ const e=KEPT.e; if(T-e.T>45||T<e.T||lastLapNear()) keepDrop(); else if(KEPT.done&&T-RPX.lastT>=30&&RPX.n<rpLimits().max&&quiet(e.T)&&gateOK()&&!RPX.pend.some(x=>x.sc>e.sc)){ const A=onRing(KEPT.Q,()=>KEPT.Q.length>8?windowOf(e,T):false); if(A){ jobFor(e,A); return; } keepDrop(); } }
+    if(JOB){ if(lastLapNear()){ if(JOB.src===KEPT.e&&DR()&&KEPT.e){ JOB=null; return; } JOB=null; return; } jobTurn(T>=JOB.src.T+JOB.src.wait,false); return; }
+    pickKept(T); if(KEPT.e){ const e=KEPT.e, D9=DR(), L9=LM(); if(T-e.T>lifeOf(e)||T<e.T||!D9&&lastLapNear()||KEPT.done&&D9&&D9.stale(e)) keepDrop(); else if(KEPT.done&&T-RPX.lastT>=(D9?L9.gap:30)&&(D9?(RPX.nk|0)<L9.max:RPX.n<rpLimits().max)&&quiet(e.T)&&!busy9(T-e.T,e)&&gateOK()&&!RPX.pend.some(x=>x.sc>e.sc)){ const A=onRing(KEPT.Q,()=>KEPT.Q.length>8?windowOf(e,T):false); if(A){ jobFor(e,A); return; } keepDrop(); } }
     if(!RPX.pend.length) return;
     for(let q=RPX.pend.length-1;q>=0;q--){ const e=RPX.pend[q]; if(e.no||T<e.T||T-e.ev>(e.k==="crash"?4.6:e.k==="jump"?4.1:5.6)){ if(!e.no) RPX.why=e.k+": too late"; RPX.pend.splice(q,1); } }   /* (a pass: the ring only has to hold the picture's own moment, windowOf) */
     const L=rpLimits();
@@ -1901,7 +1917,7 @@ export function createCams(VIEW){
   function camera(dt){
     if(!shot) return;
     const sh=shot.type, off=motion()==="off"; if(SG.i>=0&&SG.G&&!off) sightFill(VIEW.mode==="race"?14:60); else if(VIEW.mode!=="race"&&VIEW.C&&VIEW.world&&VIEW.world.fin&&!VIEW.world.fin.__line) lineCam();
-    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off"){ if(!RPX.keep){ record(); keepStep(); } }   /* (brief 72: nothing with Instant replays Off) */
+    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off"){ if(!RPX.keep){ record(); if(mode==="auto"&&!VIEW.finished) missStep(); keepStep(); } }   /* (brief 72: nothing with Instant replays Off) */
     else if(REC&&!RP&&RPX.set==="off") recDispose();
     let snap=camS.snap||dt<=0;
     const j=shot.subj>=0?shot.subj:VIEW.leaderIdx();
@@ -1943,6 +1959,7 @@ export function createCams(VIEW){
     if(RG.sx||RG.sy||camShifted){ cam.updateProjectionMatrix(); const pe=cam.projectionMatrix.elements; pe[8]=-RG.sx; pe[9]=-RG.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); camShifted=!!(RG.sx||RG.sy); }   /* (round 2: the lens shift: the picture's centre moves to (sx, sy) in NDC, the camera is not turned) */
     camS.roll=ROLL.x;
     if(RP) liteApply(RP);   /* brief 72: the replay's frame onto the live meshes, from the lens just placed */
+    else if(VIEW.mode==="race"&&VIEW.dir&&RPX.set!=="off") VIEW.dir.saw(cam,null);
     /* is the person's rider in the frame? (the director brings him back after 5 s out of it: milestone 2) */
     /* is the shot's subject in the frame? (shot.out: seconds he has been out of it: the director ends a shot whose subject is gone, and the tests read it) */
     if(!RP&&VIEW.mode==="race"&&shot.subj>=0&&!shot.free&&sh!=="gate"&&sh!=="wide"&&(sh!=="bcast"||shot.cam)&&(sh!=="line"||rolledOn())&&sh!=="onboard"){ const q=VIEW.rs[shot.subj]; if(q&&q.pos){ cam.updateMatrixWorld(); tv3.copy(q.pos).project(cam); shot.out=(tv3.z<1&&Math.abs(tv3.x)<0.98&&Math.abs(tv3.y)<0.98)?0:(shot.out||0)+Math.max(0,dt);
@@ -1962,12 +1979,12 @@ export function createCams(VIEW){
     /* a new course: the grid of the dirt's heights (so no camera sits inside a jump), the corners; a new race: forget the shots */
     buildGrid:function(){ HG=heightGrid(); sightGrid(); buildCorners(); RAILS=null; }, way:way,
     reset:function(){ gateRestore(); holeShown=false; camS.gp=null; shotLog=[]; featLog=[]; cornLog=[]; story=null; dLog=[]; recent=[]; crashShown=new Map(); evT=-1e9; ordPrev=null; leadPrev=-1; evPend={}; lastEvT=-1e9; evDeb={}; storyAlt=0; lastBoothT=-1e9; share=0.5; youOut=0; ACT.T=-1e9; ACT.pairs.clear(); ACT.list=[]; ACT.top=null; ACT.rank=[]; pairShown.clear(); styleLog=[]; lastBlimpT=-1e9; dirT=null; earlyT=-1e9; onbBlk=false; onbClrT=-1e9; lapWide=-1; launched=false; onbCool=0; wideSide=0; camS.offE=null; recDispose(); replayed.clear(); replays=0;
-      RPX.n=0; RPX.nj=0; RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.keep=false; RPX.cut=""; RPX.why=""; JOB=null; if(SOL&&SOL.w!==VIEW.world) SOL=null;
+      RPX.n=0; RPX.nj=0; RPX.nk=0; RPX.pf=0; MORE.length=0; WAIT.length=0; MISS.length=0; if(VIEW.dir) VIEW.dir.reset(); RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.keep=false; RPX.cut=""; RPX.why=""; JOB=null; if(SOL&&SOL.w!==VIEW.world) SOL=null;
       XS.eT=XS.lT=XS.t0=-1e9; BIG.T=-1e9; BIG.kind=""; BIG.end=-1e9; HELD.length=0; MINE.clear(); CUTF.clear(); FRONT[0]=FRONT[1]=FRONT[2]=null; lateSt=null; KEPT.e=null; KEPT.Q.length=0; KEPT.done=false; XS.hon=false; XS.gi=0; XS.last=""; XS.tg=0; XS.tq=0; XS.roll=XS.way=XS.race=0; { const w=VIEW.world; if(w&&w.crew) w.crew.ex=()=>VIEW.exit; } },   /* (number 13: the marshal at the way out reads who comes next) */   /* (the old world is not kept alive by the list of its solid things) */
     snap:function(){ camS.snap=true; },
     modes:function(){ return MODES.map(m=>({id:m.id,name:m.name})); }, mode:setMode, nextMode:nextMode, replayNow:replayNow,
     /* brief 72: the automatic replays' moments (race3d.js), the live memory given back before each step, the page's controls (the setting, its gate, skip), the tests' log */
-    rpEvent:rpEvent, rpFinish:rpFinish, preStep:preStep, replayCancel:replayCancel, fell:fell, big:function(){ const M=bigNow(); return M?{kind:M.kind,a:seatOf(M.a),b:seatOf(M.b),hot:M.hot}:null; }, held:function(){ return {held:HELD.map(h=>({s:seatOf(h.i),T:+h.T.toFixed(2),rank:h.rank,cut:h.cut})),kept:KEPT.e?{s:seatOf(KEPT.e.i),n:KEPT.Q.length,done:KEPT.done}:null}; },
+    rpEvent:rpEvent, rpFinish:rpFinish, preStep:preStep, replayCancel:replayCancel, fell:fell, big:function(){ const M=bigNow(); return M?{kind:M.kind,a:seatOf(M.a),b:seatOf(M.b),hot:M.hot}:null; }, held:function(){ return {held:HELD.map(h=>({s:seatOf(h.i),T:+h.T.toFixed(2),rank:h.rank,cut:h.cut})),kept:KEPT.e?{s:seatOf(KEPT.e.i),n:KEPT.Q.length,done:KEPT.done}:null,more:MORE.map(m=>({k:m.e.k,s:seatOf(m.e.i),n:m.Q.length,done:m.done,sc:m.e.sc})),missed:MISS.slice()}; },
     replaySet:function(s){ if(s==="off"||s==="some"||s==="often"){ RPX.set=s; if(s==="off"){ RPX.pend.length=0; replayCancel("off"); } } return RPX.set; },
     replayGate:function(fn){ RPX.gate=typeof fn==="function"?fn:null; },
     replayLog:function(){ return RPX.log.map(x=>Object.assign({},x)); },

@@ -125,7 +125,7 @@ export function create(host,hooks){
   /* brief 72 (instant replays): V.replaySet("off" | "some" | "often") -> the setting, V.replayGate(fn) (the page: false while an input is asked or a sheet covers the race),
      V.replayStop() (skip: any control), V.replayLog() (the tests), V.replayInfo() */
   V.replaySet=function(s){ return CAMS.replaySet(s); }; V.replayGate=function(fn){ CAMS.replayGate(fn); }; V.replayStop=function(){ if(!CAMS.replaying()) return false; CAMS.replayCancel("skip",true); return true; };
-  V.replayLog=function(){ return CAMS.replayLog(); }; V.replayInfo=function(){ return CAMS.replayInfo(); };
+  V.replayLog=function(){ return CAMS.replayLog(); }; V.replayInfo=function(){ return CAMS.replayInfo(); }; V.camHeld=function(){ return CAMS.held(); };
   // [/hook:cams]
   // [hook:flight]
   /* brief 118: V.flight({done(why)}) -> {ms, kind: "camp" | "over", site, still} at the gate of a real outdoor place (null: no flight here), V.flightStop(why) ends it at once (the gate's own picture), V.flying() -> where it is */
@@ -136,8 +136,9 @@ export function create(host,hooks){
   // [hook:finish]
   /* number 12 (the finish line: the fire, the crowd up, the winner's trick, the action shot): r3d-finish.js, loaded by itself while the first race is prepared; without it a race ends as it always did.
      V.finish() -> where the show is (the tests). VIEW.show: the cameras know that it has the picture (a close finish's replay waits for it); VIEW.finale: that it is going to take it (the director leaves the line of the last lap to it). */
-  let FIN=null; Object.defineProperty(VIEW,"show",{get:()=>!!(FIN&&FIN.on),enumerable:true}); Object.defineProperty(VIEW,"finale",{get:()=>!!(FIN&&FIN.takes()),enumerable:true}); Object.defineProperty(VIEW,"flagger",{get:()=>flagger,enumerable:true}); V.finish=()=>FIN?FIN.info():null;
+  let FIN=null; Object.defineProperty(VIEW,"show",{get:()=>!!(FIN&&FIN.on||DIR&&DIR.on),enumerable:true}); Object.defineProperty(VIEW,"finale",{get:()=>!!(FIN&&FIN.takes()),enumerable:true}); Object.defineProperty(VIEW,"flagger",{get:()=>flagger,enumerable:true}); V.finish=()=>FIN?FIN.info():null;
   import("./r3d-finish.js").then(m=>{ FIN=m.createFinish({view:VIEW,cams:CAMS,scene:scene,tm:()=>LIVE&&LIVE.G.tm||null,walk:()=>LIVE?LIVE.walk:null,tau:pr=>tauPr(pr),key:()=>raceKey(),rc:()=>LIVE&&LIVE.G||null,race:()=>lastRace,season:()=>lastRace&&lastRace.season?lastRace.season():null,motion:motion,onShot:n=>{ if(hooks.finShot) setTimeout(()=>{ try{ hooks.finShot(n); }catch(e){} },0); }}); if(C&&R) FIN.reset(); },()=>{});
+  let DIR=null; Object.defineProperty(VIEW,"dir",{get:()=>DIR,enumerable:true}); V.dirInfo=()=>DIR?{on:DIR.on,log:DIR.log(),cuts:DIR.cuts(),home:DIR.arrivals()}:null; import("./r3d-director.js").then(m=>{ DIR=m.createDirector({view:VIEW,cams:CAMS,tm:()=>LIVE&&LIVE.G.tm||null,season:()=>lastRace&&lastRace.season?lastRace.season():null}); },()=>{});   /* number 38: the TV director */
   // [/hook:finish]
   // [hook:exit]
   /* number 13 (after the race the riders ride home and leave the track): r3d-exit.js, loaded by itself; without it they roll on as they always did. VIEW.exit = {place, on, st(i): 0 racing, 1 rolling home on the track, 2 on the way out, 3 gone; u(i): seconds since
@@ -612,6 +613,7 @@ export function create(host,hooks){
     /* the passes the tower shows (a rider moves up into the top 10 past a rider who is riding): the announcers' calls land with them */
     if(!jump&&LIVE.ord&&dt>0){ const was=LIVE.ord; for(let j=0;j<Math.min(10,ord.length);j++){ const a=ord[j], ja=was.indexOf(a.seat), d=ord[j+1]; if(ja>j&&d&&was.indexOf(d.seat)>=0&&was.indexOf(d.seat)<ja){ shown("pass",{s:a.seat});
         if(j===0) CAMS.rpEvent("lead",a.k,{by:d.seat,place:1,lap:lapNo}); else if(j<=2&&lenLaps>1&&lapNo>=Math.ceil(lenLaps*0.6)) CAMS.rpEvent("podium",a.k,{by:d.seat,place:j+1,lap:lapNo}); } } }   /* brief 72: a pass for the lead, or for the podium late on: a replay of it */
+    if(DIR&&!jump&&LIVE.ord&&dt>0) DIR.order(LIVE.ord,ord,lapNo,lenLaps);   /* number 38: the other passes that mean something */
     LIVE.ord=ord.map(r=>r.seat);
     realLaps();
     if(lp>=0){ const nl=clamp(Math.floor(lp)+1,1,lenLaps); if(nl>lapNo||jump){ lapNo=nl; if(world.ctx.screen) world.ctx.screen(lapNo,lenLaps,null); } }   /* the leader's lap (the big screen) */
