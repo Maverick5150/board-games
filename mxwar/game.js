@@ -87,7 +87,7 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
    published, only the reference the lobby counts the changes against; a saved season keeps the rules it was made with (season.js stores them) */
 var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};
 var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};   /* (real: "Real riders' strength", brief 65/77: Realistic for a new season; STD_WAR has it too, so it is not counted as a changed War rule) */
-var cfg={series:"sx",sid:null,one:false,oneN:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",rivals:"on",war:{}};
+var cfg={series:"sx",sid:null,one:false,oneN:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",rivals:"on",rough:"on",war:{}};
 var G=null, gen=0, timer=null, busy=false, intent=0, skipQ=false;   /* skipQ: "Skip to the finish" confirmed while a battle plays (never lost) */
 var ui={view:"season",rc:null,finished:-1,winShown:-1,result:false,rulesOpen:false,cont:false,order:[],lap:0,lastCards:{},bikes:{},sayN:0,
   pendRound:null,pendSeason:null,lastDone:null,showAll:false,shown:false,sheetGo:null,log:[],flipBusy:false,newOk:false};
@@ -107,7 +107,7 @@ function warOpts(){ var o={}, k, w=cfg.war||{}; for(k in DEF_WAR) o[k]=DEF_WAR[k
   /* Real riders' strength: a setting saved before the row (it has the old "Real form" switch and no strength) keeps its meaning: form off = Off, form on = the old edges */
   if(w.real===undefined&&w.form!==undefined) o.real=w.form?"form":"off"; o.form=o.real==="form";
   return o; }
-function seasonOpts(){ return {one:cfg.one?cfg.oneN:null,length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill,quali:cfg.quali,fantasy:cfg.fantasy,rivals:cfg.rivals}; }
+function seasonOpts(){ return {one:cfg.one?cfg.oneN:null,length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill,quali:cfg.quali,fantasy:cfg.fantasy,rivals:cfg.rivals,rough:cfg.rough}; }
 function liveGame(){ return !!(G&&!G.over); }
 function setupShown(){ return $("setup").style.display!=="none"; }
 function paused(){ return !!G&&setupShown(); }
@@ -667,12 +667,13 @@ function drawRules(){
     if(MX.Quali) box.appendChild(ruleRow("quali","Qualifying laps","bool",null,null,cfg.quali!=="off","Before every round all the riders do two timed sessions on that track. You see how everybody did, and the races follow it: a rider who is quick today is quick in the race too.",function(v){ cfg.quali=v?"on":"off"; drawSetup(); }));   /* fix49 */
     if(MX.Fantasy&&cfg.quali!=="off") box.appendChild(ruleRow("fantasy","Fantasy top five","bool",null,null,cfg.fantasy!=="off","After qualifying you pick who finishes 1st to 5th, and who takes the bonus place. Points for every round, against the two announcers.",function(v){ cfg.fantasy=v?"on":"off"; drawSetup(); }));
     if(MX.Rivals) box.appendChild(ruleRow("rivals","Rivalries","bool",null,null,cfg.rivals!=="off",MX.Rivals.HELP,function(v){ cfg.rivals=v?"on":"off"; drawSetup(); }));   /* brief 95 B */
+    if(MX.Rough) box.appendChild(ruleRow("rough","Rough stuff","choice",[["on","On"],["clean","Clean fights only"],["off","Off"]],null,cfg.rough,MX.Rough.HELP,function(v){ cfg.rough=v; drawSetup(); }));   /* number 10: rough riding, rulings, suspensions */
     box.appendChild(ruleRow("others","Races without you","choice",[["ask","Ask: watch or sim"],["sim","Always sim to results"]],null,cfg.others,"The other heat, or the LCQ when you went straight to the Main. The Main is always shown.",function(v){ cfg.others=v; drawSetup(); }));
   });
   syncRules();
 }
 function changedRules(){ var o=warOpts(), n=0, k; for(k in STD_WAR) if(k!=="cards"&&String(o[k])!==String(STD_WAR[k])) n++; if(o.jokersWild&&!STD_WAR.jokersWild) n++;   /* (his War screen counts "Jokers: shuffled in" and "Jokers are wild" as two changes; here one row does both: 5 as on his screen) */
-  if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; if(cfg.quali==="off"||cfg.fantasy==="off") n++; if(cfg.rivals==="off") n++; return n; }
+  if(cfg.fill!=="full") n++; if(!cfg.nonTitle) n++; if(cfg.quali==="off"||cfg.fantasy==="off") n++; if(cfg.rivals==="off") n++; if(cfg.rough!=="on") n++; return n; }
 function syncRules(){
   var n=changedRules(), open=ui.rulesOpen;
   $("rulesDesc").textContent=n?n+(n===1?" rule":" rules")+" changed from Three-card War":"Three-card War, the year's real program. Open it to change any rule.";
@@ -961,7 +962,7 @@ if(window.MutationObserver){
 function applySettings(s){
   s=s||{}; cfg.series=LONG[s.series]?s.series:"sx"; cfg.sid=s.sid||null; cfg.humans=s.humans!=null?clamp(+s.humans|0,0,8):1; cfg.length=RD.MODE_OF[s.length]||"real";
   cfg.one=!!s.one; cfg.oneN=+s.oneN||null; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.auto=!!s.auto; cfg.others=s.others==="sim"?"sim":"ask"; cfg.fill=s.fill==="roster"?"roster":"full";
-  cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.rivals=s.rivals==="off"?"off":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
+  cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.rivals=s.rivals==="off"?"off":"on"; cfg.rough=s.rough==="off"?"off":s.rough==="clean"?"clean":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
   setSpeedSeg(); setSkillSeg(); setAuto(cfg.auto); drawSetup();
 }
 var saveBar=Saves.bar({game:GAME,el:$("svbar"),version:1,snapNote:"exactly as it is now",saveToast:"Season saved",
@@ -2808,6 +2809,7 @@ function resultTags(e,id,p){
   if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">DNF: crash, lap '+e.dnf[id].lap+"</span>";
   else if(e.crashes&&e.crashes[id]) t+='<span class="mx-tag mx-tag--cr">'+(e.crashes[id]>1?e.crashes[id]+" crashes":"crashed")+"</span>";
   var pts=racePoints(e,p); if(pts) t+='<span class="mx-tag mx-tag--pts">+'+pts+"</span>";
+  if(e.rough){ var rq=e.rough.filter(function(x){ return x.id===id&&x.txt; })[0]; if(rq) t+='<span class="mx-tag mx-tag--dnf">'+esc(rq.txt)+"</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
   return t;
 }
 function nextStageName(e){

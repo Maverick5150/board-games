@@ -43,6 +43,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/racecraft.js") < 0) t.splice(j + 1, 0, "../mxwar/racecraft.js"); } })();
   /* brief 95 B: the rivalries (mxwar/rivals.js), as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/rivals.js") < 0) t.splice(j + 1, 0, "../mxwar/rivals.js"); } })();
+  /* number 10: rough stuff and the officials (mxwar/rough.js), after rivals.js; the phones never load it */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/rough.js") < 0) t.splice(j + 1, 0, "../mxwar/rough.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {

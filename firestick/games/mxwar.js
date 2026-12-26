@@ -581,7 +581,7 @@
   /* ================= the lobby =================
      cfg = {version, over: {the War rows + fill, nonTitle, others}, keep: {fill, nonTitle, others} (kept across a Version change, which
      clears cfg.over), series, sid, length, resume} */
-  var KEEPK = ["fill", "nonTitle", "others", "quali", "fantasy", "rivals"];
+  var KEEPK = ["fill", "nonTitle", "others", "quali", "fantasy", "rivals", "rough"];
   function defaults() { return { version: "three", over: {}, keep: { fill: "full", nonTitle: true, others: "ask" }, series: "sx", sid: null, length: "real", resume: false }; }
   function fixSeason(c) {
     if (!LONG[c.series]) c.series = "sx";
@@ -620,6 +620,7 @@
     o.others = (c.over && c.over.others) || (c.keep && c.keep.others) || "ask";
     if (MX.Quali) { o.quali = keptOn(c, "quali"); if (MX.Fantasy) o.fantasy = keptOn(c, "fantasy"); }   /* fix49 */
     if (MX.Rivals) o.rivals = keptOn(c, "rivals");   /* brief 95 B */
+    if (MX.Rough) o.rough = (c.over && c.over.rough) || (c.keep && c.keep.rough) || "on";   /* number 10: rough stuff: on | clean | off (the same default as the solo page) */
     return o;
   }
   function keptOn(c, k) { if (k === "quali" || k === "fantasy" || k === "rivals") return true;   /* (the CEO, 2026-12-26: "no fantasy picks in party mode": the TV had kept Off from a season of before; the rule rows are gone, so a new season always has them) */ return (c.over && c.over[k] != null) ? !!c.over[k] : (c.keep && c.keep[k] != null) ? !!c.keep[k] : true; }   /* fix49: qualifying and fantasy picks are On for a new season (not in defaults(): a changed default would make the TV forget its last lobby) */
@@ -631,6 +632,7 @@
     quali: "Before every round all the riders do two timed sessions on that track. The TV shows the fastest ten, every phone how everybody did. A rider who is quick today is quick in the race too.",
     fantasy: "After qualifying everybody picks on their own phone, in secret, who finishes 1st to 5th and who takes the bonus place. Points for every round, against the two announcers too.",
     rivals: MX.Rivals ? MX.Rivals.HELP : "",   /* brief 95 B */
+    rough: MX.Rough ? MX.Rough.HELP : "",   /* number 10 */
     fg: "On (the standard): the gate drops and everybody goes at the same moment, full gas, like a real start; the pack goes into turn 1 together and strings out on the first lap. Off: the old start, the back of the field leaves slowly. A race already under way keeps its start.",
     real: "Realistic (the standard): the riders who finished best that real year usually fight for the wins. Still War: luck decides, anyone can crash, and every player rides at a good top-10 rider's level, so anybody can win. Light: half as much. Strong: the stars win more often. Off: every rider equal."
   };
@@ -643,6 +645,7 @@
     out.push(["others", "Races without phones", "choice", [["ask", "Ask: watch or sim"], ["sim", "Sim them to results"], ["watch", "Watch them"]], 0]);
     if (MX.Quali) { out.push(["quali", "Qualifying laps", "bool", null, 1]); if (MX.Fantasy) out.push(["fantasy", "Fantasy top five", "bool", null, 0]); }   /* fix49 (briefs 108 A / 109) */
     if (MX.Rivals) out.push(["rivals", "Rivalries", "bool", null, 0]);   /* brief 95 B */
+    if (MX.Rough) out.push(["rough", "Rough stuff", "choice", [["on", "On"], ["clean", "Clean fights only"], ["off", "Off"]], 0]);   /* number 10: rough riding, rulings, suspensions */
     return out;
   }
   /* ================= SAVE AND CONTINUE (brief 120) =================
@@ -685,7 +688,7 @@
     function cfgOf(G) {
       var c = defaults(), w = G.o.war || {}, k; c.version = w.version || "three"; c.series = G.series; c.sid = G.sid; c.length = G.o.length;
       for (k in DEF_WAR) if (k !== "version" && k !== "form" && w[k] !== undefined && String(w[k]) !== String(DEF_WAR[k])) c.over[k] = w[k];
-      c.keep.fill = G.o.fill; c.keep.nonTitle = G.o.nonTitle; c.keep.quali = G.o.quali === "on"; c.keep.fantasy = G.o.fantasy === "on"; c.keep.rivals = G.o.rivals === "on";
+      c.keep.fill = G.o.fill; c.keep.nonTitle = G.o.nonTitle; c.keep.quali = G.o.quali === "on"; c.keep.fantasy = G.o.fantasy === "on"; c.keep.rivals = G.o.rivals === "on"; if (G.o.rough) c.keep.rough = G.o.rough;
       return clean(c);
     }
     /* the old private autosave {v: 1, G, t, ann} as the host's saved game, or null. It never said who was a person: the phones sit down first, so the computers are the last seats, and their names are from names.js */
@@ -2449,6 +2452,7 @@
       if (e.dnf && e.dnf[id] && e.dnf[id].why === "crash") t += '<span class="mxp-tag mxp-tag--dnf">DNF lap ' + e.dnf[id].lap + "</span>";
       else if (e.crashes && e.crashes[id]) t += '<span class="mxp-tag mxp-tag--cr">' + (e.crashes[id] > 1 ? e.crashes[id] + " crashes" : "crashed") + "</span>";
       var pts = racePoints(e, p); if (pts) t += '<span class="mxp-tag mxp-tag--pts">+' + pts + "</span>";
+      if (e.rough) { var rq = e.rough.filter(function (x) { return x.id === id && x.txt; })[0]; if (rq) t += '<span class="mxp-tag mxp-tag--dnf">' + esc(rq.txt) + "</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
       return t;
     }
     function nextStage(e) { try { var F = S.calFormat(G, G.cal[e.ri]), qi = -1; F.qual.forEach(function (q, i) { if (q.kind === e.kind) qi = i; }); var nx = F.qual[qi + 1]; return nx ? nx.label : "next race"; } catch (x) { return "next race"; } }
@@ -2977,7 +2981,7 @@
     } else {
       var humans = await signup(); if (!H.live()) return;
       if (cfg.one && MX.OneRace) { var r1 = MX.OneRace.find(D, cfg.oneN); cfg.oneN = r1 ? r1.n : null; }
-      var opts = { one: cfg.one ? cfg.oneN : null, length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill(), quali: effOpts(cfg).quali ? "on" : "off", fantasy: effOpts(cfg).quali && effOpts(cfg).fantasy ? "on" : "off", rivals: MX.Rivals && effOpts(cfg).rivals ? "on" : "off" }, MAXH = S.MAXH || 8;
+      var opts = { one: cfg.one ? cfg.oneN : null, length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill(), quali: effOpts(cfg).quali ? "on" : "off", fantasy: effOpts(cfg).quali && effOpts(cfg).fantasy ? "on" : "off", rivals: MX.Rivals && effOpts(cfg).rivals ? "on" : "off", rough: MX.Rough ? effOpts(cfg).rough : "off" }, MAXH = S.MAXH || 8;
       G = S.newSeason(D, IDX, opts, humans.slice(0, MAXH)); bankNames(); redK = ""; cutK = "";
       if (humans.length > MAXH) addRiders(G, humans.slice(MAXH));
       var chk = S.check(G); if (chk.length) stats.errors.push("check: " + chk.join("; "));
