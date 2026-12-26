@@ -267,8 +267,8 @@ function lookBack(G,ri,long,fast){
     ch.forEach(function(m){ var lt=lower(G,P.R,m); out.push({ k:"clip", ms:K.pre.backClip, m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall", seen:false, back:true, rec:P.R }); });
     if(ch.length) return out;
   } else {
-    var ph=photosOf(P);
-    if(ph&&ph.pics&&ph.pics.length){ ph.pics.slice(0,long?4:3).forEach(function(q){ out.push({ k:"photo", ms:K.pre.photo, u:q.u, tag:"LAST WEEK", lt:{ n:"", name:q.name||"", l1:q.name||"", l2:(q.l2?q.l2+" \u00b7 ":"")+"Last week "+(where?"at "+where:""), id:q.id, id2:null }, back:true }); }); return out; }
+    var PH=MX.Photos&&MX.Photos.last?MX.Photos.last():null;   /* (one store for the stills: photos.js, kept while the last race's post-race show played) */
+    if(PH&&PH.items&&PH.items.length&&(!PH.year||PH.year===G.year)){ PH.items.slice(0,long?4:3).forEach(function(q){ out.push({ k:"photo", ms:K.pre.photo, u:q.src, tag:"LAST WEEK", lt:{ n:"", name:q.who||"", l1:q.who||"", l2:(q.cap?q.cap+" \u00b7 ":"")+"Last week"+(PH.venue||where?" at "+(PH.venue||where):""), id:null, id2:null }, back:true }); }); return out; }
   }
   /* no clip, no picture: the facts */
   var gp=null; if(P.rows&&P.rows.length>1&&P.rows[1].laps===P.rows[0].laps) gp=(P.rows[1].t-P.rows[0].t)/1000;
