@@ -1177,6 +1177,8 @@
       ok: true, get kind() { return is3() ? "3d" : "2d"; }, is3D: is3, state3D: function () { return st3; },
       /* brief 118: the flight over the place before the first race of a round (the same view call the solo page makes: race3d.js V.flight): done(why) when it is over; null = none here */
       flight: function (done) { try { return is3() && !holding() && V3.flight ? V3.flight({ done: function (why) { relAt = Date.now(); done(why); } }) : null; } catch (e) { return null; } },
+      /* number 15: the rider interviews on the TV's own 3D picture (mxwar/interview-ui.js): done() when they are over or skipped; resolves at once when there are none here (a picture drawn by a phone has no stage: PARITY.md) */
+      interview: function () { return new Promise(function (res) { var ok = false; try { if (is3() && V3.interview && !far() && MX.InterviewUI && MX.Interviews && MX.Interviews.wanted(G)) ok = !!MX.InterviewUI.play(G, { V: V3, host: host3 || host, done: function () { try { MX.Interviews.forget(); } catch (e) { } res(); } }); } catch (e) { ok = false; } if (!ok) res(); }); },
       flightStop: function (why) { try { return !!(V3 && V3.flightStop && V3.flightStop(why || "skip")); } catch (e) { return false; } },
       holding: holding, gateWait: gateWait, onRelease: function (fn) { relFn = fn; },                  /* the 3D picture is loading or warming: the race waits (and the callback when it goes on) */
       prepare: function (o) { if (!V3 || st3 !== "on" || V3.lost || prep || !V3.prepareWorld || !o) return; try { if (!(V3.worldReady && V3.worldReady(o))) V3.prepareWorld(o); } catch (e) { } },   /* the next race's world, built over short tasks while a panel shows (V3.prepareWorld) */
@@ -3021,6 +3023,7 @@
       if (!H.live()) return;
       if (!r.done) continue;
       var after = "", now = from || "results"; if (from && !G.round) ui.pendRound = { e: "roundDone", ri: G.ri - 1 }; from = "";
+      if (now === "results" && !r.simmed && typeof rv !== "undefined" && rv && rv.interview && !ui.showOwnsInterviews) { try { await rv.interview(); } catch (e) { } if (!H.live()) return; }   /* number 15: the winner and a rider with a story, on the stage, before the results */
       if (now === "results") after = await resultsPanel(r.done, r.simmed);
       if (!H.live()) return;
       if (ui.pendRound) {

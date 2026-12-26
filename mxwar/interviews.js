@@ -237,7 +237,7 @@ function question(G,key,m,o,seed,wantRole,other,ctx){
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
     var text=units.join(" "), age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
-  if(!best) return null; if(best.age<K.fresh) ctx.repeats++;   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
+  if(!best) return null; if(best.age<K.fresh){ if(wantRole==='A') return null; ctx.repeats++; }   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
 }
 /* what the add-on sentences are for a fact (all of them true by the memory's own tests) */
 function addOns(m,key,tries){
