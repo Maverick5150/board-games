@@ -44,6 +44,14 @@ function low(s){ return String(s||"").toLowerCase(); }
 function brain(name,rt){ var Q=QL(), h=Q?Q.hs(low(name)):0, u=function(i){ return Q?Q.hu(h,i,7,461):0.5; }, r=rt==null?0.5:rt;
   return [Math.round(100*u(1)),Math.round(100*u(2)),Math.round(100*(0.55*u(3)+0.45*r)),Math.round(100*(0.5*u(4)+0.5*r))]; }   /* [patience, daring, cool head, skill] 0..100 */
 
+/* number 19, round 2: how he rides (styles.js, the same numbers the picture takes) tilts his head: a hard, loose man dares more and keeps a cooler head less, so he tries more passes and falls more; a smooth man keeps
+   a cool head and a steady hand, so at the end of a race he is the one who does not lose it. Zero in the mean (traits are taken from 0.5), 12 points at most; only a season made with o.rstyle "on" (a season saved before has no key and rides as it did) */
+function tilt(G,id,b){
+  if(!G||!G.o||G.o.rstyle!=="on") return b; var S=MX.Styles||(typeof require==="function"?(function(){ try{ return require("./styles.js"); }catch(e){ return null; } })():null); if(!S) return b;
+  var T=S.traits(G.riders[id].name,G.sty&&G.sty[G.riders[id].name]), w=T.ag-0.5, sm=T.sm-0.5, cl=function(x){ return x<0?0:x>100?100:Math.round(x); };
+  return [b[0],cl(b[1]+24*w*0.5+12*(0.5-sm)*0.5),cl(b[2]+16*sm-8*w),cl(b[3]+10*sm)];
+}
+
 /* ---------------- the day ---------------- */
 /* [the share of a lap in 1/100000 (+ = slower), how he is: 0 steady 1 on fire 2 sharp 3 flat 4 off 5 sore 6 far from himself]: a model's number, never shown and never named */
 function day(G,id){
@@ -58,7 +66,7 @@ function day(G,id){
 function info(G,ids,rts,tin){
   var q=G.ql&&G.ql[G.ri], d=ids.map(function(id){ return (q&&q.rows?(q.dy&&q.dy[id]||[0,0]):day(G,id)).slice(); });
   if(!q||!q.rows||q.dy) rts.map(function(x,i){ return i; }).sort(function(a,b){ return ((rts[b]||0)-(rts[a]||0))||(a-b); }).forEach(function(i,k){ d[i][0]+=Math.round(K.best*(2*k/Math.max(1,ids.length-1)-1)); });   /* (the best stay the best, a little: with all the rest left open) */
-  return { tn:tin&&tin.tn&&tin.tn.length?tin.tn:null, day:d, br:ids.map(function(id,i){ return brain(G.riders[id].name,rts[i]); }), me:ids.map(function(id){ var m=G.cft&&G.cft[id]; return m?[m.w|0,m.x|0]:[0,0]; }) };
+  return { tn:tin&&tin.tn&&tin.tn.length?tin.tn:null, day:d, br:ids.map(function(id,i){ return tilt(G,id,brain(G.riders[id].name,rts[i])); }), me:ids.map(function(id){ var m=G.cft&&G.cft[id]; return m?[m.w|0,m.x|0]:[0,0]; }) };
 }
 function init(G,x){ var n=G.n; if(!x||!x.day||x.day.length!==n) return;
   G.tm.P.DFW=Math.min(0.95,G.tm.P.DFW*K.dfw); var v2=x.tn&&x.tn.length>0; G.tm.rc={ v:v2?2:1, day:x.day.map(function(d){ return d[0]|0; }), st:x.day.map(function(d){ return d[1]|0; }), b:x.br, me:x.me, w:x.br.map(function(){ return [0,0]; }), du:[], n:{t:0,m:0,f:0,w:0,a:0,am:0,e:0,o:0,om:0,i:0,im:0,u:0,um:0}, L:[] }; if(v2) G.tm.rc.T=x.tn; }   /* (number 16: v 2 = the new races: the choice of the line counts; tn = the turns of the course as the model counts them) */

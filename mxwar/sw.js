@@ -22,6 +22,7 @@ const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fon
 const once = l => { const seen = new Set(); return l.filter(u => { const k = new URL(u, self.location).href; if (seen.has(k)) return false; seen.add(k); return true; }); };
 ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantasy top five (the model)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
+ASSETS.push("./styles.js");   // number 19: the riders' style traits for the model and the cards
 ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)
 ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the picture and the words read it)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)

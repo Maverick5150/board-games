@@ -3245,7 +3245,7 @@ $("fanBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return;
 var RV=MX.Rivals||null;
 function rvOn(){ return !!(RV&&G&&RV.on(G)); }
 function rvHas(id){ return rvOn()?RV.of(G,id,1)[0]||null:null; }
-function rvAttr(id){ return rvHas(id)?' data-rider="'+esc(id)+'"':""; }
+function rvAttr(id){ return rvOn()?' data-rider="'+esc(id)+'"':""; }   /* (number 19: every rider has a card now, with or without a rival) */
 /* a person's biggest rival, marked in the standings as he is in the timing of a race */
 function rvTag(id){ if(!rvOn()||isHumanId(id)) return ""; return G.humans.some(function(h){ var P=RV.of(G,h,1)[0]; return !!P&&(P.a===id||P.b===id); })?'<span class="mx-rvt">'+(onTV()||G.humans.length>1?"rival":"your rival")+"</span>":""; }
 /* the pairs a screen shows: the people's own first, then the hottest */
@@ -3266,11 +3266,17 @@ function rivCal(){ var c=$("calList"), rl=$("rivList"); if(!c) return; if(!onTV(
   function fit(){ var g=c.children.length>1?c.children[1].offsetTop-c.children[0].offsetTop:nx.offsetHeight; return g>0?Math.max(1,Math.floor((c.clientHeight+g-nx.offsetHeight+1)/g)):1; }
   var n=fit(); while(n<Math.min(5,c.children.length)&&rl&&rl.children.length>1){ rl.removeChild(rl.lastElementChild); n=fit(); }   /* (five rounds stay in sight: one rivalry less when there is no room; its card opens all of them) */
   var f=Math.max(0,Math.min(k-Math.floor((n-1)/2),c.children.length-n)); var g1=c.children.length>1?c.children[1].offsetTop-c.children[0].offsetTop:0; if(g1>0) c.style.maxHeight=(n*g1)+"px";   /* (whole rows only) */ c.scrollTop=Math.max(0,c.children[f].offsetTop-c.children[0].offsetTop); }
+/* number 19: how he rides (styles.js): five bars and one sentence; the same words on the Party TV and the phones */
+function styCard(R){
+  var Y=MX.Styles; if(!Y) return ""; var c=Y.card(R.name,MX.Season.styDev(G,R.name));
+  return '<div class="mx-sty"><ul class="mx-sty__b">'+c.bars.map(function(b){ return '<li><span>'+esc(b[0])+'</span><span class="mx-sty__t" role="img" aria-label="'+esc(b[0])+' '+b[1]+' of 100"><i style="width:'+Math.max(4,b[1])+'%"></i></span></li>'; }).join("")+'</ul><p class="mx-line">'+esc(c.line)+'</p></div>';
+}
 /* every rivalry, or one rider's card (his place, his points and his rivals) */
 function openRivals(id){
   if(!rvOn()) return; var R=id?G.riders[id]:null, L=id?RV.of(G,id):rvList(0), tv=onTV();   /* (all of them, as many as the button says) */
   var st=R?S.standings(G).filter(function(x){ return x.id===id; })[0]:null, sub=R?[R.bike,st?ord(st.place)+" with "+plural(st.pts,"point"):"",st&&st.wins?plural(st.wins,"win"):""].filter(Boolean).join(" · "):"Two riders who keep meeting on the track. The game makes it all up from what happened in its own races.";
   $("rivSheet").innerHTML=sheetHead(G.year+" "+LONG[G.series]+(R?" · rider card":""),"rivTitle",R?"#"+R.plate+" "+R.name:"Rivalries",sub)+
+    (R?styCard(R):"")+(R&&L.length?'<h3 class="mx-duels">The duels</h3>':"")+
     (L.length?'<ol class="mx-rv'+(L.length===1?" is-one":"")+'">'+L.map(function(P){ return rvRow(P,{all:true,id:id,foc:tv}); }).join("")+"</ol>":'<p class="mx-line">No rival yet.</p>')+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="rivClose" type="button">Close</button></div>';
   sheetOpen($("rivBox"),{focus:"#rivClose"});

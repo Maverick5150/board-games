@@ -68,7 +68,7 @@ function normalize(o){
   d.nonTitle=d.nonTitle!==false;
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
   d.one=d.one!=null&&+d.one>=1?Math.floor(+d.one):null;
-  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on";
+  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on"; d.rstyle=d.rstyle==="off"||d.rstyle===false?"off":"on";   /* number 19: how he rides tilts the head of a rider in a NEW season (racecraft.js tilt); a season saved before has no key */
   return d;
 }
 
