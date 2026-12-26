@@ -921,7 +921,7 @@ function create(o){
       if(/^450/.test(String(Gs.cls))) tags.fourfifty=1;
       sl.rn=numV(ri+1); sl.rounds=numV(Gs.cal.length);
       slots61(sl,ri);   /* [fix61] {dayw}, {qword} */
-      if(ri===0) tags.first=1; if(ri===Gs.cal.length-1) tags.last=1;
+      if(ri===0&&!Gs.one) tags.first=1; if(ri===Gs.cal.length-1&&!Gs.one) tags.last=1;
       var hum=Gs.humans||[]; if(hum.length) sl.humans=listV(hum,false);
       var red=redPre(); if(red){ sl.red=nameRec(red)?nameRec(red).full:null; var L=standNow(); if(L[1]){ sl.second=nameRec(L[1].id).full; var ld=L[0].pts-L[1].pts; if(ld>0) sl.leadN=cntV(ld,"point","points"); if(ld>0&&ld<=10) tags.ptsclose=1; } if(L[2]) sl.third=nameRec(L[2].id).full; }
       var wv=Gs.o&&Gs.o.war; if(wv){ if(wv.noDown) tags.nodown=1; else if(wv.version==="classic") tags.classic=1; else tags.three=1; }
@@ -1185,6 +1185,7 @@ function create(o){
   var PRI={I:3,H:2,N:1,F:0};
   function q(ev,opt){
     var E=EV[ev]; if(!E) return null;
+    if(A.G&&A.G.one&&/^(season_champion|championship_math|red_plate_change|points_update)$/.test(ev)) return null;   /* number 36: one race: no title, no points race */
     opt=opt||{};
     var pri=opt.pri!=null?opt.pri:PRI[E.p];
     var it={id:++A.seq,ev:ev,role:opt.role||"any",pri:pri,rank:opt.rank!=null?opt.rank:(E.rank||50),due:opt.due!=null?opt.due:A.now,

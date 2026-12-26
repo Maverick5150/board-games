@@ -52,6 +52,7 @@ function defaultOpts(){
     skill:"normal",      // the brains' skill (War has no decisions: it shapes their pace and talk, not the cards; brain.js)
     quali:"on",          // on | off: qualifying before every round (quali.js); no key (a season saved before) = off
     fantasy:"on",        // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
+    one:null,            // number 36: the number of the one round that is raced alone (a single race); null = the whole season
     rivals:"on"          // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
   };
 }
@@ -66,6 +67,7 @@ function normalize(o){
   d.fill=d.fill==="roster"?"roster":"full";
   d.nonTitle=d.nonTitle!==false;
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
+  d.one=d.one!=null&&+d.one>=1?Math.floor(+d.one):null;
   d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on";
   return d;
 }
@@ -130,6 +132,7 @@ function newSeason(season,index,opts,humans,seed){
   });
   G.tmv=2;
   if(!G.cal.length) throw new Error("No rounds to race.");
+  if(o.one!=null) for(var q1=0;q1<G.cal.length;q1++) if(G.cal[q1].n===o.one){ G.one=1; G.ri=q1; break; }   /* number 36: one race: the season starts at that round and is over after it */
   /* SMX: the 20 seeds start from the seed points (seed 1 = 25 ... seed 20 = 1); the human riders take the last seeds (20, 19 ...) and the
      real riders they displace race the LCQ */
   var F0=G.formats[G.fmt]; G.base={};
@@ -482,8 +485,9 @@ function endRound(G){
   var J2=JN(); if(J2) try{ J2.round(G); }catch(x){}   /* mxann4: the round in the journal */
   var V3=RV(); if(V3&&V3.on(G)) try{ V3.round(G); }catch(x){}   /* brief 95 B: the rivalries cool a little; the title race keeps two of them warm */
   G.round=null; G.ri++;
-  if(G.ri>=G.cal.length){
+  if(G.ri>=G.cal.length||G.one){
     G.over=true; var L=standings(G);
+    if(G.one){ ev.push({e:"seasonOver",one:1,champion:sc.winner,standings:L.map(function(x){ return x.id; })}); return ev; }   /* (one race: no title) */
     if(V3&&V3.on(G)) try{ V3.season(G,L); }catch(x){}   /* brief 95 B: a title decided between two riders */
     log(G,G.riders[L[0].id].name+" is the "+G.year+" champion.","champion");
     ev.push({e:"seasonOver",champion:L[0].id,standings:L.map(function(x){ return x.id; })});
@@ -571,6 +575,7 @@ function pick(s){ return s?{id:s.id,year:s.year,series:s.series}:null; }
 /* what may follow a finished season: next = the same series' next year that HAS data (a gap in the years is jumped), or, after the last one we have,
    the first year of that series (last: true); other = the same year's other series (the rider's year: supercross, then outdoors, then the playoffs), if that year has it */
 function nextChoices(G,index){
+  if(G.one) return {next:null,last:false,other:null};   /* (one race has no next season) */
   var list=yearsOf(index,G.series), nx=null, i;
   for(i=0;i<list.length;i++) if(list[i].year>G.year){ nx=list[i]; break; }
   var last=!nx; if(last) nx=list[0]||null;

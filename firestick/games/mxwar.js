@@ -602,6 +602,7 @@
     if (LONG[x.series]) d.series = x.series;
     if (seasonInfo(x.sid)) d.sid = x.sid;
     if (x.length) d.length = x.length;
+    if (x.one) { d.one = true; d.oneN = +x.oneN || null; d.oneW = x.oneW || ""; }   /* number 36: one race */
     fixSeason(d); keep(d);   /* (resume stays false: the host's Continue last game took its place, brief 120) */
     return d;
   }
@@ -743,6 +744,13 @@
     var ol = el.querySelector(".mx-pv__riders");
     if (ol) { var li = [].slice.call(ol.children), m = li.length; li.forEach(function (x) { x.hidden = false; }); while (m > 1 && ol.scrollHeight > ol.clientHeight + 1) { m--; li[m].hidden = true; } }
   }
+  /* number 36 (the CEO, 2026-12-26: "exhibition or just a single race"): the whole season or one race of it, picked by its track (mxwar/onerace.js, the same as on the phone page) */
+  function oneHTML(cfg) { var O = MX.OneRace, D = window.MXWarData && window.MXWarData[cfg.sid]; if (!O) return ""; var r = cfg.one && D ? O.find(D, cfg.oneN) : null, x = r ? O.words(D, r) : null; if (r) { cfg.oneN = r.n; cfg.oneW = x.name; }
+    return '<div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="The whole season or one race">' + [["0", "Whole season"], ["1", "One race"]].map(function (s) { var on = (s[0] === "1") === !!cfg.one; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxo="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
+      (cfg.one ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpRound" aria-label="Race: ' + esc(x ? x.name : "choose") + '. Choose the race"><span class="bg-row__main"><span class="bg-row__title">' + esc(x ? x.name : "Choose the race") + '</span><span class="bg-row__desc">' + esc(x ? x.sub : "loading the season") + '</span></span><span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' : ""); }
+  function openRounds(api, cfg) { var B = BG(), O = MX.OneRace, id = cfg.sid; if (!B || !B.picker || !O) { api.toast("The race list didn't load."); return; }
+    loadSeason(id).then(function (D) { var r = O.find(D, cfg.oneN); B.picker.open({ eyebrow: "Choose the race", title: D.year + " " + LONG[D.series], sub: "One race on its real track, with the real riders of that year.", groups: [{ head: plural(D.rounds.length, "race"), items: O.items(D) }], chosen: String(r.n), aspect: 4 / 3,
+      render: function (n) { return O.pic(D, n); }, pickLabel: "Race here", keepLabel: "Keep this race", refocus: "#mxpRound", onPick: function (n) { cfg.oneN = +n; api.redraw(); } }); }, function () { api.toast("Couldn't load that season (offline?)."); }); }
   function openYears(api, cfg) {
     var B = BG(); if (!B || !B.picker) { api.toast("The year list didn't load."); return; }
     fixSeason(cfg);
@@ -964,7 +972,7 @@
         '<span class="mxp-ythumb" aria-hidden="true">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxpy" + (++pvSeq)) + "<b>" + si.year + "</b></span>" +
         '<span class="bg-row__main"><span class="bg-row__title">' + esc(si.year + " " + LONG[si.series] + " · " + si.cls) + '</span><span class="bg-row__desc">' + esc(plural(si.rounds, "round") + " · " + si.riders + " real riders · champion " + si.champion + (si.status === "VERIFIED" ? " · verified" : " · partly inferred")) + "</span></span>" +
         '<span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' +
-        "" : '<p class="ps-vdesc">No season for this series.</p>') + "</section>";
+        oneHTML(cfg) : '<p class="ps-vdesc">No season for this series.</p>') + "</section>";
     var raceB = (si ? '<p class="ps-vdesc"><b>A night' + (si.series === "mx" ? " outdoors" : " in the stadium") + ":</b> " + esc(progWords(F)) + ". " + esc(pointsWords(F)) + " " +
         esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
@@ -995,6 +1003,9 @@
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year; cfg.series = s; var same = seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxl]"), function (b) { b.onclick = function () { cfg.length = b.getAttribute("data-mxl"); api.redraw(); }; });
     var yb = el.querySelector("#mxpYear"); if (yb) yb.onclick = function () { openYears(api, cfg); };
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { cfg.one = b.getAttribute("data-mxo") === "1"; api.redraw(); }; });   /* number 36 */
+    var rb1 = el.querySelector("#mxpRound"); if (rb1) rb1.onclick = function () { openRounds(api, cfg); };
+    if (cfg.one && cfg.sid && !(window.MXWarData && window.MXWarData[cfg.sid])) { var sid1 = cfg.sid; loadSeason(sid1).then(function () { if (cfg.sid === sid1 && cfg.one && document.getElementById("mxpRound")) api.redraw(); }, function () { }); }
     if (keepSel) { var k2 = el.querySelector(keepSel); if (k2) setFocus(k2); }
     if (si) loadSeason(si.id).then(function () { }, function () { });   /* warm the season file */
     var pl = document.getElementById("players");
@@ -1012,6 +1023,7 @@
     fixSeason(c);
     var si = seasonInfo(c.sid), bits = [];
     if (si) bits.push(si.year + " " + SHORTS[si.series]);
+    if (c.one) bits.push(c.oneW || "One race");
     bits.push(c.length === "half" ? "Half length" : "Real length");
     if (c.version !== "three") bits.push("Classic War");
     return bits.join(" · ");
@@ -1566,6 +1578,9 @@
     /* the record book (brief 107): the host records a game only when it ends (H.over), and its own rows carry the plate ("#77 Ann"), which it takes for computers.
        A season that goes on to the next one never ends there, so each finished season is entered here: the people (a person who is only away too) cpu:false, the table's computers and the pros cpu:true with the
        season's skill, names without the plate, and the minutes this season was played. */
+    /* number 36: the one race's name and its winner */
+    function oneNm() { var c = G.cal[Math.max(0, Math.min(G.cal.length - 1, G.ri - (G.over ? 1 : 0)))]; return MX.OneRace ? MX.OneRace.name({ series: G.series, rounds: G.cal }, c) : c.city || c.venue || ""; }
+    function oneWin() { return G.results.length ? G.results[G.results.length - 1].winner : S.standings(G)[0].id; }
     function recordPartySeason() {
       try {
         if (!window.Records || !G || !G.over) return;
@@ -1573,7 +1588,7 @@
         L.forEach(function (r) { if (r.human) take.push(r); });
         L.forEach(function (r) { if (!r.human && take.length < 16) take.push(r); });
         take.sort(function (a, b) { return a.place - b.place; });
-        var bits = [G.year + " " + SHORTS[G.series], o.length === "half" ? "Half length" : "Real length"];
+        var bits = [(G.one ? oneNm() + " " : "") + G.year + " " + SHORTS[G.series], o.length === "half" ? "Half length" : "Real length"];
         if (war.version && war.version !== "three") bits.push("Classic War");
         var fch = fanFirst(); if (fch) bits.push("Fantasy: " + fch.name);   /* fix49, as the solo page writes it */
         var ok = window.Records.add({ game: ID, ver: String(war.version || "three"), vname: bits.join(" \u00b7 "), mode: "party", gid: "mxwar-party-" + (G.jr && G.jr.id ? G.jr.id : G.sid + "-" + G.rs), mins: H.playMs ? Math.round(Math.max(0, H.playMs() - ms0) / 60000) : undefined,
@@ -2510,7 +2525,7 @@
       await panel({ kind: "podium", eyebrow: "Round " + (res.ri + 1) + " of " + G.cal.length + " · " + (c.venue || c.city), title: (c.city || c.venue) + " podium",
         sub: esc(G.riders[res.cls[0]].name + " wins the night" + (c.title ? "" : " (no points: an exhibition)")),
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
-        buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? "The champion" : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
+        buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
       annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
@@ -2916,7 +2931,7 @@
       var p = panel({ kind: "fantasy", stay: !!back, eyebrow: "Round " + (rs.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: "Fantasy points",
         sub: w && w.pts ? "Best of the round: <b>" + esc(w.name) + "</b>, with " + plural(w.pts, "point") + (w.pts >= FA.PTS.perfect ? ": a perfect round!" : ".") + (none.length ? " " + esc(listNames(none)) + ": no picks this round." : "") : "No points in this round.",
         body: '<div class="mxpf-fan">' + key + '<div class="mxpf-two"><section><h3>' + (dayW() === "today" ? "Today" : "Tonight") + "</h3>" + fanTab(tn, "Points of this round") + "</section><section><h3>The season, " + plural(G.results.length, "round") + "</h3>" + fanTab(sz, "The season's fantasy table") + "</section></div></div>",
-        buttons: [{ id: "go", label: back ? "Back to the standings" : G.over ? "The champion" : "Season standings" }], countdown: 20000, status: "Fantasy points", hint: "Phones: your own sheet",
+        buttons: [{ id: "go", label: back ? "Back to the standings" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 20000, status: "Fantasy points", hint: "Phones: your own sheet",
         info: { kind: "fantasy", title: "Fantasy points", ri: rs.ri, city: c.city || c.venue, dw: dayW(), ms: missW(rs.ri), of: tn.length, tn: tn.map(function (r) { return [r.key, r.place, r.pts]; }), sz: sz.map(function (r) { return [r.key, r.place, r.name, r.pts, by[r.key] ? by[r.key].pts : null]; }) } });
       fitNames(); await p;
     }
@@ -2958,7 +2973,8 @@
       ui.ph = "panel"; head(); save();
     } else {
       var humans = await signup(); if (!H.live()) return;
-      var opts = { length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill(), quali: effOpts(cfg).quali ? "on" : "off", fantasy: effOpts(cfg).quali && effOpts(cfg).fantasy ? "on" : "off", rivals: MX.Rivals && effOpts(cfg).rivals ? "on" : "off" }, MAXH = S.MAXH || 8;
+      if (cfg.one && MX.OneRace) { var r1 = MX.OneRace.find(D, cfg.oneN); cfg.oneN = r1 ? r1.n : null; }
+      var opts = { one: cfg.one ? cfg.oneN : null, length: cfg.length, war: warOpts(cfg), fill: effOpts(cfg).fill, nonTitle: effOpts(cfg).nonTitle, skill: H.skill(), quali: effOpts(cfg).quali ? "on" : "off", fantasy: effOpts(cfg).quali && effOpts(cfg).fantasy ? "on" : "off", rivals: MX.Rivals && effOpts(cfg).rivals ? "on" : "off" }, MAXH = S.MAXH || 8;
       G = S.newSeason(D, IDX, opts, humans.slice(0, MAXH)); redK = ""; cutK = "";
       if (humans.length > MAXH) addRiders(G, humans.slice(MAXH));
       var chk = S.check(G); if (chk.length) stats.errors.push("check: " + chk.join("; "));
@@ -3017,7 +3033,7 @@
     try { if (BR && BR.learn && !learnedOver) BR.learn(G); } catch (e) { }
     learnedOver = false;
     save();   /* (the finished season stays saved until it is continued or the Victory is shown) */
-    var L = S.standings(G), ch0 = G.riders[L[0].id];
+    var L = S.standings(G), ch0 = G.riders[G.one ? oneWin() : L[0].id];
     recordPartySeason();   /* the record book: ONE entry for every finished season (its own id: a second pass, a retry or the Victory writes nothing more) */
     ui.ph = "over";
     H.sfx("win"); var Bc = BG(); if (Bc && Bc.celebrate && !reduced()) try { Bc.celebrate(); } catch (e) { }
@@ -3027,12 +3043,12 @@
     fbtn.push({ id: "go", label: "The Victory" });
     var goOn = false;
     for (;;) {   /* the champion's panel: a failed download of the next year's file leaves it up (the finished season stays saved; only The Victory ends it) */
-      var pick = await panel({ kind: "final", ph: "over", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls + " · season over", title: ch0.name + " is the " + G.year + " champion",
-        sub: esc("#" + ch0.plate + (ch0.bike ? ", " + ch0.bike : "") + " · " + plural(L[0].pts, "point") + " and " + plural(L[0].wins || 0, "win") + " in " + plural(G.cal.length, "round") + "." + (NW.note ? " " + NW.note : "")), sum: fanChampion() ? '<div class="mxpf-champ">' + esc(fanChampion()) + "</div>" : "",
+      var pick = await panel({ kind: "final", ph: "over", eyebrow: G.one ? "One race · " + G.year + " " + LONG[G.series] : G.year + " " + LONG[G.series] + " · " + G.cls + " · season over", title: G.one ? ch0.name + " wins " + oneNm() : ch0.name + " is the " + G.year + " champion",
+        sub: esc(G.one ? "#" + ch0.plate + (ch0.bike ? ", " + ch0.bike : "") + " · " + oneNm() + ", " + G.year : "#" + ch0.plate + (ch0.bike ? ", " + ch0.bike : "") + " · " + plural(L[0].pts, "point") + " and " + plural(L[0].wins || 0, "win") + " in " + plural(G.cal.length, "round") + "." + (NW.note ? " " + NW.note : "")), sum: fanChampion() ? '<div class="mxpf-champ">' + esc(fanChampion()) + "</div>" : "",
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(L.slice(0, 3).map(function (r) { return r.id; }), function (id) { var x = L.filter(function (q) { return q.id === id; })[0]; return plural(x.pts, "pt"); }) + "</div>" +
           '<ol class="mxp-res" data-cols="2" aria-label="Final standings">' + capRows(L.map(function (r) { return r.id; }), 16).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, '<span class="mxp-rx">' + r.pts + "</span>"); }).join("") + "</ol></div>",
         buttons: fbtn, countdown: nxC.next ? 20000 : 12000, hint: nxC.next ? "OK: " + NW.main + " (or any phone)" : "",
-        info: { kind: "final", title: ch0.name + " is the champion", fc: fanChampion(), mine: minesOf(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }), nx: fbtn.map(function (x) { return { id: x.id, label: x.label }; }) } });
+        info: { kind: "final", title: ch0.name + (G.one ? " wins " + oneNm() : " is the champion"), fc: fanChampion(), mine: minesOf(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }), nx: fbtn.map(function (x) { return { id: x.id, label: x.label }; }) } });
       if (!H.live()) return;
     if (pick === "next" || pick === "other") {
       var tgt = pick === "other" ? nxC.other : nxC.next, D2 = null, G2 = null;

@@ -87,7 +87,7 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
    published, only the reference the lobby counts the changes against; a saved season keeps the rules it was made with (season.js stores them) */
 var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};
 var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};   /* (real: "Real riders' strength", brief 65/77: Realistic for a new season; STD_WAR has it too, so it is not counted as a changed War rule) */
-var cfg={series:"sx",sid:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",rivals:"on",war:{}};
+var cfg={series:"sx",sid:null,one:false,oneN:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",rivals:"on",war:{}};
 var G=null, gen=0, timer=null, busy=false, intent=0, skipQ=false;   /* skipQ: "Skip to the finish" confirmed while a battle plays (never lost) */
 var ui={view:"season",rc:null,finished:-1,winShown:-1,result:false,rulesOpen:false,cont:false,order:[],lap:0,lastCards:{},bikes:{},sayN:0,
   pendRound:null,pendSeason:null,lastDone:null,showAll:false,shown:false,sheetGo:null,log:[],flipBusy:false,newOk:false};
@@ -107,7 +107,7 @@ function warOpts(){ var o={}, k, w=cfg.war||{}; for(k in DEF_WAR) o[k]=DEF_WAR[k
   /* Real riders' strength: a setting saved before the row (it has the old "Real form" switch and no strength) keeps its meaning: form off = Off, form on = the old edges */
   if(w.real===undefined&&w.form!==undefined) o.real=w.form?"form":"off"; o.form=o.real==="form";
   return o; }
-function seasonOpts(){ return {length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill,quali:cfg.quali,fantasy:cfg.fantasy,rivals:cfg.rivals}; }
+function seasonOpts(){ return {one:cfg.one?cfg.oneN:null,length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill,quali:cfg.quali,fantasy:cfg.fantasy,rivals:cfg.rivals}; }
 function liveGame(){ return !!(G&&!G.over); }
 function setupShown(){ return $("setup").style.display!=="none"; }
 function paused(){ return !!G&&setupShown(); }
@@ -397,6 +397,21 @@ function drawSeasonCard(){
   c.setAttribute("aria-label","Season "+si.year+" "+LONG[si.series]+". Change the year");
   $("seasonDesc").innerHTML="<b>A night"+(si.series==="mx"?" outdoors":" in the stadium")+":</b> "+esc(progWords(F))+". "+esc(pointsWords(F));
   loadSeason(si.id).then(function(){ if(cfg.sid===si.id){ refreshBikeSelects(); drawRiders(); drawLength(); } },function(){});
+  drawOne();
+}
+/* number 36 (the CEO, 2026-12-26: "exhibition or just a single race"): the whole season or one race of it, picked by its track (onerace.js, the same on the Party TV) */
+function drawOne(){
+  var w=$("oneSeg"), c=$("roundCard"), O=MX.OneRace, id=cfg.sid; if(!w||!O) return;
+  Array.prototype.forEach.call(w.children,function(b){ b.setAttribute("aria-pressed",String((b.getAttribute("data-one")==="1")===!!cfg.one)); });
+  c.hidden=!cfg.one; if(!cfg.one){ syncStart(); return; }
+  loadSeason(id).then(function(D){ if(cfg.sid!==id||!cfg.one) return; var r=O.find(D,cfg.oneN); if(!r) return; cfg.oneN=r.n; var x=O.words(D,r); cfg.oneW=x.name;
+    c.innerHTML='<span class="mx-scard__y">'+r.n+'</span><span class="mx-scard__n">'+esc(x.name)+'</span><span class="mx-scard__go">'+icon("chevron")+'Change race</span><span class="mx-scard__m">'+esc(x.sub)+"</span>"; c.setAttribute("aria-label","Race: "+x.name+". Change the race"); syncStart(); },function(){});
+}
+function openRoundPicker(){
+  var B=BG(), O=MX.OneRace, id=cfg.sid; if(!B||!B.picker||!O){ toast("The race list needs the page to finish loading."); return; }
+  loadSeason(id).then(function(D){ var r=O.find(D,cfg.oneN);
+    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race on its real track, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
+      render:function(n){ return O.pic(D,n); },pickLabel:"Race here",keepLabel:"Keep this race",refocus:"#roundCard",onPick:function(n){ cfg.oneN=+n; drawOne(); }}); },function(){ toast("Couldn't load that season (offline?)."); });
 }
 function pointsWords(F){
   if(!F||!F.table) return "";
@@ -669,6 +684,7 @@ function setAuto(on){ cfg.auto=!!on; $("autoRow").setAttribute("aria-checked",St
 $("autoRow").addEventListener("click",function(){ setAuto(!cfg.auto); save(); });
 $("autoBtn").addEventListener("click",function(){ setAuto(!cfg.auto); save(); syncControls(); drive(); });
 $("seasonCard").addEventListener("click",openYearPicker);
+if($("roundCard")){ $("roundCard").addEventListener("click",openRoundPicker); $("oneSeg").addEventListener("click",function(e){ var b=e.target.closest?e.target.closest("[data-one]"):null; if(!b) return; cfg.one=b.getAttribute("data-one")==="1"; drawOne(); }); }
 setSpeedSeg();
 /* ================= the announcers' settings (the setup page, also the in-game Menu) =================
    Announcers: On (voices and captions) / Captions only / Off; Chatter: Less / Normal / More; Volume: Soft / Medium / Loud; the two voices when
@@ -804,8 +820,8 @@ function deviceCopy(){
 }
 function syncStart(){
   var rb=$("resumeBtn"), sb=$("startBtn"), resumable=rb.style.display!=="none", si=seasonInfo(cfg.sid);
-  $("startLabel").textContent=resumable?"New season":"Start the season";
-  var parts=[]; if(si){ parts.push(si.year+" "+SHORTS[si.series]); parts.push(plural(si.rounds,"round")); }
+  $("startLabel").textContent=cfg.one?(resumable?"New race":"Start the race"):resumable?"New season":"Start the season";
+  var parts=[]; if(si){ parts.push(si.year+" "+SHORTS[si.series]); parts.push(cfg.one?(cfg.oneW||"one race"):plural(si.rounds,"round")); }
   if(!resumable){ parts.push(LEN_NAME[RD.MODE_OF[cfg.length]||"real"]); }
   $("startSub").innerHTML=subParts(parts);
   $("startDock").classList.toggle("has-resume",resumable);
@@ -862,9 +878,9 @@ function setView(v,keepBody){
 function barTitle(){
   var e=$("barEyebrow"); if(!e) return;
   var t;
-  if(setupShown()) t=liveGame()?"Paused":ui.result?"Season over":"New season";
+  if(setupShown()) t=liveGame()?"Paused":ui.result?(G&&G.one?"Race over":"Season over"):cfg.one?"One race":"New season";
   else if(!G) t="New season";
-  else if(G.over&&ui.finished===gen) t="Season over";
+  else if(G.over&&ui.finished===gen) t=G.one?"Race over":"Season over";
   else if(ui.view==="race"&&ui.rc){ var c=G.cal[Math.min(G.ri,G.cal.length-1)]; t=(c.city||c.venue)+" · "+(ui.label||""); }
   else t=G.year+" · round "+Math.min(G.ri+1,G.cal.length)+" of "+G.cal.length;
   if(e.textContent!==t) e.textContent=t;
@@ -940,7 +956,7 @@ if(window.MutationObserver){
 }
 function applySettings(s){
   s=s||{}; cfg.series=LONG[s.series]?s.series:"sx"; cfg.sid=s.sid||null; cfg.humans=s.humans!=null?clamp(+s.humans|0,0,8):1; cfg.length=RD.MODE_OF[s.length]||"real";
-  cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.auto=!!s.auto; cfg.others=s.others==="sim"?"sim":"ask"; cfg.fill=s.fill==="roster"?"roster":"full";
+  cfg.one=!!s.one; cfg.oneN=+s.oneN||null; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.auto=!!s.auto; cfg.others=s.others==="sim"?"sim":"ask"; cfg.fill=s.fill==="roster"?"roster":"full";
   cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.rivals=s.rivals==="off"?"off":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
   setSpeedSeg(); setSkillSeg(); setAuto(cfg.auto); drawSetup();
 }
@@ -1044,16 +1060,18 @@ function renderSeason(){
   else if(use3D()&&!G.over) prepareNext3D();   /* (and its next world is built meanwhile) */
   var si=seasonInfo(G.sid), n=G.cal.length, L=S.standings(G), me=myId(), mine=me?L.filter(function(r){ return r.id===me; })[0]:null;
   $("seEyebrow").textContent=LONG[G.series]+" · "+G.cls+(G.status&&G.status!=="VERIFIED"?" · partly inferred":"");
-  $("seTitle").textContent=G.year+" season";
+  var one=G.one?oneName():"";   /* (number 36: one race) */
+  $("seTitle").textContent=one?one+" "+G.year:G.year+" season";
   $("seSub").textContent=G.over?"Season over · "+L[0].name+" is the champion"+(mine?" · you finished "+ord(mine.place)+" with "+plural(mine.pts,"point"):""):
     "Round "+(G.ri+1)+" of "+n+(mine&&G.results.length?" · "+(G.humans.length>1?mine.name+" is ":"you are ")+ord(mine.place)+" with "+plural(mine.pts,"point"):" · "+G.roster.length+" real riders"+(G.humans.length?" and "+(G.humans.length>1?G.humans.length+" of you":"you"):""));
+  if(one) $("seSub").textContent=G.over?G.riders[G.results.length?G.results[G.results.length-1].winner:L[0].id].name+" wins"+(mine?" · you finished "+ord(mine.place):""):"One race · "+G.roster.length+" real riders"+(G.humans.length?" and "+(G.humans.length>1?G.humans.length+" of you":"you"):"");
   $("seProg").style.transform="scaleX("+(n?G.ri/n:0).toFixed(3)+")";
   /* the next race */
   var go=$("goBtn"), sim=$("simBtn");
   if(G.over){
-    $("nextEyebrow").textContent="Season over"; $("nextTitle").textContent=L[0].name+" is the "+G.year+" champion";
-    $("nextSub").innerHTML=esc(plural(G.cal.length,"round")+" raced.");
-    setBtn(go,"The champion","trophy"); sim.hidden=true; $("timesBtn").hidden=true;
+    $("nextEyebrow").textContent=one?"Race over":"Season over"; $("nextTitle").textContent=one?G.riders[oneWinner()].name+" wins "+one:L[0].name+" is the "+G.year+" champion";
+    $("nextSub").innerHTML=one?"":esc(plural(G.cal.length,"round")+" raced.");
+    setBtn(go,one?"The winner":"The champion","trophy"); sim.hidden=true; $("timesBtn").hidden=true;
   } else {
     var nx=S.next(G), c=nx.round, F=S.calFormat(G,c);
     $("nextEyebrow").innerHTML=esc("Round "+(G.ri+1)+" of "+n+(c.title?"":" · no points (exhibition)")+(c.mult>1?" · points x"+c.mult:""))+" "+realTag(G.ri);
@@ -1074,14 +1092,16 @@ function renderSeason(){
   }
   fanSeason();   /* fix49: today's fastest, the two buttons, the fantasy table */
   rivSeason(); if(rvOn()) fitCond($("standList"));   /* brief 95 B: the rivalries (a name beside the word "rival" takes the condensed face before it is cut) */
+  ["standList","teamList"].forEach(function(k){ var e=$(k), c=e&&e.closest?e.closest("section,.bg-card,.bg-panel"):null; if(c&&c.id!=="seasonView") c.hidden=!!one; }); setBtn($("saveBtn"),one?"Save this race":"Save the season","save");   /* (number 36: one race has no table) */
   /* the calendar */
   $("calList").innerHTML=G.cal.map(function(c,i){
+    if(one&&i!==G.ri-(G.over?1:0)) return "";   /* (one race: only its own line) */
     var done=i<G.ri, nxt=i===G.ri&&!G.over, res=G.results.filter(function(r){ return r.ri===i; })[0], w=res?G.riders[res.winner]:null;
     return '<li class="'+(done?"is-done":"")+(nxt?" is-next":"")+'"><span class="mx-cal__n">'+(i+1)+'</span><span class="mx-cal__c"><b>'+esc(c.city||c.venue)+"</b><span>"+realTag(i)+(c.venue&&c.city?'<em class="mx-cal__v">'+esc(c.venue)+(c.date?" · ":"")+"</em>":"")+esc(c.date?fmtDate(c.date):"")+"</span></span>"+
       '<span class="mx-cal__w">'+(w?esc(w.name):nxt?"Next":c.title?"":"exhibition")+"</span></li>";
   }).join("");
   var none=!G.results.length;
-  $("standList").innerHTML=none?'<li class="is-gap">The points start after round 1. The real top riders of '+G.year+': '+esc(realTop(4))+'.</li>':standRows(L,onTV()?(fanAny()?9:20):10);
+  $("standList").innerHTML=none?'<li class="is-gap">'+(one?"One race, no championship.":"The points start after round 1.")+' The real top riders of '+G.year+': '+esc(realTop(4))+'.</li>':standRows(L,onTV()?(fanAny()?9:20):10);
   $("fullBtn").hidden=none||L.length<=(onTV()&&!fanAny()?20:10);
   var T=teamTable();
   $("teamList").innerHTML=T.length?T.slice(0,onTV()?10:8).map(function(r){ return '<li><span class="mx-st__p">'+r.place+'</span><span class="mx-mk" style="'+A.mkStyle(r.make)+'">'+esc(r.make)+'</span><span class="mx-st__n"></span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.wins?plural(r.wins,"win"):"")+"</span></li>"; }).join(""):
@@ -1089,6 +1109,10 @@ function renderSeason(){
   rivCal();   /* (brief 95 B: on the TV the calendar rolls to the next round) */
   barTitle();
 }
+/* number 36: the one race's name and its winner */
+function oneRound(){ return G.cal[Math.max(0,Math.min(G.cal.length-1,G.ri-(G.over?1:0)))]; }
+function oneName(){ var c=oneRound(); return MX.OneRace?MX.OneRace.name({series:G.series,rounds:G.cal},c):(c.city||c.venue||""); }
+function oneWinner(){ return G.results.length?G.results[G.results.length-1].winner:S.standings(G)[0].id; }
 function realTop(k){ return G.roster.map(function(id){ return G.riders[id]; }).filter(function(R){ return R.pos!=null; }).sort(function(a,b){ return a.pos-b.pos; }).slice(0,k).map(function(R){ return R.name; }).join(", "); }
 function setBtn(b,text,ic){ b.innerHTML=(ic?icon(ic):"")+esc(text); }
 $("goBtn").addEventListener("click",function(){
@@ -2926,7 +2950,7 @@ function recordSeason(){
     L.forEach(function(r){ if(r.human) take.push(r); });
     L.forEach(function(r){ if(!r.human&&take.length<16) take.push(r); });
     take.sort(function(a,b){ return a.place-b.place; });
-    var bits=[G.year+" "+SHORTS[G.series], o.length==="half"?"Half length":"Real length"];
+    var bits=[(G.one?oneName()+" ":"")+G.year+" "+SHORTS[G.series], o.length==="half"?"Half length":"Real length"];
     if(war.version&&war.version!=="three") bits.push("Classic War");
     Records.add({game:GAME, ver:String(war.version||"three"), vname:bits.join(" \u00b7 "), mode:G.humans.length>1?"hot":"solo", gid:ui.rid, mins:Math.round(recPlayMs()/60000),
       players:take.map(function(r){ return {name:G.riders[r.id].name, cpu:!r.human, skill:r.human?null:normSkill(o.skill), place:Math.min(99,r.place), score:r.pts, text:plural(r.pts,"pt")+(r.human?fanText(r.id):"")}; })});
@@ -2958,8 +2982,11 @@ function openWin(){
   bN.hidden=!ch.next; if(ch.next) setBtn(bN,NW.main,"play"); bO.hidden=!ch.other; if(ch.other) bO.textContent=NW.other;
   var fw=fanChampion(); if(fw) $("winSub").textContent+=" Fantasy top five: "+fw.name+(isYou(fw.name)?" win":" wins")+" with "+plural(fw.pts,"point")+".";   /* fix49 */
   if(NW.note) $("winSub").textContent+=" "+NW.note;
+  if(G.one){ var w1=G.riders[oneWinner()], on1=oneName();   /* number 36: one race: the winner, then the same race again or another one */
+    $("winEyebrow").textContent="One race · "+G.year+" "+LONG[G.series]; $("winTitle").textContent=me.indexOf(w1.id)>=0?"You win "+on1+"!":w1.name+" wins"; $("winSub").textContent=on1+", "+G.year+": "+w1.name+" (#"+w1.plate+(w1.bike?", "+w1.bike:"")+") wins."+(mine.length?" "+mine.join(" · ")+".":"")+(fw?" Fantasy top five: "+fw.name+" with "+plural(fw.pts,"point")+".":"");
+    bN.hidden=false; setBtn(bN,"Race again","play"); bO.hidden=false; bO.textContent="Pick another race"; $("winAgain").hidden=true; } else $("winAgain").hidden=false;
   closeSheets();
-  B.win.open($("winBox"),{focus:ch.next?"#winNext":"#winAgain"});
+  B.win.open($("winBox"),{focus:ch.next||G.one?"#winNext":"#winAgain"});
   if(B.celebrate) B.celebrate();
   Sound.sfx("win");
   barTitle();
@@ -2968,6 +2995,7 @@ function closeWin(){ var B=BG(); if(B&&B.win&&B.win.isOpen()) B.win.close($("win
 $("winAgain").addEventListener("click",function(){ closeWin(); ui.newOk=true; $("startBtn").click(); });
 /* brief 107: the season is over: go on to the next one with the same people, settings and rules (S.nextSeason is the one hand-over, the Party TV uses it too) */
 function goNextSeason(which){
+  if(G&&G.one&&G.over){ if(which==="other"){ $("winMenu").click(); setTimeout(function(){ var c=$("roundCard"); if(c&&!c.hidden) focusIn(c); },400); } else { cfg.sid=G.sid; cfg.one=true; cfg.oneN=G.o.one; closeWin(); ui.newOk=true; $("startBtn").click(); } return; }   /* number 36 */
   if(!G||!G.over||busy||ui.nexting) return;
   var ch=S.nextChoices(G,IDX), t=which==="other"?ch.other:ch.next, old=G; if(!t) return;
   ui.nexting=true;
