@@ -759,8 +759,8 @@
      from BGVoice.status() (ui/voice.js) for the stored mode, and has a Test voice button. The line is refreshed when the voice engine says it is ready (it starts asynchronously on a Fire TV). */
   /* (v48) the lobby also asks BGVoice to use the voice picked here (kept on this TV), so the status line and the Test voice are in the picked voice before any race exists */
   function annApplyPick() { try { var s = MX.Booth.stored(); if (window.BGVoice && BGVoice.setVoice) { BGVoice.setVoice("a", s.a || ""); BGVoice.setVoice("b", s.b || ""); } } catch (e) { } }
-  function annStatus() { try { annApplyPick(); return window.BGVoice && BGVoice.status ? BGVoice.status({ mode: MX.Booth.stored().mode }) : null; } catch (e) { return null; } }
-  function annWhyHTML() { var st = annStatus(); return "<b>Announcers:</b> " + esc(st ? st.text : "Voice: starting.") + " Two commentators, Wes Calloway and Hutch Bramlett, call every race on the TV, out loud and in captions; the phones stay silent."; }
+  function annStatus() { try { if (recOn() && MX.Booth.stored().mode === "voice") return MX.Booth.voiceStatus("voice"); annApplyPick(); return window.BGVoice && BGVoice.status ? BGVoice.status({ mode: MX.Booth.stored().mode }) : null; } catch (e) { return null; } }
+  function annWhyHTML() { var st = annStatus(); var rec = false; try { rec = recOn() && MX.Booth.stored().mode === "voice"; } catch (e) { } return "<b>Announcers:</b> " + esc(st ? st.text : "Voice: starting.") + (rec ? " Adam calls the race and Eric adds the colour, out loud and in captions on the TV; the phones stay silent." : " Two commentators, Wes Calloway and Hutch Bramlett, call every race on the TV, out loud and in captions; the phones stay silent."); }
   var annWatched = false;
   function annWatch() {
     if (annWatched || !window.BGVoice || !BGVoice.onReady) return; annWatched = true;
@@ -792,6 +792,7 @@
     var V = window.BGVoice, d = document.getElementById("mxpAnnTestD"), m = MX.Booth.stored().mode; if (!V || !V.test || !d) return;
     if (m !== "voice") { d.textContent = m === "off" ? "The announcers are Off: choose Announcers on, then press Test voice." : "Captions only is selected, so nothing is spoken: choose Announcers on, then press Test voice."; return; }
     try { V.mode("voice"); V.stop(); } catch (e) { }
+    if (recOn()) { var rh = MX.BoothClips.hear({ onLine: function (i, text) { var x = document.getElementById("mxpAnnTestD"); if (x && x.isConnected) x.textContent = "Now: " + text; } }); d.textContent = rh.queued ? "Playing: " + rh.said : "Nothing recorded to play yet."; return rh; }
     var r = V.test(); d.textContent = "Playing: Wes Calloway here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?";
     setTimeout(function () {
       var st = V.status({ mode: m }), x = document.getElementById("mxpAnnTestD"), w = document.getElementById("mxpAnnWhy"); if (w && w.isConnected) w.innerHTML = annWhyHTML();
@@ -825,17 +826,35 @@
     if (!r.queued) d.textContent = r.status && r.status.text ? r.status.text : "The announcers are off.";
     return r;
   }
+  /* number 28: "Announcers' voices": Adam and Eric (recorded) / this TV's voice; the row exists only when mxwar/audio/booth/index.json is there (MXWar.BoothClips); the same row as the solo Menu's */
+  function recOn() { var BC = MX.BoothClips; try { return !!(BC && BC.on && BC.on()); } catch (e) { return false; } }
+  /* number 28: the recorded announcers know 236 first names, names.js has 518: two of three computers at home were only "the Kawasaki rider", and hardly spoken of (Avery, second behind the leader the whole race). While Adam and Eric are on, this
+     game's computers get their names out of those the two can say (176 of the 518). A phone's own name stays what it is; every other game draws as before */
+  (function () {
+    var N = window.Names; if (!N || !N.pick || N.__mxRec) return; N.__mxRec = 1; var pick0 = N.pick;
+    N.pick = function (count, exclude) {
+      var ok = null; try { ok = document.documentElement.getAttribute("data-pgame") === ID && recOn() && MX.AnnounceRec && MX.AnnounceRec.RecNames || null; } catch (e) { ok = null; } if (!ok) return pick0(count, exclude);
+      var ex = (exclude || []).slice(), out = [], turn = 0; while (out.length < count && turn++ < 60) pick0(count, ex).forEach(function (n) { ex.push(n); if (out.length < count && ok[String(n).toLowerCase()]) out.push(n); });
+      return out.length < count ? out.concat(pick0(count - out.length, (exclude || []).concat(out))) : out;
+    };
+  })();
+  function recRow() {
+    var BC = MX.BoothClips; if (!(BC && BC.available && BC.available())) return "";
+    var on = BC.on();
+    return '<div class="bg-seg mxp-seg mxp-seg--2 mxp-vseg" id="mxpAnnRec" role="group" aria-label="Announcers\' voices">' + [["rec", "Adam and Eric (recorded)"], ["device", "This TV's voice"]].map(function (s) { var cur = (s[0] === "rec") === on; return '<button type="button" class="aibtn' + (cur ? " on" : "") + '" aria-pressed="' + cur + '" data-mxv="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
+      '<p class="ps-vdesc" id="mxpAnnRecD"><b>Announcers\' voices:</b> ' + (on ? "Recorded once, the same on every device. The first call of a race may show as a caption while its sound loads." : "the announcers use this TV's own speech voice.") + "</p>";
+  }
   function announcersRow() {
     if (!(MX.Booth && MX.Announce && window.BGVoice)) return "";
     var m = MX.Booth.stored().mode, en = MX.Booth.stored().energy;
     return '<div class="bg-seg mxp-seg mxp-aseg" role="group" aria-label="Announcers">' + [["voice", "Announcers on"], ["captions", "Captions only"], ["off", "Off"]].map(function (s) { var on = s[0] === m; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxa="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
-      '<p class="ps-vdesc" id="mxpAnnWhy" role="status">' + annWhyHTML() + "</p>" +
+      '<p class="ps-vdesc" id="mxpAnnWhy" role="status">' + annWhyHTML() + "</p>" + recRow() +
       '<div class="bg-seg mxp-seg mxp-eseg" role="group" aria-label="Announcer energy">' + [["calm", "Calm"], ["lively", "Lively"], ["fired", "Fired up"]].map(function (s) { var on = s[0] === en; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxe="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc" id="mxpAnnEnD"><b>Announcer energy:</b> ' + esc(ENW[en] || "") + "</p>" +
-      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnVoice"><span class="bg-row__main"><span class="bg-row__title">Announcer voice</span><span class="bg-row__desc" id="mxpAnnVoiceD">' + esc(annVoiceDesc()) + "</span></span></button>" +
-      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>' +
+      (recOn() && m === "voice" ? "" : '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnVoice"><span class="bg-row__main"><span class="bg-row__title">Announcer voice</span><span class="bg-row__desc" id="mxpAnnVoiceD">' + esc(annVoiceDesc()) + "</span></span></button>") +
+      (recOn() && m === "voice" && !(MX.BoothClips.canHear && MX.BoothClips.canHear()) ? "" : '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnTest"><span class="bg-row__main"><span class="bg-row__title">Test voice</span><span class="bg-row__desc" id="mxpAnnTestD">Plays two lines through the TV: the caller, then the analyst</span></span></button>') +
       '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnBig"><span class="bg-row__main"><span class="bg-row__title">Hear a big moment</span><span class="bg-row__desc" id="mxpAnnBigD">A crash call and a win call, shouted the way the energy above says, with the crowd</span></span></button>' +
-      '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnNames"><span class="bg-row__main"><span class="bg-row__title">Hear the rider names</span><span class="bg-row__desc" id="mxpAnnNamesD">The caller says 8 hard rider names, one after another, and each shows here as it is spoken</span></span></button>';
+      (recOn() && m === "voice" ? "" : '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnNames"><span class="bg-row__main"><span class="bg-row__title">Hear the rider names</span><span class="bg-row__desc" id="mxpAnnNamesD">The caller says 8 hard rider names, one after another, and each shows here as it is spoken</span></span></button>');
   }
   /* brief 59 (the CEO 2026-12-21): the TV's "Bike sounds" On / Off, the same row as the solo Menu's (mxwar/mxsound.js MXWar.Engine keeps it on this TV, default On); the engines play on the TV only, the phones stay silent */
   function bikeRow() {
@@ -922,6 +941,8 @@
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxk]"), function (b) { b.onclick = function () { try { MX.Engine.set(b.getAttribute("data-mxk") === "on"); } catch (e) { } api.redraw(); }; });   /* brief 59: Bike sounds */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxr]"), function (b) { b.onclick = function () { try { localStorage.setItem(RPK, b.getAttribute("data-mxr")); } catch (e) { } api.redraw(); }; });   /* brief 72: Instant replays */
     var atb = el.querySelector("#mxpAnnTest"); if (atb) atb.onclick = annTest; annWatch();
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxv]"), function (b) { b.onclick = function () { try { MX.BoothClips.setOn(b.getAttribute("data-mxv") === "rec"); } catch (e) { } api.redraw(); }; });   /* number 28: Announcers' voices */
+    if (MX.BoothClips && MX.BoothClips.init && !el.querySelector("#mxpAnnRec")) MX.BoothClips.init().then(function (ok) { if (ok && document.getElementById("mxpAnnWhy") && !document.getElementById("mxpAnnRec")) api.redraw(); });   /* the index came after the lobby was drawn: draw the row */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxe]"), function (b) { b.onclick = function () { try { MX.Booth.store({ energy: b.getAttribute("data-mxe") }); } catch (e) { } api.redraw(); }; });   /* brief 71: Announcer energy */
     var abg = el.querySelector("#mxpAnnBig"); if (abg) abg.onclick = annBig;   /* brief 71: Hear a big moment */
     var anb = el.querySelector("#mxpAnnNames"); if (anb) anb.onclick = annNames;   /* (fix10) Hear the rider names */

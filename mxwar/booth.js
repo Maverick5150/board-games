@@ -39,6 +39,8 @@ var MODES=["voice","captions","off"], CHAT=["less","normal","more"], ENERGY=["ca
 function lsGet(k){ try{ return JSON.parse(g.localStorage.getItem(k)||"null"); }catch(e){ return null; } }
 function lsSet(k,v){ try{ g.localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
+/* number 28: the recorded announcers (boothclips.js) are the voices while their index is there and the switch is on: the device voice never speaks then */
+function recOn(){ var BC=MX.BoothClips; try{ return !!(BC&&BC.on&&BC.on()); }catch(e){ return false; } }
 function str(s,n){ return String(s==null?"":s).slice(0,n||80); }
 function cleanSettings(x){
   var d={mode:"voice",chatter:"normal",vol:1,a:"",b:"",energy:"fired"};
@@ -122,6 +124,7 @@ function create(o){
     if(!on()||held||quiet||(g.document&&g.document.hidden)){ setTimeout(fin,0); return; }   /* nothing is said over a menu, with the announcers Off or on a hidden page */
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
+    if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
         onStart:function(){ onAir=line; try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
@@ -129,16 +132,22 @@ function create(o){
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
   }
+  /* number 28: while Adam and Eric are the voices the commentator speaks from the recorded bank (announce-rec.js), and only lines whose every unit the recording has; with the device's voice, or captions only, the live bank
+     as always. Asked before every feed and at every tick, so the switch works in the middle of a race */
+  function syncRec(){ if(!ann||!ann.set) return; var r=S.mode==="voice"&&recOn(); if(!!ann.__rec===r) return; ann.__rec=r;
+    try{ ann.set("recHas",r?function(who,unit){ return MX.BoothClips.has(who,unit); }:null); ann.set("rec",r); }catch(e){} }
+  /* how long a recorded line really is (its clips and the breaths between them): the next line is planned from that */
+  function estOf(line){ if(line&&line.units&&recOn()) try{ var p=MX.BoothClips.plan(line.units,line.who,String(line.id||line.text||"")); if(p) return Math.round(p.total*1000)+60; }catch(e){} return typeof o.estimate==="function"?o.estimate(line):0; }
   function makeAnn(prev){
     if(!AN||!AN.create) return null;
     var st=null; try{ st=prev&&prev.state?prev.state():null; }catch(e){ st=null; }
     var a=null;
-    try{ a=AN.create({say:say,onStory:function(s){ try{ if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,estimate:o.estimate,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
+    try{ a=AN.create({say:say,onStory:function(s){ try{ if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,estimate:estOf,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
     catch(e){ try{ if(g.console&&g.console.warn) g.console.warn("booth: no commentator:",e&&e.message); }catch(x){} return null; }
     if(st){ delete st.sit; try{ a.restore(st,now()); }catch(e){} }   /* the variety memory goes on; the sitting's flags start again */
     return a;
   }
-  ann=makeAnn(null);
+  ann=makeAnn(null); syncRec();
   B.available=function(){ return !!ann; };
 
   /* ---------------- settings ---------------- */
@@ -183,6 +192,7 @@ function create(o){
      Captions only: the two captions show (the status says why nothing is heard). Off: nothing, the status says so. */
   B.testVoice=function(){
     if(!V||typeof V.test!=="function"||!on()) return {queued:0,said:"",status:voiceStatus(V,S.mode)};
+    if(recOn()&&S.mode==="voice"){ var h=MX.BoothClips.hear(); return {queued:h.queued,said:h.said,status:voiceStatus(V,S.mode)}; }
     var r=null; try{ r=V.test(); }catch(e){ r=null; }
     return {queued:r?r.queued:0,said:"Wes Calloway here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?",status:voiceStatus(V,S.mode)};
   };
@@ -195,6 +205,7 @@ function create(o){
   B.sample=function(who,queue,lv){
     if(!V||!on()) return "";
     who=who==="b"?"b":"a";
+    if(recOn()&&S.mode==="voice"){ if(who==="b") return ""; return MX.BoothClips.hear().said; }   /* number 28: "Hear them": two recorded lines, once */
     var text, line=null, tier="T1", pri=1;
     if(lv==null){ text=who==="a"?"Wes Calloway here, and the gate is about to drop!":"Hutch Bramlett with you. Watch the first corner."; }
     else { var L=LADDER[who], i=clamp(lv|0,0,L.length-1), pk=L[i]; text=pk[1]; tier="T"+i; pri=i>=3?3:1;
@@ -224,10 +235,29 @@ function create(o){
 
   /* ---------------- the feed, the clock, the pause ---------------- */
   function raceKey(Gs){ return Gs?(Gs.sid+"|"+Gs.ri+"|"+Gs.rkey):""; }
-  function sync(c){ if(!c){ try{ c=typeof o.ctx==="function"?o.ctx():null; }catch(e){ c=null; } } if(c){ setHold(!!c.hold); setQuiet(!!c.quiet); } return c; }
+  function sync(c){ syncRec(); if(!c){ try{ c=typeof o.ctx==="function"?o.ctx():null; }catch(e){ c=null; } } if(c){ setHold(!!c.hold); setQuiet(!!c.quiet); } return c; }
+  /* number 28, load ahead: the recorded booth's packs for the running order's names and the place are fetched as soon as the page knows the race (the quali / picks screens, the lineup, the first feed),
+     so the opening call is not a caption waiting for a download; the same call serves the solo page and the Party TV (both feed this booth) */
+  var warmedFor="";
+  function lastOf(raw){
+    var t=String(raw||"").replace(/\s*\([^)]*\)/g," ").replace(/\s*"[^"]*"\s*/g," ").replace(/\s+/g," ").trim();
+    t=t.replace(/,?\s+(Jr\.?|Sr\.?|II|III|IV)$/i,"").trim(); var p=t.split(" "); return p[p.length-1]||"";
+  }
+  function warmAheadFor(Gs){
+    if(!Gs||S.mode!=="voice"||!recOn()) return;   /* (captions only: no sound is loaded) */
+    var k=raceKey(Gs); if(k===warmedFor) return; warmedFor=k;
+    try{
+      var top=function(id){ var r=Gs.riders&&Gs.riders[id]; return r&&r.pos>0?+r.pos:999; }, ids=(Gs.rmap&&Gs.rmap.length?Gs.rmap:(Gs.humans||[]).concat((Gs.roster||[]).slice().sort(function(a,b){ return top(a)-top(b); }).slice(0,14))), names=[], people=[], seenN={};   /* (before the race is known, over the qualifying and the picks: the people and the season's best; a whole season's names were 3.8 MB, most of them of riders who are not in this race) */
+      var WH=(MX.AnnounceRec&&MX.AnnounceRec.RecWhole)||{};   /* (always said by the whole name: Jett Lawrence) */
+      for(var i=0;i<ids.length;i++){ var R=Gs.riders&&Gs.riders[ids[i]]; if(!R) continue; var me=R.kind==="human", n=me?String(R.name||"").trim().split(/\s+/)[0]:WH[R.name]?String(R.name):lastOf(R.name); if(n&&!seenN[n]){ seenN[n]=1; if(me){ names.unshift(n); people.push(n); } else names.push(n); } }   /* (the people at home first) */
+      var cal=Gs.cal&&Gs.cal[Gs.ri], places=cal?[cal.city,cal.venue].filter(Boolean):[];
+      MX.BoothClips.warmAhead({names:names,people:people,places:places,series:/^mx/.test(String(Gs.sid||""))?"mx":"sx"});
+    }catch(e){}
+  }
+  B.warmAhead=function(Gs){ warmAheadFor(Gs||null); };
   B.feed=function(Gs,evs){
     if(!ann||!on()||!Gs) return;
-    sync(); syncNames();
+    sync(); syncNames(); warmAheadFor(Gs);
     evs=evs||[];
     for(var i=0;i<evs.length;i++) if(evs[i]&&evs[i].e==="race") fed[Gs.sid+"|"+evs[i].ri+"|"+evs[i].key]=true;
     var fin=evs.some(function(e){ return e&&e.e==="raceDone"; });
@@ -246,7 +276,7 @@ function create(o){
     try{ ann.shown(kind,info,now()); }catch(e){} };
   B.shot=function(s){ if(ann) try{ ann.shot(s); }catch(e){} };
   B.setTrack=function(t){ if(ann) try{ ann.setTrack(t); }catch(e){} };
-  B.phase=function(kind,info){ sync(); if(ann&&on()&&!held) try{ ann.phase(kind,info||null,now()); }catch(e){} };
+  B.phase=function(kind,info){ sync(); if(ann&&on()&&!held){ if(info&&info.G) warmAheadFor(info.G); try{ ann.phase(kind,info||null,now()); }catch(e){} } };
   B.story=function(){ try{ return ann?ann.story():null; }catch(e){ return null; } };
   function setHold(h){
     if(h===held) return;
@@ -278,7 +308,7 @@ function create(o){
     if(gate) gate.cancel();
     if(V) try{ V.stop(); }catch(e){}
     fed={}; namesSig=""; falls=[]; onAir=null;
-    ann=makeAnn(st?null:{state:function(){ return B.state(); }});
+    ann=makeAnn(st?null:{state:function(){ return B.state(); }}); syncRec();
     if(ann&&st) try{ ann.restore(st,now()); }catch(e){}
   };
   /* the race is over and the page has moved on (brief 106): the voice stops, the caption goes, nothing about that race is said any more */
@@ -295,13 +325,14 @@ function create(o){
     B.flightEnd(false); if(!info) return 0;
     try{ var EN=MX.Engine; if(EN&&typeof EN.roar==="function"&&info.kind==="camp") EN.roar(3,Math.min(9000,info.ms*0.7),0.75); }catch(e){}
     if(!ann||!on()||!V||held) return 0;
-    var BK=MX.AnnounceLines, F=BK&&BK.flight, sets=F?(F[info.site]||F.other):null; if(!sets) return 0;
+    var rec=S.mode==="voice"&&recOn()&&MX.AnnounceRec&&MX.AnnounceRec.flight&&AN&&AN.rec, BK=rec?MX.AnnounceRec:MX.AnnounceLines, F=BK&&BK.flight, sets=F?(F[info.site]||F.other):null; if(!sets) return 0;
     var me={wait:[],tm:0,out:0,L:[]};
     sets.forEach(function(alts){ var ok=alts.map(function(x){ var p=String(x).split("|"); return {who:p[0]==="A"?"b":"a",from:+p[1]||0,t:p.slice(2).join("|").replace("{venue}",info.venue||"the track")}; }).filter(function(x){ return !(year>0)||x.from<=year; }), new1=ok.filter(function(x){ return x.from>0; }); if(new1.length&&Math.random()<0.6) ok=new1; if(ok.length) me.L.push(ok[Math.floor(Math.random()*ok.length)]); });
     if(info.still) me.L=me.L.slice(0,1);
     fly=me;
-    function put(k,ttl){ var l=me.L[k], got=null; if(!l) return; me.out++;
-      try{ got=V.speak(l.t,{who:l.who,say:AN&&AN.sayify?AN.sayify(l.t):l.t,tier:"T1",priority:2,ttl:Math.max(1200,ttl),energy:S.energy==="calm"?null:S.energy,onEnd:function(){ me.out--; }}); }catch(e){ got=null; }
+    function put(k,ttl){ var l=me.L[k], got=null, ln; if(!l) return; me.out++;
+      if(rec){ var u=AN.rec.fill(l.t,{}); if(u){ l={who:l.who,t:u.c}; ln={id:"fl"+k,who:l.who,text:u.c,say:u.s,tier:"T1",units:u.units.map(function(x){ return x.c; })}; } }   /* number 28: the flight's lines are recorded too */
+      try{ got=V.speak(l.t,{who:l.who,say:AN&&AN.sayify?AN.sayify(l.t):l.t,line:ln,tier:"T1",priority:2,ttl:Math.max(1200,ttl),energy:S.energy==="calm"?null:S.energy,onEnd:function(){ me.out--; }}); }catch(e){ got=null; }
       if(got==null) me.out--; }
     var n=me.L.length; put(0,info.ms-1200); if(n>2) put(1,info.ms*0.5);   /* (the first two go in one behind the other, before anything the opening still has waiting; the second is dropped when half the flight is over before its turn comes) */
     if(n>1) me.tm=setTimeout(function(){ if(fly===me&&!held&&!quiet&&!(g.document&&g.document.hidden)) put(n-1,info.ms*0.4-1200); },info.ms*0.6);   /* (the last one is about the gate: as the lens comes to it; not over a Menu or a sheet) */
@@ -408,6 +439,7 @@ function voiceLabel(v){
 /* fix46b: the voice statement without a booth (the Party lobby's Announcers row asks before any race exists); mode = the stored mode (voice | captions | off) */
 function voiceStatus(V,mode){
   V=V||g.BGVoice;
+  if(mode==="voice"&&recOn()) return {mode:mode,ok:true,engine:"recorded",level:"natural",lower:false,why:"",reason:"",voiceA:"Adam",voiceB:"Eric",text:"Voice: ON, Adam and Eric (recorded).",short:"Adam and Eric",lastText:"",last:null};
   if(V&&typeof V.status==="function"){ try{ return V.status({mode:mode}); }catch(e){} }
   var off=mode==="off";
   return {mode:mode,ok:false,engine:"captions",level:"",lower:false,why:"no-voice",reason:off?"mode":"module",voiceA:"",voiceB:"",
@@ -456,6 +488,7 @@ function bigMoment(V,AN,mode,energy,cb){
   V=V||g.BGVoice; AN=AN||MX.Announce; cb=cb||{};
   var st=voiceStatus(V,mode);
   if(!V||mode==="off"||typeof V.speak!=="function") return {queued:0,said:"",status:st};
+  if(mode==="voice"&&recOn()){ var rh=MX.BoothClips.hear({onLine:cb.onLine,done:cb.done}); return {queued:rh.queued,said:rh.said,status:st,energy:energy}; }   /* number 28: two recorded lines */
   if(bigRun){ bigRun.stopped=true; bigRun=null; }
   var hl=hearList(AN), pl=hl[5], rz=hl[1];   /* Aaron Plessinger, Ken Roczen: names the rules say right */
   var say=function(e){ return e&&e.say?e.say:e.name; };

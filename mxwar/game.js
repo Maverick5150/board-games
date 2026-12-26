@@ -689,6 +689,26 @@ function annExtras(){
   var bn=document.createElement("p"); bn.className="mx-legend"; bn.id="annBigNote"; bn.setAttribute("data-stage-text",""); bn.setAttribute("aria-live","polite");
   more.insertBefore(btn,hear.nextSibling); more.insertBefore(bn,btn.nextSibling);
 }
+/* number 28 (the list of 27 + 1): the recorded announcers. The row exists only when audio/booth/index.json is there (MXWar.BoothClips); with it, Adam and Eric are the voices
+   (the device voice never speaks), or "this device's voice" brings back what was there before. The Party TV's lobby has the same row. */
+function annRec(s,off){
+  var BC=window.MXWar&&MXWar.BoothClips, more=$("annMore"), wrap=$("annRecWrap");
+  if(!BC||!BC.available()||!more){ if(wrap) wrap.hidden=true; return; }
+  if(!wrap){
+    wrap=document.createElement("div"); wrap.id="annRecWrap";
+    wrap.innerHTML='<div class="bg-section mx-subhead"><h2 class="bg-eyebrow" id="recHead" data-stage-text>Announcers\' voices</h2></div><div class="bg-seg bg-seg--text" id="annRecSeg" role="group" aria-labelledby="recHead"></div><p class="mx-legend" id="annRecNote" data-stage-text aria-live="polite"></p>';
+    more.insertBefore(wrap,more.firstChild);
+  }
+  wrap.hidden=off||s.mode!=="voice";
+  var rec=BC.on();
+  annSeg("annRecSeg","data-rc",[["rec","Adam and Eric (recorded)"],["device","This device's voice"]],rec?"rec":"device",function(x){ BC.setOn(x==="rec"); drawAnn(); });
+  $("annRecNote").textContent=rec?"Recorded once, the same on every device. The first call of a race may show as a caption while its sound loads.":"The announcers use this device's own speech voice.";
+  var useRec=rec&&s.mode==="voice";
+  if(useRec){ $("annVoices").hidden=true; $("annNames").hidden=true; $("annNamesNote").textContent=""; }
+  $("annHear").textContent=useRec?"Hear Adam and Eric":"Test voice: hear the announcers";
+  var noHear=useRec&&!(BC.canHear&&BC.canHear());   /* no hear list in the index = nothing sensible to play: the button is hidden */
+  $("annHear").hidden=off||noHear; if(noHear) $("annHearNote").textContent="";
+}
 function drawAnn(){
   var sec=$("annSec"); if(!sec) return;
   annExtras();
@@ -709,9 +729,13 @@ function drawAnn(){
   $("annVol").parentNode.hidden=s.mode!=="voice";
   $("annHear").hidden=off; $("annNames").hidden=off; if($("annBig")) $("annBig").hidden=off; if(off){ $("annNamesNote").textContent=""; if($("annBigNote")) $("annBigNote").textContent=""; }
   if($("annBigNote")) $("annBigNote").style.display=$("annBigNote").textContent?"":"none";
+  annRec(s,off);   /* number 28: Adam and Eric (recorded) / this device's voice */
   var st=BOOTH.voiceStatus(), note=st.text;
-  if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"&&!v.canPick?" This app is older and picks the voice itself, so there is no voice list to choose from here: install the newer app.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
+  var recNow=!!(window.MXWar&&MXWar.BoothClips&&MXWar.BoothClips.on&&MXWar.BoothClips.on());   /* recorded mode: Adam and Eric are the two names everywhere on this screen (the same words on the Party TV) */
+  if(!off&&s.mode==="voice"&&st.ok&&recNow) note+=" Adam calls the race and Eric adds the colour, out loud and in captions.";
+  else if(!off&&s.mode==="voice"&&st.ok) note+=" Wes Calloway calls the race and Hutch Bramlett adds the colour, out loud and in captions."+(v.engine==="native"&&!v.canPick?" This app is older and picks the voice itself, so there is no voice list to choose from here: install the newer app.":v.engine==="speech"&&v.list.length===1?" This device has only one English voice to choose from.":"");
   else if(!off&&s.mode==="voice"&&v.ready) note+=" Wes Calloway and Hutch Bramlett show as captions.";
+  else if(!off&&s.mode==="captions"&&recNow) note+=" Adam and Eric show as captions.";
   $("annNote").textContent=note;
 }
 if(!drawAnn.bound){
@@ -747,6 +771,8 @@ if(!drawAnn.bound){
     if(!r.queued) out.textContent=r.status&&r.status.text?r.status.text:"The announcers are off.";
   });
 }
+/* number 28: the recorded announcers' index is fetched once; when it is there the Menu's Announcers section gets its row (no file = nothing changes) */
+if(window.MXWar&&MXWar.BoothClips) MXWar.BoothClips.init().then(function(ok){ if(ok) try{ drawAnn(); }catch(e){} });
 function annSay(i){ var nm=humanNames(cfg.humans)[i]; return nm&&MX.Booth?MX.Booth.say.get(nm):""; }
 function syncSay(){ document.querySelectorAll('#nameCard input[data-rx="say"]').forEach(function(inp){ var v=annSay(+inp.getAttribute("data-i")); if(document.activeElement!==inp&&inp.value!==v) inp.value=v; }); }
 function deviceCopy(){

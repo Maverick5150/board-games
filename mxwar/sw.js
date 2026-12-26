@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v101";
+const VERSION = "mxwar-v102";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -24,6 +24,7 @@ ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantas
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the picture and the words read it)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
+ASSETS.push("./boothclips.js", "./announce-rec.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
@@ -68,6 +69,11 @@ const keep = (name, req, res) => { if (res && res.status === 200) { const c = re
 // [bcast] the audio: cache-first by URL (the names and the manifest's ?h= carry a content hash); a Range request gets its slice of the cached whole file (206)
 async function audio(req) {
   const url = req.url, c = await caches.open(AUDIO);
+  // number 28: the booth's index.json is the one file of audio/booth/ that changes (the packs carry a content hash in their names): network first, the cached copy when offline
+  if (/\/audio\/booth\/index\.json$/.test(new URL(url).pathname)) {
+    try { const res = await fetch(new Request(url, { cache: "no-cache" })); if (res.status === 200) { const old = await c.match(url), now = res.clone(); try { await c.put(url, res.clone()); } catch (x) { } boothPrune(c, old, now); } return res; }
+    catch (x) { const hit = await c.match(url); if (hit) return hit; throw x; }
+  }
   let hit = await c.match(url);
   if (!hit) {
     const res = await fetch(url, { credentials: "same-origin" });   // the whole file (no Range): stored once, every later range comes from it
@@ -77,6 +83,14 @@ async function audio(req) {
   }
   const range = req.headers.get("range");
   return range ? slice(hit, range) : hit;
+}
+// a new recording (or a new way of packing it) has new file names: the packs on this device that its index no longer names are let go. Nothing of audio/booth/ is ever fetched ahead by this worker: a pack comes when a race asks for it
+async function boothPrune(c, old, now) {
+  try {
+    if (!old) return; const a = await old.text(), b = await now.text(); if (a === b) return;
+    const names = new Set((JSON.parse(b).packs || []).map(p => p.f)); if (!names.size) return;
+    for (const q of await c.keys()) { const m = /\/audio\/booth\/(p[^\/?]+\.mp3)$/.exec(new URL(q.url).pathname); if (m && !names.has(m[1])) await c.delete(q); }
+  } catch (x) { }
 }
 async function slice(res, range) {
   const buf = await res.arrayBuffer(), n = buf.byteLength, type = res.headers.get("Content-Type") || "audio/mp4";
