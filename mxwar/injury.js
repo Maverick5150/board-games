@@ -120,7 +120,8 @@ function round(G){
 function after(G){
   var L=G&&G.last&&G.last.inj; if(!on(G)||!L||!L.length) return "";
   var P=L.filter(function(e){ return e.sev>=2&&G.riders[e.id]; }); if(!P.length) return "";
-  var one=P.slice(0,3).map(function(e){ return G.riders[e.id].name+(e.end?" was taken to hospital":e.miss>0?" will miss "+(e.miss===1?"the next round":"the next "+e.miss+" rounds")+" ("+e.cls+")":" was hurt ("+e.cls+")"); });
+  var one=P.slice(0,3).map(function(e){ var R=G.riders[e.id], w=R.kind==="pro"?"":" ("+e.cls+")";   /* (a real name gets no detail: only that the game made him miss a round) */
+    return R.name+(e.end?" was taken to hospital":e.miss>0?" will miss "+(e.miss===1?"the next round":"the next "+e.miss+" rounds")+w:" was hurt"+w); });
   return one.join(". ")+(P.length>3?". And "+(P.length-3)+" more.":".")+" Injuries are made up by the game from the falls of its own races.";
 }
 /* the next season: who has retired goes along by name (nextSeason, season.js) */
