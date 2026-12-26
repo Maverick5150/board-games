@@ -54,13 +54,13 @@
   </section>
 
   <section class="card" id="p-and" role="tabpanel" aria-labelledby="t-and" hidden>
+    <div id="andIn" hidden><p style="margin:0 0 10px;font-size:18px;line-height:1.4"><b class="done">You already have the games on this phone.</b><br>This page is open inside the app, so there is nothing to install here.</p><p class="small" style="margin:0 0 10px">For somebody else’s phone: let them scan the code below, or send them the link. For another icon on this phone, open this page in your browser:</p><button type="button" class="big alt" id="andCopy">Copy the address</button></div>
     <a class="big" id="andMx" href="../mxwar/index.html?get=1" hidden>Open Motocross War and tap Install</a>
     <button type="button" class="big" id="andGo" hidden>Install now</button>
     <p class="small" id="andDone" hidden><b class="done">Installed.</b> Look for the icon on your home screen.</p>
     <div id="andSteps">
-      <div class="step"><div class="n">1</div><div>Open this page in your browser.</div></div>
-      <div class="step"><div class="n">2</div><div>Tap the three dots <b>⋮</b> at the top right.</div></div>
-      <div class="step"><div class="n">3</div><div>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</div></div>
+      <div class="step"><div class="n">1</div><div>Tap the menu of your browser: three dots <b>⋮</b> at the top, or three lines <b>☰</b> at the bottom.</div></div>
+      <div class="step"><div class="n">2</div><div>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</div></div>
     </div>
   </section>
 
@@ -84,7 +84,7 @@
 <script>
 (function(){
   /* THE DOWNLOADER CODE: the short number made at go.aftvnews.com for tv/BoardGamesTV.apk (a person has to make it once); empty = the address is shown */
-  var DL_CODE="";
+  var DL_CODE="9421686";   /* made by the CEO on 2026-12-26 (http://aftv.news/9421686) */
   var $=function(i){ return document.getElementById(i); }, ua=navigator.userAgent||"", ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), and=/Android/.test(ua), tv=/AFT[A-Z0-9]*[ ;)]|Fire ?TV/i.test(ua);
   var q=new URLSearchParams(location.search), which=q.get("app")==="all"?"all":q.get("app")==="mx"?"mx":"all", prompt=null;
   function tab(k){ ["ios","and","tv"].forEach(function(x){ var on=x===k; $("t-"+x).setAttribute("aria-selected",String(on)); $("p-"+x).hidden=!on; }); $("which").hidden=k==="tv"; }
@@ -92,7 +92,9 @@
   function base(){ return location.href.replace(/[?#].*$/,"").replace(/get\/(index\.html)?$/,""); }
   function link(){ return base()+"get/"+(which==="mx"?"?app=mx":""); }
   var done=false;
-  function paintAnd(){ var mx=which==="mx"; $("andMx").hidden=!mx; $("andGo").hidden=mx||!prompt||done; $("andSteps").hidden=mx||!!prompt||done; $("andDone").hidden=mx||!done; }
+  var inApp=false; try{ inApp=/; wv\)/.test(ua)||matchMedia("(display-mode: standalone)").matches||navigator.standalone===true; }catch(e){}
+  $("andCopy").onclick=function(){ copy(link(),this); };
+  function paintAnd(){ var mx=which==="mx"; $("andIn").hidden=!inApp; if(inApp){ $("andMx").hidden=$("andGo").hidden=$("andSteps").hidden=$("andDone").hidden=true; return; } $("andMx").hidden=!mx; $("andGo").hidden=mx||!prompt||done; $("andSteps").hidden=mx||!!prompt||done; $("andDone").hidden=mx||!done; }
   function app(k){ which=k; $("w-mx").setAttribute("aria-pressed",String(k==="mx")); $("w-all").setAttribute("aria-pressed",String(k==="all"));
     $("play").href=k==="mx"?"../mxwar/index.html":"../index.html";
     try{ $("qr").innerHTML=QR.svg(link(),{margin:2}); }catch(e){ $("qr").textContent=link(); }
