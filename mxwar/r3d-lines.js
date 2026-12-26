@@ -148,7 +148,9 @@ export function createLines(o){
       let z=e*s, i=0; while(i<5&&(z-=W[i])>0) i++; k=KS[i]; }
     /* laid down: the knots, each no further across than he can ride */
     const Y=WAY[k], a2=(k==="B"||k==="M"||k==="O"||k==="W")?Math.max(0.7,am):am, ji=RP?0:(q(H,16)-0.5)*0.24+(q(hm,20)-0.5)*0.14, lat=x=>{ x=clamp(x,-1,1); return x>=0?sg*x*wI:sg*x*wO; }, U=P.u, V=P.y; let m=0; const s1=d+K.len;
-    P.s0=r.s; P.D=r.D; U[0]=0; V[0]=r.lat; m=1; const sepOn=RP&&RP.att&&RP.kind!=="under"&&WAY[RP.pk]; const Yp=sepOn?WAY[RP.pk]:null, sgd=RP&&RP.kind==="outside"?-1:1, SEP=sgd>0?SEP_IN:SEP_OUT;
+    P.s0=r.s; P.D=r.D; U[0]=0; V[0]=r.lat; m=1; let SO=null; if(RP){ if(RP.att&&RP.kind!=="under"&&WAY[RP.pk]) SO={pk:RP.pk,sg:RP.kind==="outside"||RP.rec.res===0?-1:1}; }
+    else if(att===1&&A&&over&&k!=="C"&&rcTm()){ const pk=A.lp&&A.lp.C===C&&A.lp.for===j&&WAY[A.lp.k]?A.lp.k:"M"; SO={pk:pk,sg:Y[1]>0.3?1:-1}; }   /* (a pass the model makes in this turn, without a try of its own: the same room beside him) */
+    const sepOn=!!SO, Yp=sepOn?WAY[SO.pk]:null, sgd=sepOn?SO.sg:1, SEP=sgd>0?SEP_IN:SEP_OUT;
     /* two bikes side by side: the man who attacks keeps SEP from the other one's line (the one he is to ride), on the inside of him or on the outside, and no more room is taken than the turn has */
     const pLat=f=>{ const a=Yp, f1=a[2], f2=a[4]; const v=f<=0?a[0]:f<f1?a[0]+(a[1]-a[0])*f/f1:f<f2?a[1]+(a[3]-a[1])*(f-f1)/(f2-f1):a[3]+(a[5]-a[3])*Math.min(1,(f-f2)/(1-f2)); return lat(v*a2); };
     const fx=(f,y)=>{ if(!sepOn) return y; const yp=pLat(f); return sgd>0?sg*Math.min(wI,Math.max(sg*y,sg*yp+SEP)):sg*Math.max(-wO,Math.min(sg*y,sg*yp-SEP)); };
