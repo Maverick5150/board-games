@@ -121,6 +121,9 @@
   html[data-tv] .hb-soon-ini{font-size:3rem}
   html[data-tv] .hb-soon-sheet__art{width:9rem}
 
+  /* "Get the app" (the CEO, 2026-12-26): phones and tablets that have not installed it; the script at the end shows it */
+  .hb-get{display:flex;align-items:center;gap:.75rem;justify-content:space-between;text-decoration:none;color:var(--text-1);background:linear-gradient(90deg,#1d5fb8,#27408f);border-radius:var(--r-lg,16px);padding:.8rem 1.1rem;margin:0 0 1rem;min-height:3.25rem;font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);}
+  .hb-get b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);white-space:nowrap;} .hb-get[hidden]{display:none;} .hb-getl{color:inherit;}
   /* ---------- Party Mode: a button fixed in the bar's top-right corner (it is not one of the games). On a TV it hosts at once;
      on a phone it asks: join a party with the TV's room code, or host on this screen ---------- */
   #hbBar{grid-template-columns:minmax(var(--tap),1fr) auto minmax(var(--tap),1fr)}   /* equal sides: the title stays centred */
@@ -272,6 +275,7 @@
   </section>
 
 <main class="hb-main" id="main">
+  <a class="hb-get" id="hbGet" href="get/index.html" hidden><b>Get the app</b><span>Put the games on your phone and your Fire Stick</span></a>
   <div class="bg-section hb-shelf-head"><span class="bg-eyebrow">Pick a game</span><button class="bg-btn bg-btn--ghost bg-btn--sm hb-rec2" id="hbRecords2" type="button" aria-label="Records: every game's date, who played, wins and losses"><span data-hb-icon="trophy" aria-hidden="true"></span>Records</button></div>
   <nav class="bg-tiles hb-tiles" id="hbTiles" aria-label="Games">
 
@@ -371,6 +375,7 @@
   </section>
 
   <p class="hb-foot">Single games work offline. Party Mode needs internet and a TV browser.</p>
+  <p class="hb-foot"><a class="hb-getl" href="get/index.html">Get the games on your phone and your Fire Stick</a></p>
 </main>
 
 <div class="bg-hintbar hb-hints" id="hbHints"><span><span class="bg-key" data-hb-icon="arrow"></span> Move</span><span><span class="bg-key">OK</span> <span id="hbHintOk">Open a game</span></span><span><span class="bg-key">Back</span> <span id="hbHintBack">Exit</span></span></div>
@@ -847,6 +852,7 @@
   }
   /* ui.js, icons.js and sound.js are deferred: they have run by DOMContentLoaded */
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
+  try { var hbG = $("#hbGet"), inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; if (hbG && !isTV() && !inApp && matchMedia("(pointer: coarse)").matches) hbG.hidden = false; } catch (e) { }
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").then(function (reg) { hubReg = reg; }).catch(function () { }); }
 })();
 </script>

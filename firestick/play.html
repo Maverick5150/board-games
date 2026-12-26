@@ -73,6 +73,8 @@
   /* step 10 smoothness: a tapped control that went to the TV dims at once (opacity only), until the TV's answer redraws it */
   .ph-sent{opacity:.55;transition:opacity .12s ease-out;}
   html[data-effects="reduced"] .ph-sent{transition:none;}
+  .ph-join{width:100%;max-width:22rem;margin:.75rem auto 0;display:grid;gap:.5rem;justify-items:center;padding:.9rem;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);}
+  .ph-join__t{margin:0;font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--text-1);} .ph-qr{background:#fff;border-radius:14px;padding:8px;width:min(56vw,200px);} .ph-qr svg{display:block;width:100%;height:auto;}
   .seatrow{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;max-width:26rem;}
   .mytoken{width:4.5rem;height:4.5rem;font-size:var(--fs-2xl);}
   /* step 10 colour pick (Trouble, Sorry!): a colour another phone holds is greyed out and cannot be picked */
@@ -385,6 +387,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" async></script><!-- async: the screen never waits for the CDN; net.js opens the relays once it is in -->
 <script src="net.js"></script>
+<script src="qr.js"></script>
 <script src="../ui/photo.js"></script>
 <script src="../ui/cards-photo.js"></script>
 <script src="../trouble/photo.js"></script>
@@ -646,6 +649,13 @@ function pgShow(st,ask){
 }
 function pgReset(){ pgAsk=null; var d=pgPhone(curGame); if(d&&d.reset){ try{ d.reset(pgApi(curGame,null)); }catch(e){} } }
 
+/* the CEO, 2026-12-26: "a QR code to connect your phone, and then a QR code ... for other players to join": who is in shows this phone to the others, or sends them the link */
+function joinLink(){ return location.href.replace(/[?#].*$/,"")+"?room="+encodeURIComponent(room); }
+function joinQrHTML(){ var q=""; try{ q=window.QR?QR.svg(joinLink(),{margin:2}):""; }catch(e){ q=""; }
+  return '<div class="ph-join"><p class="ph-join__t">Other players: scan to join</p>'+(q?'<div class="ph-qr" role="img" aria-label="QR code: join room '+esc(room)+'">'+q+'</div>':'')+
+    '<button type="button" class="bg-btn bg-btn--secondary bg-btn--block" id="phShare">'+(navigator.share?"Send them the link":"Copy the link")+'</button></div>'; }
+main.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("#phShare"); if(!b) return; var u=joinLink(), ok=function(){ b.textContent="Copied"; setTimeout(function(){ if(b.isConnected) b.textContent="Copy the link"; },2500); };
+  if(navigator.share) navigator.share({title:"Join the game",text:"Join room "+room,url:u}).catch(function(){}); else if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,function(){ toast(u); }); else toast(u); });
 function showLobby(o){
   var me=(o.players||[]).filter(function(p){return p.pid===myPid;})[0];
   if(!me) return;            // only confirm once the TV has actually seated us
@@ -653,7 +663,7 @@ function showLobby(o){
   var n=sn(me.color);
   var list=(o.players||[]).map(function(p){ return '<span class="bg-chip" data-seat="'+sn(p.color)+'"><span class="bg-chip__dot"></span>'+esc(p.name)+(p.pid===myPid?" (you)":"")+'</span>'; }).join("");
   put('<span class="bg-token mytoken" data-seat="'+n+'" aria-hidden="true">'+esc((myName||"?").trim().charAt(0).toUpperCase())+'</span><h1 class="title">You’re in!</h1><p class="sub"><b class="seatword" data-seat="'+n+'">'+esc(myName)+(me&&me.color?(" — "+me.color.toUpperCase()):"")+'</b></p>'+
-    '<div class="seatrow">'+list+'</div>'+colPickHTML(o,me)+
+    '<div class="seatrow">'+list+'</div>'+colPickHTML(o,me)+joinQrHTML()+
     '<p class="sub ph-status" role="status"><span data-icon="hourglass" aria-hidden="true"></span> Waiting for the host to start on the TV…</p>');
 }
 /* step 10 colour pick (Trouble, Sorry!, Risk): the TV's lobby lists the game's colours; a colour another phone holds is greyed out */

@@ -55,6 +55,13 @@
   .ps-head h1{margin:0;font:400 var(--fs-3xl)/1.1 var(--font-display);color:var(--text-1);}
   .ps-head p{margin:0;font:var(--fw-body) var(--fs-md)/1.35 var(--font-ui);color:var(--text-2);max-width:40rem;}
   #cards.bg-tiles{grid-template-columns:repeat(4,13.5rem);justify-content:center;width:max-content;max-width:100%;}
+  /* the two steps over the QR code: 1 connect your phone, 2 other players scan to join (the code's frame turns gold then) */
+  .ps-qs{display:grid;gap:.3rem;justify-items:center;width:100%;}
+  .ps-q{margin:0;display:flex;align-items:center;justify-content:center;gap:.55rem;font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--text-1);}
+  .ps-q b{font-weight:800;} .ps-q.is-ok{font-size:var(--fs-sm);color:#8fe3ad;}
+  .ps-qn{flex:0 0 1.9rem;height:1.9rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--gold-300);color:#1b1405;font-weight:800;}
+  .ps-q.is-ok .ps-qn{flex-basis:1.4rem;height:1.4rem;font-size:.9rem;background:#2f9e5d;color:#fff;}
+  .qrbox.is-join{outline:.35rem solid var(--gold-300);outline-offset:.1rem;}
   /* lobby: the join column (QR, code, Start) stays on screen while the options column scrolls */
   .lobby{display:grid;grid-template-columns:minmax(0,25rem) minmax(0,1fr);gap:2.5rem;align-items:start;width:100%;max-width:76rem;}
   .lobby .lcol{position:sticky;top:5.5rem;display:grid;gap:.9rem;justify-items:center;text-align:center;min-width:0;padding:var(--focus-room);margin:calc(-1 * var(--focus-room));}
@@ -1208,7 +1215,8 @@ function screenLobby(){
   var qr; try{ qr=QR.svg(JOIN_URL,{margin:3,cls:"qrimg"}); }catch(e){ qr=null; }   // made on the TV itself (firestick/qr.js), no outside service
   var rule=function(id,cls){ return '<div class="rulebox" id="'+id+'"></div>'; };
   wrap.innerHTML='<div class="lobby"><div class="lcol">'+
-    (qr?'<div class="qrbox">'+qr+'</div>':'<div class="qrfallback">(QR unavailable — type the room code on phones)</div>')+
+    '<div class="ps-qs" id="qrStep" role="status"></div>'+   /* the CEO, 2026-12-26: "a QR code to connect your phone, and then a QR code ... for other players to join" */
+    (qr?'<div class="qrbox" id="qrBox">'+qr+'</div>':'<div class="qrfallback">(QR unavailable — type the room code on phones)</div>')+
     '<p class="join-url" data-stage-text>or on your phone open<br><b>'+SHORT_URL+'</b></p>'+
     '<div class="codewrap"><span class="bg-eyebrow" data-stage-text>Room code</span><div class="code" aria-label="Room code">'+room.split("").map(function(ch){ return "<span>"+esc(ch)+"</span>"; }).join("")+'</div></div>'+
     '<div class="ps-cta"><button class="bg-btn bg-btn--primary bg-btn--cta" id="startBtn" type="button"><span class="bg-btn__label" id="startLabel">Start '+esc(gameTitle(chosenGame))+'</span><span class="bg-btn__sub" id="startSub"></span></button></div>'+
@@ -1296,6 +1304,10 @@ function renderLobby(){
   }).join("");
   paintIcons(el); Array.prototype.forEach.call(el.querySelectorAll(".ps-sk"),function(b){ b.onclick=function(){ skPress(+b.getAttribute("data-sk")); }; });
   if(skb!=null){ var sf=el.querySelector('.ps-sk[data-sk="'+skb+'"]')||el.querySelector(".ps-sk"); if(sf){ var Bk=BG(); if(Bk&&Bk.focus&&Bk.focus.enabled&&Bk.focus.set) Bk.focus.set(sf); else sf.focus(); } }
+  var qs=$("qrStep"); if(qs){ var fp=Object.keys(players).filter(function(p){ return players[p]&&seat[players[p].color]===p; })[0], qk=seated&&fp?"2|"+players[fp].name+"|"+seated:"1";   // step 1: the first phone; step 2: everybody else (the same room, so any phone may scan either)
+    if(qs._k!==qk){ qs._k=qk; qs.innerHTML=qk==="1"?'<p class="ps-q"><span class="ps-qn" aria-hidden="true">1</span><b>Scan to connect your phone</b></p>'
+      :'<p class="ps-q is-ok"><span class="ps-qn" aria-hidden="true">✓</span><span>'+esc(players[fp].name)+(seated>1?" and "+(seated-1)+" more connected":" is connected")+'</span></p><p class="ps-q"><span class="ps-qn" aria-hidden="true">2</span><b>Other players: scan to join</b></p>';
+      var qb=$("qrBox"); if(qb) qb.classList.toggle("is-join",qk!=="1"); } }
   var sb=$("startBtn"); if(sb) sb.disabled = seated<1||(teams&&seated>4);
   var wb=$("watchBtn"); if(wb) wb.hidden=seated>0;   // somebody sat down: they play
   var maxC=order.length-seated; if(cpuCount>maxC) cpuCount=maxC; if(cpuCount<0) cpuCount=0;

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080a15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Get the games: phone and Fire Stick</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../ui/art/apple-touch-icon-180.png">
+<style>
+  *{box-sizing:border-box} [hidden]{display:none!important} button{font-family:inherit}
+  body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#eef2ff;background:radial-gradient(130% 90% at 50% -10%,#24346b,#080a15 62%) #080a15;padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+  .wrap{max-width:600px;margin:0 auto;display:grid;gap:14px}
+  h1{margin:0;font-size:28px;line-height:1.15} .sub{margin:0;color:#b4c1e6;font-size:17px;line-height:1.4}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tabs button{font-size:18px;font-weight:800;line-height:1.1;color:#dfe7ff;background:#16203f;border:2px solid #34437a;border-radius:14px;padding:14px 6px;min-height:52px}
+  .tabs button[aria-selected=true]{background:#2b7be0;border-color:#8dbcff;color:#fff}
+  .card{background:#131b36;border:1px solid #2e3b66;border-radius:18px;padding:16px 18px}
+  .step{display:flex;gap:12px;margin:14px 0;font-size:18px;line-height:1.4} .step:first-child{margin-top:2px} .step:last-child{margin-bottom:2px}
+  .n{flex:0 0 34px;height:34px;border-radius:50%;background:#2b7be0;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .big{display:block;width:100%;text-align:center;text-decoration:none;color:#fff;background:#27a758;border:0;border-radius:14px;padding:16px;font-size:19px;font-weight:800;line-height:1.2;min-height:56px}
+  .big.alt{background:#2b3a6e} .big[hidden]{display:none}
+  code{background:#080f26;border:1px solid #39498a;border-radius:8px;padding:3px 8px;color:#ffd86b;font-size:17px;word-break:break-all}
+  code.num{font-size:34px;font-weight:800;letter-spacing:3px;padding:6px 14px;display:inline-block;margin-top:6px}
+  small,.small{color:#aab8df;font-size:15px;line-height:1.4} .ico{display:inline-flex;vertical-align:-5px;width:24px;height:24px}
+  .which{display:grid;grid-template-columns:1fr 1fr;gap:8px} .which button{font-size:16px;font-weight:700;line-height:1.2;color:#dfe7ff;background:#16203f;border:2px solid #34437a;border-radius:12px;padding:12px 8px;min-height:48px} .which button[aria-pressed=true]{border-color:#ffd86b;color:#fff;background:#2a2f57}
+  .qr{background:#fff;border-radius:14px;padding:10px;width:210px;margin:12px auto 6px} .qr svg{display:block;width:100%;height:auto}
+  section[hidden]{display:none} b.done{color:#7ee2a0}
+  button:focus-visible,a:focus-visible{outline:3px solid #ffd86b;outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Get the games</h1>
+  <p class="sub">Free, on any iPhone or Android phone, and on your Fire Stick.</p>
+  <div class="tabs" role="tablist" aria-label="Your device">
+    <button type="button" role="tab" id="t-ios" aria-controls="p-ios">iPhone</button>
+    <button type="button" role="tab" id="t-and" aria-controls="p-and">Android</button>
+    <button type="button" role="tab" id="t-tv" aria-controls="p-tv">Fire Stick</button>
+  </div>
+  <div class="which" id="which" role="group" aria-label="Which app">
+    <button type="button" id="w-mx" aria-pressed="false">Motocross War only</button>
+    <button type="button" id="w-all" aria-pressed="true">All the games</button>
+  </div>
+
+  <section class="card" id="p-ios" role="tabpanel" aria-labelledby="t-ios">
+    <div class="step" id="iosHere" hidden><div class="n">!</div><div>This is not Safari. Copy the address, open <b>Safari</b> and paste it there.<br><button type="button" class="big alt" id="iosCopy" style="margin-top:10px">Copy the address</button></div></div>
+    <div class="step" data-mx hidden><div class="n">1</div><div>Open the game: <a class="big" href="../mxwar/index.html?get=1" style="margin-top:8px">Open Motocross War</a></div></div>
+    <div class="step"><div class="n">1</div><div>Tap the <b>Share</b> button <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#8dbcff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span> at the bottom of Safari.</div></div>
+    <div class="step"><div class="n">2</div><div>Scroll down and tap <b>Add to Home Screen</b>.</div></div>
+    <div class="step"><div class="n">3</div><div>Tap <b>Add</b>. The game is on your home screen now, like any other app.</div></div>
+  </section>
+
+  <section class="card" id="p-and" role="tabpanel" aria-labelledby="t-and" hidden>
+    <a class="big" id="andMx" href="../mxwar/index.html?get=1" hidden>Open Motocross War and tap Install</a>
+    <button type="button" class="big" id="andGo" hidden>Install now</button>
+    <p class="small" id="andDone" hidden><b class="done">Installed.</b> Look for the icon on your home screen.</p>
+    <div id="andSteps">
+      <div class="step"><div class="n">1</div><div>Open this page in <b>Chrome</b>.</div></div>
+      <div class="step"><div class="n">2</div><div>Tap the three dots <b>⋮</b> at the top right.</div></div>
+      <div class="step"><div class="n">3</div><div>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</div></div>
+    </div>
+  </section>
+
+  <section class="card" id="p-tv" role="tabpanel" aria-labelledby="t-tv" hidden>
+    <div class="step"><div class="n">1</div><div>On the Fire Stick, search for the free app <b>Downloader</b> and install it.</div></div>
+    <div class="step"><div class="n">2</div><div>Go to <b>Settings</b>, <b>My Fire TV</b>, <b>Developer options</b>, <b>Install unknown apps</b> and turn on <b>Downloader</b>.<br><small>No Developer options? Go to My Fire TV, About, and press OK on the name of your Fire Stick seven times.</small></div></div>
+    <div class="step"><div class="n">3</div><div>Open <b>Downloader</b>, type this and press <b>Go</b>:<br><span id="tvCode"></span></div></div>
+    <div class="step"><div class="n">4</div><div>Press <b>Install</b>, then <b>Open</b>.</div></div>
+    <div class="step"><div class="n">5</div><div>Pick a game on the TV. Scan the QR code on the TV with your phone and play.</div></div>
+  </section>
+
+  <section class="card" style="text-align:center">
+    <b>Show this to a friend</b>
+    <div class="qr" id="qr" aria-label="QR code of this page"></div>
+    <p class="small" style="margin:4px 0 10px">They scan it with their camera and get the game too.</p>
+    <button type="button" class="big alt" id="share">Send the link</button>
+  </section>
+  <a class="big alt" id="play" href="../mxwar/index.html">Play right now without installing</a>
+</div>
+<script src="../firestick/qr.js"></script>
+<script>
+(function(){
+  /* THE DOWNLOADER CODE: the short number made at go.aftvnews.com for tv/BoardGamesTV.apk (a person has to make it once); empty = the address is shown */
+  var DL_CODE="";
+  var $=function(i){ return document.getElementById(i); }, ua=navigator.userAgent||"", ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), and=/Android/.test(ua), tv=/AFT[A-Z0-9]*[ ;)]|Fire ?TV/i.test(ua);
+  var q=new URLSearchParams(location.search), which=q.get("app")==="all"?"all":q.get("app")==="mx"?"mx":"all", prompt=null;
+  function tab(k){ ["ios","and","tv"].forEach(function(x){ var on=x===k; $("t-"+x).setAttribute("aria-selected",String(on)); $("p-"+x).hidden=!on; }); $("which").hidden=k==="tv"; }
+  ["ios","and","tv"].forEach(function(x){ $("t-"+x).onclick=function(){ tab(x); }; });
+  function base(){ return location.href.replace(/[?#].*$/,"").replace(/get\/(index\.html)?$/,""); }
+  function link(){ return base()+"get/"+(which==="mx"?"?app=mx":""); }
+  var done=false;
+  function paintAnd(){ var mx=which==="mx"; $("andMx").hidden=!mx; $("andGo").hidden=mx||!prompt||done; $("andSteps").hidden=mx||!!prompt||done; $("andDone").hidden=mx||!done; }
+  function app(k){ which=k; $("w-mx").setAttribute("aria-pressed",String(k==="mx")); $("w-all").setAttribute("aria-pressed",String(k==="all"));
+    $("play").href=k==="mx"?"../mxwar/index.html":"../index.html";
+    try{ $("qr").innerHTML=QR.svg(link(),{margin:2}); }catch(e){ $("qr").textContent=link(); }
+    /* Motocross War is an app of its own: a phone installs it from the game's page (ui/getapp.js shows the button there) */
+    var mx=k==="mx", L=document.querySelectorAll("[data-mx]"), i; for(i=0;i<L.length;i++) L[i].hidden=!mx;
+    var S=document.querySelectorAll("#p-ios .step:not(#iosHere):not([data-mx]) .n"); for(i=0;i<S.length;i++) S[i].textContent=String(i+(mx?2:1));
+    paintAnd(); }
+  $("w-mx").onclick=function(){ app("mx"); }; $("w-all").onclick=function(){ app("all"); };
+  app(which); tab(tv?"tv":ios?"ios":and?"and":"ios");
+  if(location.hash==="#tv") tab("tv");
+  $("tvCode").innerHTML=DL_CODE?'<code class="num">'+DL_CODE+"</code>":'<code>maverick5150.github.io/board-games/tv/BoardGamesTV.apk</code>';
+  /* Safari only can put a page on an iPhone's home screen the full way */
+  $("iosHere").hidden=!(ios&&/CriOS|FxiOS|EdgiOS|GSA|FBAN|FBAV|Instagram/.test(ua));
+  function copy(t,b){ var old=b.textContent, ok=function(){ b.textContent="Copied"; setTimeout(function(){ b.textContent=old; },2500); }; if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,function(){ b.textContent=t; }); else b.textContent=t; }
+  $("iosCopy").onclick=function(){ copy(link(),this); };
+  $("share").onclick=function(){ var b=this; if(navigator.share) navigator.share({title:which==="mx"?"Motocross War":"Board Games",url:link()}).catch(function(){}); else copy(link(),b); };
+  window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); prompt=e; paintAnd(); });
+  $("andGo").onclick=function(){ if(!prompt) return; prompt.prompt(); prompt.userChoice.then(function(r){ if(r&&r.outcome==="accepted") done=true; prompt=null; paintAnd(); }); };
+  window.addEventListener("appinstalled",function(){ done=true; paintAnd(); });
+  if("serviceWorker" in navigator&&/^https/.test(location.protocol)) navigator.serviceWorker.register("../sw.js").catch(function(){});
+})();
+</script>
+</body>
+</html>
