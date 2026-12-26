@@ -55,7 +55,7 @@ export const STEPS=[1,0.9,0.8,0.75,0.67,0.6,0.5];   /* the render-scale ladder (
 export const TIERS={
   firetv:{id:"firetv",rank:0,label:"FIRE TV",aliases:["stick","low"],fps:30,lo:true,msaa:true,
     note:"Fire TV Stick 4K Max class (the CEO's TV, 2026-10-18: Mali-G52 / G57 MC2 class GPU, 4 x Cortex-A55, 2 GB) and older Sticks: 960x540 up to 1280x720, 4x MSAA (resolved in the tile memory of a Mali: about free), blob shadows, no post chain, the simple world with the lit crowd cards (crowd 0.7)",
-    res:{maxPR:1.0,maxPRtv:2.0,capW:1280,tvW:1280,start:0.75,min:0.5},
+    res:{maxPR:1.0,maxPRtv:2.0,capW:1280,tvW:1280,start:0.75,min:0.67},
     shadow:{real:false,size:512,soft:false},
     post:{on:false,bloom:false,bloomScale:0.5,aa:"none",dof:false,shafts:false},
     fog:{on:true,far:0.75},
@@ -111,9 +111,9 @@ export const TIERS={
    only, 2 riders in full detail (6 more mid, the rest low), 256 px textures, tighter call and triangle budgets. Never chosen by the GPU string or the probe:
    only by the ladder (Q.demote from FIRE TV when the FIRE TV floor is still too slow), by a stored demotion on this GPU, or by hand (?quality=lite). A TV at
    the LITE floor stays in 3D (Q.tooSlow still fires, the Party TV only reports it). */
-TIERS.lite={id:"lite",rank:0,label:"FIRE TV LITE",aliases:["firetvlite","fire tv lite","firetv-lite","tvlite"],fps:30,lo:true,msaa:false,lite:true,
+TIERS.lite={id:"lite",rank:0,label:"FIRE TV LITE",aliases:["firetvlite","fire tv lite","firetv-lite","tvlite"],fps:30,lo:true,msaa:true,lite:true,
   note:"the weakest Fire TV Sticks (Mali-G31 / PowerVR GE8300 class, 1-1.5 GB): 960x540 down to 480x270, no shadows, no post, the smallest dust pools, crowd cut-outs, 2 full-detail riders",
-  res:{maxPR:1.0,maxPRtv:2.0,capW:960,tvW:960,start:1,min:0.5},
+  res:{maxPR:1.0,maxPRtv:2.0,capW:960,tvW:960,start:1,min:0.75},
   shadow:{real:false,size:512,soft:false},
   post:{on:false,bloom:false,bloomScale:0.5,aa:"none",dof:false,shafts:false},
   fog:{on:true,far:0.6},
@@ -355,7 +355,7 @@ export function probeGpu(renderer){
 }
 
 /* ---------------------------------------------------------------- the quality object */
-const STORE="mxwar.quality.v1";
+const STORE="mxwar.quality.v2";   /* v2 (2026-12-26, photos of the CEO's Fire Stick: 640 x 360, no smooth edges, 256 px textures: it had been put on FIRE TV LITE once, weeks ago, and the store kept it there although the game is far lighter now): every TV starts at FIRE TV again */
 function readStore(){ try{ return JSON.parse(GL.localStorage.getItem(STORE)||"null"); }catch(e){ return null; } }
 function writeStore(o){ try{ GL.localStorage.setItem(STORE,JSON.stringify(o)); }catch(e){} }
 function urlParam(k){ try{ return new GL.URLSearchParams(GL.location.search).get(k); }catch(e){ return null; } }
