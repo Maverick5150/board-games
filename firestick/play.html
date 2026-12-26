@@ -626,8 +626,11 @@ function onMsg(o){
   if(pgQ){ pgQ.push(o); return; }
   if(o&&o.game&&pgEntry(o.game)&&!pgReady[o.game]){ pgQ=[o]; pgLoad(o.game); return; }
   onMsg0(o);
+  if(o&&o.t==="say"){ if(o.pid===myPid&&window.MXSayAck) MXSayAck(o.d); return; }
   if(window.MXRemote){ if(o.t==="gfx"){ if(o.pid===myPid) MXRemote.phone.msg(o.d); } else gfxSync(); }
 }
+/* Motocross War: how this person's name is said, saved into the game on the TV at once (games/mxwar-phone.js, Save) */
+window.MXSaySend=function(d){ if(!net||!joined) return false; net.send({t:"say",pid:myPid,d:d}); return true; };
 /* number 32: this phone draws Motocross War for the TV (games/mxwar-remote.js): the switch is there while it sits in a room of that game; ?gfx=1 = the TV's "Connect your phone" code: on from the start */
 /* 2026-12-26: the first phone in the room draws by itself (the CEO: "this should automatically be on"), unless he turned it off by hand; the TV keeps only one race in memory now and has a guard (games/mxwar-remote.js); a switch left on from before the fix is let go once */
 try{ if(!localStorage.getItem("bg_gfx_off1226")){ localStorage.setItem("bg_gfx_off1226","1"); localStorage.removeItem("bg_mxwar_phonegfx"); } }catch(e){}

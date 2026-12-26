@@ -841,6 +841,15 @@
       return out.length < count ? out.concat(pick0(count - out.length, (exclude || []).concat(out))) : out;
     };
   })();
+  /* a phone saved how its person's name is said (the CEO, 2026-12-26: "a save button, and it will literally save your name into the game right there and then"): kept on this TV at once; in the lobby Adam says it out loud
+     (never over a race), and the phone hears back what they will call the person */
+  window.MXSay = function (name, d, reply) {
+    var S = MX.SayNames, c = S && S.clean(d); if (!c || !MX.Booth || !MX.Booth.say || !MX.Booth.say.setProf) return;
+    MX.Booth.say.setProf(name, c); var v = S.voice(c), what = S.spoken(c), C = MX.BoothClips; if (reply) reply({ ok: 1, call: what });
+    if (!v.call || document.getElementById("mxpCap")) return;
+    try { if (recOn() && C.sayUnits) C.sayUnits(v.first && v.last ? [v.first + ",", v.last + "!"] : [v.call + "!"], v.first && v.last ? c.f + " " + what : what); } catch (e) { }
+    try { if (window.BGUI && BGUI.toast) BGUI.toast("Adam and Eric will call you " + what, { ms: 3500 }); } catch (e) { }
+  };
   function recRow() {
     var BC = MX.BoothClips; if (!(BC && BC.available && BC.available())) return "";
     var on = BC.on();

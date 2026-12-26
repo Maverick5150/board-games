@@ -24,12 +24,15 @@ function clean(p){ if(!p||typeof p!=="object") return null; var o={f:word(p.f),l
 var PRE=/^(de|van|der|den|di|da|du|la|le|von|ten|ter|st|mc|mac)$/i;
 function split(n){ var w=word(n).split(" ").filter(Boolean); if(w.length<2) return {f:w[0]||"",l:""}; var k=w.length-1; while(k>1&&PRE.test(w[k-1])) k--; return {f:w.slice(0,k).join(" "),l:w.slice(k).join(" ")}; }
 function voice(p){ p=clean(p); if(!p) return {last:null,first:null,call:null}; var l=p.l?find(p.l,p.sl):null, f=p.f?find(p.f.split(" ")[0],p.sf):null; return {last:l,first:f,call:l||f}; }
-function note(p,bike){ var c=clean(p), v=voice(p), who=c?(c.l||c.f):""; if(!c) return "";
+/* what they really say: a person whose name nobody recorded can pick a close one ("say it like Rolando"): then that name is what is heard, and the page says so */
+function spoken(p){ var c=clean(p), v=voice(p); if(!c||!v.call) return ""; if(!v.last) return c.f; return c.sl&&find(c.l)!==v.last&&exact(c.sl)===v.last?v.last:c.l; }
+function note(p,bike){ var sp=spoken(p), c0=clean(p); if(sp&&c0.l&&voice(p).last&&sp!==c0.l) return "They will say \u201c"+sp+"\u201d when they mean you. The screen still shows "+c0.l+"."; return note0(p,bike); }
+function note0(p,bike){ var c=clean(p), v=voice(p), who=c?(c.l||c.f):""; if(!c) return "";
   if(c.l&&v.last) return "Adam and Eric have this name. They will call you "+c.l+(c.f&&v.first?", and now and then "+c.f+" "+c.l:"")+".";
   if(!c.l&&v.first) return "Adam and Eric have this name. They will call you "+c.f+".";
   if(c.l&&v.first) return "Adam and Eric have not recorded \u201c"+c.l+"\u201d yet. They will call you "+c.f+".";
-  return "Adam and Eric have not recorded \u201c"+who+"\u201d yet. They will call you the "+(bike||"home")+" rider. This device\u2019s own voice can say it."; }
-var API={key:key,find:find,exact:exact,clean:clean,split:split,voice:voice,note:note,list:function(){ load(); return Object.keys(L).map(function(k){ return L[k]; }); }};
+  return "Adam and Eric have not recorded \u201c"+who+"\u201d yet. They will call you the "+(bike||"home")+" rider, or pick a close name below."; }
+var API={key:key,find:find,exact:exact,clean:clean,split:split,voice:voice,note:note,spoken:spoken,list:function(){ load(); return Object.keys(L).map(function(k){ return L[k]; }); }};
 if(typeof module!=="undefined"&&module.exports) module.exports=API;
 (g.MXWar=g.MXWar||{}).SayNames=API;
 })(typeof window!=="undefined"?window:globalThis);
