@@ -780,6 +780,7 @@ export function createCams(VIEW){
       for(let q=0;q<rs.length;q++){ if(q===i||rs[q].gone||!rs[q].pos) continue; let d=(rs[q].s||0)-(r.s||0); d-=C.L*Math.round(d/C.L); if(d>0&&d<10&&Math.abs((rs[q].lat||0)-(r.lat||0))<3.6) ah++; else if(d<=0&&d>-17&&X.st(q)===1) be++; }
       const sc=1+Math.min(2,be)*0.9-ah*1.6+(room>60?0.6:0)+((VIEW.st[i]&&VIEW.st[i].ges&&VIEW.st[i].ges.k)?0.5:0); if(sc>bs){ bs=sc; best=i; } } return best; }
   function exitCands(L,urgent){
+    { const F=VIEW.fight; if(F&&F.on){ L.push({type:"show",style:"fight",subj:-1,pri:40,min:3,max:40,rig:rigFight,why:"exit",reason:"a fight",free:true}); return; } }   /* (number 11: two riders have it out: nothing else is shown until security has led them away) */
     const X=VIEW.exit; if(!VIEW.finished||VIEW.show||!X||!X.on||motion()==="off") return; exitScan(); const E=X.place, T=+VIEW.T||0, hot=XF.i>=0&&XF.gap<=5&&ACT.top&&ACT.top.score>=0.75; if(XS.t0<0) XS.t0=T; const want=sstep(4,10,T-Math.max(XS.eT,XS.t0)), cut=hot?1.7*(1-want):0;   /* (want: how long nobody who goes home has been in the picture: with 40 riders somebody is always in a fight) */
     if(XF.i>=0&&XF.tl<3.4&&XF.tl>0.25&&T-XS.lT>(XF.gap<2.2?9:15)&&!(shot&&shot.why==="exit"&&shot.t<4.4)) L.push({type:"line",subj:XF.i,pri:8.6,min:XF.tl+0.9,max:XF.tl+2.4,cam:lineCam,why:"home",reason:"a fight to the line",free:true});
     if(XS.race>0) return;   /* (the CEO, 2026-12-26: nobody rides along with the men who are home while others still come to the line) */
@@ -977,6 +978,16 @@ export function createCams(VIEW){
     const vv=clamp(Math.max(vOf((a1-a0)*1.1,asp),2*Math.atan(1.62/dR)),0.38,0.92), lim=Math.max(0,hOf(vv,asp)/2-hr*1.2), am=clamp((a0+a1)/2,-lim,lim), L=10, yaw=b0+am, ep=Math.atan2(p.y+0.10-E.y,dR)+0.05*vv, tx=ex+Math.cos(yaw)*L, tz=ez+Math.sin(yaw)*L, ty=E.y+Math.tan(ep)*L;
     if(snap){ X1.x=Math.cos(yaw); X1.z=Math.sin(yaw); X1.y=ep; X1.f=vv*R2D; } else if(dt>0){ X1.x=xf(X1.x,Math.cos(yaw),0.16,dt); X1.z=xf(X1.z,Math.sin(yaw),0.16,dt); X1.y=xf(X1.y,ep,0.05,dt); X1.f=xf(X1.f,vv*R2D,0.4,dt); }
     T.set(E.x+X1.x*L,E.y+Math.tan(X1.y)*L,E.z+X1.z*L); RG.fov=X1.f; RG.roll=0; RG.near=0.3; RG.clr=0.4; RG.follow=true; }
+  /* number 11: the fight. From the side, across the line the security runs along, about 12 m off, at the height of a man's chest, a slow push in, a hand higher once they are pulled apart */
+  const FG={ex:0,ey:0,ez:0,k:0,ok:false,A:{x:0,y:0,z:0},B:{x:0,y:0,z:0}};
+  function rigFight(dt,snap,E,T,RG,sh){ const F=VIEW.fight, m=F&&F.mid(); if(!m) return; const g=m.gate||{x:m.x+m.uz*14,z:m.z-m.ux*14}; let dx=m.x-g.x, dz=m.z-g.z; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l;
+    const t=F.T, push=1-0.30*sstep(0,12,t), spread=sstep(8,10,t)*3.2, tx=m.x+dx*spread*0.2, tz=m.z+dz*spread*0.2, y0=floorFine(tx,tz), A=FG.A, B=FG.B; B.x=tx; B.y=y0+1.10; B.z=tz;
+    /* the side the lens stands on and how far: the first with a clear line (no arch leg, no slab, no hill between); the one it had stays if it is still clear */
+    let ex=0, ez=0, y1=0, best=-1, pk=FG.ok&&!snap?FG.k:0;
+    for(let n=0;n<7&&best<0;n++){ const c=n===0?pk:[1,-1,1,-1,1,-1][n-1], sg=c||1, dd=[1,1,1,1,0.7,0.7,0.5][n]*12.5*push; ex=tx-dz*sg*dd; ez=tz+dx*sg*dd; y1=Math.max(floorFine(ex,ez)+1.55,y0+1.2); A.x=ex; A.y=y1; A.z=ez; if(sees(A,B,0.4)){ best=sg; if(n===0&&!pk) pk=sg; FG.k=sg; } }
+    if(best<0){ FG.k=1; ex=tx-dz*7; ez=tz+dx*7; y1=Math.max(floorFine(ex,ez)+1.55,y0+1.2); }
+    if(snap||!FG.ok){ FG.ex=ex; FG.ey=y1; FG.ez=ez; FG.ok=true; } else { FG.ex=xf(FG.ex,ex,0.30,dt); FG.ey=xf(FG.ey,y1,0.30,dt); FG.ez=xf(FG.ez,ez,0.30,dt); }
+    E.set(FG.ex,FG.ey,FG.ez); T.set(tx,y0+1.10,tz); RG.fov=lerp(34,26,sstep(0,10,t)); RG.roll=0; RG.near=0.3; RG.clr=0.4; RG.follow=false; }
   /* everybody is gone: high up, the empty track and the way out; the lens drifts a hand a second */
   function rigCalm(dt,snap,E,T,RG,sh){ const c=sh.cam, u=Math.min(60,sh.t||0); E.copy(c); const dx=calmT.x-c.x, dz=calmT.z-c.z, d=Math.hypot(dx,dz)||1; E.x+=-dz/d*u*0.10+dx/d*u*0.05; E.z+=dx/d*u*0.10+dz/d*u*0.05; T.copy(calmT); RG.fov=48; RG.roll=0; RG.near=0.5; RG.clr=2; RG.follow=true; }  /* the cover chase: the camera rides the rider's own line `back` metres behind him and `side` to his left, low; it looks so that he stands in the right third
      and the riders ahead and the track fill the rest; the bike's lean rolls it a little, a landing shakes it a little */

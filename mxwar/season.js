@@ -35,6 +35,7 @@ function JN(){ if(MX.Journal) return MX.Journal; try{ return typeof require==="f
 function QL(){ if(MX.Quali) return MX.Quali; try{ return typeof require==="function"?require("./quali.js"):null; }catch(e){ return null; } }
 /* brief 95 B: the rivalries (mxwar/rivals.js), an option of a NEW season (o.rivals); a season saved before has no key and runs exactly as it did. The hooks: startRace (the pairs on the gate go to the race), endRace
    (what the race did between the riders), endRound (they cool, the title), nextSeason (the book goes along) */
+function FT(){ if(MX.Fights) return MX.Fights; try{ return typeof require==="function"?require("./fights.js"):null; }catch(e){ return null; } }   /* number 11: fist fights after a race (fights.js; "Rough stuff" On) */
 function RV(){ if(MX.Rivals) return MX.Rivals; try{ return typeof require==="function"?require("./rivals.js"):null; }catch(e){ return null; } }
 function FN(){ if(MX.Fantasy) return MX.Fantasy; try{ return typeof require==="function"?require("./fantasy.js"):null; }catch(e){ return null; } }
 
@@ -458,7 +459,9 @@ function endRace(G){
   var cal=G.cal[G.ri];
   log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
   ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null});
+  var F2=FT(); if(F2&&F2.on(G)) try{ F2.record(G,R,r); }catch(x){}   /* number 11: a fight after the race (fights.js: decided from the race alone, before the book learns of it) */
   var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
+  if(F2&&F2.on(G)) try{ F2.learn(G); }catch(x){}   /* number 11: the book remembers the fight */
   if(MX.Craft) try{ MX.Craft.after(G,R); }catch(x){}   /* number 39: what he remembers of it */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
   G.race=null; G.rmap=null; G.rkey=null;
