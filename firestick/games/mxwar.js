@@ -1014,7 +1014,7 @@
     var rb1 = el.querySelector("#mxpRound"); if (rb1) rb1.onclick = function () { openRounds(api, cfg); };
     if (cfg.one && cfg.sid && !(window.MXWarData && window.MXWarData[cfg.sid])) { var sid1 = cfg.sid; loadSeason(sid1).then(function () { if (cfg.sid === sid1 && cfg.one && document.getElementById("mxpRound")) api.redraw(); }, function () { }); }
     if (keepSel) { var k2 = el.querySelector(keepSel); if (k2) setFocus(k2); }
-    if (si) loadSeason(si.id).then(function () { }, function () { });   /* warm the season file */
+    if (si) { var had35 = !!(window.MXWarData && window.MXWarData[si.id]); loadSeason(si.id).then(function () { if (!had35 && MX.PlacePic && cfg.sid === si.id && document.getElementById("mxpYear")) api.redraw(); }, function () { }); }   /* warm the season file (number 35: then the year row shows the picture of its first place) */
     var pl = document.getElementById("players");
     lobbySig = String(api.players());
     if (pl && window.MutationObserver && (!lobbyObs || lobbyObs.el !== pl)) {
