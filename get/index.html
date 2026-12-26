@@ -46,9 +46,9 @@
   </div>
 
   <section class="card" id="p-ios" role="tabpanel" aria-labelledby="t-ios">
-    <div class="step" id="iosHere" hidden><div class="n">!</div><div>This is not Safari. Copy the address, open <b>Safari</b> and paste it there.<br><button type="button" class="big alt" id="iosCopy" style="margin-top:10px">Copy the address</button></div></div>
+    <div class="step" id="iosHere" hidden><div class="n">!</div><div>Open this page in your phone’s <b>browser</b> first: copy the address and paste it there.<br><button type="button" class="big alt" id="iosCopy" style="margin-top:10px">Copy the address</button></div></div>
     <div class="step" data-mx hidden><div class="n">1</div><div>Open the game: <a class="big" href="../mxwar/index.html?get=1" style="margin-top:8px">Open Motocross War</a></div></div>
-    <div class="step"><div class="n">1</div><div>Tap the <b>Share</b> button <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#8dbcff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span> at the bottom of Safari.</div></div>
+    <div class="step"><div class="n">1</div><div>Tap the <b>Share</b> button <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#8dbcff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span> in your browser.</div></div>
     <div class="step"><div class="n">2</div><div>Scroll down and tap <b>Add to Home Screen</b>.</div></div>
     <div class="step"><div class="n">3</div><div>Tap <b>Add</b>. The game is on your home screen now, like any other app.</div></div>
   </section>
@@ -58,7 +58,7 @@
     <button type="button" class="big" id="andGo" hidden>Install now</button>
     <p class="small" id="andDone" hidden><b class="done">Installed.</b> Look for the icon on your home screen.</p>
     <div id="andSteps">
-      <div class="step"><div class="n">1</div><div>Open this page in <b>Chrome</b>.</div></div>
+      <div class="step"><div class="n">1</div><div>Open this page in your browser.</div></div>
       <div class="step"><div class="n">2</div><div>Tap the three dots <b>⋮</b> at the top right.</div></div>
       <div class="step"><div class="n">3</div><div>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</div></div>
     </div>
@@ -104,8 +104,8 @@
   app(which); tab(tv?"tv":ios?"ios":and?"and":"ios");
   if(location.hash==="#tv") tab("tv");
   $("tvCode").innerHTML=DL_CODE?'<code class="num">'+DL_CODE+"</code>":'<code>maverick5150.github.io/board-games/tv/BoardGamesTV.apk</code>';
-  /* Safari only can put a page on an iPhone's home screen the full way */
-  $("iosHere").hidden=!(ios&&/CriOS|FxiOS|EdgiOS|GSA|FBAN|FBAV|Instagram/.test(ua));
+  /* every iPhone browser can put a page on the home screen; the small browsers inside other apps cannot */
+  $("iosHere").hidden=!(ios&&/FBAN|FBAV|Instagram|Snapchat|TikTok|musical_ly|Line\//.test(ua));
   function copy(t,b){ var old=b.textContent, ok=function(){ b.textContent="Copied"; setTimeout(function(){ b.textContent=old; },2500); }; if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,function(){ b.textContent=t; }); else b.textContent=t; }
   $("iosCopy").onclick=function(){ copy(link(),this); };
   $("share").onclick=function(){ var b=this; if(navigator.share) navigator.share({title:which==="mx"?"Motocross War":"Board Games",url:link()}).catch(function(){}); else copy(link(),b); };

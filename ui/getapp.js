@@ -1,5 +1,5 @@
 /* Board Games: "put it on your phone" (the CEO, 2026-12-26: "this game can be downloaded on any Android or iPhone cell phone"). A phone that opened a game's page with ?get=1 (from get/index.html) sees one card at the
-   bottom: Android gets the real Install button (the browser's own question), an iPhone gets the two taps Safari needs. Nothing on a TV, on a computer, in the installed app, or without ?get=1.
+   bottom: Android gets the real Install button (the browser's own question), an iPhone gets the two taps it needs. Nothing on a TV, on a computer, in the installed app, or without ?get=1.
    <script src="../ui/getapp.js" data-name="Motocross War"></script> */
 (function(){
   "use strict";
@@ -13,7 +13,7 @@
   function close(){ if(box&&box.parentNode) box.parentNode.removeChild(box); box=null; }
   function paint(){
     if(!box) return;
-    if(ios){ say.innerHTML="Tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>, then <b>Add</b>."; go.style.display="none"; }
+    if(ios){ say.innerHTML="Tap <b>Share</b> in your browser, then <b>Add to Home Screen</b>, then <b>Add</b>."; go.style.display="none"; }
     else if(ask){ say.textContent="It gets its own icon, like any other app."; go.style.display=""; }
     else { say.innerHTML="Tap the three dots <b>\u22ee</b> at the top right, then <b>Install app</b> or <b>Add to Home screen</b>."; go.style.display="none"; }
   }
