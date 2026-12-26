@@ -1414,7 +1414,7 @@ export function create(host,hooks){
       if(H.k==="short"){ H.e=0.12+0.10*c; H.h=0.08; H.mv=-1.15; } else if(H.k==="long"){ H.e=0.06+0.08*c; H.h=0.14+0.10*rn(); H.mv=-1; } else if(H.k==="nose"){ H.e=-(0.17+0.16*c); H.h=-0.05+0.07*rn(); H.mv=-0.7; }
       else if(H.k==="tail"){ H.e=0.32+0.20*c; H.h=0.18+0.10*rn(); H.mv=-0.35; } else { H.e=sd*0.04; H.y=(0.24+0.28*c)*Q; H.h=0.04; H.mv=-0.75; }
       H.mv*=(1.4+2.6*c)*Q; }
-    if(rh||A.b-A.a<6.5){ H.e*=0.6; H.h*=0.5; } return H; }
+    if(rh||A.b-A.a<10){ H.k="good"; H.sev=H.e=H.h=H.y=H.mv=0; H.u=0.46; } else { H.e*=0.45; H.h*=0.5; H.y*=0.4; } return H; }   /* (20:30, for the next hour: the small jumps of a rhythm lane quiet again, the big ones milder, until the flight itself is rebuilt) */
   /* where he comes down (m from the lip). so = the softest place of the slope at his speed: where the flight's own path lies along the dirt (nothing steeper off the lip than a bit more than the face gives) */
   function jumpTo(H,A,dr,v){ const L=landOf(A), d=A.b-A.a, sl=L.foot-L.edge, rh=A.kind==="rhythm", g=u=>MX.Course.ground(C,A.a+u,0), up=u=>(g(u)-A.ya)/u+G*u/(2*v*v), tx=Math.max(0.30,A.tan*1.32+0.07), lim=JLIM[A.kind]||[-0.8,1.6]; let so=dr, m=1e9;
     if(sl>0.8) for(let u=Math.max(L.edge+0.3,d+lim[0]);u<=Math.min(L.foot-0.2,d+Math.max(lim[1],rh?0.6:2.6));u+=0.3){ if(up(u)>tx) break; const h=(g(u+0.4)-g(u-0.4))/0.8-(g(u)-A.ya)/u+G*u/(2*v*v); if(h<m-0.002){ m=h; so=u; } }
