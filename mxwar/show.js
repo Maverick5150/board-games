@@ -211,7 +211,7 @@ function raceKind(G,kp){ return (kp&&kp.kind)||""; }
 function post(G,ms,o){
   o=o||{}; var Kp=KEPT; if(!Kp) return [];
   var R=Kp.R, kind=Kp.kind, long=kind==="main"||kind==="moto", fast=!!o.fast, one=!!G.one;
-  var shortDay=dayShort(G), count=long?(fast?7:14):(fast?3:7); if(shortDay) count=Math.max(2,Math.ceil(count/3)); var segs=[], lr=G.last||{}, rows=Kp.rows||[];
+  var shortDay=dayShort(G), count=long?(fast?6:12):(fast?3:7); if(shortDay) count=Math.max(2,Math.ceil(count/3)); var segs=[], lr=G.last||{}, rows=Kp.rows||[];
   var winId=rows.length?R.r[rows[0].s].id:(lr.order&&lr.order[0])||null, label=Kp.label||lr.label||"The race";
   var c=G.cal&&G.cal[Kp.ri]||{};
   segs.push({ k:"title", ms:long?3400:2000, tag:"HIGHLIGHTS", big:label, small:(c.city||c.venue||"")+(winId?" · "+nm(G,winId)+" wins":""), ids:winId?[winId]:[] });
@@ -279,6 +279,7 @@ function lookBack(G,ri,long,fast){
 function pre(G,ri,race,o){
   o=o||{};
   var segs=[], c=G.cal&&G.cal[ri]||{}, rd=null; try{ rd=RD().current(G.round); }catch(e){ rd=null; }
+  function stretch(a,i0,i1,want){ var tot=0, fix=0, j; for(j=i0;j<i1;j++){ if(a[j].k==='clip') fix+=a[j].ms; else tot+=a[j].ms; } if(tot<=0||tot+fix>=want) return; var f=Math.min(1.8,(want-fix)/tot); for(j=i0;j<i1;j++) if(a[j].k!=='clip') a[j].ms=Math.round(a[j].ms*f); }
   var label=rd?rd.label:"", kind=rd?rd.kind:"", RG=G.round, cur=RG?(RG.cur|0):0, firstOfRound=cur===0, long=kind==="main"||kind==="moto", one=!!G.one, fast=!!o.fast, sh=dayShort(G);
   var startOfDay=(one||ri===0)&&kind==="heat"&&cur<2;   /* the first two heats of a season have no pre-race show (the CEO); the pre-game still opens the round */
   var where=(c.venue||c.city||"")+(c.city&&c.venue&&c.city!==c.venue?" \u00b7 "+c.city+(c.state?", "+c.state:""):"");
@@ -298,15 +299,19 @@ function pre(G,ri,race,o){
     if(sh){ spotLeader(K.pre.spot); }
     else { spotLeader(K.pre.gameSpot); spotQual(K.pre.gameSpot); spotRival(K.pre.gameSpot+500); spotYou(K.pre.gameSpot); spotPicks(K.pre.gameSpot-1500); }
     segs[segs.length-1].endGame=true;
+    if(!sh) stretch(segs,0,segs.length,46000);   /* (45 to 75 s) */
   }
   /* 2. THE PRE-RACE SHOW: before every race but the first two heats of a season: the look back at the last race, then what is coming */
   if(!startOfDay){
+    var gStart=segs.length;
     var lb=sh?null:lookBack(G,ri,long,fast), nGo=0;
     if(lb) lb.forEach(function(x){ segs.push(x); });
     segs.push({ k:"title", ph:lb?"fwd":"race", ms:K.pre.title, tag:"COMING UP", big:label||"Next race", small:where, eyebrow:eyebrow, venue:true, ids:[] });
     if(!sh&&!firstOfRound&&long){ spotRival(K.pre.spot+500); spotYou(K.pre.spot); }
     else if(!sh&&!firstOfRound&&kind!=="heat"){ spotYou(K.pre.spot); }
+    var iR=segs.length;
     segs.push({ k:"spot", ms:K.pre.gate, tag:"AT THE GATE", big:(race&&race.n?race.n:ids.length)+" riders", small:label+" \u00b7 "+(c.city||c.venue||""), ids:[], cam:"gate" });
+    if(!sh) stretch(segs,gStart,segs.length,36000);   /* (35 to 60 s) */
   }
   return segs;
 }

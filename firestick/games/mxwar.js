@@ -1869,7 +1869,7 @@
     /* ---- number 14: the shows on the TV (mxwar/show.js builds them, show-ui.js draws them over the TV page; the same code as the solo page): pre = before the gate, post = after the flag, before the results.
        The phones get one line (SHW) and a Skip button; OK on the remote, a tap or Skip on any phone ends the show at once. */
     var SHW = { on: false, kind: "", cap: "", i: 0, n: 0 };
-    function showCap(seg) { return seg.k === "clip" ? (seg.tag ? seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + seg.lt.l2 : "") : (seg.big || ""); }
+    function showCap(seg) { return seg.k === "clip" ? (seg.tag ? seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + seg.lt.l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
     async function tvShow(kind) {
       if (!MX.ShowUI || !MX.Show || !H.live() || SHW.on) return "none";
       var V = null; try { V = rv.view ? rv.view() : null; } catch (e) { V = null; }
