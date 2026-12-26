@@ -461,6 +461,7 @@ function endRace(G){
   var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
   if(MX.Craft) try{ MX.Craft.after(G,R); }catch(x){}   /* number 39: what he remembers of it */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
+  if(MX.Interviews&&MX.Interviews.keep) try{ MX.Interviews.keep(G,R,r); }catch(x){}   /* number 15: the finished race stays for the interviews (a reference, nothing written) */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));
   return ev;
