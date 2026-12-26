@@ -53,7 +53,8 @@ function defaultOpts(){
     quali:"on",          // on | off: qualifying before every round (quali.js); no key (a season saved before) = off
     fantasy:"on",        // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
     one:null,            // number 36: the number of the one round that is raced alone (a single race); null = the whole season
-    rivals:"on"          // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
+    rivals:"on",         // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
+    ruts:"on"            // number 20: on | off: the track remembers where every bike went (r3d-ruts.js, view only); a season saved before has no key = off (the old fixed ruts)
   };
 }
 function normalize(o){
@@ -68,7 +69,7 @@ function normalize(o){
   d.nonTitle=d.nonTitle!==false;
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
   d.one=d.one!=null&&+d.one>=1?Math.floor(+d.one):null;
-  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on";
+  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on"; d.ruts=d.ruts==="off"||d.ruts===false?"off":"on";
   return d;
 }
 
