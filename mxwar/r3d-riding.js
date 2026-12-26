@@ -17,3 +17,18 @@ const S={
 export const DIGITS=["aggression","smooth","starts","whoops","corners","scrub","whip","late","mud","sand","falls"];
 export function styleOf(name){ return name&&S[name]||null; }
 export function digit(s,i){ if(!s) return 0; const c=s.charCodeAt(i); return c===65?10:c-48; }
+/* number 31 (every winner his own way, r3d-joy.js): what kind of man he is when he wins, 1 = quiet, no showboating .. 5 = a showman (0 = nobody wrote about it), and the state he comes from (a win at home) */
+const W={
+ "Aaron Plessinger":"4OH", "Adam Cianciarulo":"0FL", "Andrew Short":"0TX", "Benny Bloss":"2MO", "Billy Grossi":"0CA", "Blake Baggett":"0CA", "Bob Hannah":"5CA", "Brad Lackey":"0CA", "Broc Glover":"0CA", 
+ "Buddy Antunez":"0CA", "Chase Sexton":"2IL", "Christian Craig":"0CA", "Chuck Sun":"0OR", "Cole Seely":"0CA", "Colt Nichols":"0OK", "Cooper Webb":"3NC", "Damon Huffman":"0CA", "Danny Chandler":"0CA", 
+ "Danny LaPorte":"0CA", "Darrell Shultz":"0CA", "Davi Millsaps":"0GA", "David Bailey":"3CA", "Donnie Hansen":"0CA", "Doug Henry":"2", "Eli Tomac":"2CO", "Erik Kehoe":"0CA", "Garrett Marchbanks":"0UT", 
+ "Gary Jones":"0CA", "Gary Semics":"0OH", "George Holland":"0CA", "Goat Breker":"0CA", "Guy Cooper":"0OK", "Haiden Deegan":"5CA", "Heath Voss":"0MN", "Jake Weimer":"0ID", "James Stewart":"0FL", 
+ "Jason \"JT\" Thomas":"0FL", "Jean-Michel Bayle":"1", "Jeff Emig":"4MO", "Jeff Matiasevich":"4CA", "Jeff Stanton":"1MI", "Jeff Ward":"0CA", "Jeremy McGrath":"4CA", "Jett Lawrence":"5FL", "Jim Holley":"0CA", 
+ "Jim Pomeroy":"0WA", "Jim Weinert":"4NY", "Jimmy Ellis":"0CT", "Joey Savatgy":"0GA", "John Dowd":"0MA", "Johnny O'Mara":"4CA", "Jorge Prado":"2", "Josh Hill":"0OR", "Justin Barcia":"0NY", "Justin Cooper":"0NY", 
+ "Justin Hill":"0OR", "Keith Bowen":"0MI", "Ken Roczen":"4", "Kent Howerton":"1TX", "Kevin Windham":"0MS", "Kyle Chisholm":"0FL", "Malcolm Stewart":"0FL", "Mark Barnett":"0IL", "Marty Moates":"0CA", 
+ "Marty Smith":"2CA", "Marty Tripes":"4CA", "Micky Dymond":"0CA", "Mike Alessi":"0CA", "Mike Brown":"0TN", "Mike Kiedrowski":"1CA", "Mike LaRocco":"1IN", "Mike Runyard":"0CA", "Mitchell Harrison":"0MI", 
+ "Nicholas Wey":"0MI", "Phil Lawrence":"0CA", "Phil Nicoletti":"0NY", "Rex Staten":"0CA", "Rick Burgett":"0OR", "Rick Johnson":"5CA", "Ricky Carmichael":"2FL", "R.J. Hampshire":"0FL", "Ron Lechien":"0CA", 
+ "Ryan Dungey":"1MN", "Ryan Villopoto":"1WA", "Shane McElrath":"0NC", "Steve Lamson":"0CA", "Steve Stackable":"0TX", "Tim Ferry":"0FL", "Tony DiStefano":"0PA", "Travis Pastrana":"5MD", "Trey Canard":"0OK", 
+ "Ty Masterpool":"0TX", "Tyler Bowers":"0KY", "Vince Friese":"0MO", "Warren Reid":"0CA", "Weston Peick":"0CA", "Zach Osborne":"0VA"
+};
+export function manOf(name){ const w=name&&W[name]; return w?{show:w.charCodeAt(0)-48,home:w.slice(1)}:null; }

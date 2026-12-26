@@ -1544,7 +1544,7 @@ function riders3D(){
   var key=gen+"|"+raceId(rc)+"|"+rc.o.len; if(ui.trk3===key) return;
   ui.trk3=key;
   var c=G.cal[Math.min(G.ri,G.cal.length-1)], red=redId();
-  var o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,len:rc.o.len,lapT:rc.tm.p||realLap(),night:night3D(),
+  var o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,len:rc.o.len,lapT:rc.tm.p||realLap(),night:night3D(),season:function(){ return G; },
     riders:rc.r.map(function(p,s){ var R=G.riders[seatId(s)], m=A.mk(R.bike); return {s:s,color:m[0],accent:m[0]==="#f2f4f8"?"#183a8c":(m[1]==="#0b0a12"?"#16161c":"#f2f2f6"),num:R.plate,name:R.name,red:R.id===red,me:R.kind==="human"}; })};
   if(TRK&&!(beatRace()&&rc.phase!=="gate"&&ui.bRan===rc)) TRK.setLive(false);   /* (mxbeat: once its clock has run on screen after the drop a beat race never waits) the view's build takes a few tasks and its warm a few seconds: the race clock waits (trackShow starts it again once the picture is ready) */
   /* the world first, over several short tasks (V3.prepareWorld: the course, the stadium, the track; nothing when this layout is built already), then the riders in one task */

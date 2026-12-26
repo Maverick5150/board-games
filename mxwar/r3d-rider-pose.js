@@ -141,6 +141,7 @@ export const TRK={fn:null};   /* number 12: the winner's trick after the flag (r
 function gesHand(o,e,f,up,rt,p0,p1,p2){ o.rel[0]=e; o.relS[0]=1; o.relT[0]=f; o.relT[1]=up*o.uy-rt*o.uz; o.relT[2]=up*o.uz+rt*o.uy; o.relP[0]=p0; o.relP[1]=p1; o.relP[2]=p2; }
 function gesture(P,Rp,o,g,stand){
   const e=g.e*g.e*(3-2*g.e), t=g.t, k=g.k; if(!(e>0.001)) return; let pt=o.pitch;
+  if(k>=20&&TRK.joy) pt=TRK.joy(P,o,g,e,stand,pt);   /* (number 31: r3d-joy.js) */
   if(k===1){ const w=Math.sin(t*8.8); gesHand(o,e,0.10,0.50-0.05*w*w,-0.25+0.17*w,-0.30,-0.35,-1); pt=lerp(pt,0.30,e*(0.45+0.25*stand)); o.hpitch-=0.16*e; o.hyaw+=0.45*e; }
   else if(k===2){ const w=Math.sin(t*8.2); gesHand(o,e,0.10,0.53+0.075*w,-0.04,-0.35,-0.2,-1); pt=lerp(pt,0.30,e*(0.45+0.25*stand)); P[1]+=0.02*e; o.hpitch-=0.20*e; o.hyaw+=0.12*e*g.s; }
   else if(k===3){ const w=Math.sin(t*30), b=sst(0.35,0.6,t); gesHand(o,e,-0.05+0.03*Math.sin(t*30+1.4)*b,-0.50+0.025*w*b,-0.17+0.06*w*b,-1,-0.1,-0.5); pt=lerp(pt,0.36,e*0.6); o.hyaw+=0.40*e; o.hpitch+=0.22*e; }

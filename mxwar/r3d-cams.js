@@ -485,13 +485,13 @@ export function createCams(VIEW){
   /* the sequence's own clock: what the director does while the crash shot is up. Returns true when it acted (the shot is changed or ends) */
   function crashSeq(){
     const sq=shot.seq, k=VIEW.rs[shot.subj], T0=+VIEW.T||0; if(!sq) return false;
-    if(k&&k.crash){ if(!sq.active){ sq.active=true; sq.cs=k.crash.s!=null?k.crash.s:sq.cs; } sq.key=ckey(k.crash); sq.kind=k.crash.kind; sq.endT=null; crashShown.set(shot.subj,sq.key); }
+    if(k&&k.crash){ if(!sq.active){ sq.active=true; sq.cs=k.crash.s!=null?k.crash.s:sq.cs; } sq.key=ckey(k.crash); sq.kind=k.crash.kind; sq.endT=null; crashShown.set(shot.subj,sq.key); if(sq.late) k.crash.seen2=true; }
     else if(sq.active&&sq.endT==null) sq.endT=T0;
     let end=false;
     /* brief 84: something big begins (a pass for the lead ...) while a fall that is not part of it is on the screen: once he is down (1.9 s) the picture goes back to the race and does not return; the replay shows the rest */
     { const M=bigNow(); if(M&&sq.active&&k&&k.crash&&MINE.get(shot.subj)!==sq.key&&!inBig(shot.subj,M)&&T0-k.crash.T>1.9&&shot.t>(sq.late?2.4:1.6)&&(M.hot||!sq.late)){ if(!sq.late) holdFall(shot.subj,rankOf(shot.subj),M.kind,true); sq.over=true; pickShot(true); return true; } }
     if(sq.active){
-      if(k&&k.crash){ const t=T0-k.crash.T; sq.all=!sq.late&&getUpToo(shot.subj,k.crash); if(k.crash.kind==="out"?t>5.4:sq.all?t>16:(t>4.2&&shot.t>(sq.late?3.8:2.4))) end=true; }   /* (out: he walks off the track; the script ends at 5.6 s) */
+      if(k&&k.crash){ const t=T0-k.crash.T; sq.all=!sq.late&&getUpToo(shot.subj,k.crash); if(k.crash.kind==="out"?(sq.look?shot.t>5.2:t>5.4&&shot.t>(sq.late?3.4:3.0)):sq.all?t>16:(t>4.2&&shot.t>(sq.late?3.8:2.4))) end=true; }   /* (out: he walks off the track; the script ends at 5.6 s) */
       else if(!k||k.gone||(T0-sq.endT>(sq.all?2.4:0.5)&&(!sq.late||shot.t>2.6))) end=true;   /* a remount: on the bike and riding off */
     } else if(shot.t>6.5) end=true;   /* the plan was dropped (a restart of the model): nothing happened */
     if(shot.t>20) end=true;
@@ -591,8 +591,14 @@ export function createCams(VIEW){
   /* how many seconds a fallen rider will still be down (the model's hold; the view's fall begins a little before it) */
   const downFor=c=>c.kind==="out"?c.T+5.4-(+VIEW.T||0):(c.hms!=null&&isFinite(c.hms)?c.T+c.hms/1000:c.T+(c.down<1e8?c.down:4.6))-(+VIEW.T||0);
   /* the fall that waited gets its picture (true = cut): the story is over for 1.2 s, or it has had its time (waitFor) */
+  /* 2026-12-26: HOW IS HE? The picture goes back once to a man who is out, 10 to 30 s after his fall, when there is something to see (the bike pushed off the track, the medics with him: r3d-after.js look) and nothing big is going on: 5 s, then the race again */
+  let LKT=-1e9;
+  function lateCand(i,look){ const k=VIEW.rs[i], q=crashCand(i,0); q.seq.late=true; q.seq.look=!!look; q.reason="how is he"; q.min=look?3.5:2.5; q.cam=()=>{ const P=[k.pos.clone().add(v3.set(0,0.3,0))]; if(k.bikeP&&k.bikeP.distanceTo(k.pos)<9) P.push(k.bikeP.clone().add(v3.set(0,0.5,0))); return manCam(k,q.seq,P); }; return q; }   /* (the lens stands where he is now, not where he went down) */
+  function lookBack(){ const T0=+VIEW.T||0; if(T0-LKT<0.5&&T0>=LKT) return false; LKT=T0; if(!shot||bigNow()||T0-BIG.end<2||VIEW.finished||finalLap()||lastLap()||shot.t<4||shot.type==="gate"||shot.type==="crash"||shot.type==="line"||shot.why==="yellow") return false; const top=ACT.list[0]; if(top&&top.score>0.9) return false;
+    for(let i=0;i<VIEW.rs.length;i++){ const k=VIEW.rs[i], c=k.crash, S=c&&c.kind==="out"&&c.St; if(!S||!S.done||!S.look||c.seen2) continue; const t=T0-c.T; if(t<S.look||t>S.look+9) continue; const q=lateCand(i,true); q.pri=6; setShot(q); return true; }
+    return false; }
   function heldTurn(){
-    if(!HELD.length) return false; const T0=+VIEW.T||0, M=bigNow();
+    if(!HELD.length) return lookBack(); const T0=+VIEW.T||0, M=bigNow();
     for(let q=HELD.length-1;q>=0;q--){ const h=HELD[q], k=VIEW.rs[h.i]; if(h.cut||!k||!k.crash||ckey(k.crash)!==h.key||T0-h.T>26||downFor(k.crash)<3) HELD.splice(q,1); }   /* (on his feet in less than 3 s: no picture of him for a blink, the replay tells it) */
     if(!HELD.length) return false; let b=HELD[0]; for(let q=1;q<HELD.length;q++) if(HELD[q].rank<b.rank) b=HELD[q];
     if(M?T0-b.T<waitFor(M):T0-BIG.end<1.2) return false;
@@ -617,7 +623,9 @@ export function createCams(VIEW){
     const pair=(i,j)=>{ const a=rs[i].D>=rs[j].D?i:j, b=a===i?j:i; if(rs[a].D-rs[b].D>=42) return alone(a); return pairShot(a,b,base,storyAlt)||alone(a); };
     switch(kind){
       case "start": case "holeshot": case "yellow": case "replay": return null;   /* the start's wide shot, the holeshot shot and the yellow flag's shot are their own */
-      case "crash": { let ci=st.idx.find(i=>rs[i]&&(rs[i].crash||rs[i].crashPlan)); if(ci==null) ci=nextCrash(-1); if(ci==null||ci<0) return null; const k=rs[ci]; if(!k.crash&&!k.crashPlan) return null; { const M=bigNow(); if((M&&!inBig(ci,M)&&!(k.crash&&MINE.get(ci)===ckey(k.crash)))||HELD.some(h=>h.i===ci)||(k.crash&&CUTF.get(ci)===ckey(k.crash))) return null; }   /* (brief 84: the voice calls it, the picture stays on the race) */ const c=crashCand(ci,0); c.story=st; return c; }
+      case "crash": { let ci=st.idx.find(i=>rs[i]&&(rs[i].crash||rs[i].crashPlan)); if(ci==null) ci=nextCrash(-1); if(ci==null||ci<0) return null; const k=rs[ci]; if(!k.crash&&!k.crashPlan) return null; { const M=bigNow(); if((M&&!inBig(ci,M)&&!(k.crash&&MINE.get(ci)===ckey(k.crash)))||HELD.some(h=>h.i===ci)||(k.crash&&CUTF.get(ci)===ckey(k.crash))) return null; }   /* (brief 84: the voice calls it, the picture stays on the race) */
+        { const x=k.crash, t=x?(+VIEW.T||0)-x.T:0; if(x&&t>5&&!(shot&&shot.type==="crash"&&shot.subj===ci)){ if(x.kind==="out"&&!(x.St&&x.St.done&&!x.seen2)) return null; if(x.kind!=="out"&&downFor(x)<3) return null; const c=lateCand(ci,x.kind==="out"); c.story=st; return c; } }   /* (2026-12-26: a cut back to him later: to where he is, once, while something happens there) */
+        const c=crashCand(ci,0); c.story=st; return c; }
       case "checkered": case "podium": { if(lead<0||rs[lead].onStart) return null; const c=Object.assign({type:"line",subj:lead,cam:lineCam},base,{pri:Math.min(st.pri,8.9)}); return rolledOn()&&(shot&&shot.type==="line"?shot.bad:!clearView(c))?alone(lead)||c:c; }   /* (brief 84: the finish is the line's picture; then he rides on, behind a bridge or a jump, and the camera goes with him) */
       case "you": { /* the booth talks about the person: the picture goes to him only when he is in the action (a battle, a pass); otherwise the camera stays with what is happening (fix 7: the CEO, "not focused on the player") */
         const me=meList().filter(i=>!rs[i].crash&&running(i)); if(!me.length) return null; const q=ACT.list.filter(x=>x.idx.indexOf(me[0])>=0&&x.kind!=="pack").sort((x,y)=>y.score-x.score)[0];

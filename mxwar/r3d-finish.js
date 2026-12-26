@@ -19,6 +19,7 @@ const THREE=THREE_NS;
 import {clamp,sstep,clearDist,pfbm,rngf} from "./r3d-util.js";
 import {BIKE} from "./r3d-bike.js";
 import {TRK} from "./r3d-rider-pose.js";
+import {createJoy,airPose,airBike} from "./r3d-joy.js";   /* number 31: every winner his own way */
 const GL=typeof window!=="undefined"?window:globalThis;
 const PI=Math.PI, R2D=180/PI, G=9.81, lerp=(a,b,t)=>a+(b-a)*t;
 const COOL=0.55, ROLL=2.6;   /* the pace a rider rolls on with after his flag (the share of the race's lap pace the view always used) and the seconds he takes to come down to it (it was one frame) */
@@ -72,6 +73,7 @@ export function createFinish(o){
   let S=null, FL=null, placed=null, prime=0;
   const ri=[], tA={}, tB={}, ATT={roll:0,yaw:0,pz:0,on:false}, TK={k:"",w:0,e:0,cs:1,t:0,fist:0}, q1=new THREE.Quaternion(), q2=new THREE.Quaternion(), a1=new V3(), a2=new V3(), a3=new V3();
   const rsW=()=>S&&S.w>=0?V.rs[S.w]:null, ctS=()=>S?(S.ct-S.tf)/1000:-99;
+  const JOY=createJoy({view:V,key:o.key,rc:o.rc||(()=>null),race:o.race||(()=>null),season:o.season||(()=>null)});   /* number 31: what he does, and why (r3d-joy.js) */
 
   /* ---------------- the place of the fire: two jets at the line, two 9 m before it, at the lane's edges (never on another lane, never under the flagger) ---------------- */
   function place(){
@@ -99,11 +101,11 @@ export function createFinish(o){
 
   /* ---------------- the plan: made once, about 4 s before the flag ---------------- */
   const bigFlag=k=>{ const f=V.flagger; if(f&&f.flag&&f.flag.scale.x!==k){ f.flag.scale.set(k,k,1); f.flag.position.y+=(k>1?-1:1)*0.11; } };   /* (the checkered flag is a man's height across while it falls: it reads on a TV) */
-  function reset(){ S=null; told(""); ri.length=0; bigFlag(1); if(FL) FL.me.visible=false; if(V.world&&V.C&&o.motion()!=="off") try{ place(); }catch(e){ FL=FL&&FL.jets?FL:null; } }
+  function reset(){ S=null; JOY.reset(); told(""); ri.length=0; bigFlag(1); if(FL) FL.me.visible=false; if(V.world&&V.C&&o.motion()!=="off") try{ place(); }catch(e){ FL=FL&&FL.jets?FL:null; } }
   const told=n=>{ if(o.onShot&&n!==last){ last=n; o.onShot(n); } }; let last="";   /* the shot that is on now ("finish", "winner", "trick", ""), for the page */
   function begin(tm,ct){
     const w=V.rs.findIndex(r=>r.seat===tm.win), t=(ct-tm.flag)/1000; S={tm,tf:tm.flag,ct,w,seat:tm.win,late:w<0||t>0.9||o.motion()==="off",lo:o.motion()!=="full",DL:Co().lapStartD(V.C,tm.L+1),x:null,lct:ct,q:1,wq:0.42,tl:null,tk:null,p:null,cur:null,pd:false,px:0,enc:false,home:[],job:null,fp:null,on:false,ph:0,shot:"",end:0,t0:0,air:false,X:0,lift:0,fist:0,log:null};
-    TK.w=TK.e=TK.fist=0; ATT.on=false; if(!S.late) S.job=plan(tm); }   /* (nothing is left of a trick that a Skip cut short in the race before) */
+    TK.w=TK.e=TK.fist=0; ATT.on=false; if(!S.late){ JOY.begin(S,tm); S.job=plan(tm); } }   /* (nothing is left of a trick that a Skip cut short in the race before) */
   /* the search for the two lenses looks through 64 to 144 places: 2 of them a frame, 4 from 3.6 s before the flag on (all in one frame it was a tenth of a second on a stick, outdoors); whatever is left at 2.75 s before the flag at once */
   function work(t){ try{ for(let n=t>-2.75?1e4:t>-3.6?4:2;n-->0;) if(S.job.next().done){ S.job=null; break; } }catch(e){ S.job=null; S.late=true; if(GL.console) console.warn("mxwar: the finish",e); } return !S.job&&!S.late; }
   /* a point of a rider's way (race distance D, lateral lat), h over the bike's ground point: in a jump's arc the arc */
@@ -113,7 +115,7 @@ export function createFinish(o){
     const back=A=>A.a>C.L-70?A.a-C.L:A.a, t0=K.tOfD(C,S.DL), due=d=>K.tOfD(C,S.DL+Math.max(0,d))-t0;   /* (due: the seconds from the line to a point d metres on: the show is about 8 to 12 s long) */
     const clear=A=>{ let c=9; for(let q=3;q<=7;q++){ const x=(A.b-A.a)*q/10; c=Math.min(c,A.ya+x*A.tan-G*x*x/(2*A.vx*A.vx)-K.ground(C,K.wrap(C,A.a+x),lat)); } return c; };   /* how far the flight clears the dirt */
     /* the finish-line jump: a flight that carries him over the line: a trick there too, between the fires (his way and his time are the model's until the flag: the body and the bike's attitude only) */
-    for(const A of C.arcs){ const d=back(A), len=A.b-A.a, t=len/A.vx; if(!(d<-5&&d>-32&&d+len>-3&&t>=0.8)) continue; const c=clear(A); if(c>=0.45) S.p={k:FK||(c>=0.95&&t>=0.92&&((h>>>9)&1)?"whip":"nohand"),D:S.DL+d,len,t,clr:c,A,air:true,cs:1}; }
+    for(const A of C.arcs){ const d=back(A), len=A.b-A.a, t=len/A.vx; if(!(d<-5&&d>-32&&d+len>-3&&t>=0.8)) continue; const c=clear(A); if(c>=0.30&&!S.p){ const k=FK||JOY.over(t,c); if(k) S.p={k,D:S.DL+d,len,t,clr:c,A,air:true,cs:1}; } }   /* (number 31: often he just jumps it) */
     S.c1=yield* pickCross(lat); if(S.p&&S.c1) S.p.cs=S.c1.cs;
     /* the jumps after the line: long in the air, high, soon */
     let best=null, bs=-1e9, far=null;
@@ -122,12 +124,22 @@ export function createFinish(o){
       const clr=clear(A), low=clr<0.55; if(low&&t<0.74) continue; const sc=Math.min(t,1.5)+0.30*clamp(clr/2,0,1)-0.10*Math.max(0,tt-1.5)-(d<5&&t<1?0.2:0)-(low?0.1:0), q={A,d,len,t,clr,sc};
       if(tt>7.2){ if(!far||sc>far.sc) far=q; } else if(sc>bs){ bs=sc; best=q; } }
     /* a wheelie with a fist up: a plain straight of 12 m or more, soon (better than a small hop, worse than a real jump) */
-    const L=[], flat=(k,dy,mn)=>{ for(let d=2;d<=92;d+=3){ const tt=due(d); if(tt>7) break; if(tt<1.12) continue; let m=0; for(;m<=22;m+=2){ const s=K.wrap(C,d+m), f=K.frame(C,s,tB); if(f.tag||Math.abs(f.k)>=k||K.airAt(C,s)||Math.abs(K.ground(C,K.wrap(C,s+2),lat)-K.ground(C,s,lat))>=dy) break; } if(m>=mn){ const len=Math.min(21,m-1); L.push({d,len,sc:0.78-0.10*Math.max(0,tt-1.5)-(21-len)*0.02}); } } L.sort((a,b)=>b.sc-a.sc); };
+    let L=[], wide=false; const flat=(k,dy,mn)=>{ for(let d=2;d<=92;d+=3){ const tt=due(d); if(tt>7) break; if(tt<1.12) continue; let m=0; for(;m<=(wide?44:22);m+=2){ const s=K.wrap(C,d+m), f=K.frame(C,s,tB); if(f.tag||Math.abs(f.k)>=k||K.airAt(C,s)||Math.abs(K.ground(C,K.wrap(C,s+2),lat)-K.ground(C,s,lat))>=dy) break; } if(m>=mn){ const len=Math.min(21,m-1); L.push({d,len,m:m-1,sc:0.78-0.10*Math.max(0,tt-1.5)-(21-len)*0.02}); } } L.sort((a,b)=>b.sc-a.sc); };
     flat(1/38,0.24,13); if(!best&&!L.length){ flat(1/25,0.40,10); if(!L.length) best=far; }   /* (nothing on this track: a gentle bend or a slope will do, then a far jump) */
-    if(best&&!(L.length&&L[0].sc>bs&&best!==far)){ const t=best.t, H=best.clr, P=H<0.55?["nohand"]:t>=1.12&&H>=1.2?["superman","heel","nohand","nac","whip"]:t>=0.92&&H>=0.95?["nohand","heel","nac","whip"]:["whip","nohand"], pool=P.length>1&&S.p?P.filter(k=>k!==S.p.k):P; S.tk={k:FK||pool[h%pool.length],D:S.DL+best.d,len:best.len,t,clr:H,A:best.A,air:true}; }
-    else for(let i=0,tr=0,ld=-99;i<L.length&&tr<3&&!(S.c2&&S.c2.s>4.8);i++){ const q=L[i]; if(Math.abs(q.d-ld)<6) continue; ld=q.d; tr++; const was=S.tk, wc=S.c2; S.tk={k:"wheelie",D:S.DL+q.d,len:q.len,t:1.7,clr:0,A:null,air:false}; S.c2=yield* pickSide(lat); if(was&&(!S.c2||wc&&wc.s>=S.c2.s)){ S.tk=was; S.c2=wc; } }   /* (the place where the lens sees him best) */
-    if(!S.tk) S.tk={k:"fist",D:S.DL+Math.max(10,K.dOfT(C,t0+1)-S.DL),len:16,t:1.2,clr:0,A:null,air:false};
-    if(!S.c2) S.c2=yield* pickSide(lat); S.tk.cs=S.c2?S.c2.cs:1; S.cur=S.tk; bigFlag(1.5); }
+    /* number 31: the jump, a wheelie (which of four), a stop, or nothing at all: his choice (r3d-joy.js), among what this track has right there */
+    const st=stops(); let md=FK?best?"air":"wheel":JOY.mode({air:best?{t:best.t,c:best.clr}:null,wheel:L.length>0,stop:st.length>0}); let wt=null, tr0=3;
+    if(md==="stop"&&st.length){ const sd=way0(); JOY.stop(); JOY.side=-sd; for(const d of st){ const was=S.tk, wc=S.c2, D=S.DL+d, hw=K.frame(C,K.wrap(C,d),tB).hw; S.tk={k:"stop",D,len:3,t:9,clr:0,A:null,air:false,dx:d}; S.c2=yield* pickSide(-sd*Math.max(0,hw-1.6)); if(was&&(!S.c2||wc&&wc.s>=S.c2.s)){ S.tk=was; S.c2=wc; } if(S.c2&&S.c2.s>5.2&&S.c2.ln<0.2||--tr0<=0) break; }
+      if(S.c2&&S.c2.ln>0.3) S.c2=null; if(!S.c2) S.ride=true; }   /* (another lane runs between every lens and that place: the riders on it would fill the picture for five seconds: then the lens that rides before him stops with him) */
+    if(S.tk);
+    else if(md==="air"&&best){ S.tk={k:FK||JOY.air(best.t,best.clr),D:S.DL+best.d,len:best.len,t:best.t,clr:best.clr,A:best.A,air:true}; }
+    else if(md==="wheel"&&L.length){ const kn=JOY.wheel(); wt=JOY.WHEEL[kn]; if(kn==="long"){ const L0=L; L=[]; wide=true; flat(1/38,0.24,24); if(L.length) L.forEach(q=>{ q.sc=q.m*0.02-0.10*Math.max(0,due(q.d)-1.5); }); else L=L0; L.sort((a,b)=>b.sc-a.sc); } }
+    if(wt) for(let i=0,tr=0,ld=-99;i<L.length&&tr<3&&!(S.c2&&S.c2.s>4.8);i++){ const q=L[i]; if(Math.abs(q.d-ld)<6) continue; ld=q.d; tr++; const was=S.tk, wc=S.c2; S.tk={k:"wheelie",D:S.DL+q.d,len:Math.min(wt.len,q.m),up:wt.up,t:1.7,clr:0,A:null,air:false}; S.c2=yield* pickSide(lat); if(was&&(!S.c2||wc&&wc.s>=S.c2.s)){ S.tk=was; S.c2=wc; } }   /* (the place where the lens sees him best) */
+    if(!S.tk) S.tk={k:"fist",D:S.DL+Math.max(10,K.dOfT(C,t0+1)-S.DL),len:36,t:1.2,clr:0,A:null,air:false};
+    if(!S.c2&&!S.ride) S.c2=yield* pickSide(lat); S.tk.cs=S.c2?S.c2.cs:1; S.cur=S.tk; if(S.tk.k==="fist") S.calm=true; JOY.commit(); bigFlag(1.5); }
+  /* number 31: where he can stop: metres after the line, the first ones first: 10 m of road before it (he rolls there already) and 4 m behind it without a jump, level enough to stand on; and the side he pulls over to is the one the way out is NOT on */
+  const way0=()=>V.exit&&V.exit.place?V.exit.place.side:-(V.C.finSide||1)||1;
+  function stops(){ const C=V.C, K=Co(), L=[], ok=d=>{ const s=K.wrap(C,d), f=K.frame(C,s,tB); if(f.tag||Math.abs(f.k)>1/16||K.airAt(C,s)) return false; const l=way0()*-Math.max(0,f.hw-1.6), g=K.ground(C,s,l); return Math.abs(K.ground(C,K.wrap(C,s+2),l)-g)<0.30; }, flat=d=>{ const s=K.wrap(C,d), f=K.frame(C,s,tB), l=way0()*-Math.max(0,f.hw-1.6), g=K.ground(C,s,l); return f.hw>=2.6&&Math.abs(f.k)<1/30&&Math.abs(K.ground(C,K.wrap(C,s+1.6),l)-g)<0.13&&Math.abs(K.ground(C,K.wrap(C,s-1.6),l)-g)<0.13&&Math.abs(K.ground(C,s,l+way0()*1.6)-g)<0.14; };
+    let run=0; const v0=K.vAt(C,0)*(C.rate||1)*1.06, x0=C.arcs.reduce((m,A)=>{ const d=A.a>C.L-60?A.a-C.L:A.a; return d<=0&&d+(A.b-A.a)>m?d+(A.b-A.a):m; },0), br=x0+v0*v0/7.2+3; for(let d=2;d<=80;d+=2){ run=ok(d)?run+2:0; if(run>=14&&d-4>=Math.max(20,br)&&flat(d-4)&&(!L.length||d-4-L[L.length-1]>=8)) L.push(d-4); if(L.length>=4) break; } return L; }
   /* the crossing: beyond the line, low, just outside the lane, looking back up the road: it must see the winner's last 28 metres, the line and the flagger's flag (S.fp: the middle of what the cloth sweeps over, 2.35 m over his boards; FR: half of it),
      and hold the two of them in one picture when he crosses (over: the degrees of lens it takes, more than 32 make him small) */
   const FR=1.0, over=(q,p,b)=>{ const F=S.fp, dp=Math.hypot(p.x-q.x,p.z-q.z), df=Math.hypot(F.x-q.x,F.z-q.z), ap=yaw(p.x,p.z,q,b), af=yaw(F.x,F.z,q,b), v=Math.atan2(F.y+FR-q.y,df)-Math.atan2(p.y-1.1-q.y,dp), h=Math.abs(ap-af)+Math.atan(1.6/dp)+Math.atan(FR/df); return Math.max(0,Math.max(v*1.32,vOfH(h*1.08))*R2D-32); };
@@ -148,7 +160,7 @@ export function createFinish(o){
     const yw=P[2].y-0.85, lf=f.hw+2.6, fence=(q,la,x0,z0)=>{ const A=Math.abs(la), sg=la<0?-1:1; if(C.kind==="stadium"||A<lf+0.2) return 0; const t=(A-lf)/(A-lat*sg), y=q.y+(yw-q.y)*t-CAMS.terrainAt(x0-Math.sin(f.th)*sg*lf,z0+Math.cos(f.th)*sg*lf,f.y||0); return clamp((1.3-y)/0.4,0,1)*2.4; };   /* (outdoors: does a fence, 1.25 m high, hide his wheels?) */
     const lanes=p=>{ let c=0; for(let i=1;i<4;i++){ const dx=P[i].x-p.x, dz=P[i].z-p.z, d=Math.hypot(dx,dz); for(let u=1;u<d-f.hw-1.2;u+=1.4) if(clearDist(C,p.x+dx*u/d,p.z+dz*u/d)<0.2){ c++; break; } } return c/3; };   /* (does another lane run between the lens and him? Its riders would pass through the picture three times as big as he is) */
     for(const al of [1.5,4.5,-2.5,8]) for(const sd of [1,-1]) for(const ds of [9.5,11.5,8,14,17.5]){ const a=f.hw+ds-lat*sd, x0=f.x+Math.cos(f.th)*al, z0=f.z+Math.sin(f.th)*al, la=lat+sd*ds, p=CAMS.inFloor({x:x0-Math.sin(f.th)*la,z:z0+Math.cos(f.th)*la}), dd=Math.hypot(p.x-P[2].x,p.z-P[2].z); if(dd<6.2||a<0) continue; const cd=clearDist(C,p.x,p.z), g0=CAMS.terrainAt(p.x,p.z,f.y); let ln=-1;
-      for(const h of [1.1,1.9,3.0,4.4]){ if(h<minH(cd)) continue; const q=CAMS.safeCam(new V3(p.x,g0+h,p.z),0.7), s=seesW(q,P,W), fe=fence(q,la,x0,z0), v=s*1.3+(sd<0&&!k.air?0.5:0)-fe-tight(cd)-(q.y-g0)*0.22-Math.abs(dd-11)*0.075-Math.abs(al-1.5)*0.04; if(v<=bs) continue; if(ln<0) ln=lanes(p); if(v-0.9*ln>bs){ bs=v-0.9*ln; best={x:q.x,y:q.y,z:q.z,s,ln,cs:sd,d:dd,fx:Math.cos(f.th),fz:Math.sin(f.th)}; } if(s>7.9&&fe<0.1&&cd>=0.95) break; } yield; }
+      for(const h of [1.1,1.9,3.0,4.4]){ if(h<minH(cd)) continue; const q=CAMS.safeCam(new V3(p.x,g0+h,p.z),0.7), s=seesW(q,P,W), fe=fence(q,la,x0,z0), v=s*1.3+(k.k==="stop"?(sd*lat>0?1.6:0):sd<0&&!k.air?0.5:0)-fe-tight(cd)-(q.y-g0)*0.22-Math.abs(dd-11)*0.075-Math.abs(al-1.5)*0.04; if(v<=bs) continue; if(ln<0) ln=lanes(p); const lw=k.k==="stop"?3.5:0.9; if(v-lw*ln>bs){ bs=v-lw*ln; best={x:q.x,y:q.y,z:q.z,s,ln,cs:sd,d:dd,fx:Math.cos(f.th),fz:Math.sin(f.th)}; } if(s>7.9&&fe<0.1&&cd>=0.95) break; } yield; }
     return best; }
 
   /* ---------------- the clock: once a frame, before the riders are placed ---------------- */
@@ -178,16 +190,21 @@ export function createFinish(o){
   const ease=(X,k)=>sstep(0.05,0.36,X)*(1-sstep(k==="whip"?0.58:0.64,k==="whip"?0.90:0.92,X));   /* how far out the trick is */
   function direct(t,r){
     const k=S.tk, D=r.D||0; let q=1; TK.w=0; S.X=0; S.cur=k;
+    if(k&&k.k==="stop"&&S.tl==null&&t>0.12&&!r.air&&!r.onStart){ S.tl=S.ct; S.q=1; JOY.halt(k.dx); }   /* (number 31: he shuts the gas; r3d-exit.js rolls him to his place at the side) */
+    if(k&&k.k==="fist"&&S.tl==null&&t>0.12&&!r.air&&!r.onStart){ S.tl=S.ct; S.q=1; }   /* (number 31: nothing more to show: he shuts the gas right here, as most winners do, and rolls: r3d-exit.js) */
     if(S.p&&!S.pd){ const X=share(S.p,r,D); S.px=X; if(X>=1||t>1.6){ S.pd=true; TK.e=0; } else if(X>=0){ S.cur=S.p; TK.e=ease(X,S.p.k); TK.w=1; } }   /* over the line */
     if(!(TK.w>0)&&k&&S.tl==null&&(t>=0||k.air&&k.D<S.DL)){ const X=share(k,r,D); S.X=X;
-      if(X>=0&&!S.go){ S.go=true; if(k.air){ const g=gapS(r), loss=clamp(g-0.8,0.2,9); S.wq=clamp(k.t/(k.t+loss/0.72),0.42,0.85); } else S.wq=0.72; if(S.lo) S.wq=1; }
-      if(X>=0&&X<1){ if(t>=0) q=1-(1-S.wq)*sstep(0.02,0.18,X)*(1-sstep(0.80,0.98,X)); TK.e=ease(X,k.k); TK.w=1; }
-      else if(X>=1){ S.tl=S.ct; TK.e=0; }
+      if(X>=0&&!S.go&&k.k!=="stop"){ S.go=true; if(k.air){ const g=gapS(r), loss=clamp(g-0.8,0.2,9); S.wq=clamp(k.t/(k.t+loss/0.72),0.42,0.85); } else S.wq=k.k==="fist"?1:k.len>22?0.88:0.74; if(S.lo) S.wq=1; }
+      if(X>=0&&X<1&&k.k!=="stop"){ if(t>=0) q=1-(1-S.wq)*sstep(0.02,0.18,X)*(1-sstep(0.80,0.98,X)); TK.e=ease(X,k.k); TK.w=1; }
+      else if(X>=1){ S.tl=S.ct; TK.e=0; if(k.k==="stop") JOY.giveUp(); }
       if(S.tl==null&&t>14) S.tl=S.ct; }   /* (never waits for ever) */
     { const m=clamp(S.dct,0,100)*0.006; S.q=t<0?1:S.q+clamp(q-S.q,-m,m); }   /* (his time never changes in one frame) */
-    /* the fist: on the way to a far jump, and all the way out after the landing (not over another jump: both hands on the bars there) */
-    const ta=S.tl!=null?(S.ct-S.tl)/1000:-1, tj=k&&S.tl==null&&t>=0?secTo(k.D,D):0, up=!r.air&&((ta>0.45&&ta<4.4)||(S.tl==null&&t>0.35&&tj>1.25))&&((r.fr&&!r.fr.tag)||ta>0.45&&ta<2.6)?1:0; { const h=clamp(S.dct,0,100)/1000, w=k&&(k.k==="fist"&&S.X>0&&S.X<1||k.k==="wheelie"&&S.X>0.24&&S.X<0.70); S.fist+=clamp((up||w?1:0)-S.fist,-4.5*h,3.3*h); }
+    /* number 31: his hands and his head on the way, in the wheelie and after it: r3d-joy.js (it was a pumping fist, always) */
+    const ta=S.tl!=null?(S.ct-S.tl)/1000:-1, tj=k&&S.tl==null?k.k==="fist"?9:secTo(k.D,D)-(k.k==="stop"?1.6:0):0; if(!r.ex){ const c=CTX; c.fin=true; c.t=t; c.calm=lipIn(r); c.lean=Math.abs(r.lean||0); c.air=!!r.air; c.ta=ta; c.tj=tj; c.X=S.X; c.wheel=!!k&&k.k==="wheelie"; c.u=0; c.v=r.v||0; JOY.tick(clamp(S.dct,0,200)/1000,c); }
     show(t,r); }
+  const CTX={fin:true,t:0,calm:9,lean:0,air:false,ta:-1,tj:0,X:0,wheel:false,u:0,v:0};
+  /* the seconds of road before the next lip as he rides now */
+  function lipIn(r){ const C=V.C, K=Co(), s=r.s||0; let m=99; for(let q=0;q<C.arcs.length;q++){ let d=K.wrap(C,C.arcs[q].a-s)-wl()/2; if(d>C.L-1.5) d=0; if(d<m) m=d; } if(r.onStart) return 0; return m/Math.max(4,r.v||8); }
   const time=i=>S&&i===S.w&&!S.late?S.q:1;
 
   /* the bike's own part of the trick (roll + = to the right, yaw + = the nose to the left): a whip lies down toward the lens and its tail swings out; the others only tip a little */
@@ -196,31 +213,35 @@ export function createFinish(o){
     else if(k==="nac"){ ATT.roll=-s*0.30*e; ATT.yaw=-s*0.20*e; ATT.pz=0.02*e; }
     else if(k==="superman"){ ATT.roll=s*0.06*e; ATT.yaw=0; ATT.pz=-0.10*e; }
     else if(k==="heel"){ ATT.roll=0; ATT.yaw=0; ATT.pz=0.10*e; }
-    else { ATT.roll=s*0.10*e; ATT.yaw=0; ATT.pz=0.07*e; }
+    else if(!airBike(k,ATT,e,s,c)){ ATT.roll=s*0.10*e; ATT.yaw=0; ATT.pz=0.07*e; }
     return ATT; }
   /* a bike in the air turns about its own middle (0.72 m up), not about the ground under it */
   function hold(i,B,roll,yaw,pz){ if(!S||i!==S.w||!ATT.on) return; ATT.on=false; if(!(TK.e>0.001)) return; const c=0.72, e=B.elements; a1.set(e[4]*c,e[5]*c,e[6]*c); q1.setFromEuler(EU.set(roll-ATT.roll,yaw-ATT.yaw,pz-ATT.pz,"YZX")); a2.set(0,c,0).applyQuaternion(q1); e[12]+=a2.x-a1.x; e[13]+=a2.y-a1.y; e[14]+=a2.z-a1.z; }
   const EU=new THREE.Euler(0,0,0,"YZX");
   /* the wheelie: the front wheel's angle (rad) over what the bike does by itself */
-  function lift(i,a,dt){ if(!S||S.late||i!==S.w) return a; const on=S.tk&&S.tk.k==="wheelie"&&S.tl==null&&S.go&&S.X>0&&S.X<1, T=on?0.62*sstep(0,0.26,S.X)*(1-sstep(0.72,1,S.X))+0.03*Math.sin(S.ct*0.011):0; S.lift+=(T-S.lift)*Math.min(1,dt*9); return Math.max(a,S.lift); }
+  function lift(i,a,dt){ if(!S||S.late||i!==S.w) return a; const on=S.tk&&S.tk.k==="wheelie"&&S.tl==null&&S.go&&S.X>0&&S.X<1, T=on?(S.tk.up||0.62)*sstep(0,0.26,S.X)*(1-sstep(0.72,1,S.X))+0.03*Math.sin(S.ct*0.011):0; S.lift+=(T-S.lift)*Math.min(1,dt*9); return Math.max(a,S.lift); }
   /* the state the pose reads: the trick, the bars, no tear-off now */
   function state(i,r,st){ if(!S||S.late||!S.cur||i!==S.w||ctS()<-0.2&&!(TK.w>0)){ st.trk=null; return; } const c=S.cur, f=S.fist, tr=TK.w>0&&c.air&&TK.e>0.001; if(!tr&&f<0.002){ st.trk=null; return; }
-    TK.k=tr?c.k:"fist"; TK.cs=c.cs; TK.t=S.ct/1000; TK.fist=f; TK.a=tr?TK.e:0; st.trk=TK; st.toOK=false; st.toHold=false; if(tr&&c.k==="whip") st.steer=clamp((st.steer||0)+c.cs*0.30*TK.e,-BIKE.STEER_MAX,BIKE.STEER_MAX); }
+    TK.k=tr?c.k:"fist"; TK.cs=c.cs; TK.t=S.ct/1000; TK.fist=f; TK.a=tr?TK.e:0; st.trk=TK; st.toOK=false; st.toHold=false; if(tr&&(c.k==="whip"||c.k==="whipbig")) st.steer=clamp((st.steer||0)+c.cs*0.30*TK.e,-BIKE.STEER_MAX,BIKE.STEER_MAX); }
 
   /* ---------------- the pictures ---------------- */
   const mayShow=()=>V.mode==="race"&&(CAMS.mode()==="auto"||V.meSeats.indexOf(S.seat)>=0);
   const own=()=>!!(S&&S.on&&mayShow()), eye=c=>new V3(c.x,c.y,c.z);
   function cut(name,spec){ S.shot=name; told(name); S.t0=S.ct; (S.log||(S.log=[])).push([+ctS().toFixed(2),name]); CAMS.setShot(Object.assign({subj:S.w,pri:99,min:1e9,max:1e9,own,why:name,reason:"the finish"},spec)); }
   function stop(why){ if(!S||!S.on) return; S.on=false; S.shot=""; told(""); (S.log||(S.log=[])).push([+ctS().toFixed(2),"end "+(why||"")]); CAMS.pickShot(true); }
-  function show(t,r){
+  function show(t,r){ JOY.seen=S.on?(S.shot==="winner"||S.shot==="trick"&&S.go)&&S.ct-S.t0>250:S.done||t>1; show1(t,r); }
+  function show1(t,r){
     if(S.done||t<T_IN) return; if(!S.on){ if(S.c1&&t<0.7&&mayShow()&&t>=T_IN){ S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),rig:rigCross}); } else if(t>0.7) S.done=true; return; }
     if(!mayShow()){ S.done=true; stop("camera"); return; }
-    const k=S.tk, tj=S.tl==null?secTo(k.D,r.D||0):-1, past=(r.D||0)-S.DL;
-    if(S.shot==="finish"&&past>0){ const near=S.go||(k.air?(tj<0.45&&past<3?tj<0.05:tj<0.9&&seen(r)):t>0.9&&tj<0.35); if(near){ if(S.c2) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); else { S.rs=rideSide(r); cut("winner",{type:"show",rig:rigRide}); } } else if(t>(S.home.length?2.0:0.95)){ if(tj>2.6){ S.rs=rideSide(r); cut("winner",{type:"show",rig:rigRide}); } else if(S.c2&&seen(r)) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); } }   /* (a cut is never shorter than a second and a half) */
-    else if(S.shot==="winner"&&S.tl==null&&S.c2&&(S.go||tj<1.1&&seen(r))) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide});
-    const ta=S.tl!=null?(S.ct-S.tl)/1000:-1; if(S.shot==="trick"&&ta>1.1&&t<4.4&&!r.air){ S.rs=rideSide(r); S.enc=true; cut("winner",{type:"show",rig:rigRide}); }   /* (a trick right behind the line: once more his face, his fist, the stands) */
-    else if(ta>=0&&(S.enc?(S.ct-S.t0)/1000>2.4:ta>(S.shot==="trick"?1.35:0.8))){ S.done=true; stop("done"); }
-    else if(t>15){ S.done=true; stop("time"); } }
+    /* number 31: a lens that rides along may come to a bank or a bridge the man goes round slowly: a fifth of a second blind is enough */
+    if(S.shot==="winner"&&r.pos){ const c=V.cam.position; S.bl=CAMS.sees({x:c.x,y:c.y,z:c.z},r.pos,0.02)?0:(S.bl||0)+clamp(S.dct,0,100); if(S.bl>200&&S.ct-S.t0>300&&S.tl!=null){ if(JOY.holding()&&S.c2){ S.bl=0; cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); return; } S.done=true; stop("blind"); return; } }
+    if(JOY.holding()&&S.shot==="trick"&&t<24) return;   /* (number 31: he has stopped, or is about to: the lens stays with him until he rides off) */
+    const k=S.tk, jh=JOY.holding(), tj=k.k==="stop"?jh&&!JOY.standing?(k.D-(r.D||0))/Math.max(4,r.v||8):0:S.tl==null?secTo(k.D,r.D||0):-1, past=(r.D||0)-S.DL;
+    if(S.shot==="finish"&&past>0){ const near=S.go||k.k==="stop"&&t>0.9&&tj<1.9&&seen(r)||(k.k==="stop"?false:k.air?(tj<0.45&&past<3?tj<0.05:tj<0.9&&seen(r)):t>0.9&&tj<0.35&&k.k!=="fist"); if(near){ if(S.c2) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); else { S.rs=rideSide(r); cut("winner",{type:"show",rig:rigRide}); } } else if(t>(S.home.length&&!JOY.way?2.0:0.95)){ if(tj>(k.k==="stop"?1.9:2.6)||k.k==="fist"||S.ride){ S.rs=rideSide(r); cut("winner",{type:"show",rig:rigRide}); } else if(S.c2&&seen(r)) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); } }   /* (a cut is never shorter than a second and a half) */
+    else if(S.shot==="winner"&&S.c2&&(S.tl==null&&(S.go||tj<1.1&&seen(r))||k.k==="stop"&&jh&&S.ct-S.t0>1200&&tj<1.5&&seen(r))) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide});
+    const ta=S.tl!=null?(S.ct-S.tl)/1000:-1; if(S.shot==="trick"&&ta>(k.k==="stop"?0.9:1.1)&&(t<4.4||t<8.5&&JOY.more||JOY.acting==="after")&&k.k!=="stop"&&!r.air){ S.rs=rideSide(r); S.enc=true; cut("winner",{type:"show",rig:rigRide}); }   /* (a trick right behind the line: once more his face, his fist, the stands) */
+    else if(ta>=0&&!jh&&!(JOY.acting==="after"&&ta<5.2)&&(S.enc?(S.ct-S.t0)/1000>2.4:S.shot==="winner"?(S.ct-S.t0)/1000>(JOY.more?4:2.4):ta>1.35)){ S.done=true; stop("done"); }
+    else if(t>(k.k==="stop"?24:15)){ S.done=true; stop("time"); } }
   const seen=r=>!!(S.c2&&r.pos&&CAMS.sees(S.c2,r.pos,0.05)&&CAMS.sees(S.c2,way((r.D||0)+3.5,clamp(r.lat||0,-3,3),1.1,a3),0.05));   /* (a jump's own face hides him until he is near the lip: the cut waits for him) */
   const K1={x:0,y:0,z:0,f:0,py:0,vy:0,on:false};   /* the lens' own followers */
   const fol=(x,to,tau,dt)=>x+(to-x)*(1-Math.exp(-dt/tau)), asp=()=>V.W/Math.max(1,V.H), fovOf=(h,w,d)=>2*Math.atan(Math.max(h/2,w/2/asp())/Math.max(1,d))*R2D;
@@ -246,8 +267,8 @@ export function createFinish(o){
     const d=Math.max(2.5,Math.hypot(p.x-E.x,p.y-E.y,p.z-E.z)), want=fovOf(3.9,4.3,d), ay=p.y+0.22; if(fresh||!K1.on){ K1.x=p.x; K1.y=ay; K1.z=p.z; K1.f=want*1.06; K1.on=true; } else if(dt>0){ const v=(r.v||0)*0.05, th=r.th||0; K1.x=fol(K1.x,p.x+Math.cos(th)*v,0.05,dt); K1.y=fol(K1.y,ay,0.09,dt); K1.z=fol(K1.z,p.z+Math.sin(th)*v,0.05,dt); K1.f=fol(K1.f,want,0.35,dt); }
     T.set(K1.x,K1.y,K1.z); RG.fov=clamp(K1.f,20,62); RG.roll=0; RG.near=0.3; RG.clr=0.5; RG.follow=true; }
   function rigSide(dt,snap,E,T,RG,sh){
-    const c=S.c2, r=rsW(), p=r.pos; if(!p) return; const X=S.X, u=sstep(0,1,(sh.t||0)/5), th=r.th||0, fx=Math.cos(th), fz=Math.sin(th), wl=S.tk.k==="wheelie", up=wl?-0.06:0; E.set(c.x+c.fx*0.8*u,c.y+0.2*u,c.z+c.fz*0.8*u);
-    const go=S.tl==null&&X>0&&X<1, lead=S.tk.k==="superman"?-0.25:0.18, ax=p.x+fx*lead, az=p.z+fz*lead, ay=p.y+0.12+up, d=Math.max(3,Math.hypot(ax-E.x,ay-E.y,az-E.z)), h=go?lerp(4.5,wl||S.tk.k==="superman"?3.9:3.45,sstep(0.1,0.5,X)):4.7, want=fovOf(h,h*1.15,d);
+    const c=S.c2, r=rsW(), p=r.pos; if(!p) return; const X=S.tk.k==="stop"&&S.tl!=null?0.4:S.X, u=sstep(0,1,(sh.t||0)/5), th=r.th||0, fx=Math.cos(th), fz=Math.sin(th), wl=S.tk.k==="wheelie", up=wl?-0.06:0; E.set(c.x+c.fx*0.8*u,c.y+0.2*u,c.z+c.fz*0.8*u);
+    const go=(S.tl==null||S.tk.k==="stop"&&JOY.holding())&&X>0&&X<1, lead=S.tk.k==="superman"?-0.25:0.18, ax=p.x+fx*lead, az=p.z+fz*lead, ay=p.y+0.12+up, d=Math.max(3,Math.hypot(ax-E.x,ay-E.y,az-E.z)), h=go?lerp(4.5,wl||S.tk.k==="superman"?3.9:3.45,sstep(0.1,0.5,X)):4.7, want=fovOf(h,h*1.15,d);
     if(snap||!K1.on||sh.k9!==1){ sh.k9=1; K1.x=ax; K1.y=ay; K1.z=az; K1.f=want; K1.on=true; } else if(dt>0){ const v=(r.v||0)*S.q*0.07; K1.x=fol(K1.x,ax+fx*v,0.07,dt); K1.y=fol(K1.y,ay,0.07,dt); K1.z=fol(K1.z,az+fz*v,0.07,dt); K1.f=fol(K1.f,want,0.22,dt); }
     T.set(K1.x,K1.y,K1.z); RG.fov=clamp(K1.f,9,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
 
@@ -264,6 +285,7 @@ export function createFinish(o){
   const bez=(a,b,c,e)=>(1-e)*(1-e)*a+2*e*(1-e)*b+e*e*c;
   function foot(o,L,e,bx,by,bz,x,y,z){ const i=L?0:3; o.foot[i]=bez(o.foot[i],bx,x,e); o.foot[i+1]=bez(o.foot[i+1],by,y,e); o.foot[i+2]=bez(o.foot[i+2],bz,z,e); }
   function hand(o,L,e,x,y,z,px,py,pz){ const i=L?0:1, k=i*3; o.rel[i]=e; o.relT[k]=x; o.relT[k+1]=y; o.relT[k+2]=z; o.relP[k]=px; o.relP[k+1]=py; o.relP[k+2]=pz; }
+  const PQ={pp:0,pr:0,py:0};
   TRK.fn=function(P,Rp,o,k){
     const e=k.a, f=k.fist*(1-e), cs=k.cs; let pp=o.pitch*0.28, pr=o.roll*0.30, py=0;
     if(e>0.0005){ o.trk=e;
@@ -275,11 +297,12 @@ export function createFinish(o){
         hand(o,true,e,-0.52,1.98,-0.60,-0.3,0.1,-1); hand(o,false,e,-0.40,2.00,0.60,-0.3,0.1,1); o.kneeAim=lerp(o.kneeAim,1,e); }
       else if(k.k==="nac"){ const L=cs>0, s=cs; P[0]=lerp(P[0],-0.36,e); P[1]=lerp(P[1],1.26,e); P[2]=lerp(P[2],s*0.17,e); pp=lerp(pp,0.62,e); pr=lerp(pr,-s*0.32,e); py=s*0.75*e; o.pitch=lerp(o.pitch,0.72,e); o.roll=lerp(o.roll,s*0.22,e); o.hpitch=lerp(o.hpitch,-0.85,e); o.hyaw=lerp(o.hyaw,-s*0.55,e); o.yaw=lerp(o.yaw,-s*0.45,e);
         foot(o,L,e,-1.20,2.00,-s*0.42,-0.86,1.04,s*0.72); const j=L?0:1; o.kneeAim=lerp(o.kneeAim,0.25,e); o.kneeB=0.5*e; o.toe[j]=lerp(o.toe[j],0.75,e); }
+      else { PQ.pp=pp; PQ.pr=pr; PQ.py=py; airPose(k.k,P,o,e,cs,PQ); pp=PQ.pp; pr=PQ.pr; py=PQ.py; }   /* number 31: one hand, both feet, can-can ... */
       pelvis(Rp,pp,pr,py); }
     if(f>0.002){ /* the fist in the air (the left hand: the right one stays on the gas) */
       const b=Math.sin(k.t*17)*0.055; o.pitch=lerp(o.pitch,0.34,f*0.75); P[1]+=0.03*f; pp=lerp(pp,0.10,f*0.7); pelvis(Rp,pp,pr,py); o.hpitch=lerp(o.hpitch,-0.30,f); o.hyaw=lerp(o.hyaw,0.30*-cs,f*0.8); const up=0.585+b; hand(o,true,f,0.04+b*0.4,up*o.uy,up*o.uz-0.07,-0.30,-0.1,-1); o.relS[0]=1; } };
 
   const takes=()=>{ const tm=o.tm(); return !!tm&&tm.v===4&&o.motion()!=="off"&&!(S&&S.late)&&!!placed; };   /* the winner's crossing will be this show's picture (v 4: the race that knows its flag ahead; an old saved race of an earlier kind keeps the director's line shot) */
-  return {get on(){ return !!(S&&S.on); },takes,keeps:i=>!!(S&&!S.late&&i===S.w&&S.tl==null),get tl(){ return S?S.tl:null; },reset,clock,after,time,att,hold,lift,state,frame,hot,
-    info:()=>S?{on:S.on?S.shot:"",late:S.late,t:+ctS().toFixed(2),seat:S.seat,k:S.tk?S.tk.k:"",p:S.p?S.p.k+" "+(S.p.D-S.DL).toFixed(0)+" m "+S.p.t.toFixed(2)+" s":"",px:+S.px.toFixed(2),d:S.tk?+(S.tk.D-S.DL).toFixed(1):null,air:S.tk?+S.tk.t.toFixed(2):0,clr:S.tk?+S.tk.clr.toFixed(2):0,wq:+S.wq.toFixed(2),X:+S.X.toFixed(2),e:+(TK.w>0?TK.e:0).toFixed(2),fist:+S.fist.toFixed(2),tl:S.tl!=null?+((S.tl-S.tf)/1000).toFixed(2):null,c1:S.c1?{s:+S.c1.s.toFixed(2),h:+(S.c1.y-S.c1.ly).toFixed(1),from:+S.c1.from.toFixed(0)}:null,c2:S.c2?{s:+S.c2.s.toFixed(1),d:+S.c2.d.toFixed(1),cs:S.c2.cs,ln:+S.c2.ln.toFixed(1)}:null,home:S.home.length,jets:FL&&FL.jets?FL.jets.filter(j=>j.ok).length:0,log:S.log}:null};
+  return {get on(){ return !!(S&&S.on); },takes,keeps:i=>!!(S&&!S.late&&i===S.w&&S.tl==null),get tl(){ return S?S.tl:null; },joy:JOY,reset,clock,after,time,att,hold,lift,state,frame,hot,
+    info:()=>S?{on:S.on?S.shot:"",late:S.late,t:+ctS().toFixed(2),seat:S.seat,k:S.tk?S.tk.k:"",p:S.p?S.p.k+" "+(S.p.D-S.DL).toFixed(0)+" m "+S.p.t.toFixed(2)+" s":"",px:+S.px.toFixed(2),d:S.tk?+(S.tk.D-S.DL).toFixed(1):null,air:S.tk?+S.tk.t.toFixed(2):0,clr:S.tk?+S.tk.clr.toFixed(2):0,wq:+S.wq.toFixed(2),X:+S.X.toFixed(2),e:+(TK.w>0?TK.e:0).toFixed(2),fist:+S.fist.toFixed(2),tl:S.tl!=null?+((S.tl-S.tf)/1000).toFixed(2):null,c1:S.c1?{s:+S.c1.s.toFixed(2),h:+(S.c1.y-S.c1.ly).toFixed(1),from:+S.c1.from.toFixed(0)}:null,c2:S.c2?{s:+S.c2.s.toFixed(1),d:+S.c2.d.toFixed(1),cs:S.c2.cs,ln:+S.c2.ln.toFixed(1)}:null,home:S.home.length,joy:JOY.info(),jets:FL&&FL.jets?FL.jets.filter(j=>j.ok).length:0,log:S.log}:null};
 }

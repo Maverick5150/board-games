@@ -34,8 +34,9 @@ export function airStep(r,J,x,dt,o){
   else if(w0) w0.J=null;
   const f=J?dt>0?Math.min(1,dt/0.035):0:dt>0?Math.min(1,dt/0.09):0; r.awr=(r.awr||0)+(ro-(r.awr||0))*f; r.awy=(r.awy||0)+(ya-(r.awy||0))*f; r.awn=(r.awn||0)+(no-(r.awn||0))*f; r.awc=(r.awc||0)+(cr-(r.awc||0))*f;
   if(!J&&Math.abs(r.awr)+Math.abs(r.awy)+Math.abs(r.awn)+Math.abs(r.awc)<0.004) r.awr=r.awy=r.awn=r.awc=0; }
-/* on the face of a jump of d metres, tl seconds before the lip: he sinks, then the legs let go right at the lip */
-export function airPre(tl,d){ return tl>0&&tl<0.42?0.50*(1-sstep(0.20,0.42,tl))*sstep(0.0,0.07,tl)*sstep(8,15,d):0; }
+/* he sets up for the FIRST jump of a lane, two to three bike lengths before its face, sinks into the bike without haste and stays there: the legs let go as he leaves the lip. (Point J: he ducked and rose within four tenths of a second before EVERY jump, eight times in one
+   lane: between two jumps the landing has bent his legs already.) tl = seconds to the lip, d = the flight (m), run = the ground before it since the last touch (m) */
+export function airPre(tl,d,run){ return tl>0&&tl<0.95?0.30*(1-sstep(0.42,0.95,tl))*sstep(8,15,d)*sstep(11,18,run==null?20:run):0; }
 
 /* ---------------- STRAIGHT IS STRAIGHT (number 17). The Supercross maps were traced by hand from drawings: a lane between two corners came out with waves of half a metre to a metre, 8 to 18 degrees left and right. Riders who followed them swerved in the
    air (up to two g sideways while flying) and rocked from side to side down every rhythm lane. evenLanes(c), once, before the ramps and the ground are made: the real corners (a turn of more than 34 degrees one way) and the place where the start joins stay

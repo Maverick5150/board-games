@@ -572,7 +572,8 @@ export function createFx(opts){
          scale it. A fall adds half of it (race3d.js beginCrash). A tear-off (r3d-rider-pose.js) sets it back to 0. */
       { const spd=clamp(v/16,0,1.2), wet=1+2*(st.mud||0), sp=0.8+0.4*(((st.i*2654435761)>>>0)%1000)/1000;
         st.lens=clamp((st.lens||0)+(0.0009+LENSK*ex2)*spd*wet*sp*dt,0,1); } }
-    if(st.air||st.gate||v<0.3){ e.spray*=Math.exp(-dt*2.5); return; }
+    if(st.dig>0) e.power=st.dig;   /* (number 31: the winner stands and lets the back wheel spin: r3d-joy.js) */
+    if(st.air||st.gate||v<0.3&&!(st.dig>0)){ e.spray*=Math.exp(-dt*2.5); return; }
     const pw=e.power, bm=e.berm, ef=Math.max(pw,bm*0.9), cruise=clamp(v/18,0,1), sand=st.sand||0, brake=clamp((-e.acc-1.6)/4,0,1), loose=COL.loose;
     const imp=(st.me?1.5:1)*(st.red?1.15:1)*RATE*care(st.x,st.z);
     e.spray+=(clamp(pw*0.9+bm*0.9+sand*cruise*0.5,0,1)-e.spray)*Math.min(1,dt*4);

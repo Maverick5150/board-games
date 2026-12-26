@@ -237,7 +237,7 @@ export function warmUp(){ if(WU===0) return; if(!WU){ WU=build({ck:"bars",v0:11,
 
 /* ---------------- the whole sequence on the hold's clock ---------------- */
 /* three ways to get up and go on, by how hard it was: fast (bounces up, jogs to the bike), normal, slow (lies still, holds a shoulder, limps) */
-const STY={fast:{lie:0.15,lieX:0.25,rise:1.45,sp:2.5,step:0.90,jog:1,lift:1.50,fr:[0.2,0.8],hold:0},normal:{lie:0.45,lieX:0.8,rise:1.85,sp:1.55,step:0.70,jog:0.15,lift:1.90,fr:[0.5,0.5],hold:0},slow:{lie:1.1,lieX:2.0,rise:2.9,sp:0.95,step:0.50,jog:0,lift:2.35,fr:[0.85,0.15],hold:1}};
+const STY={fast:{lie:0.15,lieX:0.25,rise:1.45,sp:2.5,step:0.90,jog:1,lift:1.50,fr:[0.2,0.8],hold:0},normal:{lie:0.45,lieX:0.8,rise:1.85,sp:1.95,step:0.74,jog:0.40,lift:1.90,fr:[0.5,0.5],hold:0},slow:{lie:1.1,lieX:2.0,rise:2.9,sp:1.15,step:0.54,jog:0,lift:2.35,fr:[0.85,0.15],hold:1}};
 const NOTYET={st:STY.normal,name:"normal",ck:"",rest:1e9,t1:1e9,t2:1e9,t3:1e9,t4:1e9,tS:1e9,t5:1e9,t6:1e9,t7:1e9,end:1e9,tf:1e9,n:0,kSt:[1e9,1e9,1e9,1e9],kDn:[1e9,1e9,1e9,1e9],kBt:[1e9,1e9,1e9,1e9],kRe:[1e9,1e9,1e9,1e9],kick:null,wait:true};   /* (the body is still falling: how long he lies and what comes then is laid out as soon as it is still) */
 /* his place in the world as he lies, the way up, the way to the bike (once a fall, when the body is still) */
 const _o={px:0,py:0,pz:0,th:0}, IDW={map:(x,z,o)=>{ o.px=x; o.pz=z; o.py=0; o.th=0; return o; },gy:()=>0};
@@ -278,7 +278,7 @@ export function layout(P,down,out){
     let lie=st.lie, rise=st.rise+rx, walk=walk0, lift=st.lift, tl=tail, pre=KS.pre, post=KS.post, k=1;
     let s1=0, s2=0;   /* (he stands a moment when he is up and looks for his bike; he looks it over before he bends down) */
     if(avail>=need){   /* TIME TO SPARE. He gets up soon (a small fall: at once): what is left goes into weight (a heavier way up, a slower lift), then into standing and looking, then into the pause before the kick, and only what no man would stand about for into lying there */
-      let sl=avail-need; const q=(x,m)=>{ const c=Math.min(sl*x,m); sl-=c; return c; }; rise+=q(0.25,0.45); lift+=q(0.25,0.35); walk+=q(0.3,0.3*walk); lie+=q(0.18,st.lieX); s1=q(0.30,0.7); s2=q(0.45,1.1); pre+=q(0.6,1.0); if(sl>0){ const c=q(0.40,2.2); s1+=c*0.3; s2+=c*0.7; pre+=q(0.35,1.2); lie+=sl; } }
+      let sl=avail-need; const q=(x,m)=>{ const c=Math.min(sl*x,m); sl-=c; return c; }; rise+=q(0.25,0.45); lift+=q(0.25,0.35); walk+=q(0.3,0.3*walk); lie+=q(0.18,st.lieX); s1=q(0.25,0.5); s2=q(0.35,0.55); pre+=q(0.6,1.4); if(sl>0){ pre+=q(0.35,1.6); lie+=sl; } }
     else { let d=need-avail, c;
       c=Math.min(d,lie*0.75); lie-=c; d-=c;
       if(d>0){ c=Math.min(d,Math.max(walk*0.4,walk-dist/3.0)); walk-=c; d-=c; }   /* (he runs to it) */
@@ -307,6 +307,7 @@ function kickFill(P,L,t,r,b){
   let s=0, kh=0, kb=0, dr=0;
   r.kn=0; r.kfoot=0; r.kleft=0; r.kseat=0; r.kgl=0; r.kbl=0;   /* (the pooled sample object is shared by every fallen rider: nothing may be left over from another rider's phase) */
   r.kf=sst(tS-0.05,tS+0.18,t);
+  { const a=tS+0.15, b=L.kSt[0]-0.15; if(b-a>0.7&&t>a&&t<b) kb=0.75*sst(a,a+0.4,t)*(1-sst(b-0.4,b,t))*(0.8+0.2*Math.sin((t-a)*3.3)); }   /* (2026-12-26: astride it he bends over the bars first: are they straight, are the levers there; and gets his breath) */
   for(let i=0;i<n;i++){
     if(t>=L.kSt[i]&&t<L.kBt[i]){ r.kn=i+1;
       if(t<L.kDn[i]) kh=KUP*sst(L.kSt[i],L.kDn[i],t);
@@ -348,7 +349,7 @@ export function sample(P,L,t,m){
   bikeMat(P,b,t,m);
   if(r.mode==="kick"||r.mode==="ride"){ r.dd=b.dd; r.lat=b.lat; r.hy=1; return _s; }
   if(t<=P.rest||!P.ready){ simAt(P.S,t,_Jf); W.map(_Jf[0],_Jf[2],_o); mapJ(_Jf,_o,_Jf[0],_Jf[2],P.gnd(_Jf[0],_Jf[2]),J); r.dd=_Jf[0]; r.lat=_Jf[2]; r.hy=J[1]-_o.py; return _s; }
-  if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); }
+  if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); if(!out&&L.t1-P.rest>2.4){ /* (a longer lie: he stirs, gets an elbow under him, sinks back once: 2026-12-26) */ const u=(t-P.rest-0.7)/Math.min(1.9,L.t1-P.rest-1.0); if(u>0&&u<1) riseAt(P,Math.pow(Math.sin(PI*u),2)*0.5*P.G.uA,J,t); } }
   else if(t<L.t2){ r.mode="rise"; riseAt(P,(t-L.t1)/(L.t2-L.t1),J,t); }
   else { if(!P.W||P.Wk!==P._lk) plan2(P,L,out); if(t<L.t3){ r.mode="walk"; walkAt(P,t,J,false); } else if(out){ r.mode="stand"; walkAt(P,t,J,true); } else { r.mode="lift"; liftAt(P,t,m,J); } }
   { const dx=J[0]-P.wx, dz=J[2]-P.wz, c=Math.cos(P.wth), n=Math.sin(P.wth); r.dd=P.rdd+dx*c+dz*n; r.lat=P.rll-dx*n+dz*c; r.hy=J[1]-W.gy(J[0],J[2]); }
@@ -360,5 +361,7 @@ function plan2(P,L,out){
   if(out){ W.map(P.ex,P.ez,_o); const e=[_o.px,_o.pz], a=[G.st[0],G.st[1]], hd=Math.atan2(e[1]-a[1],e[0]-a[0]), d=[Math.cos(hd),Math.sin(hd)]; P.look=null; planWalk(P,[a,e],{f:[[e[0]+d[1]*0.13,e[1]-d[0]*0.13],[e[0]-d[1]*0.13,e[1]+d[0]*0.13]],h:hd},{t0:L.w0,t1:L.w1,step:0.62,jog:0,hurt:hurt}); }
   else { const pa=pathOf(P), pts=[[G.st[0],G.st[1]]]; for(let i=1;i<pa.v.length;i++){ const a=pa.v[i-1], b=pa.v[i], n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/0.8)); for(let k=1;k<=n;k++){ W.map(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,_o); pts.push([_o.px,_o.pz]); } }
     const zl=zlOf(P.end.roll), end=endStance(P,bm,L.t3,zl); P.away=sst(0.3,1.1,P.end.roll); if(pts.length<2) pts.push([pts[0][0]+0.01,pts[0][1]]); { const q=pts[pts.length-1]; q[0]=(end.f[0][0]+end.f[1][0])/2; q[1]=(end.f[0][1]+end.f[1][1])/2; } W.map(P.slideEnd,P.latEnd,_o); P.look=Math.atan2(_o.pz-G.st[1],_o.px-G.st[0]);
-    planWalk(P,pts,end,{t0:L.w0,t1:L.w1,step:clamp(0.42+0.22*pa.len/Math.max(0.3,L.w1-L.w0),Math.min(st.step,0.55),1.15),jog:Math.max(st.jog,sst(1.7,2.8,pa.len/Math.max(0.3,L.w1-L.w0))),hurt:hurt}); planLift(P,bm,L.t3,L.t4,zl); }
+    planWalk(P,pts,end,{t0:L.w0,t1:L.w1,step:clamp(0.42+0.22*pa.len/Math.max(0.3,L.w1-L.w0),Math.min(st.step,0.55),1.15),jog:Math.max(st.jog,sst(1.7,2.8,pa.len/Math.max(0.3,L.w1-L.w0))),hurt:hurt,bend:0.21,
+      /* (2026-12-26, the CEO: nobody stands there and looks: as soon as he is up he looks for his bike, he goes to it bent forward, and bends over it before he takes hold) */
+      mod:(C,t)=>{ const a=sst(L.w1-0.25,L.w1+0.3,t)*(1-sst(L.t3-0.3,L.t3,t)), b=sst(L.t2,L.t2+0.25,t)*(1-sst(L.w0-0.1,L.w0+0.4,t)); C[4]+=0.22*a+0.05*b; C[7]+=0.52*a+0.16*b; C[10]+=0.42*a+0.05*b; C[9]+=0.38*a*Math.sin((t-L.w1)*3.1)+0.5*b*Math.sin((t-L.t2)*3.4); }}); planLift(P,bm,L.t3,L.t4,zl); }
   P.Wk=P._lk; }

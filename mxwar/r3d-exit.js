@@ -9,6 +9,7 @@
    roadOf(C, side), readyAt(C, side): pure. Nothing is allocated per frame. */
 import {clamp,sstep} from "./r3d-util.js";
 import {BIKE} from "./r3d-bike.js";
+import {homeAct} from "./r3d-joy.js";   /* number 31: most men do nothing at all on their way home, the winner has his own way */
 const GL=typeof window!=="undefined"?window:globalThis, PI=Math.PI, G=9.81, MAXN=48, Co=()=>GL.MXWar.Course;
 const EDGE=1.2, FILE=0.6;  /* where the men who roll home ride: this far from the lane's edge, on the side of the way out (the way starts there: r3d-exitgate.js); in a crowd a second file 2 x FILE further in, and a third where many come together: loose files, never two men on one line */
 const BC=2.8, BH=6.3;      /* the brakes: what is comfortable, and what he can do when he must (m/s2) */
@@ -85,7 +86,7 @@ export function createExit(o){
     r.crashPlan=null; r.livePlan=null; r.ct=null; r.wb=null; r.rmt=null; r.sb=0; r.sbv=0; gestNew(i,r);
     if(late){   /* a race picked up again: he is where he would be by now (and gone, if he would be) */
       const q=lone(R,K.vAt(C,0)*(C.rate||1),vc[i],Math.min(t0,90),LO); X[i]=q.x; v[i]=q.v; a[i]=0; lat[i]=lineAt(K.wrap(C,q.x))+R.sd*FILE+own[i]; vl[i]=0; r.init=false; r.air=false; r.jF=r.jR=null; fly[i]=-1; was[i]=0; let od=0; for(const s in tm.r){ const z=tm.r[s]; if(z&&z.fin&&(z.fin.t<Rm.fin.t||z.fin.t===Rm.fin.t&&+s<r.seat)) od++; } fl[i]=hon[i]?0:od&1; lat[i]-=R.sd*2*FILE*fl[i]; put1=true; if(q.x>=Xe[i]){ m[i]=Math.max(0,t0-(q.t*Xe[i]/Math.max(1,q.x)))*5.5; ph[i]=2; lat[i]=0; if(W&&m[i]>=W.hide||t0>60) out(i,r); } }
-    else { X[i]=r.D-DL[i]; { const vs=K.vAt(C,K.wrap(C,X[i]))*(C.rate||1); v[i]=clamp(r.v>0?r.v:vs,hon[i]||dn[i]?3:0.6*vs,1.1*vs+0.5); }   /* (r.v, not r.vi: one frame's speed jitters with the clocks of a slow device) */ a[i]=clamp(r.aS||0,-4,4); lat[i]=r.lat||0; vl[i]=clamp(r.vlD||0,-3,3); fly[i]=-1; was[i]=r.air?1:0; if(!r.air) fly[i]=lipAhead(R,K.wrap(C,X[i]),v[i]); }
+    else { X[i]=r.D-DL[i]; { const vs=K.vAt(C,K.wrap(C,X[i]))*(C.rate||1); v[i]=clamp(r.v>0?r.v:vs,hon[i]||dn[i]?3:0.6*vs,1.1*vs+0.5); if(hon[i]&&JO()&&JO().holding()) v[i]=Math.max(3,r.vi||r.v||3); }   /* (r.v, not r.vi: one frame's speed jitters with the clocks of a slow device) */ a[i]=clamp(r.aS||0,-4,4); lat[i]=r.lat||0; vl[i]=clamp(r.vlD||0,-3,3); fly[i]=-1; was[i]=r.air?1:0; if(!r.air) fly[i]=lipAhead(R,K.wrap(C,X[i]),v[i]); }
     if(!hon[i]&&!late) file(i,true);
     v0[i]=v[i]; r.exD=DL[i]+X[i]; r.exL=lat[i]; r.exV=v[i]; r.exA=0; r.exVl=vl[i]; r.exAl=0; r.exS=r.stand||0.5; r.roll=fly[i]<0; return true; }
   /* which file: the one with room ahead and nobody level in it, better the one he is on; the third only where many are together and the lane is wide, and not near the way out (two abreast go in) */
@@ -118,9 +119,10 @@ export function createExit(o){
     if(ph[j]===2){ const d=Xe[i]-X[i], q=hon[i]&&d>L*0.5?d-L:d; return q<-2?NONE:hon[i]&&d>L*0.5&&m[j]>4?NONE:q+m[j]; }
     let d=X[j]-X[i]; d-=L*Math.round(d/L); return d; }
   function frontV(i,hi,lo){ let q=hi; for(let j=0;j<MAXN;j++) if(j!==i&&ph[j]===1){ const d=X[j]-X[i]; if(d>-0.5&&d<13&&Math.abs(lat[j]-lat[i])<1.1) q=Math.min(q,v[j]); } return Math.max(q,lo); }
-  function move(h,rs,N){ let men=0; for(let i=0;i<N;i++) if((ph[i]===1||ph[i]===2)&&!hon[i]) men++;
+  const JO=()=>{ const F=o.fin(); return F&&F.joy||null; };   /* (what the winner does: r3d-joy.js) */
+  function move(h,rs,N){ let men=0; const jy=JO(); for(let i=0;i<N;i++) if((ph[i]===1||ph[i]===2)&&!hon[i]) men++;
     const C=R.C, K=Co(), L=C.L;
-    tick=(tick+1)%16; for(let i=0;i<N;i++){ const p=ph[i]; if(p!==1&&p!==2) continue; const r=rs[i]; u[i]+=h; let w, tl=0, s=0, amL=3.2; if((i+tick&15)===0&&!hon[i]&&pp[i]!==2&&!r.air&&(p===1||m[i]<14)) file(i,false);
+    tick=(tick+1)%16; for(let i=0;i<N;i++){ const p=ph[i]; if(p!==1&&p!==2) continue; const r=rs[i]; u[i]+=h; let w, tl=0, s=0, amL=3.2, park=false; if((i+tick&15)===0&&!hon[i]&&pp[i]!==2&&!r.air&&(p===1||m[i]<14)) file(i,false);
       if(p===1){ s=K.wrap(C,X[i]);
         if(r.air&&(fly[i]>=0||was[i])){ was[i]=1; const J=r.jF||r.jR; w=J&&J.v>0&&v[i]>J.v?-6.4*clamp((v[i]-J.v)/1.5,0,1):0; amL=1.2; }   /* (over the line he often comes faster than the jump is made for: the race takes that off at the lip in one step, here it goes during the flight) */
         else { if(was[i]){ was[i]=0; fly[i]=lipAhead(R,s,v[i]); } else if(fly[i]>=0){ const d=K.wrap(C,C.arcs[fly[i]].a-s); if(d>90) fly[i]=lipAhead(R,s,v[i]); }
@@ -129,7 +131,8 @@ export function createExit(o){
             if(W){ const d=Xe[i]-X[i], vi=W.v[0]; if(d>0&&v[i]>vi){ const q=(v[i]*v[i]-vi*vi)/(2*Math.max(0.4,d)); if(q>1.7) w=Math.min(w,-Math.min(6.5,q)); } } } }
         tl=lineAt(s); if(hon[i]&&X[i]>(W?W.D:20)&&X[i]<L-160) tl*=0.4; else tl+=R.sd*FILE*(1-2*fl[i])+own[i];
         if(v[i]>8.5&&u[i]<7&&!r.air){ const kk=C.k[Math.floor(K.wrap(C,s+5+v[i]*0.2)/R.ds)%R.n], k0=C.k[Math.floor(s/R.ds)%R.n], kq=Math.abs(k0)>Math.abs(kk)?k0:kk; if(Math.abs(kq)>1/30) tl+=((kq>0?-1:1)*C.hw[Math.floor(s/R.ds)%R.n]*0.5-tl)*sstep(8.5,11.5,v[i]); } }   /* (still fast: round the outside of a bend, as the race goes; the slow men are on its inside) */
-      else { const f=m[i]*2, j=Math.min(W.n-1,Math.floor(f)); w=clamp((W.v[Math.min(W.n-1,j+1)]-v[i])*2,v[i]>W.v[j]+1.5?-6.2:-3.5,1.8); tl=own[i]+R.sd*(0.52-1.08*fl[i]); }
+      if(p===1&&hon[i]&&jy&&jy.holding()){ const d=jy.at-X[i], hw=C.hw[Math.floor(s/R.ds)%R.n]; if(d<-2.5) jy.giveUp(); else if(!r.air&&d<v[i]*v[i]/5.2+3.5){ park=true; tl=-R.sd*Math.max(0,hw-1.6); if(jy.standing||d<0.06||d<0.5&&v[i]<0.4){ w=-6; if(v[i]<0.4){ v[i]=a[i]=0; w=0; vl[i]=0; tl=lat[i]; jy.there(); } } else w=clamp((Math.sqrt(2*2.9*d)-v[i])*5,-6.4,1.5); } }   /* (number 31: he stops at the side the way out is not on, stands there a few seconds, rides on: r3d-joy.js) */
+      if(p===2){ const f=m[i]*2, j=Math.min(W.n-1,Math.floor(f)); w=clamp((W.v[Math.min(W.n-1,j+1)]-v[i])*2,v[i]>W.v[j]+1.5?-6.2:-3.5,1.8); tl=own[i]+R.sd*(0.52-1.08*fl[i]); }
       /* the men ahead of him */
       let lo=-9, hi=9; const T=0.16+(TH-0.16)*sstep(0.3,4,u[i]), li=lat[i];
       for(let j=0;j<N;j++){ if(j===i) continue; const q=ph[j], b=rs[j];
@@ -137,16 +140,17 @@ export function createExit(o){
           if(b.crash){ const c=b.crash; for(let e=0;e<2;e++){ const D=e?(c.rD!=null?c.rD:c.D):(c.bD!=null?c.bD:c.D), l=e?(c.rL!=null?c.rL:c.lat):(c.bL!=null?c.bL:c.lat); let d=D-(DL[i]+X[i]); d-=L*Math.round(d/L); if(d<-2.5||d>24||Math.abs(l)>5) continue; if(li<l) hi=Math.min(hi,l-1.7); else lo=Math.max(lo,l+1.7); if(d>0&&v[i]>5) w=Math.min(w,-Math.min(4,(v[i]*v[i]-25)/(2*Math.max(1,d-3)))); } continue; }   /* (round a man on the ground, slowly) */
           let d=b.D-(DL[i]+X[i]); d-=L*Math.round(d/L); const vb=b.vi!=null?b.vi:b.v||0; if(d<2.2&&d>-Math.max(3,2.1*vb)){ if(b.lat>li+0.3) hi=Math.min(hi,Math.max(li,b.lat-1)); else if(b.lat<li-0.3) lo=Math.max(lo,Math.min(li,b.lat+1)); } if(d>0.3&&d<18){ const dl=Math.abs(b.lat-li); if(dl<0.95) w=Math.min(w,follow(d,v[i],vb,S0+v[i]*0.12)*(1-sstep(0.6,0.95,dl))); } continue; }   /* (never across in front of one who still races; and behind the winner while he does his trick) */
         let d=ahead(i,j,L); if(d>30||d<-8) continue; const lj=over(i,j), dl=Math.abs(lj-li), first=rk[j]<rk[i]||rk[j]===rk[i]&&j<i;
-        if(level(d,v[i],v[j])){ const l=lj+vl[j]*0.2, z=p===1?1.1:1.0; if(dl>0.5&&d<4&&d>-4&&!hon[i]&&!hon[j]&&(li-lj)*R.sd*(fl[j]-fl[i])<0){ const f=fl[i]; fl[i]=fl[j]; fl[j]=f; }   /* (each on the other's line: they swap lines, not places) */
+        if(level(d,v[i],v[j])){ const l=lj+vl[j]*0.2, z=hon[j]&&v[j]<1.6?1.9:p===1?1.1:1.0; if(dl>0.5&&d<4&&d>-4&&!hon[i]&&!hon[j]&&(li-lj)*R.sd*(fl[j]-fl[i])<0){ const f=fl[i]; fl[i]=fl[j]; fl[j]=f; }   /* (each on the other's line: they swap lines, not places) */
            if(sideOf(i,j)<0) hi=Math.min(hi,l-z); else lo=Math.max(lo,l+z); }   /* (level with him, now or soon: he stays on his side of him) */
         else if(q===1&&p===1&&d<=-2.4&&v[j]>v[i]+1&&-d/(v[j]-v[i])<2.5&&dl>0.5){ if(lat[j]>li) hi=Math.min(hi,Math.max(li,lat[j]-1)); else lo=Math.max(lo,Math.min(li,lat[j]+1)); }   /* (a faster one right behind him) */
+        if(hon[j]&&!hon[i]&&v[j]<1.6&&dl>1.0) continue;   /* (number 31: the winner stands at the side: past him) */
         if(pr[i]===j&&pp[i]===2||pr[j]===i&&pp[j]===2) continue;   /* (the two who ride side by side) */
         if(d<-1.3||d<1.3&&!first) continue; if(d<0.05) d=0.05;   /* (level: the one who was home first goes first) */
         const s1=S0+v[i]*T, wl=1-sstep(0.55,0.95,dl), a1=fl[j]===fl[i]||hon[j]!==hon[i]?d>=2.3?Math.max(-6,follow(d,v[i],v[j],s1))*sstep(0.2,1.3,u[i]):v[i]<v[j]*0.7?0:-clamp((s1-d)*0.7,0,2.3)*sstep(0.3,2.2,u[i]):d<2.3&&v[i]>6?-clamp((2.3-d)*0.6,0,0.9)*sstep(1,3,u[i]):9;   /* (beside him: they will share one line soon, he lets him in, gently; two files: not wheel to wheel) */
         if(wl>0) w=Math.min(w,wl>0.999?follow(d,v[i],v[j],s1):follow(d,v[i],v[j],s1)*wl+Math.min(a1,1)*(1-wl)); else if(a1<8) w=Math.min(w,a1); }
       if(pp[i]&&p===1) w=Math.min(w,pairStep(i,rs,h,s)); if(pp[i]===2) tl=lat[pr[i]]+ps[i]*1.18;
-      w=clamp(w,-6.6,3); if(v[i]<VMIN+0.1&&w<0) w=0; const ja=w<a[i]?30:14; a[i]+=clamp((w-a[i])*Math.min(1,h/0.10),-ja*h*2,ja*h*2); if(r.air&&p===1&&was[i]&&w>=0) a[i]=0;
-      const v1=Math.max(Math.min(v[i],VMIN),v[i]+a[i]*h), dx=(v[i]+v1)*0.5*h; v[i]=v1; if(p===1){ const kq=C.k[Math.floor(s/R.ds)%R.n]; X[i]+=dx/Math.max(0.6,1-kq*li); } else m[i]+=dx;   /* (his own line is shorter inside a bend) */
+      w=clamp(w,-6.6,3); if(!park&&v[i]<VMIN+0.1&&w<0) w=0; const ja=w<a[i]?30:14; a[i]+=clamp((w-a[i])*Math.min(1,h/0.10),-ja*h*2,ja*h*2); if(r.air&&p===1&&was[i]&&w>=0) a[i]=0;
+      const v1=Math.max(park?0:Math.min(v[i],VMIN),v[i]+a[i]*h), dx=(v[i]+v1)*0.5*h; v[i]=v1; if(p===1){ const kq=C.k[Math.floor(s/R.ds)%R.n]; X[i]+=dx/Math.max(0.6,1-kq*li); } else m[i]+=dx;   /* (his own line is shorter inside a bend) */
       /* across */
       if(u[i]<0.25&&p===1&&!hon[i]) tl=li; tl=clamp(tl,Math.min(lo,hi),Math.max(lo,hi)); if(p===2) tl=clamp(tl,-1.55,1.55); { const e=tl-lat[i], mx=Math.min(2.5,0.3*v[i]), vd=Math.sign(e)*Math.min(mx,Math.abs(e)/0.5,Math.sqrt(2*amL*0.8*Math.abs(e))), ac=clamp((vd-vl[i])/0.12,-amL,amL); vl[i]+=ac*h; lat[i]+=vl[i]*h; r.exAl=ac; }
       if(p===1){ const hw=C.hw[Math.floor(s/R.ds)%R.n]-0.55; if(lat[i]>hw){ lat[i]=hw; if(vl[i]>0) vl[i]=0; } else if(lat[i]<-hw){ lat[i]=-hw; if(vl[i]<0) vl[i]=0; }
@@ -178,12 +182,13 @@ export function createExit(o){
     const p=ph[i]; if(p===3) return; const calm=p===2?20:R.CA[Math.floor(s/R.ds)%R.n], ok=!r.air&&calm>0.5&&a[i]>-3.2&&Math.abs(r.lean||0)<0.42&&v[i]>1.6;
     { const g=GS[i], t=u[i]>0.7||hon[i]?1:0; g.rx+=clamp(t-g.rx,-h/0.8,h/0.9); }
     r.exS=hon[i]?0.9:p===2?0:u[i]<0.9?0.45:(r.air||calm<1?0.72:0);
+    if(hon[i]&&JO()){ const c=HC; c.t=u[i]; c.calm=r.air?0:p===2?9:calm/Math.max(2,v[i]); c.lean=Math.abs(r.lean||0); c.air=!!r.air; { const F=o.fin(), tm=o.tm(); c.ta=F.tl!=null&&tm&&tm.flag!=null?u[i]-(F.tl-tm.flag)/1000:9; } c.u=u[i]; c.v=v[i]; c.park=JO().holding()&&JO().at-X[i]<v[i]*2.3+4; JO().tick(h,c); r.exS=JO().holding()?0:r.air||calm<1?0.8:JO().stand; return; }   /* number 31: the winner's own way */
     if(gk[i]){ gt[i]+=h; if(!ok&&!(gk[i]===6&&!r.air&&a[i]>-3.2)&&gt[i]<gd[i]-0.4) gd[i]=gt[i]+0.4; const on=gt[i]<gd[i]-0.4; ge[i]=clamp(ge[i]+(on?h/0.42:-h/0.4),0,1); if(!on&&ge[i]<=0){ gk[i]=0; gn[i]=u[i]+(hon[i]?0.5+0.9*rnd(i):0.6+2.4*rnd(i)); } return; }
     if(!ok||u[i]<gn[i]||calm<Math.min(7,v[i]*0.9)) return; let act=0, all=0; for(let j=0;j<MAXN;j++) if(ph[j]===1||ph[j]===2){ all++; if(gk[j]&&gk[j]!==7) act++; } const q=rnd(i);
-    if(hon[i]){ gStart(i,q<0.52?2:q<0.9?1:4,2.1+1.6*rnd(i)); return; }
-    if(sad[i]&&gc[i]<2){ gStart(i,gc[i]?3:5,gc[i]?1.8:3.4); return; } if(pp[i]&&u[i]<9) return;
+    if(pp[i]&&u[i]<9) return;
     if(act>Math.max(1,all*0.6)){ gn[i]=u[i]+0.4+0.6*q; return; }
-    const top=rk[i]<4; if(top&&gc[i]===0){ gStart(i,2,1.9+0.6*rnd(i)); return; } gStart(i,q<0.36?1:q<(top?0.62:0.44)?2:q<0.66?3:q<0.80?4:7,q<0.36?1.7+1.3*rnd(i):q<0.66?1.6+0.8*rnd(i):q<0.80?1.4+0.4*rnd(i):2.6+2.4*rnd(i)); }
+    const g=homeAct(rk[i],q,rnd(i),gc[i],!!sad[i]); if(g) gStart(i,g[0],g[1]*(0.9+0.3*rnd(i))); else { gc[i]++; gn[i]=u[i]+2.5+3*rnd(i); } }   /* (number 31: waving is rare; it was a fist from every man on the podium and a wave from one in three) */
+  const HC={fin:false,t:0,calm:0,lean:0,air:false,ta:-1,tj:0,X:0,wheel:false,u:0,v:0,park:false};
 
   /* ---------------- his frame on the way out (the start path's kind: race3d.js rider() rides on r.fr with r.onStart), and the dirt under a wheel off metres from him ---------------- */
   function put(i,r){ const f=clamp(m[i]*2,0,W.n-1.001), j=Math.floor(f), q=f-j, fr=r.fr||(r.fr={}), th=W.t[j]+(W.t[j+1]-W.t[j])*q, x=W.x[j]+(W.x[j+1]-W.x[j])*q, z=W.z[j]+(W.z[j+1]-W.z[j])*q, y=W.y[j]+(W.y[j+1]-W.y[j])*q;
