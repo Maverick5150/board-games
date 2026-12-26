@@ -179,6 +179,7 @@ function create(o){
   function peopleNames(name){ var S=MX.SayNames; if(!S) return []; var m=sayMap(), p=m[name], v=S.voice(p&&typeof p==="object"?p:S.split(name)); return v.call?[v.call,v.last&&v.first?v.first:null]:[]; }
   /* the people's own names, said as they asked ("How should the announcers say your name?"): re-read before a feed when it changed */
   var namesSig="";
+  if(MX.NameBank) MX.NameBank.onNew(function(){ namesSig=""; try{ syncNames(); }catch(e){} });   /* number 40 */
   function syncNames(){ if(!ann) return; var m=sayMap(), sig=JSON.stringify(m); if(sig!==namesSig){ namesSig=sig; ann.set("sayNames",m); } }
   B.voices=function(){
     var r=null, v=null; try{ r=V?V.ready():null; v=V?V.voices():null; }catch(e){}

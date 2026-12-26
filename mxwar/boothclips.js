@@ -282,6 +282,13 @@ function keyIndex(){
   KI={idx:D.idx,names:names,texts:texts}; return KI;
 }
 /* one clip of every pack that is marked for a series: asking for it loads the pack */
+/* number 40: a name of the big bank (namebank.js): its pack and its clips, known from now on like every other recording. ways = [[start, length, pitch at the start, at the end], ...] in the order Adam shouts, Eric, Adam level (a rare name has only the
+   first: his level one is then the shout, a little softer, and Eric does not say it) */
+function addName(label,file,ways){
+  if(!D.idx){ LATE.push([label,file,ways]); return; } var P=D.idx.packs, i=-1, k, C=clips(); for(k=P.length-1;k>=0&&k>P.length-400;k--) if(P[k].f===file){ i=k; break; } if(i<0){ i=P.length; P.push({f:file,ms:18000}); }
+  ["C|"+label+"!","A|"+label+",","C|"+label+","].forEach(function(u,q){ var w=ways[q], g0=0; if(!w&&q===2){ w=ways[0]; g0=-3; } if(w&&!C[u]) C[u]=[i,w[0],w[1],g0,1,w[2]||180,w[3]||130]; }); KI=null;
+}
+var LATE=[];
 function seriesKeys(s){ var c=clips(), out=[], seen={}; for(var k in c){ var i=c[k][0]; if(!seen[i]&&D.idx.packs[i]&&D.idx.packs[i].hot===s){ seen[i]=1; out.push(k); } } return out; }
 function spellOf(n){
   var m=(D.opt.spell)||(MX.RecSpell)||null, v=m&&m[n]; if(v&&typeof v==="object") v=v.say; return v&&typeof v==="string"?v:"";
@@ -501,7 +508,7 @@ function hear(cb){
 /* the page's "Hear it": a name as they will say it (the units of one line, Adam's voice), through the voice queue */
 function sayUnits(units,text,cb){ var V=g.BGVoice; if(!V||!on()||!units||!units.length) return false; var l={id:"say"+Date.now(),who:"a",text:text,say:text,units:units,tier:"T1"}; if(!hasLine(l)) return false; warm(l); try{ V.stop(); return V.speak(text,{who:"a",say:text,tier:"T1",interrupt:true,priority:2,ttl:15000,line:l,onEnd:cb||null})!=null; }catch(e){ return false; } }
 
-MX.BoothClips={init:init,ready:ready,available:available,on:on,setOn:setOn,has:has,pairOk:pairOk,sayUnits:sayUnits,hasLine:hasLine,warm:warm,warmAhead:warmAhead,play:play,stop:stop,hear:hear,canHear:canHear,plan:plan,
+MX.BoothClips={addName:addName,init:init,ready:ready,available:available,on:on,setOn:setOn,has:has,pairOk:pairOk,sayUnits:sayUnits,hasLine:hasLine,warm:warm,warmAhead:warmAhead,play:play,stop:stop,hear:hear,canHear:canHear,plan:plan,
   stats:function(){ var s=D.st; return {played:s.played,captionOnly:s.captionOnly,missing:s.missing,missingKeys:s.missingKeys.slice(),late:s.late,unloaded:s.unloaded,fetches:s.fetches,ahead:s.ahead||0,
       fetchedBytes:s.fetchedBytes,decoded:s.decoded,decodedMs:Math.round(s.decodedMs||0),evicted:s.evicted,firstMs:s.firstMs.slice(),lines:s.lines}; },
   memory:function(){ var n=0; for(var k in D.packs) if(D.packs[k].state==="ready") n++; return {bytes:used()+usedRaw(),packs:n,budget:budgetAll(),sliced:sliced(),mp3:usedRaw()}; },

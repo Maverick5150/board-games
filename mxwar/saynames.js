@@ -19,6 +19,8 @@ function lo(t){ t=String(t||"").toLowerCase(); try{ t=t.normalize("NFD"); }catch
 function load(){ if(L) return; L={}; S={}; if(NAMES) NAMES.split("|").forEach(function(n){ L[lo(n)]=n; var k=key(n); if(k&&!S[k]) S[k]=n; }); if(SOUND) SOUND.split("|").forEach(function(x){ var i=x.indexOf("="), k=x.slice(0,i); if(k&&!S[k]) S[k]=x.slice(i+1); }); }
 function find(name,say){ load(); var a=lo(name), b=lo(say); if(b){ var y=L[b]||S[key(b)]; if(y) return y; } return a?(L[a]||(b?null:S[key(a)])||null):null; }
 function exact(n){ load(); return L[lo(n)]||null; }
+/* a name of the big bank (namebank.js), known from now on; also under another spelling that is said the same */
+function learn(label,as){ load(); L[lo(as||label)]=label; var k=key(as||label); if(k&&!S[k]) S[k]=label; }
 function word(t){ return String(t==null?"":t).replace(/[^A-Za-z\u00c0-\u024f0-9' .-]/g,"").replace(/\s+/g," ").trim().slice(0,40); }
 function clean(p){ if(!p||typeof p!=="object") return null; var o={f:word(p.f),l:word(p.l),sf:word(p.sf),sl:word(p.sl)}; return o.f||o.l?o:null; }
 var PRE=/^(de|van|der|den|di|da|du|la|le|von|ten|ter|st|mc|mac)$/i;
@@ -32,7 +34,7 @@ function note0(p,bike){ var c=clean(p), v=voice(p), who=c?(c.l||c.f):""; if(!c) 
   if(!c.l&&v.first) return "Adam and Eric have this name. They will call you "+c.f+".";
   if(c.l&&v.first) return "Adam and Eric have not recorded \u201c"+c.l+"\u201d yet. They will call you "+c.f+".";
   return "Adam and Eric have not recorded \u201c"+who+"\u201d yet. They will call you the "+(bike||"home")+" rider, or pick a close name below."; }
-var API={key:key,find:find,exact:exact,clean:clean,split:split,voice:voice,note:note,spoken:spoken,list:function(){ load(); return Object.keys(L).map(function(k){ return L[k]; }); }};
+var API={key:key,find:find,exact:exact,clean:clean,split:split,voice:voice,note:note,spoken:spoken,learn:learn,list:function(){ load(); return Object.keys(L).map(function(k){ return L[k]; }); }};
 if(typeof module!=="undefined"&&module.exports) module.exports=API;
 (g.MXWar=g.MXWar||{}).SayNames=API;
 })(typeof window!=="undefined"?window:globalThis);

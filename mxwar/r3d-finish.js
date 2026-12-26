@@ -18,6 +18,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,clearDist,pfbm,rngf} from "./r3d-util.js";
 import {BIKE} from "./r3d-bike.js";
+import {lineRig,nextIn} from "./r3d-linecam.js";   /* the action camera at the line */
 import {TRK} from "./r3d-rider-pose.js";
 import {createJoy,airPose,airBike} from "./r3d-joy.js";   /* number 31: every winner his own way */
 const GL=typeof window!=="undefined"?window:globalThis;
@@ -150,8 +151,8 @@ export function createFinish(o){
   const minH=cd=>cd>=0.95?0:cd>=0.35?1.8:4.2, tight=cd=>cd>=0.95?0:cd>=0.35?0.5:1.6;
   function* pickCross(lat){
     const C=V.C, K=Co(), f=K.frame(C,0,{}), c=Math.cos(f.th), n=Math.sin(f.th), fin=V.world.fin, fa=fin.flagAt, D=S.DL, P=[], W=[]; S.fp={x:fa.x-c*fin.side*1.2,y:fa.y+2.35,z:fa.z-n*fin.side*1.2}; let best=null, bs=-1e9, all=0; for(let i=0;i<14;i++){ const d=-27+i*2.3, w=0.45+0.65*sstep(-24,-5,d); P.push(way(D+d,lat,1.1,new V3())); W.push(w); all+=w; }
-    for(const fw of [11.5,14,9,17.5]) for(const sd of [-fin.side,fin.side]) for(const off of [1.5,3,5]){ const l=sd*(f.hw+off), p=CAMS.inFloor({x:f.x+c*fw-n*l,z:f.z+n*fw+c*l}), cd=clearDist(C,p.x,p.z)-0.1; const g0=CAMS.terrainAt(p.x,p.z,f.y);
-      for(const h of [1.1,1.9,3.1,4.8]){ if(h<minH(cd)) continue; const q=CAMS.safeCam(new V3(p.x,g0+h,p.z),0.75), s=seesW(q,P,W)/all, v=9*s+(CAMS.sees(q,S.fp,0.1)?1.5:0)-over(q,P[11],Math.atan2(f.z-q.z,f.x-q.x))*0.05-(q.y-g0)*0.24-Math.abs(fw-11.5)*0.05-off*0.06-tight(cd)+(sd===-fin.side?0.45:0)-Math.max(0,1.1-(q.y-(f.y||0)))*0.5; if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,cs:sd}; } if(s>0.985) break; } yield; }
+    for(const fw of [7.5,9.5,6,12,15]) for(const sd of [-fin.side,fin.side]) for(const off of [1.15,1.8,2.8,4.5]){ const l=sd*(f.hw+off), p=CAMS.inFloor({x:f.x+c*fw-n*l,z:f.z+n*fw+c*l}), cd=clearDist(C,p.x,p.z)-0.1; const g0=CAMS.terrainAt(p.x,p.z,f.y);
+      for(const h of [0.95,1.5,2.4,3.6,4.8]){ if(h<minH(cd)) continue; const q=CAMS.safeCam(new V3(p.x,g0+h,p.z),0.6), s=seesW(q,P,W)/all, v=9*s+(CAMS.sees(q,S.fp,0.1)?1.5:0)-over(q,P[11],Math.atan2(f.z-q.z,f.x-q.x))*0.05-(q.y-g0)*0.34-Math.abs(fw-7.5)*0.16-off*0.22-tight(cd)+(sd===-fin.side?0.45:0)-Math.max(0,1.1-(q.y-(f.y||0)))*0.5; if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,cs:sd}; } if(s>0.985) break; } yield; }
     if(best){ best.from=0; for(let i=11;i>=0&&!stand(best,P[i])&&CAMS.sees(best,P[i],0.12);i--) best.from=27-i*2.3;   /* (how far before the line he comes in sight for good: at RedBud behind the lip of the last jump, 7 m) */
       best.fx=c; best.fz=n; best.lx=f.x; best.lz=f.z; best.ly=f.y||0; best.hw=f.hw; } return best; }
   /* the action shot: beside the flight (or the wheelie), a long lens a little under him */
@@ -234,12 +235,13 @@ export function createFinish(o){
   const HM={told,eye:c=>eye(c)};
   function show1(t,r){
     if(V.dir&&V.dir.on){ S.hm=true; S.bl=0; return; }
-    if(S.hm){ S.hm=false; if(S.on&&!S.done){ if(t>12.5||S.tl!=null&&!JOY.holding()&&S.ct-S.tl>7000){ S.done=true; stop("home"); return; } if(S.c2&&seen(r)&&(JOY.holding()||S.tl==null&&S.go)) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); else { S.rs=rideSide(r); S.enc=S.tl!=null; cut("winner",{type:"show",rig:rigRide}); } return; } }   /* (number 38: they are across: back to the winner, where he is now) */
+    if(S.hm){ S.hm=false; if(S.on&&!S.done){ S.done=true; stop("home"); return; } if(S.on&&!S.done){ if(t>12.5||S.tl!=null&&!JOY.holding()&&S.ct-S.tl>7000){ S.done=true; stop("home"); return; } if(S.c2&&seen(r)&&(JOY.holding()||S.tl==null&&S.go)) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); else { S.rs=rideSide(r); S.enc=S.tl!=null; cut("winner",{type:"show",rig:rigRide}); } return; } }   /* (number 38: they are across: back to the winner, where he is now) */
     if(S.done||t<T_IN) return; if(!S.on){ if(S.c1&&t<0.7&&mayShow()&&t>=T_IN){ S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),rig:rigCross}); } else if(t>0.7) S.done=true; return; }
     if(!mayShow()){ S.done=true; stop("camera"); return; }
     /* number 31: a lens that rides along may come to a bank or a bridge the man goes round slowly: a fifth of a second blind is enough */
     if(S.shot==="winner"&&r.pos){ const c=V.cam.position; S.bl=CAMS.sees({x:c.x,y:c.y,z:c.z},r.pos,0.02)?0:(S.bl||0)+clamp(S.dct,0,100); if(S.bl>200&&S.ct-S.t0>300&&S.tl!=null){ if(JOY.holding()&&S.c2){ S.bl=0; cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); return; } S.done=true; stop("blind"); return; } }
     if(JOY.holding()&&S.shot==="trick"&&t<24) return;   /* (number 31: he has stopped, or is about to: the lens stays with him until he rides off) */
+    if(S.shot==="finish"){ if(t>1.6) told(""); if(t>2.2&&nextIn(V)>4.2){ S.done=true; stop("line"); } return; }   /* (the CEO, 2026-12-26: the lens stays at the line for everybody who comes; nobody rides along with the winner) */
     const k=S.tk, jh=JOY.holding(), tj=k.k==="stop"?jh&&!JOY.standing?(k.D-(r.D||0))/Math.max(4,r.v||8):0:S.tl==null?secTo(k.D,r.D||0):-1, past=(r.D||0)-S.DL;
     if(S.shot==="finish"&&past>0){ const near=S.go||k.k==="stop"&&t>0.9&&tj<1.9&&seen(r)||(k.k==="stop"?false:k.air?(tj<0.45&&past<3?tj<0.05:tj<0.9&&seen(r)):t>0.9&&tj<0.35&&k.k!=="fist"); if(near){ if(S.c2) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); else { S.rs=rideSide(r); cut("winner",{type:"show",rig:rigRide}); } } else if(t>(S.home.length&&!JOY.way?2.0:0.95)){ if(tj>(k.k==="stop"?1.9:2.6)||k.k==="fist"||S.ride){ S.rs=rideSide(r); cut("winner",{type:"show",rig:rigRide}); } else if(S.c2&&seen(r)) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide}); } }   /* (a cut is never shorter than a second and a half) */
     else if(S.shot==="winner"&&S.c2&&(S.tl==null&&(S.go||tj<1.1&&seen(r))||k.k==="stop"&&jh&&S.ct-S.t0>1200&&tj<1.5&&seen(r))) cut("trick",{type:"show",max:6,cam:eye(S.c2),rig:rigSide});
@@ -252,7 +254,8 @@ export function createFinish(o){
   /* the crossing's frame, in angles from the lens (across: 0 = the middle of the line): the winner from his wheels to his helmet; from 2 s before the line on (w) the flagger's flag comes in at the other side of the picture and is all there 0.9 s before
      it: he rides through the checkered flag into the lens, the fires either side, the banner and the stands over him; when he is past (z) the line and the flag stay for the riders behind him */
   const yaw=(x,z,E,b)=>{ const a=Math.atan2(z-E.z,x-E.x)-b; return a>PI?a-2*PI:a<-PI?a+2*PI:a; }, vOfH=h=>2*Math.atan(Math.tan(clamp(h,0.02,2.6)/2)/asp()), hOfV=v=>2*Math.atan(Math.tan(v/2)*asp());
-  function rigCross(dt,snap,E,T,RG,sh){
+  function rigCross(dt,snap,E,T,RG,sh){ lineRig(V,S.c1,dt,snap,E,T,RG,rsW()); }
+  function rigCross0(dt,snap,E,T,RG,sh){
     const c=S.c1, q=S.fp, r=rsW(), dl=S.DL-(r.D||0), u=sstep(0,1,(sh.t||0)/4.6), p=r.pos?r.pos:a3.set(c.lx,c.ly+1,c.lz); E.set(c.x-c.fx*0.9*u,c.y+0.25*u,c.z-c.fz*0.9*u);
     const b=Math.atan2(c.lz-E.z,c.lx-E.x), dL=Math.hypot(c.lx-E.x,c.lz-E.z), w=c.from<15?1:sstep(-2,-0.9,ctS()), z=sstep(-1.5,-7,dl), ld=(r.v||0)*0.08, px=p.x+Math.cos(r.th||0)*ld, pz=p.z+Math.sin(r.th||0)*ld, vy=snap||!(dt>0)?0:clamp((p.y-K1.py)/dt,-9,9), py=p.y+(K1.vy=snap?0:fol(K1.vy,vy,0.10,dt))*0.11, dR=Math.max(2,Math.hypot(px-E.x,pz-E.z)), dF=Math.hypot(q.x-E.x,q.z-E.z), ar=yaw(px,pz,E,b), af=yaw(q.x,q.z,E,b), hr=Math.atan(1.6/dR), hf=Math.atan(FR/dF), hl=Math.atan(3.2/dL), ef=Math.atan2(q.y+FR-E.y,dF), er=Math.atan2(py+0.95-E.y,dR); K1.py=p.y;
     const pd=0.12*w*(1-z)*Math.abs(ar-af), A0=lerp(lerp(ar-hr,Math.min(ar-hr,af-hf),w),Math.min(-hl,af-hf),z)-(ar<af?pd:0), A1=lerp(lerp(ar+hr,Math.max(ar+hr,af+hf),w),Math.max(hl,af+hf),z)+(ar<af?0:pd), e0=lerp(Math.atan2(py-1.05-E.y,dR),Math.atan2(c.ly-0.4-E.y,dL),z), e1=lerp(lerp(er,Math.max(er,ef),w),ef,z);

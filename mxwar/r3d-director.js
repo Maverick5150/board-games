@@ -8,6 +8,7 @@
      3 THE LAST LAPS (late()): the fight for the transfer spot or with a person in it, once, when the leader is safe.
    createDirector({view, cams, tm, season}) -> D. Nothing is allocated per frame but at a decision (five times a second at most). */
 import {clamp,sstep} from "./r3d-util.js";
+import {lineRig,nextIn} from "./r3d-linecam.js";
 const GL=typeof window!=="undefined"?window:globalThis, PI=Math.PI, R2D=180/PI, lerp=(a,b,t)=>a+(b-a)*t;
 const FIGHT=1.6;   /* two riders within this many seconds of each other at the line are fighting */
 const LEAD=1.8, TAIL=0.75;   /* the picture at the line begins and ends (s before the first, after the last) */
@@ -41,6 +42,7 @@ export function createDirector(o){
       else if(p.place===4&&d<=1.2) add([p,n],5,"top five");
       else if(p.place===20&&P.length>24&&d<=1.2) add([p,n],5,"points");
       else if(p.place<=14&&d<=0.6) add([p,n],3.5,"close"); }
+    P.forEach(p=>{ if(p.i!==S.w) add([p],3,"home"); });   /* (everybody who comes home is seen at the line) */
     return out.sort((x,y)=>x.a-y.a); }
   const may=()=>V.mode==="race"&&CAMS.mode()==="auto", own=()=>!!(H&&H.on&&may());
   /* once a frame from r3d-finish.js (its clock), from the winner's flag on. S = its state (tm, tf, w, DL, c1 = the lens beyond the line, shot, go, on, done). True while the picture is here */
@@ -50,10 +52,10 @@ export function createDirector(o){
     if(t<0.45) return false;
     if(Math.abs(t-H.nT)>=0.2){ H.nT=t; H.F=fights(S,t); }
     const show=S.on&&!S.done, inLine=show&&S.shot==="finish";   /* (the lens at the line is on already: it simply stays) */
-    let g=null, w=0, end=-1e9, wants=[]; for(const f of H.F){ if(f.b+TAIL<t) continue; if(show&&(f.w<5||f.w<8&&S.shot==="trick"&&S.go&&S.tl==null)&&!(inLine&&f.a<2.2)) continue; const lead=H.on||inLine?LEAD+1.4:f.w>=8?LEAD+0.3:LEAD; if(f.a-lead<=t){ wants.push(f); if(f.w>w){ w=f.w; g=f; } if(f.b+TAIL>end) end=f.b+TAIL; } }
+    let g=null, w=0, end=-1e9, wants=[]; for(const f of H.F){ if(f.b+TAIL<t) continue; if(show&&(f.w<5||f.w<8&&S.shot==="trick"&&S.go&&S.tl==null)&&!(inLine&&f.a<2.2)) continue; const lead=H.on||inLine?LEAD+2.4:f.w>=8?LEAD+0.3:LEAD; if(f.a-lead<=t){ wants.push(f); if(f.w>w){ w=f.w; g=f; } if(f.b+TAIL>end) end=f.b+TAIL; } }
     if(!H.on){ if(!g) return false; const held=show?(S.ct-S.t0)/1000:CAMS.shot?+CAMS.shot.t||0:9; if(!inLine&&held<(w>=8?0.5:1.2)&&g.a>t+0.5) return false;
       if(CAMS.replaying()){ if(w<5) return false; CAMS.replayCancel("line",true); }
-      H.on=true; H.t0=t; H.k=null; H.first=g.m[0]; const sh=CAMS.shot; if(inLine&&sh&&sh.rig){ sh.rig=rig; sh.own=own; sh.subj=g.m[0]; H.soft=true; } else { H.soft=false; told("finish"); const c=S.c1; CAMS.setShot({type:"show",subj:g.m[0],victim:g.m[1]!=null?g.m[1]:null,pri:99,min:1e9,max:1e9,own,why:"home",reason:g.why,rig,cam:api.eye(c)}); }
+      H.on=true; H.t0=t; H.k=null; H.first=g.m[0]; const sh=CAMS.shot; if(inLine&&sh&&sh.rig){ sh.rig=rig; sh.own=own; sh.subj=g.m[0]; H.soft=true; } else { H.soft=false; told(""); const c=S.c1; CAMS.setShot({type:"show",subj:g.m[0],victim:g.m[1]!=null?g.m[1]:null,pri:99,min:1e9,max:1e9,own,why:"home",reason:g.why,rig,cam:api.eye(c)}); }
       H.log.push([+t.toFixed(2),"line",g.why,g.m.map(i=>V.rs[i].seat),+g.a.toFixed(2),+g.b.toFixed(2)]); }
     else if(g){ const sh=CAMS.shot; if(sh&&sh.own===own) sh.subj=near(wants,t); const l=H.log[H.log.length-1]; if(l&&(l[2]!==g.why||l[3][0]!==V.rs[g.m[0]].seat)&&g.a>t-0.2) H.log.push([+t.toFixed(2),"stay",g.why,g.m.map(i=>V.rs[i].seat),+g.a.toFixed(2),+g.b.toFixed(2)]); }
     H.m.length=0; for(const f of wants) for(const i of f.m) if(H.m.indexOf(i)<0) H.m.push(i);
@@ -63,7 +65,8 @@ export function createDirector(o){
   function off(t,why,told){ H.on=false; H.log.push([+t.toFixed(2),"back",why]); const S=H.S; if(S.on&&!S.done) return; told(""); CAMS.pickShot(true); }
   /* the lens beyond the line looks back up the road: everybody who is fighting, from his wheels to his helmet, and the line itself as they come near it; when they are across it stays on the line for the next */
   const wr=a=>a>PI?a-2*PI:a<-PI?a+2*PI:a, K={x:0,y:0,z:0,f:0};
-  function rig(dt,snap,E,T,RG,sh){
+  function rig(dt,snap,E,T,RG,sh){ lineRig(V,H.S.c1,dt,snap&&!H.soft,E,T,RG,null); }   /* (one lens for all of it: r3d-linecam.js) */
+  function rig0(dt,snap,E,T,RG,sh){
     const S=H.S, c=S.c1, t=(S.ct-S.tf)/1000, asp=V.W/Math.max(1,V.H), hOfV=v=>2*Math.atan(Math.tan(v/2)*asp), vOfH=h=>2*Math.atan(Math.tan(clamp(h,0.02,2.6)/2)/asp);
     E.set(c.x-c.fx*0.9,c.y+0.25,c.z-c.fz*0.9); const b=Math.atan2(c.lz-E.z,c.lx-E.x), dL=Math.max(3,Math.hypot(c.lx-E.x,c.lz-E.z)); let a0=9, a1=-9, e0=9, e1=-9, dn=1e9;
     for(let q=0;q<H.m.length;q++){ const i=H.m[q], r=V.rs[i], p=r&&r.pos; if(!p||r.gone) continue; const R=S.tm.r[r.seat], ti=R&&R.fin?(R.fin.t-S.tf)/1000:t+1; if(t>ti+0.30) continue; const d=Math.max(2,Math.hypot(p.x-E.x,p.z-E.z)); if(d>75) continue; const a=wr(Math.atan2(p.z-E.z,p.x-E.x)-b), h=Math.atan(1.5/d); if(Math.abs(a)>1.1) continue; a0=Math.min(a0,a-h); a1=Math.max(a1,a+h); e0=Math.min(e0,Math.atan2(p.y-1.05-E.y,d)); e1=Math.max(e1,Math.atan2(p.y+1.0-E.y,d)); dn=Math.min(dn,d); }
@@ -74,7 +77,7 @@ export function createDirector(o){
     if(snap){ K.x=ax; K.y=ay; K.z=az; K.f=want; } else if(dt>0){ const u=H.soft&&t-H.t0<1?0.26:0.14, f=1-Math.exp(-dt/u); K.x+=(ax-K.x)*f; K.y+=(ay-K.y)*f; K.z+=(az-K.z)*f; K.f+=(want-K.f)*(1-Math.exp(-dt/(u+0.08))); }
     T.set(K.x,K.y,K.z); RG.fov=clamp(K.f,9.5,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
   /* is somebody about to be shown at the line within s seconds? (no replay is begun over him) */
-  function soon(s){ if(!V.finished||!H||H.S.late) return false; const t=(H.S.ct-H.S.tf)/1000; if(H.on) return true; for(let i=0;i<P.length;i++) if(P[i].t>t&&P[i].t<t+s&&(isMe(P[i].i)||cuts().indexOf(P[i].place)>=0)) return true; return H.F.some(f=>f.w>=5&&f.a>t&&f.a<t+s); }
+  function soon(s){ if(!V.finished||!H||H.S.late) return false; const t=(H.S.ct-H.S.tf)/1000; if(H.on||nextIn(V)<2.6) return true; for(let i=0;i<P.length;i++) if(P[i].t>t&&P[i].t<t+s&&(isMe(P[i].i)||cuts().indexOf(P[i].place)>=0)) return true; return H.F.some(f=>f.w>=5&&f.a>t&&f.a<t+s); }
 
   /* ================ 2 WHAT THE PICTURE MISSED ================ */
   /* race3d.js, as the tower's order changes: was = the seats before, ord = the riders now. Every pass that means something becomes a moment (CAMS.rpEvent "pass"): on a person or by him, into the places that move on, into the first five, by a rival */

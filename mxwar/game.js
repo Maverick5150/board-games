@@ -293,6 +293,9 @@ function sayProf(i){ var nm=sayName(i), S=MX.SayNames; if(!S||!nm) return {f:"",
 function sayBlock(i){ if(!MX.SayNames) return ""; var p=sayProf(i), inp=function(k,lab,ph){ return '<label>'+lab+'<input class="bg-input" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="'+k+'" data-i="'+i+'" value="'+esc(p[k]||"")+'" placeholder="'+ph+'"></label>'; };
   return '<div class="mx-sayb" data-sayb="'+i+'"><button type="button" class="mx-sayb__t bg-focus" data-syt="'+i+'" aria-expanded="false"><span><b>How do you say your name?</b><small data-sys="'+i+'">'+esc(sayShort(p,i))+'</small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>'+
     '<div class="mx-sayb__b" hidden><div class="mx-rx">'+inp("f","First name","First")+inp("l","Last name","Last")+'</div><div class="mx-rx">'+inp("sf","First sounds like","MAV-er-ick")+inp("sl","Last sounds like","COO-per")+'</div><p data-syn="'+i+'" aria-live="polite">'+esc(sayNote(p,i))+'</p>'+(MX.SayClose?MX.SayClose.html("solo",i):'<button type="button" class="bg-btn bg-btn--secondary bg-btn--block" data-syh="'+i+'">Hear it</button>')+'</div></div>'; }
+/* number 40: the names of the people at home out of the big bank (namebank.js): asked for when the page opens, when a race day starts and when a saved one comes back */
+function bankNames(){ if(!MX.NameBank) return; var L=G&&!setupShown()?G.humans.map(function(id){ return G.riders[id].name; }):humanNames(cfg.humans); MX.NameBank.ensure(L.map(function(n){ return (MX.Booth&&MX.Booth.say.prof?MX.Booth.say.prof(n):null)||n; })); }
+if(MX.NameBank) MX.NameBank.onNew(function(){ for(var i=0;i<cfg.humans;i++) try{ sayPaint(i); }catch(e){} });
 /* Hear it and Save, and the closest recorded names for a name nobody recorded (sayclose.js, the same row as on the phones of Party Mode); with this device's own voice Hear it says the name as before */
 if(MX.SayClose) MX.SayClose.host("solo",{old:function(i){ if(recVoice()) return false; sayHear(i); return true; },save:function(p,cb,i){ var nm=sayName(i); if(nm&&MX.Booth&&MX.Booth.say.setProf) MX.Booth.say.setProf(nm,p); sayPaint(i,p); cb("Saved in the game. "+sayShort(p,i)+"."); }});
 function recVoice(){ var C=MX.BoothClips; try{ return !!(C&&C.on&&C.on()); }catch(e){ return false; } }
@@ -319,6 +322,7 @@ function mountNames(){
   nc.addEventListener("input",function(e){ var t=e.target; if(!t.getAttribute||!t.getAttribute("data-sy")) return; var i=+t.getAttribute("data-i"), o=sayRead(i); if(MX.Booth&&MX.Booth.say.setProf) MX.Booth.say.setProf(sayName(i),o); sayPaint(i,o); });
   nc.addEventListener("change",function(e){ var t=e.target; if(t.getAttribute&&t.getAttribute("data-rx")==="bike") setTimeout(function(){ sayPaint(+t.getAttribute("data-i")); },0); });
   nc.addEventListener("click",function(e){ var q=e.target.closest?e.target.closest("[data-syt],[data-syh]"):null; if(!q) return; if(q.hasAttribute("data-syh")){ sayHear(+q.getAttribute("data-syh")); return; } var y=q.getAttribute("aria-expanded")!=="true"; q.setAttribute("aria-expanded",String(y)); q.nextElementSibling.hidden=!y; });
+  setTimeout(function(){ try{ bankNames(); }catch(e){} },1500);
   nc.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("button[data-free]"); if(!b) return; var i=+b.getAttribute("data-i"), n=b.getAttribute("data-free"); rx(i).num=n; writeRiders();
     var inp=nc.querySelector('input[data-rx="num"][data-i="'+i+'"]'); if(inp) inp.value=n; syncNums(); focusIn(inp); });
 }
@@ -897,7 +901,7 @@ function loadSaved(d){
   S.upgrade(d.G);   /* mxlaps: a save made with the battle lengths races on at the real lengths (short -> Half length) */
   var bad=S.check(d.G); if(bad.length) throw new Error("save fails its check: "+bad[0]);
   gen++; clearTimeout(timer); busy=false; intent=0; skipQ=false;
-  G=d.G; var c=d.cfg||{}; for(var k in c) if(Object.prototype.hasOwnProperty.call(cfg,k)) cfg[k]=c[k];
+  G=d.G; setTimeout(function(){ try{ bankNames(); }catch(e){} },600); var c=d.cfg||{}; for(var k in c) if(Object.prototype.hasOwnProperty.call(cfg,k)) cfg[k]=c[k];
   annNew(d.ann&&d.ann.v===1?d.ann:null);   /* the announcers: a fresh commentator with the memory this save kept (an older save has none) */
   cfg.length=RD.MODE_OF[cfg.length]||"real";
   cfg.speed=normSpeed(cfg.speed); setSpeedSeg(); cfg.skill=normSkill((G.o&&G.o.skill)||cfg.skill); setSkillSeg(); setAuto(cfg.auto);
@@ -1016,7 +1020,7 @@ function startSeason(){
     if(my!==gen) return;
     var B=BG(); if(B&&B.toast&&B.toast.hide) B.toast.hide();
     try{ G=S.newSeason(D,IDX,seasonOpts(),humanList()); }catch(e){ toast("This season can't be raced: "+e.message); return; }
-    resetUI(); ui.rid=recId(); recMs=0; recOn(); ui.view="season"; annNew(null);
+    try{ bankNames(); }catch(e){} resetUI(); ui.rid=recId(); recMs=0; recOn(); ui.view="season"; annNew(null);
     /* [bcast] */ if(!BCM) Sound.music(GAME); /* [/bcast] */
     save(); showSetup(false); setView("season"); armBack();
     focusTV($("goBtn"));
