@@ -1319,6 +1319,9 @@ function create(o){
     if(now!=null) A.now=now;
     if(A.paused) return;
     var b=A.booth, t=A.now;
+    lineScan();   /* n16: the inside and outside lines */
+    homeScan();   /* number 41: second, third and the close ones as they cross the line */
+    A.q.forEach(function(x){ if(!x.wait||x.after!=null) return; var w=inRace(x,x.wait); if(w>0){ x.wait=null; x.due=t; x.exp=t+x.ttlMs; } else if(w<0) x.exp=t; else { x.due=t+250; x.exp=t+x.ttlMs+250; } });   /* a line about a finish waits until it has happened (homeRows): > 0 = now, 0 = not yet, < 0 = it never will */
     A.q=A.q.filter(function(x){ if(x.after==null&&x.exp<=t){ resolveAfter(x.id); return false; } return true; });
     if(A.race&&A.race.gated&&!A.race.flagged) clockCheck();
     var due=A.q.filter(function(x){ return x.after==null&&x.due<=t; });
@@ -3255,6 +3258,7 @@ function create(o){
           var tpi=q("track_pass",{ctx:trackPassCtx(e,b,tp2),due:Math.max(A.now,screenAt(tp2)+400),ttl:5,pri:2,subj:[e.a],story:"pass",followP:L>=40000?0.2:0}); if(tpi){ tpi.passPos=e.pos; tpi.passD=e.d; }
         });
     }
+
     /* outs (no crash: an empty hand), a dead heat, the spare cards */
     (r.outQ||[]).forEach(function(oq){ q("out_of_cards",{ctx:outCtx(oq),due:t0+L*0.45,ttl:8,pri:1}); }); r.outQ=[];
     if(r.dead){ q("deadlock",{ctx:deadCtx(r.dead),due:t0+Math.min(L*0.3,4000),ttl:8,pri:1}); }
@@ -3425,6 +3429,80 @@ function create(o){
       return c;
     };
   }
+  /* ---------------- n16: the inside and outside lines (the CEO: "take the inside or the outside ... a smart rider will be patient, and wait for his move, and then boom") ----------------
+     The model's tries (racecraft.js: ev {e:"try", a, d, kind, res: 0 near miss | 1 made | 2 fall, t, t0, x, wait} and {e:"wide", s, t, kind, press}) are called as they happen, by their kind: the look 1.5 s before
+     the move, the move itself (line_go), how it ended (line_end: made, a near miss, the door shut, a fall) and a man's mistake (line_wide). Only for riders who matter (a person at home, the podium, a transfer spot,
+     a move that took a long wait), at most 1 / 2 / 3 a lap by the lap's length, never two inside 6 s, never over a bigger call (they are the second tier). A made move takes the place of the pass call
+     (the pass call is its fallback) and says the place. The kinds are the event's own kinds (a try that raced.js reports as "outside" is called as the outside). */
+  var LINEK={inside:"inside",outside:"outside",under:"under",wide:"under",triple:"triple",whoops:"whoops",gas:"gas"};
+  function lineMatter(e,s,d,clk,lapR){
+    var r=A.race, T=TMm(), sc=0, rows=null;
+    if(isHumanSeat(s)||(d!=null&&isHumanSeat(d))) sc=4;
+    try{ var lim=T.clockLimit(A.R); if(!(isFinite(lim)&&clk>lim)) rows=liveRows(clk); }catch(x){ rows=null; }
+    if(rows){ var ra=rowOf(rows,s), rd=d!=null?rowOf(rows,d):ra; if(!onTrack(ra)||!onTrack(rd)) return 0;
+      var pl=Math.min(ra.place,rd.place);
+      if(pl<=3) sc=Math.max(sc,3); else if(r.cut>0&&pl>=r.cut-1&&pl<=r.cut+1) sc=Math.max(sc,2); else if(pl<=5||(pl<=8&&e.wait!=null&&e.wait>=lapR)) sc=Math.max(sc,1); }
+    if(e.wait!=null&&e.wait>=1.8*lapR) sc=Math.max(sc,2);
+    return sc;
+  }
+  function lineCtx(ev,e,b,mode,lapR){
+    return function(){
+      var r=A.race, T=TMm(); if(!r||!T) return null;
+      var cl=rclock(); if(cl==null) return null;
+      var wide=mode==="wide", t0=wide?e.t:e.t0;
+      if(mode==="end") cl=Math.max(cl,Math.round(e.t)+500);
+      else if(mode==="look"?cl>t0+400:mode==="go"?cl>(e.res===1?e.t:t0+4000):cl>e.t+9000) return null;   /* (the moment has gone by) */
+      var lim=T.clockLimit(A.R); if(isFinite(lim)&&cl>lim) return null;
+      var rows=liveRows(cl); if(!rows) return null;
+      var sa=wide?e.s:e.a, ra=rowOf(rows,sa), rd=wide?null:rowOf(rows,e.d); if(!onTrack(ra)||(!wide&&!onTrack(rd))) return null;
+      var c=talkBase("pass",cl,rows), sl=c.slots, t=c.tags, ia=seatId(sa), idd=wide?null:seatId(e.d);
+      c.facts.ev=ev; c.facts.seats=wide?[sa]:[e.a,e.d]; c.facts.lap=b; c.facts.named=wide?[ia]:[ia,idd]; c.facts.livePlace=ra.place;
+      riderSlots(sl,ia); if(idd!=null) riderSlots(sl,idd,"other");
+      var kt=LINEK[e.kind]; if(kt) t[kt]=1; if(wide&&e.press) t.press=1;
+      if(!wide){ if(mode==="end"){ if(e.res===1) t.made=1; else if(e.res===2) t.fall=1; else { t.near=1; if(e.kind==="inside") t.door=1; } }
+        if(e.back&&(mode==="go"||e.res===1)) t.back=1;
+        if(e.wait!=null&&e.wait>=0.8*lapR) t.w1=1; if(e.wait!=null&&e.wait>=1.8*lapR) t.w2=1; }
+      if(mode==="end"&&e.res===1&&ra.place<=10){ sl.place=ordV(ra.place); t.pl=1; c.only="pl"; }
+      if(isHumanSeat(sa)){ t.you=1; sl.you=nameRec(ia).full; c.human=true; c.onlyYou=(mode!=="end"||!e.goSaid); c.nameAlways=true; } else if(!wide&&isHumanSeat(e.d)) c.human=true;
+      if(mode==="end"){ if(e.goSaid) t.go=1; else t.nm=1; } if(mode==="go") c.done=function(){ e.goSaid=1; };
+      c.story={kind:"pass",riders:wide?[sa]:[e.a,e.d]};
+      return c;
+    };
+  }
+  function lineScan(){   /* every tick: the beats the model has written since the last look (the model is ahead of the picture by a few seconds) */
+    var r=A.race, R=A.R; if(!r||!R||!R.tm||!R.tm.rc||!R.tm.ev||!r.gated||r.done||r.flagged||!TMm()) return;
+    var k=R.tm.k; if(r.lineK===k) return; r.lineK=k; var b=Math.max(1,r.lap|0), L=lapLen(b); if(!(L>=15000)) return;
+    try{ lineCalls(b,L); }catch(lx){ if(o.debug) throw lx; } }
+  function lineCalls(b,L){
+    var r=A.race, R=A.R, tm=R.tm, lapR=(tm.p>0?tm.p:60)*1000, cap=L>=90000?3:L>=40000?2:1, tk=r.tryK|0, mx=tk, evs=[], list=[], st=r.lineSt; if(!st||st.b!==b) st=r.lineSt={b:b,n:0,taken:{}}; var taken=st.taken;
+    tm.ev.forEach(function(bk){ if(bk.k<=tk) return; if(bk.k>mx) mx=bk.k; (bk.ev||[]).forEach(function(e){ if(e.e==="try"||e.e==="wide") evs.push(Object.assign({},e)); }); });
+    r.tryK=mx; if(!evs.length) return;
+    evs.forEach(function(e){ if(e.e==="try"&&e.res===1){ var m=r.lineMade; if(m&&m.a===e.d&&m.d===e.a&&e.t-m.t<lapR*1.5) e.back=1; r.lineMade={a:e.a,d:e.d,t:e.t}; } });
+    evs.forEach(function(e){ var w=e.e==="wide", s=w?e.s:e.a, d=w?null:e.d, sc=lineMatter(e,s,d,w?e.t:e.t0,lapR); if(w){ if(!e.press) return; sc=Math.min(sc,2); } if(sc>=(e.res===0?3:1)) list.push({e:e,s:s,d:d,sc:sc}); });
+    list.sort(function(x,y){ return y.sc-x.sc||x.e.t-y.e.t; });
+    r.lineDue=r.lineDue||[];
+    var far=function(due){ return r.lineDue.every(function(z){ return Math.abs(z-due)>=6000; }); };
+    list.forEach(function(x){
+      if(st.n>=cap||taken[x.s]||(x.d!=null&&taken[x.d])) return;
+      var e=x.e, wide=e.e==="wide", tS=wide?e.t:e.t0, due=screenAt(wide?e.t:tS)+300, endDue=wide?due:screenAt(e.t)+500, it=null, hasGo=false;
+      if(!(due>=A.now-200)&&(wide||e.res!==1)) return;   /* it is over already */
+      if(!wide&&e.res===1&&due<A.now-200) due=A.now;
+      if(!far(wide||e.res!==1?due:Math.max(due,endDue))) return;
+      var tp=null; if(!wide&&e.res===1) A.q.forEach(function(z){ if(z.ev==="track_pass"&&z.subj&&z.subj[0]===e.a&&z.passD===e.d) tp=z; });
+      var hash=(e.a|0)*7+(e.d|0)*13+b, fp=L>=40000?0.4:0.2;
+      if(wide){ it=q("line_wide",{role:"C",ctx:lineCtx("line_wide",e,b,"wide",lapR),due:due,ttl:5,pri:1,subj:[x.s],story:"pass",followP:e.press?fp:0}); if(it) r.lineDue.push(due); }
+      else {
+        if(x.sc>=3&&hash%2===0&&due-1500>A.now+300){ var lk=q("line_look",{role:"C",ctx:lineCtx("line_look",e,b,"look",lapR),due:due-1500,ttl:3,pri:1,subj:[x.s],story:"pass"}); if(lk) r.lineDue.push(due-1500); }
+        var gi=null; if(x.sc>=2&&due>=A.now-200&&(e.res!==1||endDue-due>=1800||hash%3===0)){ gi=q("line_go",{role:"C",ctx:lineCtx("line_go",e,b,"go",lapR),due:due,ttl:4,pri:2,subj:[x.s],story:"pass"}); if(gi){ r.lineDue.push(due); hasGo=true; } }
+        var ed=hasGo?Math.max(endDue,due+2600):Math.max(endDue,A.now);
+        var opt={role:"C",ctx:lineCtx("line_end",e,b,"end",lapR),due:ed,ttl:10,pri:2,subj:[x.s],story:"pass",followP:e.res===1?fp:0.15};
+        if(gi){ opt.after=gi.id; opt.delay=250; }
+        if(tp) opt.alt={ev:"track_pass",role:"C",ctx:tp.ctx};
+        it=q("line_end",opt); if(it){ r.lineDue.push(ed); if(tp){ it.passPos=tp.passPos; it.passD=tp.passD; dropQ(function(z){ return z===tp; }); } } }
+      if(it||hasGo){ st.n++; taken[x.s]=1; if(x.d!=null) taken[x.d]=1; }
+    });
+    if(r.lineDue.length>12) r.lineDue.splice(0,r.lineDue.length-12);
+  }
   function youCtx(m){
     var r=A.race, b=r.lap;
     return function(){ if(!stillAt(m.s,m.p)) return null; var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(m.s); c.facts.ev=m.d>0?"you_up":"you_down"; c.facts.rid=id; c.facts.place=m.p; c.facts.from=m.p0; c.facts.lap=b; c.facts.named=[id];
@@ -3541,6 +3619,31 @@ function create(o){
   }
 
   /* ---------------- the flag and after ---------------- */
+  /* A FINISH IS CALLED WHEN IT HAS HAPPENED (the CEO, 2026-12-26: "Announcers are saying that someone who was 38 seconds behind the leader finishes 7th when they didn't even cross the finish line yet, and they ended up
+     finishing 8th"): the flag event comes as the WINNER crosses the line and brings the running order of that second; everybody else is still riding. homeRows() = the order now, on the clock the picture is at (the final
+     classification once the race is done); a place is a finish when the man is over the line and nobody ahead of him in the order is still riding: from then on it cannot change. An old race (not a beat race) is decided at the flag. */
+  function homeRows(){
+    var r=A.race, R=A.R, T=TMm(); if(!r||!T||!R.tm||R.tm.v!==4) return null;
+    var m=r._home; if(m&&m.now===A.now&&m.done===r.done) return m.rows;
+    var rows=null, pc, c;
+    try{ if(r.done) rows=T.standings(R).map(function(x){ return {s:x.s,dnf:x.dnf||null,ft:x.dnf?null:1}; });
+      else { pc=pageClock(); c=pc?pc.t:(R.tm.flag!=null&&r.flagAt!=null?R.tm.flag+Math.max(0,A.now-r.flagAt):null); rows=c==null?null:T.walker(R).rows(c); } }catch(e){ if(o.debug) throw e; rows=null; }
+    r._home={now:A.now,done:r.done,rows:rows}; return rows;
+  }
+  function homePlace(s){ var L=homeRows(), i; if(!L) return 0; for(i=0;i<L.length;i++){ if(L[i].dnf) return -1; if(L[i].ft==null) return 0; if(L[i].s===s) return i+1; } return 0; }   /* 0 = not yet; -1 = he does not finish */
+  function isBeat(){ var T=TMm(); return !!(T&&A.R.tm&&A.R.tm.v===4); }
+  /* number 41: after the winner the camera stays at the line and the men behind him are called as they cross it: second, third, and a finish decided by a bike length (two of them a race at most). A line that comes too late is not said */
+  function homeScan(){
+    var r=A.race; if(!r||!r.flagged||r.homeEnd||!isBeat()) return; if(r.done||r.skipped||r.left){ r.homeEnd=true; return; }
+    var L=homeRows(), i, x, pl, gap, cl; if(!L||!L.length||L[0].ft==null) return; var H=r.home||(r.home={n:1,close:0,said:{}});
+    for(i=H.n;i<L.length;i++){ x=L[i]; if(x.dnf){ r.homeEnd=true; return; } if(x.ft==null) return;
+      H.n=i+1; pl=i+1; gap=x.ft-L[i-1].ft; cl=gap>=0&&gap<350; if(!(pl<=3||(cl&&pl<=10&&H.close<2))) continue; if(cl&&pl>3) H.close++;
+      homeQ(r,x.s,pl,cl,H,x.ft,gap); }
+    r.homeEnd=true; }
+  function homeQ(r,s,pl,cl,H,ft,gap){
+    q("home_call",{role:"C",due:A.now,ttl:pl<=3?6:3,post:true,story:"checkered",ctx:function(){ var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(s), n=nameRec(id); if(!n) return null;
+      c.facts.ev="home_call"; c.facts.race=r.key; c.facts.rid=id; c.facts.place=pl; c.facts.named=[id]; riderSlots(sl,id); if(n.human){ t.you=1; c.human=true; } t[pl===2?"p2":pl===3?"p3":pl<=10?"good":"rest"]=1; if(cl) t.close=1; if(gap>8000) t.far=1; var pc=pageClock(); if(!pc||pc.t-ft<2500) t.now=1;   /* "crosses the line" only while he does */
+      c.nameAlways=true; H.said[s]=pl; c.story={kind:"checkered",riders:[s]}; return c; }}); }
   function onFlag(e){
     var r=A.race; if(!r) return;
     r.flagged=true;
@@ -3558,6 +3661,11 @@ function create(o){
     r.flagItem=ck?ck.id:null;
     var wl=q("winner_line",{ctx:winnerCtx(order),due:at,after:ck?ck.id:null,delay:2500,ttl:20,post:true});
     var rr=q("result_rundown",{role:"C",ctx:rundownCtx(order,false),due:at,after:wl?wl.id:(ck?ck.id:null),delay:700,ttl:20,post:true});
+    if(isBeat()){   /* the first three are read out when the third is home; every person's own finish as he crosses the line, with the place he really has then */
+      if(rr) rr.wait=function(){ var L=homeRows(); if(!L) return A.race.done?1:0; for(var i=0;i<3&&i<L.length;i++) if(!L[i].dnf&&L[i].ft==null) return 0; return 1; };
+      order.filter(isHumanSeat).forEach(function(s){ if(s===order[0]) return;   /* (the winner has just been called by his name) */
+        var iy=q("result_rundown",{role:"A",ctx:rundownCtx(order,true,s),due:at,ttl:12,post:true}); if(iy) iy.wait=function(){ var pl=homePlace(s), H=A.race&&A.race.home; return pl>0&&H&&H.said[s]?-1:pl; }; });   /* (he has just been called home by Adam: not twice) */
+      r.postTail=rr?rr.id:(wl?wl.id:(ck?ck.id:null)); return; }
     var hasHuman=order.some(isHumanSeat), ry=hasHuman?q("result_rundown",{role:"A",ctx:rundownCtx(order,true),due:at,after:rr?rr.id:null,delay:500,ttl:20,post:true}):null;
     r.postTail=ry?ry.id:rr?rr.id:(wl?wl.id:(ck?ck.id:null));
   }
@@ -3609,15 +3717,16 @@ function create(o){
     var RG=Gs.round; if(RG&&RG.ri===rri) RG.races.forEach(function(x){ if(x.st<0&&x.res&&x.res[0]===id&&x.key!==key) n++; });
     return n;
   }
-  function rundownCtx(order,youOnly){
+  function rundownCtx(order,youOnly,me){
     var r=A.race, R=A.R;
-    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags;
+    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags, hl=isBeat()?homeRows():null; if(hl&&hl.length) order=hl.map(function(x){ return x.s; });   /* (the order as it is now, not as it was when the winner came in) */
+      if(me!=null&&homePlace(me)<1) return null;
       if(youOnly&&!order.some(isHumanSeat)) return null; if(youOnly) c.onlyYou=true; else if(REC) c.nameAlways=true;   /* (number 28: the first three are read out, also when the winner's name has just been said) */ c.facts.ev="result_rundown"; c.facts.race=r.key; c.facts.order=order.slice(0,3).map(seatId); c.facts.named=c.facts.order.slice();
       ["p1","p2","p3"].forEach(function(k,i){ if(order[i]!=null) sl[k]=nameRec(seatId(order[i])).full; });
       if(r.isFinal&&(r.motos||1)===1) t.podiumrace=1;
       if(order[2]!=null){ sl.last3=nameRec(seatId(order[2])).last; t.podium3=1; if(isHumanSeat(order[2])) c.human=true; }
       var dn=R?order.filter(function(s){ return R.r[s].dnf&&R.r[s].dnf.why==="crash"; }):[]; if(dn.length){ t.dnf=1; sl.riders=listV(dn.map(seatId),true); c.facts.dnf=dn.map(seatId); }
-      var hs=order.filter(isHumanSeat); if(hs.length){ t.you=1; sl.you=nameRec(seatId(hs[0])).full; sl.place=ordV(order.indexOf(hs[0])+1); c.facts.you=seatId(hs[0]); c.facts.place=order.indexOf(hs[0])+1; if(REC){ if(c.facts.place===1) t.youwin=1; else if(c.facts.place>22) t.youdeep=1; if(youOnly&&c.facts.place<=3&&A.hist.slice(-3).some(function(x){ return x.ev==="result_rundown"&&x.race===r.key; })) return null; } }   /* (Wes has just read him out among the first three) */
+      var hs=me!=null?[me]:order.filter(function(s){ return isHumanSeat(s)&&!(R&&R.r[s]&&R.r[s].dnf); }); if(!hs.length&&youOnly) return null; if(hs.length){ t.you=1; sl.you=nameRec(seatId(hs[0])).full; sl.place=ordV(order.indexOf(hs[0])+1); c.facts.you=seatId(hs[0]); c.facts.place=order.indexOf(hs[0])+1; if(REC){ if(c.facts.place===1) t.youwin=1; else if(c.facts.place>22) t.youdeep=1; if(youOnly&&c.facts.place<=3&&A.hist.slice(-3).some(function(x){ return x.ev==="result_rundown"&&x.race===r.key; })) return null; } }   /* (Wes has just read him out among the first three) */
       c.story={kind:"podium",riders:order.slice(0,3)}; return c; };
   }
   function onRaceDone(e,watched){

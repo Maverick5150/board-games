@@ -14,7 +14,11 @@ import {styleOf,digit} from "./r3d-riding.js";
 const LEAD=0.36, RATE=2.15;   /* the follower's lag (s); how fast a planned line may cross the track (m/s) */
 /*            way in  turn1  at   turn2  at    out */
 const WAY={ M:[-0.32,-0.38,0.35,-0.36,0.70,-0.30], R:[-0.05, 0.08,0.35, 0.06,0.70,-0.10], B:[-0.55,-0.88,0.38,-0.90,0.72,-0.72], I:[0.20,0.86,0.40,0.84,0.66,0.25],
-            C:[-0.80,-0.72,0.36, 0.35,0.78, 0.62], S:[-0.50,-0.66,0.42, 0.22,0.74, 0.12], D:[0.55,0.82,0.30,0.10,0.70,-0.62] };
+            C:[-0.80,-0.72,0.36, 0.35,0.78, 0.62], S:[-0.50,-0.66,0.42, 0.22,0.74, 0.12], D:[0.55,0.82,0.30,0.10,0.70,-0.62],
+            /* number 16 (a race whose model rides the lines, tm.rc.v===2): O round the outside, high on the berm, gas on, he is out ahead; N the dive that is given up (in beside him, then back in line); W a mistake: wide in the turn */
+            O:[-0.60,-0.84,0.38,-0.88,0.72,-0.40], N:[0.40,0.78,0.30,0.00,0.62,-0.35], W:[-0.35,-0.95,0.36,-1.00,0.70,-0.85] };
+const TRY=["whoops","triple","gas","inside","under","wide","outside"];   /* the kinds of racecraft.js (index = KIND): the picture needs the last four */
+const SEP_IN=2.0, SEP_OUT=2.3;   /* two bikes side by side in a turn: the gap between their lines (m) */
 const KS=["M","R","B","I","C","S"], W=new Float64Array(6);
 
 /* the turns of a course (once a course) */
@@ -78,6 +82,28 @@ export function createLines(o){
     if(Y.ls<0){ G.e=0; if(Y.blue&&calm&&t>=Y.lq){ Y.ls=t; Y.lq=1e9; const B=Y.on?Y.sd:0; G.s=(B||(r.lat>0?1:-1))>0?-1:1; } }   /* (over the shoulder on the open side) */
     if(Y.ls>=0){ const u=t-Y.ls; G.t=u; G.e=sstep(0,0.20,u)*(1-sstep(0.62,0.92,u)); if(u>0.95||u<0){ Y.ls=-1; Y.lt=t; G.e=0; if(Y.blue&&!Y.l2){ Y.l2=true; Y.lq=t+1.1; } } }
     if((G.e>0.002||G.rx>0.01)&&!st.trk){ st.ges=G; st.toOK=false; Y.mine=1; } else if(Y.mine){ Y.mine=0; if(st.ges===G) st.ges=null; } }
+
+  /* ---- NUMBER 16: THE LINE THE MODEL CHOSE (racecraft.js, tm.rc.v===2). A try of the kind inside / outside / under / wide is the model's: who, which kind, how it ends (res 0 near miss, 1 made, 2 fall), when it started
+     (t0) and when it ended (t1; open = not yet), in which turn (tn: the index in MX.Craft.turns, = the index of the turns found here; when the record has none, the turn nearest to the place x of the try). ---- */
+  function rcTm(){ const tm=o.tm&&o.tm(); return tm&&tm.rc&&tm.rc.v===2?tm:null; }
+  function recsOf(tm,seat){ const out=[], seen={};
+    const push=(a,d,kind,res,t0,t1,tn,x)=>{ if(a!==seat&&d!==seat) return; if(kind!=="inside"&&kind!=="outside"&&kind!=="under"&&kind!=="wide") return; const key=a+"|"+d+"|"+t0; if(seen[key]) return; seen[key]=1; out.push({a:a,d:d,kind:kind,res:res|0,t0:t0,t1:t1,tn:tn,x:x}); };
+    const E=tm.ev||[]; for(let i=0;i<E.length;i++){ const L=E[i].ev||[]; for(let q=0;q<L.length;q++){ const e=L[q]; if(e.e!=="try") continue; push(e.a,e.d,e.kind,e.res,e.t0!=null?e.t0:e.t,e.res===2?(e.t0!=null?e.t0:e.t)+4000:e.t,e.tn,e.x); } }
+    const R=tm.r||[]; for(let a=0;a<R.length;a++){ const at=R[a]&&R[a].at; if(at) push(a,at[0],TRY[at[2]],at[3],at[4],null,at[8],at[5]); }
+    return out; }
+  /* the turn a try belongs to: its own tn; none given: the turn that holds its place (or lies next to it) */
+  function turnOfRec(C,rec){ if(rec.tn!=null) return rec.tn; if(rec.x==null||!o.dOf) return -1; let D=0; try{ D=o.dOf(rec.x/1e5); }catch(e){ return -1; } if(!(D>=0)) return -1; let bj=-1, bd=1e9;
+    for(let j=0;j<T.length;j++){ const K=T[j], u=Co.wrap(C,D-K.a), dd=u<=K.len?0:Math.min(u-K.len,C.L-u); if(dd<bd){ bd=dd; bj=j; } } return bd<30?bj:-1; }
+  /* which try of the model is on in this turn for this rider, and what each of the two rides then: {k, pk, att, rec, other} or null */
+  function rcPick(C,r,j,tMid){ const tm=rcTm(); if(!tm) return null; const L=recsOf(tm,r.seat); let best=null;
+    for(let i=0;i<L.length;i++){ const rec=L[i], t1=rec.t1==null?rec.t0+12000:rec.t1; if(tMid<rec.t0-1500||tMid>t1+2500) continue; if(turnOfRec(C,rec)!==j) continue; if(!best||rec.t0<best.t0) best=rec; }
+    if(!best) return null; const att=best.a===r.seat, R=best.res, ki=best.kind; let k, pk;
+    if(ki==="inside"){ if(att){ k=R===0?"N":"D"; pk=R===0?"I":"M"; } else { k=R===0?"I":"M"; pk=R===0?"N":"D"; } }          /* (the door shut: he is on the inside himself; the door open: he leaves the inside) */
+    else if(ki==="outside"){ if(att){ k="O"; pk=R===0?"M":(K0(C,j).R<14?"I":"R"); } else { k=R===0?"M":(K0(C,j).R<14?"I":"R"); pk="O"; } }   /* (he is on the inside of the man who rails round the outside) */
+    else if(ki==="under"){ if(att){ k="C"; pk=R===0?"M":"S"; } else { k=R===0?"M":"S"; pk="C"; } }                           /* (he went in too deep: the other cuts under him on the way out) */
+    else { if(att){ k="D"; pk="W"; } else { k="W"; pk="D"; } }                                                                /* (wide: the one who made the mistake runs wide, the other takes what it gives him) */
+    return {k:k,pk:pk,att:att,rec:best,kind:ki,seat:att?best.d:best.a}; }
+  function K0(C,j){ return T[j]||{R:30}; }
   function turns(C){ if(C0!==C){ C0=C; T=turnsOf(C,Co); } return T; }
   function near(C,s){ let j=-1, d=1e9; for(let i=0;i<T.length;i++){ const u=Co.wrap(C,T[i].b-s); if(u<d){ d=u; j=i; } } return j; }
   /* the target across the track (m, + = right) for a rider on the lap; base = where he would be without a plan */
@@ -104,8 +130,12 @@ export function createLines(o){
     const kA=A&&gA<1.1*v+3&&A.lp&&A.lp.C===C&&A.lp.for===j?A.lp.k:"", inA=kA?WAY[kA][1]>0.3:A?A.lat*sg>0.8:false;
     /* the race's own truth: who comes past whom before the turn is over (0 = nobody; 1 = by its middle; 2 = by its end) */
     const swap=(x,y)=>{ if(!x||!y||x.mst==="down"||y.mst==="down") return 0; const t=o.ct(), f=(z,dt)=>o.walk(z.seat,t+dt*1000), dl=dt=>{ const a=f(x,dt), b=f(y,dt); if(a==null||b==null) return -1; const e=a-b; return e-Math.round(e); }; return dl(tA+(tB-tA)*0.55)>0?1:dl(tB+0.5)>0?2:0; };
-    const over=gA<9&&A?swap(r,A):0, bL=B&&B.mpr!=null&&r.mpr!=null&&B.mpr-r.mpr>0.5, under=gB<9&&B&&!bL?swap(B,r):0, last=lap>=o.len(), e=q(H,8), free=A&&gA<26&&A.yd&&A.yd.on&&r.mpr-A.mpr>0.5?-A.yd.sd*sg:0; let k="", att=0;
-    if(free){ att=3; k=free>0?(e<0.45?"I":e<0.80?"R":"D"):(e<0.60?"B":"M"); }   /* (a lapped man has moved over: the side he left free) */
+    const over=gA<9&&A?swap(r,A):0, bL=B&&B.mpr!=null&&r.mpr!=null&&B.mpr-r.mpr>0.5, under=gB<9&&B&&!bL?swap(B,r):0, last=lap>=o.len(), e=q(H,8), free=A&&gA<26&&A.yd&&A.yd.on&&r.mpr-A.mpr>0.5?-A.yd.sd*sg:0; let k="", att=0, RP=null, CL=null;
+    if(rcTm()){ RP=rcPick(C,r,j,o.ct()+500*(tA+tB));   /* (number 16: the model's own try in this turn) */
+      if(!RP&&(!A||gA>14)&&(!B||gB>14)&&o.craft&&o.craft()&&o.craft().line){ try{ const w=o.craft().line(o.G(),r.seat,lap,j); if(w) CL=w[0]<0?"O":w[0]>0?(K.R<20?"I":"R"):"M"; }catch(e){ CL=null; } } }   /* (alone in the turn: the way the model gave him) */
+    if(RP){ k=RP.k; att=RP.att?1:-1; }
+    else if(CL){ k=CL; att=0; }
+    else if(free){ att=3; k=free>0?(e<0.45?"I":e<0.80?"R":"D"):(e<0.60?"B":"M"); }   /* (a lapped man has moved over: the side he left free) */
     else if(over&&n<5){ att=1; k=inA?(over===2&&e<0.45?"C":"B"):over===1?(e<0.78?"D":"I"):(e<0.50?"C":e<0.85?"D":"I"); }   /* (he gets by in this turn: that is how) */
     else if(under&&n<5){ k=e<0.45?"M":e<0.80?"B":"S"; att=-1; }   /* (somebody comes by: the door he leaves open) */
     else if(last&&A&&gA<0.8*v&&n<4&&e<0.30+0.5*ag){ k=inA?"C":e<0.22+0.3*ag?"D":"C"; att=2; }   /* (the last lap: he tries, whatever comes of it) */
@@ -117,10 +147,16 @@ export function createLines(o){
         const need=Math.abs(w[0]*am-u0)*(wI+wO)*0.5/(RATE*Math.max(0.3,tA+0.4)); x*=need>1.15?0.12:1; if(crowd) x*=Math.exp(-3.2*crowd*Math.abs((d<0?w[1]:w[0])-u0)); W[i]=x+1e-6; s+=W[i]; }
       let z=e*s, i=0; while(i<5&&(z-=W[i])>0) i++; k=KS[i]; }
     /* laid down: the knots, each no further across than he can ride */
-    const Y=WAY[k], a2=(k==="B"||k==="M")?Math.max(0.7,am):am, ji=(q(H,16)-0.5)*0.24+(q(hm,20)-0.5)*0.14, lat=x=>{ x=clamp(x,-1,1); return x>=0?sg*x*wI:sg*x*wO; }, U=P.u, V=P.y; let m=0; const s1=d+K.len;
-    P.s0=r.s; P.D=r.D; U[0]=0; V[0]=r.lat; m=1; const add=(u,y)=>{ const p=m-1; if(u<=U[p]+0.8) return; const mx=RATE*tm(U[p],u); U[m]=u; V[m]=V[p]+clamp(y-V[p],-mx,mx); m++; };
-    const end=Math.min(s1,d+K.len+Math.min(0,K.nx)); add(d+Math.min(1,K.len*0.05),lat(Y[0]*a2+ji)); if(d+K.len*Y[2]<end) add(d+K.len*Y[2],lat(Y[1]*a2+ji)); if(d+K.len*Y[4]<end) add(d+K.len*Y[4],lat(Y[3]*a2+ji)); const N2=T[(j+1)%T.length], w2=clamp(N2.R-3.9,0.2,9), nxt=y=>N2.sg>0?Math.min(y,w2):Math.max(y,-w2), yE=lat(Y[5]*a2+ji); if(end>0) add(end,Co.wrap(C,N2.a-K.b)<45?nxt(yE):yE);   /* (nobody rides on the inside of a hairpin's marker: the next turn's own room counts already on the way out of this one) */
+    const Y=WAY[k], a2=(k==="B"||k==="M"||k==="O"||k==="W")?Math.max(0.7,am):am, ji=RP?0:(q(H,16)-0.5)*0.24+(q(hm,20)-0.5)*0.14, lat=x=>{ x=clamp(x,-1,1); return x>=0?sg*x*wI:sg*x*wO; }, U=P.u, V=P.y; let m=0; const s1=d+K.len;
+    P.s0=r.s; P.D=r.D; U[0]=0; V[0]=r.lat; m=1; let SO=null; if(RP){ if(RP.att&&RP.kind!=="under"&&WAY[RP.pk]) SO={pk:RP.pk,sg:RP.kind==="outside"||RP.rec.res===0?-1:1}; }
+    else if(att===1&&A&&over&&k!=="C"&&rcTm()){ const pk=A.lp&&A.lp.C===C&&A.lp.for===j&&WAY[A.lp.k]?A.lp.k:"M"; SO={pk:pk,sg:Y[1]>0.3?1:-1}; }   /* (a pass the model makes in this turn, without a try of its own: the same room beside him) */
+    const sepOn=!!SO, Yp=sepOn?WAY[SO.pk]:null, sgd=sepOn?SO.sg:1, SEP=sgd>0?SEP_IN:SEP_OUT;
+    /* two bikes side by side: the man who attacks keeps SEP from the other one's line (the one he is to ride), on the inside of him or on the outside, and no more room is taken than the turn has */
+    const pLat=f=>{ const a=Yp, f1=a[2], f2=a[4]; const v=f<=0?a[0]:f<f1?a[0]+(a[1]-a[0])*f/f1:f<f2?a[1]+(a[3]-a[1])*(f-f1)/(f2-f1):a[3]+(a[5]-a[3])*Math.min(1,(f-f2)/(1-f2)); return lat(v*a2); };
+    const fx=(f,y)=>{ if(!sepOn) return y; const yp=pLat(f); return sgd>0?sg*Math.min(wI,Math.max(sg*y,sg*yp+SEP)):sg*Math.max(-wO,Math.min(sg*y,sg*yp-SEP)); };
+    const add=(u,y)=>{ const p=m-1; if(u<=U[p]+0.8) return; const mx=RATE*tm(U[p],u); U[m]=u; V[m]=V[p]+clamp(y-V[p],-mx,mx); m++; };
+    const end=Math.min(s1,d+K.len+Math.min(0,K.nx)); add(d+Math.min(1,K.len*0.05),fx(0,lat(Y[0]*a2+ji))); if(d+K.len*Y[2]<end) add(d+K.len*Y[2],fx(Y[2],lat(Y[1]*a2+ji))); if(d+K.len*Y[4]<end) add(d+K.len*Y[4],fx(Y[4],lat(Y[3]*a2+ji))); const N2=T[(j+1)%T.length], w2=clamp(N2.R-3.9,0.2,9), nxt=y=>N2.sg>0?Math.min(y,w2):Math.max(y,-w2), yE=fx(1,lat(Y[5]*a2+ji)); if(end>0) add(end,Co.wrap(C,N2.a-K.b)<45?nxt(yE):yE);   /* (nobody rides on the inside of a hairpin's marker: the next turn's own room counts already on the way out of this one) */
     /* the straight after it: his lane; before a jump's face he is there and rides straight */
     const own=(q(Co.hash(HF+"lane"),7)-0.5)*0.9*hw+(q(H,22)-0.5)*0.5, x0=V[m-1], fr=clamp(K.nx,0,60), ln=x0+(nxt(own)-x0)*clamp(fr/34,0,0.85); if(fr>2) add(Math.max(0,s1)+Math.min(fr,26),ln);
-    P.n=m; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; P.rt=k==="M"||k==="R"||k==="B"?4:3;   /* (the tightest he may turn, m: a bike turned on its back wheel at the marker needs three; the race's own angle through the turn stays, so he is slow there) */ P.slip=k==="I"||k==="S"?1.35:k==="C"||k==="D"?1.15:k==="B"?0.55:0.9;   /* (tight inside and squared off he turns the bike on its back wheel; on the berm it carries him round) */ if(API.log) API.log(r,K,P,j); }
+    P.n=m; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; P.rt=k==="M"||k==="R"||k==="B"||k==="O"||k==="W"?4:3;   /* (the tightest he may turn, m: a bike turned on its back wheel at the marker needs three; the race's own angle through the turn stays, so he is slow there) */ P.slip=k==="I"||k==="S"||k==="N"?1.35:k==="C"||k==="D"?1.15:k==="B"||k==="O"?0.55:0.9;   /* (tight inside and squared off he turns the bike on its back wheel; on the berm it carries him round) */ if(API.log) API.log(r,K,P,j); }
   return Object.assign(API,{target,land,state,turns,WAY}); }
