@@ -127,6 +127,13 @@ function memory(G,seat){
   /* held off a man who was close behind him at the line */
   m.held=m.behind!=null&&m.behind<1.0&&!m.dnf&&place<=10?{ d:nx.s, gap:m.behind }:null;
   /* the standing facts the lines may use */
+  /* number 15B: what the sentences about the track and the way a pass was made may claim, and the man he was closing in on */
+  m.stadium=!!(G&&(G.series==="sx"||G.series==="smx")); m.anyRut=false; m.anyWhoops=false; m.rough=false;
+  tm.r.forEach(function(Q){ (Q.hold||[]).forEach(function(h){ var w=h[3]||""; if(w==="rut") m.anyRut=true; if(w==="whoops"||w==="swap") m.anyWhoops=true; if(w==="rut"||w==="whoops"||w==="swap"||w==="hot") m.rough=true; }); });
+  m.rem=m.falls.some(function(f){ return !f.out; })&&!m.dnf;
+  m.tries={ inside:{}, wide:{} }; try{ var RC=tm.rc; if(RC&&RC.L) RC.L.forEach(function(o){ if(o[1]!==seat||o[4]!==1) return; if(o[3]===3) m.tries.inside[o[2]]=1; else if(o[3]===5) m.tries.wide[o[2]]=1; }); }catch(e){}
+  m.outBy=null; if(!m.dnf&&place>1&&pv&&pv.laps===row.laps&&!m.lp){ var gS=(row.t-pv.t)/1000, tA=lapT, gA=(T.progressAt(R,pv.s,tA)-T.progressAt(R,seat,tA))*p0;
+    if(gS>0.15&&gS<3.5&&gA-gS>=1.0&&stateOf(R,pv.s,tA)==="run") m.outBy=pv.s; }
   m.red=false; m.next=false;
   try{ var S0=SN(); if(S0&&!Kp.one&&G){ var L2=S0.standings(G); m.red=!!(L2&&L2[0]===m.id&&(G.pts&&G.pts[m.id]>0)); m.next=!G.over&&!Kp.one&&!Kp.roundDone; } }catch(e){}
   var hum={}; (G.humans||[]).forEach(function(h){ hum[h]=1; }); m.human=!!hum[m.id];
@@ -162,11 +169,12 @@ function candidates(m){
   else if(m.ll&&!m.dnf) C.push({key:"l_lost",t:m.ll.tm,score:70,clip:clipOf("pass",{tm:m.ll.tm,a:m.ll.a,d:m.ll.d,place:m.ll.place,t0:m.ll.t0,t1:m.ll.t1}),grp:"late"});
   else if(m.held) C.push({key:"l_held",t:m.tEnd-1500,score:m.place===1?68:60,clip:{k:"near",t0:m.tEnd-5200,t1:m.tEnd+1800,tm:m.tEnd,a:m.s,d:m.held.d,place:m.place,gap:m.held.gap,why:""},grp:"late"});
   else if(m.push>=2&&!m.dnf) C.push({key:"l_push",t:m.tEnd-4000,score:52,clip:null,grp:"late"});
+  if(m.outBy!=null&&!m.lp&&!m.ll) C.push({key:"l_out",t:m.tEnd-2500,score:58,clip:{k:"near",t0:m.tEnd-6000,t1:m.tEnd+1500,tm:m.tEnd,a:m.s,d:m.outBy,place:m.place,gap:m.ahead,why:""},grp:"late"});
   if(m.fast) C.push({key:"x_fast",t:m.tEnd,score:40,clip:null,grp:"fast"});
   return C;
 }
 /* the follow-up question for a beat key */
-var FOLLOW={s_hole:"f_start",s_top3:"f_start",s_mid:"f_start",s_bad:"f_start",took_lead:"f_pass",pass:"f_pass",climb:"q_climb",passed:"f_what",battle:"f_battle",alone:"f_more",fall_jump:"f_fall",fall_whoops:"f_fall",fall_rut:"f_fall",fall_turn:"f_fall",fall_contact:"f_fall",l_pass:"f_last",l_held:"f_last",l_lost:"f_what",l_push:"f_last",x_fast:"f_fast"};
+var FOLLOW={s_hole:"f_start",s_top3:"f_start",s_mid:"f_start",s_bad:"f_start",took_lead:"f_pass",pass:"f_pass",climb:"q_climb",passed:"f_what",battle:"f_battle",alone:"f_more",fall_jump:"f_fall",fall_whoops:"f_fall",fall_rut:"f_fall",fall_turn:"f_fall",fall_contact:"f_fall",l_pass:"f_last",l_held:"f_last",l_lost:"f_what",l_push:"f_last",l_out:"f_last",x_fast:"f_fast"};
 function questionKey(m,head,beats){
   var hasFall=m.falls.length&&!m.falls.every(function(f){ return f.out; });
   if(head==="dnf") return "q_dnf";
@@ -187,58 +195,95 @@ function nameUnit(G,id,has,whoRole){
   var u=last+","; if(typeof has==="function"){ var ok=false; try{ ok=!!has(whoRole,u); }catch(e){ ok=false; } if(!ok) return null; }
   return u;
 }
+/* ---------------- the memory of the interviews (BRIEF-15B 4): its own small store beside the save, localStorage key bg_mxwar_iv, solo page and TV alike ----------------
+   per voice (vn[v] = how many interviews that voice has given) which sentence was heard at which count; for the interviewer (n = interviews so far) which question; the second man of the last race.
+   A sentence or question that was heard fewer than K.fresh interviews ago is not told again. */
+var SK="bg_mxwar_iv", ST=null;
+function store(){ if(ST) return ST; var s=null; try{ var raw=g.localStorage&&g.localStorage.getItem(SK); if(raw) s=JSON.parse(raw); }catch(e){ s=null; }
+  if(!s||s.v!==1||!s.s||!s.q) s={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; ST=s; return s; }
+function persist(){ try{ if(g.localStorage&&ST) g.localStorage.setItem(SK,JSON.stringify(ST)); }catch(e){} }
+function resetStore(){ ST={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; persist(); return ST; }
+K.fresh=40;
+function sid(t){ return hashS(t).toString(36); }
+function strip(t){ return String(t).replace(/^\s*\[[^\]]+\]\s*/,""); }
+function f3(t){ return strip(t).toLowerCase().replace(/[^a-z' ]/g," ").trim().split(/\s+/).slice(0,3).join(" "); }
+function okHas(has,role,u){ if(typeof has!=="function") return true; try{ return !!has(role,u); }catch(e){ return false; } }
+function ageS(v,t){ var S=store(), a=S.s[v], l=a&&a[sid(t)]; return l==null?1e9:(S.vn[v]|0)-l; }
+function ageQ(t){ var S=store(), l=S.q[sid(t)]; return l==null?1e9:S.n-l; }
+/* one sentence of a voice for a key and a role (1 = answers, 2 = adds): never one heard in the last K.fresh interviews of that voice, none twice in this round, no first three words twice in this round; the longest unheard first */
+function pickSent(ctx,v,key,r,seed){
+  var W=WD(), V=W&&W.voices&&W.voices[v], A=V&&V.s&&V.s[key], list=A&&A[r-1]; if(!list||!list.length) return null;
+  var best=null, role="V"+v; list.forEach(function(t){ if(ctx.used[t]||ctx.f3[f3(t)]||!okHas(ctx.has,role,t)) return; var age=ageS(v,t); if(age<K.fresh) return; var h=hashS(seed+"|"+t); if(!best||age>best.age||(age===best.age&&h<best.h)) best={t:t,age:age,h:h}; });
+  return best?best.t:null; }
+function useSent(ctx,t){ ctx.used[t]=1; ctx.f3[f3(t)]=1; }
+function hasFresh(ctx,v,key,r){ var W=WD(), V=W&&W.voices&&W.voices[v], A=V&&V.s&&V.s[key], list=A&&A[r-1]; if(!list) return false; for(var i=0;i<list.length;i++){ var t=list[i]; if(!ctx.used[t]&&!ctx.f3[f3(t)]&&okHas(ctx.has,"V"+v,t)&&ageS(v,t)>=K.fresh) return true; } return false; }
+/* an answer: 1 to 3 whole sentences of his voice, put one after the other: the one that answers (role 1), the one that adds (role 2), and what the add-ons give */
+function answer(G,key,v,o,seed,ctx,more){
+  ctx=ctx||newCtx(o); var s1=pickSent(ctx,v,key,1,seed); if(!s1) return null; useSent(ctx,s1); var out=[s1], ks=[key], extra=more||{};
+  if(extra.two!==false){ var s2=pickSent(ctx,v,key,2,seed+"|2"); if(s2){ useSent(ctx,s2); out.push(s2); ks.push(key); } }
+  (extra.add||[]).forEach(function(a){ if(out.length>=3) return; var t=pickSent(ctx,v,a[0],a[1],seed+"|"+a[0]); if(t){ useSent(ctx,t); out.push(t); ks.push(a[0]); } });
+  var text=out.map(strip).join(" "), role="V"+v;
+  return { who:role, text:text, units:out, ks:ks, key:key, ev:null, ms:estMs(role,text) };
+}
+function newCtx(o){ return { used:{}, f3:{}, has:o&&o.has, qlast:store().lq||"", repeats:0 }; }
 function estMs(role,text){ var P=role.charAt(0)==="V"?K.rider:K.host; return Math.round(String(text).length/P.cps*1000+P.pause); }
 function parseQ(line){ var p=line.split("|"), role=p[0], tags=p[1]?p[1].split(" "):[], text=p.slice(2).join("|"); return {role:role,tags:tags,text:text,units:text.split("~").map(function(u){ return u.trim(); })}; }
-/* a question for the key (Adam first; Eric sometimes): units with the rider's name when it can be said, else a nameless one */
-function question(G,key,m,o,seed,wantRole){
-  var W=WD(), L=W&&W.q&&W.q["iv_"+key], pool=[]; if(!L) return null;
-  var good=!m.dnf&&m.place<=3;
-  L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("n")>=0&&good) return; pool.push(q); });
-  if(!pool.length&&wantRole) return null; if(!pool.length) return null;
-  var un=nameUnit(G,m.id,o&&o.has,"C"), named=pool.filter(function(q){ return /\{last\}/.test(q.text); }), plain=pool.filter(function(q){ return !/\{last\}/.test(q.text); });
-  var use=un!=null&&named.length?named:plain; if(!use.length) return null;
-  var q=pickBy(use,seed), units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:u; }).filter(Boolean);
-  if(typeof (o&&o.has)==="function"){ var good=true; units.forEach(function(u){ var ok2=false; try{ ok2=!!o.has(q.role,u); }catch(e){ ok2=false; } if(!ok2) good=false; }); if(!good) return null; }
-  return { who:q.role, text:units.join(" "), units:units, key:key, ev:null, ms:estMs(q.role,units.join(" ")) };
+/* a question for the key: units with the rider's name ({last}) and the other man's ({other}) when they can be said; the one longest unheard; none of the type just asked */
+function question(G,key,m,o,seed,wantRole,other,ctx){
+  var W=WD(), L=W&&W.q&&W.q["iv_"+key]; if(!L) return null; ctx=ctx||newCtx(o);
+  var good=!m.dnf&&m.place<=3, un=nameUnit(G,m.id,o&&o.has,"C"), ou=other!=null&&KEPT&&KEPT.R.r[other]?nameUnit(G,KEPT.R.r[other].id,o&&o.has,"C"):null, best=null;
+  L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("n")>=0&&good) return;
+    var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return; if(!usesL&&un&&q.tags.indexOf("nn")<0&&false) return;
+    var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
+    if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
+    var text=units.join(" "), age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
+  if(!best) return null; if(best.age<K.fresh) ctx.repeats++;   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
 }
-/* a rider's answer: his voice's words for the key (a second one when there are two and the seed says so); null when the voice has none or the recording lacks it */
-function answer(G,key,v,o,seed){
-  var W=WD(), V=W&&W.voices&&W.voices[v], A=V&&V.a&&V.a[key]; if(!A||!A.length) return null;
-  var has=o&&o.has, role="V"+v, pool=A.filter(function(t){ if(typeof has!=="function") return true; var ok=false; try{ ok=!!has(role,t); }catch(e){ ok=false; } return ok; });
-  if(!pool.length) return null; var t=pickBy(pool,seed+"|"+key);
-  return { who:role, text:t, units:[t], key:key, ev:null, ms:estMs(role,t) };
+/* what the add-on sentences are for a fact (all of them true by the memory's own tests) */
+function addOns(m,key,tries){
+  var a=[];
+  if(/^fall_/.test(key)){ if(m.rem) a.push(["remount",2]); if(key==="fall_rut"&&m.anyRut) a.push(["t_ruts",1]); else if(key==="fall_whoops"&&m.stadium&&m.anyWhoops) a.push(["t_whoops",1]); else if(m.rough&&!m.stadium) a.push(["t_rough",1]); }
+  else if(key==="took_lead"||key==="pass"||key==="l_pass"){ var q=key==="l_pass"?m.lp:key==="took_lead"?m.took:m.bigPass; if(q&&tries){ if(tries.inside[q.d]) a.push(["t_in",1]); else if(tries.wide[q.d]) a.push(["t_out",1]); } }
+  else if(key==="battle"){ if(m.anyRut&&!m.stadium) a.push(["t_ruts",1]); else if(m.stadium&&m.anyWhoops) a.push(["t_whoops",1]); }
+  return a;
 }
-
-/* ---------------- the talk ---------------- */
-function talk(G,m,voice,o){
-  var seed=(KEPT?KEPT.key:"")+"|"+m.id, head=headline(m), C=candidates(m), steps=[], have=function(key){ return !!answer(G,key,voice,o,seed); };
-  /* the headline answer first (what he feels about the result), then the best beats by score, each of its own group, told in the order they happened */
-  var hl=answer(G,head,voice,o,seed);
-  C=C.filter(function(c){ return have(c.key); });
-  C.sort(function(a,b){ return b.score-a.score; });
-  var chosen=[], used={}; C.forEach(function(c){ if(chosen.length>=2||used[c.grp]) return; if(c.score<28&&chosen.length>=1) return; used[c.grp]=1; chosen.push(c); });
-  /* a thin race (a quiet start and nothing else) is a short talk: one beat */
-  chosen.sort(function(a,b){ return a.t-b.t; });
-  /* the budget of a talk: 15 to 25 seconds; the headline and the first beat always, then the follow-up with the second beat, then his last word, as far as they fit */
-  var LIM=o&&o.limit||23000, ms=0, add=function(st){ steps.push(st); ms+=st.ms; };
-  var qk=questionKey(m,head,chosen), q1=question(G,qk,m,o,seed+"|q1","C"); if(q1) add(q1);
-  if(hl) add(hl);
-  /* the best beat always; the second one (with the question that leads into it) only when it fits; told in the order they happened */
-  var pri=chosen.slice().sort(function(a,b){ return b.score-a.score; }), inc=[], ans={}, j;
-  pri.forEach(function(c){ ans[c.key]=answer(G,c.key,voice,o,seed); if(ans[c.key]){ ans[c.key].ev=c.clip; ans[c.key].beat=c.key; if(c.clip) ans[c.key].cap=captionOf(G,m,c); } });
-  if(pri[0]&&ans[pri[0].key]) inc.push(pri[0]);
-  if(pri[1]&&ans[pri[1].key]&&inc.length){ var late=pri[1].t>=pri[0].t?pri[1]:pri[0], fk=FOLLOW[late.key], q2t=fk?question(G,fk,m,o,seed+"|q2","C"):null;
-    if(ms+ans[pri[0].key].ms+ans[pri[1].key].ms+(q2t?q2t.ms:0)<=LIM) inc.push(pri[1]); }
-  inc.sort(function(a,b){ return a.t-b.t; });
-  inc.forEach(function(c,i){
-    if(i===1){ var fk2=FOLLOW[c.key], q2=fk2?question(G,fk2,m,o,seed+"|q2",(hashS(seed+"|who")&3)===0?"A":"C"):null; if(q2) add(q2); }
-    add(ans[c.key]); });
-  chosen=inc;
-  /* his last word: the next race, or thanks, then the host's thanks */
-  var tail=null; if(m.red&&have("x_points")) tail="x_points"; else if(m.next&&have("x_next")&&(hashS(seed+"|nx")&1)===0) tail="x_next"; else if(have("x_thanks")) tail="x_thanks";
-  if(tail){ var tl=answer(G,tail,voice,o,seed); if(tl&&ms+tl.ms<=LIM) add(tl); }
-  var cl=question(G,"close",m,o,seed+"|close","C"); if(cl&&ms+cl.ms<=LIM+3500) add(cl);
-  return { steps:steps, head:head, beats:inc.map(function(c){ return c.key; }), ms:ms };
+/* the budget of a talk and who it is about */
+var SCORE={ win:84, win_close:95, win_wire:90, win_back:92, p2:60, p3:56, p45:30, mid:20, back:15, dnf:88 };
+var QWIN={ win:"q_win", win_close:"q_win_close", win_wire:"q_win_wire", win_back:"q_win_back", dnf:"q_dnf", p2:"q_p2", p3:"q_p3", p45:"q_p45", mid:"q_mid", back:"q_back" };
+function otherOf(m,key,c){
+  if(key==="took_lead"||key==="pass"||key==="l_pass") return c.clip?c.clip.d:null; if(key==="passed"||key==="l_lost") return c.clip?c.clip.a:null;
+  if(key==="battle") return m.battle?m.battle.w:null; if(key==="l_held") return m.held?m.held.d:null; if(key==="l_out") return m.outBy; if(/^fall_contact$/.test(key)){ var f=null; m.falls.forEach(function(q){ if(q.o>=0&&!f) f=q; }); return f?f.o:null; } return null; }
+function talk(G,m,voice,o,ctx){
+  ctx=ctx||newCtx(o); var seed=(KEPT?KEPT.key:"")+"|"+m.id+"|"+(store().n|0), head=headline(m), Cs=candidates(m), tries=m.tries, win=!m.dnf&&m.place===1;
+  /* the facts of his race that his voice can tell fresh: the result first of all candidates by score, then the others */
+  var facts=[]; Cs.forEach(function(c){ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:c.clip,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
+  if(hasFresh(ctx,voice,head,1)) facts.push({key:head,t:0.5,score:SCORE[head]||20,clip:null,grp:"res",c:{},qk:null,other:null,res:true});
+  facts.sort(function(a,b){ return b.score-a.score; });
+  var h0=hashS(seed+"|n"), want=win?(2+(h0&1)):(1+((h0>>1)&1)), chosen=[], used={}, i;
+  facts.forEach(function(f){ if(chosen.length>=want||used[f.grp]) return; if(f.score<28&&chosen.length>=1) return; used[f.grp]=1; chosen.push(f); });
+  if(!chosen.length&&facts.length) chosen.push(facts[0]);
+  if(!chosen.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
+  /* the order: the strongest fact first, the rest as they happened or by their strength (it differs from interview to interview) */
+  var first=chosen[0], rest=chosen.slice(1); if(h0&2) rest.sort(function(a,b){ return a.t-b.t; });
+  chosen=[first].concat(rest);
+  var LIM=o&&o.limit||(win?25000:20000), steps=[], ms=0, prevQ=ctx.qlast, nA=0, kept=[];
+  for(i=0;i<chosen.length;i++){
+    var f=chosen[i], qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb";
+    if(qk===prevQ&&i>0) continue;   /* the same kind of question twice in a row: not told */
+    var wr=(i>0&&(hashS(seed+"|who"+i)&3)===0)?"A":"C", q=question(G,qk,m,o,seed+"|q"+i,wr,f.other,ctx)||(wr==="A"?question(G,qk,m,o,seed+"|q"+i,"C",f.other,ctx):null)||(f.other!=null?question(G,qk,m,o,seed+"|q"+i+"x","C",null,ctx):null);
+    var ans=answer(G,f.key,voice,o,seed+"|a"+f.key,ctx,{two:(hashS(seed+"|t"+i)%3)!==0,add:addOns(m,f.key,tries)}); if(!ans) continue;
+    if(ms+ans.ms+(q?q.ms:0)>LIM&&kept.length) break;
+    if(q){ steps.push(q); ms+=q.ms; prevQ=qk; }
+    if(f.clip){ ans.ev=f.clip; ans.beat=f.key; ans.cap=captionOf(G,m,f.c); }
+    ans.beat=f.key; steps.push(ans); ms+=ans.ms; kept.push(f); }
+  if(!steps.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
+  /* his last word about THIS race, on the end of his last answer; then the host's closing words */
+  var lastA=null; for(i=steps.length-1;i>=0;i--) if(steps[i].who.charAt(0)==="V"){ lastA=steps[i]; break; }
+  if(lastA&&lastA.units.length<3){ var cw=pickSent(ctx,voice,win?"c_win":"c_race",2,seed+"|cw"); if(cw&&ms+estMs(lastA.who,strip(cw))<=LIM){ useSent(ctx,cw); lastA.units.push(cw); lastA.ks.push(win?"c_win":"c_race"); lastA.text+=" "+strip(cw); lastA.ms=estMs(lastA.who,lastA.text); ms+=estMs(lastA.who,strip(cw)); } }
+  if(m.red&&(hashS(seed+"|pt")&1)===0){ var xp=pickSent(ctx,voice,"x_points",1,seed+"|xp"); if(xp&&lastA&&lastA.units.length<3&&ms+estMs(lastA.who,strip(xp))<=LIM){ useSent(ctx,xp); lastA.units.push(xp); lastA.ks.push("x_points"); lastA.text+=" "+strip(xp); lastA.ms=estMs(lastA.who,lastA.text); } }
+  var cl=question(G,"close",m,o,seed+"|close","C",null,ctx); if(cl&&ms+cl.ms<=LIM+3500){ steps.push(cl); prevQ="close"; ms+=cl.ms; }
+  ctx.qlast=prevQ;
+  return { steps:steps, head:head, beats:kept.map(function(f){ return f.key; }), ms:ms };
 }
 function captionOf(G,m,c){
   var cl=c.clip; if(!cl) return ""; var o=cl.d>=0&&KEPT&&KEPT.R.r[cl.d]?nm(G,KEPT.R.r[cl.d].id):"", lap=KEPT?Math.floor(TM().progressAt(KEPT.R,m.s,cl.tm))+1:0;
@@ -250,30 +295,42 @@ function captionOf(G,m,c){
 function teamOf(G,id){ var R=G.riders&&G.riders[id]; return R?(R.bike||R.team||""):""; }
 function plan(G,o){
   o=o||{}; var Kp=KEPT; if(!Kp) return []; if(Kp.plans&&!o.fresh) return Kp.plans;
-  var R=Kp.R, out=[];
+  var R=Kp.R, out=[], S=store(), ctx=newCtx(o);
   try{
     var T=TM(), rows=T.standings(R), winner=rows[0].s;
     var seats=[winner], pickScore=[];
-    /* a rider with a story: a person at home first of all, then the fall that was got up from, the great climb, the close fight at the front */
+    /* a rider with a story of THIS race: a person at home first of all, then the fall that was got up from, the great climb, the pass in the last lap, the close fight at the front; never the same second man two races in a row (but the person at home) */
     for(var i=0;i<rows.length&&i<R.n;i++){ var s=rows[i].s; if(s===winner) continue; var m=memory(G,s); if(!m) continue;
-      var sc=0; if(m.human) sc+=100; if(m.falls.length&&!m.falls.every(function(f){ return f.out; })&&m.place<=12) sc+=40+(13-m.place); if(m.net>=7) sc+=45+m.net; if(m.place<=3) sc+=20; if(m.held&&m.place<=5) sc+=25; if(m.lp) sc+=30; if(m.red) sc+=15;
+      var sc=0; if(m.human) sc+=100; if(m.falls.length&&!m.falls.every(function(f){ return f.out; })&&m.place<=12) sc+=40+(13-m.place); if(m.net>=7) sc+=45+m.net; if(m.place<=3) sc+=20; if(m.held&&m.place<=5) sc+=25; if(m.lp) sc+=30; if(m.outBy!=null) sc+=18; if(m.red) sc+=15; if(m.tries&&m.place<=8&&(Object.keys(m.tries.inside).length||Object.keys(m.tries.wide).length)) sc+=8;
+      if(!m.human&&S.sec&&S.sec===m.id) sc-=500;
       pickScore.push({s:s,sc:sc}); }
     pickScore.sort(function(a,b){ return b.sc-a.sc; });
     if(pickScore.length&&pickScore[0].sc>=50) seats.push(pickScore[0].s);
-    if(!o.two&&seats.length>1&&!(G.humans||[]).length&&(hashS((Kp.key||"")+"|two")&3)!==0) seats.pop();   /* the second interview is not every time: three races in four */
+    if(!o.two&&seats.length>1&&!(G.humans||[]).length&&(hashS((Kp.key||"")+"|two"+(S.n|0))&3)!==0) seats.pop();   /* the second interview is not every time: three races in four */
     var usedV={};
-    seats.forEach(function(s){
+    seats.forEach(function(s,si){
       var m=memory(G,s); if(!m) return; var v=voiceOf(m.id), W=WD(), nv=W&&W.voices?W.voices.length:12; while(usedV[v]) v=(v+1)%nv; usedV[v]=1;
-      var t=talk(G,m,v,o); if(!t.steps.length) return;
+      var t=talk(G,m,v,o,ctx); if(!t.steps.length) return;
       var tag=m.dnf?"Out of the race":m.place===1?(Kp.kind==="main"||Kp.fin?"Race winner":"Winner"):ord(m.place)+" place";
       if(m.falls.length&&!m.dnf&&m.place!==1) tag+=", fell and got back up";
       var rr=R.r[s], P=G.riders[rr.id];
       out.push({ seat:s, id:rr.id, name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), voice:v, voiceName:W&&W.voices?W.voices[v].n:"", why:t.head, beats:t.beats, tag:tag, human:!!m.human,
-        lt:{ name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), tag:tag }, steps:t.steps, ms:t.ms }); });
+        lt:{ name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), tag:tag }, steps:t.steps, ms:t.ms, second:si>0, repeats:0 }); });
+    out.repeats=ctx.repeats;
   }catch(e){ Kp.err=String(e&&e.message||e); out=[]; }
   Kp.plans=out; return out;
 }
+/* the interviews were SHOWN (or begun): the sentences and questions are marked heard, once. The UI calls it when a plan starts; the next plan then avoids them (BRIEF-15B 4). */
+function heard(plans){
+  if(!plans||plans.heard) return; plans.heard=true; var S=store();
+  plans.forEach(function(p){ var v=p.voice; S.vn[v]=(S.vn[v]|0)+1; var a=S.s[v]||(S.s[v]={}); S.n++;
+    p.steps.forEach(function(st){ if(st.who.charAt(0)==="V") st.units.forEach(function(u){ a[sid(u)]=S.vn[v]; }); else S.q[sid(st.text)]=S.n; });
+    if(p.second) S.sec=p.id; });
+  var last=plans.length&&plans[plans.length-1].steps; if(last){ for(var i=last.length-1;i>=0;i--) if(last[i].key){ S.lq=last[i].key; break; } }
+  /* the store stays small: the sentences and questions older than 400 interviews are forgotten */
+  Object.keys(S.s).forEach(function(v){ var a=S.s[v], lim=(S.vn[v]|0)-400; Object.keys(a).forEach(function(k){ if(a[k]<lim) delete a[k]; }); }); Object.keys(S.q).forEach(function(k){ if(S.q[k]<S.n-400) delete S.q[k]; });
+  persist(); }
 
-MX.Interviews={ prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
+MX.Interviews={ heard:heard, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Interviews;
 })(typeof window!=="undefined"?window:globalThis);

@@ -161,4 +161,5 @@ export function menOf(St,t,put){ if(!St.done) return; const E=St.E; for(let k=0;
     else { let i=0; while(i<W.length-1&&t>=W[i+1].t) i++; const a=W[i], n=W[i+1], t0=Math.max(a.t,a.till||a.t); if(n&&t>t0){ const d=Math.hypot(n.x-a.x,n.z-a.z), u=clamp((t-t0)/Math.max(0.05,n.t-t0),0,1), e=n.act||a.act?0.5*u+0.5*u*u*(3-2*u):u; x=lerp(a.x,n.x,e); z=lerp(a.z,n.z,e); v=d<0.05?0:d/Math.max(0.05,n.t-t0); h=v>0.1?Math.atan2(n.z-a.z,n.x-a.x):0; for(let q=1;q<=i;q++) g+=Math.hypot(W[q].x-W[q-1].x,W[q].z-W[q-1].z); g+=d*e; act=v>0.1?"go":(a.act||"stand"); if(v<=0.1&&a.lx) h=Math.atan2(a.lz-z,a.lx-x); }
       else { x=a.x; z=a.z; act=a.act||"stand"; since=t-a.t; if(act==="flag"){ const q=E.map(M.end.dd,-E.lat0,_n); h=Math.atan2(q.pz-z,q.px-x); } else h=Math.atan2(a.lz-z,a.lx-x); } }
     put(M,M.col,x,E.gy(x,z),z,h,v,g,since,act,M.ph,t); } }
+export {stanceAt};   /* (number 15: the interview stage poses a standing man with it) */
 export const _poses={ST,KNEES,KNEES2,HIPS,HIPS2,HEAD,HEAD2,GOG,GOG2,UP,DOWN,KB,KF,LOW,SIT,SIT2,SIT3,SIT4,SITB,FLAT,SQUAT,SQUAT2,holdP};
