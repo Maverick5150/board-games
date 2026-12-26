@@ -3930,5 +3930,6 @@ E.line_wide={p:"N",t:"T2",w:[1,1],ttl:5,story:"pass",L:[
   "A|press|A small mistake, and the door opens."
   ]};
 MX.AnnounceLines={ver:4,events:E,say:SAY,words:WORDS,crew:CREW,flight:FLIGHT};
+if(MX.Words) MX.Words.flush();   /* (words.js: the lines of the files words-*.js) */
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.AnnounceLines;
 })(typeof window!=="undefined"?window:globalThis);
