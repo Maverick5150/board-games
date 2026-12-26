@@ -143,4 +143,11 @@ export const KEEP_VS_DECL="varying vec3 vMxW;\n";
 export const KEEP_VS_SET="\n#ifdef USE_INSTANCING\n vMxW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\n vMxW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif\n";
 export const KEEP_FS_DECL="varying vec3 vMxW;\nuniform vec4 uMxKeep;\nuniform float uMxMask;\nbool mxKept(){ return uMxKeep.w>0.0&&distance(vMxW,uMxKeep.xyz)<uMxKeep.w; }\n";
 
+/* THE LENS (number 30 C): how far out of focus what lies far behind the riders is, as a step down the pictures' smaller versions (0 = sharp, 1 = half as sharp ...). A long lens has a soft background; r3d-look.js sets it every picture
+   from the lens and the distance, the stands, the boards and the ribbons read their pictures with it: it costs nothing. softMap(material) puts it into one of three.js' own materials. LENS_UP: the rim of the floodlights on a rider or
+   a bike of the Fire TV's tier (one line in the fragment shader, after <emissivemap_fragment>): white light from above and behind, on the edges that look up */
+export const LENS={blur:{value:0},rim:{value:0}};
+export function softMap(m){ m.onBeforeCompile=sh=>{ sh.uniforms.uLensB=LENS.blur; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uLensB;").replace("#include <map_fragment>","#ifdef USE_MAP\n diffuseColor*=texture2D(map,vMapUv,max(uLensB-0.6,0.0));\n#endif"); }; m.customProgramCacheKey=()=>"mx-soft"; return m; }
+export const RIM_FS="\n{ float rmE=1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0); rmE*=rmE; totalEmissiveRadiance+=(diffuseColor.rgb*0.75+0.05)*(uLensRim*rmE*(0.35+rmE)*smoothstep(-0.25,0.7,dot(normal,vec3(viewMatrix[1].xyz)))); }\n";
+
 export {lin,mixc,clamp,sstep,hash2,vnoise,fbm,hashp,pnoise,pfbm,canvas,tex,normalTex,rngf,clear,clearDist};

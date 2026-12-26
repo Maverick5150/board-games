@@ -37,7 +37,7 @@ function makeRows(C,n,K){
   const L=C.L, ds=L/n, at=sampler(C), R={n:n,ds:ds};
   const f=()=>new Float32Array(n);
   Object.assign(R,{hw:f(),side:f(),A:f(),k:f(),la:f(),line:f(),bank:f(),F:f(),Fs:f(),rough:f(),sand:f(),acc:f(),whoop:f(),brake:f(),accel:f(),
-    gc0:f(),gc1:f(),gc2:f(),ga0:f(),ga1:f(),ga2:f(),gw:f(),bph:f(),blam:f(),aph:f(),alam:f(),wind:f(),wnd:f(),swirl:f(),hi:f(),gen:f(),land:f(),pile:f(),wix:f(),wh:f()});
+    gc0:f(),gc1:f(),gc2:f(),ga0:f(),ga1:f(),ga2:f(),gw:f(),bph:f(),blam:f(),aph:f(),alam:f(),wind:f(),wnd:f(),swirl:f(),hi:f(),gen:f(),land:f(),pile:f(),lipw:f(),wix:f(),wh:f()});
   const feats=C.feats||[], vA=C.v, N=C.N;
   let bp=0, ap=0;
   for(let i=0;i<n;i++){
@@ -73,6 +73,8 @@ function makeRows(C,n,K){
     R.wind[i]=0.03+0.07*sstep(0.35,0.75,K.n2(s*0.3,111.1)); R.wnd[i]=K.n2(s*1.1,5.7);
   }
   /* where a jump's arc touches down: the bikes' wheels scoop the face (a shallow dish, tyre-scuffed) and push a pile of dirt ahead of it */
+  /* (number 30 B: and the last two metres of a face, where every tyre digs before it leaves: the darkest dirt of the jump) */
+  (C.arcs||[]).forEach(A=>{ for(let i=0;i<n;i++){ let d=i*ds-A.a; if(d>L/2) d-=L; if(d<-L/2) d+=L; if(d<0.6&&d>-7) R.lipw[i]=Math.max(R.lipw[i],Math.exp(-Math.pow((d+0.9)/1.9,2))); } });
   (C.arcs||[]).forEach(A=>{ if(A.kind==="drop"||A.kind==="stepup") return; const b=A.b;
     for(let i=0;i<n;i++){ const s=i*ds; let d=s-b; if(d>L/2) d-=L; if(d<-L/2) d+=L; R.land[i]=Math.max(R.land[i],Math.exp(-Math.pow((d-0.3)/1.15,2))); R.pile[i]=Math.max(R.pile[i],Math.exp(-Math.pow((d-2.3)/0.8,2))); } });
   /* the ruts fade in before a corner and trail off 16 m after it (the bikes keep digging on the way out): the strongest recent corner decides the amount and the side;
@@ -131,6 +133,8 @@ function smoothAt(R,i,s,lat,K,out){
   if(R.whoop[i]>0){ const f=R.F[i], wh=Math.max(0.3,R.wh[i]||0.75), ix=R.wix[i], tr=sstep(0.36*wh,0,f)*R.whoop[i], cr=sstep(0.55*wh,0.95*wh,f), un=(K.n2(lat*0.55+ix*7.1,ix*3.3)-0.5)*2;
     h+=-0.01*tr+0.006*un*cr; hW+=-0.05*tr+0.03*un*cr-0.04*cr*Math.exp(-Math.pow((lat-lc*0.5)/0.8,2));
     wet-=0.25*sstep(0.6*wh,wh,f); loose+=0.25*sstep(0.65*wh,wh,f); }   /* the crests dry and loose */
+  /* (number 30 B) THE SCARS: where they come down and where they leave the face the dry crust is gone: dark moist streaks, ragged along the lap and across it, a little loose dirt pushed ahead of the touch (colour and moisture only, no height) */
+  { const q=R.land[i]*1.0+R.lipw[i]*0.62; if(q>0.02||R.pile[i]>0.02){ const en=Math.exp(-Math.pow((lat-lc*0.4)/1.7,2)), sk=sstep(0.30,0.62,K.n2(lat*3.1+R.land[i],s*0.22+7.7)); wW+=0.62*q*en*sk; wet+=0.20*q*en*sk; lW+=0.42*R.pile[i]*en; } }
   /* slow swells, wavelength well above the springs' resonance */
   h+=(K.f2(s*0.075,lat*0.22,2)-0.5)*0.026;
   /* the traffic: where the wheels go. In a corner the riders hold the racing line (+-0.2 m, the wings when they pass); on a straight they spread over +-0.6 m */

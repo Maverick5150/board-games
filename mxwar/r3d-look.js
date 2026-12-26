@@ -14,9 +14,35 @@
    Nobody has to call setTier: apply() picks one from Reduce effects / the TV flag / the weak-GPU test; the performance engineer's V.setQuality(name) may call L.setTier(name). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
-import {MX_MASK,clamp,sstep,setKitTier,pbrFromPhong} from "./r3d-util.js";
+import {MX_MASK,LENS,clamp,sstep,setKitTier,pbrFromPhong} from "./r3d-util.js";
 import {makeEnvironment,captureEnvironment} from "./r3d-lead-env.js";
 import {createPost,postSupported} from "./r3d-lead-post.js";
+import {createShade} from "./r3d-shade.js";
+
+/* THE FILM (number 30 C): the curve of a TV camera for every picture drawn straight to the canvas (the Fire TV; the post chain keeps its own). three.js' ACES crushes the darks and turns bright orange dirt into glowing amber; a broadcast
+   camera's knee is soft at both ends: the darks keep their drawing, a lamp and a white jersey run out slowly and lose their colour. One small fraction a pixel: cheaper than the two matrices it replaces.
+   It takes the place of three.js' empty "custom" curve, so every material and every shader of ours (they all end with <tonemapping_fragment>) has it */
+export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
+	color = max( color, vec3( 0.0 ) ) * toneMappingExposure;
+	float l = dot( color, vec3( 0.3, 0.6, 0.1 ) );
+	color = mix( vec3( l ), color, 1.0 - 0.02 - 0.45 * l / ( l + 2.6 ) );
+	return saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
+}`;
+{ const K=THREE.ShaderChunk, a="vec3 CustomToneMapping( vec3 color ) { return color; }"; if(K.tonemapping_pars_fragment.indexOf(a)>=0) K.tonemapping_pars_fragment=K.tonemapping_pars_fragment.replace(a,FILM_FS); }
+const filmOf=(x,e)=>{ x=Math.max(0,x)*e; return Math.min(1,x*(2.35*x+0.21)/(x*(2.25*x+0.86)+0.25)); }, srgbOf=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055;
+
+/* THE GLASS (number 30 C): one triangle over the finished picture on the tiers without the post chain: a little light of the lamps lying on the whole picture (more toward them), corners a touch darker, a breath of grain that never stands
+   still. No read of the picture, no second target: a plain blend in the same pass */
+function glassMesh(){
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+  const m=new THREE.ShaderMaterial({uniforms:{uV:{value:new THREE.Vector4(0,0,0,0)},uK:{value:new THREE.Vector4(0.2,0.03,0,0)}},depthTest:false,depthWrite:false,transparent:true,fog:false,toneMapped:false,
+    blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+    vertexShader:"varying vec2 vP; void main(){ vP=position.xy; gl_Position=vec4(position.xy,0.0,1.0); }",
+    fragmentShader:`uniform vec4 uV; uniform vec4 uK; varying vec2 vP;   /* uV: the veil's colour, how much more of it at the top; uK: vignette, grain, the grain's place */
+void main(){ float r=dot(vP,vP*vec2(0.62,0.5)), v=uK.x*r*r; vec2 c=floor(gl_FragCoord.xy*0.5)+uK.zw; vec3 q=fract(vec3(c.xyx)*0.1031); q+=dot(q,q.yzx+33.33); float n=fract((q.x+q.y)*q.z);
+  gl_FragColor=vec4(uV.rgb*(1.0+uV.w*vP.y)+vec3(n*uK.y),min(v+uK.y*0.55,1.0)); }`});
+  const me=new THREE.Mesh(g,m); me.name="mx-glass"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1000; return me;
+}
 
 /* the tier table: every effect is one flag. post: "full" (HDR scene + bloom + DOF + SMAA + grade) | "lite" (HDR scene + bloom + grade, MSAA) | "off" (the renderer's own frame: nothing extra) */
 export const TIERS={
@@ -34,7 +60,7 @@ export function createLook(renderer,opts){
   let SHADOWS=!!opts.shadows, LO=!!opts.lo, TV=!!opts.tv, WEAK=!!opts.weak, forced=null, tierName="high";
   const F=Object.assign({},TIERS.high);   /* the live flags */
   /* the colour pipeline, the shadow map, the clear colour */
-  renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
+  renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.1;   /* (FILM_FS above; the post chain has its own curve) */
   renderer.shadowMap.enabled=SHADOWS; renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.setClearColor(0x03040a,1);
   /* the scene and its lights */
@@ -49,6 +75,7 @@ export function createLook(renderer,opts){
   const kick=new THREE.DirectionalLight(0xa9bcff,0.5); kick.position.set(0,40,-100); scene.add(kick);       /* a soft cool fill from behind the camera: the jersey numbers stay readable */
   const bounce=new THREE.DirectionalLight(0xd88a46,0.8); bounce.position.set(0.15,-1,0.1); scene.add(bounce); /* the warm bounce off the dirt: underside of fenders, helmets, arms */
   const amb=new THREE.AmbientLight(0xffffff,0.0); scene.add(amb);
+  const shade=createShade(96); scene.add(shade.mesh); const glass=glassMesh(); scene.add(glass); let RD=null, LC=null, viewH=720, nPic=0;   /* the shadows under the bikes (r3d-shade.js) and the glass, for the tiers without a shadow map / without the chain */
   const SUN=new THREE.Vector3(0.5,0.8,0.3);
   const base={key:4.4,hemi:0.9,fill:0.42,rim:2.2,kick:0.5,bounce:0.8,amb:0.0};   /* the venue's intensities (the flags scale / switch them) */
   const lastCam=new THREE.Vector3(1e6,0,0); let focusD=8, venueExp=1.1, envRT=null, envKind="", envWant="night", capRT=null, capWorld=null, post=null, canPost=false, upRoots=[], fogKind="exp", fogCol=0x0b1226, fogDen=0.0042, cssVig=null, venueNight=true, curDof=0;
@@ -62,6 +89,9 @@ export function createLook(renderer,opts){
     if(C.kind==="stadium"){
       hemi.color.set(0x5a76c8); hemi.groundColor.set(0x8a5a34); sun.color.set(0xfff2e2); sun.position.set(-78,50,36); fill.color.set(0x8fa6ff);
       Object.assign(base,{key:6.8,hemi:0.8,fill:0.5,rim:1.8,kick:0.55,bounce:0.9,amb:0.0}); venueExp=1.12; fogCol=0x0b1226; fogDen=0.0042;
+      /* (number 30 C, the plain tiers: forty banks of white light from all round: high, even, neutral; what the lamps do not reach is lit by the bright floor itself: no black side anywhere) */
+      if(F.rig!=="full"){ hemi.color.set(0xb9c4dc); hemi.groundColor.set(0x9a7a5c); sun.color.set(0xfffaf2); fill.color.set(0xdfe8ff); sun.position.set(-78,82,36); Object.assign(base,{key:6.0,hemi:1.9,fill:1.1}); venueExp=1.0; }
+      rigWas=F.rig;
     } else if(night){
       hemi.color.set(0x4a5a94); hemi.groundColor.set(0x7a5030); sun.color.set(0xf0f2ff); sun.position.set(-70,56,50); fill.color.set(0x8fa6ff);
       Object.assign(base,{key:4.0,hemi:0.9,fill:0.45,rim:1.9,kick:0.45,bounce:0.7,amb:0.04}); venueExp=1.1; fogCol=0x0a0f1c; fogDen=0.0030;
@@ -73,9 +103,15 @@ export function createLook(renderer,opts){
     rim.color.set(night?0xffe0bc:0xfff1dc); kick.color.set(night?0xa9bcff:0xdfe8ff); bounce.color.set(night?0xd88a46:0xb88a5a);
     if(world.ctx.sunMesh){ world.ctx.sunMesh.position.copy(sun.position).normalize().multiplyScalar(2300); world.ctx.sunMesh.lookAt(0,0,0); }
     SUN.copy(sun.position).normalize();
+    /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
+    if(night) shade.lamps([{down:true,s:0.56},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.46,w:0.06,far:true},{x:0.62,y:0.80,z:-0.35,s:0.32,w:0.07},{x:0.16,y:0.76,z:0.63,s:0.20,w:0.08}],[0.96,1.0,1.02]);
+    else shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.62,w:0.012,far:true},{down:true,s:0.30}],[1.0,0.95,0.86]);
+    LENS.rim.value=night?0.85:0.30;
     applyIntensities();
   }
+  let rigWas="", LOOKC=null;
   function applyIntensities(){
+    if(L._stadium&&LC&&LOOKC&&L._world&&rigWas&&(rigWas==="full")!==(F.rig==="full")){ rigWas=F.rig; lights(LC,LOOKC,L._world); return; }   /* (the tier changed after the venue was lit: the stadium's light is another one with the light rig) */
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
     sun.intensity=base.key; hemi.intensity=base.hemi*(full?1:1.5); fill.intensity=base.fill*(full?1:1.3); amb.intensity=base.amb+(full?0:0.28);
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
@@ -187,6 +223,7 @@ export function createLook(renderer,opts){
       V1.set(Math.cos(a+28*DEG)*Math.cos(26*DEG),Math.sin(26*DEG),Math.sin(a+28*DEG)*Math.cos(26*DEG)); rim.position.copy(V1).multiplyScalar(100);
       V2.set(Math.cos(a+Math.PI-35*DEG)*Math.cos(40*DEG),Math.sin(40*DEG),Math.sin(a+Math.PI-35*DEG)*Math.cos(40*DEG)); kick.position.copy(V2).multiplyScalar(100);
     }
+    lensD=subjD>0?subjD:cam.position.distanceTo(target)*0.8;
     /* depth of field and the foreground motion blur: only a close camera (the chase, the crash, the jump close-ups); the focus sits on the subject */
     cam.updateMatrixWorld(); curVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     if(post&&L.post===post&&F.post==="full"&&(F.dof||F.motionBlur>0||F.haze>0)){
@@ -206,6 +243,7 @@ export function createLook(renderer,opts){
     env=env||{}; if(env.lo!=null) LO=!!env.lo; if(env.tv!=null) TV=!!env.tv;
     canPost=postSupported(renderer);
     lights(C,look,world);
+    LC=C; LOOKC=look;
     /* the environment map for this venue (a night stadium, or a day sky), built once per venue kind (and only when a tier wants it) */
     envWant=(C.kind==="stadium"||look.night)?"night":"day"; if(env.rebuildEnv&&envRT){ envRT.dispose(); envRT=null; }
     if(envRT&&envKind!==envWant){ envRT.dispose(); envRT=null; }
@@ -224,7 +262,9 @@ export function createLook(renderer,opts){
   function applyFog(world){
     world=world||L._world; if(!world) return;
     if(F.fog==="exp"&&venueNight&&fogDen>0){ scene.fog=new THREE.FogExp2(fogCol,fogDen); }
-    else scene.fog=world.ctx.fogC?new THREE.Fog(world.ctx.fogC[0],world.ctx.fogC[1],world.ctx.fogC[2]):null;
+    else { scene.fog=world.ctx.fogC?new THREE.Fog(world.ctx.fogC[0],world.ctx.fogC[1],world.ctx.fogC[2]):null;
+      /* (number 30 C: three.js mixes the fog in AFTER the film curve: on the plain frame its colour has to be the finished one, else a pale horizon fogs the far hills dark) */
+      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else c.setRGB(srgbOf(filmOf(c.r,e)),srgbOf(filmOf(c.g,e)),srgbOf(filmOf(c.b,e)),THREE.LinearSRGBColorSpace); } }
   }
 
   /* ---- the physically based stand-ins: a Phong material (the base bike, the helmets) gets a Physical one that reflects the environment; the originals are kept for the low tiers ---- */
@@ -235,6 +275,7 @@ export function createLook(renderer,opts){
        The run-time stand-in this file made from the old "mxbike-std" material (the lead's milestone 2 bridge, "bikeCC") is retired, as the lead asked. */
   }
   L.upgrade=function(root){
+    RD=root.userData.R||null; if(RD) root.children.forEach(m=>{ if(!m.renderOrder) m.renderOrder=0.6; });   /* (the bikes and the riders after the shadows that lie under them) */
     /* only plain Phong materials: one with its own onBeforeCompile patch (a specialist's skin, number atlas ...) keeps its own look */
     root.traverse(m=>{ if(m.isMesh&&m.material&&m.material.isMeshPhongMaterial&&!m.userData.mxPhong&&m.material.onBeforeCompile===THREE.Material.prototype.onBeforeCompile){ m.userData.mxPhong=m.material; } });
     upRoots=[root]; swapPBR(root,F.pbr);
@@ -243,15 +284,26 @@ export function createLook(renderer,opts){
   L.receive=function(root,names){ root.traverse(m=>{ if(m.isMesh&&m.isInstancedMesh&&m.castShadow) m.receiveShadow=true; }); };
 
   /* ---- the frame ---- */
+  function lensFrame(cam){
+    const plain=!(L.post&&L.post.render), on=!SHADOWS&&RD&&RD.M&&L._world&&LC; nPic++;
+    if(on){ shade.world(L._world,LC,0.7); shade.update(RD,cam,viewH); } else shade.mesh.visible=false;
+    if(RD&&RD.M&&RD.M.shadow) RD.M.shadow.visible=!on;
+    glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.016,0.018,0.020,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.030:0.020,(nPic*37)%251,(nPic*91)%239); }
+    /* out of focus: a real lens of this length, focused on the riders, on a camera's sensor: how many points of the picture a far light is wide */
+    const f=12/Math.tan(cam.fov*Math.PI/360), d=clamp(lensD,6,60); LENS.blur.value=clamp(Math.log2(0.55+f*f/(2.8*d*1000)/24*viewH*2.0),0,2.0);
+  }
+  let lensD=20;
   L.render=function(sc,cam,tw){
+    lensFrame(cam);
     renderer.info.autoReset=false; renderer.info.reset();
     MX_MASK.value=(L.post&&L.post.render&&L.flags&&L.flags.motionBlur>0)?1:0;   /* (polish: the chase subject's motion-blur mask only where the chain reads it; never on a frame drawn straight to the canvas) */
     if(L.post&&L.post.render) L.post.render(sc,cam,tw); else renderer.render(sc,cam);
   };
-  L.resize=function(W,H,pr){ if(L.post&&L.post.resize) L.post.resize(W,H,pr); };
+  L.shade=shade;
+  L.resize=function(W,H,pr){ viewH=H*(pr||1); if(L.post&&L.post.resize) L.post.resize(W,H,pr); };
   /* tests: make the capture again now (-> its time in ms, the real clock) */
   L.envRecapture=function(){ capWorld=null; captureWorldEnv(); setFlags({}); return L._envCapMs||0; };
-  L.dispose=function(){ if(post) post.dispose(); post=null; if(envRT) envRT.dispose(); envRT=null; if(capRT) capRT.dispose(); capRT=null; capWorld=null; cssVigOn(false); };
+  L.dispose=function(){ shade.dispose(); glass.geometry.dispose(); glass.material.dispose();  if(post) post.dispose(); post=null; if(envRT) envRT.dispose(); envRT=null; if(capRT) capRT.dispose(); capRT=null; capWorld=null; cssVigOn(false); };
   L.info=function(){ return {tier:tierName,post:!!(L.post&&L.post===post),postInfo:post?post.info():null,env:!!envRT&&!!scene.environment,envCap:!!capRT&&scene.environment===capRT.texture,envCapMs:L._envCapMs||0,tvaa:!!(post&&L.post===post&&post.flags.ldr),rig:F.rig,pbr:F.pbr,shadowRes:sun.shadow.mapSize.x,fog:scene.fog?(scene.fog.isFogExp2?"exp2 "+scene.fog.density:"linear"):"none",exposure:renderer.toneMappingExposure,envError:L._envError||""}; };
   setFlags(TIERS[autoTierInit()]);
   function autoTierInit(){ tierName=autoTier(); return tierName; }

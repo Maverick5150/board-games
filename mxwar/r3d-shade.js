@@ -1,0 +1,113 @@
+/* MOTOCROSS WAR 3D - THE SHADOWS UNDER THE BIKES (number 30 C). For the tiers without a real shadow map (the Fire TV, a phone that has stepped down): the shadow is what tells the eye how high a man is and that he is there at all.
+   THE IDEA. A bike and its rider are 17 simple bodies (two wheels, frame, engine, seat, fork; trunk, head, arms, legs) between 16 points. The points are where the bones and the bike REALLY are this picture (the bone rows, R.pb: also in
+   an instant replay, in a whip, in a fall), slid along each lamp's direction onto a level plane; the pixel shader asks how far it is from the nearest body. So the shape is right for every lamp, lean and pose, there is no picture of a
+   shadow to store and nothing pops. The further the light has to go to the ground, the softer the edge (a bank of floodlights is ten metres wide, the sun is a point) and the fainter a thin arm: that is what says "three metres up".
+   THE GROUND. The quad is a small net of points and each one finds the ground itself: the vertex shader walks down the light's direction onto a height map of this course (made once a race from the very triangles that are drawn), so a
+   shadow bends over a lip, slides down a landing and climbs a berm. Under a bridge the map holds the bridge: there the plane of the rider's own ground is used.
+   Drawn after the ground and before the bikes, as a multiplication: never over a wheel, no sorting, one draw call, 72 triangles a shadow, nothing allocated per picture.
+   createShade(n) -> {mesh, world(world, C, wear), lamps(list), update(R, cam, H), dispose()}; r3d-look.js owns it.   lamps: [{x, y, z (toward the lamp), s: how dark, w: how wide the lamp is as seen from the floor (0.01 the sun, 0.1 a bank), far: also for the small ones}]; {down: true} = what the sky does: a soft dark patch straight below */
+import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
+const THREE=THREE_NS;
+import {clamp} from "./r3d-util.js";
+import {REST,NB} from "./r3d-rider-model.js";
+import {BIKE} from "./r3d-bike-model.js";
+
+const NP=16, NV=8, SEG=6, BIG=14;   /* points a body, vec4s they take, the net's cells a side, how many bikes throw a full set */
+/* the bike's own points (x forward, y up, z right, m): the hubs, the end of the seat, the head of the fork, the engine */
+const WR=BIKE.WR||0.35, BP=[[BIKE.RA?BIKE.RA.x:-0.72,BIKE.RA?BIKE.RA.y:WR,0],[BIKE.FA?BIKE.FA.x:0.76,BIKE.FA?BIKE.FA.y:WR,0],[-0.78,0.93,0],[0.40,0.95,0],[-0.02,0.50,0]];
+/* the rider's: which bone, and where on it from its joint: hips, neck, head, knee, ankle, knee, ankle, elbow, hand, elbow, hand */
+const RP=[[0,0,0.02,0],[2,0,0.22,0],[4,0.02,0.14,0],[12,0,0,0],[13,0,0,0],[15,0,0,0],[16,0,0,0],[6,0,0,0],[7,0,-0.02,0],[9,0,0,0],[10,0,-0.02,0]];
+
+const VS=`attribute vec4 aP0; attribute vec4 aP1; attribute vec4 aP2; attribute vec4 aP3; attribute vec4 aP4; attribute vec4 aP5; attribute vec4 aP6; attribute vec4 aP7;
+attribute vec4 aW; attribute vec4 aO; attribute vec4 aL; attribute vec4 aG;
+uniform sampler2D uH; uniform vec4 uHr;
+flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS;
+/* aW: the wheels' ellipse (3 numbers) and the softness; aO: the middle of the plane (x, height, z) and the quad's half size; aL: how far the shadow slides per metre down (x, z), how dark, -; aG: the quad's middle on the plane (x, z), the ground's height the riders' model says, how much higher than that the map may be */
+float groundAt(vec2 p){ vec2 u=(p-uHr.xy)*uHr.zw; if(u.x<0.0||u.y<0.0||u.x>1.0||u.y>1.0) return aG.z; float h=textureLod(uH,u,0.0).r; return h>aG.z+aG.w?aG.z:h; }
+void main(){ v0=aP0; v1=aP1; v2=aP2; v3=aP3; v4=aP4; v5=aP5; v6=aP6; v7=aP7; vW=aW; vS=aL.z;
+  vec2 q=aO.xz+aG.xy+position.xz*aO.w, p=q+aL.xy*(aO.y-aG.z); float h=aG.z;
+  for(int i=0;i<4;i++){ h=groundAt(p); p=q+aL.xy*(aO.y-h); }
+  vQ=q-aO.xz; vec4 mv=viewMatrix*vec4(p.x,h+0.03,p.y,1.0); float d=length(mv.xyz); mv.xyz*=1.0-min(0.55/d,0.25);   /* (0.55 m nearer to the lens along the line of sight: the same place in the picture, in front of the dirt between two points of the net) */
+  gl_Position=projectionMatrix*mv; }`;
+const FS=`uniform vec3 uTint;
+flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS;
+float cap(vec2 a,vec2 b,float r){ vec2 e=b-a, w=vQ-a; w-=e*clamp(dot(w,e)/(dot(e,e)+1e-4),0.0,1.0); return length(w)-r; }
+float disc(vec2 c){ vec2 p=vQ-c; float q=sqrt(vW.x*p.x*p.x+2.0*vW.y*p.x*p.y+vW.z*p.y*p.y)+1e-3; return length(p)*(1.0-1.0/q); }
+void main(){
+  float d=min(disc(v0.xy),disc(v0.zw));   /* the wheels */
+  d=min(d,min(cap(v1.xy,v1.zw,0.12),cap(v2.xy,v1.zw,0.19))); d=min(d,cap(v2.xy,v1.xy,0.13));   /* seat and tank, engine, side panels */
+  d=min(d,min(cap(v0.zw,v1.zw,0.07),cap(v0.xy,v2.xy,0.07)));   /* fork, swingarm */
+  d=min(d,min(cap(v2.zw,v3.xy,0.19),length(vQ-v3.zw)-0.155));   /* trunk, helmet */
+  d=min(d,min(cap(v2.zw,v4.xy,0.095),cap(v4.xy,v4.zw,0.08))); d=min(d,min(cap(v2.zw,v5.xy,0.095),cap(v5.xy,v5.zw,0.08)));   /* legs */
+  if(vW.w<0.45){ d=min(d,min(cap(v3.xy,v6.xy,0.07),cap(v6.xy,v6.zw,0.06))); d=min(d,min(cap(v3.xy,v7.xy,0.07),cap(v7.xy,v7.zw,0.06))); }   /* arms: only where one could see them */
+  float px=length(fwidth(vQ))*0.6, w=vW.w+px, a=clamp(0.5-d/(2.0*w),0.0,1.0); a*=a*(3.0-2.0*a)*vS; if(a<0.004) discard;
+  gl_FragColor=vec4(vec3(1.0)-a*uTint,1.0); }`;
+
+export function createShade(cap){
+  const N=Math.max(8,cap|0), g=new THREE.InstancedBufferGeometry(), P=[], I=[];
+  for(let j=0;j<=SEG;j++) for(let i=0;i<=SEG;i++) P.push(i/SEG*2-1,0,j/SEG*2-1);
+  for(let j=0;j<SEG;j++) for(let i=0;i<SEG;i++){ const a=j*(SEG+1)+i, b=a+1, c=a+SEG+1, d=c+1; I.push(a,c,b,b,c,d); }
+  g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setIndex(I);
+  /* one interleaved buffer: 12 vec4 a shadow */
+  const ST=(NV+4)*4, data=new Float32Array(N*ST), ib=new THREE.InstancedInterleavedBuffer(data,ST,1); ib.setUsage(THREE.DynamicDrawUsage);
+  for(let k=0;k<NV;k++) g.setAttribute("aP"+k,new THREE.InterleavedBufferAttribute(ib,4,k*4)); ["aW","aO","aL","aG"].forEach((s,k)=>g.setAttribute(s,new THREE.InterleavedBufferAttribute(ib,4,(NV+k)*4)));
+  g.instanceCount=0; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
+  const flat=new THREE.DataTexture(new Uint16Array([0]),1,1,THREE.RedFormat,THREE.HalfFloatType); flat.needsUpdate=true;
+  const U={uH:{value:flat},uHr:{value:new THREE.Vector4(1e6,1e6,1,1)},uTint:{value:new THREE.Vector3(1,1,1)}};
+  const mat=new THREE.ShaderMaterial({uniforms:U,vertexShader:VS,fragmentShader:FS,side:THREE.DoubleSide,depthWrite:false,transparent:false,toneMapped:false,fog:false,
+    blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});   /* (not "transparent": it belongs between the ground and the bikes, in the list of the solid things) */
+  const mesh=new THREE.Mesh(g,mat); mesh.name="mx-shade"; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.renderOrder=0.5;
+  let hMap=null, hw=0, hh=0, hx=0, hz=0, hs=1, tex=null, wd=null, L=[{down:true,s:0.5}], nOut=0;
+  const S={mesh:mesh,stats:{n:0,ms:0},get height(){ return heightAt; }};
+  S.lamps=(list,tint)=>{ L=list; if(tint) U.uTint.value.set(tint[0],tint[1],tint[2]); };
+
+  /* the course's height map, from the triangles that are drawn (the lanes and the start, outdoors the land), the highest one of each place */
+  S.world=function(world,C,wear){
+    if(wd===world) return; const t0=typeof performance!=="undefined"?performance.now():0; wd=world;
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(let i=0;i<C.N;i+=4){ const w=C.hw[i]+9; x0=Math.min(x0,C.x[i]-w); x1=Math.max(x1,C.x[i]+w); z0=Math.min(z0,C.z[i]-w); z1=Math.max(z1,C.z[i]+w); } if(C.S&&C.S.n) for(let i=0;i<C.S.n;i+=4){ x0=Math.min(x0,C.S.x[i]-9); x1=Math.max(x1,C.S.x[i]+9); z0=Math.min(z0,C.S.z[i]-9); z1=Math.max(z1,C.S.z[i]+9); }
+    hs=Math.max(0.3,Math.sqrt((x1-x0)*(z1-z0)/420000)); hw=Math.ceil((x1-x0)/hs)+1; hh=Math.ceil((z1-z0)/hs)+1; hx=x0; hz=z0; const stad=C.kind==="stadium", base=stad?-0.16:-999, A=hMap&&hMap.length===hw*hh?hMap:new Float32Array(hw*hh); A.fill(base); hMap=A;
+    const seen=new Set(), tri=(ax,ay,az,bx,by,bz,cx,cy,cz)=>{ const u0=Math.min(ax,bx,cx), u1=Math.max(ax,bx,cx), w0=Math.min(az,bz,cz), w1=Math.max(az,bz,cz); if(u1<0||w1<0||u0>hw-1||w0>hh-1) return; const D=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz); if(Math.abs(D)<1e-9) return; const iD=1/D;
+      const i0=Math.max(0,Math.ceil(u0)), i1=Math.min(hw-1,Math.floor(u1)), j0=Math.max(0,Math.ceil(w0)), j1=Math.min(hh-1,Math.floor(w1));
+      for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const a=((bz-cz)*(i-cx)+(cx-bx)*(j-cz))*iD, b=((cz-az)*(i-cx)+(ax-cx)*(j-cz))*iD, c=1-a-b; if(a<-0.001||b<-0.001||c<-0.001) continue; const y=a*ay+b*by+c*cy, k=j*hw+i; if(y>A[k]) A[k]=y; } };
+    const put=o=>{ const ge=o.geometry, id=ge.index, p=ge.attributes.position, rt=ge.attributes.aRut, dr=ge.drawRange; if(!id||!p||seen.has(id)) return; seen.add(id); o.updateWorldMatrix(true,false); const e=o.matrixWorld.elements, n=p.count, X=new Float32Array(n), Y=new Float32Array(n), Z=new Float32Array(n), ia=id.array;
+      for(let v=0;v<n;v++){ const x=p.getX(v), y=p.getY(v)+(rt?rt.getX(v)*0.5*wear:0), z=p.getZ(v); X[v]=(e[0]*x+e[4]*y+e[8]*z+e[12]-hx)/hs; Y[v]=e[1]*x+e[5]*y+e[9]*z+e[13]; Z[v]=(e[2]*x+e[6]*y+e[10]*z+e[14]-hz)/hs; }
+      for(let t=0,m=ia.length;t+2<m;t+=3){ const a=ia[t], b=ia[t+1], c=ia[t+2]; if(a===b||b===c||a===c) continue; tri(X[a],Y[a],Z[a],X[b],Y[b],Z[b],X[c],Y[c],Z[c]); } };
+    const idx=new Set(); world.root.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.index) return; if(o.name==="land"||o.material===world.matTrack){ if(o.parent&&o.parent.isLOD&&o.parent.levels.length&&o.parent.levels[0].object!==o) return; const ix=o.geometry.index; if(idx.has(ix)) return; idx.add(ix); put(o); } });
+    /* a place nothing covers takes its neighbour's height */
+    if(!stad){ for(let q=0;q<2;q++) for(let j=0;j<hh;j++){ let l=-999; for(let i=0;i<hw;i++){ const k=j*hw+(q?hw-1-i:i); if(A[k]>-900) l=A[k]; else if(l>-900) A[k]=l; } } for(let k=0;k<A.length;k++) if(A[k]<-900) A[k]=0; }
+    const H=new Uint16Array(A.length), hf=THREE.DataUtils.toHalfFloat; for(let k=0;k<A.length;k++) H[k]=hf(A[k]);
+    if(tex) tex.dispose(); tex=new THREE.DataTexture(H,hw,hh,THREE.RedFormat,THREE.HalfFloatType); tex.magFilter=tex.minFilter=THREE.LinearFilter; tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping; tex.generateMipmaps=false; tex.unpackAlignment=2; tex.needsUpdate=true;
+    U.uH.value=tex; U.uHr.value.set(hx-hs*0.5,hz-hs*0.5,1/(hw*hs),1/(hh*hs)); S.stats.ms=typeof performance!=="undefined"?+(performance.now()-t0).toFixed(1):0; S.stats.map=[hw,hh,+hs.toFixed(2)]; };
+  function heightAt(x,z){ if(!hMap) return NaN; const u=(x-hx)/hs, v=(z-hz)/hs, i=Math.floor(u), j=Math.floor(v); if(i<0||j<0||i>=hw-1||j>=hh-1) return NaN; const a=u-i, b=v-j, k=j*hw+i; return (hMap[k]*(1-a)+hMap[k+1]*a)*(1-b)+(hMap[k+hw]*(1-a)+hMap[k+hw+1]*a)*b; }
+
+  const X=new Float32Array(NP), Y=new Float32Array(NP), Z=new Float32Array(NP), OFF=[0,2,4,6,8], who=[], big=new Float32Array(256);
+  /* one body under every lamp. from..to = the points that count for its size (a fallen bike and its rider are two bodies: the others lie on a hub) */
+  function put(bx,by,bz,e,gy,full){
+    const H=Math.max(0,by-gy);
+    for(let l=0;l<L.length&&nOut<N;l++){ const M=L[l]; if(!full&&!M.down&&!M.far) continue; const dn=!!M.down, sx=dn?0:-M.x/M.y, sz=dn?0:-M.z/M.y, o=nOut*ST;
+      let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; for(let k=0;k<NP;k++){ const h=Y[k]-by, u=X[k]-bx+sx*h, v=Z[k]-bz+sz*h; data[o+k*2]=u; data[o+k*2+1]=v; if(u<a0) a0=u; if(u>a1) a1=u; if(v<b0) b0=v; if(v>b1) b1=v; }
+      const run=dn?0:Math.sqrt(1+sx*sx+sz*sz)*(H+0.65), soft=dn?0.15+0.13*Math.min(H,4):Math.min(0.8,0.022+M.w*run), dark=dn?M.s/(1+0.16*H):M.s*(1-0.25*Math.min(1,H*M.w/0.4));
+      /* the wheels: two discs in the bike's plane, their shadow an ellipse (its inverse form) */
+      const ax=(e[0]+sx*e[1])*WR, az=(e[2]+sz*e[1])*WR, cx=(e[4]+sx*e[5])*WR, cz=(e[6]+sz*e[5])*WR, t2=0.0045, p=ax*ax+cx*cx+t2, q=ax*az+cx*cz, r=az*az+cz*cz+t2, D=1/Math.max(1e-6,p*r-q*q), w=o+NV*4;
+      data[w]=r*D; data[w+1]=-q*D; data[w+2]=p*D; data[w+3]=soft; const half=Math.max(a1-a0,b1-b0)*0.5+0.36+soft;
+      data[w+4]=bx; data[w+5]=by; data[w+6]=bz; data[w+7]=half; data[w+8]=sx; data[w+9]=sz; data[w+10]=dark; data[w+11]=0; data[w+12]=(a0+a1)*0.5; data[w+13]=(b0+b1)*0.5; data[w+14]=gy; data[w+15]=over?0.25:2.3; nOut++; } }
+  const BE=new Float32Array(16); let over=false;   /* (something lies over him: a bridge, or dirt of another lane) */
+  /* once a drawn picture, the lens final */
+  S.update=function(R,cam,H){
+    nOut=0; const n=R.n, th=Math.tan(cam.fov*Math.PI/360), cp=cam.position, ce=cam.matrixWorld.elements, fx=-ce[8], fy=-ce[9], fz=-ce[10], sm=R.M.shadow.instanceMatrix.array; who.length=0;
+    for(let i=0;i<n;i++){ big[i]=0; if(!R.vis[i]) continue; const x=R.pos[i*3]-cp.x, y=R.pos[i*3+1]-cp.y, z=R.pos[i*3+2]-cp.z, dz=x*fx+y*fy+z*fz, d=Math.sqrt(x*x+y*y+z*z); if(dz<-6||d>8&&Math.sqrt(Math.max(0,d*d-dz*dz))>dz*th*Math.hypot(1,cam.aspect)+9) continue; big[i]=0.9*(H||720)/(th*Math.max(2,dz)); if(big[i]<9) continue; let k=who.length; who.push(i); while(k>0&&big[who[k-1]]<big[i]){ who[k]=who[k-1]; k--; } who[k]=i; }
+    for(let w=0;w<who.length&&nOut<N;w++){ const i=who[w], pb=R.pb, o=i*24, bo=i*NB*12, bn=R.bones; for(let k=0;k<16;k++) BE[k]=pb[o+k]; const e=BE, bx=e[12], by=e[13], bz=e[14];
+      for(let k=0;k<5;k++){ const q=BP[k]; X[k]=e[0]*q[0]+e[4]*q[1]+e[8]*q[2]+bx; Y[k]=e[1]*q[0]+e[5]*q[1]+e[9]*q[2]+by; Z[k]=e[2]*q[0]+e[6]*q[1]+e[10]*q[2]+bz; }
+      for(let k=0;k<11;k++){ const q=RP[k], m=bo+q[0]*12, r=REST[q[0]], a=r[0]+q[1], b=r[1]+q[2], c=r[2]+q[3]; X[5+k]=bn[m]*a+bn[m+1]*b+bn[m+2]*c+bn[m+3]; Y[5+k]=bn[m+4]*a+bn[m+5]*b+bn[m+6]*c+bn[m+7]; Z[5+k]=bn[m+8]*a+bn[m+9]*b+bn[m+10]*c+bn[m+11]; }
+      const mb=sm[i*32+13], gB=ground(bx,by,bz,mb), full=w<BIG&&big[i]>26, px=X[5]-bx, py=Y[5]-by, pz=Z[5]-bz, apart=px*px+pz*pz>1.7*1.7||py>2.4||py<-1.2;
+      if(!apart||!(Math.abs(px)<60)){ if(!(Math.abs(px)<60)) for(let k=5;k<NP;k++){ X[k]=X[3]; Y[k]=Y[3]; Z[k]=Z[3]; } put(bx,by,bz,e,gB,full); continue; }
+      /* apart: the bike with the rider's points on its engine, then the rider with the bike's on his hips */
+      for(let k=5;k<NP;k++){ TX[k]=X[k]; TY[k]=Y[k]; TZ[k]=Z[k]; X[k]=X[4]; Y[k]=Y[4]; Z[k]=Z[4]; } put(bx,by,bz,e,gB,full);
+      for(let k=5;k<NP;k++){ X[k]=TX[k]; Y[k]=TY[k]; Z[k]=TZ[k]; } for(let k=0;k<5;k++){ X[k]=X[5]; Y[k]=Y[5]; Z[k]=Z[5]; } let lo=1e9; for(let k=5;k<NP;k++) if(Y[k]<lo) lo=Y[k]; lo-=0.08; const gR=ground(X[5],lo,Z[5],gB); e[0]=e[2]=e[1]=e[4]=e[5]=e[6]=0; put(X[5],Math.max(lo,gR),Z[5],e,gR,full); }
+    g.instanceCount=nOut; mesh.visible=nOut>0; if(nOut){ ib.clearUpdateRanges(); ib.addUpdateRange(0,nOut*ST); ib.needsUpdate=true; } S.stats.n=nOut; };
+  const TX=new Float32Array(NP), TY=new Float32Array(NP), TZ=new Float32Array(NP);
+  /* the ground under (x, z) for somebody at height y: the map, but never a bridge over his head (then what the model said) */
+  function ground(x,y,z,m){ const h=heightAt(x,z); over=h===h&&h>=y+0.9; return h===h&&!over?h:(m>-900&&m<y+0.5?m-0.05:y); }
+  S.dispose=()=>{ g.dispose(); mat.dispose(); if(tex) tex.dispose(); flat.dispose(); };
+  return S;
+}

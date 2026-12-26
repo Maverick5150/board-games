@@ -216,8 +216,8 @@ LIGHT_FN,
 "  #endif",
 "  vec3 vd=normalize(vVP);",
 "  vec2 sv=q.x*vDir+q.y*vec2(-vDir.y,vDir.x); vec3 n=normalize(vec3(sv,sqrt(max(0.0,1.0-dot(sv,sv)))+0.15));",   /* m2: a lump of dirt: the normal of a ball under the fragment (a lit side and a dark side) */
-"  vec3 L=sceneLight(n,vd,0.7);",
-"  vec3 col=vCol*L*uGain*1.1+vCol*vBank*(0.2+0.6*r);",
+"  vec3 L=sceneLight(n,vd,0.4); L=mix(L,vec3(dot(L,vec3(0.3,0.5,0.2))),0.75);",   /* (number 30 B: a crumb keeps the soil's own hue whatever lamp is on it) */
+"  vec3 col=vCol*L*uGain*0.9+vCol*vBank*(0.2+0.6*r);",
 "  gl_FragColor=vec4(col,a);",
 "  #include <tonemapping_fragment>",
 "  #include <colorspace_fragment>",

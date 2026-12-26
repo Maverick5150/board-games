@@ -48,7 +48,7 @@ export function padMaps(sk){ return PADMAPS.all||(PADMAPS.all=dirtMaps()); }
 
 /* THE LIGHT ON THE DIRT IN A STADIUM (number 30 B): a floor under light banks all round has no black side. The view has one key light at 30 degrees; on the dirt a part of it comes from the other side too (uKey2: that light's direction in the world,
    w = its share; 0 outdoors, where there is one sun) */
-const KEY2=()=>new THREE.Vector4(0.785,0.503,-0.362,0.42);
+const KEY2=()=>new THREE.Vector4(0.785,0.503,-0.362,0.46);
 const GL_KEY2=`
 #if NUM_DIR_LIGHTS > 0
 { vec3 k2=mat3(viewMatrix)*uKey2.xyz; reflectedLight.directDiffuse=reflectedLight.directDiffuse*(1.0-0.55*uKey2.w)+directionalLights[0].color*diffuseColor.rgb*(RECIPROCAL_PI*uKey2.w*max(dot(normal,k2),0.0)); }
@@ -131,7 +131,7 @@ float mxWr=clamp(uWear.x*vTraf,0.0,1.0);
 float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
 float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*uTile.w;
 float mxLu=mix(1.0+(mxM.r*2.0-1.0)*uTile.w,mxC.r*2.0,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK);
-float mxAO=mix(1.0,mxT.b,0.8*uNight.w)*mix(mix(1.0,mxM.a,uTile.w),mxC.a,mxK);
+float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,uTile.w),mxC.a,mxK);
 float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22,0.0,1.0);
 `;
 const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.35,1.7)*(1.0-0.30*smoothstep(0.35,1.0,mxWet))*(1.0+0.16*mxK*(1.0-vWet));
@@ -261,7 +261,7 @@ function trackBuild(C,look,q,tier,tiles){
         const tn=(0.84+0.32*tone)*hs*lg; col=[col[0]*tn,col[1]*tn,col[2]*tn];
         if(sand>0) col=mixc(col,sandc,sand*0.85);
         if(!inner){ const hAbove=y-(f.y-0.55);
-          col=outdoor?mixc(mixc(base,lite,0.3),grassEdge,sstep(1.05,1.8,a)*(1-sstep(0.35,1.1,hAbove))):mixc(mixc(base,dark,0.25),FLR,sstep(1.0,1.7,a)); w=0.25; }
+          col=outdoor?mixc(mixc(base,lite,0.3),grassEdge,sstep(1.05,1.8,a)*(1-sstep(0.35,1.1,hAbove))):mixc(mixc(base,dark,0.2),FLR,sstep(0.9,1.4,a)); w=0.25; }
         if(os>0){ const tt=(0.9+0.2*tone)*lg, sc=mixc(base,dark,0.26); col=mixc(col,[sc[0]*tt,sc[1]*tt,sc[2]*tt],os*(inner?0.55+0.45*sstep(0.6,0.95,a):1)); }
         CA[k*3]=col[0]; CA[k*3+1]=col[1]; CA[k*3+2]=col[2]; WA[k]=sand>0.3?w*0.4:w; }
       LO[k]=inner?0.85*sstep(0.52,0.78,hG)*(R.rows.whoop[i%ns]>0?0.35:1)-0.22*sstep(0.06,0.2,hG)*sstep(0.6,0.5,hG)*sstep(1.0,0.7,a)+0.42*sstep(0.72,1.0,a)+0.3*sand:0.9;
@@ -274,7 +274,7 @@ function trackBuild(C,look,q,tier,tiles){
 /* one mesh from a list of grid rows (ascending; any spacing), columns every sc (the shoulders always), positions relative to (cx, cy, cz); skirts hide the cracks between levels of detail */
 /* (number 30 B) WHERE THE DIRT HAS AN EDGE: the rows where the slope along the lap breaks by more than 13 degrees from one to the next (a lip, the knuckle of a landing, the foot of a steep back). A row like that is written twice, its first
    normals from the side before, its second from the side after: the edge is drawn as an edge, not as a cushion. No triangle more */
-function creases(PY,ns,nc,c,R){ const o=new Uint8Array(ns+1), y=i=>PY[((i%ns+ns)%ns)*nc+c]; for(let i=1;i<ns;i++){ const a=Math.atan((y(i)-y(i-1))/R.ds), b=Math.atan((y(i+1)-y(i))/R.ds); if(Math.abs(b-a)>(R.rows.whoop[i]>0?0.5:0.23)) o[i]=1; } return o; }
+function creases(PY,ns,nc,c,R){ const o=new Uint8Array(ns+1), y=i=>PY[((i%ns+ns)%ns)*nc+c]; for(let i=1;i<ns;i++){ const a=Math.atan((y(i)-y(i-1))/R.ds), b=Math.atan((y(i+1)-y(i))/R.ds); if(!(R.rows.whoop[i]>0)&&Math.abs(b-a)>0.23) o[i]=1; } return o; }
 const twice=(l,cr)=>{ const o=[l[0]]; for(let i=1;i<l.length-1;i++){ o.push(l[i]); if(cr[l[i]]) o.push(l[i]); } o.push(l[l.length-1]); return o; };
 /* (number 30 B) CLODS ON THE TV: some hundred lumps of dirt that lie where a machine and forty tyres leave them: along the foot of the faces and the backs, on the cut sides, at the lane's edge. Part of the track's own mesh (no draw call more), eight triangles
    each. -> [row, s, lat, radius, turn, tone] sorted along the lap */
@@ -342,7 +342,7 @@ function lodMesh(G,r0,r1,base,sc,tol,cx,cy,cz,mat){
     for(let i=a+1;i<b;i++){ const u=(i-a)/(b-a); let d=0; for(let q=0;q<cols.length;q++){ const c=cols[q], e=e2(at(a,c),at(i,c),at(b,c),u); if(e>d) d=e; } if(d>worst){ worst=d; wi=i; } }
     if(worst>tol){ splitR(a,wi); out.push(wi); splitR(wi,b); } };
   for(let k=0;k<base.length-1;k++){ splitR(base[k],base[k+1]); out.push(base[k+1]); }
-  return gridMesh(G,twice(out,G.crease),sc,cx,cy,cz,true,mat,cl);
+  return gridMesh(G,twice(out,G.crease),sc,cx,cy,cz,true,mat,cols);
 }
 /* brief 93: one mesh of nr rows as n pieces that share its vertices: each its own run of triangles and its own culling sphere (the TV drew the whole lap in every frame, half of it behind the lens) */
 function pieces(root,m,nr,n,mat,list,clods){

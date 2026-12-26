@@ -48,6 +48,11 @@ export function ribbonTex(lo){
 /* the suites: a band of lit boxes (warm light, a few TVs, people in the glass), a counter rail along the bottom */
 export function suitesTex(lo){
   const W=lo?256:512, H=lo?64:128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(31), n=8, w=W/n;
+  if(lo){   /* (number 30 C, the Fire TV's tier: one long band of glass, dim and warm inside, a lamp or a screen here and there, people standing at the front, thin posts: the two-coloured panes read as wooden planks) */
+    const g=x.createLinearGradient(0,H*0.12,0,H*0.9); g.addColorStop(0,"#4a4238"); g.addColorStop(0.35,"#6b5a44"); g.addColorStop(1,"#241c16"); x.fillStyle="#0c0d12"; x.fillRect(0,0,W,H); x.fillStyle=g; x.fillRect(0,H*0.14,W,H*0.74);
+    for(let i=0;i<14;i++){ const px=R()*W, r=H*(0.10+R()*0.22), k=0.25+R()*0.5, y=H*(0.24+R()*0.1), c=R()<0.2?"170,200,255":"255,222,170"; for(const d of [-W,0,W]){ const l=x.createRadialGradient(px+d,y,0,px+d,y,r*2.2); l.addColorStop(0,"rgba("+c+","+k+")"); l.addColorStop(1,"rgba("+c+",0)"); x.fillStyle=l; x.fillRect(px+d-r*2.2,H*0.14,r*4.4,H*0.74); } }
+    for(let i=0;i<26;i++){ const px=R()*W, h=H*(0.28+R()*0.12), y=H*0.88; x.fillStyle="rgba(16,13,14,"+(0.45+R()*0.4)+")"; x.fillRect(px,y-h*0.78,H*0.11,h*0.78); x.beginPath(); x.arc(px+H*0.055,y-h*0.88,H*0.045,0,7); x.fill(); }
+    x.fillStyle="rgba(18,19,26,0.8)"; for(let i=0;i<4;i++) x.fillRect(i*W/4,H*0.14,2,H*0.74); x.fillStyle="#23252e"; x.fillRect(0,H*0.88,W,H*0.12); const t=tex(c,true); t.anisotropy=getAniso(); return t; }
   x.fillStyle="#0a0a10"; x.fillRect(0,0,W,H);
   for(let i=0;i<n;i++){ const px=i*w, lit=R()<0.9, k=0.5+R()*0.38, cool=R()<0.18;
     const g=x.createLinearGradient(0,H*0.14,0,H*0.86); if(lit){ const c0=cool?[215,232,255]:[255,238,205], c1=cool?[170,200,240]:[246,208,142], c2=cool?[90,120,170]:[170,118,62]; g.addColorStop(0,"rgb("+(c0[0]*k|0)+","+(c0[1]*k|0)+","+(c0[2]*k|0)+")"); g.addColorStop(0.55,"rgb("+(c1[0]*k|0)+","+(c1[1]*k|0)+","+(c1[2]*k|0)+")"); g.addColorStop(1,"rgb("+(c2[0]*k|0)+","+(c2[1]*k|0)+","+(c2[2]*k|0)+")"); } else { g.addColorStop(0,"#2a2e3c"); g.addColorStop(1,"#141620"); }

@@ -12,7 +12,7 @@
    and a strength that rise and fall smoothly. Vertex shader only; nothing is allocated per frame. Reduce effects or reduced motion: they sit still. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
-import {clamp,rngf} from "./r3d-util.js";
+import {clamp,rngf,LENS} from "./r3d-util.js";
 import {photo} from "./r3d-outdoor.js";
 
 export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wide, a row every 0.85 m up the slope, 44 aisles of 0.66 m round the bowl */
@@ -49,7 +49,7 @@ const REACH=`float reach(float c){ return 44.0*(1.0-smoothstep(0.18,0.55,c)); }`
 /* the uniforms both share, and the per-frame work: frame(dt, tw, clk (race seconds or null), lap, len, RST (the riders' states) or null, Li (the leader), done) */
 export function crowdState(o){
   const spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const key=new Int16Array(6).fill(-1), want=new Float32Array(6), hold=new Float32Array(6);
-  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain},uGainC:{value:o.gainC},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0}};
+  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain},uGainC:{value:o.gainC},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
   let doneT=-1;
   /* a place that keeps following its rider until he is down again; then it fades (the people sit down one after the other) */
   const put=(k,x,z,r,w)=>{ let f=-1; for(let i=1;i<6;i++) if(key[i]===k){ f=i; break; } if(f<0) for(let i=1;i<6;i++) if(spots[i].w<0.06&&want[i]<=0){ f=i; key[i]=k; spots[i].w=0; break; } if(f<0) return; const s=spots[f]; s.x=x; s.y=z; s.z=r; want[f]=w; hold[f]=0.5; };
@@ -86,7 +86,7 @@ export function seatCards(o){
     front=line; }
   const n=P.length/4, g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
   g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); g.setAttribute("aD",new THREE.InstancedBufferAttribute(new Float32Array(D),4)); g.instanceCount=n;
-  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-"+(o.hi?"hi":"lo")+".webp")},uMs:{value:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar});
+  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-"+(o.hi?"hi":"lo")+".webp")},uMs:{value:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uBlur:LENS.blur});
   const F2=a=>"vec2["+a.length+"]("+a.map(q=>"vec2("+q[0].toFixed(3)+","+q[1].toFixed(3)+")").join(",")+")";
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,   /* (the alpha only sets the coverage: smooth edges on the Fire TV's multisampled canvas) */
     vertexShader:`attribute vec4 aP; attribute vec4 aD; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC;
@@ -119,10 +119,10 @@ void main(){ int k=int(aD.x+0.5), id=k&15; float r=aD.y, r1=fract(r*7.31), r2=fr
   vF=vec2(mix(0.5,0.24,smoothstep(12.0,70.0,d)),back);
   #include <fog_vertex>
 }`,
-    fragmentShader:`uniform sampler2D map; uniform float uMs; uniform float uFogK; varying vec2 vUv; varying vec2 vQ; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
+    fragmentShader:`uniform sampler2D map; uniform float uBlur; uniform float uMs; uniform float uFogK; varying vec2 vUv; varying vec2 vQ; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
 #include <common>
 #include <fog_pars_fragment>
-void main(){ vec4 t=texture2D(map,vUv); float a=t.a;
+void main(){ vec4 t=texture2D(map,vUv,uBlur*0.8); float a=t.a;
   if(uMs>0.5){ a=clamp((a-vF.x)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03) discard; } else { if(a<vF.x) discard; a=1.0; }
   float hd=smoothstep(-0.03,0.01,vQ.y)*(1.0-smoothstep(0.13,0.155,abs(vQ.x)));   /* above the chin: hair or a cap; the raised sleeves beside it keep the shirt */
   vec3 c=(t.r*mix(cS,cH,hd)+t.g*cP+t.b*cK)/max(t.a,0.02);
@@ -148,7 +148,7 @@ export function crowdRows(o){
       for(let i=0;i<=segs;i++){ const p=o.ring.pts[i%segs], c=o.light(bi,t,i/segs,L.len); P.push(L.X[i],y,L.Z[i]); RX.push(i/segs); LN.push(A.U[i],(B.U[i]-A.U[i])/rows,met(A,i),(met(B,i)-met(A,i))/rows); RW.push(t*rows,bi,rows,b.cards?1:0); N.push(p.nx,p.nz,da,db); C.push(c[0]*(b.k||1),c[1]*(b.k||1)); } }
     for(let s=0;s<b.sub;s++) for(let i=0;i<segs;i++){ const a=base+s*(segs+1)+i, e=a+segs+1; I.push(a,a+1,e,a+1,e+1,e); } });
   const g=new THREE.BufferGeometry(), at=(k,A,n)=>g.setAttribute(k,new THREE.Float32BufferAttribute(A,n)); at("position",P,3); at("aRing",RX,1); at("aLen",LN,4); at("aRow",RW,4); at("aOut",N,4); at("aLt",C,2); g.setIndex(I);
-  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-rows.webp")},uGain:o.U.uGain,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash}); U.map.value.wrapS=THREE.RepeatWrapping;
+  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-rows.webp")},uGain:o.U.uGain,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur}); U.map.value.wrapS=THREE.RepeatWrapping;
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,
     vertexShader:`attribute float aRing; attribute vec4 aLen; attribute vec4 aRow; attribute vec4 aOut; attribute vec2 aLt; varying vec3 vP; varying float vRing; varying vec4 vLen; varying vec4 vRow; varying vec4 vOut; varying vec2 vLt; varying float vEx;
 #include <common>
@@ -157,7 +157,7 @@ ${NOISE}
 void main(){ vP=position; vRing=aRing; vLen=aLen; vRow=aRow; vOut=aOut; vLt=aLt; vEx=noiseAt(position.xz); vec4 mvPosition=viewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mvPosition;
   #include <fog_vertex>
 }`,
-    fragmentShader:`uniform sampler2D map; uniform float uGain; uniform float uFogK; uniform float uT; uniform vec2 uFar; uniform float uFlash; varying vec3 vP; varying float vRing; varying vec4 vLen; varying vec4 vRow; varying vec4 vOut; varying vec2 vLt; varying float vEx;
+    fragmentShader:`uniform sampler2D map; uniform float uBlur; uniform float uGain; uniform float uFogK; uniform float uT; uniform vec2 uFar; uniform float uFlash; varying vec3 vP; varying float vRing; varying vec4 vLen; varying vec4 vRow; varying vec4 vOut; varying vec2 vLt; varying float vEx;
 #include <common>
 #include <fog_pars_fragment>
 ${HASH}
@@ -172,7 +172,7 @@ void main(){
   vec4 acc=vec4(0.0); float ln=max(length(E.xz),0.01), rc=reach(abs(go)/ln), bk=dir<0.0?1.0:0.0, show=vRow.w>0.5?smoothstep(uFar.x+rc,mix(uFar.x,uFar.y,0.6)+rc,D):1.0;   /* (the lower tier: near the lens the people are cards) */
   if(show>0.003){
     /* sq: seen from the side a row's picture is as narrow as the row looks, but people are not: every group of ten seats shows fewer of them, each as wide as he is (they were thin strokes in the corners of the bowl) */
-    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-0.15), i0=floor(2.15/kap-d0);
+    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-0.15)+uBlur, i0=floor(2.15/kap-d0);
     /* from below the line of sight clears ten or more rows: it starts at the first row whose HEADS reach it (sitting 1.36 m, on their feet 1.95 m), not at the knees of the nearest five; and never in front of the first row */
     if(i0>5.0) i0=max(5.0,floor(mix(1.36,1.95,smoothstep(0.12,0.55,vEx))/kap-d0)); int m0=int(clamp(min(i0,dir>0.0?r0:rows-1.0-r0),-1.0,48.0)), m1=max(0,m0-5);
     for(int i=m0;i>=m1;i--){ float q=d0+float(i), h=q*kap, r=r0-dir*float(i); if(r<-0.5||r>rows-0.5) continue;
