@@ -474,7 +474,7 @@ var seatCode=(params.get("seat")||"").replace(/\D/g,"").slice(0,4)||null, viewSe
 function dropSeatParam(){ try{ if(!params.get("seat")) return; params.delete("seat"); var q=params.toString(); history.replaceState(history.state,"",location.pathname+(q?"?"+q:"")+location.hash); }catch(e){} }
 /* a reloaded phone keeps its name (FOLLOWUPS party-phone-name-memory): the field shows the one remembered name of all the games (BGUI.names'
    key "bg_player_name"), and a phone that sat down in this room ("bgfs_seat": {room, name, at}; forgotten on Leave) goes straight back to its seat */
-function nameGet(){ try{ return String(localStorage.getItem("bg_player_name")||"").replace(/[\u0000-\u001f\u007f<>]/g,"").replace(/\s+/g," ").trim().slice(0,12); }catch(e){ return ""; } }
+function nameGet(){ try{ return String(localStorage.getItem("bg_player_name")||"").replace(/[\u0000-\u001f\u007f<>]/g,"").replace(/\s+/g," ").trim().slice(0,60); }catch(e){ return ""; } }
 function nameSet(v){ try{ if(v) localStorage.setItem("bg_player_name",v); }catch(e){} }
 function seatMem(){ try{ var o=JSON.parse(localStorage.getItem("bgfs_seat")||"null"); return o&&o.room&&o.name&&Date.now()-(+o.at||0)<12*3600000?o:null; }catch(e){ return null; } }
 function seatSave(){ try{ localStorage.setItem("bgfs_seat",JSON.stringify({room:room,name:myName,at:Date.now()})); }catch(e){} }
@@ -539,8 +539,8 @@ function showRejoin(o){
 function startJoin(){ var m=seatMem(); if(m&&m.room===room&&!seatCode){ myName=m.name; connect(); return; } askName(); }   // reloaded in its room: back to its seat
 function askName(){
   main.className="big"; chrome(false);
-  put('<div class="join-card bg-card bg-spot"><h1 class="title">Type your name</h1><p class="sub">Room '+esc(room)+(seatCode?' · seat code '+esc(seatCode):'')+'</p><input id="nm" maxlength="12" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" value="'+esc(nameGet())+'"><button class="opt bg-btn bg-btn--primary bg-btn--cta bg-btn--block" id="go" type="button"><span class="bg-btn__label">'+(seatCode?"Take my seat":"Sit down")+'</span><span class="bg-btn__sub">Room '+esc(room)+'</span></button></div>');
-  var go=function(){ var v=($("nm").value||"").trim().slice(0,12); if(!v){ toast("Type your name first"); $("nm").focus(); return; } myName=v; nameSet(v); connect(); };
+  put('<div class="join-card bg-card bg-spot"><h1 class="title">Type your name</h1><p class="sub">Room '+esc(room)+(seatCode?' · seat code '+esc(seatCode):'')+'</p><input id="nm" maxlength="60" placeholder="Your name" aria-label="Your name" autocomplete="off" autocapitalize="words" value="'+esc(nameGet())+'"><button class="opt bg-btn bg-btn--primary bg-btn--cta bg-btn--block" id="go" type="button"><span class="bg-btn__label">'+(seatCode?"Take my seat":"Sit down")+'</span><span class="bg-btn__sub">Room '+esc(room)+'</span></button></div>');
+  var go=function(){ var v=($("nm").value||"").trim().slice(0,60); if(!v){ toast("Type your name first"); $("nm").focus(); return; } myName=v; nameSet(v); connect(); };
   $("go").onclick=go; $("nm").onkeydown=function(e){ if(e.key==="Enter") go(); };
   $("nm").focus();
   setTimeout(function(){ if(room&&!wantJoin&&$("nm")) openNet(); },60);   // the relays connect while the name is typed (nothing is sent, nothing shown, until "Sit down"); after the form is drawn
@@ -629,7 +629,9 @@ function onMsg(o){
   if(window.MXRemote){ if(o.t==="gfx"){ if(o.pid===myPid) MXRemote.phone.msg(o.d); } else gfxSync(); }
 }
 /* number 32: this phone draws Motocross War for the TV (games/mxwar-remote.js): the switch is there while it sits in a room of that game; ?gfx=1 = the TV's "Connect your phone" code: on from the start */
-function gfxSync(){ if(!window.MXRemote) return; var n=net; MXRemote.phone.sync(joined&&n?{game:curGame,auto:params.get("gfx")==="1",send:function(d){ if(net===n) n.send({t:"gfx",pid:myPid,d:d}); }}:null); }
+/* 2026-12-26: the Fire Stick app shut off in a race a phone was drawing (too much for its memory): the phone's picture is OFF unless somebody turns it on by hand, and a switch left on from before is let go once */
+try{ if(!localStorage.getItem("bg_gfx_off1226")){ localStorage.setItem("bg_gfx_off1226","1"); localStorage.removeItem("bg_mxwar_phonegfx"); } }catch(e){}
+function gfxSync(){ if(!window.MXRemote) return; var n=net; MXRemote.phone.sync(joined&&n?{game:curGame,auto:false,send:function(d){ if(net===n) n.send({t:"gfx",pid:myPid,d:d}); }}:null); }
 function pgLoad(g){
   var fin=function(){ pgReady[g]=true; try{ window.PartyGames.palette(g,COL,null,SEATNO); }catch(e){} var q=pgQ||[]; pgQ=null; q.forEach(function(m){ onMsg(m); }); };
   window.PartyGames.load(g,"phone").then(fin,function(err){ try{ console.warn(err); }catch(e){} toast("This game's controls didn't load. The basic buttons still work."); fin(); });
