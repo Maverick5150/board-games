@@ -21,6 +21,7 @@
       ".ga__here{width:100%;max-width:26rem;border-radius:var(--r-lg,16px);padding:.9rem 1rem;background:rgba(39,167,88,.16);box-shadow:inset 0 0 0 1px rgba(126,226,160,.45);display:grid;gap:.6rem}.ga__go{min-height:3.4rem;border:0;border-radius:14px;background:#27a758;color:#fff;font:800 1.15rem system-ui,sans-serif;cursor:pointer}";
     document.head.appendChild(st); }
   function link(k){ return ROOT+page0+"?get=1&os="+k; }
+  function getPage(){ return ROOT+"get/"+(/^mxwar\//.test(page0)?"?app=mx":""); }
   function qr(k,cb){ var f=function(){ var s=""; try{ s=window.QR.svg(link(k),{margin:2}); }catch(e){ s=""; } cb(s); }; if(window.QR&&window.QR.svg) return f(); var x=document.createElement("script"); x.src=ROOT+"firestick/qr.js"; x.onload=f; x.onerror=function(){ cb(""); }; document.head.appendChild(x); }
   var ICO={ios:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6.5" y="2" width="11" height="20" rx="2.6"/><path d="M10.5 4.4h3" stroke-linecap="round"/></svg>',and:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6.5" y="2" width="11" height="20" rx="1.4"/><circle cx="12" cy="4.6" r=".7" fill="currentColor"/><path d="M9 19.4h6" stroke-linecap="round"/></svg>'};
   function step2(k){
@@ -29,13 +30,15 @@
     var here=!tv&&((k==="ios"&&ios)||(k==="and"&&and)), ph=k==="ios"?"iPhone":"Android phone", then=k==="ios"?"Then tap <b>Share</b> and <b>Add to Home Screen</b>.":"Then tap <b>Install</b>.";
     qr(k,function(s){ if(!w.isConnected) return;
       w.innerHTML=(here?'<div class="ga__here"><p><b>On this phone</b></p>'+(k==="and"&&ask?'<button type="button" class="ga__go" id="gaGo">Install</button>':'<p>'+(inApp?"Open the game in your browser first. ":"")+(k==="ios"?"Tap <b>Share</b> in your browser, then <b>Add to Home Screen</b>, then <b>Add</b>.":"Tap the three dots <b>\u22ee</b> in your browser, then <b>Install app</b> or <b>Add to Home screen</b>.")+'</p>')+'</div><p class="ga__s">For another '+ph+':</p>':"")+
-        (s?'<div class="ga__qr" role="img" aria-label="QR code for the game">'+s+'</div>':'')+'<p><b>Scan this with the '+ph+'\u2019s camera.</b></p><p class="ga__s">It opens the game. '+then+'</p>';
+        (s?'<div class="ga__qr" role="img" aria-label="QR code for the game">'+s+'</div>':'')+'<p><b>Scan this with the '+ph+'\u2019s camera</b>, or open this link on it:<br><b style="word-break:break-all">'+esc(getPage().replace(/^https?:\/\//,""))+'</b></p><p class="ga__s">'+then+'</p>';
       var g=document.getElementById("gaGo"); if(g) g.onclick=function(){ if(!ask) return; var a=ask; ask=null; a.prompt(); a.userChoice.then(function(){ step2(k); }); }; });
   }
   function open(o){
-    o=o||{}; if(o.name) name=o.name; if(o.page) page0=o.page; css(); os=""; var U=B(), old=document.getElementById("bgGet"); if(old&&old.parentNode) old.parentNode.removeChild(old);
+    o=o||{}; if(o.name) name=o.name; if(o.page) page0=o.page;
+    if(!tv&&!o.tv&&(ios||and)){ location.href=getPage(); return; }   /* a phone cannot scan its own screen: it goes to the one download page (the CEO, 2026-12-26: "It should be click this link or scan the QR code") */
+    css(); os=""; var U=B(), old=document.getElementById("bgGet"); if(old&&old.parentNode) old.parentNode.removeChild(old);
     sheet=document.createElement("section"); sheet.id="bgGet"; sheet.className="bg-sheet"+(document.documentElement.hasAttribute("data-tv")||o.tv?" ps-rj":""); sheet.setAttribute("aria-labelledby","gaT");
-    sheet.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="gaT">Put '+esc(name)+' on your phone</h2><p class="bg-sheet__sub">Which phone do you have?</p></div></div>'+
+    sheet.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="gaT">Get '+esc(name)+' on a phone</h2><p class="bg-sheet__sub">Which phone is it?</p></div></div>'+
       '<div class="ga'+(o.tv?" ga--tv":"")+'"><div class="ga__two" role="group" aria-label="Which phone"><button type="button" class="ga__b bg-focus" id="gaIos" data-os="ios" aria-pressed="false">'+ICO.ios+'iPhone</button><button type="button" class="ga__b bg-focus" id="gaAnd" data-os="and" aria-pressed="false">'+ICO.and+'Android</button></div><div class="ga" id="gaStep" style="padding:0;width:100%"></div>'+
       '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="gaX">Close</button></div>';
     document.body.appendChild(sheet);
@@ -61,6 +64,7 @@
     go.onclick=function(){ if(!ask) return; var a=ask; ask=null; a.prompt(); a.userChoice.then(function(){ paint(); }); };
     var x=document.createElement("button"); x.type="button"; x.setAttribute("aria-label","Close"); x.textContent="\u00d7"; x.style.cssText="position:absolute;right:8px;top:8px;width:44px;height:44px;border:0;border-radius:50%;background:#24305c;color:#fff;font:700 24px/1 system-ui,sans-serif"; x.onclick=close;
     box.appendChild(h); box.appendChild(say); box.appendChild(go); box.appendChild(x); document.body.appendChild(box); paint();
+    try{ history.replaceState(history.state,"",location.pathname+location.search.replace(/([?&])get=1(&|$)/,"$1").replace(/[?&]$/,"")+location.hash); }catch(e){}   /* shown once: a reload does not ask again */
   }
   if(!/[?&]get=1(&|$)/.test(location.search)||tv||inApp||!(ios||and)) return;
   if(document.body) show(); else document.addEventListener("DOMContentLoaded",show);

@@ -275,7 +275,6 @@
   </section>
 
 <main class="hb-main" id="main">
-  <a class="hb-get" id="hbGet" href="get/index.html" hidden><b>Get the app</b><span>Put the games on your phone and your Fire Stick</span></a>
   <div class="bg-section hb-shelf-head"><span class="bg-eyebrow">Pick a game</span><button class="bg-btn bg-btn--ghost bg-btn--sm hb-rec2" id="hbRecords2" type="button" aria-label="Records: every game's date, who played, wins and losses"><span data-hb-icon="trophy" aria-hidden="true"></span>Records</button></div>
   <nav class="bg-tiles hb-tiles" id="hbTiles" aria-label="Games">
 
@@ -375,7 +374,7 @@
   </section>
 
   <p class="hb-foot">Single games work offline. Party Mode needs internet and a TV browser.</p>
-  <p class="hb-foot"><a class="hb-getl" href="get/index.html">Get the games on your phone and your Fire Stick</a></p>
+  <p class="hb-foot" id="hbGet" hidden><a class="hb-getl bg-btn bg-btn--secondary" href="get/index.html">Get the app: phone or Fire Stick</a></p>
 </main>
 
 <div class="bg-hintbar hb-hints" id="hbHints"><span><span class="bg-key" data-hb-icon="arrow"></span> Move</span><span><span class="bg-key">OK</span> <span id="hbHintOk">Open a game</span></span><span><span class="bg-key">Back</span> <span id="hbHintBack">Exit</span></span></div>
@@ -852,7 +851,7 @@
   }
   /* ui.js, icons.js and sound.js are deferred: they have run by DOMContentLoaded */
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
-  try { var hbG = $("#hbGet"), inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; if (hbG && !isTV() && !inApp && matchMedia("(pointer: coarse)").matches) hbG.hidden = false; } catch (e) { }
+  try { var hbG = $("#hbGet"), inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; if (hbG && !isTV() && !inApp) hbG.hidden = false;   /* one place, at the end of the page; never in the installed app or on the TV (the CEO, 2026-12-26: "You're not keep getting repeated to ask to put this app on your phone") */ } catch (e) { }
   if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").then(function (reg) { hubReg = reg; }).catch(function () { }); }
 })();
 </script>

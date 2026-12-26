@@ -3,7 +3,7 @@
 (function(){
   "use strict";
   var $=function(i){ return document.getElementById(i); }, box=$("setBox"); if(!box) return;
-  var top=$("setToggle"), body=$("setBody"), heads=[].slice.call(box.querySelectorAll(".mx-g__h")), was=null;
+  var top=$("setToggle"), body=$("setBody"), heads=[].slice.call(box.querySelectorAll(".mx-g__h:not(.mx-g__link)")), was=null;
   function on(seg){ var e=$(seg), b=e&&e.querySelector('[aria-pressed="true"],.on'); return b?b.textContent.trim():""; }
   function set(id,t){ var e=$(id); if(e&&e.textContent!==t) e.textContent=t; }
   function sums(){
@@ -21,7 +21,7 @@
   function menu(){ var r=$("resumeBtn"), m=!!(r&&r.style.display!=="none"); if(m!==was){ was=m; all(m); } sums(); }
   if(window.MutationObserver){ var o=new MutationObserver(menu), r0=$("resumeBtn"); if(r0) o.observe(r0,{attributes:true,attributeFilter:["style"]}); }
   menu(); setTimeout(sums,900); setTimeout(sums,3000);
-  /* "Put this game on your phone": iPhone or Android, then the QR code (ui/getapp.js) */
-  var g=$("getGame"); if(g) g.addEventListener("click",function(){ if(window.BGGet) window.BGGet.open({back:function(){ try{ g.focus(); }catch(e){} }}); });
+  /* "Get this game on a phone": a row of the Settings, the one place in the game that offers it (not in the installed app); a phone goes to the download page, a TV or a computer shows the code and the link (ui/getapp.js) */
+  var g=$("getGame"); try{ if(g&&(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)) g.hidden=true; }catch(e){} if(g) g.addEventListener("click",function(){ if(window.BGGet) window.BGGet.open({back:function(){ try{ g.focus(); }catch(e){} }}); });
   window.MXWar=window.MXWar||{}; window.MXWar.SetBox={open:function(k){ all(true); var h=$("gh-"+k); if(h&&h.getAttribute("aria-expanded")!=="true") h.click(); },sums:sums};
 })();

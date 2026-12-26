@@ -931,7 +931,7 @@
     var pb = document.getElementById("pgbox"); if (pb) pb.style.order = 1;
     if (!document.getElementById("mxpGet")) {   /* "Put this game on your phone": iPhone or Android, then the QR code (ui/getapp.js) */
       var g = document.createElement("div"); g.className = "mxp-getsec"; g.style.order = 9;
-      g.innerHTML = '<button type="button" class="bg-row aibtn mxp-gh mxp-get" id="mxpGet"><span class="bg-row__main"><span class="bg-row__title">Put this game on your phone</span><span class="bg-row__desc">Pick iPhone or Android and scan the QR code</span></span><span class="mxp-chev" aria-hidden="true" data-icon="qr"></span></button>';
+      g.innerHTML = '<button type="button" class="bg-row aibtn mxp-gh mxp-get" id="mxpGet"><span class="bg-row__main"><span class="bg-row__title">Get this game on a phone</span><span class="bg-row__desc">iPhone or Android: the link and the QR code</span></span><span class="mxp-chev" aria-hidden="true" data-icon="qr"></span></button>';
       rc.appendChild(g); if (api.paintIcons) api.paintIcons(g);
       g.firstChild.onclick = function () { if (window.BGGet) BGGet.open({ name: "Motocross War", page: "mxwar/index.html", tv: true, back: function () { var x = document.getElementById("mxpGet"); if (x) setFocus(x); } }); };
     }
