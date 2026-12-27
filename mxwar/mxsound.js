@@ -412,7 +412,7 @@ var on=true; try{ on=g.localStorage.getItem(KEY)!=="off"; }catch(e){}
 var E={}, TEST=null;   // the tests' override: {ctx, bus, time(), wall()}
 var CTRL=0.045, ASSIGN=0.30, MAXN=64, MAXSEL=16;
 var GIDLE=2.2, IDLE=1900, REDL=11600, GV=[6.5,11.5,17.0,23.5,999];   // gears 1-5 top out at these speeds (m/s)
-var AMP={voice:0.21,noise:0.09,mic:0.10,roar:0.08,thump:0.62,hiss:0.05,pop:0.55,swoosh:0.30,crowd:0.14,wind:0.05,rev:0.30,master:2.3};
+var AMP={voice:0.21,noise:0.09,mic:0.10,roar:0.08,thump:0.62,hiss:0.05,pop:0.55,swoosh:0.30,crowd:0.065,wind:0.05,rev:0.30,master:2.6};
 var TIERS={lite:{K:2,M:2,R:0},firetv:{K:3,M:4,R:2},balanced:{K:4,M:6,R:3},high:{K:5,M:8,R:4},ultra:{K:5,M:8,R:4}};
 var SHP_D=1.8, SHP_G=0.45;   /* soft-clip: drive and the pre-gain */
 var FORM4={f:[170,680,1650],g:[-7,9,5.5],q:[1.4,2.2,2.2]}, FORM2={f:[260,950,2150],g:[-5,6,11],q:[1.5,2.0,4.5]};   /* (the first one is a low shelf, not a peak: a TV does not play the firing note of a single, 50 to 95 Hz, and it ate the headroom the bark and the crack need) */
@@ -448,7 +448,7 @@ function applyForm(v,tw){   // a voice's exhaust resonances, set once when it ta
   var F=tw?FORM2:FORM4; v.tw=tw;
   v.pk1.frequency.value=F.f[0]; v.pk1.Q.value=F.q[0]; v.pk1.gain.value=F.g[0]; v.pk2.frequency.value=F.f[1]; v.pk2.Q.value=F.q[1]; v.pk2.gain.value=F.g[1]; v.pk3.frequency.value=F.f[2]; v.pk3.Q.value=F.q[2]; v.pk3.gain.value=F.g[2];
 }
-function gdOf(d){ return 1.1/(1+Math.pow(d/8,1.5)); }   // the level against the distance to the camera: 0.98 at 2 m, 0.55 at 8 m, 0.29 at 16 m, 0.12 at 32 m, 0.05 at 64 m
+function gdOf(d){ return 1.15/(1+Math.pow(d/13,1.25)); }   // the level against the distance to the camera: 1.05 at 2 m, 0.74 at 8 m, 0.50 at 16 m, 0.28 at 32 m, 0.14 at 64 m (a TV's microphones are wide: a bike 30 m down the track is still heard; audit 2026-12-27: it was 0.12 at 32 m and the crowd covered it)
 
 /* ---- the shared pieces: noise (a mono and a stereo buffer) and three pulse waves ---- */
 function mkExp(C,a,H){   // one combustion pulse per turn: e^(-a x) over the cycle (a saw with a hard attack and a fast fall); its cosine / sine series
@@ -864,7 +864,7 @@ function ctrl(I,dtc){
     if(crashed[v.ri]){ crashed[v.ri]=0; if(ksOf(v.ri).heard){ ksOf(v.ri).heard=0; v.crank=0; RS[v.ri].rpm=1000; v.age=Math.max(v.age,0.3); try{ v.evN.gain.cancelScheduledValues(t); v.evN.gain.setValueAtTime(1,t); }catch(e){} } else { crankUp(v,t); v.age=Math.max(v.age,0.3); } }   /* (brief 100: a kick-start that was heard already ran the engine up: no second three coughs) */
     d=dist[v.ri]; dx=s.x-C0.x; dy=s.y-C0.y; dz=s.z-C0.z;
     var lat=dx*C0.rx+dy*C0.ry+dz*C0.rz, fwd=dx*C0.fx+dy*C0.fy+dz*C0.fz, isS=v.ri===subj, load=r.load, air=!!s.air&&!gate;
-    var gd=gdOf(d); if(isS) gd=Math.max(gd,0.42/(1+(d/28)*(d/28)));
+    var gd=gdOf(d); if(isS) gd=Math.max(gd,0.5/(1+(d/28)*(d/28))); if(gate) gd=Math.max(gd,0.3);   /* (at the gate the camera is far from the line-up: the idling still reaches the ear) */
     v.age+=dtc; var ramp=clamp(v.age/0.28,0,1); if(v.crank>0) v.crank-=dtc;
     var two=r.two, rpmE=two?r.rpm*0.8:r.rpm, rn=clamp((rpmE-1500)/10000,0,1), hit=two?sstep((rpmE-6000)/1500):0;
     var far=1-0.7*clamp(d/150,0,1), behind=fwd<0?0.8:1, sc=0.86+0.34*rn;
@@ -892,7 +892,7 @@ function ctrl(I,dtc){
     s=st[m.ri]; r=RS[m.ri];
     if(!s||!s.visible||s.crash||!r.seen){ setP(m.gn.gain,m,"en",0,0.05,t,0.0003); continue; }
     d=dist[m.ri]; m.age+=dtc;
-    var gm=gdOf(d), rpmM=r.two?r.rpm*0.8:r.rpm, fm=Math.max(8,rpmM/(r.two?60:120)*r.pm*r.dop*(r.two?F.c2:F.c4)*F.rt);
+    var gm=gate?Math.max(gdOf(d),0.2):gdOf(d), rpmM=r.two?r.rpm*0.8:r.rpm, fm=Math.max(8,rpmM/(r.two?60:120)*r.pm*r.dop*(r.two?F.c2:F.c4)*F.rt);
     var lvm=AMP.mic*gm*(0.35+0.65*r.load)*(r.cut>0?0.5:1)*clamp(m.age/0.3,0,1)*(launch?1.9:1)*(gate&&!(F.rev>0)?GIDLE:1)*(1+0.6*(r.rv||0))*(r.two?0.72:1)*eK;
     setP(m.o.frequency,m,"fr",fm,0.05,t,fm*0.006); setP(m.gn.gain,m,"en",lvm,0.05,t,0.0003);
     if(m.pan&&(tick&1)===(j&1)){ dx=s.x-C0.x; dy=s.y-C0.y; dz=s.z-C0.z; setP(m.pan.pan,m,"pn",clamp((dx*C0.rx+dy*C0.ry+dz*C0.rz)/Math.max(4,d)*1.15,-0.9,0.9),0.08,t,0.03); }
@@ -1075,8 +1075,8 @@ function gateFx(C,nb,t,out){
   }
   /* the bikes step back under a spoken line (the mixer's own duck is 5 dB: the words stand over the revving, by a further 4 dB on the engines) */
   var d0=S.duck, d1=S.mix&&S.mix.duck;
-  if(typeof d0==="function"&&!d0.__mx){ S.duck=function(on){ spT=on?0.5:1; return d0.apply(S,arguments); }; S.duck.__mx=1; }
-  if(typeof d1==="function"&&!d1.__mx){ S.mix.duck=function(on,o){ spT=on?(o&&(o.lv|0)>=3?0.42:0.5):1; return d1.apply(S.mix,arguments); }; S.mix.duck.__mx=1; }
+  if(typeof d0==="function"&&!d0.__mx){ S.duck=function(on){ spT=on?0.42:1; return d0.apply(S,arguments); }; S.duck.__mx=1; }
+  if(typeof d1==="function"&&!d1.__mx){ S.mix.duck=function(on,o){ spT=on?(o&&(o.lv|0)>=3?0.36:0.42):1; return d1.apply(S.mix,arguments); }; S.mix.duck.__mx=1; }
 })();
 E._fx={crash:crashFx,gate:gateFx};
 MXW.Engine=E;
