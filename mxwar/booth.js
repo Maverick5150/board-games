@@ -142,7 +142,7 @@ function create(o){
     if(!AN||!AN.create) return null;
     var st=null; try{ st=prev&&prev.state?prev.state():null; }catch(e){ st=null; }
     var a=null;
-    try{ a=AN.create({say:say,onStory:function(s){ try{ if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,estimate:estOf,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
+    try{ a=AN.create({say:say,onStory:function(s){ try{ if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,picture:o.picture||null,estimate:estOf,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
     catch(e){ try{ if(g.console&&g.console.warn) g.console.warn("booth: no commentator:",e&&e.message); }catch(x){} return null; }
     if(st){ delete st.sit; try{ a.restore(st,now()); }catch(e){} }   /* the variety memory goes on; the sitting's flags start again */
     return a;

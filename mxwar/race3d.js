@@ -144,7 +144,7 @@ function create0(host,hooks){
   /* the announcers' hook (booth.js onStory -> the page -> here): what the line being spoken is about {kind, riders|seats, at, until}; the director shows it (r3d-cams.js focus). Never throws. */
   V.focus=function(st){ try{ return CAMS.focus(st); }catch(e){ return false; } };
   V.camLog=function(){ return CAMS.dirLog.slice(); }; V.camLogClear=function(){ CAMS.clearLog(); }; V.camStory=function(){ return CAMS.story(); };
-  V.see=function(seat,hide){ return CAMS.see(seat,hide); }; V.seeAll=function(hide){ const o=[]; CAMS.seeAll(o,hide); return o.map((v,i)=>[rs[i].seat,v]); };   /* E1 (v131): who is in the live picture (the tests; the announcers ask the same: r3d-cams.js seeIdx) */
+  V.replaying=function(){ return CAMS.replaying(); }; V.canSeat=function(seat){ return CAMS.canSeat(seat); }; V.see=function(seat,hide){ return CAMS.see(seat,hide); }; V.seeAll=function(hide){ const o=[]; CAMS.seeAll(o,hide); return o.map((v,i)=>[rs[i].seat,v]); };   /* E1 (v131): who is in the live picture (the tests; the announcers ask the same: r3d-cams.js seeIdx) */
   V.camModes=function(){ return CAMS.modes(); }; V.camMode=function(m){ return CAMS.mode(m); }; V.camNext=function(){ return CAMS.nextMode(); }; V.camReplay=function(){ return CAMS.replayNow(); }; V.camState=function(){ return CAMS.state(); };
   /* brief 72 (instant replays): V.replaySet("off" | "some" | "often") -> the setting, V.replayGate(fn) (the page: false while an input is asked or a sheet covers the race),
      V.replayStop() (skip: any control), V.replayLog() (the tests), V.replayInfo() */

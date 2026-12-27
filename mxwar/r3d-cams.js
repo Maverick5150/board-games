@@ -2010,6 +2010,8 @@ export function createCams(VIEW){
     const x=(m[0]*p.x+m[4]*p.y+m[8]*p.z+m[12])/(z*tn*as), y=(m[1]*p.x+m[5]*p.y+m[9]*p.z+m[13])/(z*tn); if(Math.abs(x)>0.96||Math.abs(y)>0.96||1.85/(2*z*tn)<0.10) return 0;
     return hide&&!(seenNow(cam.position.x,cam.position.y,cam.position.z,i)>=0.5)?0:1; }
   const seeSeat=(seat,hide)=>{ const i=VIEW.rs.findIndex(x=>x.seat===seat); return i<0?0:seeIdx(i,hide); };
+  /* E1: can the picture go to this rider at once (he is on the track, not gone)? -1 = an instant replay is on */
+  const canSeat=seat=>{ if(RP) return -1; const i=VIEW.rs.findIndex(x=>x.seat===seat); if(i<0) return 0; const r=VIEW.rs[i]; return r&&r.pos&&(!r.gone||r.crash)?1:0; };
   function seeAll(out,hide){ const n=VIEW.rs.length; for(let i=0;i<n;i++) out[i]=seeIdx(i,hide); return n; }
   /* ---------------- the presets and the tools ---------------- */
   function setMode(m){ if(!m) return mode; if(!MODES.some(x=>x.id===m)) return mode; if(m===mode) return mode; mode=m; camS.snap=true; replayCancel("camera"); if(shot&&shot.type!=="gate"&&VIEW.mode==="race") pickShot(true); return mode; }
@@ -2039,7 +2041,7 @@ export function createCams(VIEW){
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },
     solidList:()=>{ for(let i=0;i<8&&!(SOL&&SOL.w===VIEW.world&&SOL.m>=SOL.M.length);i++) solids(); return SOL&&SOL.m>=SOL.M.length?SOL.L:null; },   /* (number 14: the things that stand on the ground, for the show's lenses) */
-     see:seeSeat, seeIdx:seeIdx, seeAll:seeAll,   /* E1 */
+     see:seeSeat, canSeat:canSeat, seeIdx:seeIdx, seeAll:seeAll,   /* E1 */
      sees:sees, safeCam:safeCam, safeWith:safeWith, dirtTop:dirtTop, terrainAt:terrainAt, inFloor:inFloor, corners:()=>CORN,
     trackCam:trackCam, featCam:featCam, cornerCam:cornerCam, lineCam:lineCam, crashCam:crashCam, yellowCam:yellowCam, gateCam:gateCam, turn1Cam:turn1Cam, spotCam:spotCam, secPt:secPt
   };
