@@ -69,16 +69,18 @@ function loft(M,LV,segs,pr,sub,fn){
    twinkle. Tone mapping and the colour space are the frame's own (so the glow looks the same drawn directly or through a post chain). */
 export function glowSprites(sheet,list,U){
   const geo=new THREE.PlaneGeometry(1,1), n=list.length, kind=new Float32Array(n), amp=new Float32Array(n), ph=new Float32Array(n);
-  const mat=new THREE.ShaderMaterial({uniforms:{map:{value:sheet},uTime:U.uTime,uHdr:{value:1},uTiles:{value:(sheet.userData&&sheet.userData.tiles)||2}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
+  const mat=new THREE.ShaderMaterial({uniforms:{map:{value:sheet},uTime:U.uTime,uHdr:{value:1},uTiles:{value:(sheet.userData&&sheet.userData.tiles)||2},uLin:{value:sheet.userData&&sheet.userData.lin?1:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
     vertexShader:`attribute float aKind; attribute float aAmp; attribute float aPh; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; uniform float uTime;
 void main(){ vUv=uv; vK=aKind; vCol=instanceColor; vI=aAmp*(0.86+0.14*sin(uTime*(3.0+aPh*5.0)+aPh*40.0));
   float s=length(instanceMatrix[0].xyz);
-  if(aKind>1.5){   /* a beam of haze: fixed along its axis (column 1 = from the lamp bank to its far end), turned round the axis to face the eye; wider and fainter toward the far end */
+  if(aKind>1.5&&aKind<2.5){   /* a beam of haze: fixed along its axis (column 1 = from the lamp bank to its far end), turned round the axis to face the eye; wider and fainter toward the far end */
     vec4 b=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0), t=modelViewMatrix*vec4(instanceMatrix[3].xyz+instanceMatrix[1].xyz,1.0), c=mix(b,t,uv.y);
-    vec3 sd=normalize(cross(t.xyz-b.xyz,c.xyz)); c.xyz+=sd*position.x*s*(0.30+0.70*uv.y); vI*=smoothstep(8.0,34.0,-c.z); gl_Position=projectionMatrix*c; }
-  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.xy+=position.xy*s; c.z+=min(s*0.35,2.0)+min(s*0.12,9.0)*step(12.0,s);   /* (a big glow is pulled toward the eye so that the roof girders beside the lamp do not cut it) */ vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s)); gl_Position=projectionMatrix*c; } }`,
-    fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI;
-void main(){ vec2 uv=vec2((vUv.x+vK)/uTiles,vUv.y); vec4 t=texture2D(map,uv); gl_FragColor=vec4(vCol*t.rgb*t.a*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold */
+    vec3 sd=normalize(cross(c.xyz,t.xyz-b.xyz)); c.xyz+=sd*position.x*s*(0.35+0.65*uv.y); vI*=smoothstep(8.0,34.0,-c.z); gl_Position=projectionMatrix*c; }   /* (package 11: the side vector the other way round: the quad was wound clockwise and culled, so no beam was ever drawn) */
+  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.xy+=position.xy*s; c.z+=min(s*0.35,2.0)+min(s*0.12,9.0)*step(12.0,s);   /* (a big glow is pulled toward the eye so that the roof girders beside the lamp do not cut it) */ vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s));
+    if(aKind>2.5){ float an=aPh*6.2832+uTime*(0.012+0.018*aPh)*(aPh>0.5?1.0:-1.0), ca=cos(an), sa=sin(an); vec2 q=uv-0.5; vUv=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y)+0.5; vI*=0.82+0.18*sin(uTime*0.07+aPh*20.0); }   /* (a puff of smoke turns slowly and breathes) */
+    gl_Position=projectionMatrix*c; } }`,
+    fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; uniform float uLin; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI;
+void main(){ vec2 uv=vec2((clamp(vUv.x,0.004,0.996)+vK)/uTiles,clamp(vUv.y,0.004,0.996)); vec4 t=texture2D(map,uv); gl_FragColor=vec4(vCol*t.rgb*mix(t.a,1.0,uLin)*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold. uLin (package 11's sheet): the alpha is applied once, by the blending, so a tile's alpha is the light's share */
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
@@ -117,7 +119,7 @@ export function stadium(C,look,q,root,ctx){
      lamps under the decks: brighter where a bank is, darker between them), the upper rows nearer the banks, the floor's warm bounce on the first rows. Baked
      per vertex (the slope) or per person (the cards, the near people): no per-pixel lights. ---- */
   const towerF=[]; for(let k=0;k<nTow;k++) towerF.push((((k+0.5)/nTow+0.037)%1+1)%1);
-  const lightK=lo?1.12:1.0;
+  const lightK=lo?0.55:1.0;   /* (package 11: the far stands were 0.16-0.22 in the game's pictures, the broadcast's are 0.10-0.16 with the blue of the air over them) */
   function poolAt(rf,len){ const sg=Math.max(18,0.36*len/nTow); let s=0; for(const f of towerF){ let d=Math.abs(rf-f); d=Math.min(d,1-d)*len; s+=Math.exp(-(d*d)/(sg*sg)); } return Math.min(1.25,s); }
   /* -> [how much of the cool level, how much of the warm pools] (their colours: r3d-crowd.js COOL, WARM) */
   function lightAt(band,t,rf,len){ const p=poolAt(rf,len), w=0.92+0.08*Math.sin(rf*Math.PI*2*7+0.7)+0.05*Math.sin(rf*Math.PI*2*17); let base,pw;
@@ -196,11 +198,14 @@ export function stadium(C,look,q,root,ctx){
   const parts=[], bulbs=[], glows=[], banks=[], dummy=new THREE.Object3D(), tgt=new THREE.Vector3(cx,2,cz), bcols=lo?4:6, brows=lo?3:4, sp=lo?2.6:2.2;
   const steelC=lin("#1a1c24"), plate=lin("#0c0d12");
   parts.push.apply(parts,heroLegs);   /* the hero signs' legs and frames, the net's posts */
-  const addBulb=(M,s,rim,a)=>{ const p=new THREE.Vector3().setFromMatrixPosition(M); bulbs.push({M:M.clone(),rim:!!rim}); glows.push({x:p.x,y:p.y,z:p.z,s:s*0.56,r:1.0,g:0.93,b:0.78,k:0,a:a!=null?a:(rim?0.5:0.8)}); };   /* (polish: each bulb a distinct small disc, as the cover's light banks: the bank's halo and the bloom do the glow) */
-  /* package 11: the light of a bank. A glow 11 times as wide as the bank (35 % in the middle, fading to 0, #dfe9ff), a six-pointed star 5 times as wide (25 %), a beam of haze 30 m long under it (the same draw call: the sprite sheet has a beam tile) */
-  const LC=lin("#dfe9ff"), bankLight=(c0,bw)=>{ const dx=cx-c0.x, dy=-c0.y, dz=cz-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=30/dl;
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:0.35}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:0.25});
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:Math.max(5,bw*0.9),ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:3.2}); };
+  const addBulb=(M,s,rim,a)=>{ const p=new THREE.Vector3().setFromMatrixPosition(M); bulbs.push({M:M.clone(),rim:!!rim}); glows.push({x:p.x,y:p.y,z:p.z,s:s*0.56,r:1.0,g:0.93,b:0.78,k:0,a:(a!=null?a:(rim?0.5:0.8))*0.4}); };   /* (polish: each bulb a distinct small disc, as the cover's light banks: the bank's halo and the bloom do the glow. Package 11: x 0.4 with the new sheet, whose alpha counts once) */
+  /* package 11: the light of a bank. A glow 12.5 times as wide as the bank (35 % of white in the middle, fading to nothing at the edge: it shows over 10 bank widths, #dfe9ff), a six-pointed star 5 times as wide
+     (25 %), a cone of haze 30 m long under it toward the floor on the bank's own side (8 % at the bank). All in the one draw call of the glows: the sprite sheet has the tiles. The amplitudes are measured on
+     the frame (an isolated sprite on black: the film curve and the blending make 0.06 of the sheet's white 35 % of the picture's white) */
+  const LC=lin("#dfe9ff"), lampBanks=[], bankLight=(c0,bw)=>{ const ax=cx+(c0.x-cx)*0.62, az=cz+(c0.z-cz)*0.62, dx=ax-c0.x, dy=1-c0.y, dz=az-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=33/dl;   /* (steep, toward the floor's edge on the bank's own side: a cone that comes at the lens is too short to see) */
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*12.5,r:LC[0],g:LC[1],b:LC[2],k:0,a:lo?0.05:0.08}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:0.06});
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.2,r:LC[0],g:LC[1],b:LC[2],k:4,a:lo?0.22:0.07});   /* (the bank itself burns out to white, as on a TV camera: the bulbs alone read as a grid of dots) */
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.03}); lampBanks.push({x:c0.x,y:c0.y,z:c0.z,w:bw}); };
   const towers=kind.lamps==="ring"&&dome?0:nTow;   /* (under a closed roof the lamps hang from the roof: r3d-stadium-roof.js says where) */
   for(let k=0;k<towers;k++){
     const idx=Math.floor(((k+0.5)/nTow+0.037)*segs)%segs, p=ring.pts[idx], baseD=PR.rim[0]+1.8, hM=dome?3+(k%3)*1.2:13+(k%3)*2.5; if(gone&&gone(idx/segs)) continue;
@@ -243,9 +248,10 @@ export function stadium(C,look,q,root,ctx){
         const c0=new THREE.Vector3(0,0,0.8).applyMatrix4(Mb); bankLight(c0,bw); roofC.push([c0.x,c0.y,c0.z]); banks.push({c:c0.clone(),w:bw}); } }
   }
   ctx.lightBanks=banks.map(b=>[b.c.x,b.c.y,b.c.z]).concat(roofC);   /* (milestone 2 polish, director note N6: where the light banks are, for the broadcast camera's establishing frame) */
+  ctx.lampBanks=lampBanks;   /* (package 11: every bank with its width, for the tests) */
   const discs=bulbs.map(b=>{ const g=new THREE.CircleGeometry(b.rim?0.52:0.8,lo?6:12); g.applyMatrix4(b.M); return paint(g,[4.2,4.0,3.5]); });
   const lamps=merge([(gone?cutGeo(open(MA.geo()),gone,cutY):open(MA.geo()))].concat(parts,discs));   /* (number 30 C: drawn with the video boards below: one draw call for both; the boards' texture has a white strip for whatever is plain) */
-  { const AIR=lin("#2a3240"); for(let k=0,na=lo?2:4;k<na;k++){ const an=(k+0.5)*Math.PI*2/na+0.4; glows.push({x:cx+Math.cos(an)*W*0.28,y:36,z:cz+Math.sin(an)*D*0.28,s:Math.max(W,D)*1.5,r:AIR[0],g:AIR[1],b:AIR[2],k:0,a:0.16,p:0.5}); } }   /* the air under the roof: the upper half of the bowl a little lighter */
+  { const AIR=lin("#2a3240"); for(let k=0,na=lo?2:4;k<na;k++){ const an=(k+0.5)*Math.PI*2/na+0.4; glows.push({x:cx+Math.cos(an)*W*0.28,y:36,z:cz+Math.sin(an)*D*0.28,s:Math.max(W,D)*1.5,r:AIR[0],g:AIR[1],b:AIR[2],k:4,a:0.07,p:0.5}); } }   /* the air under the roof: the upper half of the bowl a little lighter (package 11: the sheet's even veil, not a glow with a hot middle) */
   const sheet=glowBake(), gm=glowSprites(sheet,glows,U); root.add(gm); ctx.glowMesh=gm;
   /* ---- the roof of a dome ---- */
   /* (the old black dome is gone: every closed building has its own roof above) */
@@ -285,7 +291,7 @@ export function stadium(C,look,q,root,ctx){
   ctx.screen=function(lap,len,num){ board.lap=lap|0; board.len=len|0; if(num!=null) board.num=num; if(!lap) board.T=null; board.dirty=true; redraw(); };
   ctx.screen(0,0,null);
   /* the night sky and the haze of a big night */
-  if(lo){ ctx.sky(0x030407,0x090c14,0x1b1e28); ctx.fog(0x59616f,12,850); CR.uFogK.value=0.85; }   /* (number 30 C: the night over a lit stadium is black, not navy; the air inside is full of light and dust: what is far is paler and softer. On the Fire TV's tier the fog is the only haze there is) */
+  if(lo){ ctx.sky(0x030407,0x090c14,0x1b1e28); ctx.fog(0x4b5875,12,850); CR.uFogK.value=0.85; }   /* (number 30 C: the night over a lit stadium is black, not navy; the air inside is full of light and dust: what is far is paler and softer. On the Fire TV's tier the fog is the only haze there is) */
   else { ctx.sky(0x04060e,0x101838,0x26253f); ctx.fog(0x141a2e,140,600); }
   /* per frame: the clock of the shaders, the ribbon's scroll, the board's clock */
   function frame(dt,tw,cam,T,lap,len,num,RST,Li,done){
