@@ -14,9 +14,34 @@
 import {BIKE} from "./r3d-bike-model.js";
 import {clamp} from "./r3d-util.js";
 const G=9.81, SAG=BIKE.SAG, WB=BIKE.WB, HW=BIKE.WB/2, WR=BIKE.WR, TRAVEL=BIKE.TRAVEL, HANG=BIKE.TRAVEL+BIKE.WR;
+/* (second team) THE TYRES WHERE THEY ARE DRAWN: race3d.js puts the bike's middle WR + TRAVEL - SAG over the axle points' mean, and r3d-bike.js hangs the wheels from the frame (the fork along its
+   own line, the rear wheel on the swingarm's arc), turned with it; with the nose 27 degrees down the drawn rear tyre hangs 8 cm under the one this file reckoned with, and touched the landing's top
+   half a metre before this file's own touch. bot(ym, th): the lowest point of each drawn tyre, both springs out, for the middle at ym and the bike turned th */
+const SNR=clamp((BIKE.RA.y-SAG-BIKE.PIVOT.y)/BIKE.ARM,-0.97,0.97), XRF=BIKE.PIVOT.x-BIKE.ARM*Math.sqrt(1-SNR*SNR), YRF=BIKE.PIVOT.y+SNR*BIKE.ARM, XFF=BIKE.FA.x-BIKE.UP.x*SAG, YFF=BIKE.FA.y-BIKE.UP.y*SAG, K0=-2*WR-(TRAVEL-SAG);
+const botF=(ym,th)=>ym+K0+XFF*Math.sin(th)+YFF*Math.cos(th), botR=(ym,th)=>ym+K0+XRF*Math.sin(th)+YRF*Math.cos(th);
+/* the turn at which both drawn tyres rest on dirt at gf (front) and gr (rear), and the middle's height there */
+const XD=XFF-XRF, YD=YFF-YRF, RD=Math.hypot(XD,YD), PD=Math.atan2(YD,XD);
+const thOn=(gf,gr)=>Math.asin(clamp((gf-gr)/RD,-0.95,0.95))-PD, ymOn=(gr,th)=>gr-K0-XRF*Math.sin(th)-YRF*Math.cos(th);
 const TAU=0.08;      /* s: the lip's last push (the rear tyre still on the face, the shock giving back what it took) is soaked or popped by his legs this quickly */
 const AMAX=8;        /* rad/s2: the most the rider turns the bike in the air: the rear brake about 5, the gas about 3, the rest his body pushing the bike away under him (a smootherstep peaks at 5.77 x its angle / T^2) */
 const RING=[-0.24,-0.12,0,0.12,0.24], RDROP=RING.map(d=>WR-Math.sqrt(WR*WR-d*d));   /* (the dirt a tyre rests on: the highest point of its circle over five points, as race3d.js wheelGround) */
+const POP=0.45;      /* m/s: the most his legs add to the lip's push upward, to bring the middle down where his tyres were going (about 2 degrees of ramp at 13 m/s) */
+const CLR=0.07;      /* m: what his hanging tyres keep over the mounds under his flight */
+const LMIS=0.20;     /* rad: a good landing's bike meets the slope where it runs within about 11 degrees of his flight */
+/* WHERE HIS TYRES GO FOR (race3d.js jumpPlan; to = the place jumpTo / jumpNear picked, m from the lip; g = the dirt along the lane from the lip). That place is now where the bike's MIDDLE comes
+   down; the arc (the path of the tyre that leaves the lip last and meets the dirt first) is aimed half a wheelbase short of it, and plan() below brings the middle down there, the bike along the
+   dirt. On the jump's own landing a good one, or one of the small mistakes (nose, tail, crook), has both tyres on the slope where it already runs with his flight (within LMIS), never on its rounded
+   top (the bike came down flat there, the rear tyre first: Anaheim's 400 m double, 14 of 20): the slope under the REAR tyre, the one that meets it first, is what counts; a long one comes down deep, both tyres still on the slope, never on the flat beyond it (8 m/s
+   across it); a short one is short: the rear tyre on the top's edge, and that shows */
+export function leapAim(A,H,v,to,g){
+  const L=A.jl; if(!H||!(v>4)||!(to>2)) return to; if(!L||to<L.edge-0.6) return Math.max(1.2,to-HW);
+  const lo=L.edge+HW+0.3, hi=Math.max(lo,L.foot-HW-0.15); let m=to;
+  if(H.k==="short") m=to+0.25;
+  else if(H.k==="long") m=clamp(to,lo,hi);
+  else { const ya=g(0); let u0=-1, best=hi, bm=9;
+    for(let u=lo;u<=hi;u+=0.25){ const ut=u-HW, dn=(g(ut)-ya)/ut-G*ut/(2*v*v), sl=(g(ut+0.3)-g(ut-0.3))/0.6, k=Math.atan(sl)-Math.atan(dn); if(k<=LMIS){ u0=u; break; } if(k<bm){ bm=k; best=u; } }
+    m=clamp(Math.max(to,u0>0?u0:best),lo,hi); }
+  return m-HW; }
 const S5=u=>u*u*u*(u*(u*6-15)+10), S5d=u=>30*u*u*(u-1)*(u-1);
 const HE=u=>u*u*u*(-4+u*(7-3*u)), HEd=u=>u*u*(-12+u*(28-15*u));   /* (0 at both ends, its slope 0 then 1, no jerk at either end: how the rate at the touch is set) */
 const arcY=(J,x)=>J.ya+x*J.tan-G*x*x/(2*J.v*J.v), arcD=(J,x)=>J.tan-G*x/(J.v*J.v);
@@ -29,21 +54,30 @@ function plan(P,r,C,Co,J,dt){
      face left them), the lip's last push blends in (dv), and it climbs away from the arc evenly (a straight line in time added to a parabola: still a parabola, true gravity: the rider's pop) until at the
      arc's own touch it is the springs' full stroke over it: the hanging tyres then fly over all the arc clears and come down where it comes down */
   /* (the push is read from how fast the bike's middle really rose over the last frame, as it was drawn: on a steep face the springs sit on their stop and their own speed says little) */
-  const lo=(F.y+B.y)/2-arcY(J,x0), dv=clamp((P.vD!=null?P.vD:(F.v+B.v)/2)-arcD(J,x0)*vx,-1.5,1.5), xd=Math.max(J.d,x0+0.5), Td=(xd-x0)/vx, E=1-Math.exp(-Td/TAU), cr=(HANG-lo-dv*TAU*E)/Math.max(0.05,Td-TAU*E), H=J.H||{}, e=H.e||0, lat=r.lat||0, xm=Math.max(x0+0.25,xd-2.5);
+  const lo=(F.y+B.y)/2-arcY(J,x0), dv=clamp((P.vD!=null?P.vD:(F.v+B.v)/2)-arcD(J,x0)*vx,-1.5,1.5), H=J.H||{}, e=H.e||0, lat=r.lat||0, gw=s=>{ let m=-1e9; for(let k=0;k<5;k++){ const y=Co.ground(C,s+RING[k],lat)-RDROP[k]; if(y>m) m=y; } return m; };
+  /* (2026-12-27, second team: the arc is where his TYRES meet the landing (race3d.js jumpTo picks that place, the tyre that left the lip last meets it first), so the middle comes down half a wheelbase
+     further on, over the dirt there, the bike along it: it came down where the tyres should have, the rear tyre half a wheelbase short, on the landing's rounded top: 48 of 199 good landings at
+     Anaheim flat. What that asks beyond the arc is his pop at the lip (cr), never more than POP; a free hop's arc is its middle's own) */
+  const T0=(Math.max(J.d,x0+0.5)-x0)/vx, E0=1-Math.exp(-T0/TAU), c0=(HANG-lo-dv*TAU*E0)/Math.max(0.05,T0-TAU*E0), xd=Math.max(J.d+(J.free?0:HW),x0+0.5), Td=(xd-x0)/vx, E=1-Math.exp(-Td/TAU);
+  const gfT=gw(J.a+xd+HW), grT=gw(J.a+xd-HW); let cr=clamp((ymOn(grT,thOn(gfT,grT))-arcY(J,xd)-lo-dv*TAU*E)/Math.max(0.05,Td-TAU*E),c0-0.25,c0+POP); const xm=Math.max(x0+0.25,xd-2.5), cMax=Math.max(cr,c0+POP);
   /* (the middle's height over the arc: lo + cr t, a straight line in time on a parabola, so still the parabola of 9.81; the lip's own push dv goes over into cr within TAU: his legs) */
-  const off=x=>{ const t=(x-x0)/vx; return lo+cr*t+(dv-cr)*TAU*(1-Math.exp(-t/TAU)); }, gw=s=>{ let m=-1e9; for(let k=0;k<5;k++){ const y=Co.ground(C,s+RING[k],lat)-RDROP[k]; if(y>m) m=y; } return m; };
+  const off=x=>{ const t=(x-x0)/vx; return lo+cr*t+(dv-cr)*TAU*(1-Math.exp(-t/TAU)); };
   /* where its tyres, at full stroke under a bike turned to the dirt's own slope there (plus the kind's error), meet the landing: the first such place in the last 2.5 m before the arc's touch or after it;
      then the same with the bike turned as the plan itself turns it on the way (a rear wheel over a landing's top edge meets it sooner): that place, and the slope there, is the plan (three rounds) */
-  const hit=(th)=>{ let pc=1; for(let x=xm;x<xd+HW+4;x+=0.25){ const gf=gw(J.a+x+HW), gr=gw(J.a+x-HW), t=HW*Math.tan(th?th(x):Math.atan2(gf-gr,WB)+e), y=arcY(J,x)+off(x), cl=Math.min(y+t-HANG-gf,y-t-HANG-gr);
+  const hit=(th)=>{ let pc=1; for(let x=xm;x<xd+HW+4;x+=0.25){ const gf=gw(J.a+x+HW), gr=gw(J.a+x-HW), a=th?th(x):thOn(gf,gr)+e, y=arcY(J,x)+off(x), cl=Math.min(botF(y,a)-gf,botR(y,a)-gr);
     if(cl<=0) return x===xm?x:x-0.25+0.25*pc/Math.max(1e-6,pc-cl); pc=cl; } return -1; };
-  let xt=hit(null); if(xt<0) return;
-  P.x0=x0; P.vx=vx; P.th0=th0; P.w0=w0; P.hh=0;
-  for(let it=0;it<3;it++){ const L=Math.max(0.3,xt-x0), T=L/vx, thT=Math.atan2(gw(J.a+xt+HW)-gw(J.a+xt-HW),WB)+e, mx=AMAX*T*T/5.77;
+  P.x0=x0; P.vx=vx; P.th0=th0; P.w0=w0; P.hh=0; let xt=-1;
+  for(let pass=0;pass<3;pass++){ xt=hit(null); if(xt<0) return; P.w0=w0;
+  for(let it=0;it<3;it++){ const L=Math.max(0.3,xt-x0), T=L/vx, thT=thOn(gw(J.a+xt+HW),gw(J.a+xt-HW))+e, mx=AMAX*T*T/5.77;
     /* a lip that kicks the back up harder than he can answer in the air: he answered it on the lip (the gas as the rear leaves it), up to the rate a smooth lip gives (wn); only what is
        left after that shows (a landing the race calls good is never a nose-first slap from a kick) */
     let w=w0; const nd=thT-(th0+w0*T); if(Math.abs(nd)>mx) w=clamp(w0+(nd-mx*Math.sign(nd))/T,Math.min(w0,wn),Math.max(w0,wn));
     P.w0=w; P.xt=xt; P.L=L; P.thT=thT; P.dl=clamp(thT-(th0+w*T),-mx,mx); P.hh=(H.h||0)*Math.min(1,T*T/0.25); P.wd=(GOOD[H.k]?-0.5*w:0)*T;   /* (a good landing: he also takes half the turn out of it, so the front does not slap the slope) */
     if(it===2) break; const x1=hit(x=>thAt(P,x)); if(!(x1>=0&&x1<xt-0.1)) break; xt=x1; }
+    /* (second team) WHAT LIES UNDER THE FLIGHT IS CLEARED: the arc clears it by 10 cm, but the hanging tyres of a bike turned as planned can sink lower (the front one onto the next mound's face in a
+       rhythm lane, the middle mound of a triple): he pops the lip that much harder (a straight line in time: still one parabola), and the touch is found again */
+    let mc=9, tc=1; for(let x=Math.max(x0+0.3,WB+0.6);x<xm-0.25;x+=0.25){ const t=(x-x0)/vx, ym=arcY(J,x)+off(x), a=thAt(P,x), c=Math.min(botF(ym,a)-gw(J.a+x+HW),botR(ym,a)-gw(J.a+x-HW)); if(c<mc){ mc=c; tc=t; } }
+    if(mc>=CLR||pass===2||cr>=cMax) break; cr=Math.min(cMax,cr+(CLR-mc)/Math.max(0.12,tc)); }
   P.on=2; P.J=J; P.xd=xd; P.xm=xm; P.R=cr; P.t=0; P.lo=lo; P.dv=dv; P.now=0; P.imp=0; P.x=x0; P.cF=P.cR=false; P.lF0=P.lR0=null;
   const hit0=H.hit||1; P.hq=H.k==="perfect"?clamp(hit0*0.6,0.7,2.6):clamp(H.k==="short"?Math.max(hit0,3.4+1.6*(H.sev||0)):hit0,0.7,9);   /* (how hard, as race3d.js has always told the dust and the knees: now at the touch itself) */
   r.pO=0;
@@ -84,8 +118,9 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
     if(P.lF0==null){ P.lF0=lF; P.lR0=lR; }
     /* a tyre not yet off the dirt (the rear on the lip and the table's top after it) is never pressed into it deeper than it was at the lip: the dirt holds the bike up, and his soak ends there */
     { const dF=P.cF?0:Math.min(P.lF0,TRAVEL-SAG)-lF, dR=P.cR?0:Math.min(P.lR0,TRAVEL-SAG)-lR, d=Math.max(dF,dR,0); if(d>0){ P.lo+=d; ym+=d; yF+=d; yR+=d; lF+=d; lR+=d; } }
-    if(lF>=TRAVEL) P.cF=true; if(lR>=TRAVEL) P.cR=true;   /* (a tyre touches only once it has been off the dirt: the rear one starts on the lip) */
-    const lz=x>=P.xm-0.25, tF=P.cF&&(lz&&lF<TRAVEL||lF<0.05), tR=P.cR&&(lz&&lR<TRAVEL||lR<0.05);   /* (before the landing a tyre that brushes a top is taken by its spring as it is drawn: wheelExt; the flight goes on) */
+    const kF=botF(ym,th)-gF, kR=botR(ym,th)-gR;   /* (the drawn tyres over their dirt) */
+    if(kF>=0) P.cF=true; if(kR>=0) P.cR=true;   /* (a tyre touches only once it has been off the dirt: the rear one starts on the lip) */
+    const lz=x>=P.xm-0.25, tF=P.cF&&(lz&&kF<0||lF<0.05), tR=P.cR&&(lz&&kR<0||lR<0.05);   /* (before the landing a tyre that brushes a top is taken by its spring as it is drawn: wheelExt; the flight goes on) */
     if(!tF&&!tR&&x<P.xt+6){ F.y=yF; F.v=vF; B.y=yR; B.v=vR; F.fly=B.fly=1; F.lo=B.lo=null; return true; }
     /* a tyre is on the dirt: from the state of the last frame both ends go on as springs (the one still up falls free till it touches) */
     P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); }
