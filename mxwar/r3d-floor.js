@@ -45,10 +45,10 @@ export function floorBake(mat,C,look,q,box){
     g.fillStyle=tone(120,0.22); g.fillRect(0,-w/2,len,w); g.fillStyle=tone(236,0.36); g.fillRect(0,w/2-0.16,len,0.32+0.2*rnd()); g.fillStyle=tone(70,0.30); g.fillRect(0,w/2+0.2,len,0.3); g.restore(); }
   /* 3b. CLODS: fists and crumbs of dirt, each with a lit side (toward the key light) and a shade side; thick along the lanes (what the shoulders shed), in clusters, thinner over the open floor.
      Drawn here as light and shade so they cost no triangle; the key light comes from +x, -z, so the shade falls toward -x, +z */
-  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; const q=0.75+0.35*rnd(), a=6.283*rnd(); g.fillStyle=tone(64+24*rnd(),0.42); g.beginPath(); g.ellipse(x-0.62*r,z+0.30*r,r,r*q,a,0,6.283); g.fill();
-      g.fillStyle=tone(176+34*rnd(),0.80); g.beginPath(); g.ellipse(x,z,r*1.06,r*q*1.06,a,0,6.283); g.fill(); };   /* (a lump: its shadow shows on ONE side only. It was a dark ring round a light spot: from above the floor looked like a sheet of craters) */
-    const nB=5200, nE=5200, nC=3600;
-    for(let n=0;n<nB;n++) clod(box.x0+Wf*rnd(),box.z0+Df*rnd(),0.07+0.16*rnd()*rnd());
+  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; const q=0.75+0.35*rnd(), a=6.283*rnd(); g.fillStyle=tone(30+26*rnd(),0.62); g.beginPath(); g.ellipse(x-0.70*r,z+0.34*r,r,r*q,a,0,6.283); g.fill();
+      g.fillStyle=tone(196+46*rnd(),0.86); g.beginPath(); g.ellipse(x,z,r*1.0,r*q*1.0,a,0,6.283); g.fill(); };   /* (a lump: its shadow shows on ONE side only. It was a dark ring round a light spot: from above the floor looked like a sheet of craters) */
+    const nB=15000, nE=9000, nC=7000;
+    for(let n=0;n<nB;n++) clod(box.x0+Wf*rnd(),box.z0+Df*rnd(),0.06+0.17*rnd()*rnd());
     for(let n=0;n<nE;n++){ const i=Math.floor(rnd()*C.N), th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.4+3.2*rnd()*rnd(), a=1+3*rnd(); clod(C.x[i]-Math.sin(th)*side*d+Math.cos(th)*a*(rnd()-0.5),C.z[i]+Math.cos(th)*side*d+Math.sin(th)*a*(rnd()-0.5),0.07+0.2*rnd()*rnd()); }
     for(let k=0;k<40;k++){ const cx=box.x0+Wf*rnd(), cz=box.z0+Df*rnd(), R=1.5+5*rnd(); for(let n=0;n<nC/40;n++){ const a=6.283*rnd(), d=R*Math.sqrt(rnd()); clod(cx+Math.cos(a)*d,cz+Math.sin(a)*d,0.07+0.2*rnd()*rnd()); } } }
   /* 4. the lanes sit in the floor: the contact shade beside both shoulders (tight and dark at the foot, long and faint beyond), then a pale ridge of loose dirt just outside it */
