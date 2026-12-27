@@ -27,7 +27,7 @@ const PAL={
         [.014,.014,.016,8],[.480,.480,.472,4],[.243,.032,.030,4],[.024,.041,.123,5],[.100,.100,.104,4],[.089,.089,.053,2],[.317,.252,.161,2],[.377,.140,.049,1]]};   /* caps and hats: 6-13 */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(3)+","+c[1].toFixed(3)+","+c[2].toFixed(3)+")").join(",")+");\n";
 /* (package 12: the light on the stands x 0.45, the upper tiers dimmer still: a dark calm mass in which you only sense the people) */
-const STAND_K=0.38, TIER=[1.0,0.80,0.60];
+const STAND_K=0.32, TIER=[1.0,0.80,0.60];
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
 const HASH=`uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
 float rnd(uvec2 p,uint k){ return float(pcg(p.x*1973u+p.y*9277u+k*26699u+1u))*(1.0/4294967295.0); }
