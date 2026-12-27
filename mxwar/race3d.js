@@ -800,7 +800,7 @@ function create0(host,hooks){
   /* a timed race (20 minutes + 1 lap) knows its number of laps only when its clock has run out (beat.js tm.Lf): lenLaps, the estimate the race began with, was 1 to 3 laps short in most of them: the flagger waved the white and the
      chequered flag that much too early, the big screen's lap stood still, no replay came any more. Until it is known there are always two more laps to go; then it is the race's own number */
   function realLaps(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4) return; const n=tm.fmt&&tm.Lf==null?Math.max(lenLaps,lapNo+2):tm.L; if(n>0) lenLaps=n; }
-  V.setFlag=function(k){ flag=k||null; if(k==="white"&&LADY.early&&!ladyP&&MX&&MX.InterviewUI&&MX.InterviewUI.on&&MX.InterviewUI.on()) setTimeout(ladyMake,1500); if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
+  V.setFlag=function(k){ flag=k||null; if(k==="white"&&LADY.early&&!ladyP&&MX&&MX.InterviewUI&&MX.InterviewUI.on&&MX.InterviewUI.on()&&ladyVoice()) setTimeout(ladyMake,1500); if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
   V.setRed=function(seat){ if(seat===redSeat) return; redSeat=seat; list.forEach(r=>r.red=r.s===seat); if(R) atlasRed(R,list); };
   V.setSpeed=function(){ /* real time only (the CEO, 21:10): Game speed never changes the race */ };
   V.lapDone=function(){};
@@ -1965,6 +1965,7 @@ function create0(host,hooks){
      made in the background (V.setFlag), and once made she steps in at the next cut (V.interviewShot)) */
   const LADY={file:"./r3d-lady-b.js",early:true};   /* (the join, side by side at the Fire TV build: team B's face, hair and smile read as a woman, team A's as a mask; the same 3 draw calls and about 13,700 triangles. early: made from the white flag on, only for a figure made in a worker (r3d-lady-b.js); r3d-lady-a.js would be made while the show begins, never in a race) */
   let ladyObj=null, ladyP=null, ladyWant=false, ladyLite=false;
+  const ladyVoice=()=>{ try{ return !!(MX.Interviews&&MX.Interviews.ladyOn&&MX.BoothClips&&MX.BoothClips.has&&MX.Interviews.ladyOn({has:MX.BoothClips.has})); }catch(e){ return false; } };   /* (her questions are asked only once her voice is recorded (interviews.js ladyOn): until then she is not made at all) */
   const ladyMake=()=>{ if(ladyP) return ladyP; const lite=QUAL.tierName==="firetv"||LO; ladyLite=lite; return ladyP=import(LADY.file).then(m=>m.createLady({THREE:THREE,lite:lite})).then(o=>{ ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }); };
   V.interviewWoman=function(on){ ladyWant=!!on; if(!on){ if(ladyObj){ ladyObj.root.visible=false; if(reporterObj===ladyObj) V.interviewReporter(null); } return false; }
     const lite=QUAL.tierName==="firetv"||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (the picture got cheaper or richer: she is made again) */
