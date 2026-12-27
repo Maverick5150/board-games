@@ -17,6 +17,8 @@ var ATFLAG={checkered:1,photo_finish:1,home_call:1,crash_remount:1,crash_out:1,c
 var ACT=/takes|is through|the pass|gets by|gets it done|right to the front|here comes|there goes|goes (by|in front|to the front)|moves to|storms|grabs|wins the lead|straight back|back and forth|takes over|the lead changes|changes hands|swaps|changes again|another change/i;
 var PASSW=/\bpass|goes by|gets by|is through|takes it away|left the door|that's how you take/i;
 var PAST={season:1,rider:1,memory:1,venue:1,series:1,quali:1,picks:1,place:1,colour:1};
+/* (2026-12-27, a listener's review) two claims that cannot both be true a minute apart: one is not said after the other */
+var CLASH=[[/can't hear anybody|nobody near|is well back|has space behind|all on his own|on his own out there/i,/can feel somebody|keeps coming|somebody coming|closing in|reeling (him|them) in/i,100000],[/led every lap/i,/had to work for (this|the) lead/i,1e9]];
 
 function make(X){
   var A=X.A;
@@ -46,6 +48,8 @@ function make(X){
     if(r&&!r.sim&&/\bpodium\b|\bthe box\b/i.test(plain)&&/^(result_rundown|home_call|running_order|first_lap_order|talk_top5|talk_battle|track_pass|pass_top|you_up)$/.test(ev)){ if(!r.isFinal) return false; if((ev==="result_rundown"||ev==="home_call")&&(r.motos||1)>1) return false; }
     if(!r||!r.gated||r.sim||r.done||(r.lap|0)<1) return true;
     var rows=X.rows(), s=st(); if(!rows||!rows.length||!s||s.lead<0) return true;
+    { var lg=s.log||[], cA, cB, j; for(i=0;i<CLASH.length;i++){ cA=CLASH[i][0].test(plain); cB=CLASH[i][1].test(plain); if(!cA&&!cB) continue; for(j=lg.length-1;j>=0&&A.now-lg[j].at<=CLASH[i][2];j--) if((cA&&CLASH[i][1].test(lg[j].text))||(cB&&CLASH[i][0].test(lg[j].text))) return false; } }
+    if(/almost home|nearly home/i.test(plain)&&!closing()&&part()<0.85) return false;   /* ("Ann is almost home" four minutes from the flag) */
     if(rows[0].s!==s.lead) watch();
     /* the winner is home: only the flag, the men coming home and a fall */
     if(r.flagged&&!ATFLAG[ev]&&!ctx.post&&FRESH[ev]) return false;
@@ -55,6 +59,7 @@ function make(X){
     /* the place in the line is the place of a man in the line, now */
     if(/\{place\}/.test(tx)&&ctx.slots&&ctx.slots.place&&ids.length&&!r.flagged&&!CRASH[ev]&&!follow){ var hit=false; for(i=0;i<ids.length;i++){ x=row(rows,ids[i]); if(x&&X.ord(x.place)===ctx.slots.place.c) hit=true; } if(!hit) return false; }
     var a=f.seats?f.seats[0]:f.rid!=null?seat(f.rid):-1, me=a>=0?row(rows,a):null, slack=follow?4500:0, lim=FRESH[ev];
+    if(/won back what|made (it|that) all back|got (it|that) all back/i.test(plain)&&a>=0&&A.now-(s.fell[a]||-1e9)<45000) return false;   /* ("has won back what that fall cost", 13 s after it) */
     if(lim&&me){
       if(ev==="you_down"){ if(!(A.now-(s.dn[a]||-1e9)<=lim+slack)||!(me.place>was(a,25000))) return false; }
       else { if(!(A.now-(s.up[a]||-1e9)<=lim+slack)||!(me.place<was(a,lim+slack+1500))) return false; }
@@ -104,6 +109,7 @@ function make(X){
     var r=A.race, s=st(), f=ctx&&ctx.facts||{}, t=ctx&&ctx.tags||{}, a=f.seats?f.seats[0]:f.rid!=null?seat(f.rid):-1, i, x, rows; if(!s) return;
     var seats=(f.seats||[]).slice(); for(i=0;i<(f.named||[]).length;i++){ x=seat(f.named[i]); if(x>=0&&seats.indexOf(x)<0) seats.push(x); }
     var named=(o&&o.parts||[]).some(function(p){ return p.rid!=null||p.pr; }); s.last={at:A.now,ev:ev,role:role,seats:named?seats:(s.last&&s.last.seats)||[],text:o&&o.c||o&&o.text||""};
+    (s.log=s.log||[]).push({at:A.now,text:s.last.text}); if(s.log.length>40) s.log.shift();
     if(role==="C"&&a>=0&&(MOVE[ev]||(ev==="line_end"&&t.made))&&r.gated){ rows=X.rows(); x=rows&&row(rows,a); if(x) (s.call=s.call||{})[a]={at:A.now,pl:x.place}; }
   }
 
@@ -133,7 +139,7 @@ function make(X){
       if(id!=null&&(s.who[id]|0)>=1) return 0;   /* one look back at a man a race is enough */
       return 1;
     }
-    if(!closing()) return k==="crash"&&(s.told.crash|0)>=5?0.2:k==="top5"&&A.now-(s.told.top5At||-1e9)<80000?0.15:1;
+    if(!closing()) return k==="crash"&&(s.told.crash|0)>=5?0.2:k==="top5"&&A.now-(s.told.top5At||-1e9)<120000?0.12:k==="points"&&((s.told.points|0)>=4||A.now-(s.told.pointsAt||-1e9)<90000)?0.1:1;   /* (a review: the top three read 12 times in a Main, the points 16 times: the order every 2 minutes at most, the points 4 times a race) */
     if(k==="pack"||k==="stats"||k==="points") return k==="points"&&r.isFinal?0.6:0;
     if(k==="top5") return 0.25;
     if(k==="recap") return 2;
