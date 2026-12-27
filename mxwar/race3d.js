@@ -32,7 +32,7 @@
    the track), r3d-bike.js, r3d-riders.js, r3d-fx.js (roost, dust), r3d-cams.js (the director and every camera). See CONTRACT.md. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {apartPrepare} from "./r3d-apart.js";
-import * as MOT from "./r3d-motion.js";   /* the physics audit: the drawn line, the back wheel on its line, the wheels' road speed, the start's sideways give at a bike's pace (view only) */
+import * as MOT from "./r3d-motion.js";   /* the physics audit: the drawn line, the back wheel on its line, the wheels' road speed (view only) */
 import {clamp,sstep,now,clear,MX_KEEP} from "./r3d-util.js";
 import {isTV,motionMode,createQuality} from "./r3d-quality.js";
 import {createLook} from "./r3d-look.js";
@@ -1255,7 +1255,7 @@ function create0(host,hooks){
       if(o2<(gs?9:1)){ let dh=r.th-(th+(r.psi||0)); while(dh>PI) dh-=2*PI; while(dh<-PI) dh+=2*PI; r.seam={x:ox,z:oz,h:Math.abs(dh)<(gs?0.9:0.3)?dh:0,T:gs?0.25+0.14*Math.sqrt(o2):0.25}; } }
     r.wasOn=onStart;
     if(r.seam){ if(dt>0){ const f=Math.exp(-dt/r.seam.T); r.seam.x*=f; r.seam.z*=f; r.seam.h*=f; } if(r.crash||Math.abs(r.seam.x)+Math.abs(r.seam.z)<0.002) r.seam=null; else { x+=r.seam.x; z+=r.seam.z; } }
-    { const ao=MOT.ao(r,dt,isGate||!r.init); if(ao&&!r.crash){ x+=nx*ao; z+=nz*ao; } }   /* (the audit of the start: bikes never stand inside each other, drawn only: r3d-apart.js; at a bike's sideways pace: r3d-motion.js) */
+    if(r.ao&&!r.crash){ x+=nx*r.ao; z+=nz*r.ao; }   /* (the audit of the start: bikes never stand inside each other, drawn only: r3d-apart.js) */
     let v=r.ex?r.exV:r.rem?0:r.init&&dt>0?(r.D-r.Dp)/dt:(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem) */
     if(!isFinite(v)||v<0) v=0; r.vp=r.v; r.v=r.init?r.v+(v-r.v)*Math.min(1,dt*10):v; r.vi=v;   /* (r.vi: this frame's own speed, unsmoothed: the jump arcs plan with it) */
     /* (2026-12-26, the lines: how fast he really rides: on the inside of a turn his way is shorter than the lane's, round the outside longer. The brakes, the springs, the gas, the dirt off his tyre and the engine's note follow this speed) */
