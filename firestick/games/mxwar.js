@@ -449,11 +449,6 @@
     Q + ".mxp.is-full .mxp-banner span:not(:empty)::before{content:\"\\00b7\";margin-right:.5rem;opacity:.7}",
     Q + ".mxp.is-full .mxp-banner.is-top{left:50%;top:1rem;bottom:auto;transform:translateX(-50%)}",
     'body.mxp-yelb ' + Q + ".mxp.is-full #mxpYelC{display:none}",
-    Q + ".mxp-fam{display:none}",
-    Q + ".mxp.is-full .mxp-fam{position:absolute;left:1.5rem;top:3.7rem;z-index:4;display:grid;grid-template-columns:repeat(2,auto);gap:.25rem .4rem;pointer-events:none}",
-    Q + ".mxp.is-full .mxp-fam:empty{display:none}",
-    Q + ".mxp-fam > span{display:inline-flex;align-items:center;gap:.4rem;padding:.1rem .6rem .1rem .3rem;border-radius:.35rem;background:rgba(8,9,14,.62);font:800 1.25rem/1.15 var(--font-ui);color:#fff;white-space:nowrap}",
-    Q + ".mxp-fam > span.is-out{opacity:.7}",
     Q + ".mxp-ctl{position:absolute;left:50%;bottom:1.6rem;z-index:12;display:flex;gap:.9rem;padding:.8rem 1rem;transform:translateX(-50%);border-radius:var(--r-lg);background:rgba(8,9,14,.86);box-shadow:0 .5rem 2rem rgba(0,0,0,.5)}",
     Q + ".mxp-ctl[hidden]{display:none}",
     Q + ".mxp-ctl .bg-btn{min-height:3rem;white-space:nowrap}",
@@ -1362,7 +1357,7 @@
       '<div class="mxp-lane bg-frame" id="mxpLane" role="img" aria-label="The race on the track"></div><div class="mxp-v3" id="mxpV3" aria-hidden="true"></div>' +
       '<div class="mxp-v3hold" aria-hidden="true"><div class="mxp-v3hold__card"><span class="mxp-v3hold__t">The riders roll up to the gate</span><span class="mxp-v3hold__bar"></span></div></div>' +
       '<div class="mxp-gate" id="mxpGate" aria-hidden="true"></div><div class="mxp-dust" id="mxpDust" aria-hidden="true"></div>' +
-      '<div class="mxp-chips"><span class="mxp-chip is-hot" id="mxpLapC"></span><span class="mxp-chip is-rival" id="mxpRvC" hidden></span><span class="mxp-chip" id="mxpHsC"></span><span class="mxp-chip" id="mxpYelC"></span><span class="mxp-chip" id="mxpFieldC"></span></div><div class="mxp-fam" id="mxpFam" aria-label="Places of the people riding"></div>' +
+      '<div class="mxp-chips"><span class="mxp-chip is-hot" id="mxpLapC"></span><span class="mxp-chip is-rival" id="mxpRvC" hidden></span><span class="mxp-chip" id="mxpHsC"></span><span class="mxp-chip" id="mxpYelC"></span><span class="mxp-chip" id="mxpFieldC"></span></div>' +
       '<div class="mxp-banner" id="mxpBanner" aria-live="polite"><b id="mxpBannerT"></b><span id="mxpBannerS"></span></div>' +
       '<div class="mxp-flash" id="mxpFlash"></div>' +
       '<button type="button" class="bg-btn bg-btn--secondary mxp-cambtn" id="mxpCam" aria-label="Camera: Director. Press OK to change the camera." hidden><span>Camera: <b id="mxpCamN">Director</b></span><small>C / Play</small></button>' +
@@ -1833,16 +1828,6 @@
         TWK.cells[r.s] = v; e.p.textContent = r.place; e.g.textContent = c.gap; e.l.textContent = c.last; e.li.className = cls.trim(); if (cl) e.li.setAttribute("data-cut", cl.text); else e.li.removeAttribute("data-cut");
         e.li.setAttribute("aria-label", ord(r.place) + ": " + R.name + ", " + (c.gap || "on the gate") + (c.last ? ", previous lap " + c.last : ""));
       }
-      famDraw(rows);
-    }
-    /* package 14: with two or more people on the gate, their places are one small line each at the top left of the picture: every person's rider is found at a glance */
-    function famDraw(rows) {
-      var el = $("mxpFam"); if (!el) return; var a = [];
-      rows.forEach(function (r) { var R = riderOfS(r.s), k = kOfId(R.id); if (k >= 0) a.push({ k: k, r: r, R: R }); });
-      if (a.length < 2) { if (el.innerHTML) el.innerHTML = ""; return; }
-      a.sort(function (x, y) { return x.r.place - y.r.place; });
-      var h = a.map(function (x) { var c = MX.Time.towerCells(x.r), out = c.tag === "out" || c.tag === "pits"; return '<span' + (out ? ' class="is-out"' : "") + '>' + plateHTML(x.R) + (out ? "out" : ord(x.r.place)) + "</span>"; }).join("");
-      if (el.getAttribute("data-h") !== h) { el.setAttribute("data-h", h); el.innerHTML = h; }
     }
     /* the old tower (a race without a model): the order of the cards */
     function legacyTower(mark) {
