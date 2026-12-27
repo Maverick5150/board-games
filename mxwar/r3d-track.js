@@ -182,7 +182,9 @@ float mxHs(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); retu
 #endif   /* (both walls of a groove catch some light: a stadium's lamp banks stand all round, outdoors the sky) */
 float mxN1(float x,float c){ float i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(fract(sin(i*12.9898+c*78.233)*43758.5453),fract(sin((i+1.0)*12.9898+c*78.233)*43758.5453),f); }
 vec4 mxGrooves(float s,float d,float k,float o,float lx,float fw,float sec){
-  float P=mix(0.60,0.90,k), W=mix(0.068,0.125,k), wp1=d*1.3+s*0.11+1.7, wp2=d*2.1-s*0.07+4.2, x=d/P+0.20*sin(wp1)+0.14*sin(wp2), xd=1.0+P*(0.26*cos(wp1)+0.294*cos(wp2)), c=floor(x), f=x-c, band=max(smoothstep(mix(1.9,1.4,k),mix(1.3,0.9,k),abs(d)),sec*smoothstep(mix(4.6,3.8,k),mix(3.6,2.8,k),abs(d))), aa=1.0-smoothstep(0.30*W,0.85*W,fw);   /* (the lanes across are warped, so the grooves are 0.7 - 2 times P apart and draw together and apart over 50 - 90 m: no comb, no vinyl record in a turn; xd = how much the warp squeezes, to keep their width in metres) */
+  float P=mix(0.60,0.90,k), W=mix(0.068,0.125,k), band=max(smoothstep(mix(1.9,1.4,k),mix(1.3,0.9,k),abs(d)),sec*smoothstep(mix(4.6,3.8,k),mix(3.6,2.8,k),abs(d))), aa=1.0-smoothstep(0.30*W,0.85*W,fw);
+  if(band<=0.0||aa<=0.0) return vec4(0.20*band,0.12*band,0.0,0.0);   /* (render speed: off the grooved lane, or where a groove is finer than a pixel, the loop below returns exactly this) */
+  float wp1=d*1.3+s*0.11+1.7, wp2=d*2.1-s*0.07+4.2, x=d/P+0.20*sin(wp1)+0.14*sin(wp2), xd=1.0+P*(0.26*cos(wp1)+0.294*cos(wp2)), c=floor(x), f=x-c;   /* (the lanes across are warped, so the grooves are 0.7 - 2 times P apart and draw together and apart over 50 - 90 m: no comb, no vinyl record in a turn; xd = how much the warp squeezes, to keep their width in metres) */
   vec4 r=vec4(0.0);
   for(int l=0;l<2;l++){ float fl=float(l), cc=c*1.731+fl*9.17+2.3, h1=fract(sin(cc*12.9898+3.1)*43758.5453), L=2.0+4.0*h1, q=s/L+h1*3.7+fl*0.5, j=floor(q), u=q-j;
     float h3=fract(sin(j*37.719+cc*11.31)*24634.63), w=W*(0.62+0.80*mxN1(s*0.55,cc+5.0)), room=max(0.0,0.5-1.95*w*xd/P), m=0.5+room*(mxN1(s/(5.0+4.0*h1)+h1*7.0,cc)*2.0-1.0);
@@ -208,7 +210,7 @@ vec2 mxUv=vec2(vTm.x*uTm.x,(vTm.y+uTm.y)*uTm.z);
 vec4 mxT=texture2D(uTrack,mxUv);
 #ifdef MX_RUT
 vec4 mxQ=texture2D(uRuts,vec2(mxUv.y,mxUv.x-uRt.x));
-float mxDp=clamp((0.5-mxQ.a)*8.0,0.0,1.0)*(0.40+0.60*smoothstep(-0.35,0.45,sin(vTm.x*0.83+2.1*sin(vTm.x*0.21+vTm.y*1.3))*sin(vTm.y*2.7+vTm.x*0.29+1.1))), mxLp=clamp((mxQ.a-0.5)*18.0,0.0,1.0), mxPo=0.0, mxUse=mxQ.b;   /* (a trench deepens and shallows along its 3 - 8 m: one dug the same the whole way down a hill was a stripe, and the rain's water a barcode in it) */   /* the trench (1 = 10 cm), the loose lip, the polish (r3d-ruts.js texRow) */
+float mxDp=clamp((0.5-mxQ.a)*8.0,0.0,1.0); mxDp=mxDp>0.0?mxDp*(0.40+0.60*smoothstep(-0.35,0.45,sin(vTm.x*0.83+2.1*sin(vTm.x*0.21+vTm.y*1.3))*sin(vTm.y*2.7+vTm.x*0.29+1.1))):0.0; float mxLp=clamp((mxQ.a-0.5)*18.0,0.0,1.0), mxPo=0.0, mxUse=mxQ.b;   /* (a trench deepens and shallows along its 3 - 8 m: one dug the same the whole way down a hill was a stripe, and the rain's water a barcode in it) */   /* the trench (1 = 10 cm), the loose lip, the polish (r3d-ruts.js texRow) */
 #endif
 vec4 mxM=texture2D(uMarks,vec2(vTm.x*uTile.x,mxDz*uTile.y),-0.4);
 #ifdef MX_STAD
@@ -293,8 +295,9 @@ if(uGr.x>0.5&&mxQ<uGr.y+0.1&&mxQ>uGr.z-0.1){ vec2 gd=normalize(vDir.xy); vec3 gv
   float t1=mxBars(mxQ,0.05,0.010,wa), s1=mxBars(mxQ+max(-ga,0.0),0.05,min(0.05,0.010+abs(ga)),wa), t2=mxBars(mxDl+0.5,0.11,0.009,wl), s2=mxBars(mxDl+0.5+max(-gl,0.0),0.11,min(0.11,0.009+abs(gl)),wl), st=clamp((0.016-abs(abs(mxDl)-0.110))/wl+0.5,0.0,1.0), fr=clamp((0.040-ge)/gw+0.5,0.0,1.0);
   mxGt=max(max(t1,t2),max(st,fr)); mxGs=max(max(s1,s2),mxGt); }
 float mxFn=1.0-0.80*smoothstep(uGt.x+7.0,max(uGt.x+30.0,uGt.w),mxS), mxHw=uGt.y*uGt.z*0.5, mxMs=smoothstep(uGt.x+5.0,uGt.x+13.0,mxS), mxMe=0.0;
-for(int mi=0;mi<7;mi++){ float fi=float(mi), h1=fract(sin(fi*7.13+1.3)*4375.85), h2=fract(sin(fi*3.77+5.1)*2918.3), c1=(h1*2.0-1.0)*mxHw*mxFn+1.1*sin(mxS*0.045*(0.7+h2)+h1*30.0)*mxFn, dl=mxLat-c1, fl=max(fwidth(mxLat),1e-3), g=(1.0-smoothstep(0.05+0.4*fl,0.14+1.2*fl,abs(dl)+(mxC.r-0.5)*0.14))*smoothstep(0.05,0.75,sin(mxS*0.19*(0.6+h2)+h2*50.0)+0.35*sin(mxS*0.83+h1*20.0))*mxMs*(0.45+0.4*h2)*min(1.0,0.14/(0.06+1.5*fl));
-  mxRu=max(mxRu,g); mxMe+=sign(dl)*g*(1.0-g)*4.0; }
+float mxFl=max(fwidth(mxLat),1e-3);   /* (outside the branch: a derivative only in uniform control flow) */
+if(mxMs>0.0) for(int mi=0;mi<7;mi++){ float fi=float(mi), h1=fract(sin(fi*7.13+1.3)*4375.85), h2=fract(sin(fi*3.77+5.1)*2918.3), c1=(h1*2.0-1.0)*mxHw*mxFn+1.1*sin(mxS*0.045*(0.7+h2)+h1*30.0)*mxFn, dl=mxLat-c1, fl=mxFl; if(abs(dl)<0.215+1.2*fl){ float g=(1.0-smoothstep(0.05+0.4*fl,0.14+1.2*fl,abs(dl)+(mxC.r-0.5)*0.14))*smoothstep(0.05,0.75,sin(mxS*0.19*(0.6+h2)+h2*50.0)+0.35*sin(mxS*0.83+h1*20.0))*mxMs*(0.45+0.4*h2)*min(1.0,0.14/(0.06+1.5*fl));
+  mxRu=max(mxRu,g); mxMe+=sign(dl)*g*(1.0-g)*4.0; } }   /* (render speed: before the marks begin, and off a mark, g is 0) */
 mxGe+=mxMe*0.9;
 float mxG=mxRu;
 float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.55*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
@@ -316,11 +319,11 @@ mxLs+=0.50*mxRg.y-0.5*mxRg.x;   /* (a groove's bottom is packed, its lips and wa
 #ifdef MX_RUT
 mxPo=smoothstep(0.1,0.9,mxUse)*uRt.w;   /* (the groomed dirt has hardly a track on it: the tyre tracks grow where the bikes ride) */
 #endif
-float mxSl=mxDz*8.0, mxBr=smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+vTm.x*0.07))+sin(vTm.x*0.19-mxSl*0.9)), mxTw=uTile.w*mix(0.62,1.0,mxBr);
+float mxK=smoothstep(0.36,0.62,mxLs), mxSl=mxDz*8.0, mxBr=mxK<1.0?smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+vTm.x*0.07))+sin(vTm.x*0.19-mxSl*0.9)):0.0, mxTw=uTile.w*mix(0.62,1.0,mxBr);
 #ifdef MX_RUT
 mxTw*=mix(0.62,1.0,smoothstep(0.0,0.45,mxUse));
 #endif   /* (the tracks are not equally fresh everywhere: no even wood grain) */
-float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*mxTw;
+float mxPk=(1.0-mxK)*mxTw;   /* (render speed: mxK comes first; on loose dirt (mxK 1) the band noise is not used) */
 #ifdef MX_CLOD
 float mxCl=mxFm*0.80;   /* (the loose lane as dark as the floor beside it: GL_COLOR gives the loose a fifth more than the packed) */
 #else

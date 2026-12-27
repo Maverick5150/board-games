@@ -52,18 +52,18 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
   if(uPanoOn>0.5&&uPanoWisp>0.0&&el>0.05){ vec2 p=d.xz/(el+0.30), q=p*3.2+w*2.0+uSd; q+=0.60*vec2(vn(q*0.7+3.1),vn(q*0.7-1.7));   /* (high wisps over a picture's banks: curved and broken, never a fan of straight streaks) */
     float ci=fb4(q*vec2(1.0,1.7))*smoothstep(0.18,0.55,vn(q*0.30+9.0)); ci=smoothstep(0.15,0.44,ci)*uPanoWisp*smoothstep(0.18,0.55,el);
     base=mix(base,vec3(1.04,1.03,1.00)*(0.90+0.45*pow(sd,4.0)),ci*0.50); }
-  if(uPanoOn<0.5&&el>0.03){ vec2 p=d.xz/(el+0.22); float ci=fb4(vec2(p.x*0.55+w.x*1.6,p.y*2.3)+uSd)*fb4(vec2(p.x*0.9-w.x,p.y*3.1+7.0)+uSd); ci=smoothstep(0.22,0.50,ci)*uCi*smoothstep(0.03,0.30,el);
-    base=mix(base,vec3(1.05,1.03,1.00)*(0.92+0.5*pow(sd,4.0)),ci*0.42); }
+  if(uPanoOn<0.5&&el>0.03&&uCi!=0.0){ vec2 p=d.xz/(el+0.22); float ci=fb4(vec2(p.x*0.55+w.x*1.6,p.y*2.3)+uSd); if(ci*0.9375>0.22){ ci*=fb4(vec2(p.x*0.9-w.x,p.y*3.1+7.0)+uSd); ci=smoothstep(0.22,0.50,ci)*uCi*smoothstep(0.03,0.30,el);
+    base=mix(base,vec3(1.05,1.03,1.00)*(0.92+0.5*pow(sd,4.0)),ci*0.42); } }   /* (render speed: fb4 < 0.9375, so a first factor under 0.2347 keeps the product under 0.22: no streak there) */
   /* cumulus: low and lit from the sun's side, flat and grey-blue underneath, going to haze at the horizon */
-  if(uPanoOn<0.5&&uCu>0.01&&el>0.015){ vec2 p=d.xz/(el+0.10)*0.62+w+uSd*0.3; float n=fb4(p*vec2(1.0,1.45)), n2=fb4(p*vec2(1.0,1.45)+vec2(0.11,0.07)*vec2(uSun.x,uSun.z)*3.0);
-    float th=1.0-uCu*0.62, cov=smoothstep(th,th+0.13,n)*smoothstep(0.015,0.12,el);
+  if(uPanoOn<0.5&&uCu>0.01&&el>0.015){ vec2 p=d.xz/(el+0.10)*0.62+w+uSd*0.3; float n=fb4(p*vec2(1.0,1.45)), th=1.0-uCu*0.62, cov=smoothstep(th,th+0.13,n)*smoothstep(0.015,0.12,el);
+    if(cov>0.0){ float n2=fb4(p*vec2(1.0,1.45)+vec2(0.11,0.07)*vec2(uSun.x,uSun.z)*3.0);   /* (render speed: the cloud's light only where there is a cloud) */
     float lit=clamp(0.55+(n-n2)*5.5,0.0,1.0), top=clamp((n-th)*4.0,0.0,1.0);
     vec3 shade=vec3(0.50,0.57,0.68)*(0.78+0.3*uHz), sunl=vec3(1.18,1.14,1.06);
     vec3 cc=mix(shade,sunl,clamp(lit*0.85+top*0.25,0.0,1.0)); cc=mix(cc,uHor*1.05,clamp(foot*0.9,0.0,0.85));
-    base=mix(base,cc,cov*0.92); }
+    base=mix(base,cc,cov*0.92); } }
   if(uPanoOn>0.5&&el>0.0){
     float u=fract((atan(d.x,d.z)-atan(uSun.x,uSun.z))*0.15915494+0.5), v=pow(min(el*0.63661977,1.0),0.6);
-    vec4 pc=texture2D(uPano,vec2(u,1.0-v));
+    vec4 pc=texture2D(uPano,vec2(u,1.0-v)); if(pc.a>0.0){   /* (render speed: where the picture is clear sky, its alpha 0 keeps the sky as it is) */
     /* the picture is soft: a seven times enlargement gets its torn edges and its crumbs from a fast noise at the screen's own scale */
     vec2 q=d.xz/(el+0.12)*uPanoQ+uSd; float nz=fb4(q), nz2=vn(q*3.1+4.0);
     float ae=pc.a+(nz-0.5)*0.34*uPanoDet/0.32*(1.0-abs(2.0*pc.a-1.0));
@@ -73,7 +73,7 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
       if(uCloF>0.0){ vec3 fl=base0*mix(vec3(0.62,0.68,0.84),uCloA.rgb*1.16,smoothstep(0.05,0.32,lc)); cc=mix(cc,fl,wA*uCloF); } }
     cc=mix(cc,mix(uHor,uHorA.rgb,wA*uHorA.w)*1.05,clamp(foot*0.85,0.0,0.9));
     cc=mix(cc,mix(uHor,base,0.45)*1.06,uPanoVeil); a*=1.0-0.35*uPanoVeil;   /* (a hazy day: the whole field of clouds, veiled by the haze: no lone thick puff left over) */
-    base=mix(base,cc,a*(1.0-0.55*clamp(foot,0.0,1.0)*0.0)); }
+    base=mix(base,cc,a*(1.0-0.55*clamp(foot,0.0,1.0)*0.0)); } }
   if(uSkyA>0.0){ float wS=smoothstep(-0.25,0.85,mu0); base*=mix(vec3(1.0),mix(vec3(0.84,0.94,1.20),vec3(1.10,1.00,0.86),wS),uSkyA*mix(smoothstep(0.02,0.30,el),1.0,wS)); }   /* (an evening sky: warm toward the low sun, a cool clean blue to the sides and away, at the same brightness: it was a neutral pale grey there) */
   vec3 sk=base*uK; float L=max(dot(sk*uFilm.z,vec3(0.3,0.6,0.1)),1e-5); diffuseColor.rgb=sk*uFilm.x*pow(L,uFilm.y-1.0); }`);   /* (r3d-look.js SKY_FILM: the sky as the film before the lead's 133 showed it) */
   };
