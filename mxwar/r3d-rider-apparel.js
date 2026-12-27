@@ -125,7 +125,7 @@ const AP_FS_COLOR=`
     vec2 d1=apSpl(uvB*30.0+5.3,clamp(dcov*nmk/0.26,0.0,1.0),0.40,0.12);
     #endif
     float dm=d1.x*(1.0-mm);
-    c=mix(c,vec3(0.27,0.205,0.135)*(0.8+0.4*d1.y),dm*0.65);
+    c=mix(c,vec3(0.20,0.15,0.10)*(0.8+0.4*d1.y),dm*0.45);
     #ifdef MX_APPAREL_HI
      float nz=0.6*apN(P*vec3(26.0,34.0,26.0)+vApI.w*1.7)+0.4*apN(P*82.0+3.1);
      c*=0.92+0.16*nz;                                                            /* the cloth's mottling */
