@@ -1861,6 +1861,13 @@
       if (panelT && !/^(Shift|Control|Alt|Meta)$/.test(ev.key)) stopCountdown();
     }
     document.addEventListener("keydown", onKey, true);
+    /* the Fire TV app's Back is window.__tvBack(), no key at all: onKey above never sees it. The same three steps for it (replay, flight, the buttons), before the host's "Press Back again to quit" */
+    H.back(function () {
+      if (RPV.on) { if (Date.now() - RPV.t > 350) rv.replayStop(); return "replay"; }
+      if (FLY.on) { flySkip(); return "flight"; }
+      if (fullOn() && !sheetOpen() && ctlOn()) { ctlShow(false); return "buttons"; }
+      return false;
+    });
     function teamLine(rc) { var cnt = {}; rc.r.forEach(function (p, s) { var b = riderOfS(s).bike || "Privateer"; cnt[b] = (cnt[b] || 0) + 1; }); return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); }).map(function (b) { return b + " " + cnt[b]; }).join(" · "); }
     /* brief 118: THE FLIGHT BEFORE THE RACE (the CEO, 2026-12-24: "For Unadilla, the cameras should, before the race, they should point to everybody who's camping out"): at the first race of a round at a
        real outdoor place the picture opens with one flight that ends in the gate's own picture (mxwar/r3d-flight.js; the solo page has the same: game.js flyWait). OK or any key on the remote, a tap on the

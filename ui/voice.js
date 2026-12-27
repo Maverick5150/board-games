@@ -801,8 +801,8 @@ function status(o){
 /* the Test voice button: the caller, then the analyst (each in his own voice); the lines carry captions too. Returns {queued, status}. */
 function test(){
   init();
-  var a=speak("Wes Calloway here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?",{who:"a",interrupt:true,ttl:20000,tier:"T1"});
-  var b=speak("And Hutch Bramlett. If you can hear this, the second voice works too.",{who:"b",ttl:20000,tier:"T1"});
+  var a=speak("Adam here. This is a test of the announcers, and I'm glad you could join us. Can you hear me?",{who:"a",interrupt:true,ttl:20000,tier:"T1"});
+  var b=speak("And Eric. If you can hear this, the second voice works too.",{who:"b",ttl:20000,tier:"T1"});
   return {queued:(a?1:0)+(b?1:0),status:status()};
 }
 

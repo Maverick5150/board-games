@@ -26,7 +26,9 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 	color = max( color, vec3( 0.0 ) ) * toneMappingExposure;
 	float l = dot( color, vec3( 0.3, 0.6, 0.1 ) );
 	color = mix( vec3( l ), color, 1.0 - 0.02 - 0.45 * l / ( l + 2.6 ) );
-	return saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
+	color = saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
+	float g = dot( color, vec3( 0.3, 0.6, 0.1 ) );   /* (number 30 E: the camera's contrast: shade goes deeper and the lights keep their punch, by the luminance so no colour turns) */
+	return saturate( color * mix( 1.0, smoothstep( 0.0, 1.0, g ) / max( g, 0.002 ), 0.30 ) );
 }`;
 { const K=THREE.ShaderChunk, a="vec3 CustomToneMapping( vec3 color ) { return color; }"; if(K.tonemapping_pars_fragment.indexOf(a)>=0) K.tonemapping_pars_fragment=K.tonemapping_pars_fragment.replace(a,FILM_FS); }
 /* THE AIR (number 30 C): three.js' linear fog runs from nothing to a solid wall of its colour: far land went white in front of hills that are not fogged. Real air grows evenly and never hides everything: half of it after about a quarter of

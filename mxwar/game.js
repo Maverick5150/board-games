@@ -2845,7 +2845,7 @@ function racePoints(e,p){
 }
 /* how the 3D race really ran on this device (race3d.js V.perfRaces(): the view's passive per-race record, the last 6 races): one quiet chip on the results of a race shown in 3D,
    so a Fire TV reports its real frame rate just by being played (the view's perf REQUEST 3) */
-function perfChip(simmed){ try{ if(simmed||!use3D()||!V3.perfRaces) return ""; var a=V3.perfRaces(), r=a&&a[a.length-1]; if(!r||!(r.fpsAvg>0)||Date.now()-r.when>45*60000) return "";
+function perfChip(simmed){ try{ if(!/[?&]dbg=1/.test(location.search)||simmed||!use3D()||!V3.perfRaces) return ""; var a=V3.perfRaces(), r=a&&a[a.length-1]; if(!r||!(r.fpsAvg>0)||Date.now()-r.when>45*60000) return "";
   var lbl=(V3.qualityLabel&&V3.qualityLabel(r.tier))||String(r.tier||"").toUpperCase(); return '<span class="mx-chip" title="How the 3D race ran on this device">3D: '+Math.round(r.fpsAvg)+" fps, 1% low "+Math.round(r.fps1Low)+", "+esc(String(r.canvas||""))+", "+esc(lbl)+"</span>"; }catch(x){ return ""; } }
 /* mxfix1 (the CEO's results screenshot: "Ricky Glassie wins · you finished 1st"): the results line says a win like a win ("You win Moto 2, Ricky Glassie!"),
    a podium like a podium ("You finished 2nd in Moto 2: on the podium!"); other places as before. hot: the line is the person's moment (gold) */
