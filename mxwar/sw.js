@@ -5,6 +5,10 @@ const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origi
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
 // from the cached whole file, so the music plays offline once heard online. [/bcast]
 const AUDIO = "mxwar-audio-1";
+// The big pictures (mxwar/art/*.webp: crowds, skies, soils, trees, about 15 MB) are NOT in the install list: a device keeps only the ones its venue and picture
+// setting really draw, fetched the first time they are used, in a cache of their own that a new VERSION never empties. A later use is answered from it at once
+// and asks the server in the background with If-None-Match (a 304 costs nothing); a changed picture replaces the kept one. Bump ART to drop them all.
+const ART = "mxwar-art-1";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./data/index.js", "./data/history.js", "./race.js", "./time.js", "./round.js", "./season.js", "./journal.js", "./memory.js", "./words.js", "./words-41.js", "./announce-lines.js", "./intensity-data.js", "./intensity.js", "./announce.js", "./brain.js", "./art.js", "./track.js", "./booth.js", "./setbox.js","./saynames.js", "./sayclose.js", "./namebank.js","./game.js",
   /* [bcast] */ "./mxsound.js", "./mxmusic.js", /* [/bcast] */
   "../ui/theme.css", "../ui/voice.css", "../ui/ui.js","../ui/getapp.js", "../ui/icons.js", "../ui/picker.js", "../ui/voice.js",
@@ -62,7 +66,7 @@ async function audioWarm() {
 // [/bcast]
 self.addEventListener("activate", e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== VERSION && !k.startsWith("mxwar-audio-")).map(k => caches.delete(k))))   // [bcast] the audio cache is never an old version
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== VERSION && !k.startsWith("mxwar-audio-") && !k.startsWith("mxwar-art-")).map(k => caches.delete(k))))   // [bcast] the audio cache is never an old version
       .then(() => self.clients.claim())
   );
 });
@@ -108,11 +112,19 @@ async function slice(res, range) {
   return new Response(buf.slice(a, b + 1), { status: 206, statusText: "Partial Content", headers: { "Content-Type": type, "Content-Range": "bytes " + a + "-" + b + "/" + n, "Content-Length": String(b - a + 1), "Accept-Ranges": "bytes" } });
 }
 // [/bcast]
+async function art(req) {
+  const c = await caches.open(ART), hit = await c.match(req);
+  if (!hit) { const res = await fetch(req); if (res && res.status === 200) { try { await c.put(req, res.clone()); } catch (x) {} } return res; }
+  const tag = hit.headers.get("ETag");
+  if (tag) fetch(new Request(req.url, { headers: { "If-None-Match": tag }, credentials: "same-origin" })).then(res => { if (res && res.status === 200) return c.put(req, res); }).catch(() => {});
+  return hit;
+}
 // Network-first for the page so updates always load fresh; cache-first for other assets.
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin === self.location.origin && url.pathname.indexOf("/mxwar/audio/") >= 0) { e.respondWith(audio(e.request)); return; }   // [bcast] the music [/bcast]
+  if (url.origin === self.location.origin && /\/mxwar\/art\/.+\.webp$/.test(url.pathname)) { e.respondWith(art(e.request).catch(() => caches.match(e.request).then(h => h || Response.error()))); return; }
   const isDoc = e.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith(".js") || url.pathname.endsWith(".json");   // [bcast] .json too: a new manifest always loads [/bcast]
   if (isDoc) {
     e.respondWith(

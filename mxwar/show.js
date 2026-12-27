@@ -258,21 +258,6 @@ function dayKey(G){ return (G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+(G&&G.one?1:0); }
 function dayShort(G){ return DAY.key===dayKey(G)&&DAY.short; }
 function noteEnd(G,why){ var k=dayKey(G); if(DAY.key!==k){ DAY.key=k; DAY.n=0; DAY.sk=0; DAY.short=false; } if(DAY.n<2){ DAY.n++; if(why==="skip") DAY.sk++; if(DAY.n===2&&DAY.sk===2) DAY.short=true; } }
 
-/* ---- the pictures of the last main / moto of a round (V.photo() while its post-race show played), kept in memory and in a small store of their own next to the save ---- */
-var PICKEY="bg_mxwar_showpics";
-function addPhoto(p){ var Kp=KEPT; if(!Kp||!p||!p.u) return false; if(Kp.photos.length>=6) return false; Kp.photos.push(p); return true; }
-function commitPhotos(G){
-  var Kp=KEPT; if(!Kp||!Kp.photos||!Kp.photos.length||!(Kp.kind==="main"||Kp.kind==="moto")) return false;
-  var c=G&&G.cal&&G.cal[Kp.ri]||{}, rec={ year:Kp.year, ri:Kp.ri, label:Kp.label, venue:c.city||c.venue||"", pics:Kp.photos.slice(0,4) };
-  Kp.pics=rec; try{ if(typeof localStorage!=="undefined") localStorage.setItem(PICKEY,JSON.stringify(rec)); }catch(e){ try{ rec.pics=rec.pics.slice(0,2); localStorage.setItem(PICKEY,JSON.stringify(rec)); }catch(x){} }
-  return true;
-}
-function photosOf(P){
-  if(!P) return null; if(P.pics&&P.pics.pics&&P.pics.pics.length) return P.pics;
-  try{ var r=typeof localStorage!=="undefined"?JSON.parse(localStorage.getItem(PICKEY)||"null"):null; if(r&&r.pics&&r.pics.length&&r.year===P.year&&r.ri===P.ri) return r; }catch(e){}
-  return null;
-}
-
 /* the look back of a pre-race show: the race before this one. The same day (same track): clips of its own record (V.clip with rec); another place: the stills taken while its show played, else its facts in words */
 function lookBack(G,ri,long,fast){
   var P=KEPT; if(!P||!P.R) return null;   /* (the race that was kept last = the one just before this one) */
@@ -283,12 +268,6 @@ function lookBack(G,ri,long,fast){
   var PH=MX.Photos&&MX.Photos.last?MX.Photos.last():null;   /* (one store for the stills: photos.js, kept while the last race's post-race show played) */
   var hasPH=!!(PH&&PH.items&&PH.items.length&&(!PH.year||PH.year===G.year));
   /* (V.clip plays only the race on the screen: the race before has other riders on the gate, so its look back is its own stills, as a picture of the clip at its best moment) */
-  if(same&&!hasPH&&false){
-    var ms=P.ready&&P.moments?P.moments.filter(function(m){ return m.k!=="win"||m.first; }):null, ch=ms&&ms.length?pick(ms,long?(fast?2:3):2,fast):[];
-    ch.forEach(function(m){ var lt=lower(G,P.R,m); out.push({ k:"clip", ms:K.pre.backClip, m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall", seen:false, back:true, rec:P.R }); });
-    if(ch.length) return out;
-  } else {
-  }
   {
     if(hasPH){ PH.items.slice(0,long?4:3).forEach(function(q){ out.push({ k:"photo", ms:K.pre.photo, u:q.src, tag:same?"EARLIER TODAY":"LAST WEEK", lt:{ n:"", name:q.who||"", l1:q.who||"", l2:(q.cap?q.cap+" \u00b7 ":"")+(same?plabel:"Last week"+(PH.venue||where?" at "+(PH.venue||where):"")), id:null, id2:null }, back:true }); }); return out; }
   }
@@ -379,6 +358,6 @@ function fit(segs,maxMs){
   return segs; }
 function total(segs){ var s=0; (segs||[]).forEach(function(x){ s+=x.ms||0; }); return s; }
 
-MX.Show={ K:K, head:head, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, addPhoto:addPhoto, commitPhotos:commitPhotos, photosOf:photosOf, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
+MX.Show={ K:K, head:head, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Show;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);
