@@ -1954,9 +1954,10 @@ function youFinal(rows){
   else gap=(fin(row.int)?T.secText(row.int,1)+" behind ":"Behind ")+nmOf(rows[i-1]);
   $("youGap").textContent=gap; $("youGap").hidden=!gap;
   var last=!pre&&row.last!=null?"Last lap "+T.fmtLap(row.last):"", best=!pre&&row.fl?"Fastest lap of the race":"";
-  $("youLast").textContent=last; $("youBest").textContent=best; $("youLaps").hidden=!last&&!best;
   var y=ui.you[s], fresh=y&&y.s===s&&ui.youAt&&Date.now()-ui.youAt<8000*speedFactor();
-  var ln=fresh&&!pre?noCards(y.line):""; if($("youLine").textContent!==ln) $("youLine").textContent=ln;
+  var ln=fresh&&!pre?noCards(y.line):"";
+  if(/^Lap \d+: \d/.test(ln)) last="";   /* (audit: "Last lap 1:06.7" and "Lap 2: 1:06.7, ..." said the same time twice) */
+  $("youLast").textContent=last; $("youBest").textContent=best; $("youLaps").hidden=!last&&!best; if($("youLine").textContent!==ln) $("youLine").textContent=ln;
   $("youWhy").innerHTML=""; $("youRed").innerHTML=""; $("youRed").hidden=true;
   var ac=$("youAuto"); if(ac) ac.hidden=true;
 }
@@ -2009,9 +2010,11 @@ function mainControl(){
   if(!G) return null;
   if(ui.view==="season") return $("goBtn");
   var f=$("flipBtn"); if(!f.hidden&&!f.disabled) return f;
+  var cb=$("camBtn"); if(onTV()&&race3D()&&cb&&!cb.hidden&&cb.getClientRects().length&&!(raceHumans().length&&!humansAlive().length)) return cb;   /* (audit: a watching TV rests on the camera, never on "Skip to the finish": a second OK there asked again and again) */
   var k=$("skipBtn"); if(!k.hidden) return k;
   return f;
 }
+function okSkip(){ return mainControl()===$("camBtn")?"Change the camera":"Skip to the finish"; }
 function syncControls(){
   var rc=ui.rc, f=$("flipBtn"), auto=$("autoBtn"), skip=$("skipBtn"), stat=$("stat");
   holdUI();
@@ -2051,7 +2054,7 @@ function syncControls(){
   else if(need.length) t=cfg.auto?"Auto: your card turns by itself.":(rc.phase==="war"?"War! Lay 3 down and turn the 4th.":(G.humans.length>1?G.riders[seatId(need[0])].name+": turn your card.":"Turn your card."));
   if(gate&&onTV()) t=t.replace(/^The riders roll up to the gate\.\.\.$/,"The riders roll up.").replace(/, (then )?to the gate\./,".").replace(/[:.] .*$/,".");   /* (the TV's bar: the hint beside it says what OK does; the long line was cut) */
   stat.textContent=tvWords(noCards(t));
-  $("hintOk").textContent=fl?"Skip the flight":gate&&(hs.length||proc)?lbl:need.length?"Flip":f.hidden&&!skip.hidden?"Skip to the finish":"Flip";
+  $("hintOk").textContent=fl?"Skip the flight":gate&&(hs.length||proc)?lbl:need.length?"Flip":f.hidden&&!skip.hidden?okSkip():"Flip";
   if(onTV()&&!busy){ var mc=mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
 }
 /* a race the person is not in: one short line, and where their own race is */
@@ -2228,7 +2231,7 @@ function beatControls(){
   else if(multi) t="Each of you: tap your name to flip. Miss your 10 seconds and your Auto flip takes over.";
   else { var s1=hs[0]; t=rc.tm.r[s1].fin?"You're in. The others ride to the line.":bDownLeft(s1,ct)>0?"Down: your card turns by itself, no shot clock while you're down.":autoOf(s1)?"Auto: your card flips every 10 seconds. Tap to play your own cards.":"Flip every 10 seconds. Miss one and Auto flip takes over (one tap turns it off)."; }
   t=tvWords(noCards(t)); if(stat.textContent!==t) stat.textContent=t;
-  $("hintOk").textContent=f.hidden?(skip.hidden?(fast?"Watch":"Flip"):"Skip to the finish"):(hs.length&&autoOf(hs[0])?"Flip yourself":"Flip");
+  $("hintOk").textContent=f.hidden?(skip.hidden?(fast?"Watch":"Flip"):okSkip()):(hs.length&&autoOf(hs[0])?"Flip yourself":"Flip");
   if(onTV()&&!busy){ var mc=multi?document.querySelector("#bChips button"):mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
   return true;
 }
@@ -3253,7 +3256,7 @@ function openPicks(key,go){
   function sync(){
     var a=all(), left=a.filter(function(x){ return !x; }).length, d=$("pickDone");
     box.querySelectorAll("[data-sl]").forEach(function(b){ var j=+b.getAttribute("data-sl"), r=a[j]?QL.rowOf(q,a[j]):null, on=j===slot; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",String(on));
-      b.innerHTML='<span class="mx-pk__sl">'+esc(lab(j))+"</span>"+(r?plateHTML(rowRider(r))+'<span class="mx-pk__sn mx-res__n">'+esc(A.shortName?A.shortName(r.name):r.name)+"</span>":(on?'<span class="mx-pk__sn is-none">pick</span>':"")); });
+      b.innerHTML='<span class="mx-pk__sl">'+esc(lab(j))+"</span>"+(r?plateHTML(rowRider(r))+'<span class="mx-pk__sn mx-res__n">'+esc(A.shortName?A.shortName(r.name):r.name)+"</span>":(on?'<span class="mx-pk__sn is-none">pick</span>':"")); b.classList.toggle("is-e",!r&&on); });
     box.querySelectorAll("[data-rd]").forEach(function(b){ var j=a.indexOf(b.getAttribute("data-rd")); b.classList.toggle("is-used",j>=0); b.querySelector(".mx-pk__tag").textContent=j>=0?FA.slotName(F,j):""; });
     d.disabled=left>0; d.textContent=left?left+" more to pick":"Done"; $("pickAuto").disabled=!left;
     fitCond(box);
