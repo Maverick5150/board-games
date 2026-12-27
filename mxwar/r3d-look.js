@@ -98,7 +98,7 @@ export function createLook(renderer,opts){
       hemi.color.set(0x5a76c8); hemi.groundColor.set(0x8a5a34); sun.color.set(0xfff2e2); sun.position.set(-78,50,36); fill.color.set(0x8fa6ff);
       Object.assign(base,{key:6.8,hemi:0.8,fill:0.5,rim:1.8,kick:0.55,bounce:0.9,amb:0.0}); venueExp=1.12; fogCol=0x0b1226; fogDen=0.0042;
       /* (number 30 C, the plain tiers: forty banks of white light from all round: high, even, neutral; what the lamps do not reach is lit by the bright floor itself: no black side anywhere) */
-      if(F.rig!=="full"){ hemi.color.set(0xb9c4dc); hemi.groundColor.set(0x9a7a5c); sun.color.set(0xfffaf2); fill.color.set(0xdfe8ff); sun.position.set(-78,82,36); Object.assign(base,{key:6.0,hemi:1.9,fill:1.1}); venueExp=1.0; }
+      if(F.rig!=="full"){ hemi.color.set(0xb9c4dc); hemi.groundColor.set(0x9a7a5c); sun.color.set(0xfffaf2); fill.color.set(0xdfe8ff); sun.position.set(-78,82,36); Object.assign(base,{key:6.6,hemi:1.25,fill:0.8}); venueExp=1.0; }   /* (light and air team: the owner's pictures have deep blacks: less light from all round, more from the lamps) */
     } else if(night){
       hemi.color.set(0x4a5a94); hemi.groundColor.set(0x7a5030); sun.color.set(0xf0f2ff); sun.position.set(-70,56,50); fill.color.set(0x8fa6ff);
       Object.assign(base,{key:4.0,hemi:0.9,fill:0.45,rim:1.9,kick:0.45,bounce:0.7,amb:0.04}); venueExp=1.1; fogCol=0x0a0f1c; fogDen=0.0030;
@@ -124,7 +124,7 @@ export function createLook(renderer,opts){
   function applyIntensities(){
     if(LC&&LOOKC&&L._world&&rigWas&&(rigWas==="full")!==(F.rig==="full")){ rigWas=F.rig; lights(LC,LOOKC,L._world); return; }   /* (the tier changed after the venue was lit: the stadium's light is another one with the light rig) */
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
-    sun.intensity=base.key; hemi.intensity=base.hemi*(full?1:1.5); fill.intensity=base.fill*(full?1:1.3); amb.intensity=base.amb+(full?0:0.28);
+    sun.intensity=base.key; hemi.intensity=base.hemi*(full?1:1.5); fill.intensity=base.fill*(full?1:1.3); amb.intensity=base.amb+(full?0:0.16);
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
     renderer.toneMappingExposure=venueExp*e;
   }
@@ -155,7 +155,7 @@ export function createLook(renderer,opts){
     if(wantPost||wantTvaa){
       if(!post){ post=createPost(renderer,{}); }
       if(wantTvaa) post.setFlags({ldr:true,tvFxaa:!!F.tvaa,tvGlow:F.tvGlow||0});
-      else post.setFlags({ldr:false,bloom:F.bloom,bloomDiv:F.bloomDiv||2,dof:F.post==="full"&&F.dof,motionBlur:F.post==="full"?F.motionBlur:0,haze:F.post==="full"?F.haze:0,hazeI:F.hazeI,aa:F.aa,grade:F.grade,vignette:F.vignette,grain:F.grain,exposure:null,
+      else post.setFlags({ldr:false,bloom:F.bloom,bloomDiv:F.bloomDiv||2,dof:F.post==="full"&&F.dof,motionBlur:F.post==="full"?F.motionBlur:0,haze:F.post==="full"?F.haze:0,hazeI:F.hazeI*(venueNight?1:0.22),aa:F.aa,grade:F.grade,vignette:F.vignette,grain:F.grain,exposure:null,
         half:!!F.half,ao:F.post==="full"?(F.ao||0):0,aoDebug:!!F.aoDebug,fmt:(F.fmt==="r11"&&floatRT())?"r11":"rgba16f"});
       L.post=post; L._mine=post;
     } else if(L.post&&L.post===L._mine){ L.post=null; L._mine=null; }

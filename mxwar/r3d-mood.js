@@ -5,7 +5,7 @@
    moodOf(look) -> the mood (cached on look.mood; also sets look.wet, 0..1: how wet the ground is, for the other teams: dirt, puddles, mist, spray)
    moodKey(look) -> a short text that makes a world new when the day differs (race3d.js adds it to its world key)
    A mood: {name, night, dusk, stadium, elDeg, azDeg (the sun's height and its turn from the old fixed direction, degrees), sunC, key, hemi (multiples of the venue's own light), top, hor (sky colours, sRGB hex),
-            haze 0..1, pano ("cu" | "gold" | "dusk" | "grey": the cloud picture, art/sky-*.webp), cov (how much of it shows), tint [r,g,b] (the clouds' gain), wet, dirtK (the soil's darkening), exp (exposure), fogW}
+            haze 0..1, pano ("cu" | "gold" | "dusk" | "grey": the cloud picture, art/sky-*.webp), cov (how much of it shows), tint [r,g,b] (the clouds' gain), wet, dirtK (the soil's darkening), landK (the grass's), exp (exposure), fogW}
    look needs: night, around, year, date ("YYYY-MM-DD"), venue, city, state. */
 const GROUPS={dry:"CA AZ NV UT NM",mtn:"CO WY MT ID",pnw:"WA OR",se:"FL GA AL SC NC LA MS TN",tx:"TX OK AR",mid:"IN OH MI IL MN WI IA MO KS KY NE"};
 function groupOf(st){ st=String(st||"").toUpperCase().trim(); for(const k in GROUPS) if((" "+GROUPS[k]+" ").indexOf(" "+st+" ")>=0) return k; return "east"; }
@@ -15,13 +15,13 @@ const unit=(h,k)=>{ let x=(h^Math.imul(k+1,0x9e3779b1))>>>0; x=Math.imul(x^(x>>>
 /* the days outdoors (tuned by looking at the picture): el = the sun's height in degrees [from, to], az = how far it is turned from the old fixed direction [from, to];
    key / hemi multiply the venue's own light; cov = how much of the cloud picture shows; dirtK darkens the soil */
 export const DAYS={
-  noon:{el:[50,58],az:[-26,26],sunC:"#fff3e0",key:1.04,hemi:0.80,top:"#2459b0",hor:"#a9c3e4",haze:0.22,pano:"fair",cov:0.9,tint:[1,1,1],wet:0,dirtK:0.82,exp:1.0,fogK:1.0,rays:0.0,disc:1,fogMix:0.15},
-  cu:  {el:[34,44],az:[-30,30],sunC:"#ffefd4",key:1.06,hemi:0.78,top:"#1f55b0",hor:"#b4c9e6",haze:0.30,pano:"cu",cov:0.90,tint:[1,1,1],wet:0,dirtK:0.80,exp:1.0,fogK:1.0,rays:0.07,disc:1,fogMix:0.25},
-  gold:{el:[11,19],az:[-38,38],sunC:"#ffb066",key:1.55,hemi:0.68,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"gold",cov:1.0,tint:[1,1,1],wet:0,dirtK:0.90,exp:1.10,fogK:0.8,rays:0.95,disc:1,fogMix:0.6},
-  hazy:{el:[40,50],az:[-30,30],sunC:"#fff0d6",key:0.86,hemi:0.98,top:"#5b88c6",hor:"#d9dcd9",haze:0.78,pano:"cu",cov:0.55,tint:[1.05,1.04,1.02],wet:0,dirtK:0.88,exp:1.0,fogK:0.85,rays:0.1,disc:0.6,fogMix:0.4},
-  over:{el:[28,34],az:[-20,20],sunC:"#e6ebf2",key:0.55,hemi:1.34,top:"#66727f",hor:"#a2aab3",haze:0.55,pano:"grey",cov:1.0,tint:[0.92,0.94,0.97],wet:0.28,dirtK:0.80,exp:1.04,fogK:0.7,rays:0,disc:0,fogMix:0.6},
-  rain:{el:[22,28],az:[-20,20],sunC:"#c6ced9",key:0.22,hemi:1.20,top:"#454f5c",hor:"#79828c",haze:0.80,pano:"grey",cov:1.0,tint:[0.62,0.65,0.70],wet:0.9,dirtK:0.58,exp:1.0,fogK:0.5,rays:0,disc:0,fogMix:0.7},
-  after:{el:[16,24],az:[-30,30],sunC:"#ffc486",key:1.25,hemi:0.72,top:"#2c4a86",hor:"#d9ac8c",haze:0.55,pano:"gold",cov:0.95,tint:[0.9,0.9,0.95],wet:0.5,dirtK:0.70,exp:1.06,fogK:0.7,rays:0.8,disc:0.6,fogMix:0.55}   /* after the rain: a low sun under heavy clouds, the ground still dark and shining */
+  noon:{el:[50,58],az:[-26,26],sunC:"#fff3e0",key:1.04,hemi:0.80,top:"#2459b0",hor:"#a9c3e4",haze:0.22,pano:"fair",cov:0.9,tint:[1,1,1],wet:0,landK:0.80,dirtK:0.82,exp:1.0,fogK:1.0,rays:0.0,disc:1,fogMix:0.55},
+  cu:  {el:[34,44],az:[-30,30],sunC:"#ffefd4",key:1.06,hemi:0.78,top:"#1f55b0",hor:"#b4c9e6",haze:0.30,pano:"cu",cov:0.90,tint:[1,1,1],wet:0,landK:0.86,dirtK:0.80,exp:1.0,fogK:1.0,rays:0.07,disc:1,fogMix:0.55},
+  gold:{el:[11,19],az:[-38,38],sunC:"#ffb066",key:1.55,hemi:0.68,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"gold",cov:1.0,tint:[1,1,1],wet:0,landK:0.88,dirtK:0.90,exp:1.10,fogK:0.8,rays:0.95,disc:1,fogMix:0.6},
+  hazy:{el:[40,50],az:[-30,30],sunC:"#fff0d6",key:0.86,hemi:0.98,top:"#5b88c6",hor:"#d9dcd9",haze:0.78,pano:"cu",cov:0.55,tint:[1.05,1.04,1.02],wet:0,landK:0.90,dirtK:0.88,exp:1.0,fogK:0.85,rays:0.1,disc:0.6,fogMix:0.65},
+  over:{el:[28,34],az:[-20,20],sunC:"#e6ebf2",key:0.55,hemi:1.34,top:"#66727f",hor:"#a2aab3",haze:0.55,pano:"grey",cov:1.0,tint:[0.92,0.94,0.97],wet:0.28,landK:0.85,dirtK:0.80,exp:1.04,fogK:0.7,rays:0,disc:0,fogMix:0.6},
+  rain:{el:[22,28],az:[-20,20],sunC:"#c6ced9",key:0.22,hemi:1.20,top:"#454f5c",hor:"#79828c",haze:0.80,pano:"grey",cov:1.0,tint:[0.62,0.65,0.70],wet:0.9,landK:0.66,dirtK:0.58,exp:1.0,fogK:0.5,rays:0,disc:0,fogMix:0.7},
+  after:{el:[16,24],az:[-30,30],sunC:"#ffc486",key:1.25,hemi:0.72,top:"#2c4a86",hor:"#d9ac8c",haze:0.55,pano:"gold",cov:0.95,tint:[0.9,0.9,0.95],wet:0.5,landK:0.72,dirtK:0.70,exp:1.06,fogK:0.7,rays:0.8,disc:0.6,fogMix:0.55}   /* after the rain: a low sun under heavy clouds, the ground still dark and shining */
 };
 /* the weather's odds by climate: [name, share]; a hash of the round picks one; the real places named below choose for themselves */
 const ODDS={
