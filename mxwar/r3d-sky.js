@@ -12,6 +12,9 @@ function stillWorld(){ try{ const d=document.documentElement, B=(typeof window!=
 const PANOS={};
 /* the pictures made by the sky team's ray march (alpha = the cloud's own opacity): [how much screen-scale detail tears their edges] */
 const LINEAR={torn:[0.36,15.0],heap:[0.34,16.0]};
+/* (sky team, review 3: "the golden evening has no gold away from the sun": a low sun lights the faces of the clouds opposite it, warm, their shade goes blue-grey, and the sky there is a clear
+   blue-grey down to the horizon: the amber belongs to the sun's side. Per picture: [horizon away from the sun (linear), its share, the clouds' lit tint r, g, b, its share]) */
+const ANTI={eve:[0.30,0.38,0.56,0.70,1.32,1.06,0.82,0.75]};
 export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
   if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
@@ -29,17 +32,18 @@ export function skyShade(sky,o){
   const m=sky.material, s=o.sun, l=Math.hypot(s[0],s[1],s[2])||1, c=o.cloud|0, hz=o.haze==null?0.4:o.haze, hor=o.hor||[0.7,0.78,0.85];
   const PA=o.pano||null, EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
   const LIN=PA&&LINEAR[PA.kind];   /* (sky team: a picture whose alpha is already the cloud's real opacity, made by a ray march: no hard edge laid on it) */
-  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&(PA.kind==="grey"||PA.kind==="storm")?0.12:LIN?LIN[0]:0.32},uPanoLin:{value:LIN?1:0},uPanoQ:{value:LIN&&LIN[1]||9.0},uK:{value:1},uFilm:{value:new THREE.Vector3(1,1,1)},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
+  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&(PA.kind==="grey"||PA.kind==="storm")?0.12:LIN?LIN[0]:0.32},uPanoLin:{value:LIN?1:0},uPanoQ:{value:LIN&&LIN[1]||9.0},uK:{value:1},uFilm:{value:new THREE.Vector3(1,1,1)},uHorA:{value:new THREE.Vector4().fromArray(ANTI[PA&&PA.kind]||[0,0,0,0])},uCloA:{value:new THREE.Vector4().fromArray((ANTI[PA&&PA.kind]||[0,0,0,0,1,1,1,0]).slice(4))},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
   if(PA){ let T=null; const on=()=>{ if(T&&T.userData.ok){ U.uPano.value=T; U.uPanoOn.value=1; } }; T=panoTex(PA.kind,!!PA.hi,on); on(); }   /* (audit: a picture already loaded called back before T existed: "Cannot access T before initialization" threw the second race on the same sky into the flat view) */
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSd=position;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
-varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform vec3 uPanoTint; uniform float uPanoDet; uniform float uPanoLin; uniform float uPanoQ; uniform float uK; uniform vec3 uFilm;
+varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform vec3 uPanoTint; uniform float uPanoDet; uniform float uPanoLin; uniform float uPanoQ; uniform float uK; uniform vec3 uFilm; uniform vec4 uHorA; uniform vec4 uCloA;
 ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
 { vec3 d=normalize(vSd); float el=max(d.y,0.0), sd=max(dot(d,uSun),0.0);
   vec3 base=diffuseColor.rgb;
   /* the foot: the air is thicker and paler along the ground, more so toward the sun */
   float foot=exp(-el*5.5); base=mix(base,uHor*(1.0+0.35*pow(sd,3.0)),clamp(foot*(0.30+0.55*uHz),0.0,0.85));
+  float mu0=dot(d,uSun), wA=smoothstep(0.30,-0.80,mu0); base=mix(base,uHorA.rgb,wA*uHorA.w*exp(-el*3.0));   /* (ANTI: away from the sun) */
   /* the sun's light on the air round it: wide and warm, a hot core */
   base+=vec3(1.0,0.80,0.52)*(0.10*pow(sd,5.0)+0.34*pow(sd,40.0))*(1.0-0.5*el)+vec3(1.0,0.93,0.80)*0.9*pow(sd,400.0);
   vec2 w=vec2(uT*0.0035,uT*0.0012);
@@ -61,11 +65,12 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
     float ae=pc.a+(nz-0.5)*0.34*uPanoDet/0.32*(1.0-abs(2.0*pc.a-1.0));
     float a=mix(smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),ae),smoothstep(0.0,1.0,clamp(ae*1.06-0.02,0.0,1.0))*uPanoCov,uPanoLin);
     float dk=uPanoDet*(1.0-0.65*uPanoLin); vec3 cc=pc.rgb*uPanoTint*(1.0+dk*(nz2-0.5)*0.8)*(1.0+dk*0.5*(smoothstep(0.1,0.6,nz)-0.5));
-    cc=mix(cc,uHor*1.05,clamp(foot*0.85,0.0,0.9));
+    { float lc=dot(cc,vec3(0.2126,0.7152,0.0722)); cc*=mix(vec3(1.0),mix(vec3(0.84,0.92,1.10),uCloA.rgb,smoothstep(0.08,0.32,lc)),wA*uCloA.w); }
+    cc=mix(cc,mix(uHor,uHorA.rgb,wA*uHorA.w)*1.05,clamp(foot*0.85,0.0,0.9));
     base=mix(base,cc,a*(1.0-0.55*clamp(foot,0.0,1.0)*0.0)); }
   vec3 sk=base*uK; float L=max(dot(sk*uFilm.z,vec3(0.3,0.6,0.1)),1e-5); diffuseColor.rgb=sk*uFilm.x*pow(L,uFilm.y-1.0); }`);   /* (r3d-look.js SKY_FILM: the sky as the film before the lead's 133 showed it) */
   };
-  m.customProgramCacheKey=()=>"mx-sky30f"+(PA?"p":"")+"l"; m.needsUpdate=true; m.userData.skyU=U;   /* (uK: r3d-look.js keeps the sky as bright on a tier with a stronger exposure as on the TV's) */
+  m.customProgramCacheKey=()=>"mx-sky30g"+(PA?"p":"")+"l"; m.needsUpdate=true; m.userData.skyU=U;   /* (uK: r3d-look.js keeps the sky as bright on a tier with a stronger exposure as on the TV's) */
   if(!(o.still!=null?o.still:stillWorld())){ let t0=-1; sky.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }; }
 }
 

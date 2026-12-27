@@ -251,17 +251,28 @@ export function buildWorld(C,look,q){ const it=buildWorldSteps(C,look,q); let r=
 /* The ring also takes the sky's own colour, a third of it at the same brightness: far woods go blue-grey in the air, they stay land (darker than the sky over them) */
 /* (sky team: the air between the rows of trees comes from the day: on a clear day a wood 100 m off keeps its dark green and every row behind it is a few hundredths paler and bluer;
    in haze and rain the air is thicker. The trees' own shader (r3d-trees.js, uHz: from x m, y m to two thirds, z at most, w its shade) is kept; only y and z come from the mood: tair = [y, z]) */
-function treeAir(root,look){ const T=moodOf(look).tair; if(!T) return; root.traverse(o=>{ const u=o.material&&o.material.uniforms&&o.material.uniforms.uHz; if(u&&u.value&&u.value.isVector4) u.value.set(u.value.x,T[0],T[1],u.value.w); }); }   /* (where the air starts and its colour stay the trees' own) */
+function treeAir(root,look){ const T=moodOf(look).tair, A="gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,fogColor*uHz.w,hz),fogColor,ff);"; root.traverse(o=>{ const m=o.material, u=m&&m.uniforms&&m.uniforms.uHz; if(!(u&&u.value&&u.value.isVector4)) return; if(T) u.value.set(u.value.x,T[0],T[1],u.value.w);
+    if(m.isShaderMaterial&&!m.userData.mxAir&&m.fragmentShader.indexOf(A)>=0){ m.fragmentShader=m.fragmentShader.replace(A,A+" mxAir( gl_FragColor.rgb, vFogV, fogColor, ff );"); m.userData.mxAir=1; m.needsUpdate=true; } }); }   /* (where the air starts and its colour stay the trees team's; the sun-lit air of every place (r3d-look.js mxAir) goes into their own fog line, so a wood far off is veiled as the land round it is) */
+/* (sky team, the air of every place: the dust of the pack hangs over turn 1, the busiest corner: its middle a few metres past the end of the run to it, on the ground; 34 m across, 7 m high (r3d-look.js mxDust)) */
+function dustAt(C,ctx){ const M=(typeof window!=="undefined"?window:globalThis).MXWar, K=M&&M.Course; if(!K||!C||!(C.hsD>0)) return; try{ const D=C.hsD+6, a=K.atD(C,D,{}), f=a.onStart?K.startFrame(C,D,{}):K.frame(C,a.s,{}); if(!isFinite(f.x)||!isFinite(f.z)) return;
+  const y=ctx.hf?ctx.hf(f.x,f.z):(f.y||0); ctx.dust=[f.x,isFinite(y)?y:(f.y||0),f.z,34,7,null]; }catch(e){} }
 /* (sky team, after the lead's 133 film: the far air answers the curve as the sky does, r3d-look.js SKY_FILM: the ring of far woods and the band of haze at its foot) */
 const FAR_FILM="{ float L=max(dot(outgoingLight*uFilm.z,vec3(0.3,0.6,0.1)),1e-5); outgoingLight*=uFilm.x*pow(L,uFilm.y-1.0); }\n#include <opaque_fragment>";
-function airFilm(root,su){ if(!su||!su.uFilm) return; root.traverse(o=>{ if(o.name!=="haze"||!o.material||o.material.isShaderMaterial) return; const m=o.material;
-  m.onBeforeCompile=sh=>{ sh.uniforms.uFilm=su.uFilm; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uFilm;").replace("#include <opaque_fragment>",FAR_FILM); };
-  m.customProgramCacheKey=()=>"mx-haze-air"; m.needsUpdate=true; }); }
+/* (the air of every place on the two that have no fog: the sky's own foot, r3d-sky.js: brighter toward the sun and lit by it, a cooler blue away from it (uFarA.x: the day's amount, r3d-look.js); sd = the sun's side, 0..1) */
+const FAR_AIR=`vec3 farAir(vec3 v,out float sd){ vec3 d=normalize((vec4(v,0.0)*viewMatrix).xyz); float mu=dot(d,normalize(uSunA)); sd=max(mu,0.0);
+  vec3 k=vec3(1.0+0.35*sd*sd*sd)+vec3(1.0,0.80,0.52)*(0.10*pow(sd,5.0)+0.30*pow(sd,40.0))*1.6; k=mix(k,vec3(0.86,0.92,1.02),smoothstep(0.1,-0.9,mu)); return mix(vec3(1.0),k,uFarA.x); }`;
+function airFilm(root,su,ctx){ if(!su||!su.uFilm) return; root.traverse(o=>{ if(o.name!=="haze"||!o.material||o.material.isShaderMaterial) return; const m=o.material;
+  m.onBeforeCompile=sh=>{ sh.uniforms.uFilm=su.uFilm; sh.uniforms.uSunA=su.uSun; sh.uniforms.uFarA=ctx.farAir;
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vAirV;").replace("#include <project_vertex>","#include <project_vertex>\nvAirV=mvPosition.xyz;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uFilm; uniform vec3 uSunA; uniform vec4 uFarA; varying vec3 vAirV;\n"+FAR_AIR).replace("#include <opaque_fragment>","{ float sd; outgoingLight*=farAir(vAirV,sd); }\n"+FAR_FILM); };
+  m.customProgramCacheKey=()=>"mx-haze-air2"; m.needsUpdate=true; }); }
 function keepFar(root,q,ctx){ let me=null; root.traverse(o=>{ if(o.name==="ridges"&&o.material&&o.material.map) me=o; }); const t=me&&me.material.map, im=t&&t.image; if(!im) return;
   const su=ctx&&ctx.skyMesh&&ctx.skyMesh.material.userData.skyU, m=me.material;
-  if(su){ const uA={value:su.uHor.value}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.uniforms.uFilm=su.uFilm; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir; uniform vec3 uFilm;").replace("#include <opaque_fragment>",FAR_FILM).replace("#include <map_fragment>",
-    "#include <map_fragment>\n{ float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*(l/h)*1.04,0.45)*0.80; }"); };   /* (review 2: a pale teal wall: the far woods take the sky's blue-grey, a little darker than they were painted) */
-    m.customProgramCacheKey=()=>"mx-far-air2"; m.needsUpdate=true; airFilm(root,su); }
+  if(su){ const uA={value:su.uHor.value}; ctx.farAir=ctx.farAir||{value:new THREE.Vector4(0,0,0,0)}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.uniforms.uFilm=su.uFilm; sh.uniforms.uSunA=su.uSun; sh.uniforms.uFarA=ctx.farAir;
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vAirV;").replace("#include <project_vertex>","#include <project_vertex>\nvAirV=mvPosition.xyz;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir; uniform vec3 uFilm; uniform vec3 uSunA; uniform vec4 uFarA; varying vec3 vAirV;\n"+FAR_AIR).replace("#include <opaque_fragment>",FAR_FILM).replace("#include <map_fragment>",
+    "#include <map_fragment>\n{ float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))), sd; vec3 ka=farAir(vAirV,sd); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*ka*(l/h)*1.04,0.45+0.22*uFarA.x*sd*sd*sd)*0.80; }"); };   /* (review 2: a pale teal wall: the far woods take the sky's blue-grey, a little darker than they were painted) */
+    m.customProgramCacheKey=()=>"mx-far-air3"; m.needsUpdate=true; airFilm(root,su,ctx); }
   if(!im.getContext){ if(im.data&&im.data.length===im.width*im.height*4){ roughTop(im); t.needsUpdate=true; } return; }   /* (the land team now hands the ring over as data, already at the tier's size) */
   const W=q&&q.rank>=2?4096:2048; if(im.width<=W) { try{ t.image=roughTop(im.getContext("2d").getImageData(0,0,im.width,im.height)); t.needsUpdate=true; }catch(e){} return; }
   const H=Math.max(8,Math.round(im.height*W/im.width)), c=canvas(W,H), x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,W,H);
@@ -302,7 +313,7 @@ export function* buildWorldSteps(C,look,q){
   let info;
   if(C.kind==="stadium"){ info=stadiumBowl(C,look,q,root,ctx); ctx.bowlY=info.bowlY; ctx.signs=info.signs; }   /* ctx.signs: the hero sign panels on the floor's edge, [{x, z, hw, tx, tz, h}] (centre, half width, the panel's direction, height);   ctx.bowlY(x, z) -> {y, d}: the height of the stands at a place (for cameras) */
   else if(!OUT) info=speedway(C,look,q,root,ctx);
-  else { info=yield* outdoorSteps(C,look,q,root,ctx); keepFar(root,q,ctx); treeAir(root,look); }
+  else { info=yield* outdoorSteps(C,look,q,root,ctx); keepFar(root,q,ctx); treeAir(root,look); dustAt(C,ctx); }
   yield "world:track";   /* [live] */
   const dirt=yield* addTrackSteps(C,look,q,root,matTrack), track=dirt.track;   /* ([live] the steps of addTrack) */   /* the track surface (r3d-track.js) joins the scene where it always did */
   if(OUT) look.light=null;   /* (the shade map was for the dirt's colours only) */

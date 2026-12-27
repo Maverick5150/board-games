@@ -40,6 +40,31 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 /* THE AIR (number 30 C): three.js' linear fog runs from nothing to a solid wall of its colour: far land went white in front of hills that are not fogged. Real air grows evenly and never hides everything: half of it after about a quarter of
    the way, at the most 65 parts in 100 (r3d-crowd.js has the same line for the stands) */
 { const K=THREE.ShaderChunk, a="float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );"; if(K.fog_fragment.indexOf(a)>=0) K.fog_fragment=K.fog_fragment.replace(a,"float fogFactor = 0.65 - 0.65 * exp( min( fogNear - vFogDepth, 0.0 ) * 2.5 / fogFar );"); }
+/* (sky team, the air of every place: three.js' fog is one colour all round; real haze is lit by the sun: brighter and warmer toward it, as the sky's own foot is (r3d-sky.js), cooler and a little
+   darker away from it. And over the busiest corner (turn 1, r3d-world.js ctx.dust) the dust of the pack hangs as a soft low cloud, warm against the sun, grey away from it. Both inside the fog that
+   every material already has: no draw call, no pass. One shared set of uniforms, given to every fogged material when it is built (Material.onBuild, unused anywhere else); a shader built
+   without them keeps the plain fog: their values are 0 there and the term does nothing) */
+const AIRU={mxAirS:{value:new THREE.Vector4(0,1,0,0)},mxAirW:{value:new THREE.Vector3(1,1,1)},mxAirC:{value:new THREE.Vector3(1,1,1)},mxDustP:{value:new THREE.Vector4(0,0,0,0)},mxDustR:{value:new THREE.Vector4(1,1,1,0)},mxDustW:{value:new THREE.Vector3(1,1,1)},mxDustC:{value:new THREE.Vector3(1,1,1)}};
+const AIR_FS=`uniform vec4 mxAirS; uniform vec3 mxAirW; uniform vec3 mxAirC; uniform vec4 mxDustP; uniform vec4 mxDustR; uniform vec3 mxDustW; uniform vec3 mxDustC;
+	void mxAir( inout vec3 c, vec3 v, vec3 fc, float ff ) {
+		if( mxAirS.w + mxDustR.w <= 0.0 ) return;
+		vec3 rd = ( vec4( v, 0.0 ) * viewMatrix ).xyz; float L = length( rd ); vec3 d = rd / max( L, 1e-4 ); float mu = dot( d, mxAirS.xyz ), t = 0.5 + 0.5 * mu;
+		vec3 k = mix( mxAirC, mxAirW, t * t * ( 3.0 - 2.0 * t ) ) + mxAirW * 0.30 * pow( max( mu, 0.0 ), 8.0 );
+		c += ( fc * k - fc ) * ff * mxAirS.w;
+		if( mxDustR.w > 0.0 ) { vec3 o = ( cameraPosition - mxDustP.xyz ) / mxDustR.xyz, e = rd / mxDustR.xyz; float a = dot( e, e ), b = dot( o, e ), q = dot( o, o ) - 1.0, D = b * b - a * q;
+			if( D > 0.0 ) { float s = sqrt( D ), t0 = max( ( - b - s ) / a, 0.0 ), t1 = min( ( - b + s ) / a, 1.0 );
+				if( t1 > t0 ) { float I = - ( a * ( t1 * t1 * t1 - t0 * t0 * t0 ) / 3.0 + b * ( t1 * t1 - t0 * t0 ) + q * ( t1 - t0 ) );
+					vec3 dc = mix( mxDustC, mxDustW, smoothstep( - 0.4, 1.0, mu ) ) * ( 1.0 + 0.45 * pow( max( mu, 0.0 ), 6.0 ) );
+					c = mix( c, dc, ( 1.0 - exp( - mxDustP.w * I * L ) ) * mxDustR.w ); } } }
+	}`;
+{ const K=THREE.ShaderChunk, v="varying float vFogDepth;", w="vFogDepth = - mvPosition.z;", m="gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );";
+  if(K.fog_pars_vertex.indexOf(v)>=0&&K.fog_vertex.indexOf(w)>=0&&K.fog_pars_fragment.indexOf(v)>=0&&K.fog_fragment.indexOf(m)>=0){
+    K.fog_pars_vertex=K.fog_pars_vertex.replace(v,v+"\n\tvarying vec3 vFogV;"); K.fog_vertex=K.fog_vertex.replace(w,w+"\n\tvFogV = mvPosition.xyz;");
+    K.fog_pars_fragment=K.fog_pars_fragment.replace(v,v+"\n\tvarying vec3 vFogV;\n\t"+AIR_FS);
+    K.fog_fragment=K.fog_fragment.replace(m,m+"\n\tmxAir( gl_FragColor.rgb, vFogV, fogColor, fogFactor );");   /* (the line itself is kept: r3d-stadium-bowl.js edits it) */
+    const ob=THREE.Material.prototype.onBuild;
+    THREE.Material.prototype.onBuild=function(o,p,r){ if(p&&p.uniforms&&p.fog&&p.useFog) for(const k in AIRU) p.uniforms[k]=AIRU[k]; return ob.call(this,o,p,r); }; } }
+export const AIR_FOG="mxAir( gl_FragColor.rgb, vFogV, fogColor, ";   /* (for a shader with its own fog: r3d-world.js puts the same air into the trees' own fog line) */
 const srgbOf=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055, FO=[0,0,0];
 /* the same curve for one colour on the processor's side (the air's colour is mixed in after the curve: it has to be the finished one) */
 function filmRGB(r,g,b,e,o){
@@ -136,7 +161,15 @@ export function createLook(renderer,opts){
     rigWas=F.rig; SUN.copy(sun.position).normalize();
     { const MD=!night?moodOf(look):null, dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1, u=glass.material.uniforms;   /* (sky team: the sun's air on the TV's frame: more in haze and with a low sun, none under a grey sky) */
       airDay=MD&&dk>0.02?Math.min(0.055,0.014+0.05*(MD.haze||0.3))*Math.min(1,dk)*(1.15-0.45*sstep(0.35,0.75,SUN.y)):0;
-      u.uSw.value.set(sun.color.r,sun.color.g,sun.color.b); u.uSc.value.set(0.50,0.60,0.78); }
+      u.uSw.value.set(sun.color.r,sun.color.g,sun.color.b); u.uSc.value.set(0.50,0.60,0.78);
+      const aw=MD&&dk>0.02?(MD.airK!=null?MD.airK:1):0, sc=sun.color, sl=Math.max(sc.r,sc.g,sc.b)||1;   /* (the air of every place: toward the sun the haze takes the sun's colour, away from it the sky's blue) */
+      AIRU.mxAirS.value.set(SUN.x,SUN.y,SUN.z,aw); if(world.ctx.farAir) world.ctx.farAir.value.set(aw,0,0,0);   /* (the far ring and the haze at its foot have no fog: r3d-world.js gives them the same air) */ AIRU.mxAirW.value.set(0.82+0.40*sc.r/sl,0.82+0.34*sc.g/sl,0.82+0.24*sc.b/sl); AIRU.mxAirC.value.set(0.80,0.87,0.98);
+      const DU=world.ctx.dust, dw=DU&&MD?(MD.dust!=null?MD.dust:1)*(1-Math.min(1,(MD.wet||0)*1.6)):0;
+      if(DU&&dw>0.01){ AIRU.mxDustP.value.set(DU[0],DU[1],DU[2],0.0075*dw); AIRU.mxDustR.value.set(DU[3],DU[4],DU[3],1); const fc=world.ctx.fogC?new THREE.Color(world.ctx.fogC[0]):new THREE.Color(0xc8c0b0), dc=DU[5]||[0.62,0.52,0.40];
+        filmRGB((dc[0]*0.55+0.45*fc.r)*sc.r*1.25,(dc[1]*0.55+0.45*fc.g)*sc.g*1.25,(dc[2]*0.55+0.45*fc.b)*sc.b*1.25,renderer.toneMappingExposure); AIRU.mxDustW.value.set(FO[0],FO[1],FO[2]);
+        filmRGB((dc[0]*0.5+0.5*fc.r)*0.62,(dc[1]*0.5+0.5*fc.g)*0.62,(dc[2]*0.5+0.5*fc.b)*0.66,renderer.toneMappingExposure); AIRU.mxDustC.value.set(FO[0],FO[1],FO[2]); }
+      else AIRU.mxDustR.value.w=0; }
+    if(night){ AIRU.mxAirS.value.w=0; AIRU.mxDustR.value.w=0; }
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     /* (the key light and its neighbours: r3d-key.js. A stadium: the nearest corner 100 %, the opposite one 60 %, a faint third; by day the sun, and under every wheel, boot and block the sky's contact shadow: 60 % in the middle) */
     if(night){ const B=KEY.backDir(SUN,V1), ox=B.x, oz=B.z, oy=B.y;
