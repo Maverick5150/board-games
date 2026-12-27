@@ -198,6 +198,29 @@ function back(G,id){ var s=G&&G.ro&&G.ro.s&&G.ro.s[id]; return s&&(G.ri|0)<=s[1]
 function text(G,R){ var C=R&&R.tm&&R.tm.ro; return C&&C.rl?C.rl.map(function(q){ return q.txt; }).filter(Boolean):[]; }
 function names(G,R){ var C=R&&R.tm&&R.tm.ro; return C?{rl:C.rl||[],raw:C.raw||null}:null; }
 
-MX.Rough={ask:ask,pick:pick,back:back,wronged:wronged,choose:choose,K:K,SEV:SEV,KINDS:KINDS,HELP:HELP,level:level,on:on,info:info,init:init,ride:ride,note:note,add:add,rule:rule,order:order,after:after,away:away,text:text,names:names,zOf:zOf,book:book};
+/* number 11: THE OFFICIALS ON A FIST FIGHT AFTER THE FLAG (fights.js record() asks). Each man gets a warning, is thrown out for the night (only while there is a later race tonight he could start), or is suspended for 1 or 2 rounds;
+   the starter is ruled on harder than the man who answered. Nothing is made of places or time (the race is over). Deterministic: the same fight gives the same ruling on every screen. The rulings go into the season's book
+   (G.ro: warnings, x thrown out for the night, s suspended, L the list) exactly like after(); a person's rider is never in a fight. rec = {key, ri, a, b, start, m, at}; fin = this race is the last of the night.
+   Returns { l: [{id, t:"warn"|"eject"|"susp", rounds, txt}], ej: [ids thrown out for the night], text } */
+function hashOf(s){ var h=2166136261>>>0; s=String(s||""); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } h^=h>>>13; h=Math.imul(h,0x5bd1e995)>>>0; h^=h>>>15; return (h>>>0)/4294967296; }
+function ruleFight(G,R,rec,fin){
+  if(!G||!rec||level(G)<2) return null; var bk=book(G), ri=G.ri|0, R1=RV(), ids=[rec.start,rec.start===rec.a?rec.b:rec.a], out={l:[],ej:[],text:""}, prior={};
+  ((G.ft&&G.ft.l)||[]).forEach(function(x){ if(x.key===rec.key||x.yr!==G.year) return; prior[x.a]=(prior[x.a]|0)+1; prior[x.b]=(prior[x.b]|0)+1; });
+  var nm=function(id){ return R1&&R1.nameOf?R1.nameOf(G,id):String(id); };
+  ids.forEach(function(id,k){
+    var s=(k===0?3.0:2.0)+1.1*(rec.m||0)+0.9*Math.min(3,bk.w[id]|0)+0.8*(prior[id]|0)+1.2*(hashOf(rec.key+"|ruling|"+id)-0.5), q={id:id,t:"warn",rounds:0,txt:"",why:"fighting with "+nm(ids[1-k])};
+    if(s<3.0) { q.t="warn"; q.txt="Warning"; }
+    else if(s<4.1&&!fin&&G.round){ q.t="eject"; q.txt="Thrown out for the night"; }
+    else if(s<4.1){ q.t="warn"; q.txt="Warning"; }
+    else { q.t="susp"; q.rounds=s<5.0?1:2; q.txt="Suspended for "+q.rounds+(q.rounds>1?" rounds":" round"); }
+    q.txt+=": fighting with "+nm(ids[1-k]); q.n=nm(id);
+    out.l.push(q); });
+  out.l.forEach(function(q){ bk.n.rulings=(bk.n.rulings|0)+1; bk.n[q.t]=(bk.n[q.t]|0)+1; bk.n.fights=(bk.n.fights|0)+1; bk.w[q.id]=(bk.w[q.id]||0)+(q.t==="warn"?0.5:1);
+    if(q.t==="eject"){ bk.x[q.id]=ri; out.ej.push(q.id); } if(q.t==="susp") bk.s[q.id]=[ri+1,ri+q.rounds,q.why];
+    bk.L.push({ri:ri,key:rec.key,id:q.id,t:q.t,sec:0,pl:0,rounds:q.rounds,txt:q.txt}); if(bk.L.length>40) bk.L.shift(); });
+  out.text=out.l.map(function(q){ return q.n+": "+q.txt.split(":")[0].toLowerCase(); }).join("; ")+".";
+  return out;
+}
+MX.Rough={ruleFight:ruleFight,ask:ask,pick:pick,back:back,wronged:wronged,choose:choose,K:K,SEV:SEV,KINDS:KINDS,HELP:HELP,level:level,on:on,info:info,init:init,ride:ride,note:note,add:add,rule:rule,order:order,after:after,away:away,text:text,names:names,zOf:zOf,book:book};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Rough;
 })(typeof window!=="undefined"?window:globalThis);

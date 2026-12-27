@@ -458,6 +458,7 @@ function endRace(G){
   if(bt){ /* mxbeat: the model's record (its laps, not the beats; a crash voided after his line never happened) */
     dnf={}; cr={}; R.tm.r.forEach(function(Rm,s){ var id=R.r[s].id; if(Rm.dnf) dnf[id]={lap:Rm.dnf.lap,why:Rm.dnf.why}; var c=Rm.cr+(Rm.dnf&&Rm.dnf.why==="crash"?1:0); if(c) cr[id]=c; }); }
   var ej=null; if(R.tm&&R.tm.ro&&R.tm.ro.rl) R.tm.ro.rl.forEach(function(q){ if(q.t==="eject"){ (ej=ej||[]).push(q.id); } });   /* number 10: the officials threw him out for the night */
+  var F2=FT(), fr=null; if(F2&&F2.on(G)) try{ fr=F2.record(G,R,r); if(fr&&fr.rule&&fr.rule.ej&&fr.rule.ej.length) ej=(ej||[]).concat(fr.rule.ej); }catch(x){ fr=null; }   /* number 11: a fight after the race (fights.js: decided from the race alone; the officials' ruling may throw a man out for the night) */
   var tr=Round.record(RG,order,hs,R.why,dnf,ej);
   order.forEach(function(id,p){ var s=stOf(G,id); s.races++; if(fin){ s.finals++; } if(cr[id]) s.crashes=(s.crashes|0)+cr[id]; if(dnf[id]&&dnf[id].why==="crash") s.dnfs=(s.dnfs|0)+1; });
   if(hs!=null){ var sh=stOf(G,hs); sh.hsAll++; if(fin) sh.hs++; }
@@ -468,8 +469,8 @@ function endRace(G){
   var cal=G.cal[G.ri];
   log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
   ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null,rough:R.tm&&R.tm.ro&&R.tm.ro.rl&&R.tm.ro.rl.length?R.tm.ro.rl:null});   /* (number 10: the officials' rulings: each says why in plain words, rough.js) */
+  if(fr){ G.last.fight=fr; ev[ev.length-1].fight=F2.sheet?{key:fr.key,l:fr.rule&&fr.rule.l||[],at:fr.at}:null; }   /* number 11: the fight and its ruling go to the results (sheet, TV) */
   var H2=RH(); if(H2&&R.tm&&R.tm.ro) try{ H2.after(G,R,r); G.last.rough={rl:R.tm.ro.rl||[],raw:R.tm.ro.raw||null,n:R.tm.ro.L.length,wr:H2.wronged(G,R)}; }catch(x){}   /* number 10: the rulings go into the season's book and the results sheet */
-  var F2=FT(); if(F2&&F2.on(G)) try{ F2.record(G,R,r); }catch(x){}   /* number 11: a fight after the race (fights.js: decided from the race alone, before the book learns of it) */
   var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
   if(F2&&F2.on(G)) try{ F2.learn(G); }catch(x){}   /* number 11: the book remembers the fight */
   if(MX.Craft) try{ MX.Craft.after(G,R); }catch(x){}   /* number 39: what he remembers of it */

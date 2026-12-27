@@ -46,12 +46,17 @@ export function createFight(o){
 
   function setup(oo){
     S=oo; S.gate=oo.gate||null; T=0; on=true; hold=0; const A=oo.bikes[0], B=oo.bikes[1];
-    for(let k=0;k<2;k++){ const m=M[k]; let b=oo.bikes[k]; const h=b.h, c=Math.cos(h), s=Math.sin(h); const dv=clamp((b.v||0)*0.55,0,6); m.b0x=b.x; m.b0z=b.z; b={x:b.x+c*dv,z:b.z+s*dv,h:h}; m.has=true; m.bike.x=b.x; m.bike.z=b.z; m.sx0=b.x; m.sz0=b.z; m.bike.h=h; m.bike.roll=0; m.bike.y=gyOf(b.x,b.z);
+    for(let k=0;k<2;k++){ const m=M[k]; let b=oo.bikes[k]; const h=b.h, c=Math.cos(h), s=Math.sin(h); const dv=oo.place==='infield'||oo.place==='pits'?0:clamp((b.v||0)*0.55,0,6); m.b0x=b.x; m.b0z=b.z; b={x:b.x+c*dv,z:b.z+s*dv,h:h}; m.has=true; m.bike.x=b.x; m.bike.z=b.z; m.sx0=b.x; m.sz0=b.z; m.bike.h=h; m.bike.roll=0; m.bike.y=gyOf(b.x,b.z);
       /* he steps off to the left of his bike (left = -z of the bike's frame) and stands 0.62 m from its middle */
       m.sx=b.x+s*0.62; m.sz=b.z-c*0.62; m.J0=oo.J0&&oo.J0[k]||null; m.hurt=0; m.kick=0; m.twist=0; m.vx=m.vz=0; }
     /* the middle, the line between them, and where each ends up */
     let ux=M[1].sx-M[0].sx, uz=M[1].sz-M[0].sz, d=Math.hypot(ux,uz); if(d<2.4){ if(d<1e-3){ ux=1; uz=0; d=1; } const k=2.4/d; M[1].sx=M[0].sx+ux*k; M[1].sz=M[0].sz+uz*k; ux*=k; uz*=k; d=2.4; } S.ux=ux/d; S.uz=uz/d; S.d=d;
-    S.ox=(M[0].sx+M[1].sx)/2; S.oz=(M[0].sz+M[1].sz)/2; S.st=oo.st===0||oo.st===1?oo.st:0;
+    S.ox=(M[0].sx+M[1].sx)/2; S.oz=(M[0].sz+M[1].sz)/2; S.st=oo.st===0||oo.st===1?oo.st:0; S.pre=0; S.place=oo.place||"exit";
+    /* the infield and the pits: they stand where the scene is held (oo.rest: off every lane), walking there from where they got up; the scene's clock starts that many seconds before its own zero */
+    for(let k=0;k<2;k++){ M[k].px0=M[k].sx; M[k].pz0=M[k].sz; }
+    if(oo.rest){ const d=S.place==="pits"?3.0:4.4; let dd=0; for(let k=0;k<2;k++){ const m=M[k], w=Math.hypot(oo.rest.x-m.sx,oo.rest.z-m.sz); if(w>dd) dd=w; } S.d=d; S.ox=oo.rest.x; S.oz=oo.rest.z;
+      M[0].sx=S.ox-S.ux*d/2; M[0].sz=S.oz-S.uz*d/2; M[1].sx=S.ox+S.ux*d/2; M[1].sz=S.oz+S.uz*d/2; S.pre=S.place==="infield"?clamp(dd/1.7+1.0,1.6,9):0; if(S.place==="pits"){ M[0].px0=M[0].sx; M[0].pz0=M[0].sz; M[1].px0=M[1].sx; M[1].pz0=M[1].sz; }
+      if(S.place!=="exit"){ S.drop=S.place==="infield"?[-9,-9]:[-9,-9]; } }
     /* who is walked where: A (the starter's side is KEY's sA: the starter is man 0) */
     S.eA=Math.atan2(S.uz,S.ux)+PI+0.75; S.eB=Math.atan2(S.uz,S.ux)-0.55;
     /* the way out: the starter is led there; the other goes the other way */
@@ -60,8 +65,11 @@ export function createFight(o){
       for(const hh of m.hand){ hh.x[0]=m.x; hh.x[1]=m.y; hh.x[2]=m.z; hh.v.fill(0); hh.t.fill(0); hh.w=12; } m.P.mem=null; m.P.mev=null; m.P.memT=null; }
     M[0].h=Math.atan2(S.uz,S.ux); M[1].h=Math.atan2(-S.uz,-S.ux); M[0].hc=M[0].hd=M[0].h; M[1].hc=M[1].hd=M[1].h;
     /* security: where they come from, when they leave, who they take */
-    const g=oo.gate||{x:S.ox+S.uz*14,z:S.oz-S.ux*14}; const at=[5.9,6.5,6.7,6.3,6.9]; for(let k=0;k<5;k++){ const q=SEC[k]; q.on=k<4; q.x=g.x+(k-1.5)*0.7; q.z=g.z+((k&1)?0.6:-0.4); q.h=0; q.v=0; q.g=0; q.act="stand"; q.col=k===3?"m":"s"; q.since=0; q.arr=at[k]; q.sx=q.x; q.sz=q.z; q.hide=false; }
-    hold=0; }
+    /* they run in from the edge of the place (the way out when there is one): at most 29 m at a real run (4.8 m/s), so the last of them is there after 4 to 7 s; nobody covers a distance in a time it cannot be run in */
+    const g=oo.gate||{x:S.ox+S.uz*14,z:S.oz-S.ux*14}; let gx=g.x-S.ox, gz=g.z-S.oz; const gd=Math.hypot(gx,gz)||1; gx/=gd; gz/=gd; const D0=clamp(gd,14,29), lx=-gz, lz=gx;
+    const at=[0.0,0.45,0.9,0.25,0.7], nn=oo.nsec||2+(Math.floor((oo.seed||0)*3)%3); S.nsec=nn; S.arrMax=0;
+    for(let k=0;k<5;k++){ const q=SEC[k]; q.on=k===3||(k===0||k===2)||(k===1&&nn>=3)||(k===4&&nn>=4); q.col=k===3?"m":"s"; const sd=(k-1.5)*0.8, D=D0+((k&1)?1.2:-0.6)+k*0.3; q.sx=S.ox+gx*D+lx*sd; q.sz=S.oz+gz*D+lz*sd; q.x=q.sx; q.z=q.sz; q.h=Math.atan2(-gz,-gx); q.v=0; q.g=0; q.act="stand"; q.since=0; q.hide=true; q.t0=0.8+at[k]*(k===3?0.5:1); q.arr=q.t0+D/4.8+0.5; if(q.on&&q.arr>S.arrMax) S.arrMax=q.arr; }
+    hold=0; T=-S.pre; }
   const person=(k)=>M[k];
   /* where a man is at t (before the feet are set): the middle moves with nobody: the two stand at the middle's sides, turning a half circle in the clinch */
   function rootAt(t,k,out){
@@ -69,7 +77,8 @@ export function createFight(o){
     const sg=k===0?-1:1, s=k===0?sA:sB, c=Math.cos(phi), sn=Math.sin(phi), ux=S.ux, uz=S.uz;
     /* in the approach (before the middle is reached) they walk from where they stood; later from the middle */
     let x, z;
-    if(t<2.9){ const f0=k===0?-S.d/2:S.d/2, f1=sg*s, u=sst(1.2,2.9,t), f=lerp(f0,f1,u); x=S.ox+ux*f; z=S.oz+uz*f; if(k===0){ /* he is the one who walks up: a little wide, then in */ } }
+    if(t<0){ const u=sst(-S.pre,0,t), f=k===0?-S.d/2:S.d/2, m=M[k]; x=lerp(m.px0,S.ox+ux*f,u); z=lerp(m.pz0,S.oz+uz*f,u); }
+    else if(t<2.9){ const f0=k===0?-S.d/2:S.d/2, f1=sg*s, u=sst(1.2,2.9,t), f=lerp(f0,f1,u); x=S.ox+ux*f; z=S.oz+uz*f; if(k===0){ /* he is the one who walks up: a little wide, then in */ } }
     else { const f=sg*s; x=S.ox+(ux*c-uz*sn)*f; z=S.oz+(ux*sn+uz*c)*f; }
     if(t>=2.9&&t<9.4&&k===0){ x+=ux*0.0; }
     /* walked off: after 11.4 each goes his way */
@@ -133,7 +142,7 @@ export function createFight(o){
     /* the hips: from the script; velocity for the feet's look ahead */
     const px=m.x, pz=m.z; rootAt(T,k,RT); m.x=RT[0]; m.z=RT[1]; if(dt>0){ const ax=(m.x-px)/dt, az=(m.z-pz)/dt; m.vx+=(ax-m.vx)*Math.min(1,dt*8); m.vz+=(az-m.vz)*Math.min(1,dt*8); }
     /* his heading: at the other man; walked off: where he walks, looking back over his shoulder */
-    let want=Math.atan2(q.z-m.z,q.x-m.x), wc=want; const off=sst(11.4,13.2,T);
+    let want=Math.atan2(q.z-m.z,q.x-m.x), wc=want; if(T<0&&Math.hypot(m.vx,m.vz)>0.5){ want=Math.atan2(m.vz,m.vx); wc=want; } const off=sst(11.4,13.2,T);
     if(off>0){ const e=k===0?S.eA:S.eB; wc=want; want=want+wrap(e-want)*off*0.80; }
     m.h+=wrap(want-m.h)*Math.min(1,dt*(T<3?3.2:5)); m.hc+=wrap(wc+(k===0?0.05:-0.05)-m.hc)*Math.min(1,dt*7);
     /* lean: in at the other man, back when he is shoved; the recoil of a blow */
@@ -170,33 +179,33 @@ export function createFight(o){
 
   /* ---------------- the security and the marshal ---------------- */
   const AT=new Float64Array(2);
-  function attach(k,out){   /* where man k of the vests stands: behind the one he takes */
-    const m=M[k===2?1:0], c=Math.cos(m.h), s=Math.sin(m.h), side=k===0?0.30:k===1?-0.30:0; out[0]=m.x-c*0.52+(-s)*side*-1*0; out[1]=m.z-s*0.52+c*0; out[0]=m.x-c*0.50-s*side; out[1]=m.z-s*0.50+c*side;
-    if(k===3){ const a=M[0], b=M[1]; out[0]=(a.x+b.x)/2; out[1]=(a.z+b.z)/2; } if(k===4){ out[0]=M[1].x+0; out[1]=M[1].z+0; } return out; }
+  function attach(k,out){   /* where man k of the vests stands: behind the one he takes (0 and 1: the starter, left and right; 2 and 4: the other man); 3 is the marshal between them */
+    if(k===3){ const a=M[0], b=M[1]; out[0]=(a.x+b.x)/2; out[1]=(a.z+b.z)/2; return out; }
+    const m=M[k===2||k===4?1:0], c=Math.cos(m.h), s=Math.sin(m.h), side=k===0||k===2?0.30:-0.30; out[0]=m.x-c*0.50-s*side; out[1]=m.z-s*0.50+c*side; return out; }
   function stepSec(dt){
-    const gate=S.gate||{x:S.ox,z:S.oz}; for(let k=0;k<4;k++){ const q=SEC[k]; if(!q.on) continue; const arr=q.arr; attach(k,AT); const tgx=AT[0], tgz=AT[1];
-      if(T<arr-4.2){ q.x=q.sx; q.z=q.sz; q.v=0; q.hide=true; q.act="stand"; continue; } q.hide=false;
-      const dist0=Math.hypot(tgx-q.sx,tgz-q.sz), u=clamp((T-(arr-4.2))/4.2,0,1), px=q.x, pz=q.z;
-      if(T<arr){ const e=u*u*(3-2*u)*0.0+u; q.x=lerp(q.sx,tgx,sst(0,1,e)); q.z=lerp(q.sz,tgz,sst(0,1,e)); const dx=q.x-px, dz=q.z-pz, d=Math.hypot(dx,dz); q.v=dt>0?d/dt:0; if(d>1e-4) q.h=Math.atan2(dz,dx); q.g+=d; q.act=q.v>1.2?"go":"ready"; }
+    for(let k=0;k<5;k++){ const q=SEC[k]; if(!q.on) continue; const arr=q.arr; attach(k,AT); const tgx=AT[0], tgz=AT[1];
+      if(T<q.t0){ q.x=q.sx; q.z=q.sz; q.v=0; q.hide=true; q.act="stand"; continue; } q.hide=false;
+      const px=q.x, pz=q.z;
+      if(T<arr){ /* a real run: a short push off, then a steady pace; he slows over the last two steps */ const u=clamp((T-q.t0)/(arr-q.t0),0,1), e=u*0.82+0.18*u*u*(3-2*u), tx=tgx-(tgx-q.sx)*0, d0=Math.hypot(tgx-q.sx,tgz-q.sz); q.x=lerp(q.sx,tx,e); q.z=lerp(q.sz,tgz,e); const dx=q.x-px, dz=q.z-pz, d=Math.hypot(dx,dz); q.v=dt>0?Math.min(d/dt,6.2):0; if(d>1e-4){ const hh=Math.atan2(dz,dx); q.h+=wrap(hh-q.h)*Math.min(1,dt*10); } q.g+=d; q.act=q.v>1.2?"go":"ready"; void d0; }
       else { /* they have him: wrapped up from behind, then pulled back, held */ const hx=M[k===2?1:0]; q.x+=(tgx-q.x)*Math.min(1,dt*9); q.z+=(tgz-q.z)*Math.min(1,dt*9); const dx=q.x-px, dz=q.z-pz, d=Math.hypot(dx,dz); q.v=dt>0?Math.min(d/dt,2.4):0; q.g+=(dt>0&&Math.cos(hx.h)*dx+Math.sin(hx.h)*dz<0?-d:d);
         let want=k===3?Math.atan2(M[0].z-q.z,M[0].x-q.x):hx.h; q.h+=wrap(want-q.h)*Math.min(1,dt*6); const w=T-arr; q.act=k===3?(T<12.4?"block":"lead"):w<0.8?"wrap":T<9.6?"pull":T<12.4?"hold":"lead"; }
       q.since=Math.max(0,T-arr); }
   }
-  function sec(put){ for(let k=0;k<4;k++){ const q=SEC[k]; if(!q.on||q.hide||T>TEND) continue; put(null,q.col,q.x,gyOf(q.x,q.z),q.z,q.h,q.v,q.g,q.since,q.act,q.ph,T); } }
+  function sec(put){ for(let k=0;k<5;k++){ const q=SEC[k]; if(!q.on||q.hide||T>TEND) continue; put(null,q.col,q.x,gyOf(q.x,q.z),q.z,q.h,q.v,q.g,q.since,q.act,q.ph,T); } }
 
   /* ---------------- the bikes: down on their sides, beside the men ---------------- */
   function bikeMat(m,B){
     const e=B.m, h=B.h, c=Math.cos(h), s=Math.sin(h), cr=Math.cos(B.roll), sr=Math.sin(B.roll);
     /* forward F, the bike's own up Y' = up rolled to the right, right Z' */
     e[0]=c; e[1]=0; e[2]=s; e[3]=0; e[4]=(-s)*sr; e[5]=cr; e[6]=c*sr; e[7]=0; e[8]=(-s)*cr; e[9]=-sr; e[10]=c*cr; e[11]=0; e[12]=B.x; e[13]=B.y; e[14]=B.z; e[15]=1; }
-  function bikeStep(m,k,dt){ const B=m.bike, t0=S.drop[k]; const u=T-t0; let roll=0; if(u>0){ const a=sst(0,0.55,u); roll=1.34*a+(u>0.55?0.05*Math.exp(-(u-0.55)*7)*Math.sin((u-0.55)*17):0); } const sl=sst(0,1.1,T); B.x=m.b0x+(m.sx0-m.b0x)*sl; B.z=m.b0z+(m.sz0-m.b0z)*sl; B.roll=roll; B.y=gyOf(B.x,B.z)+0.02+0.08*Math.sin(roll)*0.0; bikeMat(m,B); }
+  function bikeStep(m,k,dt){ const B=m.bike, t0=S.drop[k]; const u=T-t0, rl=S.rollEnd||1.34; let roll=0; if(u>0){ const a=sst(0,0.55,u); roll=rl*a+(u>0.55?0.05*Math.exp(-(u-0.55)*7)*Math.sin((u-0.55)*17):0); } const sl=sst(0,1.1,T); B.x=m.b0x+(m.sx0-m.b0x)*sl; B.z=m.b0z+(m.sz0-m.b0z)*sl; B.roll=roll; B.y=gyOf(B.x,B.z)+0.02+0.08*Math.sin(roll)*0.0; bikeMat(m,B); }
 
   /* ---------------- the clock ---------------- */
   function frame(dt){ if(!on||!S) return; dt=Math.min(dt,0.1); if(dt>0) T+=dt; if(T>TEND+2){ finish(); return; }
     if(!S.drop) S.drop=[1.0,1.25];
     const q0=M[1], q1=M[0]; if(T<1.2){ /* stepping off: the pose is blended from the bike to his stand */ }
     frameMan(M[0],q0,dt); frameMan(M[1],q1,dt); stepSec(dt);
-    for(let k=0;k<2;k++){ const m=M[k]; bikeStep(m,k,dt); const u=sst(0.0,1.15,T-(k?0.25:0)); if(m.J0&&u<1){ mixJ(m.J0,0,m.J,0,u,m.Js); } else for(let j=0;j<NJ;j++) m.Js[j]=m.J[j]; } }
+    for(let k=0;k<2;k++){ const m=M[k]; bikeStep(m,k,dt); const u=S.pre>0?sst(0,1.5,T+S.pre-(k?0.3:0)):sst(0.0,1.15,T-(k?0.25:0)); if(m.J0&&u<1){ mixJ(m.J0,0,m.J,0,u,m.Js); } else for(let j=0;j<NJ;j++) m.Js[j]=m.J[j]; } }
   function finish(){ on=false; M[0].has=M[1].has=false; }
   function reset(){ on=false; S=null; T=0; M[0].has=M[1].has=false; }
   return { begin:setup, frame, reset, sec, finish,
@@ -204,6 +213,13 @@ export function createFight(o){
     joints:i=>S?(S.a===i?M[0].Js:S.b===i?M[1].Js:null):null, bike:i=>S?(S.a===i?M[0].bike.m:S.b===i?M[1].bike.m:null):null,
     men:()=>M, mid:()=>S?{x:S.ox,z:S.oz,ux:S.ux,uz:S.uz,gate:S.gate||null}:null, secs:()=>SEC, set T(v){ T=v; } };
 }
+
+/* a place for the scene off every lane: the nearest point to (x, z) that is 3.5 m outside every lane and level (ground = props.ground.exact: {y, in}; in > 0 inside a lane); ok(x, z) adds the tests of the place (floor, props, people). Returns out {x, z} or null */
+export function findSpot(ground,x,z,ok,out){
+  for(let r=0;r<=52;r+=r<8?2:4){ const n=r===0?1:Math.max(8,Math.round(r*0.9)); for(let k=0;k<n;k++){ const a=k/n*TAU+r*0.7, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r; let g=ground(px,pz); if(g.in>-3.5) continue; const y=g.y; let bad=false;
+      for(let q=0;q<4&&!bad;q++){ g=ground(px+(q===0?1.6:q===1?-1.6:0),pz+(q===2?1.6:q===3?-1.6:0)); if(g.in>-2.4||Math.abs(g.y-y)>0.45) bad=true; }
+      if(bad||(ok&&!ok(px,pz))) continue; out.x=px; out.z=pz; return out; } }
+  return null; }
 
 /* the drawn joints of a man on his bike (jointsOf: in the bike's frame) -> the world, by the bike's matrix e (16, column-major). out may be J itself */
 const QM=new Float64Array(4);

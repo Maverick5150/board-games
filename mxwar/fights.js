@@ -8,7 +8,7 @@
    WHERE: "exit" = after the flag, where they roll home (r3d-fight.js stops them there). (The infield one right after a fall and the pits one are queued: plan.at is the field for them.)
    THE SETTING is brief 96's "Rough stuff" (G.o.rough: "off" | "clean" | "on"): only "on" brings fights; a season without the key is off = nothing changes. Rivalries must be on (rivals.js).
    THE RULING is number 10's (rough.js): record() hands the fight to MXWar.Rough.ruleFight(G, R, rec) when it exists and keeps what it answers in rec.rule; without it the officials "will look at it" and nothing in the results changes.
-   API: K level on plan record learn view phone words seen last why */
+   API: K level on plan record learn view phone words seen last why sheet */
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{};
@@ -22,7 +22,7 @@ var K={
   min:0.30,         /* the bad blood (after tonight's reason) from which two men can come to blows */
   p:0.60,           /* the chance at the lowest line, before his temper; tuned over many seasons (n11\progress.md) */
   tf:[0.55,1.55],   /* the starter's temper: a cool head (100) takes 0.55 of it, a hothead (0) 1.55 */
-  cap:4,            /* the most in one season */
+  cap:3,            /* the most in one season */
   again:0.55,       /* a pair that already came to blows this season: a chance of this much of the other */
   victim:0.70,      /* the chance that the one who went down is the one who starts it */
   out:1.25, t1:0.4  /* a fall that put him out of the race counts more; the first turn's pile counts less */
@@ -39,13 +39,16 @@ function fin(R,s){ var m=R.tm&&R.tm.r&&R.tm.r[s]; return !!(m&&m.fin&&!m.dnf); }
 /* his temper, 0 (a cool head) .. 1 (a hothead): the head of racecraft.js [patience, daring, cool head, skill] from his name */
 function temper(G,id){ var C=CF(), R=G.riders[id], b=null; if(C&&C.brain&&R) try{ b=C.brain(R.name); }catch(e){ b=null; } var cool=b?b[2]:50, dare=b?b[1]:50; return Math.max(0,Math.min(1,0.65*(1-cool/100)+0.35*dare/100)); }
 
+/* both riders went down together and neither came back (their race is over): the race's own record; then it is the infield, not the way out. Returns the race clock (ms) of the later fall, or 0 */
+function both(R,s1,s2){ var a=R.tm.r[s1]&&R.tm.r[s1].dnf, b=R.tm.r[s2]&&R.tm.r[s2].dnf; if(!a||!b||a.why!=="crash"||b.why!=="crash") return 0; if(Math.abs((a.t|0)-(b.t|0))>6000) return 0; return Math.max(a.t|0,b.t|0)||1; }
+
 /* the reasons of tonight: [{ a, b (ids), s, t (seats of who went down, of who did it), kind: "dn" | "t1", out }] */
 function reasons(G,R){
   var V=RV(), out=[], seen={}; if(!V||!R||!R.tm||R.tm.v!==4) return out;
   var F=[]; try{ F=V.falls(R)||[]; }catch(e){ F=[]; }
-  F.forEach(function(f){ var a=R.r[f.s]&&R.r[f.s].id, b=R.r[f.by]&&R.r[f.by].id; if(a==null||b==null) return; var k=a+"|"+b; if(seen[k]) return; seen[k]=1; out.push({a:a,b:b,sa:f.s,sb:f.by,kind:"dn",out:f.out?1:0,w:f.out?K.out:1}); });
+  F.forEach(function(f){ var a=R.r[f.s]&&R.r[f.s].id, b=R.r[f.by]&&R.r[f.by].id; if(a==null||b==null) return; var k=a+"|"+b; if(seen[k]) return; seen[k]=1; out.push({a:a,b:b,sa:f.s,sb:f.by,kind:"dn",out:f.out?1:0,w:f.out?K.out:1,both:both(R,f.s,f.by)}); });
   var pu=(R.pile||[]).filter(function(s){ var h=R.tm.r[s]&&R.tm.r[s].hold; return h&&h.length&&h[0][0]<(R.tm.w1||10000); });
-  for(var i=0;i<pu.length;i++) for(var j=i+1;j<pu.length;j++){ var a2=R.r[pu[i]].id, b2=R.r[pu[j]].id, k2=a2+"|"+b2; if(seen[k2]||seen[b2+"|"+a2]) continue; seen[k2]=1; out.push({a:a2,b:b2,sa:pu[i],sb:pu[j],kind:"t1",out:0,w:K.t1}); }
+  for(var i=0;i<pu.length;i++) for(var j=i+1;j<pu.length;j++){ var a2=R.r[pu[i]].id, b2=R.r[pu[j]].id, k2=a2+"|"+b2; if(seen[k2]||seen[b2+"|"+a2]) continue; seen[k2]=1; out.push({a:a2,b:b2,sa:pu[i],sb:pu[j],kind:"t1",out:0,w:K.t1,both:both(R,pu[i],pu[j])}); }
   return out;
 }
 
@@ -56,7 +59,8 @@ function make(G,R){
   if(ft.l.filter(function(x){ return x.yr===G.year; }).length>=K.cap) return null;
   reasons(G,R).forEach(function(c){
     var A=G.riders[c.a], B=G.riders[c.b]; if(!A||!B||human(G,c.a)||human(G,c.b)) return;   /* (a person's own rider never starts one) */
-    if(!fin(R,c.sa)||!fin(R,c.sb)) return;                                            /* (both home on their feet: nobody out of the race, nobody hurt) */
+    if(c.both){ c.at="infield"; }                  /* (both down together for good: the infield, right after the fall) */
+    else if(!fin(R,c.sa)||!fin(R,c.sb)) return;                                      /* (otherwise both home on their feet: nobody out of the race, nobody hurt) */
     var P=V.pair(G,c.a,c.b), m0=P?P.m:0, bump=c.kind==="dn"?(c.out?V.K.out:V.K.dn):V.K.t1, M=Math.min(1,m0+bump*(1-0.5*m0));
     if(M<K.min) return;
     var mine=ft.l.filter(function(x){ return x.yr===G.year&&(x.a===c.a&&x.b===c.b||x.a===c.b&&x.b===c.a); }).length;
@@ -69,7 +73,7 @@ function make(G,R){
   var tf=K.tf[1]+(K.tf[0]-K.tf[1])*(1-temper(G,st)), p=Math.min(0.6,K.p*(0.3+1.8*(c.m-K.min)/(1-K.min)+0.2)*c.w*tf*(c.sc/(c.m*c.w)));
   if(!(u01(key+"|roll")<p)) return null;
   var ss=st===c.a?c.sa:c.sb;
-  return {v:1,at:"exit",a:c.a,b:c.b,sa:c.sa,sb:c.sb,start:st,ss:ss,why:{kind:c.kind,out:c.out,a:c.a,b:c.b},m:Math.round(c.m*1000)/1000,p:Math.round(p*1000)/1000,ri:G.ri,yr:G.year,key:key,first:!ft.l.length};
+  return {v:1,at:c.at||"exit",tc:c.both||0,a:c.a,b:c.b,sa:c.sa,sb:c.sb,start:st,ss:ss,why:{kind:c.kind,out:c.out,a:c.a,b:c.b},m:Math.round(c.m*1000)/1000,p:Math.round(p*1000)/1000,ri:G.ri,yr:G.year,key:key,first:!ft.l.length};
 }
 
 /* what the view asks when a race is live (and the sim when it ends): the fight of this race or null. The answer is kept in R.ft, so the same race gives the same answer however often it is asked */
@@ -83,7 +87,7 @@ function record(G,R,rd){
   if(ft.l.some(function(x){ return x.key===f.key; })) return f;   /* (already written) */
   var cal=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}, rec={key:f.key,ri:G.ri,yr:G.year,rk:rd&&rd.key||"",label:rd&&rd.label||"",city:cal.city||cal.venue||"",a:f.a,b:f.b,start:f.start,why:f.why,at:f.at,m:f.m,rule:null};
   ft.l.push(rec); if(ft.l.length>60) ft.l.splice(0,ft.l.length-60);
-  var Rg=RG(); if(Rg&&Rg.ruleFight) try{ rec.rule=Rg.ruleFight(G,R,rec)||null; }catch(e){ rec.rule=null; }
+  var Rg=RG(); if(Rg&&Rg.ruleFight) try{ rec.rule=Rg.ruleFight(G,R,rec,!!(rd&&rd.st<0))||null; }catch(e){ rec.rule=null; }
   return rec;
 }
 /* season.js endRace, AFTER the book has learnt the race (rivals.js race): the rivalry book remembers the fight (more bad blood, a reason it keeps for years, the results' sentence) */
@@ -93,7 +97,7 @@ function learn(G){
 }
 
 /* ---------------- the words (the results line, the phones, the shows; the same everywhere) ---------------- */
-function nm(G,id){ var V=RV(); return V?V.nameOf(G,id):String(id); }
+function nm(G,id){ var V=RV(); return V?V.nameOf(G,id):String(id); }   /* (last names: "Reed and Stewart"; the full name only where two riders share one) */
 function last(G){ var l=G&&G.ft&&G.ft.l; return l&&l.length?l[l.length-1]:null; }
 /* the fight of the race just run (G.last), a record or null */
 function seen(G){ var l=last(G); return l&&G.last&&l.ri===G.last.ri&&l.yr===G.year?l:null; }
@@ -103,8 +107,10 @@ function words(G,f,first){ if(!f) return ""; var a=nm(G,f.start), b=nm(G,f.start
   if(f.rule&&f.rule.text) t+=" "+f.rule.text; else t+=" The officials will look at it.";
   if(first) t+=" Made up by the game from what happens in the race."; return t; }
 function phone(G,f,me){ if(!f) return ""; var a=f.a===me?"You":nm(G,f.a), b=f.b===me?"you":nm(G,f.b); return a+" and "+b+" are being pulled apart."; }
+/* what the results sheet and the Party TV print and tag: the one sentence and the officials' rulings per rider ([{id, txt}]); null without a fight in the race just run */
+function sheet(G){ var f=seen(G); if(!f) return null; var l=f.rule&&f.rule.l?f.rule.l.map(function(q){ return {id:q.id,txt:q.txt}; }):[]; return {text:words(G,f,!(G.ft&&G.ft.l&&G.ft.l.length>1)),l:l,a:f.a,b:f.b,at:f.at}; }
 function view(G,R){ var f=plan(G,R); if(!f) return null; return {a:f.sa,b:f.sb,start:f.ss,ids:[f.a,f.b],names:[nm(G,f.a),nm(G,f.b)],at:f.at,key:f.key,why:f.why,first:f.first,m:f.m}; }
 
-MX.Fights={K:K,level:level,on:on,plan:plan,record:record,learn:learn,view:view,phone:phone,words:words,seen:seen,last:last,why:why,temper:temper,reasons:reasons,hash:hash,u01:u01};
+MX.Fights={sheet:sheet,K:K,level:level,on:on,plan:plan,record:record,learn:learn,view:view,phone:phone,words:words,seen:seen,last:last,why:why,temper:temper,reasons:reasons,hash:hash,u01:u01};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Fights;
 })(typeof window!=="undefined"?window:globalThis);
