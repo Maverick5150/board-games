@@ -13,7 +13,7 @@ import {clamp} from "./r3d-util.js";
 const PI=Math.PI, R2D=180/PI;
 
 export function createPreshow(o){
-  const V=o.view, CAMS=o.cams, V3=THREE.Vector3;
+  const V=o.view, CAMS=o.cams, V3=THREE.Vector3, GL=typeof window!=="undefined"?window:globalThis, LOGP=[];
   let CL=null;   /* the segment on: {spec, res, takes, ti, t, T (s), end} */
   const asp=()=>V.W/Math.max(1,V.H);
   const idxOf=seat=>seat==null||seat<0?-1:V.rs.findIndex(r=>r.seat===seat);
@@ -28,7 +28,31 @@ export function createPreshow(o){
   const ground=(p,clr)=>{ try{ const g=CAMS.terrainAt(p.x,p.z,p.y); if(g!=null&&isFinite(g)&&p.y<g+0.9) p.y=g+0.9; }catch(e){} try{ CAMS.safeCam(p,clr||0.6); }catch(e){} return p; };
 
   /* ---------------- the plans ---------------- */
+  /* E2: THE SCENES OF "WHERE WE ARE" (sp.scene): air (a crane over the gate), high (the upper deck of a stadium / the hillside of a track), lap (a flight along the real course, its jumps and whoops, at the part of the lap the memory has used least),
+     crowd (the people), crew (the teams behind the row), line (the row from the front). The show's memory (MXWar.Show) keeps which was used and the page picks the one least used. */
+  const S_=()=>{ const S=GL.MXWar&&GL.MXWar.Show; return S&&S.memPen?S:null; };
+  function planHigh(sp){
+    const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, stad=V.C&&V.C.kind==="stadium", sd=(sp.v|0)%2?-1:1;
+    const e0=stad?at(G,F,-10,sd*27,12.5):at(G,F,-50,sd*42,22), e1=stad?at(G,F,4,sd*25,13.5):at(G,F,-42,sd*36,23);
+    return [ take(1,ground(e0,1.5),ground(e1,1.5),at(G,F,14,0,0.5),at(G,F,28,-sd*3,0.5),stad?48:40,stad?42:34,"high") ]; }
+  function planCrew(sp){
+    const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14, sd=(sp.v|0)%2?-1:1;
+    return [ take(0.55,ground(at(G,F,-6.5,sd*gw*0.30,1.7),0.5),ground(at(G,F,-6.2,-sd*gw*0.05,1.65),0.5),at(G,F,0,-sd*gw*0.12,1.0),at(G,F,0,sd*gw*0.12,1.0),42,36,"crewA"),
+             take(0.45,ground(at(G,F,-4.2,-sd*gw*0.34,1.2),0.5),ground(at(G,F,-4.6,-sd*gw*0.10,1.25),0.5),at(G,F,0,sd*gw*0.20,1.05),at(G,F,0,sd*gw*0.04,1.05),34,30,"crewB") ]; }
+  /* THE LAP: eye and aim move along the real course (the frame of the road at s), 5.6 m over the dirt, the aim 22 m ahead; the part of the lap is the one the memory has used least */
+  function planLap(sp){
+    const C=V.C, K=GL.MXWar&&GL.MXWar.Course; if(!C||!K||!(C.L>100)) return null; const SM=S_(), seed=(sp.seed||"")+"|lap"; let b=0, bv=-1e9;
+    for(let i=0;i<12;i++){ let h=2166136261; const k=seed+i; for(let q=0;q<k.length;q++){ h^=k.charCodeAt(q); h=Math.imul(h,16777619)>>>0; } const v=(h%1000)/1000*1.2-(SM?SM.memPen("pre:lap",i,"pre"):0); if(v>bv){ bv=v; b=i; } }
+    const len=clamp(((+sp.ms||4200)/1000)*24,70,150), s0=(((b+0.1)*C.L/12)%C.L+C.L)%C.L;
+    return [ {share:1,e0:null,e1:null,t0:null,t1:null,f0:58,f1:54,name:"lap",path:{s0:s0,len:len,h:5.6,ahead:22,b:b}} ]; }
+  const tmpA={}, tmpB={};
+  function pathAt(k,u,E,T){ const C=V.C, K=GL.MXWar.Course, p=k.path, s=p.s0+p.len*u, f=K.frame(C,K.wrap(C,s),tmpA); E.set(f.x,K.ground(C,K.wrap(C,s),0)+p.h,f.z); const f2=K.frame(C,K.wrap(C,s+p.ahead),tmpB); T.set(f2.x,K.ground(C,K.wrap(C,s+p.ahead),0)+1.0,f2.z); try{ CAMS.safeCam(E,0.8); }catch(e){} }
   function planVenue(sp){
+    if(sp.scene==="high") return planHigh(sp); if(sp.scene==="crew") return planCrew(sp); if(sp.scene==="lap") return planLap(sp); if(sp.scene==="crowd") return planCrowd(sp);
+    if(sp.scene==="line"){ const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14, sd=(sp.v|0)%2?-1:1;
+      return [ take(1,ground(at(G,F,8.5,-sd*(gw*0.5+2.5),1.15),0.5),ground(at(G,F,8.5,-sd*(gw*0.5+1.2),1.3),0.5),at(G,F,0,sd*gw*0.12,1.0),at(G,F,0,sd*gw*0.06,1.1),38,34,"line") ]; }
+    return planAir(sp); }
+  function planAir(sp){
     const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14, stad=V.C&&V.C.kind==="stadium", T=[];
     /* the air: a crane high behind and beside the gate looks down the start straight, rising and drifting; in a stadium it is nearer, over the stands' front */
     const back=stad?22:34, side=stad?15:26, hh=stad?15:24;
@@ -73,7 +97,7 @@ export function createPreshow(o){
     const k=c.takes[c.ti];
     if(dt>0){ c.t+=dt; c.T+=dt; }
     let u=clamp(c.t/Math.max(0.05,k.len),0,1);
-    E.set(lerp(k.e0.x,k.e1.x,u),lerp(k.e0.y,k.e1.y,u),lerp(k.e0.z,k.e1.z,u)); T.set(lerp(k.t0.x,k.t1.x,u),lerp(k.t0.y,k.t1.y,u),lerp(k.t0.z,k.t1.z,u));
+    if(k.path) pathAt(k,clamp(c.T/Math.max(0.05,c.len),0,1),E,T); else { E.set(lerp(k.e0.x,k.e1.x,u),lerp(k.e0.y,k.e1.y,u),lerp(k.e0.z,k.e1.z,u)); T.set(lerp(k.t0.x,k.t1.x,u),lerp(k.t0.y,k.t1.y,u),lerp(k.t0.z,k.t1.z,u)); }
     RG.fov=lerp(k.f0,k.f1,u); RG.roll=0; RG.near=0.12; RG.clr=0.5; RG.follow=true;
     if(c.t>=k.len&&c.ti+1<c.takes.length) cut(c.ti+1);
     if(!c.done&&c.T>=c.len){ c.done=true; try{ c.res(true); }catch(e){} }   /* (the segment's time has run: the lens stays on its last frame until the show asks for the next or stops) */
@@ -85,12 +109,14 @@ export function createPreshow(o){
     if(V.mode!=="gate"||!V.C||!V.world||!V.gate||!(V.rs&&V.rs.length)||o.motion()==="off") return Promise.resolve(false);
     let T=null; try{ T=sp.k==="rider"?planRider(sp):sp.k==="pair"?planPair(sp):sp.k==="gate"?planGate(sp):sp.k==="crowd"?planCrowd(sp):planVenue(sp); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the pre-race show's lens",e); T=null; }
     if(!T||!T.length) return Promise.resolve(false);
+    { const v=(sp.v|0)%3; if(sp.k==="rider"&&v&&T.length>1) T=T.slice(v).concat(T.slice(0,v)); if(sp.k==="crowd"&&v%2&&T.length>1) T=T.slice().reverse();   /* (E2: the order of the takes changes from show to show) */
+      const SM=S_(), cam="pre:"+(sp.k==="venue"?(sp.scene||"air"):sp.k==="gate"?"gate"+v:sp.k==="rider"?"rider"+v:sp.k), bk=T[0].path?T[0].path.b:0; try{ if(SM&&SM.memUse) SM.memUse(cam,bk,"pre"); }catch(e){} LOGP.push({k:sp.k,scene:sp.scene||"",v:v,cam:cam,bucket:bk,ms:sp.ms|0,seats:sp.seats||null}); if(LOGP.length>200) LOGP.shift(); }
     const len=clamp((+sp.ms||4000)/1000,1,12); let sh=0; for(const k of T) sh+=k.share; for(const k of T) k.len=len*k.share/sh;
     return new Promise(res=>{ CL={spec:sp,res:res,takes:T,ti:0,t:0,T:0,len:len,done:false}; cut(0); }); }
   function stopQuiet(){ if(!CL) return false; const c=CL; CL=null; try{ if(!c.done) c.res(false); }catch(e){} return true; }
   function stop(why){ if(!CL) return false; stopQuiet(); if(V.mode==="gate") CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); return true; }
   const info=()=>CL?{k:CL.spec.k||"",take:CL.ti,of:CL.takes.length,name:CL.takes[CL.ti].name,t:+CL.T.toFixed(2)}:null;
   const dbgBox=()=>{ try{ const sp=CL&&CL.spec, i=sp&&sp.seats?idxOf(sp.seats[0]):-1, cam=V.camera; if(i<0||!cam) return null; cam.updateMatrixWorld(); const r=V.rs[i], h=r.pos.clone(), f=r.pos.clone(); h.y+=0.75; f.y-=0.9; const a=h.project(cam), b=f.project(cam); return {eye:[+cam.position.x.toFixed(1),+cam.position.y.toFixed(1),+cam.position.z.toFixed(1)],head:[+a.x.toFixed(2),+a.y.toFixed(2)],foot:[+b.x.toFixed(2),+b.y.toFixed(2)],boxH:+(Math.abs(a.y-b.y)/2).toFixed(2),fov:cam.fov}; }catch(e){ return String(e); } };
-  const dbg=()=>({box:dbgBox(),mode:V.mode,C:!!V.C,world:!!V.world,gate:!!V.gate,rs:V.rs&&V.rs.length,motion:o.motion(),gate:V.gate?[V.gate.x,V.gate.y,V.gate.z,V.gate.th]:null,tk:CL?(function(k){ const f=v=>[+v.x.toFixed(1),+v.y.toFixed(1),+v.z.toFixed(1)]; return {n:k.name,e0:f(k.e0),t0:f(k.t0),f0:k.f0}; })(CL.takes[CL.ti]):null,r0:(V.rs&&V.rs[0]&&V.rs[0].pos)?[V.rs[0].pos.x,V.rs[0].pos.y,V.rs[0].pos.z]:null});
-  return {get on(){ return !!CL; },pre,stop,info,dbg};
+  const dbg=()=>({box:dbgBox(),mode:V.mode,C:!!V.C,world:!!V.world,gate:!!V.gate,rs:V.rs&&V.rs.length,motion:o.motion(),gate:V.gate?[V.gate.x,V.gate.y,V.gate.z,V.gate.th]:null,tk:CL?(function(k){ const f=v=>[+v.x.toFixed(1),+v.y.toFixed(1),+v.z.toFixed(1)]; return k.e0?{n:k.name,e0:f(k.e0),t0:f(k.t0),f0:k.f0}:{n:k.name,path:k.path?k.path.b:null,f0:k.f0}; })(CL.takes[CL.ti]):null,r0:(V.rs&&V.rs[0]&&V.rs[0].pos)?[V.rs[0].pos.x,V.rs[0].pos.y,V.rs[0].pos.z]:null});
+  return {get on(){ return !!CL; },pre,stop,info,dbg,log:clr=>{ const r=LOGP.slice(); if(clr) LOGP.length=0; return r; }};
 }

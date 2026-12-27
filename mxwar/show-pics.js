@@ -15,12 +15,13 @@ var CSS=[
 "@media (max-aspect-ratio:1/1){.mxs.is-3d .mxs-hint{bottom:auto;top:10vh}.mxs .mxs-cap{white-space:normal;max-width:94vw;font-size:2.3vh;overflow:visible}}"   /* (audit: on a phone the hint sat on the announcer's line) */
 ].join("\n");
 function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
+function hv(s){ var h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h%7; }
 function seatOf(api,G,id){ var r=(api&&api.race)||(G&&G.race); if(!r||!r.r) return -1; for(var s=0;s<r.r.length;s++) if(r.r[s].id===id) return s; return -1; }
 function seg(V,G,api,sg,el){
   try{
     if(!V||!V.pre||!V.preInfo||!el) return false; css();
     var spec=null, ms=sg.ms||4000;
-    if(sg.k==="title") spec={k:"venue",ms:ms};
+    if(sg.k==="title") spec={k:"venue",ms:ms,scene:sg.scene||"air",seed:String(sg.big||"")+"|"+(G&&G.year)+"|"+(G&&G.ri),v:hv(String(sg.big||"")+(G&&G.ri)+(sg.scene||""))};
     else if(sg.k==="spot"){ var seats=[], i; for(i=0;sg.ids&&i<sg.ids.length;i++){ var s=seatOf(api,G,sg.ids[i]); if(s>=0) seats.push(s); }
       if(sg.cam==="crowd") spec={k:"crowd",ms:ms}; else if(sg.cam==="gate"||!seats.length&&sg.cam==="gate") spec={k:"gate",ms:ms}; else if(sg.cam==="pair"&&seats.length>1) spec={k:"pair",seats:seats,ms:ms}; else if(seats.length) spec={k:"rider",seats:seats,ms:ms}; else spec={k:"venue",ms:ms}; }
     if(!spec) return false; if(sg.cv) spec.v=sg.cv|0;

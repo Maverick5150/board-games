@@ -74,6 +74,7 @@ function keep(G,R,rdef){
 function prepare(G,sync){ var Kp=KEPT; if(!Kp||Kp.started) return Kp; Kp.started=true; Kp.sync=!!sync; try{ scan(Kp,G); }catch(e){ Kp.err=String(e&&e.message||e); finish(Kp,G,[],0); } return Kp; }
 function last(){ return KEPT; }
 function forget(){ KEPT=null; PREV=null; }
+function prevClose(){ var P=KEPT; if(!P||!P.rows||P.rows.length<2) return false; return P.rows[0].laps===P.rows[1].laps&&(P.rows[1].t-P.rows[0].t)<600; }
 function prev(){ return PREV; }
 
 /* the order at a time: seats best first (progress, ties by seat) */
@@ -315,7 +316,7 @@ function post(G,ms,o){
   var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
   if(one&&long) nxt="";
   if(nxt){ segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(!tail&&nx&&nx.label)||"" }); }   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */
-  fit(segs,long?(fast?52000:76000):(fast?36000:60000));
+  fit(segs,long?(fast?52000:70000):(fast?36000:60000));
   return segs;
 }
 
@@ -333,6 +334,7 @@ function dayKey(G){ return (G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+(G&&G.one?1:0); }
 function dayShort(G){ return DAY.key===dayKey(G)&&DAY.short; }
 function noteEnd(G,why){ var k=dayKey(G); if(DAY.key!==k){ DAY.key=k; DAY.n=0; DAY.sk=0; DAY.short=false; } if(DAY.n<2){ DAY.n++; if(why==="skip") DAY.sk++; if(DAY.n===2&&DAY.sk===2) DAY.short=true; } }
 
+function lastBackBig(b){ return b&&b.length; }
 /* the look back of a pre-race show: the race before this one. The same day (same track): clips of its own record (V.clip with rec); another place: the stills taken while its show played, else its facts in words */
 function lookBack(G,ri,long,fast){
   var P=KEPT; if(!P||!P.R) return null;   /* (the race that was kept last = the one just before this one) */
@@ -404,15 +406,17 @@ function pre(G,ri,race,o){
   }
   /* 2. THE PRE-RACE SHOW: before every race but the first two heats of a season: the look back at the last race, then what is coming */
   if(!startOfDay){
-    var gStart=segs.length;
-    var lb=sh?null:lookBack(G,ri,long,fast), nGo=0;
-    if(lb) lb.forEach(function(x){ segs.push(x); });
-    segs.push({ k:"title", ph:lb?"fwd":"race", ms:K.pre.title, tag:"COMING UP", big:label||"Next race", small:where, eyebrow:eyebrow, venue:true, ids:[] });
-    if(!sh&&!firstOfRound&&long){ spotRival(K.pre.spot+500); spotYou(K.pre.spot); }
-    else if(!sh&&!firstOfRound&&kind!=="heat"){ spotYou(K.pre.spot); }
-    var iR=segs.length;
-    segs.push({ k:"spot", ms:K.pre.gate, tag:"AT THE GATE", big:(race&&race.n?race.n:ids.length)+" riders", small:label+" \u00b7 "+(c.city||c.venue||""), ids:[], cam:"gate" });
-    
+    /* E2: FOUR PARTS in an order the story and the memory choose: WHERE we are (the place from the air, the high ground, a lap over the track, the crowd, the crews, the line), BACK (the last race), WATCH (who to watch: the rivals, the person at home),
+       the GATE. The pictures of a part are never the ones of the last shows (pickOf: the scene is the one the memory has used least) and the parts do not come in the same order two shows running. */
+    var seed=G.year+"|"+ri+"|"+cur+"|"+label+"|"+(race&&race.n||0), lb=sh?null:lookBack(G,ri,long,fast), keep0=segs, backS=lb||[], watchS, whereS, gateS;
+    segs=[]; if(!sh&&!firstOfRound&&long){ spotRival(K.pre.spot+500); spotYou(K.pre.spot); } else if(!sh&&!firstOfRound&&kind!=="heat"){ spotYou(K.pre.spot); } else if(!sh&&!firstOfRound&&(ri>0||one)){ spotRival(K.pre.spot); } watchS=segs; segs=keep0;
+    whereS=[{ k:"title", ph:"race", ms:K.pre.title+600, tag:"COMING UP", big:label||"Next race", small:where, eyebrow:eyebrow, venue:true, ids:[], scene:pickOf(["air","high","lap","crowd","crew","line"],seed+"|w","pre:") }];
+    gateS=[{ k:"spot", ms:K.pre.gate, tag:"AT THE GATE", big:(race&&race.n?race.n:ids.length)+" riders", small:label+" \u00b7 "+(c.city||c.venue||""), ids:[], cam:"gate", cv:+pickOf(["0","1","2"],seed+"|g","pre:gate") }];
+    watchS.forEach(function(x){ if(x.cam==="rider"||x.cam==="pair") x.cv=+pickOf(["0","1","2"],seed+"|"+(x.ids&&x.ids[0]),"pre:rider"); });
+    var PATS=[["W","B","V","G"],["B","W","V","G"],["W","V","B","G"],["V","W","B","G"]], hv=0, q; for(q=0;q<seed.length;q++) hv=(hv*31+seed.charCodeAt(q))>>>0;
+    var pat=PATS[hv%4]; if(backS.length&&lastBackBig(backS)&&MX.Show.prevClose&&MX.Show.prevClose()) pat=PATS[1];   /* (the last race ended on a close one: it opens the show) */
+    var byL={ W:whereS, B:backS, V:watchS, G:gateS }, prevL="";
+    pat.forEach(function(L){ var part=byL[L]; if(!part||!part.length) return; if(L==="W"&&prevL==="B") part[0].ph="fwd"; prevL=L; part.forEach(function(x){ segs.push(x); }); });
   }
   if(o.flown&&firstOfRound){ var kept=segs.filter(function(x){ return !(x.k==="title"&&x.ph!=="back"||x.tag==="THE PLACE"||x.tag==="THE CROWD"||x.tag==="AT THE GATE"); }); if(kept.length>=2){ segs=kept; segs.forEach(function(x){ x.endGame=false; }); segs[segs.length-1].endGame=true; } }   /* (the flight over the place came just before: the riders only, then the gate) */
   if(firstOfRound) fit(segs,o.flown?25000:32000); else if(!startOfDay) fit(segs,long?24000:20000);
@@ -433,6 +437,6 @@ function fit(segs,maxMs){
   return segs; }
 function total(segs){ var s=0; (segs||[]).forEach(function(x){ s+=x.ms||0; }); return s; }
 
-MX.Show={ K:K, memUse:memUse, memEnd:memEnd, memPen:memPen, memSet:memSet, memDump:memDump, pickOf:pickOf, story:story, head:head, noteShown:noteShown, wasShown:wasShown, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
+MX.Show={ K:K, prevClose:prevClose, memUse:memUse, memEnd:memEnd, memPen:memPen, memSet:memSet, memDump:memDump, pickOf:pickOf, story:story, head:head, noteShown:noteShown, wasShown:wasShown, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Show;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);
