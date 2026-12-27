@@ -3275,11 +3275,12 @@ function styCard(R){
 function openRivals(id){
   if(!rvOn()) return; var R=id?G.riders[id]:null, L=id?RV.of(G,id):rvList(0), tv=onTV();   /* (all of them, as many as the button says) */
   var st=R?S.standings(G).filter(function(x){ return x.id===id; })[0]:null, sub=R?[R.bike,st?ord(st.place)+" with "+plural(st.pts,"point"):"",st&&st.wins?plural(st.wins,"win"):""].filter(Boolean).join(" · "):"Two riders who keep meeting on the track. The game makes it all up from what happened in its own races.";
-  $("rivSheet").innerHTML=sheetHead(G.year+" "+LONG[G.series]+(R?" · rider card":""),"rivTitle",R?"#"+R.plate+" "+R.name:"Rivalries",sub)+
-    (R?styCard(R):"")+(R&&L.length?'<h3 class="mx-duels">The duels</h3>':"")+
-    (L.length?'<ol class="mx-rv'+(L.length===1?" is-one":"")+'">'+L.map(function(P){ return rvRow(P,{all:true,id:id,foc:tv}); }).join("")+"</ol>":'<p class="mx-line">No rival yet.</p>')+
+  $("rivSheet").innerHTML=(R&&MX.RCard?'<div class="bg-sheet__grip" aria-hidden="true"></div><h2 class="bg-sheet__title" id="rivTitle" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">#'+esc(R.plate)+" "+esc(R.name)+"</h2>":sheetHead(G.year+" "+LONG[G.series]+(R?" · rider card":""),"rivTitle",R?"#"+R.plate+" "+R.name:"Rivalries",sub))+
+    (R?'<div id="rcMount"></div>':"")+(R&&L.length?'<h3 class="mx-duels">The duels</h3>':"")+
+    (L.length?'<ol class="mx-rv'+(L.length===1?" is-one":"")+'">'+L.map(function(P){ return rvRow(P,{all:true,id:id,foc:tv}); }).join("")+"</ol>":(R&&MX.RCard?"":'<p class="mx-line">No rival yet.</p>'))+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="rivClose" type="button">Close</button></div>';
   sheetOpen($("rivBox"),{focus:"#rivClose"});
+  if(R&&MX.RCard&&$("rcMount")){ var cm=A.mk(R.bike); MX.RCard.mount($("rcMount"),{name:R.name,num:R.plate,color:cm[0],accent:cm[0]==="#f2f4f8"?"#183a8c":(cm[1]==="#0b0a12"?"#16161c":"#f2f2f6"),bike:R.bike,year:G.year,dev:MX.Season.styDev(G,R.name),sub:sub.replace(R.bike,"").replace(/^[\s·]+/,""),form:MX.RCard.formOf(G,R.id)}); }   /* number 19: his picture, five bars, a sentence, his form */
   $("rivClose").addEventListener("click",function(){ sheetClose($("rivBox")); });
 }
 $("rivBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return; openRivals(null); });
@@ -3435,7 +3436,7 @@ Sound.mountButton();
 /* [bcast] the CEO's picks when the package is on (mxmusic.js), else today's synthesized playlist */ if(BCM) bcSync(); else Sound.music(GAME); /* [/bcast] */
 deviceCopy(); drawSetup(); saveBar.refresh(); showSetup(true); contOffer();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(function(){}); }
-window.__mxwar={get G(){ return G; },get booth(){ return BOOTH; },get v3(){ return V3; },get v3state(){ return v3state; },use3D:function(){ return use3D(); },race3D:function(){ return race3D(); },hold3D:function(){ return hold3D(); },gfx:gfx,setGfx:setGfx,camNext:camNext,rows:function(){ return liveRows(); },drawTower:drawTower,toSeason:function(){ ui.rc=null; setView("season"); drive(); },cfg:cfg,ui:ui,drive:drive,act:act,simNow:simNow,enterRace:enterRace,startSeason:startSeason,loadSeason:loadSeason,
+window.__mxwar={card:function(id){ openRivals(id); },get G(){ return G; },get booth(){ return BOOTH; },get v3(){ return V3; },get v3state(){ return v3state; },use3D:function(){ return use3D(); },race3D:function(){ return race3D(); },hold3D:function(){ return hold3D(); },gfx:gfx,setGfx:setGfx,camNext:camNext,rows:function(){ return liveRows(); },drawTower:drawTower,toSeason:function(){ ui.rc=null; setView("season"); drive(); },cfg:cfg,ui:ui,drive:drive,act:act,simNow:simNow,enterRace:enterRace,startSeason:startSeason,loadSeason:loadSeason,
   handRes:function(x,live){ handResShow(x||{rc:ui.rc,me:-1},!!live); },handResHide:handResHide,
   state:function(){ return {busy:busy,gen:gen,view:ui.view,intent:intent,phase:ui.rc?ui.rc.phase:null,battle:ui.rc?ui.rc.battle:null,over:G?G.over:null,finished:ui.finished,winShown:ui.winShown}; }};
 })();
