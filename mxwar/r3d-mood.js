@@ -17,7 +17,7 @@ const unit=(h,k)=>{ let x=(h^Math.imul(k+1,0x9e3779b1))>>>0; x=Math.imul(x^(x>>>
 export const DAYS={
   noon:{el:[50,58],az:[-26,26],sunC:"#fff3e0",key:1.04,hemi:0.80,top:"#2459b0",hor:"#a9c3e4",haze:0.22,pano:"fair",cov:0.9,tint:[1,1,1],wet:0,dirtK:1.0,exp:1.0,fogK:1.0,disc:1,fogMix:0.15},
   cu:  {el:[34,44],az:[-30,30],sunC:"#ffefd4",key:1.06,hemi:0.78,top:"#1f55b0",hor:"#b4c9e6",haze:0.30,pano:"cu",cov:0.90,tint:[1,1,1],wet:0,dirtK:0.98,exp:1.0,fogK:1.0,disc:1,fogMix:0.25},
-  gold:{el:[11,19],az:[-38,38],sunC:"#ffb066",key:1.55,hemi:0.84,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"gold",cov:1.0,tint:[1,1,1],wet:0,dirtK:1.0,exp:1.12,fogK:0.8,disc:1,fogMix:0.6},
+  gold:{el:[11,19],az:[-38,38],sunC:"#ffb066",key:1.70,hemi:1.10,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"gold",cov:1.0,tint:[1,1,1],wet:0,dirtK:1.0,exp:1.16,fogK:0.8,disc:1,fogMix:0.6},
   hazy:{el:[40,50],az:[-30,30],sunC:"#fff0d6",key:0.86,hemi:0.98,top:"#5b88c6",hor:"#d9dcd9",haze:0.78,pano:"cu",cov:0.55,tint:[1.05,1.04,1.02],wet:0,dirtK:0.98,exp:1.0,fogK:0.85,disc:0.6,fogMix:0.4},
   over:{el:[28,34],az:[-20,20],sunC:"#e6ebf2",key:0.55,hemi:1.45,top:"#66727f",hor:"#a2aab3",haze:0.55,pano:"grey",cov:1.0,tint:[0.92,0.94,0.97],wet:0.28,dirtK:0.95,exp:1.08,fogK:0.7,disc:0,fogMix:0.6},
   rain:{el:[22,28],az:[-20,20],sunC:"#c6ced9",key:0.32,hemi:1.75,top:"#454f5c",hor:"#79828c",haze:0.80,pano:"grey",cov:1.0,tint:[0.62,0.65,0.70],wet:0.9,dirtK:0.88,exp:1.12,fogK:0.5,disc:0,fogMix:0.7},
