@@ -128,8 +128,8 @@ const AP_FS_COLOR=`
     float q=0.5+0.5*u+0.30*rw.x+0.18*rw.z+0.10*(r1-0.5), qb=q*5.0+r2*3.0, bi=floor(qb), bf=fract(qb);   /* hard bands: unequal, near-black between, one blazing */
     float h1=fract(sin(bi*12.9898+vApI.w*78.233)*43758.5453), h2=fract(h1*7.31+0.37); vec3 mc=apPal(pal,h1);
     float wd=0.55+0.45*h2, body=smoothstep(0.0,0.05,bf)*(1.0-smoothstep(wd-0.05,wd,bf));
-    float blaze=step(0.78,h1)+0.0; float lum=body*(0.62+0.5*h2+1.7*blaze)*(0.70+0.40*gv)+0.03;
-    float hl=pow(lk,22.0)*2.2+pow(lk,5.0)*0.30, sky=max(rw.y,0.0)*0.10, edge=1.0-0.45*smoothstep(0.85,1.0,abs(u));
+    float blaze=step(0.78,h1)+0.0; float lum=body*(0.34+0.26*h2+0.75*blaze)*(0.70+0.40*gv)+0.02;
+    float hl=pow(lk,22.0)*0.9+pow(lk,5.0)*0.10, sky=max(rw.y,0.0)*0.10, edge=1.0-0.45*smoothstep(0.85,1.0,abs(u));
     apMr=(mc*(lum+sky)*edge+hl*mc*1.1)*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gv)));   /* (the nose cut stays dark) */
     c=vec3(0.006,0.0065,0.008); apGl=1.1; apGp=90.0; apRm=0.12; }
    else if(part<10.6){
