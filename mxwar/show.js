@@ -190,6 +190,7 @@ function pick(ms,count,fast){
   var cands=ms.map(function(m){ var c={}; for(var k in m) c[k]=m[k]; var s=m.score; if(m.seen&&m.k!=="finish"&&m.k!=="win"&&!m.first) s-=(m.k==="near"?60:34); c.rank=s; return c; });
   var chosen=[], must=cands.filter(function(m){ return m.k==="finish"||m.first; });
   cands.filter(function(m){ return m.k==="near"&&m.gap<0.5&&m.place<=9; }).sort(function(a,b){ return a.gap-b.gap; }).slice(0,2).forEach(function(m){ must.push(m); });   /* (two men within half a second at the line: the clip from the line is always in the show, the live picture may have missed it) */
+  must=must.filter(function(m,i){ if(m.k!=="near") return true; for(var j=0;j<i;j++){ if(must[j].k==="near"&&Math.abs(must[j].tm-m.tm)<2500) return false; } return true; });   /* (two photo finishes from one crossing are one clip) */
   must.forEach(function(m){ chosen.push(m); });
   var wins=cands.filter(function(m){ return m.k==="win"&&!m.first; });
   /* the best people-moment (the person at home) is a candidate with a bonus */
@@ -248,13 +249,19 @@ function post(G,ms,o){
     if(L&&L.length) segs.push({ k:"points", ms:long?5200:3000, tag:"STANDINGS", big:"Points after round "+(Kp.ri+1), rows:L.slice(0,5).map(function(r){ return { p:r.place, id:r.id, pts:r.pts, n:nm(G,r.id), plate:pl(G,r.id), d:r.place>1?L[0].pts-r.pts:0 }; }) });
   }
   var nx=null; try{ nx=SN().next(G); }catch(e){ nx=null; }
-  var nxt=tail||(nx&&nx.label?"Next: "+nx.label:"");
+  var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
   if(one&&long) nxt="";
   if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null }); }
   fit(segs,long?80000:34000);
   return segs;
 }
 
+/* the card after a round's last race: the next race is at another place, so it says where (never "Next: Heat 1" with no place) */
+function nextWords(G,nx,Kp){
+  var c0=G.cal&&G.cal[Kp.ri]||{}, c1=nx.round||(G.cal&&G.cal[G.ri])||{}, w1=c1.city||c1.venue||"";
+  if(nx.round&&G.cal&&G.cal.indexOf(nx.round)!==Kp.ri&&G.cal.indexOf(nx.round)>=0&&w1) return "Round "+(G.cal.indexOf(nx.round)+1)+" \u00b7 "+w1+" \u00b7 "+nx.label;
+  return nx.label;
+}
 /* ---------------- Show.pre(G, ri, race) ---------------- */
 function qualRow(G,ri,id){ var Q=G.ql&&G.ql[ri]; if(!Q||!Q.rows) return null; for(var i=0;i<Q.rows.length;i++) if(Q.rows[i].id===id) return Q.rows[i]; return null; }
 /* ---- the day: when everybody skips the first two shows of a day the next ones are short (a third of the length) that day ---- */
@@ -293,7 +300,7 @@ function pre(G,ri,race,o){
   var ids=[]; if(race&&race.r) race.r.forEach(function(p){ ids.push(p.id); });
   var Q=G.ql&&G.ql[ri], used={};
   function spotLeader(ms){ var L=null; if(!one&&G.results&&G.results.length){ try{ L=SN().standings(G); }catch(e){ L=null; } }
-    if(L&&L.length&&L[0].pts>0){ var ld=L[0]; segs.push({ k:"spot", ph:"game", ms:ms, tag:"POINTS LEADER", big:nm(G,ld.id), small:ld.pts+" points"+(L[1]?" \u00b7 "+(ld.pts-L[1].pts)+" clear of "+nm(G,L[1].id):""), ids:[ld.id], plate:pl(G,ld.id), cam:"rider" }); used[ld.id]=1; } }
+    if(L&&L.length&&L[0].pts>0){ var ld=L[0]; segs.push({ k:"spot", ph:"game", ms:ms, tag:"POINTS LEADER", big:nm(G,ld.id), small:ld.pts+" points"+(L[1]?(ld.pts-L[1].pts>0?" \u00b7 "+(ld.pts-L[1].pts)+" clear of "+nm(G,L[1].id):" \u00b7 level with "+nm(G,L[1].id)):""), ids:[ld.id], plate:pl(G,ld.id), cam:"rider" }); used[ld.id]=1; } }
   function spotQual(ms){ if(Q&&Q.best&&G.riders[Q.best]){ var qr=qualRow(G,ri,Q.best), F=QL(); segs.push({ k:"spot", ph:"game", ms:ms, tag:"FASTEST IN QUALIFYING", big:nm(G,Q.best), small:(qr&&qr.best&&F&&F.fmt?F.fmt(qr.best)+" \u00b7 ":"")+"fastest of "+(Q.n||ids.length)+" riders", ids:[Q.best], plate:pl(G,Q.best), cam:"rider" }); used[Q.best]=1; } }
   function spotRival(ms){ var Rv=RV(); if(Rv&&Rv.on&&Rv.on(G)&&ids.length){ try{ var tp=Rv.top(G,1,{ids:ids}); if(tp&&tp[0]){ var vw=Rv.view(G,tp[0],null,false); if(vw&&vw.why) segs.push({ k:"spot", ms:ms, tag:"RIVALS", big:vw.A+" and "+vw.B, small:vw.why, ids:[vw.a,vw.b], cam:"pair" }); } }catch(e){} } }
   function spotYou(ms){ if(race&&race.r&&G.humans&&G.humans.length){ var hs=-1; race.r.forEach(function(p,s){ if(hs<0&&p.human) hs=s; });
