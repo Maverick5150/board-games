@@ -103,6 +103,7 @@ export function create(host,hooks){
   /* brief 91 round 1: the part of the picture the page leaves free of its panels ({l, r, t, b} as fractions of the picture): the page gives a function (V.setSafeFn), measured at most twice a second */
   let safeFn=null, safeV=null, safeT=-1e9; const safeGet=()=>{ if(!safeFn) return null; const t=now(); if(t-safeT>150){ safeT=t; try{ safeV=safeFn(); }catch(e){ safeV=null; } } return safeV; };
   const VIEW={cam:cam,leaderIdx:leaderIdx,
+    hurt:i=>{ const r=rs[i], q=r&&V.injOf?V.injOf(r.seat):null; return !!(q&&q.out&&q.sev>=3); },   /* number 9: a man the model has hurt in his fall: no replay of it, no close look at him later (the camera stays with the race) */
     get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; },
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
     /* (brief 84) is the leader, as he is drawn, on the race's real last lap? A timed race knows its number of laps only when its clock has run out (beat.js tm.Lf); lenLaps is the estimate it began with. null: not a race of the beat model */
@@ -1755,7 +1756,7 @@ export function create(host,hooks){
   function storyOf(i,r,c,P,hw0){ if(c.St===null||c.St&&c.St.done||!P.ready||!AFT||!world||!world.props||!world.props.ground) return c.St||null;
     if(c.Sg){ try{ do{ const q=c.Sg.next(); if(q.done){ c.St=q.value||null; c.Sg=null; if(c.St&&world.ctx&&world.ctx.room) for(const o of c.St.room) world.ctx.room.add(o[0],o[1],o[2]); } }while(c.Sg&&T-c.T>c.St.tA-0.4); }catch(e){ c.St=null; c.Sg=null; try{ console.warn("mxwar: after the fall",e); }catch(x){} } return c.St; }
     c.St=null; const key=raceKey(), G=world.props.ground, L=list[r.k]||{}, st=RD.styleOf(L.name), a=RD.digit(st,0);
-    try{ c.Sg=AFT.storySteps(P,CR,{h:k=>CR.hash01(key,r.seat,c.lap||lapNo,"after"+k),map:(x,z,o)=>trackXZ(c.D+x,c.lat+z,o),gy:(x,z)=>dirtAt(c,x,z),to:(x,z,o)=>{ dirtAt(c,x,z); o.dd=c.wD-c.D; o.lat=c.wL-c.lat; },free:(x,z)=>G.exact(x,z).in,near:(x,z,q)=>!!(world.props.near&&world.props.near(x,z,q,aftO)),folk:(x,z)=>!!(world.crew&&world.crew.people.some(p=>Math.hypot(p.x0-x,p.z0-z)<1.6)),hw:hw0,lat0:c.lat,out:C.kind==="outdoor",agg:a||4+3*CR.hash01(key,r.seat,0,"nature"),force:V.storyForce||null}); c.St=c.Sg.next().value||null; }catch(e){ try{ console.warn("mxwar: after the fall",e); }catch(x){} } return c.St; }
+    try{ c.Sg=AFT.storySteps(P,CR,{h:k=>CR.hash01(key,r.seat,c.lap||lapNo,"after"+k),map:(x,z,o)=>trackXZ(c.D+x,c.lat+z,o),gy:(x,z)=>dirtAt(c,x,z),to:(x,z,o)=>{ dirtAt(c,x,z); o.dd=c.wD-c.D; o.lat=c.wL-c.lat; },free:(x,z)=>G.exact(x,z).in,near:(x,z,q)=>!!(world.props.near&&world.props.near(x,z,q,aftO)),folk:(x,z)=>!!(world.crew&&world.crew.people.some(p=>Math.hypot(p.x0-x,p.z0-z)<1.6)),hw:hw0,lat0:c.lat,out:C.kind==="outdoor",agg:a||4+3*CR.hash01(key,r.seat,0,"nature"),force:V.storyForce||null,inj:V.injOf?V.injOf(r.seat):null}); c.St=c.Sg.next().value||null; }catch(e){ try{ console.warn("mxwar: after the fall",e); }catch(x){} } return c.St; }
   function crashPose(i,r,tw,dt){
     const c=r.crash; if(!c.ck) pickKind(r,c,{hms:c.hms});
     const side=c.side, t=Math.max(0,T-c.T), out=c.kind==="out", hw0=(r.fr&&r.fr.hw)||4;

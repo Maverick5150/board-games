@@ -1630,7 +1630,7 @@ function riders3D(){
   loadTracks(G.sid).then(function(){ if(v3prep!==tok) return null; try{ return V3.prepareWorld?V3.prepareWorld(o):null; }catch(e){ return null; } }).then(null,function(){}).then(function(){ return new Promise(function(r){ setTimeout(r,0); }); }).then(function(){   /* (the riders in a task of their own: not inside the tap that entered the race) */
     if(v3prep!==tok) return; v3prep=null;
     if(my!==gen||ui.rc!==rc||ui.trk3!==key||!race3D()){ released3D(); return; }
-    try{ V3.setRace(o); V3.setModel(rc,{clock:clock3D}); }catch(e){ fail3D(e); return; }
+    try{ V3.setRace(o); V3.setModel(rc,{clock:clock3D}); V3.injOf=function(k){ var I=MX.Injury; return I&&G&&ui.rc?I.seat(G,ui.rc,k):null; }; }catch(e){ fail3D(e); return; }   /* number 9: who of this race is hurt in his fall (the picture shows it) */
     /* every shader of the new race compiled now, in parallel, IN THIS TASK (the view's warm hold needs the call right after setRace): the picture, the gate and the clock wait for it (hold3D) */
     var done=false, fin=function(){ if(done) return; done=true; if(my!==gen||ui.rc!==rc) return; released3D(); };
     if(V3.warm){ try{ var w=V3.warm(); if(w&&w.then) w.then(fin,fin); else setTimeout(fin,0); }catch(e){ setTimeout(fin,0); } } else setTimeout(fin,0);

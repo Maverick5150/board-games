@@ -179,7 +179,7 @@ function damageOf(P,D0){
     if(k===1){ thr(0,tg); if(h(4)<0.7) thr(1,tg+0.12); }
     else if(k===2){ const bb=clamp(4+Math.round(3*h(1)),4,7), sd=h(2)<0.5?1:0; ev.push([tg,d=>(d&~15)|bb|(sd?8:0)]); }
     else if(k===3){ const sd=h(2)<0.5?1:0; ev.push([tg,d=>(d&~15)|2|(sd?8:0)]); ev.push([tg+0.02,d=>d|(h(3)<0.5?64:128)]); }
-    else if(k===4){ ev.push([tg,d=>d|(h(5)<0.5?256:512)]); }
+    else if(k===4){ ev.push([tg,d=>d|(h(5)<0.5?4096:8192)]); }
   } else {
   const pl=top(8,9), ba=top(16,16), ff=top(7,7), fw=top(17,21), rw=top(22,26), tail=top(6,6); let pe=null, pv=0; for(const [e,k] of [[pl,1.15],[ba,1.1],[ff,0.9],[fw,0.40],[g,0.42]]) if(e&&e.v*w*k>pv){ pv=e.v*w*k; pe=e; }
   const a=!(D&16)&&(out||pv>1.5+3.0*h(2)), b=!(D&32)&&(v(tail)>3.0+3.4*h(3)||(out&&P.sev>0.45)); if(a) thr(0,at(pe,late)); if(b&&(out||!a||h(4)<0.35)) thr(1,at(tail,late+0.2));

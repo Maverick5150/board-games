@@ -80,6 +80,9 @@ function worst(G,R,keyStr){
 /* what the booth may know while the race is on: the same draws as race() (the race is decided from its start), only for riders who fall out; null when the rule is off */
 function peek(G,R,keyStr){ if(!on(G)||!R||!R.tm) return null; var b=worst(G,R,keyStr||G.rkey||""), o={}; Object.keys(b).forEach(function(id){ if(b[id].sev>=2) o[id]={sev:b[id].sev,out:!!b[id].out,why:b[id].why}; }); return o; }
 
+/* the picture asks for one rider of the race on the track (seat s): {sev 2..4, out, why} when the model has him hurt in a fall of his own, else null (the view of a fall that ends his race; the same draws as race()) */
+function seat(G,R,s){ if(!on(G)||!R||!R.tm||!R.r||!R.r[s]) return null; var pk=peek(G,R,G.rkey||""); return pk&&pk[R.r[s].id]||null; }
+
 function race(G,R,r){
   if(!on(G)) return null;
   var I=book(G), best=worst(G,R,r&&r.key), ri=G.ri|0, ids=[];
@@ -152,6 +155,6 @@ function news(G,nr){
   return out;
 }
 var HELP="Rarely, a rider who goes down hard is hurt: he misses a round or two, and is a little slow when he comes back. The game makes it up from the falls of its own races; it says nothing about the real riders.";
-MX.Injury={K:K,CLS:CLS,HELP:HELP,on:on,worstOn:worstOn,book:book,hardness:hardness,severity:severity,fallsOf:fallsOf,race:race,peek:peek,outList:outList,outOf:outOf,outText:outText,nextRi:nextRi,absent:absent,ended:ended,gone:gone,keep:keep,dip:dip,rust:rust,round:round,after:after,carry:carry,adopt:adopt,news:news,hu:hu,hs:hs};
+MX.Injury={K:K,CLS:CLS,HELP:HELP,on:on,worstOn:worstOn,book:book,hardness:hardness,severity:severity,fallsOf:fallsOf,race:race,peek:peek,seat:seat,outList:outList,outOf:outOf,outText:outText,nextRi:nextRi,absent:absent,ended:ended,gone:gone,keep:keep,dip:dip,rust:rust,round:round,after:after,carry:carry,adopt:adopt,news:news,hu:hu,hs:hs};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Injury;
 })(typeof window!=="undefined"?window:globalThis);

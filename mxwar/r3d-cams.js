@@ -595,7 +595,7 @@ export function createCams(VIEW){
   let LKT=-1e9;
   function lateCand(i,look){ const k=VIEW.rs[i], q=crashCand(i,0); q.seq.late=true; q.seq.look=!!look; q.reason="how is he"; q.min=look?3.5:2.5; q.cam=()=>{ const P=[k.pos.clone().add(v3.set(0,0.3,0))]; if(k.bikeP&&k.bikeP.distanceTo(k.pos)<9) P.push(k.bikeP.clone().add(v3.set(0,0.5,0))); return manCam(k,q.seq,P); }; return q; }   /* (the lens stands where he is now, not where he went down) */
   function lookBack(){ const T0=+VIEW.T||0; if(T0-LKT<0.5&&T0>=LKT) return false; LKT=T0; if(!shot||bigNow()||T0-BIG.end<2||VIEW.finished||finalLap()||lastLap()||shot.t<4||shot.type==="gate"||shot.type==="crash"||shot.type==="line"||shot.why==="yellow") return false; const top=ACT.list[0]; if(top&&top.score>0.9) return false;
-    for(let i=0;i<VIEW.rs.length;i++){ const k=VIEW.rs[i], c=k.crash, S=c&&c.kind==="out"&&c.St; if(!S||!S.done||!S.look||c.seen2) continue; const t=T0-c.T; if(t<S.look||t>S.look+9) continue; const q=lateCand(i,true); q.pri=6; setShot(q); return true; }
+    for(let i=0;i<VIEW.rs.length;i++){ const k=VIEW.rs[i], c=k.crash, S=c&&c.kind==="out"&&c.St; if(!S||!S.done||!S.look||c.seen2||S.hurt) continue; const t=T0-c.T; if(t<S.look||t>S.look+9) continue; const q=lateCand(i,true); q.pri=6; setShot(q); return true; }
     return false; }
   function heldTurn(){
     if(!HELD.length) return lookBack(); const T0=+VIEW.T||0, M=bigNow();
@@ -1811,6 +1811,7 @@ export function createCams(VIEW){
     info=info||{}; const T=+VIEW.T||0, rank=info.rank!=null?info.rank:-1, me=isMeI(i);
     RPX.dbg["e_"+k]=(RPX.dbg["e_"+k]|0)+1;
     let sc=0;
+    if(k==="crash"&&VIEW.hurt&&VIEW.hurt(i)) return;   /* (number 9: no slow-motion replay of a fall that hurt a man) */
     if(k==="crash"){ const li=VIEW.leaderIdx(), lap=li>=0&&VIEW.C&&(VIEW.rs[li].D||0)-(VIEW.rs[i].D||0)>VIEW.C.L*0.95; sc=rank===0?6:me?5.5:lap?0:(rank>=0&&rank<5)?5:4; if(!sc) RPX.why="crash: a lap down"; }
     else if(k==="lead") sc=4.5;
     else if(k==="podium") sc=3.5;

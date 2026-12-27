@@ -362,10 +362,13 @@ function newFrame(K,i){ if(i<=K.lastI){ for(const S of K.sets){ S.cnt=0; for(con
     K.dist.fill(1e9); }
   K.lastI=i; }
 /* the bike's pose: B = the bike's world matrix; st = the per-frame state (compF, compR, spinF, spinR, lodD, mud, steer, k) */
+/* number 9: a flat tyre (D bit 12 the front's, 13 the rear's: the model says it, r3d-crash.js damageOf): the wheel sags, its rim near the dirt (the matrix m, a wheel's in the world, pressed down in the bike's own frame about the ground) */
+const FLAT=0.70;
+function flatTyre(B,m){ _m3.copy(B).invert().multiply(m); _m3.elements[1]*=FLAT; _m3.elements[5]*=FLAT; _m3.elements[9]*=FLAT; _m3.elements[13]*=FLAT; m.multiplyMatrices(B,_m3); }
 export function poseBike(M,i,B,st,dm){
   const K=M.bk; newFrame(K,i);
   /* the damage: given (the live race) or taken out of the mud number (a replay's sample, the second pass of a frame: mud + 4 D; between two samples of a replay the number can fall between two codes for one picture: the last good one stands) */
-  let mud=st.mud||0, D=dm; if(D==null){ D=0; if(mud>=3.5){ D=Math.floor(mud/4+0.0005); mud-=4*D; if(mud>1.01||mud<-0.01||D>4095){ D=K.dm[i]; mud=0.5; } } } K.dm[i]=D;
+  let mud=st.mud||0, D=dm; if(D==null){ D=0; if(mud>=3.5){ D=Math.floor(mud/4+0.0005); mud-=4*D; if(mud>1.01||mud<-0.01||D>16383){ D=K.dm[i]; mud=0.5; } } } K.dm[i]=D;
   if(st.lodCut) K.cur[i]=-1;
   K.dist[i]=(st.lodD!=null&&isFinite(st.lodD))?st.lodD:1e9;
   const li=capHi(K,lodOf(K,i,st.lodD),st.lodD,i); K.cur[i]=li;
@@ -388,12 +391,12 @@ export function poseBike(M,i,B,st,dm){
     P.body.setMatrixAt(slot,B); if(D&7){ steerMatrix(delta+barTwist(D),_m1); _m2.multiplyMatrices(B,_m1); P.steer.setMatrixAt(slot,_m2); } else P.steer.setMatrixAt(slot,_S);   /* (bars twisted in their clamps: they stand askew while the wheel runs straight) */
     _a.copy(UA).multiplyScalar(cf); _m2.makeTranslation(_a.x,_a.y,_a.z); _F.multiplyMatrices(_S,_m2); P.fork.setMatrixAt(slot,_F);
     /* the front wheel: at the axle on the sliding fork, spinning about z */
-    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinF||0)); if(wob===1) _q1.multiply(_q2.setFromAxisAngle(_c.set(1,0,0),0.085)); _a.copy(BIKE.FA).addScaledVector(UA,cf); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(_S,_m1); P.wheelF.setMatrixAt(slot,_m2);
+    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinF||0)); if(wob===1) _q1.multiply(_q2.setFromAxisAngle(_c.set(1,0,0),0.085)); _a.copy(BIKE.FA).addScaledVector(UA,cf); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(_S,_m1); if(D&4096) flatTyre(B,_m2); P.wheelF.setMatrixAt(slot,_m2);
     if(S0.blur){ S0.blur.count=S0.cnt*2; S0.blur.visible=true; S0.blur.instanceColor.setXYZ(slot*2,blur,0,0); _m3.makeScale(BLUR_R[0],BLUR_R[0],1); _m1.multiplyMatrices(_m2,_m3); S0.blur.setMatrixAt(slot*2,_m1); }
     /* the swingarm pivots; the rear axle rides its arc */
     const sn=clamp((BIKE.RA.y+cr-BIKE.PIVOT.y)/ARM,-0.97,0.97), ang=-Math.asin(sn), rax=BIKE.PIVOT.x-ARM*Math.sqrt(1-sn*sn), ray=BIKE.PIVOT.y+sn*ARM;
     _q1.setFromAxisAngle(_c.set(0,0,1),ang); _m1.compose(BIKE.PIVOT,_q1,_s1); _m2.multiplyMatrices(B,_m1); P.swing.setMatrixAt(slot,_m2);
-    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinR||0)); if(wob===2) _q1.multiply(_q2.setFromAxisAngle(_c.set(1,0,0),0.085)); _a.set(rax,ray,0); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(B,_m1); P.wheelR.setMatrixAt(slot,_m2);
+    _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinR||0)); if(wob===2) _q1.multiply(_q2.setFromAxisAngle(_c.set(1,0,0),0.085)); _a.set(rax,ray,0); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(B,_m1); if(D&8192) flatTyre(B,_m2); P.wheelR.setMatrixAt(slot,_m2);
     if(S0.blur){ S0.blur.instanceColor.setXYZ(slot*2+1,blur,0,0); _m3.makeScale(BLUR_R[1],BLUR_R[1],1); _m1.multiplyMatrices(_m2,_m3); S0.blur.setMatrixAt(slot*2+1,_m1); S0.blur.instanceColor.needsUpdate=true; S0.blur.instanceMatrix.needsUpdate=true; }
     /* the shock: from the linkage (it rises as the wheel does) to the frame mount */
     _a.copy(BIKE.SHOCK_TOP).sub(BIKE.SHOCK_BOT).normalize(); _b.copy(BIKE.SHOCK_BOT).addScaledVector(_a,clamp(cr/BIKE.TRAVEL,-0.45,1)*BIKE.SHOCK_STROKE).applyMatrix4(B); _c.copy(BIKE.SHOCK_TOP).applyMatrix4(B);
