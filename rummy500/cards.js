@@ -312,7 +312,7 @@ function seatSide(n,seat,viewer){ return seatSides(n).side[(seat-(viewer||0)+n)%
    "b" bare (cards, the chips of the footnote and the points), "p" the points only (the last resort: cards may then go down to 2.6 vh). Returns {cw, wl, gm}: the card
    width, the widest a group may grow (vh) before its footnote wraps, and the shape (the TV sets --mcw / --lgw and data-gm from it, so the lines counted here are the
    lines drawn). A zone that fits none of them gets the smallest ("p" at 2.6) */
-function fitZone(items,w,h){
+function fitZone(items,w,h,mx){   /* mx: the biggest card width (vh) to try, 7.6 when not given */
   var CPV=1.2, EX=3.1, LH=2.8, PV=1.5, wl=Math.max(12,Math.min(40,w-2));   /* vh per footnote / pill character, side padding+border+margin, one footnote line */
   function height(cw,gm){
     var x=0,hh=0,tot=0;
@@ -331,7 +331,7 @@ function fitZone(items,w,h){
     return tot+hh;
   }
   var gms=["u","s","b","p"], MIN={u:3.6,s:3.4,b:3.2,p:2.6}, cw, g;   /* the first shape that keeps the cards at least this big wins: the footnote is the point, so it is dropped only when the cards would get smaller */
-  for(g=0;g<4;g++) for(cw=7.6;cw>=MIN[gms[g]]-.001;cw-=.2) if(height(cw,gms[g])<=h-3) return {cw:Math.round(cw*10)/10,wl:Math.round(wl*10)/10,gm:gms[g]};
+  for(g=0;g<4;g++) for(cw=mx||7.6;cw>=MIN[gms[g]]-.001;cw-=.2) if(height(cw,gms[g])<=h-3) return {cw:Math.round(cw*10)/10,wl:Math.round(wl*10)/10,gm:gms[g]};
   return {cw:2.6,wl:Math.round(wl*10)/10,gm:"p"};
 }
 function fitCw(melds,w,h){ return fitZone(melds.map(function(m){ return {n:m.cards.length}; }),w,h).cw; }

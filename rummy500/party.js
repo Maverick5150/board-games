@@ -88,7 +88,7 @@ function tvHTML(G,ctx){
     var nm=u.map(function(i){ var q=G.players[i]; return esc(q.name)+' <small>'+q.hand.length+(q.hand.length===1?' card':' cards')+'</small>'; }).join(" &amp; ");
     return '<div class="rvchip'+(act?" act":"")+'" style="--c:'+col+'"><span class="rd" style="background:'+col+'"></span>'+nm+' · <b>'+G.scores[ui]+'</b></div>';
   }).join("");
-  var n=G.players.length, ss=seatSides(n), cnt=ss.cnt, SIDE_H=16, wide=170;
+  var n=G.players.length, ss=seatSides(n), cnt=ss.cnt, SIDE_H=cnt[0]&&cnt[2]?16:20, wide=170;   // a table with no top row gives the bottom row (the cards of the player at the bottom) more height
   var midH=57-(cnt[2]?SIDE_H:0)-(cnt[0]?SIDE_H:0), sideW=cnt[1]||cnt[3]?44:0, tall=cnt[1]>1||cnt[3]>1;   // tall: with two players on a side edge, the side columns take the corners too
   var zones={b:[],l:[],t:[],r:[]};
   G.players.forEach(function(q,i){
@@ -96,12 +96,14 @@ function tvHTML(G,ctx){
     var ms=G.melds.filter(function(m){ return m.owner===i; }), gs=UI.layGroups(G,i,{cls:function(m){ return ctx.flashMeld===m.id?"flash":""; },turn:G.turn});
     var items=ms.map(function(m){ return {n:UI.boxCards(m,G).length}; }).concat(gs.map(function(x){ return {n:x.n,cap:x.cap,pill:x.pill,chips:x.chips}; }));
     var side=ss.side[i], horiz=side==="b"||side==="t", k=cnt[SIDE_NAMES.indexOf(side)]||1;
-    var w=horiz?((tall?wide-2*sideW-4:wide-2)/k)-2:sideW-3, h=horiz?SIDE_H-.6:(tall?57:midH)/k-.6, fz=fitZone(items,w,h), col=UI.colorOf(G,i);
+    var w=horiz?((tall?wide-2*sideW-4:wide-2)/k)-2:sideW-3, h=horiz?SIDE_H-.6:(tall?57:midH)/k-.6, fz=fitZone(items,w,h,11), col=UI.colorOf(G,i);   // meld cards up to 11 vh where the zone has room (they stopped at 7.6)
     var act=!G.roundOver&&G.turn===i;
     zones[side].push('<div class="rvz'+(act?" act":"")+'" data-seat="'+i+'" data-side="'+side+'" data-gm="'+fz.gm+'" style="--c:'+col+';--mcw:'+fz.cw+'vh;--lgw:'+fz.wl+'vh"><div class="rvzn"><span class="rd" style="background:'+col+'"></span>'+esc(q.name)+'</div>'+
       '<div class="rvmelds">'+(items.length?ms.map(function(m){ return UI.meldHTML(m,G,{cls:(ctx.flashMeld===m.id?"flash":"")}); }).join("")+gs.map(function(x){ return x.html; }).join(""):'<span class="empty">no melds</span>')+'</div></div>');
   });
-  var nd=G.discard.length, dcw=7, midW=wide-2*sideW-14, step=Math.min(4.4,Math.max(1.2,(midW-34)/Math.max(nd,1))), ml=-(dcw-step);
+  /* the discard pile: big cards (12 vh, they were 7) while the fan fits with almost half of every card showing; a long pile gets smaller cards, then a tighter fan */
+  var nd=G.discard.length, midW=wide-2*sideW-14, room=midW-20, dcw=Math.round(Math.max(7,Math.min(12,(midH-7)/1.42,room/(1+.45*Math.max(nd-1,0))))*10)/10;
+  var step=nd>1?Math.max(1.2,Math.min(dcw*.6,(room-dcw)/(nd-1))):0, ml=-(dcw-step), scw=Math.max(7,Math.min(10,dcw));
   var disc=nd?G.discard.map(function(c,i){ return UI.cardHTML(c,{cls:(ctx.pf!=null&&i>=ctx.pf?"pf ":"")+(ctx.flashCard===c.id?"flash":""),style:"margin-left:"+(i?ml:0)+"vh"}); }).join(""):'<span class="none">Discard pile is empty</span>';
   var cols=(cnt[1]||cnt[3]?"44vh":"0")+" minmax(0,1fr) "+(cnt[1]||cnt[3]?"44vh":"0");
   var rows=(cnt[2]?SIDE_H+"vh":"0")+" minmax(0,1fr) "+(cnt[0]?SIDE_H+"vh":"0");
@@ -109,7 +111,7 @@ function tvHTML(G,ctx){
     '<div id="rtable" class="rvgrid n'+n+'" style="grid-template-columns:'+cols+';grid-template-rows:'+rows+'">'+
     '<div class="rvside t" style="grid-area:'+(tall?'1/2/2/3':'1/1/2/4')+'">'+zones.t.join("")+'</div>'+
     '<div class="rvside l" style="grid-area:'+(tall?'1/1/4/2':'2/1/3/2')+'">'+zones.l.join("")+'</div>'+
-    '<div class="rvmid" style="grid-area:2/2/3/3"><div class="rvstock" style="--cw:6.4vh">'+UI.backHTML({label:G.stock.length?"":"EMPTY"})+G.stock.length+' in stock</div><div class="rvdisc" style="--cw:'+dcw+'vh">'+disc+'</div></div>'+
+    '<div class="rvmid" style="grid-area:2/2/3/3"><div class="rvstock" style="--cw:'+scw+'vh">'+UI.backHTML({label:G.stock.length?"":"EMPTY"})+G.stock.length+' in stock</div><div class="rvdisc" style="--cw:'+dcw+'vh">'+disc+'</div></div>'+
     '<div class="rvside r" style="grid-area:'+(tall?'1/3/4/4':'2/3/3/4')+'">'+zones.r.join("")+'</div>'+
     '<div class="rvside b" style="grid-area:'+(tall?'3/2/4/3':'3/1/4/4')+'">'+zones.b.join("")+'</div></div>';
 }
@@ -138,8 +140,8 @@ var PCSS=[
 "@supports (height:100dvh){.rvp .tbl{--tbl-h:clamp(20rem,calc(100dvh - 31rem),27rem)}.rvp .tbl[data-n=\"2\"]{--tbl-h:clamp(15rem,calc(100dvh - 37rem),21rem)}.rvp .tbl[data-n=\"5\"],.rvp .tbl[data-n=\"6\"],.rvp .tbl[data-n=\"7\"],.rvp .tbl[data-n=\"8\"]{--tbl-h:clamp(22rem,calc(100dvh - 28rem),29rem)}}",
 ".rvp .tz .meld{cursor:default}.rvp .tz .meld.fit{cursor:pointer}",
 ".rvp .pl{grid-area:p;display:flex;gap:8px;align-items:center;min-width:0;border-top:1px dashed var(--line-2,rgba(255,255,255,.2));margin-top:2px;padding:2px 4px 4px}",
-".rvp .stk{--cw:42px;font:var(--fw-ui-strong,700) var(--fs-micro,12px)/1.3 var(--font-ui,system-ui);color:var(--text-1,#d6efdf);flex:none}.rvp .stk .pc{display:block;margin:0 auto 4px}",
-".rvp .dp{--cw:42px;display:flex;align-items:flex-end;overflow-x:auto;padding:12px 6px 4px 2px;flex:0 1 auto;min-width:0}.rvp .dp .pc{margin-left:-23px}.rvp .dp .pc:first-child{margin-left:0}",
+".rvp .stk{--cw:48px;font:var(--fw-ui-strong,700) var(--fs-micro,12px)/1.3 var(--font-ui,system-ui);color:var(--text-1,#d6efdf);flex:none}.rvp .stk .pc{display:block;margin:0 auto 4px}",
+".rvp .dp{--cw:48px;display:flex;align-items:flex-end;overflow-x:auto;padding:12px 6px 4px 2px;flex:0 1 auto;min-width:0}.rvp .dp .pc{margin-left:-26px}.rvp .dp .pc:first-child{margin-left:0}",
 ".rvp .dscbtn[hidden]{display:none}",
 ".rvp .dp .none{font-size:var(--fs-micro,12px);color:var(--text-2,#c9e6d5)}",
 ".rvp .hd .none{font-size:var(--fs-sm,14px);color:var(--text-2,#c9e6d5);padding:14px 8px;text-align:center}",
@@ -148,7 +150,7 @@ var PCSS=[
 ".rvp .acts .bg-btn .bg-ico{width:1.1em;height:1.1em}",
 "@media (orientation:portrait) and (max-width:36em){.rvp .acts .bg-btn .bg-ico{display:none}.rvp .acts{gap:.375rem}}",   /* four short labels fit one row at 390 px without their icons */
 ".rvp .acts .wait{font:var(--fw-ui,600) var(--fs-sm,13px)/1.3 var(--font-ui,system-ui);color:var(--text-2,#cfe9da)}",
-".rvp .hd{--cw:52px;display:flex;flex-wrap:wrap;justify-content:center;padding:16px 20px 6px 4px;gap:8px 0}.rvp .hd .pc{margin-right:-15px}",
+".rvp .hd{--cw:52px;display:flex;flex-wrap:wrap;justify-content:center;padding:16px calc(var(--cw)*.29 + 5px) 6px 4px;gap:8px 0}.rvp .hd .pc{margin-right:calc(var(--cw)*-.29)}",   /* fitPhone sets --cw: the hand as big as two rows allow */
 ".rvp .lg{font:var(--fw-body,500) var(--fs-micro,12px)/1.45 var(--font-ui,system-ui);color:var(--text-2,#b5d8c3);min-height:2.5rem}",
 ".rvp .sc{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;font:var(--fw-ui,600) var(--fs-micro,12px)/1.2 var(--font-ui,system-ui)}.rvp .sc span.pl2{display:inline-flex;align-items:center;gap:.4rem;min-height:1.75rem;background:var(--ink-2,rgba(0,0,0,.35));border-radius:var(--r-pill,99px);padding:.2rem .7rem;box-shadow:inset 0 0 0 2px var(--cc,transparent);color:var(--text-1,#fff)}.rvp .sc span.pl2.me{box-shadow:inset 0 0 0 2px var(--gold-200,#ffd84a)}.rvp .sc span.pl2 b{color:var(--gold-100,#ffd84a)}",
 ".rvp .sheet .bg-score td,.rvp .sheet .bg-score th{font-size:var(--fs-sm,13px)}",
@@ -222,7 +224,10 @@ function phoneRender(root,st,ctx){
   }
   h+='</div>';
   root.innerHTML=h;
-  UI.fitZones(root,{max:2.5,min:1.7});
+  UI.fitZones(root,{max:3.4,min:1.7});
+  root.__n=G.players.length; fitPhone(root);
+  if(!root.__fitR){ root.__fitR=1; var refit=function(){ if(root.querySelector("#rvh")) fitPhone(root); }; g.addEventListener("resize",refit);
+    if(g.ResizeObserver) new ResizeObserver(refit).observe(document.body); }   // the first-player bar comes and goes above the table: fit again when the page's height changes
   if(mvOn){   // the move arrows sit centred under the selected card (dimmed at the ends of the hand)
     var hmv=root.querySelector("#rvmv"), bar=root.querySelector("#rvmvp"), sc=root.querySelector("#rvh .pc.sel"), ix=shown.map(function(c){ return c.id; }).indexOf(one.id), bb=bar.querySelectorAll("button");
     bb[0].setAttribute("aria-disabled",ix<=0?"true":"false"); bb[1].setAttribute("aria-disabled",ix>=shown.length-1?"true":"false");
@@ -274,6 +279,21 @@ function phoneRender(root,st,ctx){
   if(!root.__peek){ root.__peek=true; UI.enablePeek(root); }
   if(!root.__drag){ root.__drag=true; UI.enableDragSort(root,"#rvh",function(ids){ if(root.__reorder) root.__reorder(ids); }); }
   root.__reorder=function(ids){ ui.order=ids; ui.sort="custom"; phoneRender(root,st,ctx); };
+}
+/* an upright phone: the hand as big as two rows allow (cards up to 80 px; they were 52), and the table a little shorter when that keeps the whole hand on the
+   screen (it was below the bottom edge once the first-player bar and the score chips sat above the table). A phone on its side keeps the layout of play.html */
+function fitPhone(root){
+  var hd=root.querySelector("#rvh"), tbl=root.querySelector("#rvt"), n=root.__n||4; if(!hd||!tbl||typeof getComputedStyle==="undefined") return;
+  hd.style.removeProperty("--cw"); hd.style.removeProperty("width"); tbl.style.removeProperty("--tbl-h");
+  if(!(g.matchMedia&&g.matchMedia("(orientation: portrait)").matches)) return;
+  var box=hd.parentNode, cards=hd.querySelectorAll(".pc"), k=cards.length, pl=parseFloat(getComputedStyle(hd).paddingLeft)||0, W=(box?box.clientWidth:0)-pl-5-2, rows, per, c, cw;   // the hand shrinks to its cards: the room is its box's width; the right padding is .29 of a card + 5 px
+  if(k&&W>0){
+    for(rows=1;rows<=3;rows++){ per=Math.ceil(k/rows); c=Math.floor(W/(per*.71+.29)); if(c>=(rows===1?60:rows===2?50:0)) break; }
+    cw=Math.max(52,Math.min(rows===1?80:70,c)); hd.style.setProperty("--cw",cw+"px");
+    if(rows>1&&c>=52) hd.style.width=Math.ceil(per*.71*cw+.29*cw+5+pl+1)+"px";   // even rows (4 + 3, not 6 + 1)
+  }
+  var rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16, over=hd.getBoundingClientRect().bottom+(g.scrollY||0)-(g.innerHeight||0)+4;
+  if(over>0){ var h=Math.max(rem*(n<=2?14:n<=4?17:20),tbl.offsetHeight-over); if(h<tbl.offsetHeight-1){ tbl.style.setProperty("--tbl-h",Math.round(h)+"px"); UI.fitZones(root,{max:3.4,min:1.7}); } }
 }
 function resetUI(){ ui.sel={}; ui.pf=null; ui.busy=false; }
 function unbusy(){ ui.busy=false; }
