@@ -91,6 +91,7 @@ export function moodSky(ctx,M,hi){
       if(y>Y1) cB.copy(midB).lerp(top,t); else cB.copy(horB).lerp(midB,Math.min(1,Math.max(0,y/Y1+0.15))); col.lerp(cB,0.85*ws); }
     C.setXYZ(i,col.r,col.g,col.b); }
   C.needsUpdate=true; if(NT) return;
+  { const v=sky.parent&&sky.parent.getObjectByName("mx-view"), n=v&&v.geometry.userData.night; if(n) v.geometry.setDrawRange(n,Infinity); }   /* (under a sky that still glows the night band behind the city stood as a black panel with upright ends) */
   skyShade(sky,{sun:[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.pano,hi:!!hi,cov:M.cov,tint:M.tint}});
 }
 
