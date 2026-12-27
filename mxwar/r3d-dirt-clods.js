@@ -12,8 +12,10 @@ function rng(seed){ let t=seed>>>0; return ()=>{ t=(t+0x6D2B79F5)>>>0; let x=Mat
 /* smooth noise on a lattice of p x p cells that wraps, added to h (amp: its height) */
 function lattice(h,W,p,amp,rnd){ const T=new Float32Array(p*p); for(let k=0;k<T.length;k++) T[k]=rnd()-0.5; const X=new Int32Array(W), X1=new Int32Array(W), U=new Float32Array(W); for(let i=0;i<W;i++){ const x=i/W*p, a=x|0, f=x-a; X[i]=a%p; X1[i]=(a+1)%p; U[i]=f*f*(3-2*f); }
   for(let j=0;j<W;j++){ const r0=X[j]*p, r1=X1[j]*p, v=U[j], o=j*W; for(let i=0;i<W;i++){ const a=T[r0+X[i]], c=T[r0+X1[i]], d=T[r1+X[i]], e=T[r1+X1[i]], u=U[i], q=a+(c-a)*u, s=d+(e-d)*u; h[o+i]+=amp*(q+(s-q)*v); } } }
-const K0={seed:31337,groups:1.4,singles:2.6,crumbs:2.0,size:0.80,hi:1.35,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.22,ao:1.0,shadow:0.9,tone:0.16,base:0.80,ct:1.12,cr:0.50,crt:1.0,enc:3.0,fl:0.25};   /* (the lead, 133: from a race camera 20 m up the old groups, 30 cm of crowns and black holes, were a reptile's skin: fine loam now, clods of 2 to 8 cm lying loose, their shade soft: size 1.25 -> 0.66, ambient 0.10 -> 0.22)
-   (then: the fine loam kept, clods of 2 to 10 cm and no crowns of 30 cm, but half as many groups again, a little taller and paler on top, and patches of their own tone: from 20 m up the floor was suede, fine contrast 0.023 at 15 - 40 m and 0.034 near; now 0.044 and 0.052) */   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees)
+const K0={seed:31337,groups:1.4,singles:1.8,crumbs:2.0,size:0.80,hi:1.35,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.22,ao:0.85,shadow:0.9,tone:0.16,base:0.80,ct:1.0,cr:0.6,crt:1.0,enc:3.0,fl:0.25,irr:1.7,tilt:1.7,fists:1.0};   /* (the lead, 133: from a race camera 20 m up the old groups, 30 cm of crowns and black holes, were a reptile's skin: fine loam now, clods of 2 to 8 cm lying loose, their shade soft: size 1.25 -> 0.66, ambient 0.10 -> 0.22)
+   (then: the fine loam kept, clods of 2 to 10 cm and no crowns of 30 cm, but half as many groups again, a little taller and paler on top, and patches of their own tone: from 20 m up the floor was suede, fine contrast 0.023 at 15 - 40 m and 0.034 near; now 0.044 and 0.052)
+   (the fresh eyes, round 9: a pebble beach, flat lens-shaped stones all of one size with the same beige top. Now fewer singles, a few fists of 7 - 12 cm lying alone in the crumbs they shed (fists),
+   outlines broken (irr), the crowns tilted every way so that some catch the lamp and some do not (tilt), a darker clod beside a paler one (ct, cr), the black where two touch a little softer (ao)) */   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees)
    (the fresh eyes, round 4: the clods were PALE FLAKES on dark ground, 2 - 3 times its colour: wood chips. Now the same soil, a little paler on top (1.15 - 1.70 of 0.80), taller, the lamp's side lit and a long shadow behind:
    the light carries the shape, and twice the crumbs of 1 - 2 cm lie between. Round 6: a third of the tile was black (light under a quarter of the middle): a leopard's print of flakes on holes.
    Now the sky fills the shade (amb 0.20, shadow 0.82, occlusion 0.7): black only in the crevices where clods touch (5 - 8 %), the shadow side and the cast shadow a grey that shows the clod is piled, the clods a little bigger and the crumbs fewer) */
@@ -28,8 +30,8 @@ export function* clodFieldSteps(W,L,o){
   for(let k=0;k<N;k++){ H[k]+=0.0012*(rnd()-0.5); T[k]*=P.base*(1+0.10*(rnd()-0.5)); }
   /* one clod: an irregular outline (harmonics), a crown that is flat and tilted, a steep flank; it sits on whatever is below it. slab: a broken piece of crust, straight sides */
   const clod=(x,y,r,slab,tk)=>{
-    const hi=r*(0.42+0.40*rnd())*P.hi, el=0.70+0.55*rnd(), an=rnd()*6.283, ca=Math.cos(an), sa=Math.sin(an), tx=(rnd()-0.5)*0.6, ty=(rnd()-0.5)*0.6, tn=(P.ct+P.cr*rnd())*(tk||1), flat=rnd()<P.fl, hrt=hi/r*0.5;
-    const hm=[rnd()*6.283,rnd()*6.283,rnd()*6.283], am=[0.10+0.10*rnd(),0.06+0.08*rnd(),0.04*rnd()], ch=hm.map(Math.cos), sh2=hm.map(Math.sin);   /* (sin(n a + h) = sin(n a) cos h + cos(n a) sin h) */
+    const hi=r*(0.42+0.40*rnd())*P.hi, el=0.70+0.55*rnd(), an=rnd()*6.283, ca=Math.cos(an), sa=Math.sin(an), tx=(rnd()-0.5)*0.6*P.tilt, ty=(rnd()-0.5)*0.6*P.tilt, tn=(P.ct+P.cr*rnd())*(tk||1), flat=rnd()<P.fl, hrt=hi/r*0.5;
+    const hm=[rnd()*6.283,rnd()*6.283,rnd()*6.283], am=[(0.10+0.10*rnd())*P.irr,(0.06+0.08*rnd())*P.irr,0.04*rnd()*P.irr], ch=hm.map(Math.cos), sh2=hm.map(Math.sin);   /* (sin(n a + h) = sin(n a) cos h + cos(n a) sin h) */
     const ns=slab?5+(rnd()*3|0):0, co=[], si=[]; if(slab){ const a0=rnd()*6.283; for(let i=0;i<ns;i++){ const a=a0+(i+0.6*(rnd()-0.5))/ns*6.283, d=0.78+0.22*rnd(); co.push(Math.cos(a)/d); si.push(Math.sin(a)/d); } }
     const R=r*1.35, i0=Math.floor((x-R)/m), i1=Math.ceil((x+R)/m), j0=Math.floor((y-R)/m), j1=Math.ceil((y+R)/m), b0=H[wr(Math.round(y/m))*W+wr(Math.round(x/m))];
     for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const dx=i*m-x, dy=j*m-y, qx=(dx*ca+dy*sa)*el, qy=(-dx*sa+dy*ca)/el; let t;
@@ -48,6 +50,9 @@ export function* clodFieldSteps(W,L,o){
   yield "clods:groups";
   /* single clods and slabs over the open ground */
   const nS=Math.round(A*76*P.singles); for(let q=0;q<nS;q++){ const r=(0.009+0.030*Math.pow(rnd(),2.2))*size; clod(rnd()*L,rnd()*L,r,rnd()<0.2*P.slabs&&r>0.02); }
+  /* fists: a few clods of 7 - 12 cm lying alone, some of them broken crust, each with the crumbs it shed round it */
+  const nF=Math.round(A*3.0*(P.fists||0)); for(let q=0;q<nF;q++){ const fx=rnd()*L, fy=rnd()*L, r=0.035+0.025*rnd(); clod(fx,fy,r,rnd()<0.35);
+    const nc=6+(rnd()*9|0); for(let c=0;c<nc;c++){ const a=rnd()*6.283, d=r*(1.15+1.4*rnd()); clod(fx+Math.cos(a)*d,fy+Math.sin(a)*d,(0.004+0.007*rnd())*P.size*1.25,false); } }
   /* crumbs of 1 - 3 cm everywhere, thicker round the groups' edges (thrown last: they lie on the clods too) */
   const nC=Math.round(A*840*P.crumbs); for(let q=0;q<nC;q++){ const r=(0.0045+0.0085*Math.pow(rnd(),1.5))*size; clod(rnd()*L,rnd()*L,r,false,P.crt); }
   yield "clods:crumbs";
