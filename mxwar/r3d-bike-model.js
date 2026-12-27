@@ -13,6 +13,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
 import {OLD,twinShock,dressAir,dressTank,dressDrum,dressPipe} from "./r3d-olddays.js";   /* the old seasons (1972-1999): twin shocks, finned cylinder, round tank, drum brakes */
+import {eraBike,eraFar} from "./r3d-era-bike.js";   /* the whole bike of an older season (1974 to 2009), built with this file's helpers (eraKit below) */
 
 const PI=Math.PI, TAU=PI*2;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -675,11 +676,14 @@ export function buildBike(d,tv){
   if(CACHE[key]) return CACHE[key];
   TV=tv; try{ return (CACHE[key]=buildBikeParts(d)); } finally{ TV=false; }
 }
+/* the helpers and tables the older seasons' bikes are built with (r3d-era-bike.js) */
+const eraKit=()=>({THREE,V,Builder,withMat,Tm,fromAxis,sweep,loft,boxLoft,superSec,blob,cyl,rod,lathe,Zaxis,sheet,beam,across,seatRow,fendTop,fendLow,pick,pickv,tyreGeo,addKnobs,TYRE_F,TYRE_R,strip2,box3,orient,makeGeo,guardSheet,MAT,rec:K,BIKE,KICK,CTL,PLATE,BARS,FRK,HDR,SPAR,CRDL,axisPt,forkPt,UA,NF,RAKE,ARM,PIVOT,FA,RA,WR,shockNow:shockBuild});
 function buildBikeParts(d){
+  const era=eraBike(eraKit(),d,TV,OLD.cur().year); if(era) return era;   /* (an older season rides its own bike) */
   const o={body:bodyBuild(d),steer:steerBuild(d),fork:forkBuild(d),swing:swingBuild(d),shock:shockBuild(d),wheelF:wheelBuild(d,false),wheelR:wheelBuild(d,true)};
   return o;
 }
-export function buildFarBike(){ return CACHE.far||(CACHE.far=farBuild()); }
+export function buildFarBike(){ const k="far"+OLD.tag(); return CACHE[k]||(CACHE[k]=eraFar(eraKit(),OLD.cur().year)||farBuild()); }
 export function triCount(g){ return (g.index?g.index.count:g.attributes.position.count)/3; }
 export {Tm,rod,sweep as sweepTube,Zaxis,SHOCK_L,ARM};
 /* brief 116: the controls' pivots (CTL, brief 115: the levers and the throttle turn about them in the shader) were measured at the bars' old place: they move with the bars. (typeof: a build without brief 115 has no CTL) */
