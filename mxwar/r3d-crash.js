@@ -17,7 +17,7 @@
    the pose and the speed he is drawn with; the kind says how he is thrown), and what follows starts from exactly how he lies: r3d-getup.js (rolls over, hands down, a knee under him, up through the legs, walks, lifts the bike). Both hand over the drawn joints J
    (crashsim.js) that r3d-rider-pose.js poseJoints() draws. Bike frame: +X forward, +Y up, +Z right, order YZX. */
 import {newSim,simStart,simRun,simAt,simBike,simBit,bikeTab,BPTS,NJ} from "./crashsim.js";
-import {planRise,riseAt,lieAt,planWalk,walkAt,endStance,planLift,liftOf,liftAt} from "./r3d-getup.js";
+import {planRise,riseAt,lieAt,planWalk,walkAt,endStance,planLift,liftOf,liftAt,keepAbove} from "./r3d-getup.js";
 const PI=Math.PI, TAU=2*PI, G=9.8;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, sst=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }, lerp=(a,b,t)=>a+(b-a)*t;
 export const KINDS=["lowside","highside","bars","case","whoops","tangle","tip","slam"];   /* (slam, brief 98: over-jumped, down flat and hard: the bike bottoms, bucks and throws him over the front. Only a fall with that reason: choose() never picks it) */
@@ -282,7 +282,7 @@ export function styleOf(ck,sev,out){ if(ck==="tip"||(ck==="lowside"&&sev<0.45)||
 /* brief 100 (the CEO: "show them kick starting the bike"): THE KICK-START on the hold's clock. After the bike is up (t4) he swings his leg over it (sw), stands astride with his left foot on the dirt and the right boot on the kick lever's foot bar (pre: he flips the bar out), then
    n strokes: prep (the hips rise on the left leg), drive (the hips drop, the boot rides the lever down: the lever's bottom is kBt), return (the lever springs back); after a failed stroke he bends over the bars and catches his breath (breath); the last stroke fires the engine (tf): a puff, the bike shivers,
    two blips, the lever is tucked in, the left foot goes to its peg, a glance over the shoulder (post), then he rides on (t6, the old riding pose) at exactly the model's moment (down). The times are the sound's too (kickInfo). Quick bounce-up falls kick once in about 1.4 s, the others take 2.2 s or more; the time is taken from the lying first, then a quicker walk, never from the hold. */
-const KSTY={fast:{sw:0.46,pre:0.0,prep:0.17,drive:0.14,ret:0.16,post:0.76,bre:0.18,kmin:1.4},normal:{sw:0.60,pre:0.25,prep:0.28,drive:0.20,ret:0.22,post:1.0,bre:0.34,kmin:2.2},slow:{sw:0.70,pre:0.35,prep:0.30,drive:0.22,ret:0.24,post:1.05,bre:0.52,kmin:2.2}};
+const KSTY={fast:{sw:0.60,pre:0.0,prep:0.17,drive:0.14,ret:0.16,post:0.76,bre:0.18,kmin:1.4},normal:{sw:0.78,pre:0.25,prep:0.28,drive:0.20,ret:0.22,post:1.0,bre:0.34,kmin:2.2},slow:{sw:0.92,pre:0.35,prep:0.30,drive:0.22,ret:0.24,post:1.05,bre:0.52,kmin:2.2}};
 const breathOf=(i,KS,sev)=>KS.bre*(0.4+0.9*sev)*(i>1?1.25:1);
 function kTotal(n,KS,sev){ let k=KS.sw+KS.pre+KS.post; for(let i=0;i<n;i++){ k+=KS.prep+KS.drive; if(i<n-1) k+=KS.ret+breathOf(i+1,KS,sev); } return k; }
 /* how many strokes: one for about half of the falls, two for about a third, three or four for the rest; harder falls and long holds more (the stable hash, never Math.random) */
@@ -333,7 +333,7 @@ const _s={b:{},r:{},J:new Float64Array(NJ)}, _Jf=new Float64Array(NJ);
    r.kseat (sits down), r.kleft (the left foot leaves the dirt for its peg), r.kgl (a glance over his shoulder), r.kbl (the throttle blips 0..1, for the sound and the bike's rock), r.kn (the stroke now: 1..4, 0 none) and the bike's lean, dip, pitch and rock (b.klean, b.kdip, b.kpitch, b.kroll) */
 const KUP=0.015, KDN=0.025;
 function kickFill(P,L,t,r,b){
-  const n=L.n, tS=L.tS, tf=L.tf, pk=Math.max(0.3,L.post), sw=sst(L.t4,tS,t); r.ksw=sw;
+  const n=L.n, tS=L.tS, tf=L.tf, pk=Math.max(0.3,L.post), sw=clamp((t-L.t4)/Math.max(0.05,tS-L.t4),0,1); r.ksw=sw;   /* (the swing in even time: the pose eases each of its parts itself (r3d-rider-pose.js poseKick); eased twice the boot went over the seat at 10 m/s; and the swing takes 0.6..0.9 s: crash physics 2026-12-27) */
   let s=0, kh=0, kb=0, dr=0;
   r.kn=0; r.kfoot=0; r.kleft=0; r.kseat=0; r.kgl=0; r.kbl=0;   /* (the pooled sample object is shared by every fallen rider: nothing may be left over from another rider's phase) */
   r.kf=n>0?sst(tS-0.05,tS+0.18,t):0; if(!n) r.kfoot=1;
@@ -378,11 +378,13 @@ export function sample(P,L,t,m){
   if(!out&&t>=L.t4&&t<L.t6){ r.mode="kick"; kickFill(P,L,t,r,b); } else if(!out&&t>=L.t6) r.mode="ride";
   bikeMat(P,b,t,m);
   const H=P.hand, sp=H&&H.dn>0&&t<0.2?H.dn*(1-sst(0,0.2,t)):0; b.cmp=sp; if(sp>0) m[13]-=sp;   /* (THE SPRINGS as he goes down: the frame starts as low as the riding picture had it, its forks and shock as far in (b.cmp, drawn by the view), and both come out as his weight leaves the pegs; the wheels stay where the falling bike has them) */
+  if(r.mode==="kick"){ const st=sst(0,0.35,r.ksw), xL=0.02-0.12*st, zL=-0.62+0.38*st; r.kgy=W.gy?W.gy(m[12]+m[0]*xL+m[8]*zL,m[14]+m[2]*xL+m[10]*zL):null; }   /* (the dirt under his LEFT boot, which stands beside the bike: r3d-rider-pose.js poseKick plants it there) */
   if(r.mode==="kick"||r.mode==="ride"){ r.dd=b.dd; r.lat=b.lat; r.hy=1; return _s; }
-  if(t<=P.rest||!P.ready){ simAt(P.S,t,_Jf); W.map(_Jf[0],_Jf[2],_o); mapJ(_Jf,_o,_Jf[0],_Jf[2],P.gnd(_Jf[0],_Jf[2]),J); if(sp>0) for(let k=0;k<10;k++) J[P3J[k]+1]-=sp; r.dd=_Jf[0]; r.lat=_Jf[2]; r.hy=J[1]-_o.py; return _s; }
+  if(t<=P.rest||!P.ready){ simAt(P.S,t,_Jf); W.map(_Jf[0],_Jf[2],_o); mapJ(_Jf,_o,_Jf[0],_Jf[2],P.gnd(_Jf[0],_Jf[2]),J); if(sp>0) for(let k=0;k<10;k++) J[P3J[k]+1]-=sp; if(W.gy) keepAbove(J,W.gy); r.dd=_Jf[0]; r.lat=_Jf[2]; r.hy=J[1]-_o.py; return _s; }
   if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); if(!out&&L.t1-P.rest>2.4){ /* (a longer lie: he stirs, gets an elbow under him, sinks back once: 2026-12-26) */ const u=(t-P.rest-0.7)/Math.min(1.9,L.t1-P.rest-1.0); if(u>0&&u<1) riseAt(P,Math.pow(Math.sin(PI*u),2)*0.5*P.G.uA,J,t); } }
   else if(t<L.t2){ r.mode="rise"; riseAt(P,(t-L.t1)/(L.t2-L.t1),J,t); }
   else { if(!P.W||P.Wk!==P._lk) plan2(P,L,out); if(t<L.t3){ r.mode="walk"; walkAt(P,t,J,false); } else if(out){ r.mode="stand"; walkAt(P,t,J,true); } else { r.mode="lift"; liftAt(P,t,m,J); } }
+  keepAbove(J,W.gy);   /* (nothing of him in the dirt: r3d-getup.js) */
   { const dx=J[0]-P.wx, dz=J[2]-P.wz, c=Math.cos(P.wth), n=Math.sin(P.wth); r.dd=P.rdd+dx*c+dz*n; r.lat=P.rll-dx*n+dz*c; r.hy=J[1]-W.gy(J[0],J[2]); }
   return _s;
 }

@@ -1961,7 +1961,7 @@ function create0(host,hooks){
       r.pos.set(bx,gy+1,bz); r.th=thB; c.rD=c.bD; c.rL=latB; crashState(i,c,t,bx,gy,bz,thB,bx,gy+1,bz); return; }
     if(q.mode==="kick"){   /* brief 100: THE KICK-START: astride the leaning bike, the boot on the lever, the hips rise and drop; the lever and its foot bar are drawn from the same stroke (r3d-bike.js kickCode) */
       if(FX.kickPuff&&c.kfx<3){ const pp=Math.max(0.2,(L.post||0.5)-0.03), tn=c.kfx===0?L.tf:L.tf+(c.kfx===1?0.16:0.34)*pp; if(t>=tn){ const e=be, lx=-0.66, ly=0.80, lz=0.15; FX.kickPuff(e[0]*lx+e[4]*ly+e[8]*lz+e[12],e[1]*lx+e[5]*ly+e[9]*lz+e[13],e[2]*lx+e[6]*ly+e[10]*lz+e[14],e[0],e[2],c.kfx); c.kfx++; } }   /* the exhaust's puffs: the bang and the two blips */
-      const kk=KK; kk.sw=q.ksw; kk.ks=q.ks; kk.kf=q.kf; kk.kh=q.kh; kk.kb=q.kb; kk.kfoot=q.kfoot; kk.kseat=q.kseat; kk.kleft=q.kleft; kk.kgl=q.kgl; kk.gy=gy;
+      const kk=KK; kk.sw=q.ksw; kk.ks=q.ks; kk.kf=q.kf; kk.kh=q.kh; kk.kb=q.kb; kk.kfoot=q.kfoot; kk.kseat=q.kseat; kk.kleft=q.kleft; kk.kgl=q.kgl; kk.gy=q.kgy!=null?q.kgy:gy;
       poseRider(R,i,BM,{kk:kk,kc:kickCode(q.ks,q.kf),compR:S.b.kdip*1.3,compF:S.b.kdip*0.5,lean:bn.roll,stand:0,dab:0,crouch:0,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR}); shadowAt(R,i*2,bx,gy,bz,thB,2.1,0.9,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
       r.pos.set(bx,gy+1,bz); r.th=thB; c.rD=c.bD; c.rL=latB; crashState(i,c,t,bx,gy,bz,thB,bx,gy+1,bz,L,q); return; }
     /* falling, lying, getting up, walking, lifting: his drawn joints (S.J) */
