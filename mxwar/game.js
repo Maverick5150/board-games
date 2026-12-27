@@ -1132,6 +1132,7 @@ function realTop(k){ return G.roster.map(function(id){ return G.riders[id]; }).f
 function setBtn(b,text,ic){ b.innerHTML=(ic?icon(ic):"")+esc(text); }
 $("goBtn").addEventListener("click",function(){
   if(!G||busy) return;
+  try{ if(MX.GateHold&&MX.GateHold.warm&&!ui.goSim&&want3D()){ var wc=G.cal[Math.min(G.ri,G.cal.length-1)]; MX.GateHold.warm(wc,{series:G.series,year:G.year,round:wc.n||(G.ri+1)}); } }catch(e){}   /* (the round's loading picture is chosen and fetched while the line-up card is still up) */
   if(G.over){ openWin(); return; }
   if(lineupDue()){ var t=$("goBtn").textContent.trim(); if(qlOn()) t=goWord(); preRound(ui.goSim?simNow:enterRace,t||"To the gate"); return; }
   if(ui.goSim){ simNow(); return; }
@@ -1284,7 +1285,7 @@ function gateWait3D(){ return race3D()?Math.max(0,v3relT+GATE3D-Date.now()):0; }
 function holdUI(){
   var fr=!!(!hold3D()&&race3D()&&V3.fresh&&V3.fresh()), on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&(hold3D()||fr)); if(fr){ clearTimeout(holdUI.t); holdUI.t=setTimeout(holdUI,90); }   /* (fr: the first pictures are still being drawn) */
   if(on!==document.body.classList.contains("mx-3dhold")) document.body.classList.toggle("mx-3dhold",on);
-  if(on){ var t=$("v3holdT"), w=ui.rc.phase==="gate"?"The riders roll up to the gate":"The 3D race is getting ready"; if(t&&t.textContent!==w) t.textContent=w; if(window.MXWar&&MXWar.GateHold){ var cl=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}; MXWar.GateHold.cal($("v3hold"),cl,G.series==="mx"); } }
+  if(on){ var t=$("v3holdT"), w=ui.rc.phase==="gate"?"The riders roll up to the gate":"The 3D race is getting ready"; if(t&&t.textContent!==w) t.textContent=w; if(window.MXWar&&MXWar.GateHold){ var cl=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}; MXWar.GateHold.cal($("v3hold"),cl,G.series==="mx",{series:G.series,year:G.year,round:cl.n||(G.ri+1)}); } }
 }
 function driveSoon(){ var my=gen; setTimeout(function(){ if(my===gen&&G&&!busy&&!setupShown()&&ui.view==="race") drive(); },0); }   /* (after the current task: never inside a render) */
 /* the GPU went away (a lost WebGL context) or the device is too slow at the lowest quality: the race goes on on the 2D track, from where the clock is */
@@ -1657,6 +1658,7 @@ function riders3D(){
   var key=gen+"|"+raceId(rc)+"|"+rc.o.len; if(ui.trk3===key) return;
   ui.trk3=key;
   var c=G.cal[Math.min(G.ri,G.cal.length-1)], red=redId();
+  try{ if(MX.GateHold&&MX.GateHold.warm) MX.GateHold.warm(c,{series:G.series,year:G.year,round:c.n||(G.ri+1)}); }catch(e){}   /* (the loading picture of this round, chosen and fetched before the 3D build keeps the thread busy: gatehold.js) */
   var o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,len:rc.o.len,lapT:rc.tm.p||realLap(),rl:rc.tm.rl?1:0,night:night3D(),ruts:G.o&&G.o.ruts==='on'?undefined:'off',season:function(){ return G; },
     riders:rc.r.map(function(p,s){ var R=G.riders[seatId(s)], m=A.mk(R.bike); return {s:s,color:m[0],accent:m[0]==="#f2f4f8"?"#183a8c":(m[1]==="#0b0a12"?"#16161c":"#f2f2f6"),num:R.plate,name:R.name,dev:MX.Season.styDev(G,R.name),red:R.id===red,me:R.kind==="human"}; })};
   if(TRK&&!(beatRace()&&rc.phase!=="gate"&&ui.bRan===rc)) TRK.setLive(false);   /* (mxbeat: once its clock has run on screen after the drop a beat race never waits) the view's build takes a few tasks and its warm a few seconds: the race clock waits (trackShow starts it again once the picture is ready) */
