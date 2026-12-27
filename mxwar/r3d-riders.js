@@ -253,6 +253,7 @@ export function createRiders(list,opts){
   grp.userData.R=R;   /* (r3d-look.js: the shadows under the bikes are thrown by the riders as drawn) */
   /* scratch */
   R._m=new THREE.Matrix4(); R._q=new THREE.Quaternion(); R._e=new THREE.Euler(0,0,0,"YZX"); R._v=new THREE.Vector3(); R._s=new THREE.Vector3(1,1,1);
+  R.pinHi=new Uint8Array(n);   /* (N4: R.pinHi[i]=1 keeps rider i on the full model) */
   R.helmOff=U.uHelmOff.value;   /* (N4: R.helmOff[i]=1 takes rider i's helmet off his head for the fight scene) */
   R.G=G;   /* (the apparel's uniforms: the cloth sheet, the gear atlas) */
   return R;
@@ -401,7 +402,8 @@ export function commit(R,cam,dt,hp){
     else score=i;
     if(R.me[i]) score*=0.3;
     if(R.lod[i]===1) score-=1.5;   /* brief 91 round 1: a rider who has the full model keeps it unless another is at least 1.5 m nearer (a row is 1 m apart; the camera moving along it must not swap them) (a standing row: every rider about as far from the lens, the choice flipped with every tiny move: numbers and helmet stripes popped on and off) */
-    if(R.force===i) score=-1e3;   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
+    if(R.force===i) score=-1e3;
+    if(R.pinHi&&R.pinHi[i]) score=-2e3-i;   /* (N4: the two men in a fight always have the full model: their helmets come off, their faces are seen) */   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
     order.push(i,score); }
   /* sort the (index, score) pairs by score (n is at most 40) */
   const k=order.length/2, idx=[]; for(let j=0;j<k;j++) idx.push(j); idx.sort((a,b)=>order[a*2+1]-order[b*2+1]);

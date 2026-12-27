@@ -22,7 +22,7 @@ export function createFightProps(THREE,o){
       T.p.push(x*cr-y*sr+ox,x*sr+y*cr+oy,z+oz); T.n.push(nx*cr-ny*sr,nx*sr+ny*cr,nz); T.c.push(c[0],c[1],c[2]); } }
   /* the plain head (local frame: origin the helmet's middle, +x forward, +y up, +z right) */
   function headT(skinHex,hairHex,longHair,flush){
-    const T=newT(), sk=rgb(skinHex), fl=[lerp(sk[0],0.62,flush),lerp(sk[1],0.20,flush),lerp(sk[2],0.16,flush)], dk=rgb(0x2a1a14), hr=rgb(hairHex), lip=[lerp(fl[0],0.55,0.5),lerp(fl[1],0.16,0.5),lerp(fl[2],0.16,0.5)], ear=[fl[0]*0.94,fl[1]*0.86,fl[2]*0.84];
+    const T=newT(), sk=rgb(skinHex,0.78), fl=[lerp(sk[0],0.62,flush),lerp(sk[1],0.20,flush),lerp(sk[2],0.16,flush)], dk=rgb(0x2a1a14), hr=rgb(hairHex), lip=[lerp(fl[0],0.55,0.5),lerp(fl[1],0.16,0.5),lerp(fl[2],0.16,0.5)], ear=[fl[0]*0.94,fl[1]*0.86,fl[2]*0.84];
     add(T,sph,0.098,0.115,0.082,0.004,-0.012,0,0,fl);                       /* the skull */
     add(T,sph,0.062,0.050,0.058,0.046,-0.078,0,0,fl);                       /* the jaw and chin */
     add(T,sphS,0.020,0.024,0.018,0.098,-0.020,0,0,[fl[0]*0.97,fl[1]*0.90,fl[2]*0.88]);   /* the nose */
@@ -32,6 +32,7 @@ export function createFightProps(THREE,o){
     add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,0.080,0,ear); add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,-0.080,0,ear);   /* the ears */
     add(T,sphS,0.046,0.070,0.044,-0.010,-0.135,0,0,[fl[0]*0.96,fl[1]*0.88,fl[2]*0.86]);   /* the neck */
     add(T,cap,0.104,0.119,0.088,-0.012,0.006,0,0.30,hr);                     /* the hair: a cap, the front lifted, the back down to the nape */
+    add(T,sphS,0.040,0.030,0.036,0.030,0.108,0.020,0.0,hr); add(T,sphS,0.040,0.030,0.036,-0.040,0.100,-0.030,0.0,hr); add(T,sphS,0.036,0.030,0.040,0.0,0.090,0.062,0.0,hr); add(T,sphS,0.036,0.030,0.040,-0.010,0.090,-0.062,0.0,hr);   /* (tufts: the hair is not a smooth cap) */
     add(T,sph,longHair?0.056:0.0001,longHair?0.075:0.0001,longHair?0.074:0.0001,-0.058,-0.050,0,0,hr);   /* (longer at the back) */
     return T; }
   /* a helmet lying about: a dome in the team's colour, a peak, a chin bar, the dark eye port */
@@ -43,24 +44,24 @@ export function createFightProps(THREE,o){
     add(T,box,0.012,0.010,0.100,0.150,0.026,0,0,wh);
     return T; }
   const th0=headT(SKIN[1],HAIR[1],false,0), tm0=helmT([0.7,0.1,0.1]), HV=th0.p.length/3, MV=tm0.p.length/3, SV=ico.attributes.position.count;
-  const NV=HV*2+MV*2+SV*NSPOT;
-  const pos=new Float32Array(NV*3), nor=new Float32Array(NV*3), colr=new Float32Array(NV*3);
-  const geo=new THREE.BufferGeometry(); const aP=new THREE.BufferAttribute(pos,3), aN=new THREE.BufferAttribute(nor,3), aC=new THREE.BufferAttribute(colr,3); aP.setUsage(THREE.DynamicDrawUsage); aN.setUsage(THREE.DynamicDrawUsage); geo.setAttribute("position",aP); geo.setAttribute("normal",aN); geo.setAttribute("color",aC); geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e5);
-  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,metalness:0.0,side:THREE.DoubleSide});
-  const mesh=new THREE.Mesh(geo,mat); mesh.name="mx-fight-props"; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false;
+  const NA=HV*2+MV*2, NB=SV*NSPOT, NV=NA+NB;
+  /* two buffers: the heads and helmets (lit), the blood (unlit, so it reads red whatever the light: the floodlights are dim on a face) */
+  function mkBuf(n,name,mat){ const pos=new Float32Array(n*3), nor=new Float32Array(n*3), colr=new Float32Array(n*3), geo=new THREE.BufferGeometry(), aP=new THREE.BufferAttribute(pos,3), aN=new THREE.BufferAttribute(nor,3), aC=new THREE.BufferAttribute(colr,3); aP.setUsage(THREE.DynamicDrawUsage); aN.setUsage(THREE.DynamicDrawUsage); geo.setAttribute("position",aP); geo.setAttribute("normal",aN); geo.setAttribute("color",aC); geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e5);
+    const mesh=new THREE.Mesh(geo,mat); mesh.name=name; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false; return {pos,nor,colr,geo,aP,aN,aC,mesh,at:0}; }
+  const BA=mkBuf(NA,"mx-fight-props",new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.62,metalness:0.0,side:THREE.DoubleSide})), BB=mkBuf(NB,"mx-fight-blood",new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}));
+  const mesh=new THREE.Group(); mesh.name="mx-fight-group"; mesh.add(BA.mesh); mesh.add(BB.mesh); Object.defineProperty(mesh,"visible",{get(){ return BA.mesh.visible; },set(v){ BA.mesh.visible=BB.mesh.visible=!!v; }});
   /* the parts: a start vertex and a count; the base shape (local) is kept to be moved every frame */
-  const parts=[]; let at=0;
-  function mkPart(n,T){ const P={s:at,n:n,bp:new Float32Array(n*3),bn:new Float32Array(n*3),on:false}; if(T){ setBase(P,T); } at+=n; parts.push(P); return P; }
-  function setBase(P,T){ for(let i=0;i<P.n*3;i++){ P.bp[i]=T.p[i]; P.bn[i]=T.n[i]; colr[P.s*3+i]=T.c[i]; } aC.needsUpdate=true; }
-  const HD=[mkPart(HV,th0),mkPart(HV,th0)], HM=[mkPart(MV,tm0),mkPart(MV,tm0)], SP=[];
-  for(let i=0;i<NSPOT;i++){ const P=mkPart(SV,null); for(let v=0;v<SV;v++){ P.bp[v*3]=ico.attributes.position.array[v*3]; P.bp[v*3+1]=ico.attributes.position.array[v*3+1]; P.bp[v*3+2]=ico.attributes.position.array[v*3+2]; P.bn[v*3]=ico.attributes.normal.array[v*3]; P.bn[v*3+1]=ico.attributes.normal.array[v*3+1]; P.bn[v*3+2]=ico.attributes.normal.array[v*3+2]; } SP.push(P); }
-  const BLOOD=rgb(0x8c0b10); for(const P of SP) for(let v=0;v<SV;v++){ colr[(P.s+v)*3]=BLOOD[0]; colr[(P.s+v)*3+1]=BLOOD[1]*0.9; colr[(P.s+v)*3+2]=BLOOD[2]*0.9; }
-  geo.setDrawRange(0,NV);
-  function hide(P){ if(P.on){ for(let i=P.s*3;i<(P.s+P.n)*3;i+=3){ pos[i]=0; pos[i+1]=-1e4; pos[i+2]=0; } P.on=false; aP.needsUpdate=true; } }
+  const parts=[];
+  function mkPart(n,T,Bf){ const P={s:Bf.at,n:n,bp:new Float32Array(n*3),bn:new Float32Array(n*3),on:false,B:Bf}; if(T){ setBase(P,T); } Bf.at+=n; parts.push(P); return P; }
+  function setBase(P,T){ for(let i=0;i<P.n*3;i++){ P.bp[i]=T.p[i]; P.bn[i]=T.n[i]; P.B.colr[P.s*3+i]=T.c[i]; } P.B.aC.needsUpdate=true; }
+  const HD=[mkPart(HV,th0,BA),mkPart(HV,th0,BA)], HM=[mkPart(MV,tm0,BA),mkPart(MV,tm0,BA)], SP=[];
+  for(let i=0;i<NSPOT;i++){ const P=mkPart(SV,null,BB); for(let v=0;v<SV;v++){ P.bp[v*3]=ico.attributes.position.array[v*3]; P.bp[v*3+1]=ico.attributes.position.array[v*3+1]; P.bp[v*3+2]=ico.attributes.position.array[v*3+2]; P.bn[v*3]=ico.attributes.normal.array[v*3]; P.bn[v*3+1]=ico.attributes.normal.array[v*3+1]; P.bn[v*3+2]=ico.attributes.normal.array[v*3+2]; } SP.push(P); }
+  const BLOOD=rgb(0xc00a10); for(const P of SP) for(let v=0;v<SV;v++){ BB.colr[(P.s+v)*3]=BLOOD[0]; BB.colr[(P.s+v)*3+1]=BLOOD[1]; BB.colr[(P.s+v)*3+2]=BLOOD[2]; } BB.aC.needsUpdate=true;
+  function hide(P){ if(P.on){ const pos=P.B.pos; for(let i=P.s*3;i<(P.s+P.n)*3;i+=3){ pos[i]=0; pos[i+1]=-1e4; pos[i+2]=0; } P.on=false; P.B.aP.needsUpdate=true; } }
   /* a part moved: the 3x3 basis e (9, columns x y z of the local axes in the world) and the origin t */
-  function put(P,e,tx,ty,tz){ const bp=P.bp, bn=P.bn; let j=P.s*3; for(let i=0;i<P.n*3;i+=3,j+=3){ const x=bp[i], y=bp[i+1], z=bp[i+2], nx=bn[i], ny=bn[i+1], nz=bn[i+2];
+  function put(P,e,tx,ty,tz){ const bp=P.bp, bn=P.bn, pos=P.B.pos, nor=P.B.nor; let j=P.s*3; for(let i=0;i<P.n*3;i+=3,j+=3){ const x=bp[i], y=bp[i+1], z=bp[i+2], nx=bn[i], ny=bn[i+1], nz=bn[i+2];
       pos[j]=e[0]*x+e[3]*y+e[6]*z+tx; pos[j+1]=e[1]*x+e[4]*y+e[7]*z+ty; pos[j+2]=e[2]*x+e[5]*y+e[8]*z+tz;
-      nor[j]=e[0]*nx+e[3]*ny+e[6]*nz; nor[j+1]=e[1]*nx+e[4]*ny+e[7]*nz; nor[j+2]=e[2]*nx+e[5]*ny+e[8]*nz; } P.on=true; aP.needsUpdate=true; aN.needsUpdate=true; }
+      nor[j]=e[0]*nx+e[3]*ny+e[6]*nz; nor[j+1]=e[1]*nx+e[4]*ny+e[7]*nz; nor[j+2]=e[2]*nx+e[5]*ny+e[8]*nz; } P.on=true; P.B.aP.needsUpdate=true; P.B.aN.needsUpdate=true; }
   /* quaternion (x y z w) from J[k..k+3] -> basis (9) */
   function basisQ(J,k,e){ const x=J[k], y=J[k+1], z=J[k+2], w=J[k+3], xx=x*x, yy=y*y, zz=z*z, xy=x*y, xz=x*z, yz=y*z, wx=w*x, wy=w*y, wz=w*z;
     e[0]=1-2*(yy+zz); e[1]=2*(xy+wz); e[2]=2*(xz-wy); e[3]=2*(xy-wz); e[4]=1-2*(xx+zz); e[5]=2*(yz+wx); e[6]=2*(xz+wy); e[7]=2*(yz-wx); e[8]=1-2*(xx+yy); return e; }
@@ -76,15 +77,15 @@ export function createFightProps(THREE,o){
     SPOTS=[]; const PL=F.plan(), r=rng(PL.seed*7.31+3.7);
     for(const b of PL.bleed){ const man=F.role(0)===b.who?0:1, other=1-man, ro=b.who, sd=b.side;
       /* the face: the spot where it starts, then a run down to the chin */
-      if(b.src==="nose"){ faceSpot(man,b.t,0.04*sd,-0.12,0.017,0.004); for(let i=0;i<5;i++) faceSpot(man,b.t+0.4+i*0.5,(0.05+0.02*i)*sd*(i&1?-1:1)*0.7,-0.30-0.17*i,0.011+0.003*(i&1),0.003); }
-      else if(b.src==="lip"){ faceSpot(man,b.t,0.0,-0.58,0.016,0.004); for(let i=0;i<5;i++) faceSpot(man,b.t+0.35+i*0.5,0.03*sd*(i&1?-1:1),-0.78-0.14*i,0.011+0.003*(i&1),0.003); }
-      else { faceSpot(man,b.t,0.36*sd,0.34,0.016,0.004); for(let i=0;i<5;i++) faceSpot(man,b.t+0.3+i*0.5,(0.38+0.05*i)*sd,0.22-0.22*i,0.010+0.003*(i&1),0.003); }
+      if(b.src==="nose"){ faceSpot(man,b.t,0.04*sd,-0.12,0.030,0.006); for(let i=0;i<5;i++) faceSpot(man,b.t+0.4+i*0.5,(0.10+0.12*i)*sd*(i&1?-1:1),-0.30-0.17*i,0.020+0.004*(i&1),0.005); }
+      else if(b.src==="lip"){ faceSpot(man,b.t,0.0,-0.58,0.028,0.006); for(let i=0;i<5;i++) faceSpot(man,b.t+0.35+i*0.5,(0.10+0.16*i)*sd*(i&1?-1:1),-0.74-0.12*i,0.020+0.004*(i&1),0.005); }
+      else { faceSpot(man,b.t,0.36*sd,0.34,0.028,0.006); for(let i=0;i<5;i++) faceSpot(man,b.t+0.3+i*0.5,(0.38+0.05*i)*sd,0.22-0.22*i,0.019+0.004*(i&1),0.005); }
       /* the front of the jersey: drops, one smear */
-      for(let i=0;i<6;i++){ const t=b.t+0.7+i*0.85+r()*0.2, sm=i===3; spot(1,man,t,0.150,-0.16+0.24*r(),-0.12+0.24*r(),1,0,0,sm?0.040:0.010+0.012*r(),sm?0.004:0.004+0.003*r()); }
+      for(let i=0;i<6;i++){ const t=b.t+0.7+i*0.85+r()*0.2, sm=i===3; spot(1,man,t,0.150,-0.16+0.24*r(),-0.12+0.24*r(),1,0,0,sm?0.075:0.020+0.016*r(),sm?0.006:0.006+0.004*r()); }
       /* the glove of every punch that landed on his bare head after it started */
-      let ng=0; for(const w of PL.blows){ if(w.who===ro||w.land!==1||w.t<b.t||ng>=3) continue; spot(2,other,w.t+0.05,0,0,0,0,1,0,0.026,0.012,{hand:w.hand}); ng++; }
+      let ng=0; for(const w of PL.blows){ if(w.who===ro||w.land!==1||w.t<b.t||ng>=3) continue; spot(2,other,w.t+0.05,0,0,0,0,1,0,0.040,0.020,{hand:w.hand}); ng++; }
       /* a few drops on the dirt where he stood */
-      for(let i=0;i<5;i++) spot(3,man,b.t+1.2+i*1.7+r(),0,0,0,0,1,0,0.018+0.016*r(),0.004,{ox:(r()-0.5)*0.5,oz:(r()-0.5)*0.5}); }
+      for(let i=0;i<5;i++) spot(3,man,b.t+1.2+i*1.7+r(),0,0,0,0,1,0,0.030+0.024*r(),0.005,{ox:(r()-0.5)*0.5,oz:(r()-0.5)*0.5}); }
     nSp=SPOTS.length; }
   function hashStr(s){ let h=2166136261>>>0; s=String(s||""); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
   /* ----- the helmets: carried, thrown, lying ----- */
@@ -101,12 +102,12 @@ export function createFightProps(THREE,o){
     for(const P of SP) hide(P); off[0]=off[1]=0; if(R&&R.helmOff){ R.helmOff[S.a]=0; R.helmOff[S.b]=0; } mesh.visible=true; }
   /* the hair: the cap and the long part take the hair colour: the head template painted again over its cap vertices (the last two prims) */
   function applyHair(T,hc,raw){ /* the cap and the back lump are the last primitives: their vertices are the tail of the arrays */
-    const nCap=cap.attributes.position.count, nBack=sph.attributes.position.count, n=T.c.length/3; for(let v=n-nCap-nBack;v<n;v++){ T.c[v*3]=hc[0]; T.c[v*3+1]=hc[1]; T.c[v*3+2]=hc[2]; }
+    const nCap=cap.attributes.position.count+4*sphS.attributes.position.count, nBack=sph.attributes.position.count, n=T.c.length/3; for(let v=n-nCap-nBack;v<n;v++){ T.c[v*3]=hc[0]; T.c[v*3+1]=hc[1]; T.c[v*3+2]=hc[2]; }
     /* (and the brows, before them, a shade darker than the hair) */ void raw; }
   const WR=new Float64Array(6);
   /* the wrist of man k's hand h: x y z and the way the fingers point */
   function wrist(m,h,out){ const J=m.Js, a=21+h*9; out[0]=J[a]; out[1]=J[a+1]; out[2]=J[a+2]; out[3]=J[a+3]; out[4]=J[a+4]; out[5]=J[a+5]; return out; }
-  function reset(R){ for(const P of parts) hide(P); if(R&&R.helmOff&&lastS){ R.helmOff[lastS.a]=0; R.helmOff[lastS.b]=0; } lastS=null; mesh.visible=false; SPOTS=[]; nSp=0; }
+  function reset(R){ for(const P of parts) hide(P); if(R&&R.helmOff&&lastS){ R.helmOff[lastS.a]=0; R.helmOff[lastS.b]=0; } if(R&&R.pinHi&&lastS){ R.pinHi[lastS.a]=0; R.pinHi[lastS.b]=0; } lastS=null; mesh.visible=false; SPOTS=[]; nSp=0; }
   function update(F,dt,R){
     if(!F.on||!F.scene){ if(lastS) reset(R); return; }
     const S=F.scene; if(S!==lastS) begin(F,R);
@@ -116,6 +117,7 @@ export function createFightProps(THREE,o){
       basisQ(J,10,CE[k]); mv(CE[k],0.008,0.27,0,V); CP[k][0]=J[7]+V[0]; CP[k][1]=J[8]+V[1]; CP[k][2]=J[9]+V[2];
       basisQ(J,14,HE[k]); mv(HE[k],0.010,0.212,0,V2); HC[k][0]=CP[k][0]+V2[0]; HC[k][1]=CP[k][1]+V2[1]; HC[k][2]=CP[k][2]+V2[2];
       if(R&&R.helmOff) R.helmOff[idx]=isOff?1:0;
+      if(R&&R.pinHi) R.pinHi[idx]=1;
       if(isOff) put(HD[k],HE[k],HC[k][0],HC[k][1],HC[k][2]); else hide(HD[k]); }
     /* the helmets that are off: carried to the hand, then thrown or dropped, then lying */
     for(let n=0;n<2;n++){ const H=HL[n], h=H.h; if(!h){ continue; } const P=HM[n], tOff=PL.helmT[h.who]-0.10;

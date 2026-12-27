@@ -1,7 +1,9 @@
 /* MOTOCROSS WAR - FIST FIGHTS AND SECURITY: the decision and the record (number 11 of the list; brief 97; the CEO, 2026-12-23: "sometimes they could even fist fight and security will have to break them up").
    Pure, no DOM, ES5, never Math.random: the same race gives the same answer on every screen (the TV, a replay, a second TV). Node: module.exports = MXWar.Fights; browser: window.MXWar.Fights (load after rivals.js).
    MADE UP BY THE GAME: a fight only ever comes out of what happened in a race of this game between two riders whose bad blood the game's own book (rivals.js) holds. It says nothing about the real riders whose names the game uses;
-   no real quote, no real event, no blood, no weapon, nobody hurt beyond a sore hand.
+   no real quote, no real event, no weapon, nobody hurt beyond a sore hand.
+   2026-12-27 (N4, the CEO: "Fights have to be more aggressive than that"): the fight the view draws is an ICE-HOCKEY FIGHT: helmets off, fists that land, a nose, lip or brow that bleeds (no gore, nobody knocked out), a takedown, then security; the men who fight have no running clock
+   (fightclock.js). That is all VIEW (r3d-fight-plan.js, r3d-fight.js, r3d-fight-props.js): WHO fights, WHEN and WHERE stays this file's, and no result, time or place is ever read or changed by it.
    WHEN (brief 97 part 1): only between two RIDERS THE COMPUTER PLAYS (a person's own rider never starts one; the "Get him back" choice of brief 96 would open that door and is not built) who BOTH finished the race on their feet,
      with real bad blood (the book's number m, after tonight's reason) and a fresh reason from this very race: one went down in a battle with the other (the race's own record: rivals.js falls) or both were in the first turn's pile.
      Rare: about 1 to 3 in a season that has bad blood, often none, never two in one round, at most K.cap in a season. Decided from the race alone, seeded (the same on a replay), cached in R.ft (a race saved with it replays the same).
