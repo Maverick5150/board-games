@@ -9,7 +9,7 @@
 const GL=typeof window!=="undefined"?window:globalThis;
 export const GUARD_SLOW_MS=60, GUARD_SLOW_SEC=5, GUARD_HEAP=0.80;
 
-/* env: { tier() -> the tier name now, step(name) -> applies it (V.setQuality), say(info) -> told once per step }. Returns the guard. */
+/* env: { tier() -> the tier name now, step(name) -> applies it (V.setQuality), say(info) -> told once per step, atFloor() -> optional: true when the quality ladder has nothing cheaper left }. Returns the guard. */
 export function createGuard(env){
   let slow=0, memT=0, stepped=0, why="", at=0, last=null;
   const G={off:false};
@@ -29,7 +29,7 @@ export function createGuard(env){
   G.frame=function(dt){
     if(off()||stepped) return;
     if(dt*1000>GUARD_SLOW_MS) slow+=dt; else slow=Math.max(0,slow-dt*2);
-    if(slow>=GUARD_SLOW_SEC){ slow=0; down("frames slower than "+GUARD_SLOW_MS+" ms for "+GUARD_SLOW_SEC+" s"); return; }
+    if(slow>=GUARD_SLOW_SEC){ if(env.atFloor&&!env.atFloor()){ slow=GUARD_SLOW_SEC*0.5; return; } slow=0; down("frames slower than "+GUARD_SLOW_MS+" ms for "+GUARD_SLOW_SEC+" s"); return; }   /* (N3, 2026-12-27: slow frames alone no longer end the picture at LITE while the quality ladder still has a cheaper step to take: the ladder acts first, the guard is the last resort and the memory rule is unchanged) */
     memT+=dt; if(memT>=2){ memT=0; const h=heap(); if(h>=GUARD_HEAP) down("memory near its limit ("+Math.round(h*100)+" %)"); }
   };
   G.info=function(){ return {stepped:stepped,why:why,at:at,last:last,slowSec:+slow.toFixed(2),heap:+heap().toFixed(3),off:off()}; };
