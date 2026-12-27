@@ -13,6 +13,7 @@ import {lin,mixc,clamp,sstep,canvas,tex,rngf,merge,paint,xf,clear,softMap} from 
 import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
 import {boardsTex,ribbonTex,suitesTex,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
+import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stadium itself */
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
 
 const sgn=v=>v<0?-1:1;
@@ -119,8 +120,9 @@ export function stadium(C,look,q,root,ctx){
   const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?3:6,k:nCards>1?1.5:1.12,cards:nCards>1},{pr:PR.up,sub:lo?4:8,k:nCards>2?1.5:1.05,cards:nCards>2}];   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
   ctx.fight=ctx.fight||{on:false,x:0,z:0};   /* number 11: where a fight is on (race3d.js sets it): the crowd nearest to it gets up */
   const CR=crowdState({fight:ctx.fight,gain:lo?0.50:0.72,gainC:lo?0.60:0.86,far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
-  { const cr=crowdRows({ring:ring,LV:LV,segs:segs,bands:bands,light:lightAt,U:CR}); if(EX) cr.geometry=open(cr.geometry); root.add(cr); }
-  if(nCards>0) root.add(seatCards({year:look.year,ring:ring,LV:LV,segs:segs,bands:bands.slice(0,Math.min(3,nCards)).map((b,k)=>({pr:b.pr,band:k})),light:lightAt,U:CR,hi:q.rank>=2,skip:EX?(x,z)=>atMouth(x,z,4.7,3.05):null}));
+  const crowdObjs=[];
+  { const cr=crowdRows({ring:ring,LV:LV,segs:segs,bands:bands,light:lightAt,U:CR}); if(EX) cr.geometry=open(cr.geometry); root.add(cr); crowdObjs.push(cr); }
+  if(nCards>0){ const sc=seatCards({year:look.year,ring:ring,LV:LV,segs:segs,bands:bands.slice(0,Math.min(3,nCards)).map((b,k)=>({pr:b.pr,band:k})),light:lightAt,U:CR,hi:q.rank>=2,skip:EX?(x,z)=>atMouth(x,z,4.7,3.05):null}); root.add(sc); crowdObjs.push(sc); }
   /* ---- the structure: dark concrete, rails, the concourse, the cantilever, the roof edge, the back, the wall's padded cap (vertex colours, unlit, fogged): one mesh ---- */
   const MS=Mesher(), flat=(rgb)=>(t,r,Uu,o)=>{ o.r=rgb[0]; o.g=rgb[1]; o.b=rgb[2]; };
   const conc=lin("#1d1c24"), concL=lin("#34333c"), dark=lin("#0b0b11"), navy=lin("#141b38"), steel=lin("#2a2c36");
@@ -251,5 +253,6 @@ export function stadium(C,look,q,root,ctx){
       if(T!=null&&lap>0){ const s=Math.floor(T); if(s!==board.sec){ board.sec=s; board.T=T; ch=true; } } else if(board.T!=null&&!(lap>0)){ board.T=null; ch=true; }
       if(ch) redraw(); }
   }
+  culture(THREE,root,{look:look,ring:ring,cx:cx,cz:cz,segs:segs,lo:lo,crowd:crowdObjs,PR:PR});   /* (number 29) */
   return {cx:cx,cz:cz,frame:frame,board:board,bowlY:bowlY,signs:signs};
 }

@@ -892,7 +892,7 @@ function ctrl(I,dtc){
   }
   /* the room: the crowd (a faint bed that swells on the drop, a close pass, a big landing and the flag), the wind outdoors, the reverb that grows with the distance */
   if(amb){
-    var aK=fin?Math.max(clamp(1-(finT-5)/7,0,1),fightK):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK, wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
+    var aK=fin?Math.max(clamp(1-(finT-5)/7,0,1),fightK):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK*(g.__mxEmpty?0.03:1), wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
     setP(amb.gC.gain,amb,"cg",cT,0.25,t,0.0004); setP(amb.gW.gain,amb,"wg",wT,0.4,t,0.0004); setP(amb.bpC.frequency,amb,"cf",cf,0.3,t,25);
   }
   if(rev){
@@ -934,7 +934,7 @@ E.frame=function(I){
    Effects volume at zero and a hidden page: nothing. Returns what it did: "engine", "flat" or "". */
 E.roar=function(lv,ms,k){
   lv=lv|0; if(lv<2||!on||(g.document&&g.document.hidden)) return "";
-  if(volOf()<0.02) return "";
+  if(volOf()<0.02||g.__mxEmpty) return "";
   k=(+k>0?Math.min(+k,1):1)*(lv>=3?1:0.5);
   ms=clamp(+ms>0?+ms:1800,700,9000);
   if(active&&built&&amb){ roarK=Math.max(k,roarV>0.05&&wall()<roarEnd?roarK:0); roarEnd=wall()+ms+250; return "engine"; }
