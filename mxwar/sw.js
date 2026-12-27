@@ -37,6 +37,7 @@ ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the
 ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model and the words)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
+ASSETS.push("./fightclock.js");   // N4: the clock of men who are not racing (FIGHT in the timing)
 ASSETS.push("./fights.js", "./words-11.js", "./r3d-fight.js");   // number 11: a fight after the flag and the security
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
 ASSETS.push("./r3d-people.js", "./r3d-people-near.js", "./r3d-near-sets.js", "./r3d-folk-sets.js");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
