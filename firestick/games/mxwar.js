@@ -444,6 +444,11 @@
     Q + ".mxp.is-full .mxp-banner span{font-size:var(--fs-sm);color:#e9e4d6}",
     Q + ".mxp.is-full .mxp-banner .mx-flag{width:2.1rem;height:1.4rem;margin:0}",
     Q + ".mxp.is-full .mxp-banner.is-yellow{border-left-color:#ffd21f}",
+    Q + ".mxp.is-full .mxp-banner{max-width:min(36rem,62%);padding:.3rem .9rem .35rem .8rem;gap:.5rem;flex-wrap:wrap}",
+    Q + ".mxp.is-full .mxp-banner b{font:800 var(--fs-md)/1.15 var(--font-ui)}",
+    Q + ".mxp.is-full .mxp-banner span:not(:empty)::before{content:\"\\00b7\";margin-right:.5rem;opacity:.7}",
+    Q + ".mxp.is-full .mxp-banner.is-top{left:50%;top:1rem;bottom:auto;transform:translateX(-50%)}",
+    'body.mxp-yelb ' + Q + ".mxp.is-full #mxpYelC{display:none}",
     Q + ".mxp-ctl{position:absolute;left:50%;bottom:1.6rem;z-index:12;display:flex;gap:.9rem;padding:.8rem 1rem;transform:translateX(-50%);border-radius:var(--r-lg);background:rgba(8,9,14,.86);box-shadow:0 .5rem 2rem rgba(0,0,0,.5)}",
     Q + ".mxp-ctl[hidden]{display:none}",
     Q + ".mxp-ctl .bg-btn{min-height:3rem;white-space:nowrap}",
@@ -1889,13 +1894,24 @@
     function pipNote(t, ms) { return t && ms ? wait(ms) : Promise.resolve(); }
     function flash() { var fl = $("mxpFlash"); if (reduced() || !fl.animate) return; try { fl.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: sp(700), easing: "ease-out" }); } catch (e) { } }
     var bannerQ = Promise.resolve();
-    function banner(t, s, ms, cls, icon) { t = noCards(t); s = noCards(s); if (!t) return Promise.resolve(); var p = bannerQ.then(function () { return banner1(t, s, ms, cls, icon); }); bannerQ = p.then(null, function () { }); return p; }
+    function banner(t, s, ms, cls, icon) { t = noCards(t); s = noCards(s); if (!t) return Promise.resolve(); if (fullOn() && (/is-white/.test(cls || "") || /^\d laps? to go/i.test(t))) return Promise.resolve(); var p = bannerQ.then(function () { return banner1(t, s, ms, cls, icon); }); bannerQ = p.then(null, function () { }); return p; }
+    /* package 14: one message at a time, 4 seconds at most, in the corner where no rider the camera follows is; names short; the yellow chip is silent while the yellow message stands (the words once) */
+    function slimNames(t) { if (!t || !G || !A.shortName) return t; t = String(t).replace(/#\d+ /g, ""); Object.keys(G.riders).forEach(function (k) { var R = G.riders[k]; if (R && R.name && R.name.indexOf(" ") > 0 && t.indexOf(R.name) >= 0) t = t.split(R.name).join(A.shortName(R.name)); }); return t; }
+    function bannerSlot() {
+      var V = window.__mxpv3, P = null, sub = -1, top = 0, bl = 0;
+      try { P = V && V.screenPts ? V.screenPts() : null; var st = V.state(); if (st && st.shot && st.shot.subj != null && st.riders && st.riders[st.shot.subj]) sub = st.riders[st.shot.subj].s; } catch (e) { }
+      if (!P || !P.length) return "bl";
+      P.forEach(function (q) { var w = q[0] === sub ? 6 : 1, x = q[1], y = q[2]; if (x > .3 && x < .8 && y < .14) top += w; if (x < .55 && y > .78) bl += w; });
+      return top < bl ? "top" : "bl";
+    }
     function banner1(t, s, ms, cls, icon) {
       var b = $("mxpBanner"); if (!b) return Promise.resolve();
+      var full = fullOn(), slot = "bl"; if (full) { ms = Math.min(ms, 4000); s = slimNames(s); slot = bannerSlot(); }
+      document.body.classList.toggle("mxp-yelb", full && /is-yellow/.test(cls || ""));
       $("mxpBannerT").innerHTML = (icon ? icon + "<br>" : "") + esc(t); $("mxpBannerS").textContent = s || "";
-      b.className = "mxp-banner is-on" + (cls ? " " + cls : "");
+      b.className = "mxp-banner is-on" + (cls ? " " + cls : "") + (full && slot === "top" ? " is-top" : "");
       if (!reduced() && b.animate) try { b.animate([fullOn() ? { opacity: 0, transform: "translateX(-1.5rem)" } : { opacity: 0, transform: "translate(-50%,0) scale(.85)" }, fullOn() ? { opacity: 1, transform: "none" } : { opacity: 1, transform: "translate(-50%,0) scale(1)" }], { duration: sp(220), easing: "cubic-bezier(.2,.8,.3,1.2)" }); } catch (e) { }
-      return wait(ms).then(function () { b.className = "mxp-banner"; });
+      return wait(ms).then(function () { b.className = "mxp-banner"; document.body.classList.remove("mxp-yelb"); });
     }
     function trackSync() {
       var rc = ui.rc; if (!rc) return;

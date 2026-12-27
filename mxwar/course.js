@@ -546,17 +546,17 @@ function evenStart(St){
    -> {T: ms from the drop to turn 1, q: the share (of 10000) of the road's time to turn 1 that is ridden after every T / (q.length - 1) ms}. It is the SHAPE of the front rider's start in the race model (beat.js lcF);
    the view turns the share back into metres with dOfT, so what is drawn, timed and called is this one ride. The road's profile (v1, t1) is not touched: races saved before ride and look as they did */
 var LA0=7.6, LA1=0.17;
-function launch(C,rate,th){
+function launch(C,rate,th,ek){
   var was=C.t1; road(C,true); if(C.ridden) th=Math.max(0.05*C.T1,Math.min(0.6*C.T1,tOfD(C,C.hsD)));   /* (the share of the road that is ridden: race3d.js draws a race with the gate start by it) */
-  try{ return launch1(C,rate,th); } finally { road(C,was!==C.traced.t); }
+  try{ return launch1(C,rate,th,ek>0?ek:1); } finally { road(C,was!==C.traced.t); }
 }
-function launch1(C,rate,th){
+function launch1(C,rate,th,ek){   /* (ek: the bike of the year, 1 = today's: a bike of 1985 leaves the gate at 0.84 of the push; layouts.js eraK, a race made from now on) */
   var ds=C.ds, t1=C.t1, kh=1, k, q=rate>0?rate:1, h=0.005; while(kh<t1.length-1&&t1[kh]<th) kh++;
   var cap=new Float64Array(kh+1); cap[kh]=C.v1[kh]; for(k=kh-1;k>=0;k--) cap[k]=Math.min(C.vm1[k],Math.sqrt(cap[k+1]*cap[k+1]+2*BRAKE*ds));
   function capAt(D){ var f=D/ds, i=Math.floor(f); return i>=kh?cap[kh]:cap[i]+(cap[i+1]-cap[i])*(f-i); }
   var v, D, tau, off, n, T, vm, e, cor=1e9;   /* (cor: the first real corner: a bend that takes more than a fifth of his speed) */
   function ride(first){ v=0; D=0; tau=[0]; off=false; n=0; T=0; vm=0; e=0;
-    while(n<12000){ var a=off?q*q*accel(v/q,0,C.acc1)*1.15:Math.max(1.5,LA0-LA1*v), w=v+a*h, c=q*capAt(D+v*h); if(w>c){ if(c<v-1e-9) off=true; w=c; }   /* (off: he is on the brakes for turn 1: from there the lap's own drive) */
+    while(n<12000){ var a=off?q*q*accel(v/q,0,C.acc1)*1.15:Math.max(1.5*ek,ek*(LA0-LA1*v)), w=v+a*h, c=q*capAt(D+v*h); if(w>c){ if(c<v-1e-9) off=true; w=c; }   /* (off: he is on the brakes for turn 1: from there the lap's own drive) */
       D+=(v+w)/2*h; v=w; n++; if(D<cor){ if(v>vm) vm=v; if(v>=0.985*vm) e=D; else if(first&&v<0.8*vm) cor=D; } var x=tOfD(C,D); tau.push(x); if(x>=th){ T=(n-1+(th-tau[n-1])/Math.max(1e-9,x-tau[n-1]))*h; break; } } }
   ride(true);
   /* THE SPEED ONLY CLIMBS up to the brakes for turn 1, or for a real corner before it (e): a mild bend in the start road before them (Ironman: one long right-hander, 20 m/s allowed at its start, 17.7 in its middle, 21 behind it) is ridden at the speed of its
