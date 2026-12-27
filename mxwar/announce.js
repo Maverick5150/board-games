@@ -1195,6 +1195,7 @@ function create(o){
   var PRI={I:3,H:2,N:1,F:0};
   function q(ev,opt){
     var E=EV[ev]; if(!E) return null;
+    if(A.showUntil>A.now&&!/^show_/.test(ev)) return null;   /* number 14: while a show speaks the old chain (opening, winner talk) is silent */
     if(A.G&&A.G.one&&/^(season_champion|championship_math|red_plate_change|points_update)$/.test(ev)) return null;   /* number 36: one race: no title, no points race */
     opt=opt||{};
     if(A.race&&A.race.hush&&A.now<A.race.hush&&/^(crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev)) return null;   /* number 9: nobody shouts about a fall while a man is hurt on the ground */
@@ -4020,6 +4021,115 @@ function create(o){
       c.story={kind:"replay",riders:[s].concat(t.by?[info.by]:[]),section:sec?sec.type:null};
       return c; }});
   }
+  /* ---------------- number 14: the pre-race and post-race shows ----------------
+     ann.show(seg) (the page's show, mxwar/show-ui.js, calls it as each segment starts): Adam says it, Eric answers, in the segment's own facts only (a line is chosen by the tags below, so a claim
+     the segment does not carry is never said). ann.showStop() ends the whole show's talk at once (the press that skips it); it returns true when a line is being said and the voice has to stop.
+     seg = {ph:"pre"|"post", k, ms, m} (m = the moment; its fields may also stand on seg itself):
+       pre kinds  open title lead pole rival you stakes go bridge;  post kinds  open finish lead pass fall holeshot you win points next close bridge
+       a, d = seats (a: the rider of the moment, the winner of a close finish, the one who passes, the one who falls; d: the other) or aId, dId = rider ids; place (n); gap (seconds);
+       seen:false (the live picture did not show it); why (a fall's reason: over short nose crook whoops rut hot contact); up / out (a fall: he rode on / his race was over); held:true|false (a pass
+       for the lead / the holeshot: he kept it / lost it); win (the pass that won the race); ll (on the last lap); sector (the track sector); rival; spot (the last transfer place);
+       firstwin; streak (wins in a row, 2 or more); lead:"red"|"form" (pre lead); qplace (the person's qualifying place); next ("heat" "semi" "lcq" "main" "moto" "none");
+       unseen / close (post open: there is a finish the picture missed / a close one); redId, secondId, newred, same, youPlace (post points). */
+  var SHOWWHY={overjump:"over",over:"over",short:"short",landingshort:"short",nose:"nose",landingnose:"nose",crooked:"crook",crook:"crook",landingcrooked:"crook",whoops:"whoops",contact:"contact",rut:"rut",hot:"hot",swap:"swap"};
+  var SHOWKIND={near:"finish",crash:"fall"};
+  function showCtx(ev,ph,k,m,seg){
+    return function(){
+      var c=baseCtx(), sl=c.slots, t=c.tags, Gs=A.G, r=A.race; c.facts.ev=ev; c.facts.named=[];
+      if(Gs&&Gs.one) t.one=1;
+      function idOf(seat,idKey){ var x=m[idKey]!=null?m[idKey]:seg[idKey]; if(x!=null&&rider(x)&&nameRec(x)) return x; return (seat!=null&&seat>=0&&seatId(seat)&&nameRec(seatId(seat)))?seatId(seat):null; }
+      function human(id){ var R=rider(id); return !!(R&&R.kind==="human"); }
+      function fld(n){ return m[n]!=null?m[n]:seg[n]; }
+      function named(id,pre){ riderSlots(sl,id,pre); c.facts.named.push(id); if(human(id)){ t.you=1; c.human=true; } }
+      var ia=idOf(fld("a"),"aId"), ib=idOf(fld("d"),"dId"), place=+fld("place")||0, gap=fld("gap"), sec=fld("sector")!=null?sectionFor(fld("sector")):null, g, kd=r?r.kind:null;
+      if(place>0) sl.place=ordV(place);
+      if(sec){ sl.atSection=sec.at; sl.section=sec.n; t.sec=1; }
+      if(fld("rival")) t.rival=1;
+      if(r&&r.kind==="moto"&&r.motos>0&&r.i+1>=r.motos) t.lastmoto=1;
+      if(ph==="pre"){
+        if(k==="open"){ var rd=redPre(); if(rd&&A.rmap&&A.rmap.indexOf(rd)>=0&&Gs&&!Gs.one) t.red=1; }
+        else if(k==="lead"){
+          var rd2=redPre(), lk=fld("lead");
+          if(ia&&lk!=="red"){ named(ia); t.form=1; }
+          else if(rd2&&A.rmap&&A.rmap.indexOf(rd2)>=0&&Gs&&!Gs.one){ t.red=1; sl.red=nameRec(rd2).full; c.facts.named.push(rd2); if(human(rd2)){ t.you=1; c.human=true; } }
+          else return null;
+        }
+        else if(k==="pole"){ if(!ia) return null; named(ia); t.pole=1; if(gap!=null){ g=+gap; if(g<0.2) t.poletight=1; else if(g>=1) t.polebig=1; } if(ia===redPre()&&Gs&&!Gs.one) t.polered=1; }
+        else if(k==="rival"){ if(!ia||!ib) return null; sl.aLast=nameRec(ia).last; sl.bLast=nameRec(ib).last; c.facts.named.push(ia,ib); t.rival=1; if(human(ia)||human(ib)){ t.you=1; c.human=true; } }
+        else if(k==="you"){ if(!ia||!human(ia)){ var hm=(A.rmap||[]).filter(function(id){ return human(id)&&nameRec(id); }); if(!hm.length) return null; ia=hm[0]; } named(ia); t.you=1; var qp=+fld("qplace")||0; if(qp>0){ sl.qplace=ordV(qp); t.qyou=1; } }
+        else if(k==="stakes"||k==="title"){ if(!r) return null; }
+      }
+      else {
+        if(k==="open"){ if(fld("unseen")) t.unseen=1; if(fld("close")) t.close=1; }
+        else if(k==="finish"){
+          if(!ia) return null; named(ia); if(ib) named(ib,"other");
+          if(fld("seen")===false||fld("unseen")) t.unseen=1;
+          if(place===1) t.win=1; else if(fld("spot")) t.spot=1; else t.place=1;
+          var mg=null; if(gap!=null){ g=+gap; mg=g<0.05?"wheel":g<0.2?"tenth":g<0.5?"few":g<1?"close":null; if(mg) t[mg]=1; }
+          c.only=(t.unseen&&chance(0.5))?"unseen":mg;
+        }
+        else if(k==="lead"){
+          if(!ia) return null; named(ia); if(ib) named(ib,"other");
+          var hd=fld("held"); if(hd===true) t.held=1; else if(hd===false) t.lost=1;
+          if(fld("win")) t.win=1; if(fld("ll")) t.ll=1;
+          if(t.win&&chance(0.7)) c.only="win"; else if(t.ll&&chance(0.7)) c.only="ll"; else if(t.sec&&chance(0.5)) c.only="sec";
+        }
+        else if(k==="pass"){ if(!ia) return null; named(ia); if(ib) named(ib,"other"); if(place>0) t.place=1; t.run=1; }
+        else if(k==="fall"){
+          if(!ia) return null; named(ia); t.fall=1; if(fld("up")) t.up=1; if(fld("out")) t.out=1;
+          var why=SHOWWHY[String(fld("why")||"").toLowerCase().replace(/[^a-z]/g,"")];
+          if(why){ t["w-"+why]=1; c.facts.why=why; if(ib&&why==="contact") named(ib,"other"); if(chance(0.85)) c.only="w-"+why; }
+        }
+        else if(k==="holeshot"){ if(!ia) return null; named(ia); t.hs=1; var hh=fld("held"); if(hh===true) t.held=1; else if(hh===false) t.lost=1; }
+        else if(k==="you"){ if(!ia||!human(ia)) return null; named(ia); t.you=1; }
+        else if(k==="win"){ if(!ia) return null; named(ia); t.win=1; if(fld("firstwin")) t.firstwin=1; if((+fld("streak")||0)>=2) t.streak=1; if(t.you) t.win=1; }
+        else if(k==="points"){
+          if(Gs&&Gs.one) return null;
+          var L=sstand(), rid=fld("redId")!=null?fld("redId"):(L[0]?L[0].id:null), sid=fld("secondId")!=null?fld("secondId"):(L[1]?L[1].id:null);
+          if(!rid||!nameRec(rid)) return null;
+          sl.red=nameRec(rid).full; c.facts.named.push(rid); if(sid&&nameRec(sid)) sl.second=nameRec(sid).full;
+          if(fld("newred")) t.newred=1; else if(fld("same")) t.same=1; else t.red=1;
+          var hy=ia&&human(ia)?ia:null, yp=+fld("youPlace")||0; if(hy&&yp>0){ named(hy); sl.place=ordV(yp); t.you=1; }
+        }
+        else if(k==="next"){
+          var nx=String(fld("next")||"none");
+          if(/^(heat|semi|lcq|main|moto)$/.test(nx)) t["next"+nx]=1; else t.wrap=1;
+          if(t.wrap&&t.last) c.only="last"; else if(t.wrap&&t.lastmoto) c.only="lastmoto";
+        }
+      }
+      return c;
+    };
+  }
+  function showTalk(seg){
+    seg=seg||{}; if(!A.G) return false; if(seg.now!=null) A.now=seg.now;
+    var m=seg.m||seg, ph=(seg.ph==="pre"||seg.show==="pre")?"pre":"post", k=String(seg.k||m.k||""); k=SHOWKIND[k]||k;
+    var ev=k==="bridge"?"show_bridge":(k==="back"||k==="forward"||/^game_/.test(k))?"show_"+k:"show_"+ph+"_"+k;   /* (the look back, the way from it to the gate, the pre-game: events of their own) */
+    if(!EV[ev]) return false;
+    var ttl=Math.max(6,Math.min(40,Math.round(((+seg.ms||8000)/1000)+2)));
+    var it=q(ev,{role:"C",ttl:ttl,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:1,delay:150,budget:false,ctx:showCtx(ev,ph,k,m,seg)});
+    tick(A.now);
+    return !!it;
+  }
+  /* the press that skips the show (or the end of it): every waiting show line goes; true = a show line is being said and the voice has to stop */
+  /* number 14: a show is on (until: its own segment plus a margin; every segment moves it on, so a show that never ended cannot silence the booth for long): what the old chain had waiting goes, and
+     a line of it that is being said is cut (true = the voice has to stop); until showOff / showStop nothing but show_* lines is made */
+  function showBegin(now,ms){
+    if(now!=null) A.now=now;
+    A.showUntil=Math.max(A.showUntil||0,A.now+(+ms||8000)+6000);
+    var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&!/^show_/.test(c.ev));
+    dropQ(function(x){ return !/^show_/.test(x.ev); });
+    if(cut){ c.done=true; c.end=A.now; b.until=A.now; b.lastEnd=A.now; resolveAfter(c.id); }
+    return cut;
+  }
+  function showOff(now){ if(now!=null) A.now=now; A.showUntil=0; }
+  function showStop(now){
+    if(now!=null) A.now=now;
+    A.showUntil=0;
+    var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&/^show_/.test(c.ev));
+    dropQ(function(x){ return /^show_/.test(x.ev); });
+    if(cut){ c.done=true; c.end=A.now; b.until=A.now; b.lastEnd=A.now; resolveAfter(c.id); }
+    return cut;
+  }
   function shot(s){ if(!s) { A.shotInfo=null; return; } A.shotInfo={kind:s.kind||null,riders:(s.riders||[]).slice(),section:s.section||null,at:A.now}; }
   function lineDone(id,now){ if(now!=null) A.now=now; var b=A.booth; b.fb=true; if(b.cur&&b.cur.id===id&&!b.cur.done){ b.cur.done=true; b.cur.end=A.now; b.until=A.now; b.lastEnd=A.now; } tick(A.now); }
   function lineStart(id,now){ if(now!=null) A.now=now; var b=A.booth; if(b.cur&&b.cur.id===id){ b.cur.at=A.now; b.until=A.now+b.cur.est; } }
@@ -4054,7 +4164,7 @@ function create(o){
      (the tests). */
   var warned=false;
   function safe(f,def){ return function(){ try{ return f.apply(null,arguments); }catch(e){ if(o.debug) throw e; if(!warned){ warned=true; try{ if(g.console&&g.console.warn) g.console.warn("announce.js:",e&&e.message); }catch(x){} } return def; } }; }
-  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
+  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showBegin:safe(showBegin,false),showOff:safe(showOff),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
     state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),leave:safe(leave,true),liveLine:safe(liveLine,false),pause:safe(pause),resume:safe(resume),
     history:function(){ return A.hist.slice(); },queue:function(){ return A.q.map(function(x){ return {ev:x.ev,pri:x.pri,due:x.due,exp:x.exp,after:x.after}; }); },
     clockLeft:safe(clockLeft,null),   /* the seconds left on the race clock as the announcer knows them (a test compares it with the clock on the screen) */
