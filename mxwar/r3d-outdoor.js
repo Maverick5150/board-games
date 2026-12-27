@@ -26,8 +26,8 @@ import {moodOf} from "./r3d-mood.js";   /* light and air team: the hour and the 
 import {skyShade,sunRays} from "./r3d-sky.js";   /* number 30 E: the day sky (clouds, sun light, a hazy foot) */
 import {setFor,refine,peopleMesh} from "./r3d-people.js";   /* the people: ninety of them, four moments, four sides (r3d-people.js) */
 import {place as placeMarks,paint as paintMarks,trackTone} from "./r3d-marks.js";   /* number 29: what stands at a real place */
-import {pitches,campSteps,campers} from "./r3d-camp.js";
-import {panoMesh,patch as landPatch,relief as landRelief} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields (r3d-land.js) */   /* brief 118: the campground the lens flies over before the race */
+import {pitches,campSteps,campers,flyPlan} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
+import {panoMesh,patch as landPatch,relief as landRelief} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
 const hashS=s=>{ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; };
@@ -608,11 +608,11 @@ export function* outdoorSteps(C,look,q,root,ctx){
   const G=survey(C), SI=siteOf(C), wet=SI?sheetOf(G,SI.water,330,3):()=>0, L={key:vl.key}; yield* landSteps(C,G,V,q,SI,wet,L); ctx.hf=L.hf; yield "world:land";
   /* the sun: from the south-west (behind the wide camera), as high as the venue's race day has it */
   const MD=moodOf(look), el=MD.elDeg*PI/180, saz=MD.azDeg*PI/180, sun=[-160*Math.cos(saz)-90*Math.sin(saz),Math.tan(el)*183.6,90*Math.cos(saz)-160*Math.sin(saz)], top=mixc(lin(V.s[0]),lin(MD.top),0.65), hor=sat(mixc(lin(V.s[1]),lin(MD.hor),0.65),0.9), hz=V.s[2]+(MD.haze-V.s[2])*0.65;   /* (light and air team: the sun's height and turn, the sky and the haze come from the round's mood, r3d-mood.js; the place keeps a third of its own) */
-  const mask=woodMask(V,L.seed,SI,G), lane=SI?pitches(SI.id,q,(x,z)=>G.d(x,z,16)>13&&(!(C.S&&C.S.n)||G.i<0||G.d(x,z,24)>17)&&wet(x,z)<0.1&&mask(x,z)<0.3&&!SI.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<6)&&!SI.build.some(b=>Math.hypot(b[0]-x,b[1]-z)<Math.max(b[2],b[3])*0.6+7)&&Math.hypot(L.hf(x+4,z)-L.hf(x-4,z),L.hf(x,z+4)-L.hf(x,z-4))/8<0.17):null,
+  const mask=woodMask(V,L.seed,SI,G), PL=SI?flyPlan(SI,q,(x,z)=>G.d(x,z,16)>13&&(!(C.S&&C.S.n)||G.i<0||G.d(x,z,24)>17)&&wet(x,z)<0.1&&mask(x,z)<0.3&&!SI.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<6)&&!SI.build.some(b=>Math.hypot(b[0]-x,b[1]-z)<Math.max(b[2],b[3])*0.6+7)&&Math.hypot(L.hf(x+4,z)-L.hf(x-4,z),L.hf(x,z+4)-L.hf(x,z-4))/8<0.17):null, lane=PL&&!PL.derived?PL:null,   /* (PL: the camp of the place; lane: only a measured one: it keeps the trees and the ground as they were) */
     EX=L.exit=exitPlan(C,wayLand(G,L,SI,wet,mask,lane)),   /* (number 13: the lane out is chosen before the fences, the people, the trees and the pits: they leave it free) */
     E=edges(C,G,L,q), res=SI&&SI.park.length?[]:reserve(C,G,L,V,rnd), sites=campSites(SI,G,L,q,mask,wet,rnd,lane); yield "world:edges";
   const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); yield "world:trees";
-  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,lane),{rnd:rngf(hashS(vl.key+"|people"))}); ctx.feet=P; yield "world:people";
+  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people"))}); ctx.feet=P; yield "world:people";
   const S=new Soup(); S.lo=lo; fences(S,C,G,L,V,E,look,q); yield "world:fences"; props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane);
   if(EX&&EX.lane){ /* number 13: the track's own fence to either side of the gap, then the lane */ const R=E.side[EX.side>0?1:0], n=E.n; let k=0, bd=1e9; for(let i=0;i<n;i++){ const dx=R[i].x-EX.gate.x, dz=R[i].z-EX.gate.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; k=i; } } const end=dir=>{ for(let e=0;e<9;e++){ const r=R[(k+dir*e+n)%n]; if(r.ok) return Math.hypot(r.x-EX.gate.x,r.z-EX.gate.z)<13?r:null; } return null; }, up=end(-1), dn=end(1);
     EX.tris=laneParts(S,EX,L.hf,{car,tent,flag,FENCE},look.year||1998,rngf(4513),lo,EX.side>0?[dn,up]:[up,dn]); }
@@ -630,7 +630,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   const nP=P.length, pP=new Float32Array(nP*4), pD=new Float32Array(nP*4), pV=new Uint8Array(nP).fill(1); const sL=Math.hypot(sun[0],sun[2]), sX=sun[0]/sL, sZ=sun[2]/sL; P.forEach((p,i)=>{ pP.set([p[0],p[1],p[2],p[3]],i*4); pD.set([p[4],p[5],p[6],p[7]*(0.58+0.42*gm.light(p[0]+sX*2.2,p[2]+sZ*2.2))],i*4); });   /* (who stands under the trees stands in their shade) */
   const vP=new THREE.InstancedBufferAttribute(pV,1), spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const lead=new THREE.Vector4(0,0,70,0), uT={value:0};
   if(nP){ const pm=peopleMesh(tier,{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.30,0.35,0.48)},uSn:{value:new THREE.Vector3(1.24,1.12,0.94)},uK:{value:new THREE.Vector3(0.88,0,0.4)}},look.night?1:0.14); pm.renderOrder=1; { const yr0=look.year||2000, E=yr0<1985?[1.10,0.96,0.78]:yr0<2005?[1.02,1.0,1.06]:[0.93,0.96,1.0]; pm.material.uniforms.uGain.value.set(1.02*E[0],0.98*E[1],0.93*E[2]); }   /* (the age's cloth: the seventies rust and brown, the nineties loud, today dark and cool) */   /* (number 30 E: deeper shade, warmer sun, richer cloth, each person his own height and brightness) */ root.add(pm); }
-  const CAMP=lane?yield* campSteps({plan:lane,hf:L.hf,q:q,sun:sun,uT:uT}):null; if(CAMP) root.add(CAMP.group);   /* (hidden: only the flight shows it) */
+  const CAMP=PL?yield* campSteps({plan:PL,hf:L.hf,q:q,sun:sun,uT:uT}):null; if(CAMP) root.add(CAMP.group);   /* (hidden: only the flight shows it) */
   yield "world:horizon";
   const far=panoMesh(G,V,vl.key,mixc(hor,top,0.10),{lo,hi:q.rank>=2}); root.add(far); root.add(hazeBand(G,mixc(hor,top,0.06),V.s[2])); const cl=MD.pano?null:clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);   /* (the sprite clouds only without the cloud picture) */
   const hex=c=>new THREE.Color().setRGB(clamp(c[0],0,1),clamp(c[1],0,1),clamp(c[2],0,1)).getHex();
@@ -653,10 +653,10 @@ export function* outdoorSteps(C,look,q,root,ctx){
   /* brief 118: THE FLIGHT (r3d-flight.js). open(eye, target, path): the camp's close-up takes the place of the simple pitches, what the gate's own picture hides is hidden from the start (so nothing pops when the
      lens arrives there), and every tree, head and van the path would touch; wave(): everybody looks at the lens and the ones near it throw their arms up; the close-up goes at the first cut after the flight */
   let campOn=false; const setCamp=on=>{ if(!CAMP||campOn===on) return; campOn=on; CAMP.group.visible=on; for(const t of tall) if(t.lane){ t.v=on?0:1; vF.array.fill(t.v,t.a,t.b); } vF.needsUpdate=true; };
-  ctx.fly={site:SI?SI.id:null,real:!!SI,lane:lane?lane.road:null,hf:L.hf,cx:G.cx,cz:G.cz,x0:G.x0,x1:G.x1,z0:G.z0,z1:G.z1,camp:CAMP?{tris:CAMP.tris,pitches:CAMP.pitches,smoke:CAMP.smoke}:null,isOn:()=>campOn,
+  ctx.fly={site:SI?SI.id:null,real:!!SI,lane:PL?PL.road:null,plan:PL,site0:SI,hf:L.hf,cx:G.cx,cz:G.cz,x0:G.x0,x1:G.x1,z0:G.z0,z1:G.z1,camp:CAMP?{tris:CAMP.tris,pitches:CAMP.pitches,smoke:CAMP.smoke}:null,life:CAMP?CAMP.life:null,uT:uT,year:look.year||0,key:L.key,Lm:C.L,frame:(s,out)=>CO().frame(C,CO().wrap(C,s),out),isOn:()=>campOn,
     open:function(e,t,path){ setCamp(true); cull(e.x,e.y,e.z,t.x,t.y,t.z); const n=path.length/3, low=(x,z,r)=>{ let m=1e9; for(let k=0;k<n;k++){ const dx=path[k*3]-x, dz=path[k*3+2]-z; if(dx*dx+dz*dz<r*r&&path[k*3+1]<m) m=path[k*3+1]; } return m; };
       for(let i=0;i<nT;i++){ const a=T[i]; if(tV[i]&&low(a.x,a.z,3.4+a.w*0.42)<a.y+a.h+1.8) tV[i]=0; } for(let i=0;i<nP;i++) if(pV[i]&&low(pP[i*4],pP[i*4+2],2.4)<pP[i*4+1]+3) pV[i]=0;
-      let ch=false; for(const a of tall) if(a.v&&low(a.x,a.z,a.r+2.6)<a.top+1.6){ a.v=0; vF.array.fill(0,a.a,a.b); ch=true; } if(ch) vF.needsUpdate=true; vT.needsUpdate=true; vP.needsUpdate=true; },
+      let ch=false; for(const a of tall) if(a.v&&(low(a.x,a.z,a.r+2.6)<a.top+1.6||PL&&PL.derived&&PL.near(a.x,a.z)<56)){ a.v=0; vF.array.fill(0,a.a,a.b); ch=true; } if(ch) vF.needsUpdate=true;   /* (a camp made from a car park: the parked cars that stand in it are gone while it is shown) */ vT.needsUpdate=true; vP.needsUpdate=true; },
     wave:function(x,z,dx,dz,k){ lead.x=x+dx*4; lead.y=z+dz*4; lead.z=74; lead.w=k; spots[0].set(x+dx*13,z+dz*13,25,0.86*k); spots[1].set(x+dx*34,z+dz*34,30,0.62*k); spots[2].set(x-dx*4,z-dz*4,17,0.7*k); spots[3].set(x+dx*70,z+dz*70,46,0.36*k); }};
   /* brief 84: the riders' way through the shot as the lens sees it: for every direction how far the way goes (WD) and the lowest line to it (WS: metres up a metre, to a wheel's axle, 0.66 m under the hip) */
   const WD=new Float32Array(NB), WS=new Float32Array(NB);
