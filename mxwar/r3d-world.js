@@ -17,6 +17,7 @@ import {dress,outdoorSteps} from "./r3d-outdoor.js";
 import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
 import {createCrew} from "./r3d-crew.js";
 import {createSite} from "./r3d-site.js";
+import {gateSteel} from "./r3d-gatesteel.js";
 import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
 import {moodOf} from "./r3d-mood.js"; import {moodSky} from "./r3d-sky.js";   /* light and air team: the day of the round, the dusk sky over a stadium */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
@@ -111,15 +112,12 @@ function trussParts(len,y,x,steel,lamp,nLamps){ const P=[], cs=0.5, st=1.2;
   return P; }
 
 /* ---------------- the starting gate: a long beam, one pad per rider slot, the concrete pad behind it ---------------- */
-function gateBuild(C,look,n){
+function gateBuild(C,look,n,year){
   const Co=CO(), grp=new THREE.Group(), o={}; let steelMesh=null;
   let f; if(C.S&&C.S.n) f=Co.startFrame(C,C.gateAt||2,o); else f=Co.frame(C,C.join+(C.gateAt||0),o);
   /* brief 91: one pad per rider of the front row, the riders' own pitch (course.js gateRows: the same rule as race3d.js gridBuild) */
   const GR=Co.gateRows(n,f.hw||8), th=f.th, slots=GR.per, pad=GR.P, gw=slots*pad;
-  const beamG=new THREE.BoxGeometry(0.16,0.16,gw+0.6); const beam=new THREE.Mesh(beamG,new THREE.MeshLambertMaterial({color:0x4a4d55})); beam.position.set(0,0.12,0); grp.add(beam);
-  const padG=new THREE.BoxGeometry(0.05,0.55,pad*0.86); padG.translate(0,0.275,0);
-  const pads=new THREE.InstancedMesh(padG,new THREE.MeshLambertMaterial({color:0xb9bcc4}),slots);
-  pads.frustumCulled=false;
+  const GS=gateSteel({THREE:THREE,util:{lin:lin,xf:xf,merge:merge,paint:paint,canvas:canvas,tex:tex},steelPart:steelPart,slots:slots,pad:pad,gw:gw,year:year});   /* (r3d-gatesteel.js: the hinged plates or the rubber band, the starter's stand, the 30-second board) */
   /* the concrete pad behind the gate */
   /* the packed starting pad behind the gate: hard dirt with the floor's grain (polish: it was a flat brown slab from above) */
   const sk=look.soil||"stadium-dirt", pm=padMaps(sk);   /* drawn once per soil (the gate is rebuilt every race) */
@@ -130,21 +128,18 @@ function gateBuild(C,look,n){
   const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:true,transparent:!look.edge,depthWrite:!!look.edge,polygonOffset:!look.edge,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
   conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc);
-  grp.add(pads);
+  if(GS.plates) grp.add(GS.plates); if(GS.board) grp.add(GS.board);
   /* the gate's steel: two end posts, a truss over the whole gate with a MOTOCROSS WAR START banner hung under it (both faces), lamps along it; one draw call */
   { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], span=gw+2.2, parts=[];
     for(const sd of [-1,1]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.34,7.2,0.34),steel),-0.35,3.6,sd*(span/2)), xf(steelPart(new THREE.BoxGeometry(0.9,0.12,0.9),steel,0.8),-0.35,0.06,sd*(span/2)));
     parts.push.apply(parts,trussParts(span,6.9,-0.35,steel,lamp,Math.max(6,Math.round(span/1.6))));
-    const bw=span-0.6, bq1=bannerQuad(bw,1.8,PROPS.gate,1), bq2=bannerQuad(bw,1.8,PROPS.gate,-1); xf(bq1,-0.2,5.5,0); xf(bq2,-0.5,5.5,0); parts.push(bq1,bq2);
+    /* (the audit: the banner was 19 m x 1.8 m, a pixelated red wall that hung into every picture from behind; it is now the width of the art's own proportion, about a third of the gate, and hangs close under the truss) */
+    const bw=Math.min(span-0.6,Math.max(5,Math.min(9.5,span*0.24))), bh=bw*96/1024*1.12, bq1=bannerQuad(bw,bh,PROPS.gate,1), bq2=bannerQuad(bw,bh,PROPS.gate,-1); xf(bq1,-0.2,6.62-bh/2,0); xf(bq2,-0.5,6.62-bh/2,0); parts.push(bq1,bq2); parts.push.apply(parts,GS.statics);
     steelMesh=propsMesh(parts); grp.add(steelMesh); }
   grp.position.set(f.x,(f.y||0)+0.01,f.z); grp.rotation.y=-th;
-  const state={grp:grp,pads:pads,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
+  const state={grp:grp,pads:GS.plates,board:GS.stage,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
-  state.set=function(a){ /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
-    const M=new THREE.Matrix4(), Q=new THREE.Quaternion(), E=new THREE.Euler(), V=new THREE.Vector3(), S=new THREE.Vector3(1,1,1);
-    for(let k=0;k<slots;k++){ E.set(0,0,-a*Math.PI*0.47); Q.setFromEuler(E); V.set(0.05,0,-gw/2+pad*(k+0.5)); M.compose(V,Q,S); pads.setMatrixAt(k,M); }
-    pads.instanceMatrix.needsUpdate=true;
-  };
+  state.set=GS.set;   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
   state.set(0);
   return state;
 }
@@ -168,7 +163,8 @@ function finishBuild(C,look,ground,signs,lo){
   stand.position.set(0.9,0,lat); grp.add(stand);
   /* the finish arch: two legs either side of the lane (clear of the flag stand and of the next lane's blocks), a truss with the checkered FINISH banner (both faces) and lamps; one draw call */
   { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], zi=-side*(f.hw+2.3), zo=side*(f.hw+3.5), z0=Math.min(zi,zo), z1=Math.max(zi,zo), span=z1-z0, zc=(z0+z1)/2, parts=[];
-    for(const zz of [zi,zo]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.36,7.6,0.36),steel),0,3.8,zz), xf(steelPart(new THREE.BoxGeometry(1.0,0.12,1.0),steel,0.8),0,0.06,zz));
+    for(const zz of [zi,zo]){ for(const cx of [-0.155,0.155]) for(const cz of [-0.155,0.155]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.05,7.6,0.05),steel),cx,3.8,zz+cz));   /* (a lattice of four 5 cm tubes, not a solid 36 cm box: a lens close to it sees the arch through it, no black pillar) */
+      parts.push(xf(steelPart(new THREE.BoxGeometry(1.0,0.12,1.0),steel,0.8),0,0.06,zz)); }
     const nPre=parts.length; parts.push.apply(parts,trussParts(span+0.4,7.3,0,steel,lamp,Math.max(5,Math.round(span/1.6)))); parts.forEach((p,i)=>{ if(i>=nPre) p.translate(0,0,zc); });
     const bq1=bannerQuad(span-0.2,1.15,PROPS.finish,1), bq2=bannerQuad(span-0.2,1.15,PROPS.finish,-1); xf(bq1,0.12,6.3,zc); xf(bq2,-0.12,6.3,zc); parts.push(bq1,bq2); const ff=featherFlags(C,f,lat,ground,signs,lo); parts.push.apply(parts,ff); feathers=ff.at;
     grp.add(propsMesh(parts)); }

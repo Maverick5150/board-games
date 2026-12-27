@@ -362,6 +362,7 @@ S.show={load:load,cue:cue,bed:bed,nextBar:nextBar,stop:stop,has:has,credits:cred
 MXW.Sfx={
   replay:function(dir){
     var st=S.state||{}; if(st.sm||hidden()) return "off";
+    try{ if(MXW.Engine&&MXW.Engine.dip) MXW.Engine.dip(0.4,0.45); }catch(e){}   /* (the wipe's whoosh over the engines: they step back for half a second) */
     var r=readyNow(dir==="out"?"whooshOut":"whooshIn"), C=ac();
     if(r&&C){ try{ play(r,{bus:"sfx",gain:WHOOSH_SFX/dbl(r.c.gainDb)}); return "pkg"; }catch(e){} }
     S.sfx(dir==="out"?"mxReplayOut":"mxReplayIn"); return "synth";
@@ -420,7 +421,7 @@ if(!S||typeof S.ctx!=="function"||!S.mix||typeof S.mix.bus!=="function"){
 var on=true; try{ on=g.localStorage.getItem(KEY)!=="off"; }catch(e){}
 var E={}, TEST=null;   // the tests' override: {ctx, bus, time(), wall()}
 var CTRL=0.045, ASSIGN=0.30, MAXN=64, MAXSEL=16;
-var GIDLE=2.2, IDLE=1900, REDL=11600, GV=[6.5,11.5,17.0,23.5,999];   // gears 1-5 top out at these speeds (m/s)
+var GIDLE=1.1, IDLE=1900, REDL=11600, GV=[6.5,11.5,17.0,23.5,999];   // gears 1-5 top out at these speeds (m/s)
 var AMP={voice:0.21,noise:0.09,mic:0.10,roar:0.08,thump:0.62,hiss:0.05,pop:0.55,swoosh:0.30,crowd:0.065,wind:0.05,rev:0.30,master:2.6};
 var TIERS={lite:{K:2,M:2,R:0},firetv:{K:3,M:4,R:2},balanced:{K:4,M:6,R:3},high:{K:5,M:8,R:4},ultra:{K:5,M:8,R:4}};
 var SHP_D=1.8, SHP_G=0.45;   /* soft-clip: drive and the pre-gain */
@@ -836,7 +837,7 @@ function ctrl(I,dtc){
   assignT+=dtc;
   if(assignT>=ASSIGN||subj!==lastSubj||st!==lastRef||N!==lastN){
     if(st!==lastRef){ for(i=0;i<MAXN;i++){ RS[i].seen=0; vOf[i]=-1; mOf[i]=-1; } for(k=0;k<K;k++){ if(voices[k].ri>=0){ voices[k].ri=-1; voices[k].rel=0.22; } } for(k=0;k<M;k++){ if(mics[k].ri>=0){ mics[k].ri=-1; mics[k].rel=0.22; } } }
-    assignT=0; lastSubj=subj; lastRef=st; lastN=N;
+    assignT=0; lastSubj=subj; lastRef=st; lastN=N;   /* (second look: a voice just let go is taken again in the same pass, and a new one starts at 0.16 s of its ramp: after every camera cut all three full voices used to wait for the next pass, 0.3 s of no bike at all, even with a rider 3 m from the lens) */
     for(i=0;i<N;i++) taken[i]=0;
     var ns=0, best, bi, want=K+M;
     for(k=0;k<want;k++){ bi=-1; best=150; for(i=0;i<N;i++){ if(taken[i]) continue; var sc=score[i]; if(sc<best&&dist[i]<150){ best=sc; bi=i; } } if(bi<0) break; taken[bi]=1; sel[ns++]=bi; }
@@ -846,10 +847,10 @@ function ctrl(I,dtc){
     for(k=0;k<M;k++){ m=mics[k]; if(m.ri>=0&&taken[m.ri]!==2){ mOf[m.ri]=-1; m.ri=-1; m.rel=0.22; } }
     for(j=0;j<ns;j++){ i=sel[j];
       if(j<K){ if(vOf[i]>=0) continue; if(mOf[i]>=0){ mics[mOf[i]].ri=-1; mics[mOf[i]].rel=0.22; mOf[i]=-1; }
-        for(k=0;k<K;k++){ v=voices[k]; if(v.ri<0&&v.rel<=0){ v.ri=i; vOf[i]=k; v.age=0; v.crank=0; applyForm(v,twoOf(i,P2));
+        for(k=0;k<K;k++){ v=voices[k]; if(v.ri<0){ v.ri=i; vOf[i]=k; v.age=0.16; v.crank=0; applyForm(v,twoOf(i,P2));
           try{ v.evN.gain.cancelScheduledValues(t); v.evN.gain.setValueAtTime(1,t); }catch(e){} break; } } }
       else { if(mOf[i]>=0||vOf[i]>=0) continue;
-        for(k=0;k<M;k++){ m=mics[k]; if(m.ri<0&&m.rel<=0){ m.ri=i; mOf[i]=k; m.age=0; crashed[i]=0; break; } } }
+        for(k=0;k<M;k++){ m=mics[k]; if(m.ri<0){ m.ri=i; mOf[i]=k; m.age=0.16; crashed[i]=0; break; } } }
     }
   }
   /* each rider's engine state (the ones near enough to count) */
@@ -1028,6 +1029,8 @@ E.boom=function(){
 };
 /* number 11: a fight in the 3D picture after the flag: the crowd bed stays up and swells while it lasts (0..1; 0 = off) */
 var fightK=0; E.fight=function(k){ fightK=clamp(+k||0,0,1); if(fightK>0){ swell=Math.max(swell,0.55*fightK); roarK=Math.max(roarK,0.7*fightK); roarEnd=wall()+1200; } return fightK; };
+/* E.dip(k, sec): the bikes at k of their level for sec seconds (0.03 s down, 0.25 s back): a wipe's whoosh, the gate's boom are heard over them */
+E.dip=function(k,sec){ var C, t; if(!on||!built||!active||!dip) return false; C=ctxOf(); t=now(C); try{ dip.gain.cancelScheduledValues(t); dip.gain.setTargetAtTime(clamp(+k>0?+k:0.4,0.1,1),t,0.03); dip.gain.setTargetAtTime(1,t+clamp(+sec>0?+sec:0.4,0.1,2),0.25); }catch(e){ return false; } return true; };
 E.stop=function(ms){ stopNow(ms); };
 E.enabled=function(){ return on; };
 E.set=function(v){ on=!!v; try{ g.localStorage.setItem(KEY,on?"on":"off"); }catch(e){} if(!on) stopNow(300); return on; };

@@ -28,6 +28,9 @@
     var st = document.createElement("style"); st.id = "mxph-css";
     var Q = ".mxph ";
     st.textContent = [
+      /* the second look: no letter on a phone is under 12 px (the page's own scale made the small tokens 10 to 11.7 px) */
+      ".mxph,.mxr-bar,.mxph-say,.mxph-nst{--fs-micro:max(12px,.75rem);--fs-xs:max(12px,.8125rem);--fs-sm:max(12px,.875rem)}",
+      ".mxph-say summary small,.mxph-nst{font-size:13px}",
       ".mxph{width:100%;max-width:26rem;margin:0 auto;display:grid;gap:.7rem;text-align:center}",
       /* brief 95 B: this rider's rivals */
       Q + ".mxph-rvs{display:grid;gap:.5rem;text-align:left}",
@@ -777,7 +780,7 @@
     var esc = fp.api.esc, ses = fq.d.s || [], me = r[0] === fp.st.mid, lap = function (t) { return t || "crashed"; };
     var l1 = x.laps ? (r[4] || "Privateer") + " · " + lap(r[5]) + " · " + lap(r[6]) : r[4] || "Privateer", l2 = r[9] === 2 ? r[10] + " \u00b7 going home" : r[9] === 1 ? "Provisional start" + (r[11] ? " · " + r[11] : "") : r[11] || (r[10] ? "From " + r[10] : "");
     return "<" + (x.btn ? 'button type="button" data-id="' + esc(r[0]) + '" aria-pressed="false"' : "div") + ' class="mxf-r' + (me ? " is-me" : "") + (r[9] === 2 ? " is-out" : "") + '"><span class="mxf-p">' + r[1] + "</span>" + plate(r[2], mkOf(r[4]), r[12]) +
-      '<span class="mxf-n"><b>' + esc(r[3]) + (me ? " (you)" : "") + "</b><small>" + esc(l1) + "</small>" + (l2 ? '<small class="' + (r[9] === 2 ? "" : "is-story") + '">' + esc(l2) + "</small>" : "") + '</span><span class="mxf-t"><b>' + esc(r[7]) + "</b><small>" + esc(r[8] || "fastest") + "</small></span></" + (x.btn ? "button" : "div") + ">";
+      '<span class="mxf-n"><b>' + esc(r[3]) + (me && String(r[3]).length < 14 ? " (you)" : "") + "</b><small>" + esc(l1) + "</small>" + (l2 ? '<small class="' + (r[9] === 2 ? "" : "is-story") + '">' + esc(l2) + "</small>" : "") + '</span><span class="mxf-t"><b>' + esc(r[7]) + "</b><small>" + esc(r[8] || "fastest") + "</small></span></" + (x.btn ? "button" : "div") + ">";
   }
   function fanRowsHTML() {   /* the list with its line at the cut */
     var d = fq.d, dw = fp.st.panel.dw || "today", esc = fp.api.esc;

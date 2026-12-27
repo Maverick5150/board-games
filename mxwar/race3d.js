@@ -44,6 +44,7 @@ import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,lo
 import {BIKE,kickCode,gripAt,hideBike} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
 import {createPhoneGfx} from "./r3d-phonegfx.js";   /* number 33: the phone's pieces (crumbs, grass blades, the shadows of blocks) */
+import {shoulderY} from "./r3d-surf.js";   /* the dirt beside the track as drawn: the fall rests on it */
 import {createFight,toWorld,findSpot} from "./r3d-fight.js";   /* number 11: two riders come to blows after the flag, security pulls them apart */
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
@@ -63,11 +64,17 @@ const G=9.81, PI=Math.PI, GRATE=0.16;
 
 /* WebGL2 is required (the riders' GPU skinning reads bone matrices with texelFetch from a float data texture, the dirt and the post chain use half-float targets): a WebGL1-only device runs the 2D track instead.
    ?gl=0 in the page's address forces that fallback (tests, a device that misbehaves). */
+let SUP=false;   /* (a yes is asked once a page: every probe context is one of the page's few, and the oldest live one is dropped by the browser when the limit is hit) */
 export function supported(){
-  try{ if(/[?&]gl=0(&|$)/.test(GL.location.search)) return false; const c=document.createElement("canvas"); return !!(GL.WebGL2RenderingContext&&c.getContext("webgl2")); }catch(e){ return false; }
+  try{ if(/[?&]gl=0(&|$)/.test(GL.location.search)) return false; if(SUP) return true; const c=document.createElement("canvas"), g=GL.WebGL2RenderingContext&&c.getContext("webgl2"); if(g){ SUP=true; try{ const x=g.getExtension("WEBGL_lose_context"); if(x) x.loseContext(); }catch(e){} } return !!g; }catch(e){ return false; }
 }
 
+let BOOT=null;   /* the renderer and the listener of the view being made: a throw while it is made (a GPU that fails after its context was made) gives them back, the owner falls back to the 2D track */
 export function create(host,hooks){
+  BOOT={}; try{ const v=create0(host,hooks); BOOT=null; return v; }
+  catch(e){ const b=BOOT; BOOT=null; if(b){ try{ if(b.off) b.off(); }catch(x){} try{ MEM.freeTextures(); }catch(x){} try{ const r=b.r; if(r){ r.dispose(); r.forceContextLoss(); r.domElement.remove(); } }catch(x){} } throw e; }
+}
+function create0(host,hooks){
   hooks=hooks||{};
   const tv=isTV, motion=motionMode;   /* (r3d-quality.js) */
   let LO=motion()!=="full";
@@ -76,10 +83,12 @@ export function create(host,hooks){
   const QUAL=createQuality({host:host,lo:LO,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,W:()=>W,H:()=>H,resized:(w,h,p)=>LOOK.resize(w,h,p),redraw:()=>{ if(C&&!V.lost) LOOK.render(scene,cam); }});   /* the renderer, the tier (GPU class + probe + ?quality=), anisotropy, the adaptive ladder (r3d-quality.js) */
   if(!QUAL.dev.tv&&QUAL.tier.pieces) QUAL.phoneDraw(true,{fps:QUAL.targetFps,w:0});   /* number 33: a phone or laptop that plays alone on HIGH / ULTRA gets the same pieces and cuts, sized to its own screen */
   const GUARD=createGuard({tier:()=>QUAL.tierName,step:n=>{ QUAL.set(n,"guard"); QUAL.pendingBuild=true; },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
-  const renderer=QUAL.renderer; setRutsGL(renderer);
+  const renderer=QUAL.renderer; BOOT.r=renderer; setRutsGL(renderer);
   /* THE FRAME CAP: a 30 fps target (FIRE TV always; BALANCED on a TV) draws every second vsync (an even 33 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time: a Fire TV Stick throttles when it
      runs hot). Done by shadowing requestAnimationFrame inside this view: the loop (tick, start) calls this one; QUAL.skipFrame(t) says "not this time" and the request is simply renewed. 60 fps targets, tests (fixed ratio) and the harness are untouched. */
-  const requestAnimationFrame=cb=>GL.requestAnimationFrame(t=>{ if(QUAL.skipFrame(t)){ requestAnimationFrame(cb); return; } cb(t); });
+  let rafNow=0, rafCb=null, rafGo=null;   /* (the newest request's id, and one callback for the one loop: a skipped frame is renewed with no new closure, and cancelAnimationFrame below takes the renewal too: stop + start in the gap left two loops) */
+  const requestAnimationFrame=cb=>{ if(cb!==rafCb){ rafCb=cb; rafGo=t=>{ if(QUAL.skipFrame(t)){ rafNow=GL.requestAnimationFrame(rafGo); return; } cb(t); }; } return (rafNow=GL.requestAnimationFrame(rafGo)); };
+  const cancelAnimationFrame=id=>{ GL.cancelAnimationFrame(rafNow); GL.cancelAnimationFrame(id); };
   let lastRace=null, builtTier="";   /* the last setRace argument and the tier key the current world was built with (V.setQuality rebuilds when they differ) */
   let revOn=false, revT0=0, revLen=2200, dropWall=0;   /* brief 91: the rev window before the drop (V.revUp): started at revT0 (wall ms), revLen ms long; dropWall = the wall time of the last drop */
   let warmPending=false, raceGen=0;   /* the shader warm-up (r3d-perf-warm.js): owed by every new race; raceGen stops a warm that belongs to a race already replaced */
@@ -115,7 +124,7 @@ export function create(host,hooks){
   // [hook:cams]
   /* brief 91 round 1: the part of the picture the page leaves free of its panels ({l, r, t, b} as fractions of the picture): the page gives a function (V.setSafeFn), measured at most twice a second */
   let safeFn=null, safeV=null, safeT=-1e9; const safeGet=()=>{ if(!safeFn) return null; const t=now(); if(t-safeT>150){ safeT=t; try{ safeV=safeFn(); }catch(e){ safeV=null; } } return safeV; };
-  const VIEW={cam:cam,leaderIdx:leaderIdx,
+  const VIEW={cam:cam,leaderIdx:leaderIdx,get flying(){ return FLY.on; },   /* (r3d-pregate.js: the gate's own pictures rest while the flight is on) */
     hurt:i=>{ const r=rs[i]; if(!r||!V.injOf) return false; const c=r.crash; if(c&&c.hq!==undefined) return c.hq; const q=V.injOf(r.seat), h=!!(q&&q.out&&q.sev>=3); if(c) c.hq=h; return h; },   /* number 9: a man the model has hurt in his fall: no replay of it, no close look at him later (the camera stays with the race) */
     get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; }, get scene(){ return scene; }, get renderer(){ return renderer; }, get list(){ return list; }, get opts(){ return QUAL.options(LO); },   /* (the opening show before the gate: r3d-pyro.js, r3d-pregate.js) */
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
@@ -185,9 +194,9 @@ export function create(host,hooks){
   V.preStop=function(){ return PRES?PRES.stop("stop"):false; }; V.preInfo=()=>PRES?PRES.info():null; V.preDbg=()=>PRES&&PRES.dbg?PRES.dbg():null;
   const PH={want:null,cv:null,busy:false};
   V.photo=function(opt){ opt=opt||{}; if(V.lost||!C||PH.busy||PH.want) return Promise.resolve(null); return new Promise(res=>{ PH.want={res:res,w:clamp(+opt.w||640,160,1280),h:clamp(+opt.h||360,90,720),q:clamp(+opt.q||0.62,0.3,0.9)}; setTimeout(()=>{ if(PH.want&&PH.want.res===res){ PH.want=null; res(null); } },1500); }); };
-  function photoTake(){ const w=PH.want; PH.want=null; if(!w) return; try{ const cv=PH.cv||(PH.cv=document.createElement("canvas")); cv.width=w.w; cv.height=w.h; const g=cv.getContext("2d"), src=renderer.domElement, sa=src.width/src.height, da=w.w/w.h; let sx=0,sy=0,sw=src.width,sh=src.height; if(sa>da){ sw=src.height*da; sx=(src.width-sw)/2; } else { sh=src.width/da; sy=(src.height-sh)/2; } g.drawImage(src,sx,sy,sw,sh,0,0,w.w,w.h); PH.busy=true;
+  function photoTake(){ const w=PH.want; PH.want=null; if(!w) return; try{ const cv=PH.cv||(PH.cv=document.createElement("canvas")), src=renderer.domElement, sa=src.width/src.height, da=w.w/w.h; let sx=0,sy=0,sw=src.width,sh=src.height; if(sa>da){ sw=src.height*da; sx=(src.width-sw)/2; } else { sh=src.width/da; sy=(src.height-sh)/2; } const kk=Math.min(1,sw/w.w); cv.width=Math.max(16,Math.round(w.w*kk)); cv.height=Math.max(9,Math.round(w.h*kk)); const g=cv.getContext("2d"); g.drawImage(src,sx,sy,sw,sh,0,0,cv.width,cv.height);   /* (never larger than the picture drawn: a still is as sharp as the screen, never a blown-up small one) */ PH.busy=true;
       cv.toBlob(b=>{ if(!b){ PH.busy=false; w.res(null); return; } const fr=new FileReader(); fr.onload=()=>{ PH.busy=false; w.res(String(fr.result)); }; fr.onerror=()=>{ PH.busy=false; w.res(null); }; fr.readAsDataURL(b); },"image/jpeg",w.q); }catch(e){ PH.busy=false; w.res(null); } }
-  V.clipStop=function(){ return SHOW?SHOW.stop("stop"):false; }; V.clipInfo=()=>SHOW?SHOW.info():null; V.seen=()=>SHOW?SHOW.seen:null;
+  V.clipStop=function(){ return SHOW?SHOW.stop("stop"):false; }; V.clipPrep=function(sp){ try{ return SHOW?SHOW.prep(sp||{}):false; }catch(e){ return false; } }; V.clipReady=function(sp){ try{ return SHOW?SHOW.ready(sp||{}):true; }catch(e){ return true; } };   /* (the next clip's lens is searched while another plays) */ V.clipInfo=()=>SHOW?SHOW.info():null; V.seen=()=>SHOW?SHOW.seen:null;
   // [/hook:clip]
   // [hook:exit]
   /* number 13 (after the race the riders ride home and leave the track): r3d-exit.js, loaded by itself; without it they roll on as they always did. VIEW.exit = {place, on, st(i): 0 racing, 1 rolling home on the track, 2 on the way out, 3 gone; u(i): seconds since
@@ -263,7 +272,7 @@ export function create(host,hooks){
     // [/hook:fx]
     if(world.props){ world.props.reset(); world.props.onHit=FX.knock||null; } if(world.crew) world.crew.reset(); if(world.ctx&&world.ctx.room) world.ctx.room.clear();   /* brief 93: a new race: every block back in its row; a knock throws up dirt (r3d-fx.js) */
     if(gate){ world.root.remove(gate.grp); disposeTree(gate.grp); }
-    gate=gateBuild(C,look,N); world.root.add(gate.grp); try{ const sm=world.dirt&&world.dirt.startMat; if(sm&&sm.userData.gate) sm.userData.gate(C,N); }catch(e){}
+    gate=gateBuild(C,look,N,o.year); world.root.add(gate.grp); try{ const sm=world.dirt&&world.dirt.startMat; if(sm&&sm.userData.gate) sm.userData.gate(C,N); }catch(e){}
     // [hook:motion]
     gridBuild();   /* the start grid: fixed slots in staggered rows inside the start's width (gridLat / gridBack) */
     rs=list.map((r,k)=>({k:k,seat:r.s,g:0,tg:null,boot:null,lat:gridLat(k),latT:gridLat(k),bias:(((k*7919)%11)/10-0.5)*0.7,D:-gridBack(k),Dp:-gridBack(k),s:0,onStart:true,v:0,vp:0,
@@ -747,10 +756,13 @@ export function create(host,hooks){
   };
   V.markOut=function(seat){ const r=rs[seat]; if(r) r.gone=true; };
   // [hook:motion]
-  V.gate=function(){ FLY.stop("gate"); mode="gate"; revOn=false; if(EXIT) EXIT.reset(); if(gate.steel) gate.steel.position.y=0; gate.set(0); gate.drop=0; gate.dropT=-1; T=0; lapNo=1; rs.forEach((r,k)=>{ r.lat=gridLat(k); r.latT=r.lat; r.vl=0; r.vlD=0; r.seam=null; r.vlS=null; r.al=0; r.alF=0; r.psi=0; r.sb=0; r.sbv=0; r.sd={}; r.jF=null; r.jR=null; r.jDone=null; r.jDz=null; r.jH=null; r.jN=null; r.jT=null; r.jG=false; r.jb=null; r.jy=0; r.rem=false; r.init=false; r.crash=null; r.crashPlan=null; r.g=0; r.tg=null; r.smk=null; }); if(R&&R.dmg){ R.dmg.fill(0); R.looseF.fill(0); }   /* (number 8: every bike is whole at the gate) */ rs.forEach(r=>{ r.ly=null; }); if(world&&world.dirt&&world.dirt.restart) world.dirt.restart();   /* (number 20: the night's memory as this race found it) */ CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); renderOnce(); };
+  V.gateBoard=function(n){ if(gate&&gate.board) gate.board(n); };   /* the starter's 30-second board (r3d-gatesteel.js): "board" up, "side" edge-on, anything else down */
+  V.gate=function(){ FLY.stop("gate"); if(gate&&gate.board) gate.board(""); mode="gate"; revOn=false; if(EXIT) EXIT.reset(); if(gate.steel) gate.steel.position.y=0; gate.set(0); gate.drop=0; gate.dropT=-1; T=0; lapNo=1; rs.forEach((r,k)=>{ r.lat=gridLat(k); r.latT=r.lat; r.vl=0; r.vlD=0; r.seam=null; r.vlS=null; r.al=0; r.alF=0; r.psi=0; r.sb=0; r.sbv=0; r.sd={}; r.jF=null; r.jR=null; r.jDone=null; r.jDz=null; r.jH=null; r.jN=null; r.jT=null; r.jG=false; r.jb=null; r.jy=0; r.rem=false; r.init=false; r.crash=null; r.crashPlan=null; r.g=0; r.tg=null; r.smk=null; }); if(R&&R.dmg){ R.dmg.fill(0); R.looseF.fill(0); }   /* (number 8: every bike is whole at the gate) */ rs.forEach(r=>{ r.ly=null; }); if(world&&world.dirt&&world.dirt.restart) world.dirt.restart();   /* (number 20: the night's memory as this race found it) */ CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); renderOnce(); };
   // [/hook:motion]
   /* brief 91: THE REV: every engine goes up to the limiter over the last ms of the wait (the sound: mxsound.js reads ENG.rev; the riders crouch and bounce, a puff of exhaust at every silencer). The game / the booth call it ms before the drop; V.revState() -> {on, t, len} (seconds). Nothing in the race changes */
   V.revUp=function(ms){ if(!C||mode!=="gate"||drawHold) return false; if(revOn) return true; revLen=clamp(+ms||2200,800,4000); revT0=now(); revOn=true; return true; };
+  /* the line-up: about six in ten of the riders wait with one foot down, the bike leaned a few degrees toward it, each his own side and his own moment; at the revs both feet go up on the pegs (the audit of the start: every rider stood the same, upright, both feet up) */
+  function gateFoot(i,rv,tw){ const h=((Math.imul(i+7,2654435761)>>>0)%1009)/1009, sd=h<0.5?-1:1, has=((h*13)%1)<0.62; if(!has||rv>0.4) return 0; const b=0.78+0.18*Math.sin(tw*0.5+i*1.7); return sd*b*(1-sstep(0.04,0.4,rv)); }
   function revK(k,tw){ if(!revOn) return 0; const L=revLen/1000, tt=(now()-revT0)/1000-((k*0.6180339+0.37)%1)*0.3; return tt<=0?0:sstep(0,1,tt/(0.62*L)); }   /* the rider's rev: up over the first 62% of the window (his start up to 0.3 s after the others'), held on the limiter to the drop (mxsound.js uses the same shape) */
   V.setSafeFn=function(f){ safeFn=typeof f==="function"?f:null; safeV=null; safeT=-1e9; };
   V.revState=function(){ return {on:revOn&&mode==="gate",t:revOn?Math.max(0,(now()-revT0)/1000):0,len:revLen/1000}; };
@@ -761,7 +773,7 @@ export function create(host,hooks){
     // [/hook:perf]
     return new Promise(res=>{
       if(!C){ res(); return; }
-      FLY.stop("drop"); mode="race"; lapNo=1; T=0; finished=false; gate.dropT=now(); dropWall=gate.dropT; revOn=false; lappedK=[]; shownHs=false;
+      FLY.stop("drop"); if(gate&&gate.board) gate.board(""); mode="race"; lapNo=1; T=0; finished=false; gate.dropT=now(); dropWall=gate.dropT; revOn=false; lappedK=[]; shownHs=false;
       if(MX.Engine&&MX.Engine.boom) try{ MX.Engine.boom(); }catch(e){}   /* brief 91: the BOOM: the steel gate slams down on the frame its pads start to fall (mxsound.js) */
       { const shot=CAMS.shot; if(shot&&shot.type==="gate"){ shot.why="start"; shot.min=5.5; shot.max=40; shot.pri=9.3; shot.t=0; shot.reason="the drop"; } }   /* (the start's wide shot goes on through the launch: the whole field, then the holeshot shot: r3d-cams.js rigStart) */
       if(motion()==="off"){ gate.set(1); renderOnce(); res(); return; }
@@ -815,7 +827,7 @@ export function create(host,hooks){
     const c0=now();
     const off=motion()==="off";
     step(dt);
-    if(!off||(stillT+=dt)>=2){ stillT=0; render(); }
+    if(!off||(stillT+=dt)>=2){ stillT=0; render(); drawnN++; }
     const ms=now()-c0; stats.ms=stats.ms*0.95+ms*0.05; stats.msMax=Math.max(stats.msMax*0.995,ms); stats.frames++;
     stats.ft.push(dt*1000); if(stats.ft.length>120) stats.ft.shift();
     // [hook:perf]
@@ -830,7 +842,7 @@ export function create(host,hooks){
   /* number 13: THE RESULTS ARE UP, the picture behind them goes on until the last man has left the track (sec at most), without the engines; then it rests, as it always did at once. false: nobody is on his way home (or motion is off, or the view is not running): the caller rests it */
   V.rollOut=function(sec){ if(!running||V.lost||!C||!EXIT||motion()!=="full"||document.hidden||!EXIT.left()) return false; rollT=0; rollMax=sec>0?sec:25; if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); return true; }; let rollMax=25;
   V.rolling=()=>rollT>=0&&running;
-  const onVis=()=>{ if(V.disposed) return; if(document.hidden) V.stop(); else if(want) start(); }; document.addEventListener("visibilitychange",onVis);   /* (kept so that V.dispose can take it off: it held the whole view alive for ever) */
+  const onVis=()=>{ if(V.disposed) return; if(document.hidden) V.stop(); else if(want) start(); }; document.addEventListener("visibilitychange",onVis); BOOT.off=()=>document.removeEventListener("visibilitychange",onVis);   /* (kept so that V.dispose can take it off: it held the whole view alive for ever) */
   V.resize=function(){
     const w=Math.max(1,Math.round(host.clientWidth)), h=Math.max(1,Math.round(host.clientHeight));
     // [hook:perf]
@@ -844,7 +856,8 @@ export function create(host,hooks){
   };
   function renderOnce(){ if(!C||V.lost) return; step(0); if(drawHold) return; render(); }   /* (the warm hold: placed, not drawn) */
   /* the end of the warm hold: the stadium's environment is captured now (its programs are ready), then the first frame */
-  function releaseHold(){ drawHold=false; warmHold=null; if(V.lost||!C) return; try{ if(LOOK.envCapture) LOOK.envCapture(); }catch(e){} renderOnce(); }
+  let drawnN=0, relN=0, relT0=0; V.fresh=()=>!!(C&&running&&relT0&&drawnN-relN<3&&now()-relT0<8000);   /* (the pages keep the loading picture until the first pictures of this race have really been drawn: never a black screen) */
+  function releaseHold(){ drawHold=false; warmHold=null; relN=drawnN; relT0=now(); if(V.lost||!C) return; try{ if(LOOK.envCapture) LOOK.envCapture(); }catch(e){} renderOnce(); }
   function render(){
     LOOK.render(scene,cam,now()/1000);   /* the frame (through the post-processing slot when one is set) */
     if(PH.want) photoTake();   /* number 14: a still of this very frame (the buffer is valid until the task ends) */
@@ -1301,7 +1314,7 @@ export function create(host,hooks){
     let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.7,-0.22,0.22), yaw=-hd, pz=pitch+r.pa;
     if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=Math.min(leanCap(sg*gl0,Math.abs(r.dab||0),r.cmpA||0),Math.max(natLean(sg*gl0),Math.abs(r.lean))+0.05); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     const rv=isGate?revK(r.k,tw):0;   /* brief 91: this rider's rev (0 idle .. 1 on the limiter; his own start within 0.3 s of the others') */
-    if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004+rv*0.022*Math.sin(tw*23+i*2.1); }
+    if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004+rv*0.022*Math.sin(tw*23+i*2.1); const gf=gateFoot(i,rv,tw); r.dab=gf; roll=gf*0.085; yaw+=(((Math.imul(i+3,40503)>>>0)%100)/100-0.5)*0.05*(1-rv); }
     /* brief 76 (defect 9): THE LANDING. The axles fly the arc with the suspension hung out, then the front lands first and compresses while the rear still flies: the bike touched down
        nose-down 7-14 deg against its landing (lab p50 10 deg). In the last 0.2 s of a flight (past 35% of it) the bike's pitch is brought to the landing's own slope (the dirt under both
        wheels at his touch point, read once per flight), held while the rear comes down, and handed back to the axles over about 0.1 s after the touch. Draw only (the replay ring records
@@ -1797,9 +1810,10 @@ export function create(host,hooks){
   V.yellowOff=function(){ if(marshal&&!rs.some(r=>r.crash)) marshal.grp.visible=false; };
   const BM=new THREE.Matrix4();
   /* a point on the dirt as it is drawn: race distance D, lateral lat (+ right): {px, py, pz} and the frame (th, hw) in o */
+  let CRASH_SURF=true;   /* (view only: the fall rests where the picture's dirt is) */
   function surfY(s,lat,f,x,z){ const a=Math.abs(lat); let y;
     if(a<=f.hw) y=MX.Course.ground(C,s,lat);
-    else { const edge=MX.Course.ground(C,s,Math.sign(lat)*f.hw); y=edge+((f.y||0)-(C.kind==="stadium"?0.3:0.55)-edge)*sstep(0,1,(a-f.hw)/2.2); }
+    else { const edge=MX.Course.ground(C,s,Math.sign(lat)*f.hw); if(CRASH_SURF) return shoulderY(C,f,s,lat,x,z,edge,world&&world.ctx&&world.ctx.hf); y=edge+((f.y||0)-(C.kind==="stadium"?0.3:0.55)-edge)*sstep(0,1,(a-f.hw)/2.2); }
     return Math.max(y,CAMS.terrainAt(x,z,-1e9),C.kind==="stadium"?-0.16:-1e9); }
   function trackXZ(D,lat,o){ const l=MX.Course.atD(C,Math.max(0,D),o), on=l.onStart, sl=l.s;
     const f=on?MX.Course.startFrame(C,Math.max(0,D),o):MX.Course.frame(C,sl,o);
@@ -1913,12 +1927,12 @@ export function create(host,hooks){
     const show2=[], camP=cam.position, th=Math.tan(cam.fov*PI/360)*2, px=tv()?clamp(Math.round((GL.innerHeight||1080)/36),15,30):24;   /* TV tags scale with the screen like its text */
     const rpl=CAMS.replaying()||FLY.on;   /* (nor in the flight before the race) brief 72: no number tags in a replay (they would sit over the live riders, not the replayed ones) */
     rs.forEach((r,i)=>{ if(rpl||(r.gone&&!r.crash)||!r.pos){ tagAt(R,i,null,0); return; } show2.push([camP.distanceTo(r.pos),i]); });
-    const max=LO?5:7, mine=new Set(meSeats.concat(redSeat>=0?[redSeat]:[]));
+    const max=3, mine=new Set(meSeats.concat(redSeat>=0?[redSeat]:[]));
     show2.sort((a,b)=>(mine.has(b[1])-mine.has(a[1]))||a[0]-b[0]);   /* the person's and the red plate first, then the nearest */
     let k=0; const placed=[], pw=px*1.6*0.9, ph=px*1.05;   /* tags never touch (no stacks of plates over a pack) */
     show2.forEach(([d,i])=>{
       const r=rs[i], view=d*th, riderPx=2.0/view*H, small=riderPx<95;
-      const vis=(k<max||mine.has(i))&&small&&d>6&&!(mode==="gate"&&!mine.has(i));
+      const vis=k<max&&small&&d>6&&!(mode==="gate"&&!mine.has(i));
       if(vis){ const size=view*(px*(mine.has(i)?1.12:1))/H; tagV.copy(r.pos); tagV.y+=0.9+size*0.55;
         /* never a pile of tags: one that would overlap a tag already shown is left out */
         tagP.copy(tagV).project(cam); const sx=(tagP.x*0.5+0.5)*W, sy=(0.5-tagP.y*0.5)*H;
@@ -1927,6 +1941,7 @@ export function create(host,hooks){
     });
     R.M.tag.instanceMatrix.needsUpdate=true;
   }
+  V.screenPts=function(){ const o=[]; if(!R||!cam) return o; cam.updateMatrixWorld(); rs.forEach(r=>{ if(r.gone||!r.pos) return; tagP.copy(r.pos); tagP.y+=0.8; tagP.project(cam); if(tagP.z<1) o.push([r.seat,tagP.x*0.5+0.5,0.5-tagP.y*0.5]); }); return o; };   /* package 14: where the riders are on the screen (0..1), for the boxes that must not cover them */
 
   /* ---------------- tests and tools ---------------- */
   V.state=function(){ const shot=CAMS.shot, shotLog=CAMS.shotLog; return {mode:mode,lap:lapNo,len:lenLaps,T:+T.toFixed(2),lapT:C?+(T-lapStartT(lapNo)).toFixed(1):0,finished:finished,shot:shot?{type:shot.type,t:+shot.t.toFixed(2),subj:shot.subj,why:shot.why||""}:null,shots:shotLog.slice(),
@@ -2077,7 +2092,7 @@ export function create(host,hooks){
           me={key:key,p:null}; inflight=me;
           raceGen++; drawHold=holdWanted(); warmHold=null;   /* nothing draws while the world is replaced (a warm in flight for the old race stops) */
           if(!running||!want) letGo();   /* (2026-12-27) the old race goes BEFORE the new one is built, not after: two worlds at once were the page's highest point */
-          const q=QUAL.options(LO), alive=()=>tok===prepTok&&!V.lost;
+          const q=QUAL.options(LO), alive=()=>tok===prepTok&&!V.lost&&!V.disposed;
           let C2=null, it=null, w2=null, n=0, sit=SWS?SWS(q):null, wb=false, wp=false;   /* (first the soil tiles the world needs: once a page, in steps) */
           const fail=e=>{ try{ console.warn("mxwar 3D: prepareWorld",e); }catch(x){} res(false); };   /* (setRace then builds it the old way) */
           const commit=()=>{
@@ -2221,7 +2236,7 @@ export function create(host,hooks){
     if(V.disposed) return; V.disposed=true; MEM.viewDown(); FLY.stop("dispose");
     MEM.freeView({stop:()=>V.stop(), off:[()=>document.removeEventListener("visibilitychange",onVis)],
       trees:[gate&&gate.grp,world&&world.root,R&&R.grp,FX&&FX.group],
-      post:[()=>{ if(FX&&FX.dispose) FX.dispose(); }, ()=>{ if(CAMS.recFree) CAMS.recFree(); }, ()=>{ if(QUAL.warmer&&QUAL.warmer.dispose) QUAL.warmer.dispose(); }, ()=>LOOK.dispose()],
+      post:[()=>{ if(FX&&FX.dispose) FX.dispose(); }, ()=>{ if(CAMS.recFree) CAMS.recFree(); }, ()=>{ if(CAMS.pgEnd) CAMS.pgEnd(); }, ()=>{ if(QUAL.warmer&&QUAL.warmer.dispose) QUAL.warmer.dispose(); }, ()=>LOOK.dispose()],
       scene:scene, renderer:renderer, canvas:cv});
     world=R=FX=gate=flagger=marshal=null; rs=[]; RST=[]; list=[]; lastRace=null; hooks={};
   };

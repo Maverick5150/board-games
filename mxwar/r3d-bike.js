@@ -101,6 +101,7 @@ const GLSL_LIB=[
 /* brief 100, THE KICK LEVER: the lever (aMat kind 7) is turned about its pivot by the stroke s (0..1 of KICK.DEL) and its foot bar folded about the knuckle (f 0 folded .. 1 out); both are carried in the instance colour of the bike's slot:
    instanceColor.b = mud (below 1) + 2 * code, code 0 = at rest (folded, ready), else 1 + round(s * 63) + 64 * round(f * 3) (r3d-bike.js kickCode) */
 const f4=n=>n.toFixed(5);
+const C3=h=>{ const c=new THREE.Color(h); return "vec3("+c.r.toFixed(4)+","+c.g.toFixed(4)+","+c.b.toFixed(4)+")"; };   /* a colour of the picture as the shader's own (linear) number */
 const KICK_GLSL=["vec3 bkKick(vec3 p,float s,float f,float foot,float pos){ vec3 q=p;",
 "  if(foot>0.5){ vec3 T=vec3("+f4(KICK.PX+KICK.ARM*Math.cos(KICK.TH0))+","+f4(KICK.PY+KICK.ARM*Math.sin(KICK.TH0))+","+f4(KICK.ZB)+")*pos, n=vec3("+f4(-Math.sin(KICK.TH0))+","+f4(Math.cos(KICK.TH0))+",0.0), d=q-T; float ps=-(1.0-f)*1.5708, c=cos(ps), sn=sin(ps); q=T+d*c+cross(n,d)*sn+n*dot(n,d)*(1.0-c); }",
 "  vec3 P0=vec3("+f4(KICK.PX)+","+f4(KICK.PY)+",0.0)*pos, r=q-P0; float a=s*"+f4(KICK.DEL)+", c2=cos(a), s2=sin(a); r.xy=vec2(c2*r.x-s2*r.y,s2*r.x+c2*r.y); return P0+r; }",""].join("\n");
@@ -159,7 +160,7 @@ function bikeMaterial(lo,D,U,year){
       "float bkW=step(31.5,vMat.z); float bkR=vMat.z-32.0*bkW; float bkK=floor((bkR+0.5)/4.0); float bkTn=bkR-4.0*bkK;",
       "float bkIgn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));",
       "{ float bkZ=vViewPosition.z; if(bkZ<1.15&&!mxKept()){ if(smoothstep(0.5,1.15,bkZ)<bkIgn) discard; } }",   /* the near-lens fade: no bike ever fills the lens (director note D12) */
-      "if(bkK>0.5&&bkK<1.5&&vMud.z>0.02){ if(bkIgn<vMud.z*0.82) discard; }",   /* the spokes of a fast wheel thin out: the translucent blur disc shows the spinning wheel */
+      "if(bkK>0.5&&bkK<1.5&&vMud.z>0.02){ if(bkIgn<vMud.z*0.62) discard; }",   /* the spokes of a fast wheel thin out: the translucent blur disc shows the spinning wheel */
       "vec3 bkN=normalize(vNl); vec3 bkAN=abs(bkN); vec2 bkPP=bkAN.z>max(bkAN.x,bkAN.y)?vLoc.xy:(bkAN.y>bkAN.x?vLoc.xz:vLoc.zy); float bkFW=length(fwidth(bkPP));",
       /* the printed graphics, on the team plastics (tint 1): kind 0 the shrouds and the side panels from the side, kind 3 the fenders from above and the fork guards round the leg; one read, its mip level worked out here (no seam where two views meet) */
       "vec3 b0=diffuseColor.rgb; float bkNd=floor((vMud.y+0.5)/8.0), sty=vMud.y-8.0*bkNd;",
@@ -186,6 +187,8 @@ function bikeMaterial(lo,D,U,year){
       "float bkPl=step(0.5,bkTn); float bkMk=0.0;",
       /* the seat cover: gripper ribs across it */
       "float bkRib=0.0; if(bkK>4.5&&bkK<5.5){ bkRib=(1.0-smoothstep(0.30,0.55,abs(fract(vLoc.x/0.026)-0.5)*2.0))*(1.0-smoothstep(0.4,0.9,bkFW/0.026)); diffuseColor.rgb*=0.80+0.55*bkRib; }",
+      /* the tyres (brief: wheels): the sidewall near black (#1c1a1a), the knobs\' tops dark brown (#3d271d), the gaps between the knobs nearly black-brown (#120c08) */
+      "if(bkK>1.5&&bkK<2.5){ float bkRt=length(vLoc.xy); diffuseColor.rgb=mix(mix("+C3("#1c1a1a")+","+C3("#120c08")+",smoothstep(0.300,0.320,bkRt)),"+C3("#3d271d")+",smoothstep(0.327,0.335,bkRt)); }",
       /* the tyres: moulded marks and a raised ring on the sidewalls (the physically based tiers) */
       std?"if(bkK>1.5&&bkK<2.5){ float r=length(vLoc.xy), sd=abs(vLoc.z), th=atan(vLoc.y,vLoc.x); float inG=step(fract(th*0.3183099+0.08),0.30);":"",
       std?"  uint h=bkU(uvec3(uint(floor((th+3.1415927)*r*88.0))+7u,uint(step(0.284,r)),5u)); float lt=step(0.32,float(h&255u)*(1.0/255.0))*inG*step(0.272,r)*(1.0-step(0.297,r));":"",
@@ -193,10 +196,9 @@ function bikeMaterial(lo,D,U,year){
       /* MUD: splats flung back off the wheels (stretched along the bike) at two sizes, and a caked coat that creeps up from the lower parts, the rear, the undersides,
          the skid plate and the tyres as st.mud grows; wet (dark, glossy) and dry (light, rough) patches */
       /* rubber that has touched the dirt: the knobs' tops and the crown are brown from the first metre on (number 30) */
-      "if(bkK>1.5&&bkK<2.5&&bkW>0.5){ float r=length(vLoc.xy); diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*0.80,0.30+0.55*smoothstep(0.318,0.336,r)); }",
       "float mudK=0.0, bkWet=0.5;",
       "if(vMud.x>0.002){ float mud=vMud.x; float low=1.0-smoothstep(0.28,0.86,vLoc.y), rear=smoothstep(0.15,-0.95,vLoc.x)*0.35, under=smoothstep(0.15,-0.7,bkN.y)*0.55;",
-      "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); if(bkK>1.5&&bkK<2.5) w=max(w,0.95);",
+      "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); float bkTy=step(1.5,bkK)*(1.0-step(2.5,bkK)), bkSw=bkTy*(1.0-smoothstep(0.300,0.322,length(vLoc.xy))); if(bkTy>0.5) w=mix(0.95,0.20,bkSw);",
       "  float bkSc=mix(2.5,6.5,bkPl); if(bkPl>0.5&&bkK>2.5&&bkK<3.5&&vLoc.x<-0.42) w=0.12+0.85*smoothstep(-1.02,-0.52,vLoc.x)+under;",
       "  vec2 sp=bkPP*vec2(mix(bkAN.y>0.8?1.0:0.55,0.24,bkPl),1.0); float d1=clamp(mud*(0.28+1.25*w),0.0,0.94), d2=clamp(mud*(0.36+1.4*w),0.0,0.97);",
       "  vec4 bkM1=texture2D(uMudT,sp*bkSc); float nz=bkM1.g;",   /* a 0.40 m tile: the big splats, the coat's noise */
@@ -205,10 +207,11 @@ function bikeMaterial(lo,D,U,year){
       "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep(1.0,3.0,bkFW*bkSc*"+(lo?"256.0":"512.0")+"));",
       std?"  float c2=mix(smoothstep(0.965-d2,1.035-d2,bkM2.r),d2*0.30,smoothstep(1.0,3.0,bkFW*7.7*512.0));\n  mudK=max(coat,max(c1,c2*0.9)); bkWet=bkM1.b;"
          :"  mudK=max(coat,c1);",
+      "  mudK*=mix(1.0,0.45,bkSw); mudK=min(mudK,mix(0.60,1.0,bkTy*(1.0-bkSw)));   /* (the sidewall: a quarter dirty at most; the other parts keep their own colour under the mud: 60 % cover at most) */",
       "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
       ""].join("\n"));
     /* number 30f: EDGES THAT CATCH THE LIGHT: where the surface turns sharply (a plastic's rolled edge, a bolt, a fork cap) the normal changes fast from pixel to pixel: a thin bright line on the plastics, worn bare metal on the metal; no extra pass */
-    fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkEd=smoothstep(0.10,0.45,length(fwidth(normal))*2.2)*(1.0-mudK); totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5+vec3(0.16,0.16,0.17)*bkEd*step(0.5,vMat.x); }");
+    fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkEd=smoothstep(0.20,0.65,length(fwidth(normal))*2.2)*(1.0-mudK); totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5+vec3(0.055,0.055,0.058)*bkEd*step(0.5,vMat.x); }   /* (bare metal: a thin line of light on a true edge, no glow on every round tube) */");
     if(std){
       fs=fs.replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(mix(mix(mix(vMat.y,"+(phys?"0.42":"0.30")+",bkPl),0.62,bkMk*0.5),0.55,bkRib*0.6),mix(0.96,0.50,bkWet),mudK);")
            .replace("#include <metalnessmap_fragment>","float metalnessFactor=vMat.x*(1.0-mudK);");
@@ -227,7 +230,7 @@ function bikeMaterial(lo,D,U,year){
       sh.uniforms.uLensRim=LENS.rim; fs="uniform float uLensRim;\n"+fs.replace("#include <emissivemap_fragment>",["#include <emissivemap_fragment>"+RIM_FS,   /* (number 30 C: the rim of floodlight; A: the mirror of metal and plastic) */
         "{ vec3 bkV=normalize(vViewPosition); float bkNv=clamp(dot(normal,bkV),0.0,1.0), bkFr=1.0-bkNv; bkFr*=bkFr*bkFr; float bkDry=1.0-mudK;",
         "#if NUM_DIR_LIGHTS > 0",
-        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0); totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,160.0)*0.46+pow(bkNh,20.0)*0.060)+vMat.x*pow(bkNh,38.0)*0.26));",
+        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0); totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,160.0)*0.46+pow(bkNh,20.0)*0.060)+vMat.x*pow(bkNh,38.0)*0.17));",
         "#endif",
         /* number 30: what the plastics and the metal mirror, without a texture: dark dirt below, a bright band of lights at the horizon, a dim sky (metal shows it whole, plastic at its edges) */
         " vec3 bkRf=reflect(-bkV,normal); float bkUp=dot(bkRf,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); vec3 bkEn=mix(vec3(0.050,0.032,0.019),vec3(0.060,0.072,0.100),smoothstep(-0.06,0.10,bkUp))+vec3(0.62,0.58,0.50)*smoothstep(0.02,0.14,bkUp)*(1.0-smoothstep(0.20,0.46,bkUp));",
@@ -243,15 +246,15 @@ function bikeMaterial(lo,D,U,year){
 /* the wheel's blur disc (milestone 2, director note: "airborne and fast-spinning wheels are hollow hoops"): a translucent, lit disc in each plane of spokes, densest at the hub
    (where the spokes crowd), as the spokes thin out; one instanced draw per level of detail for both wheels of every bike, no shadow, faded near the lens like the bike */
 function blurMaterial(){
-  const m=new THREE.MeshLambertMaterial({color:0x9a9da6,transparent:true,depthWrite:false,side:THREE.DoubleSide}); m.forceSinglePass=true;   /* (a transparent double-sided material is two draws in three.js; the disc has no inside to sort) */
+  const m=new THREE.MeshLambertMaterial({color:0x2b2624,transparent:true,depthWrite:false,side:THREE.DoubleSide}); m.forceSinglePass=true;   /* (a transparent double-sided material is two draws in three.js; the disc has no inside to sort) */
   m.onBeforeCompile=sh=>{
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own wheels keep their blur disc near the lens, like his bike) */
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+KEEP_VS_DECL+"varying float vBl;\nvarying vec2 vRd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvBl=instanceColor.r; vRd=position.xy;").replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET);
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"varying float vBl;\nvarying vec2 vRd;").replace("#include <color_fragment>",
-      "#include <color_fragment>\ndiffuseColor.rgb=diffuse;\n{ float r=length(vRd), an=atan(vRd.y,vRd.x); float a=vBl*(0.13+0.40*pow(0.19/max(r,0.19),1.35))*(0.86+0.14*cos(an*9.0));\n"+
+      "#include <color_fragment>\ndiffuseColor.rgb=diffuse;\n{ float r=length(vRd), an=atan(vRd.y,vRd.x); float a=vBl*(0.060+0.022*pow(0.19/max(r,0.19),1.35))*(0.90+0.10*cos(an*9.0));   /* (two plates together 12 to 18 % of the dark veil #2b2624 at the fastest; none below 15 km/h) */\n"+
       " a*=smoothstep(0.19,0.25,r)*(1.0-smoothstep(0.93,1.0,r))*(mxKept()?1.0:smoothstep(0.5,1.15,vViewPosition.z)); diffuseColor.a*=a; }");
   };
-  m.customProgramCacheKey=()=>"mxbike2-blur";
+  m.customProgramCacheKey=()=>"mxbike3-blur";
   return m;
 }
 
@@ -288,8 +291,8 @@ export function createBike(n,lo,mk,q){
     const s0=sets.find(S=>S.lod===0), s1=sets.find(S=>S.lod===1), far=buildFarBike();
     if(s0&&s1){ PARTS.forEach(k=>{ const src=s0.parts[k]; M["bk0_shadow_"+k]=prox(s0,d1[k],src); src.castShadow=false; }); }
     if(s1){ M.bk1_shadow=prox(s1,far,s1.parts.body); PARTS.forEach(k=>{ s1.parts[k].castShadow=false; }); } }
-  M.bk={n:n,lo:!!lo,sets:sets,cur:new Int8Array(n).fill(-1),lastI:1e9,hiMax:q.bikeHi!=null?q.bikeHi:(lo?0:4),nearMax:lo?12:0,   /* (number 30: 14 before; it pays for the gear: 40 riders outdoors are over the worst case the TV may draw) */
-    cutN:1e9,dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),dm:new Int32Array(n),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
+  M.bk={n:n,lo:!!lo,sets:sets,cur:new Int8Array(n).fill(-1),lastI:1e9,hiMax:q.bikeHi!=null?q.bikeHi:(lo?0:4),nearMax:lo?11:0,   /* (number 30: 14 before; it pays for the gear: 40 riders outdoors are over the worst case the TV may draw) */
+    cutN:1e9,fdt:1/30,tl:0,dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),dm:new Int32Array(n),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
     /* the distances at which a bike leaves one level for the next (m): hysteresis of 8% */
     th:lo?[q.bikeLod&&q.bikeLod[0]||8]:(q.bikeLod&&q.bikeLod.length>1?q.bikeLod:[9.5,36]),sp:new Float32Array(n*2),
     /* milestone 2: the side-panel number atlas, each team's graphic style */
@@ -359,7 +362,7 @@ function lodOf(K,i,d){
 function capHi(K,l,d,i){ if(K.lo) return (l===0&&K.nearMax>0&&d>K.cutN*(K.cur[i]===0?1:0.9))?1:l;   /* (brief 91 round 1: the Fire TV tier draws the nearest K.nearMax bikes with the real wheels, the rest with the far bike: a crash shot with the whole field inside 10 m cost 22 mid bikes) */
   return (l===0&&K.sets[0].lod===0&&(d>K.cutD||K.hiMax<=0))?1:l; }
 /* every frame starts with the first bike posed or hidden again (the riders are posed in order, each once a frame): the sets are emptied */
-function newFrame(K,i){ if(i<=K.lastI){ for(const S of K.sets){ S.cnt=0; for(const m of S.meshes){ m.count=0; m.visible=false; } if(S.blur){ S.blur.count=0; S.blur.visible=false; } }
+function newFrame(K,i,relod){ if(i<=K.lastI){ if(!relod){ const tn=(typeof performance!=="undefined"?performance.now():Date.now())*0.001; K.fdt=clamp(tn-K.tl,0.004,1); K.tl=tn; } for(const S of K.sets){ S.cnt=0; for(const m of S.meshes){ m.count=0; m.visible=false; } if(S.blur){ S.blur.count=0; S.blur.visible=false; } }
     const n=K.n, hm=K.hiMax, nm=K.lo?K.nearMax:0;   /* the cut distances = the hm-th / nm-th nearest of the last frame: one typed buffer made once, sorted in place (no array made per frame, round 2) */
     if((hm>0&&hm<n)||(nm>0&&nm<n)){ const sb=K.sb||(K.sb=new Float32Array(n)); sb.set(K.dist); sb.sort(); K.cutD=hm>0&&hm<n?sb[hm-1]+0.001:1e9; K.cutN=nm>0&&nm<n?sb[nm-1]+0.001:1e9; } else { K.cutD=1e9; K.cutN=1e9; }
     K.dist.fill(1e9); }
@@ -369,7 +372,7 @@ function newFrame(K,i){ if(i<=K.lastI){ for(const S of K.sets){ S.cnt=0; for(con
 const FLAT=0.62;
 function flatTyre(B,m){ _m3.copy(B).invert().multiply(m); _m3.elements[1]*=FLAT; _m3.elements[5]*=FLAT; _m3.elements[9]*=FLAT; _m3.elements[13]*=FLAT; m.multiplyMatrices(B,_m3); }
 export function poseBike(M,i,B,st,dm){
-  const K=M.bk; newFrame(K,i);
+  const K=M.bk; newFrame(K,i,st.relod);
   /* the damage: given (the live race) or taken out of the mud number (a replay's sample, the second pass of a frame: mud + 4 D; between two samples of a replay the number can fall between two codes for one picture: the last good one stands) */
   let mud=st.mud||0, D=dm; if(D==null){ D=0; if(mud>=3.5){ D=Math.floor(mud/4+0.0005); mud-=4*D; if(mud>1.01||mud<-0.01||D>16383){ D=K.dm[i]; mud=0.5; } } } K.dm[i]=D;
   if(st.lodCut) K.cur[i]=-1;
@@ -380,7 +383,7 @@ export function poseBike(M,i,B,st,dm){
   /* (brief 99: st.relod = the second pass of the frame, after the camera is placed (r3d-riders.js relod): the wheels' blur is the first pass's, the spin is not counted twice) */
   let blur;
   if(st.relod) blur=K.bl[i]; else { const dsp=Math.max(Math.abs((st.spinR||0)-K.sp[i*2+1]),Math.abs((st.spinF||0)-K.sp[i*2])); K.sp[i*2]=st.spinF||0; K.sp[i*2+1]=st.spinR||0;
-    blur=dsp>6?0:clamp((dsp-0.16)/0.5,0,0.9); K.bl[i]=blur; }
+    const dn=dsp*(1/30)/K.fdt; blur=dn>6?0:clamp((dn-0.42)/0.5,0,0.9); K.bl[i]=blur; }   /* (the turn per frame is worked out for a frame of 1/30 s whatever the machine draws: 15 km/h = 0.42 rad, none below; full from 31 km/h) */
   for(const m of S0.meshes){ m.count=S0.cnt; m.visible=true; }
   /* this bike's colours and mud in its slot */
   const kc=(st.kc|0)>0?(st.kc|0):0; K.kc[i]=kc;   /* (brief 115: the low 9 bits are the kick lever's, the rest the controls') */

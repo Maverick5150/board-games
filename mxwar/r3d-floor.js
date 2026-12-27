@@ -7,6 +7,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {rngf} from "./r3d-util.js";
+import {clodFieldSteps} from "./r3d-dirt-clods.js";
 
 const MID=168, K=255/MID;   /* a texel of 168 is the multiplier 1.0 (the colour is scaled by 255/168 = 1.52 so the map can also LIGHTEN up to 1.52) */
 
@@ -21,7 +22,8 @@ function lanePaths(C,grow){
 
 export function floorBake(mat,C,look,q,box){
   const lo=!!(q&&q.lo), texel=0.062, Wf=box.w, Df=box.d;
-  const Wc=Math.min(2048,Math.max(256,Math.round(Wf/texel))), Hc=Math.min(2048,Math.max(256,Math.round(Df/texel)));
+  const CAP=lo?1536:2048;   /* (speed and memory on the TV tiers: 8 cm a texel instead of 6 over the whole floor, 11.8 MB less on the card and a third less to paint while the page loads; the clod tile on top keeps the fine grain) */
+  const Wc=Math.min(CAP,Math.max(256,Math.round(Wf/texel))), Hc=Math.min(CAP,Math.max(256,Math.round(Df/texel)));
   const cv=document.createElement("canvas"); cv.width=Wc; cv.height=Hc; const g=cv.getContext("2d");
   const sx=Wc/Wf, sz=Hc/Df, rnd=rngf(9157+(C.N|0));
   g.fillStyle="rgb("+MID+","+MID+","+MID+")"; g.fillRect(0,0,Wc,Hc);
@@ -31,6 +33,10 @@ export function floorBake(mat,C,look,q,box){
   /* 1. big patches: damp dark and dry pale, 3 to 14 m across, soft */
   for(let n=0;n<(lo?46:80);n++){ const x=box.x0+Wf*rnd(), z=box.z0+Df*rnd(), r=3+11*rnd()*rnd(), dark=rnd()<0.62, v=dark?96+30*rnd():215+30*rnd();
     const gr=g.createRadialGradient(x,z,0,x,z,r); gr.addColorStop(0,tone(v,0.8)); gr.addColorStop(0.6,tone(v,0.35)); gr.addColorStop(1,tone(v,0)); g.fillStyle=gr; g.beginPath(); g.ellipse(x,z,r,r*(0.55+0.5*rnd()),rnd()*3.14,0,6.283); g.fill(); }
+  /* 1b. POOLS OF LIGHT: the lamp banks light the floor in round pools 14 to 18 m wide, full in the middle, 40 % between them (a multiplier: bright 1.25, between 0.80, the mean stays about 1) */
+  { const PS=19; for(let z=box.z0-PS*0.5, row=0; z<box.z0+Df+PS; z+=PS*0.87, row++) for(let x=box.x0-PS*0.5+(row&1)*PS*0.5; x<box.x0+Wf+PS; x+=PS){ const px=x+(rnd()-0.5)*3, pz=z+(rnd()-0.5)*3, r=PS*(0.62+0.10*rnd()), gr=g.createRadialGradient(px,pz,0,px,pz,r);
+      gr.addColorStop(0,tone(255,0.34)); gr.addColorStop(0.55,tone(236,0.20)); gr.addColorStop(1,tone(236,0)); g.fillStyle=gr; g.beginPath(); g.arc(px,pz,r,0,6.283); g.fill(); }
+    g.fillStyle=tone(96,0.16); g.globalCompositeOperation="source-over"; g.fillRect(box.x0,box.z0,Wf,Df); }
   /* 2. the loader and the water truck: pairs of wide wheel tracks in long arcs and a few straights; the tyre lugs are short bars across the track; the crumbs pushed up beside are pale ridges */
   const track=(cx,cz,R,a0,al,gauge,wd)=>{ for(const side of [-1,1]){ const rr=R+side*gauge/2;
       g.lineCap="butt"; g.lineWidth=wd*1.7; g.strokeStyle=tone(232,0.20); g.beginPath(); g.arc(cx,cz,rr+side*wd*1.15,a0,a0+al); g.stroke();   /* the pushed-up crumbs beside the track */
@@ -42,14 +48,8 @@ export function floorBake(mat,C,look,q,box){
   /* 3. the dozer's blade: a wide soft darker sweep with a bright windrow of crumbs along its edge, a few metres to twenty long */
   for(let n=0;n<(lo?8:14);n++){ const x=box.x0+Wf*rnd(), z=box.z0+Df*rnd(), a=6.283*rnd(), len=10+22*rnd(), w=2.6+1.8*rnd(); g.save(); g.translate(x,z); g.rotate(a);
     g.fillStyle=tone(120,0.22); g.fillRect(0,-w/2,len,w); g.fillStyle=tone(236,0.36); g.fillRect(0,w/2-0.16,len,0.32+0.2*rnd()); g.fillStyle=tone(70,0.30); g.fillRect(0,w/2+0.2,len,0.3); g.restore(); }
-  /* 3b. CLODS: fists and crumbs of dirt, each with a lit side (toward the key light) and a shade side; thick along the lanes (what the shoulders shed), in clusters, thinner over the open floor.
-     Drawn here as light and shade so they cost no triangle; the key light comes from +x, -z, so the shade falls toward -x, +z */
-  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; g.fillStyle=tone(30+30*rnd(),0.78); g.beginPath(); g.ellipse(x-0.8*r,z+0.38*r,r*1.05,r*0.8,0.5,0,6.283); g.fill();
-      g.fillStyle=tone(215+40*rnd(),0.85); g.beginPath(); g.ellipse(x+0.12*r,z-0.1*r,r*0.85,r*0.7,0.5+rnd(),0,6.283); g.fill(); };
-    const nB=5200, nE=5200, nC=3600;
-    for(let n=0;n<nB;n++) clod(box.x0+Wf*rnd(),box.z0+Df*rnd(),0.07+0.16*rnd()*rnd());
-    for(let n=0;n<nE;n++){ const i=Math.floor(rnd()*C.N), th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.4+3.2*rnd()*rnd(), a=1+3*rnd(); clod(C.x[i]-Math.sin(th)*side*d+Math.cos(th)*a*(rnd()-0.5),C.z[i]+Math.cos(th)*side*d+Math.sin(th)*a*(rnd()-0.5),0.07+0.2*rnd()*rnd()); }
-    for(let k=0;k<40;k++){ const cx=box.x0+Wf*rnd(), cz=box.z0+Df*rnd(), R=1.5+5*rnd(); for(let n=0;n<nC/40;n++){ const a=6.283*rnd(), d=R*Math.sqrt(rnd()); clod(cx+Math.cos(a)*d,cz+Math.sin(a)*d,0.07+0.2*rnd()*rnd()); } } }
+  /* 3b. (the clods drawn here as ellipses of light and shade, 14 000 of them, are gone since the art director's difference 1: at 8 cm a texel they were soft blots, rings and leaves.
+     The clods are the clod tile's now, with their light baked in at 6 mm a texel: r3d-dirt-clods.js) */
   /* 4. the lanes sit in the floor: the contact shade beside both shoulders (tight and dark at the foot, long and faint beyond), then a pale ridge of loose dirt just outside it */
   g.lineJoin="round"; g.lineCap="round";
   const shade=[[7.5,0.07],[4.4,0.10],[2.5,0.12],[1.3,0.14],[0.55,0.16]];
@@ -58,12 +58,12 @@ export function floorBake(mat,C,look,q,box){
   g.lineCap="butt"; for(let i=0;i<C.N;i+=3){ if(rnd()<0.45) continue; const x=C.x[i], z=C.z[i], th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.9+1.6*rnd(), px=x-Math.sin(th)*side*d, pz=z+Math.cos(th)*side*d;
     if(!inBox(px,pz)) continue; g.strokeStyle=tone(rnd()<0.6?226:92,0.16+0.12*rnd()); g.lineWidth=0.12+0.2*rnd(); g.beginPath(); g.moveTo(px,pz); g.lineTo(px+Math.cos(th)*(1+3*rnd()),pz+Math.sin(th)*(1+3*rnd())); g.stroke(); }
   g.setTransform(1,0,0,1,0,0);
-  /* 6. the grain: a value noise at two sizes (about 0.4 m and 1.6 m) so that the floor has dark and light crumbs the camera can read at twenty metres */
+  /* 6. the grain: a value noise at two sizes (about 0.4 m and 1.6 m) so that the floor has dark and light crumbs the camera can read at twenty metres (softer since difference 1: near the lens it was blots; the clod tile has the crumbs) */
   const im=g.getImageData(0,0,Wc,Hc), d=im.data, LA=64, lat=[new Float32Array(LA*LA),new Float32Array(LA*LA)]; for(const a of lat) for(let i=0;i<a.length;i++) a[i]=rnd()*2-1;
   const smp=(a,u,v)=>{ const x=u*LA, y=v*LA, ix=Math.floor(x), iy=Math.floor(y), fx=x-ix, fy=y-iy, sx2=fx*fx*(3-2*fx), sy2=fy*fy*(3-2*fy), i0=(iy&63)*LA, i1=((iy+1)&63)*LA, x0=ix&63, x1=(ix+1)&63;
     return (a[i0+x0]*(1-sx2)+a[i0+x1]*sx2)*(1-sy2)+(a[i1+x0]*(1-sx2)+a[i1+x1]*sx2)*sy2; };
   const f1=Wf/0.4/LA, f2=Wf/1.6/LA, f3=Df/0.4/LA, f4=Df/1.6/LA;
-  for(let y=0;y<Hc;y++){ const v=y/Hc; for(let x=0;x<Wc;x++){ const u=x/Wc, p=(y*Wc+x)*4, nz=1+0.30*smp(lat[0],u*f1*0.999,v*f3)+0.22*smp(lat[1],u*f2+0.37,v*f4+0.11); d[p]=Math.min(255,d[p]*nz); d[p+1]=Math.min(255,d[p+1]*nz); d[p+2]=Math.min(255,d[p+2]*nz); } }
+  for(let y=0;y<Hc;y++){ const v=y/Hc; for(let x=0;x<Wc;x++){ const u=x/Wc, p=(y*Wc+x)*4, nz=1+0.10*smp(lat[0],u*f1*0.999,v*f3)+0.16*smp(lat[1],u*f2+0.37,v*f4+0.11); d[p]=Math.min(255,d[p]*nz); d[p+1]=Math.min(255,d[p+1]*nz); d[p+2]=Math.min(255,d[p+2]*nz); } }
   /* a DATA texture, not the canvas: the quality tiers shrink canvas textures to 512 and the clods would be gone (the rows are turned: canvas row 0 is the north edge, a data texture's row 0 the south edge) */
   const px=new Uint8Array(Wc*Hc*4); for(let y=0;y<Hc;y++) px.set(d.subarray(y*Wc*4,(y+1)*Wc*4),(Hc-1-y)*Wc*4);
   const t=new THREE.DataTexture(px,Wc,Hc,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=lo?4:8; t.needsUpdate=true;
@@ -72,20 +72,15 @@ export function floorBake(mat,C,look,q,box){
 }
 
 
-/* THE CLOD TILE: the floor's detail between the grain of the soil tile (millimetres) and the baked map (6 cm a texel): loose clods and crumbs of 3 to 25 cm piled on each other, one tile every 1.6 m (6 mm a texel).
-   Tileable; r = how light the place is (the tops of the clods lit, the cracks between them dark), gb = the slope of the heap (read by floorMaterial like the soil tile's normals). Drawn once a page, 40 ms. */
+/* THE CLOD TILE: the floor's detail between the grain of the soil tile (millimetres) and the baked map (6 - 8 cm a texel): since the art director's difference 1 a field of clods of 3 to 15 cm in
+   uneven groups with their light BAKED in (r3d-dirt-clods.js: a bright top, a shadow foot on the key's far side, black where two touch), one tile every 3.2 m (6 mm a texel), so that at 4 - 8 m
+   from the lens, where a pixel is 1 - 3 cm, the clods are still there after the mip chain (the old tile's 7 - 17 mm crumbs melted into one tone: fine contrast 0.011 at the lens).
+   R = the light (x 3 = the multiplier, 1 at the floor's middle), gb = the slopes, a = a clod's crown. Drawn once a page (r3d-track.js soilWarmSteps warms it in steps). */
+export const CLOD_L=3.2;
 let CLODT=null;
-export function clodTile(){
-  if(CLODT) return CLODT; const N=256, H=new Float32Array(N*N), rnd=rngf(60671), wrap=v=>((v%N)+N)%N;
-  const heap=(cx,cy,rr,a)=>{ const R=Math.ceil(rr*1.2), ph=rnd()*6.28, wob=0.18+0.2*rnd(); for(let y=-R;y<=R;y++) for(let x=-R;x<=R;x++){ const ang=Math.atan2(y,x), d=Math.hypot(x,y)/(rr*(1+wob*Math.sin(ang*3+ph)+0.5*wob*Math.sin(ang*5-ph))); if(d>=1) continue;
-      const h=a*Math.pow(1-d*d,0.7)*(0.9+0.1*Math.sin(x*0.9+ph)*Math.sin(y*0.8-ph)), k=wrap(cy+y)*N+wrap(cx+x); if(h>H[k]) H[k]=h; } };
-  for(let n=0;n<26;n++) heap(rnd()*N,rnd()*N,10+16*rnd()*rnd(),0.7+0.3*rnd());     /* clods: 6 to 16 cm across the middle */
-  for(let n=0;n<70;n++) heap(rnd()*N,rnd()*N,4+7*rnd(),0.45+0.4*rnd());          /* fists and chunks */
-  for(let n=0;n<520;n++) heap(rnd()*N,rnd()*N,1.5+2.6*rnd(),0.3+0.5*rnd());       /* crumbs */
-  const o=new Uint8Array(N*N*4), at=(x,y)=>H[wrap(y)*N+wrap(x)];
-  for(let y=0;y<N;y++) for(let x=0;x<N;x++){ const h=at(x,y), gx=(at(x+1,y)-at(x-1,y))*0.5, gy=(at(x,y+1)-at(x,y-1))*0.5, near=Math.max(at(x+3,y),at(x-3,y),at(x,y+3),at(x,y-3)), cav=Math.max(0,near-h);
-    const r=Math.min(1,Math.max(0,0.30+0.62*h+0.18*(gx*-0.785+gy*0.362)*9-0.9*cav)), p=(y*N+x)*4;   /* lit on the side that faces the key light (+x, -z), shaded on the other, dark in the cracks */
-    o[p]=Math.round(r*255); o[p+1]=Math.round(Math.min(1,Math.max(0,0.5+gx*7))*255); o[p+2]=Math.round(Math.min(1,Math.max(0,0.5+gy*7))*255); o[p+3]=255; }
+export function clodTile(){ const it=clodTileSteps(); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
+export function* clodTileSteps(){
+  if(CLODT) return CLODT; const N=512, o=yield* clodFieldSteps(N,CLOD_L); if(CLODT) return CLODT;
   const t=new THREE.DataTexture(o,N,N,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=4; t.needsUpdate=true;
   return CLODT=t;
 }

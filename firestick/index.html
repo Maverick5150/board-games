@@ -22,7 +22,8 @@
   *{box-sizing:border-box;}
   html,body{margin:0;}
   html{scrollbar-width:none;}   /* the host is always the TV layout: no scrollbar down the right edge (the D-pad still scrolls) */
-  body.bg-app{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;}
+  body.bg-app{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;}   /* no scrollbar on the TV: the D-pad still scrolls */
+  body.bg-app::-webkit-scrollbar{display:none;}
   [hidden]{display:none !important;}
   .muted{color:var(--text-2);}
   /* text straight on the stage keeps its contrast while a light beam passes: the shared dark halo (scene) */
@@ -61,7 +62,7 @@
   .ps-q{margin:0;display:flex;align-items:center;justify-content:center;gap:.55rem;font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--text-1);}
   .ps-q b{font-weight:800;} .ps-q.is-ok{font-size:var(--fs-sm);color:#8fe3ad;}
   .ps-qn{flex:0 0 1.9rem;height:1.9rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--gold-300);color:#1b1405;font-weight:800;}
-  .ps-q.is-ok .ps-qn{flex-basis:1.4rem;height:1.4rem;font-size:.9rem;background:#2f9e5d;color:#fff;}
+  .ps-q.is-ok .ps-qn{flex-basis:1.7rem;height:1.7rem;font-size:1.25rem;background:#2f9e5d;color:#fff;}
   .qrbox.is-join{outline:.35rem solid var(--gold-300);outline-offset:.1rem;}
   /* lobby: the join column (QR, code, Start) stays on screen while the options column scrolls */
   .lobby{display:grid;grid-template-columns:minmax(0,25rem) minmax(0,1fr);gap:2.5rem;align-items:start;width:100%;max-width:76rem;}
@@ -78,6 +79,7 @@
   .bg-win.ps-many .bg-win__medal{width:6.5rem;height:5.5rem;margin-bottom:.25rem;}
   .bg-win.ps-many .bg-win__title{margin:.15rem 0 .1rem;}
   .bg-win.ps-many .bg-win__stats{margin-top:.5rem;}
+  @media (max-height:600px){ .bg-win.ps-many .bg-win__medal{display:none;} }   /* the audit: on the 960x540 TV 16 rows, the title and the numbers pushed the trophy half off the top */
   .bg-win__stats{position:relative;left:50%;width:max-content;max-width:min(92vw,66rem);transform:translateX(-50%);}   /* brief 104: the game's own numbers and players / phones / time stay on ONE row, wider than the card: a second row pushed the medal off a 960x540 screen */
   .ps-stand li{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui);color:var(--text-1);}
   .ps-stand li:first-child{box-shadow:inset 0 0 0 2px var(--gold-300);}
@@ -154,7 +156,7 @@
   .players .pdot{display:grid;place-items:center;font-family:var(--font-ui);font-weight:var(--fw-caps);}
   .players .pdot::before{content:attr(data-ch);}
   .players .bg-seatcard--empty .pdot{opacity:.45;box-shadow:0 0 0 2px var(--ink-1);}
-  .players .prow .bg-seatcard__name{font-size:var(--fs-lg);}
+  .players .prow .bg-seatcard__name{font-size:var(--fs-lg);white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.1;}   /* (a name of any length: two lines, never cut after a few letters) */
   .players .empty .bg-seatcard__name{font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui);white-space:normal;color:var(--text-3);}
   .players .cpuname{text-transform:capitalize;}
   .ps-sk{display:inline-flex;align-items:center;justify-content:center;gap:.15rem;min-height:2.1rem;min-width:5.75rem;padding:.2rem .35rem .2rem .7rem;border:0;border-radius:var(--r-pill);background:var(--tag-house-bg);color:var(--tag-house-ink);box-shadow:inset 0 0 0 1px rgba(171,133,255,.6);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);cursor:pointer;}   /* brief 124: a computer's own skill on its seat card */
@@ -231,7 +233,7 @@
   .mtk{display:inline-block;vertical-align:middle;}.mtk svg{display:block;width:3.4vh;height:3.4vh;}
   /* Trouble and Sorry! boards: the single-device Luxe boards (trouble/index.html, sorry/index.html) */
   #tboard .tb-lbl{font:800 16px/1 var(--font-ui);letter-spacing:.11em;pointer-events:none;}
-  #tboard .tb-nm{font:800 10.5px/1 var(--font-ui);letter-spacing:.05em;paint-order:stroke;stroke:#05060d;stroke-width:2.6px;stroke-linejoin:round;pointer-events:none;}
+  #tboard .tb-nm{font:800 16px/1 var(--font-ui);letter-spacing:.05em;paint-order:stroke;stroke:#05060d;stroke-width:2.6px;stroke-linejoin:round;pointer-events:none;}
   #tboard .tb-pn{font:800 14px/1 var(--font-ui);fill:#0b0a12;pointer-events:none;}
   #tboard .tb-pop{font:800 26px/1 var(--font-ui);letter-spacing:.14em;fill:#f1e8d4;opacity:.92;pointer-events:none;}
   #sboard .sr-lbl{font:800 15px/1 var(--font-ui);letter-spacing:.1em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
@@ -380,6 +382,7 @@ function markTurn(host,key){ var B=BG(); if(!host||!B||!B.setTurn) return; var c
 /* where you are: the eyebrow and the name in the top bar (in a game the name gives way to the status line) */
 function setBar(eyebrow,name){ var e=$("barEyebrow"), n=$("barName"); if(e) e.textContent=eyebrow||""; if(n) n.textContent=name||""; }
 function setMode(mode){   /* "select" | "lobby" | "game": the page background, the wrap layout, the bar */
+  document.documentElement.setAttribute("data-tvgame",mode==="game"?(chosenGame||""):"");   /* (ui/theme.css: tables that are laid out to the last pixel keep the tighter words) */
   var b=document.body; b.classList.toggle("bg-app--scene",mode!=="game"); b.classList.toggle("ps-ingame",mode==="game"); b.classList.toggle("ps-lobby",mode==="lobby"); b.classList.remove("ps-mono-side");
   wrap.className="wrap is-"+mode; var st=$("status"); if(st&&mode!=="game") st.innerHTML="";
   var mb=$("menubtn"); if(mb) mb.style.display=(mode==="game"&&!gameOver)?"":"none";   // getting back in: the Menu (Invite a player back) during a game
@@ -395,7 +398,8 @@ function hintBar(text,legend){ return '<div class="bg-hintbar" data-stage-text><
 /* a game is on: the top bar shows its name and room, and the status line takes the bar's middle */
 /* the rules in play, in one short line for the top bar and the Menu ("Hasbro 2022 · custom rules", "Standard rules"): the title of the summary frozen when the game started (RULES IN PLAY below). Trouble's words are unchanged */
 function rulesLine(){ try{ return rulesNow&&rulesNow.title?String(rulesNow.title):""; }catch(e){ return ""; } }
-function enterGame(){ screenState="game"; setBack("Quit",true); setMode("game"); var rl=rulesLine(); setBar(gameTitle(chosenGame)+" · Room "+room+(rl?" · "+rl:""),""); }
+function enterGame(){ screenState="game"; setBack("Quit",true); setMode("game"); var rl=rulesLine(); if(rl&&(gameTitle(chosenGame)+room+rl).length>24) rl="";   /* the bar holds about 34 letters: the rules line is in the Menu (Rules in play) */
+  setBar(gameTitle(chosenGame)+" · Room "+room+(rl?" · "+rl:""),""); }
 var SEATC={ /* the Luxe seat colours (ui/theme.css --seat-N, -hi, -lo, -tint), as the single-device Trouble and Sorry! boards draw them */
   red:{m:"#ff5d73",hi:"#ffa1ae",lo:"#802f3a",tint:"#44273d"}, blue:{m:"#5f95ff",hi:"#a2c2ff",lo:"#304b80",tint:"#243259"},
   green:{m:"#3fd391",hi:"#90e5bf",lo:"#206a49",tint:"#1d3e43"}, yellow:{m:"#ffcb4f",hi:"#ffe199",lo:"#806628",tint:"#443d36"}};
@@ -1751,7 +1755,7 @@ function psSaveQuit(){
   }
   var t=gameTitle(chosenGame), el=$("pmMenu"), qn=""; try{ qn=psHook&&psHook.quitNote?String(psHook.quitNote()||""):""; }catch(e){} if(el) el._quiet=true; closeMenu(); if(el) el._quiet=false;   // qn: what the game says about the round in progress (Scattergories)
   psStop(); runId++; settlePending(); lastAsk={}; seat={}; players={};
-  psQuitMsg="The host saved the game and left. Join again when the host continues it.";   // the phones hear it (screenSelect closes the room with it)
+  psQuitMsg="The host saved the game and left. When the host continues it, enter the new room code with the same name: you get your own seat back.";   // the phones hear it (screenSelect closes the room with it)
   screenSelect(); toast(t+" saved. Pick it again and press Continue last game."+(qn?" "+qn:""));
   return true;
 }
@@ -3518,7 +3522,7 @@ function playScatter(){
     SE.beginReview(G); setPhase("review"); revealN=0; ready={}; pendCh=null; RS.tok++; RS.ch=null; startRefLookup();
     if(researchOn()) computerChallenges();   // step 10: the computers challenge doubtful answers; every challenge is researched (runRulings)
     else Object.keys(G.challenges).forEach(function(s){ Object.keys(G.challenges[s]).forEach(function(k){ var c=G.challenges[s][k]; if(c.state!=="open") return; if(!pendCh) pendCh={raw:((G.answers[c.p][c.slot]||[])[c.k])||"",p:c.p}; autoClose(c); }); });   // a computer challenged a made-up answer
-    setStatus(G.o.judge==="ref"?"Scoring — the referee scratches wrong and repeated answers (struck through, with the reason)":"Scoring — duplicates score nothing. Players can challenge on their phones"); Sound.sfx("bell");
+    setStatus(G.o.judge==="ref"?"Scoring: wrong and repeated answers are struck out":"Scoring — duplicates score nothing. Players can challenge on their phones"); Sound.sfx("bell");
     drawReview(false); pushAll(-1);
     while(alive()&&revealN<G.slots.length){ await sleep(1500); revealN++; drawReview(false); }
     if(!alive()) return;
