@@ -33,9 +33,9 @@ export function createInterview(env){
     const palm=mesh(geo(new THREE.SphereGeometry(1,10,8)),skin); palm.scale.set(0.052,0.030,0.040); palm.position.set(0.150,-0.012,0.0);
     for(let k=0;k<4;k++){ const f=mesh(geo(new THREE.TorusGeometry(0.0245,0.0078,6,10,PI*1.15)),skin); f.rotation.y=PI/2; f.rotation.x=0.3; f.position.x=0.078+k*0.0215; }
     const th=mesh(geo(new THREE.CapsuleGeometry(0.0095,0.045,3,6)),skin); th.rotation.z=PI/2; th.position.set(0.104,0.027,0.012);
-    const wrist=mesh(geo(new THREE.CylinderGeometry(0.026,0.030,0.10,10)),skin); wrist.rotation.z=PI/2; wrist.position.x=0.235;
-    const cf=mesh(geo(new THREE.CylinderGeometry(0.033,0.033,0.045,14)),cuff); cf.rotation.z=PI/2; cf.position.x=0.30;             /* a shirt cuff, then the jacket's sleeve */
-    const arm=mesh(geo(new THREE.CylinderGeometry(0.028,0.040,1.5,14)),sleeve); arm.rotation.z=PI/2; arm.position.x=0.325+0.75;      /* the forearm and more: it runs out of the picture at both angles */
+    const wrist=mesh(geo(new THREE.CylinderGeometry(0.034,0.038,0.10,12)),skin); wrist.rotation.z=PI/2; wrist.position.x=0.235;
+    const cf=mesh(geo(new THREE.CylinderGeometry(0.047,0.047,0.045,16)),cuff); cf.rotation.z=PI/2; cf.position.x=0.30;             /* a shirt cuff, then the jacket's sleeve */
+    const arm=mesh(geo(new THREE.CylinderGeometry(0.046,0.056,0.55,16)),sleeve); arm.rotation.z=PI/2; arm.position.x=0.325+0.275;      /* the forearm and more: it runs out of the picture at both angles */
     scene.add(grp); }
   /* ---------------- start / stop ---------------- */
   I.start=function(sp){ I.stop(); spec=sp; I.i=sp.i; I.x=sp.x; I.y=sp.y; I.z=sp.z; t=0; I.level=0; I.talk=0; I.ask=0; cur=null; curT=0; nextG=1.2; gi=hash(sp.id+"|g")%97; tone=0;
@@ -52,15 +52,15 @@ export function createInterview(env){
     if(!cur){ if(I.talk>0.5&&t>=nextG){ const L=BY_TONE[tone]||BY_TONE[0], g=GE[L[gi%L.length]]; gi=(gi*7+3+((hash(spec.id+"|"+Math.floor(t))>>>3)%5))>>>0; cur=g; curT=0; curD=g[2]; ges.k=g[0]; ges.t=0; flip=g[3]||1; } }
     if(cur){ curT+=dt; ges.t=curT; const u=curT/curD; ges.e=u<0.18?sst(0,0.18,u):1-sst(0.72,1,u); if(curT>=curD){ cur=null; nextG=t+1.6+((hash(spec.id+"|n"+Math.floor(t))>>>4)%30)/10; ges.k=G_LOOK; ges.t=0; ges.e=0; } }
     else { ges.k=G_LOOK; ges.t+=dt; const tg=I.ask>0.3?0.78:0.62, d=tg-ges.e; ges.e+=clamp(d,-dt*1.1,dt*1.1); }
-    ges.s=-camSide*(spec.look!=null?spec.look:1);
+    ges.s=-camSide*(spec.look!=null?spec.look:1)*(I.ask>0.3?1.0:0.6);
     st.v=0; st.vw=0; st.acc=0; st.k=0; st.stand=0; st.crouch=0; st.lean=0; st.pitch=0; st.air=false; st.gate=false; st.trk=null; st.kk=0; st.J=null; st.body=null; st.hide=false; st.slo=0; st.whoop=0; st.tl=null; st.rev=0;
     st.dab=dabS*0.95; st.throttle=0; st.slip=0; st.roost=0; st.spinF=0; st.spinR=0; st.compF=0.012; st.compR=0.016; st.mud=spec.mud!=null?spec.mud:0.62; st.lodD=1; st.lodCut=true; st.ges=ges; st.toOK=false; };
   /* ---------------- the cameras ---------------- */
-  I.camera=function(shot,u){ if(!I.on) return null; const sp=spec, wide=shot==="wide", dist=(wide?3.9:3.25)-0.10*clamp(u||0,0,1), cx=sp.cx, cz=sp.cz, sw=t;
+  I.camera=function(shot,u){ if(!I.on) return null; const sp=spec, wide=shot==="wide", dist=(wide?3.9:2.75)-0.10*clamp(u||0,0,1), cx=sp.cx, cz=sp.cz, sw=t;
     const hy=sp.y+(wide?0.95:1.25), eyeH=sp.y+(wide?0.80:1.42);
     /* a very small handheld sway: a few millimetres and a tenth of a degree, two slow waves each */
     const sx=0.006*Math.sin(sw*1.31)+0.004*Math.sin(sw*2.9+1), sy=0.005*Math.sin(sw*1.07+2)+0.003*Math.sin(sw*2.3), lx=0.007*Math.sin(sw*0.9+0.5), ly=0.005*Math.sin(sw*1.6);
-    const off=wide?0:0.28, ox=-cz*off, oz=cx*off;   /* the close shot: he stands in the right third, the reporter's arm comes in from the lower right corner */
+    const off=wide?0:0.80, ox=-cz*off, oz=cx*off;   /* the close shot: he stands in the right third, the reporter's arm comes in from the lower right corner */
     ex=sp.x+cx*dist+sx+ox; ez=sp.z+cz*dist+sy+oz; ey=eyeH+sy;
     tx=sp.x+lx+ox; ty=hy+ly; tz=sp.z+oz;
     out.eye[0]=ex; out.eye[1]=ey; out.eye[2]=ez; out.target[0]=tx; out.target[1]=ty; out.target[2]=tz; out.fov=wide?36:27; return out; };
@@ -75,7 +75,7 @@ export function createInterview(env){
     /* the microphone's head: 10 cm in front of the chin bar and a little below the mouth, it follows his head */
     const wob=0.004*Math.sin(t*2.1)+0.003*Math.sin(t*5.3), go=clamp(I.ask,0,1);
     const mx=_v.x+_x.x*0.10+_u.x*(-0.025+wob), my=_v.y+_x.y*0.10+_u.y*(-0.025+wob), mz=_v.z+_x.z*0.10+_u.z*(-0.025+wob);
-    _w.set(_r.x*0.62-_u.x*0.72-_d.x*0.30, _r.y*0.62-_u.y*0.72-_d.y*0.30, _r.z*0.62-_u.z*0.72-_d.z*0.30).normalize();   /* the line of the arm, from the microphone out */
+    _w.set(_r.x*0.93-_u.x*0.30-_d.x*0.20, _r.y*0.93-_u.y*0.30-_d.y*0.20, _r.z*0.93-_u.z*0.30-_d.z*0.20).normalize();   /* the line of the arm, from the microphone out */
     const e=go*go*(3-2*go), L=1.6*e;   /* asking: the microphone goes out along its own line toward the reporter */
     micG.position.set(mx+_w.x*L,my+_w.y*L,mz+_w.z*L); micG.quaternion.setFromUnitVectors(_xx,_w); };
   return I;
