@@ -236,7 +236,7 @@ function lookFor(series,year,cal,shared){
   var day=/daytona/i.test(v);
   var soil=shared&&shared.soil||(series==="mx"?(/southwick|wick|daytona/i.test(v)?"sand":/hangtown|prairie city|glen helen|pala|fox raceway|carlsbad|lake elsinore/i.test(v)?"hardpack":"loam"):day?"sand":"stadium-dirt");
   return {soil:soil,around:around||(series==="mx"?"hills-trees":day?"beach-speedway":dome?"stadium-dome":"stadium-open"),era:year<1990?"old":year<2006?"mid":"modern",
-    night:series!=="mx",bales:year<1996,year:year,
+    night:series!=="mx"&&!(day&&year<2004),bales:year<1996,year:year,
     venue:(cal&&cal.venue)||"",city:(cal&&cal.city)||"",state:(cal&&(cal.state||cal.st))||"",vk:series==="mx"?hash(((cal&&cal.venue)||"")+"|"+((cal&&cal.city)||"")).toString(36)+(year<1984?"a":year<2004?"b":"c"):""};   /* (brief 112: venue / city / state pick the place's own look in venues.js; vk = the look's key: the place and its era of fences) */
 }
 function pick(series,year,roundN,cal,data){

@@ -238,10 +238,10 @@ function speedway(C,look,q,root,ctx){
   const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
   /* stadium-style lights along the far grandstand roof */
   for(let i=0;i<14;i++) glows.push([cx-gsW/2+gsW*(i+0.5)/14,48,cz+B+40+52,9]);
-  ctx.glow(glows,0xfff1d6);
+  if(look.night!==false) ctx.glow(glows,0xfff1d6);   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */
   ctx.hf=hf;
-  ctx.sky(0x0a1024,0x2b3a66,0x6a4a5a);
-  ctx.fog(0x101626,220,1100);
+  if(look.night===false){ ctx.sky(0x3f78c4,0x7fb0e0,0xc9e0ee,true); ctx.fog(0xb8d0e4,260,1500); }
+  else { ctx.sky(0x0a1024,0x2b3a66,0x6a4a5a); ctx.fog(0x101626,220,1100); }
   return {cx:cx,cz:cz};
 }
 
