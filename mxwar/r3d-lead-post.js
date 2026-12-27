@@ -212,7 +212,7 @@ precision highp float;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth;
 uniform vec2 uTexel; uniform float uBloom; uniform float uDof; uniform float uFocus; uniform float uAper; uniform float uDead; uniform float uMaxPx; uniform float uNear; uniform float uFar;
 uniform mat4 uInvVP; uniform mat4 uPrevVP; uniform vec3 uCamPos; uniform float uMB; uniform float uHaze; uniform float uHazeI; uniform float uHazeK;
-uniform float uVig; uniform float uGrain; uniform float uTime; uniform float uGrade; uniform float uAspect; uniform float uSat; uniform float uCon;
+uniform float uClar; uniform float uVig; uniform float uGrain; uniform float uTime; uniform float uGrade; uniform float uAspect; uniform float uSat; uniform float uCon;
 #include <tonemapping_pars_fragment>
 #include <packing>
 varying vec2 vUv;
@@ -299,6 +299,13 @@ void main(){
     c+=vec3(0.020,0.026,0.062)*exp(-max(dir.y,0.0)*7.0)*uHazeI;
   }
   #endif
+  #ifdef CLARITY
+  { /* CLARITY (the phone's picture): the crumbs, folds and ruts keep their fine contrast through the soft grade: the pixel against its four neighbours two pixels away (in a tone-compressed space, so a lamp is not sharpened), added back where the pixel is not a light and the shot is not out of focus */
+    vec2 t=uTexel*2.0; vec3 cc=cmp(texture2D(tScene,vUv).rgb);
+    vec3 nb=0.25*(cmp(texture2D(tScene,vUv+vec2(t.x,0.0)).rgb)+cmp(texture2D(tScene,vUv-vec2(t.x,0.0)).rgb)+cmp(texture2D(tScene,vUv+vec2(0.0,t.y)).rgb)+cmp(texture2D(tScene,vUv-vec2(0.0,t.y)).rgb));
+    vec3 d=clamp(cc-nb,vec3(-0.12),vec3(0.12)); float k=uClar*(1.0-smoothstep(0.55,0.85,lm(cc)));
+    c+=unc(min(max(cc+d*k,vec3(0.0)),vec3(0.99)))-unc(min(cc,vec3(0.99)))*1.0; }
+  #endif
   #ifdef BLOOM
   c+=texture2D(tBloom,vUv).rgb*uBloom;
   #endif
@@ -319,7 +326,7 @@ void main(){
 }`;
 
 export function createPost(renderer,f0){
-  const F=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:1.35,bloomKnee:0.45,dof:false,dofTaps:16,dofMax:0.017,aa:"none",grade:1,vignette:0.3,grain:0.03,exposure:null,sat:1.02,contrast:0.62,half:false,ldr:false,tvGlow:0,ao:0,aoR:0.45,aoFar:30,aoK:2.4,fmt:"rgba16f"},f0||{});
+  const F=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:1.35,bloomKnee:0.45,dof:false,dofTaps:16,dofMax:0.017,aa:"none",grade:1,vignette:0.3,grain:0.03,exposure:null,sat:1.02,contrast:0.62,half:false,ldr:false,tvGlow:0,ao:0,clarity:0,aoR:0.45,aoFar:30,aoK:2.4,fmt:"rgba16f"},f0||{});
   const ext=renderer.extensions;
   const P={flags:F,dead:false};
   /* the fullscreen triangle */
@@ -339,7 +346,7 @@ export function createPost(renderer,f0){
   let tvLv=[], builtGlow=false;
   let mFinal=null, mDof=null, mHalf=null, mGather=null, mAo=null;
   const fu={tScene:{value:null},tBloom:{value:null},tDepth:{value:null},tBlur:{value:null},uTexel:{value:new THREE.Vector2()},uBloom:{value:0.4},uDof:{value:0},uFocus:{value:8},uAper:{value:3.2},uDead:{value:0.022},uMaxPx:{value:16},uNear:{value:0.5},uFar:{value:4200},
-    uInvVP:{value:new THREE.Matrix4()},uPrevVP:{value:new THREE.Matrix4()},uCamPos:{value:new THREE.Vector3()},uMB:{value:0},uHaze:{value:0},uHazeI:{value:1},uHazeK:{value:0.22},uVig:{value:0.3},uGrain:{value:0.03},uTime:{value:0},uGrade:{value:1},uAspect:{value:1.78},uSat:{value:1.14},uCon:{value:0.5},toneMappingExposure:{value:1},
+    uInvVP:{value:new THREE.Matrix4()},uPrevVP:{value:new THREE.Matrix4()},uCamPos:{value:new THREE.Vector3()},uMB:{value:0},uHaze:{value:0},uHazeI:{value:1},uHazeK:{value:0.22},uVig:{value:0.3},uClar:{value:0},uGrain:{value:0.03},uTime:{value:0},uGrade:{value:1},uAspect:{value:1.78},uSat:{value:1.14},uCon:{value:0.5},toneMappingExposure:{value:1},
     tHalf:{value:null},tFx:{value:null},uFxOn:{value:0},uCamWorld:{value:new THREE.Matrix4()},uProjInv:{value:new THREE.Vector2(1,1)},
     tAo:{value:null},uAoOn:{value:0},uAoMix:{value:1},uAoDbg:{value:0},uHTexel:{value:new THREE.Vector2()},uAoR:{value:0.45},uAoFar:{value:30},uAoK:{value:1.6}};
   function rt(w,h,o){ return new THREE.WebGLRenderTarget(Math.max(1,w),Math.max(1,h),Object.assign({type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false},o||{})); }
@@ -371,7 +378,7 @@ export function createPost(renderer,f0){
     if(wantBloom){ let lw=W,lh=H; for(let k=0;k<4;k++){ const dv=k===0?wantDiv:2; lw=Math.max(2,Math.ceil(lw/dv)); lh=Math.max(2,Math.ceil(lh/dv)); levels.push(rt(lw,lh)); } }
     if(wantAa==="smaa"){ rtLdr=rt(W,H,{type:THREE.UnsignedByteType}); smaa=new SMAAPass(W,H); smaa.renderToScreen=true; }
     /* the final material is made again when the compile-time options change (the depth of field's taps, the bloom) */
-    const defs={}; if(wantDof){ defs.DOF=1; defs.DOF_TAPS=Math.max(6,F.dofTaps|0); } if(wantDepth) defs.DEPTH=1; if(wantBloom) defs.BLOOM=1; if(wantAa==="fxaa") defs.AA=1; if(wantHalf) defs.HALF=1; if(wantAo) defs.AO=1;
+    const defs={}; if(wantDof){ defs.DOF=1; defs.DOF_TAPS=Math.max(6,F.dofTaps|0); } if(wantDepth) defs.DEPTH=1; if(wantBloom) defs.BLOOM=1; if(wantAa==="fxaa") defs.AA=1; if(F.clarity>0) defs.CLARITY=1; if(wantHalf) defs.HALF=1; if(wantAo) defs.AO=1;
     if(mFinal) mFinal.dispose(); mFinal=mk(FINAL_FRAG,fu,{defines:defs});
     if(mDof) mDof.dispose(); mDof=(wantDof&&!wantHalf)?mk(DOF_FRAG,fu,{defines:{DOF_TAPS:Math.max(6,F.dofTaps|0)}}):null;
     if(mHalf) mHalf.dispose(); if(mGather) mGather.dispose(); if(mAo) mAo.dispose(); mHalf=mGather=mAo=null;
@@ -413,7 +420,7 @@ export function createPost(renderer,f0){
     /* 3. the final pass (to the screen, or to an 8-bit target when SMAA follows) */
     const u=fu; u.tScene.value=rtScene.texture; u.tBloom.value=bloomTex; u.tDepth.value=depthTex;
     u.uTexel.value.set(1/W,1/H); u.uBloom.value=0.6*F.bloom; u.uDof.value=F.dof?dofAmt:0; u.uFocus.value=dofFocus; u.uMaxPx.value=Math.max(4,F.dofMax*H); u.uNear.value=cam.near; u.uFar.value=cam.far;
-    u.uVig.value=F.vignette; u.uGrain.value=F.grain; u.uTime.value=(Math.floor((tw||0)*24)%997)/997; u.uGrade.value=F.grade; u.uAspect.value=W/H; u.uSat.value=F.sat; u.uCon.value=F.contrast;
+    u.uVig.value=F.vignette; u.uClar.value=(F.clarity||0)*(1-Math.min(1,dofAmt||0)); u.uGrain.value=F.grain; u.uTime.value=(Math.floor((tw||0)*24)%997)/997; u.uGrade.value=F.grade; u.uAspect.value=W/H; u.uSat.value=F.sat; u.uCon.value=F.contrast;
     if(depthTex){ cam.updateMatrixWorld(); u.uInvVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse); u.uCamPos.value.setFromMatrixPosition(cam.matrixWorld); u.uPrevVP.value.copy(prevVP); u.uMB.value=F.motionBlur*mbAmt; u.uHaze.value=F.haze; u.uHazeI.value=F.hazeI; }
     u.toneMappingExposure.value=F.exposure!=null?F.exposure:renderer.toneMappingExposure;
     if(mDof&&u.uDof.value>0.002){ u.tBlur.value=rtDof.texture; fsMesh.material=mDof; renderer.setRenderTarget(rtDof); renderer.render(fsScene,fsCam); }

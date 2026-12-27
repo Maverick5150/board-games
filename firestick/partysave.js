@@ -95,20 +95,18 @@ function describe(env,now){
 /* ---------------- a writer for the host: coalesced, never throws ----------------
    build() -> env | null (null: nothing to keep right now). note() after any move (a write at most every `gap` ms, the last one always goes out), flush() writes at once
    (Save and quit, the page being hidden), stop() ends it (nothing more is written, a waiting write is dropped), clear() = stop + delete the slot (the game is over). */
-var CAP=500000, RATE=2500;   /* characters: a burst of about nine saves, then about 2.5 KB a second on average */
 function saver(game,build,opt){
-  var gap=(opt&&opt.gap)||1500, last=0, timer=0, dirty=false, off=false, fails=0, why="", writes=0, credit=CAP, ct=Date.now(), lastB=0, st=(opt&&opt.timers)||{set:function(f,ms){ return setTimeout(f,ms); },clear:function(t){ clearTimeout(t); }};
+  var gap=(opt&&opt.gap)||1500, last=0, timer=0, dirty=false, off=false, fails=0, why="", writes=0, st=(opt&&opt.timers)||{set:function(f,ms){ return setTimeout(f,ms); },clear:function(t){ clearTimeout(t); }};
   function write(){
     timer=0; dirty=false; if(off) return null;
     var env=null; try{ env=build(); }catch(e){ env=null; fails++; why="build"; return {ok:false,why:"build"}; }
     if(!env) return null;
     var r=put(game,env); last=Date.now();
-    if(r.ok){ writes++; lastB=r.bytes||0; credit-=lastB; } else { fails++; why=r.why; }
+    if(r.ok){ writes++; } else { fails++; why=r.why; }
     return r;
   }
   return {
-    note:function(){ if(off) return; var n=Date.now(), d=n-last, w=gap; credit=Math.min(CAP,credit+(n-ct)*RATE/1000); ct=n; if(credit<lastB) w=Math.max(gap,(lastB-credit)/RATE*1000);   // the browser keeps only a trickle of storage writes on disk (the rest waits for minutes, and a hard end of the app loses it): the writes stay inside a budget
-      if(d>=w&&!timer){ write(); } else { dirty=true; if(!timer) timer=st.set(write,Math.max(50,w-d)); } },
+    note:function(){ if(off) return; var d=Date.now()-last; if(d>=gap&&!timer){ write(); } else { dirty=true; if(!timer) timer=st.set(write,Math.max(50,gap-d)); } },
     flush:function(){ if(off) return null; if(timer){ st.clear(timer); timer=0; } return write(); },
     flushIfDirty:function(){ if(off||!dirty) return null; if(timer){ st.clear(timer); timer=0; } return write(); },
     stop:function(){ off=true; dirty=false; if(timer){ st.clear(timer); timer=0; } },

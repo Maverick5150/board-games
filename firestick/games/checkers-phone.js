@@ -3,7 +3,7 @@
    to put the piece there; a chain of jumps is built one landing square at a time, and after every tap only the squares that can come next are lit (when
    there is only one way on, the page follows it by itself, but still waits for you). Only the one big Move button plays the move. Tapping the piece's
    current square, or Undo step, backs up one step; Cancel clears the whole thing. Opponent squares and pieces that cannot move cannot be selected; when a
-   jump is compulsory only the pieces that can jump light up and the page says so. A wrong tap costs a game, so one tap never plays.
+   jump is compulsory only the pieces that can jump light up and the page says so. A wrong tap costs a game, so one tap never plays unless the player switches "Tap once to move" on in the phone's Settings.
    THE BOARD is drawn from this phone's own colour: your pieces at the bottom (the Dark seat sees the board turned 180 degrees); the TV always shows Light at
    the bottom. The phone has no rules: the TV sends the legal paths with their notation, takes the answer {path} and checks it with the engine's apply(),
    whose message comes back when it refuses ("You must take the most pieces you can.").
@@ -234,6 +234,14 @@
   function legalPaths(st) { return live.asking ? (st.lg || []).map(function (x) { return x.p; }) : []; }
   function entryFor(st, path) { var i, L = st.lg || []; for (i = 0; i < L.length; i++) if (samePath(L[i].p, path)) return L[i]; return null; }
   function sendHover() { if (!curApi) return; hvSeq++; var d = { hv: S.path.length ? S.path.slice() : null, k: hvSeq }; hooks.hv.push(d); if (hooks.hv.length > 60) hooks.hv.shift(); curApi.view(d); }
+  function tapOnce() { try { return g.localStorage.getItem("bg_ckph_tap") === "1"; } catch (e) { return false; } }
+  /* the phone's Settings sheet (play.html calls settings(el) of the game on screen): the one switch of this game, kept on this phone */
+  function settingsRow(el) {
+    if (!el) return;
+    var on = tapOnce();
+    el.innerHTML = '<button class="bg-row" type="button" role="switch" aria-checked="' + on + '" id="ckTapRow"><span class="bg-row__main"><span class="bg-row__title">Tap once to move</span><span class="bg-row__desc">Off: tap a piece, tap where it goes, then press Move. On: the move is played as soon as its last square is tapped.</span></span><span class="bg-toggle" aria-hidden="true"></span></button>';
+    var b = el.firstChild; b.onclick = function () { var v = !tapOnce(); try { g.localStorage.setItem("bg_ckph_tap", v ? "1" : "0"); } catch (e) { } b.setAttribute("aria-checked", String(v)); };
+  }
   function say(t) { note = t; clearTimeout(noteT); noteT = setTimeout(function () { note = ""; if (hooks.last) paint(hooks.last); }, 4500); }
   function tapSq(sq) {
     var st = hooks.last; if (!st || !live.asking) return false;
@@ -253,7 +261,9 @@
       }
       return false;
     }
-    note = ""; S = r.S; sendHover(); paint(st); return true;
+    note = ""; S = r.S; sendHover(); paint(st);
+    if (tapOnce() && S.path.length > 1 && complete(L, S)) confirm();   // Settings > "Tap once to move" (as on the solo page): the move is sent with its last square
+    return true;
   }
   /* what a finger can mean: where the piece can go next (or back to its own square), then the other pieces that can be picked up */
   function targetTiers(st) {
@@ -365,6 +375,7 @@
   hooks.pick = function (e) { return pickSq(e, hooks.last); };   // tests: the square a click would mean
 
   PG.definePhone(ID, {
+    settings: settingsRow,
     show: function (st, ask, api) {
       css(); curApi = api; bind(api);
       if (!st || st.me == null || !st.b) return;

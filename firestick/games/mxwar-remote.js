@@ -434,6 +434,9 @@
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */
     var hold = { n: 0, t: 0, low: 0 }, pf = 0, pe = null, top = LEVELS.length - 1; try { var l1 = localStorage.getItem(LKEY + "max"); if (l1 != null && +l1 >= 0) top = Math.min(top, +l1); } catch (e) { }
+    /* BATTERY (number 34): a phone under 15 % and not charging draws a lighter picture (two ladder steps, once, quietly); the next charge gives the ladder its room back by itself */
+    var bat = null, eco = false; try { if (navigator.getBattery) navigator.getBattery().then(function (b) { bat = b; }, function () { }); } catch (e) { }
+    function lowPower() { var low = !!(bat && !bat.charging && bat.level < 0.15); if (low && !eco) { eco = true; try { V.nudge(1, "battery"); V.nudge(1, "battery"); } catch (e) { } } else if (!low && bat && bat.charging) eco = false; }
     function tooMuch() { top = Math.max(0, level - 1); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(top); }   /* (what this phone could not hold is not tried again) */
     function steady() { try { V.hold30(true); } catch (e) { } }
     function codecName() { var c = lastOut && codecs[lastOut.codec] || ""; return /h264/i.test(c) ? "h264" : /vp8/i.test(c) ? "vp8" : /vp9/i.test(c) ? "vp9" : ""; }
@@ -448,6 +451,7 @@
       if (o.fps < 24 && Z.rungs && Z.rung >= Z.rungs - 1) { if (++hold.low >= 10) { hold.low = 0; handBack(); return; } } else hold.low = 0;
       var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!bps || Math.abs(want / bps - 1) > 0.3 && (!link.t || t - link.t > 8000) && o.w !== lastOut.pw) { setBits(want); }
       var a = linkStep(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, bps: bps || want, want: want, t: t });
+      lowPower();
       if (a.hand) { handBack(); return; } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
       if (lastOut) lastOut.pw = o.w;
       if (hold.n % 15 === 0 && Z.rungs) try { localStorage.setItem(LKEY + "rung", JSON.stringify({ l: level, k: Z.rung })); } catch (e) { }   /* (where the ladder has settled) */
