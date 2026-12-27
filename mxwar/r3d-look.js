@@ -18,7 +18,8 @@ import {MX_MASK,LENS,clamp,sstep,setKitTier,pbrFromPhong} from "./r3d-util.js";
 import {makeEnvironment,captureEnvironment} from "./r3d-lead-env.js";
 import {createPost,postSupported} from "./r3d-lead-post.js";
 import {createShade} from "./r3d-shade.js";
-import {moodOf} from "./r3d-mood.js";   /* the round's hour and weather (light and air team) */
+import {moodOf} from "./r3d-mood.js";
+import * as KEY from "./r3d-key.js";   /* the one key light of a place and its shade (light and shadow team) */   /* the round's hour and weather (light and air team) */
 
 /* THE FILM (number 30 C): the curve of a TV camera for every picture drawn straight to the canvas (the Fire TV; the post chain keeps its own). three.js' ACES crushes the darks and turns bright orange dirt into glowing amber; a broadcast
    camera's knee is soft at both ends: the darks keep their drawing, a lamp and a white jersey run out slowly and lose their colour. One small fraction a pixel: cheaper than the two matrices it replaces.
@@ -111,6 +112,7 @@ export function createLook(renderer,opts){
     if(night){ const MS=moodOf(look); if(MS.stadium){   /* the round's hour and weather over a stadium: dusk (the sky still glows, the air is lighter and bluer) or night; rain thickens the air */
       if(MS.dusk){ hemi.color.set(MS.hemiC); base.hemi*=MS.hemi; base.key*=MS.key; sun.color.lerp(V1C.set(MS.sunC),0.4); venueExp*=MS.exp; }
       fogCol=parseInt(MS.fogC.slice(1),16); fogDen*=MS.fogD*(1+0.35*MS.wet); } }
+    keyPlan=KEY.planOf(look,C,moodOf(look)); if(keyPlan.stadium) KEY.stadiumSun(keyPlan,sun.position);   /* (the key light of this place: its height, its colour, its shade; r3d-key.js) */
     rim.color.set(night?0xffe0bc:0xfff1dc); kick.color.set(night?0xa9bcff:0xdfe8ff); bounce.color.set(night?0xd88a46:0xb88a5a);
     if(world.ctx.sunMesh){ const sm=world.ctx.sunMesh; sm.position.copy(sun.position).normalize().multiplyScalar(2300); sm.lookAt(0,0,0); const dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1; sm.visible=dk>0.02; if(sm.material.uniforms&&sm.material.uniforms.uC) sm.material.uniforms.uC.value.copy(sun.color).lerp(V1C.set(0xffffff),0.35).multiplyScalar(dk); else sm.material.color.set(0xfff3d0).multiplyScalar(dk); }   /* (the sun's disc: none under a grey sky, half in haze) */
     rigWas=F.rig; SUN.copy(sun.position).normalize();
@@ -120,12 +122,13 @@ export function createLook(renderer,opts){
     LENS.rim.value=night?0.85:0.30;
     applyIntensities();
   }
-  let rigWas="", LOOKC=null;
+  let rigWas="", LOOKC=null, keyPlan=null;
   function applyIntensities(){
     if(LC&&LOOKC&&L._world&&rigWas&&(rigWas==="full")!==(F.rig==="full")){ rigWas=F.rig; lights(LC,LOOKC,L._world); return; }   /* (the tier changed after the venue was lit: the stadium's light is another one with the light rig) */
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
     sun.intensity=base.key; hemi.intensity=base.hemi*(full?1:1.5); fill.intensity=base.fill*(full?1:1.3); amb.intensity=base.amb+(full?0:0.16);
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
+    KEY.apply(L,keyPlan,full);   /* (the key's make-up over the flat ground's own light: r3d-key.js) */
     renderer.toneMappingExposure=venueExp*e;
   }
   /* ---- tiers and flags ---- */
