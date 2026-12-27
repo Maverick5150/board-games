@@ -145,19 +145,26 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
     else if(capT>2.5&&aJ.w<0.5){ p.xz*=1.06; p.y=1.692+(p.y-1.692)*1.10; } }   /* (a hard hat: a little bigger) */
   /* the camera: at his eye while he shoots (fl 1); between the shots it hangs in his right hand at the waist, the long lens forward (fl 0) */
   float lw=0.0; vec3 camP=vec3(0.0), camN=vec3(0.0); if(z==8.0){ lw=1.0-clamp(iR.w,0.0,1.0); vec3 c=p-vec3(0.20,1.67,0.0); camP=vec3(0.055+c.y,0.80-c.x,0.13+c.z); camN=vec3(n.y,-n.x,n.z); }
-  bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0; if(iD.w>1.5&&z!=13.0) on=false;   /* (a man drawn as a photo card, r3d-crew-cards.js: here only his shadow) */
+  bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0; if(iD.w>1.5&&z!=13.0&&!((cloth||z==7.0)&&kd>0.5&&kd<9.5)) on=false;   /* (a man drawn as a photo card, r3d-crew-cards.js: here only his shadow, and his flag: its pole and its cloth go on live over the card) */
   if(kd>11.5&&z==7.0) p.y=0.96+(p.y-0.96)*0.66;
   /* the cloth (60 x 75 cm): flying, two to three waves run along it; held ready (fl under 0.85 .. 1), it hangs from the pole with soft folds (worked out below, after the arm has moved the pole) */
-  vec3 pa=vec3(0.0), pb=vec3(0.0); float hang=0.0, Lx=0.75, u=aJ.z, fold=0.0;
+  vec3 pa=vec3(0.0), pb=vec3(0.0), qa=vec3(0.0), qb=vec3(0.0); float zz=0.0, dz=0.0, fy=0.0; float hang=0.0, Lx=0.75, u=aJ.z, fold=0.0;
   if(cloth){ float a=iR.w, fs=1.0+4.0*(iQ.w-kd), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*14.5+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*23.0+iP.z*1.7+aJ.w*3.0; Lx=0.75*fs; hang=1.0-smoothstep(0.85,1.0,a);
-    float zz=(sin(ph)*0.085+sin(ph2)*0.022)*u*w, dz=((-14.5*0.085*cos(ph)-23.0*0.022*cos(ph2))*u+sin(ph)*0.085+sin(ph2)*0.022)*w/Lx;
-    p.y=-0.48+(p.y+0.48)*fs; pa=vec3(0.0,-0.47+u*0.72,${SHZ.toFixed(3)}); pb=pa+vec3(0.0,0.1,0.0); p.x=u*Lx; p.z+=zz; p.y+=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.70+0.30*clamp(0.5-0.8*dz,0.0,1.0); if(iC.w>1.5){ float ex=p.x; p.x=p.z-${SHZ.toFixed(3)}; p.z=${SHZ.toFixed(3)}+ex; n=n.zyx; } vFl=vec3(kd,u,aJ.w); }
+    zz=(sin(ph)*0.085+sin(ph2)*0.022)*u*w; dz=((-14.5*0.085*cos(ph)-23.0*0.022*cos(ph2))*u+sin(ph)*0.085+sin(ph2)*0.022)*w/Lx; fy=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a;
+    p.y=-0.48+(p.y+0.48)*fs; pa=vec3(0.0,-0.47+u*0.72,${SHZ.toFixed(3)}); pb=pa+vec3(0.0,0.1,0.0); qa=vec3(0.0,p.y,${SHZ.toFixed(3)}); qb=qa+vec3(0.0,0.1,0.0); p.x=u*Lx; p.z+=zz; p.y+=fy; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.70+0.30*clamp(0.5-0.8*dz,0.0,1.0); if(iC.w>1.5){ float ex=p.x; p.x=p.z-${SHZ.toFixed(3)}; p.z=${SHZ.toFixed(3)}+ex; n=n.zyx; } vFl=vec3(kd,u,aJ.w); }
   if(j>6.5&&j<10.5){ float R=step(8.5,j), h=mix(iL.x,iL.y,R), k=mix(iL.z,iL.w,R); if(j==8.0||j==10.0){ p.xy=vec2(0.0,${KNEE.toFixed(2)})+cr2(p.xy-vec2(0.0,${KNEE.toFixed(2)}),-k); n.xy=cr2(n.xy,-k); } p.xy=vec2(0.0,${HIP.toFixed(2)})+cr2(p.xy-vec2(0.0,${HIP.toFixed(2)}),h); n.xy=cr2(n.xy,h); }
-  else if(j>2.5&&j<11.5){ p=bendArm(p,j,1.0); n=bendArm(n,j,0.0); if(cloth){ pa=bendArm(pa,j,1.0); pb=bendArm(pb,j,1.0); } }
+  else if(j>2.5&&j<11.5){ p=bendArm(p,j,1.0); n=bendArm(n,j,0.0); if(cloth){ pa=bendArm(pa,j,1.0); pb=bendArm(pb,j,1.0); qa=bendArm(qa,j,1.0); qb=bendArm(qb,j,1.0); } }
   if(j==2.0||j==12.0){ p.xy=vec2(0.0,1.58)+cr2(p.xy-vec2(0.0,1.58),iT.w); n.xy=cr2(n.xy,iT.w); p.xz=cr2(p.xz,iT.z); n.xz=cr2(n.xz,iT.z); }
   if(lw>0.001){ p=mix(p,bendArm(camP,6.0,1.0),lw); n=normalize(mix(n,bendArm(camN,6.0,0.0),lw)); }
-  if((j>0.5&&j<6.5)||j>10.5){ p=bendTop(p,1.0); n=bendTop(n,0.0); if(cloth){ pa=bendTop(pa,1.0); pb=bendTop(pb,1.0); } }
-  if(cloth&&hang>0.001){ vec3 d=normalize(pb-pa), dn=vec3(0.0,-1.0,0.0), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=u*17.3+uT*1.1+iP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+iP.z))*(0.30+0.70*v), f=sin(fph)*fa+0.010*sin(u*36.0+uT*1.7)*v, df=(cos(fph)*fa*17.3+0.010*36.0*cos(u*36.0+uT*1.7)*v)/0.72;
+  if((j>0.5&&j<6.5)||j>10.5){ p=bendTop(p,1.0); n=bendTop(n,0.0); if(cloth){ pa=bendTop(pa,1.0); pb=bendTop(pb,1.0); qa=bendTop(qa,1.0); qb=bendTop(qb,1.0); } }
+  /* (package 9) the flying cloth turns about its pole toward the lens: it flies back and out from the pole and swings, but never shows the lens its edge only (the owner's crumpled yellow flag, the flat green one). Smoothly: the way back and out is turned toward the side that faces the lens, by as much as it is off it */
+  vec3 cm=vec3(0.0); if(cloth){ float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.14, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; cm=cameraPosition-iP.xyz; cm.xz=cr2(cm.xz,-iP.w); cm.xz/=gs; cm.y/=hs; }
+  if(cloth&&hang<0.999){
+    vec3 d=normalize(qa-qb), vd=normalize(cm-qa); float sw=0.55*sin(uT*1.9+iP.x*1.3+iP.z*0.7); vec3 pr=vec3(-0.70*cos(sw)-0.71*sin(sw),0.25,0.71*cos(sw)-0.70*sin(sw)); vec3 ep=normalize(pr-d*dot(pr,d)+vec3(0.0,0.0,1e-4)), bb=normalize(cross(d,vd)+vec3(0.0,1e-4,0.0)), e=normalize(ep+2.2*bb*dot(bb,ep)), nn=normalize(cross(d,e));   /* (nn: the side its triangles face, so that the side toward the light is the lit one) */
+    p=qa+e*(u*Lx)+nn*zz-d*fy; n=normalize(nn-e*dz); }
+  /* held ready, it hangs from the pole, square to it, swaying a little, turned at most a third of the way toward the side that faces the lens (a breeze); sd the side its triangles face */
+  if(cloth&&hang>0.001){ vec3 d=normalize(pb-pa), g=vec3(0.0,-1.0,0.0), ep=g-d*dot(g,d); ep=dot(ep,ep)>0.0025?normalize(ep):normalize(cross(d,vec3(0.0,0.0,1.0))+vec3(1e-4,0.0,0.0)); float sw2=0.22*sin(uT*0.9+iP.x*1.1+iP.z*0.6); ep=normalize(ep*cos(sw2)+cross(d,ep)*sin(sw2));
+    vec3 bw=cross(d,normalize(cm-pa)), dn=normalize(ep+1.3*bw*dot(bw,ep)), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=u*17.3+uT*1.1+iP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+iP.z))*(0.30+0.70*v), f=sin(fph)*fa+0.010*sin(u*36.0+uT*1.7)*v, df=(cos(fph)*fa*17.3+0.010*36.0*cos(u*36.0+uT*1.7)*v)/0.72;
     vec3 ph=pa+dn*(v*0.60*0.97)+sd*f+d*(0.03*v*v*sin(uT*1.6+iP.x)); vec3 nh=normalize(sd-d*df);
     p=mix(p,ph,hang); n=normalize(mix(n,nh,hang)); vSh=mix(vSh,0.52+0.48*clamp(0.5-0.75*df,0.0,1.0),hang); }
   { float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.14, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; p.xz*=gs; p.y*=hs; }
