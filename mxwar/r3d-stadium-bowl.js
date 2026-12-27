@@ -133,7 +133,8 @@ export function stadium(C,look,q,root,ctx){
     const k=lightK*w*ov*blk*(lo?(band===2?0.55:1):(band===2?0.8:band===1?1.1:1.0)); return [k*base*pl,k*pw*p*(0.8+0.4*hs)]; }   /* (package 11: per tier: on high the far tiers sink in the dark air of the post chain; on the Fire TV the halos of the banks lie on the top tier) */
   function sstepJ(a,b,x){ const q=clamp((x-a)/(b-a),0,1); return q*q*(3-2*q); }
   /* ---- the crowd (r3d-crowd.js): the lower tier one upright card a seat (ULTRA: the second tier too), every slope the rows of people as one picture; still with Reduce effects or reduced motion ---- */
-  const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?3:6,k:nCards>1?1.5:1.12,cards:nCards>1}].concat(MID?[{pr:PR.up,sub:lo?4:8,k:nCards>2?1.5:1.05,cards:nCards>2}]:[]);   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
+  /* (package 11: on the TV the slopes of the middle and top tiers have one row of vertices fewer: the slope is flat, only the sampling of the light up it is coarser; with half the flashes this pays for the lamps' new sprites and the wall's panels) */
+  const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?2:6,k:nCards>1?1.5:1.12,cards:nCards>1}].concat(MID?[{pr:PR.up,sub:lo?3:8,k:nCards>2?1.5:1.05,cards:nCards>2}]:[]);   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
   ctx.fight=ctx.fight||{on:false,x:0,z:0};   /* number 11: where a fight is on (race3d.js sets it): the crowd nearest to it gets up */
   const CR=crowdState({fight:ctx.fight,gain:lo?0.50:0.72,gainC:lo?0.60:0.86,far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
   const crowdObjs=[];
@@ -277,7 +278,7 @@ export function stadium(C,look,q,root,ctx){
         const pa=at(A), pb=at(B); if(gone&&gone(rfA)&&bi>=cutBand) continue; if(EX&&atMouth(pa[0],pa[1],5,4)) continue;
         const cl=R3()<0.25?CM:WM; if(R3()>0.32) glows.push({x:pa[0],y:pr[1]+0.1,z:pa[1],s:0.34,ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],r:cl[0],g:cl[1],b:cl[2],k:5,a:(0.24+0.1*R3())*kO*(lo?1:0.5)});
         /* the phones' flashes: one sprite for every section of seats (between this aisle and the next); now and then it flashes at a new place in the section (the sprites' shader: aAmp below 0) */
-        if(q.twinkle!==false){ const pn=at2(A,k+1), RW=[pn[0]-pa[0],0,pn[1]-pa[1]]; glows.push({x:pa[0],y:pr[1]+1.15,z:pa[1],rx:RW[0],ry:0,rz:RW[2],ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],s:lo?2.4:2.0,r:FL[0],g:FL[1],b:FL[2],k:1,a:-(0.55+0.2*R3()),p:R3()}); } } }); }
+        if(q.twinkle!==false&&(!lo||k%2===0)){ const pn=at2(A,k+1), RW=[pn[0]-pa[0],0,pn[1]-pa[1]]; glows.push({x:pa[0],y:pr[1]+1.15,z:pa[1],rx:RW[0],ry:0,rz:RW[2],ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],s:lo?2.4:2.0,r:FL[0],g:FL[1],b:FL[2],k:1,a:-(0.55+0.2*R3()),p:R3()}); } } }); }
   /* package 11: the smoke of the opening show and the dust of the race hanging under the roof (over an open bowl: at the rim): thin, bluish, lighter near a lamp bank; every puff turns and breathes slowly (the sprite shader) */
   { const SM=lin("#9aa8c4"), nP=lo?5:10, R2=rngf(5157), top=roofInfo?PR.cap[3]+6:PR.cap[3]-12, kS=roofInfo?1:0.35;   /* (an open bowl: the smoke stays in the bowl, below the rim, thinner: it was a grey film over the sky) */
     for(let k=0;k<nP;k++){ const an=(k+0.2+R2()*0.6)*Math.PI*2/nP, rr=0.25+0.6*R2(), x=cx+Math.cos(an)*(W/2+20)*rr, z=cz+Math.sin(an)*(D/2+20)*rr, y=top-4-R2()*12, sz=38+R2()*34;

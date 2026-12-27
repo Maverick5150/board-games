@@ -77,7 +77,7 @@ export function buildRoof(THREE,kind,E){
       if(planar) UV.push((x-xmin)/(xmax-xmin),(z-zmin)/(zmax-zmin)); else UV.push(rf*(roof==="petal"?1:roof==="air"?3:roof==="cable"?1:1)*(roof==="rib"?1:1),s);
       /* lit from below: warm where a floodlight bank hangs, dim between; the middle of a dome glows (the lamps' light comes back off the fabric), the rim is dark */
       const p=E.pool?E.pool(rf,L.U[segs]*k):0.5, gl=roof==="air"||roof==="cable"?1.0:roof==="truss"?0.8:0.62;
-      const lvl=(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12)))+0.5*Math.exp(-Math.pow((s-(hole||canopy?0.80:0.16))/0.11,2))*(0.4+0.6*Math.min(1,p)), kk=roof==="air"||roof==="cable"?0.38:0.44;   /* (package 11: the roof was 0.10-0.13 of white in the game's pictures, a broadcast's is 0.03-0.08: dark steel; a fabric dome stays the palest) */
+      const lvl=(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12)))+0.5*Math.exp(-Math.pow((s-(hole||canopy?0.80:0.16))/0.11,2))*(0.4+0.6*Math.min(1,p)), kk=roof==="air"||roof==="cable"?0.13:0.44;   /* (package 11: a fabric dome as the Metrodome stays paler than steel, but it was 0.34 of white over the whole top of the picture) */   /* (package 11: the roof was 0.10-0.13 of white in the game's pictures, a broadcast's is 0.03-0.08: dark steel; a fabric dome stays the palest) */
       C.push(base[0]*lvl*kk*1.06,base[1]*lvl*kk,base[2]*lvl*kk*0.94); } }
   for(let r=0;r<rows;r++) for(let i=0;i<segs;i++){ const a=r*(segs+1)+i, b=a+1, c=a+segs+1, d=c+1; I.push(a,c,b,b,c,d); }
   /* the lip of a hole: a thin dark band hanging at the inner edge, the edge a ring of lights */
