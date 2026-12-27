@@ -350,7 +350,7 @@ export function stadium(C,look,q,root,ctx){
   }
   /* ---- the big video boards: the east and west ends and the far side, original graphics, plain text; the screens and their steel frames are ONE mesh on one texture (the canvas's last rows are white for the steel) ---- */
   const BH=272, V0=1-256/BH, bc=canvas(512,BH), bx=bc.getContext("2d"); bx.fillStyle="#ffffff"; bx.fillRect(0,256,512,BH-256);
-  const bt2=tex(bc,false), board={lap:0,len:0,num:null,T:null,sec:-1,dirty:true};
+  const bt2=tex(bc,false), board={lap:0,len:0,num:null,T:null,sec:-1,dirty:true}; bt2.userData.live=1;   /* (redrawn while racing: r3d-quality.js fitTextures leaves it; on LITE its copy was never redrawn: the clock stood still) */
   const BDK={small:[11,5.2,[1.9,1.38,0.62]],mid:[18,8,[1.75,1.7,1.55]],big:[26,11.2,[1.7,1.7,1.7]],hung:[22,10,[1.7,1.7,1.7]],halo:[26,11.2,[1.7,1.7,1.7]]}[kind.board]||[26,11.2,[1.7,1.7,1.7]], bw2=BDK[0], bh2=BDK[1], BT=BDK[2], tb=bands[bands.length-1].pr, MBd=Mesher(), parts2=[], solid=g=>{ const uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,0.5,0.015); return g; };
   (place(look.year).wall?[0,Math.floor(segs/2),Math.floor(segs*0.75)]:[]).forEach((i,bi)=>{ const p=ring.pts[i]; let dd=tb[0]+(tb[2]-tb[0])*0.36, yc=tb[1]+(tb[3]-tb[1])*0.36+bh2/2+2.6, bwS=bw2;
     if(gone&&gone(i/segs)){ if(kind.keep) return; dd=PR.low1[2]+4; yc=PR.low1[3]+bh2/2+3.5; bwS=bw2*1.15; }   /* (a ballpark's scoreboard stands over the outfield seats) */
