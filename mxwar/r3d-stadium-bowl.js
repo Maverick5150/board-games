@@ -154,6 +154,20 @@ export function stadium(C,look,q,root,ctx){
   /* tall banners hanging from the roof edge, facing the floor (the props texture; the plain structure samples its white corner) */
   for(let k=0;k<nBan;k++){ const p=ring.pts[Math.floor((k+0.5)/nBan*segs)%segs], dd=PR.roof[2], qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx, hw=1.6, y1=PR.cap[3]+1.1, y0=y1-6, r=propsUV(PROPS.ban[k%4]), rb=((k+0.5)/nBan)%1;
     const v0=MS.vert(qx-tx*hw,y0,qz-tz*hw,r[0],r[1],1,1,1,rb), v1=MS.vert(qx+tx*hw,y0,qz+tz*hw,r[2],r[1],1,1,1,rb), v2=MS.vert(qx-tx*hw,y1,qz-tz*hw,r[0],r[3],1,1,1,rb), v3=MS.vert(qx+tx*hw,y1,qz+tz*hw,r[2],r[3],1,1,1,rb); MS.quad(v0,v1,v2,v3); }
+  /* people leaning on the rail of the front wall (package 11): in about 40 % of its length, singly and in twos and threes, dull clothes, forearms on the rail: a few triangles each */
+  if(!lo||true){ const L1=LV(1.2), wu=propsUV(PROPS.white), uu=(wu[0]+wu[2])/2, vv=(wu[1]+wu[3])/2, Rp=rngf(2718), TON=["#23262d","#2c2a2e","#30343c","#3a3028","#272f3a","#40444c","#2a3b34","#4a2f2f","#33363a"].map(lin), SK=["#6b4a3a","#8a6a55","#4f372c","#a07a62"].map(lin);
+    const step=lo?1.15:0.8, nPeople=Math.floor(L1.len/step); let run=0;
+    for(let k=0;k<nPeople;k++){ if(run<=0){ if(Rp()<0.40*0.55) run=1+((Rp()*3)|0); else continue; } run--;
+      const u=(k+0.5+(Rp()-0.5)*0.3)*step, j=Math.min(segs-1,Math.max(0,L1.U.findIndex(v=>v>=u)-1)); if(j<0) continue; const uf=(u-L1.U[j])/Math.max(1e-6,L1.U[j+1]-L1.U[j]), px=L1.X[j]+(L1.X[j+1]-L1.X[j])*uf, pz=L1.Z[j]+(L1.Z[j+1]-L1.Z[j])*uf, pt=ring.pts[j];
+      if(gone&&gone(j/segs)) continue; if(atMouth(px,pz,6,4.2)) continue; if(pt.nx!==pt.nx) continue;
+      const nx=pt.nx, nz=pt.nz, tx=-nz, tz=nx, c=TON[(Rp()*TON.length)|0], sk=SK[(Rp()*SK.length)|0], hw=0.2+Rp()*0.07, hh=3.78+Rp()*0.22, lean=0.1+Rp()*0.22, b=2.7, rb=j/segs;
+      const V=(dx,dy,dd,col)=>MS.vert(px+tx*dx-nx*dd,dy,pz+tz*dx-nz*dd,uu,vv,col[0],col[1],col[2],rb);
+      const t0=V(-hw,b,-0.15,c), t1=V(hw,b,-0.15,c), t2=V(-hw*0.9,hh-0.28,lean,c), t3=V(hw*0.9,hh-0.28,lean,c); MS.quad(t0,t1,t2,t3);   /* the back and shoulders, leaning toward the floor */
+      const m0=V(-hw*0.8,hh-0.30,lean+0.02,c), m1=V(hw*0.8,hh-0.30,lean+0.02,c), m2=V(-hw*0.5,hh-0.16,lean+0.05,sk), m3=V(hw*0.5,hh-0.16,lean+0.05,sk); MS.quad(m0,m1,m2,m3);   /* the neck */
+      const cc=V(0,hh,lean+0.06,sk), ring6=[]; const hr=0.115+Rp()*0.02; for(let a2=0;a2<6;a2++){ const an=a2/6*Math.PI*2; ring6.push(MS.vert(px+tx*Math.cos(an)*hr-nx*(lean+0.06+Math.sin(an)*hr*0.8),hh+Math.sin(an)*hr*1.15+0.04,pz+tz*Math.cos(an)*hr-nz*(lean+0.06+Math.sin(an)*hr*0.8),uu,vv,sk[0]*0.55,sk[1]*0.55,sk[2]*0.55,rb)); }
+      for(let a2=0;a2<6;a2++) MS.quad(cc,ring6[a2],ring6[(a2+1)%6],ring6[(a2+1)%6]);
+      for(const sd of [-1,1]){ const e0=V(sd*hw*1.0-0.05,hh-0.42,lean-0.02,c), e1=V(sd*hw*1.0+0.05,hh-0.42,lean-0.02,c), e2=V(sd*hw*0.75-0.05,3.3,lean+0.5,sk), e3=V(sd*hw*0.75+0.05,3.3,lean+0.5,sk); MS.quad(e0,e1,e2,e3); } }
+  }
   { const nT=MS.tris(); if(EX){ let rf=0, bd=1e9; for(let i=0;i<segs;i++){ const p=ring.pts[i], d=(p.x-EX.gate.x)*(p.x-EX.gate.x)+(p.z-EX.gate.z)*(p.z-EX.gate.z); if(d<bd){ bd=d; rf=i/segs; } } tunnelParts(MS,EX,{pool:poolAt(rf,LV(0).len),dirt:fc}); const dk=darkMesh(EX); root.add(dk); ctx.exitDark=dk; }
     const sm=new THREE.MeshBasicMaterial({map:propsTex(),vertexColors:true,side:THREE.DoubleSide}); sm.userData.keepMaps=true; { const sg=open(MS.geo(),nT); if(gone) cutGeo(sg,gone,cutY); root.add(new THREE.Mesh(sg,sm)); } }
   /* ---- the LED ribbons (the lower on the concourse, the upper on the rim), the suites' windows, the ad boards round the floor (1.1 m, 0.55 m inside the footprint) ---- */

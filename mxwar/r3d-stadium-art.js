@@ -55,8 +55,9 @@ export function wallTex(lo,year){
   x.fillStyle="rgba(0,0,0,0.4)"; for(let j=1;j<4;j++) x.fillRect(0,j*PH/4,W,1);   /* the joints of the cast panels */
   for(let j=0;j<=16;j++){ x.fillStyle="rgba(0,0,0,0.45)"; x.fillRect(j*W/16,0,Math.max(1,PH/48),PH); }
   const tube=(y,h,col)=>{ x.fillStyle=col; x.fillRect(0,y,W,h); x.fillStyle="rgba(255,255,255,0.22)"; x.fillRect(0,y,W,Math.max(1,h*0.3)); };
-  tube(PH*0.02,PH*0.085,"#4b4f5b"); tube(PH*0.40,PH*0.06,"#3b3e48");   /* (the top rail at 3.2 m is up in the uv's top edge, the lower at 2.7) */
-  x.fillStyle="#2c2f38"; for(let j=0;j<32;j++) x.fillRect(j*W/32+W/64-PH*0.03,PH*0.02,PH*0.06,PH*0.7);   /* the posts */
+  for(let i=0;i<8;i++){ if(R()<0.55){ const bw=PW*(0.3+R()*0.3), bx=i*PW+R()*(PW-bw), by=PH*(0.45+R()*0.12), bh=PH*0.3; x.fillStyle=cl[(R()*cl.length)|0]; x.fillRect(bx,by,bw,bh); x.fillStyle="rgba(150,155,170,0.45)"; x.font="900 "+(PH*0.2|0)+"px "+FONT; x.textAlign="center"; x.textBaseline="middle"; x.fillText(wd[(R()*wd.length)|0],bx+bw/2,by+bh/2,bw*0.9); x.fillStyle="rgba(255,255,255,0.14)"; x.fillRect(bx,by,bw,1); } }   /* small dark boards hung on the concrete, some with a word */
+  tube(PH*0.02,PH*0.085,"#6a6f7c"); tube(PH*0.40,PH*0.06,"#50545f");   /* (the top rail at 3.2 m is up in the uv's top edge, the lower at 2.7) */
+  x.fillStyle="#3a3e49"; for(let j=0;j<32;j++) x.fillRect(j*W/32+W/64-PH*0.03,PH*0.02,PH*0.06,PH*0.7);   /* the posts */
   const ow=W*3/23.5, ox=W*0.62-ow/2; x.fillStyle="#020204"; x.fillRect(ox,PH*0.14,ow,PH*0.86); x.fillStyle="#0c0d12"; x.fillRect(ox-3,PH*0.1,ow+6,PH*0.06); x.fillStyle="rgba(255,255,255,0.05)"; x.fillRect(ox-2,PH*0.1,2,PH*0.9); x.fillRect(ox+ow,PH*0.1,2,PH*0.9);
   const t=tex(c,true); t.anisotropy=getAniso(); return t;
 }
