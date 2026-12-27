@@ -39,10 +39,10 @@ export function refine(P,ctx){
     const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7))){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)) break; } } p[4]=id; }
   /* 4. looks: a loose spread round the way they were turned, the ones in a group turn to each other now and then */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; p[3]+=(R()-0.5)*0.5; let best=null, bd=1.5; near(p,1.5,(q,j)=>{ if(j===i||drop[j]) return; const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<bd){ bd=d; best=q; } }); if(best&&R()<0.34) p[3]=Math.atan2(best[2]-p[2],best[0]-p[0])+(R()-0.5)*0.5; }
-  /* 5. the finer sheet's ten people: the nearer two neighbours stand, the less likely they are the same man (the whole part before the point is who, the rest is his chance) */
-  if(A.sets[A.setName||"modern"].near){ const NN=A.sets[A.setName||"modern"].near.n, cost=new Float32Array(NN), asg=new Int16Array(n).fill(-1);
-    for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; cost.fill(0); near(p,6.6,(q,j)=>{ if(j>=i||drop[j]||asg[j]<0) return; const dx=q[0]-p[0], dz=q[2]-p[2]; cost[asg[j]]+=1/(0.5+dx*dx+dz*dz); });
-      let b=0, bc=1e9; for(let k=0;k<NN;k++){ const c=cost[k]+R()*0.02; if(c<bc){ bc=c; b=k; } } asg[i]=b; p[5]=b+Math.min(0.999,p[5]%1); } }
+  /* 5. the finer sheet's ten people (the last NS of them sit in folding chairs, as the ones that sit in the far sheet do): the nearer two neighbours stand, the less likely they are the same man (the whole part before the point is who, the rest is his chance) */
+  { const NR=A.sets[A.setName||"modern"].near; if(NR){ const NN=NR.n, NS=NR.sit||0, cost=new Float32Array(NN), asg=new Int16Array(n).fill(-1);
+    for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], sits=!!(pl[p[4]]&&pl[p[4]].sit), lo=sits&&NS?NN-NS:0, hi=sits&&NS?NN:NN-NS; cost.fill(0); near(p,6.6,(q,j)=>{ if(j>=i||drop[j]||asg[j]<0) return; const dx=q[0]-p[0], dz=q[2]-p[2]; cost[asg[j]]+=1/(0.5+dx*dx+dz*dz); });
+      let b=lo, bc=1e9; for(let k=lo;k<hi;k++){ const c=cost[k]+R()*0.02; if(c<bc){ bc=c; b=k; } } asg[i]=b; p[5]=b+Math.min(0.999,p[5]%1); } } }
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
 
 /* ---------------- the mesh ---------------- */

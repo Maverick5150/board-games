@@ -63,11 +63,11 @@ void main(){
   vec4 t=texture2D(map,vUv); float a=t.a;
   float fl=vFl.z*(1.0-smoothstep(0.35,1.0,length((vQ-vFl.xy)*vec2(1.1,2.2)/vFl.w)));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
-  vec3 raw=min(t.rgb/max(t.a,0.02),vec3(1.0)); float Lg=max(raw.r,raw.b), kw=max(Lg,0.05);
-  float wt=clamp((min(raw.r,raw.b)-raw.g)/kw*2.2,0.0,1.0), wb=clamp((min(raw.g,raw.b)-raw.r)/kw*2.2,0.0,1.0);
+  vec3 raw=min(t.rgb/max(t.a,0.02),vec3(1.0)); float Lg=raw.b, kw=max(Lg,0.05);
+  float kk=clamp((raw.b-0.5*(raw.r+raw.g))/kw/0.275,0.0,1.0), fr=clamp((raw.r-raw.g)/kw/0.55,-1.0,1.0);   /* (the mark: blue is as high as the cloth's own light; red over green is a jacket, green over red trousers, level is the seam between) */
   vec3 c=raw*(raw*(raw*0.305306011+0.682171111)+0.012522878);
   float Ll=Lg*(Lg*(Lg*0.305306011+0.682171111)+0.012522878)*1.5625;   /* (the cloth's own light, as the studio drew it) */
-  c=mix(c,vTc*Ll,wt); c=mix(c,vBc*Ll,wb);
+  c=mix(c,mix(vBc,vTc,0.5+0.5*fr)*Ll,kk);
   float lm=dot(c,vec3(0.3,0.59,0.11)); c=mix(vec3(lm),c,uK.x)*mix(uSh,uSn,smoothstep(0.12,0.88,vL+(sqrt(lm)-uK.z)*uK.y));
   c*=vT*uGain; float k=clamp(fl,0.0,1.0); c=mix(c,vec3(5.0,4.6,3.6),k); a=max(a,k);
   gl_FragColor=vec4(c,a);

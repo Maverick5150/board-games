@@ -112,8 +112,8 @@
   };
   /* the finer sheet for everybody nearer than 19 m (r3d-people-near.js): ten people, two moments (0 standing, 1 up: a phone, pointing, cheering), two sides (0 three quarters from the front, 1 from behind);
      cell 128 x 256 px for 1.10 x 2.20 m; the cell of person p, moment q, side v is column (p mod 2) * 4 + q * 2 + v, row floor(p / 2); ph: where the phone is in the cell (x, y from the bottom) for the ones who film */
-  A.near = { src: "art/crowd4-near.webp", w: 1024, h: 1280, cols: 8, rows: 5, n: 10, ph: { 0: [0.589, 0.805], 2: [0.605, 0.706], 5: [0.605, 0.731] } };
-  A.nearR = { src: "art/crowd4r-near.webp", w: 1024, h: 1280, cols: 8, rows: 5, n: 10, ph: { 0: [0.589, 0.805], 2: [0.605, 0.706], 5: [0.702, 0.679] }, rain: 1 };   /* (the rain day: hoods, long coats, two umbrellas of ten) */
+  A.near = { src: "art/crowd4-near.webp", w: 1024, h: 1280, cols: 8, rows: 5, n: 10, sit: 2, ph: { 0: [0.589, 0.805], 2: [0.605, 0.706], 5: [0.605, 0.731] } };
+  A.nearR = { src: "art/crowd4r-near.webp", w: 1024, h: 1280, cols: 8, rows: 5, n: 10, sit: 2, ph: { 0: [0.589, 0.805], 2: [0.605, 0.706], 5: [0.702, 0.679] }, rain: 1 };   /* (the rain day: hoods, long coats, two umbrellas of ten) */
   A.sets.modern = { lo: A.lo, hi: A.hi, people: A.people, near: A.near };
   /* rain: hoods, rain coats, umbrellas, boots */
   A.sets.rain = { ok: true, lo: { src: "art/crowd3r-lo.webp", w: 2304, h: 960, cw: 48, ch: 96 }, hi: { src: "art/crowd3r-hi.webp", w: 3072, h: 1280, cw: 64, ch: 128 }, people: [
