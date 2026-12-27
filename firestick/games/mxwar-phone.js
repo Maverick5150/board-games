@@ -297,7 +297,7 @@
       if (st.fan && st.fan.m) html += fanMiniHTML(st.fan.m, api);   /* fix49: this phone's own picks, small, while the round is raced */
       if (st.carry && (st.carry.plate || st.carry.me)) html += '<p class="mxph-last">' + esc([st.carry.me, st.carry.plate].filter(Boolean).join(" ")) + "</p>";   /* the first round of a season handed on: this rider\'s career and the number 1 plate */
       if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
-      else if (st.line && st.ph !== "signup") html += '<p class="mxph-last">' + esc(st.line) + "</p>";
+      else if (st.line && st.ph !== "signup" && !pn) html += '<p class="mxph-last">' + esc(st.line) + "</p>";
       if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + " · round " + se.ri + " of " + se.nr + " · " + se.city) + "</p>";
       html += "</div>";
       var act = document.activeElement, numFocus = act && act.id === "mxNum";

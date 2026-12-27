@@ -28,7 +28,7 @@ function keys(G){
   var Q=QL(), out=(G.humans||[]).map(function(h,k){ return {key:"h"+k,name:G.riders[h].name,kind:"human"}; });
   if(!out.length) out.push({key:"you",name:"You",kind:"human"});
   var one=out.length===1;
-  out.push({key:"cal",name:"Wes Calloway",kind:"booth"},{key:"bram",name:"Hutch Bramlett",kind:"booth"});
+  out.push({key:"cal",name:"Adam",kind:"booth"},{key:"bram",name:"Eric",kind:"booth"});   /* (the two voices on the call are Adam and Eric; the keys stay: a saved season keeps its sheets) */
   if(one) out.push({key:"fan",name:FANS[Math.floor(Q.hu(Q.seedOf(G),1,2,501)*FANS.length)],kind:"fan"});
   return out;
 }
@@ -130,7 +130,7 @@ function score(G){
 function standings(G){
   if(!G||!G.fan||!G.fan.rounds) return [];
   var t={}, ord=[], k;
-  Object.keys(G.fan.rounds).sort(function(a,b){ return a-b; }).forEach(function(ri){ var F=G.fan.rounds[ri]; for(k in F.sheets){ if(!t[k]){ t[k]={key:k,name:F.sheets[k].name,kind:F.sheets[k].kind,pts:0,rounds:0,best:0,x:0}; ord.push(k); } }
+  Object.keys(G.fan.rounds).sort(function(a,b){ return a-b; }).forEach(function(ri){ var F=G.fan.rounds[ri]; for(k in F.sheets){ if(!t[k]){ t[k]={key:k,name:k==="cal"?"Adam":k==="bram"?"Eric":F.sheets[k].name,kind:F.sheets[k].kind,pts:0,rounds:0,best:0,x:0}; ord.push(k); } }
     if(F.res) for(k in F.res.byKey){ var r=F.res.byKey[k], e=t[k]; e.pts+=r.pts; e.rounds++; e.x+=r.x|0; if(r.pts>e.best) e.best=r.pts; } });
   var L=ord.map(function(x){ return t[x]; }); L.sort(function(a,b){ return (b.pts-a.pts)||(b.best-a.best)||(b.x-a.x)||(ord.indexOf(a.key)-ord.indexOf(b.key)); });
   L.forEach(function(e,i){ e.place=i+1; }); return L;
