@@ -3074,16 +3074,15 @@ function openLineup(go,label){
   else { var t={}; (RG.fin||[]).forEach(function(id){ var m=G.riders[id].bike||"Privateer"; t[m]=(t[m]||0)+1; }); cols.push({label:(RG.races[0]||{}).label||"The gate",ids:RG.fin||[],teams:t,rule:F.finals.kind==="moto"?"the motos, the overall by points":""}); }
   var me=G.humans;
   var html=cols.map(function(col){
-    var tm=Object.keys(col.teams).sort(function(a,b){ return col.teams[b]-col.teams[a]||(a<b?-1:1); });
+    var sn=lastNames(col.ids.map(function(id){ return {id:id}; }));
     return '<section class="mx-lu__col"><h3 class="mx-lu__h">'+esc(col.label)+' <span>'+plural(col.ids.length,"rider")+(col.rule?" · "+esc(col.rule):"")+"</span></h3>"+
-      '<p class="mx-lu__tm">'+tm.map(function(m){ return '<span class="mx-mk" style="'+A.mkStyle(m)+'">'+esc(m)+" "+col.teams[m]+"</span>"; }).join("")+"</p>"+
-      '<ol class="mx-lu__l'+(col.ids.length>20?" is-wide":"")+'" style="--lu-rows:'+Math.ceil(col.ids.length/2)+'">'+col.ids.map(function(id,k){ var R=G.riders[id]; return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-lu__g">'+(k+1)+"</span>"+plateHTML(R)+'<span class="mx-lu__n">'+nameHTML(R)+'</span><span class="mx-mk mx-lu__mk" style="'+A.mkStyle(R.bike)+'">'+esc(R.bike||"")+"</span></li>"; }).join("")+"</ol></section>";
+      '<ol class="mx-lu__l'+(col.ids.length>(onTV()?10:20)?" is-wide":"")+'" style="--lu-rows:'+Math.ceil(col.ids.length/2)+'">'+col.ids.map(function(id,k){ var R=G.riders[id]; return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-lu__g">'+(k+1)+"</span>"+plateHTML(R)+'<span class="mx-lu__n">'+(onTV()&&R.kind!=="human"?esc(sn[id]):nameHTML(R))+'</span><span class="mx-mk mx-lu__mk" style="'+A.mkStyle(R.bike)+'">'+esc(R.bike||"")+"</span></li>"; }).join("")+"</ol></section>";
   }).join("");
   var mine=me.map(function(h){ var col=cols.filter(function(x){ return x.ids.indexOf(h)>=0; })[0]; return col?(me.length>1?G.riders[h].name+": ":"You ride ")+col.label:null; }).filter(Boolean);
   var rvs=rivStrip(cols), rvt=!!rvs&&onTV(); $("lineSheet").classList.toggle("has-rv",rvt);   /* brief 95 B: the rivals on this gate; on the TV they take the line that explains the heats */
   $("lineSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(G.ri+1)+" of "+G.cal.length+" · "+esc(c.city||c.venue)+'</span>'+
     '<h2 class="bg-sheet__title" id="lineTitle">'+(heats.length>1?"Tonight's heats":heats.length?"Tonight's "+esc(heats[0].label):"The gate")+" "+realTag(G.ri)+"</h2>"+
-    '<p class="bg-sheet__sub">'+(rvt?(heats.length>1?"Balanced by team.":"In gate-pick order."):heats.length>1?"Balanced by team: every team's riders are split as evenly as they can be over the heats, and "+(qlNow()?"the fastest in qualifying alternate between them.":"the top seeds alternate between them as in qualifying."):"Every rider on the gate, in gate-pick order"+(qlNow()&&!F.direct?": the fastest in qualifying picks first.":"."))+(mine.length?" <b>"+esc(mine.join(" · "))+".</b>":"")+"</p></div>"+
+    '<p class="bg-sheet__sub">'+(mine.length?"<b>"+esc(mine.join(" · "))+".</b>":"")+"</p></div>"+
     rvs+
     '<div class="mx-lu'+(cols.length>1?" is-multi":"")+'" style="--lu-cols:'+cols.length+'">'+html+"</div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="lineGo" type="button" data-icon="play">'+esc(label)+'</button><button class="bg-btn bg-btn--ghost bg-btn--lg" id="lineSeason" type="button">Season</button></div>';
