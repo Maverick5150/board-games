@@ -30,9 +30,13 @@ export function refine(P,ctx){
   const stand=[], sit=[], kids=[], pairs=[]; for(let i=0;i<pl.length;i++){ if(pl[i].pair){ pairs.push(i); continue; } (pl[i].sit?sit:stand).push(i); if(pl[i].child) kids.push(i); }
   const S0=A.sets[A.setName||"modern"], FT=S0.folk&&S0.folk.T, phOnly=i=>!!(FT&&A.noPhone&&pl[i].slots&&pl[i].slots.slice(0,4).every(f=>FT[f*16+14]>0.5));
   if(FT&&A.noPhone){ for(const L of [stand,kids]) for(let k=L.length-1;k>=0;k--) if(phOnly(L[k])) L.splice(k,1); if(!stand.length) stand.push(0); }
-  const grown=stand.filter(i=>!pl[i].child);
+  const grown=stand.filter(i=>!pl[i].child), wide=i=>{ if(!FT||!pl[i]||!pl[i].slots) return false; for(const f of pl[i].slots){ if(Math.max(-FT[f*16+8],FT[f*16+9])>0.50) return true; } return false; };   /* (wide: an arm out to the side in one of his moments, or an umbrella) */
   for(let i=0;i<n;i++){ const p=P[i], k=key(Math.floor(p[0]/cell),Math.floor(p[2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
-  const HF=ctx.hf||null, FR=ctx.free||null, rebuild=()=>{ H.clear(); for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], k=key(Math.floor(p[0]/cell),Math.floor(p[2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); } };
+  const HF=ctx.hf||null, FR=ctx.free||null, TK=ctx.trk||null, SU=ctx.sun, SM=SU?Math.hypot(SU[0],SU[1],SU[2])||1:1;
+  /* the sun on him as the ground he stands on has it (the land throws no shadow on the land in this game: a walk over the hill toward the sun left people dark on lit soil), and his feet on the highest ground under them; the trees' shade comes to the shader with the ground's light */
+  const sunOf=p=>{ if(!HF||!SU) return 1; const r=0.9, gx=(HF(p[0]+r,p[2])-HF(p[0]-r,p[2]))/(2*r), gz=(HF(p[0],p[2]+r)-HF(p[0],p[2]-r))/(2*r), ndl=(SU[1]-gx*SU[0]-gz*SU[2])/(SM*Math.hypot(gx,1,gz)), fl=Math.max(0.05,SU[1]/SM), t=Math.max(0,Math.min(1,(ndl/fl-0.12)/0.53)); return 0.58+0.42*t*t*(3-2*t); };
+  const stand1=p=>{ if(!HF) return; const e=0.12, h=HF(p[0],p[2]); p[1]=Math.min(h+0.05,Math.max(h,HF(p[0]+e,p[2]),HF(p[0]-e,p[2]),HF(p[0],p[2]+e),HF(p[0],p[2]-e)))-0.025; };   /* (both feet on the soil: the higher one never sunk into a bank) */
+  const rebuild=()=>{ H.clear(); for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], k=key(Math.floor(p[0]/cell),Math.floor(p[2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); } };
   const near=(p,r,f)=>{ const ci=Math.floor(p[0]/cell), cj=Math.floor(p[2]/cell), c=Math.ceil(r/cell); for(let a=-c;a<=c;a++) for(let b=-c;b<=c;b++){ const L=H.get(key(ci+a,cj+b)); if(L) for(const j of L) f(P[j],j); } };
   /* 1. nobody inside a neighbour: push two that are too close apart, drop what still sits in somebody */
   const drop=new Uint8Array(n);
@@ -50,7 +54,7 @@ export function refine(P,ctx){
       const th=0.5*Math.atan2(2*sxz,sxx-szz), lx=Math.cos(th), lz=Math.sin(th); let bt=0, bg=-9;   /* (along the line the ones round him stand on: a fence, a row on the bank) */
       for(let t=-1.2;t<1.21;t+=0.2){ const g=vnoise((p[0]+lx*t)/2.6+41.3,(p[2]+lz*t)/2.6+17.9)-0.06*Math.abs(t); if(g>bg){ bg=g; bt=t; } } if(Math.abs(bt)<0.1) continue;
       let sw=0, sb=0; near(p,3.0,(q,j)=>{ if(j===i||drop[j]) return; const s=(q[0]-p[0])*lx+(q[2]-p[2])*lz, w=1/(0.3+Math.hypot(q[0]-p[0],q[2]-p[2])); if(Math.abs(s)<0.2) return; sw+=w*s*s; sb+=w*s*(q[1]-p[1]); }); if(sw<0.4) continue;
-      const b=Math.max(-0.6,Math.min(0.6,sb/sw)); for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=!FR||FR(x,z); near(p,1.8,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]=HF?HF(x,z)-0.02:p[1]+b*bt*f; break; } } }   /* (the ground's own height where he now stands: a guess from the slope sinks him into a bank) */
+      const b=Math.max(-0.6,Math.min(0.6,sb/sw)); for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=(!FR||FR(x,z))&&(!TK||TK(x,z)>=TK(p[0],p[2])-0.15); near(p,1.8,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]=HF?HF(x,z)-0.02:p[1]+b*bt*f; break; } } }   /* (the ground's own height where he now stands: a guess from the slope sinks him into a bank) */
     for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; near(p,1.4,(q,j)=>{ if(j<=i||drop[j]) return; const dx=q[0]-p[0], dz=q[2]-p[2], d=Math.hypot(dx,dz), m=0.46+0.06*(p[5]+q[5]-1); if(d<m&&d>1e-3){ const s=(m-d)/2/d; p[0]-=dx*s; p[2]-=dz*s; q[0]+=dx*s; q[2]+=dz*s; if(HF){ p[1]=HF(p[0],p[2])-0.02; q[1]=HF(q[0],q[2])-0.02; } } }); }
     rebuild();
     /* 2c. the one who stands alone in a row steps to the nearest one along it (to 0.6..0.85 m, never into a puddle or the way out): twos and threes with gaps between, not a man every two metres */
@@ -58,43 +62,47 @@ export function refine(P,ctx){
       for(let i=0;i<n;i++){ if(drop[i]||grp[i]) continue; const p=P[i]; if(pl[p[4]]&&pl[p[4]].sit) continue; let bj=-1, bd=3.4, close=0;
         near(p,3.4,(q,j)=>{ if(j===i||drop[j]) return; const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<0.95) close++; if(d<bd&&!grp[j]&&!(pl[q[4]]&&pl[q[4]].sit)){ bd=d; bj=j; } });
         if(close||bj<0||R()<0.25) continue; const q=P[bj], want=0.62+0.23*R(), f=(bd-want)/bd, x=p[0]+(q[0]-p[0])*f, z=p[2]+(q[2]-p[2])*f;
-        let ok=!FR||FR(x,z); if(ok) near([x,0,z],1.3,(o,j)=>{ if(j!==i&&j!==bj&&!drop[j]&&Math.hypot(o[0]-x,o[2]-z)<0.5) ok=false; }); if(!ok) continue;
+        let ok=(!FR||FR(x,z))&&(!TK||TK(x,z)>=Math.min(TK(p[0],p[2]),TK(q[0],q[2]))-0.15); if(ok) near([x,0,z],1.3,(o,j)=>{ if(j!==i&&j!==bj&&!drop[j]&&Math.hypot(o[0]-x,o[2]-z)<0.5) ok=false; }); if(!ok) continue;
         p[0]=x; p[2]=z; p[1]=HF(x,z)-0.02; grp[i]=grp[bj]=1; }
       rebuild(); }
-    /* the low sun behind a bank or the hill: who stands in the land's own shade gets no sun (the trees' shade comes to the shader with the ground's light) */
-    const SU=ctx.sun; if(HF&&SU){ const sl=Math.hypot(SU[0],SU[2])||1, sx=SU[0]/sl, sz=SU[2]/sl, te=SU[1]/sl, TT=[1.5,2.5,4,6,9,13,19,27,38,52,70];
-      for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; let m0=-9, m1=-9; for(const t of TT){ const h=HF(p[0]+sx*t,p[2]+sz*t)-p[1], g0=(h-0.55)/t, g1=(h-1.45)/t; if(g0>m0) m0=g0; if(g1>m1) m1=g1; }
-        const v=0.5*(1-Math.max(0,Math.min(1,(m0-te)/0.06+0.5)))+0.5*(1-Math.max(0,Math.min(1,(m1-te)/0.06+0.5))); p[7]=0.58+0.42*v; } }
-    else for(let i=0;i<n;i++) P[i][7]=1; }   /* (the folk's own light: the shader takes the sun from the ground's light alone) */
+    for(let i=0;i<n;i++) if(!drop[i]){ P[i][7]=sunOf(P[i]); stand1(P[i]); } }   /* (the folk's own light: the shader takes the sun from the ground's light alone) */
   /* 3. who: the old pick is kept unless the same person stands near; seated ones stay seated; children now and then, one on a man's shoulders is a picture of its own (not here) */
-  for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], sitting=!!(pl[p[4]]&&pl[p[4]].sit), used=new Set(), c=[0,0]; let un=false; near(p,3.6,(q,j)=>{ if(j!==i&&!drop[j]&&j<i){ used.add(q[4]); if(pl[q[4]]&&pl[q[4]].umb&&Math.hypot(q[0]-p[0],q[2]-p[2])<1.1) un=true; } if(j!==i&&Math.hypot(q[0]-p[0],q[2]-p[2])<1.6&&j<i) c[0]++; });   /* (un: an umbrella already open within 1.1 m: no second one there) */
-    const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||phOnly(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7||pl[id].umb&&(un||R()<0.52)))){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)&&!(pl[id]&&pl[id].umb&&(un||R()<0.52))) break; } } if(un&&pl[id]&&pl[id].umb){ const o=L.filter(k=>!pl[k].umb&&!phOnly(k)); if(o.length) id=o[(R()*o.length)|0]; } if(phOnly(id)) id=grown.length?grown[0]:L[0]; p[4]=id; }   /* (an umbrella: one in nine or ten) */
+  for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], sitting=!!(pl[p[4]]&&pl[p[4]].sit), used=new Set(), c=[0,0]; let un=false, cl=false; near(p,3.6,(q,j)=>{ if(j===i||drop[j]) return; const dd=Math.hypot(q[0]-p[0],q[2]-p[2]); if(dd<0.95) cl=true; if(j<i){ used.add(q[4]); if(pl[q[4]]&&pl[q[4]].umb&&dd<1.1) un=true; if(dd<1.6) c[0]++; } });   /* (un: an umbrella already open within 1.1 m: no second one there) */
+    const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||phOnly(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7||pl[id].umb&&(un||R()<0.52)))){ for(let t=0;t<16;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)&&!(pl[id]&&pl[id].umb&&(un||R()<0.52))) break; } } if(un&&pl[id]&&pl[id].umb){ const o=L.filter(k=>!pl[k].umb&&!phOnly(k)); if(o.length) id=o[(R()*o.length)|0]; }
+    if(cl&&!sitting&&wide(id)){ for(let t=0;t<10;t++){ const k=L[(R()*L.length)|0]; if(!wide(k)&&!used.has(k)&&!phOnly(k)){ id=k; break; } } }   /* (an arm out to the side only where nobody stands at his elbow: never through a neighbour's face) */ if(phOnly(id)) id=grown.length?grown[0]:L[0]; p[4]=id; }   /* (an umbrella: one in nine or ten) */
   /* 4. looks: a loose spread round the way they were turned, the ones in a group turn to each other now and then */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], a0=p[3]; p[3]+=(R()-0.5)*0.5; let best=null, bd=1.5; near(p,1.5,(q,j)=>{ if(j===i||drop[j]) return; const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<bd){ bd=d; best=q; } });
     if(best&&R()<0.45){ let da=Math.atan2(best[2]-p[2],best[0]-p[0])-a0; da=Math.atan2(Math.sin(da),Math.cos(da)); p[3]=a0+Math.max(-0.6,Math.min(0.6,da))*(0.6+0.4*R())+(R()-0.5)*0.2; } }   /* (toward the neighbour, but more toward the track than away: each figure has a front and a back view) */
-  const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
+  const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]);
+  if(ctx.add&&A.sets[A.setName||"modern"].folk){ const n0=O.length; ctx.add(O); const Q=O.splice(n0), cl2=8, G2=new Map(), k2=(x,z)=>(Math.floor(x/cl2)+4096)*8192+Math.floor(z/cl2)+4096;
+    for(const p of O){ const k=k2(p[0],p[2]); let L=G2.get(k); if(!L) G2.set(k,L=[]); L.push(p); }
+    for(const p of Q){ let bad=false; const us=new Set(); for(let a=-1;a<=1&&!bad;a++) for(let b=-1;b<=1&&!bad;b++){ const L=G2.get(k2(p[0]+a*cl2,p[2]+b*cl2)); if(L) for(const q of L){ const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<0.42){ bad=true; break; } if(d<4) us.add(q[4]); } } if(bad) continue;
+      if(us.has(p[4])&&!(pl[p[4]]&&pl[p[4]].sit)){ for(let t=0;t<12;t++){ const k=grown[(R()*grown.length)|0]; if(!us.has(k)&&!pl[k].umb&&!phOnly(k)){ p[4]=k; break; } } }
+      p[7]=sunOf(p); stand1(p); O.push(p); const k=k2(p[0],p[2]); let L=G2.get(k); if(!L) G2.set(k,L=[]); L.push(p); } }   /* (nobody inside another, the same one never twice side by side) */   /* (the pits' and the stall's people join here, in the same light as the crowd: not a random dimmer one) */
+  return O; }
 
 /* ---------------- the folk: one mesh, two sheets, the round's own light ---------------- */
 /* the cloth's colours: dull, washed, no purple, no pink, no pure red. Tops: 0 tees and shirts, 1 warm layers (hoodies, fleeces, flannels, jackets), 2 shells for the rain; bottoms: 0 denim, 1 chinos, cargo and shorts, 2 joggers, leggings, rain trousers */
-const PAL_TOP=[[0.040,0.052,0.085],[0.15,0.15,0.145],[0.085,0.090,0.050],[0.030,0.030,0.033],[0.15,0.065,0.045],[0.19,0.14,0.055],[0.065,0.110,0.115],[0.22,0.205,0.18],
-  [0.045,0.046,0.050],[0.030,0.040,0.075],[0.040,0.070,0.045],[0.13,0.13,0.13],[0.080,0.050,0.030],[0.095,0.060,0.040],[0.18,0.135,0.085],[0.022,0.022,0.025],
-  [0.022,0.030,0.060],[0.070,0.080,0.045],[0.020,0.020,0.022],[0.060,0.062,0.066],[0.030,0.060,0.040],[0.17,0.075,0.032],[0.055,0.075,0.120],[0.085,0.060,0.042]];
-const PAL_BOT=[[0.075,0.105,0.17],[0.030,0.038,0.065],[0.025,0.025,0.028],[0.11,0.14,0.19],[0.10,0.10,0.105],
-  [0.17,0.14,0.095],[0.19,0.175,0.145],[0.090,0.090,0.055],[0.035,0.042,0.070],[0.050,0.050,0.052],
-  [0.022,0.022,0.024],[0.050,0.050,0.054],[0.028,0.035,0.060],[0.11,0.11,0.11],[0.050,0.055,0.035]];
+const PAL_TOP=[[0.050,0.064,0.102],[0.15,0.15,0.145],[0.085,0.090,0.050],[0.038,0.038,0.041],[0.15,0.065,0.045],[0.19,0.14,0.055],[0.065,0.110,0.115],[0.22,0.205,0.18],
+  [0.055,0.056,0.060],[0.040,0.052,0.092],[0.052,0.082,0.052],[0.13,0.13,0.13],[0.080,0.050,0.030],[0.095,0.060,0.040],[0.18,0.135,0.085],[0.030,0.030,0.033],
+  [0.032,0.044,0.080],[0.070,0.080,0.045],[0.028,0.028,0.031],[0.060,0.062,0.066],[0.040,0.066,0.058],[0.17,0.075,0.032],[0.055,0.075,0.120],[0.085,0.060,0.042]];
+const PAL_BOT=[[0.075,0.105,0.17],[0.038,0.048,0.078],[0.032,0.032,0.035],[0.11,0.14,0.19],[0.10,0.10,0.105],
+  [0.17,0.14,0.095],[0.19,0.175,0.145],[0.090,0.090,0.055],[0.044,0.053,0.084],[0.050,0.050,0.052],
+  [0.030,0.030,0.032],[0.050,0.050,0.054],[0.036,0.046,0.075],[0.11,0.11,0.11],[0.050,0.055,0.035]];
 /* who wears which colour: nobody within 8 m is the same person in the same colours, and in a group of two or three (1.6 m) the tops and the trousers differ */
 const lumOf=c=>0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
 function folkColours(P,D,n,cls){   /* each one's top and trousers: never the same person in the same clothes within 8 m, and what the ones round him (5 m, the nearest most) wear least */
-  const out=new Float32Array(n*2), cell=8, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), twin=new Uint8Array(40), wt=new Float32Array(8), wb=new Float32Array(5);
+  const out=new Float32Array(n*2), cell=8, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), twin=new Uint8Array(40), wt=new Float32Array(8), wb=new Float32Array(5), CL=new Int8Array(n*2),
+    sim=(a,b)=>Math.max(0,1-(Math.abs(Math.log((a[0]+0.01)/(b[0]+0.01)))+Math.abs(Math.log((a[1]+0.01)/(b[1]+0.01)))+Math.abs(Math.log((a[2]+0.01)/(b[2]+0.01))))/0.6);   /* (how alike two cloths look: two in the same green side by side read as twins, whatever their list says) */
   for(let i=0;i<n;i++){ const k=key(Math.floor(P[i*4]/cell),Math.floor(P[i*4+2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
-  for(let i=0;i<n;i++){ const x=P[i*4], z=P[i*4+2], id=D[i*4]|0, ci=Math.floor(x/cell), cj=Math.floor(z/cell); twin.fill(0); wt.fill(0); wb.fill(0);
+  for(let i=0;i<n;i++){ const x=P[i*4], z=P[i*4+2], id=D[i*4]|0, ci=Math.floor(x/cell), cj=Math.floor(z/cell), cc0=cls?cls(id)||[0,0]:[0,0]; twin.fill(0); wt.fill(0); wb.fill(0);
     for(let a=-3;a<=3;a++) for(let b=-3;b<=3;b++){ const L=H.get(key(ci+a,cj+b)); if(!L) continue; for(const j of L){ if(j>=i) continue; const dx=P[j*4]-x, dz=P[j*4+2]-z, d2=dx*dx+dz*dz; if(d2>400) continue; const t=out[j*2]|0, bo=out[j*2+1]|0, me=(D[j*4]|0)===id;
-        if(me&&d2<64) twin[t*5+bo]=1; if(me) wt[t]+=0.25;   /* (the same one again within 20 m: in another top) */
-        if(d2<25){ const w=1/(0.6+d2); wt[t]+=w; wb[bo]+=w; } } }
+        if(me&&d2<64) twin[t*5+bo]=1; if(me) wt[t]+=d2<64?8:0.25;   /* (the same one again within 8 m never in the same top; within 20 m: in another top) */
+        if(d2<25&&cc0){ const w=1/(0.6+d2), tj=PAL_TOP[CL[j*2]*8+t], bj=PAL_BOT[CL[j*2+1]*5+bo]; for(let u=0;u<8;u++) wt[u]+=w*sim(PAL_TOP[cc0[0]*8+u],tj); for(let u=0;u<5;u++) wb[u]+=w*sim(PAL_BOT[cc0[1]*5+u],bj); } } }
     const r=D[i*4+1], s0=Math.floor((((r*7919.31)%1)+1)%1*40)%40; let pick=-1, best=1e9;
-    const cc=cls?cls(id):null;   /* (a light top over light trousers hardly ever: an old man in cream from cap to shoes) */
+    const cc=cc0;   /* (a light top over light trousers hardly ever: an old man in cream from cap to shoes) */
     for(let q=0;q<40;q++){ const c=(s0+q*17)%40, t=(c/5)|0, bo=c%5; if(twin[c]) continue; const ll=cc&&lumOf(PAL_TOP[cc[0]*8+t])>0.10&&lumOf(PAL_BOT[cc[1]*5+bo])>0.10?6:0, sc=wt[t]*2+wb[bo]+ll+q*0.0005; if(sc<best){ best=sc; pick=c; } }
-    if(pick<0) pick=s0; out[i*2]=(pick/5)|0; out[i*2+1]=pick%5; }
+    if(pick<0) pick=s0; out[i*2]=(pick/5)|0; out[i*2+1]=pick%5; CL[i*2]=cc0?cc0[0]:0; CL[i*2+1]=cc0?cc0[1]:0; }
   return out; }
 /* the sheets: straight alpha (the normal sheet's alpha is the share of cloth, not a coverage), the colour sheet in sRGB */
 const SHEETS={};
@@ -116,11 +124,11 @@ const LITS=new WeakMap();
 function litsOf(sc){ let L=LITS.get(sc); if(L) return L; L={dir:[],hemi:null,amb:null}; const ch=sc&&sc.children||[]; for(const o of ch){ if(o.isDirectionalLight) L.dir.push(o); else if(o.isHemisphereLight) L.hemi=o; else if(o.isAmbientLight) L.amb=o; } LITS.set(sc,L); return L; }
 export const CUT={d:4.7,t:-1e9};   /* (the nearest a person is drawn this picture: r3d-feet.js leaves the shadow away with him) */
 const FOLK_VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform float uFlash; uniform vec2 uFd; uniform sampler2D uTab; uniform float uNF; uniform float uNoPh; uniform vec3 uTop[24]; uniform vec3 uBot[15];
-attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aC; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear; varying float vFade;
+attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aC; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
-  vS=vec3(0.0); vTop=vec3(0.0); vBot=vec3(0.0); vR=vec3(1.0,0.0,0.0); vU=vec3(0.0,1.0,0.0); vF=vec3(0.0,0.0,1.0); vNear=0.0; vT=vec3(1.0); vFade=1.0;
+  vS=vec3(0.0); vTop=vec3(0.0); vBot=vec3(0.0); vR=vec3(1.0,0.0,0.0); vU=vec3(0.0,1.0,0.0); vF=vec3(0.0,0.0,1.0); vNear=0.0; vT=vec3(1.0);
   float P11=projectionMatrix[1][1], dmN=max(4.0,P11*uFd.x*0.00269), ct=1.0+0.18*fract(aD.y*11.3);
   if(position.z>0.5){ /* the shadow: a flat card on the ground, long away from the sun, as wide as the shoulders (gone with the person when he is too near) */
     vec2 dir=-normalize(uSd+vec2(0.0001,0.0)); float dd=length(cameraPosition.xz-aP.xz), kk=aV*aD.z*step(dmN*ct,dd), sl=0.95+0.5*fract(aD.y*3.1), sw=0.36+0.10*fract(aD.y*5.3);
@@ -142,7 +150,7 @@ void main(){
   float ca=dot(lk0,n), sa=dot(lk,vec2(n.y,-n.x));   /* (front or back by how he stands: a lens a little aside does not spin him round) */
   /* which moment: the ones who have their own level go up when the noise is higher, the rest of the time most stand; one in ten films for a while, one in twelve reacts */
   float th=0.10+0.80*r1, up=step(th,ex), cyc=fract(uT*(0.040+0.030*r2)+r3*7.0), pose=0.0;
-  if(cyc<0.085&&r<0.62) pose=1.0; else if(cyc>0.50&&cyc<0.56&&r>0.62) pose=2.0;
+  if(cyc<0.20&&r<0.72) pose=1.0; else if(cyc>0.50&&cyc<0.56&&r>0.62) pose=2.0;
   if(up>0.5){ pose=(r4<0.55)?1.0:2.0; if(ex>th+0.30&&r5<0.72) pose=3.0; if(ex>th+0.5) pose=(r5<0.5)?3.0:pose; }
   int pr=int(uNF+id+0.5); vec4 sl=texelFetch(uTab,ivec2(ca>0.0?0:1,pr),0), cl=texelFetch(uTab,ivec2(2,pr),0);
   int fr=int((pose<0.5?sl.x:pose<1.5?sl.y:pose<2.5?sl.z:sl.w)+0.5);
@@ -163,13 +171,13 @@ void main(){
   float br=0.90+0.20*r3; vTop=uTop[int(cl.x+0.5)*8+int(aC.x+0.5)]*br; vBot=uBot[int(cl.y+0.5)*5+int(aC.y+0.5)]*(0.92+0.16*r5);
   vCut=mix(0.5,0.22,smoothstep(14.0,110.0,d));
   /* a camera flash at a phone: now and then, the ones who film; at night two or three a second in the whole picture, by day hardly one */
-  float fk=fract(uT*0.045+r3*17.0), fon=(pose==1.0&&PH.z>0.5&&ca>0.0)?step(fk,0.006)*step(r4,uFlash):0.0, gli=(pose==1.0&&PH.z>0.5&&ca>0.0)?0.55*step(fract(uT*0.13+r1*9.0),0.30):0.0;
+  float fk=fract(uT*0.045+r3*17.0), fon=(pose==1.0&&PH.z>0.5&&ca>0.0)?step(fk,0.006)*step(r4,uFlash):0.0, gli=(pose==1.0&&PH.z>0.5&&ca>0.0)?0.75*step(fract(uT*0.13+r1*9.0),0.40):0.0;
   if(fon<0.5) fon=-gli;   /* (by day a point of light on the phone now and then: negative, so it stays inside him) */
   vQ=vec2(xm,ym); vFl=vec4(mix(M.x,M.y,PH.x),mix(M.z,M.w,PH.y),fon,0.05+0.0035*d);
   #include <fog_vertex>
 }`;
-const FOLK_FS=`uniform sampler2D uNc; uniform sampler2D uNn; uniform sampler2D uFc; uniform sampler2D uFn; uniform vec3 uGain; uniform float uMs; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uAmb; uniform vec3 uDirD[3]; uniform vec3 uDirC[3];
-varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear; varying float vFade;
+const FOLK_FS=`uniform sampler2D uNc; uniform sampler2D uNn; uniform sampler2D uFc; uniform sampler2D uFn; uniform vec3 uGain; uniform float uMs; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uAmb; uniform vec3 uDirD[3]; uniform vec3 uDirC[3]; uniform float uWet;
+varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear;
 #include <common>
 #include <fog_pars_fragment>
 void main(){
@@ -183,7 +191,7 @@ void main(){
     return; }
   vec2 gx=dFdx(vUv), gy=dFdy(vUv); vec4 t, nn;
   if(vNear>0.5){ t=textureGrad(uNc,vUv,gx,gy); nn=textureGrad(uNn,vUv,gx,gy); } else { t=textureGrad(uFc,vUv,gx,gy); nn=textureGrad(uFn,vUv,gx,gy); }
-  float a=t.a, fl=max(vFl.z,0.0)*(1.0-smoothstep(0.35,1.0,length(vQ-vFl.xy)/vFl.w)), gk=max(-vFl.z,0.0)*(1.0-smoothstep(0.0,0.45,length(vQ-vFl.xy)/vFl.w));
+  float a=t.a, fl=max(vFl.z,0.0)*(1.0-smoothstep(0.35,1.0,length(vQ-vFl.xy)/vFl.w)), gk=max(-vFl.z,0.0)*(1.0-smoothstep(0.1,0.7,length(vQ-vFl.xy)/vFl.w));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
   /* the colour: what the studio drew (skin, hair, shoes, a phone: as it is; the cloth the game colours: its light and its weave, in this person's colours) */
   vec3 c=t.rgb; float cw=nn.a, lum=dot(c,vec3(0.2126,0.7152,0.0722));
@@ -191,15 +199,17 @@ void main(){
   /* the light: the round's sun on the studio's normal, the sky from above and the ground from below (as three.js lights the riders), skin a little soft and lit through at its thin edges */
   vec2 q=nn.xy*2.0-1.0; float nz=sqrt(max(0.0,1.0-dot(q,q))); vec3 N=normalize(vR*q.x+vU*q.y+vF*nz);
   float mx=max(c.r,max(c.g,c.b)), sk=(1.0-cw)*smoothstep(0.10,0.25,(c.r-c.b)/max(mx,0.02))*step(c.b,c.g)*step(c.g,c.r)*step(0.025,mx);
-  c*=(1.0-0.15*sk)*(1.0-0.45*(1.0-cw)*(1.0-sk)*(1.0-smoothstep(0.06,0.14,vQ.y)));   /* (skin a little less bright in the low sun; shoes worn and dusty, never the brightest thing in the shade) */
+  c*=(1.0-0.22*sk)*(1.0-0.45*(1.0-cw)*(1.0-sk)*(1.0-smoothstep(0.06,0.14,vQ.y)))*(1.0-0.35*(1.0-cw)*(1.0-sk)*(1.0-smoothstep(0.0,0.035,vQ.y)));   /* (skin a little less bright in the low sun; shoes worn and dusty, never the brightest thing in the shade) */
   float ndl=dot(N,uSunD), dif=mix(max(ndl,0.0),clamp((ndl+0.2)/1.2,0.0,1.0),sk*0.6);
   /* the sky: brighter on the side of the sun than away from it, a little less blue than the lamp's colour (the land round them is not blue in its shade); the ground below: the warm bounce of the soil */
-  vec3 LW=vec3(0.2126,0.7152,0.0722), sky=mix(vec3(dot(uSky,LW)),uSky,0.45), gnd=dot(uGnd,LW)*vec3(1.30,0.95,0.62); vec2 sh=normalize(uSunD.xz+vec2(0.0001,0.0));
-  float sf=0.80+0.20*dot(N.xz,sh);
+  vec3 LW=vec3(0.2126,0.7152,0.0722), sky=mix(vec3(dot(uSky,LW)),uSky,0.45), gnd=max(dot(uGnd,LW),0.20*(dot(uSunC,LW)*max(uSunD.y,0.0)*vT.x+dot(uSky,LW)))*vec3(1.30,0.95,0.62);   /* (the ground below: what the soil round him sends back of the sun and the sky on it, warm) */ vec2 sh=normalize(uSunD.xz+vec2(0.0001,0.0));
+  float sf=0.85+0.15*dot(N.xz,sh);
+  c*=mix(vec3(1.0),vec3(0.80),uWet*cw)*(1.0-0.20*uWet*cw*smoothstep(0.35,0.85,N.y));   /* (a rain day: the cloth soaked darker, most on the shoulders) */
   vec3 L=uSunC*dif*vT.x+(mix(gnd,sky*sf,0.5+0.5*N.y)*vT.y+uAmb)*mix(vec3(1.0),vec3(1.10,0.94,0.84),sk);   /* (skin in the shade stays warm: the light under it) */
   for(int i=0;i<3;i++) L+=uDirC[i]*max(dot(N,uDirD[i]),0.0);
-  float bk=max(0.0,-dot(normalize(vF.xz+vec2(0.0001,0.0)),sh)), bl=sk*pow(max(0.0,-dot(vF,uSunD)),3.0)*pow(1.0-nz,3.0)*0.22, rim=pow(1.0-nz,2.5)*bk*bk*0.26;   /* (the sun behind them: a warm edge on hair, shoulders and arms) */
-  c=c*L*RECIPROCAL_PI+c*uSunC*((bl*vec3(1.0,0.55,0.40)+rim)*vT.x*RECIPROCAL_PI);
+  float bk=max(0.0,-dot(normalize(vF.xz+vec2(0.0001,0.0)),sh)), bl=sk*pow(max(0.0,-dot(vF,uSunD)),3.0)*pow(1.0-nz,3.0)*0.22, rim=pow(1.0-nz,2.2)*bk*bk*0.9;   /* (the sun behind them: a warm edge on hair, shoulders and arms, also on dark cloth) */
+  c=c*L*RECIPROCAL_PI+uSunC*vT.x*RECIPROCAL_PI*(c*bl*vec3(1.0,0.55,0.40)+rim*(0.03+0.5*c));
+  { float m2=max(c.r,max(c.g,c.b)); if(m2>0.10) c*=(0.10+(m2-0.10)/(1.0+(m2-0.10)/0.14))/m2; }   /* (a soft shoulder at the top: the film's curve stretches a face in the low sun to white) */
   c*=uGain; float k=clamp(fl,0.0,1.0); c=mix(c,vec3(5.0,4.6,3.6),max(k,gk*step(0.5,a))); a=max(a,k);
   gl_FragColor=vec4(c,a);
   #include <tonemapping_fragment>
@@ -214,7 +224,7 @@ function folkMesh(S,attrs,n,extra,flash){
   g.setAttribute("aP",kP); g.setAttribute("aD",kD); g.setAttribute("aV",kV); g.setAttribute("aC",kC); g.instanceCount=n; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
   const upd=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; }, V3=()=>new THREE.Vector3();
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{uNc:{value:sheet(F.near,true)},uNn:{value:sheet(F.nearN,false)},uFc:{value:sheet(F.far,true)},uFn:{value:sheet(F.farN,false)},uTab:{value:folkTab(F)},uNF:{value:nF},uNoPh:{value:MXG.CrowdAtlas&&MXG.CrowdAtlas.noPhone?1:0},
-    uTop:{value:PAL_TOP.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uBot:{value:PAL_BOT.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uFlash:{value:flash},uFd:{value:new THREE.Vector2(540,0)},
+    uTop:{value:PAL_TOP.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uBot:{value:PAL_BOT.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uFlash:{value:flash},uWet:{value:MXG.CrowdAtlas&&MXG.CrowdAtlas.setName==="rain"?1:0},uFd:{value:new THREE.Vector2(540,0)},
     uSunD:{value:new THREE.Vector3(0.5,0.7,0.3).normalize()},uSunC:{value:new THREE.Vector3(3,2.9,2.7)},uSky:{value:new THREE.Vector3(0.9,1.0,1.2)},uGnd:{value:new THREE.Vector3(0.5,0.4,0.3)},uAmb:{value:new THREE.Vector3()},uDirD:{value:[V3(),V3(),V3()]},uDirC:{value:[V3(),V3(),V3()]}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:FOLK_VS,fragmentShader:FOLK_FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
   const lit=sc=>{ const L=litsOf(sc); let sun=null, sb=-1; for(const o of L.dir){ const b=o.visible?o.intensity*(o.color.r+o.color.g+o.color.b):0; if(b>sb){ sb=b; sun=o; } }
