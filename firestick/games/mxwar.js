@@ -356,6 +356,7 @@
     Q + ".mxp-pbody{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}",
     Q + ".mxp-acts{display:flex;flex-wrap:wrap;gap:1.5rem;padding:.5rem .25rem .25rem}",
     Q + ".mxp-acts .bg-btn small{display:block;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);opacity:.9}",
+    Q + ".mxp-ttl{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}", Q + ".mxp-ttl li{padding:.55rem .8rem;border-radius:.6rem;background:var(--ink-3);font:var(--fw-ui-strong) var(--fs-md)/1.3 var(--font-ui)}", Q + ".mxp-ttl small{font:var(--fw-ui) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2)}",
     Q + ".mxp-res{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,10),var(--rh,1.7rem));grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:.2rem 1.25rem;align-content:start}",
     Q + ".mxp-res li{display:flex;align-items:center;gap:.45rem;height:var(--rh,1.7rem);min-width:0;padding:0 .5rem 0 .3rem;border-radius:.45rem;background:var(--ink-3);overflow:hidden;font:var(--fw-ui-strong) max(15px,min(1.25rem,calc(var(--rh,1.7rem) * .78)))/1 var(--font-ui);color:var(--text-1);white-space:nowrap}",   /* (the CEO: nothing under 15 px on the TV: names at 15 px where the rows are tall enough, smaller only when 40 riders crowd them) */
     Q + ".mxp-res li.is-me{box-shadow:inset .3rem 0 0 var(--seat,#e7ca90);background:#262038}",
@@ -1339,7 +1340,7 @@
     var auto = {};                                                              /* seat colour -> the phone's Auto switch */
     var ui = { ph: "load", rc: null, lastCards: {}, war: null, warCards: {}, order: [], lap: 0, hs: null, lastWin: null, lapAt: 0, log: [], step: null, intents: {}, need: [], pinfo: null, pendRound: null, pendSeason: null, lastDone: null, crashQ: [], skipArm: 0, white: null, label: "", picks: null, su: null };
     var disp = null, skipQ = false, panelT = 0, pushT = 0;
-    var stats = window.__mxp = { card: function (k) { return cardsPanel(S.standings(G), k || 0); },  laps: 0, races: 0, simmed: 0, rounds: 0, asks: 0, phoneActs: 0, lateFlips: 0, autoActs: 0, wars: 0, crashes: 0, yellows: 0, holeshots: 0, podiums: 0, panels: [], reconnects: 0, takes: 0, leaves: 0, views: 0, saves: 0, pushes: 0, resumed: false, events: {}, errors: [] };
+    var stats = window.__mxp = { card: function (k) { return cardsPanel(S.standings(G), k || 0); }, times: function () { return timesPanel(); }, standings: function (w) { return standingsPanel(w); },  laps: 0, races: 0, simmed: 0, rounds: 0, asks: 0, phoneActs: 0, lateFlips: 0, autoActs: 0, wars: 0, crashes: 0, yellows: 0, holeshots: 0, podiums: 0, panels: [], reconnects: 0, takes: 0, leaves: 0, views: 0, saves: 0, pushes: 0, resumed: false, events: {}, errors: [] };
     stats.ui = ui; stats.auto = auto; stats.H = H;
     try { Object.defineProperty(stats, "G", { get: function () { return G; } }); } catch (e) { }
     var ixOf = function (c) { for (var i = 0; i < n; i++) if (SEATS[i].color === c) return i; return -1; };
@@ -2712,19 +2713,31 @@
       annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
     function susText() { try { if (!MX.Rough || !G.ro || !G.ro.s) return ""; var a = Object.keys(G.ro.s).filter(function (id) { return MX.Rough.back(G, id) && G.riders[id]; }).slice(0, 2).map(function (id) { return G.riders[id].name + " suspended, back at round " + MX.Rough.back(G, id); }); return a.join(" · "); } catch (x) { return ""; } }   /* number 10: for the phones' line */
+    /* the second look: every race of the round on now, its laps and lap time, and what the real race was (the solo page's "Race times of this round") */
+    function lapWords(sec) { sec = +sec || 0; if (sec < 60) return (Math.round(sec * 10) / 10).toFixed(1) + " s"; var m = Math.floor(sec / 60), r = Math.round((sec - m * 60) * 10) / 10; if (r >= 60) { m++; r = 0; } return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1); }
+    async function timesPanel() {
+      var c = cal(), list = []; try { list = S.roundRaces(G) || []; } catch (e) { }
+      var rows = list.map(function (x) {
+        var R = x.real, real = R && (R.l > 0 || R.t) ? "Real race: " + [R.l > 0 ? plural(R.l, "lap") : "", R.t ? "won in " + String(R.t).replace(/\.\d+$/, "") : ""].filter(Boolean).join(", ") : "Raced by the " + G.year + " rules";
+        return '<li class="mxp-tt"><b>' + esc(x.label) + "</b> · " + esc(plural(x.len, "lap")) + " · " + esc(lapWords(x.lap)) + " a lap" + (x.done ? " · raced" : x.live ? " · on now" : "") + "<br><small>" + esc(real) + "</small></li>";
+      }).join("");
+      await panel({ kind: "times", stay: true, eyebrow: G.year + " " + LONG[G.series] + " \u00b7 " + (c.city || c.venue), title: "Race times", sub: "Round " + (G.ri + 1) + (c.date ? " \u00b7 " + fmtDate(c.date) : "") + (G.o && G.o.length === "half" ? ". Half length: half of each race's real laps." : ""),
+        body: '<ul class="mxp-ttl" aria-label="Race times">' + rows + "</ul>", buttons: [{ id: "back", label: "Back to the standings" }], countdown: 0, info: { kind: "standings", title: "Race times", next: "" } });
+    }
     async function standingsPanel(withNext) {
       var L = S.standings(G), top = L.length ? L[0].pts : 0, nxt = withNext ? nextRace() : null;
       var rvH = rivHead(), rowsX = capRows(L.map(function (r) { return r.id; }), 48).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, (MX.Rough && MX.Rough.back && MX.Rough.back(G, r.id) ? '<span class="mxp-tag mxp-tag--dnf">suspended, back at round ' + MX.Rough.back(G, r.id) + "</span>" : "") + '<span class="mxp-rx">' + r.pts + (r.place > 1 && top > r.pts ? " · -" + (top - r.pts) : " pts") + "</span>"); }).join("");
       var btns = nxt ? roundButtons(nxt) : [{ id: "back", label: "Back to the results" }];
       if (nxt && fanLast()) btns.push({ id: "fan", label: "Fantasy points" });   /* fix49: the season's fantasy table again */
       if (rvH) btns.push({ id: "riv", label: "All rivalries" });   /* brief 95 B */
+      if (G && !G.over && S.roundRaces && btns.length < 4) btns.push({ id: "times", label: "Race times" });   /* the second look: the solo page's Race times of this round */
       if (MX.RCard && L.length) btns.push({ id: "cards", label: "Rider cards" });   /* number 19: a card with his picture for each of the top riders */
       var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "", sus: susText(), out: outPlain() };
       for (;;) {
       var chS = await panel({ kind: "standings", stay: !withNext, eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc((G.results.length ? "After " + plural(G.results.length, "round") + " of " + G.cal.length : "Nobody has points yet: the first ones are paid after round 1 of " + G.cal.length) + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")), sum: rvH,
         body: '<ol class="mxp-res" aria-label="Season standings">' + rowsX + "</ol>", buttons: btns, countdown: nxt ? 20000 : 0, info: info });
-      if ((chS !== "fan" && chS !== "riv" && chS !== "cards") || !H.live()) return chS;
-      if (chS === "riv") await rivalsPanel(); else if (chS === "cards") await cardsPanel(L, 0); else await fantasyPanel(true);
+      if ((chS !== "fan" && chS !== "riv" && chS !== "cards" && chS !== "times") || !H.live()) return chS;
+      if (chS === "times") await timesPanel(); else if (chS === "riv") await rivalsPanel(); else if (chS === "cards") await cardsPanel(L, 0); else await fantasyPanel(true);
       if (!H.live()) return chS;
       }
     }
