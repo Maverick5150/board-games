@@ -11,6 +11,11 @@
    mistake now and then, more with a wheel beside him (R.mk): there it comes, in the same turn. Or he runs out of patience and chooses a KIND of try for the ground ahead: hard through the whoops, more gas over the big jump, the gas on
    the straight, the cut inside (R.at). Every try is decided when it starts: made, a near miss (he drops back and waits again) or, seldom, a fall, and that fall is one of the falls the race had planned anyway (tm.fp): trying hard
    moves a fall to the man who tried, it does not add one. Who has been passed wants it back at once (R.an): about one move in three is answered, and one or two fights a race go back and forth. Two laps to go: no more waiting.
+   RACE REALISM, SECOND PASS (tm.rc.r2 = 1, set by info() for every race made from now on; season option G.o.r2 "on" for a new season; a race or season saved before has neither and rides exactly as it did):
+   HOW A RACE ENDS (planEnd, holdLead): every race draws a margin it is going to end with from the series' real spread (K.fm: a photo finish, one to three seconds, three to eight, a clear win, now and then a runaway); the man in front
+   does not let the gap grow far past it (he eases) and in the last laps holds it (he pushes when it is smaller), the men behind push in the last laps the less the more clear the finish is going to be (K.pm); the man who has just lost the lead
+   strikes back less often (K.leadAns). HOW IT STARTS (startOrder, holeshot): who is first into turn 1 and in what order the field gets there is luck, the form of the day, the gate pick, his start and the card of the gate's hand (K.st).
+   THE GATE PICK OF A SECOND MOTO is the first moto's finish (gateOrder, season.js startRace). Qualifying has more luck (quali.js K.q2) and a person's rider takes the computer skill (season.js RT.sk): Easy a front runner, Hard a mid-pack man.
    All of it by stable hashes of the race's own seed (never Math.random, never G.rs): the TV, a phone and a replay agree. */
 (function(g){
 "use strict";
