@@ -30,6 +30,7 @@ import {MXG,CO,PI,TAU,sat,mul,v3of,hashS,photo,dress,survey,siteOf,inPoly,sheetO
 import {KIND,plant,groundMapSteps,landMesh,waterMesh} from "./r3d-out-meadow.js";
 import {campSites,car,tent,chair,cooler,life,reserve,props,tooBig} from "./r3d-out-things.js";
 import {Soup,FENCE,fences,flag,shadeFences} from "./r3d-out-fence.js";
+import {treeVary,treeLook,treeLine} from "./r3d-trees.js";   /* number 33: the trees' own light, cut and air, and no picture twice among five neighbours (r3d-trees.js) */
 export {photo,dress} from "./r3d-out-base.js";   /* (other files ask for them here) */
 /* ---------------- the land: heights on an uneven grid (fine round the track, coarse to the horizon) ---------------- */
 function gridLines(a,b,f){ const n=Math.ceil((b-a)/f), o=[]; for(let i=0;i<=n;i++) o.push(a+(b-a)*i/n); const run=q=>{ let s=0, st=f*1.5; for(let k=0;k<9;k++){ s+=st; st*=q; } return s; }; let q=1.3; while(q<2.2&&run(q)<1250) q+=0.01; let st=f*1.5, l=a, r=b; for(let k=0;k<9;k++){ l-=st; r+=st; o.unshift(l); o.push(r); st*=q; } return Float64Array.from(o); }   /* (nine more lines each side, 1250 m out: the land meets the ridges, no gap) */
@@ -244,7 +245,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   const mask=woodMask(V,L.seed,SI,G), PL=SI?flyPlan(SI,q,(x,z)=>G.d(x,z,16)>13&&(!(C.S&&C.S.n)||G.i<0||G.d(x,z,24)>17)&&wet(x,z)<0.1&&mask(x,z)<0.3&&!SI.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<6)&&!SI.build.some(b=>Math.hypot(b[0]-x,b[1]-z)<Math.max(b[2],b[3])*0.6+7)&&Math.hypot(L.hf(x+4,z)-L.hf(x-4,z),L.hf(x,z+4)-L.hf(x,z-4))/8<0.17):null, lane=PL&&!PL.derived?PL:null,   /* (PL: the camp of the place; lane: only a measured one: it keeps the trees and the ground as they were) */
     EX=L.exit=exitPlan(C,wayLand(G,L,SI,wet,mask,lane)),   /* (number 13: the lane out is chosen before the fences, the people, the trees and the pits: they leave it free) */
     E=edges(C,G,L,q), res=SI&&SI.park.length?[]:reserve(C,G,L,V,rnd), sites=campSites(SI,G,L,q,mask,wet,rnd,lane); yield "world:edges";
-  const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); yield "world:trees";
+  const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); yield* treeVary(T,A); yield "world:trees";
   setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people"))}); ctx.feet=P; yield "world:people";
   const S=new Soup(); S.lo=lo; ctx.feetPosts=S; fences(S,C,G,L,V,E,look,q); yield "world:fences"; props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane);
   if(EX&&EX.lane){ /* number 13: the track's own fence to either side of the gap, then the lane */ const R=E.side[EX.side>0?1:0], n=E.n; let k=0, bd=1e9; for(let i=0;i<n;i++){ const dx=R[i].x-EX.gate.x, dz=R[i].z-EX.gate.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; k=i; } } const end=dir=>{ for(let e=0;e<9;e++){ const r=R[(k+dir*e+n)%n]; if(r.ok) return Math.hypot(r.x-EX.gate.x,r.z-EX.gate.z)<13?r:null; } return null; }, up=end(-1), dn=end(1);
@@ -256,8 +257,8 @@ export function* outdoorSteps(C,look,q,root,ctx){
   /* the trees: one instanced card mesh */
   const tf=TA[tier].src, tmap=photo(tf), TW=TA[tier].w, TH=TA[tier].h, nT=T.length, aP=new Float32Array(nT*4), aU=new Float32Array(nT*4), aT=new Float32Array(nT*3), tV=new Uint8Array(nT).fill(1);
   T.forEach((t,i)=>{ aP.set([t.x,t.y,t.z,t.h],i*4); const u0=(t.c[0]+0.5)/TW, u1=(t.c[0]+t.c[2]-0.5)/TW; aU.set([t.m?u1:u0,(t.c[1]+(t.b?0.5:t.c[3]*0.012))/TH,t.m?u0:u1,(t.c[1]+t.c[3]-0.5)/TH],i*4); const g=t.t[1]*(t.b?0.62+0.38*gm.light(t.x-160/184*t.w,t.z+90/184*t.w):1); aT.set([g,clamp((t.t[0]-t.t[2])/(2*t.t[1])-0.02,-0.3,0.3),t.w/(u1-u0)],i*3); });
-  const vT=new THREE.InstancedBufferAttribute(tV,1); let trees=null; if(nT){ trees=cardMesh("trees",VS_TREE,tmap,{aP:new THREE.InstancedBufferAttribute(aP,4),aU:new THREE.InstancedBufferAttribute(aU,4),aT:new THREE.InstancedBufferAttribute(aT,3),aV:vT},nT,Object.assign({uT:WIND.uT},GREEN)); trees.renderOrder=1; trees.material.uniforms.uGain.value.set(1.16,1.12,1.0); root.add(trees); }
-  if(V.w>=0.15&&V.t.length){ const fl=farLine(G,L,V,lineTex(V,tf,A,lo,hashS(vl.key)),mask,lo,SI,gm.sun,GREEN); if(fl) root.add(fl); }
+  const vT=new THREE.InstancedBufferAttribute(tV,1); let trees=null; if(nT){ trees=cardMesh("trees",VS_TREE,tmap,{aP:new THREE.InstancedBufferAttribute(aP,4),aU:new THREE.InstancedBufferAttribute(aU,4),aT:new THREE.InstancedBufferAttribute(aT,3),aV:vT},nT,Object.assign({uT:WIND.uT},GREEN)); trees.renderOrder=1; trees.material.uniforms.uGain.value.set(1.16,1.12,1.0); treeLook(trees,{tw:TW,th:TH,T}); root.add(trees); }
+  if(V.w>=0.15&&V.t.length){ const fl=farLine(G,L,V,treeLine(V,tf,A,lo,hashS(vl.key),KIND),mask,lo,SI,gm.sun,GREEN); if(fl) root.add(treeLook(fl,{line:1})); }
   yield "world:cards";
   /* the people: one instanced card mesh */
   const nP=P.length, pP=new Float32Array(nP*4), pD=new Float32Array(nP*4), pV=new Uint8Array(nP).fill(1); const sL=Math.hypot(sun[0],sun[2]), sX=sun[0]/sL, sZ=sun[2]/sL; P.forEach((p,i)=>{ pP.set([p[0],p[1],p[2],p[3]],i*4); pD.set([p[4],p[5],p[6],p[7]*(0.58+0.42*gm.light(p[0]+sX*2.2,p[2]+sZ*2.2))],i*4); });   /* (who stands under the trees stands in their shade) */
