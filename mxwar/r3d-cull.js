@@ -22,7 +22,7 @@ export function sphereOut(F,x,y,z,r){ const P=F.planes; for(let k=0;k<6;k++){ co
    reaches a given alpha is read from the sheet itself when the sprites are made (glowEnv: whatever the lamps' sheet holds, the cut stays exact). uCut = 0 (the HDR chain, which
    keeps every fraction of a level; a test with cullOff()): every sprite whole as before. ---- */
 let GVS=null;
-const NT=5, NE=36;   /* (tiles of the sheet the cut knows; per tile 32 rings out to the edge of its circle, then the corners) */
+const NT=6, NE=36;   /* (tiles of the sheet the cut knows; per tile 32 rings out to the edge of its circle, then the corners) */
 /* the octagon: apothem 0.5 (its corners on the quad's edges), uv = position + 0.5 as the plane's; a fan, counter-clockwise like the plane */
 export function glowGeo(){ const t=Math.tan(Math.PI/8)*0.5, P=[0.5,t,0, t,0.5,0, -t,0.5,0, -0.5,t,0, -0.5,-t,0, -t,-0.5,0, t,-0.5,0, 0.5,-t,0], U=[];
   for(let k=0;k<8;k++) U.push(P[k*3]+0.5,P[k*3+1]+0.5);
@@ -159,9 +159,13 @@ export function frameCull(scene){ if(!scene||scene.userData.mxFrameCull) return;
   const b0=scene.onBeforeRender, a0=scene.onAfterRender;
   scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera&&!cullOff()) hideOut(s,cam,r); };
   scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; if(a0) a0.apply(this,arguments); }; }
-/* a glow sprite: a square of side s round its point, pulled toward the lens by up to 11 m (r3d-stadium-bowl.js); a beam: along column 1 from its point, s wide */
-function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, n=m.count; if(!K) return true; const k=K.array;
-  for(let i=0;i<n;i++){ const o=i*16, s=Math.hypot(A[o],A[o+1],A[o+2]); if(k[i]>1.5&&k[i]<2.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
+/* a glow sprite: a square of side s round its point, pulled toward the lens by up to 2 m (a big one slides along its line of sight: as big on the screen) (r3d-stadium-bowl.js);
+   a beam or a line of step lights (kind 2, 5): along column 1 from its point, s wide; a section of seats where phones flash (aAmp below 0): columns 0 and 1 span it from its corner, column 2 = the flash */
+function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, P=m.geometry.attributes.aAmp, n=m.count; if(!K) return true; const k=K.array, a=P?P.array:null;
+  for(let i=0;i<n;i++){ const o=i*16, s=Math.hypot(A[o],A[o+1],A[o+2]);
+    if(a&&a[i]<0){ const ux=A[o]+A[o+4], uy=A[o+1]+A[o+5], uz=A[o+2]+A[o+6], wx=A[o]-A[o+4], wy=A[o+1]-A[o+5], wz=A[o+2]-A[o+6];
+      if(!ballOut(A[o+12]+ux*0.5,A[o+13]+uy*0.5,A[o+14]+uz*0.5,Math.max(Math.hypot(ux,uy,uz),Math.hypot(wx,wy,wz))*0.5+Math.hypot(A[o+8],A[o+9],A[o+10])*0.9+0.5)) return true; }
+    else if(k[i]>1.5&&k[i]<2.5||k[i]>4.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
     else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
   return false; }
 export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length}; }

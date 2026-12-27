@@ -248,6 +248,17 @@ function speedway(C,look,q,root,ctx){
 /* [live] buildWorld in STEPS (a generator: each yield is a point where the live game may hand the page back to the browser: race3d.js V.prepareWorld builds a race's
    world over several tasks, none of them long; mxlive 2026-10-19). buildWorld() runs every step at once, exactly as before. */
 export function buildWorld(C,look,q){ const it=buildWorldSteps(C,look,q); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
+/* (sky team: the far hills' painted ring keeps 2048 pixels round the course (4096 from the high setting on). The tier's texture cap would make it 512 x 19 on the TV: 1.4 pixels a degree on a screen
+   of 15, a green smear with a ruler-straight top over every tree line. As pixels (ImageData) the cap leaves it: 0.8 MB on the TV, 3.2 MB on high, painted once) */
+/* The ring also takes the sky's own colour, a third of it at the same brightness: far woods go blue-grey in the air, they stay land (darker than the sky over them) */
+function keepFar(root,q,ctx){ let me=null; root.traverse(o=>{ if(o.name==="ridges"&&o.material&&o.material.map) me=o; }); const t=me&&me.material.map, im=t&&t.image; if(!im||!im.getContext) return;
+  const su=ctx&&ctx.skyMesh&&ctx.skyMesh.material.userData.skyU, m=me.material;
+  if(su){ const uA={value:su.uHor.value}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir;").replace("#include <map_fragment>",
+    "#include <map_fragment>\n{ float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*(l/h)*1.04,0.32); }"); };
+    m.customProgramCacheKey=()=>"mx-far-air"; m.needsUpdate=true; }
+  const W=q&&q.rank>=2?4096:2048; if(im.width<=W) { try{ t.image=im.getContext("2d").getImageData(0,0,im.width,im.height); t.needsUpdate=true; }catch(e){} return; }
+  const H=Math.max(8,Math.round(im.height*W/im.width)), c=canvas(W,H), x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,W,H);
+  try{ t.image=x.getImageData(0,0,W,H); t.needsUpdate=true; }catch(e){ t.image=c; } }
 export function* buildWorldSteps(C,look,q){
   LOQ=!!q.lo; const root=new THREE.Group(), ctx={}, OUT=C.kind!=="stadium"&&look.around!=="beach-speedway"&&C.kind!=="hybrid";
   moodOf(look);   /* (light and air team: the round's day first: look.wet, 0..1, is for the soil, the puddles and the spray) */
@@ -273,7 +284,7 @@ export function* buildWorldSteps(C,look,q){
   let info;
   if(C.kind==="stadium"){ info=stadiumBowl(C,look,q,root,ctx); ctx.bowlY=info.bowlY; ctx.signs=info.signs; }   /* ctx.signs: the hero sign panels on the floor's edge, [{x, z, hw, tx, tz, h}] (centre, half width, the panel's direction, height);   ctx.bowlY(x, z) -> {y, d}: the height of the stands at a place (for cameras) */
   else if(!OUT) info=speedway(C,look,q,root,ctx);
-  else info=yield* outdoorSteps(C,look,q,root,ctx);
+  else { info=yield* outdoorSteps(C,look,q,root,ctx); keepFar(root,q,ctx); }
   yield "world:track";   /* [live] */
   const dirt=yield* addTrackSteps(C,look,q,root,matTrack), track=dirt.track;   /* ([live] the steps of addTrack) */   /* the track surface (r3d-track.js) joins the scene where it always did */
   if(OUT) look.light=null;   /* (the shade map was for the dirt's colours only) */
