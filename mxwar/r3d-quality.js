@@ -55,7 +55,7 @@ export const STEPS=[1,0.9,0.8,0.75,0.67,0.6,0.5];   /* the render-scale ladder (
 export const TIERS={
   firetv:{id:"firetv",rank:0,label:"FIRE TV",aliases:["stick","low"],fps:30,lo:true,msaa:true,
     note:"Fire TV Stick 4K Max class (the CEO's TV, 2026-10-18: Mali-G52 / G57 MC2 class GPU, 4 x Cortex-A55, 2 GB) and older Sticks: 960x540 up to 1280x720, 4x MSAA (resolved in the tile memory of a Mali: about free), blob shadows, no post chain, the simple world with the lit crowd cards (crowd 0.7)",
-    res:{maxPR:1.0,maxPRtv:2.0,capW:1280,tvW:1280,start:0.75,min:0.67},
+    res:{maxPR:1.0,maxPRtv:2.0,capW:1280,tvW:1280,start:0.75,min:0.75,floorW:960},   /* (N3: floorW = the narrowest picture a TV is ever drawn at, 960x540: the ladder stops there and takes the rest from the particles; before it ran down to 0.5 = 640x360) */
     shadow:{real:false,size:512,soft:false},
     post:{on:false,bloom:false,bloomScale:0.5,aa:"none",dof:false,shafts:false},
     fog:{on:true,far:0.75},
@@ -83,7 +83,7 @@ export const TIERS={
     note:"today's full look: real shadows (1024), full-resolution bloom + SMAA slots, 520 particles, animated crowd",
     res:{maxPR:1.75,tvW:1280,start:1,min:0.5},
     shadow:{real:true,size:1024,soft:false},
-    post:{on:true,bloom:true,bloomScale:1,aa:"smaa",dof:true,shafts:true},
+    post:{on:true,bloom:true,bloomScale:1,aa:"smaa",dof:false,shafts:true},
     fog:{on:true,far:1},
     fx:{particles:520,scale:1},
     crowd:{detail:1,anim:true},
@@ -91,13 +91,13 @@ export const TIERS={
     riders:{full:12,mid:10,near:30,far:80},riderHi:6,bikeLod:[8,18],bikeHi:3,dirtTier:"hi",replay:true,
     stadium:{twinkle:true,roofBanks:18,heroSigns:22,shaftI:0.065},   /* (twinkle: the phone flashes of a crowd that does not move; an animated crowd has its own) */
     tex:{max:1024,aniso:8,budgetMB:96},
-    pieces:{soft:true,casters:true,crumbs:0.6,blades:0.6,mb:true,shafts:true,puddles:false,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
+    pieces:{soft:true,casters:true,crumbs:0.6,blades:0.6,mb:false,shafts:true,puddles:false,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
     budget:{calls:90,tris:350000,geoMB:16}},
   ultra:{id:"ultra",rank:3,label:"ULTRA",aliases:["max"],fps:60,fpsTV:60,lo:false,msaa:false,
-    note:"big GPUs: 2048 soft shadows, depth of field, 900 particles, every rider detailed, 2x pixel ratio, 1920 wide on a TV",
+    note:"big GPUs: 2048 soft shadows, 900 particles, every rider detailed, 2x pixel ratio, 1920 wide on a TV",
     res:{maxPR:2.0,tvW:1920,start:1,min:0.5},
     shadow:{real:true,size:2048,soft:true},
-    post:{on:true,bloom:true,bloomScale:1,aa:"smaa",dof:true,shafts:true},
+    post:{on:true,bloom:true,bloomScale:1,aa:"smaa",dof:false,shafts:true},
     fog:{on:true,far:1},
     fx:{particles:900,scale:1},
     crowd:{detail:1,anim:true},
@@ -105,7 +105,7 @@ export const TIERS={
     riders:{full:22,mid:0,near:60,far:120},riderHi:10,bikeLod:[12,34],bikeHi:8,dirtTier:"hi",replay:true,
     stadium:{twinkle:true,roofBanks:18,heroSigns:22,shaftI:0.065},
     tex:{max:2048,aniso:16,budgetMB:192},
-    pieces:{soft:true,casters:true,crumbs:1,blades:1,mb:true,shafts:true,puddles:true,shadowSize:2048},
+    pieces:{soft:true,casters:true,crumbs:1,blades:1,mb:false,shafts:true,puddles:true,shadowSize:2048},
     budget:{calls:140,tris:600000,geoMB:32}}
 };
 /* FIRE TV LITE (fix2, 2026-12-19: the CEO's Party TV fell from the 3D race to the 2D map). The step UNDER the FIRE TV floor, for the weakest sticks (a Mali-G31 /
@@ -115,7 +115,7 @@ export const TIERS={
    the LITE floor stays in 3D (Q.tooSlow still fires, the Party TV only reports it). */
 TIERS.lite={id:"lite",rank:0,label:"FIRE TV LITE",aliases:["firetvlite","fire tv lite","firetv-lite","tvlite"],fps:30,lo:true,msaa:true,lite:true,
   note:"the weakest Fire TV Sticks (Mali-G31 / PowerVR GE8300 class, 1-1.5 GB): 960x540 down to 480x270, no shadows, no post, the smallest dust pools, crowd cut-outs, 2 full-detail riders",
-  res:{maxPR:1.0,maxPRtv:2.0,capW:960,tvW:960,start:1,min:0.75},
+  res:{maxPR:1.0,maxPRtv:2.0,capW:960,tvW:960,start:1,min:1,floorW:960},
   shadow:{real:false,size:512,soft:false},
   post:{on:false,bloom:false,bloomScale:0.5,aa:"none",dof:false,shafts:false},
   fog:{on:true,far:0.6},
@@ -154,8 +154,8 @@ const PCUTS=[["s"],["s"],["s"],["s"],["mb"],["dof"],["ao"],["shafts"],["bloomHal
 function nearestStep(v){ let b=0,bd=9; STEPS.forEach((s,i)=>{ const d=Math.abs(s-v); if(d<bd){ bd=d; b=i; } }); return b; }
 /* phone: 0 / false = the ordinary cuts; a number > 0 = the phone's cuts for a picture that many pixels wide at the most (the size steps stop where the picture would get under 1280 wide, the floor: 720p);
    -1 = the phone's cuts relative to the screen (a phone or laptop that plays alone: five size steps) */
-export function buildRungs(tier,noBonus,phone){
-  const s0=nearestStep(tier.res.start||1), P=tier.pieces||{}, ph=!!(phone&&(tier.pieces||phone>0));
+export function buildRungs(tier,noBonus,phone,maxSi){
+  const s0=Math.min(nearestStep(tier.res.start||1),maxSi==null?9:maxSi), P=tier.pieces||{}, ph=!!(phone&&(tier.pieces||phone>0));
   let floor=4; if(phone>0){ floor=0; STEPS.forEach((v,i)=>{ if(v*phone>=1279) floor=i; }); }
   const st={si:s0,shadows:!!tier.shadow.real,fx:1,dof:!!tier.post.dof,bloom:tier.post.bloom?(tier.post.bloomScale||1):0,post:!!tier.post.on,crowdAnim:!!tier.crowd.anim,
     mb:!!P.mb,ao:tier.post.on&&tier.pieces?true:false,soft:!!P.soft,shafts:!!P.shafts&&!!tier.post.shafts,casters:!!P.casters,crumbs:P.crumbs||0,shsize:P.shadowSize||tier.shadow.size};
@@ -163,7 +163,7 @@ export function buildRungs(tier,noBonus,phone){
   (ph?PCUTS:CUTS).forEach(c=>{
     const n=Object.assign({},st); let did=false;
     switch(c[0]){
-      case "s": if(n.si<(ph?floor:STEPS.length-1)){ n.si++; did=true; } break;
+      case "s": if(n.si<Math.min(ph?floor:STEPS.length-1,maxSi==null?9:maxSi)){ n.si++; did=true; } break;
       case "mb": if(n.mb){ n.mb=false; did=true; } break;
       case "ao": if(n.ao){ n.ao=false; did=true; } break;
       case "soft": if(n.soft){ n.soft=false; did=true; } break;
@@ -239,7 +239,7 @@ export function createLadder(cfg){
     const from=k; k=to; quiet=0; quietUntil=0; peak*=costOf(to)/costOf(from); reset(); tChange=t; settle=t+1.6; const e={t:+t.toFixed(1),from:from,to:to,why:why}; S.log.push(e); if(S.log.length>40) S.log.shift(); return e;
   }
   /* a rung that was too slow cannot be tried again for a while, and each repeat doubles the wait (3 dwells, 6, 12 ... up to 10 minutes): a limit cycle dies out in two turns */
-  function ban(j,extra){ banN[j]=(banN[j]||0)+1; bans[j]=t+Math.min(600,dwell*3*Math.pow(2,banN[j]-1))+(extra||0); }
+  function ban(j,extra){ banN[j]=(banN[j]||0)+1; bans[j]=t+Math.min(600,dwell*(cfg.banK||3)*Math.pow(2,banN[j]-1))+(extra||0); }
   Object.defineProperty(S,"k",{get:()=>k,set:v=>{ k=Math.max(0,Math.min(n-1,v|0)); reset(); tChange=t; settle=t+1.6; }});
   Object.defineProperty(S,"dwell",{get:()=>dwell});
   S.hold=function(sec){ settle=Math.max(settle,t+sec); };
@@ -428,7 +428,7 @@ export function createQuality(env){
 
   /* ---- the ladder: rungs of this tier, the current render scale, the live flags ---- */
   let LOcur=LO0, pr=1, prCap=1, RG=null, ladder=null, rung=null, lastW=0, lastH=0, fixedPR=false;
-  let pendPR=0, pendT=0, pendMax=0, pendWhy="";   /* a resolution step waiting for a camera cut (applyRung) */
+  let pendPR=0, pendT=0, pendMax=0, pendWhy="", floorSi=STEPS.length-1;   /* a resolution step waiting for a camera cut (applyRung) */
   let phoneOn=false, phoneFps=30, phoneW=0;
   const live={pieces:{soft:false,casters:false,crumbs:0,blades:0,mb:false,ao:false,shafts:false,puddles:false,shsize:1024},tier:tierId,shadows:false,shadowSize:1024,particleScale:1,crowdAnim:true,scale:1,pr:1,post:{on:false,bloom:false,bloomScale:1,aa:"none",dof:false,shafts:false}};
   Q.live=live;
@@ -438,8 +438,8 @@ export function createQuality(env){
   const eff=()=>LOcur&&tierId!=="lite"?TIERS.firetv:tier;   /* (fix2: LITE is lighter than the Reduce-effects flags: it stays) */           /* Reduce effects / reduced motion = the FIRE TV flags whatever the tier */
   const targetFps=()=>{ const e=eff(); return (dev.tv&&e.fpsTV)?e.fpsTV:e.fps; };
   function setRung(){
-    const e=eff(); RG=buildRungs(e,LOcur,phoneOn&&!LOcur?(phoneW>0?phoneW:-1):0);
-    ladder=createLadder({T:phoneOn&&phoneW>0?1000/(phoneFps||30):1000/targetFps(),rungs:RG.rungs,k0:RG.k0,cost:k=>rungCost(RG.rungs[k],e),upMargin:phoneOn&&(phoneW>0||e.pieces)?0.7:0,dwell:phoneOn&&(phoneW>0||e.pieces)?10:0});   /* (a phone that draws for the TV keeps 30 % of the frame free: it must not grow hot in 20 minutes) */
+    const e=eff(); RG=buildRungs(e,LOcur,phoneOn&&!LOcur?(phoneW>0?phoneW:-1):0,floorSi);
+    ladder=createLadder({T:phoneOn&&phoneW>0?1000/(phoneFps||30):1000/targetFps(),rungs:RG.rungs,k0:RG.k0,cost:k=>rungCost(RG.rungs[k],e),upMargin:phoneOn&&(phoneW>0||e.pieces)?0.7:0,dwell:phoneOn&&(phoneW>0||e.pieces)?10:(isTV()&&e.res.floorW?4:0),banK:(!phoneOn&&isTV()&&e.res.floorW)?2:0});   /* (N3: a TV that stepped down climbs back sooner: a step is tried again after 4 s, not 7, and a rung that failed rests 2 dwells, not 3) */   /* (a phone that draws for the TV keeps 30 % of the frame free: it must not grow hot in 20 minutes) */
     rung=RG.rungs[ladder.k]; recompute();
   }
   /* what the pieces are at a rung (live.pieces; the warm-up asks for every rung's too) */
@@ -495,7 +495,9 @@ export function createQuality(env){
       let cap=Math.min(dpr,(dev.tv&&e.res.maxPRtv)||e.res.maxPR); if(e.res.capW) cap=Math.min(cap,e.res.capW/w); if(dev.tv&&e.res.tvW) cap=Math.min(cap,e.res.tvW/w);
       if(phoneOn&&phoneW>0) cap=phoneW/w;   /* (a phone that draws for the TV: the size of the picture is a fixed width, whatever this phone's pixel ratio is) */
       /* (maxPRtv, milestone 2: a TV WebView may report 960 x 540 CSS pixels at a device pixel ratio of 2; with the old cap of 1.0 the FIRE TV tier started at 720x405 there instead of 960x540) */
-      prCap=Math.max(0.5,cap); pr=Math.max(0.5,prCap*STEPS[rung.si]); live.pr=pr; pendPR=0;   /* (a resolution step that waited for a cut is part of this new size) */
+      prCap=Math.max(0.5,cap);
+      { const fw=isTV()&&e.res.floorW?e.res.floorW:0; let fs=STEPS.length-1; if(fw){ fs=0; STEPS.forEach((v,i)=>{ if(prCap*v*w>=fw-0.5) fs=i; }); } if(fs!==floorSi){ floorSi=fs; setRung(); } }   /* (N3: the floor of a TV picture: the last step that is still 960 px wide) */
+      pr=Math.max(0.5,prCap*STEPS[rung.si]); live.pr=pr; pendPR=0;   /* (a resolution step that waited for a cut is part of this new size) */
       /* the ladder's steps are relative to the cap; a cap that is itself small leaves the steps alone, it never goes below half of it */
     }
     lastW=w; lastH=h;
