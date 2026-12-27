@@ -119,7 +119,12 @@ const AP_FS_COLOR=`
     float dn=gm*cov*nmk/0.26;
     vec2 s1=apSpl(uv*16.0,clamp(0.55*dn,0.0,1.0),0.40,0.064), s2=apSpl(uvB*45.0,clamp(0.32*dn,0.0,1.0),0.40,0.15), s3=apSpl(uv.yx*100.0+3.7,clamp(0.30*dn,0.0,1.0),0.42,0.20);
     float mm=max(s1.x,max(s2.x,s3.x)), sh=s1.x>=max(s2.x,s3.x)?s1.y:(s2.x>=s3.x?s2.y:s3.y);
-    vec2 d1=apSpl(uvB*30.0+5.3,clamp(dcov*nmk/0.26,0.0,1.0),0.40,0.12); float dm=d1.x*(1.0-mm);
+    #ifdef MX_APPAREL_HELMET
+    vec2 d1=apSpl(uvB*95.0+5.3,clamp(dcov*nmk/0.26,0.0,1.0),0.40,0.2);
+    #else
+    vec2 d1=apSpl(uvB*30.0+5.3,clamp(dcov*nmk/0.26,0.0,1.0),0.40,0.12);
+    #endif
+    float dm=d1.x*(1.0-mm);
     c=mix(c,vec3(0.27,0.205,0.135)*(0.8+0.4*d1.y),dm*0.65);
     #ifdef MX_APPAREL_HI
      float nz=0.6*apN(P*vec3(26.0,34.0,26.0)+vApI.w*1.7)+0.4*apN(P*82.0+3.1);

@@ -300,7 +300,7 @@ function addFace(g){
   /* number 30e / 30h: a FACE in the helmet's shade (finished brightness 0.10 .. 0.18): throat, chin, a line for the mouth, the lip, a nose that stands out with its own shadow under it, cheeks that darken to the sides, the dark under the goggle frame; painted from its vertex colours (PART.GEAR) */
   { g.part=PART.GEAR; const wr=a=>{ a=a%6.2832; return a>3.1416?a-6.2832:a; }, nose=a=>Math.exp(-Math.pow(wr(a),2)/0.05);
     /* y, forward radius, side radius, brightness of the skin, nose bump */
-    const R=[[0.614,0.050,0.058,0.050,0],[0.636,0.070,0.074,0.085,0],[0.652,0.066,0.072,0.030,0],[0.668,0.080,0.080,0.100,0.010],[0.688,0.086,0.084,0.125,0.034],[0.704,0.084,0.084,0.085,0.026],[0.720,0.078,0.082,0.040,0]];
+    const R=[[0.614,0.050,0.058,0.090,0],[0.636,0.070,0.074,0.150,0],[0.652,0.066,0.072,0.050,0],[0.668,0.080,0.080,0.185,0.012],[0.688,0.086,0.084,0.230,0.046],[0.704,0.084,0.084,0.150,0.036],[0.720,0.078,0.082,0.060,0]];
     const fr=R.map((t,fi)=>ring([0.082,t[0],0],t[1],t[2],{bones:[BN.HEAD,BN.HEAD,0],slot:2,
       col:a=>{ const ca=Math.cos(a), sd=0.62+0.38*ca*ca; let k=t[3]*sd; if(fi===3) k*=1-0.55*nose(a); if(fi===4) k*=1+0.30*nose(a)*Math.max(0,ca); if(fi===5) k*=1-0.35*nose(a); const q=0.94+0.12*Math.sin(a*3+fi*1.7); return [SKIN[0]*k*q,SKIN[1]*k*q*0.96,SKIN[2]*k*q*0.94]; },
       k:t[4]>0?(a=>1+t[4]/t[1]*nose(a)*(wr(a)>-1.2&&wr(a)<1.2?1:0)):null}));
