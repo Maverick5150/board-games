@@ -3530,7 +3530,7 @@ function create(o){
         if(x.sc>=3&&hash%2===0&&due-1500>A.now+300){ var lk=q("line_look",{role:"C",ctx:lineCtx("line_look",e,b,"look",lapR),due:due-1500,ttl:3,pri:1,subj:[x.s],story:"pass"}); if(lk) r.lineDue.push(due-1500); }
         var gi=null; if(x.sc>=2&&due>=A.now-200&&(e.res!==1||endDue-due>=1800||hash%3===0)){ gi=q("line_go",{role:"C",ctx:lineCtx("line_go",e,b,"go",lapR),due:due,ttl:4,pri:2,subj:[x.s],story:"pass"}); if(gi){ r.lineDue.push(due); hasGo=true; } }
         var ed=hasGo?Math.max(endDue,due+2600):Math.max(endDue,A.now);
-        var opt={role:"C",ctx:lineCtx("line_end",e,b,"end",lapR),due:ed,ttl:10,pri:2,subj:[x.s],story:"pass",followP:e.res===1?fp:0.15};
+        var opt={role:"C",ctx:lineCtx("line_end",e,b,"end",lapR),due:ed,ttl:6,pri:2,subj:[x.s],story:"pass",followP:e.res===1?fp:0.15};
         if(gi){ opt.after=gi.id; opt.delay=250; }
         if(tp) opt.alt={ev:"track_pass",role:"C",ctx:tp.ctx};
         it=q("line_end",opt); if(it){ r.lineDue.push(ed); if(tp){ it.passPos=tp.passPos; it.passD=tp.passD; dropQ(function(z){ return z===tp; }); } } }
