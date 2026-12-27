@@ -174,11 +174,12 @@ function addGlove(g,sd,seg,lo){
     loft(g,cuff,10,"");
     const hand=[[-0.062,0.002,0.028,0.041],[-0.080,0.004,0.024,0.050],[-0.099,0.006,0.022,0.052],[-0.116,0.008,0.020,0.050],[-0.128,0.009,0.014,0.044]].map((t,hi)=>{ const kb=[0,0.05,0.16,0.12,0][hi]; return ring([t[1],t[0],z],t[2],t[3],{bones:[HA,HA,0],col:COL.glove,slot:2,n:2.6,mud:0.45,k:kb?(a=>1+kb*Math.pow(Math.max(0,Math.cos(a)),2)):null}); });   /* (number 30g: the knuckle guard: a padded ridge across the back of the hand) */
     loft(g,hand,10,"b");
-    const GY=-0.145, R=0.0245, sd2=sd;
+    const GY=-0.145, R=0.0295, sd2=sd;   /* (E6 hands: a 3.4 cm grip and fingers 2.4 cm across: the fist is 10 cm wide) */
     /* brief 115: the first finger (and on the right hand the second) has a second shape: reached out over the lever, its tip hooked round it (the lever sits about 5.6 cm in front of the grip, r3d-bike-model.js CTL; the paths are in the hand's own
        frame at the angles PT.h0 / PT.hl of r3d-rider-pose.js). The shader blends the two by the rider's own hand (r3d-riders.js aInstD.y / .z): the same triangles. */
-    const reach=sd>0?[[0.0143,0.020],[0.0300,-0.012],[0.0285,-0.044],[0.0165,-0.0665],[0.0010,-0.0600]]:[[0.0143,0.020],[0.0255,-0.014],[0.0200,-0.047],[0.0065,-0.0690],[-0.0090,-0.0610]];
-    [[-0.034,0.0104,-2.85],[-0.0115,0.0108,-2.95],[0.0115,0.0104,-2.85],[0.033,0.0092,-2.5]].forEach((f,fi)=>{
+    const r0=[R*Math.cos(0.95),R*Math.sin(0.95)], reach=sd>0?[r0,[0.0300,-0.012],[0.0285,-0.044],[0.0165,-0.0665],[0.0010,-0.0600]]:[[0.0143,0.020],[0.0255,-0.014],[0.0200,-0.047],[0.0065,-0.0690],[-0.0090,-0.0610]];
+    reach[0]=r0;
+    [[-0.039,0.0124,-2.85],[-0.013,0.0128,-2.95],[0.013,0.0124,-2.85],[0.039,0.0112,-2.5]].forEach((f,fi)=>{
       const zf=z+sd2*f[0], n=LITE?5:7, rows=[];
       for(let k=0;k<n;k++){ const th=0.95+(f[2]-0.95)*k/(n-1), r=f[1]*(1-0.18*k/(n-1))*(1+0.09*Math.cos(k/(n-1)*Math.PI*6-Math.PI*0.5+0.4)),   /* (number 30h: the finger has three joints) */ ct=Math.cos(th), s2=Math.sin(th);
         rows.push(ring([R*ct,GY+R*s2,zf],r,r,{u:[ct,s2,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45})); }
@@ -186,8 +187,8 @@ function addGlove(g,sd,seg,lo){
       if(fi===0||(fi===1&&sd>0)){ const m=reach.length-1, at=u=>{ const q=Math.min(m-1e-6,Math.max(0,u*m)), i=Math.floor(q), t=q-i, a=reach[Math.max(0,i-1)], b=reach[i], c=reach[i+1], d=reach[Math.min(m,i+2)], k=[0,0]; for(let j=0;j<2;j++) k[j]=0.5*((2*b[j])+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t); return k; };
         const r2=rows.map((r,k)=>{ const u=k/(n-1), p=at(u), p0=at(Math.max(0,u-0.02)), p1=at(Math.min(1,u+0.02)), l=Math.hypot(p1[0]-p0[0],p1[1]-p0[1])||1, tx=(p1[0]-p0[0])/l, ty=(p1[1]-p0[1])/l; return ring([p[0],GY+p[1],zf],r.ru,r.rv,{u:[-ty,tx,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45}); });
         const T=new GB(); loft(T,r2,LITE?5:6,"t"); g.G=g.G||[]; for(let j=0;j<T.n;j++) g.G.push([b0+j,[T.P[j*3]-g.P[(b0+j)*3],T.P[j*3+1]-g.P[(b0+j)*3+1],T.P[j*3+2]-g.P[(b0+j)*3+2],sd]]); } });
-    { const zt=z-sd2*0.036, n=5, rows=[];
-      for(let k=0;k<n;k++){ const th=2.55+(4.55-2.55)*k/(n-1), r=0.0105*(1-0.15*k/(n-1)), ct=Math.cos(th), s2=Math.sin(th), rr=R+0.002;
+    { const zt=z-sd2*0.040, n=5, rows=[];
+      for(let k=0;k<n;k++){ const th=2.55+(4.55-2.55)*k/(n-1), r=0.0125*(1-0.15*k/(n-1)), ct=Math.cos(th), s2=Math.sin(th), rr=R+0.002;
         rows.push(ring([rr*ct,GY+rr*s2,zt],r,r,{u:[ct,s2,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45})); }
       loft(g,rows,6,"tb"); }
   }
