@@ -2010,7 +2010,7 @@ export function createCams(VIEW){
      lens is seen dirty for 0.7 s, then he is asked (st.toCmd) and the hand goes up to the goggles' outer edge, rips the film off sideways, the film flutters back in the wake, the lens flashes clean, the hand goes back to the bar. 3.4 s at the most.
      tearScan() counts every tear-off that happens in the live picture (the helmet's share of the picture's height, the seconds he was in the frame, big enough and not hidden): CAMS.tearLog() is what the tests and the shows read. */
   const TEAR_FILLER={leader:1,runaway:1,section:1,line:1};   /* (the booth's filler lines about the man in front: the picture may leave them for 3 s; a pass, a fight, a fall, a lead change, the person or a war it may not) */
-  const TEARX={last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:"",h:{}};
+  const TEARX={last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:"",h:{},ends:[],tr:[],sh:null};
   const tearWrapD=d=>{ const L=VIEW.C&&VIEW.C.L>0?VIEW.C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; };
   function tearEye(r,yaw,d,s,o){ const c=Math.cos(yaw), sn=Math.sin(yaw), g=(r.gy!=null?r.gy:r.pos.y-1); o.set(r.pos.x+c*d+sn*s,g+1.28,r.pos.z+sn*d-c*s); return o; }   /* (forward = (cos, sin), his left = (sin, -cos)) */
   function tearPick(){
@@ -2027,7 +2027,9 @@ export function createCams(VIEW){
   /* once a frame, from director(), after the replay and the show have had their say: the count of tear-offs in the picture, the abort of a shot that cannot go on, the decision to cut to one */
   function tearDirect(dt){
     const T0=+VIEW.T||0; tearScan(dt);
+    if(TEARX.sh&&TEARX.sh!==shot&&TEARX.sh.why==="tear"){ TEARX.ends.push({t:+TEARX.sh.t.toFixed(2),hid:+(TEARX.sh.hid||0).toFixed(2),small:+(TEARX.sh.small||0).toFixed(2),out:+(TEARX.sh.out||0).toFixed(2),cmd:TEARX.sh.cmdT||0,next:shot?shot.type+":"+(shot.why||""):"",reason:shot&&shot.reason||""}); if(TEARX.ends.length>12) TEARX.ends.shift(); } TEARX.sh=shot;
     if(shot.why==="tear"){ const i=shot.subj, r=VIEW.rs[i], st=VIEW.st[i], to=VIEW.R&&VIEW.R.rig[i]&&VIEW.R.rig[i].to, t=shot.t;
+      if(TEARX.tr.length<80) TEARX.tr.push([+t.toFixed(2),st.toHold?1:0,to.on?1:0,+(to.A||0).toFixed(2),+(st.lens||0).toFixed(2),to.cnt,r.air?1:0,+(r.v||0).toFixed(1),+(shot.hid||0).toFixed(2),shot.out?+shot.out.toFixed(2):0]);
       if(!r||!st||!to||r.crash||r.gone){ if(st) st.toCmd=false; pickShot(true); return true; }
       if(!shot.cmdT&&!to.on&&to.cnt===shot.c0){ if(!st.toHold&&t<1.0){ pickShot(true); return true; } if(t>=0.7){ st.toCmd=true; shot.cmdT=t; } }
       else if(shot.cmdT&&!to.on&&to.cnt===shot.c0&&t>shot.cmdT+1.1){ st.toCmd=false; TEARX.why="no go"; pickShot(true); return true; }
@@ -2086,7 +2088,7 @@ export function createCams(VIEW){
       recFrame:REC?REC.total*4:0,recN:REC?REC.Q.length:0,subj:RP?RP.subj:-1,k:RP?RP.k:"",plan:RP?planInfo(RP.A):JOB?{st:JOB.st,n:JOB.n}:null,why:RPX.why||"",real:RP?+RP.real.toFixed(2):0,style:RP?RP.style:-1,tp:RP?+RP.tp.toFixed(2):0,dbg:Object.assign({},RPX.dbg)}; },
     state:function(){ const sd=i=>{ const q=i!=null&&i>=0?VIEW.rs[i]:null; return q?q.seat:-1; }; return {mode:mode,shot:shot?{type:shot.type,style:shot.style||"",why:shot.why||"",kind:shot.story?shot.story.kind:"",subj:shot.subj,subjSeat:sd(shot.subj),victimSeat:sd(shot.victim),mount:shot.k&&shot.k.mount||"",fov:+camS.fov.toFixed(1),need:shot.fovNeed!=null?+shot.fovNeed.toFixed(1):0,out:+(shot.out||0).toFixed(1)}:null,act:ACT.top?{kind:ACT.top.kind,seats:ACT.top.idx.map(sd),score:+ACT.top.score.toFixed(2),n:ACT.list.length}:null,youOut:+youOut.toFixed(1),replay:!!RP,replays:replays,rec:REC?REC.Q.length:0,recMB:REC?+((REC.Q.length+KEPT.Q.length+(REC.pool?REC.pool.length:0))*REC.total*4/1048576).toFixed(1):0,recLite:!!(REC&&REC.lite),share:+share.toFixed(2)}; },
     setShot:setShot, pickShot:pickShot, director:director, camera:camera, force:force, focus:focus,
-    tearLog:function(){ return TEARX.log.map(x=>Object.assign({},x)); }, tearInfo:function(){ return {n:TEARX.n,last:+TEARX.last.toFixed(1),why:TEARX.why,h:TEARX.h,best:TEARX.best}; }, tearGo:function(i){ if(i==null||i<0||!VIEW.rs[i]||!VIEW.R) return false; tearStart(i,"test"); return true; },   /* (E5: the tests) */
+    tearLog:function(){ return TEARX.log.map(x=>Object.assign({},x)); }, tearInfo:function(){ return {n:TEARX.n,last:+TEARX.last.toFixed(1),why:TEARX.why,h:TEARX.h,best:TEARX.best,ends:TEARX.ends,tr:TEARX.tr}; }, tearGo:function(i){ if(i==null||i<0||!VIEW.rs[i]||!VIEW.R) return false; tearStart(i,"test"); return true; },   /* (E5: the tests) */
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },
     solidList:()=>{ for(let i=0;i<8&&!(SOL&&SOL.w===VIEW.world&&SOL.m>=SOL.M.length);i++) solids(); return SOL&&SOL.m>=SOL.M.length?SOL.L:null; },   /* (number 14: the things that stand on the ground, for the show's lenses) */
