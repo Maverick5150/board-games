@@ -46,7 +46,7 @@ export function wallTex(lo,paintBoards){
   for(let i=0;i<40;i++){ x.fillStyle="rgba(0,0,0,"+(0.1+R()*0.2)+")"; x.fillRect(R()*2048,R()*96,18+R()*60,1.5); }   /* seams and stains of the concrete */
   x.fillStyle="rgba(0,0,0,0.35)"; for(let b=0;b<2048;b+=128) x.fillRect(b,0,2,96);
   /* the people first (behind the tubes): on about 40 % of the length, in knots of two to four, each knot inside its panel */
-  for(let pn=0;pn<8;pn++){ if(pn===WALL.open) continue; let lx=pn*256+22+R()*30; for(let kn=0;kn<2;kn++){ if(R()>(kn?0.3:0.85)) break; const n=2+((R()*3)|0), sp=26+R()*8; if(lx+n*sp>pn*256+244) break; for(let k=0;k<n;k++){ const h=64+R()*18; leaner(x,lx+12+k*sp,30-R()*4,h,R); } lx+=n*sp+30+R()*20; } }
+  /* (the men behind the wall: out (eggs on coloured rectangles); the suites stay dark and empty until they get the crowd sheet's people) */
   /* the opening: black, a faint warm edge and two shapes inside (one whole panel, 2.9 m) */
   { const ox=WALL.open*256, ow=256; x.fillStyle="#020203"; x.fillRect(ox,0,ow,96); x.fillStyle="rgba(255,190,120,0.10)"; x.fillRect(ox,0,3,96); x.fillRect(ox+ow-3,0,3,96); x.fillStyle="#090a0e"; x.fillRect(ox,0,ow,10);
     x.fillStyle="rgba(255,200,130,0.14)"; x.beginPath(); x.ellipse(ox+ow*0.5,86,ow*0.32,9,0,0,7); x.fill(); x.fillStyle="#0e1014"; x.fillRect(ox+ow*0.3,48,10,48); x.fillRect(ox+ow*0.62,52,10,44); }
