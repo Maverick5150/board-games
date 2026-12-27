@@ -1169,6 +1169,34 @@
   html[data-tv] .mx-next{gap:.5rem} html[data-tv] .mx-next__t{line-height:1.2}
   html[data-tv] .mx-next .bg-btn{min-height:2.75rem}
   html[data-tv] body.mx-v-season, html[data-tv] body.mx-v-race{overflow:hidden}   /* (one screen: no scroll bar) */
+  /* the TV race fills the screen: the top bar floats over the picture, and the bars fade after a few seconds (game.js HUD); the timing list, the clock and the caption stay */
+  html[data-tv] body.mx-3d.mx-v-race{--hudtop:4.5rem}
+  html[data-tv] body.mx-3d.mx-v-race.mx-hud-off{--hudtop:0rem}
+  html[data-tv] body.mx-3d.mx-v-race .bg-topbar{position:fixed; left:0; right:0; top:0; background:linear-gradient(180deg,rgba(7,9,18,.94),rgba(7,9,18,.7) 70%,rgba(7,9,18,0)); box-shadow:none; transition:opacity .45s ease, transform .45s ease}
+  html[data-tv] body.mx-3d.mx-v-race .mx-race{height:100vh; padding-top:0}
+  html[data-tv] body.mx-3d .mx-rhead{margin-top:calc(.75rem + var(--hudtop,0rem)); transition:margin-top .45s ease}
+  html[data-tv] body.mx-3d .mx-tower{padding-top:calc(.75rem + var(--hudtop,0rem)); transition:padding-top .45s ease}
+  html[data-tv] body.mx-3d .mx-capband, html[data-tv] body.mx-3d .mx-table, html[data-tv] body.mx-3d .mx-cambtn{transition:bottom .45s ease, opacity .45s ease}
+  html[data-tv] body.mx-3d .mx-acts, html[data-tv] body.mx-3d .mx-stat, html[data-tv] body.mx-3d .mx-logw, html[data-tv] body.mx-3d .mx-race::before{transition:opacity .45s ease}
+  html[data-tv] body.mx-hud-off .bg-topbar{opacity:0; pointer-events:none; transform:translateY(-100%)}
+  html[data-tv] body.mx-hud-off .mx-race{--tvbar:0rem}
+  html[data-tv] body.mx-hud-off .mx-acts, html[data-tv] body.mx-hud-off .mx-stat, html[data-tv] body.mx-hud-off .mx-logw, html[data-tv] body.mx-hud-off .mx-cambtn, html[data-tv] body.mx-hud-off .mx-race::before{opacity:0; pointer-events:none}
+  html[data-tv] body.mx-3d.mx-atgate #lapChip, html[data-tv] body.mx-3d.mx-atgate .mx-yc{visibility:hidden}   /* (at the gate the clock lay over the START banner: the length of the race stands in the timing list instead) */
+  html[data-tv] body.mx-3d .mx-capband{width:min(54rem,66%)}   /* (a caption is one line when it fits) */
+  html[data-tv] body.mx-3d .mx-skip, html[data-tv] body.mx-3d #skipBtn{background:transparent; box-shadow:inset 0 0 0 1px var(--line-2,rgba(255,255,255,.25)); color:var(--text-2)}
+  /* the rider's box: place, gap ahead with the name, last lap; an empty line takes no room */
+  .mx-yc__gap[hidden], .mx-yc__line:empty, .mx-yc__red[hidden]{display:none}
+  .mx-yc__top .mx-yc__laps{margin-left:0}
+  html[data-tv] .mx-yc__gap{flex:1 1 100%; order:5} html[data-tv] .mx-yc__laps{order:6; flex:1 1 100%}
+  html[data-tv] .mx-yc__line{-webkit-line-clamp:1}
+  /* timing list: the cut line is drawn, its words stand once (in the head); rows never touch */
+  .mx-tw li.is-cut[data-cut]::after{display:none}
+  html[data-tv] body.mx-3d .mx-tw.is-hud li{min-height:1.6rem}
+  html[data-tv] body.mx-3d.mx-std .mx-tw.is-two{grid-template-columns:repeat(var(--tw-cols,2),minmax(0,1fr)); column-gap:1.25rem}
+  html[data-tv] body.mx-3d.mx-std .mx-tw{--tw-row:1.9rem; gap:.1rem; align-content:start}
+  html[data-tv] body.mx-3d.mx-std .mx-tw.is-two{grid-template-rows:repeat(var(--tw-rows,10),var(--tw-row))}
+  html[data-tv] body.mx-3d.mx-std .mx-tw li{grid-template-columns:1.8rem auto minmax(0,1fr) 5rem; line-height:1.4}
+  html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__l, html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__c{display:none}
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>

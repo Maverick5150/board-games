@@ -116,7 +116,7 @@ function isHumanId(id){ var r=G&&G.riders[id]; return !!(r&&r.kind==="human"); }
 function seatId(s){ return ui.rmap?ui.rmap[s]:(G&&G.rmap?G.rmap[s]:null); }
 
 function toast(m,o){
-  var t=$("toast"); t.textContent=m; var B=BG();
+  m=tvWords(m); var t=$("toast"); t.textContent=m; var B=BG();
   if(luxe()&&B.toast){ B.toast(m,Object.assign({icon:"info",ms:2600},o||{})); return; }
   t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove("show"); },2200);
 }
@@ -226,12 +226,14 @@ function gateRevDrop(my,fn){   /* true = the drop waits for the revs and fn runs
   go();
   return true;
 }
+/* the TV has a remote, not fingers: "tap" becomes "press OK" in every line the page writes for the screen */
+function tvWords(t){ if(!onTV()||!t) return t; return String(t).replace(/tap Start now to/g,"press OK to").replace(/\bTap to\b/g,"Press OK to").replace(/\btap to\b/g,"press OK to").replace(/\bTap again\b/g,"Press OK again").replace(/\btap (the|a|your|one) /g,"pick $1 ").replace(/\bTap\b/g,"Press OK").replace(/\btap\b/g,"press OK").replace(/\btapped\b/g,"pressed"); }
 function annGateText(gs,people,watch){   /* the status line at the gate: it says what the button does (people: a person decides; watch: nobody of this phone races; else Auto) */
-  if(gs&&gs.stage==="board") return "The 30-second board is up. Tap again to drop the gate now.";
+  if(gs&&gs.stage==="board") return "The board is up. Tap again to drop now.";
   if(gs&&gs.stage==="side") return "The board is sideways: the gate drops any moment.";
   if(gs&&gs.stage==="rev") return "The engines are revving: the gate drops!";
   if(gs&&gs.stage==="drop") return "The gate drops!";
-  return people?"Riders ready: drop the gate.":watch?"The show is opening: tap Start now to skip ahead.":"The show is opening (Auto): tap Start now to skip ahead.";
+  return people?"Riders ready.":watch?"The show is on: tap Start now to skip.":"The show is on: tap Start now to skip.";
 }
 function annGateStage(){ var g0=ui.gate&&ui.gate.d?ui.gate.d.state():null; return g0&&!g0.done&&!g0.cancelled?g0:null; }
 
@@ -1793,11 +1795,12 @@ function drawTower(){
   var tv=onTV(), n=rows.length, key=gen+"|"+G.rkey+"|"+n;
   if(TW.key!==key){ TW.key=key; twBuild(rc); }
   var hud=tv&&race3D()&&!ui.std;   /* the 3D race on a TV: a small panel at the picture's left edge (CSS shows the top 8 and you); the Standings button: every rider, two columns */
-  var two=!hud&&(tv?n>20:n>24), compact=two&&!tv;
+  var two=!hud&&(tv?n>20:n>24), compact=two&&!tv, cols=2;
+  if(tv&&ui.std&&!hud){ two=n>10; cols=n>24?3:2; }   /* the big standings on the TV: two columns (three for a 40-rider moto), rows with room between them */
   tw.classList.toggle("is-two",two); tw.classList.toggle("is-compact",compact); tw.classList.toggle("is-hud",hud);
-  if(two) tw.style.setProperty("--tw-rows",String(Math.ceil(n/2))); else tw.style.removeProperty("--tw-rows");
+  if(two){ tw.style.setProperty("--tw-rows",String(Math.ceil(n/cols))); tw.style.setProperty("--tw-cols",String(cols)); } else { tw.style.removeProperty("--tw-rows"); tw.style.removeProperty("--tw-cols"); }
   $("race").style.setProperty("--tw-col",tv?(two?"42rem":"30rem"):"");
-  tw.style.removeProperty("--tw-row"); tw.classList.toggle("is-tight",tv&&!hud&&(two?Math.ceil(n/2):n)>15);   /* 16 or more rows in a column (a 20-rider heat, a 40-rider moto): shorter rows, so the tower and the YOU card at its foot fit one 1080p screen */
+  tw.style.removeProperty("--tw-row"); tw.classList.toggle("is-tight",tv&&!hud&&!ui.std&&(two?Math.ceil(n/2):n)>15);   /* 16 or more rows in a column (a 20-rider heat, a 40-rider moto): shorter rows, so the tower and the YOU card at its foot fit one 1080p screen */
   var fitK=key+"|"+hud+"|"+two+"|"+compact+"|"+window.innerWidth+"|"+window.innerHeight; if(TW.fitK!==fitK){ TW.fitK=fitK; fitNames(tw,!compact&&!hud); }
   var mark=ui.twMark&&ui.twMark.until>Date.now()?ui.twMark:null, T=MX.Time, i, r, e, c, sig=[], pre=rc.phase==="gate"||rc.tm.k===0, cm=cutMap(), rvM=rivRace();
   for(i=0;i<n;i++) sig.push(rows[i].s);
@@ -1817,9 +1820,10 @@ function drawTower(){
   rivChip(rows,rvM);   /* brief 95 B: two rivals side by side */
   var fl=null; rows.forEach(function(x){ if(x.fl) fl=x; });
   $("towerSub").textContent=pre?n+" riders · on the gate":hud?(n>8?"top 8 of "+n+" · live gaps":n+" riders · live gaps"):n+" riders · live gaps"+(fl?" · fastest lap #"+G.riders[seatId(fl.s)].plate+" "+T.fmtLap(fl.best):"");
-  var ct0=cutNow(), cr=$("cutRule"); if(cr){ var rt=ct0&&ct0.rule?ct0.rule:""; if(cr.textContent!==rt) cr.textContent=rt; cr.hidden=!rt; }   /* the advance rule in one line under the tower's head (none in a Main / moto) */
+  var ct0=cutNow(), cr=$("cutRule"); if(cr){ var rt=ct0&&ct0.rule?ct0.rule:""; if(tv&&rt) rt=rt.split(" \u00b7 ")[0]; if(cr.textContent!==rt) cr.textContent=rt; cr.hidden=!rt; }   /* the advance rule in one line under the tower's head (none in a Main / moto) */
   drawYou(rows);
-  beatTower(rows); beatYou(rows);   /* mxbeat: the clock head, the chase, the beat line, the AUTO chip */
+  beatTower(rows); beatYou(rows); youFinal(rows);
+  if(tv&&race3D()) $("towerSub").textContent=n+" riders"+(pre?" · "+lenWords():"");   /* (the clock is the chip over the picture: not twice) */   /* mxbeat: the clock head, the chase, the beat line, the AUTO chip */
 }
 /* mxfix1: a tower that shows the whole name (one column on a phone: a Supercross race; the TV's standings) shows the short name on a row where the whole name
    would be cut (the CEO's phone is 360 px wide: half the whole names of a one-column tower were cut there) */
@@ -1892,6 +1896,27 @@ function drawYou(rows){
   var recap=y&&y.s===s?y:null;
   var ctY=cutNow(); $("youLine").textContent=noCards(recap?recap.line:pre?(ctY&&ctY.rule?ctY.rule+". ":"")+T.RULES:"Your lap time and what it was worth show here after every lap.");
   $("youWhy").innerHTML=recap?recap.reasons.filter(function(r){ return !!noCards(r.text); }).slice(0,4).map(function(r){ var sec=Math.abs(r.sec)>=0.05?(r.sec>0?"+":"-")+T.secText(r.sec):""; return '<li class="'+(r.sec>0.04?"is-up":r.sec<-0.04?"is-dn":"")+'"><span>'+esc(noCards(r.text))+'</span>'+(sec?"<b>"+esc(sec)+"</b>":"")+"</li>"; }).join(""):"";
+}
+/* the audit: the rider's box is ONE small box (place, the gap to the rider ahead with his name, the last lap); nothing empty is shown, no red plate, no "losing ground" jumble.
+   What the lap just ridden was worth stays for a few seconds after the line, as one line. */
+function youFinal(rows){
+  var box=$("youBox"), rc=ui.rc, T=MX.Time; if(!box||box.hidden||!rc||!T) return;
+  var hs=raceHumans(), s=focusHuman(); if(hs.indexOf(s)<0) s=hs[0];
+  var i, row=null; for(i=0;i<rows.length;i++) if(rows[i].s===s){ row=rows[i]; break; } if(!row) return;
+  var c=T.towerCells(row), pre=rc.phase==="gate"||rc.tm.k===0, gap="", fin=function(x){ return x!=null&&isFinite(x)&&x>=0; }, nmOf=function(r){ var R=G.riders[seatId(r.s)]; return R?(A.shortName?A.shortName(R.name):R.name):""; };
+  if(pre) gap="";
+  else if(c.tag==="down") gap="Down: getting going again";
+  else if(c.tag==="out") gap="Crashed out of the race";
+  else if(c.tag==="pits") gap="Pulled off";
+  else if(i===0) gap=rows[1]&&fin(rows[1].int)?"Leading by "+T.secText(rows[1].int,1):"Leading the race";
+  else gap=(fin(row.int)?T.secText(row.int,1)+" behind ":"Behind ")+nmOf(rows[i-1]);
+  $("youGap").textContent=gap; $("youGap").hidden=!gap;
+  var last=!pre&&row.last!=null?"Last lap "+T.fmtLap(row.last):"", best=!pre&&row.fl?"Fastest lap of the race":"";
+  $("youLast").textContent=last; $("youBest").textContent=best; $("youLaps").hidden=!last&&!best;
+  var y=ui.you[s], fresh=y&&y.s===s&&ui.youAt&&Date.now()-ui.youAt<8000*speedFactor();
+  var ln=fresh&&!pre?noCards(y.line):""; if($("youLine").textContent!==ln) $("youLine").textContent=ln;
+  $("youWhy").innerHTML=""; $("youRed").innerHTML=""; $("youRed").hidden=true;
+  var ac=$("youAuto"); if(ac) ac.hidden=true;
 }
 /* the events of the race clock, in order: a lap ended, a bike goes down, gets up, the yellow flag, a pass, a lapped rider, the fastest lap */
 function onTrackEvent(e){
@@ -1974,17 +1999,24 @@ function syncControls(){
   else if(fl) t=ui.fly.info.kind==="camp"?"Over the campground, then to the gate. Tap to skip.":"Over the track, to the gate. Tap to skip.";
   else if(hold3D()&&!(gs&&gs.stage!=="open")) t=gate?"The riders roll up to the gate...":"The 3D race is getting ready: it goes on in a moment.";   /* (the 3D view loads or warms its shaders: the gate and the clock wait) */
   else if(rv) t=annGateText({stage:"rev"});
-  else if(!hs.length) t=proc?annGateText(gs,false,true):G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";
-  else if(gate) t=proc?annGateText(gs,peo):cfg.auto?"The gate drops by itself (Auto).":"Riders ready: drop the gate.";
+  else if(!hs.length) t=proc?annGateText(gs,false,true):watchWords();
+  else if(gate) t=proc?annGateText(gs,peo):cfg.auto?"The gate drops by itself (Auto).":"Riders ready.";
   else if(!alive.length) t=hs.some(function(s){ return rc.r[s].dnf&&rc.r[s].dnf.why==="crash"; })?"Crashed out: the race runs on without you. Skip to the finish?":"Out of the race: the race runs on without you. Skip to the finish?";
   else if(need.length&&intent&&ui.queued) t=(G.humans.length>1?G.riders[seatId(need[0])].name+"'s card is in":"Your card is in")+": it turns as the leader starts lap "+Math.min(rc.battle+1,rc.o.len)+".";
   else if(busy) t=need.length?"Next: "+(G.humans.length>1?G.riders[seatId(need[0])].name+" flips":"your flip"):"";
   else if(!need.length&&rc.phase==="war") t="War between "+whoList(rc.part||[])+": their cards turn"+(intent?" (your flip is queued)":"")+".";
   else if(!need.length) t=intent?"Your flip is queued for the next lap.":"";
   else if(need.length) t=cfg.auto?"Auto: your card turns by itself.":(rc.phase==="war"?"War! Lay 3 down and turn the 4th.":(G.humans.length>1?G.riders[seatId(need[0])].name+": turn your card.":"Turn your card."));
-  stat.textContent=noCards(t);
+  stat.textContent=tvWords(noCards(t));
   $("hintOk").textContent=fl?"Skip the flight":gate&&(hs.length||proc)?lbl:need.length?"Flip":f.hidden&&!skip.hidden?"Skip to the finish":"Flip";
   if(onTV()&&!busy){ var mc=mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
+}
+/* a race the person is not in: one short line, and where their own race is */
+function watchWords(){
+  if(!G.humans.length) return "Watching the pros.";
+  var me=G.humans[0], RG=G.round, mine="";
+  try{ (RG.races||[]).forEach(function(r){ if(!mine&&r.ent&&r.ent.indexOf(me)>=0&&r.key!==G.rkey) mine=r.label; }); if(!mine&&RG.fin&&RG.fin.indexOf(me)>=0&&G.rkey!==(RG.races[RG.races.length-1]||{}).key) mine="the "+RG.F.finals.label; }catch(e){}
+  return mine?"Watching · you ride "+mine:"Watching this race";
 }
 function sheetUp(){ var B=BG(); return !!(B&&B.sheet&&B.sheet.top&&B.sheet.top())||!!(B&&B.win&&B.win.isOpen&&B.win.isOpen()); }
 $("flipBtn").addEventListener("click",function(){
@@ -1995,11 +2027,17 @@ $("flipBtn").addEventListener("click",function(){
 });
 $("skipBtn").addEventListener("click",function(){ if(!G||!ui.rc||ui.rc.over) return; confirmSkip(); });
 /* mxlaps: "Skip to the finish" asks first (a real-length race is long; one tap shouldn't throw it away) */
+/* what is left of the race, in the words of the clock on the screen (not a lap count that disagrees with it) */
+function skipWords(rc,left){
+  if(rc.phase==="gate") return "The whole race: "+lenWords()+".";
+  if(beatRace()){ var h=""; try{ h=MX.Beat.clockHead(rc,bClock()); }catch(e){ h=""; } if(h) return /^Last lap/.test(h)?"The last lap to go.":/^Time's up/.test(h)?h+".":h+" to go."; }
+  return plural(left,"lap")+" to go.";
+}
 function confirmSkip(){
   var rc=ui.rc, c=G.cal[Math.min(G.ri,G.cal.length-1)], left=Math.max(0,rc.o.len-rc.battle), mine=raceHumans().length>0;
   if(beatRace()) left=rc.phase==="gate"?rc.tm.L:Math.max(1,rc.tm.L-Math.max(0,(ui.lap|0)-1));   /* mxbeat: the laps the leader has left (a timed race: its estimate until the clock runs out) */
   $("skipSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">'+esc((c.city||c.venue)+" · "+ui.label)+'</span><h2 class="bg-sheet__title" id="skipTitle">Skip to the finish?</h2>'+
-    '<p class="bg-sheet__sub">'+(rc.phase==="gate"?"The whole race":plural(left,"lap")+" to go")+" (about "+Math.max(1,Math.round(left*lapSec()/60))+" min). The race is decided at once"+(mine?", your ride too":"")+", and you see the result.</p></div>"+
+    '<p class="bg-sheet__sub">'+skipWords(rc,left)+" The result comes at once"+(mine?", your ride too":"")+".</p></div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--secondary bg-btn--lg" id="skipYes" type="button">Skip to the finish</button><button class="bg-btn bg-btn--primary bg-btn--lg" id="skipNo" type="button" data-autofocus>Keep watching</button></div>';
   sheetOpen($("skipBox"),{focus:"#skipNo"});
   $("skipYes").addEventListener("click",function(){ sheetClose($("skipBox")); if(!G||!ui.rc||ui.rc.over) return; if(race3D()) try{ V3.skip(); }catch(e){} if(busy){ skipQ=true; syncControls(); return; } simNow(); });
@@ -2141,11 +2179,11 @@ function beatControls(){
   f.disabled=false;
   if(skipQ&&!rc.over) t="Skipping to the finish...";
   else if(rc.over) t="Checkered flag.";
-  else if(!hs.length) t=G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";
+  else if(!hs.length) t=watchWords();
   else if(fast) t=hs.length===1&&rc.tm.r[hs[0]].fin?"You're in. The others ride to the line.":"The riders are on the clock.";
   else if(multi) t="Each of you: tap your name to flip. Miss your 10 seconds and your Auto flip takes over.";
   else { var s1=hs[0]; t=rc.tm.r[s1].fin?"You're in. The others ride to the line.":bDownLeft(s1,ct)>0?"Down: your card turns by itself, no shot clock while you're down.":autoOf(s1)?"Auto: your card flips every 10 seconds. Tap to play your own cards.":"Flip every 10 seconds. Miss one and Auto flip takes over (one tap turns it off)."; }
-  t=noCards(t); if(stat.textContent!==t) stat.textContent=t;
+  t=tvWords(noCards(t)); if(stat.textContent!==t) stat.textContent=t;
   $("hintOk").textContent=f.hidden?(skip.hidden?(fast?"Watch":"Flip"):"Skip to the finish"):(hs.length&&autoOf(hs[0])?"Flip yourself":"Flip");
   if(onTV()&&!busy){ var mc=multi?document.querySelector("#bChips button"):mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
   return true;
@@ -2374,6 +2412,7 @@ function beatTrackEvent(e){
 /* the leader starts lap k (track.js "lap"): the lap counter, and the announcers hear a new lap (the white flag comes from the model's own board) */
 function beatLap(k){ var rc=ui.rc; if(!rc) return; bInit(); if(k>ui.lap||rc.over) ui.lap=k; chips(); annFeed(ui.bb.lap(rc,k)); }
 /* the chips over the track: the race clock head ("12:40 + 1 lap", "Time's up · 1 lap to go", "Last lap"), the holeshot, the yellow flag, the field */
+function lenWords(){ var rc=ui.rc; if(!rc) return ""; return rc.tm&&rc.tm.fmt?rc.tm.fmt.min+" min + "+plural(rc.tm.fmt.plus,"lap"):plural(rc.o.len,"lap"); }
 function beatChips(){
   if(!beatRace()) return false; var rc=ui.rc, T=track(), ct=T?T.clock():0;
   var head=rc.phase==="gate"?"On the gate · "+(rc.tm.fmt?rc.tm.fmt.min+" min + "+plural(rc.tm.fmt.plus,"lap"):plural(rc.tm.L,"lap")):rc.over&&!ui.flagged?"Checkered flag":MX.Beat.clockHead(rc,ct), last=/^Last lap/.test(head), ck=/^Checkered/.test(head);
@@ -3403,6 +3442,25 @@ document.addEventListener("DOMContentLoaded",function(){
   document.addEventListener("bgui:tv",function(){ deviceCopy(); syncStart(); if(G&&!setupShown()&&!busy) setView(ui.view); });
 });
 
+/* ================= the TV race fills the screen =================
+   The audit: "a bar above and a bar below take a fifth of the picture all race long". Once the gate has dropped, the top bar, the bottom bar (buttons, status, hint) and the camera button fade
+   away after 4 seconds; any key (or the pointer) brings them back for 4 seconds, and that first key only wakes them. The timing list, the clock and the captions stay. At the gate, over a sheet,
+   at the flag and on every other screen the bars stay on. */
+var HUD={last:Date.now(),off:false};
+function hudWanted(){ var rc=ui.rc; return onTV()&&ui.view==="race"&&!!rc&&rc.phase!=="gate"&&!rc.over&&race3D()&&!setupShown()&&!sheetUp()&&!resultsOpen()&&!ui.std&&!hold3D()&&!flyOn(); }
+function hudSet(off){ if(off===HUD.off) return; HUD.off=off; document.body.classList.toggle("mx-hud-off",off); }
+function hudPoke(){ HUD.last=Date.now(); if(HUD.off){ hudSet(false); return true; } return false; }
+function hudTick(){
+  var rc=ui.rc; document.body.classList.toggle("mx-atgate",ui.view==="race"&&!!rc&&rc.phase==="gate");
+  if(!hudWanted()){ hudSet(false); HUD.last=Date.now(); return; }
+  if(Date.now()-HUD.last>4000) hudSet(true);
+}
+if(onTV()){
+  setInterval(hudTick,400);
+  window.addEventListener("keydown",function(e){ var back=e.key==="Escape"||e.key==="Backspace"||e.key==="GoBack"||e.keyCode===4; if(HUD.off&&hudWanted()&&!back){ e.preventDefault(); e.stopPropagation(); } hudPoke(); },true);
+  ["mousemove","pointerdown","touchstart"].forEach(function(n){ window.addEventListener(n,hudPoke,true); });
+  document.addEventListener("focusin",function(e){ var t=e.target, h=$("hintOk"); if(h&&t&&t.closest&&t.closest("#acts")&&t.id!=="flipBtn"){ var l=t.textContent.replace(/\s+/g," ").trim(); if(l) h.textContent=l; } });   /* (the OK hint names the button the focus is on) */
+}
 readRiders();
 (function(){ var st=null; try{ st=Saves.get?Saves.get(GAME,"settings"):null; }catch(e){} if(st&&st.data) try{ applySettings(st.data); }catch(e){} })();
 /* the announcers: the booth, its captions (the band under the track; one on top for the sheets and the season) and its mode on the page */
