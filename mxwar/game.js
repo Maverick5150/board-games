@@ -3459,7 +3459,8 @@ function rivChip(rows,K){
 }
 
 /* ================= sheets ================= */
-function sheetOpen(el,o){ var B=BG(); el.classList.add("show"); if(luxe()&&!B.sheet.isOpen(el)) B.sheet.open(el,o); else if(!luxe()){ var f=el.querySelector((o&&o.focus)||"button"); if(f) try{ f.focus(); }catch(e){} } }
+function sheetOpen(el,o){ var B=BG(); if(el.id==="resBox"||el.id==="podBox") ["skipBox","boardBox"].forEach(function(id){ var q=$(id); if(q&&q!==el&&(q.classList.contains("show")||(B&&B.sheet&&B.sheet.isOpen(q)))) sheetClose(q); });   /* the race ended while "Skip to the finish?" or the board was open: they do not stay stacked under the result (audit) */
+  el.classList.add("show"); if(luxe()&&!B.sheet.isOpen(el)) B.sheet.open(el,o); else if(!luxe()){ var f=el.querySelector((o&&o.focus)||"button"); if(f) try{ f.focus(); }catch(e){} } }
 function sheetClose(el,reason){ var B=BG(); el.classList.remove("show"); if(B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el,reason); }
 function closeSheets(){ ["resBox","podBox","fullBox","newBox","boardBox","lineBox","skipBox","timesBox","qualBox","pickBox","fanBox","rivBox"].forEach(function(id){ var el=$(id); if(el.classList.contains("show")||(BG()&&BG().sheet&&BG().sheet.isOpen(el))) sheetClose(el,"go"); }); }
 function hintSync(){
