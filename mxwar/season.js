@@ -53,7 +53,8 @@ function defaultOpts(){
     quali:"on",          // on | off: qualifying before every round (quali.js); no key (a season saved before) = off
     fantasy:"on",        // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
     one:null,            // number 36: the number of the one round that is raced alone (a single race); null = the whole season
-    rivals:"on"          // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
+    rivals:"on",         // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
+    rstyle:"on"          // on | off: number 19: how he rides tilts his racecraft a little (racecraft.js); no key (a season saved before) = off
   };
 }
 function normalize(o){

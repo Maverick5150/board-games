@@ -7,11 +7,11 @@ import {createRiders,poseRider,commit} from "./r3d-riders.js";
 const THREE=THREE_NS;
 const KEEP=new Map(); let CHAIN=Promise.resolve();
 function ok(){ try{ const c=document.createElement("canvas"); return !!(window.WebGL2RenderingContext&&c.getContext("webgl2")); }catch(e){ return false; } }
-function key(s,w,h,o){ return [s.name,s.num,s.color,s.accent,s.year||0,(s.dev||[]).join(","),w,h,(o&&o.pose)||"turn",(o&&o.az)||0].join("|"); }
+function key(s,w,h,o){ return [s.name,s.num,s.color,s.accent,s.year||0,(s.dev||[]).join(","),w,h,(o&&o.pose)||"turn",(o&&o.az)||0,(o&&o.seq)?"seq"+((o.seq.id)||""):""].join("|"); }
 export function supported(){ return ok(); }
 export function portrait(spec,w,h,o){
   o=o||{}; const k=key(spec,w,h,o); if(KEEP.has(k)) return Promise.resolve(KEEP.get(k));
-  const run=()=>new Promise(res=>{ setTimeout(()=>{ let c=null; try{ c=draw(spec,w,h,o); }catch(e){ c=null; if(window.console) console.warn("portrait: "+e); } if(c){ KEEP.set(k,c); if(KEEP.size>24) KEEP.delete(KEEP.keys().next().value); } res(c); },30); });
+  const run=()=>new Promise(res=>{ setTimeout(()=>{ let c=null; try{ c=draw(spec,w,h,o); }catch(e){ c=null; if(window.console) console.warn("portrait: "+e); } if(c&&!o.seq){ KEEP.set(k,c); if(KEEP.size>24) KEEP.delete(KEEP.keys().next().value); } res(c); },30); });
   CHAIN=CHAIN.then(run,run); return CHAIN;
 }
 function draw(S,w,h,o){
@@ -37,14 +37,23 @@ function draw(S,w,h,o){
   else if(pose==="air"){ st.air=true; st.stand=1; st.crouch=0; pz=0.16; st.compF=0; st.compR=0; st.hAir=1.4; P.y=1.1; }
   else { st.stand=1; st.crouch=0.12; }
   e.set(roll,yaw,pz,"YZX"); q.setFromEuler(e); B.compose(P,q,ONE);
-  /* settle the springs the way a few frames of riding do (his posture is a chain of damped springs: 60 steps of 1/60 s) */
-  R.dt=1/60; for(let i=0;i<70;i++){ st.v=15; R.t+=1/60; R.U.uTime.value=R.t; poseRider(R,0,B,st); commit(R,null,1/60,h); }
-  poseRider(R,0,B,st);
   const cam=new THREE.PerspectiveCamera(o.fov||26,w/h,0.2,60), az=(o.az!=null?o.az:0.62), d=o.dist||4.7, tg=new THREE.Vector3(0.0,0.92+P.y*0.8,0);
   cam.position.set(Math.cos(az)*d,0.95+P.y*0.5,Math.sin(az)*d); cam.lookAt(tg); cam.updateMatrixWorld();
-  commit(R,cam,0,h); R.M.tag.visible=false; rr.render(scene,cam);
-  /* give it all back */
-  const out=document.createElement("canvas"); out.width=w; out.height=h; out.getContext("2d").drawImage(cv,0,0);
+  const NF=o.seq?Math.max(1,o.frames|0||6):1, out=document.createElement("canvas"); out.width=w*NF; out.height=h; const ox=out.getContext("2d");
+  if(!o.seq){
+    /* settle the springs the way a few frames of riding do (his posture is a chain of damped springs: 60 steps of 1/60 s) */
+    R.dt=1/60; for(let i=0;i<70;i++){ st.v=15; R.t+=1/60; R.U.uTime.value=R.t; poseRider(R,0,B,st); commit(R,null,1/60,h); }
+    poseRider(R,0,B,st); commit(R,cam,0,h); R.M.tag.visible=false; rr.render(scene,cam); ox.drawImage(cv,0,0);
+  } else {
+    /* a strip (tests, and the pictures of a style): the same scripted turn, whoops or jump for everybody, one frame every 1/6 of its length; seq(t) -> {roll,pz,py,pitch,k,stand,crouch,whoop,air,compF,compR,acc} */
+    const total=o.seq.len||2.4, dt=1/60; let nxt=0, taken=0; R.dt=dt;
+    for(let t=-1.2,i=0;taken<NF;t+=dt,i++){   /* (1.2 s of the run-in settles the springs) */
+      const u=Math.max(0,t)/total, a=o.seq.at(u,t);
+      st.k=a.k||0; st.lean=a.roll||0; st.stand=a.stand!=null?a.stand:1; st.crouch=a.crouch||0; st.whoop=a.whoop||0; st.air=!!a.air; st.compF=a.compF||0; st.compR=a.compR||0; st.acc=a.acc||0; st.v=a.v||15; st.hAir=a.air?1.2:0; st.impact=a.impact||0; st.landed=!!a.landed;
+      P.set(0,a.py||0,0); e.set(a.roll||0,0,a.pitch||0,"YZX"); q.setFromEuler(e); B.compose(P,q,ONE); R.t+=dt; R.U.uTime.value=R.t; poseRider(R,0,B,st); commit(R,cam,dt,h);
+      if(t>=nxt*total/(NF-1+1e-9)-1e-6&&t>=0&&taken<NF){ nxt++; const tgY=0.92+(a.py||0)*0.7; cam.position.y=0.95+(a.py||0)*0.4; tg.y=tgY; cam.lookAt(tg); cam.updateMatrixWorld(); commit(R,cam,0,h); R.M.tag.visible=false; rr.render(scene,cam); ox.drawImage(cv,taken*w,0); taken++; }
+    }
+  }
   scene.traverse(n=>{ if(n.geometry) n.geometry.dispose(); const m=n.material; if(m){ (Array.isArray(m)?m:[m]).forEach(x=>{ for(const kk in x){ const v=x[kk]; if(v&&v.isTexture) v.dispose(); } x.dispose(); }); } });
   try{ R.boneTex.dispose(); }catch(x){} rr.dispose(); try{ rr.forceContextLoss(); }catch(x){}
   return out;
