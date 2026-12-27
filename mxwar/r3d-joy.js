@@ -23,8 +23,8 @@ export const ACTS={
   chest:  {n:36,e:1.8,d:1.8,h:1,on:"wa"},   ear:    {n:37,e:1.8,d:2.3,h:1,w:1,st:0.7,on:"wah"},   lasso:  {n:39,e:2.1,d:2.4,h:1,w:1,st:1,on:"wah"},  yes:    {n:41,e:1.9,d:1.7,h:1,q:1,st:0.3,on:"wap"},
   look:   {n:4, e:0.6,d:1.6,h:0,q:1,on:"p"},    tall:   {n:42,e:0.7,d:2.4,h:0,q:1,st:1,on:"wph"},   wave:   {n:1, e:0.9,d:2.4,h:1,on:"h"},    arm:    {n:3, e:0.3,d:2.0,h:1,q:1,on:"h"} };
 /* over a jump: t the air he needs (s), c the height over the dirt (m), y the first year it was seen */
-const AIR={ plain:{e:0.1,t:0,c:0,y:0,q:1}, onehand:{e:1.0,t:0.74,c:0.3,y:0,q:1}, nohand:{e:2.2,t:0.80,c:0.45,y:1975}, nofoot:{e:1.9,t:0.86,c:0.6,y:1978}, whip:{e:1.5,t:0.80,c:0.5,y:1972,q:1}, whipbig:{e:2.4,t:1.05,c:1.2,y:1982},
-  cancan:{e:1.9,t:0.94,c:0.8,y:1985}, nac:{e:2.1,t:0.92,c:0.95,y:1993}, heel:{e:2.5,t:1.12,c:1.2,y:1990}, superman:{e:2.8,t:1.12,c:1.2,y:1998} };
+const AIR={ plain:{e:0.1,t:0,c:0,y:0,q:1}, onehand:{e:1.0,t:0.74,c:0.3,y:0,q:1}, nohand:{e:2.2,t:0.80,c:0.45,y:1975}, nofoot:{e:1.9,t:0.86,c:0.6,y:1978}, whip:{e:1.5,t:0.80,c:0.5,y:1990,q:1}, whipbig:{e:2.4,t:1.05,c:1.2,y:1993},
+  cancan:{e:1.9,t:0.94,c:0.8,y:1985}, nac:{e:2.1,t:0.92,c:0.95,y:1993}, heel:{e:2.5,t:1.12,c:1.2,y:1984}, superman:{e:2.8,t:1.12,c:1.2,y:1998} };
 const WHEEL={ short:{e:0.9,len:9,up:0.44}, long:{e:2.0,len:40,up:0.66}, hand:{e:2.3,len:24,up:0.60}, plainw:{e:1.4,len:20,up:0.56} };
 /* he stops: d the seconds he stands there, act what his body does, turn: the bike turns under him */
 const STOP={ donut:{e:2.4,d:4.3,turn:1,w0:1.3}, burn:{e:2.2,d:3.2,turn:2,w0:1.2}, bows:{e:1.9,d:3.0,act:"bow",w:1}, bel:{e:2.6,d:3.4,act:"belief"}, hung:{e:2.3,d:3.6,act:"hang",q:1}, arms:{e:2.2,d:3.0,act:"both"} };

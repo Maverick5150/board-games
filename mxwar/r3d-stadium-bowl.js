@@ -8,6 +8,7 @@
    optional tier fields, all with defaults from q.lo: q.segs, q.fancy, q.towers, q.haze). The bowl's footprint is a superellipse (e = 6) round the floor:
    r3d-cams.js keeps cameras inside a smaller one (e = 4), so every camera stays inside. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
+import {place} from "./r3d-olddays.js";   /* the old seasons: no video boards in the bowl before 1998 */
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,canvas,tex,rngf,merge,paint,xf,clear,softMap} from "./r3d-util.js";
 import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
@@ -233,7 +234,7 @@ export function stadium(C,look,q,root,ctx){
   const BH=272, V0=1-256/BH, bc=canvas(512,BH), bx=bc.getContext("2d"); bx.fillStyle="#ffffff"; bx.fillRect(0,256,512,BH-256);
   const bt2=tex(bc,false), board={lap:0,len:0,num:null,T:null,sec:-1,dirty:true};
   const MBd=Mesher(), parts2=[], bw2=26, bh2=11.2, solid=g=>{ const uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,0.5,0.015); return g; };
-  [0,Math.floor(segs/2),Math.floor(segs*0.75)].forEach((i,bi)=>{ const p=ring.pts[i], dd=46, qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, yc=40.5, tx=-p.nz, tz=p.nx;
+  (place(look.year).wall?[0,Math.floor(segs/2),Math.floor(segs*0.75)]:[]).forEach((i,bi)=>{ const p=ring.pts[i], dd=46, qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, yc=40.5, tx=-p.nz, tz=p.nx;
     const a=[qx-tx*bw2/2,yc-bh2/2,qz-tz*bw2/2], b=[qx+tx*bw2/2,yc-bh2/2,qz+tz*bw2/2], c=[qx-tx*bw2/2,yc+bh2/2,qz-tz*bw2/2], d2=[qx+tx*bw2/2,yc+bh2/2,qz+tz*bw2/2];
     const v0=MBd.vert(a[0],a[1],a[2],0,V0,1.7,1.7,1.7), v1=MBd.vert(b[0],b[1],b[2],1,V0,1.7,1.7,1.7), v2=MBd.vert(c[0],c[1],c[2],0,1,1.7,1.7,1.7), v3=MBd.vert(d2[0],d2[1],d2[2],1,1,1.7,1.7,1.7); MBd.quad(v0,v1,v2,v3);
     const fr=xf(solid(paint(new THREE.BoxGeometry(bw2+1.4,bh2+1.4,0.9),steel)),0,0,0); const Mf=new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(-p.nx,0,-p.nz)); Mf.setPosition(qx+p.nx*0.65,yc,qz+p.nz*0.65); fr.applyMatrix4(Mf); parts2.push(fr);
