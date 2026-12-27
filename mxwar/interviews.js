@@ -238,7 +238,7 @@ function question(G,key,m,o,seed,wantRole,other,ctx){
   var W=WD(), L=W&&W.q&&W.q["iv_"+key]; if(!L) return null; ctx=ctx||newCtx(o);
   var good=!m.dnf&&m.place<=3, un=nameUnit(G,m.id,o&&o.has,"C"), ou=other!=null&&KEPT&&KEPT.R.r[other]?nameUnit(G,KEPT.R.r[other].id,o&&o.has,"C"):null, best=null;
   L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("n")>=0&&good) return;
-    var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return; if(!usesL&&un&&q.tags.indexOf("nn")<0&&false) return;
+    var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return;
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
     var text=units.join(" "); if(KEPT&&KEPT.asked&&KEPT.asked[text]) return; var age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
@@ -261,7 +261,7 @@ function otherOf(m,key,c){
 function talk(G,m,voice,o,ctx){
   ctx=ctx||newCtx(o); ctx.hurt=hurtOf(m); var seed=(KEPT?KEPT.key:"")+"|"+m.id+"|"+(store().n|0), head=headline(m), Cs=candidates(m), tries=m.tries, win=!m.dnf&&m.place===1;
   /* the facts of his race that his voice can tell fresh: the result first of all candidates by score, then the others */
-  var facts=[]; Cs.forEach(function(c){ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:c.clip,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
+  var facts=[]; Cs.forEach(function(c){ if(c.clip&&MX.Show&&MX.Show.wasShown&&MX.Show.wasShown(c.clip)) return;   /* (the post-race show has played this moment: not told twice) */ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:c.clip,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
   if(hasFresh(ctx,voice,head,1)) facts.push({key:head,t:0.5,score:SCORE[head]||20,clip:null,grp:"res",c:{},qk:null,other:null,res:true});
   facts.sort(function(a,b){ return b.score-a.score; });
   var h0=hashS(seed+"|n"), want=win?(2+(h0&1)):(1+((h0>>1)&1)); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) want=1;   /* a heat: one fresh question and its answer (the pool lasts a whole season) */
@@ -272,7 +272,8 @@ function talk(G,m,voice,o,ctx){
   /* the order: the strongest fact first, the rest as they happened or by their strength (it differs from interview to interview) */
   var first=chosen[0], rest=chosen.slice(1); if(h0&2) rest.sort(function(a,b){ return a.t-b.t; });
   chosen=[first].concat(rest);
-  var LIM=o&&o.limit||(win?25000:20000), steps=[], ms=0, prevQ=ctx.qlast, nA=0, kept=[];
+  var LIM=o&&o.limit||(win?25000:20000); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) LIM=Math.min(LIM,14000);   /* (a heat: the show and the talk together stay under a minute) */
+  var steps=[], ms=0, prevQ=ctx.qlast, nA=0, kept=[];
   for(i=0;i<chosen.length;i++){
     var f=chosen[i], qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb";
     if(qk===prevQ&&i>0) continue;   /* the same kind of question twice in a row: not told */
