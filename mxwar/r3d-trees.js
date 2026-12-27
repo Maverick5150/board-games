@@ -129,23 +129,26 @@ export function treeLook(me,o){ if(!me) return me; o=o||{}; const m=me.material,
    true width; a fourth row of young trees and bushes stands over the wood's floor, which was one flat dark band; each tree its own light (+-15 %) and its kind's own colour (the tint the
    planted trees of r3d-outdoor.js get in their shader: without it the far firs were 1.6 times darker and teal); between the trunks low down the land behind shows through.) */
 const lineTint=(T,K,nm)=>{ const t=(T&&T[nm])||(K&&K.t)||[1,1,1], g=t[1]||1, hu=Math.max(-0.3,Math.min(0.3,(t[0]-t[2])/(2*g)-0.02)); return [Math.pow(g*1.04*(1+hu),1/2.2),Math.pow(g,1/2.2),Math.pow(g*0.94*(1-hu),1/2.2)]; };   /* (the card shader's vT, r3d-outdoor.js aT: linear; the picture is sRGB) */
-export function treeLine(V,file,A,lo,seed,KIND){ const W=lo?1024:2048, H=lo?96:192, cv=canvas(W,H), t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.NoColorSpace; t.flipY=false; t.premultiplyAlpha=true; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.name="treeline";
+export function treeLine(V,file,A,lo,seed,KIND){ const W=lo?1024:2048, H=lo?192:320, cv=canvas(W,H), t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.NoColorSpace; t.flipY=false; t.premultiplyAlpha=true; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.name="treeline";
   photo(file,im=>{ const x=cv.getContext("2d"), R=rngf(seed), sp=V.t.length?V.t:[["maple",1,0,16]], tot=sp.reduce((s,q)=>s+q[1],0), mx=Math.max.apply(null,sp.map(s=>s[3])), TAU=Math.PI*2, ph=[R()*TAU,R()*TAU,R()*TAU,R()*TAU,R()*TAU,R()*TAU];
     const ax=(mx*1.02/H)/(112/W), TT=(typeof window!=="undefined"&&window.MXWar&&window.MXWar.TreeAtlas&&window.MXWar.TreeAtlas.tint)||{};
     const top=(u,r)=>0.80+0.11*Math.sin(u*TAU*2+ph[0]+r*1.3)+0.08*Math.sin(u*TAU*5+ph[1]+r*2.1)+0.06*Math.sin(u*TAU*9+ph[2])+0.05*Math.sin(u*TAU*14+ph[3]+r);   /* (whole waves over the picture's width: it repeats round the ring without a seam) */
     const pick=()=>{ let u=R()*tot; for(const q of sp){ if(u<q[1]) return q; u-=q[1]; } return sp[0]; };
+    /* (review 3, round 1: the back rows are the tallest kinds', as in a wood whose top is made by its tallest trees; the shorter kinds stand in front, at the wood's edge.
+       At Washougal a maple in the back row left a notch down to half the firs' height: over a crest only single spires showed, with the sky between them) */
+    const totT=sp.reduce((a,q)=>a+q[1]*(q[3]/mx)*(q[3]/mx),0), pickT=()=>{ let u=R()*totT; for(const q of sp){ const w=q[1]*(q[3]/mx)*(q[3]/mx); if(u<w) return q; u-=w; } return sp[0]; };
     /* the pictures of a kind once, in its own colour (getImageData on a cell, not on the whole sheet) */
     const cache=new Map(), cell=(nm,c,tn)=>{ let o=cache.get(nm); if(o) return o; o=canvas(c[2],c[3]); const q=o.getContext("2d"); q.drawImage(im,c[0],c[1],c[2],c[3],0,0,c[2],c[3]);
       try{ const d=q.getImageData(0,0,c[2],c[3]), p=d.data; for(let i=0;i<p.length;i+=4){ p[i]=Math.min(255,p[i]*tn[0]); p[i+1]=Math.min(255,p[i+1]*tn[1]); p[i+2]=Math.min(255,p[i+2]*tn[2]); } q.putImageData(d,0,0); }catch(e){}
       cache.set(nm,o); return o; };
     const bushes=((V.u||[]).filter(b=>b&&KIND[b[0]]&&KIND[b[0]].b&&b[0]!=="dry-grass").map(b=>b[0])), fl=("filter" in x);
     /* rows: back to front. h: height range (of the kind's height), sp: the step between trees in crowns' widths, dk: the shade deep in the wood laid over it, y: how far down it stands */
-    const ROWS=[{h:[0.84,1.04],sp:0.46,dk:0.38,y:0},{h:[0.70,0.96],sp:0.52,dk:0.22,y:0.025},{h:[0.56,0.88],sp:0.58,dk:0.08,y:0.05},{h:[0.20,0.44],sp:0.62,dk:0,y:0.07,young:1}];
+    const ROWS=[{h:[0.88,1.04],sp:0.34,dk:0.38,y:0,tall:1},{h:[0.72,0.96],sp:0.46,dk:0.22,y:0.025,tall:1},{h:[0.56,0.88],sp:0.58,dk:0.08,y:0.05},{h:[0.20,0.44],sp:0.62,dk:0,y:0.07,young:1}];
     x.clearRect(0,0,W,H);
-    ROWS.forEach((RW,row)=>{ let aw=0; for(const s of sp){ const K=KIND[s[0]]||KIND.maple, c=A[K.v[0]]; if(c) aw+=s[1]/tot*s[3]*((RW.h[0]+RW.h[1])/2)*c[4]/c[5]; } aw=Math.max(aw,2.5);
-      const n=Math.max(6,Math.round(112/(aw*RW.sp)));
+    ROWS.forEach((RW,row)=>{ let aw=0; for(const s of sp){ const K=KIND[s[0]]||KIND.maple, c=A[K.v[0]]; if(c) aw+=(RW.tall?s[1]*(s[3]/mx)*(s[3]/mx)/totT:s[1]/tot)*s[3]*((RW.h[0]+RW.h[1])/2)*c[4]/c[5]; } aw=Math.max(aw,2.5);
+      const n=Math.max(6,Math.round(112/(aw*RW.sp)));   /* (the tree line is H rows for the tallest kind's height: twice as many as before on the TV, 2.5 texels a metre were drawn three times as large in a still at 1920) */
       for(let i=0;i<n;i++){ const px=(i+0.5+(R()-0.5)*0.8)/n; if(row<2&&R()<0.06) continue;   /* (a gap) */
-        let s=pick(), K=KIND[s[0]]||KIND.maple, kn=s[0], bushy=false; if(RW.young&&bushes.length&&R()<0.34){ kn=bushes[(R()*bushes.length)|0]; K=KIND[kn]; bushy=true; }
+        let s=RW.tall?pickT():pick(), K=KIND[s[0]]||KIND.maple, kn=s[0], bushy=false; if(RW.young&&bushes.length&&R()<0.34){ kn=bushes[(R()*bushes.length)|0]; K=KIND[kn]; bushy=true; }
         const vn=K.v[(R()*K.v.length)|0], c=A[vn]; if(!c) continue;
         const r1=R(), hm=bushy?c[5]*(1.1+0.9*R()):s[3]*(RW.h[0]+(RW.h[1]-RW.h[0])*R())*(RW.young?1:top(px,row))*(!RW.young&&r1<0.08?1.12+0.16*R():1), h=Math.min(H*1.0,hm/(mx*1.02)*H), w=h*c[2]/c[3]*ax, m=R()<0.5;
         const src=cell(vn,c,lineTint(TT,K,kn)), Y=H-h+H*RW.y, b=0.85+0.30*R();
