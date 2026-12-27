@@ -88,7 +88,7 @@ export function createShade(cap){
   S.lamps=(list,tint)=>{ L=list; if(BS) lampB(); if(tint) U.uTint.value.set(tint[0],tint[1],tint[2]); };
 
   /* the blocks and the marshals of this world */
-  let BS=null, CW=null; const lampB=()=>{ const M=L.filter(q=>!q.down)[0], d=L.filter(q=>q.down)[0]; if(M) BS.userData.lamp(M,d?Math.min(0.55,d.s+0.12):0.4); };
+  let BS=null, CW=null; const lampB=()=>{ const M=L.filter(q=>!q.down)[0], d=L.filter(q=>q.down)[0]; if(M) BS.userData.lamp(M,d?Math.min(0.62,d.s+0.04):0.45); };
   S.things=world=>{ if(CW===world) return null; CW=world; const was=BS; BS=null; if(was){ if(was.parent) was.parent.remove(was); was.geometry.dispose(); was.material.dispose(); } const p=world.props; if(p&&p.n&&p.mesh&&p.size){ BS=blockShade({mesh:p.mesh,size:p.size,U:U}); lampB(); p.mesh.renderOrder=0.55;   /* (after the shadows: they never lie on a block) */ } return BS; };
   S.show=on=>{ if(!on){ if(BS) BS.visible=false; mesh.visible=false; } };
   /* the course's height map, from the triangles that are drawn (the lanes and the start, outdoors the land), the highest one of each place */
@@ -116,7 +116,7 @@ export function createShade(cap){
     const H=Math.max(0,by-gy);
     for(let l=0;l<L.length&&nOut<N;l++){ const M=L[l]; if(!full&&!M.down&&!M.far) continue; const dn=!!M.down, sx=dn?0:-M.x/M.y, sz=dn?0:-M.z/M.y, o=nOut*ST;
       let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; for(let k=0;k<NP;k++){ const h=Y[k]-by, u=X[k]-bx+sx*h, v=Z[k]-bz+sz*h; data[o+k*2]=u; data[o+k*2+1]=v; if(u<a0) a0=u; if(u>a1) a1=u; if(v<b0) b0=v; if(v>b1) b1=v; }
-      const run=dn?0:Math.sqrt(1+sx*sx+sz*sz)*(H+0.65), soft=dn?0.13+0.09*Math.min(H,5):Math.min(0.8,0.022+M.w*run), dark=dn?M.s/(1+0.16*H):M.s*(1-0.25*Math.min(1,H*M.w/0.4));
+      const run=dn?0:Math.sqrt(1+sx*sx+sz*sz)*(H+0.65), soft=dn?0.13+0.09*Math.min(H,5)*1.0:Math.min(0.8,0.022+M.w*run), dark=dn?M.s*(1-0.5*Math.min(1,H/3)):M.s*(1-0.25*Math.min(1,H*M.w/0.4));
       /* the wheels: two discs in the bike's plane, their shadow an ellipse (its inverse form) */
       const ax=(e[0]+sx*e[1])*WR, az=(e[2]+sz*e[1])*WR, cx=(e[4]+sx*e[5])*WR, cz=(e[6]+sz*e[5])*WR, t2=0.0045, p=ax*ax+cx*cx+t2, q=ax*az+cx*cz, r=az*az+cz*cz+t2, D=1/Math.max(1e-6,p*r-q*q), w=o+NV*4;
       data[w]=r*D; data[w+1]=-q*D; data[w+2]=p*D; data[w+3]=soft; const half=Math.max(a1-a0,b1-b0)*0.5+0.36+soft;
