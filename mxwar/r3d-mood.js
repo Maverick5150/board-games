@@ -21,7 +21,7 @@ export const DAYS={
   gold:{el:[20,25],az:[-38,38],sunC:"#ffb066",key:1.70,hemi:1.10,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"eve",cov:1.0,tint:[1,1,1],wet:0,landK:0.88,dirtK:1.0,exp:1.16,fogK:0.8,rays:0.95,disc:1,fogMix:0.6,tair:[230,0.34]},
   hazy:{skyMix:0.8,el:[28,35],az:[-30,30],sunC:"#fff0d6",key:0.86,hemi:0.98,top:"#7c8993",hor:"#9aa9a5",haze:0.78,pano:"torn",cov:1.0,tint:[1.05,1.04,1.02,0.65,0.14],wet:0,landK:0.74,dirtK:0.98,exp:1.0,fogK:0.85,rays:0.1,disc:0.6,fogMix:0.74,tair:[200,0.46]},
   over:{skyMix:1,pud:0.1,el:[24,30],az:[-20,20],sunC:"#e6ebf2",key:0.55,hemi:1.45,top:"#66727f",hor:"#a2aab3",haze:0.55,pano:"grey",cov:1.0,tint:[0.92,0.94,0.97],wet:0.28,landK:0.85,dirtK:0.95,exp:1.08,fogK:0.7,rays:0,disc:0,fogMix:0.6,tair:[220,0.34]},
-  rain:{skyMix:1,el:[21,26],az:[-20,20],sunC:"#c6ced9",key:0.32,hemi:1.75,top:"#5b6776",hor:"#8a939d",haze:0.80,pano:"storm",cov:1.0,tint:[1,1,1],wet:0.9,rain:1,pud:1,landK:0.66,dirtK:0.88,exp:1.12,fogK:0.5,rays:0,disc:0,fogMix:0.7,tair:[120,0.50,30]},
+  rain:{skyMix:1,el:[21,26],az:[-20,20],sunC:"#c6ced9",key:0.32,hemi:1.75,top:"#5b6776",hor:"#8a939d",haze:0.80,pano:"storm",cov:1.0,tint:[1,1,1],wet:0.9,rain:1,pud:1,landK:0.66,dirtK:0.88,exp:1.12,fogK:0.5,rays:0,disc:0,fogMix:0.7,tair:[100,0.66,20]},
   after:{pud:0.3,el:[20,26],az:[-30,30],sunC:"#ffc486",key:1.25,hemi:1.02,top:"#2c4a86",hor:"#d9ac8c",haze:0.55,pano:"eve",cov:0.95,tint:[0.9,0.9,0.95],wet:0.5,landK:0.72,dirtK:0.98,exp:1.14,fogK:0.7,rays:0.8,disc:0.6,fogMix:0.55,tair:[260,0.26]}   /* after the rain: a low sun under heavy clouds, the ground still dark and shining */
 };
 /* the weather's odds by climate: [name, share]; a hash of the round picks one; the real places named below choose for themselves */
