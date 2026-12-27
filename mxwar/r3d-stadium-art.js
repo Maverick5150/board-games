@@ -47,8 +47,19 @@ export function ribbonTex(lo){
 }
 /* the suites: a band of lit boxes (warm light, a few TVs, people in the glass), a counter rail along the bottom */
 export function suitesTex(lo){
-  const W=lo?256:512, H=lo?64:128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(31), n=8, w=W/n;
-  if(lo){   /* (number 30 C, the Fire TV's tier: one long band of glass, dim and warm inside, a lamp or a screen here and there, people standing at the front, thin posts: the two-coloured panes read as wooden planks) */
+  const W=lo?1024:512, H=128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(31), n=8, w=W/n;
+  if(lo){   /* (number 30 E: one repeat is sixteen metres: four boxes, each its own: glass with a lit ceiling and a back wall, a screen on some, people at the glass, thick posts with a bright edge: it was one blurred band of 256 pixels) */
+    x.fillStyle="#08090d"; x.fillRect(0,0,W,H); const bw=W/4, y0=H*0.12, y1=H*0.86;
+    for(let b=0;b<4;b++){ const bx=b*bw, k=0.35+R()*0.65, cool=R()<0.2, wa=cool?[150,180,230]:[255,214,150], dk=R()<0.12;
+      const g=x.createLinearGradient(0,y0,0,y1); if(dk){ g.addColorStop(0,"#1c2030"); g.addColorStop(1,"#0e1018"); } else { g.addColorStop(0,"rgb("+(wa[0]*k*1.0|0)+","+(wa[1]*k*1.0|0)+","+(wa[2]*k*1.0|0)+")"); g.addColorStop(0.5,"rgb("+(wa[0]*k*0.62|0)+","+(wa[1]*k*0.6|0)+","+(wa[2]*k*0.55|0)+")"); g.addColorStop(1,"rgb("+(wa[0]*k*0.22|0)+","+(wa[1]*k*0.2|0)+","+(wa[2]*k*0.18|0)+")"); }
+      x.fillStyle=g; x.fillRect(bx+10,y0,bw-20,y1-y0);
+      if(!dk){ x.fillStyle="rgba(255,250,235,"+(0.25+0.3*k)+")"; x.fillRect(bx+22,y0+3,bw-44,5);   /* the ceiling light */
+        if(R()<0.4){ const sx=bx+bw*(0.12+R()*0.5), sw=bw*0.26; x.fillStyle="rgba(150,200,255,0.9)"; x.fillRect(sx,y0+H*0.14,sw,H*0.17); x.fillStyle="rgba(230,245,255,0.5)"; x.fillRect(sx+3,y0+H*0.16,sw*0.5,H*0.04); }   /* a screen */
+        const np=(R()*5)|0; for(let p=0;p<np;p++){ const px=bx+bw*(0.1+R()*0.8), h=H*(0.30+R()*0.10), top=y1-h, sh=R()<0.5?"rgba(20,16,18,0.9)":"rgba(52,36,30,0.85)"; x.fillStyle=sh; x.beginPath(); x.ellipse(px,top+h*0.17,h*0.10,h*0.12,0,0,7); x.fill(); x.beginPath(); x.moveTo(px-h*0.17,y1); x.lineTo(px-h*0.14,top+h*0.34); x.lineTo(px+h*0.14,top+h*0.34); x.lineTo(px+h*0.17,y1); x.fill(); if(R()<0.35){ x.fillRect(px+h*0.12,top+h*0.1,h*0.05,h*0.26); } } } }
+    x.fillStyle="#16181f"; for(let b=0;b<=4;b++){ const px=b*bw%W; x.fillRect(px-7,y0-2,14,y1-y0+4); } x.fillStyle="rgba(180,190,215,0.35)"; for(let b=0;b<4;b++) x.fillRect(b*bw+7,y0,2,y1-y0);   /* the posts, with a bright edge on one side */
+    x.fillStyle="#262933"; x.fillRect(0,y1,W,H-y1); x.fillStyle="rgba(200,205,220,0.28)"; x.fillRect(0,y1,W,2); x.fillStyle="#101218"; x.fillRect(0,0,W,y0-2);
+    const t=tex(c,true); t.anisotropy=getAniso(); return t; }
+  if(false){   /* (number 30 C, the Fire TV's tier: one long band of glass, dim and warm inside, a lamp or a screen here and there, people standing at the front, thin posts: the two-coloured panes read as wooden planks) */
     const g=x.createLinearGradient(0,H*0.12,0,H*0.9); g.addColorStop(0,"#4a4238"); g.addColorStop(0.35,"#6b5a44"); g.addColorStop(1,"#241c16"); x.fillStyle="#0c0d12"; x.fillRect(0,0,W,H); x.fillStyle=g; x.fillRect(0,H*0.14,W,H*0.74);
     for(let i=0;i<14;i++){ const px=R()*W, r=H*(0.10+R()*0.22), k=0.25+R()*0.5, y=H*(0.24+R()*0.1), c=R()<0.2?"170,200,255":"255,222,170"; for(const d of [-W,0,W]){ const l=x.createRadialGradient(px+d,y,0,px+d,y,r*2.2); l.addColorStop(0,"rgba("+c+","+k+")"); l.addColorStop(1,"rgba("+c+",0)"); x.fillStyle=l; x.fillRect(px+d-r*2.2,H*0.14,r*4.4,H*0.74); } }
     for(let i=0;i<26;i++){ const px=R()*W, h=H*(0.28+R()*0.12), y=H*0.88; x.fillStyle="rgba(16,13,14,"+(0.45+R()*0.4)+")"; x.fillRect(px,y-h*0.78,H*0.11,h*0.78); x.beginPath(); x.arc(px+H*0.055,y-h*0.88,H*0.045,0,7); x.fill(); }
