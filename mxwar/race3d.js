@@ -55,6 +55,7 @@ import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds besi
 import {createSolid} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
 import {leapStep,leapOn,leapLand} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
+import {crispBegin} from "./r3d-crisp.js";   /* crystal clear surfaces: the tier the lettering pictures are drawn for */
 import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the ground: slow, round it, never over anybody */
 import {createLineup} from "./r3d-lineup.js";   /* the men in the line: a foot on the ground, their heads, hands and own moments (the audit of the start) */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
