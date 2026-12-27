@@ -797,7 +797,7 @@
     return '<div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="The whole season or one race">' + [["0", "Whole season"], ["1", "One race"]].map(function (s) { var on = (s[0] === "1") === !!cfg.one; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxo="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       (cfg.one ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpRound" aria-label="Race: ' + esc(x ? x.name : "choose") + '. Choose the race"><span class="bg-row__main"><span class="bg-row__title">' + esc(x ? x.name : "Choose the race") + '</span><span class="bg-row__desc">' + esc(x ? x.sub : "loading the season") + '</span></span><span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' : ""); }
   function openRounds(api, cfg) { var B = BG(), O = MX.OneRace, id = cfg.sid; if (!B || !B.picker || !O) { api.toast("The race list didn't load."); return; }
-    loadSeason(id).then(function (D) { var r = O.find(D, cfg.oneN); B.picker.open({ eyebrow: "Choose the race", title: D.year + " " + LONG[D.series], sub: "One race on its real track, with the real riders of that year.", groups: [{ head: plural(D.rounds.length, "race"), items: O.items(D) }], chosen: String(r.n), aspect: 4 / 3,
+    loadSeason(id).then(function (D) { var r = O.find(D, cfg.oneN); B.picker.open({ eyebrow: "Choose the race", title: D.year + " " + LONG[D.series], sub: "One race of that season, with the real riders of that year.", groups: [{ head: plural(D.rounds.length, "race"), items: O.items(D) }], chosen: String(r.n), aspect: 4 / 3,
       render: function (n) { return O.pic(D, n); }, pickLabel: "Race here", keepLabel: "Keep this race", refocus: "#mxpRound", onPick: function (n) { cfg.oneN = +n; api.redraw(); } }); }, function () { api.toast("Couldn't load that season (offline?)."); }); }
   function openYears(api, cfg) {
     var B = BG(); if (!B || !B.picker) { api.toast("The year list didn't load."); return; }
@@ -1235,6 +1235,12 @@
              race clock stays on real time (the clock is the 2D track's, never the frame rate): only the diagnostic records it */
           slow: function (info) { DG.slow = (info && info.why) || "frames run long"; diag("on", "slow: " + DG.slow); },
           shown: function (k, i) { if (shownFn && is3() && !far()) try { shownFn(k, i); } catch (e) { } } });
+        /* the picture's free part for the camera guard: the chips on the top left and the caption at the bottom are kept clear of the rider */
+        try { mv.setSafeFn(function () { var c = host3 && host3.getBoundingClientRect(); if (!c || !(c.width > 300 && c.height > 200)) return null; var r = { l: 0.03, r: 0.985, t: 0.1, b: 0.92 }, q = document.querySelector(".mxp-chips"), k = document.getElementById("mxpCap"), w = document.querySelector(".mx-tw");
+          if (q) { var a = q.getBoundingClientRect(); if (a.width > 20 && a.height > 10) { r.t = Math.max(r.t, Math.min(0.3, (a.bottom + 8 - c.top) / c.height)); } }
+          if (k && !k.hidden) { var d = k.getBoundingClientRect(); if (d.width > 20 && d.height > 8 && d.top > c.top + c.height * 0.6) r.b = Math.min(r.b, Math.max(0.6, (d.top - 8 - c.top) / c.height)); }
+          if (w) { var e = w.getBoundingClientRect(); if (e.width > 20 && e.height > 20 && e.left < c.left + c.width * 0.5) r.l = Math.max(r.l, Math.min(0.42, (e.right + 10 - c.left) / c.width)); }
+          return r; }); } catch (e) { }
         return mv;
     }
     if (RM && RM.usable()) { pick(); if (!far()) load(); else released(); } else load();
@@ -2514,10 +2520,15 @@
       Array.prototype.forEach.call(body.querySelectorAll(".mxp-res"), function (ol) {
         var rowsN = ol.children.length; if (!rowsN) return;
         var room = (ol.getAttribute("data-room") ? +ol.getAttribute("data-room") * body.clientHeight : body.clientHeight) - 2;
+        var acts = $("mxpPanel").querySelector(".mxp-acts"); if (acts) { var ar = acts.getBoundingClientRect(), orr = ol.getBoundingClientRect(); if (ar.height > 1 && ar.top > orr.top) room = Math.min(room, Math.floor(ar.top - orr.top - rem * .9)); }   /* (the buttons sit over the bottom of the body: the rows end above them) */
+        if (ol.parentNode && ol.parentNode.classList.contains("mxp-podwrap")) room -= Math.round(rem * 1.5);   /* (the final standings sit centred beside the podium: their box is taller than the room it is drawn in) */
         var maxCols = +(ol.getAttribute("data-cols") || 3), rh = rem * 1.45, cols = 1;   /* (the audit: two columns whenever 20 riders can be read in them: a third column cut the names to initials) */
         while (cols < maxCols && Math.ceil(rowsN / cols) * (rh + rem * .12) > room) cols++;
         var per = Math.ceil(rowsN / cols);
         rh = clamp(Math.floor((room - (per - 1) * rem * .12) / per), Math.round(rem * 1.35), Math.round(rem * 2));
+        var cap = Math.max(3, Math.floor((room + rem * .12) / (rh + rem * .12))), kids = ol.children;   /* (the 15 px rows: a row that would be cut in half under the buttons is left out whole) */
+        for (var q = 0; q < kids.length; q++) kids[q].style.display = "";
+        if (per > cap) { per = cap; for (q = per * cols; q < kids.length; q++) kids[q].style.display = "none"; }
         ol.style.setProperty("--cols", String(cols)); ol.style.setProperty("--rows", String(per)); ol.style.setProperty("--rh", rh + "px");
       });
       /* mxfix1: on the results and the podium a name its row would cut takes the condensed face first, then the first name as an initial ("A. Pocorobba Jr.",
@@ -2615,7 +2626,7 @@
       var btns = ui.pendRound ? [{ id: "podium", label: "The podium", sub: (c.city || c.venue) + ": 1st, 2nd and 3rd" }] : nxt ? nxt.buttons : [];
       btns.push({ id: "stand", label: "Season standings" });
       for (;;) {
-        var ch = await panel({ kind: "results", sim: simmed, eyebrow: roundOf(e.ri) + " · " + (c.city || c.venue) + (simmed ? " · simmed" : ""), title: e.label + " results",
+        var ch = await panel({ kind: "results", sim: simmed, eyebrow: roundOf(e.ri) + " · " + (c.city || c.venue) + (simmed ? " · skipped to the finish" : ""), title: e.label + " results",
           sub: resultLine(e),
           sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + (ijT ? '<p class="mxp-rvl">' + esc(ijT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,

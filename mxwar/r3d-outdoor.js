@@ -25,7 +25,8 @@ import {moodOf} from "./r3d-mood.js";   /* light and air team: the hour and the 
 import {skyShade,sunRays} from "./r3d-sky.js";   /* number 30 E: the day sky (clouds, sun light, a hazy foot) */
 import {setFor,refine,peopleMesh} from "./r3d-people.js";   /* the people: ninety of them, four moments, four sides (r3d-people.js) */
 import {place as placeMarks,paint as paintMarks,trackTone} from "./r3d-marks.js";   /* number 29: what stands at a real place */
-import {pitches,campSteps,campers} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
+import {pitches,campSteps,campers} from "./r3d-camp.js";
+import {panoMesh,patch as landPatch,relief as landRelief} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields (r3d-land.js) */   /* brief 118: the campground the lens flies over before the race */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
 const hashS=s=>{ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; };
@@ -98,7 +99,7 @@ function* landSteps(C,G,V,q,SI,wet,out){
       for(let p=0;p<P.length;p++){ const a=P[p], dx=G.X[a]-x, dz=G.Z[a]-z, d2=dx*dx+dz*dz; if(!SI){ const w=1/(d2+2500); sw+=w; sy+=w*G.Y[a]; } if(d2<best) best=d2;
         if(p<nP){ const b=P[(p+1)%nP], za=G.Z[a], zb=G.Z[b]; if((za>z)!==(zb>z)&&x<(G.X[b]-G.X[a])*(z-za)/(zb-za)+G.X[a]) inn=!inn; } }
       let d=Math.sqrt(best)-5, base=SI?0:sy/sw, yT=base; if(d<64){ d=G.d(x,z,66); if(G.i>=0) yT=G.yAt(x,z); }
-      if(SI){ let h=SI.h(x,z); if(!isFinite(h)) h=base; const e=SI.out(x,z); if(e>0){ const t=sstep(0,340,e); h=h*(1-t)+SI.mean*t+(fbm(x/170+seed,z/170,4)-0.45)*(roll*2.6+3)*sstep(0,260,e); } if(wet(x,z)>0.5) h-=0.9;
+      if(SI){ let h=SI.h(x,z); if(!isFinite(h)) h=base; const e=SI.out(x,z); if(e>0){ const t=sstep(0,340,e); h=h*(1-t)+SI.mean*t+(fbm(x/170+seed,z/170,4)-0.45)*(roll*2.6+3)*sstep(0,260,e); } if(e>0){ const al=Math.hypot(x-G.cx,z-G.cz)||1; h+=landRelief(x,z,Math.max(d,e),out.key,V,((x-G.cx)*sx+(z-G.cz)*sz)/al)*sstep(0,200,e); } if(wet(x,z)>0.5) h-=0.9;
         /* (near the lap the cells lie well under the dirt, whatever the slope: the strip below carries the true ground there; beside the start straight a hand under it) */
         const onLap=d<m0+6&&G.S[G.i]>=0, t=sstep(m0,m0+(onLap?1.5:6),d); let y=onLap?Math.min(yT-0.9,h-0.35)*(1-t)+h*t:(yT-0.25)*(1-t)+h*t; if(!onLap&&h<y) y+=(h-y)*sstep(2.6,m0,d);
         H[k]=y; D[k]=d; IN[k]=inn?1:0; continue; }
@@ -113,7 +114,7 @@ function* landSteps(C,G,V,q,SI,wet,out){
       else if(F==="bowl") m=inn?0:hill*sstep(48,230,d)*(0.65+0.7*n1);
       else if(F==="basin") m=hill*sstep(200,760,d)*sstep(-0.35,0.5,cs)*(0.5+n1);
       else m=inn?0:hill*sstep(60,300,d)*(n1*2.2-0.55);
-      h+=m;
+      h+=m+(inn?0:landRelief(x,z,d,out.key,V,cs));   /* (r3d-land.js: the far hills the lens sees across the plain) */
       const t=sstep(m0,54,d); H[k]=(yT-0.25)*(1-t)+h*t+b; D[k]=d; IN[k]=inn?1:0; }
     if(j%4===3) yield "land:"+j; }
   /* the ground AS DRAWN at (x, z): the grid's own triangles (feet, wheels of the parked cars and the cameras stand on what is seen) */
@@ -316,6 +317,7 @@ function landMesh(L,V,look,gm,mask,q,SI){
   const {xs,zs,nx,nz,H,D,strip}=L, n0=nx*nz, nS=strip?strip.n*strip.NC*2:0, n=n0+nS, pos=new Float32Array(n*3), col=new Float32Array(n*3), idx=new (n>65000?Uint32Array:Uint16Array)((nx-1)*(nz-1)*6+(strip?strip.n*(strip.NC-1)*12:0)); let t=0; const farm=V.y===0&&V.w<0.62&&(V.f==="flat"||V.f==="roll"||V.f==="valley"), canopy=[0.40,0.50,0.34];
   for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const k=j*nx+i, x=xs[i], z=zs[j]; pos[k*3]=x; pos[k*3+1]=H[k]; pos[k*3+2]=z; let c=[1,1,1]; const far=sstep(70,110,D[k]);
       if(far>0){ if(farm){ const f=vnoise(Math.floor(x/130)*3.7+1.5,Math.floor(z/104)*5.1+0.5), s=f<0.3?[0.8,0.92,0.75]:f<0.48?[1.65,1.18,1.0]:f<0.62?[1.18,1.08,0.9]:[1,1,1]; c=mixc(c,s,far); } const m=mask(x,z)*far; if(m>0) c=mixc(c,canopy,m*0.9); const v=0.88+0.24*vnoise(x/90,z/90+4); c=mul(c,1+(v-1)*far); } { const v=0.86+0.28*vnoise(x/38+7,z/38), t3=vnoise(x/63+3.1,z/63+8.4), kd=sstep(0.50,0.30,t3)*0.55, kl=sstep(0.54,0.74,t3)*0.5, tn=V.y?[1.07,1.0,0.9]:[1.14,1.0,0.80], gn=V.y?[0.95,1.0,1.04]:[0.86,1.07,0.92]; const ct=[c[0]*tn[0],c[1]*tn[1],c[2]*tn[2]], cg=[c[0]*gn[0],c[1]*gn[1],c[2]*gn[2]]; c=mul(mixc(mixc(c,ct,kd),cg,kl),v); }   /* (number 30 outdoors: hay, mown and lush fields, not one green) */
+      { const pt=landPatch(x,z,L.key,V,sstep(24,90,D[k])); c=[c[0]*pt[0],c[1]*pt[1],c[2]*pt[2]]; }   /* (r3d-land.js: big soft patches of straw and green, no pattern) */
       col[k*3]=c[0]; col[k*3+1]=c[1]; col[k*3+2]=c[2]; }
   for(let j=0;j<nz-1;j++) for(let i=0;i<nx-1;i++){ const a=j*nx+i, b=a+1, c=a+nx, d=c+1; idx[t++]=a; idx[t++]=c; idx[t++]=b; idx[t++]=b; idx[t++]=c; idx[t++]=d; }
   if(strip) for(let sd=0;sd<2;sd++){ const b0=n0+sd*strip.n*strip.NC, NC=strip.NC; for(let k=0;k<strip.n*NC;k++){ const q3=(b0+k)*3; pos[q3]=strip.SX[sd][k]; pos[q3+1]=strip.SY[sd][k]; pos[q3+2]=strip.SZ[sd][k]; col[q3]=col[q3+1]=col[q3+2]=0.86+0.28*vnoise(pos[q3]/38+7,pos[q3+2]/38); } for(let i=0;i<strip.n;i++){ const a0=b0+i*NC, a1=b0+((i+1)%strip.n)*NC; for(let c=0;c<NC-1;c++){ const a=a0+c, b=a0+c+1, c2=a1+c, d=a1+c+1; if(sd){ idx[t++]=a; idx[t++]=c2; idx[t++]=b; idx[t++]=b; idx[t++]=c2; idx[t++]=d; idx[t-6]=a; idx[t-5]=b; idx[t-4]=c2; idx[t-3]=b; idx[t-2]=d; idx[t-1]=c2; } else { idx[t++]=a; idx[t++]=c2; idx[t++]=b; idx[t++]=b; idx[t++]=c2; idx[t++]=d; } } } }
@@ -626,7 +628,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   if(nP){ const pm=peopleMesh(tier,{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.30,0.35,0.48)},uSn:{value:new THREE.Vector3(1.24,1.12,0.94)},uK:{value:new THREE.Vector3(0.88,0,0.4)}},look.night?1:0.14); pm.renderOrder=1; { const yr0=look.year||2000, E=yr0<1985?[1.10,0.96,0.78]:yr0<2005?[1.02,1.0,1.06]:[0.93,0.96,1.0]; pm.material.uniforms.uGain.value.set(1.02*E[0],0.98*E[1],0.93*E[2]); }   /* (the age's cloth: the seventies rust and brown, the nineties loud, today dark and cool) */   /* (number 30 E: deeper shade, warmer sun, richer cloth, each person his own height and brightness) */ root.add(pm); }
   const CAMP=lane?yield* campSteps({plan:lane,hf:L.hf,q:q,sun:sun,uT:uT}):null; if(CAMP) root.add(CAMP.group);   /* (hidden: only the flight shows it) */
   yield "world:horizon";
-  const far=ridges(G,V,mixc(hor,top,0.10),lo); root.add(far); root.add(hazeBand(G,mixc(hor,top,0.06),V.s[2])); const cl=MD.pano?null:clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);   /* (the sprite clouds only without the cloud picture) */
+  const far=panoMesh(G,V,vl.key,mixc(hor,top,0.10),{lo,hi:q.rank>=2}); root.add(far); root.add(hazeBand(G,mixc(hor,top,0.06),V.s[2])); const cl=MD.pano?null:clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);   /* (the sprite clouds only without the cloud picture) */
   const hex=c=>new THREE.Color().setRGB(clamp(c[0],0,1),clamp(c[1],0,1),clamp(c[2],0,1)).getHex();
   const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key),pano:MD.pano&&{kind:MD.pano,hi:tier==="hi",cov:MD.cov,tint:MD.tint}}); ctx.fog(hex(mixc(far.userData.foot,hh,MD.fogMix)),(70+190*(1-hz))*MD.fogK,(950+2300*Math.pow(1-hz,1.5))*MD.fogK);   /* (number 30 D: the distance goes blue) */
   sunRays(ctx,MD); ctx.day={disc:MD.disc,sun:sun,sunC:parseInt(MD.sunC.slice(1),16),key:(3.45-hz*0.5)*MD.key,hemi:(1.32+hz*0.25)*MD.hemi,exp:MD.exp,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
