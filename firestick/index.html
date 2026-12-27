@@ -62,7 +62,7 @@
   .ps-q{margin:0;display:flex;align-items:center;justify-content:center;gap:.55rem;font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--text-1);}
   .ps-q b{font-weight:800;} .ps-q.is-ok{font-size:var(--fs-sm);color:#8fe3ad;}
   .ps-qn{flex:0 0 1.9rem;height:1.9rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--gold-300);color:#1b1405;font-weight:800;}
-  .ps-q.is-ok .ps-qn{flex-basis:1.4rem;height:1.4rem;font-size:.9rem;background:#2f9e5d;color:#fff;}
+  .ps-q.is-ok .ps-qn{flex-basis:1.7rem;height:1.7rem;font-size:1.25rem;background:#2f9e5d;color:#fff;}
   .qrbox.is-join{outline:.35rem solid var(--gold-300);outline-offset:.1rem;}
   /* lobby: the join column (QR, code, Start) stays on screen while the options column scrolls */
   .lobby{display:grid;grid-template-columns:minmax(0,25rem) minmax(0,1fr);gap:2.5rem;align-items:start;width:100%;max-width:76rem;}
@@ -156,7 +156,7 @@
   .players .pdot{display:grid;place-items:center;font-family:var(--font-ui);font-weight:var(--fw-caps);}
   .players .pdot::before{content:attr(data-ch);}
   .players .bg-seatcard--empty .pdot{opacity:.45;box-shadow:0 0 0 2px var(--ink-1);}
-  .players .prow .bg-seatcard__name{font-size:var(--fs-lg);}
+  .players .prow .bg-seatcard__name{font-size:var(--fs-lg);white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.1;}   /* (a name of any length: two lines, never cut after a few letters) */
   .players .empty .bg-seatcard__name{font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui);white-space:normal;color:var(--text-3);}
   .players .cpuname{text-transform:capitalize;}
   .ps-sk{display:inline-flex;align-items:center;justify-content:center;gap:.15rem;min-height:2.1rem;min-width:5.75rem;padding:.2rem .35rem .2rem .7rem;border:0;border-radius:var(--r-pill);background:var(--tag-house-bg);color:var(--tag-house-ink);box-shadow:inset 0 0 0 1px rgba(171,133,255,.6);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);cursor:pointer;}   /* brief 124: a computer's own skill on its seat card */
