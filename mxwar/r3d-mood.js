@@ -16,7 +16,7 @@ const unit=(h,k)=>{ let x=(h^Math.imul(k+1,0x9e3779b1))>>>0; x=Math.imul(x^(x>>>
 /* the days outdoors (the key light of a place stands 20 to 35 degrees over the horizon, fixed for the whole race: r3d-key.js; tuned by looking at the picture): el = the sun's height in degrees [from, to], az = how far it is turned from the old fixed direction [from, to];
    key / hemi multiply the venue's own light; cov = how much of the cloud picture shows; dirtK darkens the soil */
 export const DAYS={
-  noon:{el:[27,34],az:[-26,26],sunC:"#fff3e0",key:1.04,hemi:0.80,top:"#244c80",hor:"#8ea6bc",haze:0.22,pano:"fairb",cov:0.9,tint:[1,1,1],wet:0,landK:0.62,dirtK:1.0,exp:1.0,fogK:1.0,rays:0,disc:1,fogMix:0.55},
+  noon:{skyMix:0.8,el:[27,34],az:[-26,26],sunC:"#fff3e0",key:1.04,hemi:0.80,top:"#657a8a",hor:"#819cad",haze:0.22,pano:"fairc",cov:1.0,tint:[1,1,1],wet:0,landK:0.62,dirtK:1.0,exp:1.0,fogK:1.0,rays:0,disc:1,fogMix:0.55},
   cu:  {el:[24,31],az:[-30,30],sunC:"#ffefd4",key:1.06,hemi:0.78,top:"#224a7e",hor:"#96abc2",haze:0.30,pano:"cub",cov:0.90,tint:[1,1,1],wet:0,landK:0.78,dirtK:0.98,exp:1.0,fogK:1.0,rays:0.07,disc:1,fogMix:0.55},
   gold:{el:[20,25],az:[-38,38],sunC:"#ffb066",key:1.70,hemi:1.10,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"eve",cov:1.0,tint:[1,1,1],wet:0,landK:0.88,dirtK:1.0,exp:1.16,fogK:0.8,rays:0.95,disc:1,fogMix:0.6},
   hazy:{el:[28,35],az:[-30,30],sunC:"#fff0d6",key:0.86,hemi:0.98,top:"#47688f",hor:"#b4bbbd",haze:0.78,pano:"cub",cov:0.55,tint:[1.05,1.04,1.02],wet:0,landK:0.74,dirtK:0.98,exp:1.0,fogK:0.85,rays:0.1,disc:0.6,fogMix:0.65},
