@@ -44,10 +44,12 @@ export function refine(P,ctx){
       const clump=vnoise(p[0]/7.1+3,p[2]/7.1+9), keep=d<0.55?1:d<1?1-0.55*(d-0.55)/0.45:0.45*Math.exp(-(d-1)*1.8)+0.09, k=Math.min(1,keep*(0.35+1.3*clump));
       if(R()>k) drop[i]=1; } }
   /* 2b. in twos and threes, not in rows: across the way he looks each one steps up to 0.8 m toward the nearest knot of a fine noise (the ground under him by the slope his neighbours stand on), then the too near are pushed apart again */
-  if(A.sets[A.setName||"modern"].folk){ for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; if(pl[p[4]]&&pl[p[4]].sit) continue; const lx=-Math.sin(p[3]), lz=Math.cos(p[3]); let bt=0, bg=-9;
-      for(let t=-0.8;t<0.81;t+=0.2){ const g=vnoise((p[0]+lx*t)/1.9+41.3,(p[2]+lz*t)/1.9+17.9)-0.08*Math.abs(t); if(g>bg){ bg=g; bt=t; } } if(Math.abs(bt)<0.1) continue;
+  if(A.sets[A.setName||"modern"].folk){ for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; if(pl[p[4]]&&pl[p[4]].sit) continue;
+      let sxx=0, sxz=0, szz=0, cnt=0; near(p,3.0,(q,j)=>{ if(j===i||drop[j]) return; const dx=q[0]-p[0], dz=q[2]-p[2]; if(dx*dx+dz*dz>9) return; sxx+=dx*dx; sxz+=dx*dz; szz+=dz*dz; cnt++; }); if(cnt<2) continue;
+      const th=0.5*Math.atan2(2*sxz,sxx-szz), lx=Math.cos(th), lz=Math.sin(th); let bt=0, bg=-9;   /* (along the line the ones round him stand on: a fence, a row on the bank) */
+      for(let t=-1.2;t<1.21;t+=0.2){ const g=vnoise((p[0]+lx*t)/2.6+41.3,(p[2]+lz*t)/2.6+17.9)-0.06*Math.abs(t); if(g>bg){ bg=g; bt=t; } } if(Math.abs(bt)<0.1) continue;
       let sw=0, sb=0; near(p,3.0,(q,j)=>{ if(j===i||drop[j]) return; const s=(q[0]-p[0])*lx+(q[2]-p[2])*lz, w=1/(0.3+Math.hypot(q[0]-p[0],q[2]-p[2])); if(Math.abs(s)<0.2) return; sw+=w*s*s; sb+=w*s*(q[1]-p[1]); }); if(sw<0.4) continue;
-      const b=Math.max(-0.6,Math.min(0.6,sb/sw)); for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=true; near(p,1.6,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]+=b*bt*f; break; } } }
+      const b=Math.max(-0.6,Math.min(0.6,sb/sw)); for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=true; near(p,1.8,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]+=b*bt*f; break; } } }
     for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; near(p,1.4,(q,j)=>{ if(j<=i||drop[j]) return; const dx=q[0]-p[0], dz=q[2]-p[2], d=Math.hypot(dx,dz), m=0.46+0.06*(p[5]+q[5]-1); if(d<m&&d>1e-3){ const s=(m-d)/2/d; p[0]-=dx*s; p[2]-=dz*s; q[0]+=dx*s; q[2]+=dz*s; } }); }
     for(let i=0;i<n;i++) P[i][7]=1; }   /* (the folk's own light: the shader takes the sun from the ground's light alone) */
   /* 3. who: the old pick is kept unless the same person stands near; seated ones stay seated; children now and then, one on a man's shoulders is a picture of its own (not here) */
@@ -70,7 +72,9 @@ function folkColours(P,D,n){   /* each one's top and trousers: never the same pe
   const out=new Float32Array(n*2), cell=8, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), twin=new Uint8Array(40), wt=new Float32Array(8), wb=new Float32Array(5);
   for(let i=0;i<n;i++){ const k=key(Math.floor(P[i*4]/cell),Math.floor(P[i*4+2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
   for(let i=0;i<n;i++){ const x=P[i*4], z=P[i*4+2], id=D[i*4]|0, ci=Math.floor(x/cell), cj=Math.floor(z/cell); twin.fill(0); wt.fill(0); wb.fill(0);
-    for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++){ const L=H.get(key(ci+a,cj+b)); if(!L) continue; for(const j of L){ if(j>=i) continue; const dx=P[j*4]-x, dz=P[j*4+2]-z, d2=dx*dx+dz*dz; if(d2>64) continue; const t=out[j*2]|0, bo=out[j*2+1]|0; if((D[j*4]|0)===id) twin[t*5+bo]=1; if(d2<25){ const w=1/(0.6+d2); wt[t]+=w; wb[bo]+=w; } } }
+    for(let a=-3;a<=3;a++) for(let b=-3;b<=3;b++){ const L=H.get(key(ci+a,cj+b)); if(!L) continue; for(const j of L){ if(j>=i) continue; const dx=P[j*4]-x, dz=P[j*4+2]-z, d2=dx*dx+dz*dz; if(d2>400) continue; const t=out[j*2]|0, bo=out[j*2+1]|0, me=(D[j*4]|0)===id;
+        if(me&&d2<64) twin[t*5+bo]=1; if(me) wt[t]+=0.25;   /* (the same one again within 20 m: in another top) */
+        if(d2<25){ const w=1/(0.6+d2); wt[t]+=w; wb[bo]+=w; } } }
     const r=D[i*4+1], s0=Math.floor((((r*7919.31)%1)+1)%1*40)%40; let pick=-1, best=1e9;
     for(let q=0;q<40;q++){ const c=(s0+q*17)%40, t=(c/5)|0, bo=c%5; if(twin[c]) continue; const sc=wt[t]*2+wb[bo]+q*0.0005; if(sc<best){ best=sc; pick=c; } }
     if(pick<0) pick=s0; out[i*2]=(pick/5)|0; out[i*2+1]=pick%5; }
@@ -134,10 +138,11 @@ void main(){
   vec3 upv=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el)), rt=vec3(n.y,0.0,-n.x);
   float t=position.x+0.5, sc=0.95+0.10*clamp((aD.z-0.90)/0.17,0.0,1.0), xm=mix(M.x,M.y,t), ym=mix(M.z,M.w,position.y), xw=flip>0.5?-xm:xm;
   vec3 p=aP.xyz+(rt*(xw*sc+sway)+upv*(ym*sc+hop))*k;
-  vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
+  vec4 mvPosition=viewMatrix*vec4(p,1.0); if(position.y<0.5) mvPosition.xyz*=1.0-min(0.30/max(length(mvPosition.xyz),0.5),0.15);   /* (the feet a hand's breadth nearer the lens in depth only: a bump of the slope under them does not swallow the shoes) */
+  gl_Position=projectionMatrix*mvPosition;
   vUv=vec2(mix(uv.x,uv.z,t),mix(uv.y,uv.w,position.y)); vNear=near;
   vR=rt*(flip>0.5?-1.0:1.0); vU=upv; vF=cross(rt,upv);
-  float lt=clamp((aD.w-0.58)/0.42,0.0,1.0); vT=vec3(lt*lt*(3.0-2.0*lt),0.80+0.20*lt,1.0);   /* (in the shade of a tree or the hill: the sky's light only) */
+  float lt=clamp((aD.w-0.58)/0.42,0.0,1.0); vT=vec3(lt*lt*(3.0-2.0*lt),0.55+0.45*lt,1.0);   /* (in the shade of a tree or the hill: what the sky gives past them) */
   float br=0.90+0.20*r3; vTop=uTop[int(cl.x+0.5)*8+int(aC.x+0.5)]*br; vBot=uBot[int(cl.y+0.5)*5+int(aC.y+0.5)]*(0.92+0.16*r5);
   vCut=mix(0.5,0.22,smoothstep(14.0,110.0,d));
   /* a camera flash at a phone: now and then, the ones who film; at night two or three a second in the whole picture, by day hardly one */
@@ -170,10 +175,13 @@ void main(){
   vec2 q=nn.xy*2.0-1.0; float nz=sqrt(max(0.0,1.0-dot(q,q))); vec3 N=normalize(vR*q.x+vU*q.y+vF*nz);
   float mx=max(c.r,max(c.g,c.b)), sk=(1.0-cw)*smoothstep(0.10,0.25,(c.r-c.b)/max(mx,0.02))*step(c.b,c.g)*step(c.g,c.r)*step(0.025,mx);
   float ndl=dot(N,uSunD), dif=mix(max(ndl,0.0),clamp((ndl+0.2)/1.2,0.0,1.0),sk*0.6);
-  vec3 L=uSunC*dif*vT.x+(mix(uGnd,uSky,0.5+0.5*N.y)*vT.y+uAmb)*mix(vec3(1.0),vec3(1.10,0.94,0.84),sk);   /* (skin in the shade stays warm: the light under it) */
+  /* the sky: brighter on the side of the sun than away from it, a little less blue than the lamp's colour (the land round them is not blue in its shade); the ground below: the warm bounce of the soil */
+  vec3 LW=vec3(0.2126,0.7152,0.0722), sky=mix(vec3(dot(uSky,LW)),uSky,0.45), gnd=dot(uGnd,LW)*vec3(1.30,0.95,0.62); vec2 sh=normalize(uSunD.xz+vec2(0.0001,0.0));
+  float sf=0.70+0.30*dot(N.xz,sh);
+  vec3 L=uSunC*dif*vT.x+(mix(gnd,sky*sf,0.5+0.5*N.y)*vT.y+uAmb)*mix(vec3(1.0),vec3(1.10,0.94,0.84),sk);   /* (skin in the shade stays warm: the light under it) */
   for(int i=0;i<3;i++) L+=uDirC[i]*max(dot(N,uDirD[i]),0.0);
-  float bl=sk*pow(max(0.0,-dot(vF,uSunD)),3.0)*pow(1.0-nz,3.0)*0.22;
-  c=c*L*RECIPROCAL_PI+c*uSunC*(bl*vT.x*RECIPROCAL_PI)*vec3(1.0,0.55,0.40);
+  float bk=max(0.0,-dot(normalize(vF.xz+vec2(0.0001,0.0)),sh)), bl=sk*pow(max(0.0,-dot(vF,uSunD)),3.0)*pow(1.0-nz,3.0)*0.22, rim=pow(1.0-nz,2.5)*bk*bk*0.26;   /* (the sun behind them: a warm edge on hair, shoulders and arms) */
+  c=c*L*RECIPROCAL_PI+c*uSunC*((bl*vec3(1.0,0.55,0.40)+rim)*vT.x*RECIPROCAL_PI);
   c*=uGain; float k=clamp(fl,0.0,1.0); c=mix(c,vec3(5.0,4.6,3.6),k); a=max(a,k);
   gl_FragColor=vec4(c,a);
   #include <tonemapping_fragment>
