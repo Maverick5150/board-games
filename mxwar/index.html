@@ -1024,6 +1024,12 @@
   html[data-tv] #winBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:.75rem; width:100%; max-height:min(21vh,9.5rem)}   /* brief 107: three rows of buttons now sit under the standings: the list gives room (the podium above shows the top three) */
   html[data-tv] #winBox .bg-win__actions{gap:.5rem 1.5rem; margin-top:.25rem}
   html[data-tv] #winBox .mx-winhome{margin-top:0}
+  /* (audit: the champion screen was 65 px taller than the TV: the buttons sit two by two, the trophy is smaller) */
+  html[data-tv] #winBox .bg-win__medal{margin-top:0}
+  html[data-tv] #winBox .bg-win__medal svg, html[data-tv] #winBox .bg-win__medal img{max-height:4.2rem; width:auto}
+  html[data-tv] #winBox .bg-win__card{row-gap:.15rem}
+  html[data-tv] #winBox .mx-wgo, html[data-tv] #winBox #winOther{grid-column:auto}
+  html[data-tv] #winBox .bg-win__actions .bg-btn{padding-left:.5rem; padding-right:.5rem}
   html[data-tv] #fullBox .mx-res li{scroll-margin:1rem}
   /* fix49 on the TV: the qualifying list in two columns (the fastest at once, the remote's Up and Down go through the rest), the picks with the six places on the left and the riders on the right */
   html[data-tv] #qualBox, html[data-tv] #pickBox{width:min(100%,78rem); max-height:96vh}
