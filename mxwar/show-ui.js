@@ -74,7 +74,7 @@ var CSS=[
 ".mxs.is-clip .mxs-main{text-shadow:0 .4vh 2vh rgba(0,0,0,.9)}",
 ".mxs-cap{position:absolute;left:3vh;bottom:2.2vh;max-width:78vw;font-weight:600;font-size:3.2vh;line-height:1.2;color:#e8ecf5;background:rgba(8,11,19,.78);padding:.5vh 1.6vh;border-left:.6vh solid #ffb300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
 ".mxs-cap:empty{display:none}",
-".mxs-main.is-ovl{top:13vh;left:4vh;right:auto;max-width:74vw;pointer-events:none}",
+".mxs-main.is-ovl{top:6.5vh;left:4vh;right:auto;max-width:58vw;pointer-events:none}",
 ".mxs-main.is-ovl .mxs-big{font-size:7.6vh;line-height:1.02}",
 ".mxs-main.is-ovl .mxs-small{margin-top:.8vh;font-size:3.6vh;text-shadow:0 .4vh 1.4vh rgba(0,0,0,.9)}",
 ".mxs-main.is-gone{opacity:0;transform:translateY(-1.2vh)}",

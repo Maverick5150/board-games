@@ -86,7 +86,7 @@ export function createShow(o){
   const rateOf=(P,ct)=>{ if(!(P.slow<1)) return 1; const t=ct/1000, a=P.sa, b=P.sb; return 1-(1-P.slow)*sstep(a-0.45,a,t)*(1-sstep(b,b+0.45,t)); };
 
   /* ---------------- the rigs: a fixed lens that frames the riders ---------------- */
-  const FR={az:0,ep:0,f:0,on:false,pass:-1};
+  const FR={az:0,ep:0,f:0,on:false,pass:-1,zd:0};   /* (zd: the way the lens has drifted in this shot, 0 none yet, 1 in (narrower), -1 out: it never turns back) */
   const asp=()=>V.W/Math.max(1,V.H);
   const wrf=(x,to,tau,dt)=>x+wr(to-x)*(1-Math.exp(-dt/Math.max(1e-3,tau)));
   /* THE RIG: the lens looks at the first man (P.subj[0]) so that he stands in the middle third of the picture, a good part of its height tall (P.fill), a little above the middle (the lower third's card sits under him);
@@ -109,11 +109,11 @@ export function createShow(o){
     const ra=V.rs[P.subj[0]], pa=ra&&ra.pos&&(!ra.gone||ra.crash)?ra.pos:null, as=asp(); let az, ep, dh, size=0;
     eyeOf(P,dt,snap,E,pa);
     if(pa){ const dx=pa.x-E.x, dz=pa.z-E.z; dh=Math.max(1.5,Math.hypot(dx,dz)); az=Math.atan2(dz,dx); const d3=Math.hypot(dh,pa.y-0.05-E.y), hA=1.75/d3;
-      const v=clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180), Hf=2*Math.atan(Math.tan(v/2)*as); let sh2=0;
+      const v=Math.max(clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180),hA/0.5), Hf=2*Math.atan(Math.tan(v/2)*as); let sh2=0;
       const rb=P.subj.length>1?V.rs[P.subj[1]]:null, pb=rb&&rb.pos&&(!rb.gone||rb.crash)?rb.pos:null;
       if(pb){ const off=wr(Math.atan2(pb.z-E.z,pb.x-E.x)-az); sh2=clamp(off*0.5,-0.13*Hf,0.13*Hf); }
       az+=sh2; ep=Math.atan2(pa.y-0.05-E.y,dh)-0.08*v; size=hA/v;
-      if(snap||!FR.on||FR.pass!==CL.pi){ FR.az=az; FR.ep=ep; FR.f=v; FR.on=true; FR.pass=CL.pi; } else if(dt>0){ FR.az=wrf(FR.az,az,P.pan,dt); FR.ep=fol(FR.ep,ep,P.pan*1.6,dt); FR.f=fol(FR.f,v,P.pan*3,dt); }
+      if(snap||!FR.on||FR.pass!==CL.pi){ FR.az=az; FR.ep=ep; FR.f=v; FR.on=true; FR.pass=CL.pi; FR.zd=0; } else if(dt>0){ FR.az=wrf(FR.az,az,P.pan,dt); FR.ep=fol(FR.ep,ep,P.pan*1.6,dt); { const dv=v-FR.f; let vt=v; if(Math.abs(dv)>0.003){ const s=dv<0?1:-1; if(FR.zd===0) FR.zd=s; else if(s!==FR.zd) vt=FR.f; } FR.f=fol(FR.f,vt,P.pan*3,dt); } }   /* (E2: inside one shot the lens never zooms in and then out: it drifts one way or stands still) */
       if(dt>0&&CL.phase==="play"){ const Hc=2*Math.atan(Math.tan(FR.f/2)*as), sz=hA/FR.f, xo=Math.abs(wr(Math.atan2(pa.z-E.z,pa.x-E.x)-FR.az))/Hc; ST.n++; ST.sm+=sz; ST.s0=Math.min(ST.s0,sz); ST.s1=Math.max(ST.s1,sz); ST.xm+=xo; ST.x1=Math.max(ST.x1,xo); if(sz<0.25) ST.small++; if(xo>1/6) ST.edge++; } }
     else { dh=Math.max(3,Math.hypot(P.lx-E.x,P.lz-E.z)); const a2=Math.atan2(P.lz-E.z,P.lx-E.x), e2=Math.atan2(P.ly+0.8-E.y,dh); if(!FR.on||FR.pass!==CL.pi){ FR.az=a2; FR.ep=e2; FR.f=0.5; FR.on=true; FR.pass=CL.pi; } else { FR.az=a2; FR.ep=e2; } }
     const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
@@ -157,7 +157,7 @@ export function createShow(o){
       bias:(q,a,of,h)=>-0.10*Math.max(0,dist2(q,c.PM)-26)})},
     {id:"whoops",ven:"A",m:ALL,st:"rs",w:0.95,need:c=>c.whoop,mk:c=>({mode:"fix",fl:c.here,al:[-18,-8,2,12],off:[7,10,13],hs:[1.6,2.2,3.0],fill:0.32,fmin:6,fmax:26,pan:0.10,
       bias:(q,a,of,h)=>-0.10*Math.max(0,dist2(q,c.PM)-26)})},
-    {id:"helmet",ven:"A",m:ALL,st:"rs",w:0.80,need:c=>c.pos0,mk:c=>({mode:"chase",back:2.9,up:0.62,side:0.32,fill:0.58,fmin:16,fmax:62,pan:0.06})},
+    {id:"helmet",ven:"A",m:ALL,st:"rs",w:0.80,need:c=>c.pos0,mk:c=>({mode:"chase",back:2.9,up:0.62,side:0.32,fill:0.46,fmin:16,fmax:62,pan:0.06})},
     {id:"behind",ven:"A",m:"FNLPBZ",st:"rs",w:0.70,need:c=>c.pair&&c.pos0,mk:c=>({mode:"chase",back:7.0,up:2.2,side:0.9,fill:0.30,fmin:12,fmax:48,pan:0.08,pair:true})},
     {id:"crane",ven:"A",m:ALL,st:"s",w:0.75,mk:c=>({mode:"rise",fl:c.here,al:[-8,-3,3,8],off:[6,9],hs:[1.4],rise:9.5,fill:0.34,fmin:8,fmax:38,pan:0.09,
       bias:(q,a,of,h)=>-0.10*Math.max(0,dist2(q,c.PM)-22)})},
