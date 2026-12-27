@@ -70,7 +70,7 @@ void main(){
     float a=k*2.39996323+rot+big*1.3, r=sqrt(k/6.0);
     vec2 uv=vUv+vec2(cos(a),sin(a))*r*rad;
     vec3 V=vpos(uv,zat(uv))-P; float vv=dot(V,V), r2=R*R;
-    ao+=max(dot(V,N)-mix(0.001+0.0006*z0,0.003+0.0012*z0,big),0.0)/(vv+0.02*r2)*(1.0-smoothstep(r2,4.0*r2,vv))*R*mix(1.1,1.0,big);   /* (the bias: twice the half-float depth's step at that distance) */
+    ao+=max(dot(V,N)-mix(0.001+0.0006*z0,0.003+0.0012*z0,big),0.0)/(vv+0.02*r2)*(1.0-smoothstep(r2,4.0*r2,vv))*R*mix(1.35,1.0,big);   /* (the bias: twice the half-float depth's step at that distance) */
   }
   ao=clamp(1.0-uAo.w*ao/12.0,0.0,1.0);
   /* where the key light falls the ground is lit by it, and the occlusion only takes the sky's share: a sunny rut wall stays bright, its shaded foot and the ground under a bike go dark */
@@ -83,7 +83,7 @@ void main(){
       lit+=step(zb,unpackRGBAToDepth(textureLod(tShadow,sc.xy+uShadowT*vec2(0.5,-0.5),0.0)));
       lit+=step(zb,unpackRGBAToDepth(textureLod(tShadow,sc.xy+uShadowT*vec2(-0.5,0.5),0.0)));
       lit+=step(zb,unpackRGBAToDepth(textureLod(tShadow,sc.xy+uShadowT*vec2(0.5,0.5),0.0)));
-      ao=mix(ao,1.0,0.85*lit*0.25*smoothstep(0.0,0.3,nlk));
+      ao=mix(ao,1.0,0.6*lit*0.25*smoothstep(0.0,0.3,nlk));
     }
   }
   /* the contact shadows: a short ray toward the key; a thing up to uCs.y thick in front of the ray's point shades the pixel (softer the farther along the ray it is) */
@@ -110,10 +110,11 @@ precision highp float;
 uniform sampler2D tAo; uniform sampler2D tHalf; uniform vec2 uStep;
 varying vec2 vUv;
 float lu(vec3 c){ return dot(c,vec3(0.2126,0.7152,0.0722)); }
-void main(){
+void main(){   /* (one pass, 13 taps out to two texels: the cross, the diagonals and the cross at two) */
   vec4 h0=textureLod(tHalf,vUv,0.0); float z0=abs(h0.a), l0=lu(h0.rgb); vec2 acc=textureLod(tAo,vUv,0.0).rg; float ws=1.0, tol=0.035*z0+0.03;
-  for(int i=-2;i<=2;i++){ if(i==0) continue; vec2 uv=vUv+uStep*float(i); vec4 h=textureLod(tHalf,uv,0.0); float z=abs(h.a), lt=lu(h.rgb), dl=abs(lt-l0)/(max(lt,l0)+0.02);
-    float w=exp(-float(i*i)*0.32)*max(0.0,1.0-abs(z-z0)/tol)*exp(-dl*dl*4.0); acc+=textureLod(tAo,uv,0.0).rg*w; ws+=w; }   /* (and by the colour: a crumb's lit face and the shade beside it at the same depth do not mix) */
+  for(int i=0;i<12;i++){ float fi=float(i); vec2 o=i<4?vec2(i==0?1.0:i==1?-1.0:0.0,i==2?1.0:i==3?-1.0:0.0):i<8?vec2(mod(fi,2.0)<0.5?1.0:-1.0,fi<6.0?1.0:-1.0):2.0*vec2(i==8?1.0:i==9?-1.0:0.0,i==10?1.0:i==11?-1.0:0.0);
+    vec2 uv=vUv+o*uStep; vec4 h=textureLod(tHalf,uv,0.0); float z=abs(h.a), lt=lu(h.rgb), dl=abs(lt-l0)/(max(lt,l0)+0.02);
+    float w=exp(-dot(o,o)*0.32)*max(0.0,1.0-abs(z-z0)/tol)*exp(-dl*dl*4.0); acc+=textureLod(tAo,uv,0.0).rg*w; ws+=w; }   /* (by the depth and by the colour: a crumb's lit face and the shade beside it at the same depth do not mix) */
   gl_FragColor=vec4(acc/ws,1.0,1.0);
 }`;
 
@@ -158,11 +159,11 @@ void main(){
   if(uDof.x>0.002){
     float c0=coc(z0)*uDof.x;
     if(c0>0.01||uDof.z>0.0){
-      float rot=ign(gl_FragCoord.xy)*6.2831853; vec3 acc=h0.rgb; float ws=1.0;
-      for(int i=0;i<16;i++){
-        float fi=float(i)+0.5, r=sqrt(fi/16.0), a=fi*2.39996323+rot;
+      vec3 acc=h0.rgb; float ws=1.0;
+      for(int i=0;i<24;i++){   /* (24 taps on a fixed golden spiral: no per-pixel dither, so no crosshatch and no speckle in a soft background) */
+        float fi=float(i)+0.5, r=sqrt(fi/24.0), a=fi*2.39996323;
         vec4 t=textureLod(tHalf,vUv+vec2(cos(a),sin(a))*r*uDof.w*max(c0,0.25*uDof.z)*uTexel,0.0); float zt=abs(t.a), ct=coc(zt)*uDof.x;
-        float cr=zt<z0?ct:c0, w=clamp((cr-r)/0.2+1.0,0.0,1.0)*(t.a<0.0&&z0>uDof.y*1.15?0.0:1.0);   /* (a far pixel takes nothing of the sharp chased rider in front of it: no ghost round him) */
+        float cr=zt<z0?ct:c0, w=clamp((cr-r)*8.0+0.5,0.0,1.0)*(t.a<0.0&&z0>uDof.y*1.15?0.0:1.0);   /* (a sharp thing in front gives the soft background behind it nothing: no halo round a rider) */
         vec3 tc=min(t.rgb,vec3(3.0)); w*=1.0+min(dot(tc,vec3(0.2126,0.7152,0.0722)),3.0)*0.06;
         acc+=tc*w; ws+=w;
       }
@@ -219,14 +220,15 @@ void main(){
   float dep=texture2D(tDepth,vUv).x, z=dep>=0.9999999?uFar:-perspectiveDepthToViewZ(dep,uNear,uFar);
   /* the half-size layers (the lens, the contact shadows and the occlusion) are put in from the four half-size texels round this pixel, each by how near its depth is to this pixel's own:
      no halo along an outline (a blurred background never takes the sharp rider's colour in front of it, a shadow never crosses onto him) */
-  vec4 hw4=vec4(0.0); vec2 hb=vec2(0.0);
+  vec4 hw4=vec4(0.0); vec2 hb=vec2(0.0); float hz=1.0, kLens=0.0;
   if(uOn.x>0.5||uOn.y>0.5){ vec2 hp=vUv*uHSize-0.5, f=hp-floor(hp); hb=floor(hp);
-    float l0=lm(c);
+    float l0=lm(c); hz=0.0;
     for(int j=0;j<4;j++){ vec2 o=vec2(float(j-2*(j/2)),float(j/2)); vec4 hh=textureLod(tHalf,(hb+o+0.5)/uHSize,0.0); float zh=abs(hh.a), lt=lm(hh.rgb), dl=abs(lt-l0)/(max(lt,l0)+0.02);
-      hw4[j]=(o.x>0.5?f.x:1.0-f.x)*(o.y>0.5?f.y:1.0-f.y)*max(0.002,1.0-abs(zh-z)/(0.05*z+0.03))*max(0.02,exp(-dl*dl*3.0)); }   /* (by the depth and by the colour: no shade crosses onto a lit crumb) */
+      float bl=(o.x>0.5?f.x:1.0-f.x)*(o.y>0.5?f.y:1.0-f.y), dm=max(0.0,1.0-abs(zh-z)/(0.05*z+0.03)); hz+=bl*dm;
+      hw4[j]=bl*max(0.002,dm)*max(0.02,exp(-dl*dl*3.0)); }   /* (by the depth and by the colour: no shade crosses onto a lit crumb) */
     hw4/=max(hw4.x+hw4.y+hw4.z+hw4.w,1e-6); }
   if(uOn.y>0.5){ vec4 fx=vec4(0.0); for(int j=0;j<4;j++){ vec2 o=vec2(float(j-2*(j/2)),float(j/2)); fx+=textureLod(tFx,(hb+o+0.5)/uHSize,0.0)*hw4[j]; }
-    float kd=uDof.x>0.002?smoothstep(0.03,0.45,coc(z)*uDof.x):0.0, k=max(kd,fx.a*step(0.5,s0.a)); if(k>0.001) c=mix(c,fx.rgb,k); }
+    float kd=uDof.x>0.002?smoothstep(0.03,0.45,coc(z)*uDof.x):0.0, k=max(kd,fx.a*step(0.5,s0.a))*smoothstep(0.05,0.4,hz); if(k>0.001) c=mix(c,fx.rgb,k); kLens=k; }   /* (a pixel none of whose four half-size texels lies at its own depth, a thin edge of the background between a rider's arm and his body, stays sharp: it would take the rider's colour) */
   if(uOn.x>0.5&&dep<0.9999999){
     vec2 a=vec2(0.0); for(int j=0;j<4;j++){ vec2 o=vec2(float(j-2*(j/2)),float(j/2)); a+=textureLod(tAo,(hb+o+0.5)/uHSize,0.0).rg*hw4[j]; }
     if(uDbg>0.5){ gl_FragColor=vec4(a.r,a.g,min(a.r,a.g),1.0); return; }
@@ -246,10 +248,11 @@ void main(){
       c+=vec3(0.020,0.026,0.062)*exp(-max(dir.y,0.0)*7.0)*uHazeI;
     }
   }
-  if(uClar>0.001&&uTone.x>0.5){ /* CLARITY (r3d-lead-post.js, the same lines): the crumbs, folds and ruts keep their fine contrast through the grade */
-    vec2 t=uTexel*2.0; vec3 cc=cmp(c);
+  if(uClar>0.001&&uTone.x>0.5&&kLens<0.98){ /* CLARITY (r3d-lead-post.js, the same lines): the crumbs, folds and ruts keep their fine contrast through the grade; the detail is the scene's own
+       (the pixel as drawn against its neighbours as drawn: the dust and the shade put in above are no detail, and lifted the whole picture), none where the lens has softened the pixel */
+    vec2 t=uTexel*2.0; vec3 cc=cmp(texture2D(tScene,vUv).rgb);
     vec3 nb=0.25*(cmp(texture2D(tScene,vUv+vec2(t.x,0.0)).rgb)+cmp(texture2D(tScene,vUv-vec2(t.x,0.0)).rgb)+cmp(texture2D(tScene,vUv+vec2(0.0,t.y)).rgb)+cmp(texture2D(tScene,vUv-vec2(0.0,t.y)).rgb));
-    vec3 d=clamp(cc-nb,vec3(-0.12),vec3(0.12)); float k=uClar*(1.0-smoothstep(0.55,0.85,lm(cc)));
+    vec3 d=clamp(cc-nb,vec3(-0.12),vec3(0.12)); float k=uClar*(1.0-smoothstep(0.55,0.85,lm(cc)))*(1.0-kLens);
     c+=unc(min(max(cc+d*k,vec3(0.0)),vec3(0.99)))-unc(min(cc,vec3(0.99))); }
   if(uOn.z>0.5) c+=texture2D(tGlow,vUv).rgb*uMix.z;
   /* THE FILM: the Fire TV's own curve (r3d-look.js FILM_FS), then the glass of the TV picture: the lamps' veil, the vignette, a breath of grain */
@@ -270,7 +273,7 @@ void main(){
 }`;
 
 export function createPhonePost(renderer,f0){
-  const F0=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:1.35,bloomKnee:0.45,glowK:0.6,dof:true,aa:"fxaa",vignette:0.3,grain:0.03,exposure:null,tone:"lead",grade:1,sat:1.0,contrast:0.30,clarity:0.45,ao:1,aoR:0.6,aoR2:0.14,aoFar:36,aoK:1.15,cs:1,csLen:0.45,csThick:0.32,csK:0.42,night:true,aoDebug:false},f0||{});
+  const F0=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:2.2,bloomKnee:0.6,glowK:0.3,dof:true,aa:"fxaa",vignette:0.3,grain:0.03,exposure:null,tone:"lead",grade:1,sat:1.0,contrast:0.30,clarity:0.45,ao:1,aoR:0.6,aoR2:0.14,aoFar:36,aoK:1.15,cs:1,csLen:0.45,csThick:0.32,csK:0.55,night:true,aoDebug:false},f0||{});
   const KEY=F0.key||new THREE.Vector3(0.5,0.8,0.3);
   const P={flags:F0,dead:false,phone:true,dbg:null}, PS=createPhoneShadow();
   const fsGeo=new THREE.BufferGeometry(); fsGeo.setAttribute("position",new THREE.Float32BufferAttribute([-1,3,0,-1,-1,0,3,-1,0],3)); fsGeo.setAttribute("uv",new THREE.Float32BufferAttribute([0,2,0,0,2,0],2));
@@ -288,8 +291,8 @@ export function createPhonePost(renderer,f0){
   const mPack=mk(PACK_FRAG,own(["tScene","tDepth","uTexel","uNear","uFar"]));
   U.uUpV={value:new THREE.Vector3(0,1,0)}; U.tShadow={value:null}; U.uShadowM={value:new THREE.Matrix4()}; U.uShadowT={value:new THREE.Vector2(1/1024,1/1024)}; U.uShOn={value:0};
   const mContact=mk(CONTACT_FRAG,own(["tHalf","uHTexel","uProjInv","uKeyV","uAo","uCs","tShadow","uShadowM","uCamWorld","uShadowT","uShOn","uUpV","tDepth","uNear","uFar"]));
-  const eU1=own(["tHalf"]), eU2=own(["tHalf"]); eU1.tAo={value:null}; eU1.uStep={value:new THREE.Vector2()}; eU2.tAo={value:null}; eU2.uStep={value:new THREE.Vector2()};
-  const mEdgeX=mk(EDGE_FRAG,eU1), mEdgeY=mk(EDGE_FRAG,eU2);
+  const eU1=own(["tHalf"]); eU1.tAo={value:null}; eU1.uStep={value:new THREE.Vector2()};
+  const mEdgeX=mk(EDGE_FRAG,eU1);
   const mGPre=mk(GPRE_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()},uThresh:U.uThresh,uKnee:U.uKnee});
   const mGDown=mk(GDOWN_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()}});
   const mGUp=mk(GUP_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()},uGain:{value:1}},{transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendEquation:THREE.AddEquation});
@@ -308,7 +311,7 @@ export function createPhonePost(renderer,f0){
     rtScene=rt(W,H,{depthBuffer:true,depthTexture:depthTex});
     rtHalf=rt(hw,hh); rtFx=rt(hw,hh);
     rtAo=rt(hw,hh,{type:THREE.UnsignedByteType}); rtAo2=rt(hw,hh,{type:THREE.UnsignedByteType});
-    let gw=hw, gh=hh; for(let k=0;k<3;k++){ glow.push(rt(gw,gh)); gw=Math.max(2,Math.ceil(gw/2)); gh=Math.max(2,Math.ceil(gh/2)); }   /* (half, quarter, eighth: the glow's two steps) */
+    let gw=hw, gh=hh; for(let k=0;k<2;k++){ glow.push(rt(gw,gh)); gw=Math.max(2,Math.ceil(gw/2)); gh=Math.max(2,Math.ceil(gh/2)); }   /* (half and quarter: the glow's step down and back) */
   }
   function pass(mat,target){ fsMesh.material=mat; renderer.setRenderTarget(target); renderer.render(fsScene,fsCam); }
   function src(mat,tex,w,h){ mat.uniforms.tSrc.value=tex; mat.uniforms.uTexel.value.set(1/w,1/h); }
@@ -327,7 +330,8 @@ export function createPhonePost(renderer,f0){
     /* (the focus: the farthest rider in the view (race3d.js subjectDist, P.setBand) and a little more: every rider sharp, what lies behind them soft) */
     const sub=lensD>0?lensD:dofFocus, far=bandFar>0?Math.min(Math.max(bandFar,sub),sub*1.6+6):sub, amt=longAmt, near=0, foc=far*1.04+2.5; bandFar=0;   /* (the owner's brief: depth of field only when the camera is long; the close chase stays sharp. The riders round the subject (up to 1.6 times as far) are sharp too) */
     dofNow+=(amt-dofNow)*0.35; focusNow=foc;
-    U.uDof.value.set(dofNow>0.004?dofNow:0,focusNow,near,0.0075*hh*(1+longK)*Math.min(1,32/Math.max(8,sub)));   /* (the blur at infinity of a real lens: the longer the lens, the more; the farther its subject, the less: an overview stays sharp) */
+    const tq=Math.tan(Math.max(1,fov)*Math.PI/360), rInf=Math.min(2.2,0.0007*hh/(tq*tq*Math.max(8,sub)));   /* (the blur at infinity of a real lens on a television camera that holds the rider the same size: a long lens, a far subject. In half-size pixels, at most 2.2: the crowd soft, never a smear) */
+    U.uDof.value.set(dofNow>0.004&&rInf>0.35?dofNow:0,focusNow,near,rInf);
     U.uMB.value=F.motionBlur>0?Math.min(1,F.motionBlur)*mbAmt*0.55:0; U.uPrevVP.value.copy(prevVP);
     const aoOn=F.ao>0&&aoWant, lensOn=U.uDof.value.x>0.002||U.uMB.value>0.001, glowOn=F.bloom>0, hazeOn=F.haze>0;
     let n=1;
@@ -335,21 +339,18 @@ export function createPhonePost(renderer,f0){
     if(aoOn){
       const kl0=PS.light(); if(kl0&&kl0.target){ V3.subVectors(kl0.position,kl0.target.position); if(V3.lengthSq()<1e-6) V3.copy(KEY); } else V3.copy(KEY);   /* (the key light's own direction this frame) */
       V3.normalize().transformDirection(cam.matrixWorldInverse); U.uKeyV.value.copy(V3); U.uUpV.value.set(0,1,0).transformDirection(cam.matrixWorldInverse);
-      U.uAo.value.set(F.aoR,F.aoR2,F.aoFar,F.aoK); U.uCs.value.set(F.csLen,F.csThick,F.csK,F.cs>0?1:0);
+      U.uAo.value.set(F.aoR,F.aoR2,F.aoFar*Math.min(4.5,Math.max(1,0.466/tq)),F.aoK);   /* (a long lens magnifies: the shade under a bike 80 m away is as large in the picture as under one at 18 m through a 50-degree lens) */ U.uCs.value.set(F.csLen,F.csThick,F.csK,F.cs>0?1:0);
       const kl=PS.light(), sm=kl&&kl.shadow&&kl.shadow.map; U.uShOn.value=sm&&F.aoLit!==false&&renderer.shadowMap.enabled?1:0;
       if(U.uShOn.value){ U.tShadow.value=sm.texture; U.uShadowM.value.copy(kl.shadow.matrix); U.uShadowT.value.set(1/sm.width,1/sm.height); } else U.tShadow.value=null;
       pass(mContact,rtAo);
-      eU1.tAo.value=rtAo.texture; eU1.uStep.value.set(1/hw,0); pass(mEdgeX,rtAo2);
-      eU2.tAo.value=rtAo2.texture; eU2.uStep.value.set(0,1/hh); pass(mEdgeY,rtAo); U.tAo.value=rtAo.texture; n+=3;
+      eU1.tAo.value=rtAo.texture; eU1.uStep.value.set(1/hw,1/hh); pass(mEdgeX,rtAo2); U.tAo.value=rtAo2.texture; n+=2;
     }
     if(glowOn){
       U.uThresh.value=F.bloomThreshold; U.uKnee.value=F.bloomKnee;
       src(mGPre,rtHalf.texture,hw,hh); pass(mGPre,glow[0]);
       src(mGDown,glow[0].texture,glow[0].width,glow[0].height); pass(mGDown,glow[1]);
-      src(mGDown,glow[1].texture,glow[1].width,glow[1].height); pass(mGDown,glow[2]);
-      src(mGUp,glow[2].texture,glow[2].width,glow[2].height); mGUp.uniforms.uGain.value=0.9; pass(mGUp,glow[1]);
-      src(mGUp,glow[1].texture,glow[1].width,glow[1].height); mGUp.uniforms.uGain.value=1.0; pass(mGUp,glow[0]);
-      U.tGlow.value=glow[0].texture; n+=5;
+      src(mGUp,glow[1].texture,glow[1].width,glow[1].height); mGUp.uniforms.uGain.value=1.0; pass(mGUp,glow[0]);   /* (two levels: a tight halo round a lamp, never a blown blob) */
+      U.tGlow.value=glow[0].texture; n+=3;
     }
     if(lensOn){ lU.uTexel.value.set(1/hw,1/hh); pass(mLens,rtFx); U.tFx.value=rtFx.texture; n++; }
     U.uOn.value.set(aoOn?1:0,lensOn?1:0,glowOn?1:0,hazeOn?1:0);
@@ -372,6 +373,6 @@ export function createPhonePost(renderer,f0){
   P.setAo=function(){ };   /* (r3d-look.js asks for the lead's contact shadows only when a subject is near; the phone's picture keeps its own on every shot: the ladder's cut is flags.ao = 0) */
   P.setMotion=function(prev){ prevVP.copy(prev); mbAmt=1; };   /* (a cut passes the camera's own matrix: no motion. The amount r3d-look.js gives is the lead's near-lens share: the phone's pan blur is the whole frame's, the chased rider masked) */
   P.info=function(){ const F=F0; return {w:W,h:H,passes:lastPasses,targets:rtScene?6+glow.length:0,dof:true,depth:true,aa:F.aa,msaa:0,bloom:F.bloom>0,half:true,ao:F.ao>0,fmt:"rgba16f",ldr:false,phone:true,lens:+dofNow.toFixed(2),focus:+focusNow.toFixed(1),pcss:PS.info()}; };
-  P.dispose=function(){ P.dead=true; PS.off(); free(); [mPack,mContact,mEdgeX,mEdgeY,mGPre,mGDown,mGUp,mLens,mFinal].forEach(m=>m.dispose()); fsGeo.dispose(); };
+  P.dispose=function(){ P.dead=true; PS.off(); free(); [mPack,mContact,mEdgeX,mGPre,mGDown,mGUp,mLens,mFinal].forEach(m=>m.dispose()); fsGeo.dispose(); };
   return P;
 }
