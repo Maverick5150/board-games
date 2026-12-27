@@ -340,11 +340,7 @@ export function createPhonePost(renderer,f0){
   P.setDof=function(amount,focus){ dofAmt=amount||0; dofFocus=Math.max(0.5,focus||8); };
   P.setLens=function(d){ lensD=d>0?d:0; };   /* the distance to the rider the picture is about (0 = none): the focus of a long lens */
   P.setAo=function(){ };   /* (r3d-look.js asks for the lead's contact shadows only when a subject is near; the phone's picture keeps its own on every shot: the ladder's cut is flags.ao = 0) */
-<<<<<<< HEAD
   P.setMotion=function(prev,_,dt){ prevVP.copy(prev); mbAmt=dt>0?Math.min(1,0.017/dt):1; };   /* (the shutter stays the same whatever the frame rate: a phone that draws 25 pictures a second smeared the track more than twice as far as one that draws 60) */   /* (a cut passes the camera's own matrix: no motion. The amount r3d-look.js gives is the lead's near-lens share: the phone's pan blur is the whole frame's, the chased rider masked) */
-=======
-  P.setMotion=function(prev){ prevVP.copy(prev); mbAmt=1; };   /* (a cut passes the camera's own matrix: no motion. The amount r3d-look.js gives is the lead's near-lens share: the phone's pan blur is the whole frame's, the chased rider masked) */
->>>>>>> origin/main
   P.info=function(){ const F=F0; return {w:W,h:H,passes:lastPasses,targets:rtScene?6+glow.length:0,dof:true,depth:true,aa:F.aa,msaa:0,bloom:F.bloom>0,half:true,ao:F.ao>0,fmt:"rgba16f",ldr:false,phone:true,lens:+dofNow.toFixed(2),focus:+focusNow.toFixed(1)}; };
   P.dispose=function(){ P.dead=true; free(); [mPack,mContact,mEdgeX,mEdgeY,mGPre,mGDown,mGUp,mLens,mFinal].forEach(m=>m.dispose()); fsGeo.dispose(); };
   return P;
