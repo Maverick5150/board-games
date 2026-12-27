@@ -34,6 +34,18 @@ float apN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
 /* the same on a sheet: four corners instead of eight, one multiply each (the plain-light tier) */
 float apH2(vec2 p){ uvec2 q=uvec2(ivec2(p)+ivec2(32768)); uint h=(q.x*1597334677u)^(q.y*3812015801u); h^=h>>15; h*=2246822519u; return float((h>>8)&65535u)*1.52590e-5; }
 float apN2(vec2 x){ vec2 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(apH2(i),apH2(i+vec2(1,0)),f.x),mix(apH2(i+vec2(0,1)),apH2(i+vec2(1,1)),f.x),f.y); }
+/* round splashes of thrown dirt on a sheet in metres (number 5 work): one splash a cell at most, its centre and size from an integer hash, the 4 nearest cells looked at; the edge is soft over edge metres (3 to 5 mm), the rim of
+   the lump lit on its upper side and dark on its lower: x = how much of the pixel is mud, y = 0..1 lit side, z = which kind (wet dark .. dry tan) */
+uint apHu(vec2 p){ uvec2 q=uvec2(ivec2(p)+ivec2(32768)); uint h=(q.x*1597334677u)^(q.y*3812015801u); h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return h; }
+vec3 apSplash(vec2 p,float cell,float cover,float rmax,float edge,float seed){
+  vec2 g=p/cell+seed*17.3; vec2 i=floor(g), f=g-i; vec2 o=step(vec2(0.5),f)*2.0-1.0; vec3 r=vec3(0.0);
+  for(int k=0;k<4;k++){ vec2 d=vec2(float(k&1),float(k>>1))*o; uint h=apHu(i+d);
+    float r1=float(h&255u)*0.00392157;
+    if(r1<cover){ float rr=float((h>>8)&255u)*0.00392157, rx=float((h>>16)&255u)*0.00392157, ry=float(h>>24)*0.00392157;
+      vec2 q=f-d-vec2(0.28+0.44*rx,0.28+0.44*ry); float L=length(q)*cell, rm=rmax*cell*(0.35+0.65*rr)*(1.0+0.13*sin(q.x*cell*430.0+rx*9.0)+0.11*sin(q.y*cell*510.0+ry*7.0));
+      float m=smoothstep(rm+0.5*edge,rm-0.5*edge,L);
+      if(m>r.x){ r.x=m; r.y=clamp(0.5-0.5*dot(q,vec2(0.6,0.8))*cell/max(rm,1e-4)+0.18*(1.0-L/max(rm,1e-4)),0.0,1.0); r.z=rx; } } }
+  return r; }
 float apBand(float d,float a,float b,float fw){ return smoothstep(a-fw,a+fw,d)*(1.0-smoothstep(b-fw,b+fw,d)); }
 /* one read of the atlas: reg = the region in its cell (px), q = the place in it (0..1), d = atlas px a screen pixel, lay = the layout */
 vec4 apTex(vec4 reg,vec2 q,float d,int lay){ vec2 e=min(vec2(0.5*d),reg.zw*0.45), px=reg.xy+clamp(q*reg.zw,e,reg.zw-e)+${f2(CELL)}*vec2(float(lay-(lay/${COLS})*${COLS}),float(lay/${COLS})); return textureLod(uGear,px*vec2(${(1/(CELL*COLS)).toFixed(9)},${(1/(CELL*ROWS)).toFixed(9)}),log2(d)+uGearL); }
@@ -50,7 +62,7 @@ const AP_FS_COLOR=`
   vec3 P=vApP, T=vApT; vec4 A=vApA; vec3 vc=diffuseColor.rgb; float part=vApI.x, mud=vApI.y; int sty=int(vApI.z+0.5);
   float fw=clamp(fwidth(P.y)*1.2,0.0012,0.02);
   vec3 dPx=dFdx(P), dPy=dFdy(P); float mpp=sqrt(max(length(dPx)*length(dPy),1e-12)), dd=clamp(mpp*210.0,1.0,8.0);   /* metres of the rest pose a pixel -> px of the atlas a pixel */
-  vec3 c=vc, C1=T, C2=A.xyz, C3=vApC; int lay=sty&15, hel=(sty>>4)&15, bt=(sty>>8)&3, hp=(sty>>10)&3; float az=abs(P.z);
+  vec3 c=vc, C1=T, C2=A.xyz, C3=vApC; int lay=sty&15, hel=(sty>>4)&15, bt=(sty>>8)&3, hp=(sty>>10)&3; float az=abs(P.z); float nA=0.0;
   vec3 HA=hp==0?C1:(hp==1?C2:C3), HB=hp==0?C2:C1, HC=hp==2?C2:C3; float dk=1.0-smoothstep(0.02,0.09,max(max(vc.r,vc.g),vc.b));   /* (the modelled dark parts stay: vents, the padding, the sole) */
   #ifndef MX_APPAREL_HELMET
    if(part<0.5){ bool bk=P.x<0.008; vec2 q=vec2(bk?0.5+P.z/${f2(MAP.JW)}:0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)});
@@ -59,7 +71,7 @@ const AP_FS_COLOR=`
      c=apCloth(gJ,C1,C2,C3,vApD*(bk?-0.8:2.0));
      vec2 n=bk?vec2(0.5+P.z/${f2(NUMB.BW*2)},(P.y-${f2(NUMB.BY)})/${f2(NUMB.BH)}):vec2(0.5-P.z/${f2(NUMB.FW*2)},(P.y-${f2(NUMB.FY)})/${f2(NUMB.FH)}*${f2(NUMB.FV)});
      if(n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<(bk?0.99:${f2(NUMB.FV)})){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z*(bk?${f2(1/(NUMB.BW*2))}:${f2(1/(NUMB.FW*2))}),1.0)));
-       float fold=0.80+0.20*smoothstep(0.0,0.5,dot(c,vec3(0.5))); c=mix(c,t.rgb*0.80*fold,t.a); }
+       float fold=0.80+0.20*smoothstep(0.0,0.5,dot(c,vec3(0.5))); c=mix(c,t.rgb*0.80*fold,t.a); nA=smoothstep(0.05,0.55,t.a); }
      apGl=0.030; apGp=7.0; }
    else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; vec4 gS=apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay);
      if(a<0.07||a>0.93){ float t=0.5*(a<0.5?1.0-a/0.07:(a-0.93)/0.07); gS=mix(gS,apTex(${v4(REG.SL)},vec2(a<0.5?a+1.0:a-1.0,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),t); }   /* number 30f: the sleeve's back seam: the two edges of the picture meet softly */
@@ -69,56 +81,85 @@ const AP_FS_COLOR=`
    else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5; if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
      bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
    else if(part<4.5){ float a=atan(P.x-0.010,az-0.095)*0.1591549+0.5; vec3 W=vec3(0.80,0.81,0.83), K=vec3(0.030,0.031,0.036);
-     vec3 m=bt==0?W:(bt==1?K*2.0:(bt==2?C3:W)), e=bt==0?vec3(0.46,0.47,0.50):(bt==1?vec3(0.17,0.175,0.19):(bt==2?W:C2));
+     vec3 m=bt<2?vec3(0.0125,0.0112,0.0112):(bt==2?C3:W), e=bt<2?vec3(0.0065,0.0058,0.0058):(bt==2?W:C2);   /* number 5: boots #1c1a1a, the light buckles and trim are the atlas's white */
      float vk=smoothstep(0.05,0.20,max(max(vc.r,vc.g),vc.b)); c=mix(vc,apMix(apTex(${v4(REG.BT)},vec2(a,(${f2(MAP.BT)}-P.y)/${f2(MAP.BH)}),dd,lay),m,e,C3),vk); apGl=0.16*vk; apGp=26.0; }
-   else if(part<5.5) c=vc;
+   else if(part<5.5){ c=vc;
+     if(P.x>0.085&&P.y>0.610&&P.y<0.736&&az<0.105){   /* number 5: THE FACE in the helmet's shade: cheeks, a nose with its shadow under it, the line of the mouth (what the goggles and the chin bar leave open is a hand's width) */
+       float fy=P.y-0.652;
+       float nose=smoothstep(0.019,0.004,az)*smoothstep(0.668,0.690,P.y);                       /* the bridge: a light ridge */
+       float nsh=smoothstep(0.038,0.010,az)*smoothstep(0.676,0.660,P.y)*smoothstep(0.640,0.652,P.y);   /* the shadow under the nose */
+       float cheek=smoothstep(0.020,0.050,az)*smoothstep(0.700,0.668,P.y)*(1.0-smoothstep(0.080,0.100,az));
+       float mouth=smoothstep(0.0035,0.0,abs(P.y-0.6555-0.010*az*az*40.0))*smoothstep(0.036,0.018,az)*smoothstep(0.640,0.650,P.y);
+       vec3 sk=vc*0.70; sk=mix(sk,sk*vec3(1.18,0.92,0.84),cheek*0.55); sk*=1.0+0.55*nose; sk*=1.0-0.65*nsh; sk=mix(sk,vec3(0.012,0.006,0.006),mouth*0.6);
+       sk*=mix(1.0,0.55,smoothstep(0.700,0.735,P.y));   /* under the goggles' frame and the visor: dark */
+       float lit=0.34+0.66*smoothstep(0.640,0.700,P.y); c=sk*lit; apRo=0.7; } }
    else
   #endif
    if(part<6.5){ vec3 d=normalize(P-vec3(0.020,0.742,0.0)); float r=sqrt(max(0.0,1.0-abs(d.z))); vec2 q=0.5+0.5*r*normalize(vec2(d.x,-d.y)+1e-5);
      c=mix(apMix(apTex(${v4(REG.HE)},q,dd,hel),HA,HB,HC),vc,dk); apGl=0.95; apGp=120.0; }   /* number 30i: clear lacquer, a hard highlight */
    else if(part<7.5){ c=mix(apMix(apTex(${v4(REG.VI)},vec2(0.5+P.z*4.1,(0.295-P.x)/0.20),dd,hel),HA,HB,HC),vc,dk); apGl=0.30; apGp=44.0; }
    else if(part<8.5){ float a=atan(az,P.x-0.02)*0.3183099; if(P.z>0.0) a=1.0-a; c=apMix(apTex(${v4(REG.ST)},vec2(a,(0.7715-P.y)/0.0405),dd,hel),HA,HB,HC); }
-   else if(part<9.5){ float g=clamp((P.y-0.712)/0.075,0.0,1.0); int k=(sty>>5)&3;   /* the lens: a mirror (orange, blue, green or red): the ground in its lower half, a bright band of sky */
+   else if(part<9.5){ float g=clamp((P.y-0.712)/0.075,0.0,1.0); int k=(sty>>5)&3;   /* the lens (number 5): nearly black, a quarter of the team's colour, a tint of the mirror; the horizon it mirrors (dirt below, sky above) and one of SIX reflections a rider has of his own */
      vec3 t=k==0?vec3(0.95,0.34,0.03):(k==1?vec3(0.05,0.30,0.95):(k==2?vec3(0.10,0.75,0.35):vec3(0.90,0.08,0.16))); float b=smoothstep(0.50,0.62,g)*(1.0-smoothstep(0.80,0.98,g)*0.6);
-     c=t*(0.10+0.30*g)+mix(t,vec3(0.9),0.45)*b*(0.35+0.40*smoothstep(-0.02,0.09,P.z*(sty>127?1.0:-1.0)));
-     c=mix(c,t*vec3(0.30,0.20,0.14)+0.02,(1.0-smoothstep(0.52,0.68,g))*0.62);   /* number 30g: the lower half mirrors the dirt, the upper half the sky, a hard horizon between */
-     c+=vec3(0.85,0.9,1.0)*smoothstep(0.10,0.0,abs(P.z*11.0-(P.y-0.712)*10.0-0.30))*0.55;   /* a glint streak across the lens */
+     float zz=P.z*(sty>127?1.0:-1.0), yy=P.y-0.712; int rv=int(fract(vApI.w*0.6180339+0.37)*6.0);
+     c=vec3(0.008,0.010,0.015)+C1*0.025+t*(0.012+0.050*g);
+     float refl=0.0;
+     if(rv==0) refl=b*(0.22+0.30*smoothstep(-0.02,0.09,zz));                                                   /* a hard horizon, sky above */
+     else if(rv==1) refl=smoothstep(0.045,0.0,abs(zz*9.0-yy*8.0-0.30))*0.9;                                   /* one long slanting streak */
+     else if(rv==2) refl=smoothstep(0.022,0.008,length(vec2(zz-0.040,yy-0.050)))*1.3+smoothstep(0.016,0.006,length(vec2(zz+0.045,yy-0.058)))*0.9;   /* two lamp heads */
+     else if(rv==3) refl=smoothstep(0.012,0.0,abs(length(vec2(zz*0.7,yy-0.012))-0.060))*step(0.025,yy)*1.0+0.12*g*g;    /* a bright upper arc */
+     else if(rv==4) refl=smoothstep(0.016,0.0,abs(zz+0.062-yy*0.4))*0.9*step(0.0,yy+0.02)+0.10*b;                     /* a vertical glint at the edge */
+     else refl=0.16*smoothstep(0.35,1.0,g)*(0.6+0.4*smoothstep(-0.09,0.09,zz))+smoothstep(0.014,0.0,abs(yy-0.056+zz*0.25))*0.55;   /* a soft gradient with a pale band */
+     c+=mix(t,vec3(0.9),0.55)*refl*0.62;
+     c=mix(c,t*vec3(0.30,0.20,0.14)*0.45+0.012,(1.0-smoothstep(0.52,0.68,g))*0.55*smoothstep(0.0,0.4,g+0.3));   /* the lower half mirrors the dirt */
      c*=1.0-0.65*smoothstep(0.018,0.0,abs(P.z))*(1.0-smoothstep(0.1,0.35,g));   /* the nose cut */
      apGl=1.1; apGp=90.0; }
    else if(part<10.5){ c=mix(apMix(apTex(${v4(REG.CH)},vec2((P.x-0.02)*5.0,(0.702-P.y)*10.0),dd,hel),HA,HB,HC),vc,dk); apGl=0.40; apGp=60.0; }
    else c=mix(mix(vec3(0.020),HB*0.55,0.55),vc,dk);   /* number 30g: the goggle frame in the team's second colour, not grey */
   #ifndef MX_APPAREL_HELMET
    if(part<1.5) c*=mix(1.0,vc.r,0.95); else if(part>2.5&&part<3.5) c*=min(vc.r*2.17,1.0);   /* number 30f: the shade baked into the vertex colours */
-   if(part>3.5&&part<4.5) c=mix(c,vec3(0.150,0.100,0.062),0.10+0.26*smoothstep(-0.72,-0.96,P.y));   /* (nobody's boots are clean, not even on the gate) */
+   if(part>3.5&&part<4.5) c=mix(c,vec3(0.150,0.100,0.062),0.03+0.10*smoothstep(-0.72,-0.96,P.y));   /* (nobody's boots are clean, not even on the gate) */
   #endif
-  float wgt=1.0;   /* where the dirt lands: the boots and the shins first, then the seat, the forearms, the chin bar */
+  float wgt=0.0;   /* how much of it the dirt covers when it is at its most (number 5: boots 60 %, knees 35 %, the back 15 %, the sleeves and the helmet a little) */
   #ifdef MX_APPAREL_HELMET
-   wgt=(part>7.5&&part<9.5)?0.07:((part>9.5&&part<10.5)||(part>6.5&&part<7.5))?0.34:0.20;
+   wgt=(part>7.5&&part<9.5)?0.05:((part>9.5&&part<10.5)||(part>6.5&&part<7.5))?0.26:0.14;
   #else
-   if(part<0.5) wgt=(1.0-smoothstep(0.04,0.50,P.y))*mix(0.40,1.15,step(P.x,0.0))+0.08;   /* number 30j: mud up the back, from the hem to between the shoulder blades */
-   else if(part<1.5) wgt=(1.0-smoothstep(-0.05,0.26,P.y))*0.45+0.06;
-   else if(part<2.5) wgt=0.6;
-   else if(part<3.5) wgt=(1.0-smoothstep(-0.56,-0.02,P.y))*1.15+0.10;
-   else if(part<4.5) wgt=0.95+0.4*smoothstep(-0.60,-0.92,P.y);
-   else wgt=0.22;
+   if(part<0.5) wgt=(1.0-smoothstep(0.04,0.50,P.y))*mix(0.07,0.24,step(P.x,0.0))+0.04;
+   else if(part<1.5) wgt=(1.0-smoothstep(-0.05,0.26,P.y))*0.16+0.05;
+   else if(part<2.5) wgt=0.26;
+   else if(part<3.5) wgt=mix(0.10,0.46,smoothstep(-0.18,-0.58,P.y))*mix(0.55,1.0,smoothstep(-0.02,0.04,P.x))+0.20*apBand(P.y,-0.56,-0.35,0.04);
+   else if(part<4.5) wgt=0.60+0.20*smoothstep(-0.60,-0.95,P.y);
+   else wgt=0.15;
   #endif
   #ifdef MX_APPAREL_HI
    float nz=0.6*apN(P*vec3(26.0,34.0,26.0)+vApI.w*1.7)+0.4*apN(P*82.0+3.1);
    c*=0.90+0.20*nz;                                                              /* the cloth's mottling */
-   float md=clamp(mud*0.9,0.0,0.9)*wgt;
-   float nz2=0.65*apN(P*vec3(15.0,19.0,15.0)+vApI.w*3.1)+0.35*nz;                /* big splatters and small ones */
-   float thr=1.0-md*0.85;
-   float mk=smoothstep(thr-0.10,thr+0.10,nz2)*step(0.01,md);
-   c=mix(c,mix(vec3(0.085,0.048,0.024),vec3(0.20,0.13,0.07),smoothstep(0.3,0.9,nz)),mk*0.88);
-   /* milestone 2: STREAKS of thrown dirt (long drips down the shins, the front of the pants, the chest and the chin bar), growing with st.mud */
-   float sk=apN(P*vec3(70.0,8.0,70.0)+vApI.w*5.3)*0.75+0.25*nz;
-   float sw2=wgt*clamp(mud*1.25,0.0,1.0)*smoothstep(-0.01,0.03,P.x);
-   c=mix(c,vec3(0.105,0.064,0.033),smoothstep(0.66,0.80,sk)*sw2*0.85);
-   apMk=max(mk*0.88,smoothstep(0.66,0.80,sk)*sw2*0.85);
+  #endif
+  { /* round splashes on a sheet in metres: big lumps 6 cm apart, small ones 2.6 cm apart that melt into a tint with the distance; a little dry dust on top; none on the number (10 % at most) */
+   vec2 sp;
    #ifdef MX_APPAREL_HELMET
-    if(part>8.5&&part<9.5){ apRo=0.07; apMe=0.9; apCc=0.0;   /* the goggle lens: a mirror (orange or blue iridium) that catches the floodlight banks */
-     /* brief 82 THE DIRT ON THE LENS (vApD 0..1, r3d-fx.js: the roost thrown at him): speckle first, then splatter that runs together into a film, a dusty haze over it all; every bit of it is matte (the mirror's shine goes: roughness up,
-        metal down, through apMk). Readable from 5-15 m as the lens turning from a bright mirror to a dull brown patch; a clean lens (0) is exactly what it was */
+    sp=vec2(atan(P.x-0.02,P.z)*0.14,P.y);
+   #else
+    { float zc=part<0.5?0.0:(part<2.5?sign(P.z)*0.215:sign(P.z)*0.095); sp=vec2(atan(P.x-0.006,(P.z-zc)*(part<0.5?1.0:sign(P.z)))*(part<0.5?0.17:(part<2.5?0.058:0.085)),P.y); }
+   #endif
+   float cvr=clamp(mud*1.25,0.0,1.0)*wgt*(1.0-0.92*nA), mk=0.0;
+   if(cvr>0.004){ float w2=smoothstep(1.3,2.4,0.026/mpp);
+     vec3 s1=apSplash(sp,0.062,cvr*1.35,0.50,max(0.004,mpp*0.9),vApI.w), s2=apSplash(sp,0.026,cvr*1.35,0.50,max(0.003,mpp*0.9),vApI.w+4.0);
+     s2.x*=w2; vec3 s=s1.x>=s2.x?s1:s2; mk=s.x;
+     vec3 mc=mix(vec3(0.062,0.036,0.018),vec3(0.20,0.135,0.075),smoothstep(0.35,1.0,s.z));
+     mc*=0.55+0.95*s.y; mc=mix(mc,vec3(0.10,0.062,0.032),(1.0-w2)*0.5);
+     c=mix(c,mc,mk*0.95);
+     float film=(1.0-w2)*cvr*0.45; c=mix(c,vec3(0.10,0.062,0.032),film*(1.0-mk)); mk=max(mk,film*0.8); }
+   #ifndef MX_APPAREL_HELMET
+    if(part>1.5&&part<4.5||part<0.5){ float dc=(part>3.5?0.15:(part>2.5?0.10:0.04)); vec3 sd=apSplash(sp,0.03,dc*(1.0-0.9*nA),0.42,max(0.004,mpp),vApI.w+9.0); c=mix(c,vec3(0.30,0.235,0.165)*(0.6+0.5*sd.y),sd.x*0.55*(1.0-mk)); }
+   #else
+    if(part>6.5&&part<8.5){ vec3 sd=apSplash(sp,0.03,0.10,0.42,max(0.004,mpp),vApI.w+9.0); c=mix(c,vec3(0.30,0.235,0.165)*(0.6+0.5*sd.y),sd.x*0.5*(1.0-mk)); }
+   #endif
+   apMk=mk; }
+  #ifdef MX_APPAREL_HI
+   #ifdef MX_APPAREL_HELMET
+    if(part>8.5&&part<9.5){ apRo=0.07; apMe=0.9; apCc=0.0;   /* the goggle lens: a mirror that catches the floodlight banks */
+     /* brief 82 THE DIRT ON THE LENS (vApD 0..1, r3d-fx.js: the roost thrown at him): speckle first, then splatter that runs together into a film, a dusty haze over it all; every bit of it is matte */
      float ld=vApD;
      if(ld>0.004){ float n1=apN(P*vec3(190.0,230.0,190.0)+vApI.w*2.3), n2=apN(P*vec3(520.0,520.0,520.0)+7.7), n3=apN(P*vec3(60.0,70.0,60.0)+vApI.w*0.9), spk=0.45*n1+0.25*n2+0.30*n3;
       float cov=smoothstep(0.98-ld*0.80,1.06-ld*0.80,spk+0.10*ld), hz=smoothstep(0.04,0.85,ld)*0.62;
@@ -127,19 +168,15 @@ const AP_FS_COLOR=`
     else if(part>7.5&&part<8.5){ apRo=0.86; apCc=0.0; }      /* the strap: woven elastic */
     else if(part>10.5){ apRo=0.52; apCc=0.2; }               /* the goggles' frame: moulded rubber */
    #else
-    if(part<1.5) apRo=0.88;                                  /* jersey and sleeves: knit polyester (the sheen catches the floodlights at the folds) */
+    if(part<1.5) apRo=0.88;                                  /* jersey and sleeves: knit polyester */
     else if(part<2.5){ apRo=0.62; apSh=0.3; }                /* gloves: a synthetic-leather palm, a mesh back */
     else if(part<3.5){ float kp=apBand(P.y,-0.545,-0.330,fw)*smoothstep(-0.005,0.03,P.x); apRo=mix(0.80,0.46,kp); apSh=1.0-0.85*kp; }   /* pants: heavy nylon, leather knee panels */
     else if(part<4.5){ float vk=max(max(vc.r,vc.g),vc.b); apRo=mix(0.92,0.40,smoothstep(0.05,0.20,vk)); apSh=0.0; }                        /* boots: moulded plastic and leather on a rubber sole */
    #endif
   #else
    #ifdef MX_APPAREL_HELMET
-    if(part>8.5&&part<9.5){ float k=clamp(vApD*0.92+smoothstep(0.1,0.8,vApD)*0.2,0.0,0.88); c=mix(c,vec3(0.17,0.115,0.07)+0.05*vApD,k); apMk=k; }   /* brief 82: the lens under dirt, flat (the Fire TV tier and the thin pack: a brown that grows, no speckle) */
+    if(part>8.5&&part<9.5){ float k=clamp(vApD*0.92+smoothstep(0.1,0.8,vApD)*0.2,0.0,0.88); c=mix(c,vec3(0.17,0.115,0.07)+0.05*vApD,k); apMk=k; }   /* brief 82: the lens under dirt, flat */
    #endif
-   /* the dirt, cheaply: one step of noise for the patches, crossed waves for the crumbs in them, a film of dust between them */
-   { float md=clamp(mud,0.0,1.0)*wgt; if(md>0.004){ float n0=apN2(vec2(P.x*29.0+P.z*33.0,P.y*37.0-P.x*13.0+P.z*9.0)+vApI.w*1.7), n=n0*0.86+0.07+0.07*sin(P.y*131.0+P.x*57.0+n0*17.0), th=1.05-md*1.02;
-     float k=smoothstep(th-0.30,th+0.22,n); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),min(md*0.55,0.8)); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.88);
-     float sk2=apN2(vec2((P.x*61.0+P.z*67.0),P.y*7.0)+vApI.w*5.3); float dr=smoothstep(0.64,0.80,sk2)*smoothstep(0.15,0.6,md); c=mix(c,vec3(0.105,0.064,0.033),dr*0.75); apMk=max(apMk,dr*0.6); } }   /* number 30j: drips and streaks of thrown dirt */
   #endif
   diffuseColor.rgb=c;
 }
