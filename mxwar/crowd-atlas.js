@@ -1,5 +1,5 @@
 /* Motocross War: the crowd atlas (people along the track and on the banks), second studio (the first, sixteen people with two poses, is gone).
-   90 people drawn by our own people studio (smooth shapes, true proportions, folds, hair, caps, bags, chairs), each in 4 moments and seen from 4 sides:
+   93 people drawn by our own people studio (three of them a man with a child on his shoulders) (smooth shapes, true proportions, folds, hair, caps, bags, chairs), each in 4 moments and seen from 4 sides:
    pose 0 = standing as he likes (arms folded, hands in the pockets, a cup, hands on the hips), 1 = filming (a phone held up; in the old years a camera or a can),
    2 = a small reaction (pointing, clapping, waving, talking), 3 = cheering (arms up, mouth open).  View 0 front, 1 = 45 degrees, 2 = 90 degrees, 3 = back (also used for 135 degrees);
    the game mirrors the sprite for the other side. Cell: 1.10 m wide, 2.20 m high, feet on the bottom edge, premultiplied alpha, camera 4 degrees above the horizon, soft light from one side.
@@ -9,8 +9,8 @@
   "use strict";
   var A = {
     cols: 48, per: 3, cellW: 1.10, cellH: 2.20,
-    lo: { src: "art/crowd2-lo.webp", w: 1920, h: 2400, cw: 40, ch: 80 },
-    hi: { src: "art/crowd2-hi.webp", w: 3072, h: 3840, cw: 64, ch: 128 },
+    lo: { src: "art/crowd2-lo.webp", w: 1920, h: 2480, cw: 40, ch: 80 },
+    hi: { src: "art/crowd2-hi.webp", w: 3072, h: 3968, cw: 64, ch: 128 },
     /* h: the person's height in metres, kind: man / woman / child; sit: 0 standing, 1 sits (chair or cooler); child: 0 / 1 */
     people: [
       { sit: 0, child: 0, h: 1.63, kind: "man" },
@@ -102,7 +102,10 @@
       { sit: 0, child: 0, h: 1.77, kind: "man" },
       { sit: 0, child: 0, h: 1.64, kind: "man" },
       { sit: 0, child: 0, h: 1.63, kind: "woman" },
-      { sit: 0, child: 0, h: 1.83, kind: "man" }
+      { sit: 0, child: 0, h: 1.83, kind: "man" },
+      { sit: 0, child: 0, h: 2.00, kind: "man", pair: 1 },
+      { sit: 0, child: 0, h: 2.00, kind: "man", pair: 1 },
+      { sit: 0, child: 0, h: 2.00, kind: "man", pair: 1 }
     ],
     sets: {},
     cell: function (p, q, v) { return [(p % 3) * 16 + q * 4 + v, Math.floor(p / 3)]; }
