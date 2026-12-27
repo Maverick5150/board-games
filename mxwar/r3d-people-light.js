@@ -5,9 +5,10 @@
    - the sky's share on them is 1.6 times the scene's (a man has the whole sky round him, and the bright land under it);
    - the sunlit ground sends a warm bounce of 12 % of the sun up at them: all of it on a front turned sideways, half as much again under a chin or a cap's brim, none on the top of a cap; a third of it
      where the ground round him is in a tree's shade (the spectators know it, the crew stand in the open); none with the sun below the land, all of it with the sun above 17 degrees.
+   - with the sun behind them the edges of the figure (hair, shoulders, arms) catch it twice as strongly as before: a crowd against the light reads as lit from behind, not as flat shade.
    The shadow a person throws on the ground is the ground's own and stays as dark as it is.
-   PL = [the sky's share, the bounce]; lambertPeople(shader): the same light in a three.js Lambert material (call it at the end of its onBeforeCompile). */
-export const PL=[1.6,0.12];
+   PL = [the sky's share, the bounce, the sun's rim on the edges of a figure with the sun behind it (the folk)]; lambertPeople(shader): the same light in a three.js Lambert material (call it at the end of its onBeforeCompile). */
+export const PL=[1.6,0.12,2];
 const LAMBERT=`#if defined( RE_IndirectDiffuse ) && NUM_HEMI_LIGHTS > 0
 { vec3 plU=hemisphereLights[0].direction; irradiance+=hemisphereLights[0].skyColor*((0.5*dot(geometryNormal,plU)+0.5)*${(PL[0]-1).toFixed(3)});
 #if NUM_DIR_LIGHTS > 0

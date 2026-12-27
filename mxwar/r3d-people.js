@@ -179,7 +179,7 @@ void main(){
   vQ=vec2(xm,ym); vFl=vec4(mix(M.x,M.y,PH.x),mix(M.z,M.w,PH.y),fon,0.05+0.0035*d);
   #include <fog_vertex>
 }`;
-const FOLK_FS=`uniform sampler2D uNc; uniform sampler2D uNn; uniform sampler2D uFc; uniform sampler2D uFn; uniform vec3 uGain; uniform float uMs; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uAmb; uniform vec3 uDirD[3]; uniform vec3 uDirC[3]; uniform float uWet; uniform vec3 uPL;
+const FOLK_FS=`uniform sampler2D uNc; uniform sampler2D uNn; uniform sampler2D uFc; uniform sampler2D uFn; uniform vec3 uGain; uniform float uMs; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uAmb; uniform vec3 uDirD[3]; uniform vec3 uDirC[3]; uniform float uWet; uniform vec4 uPL;
 varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear;
 #include <common>
 #include <fog_pars_fragment>
@@ -213,7 +213,7 @@ void main(){
   L+=uSunC*(uPL.y*mix(0.35,1.0,vT.x)*smoothstep(0.0,0.30,uSunD.y)*clamp(1.0-N.y,0.0,1.5))*vec3(1.12,0.96,0.78);   /* (the people's own light: the whole sky round a man standing, not half of it, and the warm bounce of the sunlit ground on his front, his chin and his hands) */
   for(int i=0;i<3;i++) L+=uDirC[i]*max(dot(N,uDirD[i]),0.0)*sd;
   float bk=max(0.0,-dot(normalize(vF.xz+vec2(0.0001,0.0)),sh)), bl=sk*pow(max(0.0,-dot(vF,uSunD)),3.0)*pow(1.0-nz,3.0)*0.22, rim=pow(1.0-nz,2.2)*bk*bk*0.9;   /* (the sun behind them: a warm edge on hair, shoulders and arms, also on dark cloth) */
-  c=c*L*RECIPROCAL_PI+uSunC*vT.x*RECIPROCAL_PI*(c*sd*bl*vec3(1.0,0.55,0.40)+rim*(0.03+0.5*c*sd));
+  c=c*L*RECIPROCAL_PI+uSunC*vT.x*RECIPROCAL_PI*(c*sd*bl*vec3(1.0,0.55,0.40)+rim*(0.03+0.5*c*sd)*uPL.w);
   { float m2=max(c.r,max(c.g,c.b)); if(m2>0.10) c*=(0.10+(m2-0.10)/(1.0+(m2-0.10)/0.14))/m2; }   /* (a soft shoulder at the top: the film's curve stretches a face in the low sun to white) */
   c*=uGain; float k=clamp(fl,0.0,1.0); c=mix(c,vec3(5.0,4.6,3.6),max(k,gk*step(0.5,a))); a=max(a,k);
   gl_FragColor=vec4(c,a);
@@ -230,7 +230,7 @@ function folkMesh(S,attrs,n,extra,flash){
   const upd=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; }, V3=()=>new THREE.Vector3();
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{uNc:{value:sheet(F.near,true)},uNn:{value:sheet(F.nearN,false)},uFc:{value:sheet(F.far,true)},uFn:{value:sheet(F.farN,false)},uTab:{value:folkTab(F)},uNF:{value:nF},uNoPh:{value:MXG.CrowdAtlas&&MXG.CrowdAtlas.noPhone?1:0},
     uTop:{value:PAL_TOP.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uBot:{value:PAL_BOT.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uFlash:{value:flash},uWet:{value:MXG.CrowdAtlas&&MXG.CrowdAtlas.setName==="rain"?1:0},uFd:{value:new THREE.Vector2(540,0)},
-    uSunD:{value:new THREE.Vector3(0.5,0.7,0.3).normalize()},uSunC:{value:new THREE.Vector3(3,2.9,2.7)},uSky:{value:new THREE.Vector3(0.9,1.0,1.2)},uGnd:{value:new THREE.Vector3(0.5,0.4,0.3)},uAmb:{value:new THREE.Vector3()},uDirD:{value:[V3(),V3(),V3()]},uDirC:{value:[V3(),V3(),V3()]},uPL:{value:new THREE.Vector3(PL[0],PL[1],0)}},extra||{});
+    uSunD:{value:new THREE.Vector3(0.5,0.7,0.3).normalize()},uSunC:{value:new THREE.Vector3(3,2.9,2.7)},uSky:{value:new THREE.Vector3(0.9,1.0,1.2)},uGnd:{value:new THREE.Vector3(0.5,0.4,0.3)},uAmb:{value:new THREE.Vector3()},uDirD:{value:[V3(),V3(),V3()]},uDirC:{value:[V3(),V3(),V3()]},uPL:{value:new THREE.Vector4(PL[0],PL[1],0,PL[2])}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:FOLK_VS,fragmentShader:FOLK_FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
   const lit=sc=>{ const L=litsOf(sc); let sun=null, sb=-1; for(const o of L.dir){ const b=o.visible?o.intensity*(o.color.r+o.color.g+o.color.b):0; if(b>sb){ sb=b; sun=o; } }
     if(sun){ U.uSunD.value.copy(sun.position).sub(sun.target.position).normalize(); U.uSunC.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.visible?sun.intensity:0); }
