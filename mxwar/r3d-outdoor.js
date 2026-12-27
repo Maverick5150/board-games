@@ -29,7 +29,7 @@ import {panoMesh,relief as landRelief,setDay as landDay} from "./r3d-land.js";  
 import {MXG,CO,PI,TAU,sat,mul,v3of,hashS,photo,dress,survey,siteOf,inPoly,sheetOf} from "./r3d-out-base.js";
 import {KIND,plant,groundMapSteps,landMesh,waterMesh} from "./r3d-out-meadow.js";
 import {campSites,car,tent,chair,cooler,life,reserve,props} from "./r3d-out-things.js";
-import {Soup,FENCE,fences,flag} from "./r3d-out-fence.js";
+import {Soup,FENCE,fences,flag,shadeFences} from "./r3d-out-fence.js";
 export {photo,dress} from "./r3d-out-base.js";   /* (other files ask for them here) */
 /* ---------------- the land: heights on an uneven grid (fine round the track, coarse to the horizon) ---------------- */
 function gridLines(a,b,f){ const n=Math.ceil((b-a)/f), o=[]; for(let i=0;i<=n;i++) o.push(a+(b-a)*i/n); const run=q=>{ let s=0, st=f*1.5; for(let k=0;k<9;k++){ s+=st; st*=q; } return s; }; let q=1.3; while(q<2.2&&run(q)<1250) q+=0.01; let st=f*1.5, l=a, r=b; for(let k=0;k<9;k++){ l-=st; r+=st; o.unshift(l); o.push(r); st*=q; } return Float64Array.from(o); }   /* (nine more lines each side, 1250 m out: the land meets the ridges, no gap) */
@@ -249,7 +249,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   const S=new Soup(); S.lo=lo; fences(S,C,G,L,V,E,look,q); yield "world:fences"; props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane);
   if(EX&&EX.lane){ /* number 13: the track's own fence to either side of the gap, then the lane */ const R=E.side[EX.side>0?1:0], n=E.n; let k=0, bd=1e9; for(let i=0;i<n;i++){ const dx=R[i].x-EX.gate.x, dz=R[i].z-EX.gate.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; k=i; } } const end=dir=>{ for(let e=0;e<9;e++){ const r=R[(k+dir*e+n)%n]; if(r.ok) return Math.hypot(r.x-EX.gate.x,r.z-EX.gate.z)<13?r:null; } return null; }, up=end(-1), dn=end(1);
     EX.tris=laneParts(S,EX,L.hf,{car,tent,flag,FENCE},look.year||1998,rngf(4513),lo,EX.side>0?[dn,up]:[up,dn]); }
-  const gm={}; yield* groundMapSteps(C,G,L,V,q,E,T,P,S,mask,res,sun,SI,gm,lane); look.light=(x,z)=>gm.light(x,z)*1.22-0.22;   /* (r3d-track.js keeps 0.36 of the light in the deepest shade; so the dirt is as dark there as the land beside it) */ yield "world:ground";
+  const gm={}; yield* groundMapSteps(C,G,L,V,q,E,T,P,S,mask,res,sun,SI,gm,lane); look.light=(x,z)=>gm.light(x,z)*1.22-0.22; shadeFences(S,look);   /* (r3d-track.js keeps 0.36 of the light in the deepest shade; so the dirt is as dark there as the land beside it) */ yield "world:ground";
   const LM=landMesh(L,V,look,gm,mask,q,SI); root.add(LM); const uCs=LM.material.userData.mx.uCs.value; yield "world:mesh";
   const SD=new THREE.Vector2(gm.sun[0],gm.sun[1]), GREEN={uSd:{value:SD},uSh:{value:new THREE.Vector3(0.62,0.71,0.80)},uSn:{value:new THREE.Vector3(1.78,1.74,1.38)},uK:{value:new THREE.Vector3(0.90,1.35,0.21)}};   /* (number 30 D) */
   const fm=S.mesh(lo), eye=fm.material.userData.eye, tall=fm.userData.tall, lows=fm.userData.low, vF=fm.geometry.attributes.aV; root.add(fm); const wm=SI&&SI.water.length?waterMesh(SI,L,V,mixc(hor,top,0.35),lo):null; if(wm){ root.add(wm); uW=wm.material.uniforms.uT; } yield "world:props";
