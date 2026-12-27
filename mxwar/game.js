@@ -172,7 +172,8 @@ function annCtx(){
   if(top&&capEls&&capEls.top){
     var st=B&&B.sheet&&B.sheet.top?B.sheet.top():null, r=st?st.getBoundingClientRect():null, off=r&&r.top>0?Math.round(window.innerHeight-r.top+8):"";
     var el=capEls.top.el, sc=showCap(el,st), sw=sc?sc.l+"|"+sc.w+(sc.away?"|away":""):""; if(sc) off=sc.b;
-    if(sw!==(ui.capIn||"")){ ui.capIn=sw; el.classList.toggle("is-in-sheet",!!sc); el.classList.toggle("is-away",!!(sc&&sc.away)); if(sc){ el.style.setProperty("--cap-left",sc.l+"px"); el.style.setProperty("--cap-w",sc.w+"px"); } }
+    var tight=!sc&&r&&r.top<Math.max(120,el.offsetHeight+60); if(tight) sw="tight";   /* a sheet that fills the screen leaves no room above it: no caption over its title */
+    if(sw!==(ui.capIn||"")){ ui.capIn=sw; el.classList.toggle("is-in-sheet",!!sc); el.classList.toggle("is-away",!!(sc&&sc.away)||tight); if(sc){ el.style.setProperty("--cap-left",sc.l+"px"); el.style.setProperty("--cap-w",sc.w+"px"); } }
     if(el.getAttribute("data-b")!==String(off)){ el.setAttribute("data-b",String(off)); if(off!=="") el.style.setProperty("--cap-bot",off+"px"); else el.style.removeProperty("--cap-bot"); }
     if(st!==ui.capSheet){ ui.capSheet=st; el.classList.toggle("is-over-sheet",!!st); }
   }
@@ -2036,7 +2037,7 @@ function skipWords(rc,left){
 function confirmSkip(){
   var rc=ui.rc, c=G.cal[Math.min(G.ri,G.cal.length-1)], left=Math.max(0,rc.o.len-rc.battle), mine=raceHumans().length>0;
   if(beatRace()) left=rc.phase==="gate"?rc.tm.L:Math.max(1,rc.tm.L-Math.max(0,(ui.lap|0)-1));   /* mxbeat: the laps the leader has left (a timed race: its estimate until the clock runs out) */
-  $("skipSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">'+esc((c.city||c.venue)+" · "+ui.label)+'</span><h2 class="bg-sheet__title" id="skipTitle">Skip to the finish?</h2>'+
+  $("skipSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">'+esc((c.city||c.venue)+" · "+(rc&&G.race?raceLabel():ui.label))+'</span><h2 class="bg-sheet__title" id="skipTitle">Skip to the finish?</h2>'+
     '<p class="bg-sheet__sub">'+skipWords(rc,left)+" The result comes at once"+(mine?", your ride too":"")+".</p></div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--secondary bg-btn--lg" id="skipYes" type="button">Skip to the finish</button><button class="bg-btn bg-btn--primary bg-btn--lg" id="skipNo" type="button" data-autofocus>Keep watching</button></div>';
   sheetOpen($("skipBox"),{focus:"#skipNo"});
@@ -2836,7 +2837,7 @@ function resultTags(e,id,p){
   if(e.toMain&&e.toMain.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--main">'+(e.kind==="lcq"||e.kind==="heat"||e.kind==="semi"||e.kind==="qual"?"to the "+(roundFinals(e)==="moto"?"motos":"Main"):"Main")+"</span>";
   else if(e.toNext&&e.toNext.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--next">to the '+esc(nextStageName(e))+"</span>";
   else if(e.out&&e.out.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--out">out</span>';
-  if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">DNF: crash, lap '+e.dnf[id].lap+"</span>";
+  if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">crash, lap '+e.dnf[id].lap+"</span>";
   else if(e.crashes&&e.crashes[id]) t+='<span class="mx-tag mx-tag--cr">'+(e.crashes[id]>1?e.crashes[id]+" crashes":"crashed")+"</span>";
   var pts=racePoints(e,p); if(pts) t+='<span class="mx-tag mx-tag--pts">+'+pts+"</span>";
   return t;
@@ -2915,7 +2916,8 @@ function openResults(e,simmed){
   }
   var fastTxt=TX&&TX.best?"Fastest lap: #"+G.riders[TX.best.id].plate+" "+G.riders[TX.best.id].name+" "+Tt.fmtLap(TX.best.t)+" (lap "+TX.best.k+")":"";
   var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span>'+(TX&&topT?"":'<span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>")+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>"+rivResult();   /* brief 95 B: what the race did between two rivals */
-  var list='<ol class="mx-res">'+order.map(function(id,i){ var R=G.riders[id], tc=timeCell(id,i); return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-res__p">'+(i+1)+"</span>"+plateHTML(R)+'<span class="mx-res__n">'+nameHTML(R)+"</span>"+(tc?'<span class="mx-res__t">'+esc(tc)+"</span>":"")+resultTags(e,id,i)+"</li>"; }).join("")+"</ol>";
+  var rsn=(onTV()||innerWidth<520)&&order.length>10?lastNames(order.map(function(id){ return {id:id}; })):null;
+  var list='<ol class="mx-res" style="--res-rows:'+Math.ceil(order.length/2)+'">'+order.map(function(id,i){ var R=G.riders[id], tc=timeCell(id,i); return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-res__p">'+(i+1)+"</span>"+plateHTML(R)+'<span class="mx-res__n">'+(rsn?esc(rsn[id])+(R.kind==="privateer"?' <span class="mx-priv">(privateer)</span>':""):nameHTML(R))+"</span>"+(tc?'<span class="mx-res__t">'+esc(tc)+"</span>":"")+resultTags(e,id,i)+"</li>"; }).join("")+"</ol>";
   var acts='<div class="mx-sacts" id="resActs"></div>';
   $("resSheet").innerHTML=head+sum+list+acts;
   var box=$("resActs");
@@ -2941,19 +2943,20 @@ function openResults(e,simmed){
 }
 function bikeBox(R){ var c=A.mk(R.bike); return '<span class="mx-pod__bike">'+A.bike(c[0],c[0]==="#f2f4f8"?"#183a8c":"#f2f2f6")+"</span>"; }
 function podiumHTML(ids,sub){
-  var order=[1,0,2];
+  var order=[1,0,2], pn=onTV()?lastNames([0,1,2].filter(function(k){ return ids[k]; }).map(function(k){ return {id:ids[k]}; })):{};
   return order.map(function(k){ var id=ids[k]; if(!id) return '<div class="mx-pod__c"></div>'; var R=G.riders[id];
-    return '<div class="mx-pod__c'+(R.kind==="human"?" is-me":"")+'" data-p="'+(k+1)+'" style="'+A.mkStyle(R.bike)+'">'+bikeBox(R)+plateHTML(R)+'<span class="mx-pod__nm">'+esc(R.name)+'</span><span class="mx-pod__x">'+esc(sub(id,k))+'</span><span class="mx-pod__step">'+(k+1)+"</span></div>"; }).join("");
+    return '<div class="mx-pod__c'+(R.kind==="human"?" is-me":"")+'" data-p="'+(k+1)+'" style="'+A.mkStyle(R.bike)+'">'+bikeBox(R)+plateHTML(R)+'<span class="mx-pod__nm">'+esc(pn[id]||R.name)+'</span><span class="mx-pod__x">'+esc(sub(id,k))+'</span><span class="mx-pod__step">'+(k+1)+"</span></div>"; }).join("");
 }
 function openPodium(){
   var e=ui.pendRound; ui.pendRound=null; annLeave("round");
   var res=G.results[G.results.length-1]; if(!res){ setView("season"); return; }
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
   var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"you finished ")+ord(p+1)+(res.pts[h]?", +"+plural(res.pts[h],"point"):""):null; }).filter(Boolean);
+  var psn=onTV()?lastNames(L.slice(0,5)):{};
   $("podSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(res.ri+1)+" of "+G.cal.length+" · "+esc(c.venue||c.city)+'</span><h2 class="bg-sheet__title" id="podTitle">'+esc((c.city||c.venue)+" podium")+"</h2></div>"+
     '<div class="mx-pod">'+podiumHTML(res.cls,function(id){ return res.pts[id]?"+"+res.pts[id]+" pts":(c.title?"":"exhibition"); })+"</div>"+
     (mine.length?'<p class="mx-line"><b>'+(me.length>1?"Your riders":"Your night")+":</b> "+esc(mine.join(" · "))+"</p>":"")+
-    '<ol class="mx-tops">'+L.slice(0,5).map(function(r){ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
+    '<ol class="mx-tops">'+L.slice(0,5).map(function(r){ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(psn[r.id]||R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="podGo" type="button">'+(G.over?"The champion":"Season standings")+"</button></div>";
   /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if(!(BCM&&BCM.plays())&&!reduced()) Sound.sfx("win"); /* [/bcast] */
   if(fanDue()) $("podGo").textContent="Fantasy points";   /* fix49 */
