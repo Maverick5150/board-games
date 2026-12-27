@@ -81,7 +81,7 @@ function create0(host,hooks){
   /* ---------------- renderer, look, quality ---------------- */
   // [hook:perf]
   const QUAL=createQuality({host:host,lo:LO,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,W:()=>W,H:()=>H,resized:(w,h,p)=>LOOK.resize(w,h,p),redraw:()=>{ if(C&&!V.lost) LOOK.render(scene,cam); }});   /* the renderer, the tier (GPU class + probe + ?quality=), anisotropy, the adaptive ladder (r3d-quality.js) */
-  if(!QUAL.dev.tv&&QUAL.tier.pieces) QUAL.phoneDraw(true,{fps:QUAL.targetFps,w:0});   /* number 33: a phone or laptop that plays alone on HIGH / ULTRA gets the same pieces and cuts, sized to its own screen */
+  if(QUAL.tier.pieces) QUAL.phoneDraw(true,QUAL.dev.tv?{fps:30,w:1280}:{fps:QUAL.targetFps,w:0});   /* number 33: a phone or laptop that plays alone on HIGH / ULTRA gets the same pieces and cuts, sized to its own screen; a TV page on those tiers (a strong box, ?tv=1&quality=high) draws as a phone draws for the TV */
   const GUARD=createGuard({tier:()=>QUAL.tierName,step:n=>{ QUAL.set(n,"guard"); QUAL.pendingBuild=true; },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
   const renderer=QUAL.renderer; BOOT.r=renderer; setRutsGL(renderer);
   /* THE FRAME CAP: a 30 fps target (FIRE TV always; BALANCED on a TV) draws every second vsync (an even 33 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time: a Fire TV Stick throttles when it
@@ -194,7 +194,7 @@ function create0(host,hooks){
   V.preStop=function(){ return PRES?PRES.stop("stop"):false; }; V.preInfo=()=>PRES?PRES.info():null; V.preDbg=()=>PRES&&PRES.dbg?PRES.dbg():null;
   const PH={want:null,cv:null,busy:false};
   V.photo=function(opt){ opt=opt||{}; if(V.lost||!C||PH.busy||PH.want) return Promise.resolve(null); return new Promise(res=>{ PH.want={res:res,w:clamp(+opt.w||640,160,1280),h:clamp(+opt.h||360,90,720),q:clamp(+opt.q||0.62,0.3,0.9)}; setTimeout(()=>{ if(PH.want&&PH.want.res===res){ PH.want=null; res(null); } },1500); }); };
-  function photoTake(){ const w=PH.want; PH.want=null; if(!w) return; try{ const cv=PH.cv||(PH.cv=document.createElement("canvas")); cv.width=w.w; cv.height=w.h; const g=cv.getContext("2d"), src=renderer.domElement, sa=src.width/src.height, da=w.w/w.h; let sx=0,sy=0,sw=src.width,sh=src.height; if(sa>da){ sw=src.height*da; sx=(src.width-sw)/2; } else { sh=src.width/da; sy=(src.height-sh)/2; } g.drawImage(src,sx,sy,sw,sh,0,0,w.w,w.h); PH.busy=true;
+  function photoTake(){ const w=PH.want; PH.want=null; if(!w) return; try{ const cv=PH.cv||(PH.cv=document.createElement("canvas")), src=renderer.domElement, sa=src.width/src.height, da=w.w/w.h; let sx=0,sy=0,sw=src.width,sh=src.height; if(sa>da){ sw=src.height*da; sx=(src.width-sw)/2; } else { sh=src.width/da; sy=(src.height-sh)/2; } const kk=Math.min(1,sw/w.w); cv.width=Math.max(16,Math.round(w.w*kk)); cv.height=Math.max(9,Math.round(w.h*kk)); const g=cv.getContext("2d"); g.drawImage(src,sx,sy,sw,sh,0,0,cv.width,cv.height);   /* (never larger than the picture drawn: a still is as sharp as the screen, never a blown-up small one) */ PH.busy=true;
       cv.toBlob(b=>{ if(!b){ PH.busy=false; w.res(null); return; } const fr=new FileReader(); fr.onload=()=>{ PH.busy=false; w.res(String(fr.result)); }; fr.onerror=()=>{ PH.busy=false; w.res(null); }; fr.readAsDataURL(b); },"image/jpeg",w.q); }catch(e){ PH.busy=false; w.res(null); } }
   V.clipStop=function(){ return SHOW?SHOW.stop("stop"):false; }; V.clipPrep=function(sp){ try{ return SHOW?SHOW.prep(sp||{}):false; }catch(e){ return false; } }; V.clipReady=function(sp){ try{ return SHOW?SHOW.ready(sp||{}):true; }catch(e){ return true; } };   /* (the next clip's lens is searched while another plays) */ V.clipInfo=()=>SHOW?SHOW.info():null; V.seen=()=>SHOW?SHOW.seen:null;
   // [/hook:clip]
@@ -1200,11 +1200,12 @@ function create0(host,hooks){
   const sjF=new THREE.Vector3();
   function subjectDist(){
     if(!LOOK.flags.dof) return 0;
-    if(QUAL.tier.pieces&&!(CAMS.replaying()||FLY.on||finished||mode==='gate')) return 0;   /* number 33: the depth of field is for replays and shows, never the live chase */
-    cam.getWorldDirection(sjF); let best=0, bs=1e9;
+    const lng=!!(LOOK.post&&LOOK.post.phone)&&cam.fov<32;   /* number 33: the phone's picture: a long lens (the broadcast cameras) focuses on its rider, the background goes soft (r3d-phone-post.js) */
+    if(QUAL.tier.pieces&&!lng&&!(CAMS.replaying()||FLY.on||finished||mode==='gate')) return 0;   /* number 33: the depth of field is for replays and shows, never the live chase */
+    cam.getWorldDirection(sjF); let best=0, bs=1e9; const cmin=lng?Math.cos(cam.fov*Math.PI/180*0.75):0.62;
     for(let i=0;i<rs.length;i++){ const r=rs[i]; if((r.gone&&!r.crash)||!r.pos) continue;
-      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>34||d<1.2) continue;
-      const ca=(dx*sjF.x+dy*sjF.y+dz*sjF.z)/d; if(ca<0.62) continue;
+      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>(lng?160:34)||d<1.2) continue;
+      const ca=(dx*sjF.x+dy*sjF.y+dz*sjF.z)/d; if(ca<cmin) continue;
       const sc=d*(1.9-ca); if(sc<bs){ bs=sc; best=d; } }
     return best;
   }
@@ -1999,7 +2000,7 @@ function create0(host,hooks){
      compiles nothing. V.warm() -> Promise of the report (one slice per task: game.js calls it right after setRace), V.warmSync() -> the report (tools; the capture page warms inside setRace). */
   function warmCtx(){
     const P=QUAL.warmPlan(), base=(LOOK.tiers&&LOOK.tiers[LOOK.tier])||null, g=raceGen, u=a=>a.filter((x,i)=>a.indexOf(x)===i);
-    const lookSet=lv=>Object.assign({post:(lv.post.on&&base)?base.post:"off",dof:!!(base&&lv.post.dof&&base.dof),bloom:(lv.post.bloom&&base)?base.bloom*(lv.post.bloomScale<1?0.6:1):0},QUAL.phone&&lv.pieces&&base?{motionBlur:lv.pieces.mb?base.motionBlur:0,haze:lv.pieces.shafts?base.haze:0,ao:lv.pieces.ao?base.ao:0,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2)}:null);   /* (number 33: the phone's pieces change the post chain: every state its ladder can reach is compiled at the gate) */   /* = driveLive() */
+    const lookSet=lv=>Object.assign({post:(lv.post.on&&base)?base.post:"off",dof:!!(base&&lv.post.dof&&base.dof),bloom:(lv.post.bloom&&base)?base.bloom*(lv.post.bloomScale<1?0.6:1):0},QUAL.phone&&lv.pieces&&base?{phone:true,motionBlur:lv.pieces.mb?base.motionBlur:0,haze:lv.pieces.shafts?base.haze:0,ao:lv.pieces.ao?base.ao:0,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2)}:null);   /* (number 33: the phone's pieces change the post chain: every state its ladder can reach is compiled at the gate) */   /* = driveLive() */
     const sets=[], keys=[]; P.lives.forEach(lv=>{ const f=lookSet(lv), k=JSON.stringify(f); if(f.post!=="off"&&keys.indexOf(k)<0){ keys.push(k); sets.push(f); } });
     const wf=world&&world.frame;
     return {scene:scene,cam:cam,look:LOOK,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,shadowStates:u(P.shadows.map(x=>!!x&&!LO)),
@@ -2033,7 +2034,7 @@ function create0(host,hooks){
     if(!LOOK.setFlags||!LOOK.tiers) return;
     try{ const base=LOOK.tiers[LOOK.tier], lv=QUAL.live; if(!base) return;
       LOOK.setFlags(Object.assign({post:lv.post.on?base.post:"off",dof:!!(lv.post.dof&&base.dof),bloom:lv.post.bloom?base.bloom*(lv.post.bloomScale<1?0.6:1):0},
-        QUAL.phone&&lv.pieces?{softShadow:!!QUAL.tier.pieces,half:true,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2),motionBlur:lv.pieces.mb?base.motionBlur:0,ao:lv.pieces.ao?base.ao:0,haze:lv.pieces.shafts?base.haze:0,shadowRes:lv.pieces.shsize||base.shadowRes}:null)); if(PG) PG.apply(lv.pieces); }catch(e){}
+        QUAL.phone&&lv.pieces?{phone:true,softShadow:!!QUAL.tier.pieces,half:true,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2),motionBlur:lv.pieces.mb?base.motionBlur:0,ao:lv.pieces.ao?base.ao:0,haze:lv.pieces.shafts?base.haze:0,shadowRes:lv.pieces.shsize||base.shadowRes}:null)); if(PG) PG.apply(lv.pieces); }catch(e){}
   }
   QUAL.onChange((what)=>{ if(what==="tier") driveLook(); else if(what==="rung") driveLive(); });
   QUAL.bindLook(LOOK); driveLook();

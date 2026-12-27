@@ -28,6 +28,9 @@
     var st = document.createElement("style"); st.id = "mxph-css";
     var Q = ".mxph ";
     st.textContent = [
+      /* the second look: no letter on a phone is under 12 px (the page's own scale made the small tokens 10 to 11.7 px) */
+      ".mxph,.mxr-bar,.mxph-say,.mxph-nst{--fs-micro:max(12px,.75rem);--fs-xs:max(12px,.8125rem);--fs-sm:max(12px,.875rem)}",
+      ".mxph-say summary small,.mxph-nst{font-size:13px}",
       ".mxph{width:100%;max-width:26rem;margin:0 auto;display:grid;gap:.7rem;text-align:center}",
       /* brief 95 B: this rider's rivals */
       Q + ".mxph-rvs{display:grid;gap:.5rem;text-align:left}",
@@ -330,6 +333,7 @@
       if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
       else if (st.line && st.ph !== "signup" && !pn) html += '<p class="mxph-last">' + esc(st.line) + "</p>";
       var tiled = !(st.ph === "signup" && st.su) && !(R && (st.ph === "race" || st.ph === "gate"));   /* (the audit: the tiles above already say the round of 17) */
+      if (se && se.pic && !se.over) html += '<img class="mxph-pic" alt="" decoding="async" src="' + esc(se.pic) + '" style="display:block;width:100%;max-width:26rem;aspect-ratio:16/9;object-fit:cover;border-radius:.7rem;margin:.6rem auto" onerror="this.style.display=\'none\'">';   /* the next round\'s photograph, the small one */
       if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + (se.one ? (se.over ? " · one race" : " · one race · " + se.city) : (tiled ? "" : " · round " + se.ri + " of " + se.nr) + " · " + se.city)) + "</p>";
       html += "</div>";
       var act = document.activeElement, numFocus = act && act.id === "mxNum";
