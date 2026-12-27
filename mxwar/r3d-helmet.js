@@ -47,7 +47,7 @@ function shellPoint(th,ph){ return shellMods(shellBase(th,ph)).p; }
 
 /* ---- the chin bar: u across (0 = the left ear, 1 = the right ear), v from the top edge down and under ---- */
 const CHX=[-0.005,0.205], CHZ=0.128;
-function chinPlan(s){ const a=Math.abs(s); return [CHX[0]+(CHX[1]-CHX[0])*(1-Math.pow(a,2.8)), CHZ*s]; }
+function chinPlan(s){ const a=Math.abs(s); return [CHX[0]+(CHX[1]-CHX[0])*(1-Math.pow(a,1.9))+0.010*(1-sstp(0,0.30,a)), CHZ*s]; }   /* (the owner's photographs: the muzzle comes to a point, a ridge down its middle) */
 function chinK(v){ const K=[[0,0.86],[0.12,0.92],[0.30,0.98],[0.52,1.0],[0.74,0.94],[0.90,0.78],[1,0.50]]; for(let i=1;i<K.length;i++) if(v<=K[i][0]){ const a=K[i-1], b=K[i], t=(v-a[0])/(b[0]-a[0]); return mix(a[1],b[1],t*t*(3-2*t)); } return K[K.length-1][1]; }
 function chinPoint(u,v){
   const s=clamp(2*u-1,-1,1), a=Math.abs(s), pl=chinPlan(s), k=chinK(v), ytop=-0.040+0.032*Math.pow(a,1.6), ybot=-0.125+0.041*Math.pow(a,1.6);
@@ -136,7 +136,9 @@ export function addModernHelmet(g,T,K){
       const z=sw*sgn(ca)*Math.pow(Math.abs(ca),e); let y=GY+sh*sgn(sa)*Math.pow(Math.abs(sa),e); if(sa<0) y+=(sh*0.50)*gau(z,0,0.024)*(-sa);
       return [lensX(z)+dx,y,z]; };
     /* the lens: a piece of a cylinder */
-    patch(hi?24:18,hi?4:3,(u,v)=>{ const w=1-0.16*Math.pow(Math.abs(2*v-1),5), z=SW*(2*u-1)*w, y=lensY(z,v,SH); return [lensX(z)+0.003,y,z]; },{part:PART.LENS,col:[0.02,0.02,0.025],slot:2,hint:[1,0,0]});
+    patch(hi?24:16,hi?4:3,(u,v)=>{ const w=1-0.16*Math.pow(Math.abs(2*v-1),5), z=SW*(2*u-1)*w, y=lensY(z,v,SH); return [lensX(z)+0.003,y,z]; },{part:PART.LENS,col:[0.02,0.02,0.025],slot:2,hint:[1,0,0]});
+    /* the nose guard: a soft dark flap from the lens's nose cut down over the gap to the chin bar (no face shows under the lens) */
+    patch(hi?6:4,hi?2:1,(u,v)=>{ const z=(2*u-1)*0.034*(1-0.20*v), top=GY-SH+0.5*SH*gau(z,0,0.024)+0.002, y=mix(top,GY-SH-0.013,v); return [lensX(z)+0.001-0.014*v*v,y,z]; },{part:PART.FRAME,col:[0.03,0.03,0.034],slot:2,hint:[1,0,0]});
     const FR=PART.FRAME, FC=[0.9,0.9,0.9];
     /* the frame: its face, its outer wall (stands 8 mm off the lens's face toward the head) and the inner lip */
     const oF=u=>loop(SW+FW,SH+FH,0.0045,u), iF=u=>loop(SW-0.001,SH-0.001,0.0045,u), oB=u=>loop(SW+FW+0.002,SH+FH+0.002,-0.014,u), iB=u=>loop(SW-0.001,SH-0.001,-0.004,u);
@@ -165,3 +167,138 @@ export function addModernHelmet(g,T,K){
     patch(hi?10:6,hi?2:1,lipTop,{part:PART.SHELL,hint:[0,1,-0.2],mud:0.1});
   }
 }
+
+/* ---- THE WORDS: eight of the game's own made-up sponsor names (the banners' words, r3d-props.js / r3d-era-looks.js), white on clear, two columns of four rows (512 x 256); the apparel shader inks them black or white.
+   No "war" word, no slang before its time ("SEND IT" from 2012). Every second name is a logo: a slanted box with the letters cut out, or the name with a stroke under it ---- */
+export function helmWords(THREE,year){
+  const y=year|0, now=!(y>0)||y>=2012, WN=["HOLESHOT",now?"SEND IT":"FLAT OUT","BIG AIR","WHOOPS","ROOST",now?"TRIPLE":"GATE DROP","GRIPPED","WIDE OPEN"];
+  const wc=document.createElement("canvas"); wc.width=512; wc.height=256; const wx=wc.getContext("2d"), F=s=>"italic 900 "+s+"px Arial Black, Impact, Roboto, sans-serif";
+  wx.textAlign="center"; wx.textBaseline="middle";
+  WN.forEach((w,i)=>{ const X=(i&1)*256, Y=(i>>1)*64, st=i%4; let fs=44; wx.font=F(fs); const maxW=st===1?200:228; while(wx.measureText(w).width>maxW&&fs>12){ fs-=2; wx.font=F(fs); }
+    const tw=wx.measureText(w).width; wx.save(); wx.translate(X+128,Y+33);
+    if(st===1){ const hw=tw/2+14, hh=fs*0.50; wx.fillStyle="#fff"; wx.beginPath(); wx.moveTo(-hw+8,-hh); wx.lineTo(hw+8,-hh); wx.lineTo(hw-8,hh); wx.lineTo(-hw-8,hh); wx.closePath(); wx.fill(); wx.globalCompositeOperation="destination-out"; wx.fillText(w,0,1); }   /* (the box, the letters cut out of it) */
+    else { wx.fillStyle="#fff"; wx.fillText(w,0,-2); if(st===3){ wx.beginPath(); wx.moveTo(-tw/2-4,fs*0.40); wx.lineTo(tw/2+10,fs*0.40-4); wx.lineTo(tw/2+6,fs*0.40+3); wx.lineTo(-tw/2-8,fs*0.40+5); wx.closePath(); wx.fill(); } }   /* (a stroke under the name) */
+    wx.restore(); });
+  const wt=new THREE.CanvasTexture(wc); wt.anisotropy=4; wt.needsUpdate=true; return wt;
+}
+
+/* ---- THE PAINT: GLSL for r3d-rider-apparel.js (the helmet team's own, called from there in two lines). HELM_FS_DECL goes with the apparel's declarations (after apBand), HELM_FS_PAINT is the body of
+   "if(the new helmet's part){ ... }" in its colour pass: P, vc, part, sty, hel, C1..C3, HA..HC, dk, mpp, vApI, vApN and the apparel's outputs (c, apGl, apGp, apRm, apMr) are the apparel's.
+   Everything a rider wears on his head is chosen from his gear style and his colours (r3d-gear.js gearSet: who he is and the season), never from his place in this race's list: the same man has the
+   same helmet in the heat and in the main. ---- */
+export const HELM_FS_DECL=`
+/* the helmet team (r3d-helmet.js): the mirror lens's light (emissive), helpers */
+vec3 apMr=vec3(0.0);
+float hmS(float d,float fq){ return smoothstep(-fq,fq,d); }   /* inside (d > 0), the edge a pixel wide */
+float hmTri(float x){ return abs(fract(x)-0.5)*2.0; }
+vec3 hmLoud(float r){ int k=int(r*5.0); return k==0?vec3(1.0,0.80,0.02):(k==1?vec3(0.20,1.0,0.10):(k==2?vec3(1.0,0.30,0.01):(k==3?vec3(0.05,0.70,1.0):vec3(1.0,0.06,0.40)))); }   /* a loud accent: fluo yellow, green, orange, cyan, pink */
+/* THE LENS'S COATINGS (linear, made for the film curve of r3d-look.js: a deep colour comes out strong, a pale one goes white): the top, the middle, the deep part of each */
+const vec3 hmLT[21]=vec3[21](
+  vec3(0.50,0.21,0.004),vec3(0.56,0.085,0.002),vec3(0.30,0.016,0.004),   /* gold to orange */
+  vec3(0.010,0.21,0.56),vec3(0.008,0.070,0.47),vec3(0.035,0.010,0.21),   /* ice blue */
+  vec3(0.56,0.035,0.018),vec3(0.42,0.015,0.25),vec3(0.13,0.008,0.28),    /* red to violet */
+  vec3(0.22,0.030,0.56),vec3(0.05,0.020,0.48),vec3(0.02,0.008,0.19),     /* violet to blue */
+  vec3(0.52,0.25,0.005),vec3(0.58,0.04,0.012),vec3(0.24,0.008,0.06),     /* fire: gold to red */
+  vec3(0.34,0.30,0.004),vec3(0.03,0.30,0.020),vec3(0.015,0.07,0.21),     /* green-gold to blue */
+  vec3(0.010,0.28,0.33),vec3(0.015,0.11,0.40),vec3(0.06,0.01,0.20));    /* teal to indigo */
+/* which coating: one rider in two wears one that goes with the team's main colour, the other one of them all, gold and fire the most (the paddock's own favourites) */
+const int hmLA[10]=int[10](0,0,4,4,1,2,3,5,6,0);
+int hmLens(vec3 c,float r){ float mx=max(max(c.r,c.g),c.b), mn=min(min(c.r,c.g),c.b), d=mx-mn; int any=hmLA[int(fract(r*3.71+0.19)*10.0)]; if(d<0.06||mx<0.02||r<0.5) return any;
+  float h=mx==c.r?mod((c.g-c.b)/d,6.0):(mx==c.g?(c.b-c.r)/d+2.0:(c.r-c.g)/d+4.0); h/=6.0; bool b=fract(r*9.7)<0.5;
+  return h<0.04||h>0.94?(b?2:4):(h<0.17?(b?0:4):(h<0.45?5:(h<0.58?(b?6:1):(h<0.75?(b?1:3):(b?2:3))))); }
+vec3 apVentEdge(vec3 c,float d,float fq){ /* a vent seen with depth: a light lip on the outside, a dark inner wall right behind it */
+  float lip=smoothstep(-0.0042-fq,-0.0042+fq,d)*(1.0-smoothstep(-0.0012-fq,-0.0012+fq,d)); float wall=smoothstep(-fq,fq,d)*(1.0-smoothstep(0.0022,0.0022+fq*2.0,d));
+  c=mix(c,c*0.35+vec3(0.20),lip*0.65); return mix(c,vec3(0.004),wall*0.8); }
+`;
+export const HELM_FS_PAINT=`
+   vec3 lp=P-vec3(0.020,0.742,0.0); float lx=lp.x, ly=lp.y, lz=abs(lp.z), fq=clamp(fwidth(ly)*1.4,0.0007,0.02); int bd=hel&3, ac=(hel>>2)&3;
+   float hr=apH(vec3(float(sty&4095),floor(C1.r*255.0)+256.0*floor(C1.g*255.0),floor(C2.b*255.0)+256.0*floor(C3.r*255.0))), hr2=fract(hr*7.31+0.13), hr3=fract(hr*13.7+0.41), hr4=fract(hr*3.17+0.77), hr5=fract(hr*5.83+0.29);
+   if(part<5.6){ c=vc; apGl=0.9; apGp=80.0; }   /* screws, posts, the buckle: bare metal */
+   else if(part<6.6){
+    /* THE SHELL: one of six designs, big and sharp, in his team's colours (main, second, third), black or white against them, now and then a loud accent */
+    vec3 K=dot(HA,vec3(0.3,0.6,0.1))>0.30?vec3(0.012):vec3(0.86), LC=hr2<0.40?HC:hmLoud(hr5); int dsn=int(hr*6.0);
+    c=HA;
+    if(dsn==0){   /* the shard: a wedge from the chin side to a point at the back, a pinstripe over it, the lower edge dark with an accent line, two stripes over the crown */
+      float e1=(0.36*lx+0.044)-ly, e2=ly-(-0.06*lx-0.004); c=mix(c,HB,hmS(min(e1,e2),fq)); c=mix(c,K,hmS(0.0032-abs(e1+0.0085),fq)*hmS(lx+0.100,fq));
+      float e3=(-0.10*lx-0.050)-ly; c=mix(c,K,hmS(e3,fq)); c=mix(c,LC,hmS(0.0035-abs(e3+0.0095),fq));
+      c=mix(c,HC,hmS(min(0.0060-abs(lz-0.020),ly-0.080),fq)); }
+    else if(dsn==1){   /* the split: two fields cut by a row of teeth, a contrast line along them, the bottom dark */
+      float b=ly-(0.012+0.22*lx+0.011*(hmTri(lx*26.0)-0.5)); c=mix(HB,HA,hmS(b,fq)); c=mix(c,K,hmS(0.0030-abs(b-0.0070),fq));
+      c=mix(c,K,hmS(-(ly+0.060-0.10*lx),fq)); c=mix(c,LC,hmS(min(0.0050-abs(lz-0.030),ly-0.095),fq)); }
+    else if(dsn==2){   /* blocks: a band of tilted blocks along the side, the crown in the second colour edged */
+      vec2 q=mat2(0.866,0.5,-0.5,0.866)*vec2(lx,ly), ce=floor(q/0.026), f=fract(q/0.026); float h=apH(vec3(ce+vec2(31.0,17.0),float(sty&255)));
+      float gap=hmS(min(min(f.x,1.0-f.x),min(f.y,1.0-f.y))*0.026-0.0020,fq), zone=hmS(0.036-abs(ly+0.012+0.12*lx),fq);
+      vec3 bc=h<0.34?HB:(h<0.62?K:(h<0.80?LC:HA)); c=mix(HA,bc,zone*gap*step(0.22,h));
+      float cr=ly-0.070+0.10*lx; c=mix(c,HB,hmS(cr,fq)); c=mix(c,K,hmS(0.0030-abs(cr+0.006),fq)); }
+    else if(dsn==3){   /* the swoosh: a wide curved band, a thin line above and below it */
+      float cs=ly+0.40*lx-0.015+0.012*sin(lx*28.0+1.7); c=mix(HA,HB,hmS(0.040-abs(cs),fq)); c=mix(c,LC,hmS(0.0055-abs(cs-0.052),fq)); c=mix(c,K,hmS(0.0055-abs(cs+0.052),fq));
+      c=mix(c,K,hmS(-(ly+0.066),fq)); }
+    else if(dsn==4){   /* chevrons pointing forward along the side, the band edged, a stripe over the crown */
+      float yy=ly+0.006, zone=hmS(min(0.032-abs(yy),lx+0.105),fq), ch=fract((lx+0.85*abs(yy))/0.036); c=mix(c,HB,zone*hmS(0.25-abs(ch-0.5),fq*28.0));
+      c=mix(c,K,hmS(0.0032-abs(abs(yy)-0.0345),fq)*hmS(lx+0.105,fq)); c=mix(c,K,hmS(-(ly+0.064-0.10*lx),fq)); c=mix(c,LC,hmS(min(0.0085-lz,ly-0.075),fq)); }
+    else {   /* halves: the top in the second colour over a stepped line, a pinstripe each side of it */
+      float y0=0.024-0.044*clamp((lx+0.025)/0.050,0.0,1.0), b=ly-y0; c=mix(HA,HB,hmS(b,fq)); c=mix(c,K,hmS(0.0030-abs(b+0.0065),fq)); c=mix(c,LC,hmS(0.0030-abs(b-0.0060),fq)*hmS(0.02-lx,fq));
+      c=mix(c,K,hmS(-(ly+0.062),fq)); }
+    float pnl=min(0.062-abs(lx-0.030),0.030-abs(lz-0.040))*smoothstep(0.042,0.058,ly); c=mix(c,vec3(0.014),hmS(pnl,fq));   /* black plastic round the vents */
+    { float ep=(1.0-smoothstep(0.088,0.102,lz))*smoothstep(0.072,0.058,ly)*smoothstep(0.050,0.090,lx)*smoothstep(-0.075,-0.060,ly); c=mix(c,vec3(0.010),ep); }   /* the eye port: its inside black rubber */
+    float cr=1.0-smoothstep(0.0016,0.0016+fq*2.0,abs(ly+0.22*(lx-0.03)-0.052)); float cl=1.0-smoothstep(0.0016,0.0016+fq*2.0,abs(ly+0.22*(lx-0.03)-0.0615)); c=mix(c,c*0.5+vec3(0.28),cl*0.55*smoothstep(0.085,0.10,lz)*smoothstep(-0.12,-0.06,lx)*(1.0-smoothstep(0.05,0.09,lx))); c=mix(c,c*0.30,cr*smoothstep(0.085,0.10,lz)*smoothstep(-0.12,-0.06,lx)*(1.0-smoothstep(0.05,0.09,lx)));   /* the crease from the screw back and down */
+    float sl=min(0.0475-abs(lx-0.027),0.0065-abs(lz-0.040)); float sd2=min(sl,ly-0.052); float sv=smoothstep(-fq,fq,sd2)*smoothstep(0.050,0.075,ly); { float mh=0.5+0.5*sin(lx*1100.0)*sin(ly*1100.0+lz*300.0); c=apVentEdge(c,sd2,fq); c=mix(c,vec3(0.014)+vec3(0.03)*mh,sv); }   /* the scooped vents beside the spine: dark mesh */
+    float rs=min(0.030-abs(lz-0.040),0.0070-abs(ly+0.083)); float rsm=smoothstep(-0.115,-0.135,lx); c=apVentEdge(c,rs-1.0*(1.0-rsm),fq); c=mix(c,vec3(0.012),smoothstep(-fq,fq,rs)*rsm);   /* the two slots under the tail */
+    { int wr=int(hr2*8.0); vec3 ink=dot(c,vec3(0.33))>0.5?vec3(0.02):vec3(1.0);
+      if(lz>0.100){ vec2 wq=vec2((lx*sign(lp.z)+0.075)/0.130,(ly+0.073)/0.034); if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr&1)+wq.x)*0.5,1.0-(float(wr>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); c=mix(c,ink,wt.a*0.95); } }   /* one of the game's own sponsor names, on both sides under the strap */
+      { vec2 n=vec2(0.5+lp.z/0.115,0.30+0.65*(ly-0.040)/0.058); if(lx<-0.045&&ly>0.040&&n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<0.99){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z/0.115,1.0))); c=mix(c,t.rgb,t.a); } }   /* the race number on the back */
+      if(lz>0.100){ vec2 n=vec2(0.5+(lx*sign(lp.z)-0.062)/0.036,0.30+0.65*(ly+0.040)/0.034); if(lx>0.040&&lx<0.080&&ly>-0.040&&ly<-0.006&&n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<0.99){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z/0.036,1.0))); c=mix(c,t.rgb,t.a); } } }   /* and small on each side */
+    { float fr=pow(1.0-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.0,1.0),3.0); apMr+=vec3(0.55,0.65,0.85)*fr*0.20; }   /* edge light */
+    c=mix(c,vc,dk); apGl=0.95; apGp=120.0; }
+   else if(part<7.6){
+    /* THE VISOR: the main colour, the second from the front or the middle, a contrast stripe, the ribs' edges, a sponsor name across it, three dark slots at its root */
+    float chv=smoothstep(-fq,fq,(lx-0.150)-1.10*lz);
+    c=HA; if(bd==0||bd==2) c=mix(c,HB,chv); else if(bd==1) c=mix(c,HB,smoothstep(-fq,fq,0.034-lz)); else c=mix(c,HB,smoothstep(-fq,fq,lx-0.185));
+    c=mix(c,HC,apBand(lz,0.013,0.021,fq)*step(0.5,float(ac&1))+apBand(lx,0.190,0.197,fq)*step(0.5,float(ac>>1)));
+    c*=1.0-0.45*(apBand(lz,0.0285,0.0315,fq)+apBand(lz,0.0605,0.0635,fq));   /* the two ribs' edges */
+    c*=1.0+0.35*(apBand(lz,0.0255,0.0285,fq)+apBand(lz,0.0575,0.0605,fq));
+    { vec2 wq=vec2((0.062-lp.z)/0.124,0.5-(lx-0.150)/0.030); int wr2=int(hr3*8.0); if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0&&lx>0.150){ vec4 wt=textureLod(uWords,vec2((float(wr2&1)+wq.x)*0.5,1.0-(float(wr2>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); c=mix(c,dot(c,vec3(0.33))>0.5?vec3(0.02):vec3(1.0),wt.a*0.9); } }   /* a sponsor name across the visor */
+    { float dsl=min(abs(lz),min(abs(lz-0.045),abs(lz+0.045))), sd3=min(0.0065-dsl,0.016-abs(lx-0.135)); c=apVentEdge(c,sd3,fq); c=mix(c,vec3(0.006),smoothstep(-fq,fq,sd3)); }   /* the three dark slots at the visor's root */
+    { float fr=pow(1.0-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.0,1.0),3.0); apMr+=vec3(0.55,0.65,0.85)*fr*0.20; }
+    c=mix(c,vc,dk); apGl=0.35; apGp=44.0; }
+   else if(part<8.6){
+    /* THE STRAP: 4.5 cm of woven elastic in one of eight big two-colour patterns, a light patch with an emblem at each side */
+    float ang=atan(lp.z,lx), us=ang*0.08, vs=(ly-0.008)/0.0225; int sp=int(hr4*8.0);
+    vec3 SA=HB, SB=vec3(0.030,0.030,0.036), SC=HC; vec3 s=SB;
+    if(sp==0){ float mA=apBand(fract(us/0.018),0.0,0.5,0.03), mB=apBand(fract(vs*1.5+0.25),0.0,0.38,0.04); s=mix(SB,SA,mA*0.8); s=mix(s,SC,mB*0.65); s=mix(s,SA*1.15,mA*mB); }
+    else if(sp==1){ float w=sin(us*220.0+3.0*sin(vs*2.2+us*40.0)); s=mix(SB,SA,smoothstep(-0.15,0.15,w)); }
+    else if(sp==2){ s=mix(SB,SA,mod(floor(us/0.012)+floor(vs*1.9+10.0),2.0)); }
+    else if(sp==3){ s=mix(SB,SA,smoothstep(0.46,0.54,fract(us/0.020+vs*0.5))); }
+    else if(sp==4){ s=SA; s=mix(s,SB,apBand(abs(vs),0.0,0.30,0.04)); s=mix(s,SC,apBand(abs(vs),0.74,0.88,0.04)); }
+    else if(sp==5){ float cl=floor(us/0.014), h=fract(sin(cl*12.9898)*43758.5); s=mix(SB,SA,step(0.30,h)*step(abs(vs)-0.15-0.7*h,0.0)); s=mix(s,SC,step(0.82,h)*step(abs(vs),0.9)); }
+    else if(sp==6){ float f=fract(us/0.030+vs*0.6); s=f<0.42?SA:(f<0.56?SC:SB); }
+    else { s=mix(SB,SA,apBand(abs(vs),0.12,0.62,0.04)); s=mix(s,SC,apBand(abs(vs),0.70,0.84,0.04)); }
+    { float da=abs(ang)-1.50, pa=apBand(da,-0.33,0.33,0.01)*step(abs(vs),0.86); s=mix(s,SB,pa);   /* at each side the maker's name on a dark band (one of the game's own words) */
+      vec2 wq=vec2(0.5-sign(ang)*da/0.62,vs/0.92+0.5); int wr3=int(hr3*8.0+3.0)&7;
+      if(pa>0.0&&wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr3&1)+wq.x)*0.5,1.0-(float(wr3>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); s=mix(s,dot(SA,vec3(0.33))>0.12?SA:vec3(0.85),wt.a*pa); } }
+    s*=1.0-0.35*smoothstep(0.82,1.0,abs(vs)); c=s*0.92; apGl=0.12; apGp=20.0; }
+   else if(part<9.6){
+    /* THE LENS: ONE mirror, a strong colour: bright above, black in its lower third (it mirrors the ground there), darker at its ends and under the frame's top, a white streak of light across
+       its upper half and a thin twin under it, the key light's spark. All of it emissive: the film curve leaves a deep colour strong (a pale one went white) */
+    float u=clamp(lp.z/0.095,-1.0,1.0), ua=abs(u), gy=clamp((ly+0.042)/0.100,0.0,1.0);
+    vec3 vv=normalize(vViewPosition), nn=normalize(vNormal), rv=reflect(-vv,nn), rw=(vec4(rv,0.0)*viewMatrix).xyz; vec3 Lk=vec3(0.0,1.0,0.0);
+    #if NUM_DIR_LIGHTS > 0
+     Lk=directionalLights[0].direction;
+    #endif
+    int pal=hmLens(C1,hr5); vec3 cT=hmLT[pal*3], cM=hmLT[pal*3+1], cD=hmLT[pal*3+2];
+    float t=gy+0.14*clamp(rw.y,-1.0,1.0);
+    vec3 mc=mix(cD,cM,smoothstep(0.30,0.58,t)); mc=mix(mc,cT,smoothstep(0.62,0.97,t));
+    float lum=(0.03+0.97*smoothstep(0.24,0.50,t))*(1.0-0.42*smoothstep(0.78,1.0,ua))*(1.0-0.50*smoothstep(0.88,1.0,gy));
+    float s0=0.30*rw.x+0.18*rw.z-0.10, sd=(gy-0.80)+0.34*(u-s0);
+    float stA=(1.0-smoothstep(0.012,0.045,abs(sd)))*smoothstep(0.40,0.62,gy)*(1.0-0.75*ua), stB=(1.0-smoothstep(0.003,0.012,abs(sd+0.085)))*smoothstep(0.45,0.66,gy)*(1.0-0.85*ua);
+    float hl=pow(max(dot(rv,Lk),0.0),70.0);
+    apMr=(mc*lum*0.62+vec3(1.0,0.98,0.94)*(stA*0.34+stB*0.24+hl*0.9))*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy)));   /* (the nose cut stays dark) */
+    c=vec3(0.004,0.004,0.005); apGl=0.10; apGp=40.0; apRm=0.12; }
+   else if(part<10.6){
+    /* THE CHIN BAR: the main colour, the second down its sides, the third at its lower edge, the middle vent and a slanted vent each side with dark mesh */
+    c=HA; c=mix(c,HB,smoothstep(-fq,fq,lz-0.040)*smoothstep(-0.050,-0.058,ly)); c=mix(c,HC,smoothstep(-0.140,-0.146,ly));
+    float cvv=smoothstep(-fq,fq,min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)))*step(0.15,lx), svv=smoothstep(-fq,fq,min(0.0175-abs(lz-0.056),min(-0.056-ly+(lz-0.056)*0.8,ly+0.104-(lz-0.056)*0.6)))*step(0.10,lx);
+    float vsd=max(min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)),min(0.0175-abs(lz-0.056),min(-0.056-ly+(lz-0.056)*0.8,ly+0.104-(lz-0.056)*0.6))); c=apVentEdge(c,vsd,fq); float vm=cvv+svv; if(vm>0.0){ vec2 hc=vec2(lz*1000.0,ly*1000.0); float dt=0.5+0.5*sin(hc.x*2.3)*sin(hc.y*2.6+hc.x*1.3); c=mix(c,vec3(0.012)+vec3(0.06)*dt,clamp(vm,0.0,1.0)); }
+    c=mix(c,vc,dk); apGl=0.45; apGp=60.0; }
+   else { c=vec3(0.007)+HC*0.025; c=mix(c,vc,dk*0.5); apGl=0.26; apGp=40.0; apRm=0.15; }   /* the goggles' frame: a thin dark rim (apRm: the plain tier's grey rim kept off it: it turned the frame light grey) */
+`;
