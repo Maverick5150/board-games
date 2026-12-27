@@ -19,7 +19,7 @@ import {buildRelief,buildStartFine,shadowRows} from "./r3d-dirt-relief.js";
 import {wantSoil,soilKinds,hasHi,LOOSE_M,PACKED_M} from "./r3d-dirt-soil.js";
 const MARKS_M=[PACKED_M,PACKED_M], CRUMB_M=LOOSE_M;   /* (the tiles are built at the sizes of r3d-dirt-soil.js now: the stand-ins are the real ones) */
 import {createBlocks,shoulderOf} from "./r3d-props.js";
-import {clodTile} from "./r3d-floor.js";
+import {clodTile,clodTileSteps,CLOD_L} from "./r3d-floor.js";
 import {createRuts} from "./r3d-ruts.js";
 /* (number 20, brief 81: ruts that remember where every bike went; the TV tier's single mesh; race3d.js sets the switch before a world is built, the world key carries it) */
 const RUTS={want:true,gl:null};
@@ -92,13 +92,13 @@ vFxz=(modelMatrix*vec4(transformed,1.0)).xz;`);
 uniform sampler2D uPatch; uniform sampler2D uCrumb; uniform sampler2D uClod; uniform vec4 uKey2; varying vec2 vFxz;`)
       .replace("#include <map_fragment>",`#include <map_fragment>
 vec4 fA=texture2D(uCrumb,vFxz*0.4167), fB=texture2D(uCrumb,vec2(0.8253*vFxz.x-0.5646*vFxz.y,0.5646*vFxz.x+0.8253*vFxz.y)*0.137+vec2(0.37,0.11));
-vec4 fC=texture2D(uClod,vFxz*0.625+vec2(0.13,0.41));   /* (the floor team: clods and crumbs of 3 - 25 cm, one tile every 1.6 m) */
-{ vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)); float fq=0.30+0.70*smoothstep(0.40,0.66,pt.g); diffuseColor.rgb*=mix(0.78,0.31+1.1*fC.r,fq); float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), t=fA.r*2.0*mix(1.0,fB.r*2.0,0.8); t*=t;
+vec4 fC=texture2D(uClod,vFxz*${(1/CLOD_L).toFixed(5)}+vec2(0.13,0.41));   /* (the clods of 3 - 15 cm with their light baked in, one tile every 3.2 m: r3d-floor.js clodTile) */
+{ vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)); float fq=0.62+0.38*smoothstep(0.40,0.66,pt.g); diffuseColor.rgb*=mix(1.0,fC.r*3.0,fq); float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), t=mix(1.0,fA.r*2.0,0.45)*mix(1.0,fB.r*2.0,0.35);   /* (difference 1: the clods carry the light and dark now; the loose tile's own blobs, squared and blown up to 7 m, were the floor's cells) */
   float arc=pt.b*2.0-1.0; diffuseColor.rgb*=t*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${dimOf(look,!lo)>0?"0.80":"1.0"}; }`)
-      .replace("#include <normal_fragment_maps>",`{ vec2 g=(fA.gb*2.0-1.0)*0.75+(fC.gb*2.0-1.0)*1.3; float c8=0.8253, s8=0.5646; vec2 h=(fB.gb*2.0-1.0)*0.6; g+=vec2(c8*h.x+s8*h.y,-s8*h.x+c8*h.y); normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
-      .replace("#include <aomap_fragment>",GL_KEY2+`reflectedLight.directDiffuse*=0.25+0.75*fA.a*fB.a; reflectedLight.indirectDiffuse*=fA.a*fB.a;`);
+      .replace("#include <normal_fragment_maps>",`{ vec2 g=(fA.gb*2.0-1.0)*0.35+(fC.gb*2.0-1.0)*0.45; float c8=0.8253, s8=0.5646; vec2 h=(fB.gb*2.0-1.0)*0.3; g+=vec2(c8*h.x+s8*h.y,-s8*h.x+c8*h.y); normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
+      .replace("#include <aomap_fragment>",GL_KEY2+`{ float ao=mix(1.0,fA.a*fB.a,0.55); reflectedLight.directDiffuse*=ao; reflectedLight.indirectDiffuse*=ao; }`);
   };
-  m.customProgramCacheKey=()=>"mx-floor31"+(dimOf(look,!lo)>0?"d":"");
+  m.customProgramCacheKey=()=>"mx-floor32"+(dimOf(look,!lo)>0?"d":"");
   return m;
 }
 
@@ -131,7 +131,7 @@ export function kindTiles(look,tier){
 }
 ['tilled','line','loam','clay','sand','clayline','sandline'].forEach(k=>{ try{ wantSoil(k,512); }catch(e){} });   /* (all seven at once, 0.4 MB: the page keeps them) */
 /* [live] the soil tiles a world of quality q needs, in steps (race3d.js V.prepareWorld warms them before the world) */
-export function* soilWarmSteps(q){ yield* soilTilesSteps(); }
+export function* soilWarmSteps(q){ yield* soilTilesSteps(); yield* clodTileSteps(); }
 
 /* ---------------- the dirt shader (injected into three's standard / Lambert material), number 30 B ----------------
    Three reads on the TV: uTrack (track space: the slopes of the relief the mesh cannot carry, its hollows, where dirt lies loose), uMarks (the packed clay with its tyre tracks, laid along the way they ride and from the racing line, so the tracks

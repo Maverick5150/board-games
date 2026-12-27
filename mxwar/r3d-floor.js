@@ -7,6 +7,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {rngf} from "./r3d-util.js";
+import {clodFieldSteps} from "./r3d-dirt-clods.js";
 
 const MID=168, K=255/MID;   /* a texel of 168 is the multiplier 1.0 (the colour is scaled by 255/168 = 1.52 so the map can also LIGHTEN up to 1.52) */
 
@@ -73,22 +74,15 @@ export function floorBake(mat,C,look,q,box){
 }
 
 
-/* THE CLOD TILE: the floor's detail between the grain of the soil tile (millimetres) and the baked map (6 cm a texel): loose clods and crumbs of 3 to 25 cm piled on each other, one tile every 1.6 m (6 mm a texel).
-   Tileable; r = how light the place is (the tops of the clods lit, the cracks between them dark), gb = the slope of the heap (read by floorMaterial like the soil tile's normals). Drawn once a page, 40 ms. */
+/* THE CLOD TILE: the floor's detail between the grain of the soil tile (millimetres) and the baked map (6 - 8 cm a texel): since the art director's difference 1 a field of clods of 3 to 15 cm in
+   uneven groups with their light BAKED in (r3d-dirt-clods.js: a bright top, a shadow foot on the key's far side, black where two touch), one tile every 3.2 m (6 mm a texel), so that at 4 - 8 m
+   from the lens, where a pixel is 1 - 3 cm, the clods are still there after the mip chain (the old tile's 7 - 17 mm crumbs melted into one tone: fine contrast 0.011 at the lens).
+   R = the light (x 3 = the multiplier, 1 at the floor's middle), gb = the slopes, a = a clod's crown. Drawn once a page (r3d-track.js soilWarmSteps warms it in steps). */
+export const CLOD_L=3.2;
 let CLODT=null;
-export function clodTile(){
-  if(CLODT) return CLODT; const N=256, H=new Float32Array(N*N), rnd=rngf(60671), wrap=v=>((v%N)+N)%N;
-  /* a broken lump: a polygon of six sides at their own distances, flat on top, steep at its rim (no round blob, no star); whole texels: with a broken number nothing was ever written, the tile was one flat grey */
-  const heap=(cx,cy,rr,a)=>{ cx|=0; cy|=0; const n=6, co=[], si=[], a0=rnd()*6.283; for(let i=0;i<n;i++){ const an=a0+(i+0.7*(rnd()-0.5))/n*6.283, d=rr*(0.60+0.40*rnd()); co.push(Math.cos(an)/d); si.push(Math.sin(an)/d); }
-    const R=Math.ceil(rr*1.5), tx=(rnd()-0.5)*0.35/rr, ty=(rnd()-0.5)*0.35/rr; for(let y=-R;y<=R;y++) for(let x=-R;x<=R;x++){ let m=0; for(let i=0;i<n;i++){ const v=x*co[i]+y*si[i]; if(v>m) m=v; } if(m>=1) continue;
-      const h=a*Math.pow(1-m*m,0.6)*(0.88+x*tx+y*ty), k=wrap(cy+y)*N+wrap(cx+x); if(h>H[k]) H[k]=h; } };
-  for(let n=0;n<4;n++) heap(rnd()*N,rnd()*N,6+4*rnd(),0.45+0.2*rnd());        /* clods: 4 to 9 cm across the middle */
-  for(let n=0;n<110;n++) heap(rnd()*N,rnd()*N,2.6+4.2*rnd()*rnd(),0.35+0.4*rnd());   /* chunks */
-  for(let n=0;n<900;n++) heap(rnd()*N,rnd()*N,1.1+1.7*rnd(),0.22+0.4*rnd());      /* crumbs */
-  const o=new Uint8Array(N*N*4), at=(x,y)=>H[wrap(y)*N+wrap(x)];
-  for(let y=0;y<N;y++) for(let x=0;x<N;x++){ const h=at(x,y), gx=(at(x+1,y)-at(x-1,y))*0.5, gy=(at(x,y+1)-at(x,y-1))*0.5; let cav=0; for(let k=1;k<=5;k++){ const b=at(Math.round(x+k*1.55),Math.round(y-k*0.72))-h-0.09*k; if(b>cav) cav=b; }   /* (the clod's own shadow, on the side away from the key light only) */
-    const r=Math.min(1,Math.max(0,0.40+0.30*h+0.13*(gx*-0.785+gy*0.362)*9-0.55*cav)), p=(y*N+x)*4;   /* lit on the side that faces the key light (+x, -z), shaded on the other, dark in the cracks */
-    o[p]=Math.round(r*255); o[p+1]=Math.round(Math.min(1,Math.max(0,0.5+gx*7))*255); o[p+2]=Math.round(Math.min(1,Math.max(0,0.5+gy*7))*255); o[p+3]=255; }
+export function clodTile(){ const it=clodTileSteps(); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
+export function* clodTileSteps(){
+  if(CLODT) return CLODT; const N=512, o=yield* clodFieldSteps(N,CLOD_L); if(CLODT) return CLODT;
   const t=new THREE.DataTexture(o,N,N,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=4; t.needsUpdate=true;
   return CLODT=t;
 }
