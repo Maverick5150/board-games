@@ -222,6 +222,7 @@
   .mk-ctl{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; min-width:0}
   .mk-stat{margin:0; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1); min-height:2.6em; overflow-wrap:anywhere; display:flex; align-items:center; justify-content:center}
   .mk-stat > span{display:block}
+  .mk-stat, .mk-stat > span{text-wrap:pretty}   /* (a wrapped hint takes two words with it: never "it." alone on the last line) */
   .mk-say{display:flex; align-items:center; justify-content:center; gap:.4rem; margin:0; min-height:1.3em; font:italic 400 var(--fs-md)/1.25 var(--font-display); color:var(--text-2); text-align:center; overflow-wrap:anywhere}
   .mk-say:empty{display:none}
   .mk-pick{display:flex; align-items:stretch; gap:.5rem; padding:var(--focus-room); margin:calc(-1 * var(--focus-room)); min-width:0}
