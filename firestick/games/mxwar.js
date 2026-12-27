@@ -2707,6 +2707,7 @@
     async function podiumPanel() {
       ui.pendRound = null; stats.podiums++;
       var res = G.results[G.results.length - 1]; if (!res) return;
+      var p3 = MX.Pod3D ? MX.Pod3D.show(G, res) : 0; if (p3 > 0) await wait(reduced() ? Math.min(p3, 2500) : p3);   /* (2026-12-27: the 3D podium first: mxwar/r3d-podium.js) */
       var c = G.cal[res.ri], L = S.standings(G), top = L.length ? L[0].pts : 0;
       /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if (!(BCM && BCM.plays())) H.sfx("win"); /* [/bcast] */
       var B = BG(); if (B && B.celebrate && !reduced()) try { B.celebrate(); } catch (e) { }
@@ -2716,7 +2717,7 @@
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
         buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
-      annLeave(G.over ? "season" : "");   /* the podium is closed */
+      if (MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
     function susText() { try { if (!MX.Rough || !G.ro || !G.ro.s) return ""; var a = Object.keys(G.ro.s).filter(function (id) { return MX.Rough.back(G, id) && G.riders[id]; }).slice(0, 2).map(function (id) { return G.riders[id].name + " suspended, back at round " + MX.Rough.back(G, id); }); return a.join(" · "); } catch (x) { return ""; } }   /* number 10: for the phones' line */
     /* the second look: every race of the round on now, its laps and lap time, and what the real race was (the solo page's "Race times of this round") */

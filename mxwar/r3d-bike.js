@@ -71,7 +71,7 @@ export function warmBike(lo){ tex(!!lo); }
    takes, three quarters of its height; the small name and the border are gone, two bytes a pixel instead of four: half as fine again for the same memory). The shader projects the cell onto both side panels (mirrored on the left so it reads the right way), paints the class colours (PLATE_CLASS: 450 = white
    with black numerals; the points leader's red plate with white numerals from the rider's st.red, no redraw), and the mud and the clear coat go over it like the rest of the plastic. */
 const DEC={x0:-0.545,w:0.240,y0:0.819,h:0.120,k:0.20};   /* the side-panel number: on the wedge, its foot rising toward the tail with the seat (k; y0 = at the back end) */
-export const PLATE_CLASS={"450":{bg:"#dcd8ce",fg:"#121216"},"250":{bg:"#121216",fg:"#ece9e0"},red:{bg:"#c8101c",fg:"#f4f2ee"}};   /* (package 3: "the white plates glow": an off-white plastic, #f4f1e8 before) */
+export const PLATE_CLASS={"450":{bg:"#c8c4ba",fg:"#121216"},"250":{bg:"#121216",fg:"#ece9e0"},red:{bg:"#c8101c",fg:"#f4f2ee"}};   /* (package 3: "the white plates glow": an off-white plastic, #f4f1e8 before; on the TV the front plate was still the brightest thing on the bike) */
 /* package 3: THE FRAME'S COLOUR by the make (the team colour is the make's own, art.js MK): 0 satin aluminium (Honda, Yamaha, Kawasaki, Suzuki, every other make and every bike before 2000), 1 KTM's orange, 2 GasGas red,
    3 Husqvarna blue (painted chromoly, from 2014): the frame's spars, head tube and cradle are tint 3 (r3d-bike-model.js MAT.frame) */
 const FRAME_COL=["#8a8e94","#e0621c","#a3121e","#22408a"], FRAME_MK={"#ff7a1a":1,"#a8101c":2,"#f2f4f8":3};
@@ -131,7 +131,7 @@ export function gripAt(D,s,o,k){ const g=BIKE.GRIP; o[k]=g.x; o[k+1]=g.y; o[k+2]
 /* how much more than the steering the bars are turned: twisted in their clamps, shaken by a front wheel out of true */
 export const barShake=(D,st)=>(((D>>8)&3)===1?0.030*Math.sin(st.spinF||0):0);
 const BREAK_GLSL=["vec3 bkBreak(vec3 p,float d,float ct,float mz){ float kd=floor((mod(mz+0.01,32.0)+0.5)/4.0), b=mod(d+0.01,8.0), s=mod(floor(d/8.0+0.001),2.0)*2.0-1.0, lv=mod(floor(d/64.0+0.0002),4.0); b=floor(b);",
-"  if(mod(floor(d/16.0+0.0005),2.0)>0.5&&(ct>5.5||(kd>5.5&&kd<6.5))) return vec3(0.42,1.0,0.0);",
+"  if(mod(floor(d/16.0+0.0005),2.0)>0.5&&((ct>5.5&&ct<6.5)||(kd>5.5&&kd<6.5))) return vec3(0.42,1.0,0.0);",
 "  if(mod(floor(d/32.0+0.0003),2.0)>0.5&&kd>2.5&&kd<3.5&&p.x<-0.62){ float j=-0.655+0.028*sin(p.z*63.0); if(p.x<j) p=vec3(j,p.y>0.985?0.985:p.y,p.z); }",
 "  if(ct>0.5&&ct<2.5&&abs(lv-ct)<0.5){ vec2 P0=vec2("+CTL.LV[0].toFixed(4)+","+CTL.LV[1].toFixed(4)+"), q=p.xy-P0; p.xy=P0+vec2(0.42*q.x+0.91*q.y,-0.91*q.x*1.0+0.42*q.y); p.y-=0.30*max(0.0,abs(p.z)-"+CTL.LV[2].toFixed(3)+"); }",
 "  if(b>0.5&&p.y>1.150&&ct<5.5&&!(kd>5.5&&kd<6.5)){ float z=p.z*s, w=smoothstep(0.05,0.17,z); if(w>0.0){ float e=w*b*"+BARA.toFixed(4)+", c=cos(e), n=sin(e), y=p.y-"+BARP[1].toFixed(3)+", q=z-"+BARP[2].toFixed(3)+"; p=vec3(p.x-q*n*0.75,"+BARP[1].toFixed(3)+"+y*c-q*n,("+BARP[2].toFixed(3)+"+y*n+q*c)*s); } }",
@@ -150,7 +150,7 @@ function bikeMaterial(lo,D,U,year){
   m.onBeforeCompile=sh=>{
     const liv=liveryTexture(year,lo?1:2); sh.uniforms.uLiv={value:liv}; sh.uniforms.uLivL={value:Math.log2(liv.image.width/BL.W)}; sh.uniforms.uDec={value:D.t}; sh.uniforms.uDecG={value:new THREE.Vector4(D.cols,D.rows,0,0)}; sh.uniforms.uBkC={value:U.c}; sh.uniforms.uBkA={value:U.a};
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own bike is never dissolved near the lens: r3d-util.js MX_KEEP, CAMS.keep) */
-    sh.uniforms.uMudCol={value:new THREE.Vector3(0.115,0.066,0.032)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
+    sh.uniforms.uMudCol={value:new THREE.Vector3(0.072,0.044,0.024)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
       .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);\nif(abs(bkRr-13.0)<0.5&&position.y>0.76) objectNormal=normalize(objectNormal+vec3(0.0,0.0,position.z*5.0)); else if(abs(bkRr-1.0)<0.5&&abs(normal.z)>0.4) objectNormal=normalize(objectNormal+vec3(0.0,(position.y-(position.x>-0.09?0.86:0.88))*4.2,0.0));   /* (number 30: pressed plastic is round) */")
@@ -159,7 +159,8 @@ function bikeMaterial(lo,D,U,year){
       .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"float bkMt=aMat.x, bkMzF=bkMz;\n{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float nq=floor(kc.w/16.0+0.001), sw=kc.w-16.0*nq, nd=mod(nq,4.0), fk=floor(nq/4.0+0.001), sty=mod(sw,8.0), red=step(7.5,sw);\n  float wl=step(31.5,bkMz); float rr=bkMz-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd));\n"+
         /* (package 3) tint 3 = THE FRAME: satin aluminium (a metal: its tint is taken off, so the fragment shader treats it as metal), or the make's painted steel (no metal: it shades as glossy paint) */
         "  vec3 fc=fk<0.5?"+C3(FRAME_COL[0])+":(fk<1.5?"+C3(FRAME_COL[1])+":(fk<2.5?"+C3(FRAME_COL[2])+":"+C3(FRAME_COL[3])+")); if(tn>2.5){ if(fk<0.5) bkMzF-=3.0; else bkMt=0.0; }\n"+
-        "  vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); }\nvMat=vec4(bkMt,aMat.y,bkMzF,aMat.w); vLoc=position; vNl=normal;");
+        /* (package 3) the brake discs (ctl 7) are 0.40 metal so that the physically based tiers' mirror does not paint them with the brown floor; the TV's Lambert has no mirror, and 0.40 left it two thirds of a plain grey's light: a lit disc went white. There it shades as the steel it is */
+        "  vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); if(bkCt>6.5) vMud.x*=0.12; }\n"+(std?"":"if(bkCt>6.5) bkMt=0.82;\n")+"vMat=vec4(bkMt,aMat.y,bkMzF,aMat.w); vLoc=position; vNl=normal;");
     let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform float uLivL;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
     const f=n=>n.toFixed(4), rv=r=>"vec4("+r.map(f).join(",")+")";
     fs=fs.replace("#include <color_fragment>",[
@@ -207,7 +208,7 @@ function bikeMaterial(lo,D,U,year){
       /* rubber that has touched the dirt: the knobs' tops and the crown are brown from the first metre on (number 30) */
       "float mudK=0.0, bkWet=0.5;",
       "if(vMud.x>0.002){ float mud=vMud.x; float low=1.0-smoothstep(0.28,0.86,vLoc.y), rear=smoothstep(0.15,-0.95,vLoc.x)*0.35, under=smoothstep(0.15,-0.7,bkN.y)*0.55;",
-      "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); float bkTy=step(1.5,bkK)*(1.0-step(2.5,bkK)), bkSw=bkTy*(1.0-smoothstep(0.300,0.322,bkRt)), bkKt=bkTy*smoothstep(0.327,0.335,bkRt); if(bkTy>0.5) w=mix(mix(0.95,0.20,bkSw),0.34,bkKt);",
+      "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); float bkTy=step(1.5,bkK)*(1.0-step(2.5,bkK)), bkSw=bkTy*(1.0-smoothstep(0.300,0.322,bkRt)), bkKt=bkTy*smoothstep(0.327,0.335,bkRt); if(bkTy>0.5) w=mix(mix(0.95,0.20,bkSw),0.16,bkKt);",
       "  float bkSc=mix(2.5,6.5,bkPl); if(bkPl>0.5&&bkK>2.5&&bkK<3.5&&vLoc.x<-0.42) w=0.12+0.85*smoothstep(-1.02,-0.52,vLoc.x)+under;",
       "  vec2 sp=bkPP*vec2(mix(bkAN.y>0.8?1.0:0.55,0.24,bkPl),1.0); float d1=clamp(mud*(0.28+1.25*w),0.0,0.94), d2=clamp(mud*(0.36+1.4*w),0.0,0.97);",
       "  vec4 bkM1=texture2D(uMudT,sp*bkSc); float nz=bkM1.g;",   /* a 0.40 m tile: the big splats, the coat's noise */
@@ -216,11 +217,12 @@ function bikeMaterial(lo,D,U,year){
       "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep(1.0,3.0,bkFW*bkSc*"+(lo?"256.0":"512.0")+"));",
       std?"  float c2=mix(smoothstep(0.965-d2,1.035-d2,bkM2.r),d2*0.30,smoothstep(1.0,3.0,bkFW*7.7*512.0));\n  mudK=max(coat,max(c1,c2*0.9)); bkWet=bkM1.b;"
          :"  mudK=max(coat,c1);",
-      "  mudK*=mix(1.0,0.45,bkSw); mudK=min(mudK,bkTy>0.5?mix(mix(1.0,0.25,bkSw),0.42,bkKt):0.60);   /* (the sidewall: a quarter dirty at most; package 3: the knobs' tops wear dark rubber, the mud packs between them; the other parts keep their own colour under the mud: 60 % cover at most) */",
+      "  mudK*=mix(1.0,0.45,bkSw); mudK=min(mudK,bkTy>0.5?mix(mix(1.0,0.25,bkSw),0.20,bkKt):0.60);   /* (the sidewall: a quarter dirty at most; package 3: the knobs' tops wear dark rubber, the mud packs between them; the other parts keep their own colour under the mud: 60 % cover at most) */",
       "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
       ""].join("\n"));
     /* number 30f: EDGES THAT CATCH THE LIGHT: where the surface turns sharply (a plastic's rolled edge, a bolt, a fork cap) the normal changes fast from pixel to pixel: a thin bright line on the plastics, worn bare metal on the metal; no extra pass */
-    fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkEd=smoothstep(0.20,0.65,length(fwidth(normal))*2.2)*(1.0-mudK); totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5+vec3(0.055,0.055,0.058)*bkEd*step(0.5,vMat.x); }   /* (bare metal: a thin line of light on a true edge, no glow on every round tube) */");
+    fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkFn=length(fwidth(normal)), bkEd=smoothstep(0.20,0.65,bkFn*2.2)*(1.0-mudK), bkCv=bkFn/max(length(fwidth(vViewPosition)),1e-6), bkNr=1.0-smoothstep(7.0,14.0,length(vViewPosition)), bkUe=clamp(dot(normal,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)*0.5+0.6,0.0,1.0);"+
+      " totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5*(1.0-bkNr)+(diffuseColor.rgb*0.12+vec3(0.200,0.200,0.210))*bkEd*bkPl*bkNr*bkUe+vec3(0.055,0.055,0.058)*bkEd*smoothstep(70.0,160.0,bkCv)*step(0.5,vMat.x); }   /* (bare metal: a thin line of light on a true edge, no glow on every round tube; package 3: judged by the bend per metre (the normal's change over the surface's own change), not per pixel: a 57 mm fork tube 3 or 13 pixels wide is the same tube and stays dark, a bend under about 1 cm radius catches the line; package 3: on the near bikes the plastic's clear coat draws ONE sharp white line along each rolled edge and crease, brightest where the edge faces the lights above) */");
     if(std){
       fs=fs.replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(mix(mix(mix(vMat.y,"+(phys?"0.42":"0.30")+",bkPl),0.62,bkMk*0.5),0.55,bkRib*0.6),mix(0.96,0.50,bkWet),mudK);")
            .replace("#include <metalnessmap_fragment>","float metalnessFactor=vMat.x*(1.0-mudK);");
@@ -239,16 +241,18 @@ function bikeMaterial(lo,D,U,year){
       sh.uniforms.uLensRim=LENS.rim; fs="uniform float uLensRim;\n"+fs.replace("#include <emissivemap_fragment>",["#include <emissivemap_fragment>"+RIM_FS,   /* (number 30 C: the rim of floodlight; A: the mirror of metal and plastic) */
         "{ vec3 bkV=normalize(vViewPosition); float bkNv=clamp(dot(normal,bkV),0.0,1.0), bkFr=1.0-bkNv; bkFr*=bkFr*bkFr; float bkDry=1.0-mudK;",
         "#if NUM_DIR_LIGHTS > 0",
-        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0); totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,160.0)*0.46+pow(bkNh,20.0)*0.060)+vMat.x*(pow(bkNh,64.0)*0.30+pow(bkNh,10.0)*0.025)*(0.45+0.55*vColor.rgb)));",
+        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0), bkSn=max(8.0,256.0*pow(1.0-vMat.y,3.0)), bkSk=0.30*(bkSn+8.0)/72.0; totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,160.0)*0.46+pow(bkNh,20.0)*0.030)+vMat.x*(pow(bkNh,bkSn)*bkSk+pow(bkNh,10.0)*0.025)*(0.14+0.86*vColor.rgb)*0.30));",   /* (package 3: each metal its own shine: the lobe narrows and brightens as the metal gets smoother, so a cast swing arm's flat side shows a broad dim sheen and not a white flash, a fork tube or a polished header a narrow bright line;
+           the key is about 9 here (three.js divides the diffuse by pi), so the metal's lobe is a quarter of what it was and the plastic's broad sheen half: the side of a front-lit bike was one white flash;
+           and a metal's highlight has the metal's own colour: a dark anodised fork tube shows a dim line of light, the steel disc and the bright aluminium a clear one) */
         "#endif",
         /* number 30: what the plastics and the metal mirror, without a texture: dark dirt below, a bright band of lights at the horizon, a dim sky (metal shows it whole, plastic at its edges) */
         " vec3 bkRf=reflect(-bkV,normal); float bkUp=dot(bkRf,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); vec3 bkEn=mix(vec3(0.050,0.032,0.019),vec3(0.060,0.072,0.100),smoothstep(-0.06,0.10,bkUp))+vec3(0.62,0.58,0.50)*smoothstep(0.02,0.14,bkUp)*(1.0-smoothstep(0.20,0.46,bkUp));",
         /* (package 3) the metal mirrors a RING OF LAMPS: a band at the horizon, narrow on smooth metal and wide and dim on a rough casting, its lamps fixed in the world (they slide over the tubes as the bike moves); dark dirt below, a dim roof above */
         " vec3 bkRw=(vec4(bkRf,0.0)*viewMatrix).xyz; float bkRg=vMat.y, bkBd=smoothstep(0.0,0.08+0.24*bkRg,bkUp)*(1.0-smoothstep(0.14+0.22*bkRg,0.36+0.34*bkRg,bkUp))*(1.3-bkRg), bkLp=0.28+1.15*pow(0.5+0.5*cos(atan(bkRw.z,bkRw.x)*13.0),5.0);",
         " vec3 bkEm=mix(vec3(0.030,0.021,0.014),vec3(0.046,0.055,0.078),smoothstep(-0.06,0.10,bkUp))+vec3(0.72,0.68,0.60)*bkBd*bkLp;",
-        " totalEmissiveRadiance+=bkEn*vMat.w*bkDry*bkPl*(0.040+0.42*bkFr)+bkEm*vMat.w*bkDry*vMat.x*0.60*(0.28+0.72*vColor.rgb); }",
+        " totalEmissiveRadiance+=bkEn*vMat.w*bkDry*bkPl*(0.040+0.42*bkFr)+bkEm*vMat.w*bkDry*vMat.x*0.60*(0.10+0.90*vColor.rgb); }",   /* (package 3: a metal mirrors in its own colour: a dark anodised fork tube or hub shows the lamps dimly, bright steel and aluminium clearly) */
         ""].join("\n")); }
-    fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider) */
+    fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>1.5||uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider; 2 = every bike) */
     sh.fragmentShader=KEY_RIM(fs);   /* (light and shadow team: the bright edge toward the key light, r3d-key.js) */
   };
   m.customProgramCacheKey=()=>"mxbike6-"+(phys?"phys":std?"std":"lam");

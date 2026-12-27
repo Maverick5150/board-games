@@ -42,9 +42,9 @@ export function floorBake(mat,C,look,q,box){
   g.setTransform(sx,0,0,sz,-box.x0*sx,-box.z0*sz);   /* from here on everything is drawn in metres */
   const inBox=(x,z)=>x>box.x0&&x<box.x0+Wf&&z>box.z0&&z<box.z0+Df;
   const tone=(v,a)=>"rgba("+Math.round(v)+","+Math.round(v*0.97)+","+Math.round(v*0.93)+","+a+")";
-  /* 1. big patches: damp dark and dry pale, 3 to 14 m across, soft */
+  /* 1. big patches: damp dark and dry pale, 3 to 14 m across, soft (12 - 13 % at most since difference 1 a: two neighbouring areas of one soil; at 30 % they were two soils) */
   for(let n=0;n<(lo?46:80);n++){ const x=box.x0+Wf*rnd(), z=box.z0+Df*rnd(), r=3+11*rnd()*rnd(), dark=rnd()<0.62, v=dark?96+30*rnd():215+30*rnd();
-    const gr=g.createRadialGradient(x,z,0,x,z,r); gr.addColorStop(0,tone(v,0.8)); gr.addColorStop(0.6,tone(v,0.35)); gr.addColorStop(1,tone(v,0)); g.fillStyle=gr; g.beginPath(); g.ellipse(x,z,r,r*(0.55+0.5*rnd()),rnd()*3.14,0,6.283); g.fill(); }
+    const gr=g.createRadialGradient(x,z,0,x,z,r); gr.addColorStop(0,tone(v,0.40)); gr.addColorStop(0.6,tone(v,0.18)); gr.addColorStop(1,tone(v,0)); g.fillStyle=gr; g.beginPath(); g.ellipse(x,z,r,r*(0.55+0.5*rnd()),rnd()*3.14,0,6.283); g.fill(); }
   /* 1b. the pools of lamp light: multiplied in with the grain (step 6), from the list above */
   const PL=[box.x0,box.z0,((C.N|0)%89)*0.0371], PG=2, pgw=Math.ceil(Wf/PG)+2, pgh=Math.ceil(Df/PG)+2, PV=new Float32Array(pgw*pgh); let pmean=0, pn=0;
   for(let j=0;j<pgh;j++) for(let i=0;i<pgw;i++){ const v=poolAt(PL,box.x0+(i-0.5)*PG,box.z0+(j-0.5)*PG); PV[j*pgw+i]=v; if(i>0&&j>0&&i<pgw-1&&j<pgh-1){ pmean+=v; pn++; } }
@@ -95,6 +95,27 @@ let CLODT=null;
 export function clodTile(){ const it=clodTileSteps(); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 export function* clodTileSteps(){
   if(CLODT) return CLODT; const N=512, o=yield* clodFieldSteps(N,CLOD_L); if(CLODT) return CLODT;
-  const t=new THREE.DataTexture(o,N,N,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=4; t.needsUpdate=true;
+  const mips=yield* clodMips(o,N); if(CLODT) return CLODT;
+  const t=new THREE.DataTexture(o,N,N,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.mipmaps=mips; t.generateMipmaps=false; t.anisotropy=4; t.needsUpdate=true;
   return CLODT=t;
+}
+/* The mip chain drawn here, not by the GPU (difference 1 c, the fourth way: a high-pass after the mip): each level is the box average of the one above, and then its LIGHT (R) is pushed
+   away from level n + 2 (bilinear, four times coarser) by HPG[n]: where the chain has averaged the clods of 4 - 15 cm toward one tone, 6 - 20 m from the lens, their light and their gaps
+   come back. Level 0 (the lens) is left as it is; slopes and crowns (gba) are the plain average. No sample and no pass more at run time: the same texture, the same memory. */
+const HPG=[0,1.1,2.4,2.8,2.4,1.5,0.7,0,0,0];   /* (a third more since the clods are smaller: a clod of 3 cm is gone by level 2) */
+function* clodMips(o,N){
+  yield;
+  const L=[{data:o,width:N,height:N}]; let w=N, src=o;
+  while(w>1){ const h=w>>1, d=new Uint8Array(h*h*4);
+    for(let y=0;y<h;y++) for(let x=0;x<h;x++){ const i=((2*y)*w+2*x)*4, j=(y*h+x)*4; for(let c=0;c<4;c++) d[j+c]=(src[i+c]+src[i+4+c]+src[i+w*4+c]+src[i+w*4+4+c]+2)>>2; }
+    L.push({data:d,width:h,height:h}); src=d; w=h; }
+  yield;
+  const out=L.map((m,k)=>k===0?m:{data:new Uint8Array(m.data),width:m.width,height:m.height});
+  for(let k=1;k+2<L.length;k++){ const g=HPG[k]||0; if(!g) continue; const A=L[k].data, B=L[k+2].data, wa=L[k].width, wb=L[k+2].width, D=out[k].data, m=wb-1;
+    for(let y=0;y<wa;y++){ const v=(y+0.5)/4-0.5, y0=Math.floor(v), fy=v-y0, r0=((y0+wb)&m)*wb, r1=((y0+1+wb)&m)*wb;
+      for(let x=0;x<wa;x++){ const u=(x+0.5)/4-0.5, x0=Math.floor(u), fx=u-x0, c0=(x0+wb)&m, c1=(x0+1+wb)&m,
+          b=(B[(r0+c0)*4]*(1-fx)+B[(r0+c1)*4]*fx)*(1-fy)+(B[(r1+c0)*4]*(1-fx)+B[(r1+c1)*4]*fx)*fy, i=(y*wa+x)*4, r=A[i];
+        D[i]=Math.max(0,Math.min(255,Math.round(r+(r-b)*g))); } }
+    yield; }
+  return out;
 }

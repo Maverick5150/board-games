@@ -21,6 +21,7 @@ import {createPhonePost} from "./r3d-phone-post.js";   /* (number 33: the phone'
 import {createShade} from "./r3d-shade.js";
 import {moodOf} from "./r3d-mood.js";
 import * as KEY from "./r3d-key.js";
+import {frameCull} from "./r3d-cull.js";   /* the Fire TV budget: what the lens does not see is not drawn */
 import {createFeet} from "./r3d-feet.js";   /* the spectators' shadows (light and shadow team) */   /* the one key light of a place and its shade (light and shadow team) */   /* the round's hour and weather (light and air team) */
 
 /* THE FILM (number 30 C): the curve of a TV camera for every picture drawn straight to the canvas (the Fire TV; the post chain keeps its own). three.js' ACES crushes the darks and turns bright orange dirt into glowing amber; a broadcast
@@ -30,7 +31,7 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 	color = max( color, vec3( 0.0 ) ) * toneMappingExposure;
 	float l = dot( color, vec3( 0.3, 0.6, 0.1 ) );
 	color = mix( vec3( l ), color, 1.0 - 0.02 - 0.45 * l / ( l + 2.6 ) );
-	color *= pow( max( l, 1e-4 ) / 0.18, 0.15 );   /* (light and air team: the film's contrast about middle grey: the black of a shaded crumb goes deeper, a lit one keeps its punch) */
+	color *= pow( max( l, 1e-4 ) / 0.04, 0.55 );   /* (the lead, 133: the owner's PS5 pictures measured: black at 0 to 2, middle grey the same, sunlit ground and white cloth twice as bright as before: a day looks like a day; fitted, r3d-look.js filmRGB is the same curve) */
 	color = saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
 	float g = dot( color, vec3( 0.3, 0.6, 0.1 ) );   /* (number 30 E: the camera's contrast: shade goes deeper and the lights keep their punch, by the luminance so no colour turns) */
 	color = saturate( color * mix( 1.0, smoothstep( 0.0, 1.0, g ) / max( g, 0.002 ), 0.40 ) );
@@ -40,18 +41,59 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 /* THE AIR (number 30 C): three.js' linear fog runs from nothing to a solid wall of its colour: far land went white in front of hills that are not fogged. Real air grows evenly and never hides everything: half of it after about a quarter of
    the way, at the most 65 parts in 100 (r3d-crowd.js has the same line for the stands) */
 { const K=THREE.ShaderChunk, a="float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );"; if(K.fog_fragment.indexOf(a)>=0) K.fog_fragment=K.fog_fragment.replace(a,"float fogFactor = 0.65 - 0.65 * exp( min( fogNear - vFogDepth, 0.0 ) * 2.5 / fogFar );"); }
-const filmOf=(x,e)=>{ x=Math.max(0,x)*e; return Math.min(1,x*(2.35*x+0.21)/(x*(2.25*x+0.86)+0.25)); }, srgbOf=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055;
+/* (sky team, the air of every place: three.js' fog is one colour all round; real haze is lit by the sun: brighter and warmer toward it, as the sky's own foot is (r3d-sky.js), cooler and a little
+   darker away from it. And over the busiest corner (turn 1, r3d-world.js ctx.dust) the dust of the pack hangs as a soft low cloud, warm against the sun, grey away from it. Both inside the fog that
+   every material already has: no draw call, no pass. One shared set of uniforms, given to every fogged material when it is built (Material.onBuild, unused anywhere else); a shader built
+   without them keeps the plain fog: their values are 0 there and the term does nothing) */
+const AIRU={mxAirS:{value:new THREE.Vector4(0,1,0,0)},mxAirW:{value:new THREE.Vector3(1,1,1)},mxAirC:{value:new THREE.Vector3(1,1,1)},mxDustP:{value:new THREE.Vector4(0,0,0,0)},mxDustR:{value:new THREE.Vector4(1,1,1,0)},mxDustW:{value:new THREE.Vector3(1,1,1)},mxDustC:{value:new THREE.Vector3(1,1,1)}};
+const AIR_FS=`uniform vec4 mxAirS; uniform vec3 mxAirW; uniform vec3 mxAirC; uniform vec4 mxDustP; uniform vec4 mxDustR; uniform vec3 mxDustW; uniform vec3 mxDustC;
+	void mxAir( inout vec3 c, vec3 v, vec3 fc, float ff ) {
+		if( mxAirS.w + mxDustR.w <= 0.0 ) return;
+		vec3 rd = ( vec4( v, 0.0 ) * viewMatrix ).xyz; float L = length( rd ); vec3 d = rd / max( L, 1e-4 ); float mu = dot( d, mxAirS.xyz ), t = 0.5 + 0.5 * mu;
+		vec3 k = mix( mxAirC, mxAirW, t * t * ( 3.0 - 2.0 * t ) ) + mxAirW * 0.30 * pow( max( mu, 0.0 ), 8.0 );
+		c += ( fc * k - fc ) * ff * mxAirS.w;
+		if( mxDustR.w > 0.0 ) { vec3 o = ( cameraPosition - mxDustP.xyz ) / mxDustR.xyz, e = rd / mxDustR.xyz; float a = dot( e, e ), b = dot( o, e ), q = dot( o, o ) - 1.0, D = b * b - a * q;
+			if( D > 0.0 ) { float s = sqrt( D ), t0 = max( ( - b - s ) / a, 0.0 ), t1 = min( ( - b + s ) / a, 1.0 );
+				if( t1 > t0 ) { float I = - ( a * ( t1 * t1 * t1 - t0 * t0 * t0 ) / 3.0 + b * ( t1 * t1 - t0 * t0 ) + q * ( t1 - t0 ) );
+					vec3 dc = mix( mxDustC, mxDustW, smoothstep( - 0.4, 1.0, mu ) ) * ( 1.0 + 0.45 * pow( max( mu, 0.0 ), 6.0 ) );
+					c = mix( c, dc, ( 1.0 - exp( - mxDustP.w * I * L ) ) * mxDustR.w ); } } }
+	}`;
+{ const K=THREE.ShaderChunk, v="varying float vFogDepth;", w="vFogDepth = - mvPosition.z;", m="gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );";
+  if(K.fog_pars_vertex.indexOf(v)>=0&&K.fog_vertex.indexOf(w)>=0&&K.fog_pars_fragment.indexOf(v)>=0&&K.fog_fragment.indexOf(m)>=0){
+    K.fog_pars_vertex=K.fog_pars_vertex.replace(v,v+"\n\tvarying vec3 vFogV;"); K.fog_vertex=K.fog_vertex.replace(w,w+"\n\tvFogV = mvPosition.xyz;");
+    K.fog_pars_fragment=K.fog_pars_fragment.replace(v,v+"\n\tvarying vec3 vFogV;\n\t"+AIR_FS);
+    K.fog_fragment=K.fog_fragment.replace(m,m+"\n\tmxAir( gl_FragColor.rgb, vFogV, fogColor, fogFactor );");   /* (the line itself is kept: r3d-stadium-bowl.js edits it) */
+    const ob=THREE.Material.prototype.onBuild;
+    THREE.Material.prototype.onBuild=function(o,p,r){ if(p&&p.uniforms&&p.fog&&p.useFog) for(const k in AIRU) p.uniforms[k]=AIRU[k]; return ob.call(this,o,p,r); }; } }
+export const AIR_FOG="mxAir( gl_FragColor.rgb, vFogV, fogColor, ";   /* (for a shader with its own fog: r3d-world.js puts the same air into the trees' own fog line) */
+const srgbOf=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055, FO=[0,0,0];
+/* the same curve for one colour on the processor's side (the air's colour is mixed in after the curve: it has to be the finished one) */
+function filmRGB(r,g,b,e,o){
+  o=o||FO; r=Math.max(0,r)*e; g=Math.max(0,g)*e; b=Math.max(0,b)*e; const l=0.3*r+0.6*g+0.1*b, k=1-0.02-0.45*l/(l+2.6), q=Math.pow(Math.max(l,1e-4)/0.04,0.55), f=x=>{ x=(l+(x-l)*k)*q; return Math.min(1,Math.max(0,x*(2.35*x+0.21)/(x*(2.25*x+0.86)+0.25))); };
+  r=f(r); g=f(g); b=f(b); const y=0.3*r+0.6*g+0.1*b, m=0.6+0.4*(y*y*(3-2*y))/Math.max(y,0.002), w0=Math.min(1,Math.max(0,(y-0.10)/0.50)), w=w0*w0*(3-2*w0), t=(x,a,c)=>srgbOf(Math.min(1,x*m)*(a+(c-a)*w));
+  o[0]=t(r,0.95,1.045); o[1]=t(g,0.985,1.008); o[2]=t(b,1.06,0.93); return o;
+}
 
 /* THE GLASS (number 30 C): one triangle over the finished picture on the tiers without the post chain: a little light of the lamps lying on the whole picture (more toward them), corners a touch darker, a breath of grain that never stands
    still. No read of the picture, no second target: a plain blend in the same pass */
+/* (sky team, 7 e: the air of a lit bowl, #2a3240 at a quarter: the upper half of a stadium 0.04 to 0.06 paler, as air, on the tier without the chain) */
+const AIR=[0.165*0.27,0.196*0.27,0.251*0.27];
+/* (sky team, after the lead's 133 film: its curve answers a luminance l with 5.88 l^1.55 where it was 1.29 l^1.15, so the day's sky went to 0.85, white all over, and its gradient stretched.
+   The sky alone is handed to the curve as c l^g with g = 1.15 / 1.55 and c^1.55 5.88 = 1.29: it comes out as it was measured before (middle 0.53 to 0.61, bellies 0.45 to 0.5), the world keeps the new curve.
+   r3d-sky.js does it on the luminance, so no colour turns; [c, g]) */
+const SKY_FILM=[Math.pow(1.2934/5.877,1/1.55),1.15/1.55];
 function glassMesh(){
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
-  const m=new THREE.ShaderMaterial({uniforms:{uV:{value:new THREE.Vector4(0,0,0,0)},uK:{value:new THREE.Vector4(0.2,0.03,0,0)}},depthTest:false,depthWrite:false,transparent:true,fog:false,toneMapped:false,
+  const m=new THREE.ShaderMaterial({uniforms:{uV:{value:new THREE.Vector4(0,0,0,0)},uK:{value:new THREE.Vector4(0.2,0.03,0,0)},uA:{value:new THREE.Vector4(0,0,0,0)},uF:{value:new THREE.Vector3(0,0,-1)},uRt:{value:new THREE.Vector3(1,0,0)},uUp:{value:new THREE.Vector3(0,1,0)},uS:{value:new THREE.Vector4(0,1,0,0)},uSw:{value:new THREE.Vector3(1,0.9,0.75)},uSc:{value:new THREE.Vector3(0.5,0.6,0.75)}},depthTest:false,depthWrite:false,transparent:true,fog:false,toneMapped:false,
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
     vertexShader:"varying vec2 vP; void main(){ vP=position.xy; gl_Position=vec4(position.xy,0.0,1.0); }",
-    fragmentShader:`uniform vec4 uV; uniform vec4 uK; varying vec2 vP;   /* uV: the veil's colour, how much more of it at the top; uK: vignette, grain, the grain's place */
+    fragmentShader:`uniform vec4 uV; uniform vec4 uK; uniform vec4 uA; uniform vec3 uF; uniform vec3 uRt; uniform vec3 uUp; uniform vec4 uS; uniform vec3 uSw; uniform vec3 uSc; varying vec2 vP;   /* uV: the veil's colour, how much more of it at the top; uK: vignette, grain, the grain's place;
+   uA: the air of a lit bowl (rgb) over what the lens sees above its own level (sky team, 7 e: the upper stands and the roof a little paler and bluer, the floor as it was); uF, uRt, uUp: the lens's axes (times the half field) */
 void main(){ float r=dot(vP,vP*vec2(0.62,0.5)), v=uK.x*r*r; vec2 c=floor(gl_FragCoord.xy*0.5)+uK.zw; vec3 q=fract(vec3(c.xyx)*0.1031); q+=dot(q,q.yzx+33.33); float n=fract((q.x+q.y)*q.z);
-  gl_FragColor=vec4(uV.rgb*(1.0+uV.w*vP.y)+vec3(n*uK.y),min(v+uK.y*0.55,1.0)); }`});
+  vec3 d=normalize(uF+vP.x*uRt+vP.y*uUp); float el=d.y;
+  /* (sky team: by day the long low air glows warm toward the sun and stays a cool blue away from it: strongest along the horizon, nothing straight down or high in the sky; uS: the sun, uS.w how much) */
+  float mu=max(dot(d,uS.xyz),0.0), low=1.0-smoothstep(0.0,0.26,abs(el-0.02)); vec3 sa=(uSw*(0.62*pow(mu,5.0)+0.38*pow(mu,24.0))+uSc*0.22*(1.0-mu))*low*uS.w;
+  gl_FragColor=vec4(uV.rgb*(1.0+uV.w*vP.y)+uA.rgb*smoothstep(-0.10,0.14,el)+sa+vec3(n*uK.y),min(v+uK.y*0.55,1.0)); }`});
   const me=new THREE.Mesh(g,m); me.name="mx-glass"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1000; return me;
 }
 
@@ -75,7 +117,7 @@ export function createLook(renderer,opts){
   renderer.shadowMap.enabled=SHADOWS; renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.setClearColor(0x03040a,1);
   /* the scene and its lights */
-  const scene=new THREE.Scene();
+  const scene=new THREE.Scene(); frameCull(scene);   /* (the Fire TV budget, r3d-cull.js: boxes tested once a picture) */
   const hemi=new THREE.HemisphereLight(0x4f68b0,0x8a5a34,0.9); scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xeef3ff,4.4); sun.position.set(-78,50,36); scene.add(sun); scene.add(sun.target);
   sun.castShadow=SHADOWS; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.025;
@@ -118,6 +160,18 @@ export function createLook(renderer,opts){
     rim.color.set(night?0xffe0bc:0xfff1dc); kick.color.set(night?0xa9bcff:0xdfe8ff); bounce.color.set(night?0xd88a46:0xb88a5a);
     if(world.ctx.sunMesh){ const sm=world.ctx.sunMesh; sm.position.copy(sun.position).normalize().multiplyScalar(2300); sm.lookAt(0,0,0); const dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1; sm.visible=dk>0.02; if(sm.material.uniforms&&sm.material.uniforms.uC) sm.material.uniforms.uC.value.copy(sun.color).lerp(V1C.set(0xffffff),0.35).multiplyScalar(dk); else sm.material.color.set(0xfff3d0).multiplyScalar(dk); }   /* (the sun's disc: none under a grey sky, half in haze) */
     rigWas=F.rig; SUN.copy(sun.position).normalize();
+    { const MD=!night?moodOf(look):null, dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1, u=glass.material.uniforms;   /* (sky team: the sun's air on the TV's frame: more in haze and with a low sun, none under a grey sky) */
+      airDay=MD&&dk>0.02?Math.min(0.055,0.014+0.05*(MD.haze||0.3))*Math.min(1,dk)*(1.15-0.45*sstep(0.35,0.75,SUN.y)):0;
+      u.uSw.value.set(sun.color.r,sun.color.g,sun.color.b); u.uSc.value.set(0.50,0.60,0.78);
+      const aw=MD&&dk>0.02?(MD.airK!=null?MD.airK:1):0, sc=sun.color, sl=Math.max(sc.r,sc.g,sc.b)||1;   /* (the air of every place: toward the sun the haze takes the sun's colour, away from it the sky's blue) */
+      AIRU.mxAirS.value.set(SUN.x,SUN.y,SUN.z,aw); if(world.ctx.farAir) world.ctx.farAir.value.set(aw,MD&&dk>0.02?(MD.farCs!=null?MD.farCs:0.36)*Math.min(1,dk):0,0,0);   /* (the far ring and the haze at its foot have no fog: r3d-world.js gives them the same air) */ AIRU.mxAirW.value.set(0.82+0.40*sc.r/sl,0.82+0.34*sc.g/sl,0.82+0.24*sc.b/sl); AIRU.mxAirC.value.set(0.80,0.87,0.98);
+      const DU=world.ctx.dust, dw=DU&&MD?(MD.dust!=null?MD.dust:1)*(1-Math.min(1,(MD.wet||0)*1.6)):0;
+      if(DU&&dw>0.01){ AIRU.mxDustP.value.set(DU[0],DU[1],DU[2],0.0075*dw); AIRU.mxDustR.value.set(DU[3],DU[4],DU[3],1); const fc=world.ctx.fogC?new THREE.Color(world.ctx.fogC[0]):new THREE.Color(0xc8c0b0), dc=DU[5]||[0.62,0.52,0.40];
+        filmRGB((dc[0]*0.55+0.45*fc.r)*sc.r*1.25,(dc[1]*0.55+0.45*fc.g)*sc.g*1.25,(dc[2]*0.55+0.45*fc.b)*sc.b*1.25,renderer.toneMappingExposure); AIRU.mxDustW.value.set(FO[0],FO[1],FO[2]);
+        filmRGB((dc[0]*0.5+0.5*fc.r)*0.62,(dc[1]*0.5+0.5*fc.g)*0.62,(dc[2]*0.5+0.5*fc.b)*0.66,renderer.toneMappingExposure); AIRU.mxDustC.value.set(FO[0],FO[1],FO[2]); }
+      else AIRU.mxDustR.value.w=0; }
+    if(night){ AIRU.mxDustR.value.w=0; const MS=moodOf(look), k=MS.stadium?(MS.lampAir!=null?MS.lampAir:0.9):0;   /* (a stadium: the air glows toward the key bank of lamps, r3d-key.js: their light in the haze) */
+      AIRU.mxAirS.value.set(SUN.x,SUN.y,SUN.z,k); AIRU.mxAirW.value.set(1.55,1.45,1.28); AIRU.mxAirC.value.set(0.86,0.90,1.0); }
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     /* (the key light and its neighbours: r3d-key.js. A stadium: the nearest corner 100 %, the opposite one 60 %, a faint third; by day the sun, and under every wheel, boot and block the sky's contact shadow: 60 % in the middle) */
     if(night){ const B=KEY.backDir(SUN,V1), ox=B.x, oz=B.z, oy=B.y;
@@ -128,7 +182,7 @@ export function createLook(renderer,opts){
     LENS.rim.value=night?0.85:0.30;
     applyIntensities();
   }
-  let rigWas="", LOOKC=null, keyPlan=null, keyQ=1;
+  let rigWas="", LOOKC=null, keyPlan=null, keyQ=1, airDay=0;
   function applyIntensities(){
     if(LC&&LOOKC&&L._world&&rigWas&&(rigWas==="full")!==(F.rig==="full")){ rigWas=F.rig; lights(LC,LOOKC,L._world); return; }   /* (the tier changed after the venue was lit: the stadium's light is another one with the light rig) */
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
@@ -136,7 +190,7 @@ export function createLook(renderer,opts){
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
     KEY.apply(L,keyPlan,full);   /* (the key's make-up over the flat ground's own light: r3d-key.js) */
     renderer.toneMappingExposure=venueExp*e;
-    { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u) u.uK.value=Math.pow(Math.max(0.5,e),-0.55); }   /* (sky team: a tier whose exposure lifts the lit world to the TV's sunlight lifts the sky with it: the sky is brought back to what the TV shows, measured: the post chain's own grade takes the rest) */
+    { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u) u.uK.value=Math.pow(Math.max(0.5,e),-0.55); }   /* (the lead, 133: the film lifts the lights to the double: the sky keeps its place and gains depth between its clouds; sky team: done per picture by SKY_FILM in lensFrame, exact on the film and none under the phone's ACES grade, which the new film never reached: a flat 0.66 here as well made the TV's sky 0.36 to 0.43 and the phone's 0.35 to 0.41) */   /* (sky team: a tier whose exposure lifts the lit world to the TV's sunlight lifts the sky with it: the sky is brought back to what the TV shows, measured: the post chain's own grade takes the rest) */
   }
   /* ---- tiers and flags ---- */
   /* the tier nobody asked for: Reduce effects, a weak GPU or ANY TV (the Fire TV Stick model is not measured yet: design for the weakest) = no post chain at all (low / stick); a touch phone = the
@@ -171,7 +225,7 @@ export function createLook(renderer,opts){
       L.post=post; L._mine=post;
     } else if(L.post&&L.post===L._mine){ L.post=null; L._mine=null; }
     /* the stadium's glow sprites are written in HDR units: 2.5x when the chain's bloom is on (the floodlights bloom and star), 1x on the plain frame (no clipped white blobs on the TV tier) */
-    { const gm=L._world&&L._world.ctx&&L._world.ctx.glowMesh; if(gm&&gm.material&&gm.material.uniforms&&gm.material.uniforms.uHdr) gm.material.uniforms.uHdr.value=(wantPost&&F.bloom>0)?2.5:1.8; }   /* (polish, D7: with no bloom chain the halos carry the glow: 1.8x, additive, clipped by the frame) */
+    { const gm=L._world&&L._world.ctx&&L._world.ctx.glowMesh; if(gm&&gm.material&&gm.material.uniforms&&gm.material.uniforms.uHdr) gm.material.uniforms.uHdr.value=(wantPost&&F.bloom>0)?2.5:1.8; if(gm) gm.userData.cutOn=!L.post; }   /* (the Fire TV budget, r3d-cull.js glowFrame: straight into the screen, a glow is drawn only where it adds a level) */   /* (polish, D7: with no bloom chain the halos carry the glow: 1.8x, additive, clipped by the frame) */
     /* the fog */
     if(scene.fog&&L._fogOn) applyFog();
     cssVigOn(!!F.cssVig&&!L.post&&opts.host);
@@ -256,7 +310,7 @@ export function createLook(renderer,opts){
       curDof+=(amt-curDof)*(cut?1:k); if(subjD>0) focusD+=(d-focusD)*(cut?1:Math.min(1,dt*6)); else focusD=d;
       post.setDof(F.dof?curDof:0,clamp(focusD,2.6,40));
       if(post.setAo) post.setAo(subjD>0&&subjD<(F.aoFar||30)); if(post.setLens) post.setLens(subjD);   /* (number 33: the phone's chain focuses a long lens on the subject) */
-      post.setMotion(cut?curVP:lastVP,cut?0:curDof);
+      post.setMotion(cut?curVP:lastVP,cut?0:curDof,dt);
     }
     lastVP.copy(curVP);
   };
@@ -287,7 +341,7 @@ export function createLook(renderer,opts){
     if(F.fog==="exp"&&venueNight&&fogDen>0){ scene.fog=new THREE.FogExp2(fogCol,fogDen); }
     else { scene.fog=world.ctx.fogC?new THREE.Fog(world.ctx.fogC[0],world.ctx.fogC[1],world.ctx.fogC[2]):null;
       /* (number 30 C: three.js mixes the fog in AFTER the film curve: on the plain frame its colour has to be the finished one, else a pale horizon fogs the far hills dark) */
-      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else c.setRGB(srgbOf(filmOf(c.r,e)),srgbOf(filmOf(c.g,e)),srgbOf(filmOf(c.b,e)),THREE.LinearSRGBColorSpace); } }
+      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else { filmRGB(c.r,c.g,c.b,e); c.setRGB(FO[0],FO[1],FO[2],THREE.LinearSRGBColorSpace); } } }
   }
 
   /* ---- the physically based stand-ins: a Phong material (the base bike, the helmets) gets a Physical one that reflects the environment; the originals are kept for the low tiers ---- */
@@ -309,10 +363,15 @@ export function createLook(renderer,opts){
   /* ---- the frame ---- */
   function lensFrame(cam){
     const plain=!(L.post&&L.post.render), on=!SHADOWS&&RD&&RD.M&&L._world&&LC; nPic++;
+    { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU, P=L.post;   /* (sky team: SKY_FILM only where the picture goes through THE FILM: the plain frame, or a phone chain on the film; the lead's ACES grade keeps the sky as it was) */
+      if(u&&u.uFilm){ if(plain||(P&&P.phone&&P.flags&&P.flags.tone!=="lead")) u.uFilm.value.set(SKY_FILM[0],SKY_FILM[1],!plain&&P.flags.exposure!=null?P.flags.exposure:renderer.toneMappingExposure); else u.uFilm.value.set(1,1,1); } }
     feet.sync(L._world); feet.show(true); feet.update(cam);
     if(on){ shade.world(L._world,LC,0.7); const b=shade.things(L._world); if(b) scene.add(b); shade.update(RD,cam,viewH,L._world.crew); shade.floor(plain?0:renderer.toneMappingExposure||1); shade.show(true); } else shade.show(false);
     if(RD&&RD.M&&RD.M.shadow) RD.M.shadow.visible=!on;
-    glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.028:0.012,(nPic*37)%251,(nPic*91)%239); }
+    glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.028:0.012,(nPic*37)%251,(nPic*91)%239);
+      { const e=cam.matrixWorld.elements, ty=Math.tan((cam.fov||50)*Math.PI/360), tx=ty*(cam.aspect||1.78); v.uF.value.set(-e[8],-e[9],-e[10]); v.uRt.value.set(e[0]*tx,e[1]*tx,e[2]*tx); v.uUp.value.set(e[4]*ty,e[5]*ty,e[6]*ty); }
+      if(L._stadium) v.uA.value.set(AIR[0],AIR[1],AIR[2],0); else v.uA.value.set(0,0,0,0);
+      v.uS.value.set(SUN.x,SUN.y,SUN.z,venueNight?0:airDay); }
     /* out of focus: a real lens of this length, focused on the riders, on a camera's sensor: how many points of the picture a far light is wide */
     const f=12/Math.tan(cam.fov*Math.PI/360), d=clamp(lensD,6,60); const bl=Math.log2(0.55+f*f/(2.8*d*1000)/24*viewH*2.0); LENS.blur.value=bl>0?Math.min(2,bl):0;   /* (never a number that is none: it would go into the stadium's own picture that lights the bikes on the higher tiers) */
   }
@@ -320,7 +379,7 @@ export function createLook(renderer,opts){
   L.render=function(sc,cam,tw){
     lensFrame(cam);
     renderer.info.autoReset=false; renderer.info.reset();
-    MX_MASK.value=(L.post&&L.post.render&&L.flags&&L.flags.motionBlur>0)?1:0;   /* (polish: the chase subject's motion-blur mask only where the chain reads it; never on a frame drawn straight to the canvas) */
+    MX_MASK.value=(L.post&&L.post.render&&L.flags&&L.flags.motionBlur>0)?L.post.phone?2:1:0;   /* (2: on the phone's chain no rider and no bike is ever smeared: the lens moves because it follows riders, and the blur knows only the lens' own way: it drew a man who rides beside it as a streak) */   /* (polish: the chase subject's motion-blur mask only where the chain reads it; never on a frame drawn straight to the canvas) */
     if(L.post&&L.post.render) L.post.render(sc,cam,tw); else renderer.render(sc,cam);
   };
   L.shade=shade;
