@@ -5,7 +5,8 @@
    THE GROUND. The quad is a small net of points and each one finds the ground itself: the vertex shader walks down the light's direction onto a height map of this course (made once a race from the very triangles that are drawn), so a
    shadow bends over a lip, slides down a landing and climbs a berm. Under a bridge the map holds the bridge: there the plane of the rider's own ground is used.
    Drawn after the ground and before the bikes, as a multiplication: never over a wheel, no sorting, one draw call, 32 triangles a shadow, nothing allocated per picture.
-   createShade(n) -> {mesh, world(world, C, wear), lamps(list), update(R, cam, H), dispose()}; r3d-look.js owns it.   lamps: [{x, y, z (toward the lamp), s: how dark, w: how wide the lamp is as seen from the floor (0.01 the sun, 0.1 a bank), far: also for the small ones}]; {down: true} = what the sky does: a soft dark patch straight below */
+   createShade(n) -> {mesh, world(world, C, wear), lamps(list), update(R, cam, H), dispose()}; r3d-look.js owns it.   lamps: [{x, y, z (toward the lamp), s: how dark, w: how wide the lamp is as seen from the floor (0.01 the sun, 0.1 a bank), far: also for the small ones}]; {down: true} = what the sky does: a soft dark patch straight below;
+   {down: true, patch: true} = what a ring of floodlights does: one soft patch the shape of the bike's footprint, not its silhouette (a stadium) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp} from "./r3d-util.js";
@@ -21,19 +22,21 @@ const RP=[[0,0,0.02,0],[2,0,0.22,0],[4,0.02,0.14,0],[12,0,0,0],[13,0,0,0],[15,0,
 const VS=`attribute vec4 aP0; attribute vec4 aP1; attribute vec4 aP2; attribute vec4 aP3; attribute vec4 aP4; attribute vec4 aP5; attribute vec4 aP6; attribute vec4 aP7;
 attribute vec4 aW; attribute vec4 aO; attribute vec4 aL; attribute vec4 aG;
 uniform sampler2D uH; uniform vec4 uHr;
-flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS;
+flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS; flat varying float vM;
 /* aW: the wheels' ellipse (3 numbers) and the softness; aO: the middle of the plane (x, height, z) and the quad's half size; aL: how far the shadow slides per metre down (x, z), how dark, -; aG: the quad's middle on the plane (x, z), the ground's height the riders' model says, how much higher than that the map may be */
 float groundAt(vec2 p){ vec2 u=(p-uHr.xy)*uHr.zw; if(u.x<0.0||u.y<0.0||u.x>1.0||u.y>1.0) return aG.z; float h=textureLod(uH,u,0.0).r; return h>aG.z+aG.w?aG.z:h; }
-void main(){ v0=aP0; v1=aP1; v2=aP2; v3=aP3; v4=aP4; v5=aP5; v6=aP6; v7=aP7; vW=aW; vS=aL.z;
+void main(){ v0=aP0; v1=aP1; v2=aP2; v3=aP3; v4=aP4; v5=aP5; v6=aP6; v7=aP7; vW=aW; vS=aL.z; vM=aL.w;
   vec2 q=aO.xz+aG.xy+position.xz*aO.w, p=q+aL.xy*(aO.y-aG.z); float h=aG.z;
   for(int i=0;i<4;i++){ h=groundAt(p); p=q+aL.xy*(aO.y-h); }
   vQ=q-aO.xz; vec4 mv=viewMatrix*vec4(p.x,h+0.03,p.y,1.0); float d=length(mv.xyz); mv.xyz*=1.0-min(0.55/d,0.25);   /* (0.55 m nearer to the lens along the line of sight: the same place in the picture, in front of the dirt between two points of the net) */
   gl_Position=projectionMatrix*mv; }`;
 const FS=`uniform vec3 uTint;
-flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS;
+flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS; flat varying float vM;
 float cap(vec2 a,vec2 b,float r){ vec2 e=b-a, w=vQ-a; w-=e*clamp(dot(w,e)/(dot(e,e)+1e-4),0.0,1.0); return length(w)-r; }
 float disc(vec2 c){ vec2 p=vQ-c; float q=sqrt(vW.x*p.x*p.x+2.0*vW.y*p.x*p.y+vW.z*p.y*p.y)+1e-3; return length(p)*(1.0-1.0/q); }
 void main(){
+  if(vM>0.5){ /* THE SOFT PATCH (a stadium, sky team): forty banks of light from all round leave one soft dark patch under a bike, a little wider than it: hub to hub, 0.40 m either side, 60 % dark in the middle, fading out over a quarter of a metre */
+    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS; if(a<0.004) discard; gl_FragColor=vec4(vec3(1.0)-a*uTint,1.0); return; }
   float d=min(disc(v0.xy),disc(v0.zw));   /* the wheels */
   d=min(d,min(cap(v1.xy,v1.zw,0.12),cap(v2.xy,v1.zw,0.19))); d=min(d,cap(v2.xy,v1.xy,0.13));   /* seat and tank, engine, side panels */
   d=min(d,min(cap(v0.zw,v1.zw,0.07),cap(v0.xy,v2.xy,0.07)));   /* fork, swingarm */
@@ -119,8 +122,8 @@ export function createShade(cap){
       const run=dn?0:Math.sqrt(1+sx*sx+sz*sz)*(H+0.65), soft=dn?0.13+0.09*Math.min(H,5)*1.0:Math.min(0.8,0.022+M.w*run), dark=dn?M.s*(1-0.5*Math.min(1,H/3)):M.s*(1-0.25*Math.min(1,H*M.w/0.4));
       /* the wheels: two discs in the bike's plane, their shadow an ellipse (its inverse form) */
       const ax=(e[0]+sx*e[1])*WR, az=(e[2]+sz*e[1])*WR, cx=(e[4]+sx*e[5])*WR, cz=(e[6]+sz*e[5])*WR, t2=0.0045, p=ax*ax+cx*cx+t2, q=ax*az+cx*cz, r=az*az+cz*cz+t2, D=1/Math.max(1e-6,p*r-q*q), w=o+NV*4;
-      data[w]=r*D; data[w+1]=-q*D; data[w+2]=p*D; data[w+3]=soft; const half=Math.max(a1-a0,b1-b0)*0.5+0.36+soft;
-      data[w+4]=bx; data[w+5]=by; data[w+6]=bz; data[w+7]=half; data[w+8]=sx; data[w+9]=sz; data[w+10]=dark; data[w+11]=0; data[w+12]=(a0+a1)*0.5; data[w+13]=(b0+b1)*0.5; data[w+14]=gy; data[w+15]=over?0.25:2.3; nOut++; } }
+      data[w]=r*D; data[w+1]=-q*D; data[w+2]=p*D; data[w+3]=soft; const half=Math.max(a1-a0,b1-b0)*0.5+0.36+soft+(M.patch?0.32:0);
+      data[w+4]=bx; data[w+5]=by; data[w+6]=bz; data[w+7]=half; data[w+8]=sx; data[w+9]=sz; data[w+10]=dark; data[w+11]=M.patch?1:0; data[w+12]=(a0+a1)*0.5; data[w+13]=(b0+b1)*0.5; data[w+14]=gy; data[w+15]=over?0.25:2.3; nOut++; } }
   const BE=new Float32Array(16); let over=false;   /* (something lies over him: a bridge, or dirt of another lane) */
   /* somebody on his feet: the same bodies, standing; the wheels lie on his hips */
   const MAN=[0,0.95,0, 0,1.44,0, 0,1.66,0, 0.02,0.5,-0.1, 0,0.06,-0.11, 0.02,0.5,0.1, 0,0.06,0.11, 0,1.18,-0.27, 0.12,0.95,-0.27, 0,1.18,0.27, 0.12,0.95,0.27];
