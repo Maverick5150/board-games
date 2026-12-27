@@ -197,7 +197,7 @@ export function create(host,hooks){
     lastRace=o; fgT0=-1; fgDone=false; fgA=0; FGT.reset(); rs.forEach(r=>{ r.fx=false; }); raceGen++; warmPending=true; drawHold=holdWanted(); warmHold=null;
     const lo=motion()!=="full"; if(lo!==LO){ LO=lo; worldKey=""; LOOK.setShadows(QUAL.shadowsWanted(LO)); if(typeof driveLook==="function") driveLook(); }   /* Reduce effects changed: the next race is built simpler (or richer), the shadows follow */
     // [/hook:perf]
-    const pick=MX.Layouts.pick(o.series,o.year,o.round,o.cal||{});
+    const pick=MX.Layouts.pick(o.series,o.year,o.round,o.cal||{},null,o.rl);   /* (o.rl: a race with real lap times rides the course that needs them, layouts.js) */
     // [hook:perf]
     const key=pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(LO?"lo":"hi")+"|"+(o.lapT>0?Math.round(o.lapT):"")+"|"+QUAL.buildKey(LO)+rutKey(o);   /* what makes a world new: the layout, its look, Reduce effects, the round's lap time, the quality tier's build flags */
     // [/hook:perf]
@@ -1984,7 +1984,7 @@ export function create(host,hooks){
       sizeOK++; try{ return resize0.apply(V,arguments); } finally { sizeOK--; }   /* (the view's own resize sets its size at once: 6 below) */
     };
     /* V.worldKey(o): the key of the world race o needs (setRace's key); V.prepareWorld(o) for a world already built or being built is that build (no new one) */
-    const keyOf=o=>{ const lo=motion()!=="full", pick=MX.Layouts.pick(o.series,o.year,o.round,o.cal||{}); return {lo:lo,pick:pick,key:pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(lo?"lo":"hi")+"|"+(o.lapT>0?Math.round(o.lapT):"")+"|"+QUAL.buildKey(lo)+rutKey(o)}; };   /* (= setRace's key) */
+    const keyOf=o=>{ const lo=motion()!=="full", pick=MX.Layouts.pick(o.series,o.year,o.round,o.cal||{},null,o.rl); return {lo:lo,pick:pick,key:pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(lo?"lo":"hi")+"|"+(o.lapT>0?Math.round(o.lapT):"")+"|"+QUAL.buildKey(lo)+rutKey(o)}; };   /* (= setRace's key) */
     V.worldKey=o=>{ try{ return keyOf(o).key; }catch(e){ return null; } };
     V.worldReady=o=>{ try{ return keyOf(o).key===worldKey; }catch(e){ return false; } };
     /* the canvas at the race's size AHEAD, in a task of its own (V.prepareWorld's last step): a new drawing buffer took 0.8 s inside setRace's V.resize on the TV here (setRace's

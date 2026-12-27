@@ -48,7 +48,7 @@ var HAND_MS=1250, START_MS=10000, LOCK_MS=4000, PACE=0.85;   /* (HAND_MS 1250: a
    0.85 -> 24 at 0.72, the same 16 minutes). A race made before (no tm.pace in its state, or tm.p0 / tm.pace saved by v39 = 0.85) keeps its own numbers: all of it is read from G.tm. info.pace (tests) sets one pace for
    every class; info.keepLen (a lap count the player or a test chose) is never scaled. */
 var PACE_SX=0.72, PACE_MX=0.80;
-function paceOf(ser){ return ser==="mx"?PACE_MX:PACE_SX; }
+function paceOf(ser,rl){ return rl?1:ser==="mx"?PACE_MX:PACE_SX; }   /* (audit: rl = a race made with real lap times, tm.rl: the researched lap is the lap) */
 function dOf(tm){ return tm&&tm.D>0?tm.D:D; }                      /* a hand's window (ms) */
 function w1Of(tm){ return tm&&tm.w1>0?tm.w1:dOf(tm); }             /* the first window (the gate's hand) */
 function lkOf(tm){ return tm&&tm.lk>0?tm.lk:1000; }               /* ms before its window that a hand's cards turn */
@@ -104,6 +104,9 @@ var CLS={
    A race saved before has no P.few and rides exactly as it did; G.o.falls "old" (tests) builds one like that. */
 var FEW={
   QF:{sx:0.9,smx:0.65,mx:0.6}, DFQ:{sx:0.8,smx:0.55,mx:0.5}, WRQ:1.15,   /* fix49, a round with qualifying (by series): QF the share of a rider's luck of the day that is his form of the round (quali.js form), the same in every race of it; DFQ = DFW there; WRQ the real strength counts this much more there, so the best three of the real year win as often as without it. Tuned with fix49\meas49.js so that the fastest qualifier wins about 3 finals in 10 and is on the podium in about 6: a stadium Main needs a strong day for that, two motos of 40 riders average the luck out by themselves */
+  /* audit (a race with real lap times, tm.rl; measured over 24 seasons, 450 races, BG notes): the best riders of the real year won too few races (the top three of the standings took half of the rounds, a real season gives them about three in four,
+     the champion a third): the day's form follows his real strength more (DFR, WRQ), and a leader who is clear eases later (CS, the share of a lap), so a winner is not always within a second */
+  RL:{ DFR:{ light:0.4, real:0.78, strong:0.92 }, WRQ:1.3, P:{ sxMain:{ CS:0.09 }, sxHeat:{ CS:0.09 }, sxLcq:{}, smxMoto:{ CS:0.09 }, mxMoto:{ CS:0.14 } } },
   rate:{ sxMain:0.0062, sxHeat:0.0062, sxLcq:0.0095, smxMoto:0.0060, mxMoto:0.0031 },
   out:{ sxMain:0.20, sxHeat:0.10, sxLcq:0.12, smxMoto:0.20, mxMoto:0.24 },
   pile:{ sxMain:0.10, sxHeat:0.07, sxLcq:0.12, smxMoto:0.10, mxMoto:0.15 },
@@ -126,11 +129,11 @@ function fewInit(G,cls,ser,form){
   var tm=G.tm, P=tm.P, F=FEW, H=F.hold[ser==="mx"?"mx":"sx"], base=P.C*tm.p*Math.sqrt(tm.E), n=G.n, hand=dOf(tm)/1000, w1=w1Of(tm)/1000, i;
   P.few=1; P.FH=H.slice(); P.CG0=H[0]/base; P.CG1=(H[3]-H[0])/base;   /* (r3d-crash.js sevFromHold reads how hard a fall was back from these two: the picture stays the model's) */
   P.HRT=F.HRT; P.SHK=F.SHK; P.SPL=F.SPL; P.SPR=F.spr[cls].map(function(q){ return q.slice(); }); P.DFW=F.DFW; P.CB*=F.CBK; P.GV=F.GV.slice(); ["HLD","ATK","ATS","ATN","ATC","ZSM"].forEach(function(k){ P[k]=F[k]; }); P.QA=F.QA.slice();
-  var wr=G.o.real?(F.DFR[G.o.real]||0):0, sc=[], q0=G.r.map(function(p,s){ return s; }).sort(function(a,b2){ return ((G.r[b2].rt||0)-(G.r[a].rt||0))||(a-b2); });   /* the form of the day: wr x the place of his rating at this gate + (1 - wr) x his luck, ranked 0 (the best man today) .. 1 */
+  var wr=G.o.real?((tm.rl?F.RL.DFR:F.DFR)[G.o.real]||0):0, sc=[], q0=G.r.map(function(p,s){ return s; }).sort(function(a,b2){ return ((G.r[b2].rt||0)-(G.r[a].rt||0))||(a-b2); });   /* the form of the day: wr x the place of his rating at this gate + (1 - wr) x his luck, ranked 0 (the best man today) .. 1 */
   var sq=ser==="mx"||ser==="smx"?ser:"sx", QF=form&&form.length===n?F.QF[sq]:0, lk=[]; for(i=0;i<n;i++) lk[i]=hu(G.cs,i,7,316);
   if(QF){ /* fix49, a round with qualifying: QF of a rider's luck of the day is the form his qualifying time showed, the rest is this race's own; ranked over the gate again, so the luck is spread as it is without
      qualifying and the real strength weighs what it always did; and the day counts for more than the hands (DFQ): who is quick today is quick in the race */
-    P.DFW=F.DFQ[sq]; wr=Math.min(0.95,wr*F.WRQ); for(i=0;i<n;i++) lk[i]=QF*form[i]+(1-QF)*lk[i];
+    P.DFW=F.DFQ[sq]; wr=Math.min(0.95,wr*(tm.rl?F.RL.WRQ:F.WRQ)); for(i=0;i<n;i++) lk[i]=QF*form[i]+(1-QF)*lk[i];
     G.r.map(function(p,s){ return s; }).sort(function(a,b2){ return (lk[a]-lk[b2])||(a-b2); }).map(function(s,k){ return [s,k/Math.max(1,n-1)]; }).forEach(function(x){ lk[x[0]]=x[1]; }); }
   q0.forEach(function(s,k){ sc[s]=wr*k/Math.max(1,n-1)+(1-wr)*lk[s]; }); q0.slice().sort(function(a,b2){ return (sc[a]-sc[b2])||(a-b2); }).forEach(function(s,k){ tm.r[s].df=r5(k/Math.max(1,n-1)); });
   var secs=tm.fmt?tm.fmt.min*60+(tm.fmt.plus+0.6)*tm.p:tm.L*tm.p, hands=Math.max(8,Math.floor((secs-w1)/hand)), l1=Math.max(2,Math.min(hands-4,Math.ceil((tm.fl-w1)/hand)));
@@ -179,11 +182,12 @@ function fmtOf(info){
 function init(G,info){
   var ser=info.series==="mx"||info.series==="smx"?info.series:"sx", kind=info.kind||"main", cls=classOf(ser,kind);
   var E=era(ser,info.year), P=assign({},BASE,CLS[cls]);
+  if(info.rl&&info.pace===1) assign(P,FEW.RL.P[cls]);   /* (audit: the race of real lap times) */
   P.s*=E; P.a*=Math.sqrt(E);
   var p=+info.p||55;
   if(+info.b>0&&info.b<p) P.a=Math.max(0.03,Math.min(0.09,(1-info.b/p)*1.12));
   var fl=+info.fl>0?+info.fl:p, bb=+info.b>0?+info.b:0;
-  var hand=+info.hand>0?+info.hand:HAND_MS, fast=hand<D, pace=fast?(+info.pace>0?+info.pace:paceOf(ser)):1;
+  var hand=+info.hand>0?+info.hand:HAND_MS, fast=hand<D, pace=fast?(+info.pace>0?+info.pace:paceOf(ser,info.rl)):1;
   var p0=p;
   if(fast){   /* the fast hands: every per-hand constant that was a share of a 10 s beat becomes the same share of this hand (a rate per second stays the same) */
     var kD=hand/D;
@@ -207,7 +211,7 @@ function init(G,info){
   G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:L0, Lr:L0, fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:(+info.t1>0.015&&+info.t1<0.62?+info.t1:P.T1), P:P,
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
-  if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
+  if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(info.rl&&pace===1) G.tm.rl=1; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
   if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
   if(G.tm.P.few&&info.ro&&MX.Rough) MX.Rough.init(G,info.ro);   /* (number 10: rough stuff: the mark tm.ro and the planned take-out, rough.js; a race made without it, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.dmg) G.tm.dmg=1;   /* (number 9: bike damage: a fall may break the bike, the hold is longer by what it costs, and the picture shows exactly that: a race made without it, or saved before, has no key and rides as it did) */
@@ -848,6 +852,16 @@ function tower(G,t){
 }
 function leaderLine(G,k){ if(k<1) return 0; var best=null; for(var i=0;i<G.n;i++){ var T=G.tm.r[i].T; if(T.length>=k&&(best==null||T[k-1]<best)) best=T[k-1]; } return best; }
 function winAt(tm,b){ var d=dOf(tm), w1=w1Of(tm), k0=tm.k0|0; return (tm.g0|0)+(b>=k0+2?w1+(b-2-k0)*d:(b-1-k0)*w1); }   /* the start of beat b's window (the first window is w1 long, the others a hand: the legacy race has both = 10000) */
+/* audit: WHAT IS LEFT of a race at clock t (ms), for the "Skip to the finish?" sheet and the lap counter: laps = the laps the leader still rides (the one he is on counts), sec = the seconds to his flag.
+   Before the clock of a timed race has run out the laps are an estimate (the clock decides); the minutes come from the race's own lap (tm.p), so a race with real laps and one saved with quicker laps both read right. */
+function togo(G,t){
+  var tm=G.tm, p=tm.p>0?tm.p:55, lead=0, s, pr;
+  for(s=0;s<G.n;s++){ pr=progressAt(G,s,t); if(pr>lead) lead=pr; }
+  var L=tm.L, sec, laps;
+  if(tm.fmt&&tm.Lf==null){ var rem=Math.max(0,tm.fmt.min*60-t/1000); sec=rem+(tm.fmt.plus+(rem>0?0.5:Math.max(0,1-(lead-Math.floor(lead)))))*p; laps=Math.max(1,Math.ceil(sec/p-0.05)); }
+  else { sec=Math.max(0,(L-lead)*p); laps=Math.max(1,Math.ceil(L-lead-1e-6)); if(tm.flag!=null) sec=Math.max(0,(tm.flag-t)/1000); }
+  return { laps:laps, sec:Math.round(sec), min:Math.max(1,Math.round(sec/60)) };
+}
 function clockLimit(G){ var tm=G.tm; return tm.done?Infinity:winAt(tm,tm.k+1); }   /* the safety net: the end of the last window decided */
 /* the next lock (ms of race clock): the moment beat k+1's cards turn (1 s before its window); Infinity when the race is decided */
 function nextLock(G){ var tm=G.tm; return tm.done?Infinity:winAt(tm,tm.k+1)-lkOf(tm); }
@@ -1097,7 +1111,7 @@ function bridge(){
   };
 }
 
-var MX_Beat={ FEW:FEW, RVS:RVS, fallDue:fallDue, xAt:xAt, whyOf:whyOf, whyNow:whyNow, armed:armed, orderAt:orderAt, paceOf:paceOf, hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
+var MX_Beat={ togo:togo, FEW:FEW, RVS:RVS, fallDue:fallDue, xAt:xAt, whyOf:whyOf, whyNow:whyNow, armed:armed, orderAt:orderAt, paceOf:paceOf, hu:hu, fast:fastOf, handWord:handWord, D:D, U:U, HAND_MS:HAND_MS, START_MS:START_MS, LOCK_MS:LOCK_MS, PACE:PACE, dOf:dOf, w1Of:w1Of, lkOf:lkOf, winLen:winLen, BASE:BASE, CLS:CLS, bridge:bridge, lapsRec:lapsRec, classOf:classOf, era:era, ratio:ratio, cardsFor:cardsFor, fmtOf:fmtOf, handQ:handQ, init:init, tables:tables, chases:chases, beat:beat, complete:complete,
   standings:standings, result:result, tower:tower, progressAt:progressAt, timeAt:timeAt, stateAt:stateAt, intervalAt:intervalAt, walker:walker, leaderLine:leaderLine, clockLimit:clockLimit,
   nextLock:nextLock, winAt:winAt, packet:packet, events:events, knotsOf:knotsOf, advance:advance, adopt4:adopt4, holdWindow:holdWindow, crashOn:crashOn, yellowWindows:yellowWindows,
   lapStats:lapStats, beatLine:beatLine, clockHead:clockHead, eventLine:eventLine, timeBanner:timeBanner, flagText:flagText, rankOn:rankOn, cmpRank:cmpRank, rankOrder:rankOrder };

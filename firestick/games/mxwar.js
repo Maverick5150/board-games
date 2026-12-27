@@ -1837,7 +1837,7 @@
       layoutPip();
       rv.setRiders(rc.r.map(function (p, s) { var R = riderOfS(s), m = A.mk(R.bike); return { s: s, color: m[0], accent: m[0] === "#f2f4f8" ? "#183a8c" : "#f2f2f6", plate: R.plate, red: R.id === red, me: kOfId(R.id) >= 0 }; }));
       hs3.seen = rc.phase !== "gate";
-      rv.race3D(rc.tm ? { series: G.series, year: G.year, round: c.n || (G.ri + 1), cal: c, len: rc.o.len, lapT: rc.tm.p || lapMs() / 1000, night: night3D(), ruts: G.o && G.o.ruts === "on" ? undefined : "off", season: function () { return G; },
+      rv.race3D(rc.tm ? { series: G.series, year: G.year, round: c.n || (G.ri + 1), cal: c, len: rc.o.len, lapT: rc.tm.p || lapMs() / 1000, rl: rc.tm.rl ? 1 : 0, night: night3D(), ruts: G.o && G.o.ruts === "on" ? undefined : "off", season: function () { return G; },
         riders: rc.r.map(function (p, s) { var R = riderOfS(s), m = A.mk(R.bike); return { s: s, color: m[0], accent: m[0] === "#f2f4f8" ? "#183a8c" : (m[1] === "#0b0a12" ? "#16161c" : "#f2f2f6"), num: R.plate, name: R.name, dev: MX.Season.styDev(G, R.name), red: R.id === red, me: kOfId(R.id) >= 0 }; }) } : null);   /* the 3D race rides the time model's clock only */
       rv.pace(lapMs(), firstMs());
       rv.onLap(leaderLap);
@@ -2404,7 +2404,7 @@
         if (!G || G.over || ui.rc || !H.live()) return;
         var nx = null; try { nx = S.next(G); } catch (e) { nx = null; } if (!nx || nx.t !== "race") return;
         var c = G.cal[Math.min(G.ri, G.cal.length - 1)];
-        rv.prepare({ series: G.series, year: G.year, round: c.n || (G.ri + 1), cal: c, lapT: nx.lapS || lapMs() / 1000 });
+        rv.prepare({ series: G.series, year: G.year, round: c.n || (G.ri + 1), cal: c, lapT: nx.lapS || lapMs() / 1000, rl: S.rlOf(G) });
       }, 1500);
     }
     function hidePanel() { stopCountdown(); var p = $("mxpPanel"); if (p) { p.hidden = true; p.innerHTML = ""; } if ($("mxp")) $("mxp").classList.remove("is-panel"); panelRes = null; }

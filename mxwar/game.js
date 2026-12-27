@@ -1642,7 +1642,7 @@ function riders3D(){
   var key=gen+"|"+raceId(rc)+"|"+rc.o.len; if(ui.trk3===key) return;
   ui.trk3=key;
   var c=G.cal[Math.min(G.ri,G.cal.length-1)], red=redId();
-  var o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,len:rc.o.len,lapT:rc.tm.p||realLap(),night:night3D(),ruts:G.o&&G.o.ruts==='on'?undefined:'off',season:function(){ return G; },
+  var o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,len:rc.o.len,lapT:rc.tm.p||realLap(),rl:rc.tm.rl?1:0,night:night3D(),ruts:G.o&&G.o.ruts==='on'?undefined:'off',season:function(){ return G; },
     riders:rc.r.map(function(p,s){ var R=G.riders[seatId(s)], m=A.mk(R.bike); return {s:s,color:m[0],accent:m[0]==="#f2f4f8"?"#183a8c":(m[1]==="#0b0a12"?"#16161c":"#f2f2f6"),num:R.plate,name:R.name,dev:MX.Season.styDev(G,R.name),red:R.id===red,me:R.kind==="human"}; })};
   if(TRK&&!(beatRace()&&rc.phase!=="gate"&&ui.bRan===rc)) TRK.setLive(false);   /* (mxbeat: once its clock has run on screen after the drop a beat race never waits) the view's build takes a few tasks and its warm a few seconds: the race clock waits (trackShow starts it again once the picture is ready) */
   /* the world first, over several short tasks (V3.prepareWorld: the course, the stadium, the track; nothing when this layout is built already), then the riders in one task */
@@ -1669,7 +1669,7 @@ function prepareNext3D(ms){
   v3nextT=setTimeout(function(){
     if(!use3D()||!V3.prepareWorld||!G||G.over||ui.view!=="season"||setupShown()||sheetUp()) return;
     var nx=null; try{ nx=S.next(G); }catch(e){ nx=null; } if(!nx||nx.t!=="race") return;
-    var c=G.cal[Math.min(G.ri,G.cal.length-1)], o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,lapT:nx.lapS||realLap()};
+    var c=G.cal[Math.min(G.ri,G.cal.length-1)], o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,lapT:nx.lapS||realLap(),rl:S.rlOf(G)};
     loadTracks(G.sid).then(function(){ realTags(); if(!use3D()||ui.view!=="season") return; try{ if(V3.worldReady&&V3.worldReady(o)) return; V3.prepareWorld(o); }catch(e){} });
   },ms==null?1200:ms);
 }
@@ -2037,8 +2037,9 @@ $("skipBtn").addEventListener("click",function(){ if(!G||!ui.rc||ui.rc.over) ret
 function confirmSkip(){
   var rc=ui.rc, c=G.cal[Math.min(G.ri,G.cal.length-1)], left=Math.max(0,rc.o.len-rc.battle), mine=raceHumans().length>0;
   if(beatRace()) left=rc.phase==="gate"?rc.tm.L:Math.max(1,rc.tm.L-Math.max(0,(ui.lap|0)-1));   /* mxbeat: the laps the leader has left (a timed race: its estimate until the clock runs out) */
+  var tg=null; if(beatRace()&&MX.Beat.togo){ try{ tg=MX.Beat.togo(rc,rc.phase==="gate"?0:bClock()); left=tg.laps; }catch(e){ tg=null; } }   /* (audit: the laps and the minutes from the race's own clock and lap) */
   $("skipSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">'+esc((c.city||c.venue)+" · "+ui.label)+'</span><h2 class="bg-sheet__title" id="skipTitle">Skip to the finish?</h2>'+
-    '<p class="bg-sheet__sub">'+(rc.phase==="gate"?"The whole race":plural(left,"lap")+" to go")+" (about "+Math.max(1,Math.round(left*lapSec()/60))+" min). The race is decided at once"+(mine?", your ride too":"")+", and you see the result.</p></div>"+
+    '<p class="bg-sheet__sub">'+(rc.phase==="gate"?"The whole race":plural(left,"lap")+" to go")+" (about "+(tg?tg.min:Math.max(1,Math.round(left*lapSec()/60)))+" min). The race is decided at once"+(mine?", your ride too":"")+", and you see the result.</p></div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--secondary bg-btn--lg" id="skipYes" type="button">Skip to the finish</button><button class="bg-btn bg-btn--primary bg-btn--lg" id="skipNo" type="button" data-autofocus>Keep watching</button></div>';
   sheetOpen($("skipBox"),{focus:"#skipNo"});
   $("skipYes").addEventListener("click",function(){ sheetClose($("skipBox")); if(!G||!ui.rc||ui.rc.over) return; if(race3D()) try{ V3.skip(); }catch(e){} if(busy){ skipQ=true; syncControls(); return; } simNow(); });
