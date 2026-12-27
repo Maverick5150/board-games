@@ -142,7 +142,7 @@
       if (d.k === "c") { if (cur && cur.pid === pid && cur.id === d.id && cur.has) add(cur, d.c); else (orphans[d.id] = orphans[d.id] || []).push.apply(orphans[d.id], d.c || []); return; }
       if (d.k !== "o") return;
       if (crashed && !d.m) { reply({ k: "no", id: d.id, why: "Off for now: the TV's app stopped in the last race a phone was drawing. Press Turn on to try it again." }); return; } if (d.m) crashed = false;
-      if (!d.m && !proven) { reply({ k: "no", id: d.id, why: "Press Turn on: this phone then draws the race for the TV, sharper. After one whole race it is on by itself." }); return; }
+      if (!d.m && !proven && !capable) { reply({ k: "no", id: d.id, why: "Press Turn on: this phone then draws the race for the TV, sharper. After one whole race it is on by itself." }); return; }
       if (!GL.RTCPeerConnection) { reply({ k: "no", id: d.id, why: "This TV cannot show a picture from a phone: its browser is too old." }); return; }
       if (cur && cur.pid !== pid) { var old = cur; try { old.reply({ k: "bump", by: name }); } catch (e) { } drop(old, "bump"); }   /* the newest phone wins */
       else if (cur) drop(cur, "again");
@@ -162,6 +162,8 @@
     var CG = "bg_mxr_codec"; function cg(v) { try { if (v === undefined) return localStorage.getItem(CG) || ""; if (v === null) localStorage.removeItem(CG); else localStorage.setItem(CG, v); } catch (e) { } return ""; }
     if (/^try/.test(cg())) cg("bad"); try { GL.addEventListener("pagehide", function () { if (/^try/.test(cg())) cg("ok"); }); } catch (e) { }
     function ask(type, w, h, br) { var mc = GL.navigator && navigator.mediaCapabilities; if (!mc || !mc.decodingInfo) return Promise.resolve(null); try { return mc.decodingInfo({ type: "webrtc", video: { contentType: type, width: w, height: h, bitrate: br, framerate: 30 } }).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); } }
+    /* the second look (the CEO: "this should automatically be on"): a TV that measures hardware H.264 at 720p as smooth needs no proof race; the guard above (a stopped app) and the codec mark still switch it off */
+    var capable = false; ask("video/H264;profile-level-id=42e01f", 1280, 720, 4e6).then(function (r) { capable = !!(r && r.supported && r.smooth && r.powerEfficient && cg() !== "bad"); }).catch(function () { });
     function choose(pc, c) {
       var tr = null; try { pc.getTransceivers().forEach(function (t) { if (!tr && t.receiver && t.receiver.track && t.receiver.track.kind === "video") tr = t; }); } catch (e) { }
       var force = ""; try { force = localStorage.getItem("bg_mxr_force") || ""; } catch (e) { }
