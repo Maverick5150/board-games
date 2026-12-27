@@ -90,7 +90,7 @@ export function createInterview(env){
     /* team mates of his own team who stand and walk by (the same rider figure, from his joints) */
     I.ext=[]; (sp.ext||[]).slice(0,2).forEach((q,k)=>{ const m=createMan(gyF,(h0>>k)%89), pp=k?wp(-0.9,2.4):wp(-0.4,-2.6); m.x=pp[0]; m.z=pp[1]; m.h=Math.atan2(anchor.z-pp[1],anchor.x-pp[0])+(k?0.7:-0.5); m.breath=0.35; m.step(0.016,0); const bq=k?wp(-3.0,3.4):wp(-2.5,-3.8); const bm=new Float64Array(16); mat16(bm,bq[0],gyF(bq[0],bq[1])+0.02,bq[1],Math.atan2(RR[1],RR[0])+k,0.2); I.ext.push({i:q.i,m:m,J:m.J,bikeM:bm,bx:bq[0],bz:bq[1],bh:Math.atan2(RR[1],RR[0])+k}); });
     I.walkSet=setup===7; if(I.walkSet&&I.hasLady()){ const rw=wp(0.70,0.10);   /* (the tester: only she walks at his side: the rider-model reporter stood between the lens and him, his back filled the close shot) */ repS.x=rw[0]; repS.z=rw[1]; } I.rep=RP; I.on=true; I.step(0.016,0,0,false,0,false,""); };
-  I.stop=function(){ if(statics){ scene.remove(statics); statics.geometry.dispose(); statics.material.dispose(); statics=null; } if(CR){ scene.remove(CR.mesh); CR.dispose(); CR=null; } FANS.length=0; WALK=[]; RP=null; repC=null; MECH=null; I.rep=null;
+  I.stop=function(){ if(I.reporterObj&&I.reporterObj.root) I.reporterObj.root.visible=false; if(statics){ scene.remove(statics); statics.geometry.dispose(); statics.material.dispose(); statics=null; } if(CR){ scene.remove(CR.mesh); CR.dispose(); CR=null; } FANS.length=0; WALK=[]; RP=null; repC=null; MECH=null; I.rep=null;
     if(mic){ scene.remove(mic); mic=null; } if(bottle){ scene.remove(bottle); bottle=null; } for(const o of own){ try{ o.dispose&&o.dispose(); }catch(e){} } own.length=0; I.on=false; I.i=-1; I.ext=[]; M=null; };
   /* ---------------- what he does ---------------- */
   /* the gestures (hand goals in the frame of his shoulders: forward, right, up; r = +1 his right hand) */
@@ -158,7 +158,7 @@ export function createInterview(env){
       /* the microphone: on the hand of the forearm that is drawn */
       if(mic){ let hxw=0, hyw=0, hzw=0, dX=0, dY=0, dZ=0, on=true;
         if(rc){ RP.m.handAt(1,_h); hxw=_h[0]; hyw=_h[1]; hzw=_h[2]; dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
-        else if(LD&&LD.root){ const g2=I.lastGo, hh=LD.hand&&LD.hand.getWorldPosition?LD.hand.getWorldPosition(_v3):null, ox=hh?hh.x:repS.x+ch*0.30-sh*0.18, oy=hh?hh.y:ry+1.22, oz=hh?hh.z:repS.z+sh*0.30+ch*0.18;
+        else if(LD&&LD.root&&!LD.ownMic){ const g2=I.lastGo, hh=LD.hand&&LD.hand.getWorldPosition?LD.hand.getWorldPosition(_v3):null, ox=hh?hh.x:repS.x+ch*0.30-sh*0.18, oy=hh?hh.y:ry+1.22, oz=hh?hh.z:repS.z+sh*0.30+ch*0.18;
           hxw=lerp(ox,mxw-ch*0.14,g2); hyw=lerp(oy,myw-0.03,g2); hzw=lerp(oz,mzw-sh*0.14,g2); dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
         else on=false; mic.visible=on; if(on){ mic.position.set(hxw+dX*0.01,hyw+dY*0.01+0.01,hzw+dZ*0.01); mic.lookAt(hxw+dX,hyw+dY+0.01,hzw+dZ); } } }
     /* the mechanic watches him, arms folded; the crew walk by; the fans wave */

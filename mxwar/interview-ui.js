@@ -49,6 +49,7 @@ function lineOf(s,p){ return {who:s.who,units:s.units,text:s.text,rate:s.who.cha
 function play(G,o){
   o=o||{}; var IV=MX.Interviews; if(!IV||!doc||!o.V||!on()) return null; if(!IV.wanted(G)) return null;
   var plans=IV.plan(G,{has:o.has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
+  try{ if(o.V&&o.V.interviewWoman&&plans.some(function(p){ return !!p.lady; })) o.V.interviewWoman(true); }catch(e){}   /* (her figure is made while the show begins) */
   css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
   var soft=true; try{ soft=!(o.V.interviewDof&&o.V.interviewDof()); if(g.CSS&&g.CSS.supports&&!(g.CSS.supports("backdrop-filter","blur(2px)")||g.CSS.supports("-webkit-backdrop-filter","blur(2px)"))) soft=false; }catch(e){ soft=false; }
   root.innerHTML='<div class="mxiv-dof'+(soft?'':' off')+'"></div><div class="mxiv-bug">Interview</div><div class="mxiv-lt"><b></b><i></i></div><div class="mxiv-clip"></div><div class="mxiv-cap"></div><div class="mxiv-sk">OK: skip</div>';
@@ -65,7 +66,7 @@ function play(G,o){
   function nextPlan(){
     if(st.dead) return; if(st.pi>=plans.length){ finish(false); return; }
     var p=plans[st.pi]; st.si=0; st.shown++; st.ex=0; elN.textContent=(p.num!==""&&p.num!=null?"#"+p.num+"  ":"")+(p.name||""); elT.textContent=(p.team?p.team+"\n":"")+p.tag+", "+lowerEvent(G)+"\n"+eventSub(G); elLt.style.opacity=0; elCap.innerHTML="";
-    var spec=specOf(G,p,st.pi); root.style.setProperty("--acc",spec.accent); o.V.interview(spec); st.t0=st.t0||Date.now(); shot("wide");
+    var spec=specOf(G,p,st.pi); root.style.setProperty("--acc",spec.accent); try{ if(o.V.interviewWoman) o.V.interviewWoman(!!p.lady); }catch(e){} o.V.interview(spec); st.t0=st.t0||Date.now(); shot("wide");
     later(function(){ elLt.style.opacity=1; },900); later(function(){ elLt.style.opacity=0; },5600);
     st.timer=setTimeout(nextStep,2300);   /* (the camera settles on the set: a wide look, then in) */
   }
