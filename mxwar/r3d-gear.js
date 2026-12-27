@@ -172,8 +172,9 @@ const boot=(p,i,old)=>{ p.fill(1);
   p.fade("k",0,86,0,91,0,86,48,5,0,0.6); p.rect("k",0,91,48,5); };
 
 /* ---------------- light and dark baked once, laid over every layout: folds, seams, the shade under the arms, between the legs and under the helmet ---------------- */
+const FOLDK=0.30;   /* (the painted folds' strength: the simulated ones of the cloth sheet lie under them) */
 function shadeCell(p,ox,oy,n){
-  const r=rng(n*131+7), jit=(q,d)=>q.map(v=>v+(r()-0.5)*2*d), F=(L,al,d)=>L.forEach(c=>p.fold(jit(c.slice(0,8),d),c[8]*(0.85+0.4*r()),al*(c[9]||1)*(0.8+0.4*r())));   /* (every layout hangs a little differently) */
+  const r=rng(n*131+7), jit=(q,d)=>q.map(v=>v+(r()-0.5)*2*d), F=(L,al,d)=>L.forEach(c=>p.fold(jit(c.slice(0,8),d),c[8]*(0.85+0.4*r()),al*FOLDK*(c[9]||1)*(0.8+0.4*r())));   /* (every layout hangs a little differently; the cloth package: the folds come from the cloth sheet now, r3d-rider-cloth.js, a breath of the painted ones stays for the pack far away) */
   for(const k of ["JF","JB"]){ p.at(ox,oy,REG[k]); const b=k==="JB";
     p.fade("k",0,0,14,0,0,16,14,96,0.62,0); p.fade("k",104,0,90,0,90,16,14,96,0.62,0);           /* the sides, where the arms keep the light off */
     p.fade("k",0,4,0,b?9:14,24,4,56,b?5:10,b?0.35:0.60,0);                                       /* right under the chin and the helmet only */
