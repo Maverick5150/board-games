@@ -125,12 +125,16 @@ function create(o){
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
     if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
+    var w0=now(); function go(){ if(done) return;   /* E1 (v131): the picture leads: a line that is not an interruption waits (0.6 s at most) until the camera has gone to what it is about */
+      if(!line.interrupt&&typeof o.cutReady==="function"&&now()-w0<600){ var ok=true; try{ ok=o.cutReady(line.id); }catch(e){ ok=true; } if(!ok){ setTimeout(go,40); return; } }
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
-        onStart:function(){ onAir=line; try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
+        onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
+    }
+    go();
   }
   /* number 28: while Adam and Eric are the voices the commentator speaks from the recorded bank (announce-rec.js), and only lines whose every unit the recording has; with the device's voice, or captions only, the live bank
      as always. Asked before every feed and at every tick, so the switch works in the middle of a race */
@@ -138,11 +142,13 @@ function create(o){
     try{ ann.set("recHas",r?function(who,unit){ return MX.BoothClips.has(who,unit); }:null); ann.set("recPair",r&&MX.BoothClips.pairOk?function(who,a,b){ return MX.BoothClips.pairOk(who,a,b); }:null); ann.set("rec",r); }catch(e){} }
   /* how long a recorded line really is (its clips and the breaths between them): the next line is planned from that */
   function estOf(line){ if(line&&line.units&&recOn()) try{ var p=MX.BoothClips.plan(line.units,line.who,String(line.id||line.text||"")); if(p) return Math.round(p.total*1000)+60; }catch(e){} return typeof o.estimate==="function"?o.estimate(line):0; }
+  /* E1 (v131): when each rider the line names is heard (seconds from the voice's start), from the clips' own plan: the picture cuts to him as his name comes */
+  function nameTimes(s){ if(!s||!s.names||!s.names.length||!s.units||!s.units.length||!recOn()) return; try{ var p=MX.BoothClips.plan(s.units,s.who,String(s.lineId||"")); if(p&&p.items&&p.items.length===s.units.length) s.names.forEach(function(n){ var it=p.items[n.u]; n.at=it?it.at:0; }); }catch(e){} }
   function makeAnn(prev){
     if(!AN||!AN.create) return null;
     var st=null; try{ st=prev&&prev.state?prev.state():null; }catch(e){ st=null; }
     var a=null;
-    try{ a=AN.create({say:say,onStory:function(s){ try{ if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,picture:o.picture||null,estimate:estOf,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
+    try{ a=AN.create({say:say,onStory:function(s){ try{ nameTimes(s); if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,picture:o.picture||null,estimate:estOf,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
     catch(e){ try{ if(g.console&&g.console.warn) g.console.warn("booth: no commentator:",e&&e.message); }catch(x){} return null; }
     if(st){ delete st.sit; try{ a.restore(st,now()); }catch(e){} }   /* the variety memory goes on; the sitting's flags start again */
     return a;
