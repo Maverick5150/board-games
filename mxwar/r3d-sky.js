@@ -11,7 +11,7 @@ function stillWorld(){ try{ const d=document.documentElement, B=(typeof window!=
    straight alpha. Until it has arrived (or if it never does) the sky keeps the procedural clouds below. One texture a kind, kept for every world. */
 const PANOS={};
 /* the pictures made by the sky team's ray march (alpha = the cloud's own opacity): [how much screen-scale detail tears their edges] */
-const LINEAR={bank:[0.36,15.0],heap:[0.34,16.0]};
+const LINEAR={torn:[0.36,15.0],heap:[0.34,16.0]};
 export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
   if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
