@@ -6,6 +6,18 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 function stillWorld(){ try{ const d=document.documentElement, B=(typeof window!=="undefined")&&window.BGUI; return d.getAttribute("data-effects")==="reduced"||d.getAttribute("data-motion")==="reduce"||!!(B&&B.reducedMotion&&B.reducedMotion()); }catch(e){ return false; } }
 
+/* THE PANORAMA (light and air team): the clouds of a round are one picture, made in the studio from a slice through a lit 3D noise volume (bright torn edges, dark bellies, thin streaks):
+   art/sky-<kind>-lo.webp (1024x256, the TV) or -hi.webp (2048x512, a phone drawing for the TV). Columns = the turn from the sun (the middle is the sun), rows = (the elevation / 90 degrees)^0.6, the zenith on top;
+   straight alpha. Until it has arrived (or if it never does) the sky keeps the procedural clouds below. One texture a kind, kept for every world. */
+const PANOS={};
+function panoTex(kind,hi,onLoad){
+  const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
+  if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
+    const D=t.userData={cb:[],ok:false}, url=new URL("./"+f,import.meta.url).href; let n=0;
+    const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; D.ok=true; D.cb.splice(0).forEach(g=>{ try{ g(); }catch(e){} }); }; im.onerror=()=>{ if(n<3) setTimeout(get,[1500,5000,15000][n++]); }; im.src=url; }; get(); }
+  if(t.userData.ok) onLoad(); else t.userData.cb.push(onLoad);
+  return t;
+}
 const NOISE=`float h2(vec2 p){ p=fract(p*vec2(0.1031,0.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y); }
 float fb4(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+vec2(1.7,9.2); a*=0.5; } return s; }`;
@@ -13,11 +25,13 @@ float fb4(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.0
 /* sky: the dome mesh (MeshBasicMaterial with vertex colours); o: {sun: [x,y,z] (any length), cloud: 0..3 (the venue's clouds), haze: 0..1, hor: [r,g,b] linear (the horizon's colour), seed, still} */
 export function skyShade(sky,o){
   const m=sky.material, s=o.sun, l=Math.hypot(s[0],s[1],s[2])||1, c=o.cloud|0, hz=o.haze==null?0.4:o.haze, hor=o.hor||[0.7,0.78,0.85];
-  const U={uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
+  const PA=o.pano||null, EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
+  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&PA.kind==="grey"?0.12:0.32},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
+  if(PA){ const T=panoTex(PA.kind,!!PA.hi,()=>{ U.uPano.value=T; U.uPanoOn.value=1; }); }
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSd=position;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
-varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd;
+varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform vec3 uPanoTint; uniform float uPanoDet;
 ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
 { vec3 d=normalize(vSd); float el=max(d.y,0.0), sd=max(dot(d,uSun),0.0);
   vec3 base=diffuseColor.rgb;
@@ -27,17 +41,37 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
   base+=vec3(1.0,0.80,0.52)*(0.10*pow(sd,5.0)+0.34*pow(sd,40.0))*(1.0-0.5*el)+vec3(1.0,0.93,0.80)*0.9*pow(sd,400.0);
   vec2 w=vec2(uT*0.0035,uT*0.0012);
   /* cirrus: long thin streaks, high up, stretched along the wind */
-  if(el>0.03){ vec2 p=d.xz/(el+0.22); float ci=fb4(vec2(p.x*0.55+w.x*1.6,p.y*2.3)+uSd)*fb4(vec2(p.x*0.9-w.x,p.y*3.1+7.0)+uSd); ci=smoothstep(0.22,0.50,ci)*uCi*smoothstep(0.03,0.30,el);
+  if(uPanoOn<0.5&&el>0.03){ vec2 p=d.xz/(el+0.22); float ci=fb4(vec2(p.x*0.55+w.x*1.6,p.y*2.3)+uSd)*fb4(vec2(p.x*0.9-w.x,p.y*3.1+7.0)+uSd); ci=smoothstep(0.22,0.50,ci)*uCi*smoothstep(0.03,0.30,el);
     base=mix(base,vec3(1.05,1.03,1.00)*(0.92+0.5*pow(sd,4.0)),ci*0.42); }
   /* cumulus: low and lit from the sun's side, flat and grey-blue underneath, going to haze at the horizon */
-  if(uCu>0.01&&el>0.015){ vec2 p=d.xz/(el+0.10)*0.62+w+uSd*0.3; float n=fb4(p*vec2(1.0,1.45)), n2=fb4(p*vec2(1.0,1.45)+vec2(0.11,0.07)*vec2(uSun.x,uSun.z)*3.0);
+  if(uPanoOn<0.5&&uCu>0.01&&el>0.015){ vec2 p=d.xz/(el+0.10)*0.62+w+uSd*0.3; float n=fb4(p*vec2(1.0,1.45)), n2=fb4(p*vec2(1.0,1.45)+vec2(0.11,0.07)*vec2(uSun.x,uSun.z)*3.0);
     float th=1.0-uCu*0.62, cov=smoothstep(th,th+0.13,n)*smoothstep(0.015,0.12,el);
     float lit=clamp(0.55+(n-n2)*5.5,0.0,1.0), top=clamp((n-th)*4.0,0.0,1.0);
     vec3 shade=vec3(0.50,0.57,0.68)*(0.78+0.3*uHz), sunl=vec3(1.18,1.14,1.06);
     vec3 cc=mix(shade,sunl,clamp(lit*0.85+top*0.25,0.0,1.0)); cc=mix(cc,uHor*1.05,clamp(foot*0.9,0.0,0.85));
     base=mix(base,cc,cov*0.92); }
+  if(uPanoOn>0.5&&el>0.0){
+    float u=fract((atan(d.x,d.z)-atan(uSun.x,uSun.z))*0.15915494+0.5), v=pow(min(el*0.63661977,1.0),0.6);
+    vec4 pc=texture2D(uPano,vec2(u,1.0-v));
+    /* the picture is soft: a seven times enlargement gets its torn edges and its crumbs from a fast noise at the screen's own scale */
+    vec2 q=d.xz/(el+0.12)*9.0+uSd; float nz=fb4(q), nz2=vn(q*3.1+4.0);
+    float a=smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),pc.a+(nz-0.5)*0.34*uPanoDet/0.32*(1.0-abs(2.0*pc.a-1.0)));
+    vec3 cc=pc.rgb*uPanoTint*(1.0+uPanoDet*(nz2-0.5)*0.8)*(1.0+uPanoDet*0.5*(smoothstep(0.1,0.6,nz)-0.5));
+    cc=mix(cc,uHor*1.05,clamp(foot*0.85,0.0,0.9));
+    base=mix(base,cc,a*(1.0-0.55*clamp(foot,0.0,1.0)*0.0)); }
   diffuseColor.rgb=base; }`);
   };
-  m.customProgramCacheKey=()=>"mx-sky30e"; m.needsUpdate=true;
+  m.customProgramCacheKey=()=>"mx-sky30e"+(PA?"p":""); m.needsUpdate=true;
   if(!(o.still!=null?o.still:stillWorld())){ let t0=-1; sky.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }; }
+}
+
+/* THE SKY OVER A STADIUM OR A SPEEDWAY (light and air team): at dusk the sky above the stands still glows (deep blue overhead, an afterglow low in the west) and carries real clouds, lit from below; at night it stays
+   the dark it was (a dome's roof is shut). The dome mesh the venue built is recoloured in place (its vertex colours) and given the same cloud shader. M = the round's mood (r3d-mood.js), hi = a phone's picture. */
+export function moodSky(ctx,M,hi){
+  const sky=ctx&&ctx.skyMesh; if(!sky||!M||!M.dusk) return;
+  const g=sky.geometry, P=g.attributes.position, C=g.attributes.color, top=new THREE.Color(M.top), hor=new THREE.Color(M.hor), mid=top.clone().lerp(hor,0.30), col=new THREE.Color(), R=2600;
+  for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>0.25?Math.min(1,(y-0.25)/0.6):0; if(y>0.25) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/0.25+0.15))); C.setXYZ(i,col.r,col.g,col.b); }
+  C.needsUpdate=true;
+  const az=Math.atan2(36,-78)+(M.azDeg||0)*Math.PI/180, el=(M.elDeg||3)*Math.PI/180, hl=[hor.r,hor.g,hor.b];
+  skyShade(sky,{sun:[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.pano,hi:!!hi,cov:M.cov,tint:M.tint}});
 }

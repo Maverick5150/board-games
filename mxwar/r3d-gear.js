@@ -16,7 +16,7 @@ export const CELL=256, COLS=4, ROWS=3;
 export const REG={JF:[0,0,104,112],JB:[104,0,104,112],SL:[208,0,48,112],PT:[0,112,112,144],HE:[112,112,96,96],BT:[208,112,48,96],VI:[112,208,48,48],ST:[160,208,96,24],GL:[160,232,48,24],CH:[208,232,48,24]};
 export const MAP={JW:0.52,JT:0.57,JH:0.60,ST:0.58,SH:0.66,PT:0.045,PH:0.675,BT:-0.555,BH:0.44};
 /* the numbers on the jersey: the back's box (half width, bottom, height) with the name over it, the chest's */
-export const NUMB={BW:0.165,BY:0.118,BH:0.335,FW:0.100,FY:0.225,FH:0.150,FV:0.76};
+export const NUMB={BW:0.185,BY:0.104,BH:0.392,FW:0.100,FY:0.225,FH:0.150,FV:0.76};
 
 const WORDS=["HOLESHOT","BIG AIR","FULL SEND","MOTOCROSS WAR","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"];
 const FONT="Manrope, system-ui, sans-serif";

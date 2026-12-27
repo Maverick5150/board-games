@@ -489,7 +489,7 @@ function fmtGapShort(g){
 /* a row's gap cell: "Leader" | "+3.412" | "+1 Lap" | "DNF" (a running rider whose gap is not known yet: ""); short: the compact board's form ("+3.41") */
 function gapText(row,short){
   if(!row) return "";
-  if(row.dnf) return "DNF";
+  if(row.dnf&&(row.dnf.why!=="cards"||row.cr||row.cr===undefined)) return "DNF";   /* (a tower row of the race carries the cards' out flag too: a man the time model has riding on to the line shows his gap) */
   if(row.gap==="Leader"||(row.gap&&row.gap.charAt(0)==="+"&&/Lap/.test(row.gap))) return row.gap;
   return row.gs!=null?(short?fmtGapShort(row.gs):fmtGap(row.gs)):(row.gap||"");
 }
@@ -669,7 +669,7 @@ function you(G,s,k,f,nameOf){
     if(Math.abs(w.card)>=0.3&&!(f.win&&f.war===0&&big)) add("card","The pace of the lap",-w.card);
   }
   ev.forEach(function(e){
-    if(e.e==="held"&&e.s===s) add("held","stuck behind "+nm(e.by),-e.lost);
+    if(e.e==="held"&&e.s===s){ var hx=null; for(var hi=0;hi<rs.length;hi++) if(rs[hi].kind==="held"&&rs[hi].text==="stuck behind "+nm(e.by)) hx=rs[hi]; if(hx) hx.sec-=e.lost; else add("held","stuck behind "+nm(e.by),-e.lost); }   /* (held again by the same rider on the lap: one chip, the seconds added) */
     else if(e.e==="lapping"&&e.s===s) add("lapping","lapping "+e.n+(e.n>1?" riders":" rider")+" (blue flag)",-e.cost);
     else if(e.e==="pass"&&e.a===s&&!e.crash) add("pass","passed "+nm(e.d),0);
     else if(e.e==="pass"&&e.d===s&&!e.crash) add("passed","passed by "+nm(e.a),0);
@@ -703,7 +703,7 @@ function you(G,s,k,f,nameOf){
    last ("49.812" or ""), tag (run | down | out | pits | fin) } ---- */
 function towerCells(r){
   var tag=r.status||"run", gap, short;
-  if(tag==="out"||(r.dnf&&r.dnf.why==="crash")) gap="DNF"; else if(tag==="pits"||(r.dnf&&r.dnf.why==="cards")) gap="OUT"; else if(tag==="down") gap="DOWN"; else { gap=gapText(r); short=gapText(r,true); }
+  if(tag==="out"||(r.dnf&&r.dnf.why==="crash")) gap="DNF"; else if(tag==="pits"||(r.dnf&&r.dnf.why==="cards"&&r.cr)) gap="OUT";   /* (a man the cards ran out for who the time model has riding on to the line shows his gap, not OUT) */ else if(tag==="down") gap="DOWN"; else { gap=gapText(r); short=gapText(r,true); }
   return { p:r.place, gap:gap, short:short!=null?short:gap, last:r.last!=null?fmtLap(r.last):"", tag:tag };
 }
 /* ---- what a model event says (null = nothing worth a line). nameOf(seat) = "#12 Name"; me(seat) = a person rides that seat ---- */
