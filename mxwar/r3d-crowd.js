@@ -20,12 +20,14 @@ export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wi
 const PPL=/*[people]*/{sit:[[1.017,1.017],[1.007,1.007],[1.05,1.05],[1.067,1.067],[1.114,1.114],[1.114,1.114],[1.058,1.058],[1.105,1.105],[1.12,1.12],[1.048,1.048],[1.028,1.028],[1.052,1.052],[1.081,1.081],[0.992,0.992],[0.889,0.889],[0.869,0.869]],up:[[1.41,1.41],[1.392,1.392],[1.468,1.468],[1.498,1.498],[1.581,1.581],[1.58,1.58],[1.481,1.481],[1.566,1.566],[1.592,1.592],[1.464,1.464],[1.429,1.429],[1.471,1.471],[1.523,1.523],[1.366,1.366],[1.194,1.194],[1.159,1.159]],hw:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],curly:[1,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0],kid:[14,15]}/*[/people]*/;
 /* what a crowd wears on a night at the races (linear light; the last number = how often): mostly dark, denim, grey and white; the bright ones are rare and washed out (stand/pack.js colours the far rows from the same list) */
 const PAL={
-  shirt:[[.012,.012,.014,13],[.030,.031,.035,11],[.019,.024,.051,9],[.086,.088,.094,8],[.231,.235,.239,8],[.481,.477,.460,8],[.552,.559,.566,4],[.282,.037,.035,6],[.129,.020,.023,4],[.041,.085,.233,5],[.103,.159,.271,5],[.044,.068,.048,4],[.090,.094,.054,3],[.390,.143,.053,2],[.430,.311,.107,2],[.188,.132,.084,5],[.102,.062,.041,3],[.382,.190,.206,2],[.049,.145,.145,1],[.111,.055,.159,1]],
+  shirt:[[.012,.012,.014,16],[.030,.031,.035,14],[.019,.024,.051,12],[.086,.088,.094,10],[.231,.235,.239,6],[.30,.296,.285,3],[.34,.345,.35,1],[.282,.037,.035,3],[.129,.020,.023,4],[.041,.085,.233,3],[.103,.159,.271,3],[.044,.068,.048,5],[.090,.094,.054,5],[.390,.143,.053,1],[.430,.311,.107,1],[.188,.132,.084,7],[.102,.062,.041,5],[.382,.190,.206,1],[.049,.145,.145,0.5],[.111,.055,.159,0.5]],
   pants:[[.055,.090,.180,9],[.020,.030,.065,5],[.014,.014,.017,7],[.240,.180,.105,3],[.110,.115,.125,3]],
   skin:[[.610,.370,.255,9],[.520,.295,.185,8],[.360,.185,.100,5],[.165,.075,.038,4],[.075,.034,.019,2]],
   head:[[.012,.010,.010,8],[.040,.022,.013,9],[.110,.060,.028,6],[.330,.215,.090,4],[.330,.320,.310,4],[.170,.050,.016,1],   /* hair: 0-5 */
         [.014,.014,.016,8],[.480,.480,.472,4],[.243,.032,.030,4],[.024,.041,.123,5],[.100,.100,.104,4],[.089,.089,.053,2],[.317,.252,.161,2],[.377,.140,.049,1]]};   /* caps and hats: 6-13 */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(3)+","+c[1].toFixed(3)+","+c[2].toFixed(3)+")").join(",")+");\n";
+/* (package 12: the light on the stands x 0.45, the upper tiers dimmer still: a dark calm mass in which you only sense the people) */
+const STAND_K=0.38, TIER=[1.0,0.80,0.60];
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
 const HASH=`uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
 float rnd(uvec2 p,uint k){ return float(pcg(p.x*1973u+p.y*9277u+k*26699u+1u))*(1.0/4294967295.0); }
@@ -49,7 +51,7 @@ const REACH=`float reach(float c){ return 44.0*(1.0-smoothstep(0.18,0.55,c)); }`
 /* the uniforms both share, and the per-frame work: frame(dt, tw, clk (race seconds or null), lap, len, RST (the riders' states) or null, Li (the leader), done) */
 export function crowdState(o){
   const spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const key=new Int16Array(6).fill(-1), want=new Float32Array(6), hold=new Float32Array(6);
-  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain},uGainC:{value:o.gainC},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
+  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain*STAND_K},uGainC:{value:o.gainC*STAND_K},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
   let doneT=-1; const FG=o.fight||null;   /* number 11: a fight (r3d-fight.js): { on, x, z }: the people nearest to it get up, point and film */
   /* a place that keeps following its rider until he is down again; then it fades (the people sit down one after the other) */
   const put=(k,x,z,r,w)=>{ let f=-1; for(let i=1;i<6;i++) if(key[i]===k){ f=i; break; } if(f<0) for(let i=1;i<6;i++) if(spots[i].w<0.06&&want[i]<=0){ f=i; key[i]=k; spots[i].w=0; break; } if(f<0) return; const s=spots[f]; s.x=x; s.y=z; s.z=r; want[f]=w; hold[f]=0.5; };
@@ -88,7 +90,7 @@ export function seatCards(o){
         /* who: never the same as his neighbour or the one in front of him; a child one time in fourteen */
         const fr=front?front[Math.min(front.length-1,line.length)]:-1; let id=0; for(let k=0;k<6;k++){ id=R()<0.07?PPL.kid[(R()*2)|0]:(R()*14)|0; if(id!==prev&&id!==fr) break; } prev=id; line.push(id);
         if(grp>0) grp--; else { col=-1; if(R()<0.07){ grp=1+((R()*4)|0); col=[7,9,5,0,3,2,10,7,13,14][(R()*10)|0]; } }   /* friends who came in the same colour */
-        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(bd.band,t,rf,L.len);
+        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(bd.band,t,rf,L.len).map(v=>v*TIER[Math.min(2,bd.band)]);
         if(o.skip&&o.skip(x,z)) continue;   /* (number 13: the mouth of the riders' tunnel) */
         const P=PS[Math.min(SIX-1,rf*SIX|0)], D=DS[Math.min(SIX-1,rf*SIX|0)]; P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
     front=line; } }
@@ -124,7 +126,7 @@ void main(){ int k=int(aD.x+0.5), id=k&15; float r=aD.y, r1=fract(r*7.31), r2=fr
   vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(vQ.x+sway)+uv3*(chin+vQ.y+bob))*(far*kk); if(far*kk<0.02) p=vec3(aP.x,-500.0,aP.z);
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
   float u=mix(position.x+0.5,0.5-position.x,flip); vUv=(o0+vec2(0.5)+vec2(u,1.0-position.y)*(wh-1.0))/vec2(1024.0,864.0);
-  vec3 lt=(aD.z*${COOL}+aD.w*${WARM})*(0.74+0.46*r4)*uGainC; cS=SH[(k>>14)&31]*lt*(0.75+0.5*r2); cH=HD[(k>>7)&15]*lt; cP=PT[(k>>11)&7]*lt; cK=SK[(k>>4)&7]*lt*(0.85+0.25*r3);
+  vec3 lt=(aD.z*${COOL}+aD.w*${WARM})*(0.74+0.46*r4)*uGainC; cS=SH[(k>>14)&31]*lt*(0.75+0.5*r2); cH=HD[(k>>7)&15]*lt; cP=PT[(k>>11)&7]*lt; cK=SK[(k>>4)&7]*lt*(1.25+0.3*r3);
   vF=vec2(mix(0.5,0.24,smoothstep(12.0,70.0,d)),back);
   vFl=step(fract(uT*0.04+r3*23.0),0.0055)*step(fract(r*3.7+0.3),0.05*uFlash)*step(0.5,far*kk);   /* (a phone's flash: now and then, somewhere in the picture; at the flag all round) */
   #include <fog_vertex>
@@ -192,14 +194,14 @@ void main(){
       float mg=(floor(s/5.87+o.z*7.0)+0.5-o.z*7.0)*5.87; s=mg+(s-mg)*sq;
       float us=(o.y>0.5?-s:s)/35.2+floor(o.x*64.0)/64.0+(o.z-0.5)*0.012, up=vEx>0.10?step(0.10+0.86*rnd(uvec2(key.x*37u+uint(s/1.7+256.0),key.y),4u),vEx):0.0;   /* (they get up in twos and threes) */
       float v=h/2.2; if(v>0.995) continue; vec4 t=textureLod(map,vec2(us,(up>0.5?0.25:0.5)+bk*0.5-v*0.25),lod); if(t.a<0.004) continue;
-      vec3 c=min(t.rgb/t.a,vec3(1.0)); c=c*(c*(c*0.305306011+0.682171111)+0.012522878); c*=(0.80+0.36*o.z)*(1.0-0.45*bk)*mix(0.35,1.0,smoothstep(0.15,0.95,h));   /* (from behind: backs of heads, the light in front of them) */
+      vec3 c=min(t.rgb/t.a,vec3(1.0)); c=c*(c*(c*0.305306011+0.682171111)+0.012522878); c=mix(vec3(dot(c,vec3(0.3,0.59,0.11))),c,0.5); c*=(band<0.5?1.0:band<1.5?0.80:0.60)*(0.80+0.36*o.z)*(1.0-0.45*bk)*mix(0.35,1.0,smoothstep(0.15,0.95,h));   /* (from behind: backs of heads, the light in front of them) */
       acc+=(1.0-acc.a)*vec4(c*t.a,t.a); if(acc.a>0.92) break; }   /* (covered enough: a tenth fewer looks than with 0.97, under half a level of 255 apart) */
     acc*=show; }
   vec3 col=acc.rgb+(1.0-acc.a)*base;
   if(uFlash>0.5&&show>0.5){   /* the phones' flashes: a round point at the head of the row the line of sight meets there (flat on the slope they were white dashes) */
     float fr0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), fd=abs(vf-(fr0+0.5)), fi=max(0.0,floor(1.25/kap-fd+0.5)), fw=fr0-dir*fi, fs=vLen.x+vLen.y*(fw+0.5)-gt/ag*(fd+fi)*a, g=px<14.0?1.65:0.55;
     if(fw>-0.5&&fw<rows-0.5){ uvec2 u2=uvec2(uint(fs/g+64.0),uint(fw+0.5)+64u*uint(band+1.0)); float tt=uT*1.7+rnd(u2,2u)*137.0; uint ti=uint(floor(tt));
-      if(rnd(u2,ti+31u)>1.0-0.0028*uFlash) col+=vec3(1.0,0.96,0.88)*exp(-fract(tt)*5.0)*(1.0-smoothstep(0.0,max(0.17,1.4*mpp),length(vec2((fract(fs/g)-0.5)*g,(fd+fi)*kap-1.25))))*6.0; } }
+      if(rnd(u2,ti+31u)>1.0-0.0028*uFlash) col+=vec3(1.0,0.96,0.88)*exp(-fract(tt)*5.0)*(1.0-smoothstep(0.0,max(0.17,1.4*mpp),length(vec2((fract(fs/g)-0.5)*g,(fd+fi)*kap-1.25))))*6.0/${STAND_K.toFixed(2)}; } }
   gl_FragColor=vec4(col*(vLt.x*${COOL}+vLt.y*${WARM})*uGain,1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
