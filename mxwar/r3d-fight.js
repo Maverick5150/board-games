@@ -206,7 +206,7 @@ export function createFight(o){
     let lean=0.05+0.20*fight+0.06*Math.sin(T*2.9+k), twist=0, hy=0, hq=0, crouch=0.12*fight;
     for(let n=0;n<PL.blows.length;n++){ const w=PL.blows[n];
       if(w.who===r){ const u=T-w.t; if(u>-0.25&&u<0.5){ lean+=0.22*Math.exp(-(u*u)/0.05); twist+=(w.hand?-1:1)*0.95*Math.exp(-((u-0.05)*(u-0.05))/0.03); } }
-      else if(w.land===1||w.land===2){ const u=T-w.t-0.02; if(u>0&&u<0.9){ const e=Math.exp(-u*5.2)*Math.sin(u*PI/0.9+0.5); if(w.land===2) lean+=0.28*e; else lean-=0.30*e; const sn=Math.exp(-u*7); if(w.land===1){ if(w.kind==="hook") hy+=(w.hand?1:-1)*0.80*sn; else if(w.kind==="down") hq+=0.25*sn; else { hq-=0.45*sn; hy+=0.55*sn*(w.hand?1:-1); } } else hq+=0.15*sn; } }
+      else if(w.land===1||w.land===2){ const u=T-w.t-0.02; if(u>0&&u<0.9){ const e=Math.exp(-u*5.2)*Math.sin(u*PI/0.9+0.5); if(w.land===2) lean+=0.28*e; else lean-=0.30*e; const sn=Math.exp(-u*7); if(w.land===1){ if(w.kind==="hook") hy+=(w.hand?1:-1)*0.80*sn; else if(w.kind==="down"){ hq+=0.25*sn; hy+=(w.hand?-1:1)*(dn>0.5?1.0:0.35)*sn; }   /* (on the dirt his face is turned 40 to 60 degrees aside at every hit) */ else { hq-=0.45*sn; hy+=0.55*sn*(w.hand?1:-1); } } else hq+=0.15*sn; } }
       else if(w.land===3){ const u=T-w.t-0.05; if(u>0&&u<0.6) lean-=0.05*Math.exp(-u*5); }
       else { const u=T-w.t-0.12; if(u>0&&u<0.6) lean-=0.08*Math.exp(-u*5); } }
     for(let n=0;n<PL.shove.length;n++){ const w=PL.shove[n]; if(w[1]===r){ const u=T-w[0]; if(u>-0.1&&u<0.5) lean+=0.18*Math.exp(-((u-0.1)*(u-0.1))/0.03); } else { const u=T-w[0]-0.12; if(u>0&&u<0.9) lean-=0.34*Math.exp(-u*3.4)*Math.sin(u*PI/0.9+0.4); } }
@@ -236,7 +236,7 @@ export function createFight(o){
     m.y=y; A[0]=m.x; A[1]=y; A[2]=m.z; A[3]=h+m.twist*0.2; A[4]=m.lean*(0.6+0.3*(m.dn||0)); A[5]=0; A[6]=m.hc+m.twist*0.8; A[7]=m.lean+0.03; A[8]=0;
     /* the head looks at the other man's face: turned in his chest's frame, a little down */
     head(q,HEAD_); const hx=HEAD_[0]-m.x, hz=HEAD_[2]-m.z, look=Math.atan2(hz,hx); const lk=clamp(wrap(look-m.hc),-1.0,1.0), pitch=clamp(Math.atan2(HEAD_[1]-(m.y+0.78),Math.hypot(hx,hz)),-0.5,0.5);
-    const hHead=m.hc+(sst(2.0,3.0,T)*(1-sst(S.tW+0.6,S.tW+1.6,T))>0?lk:lk*0.3)+m.hy; m.hh=hHead; A[9]=hHead; A[10]=0.14-pitch*0.8+0.1*Math.sin(T*3.1+k)+m.hq; A[11]=0;
+    const hHead=m.hc+(sst(2.0,3.0,T)*(1-sst(S.tW+0.6,S.tW+1.6,T))>0?lk:lk*0.3)+m.hy; m.hh=hHead; A[9]=hHead; { const hp=0.14-pitch*0.8+0.1*Math.sin(T*3.1+k)+m.hq, dn=m.dn||0; A[10]=hp+(A[7]-0.45+0.3*m.hq-hp)*dn; } A[11]=0;   /* (lying, his head rests on the dirt: its pitch follows the chest's, head down on the dirt, middle about 14 cm up) */
     shoulders(m,SC);
     for(let hn=0;hn<2;hn++){ const H=m.hand[hn], sg=hn?1:-1, o=12+hn*3; A[o]=H.x[0]; A[o+1]=H.x[1]; A[o+2]=H.x[2];
       /* the elbow points out and down, and back */ const fx=Math.cos(m.hc), fz=Math.sin(m.hc); const ox=-fz*sg, oz=fx*sg; A[18+hn*3]=ox*0.85-fx*0.30; A[19+hn*3]=-0.62; A[20+hn*3]=oz*0.85-fz*0.30;

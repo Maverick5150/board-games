@@ -54,14 +54,15 @@ export function createFightProps(THREE,o){
   /* THE MARSHAL'S HEAD (the art director, 2026-12-27): the head of the crew's figure (r3d-crew-body.js: skull, jaw, nose, ears, a neck, the crown of the cap used as hair) cut out of its geometry, coloured from the same painted sheet (the ears, the hairline and the stubble are in the picture): a plain man's head that is not a likeness of anybody.
      Without o.crew (node tests) the built head above is used. Same triangles for every head: only the colours differ. */
   const CW=o.crew||null; let MH=null, SHEETPIX=null, SHEETW=0;
+  if(typeof globalThis!=="undefined") globalThis.__fghead0={cw:!!CW};   /* (TEMP probe) */
   if(CW){ try{ CW.crewSheet(true); /* (starts its load now) */ const g=CW.crewBody(false), pos=g.attributes.position.array, nor=g.attributes.normal.array, aJ=g.attributes.aJ.array, aU=g.attributes.aU.array, idx=g.index.array, P3=[], N3=[], S2=[], KD=[], RGp={ear:[],nose:[],cheek:[],brow:[]};
       const kindOf=v=>{ const reg=aU[v*3+2]; if(reg===1) return 1; if(reg===5&&aJ[v*4]===2) return 2; if(reg===8&&aJ[v*4+3]===0) return 3; return -1; };
       for(let t=0;t<idx.length;t+=3){ const a=idx[t], b=idx[t+1], c=idx[t+2], ka=kindOf(a); if(ka<0||ka!==kindOf(b)||ka!==kindOf(c)) continue; const v0=P3.length/3; let cx=0, cy=0, cz=0;
         for(const v of [a,b,c]){ let x=pos[v*3]-0.010, y=pos[v*3+1]-1.666, z=pos[v*3+2]; if(ka===2){ x=0.004-0.010+(x-(0.004-0.010))*1.2; z*=1.2; }   /* (the neck 12 cm thick) */ P3.push(x,y,z); N3.push(nor[v*3],nor[v*3+1],nor[v*3+2]); S2.push(aU[v*3],aU[v*3+1]); KD.push(ka); cx+=x/3; cy+=y/3; cz+=z/3; }
         if(ka===1){ const az=Math.abs(cz); if(az>0.072) RGp.ear.push(v0,v0+3); else if(cx>0.08&&az<0.03&&cy>-0.045&&cy<0.0) RGp.nose.push(v0,v0+3); else if(cx>0.04&&az>0.03&&az<0.075&&cy<-0.015&&cy>-0.07) RGp.cheek.push(v0,v0+3); else if(cy>0.015&&cy<0.045&&cx>0.07) RGp.brow.push(v0,v0+3); } }
-      MH={p:P3,n:N3,s:S2,k:KD,rg:RGp}; }catch(e){ MH=null; } }
+      MH={p:P3,n:N3,s:S2,k:KD,rg:RGp}; }catch(e){ MH=null; globalThis.__fgerr=String(e&&e.stack||e).slice(0,300); } }
   function sheetPix(){ if(SHEETPIX) return SHEETPIX; try{ const tex=CW.crewSheet(true); if(!(tex&&tex.userData&&tex.userData.ok&&tex.image)) return null; const im=tex.image, cv=document.createElement("canvas"); cv.width=im.width; cv.height=im.height; const cx=cv.getContext("2d"); cx.drawImage(im,0,0); SHEETPIX=cx.getImageData(0,0,cv.width,cv.height).data; SHEETW=cv.width; return SHEETPIX; }catch(e){ return null; } }
-  function marshalT(face,hc){ const n=MH.p.length/3, T={p:MH.p.slice(),n:MH.n.slice(),c:new Array(n*3),rg:MH.rg}, px=sheetPix(), fb=CW.SKIN&&CW.SKIN[face]?CW.SKIN[face]:[0.7,0.45,0.35];
+  function marshalT(face,hc){ if(typeof globalThis!=="undefined") globalThis.__fghead={mh:MH.p.length/3,px:!!SHEETPIX,tried:!!sheetPix()};   /* (TEMP probe) */ const n=MH.p.length/3, T={p:MH.p.slice(),n:MH.n.slice(),c:new Array(n*3),rg:MH.rg}, px=sheetPix(), fb=CW.SKIN&&CW.SKIN[face]?CW.SKIN[face]:[0.7,0.45,0.35];
     for(let v=0;v<n;v++){ let r,g,b; if(MH.k[v]===3){ r=hc[0]; g=hc[1]; b=hc[2]; } else if(px){ const u=(face%8)*0.125+(0.006+MH.s[v*2]*0.988)*0.125, w=Math.floor(face/8)*0.125+(0.006+MH.s[v*2+1]*0.988)*0.125, X=Math.min(SHEETW-1,Math.max(0,Math.floor(u*SHEETW))), Y=Math.min(SHEETW-1,Math.max(0,Math.floor(w*SHEETW))), q=(Y*SHEETW+X)*4; r=Math.pow(px[q]/255,2.2); g=Math.pow(px[q+1]/255,2.2); b=Math.pow(px[q+2]/255,2.2); } else { r=fb[0]; g=fb[1]; b=fb[2]; }
       T.c[v*3]=r; T.c[v*3+1]=g; T.c[v*3+2]=b; }
     return T; }
