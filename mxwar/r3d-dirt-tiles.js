@@ -14,7 +14,7 @@ function clod(h,tone,W,mu,mv,x,y,r,rnd,tn){ const p1=rnd()*6.3, p2=rnd()*6.3, k1
   const b0=h[(((Math.round(y/mv))%W+W)%W)*W+((Math.round(x/mu))%W+W)%W]; for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const dx=i*mu-x, dy=j*mv-y, qx=(dx*ca+dy*sa)*el, qy=(-dx*sa+dy*ca)/el, d=Math.sqrt(qx*qx+qy*qy); if(d>R) continue; const a=Math.atan2(qy,qx), e=r*(1+k1*Math.sin(3*a+p1)+k2*Math.sin(7*a+p2)), t=d/e; if(t>=1) continue;
       const y2=b0+hi*Math.sqrt(1-t*t)*0.95, k=((j%W+W)%W)*W+((i%W+W)%W); if(y2>h[k]){ h[k]=y2; tone[k]=tn; } } }
 /* heights (m) and tones -> the texture; mu, mv = metres a texel, gn = how strong the slopes are written, ao = how dark a hollow is, rad = its reach in texels */
-function bake(h,tone,W,mu,mv,gn,ao,rad){ const N=W*W, t=new Float32Array(N), b=new Float32Array(N), out=new Uint8Array(N*4), inv=1/(2*rad+1), gu=gn/(2*mu), gv=gn/(2*mv);
+export function bake(h,tone,W,mu,mv,gn,ao,rad){ const N=W*W, t=new Float32Array(N), b=new Float32Array(N), out=new Uint8Array(N*4), inv=1/(2*rad+1), gu=gn/(2*mu), gv=gn/(2*mv);
   for(let y=0;y<W;y++){ let s=0; const o=y*W; for(let q=-rad;q<=rad;q++) s+=h[o+((q+W)%W)]; for(let x=0;x<W;x++){ t[o+x]=s*inv; s+=h[o+((x+rad+1)%W)]-h[o+((x-rad+W)%W)]; } }
   for(let x=0;x<W;x++){ let s=0; for(let q=-rad;q<=rad;q++) s+=t[((q+W)%W)*W+x]; for(let y=0;y<W;y++){ b[y*W+x]=s*inv; s+=t[((y+rad+1)%W)*W+x]-t[((y-rad+W)%W)*W+x]; } }
   let m=0; for(let k=0;k<N;k++) m+=tone[k]; m/=N;

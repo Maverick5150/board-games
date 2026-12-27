@@ -194,6 +194,7 @@ function checkMercy(G,p){
   var o=G.o, pl=G.players[p]; if(!o.mercy||!pl.alive) return;
   if(pl.hand.length>=o.mercy){
     pl.alive=false; pl.out=true; G.mercyOut=(G.mercyOut||0)+1;
+    pl.mercyPts=handPoints(G,p);   // the cards he was holding: a Tally game still counts them against him
     G.setAside=(G.setAside||[]).concat(pl.hand); pl.hand=[];
     ev(G,"mercy",{p:p,text:nm(G,p)+" has "+o.mercy+" cards — knocked out by the Mercy rule!"});
   }
@@ -213,6 +214,7 @@ function holdsColor(G,p,color,exceptId){
 function wildDrawLegal(G,p,card){ return !holdsColor(G,p,G.color,card.id); }
 function canPlay(G,p,card){
   var f=fc(G,card), top=G.discard[G.discard.length-1], tf=fc(G,top);
+  if(G.o.noWildFinish&&G.players[p].hand.length===1&&DRAWN[f.v]&&f.c==="W") return false;   // the same word as play(): not as the last card
   if(G.pen) return stackable(G,card);
   if(G.o.edition==="allwild") return true;
   if(f.c==="W"){
@@ -397,6 +399,7 @@ function drawAction(G,p){
   if(!c1){ ev(G,"draw",{p:p,n:0,text:"No cards left to draw"}); G.turn=nextIdx(G,p,1); return finishAction(G); }
   pl.hand.push(c1); if(pl.hand.length>1) pl.called=false; unoGone(G,p);
   ev(G,"draw",{p:p,n:1,vol:1,col:colBefore,text:nm(G,p)+" draws a card"});
+  checkMercy(G,p); if(!pl.alive){ G.turn=nextIdx(G,p,1); return finishAction(G); }
   if(canPlay(G,p,c1)){ G.phase="drawn"; G.drawnId=c1.id; return {ok:true,events:G.evq.slice(),drawn:c1.id}; }
   G.turn=nextIdx(G,p,1); return finishAction(G);
 }
@@ -448,7 +451,7 @@ function finish(G,winner){
   // row.left = points of the cards still held, row.cards = how many cards, row.out = knocked out by the Mercy rule
   var o=G.o, rows=G.units.map(function(u,ui){ return {id:ui,players:u.slice(),name:u.map(function(i){ return nm(G,i); }).join(" & "),points:0,left:0,cards:0,out:u.every(function(i){ return !!G.players[i].out; })}; });
   var wu=teamOf(G,winner), total=0;
-  G.players.forEach(function(p,i){ var r=rows[teamOf(G,i)]; r.left+=handPoints(G,i); r.cards+=p.hand.length; });
+  G.players.forEach(function(p,i){ var r=rows[teamOf(G,i)]; r.left+=(p.out&&o.scoring==="tally")?(p.mercyPts||0):handPoints(G,i); r.cards+=p.hand.length; });
   if(o.scoring==="tally"){
     rows.forEach(function(r){ r.points=r.left; G.uscore[r.id]+=r.points; });
   } else {
