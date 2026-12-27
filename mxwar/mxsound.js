@@ -362,6 +362,7 @@ S.show={load:load,cue:cue,bed:bed,nextBar:nextBar,stop:stop,has:has,credits:cred
 MXW.Sfx={
   replay:function(dir){
     var st=S.state||{}; if(st.sm||hidden()) return "off";
+    try{ if(MXW.Engine&&MXW.Engine.dip) MXW.Engine.dip(0.4,0.45); }catch(e){}   /* (the wipe's whoosh over the engines: they step back for half a second) */
     var r=readyNow(dir==="out"?"whooshOut":"whooshIn"), C=ac();
     if(r&&C){ try{ play(r,{bus:"sfx",gain:WHOOSH_SFX/dbl(r.c.gainDb)}); return "pkg"; }catch(e){} }
     S.sfx(dir==="out"?"mxReplayOut":"mxReplayIn"); return "synth";
@@ -420,7 +421,7 @@ if(!S||typeof S.ctx!=="function"||!S.mix||typeof S.mix.bus!=="function"){
 var on=true; try{ on=g.localStorage.getItem(KEY)!=="off"; }catch(e){}
 var E={}, TEST=null;   // the tests' override: {ctx, bus, time(), wall()}
 var CTRL=0.045, ASSIGN=0.30, MAXN=64, MAXSEL=16;
-var GIDLE=2.2, IDLE=1900, REDL=11600, GV=[6.5,11.5,17.0,23.5,999];   // gears 1-5 top out at these speeds (m/s)
+var GIDLE=1.1, IDLE=1900, REDL=11600, GV=[6.5,11.5,17.0,23.5,999];   // gears 1-5 top out at these speeds (m/s)
 var AMP={voice:0.21,noise:0.09,mic:0.10,roar:0.08,thump:0.62,hiss:0.05,pop:0.55,swoosh:0.30,crowd:0.065,wind:0.05,rev:0.30,master:2.6};
 var TIERS={lite:{K:2,M:2,R:0},firetv:{K:3,M:4,R:2},balanced:{K:4,M:6,R:3},high:{K:5,M:8,R:4},ultra:{K:5,M:8,R:4}};
 var SHP_D=1.8, SHP_G=0.45;   /* soft-clip: drive and the pre-gain */
@@ -1028,6 +1029,8 @@ E.boom=function(){
 };
 /* number 11: a fight in the 3D picture after the flag: the crowd bed stays up and swells while it lasts (0..1; 0 = off) */
 var fightK=0; E.fight=function(k){ fightK=clamp(+k||0,0,1); if(fightK>0){ swell=Math.max(swell,0.55*fightK); roarK=Math.max(roarK,0.7*fightK); roarEnd=wall()+1200; } return fightK; };
+/* E.dip(k, sec): the bikes at k of their level for sec seconds (0.03 s down, 0.25 s back): a wipe's whoosh, the gate's boom are heard over them */
+E.dip=function(k,sec){ var C, t; if(!on||!built||!active||!dip) return false; C=ctxOf(); t=now(C); try{ dip.gain.cancelScheduledValues(t); dip.gain.setTargetAtTime(clamp(+k>0?+k:0.4,0.1,1),t,0.03); dip.gain.setTargetAtTime(1,t+clamp(+sec>0?+sec:0.4,0.1,2),0.25); }catch(e){ return false; } return true; };
 E.stop=function(ms){ stopNow(ms); };
 E.enabled=function(){ return on; };
 E.set=function(v){ on=!!v; try{ g.localStorage.setItem(KEY,on?"on":"off"); }catch(e){} if(!on) stopNow(300); return on; };
