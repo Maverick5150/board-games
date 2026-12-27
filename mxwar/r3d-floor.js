@@ -33,6 +33,10 @@ export function floorBake(mat,C,look,q,box){
   /* 1. big patches: damp dark and dry pale, 3 to 14 m across, soft */
   for(let n=0;n<(lo?46:80);n++){ const x=box.x0+Wf*rnd(), z=box.z0+Df*rnd(), r=3+11*rnd()*rnd(), dark=rnd()<0.62, v=dark?96+30*rnd():215+30*rnd();
     const gr=g.createRadialGradient(x,z,0,x,z,r); gr.addColorStop(0,tone(v,0.8)); gr.addColorStop(0.6,tone(v,0.35)); gr.addColorStop(1,tone(v,0)); g.fillStyle=gr; g.beginPath(); g.ellipse(x,z,r,r*(0.55+0.5*rnd()),rnd()*3.14,0,6.283); g.fill(); }
+  /* 1b. POOLS OF LIGHT: the lamp banks light the floor in round pools 14 to 18 m wide, full in the middle, 40 % between them (a multiplier: bright 1.25, between 0.80, the mean stays about 1) */
+  { const PS=19; for(let z=box.z0-PS*0.5, row=0; z<box.z0+Df+PS; z+=PS*0.87, row++) for(let x=box.x0-PS*0.5+(row&1)*PS*0.5; x<box.x0+Wf+PS; x+=PS){ const px=x+(rnd()-0.5)*3, pz=z+(rnd()-0.5)*3, r=PS*(0.62+0.10*rnd()), gr=g.createRadialGradient(px,pz,0,px,pz,r);
+      gr.addColorStop(0,tone(255,0.34)); gr.addColorStop(0.55,tone(236,0.20)); gr.addColorStop(1,tone(236,0)); g.fillStyle=gr; g.beginPath(); g.arc(px,pz,r,0,6.283); g.fill(); }
+    g.fillStyle=tone(96,0.16); g.globalCompositeOperation="source-over"; g.fillRect(box.x0,box.z0,Wf,Df); }
   /* 2. the loader and the water truck: pairs of wide wheel tracks in long arcs and a few straights; the tyre lugs are short bars across the track; the crumbs pushed up beside are pale ridges */
   const track=(cx,cz,R,a0,al,gauge,wd)=>{ for(const side of [-1,1]){ const rr=R+side*gauge/2;
       g.lineCap="butt"; g.lineWidth=wd*1.7; g.strokeStyle=tone(232,0.20); g.beginPath(); g.arc(cx,cz,rr+side*wd*1.15,a0,a0+al); g.stroke();   /* the pushed-up crumbs beside the track */
@@ -46,8 +50,8 @@ export function floorBake(mat,C,look,q,box){
     g.fillStyle=tone(120,0.22); g.fillRect(0,-w/2,len,w); g.fillStyle=tone(236,0.36); g.fillRect(0,w/2-0.16,len,0.32+0.2*rnd()); g.fillStyle=tone(70,0.30); g.fillRect(0,w/2+0.2,len,0.3); g.restore(); }
   /* 3b. CLODS: fists and crumbs of dirt, each with a lit side (toward the key light) and a shade side; thick along the lanes (what the shoulders shed), in clusters, thinner over the open floor.
      Drawn here as light and shade so they cost no triangle; the key light comes from +x, -z, so the shade falls toward -x, +z */
-  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; const q=0.75+0.35*rnd(), a=6.283*rnd(); g.fillStyle=tone(64+24*rnd(),0.42); g.beginPath(); g.ellipse(x-0.62*r,z+0.30*r,r,r*q,a,0,6.283); g.fill();
-      g.fillStyle=tone(176+34*rnd(),0.80); g.beginPath(); g.ellipse(x,z,r*1.06,r*q*1.06,a,0,6.283); g.fill(); };   /* (a lump: its shadow shows on ONE side only. It was a dark ring round a light spot: from above the floor looked like a sheet of craters) */
+  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; const q=0.75+0.35*rnd(), a=6.283*rnd(); g.fillStyle=tone(40+22*rnd(),0.55); g.beginPath(); g.ellipse(x-0.62*r,z+0.30*r,r,r*q,a,0,6.283); g.fill();
+      g.fillStyle=tone(190+42*rnd(),0.88); g.beginPath(); g.ellipse(x,z,r*1.06,r*q*1.06,a,0,6.283); g.fill(); };   /* (a lump: its shadow shows on ONE side only. It was a dark ring round a light spot: from above the floor looked like a sheet of craters) */
     const nB=5200, nE=5200, nC=3600;
     for(let n=0;n<nB;n++) clod(box.x0+Wf*rnd(),box.z0+Df*rnd(),0.07+0.16*rnd()*rnd());
     for(let n=0;n<nE;n++){ const i=Math.floor(rnd()*C.N), th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.4+3.2*rnd()*rnd(), a=1+3*rnd(); clod(C.x[i]-Math.sin(th)*side*d+Math.cos(th)*a*(rnd()-0.5),C.z[i]+Math.cos(th)*side*d+Math.sin(th)*a*(rnd()-0.5),0.07+0.2*rnd()*rnd()); }

@@ -119,7 +119,9 @@ function $(id){ return doc.getElementById(id); }
 
 function tickHTML(G,order){
   if(!order||!order.length) return "";
-  return '<u>'+(order.label||"RESULT")+'</u>'+order.slice(0,6).map(function(id,i){ var R=G.riders[id]; return R?(i+1)+" "+esc((R.name||"").split(" ").slice(-1)[0].toUpperCase()):""; }).join("&nbsp;&nbsp;");
+  var six=order.slice(0,6), last=function(id){ var R=G.riders[id]; return R?(R.name||"").split(" ").slice(-1)[0]:""; }, cnt={};
+  six.forEach(function(id){ var k=last(id).toUpperCase(); cnt[k]=(cnt[k]|0)+1; });   /* (two of one family name in the six: the first name's letter stands before it) */
+  return '<u>'+(order.label||"RESULT")+'</u>'+six.map(function(id,i){ var R=G.riders[id], n=last(id); if(!R) return ""; if(cnt[n.toUpperCase()]>1&&R.name) n=R.name.charAt(0)+". "+n; return (i+1)+" "+esc(n.toUpperCase()); }).join("&nbsp;&nbsp;");
 }
 
 function stillHTML(G,seg){
