@@ -4,7 +4,7 @@
    The places come from the world's people list (world.ctx.feet: [x, y, z, look, sprite, ..., scale]); nothing is allocated per picture; the sun's direction is a uniform.
    createFeet(scene) -> {sync(world), lamp(SUN, strength), show(on), dispose()} */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
-const THREE=THREE_NS;
+const THREE=THREE_NS, GL=typeof window!=="undefined"?window:globalThis;
 const MAXN=12000;
 export function createFeet(scene){
   let mesh=null, cur=null, g=null, all=null, ia=null, nAll=0;
@@ -33,7 +33,8 @@ void main(){ float rp=mix(1.0,0.62,vPost); float c=uA.x*(1.0-vPost*0.05)*(1.0-sm
     show(on){ if(mesh) mesh.visible=!!on; },
     /* every picture: only the people in front of the lens and within 110 m are handed to the card (their shadows are what the eye sees); nothing is allocated */
     update(cam){ if(!mesh||!mesh.visible) return; const cp=cam.position, e=cam.matrixWorld.elements, fx=-e[8], fy=-e[9], fz=-e[10], A=ia.array; let c=0;
-      for(let i=0;i<nAll;i++){ const o=i*4, x=all[o]-cp.x, y=all[o+1]-cp.y, z=all[o+2]-cp.z, d2=x*x+y*y+z*z; if(d2>12100||x*fx+y*fy+z*fz<-4) continue; A[c*4]=all[o]; A[c*4+1]=all[o+1]; A[c*4+2]=all[o+2]; A[c*4+3]=all[o+3]; c++; }
+      const CU=GL.MXWar&&GL.MXWar.FolkCut, cut2=CU&&performance.now()-CU.t<600?CU.d*CU.d:0;   /* (the folk leave out who is too near the lens: his shadow goes with him) */
+      for(let i=0;i<nAll;i++){ const o=i*4, x=all[o]-cp.x, y=all[o+1]-cp.y, z=all[o+2]-cp.z, d2=x*x+y*y+z*z; if(d2>12100||x*fx+y*fy+z*fz<-4||all[o+3]>0&&x*x+z*z<cut2) continue; A[c*4]=all[o]; A[c*4+1]=all[o+1]; A[c*4+2]=all[o+2]; A[c*4+3]=all[o+3]; c++; }
       g.instanceCount=c; if(c){ ia.clearUpdateRanges(); ia.addUpdateRange(0,c*4); ia.needsUpdate=true; } mesh.visible=c>0; },
     get mesh(){ return mesh; },
     dispose(){ if(mesh){ scene.remove(mesh); g.dispose(); mesh.material.dispose(); mesh=null; } cur=null; }
