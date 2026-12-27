@@ -189,8 +189,8 @@ function start(kind,G,api,segs,resolve){
     if(api.end) try{ api.end(why,kind); }catch(e){}
     resolve(why);
   }
-  function onKey(e){ if(over) return; if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; if(Date.now()-born<350) return; end("skip"); }
-  function onTap(e){ e.preventDefault(); e.stopPropagation(); if(Date.now()-born<350) return; end("skip"); }
+  function onKey(e){ if(over) return; if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; if(Date.now()-born<280) return; end("skip"); }
+  function onTap(e){ e.preventDefault(); e.stopPropagation(); if(Date.now()-born<280) return; end("skip"); }
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
@@ -246,7 +246,7 @@ function start(kind,G,api,segs,resolve){
   }
   /* the first segment: a beat after the overlay is on */
   var s0=null; for(var q0=0;q0<segs.length;q0++){ if(segs[q0].k==="clip"&&segs[q0].m){ s0=segs[q0]; break; } if(segs[q0].k!=="title") break; }
-  if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ var w0=Date.now(); try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }
+  if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ el.classList.add("is-clip"); var w0=Date.now();   /* (the picture of the finish stays on the screen while the first clip's lens is searched: never an empty dark card) */ try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }
   else T=setTimeout(next,30);
 }
 
