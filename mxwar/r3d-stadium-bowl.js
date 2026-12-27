@@ -81,7 +81,7 @@ export function stadium(C,look,q,root,ctx){
   /* the quality tier: from the perf specialist's options when they exist (crowd.detail 0.35 / 0.7 / 1, crowd.anim, post.shafts, tier id), else from lo; each field can also be given outright (q.segs, q.fancy, q.cards, q.towers, q.haze, q.banners) */
   const det=q.crowdDetail!=null?q.crowdDetail:(lo?0.35:1), dome=look.around==="stadium-dome";
   const fancy=q.fancy!=null?!!q.fancy:(q.crowdAnim!=null?!!q.crowdAnim:!lo), hazeOn=q.haze!=null?!!q.haze:(q.post&&q.post.shafts!=null?!!q.post.shafts:!lo);
-  const segs=q.segs||(det>=1?128:det>=0.7?96:72), nTow=q.towers||(det>=1?10:det>=0.7?8:6), nCards=q.cards!=null?q.cards:(det>=1?(q.tier==="ultra"?2:1):det>=0.7?1:0), nBan=q.banners!=null?q.banners:(det>=0.7?14:0);
+  const segs=q.segs||(det>=1?128:det>=0.7?96:72), nTow=q.towers||(det>=1?10:det>=0.7?8:6), nCards=q.cards!=null?q.cards:(det>=1?2:det>=0.7?1:0), nBan=q.banners!=null?q.banners:(det>=0.7?14:0);
   const U={uTime:{value:0}}, R=rngf(4151);
   /* the way out (r3d-exitgate.js): the wall, the boards, the net and the first rows are open where the tunnel is */
   const EX=exitPlan(C), open=(g,nT)=>EX?cutMouth(g,EX,MOUTH.a0,MOUTH.a1,MOUTH.b,MOUTH.y0,MOUTH.y1,nT):g, atMouth=(x,z,a1,b1)=>{ if(!EX) return false; const dx=x-EX.gate.x, dz=z-EX.gate.z, c=Math.cos(EX.gate.th), s=Math.sin(EX.gate.th), a=dx*c+dz*s; return a>-2&&a<a1&&Math.abs(-dx*s+dz*c)<b1; };

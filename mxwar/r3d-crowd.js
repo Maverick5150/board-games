@@ -179,7 +179,7 @@ void main(){
   vec4 acc=vec4(0.0); float ln=max(length(E.xz),0.01), rc=reach(abs(go)/ln), bk=dir<0.0?1.0:0.0, show=vRow.w>0.5?smoothstep(uFar.x+rc,mix(uFar.x,uFar.y,0.6)+rc,D):1.0;   /* (the lower tier: near the lens the people are cards) */
   if(show>0.003){
     /* sq: seen from the side a row's picture is as narrow as the row looks, but people are not: every group of ten seats shows fewer of them, each as wide as he is (they were thin strokes in the corners of the bowl) */
-    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-0.40)+uBlur, i0=floor(2.15/kap-d0);
+    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-1.15)+uBlur, i0=floor(2.15/kap-d0);
     /* from below the line of sight clears ten or more rows: it starts at the first row whose HEADS reach it (sitting 1.36 m, on their feet 1.95 m), not at the knees of the nearest five; and never in front of the first row */
     if(i0>5.0) i0=max(5.0,floor(mix(1.36,1.95,smoothstep(0.12,0.55,vEx))/kap-d0)); int m0=int(clamp(min(i0,dir>0.0?r0:rows-1.0-r0),-1.0,48.0)), m1=max(0,m0-5);
     for(int i=m0;i>=m1;i--){ float q=d0+float(i), h=q*kap, r=r0-dir*float(i); if(r<-0.5||r>rows-0.5) continue;
