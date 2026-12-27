@@ -1,6 +1,7 @@
 /* RISK: the photograph look (window.RiskPhoto; ui/photo.js holds the shared part). The map is one photograph of our own 3D relief (raised, inked land on a teal sea, made from the 42 territory shapes);
-   it lies under the same 1000 x 600 map as a CSS background, so the vector names, owner tints, armies and taps stay exactly where they are and stay sharp when zoomed. The army counters get a glossy
-   enamel dome, the dice are the photographed dice (attack red with white pips, defence ivory), the table is dark baize. Solo page, Party TV and Party phone all draw with risk/board.js: this only dresses its classes.
+   it lies under the same 1000 x 600 map as a CSS background, so the vector names, owner tints, armies and taps stay exactly where they are and stay sharp when zoomed. The army badges are
+   risk/board.js's own (big figures on the seat's dark shade, an outline per seat: Dec 2026, they replaced the photographed cubes, whose small figures could not be read from the sofa); the dice are
+   the photographed dice (attack red with white pips, defence ivory), the table is dark baize. Solo page, Party TV and Party phone all draw with risk/board.js: this only dresses its classes.
    No rules here. */
 (function (g) {
 "use strict";
@@ -15,9 +16,6 @@ function css() {
     H + ".rkland use[fill-opacity='.07']{fill-opacity:0;stroke-opacity:.18}",
     H + ".rkland use[fill-opacity='.34']{fill-opacity:.40}",
     H + ".rkocn{fill:rgba(210,232,236,.55)}",
-    H + ".rkpieces .tg>ellipse," + H + ".rkpieces .tg>circle:not(.hit):not(.rkflash){display:none}",
-    H + ".rkpieces .rkgloss{pointer-events:none}",
-    H + ".rkpieces .rknum{fill:#fff;stroke:#0a0c18;stroke-width:3.2px;stroke-linejoin:round;paint-order:stroke;font-size:16px}",
     /* the dice: the photographed ones, as ui/photo.js dice() does for the ivory ones; the attack die takes the red-lacquer pictures */
     D + "{background:none;box-shadow:none}", D + ">svg{opacity:0}",
     D + "::before{content:'';position:absolute;inset:-23%;background:center/100% 100% no-repeat;pointer-events:none}"
@@ -29,26 +27,11 @@ function css() {
   t.push(D + ".is-rolling::before{background:url(" + u("a-roll") + ") 0 0/1200% 100% no-repeat;animation:rk-ph-die .44s steps(12) infinite}@keyframes rk-ph-die{to{background-position:109.0909% 0}}");
   s.id = "rk-ph-css"; s.textContent = t.join("\n"); d.head.appendChild(s);
 }
-/* the army pieces: a photographed lacquered cube per seat colour (own 3D render, its soft shadow baked in), standing where the page draws the badge; the page's circle, number and tap target stay (look only) */
-var NS = "http://www.w3.org/2000/svg", seen = 0, mo = null, XL = "http://www.w3.org/1999/xlink", SEAT = { red: 1, blue: 1, green: 1, yellow: 1, black: 1, pink: 1 };
-function gloss() {
-  var gs = d.querySelectorAll("html[data-photo='risk'] .rkpieces .tg"), i, k, c, r, e, m, nm;
-  for (i = 0; i < gs.length; i++) {
-    c = gs[i].querySelector("circle[fill]:not(.hit):not(.rkflash)"); if (!c || (c.previousSibling && c.previousSibling.getAttribute && c.previousSibling.getAttribute("class") === "rkgloss")) continue;
-    r = parseFloat(c.getAttribute("r")) || 10; m = /s([A-Za-z]+)\)/.exec(c.getAttribute("fill") || ""); nm = m ? m[1].toLowerCase() : "neutral"; if (!SEAT[nm]) nm = "neutral";
-    e = d.createElementNS(NS, "image"); e.setAttribute("class", "rkgloss"); k = r * 5.2;
-    e.setAttribute("href", u("army-" + nm)); e.setAttributeNS(XL, "href", u("army-" + nm));
-    e.setAttribute("x", -k / 2); e.setAttribute("y", -k / 2); e.setAttribute("width", k); e.setAttribute("height", k); e.setAttribute("pointer-events", "none");
-    c.parentNode.insertBefore(e, c);
-  }
-}
 var A = {
   on: function () { return PH.on(); },
   page: function (view) {
     if (!PH.on()) return; css(); PH.page(ID, view);
-    if (!pics) { pics = [u("map"), u("a-roll")]; for (var n in SEAT) pics.push(u("army-" + n)); pics.push(u("army-neutral")); for (var i = 1; i <= 6; i++) pics.push(u("a" + i + "-body"), PH.url("yahtzee", "d" + i + "-under")); PH.preload(pics); }
-    if (!mo && g.MutationObserver) { mo = new MutationObserver(function () { if (PH.cur === ID) gloss(); }); mo.observe(d.body || d.documentElement, { childList: true, subtree: true }); }
-    gloss();
+    if (!pics) { pics = [u("map"), u("a-roll")]; for (var i = 1; i <= 6; i++) pics.push(u("a" + i + "-body"), PH.url("yahtzee", "d" + i + "-under")); PH.preload(pics); }
   },
   off: function () { if (PH.cur === ID) PH.page(null); },
   game: function (id) { A.forced = id || null; A.sync(); },
