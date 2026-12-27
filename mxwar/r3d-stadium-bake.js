@@ -100,7 +100,7 @@ export function glowBake(){
   for(let j=0;j<S;j++) for(let i=0;i<S;i++){
     const u=(i+0.5)/S, v=1-(j+0.5)/S, px=u*2-1, py=v*2-1, r=Math.hypot(px,py);
     /* 0: the glow as a lens sees it in haze: a sharp hot core, a bloom about twice the bank's size and a thin veil that runs out at the edge (the veil was half of it: many of them lifted the whole sky to grey) */
-    put(0,i,j,r>=1?0:(0.40*Math.exp(-r/0.045)+0.46*Math.exp(-r/0.21))*(1-sstep(0.85,1,r))+0.12*Math.pow(1-r,2.2));
+    put(0,i,j,r>=1?0:(0.38*Math.exp(-r/0.045)+0.30*Math.exp(-r/0.2)+0.32*Math.pow(1-r,1.5))*(1-sstep(0.88,1,r)));   /* (package 11, review 3: more of the glow out at three to six times the bank, so it reads as a soft glow many times the lamp) */
     /* 1: the star: three thin rays through the middle at 60 degrees (a six-pointed star) with a faint wider sheen, fading to the edge, and a small hot core */
     { let s=0; for(let k=0;k<3;k++){ const an=k*Math.PI/3+0.12, ca=Math.cos(an), sa=Math.sin(an), along=Math.abs(px*ca+py*sa), across=Math.abs(-px*sa+py*ca)*S/2, len=k===0?1.0:0.86;
         if(along<len) s=Math.max(s,(Math.exp(-across*across/(2*2.4*2.4))+0.25*Math.exp(-across*across/(2*8*8)))*Math.pow(1-along/len,2.4)); }   /* (short rays: long spikes looked like a filter) */

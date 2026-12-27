@@ -36,10 +36,10 @@ export function speedwayStands(THREE,root,ctx,E){
     root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide})))); }
   /* the lamps: a bank every 26 m (44 m on the TV) under the roof's edge, and the world's light towers round the infield (lamps(list), list = [x, y, z, size]); each bank as the bowl's:
      its bulbs, a glow 12.5 times as wide, a six-pointed star 5 times, a soft core, a cone of haze 30 m long toward the track. All of them in one draw call, built when the world hands over its towers */
-  const U={uTime:{value:0}}, LC=lin("#dfe9ff"), LS=[]; let gm=null;
+  const U={uTime:{value:0}}, LC=lin("#dfe9ff"), LS=[], BLM=!lo&&(E.rank|0)>=1;   /* (as in the bowl: every tier above the TV's blooms its glows, so the halo is a third there; no flat core disc) */ let gm=null;
   const bank=(x,y,z,bw,tx,tz)=>{ const dx=tx-x, dy=1-y, dz=tz-z, bl=30/(Math.hypot(dx,dy,dz)||1);
-    LS.push({x:x,y:y,z:z,s:bw*1.6,r:1.0,g:0.95,b:0.86,k:0,a:0.5},{x:x,y:y,z:z,s:bw*12.5,r:LC[0],g:LC[1],b:LC[2],k:0,a:0.08},{x:x,y:y,z:z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:lo?0.085:0.04},
-      {x:x,y:y,z:z,s:bw*2.2,r:LC[0],g:LC[1],b:LC[2],k:4,a:lo?0.075:0.07},{x:x,y:y,z:z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06}); };
+    LS.push({x:x,y:y,z:z,s:bw*1.6,r:1.0,g:0.95,b:0.86,k:0,a:0.5},{x:x,y:y,z:z,s:bw*11.5,r:LC[0],g:LC[1],b:LC[2],k:0,a:BLM?0.015:0.06},{x:x,y:y,z:z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:lo?0.085:0.04},
+      {x:x,y:y,z:z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06}); };
   if(E.night){ const L=LV(PR.roof[2]), nL=Math.round(L.len*keepW/(lo?44:26));
     for(let k=0;k<nL;k++){ const ff=(keepAt-keepW/2+(k+0.5)/nL*keepW)*segs, i=Math.floor(ff)%segs, f=ff-Math.floor(ff); bank(L.X[i]+(L.X[i+1]-L.X[i])*f,PR.roof[3]-2.0,L.Z[i]+(L.Z[i+1]-L.Z[i])*f,4.0,cx,cz); } }
   const lamps=list=>{ if(gm) return gm; (list||[]).forEach(g=>bank(g[0],g[1],g[2],Math.max(2.5,g[3]*0.3),cx,cz-40)); if(!LS.length) return null;
