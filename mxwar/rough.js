@@ -25,12 +25,12 @@ var U=100000;
 var K={
   /* the pairs: only two riders with a history. z = 1.6 x bad blood + 0.6 x the clean heat (0..1); under zmin nothing happens */
   zb:1.6, zc:0.6, zmin:0.10,
-  ph:0.007,                    /* the chance a hand (about 1.3 s) of two rivals side by side that the leader does something mild: x z x his temper x the stakes */
+  ph:0.013,                    /* (tuned again in the browser, 6 simmed seasons = 426 races: 25% of the races have something rough, 1 in 14 a take-out, about 8 rulings a season, an ejection every other season, a suspension every few seasons; before, 3 to 12 races in 71 and no take-out) the chance a hand (about 1.3 s) of two rivals side by side that the leader does something mild: x z x his temper x the stakes */
   gapMax:0.9, gapMin:-0.25,      /* s: how far ahead / behind the other one may be (the bikes' own places) */
   cool:[40,70],                  /* hands between two incidents of one pair: from, and how many more */
   w:{ blk:0.34, cut:0.24, brk:0.20, lean:0.22 },
   pull:{ blk:[0.030,3], cut:[0.055,3], brk:[0.090,2], lean:[0.045,3], kick:[0.10,4] },   /* what the other man loses of his pace (share) and for how many hands */
-  ptk:0.30,                      /* the most a race plans a take-out: x z^2 x temper x stakes (tuned: about 1 race in 20 to 25 with a rivalry on its gate) */
+  ptk:0.80,                      /* the most a race plans a take-out: x z^2 x temper x stakes (tuned: about 1 race in 20 to 25 with a rivalry on its gate) */
   both:0.28,                     /* the one who does it goes down too */
   tkw:[3,1.5],                   /* the take-out waits at most this many laps after its first hand */
   tkp:0.7,                      /* a hand with the two really side by side in a turn: it happens */
