@@ -52,13 +52,19 @@ function word(x,txt,cx,cy,size,fill,maxW,o){ o=o||{}; const f=o.font||BF, wt=o.w
 const grad=(x,a,b)=>{ const g=x.createLinearGradient(0,0,0,96); g.addColorStop(0,a); g.addColorStop(1,b); x.fillStyle=g; x.fillRect(0,0,256,96); };
 const checker=(x,y,s,a,b)=>{ for(let i=0;i<256/s;i++){ x.fillStyle=i%2?a:b; x.fillRect(i*s,y,s,s); } };
 const mkCol=bike=>{ const A=GL.MXWar&&GL.MXWar.Art, c=A&&A.mk?A.mk(bike):null; return c&&c[0]?c:["#4a4d57","#f0f1f3"]; };
+/* a team's colour as a board's ground: the deep ones (a Yamaha's blue, a GasGas's red) brought up to a light of 0.16 in their own hue, the colour as strong as it was, then a little white if that is not enough
+   (on the board wall they were holes of 0.07 on the TV among grounds of 0.3) */
+const lift=(hex,mL)=>{ let h=String(hex||"").replace("#",""); if(h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2]; if(h.length!==6) return hex;
+  const c=[0,2,4].map(i=>{ const v=parseInt(h.substr(i,2),16)/255; return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4); }), L=0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; if(!(L<mL)) return hex;
+  const k=Math.min(mL/Math.max(L,1e-4),1/Math.max(c[0],c[1],c[2],1e-4)); let d=c.map(v=>v*k); const L2=L*k; if(L2<mL){ const t=(mL-L2)/(1-L2); d=d.map(v=>v+t*(1-v)); }
+  return "#"+d.map(v=>{ const s=v<=0.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-0.055; return ("0"+Math.round(Math.max(0,Math.min(1,s))*255).toString(16)).slice(-2); }).join(""); };
 const split=nm=>{ const s=String(nm||"").trim().split(/\s+/); return s.length>1?[s[0],s.slice(1).join(" ")]:["",s[0]||""]; };
 const sport=I=>I.series==="smx"?"SUPERMOTOCROSS":"SUPERCROSS";
 /* today's boards (each panel 256 x 96 = 2.94 x 1.10 m): light grounds and white letters, or dark letters on white and gold; a rider's board in his team's own colour. The boards' light in the bowl is low
    (the TV's film lifts the middle tones to the double): a ground of 0.6 here shows at 0.3 there, the white letters at 0.7, as the broadcast's blue wall of boards (0.21 / 0.32 / 0.63) */
 function riderBoard(x,r,k){
   if(!r){ const w=[["TRIPLES","#232428","#f0c95c"],["RHYTHM","#ffffff","#5b8be4"],["FINISH","#1d1e22","#e9e8e3"]][k%3]; grad(x,w[2],w[2]); word(x,w[0],128,46,60,w[1],224,{skew:0.12}); x.fillStyle=w[1]; x.fillRect(18,82,220,4); return; }
-  const c=mkCol(r.bike), nm=split(r.name), num=r.num!=null&&r.num!==""?String(r.num):"";
+  const c0=mkCol(r.bike), c=[lift(c0[0],0.16),c0[1]], nm=split(r.name), num=r.num!=null&&r.num!==""?String(r.num):"";
   const rt=k%2===1, nx=rt?216:40, tx=rt?88:170, lt=c[0]==="#f2f4f8"||c[0]==="#e6dcc0";
   grad(x,c[0],c[0]); x.fillStyle="rgba(0,0,0,0.10)"; x.fillRect(0,64,256,32); x.fillStyle=lt?"#1d1e22":"#f4f4f2"; x.beginPath(); if(rt){ x.moveTo(186,0); x.lineTo(256,0); x.lineTo(256,96); x.lineTo(166,96); } else { x.moveTo(0,0); x.lineTo(90,0); x.lineTo(70,96); x.lineTo(0,96); } x.fill();
   if(num) word(x,num,nx,48,num.length>2?42:62,lt?"#f4f4f2":c[0],70,{skew:0.12});
@@ -76,7 +82,7 @@ function plank(x,bg,R){ x.fillStyle=bg; x.fillRect(0,0,256,96); for(let j=1;j<4;
   for(let i=0;i<24;i++){ x.fillStyle="rgba(0,0,0,"+(0.03+R()*0.05).toFixed(3)+")"; x.fillRect(R()*256,R()*96,8+R()*40,1); } }
 const OW={font:FONT,wt:"900"};
 function oldRider(x,r,k,R){ const bg=["#e2b53e","#ebe6d8","#2d2d33"][k%3], ink=k%3===2?"#e7c04a":"#17171b"; plank(x,bg,R);
-  if(!r){ word(x,["HOLESHOT","STADIUM","FINISH"][k%3],128,48,40,ink,224,OW); return; }
+  if(!r){ word(x,["TABLETOP","STADIUM","FINISH"][k%3],128,48,40,ink,224,OW); return; }
   const c=mkCol(r.bike), nm=split(r.name), num=r.num!=null&&r.num!==""?String(r.num):""; x.fillStyle=c[0]; x.fillRect(0,80,256,10);
   if(num){ x.fillStyle=ink; x.beginPath(); x.arc(42,42,30,0,7); x.fill(); word(x,num,42,42,num.length>2?24:34,bg,50,OW); }
   word(x,nm[1].toUpperCase(),num?160:128,40,34,ink,num?172:228,OW); if(nm[0]) word(x,nm[0].toUpperCase(),num?160:128,68,15,ink,150,{font:FONT,wt:"900",sp:2}); }
