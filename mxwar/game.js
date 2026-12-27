@@ -1084,7 +1084,7 @@ function renderSeason(){
     if(c.venue&&c.city) bits.push(esc(c.venue)); if(c.date) bits.push(esc(fmtDate(c.date)));
     bits.push(esc(plural(nx.len,"lap"))+(nx.lapS?" · about "+Math.max(1,Math.round(nx.len*nx.lapS/60))+" min ("+esc(lapWords(nx.lapS))+" a lap)":""));
     if(nx.n) bits.push(nx.n+" riders");
-    $("nextSub").innerHTML=bits.join(" · ")+"<br>"+realLine(nx)+(nx.newRound?"<br><b>Tonight:</b> "+esc(progWords(F))+".":"")+(!nx.humanIn&&G.humans.length?"<br><b>You're not in this race.</b>":"");
+    $("nextSub").innerHTML=bits.join(" · ")+"<br>"+realLine(nx)+(nx.newRound?"<br><b>"+(G.series==="mx"?"Today":"Tonight")+":</b> "+esc(progWords(F))+".":"")+(!nx.humanIn&&G.humans.length?"<br><b>You're not in this race.</b>":"");
     $("timesBtn").hidden=false;
     var cw=G.carry&&!G.results.length?S.carryWords(G):null;   /* brief 107: the first round of a season handed on: the plate and every person's career, one line each */
     if(cw&&(cw.plate||cw.swap.length||cw.lines.length)) $("nextSub").innerHTML+="<br><b>Last season:</b> "+esc([cw.plate].concat(cw.swap,cw.lines.slice(0,3)).filter(Boolean).join(" "));
@@ -3090,7 +3090,7 @@ function openLineup(go,label){
   var mine=me.map(function(h){ var col=cols.filter(function(x){ return x.ids.indexOf(h)>=0; })[0]; return col?(me.length>1?G.riders[h].name+": ":"You ride ")+col.label:null; }).filter(Boolean);
   var rvs=rivStrip(cols), rvt=!!rvs&&onTV(); $("lineSheet").classList.toggle("has-rv",rvt);   /* brief 95 B: the rivals on this gate; on the TV they take the line that explains the heats */
   $("lineSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(G.ri+1)+" of "+G.cal.length+" · "+esc(c.city||c.venue)+'</span>'+
-    '<h2 class="bg-sheet__title" id="lineTitle">'+(heats.length>1?"Tonight's heats":heats.length?"Tonight's "+esc(heats[0].label):"The gate")+" "+realTag(G.ri)+"</h2>"+
+    '<h2 class="bg-sheet__title" id="lineTitle">'+(heats.length>1?(G.series==="mx"?"Today's":"Tonight's")+" heats":heats.length?(G.series==="mx"?"Today's ":"Tonight's ")+esc(heats[0].label):"The gate")+" "+realTag(G.ri)+"</h2>"+
     '<p class="bg-sheet__sub">'+(rvt?(heats.length>1?"Balanced by team.":"In gate-pick order."):heats.length>1?"Balanced by team: every team's riders are split as evenly as they can be over the heats, and "+(qlNow()?"the fastest in qualifying alternate between them.":"the top seeds alternate between them as in qualifying."):"Every rider on the gate, in gate-pick order"+(qlNow()&&!F.direct?": the fastest in qualifying picks first.":"."))+(mine.length?" <b>"+esc(mine.join(" · "))+".</b>":"")+"</p></div>"+
     rvs+
     '<div class="mx-lu'+(cols.length>1?" is-multi":"")+'" style="--lu-cols:'+cols.length+'">'+html+"</div>"+
