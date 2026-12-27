@@ -634,12 +634,12 @@ export function poseKick(rig,Bm,st,dt,out,base){
   const fo=0.115+KICK.BAR, bx=KTMP[0]-0.085, by=KTMP[1]+fo+0.5*0.0, bz=KTMP[2];
   { const r0x=-0.32, r0z=-0.54, r0y=(k.gy+0.10-Bm[13]-Bm[1]*r0x-Bm[9]*r0z)/Math.max(0.5,Bm[5]), tip0=kickTip(0,kz3);
     const ex=sst(0.08,0.97,sw), tx0=tip0[0]-0.085, ty0=tip0[1]+fo, tz0=tip0[2];
-    let rx=lerp(r0x,tx0,ex), ry=lerp(r0y,ty0,ex)+0.78*Math.sin(Math.PI*ex)*(1-sst(0.9,1,sw)*0), rz=lerp(r0z,tz0,ex);
+    let rx=lerp(r0x,tx0,ex)-0.34*Math.sin(Math.PI*ex), ry=lerp(r0y,ty0,ex)+0.78*Math.sin(Math.PI*ex)*(1-sst(0.9,1,sw)*0), rz=lerp(r0z,tz0,ex);
     if(sw>=1){ rx=bx; ry=by; rz=bz; }
     const fp=k.kfoot, px0=bp.px-0.095, py0=bp.py+0.115;
     o.foot[3]=lerp(rx,px0,fp); o.foot[4]=lerp(ry,py0,fp); o.foot[5]=lerp(rz,bp.pz,fp); }
   o.toe[0]=0.06+0.45*up*(1-lp); o.toe[1]=0.12+0.30*k.ks*(1-k.kfoot);
-  o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0; o.kneeU=0; o.kneeB=0; o.toeOut=0.12; o.kneeOut=0.22; o.elbowOut=0.62; o.elbowUp=0.0; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.03; o.shU=0.01;
+  o.dabSide=1; o.kneeX=1.2*sst(0.15,0.3,sw)*(1-sst(0.8,1,sw)); o.kneeF=0; o.kneeUp=0; o.kneeRel=0; o.kneeU=0; o.kneeB=0; o.toeOut=0.12; o.kneeOut=0.22; o.elbowOut=0.62;   /* (the swing over: the RIGHT knee goes out over the seat as the hip opens, and the boot passes over the back of the seat; with the knee's aim straight ahead it spun from in front to behind in one picture as the boot passed the hip: crash physics 2026-12-27) */ o.elbowUp=0.0; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.03; o.shU=0.01;
   { const lmax=LEN.UA+LEN.FA+LEN.HAND-0.025; let dxs=0, dys=0, dzs=0, cm=0;
     skeleton(P,Rp,o);
     for(let sd=0;sd<2;sd++){ const S0=sd?SRr:SL, g=sd*3, dx=o.hand[g]-S0[0], dy=o.hand[g+1]-S0[1], dz=o.hand[g+2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }
