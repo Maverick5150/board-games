@@ -94,7 +94,7 @@ export function slideInfo(v0,a){ const v=clamp(v0||6,3,V_MAX), aa=clamp(a||A_DEF
 const SPEC={   /* v: [ahead (share of his speed more or less), up (m/s), to the side (share of his speed)], w: [roll about the way he goes (away from the bike's side +), turn, pitch (- = head over)] rad/s: what the fall gives him; t: from when to when it is given (s); let: when the hand on the inside, on the outside and
      the boots let go; d: where he comes to rest past the bike's end (m: along, across: away from the bike's side) */
   lowside:{v:[-0.06,0.3,0.27],w:[2.0,0.3,0.6],t:[0.02,0.24],let:[0.12,0.28,0.08],d:[-1.5,1.7]},
-  highside:{v:[-0.03,3.1,0.20],w:[5.2,0.5,-1.6],t:[0.10,0.26],let:[0.26,0.33,0.16],d:[2.8,2.2]},
+  highside:{v:[-0.03,4.3,0.22],w:[5.2,0.5,-1.6],t:[0.18,0.32],let:[0.23,0.28,0.17],d:[2.8,2.2]},
   bars:{v:[0,2.3,0.05],w:[0.4,0,-6.6],t:[0.03,0.21],let:[0.04,0.07,0.03],d:[3.0,0.9]},   /* (2026-12-27: the front wheel digs in, DIG: the bars are torn out of his hands at once; held, they pulled him upright beside the bike) */
   case:{v:[-0.02,3.3,0.12],w:[2.4,0.6,-5.0],t:[0.02,0.17],let:[0.15,0.25,0.08],d:[4.4,1.4]},
   whoops:{v:[-0.03,1.9,0.06],w:[0.4,0,-6.0],t:[0.02,0.19],let:[0.05,0.09,0.04],d:[2.2,0.8]},
@@ -102,7 +102,7 @@ const SPEC={   /* v: [ahead (share of his speed more or less), up (m/s), to the 
   tip:{v:[-0.10,0.55,0.30],w:[1.5,0,-0.2],t:[0.04,0.40],let:[0.36,0.62,0.22],d:[-0.9,1.5]},
   slam:{v:[-0.02,2.6,0.08],w:[1.0,0.3,-5.6],t:[0.11,0.28],let:[0.26,0.35,0.14],d:[3.6,1.3]}
 };
-const AIM={highside:[95,12,0.9],bars:[100,12,0.9],case:[97,14,0.9],whoops:[98,10,0.9],slam:[100,14,0.9],tangle:[90,12,0.9]};   /* (build: how far his back is turned from upright as a thrown man meets the dirt, degrees: 90 = flat, more = head lower than his hips) */
+const AIM={highside:[86,12,0.9],bars:[100,12,0.9],case:[97,14,0.9],whoops:[98,10,0.9],slam:[100,14,0.9],tangle:[90,12,0.9]};   /* (build: how far his back is turned from upright as a thrown man meets the dirt, degrees: 90 = flat, more = head lower than his hips) */
 /* the rider as he sits, for a fall nobody saw begin (a race picked up in the middle of it) and for the tests: the drawn joints J in the bike's frame */
 const SEAT=[-0.22,1.105,0,0.002,0,-0.123,0.992,-0.113,1.339,0.002,0.006,0.001,-0.426,0.905,0.004,-0.001,-0.01,1,-0.039,1.427,-0.464,0.163,1.265,-0.387,0.764,-0.606,0.221,-0.036,1.425,0.475,0.16,1.261,0.389,0.801,-0.546,-0.247,0.137,0.879,-0.207,-0.165,0.545,-0.21,-0.003,0.06,-0.042,0.997,0.137,0.878,0.207,-0.165,0.545,0.21,0.003,-0.06,-0.042,0.997];
 /* number 8: THE BIKE'S FALL is a rigid body's (crashsim.js simBike): these are the pushes the kind of fall gives it: [when (s), a roll towards the side it falls to, a turn towards the side it slides to, a pitch (- = nose down) in rad/s, up (m/s)], how much its tyres hold sideways in the first moments
