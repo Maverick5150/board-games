@@ -988,18 +988,18 @@ export function createCams(VIEW){
   /* number 11 / N4 (2026-12-27): the fight. CLOSE, calm shots, 4 or 5 of them, each a cut: the plan's own cuts (r3d-fight-plan.js: on a helmet coming off, a bleeding nose, a takedown, the great punches) and a last wide one when security has them.
      Each shot is planted (a hand-held drift of a few centimetres and a few hundredths of a degree, never a zoom: the lens of a shot never changes), looks through the two men from a close place that sees them clear (never through a person, a slab or a hill: sees()),
      and the target is the middle of the two (the real men, not a mark) smoothed over a third of a second. The kinds: side-on two shot, over the shoulder, three-quarter from the other side and low, heads tight, and the wide one with the vests. Nothing is allocated per frame. */
-  const FG={ex:0,ey:0,ez:0,k:1,ph:-1,ok:false,tx:0,ty:0,tz:0,fv:20,A:{x:0,y:0,z:0},B:{x:0,y:0,z:0},kind:0,n:-1,ux:1,uz:0}, FGK=[{d:8.5,f:26,ty:1.25},{d:7.2,f:22,ty:1.35},{d:6.5,f:22,ty:1.30},{d:5.0,f:17,ty:1.58},{d:9.5,f:28,ty:1.20}], FGM=[1,0.85,1.2,0.7];
+  const FG={ex:0,ey:0,ez:0,k:1,ph:-1,ok:false,tx:0,ty:0,tz:0,fv:20,A:{x:0,y:0,z:0},B:{x:0,y:0,z:0},kind:0,n:-1,ux:1,uz:0}, FGK=[{d:4.0,f:31,ty:1.0},{d:4.1,f:31,ty:1.0},{d:3.9,f:31,ty:1.0},{d:3.8,f:28,ty:1.15},{d:6.0,f:33,ty:1.0}], FGM=[1,1.12,0.92,1.28];   /* (the art director, 2026-12-27: 4 m away, 1.4 m high, the two men fill 80% of the picture's height; the lens of a shot never changes) */
   function fgShot(F,t){ const P=F.plan(), c=P.cuts, last=P.tSep+0.8; let n=0; for(let i=0;i<c.length;i++) if(t>=c[i]) n=i; if(t>=last) n=c.length; return n; }
   function rigFight(dt,snap,E,T,RG,sh){ const F=VIEW.fight, m=F&&F.mid(); if(!m) return; const P=F.plan(); if(!P) return; const M=F.men(), t=F.T, n=fgShot(F,t), A=FG.A, B=FG.B;
-    const mx=(M[0].x+M[1].x)/2, mz=(M[0].z+M[1].z)/2, y0=floorFine(mx,mz), last=n>=P.cuts.length, kind=n===0?0:last?4:1+((Math.floor((P.seed||0)*997)+n)%3), K=FGK[kind];
+    const mx=(M[0].x+M[1].x)/2, mz=(M[0].z+M[1].z)/2, y0=floorFine(mx,mz)-0.35*Math.max(M[0].dn||0,M[1].dn||0), last=n>=P.cuts.length, kind=n===0?0:last?4:1+((Math.floor((P.seed||0)*997)+n)%3), K=FGK[kind];
     if(snap||!FG.ok){ FG.tx=mx; FG.ty=y0+K.ty; FG.tz=mz; } else if(dt>0){ FG.tx=xf(FG.tx,mx,0.35,dt); FG.ty=xf(FG.ty,y0+K.ty,0.35,dt); FG.tz=xf(FG.tz,mz,0.35,dt); }
     B.x=FG.tx; B.y=y0+K.ty; B.z=FG.tz;
     if(!FG.ok||n!==FG.n){   /* a cut: the next lens, from where the two stand now, the side the last one did not take first */
       let ux=M[1].x-M[0].x, uz=M[1].z-M[0].z; const ul=Math.hypot(ux,uz)||1; ux/=ul; uz/=ul; FG.ux=ux; FG.uz=uz; const nx=-uz, nz=ux, prev=FG.ok?FG.k:((P.seed||0)>0.5?1:-1); let best=false, ex=0, ez=0, y1=0, sgOK=1;
       for(let q=0;q<FGM.length*2&&!best;q++){ const sg=(q&1?1:-1)*(prev>0?-1:1)*(n===0?-1:1), dd=K.d*FGM[q>>1];
-        if(kind===1){ ex=mx-ux*dd*0.50*sg+nx*dd*0.75*sg; ez=mz-uz*dd*0.50*sg+nz*dd*0.75*sg; } else if(kind===2){ ex=mx+ux*dd*0.50*sg+nx*dd*0.85*sg; ez=mz+uz*dd*0.50*sg+nz*dd*0.85*sg; } else if(kind===3){ ex=mx-ux*dd*0.30+nx*dd*0.90*sg; ez=mz-uz*dd*0.30+nz*dd*0.90*sg; } else { ex=mx+nx*dd*sg; ez=mz+nz*dd*sg; }
-        y1=Math.max(floorFine(ex,ez)+(kind===2?1.15:kind===4?2.2:1.55),y0+(kind===2?0.9:1.2)); A.x=ex; A.y=y1; A.z=ez; if(sees(A,B,0.4)){ best=true; sgOK=sg; } }
-      if(!best){ ex=mx+nx*8; ez=mz+nz*8; y1=Math.max(floorFine(ex,ez)+1.5,y0+1.2); sgOK=1; }
+        if(kind===1){ ex=mx-ux*dd*0.45*sg+nx*dd*0.89*sg; ez=mz-uz*dd*0.45*sg+nz*dd*0.89*sg; } else if(kind===2){ ex=mx+ux*dd*0.45*sg+nx*dd*0.89*sg; ez=mz+uz*dd*0.45*sg+nz*dd*0.89*sg; } else if(kind===3){ ex=mx-ux*dd*0.25+nx*dd*0.97*sg; ez=mz-uz*dd*0.25+nz*dd*0.97*sg; } else { ex=mx+nx*dd*sg; ez=mz+nz*dd*sg; }
+        y1=Math.max(floorFine(ex,ez)+(kind===4?1.7:1.4),y0+1.2); A.x=ex; A.y=y1; A.z=ez; if(sees(A,B,0.4)){ best=true; sgOK=sg; } }
+      if(!best){ ex=mx+nx*5; ez=mz+nz*5; y1=Math.max(floorFine(ex,ez)+1.5,y0+1.2); sgOK=1; }
       FG.ex=ex; FG.ey=y1; FG.ez=ez; FG.k=sgOK; FG.n=n; FG.kind=kind; FG.ok=true; FG.fv=K.f; }
     /* hand-held: a slow, small drift (planted camera, a person's hands) */
     const hx=0.040*Math.sin(t*1.31+FG.n)+0.022*Math.sin(t*2.9), hy=0.030*Math.sin(t*1.07+1.3)+0.015*Math.sin(t*3.3), hz=0.040*Math.sin(t*1.19+2.1)+0.022*Math.sin(t*2.6);
