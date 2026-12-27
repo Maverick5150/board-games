@@ -134,7 +134,7 @@ export function workStep(rig,st,dt){
       if(w.sT<0.26){ const u=w.sT; cL=1; if(w.sD>0){ gs=bump(u,0,0.08,0.22); cl=Math.max(cl,0.8*bump(u,0,0.07,0.17)); thr*=1-0.8*bump(u,0,0.07,0.17); } else { gs=-bump(u,0,0.08,0.22); cl=Math.max(cl,0.9*bump(u,0,0.08,0.22)); thr=Math.max(thr,0.55*bump(u,0.03,0.11,0.22)); } }   /* a gear: the clutch dabbed, the gas shut (up) or blipped (down), the left toe */
       if(w.land<0.22&&aH>-1.5) thr=Math.max(thr,0.75); }
   }
-  if(rig.to.on||st.ges&&st.ges.e>0.02&&st.ges.k!==4&&st.ges.k!==5){ cl=0; cL=0; }   /* (the left hand is at his goggles) */
+  if(rig.to.on||st.ges&&st.ges.e>0.02&&st.ges.k!==4&&st.ges.k!==5&&st.ges.k!==8){ cl=0; cL=0; }   /* (the left hand is at his goggles) */
   w.thr=clamp(spring(S,0,thr,21,0.95,dt,0),0,1); w.brF=clamp(spring(S,2,bf,19,1,dt,0),0,1); w.brR=clamp(spring(S,4,br,15,1,dt,0),0,1); w.shf=clamp(spring(S,8,gs,30,0.9,dt,0),-1,1); w.cvR=clamp(spring(S,10,Math.max(cR,bf>0.02?1:0),17,1,dt,0),0,1);
   w.clu=clamp(spring(S,12,cl,27,0.95,dt,0),0,1); w.cvL=clamp(spring(S,14,cl>0.02?1:cL,17,1,dt,0),0,1); w.bk=clamp(spring(S,16,bk,8.6/w.lag,0.9,dt,0),0,1.1); w.gas=clamp(spring(S,18,gas,8.0/w.lag,0.85,dt,0),0,1.8);
   return w;
@@ -155,6 +155,7 @@ function gesture(P,Rp,o,g,stand){
   else if(k===43){ const w=Math.sin(t*5.0)*0.02; gesHand(o,e,0.24+w,0.60,-0.14,-0.3,-0.2,-1); o.hyaw=lerp(o.hyaw,-g.s*0.85,e); o.hpitch-=0.04*e; pt=lerp(pt,0.32,e*0.5); }   /* the arm up, held, the head turned to him (the glove's finger is not drawn at the Fire TV tier: the arm and the look are what is seen) */
   else if(k===3){ const w=Math.sin(t*30), b=sst(0.35,0.6,t); gesHand(o,e,-0.05+0.03*Math.sin(t*30+1.4)*b,-0.50+0.025*w*b,-0.17+0.06*w*b,-1,-0.1,-0.5); pt=lerp(pt,0.36,e*0.6); o.hyaw+=0.40*e; o.hpitch+=0.22*e; }
   else if(k===4){ o.hyaw=lerp(o.hyaw,-g.s*1.12,e); o.yaw=lerp(o.yaw,-g.s*0.42,e); pt=lerp(pt,0.42,e*0.5); o.hpitch+=0.05*e; }
+  else if(k===8){ o.hyaw=lerp(o.hyaw,-g.a,e); o.hpitch+=0.10*e; }   /* (r3d-pile.js: he looks at the ones who lie there) */
   else if(k===5){ o.hpitch+=0.80*e; o.hyaw+=0.17*Math.sin(t*4.0)*sst(0.5,0.9,t)*(1-sst(2.2,2.8,t))*e; pt+=0.13*e; o.shU-=0.02*e; }
   else if(k===6){ const w=Math.sin(t*13)*sst(0.45,0.6,t)*(1-sst(1.0,1.2,t)); gesHand(o,e,0.07,-0.02+0.045*w,-0.60,-0.30,-0.35,-0.6); pt=lerp(pt,0.36,e*0.5); o.hyaw+=0.85*e; o.roll-=0.13*e; }
   else if(k===7){ o.rel[0]=e; o.relS[0]=0; o.relT[0]=lerp(P[0],o.knee[0],0.58); o.relT[1]=lerp(P[1],o.knee[1],0.58)+0.085; o.relT[2]=-0.165; o.relP[0]=-0.6; o.relP[1]=0.0; o.relP[2]=-1; pt=lerp(pt,0.26,e*0.7); }
