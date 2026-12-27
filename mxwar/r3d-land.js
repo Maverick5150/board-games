@@ -3,11 +3,12 @@
    Southwick on sand between pines, RedBud in Michigan farm woods. venues.js has the numbers of every place (the kind of land, the trees, the dirt, the grass, the horizon); LAND below says what is
    special there (the table in the notes: hills or flat, woods, the grass in the race month, buildings, water, camps, famous hills). Everything is drawn by our own code from a seed that is the place's name:
    nothing is copied from a map or a photograph, nothing allocated per frame.
-   paintPano(V, key, opt) -> a canvas (the ring of far hills, 360 degrees, sRGB, alpha above the ridge); panoMesh(...) -> the one mesh that carries it (replaces the stepped grey bands of ridges());
+   paintPano(V, key, opt) -> a canvas (the ring of far hills, 360 degrees, sRGB: a band for every layer of hills, far to near); panoMesh(...) -> the one mesh that carries it, one draw call
+   (replaces the stepped grey bands of ridges(); its shader draws the crests crisp and the crowns of the woods on them: see "the far country" below);
    patch(x, z, key, V) -> [r, g, b] multiplier for the land's vertex colours: big soft patches of dry and green grass, never a repeating pattern;
    archOf(V, key) -> the kind of land. Plain data + canvas; r3d-outdoor.js calls into it in a few lines. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
-import {lin,clamp,sstep,vnoise,fbm,canvas,rngf} from "./r3d-util.js";
+import {lin,clamp,sstep,vnoise,fbm,canvas,rngf,pnoise,pfbm,hash2} from "./r3d-util.js";
 const THREE=THREE_NS, PI=Math.PI, TAU=PI*2;
 const hashS=s=>{ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; };
 /* colours in sRGB 0..255 arrays */
@@ -82,80 +83,157 @@ const ARCH={
  southern:[{h:1.0,hz:0.55,tex:"mixed",p:1.2,pw:1.8},{h:0.7,hz:0.36,tex:"mixed",p:1.1,pw:2.0},{h:0.4,hz:0.2,tex:"pinewall",p:1.0,pw:2.2}]
 };
 
-/* paints the whole ring: W x H, x = the direction round (0 = east, running to the south: the course's own angle), y = metres above the foot (base) */
-export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, hi=!!opt.hi, R=opt.R||2000, W=lo?2048:4096, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k);
-  const rnd=rngf(hashS(key+"|pano")), ymax=R*(hh*1.25+0.004), mpp=TAU*R/W, H=Math.max(48,Math.ceil((ymax-base)/mpp)), cv=canvas(W,H), c=cv.getContext("2d"), side=(V.a[3]||-90)*PI/180, kind=V.h[2];
-  const dirW=kind==="peaks"||kind==="sierra"||V.f==="mount"||V.f==="slope"||V.f==="basin"; c.clearRect(0,0,W,H);
-  const Yp=y=>H-(y-base)/mpp;   /* canvas row of a height */
-  const layers=ARCH[L.arch]||ARCH.farm, N=layers.length, hazeC=hor, haze=(col,k)=>mx(col,hazeC,k);
-  for(let li=0;li<N;li++){ const ly=layers[li], pr=profile(W,rnd,ly.p*2.2,ly.pw), top=new Float32Array(W), fr=li/(N-1||1); const hl=R*hh*ly.h*(li===0?1:1);
-    for(let i=0;i<W;i++){ const a=i/W*TAU, cs=Math.cos(a-side), am=dirW?0.2+0.8*sstep(-0.4,0.65,cs):0.7+0.3*cs; let v=Math.max(0,pr[i]); v=kind==="peaks"||ly.tex==="alpine"?Math.pow(v,1.25):Math.pow(v,0.9); top[i]=hl*am*(0.06+0.94*v)*(0.45+0.55*(li===0?1:1)); }
-    const sm=smooth(top,ly.tex==="alpine"||ly.tex==="rockdry"?1:3); for(let i=0;i<W;i++) top[i]=Math.max(3+li*2,sm[i]);
-    let c0, c1;   /* crest and foot colours of this layer, before the air */
-    switch(ly.tex){ case"blue": c0=mx(P.hill,hx("#8c93a0"),0.5); c1=mx(c0,P.straw,0.3); break; case"gold": c0=mx(P.grass,P.lite,0.18); c1=mx(P.grass,P.dark,0.25); break; case"rockdry": c0=mx(P.rock,P.straw,0.25); c1=mx(c0,P.dark,0.3); break; case"scrub": case"scrubpine": c0=mx(P.straw,P.leaf,0.4); c1=mx(c0,P.dark,0.45); break; case"alpine": c0=mx(hx("#7f8a9a"),P.rock,0.35); c1=mx(c0,P.fir,0.3); break; case"pines": c0=mx(P.fir,P.firL,0.5); c1=P.fir; break; case"fir": c0=P.firL; c1=P.fir; break; case"leaf": c0=P.leafL; c1=mx(P.leaf,P.dark,0.4); break; case"sage": c0=mx(P.straw,hx("#7a8060"),0.5); c1=mx(c0,P.dark,0.2); break; default: c0=mx(P.leaf,P.grass,0.3); c1=mx(P.leaf,P.dark,0.45); }
-    const k=ly.hz, cc0=haze(c0,k), cc1=haze(c1,Math.min(0.95,k+0.18)); let top0=1e9; for(let i=0;i<W;i++) if(top[i]<top0) top0=top[i];
-    const gr=c.createLinearGradient(0,Yp(hl*1.0),0,Yp(0)); gr.addColorStop(0,css(cc0)); gr.addColorStop(1,css(cc1));
-    c.fillStyle=gr; c.beginPath(); c.moveTo(0,H); for(let i=0;i<W;i++) c.lineTo(i,Yp(top[i])); c.lineTo(W-1,H); c.closePath(); c.fill();
-    /* the faces: the slope that looks to the sun is lit, the other is in shade (low sun from the south-west) */
-    const sunA=opt.sunAz!=null?opt.sunAz:-2.2; for(let i=0;i<W;i+=1){ const d=(top[(i+3)%W]-top[(i-3+W)%W])/(6*mpp), a=i/W*TAU, f=-d*(Math.cos(a-sunA)>0?-1:1)*0, tk=Yp(top[i]), dep=Math.min(H-tk,(top[i]-0)/mpp), sl=clamp(d*0.9,-0.5,0.5), lit=sl>0?1:0; if(Math.abs(sl)<0.02) continue; c.fillStyle=lit?"rgba(255,246,220,"+(Math.abs(sl)*0.30*(1-k*0.6))+")":"rgba(20,24,40,"+(Math.abs(sl)*0.32*(1-k*0.6))+")"; c.fillRect(i,tk,1,Math.min(dep,H*0.9)); }
-    c.save(); c.beginPath(); c.moveTo(0,H); for(let i=0;i<W;i++) c.lineTo(i,Yp(top[i])); c.lineTo(W-1,H); c.closePath(); c.clip();
-    texture(c,ly.tex,{W,H,top,Yp,mpp,rnd,P,k,li,N,hl,dark:haze(P.dark,k),mid:haze(mx(P.dark,c0,0.5),k),lite:haze(P.lite,k),straw:haze(P.straw,k),grass:haze(P.grass,k),lush:haze(P.lush,k),fir:haze(P.fir,k),firL:haze(P.firL,k),leaf:haze(P.leaf,k),leafL:haze(P.leafL,k),rock:haze(P.rock,k),c0,hazeC,lo});
-    if(li===N-1||li===N-2) extras(c,L.x,{W,H,top,Yp,mpp,rnd,P,k,li,N,hazeC,key,lo,dir:side,sunAz:sunA});
-    c.restore(); }
-  /* the air at the foot: the land's far edge melts into the horizon's colour */
-  const g2=c.createLinearGradient(0,H,0,Yp(R*hh*0.30)); g2.addColorStop(0,css(hazeC,0.92)); g2.addColorStop(0.35,css(hazeC,0.45)); g2.addColorStop(1,css(hazeC,0)); c.fillStyle=g2; c.fillRect(0,Yp(R*hh*0.30),W,H);
-  cv.userData={H,W,ymax:base+H*mpp,base,foot:mx(P.hill,hazeC,0.5)}; return cv; }   /* (r3d-out-meadow: the ring spans exactly the rows painted, so a hill stands as high as it was drawn) */
+/* ---------------- the far country (review 3, horizon team, number 11: "blurred teal woods", "trees like green balls") ----------------
+   Every layer of hills is a ring of its own, all in one mesh and one draw call (far to near, in that order), each painted in a band of one picture, one band above the other.
+   The band's alpha is how far a texel lies under its crest (0.5 on it, 0 and 1 at PANO.ramp metres above and below): the shader draws the edge crisp at any zoom, one pixel wide.
+   Over it the shader lays a small picture of crowns that repeats round the ring (crownTex: one crown about every 8 m, each +-15 % lighter or darker than the next, lit on top,
+   dark between; firs as spires) and lifts them over the crest where the woods are: the top of the woods is uneven, crown by crown, on every ridge, near and far.
+   A cover map a quarter of the size says where: R = broad-leaved crowns, G = firs (how strong their light is: less in the haze), B = how many of the trees are firs,
+   A = how far the crowns stand up over the crest. The old ellipses with a highlight (the "balls") and the 1-texel light and shade streaks are gone; r3d-world.js keepFar no
+   longer smooths the picture (that was the blur). */
+const PANO={ramp:16,pad:4};
+/* what covers each kind of layer: wood = how much of it is woods (the rest is open land: pasture, grass, scrub), fir = how many of the trees are firs or pines, low = the open
+   land lies on the lower slopes (1) or anywhere (0), oak = clumps of oaks on open grass, shrub = chaparral, lift = how far the crowns stand up over the crest (the shader),
+   sz = the size of the crowns (1 = broad-leaved trees, about 8 m) */
+const TEXK={
+ leaf:{wood:0.80,fir:0.06,low:1,lift:0.42,sz:1},
+ mixed:{wood:0.86,fir:0.35,low:0.6,lift:0.48,sz:1},
+ treeline:{wood:0.55,fir:0.08,low:1.4,lift:0.42,sz:1},
+ postoak:{wood:0.50,fir:0,low:0.5,lift:0.34,sz:0.8},
+ pinewall:{wood:0.93,fir:0.62,low:0.3,lift:0.55,sz:0.95},
+ fir:{wood:0.95,fir:1,low:0.4,lift:0.62,sz:0.9},
+ pines:{wood:0.82,fir:0.95,low:0.6,lift:0.55,sz:0.8},
+ scrubpine:{wood:0.42,fir:0.7,low:0.5,lift:0.42,sz:0.7},
+ alpine:{wood:0.4,fir:1,low:0,lift:0.5,sz:0.7},
+ gold:{oak:0.14,lift:0.36,sz:0.9},
+ blue:{oak:0.08,lift:0.30,sz:0.9},
+ fields:{wood:0.18,fir:0.05,low:1,lift:0.38,sz:0.9},
+ scrub:{shrub:0.75,lift:0.22,sz:0.45},
+ sage:{shrub:0.5,lift:0.14,sz:0.35},
+ rockdry:{shrub:0.32,lift:0.14,sz:0.5}
+};
+/* noise on a coarse grid (one value every 4 texels, wrapped round the ring): smooth patches at a sixteenth of the cost. P = cells round the ring, cy = texels per cell upward */
+function grid(W,H,P,cy,seed,oct){ const gw=(W>>2)+1, gh=(H>>2)+3, g=new Float32Array(gw*gh), z0=(seed%997)*1.37+0.5;
+  for(let j=0;j<gh;j++) for(let i=0;i<gw;i++) g[j*gw+i]=pfbm((i%(W>>2))/(W>>2)*P,z0+j*4/cy,P,oct);
+  return (x,y)=>{ const fx=x*0.25, fy=y*0.25, i=fx|0, j=fy|0, u=fx-i, v=fy-j, o=j*gw+i, a=g[o], b=g[o+1], c=g[o+gw], d=g[o+gw+1]; return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; }; }
 
-/* ---------------- what covers a layer ---------------- */
-function blob(c,x,y,w,h,col,lcol){ c.fillStyle=css(col); c.beginPath(); c.ellipse(x,y,w,h,0,0,TAU); c.fill(); if(lcol){ c.fillStyle=css(lcol,0.6); c.beginPath(); c.ellipse(x-w*0.22,y-h*0.3,w*0.6,h*0.55,0,0,TAU); c.fill(); } }
-function texture(c,tex,o){ const {W,H,top,Yp,mpp,rnd}=o, nCol=W, per=o.lo?1:1.5, area=()=>0;
+/* paints the whole ring: W wide, x = the direction round (0 = east, running to the south: the course's own angle); a band per layer, y = metres above the foot (base).
+   Returns a canvas (opaque; above each crest the colour carries on) with userData {W, TH, base, mpp, bands:[{y0, H, ymax, top, tex, li}], cov, CW, CH, foot} */
+export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, R=opt.R||2000, W=lo?2048:4096, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k), mpp=TAU*R/W;
+  const rnd=rngf(hashS(key+"|pano")), rp=rngf(hashS(key+"|paint")), side=(V.a[3]||-90)*PI/180, kind=V.h[2], sd=hashS(key)%9973;
+  const dirW=kind==="peaks"||kind==="sierra"||V.f==="mount"||V.f==="slope"||V.f==="basin", hazeC=hor, layers=ARCH[L.arch]||ARCH.farm, N=layers.length, RA=PANO.ramp, PD=PANO.pad, oaks=L.x.indexOf("oak")>=0;
+  /* 1. the crests (the hills of before), each band as tall as its hills (a multiple of 4 rows: the cover map is a quarter) */
+  const lay=[]; let y0=PD;
+  for(let li=0;li<N;li++){ const ly=layers[li], pr=profile(W,rnd,ly.p*2.2,ly.pw), top=new Float32Array(W), hl=R*hh*ly.h; let tm=0;
+    for(let i=0;i<W;i++){ const a=i/W*TAU, cs=Math.cos(a-side), am=dirW?0.2+0.8*sstep(-0.4,0.65,cs):0.7+0.3*cs; let v=Math.max(0,pr[i]); v=kind==="peaks"||ly.tex==="alpine"?Math.pow(v,1.25):Math.pow(v,0.9); top[i]=hl*am*(0.06+0.94*v); }
+    const sm=smooth(top,ly.tex==="alpine"||ly.tex==="rockdry"?1:3), K=TEXK[ly.tex]||TEXK.leaf, A=K.wood?14:K.oak?5:4, P1=Math.round(TAU*R/45), P2=Math.round(TAU*R/130), P3=Math.round(TAU*R/360), z1=li*7.3+(sd%97);
+    for(let i=0;i<W;i++){ const u=i/W, cl=0.5*pnoise(u*P1,z1,P1)+0.3*pnoise(u*P2,z1+3.1,P2)+0.2*pnoise(u*P3,z1+5.7,P3); top[i]=Math.max(3+li*2,sm[i]+A*(cl-0.5)*2); if(top[i]>tm) tm=top[i]; }   /* (the top rises and falls by groves, 45 to 360 m) */
+    const H=(Math.ceil((tm+RA+14-base)/mpp)+3)&~3, nr=N-1-li;   /* (a multiple of 4 rows) */ lay.push({ly,top,hl,li,H,y0,tex:ly.tex,k:ly.hz*[0.5,0.8,1.1,1.1][nr],kf:[0.5,0.75,1,1][nr],kv:[0.12,0.2,0.26,0.26][nr]}); y0+=H+PD; }   /* (nr: 0 = the nearest layer; the far air of r3d-world.js comes on top of what is painted here) */
+  const TH=y0, cv=canvas(W,TH), c=cv.getContext("2d"), img=c.createImageData(W,TH), d=img.data, CW=W>>1, CH=TH>>1, cov=new Uint8ClampedArray(CW*CH*4);   /* (review 3, round 1: the cover map at half the picture's size; at a quarter the edge of a wood was an airbrush 50 m wide) */
+  const hf=R*hh*0.30, foot=h=>{ const x=h/hf; return x<=0?0.92:x<0.35?0.92-0.47*x/0.35:x<1?0.45*(1-(x-0.35)/0.65):0; };   /* (the air at the foot: the land's far edge melts into the horizon's colour) */
+  const wd=mx(P.leaf,P.dark,0.62), wl=mx(P.leaf,P.leafL,0.30), cd=P.fir, cl=mx(P.firL,P.fir,0.35), ok=mx(P.dark,P.leaf,0.3), shr=mx(P.dark,hx("#646c50"),0.45);
+  /* 2. every texel: the land's colour (woods, firs, open land), the light on the faces, the haze; and the cover map */
+  for(const b of lay){ const {top,hl,li,H,tex,k}=b, kF=b.kf, kV=b.kv, dV=0.55*hl+20, K=TEXK[tex]||TEXK.leaf, r0=b.y0, nS=Math.max(2,Math.round(40/mpp)), sl=new Float32Array(W);
+    for(let i=0;i<W;i++) sl[i]=clamp((top[(i+nS)%W]-top[(i-nS+W)%W])/(2*nS*mpp)*0.9,-0.5,0.5);   /* (the faces, from the slope over 80 m: broad, no streaks) */
+    const nG=Math.max(2,Math.round(75/mpp)), rl0=new Float32Array(W), rel=new Float32Array(W); for(let i=0;i<W;i++) rl0[i]=clamp(((top[(i+nG)%W]+top[(i-nG+W)%W])*0.5-top[i])/10,-1,1);
+    for(let i=0;i<W;i++){ let q=0; for(let k2=-2;k2<=2;k2++) q+=rl0[(i+k2*(nG>>1)+W)%W]; rel[i]=q/5; }   /* (review 3, round 1: a saddle in the crest has a gully below it, a knoll a spur: the slopes were felt) */
+    const n4=grid(W,H,120,420/mpp,sd+li*31+19,2), nF=Math.max(8,Math.round(TAU*R/(130+30*li))), FW=TAU*R/nF, FH=30+8*li, sF=sd+li*977, kl=(K.low||0)*(tex==="fields"?1:[1,0.5,0.3,0.3][N-1-li]);   /* (kl: the farther wooded layers have less open land: their farms lie in valleys behind the nearer ridges) */   /* (n4: streaks down the slopes; the fields: about 150 m by 35 m, the farther layers larger) */
+    const n1=grid(W,H,64,60/mpp,sd+li*31,3), n2=grid(W,H,40,90/mpp,sd+li*31+7,3), n3=grid(W,H,150,30/mpp,sd+li*31+13,2);
+    let c0, c1; switch(tex){ case"blue": c0=mx(P.hill,hx("#8c93a0"),0.5); c1=mx(c0,P.straw,0.3); break; case"gold": c0=mx(P.grass,P.lite,0.18); c1=mx(P.grass,P.dark,0.25); break; case"rockdry": c0=mx(P.rock,P.straw,0.25); c1=mx(c0,P.dark,0.3); break;
+      case"scrub": case"scrubpine": c0=mx(P.straw,P.leaf,0.4); c1=mx(c0,P.dark,0.45); break; case"alpine": c0=mx(hx("#7f8a9a"),P.rock,0.35); c1=mx(c0,P.fir,0.3); break; case"sage": c0=mx(P.straw,hx("#7a8060"),0.5); c1=mx(c0,P.dark,0.2); break;
+      default: c0=mx(P.grass,P.lite,0.10); c1=mx(P.grass,P.dark,0.18); }   /* (woods: the colour of the open land between them, pasture in the race month) */
+    const th=0.5+((K.wood||0)-0.5)*0.42, oa=(K.oak||0)*(oaks?1.6:1), tho=0.72-oa*0.6, fc=[mx(P.lush,P.grass,0.35),mx(P.straw,P.grass,0.35),mx(P.grass,P.lite,0.35),mx(mx(P.dark,P.straw,0.45),[118,96,72],0.4),mx(P.grass,P.dark,0.2),mx(P.lush,P.dark,0.15)];
+    for(let r=0;r<H;r++){ const h=base+(H-r-0.5)*mpp, p0=(r0+r)*W, cr=(r&1)===1;
+      for(let i=0;i<W;i++){ const t0=top[i], hc=h<t0+RA?h:t0+RA, f=hc<=0?0:hc>=hl?1:hc/hl, a1=n1(i,r), a2=n2(i,r), a3=n3(i,r), dc=clamp((t0-hc)/(0.75*Math.max(0,t0)+20),0,1), gu=rel[i]*Math.exp(-Math.max(0,t0-hc)/(0.7*hl+30)), sh=1-0.17*gu+0.16*(n4(i,r)-0.5);
+        let col=mx(c1,c0,Math.pow(f,0.8)), wB=0, wC=0, fs=0, lift=0;
+        if(K.wood){ fs=K.fir>0&&K.fir<1?clamp(K.fir+(a3-0.5)*4.4*K.fir*(1-K.fir),0,1):K.fir;
+          /* (review 3, round 1: the crest is wooded, the open land lies low: on the slopes' foot and the valley floors, as the farms of Pennsylvania and Ohio do; a ridge half bald up to its top read as fog) */
+          let w=tex==="alpine"?sstep(0.62,0.30,f)*sstep(0.30,0.55,a2+0.15):1-sstep(th-0.008,th+0.008,a2+kl*(0.30*(dc-0.45)+0.12*(0.45-f))-(K.low-kl)*0.25); const tone=clamp(0.30+0.9*(a1-0.5)+0.22*f,0,1);
+          if(w<1&&kl&&tex!=="alpine"){ /* the open land as fields: each its own crop (pasture, hay, cut hay, ploughed, meadow), its edges wandering a little; some edges a belt of trees 10 to 16 m wide */
+            const fy=(hc+14*(a3-0.5))/FH, cyF=Math.floor(fy), fx=(i*mpp+40*(a1-0.5)+hc*(hash2(cyF+sF,3)-0.5)*1.6)/FW+hash2(cyF+sF,11), cxF=Math.floor(fx), ux=(fx-cxF)*FW, uy=(fy-cyF)*FH, hf0=hash2((cxF%nF+nF)%nF+sF,cyF+7);   /* (the rows of fields offset, their sides slanting with the slope) */
+            const fi=Math.min(5,(hf0*6)|0), fcol=mx(fc[fi],P.dark,0.12).map(v=>v*[1.0,1.14,1.22,0.78,0.94,0.86][fi]), bt=hash2((cxF%nF+nF)%nF+sF,cyF+101)<0.5&&uy<12+8*hash2(cxF+3,cyF), bl=hash2((cxF%nF+nF)%nF+sF+5,cyF+59)<0.42&&ux<14+8*hash2(cxF,cyF+9);   /* (each field its own brightness too: after the haze only that is left of its crop) */
+            col=mx(mx(col,fcol,0.9),P.straw,clamp((0.55-L.g)*0.5+0.3*(a1-0.5),0,0.35)); if(bt||bl) w=Math.max(w,0.92); }
+          else if(tex!=="alpine") col=mx(mx(col,P.lush,0.25*a3),P.straw,clamp((0.55-L.g)*0.8+0.6*(a1-0.5),0,0.6));   /* (pasture: green or straw by the month and the place) */
+          col=mx(col,mx(mx(wd,wl,tone),mx(cd,cl,tone*0.8),fs).map(v=>v*sh),w); wB=w*(1-fs); wC=w*fs; lift=w*K.lift; }
+        else if(oa){ const q=sstep(tho,tho+0.04,a3+0.12*(0.5-f)); col=mx(mx(col,mx(col,P.lush,0.5),clamp((a2-0.45)*2.2,0,0.6)),ok,q*0.85); wB=q; lift=q*K.lift; }   /* (golden grass: green swales, clumps of oaks) */
+        else if(K.shrub){ const s=clamp(K.shrub*(0.6+1.4*(a3-0.5)),0,1); col=mx(col,shr,s*0.55); wB=s; lift=s*K.lift; }   /* (chaparral: dark shrubs on the dry slopes) */
+        const fl=1+sl[i]*0.40*(1-k*0.55)*Math.exp(-Math.max(0,t0-hc)/(0.8*hl+20)), kk=Math.min(0.95,k+0.10*(1-f)+kV*sstep(0,dV,t0-hc)), kf=foot(hc/kF), p=(p0+i)*4;
+        let R0=col[0]*fl, G0=col[1]*fl, B0=col[2]*fl; R0+=(hazeC[0]-R0)*kk; G0+=(hazeC[1]-G0)*kk; B0+=(hazeC[2]-B0)*kk; R0+=(hazeC[0]-R0)*kf; G0+=(hazeC[1]-G0)*kf; B0+=(hazeC[2]-B0)*kf;
+        d[p]=R0; d[p+1]=G0; d[p+2]=B0; d[p+3]=255;
+        if(cr&&(i&1)===1){ const v1=(1-kk*0.7)*(1-kf*0.8)*1.25, q=(((r0+r)>>1)*CW+(i>>1))*4; cov[q]=wB*v1*255; cov[q+1]=wC*v1*255; cov[q+2]=fs*255; cov[q+3]=lift*255; } } }
+    /* the rows between the bands: the colour of the band's edge (alpha in panoAlpha) */
+    for(let r=1;r<=2;r++){ d.copyWithin((r0-r)*W*4,r0*W*4,(r0+1)*W*4); d.copyWithin((r0+H-1+r)*W*4,(r0+H-1)*W*4,(r0+H)*W*4); }
+    const cb=r0>>1, ce=(r0+H)>>1; cov.copyWithin((cb-1)*CW*4,cb*CW*4,(cb+1)*CW*4); if(li===N-1) cov.copyWithin(ce*CW*4,(ce-1)*CW*4,ce*CW*4); }
+  c.putImageData(img,0,0);
+  /* 3. what is drawn with the brush: rock spurs and gullies, snow, field strips, fences; what is special on the two nearest layers */
+  for(const b of lay){ const {top,li,H,tex,k,hl}=b, Yp=y=>H-(y-base)/mpp, haze=col=>mx(col,hazeC,k); c.save(); c.translate(0,b.y0); c.beginPath(); c.moveTo(0,H); for(let i=0;i<W;i++) c.lineTo(i,Yp(top[i])); c.lineTo(W,H); c.closePath(); c.clip();
+    strokes(c,tex,{W,H,top,Yp,mpp,rnd:rp,P,k,li,hl,lo,dark:haze(P.dark),lite:haze(P.lite),straw:haze(P.straw),grass:haze(P.grass),lush:haze(P.lush)});
+    if(li===N-1||li===N-2) extras(c,L.x,{W,H,top,Yp,mpp,rnd:rp,P,k,li,N,hazeC,key,lo,dir:side});
+    c.restore(); }
+  cv.userData={W,TH,base,mpp,bands:lay.map(b=>({y0:b.y0,H:b.H,ymax:base+b.H*mpp,top:b.top,tex:b.tex,li:b.li})),cov,CW,CH,foot:mx(P.hill,hazeC,0.5)}; return cv; }
+
+/* the brush on a layer (clipped to it): rock, snow, fields, fences. Lines only: no round dabs (at a zoomed camera a dab of two texels was a ball) */
+function strokes(c,tex,o){ const {W,H,top,Yp,rnd}=o, sc0=W/4096;
   const each=(count,fn)=>{ for(let n=0;n<count;n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), d=rnd(); fn(x,t0+d*d*(H-t0)*0.9,d,t0); } };
-  const crest=(step,fn)=>{ for(let x=0;x<W;x+=step){ const i=x|0, t0=Yp(top[i]); fn(x,t0,i); } };
-  const sc0=W/4096;
   switch(tex){
-  case"blue": case"gold": { /* soft hills of grass: patches of straw and green, a few thin dark lines of fences and gullies; oaks come with "oak" */
-    each(Math.round(900*sc0*per),(x,y,d)=>{ const w=(6+rnd()*26)*sc0*(0.5+d), hh2=w*0.12*(1+d); c.fillStyle=css(rnd()<0.5?o.lite:o.mid,0.16+0.12*rnd()); c.beginPath(); c.ellipse(x,y,w,hh2,0,0,TAU); c.fill(); });
-    each(Math.round(260*sc0*per),(x,y,d)=>{ c.strokeStyle=css(o.dark,0.18+0.14*rnd()); c.lineWidth=1; c.beginPath(); const l=(5+rnd()*18)*sc0; c.moveTo(x,y); c.lineTo(x+l,y+(rnd()-0.5)*1.5); c.stroke(); });
-    break; }
+  case"blue": case"gold": { each(Math.round(200*sc0),(x,y)=>{ c.strokeStyle=css(o.dark,0.14+0.12*rnd()); c.lineWidth=1; c.beginPath(); const l=(5+rnd()*18)*sc0; c.moveTo(x,y); c.lineTo(x+l,y+(rnd()-0.5)*1.5); c.stroke(); }); break; }   /* (fences and gullies) */
   case"rockdry": case"alpine": { /* spurs and gullies run down from the crest, slanting away from it; the sunlit side of each is lit, the other dark */
-    for(let n=0;n<Math.round(4200*sc0*per);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), sl=top[(i+4)%W]-top[(i-4+W)%W], dep=H-t0; if(dep<4) continue; const y=t0+rnd()*rnd()*dep*0.9, len=(4+rnd()*Math.min(40,dep*0.8)), dx=(sl>0?-1:1)*(0.12+0.5*rnd())*len*(1+vnoise(x*0.02,o.li)), lit=(sl<0)===(o.li%2===0);
-      c.strokeStyle=lit?css(o.lite,0.22+0.22*rnd()):css(o.dark,0.28+0.30*rnd()); c.lineWidth=(1.2+rnd()*3.6)*sc0; c.beginPath(); c.moveTo(x,y); c.lineTo(x+dx,y+len); c.stroke(); }
-    each(Math.round(700*sc0),(x,y,d)=>{ blob(c,x,y,(1.4+rnd()*4)*sc0,(0.7+rnd()*1.8)*sc0,rnd()<0.5?o.leaf:o.dark); });
-    if(tex==="alpine"){ crest(1,(x,t0,i)=>{ const hgt=(H-t0), sn=sstep(0.55,0.7,vnoise(x*0.011+o.li,5.5)+(top[i]/o.hl-0.5)*0.6); if(sn>0&&hgt>8){ c.fillStyle="rgba(236,238,246,"+(0.8*sn*(1-o.k*0.5))+")"; c.fillRect(x,t0,1,hgt*0.18*sn*(0.4+vnoise(x*0.09,1.7))); } }); }
-    break; }
-  case"scrub": case"scrubpine": case"sage": {
-    each(Math.round(1100*sc0*per),(x,y,d)=>{ const w=(2+rnd()*6)*sc0*(0.5+d); blob(c,x,y,w,w*0.5,rnd()<0.6?o.mid:o.leaf,rnd()<0.4?o.lite:null); });
-    if(tex==="scrubpine") crest(3,(x,t0)=>{ if(rnd()<0.3) pine(c,x,t0+2,(5+rnd()*9)*sc0,o.fir,o.firL); });
-    break; }
-  case"pines": case"fir": {
-    const dense=tex==="fir"?1:0.7;
-    each(Math.round(2200*sc0*per*dense),(x,y,d)=>{ pine(c,x,y+4*sc0,(5+rnd()*10)*sc0*(0.6+d*0.6),rnd()<0.5?o.fir:o.mid,rnd()<0.5?o.firL:o.fir); });
-    crest(1.4,(x,t0)=>{ if(rnd()<0.55) pine(c,x,t0+3,(5+rnd()*13)*sc0,o.fir,o.firL); });
-    break; }
-  case"leaf": case"mixed": {
-    const tones=[o.leaf,mx(o.leaf,o.dark,0.5),mx(o.leaf,o.lite,0.28),mx(o.leaf,[70,100,110],0.3)];
-    each(Math.round(2600*sc0*per),(x,y,d)=>{ const r=(3+rnd()*8)*sc0*(0.6+d*0.6), col=tones[(rnd()*4)|0]; blob(c,x,y,r,r*0.85,col,rnd()<0.6?o.leafL:null); });
-    for(let n=0;n<Math.round(46*sc0);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), y=t0+(0.25+0.6*rnd())*(H-t0), w=(14+rnd()*60)*sc0, h=2+rnd()*5; c.fillStyle=css(rnd()<0.6?o.lush:o.straw,0.5+0.25*rnd()); c.fillRect(x,y,w,h); c.fillStyle=css(o.dark,0.45); c.fillRect(x,y+h,w,1); }
-    crest(2,(x,t0)=>{ if(rnd()<0.85){ const r=(2.5+rnd()*5.5)*sc0; blob(c,x,t0+r*0.25,r,r*0.9,rnd()<0.4?o.dark:tones[(rnd()*4)|0],o.leafL); } });
-    if(tex==="mixed") each(Math.round(260*sc0),(x,y)=>pine(c,x,y+4,(6+rnd()*8)*sc0,o.fir,o.firL));
-    break; }
-  case"treeline": case"pinewall": case"postoak": {
-    crest(1.6,(x,t0)=>{ const r=(2.5+rnd()*5.5)*sc0; if(tex==="pinewall"&&rnd()<0.6) pine(c,x,t0+4,(8+rnd()*10)*sc0,o.fir,o.firL); else blob(c,x,t0+r*0.35,r,r*(0.8+0.3*rnd()),rnd()<0.45?o.dark:o.leaf,o.leafL); });
-    each(Math.round(900*sc0*per),(x,y,d)=>{ const r=(2+rnd()*5)*sc0; blob(c,x,y,r,r*0.8,rnd()<0.5?o.dark:o.leaf,o.leafL); });
-    if(tex==="postoak") each(Math.round(380*sc0),(x,y,d)=>{ const r=(2+rnd()*3.5)*sc0; blob(c,x,y,r,r*0.7,o.dark,o.leaf); });
+    for(let n=0;n<Math.round(3400*sc0*(o.lo?1:1.5));n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), sl=top[(i+4)%W]-top[(i-4+W)%W], dep=H-t0; if(dep<4) continue; const y=t0+rnd()*rnd()*dep*0.9, len=(4+rnd()*Math.min(40,dep*0.8)), dx=(sl>0?-1:1)*(0.12+0.5*rnd())*len*(1+vnoise(x*0.02,o.li)), lit=(sl<0)===(o.li%2===0);
+      c.strokeStyle=lit?css(o.lite,0.18+0.18*rnd()):css(o.dark,0.24+0.26*rnd()); c.lineWidth=(1.2+rnd()*3.0)*sc0; c.beginPath(); c.moveTo(x,y); c.lineTo(x+dx,y+len); c.stroke(); }
+    if(tex==="alpine") for(let x=0;x<W;x++){ const t0=Yp(top[x]), hgt=(H-t0), sn=sstep(0.55,0.7,vnoise(x*0.011+o.li,5.5)+(top[x]/o.hl-0.5)*0.6); if(sn>0&&hgt>8){ c.fillStyle="rgba(236,238,246,"+(0.8*sn*(1-o.k*0.5))+")"; c.fillRect(x,t0-1,1,hgt*0.18*sn*(0.4+vnoise(x*0.09,1.7))+1); } }
     break; }
   case"fields": { /* strips of crops and pasture lying on a gentle land, hedgerows between */
     for(let n=0;n<Math.round(260*sc0);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), y=t0+rnd()*(H-t0)*0.95, w=(14+rnd()*60)*sc0, hh2=1+rnd()*3.2, k=rnd(), col=k<0.3?o.lush:k<0.55?o.straw:k<0.75?mx(o.grass,o.lite,0.4):mx(o.lush,o.dark,0.25); c.fillStyle=css(col,0.5+0.3*rnd()); c.fillRect(x,y,w,hh2); if(rnd()<0.3){ c.fillStyle=css(o.dark,0.5); c.fillRect(x,y+hh2,w,0.8); } }
-    crest(2,(x,t0)=>{ if(rnd()<0.5){ const r=(2+rnd()*4)*sc0; blob(c,x,t0+r*0.3,r,r*0.8,o.leaf,o.leafL); } });
     break; }
-  }
-}
-function pine(c,x,y,h,col,lcol){ const w=h*0.34; c.fillStyle=css(col); c.beginPath(); c.moveTo(x,y-h); c.lineTo(x+w,y); c.lineTo(x-w,y); c.closePath(); c.fill(); c.fillStyle=css(lcol,0.35); c.beginPath(); c.moveTo(x,y-h); c.lineTo(x+w*0.7,y-h*0.1); c.lineTo(x+w*0.05,y-h*0.1); c.closePath(); c.fill(); }
+  } }
+function blob(c,x,y,w,h,col,lcol){ c.fillStyle=css(col); c.beginPath(); c.ellipse(x,y,w,h,0,0,TAU); c.fill(); if(lcol){ c.fillStyle=css(lcol,0.6); c.beginPath(); c.ellipse(x-w*0.22,y-h*0.3,w*0.6,h*0.55,0,0,TAU); c.fill(); } }
+
+/* the crowns (the shader's small picture, repeated round the ring): DT.w x DT.h metres. R = the light of broad-leaved crowns (0.5 = as painted), G = the same for firs
+   (round 1: how far they stand up over the crest is skyTex now). Rows of crowns 3 to 4 m apart overlap as the trees up a far slope do (the nearer row in front); one crown about every 8 m, each +-15 %
+   lighter or darker than its neighbour, lit on top, darker below, dark between; firs are spires 3.4 to 5.6 m wide, lit on one side, their branches in tiers */
+const DT={w:204.8,h:102.4};
+function crownTex(lo,seed){ const W=lo?256:512, H=W>>1, sx=W/DT.w, sy=H/DT.h, R=rngf(seed), n=W*H, Lb=new Float32Array(n).fill(0.62), Gb=new Float32Array(n), Db=new Float32Array(n).fill(-1e9), Lc=new Float32Array(n).fill(0.62), Gc=new Float32Array(n), Dc=new Float32Array(n).fill(-1e9);
+  const c1=R()*6.3, c2=R()*6.3, clump=(u,v)=>1+0.07*Math.sin(TAU*(3*u+v)+c1)+0.05*Math.sin(TAU*(5*u-2*v)+c2);   /* (review 3, round 1: lighter and darker clumps of 30 to 70 m: the slope was one even stipple) */
+  const pw=Math.round(DT.w*1.7), ph=Math.round(DT.h*1.7), lf=(x,y)=>0.92+0.16*hash2(((Math.floor(x*1.7)%pw)+pw)%pw,((Math.floor(y*1.7)%ph)+ph)%ph);   /* (clusters of leaves, about 0.6 m; they repeat with the picture) */
+  const put=(Ls,Gs,Ds,cy,x0,x1,ya,yb,fn)=>{ for(let k=-1;k<=1;k++){ const oy=k*DT.h, py0=Math.max(0,Math.floor((ya+oy)*sy)), py1=Math.min(H-1,Math.ceil((yb+oy)*sy)); if(py0>py1) continue;
+      for(let py=py0;py<=py1;py++){ const my=(py+0.5)/sy-oy; for(let px=Math.floor(x0*sx);px<=Math.ceil(x1*sx);px++){ const q=py*W+((px%W)+W)%W; if(cy+oy<=Ds[q]) continue; const r=fn((px+0.5)/sx,my); if(!r) continue; Ls[q]=r[0]; Gs[q]=r[1]; Ds[q]=cy+oy; } } } };
+  /* (the rows and the crowns in a row are spaced to close on themselves: the picture repeats with no seam) */
+  const nyb=Math.round(DT.h/3.5), nxb=Math.round(DT.w/8);
+  for(let k=0;k<nyb;k++){ const y=(k+0.5)*DT.h/nyb+(R()-0.5)*1.0, x0=R()*DT.w;   /* broad-leaved: oaks, maples; one about every 8 m */
+    for(let j=0;j<nxb;j++){ const sp=DT.w/nxb, r=sp*0.5*(0.72+R()*0.8), rv=r*(0.58+R()*0.22), lum=(1+(R()*2-1)*0.15)*clump(j/nxb,k/nyb), cx=x0+(j+0.5)*sp+(R()-0.5)*sp*0.3, cy=y+(R()-0.5)*0.9, lob=[[0,0,1]], nl=2+(R()*3|0);
+      for(let q=0;q<nl;q++){ const a=(R()-0.5)*2.6, s=0.42+R()*0.26; lob.push([Math.sin(a)*r*(1-s)*0.95,-Math.cos(a)*rv*(1-s)*0.75,s]); }
+      put(Lb,Gb,Db,cy,cx-r*1.3,cx+r*1.3,cy-rv*1.35,cy+rv*1.05,(px,py)=>{ let qm=9; for(const l of lob){ const dx=(px-cx-l[0])/(r*l[2]), dy=(py-cy-l[1])/(rv*l[2]), q=dx*dx+dy*dy; if(q<qm) qm=q; }
+        if(qm>=1) return null; const dm=Math.sqrt(1-qm), t=clamp((py-(cy-rv*1.2))/(2.2*rv),0,1); return [lum*(1.20-0.42*t)*(0.86+0.14*dm)*lf(px,py),dm]; }); } }
+  const nyc=Math.round(DT.h/2.9), nxc=Math.round(DT.w/5.2);
+  for(let k=0;k<nyc;k++){ const y=(k+0.5)*DT.h/nyc+(R()-0.5)*0.9, x0=R()*DT.w;   /* firs and pines, about every 5 m */
+    for(let j=0;j<nxc;j++){ const sp=DT.w/nxc, hw=sp*0.5*(0.85+R()*0.35), ht=hw*(3.2+R()*1.8), lum=1+(R()*2-1)*0.15, cx=x0+(j+0.5)*sp+(R()-0.5)*sp*0.3, cy=y+(R()-0.5)*0.9, ay=cy-ht, ph=R()*6.3;
+      put(Lc,Gc,Dc,cy,cx-hw-0.3,cx+hw+0.3,ay,cy+0.8,(px,py)=>{ const t=(py-ay)/ht; if(t<0||t>1.12) return null; const w=hw*Math.min(1,t)*(0.9+0.1*Math.sin(py*5.0+ph))+0.12, dx=(px-cx)/w; if(dx<=-1||dx>=1) return null;
+        const tier=0.88+0.12*Math.cos((py-ay)*4.4+Math.abs(dx)*2.2+ph); return [lum*(dx<0?1.10:0.84)*(1.10-0.28*t)*tier*lf(px,py),(1-Math.abs(dx))*(1-0.25*t)]; }); } }
+  let mb=0, mc=0; for(let i=0;i<n;i++){ mb+=Lb[i]; mc+=Lc[i]; } mb=n/mb; mc=n/mc;   /* (on average as painted) */
+  const d=new Uint8Array(n*2); for(let i=0;i<n;i++){ d[i*2]=clamp(Lb[i]*mb*0.5,0,1)*255; d[i*2+1]=clamp(Lc[i]*mc*0.5,0,1)*255; }   /* (R: the broad-leaved crowns' light, G: the firs'; the crest's edge has its own profile: skyTex) */
+  const t=new THREE.DataTexture(d,W,H,THREE.RGFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=4; t.flipY=false; t.name="pano-crowns"; t.needsUpdate=true; return t; }
+
+/* the skyline of a wood (review 3, round 1): how far above the painted crest the crowns stand, as a function of the way round only, 2 x DT.w metres before it repeats; R broad-leaved:
+   crowns 5 to 14 m wide (now and then an old one of 18), each a dome, in clumps that rise and fall over 60 to 140 m, a gap now and then, an emergent crown above the rest;
+   G firs: spires 3 to 7 m apart, steep, of many heights. A profile can not leave a crown hanging in the sky or a hole of sky under one, as the old picture's crowns did,
+   and it is finer than they were (0.4 m a texel on the TV, 0.2 m above): the crest was a fence of square stamps at a fixed spacing */
+function skyTex(lo,seed){ const PW=lo?1024:2048, PP=2*DT.w, R=rngf(seed), pB=new Float32Array(PW), pC=new Float32Array(PW), m=PW/PP, ph1=R()*6.3, ph2=R()*6.3, ph3=R()*6.3;
+  const clump=x=>0.5+0.5*(0.55*Math.sin(TAU*3*x/PP+ph1)+0.3*Math.sin(TAU*7*x/PP+ph2)+0.15*Math.sin(TAU*13*x/PP+ph3));
+  const lay=(arr,list,shape)=>{ for(const q of list){ const x0=Math.floor((q.c-q.r*1.6)*m), x1=Math.ceil((q.c+q.r*1.6)*m); for(let px=x0;px<=x1;px++){ const x=(px+0.5)/m, v=shape(q,x); if(v<=0) continue; const k=((px%PW)+PW)%PW; if(v>arr[k]) arr[k]=v; } } };
+  const fit=list=>{ const end=list.length?list[list.length-1].e:PP, f=PP/end; for(const q of list){ q.c*=f; q.r*=f; } return list; };   /* (stretched to close on itself) */
+  { const L=[]; let x=0; while(x<PP*0.995){ if(R()<0.07){ x+=3+R()*6; continue; } const big=R()<0.06, w=big?14+R()*4:5+9*Math.pow(R(),1.3), c=x+w*0.5, em=R()<0.07?0.22:0, h=Math.min(1,0.5+0.34*clump(c)+0.14*(R()-0.5)+em);
+      L.push({c,r:w*0.5,h,e:x+w*0.78}); x+=w*0.78; }
+    lay(pB,fit(L),(q,xx)=>{ const t=(xx-q.c)/q.r; return t*t<1?q.h-0.36*(1-Math.sqrt(1-t*t)):0; }); }
+  { const L=[]; let x=0; while(x<PP*0.995){ const s=3+4*Math.pow(R(),1.2), c=x+s*0.5, hw=1.5+s*0.32+R()*0.6, em=R()<0.08?0.2:0, h=Math.min(1,0.48+0.36*clump(c+40)+0.18*(R()-0.5)+em);
+      L.push({c,r:hw,h,e:x+s}); x+=s; }
+    lay(pC,fit(L),(q,xx)=>{ const t=Math.abs(xx-q.c)/q.r; return t<1.6?q.h-0.62*Math.pow(t,0.85):0; }); }
+  const d=new Uint8Array(PW*2); for(let i=0;i<PW;i++){ d[i*2]=clamp(pB[i],0,1)*255; d[i*2+1]=clamp(pC[i],0,1)*255; }
+  const t=new THREE.DataTexture(d,PW,1,THREE.RGFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.flipY=false; t.name="pano-sky"; t.needsUpdate=true; return t; }
 
 /* ---------------- what is special: drawn on the two nearest layers ---------------- */
 function extras(c,list,o){ const {W,H,top,Yp,rnd,P,k,hazeC}=o, sc0=W/4096, hz=col=>mx(col,hazeC,k), at=(frac)=>{ const x=((frac%1)+1)%1*W; return [x,Yp(top[x|0])]; };
   for(const e of list){ const r2=rnd;
-   if(e==="oak"){ for(let n=0;n<Math.round(520*sc0);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), y=t0+rnd()*(H-t0)*0.8, w=(1.6+rnd()*3.2)*sc0; c.fillStyle=css(hz(P.dark)); c.beginPath(); c.ellipse(x,y,w,w*0.62,0,0,TAU); c.fill(); c.fillStyle=css(hz(mx(P.leaf,P.dark,0.3)),0.8); c.beginPath(); c.ellipse(x-w*0.2,y-w*0.25,w*0.6,w*0.34,0,0,TAU); c.fill(); } }
+   if(e==="oak"){ /* (review 3: the old oaks are clumps of crowns now, in the cover map: paintPano) */ }
    else if(e==="green"){ for(let n=0;n<Math.round(26*sc0);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), y=t0+(0.15+0.6*rnd())*(H-t0), w=(20+rnd()*70)*sc0, h=2+rnd()*5; const gr=c.createLinearGradient(x,y,x+w,y); gr.addColorStop(0,css(hz(P.lush),0)); gr.addColorStop(0.2,css(hz(P.lush),0.6)); gr.addColorStop(0.8,css(hz(mx(P.lush,P.lite,0.2)),0.6)); gr.addColorStop(1,css(hz(P.lush),0)); c.fillStyle=gr; c.fillRect(x,y,w,h); } }
    else if(e==="camp"){ for(let n=0;n<3;n++){ const x0=rnd()*W, i0=x0|0, y0=Yp(top[i0])+(H-Yp(top[i0]))*(0.25+0.35*rnd()), len=Math.round((40+rnd()*60)*sc0); for(let m=0;m<len;m+=2.2*sc0){ const x=x0+m, j=(x|0)%W, yy=y0+ (rnd()-0.5)*3+ (n*5)%3*2; const col=rnd()<0.55?[236,236,232]:rnd()<0.5?[190,60,50]:[60,80,120]; c.fillStyle=css(hz(col),0.9); const w=(1.4+rnd()*1.6)*sc0; c.fillRect(x,yy,w,Math.max(1,w*0.7)); } } }
    else if(e==="mound"){ for(let n=0;n<5;n++){ const x=rnd()*W, i=x|0, y=Yp(top[i])+(H-Yp(top[i]))*(0.3+0.3*rnd()), w=(8+rnd()*18)*sc0; c.fillStyle=css(hz([128,120,108])); c.beginPath(); c.ellipse(x,y,w,w*0.24,0,PI,TAU); c.fill(); c.fillStyle=css(hz([170,160,142]),0.6); c.beginPath(); c.ellipse(x-w*0.25,y,w*0.5,w*0.14,0,PI,TAU); c.fill(); } }
@@ -168,16 +246,38 @@ function extras(c,list,o){ const {W,H,top,Yp,rnd,P,k,hazeC}=o, sc0=W/4096, hz=co
    else if(e==="lake"){ for(let n=0;n<3;n++){ const x=rnd()*W, i=x|0, y=Yp(top[i])+(H-Yp(top[i]))*(0.55+0.3*rnd()), w=(16+rnd()*40)*sc0; c.fillStyle=css(mx(hz([110,140,166]),hazeC,0.3),0.7); c.fillRect(x,y,w,1.8); } }
   } }
 
-/* ---------------- the mesh: a ring of 96 quads, one draw call ---------------- */
-export function panoMesh(G,V,key,hor,opt){ const R=2000, cv=paintPano(V,key,Object.assign({R,hor:fromLin(hor)},opt)), U=cv.userData, N=96, P=[], T=[], I=[];
-  /* the picture's x runs with the angle a = 0..2PI round the course (east, then south): the mesh's vertices follow it */
-  for(let i=0;i<=N;i++){ const a=i/N*TAU, x=G.cx+Math.cos(a)*R, z=G.cz+Math.sin(a)*R; P.push(x,U.base,z,x,U.ymax,z); T.push(i/N,1,i/N,0); if(i<N){ const b=i*2; I.push(b,b+2,b+1,b+1,b+2,b+3); } }
-  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(T,2)); g.setIndex(I);
-  /* (r3d-out-meadow: the painting goes to the GPU as data, not as a canvas: the quality code shrinks every canvas to the tier's size, and on the TV that left the far country 512 x 8 pixels round the whole
-     horizon, a smear. 2048 wide on the TV (0.4 MB), 4096 elsewhere. Above the ridge the clear texels take the colour below them, so the ridge has no dark seam in the small mip levels) */
-  const W=U.W, H=U.H, d=new Uint8Array(cv.getContext("2d").getImageData(0,0,W,H).data.buffer); for(let i=0;i<W;i++){ let l=-1; for(let j=H-1;j>=0;j--){ const k=(j*W+i)*4; if(d[k+3]>24) l=k; else if(l>=0){ d[k]=d[l]; d[k+1]=d[l+1]; d[k+2]=d[l+2]; } } }
-  const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.flipY=false; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=4; t.name="pano"; t.premultiplyAlpha=false; t.needsUpdate=true; cv.width=cv.height=1;
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false})); m.name="ridges"; m.frustumCulled=false; m.renderOrder=-4; m.userData.foot=[0,1,2].map(i=>Math.pow(U.foot[i]/255,2.2)); return m; }
+/* ---------------- the mesh: a ring of 96 quads for every layer, far to near, one draw call ---------------- */
+/* the colour data of the picture with the crest's distance in alpha (0.5 on the crest, PANO.ramp metres to 0 above it and 1 below); the rows between the bands are clear above and opaque below */
+export function panoAlpha(cv){ const U=cv.userData, W=U.W, d=new Uint8Array(cv.getContext("2d").getImageData(0,0,W,U.TH).data.buffer), RA=PANO.ramp, k=255/(2*RA);
+  for(const b of U.bands){ const top=b.top;
+    for(let r=-PANO.pad;r<b.H+PANO.pad;r++){ const y=b.y0+r; if(y<0||y>=U.TH) continue; const h=U.base+(b.H-r-0.5)*U.mpp, o=y*W*4;
+      if(r<0){ if(r>=-2) for(let i=0;i<W;i++) d[o+i*4+3]=0; continue; } if(r>=b.H){ if(r<b.H+2) for(let i=0;i<W;i++) d[o+i*4+3]=255; continue; }
+      for(let i=0;i<W;i++){ const a=127.5+(top[i]-h)*k; d[o+i*4+3]=a<0?0:a>255?255:a; } } }
+  return d; }
+/* the shader (after the picture is read): the crowns' light on the woods, and the crest moved up over every crown and down in the gaps, then cut one pixel wide */
+const PANO_FS="{ vec4 mxD=texture2D(uDet,vDUv.xy), mxC=texture2D(uCov,vMapUv), mxS=texture2D(uSky,vec2(vDUv.x*0.5,0.5));\n"+
+ "  diffuseColor.rgb*=max(0.0,1.0+(mxD.r*2.0-1.0)*mxC.r+(mxD.g*2.0-1.0)*mxC.g);\n"+
+ "  float mxE=diffuseColor.a+(mix(mxS.r,mxS.g,mxC.b)-0.45)*mxC.a*0.6;\n"+
+ "  diffuseColor.a=clamp((mxE-0.5)/max(fwidth(mxE),1e-4)+0.5,0.0,1.0); }\nvec3 mxPre=diffuseColor.rgb;\n";
+/* after the far air (r3d-world.js keepFar: the hue of the sky's foot, 45 to 67 %, at the land's own brightness): the nearer ridges keep some of their own green (vDUv.z: 0.62 the nearest,
+   0.42 the next, 0.1 and 0 the far ones; round 1: the fields of the middle layer were grey blocks like banks of mist), so the haze grows with the distance instead of one teal wall (review 3) */
+const PANO_KEEP="{ float mxLa=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), mxLp=max(dot(mxPre,vec3(0.2126,0.7152,0.0722)),1e-4); diffuseColor.rgb=mix(diffuseColor.rgb,mxPre*(mxLa/mxLp),vDUv.z); }\n#include <color_fragment>";
+function panoLook(sh,m){ sh.uniforms.uDet={value:m.mxDet}; sh.uniforms.uCov={value:m.mxCov}; sh.uniforms.uSky={value:m.mxSky};
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 dUv;\nvarying vec3 vDUv;").replace("#include <uv_vertex>","#include <uv_vertex>\nvDUv=dUv;");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uDet; uniform sampler2D uCov; uniform sampler2D uSky; varying vec3 vDUv;").replace("#include <map_fragment>","#include <map_fragment>\n"+PANO_FS).replace("#include <color_fragment>",PANO_KEEP); }
+export function panoMesh(G,V,key,hor,opt){ const R=2000, cv=paintPano(V,key,Object.assign({R,hor:fromLin(hor)},opt)), U=cv.userData, W=U.W, TH=U.TH, N=96, P=[], T=[], D=[], I=[], nb=U.bands.length;
+  /* the picture's x runs with the angle a = 0..2PI round the course (east, then south): the mesh's vertices follow it. dUv: the crowns, in metres (smaller on the farther layers) */
+  U.bands.forEach((b,j)=>{ const o=P.length/3, s=[1,1.7,2.6,3.4][nb-1-j], sz=(TEXK[b.tex]||TEXK.leaf).sz||1, nu=Math.max(1,Math.round(TAU*R/DT.w*s/sz)), sv=(b.ymax-U.base)/DT.h*s/sz, of=(j*0.383)%1, kp=[0.62,0.42,0.1,0][nb-1-j];
+    for(let i=0;i<=N;i++){ const a=i/N*TAU, x=G.cx+Math.cos(a)*R, z=G.cz+Math.sin(a)*R; P.push(x,U.base,z,x,b.ymax,z); T.push(i/N,(b.y0+b.H)/TH,i/N,b.y0/TH); D.push(i/N*nu+of,0,kp,i/N*nu+of,-sv,kp); if(i<N){ const q=o+i*2; I.push(q,q+2,q+1,q+1,q+2,q+3); } } });
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(T,2)); g.setAttribute("dUv",new THREE.Float32BufferAttribute(D,3)); g.setIndex(I);
+  /* (r3d-out-meadow: the painting goes to the GPU as data, not as a canvas: the quality code shrinks every canvas to the tier's size. 2048 wide on the TV, 4096 elsewhere) */
+  const d=panoAlpha(cv), t=new THREE.DataTexture(d,W,TH,THREE.RGBAFormat); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.flipY=false; t.generateMipmaps=false; t.minFilter=THREE.LinearFilter; t.magFilter=THREE.LinearFilter; t.name="pano"; t.premultiplyAlpha=false; t.userData.mxOwn=1; t.needsUpdate=true;
+  const ct=new THREE.DataTexture(new Uint8Array(U.cov.buffer),U.CW,U.CH,THREE.RGBAFormat); ct.colorSpace=THREE.NoColorSpace; ct.wrapS=THREE.RepeatWrapping; ct.wrapT=THREE.ClampToEdgeWrapping; ct.flipY=false; ct.generateMipmaps=false; ct.minFilter=THREE.LinearFilter; ct.magFilter=THREE.LinearFilter; ct.name="pano-cover"; ct.needsUpdate=true;
+  /* (no mipmaps for these two: 2048 texels round the whole ring (4096 above) are always drawn larger than they are, three screen pixels or more to a texel even at the widest lens; a third less memory. The crowns repeat and do shrink: they keep theirs) */
+  cv.width=cv.height=1;
+  const mat=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false}); mat.mxDet=crownTex(!!opt.lo,hashS(key+"|crowns")); mat.mxCov=ct; mat.mxSky=skyTex(!!opt.lo,hashS(key+"|sky"));   /* (as the material's own: r3d-mem.js disposeTree gives them back with it) */
+  mat.onBeforeCompile=sh=>panoLook(sh,mat); mat.customProgramCacheKey=()=>"mx-pano4";
+  const m=new THREE.Mesh(g,mat); m.name="ridges"; m.frustumCulled=false; m.renderOrder=-4; m.userData.foot=[0,1,2].map(i=>Math.pow(U.foot[i]/255,2.2)); m.userData.mxFar=sh=>panoLook(sh,mat); return m; }   /* (r3d-world.js keepFar puts the far air on it and calls mxFar for the rest) */
 
 /* ---------------- the patchwork of the fields: big soft patches, never a pattern ----------------
    returns the vertex colour multiplier (r, g, b around 1) at (x, z); far = how far out (0 near the track .. 1 beyond 100 m) */

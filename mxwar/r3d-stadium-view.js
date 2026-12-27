@@ -24,9 +24,15 @@ function mountains(x,x0,y0,w,h,R,o){
   if(o.snow){ x.fillStyle="rgba(170,186,220,0.55)"; x.beginPath(); pts.forEach((p,i)=>{ if(p[1]<base-h*(o.lo||0.35)-h*(o.amp||0.5)*0.8){ x.fillRect(p[0],p[1],6,Math.min(18,(base-p[1])*0.2)); } }); }
   if(o.lights){ for(let i=0;i<o.lights*3;i++){ const px=x0+R()*w, py=base-R()*h*0.28; x.fillStyle=R()<0.7?"#ffd9a0":"#bcd4ff"; x.globalAlpha=0.5+R()*0.5; x.fillRect(px,py,3,3); } x.globalAlpha=1; }
 }
-function palms(x,x0,y0,w,h,R,n,H){   /* (the crowns where they were; the trunks now stand down to 90 % of the whole strip (H): no sky under any trunk; the hills and the skyline are drawn after them and cover their feet) */
-  x.strokeStyle="#07090f"; x.fillStyle="#07090f"; for(let i=0;i<n;i++){ const px=x0+R()*w, ph=h*(0.45+R()*0.5), lean=(R()-0.5)*ph*0.18; x.lineWidth=4+R()*3; const by=H?y0+H*0.9:y0+h; x.beginPath(); x.moveTo(px,by); x.quadraticCurveTo(px+lean*0.4,(by+y0+h-ph)/2,px+lean,y0+h-ph); x.stroke();
-    const tx=px+lean, ty=y0+h-ph; x.lineWidth=3.2; for(let k=0;k<13;k++){ const a=-Math.PI*0.95+k*Math.PI*1.9/12, l=ph*(0.30+R()*0.12); x.beginPath(); x.moveTo(tx,ty); x.quadraticCurveTo(tx+Math.cos(a)*l*0.6,ty+Math.sin(a)*l*0.6-l*0.2,tx+Math.cos(a)*l,ty+Math.sin(a)*l*0.8+l*0.32); x.stroke(); } }
+/* palms: they stand on the ground (the strip's foot), 12 to 20 m tall above it, a thin curved trunk and a crown of drooping fronds 3 to 5 m long
+   (horizon team, review 3: their feet were half way up the strip, 40 m in the air over the city, and they were 20 to 42 m tall; VERDICT-3b's repair, the trunks run down behind the hills,
+   wanted the same: no sky under any trunk. Standing on the foot they are in front of the hills, as a palm 330 m out is: they are drawn last, after the air over the far city
+   (viewParts: front), so they stand dark against the hazy foot of the hills instead of melting into it; only in the middle of the strip, which does not melt into the sky) */
+const FAR_MPP=89/384;   /* (metres per row of the far strip: it is 89 m tall, y -4 to 85 at 330 m out, over 384 rows; as many metres per column) */
+function palms(x,x0,y0,w,h,R,n){
+  x.strokeStyle="#07090f"; x.fillStyle="#07090f"; x.lineCap="round"; const base=y0+h;
+  for(let i=0;i<n;i++){ const px=x0+w*(0.18+R()*0.64), ph=(15.5+R()*8)/FAR_MPP, lean=(R()-0.5)*ph*0.16, tx=px+lean, ty=base-ph; x.lineWidth=2+R()*1.2; x.beginPath(); x.moveTo(px,base); x.quadraticCurveTo(px+lean*0.2,base-ph*0.55,tx,ty); x.stroke();
+    const nf=9+Math.floor(R()*5); x.lineWidth=2.2; for(let k=0;k<nf;k++){ const a=-Math.PI*0.95+k*Math.PI*1.9/(nf-1)+(R()-0.5)*0.2, l=(3.2+R()*1.8)/FAR_MPP; x.beginPath(); x.moveTo(tx,ty); x.quadraticCurveTo(tx+Math.cos(a)*l*0.6,ty+Math.sin(a)*l*0.5-l*0.28,tx+Math.cos(a)*l,ty+Math.sin(a)*l*0.6+l*0.3); x.stroke(); } }
 }
 function trees(x,x0,y0,w,h,R,col){
   x.fillStyle=col||"#070a10"; let px=x0; while(px<x0+w){ const tw=10+R()*28, th=h*(0.35+R()*0.65); x.beginPath(); x.moveTo(px,y0+h); x.lineTo(px+tw/2,y0+h-th); x.lineTo(px+tw,y0+h); x.fill(); px+=tw*0.55; }
@@ -69,8 +75,8 @@ const LAYERS={
   nyc:    {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:80,hmax:0.95,pow:1.3})},
   pgh:    {far:(x,r,R)=>{ mountains(x,r.x,r.y,r.w,r.h,R,{f:3,amp:0.35,lo:0.2,jag:0.04,col:"#0a0f1a",lights:60}); skyline(x,r.x+r.w*0.2,r.y,r.w*0.6,r.h,R,{n:30,hmax:0.8}); }},
   nash:   {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:40,hmax:0.7})},
-  miami:  {far:(x,r,R)=>{ palms(x,r.x,r.y,r.w,r.h*0.5,R,22,r.h); skyline(x,r.x,r.y,r.w,r.h,R,{n:44,hmax:0.6}); }},
-  palms:  {far:(x,r,R)=>{ palms(x,r.x,r.y,r.w,r.h*0.5,R,26,r.h); hills(x,r.x,r.y,r.w,r.h,R); skyline(x,r.x+r.w*0.55,r.y,r.w*0.3,r.h*0.8,R,{n:12,hmax:0.45}); }},
+  miami:  {far:(x,r,R)=>{ skyline(x,r.x,r.y,r.w,r.h,R,{n:44,hmax:0.6}); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,22)},
+  palms:  {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R); skyline(x,r.x+r.w*0.55,r.y,r.w*0.3,r.h*0.8,R,{n:12,hmax:0.45}); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,26)},
   bay:    {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R,{lo:0.22}); skyline(x,r.x,r.y,r.w*0.4,r.h,R,{n:26,hmax:0.8}); water(x,r.x,r.y+r.h*0.78,r.w,r.h*0.22,R); }},
   hills:  {far:(x,r,R)=>hills(x,r.x,r.y,r.w,r.h,R)},
   mesa:   {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R,{lo:0.34,amp:0.4}); skyline(x,r.x+r.w*0.7,r.y,r.w*0.25,r.h,R,{n:10,hmax:0.4}); }},
@@ -82,10 +88,10 @@ const LAYERS={
   lake:   {far:(x,r,R)=>{ skyline(x,r.x,r.y,r.w*0.45,r.h,R,{n:20,hmax:0.8}); water(x,r.x,r.y+r.h*0.72,r.w,r.h*0.28,R); }},
   woods:  {far:(x,r,R)=>{ trees(x,r.x,r.y,r.w,r.h,R); trees(x,r.x,r.y+r.h*0.4,r.w,r.h*0.6,R,"#0a0e16"); }},
   brick:  {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:40,hmax:0.6}), near:"brick"},
-  rocks:  {far:(x,r,R)=>{ palms(x,r.x,r.y,r.w,r.h*0.4,R,14,r.h); hills(x,r.x,r.y,r.w,r.h,R); }, near:"rocks"},
-  bigA:   {far:(x,r,R)=>{ palms(x,r.x,r.y,r.w,r.h*0.4,R,14,r.h); hills(x,r.x,r.y,r.w,r.h,R); }, near:"bigA"},
+  rocks:  {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,14), near:"rocks"},
+  bigA:   {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,14), near:"bigA"},
   lighthouse:{far:(x,r,R)=>trees(x,r.x,r.y+r.h*0.5,r.w,r.h*0.5,R), near:"lighthouse"},
-  ship:   {far:(x,r,R)=>{ palms(x,r.x,r.y,r.w,r.h*0.4,R,12,r.h); skyline(x,r.x,r.y,r.w,r.h,R,{n:30,hmax:0.5}); }, near:"ship"},
+  ship:   {far:(x,r,R)=>{ skyline(x,r.x,r.y,r.w,r.h,R,{n:30,hmax:0.5}); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,12), near:"ship"},
   cn:     {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:60,hmax:0.8}), near:"cn"},
   window: {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:50,hmax:0.7})}
 };
@@ -103,6 +109,7 @@ export function viewParts(THREE,root,E){
   melt(x,W,far.y-4,far.h+4);
   /* (package 11, review 5: a city far beyond is hazy: the air between lies over its towers, thicker low down, so they read as far away and not as cut-outs) */
   { x.globalCompositeOperation="source-atop"; const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(44,54,78,0.16)"); g.addColorStop(0.7,"rgba(58,68,92,0.30)"); g.addColorStop(1,"rgba(74,82,104,0.44)"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); x.globalCompositeOperation="source-over"; }
+  if(lay.front) lay.front(x,far,R);   /* (horizon team: what stands nearer than the far city, the palms, over its air) */
   /* (package 11, review 3: the night over the city, a band of the atlas (rows 846-890) for a dark backing behind the far strip: through the upper glass the open end showed the sky dome's
      bright blue, a flat royal-blue slab on PC; now a night sky, darkest high up, with the warm grey of the city's light low over its roofs) */
   { const g=x.createLinearGradient(0,846,0,890); g.addColorStop(0,"rgba(7,9,14,0.96)"); g.addColorStop(0.65,"rgba(14,15,22,0.93)"); g.addColorStop(1,"rgba(38,33,38,0.86)"); x.fillStyle=g; x.fillRect(0,844,W,48); melt(x,W,842,52); }
