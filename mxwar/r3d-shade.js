@@ -40,7 +40,10 @@ float cap(vec2 a,vec2 b,float r){ vec2 e=b-a, w=vQ-a; w-=e*clamp(dot(w,e)/(dot(e
 float disc(vec2 c){ vec2 p=vQ-c; float q=sqrt(vW.x*p.x*p.x+2.0*vW.y*p.x*p.y+vW.z*p.y*p.y)+1e-3; return length(p)*(1.0-1.0/q); }
 void main(){
   if(vM>0.5){ /* THE SOFT PATCH (a stadium, sky team): forty banks of light from all round leave one soft dark patch under a bike, a little wider than it: hub to hub, 0.40 m either side, 60 % dark in the middle, fading out over a quarter of a metre */
-    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS; if(a<0.004) discard; gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); return; }
+    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS;
+    /* (review 2: "the bikes seem to hover": under the tyres and the engine, where no lamp reaches, a narrow darker core, hub to hub, 0.10 m either side, soft over 0.15 m) */
+    float c=smoothstep(0.15+0.5*vW.w,-0.06,cap(v0.xy,v0.zw,0.10))*min(0.62,vS*1.05); a=1.0-(1.0-a)*(1.0-c);
+    if(a<0.004) discard; gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); return; }
   float d=min(disc(v0.xy),disc(v0.zw));   /* the wheels */
   d=min(d,min(cap(v1.xy,v1.zw,0.12),cap(v2.xy,v1.zw,0.19))); d=min(d,cap(v2.xy,v1.xy,0.13));   /* seat and tank, engine, side panels */
   d=min(d,min(cap(v0.zw,v1.zw,0.07),cap(v0.xy,v2.xy,0.07)));   /* fork, swingarm */
