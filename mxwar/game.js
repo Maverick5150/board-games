@@ -285,6 +285,7 @@ var nameUI=null;
 function humanNames(n){ var B=BG(); if(!n) return []; if(nameUI&&B&&B.names) return B.names.list(n,nameUI.values()); var a=[]; for(var i=0;i<n;i++) a.push(n===1?"You":"Player "+(i+1)); return a; }
 function bikeOptions(cur){
   var list=A.MODERN.slice(), si=seasonInfo(cfg.sid), D=si&&DATA[si.id];
+  if(D) list=list.filter(function(m){ return D.riders.some(function(r){ return r.bike===m; }); });   /* (facts audit: only makes that raced that season: no GasGas in 1980) */
   if(D) D.riders.forEach(function(r){ if(r.bike&&list.indexOf(r.bike)<0) list.push(r.bike); });
   if(cur&&list.indexOf(cur)<0) list.push(cur);
   return list.map(function(b){ return '<option value="'+esc(b)+'"'+(b===cur?" selected":"")+">"+esc(b)+"</option>"; }).join("");
