@@ -90,7 +90,7 @@ const K=(hex,mt,rg,tint,ao,kind)=>({c:lin(hex),mt:mt,rg:rg,tint:tint||0,ao:ao==n
 export const MAT={
   alu:K("#82868d",0.90,0.38), aluD:K("#6c7078",0.88,0.42), aluB:K("#c4c7cd",0.95,0.26),
   caseM:K("#2c2e33",0.62,0.56), cover:K("#4a4d53",0.80,0.44), cyl:K("#202127",0.55,0.50), head:K("#3c3e45",0.72,0.46),
-  steel:K("#9a9da5",0.92,0.34), exh:K("#8e8b87",0.90,0.30), heat:K("#4d4f7a",0.88,0.32), heatG:K("#9a7a46",0.90,0.30), muff:K("#8c9096",0.72,0.50), capR:K("#2c2e33",0.80,0.44), cap:K("#18191c",0.35,0.42),
+  steel:K("#9a9da5",0.92,0.34), exh:K("#8e8b87",0.90,0.30), heat:K("#4d4f7a",0.88,0.32), heatG:K("#9a7a46",0.90,0.30), muff:K("#83878d",0.84,0.44), capR:K("#2c2e33",0.80,0.44), cap:K("#18191c",0.35,0.42),
   black:K("#111215",0.25,0.55), blackM:K("#0d0e10",0.0,0.82), seat:K("#17181b",0.0,0.82,0,1,5), rubber:K("#0c0c0e",0.0,0.90), tread:K("#1c1a1a",0.0,0.88,0,1,2), side:K("#17171a",0.0,0.84),
   gold:K("#b88f3e",0.92,0.34), upper:K("#8a6a2e",0.72,0.40), forkO:K("#5b5e63",0.80,0.34), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.80,0.42),
   rim:K("#c8cbd2",0.93,0.30), hub:K("#3c3f45",0.85,0.42), spoke:K("#8d9097",0.85,0.42,0,1,1), disc:K("#8a8d92",0.40,0.46), discD:K("#3c3e44",0.8,0.45),
@@ -99,7 +99,7 @@ export const MAT={
   tank:K("#1c1d21",0.0,0.46),   /* brief 116 */
   /* (package 3, the bikes close up: "frame, engine, swing arm and silencer look like one casting of light grey plastic") every metal has its own colour and shine: the frame's spars are tint 3, satin aluminium or the make's painted
      steel (KTM orange, GasGas red, Husqvarna blue: r3d-bike.js frameOf), the swing arm a duller cast alloy, the engine's cases and covers dark magnesium (natural alloy before 2000: MATO below), the rear sprocket dark anodized alloy */
-  frame:{c:[1,1,1],mt:0.90,rg:0.32,tint:3,ao:1,kind:0}, swingA:K("#5d6167",0.84,0.56), sprk:K("#3f4146",0.75,0.50),
+  frame:{c:[1,1,1],mt:0.90,rg:0.32,tint:3,ao:1,kind:0}, swingA:K("#858a90",0.84,0.52), sprk:K("#3f4146",0.75,0.50),
   /* milestone 2 */
   guard:{c:[1,1,1],mt:0.0,rg:0.22,tint:1,ao:1,kind:3}, hose:K("#0f0f11",0.0,0.58), cable:K("#0c0c0e",0.0,0.46), skid:K("#141518",0.05,0.48,0,1,4),
   plateK:K("#1a1a1e",0.0,0.40), plateF:{c:[1,1,1],mt:0.0,rg:0.22,tint:1,ao:1,kind:6}, link:K("#7d7a74",0.88,0.40,0,1,1), linkD:K("#3a3936",0.8,0.5,0,1,1), blurFar:K("#5c5f66",0.55,0.55), outlet:K("#08080a",0.2,0.7)
@@ -114,10 +114,10 @@ export function Builder(){ this.P=[]; this.N=[]; this.C=[]; this.U=[]; this.A=[]
 Builder.prototype.add=function(g,o){
   o=o||{}; const pa=g.attributes.position, na=g.attributes.normal, cnt=pa.count, base=this.P.length/3, m=o.m||_I, flip=m.determinant()<0;
   _nm.getNormalMatrix(m);
-  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0)+64*(o.ctl||0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad;
+  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0)+64*(o.ctl||0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad, cv=o.cv;   /* (package 3: o.cv(x, y, z) = how light the colour is at this point: a flat metal side gets the light and dark of the horizon and the ground it mirrors, at no triangle) */
   for(let i=0;i<cnt;i++){
     _v.fromBufferAttribute(pa,i).applyMatrix4(m); _n.fromBufferAttribute(na,i).applyMatrix3(_nm).normalize();
-    this.P.push(_v.x,_v.y,_v.z); this.N.push(_n.x,_n.y,_n.z); this.C.push(c[0],c[1],c[2]);
+    this.P.push(_v.x,_v.y,_v.z); this.N.push(_n.x,_n.y,_n.z); const ck=cv?cv(_v.x,_v.y,_v.z):1; this.C.push(c[0]*ck,c[1]*ck,c[2]*ck);
     if(uvm==="side") this.U.push((_v.x+1.2)/2.4,0.5+0.5*clamp((_v.y-0.45)/0.75,0,1));
     else if(uvm==="top") this.U.push((_v.x+1.2)/2.4,0.5*clamp(0.5+_v.z*2.6,0,1));
     else this.U.push(0,0);
@@ -316,9 +316,9 @@ function wheelBuild(d,rear){
     for(let i=0;i<nw;i++){ const j=(i+1)%nw, a=i*4, b=j*4; I.push(a,b,a+1,b,b+1,a+1, a+2,a+3,b+2,b+2,a+3,b+3); if(d>=2) I.push(a,a+2,b,b,a+2,b+2, a+1,b+1,a+3,b+1,b+3,a+3); }
     orient(P,I); B.add(makeGeo(P,I),withMat(MAT.disc,{uv:"none",noGrad:true,ctl:7}));   /* (package 3: ctl 7 = bare metal the pads keep clean: the mud barely sticks, r3d-bike.js) */
     /* (the disc's holes: a ring of dark dashes a little inside the rim, on both faces) */
-    { const nh=d>=2?24:12, HP=[], HI=[], r0=R-0.0225, r1=R-0.0105; for(const sz of (d>=2?[-1,1]:[zs])) for(let i=0;i<nh;i++){ const t0=(i+0.12)/nh*TAU, t1=(i+0.62)/nh*TAU, b=HP.length/3, z=zd+sz*0.0027;
+    { const nh=d>=2?24:12, HP=[], HI=[], r0=R-0.0225, r1=R-0.0105; for(const sz of [zs,-zs]){ const nk=sz===zs||d>=2?nh:(TV?6:12); for(let i=0;i<nk;i++){ const t0=(i+0.12)/nk*TAU, t1=(i+0.62)/nk*TAU, b=HP.length/3, z=zd+sz*0.0027;
         HP.push(Math.cos(t0)*r0,Math.sin(t0)*r0,z,Math.cos(t1)*r0,Math.sin(t1)*r0,z,Math.cos(t1)*r1,Math.sin(t1)*r1,z,Math.cos(t0)*r1,Math.sin(t0)*r1,z);
-        if(sz>0) HI.push(b,b+2,b+1,b,b+3,b+2); else HI.push(b,b+1,b+2,b,b+2,b+3); }   /* (package 3: each face's dashes now face out from it: they faced the disc and were never drawn) */
+        if(sz>0) HI.push(b,b+2,b+1,b,b+3,b+2); else HI.push(b,b+1,b+2,b,b+2,b+3); } }   /* (package 3: each face's dashes now face out from it: they faced the disc and were never drawn; the inner face has its own, coarser on the TV: from the other side the disc was a plain washer) */
       const hg=new THREE.BufferGeometry(); hg.setAttribute("position",new THREE.Float32BufferAttribute(HP,3)); hg.setIndex(HI); hg.computeVertexNormals(); B.add(hg,withMat(MAT.discD,{uv:"none",noGrad:true})); }
     /* the carrier's arms from the hub's flange to the band (the middle bikes: flat strips on the outer face) */
     const na=rear?5:6, a0=0.040, a1=rIn+0.004, al=a1-a0;
@@ -549,7 +549,7 @@ function swingBuild(d){
   const st=[[0.0,0.085],[0.12,0.075],[0.30,0.058],[0.46,0.050],[0.545,0.062],[L+0.012,0.056]];
   const arm=(sd)=>{ if(TV) return boxLoft(st.map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2]));
     const n=8, sec=[]; st.forEach(p=>sec.push(superSec(-p[0],sd*0.088,0,0.0165,p[1]/2,4,n,0.5))); return loft(smoothSecs(sec,S(d,2,1,1)),{}); };   /* (package 3: the points half a step round, so the sides, the top and the bottom are flat and the corners chamfered: it was an octagon, a round rod to the eye) */
-  B.add(arm(1),withMat(MAT.swingA,{ao:0.95,uv:"none"})); B.add(arm(-1),withMat(MAT.swingA,{ao:0.95,uv:"none"}));   /* (package 3: cast alloy, duller than the frame's spars) */
+  const acv=TV?(x,y)=>y>0?1.25:0.70:null; B.add(arm(1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv})); B.add(arm(-1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv}));   /* (package 3: cast alloy, duller than the frame's spars) */
   B.add(rod(V(-0.065,0.0,-0.09),V(-0.065,0.0,0.09),0.016,0.016,8),withMat(MAT.swingA,{ao:0.8,uv:"none"}));                                  /* the cross brace near the pivot */
   if(d>=2) B.add(rod(V(-0.45,0.0,-0.09),V(-0.45,0.0,0.09),0.0125,0.0125,6),withMat(MAT.swingA,{ao:0.8,uv:"none"}));
   /* the axle blocks and chain adjusters at the wheel end */
@@ -588,7 +588,7 @@ function shockBuild(d){
   const B=new Builder(), L=SHOCK_L, Y=y=>y/L;
   /* parts are built in real metres along y then squashed by 1/L so a bone() of length L is the real shock */
   const sq=new THREE.Matrix4().makeScale(1,1/L,1);
-  const put=(g,mat,m)=>{ const mm=m?sq.clone().multiply(m):sq.clone(); B.add(g,withMat(mat,{m:mm,uv:"none",noGrad:true})); };
+  const put=(g,mat,m,cv)=>{ const mm=m?sq.clone().multiply(m):sq.clone(); B.add(g,withMat(mat,{m:mm,uv:"none",noGrad:true,cv:cv})); };
   put(cyl(0.020,0.020,0.20,S(d,12,6,5)),MAT.shockB,Tm(0,0.12,0));                                              /* damper body */
   if(d>=2) put(cyl(0.010,0.010,0.30,6),MAT.steel,Tm(0,0.35,0));                                                  /* the shaft */
   put(cyl(0.025,0.025,0.012,S(d,14,7,5)),MAT.gold,Tm(0,0.222,0));                                              /* lower spring seat (adjuster) */
@@ -597,7 +597,7 @@ function shockBuild(d){
     put(cyl(0.021,0.021,0.10,8),MAT.gold,Tm(0.036,0.12,0.0)); }                                         /* the piggyback reservoir */
   /* the coil: ~9 turns of wire, in the accent colour */
   const y0=0.235, y1=L-0.052, Rr=0.0345;
-  if(d<2){ const nr=TV?9:13, rb=[]; for(let k=0;k<=nr;k++) rb.push([k%2?0.0385:0.0300,y0+(y1-y0)*k/nr]); put(lathe(rb,TV?6:8),MAT.spring); return B.geometry(); }
+  if(d<2){ const nr=TV?9:13, rb=[]; for(let k=0;k<=nr;k++) rb.push([k%2?0.0385:0.0300,y0+(y1-y0)*k/nr]); put(lathe(rb,TV?6:8),MAT.spring,null,(x,y,z)=>Math.hypot(x,z)>0.032?0.9:0.10); return B.geometry(); }   /* (package 3: dark between the coils: a white spring was a white lump) */
   const turns=8, per=12, pts=[];
   for(let k=0;k<=turns*per;k++){ const f=k/(turns*per), a=f*turns*TAU; pts.push(V(Math.cos(a)*Rr,y0+(y1-y0)*f,Math.sin(a)*Rr)); }
   B.add(sweep(pts,0.0055,4,{ns:turns*per,per:1}),withMat(MAT.spring,{m:sq.clone(),uv:"none",noGrad:true}));
