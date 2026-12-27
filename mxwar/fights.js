@@ -5,7 +5,7 @@
    WHEN (brief 97 part 1): only between two RIDERS THE COMPUTER PLAYS (a person's own rider never starts one; the "Get him back" choice of brief 96 would open that door and is not built) who BOTH finished the race on their feet,
      with real bad blood (the book's number m, after tonight's reason) and a fresh reason from this very race: one went down in a battle with the other (the race's own record: rivals.js falls) or both were in the first turn's pile.
      Rare: about 1 to 3 in a season that has bad blood, often none, never two in one round, at most K.cap in a season. Decided from the race alone, seeded (the same on a replay), cached in R.ft (a race saved with it replays the same).
-   WHERE: "exit" = after the flag, where they roll home (r3d-fight.js stops them there). (The infield one right after a fall and the pits one are queued: plan.at is the field for them.)
+   WHERE: "exit" = after the flag, where they roll home (r3d-fight.js stops them there). (The infield one right after both went down together is race3d.js fgInfield; the pits one is V.fightNow(a,b,{place:"pits"}), called by a show after the race.)
    THE SETTING is brief 96's "Rough stuff" (G.o.rough: "off" | "clean" | "on"): only "on" brings fights; a season without the key is off = nothing changes. Rivalries must be on (rivals.js).
    THE RULING is number 10's (rough.js): record() hands the fight to MXWar.Rough.ruleFight(G, R, rec) when it exists and keeps what it answers in rec.rule; without it the officials "will look at it" and nothing in the results changes.
    API: K level on plan record learn view phone words seen last why sheet */
@@ -20,7 +20,7 @@ function RG(){ return MX.Rough||req("./rough.js"); }
 
 var K={
   min:0.30,         /* the bad blood (after tonight's reason) from which two men can come to blows */
-  p:0.60,           /* the chance at the lowest line, before his temper; tuned over many seasons (n11\progress.md) */
+  p:0.50,           /* the chance at the lowest line, before his temper; tuned over many seasons (n11\progress.md) */
   tf:[0.55,1.55],   /* the starter's temper: a cool head (100) takes 0.55 of it, a hothead (0) 1.55 */
   cap:3,            /* the most in one season */
   again:0.55,       /* a pair that already came to blows this season: a chance of this much of the other */
@@ -67,7 +67,7 @@ function make(G,R,live){
     var A=G.riders[c.a], B=G.riders[c.b]; if(!A||!B||human(G,c.a)||human(G,c.b)) return;   /* (a person's own rider never starts one) */
     if(c.both){ c.at="infield"; }                  /* (both down together for good: the infield, right after the fall) */
     else if(!fin(R,c.sa)||!fin(R,c.sb)||!soon(R,c.sa,c.sb)) return;                                      /* (otherwise both home on their feet: nobody out of the race, nobody hurt) */
-    var P=V.pair(G,c.a,c.b), m0=P?P.m:0, bump=c.kind==="dn"?(c.out?V.K.out:V.K.dn):V.K.t1, M0=0; if(c.both) bump=Math.max(bump,0.24); var M=Math.min(1,m0+bump*(1-0.5*m0));
+    var P=V.pair(G,c.a,c.b), m0=P?P.m:0, bump=c.kind==="dn"?(c.out?V.K.out:V.K.dn):V.K.t1, M0=0; if(c.both) bump=Math.max(bump,0.30); var M=Math.min(1,m0+bump*(1-0.5*m0));
     if(M<K.min) return;
     var mine=ft.l.filter(function(x){ return x.yr===G.year&&(x.a===c.a&&x.b===c.b||x.a===c.b&&x.b===c.a); }).length;
     c.m=M; c.sc=M*c.w*(mine?K.again:1); cands.push(c); });
@@ -90,7 +90,7 @@ function plan(G,R,live){
 
 /* season.js endRace, BEFORE the race is put away and before the book learns of the race (rivals.js race): the fight is written into the season's list and into the race's record (G.last.fight); number 10's officials rule on it */
 function record(G,R,rd){
-  if(!on(G)||!R) return null; var f=plan(G,R); if(!f) return null; var ft=book(G);
+  if(!on(G)||!R) return null; var f=plan(G,R,false); if(!f) return null; var ft=book(G);
   if(ft.l.some(function(x){ return x.key===f.key; })) return f;   /* (already written) */
   var cal=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}, rec={key:f.key,ri:G.ri,yr:G.year,rk:rd&&rd.key||"",label:rd&&rd.label||"",city:cal.city||cal.venue||"",a:f.a,b:f.b,start:f.start,why:f.why,at:f.at,m:f.m,rule:null};
   ft.l.push(rec); if(ft.l.length>60) ft.l.splice(0,ft.l.length-60);
@@ -116,7 +116,7 @@ function words(G,f,first){ if(!f) return ""; var a=nm(G,f.start), b=nm(G,f.start
 function phone(G,f,me){ if(!f) return ""; var a=f.a===me?"You":nm(G,f.a), b=f.b===me?"you":nm(G,f.b); return a+" and "+b+" are being pulled apart."; }
 /* what the results sheet and the Party TV print and tag: the one sentence and the officials' rulings per rider ([{id, txt}]); null without a fight in the race just run */
 function sheet(G){ var f=seen(G); if(!f) return null; var l=f.rule&&f.rule.l?f.rule.l.map(function(q){ return {id:q.id,txt:q.txt}; }):[]; return {text:words(G,f,!(G.ft&&G.ft.l&&G.ft.l.length>1)),l:l,a:f.a,b:f.b,at:f.at}; }
-function view(G,R){ var f=plan(G,R); if(!f) return null; return {a:f.sa,b:f.sb,start:f.ss,ids:[f.a,f.b],names:[nm(G,f.a),nm(G,f.b)],at:f.at,key:f.key,why:f.why,first:f.first,m:f.m}; }
+function view(G,R,live){ var f=plan(G,R,live); if(!f) return null; return {a:f.sa,b:f.sb,start:f.ss,ids:[f.a,f.b],names:[nm(G,f.a),nm(G,f.b)],at:f.at,key:f.key,why:f.why,first:f.first,m:f.m}; }
 
 MX.Fights={sheet:sheet,K:K,level:level,on:on,plan:plan,record:record,learn:learn,view:view,phone:phone,words:words,seen:seen,last:last,why:why,temper:temper,reasons:reasons,hash:hash,u01:u01};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Fights;
