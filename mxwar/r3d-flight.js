@@ -75,7 +75,7 @@ export function createFlight(o){
     const e=V.cam.position.clone(), t=o.target().clone(), n=++COUNT, rnd=rngf(hashS((W.year||0)+"|"+W.site+"|"+(W.key||"")+"|"+n)), R=W.lane, camp=!!(R&&W.plan&&W.plan.list.length>=10&&R.L>=30);
     const c={W,g,e,t,R,plan:W.plan,cul,side:((e.x-W.cx)*-Math.sin(g.th||0)+(e.z-W.cz)*Math.cos(g.th||0))>0?-1:1}, shots=[];
     if(!camp){ /* no camp road: what the place has: its land, its fans, then over the track to the gate */
-      const L=shotLand(c,rnd), Fa=shotFans(c,rnd), Mk=markShot(c,rnd); if(L) shots.push(L); if(Mk) shots.push(Mk); if(Fa) shots.push(Fa); shots.push(shotGate(c,true)); }
+      const L=shotLand(c,rnd), Fa=shotFans(c,rnd), Mk=markShot(c,rnd), A=[L,Mk,Fa].filter(Boolean); if(A.length>2) A.shift(); for(const s of A) shots.push(s); shots.push(shotGate(c,true)); }   /* (the place's mark takes the land's turn: never more cuts than before) */
     else {
       const first=rnd()<0.5?shotWalk(c,rnd,false):shotWalk(c,rnd,true); shots.push(first); { const m=markShot(c,rnd); if(m) shots.push(m); }
       const pool=[()=>shotFire(c,rnd),()=>shotKids(c,rnd),()=>shotFans(c,rnd),()=>shotLand(c,rnd),()=>shotWalk(c,rnd,rnd()<0.5),()=>shotFire(c,rnd),()=>shotKids(c,rnd)];

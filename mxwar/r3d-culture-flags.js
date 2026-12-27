@@ -48,3 +48,26 @@ export function stateFlag(x,st,r,yr){ if(!HAS[st]) return false; const x0=r[0], 
   case "MO": R("#c8202c",x0,y0,w,h/3); R("#f3f1ea",x0,y0+h/3,w,h/3); R("#1d3478",x0,y0+2*h/3,w,h/3); E("#1d3478",cx,cy,h*0.22,h*0.22); E("#e8c560",cx,cy,h*0.17,h*0.17); E("#7a5232",cx-h*0.24,cy,h*0.06,h*0.13); E("#7a5232",cx+h*0.24,cy,h*0.06,h*0.13); break;
   }
   x.restore(); return true; }
+/* the flags fans wave in the stadiums (r3d-culture.js) besides their state's: the stars and stripes, the chequered flag of racing, and the flags of the home countries of the riders of the race who come from abroad
+   (riderlore.js homes: Australia, Germany, France, the Netherlands, South Africa). worldFlag(x, code, r) paints "US" | "CHK" | "AU" | "DE" | "FR" | "NL" | "ZA" into r = [x0, y0, x1, y1]; false for another code. */
+export function worldFlag(x,code,r){ const x0=r[0], y0=r[1], w=r[2]-r[0], h=r[3]-r[1];
+  const R=(c,a,b,ww,hh)=>{ x.fillStyle=c; x.fillRect(a,b,ww,hh); }, P=(c,pts)=>{ x.fillStyle=c; x.beginPath(); pts.forEach((p,i)=>i?x.lineTo(x0+p[0]*w,y0+p[1]*h):x.moveTo(x0+p[0]*w,y0+p[1]*h)); x.closePath(); x.fill(); },
+    star=(c,a,b,ro,n)=>{ const ri=ro*(n===7?0.5:0.42); x.fillStyle=c; x.beginPath(); for(let i=0;i<n*2;i++){ const t=-PI/2+i*PI/n, q=i%2?ri:ro; i?x.lineTo(a+Math.cos(t)*q,b+Math.sin(t)*q):x.moveTo(a+Math.cos(t)*q,b+Math.sin(t)*q); } x.closePath(); x.fill(); };
+  x.save(); x.beginPath(); x.rect(x0,y0,w,h); x.clip();
+  switch(code){
+  case "US": for(let i=0;i<13;i++) R(i%2?"#f4f2ee":"#b8202e",x0,y0+i*h/13,w,h/13+0.5); R("#23305e",x0,y0,w*0.42,h*7/13); for(let j=0;j<5;j++) for(let i=0;i<6;i++) R("#f4f2ee",x0+w*0.03+i*w*0.066,y0+h*0.04+j*h*0.1,Math.max(1,w*0.02),Math.max(1,w*0.02)); break;
+  case "CHK": { const nx=8, ny=5; for(let j=0;j<ny;j++) for(let i=0;i<nx;i++) R((i+j)%2?"#f4f2ee":"#141416",x0+i*w/nx,y0+j*h/ny,w/nx+0.5,h/ny+0.5); } break;
+  case "DE": R("#141416",x0,y0,w,h/3+0.5); R("#d8141c",x0,y0+h/3,w,h/3+0.5); R("#f6c814",x0,y0+2*h/3,w,h/3); break;
+  case "FR": R("#1a4aa0",x0,y0,w/3+0.5,h); R("#f4f2ee",x0+w/3,y0,w/3+0.5,h); R("#e23a3a",x0+2*w/3,y0,w/3,h); break;
+  case "NL": R("#ae1c28",x0,y0,w,h/3+0.5); R("#f4f2ee",x0,y0+h/3,w,h/3+0.5); R("#21468b",x0,y0+2*h/3,w,h/3); break;
+  case "AU": { R("#14286e",x0,y0,w,h); const cw=w*0.5, ch=h*0.5;   /* the Union Jack in the canton, the Commonwealth star under it, the Southern Cross in the fly */
+    x.save(); x.beginPath(); x.rect(x0,y0,cw,ch); x.clip(); x.lineCap="butt";
+    const ln=(c,lw,a,b,cc,d)=>{ x.strokeStyle=c; x.lineWidth=lw; x.beginPath(); x.moveTo(a,b); x.lineTo(cc,d); x.stroke(); };
+    ln("#f4f2ee",ch*0.2,x0,y0,x0+cw,y0+ch); ln("#f4f2ee",ch*0.2,x0+cw,y0,x0,y0+ch); ln("#cc1b2b",ch*0.07,x0,y0,x0+cw,y0+ch); ln("#cc1b2b",ch*0.07,x0+cw,y0,x0,y0+ch);
+    R("#f4f2ee",x0,y0+ch*0.4,cw,ch*0.2); R("#f4f2ee",x0+cw*0.43,y0,cw*0.14,ch); R("#cc1b2b",x0,y0+ch*0.44,cw,ch*0.12); R("#cc1b2b",x0+cw*0.46,y0,cw*0.08,ch); x.restore();
+    star("#f4f2ee",x0+w*0.25,y0+h*0.75,h*0.13,7); star("#f4f2ee",x0+w*0.75,y0+h*0.84,h*0.08,7); star("#f4f2ee",x0+w*0.62,y0+h*0.45,h*0.08,7); star("#f4f2ee",x0+w*0.75,y0+h*0.17,h*0.08,7); star("#f4f2ee",x0+w*0.87,y0+h*0.39,h*0.08,7); star("#f4f2ee",x0+w*0.81,y0+h*0.55,h*0.045,5); } break;
+  case "ZA": R("#e03c31",x0,y0,w,h/2); R("#1c2f8c",x0,y0+h/2,w,h/2);   /* red over blue, the green Y bordered white, the black triangle bordered gold */
+    P("#f4f2ee",[[0,0],[0.18,0],[0.5,0.33],[1,0.33],[1,0.67],[0.5,0.67],[0.18,1],[0,1]]); P("#0a7a4a",[[0,0.07],[0.11,0],[0.46,0.4],[1,0.4],[1,0.6],[0.46,0.6],[0.11,1],[0,0.93]]);
+    P("#f2b51c",[[0,0.14],[0.38,0.5],[0,0.86]]); P("#141416",[[0,0.22],[0.3,0.5],[0,0.78]]); break;
+  default: x.restore(); return false; }
+  x.restore(); return true; }

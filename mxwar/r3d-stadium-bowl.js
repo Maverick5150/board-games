@@ -371,6 +371,6 @@ export function stadium(C,look,q,root,ctx){
       if(T!=null&&lap>0){ const s=Math.floor(T); if(s!==board.sec){ board.sec=s; board.T=T; ch=true; } } else if(board.T!=null&&!(lap>0)){ board.T=null; ch=true; }
       if(ch) redraw(); }
   }
-  culture(THREE,root,{look:look,ring:ring,cx:cx,cz:cz,segs:segs,lo:lo,crowd:crowdObjs,PR:PR});   /* (number 29) */
+  culture(THREE,root,{look:look,ring:ring,cx:cx,cz:cz,segs:segs,lo:lo,crowd:crowdObjs,PR:PR,C:C,gone:gone,EX:EX,LV:LV,light:lightAt});   /* (number 29) */
   return {cx:cx,cz:cz,frame:frame,board:board,bowlY:bowlY,signs:signs};
 }
