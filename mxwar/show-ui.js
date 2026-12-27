@@ -75,7 +75,24 @@ var CSS=[
 ".mxs-cap{position:absolute;left:3vh;bottom:2.2vh;max-width:78vw;font-weight:600;font-size:3.2vh;line-height:1.2;color:#e8ecf5;background:rgba(8,11,19,.78);padding:.5vh 1.6vh;border-left:.6vh solid #ffb300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
 ".mxs-cap:empty{display:none}",
 ".mxs.has-tick .mxs-cap{bottom:8.8vh}",
-".mxs.has-tick .mxs-lt{bottom:19vh}"
+".mxs.has-tick .mxs-lt{bottom:19vh}",
+"@media (max-aspect-ratio:1/1){",
+".mxs-top{left:2vw;top:1.6vw;height:9vw}.mxs-bug{font-size:4.6vw;padding:0 2.4vw}.mxs-where{font-size:4vw;padding:0 2.4vw}",
+".mxs-top .mxs-where{max-width:46vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
+".mxs-tag{right:2vw;top:12.5vw;height:8vw;font-size:4vw;padding:0 2.4vw}",
+".mxs-main{left:5vw;right:5vw;top:28vw}.mxs-eye{font-size:4.6vw}",
+".mxs-big{font-size:13vw;overflow-wrap:anywhere}.mxs-big.is-mid{font-size:10vw;overflow-wrap:anywhere}",
+".mxs-sbig{font-size:15vw;overflow-wrap:anywhere}.mxs-sk{font-size:5vw}",
+".mxs-still{left:5vw;right:5vw;top:30vw;bottom:70vw}",
+".mxs-lt{max-width:100vw;bottom:34vw}.mxs.has-tick .mxs-lt{bottom:42vw}",
+".mxs-lt1{font-size:6.4vw;padding:2vw 3vw;white-space:normal;max-width:96vw}.mxs-lt1 .mxs-pl{height:8vw;font-size:5vw;margin-right:2.4vw;flex:none}",
+".mxs-lt2{font-size:4.6vw;padding:1.6vw 3vw;white-space:normal;max-width:96vw}",
+".mxs-row{font-size:5vw;max-width:90vw;padding:1vw 2.4vw}.mxs-row .mxs-pl{height:6.4vw;width:11vw;font-size:4.4vw}.mxs-row em{width:7vw}",
+".mxs-cols{font-size:6vw;gap:1.6vw 4vw}.mxs-cols em{width:5vw;font-size:4vw}.mxs-small{font-size:5vw;max-width:90vw}",
+".mxs-cap{left:2vw;bottom:2vw;max-width:96vw;font-size:4vw;padding:1vw 2vw;white-space:normal}",
+".mxs-hint{font-size:3.6vw;bottom:26vw;right:2vw;padding:.8vw 2vw}",
+".mxs-tick{height:11vw;font-size:4.4vw;gap:3vw;padding:0 3vw}.mxs.has-tick .mxs-cap{bottom:12vw}",
+"}"
 ].join("\n");
 
 function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
