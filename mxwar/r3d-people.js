@@ -7,6 +7,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,vnoise,rngf} from "./r3d-util.js";
 import {photo} from "./r3d-outdoor.js";
+import {nearMesh} from "./r3d-people-near.js";   /* (the sheet for everybody nearer than about 18 m: one more mesh, a child of this one) */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
@@ -64,8 +65,8 @@ void main(){
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform vec4 uAt; uniform float uFlash; uniform float uHd[96];
-attribute vec4 aP; attribute vec4 aD; attribute float aV; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
+const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform vec4 uAt; uniform float uFlash; uniform float uHd[96]; uniform float uNr;
+attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aN; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
@@ -98,7 +99,7 @@ void main(){
   if(vw>2.5&&pose==3.0&&r5>0.4) pose=2.0;
   float flip=(vw>0.5&&vw<2.5)?(sa>0.0?uMir:1.0-uMir):step(0.5,r4);
   float col=mod(id,3.0)*16.0+pose*4.0+vw, row=floor(id/3.0);
-  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(1.7,d);
+  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(1.7,d)*(uNr>0.5?(aN.x<-0.5?step(10.0,d):step(uNr*(0.86+0.28*fract(r*17.7)),d)):1.0);   /* (whoever the near sheet draws is not drawn here) */
   float hop=(pose==3.0)?abs(sin(uT*(5.8+r2*1.6)+r3*40.0))*0.05:(pose==1.0?0.0:0.0), sway=sin(uT*(0.35+0.5*r2)+r3*30.0)*0.014*(1.0-0.6*step(1.0,pose));
   vec3 upv=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el));
   vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1+sway)+upv*(position.y*2.2*(0.93+0.13*r5)+hop))*k;
@@ -123,6 +124,8 @@ export function peopleMesh(tier,attrs,n,extra,flash){
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,1,-1,1,1,1,1,-1,1,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
   for(const k in attrs) g.setAttribute(k,attrs[k]); g.instanceCount=n;
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
-    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uHd:{value:hd}},extra||{});
+    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uHd:{value:hd},uNr:{value:0}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
-  me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; }; return me; }
+  me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; };
+  const nm=nearMesh(me,attrs,n,pl,A.setName); if(nm) me.add(nm);
+  return me; }
