@@ -11,7 +11,8 @@ var CSS=[
 ".mxs.is-3d .mxs-big,.mxs.is-3d .mxs-big.is-mid{font-size:8vh;line-height:1.02}",
 ".mxs.is-3d .mxs-small{margin-top:1vh;font-size:3.6vh}",
 ".mxs.is-3d .mxs-tag{display:none}",
-".mxs.is-3d .mxs-hint{bottom:2.2vh}"
+".mxs.is-3d .mxs-hint{bottom:2.2vh}",
+"@media (max-aspect-ratio:1/1){.mxs.is-3d .mxs-hint{bottom:auto;top:10vh}.mxs .mxs-cap{white-space:normal;max-width:94vw;font-size:2.3vh;overflow:visible}}"   /* (audit: on a phone the hint sat on the announcer's line) */
 ].join("\n");
 function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
 function seatOf(api,G,id){ var r=(api&&api.race)||(G&&G.race); if(!r||!r.r) return -1; for(var s=0;s<r.r.length;s++) if(r.r[s].id===id) return s; return -1; }

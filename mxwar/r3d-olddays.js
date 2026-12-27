@@ -23,13 +23,13 @@ export function era(year){
   /* the longest flight the picture lets a bike fly (m, lip to touch): the stadium's big double of 1974 to the triples of the nineties */
   o.flight=y<=1976?14:y<=1979?15:y<=1981?16:y<=1983?17.5:y<=1985?19.5:y<=1987?21:y<=1989?22.5:y<=1993?24:y<=1996?25:26;
   o.hk=clamp(o.flight/25,0.5,1);                                 /* how high the faces and the rhythm mounds stand compared with today's */
-  o.triple=y>=1987; o.rhythmMax=y<=1981?1:y<=1989?2:3;           /* the biggest way a rhythm lane's mounds are taken: 1 = rolled over, 2 = doubles, 3 = triples */
+  o.triple=y>=1986; o.rhythmMax=y<=1981?1:y<=1989?2:3;           /* the biggest way a rhythm lane's mounds are taken: 1 = rolled over, 2 = doubles, 3 = triples */
   o.whoopH=y<=1981?0.42:y<=1985?0.52:y<=1989?0.62:y<=1993?0.70:0.75; o.whoopSp=y<=1985?5.0:y<=1993?4.6:4.2;
   o.berm=y<=1979?0.45:y<=1985?0.8:y<=1991?1.05:y<=1996?1.3:1.5;  /* flat turns: the dirt was ridden where it lay */
   o.vtop=y<=1979?12.8:y<=1985?13.8:y<=1991?14.8:y<=1996?15.3:15.5; o.acc=y<=1979?0.50:y<=1985?0.58:y<=1991?0.64:y<=1996?0.69:0.72;
   /* the bike */
   o.twin=y<=1980; o.travel=y<=1974?0.12:y<=1977?0.16:y<=1980?0.19:y<=1981?0.24:y<=1984?0.27:y<=1989?0.29:0.30; o.sag=o.travel*0.33;
-  o.air=y<=1982; o.drumF=y<=1981; o.drumR=y<=1984; o.roundPlate=y<=1984; o.roundTank=y<=1982; o.longSeat=y<=1986; o.pipe=y<=2003;
+  o.air=y<=1981; o.drumF=y<=1981; o.drumR=y<=1984; o.roundPlate=y<=1984; o.roundTank=y<=1981; o.longSeat=y<=1986; o.pipe=y<=2003;
   o.open=y<=1980; o.mouth=y<=1980;                              /* open-face helmet, peak and mouth guard */
   /* the style (r3d-style.js carries the man; this is the time): how much he stands, how rarely he scrubs, when a whip is ridden at all */
   o.stand=y<=1979?0.45:y<=1985?0.62:y<=1991?0.8:0.95; o.scrub=y<=1989?0:y<=1994?0.35:y<=1997?0.7:1; o.whip=y<=1989?0:y<=1993?0.3:y<=1996?0.6:1; o.feet=y<=1985?1:y<=1992?0.7:0.5;
