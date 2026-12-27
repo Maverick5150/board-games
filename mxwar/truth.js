@@ -41,6 +41,8 @@ function make(X){
   function seat(id){ return (A.rmap||[]).indexOf(id); }
   function out(x){ return !!(x&&(x.dnf||x.status==="out"||x.status==="pits")); }
   function gap(rows,i){ var a=rows[i-1], b=rows[i]; return a&&b?(b.int!=null?b.int:99):99; }
+  /* how long ago he went down (ms). The call of a fall comes in the very moment of the fall, before the order has been noted again: a man who lies there now has just gone down */
+  function fellAgo(rows,q){ var s=st(), x=row(rows,q), v=A.race&&A.race.viewCrash&&A.race.viewCrash[q], z=s.fell[q]!=null?A.now-s.fell[q]:1e9; if(x&&(x.status==="down"||out(x))&&!(s.down&&s.down[q])) return 0; if(v&&v.at!=null) z=Math.min(z,A.now-v.at); return z; }
 
   function ok(ev,tp,ctx,o,follow){
     var tx=String(tp.text||""), r=A.race, f=ctx.facts||{}, t=ctx.tags||{}, plain=tx.replace(/~\s*/g,"").replace(/\s+/g," ");
@@ -81,12 +83,12 @@ function make(X){
       if(me.place!==1) return false; var since=A.now-s.leadAt; if(since>30000) return false;
       if(tp.role==="C"&&since>9000&&ACT.test(plain)) return false;
       var o1=f.oid!=null?seat(f.oid):-1; if(/\{otherLast\}/.test(tx)){ x=o1>=0?row(rows,o1):null; if(!x||(/second/i.test(plain)&&x.place!==2)) return false; }
-      if(PASSW.test(plain)&&s.from>=0&&A.now-(s.fell[s.from]||-1e9)<12000) return false;   /* the leader fell: nobody passed him */
+      if(PASSW.test(plain)&&s.from>=0&&fellAgo(rows,s.from)<12000) return false;   /* the leader fell: nobody passed him */
     }
     if(ev==="last_lap_battle"&&me){ if(!(A.now-(s.up[a]||-1e9)<=8000+slack)) return false; if(t.lead?me.place!==1:t.transfer?me.place>r.cut:false) return false; if(/transfer spot|has the spot/i.test(plain)&&!(was(a,14000)>r.cut)) return false; }
-    if(CRASH[ev]&&f.crash&&f.crash.length&&!f.crash.some(function(c){ return A.now-(s.fell[c.s]||-1e9)<=(follow?14000:9000); })) return false;
+    if(CRASH[ev]&&f.crash&&f.crash.length&&!f.crash.some(function(c){ return fellAgo(rows,c.s)<=(follow?14000:9000); })) return false;
     if(ev==="line_end"&&t.made&&f.seats){ x=row(rows,f.seats[1]); if(!me||!x||me.place>x.place) return false; }
-    if(ev==="line_end"&&t.fall&&!(A.now-(s.fell[a]||-1e9)<=9000)) return false;
+    if(ev==="line_end"&&t.fall&&!(fellAgo(rows,a)<=9000)) return false;
     if((ev==="line_go"||ev==="line_look")&&me&&f.seats){ x=row(rows,f.seats[1]); if(!x) return false; if(me.place>x.place&&!(me.place===x.place+1&&(me.int!=null?me.int:9)<=1.2)) return false; }   /* (a move needs somebody within reach) */
     if(ev==="line_end"&&t.made&&A.now-(s.up[a]||-1e9)>6500+slack) return false;
     /* one pass, one call: not "takes the lead!" and four seconds later "that's the lead!" */
