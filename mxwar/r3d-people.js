@@ -209,8 +209,8 @@ void main(){
   vec3 LW=vec3(0.2126,0.7152,0.0722), sky=mix(vec3(dot(uSky,LW)),uSky,0.45), gnd=max(dot(uGnd,LW),0.20*(dot(uSunC,LW)*max(uSunD.y,0.0)*vT.x+dot(uSky,LW)))*vec3(1.30,0.95,0.62);   /* (the ground below: what the soil round him sends back of the sun and the sky on it, warm) */ vec2 sh=normalize(uSunD.xz+vec2(0.0001,0.0));
   float sf=0.85+0.15*dot(N.xz,sh);
   c*=mix(vec3(1.0),vec3(0.80),uWet*cw)*(1.0-0.20*uWet*cw*smoothstep(0.35,0.85,N.y));   /* (a rain day: the cloth soaked darker, most on the shoulders) */
-  vec3 L=uSunC*dif*vT.x*sd+(mix(gnd,sky*sf*uPL.x,0.5+0.5*N.y)*vT.y+uAmb)*mix(vec3(1.0),vec3(1.10,0.94,0.84),sk)*mix(1.0,sd,uPL.z);   /* (skin in the shade stays warm: the light under it) */
-  L+=uSunC*(uPL.y*mix(0.35,1.0,vT.x)*smoothstep(0.0,0.30,uSunD.y)*clamp(1.0-N.y,0.0,1.5))*vec3(1.12,0.96,0.78);   /* (the people's own light: the whole sky round a man standing, not half of it, and the warm bounce of the sunlit ground on his front, his chin and his hands) */
+  float hw=0.5+0.5*N.y; vec3 L=uSunC*dif*vT.x*sd+((gnd*(1.0-hw)+sky*sf*min(hw*uPL.x,1.0))*vT.y+uAmb)*mix(vec3(1.0),vec3(1.10,0.94,0.84),sk)*mix(1.0,sd,uPL.z);   /* (skin in the shade stays warm: the light under it) */
+  L+=uSunC*(uPL.y*mix(0.35,1.0,vT.x)*smoothstep(0.0,0.30,uSunD.y)*clamp(1.0-N.y,0.0,1.5))*vec3(1.12,0.96,0.78);   /* (the people's own light: the whole sky round a man standing, not half of it, but never more than the whole sky on the top of a head or a shoulder; and the warm bounce of the sunlit ground on his front, his chin and his hands) */
   for(int i=0;i<3;i++) L+=uDirC[i]*max(dot(N,uDirD[i]),0.0)*sd;
   float bk=max(0.0,-dot(normalize(vF.xz+vec2(0.0001,0.0)),sh)), bl=sk*pow(max(0.0,-dot(vF,uSunD)),3.0)*pow(1.0-nz,3.0)*0.22, rim=pow(1.0-nz,2.2)*bk*bk*0.9;   /* (the sun behind them: a warm edge on hair, shoulders and arms, also on dark cloth) */
   c=c*L*RECIPROCAL_PI+uSunC*vT.x*RECIPROCAL_PI*(c*sd*bl*vec3(1.0,0.55,0.40)+rim*(0.03+0.5*c*sd)*uPL.w);
