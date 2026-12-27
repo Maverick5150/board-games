@@ -18,6 +18,7 @@ import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-p
 import {createCrew} from "./r3d-crew.js";
 import {createSite} from "./r3d-site.js";
 import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
+import {moodOf} from "./r3d-mood.js"; import {moodSky} from "./r3d-sky.js";   /* light and air team: the day of the round, the dusk sky over a stadium */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course, PI=Math.PI;
 
@@ -252,6 +253,7 @@ function speedway(C,look,q,root,ctx){
 export function buildWorld(C,look,q){ const it=buildWorldSteps(C,look,q); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 export function* buildWorldSteps(C,look,q){
   LOQ=!!q.lo; const root=new THREE.Group(), ctx={}, OUT=C.kind!=="stadium"&&look.around!=="beach-speedway"&&C.kind!=="hybrid";
+  moodOf(look);   /* (light and air team: the round's day first: look.wet, 0..1, is for the soil, the puddles and the spray) */
   if(OUT) dress(C,look);   /* the venue's look first: the dirt has its own colours there too */
   const tm=trackMaterial(look,q), matTrack=tm.mat; ctx.dirt=tm.dirt;
   ctx.glowTex=glowTex();
@@ -289,6 +291,7 @@ export function* buildWorldSteps(C,look,q){
   const around=info&&info.frame, frame=function(dt,tw,cam,T,lap,len,num,RST,Li,done){ windFrame(dt,tw,cam,RST); if(around) around(dt,tw,cam,T,lap,len,num,RST,Li,done); };
   /* (brief 84's rule for brief 93's things) at every cut, live or in a replay: whoever and whatever of ours stands between the lens and the riders' way (CAMS.way) is left out until the next one */
   const after0=info&&info.after, eyeL=new THREE.Vector3(1e9,0,0); let shotL=null; const after=function(cam,tgt,shot,way){ if(after0) after0(cam,tgt,shot,way); const p=cam.position, on=shot===shotL&&eyeL.distanceToSquared(p)<9; eyeL.copy(p); if(on) return; shotL=shot; const w=way?way():null; crew.clear(p,w); fin.clear(p,w); props.clear(p,w); };
+  if(!OUT) moodSky(ctx,moodOf(look),q.rank>=2);   /* (light and air team: a dusk sky over a stadium or a speedway) */
   return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,site:site,exit:exit,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
 }
 

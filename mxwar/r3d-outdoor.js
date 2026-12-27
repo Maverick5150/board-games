@@ -21,6 +21,7 @@ import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,canvas,rngf,getAniso} from "./r3d-u
 import {WIND,GLSL_WIND,windKnock} from "./r3d-props.js";   /* brief 93: the wind, the gusts of the pack, the knocks */
 import {exitPlan,laneParts} from "./r3d-exitgate.js";   /* number 13: the lane the riders leave by */
 import {soilTiles} from "./r3d-track.js";   /* number 30 D: the same loose dirt beside the track as on its edge */
+import {moodOf} from "./r3d-mood.js";   /* light and air team: the hour and the weather of this round */
 import {skyShade} from "./r3d-sky.js";   /* number 30 E: the day sky (clouds, sun light, a hazy foot) */
 import {setFor,refine,peopleMesh} from "./r3d-people.js";   /* the people: ninety of them, four moments, four sides (r3d-people.js) */
 import {pitches,campSteps,campers} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
@@ -47,6 +48,7 @@ export function dress(C,look){
   look.vl=vl; look.trk=[V.d[0],V.d[1],V.d[2],"#"+new THREE.Color(V.d[2]).multiplyScalar(0.42).getHexString()];
   look.worn=mixc(sat(lin(V.d[0]),0.85),lin(V.g[1]),0.16);   /* the worn ground along the fences: the dirt's dry tone, a little of the grass */
   look.edge=mul(mixc(lin(V.d[1]),lin(V.d[0]),0.50),0.96); look.bare=mul(look.edge,1/0.6);   /* (number 30 D: r3d-track.js lets its shoulders run out in look.bare x 0.6: that is look.edge, the very dirt the land carries on with: no edge of a polygon shows) */
+  { const M=moodOf(look); if(M.dirtK<1){ look.trk=look.trk.map(c=>"#"+new THREE.Color(c).multiplyScalar(M.dirtK).getHexString()); look.worn=mul(look.worn,M.dirtK); look.edge=mul(look.edge,M.dirtK); look.bare=mul(look.edge,1/0.6); } }   /* (the day's light and weather: a wet day's soil is darker) */
   return vl; }
 
 /* ---------------- the course seen from the land: how far to the nearest edge, the edge's own side ---------------- */
@@ -575,7 +577,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   q=Object.assign({lite:q.tier==="lite"},q); const vl=look.vl||dress(C,look), V=vl.row, lo=!!q.lo, rnd=rngf(hashS(vl.key+"|"+C.id)), TA=MXG.TreeAtlas, CA=MXG.CrowdAtlas||{}, tier=q.rank>=2?"hi":"lo", A=TA[tier].cells; let uW=null;
   const G=survey(C), SI=siteOf(C), wet=SI?sheetOf(G,SI.water,330,3):()=>0, L={key:vl.key}; yield* landSteps(C,G,V,q,SI,wet,L); ctx.hf=L.hf; yield "world:land";
   /* the sun: from the south-west (behind the wide camera), as high as the venue's race day has it */
-  const el=clamp(V.s[3]*0.74,31,50)*PI/180, sun=[-160,Math.tan(el)*183.6,90], top=lin(V.s[0]), hor=sat(lin(V.s[1]),0.9), hz=V.s[2];
+  const MD=moodOf(look), el=MD.elDeg*PI/180, saz=MD.azDeg*PI/180, sun=[-160*Math.cos(saz)-90*Math.sin(saz),Math.tan(el)*183.6,90*Math.cos(saz)-160*Math.sin(saz)], top=mixc(lin(V.s[0]),lin(MD.top),0.65), hor=sat(mixc(lin(V.s[1]),lin(MD.hor),0.65),0.9), hz=V.s[2]+(MD.haze-V.s[2])*0.65;   /* (light and air team: the sun's height and turn, the sky and the haze come from the round's mood, r3d-mood.js; the place keeps a third of its own) */
   const mask=woodMask(V,L.seed,SI,G), lane=SI?pitches(SI.id,q,(x,z)=>G.d(x,z,16)>13&&(!(C.S&&C.S.n)||G.i<0||G.d(x,z,24)>17)&&wet(x,z)<0.1&&mask(x,z)<0.3&&!SI.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<6)&&!SI.build.some(b=>Math.hypot(b[0]-x,b[1]-z)<Math.max(b[2],b[3])*0.6+7)&&Math.hypot(L.hf(x+4,z)-L.hf(x-4,z),L.hf(x,z+4)-L.hf(x,z-4))/8<0.17):null,
     EX=L.exit=exitPlan(C,wayLand(G,L,SI,wet,mask,lane)),   /* (number 13: the lane out is chosen before the fences, the people, the trees and the pits: they leave it free) */
     E=edges(C,G,L,q), res=SI&&SI.park.length?[]:reserve(C,G,L,V,rnd), sites=campSites(SI,G,L,q,mask,wet,rnd,lane); yield "world:edges";
@@ -600,10 +602,10 @@ export function* outdoorSteps(C,look,q,root,ctx){
   if(nP){ const pm=peopleMesh(tier,{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.30,0.35,0.48)},uSn:{value:new THREE.Vector3(1.24,1.12,0.94)},uK:{value:new THREE.Vector3(0.88,0,0.4)}},look.night?1:0.14); pm.renderOrder=1; { const yr0=look.year||2000, E=yr0<1985?[1.10,0.96,0.78]:yr0<2005?[1.02,1.0,1.06]:[0.93,0.96,1.0]; pm.material.uniforms.uGain.value.set(1.02*E[0],0.98*E[1],0.93*E[2]); }   /* (the age's cloth: the seventies rust and brown, the nineties loud, today dark and cool) */   /* (number 30 E: deeper shade, warmer sun, richer cloth, each person his own height and brightness) */ root.add(pm); }
   const CAMP=lane?yield* campSteps({plan:lane,hf:L.hf,q:q,sun:sun,uT:uT}):null; if(CAMP) root.add(CAMP.group);   /* (hidden: only the flight shows it) */
   yield "world:horizon";
-  const far=ridges(G,V,mixc(hor,top,0.10),lo); root.add(far); const cl=clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);
+  const far=ridges(G,V,mixc(hor,top,0.10),lo); root.add(far); const cl=MD.pano?null:clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);   /* (the sprite clouds only without the cloud picture) */
   const hex=c=>new THREE.Color().setRGB(clamp(c[0],0,1),clamp(c[1],0,1),clamp(c[2],0,1)).getHex();
-  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key)}); ctx.fog(hex(far.userData.foot),70+190*(1-hz),950+2300*Math.pow(1-hz,1.5));   /* (number 30 D: the distance goes blue) */
-  ctx.day={sun:sun,sunC:V.y?0xfff0d6:0xfff3e2,key:3.45-hz*0.5,hemi:1.32+hz*0.25,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
+  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key),pano:MD.pano&&{kind:MD.pano,hi:tier==="hi",cov:MD.cov,tint:MD.tint}}); ctx.fog(hex(mixc(far.userData.foot,hh,MD.fogMix)),(70+190*(1-hz))*MD.fogK,(950+2300*Math.pow(1-hz,1.5))*MD.fogK);   /* (number 30 D: the distance goes blue) */
+  ctx.day={disc:MD.disc,sun:sun,sunC:parseInt(MD.sunC.slice(1),16),key:(3.45-hz*0.5)*MD.key,hemi:(1.32+hz*0.25)*MD.hemi,exp:MD.exp,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
   yield "world:out";
 
   /* per frame: where the noise is (the leader, whoever is in the air, a fresh crash, the flag), eased so arms go up and come down */
