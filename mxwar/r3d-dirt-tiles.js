@@ -42,7 +42,7 @@ export function crumbTile(W){
    kind: tilled (dry, crumbly), loam (wet: rounder, fewer small ones, darker), clay (chunky, big clods), sand (fine grain, a few clods). 3.2 m a tile. Seeded: the same on every device. */
 export const LOOSE_L=3.2;
 const KINDS={ tilled:{seed:5113,dust:42000,cr:9000,lump:1100,fist:40,big:110,bs:1.0,lm:1.0,tone:0.30,ao:15,gn:0.95,grain:0.0014,sz:1.0},
-  loam:{seed:7717,dust:22000,cr:6000,lump:1000,fist:34,big:90,bs:1.1,lm:1.3,tone:0.20,ao:18,gn:0.80,grain:0.0008,sz:1.25},
+  loam:{seed:7717,dust:22000,cr:6000,lump:1000,fist:30,big:60,bs:1.0,lm:1.3,tone:0.20,ao:18,gn:0.80,grain:0.0008,sz:1.25},
   clay:{seed:3301,dust:24000,cr:7000,lump:1300,fist:70,big:170,bs:1.1,lm:1.0,tone:0.34,ao:15,gn:1.05,grain:0.0010,sz:1.2},
   sand:{seed:9007,dust:70000,cr:8000,lump:250,fist:6,big:50,bs:0.8,lm:0.5,tone:0.22,ao:12,gn:0.70,grain:0.0018,sz:0.7} };
 /* a broken lump: an irregular outline (four harmonics, no clover), a tilted, slightly flat crown, a steeper rim; sits on whatever is below it */
@@ -66,12 +66,13 @@ export function looseTile(kind,W){
       if(rnd()<pin){ const c=(rnd()*NC)|0, a=rnd()*6.283, d=cr[c]*Math.sqrt(-Math.log(1-rnd()*0.97))*0.6; x=wrap1(cx[c]+Math.cos(a)*d); y=wrap1(cy[c]+Math.sin(a)*d); tn=ct[c]*(0.88+0.2*rnd()); }
       else { x=rnd()*L; y=rnd()*L; tn=0.92+0.2*rnd(); }
       clod(h,tone,W,m,m,x,y,r,rnd,tn); } };
-  throwN(P.dust,0.0030,0.0062,0.5); throwN(P.cr,0.0062,0.0135,0.55); throwN(P.lump,0.0135,0.026,0.6);
   /* a fist-sized clod here and there (a hand's width, rounded, its own tone, a few crumbs fallen round it) */
   for(let q=0;q<P.fist;q++){ const x=rnd()*L, y=rnd()*L, r=(0.030+0.024*rnd()*rnd())*S; lump(h,tone,W,m,x,y,r,rnd,0.82+0.2*rnd());
     for(let k=0;k<9;k++){ const a=rnd()*6.283, d=r*(1.0+0.9*rnd()); clod(h,tone,W,m,m,wrap1(x+Math.cos(a)*d),wrap1(y+Math.sin(a)*d),0.004+0.009*rnd(),rnd,0.78+0.2*rnd()); } }
   /* the lumps and clods a boot-print wide, 8 - 30 cm: what is still seen from 10 m, after the mip chain has taken the crumbs: rounded, dark in the gaps, their own tone */
   for(let q=0;q<P.big;q++){ const x=rnd()*L, y=rnd()*L, r=(0.05+0.09*Math.pow(rnd(),1.6))*S*P.bs; lump(h,tone,W,m,x,y,r,rnd,0.80+0.28*rnd()); }
+  /* the crumbs lie ON the lumps too (thrown last: they sit on whatever is below): no smooth pebbles */
+  throwN(P.lump,0.0135,0.026,0.6); throwN(P.cr,0.0062,0.0135,0.55); throwN(P.dust,0.0030,0.0062,0.5);
   /* the grain between the crumbs: a texel-sized noise, so that nothing is a smooth cushion */
   const gr=P.grain; for(let k=0;k<N;k++){ h[k]+=gr*(rnd()-0.5); tone[k]*=1+0.12*(rnd()-0.5); }
   return bake2(h,tone,W,m,m,P.gn,P.ao,Math.max(2,Math.round(W/64)),P.ao*1.6,Math.max(4,Math.round(W/22))); }
