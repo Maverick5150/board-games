@@ -591,8 +591,8 @@ var lastHostAt=Date.now(), hostQuiet=false;
 window.__hq=function(){ return [Date.now()-lastHostAt,hostQuiet]; };
 function hostWord(){ lastHostAt=Date.now(); if(hostQuiet){ hostQuiet=false; var q=document.getElementById("hostQuiet"); if(q) q.hidden=true; } }
 setInterval(function(){ if(!(joined&&started)||Date.now()-lastHostAt<25000) return; var late=Date.now()-lastHostAt>75000; if(hostQuiet&&(!late||hostQuiet==="late")) return; hostQuiet=late?"late":true; var q=document.getElementById("hostQuiet");
-  if(!q){ q=document.createElement("div"); q.id="hostQuiet"; q.setAttribute("role","status"); q.style.cssText="position:fixed;left:.75rem;right:.75rem;top:4.2rem;z-index:95;padding:.65rem .9rem;border-radius:14px;background:#3a2a10;color:#fff;box-shadow:inset 0 0 0 1px #e7ca90;text-align:center;font:600 14px/1.35 system-ui,sans-serif"; document.body.appendChild(q); }
-  q.textContent=late?"Still no TV. If its screen shows a new room code, press Leave and scan that code.":"Waiting for the TV… it comes back on its own. Your seat is kept."; q.hidden=false; },3000);
+  if(!q){ q=document.createElement("div"); q.id="hostQuiet"; q.setAttribute("role","status"); q.style.cssText="position:fixed;left:.75rem;right:.75rem;bottom:.75rem;z-index:95;padding:.65rem .9rem;border-radius:14px;background:#3a2a10;color:#fff;box-shadow:inset 0 0 0 1px #e7ca90;text-align:center;font:600 14px/1.35 system-ui,sans-serif"; document.body.appendChild(q); }
+  q.textContent=late?"Still no TV. If its screen shows a new room code, press Leave and scan that code.":"The TV has gone quiet. Waiting for it to come back…"; q.hidden=false; },3000);
 function onMsg0(o){
   hostWord();
   if(o.game) stageGame(o.game);
