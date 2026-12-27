@@ -49,17 +49,33 @@ function plan(P,r,C,Co,J,dt){
   r.pO=0;
 }
 const GOOD={perfect:1,good:1};
+/* A HOP NO JUMP PLANNED: off a roller, a rhythm mound he does not double, a jump he rolls. He soaks most of the face's push with his legs (SOAK: what is left of it over the dirt beyond),
+   and what is left flies like any jump: a true parabola, one body, pitched to the dirt where it comes down (it used to fly on the springs up to a ceiling 0.6 m over the dirt and drop) */
+const SOAK=0.35, FREEH={k:"good",e:0,h:0,hit:1,sev:0};
+function planFree(P,r,C,Co,dt,gF,gR,vgF,vgR){
+  const F=r.F, B=r.Rr; if(F.y-gF-WR<TRAVEL-0.02||B.y-gR-WR<TRAVEL-0.02||P.vD==null) return;
+  const v=Math.max(3,r.vi!=null?r.vi:r.v||0); if(v<6) return;
+  const vz=P.vD; if(vz-(vgF+vgR)/2<1) return;   /* (rising off the dirt, not riding over it) */
+  const lat=r.lat||0, sb=(Co.ground(C,r.s+3,lat)-Co.ground(C,r.s+1,lat))/2, vgB=sb*v, ve=vgB+SOAK*(vz-vgB);
+  const J=P.FJ||(P.FJ={a:0,ya:0,tan:0,v:1,d:1,H:FREEH,bad:0,free:1});
+  J.a=r.s-v*dt; J.ya=(F.y+B.y)/2-HANG; J.tan=ve/v; J.v=v;
+  let d=-1, pc=1; for(let x=0.5;x<30;x+=0.25){ const c=arcY(J,x)-gwr(Co,C,J.a+x,lat); if(c<=0){ d=x-0.25+0.25*pc/Math.max(1e-6,pc-c); break; } pc=c; }
+  if(d<1.2) return; J.d=d; plan(P,r,C,Co,J,dt);
+}
+function gwr(Co,C,s,lat){ let m=-1e9; for(let k=0;k<5;k++){ const y=Co.ground(C,s+RING[k],lat)-RDROP[k]; if(y>m) m=y; } return m; }
 function thAt(P,x){ const u=clamp((x-P.x0)/P.L,0,1); return P.th0+P.w0*(x-P.x0)/P.vx+P.dl*S5(u)+P.wd*HE(u)+P.hh*Math.sin(Math.PI*u); }
 export function leapOn(r){ return !!(r.jLP&&r.jLP.on); }
 export function leapLand(r){ const P=r.jLP; if(!P||!P.on) return -1; const q=P.now?P.hq:0; P.now=0; if(P.on===3&&!r.air) P.on=0; return q; }
-export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle){
+export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
   let P=r.jLP;
   if(!P) P=r.jLP={yP:null,dtP:0,vD:null,on:0,J:null,x0:0,xt:0,xd:1,xm:0,R:0,L:1,vx:1,t:0,th0:0,w0:0,lo:0,dv:0,thT:0,dl:0,hh:0,wd:0,hq:0,now:0,imp:0,x:0,cF:false,cR:false};
   { const ym=(r.F.y+r.Rr.y)/2; P.vD=P.yP!=null&&P.dtP>0?(ym-P.yP)/P.dtP:null; P.yP=ym; P.dtP=dt; }   /* (the middle's real rise over the last frame) */
   if(P.on&&r.jF&&r.jF!==P.J){ P.on=0; P.now=0; }   /* (a new flight began under it) */
   /* the flight begins where the rear tyre really leaves the dirt: the jump's lip as the race reads it can stand up to a metre before the face's crest, and while the dirt under the rear still rises
      faster than the flight would, the face is still pushing it */
-  if(P.on===0){ const J=r.jF; if(aF&&aR&&J&&J===r.jR&&J.H&&!J.bad&&!r.roll&&!r.crashPlan&&J!==P.J&&vgR<=arcD(J,Co.wrap(C,r.s-J.a))*Math.max(3,r.vi!=null?r.vi:v||J.v)+0.3) plan(P,r,C,Co,J,dt); if(P.on===0) return false; }
+  if(P.on===0){ const J=r.jF; if(aF&&aR&&J&&J===r.jR&&J.H&&!J.bad&&!r.roll&&!r.crashPlan&&J!==P.J&&vgR<=arcD(J,Co.wrap(C,r.s-J.a))*Math.max(3,r.vi!=null?r.vi:v||J.v)+0.3) plan(P,r,C,Co,J,dt);
+    else if(free&&!aF&&!aR&&!r.roll&&!r.crashPlan&&!r.air) planFree(P,r,C,Co,dt,gF,gR,vgF,vgR);
+    if(P.on===0) return false; }
   const F=r.F, B=r.Rr;
   if(P.on===2){ const J=P.J, vx=Math.max(3,r.vi!=null?r.vi:v||P.vx), x=Co.wrap(C,r.s-J.a); P.t+=dt; P.x=x;
     const u=clamp((x-P.x0)/P.L,0,1), tx=(x-P.x0)/P.vx, q=Math.exp(-tx/TAU); let ym=arcY(J,x)+P.lo+P.R*tx+(P.dv-P.R)*TAU*(1-q), vm=arcD(J,x)*vx+(P.R+(P.dv-P.R)*q)*vx/P.vx;
