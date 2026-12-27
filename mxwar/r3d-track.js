@@ -94,12 +94,12 @@ uniform sampler2D uPatch; uniform sampler2D uCrumb; uniform sampler2D uClod; uni
 vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)), fC=texture2D(uClod,vFxz*${(1/CLOD_L).toFixed(5)}+vec2(0.13,0.41)), fD=texture2D(uClod,vFxz*${(1/(CLOD_L*1.37)).toFixed(5)}+vec2(0.57,0.29));
 fC=mix(fC,fD,clamp((fD.a-fC.a)*2.5+(pt.g-0.5)*5.0+0.5,0.0,1.0));   /* (the clods of 3 - 15 cm with their light baked in, r3d-floor.js clodTile: twice, at 3.2 and 4.4 m, the higher crown wins, so neither repeat shows and no blend averages them flat) */
 { float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), arc=pt.b*2.0-1.0;   /* (difference 1: the clods carry the light and dark; the loose tile's own blobs, squared and blown up to 7 m, were the floor's cells: it is not read here any more) */
-  float fm=fC.r*3.0; fm+=${lo?0.45:0.36}*fm*max(fm-1.0,0.0)+${lo?0.10:0.22}*max(1.0-fm,0.0);   /* (the crowns brighter again, the mip chain averages the brightest texels away first; the gaps a little less black: #17110d, not #0d0a08. The lit tiers add their own shade in the gaps: a little less of both) */
-  diffuseColor.rgb*=vec3(${lo?"1.08,0.975,0.85":"1.05,0.985,0.90"})*fm*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${((dimOf(look,!lo)>0?0.80:1.0)*(lo?0.72:0.53)).toFixed(3)}; }`)   /* (the lit tiers: since version 129 the same film as the TV at exposure 1.42: as bright as the TV's floor, not a quarter more) */
+  float fm=fC.r*3.0; ${lo?"fm+=0.45*fm*max(fm-1.0,0.0)+0.10*max(1.0-fm,0.0);":"fm=pow(max(fm,0.0),0.74);"}   /* (the crowns brighter again, the mip chain averages the brightest texels away first; the gaps a little less black: #17110d, not #0d0a08. The lit tiers add their own shade in the gaps: a little less of both) */
+  diffuseColor.rgb*=vec3(${lo?"1.08,0.975,0.85":"1.05,0.985,0.90"})*fm*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${((dimOf(look,!lo)>0?0.80:1.0)*(lo?0.72:0.50)).toFixed(3)}; }`)   /* (the lit tiers: since version 129 the same film as the TV at exposure 1.42: as bright as the TV's floor, not a quarter more) */
       .replace("#include <normal_fragment_maps>",`{ vec2 g=(fC.gb*2.0-1.0)*0.45; normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
       .replace("#include <aomap_fragment>",GL_KEY2);
   };
-  m.customProgramCacheKey=()=>"mx-floor34"+(dimOf(look,!lo)>0?"d":"");
+  m.customProgramCacheKey=()=>"mx-floor35"+(dimOf(look,!lo)>0?"d":"");
   return m;
 }
 
@@ -212,7 +212,7 @@ if(mxSt>0.0){ vec4 cw=texture2D(uCrumb,vec2(vTm.x*0.419-vMy.y*1.04,vTm.x*0.908+v
    Its light is turned into the loose tile's terms for the rest of the shader: r = tone about 0.5, gb = the slopes (a third: the light is in the tile already), a = 0.81 + an eighth of a clod's crown (crowns go loose first) */
 float mxFm=mxC.r*3.0;
 #ifdef MX_HI
-mxFm+=0.36*mxFm*max(mxFm-1.0,0.0)+0.22*max(1.0-mxFm,0.0);   /* (as the floor's lit tiers: they add their own shade in the gaps) */
+mxFm=pow(max(mxFm,0.0),0.74);   /* (as the floor's lit tiers: HIGH and ULTRA draw the phone's finish (r3d-phone-post.js): full size and sharp, no mip to average the crowns, so the range is narrowed instead of lifted) */
 #else
 mxFm+=0.45*mxFm*max(mxFm-1.0,0.0)+0.10*max(1.0-mxFm,0.0);
 #endif
