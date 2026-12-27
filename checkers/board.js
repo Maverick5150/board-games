@@ -126,13 +126,25 @@ function create(frame, fx) {
     for (r = 0; r < W; r++) for (c = 0; c < W; c++) {
       sq = sqAtCell(c, r, rot, W);
       if (sq < 0) { h += '<div class="ck-sq" aria-hidden="true"></div>'; continue; }
-      h += '<div class="ck-sq is-dk" data-sq="' + sq + '" data-name="' + sqName(sq, W) + '">' + (nums ? '<i class="ck-n" aria-hidden="true">' + (sq + 1) + "</i>" : "") + "</div>";
+      h += '<div class="ck-sq is-dk" data-sq="' + sq + '" data-name="' + sqName(sq, W) + '"></div>';
     }
     for (c = 0; c < W; c++) files += "<i>" + LET.charAt(rot ? W - 1 - c : c) + "</i>";
     for (r = 0; r < W; r++) ranks += "<i>" + (rot ? r + 1 : W - r) + "</i>";
     /* the file letters (bottom edge) and rank numbers (right edge) sit in the corners of the edge squares, over the pieces, so the board can run edge to edge */
     var lab = '<div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div>";
-    frame.innerHTML = '<div class="ck-bd" id="ckBd">' + (PH ? '<div class="ph-plane ck-plane">' + h + lab + "</div>" : h) + '<div class="ck-pcs" id="ckPcs"></div>' + (PH ? "" : lab) + "</div>";
+    /* the square numbers (Dec 2026, the owner: "the numbered tokens should be clearly visible"): a layer of their own over the men, each in
+       its square's corner (placed like a man), so a man never hides one */
+    var nl = "";
+    /* on the 10 x 10 and 12 x 12 photographed boards the squares are small: every number is drawn the same size there, the smallest that reads (not bigger in front) */
+    function nb(sq) { if (!PH || W <= 8) return "<b>"; var c = cellOf(sq, rot, W), k = PH.project((c.c + .5) / W - .5, (c.r + .5) / W - .5, PV).k; return '<b style="font-size:calc(' + (PV === "tv" ? "1.6rem" : "17px") + " / " + k.toFixed(3) + ')">'; }
+    if (nums) for (sq = 0; sq < NS; sq++) nl += '<i class="ck-nl" style="transform:' + tf(sq) + '">' + nb(sq) + (sq + 1) + "</b></i>";
+    /* on the photographed board the edge letters stand in that layer too, on the frame (on the tilted board they were squeezed to two thirds) */
+    if (PH) {
+      for (c = 0; c < W; c++) nl += '<i class="ck-el" style="transform:' + PH.tf(c, W - .27, W, PV) + '">' + LET.charAt(rot ? W - 1 - c : c) + "</i>";
+      /* the ranks: on the frame at the right on a TV; on a phone (the photograph runs off its sides) in the corner of the first square of each row, for the Versions written in letters */
+      for (r = 0; r < W; r++) nl += PV !== "ph" ? '<i class="ck-el ck-er" style="transform:' + PH.tf(W - .27, r, W, PV) + '">' + (rot ? r + 1 : W - r) + "</i>" : nums ? "" : '<i class="ck-nl is-rk" style="transform:' + PH.tf(0, r, W, PV) + '"><b>' + (rot ? r + 1 : W - r) + "</b></i>";
+    }
+    frame.innerHTML = '<div class="ck-bd" id="ckBd">' + (PH ? '<div class="ph-plane ck-plane">' + h + "</div>" : h) + '<div class="ck-pcs" id="ckPcs"></div>' + (nl ? '<div class="ck-nums" aria-hidden="true">' + nl + "</div>" : "") + (PH ? "" : lab) + "</div>";
     if (PH) PH.board(frame, { game: "checkers", pic: "board" + W, view: PV });
     frame.classList.toggle("ck-num", nums);
     frame.style.setProperty("--n", W); frame.style.setProperty("--cw", (100 / W) + "%"); frame.setAttribute("data-w", W);

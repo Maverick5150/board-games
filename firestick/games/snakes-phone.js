@@ -12,7 +12,11 @@
     st.textContent = [
       ".snph{width:100%;max-width:26rem;margin:0 auto;display:grid;gap:.875rem;text-align:center}",
       ".snph-who{display:flex;align-items:center;justify-content:center;gap:.6rem;margin:0}",
-      ".snph-who .bg-token{flex:none;width:2.5rem;height:2.5rem;font:var(--fw-caps) var(--fs-md)/1 var(--font-ui)}",
+      ".snph-who .bg-token{flex:none;width:3rem;height:3rem;font:var(--fw-caps) var(--fs-md)/1 var(--font-ui)}",
+      /* a pawn's letter as on the TV: white with a dark edge, .7 of the token (the TV sends the mark: two letters when two players share an initial) */
+      ".snph .bg-token .sn-face{position:absolute;inset:0;width:100%;height:100%;overflow:visible}",
+      ".snph .sn-face text{font-family:var(--font-ui);font-weight:800;fill:#fff;stroke:#0b0a12;stroke-width:9px;stroke-linejoin:round;paint-order:stroke;text-anchor:middle}",
+      ".snph-stand .bg-token{width:2.25rem;height:2.25rem}",
       ".snph-who h1{margin:0;font:400 var(--fs-2xl)/1.15 var(--font-display);color:var(--text-1)}",
       ".snph-sub{margin:0;font:var(--fw-body) var(--fs-md)/1.4 var(--font-ui);color:var(--text-2)}",
       ".snph-roll{flex-direction:column;gap:.15rem;min-height:5.5rem !important;font-size:var(--fs-2xl) !important;letter-spacing:.02em}",
@@ -28,11 +32,18 @@
       ".snph-hint li.is-ladder b{color:#c9f59a}",
       ".snph .ph-stand{max-width:none}",
       ".snph-stand li.is-me{box-shadow:inset 0 0 0 2px var(--seat, var(--gold-300))}",
+      ".snph-stand .ph-stand__n{font-size:1.25rem}.snph-stand .ph-stand__nm,.snph-stand .ph-stand__v{font-size:1rem}",   /* places, names and squares: 16 px or more */
       ".snph-foot{margin:0;font:var(--fw-ui) var(--fs-xs)/1.35 var(--font-ui);color:var(--text-2)}"
     ].join("\n");
     document.head.appendChild(st);
   }
   function word(st) { return st.spin ? "Spin" : "Roll"; }
+  function mark(p) { return String(p && (p.m || ((p.n || "?").trim().charAt(0) || "?").toUpperCase()) || "?"); }
+  function face(m) {   // as snakes/board.js pawnFace: the letter .78 of the token (two letters .64), a wide one drawn a little narrower
+    var f = m.length > 1 ? 64 : 78, mx = m.length > 1 ? 80 : 76, w = 0;
+    for (var i = 0; i < m.length; i++) { var c = m.charAt(i); w += /[MW]/.test(c) ? .98 : /[mw]/.test(c) ? .92 : /[A-Z0-9]/.test(c) ? .74 : /[ijlI1]/.test(c) ? .36 : .62; }
+    return '<svg class="sn-face" viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="' + (50 + f * .36).toFixed(1) + '" font-size="' + f + '"' + (w * f > mx ? ' textLength="' + mx + '" lengthAdjust="spacingAndGlyphs"' : "") + ">" + m.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</text></svg>";
+  }
   function rollText(st, d) { return d ? (d.length > 1 ? d[0] + " + " + d[1] + " = " + (d[0] + d[1]) : String(d[0])) : ""; }
   function hintHTML(st) {
     var h = st.hint; if (!h) return "";
@@ -52,7 +63,7 @@
     return '<ol class="ph-stand snph-stand" aria-label="Standings">' + (st.stand || []).map(function (r) {
       var p = st.pl[r.s]; if (!p) return "";
       var v = p.done ? (r.place === 1 ? "Winner" : "Home") : p.pos ? "Square " + p.pos : "Start";
-      return '<li data-seat="' + p.seat + '"' + (r.s === st.me ? ' class="is-me"' : "") + '><span class="ph-stand__n">' + r.place + '</span><span class="bg-token" data-seat="' + p.seat + '" style="width:1.5rem;height:1.5rem;font-size:12px" aria-hidden="true">' + esc((p.n.trim().charAt(0) || "?").toUpperCase()) + '</span><span class="ph-stand__nm">' + esc(p.n) + (r.s === st.me ? " (you)" : "") + (p.cpu ? " · computer" : "") + '</span><span class="ph-stand__v">' + v + "</span></li>";
+      return '<li data-seat="' + p.seat + '"' + (r.s === st.me ? ' class="is-me"' : "") + '><span class="ph-stand__n">' + r.place + '</span><span class="bg-token" data-seat="' + p.seat + '" aria-hidden="true">' + face(mark(p)) + '</span><span class="ph-stand__nm">' + esc(p.n) + (r.s === st.me ? " (you)" : "") + (p.cpu ? " · computer" : "") + '</span><span class="ph-stand__v">' + v + "</span></li>";
     }).join("") + "</ol>";
   }
   function dieHTML(st, d) {
@@ -69,7 +80,7 @@
       var head = mine && asking ? (st.sixes > 0 ? "A 6! " + word(st) + " again" : "Your turn") : st.over ? "Game over" : mine ? "Your turn" : esc(cur.n) + "’s turn";
       var tokSeat = mine || st.over ? (st.pl[me] || {}).seat : cur.seat, tokName = mine || st.over ? (st.pl[me] || {}).n : cur.n;
       var html = '<div class="pgph snph">' + (st.afk ? api.afkHTML("snTake") : "") +
-        '<div class="snph-who"><span class="bg-token" data-seat="' + (tokSeat || 1) + '" aria-hidden="true">' + esc(((tokName || "?").trim().charAt(0) || "?").toUpperCase()) + '</span><h1>' + head + "</h1></div>";
+        '<div class="snph-who"><span class="bg-token" data-seat="' + (tokSeat || 1) + '" aria-hidden="true">' + face(mark(mine || st.over ? st.pl[me] : cur)) + '</span><h1>' + head + "</h1></div>";
       if (asking) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat snph-roll" data-seat="' + (st.pl[me] || {}).seat + '" id="snRoll">' + word(st) + "<small>" + (st.spin ? "Spin the spinner" : st.two ? "Roll the dice" : "Roll the die") + "</small></button>";
       else if (st.rolling && last) html += '<p class="snph-wait" role="status">' + dieHTML(st, last.d) + "<span>" + (lastMine ? (st.afk ? "The computer " : "You ") + (st.spin ? "spun" : "rolled") + " " + rollText(st, last.d) + ". Watch the TV!" : esc((st.pl[last.s] || {}).n) + " " + (st.spin ? "spun" : "rolled") + " " + rollText(st, last.d) + ". Watch the TV.") + "</span></p>";
       else if (!st.over) html += '<p class="snph-wait" role="status"><span>' + (mine ? "Get ready to " + word(st).toLowerCase() + "…" : esc(cur.n) + (cur.cpu ? " (computer)" : "") + " is " + (st.spin ? "spinning" : "rolling") + ". Watch the TV.") + "</span></p>";
