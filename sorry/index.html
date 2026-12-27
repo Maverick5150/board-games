@@ -258,6 +258,23 @@
     html:not([data-tv]) .sr-hero{padding-top:5.5rem}
     html:not([data-tv]) .sr-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
   }
+
+  /* ---------- a computer (a wide window; not the TV, not a tablet): the board as large as the window's height allows on the left (it stood in a 520 px
+     column), the players, whose turn and the rest in a column on the right, the lists over that column. In game the page never scrolls ---------- */
+  @media (min-width:1080px) and (min-height:600px){
+    html:not([data-tv]){--pc-col:25rem; --pc-gap:3rem; --pc-board:min(100vh - 7.25rem, 100vw - var(--pc-col) - var(--pc-gap) - 2 * var(--gutter))}
+    html:not([data-tv]) .sr-game{display:grid; grid-template-columns:var(--pc-board) var(--pc-col); grid-template-rows:max-content max-content max-content max-content 1fr;
+      grid-template-areas:"board strip" "board status" "board inspect" "board table" "board ."; column-gap:var(--pc-gap); justify-content:center; align-items:start; padding:1.75rem var(--gutter)}
+    html:not([data-tv]) #boardWrap{grid-area:board; width:var(--pc-board); margin:0}
+    html:not([data-tv]) #legend{grid-area:strip; width:auto; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; padding:.75rem 0 1.25rem}
+    html:not([data-tv]) .sr-status{grid-area:status; width:auto; margin:0; padding:.875rem 1rem; font-size:var(--fs-lg)}
+    html:not([data-tv]) .sr-inspect{grid-area:inspect; width:auto; margin:1rem 0 0}
+    html:not([data-tv]) .sr-table{grid-area:table; width:auto; gap:1.5rem; margin-top:1.75rem}
+    html:not([data-tv]) #deckSlot{width:9rem; height:12rem}
+    html:not([data-tv]) #board .sr-pn{font-size:11px}   /* (board units) */
+    html:not([data-tv]) #moveSheet{left:calc(50% + (var(--pc-board) + var(--pc-gap)) / 2 - 13.5rem); right:auto; width:27rem; margin:0}
+    html:not([data-tv]) body:not(.sr-in-setup) .bg-toast{left:calc(50% + (var(--pc-board) + var(--pc-gap)) / 2); max-width:var(--pc-col)}
+  }
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
