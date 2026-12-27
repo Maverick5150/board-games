@@ -39,7 +39,7 @@ const TIERS={
   medium:{n:"medium", lay:700, specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
   low:   {n:"low",    minS:0.006, lay:300, specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
   ultra: {n:"ultra",  lay:1000, specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
-  stick: {n:"stick",  minS:0.007, lay:600, csz:1.55, ssz:2.0, roost:140, cardA:1.7, dustA:1.5, specks:1800, spk:0.70, spray:1, shut:1/75, clods:150,  puffs:110, puffsRace:84, dsz:1.5, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.9}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
+  stick: {n:"stick",  minS:0.007, lay:480, csz:1.55, ssz:2.0, roost:140, cardA:1.7, dustA:1.5, specks:1800, spk:0.70, spray:1, shut:1/75, clods:150,  puffs:110, puffsRace:84, dsz:1.5, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.9}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
 function tierOf(o){
@@ -793,13 +793,14 @@ export function createFx(opts){
   /* tests (number 30 D): how much of the frame the see-through sprites (dust, smoke, roost lumps) paint twice or more: a 96-wide grid, every live sprite that is seen at 4% or more, projected with the drawing camera; the share of the cells painted once / twice / three times */
   FX.overdraw=function(cam,asp){
     cam=cam||LCAM; asp=asp||(cam&&cam.aspect)||1.78; if(!cam) return null;
-    const GW=96, GH=Math.max(8,Math.round(GW/(asp||1.78))), g=new Uint8Array(GW*GH), e=cam.matrixWorldInverse.elements, P0=cam.projectionMatrix.elements[0], P5=cam.projectionMatrix.elements[5];
+    const GW=96, GH=Math.max(8,Math.round(GW/(asp||1.78))), g=new Uint8Array(GW*GH), gn=new Uint8Array(GW*GH), e=cam.matrixWorldInverse.elements, P0=cam.projectionMatrix.elements[0], P5=cam.projectionMatrix.elements[5];
     for(let k=0;k<NS;k++){ const o4=k*4; if(aB[o4+3]<0.04) continue; const x=aA[o4], y=aA[o4+1], z=aA[o4+2], s=aA[o4+3], d=-(e[2]*x+e[6]*y+e[10]*z+e[14]); if(d<0.7) continue;
       const nx=(e[0]*x+e[4]*y+e[8]*z+e[12])*P0/d, ny=(e[1]*x+e[5]*y+e[9]*z+e[13])*P5/d, rx=s*P0/d*0.8, ry=s*P5/d*0.8, a=aB[o4+3]*Math.min(1,(d-0.7)/1.5); if(a<0.04) continue;
       const i0=Math.max(0,Math.floor((nx-rx+1)*0.5*GW)), i1=Math.min(GW-1,Math.floor((nx+rx+1)*0.5*GW)), j0=Math.max(0,Math.floor((1-ny-ry)*0.5*GH)), j1=Math.min(GH-1,Math.floor((1-ny+ry)*0.5*GH));
-      for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const u=((i+0.5)/GW*2-1-nx)/Math.max(rx,1e-6), v=((1-(j+0.5)/GH*2)-ny)/Math.max(ry,1e-6); if(u*u+v*v<=1&&g[j*GW+i]<250) g[j*GW+i]++; } }
+      for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const u=((i+0.5)/GW*2-1-nx)/Math.max(rx,1e-6), v=((1-(j+0.5)/GH*2)-ny)/Math.max(ry,1e-6); if(u*u+v*v<=1&&g[j*GW+i]<250){ g[j*GW+i]++; if(d<9) gn[j*GW+i]++; } } }
     let c1=0,c2=0,c3=0,mx=0; for(let q=0;q<g.length;q++){ const v=g[q]; if(v>=1) c1++; if(v>=2) c2++; if(v>=3) c3++; if(v>mx) mx=v; }
-    return {once:+(c1/g.length).toFixed(4),twice:+(c2/g.length).toFixed(4),thrice:+(c3/g.length).toFixed(4),max:mx};
+    let n2=0; for(let q=0;q<gn.length;q++) if(gn[q]>=2) n2++;   /* (n2: the same, for the sprites nearer than 9 m to the lens) */
+    return {once:+(c1/g.length).toFixed(4),twice:+(c2/g.length).toFixed(4),thrice:+(c3/g.length).toFixed(4),max:mx,near2:+(n2/g.length).toFixed(4)};
   };
   /* tests: a checksum of every pool, the generator state and the lens, to prove two runs of the same tick agree */
   FX.hash=function(){
