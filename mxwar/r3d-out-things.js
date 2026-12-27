@@ -339,3 +339,4 @@ export function props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane){ const 
 /* the test bench: each thing alone (a soup of its own, drawn on the things' sheet) */
 export const __bench={dome,heap,house,tower,stand,toilets,stall,bike,tyres,pitKit,umbrella,ambulance,waterTruck,truck,tent,car,chair,cooler,dress,setLook,
   mesh(S,lo){ const me=Soup.prototype.mesh.call(S,lo); me.material=thingMat(me.material,lo); const A=me.geometry.attributes.color.array; me.userData.trucks=(S.trk||[]).map(t=>({i:t.i,f:t.f,r:t.r.map(q=>({a:q[0],b:q[1],k:q[2],c:A.slice(q[0]*3,q[1]*3)}))})); me.userData.lo=lo; return me; }};
+export {FL,GLS_FS};   /* (2026-12-27: the campground (r3d-camp.js) and the paddock (r3d-pits.js) take the same light: the ceiling of a lit wall, the sky in the glass) */
