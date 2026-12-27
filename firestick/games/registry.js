@@ -51,6 +51,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/interviews.js") < 0) t.splice(j + 1, 0, "../mxwar/words-15.js", "../mxwar/interviews.js", "../mxwar/interview-ui.js"); } })();
   /* the programme's look (mxwar/show-look.js: one family of TV graphics for the shows and the interviews), right after show-ui.js */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/show-ui.js"); if (j >= 0 && t.indexOf("../mxwar/show-look.js") < 0) t.splice(j + 1, 0, "../mxwar/show-look.js"); } })();
+  /* N4: the clock of men who are not racing (mxwar/fightclock.js): FIGHT in the timing, after time.js; the phones never load it (the TV prints the words) */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/time.js"); if (j >= 0 && t.indexOf("../mxwar/fightclock.js") < 0) t.splice(j + 1, 0, "../mxwar/fightclock.js"); } })();
   /* number 11: a fight after the flag (mxwar/fights.js, the words in words-11.js) */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/fights.js") < 0) t.splice(j + 1, 0, "../mxwar/fights.js", "../mxwar/words-11.js"); } })();
   /* number 10: rough stuff and the officials (mxwar/rough.js), after rivals.js; the phones never load it */
