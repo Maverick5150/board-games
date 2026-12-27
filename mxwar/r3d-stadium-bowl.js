@@ -15,7 +15,7 @@ import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
 import {floorBake} from "./r3d-floor.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
 import {boardsTex,boardsTall,ribbonTex,suitesTex,suiteTex,glowBake,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
-import {WALL} from "./r3d-stadium-bake.js";   /* package 11: the baked wall, suites and lamp sprites */
+import {WALL,SUITES} from "./r3d-stadium-bake.js";   /* package 11: the baked wall, suites and lamp sprites */
 import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stadium itself */
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
 import {kindOf,windowOf} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
@@ -170,7 +170,17 @@ export function stadium(C,look,q,root,ctx){
   (MID?[PR.rib1,PR.rim]:[PR.rim]).forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=RK; o.g=RK; o.b=RK; }); });
   { const rg=MR.geo(); if(gone) cutGeo(rg,gone,cutY); { const me=new THREE.Mesh(rg,softMap(new THREE.MeshBasicMaterial({map:rt,vertexColors:true,side:THREE.DoubleSide}))); me.name="mx-ribbons"; root.add(me); } }
   const st=suiteTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
-  if(MID) loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/st.userData.rep; o.v=t; { const k=(0.64+0.48*sk[Math.round(r*segs)%segs]/1.13)*(lo?1.22:1.65); const kk=OLDY?0.5*k:k; o.r=kk; o.g=kk; o.b=kk; } });
+  /* package 11, reviews 3 and 4: the suites are laid group by group (three boxes, 12 m, each group in two pieces so the strip follows the corners) in a seeded order, never the same group twice
+     in a row: the lit rooms fall at uneven gaps, one in three, each its own (r3d-stadium-bake.js suiteTex); as one strip the same four lit boxes came round every 48 m, a string of beads */
+  if(MID){ const LB=LV(PR.suite[0]), LT=LV(PR.suite[2]), NG=SUITES.groups, gw=SUITES.bays*SUITES.bay/NG, nS=Math.max(NG,Math.round(LB.len/gw)), RS=rngf(4409+(look.round|0)*7);
+    let wi=0; const pt=f=>{ const d=f*LB.U[segs]; while(wi>0&&LB.U[wi]>d) wi--; while(wi<segs-1&&LB.U[wi+1]<=d) wi++; const t=Math.min(1,(d-LB.U[wi])/Math.max(1e-6,LB.U[wi+1]-LB.U[wi]));
+      return [LB.X[wi]+(LB.X[wi+1]-LB.X[wi])*t,LB.Z[wi]+(LB.Z[wi+1]-LB.Z[wi])*t,LT.X[wi]+(LT.X[wi+1]-LT.X[wi])*t,LT.Z[wi]+(LT.Z[wi+1]-LT.Z[wi])*t,(wi+t)/segs]; };
+    const kAt=r=>{ const k=(0.64+0.48*sk[Math.round(r*segs)%segs]/1.13)*(lo?1.22:1.65); return OLDY?0.5*k:k; };
+    let prev=-1;
+    for(let sI=0;sI<nS;sI++){ let g=0, n=0; do{ g=(RS()*NG)|0; n++; }while(n<20&&g===prev); prev=g;
+      for(let h=0;h<2;h++){ const a0=pt((sI+h*0.5)/nS), a1=pt((sI+h*0.5+0.5)/nS), u0=(g+h*0.5)/NG, u1=(g+h*0.5+0.5)/NG, r0=a0[4], r1=a1[4], k0=kAt(r0), k1=kAt(r1);
+        const v0=MW.vert(a0[0],PR.suite[1],a0[1],u0,0,k0,k0,k0,r0), v1=MW.vert(a1[0],PR.suite[1],a1[1],u1,0,k1,k1,k1,r1), v2=MW.vert(a0[2],PR.suite[3],a0[3],u0,1,k0,k0,k0,r0), v3=MW.vert(a1[2],PR.suite[3],a1[3],u1,1,k1,k1,k1,r1);
+        MW.quad(v0,v1,v2,v3); } } }
   if(MID){ const wg=MW.geo(); if(gone) cutGeo(wg,gone,cutY); const sm2=softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})), sb=sm2.onBeforeCompile;
     sm2.onBeforeCompile=sh=>{ sb(sh); sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>",THREE.ShaderChunk.fog_fragment.replace("mix( gl_FragColor.rgb, fogColor, fogFactor )","mix( gl_FragColor.rgb, fogColor, fogFactor*0.9 )")); }; sm2.customProgramCacheKey=()=>"mx-soft-fog90";   /* (package 11: the glass shines through the haze: less of it on the suites, so the dark glass stays dark and the lit boxes stand out) */
     const me=new THREE.Mesh(wg,sm2); me.name="mx-suites"; root.add(me); }
@@ -280,7 +290,7 @@ export function stadium(C,look,q,root,ctx){
     bands.forEach((bd,bi)=>{ const pr=bd.pr, A=LV(pr[0]), B=LV(pr[2]);
       for(let k=0;k<nA;k++){ const rfA=k/nA, at=Q=>{ const f=(rfA+0.5*SEATS.aisle/Q.len)*segs, i=Math.floor(f)%segs, t=f-Math.floor(f), j=i+1; return [Q.X[i]+(Q.X[j]-Q.X[i])*t,Q.Z[i]+(Q.Z[j]-Q.Z[i])*t]; };
         const pa=at(A), pb=at(B); if(gone&&gone(rfA)&&bi>=cutBand) continue; if(EX&&atMouth(pa[0],pa[1],5,4)) continue;
-        const cl=R3()<0.25?CM:WM; if(R3()>0.32) glows.push({x:pa[0],y:pr[1]+0.1,z:pa[1],s:0.34,ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],r:cl[0],g:cl[1],b:cl[2],k:5,a:(0.24+0.1*R3())*kO*(lo?1:0.5)});
+        const cl=R3()<0.25?CM:WM; if(R3()>(BLM?0.62:0.45)) glows.push({x:pa[0],y:pr[1]+0.1,z:pa[1],s:0.34,ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],r:cl[0],g:cl[1],b:cl[2],k:5,a:(0.16+0.14*R3())*kO*(BLM?0.3:1)});   /* (package 11, review 4: fewer aisles lit and each its own brightness; on PC, bloomed, they were a comb of white lines through both tiers) */
         /* the phones' flashes: one sprite for every section of seats (between this aisle and the next); now and then it flashes at a new place in the section (the sprites' shader: aAmp below 0) */
         if(q.twinkle!==false&&(!lo||k%2===0)){ const pn=at2(A,k+1), RW=[pn[0]-pa[0],0,pn[1]-pa[1]]; glows.push({x:pa[0],y:pr[1]+1.15,z:pa[1],rx:RW[0],ry:0,rz:RW[2],ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],s:lo?2.4:2.0,r:FL[0],g:FL[1],b:FL[2],k:1,a:-(0.55+0.2*R3()),p:R3()}); } } }); }
   /* package 11: the smoke of the opening show and the dust of the race hanging under the roof (over an open bowl: at the rim): thin, bluish, lighter near a lamp bank; every puff turns and breathes slowly (the sprite shader) */
