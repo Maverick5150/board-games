@@ -42,6 +42,10 @@ var K={
   pole:{sx:0.970,smx:0.970,mx:0.950}   /* the fastest lap of the day against the round's typical race lap (an open track, one hard lap: about as quick as the best lap of the race, measured) */
 };
 
+/* audit (a round with real lap times, G.round.rl): the gap to the fastest time by PLACE, as a share of the lap. Real qualifying lists: Supercross first to twentieth 2 to 4 s of a 50 to 65 s lap (the 450SX
+   sheets of 2023-2025: 0.7 s to the 5th, 1.0 s to the 10th, 2.8 s to the 20th, about 5 s to the 40th), outdoors first to fortieth 8 to 14 s of a 2 minute lap (the 450 timed practice: 1.5 s to the 10th, 4 s to the 20th, 10 s to the 40th) */
+var RQ={ sx:[[0,0],[4,0.0075],[9,0.017],[19,0.041],[29,0.058],[39,0.074],[59,0.105],[79,0.135],[200,0.2]], mx:[[0,0],[4,0.012],[9,0.022],[19,0.040],[39,0.080],[59,0.112],[79,0.14],[200,0.2]] };
+
 /* ---------------- the track's kind ---------------- */
 /* [hard ground, sand, ruts, whoops, thin air] 0..1, and the same in plain words */
 function kindOf(series,cal,year){
@@ -120,6 +124,7 @@ function ensure(G){
 }
 /* ratings and form -> today's order of the riders of the program (0 = the best man today .. 1), mixed as a race mixes them (beat.js fewInit) */
 function build(G,entry,F){
+  var rl=!G.round||!!G.round.rl;   /* (audit: a round made now has real lap times; one under way from a save keeps its own) */
   if(!on(G)) return null;
   var ri=G.ri, cal=G.cal[ri], sd=seedOf(G), S=SN(), B=BT(), Rd=RD(), n=entry.length, i, kd=kindOf(G.series,cal,G.year);
   /* the form: the track's taste and the day, ranked over the program */
@@ -128,13 +133,13 @@ function build(G,entry,F){
   var raw={}; entry.forEach(function(id){ var t=tasteOf(G,id), mean=all.reduce(function(a,k){ return a+suits(t,k); },0)/all.length; raw[id]=K.taste*(suits(t,all[ri])-mean)+K.day*(2*hu(sd,ri,hs(id),401)-1); });
   var by=entry.slice().sort(function(a,b){ return (raw[b]-raw[a])||(ix(a)-ix(b)); }), f={}; by.forEach(function(id,k){ f[id]=Math.round(1000*k/Math.max(1,n-1))/1000; });
   /* today's order: the real strength's place and the form */
-  var real=G.o.war&&G.o.war.real, wr=Math.min(0.95,(real&&B.FEW.DFR[real]||0)*(B.FEW.WRQ||1)), rt={}; entry.forEach(function(id){ rt[id]=S.ratingOf(G,id); });
+  var real=G.o.war&&G.o.war.real, wr=Math.min(0.95,(real&&(rl?B.FEW.RL.DFR:B.FEW.DFR)[real]||0)*(rl?B.FEW.RL.WRQ:(B.FEW.WRQ||1))), rt={}; entry.forEach(function(id){ rt[id]=S.ratingOf(G,id); });
   var q0=entry.slice().sort(function(a,b){ return (rt[b]-rt[a])||(ix(a)-ix(b)); }), sc={}; q0.forEach(function(id,k){ sc[id]=wr*k/Math.max(1,n-1)+(1-wr)*f[id]; });
-  var ord=q0.slice().sort(function(a,b){ return (sc[a]-sc[b])||(ix(a)-ix(b)); }), u={}; ord.forEach(function(id,k){ u[id]=k/Math.max(1,n-1); });
+  var ord=q0.slice().sort(function(a,b){ return (sc[a]-sc[b])||(ix(a)-ix(b)); }), u={}, rk={}; ord.forEach(function(id,k){ u[id]=k/Math.max(1,n-1); rk[id]=k; });
   /* the round's lap */
   var cls=B.classOf(G.series,F.finals.kind), spr=B.FEW.spr[cls], lapS=Rd.nightLap(cal)||Rd.lapTime(G.series,G.year,cal), lp=1e9, base;
   for(i=0;i<F.finals.races;i++) lp=Math.min(lp,Rd.raceInfo(F,F.finals.kind,i,G.o,lapS,G.year,cal).lap);   /* (two motos of one day can have different researched laps: the quicker one) */
-  base=lp*B.paceOf(G.series)*(K.pole[G.series]||K.pole.sx)*1000;
+  base=lp*B.paceOf(G.series,rl)*(K.pole[G.series]||K.pole.sx)*1000;
   var old=G.year<2007, ses=old?["Practice 1","Practice 2"]:["Qualifying 1","Qualifying 2"], sh=(2*hu(sd,ri,3,402)-1)*K.shift, used={};
   function lap(x,luck,s){ var t=Math.round(base*(1+x+luck+(s===1?Math.max(0,sh):Math.max(0,-sh)))); while(used[t]) t++; used[t]=1; return t; }   /* (every time its own thousandth) */
   function row(id,x,h){   /* two sessions; one of them can be lost to a crash */
@@ -144,7 +149,7 @@ function build(G,entry,F){
     return {t1:t1,t2:t2,best:Math.min(t1==null?1e12:t1,t2==null?1e12:t2),note:c1||c2?"crashed in "+ses[c1?0:1].toLowerCase():""};
   }
   var dy=null; if(MX.Craft){ dy={}; entry.forEach(function(id){ dy[id]=MX.Craft.day(G,id); }); }   /* number 39: the form of the day (racecraft.js): the times show it, every race of the round has it */
-  var rows=ord.map(function(id){ var R=G.riders[id], r=row(id,K.half*lin(spr,u[id])+(dy?K.half*dy[id][0]/1e5:0),hs(id));
+  var rows=ord.map(function(id){ var R=G.riders[id], r=row(id,(rl?lin(RQ[G.series==='mx'?'mx':'sx'],rk[id]):K.half*lin(spr,u[id]))+(dy?K.half*dy[id][0]/1e5:0),hs(id));
     return {id:id,name:R.name,plate:R.plate,bike:R.bike||"",town:R.kind==="privateer"?homeOf(G,id):"",human:R.kind==="human",extra:false,t1:r.t1,t2:r.t2,best:r.best,gap:0,place:0,in:true,prov:false,note:r.note}; });
   /* the cut: every rider of the program who is not a person makes it; the locals are all slower than the last of them */
   var bubble=0; rows.forEach(function(r){ if(!r.human&&r.best>bubble) bubble=r.best; });

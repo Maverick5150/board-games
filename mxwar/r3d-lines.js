@@ -22,6 +22,13 @@ const SEP_IN=2.0, SEP_OUT=2.3;   /* two bikes side by side in a turn: the gap be
 const KS=["M","R","B","I","C","S"], W=new Float64Array(6);
 
 /* the turns of a course (once a course) */
+/* THE LINE AT THE END OF LAP 1 (the motion audit, 2026-12-27): lap 1 maps race distance to the loop with the start's own length (course.js atD), lap 2 on from the loop's zero; on a stadium the two did not meet: the whole field hopped
+   12 to 19 cm forward in ONE picture as every rider crossed the line (a speed of 30 m/s for a sixtieth of a second, at 18). The gap is closed once, softly, over the last 90 m of lap 1: drawn only (the model's places, times and the saved races
+   stay as they are; at most a fifth of a metre over ninety, 0.2 % of the speed). seamS(C, D, s, onStart) -> the loop position to draw */
+export function seamS(C,D,s,onStart){
+  if(onStart||!(C.D1>0)||D>=C.D1||D<C.D1-90) return s;
+  let e=C.sE; if(e==null){ const L=C.L, end=(C.join||0)+(C.D1-(C.Ls||0))*(C.k1||1); e=((L-end)%L+L)%L; if(e>L/2) e-=L; C.sE=Math.abs(e)<1?e:0; e=C.sE; }
+  if(!e) return s; const u=clamp((D-(C.D1-90))/90,0,1); return s+e*u*u*(3-2*u); }
 export function turnsOf(C,Co){
   const N=C.N, ds=C.ds, L=C.L, q=i=>((i%N)+N)%N, T=[]; let i0=0; while(i0<N&&Math.abs(C.k[i0])>1/30) i0++; if(i0>=N) return T;
   for(let a=0;a<N;a++){ const k0=C.k[q(i0+a)]; if(Math.abs(k0)<=1/30) continue; const sg=k0>0?1:-1; let e=a, gap=0, turn=0, kM=0, m=0, mw=0, bk=0;
@@ -39,6 +46,9 @@ export function turnsOf(C,Co){
    last laps): then the leader has to find a way round him. A man on the lead lap moves over for nobody.
    r.yd = {on, by: whose, sd: the side he goes to (-1 left, 1 right), y: where to (m), blue: 0..2, late ..}; r.yl = how far behind his schedule he lets himself fall for it (m; race3d.js's speed plan): the other one is by in two or three seconds and he stays behind him */
 const FARB=34, YSEP=1.95;
+
+/* (number 20: how a rut of depth d (m) changes the wish for a line: a shallow clean one holds the wheels (a little keener), over ten centimetres it is a chore, and a smooth rider (cn) leaves it sooner) */
+const rutF=(d,cn)=>d<0.10?1+0.35*sstep(0.01,0.05,d)*(0.5+cn):1.35*Math.exp(-(d-0.10)/0.05*(0.6+cn));
 
 /* o = {Co, walk(seat, ms) -> laps + phase | null, ct() ms, key() the race, name(k), len() laps, apart(d)} */
 export function createLines(o){
@@ -143,7 +153,8 @@ export function createLines(o){
     else {
       /* his favourite for this turn; behind a man the other line; in the pack the one nearest to where he is */
       let fv=0, fb=-1; for(let i=0;i<6;i++){ const x=W[i]*(0.25+q(Math.imul(HF^(i*2654435),2654435761)>>>0,11)); if(x>fb){ fb=x; fv=i; } }
-      let s=0; const crowd=n>=3?1:n===2?0.4:0; for(let i=0;i<6;i++){ const kk=KS[i], w=WAY[kk]; let x=W[i]; if(i===fv) x=x*2+0.9; if(kA){ const same=(w[1]>0.3)===inA&&Math.abs(w[1]-WAY[kA][1])<0.45; x*=same?0.30:1.35; }
+      let s=0; const crowd=n>=3?1:n===2?0.4:0, rutAt=o.rutAt, sM=rutAt?Co.wrap(C,K.a+K.len*0.4):0; for(let i=0;i<6;i++){ const kk=KS[i], w=WAY[kk]; let x=W[i]; if(i===fv) x=x*2+0.9;
+        if(rutAt){ const uu=w[1]*am, dp=rutAt(sM,uu>=0?sg*uu*wI:sg*uu*wO); if(dp>0.01) x*=rutF(dp,cn); }   /* (number 20: the dirt he reads: a clean rut is a rail, a deep or chopped one he leaves for fresh dirt, the smooth and cool ones first) */ if(kA){ const same=(w[1]>0.3)===inA&&Math.abs(w[1]-WAY[kA][1])<0.45; x*=same?0.30:1.35; }
         const need=Math.abs(w[0]*am-u0)*(wI+wO)*0.5/(RATE*Math.max(0.3,tA+0.4)); x*=need>1.15?0.12:1; if(crowd) x*=Math.exp(-3.2*crowd*Math.abs((d<0?w[1]:w[0])-u0)); W[i]=x+1e-6; s+=W[i]; }
       let z=e*s, i=0; while(i<5&&(z-=W[i])>0) i++; k=KS[i]; }
     /* laid down: the knots, each no further across than he can ride */

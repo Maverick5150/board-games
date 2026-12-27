@@ -170,7 +170,7 @@
     Q + ".egt-cpu{display:inline-grid;place-items:center;flex:none;width:.95rem;height:.95rem;color:var(--text-3)}",
     Q + ".egt-cpu .bg-ico{width:.95rem;height:.95rem}",
     Q + ".egt-cpu:empty{display:none}",
-    Q + ".egt-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".egt-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}",   /* a computer's spoken line (\"Oh dear. That was wrong.\") wraps on the seat instead of being cut with dots */
     Q + ".egt-sub:empty{display:none}",
     Q + ".egt-seat.is-answer .egt-sub{color:#ffc9b8}",
     Q + ".egt-tkm{display:none}",

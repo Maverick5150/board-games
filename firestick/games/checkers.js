@@ -144,6 +144,7 @@
     'html[data-pgame="checkers"], html[data-game="checkers"] { --accent: #9a9330; --accent-bright: #c9c15a; --accent-deep: #2a2608; --accent-ink: #14130a; --accent-text: #b9b248; --accent-paper: #5c5a1c; --accent-glow: rgba(154, 147, 48, .3); --ck-lt: #dccfa6; --ck-dk: #5b4222; --ck-dk2: #4a341a; --ck-l: #f4ecd2; --ck-lr: #a99a6e; --ck-d: #b8232f; --ck-dr: #f2d9d0; --ck-dk-ink: #7a1119; }',
     'html[data-pgame="checkers"].ck-black, html[data-pgame="checkers"] .ck-black { --ck-d: #2c2c34; --ck-dr: #d5d8e0; --ck-dk-ink: #0c0c10; }',
     /* the pieces (TV board and chips): Light = ivory, Dark = crimson (English "Red") or charcoal (Russian / Brazilian "Black"), both with a bright rim */
+    Q + ".bg-player__meta{white-space:normal;overflow:visible;text-overflow:clip}",
     Q + ".ck-pc svg,.ck-tok svg{display:block;width:100%;height:100%;overflow:visible}",
     Q + ".is-l .rim{fill:var(--ck-lr)}" + Q + ".is-l .top{fill:var(--ck-l)}" + Q + ".is-l .inr{stroke:#c9b98a;stroke-width:3}" + Q + ".is-l .hi{fill:#fff;opacity:.55}" + Q + ".is-l .crown{fill:#8a5f10;stroke:#4a3206;stroke-width:2.5}" + Q + ".is-l .rim2{stroke:#8a5f10;stroke-width:4}",
     Q + ".is-d .rim{fill:var(--ck-dr)}" + Q + ".is-d .top{fill:var(--ck-d)}" + Q + ".is-d .inr{stroke:rgba(255,255,255,.28);stroke-width:3}" + Q + ".is-d .hi{fill:#fff;opacity:.22}" + Q + ".is-d .crown{fill:#f6d768;stroke:#6b4a06;stroke-width:2.5}" + Q + ".is-d .rim2{stroke:#f6d768;stroke-width:4}",
