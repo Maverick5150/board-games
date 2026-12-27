@@ -197,7 +197,7 @@
   /* column B on TV: the players, then the Start dock (on screen at 1080p, straight under the setup it confirms), then save and
      load and the way back. The dock's gap keeps the focused button's ring and lift clear of its neighbour */
   html[data-tv] .sr-col--b{display:flex; flex-direction:column}
-  html[data-tv] .sr-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:1.5rem; align-items:start}
+  html[data-tv] .sr-pair{grid-template-columns:minmax(0,1fr); row-gap:.75rem; align-items:start}   /* one under the other: the words at the 15 px floor (Medium, Normal) do not fit half a card */
   html[data-tv] .sr-pair .bg-seg{grid-auto-columns:auto}   /* the labels size the buttons (the 1.5rem seg gap stays) */
   html[data-tv] .sr-pair .bg-seg > button{padding-inline:.25rem}
   html[data-tv] .sr-dock{order:4; position:static; gap:1.75rem; margin:0; padding:1.5rem 0 0; background:none}

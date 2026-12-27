@@ -205,10 +205,19 @@
    layout is identical at every size. The lifted scale keeps all text >= .875rem = 21px at 1080p (10.5 CSS px at 960x540 = 21 device px). */
 html[data-tv] {
   font-size: clamp(12px, min(1.25vw, 2.2223vh), 48px);
-  --fs-micro: .875rem; --fs-xs: .9375rem; --fs-sm: 1rem; --fs-md: 1.0625rem; --fs-lg: 1.25rem; --fs-xl: 1.5rem;
+  --fs-micro: 1.25rem; --fs-xs: 1.25rem; --fs-sm: 1.25rem; --fs-md: 1.3125rem; --fs-lg: 1.4375rem; --fs-xl: 1.625rem;   /* the floor on the TV is 15 px in the 960x540 page (the owner's rule), not 10.5 */
   --fs-2xl: 1.875rem; --fs-3xl: 2.5rem; --fs-4xl: 3.25rem; --fs-5xl: 4.25rem;
   --gutter: 2.5rem; --tap: 3rem; --tap-lg: 3rem; --row-h: 3.5rem; --focus-room: 1rem; --focus-scale: 1.05;
   --text-3: #bdb7d0;   /* captions step up for the couch */
+}
+
+/* 10-foot floor (second look): a 960x540 WebView has a 12px root, so the lifted scale above still left text at 10.5-12 CSS px, too small from a sofa.
+   For the board games (not Motocross War, not Monopoly) every token-sized text now starts at 16 CSS px (1.3334rem). Party plugin games are marked
+   html[data-pgame]; a solo page in TV mode carries its own data-game. */
+html[data-tv][data-pgame]:not([data-pgame="mxwar"]):not([data-pgame="monopoly"]),
+html[data-tv][data-game]:not([data-game="party"]):not([data-game="mxwar"]):not([data-game="monopoly"]) {
+  --fs-micro: 1.3334rem; --fs-xs: 1.3334rem; --fs-sm: 1.3334rem; --fs-md: 1.375rem; --fs-lg: 1.5rem; --fs-xl: 1.75rem;
+  --fs-2xl: 2.1rem; --fs-3xl: 2.7rem; --fs-4xl: 3.4rem; --fs-5xl: 4.4rem;
 }
 
 /* =====================================================================
@@ -605,6 +614,7 @@ html[data-tv] .bg-players--scroll::after { content: none; }
   content: "Turn"; position: absolute; left: .65rem; top: -.6rem; z-index: 1; padding: .125rem .45rem; border-radius: var(--r-pill);
   font: var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--seat-ink); background: var(--seat);
 }
+html[data-tv] .bg-player.is-turn::before { left: auto; right: 1.1rem; top: -.8rem; }   /* the 16 px tag sits on the top edge at the right, never over the name */
 /* an out player (bankrupt, knocked out): a dark chip whose piece and CPU badge fade, while the name and the meta line keep full contrast
    (text-3 on ink-2: 7.8:1 phone, 9.7:1 TV). The whole chip at opacity .5 had put "Bankrupt" at 2.65:1 (step 4 Monopoly) */
 .bg-player.is-out { background: var(--ink-2); }
@@ -760,7 +770,8 @@ html[data-tv] .bg-win__card { width: min(100%, 36rem); }
 .bg-win__stats { margin: 1rem 0 0; }
 .bg-win__actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .75rem; margin-top: 1.5rem; padding: var(--focus-room); margin-inline: calc(-1 * var(--focus-room)); }
 .bg-win__actions .bg-btn { white-space: normal; }
-html[data-tv] .bg-win__actions { gap: 1.5rem; }   /* the focused button's 1.04 lift + ring stays clear of its neighbour */
+html[data-tv] .bg-win__actions { gap: 1.5rem; }
+html[data-tv] .bg-win__actions .bg-btn, html[data-tv] .bg-win__actions .bg-btn__label { white-space: nowrap; }   /* 16 px text: one line each, never "See the / board" */   /* the focused button's 1.04 lift + ring stays clear of its neighbour */
 
 /* =====================================================================
    Hub / TV game tile: spot-lit art fading into the game's deep colour, serif name, player-count badge, seal.

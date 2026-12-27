@@ -498,7 +498,7 @@ function buildLabels(){
     lblEls[s]=[]; var d=GEO.seats[pos(s)].d; if(!d.lbl) return;
     for(var i=0;i<SZ[s];i++){
       var cp=PB.cellPos(GEO,pos(s),i,SZ[s]), e=document.createElement("i"); e.className="tr-sl"; e.textContent=PB.slotLabel(i);
-      e.style.left=Math.round(cp.x)+"px"; e.style.top=Math.round(cp.y+d.ch+1)+"px"; e.style.width=d.cwg+"px"; e.style.height=d.lbl+"px"; box.appendChild(e); lblEls[s][i]=e;
+      e.style.left=Math.round(cp.x)+"px"; e.style.top=Math.round(cp.y+d.ch+1)+"px"; e.style.width=d.cwg+"px"; e.style.height=d.lbl+"px"; e.style.lineHeight=d.lbl+"px"; e.style.fontSize=Math.min(15,d.lbl)+"px"; box.appendChild(e); lblEls[s][i]=e;
     }
   });
   syncLabels();
@@ -594,7 +594,9 @@ function chips(){
   $("trRoundChip").textContent="Round "+r+(pr?" of "+pr:""); var rt=$("trRt"); if(rt) rt.textContent="Round "+r+(pr?"/"+pr:"");
   var wn=E.wildName(G.o), jk=G.o.jokers==="on", wt=wn+(jk?(wn.indexOf(" and ")>=0?", Joker":" and Joker"):"")+" wild", wc=$("trWildChip"); wc.textContent=wt; wc.style.display=(!jk&&($("trVer").textContent||"").toLowerCase().indexOf(String(wn).toLowerCase().replace(/s$/,""))===0)?"none":"";   /* the Version chip already says "Kings wild" (unless Jokers are wild too) */
 }
-function holdLabel(){ var el=$("trLblH"); if(!el||!DB) return; var t=DB.hold?(youish(DB.hold.s)?"You hold":nm(DB.hold.s)+" holds"):(dealing?"":"In hand"); if(el.textContent!==t) el.textContent=t; }
+function holdLabel(){ var el=$("trLblH"); if(!el||!DB) return; var t=DB.hold?(youish(DB.hold.s)?"You hold":nm(DB.hold.s)+" holds"):(dealing?"":"In hand"); if(el.textContent!==t) el.textContent=t; fitHold(el); }
+/* the label may not be wider than the space between the piles (the words are at the 15 px floor on the TV): a long name gives "Holds" */
+function fitHold(el){ var mw=GEO&&GEO.pitch?GEO.pitch-8:0; if(!mw||!DB||!DB.hold) return; el.style.maxWidth=mw+"px"; if(el.scrollWidth>mw+1) el.textContent=youish(DB.hold.s)?"You hold":"Holds"; }
 function paintStock(){
   if(!stockEl||!DB) return;
   var e0=DB.sn<=0;
