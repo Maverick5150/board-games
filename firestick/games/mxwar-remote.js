@@ -19,7 +19,7 @@
   /* ---------------- THE LINK (number 33): how sharp a picture the phone sends, and how it learns what the line, the TV and the phone really carry. Plain functions: nothing here touches the page ---------------- */
   /* bits a second for a picture w x h at fps: the dirt is the hardest thing to film (a thousand crumbs that all move a little), so a generous 0.17 bit a pixel for VP8 at 720p, 0.14 at 1080p; the hardware H.264 of a phone
      keeps its rate worse and gets a tenth less; never under 3 and never over 12 Mbit/s (a home Wi-Fi carries that to a Fire Stick; the stick's decoder has 15 as its limit) */
-  function wantBits(w, h, fps, codec) { var px = w * h * (fps || 30), bpp = h > 800 ? 0.14 : 0.17; if (codec === "h264") bpp *= 0.9; return Math.round(Math.max(3e6, Math.min(12e6, px * bpp))); }
+  function wantBits(w, h, fps, codec) { var px = w * h * (fps || 30), bpp = h > 800 ? 0.19 : 0.21; if (codec === "h264") bpp *= 0.9; return Math.round(Math.max(3e6, Math.min(13e6, px * bpp))); }   /* (N3, 2026-12-27, "crystal clear": 0.19 / 0.21 bit a pixel, up from 0.14 / 0.17: 1080p H.264 about 10.6 Mbit/s, 720p about 5; the cap 12 -> 13, still under the 15 the stick's decoder takes) */
   /* the answer's codecs, in the order the TV wants: caps = what the TV's own measure (MediaCapabilities) said {h264: hardware and smooth at 720p, hd: 1080p smooth}; mime lists of the receiver (name + fmtp line) -> the list's indexes in order */
   function codecOrder(list, caps) {
     var v = [], h = [], x = [], i, m, f; caps = caps || {};
@@ -207,7 +207,7 @@
       function fail(why) {
         if (failed) return; failed = true; ready = false; mark(false); if (waitR) { waitR.no(why); waitR = null; }
         var name = c ? c.name : "The"; tx({ k: "show", v: 0 }); if (c && !c.dead && why !== "sleep") { cool(why === "slow" ? 30000 : 10000); tx({ k: "slow", why: why }); } else if (c && !c.dead) cool(3000);
-        try { if (seen && v.videoWidth) { fr.width = Math.min(1280, v.videoWidth); fr.height = Math.round(fr.width * v.videoHeight / v.videoWidth); fr.getContext("2d").drawImage(v, 0, 0, fr.width, fr.height); fr.style.display = "block"; } } catch (e) { }
+        try { if (seen && v.videoWidth) { fr.width = Math.min(1920, v.videoWidth); fr.height = Math.round(fr.width * v.videoHeight / v.videoWidth); fr.getContext("2d").drawImage(v, 0, 0, fr.width, fr.height); fr.style.display = "block"; } } catch (e) { }
         stopEngine(); v.style.display = "none"; clearInterval(iv); iv = 0; on = false; try { v.srcObject = null; } catch (e) { }   /* (2026-12-27: the film's decoder and its buffers are given back at once; again() / stream() ties the next one) */
         try { if (hooks.lost) hooks.lost(why, name); } catch (e) { warn("lost", e); }
       }
@@ -401,6 +401,7 @@
     GL.addEventListener("resize", function () { var w = parseFloat(host.style.width) || 1280, h = parseFloat(host.style.height) || 720; host.style.transform = "scale(" + Math.min(document.documentElement.clientWidth / w, document.documentElement.clientHeight / h) + ")"; });
     function setShow() { try { V.show(shown && !document.hidden); } catch (e) { warn("show", e); } }
     function build(X) {
+      if (!fromStore && level < 2 && tvHd && phoneHd()) level = 2;   /* (N3: the TV measured 1080p as smooth and this phone is big enough: the first race is filmed at 1920 wide; the ladder's own size steps (floor 1280) and the level store bring it down by themselves when it cannot hold 30 a second) */
       var Q = LEVELS[level], p = null, k0 = -1; say("Building the track for the TV..."); try { if (V.quality().tier !== Q.q) V.setQuality(Q.q); } catch (e) { }
       try { var rg = JSON.parse(localStorage.getItem(LKEY + "rung") || "null"); if (rg && rg.l === level) k0 = rg.k; } catch (e) { }   /* (where the ladder settled the last time at this level: the picture does not start at the top and fall) */
       try { V.phoneDraw(true, { fps: 30, w: Math.min(Q.w, tvHd ? 1920 : 1280), k: k0 }); } catch (e) { warn("the phone's cuts", e); } fit();
@@ -432,6 +433,7 @@
         case "idle": shown = false; setShow(); say("Ready: this phone draws the next race", "ready"); break;
       }
     }
+    function phoneHd() { try { var d = GL.devicePixelRatio || 1, sw = Math.max(GL.screen.width, GL.screen.height) * d; return sw >= 1900 && (navigator.hardwareConcurrency || 4) >= 6 && (navigator.deviceMemory || 4) >= 4; } catch (e) { return false; } }
     function setLevel(l) { level = l; try { localStorage.setItem(LKEY, String(l)); } catch (e) { } }
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */
