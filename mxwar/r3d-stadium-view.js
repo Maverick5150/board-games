@@ -100,12 +100,7 @@ export function viewParts(THREE,root,E){
   { const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(255,160,90,0)"); g.addColorStop(1,"rgba(255,164,104,"+(k.view==="none"?0:0.24)+")"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); }   /* (the glow of a city over its roofs) */
   lay.far(x,far,R);
   /* (the strip is only a quarter of the way round: its glow and its hills stopped in a hard upright line in the evening sky; both ends melt into the sky now) */
-  melt(x,W,far.y-4,far.h+4);
-  /* (package 11, review 5: a city far beyond is hazy: the air between lies over its towers, thicker low down, so they read as far away and not as cut-outs) */
-  { x.globalCompositeOperation="source-atop"; const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(44,54,78,0.16)"); g.addColorStop(0.7,"rgba(58,68,92,0.30)"); g.addColorStop(1,"rgba(74,82,104,0.44)"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); x.globalCompositeOperation="source-over"; }
-  /* (package 11, review 3: the night over the city, a band of the atlas (rows 846-890) for a dark backing behind the far strip: through the upper glass the open end showed the sky dome's
-     bright blue, a flat royal-blue slab on PC; now a night sky, darkest high up, with the warm grey of the city's light low over its roofs) */
-  { const g=x.createLinearGradient(0,846,0,890); g.addColorStop(0,"rgba(7,9,14,0.96)"); g.addColorStop(0.65,"rgba(14,15,22,0.93)"); g.addColorStop(1,"rgba(38,33,38,0.86)"); x.fillStyle=g; x.fillRect(0,844,W,48); melt(x,W,842,52); }
+  { x.save(); x.globalCompositeOperation="destination-out"; const e=Math.round(W*0.17); for(const m of [0,1]){ const g=m?x.createLinearGradient(W,0,W-e,0):x.createLinearGradient(0,0,e,0); for(let i=0;i<=6;i++){ const t=i/6, s=t*t*(3-2*t); g.addColorStop(t,"rgba(0,0,0,"+(1-s).toFixed(3)+")"); } x.fillStyle=g; x.fillRect(m?W-e:0,far.y-4,e,far.h+4); } x.restore(); }
   if(lay.near) special(x,lay.near,near.x,near.y,near.w,near.h,R);
   /* the ground beyond the wall: dark paving and grass with lamp posts and the white and red of the traffic; it tiles */
   { const g0=896; x.fillStyle="#0a0c10"; x.fillRect(0,g0,W,128); for(let i=0;i<1400;i++){ x.fillStyle="rgba("+(R()<0.5?"26,30,26":"20,22,30")+","+(0.3+R()*0.5)+")"; x.fillRect(R()*W,g0+R()*128,4+R()*24,2+R()*6); }
