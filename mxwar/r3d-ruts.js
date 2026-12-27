@@ -23,12 +23,12 @@ export function createRuts(R,o){
   const ns=R.ns, ds=R.ds, L=R.L, LATR=R.LATR, rows=R.rows, nv=clamp(Math.round(2*LATR/DL),32,128), dl=2*LATR/nv, nt=ns;
   const key=(R.C&&R.C.id||"")+"|"+ns+"|"+nv+"|"+Math.round(L*10);
   let st=STORE.get(key); if(!st||st.N.length!==ns*nv){ st={N:new Float32Array(ns*nv),B:new Float32Array(ns*nv),end:0,key:key}; STORE.delete(key); STORE.set(key,st); while(STORE.size>2) STORE.delete(STORE.keys().next().value); }   /* (the night of this track and the last one: a page that runs a whole season does not keep them all) */
-  const N=st.N, BM=st.B, N0s=new Float32Array(ns*nv), B0s=new Float32Array(ns*nv), Hf=new Float32Array(ns*nv), D=new Float32Array(nv), TMP=new Float32Array(64);
+  const N=st.N, BM=st.B, N0s=new Float32Array(ns*nv), B0s=new Float32Array(ns*nv), Hf=new Float32Array(ns*nv), Hm=new Float32Array(ns*nv), D=new Float32Array(nv), TMP=new Float32Array(64);
   /* the texture is laid across-fast (width nv, one image row per track row): a run of rows is one contiguous piece of it (r3d-track.js sends only the runs that changed) */
   const data=new Uint8Array(nt*nv*4), dirty=new Uint8Array(ns), list=new Int32Array(ns), prow=new Uint8Array(ns);   /* dirty: rows to recompute; prow: rows whose texture and mesh must be sent */
   let nList=0, nPub=0; const pub=new Int32Array(ns);
   /* the facts of every row: how much a wheel digs there, how deep the dirt can go, where the washboard waves lie */
-  const WROW=new Float32Array(ns), DMAX=new Float32Array(ns), EDGE=new Float32Array(ns), WAV=new Float32Array(ns), OUT=new Int8Array(ns), BRK=new Float32Array(ns), BAMP=new Float32Array(ns), LAM=Math.max(1.7,3.4*ds), LAMW=Math.max(3.2,6.4*ds);
+  const WROW=new Float32Array(ns), DMAX=new Float32Array(ns), EDGE=new Float32Array(ns), WAV=new Float32Array(ns), OUT=new Int8Array(ns), BRK=new Float32Array(ns), BAMP=new Float32Array(ns), LAM=Math.max(1.6,3.2*ds), LAMW=Math.max(3.2,6.4*ds);
   for(let i=0;i<ns;i++){
     const A=clamp(rows.A[i]||0,0,1), lip=clamp(rows.lipw[i]||0,0,1), brk=clamp(rows.brake[i]||0,0,1), wh=rows.whoop[i]>0?1:0, sand=clamp(rows.sand[i]||0,0,1), acc=clamp(rows.accel[i]||0,0,1);
     WROW[i]=(0.35+0.65*A)*(1+0.9*lip)*(1+0.5*brk)*(1+0.4*acc)*(wh?0.35:1)*(1+0.5*sand);
@@ -36,7 +36,7 @@ export function createRuts(R,o){
     EDGE[i]=Math.max(0.05,(rows.hw[i]||LATR)-0.4);
     WAV[i]=1+0.32*SO.wav*A*Math.sin(6.2832*i*ds/LAMW);   /* (loose ground in a corner washes into waves along the rut) */
     OUT[i]=rows.side[i]>0?-1:rows.side[i]<0?1:0;   /* the outside of a corner: where the roost throws the loose dirt */
-    BRK[i]=brk; BAMP[i]=0.05*SO.bump*(wh?0:1)*(1-0.5*lip); }
+    BRK[i]=brk; BAMP[i]=0.09*SO.bump*(wh?0:1)*(1-0.5*lip); }
   const latOf=j=>-LATR+(j+0.5)*dl, colOf=lat=>(lat+LATR)/dl-0.5;
   /* the previous drawn place of every rider (loop s, lateral): a rider is stamped on every row he has crossed since the last frame */
   let ps=new Float64Array(64), pl=new Float64Array(64), pv=new Uint8Array(64), laps=0, base=0, total=2, len=1, nStamps=0, enabled=o.enabled!==false, saved=false;
@@ -72,8 +72,8 @@ export function createRuts(R,o){
     const r=Math.ceil(2.4*ls/dl); let wsum=0; for(let q=-r;q<=r;q++){ const d=q*dl/ls, g=Math.exp(-0.5*d*d); TMP[q+r]=g; wsum+=g; } for(let q=0;q<=2*r;q++) TMP[q]/=wsum;
     const ba=BAMP[i], bw=ba>0?Math.sin(6.2832*s/LAM):0;
     for(let j=0;j<nv;j++){ let acc=0; for(let q=-r;q<=r;q++){ const jj=j+q-off; if(jj>=0&&jj<nv) acc+=TMP[q+r]*D[jj]; }
-      let h=-D[j]+lipk*acc;
-      if(ba>0){ const bn=BM[b+j]; if(bn>0.05) h+=ba*(1-Math.exp(-bn/9))*Math.sin(6.2832*s/LAM+0.9*(j-nv/2)*dl); }
+      let h=-D[j]+lipk*acc; Hm[b+j]=h;   /* (Hm: the ground without the braking ripples: the mesh rows are 0.5-1 m apart, a ripple of 1.6 m would alias into waves the wheels follow; the ripples are the texture's) */
+      if(ba>0){ const bn=BM[b+j]; if(bn>0.05) h+=ba*(1-Math.exp(-bn/1.6))*Math.sin(6.2832*s/LAM+0.9*(j-nv/2)*dl); }
       Hf[b+j]=h; } }
   function texRow(i){
     const ip=((i+1)%ns)*nv, im=((i-1+ns)%ns)*nv, ic=i*nv, inv2s=1/(2*ds), inv2l=1/(2*dl), n0=N0*SO.nk, pk=SO.pol;
@@ -95,10 +95,10 @@ export function createRuts(R,o){
   /* the lateral height at row i, cell position lat, low-passed over a window of +-w (m): what the mesh's vertices carry */
   function heightAt(i,lat,w){
     const b=((i%ns)+ns)%ns*nv; let acc=0;
-    for(let q=-1;q<=1;q++){ const x=colOf(lat+q*w), j0=clamp(Math.floor(x),0,nv-1), j1=Math.min(nv-1,j0+1), f=clamp(x-j0,0,1), v=Hf[b+j0]+(Hf[b+j1]-Hf[b+j0])*f; acc+=v*(q===0?0.5:0.25); }
+    for(let q=-1;q<=1;q++){ const x=colOf(lat+q*w), j0=clamp(Math.floor(x),0,nv-1), j1=Math.min(nv-1,j0+1), f=clamp(x-j0,0,1), v=Hm[b+j0]+(Hm[b+j1]-Hm[b+j0])*f; acc+=v*(q===0?0.5:0.25); }
     return acc; }
   /* how deep the trench is at loop distance s, lateral lat (m, 0 = fresh dirt): the deepest cell within 0.35 m (what a rider reads ahead of him) */
-  function depthAt(s,lat){ s%=L; if(s<0) s+=L; const i=Math.round(s/ds)%ns, b=i*nv, j0=clamp(Math.floor(colOf(lat-0.35)),0,nv-1), j1=clamp(Math.ceil(colOf(lat+0.35)),0,nv-1); let m=0; for(let j=j0;j<=j1;j++){ const d=-Hf[b+j]; if(d>m) m=d; } return m; }
+  function depthAt(s,lat){ s%=L; if(s<0) s+=L; const i=Math.round(s/ds)%ns, b=i*nv, j0=clamp(Math.floor(colOf(lat-0.35)),0,nv-1), j1=clamp(Math.ceil(colOf(lat+0.35)),0,nv-1); let m=0; for(let j=j0;j<=j1;j++){ const d=-Hm[b+j]; if(d>m) m=d; } return m; }
   /* every row again, over the next frames (not at once: process() does a few at a time, the picture never waits for a whole lap of them) */
   function all(){ for(let i=ns-1;i>=0;i--) mark(i); }
   function fresh(){ all(); }
@@ -124,7 +124,7 @@ export function createRuts(R,o){
       else{ const dm=DMAX[i], A=clamp(rows.A[i]||0,0,1), line=rows.line[i]||0, base0=0.2*A*m, st0=0.3*(1-A)*sstep(0,0.5,m), brk=BRK[i], mg=J.mode==="merge";
         for(let j=0;j<nv;j++){ const lat=latOf(j); let t=0, u=0;
           if(Math.abs(lat)<=EDGE[i]){ const g=Math.exp(-0.5*Math.pow((lat-line)/0.4,2)), w1=Math.exp(-0.5*Math.pow((lat-line-Math.sign(line||1)*0.6)/0.3,2)), g0=0.04*st0*(Math.exp(-0.5*Math.pow((lat+0.62)/0.3,2))+Math.exp(-0.5*Math.pow((lat-0.62)/0.3,2))),
-              d=Math.min(0.93*dm,base0*(g+0.35*w1)+g0); t=d>0&&dm>0?-n0*Math.log(1-d/dm):0; u=brk>0.15?brk*m*14*Math.exp(-0.5*Math.pow((lat-line)/0.9,2)):0; }
+              d=Math.min(0.93*dm,base0*(g+0.35*w1)+g0); t=d>0&&dm>0?-n0*Math.log(1-d/dm):0; u=brk>0.15?brk*m*3*Math.exp(-0.5*Math.pow((lat-line)/0.9,2)):0; }
           if(mg){ N[b+j]=Math.max(N[b+j]*J.k,t); BM[b+j]=Math.max(BM[b+j]*J.k,u); } else{ N[b+j]=t; BM[b+j]=u; } } }
       mark(i); if((J.i&15)===0&&now()-t0>ms) break; }
     if(J.i>=ns) finishJob(); }
