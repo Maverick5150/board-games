@@ -2875,7 +2875,7 @@ function afterBatch(){
   if(e.key&&G&&G.rkey&&e.key!==G.rkey&&ui.rc&&!ui.rc.over){ ui.lastDone=null; return; }   /* (announcers audit) a finished race's show and results are never opened over the race that began after it */
   ui.lastDone=null; save();
   if(showDue(e)){   /* number 14: the show after the flag: the highlights of this race, then the results (one press ends it) */
-    var my=gen, again=function(){ ui.showBusy=false; if(my===gen&&G) openResults(e,false); };
+    var my=gen, again=function(why){ ui.showBusy=false; if(why==="skip") ui.noIv=true; if(my===gen&&G) openResults(e,false); };   /* (a press on the show goes straight to the results) */
     ui.showBusy=true; ui.showDone=gen+"|"+e.key; postShow().then(again,again); return;
   }
   openResults(e,false);
@@ -2993,7 +2993,8 @@ function condReady(fn){ try{ var F=document.fonts; if(!F||!F.load) return; var n
 /* number 15: the rider interviews stand between the flag and the results (a Main event / the last moto; never a heat; never a simmed race; Skip cuts to the results). The post-race show of number 14 will call MXWar.InterviewUI.play itself and this wrapper then finds nothing to do. */
 var ivDone=null;
 function openResults(e,simmed){
-  if(!simmed&&!ivDone&&V3&&race3D()&&V3.interview&&MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&!ui.showOwnsInterviews){
+  var noIv=ui.noIv; ui.noIv=false;
+  if(!simmed&&!ivDone&&!noIv&&V3&&race3D()&&V3.interview&&MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&!ui.showOwnsInterviews){
     var cv=document.querySelector(".mx-v3__cv"), host=cv&&cv.parentNode, started=null;
     try{ started=MX.InterviewUI.play(G,{V:V3,host:host,done:function(){ ivDone=null; try{ MX.Interviews.forget(); }catch(x){} openResults0(e,simmed); }}); }catch(x){ started=null; }
     if(started){ ivDone=started; return; }

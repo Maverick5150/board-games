@@ -27,7 +27,7 @@ var K={
   minGap:4200,    /* two highlights are at least this far apart on the race clock (unless one is the finish) */
   maxFall:4,      /* falls in a show */
   pre:{ title:3000, spot:4200, gameTitle:6000, gameSpot:8000, gate:4200, back:2400, backClip:5400, photo:3600, full:true },
-  clipMs:{ finish:7600, near:6400, lead:6000, pass:5400, fall:6000, holeshot:5000, win:6400, you:5600 },
+  clipMs:{ finish:11500, near:6000, lead:7400, pass:5800, fall:8000, holeshot:5600, win:7000, you:5600 },   /* (the clip's own length with its slow motion: r3d-show.js plans) */
   shortF:0.72   /* a heat's clips are this share of a Main's */
 };
 function ord(n){ var v=n%100, s=["th","st","nd","rd"]; return n+(s[(v-20)%10]||s[v]||s[0]); }
@@ -39,7 +39,12 @@ function idOf(R,s){ return s>=0&&R.r[s]?R.r[s].id:null; }
 
 /* ---------------- the kept race ---------------- */
 var KEPT=null, PREV=null;   /* PREV: the race before the kept one (the look back of the pre-race show) */
+/* the moments the post-race show has played (the interviews tell nothing twice: they leave out a moment that was shown) */
+var SHOWN=[];
+function noteShown(m){ if(m&&m.tm!=null) SHOWN.push({ k:m.k, tm:m.tm, a:m.a, d:m.d }); }
+function wasShown(c){ if(!c||c.tm==null) return false; for(var i=0;i<SHOWN.length;i++){ var s=SHOWN[i]; if(Math.abs(s.tm-c.tm)<2500&&(s.a===c.a||s.a===c.d||s.d===c.a&&s.d>=0)) return true; } return false; }
 function keep(G,R,rdef){
+  SHOWN.length=0;
   if(KEPT&&KEPT.R) PREV=KEPT;
   KEPT=null;
   try{
@@ -234,7 +239,7 @@ function post(G,ms,o){
   if(merged){ segs.length=0; }
   ch.forEach(function(m,mi){ var lt=lower(G,R,m);
     if(merged&&m===merged){ lt={ n:pl(G,winId), name:nm(G,winId)+" wins "+label, l2:(c.city||c.venue||"")+(m.gap!=null&&m.d>=0?" \u00b7 by "+fmtGap(m.gap)+" over "+nm(G,idOf(R,m.d)):""), id:winId, id2:null }; }
-    segs.push({ k:"clip", ms:Math.round((m.first?9200:(K.clipMs[m.k]||5400))*(long?1:(m.first?0.9:K.shortF))), m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall"||m.k==="win", seen:!!m.seen, title:(merged&&m===merged)?{big:label,small:(c.city||c.venue||"")+" \u00b7 "+nm(G,winId)+" wins"}:null }); });
+    segs.push({ k:"clip", ms:K.clipMs[m.k]||5400, m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall"||m.k==="win", seen:!!m.seen, title:(merged&&m===merged)?{big:label,small:(c.city||c.venue||"")+" \u00b7 "+nm(G,winId)+" wins"}:null }); });
   /* what it means: the places that moved on (a qualifier), the points (a championship), what is next */
   var after=null, tail="", names=null;
   if(lr&&lr.toMain&&lr.toMain.length&&(kind==="heat"||kind==="semi"||kind==="lcq")){ tail="Through to the Main"; names=lr.toMain.map(function(id){ var f=nm(G,id).split(" "); return f[f.length-1]; }); }
@@ -245,8 +250,8 @@ function post(G,ms,o){
   var nx=null; try{ nx=SN().next(G); }catch(e){ nx=null; }
   var nxt=tail||(nx&&nx.label?"Next: "+nx.label:"");
   if(one&&long) nxt="";
-  if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(4600,Math.min(7500,2600+names.length*380)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null }); }
-  fit(segs,long?100000:35000);
+  if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null }); }
+  fit(segs,long?80000:34000);
   return segs;
 }
 
@@ -351,13 +356,13 @@ function fit(segs,maxMs){
   var guard=0;
   while(total(segs)>maxMs&&guard++<30){
     var best=-1, bs=1e9, i, sg, sc;
-    for(i=1;i<segs.length-1;i++){ sg=segs[i]; if(sg.title||sg.k==="title"||sg.k==="next"||sg.ph==="gate"||sg.tag==="AT THE GATE"||(sg.m&&sg.m.first)) continue;
+    for(i=1;i<segs.length-1;i++){ sg=segs[i]; if(sg.title||sg.k==="title"||sg.k==="next"||sg.ph==="gate"||sg.tag==="AT THE GATE"||(sg.m&&(sg.m.first||sg.m.k==="finish"))) continue;
       sc=sg.k==="clip"?(sg.m&&sg.m.score!=null?sg.m.score:50):(sg.k==="photo"?30:sg.k==="spot"?20:10);
       if(sc<bs){ bs=sc; best=i; } }
     if(best<0) break; segs.splice(best,1); }
   return segs; }
 function total(segs){ var s=0; (segs||[]).forEach(function(x){ s+=x.ms||0; }); return s; }
 
-MX.Show={ K:K, head:head, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
+MX.Show={ K:K, head:head, noteShown:noteShown, wasShown:wasShown, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, addPhoto:addPhoto, commitPhotos:commitPhotos, photosOf:photosOf, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Show;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);

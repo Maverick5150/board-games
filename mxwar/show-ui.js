@@ -75,7 +75,24 @@ var CSS=[
 ".mxs-cap{position:absolute;left:3vh;bottom:2.2vh;max-width:78vw;font-weight:600;font-size:3.2vh;line-height:1.2;color:#e8ecf5;background:rgba(8,11,19,.78);padding:.5vh 1.6vh;border-left:.6vh solid #ffb300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
 ".mxs-cap:empty{display:none}",
 ".mxs.has-tick .mxs-cap{bottom:8.8vh}",
-".mxs.has-tick .mxs-lt{bottom:19vh}"
+".mxs.has-tick .mxs-lt{bottom:19vh}",
+"@media (max-aspect-ratio:1/1){",
+".mxs-top{left:2vw;top:1.6vw;height:9vw}.mxs-bug{font-size:4.6vw;padding:0 2.4vw}.mxs-where{font-size:4vw;padding:0 2.4vw}",
+".mxs-top .mxs-where{max-width:46vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
+".mxs-tag{right:2vw;top:12.5vw;height:8vw;font-size:4vw;padding:0 2.4vw}",
+".mxs-main{left:5vw;right:5vw;top:28vw}.mxs-eye{font-size:4.6vw}",
+".mxs-big{font-size:13vw;overflow-wrap:anywhere}.mxs-big.is-mid{font-size:10vw;overflow-wrap:anywhere}",
+".mxs-sbig{font-size:15vw;overflow-wrap:anywhere}.mxs-sk{font-size:5vw}",
+".mxs-still{left:5vw;right:5vw;top:30vw;bottom:70vw}",
+".mxs-lt{max-width:100vw;bottom:34vw}.mxs.has-tick .mxs-lt{bottom:42vw}",
+".mxs-lt1{font-size:6.4vw;padding:2vw 3vw;white-space:normal;max-width:96vw}.mxs-lt1 .mxs-pl{height:8vw;font-size:5vw;margin-right:2.4vw;flex:none}",
+".mxs-lt2{font-size:4.6vw;padding:1.6vw 3vw;white-space:normal;max-width:96vw}",
+".mxs-row{font-size:5vw;max-width:90vw;padding:1vw 2.4vw}.mxs-row .mxs-pl{height:6.4vw;width:11vw;font-size:4.4vw}.mxs-row em{width:7vw}",
+".mxs-cols{font-size:6vw;gap:1.6vw 4vw}.mxs-cols em{width:5vw;font-size:4vw}.mxs-small{font-size:5vw;max-width:90vw}",
+".mxs-cap{left:2vw;bottom:2vw;max-width:96vw;font-size:4vw;padding:1vw 2vw;white-space:normal}",
+".mxs-hint{font-size:3.6vw;bottom:26vw;right:2vw;padding:.8vw 2vw}",
+".mxs-tick{height:11vw;font-size:4.4vw;gap:3vw;padding:0 3vw}.mxs.has-tick .mxs-cap{bottom:12vw}",
+"}"
 ].join("\n");
 
 function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
@@ -153,7 +170,7 @@ function start(kind,G,api,segs,resolve){
   st={ kind:kind, el:el, segs:segs, i:-1, end:end, V:V };
 
   /* the clips' lenses are searched while the clip before plays (V.clipPrep), and a clip takes over from the one before without a gap on the screen (r3d-show.js): the wipe covers the cut */
-  function specOf(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0 }; }
+  function specOf(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, two:seg.m.k==='finish'||(seg.m.k==='near'&&seg.m.gap!=null&&seg.m.gap<0.2), slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0 }; }
   function keyOfSeg(seg){ var m=seg.m; return (m.k||"")+"|"+(m.tm|0)+"|"+m.a+"|"+m.d; }
   function prepFrom(j){ if(!V||!V.clipPrep) return; for(var q=j;q<segs.length;q++){ var sg=segs[q]; if(sg.k==="clip"&&sg.m){ try{ V.clipPrep(specOf(sg)); }catch(e){} return; } } }
   function wipe(cls){ var w=$("mxsWipe"); if(!w||reduced()) return; w.className="mxs-wipe"; void w.offsetWidth; w.className="mxs-wipe "+cls; }
@@ -204,7 +221,8 @@ function start(kind,G,api,segs,resolve){
     if(!took) try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
     i++; st&&(st.i=i);
     if(i>=segs.length){ end("end"); return; }
-    var seg=segs[i]; mark(); show(seg); prepFrom(seg.k==='clip'?i+1:i);
+    var seg=segs[i]; if(kind==="post"&&seg.k==="clip"&&seg.m) try{ MX.Show.noteShown(seg.m); }catch(e){}
+    mark(); show(seg); prepFrom(seg.k==='clip'?i+1:i);
     if(!took&&seg.k==='clip'&&i>0&&segs[i-1].k!=='clip') wipe('is-go');
     var said=true; if(api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
     var hold=seg.ms||4000;
@@ -215,7 +233,7 @@ function start(kind,G,api,segs,resolve){
       var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
         var p=null; try{ p=V.clip(specOf(seg)); }catch(e){ p=null; }
-        if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+1500){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
+        if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+1500){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
         if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+2500);   /* (a clip that never ends) */
           p.then(function(ok){ if(settled||over||segs[i]!==seg) return; if(ok){ settled=true; clearTimeout(T); next(); } else fallback(); },function(){ fallback(); });
           if(seg.lt) setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450);          return; }
@@ -240,7 +258,7 @@ function eatLater(){
 }
 
 /* ShowUI.warm(G, V): the race is over (the page calls it with the scan): the winner's lens is searched while the riders come in, so the show opens on him with no wait */
-function warm(G,V){ try{ var SH=MX.Show; if(!SH||!V||!V.clipPrep) return; var h=SH.head&&SH.head(G); if(h) V.clipPrep({ t0:h.t0, t1:h.t1, tm:h.tm, a:h.a, d:h.d, k:h.k, slow:0, rec:null, back:0 }); }catch(e){} }
+function warm(G,V){ try{ var SH=MX.Show; if(!SH||!V||!V.clipPrep) return; var h=SH.head&&SH.head(G); if(h) V.clipPrep({ t0:h.t0, t1:h.t1, tm:h.tm, a:h.a, d:h.d, k:h.k, slow:0, two:true, rec:null, back:0 }); }catch(e){} }
 function active(){ return !!st; }
 function skip(){ if(st) { st.end("skip"); return true; } return false; }
 MX.ShowUI={ warm:warm, run:run, active:active, skip:skip, css:CSS };
