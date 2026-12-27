@@ -2033,7 +2033,8 @@ export function createCams(VIEW){
       if(!r||!st||!to||r.crash||r.gone){ if(st) st.toCmd=false; pickShot(true); return true; }
       if(!shot.cmdT&&!to.on&&to.cnt===shot.c0){ if(!st.toHold&&t<1.0){ pickShot(true); return true; } if(t>=0.7){ st.toCmd=true; shot.cmdT=t; } }
       else if(shot.cmdT&&!to.on&&to.cnt===shot.c0&&t>shot.cmdT+1.1){ st.toCmd=false; TEARX.why="no go"; pickShot(true); return true; }
-      return false; }
+      if(t>=shot.max){ pickShot(true); return true; }
+      return true; }   /* (the director's own leaving rules (a line that is ending, a man who is a little small) do not cut the tear-off shot short: it plays its 3 s) */
     VIEW.tearWant=false;
     { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<1.6?"shot young":shot.story&&!TEAR_FILLER[shot.story.kind]?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
         (shot.type==="crash"||shot.type==="line"||shot.type==="gate"||shot.type==="turn1"||shot.type==="show"||shot.why==="start"||shot.why==="yellow"||shot.why==="launch"||shot.why==="holeshot")?"shot type":"";
