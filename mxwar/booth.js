@@ -308,7 +308,7 @@ function create(o){
     }
     if(seg.k==="title"){ sp.k="open"; sp.unseen=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }); sp.close=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }); return sp; }
     if(seg.k==="clip"&&m){
-      var mk=m.k==="near"?"finish":m.k; sp.k=mk; sp.a=m.a; sp.d=m.d; sp.place=m.place; sp.gap=m.gap; sp.seen=!!m.seen; sp.m={};
+      var mk=m.k==="near"?"finish":m.k; sp.k=mk; sp.a=m.a; sp.d=m.d; if(seg.lt){ if(seg.lt.id) sp.aId=seg.lt.id; if(seg.lt.id2) sp.dId=seg.lt.id2; }   /* (the names said are the names on the lower third: the ids of the shown record, never the announcer's own seat map) */ sp.place=m.place; sp.gap=m.gap; sp.seen=!!m.seen; sp.m={};
       if(mk==="fall"){ sp.why=m.cause; sp.out=!!m.out; sp.up=!m.out; }
       if(mk==="lead"||mk==="pass"){ sp.ll=!!m.late; sp.sector=m.sector; }
       if(mk==="lead"){ var lastLead=null; for(var i=0;i<Mx.length;i++) if(Mx[i].k==="lead") lastLead=Mx[i]; sp.win=!!(lastLead===m&&K&&K.rows&&K.rows[0]&&K.rows[0].s===m.a); }
