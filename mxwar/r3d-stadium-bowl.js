@@ -20,7 +20,7 @@ import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stad
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
 import {kindOf,windowOf} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
 import {buildRoof} from "./r3d-stadium-roof.js";
-import {glowGeo,glowUniforms,glowVS,glowFrame,backLast} from "./r3d-cull.js";   /* the Fire TV budget: each glow sprite drawn only where its light shows */
+import {glowGeo,glowUniforms,glowVS,glowFrame,backLast,groundLast} from "./r3d-cull.js";   /* the Fire TV budget: each glow sprite drawn only where its light shows */
 import {profileOf,cutGeo,cutRows,seatTint} from "./r3d-stadium-shape.js";
 import {viewParts,glassTex} from "./r3d-stadium-view.js";
 
@@ -114,7 +114,7 @@ export function stadium(C,look,q,root,ctx){
   const Sx=SOIL[look.soil]||SOIL["stadium-dirt"], fc=mixc(lin(Sx[0]),lin(Sx[2]),0.6);
   const floorMat=floorMaterial(look,lo,[fc[0]*1.12,fc[1]*1.10,fc[2]*1.06],W,D); floorBake(floorMat,C,look,q,{x0:cx-(W+4)/2,z0:cz-(D+4)/2,w:W+4,d:D+4});   /* (r3d-floor.js: the baked floor: patches, loader arcs, the lanes' contact shade) */
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+4,D+4),floorMat);
-  floor.rotation.x=-Math.PI/2; floor.position.set(cx,-0.16,cz); floor.receiveShadow=true; root.add(floor);   /* under the deepest rut of the track, so it never shows through the dirt */
+  floor.rotation.x=-Math.PI/2; floor.position.set(cx,-0.16,cz); floor.receiveShadow=true; root.add(groundLast(floor));   /* under the deepest rut of the track, so it never shows through the dirt */
   /* the footprint and the profile of the bowl: [distance out, height, distance out, height] */
   const ring=makeRing(cx,cz,W/2+1.5,D/2+1.5,kind.e,segs), LV=levelFn(ring);
   const PRF=profileOf(kind), PR=PRF.PR, MID=PRF.mid, CROSS=PRF.cross;   /* (r3d-stadium-shape.js: the default kind gives the old table exactly) */

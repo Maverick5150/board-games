@@ -138,7 +138,9 @@ function kindOf(o){
   if(!ms.every(BUILTIN)) return 0;
   if(o.frustumCulled===false&&ms.some(OWNBC)) return 0;   /* (culling off and a shader of its own: it may draw its points elsewhere) */
   return 1; }
-function scan(scene){ nScan++; const RL=[]; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); if(o.material&&o.material.transparent){ let R=null; for(const q of RING) if(q.o===o) R=q; if(R) R.seen=nScan; else { R=ringOf(o); if(R) RING.push(R); } } }
+function scan(scene){ nScan++; const RL=[]; GRD.length=0; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan;
+    if(o.isMesh&&o.userData.mxGround) GRD.push(o);
+    if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); if(o.material&&o.material.transparent){ let R=null; for(const q of RING) if(q.o===o) R=q; if(R) R.seen=nScan; else { R=ringOf(o); if(R) RING.push(R); } } }
     if(CEM.has(o)) { const c=CEM.get(o); if(c) c.seen=nScan; return; } const k=kindOf(o); if(!k){ CEM.set(o,null); return; }
     const c={o:o,k:k,B:null,M:new Float64Array(16).fill(NaN),v:-1,moves:0,dead:false,seen:nScan}; CEM.set(o,c); CE.push(c); });
   for(let i=CE.length-1;i>=0;i--) if(CE[i].seen!==nScan){ CEM.delete(CE[i].o); CE.splice(i,1); }
@@ -159,8 +161,8 @@ function hideOut(scene,cam,r){
   for(let i=0;i<SPECIAL.length;i++){ const s=SPECIAL[i], o=s.o; if(!o.visible||!o.parent||shadows&&o.castShadow) continue; if(!s.t(o)){ o.visible=false; HID[nHid++]=o; } } }
 export function frameCull(scene){ if(!scene||scene.userData.mxFrameCull) return; scene.userData.mxFrameCull=true;
   const b0=scene.onBeforeRender, a0=scene.onAfterRender;
-  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); backsFrame(cam,off); if(!off){ hideOut(s,cam,r); runsFrame(cam); } ringFrame(cam,off); } };
-  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); ringAfter(); backsAfter(); if(a0) a0.apply(this,arguments); }; }
+  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); backsFrame(cam,off); if(!off){ hideOut(s,cam,r); runsFrame(cam); groundFrame(); } ringFrame(cam,off); } };
+  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); ringAfter(); backsAfter(); groundAfter(); if(a0) a0.apply(this,arguments); }; }
 /* a glow sprite: a square of side s round its point, pulled toward the lens by up to 2 m (a big one slides along its line of sight: as big on the screen) (r3d-stadium-bowl.js);
    a beam or a line of step lights (kind 2, 5): along column 1 from its point, s wide; a section of seats where phones flash (aAmp below 0): columns 0 and 1 span it from its corner, column 2 = the flash */
 function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, P=m.geometry.attributes.aAmp, n=m.count; if(!K) return true; const k=K.array, a=P?P.array:null;
@@ -170,7 +172,7 @@ function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKin
     else if(k[i]>1.5&&k[i]<2.5||k[i]>4.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
     else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
   return false; }
-export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length),rings:RING.length,backs:BACKS.map(B=>[B.use,B.b.geometry.index.count/3,Math.round(B.r)])}; }
+export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length),rings:RING.length,backs:BACKS.map(B=>[B.use,B.b.geometry.index.count/3,Math.round(B.r)]),ground:GRD.length}; }
 /* ---- CARDS NEAR FIRST (the Fire TV budget, step 5): the trees are thousands of cards in one draw call, in the order they were planted, so a far card is painted before the near
    one that hides it (mx-2025 round 7 at 14 s: 340k points shaded for the 55k that stay). The mesh draws them nearest first instead: a card behind a nearer one fails the depth test.
    The owner's attributes stay as they are (it writes them by index: which tree a shot hides, its tint); the mesh draws copies in that order, gathered again when the lens has moved
@@ -280,3 +282,11 @@ function backsFrame(cam,off){ const e=cam.matrixWorld.elements;
   for(let i=BACKS.length-1;i>=0;i--){ const B=BACKS[i]; if(!B.o.parent){ if(B.f.parent) B.f.parent.remove(B.f); if(B.b.parent) B.b.parent.remove(B.b); BACKS.splice(i,1); continue; }
     _ev.set(e[12],e[13],e[14]).applyMatrix4(_mi.copy(B.root.matrixWorld).invert()); const dx=_ev.x-B.cx, dz=_ev.z-B.cz; B.ov=B.o.visible; B.use=B.ov&&!off&&dx*dx+dz*dz<B.r*B.r; B.o.visible=B.ov&&!B.use; B.f.visible=B.b.visible=B.use; } }
 function backsAfter(){ for(let i=0;i<BACKS.length;i++){ const B=BACKS[i]; B.o.visible=B.ov; B.f.visible=B.b.visible=false; } }
+/* ---- THE GROUND AFTER WHAT STANDS ON IT (the Fire TV budget, painted twice): three.js draws the solid things of one renderOrder in the order their materials were made, and the
+   stadium's floor (r3d-stadium-bowl.js), made early, was drawn before the start field, the gate and the stands that hide most of it: at the start 100k points were painted and then
+   painted over. The floor lies under everything (under the deepest rut of the track): drawn after every other solid thing of its renderOrder, it is left out wherever they stand, and as
+   nothing lies below it, nothing changes. groundLast(mesh) marks it (one line where it is made); its renderOrder is raised by a millionth during each picture and put back after. ---- */
+const GRD=[];
+export function groundLast(m){ if(m&&m.isMesh&&!m.userData.mxGround) m.userData.mxGround={base:m.renderOrder,set:NaN}; return m; }
+function groundFrame(){ for(let i=0;i<GRD.length;i++){ const o=GRD[i], u=o.userData.mxGround; if(!u) continue; if(o.renderOrder!==u.set) u.base=o.renderOrder; u.set=u.base+1e-6; o.renderOrder=u.set; } }
+function groundAfter(){ for(let i=0;i<GRD.length;i++){ const o=GRD[i], u=o.userData.mxGround; if(!u||o.renderOrder!==u.set) continue; o.renderOrder=u.base; u.set=u.base; } }
