@@ -41,8 +41,8 @@ export function crumbTile(W){
    rounded dome that is lit on one side and dark on the other (the slopes and the cavity carry that; the tone stays close to the soil's own colour so that NO single piece is a light flake).
    kind: tilled (dry, crumbly), loam (wet: rounder, fewer small ones, darker), clay (chunky, big clods), sand (fine grain, a few clods). 3.2 m a tile. Seeded: the same on every device. */
 export const LOOSE_L=3.2;
-const KINDS={ tilled:{seed:5113,dust:42000,cr:9000,lump:1100,fist:40,big:110,bs:1.0,lm:1.0,tone:0.30,ao:15,gn:0.95,grain:0.0014,sz:1.0},
-  loam:{seed:7717,dust:22000,cr:6000,lump:1000,fist:34,big:90,bs:1.1,lm:1.3,tone:0.20,ao:18,gn:0.80,grain:0.0008,sz:1.25},
+const KINDS={ tilled:{seed:5113,dust:42000,cr:9000,lump:1100,fist:40,big:150,bs:1.0,lm:1.0,tone:0.30,ao:15,gn:0.95,grain:0.0014,sz:1.0},
+  loam:{seed:7717,dust:22000,cr:6000,lump:1000,fist:30,big:60,bs:1.0,lm:1.3,tone:0.20,ao:18,gn:0.80,grain:0.0008,sz:1.25},
   clay:{seed:3301,dust:24000,cr:7000,lump:1300,fist:70,big:170,bs:1.1,lm:1.0,tone:0.34,ao:15,gn:1.05,grain:0.0010,sz:1.2},
   sand:{seed:9007,dust:70000,cr:8000,lump:250,fist:6,big:50,bs:0.8,lm:0.5,tone:0.22,ao:12,gn:0.70,grain:0.0018,sz:0.7} };
 /* a broken lump: an irregular outline (four harmonics, no clover), a tilted, slightly flat crown, a steeper rim; sits on whatever is below it */
@@ -55,7 +55,9 @@ function blur(h,W,rad){ const N=W*W, t=new Float32Array(N), b=new Float32Array(N
   for(let y=0;y<W;y++){ let s=0; const o=y*W; for(let q=-rad;q<=rad;q++) s+=h[o+((q+W)%W)]; for(let x=0;x<W;x++){ t[o+x]=s*inv; s+=h[o+((x+rad+1)%W)]-h[o+((x-rad+W)%W)]; } }
   for(let x=0;x<W;x++){ let s=0; for(let q=-rad;q<=rad;q++) s+=t[((q+W)%W)*W+x]; for(let y=0;y<W;y++){ b[y*W+x]=s*inv; s+=t[((y+rad+1)%W)*W+x]-t[((y-rad+W)%W)*W+x]; } }
   return b; }
-export function looseTile(kind,W){
+const MEMO={};   /* (a tile is built once a kind and a size: the stand-ins and the swapped tiles are the same array) */
+export function looseTile(kind,W){ const k="l"+kind+W; return MEMO[k]||(MEMO[k]=looseBuild(kind,W)); }
+function looseBuild(kind,W){
   const P=KINDS[kind]||KINDS.tilled, rnd=rng(P.seed), N=W*W, L=LOOSE_L, m=L/W, h=new Float32Array(N), tone=new Float32Array(N).fill(1);
   lattice(h,W,3,3,0.012*P.lm,rnd); lattice(h,W,7,7,0.010*P.lm,rnd); lattice(h,W,19,19,0.006*P.lm,rnd);
   lattice(tone,W,3,3,0.10,rnd); lattice(tone,W,13,13,0.10,rnd);
@@ -66,15 +68,16 @@ export function looseTile(kind,W){
       if(rnd()<pin){ const c=(rnd()*NC)|0, a=rnd()*6.283, d=cr[c]*Math.sqrt(-Math.log(1-rnd()*0.97))*0.6; x=wrap1(cx[c]+Math.cos(a)*d); y=wrap1(cy[c]+Math.sin(a)*d); tn=ct[c]*(0.88+0.2*rnd()); }
       else { x=rnd()*L; y=rnd()*L; tn=0.92+0.2*rnd(); }
       clod(h,tone,W,m,m,x,y,r,rnd,tn); } };
-  throwN(P.dust,0.0030,0.0062,0.5); throwN(P.cr,0.0062,0.0135,0.55); throwN(P.lump,0.0135,0.026,0.6);
   /* a fist-sized clod here and there (a hand's width, rounded, its own tone, a few crumbs fallen round it) */
   for(let q=0;q<P.fist;q++){ const x=rnd()*L, y=rnd()*L, r=(0.030+0.024*rnd()*rnd())*S; lump(h,tone,W,m,x,y,r,rnd,0.82+0.2*rnd());
     for(let k=0;k<9;k++){ const a=rnd()*6.283, d=r*(1.0+0.9*rnd()); clod(h,tone,W,m,m,wrap1(x+Math.cos(a)*d),wrap1(y+Math.sin(a)*d),0.004+0.009*rnd(),rnd,0.78+0.2*rnd()); } }
   /* the lumps and clods a boot-print wide, 8 - 30 cm: what is still seen from 10 m, after the mip chain has taken the crumbs: rounded, dark in the gaps, their own tone */
   for(let q=0;q<P.big;q++){ const x=rnd()*L, y=rnd()*L, r=(0.05+0.09*Math.pow(rnd(),1.6))*S*P.bs; lump(h,tone,W,m,x,y,r,rnd,0.80+0.28*rnd()); }
+  /* the crumbs lie ON the lumps too (thrown last: they sit on whatever is below): no smooth pebbles */
+  throwN(P.lump,0.0135,0.026,0.6); throwN(P.cr,0.0062,0.0135,0.55); throwN(P.dust,0.0030,0.0062,0.5);
   /* the grain between the crumbs: a texel-sized noise, so that nothing is a smooth cushion */
   const gr=P.grain; for(let k=0;k<N;k++){ h[k]+=gr*(rnd()-0.5); tone[k]*=1+0.12*(rnd()-0.5); }
-  return bake2(h,tone,W,m,m,P.gn,P.ao,Math.max(2,Math.round(W/64)),P.ao*1.6,Math.max(4,Math.round(W/22))); }
+  return bake2(h,tone,W,m,m,P.gn,P.ao,Math.max(2,Math.round(W/64)),P.ao*2.4,Math.max(4,Math.round(W/22))); }
 /* PACKED DIRT, BUILT FOR THE CAMERA (the dirt look-target, round 1): the line the bikes ride, 4 m along x 4 m across (periodic both ways; the lap runs along u). Not thirty parallel tracks like the grain of wood: a firm, finely grained
    surface with small crumbs pressed flat into it, tyre prints with their knob rows (some whole, most half erased by the next bike), and a few long shallow grooves that wander, cross and end; wider and darker where it is polished.
    kind: line, clayline (polished, deeper grooves), sandline (soft, shallow). */
@@ -82,7 +85,8 @@ export const PACKED_L=4.0;
 const PK={ line:{seed:4421,g:16,gd:0.030,prints:90,pd:0.0075,cr:3200,pol:0.70},
   clayline:{seed:6619,g:18,gd:0.036,prints:70,pd:0.0085,cr:2200,pol:0.64},
   sandline:{seed:8123,g:12,gd:0.020,prints:80,pd:0.0045,cr:1500,pol:0.80} };
-export function packedTile(kind,W){
+export function packedTile(kind,W){ const k="p"+kind+W; return MEMO[k]||(MEMO[k]=packedBuild(kind,W)); }
+function packedBuild(kind,W){
   const P=PK[kind]||PK.line, rnd=rng(P.seed), N=W*W, L=PACKED_L, m=L/W, h=new Float32Array(N), tone=new Float32Array(N).fill(1), TAU=6.283185;
   lattice(h,W,4,4,0.010,rnd); lattice(h,W,11,11,0.006,rnd); lattice(h,W,29,29,0.003,rnd); lattice(tone,W,3,3,0.10,rnd); lattice(tone,W,9,9,0.10,rnd); lattice(tone,W,27,27,0.08,rnd);
   const ix=(i)=>((i%W)+W)%W;
