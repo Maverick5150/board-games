@@ -9,7 +9,10 @@
    set down and is lifted and set down somewhere else only when the hips have gone further than a step (the controller below), so nothing slides; the hips are never higher than the legs can carry them; the hands are springs
    that follow targets in the world (the other man's collar, his chest, past his helmet), critically damped, so a swing has its wind-up and its follow-through and nothing is a snap; a shove or a hit is a push on the other man's
    chest and head that comes back. The other man's body is what the hands aim at: a hand is never aimed through a body.
-   THE SCENE: begin(o) = {a, b: indexes of the riders in the view, st: who starts it, J0a, J0b: their drawn joints on the bike (or null), bikes: [{x, z, h}, {x, z, h}], gate: {x, z}, seed}. frame(dt) once a frame (before the riders are
+   PLACES (o.place): "exit" (after the flag, where they roll home; two men further apart than 7 m walk to the middle first), "infield" (right after a fall of both: they get up where they lay, their bikes stay down there, and they walk to a
+   spot off every lane (o.rest, findSpot() below), at most 16 m), "pits" (standing about, bikes on their stands behind them; o.rest = where). The scene's clock starts at -pre (the walk to the spot); the script below is from 0.
+   THE SECURITY: 2 to 4 men in plain bright vests and a marshal run in from the edge of the place (the way out when there is one): at most 29 m at 4.8 m/s, so the last is there after 4 to 7 s (never faster than a man can run).
+   THE SCENE: begin(o) = {a, b: indexes of the riders in the view, st: who starts it, J0a, J0b: their drawn joints on the bike (or null), bikes: [{x, z, h}, {x, z, h}], gate: {x, z}, seed, place, rest: {x, z}, nsec}. frame(dt) once a frame (before the riders are
    posed): advances the scene, poses everybody; joints(i) / bike(i) give the rider i's J (56 numbers, in the world) and his bike's matrix (16, column-major) while the scene has him; sec() the security people for r3d-crew.js aid().
    Nothing is allocated per frame (every scratch array is made once). ES module, no THREE. */
 import {NJ,mixJ} from "./crashsim.js";
@@ -55,8 +58,9 @@ export function createFight(o){
     /* the infield and the pits: they stand where the scene is held (oo.rest: off every lane), walking there from where they got up; the scene's clock starts that many seconds before its own zero */
     for(let k=0;k<2;k++){ M[k].px0=M[k].sx; M[k].pz0=M[k].sz; }
     if(oo.rest){ const d=S.place==="pits"?3.0:4.4; let dd=0; for(let k=0;k<2;k++){ const m=M[k], w=Math.hypot(oo.rest.x-m.sx,oo.rest.z-m.sz); if(w>dd) dd=w; } S.d=d; S.ox=oo.rest.x; S.oz=oo.rest.z;
-      M[0].sx=S.ox-S.ux*d/2; M[0].sz=S.oz-S.uz*d/2; M[1].sx=S.ox+S.ux*d/2; M[1].sz=S.oz+S.uz*d/2; S.pre=S.place==="infield"?clamp(dd/1.7+1.0,1.6,9):0; if(S.place==="pits"){ M[0].px0=M[0].sx; M[0].pz0=M[0].sz; M[1].px0=M[1].sx; M[1].pz0=M[1].sz; }
-      if(S.place!=="exit"){ S.drop=S.place==="infield"?[-9,-9]:[-9,-9]; } }
+      M[0].sx=S.ox-S.ux*d/2; M[0].sz=S.oz-S.uz*d/2; M[1].sx=S.ox+S.ux*d/2; M[1].sz=S.oz+S.uz*d/2; S.pre=S.place!=="pits"?clamp(dd/1.8+1.0,1.6,10):0; if(S.place==="pits"){ M[0].px0=M[0].sx; M[0].pz0=M[0].sz; M[1].px0=M[1].sx; M[1].pz0=M[1].sz; }
+      if(S.place==="infield"||S.place==="pits") S.drop=[-9,-9]; else S.drop=[-S.pre+1.0,-S.pre+1.25];
+      if(S.place==="pits"){ for(let k=0;k<2;k++){ const m=M[k], sg=k?1:-1; m.b0x=m.sx0=M[k].sx+S.ux*sg*1.9; m.b0z=m.sz0=M[k].sz+S.uz*sg*1.9; m.bike.h=Math.atan2(S.ux,-S.uz); m.bike.x=m.sx0; m.bike.z=m.sz0; m.bike.y=gyOf(m.sx0,m.sz0); } } }
     /* who is walked where: A (the starter's side is KEY's sA: the starter is man 0) */
     S.eA=Math.atan2(S.uz,S.ux)+PI+0.75; S.eB=Math.atan2(S.uz,S.ux)-0.55;
     /* the way out: the starter is led there; the other goes the other way */
@@ -198,7 +202,7 @@ export function createFight(o){
     const e=B.m, h=B.h, c=Math.cos(h), s=Math.sin(h), cr=Math.cos(B.roll), sr=Math.sin(B.roll);
     /* forward F, the bike's own up Y' = up rolled to the right, right Z' */
     e[0]=c; e[1]=0; e[2]=s; e[3]=0; e[4]=(-s)*sr; e[5]=cr; e[6]=c*sr; e[7]=0; e[8]=(-s)*cr; e[9]=-sr; e[10]=c*cr; e[11]=0; e[12]=B.x; e[13]=B.y; e[14]=B.z; e[15]=1; }
-  function bikeStep(m,k,dt){ const B=m.bike, t0=S.drop[k]; const u=T-t0, rl=S.rollEnd||1.34; let roll=0; if(u>0){ const a=sst(0,0.55,u); roll=rl*a+(u>0.55?0.05*Math.exp(-(u-0.55)*7)*Math.sin((u-0.55)*17):0); } const sl=sst(0,1.1,T); B.x=m.b0x+(m.sx0-m.b0x)*sl; B.z=m.b0z+(m.sz0-m.b0z)*sl; B.roll=roll; B.y=gyOf(B.x,B.z)+0.02+0.08*Math.sin(roll)*0.0; bikeMat(m,B); }
+  function bikeStep(m,k,dt){ const B=m.bike, t0=S.drop[k]; const u=T-t0, rl=S.rollEnd||1.34; let roll=0; if(u>0){ const a=sst(0,0.55,u); roll=rl*a+(u>0.55?0.05*Math.exp(-(u-0.55)*7)*Math.sin((u-0.55)*17):0); } const sl=S.place==='exit'?sst(-S.pre,-S.pre+1.1,T):sst(0,1.1,T); B.x=m.b0x+(m.sx0-m.b0x)*sl; B.z=m.b0z+(m.sz0-m.b0z)*sl; B.roll=roll; B.y=gyOf(B.x,B.z)+0.02+0.08*Math.sin(roll)*0.0; bikeMat(m,B); }
 
   /* ---------------- the clock ---------------- */
   function frame(dt){ if(!on||!S) return; dt=Math.min(dt,0.1); if(dt>0) T+=dt; if(T>TEND+2){ finish(); return; }
@@ -215,8 +219,8 @@ export function createFight(o){
 }
 
 /* a place for the scene off every lane: the nearest point to (x, z) that is 3.5 m outside every lane and level (ground = props.ground.exact: {y, in}; in > 0 inside a lane); ok(x, z) adds the tests of the place (floor, props, people). Returns out {x, z} or null */
-export function findSpot(ground,x,z,ok,out){
-  for(let r=0;r<=52;r+=r<8?2:4){ const n=r===0?1:Math.max(8,Math.round(r*0.9)); for(let k=0;k<n;k++){ const a=k/n*TAU+r*0.7, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r; let g=ground(px,pz); if(g.in>-3.5) continue; const y=g.y; let bad=false;
+export function findSpot(ground,x,z,ok,out,rmax){
+  for(let r=0;r<=(rmax||52);r+=r<8?2:4){ const n=r===0?1:Math.max(8,Math.round(r*0.9)); for(let k=0;k<n;k++){ const a=k/n*TAU+r*0.7, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r; let g=ground(px,pz); if(g.in>-3.5) continue; const y=g.y; let bad=false;
       for(let q=0;q<4&&!bad;q++){ g=ground(px+(q===0?1.6:q===1?-1.6:0),pz+(q===2?1.6:q===3?-1.6:0)); if(g.in>-2.4||Math.abs(g.y-y)>0.45) bad=true; }
       if(bad||(ok&&!ok(px,pz))) continue; out.x=px; out.z=pz; return out; } }
   return null; }

@@ -25,7 +25,7 @@ var K={
   cap:3,            /* the most in one season */
   again:0.55,       /* a pair that already came to blows this season: a chance of this much of the other */
   victim:0.70,      /* the chance that the one who went down is the one who starts it */
-  out:1.25, t1:0.4  /* a fall that put him out of the race counts more; the first turn's pile counts less */
+  out:1.25, t1:0.85 /* a fall that put him out of the race counts more; the first turn's pile counts less */
 };
 
 function hash(s){ var h=2166136261>>>0; s=String(s||""); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } h^=h>>>13; h=Math.imul(h,0x5bd1e995)>>>0; h^=h>>>15; return h>>>0; }
@@ -34,34 +34,40 @@ function level(G){ var r=G&&G.o&&G.o.rough; return r==="on"?"on":r==="clean"?"cl
 function on(G){ var V=RV(); return level(G)==="on"&&!!V&&V.on(G); }
 function book(G){ if(!G.ft||G.ft.v!==1||!G.ft.l) G.ft={v:1,l:[]}; return G.ft; }
 function human(G,id){ var R=G.riders[id]; return !!(R&&R.kind==="human"); }
+/* both come home on the lead lap within 20 s of the winner and within 8 s of each other (a man rolls home on the track for about 15 s before he leaves: they must be there together; a lapped man is still racing when the results come up) */
+function soon(R,s1,s2){ var T1=MX.Time||req("./time.js"), rows=null; try{ rows=T1&&T1.standings?T1.standings(R):null; }catch(e){ rows=null; } if(!rows) return true; var lap=0, t0=1e12, a=null, b=null; rows.forEach(function(r){ if(r.dnf) return; if(r.laps>lap){ lap=r.laps; t0=1e12; } if(r.laps===lap&&r.t<t0) t0=r.t; if(r.s===s1) a=r; if(r.s===s2) b=r; }); return !!(a&&b&&a.laps===lap&&b.laps===lap&&a.t-t0<=20000&&b.t-t0<=20000&&Math.abs(a.t-b.t)<=8000); }
 function fin(R,s){ var m=R.tm&&R.tm.r&&R.tm.r[s]; return !!(m&&m.fin&&!m.dnf); }
 
 /* his temper, 0 (a cool head) .. 1 (a hothead): the head of racecraft.js [patience, daring, cool head, skill] from his name */
 function temper(G,id){ var C=CF(), R=G.riders[id], b=null; if(C&&C.brain&&R) try{ b=C.brain(R.name); }catch(e){ b=null; } var cool=b?b[2]:50, dare=b?b[1]:50; return Math.max(0,Math.min(1,0.65*(1-cool/100)+0.35*dare/100)); }
 
-/* both riders went down together and neither came back (their race is over): the race's own record; then it is the infield, not the way out. Returns the race clock (ms) of the later fall, or 0 */
-function both(R,s1,s2){ var a=R.tm.r[s1]&&R.tm.r[s1].dnf, b=R.tm.r[s2]&&R.tm.r[s2].dnf; if(!a||!b||a.why!=="crash"||b.why!=="crash") return 0; if(Math.abs((a.t|0)-(b.t|0))>6000) return 0; return Math.max(a.t|0,b.t|0)||1; }
+/* both riders went down together (the model's own holds, the time a fallen rider waits for his bike: both started within 6 s of each other, or both in the first turn's pile): the infield, right after the fall, not the way out.
+   Returns the race clock (ms) of the later fall, or 0. t = the fall of the one who went down in a battle (null for the first turn's pile) */
+function both(R,s1,s2,t){ var A=R.tm.r[s1]&&R.tm.r[s1].hold, B=R.tm.r[s2]&&R.tm.r[s2].hold; if(!A||!A.length||!B||!B.length) return 0; var w=R.tm.w1||10000;
+  if(t==null){ if(!(A[0][0]<w&&B[0][0]<w)) return 0; return Math.max(A[0][0],B[0][0])||1; }
+  var a=null, b=null, i; for(i=0;i<A.length;i++) if(Math.abs(A[i][0]-t)<=6000) a=A[i][0]; for(i=0;i<B.length;i++) if(Math.abs(B[i][0]-t)<=6000) b=B[i][0]; return a!=null&&b!=null?Math.max(a,b)||1:0; }
 
 /* the reasons of tonight: [{ a, b (ids), s, t (seats of who went down, of who did it), kind: "dn" | "t1", out }] */
 function reasons(G,R){
   var V=RV(), out=[], seen={}; if(!V||!R||!R.tm||R.tm.v!==4) return out;
   var F=[]; try{ F=V.falls(R)||[]; }catch(e){ F=[]; }
-  F.forEach(function(f){ var a=R.r[f.s]&&R.r[f.s].id, b=R.r[f.by]&&R.r[f.by].id; if(a==null||b==null) return; var k=a+"|"+b; if(seen[k]) return; seen[k]=1; out.push({a:a,b:b,sa:f.s,sb:f.by,kind:"dn",out:f.out?1:0,w:f.out?K.out:1,both:both(R,f.s,f.by)}); });
+  F.forEach(function(f){ var a=R.r[f.s]&&R.r[f.s].id, b=R.r[f.by]&&R.r[f.by].id; if(a==null||b==null) return; var k=a+"|"+b; if(seen[k]) return; seen[k]=1; out.push({a:a,b:b,sa:f.s,sb:f.by,kind:"dn",out:f.out?1:0,w:f.out?K.out:1,both:both(R,f.s,f.by,f.t)}); });
   var pu=(R.pile||[]).filter(function(s){ var h=R.tm.r[s]&&R.tm.r[s].hold; return h&&h.length&&h[0][0]<(R.tm.w1||10000); });
-  for(var i=0;i<pu.length;i++) for(var j=i+1;j<pu.length;j++){ var a2=R.r[pu[i]].id, b2=R.r[pu[j]].id, k2=a2+"|"+b2; if(seen[k2]||seen[b2+"|"+a2]) continue; seen[k2]=1; out.push({a:a2,b:b2,sa:pu[i],sb:pu[j],kind:"t1",out:0,w:K.t1,both:both(R,pu[i],pu[j])}); }
+  for(var i=0;i<pu.length;i++) for(var j=i+1;j<pu.length;j++){ var a2=R.r[pu[i]].id, b2=R.r[pu[j]].id, k2=a2+"|"+b2; if(seen[k2]||seen[b2+"|"+a2]) continue; seen[k2]=1; out.push({a:a2,b:b2,sa:pu[i],sb:pu[j],kind:"t1",out:0,w:K.t1,both:both(R,pu[i],pu[j],null)}); }
   return out;
 }
 
 /* the fight of this race, or null: { v, at, a, b (ids), sa, sb (seats), start (id of who starts it), ss (his seat), why:{kind,out,a,b}, m, p, ri, key, first } */
-function make(G,R){
+function make(G,R,live){
   var V=RV(), ft=book(G), cands=[], rd=null, k;
   if(ft.l.some(function(x){ return x.ri===G.ri&&x.yr===G.year; })) return null;   /* (never two in one round) */
   if(ft.l.filter(function(x){ return x.yr===G.year; }).length>=K.cap) return null;
   reasons(G,R).forEach(function(c){
+    if(live&&!c.both) return;                                                          /* (a race still going: only two men who are out for good can be named already) */
     var A=G.riders[c.a], B=G.riders[c.b]; if(!A||!B||human(G,c.a)||human(G,c.b)) return;   /* (a person's own rider never starts one) */
     if(c.both){ c.at="infield"; }                  /* (both down together for good: the infield, right after the fall) */
-    else if(!fin(R,c.sa)||!fin(R,c.sb)) return;                                      /* (otherwise both home on their feet: nobody out of the race, nobody hurt) */
-    var P=V.pair(G,c.a,c.b), m0=P?P.m:0, bump=c.kind==="dn"?(c.out?V.K.out:V.K.dn):V.K.t1, M=Math.min(1,m0+bump*(1-0.5*m0));
+    else if(!fin(R,c.sa)||!fin(R,c.sb)||!soon(R,c.sa,c.sb)) return;                                      /* (otherwise both home on their feet: nobody out of the race, nobody hurt) */
+    var P=V.pair(G,c.a,c.b), m0=P?P.m:0, bump=c.kind==="dn"?(c.out?V.K.out:V.K.dn):V.K.t1, M0=0; if(c.both) bump=Math.max(bump,0.24); var M=Math.min(1,m0+bump*(1-0.5*m0));
     if(M<K.min) return;
     var mine=ft.l.filter(function(x){ return x.yr===G.year&&(x.a===c.a&&x.b===c.b||x.a===c.b&&x.b===c.a); }).length;
     c.m=M; c.sc=M*c.w*(mine?K.again:1); cands.push(c); });
@@ -77,9 +83,10 @@ function make(G,R){
 }
 
 /* what the view asks when a race is live (and the sim when it ends): the fight of this race or null. The answer is kept in R.ft, so the same race gives the same answer however often it is asked */
-function plan(G,R){
+function plan(G,R,live){
   if(!G||!R||!on(G)) return null; if(R.ft!==undefined) return R.ft||null;
-  var f=null; try{ f=make(G,R); }catch(e){ f=null; } R.ft=f||0; return f; }
+  if(live===undefined) live=!R.over;   /* (a race still going: only a fight on the infield can be named; it is kept, and the race's end keeps it: the same race gives the same answer) */
+  var f=null; try{ f=make(G,R,live); }catch(e){ f=null; } if(live){ if(f) R.ft=f; return f; } R.ft=f||0; return f; }
 
 /* season.js endRace, BEFORE the race is put away and before the book learns of the race (rivals.js race): the fight is written into the season's list and into the race's record (G.last.fight); number 10's officials rule on it */
 function record(G,R,rd){
