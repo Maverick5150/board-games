@@ -132,6 +132,7 @@ function crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,lane){
   campFolk(E.camps,put,rnd);   /* (trackside 4: the people of the chairs and tents) */
   const cp=lane?campers(lane,q):[], room=cap-cp.length; let O=P; if(P.length>room){ const k=room/P.length; O=P.filter(()=>rnd()<k); }   /* (too many for this screen: thinner everywhere, never one side empty) */
   for(const p of cp){ const S=p[2+1]===1&&sit.length?sit:any; O.push([p[0],L.hf(p[0],p[1])-0.02,p[1],p[2],S[(rnd()*S.length)|0],rnd(),0.94+rnd()*0.12,0.88+rnd()*0.26]); }   /* (the campers along the camp road: part of the same people, never thinned) */
+  if(sites.folk) sites.folk(C,V,E,res,O,sit,any);   /* (r3d-out-things.js: the queue at the food stall, people on the stands and at the trucks; nobody inside a truck) */
   return O; }
 
 /* ---------------- the cards: trees and people are upright pictures that turn to the lens (one instanced draw call each); alpha-tested, on a multisampled canvas with smooth edges ---------------- */
@@ -244,8 +245,8 @@ export function* outdoorSteps(C,look,q,root,ctx){
   const mask=woodMask(V,L.seed,SI,G), PL=SI?flyPlan(SI,q,(x,z)=>G.d(x,z,16)>13&&(!(C.S&&C.S.n)||G.i<0||G.d(x,z,24)>17)&&wet(x,z)<0.1&&mask(x,z)<0.3&&!SI.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<6)&&!SI.build.some(b=>Math.hypot(b[0]-x,b[1]-z)<Math.max(b[2],b[3])*0.6+7)&&Math.hypot(L.hf(x+4,z)-L.hf(x-4,z),L.hf(x,z+4)-L.hf(x,z-4))/8<0.17):null, lane=PL&&!PL.derived?PL:null,   /* (PL: the camp of the place; lane: only a measured one: it keeps the trees and the ground as they were) */
     EX=L.exit=exitPlan(C,wayLand(G,L,SI,wet,mask,lane)),   /* (number 13: the lane out is chosen before the fences, the people, the trees and the pits: they leave it free) */
     E=edges(C,G,L,q), res=SI&&SI.park.length?[]:reserve(C,G,L,V,rnd), sites=campSites(SI,G,L,q,mask,wet,rnd,lane); yield "world:edges";
-  const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); yield "world:trees";
-  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people"))}); ctx.feet=P; yield "world:people";
+  const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); sites.trees=T; yield "world:trees";   /* (r3d-out-things.js: its stall, stands and camps stand where no tree is) */
+  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people"))}); if(sites.folkAdd) sites.folkAdd(P); ctx.feet=P; yield "world:people";
   const S=new Soup(); S.lo=lo; fences(S,C,G,L,V,E,look,q); yield "world:fences"; props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane);
   if(EX&&EX.lane){ /* number 13: the track's own fence to either side of the gap, then the lane */ const R=E.side[EX.side>0?1:0], n=E.n; let k=0, bd=1e9; for(let i=0;i<n;i++){ const dx=R[i].x-EX.gate.x, dz=R[i].z-EX.gate.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; k=i; } } const end=dir=>{ for(let e=0;e<9;e++){ const r=R[(k+dir*e+n)%n]; if(r.ok) return Math.hypot(r.x-EX.gate.x,r.z-EX.gate.z)<13?r:null; } return null; }, up=end(-1), dn=end(1);
     EX.tris=laneParts(S,EX,L.hf,{car,tent,flag,FENCE},look.year||1998,rngf(4513),lo,EX.side>0?[dn,up]:[up,dn]); }
