@@ -42,9 +42,9 @@ export function floorBake(mat,C,look,q,box){
   g.setTransform(sx,0,0,sz,-box.x0*sx,-box.z0*sz);   /* from here on everything is drawn in metres */
   const inBox=(x,z)=>x>box.x0&&x<box.x0+Wf&&z>box.z0&&z<box.z0+Df;
   const tone=(v,a)=>"rgba("+Math.round(v)+","+Math.round(v*0.97)+","+Math.round(v*0.93)+","+a+")";
-  /* 1. big patches: damp dark and dry pale, 3 to 14 m across, soft */
+  /* 1. big patches: damp dark and dry pale, 3 to 14 m across, soft (12 - 13 % at most since difference 1 a: two neighbouring areas of one soil; at 30 % they were two soils) */
   for(let n=0;n<(lo?46:80);n++){ const x=box.x0+Wf*rnd(), z=box.z0+Df*rnd(), r=3+11*rnd()*rnd(), dark=rnd()<0.62, v=dark?96+30*rnd():215+30*rnd();
-    const gr=g.createRadialGradient(x,z,0,x,z,r); gr.addColorStop(0,tone(v,0.8)); gr.addColorStop(0.6,tone(v,0.35)); gr.addColorStop(1,tone(v,0)); g.fillStyle=gr; g.beginPath(); g.ellipse(x,z,r,r*(0.55+0.5*rnd()),rnd()*3.14,0,6.283); g.fill(); }
+    const gr=g.createRadialGradient(x,z,0,x,z,r); gr.addColorStop(0,tone(v,0.40)); gr.addColorStop(0.6,tone(v,0.18)); gr.addColorStop(1,tone(v,0)); g.fillStyle=gr; g.beginPath(); g.ellipse(x,z,r,r*(0.55+0.5*rnd()),rnd()*3.14,0,6.283); g.fill(); }
   /* 1b. the pools of lamp light: multiplied in with the grain (step 6), from the list above */
   const PL=[box.x0,box.z0,((C.N|0)%89)*0.0371], PG=2, pgw=Math.ceil(Wf/PG)+2, pgh=Math.ceil(Df/PG)+2, PV=new Float32Array(pgw*pgh); let pmean=0, pn=0;
   for(let j=0;j<pgh;j++) for(let i=0;i<pgw;i++){ const v=poolAt(PL,box.x0+(i-0.5)*PG,box.z0+(j-0.5)*PG); PV[j*pgw+i]=v; if(i>0&&j>0&&i<pgw-1&&j<pgh-1){ pmean+=v; pn++; } }
