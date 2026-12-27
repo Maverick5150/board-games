@@ -14,6 +14,7 @@ import {TAU} from "./r3d-out-base.js";
 import {car} from "./r3d-out-things.js";
 import {FOLD as FLAG_FOLD,strips as flagStrips,cloth as flagCloth,DIM_TEX as FLAG_DIMT} from "./r3d-flags.js";   /* round 12: the cloth of a flag (three soft folds) */
 import {paintThings} from "./r3d-out-paint.js";   /* the plank wall, the ribbed roof and the canvas of the houses and tents */
+import {crispMark} from "./r3d-crisp.js";   /* (crystal clear surfaces) */
 /* ---------------- fences, banners, and what stands behind them: one mesh on one drawn sheet ---------------- */
 const SHEET={};
 /* (number 30 D) the outlines of the vehicles, metres from the middle (front = +), metres up */
@@ -91,7 +92,7 @@ function sheetTex(lo){ const key=lo?1:2; if(SHEET[key]) return SHEET[key]; const
   cloths(x,W);   /* (package 6: the banners, the blanks, the backs, the windscreen cloth) */
   paintThings(x);
   paintMarks(x);   /* (number 29: 384-512 are the boards and pictures of the real places, r3d-marks.js) */
-  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=getAniso(); t.needsUpdate=true; t.name="sheet"; return SHEET[key]=t; }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=getAniso(); t.needsUpdate=true; t.name="sheet"; return SHEET[key]=crispMark(t); }   /* (r3d-crisp.js: angle filtering on the Fire TV too: the banners are seen along the fence) */
 /* a growing list of triangles on the sheet: position, normal, colour, uv */
 export function Soup(){ this.P=[]; this.N=[]; this.C=[]; this.U=[]; this.O=[]; this.o=[0,0,0,0]; this.W=[]; this.w=null; this.M=[]; this.F=[]; this.mq=null; this.fq=null; }   /* (brief 93: w = [a, b, c, d, kind] while cloth is drawn: how freely each corner of a quad moves 0..1; kind 0 fence, 0.25 a fence's back, 1 a flag)
    (package 6: mq = [along at the first corner, along at the second, height of the foot, height of the top, t at the first, t at the second, top] in metres while a fence piece is drawn; fq = [mud 0..1, seed 0..1, kind, sag]; kind 1 net, 2 barrier, 3 wire, 4 tape, 5 cloth, 6 a cloth's back, 7 slats, 8 rope, 9 a bale; null = none) */

@@ -6,14 +6,14 @@
        (it is seen flat along the track);
    - CRISP_GLSL mxCrisp / crispMap: a picture read that stays sharp where the picture is magnified (an unsharp mask against its next mip level, up to K), nothing where it is minified (nothing
        that could crawl is added);
-   - the near print (printNew, printStep, PRINT_GLSL, printHook): the three biggest riders on the screen wear their back and chest print (the name, the number) drawn at twice the fineness of
+   - the near print (printNew, printStep, PRINT_GLSL, printHook): the six biggest riders on the screen wear their back and chest print (the name, the number) drawn at twice the fineness of
        the race's atlas (r3d-riders.js atlas: 64 px a cell on the Fire TV, 128 above) and read half a mip level sharper; everyone else keeps the atlas;
    - crispNet: the catch net over the wall drawn as two families of strands with edges one screen dot soft (a box filter worked out from the pixel's footprint), melting into a faint even veil
        where its meshes get smaller than four screen dots (it was a thresholded picture: dashes that broke up and crawled with every move of the camera);
    - crispStripe (GLSL): a stripe pattern that fades to its mean where its period gets near two screen dots (the blocks' vinyl stripes, r3d-props.js).
    - crispMark on the props picture (r3d-stadium-art.js propsTex: the start gate's banner, the finish arch's, the tall roof banners): 1024 x 512 on the Fire TV too (it was shrunk to 512).
-   What it costs (pictures with their mip levels): the FIRE TV (1280 x 640, no extra pass) 5.1 MB more: the wall 2.9 MB (0.2 before), the props picture 2.7 MB (0.7 before), the near print 0.25 MB,
-   the finish line's squares 0.08 MB; the phones (HIGH) 12 MB more: the wall 11.7 MB (0.7 before), the near print 1 MB. No draw call, no triangle. Nothing is allocated per frame. Original drawing,
+   What it costs (pictures with their mip levels): the FIRE TV (1280 x 640, no extra pass) 5.4 MB more: the wall 2.9 MB (0.2 before), the props picture 2.7 MB (0.7 before), the near print 0.5 MB,
+   the finish line's squares 0.08 MB; the phones (HIGH) 13 MB more: the wall 11.7 MB (0.7 before), the near print 2 MB. No draw call, no triangle. Nothing is allocated per frame. Original drawing,
    no logo. ES module. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {canvas} from "./r3d-util.js";
@@ -99,46 +99,49 @@ function decal(x,dx,dy,cell,r,ink){
   x.lineWidth=9*s; x.strokeStyle=ink.edge; x.strokeText(t,dx+cell/2,dy+80*s); x.fillStyle=ink.fill; x.fillText(t,dx+cell/2,dy+80*s);
 }
 let PNONE=null, PLIVE=null;
+const NS=6;   /* places in the print: the riders beside the lens in a pack and the one the chase follows all get theirs */
 function printNone(){ if(!PNONE){ PNONE=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat,THREE.UnsignedByteType); PNONE.needsUpdate=true; } return PNONE; }
-/* the apparel's uniforms (r3d-rider-apparel.js applyApparel): uNumH = the print, uNumHR = the riders in its three places and the cell's size in px */
+/* the apparel's uniforms (r3d-rider-apparel.js applyApparel): uNumH = the print, uNumHA = the riders in its places 0-3, uNumHB = places 4-5 and the cell's size in px */
 export function printHook(u,G){
-  if(!G.numH){ G.numH={value:printNone()}; G.numHR={value:new THREE.Vector4(-1,-1,-1,256)}; }
-  u.uNumH=G.numH; u.uNumHR=G.numHR;
+  if(!G.numH){ G.numH={value:printNone()}; G.numHA={value:new THREE.Vector4(-1,-1,-1,-1)}; G.numHB={value:new THREE.Vector4(-1,-1,256,0)}; }
+  u.uNumH=G.numH; u.uNumHA=G.numHA; u.uNumHB=G.numHB;
 }
 /* one per race (r3d-riders.js createRiders): the last race's print goes */
 export function printNew(R,opts){
   if(PLIVE){ try{ PLIVE.tex.dispose(); }catch(e){} PLIVE=null; }
   const G=R&&R.G; if(!G||(opts&&opts.tier==="lite")) return null;
-  const cell=((opts&&opts.texMax)||2048)<=512?128:256, c=canvas(cell*3,cell), t=new THREE.CanvasTexture(c);
+  const cell=((opts&&opts.texMax)||2048)<=512?128:256, c=canvas(cell*NS,cell), t=new THREE.CanvasTexture(c);
   t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=4;
-  if(!G.numH){ G.numH={value:t}; G.numHR={value:new THREE.Vector4(-1,-1,-1,cell)}; } else { G.numH.value=t; G.numHR.value.set(-1,-1,-1,cell); }
-  PLIVE={t:1,cell:cell,x:c.getContext("2d"),tex:t,slot:[-1,-1,-1],b:new Int32Array(3)};
+  if(!G.numH){ G.numH={value:t}; G.numHA={value:new THREE.Vector4(-1,-1,-1,-1)}; G.numHB={value:new THREE.Vector4(-1,-1,cell,0)}; } else { G.numH.value=t; G.numHA.value.set(-1,-1,-1,-1); G.numHB.value.set(-1,-1,cell,0); }
+  PLIVE={t:1,cell:cell,x:c.getContext("2d"),tex:t,slot:[-1,-1,-1,-1,-1,-1],b:new Int32Array(NS)};
   return PLIVE;
 }
-/* every 0.2 s: the three biggest riders on the screen (R.sz, px tall with the bike) over a sixth of the picture's height; one missing rider a step, into a free place or the place of a
-   rider no longer among the three (a rider who keeps his place is never redrawn) */
+/* every 0.2 s: the six biggest riders on the screen (R.sz, px tall with the bike) over a sixth of the picture's height; one missing rider a step, into a free place or the place of a
+   rider no longer among the six (a rider who keeps his place is never redrawn) */
 export function printStep(R,dt,hp){
   const P=R.print; if(!P) return;
   P.t+=dt; if(P.t<0.2) return; P.t=0;
-  const sz=R.sz, thr=(hp>0?hp:720)*0.16, b=P.b; b[0]=b[1]=b[2]=-1;
+  const sz=R.sz, thr=(hp>0?hp:720)*0.16, b=P.b; b.fill(-1);
   for(let i=0;i<R.n;i++){ const z=sz[i]; if(!R.vis[i]||!(z>=thr)) continue;
-    if(b[0]<0||z>sz[b[0]]){ b[2]=b[1]; b[1]=b[0]; b[0]=i; } else if(b[1]<0||z>sz[b[1]]){ b[2]=b[1]; b[1]=i; } else if(b[2]<0||z>sz[b[2]]) b[2]=i; }
-  for(let q=0;q<3;q++){ const i=b[q]; if(i<0||P.slot.indexOf(i)>=0) continue;
-    let s=P.slot.indexOf(-1); if(s<0) for(let k=0;k<3;k++){ const o=P.slot[k]; if(o!==b[0]&&o!==b[1]&&o!==b[2]){ s=k; break; } }
+    let q=NS-1; if(b[q]>=0&&!(z>sz[b[q]])) continue;
+    while(q>0&&(b[q-1]<0||z>sz[b[q-1]])){ b[q]=b[q-1]; q--; } b[q]=i; }   /* (b: the biggest first) */
+  for(let q=0;q<NS;q++){ const i=b[q]; if(i<0) break; if(P.slot.indexOf(i)>=0) continue;
+    let s=P.slot.indexOf(-1); if(s<0) for(let k=0;k<NS;k++){ const o=P.slot[k]; let kept=false; for(let m=0;m<NS;m++) if(b[m]===o){ kept=true; break; } if(!kept){ s=k; break; } }
     if(s>=0) printDraw(R,s,i); break; }
 }
 function printDraw(R,s,i){
   const P=R.print, x=P.x, c=P.cell, r=R.list[i]||{}, w=R.wear&&R.wear[i], ink=w&&w.num?w.num:{fill:"#f7f8fa",edge:"#0a0b0f"};
   x.save(); x.clearRect(s*c,0,c,c); x.beginPath(); x.rect(s*c,0,c,c); x.clip(); decal(x,s*c,0,c,r,ink); x.restore();
-  P.tex.needsUpdate=true; P.slot[s]=i; R.G.numHR.value.setComponent(s,i);
+  P.tex.needsUpdate=true; P.slot[s]=i; if(s<4) R.G.numHA.value.setComponent(s,i); else R.G.numHB.value.setComponent(s-4,i);
 }
 /* the read (inside the apparel's fragment shader, after its uNum / uNumG): n = the place in the cell (0-1), sc = 1 / the cell's width in metres, mpp = metres a pixel, rid = the rider,
    cell = his atlas cell. The near print is read half a level sharper than the pixel's footprint asks (it holds twice the detail: the edge of a letter is one screen dot, not two) */
 export const PRINT_GLSL=`
-uniform sampler2D uNumH; uniform vec4 uNumHR;
+uniform sampler2D uNumH; uniform vec4 uNumHA; uniform vec4 uNumHB;
 vec4 mxPrint(vec2 n,float sc,float mpp,float rid,vec2 cell){
-  float s=abs(uNumHR.x-rid)<0.5?0.0:(abs(uNumHR.y-rid)<0.5?1.0:(abs(uNumHR.z-rid)<0.5?2.0:-1.0));
-  if(s>=0.0) return textureLod(uNumH,vec2((s+n.x)*0.33333333,n.y),max(log2(max(mpp*uNumHR.w*sc,1e-6))-0.5,0.0));
+  vec4 a=abs(uNumHA-vec4(rid)); vec2 b=abs(uNumHB.xy-vec2(rid));
+  float s=a.x<0.5?0.0:(a.y<0.5?1.0:(a.z<0.5?2.0:(a.w<0.5?3.0:(b.x<0.5?4.0:(b.y<0.5?5.0:-1.0)))));
+  if(s>=0.0) return textureLod(uNumH,vec2((s+n.x)*${(1/6).toFixed(8)},n.y),max(log2(max(mpp*uNumHB.z*sc,1e-6))-0.5,0.0));
   return textureLod(uNum,vec2((cell.x+n.x)*uNumG.x,1.0-(cell.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z*sc,1.0)));
 }
 `;
