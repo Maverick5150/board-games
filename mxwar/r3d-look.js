@@ -30,7 +30,7 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 	color = max( color, vec3( 0.0 ) ) * toneMappingExposure;
 	float l = dot( color, vec3( 0.3, 0.6, 0.1 ) );
 	color = mix( vec3( l ), color, 1.0 - 0.02 - 0.45 * l / ( l + 2.6 ) );
-	color *= pow( max( l, 1e-4 ) / 0.18, 0.15 );   /* (light and air team: the film's contrast about middle grey: the black of a shaded crumb goes deeper, a lit one keeps its punch) */
+	color *= pow( max( l, 1e-4 ) / 0.04, 0.55 );   /* (the lead, 133: the owner's PS5 pictures measured: black at 0 to 2, middle grey the same, sunlit ground and white cloth twice as bright as before: a day looks like a day; fitted, r3d-look.js filmRGB is the same curve) */
 	color = saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
 	float g = dot( color, vec3( 0.3, 0.6, 0.1 ) );   /* (number 30 E: the camera's contrast: shade goes deeper and the lights keep their punch, by the luminance so no colour turns) */
 	color = saturate( color * mix( 1.0, smoothstep( 0.0, 1.0, g ) / max( g, 0.002 ), 0.40 ) );
@@ -40,7 +40,13 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 /* THE AIR (number 30 C): three.js' linear fog runs from nothing to a solid wall of its colour: far land went white in front of hills that are not fogged. Real air grows evenly and never hides everything: half of it after about a quarter of
    the way, at the most 65 parts in 100 (r3d-crowd.js has the same line for the stands) */
 { const K=THREE.ShaderChunk, a="float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );"; if(K.fog_fragment.indexOf(a)>=0) K.fog_fragment=K.fog_fragment.replace(a,"float fogFactor = 0.65 - 0.65 * exp( min( fogNear - vFogDepth, 0.0 ) * 2.5 / fogFar );"); }
-const filmOf=(x,e)=>{ x=Math.max(0,x)*e; return Math.min(1,x*(2.35*x+0.21)/(x*(2.25*x+0.86)+0.25)); }, srgbOf=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055;
+const srgbOf=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055, FO=[0,0,0];
+/* the same curve for one colour on the processor's side (the air's colour is mixed in after the curve: it has to be the finished one) */
+function filmRGB(r,g,b,e,o){
+  o=o||FO; r=Math.max(0,r)*e; g=Math.max(0,g)*e; b=Math.max(0,b)*e; const l=0.3*r+0.6*g+0.1*b, k=1-0.02-0.45*l/(l+2.6), q=Math.pow(Math.max(l,1e-4)/0.04,0.55), f=x=>{ x=(l+(x-l)*k)*q; return Math.min(1,Math.max(0,x*(2.35*x+0.21)/(x*(2.25*x+0.86)+0.25))); };
+  r=f(r); g=f(g); b=f(b); const y=0.3*r+0.6*g+0.1*b, m=0.6+0.4*(y*y*(3-2*y))/Math.max(y,0.002), w0=Math.min(1,Math.max(0,(y-0.10)/0.50)), w=w0*w0*(3-2*w0), t=(x,a,c)=>srgbOf(Math.min(1,x*m)*(a+(c-a)*w));
+  o[0]=t(r,0.95,1.045); o[1]=t(g,0.985,1.008); o[2]=t(b,1.06,0.93); return o;
+}
 
 /* THE GLASS (number 30 C): one triangle over the finished picture on the tiers without the post chain: a little light of the lamps lying on the whole picture (more toward them), corners a touch darker, a breath of grain that never stands
    still. No read of the picture, no second target: a plain blend in the same pass */
@@ -296,7 +302,7 @@ export function createLook(renderer,opts){
     if(F.fog==="exp"&&venueNight&&fogDen>0){ scene.fog=new THREE.FogExp2(fogCol,fogDen); }
     else { scene.fog=world.ctx.fogC?new THREE.Fog(world.ctx.fogC[0],world.ctx.fogC[1],world.ctx.fogC[2]):null;
       /* (number 30 C: three.js mixes the fog in AFTER the film curve: on the plain frame its colour has to be the finished one, else a pale horizon fogs the far hills dark) */
-      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else c.setRGB(srgbOf(filmOf(c.r,e)),srgbOf(filmOf(c.g,e)),srgbOf(filmOf(c.b,e)),THREE.LinearSRGBColorSpace); } }
+      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else { filmRGB(c.r,c.g,c.b,e); c.setRGB(FO[0],FO[1],FO[2],THREE.LinearSRGBColorSpace); } } }
   }
 
   /* ---- the physically based stand-ins: a Phong material (the base bike, the helmets) gets a Physical one that reflects the environment; the originals are kept for the low tiers ---- */
