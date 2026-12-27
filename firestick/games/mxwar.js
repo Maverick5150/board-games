@@ -1046,6 +1046,7 @@
     var rsec = [].slice.call(el.children).filter(function (x) { return x !== vsec && x.classList.contains("ps-sec"); })[0];   /* the box's own Rules section */
     if (vsec) vsec.insertAdjacentHTML("beforebegin", ssec + sset); else el.insertAdjacentHTML("beforeend", ssec + sset);
     [vsec, rsec].forEach(function (x) { if (x) x.classList.add("mxp-shut"); });   /* the CEO, 2026-12-26: "Take the rule setting out of there. Nobody even needs to know about that. It plays perfect right now." (kept in the page, not shown: the kept choices work on) */
+    var yth = el.querySelector(".mxp-ythumb"); if (yth && MX.TrackPick && MX.TrackPick.ready) MX.TrackPick.ready().then(function (ix) { var q = ix && MX.TrackPick.info(cfg.sid, 0); if (q && yth.isConnected && !yth.querySelector("img")) { var im = new Image(); im.alt = ""; im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover"; im.onload = function () { var sv = yth.querySelector("svg"); if (sv) sv.style.display = "none"; yth.insertBefore(im, yth.firstChild); }; im.src = q.small; } }, function () { });   /* the second look: the real photograph of the opening round, not a drawing */
     var stb = el.querySelector("#mxpSet"); if (stb) stb.onclick = function () { setOn = !setOn; if (!setOn) setG = ""; api.redraw(); };
     ["race", "ann", "pic"].forEach(function (k) { var h = el.querySelector("#mxpG_" + k); if (h) h.onclick = function () { setG = setG === k ? "" : k; api.redraw(); }; });
     setOuter(api);
