@@ -251,12 +251,12 @@ export function sheet(rows,out,o){
 }
 /* a frame beam: an upright rounded rectangle (h deep, t thick) led along [x, y, z, h], n = points round it, su = steps between two points */
 function beam(path,t,n,su,round){
-  const c=new THREE.CatmullRomCurve3(path.map(p=>V(p[0],p[1],p[2])),false,"centripetal"), m=(path.length-1)*su, secs=[], fr=[];
+  const c=new THREE.CatmullRomCurve3(path.map(p=>V(p[0],p[1],p[2])),false,"centripetal"), m=round>1?round-1:(path.length-1)*su, secs=[], fr=[];
   for(let i=0;i<=m;i++){ const u=i/m, p=c.getPoint(u), T=c.getTangent(u), q=u*(path.length-1), k=Math.min(path.length-2,Math.floor(q)), h=path[k][3]+(path[k+1][3]-path[k][3])*(q-k), D=V(-T.y,T.x,0).normalize(), N=T.clone().cross(D).normalize(), s=[];
     if(round){ fr.push([p,D,N,h/2,t/2]); continue; }   /* (round 12: the TV's spar, its edges rounded 8 mm: frameLoft) */
     for(let j=0;j<n;j++){ const a=(j+0.5)/n*TAU, cd=n===4?Math.sign(Math.sin(a)):spow(Math.sin(a),0.45), cn=n===4?Math.sign(Math.cos(a)):spow(Math.cos(a),0.45); s.push(p.clone().addScaledVector(D,cd*h/2).addScaledVector(N,cn*t/2)); }
     secs.push(s); }
-  if(round) return frameLoft(fr,0.008);
+  if(round) return frameLoft(fr,0.008,{caps:0});   /* (round = how many stations along the curve: the TV's six; both ends are inside the head tube's and the pivot's castings) */
   return n===4?loftFlat(secs):loft(secs,{});   /* (package 3: the four-sided spar of the TV with flat faces: an aluminium beam, not a pillow) */
 }
 /* (package 3) a loft whose faces keep their own vertices: each side between two corners takes the light flat, the corners stay sharp; capped at both ends as loft is (same triangles) */
@@ -407,7 +407,7 @@ const S3=(L,a,b,c,f)=>L>=3?a:L===2?b:(L===0&&f!=null?f:c);   /* (f: the far bike
 function bodyBuild(d){
   const B=new Builder(), sg=S(d,8,5,4), per=S(d,3,1,1), v3=p=>V(p[0],p[1],p[2]);
   /* ---- the aluminium twin-spar frame: deep beams from the steering head round the engine down to the pivot, two tubes under the engine ---- */
-  B.addM(beam(SPAR,0.030,S(d,10,6,4),S(d,3,1,1),TV),withMat(MAT.frame,{ao:0.95}));
+  B.addM(beam(SPAR,0.030,S(d,10,6,4),S(d,3,1,1),TV?6:0),withMat(MAT.frame,{ao:0.95}));
   B.add(rod(axisPt(0.712),axisPt(0.876),0.034,0.036,S(d,14,8,6)),withMat(MAT.frame,{ao:0.9}));                  /* the head tube */
   B.addM(sweep(CRDL.map(v3),0.0145,S(d,6,4,3),{per:per,caps:false}),withMat(MAT.frame,{ao:0.7}));
   if(d>=2) welds(B);   /* (package 3) the weld seams where the spars meet the head stock and the pivot castings */
@@ -473,10 +473,10 @@ function bodyBuild(d){
   if(d>=2) for(const ex of [-0.044,0.044]) for(let k=0;k<5;k++) B.addM(cyl(0.0034,0.0006,0.0075,4),withMat(MAT.steel,{m:Tm(-0.075+ex,0.4305,0.190+k*0.0075),uv:"none",ao:0.9}));
   if(d>=1){ B.add(rod(V(CTL.BP[0],CTL.BP[1],0.152),V(0.004,0.418,0.206),0.0085,0.007,5),withMat(MAT.steel,{ctl:4})); B.add(new THREE.BoxGeometry(0.038,0.010,0.036),withMat(MAT.steel,{ctl:4,m:Tm(0.014,0.423,0.212)})); }   /* the rear brake pedal: in FRONT of the right peg, under the toe (it pointed back behind the peg) */
   /* (round 12, "add the brake hose") the rear brake's master cylinder behind the right peg, its reservoir, and the hose from it back over the pivot to the swing arm's (swingBuild), on every level but the far one */
-  if(d>=1){ B.add(rod(V(-0.082,0.428,0.134),V(-0.100,0.508,0.131),0.0105,0.0098,S(d,10,6,5)),withMat(MAT.anod,{ao:0.85}));
+  if(d>=1){ if(!TV){ B.add(rod(V(-0.082,0.428,0.134),V(-0.100,0.508,0.131),0.0105,0.0098,S(d,10,6,5)),withMat(MAT.anod,{ao:0.85}));
     B.add(cyl(0.0125,0.0125,0.034,S(d,10,6,5)),withMat(MAT.black,{m:Tm(-0.128,0.568,0.124),ao:0.9})); B.add(cyl(0.0135,0.0135,0.008,S(d,10,6,5)),withMat(MAT.cap,{m:Tm(-0.128,0.588,0.124),ao:0.9}));
-    B.add(sweep([V(-0.098,0.508,0.133),V(-0.112,0.540,0.130),V(-0.124,0.552,0.125)],0.0040,S(d,5,4,4),{per:2,caps:false}),withMat(MAT.hose,{ao:0.8}));
-    B.add(sweep([V(-0.084,0.436,0.140),V(-0.130,0.424,0.146),V(-0.190,0.440,0.136),V(-0.234,0.459,0.124)],0.0046,S(d,6,5,5),{per:S(d,3,2,1),caps:true}),withMat(MAT.hose,{ao:0.8})); }
+    B.add(sweep([V(-0.098,0.508,0.133),V(-0.112,0.540,0.130),V(-0.124,0.552,0.125)],0.0040,S(d,5,4,4),{per:2,caps:false}),withMat(MAT.hose,{ao:0.8})); }   /* (the TV: behind the boot's heel at that size) */
+    B.add(sweep([V(-0.084,0.436,0.140),V(-0.130,0.424,0.146),V(-0.190,0.440,0.136),V(-0.234,0.459,0.124)],0.0046,TV?3:S(d,6,5,5),{per:S(d,3,2,1),caps:!TV}),withMat(MAT.hose,{ao:0.8})); }
   if(d>=2){ B.add(rod(V(CTL.GS[0],CTL.GS[1],-0.126),V(0.034,0.449,-0.186),0.0075,0.0070,5),withMat(MAT.steel,{ctl:5})); B.add(rod(V(0.036,0.450,-0.180),V(0.036,0.450,-0.218),0.0085,0.0085,5),withMat(MAT.rubber,{ctl:5}));   /* the gear lever: its tip at the left toe */ B.add(rod(V(-0.25,0.84,-0.04),V(-0.25,0.84,0.04),0.012,0.012,6),withMat(MAT.steel,{ao:0.6}));
     B.add(lathe([[0.001,0],[0.034,0],[0.034,0.008],[0.001,0.008]],12),withMat(MAT.steel,{m:Tm(-0.255,0.46,-0.152,-PI/2,0,0),uv:"none"})); }
   return B.geometry();
@@ -558,8 +558,8 @@ function forkBuild(d){
     B.add(rod(a,b,0.0235,0.0235,sg,true),withMat(MAT.upper,{ao:0.95}));
     /* (round 12, the owner: "fork feet as white combs") THE FOOT: the cast axle bracket the inner tube ends in, dark anodized, 10 cm tall, its edges rounded; the guard stops on its top, as a real one does, and the axle's
        end and (close) the two pinch bolts show on its outside. (The guard came down past the axle, and its printed foot was a white block with a white stripe over it) */
-    B.add(fkFoot(sd,zf,0.008),withMat(MAT.anodG,{ao:0.9,uv:"none"}));
-    B.add(cyl(0.0118,0.0118,0.007,S(d,12,8,6)),withMat(MAT.steel,{m:Tm(FA.x,FA.y,sd*(zf+0.0275),PI/2,0,0),ao:0.95,uv:"none"}));   /* the axle's end (the head on the right, the nut on the left) */
+    B.add(fkFoot(sd,zf,0.008,TV?pick(FOOT,[0,1,3]):null),withMat(MAT.anodG,{ao:0.9,uv:"none"}));
+    B.add(TV?new THREE.CircleGeometry(0.0118,6):cyl(0.0118,0.0118,0.007,S(d,12,8,6)),withMat(MAT.steel,{m:TV?Tm(FA.x,FA.y,sd*(zf+0.031),0,sd>0?0:PI,0):Tm(FA.x,FA.y,sd*(zf+0.0275),PI/2,0,0),ao:0.95,uv:"none"}));   /* the axle's end (the head on the right, the nut on the left; on the TV its face only) */
     if(d>=2){ B.add(rod(FA.clone().setZ(sd*0.062),FA.clone().setZ(sd*0.122),0.0105,0.0105,8),withMat(MAT.steel,{ao:0.9}));
       for(const t of [-0.013,0.015]){ const q=forkPt(t).addScaledVector(NF,-0.0225); B.add(cyl(0.0052,0.0052,0.007,8),withMat(MAT.bolt,{m:Tm(q.x,q.y,sd*(zf+0.0275),PI/2,0,0),uv:"none"})); } }   /* the pinch bolts */
     /* the fork guard (brief 116): a long shield in the team colour round the front and the outside of the inner tube, from the axle to the outer tube, wider at the axle; it rides up over the outer tube with the wheel */
@@ -576,7 +576,7 @@ function forkBuild(d){
 const GRD=[[0.052,0.034,0.005],[0.090,0.043,0.004],[0.170,0.041,0.004],[0.260,0.038,0.006],[0.345,0.036,0.008]];   /* (round 12: from the foot's top; it began 3 cm under the axle) */
 /* the fork's foot: stations up the fork [s, half depth (fore and aft), half width], a little behind the tube's line */
 const FOOT=[[-0.050,0.021,0.019],[-0.034,0.031,0.025],[0.030,0.031,0.025],[0.066,0.0262,0.0245]];
-function fkFoot(sd,zf,c){ return frameLoft(FOOT.map(f=>[forkPt(f[0]).addScaledVector(NF,-0.004).setZ(sd*zf),NF,V(0,0,1),f[1],f[2]]),c,{caps:1}); }
+function fkFoot(sd,zf,c,ft){ return frameLoft((ft||FOOT).map(f=>[forkPt(f[0]).addScaledVector(NF,-0.004).setZ(sd*zf),NF,V(0,0,1),f[1],f[2]]),c,{caps:1}); }
 function guardSheet(sd,zf,n,ks){
   return sheet(pick(GRD,ks).map(g=>{ const c=forkPt(g[0]).addScaledVector(NF,g[2]).setZ(sd*zf), r=[]; for(let j=0;j<=n;j++){ const a=(-0.42+1.12*j/n)*PI*0.98; r.push([c.x+NF.x*Math.cos(a)*g[1],c.y+NF.y*Math.cos(a)*g[1],c.z+sd*Math.sin(a)*g[1]]); } return r; }),[NF.x,NF.y,sd*0.6]);
 }
@@ -600,7 +600,7 @@ function swingBuild(d){
   /* two arms: box-section aluminium, deeper at the pivot */
   const st=SWST, hh=x=>armH(x)/2;
   /* (round 12, "the rear of the bike from planks": the TV's arm was a box of four flat planks, the others a smooth octagon, a rod to the eye) every level: flat sides, top and bottom, the edges rounded 8 mm (roundBox) */
-  const arm=(sd)=>roundBox(st.map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2]),0.008,{caps:2});   /* (the pivot's end is inside the frame's casting: no cap) */
+  const arm=(sd)=>roundBox((TV?pick(st,[0,2,3,5]):st).map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2]),0.008,{caps:2});   /* (the pivot's end is inside the frame's casting: no cap; the TV's arm on four stations: the budget) */
   const acv=TV?(x,y)=>y>0?1.25:0.70:null; B.add(arm(1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv})); B.add(arm(-1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv}));   /* (package 3: cast alloy, duller than the frame's spars) */
   /* (round 12) THE CUT-OUTS of a cast arm: a long pocket in each arm's outer face behind the pivot (its floor dark, its walls lit from above and shaded below: they lean in, so it reads as a hollow), and the slot at the
      axle end that the axle block slides in; 1 mm over the face (the arm is one solid) */
@@ -608,11 +608,11 @@ function swingBuild(d){
     B.add(pocket(q,zf+sd*0.0008,sd,0.006,0.0006),withMat(MAT.swingA,{ao:0.7,uv:"none",noGrad:true})); B.add(pocket(q.map((p,k)=>[p[0]+(k<1||k>2?-0.006:0.006),p[1]+(k<2?-0.006:0.006)]),zf+sd*0.0008,sd,0,0),withMat(MAT.slit,{ao:0.5,uv:"none",noGrad:true}));
     if(d>=1){ const a=-(L-0.072), b=-(L-0.024); B.add(pocket([[a,0.0105],[b,0.0105],[b,-0.0105],[a,-0.0105]],zf+sd*0.0008,sd,0,0),withMat(MAT.slit,{ao:0.6,uv:"none",noGrad:true})); } }
   /* (round 12) the chain slider: a black plastic sleeve round the top and the sides of the left arm behind the pivot (the chain's top run rubs on it) */
-  if(d>=1) B.add(roundBox([0.004,0.10,0.20].map(x=>[-x,-0.088,0.006,0.0165+0.0028,hh(x)-0.0035]),0.006,{caps:2}),withMat(MAT.blackM,{ao:0.85,uv:"none"}));
+  if(d>=1&&!TV) B.add(roundBox([0.004,0.10,0.20].map(x=>[-x,-0.088,0.006,0.0165+0.0028,hh(x)-0.0035]),0.006,{caps:2}),withMat(MAT.blackM,{ao:0.85,uv:"none"}));
   B.add(rod(V(-0.065,0.0,-0.09),V(-0.065,0.0,0.09),0.016,0.016,8),withMat(MAT.swingA,{ao:0.8,uv:"none"}));                                  /* the cross brace near the pivot */
   if(d>=2) B.add(rod(V(-0.45,0.0,-0.09),V(-0.45,0.0,0.09),0.0125,0.0125,6),withMat(MAT.swingA,{ao:0.8,uv:"none"}));
   /* the axle blocks and chain adjusters at the wheel end */
-  [-1,1].forEach(sd=>{ B.add(blob(0.028,0.024,0.010,3,S(d,4,3,3),S(d,8,6,6)),withMat(MAT.aluB,{m:Tm(-L,0,sd*0.1035),ao:0.9,uv:"none"})); if(d>=2) B.add(rod(V(-L-0.008,0,sd*0.095),V(-L-0.008,0,sd*0.12),0.0105,0.0105,8),withMat(MAT.steel,{uv:"none"})); });
+  [-1,1].forEach(sd=>{ B.add(TV?new THREE.BoxGeometry(0.050,0.044,0.016):blob(0.028,0.024,0.010,3,S(d,4,3,3),S(d,8,6,6)),withMat(MAT.aluB,{m:Tm(-L,0,sd*0.1035),ao:0.9,uv:"none"}));   /* (round 12: a plain block on the TV, 5 cm) */ if(d>=2) B.add(rod(V(-L-0.008,0,sd*0.095),V(-L-0.008,0,sd*0.12),0.0105,0.0105,8),withMat(MAT.steel,{uv:"none"})); });
   if(d>=2) B.add(rod(V(-L,0,-0.12),V(-L,0,0.12),0.0105,0.0105,8),withMat(MAT.steel,{uv:"none"}));
   /* the chain (left): two runs between the front and rear sprockets (a flat band with its links) */
   const fx=-0.255+PIVOT.x*0, up=V(0,0,0);
@@ -626,7 +626,7 @@ function swingBuild(d){
         for(let k=0;k<nL;k++){ const t=(k+0.5)/nL, p=p0.clone().lerp(p1,t), outer=k%2===0, dz=outer?0.0063:0.0048, h=outer?0.0112:0.0096;
           for(const sz of [-1,1]) B.add(new THREE.BoxGeometry(0.0180,h,0.0013),withMat(outer?MAT.link:MAT.linkD,{m:Tm(p.x,p.y,p.z+sz*dz,0,0,ang),uv:"none",ao:0.8})); } } }
     /* (round 12, "add the chain guard") THE CHAIN GUIDE on every level: a black plastic block hanging under the left arm in front of the sprocket, deeper at the back, the lower run passing through it (its slot dark on the outer face) */
-    if(d>=1){ const yc=x=>b1.y+(x-b1.x)*(b2.y-b1.y)/(b2.x-b1.x), gs=[0.300,0.385,0.470].map(x=>{ const top=-hh(x)+0.006, bot=yc(-x)-0.021; return [-x,-0.06925,(top+bot)/2,0.02325,(top-bot)/2]; });
+    if(d>=1){ const yc=x=>b1.y+(x-b1.x)*(b2.y-b1.y)/(b2.x-b1.x), gs=(TV?[0.300,0.470]:[0.300,0.385,0.470]).map(x=>{ const top=-hh(x)+0.006, bot=yc(-x)-0.021; return [-x,-0.06925,(top+bot)/2,0.02325,(top-bot)/2]; });
       B.add(roundBox(gs,0.006),withMat(MAT.blackM,{uv:"none",ao:0.8}));
       const w=[-0.330,-0.448]; B.add(pocket([[w[0],yc(w[0])+0.0068],[w[1],yc(w[1])+0.0068],[w[1],yc(w[1])-0.0068],[w[0],yc(w[0])-0.0068]],-0.0925-0.0007,-1,0,0),withMat(MAT.slit,{uv:"none",ao:0.6,noGrad:true})); }
   }
@@ -634,7 +634,7 @@ function swingBuild(d){
   B.add(blob(0.040,0.032,0.020,3,S(d,4,3,3),S(d,8,5,4)),withMat(MAT.anodG,{m:Tm(-L+0.034,-0.092,0.074,0,0,-0.3),ao:0.9,uv:"none"}));
   if(d>=2) B.add(rod(V(-L+0.034,-0.092,0.088),V(-L-0.01,-0.03,0.099),0.008,0.008,5),withMat(MAT.aluD,{uv:"none"}));
   /* the rear brake line (milestone 2): from the caliper along the top of the right arm toward the pivot */
-  if(d>=1) B.add(sweep([V(-L+0.030,-0.060,0.094),V(-L+0.070,0.002,0.108),V(-L+0.15,0.036,0.110),V(-0.30,0.038,0.110),V(-0.12,0.046,0.112),V(-0.06,0.030,0.124)],0.0046,S(d,6,5,5),{per:S(d,3,1,1),caps:true}),withMat(MAT.hose,{uv:"none",ao:0.85}));
+  if(d>=1) B.add(sweep([V(-L+0.030,-0.060,0.094),V(-L+0.070,0.002,0.108),V(-L+0.15,0.036,0.110),V(-0.30,0.038,0.110),V(-0.12,0.046,0.112),V(-0.06,0.030,0.124)],0.0046,TV?3:S(d,6,5,5),{per:S(d,3,1,1),caps:!TV}),withMat(MAT.hose,{uv:"none",ao:0.85}));   /* (round 12: three-sided on the TV, a 9 mm black hose) */
   /* (round 12) two clips hold it to the arm's top */
   if(d>=1) for(const x of [0.22,0.40]) B.add(new THREE.BoxGeometry(0.011,0.016,0.015),withMat(MAT.blackM,{m:Tm(-x,hh(x)+0.0045,0.1065),uv:"none",ao:0.8}));
   /* the linkage: a rocker and two dog-bones under the arms in front of the shock */
@@ -715,7 +715,7 @@ function farBuild(){
   B.add(plateFace(1,3,1),withMat(MAT.plateF,{m:PLATE_M,uv:"none"}));
   /* swingarm (two arms at the riding angle) and the shock */
   /* (round 12: the arms were four-sided rods, the shock a square post in the accent colour: planks at 20 m) */
-  { const am=new THREE.Matrix4().compose(PIVOT,new THREE.Quaternion().setFromAxisAngle(V(0,0,1),Math.atan2(PIVOT.y-RA.y,PIVOT.x-RA.x)),V(1,1,1)); [-1,1].forEach(sd=>B.add(roundBox(pick(SWST,[0,2,5]).map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2]),0.008,{caps:2}),withMat(MAT.swingA,{m:am}))); }
+  { const am=new THREE.Matrix4().compose(PIVOT,new THREE.Quaternion().setFromAxisAngle(V(0,0,1),Math.atan2(PIVOT.y-RA.y,PIVOT.x-RA.x)),V(1,1,1)); [-1,1].forEach(sd=>B.add(boxLoft(pick(SWST,[0,2,5]).map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2])),withMat(MAT.swingA,{m:am}))); }   /* (tapered, deep at the pivot) */
   B.add(rod(BIKE.SHOCK_BOT.clone(),BIKE.SHOCK_TOP.clone(),0.029,0.029,6,true),withMat(MAT.spring));
   [-1,1].forEach(sd=>B.add(new THREE.BoxGeometry(0.056,0.106,0.046),withMat(MAT.anodG,{m:new THREE.Matrix4().compose(forkPt(0.008).addScaledVector(NF,-0.004).setZ(sd*zf),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,RAKE)),V(1,1,1))})));   /* the fork's feet */
   return B.geometry();
