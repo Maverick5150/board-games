@@ -20,8 +20,8 @@ function css() {
   o.push(H + ".scDie:not(.is-kw)::before," + H + ".sc-die:not(.is-kw)::before{content:'';position:absolute;z-index:-1;inset:-12% -16%;background:url(" + u("die") + ") center/100% 100% no-repeat;pointer-events:none}");
   o.push(H + ".scDie:not(.is-kw)>svg," + H + ".sc-die:not(.is-kw)>svg{position:relative;filter:drop-shadow(0 .05em .05em rgba(20,0,40,.8))}");
   o.push(H + ".scDie:not(.is-kw),.sc-die:not(.is-kw){}");
-  o.push(H + ".scT .scDie:not(.is-kw){width:4.4rem;height:4.4rem;font-size:1.8rem;transform:none;margin:.1rem 0 .1rem .1rem;z-index:1}");
-  o.push("html[data-tv][data-photo='scatter'] .scT .scDie:not(.is-kw){width:3.6rem;height:3.6rem;font-size:1.5rem}");
+  o.push(H + ".scT .scDie:not(.is-kw){width:4.4rem;height:4.4rem;font-size:2.3rem;transform:none;margin:.1rem 0 .1rem .1rem;z-index:1}");
+  o.push("html[data-tv][data-photo='scatter'] .scT .scDie:not(.is-kw){width:4.4rem;height:4.4rem;font-size:2.2rem}");   // the letter: big enough for the sofa
   o.push(H + ".sc-die:not(.is-kw){font-size:3.7rem}");
   o.push(H + ".scDie.is-kw," + H + ".sc-die.is-kw{background:linear-gradient(180deg,rgba(255,230,255,.28),rgba(0,0,0,0) 45%,rgba(0,0,0,.3)),radial-gradient(circle at 30% 25%,#7a3fd0,#3f1480 60%,#240a52);box-shadow:inset 0 0 0 1px rgba(255,220,160,.5),0 .15rem .45rem rgba(0,0,0,.6)}");
   o.push(H + ".sc-die.is-rolling," + H + ".scDie.is-rolling{animation:sc-ph-txt .8s step-end 1}@keyframes sc-ph-txt{0%{color:transparent;text-shadow:none}99.9%{color:transparent;text-shadow:none}100%{color:#ffeab4}}");

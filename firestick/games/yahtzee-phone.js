@@ -127,14 +127,14 @@
       ".yzph-top h1{margin:0;font:400 var(--fs-lg)/1.15 var(--font-display);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
       ".yzph-top p{margin:.05rem 0 0;font:var(--fw-body) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-2)}",   /* the whole line, on two if it must (it was cut short) */
       ".yzph-cnt{flex:none;display:grid;gap:.1rem;padding:.2rem .6rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:center;min-width:3.6rem}",
-      ".yzph-cnt b{font:400 var(--fs-xl)/1 var(--font-display);color:var(--gold-100);font-variant-numeric:tabular-nums}",
+      ".yzph-cnt b{font:var(--fw-ui-strong) var(--fs-xl)/1 var(--font-ui);color:var(--gold-100);font-variant-numeric:lining-nums tabular-nums}",   /* plain bold figures: the serif 0 read as "()" */
       ".yzph-cnt span{font:var(--fw-caps) var(--fs-micro)/1.1 var(--font-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--text-2)}",
       ".yzph-oth{display:flex;gap:.3rem;overflow-x:auto;scrollbar-width:none;min-height:1.9rem}",
       ".yzph-oth::-webkit-scrollbar{display:none}",
       ".yzph-o{flex:none;display:inline-flex;align-items:center;gap:.3rem;max-width:11rem;padding:.12rem .55rem .12rem .2rem;border-radius:var(--r-pill);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-1)}",
       ".yzph-o i{flex:none;display:grid;place-items:center;width:1.35rem;height:1.35rem;border-radius:50%;background:var(--seat,#888);color:var(--seat-ink,#111);font:700 var(--fs-micro)/1 var(--font-ui);font-style:normal}",
       ".yzph-o span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".yzph-o b{flex:none;font:400 1.25rem/1 var(--font-display);color:var(--gold-100);font-variant-numeric:lining-nums tabular-nums}",   /* the other players' totals: big figures */
+      ".yzph-o b{flex:none;font:var(--fw-ui-strong) 1.25rem/1 var(--font-ui);color:var(--gold-100);font-variant-numeric:lining-nums tabular-nums}",   /* the other players' totals: big figures */
       ".yzph-o.is-turn{box-shadow:inset 0 0 0 2px var(--seat,#fff3d1)}",
       ".yzph-tray{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem;padding:.7rem .5rem .35rem;border-radius:var(--r-lg);background:radial-gradient(120% 120% at 50% 30%,#1a6179 0%,#0c3b4a 58%,#06222e 100%);box-shadow:inset 0 0 0 2px rgba(97,200,227,.4)}",
       ".yzph-dw{display:grid;justify-items:center;gap:.1rem;min-width:0}",

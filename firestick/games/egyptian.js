@@ -640,8 +640,8 @@
       if (G.over) return G.winner >= 0 ? nm(G.winner) + " wins!" : "The game is over.";
       var s = E.need(G)[0], c = colorOf(s), st;
       if (G.phase === "play") {
-        st = H.isHuman(c) && !auto[c] ? nm(s) + ": press Play on your phone" : nm(s) + " plays next";
-        if (G.chal) st += " · " + nm(G.chal.s) + "'s " + faceWord(G.chal.id) + ": " + G.chal.left + (G.chal.left === 1 ? " chance" : " chances") + " left";
+        st = H.isHuman(c) && !auto[c] ? nm(s) + ": press Play on your phone" : nm(s) + " plays now";
+        if (G.chal) st += top ? " · " + G.chal.left + (G.chal.left === 1 ? " chance" : " chances") : " · " + nm(G.chal.s) + "'s " + faceWord(G.chal.id) + ": " + G.chal.left + (G.chal.left === 1 ? " chance" : " chances") + " left";   // the header: short, one line (the chip and the banner name the card)
       } else if (G.phase === "collect") st = nm(G.col.s) + (G.col.why === "challenge" ? " wins the challenge" : " takes the pile");
       else st = nm(s) + ": take over the challenge?";
       return top ? st : st + " · " + slapLine();

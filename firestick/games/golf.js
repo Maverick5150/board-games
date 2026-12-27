@@ -239,7 +239,7 @@
     Q + ".gft-cpu{display:inline-grid;place-items:center;flex:none;width:1rem;height:1rem;color:var(--text-2)}",
     Q + ".gft-cpu .bg-ico{width:1rem;height:1rem}",
     Q + ".gft-cpu:empty{display:none}",
-    Q + ".gft-tot{flex:none;min-width:1.6rem;padding:0 .35rem;border-radius:var(--r-pill);text-align:center;background:rgba(3,14,9,.9);box-shadow:0 0 0 1.5px var(--gf-gold);font:400 var(--fs-micro)/1.35 var(--font-display);font-variant-numeric:tabular-nums;color:var(--gf-gold);white-space:nowrap}",
+    Q + ".gft-tot{flex:none;min-width:1.6rem;padding:0 .35rem;border-radius:var(--r-pill);text-align:center;background:rgba(3,14,9,.9);box-shadow:0 0 0 1.5px var(--gf-gold);font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);font-variant-numeric:lining-nums tabular-nums;color:var(--gf-gold);white-space:nowrap}",   /* plain bold figures: the serif 0 read as "()" */
     Q + ".gft-gd{flex:1;min-height:0}",
     Q + ".gft-ft{flex:none;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden}",
     Q + ".gft-sub{min-width:0;padding:0 .4rem;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}",

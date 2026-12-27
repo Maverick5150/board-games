@@ -72,7 +72,7 @@ var LX=[
 ".scNote{margin:0;padding:.625rem 0 .125rem 3.5rem;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-on-paper-muted)}",
 ".scSheet,.scSlots{list-style:none;margin:0;padding:0}",
 ".scRow{display:grid;grid-template-columns:2.75rem minmax(0,1fr);align-items:start;padding:.625rem 0;border-bottom:1px solid rgba(46,84,160,.24)}",
-".scRow .n,.scCat .n{text-align:center;font:400 var(--fs-xl)/1.1 var(--font-display);color:var(--gold-700)}",
+".scRow .n,.scCat .n{text-align:center;font:var(--fw-ui-strong) var(--fs-lg)/1.2 var(--font-ui);font-variant-numeric:lining-nums;color:var(--gold-700)}",   /* plain bold figures: the serif 11 read as "II" */
 ".scRow .n{grid-row:1/3;padding-top:.05rem}",
 ".scRow .lb{display:block;padding:0 .25rem 0 .5rem;font:var(--fw-ui-strong) var(--fs-md)/1.25 var(--font-ui);color:var(--text-on-paper)}",
 ".scRow .scKwL{font:400 var(--fs-2xl)/1 var(--font-display);color:var(--gold-700)}",

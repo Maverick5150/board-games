@@ -21,7 +21,7 @@
       ".wph-who p{margin:.15rem 0 0;font:var(--fw-body) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
       ".wph-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}",
       ".wph-stat{display:grid;gap:.15rem;padding:.55rem .4rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge)}",
-      ".wph-stat b{font:400 var(--fs-2xl)/1 var(--font-display);color:var(--gold-100);font-variant-numeric:tabular-nums}",
+      ".wph-stat b{font:var(--fw-ui-strong) var(--fs-2xl)/1 var(--font-ui);color:var(--gold-100);font-variant-numeric:lining-nums tabular-nums}",   /* plain bold figures: the serif 1st read as "Ist" */
       ".wph-stat span{font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}",
       ".wph-go{flex-direction:column;gap:.15rem;min-height:5.5rem !important;font-size:var(--fs-2xl) !important;letter-spacing:.02em}",
       ".wph-go small{display:block;margin-top:.15rem;font:var(--fw-ui) var(--fs-sm)/1.2 var(--font-ui);opacity:.92}",
@@ -29,8 +29,9 @@
       ".wph-alt small{display:block;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);opacity:.9}",
       ".wph-wait{display:flex;align-items:center;justify-content:center;gap:.85rem;min-height:5.5rem;margin:0;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-md)/1.35 var(--font-ui);color:var(--text-1);text-align:left}",
       ".wph-wait.is-war{background:linear-gradient(180deg,#4a1216,#22080a);box-shadow:inset 0 0 0 1.5px #ff9d8a}",
-      ".wph-card{flex:none;--cw:6rem}",   /* your card: big (the CEO, 2026-12-27: "They should be bigger") */
-      ".wph-card .wf{--cw:6rem}",
+      ".wph-card{flex:none;--cw:clamp(6rem,min(34vw,19vh),9rem)}",   /* your card: big (the CEO, 2026-12-27: "They should be bigger"): as wide as a third of the phone, if its height allows */
+      ".wph-card .wf{--cw:clamp(6rem,min(34vw,19vh),9rem)}",
+      ".wph-stand .ph-stand__n{font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui);font-variant-numeric:lining-nums}",   /* the places: plain bold figures (the serif 1 reads as I) */
       ".wph-hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.25rem,1fr));gap:.6rem}",
       ".wph-hc{position:relative;display:grid;justify-items:center;gap:.3rem;min-height:44px;padding:.5rem .35rem .45rem;border:0;border-radius:var(--r-md);background:var(--ink-2);box-shadow:inset 0 0 0 1.5px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui);cursor:pointer}",
       ".wph-hc .wf{--cw:4rem}",

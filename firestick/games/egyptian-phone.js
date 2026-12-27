@@ -65,7 +65,7 @@
       ".egph-list li.is-me{box-shadow:inset 0 0 0 2px var(--gold-300)}",
       ".egph-list li.is-out{opacity:.6}",
       ".egph-list li.is-turn{box-shadow:inset 0 0 0 2px var(--seat)}",
-      ".egph-n{min-width:1.1rem;font:400 var(--fs-md)/1 var(--font-display);color:var(--gold-200)}",
+      ".egph-n{min-width:1.1rem;font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui);font-variant-numeric:lining-nums;color:var(--gold-200)}",   /* the places: plain bold figures (the serif 1 reads as I) */
       ".egph-dot{flex:none;width:.85rem;height:.85rem;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35)}",
       ".egph-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".egph-v{flex:none;color:var(--text-2);font-variant-numeric:tabular-nums}",
