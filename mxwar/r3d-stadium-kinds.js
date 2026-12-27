@@ -40,7 +40,7 @@ const T=[
   [/mercedes-benz/i,1974,2030,{id:"merc",name:"Mercedes-Benz Stadium",roof:"petal",tiers:3,e:4.6,seat:["#8a2432","#3a3e48","#242830"],board:"halo",lamps:"ring",rh:20,view:"none",doubt:1}],
   [/trans world|edward jones|america.s center/i,1974,2030,{id:"stlouis",name:"The St. Louis dome",roof:"truss",tiers:3,e:4.6,seat:["#1f3a6e","#d0c4a0","#26324e"],board:"mid",lamps:"ring",rh:17,view:"none",doubt:1}],
   [/suncoast|tropicana/i,1974,2030,{id:"suncoast",name:"Suncoast Dome",roof:"cable",tiers:3,e:3.6,seat:["#1a6a72","#2a4a66","#3a3e48"],board:"mid",lamps:"ring",rh:15,view:"none",doubt:1}],
-  [/state farm|university of phoenix/i,1974,2030,{id:"glendale",name:"The Glendale stadium",roof:"slide",tiers:3,e:5,seat:["#7a2030","#3c3f48","#2a2d36"],board:"big",lamps:"ring",rh:19,view:"none",doubt:1}],
+  [/state farm|university of phoenix/i,1974,2030,{id:"glendale",name:"The Glendale stadium",roof:"slide",tiers:3,e:5,seat:["#7a2030","#3c3f48","#2a2d36"],board:"big",lamps:"ring",rh:19,view:"none",doubt:1,dim:0.55,few:5}],
   [/at&t stadium|cowboys stadium/i,1974,2030,{id:"att",name:"The Arlington stadium",roof:"slide",tiers:3,e:5.2,seat:["#2c466e","#8a96a8","#3a4864"],board:"hung",view:"window",cut:{at:"far",w:0.22,from:"mid"},lamps:"ring",rh:24,doubt:1}],
   [/bank one|chase field/i,1974,2030,{id:"phoenixbp",name:"The Phoenix ballpark",roof:"slide",shape:"ball",tiers:3,e:4.6,seat:["#6e2a34","#2a6a6a","#33384a"],board:"big",lamps:"ring",rh:17,view:"brick",cut:{at:"far",w:0.30,from:"mid"},doubt:1}],
   [/rogers centre|skydome/i,1974,2030,{id:"toronto",name:"Rogers Centre",roof:"slide",shape:"ball",tiers:3,e:4.6,seat:["#233a6e","#324a7a","#2a3550"],board:"big",lamps:"ring",rh:20,view:"cn",cut:{at:"far",w:0.30,from:"mid"},doubt:1}],
