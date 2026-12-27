@@ -633,7 +633,8 @@ function nextSeason(G,D2,index,o){
     }
     return {name:R.name,num:n,bike:R.bike}; });
   var seed=((G.rs^Math.imul(+D2.year||1,0x9E3779B1))+0x7F4A7C15)>>>0;
-  var G2=newSeason(D2c,index,gateStart(clone(o||G.o)),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
+  var o2=clone(o||G.o); o2.one=null;   /* (the next season of a season is a whole season: the Menu's One race switch, left on, is not a rule of it) */
+  var G2=newSeason(D2c,index,gateStart(o2),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
   if(hl.length>MAXH) addHumans(G2,hl.slice(MAXH));
   /* every person keeps his own number (it comes back when he loses #1) and his seasons, titles and wins */
   var people={}, lines=[];
