@@ -412,18 +412,18 @@ var on=true; try{ on=g.localStorage.getItem(KEY)!=="off"; }catch(e){}
 var E={}, TEST=null;   // the tests' override: {ctx, bus, time(), wall()}
 var CTRL=0.045, ASSIGN=0.30, MAXN=64, MAXSEL=16;
 var GIDLE=2.2, IDLE=1900, REDL=11600, GV=[6.5,11.5,17.0,23.5,999];   // gears 1-5 top out at these speeds (m/s)
-var AMP={voice:0.21,noise:0.09,mic:0.10,roar:0.08,thump:0.62,hiss:0.05,pop:0.55,swoosh:0.30,crowd:0.045,wind:0.05,rev:0.30,master:1.15};
+var AMP={voice:0.21,noise:0.09,mic:0.10,roar:0.08,thump:0.62,hiss:0.05,pop:0.55,swoosh:0.30,crowd:0.14,wind:0.05,rev:0.30,master:2.3};
 var TIERS={lite:{K:2,M:2,R:0},firetv:{K:3,M:4,R:2},balanced:{K:4,M:6,R:3},high:{K:5,M:8,R:4},ultra:{K:5,M:8,R:4}};
 var SHP_D=1.8, SHP_G=0.45;   /* soft-clip: drive and the pre-gain */
-var FORM4={f:[230,680,1650],g:[7,9,4.5],q:[1.4,2.2,2.2]}, FORM2={f:[300,950,2150],g:[4,6,11],q:[1.5,2.0,4.5]};
+var FORM4={f:[170,680,1650],g:[-7,9,5.5],q:[1.4,2.2,2.2]}, FORM2={f:[260,950,2150],g:[-5,6,11],q:[1.5,2.0,4.5]};   /* (the first one is a low shelf, not a peak: a TV does not play the firing note of a single, 50 to 95 Hz, and it ate the headroom the bark and the crack need) */
 var COMB=[0.0297,0.0371,0.0411,0.0437];
 var RES=null;                       // per context: the noise buffers and the pulse waves
-var built=false, active=false, K=0, M=0, RV=0, NODES=0, BAD=0, master=null, outHP=null, bus=null, busName="", voices=[], mics=[], pk=null, amb=null, rev=null, dispT=0, wd=0;
+var dip=null, built=false, active=false, K=0, M=0, RV=0, NODES=0, BAD=0, master=null, outHP=null, bus=null, busName="", voices=[], mics=[], pk=null, amb=null, rev=null, dispT=0, wd=0;
 var lastWall=0, acc=0, ctrlN=0, tick=0, lastRef=null, lastN=-1, lastTier="", lastMode="", lastSubj=-2, assignT=0, gateT=0, launchT=99, finT=0, stallT=0, mfLast=-1, baseNodes=0, evDone=0, swell=0, lastVenue=-1, camSp=0, camX=0, camY=0, camZ=0, camSet=0, lastP2=-1;
-var lastCls=null, ccN=0, lastResume=-9999, rpBeat=0, bmEnd=0, spV=1, spT=1;   /* class (125 / 250 / 450 / 500), the last resume() try, the replay's feed, the boom's dip, the speech duck */
+var lastRep=0, lastCls=null, ccN=0, lastResume=-9999, rpBeat=0, bmEnd=0, spV=1, spT=1;   /* class (125 / 250 / 450 / 500), the last resume() try, the replay's feed, the boom's dip, the speech duck */
 var ROARW=1.8, roarK=0, roarEnd=0, roarV=0, flatRoars=[];   /* THE ROAR (brief 71): how loud the crowd answers a big call (0..1), until when (wall ms), where it is now; the flat view's one-shot chains */
 var fdK=1, fdEnd=0, fdV=1;   /* brief 84: how far the bikes step back under the call of a fall, until when (wall ms), where that is now */
-var evEnd=new Float64Array(10), evN=new Int8Array(10);
+var evEnd=new Float64Array(7), evN=new Int8Array(7);   /* one-shots at once: 5 ordinary (landings, pops, passes), 7 with the gate's boom and the kick-start: at most about 40 audio sources with the voices (audit 2026-12-27) */
 var dist=new Float32Array(MAXN), score=new Float32Array(MAXN), vOf=new Int8Array(MAXN), mOf=new Int8Array(MAXN), crashed=new Uint8Array(MAXN), taken=new Uint8Array(MAXN), sel=new Int16Array(MAXSEL+2);
 var RS=[], i0;
 for(i0=0;i0<MAXN;i0++) RS.push({seen:0,g:0,rpm:IDLE,cut:0,rev:0,bog:0,air:0,land:0,blip:3,thr:0,thrS:0,pops:0,popT:0,popCool:0,prevD:-1,pdd:0,dop:1,pm:1,lpm:1,two:0,gasp:0,load:0.3,lim:0,hit:0,sp:0,flick:0,jt:0});
@@ -474,7 +474,7 @@ function mkVoice(C,R,k){
     o1:null,o2:null,gB:null,gm:null,pk1:null,pk2:null,pk3:null,lpN:null,sh:null,envN:null,ns:null,bpN:null,gAM:null,dAM:null,gnN:null,bpH:null,gH:null,lfo:null,dL:null,evN:null,pan:null,out:null};
   v.o1=nd(C.createOscillator()); v.o2=nd(C.createOscillator()); v.o1.setPeriodicWave(R.wA); v.o2.setPeriodicWave(R.wB); v.o1.frequency.value=20; v.o2.frequency.value=20.1; kr(v.o1.frequency); kr(v.o2.frequency);
   v.gB=mkGain(C,0.55); v.gm=mkGain(C,SHP_G);
-  v.pk1=mkPeak(C,FORM4.f[0],FORM4.q[0],FORM4.g[0]); v.pk2=mkPeak(C,FORM4.f[1],FORM4.q[1],FORM4.g[1]); v.pk3=mkPeak(C,FORM4.f[2],FORM4.q[2],FORM4.g[2]);
+  v.pk1=mkPeak(C,FORM4.f[0],FORM4.q[0],FORM4.g[0]); v.pk1.type="lowshelf"; v.pk2=mkPeak(C,FORM4.f[1],FORM4.q[1],FORM4.g[1]); v.pk3=mkPeak(C,FORM4.f[2],FORM4.q[2],FORM4.g[2]);
   v.lpN=mkFilt(C,"lowpass",2500,0.8); kr(v.lpN.frequency); v.sh=nd(C.createWaveShaper()); v.sh.curve=R.shp; v.envN=mkGain(C,0);
   v.ns=mkLoop(C,R.noise,Math.random()*1.5);
   v.bpN=mkFilt(C,"bandpass",1500,0.9); kr(v.bpN.frequency); v.gAM=mkGain(C,0.28); v.dAM=mkGain(C,0.75); v.gnN=mkGain(C,0);
@@ -501,7 +501,7 @@ function mkMic(C,R,j,inp){
 }
 function mkPack(C,R){
   var p={inp:null,p1:null,p2:null,p3:null,lp:null,out:null,rs:null,bpR:null,gR:null,lpv:0,gn:0,rf:0,rv:0,f1:0};
-  p.inp=mkGain(C,1); p.p1=mkPeak(C,FORM4.f[0],FORM4.q[0],FORM4.g[0]); p.p2=mkPeak(C,FORM4.f[1],FORM4.q[1],FORM4.g[1]); p.p3=mkPeak(C,FORM4.f[2],FORM4.q[2],FORM4.g[2]);
+  p.inp=mkGain(C,1); p.p1=mkPeak(C,FORM4.f[0],FORM4.q[0],FORM4.g[0]); p.p1.type="lowshelf"; p.p2=mkPeak(C,FORM4.f[1],FORM4.q[1],FORM4.g[1]); p.p3=mkPeak(C,FORM4.f[2],FORM4.q[2],FORM4.g[2]);
   p.lp=mkFilt(C,"lowpass",3200,0.8); kr(p.lp.frequency); p.out=mkGain(C,1);
   p.inp.connect(p.p1); p.p1.connect(p.p2); p.p2.connect(p.p3); p.p3.connect(p.lp); p.lp.connect(p.out); p.out.connect(master);
   p.rs=mkLoop(C,R.noiseS,Math.random()*2); p.bpR=mkFilt(C,"bandpass",620,0.55); kr(p.bpR.frequency); p.gR=mkGain(C,0); p.rs.connect(p.bpR); p.bpR.connect(p.gR); p.gR.connect(p.out);
@@ -538,8 +538,8 @@ function build(I){
   busName=TEST&&TEST.bus?"test":(S.mix.bus("race")?"race":"sfx");
   var R=res(C), k, T=tierOf(I);
   bus=b; NODES=0; K=T.K; M=T.M; RV=T.R; lastTier=I.tier||"";
-  outHP=mkFilt(C,"highpass",22,0); outHP.connect(bus);   // the soft clip is lopsided (the pulses are): this takes out the small DC it leaves, below any note a TV plays
-  master=nd(C.createGain()); master.gain.value=0; master.connect(outHP);
+  outHP=mkFilt(C,"highpass",70,0.7); outHP.connect(bus);   // the soft clip is lopsided (the pulses are): this takes out the small DC it leaves, below any note a TV plays
+  master=nd(C.createGain()); master.gain.value=0; dip=mkGain(C,1); master.connect(dip); dip.connect(outHP);   /* (dip: the bikes step back for a moment at the gate's boom, fast; it is set by the boom alone) */
   voices=[]; for(k=0;k<K;k++) voices.push(mkVoice(C,R,k));
   pk=mkPack(C,R); mics=[]; for(k=0;k<M;k++) mics.push(mkMic(C,R,k,pk.inp));
   amb=mkAmb(C,R); rev=mkRev(C,RV);
@@ -555,6 +555,7 @@ function killNodes(){
   if(amb){ try{ amb.cs.stop(); }catch(e){} [amb.cs,amb.bpC,amb.gC,amb.lpW,amb.gW].forEach(function(n){ if(n){ try{ n.disconnect(); }catch(e){} } }); }
   if(rev){ list=[rev.send,rev.out,rev.dS,rev.lS,rev.gS]; rev.combs.forEach(function(c){ list.push(c.d,c.dm,c.fb); }); list.forEach(function(n){ if(n){ try{ n.disconnect(); }catch(e){} } }); }
   if(master){ try{ master.disconnect(); }catch(e){} }
+  if(dip){ try{ dip.disconnect(); }catch(e){} dip=null; }
   if(outHP){ try{ outHP.disconnect(); }catch(e){} outHP=null; }
   voices=[]; mics=[]; pk=null; amb=null; rev=null; master=null; built=false; active=false; NODES=0; baseNodes=0; evEnd.fill(0);
 }
@@ -591,7 +592,7 @@ function gearRpm(r,sp){
 }
 
 /* ---- the one-shot sounds: made on the spot from a few nodes, counted against a cap, freed when they end ---- */
-function evSlot(t,dur){ var i; for(i=0;i<evEnd.length;i++){ if(evEnd[i]<=t){ evEnd[i]=t+dur; return i; } } return -1; }
+function evSlot(t,dur,hi){ var i, n=hi?evEnd.length:5; for(i=0;i<n;i++){ if(evEnd[i]<=t){ evEnd[i]=t+dur; return i; } } return -1; }
 function evDest(C,lat,d,v){
   if(v&&v.out) return v.out;
   var p=typeof C.createStereoPanner==="function"?C.createStereoPanner():null; if(!p) return master;
@@ -647,7 +648,7 @@ var KSS=[], KLA=0.15;
 function ksOf(i){ return KSS[i]||(KSS[i]={k:null,m:0,heard:0}); }
 function kickHit(C,t,amp,lat,d,two,fire){
   var slot, own=true;
-  if(amp<0.02) return false; slot=evSlot(t,0.5); if(slot<0) return false;
+  if(amp<0.02) return false; slot=evSlot(t,0.5,1); if(slot<0) return false;
   var o=C.createOscillator(), og=C.createGain(), s=C.createBufferSource(), f=C.createBiquadFilter(), sg=C.createGain(), o2=C.createOscillator(), g2=C.createGain(), dest=evDest(C,lat,d,null);
   o.type="triangle"; o.frequency.setValueAtTime(two?170:135,t); o.frequency.exponentialRampToValueAtTime(52,t+0.07);
   og.gain.setValueAtTime(0.0001,t); og.gain.linearRampToValueAtTime(amp,t+0.004); og.gain.setTargetAtTime(0,t+0.006,0.04);
@@ -662,7 +663,7 @@ function kickHit(C,t,amp,lat,d,two,fire){
 /* a short rev of the engine (a blip of the throttle): a buzzing saw through a low-pass that rises and falls, the 2-stroke higher */
 function kickBlip(C,t,amp,lat,d,two){
   var slot;
-  if(amp<0.02) return false; slot=evSlot(t,0.3); if(slot<0) return false;
+  if(amp<0.02) return false; slot=evSlot(t,0.3,1); if(slot<0) return false;
   var o=C.createOscillator(), og=C.createGain(), f=C.createBiquadFilter(), dest=evDest(C,lat,d,null), b=two?118:78;
   o.type="sawtooth"; o.frequency.setValueAtTime(b*0.7,t); o.frequency.linearRampToValueAtTime(b*2.1,t+0.07); o.frequency.linearRampToValueAtTime(b*0.8,t+0.2);
   f.type="lowpass"; f.frequency.setValueAtTime(500,t); f.frequency.linearRampToValueAtTime(two?2400:1500,t+0.07); f.frequency.linearRampToValueAtTime(450,t+0.2); f.Q.value=0.8;
@@ -676,7 +677,7 @@ function kickBlip(C,t,amp,lat,d,two){
    fading in over 0.15 s, held until the ride away (the rider's own voice takes over 0.3 to 0.5 s after the hold ends) and fading out over its last 0.45 s: no gap, no step. */
 function kickIdle(C,t,dur,amp,lat,d,two){
   var slot;
-  if(amp<0.015||dur<0.3) return false; slot=evSlot(t,dur+0.1); if(slot<0) return false;
+  if(amp<0.015||dur<0.3) return false; slot=evSlot(t,dur+0.1,1); if(slot<0) return false;
   var o=C.createOscillator(), o2=C.createOscillator(), f=C.createBiquadFilter(), og=C.createGain(), g2=C.createGain(), dest=evDest(C,lat,d,null), fr=two?27:11.4, lf=C.createOscillator(), lg=C.createGain();
   o.type="sawtooth"; o.frequency.setValueAtTime(fr,t); o2.type="square"; o2.frequency.setValueAtTime(fr*2.02,t); g2.gain.value=0.35;
   lf.type="sine"; lf.frequency.value=3.1; lg.gain.value=fr*0.035; lf.connect(lg); lg.connect(o.frequency);   /* (the lumpy single: the pitch wanders a little) */
@@ -781,6 +782,7 @@ E.rpFeed=function(i,x,y,z,v,air,down,rate){
 function ctrl(I,dtc){
   var C=ctxOf(), t=now(C), N=Math.min(I.n|0,MAXN), st=I.st, cam=I.cam, i, k, j, v, m, s, r, d, dx, dy, dz, q=cam.quaternion, p=cam.position;
   var rep=!!I.replay&&wall()-RP.fed<600;   /* a slow-motion replay whose riders r3d-cams.js feeds: the engines play the replay's riders */
+  lastRep=rep?1:0;
   if(rep){ st=RP.st; N=RP.n; for(i=0;i<N;i++) RP.st[i].visible=RP.st[i].visible&&wall()-RP.st[i].t<300; }
   var qx=q.x,qy=q.y,qz=q.z,qw=q.w;
   C0.x=p.x; C0.y=p.y; C0.z=p.z; C0.rx=1-2*(qy*qy+qz*qz); C0.ry=2*(qx*qy+qw*qz); C0.rz=2*(qx*qz-qw*qy); C0.fx=-2*(qx*qz+qw*qy); C0.fy=-2*(qy*qz-qw*qx); C0.fz=-(1-2*(qx*qx+qy*qy));
@@ -912,8 +914,8 @@ function ctrl(I,dtc){
   }
   /* the room: the crowd (a faint bed that swells on the drop, a close pass, a big landing and the flag), the wind outdoors, the reverb that grows with the distance */
   if(amb){
-    var aK=fin?Math.max(clamp(1-(finT-5)/7,0,1),fightK):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK*(g.__mxEmpty?0.03:1), wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
-    setP(amb.gC.gain,amb,"cg",cT,0.25,t,0.0004); setP(amb.gW.gain,amb,"wg",wT,0.4,t,0.0004); setP(amb.bpC.frequency,amb,"cf",cf,0.3,t,25);
+    var aK=fin?Math.max(clamp(1-(finT-5)/7,0,1),fightK):1, base=stad?0.55:0.22, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK*(g.__mxEmpty?0.03:1)*(1+0.22*Math.sin(t*0.83)+0.16*Math.sin(t*2.1+1.3)+0.08*Math.sin(t*5.3+0.4)), wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV+130*Math.sin(t*0.47+0.6);
+    setP(amb.gC.gain,amb,"cg",cT,0.12,t,0.0004); setP(amb.gW.gain,amb,"wg",wT,0.4,t,0.0004); setP(amb.bpC.frequency,amb,"cf",cf,0.3,t,25);
   }
   if(rev){
     var dn=farW>0?farS/farW:40, wet=AMP.rev*(stad?1:0.1)*(0.8+0.9*clamp(dn/60,0,1))*(gate?1.15:1);
@@ -987,8 +989,10 @@ function flatRoar(k,ms){
 }
 /* brief 91: THE BOOM. The steel gate falls flat on its stops: a low thump (a sine falling 78 to 32 Hz and a dull burst of low noise), the slam's crack, the ring of the steel (three resonant bands at 380, 910 and 1870 Hz that die over 0.15 to 0.3 s) and the rattle of the pads settling (a dozen small ticks over 0.7 s), all made from one noise source; the crowd's swell jumps with it. Called by race3d.js V.drop() on the frame the pads start to fall, so it lands with the picture; the engines' launch follows within one control update (45 ms). Off when the bikes' sound is Off. */
 function gateBoom(C,t){
-  var slot=evSlot(t,1.3), dest=master, R=RES, k, tk, a;
+  var slot=evSlot(t,1.3,1), dest=C.createGain(), R=RES, k, tk, a;
   if(slot<0||!R) return;
+  dest.gain.value=AMP.master*Math.max(0.2,mfLast); dest.connect(outHP); if(rev) dest.connect(rev.send);   /* (past the bikes' own level: the dip below does not touch it) */
+  try{ dip.gain.cancelScheduledValues(t); dip.gain.setValueAtTime(1,t); dip.gain.linearRampToValueAtTime(0.28,t+0.02); dip.gain.setValueAtTime(0.28,t+0.28); dip.gain.linearRampToValueAtTime(1,t+0.75); }catch(e){}
   var o=C.createOscillator(), og=C.createGain(), s=C.createBufferSource(), fl=C.createBiquadFilter(), gl=C.createGain(), fc=C.createBiquadFilter(), gc=C.createGain(), fr=C.createBiquadFilter(), gr=C.createGain(), list, bands=[[380,0.30,0.34],[910,0.22,0.26],[1870,0.15,0.18]], bn=[];
   o.type="sine"; o.frequency.setValueAtTime(78,t); o.frequency.exponentialRampToValueAtTime(32,t+0.34);
   og.gain.setValueAtTime(0.0001,t); og.gain.linearRampToValueAtTime(0.62,t+0.004); og.gain.setTargetAtTime(0,t+0.01,0.16);
@@ -998,11 +1002,11 @@ function gateBoom(C,t){
   fr.type="bandpass"; fr.frequency.value=3200; fr.Q.value=4; gr.gain.setValueAtTime(0.0001,t);
   for(k=0;k<12;k++){ tk=t+0.06+k*0.055+0.03*((k*0.7548776662)%1); a=0.07*Math.pow(0.8,k); gr.gain.setValueAtTime(a,tk); gr.gain.setTargetAtTime(0,tk+0.004,0.012); }
   o.connect(og); og.connect(dest); s.connect(fl); fl.connect(gl); gl.connect(dest); s.connect(fc); fc.connect(gc); gc.connect(dest); s.connect(fr); fr.connect(gr); gr.connect(dest);
-  list=[o,og,s,fl,gl,fc,gc,fr,gr];
+  list=[o,og,s,fl,gl,fc,gc,fr,gr,dest];
   for(k=0;k<3;k++){ var bf=C.createBiquadFilter(), bg=C.createGain(); bf.type="bandpass"; bf.frequency.value=bands[k][0]; bf.Q.value=22; bg.gain.setValueAtTime(0.0001,t); bg.gain.linearRampToValueAtTime(bands[k][2],t+0.003); bg.gain.setTargetAtTime(0,t+0.006,bands[k][1]*0.35); s.connect(bf); bf.connect(bg); bg.connect(dest); list.push(bf,bg); }
   evN[slot]=list.length; o.start(t); o.stop(t+1.2); s.start(t,Math.random()*1.5); s.stop(t+1.2);
   o.onended=function(){ evEnd[slot]=0; evFree(list); };
-  swell=1; lastBoom=t; fdK=0.35; fdEnd=wall()+420;   /* (the bikes step back for 0.4 s: the steel is heard over the revving, then the launch roars in) */
+  swell=1; lastBoom=t;
 }
 var lastBoom=-1;
 E.boom=function(){
@@ -1017,10 +1021,11 @@ E.set=function(v){ on=!!v; try{ g.localStorage.setItem(KEY,on?"on":"off"); }catc
 E.state=function(){
   var vs=[], i, v; for(i=0;i<voices.length;i++){ v=voices[i]; vs.push({k:v.k,ri:v.ri,rpm:Math.round(v.ri>=0?RS[v.ri].rpm:0),gear:v.ri>=0?RS[v.ri].g+1:0,two:v.ri>=0?RS[v.ri].two:0,env:+v.en.toFixed(4),freq:+v.fr.toFixed(2),lp:Math.round(v.lp),pan:+(v.pn||0).toFixed(2),noise:+v.gn.toFixed(4),hiss:+v.hs.toFixed(4)}); }
   var ms=[]; for(i=0;i<mics.length;i++) ms.push({ri:mics[i].ri,env:+mics[i].en.toFixed(4),freq:+mics[i].fr.toFixed(1)});
-  return {on:on,built:built,active:active,bus:busName,voices:K,mics:M,rev:RV,nodes:NODES+evNodes(),thumps:evLive(),thumpDone:evDone,ctrl:ctrlN,mode:lastMode,launch:launchT,gate:gateT,fin:finT,stall:stallT,pack:pk?+pk.rv.toFixed(3):0,
+  return {on:on,built:built,active:active,replay:lastRep,sources:E.sources(),bus:busName,voices:K,mics:M,rev:RV,nodes:NODES+evNodes(),thumps:evLive(),thumpDone:evDone,ctrl:ctrlN,mode:lastMode,launch:launchT,gate:gateT,fin:finT,stall:stallT,pack:pk?+pk.rv.toFixed(3):0,
     master:+(mfLast).toFixed(3),swell:+swell.toFixed(3),roar:+roarV.toFixed(3),fall:+fdV.toFixed(3),flat:flatRoars.length,flatEnd:flatRoars.map(function(r){ return +r.end.toFixed(2); }),crowd:amb?+amb.cg.toFixed(4):0,wind:amb?+amb.wg.toFixed(4):0,wet:rev?+rev.og.toFixed(4):0,bad:BAD,v:vs,m:ms};
 };
 if(g.document&&g.document.addEventListener){ g.document.addEventListener("visibilitychange",function(){ if(g.document.hidden&&active) stopNow(); }); g.addEventListener("pagehide",function(){ if(active) stopNow(150); }); }
+E.sources=function(){ var n=0, i, C=built?ctxOf():null, t=C?now(C):0; if(built) n=K*4+M+2; for(i=0;i<evEnd.length;i++) if(evEnd[i]>t) n+=evN[i]>7?3:2; return n; };   /* audio sources now (oscillators and noise loops of the voices, the pack and the room, and the live one-shots, counted at their larger size) */
 E.nodes=function(){ var t=0, i, C=flatRoars.length?ctxOf():null, tt=C?now(C):0; for(i=0;i<flatRoars.length;i++) if(flatRoars[i].end>tt) t+=flatRoars[i].n; return NODES+evNodes()+t; };
 E._test=function(o){ TEST=o||null; roarK=0; roarEnd=0; roarV=0; flatRoars.length=0; if(!o){ dispose(); } return !!TEST; };
 E._dispose=dispose;
@@ -1070,8 +1075,9 @@ function gateFx(C,nb,t,out){
   }
   /* the bikes step back under a spoken line (the mixer's own duck is 5 dB: the words stand over the revving, by a further 4 dB on the engines) */
   var d0=S.duck, d1=S.mix&&S.mix.duck;
-  if(typeof d0==="function"&&!d0.__mx){ S.duck=function(on){ spT=on?0.6:1; return d0.apply(S,arguments); }; S.duck.__mx=1; }
-  if(typeof d1==="function"&&!d1.__mx){ S.mix.duck=function(on,o){ spT=on?(o&&(o.lv|0)>=3?0.5:0.6):1; return d1.apply(S.mix,arguments); }; S.mix.duck.__mx=1; }
+  if(typeof d0==="function"&&!d0.__mx){ S.duck=function(on){ spT=on?0.5:1; return d0.apply(S,arguments); }; S.duck.__mx=1; }
+  if(typeof d1==="function"&&!d1.__mx){ S.mix.duck=function(on,o){ spT=on?(o&&(o.lv|0)>=3?0.42:0.5):1; return d1.apply(S.mix,arguments); }; S.mix.duck.__mx=1; }
 })();
+E._fx={crash:crashFx,gate:gateFx};
 MXW.Engine=E;
 })(window);
