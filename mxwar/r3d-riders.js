@@ -188,6 +188,9 @@ export function createRiders(list,opts){
   const boneData=new Float32Array(n*NB*12), boneTex=new THREE.DataTexture(boneData,NB*3,n,THREE.RGBAFormat,THREE.FloatType);
   boneTex.minFilter=boneTex.magFilter=THREE.NearestFilter; boneTex.generateMipmaps=false; boneTex.needsUpdate=true;
   const U={uBones:{value:boneTex},uTime:{value:0}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale*(A.PS||1))}};
+  { const wc=document.createElement("canvas"); wc.width=512; wc.height=256; const wx=wc.getContext("2d"), WN=["HOLESHOT","BIG AIR","FULL SEND","WIDE OPEN","ROOST","TRIPLE","GRIPPED","MX WAR"];   /* team H1: the helmets' words: eight of the banners' own names, white on clear, two columns of four rows (read by r3d-rider-apparel.js) */
+    wx.textAlign="center"; wx.textBaseline="middle"; wx.fillStyle="#fff"; WN.forEach((w,i)=>{ let fs=46; wx.font="900 "+fs+"px Arial Black, Impact, sans-serif"; while(wx.measureText(w).width>236&&fs>12){ fs-=2; wx.font="900 "+fs+"px Arial Black, Impact, sans-serif"; } wx.fillText(w,(i&1)*256+128,(i>>1)*64+34); });
+    const wt=new THREE.CanvasTexture(wc); wt.anisotropy=4; wt.needsUpdate=true; G.words={value:wt}; }
   G.gearH={value:fineNone()}; G.gearHR={value:new THREE.Vector3(-1,-1,-1)};   /* (the faces package, 19e: the close riders' finer outfit, see fineStep) */
   clothSheet(G,lo||(opts.texMax||2048)<=512);   /* (G.cloth, G.clothG: the sheet arrives a moment later; the FIRE TV tier keeps half of it) */
   const hiModel=buildRider(1,lo), loModel=buildRider(0);   /* (milestone 2: the near rider is 5,500 triangles on the physically based tiers; the FIRE TV tier / Reduce effects build the lite one, 4,100, about the old cost) */

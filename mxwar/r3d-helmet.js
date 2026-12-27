@@ -128,9 +128,9 @@ export function addModernHelmet(g,T,K){
   if(full) for(let sd=-1;sd<=1;sd+=2){ const c=visorPoint(0.5,sd*0.9,true), q=[c[0],c[1]+0.002,c[2]]; blob(q,[0.011,0.0035,0.011],hi?8:6,hi?4:3,{part:PART.GEAR,col:[0.55,0.56,0.58],slot:2}); }
 
   /* ---- THE GOGGLES ---- */
-  if(!full){ const SW=0.085, SH=0.040; patch(8,1,(u,v)=>{ const w=1-0.16*Math.pow(Math.abs(2*v-1),5), z=SW*(2*u-1)*w, y=lensY(z,v,SH); return [lensX(z)+0.003,y,z]; },{part:PART.LENS,col:[0.02,0.02,0.025],slot:2,hint:[1,0,0]}); }   /* (the far pack: the lens alone, a coloured flash at 15 m) */
+  if(!full){ const SW=0.095, SH=0.050; patch(8,1,(u,v)=>{ const w=1-0.16*Math.pow(Math.abs(2*v-1),5), z=SW*(2*u-1)*w, y=lensY(z,v,SH); return [lensX(z)+0.003,y,z]; },{part:PART.LENS,col:[0.02,0.02,0.025],slot:2,hint:[1,0,0]}); }   /* (the far pack: the lens alone, a coloured flash at 15 m) */
   if(full){
-    const SW=0.085, SH=0.040, FW=0.005, FH=0.005, N=hi?36:24;
+    const SW=0.095, SH=0.050, FW=0.003, FH=0.003, N=hi?36:24;
     /* the outline of the lens (a rounded rectangle with the nose cut), traced by u 0..1 round the loop; sw, sh half width and half height, dx how far in front of / behind the lens's face */
     const loop=(sw,sh,dx,u)=>{ const a=u*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a), e=2/5;
       const z=sw*sgn(ca)*Math.pow(Math.abs(ca),e); let y=GY+sh*sgn(sa)*Math.pow(Math.abs(sa),e); if(sa<0) y+=(sh*0.50)*gau(z,0,0.024)*(-sa);
