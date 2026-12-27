@@ -95,7 +95,7 @@ vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)), fC=texture2D(uClod,vFxz*${(
 fC=mix(fC,fD,clamp((fD.a-fC.a)*2.5+(pt.g-0.5)*5.0+0.5,0.0,1.0));   /* (the clods of 3 - 15 cm with their light baked in, r3d-floor.js clodTile: twice, at 3.2 and 4.4 m, the higher crown wins, so neither repeat shows and no blend averages them flat) */
 { float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), arc=pt.b*2.0-1.0;   /* (difference 1: the clods carry the light and dark; the loose tile's own blobs, squared and blown up to 7 m, were the floor's cells: it is not read here any more) */
   float fm=fC.r*3.0; ${lo?"fm+=0.20*fm*max(fm-1.0,0.0)+0.10*max(1.0-fm,0.0);":"fm=pow(max(fm,0.0),0.74);"}   /* (the crowns brighter again, the mip chain averages the brightest texels away first; the gaps a little less black: #17110d, not #0d0a08. The lit tiers add their own shade in the gaps: a little less of both) */
-  diffuseColor.rgb*=vec3(${lo?"1.05,0.985,0.90":"1.05,0.985,0.90"})*fm*(1.0-0.12*damp)*(1.0+0.10*dry)*(1.0+arc*0.95)*${((dimOf(look,!lo)>0?0.80:1.0)*(lo?0.57:0.39)).toFixed(3)}; }`)   /* (the lit tiers: since version 129 the same film as the TV at exposure 1.42: as bright as the TV's floor, not a quarter more. The lead, 133: less orange, the crowns lifted by a fifth; x 0.95 for the lamp banks' fill, uFill) */
+  diffuseColor.rgb*=vec3(${lo?"1.05,0.985,0.90":"1.05,0.985,0.90"})*fm*(1.0-0.12*damp)*(1.0+0.10*dry)*(1.0+arc*0.95)*${((dimOf(look,!lo)>0?0.80:1.0)*(lo?0.57:0.235)).toFixed(3)}; }`)   /* (the lit tiers: since version 129 the same film as the TV at exposure 1.42: as bright as the TV's floor, not a quarter more. The lead, 133: less orange, the crowns lifted by a fifth; x 0.95 for the lamp banks' fill, uFill) */
       .replace("#include <normal_fragment_maps>",`{ vec2 g=(fC.gb*2.0-1.0)*0.45; normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
       .replace("#include <aomap_fragment>",GL_KEY2+"\nreflectedLight.indirectDiffuse+=uFill*BRDF_Lambert(material.diffuseColor);");
   };
@@ -297,14 +297,18 @@ mxLu=mix(mxLu,1.0,0.25*(1.0-mxK))*(1.0+0.14*mxBl)*(1.0-0.46*mxG)*0.80; mxWet=cla
 const GL_COLOR=`float mxL0=dot(diffuseColor.rgb,vec3(0.30,0.59,0.11));   /* (the venue's palette, before the crumbs and tracks: what the pull below reads) */
 #ifdef MX_CLOD
 #ifdef MX_HI
-diffuseColor.rgb*=vPool*0.465*(1.0+0.20*mxSt)*mix(vec3(1.025,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
+diffuseColor.rgb*=vPool*0.28*(1.0+0.20*mxSt)*mix(vec3(1.025,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
 #else
 diffuseColor.rgb*=vPool*0.71*(1.0+0.30*mxSt)*mix(vec3(1.02,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the packed line and a groove's floor the same warm soil, a little less red: white (1,1,1) turned them grey) (1 + 0.3 x a wall: the lamp banks stand all round, a face turned away from the key still has the others' light; the TV's plain rig has one) */   /* (the clods' baked light keeps its black gaps and bright crowns: clamped to 0.3 - 1.7 they were flat pale flakes; the floor's warm brown) */
 #endif
 #else
-diffuseColor.rgb*=clamp(mxLu,0.30,1.7)*
+#ifdef MX_HI
+diffuseColor.rgb*=0.60*clamp(mxLu,0.30,1.7)*   /* (the lit tiers have the lead's film too since the phone's new grade: the ground back where it was measured before it) */
+#else
+diffuseColor.rgb*=0.88*clamp(mxLu,0.30,1.7)*
 #endif
-(1.0+1.3*uWetK.x)*(1.0-0.22*smoothstep(0.35,1.0,mxWet))*mix(vec3(1.0),vec3(1.12,0.97,0.82),smoothstep(0.3,1.0,mxWet))*(1.0-0.42*mxPud)*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));
+#endif
+(1.0+0.55*uWetK.x)*(1.0-0.22*smoothstep(0.35,1.0,mxWet))*mix(vec3(1.0),vec3(1.12,0.97,0.82),smoothstep(0.3,1.0,mxWet))*(1.0-0.42*mxPud)*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));
 { float mxLm=dot(diffuseColor.rgb,vec3(0.30,0.59,0.11)); diffuseColor.rgb=mix(vec3(mxLm),diffuseColor.rgb,1.06)*vec3(1.03,0.99,0.95)*clamp(pow(0.15/max(mxL0,0.01),0.40),0.78,1.35); }   /* (a pale venue palette is pulled down, a dark one up: the ground sits where his pictures do, middle 0.24 - 0.32. Difference 1: by the palette's own brightness, not the pixel's: read per pixel it squeezed every crumb's light and dark to the power 0.6) */   /* (the dirt on his pictures is a warm, saturated brown, 1 : 0.76 : 0.63, not grey) */
 #ifdef MX_RUT
 diffuseColor.rgb*=mix(vec3(1.0),vec3(0.80,0.77,0.74),clamp(mxPo*(1.0-mxLp)*uRt.z,0.0,1.0))*mix(vec3(1.0),vec3(1.30,1.16,0.92),mxLp*0.8*uRt.z)*mix(vec3(1.0),vec3(0.90,0.82,0.74),mxDp*0.6*uRt.z);   /* blue-black polish on the used line, dry pale loose dirt on the lips, a damp warm dark trench floor */
@@ -340,9 +344,9 @@ const GL_AO_LO=GL_KEY2+`reflectedLight.indirectDiffuse*=mxAO*mxAO; reflectedLigh
 `;
 const GL_AO_HI=GL_KEY2+`reflectedLight.indirectDiffuse*=mxAO*mxAO; reflectedLight.directDiffuse*=mix(1.0,mxAO,0.9);
 float mxWs=smoothstep(0.4,0.92,mxWet);
-reflectedLight.directSpecular*=mix(mix(0.10,0.45,mxWs)*mxAO,1.0,mxPud)*vec3(1.0,0.9,0.76); reflectedLight.indirectSpecular*=mix(mix(0.12,0.55,mxWs)*mxAO,1.6,mxPud)*vec3(1.0,0.9,0.78);
+reflectedLight.directSpecular*=mix(mix(0.05,0.22,mxWs)*mxAO,1.0,mxPud)*vec3(1.0,0.9,0.76); reflectedLight.indirectSpecular*=mix(mix(0.05,0.22,mxWs)*mxAO,1.6,mxPud)*vec3(1.0,0.9,0.78);
 float mxFr=pow(1.0-clamp(dot(mxNg,normalize(vViewPosition)),0.0,1.0),5.0);
-reflectedLight.indirectSpecular+=uSheen*(mxFr*mxWs*0.22*mxAO);
+reflectedLight.indirectSpecular+=uSheen*(mxFr*mxWs*0.10*mxAO);
 `;
 const GL_ROUGH=`float roughnessFactor=mix(clamp(mix(0.97,0.60,mxWet*mxWet)-0.08*mxWr+0.2*mxK,0.5,1.0),0.06,mxPud);\n`;
 
@@ -591,7 +595,7 @@ function clodsFor(G,C,r0,r1,cx,cy,cz,mat,look){
       if(rnd()>p) continue;
       const big=rnd()<0.06+0.12*lo, sz=big?0.06+0.05*rnd():0.022+0.03*Math.pow(rnd(),1.6), ds2=(rnd()-0.5)*R.ds*2;
       const x=f.x+nx*lat+Math.cos(f.th)*ds2, z=f.z+nz*lat+Math.sin(f.th)*ds2, y=Co.ground(C,s+ds2,lat)+sz*0.78*0.42;
-      const tone=0.78+0.4*rnd(), c=mixc(lite,base,0.35+0.5*rnd()); list.push([x-cx,y-cy,z-cz,sz,rnd()*6.283,(rnd()-0.5)*0.6,(rnd()-0.5)*0.6,c[0]*tone,c[1]*tone,c[2]*tone,R.wearAt(s+ds2,lat)]);   /* (the last: the wear under it: the clod rides the night's dirt) */
+      const tone=(0.78+0.4*rnd())*looseK(C), c=mixc(lite,base,0.35+0.5*rnd()); list.push([x-cx,y-cy,z-cz,sz,rnd()*6.283,(rnd()-0.5)*0.6,(rnd()-0.5)*0.6,c[0]*tone,c[1]*tone,c[2]*tone,R.wearAt(s+ds2,lat)]);   /* (the last: the wear under it: the clod rides the night's dirt) */
     }
   }
   if(!list.length) return null;
@@ -609,6 +613,7 @@ function clodsFor(G,C,r0,r1,cx,cy,cz,mat,look){
    its own threshold (aThr), growing from nothing over 0.15 of the wear */
 const CLOD_PROJ="vec4 mvPosition=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nmvPosition=instanceMatrix*mvPosition;\n#endif\nmvPosition.y+=uNight.x*aRutI;\nmvPosition=modelViewMatrix*mvPosition;\ngl_Position=projectionMatrix*mvPosition;\n";
 const CLOD_WPOS="#if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined ( USE_SHADOWMAP ) || defined ( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0\nvec4 worldPosition=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nworldPosition=instanceMatrix*worldPosition;\n#endif\nworldPosition.y+=uNight.x*aRutI;\nworldPosition=modelMatrix*worldPosition;\n#endif\n";
+const looseK=C=>C.kind==="stadium"?0.40:0.68;   /* (the lit tiers: a loose clod is the colour of the ground it lies on: under the lead's film on every tier the raw palette stood out as white pebbles) */
 function clodNight(m,fade){
   const U={uNight:{value:new THREE.Vector4(1,1,1,1)},uFade:{value:new THREE.Vector2(fade?fade*0.72:1e9,fade||2e9)}}; m.userData.mx=U;
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
@@ -696,7 +701,7 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
   }
   /* (number 30 E) THE LUMPS: a pool of small clods and stones that follows the lens along the course (r3d-dirt-pebbles.js): one draw call, 8 triangles a lump */
   let pebMat=null; { const S2=trkOf(look), reach=hi?40:30; pebMat=hi&&!(q&&q.rank!=null&&q.rank<2)?new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,envMapIntensity:0.1}):new THREE.MeshLambertMaterial({color:0xffffff}); pebMat.userData.keepEnv=true; clodNight(pebMat,reach);
-    const pf=pebbleField({C,Co:G.Co,R,pool:0,reach:reach,per:hi?20:12,mat:pebMat,lite:lin(S2[0]),base:lin(S2[1])}); root.add(pf); info.pebbles=pf.count; info.tris+=pf.count*12; }
+    const pf=pebbleField({C,Co:G.Co,R,pool:0,reach:reach,per:hi?20:12,mat:pebMat,lite:lin(S2[0]).map(v=>v*(hi?looseK(C):1)),base:lin(S2[1]).map(v=>v*(hi?looseK(C):1))}); root.add(pf); info.pebbles=pf.count; info.tris+=pf.count*12; }
   root.traverse(o=>{ if(o.isMesh) o.geometry.addEventListener("dispose",()=>{ track.dispose(); if(wearT) wearT.dispose(); }); });
   info.meshMs=RT()-t2;
   R.m=1;   /* (built groomed; until the race sets the night (setNight), the ground is the worn track of milestone 2) */

@@ -31,7 +31,7 @@ export function createPhoneGfx(o){
   const scene=o.scene, world=o.world, C=o.C, Co=o.Course, look=o.look||{}, root=new THREE.Group(); root.name="mx-phonegfx";
   const outdoors=C.kind!=="stadium", S=SOIL[look.soil]||SOIL["stadium-dirt"];
   const hex=h=>new THREE.Color(h);
-  const palette=[hex(S[0]),hex(S[1]),hex(S[2])];
+  const palette=[hex(S[0]),hex(S[1]),hex(S[2])].map(c=>c.multiplyScalar(outdoors?0.68:0.40));   /* (at the ground's own level under the lead's film: r3d-track.js looseK; the raw palette lay there as white pebbles) */
   const NA=R*LC, NB=R*(LC/3|0), NG=outdoors?R*LB*2:0;
   /* the crumbs and the clods: one material, vertex-lit by the scene's lights, shadows received */
   const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0});
