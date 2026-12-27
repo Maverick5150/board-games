@@ -139,7 +139,7 @@
     ".bph-cnt{margin:0;font:var(--fw-ui-strong,700) 1rem/1.2 var(--font-ui);color:var(--text-1)}",
     ".bph-cnt small{display:block;font:var(--fw-ui,500) .8125rem/1.25 var(--font-ui);color:var(--text-2)}",
     ".bph-last{display:flex;gap:6px;align-items:center;min-height:42px}",
-    ".bph-last .bgp-ball{font-size:40px}",
+    ".bph-last .bgp-ball{font-size:40px}.bph-last .bgp-ball__l{display:none}",   /* (no 8 px letter on the small balls: the figure says the column; as on the TV and the solo page) */
     ".bph-last .bph-ls{font:600 .75rem/1 var(--font-ui);color:var(--text-2);margin-right:2px}",
     ".bph-st{margin:0;height:3.9rem;display:flex;align-items:center;padding:.4rem .7rem;border-radius:var(--r-md,14px);background:var(--ink-2,#151930);box-shadow:var(--well-edge,inset 0 0 0 1px rgba(255,255,255,.1));font:var(--fw-ui-strong,700) .9375rem/1.3 var(--font-ui);color:var(--text-1);overflow:hidden}",
     ".bph-st span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",

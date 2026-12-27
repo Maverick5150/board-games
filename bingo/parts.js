@@ -69,13 +69,16 @@ var CSS = [
   ".bgp-c{position:relative;display:grid;place-items:center;width:var(--cw);height:var(--ch);margin:0;padding:0;border:0;border-radius:6px;background:#fffdf5;color:#1b1630;box-shadow:inset 0 0 0 1.5px rgba(60,40,10,.22);font:inherit;overflow:hidden;-webkit-tap-highlight-color:transparent}",
   "button.bgp-c{cursor:pointer;touch-action:manipulation}",
   ".bgp-n{position:relative;z-index:2;font:800 var(--fs,calc(var(--ch) * .44))/1 system-ui,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums}",
-  ".bgp-c .bgp-dot{position:absolute;left:50%;top:50%;width:var(--ds);height:var(--ds);margin:calc(var(--ds) / -2) 0 0 calc(var(--ds) / -2);border-radius:50%;z-index:1;opacity:0;transform:scale(.3);",
+  ".bgp-c .bgp-dot{position:absolute;left:50%;top:50%;width:var(--dw,var(--ds));height:var(--dh,var(--ds));margin:calc(var(--dh,var(--ds)) / -2) 0 0 calc(var(--dw,var(--ds)) / -2);border-radius:var(--dr,50%);z-index:1;opacity:0;transform:scale(.3);",
   " background:radial-gradient(circle at 36% 30%,rgba(255,255,255,.55) 0,rgba(255,255,255,0) 40%),var(--dot);box-shadow:0 0 0 2px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.35);transition:transform .16s cubic-bezier(.3,1.5,.5,1),opacity .1s}",
-  ".bgp-c.is-daub .bgp-dot{opacity:.94;transform:scale(.86)}",
+  ".bgp-c.is-daub .bgp-dot{opacity:.94;transform:scale(var(--dz,.86))}",
+  /* (Dec 2026) a ticket square is narrow: its daub is the square's own shape, a little smaller, so the white figure never runs off a round daub onto the paper */
+  ".bgp-uk{--dw:var(--cw);--dh:min(var(--ch),calc(var(--cw) * 1.3));--dr:34%;--dz:.96}",
   ".bgp-c.is-daub .bgp-n{color:var(--dotink)}",
   ".bgp-c.is-pop .bgp-dot{animation:bgp-pop .32s cubic-bezier(.3,1.6,.5,1)}",
-  "@keyframes bgp-pop{0%{transform:scale(1.6);opacity:.2}100%{transform:scale(.86);opacity:.94}}",
+  "@keyframes bgp-pop{0%{transform:scale(1.6);opacity:.2}100%{transform:scale(var(--dz,.86));opacity:.94}}",
   ".bgp-c.is-free .bgp-n{font-size:calc(var(--ch) * .27);letter-spacing:.04em}",
+  ".bgp-card .bgp-c.is-free .bgp-n.bgp-star{display:block;width:calc(var(--ds) * .56);height:calc(var(--ds) * .56);font-size:0;letter-spacing:0}.bgp-star svg{display:block;width:100%;height:100%}",   /* a small card: a star, as many printed cards have (the word FREE no longer fits at a readable size) */
   ".bgp-c.is-blank{background:repeating-linear-gradient(135deg,#efe7cf 0 5px,#e6dcbd 5px 10px);box-shadow:inset 0 0 0 1.5px rgba(60,40,10,.12)}",
   ".bgp-c.is-called:not(.is-daub)::after{content:'';position:absolute;right:3px;top:3px;width:calc(var(--ch) * .16);height:calc(var(--ch) * .16);border-radius:50%;background:var(--dot);opacity:.9;z-index:2}",
   ".bgp-c.is-hl{box-shadow:inset 0 0 0 3px #f2b705,0 0 0 2px rgba(242,183,5,.55)}",
@@ -86,8 +89,9 @@ var CSS = [
   ".bgp-tl{display:grid;place-items:center;border-radius:8px;font:800 calc(var(--tc) * .62)/1 system-ui,'Segoe UI',Roboto,sans-serif;width:var(--tc)}",
   ".bgp-t{display:grid;place-items:center;height:var(--tc);border-radius:7px;font:700 var(--tf)/1 system-ui,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;color:#a9a3c4;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}",
   ".bgp-t.is-on{color:var(--tk);background:var(--tb);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.4);font-weight:800}",
-  ".bgp-t.is-latest{animation:bgp-pulse 1.1s ease-in-out infinite;box-shadow:0 0 0 3px #fff,0 0 14px 4px var(--tb);position:relative;z-index:2}",
-  "@keyframes bgp-pulse{50%{transform:scale(1.14)}}",
+  /* the latest ball: a white rim in the gap round its own square that brightens and dims; it never grows over the numbers beside it (Dec 2026) */
+  ".bgp-t.is-latest{animation:bgp-pulse 1.1s ease-in-out infinite;box-shadow:0 0 0 3px #fff,inset 0 0 0 1px rgba(0,0,0,.3);position:relative;z-index:2}",
+  "@keyframes bgp-pulse{50%{filter:brightness(1.3) saturate(1.1)}}",
   ".bgp-pat{display:inline-grid;gap:2px;--px:14px;vertical-align:middle}",
   ".bgp-p{width:var(--px);height:var(--px);border-radius:3px;background:rgba(255,255,255,.1)}",
   ".bgp-p.is-hl{background:#f2b705;box-shadow:0 0 0 1px rgba(255,255,255,.5)}",
@@ -109,6 +113,7 @@ function ball(n, o, opt) { prep(opt); return el(ballHTML(n, o, opt), opt); }
 /* ---------- cards ---------- */
 function flagsOf(called, M) { var f = [], i; if (!called) return null; if (called.length === M + 1) return called; for (i = 0; i <= M; i++) f.push(0); called.forEach(function (n) { if (n >= 1 && n <= M) f[n] = 1; }); return f; }
 function callFlags(o, calls) { var M = is90(o) ? 90 : 75, f = [], i; for (i = 0; i <= M; i++) f.push(0); (calls || []).forEach(function (n) { if (n >= 1 && n <= M) f[n] = 1; }); return f; }
+var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3 6.6 7.2.7-5.4 4.8 1.6 7.1L12 17.3 5.6 21l1.6-7.1L1.8 9.1 9 8.4z" fill="currentColor" stroke="rgba(0,0,0,.25)" stroke-width=".8" stroke-linejoin="round"/></svg>';
 function card(o, opt) {
   opt = opt || {}; prep(opt);
   var uk = is90(o), nums = opt.numbers || [], dbs = opt.daubs || null, M = uk ? 90 : 75, fl = opt.called ? flagsOf(opt.called, M) : null, hl = {}, i, html = "";
@@ -120,7 +125,7 @@ function card(o, opt) {
   for (i = 0; i < nums.length; i++) {
     var n = nums[i], blank = n === 0 && uk, free = n === 0 && !uk, on = free ? true : !!(dbs && dbs[i]), cls = "bgp-c" + (blank ? " is-blank" : "") + (free ? " is-free" : "") + (on && !blank ? " is-daub" : "") + (!on && fl && n > 0 && fl[n] ? " is-called" : "") + (hl[i] ? " is-hl" : "");
     var tag = opt.onTap && !blank && !free ? "button" : "div";
-    html += "<" + tag + (tag === "button" ? ' type="button"' : "") + ' class="' + cls + '" data-i="' + i + '" data-n="' + n + '"' + (blank ? ' aria-hidden="true"' : ' aria-label="' + (free ? "Free space" : (letterOf(n, o) ? letterOf(n, o) + " " : "") + n + (on ? ", marked" : "")) + '"') + ">" + (blank ? "" : '<i class="bgp-dot"></i><span class="bgp-n">' + (free ? "FREE" : n) + "</span>") + "</" + tag + ">";
+    html += "<" + tag + (tag === "button" ? ' type="button"' : "") + ' class="' + cls + '" data-i="' + i + '" data-n="' + n + '"' + (blank ? ' aria-hidden="true"' : ' aria-label="' + (free ? "Free space" : (letterOf(n, o) ? letterOf(n, o) + " " : "") + n + (on ? ", marked" : "")) + '"') + ">" + (blank ? "" : '<i class="bgp-dot"></i>' + (free && ch < 42 ? '<span class="bgp-n bgp-star">' + STAR + "</span>" : '<span class="bgp-n">' + (free ? "FREE" : n) + "</span>")) + "</" + tag + ">";
   }
   html += "</div></div>";
   var c = el(html, opt);

@@ -294,7 +294,7 @@
     var o = V.o, show = is90(o) && V.stages.length > 1, h = "";
     if (show) V.stages.forEach(function (st, k) { var cls = k === V.sg && V.ph === "play" ? " is-now" : (k < V.sg || V.ph !== "play") ? " is-done" : ""; h += '<li class="bn-rung' + cls + '" data-k="' + k + '"><span>' + esc(patName(o, st)) + (cls === " is-now" ? " (now)" : cls === " is-done" ? " (won)" : "") + "</span><b>" + plural(E.pointsOf(o, st), "point") + "</b></li>"; });
     if (el._h !== h) { el._h = h; el.innerHTML = h; }
-    el.hidden = !show;
+    el.hidden = !show; if (el.parentNode) el.parentNode.classList.toggle("has-lad", show);   /* has-lad: the TV gives the hint under it the room it needs */
   };
   /* the seat strip: name, colour, how many cards, the lock-out marker in words, the last action */
   Board.seats = function (el, V, X) {
@@ -306,7 +306,7 @@
       else if (locked) st = "Locked out: " + lockWords(V.pen[s], V.calls.length);
       else if (X.act && X.act[s]) st = X.act[s];
       else { st = you ? "Your seat" : (SKILLNAME[p.skill || "medium"] + " computer"); cls += " is-quiet"; }
-      if (locked) cls += " is-lock"; if (claim) cls += " is-claim"; if (you) cls += " is-you";
+      if (locked) cls += " is-lock"; if (claim) cls += " is-claim"; if (you) cls += /^you$/i.test(X.names[s]) ? " is-you is-you-nm" : " is-you";   /* is-you-nm: a player called "You" gets no "(you)" after it */
       var lead = top && top.score > 0 && p.pts === top.score;
       if (lead) cls += " is-lead";
       h += '<li class="' + cls + '" data-s="' + s + '" style="--seat:' + COLHEX[p.color] + '"><span class="bg-token" data-seat="' + SEATNO[s] + '" aria-hidden="true">' + esc(initial(X.names[s])) + '</span><span class="bn-sn">' + esc(X.names[s]) + (you ? "" : "") + "</span>" +

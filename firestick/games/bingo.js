@@ -313,7 +313,7 @@
 §.bgt-big{font-size:12rem;display:block;line-height:0}
 §.bgt-big.is-empty .bgp-ball{opacity:.16;filter:grayscale(1)}
 §.bgt-hello{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:var(--fw-ui-strong,700) 1.5rem/1.1 var(--font-display);color:var(--bg-gold);pointer-events:none}
-§.bgt-lastrow{display:flex;justify-content:center;gap:.28rem;min-height:4.2rem}
+§.bgt-lastrow{display:flex;justify-content:center;gap:.1rem;min-height:4.2rem}
 §.bgt-li{display:grid;justify-items:center;gap:.12rem;width:2.8rem}
 §.bgt-li .bgp-ball{font-size:2.8rem}
 §.bgt-li .bgp-ball__l{display:none}
@@ -323,7 +323,7 @@
 §.bgt-count small{display:block;font:var(--fw-ui,500) .9375rem/1.2 var(--font-ui);color:var(--text-2)}
 §.bgt-board{display:grid;align-content:center;padding:.7rem .8rem}
 §.bgt-board .bgp-tote{--tc:3.3rem;--tf:1.5rem;color:#fff}
-§.bgt-board .bgp-tote.is-90{--tc:2.45rem;--tf:1.35rem}
+§.bgt-board .bgp-tote.is-90{--tc:2.2rem;--tf:1.3rem}   /* (nine rows: the top and the bottom row stay inside the panel) */
 §.bgt-board .bgp-t{border-radius:.4rem}
 §.bgt-board .bgp-tl{font-size:1.5rem;border-radius:.5rem}
 §.bgt-info{display:flex;flex-direction:column;gap:.55rem;padding:.7rem .8rem}
@@ -338,6 +338,8 @@
 §.bgt-rung.is-now{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 .14rem var(--accent-bright)}
 §.bgt-rung.is-done{opacity:.8;text-decoration:line-through;text-decoration-thickness:1px}
 §.bgt-rule{margin:0;font:var(--fw-ui,500) 1.3334rem/1.25 var(--font-ui);color:var(--text-2)}
+§.bgt-info.has-lad .bgt-pname small{display:none}
+§.bgt-info.has-lad .bgt-rung{padding-top:.18rem;padding-bottom:.18rem}
 §.bgt-ctl{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
 §.bgt-ctl .bg-btn{min-height:3rem;padding-left:.4rem;padding-right:.4rem;font-size:1rem;white-space:nowrap}
 §.bgt-ctl .bgt-spd{grid-column:1 / -1}
@@ -391,7 +393,8 @@ html[data-effects="reduced"] §.bgt *{animation:none !important}
 §.bgp-warn{margin:.5rem 0 0;font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--gold-100)}
 html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5rem);max-width:20rem}
 `.replace(/§/g, Q);
-  (function addCSS() { if (document.getElementById("bgt-css")) return; var st = document.createElement("style"); st.id = "bgt-css"; st.textContent = CSS; document.head.appendChild(st); })();
+  /* (its own id: ui/tokens.js, loaded by the TV page since Dec 2026, installs a style "bgt-css" of its own, and this sheet was then never added: the table had no layout) */
+  (function addCSS() { if (document.getElementById("bingo-tv-css")) return; var st = document.createElement("style"); st.id = "bingo-tv-css"; st.textContent = CSS; document.head.appendChild(st); })();
 
   /* ---------- the lobby settings: {version, over: {house rules}, speed, skills: [per computer]} ---------- */
   function defaults() { return { version: "us75", over: {}, speed: "normal", skills: [] }; }
@@ -529,7 +532,7 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
       $("bgtPName").innerHTML = esc(pn) + "<small>" + (uk ? "Prize " + (D.sg + 1) + " of " + D.stages.length + " · " + plural(pts, "point") : (pat === "line" ? "A row, a column or a diagonal" : esc(E.PDESC[pat] || ""))) + "</small>";
       var lad = $("bgtLadder"); lad.innerHTML = "";
       if (uk && D.stages.length > 1) D.stages.forEach(function (st, k) { var li = document.createElement("li"); li.className = "bgt-rung" + (k === D.sg && D.ph === "play" ? " is-now" : k < D.sg || D.ph !== "play" ? " is-done" : ""); li.innerHTML = "<span>" + esc(patName(st)) + "</span><b>" + E.pointsOf(O, st) + "</b>"; lad.appendChild(li); });
-      lad.hidden = !(uk && D.stages.length > 1);
+      lad.hidden = !(uk && D.stages.length > 1); lad.parentNode.classList.toggle("has-lad", !lad.hidden);   /* has-lad: the ladder names the prizes, so the line under the pattern makes room for it */
       $("bgtRule").textContent = E.describe(O, n) + ".";
       var sp0 = speedOf(cfg.speed); $("bgtSpd").textContent = "Calling speed: " + sp0[1];
       var pb = $("bgtPause"); pb.textContent = T.paused ? "Resume" : "Pause"; $("bgtNow").hidden = !T.paused || D.ph !== "play";

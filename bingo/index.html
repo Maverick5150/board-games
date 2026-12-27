@@ -192,6 +192,7 @@
   .bn-sl b{color:#fff}
   .bn-ss{min-width:0; font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui); color:#e7d9ec; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; min-height:2.5em}
   .bn-seat.is-you .bn-sn::after{content:" (you)"; font-weight:var(--fw-ui)}
+  .bn-seat.is-you.is-you-nm .bn-sn::after{content:none}
   .bn-seat.is-lead{box-shadow:inset 0 0 0 1px var(--bg-gold), inset .25rem 0 0 var(--seat)}
   .bn-seat.is-lock{background:#4a1a12; box-shadow:inset 0 0 0 2px #ffa08f, inset .25rem 0 0 var(--seat)}
   .bn-seat.is-lock .bn-ss{color:#ffd9d1; font-weight:var(--fw-ui-strong)}
@@ -384,6 +385,9 @@
   html[data-tv] .bn-status{min-height:3.6em; max-height:none}
   html[data-tv] .bn-sl{white-space:normal; overflow:visible; text-overflow:clip}
   html[data-tv] .bn-status span{-webkit-line-clamp:4}
+  /* 90-ball: the prize ladder takes room, so the ball is a little smaller and the hint one size smaller (21 px on the TV), and the hint is never cut */
+  html[data-tv] .bn-call.has-lad .bn-big{width:8rem; height:8rem; font-size:8rem}
+  html[data-tv] .bn-call.has-lad .bn-status{font-size:var(--fs-micro)}
   html[data-tv] .bn-side{overflow:hidden}
   html[data-tv] .bn-seats-l{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; gap:.25rem}
   html[data-tv] .bn-seat{flex:none; padding:.2rem .4rem .2rem .55rem}
