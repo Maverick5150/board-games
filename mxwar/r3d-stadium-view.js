@@ -20,7 +20,7 @@ function skyline(x,x0,y0,w,h,R,o){
 function mountains(x,x0,y0,w,h,R,o){
   o=o||{}; const base=y0+h, pts=[]; const N=Math.floor(w/10); let ph=R()*10, ph2=R()*10;
   for(let i=0;i<=N;i++){ const t=i/N, v=0.5*Math.sin(t*(o.f||5)+ph)+0.3*Math.sin(t*(o.f||5)*2.3+ph2)+0.2*Math.sin(t*(o.f||5)*5.1)+(R()-0.5)*(o.jag||0.12); pts.push([x0+t*w,base-h*(o.lo||0.35)-h*(o.amp||0.5)*(0.5+0.5*v)]); }
-  x.fillStyle=o.col||"#0d1322"; x.beginPath(); x.moveTo(x0,base); pts.forEach(p=>x.lineTo(p[0],p[1])); x.lineTo(x0+w,base); x.closePath(); x.fill();
+  { const gg=x.createLinearGradient(0,base-h*(o.lo||0.35)-h*(o.amp||0.5),0,base); gg.addColorStop(0,o.top||"#2a3250"); gg.addColorStop(0.5,o.col||"#10162a"); gg.addColorStop(1,"#07090f"); x.fillStyle=gg; } x.beginPath(); x.moveTo(x0,base); pts.forEach(p=>x.lineTo(p[0],p[1])); x.lineTo(x0+w,base); x.closePath(); x.fill();
   if(o.snow){ x.fillStyle="rgba(170,186,220,0.55)"; x.beginPath(); pts.forEach((p,i)=>{ if(p[1]<base-h*(o.lo||0.35)-h*(o.amp||0.5)*0.8){ x.fillRect(p[0],p[1],6,Math.min(18,(base-p[1])*0.2)); } }); }
   if(o.lights){ for(let i=0;i<o.lights*3;i++){ const px=x0+R()*w, py=base-R()*h*0.28; x.fillStyle=R()<0.7?"#ffd9a0":"#bcd4ff"; x.globalAlpha=0.5+R()*0.5; x.fillRect(px,py,3,3); } x.globalAlpha=1; }
 }
@@ -104,13 +104,13 @@ export function viewParts(THREE,root,E){
   const T=new THREE.CanvasTexture(c); T.colorSpace=THREE.SRGBColorSpace; T.wrapS=T.wrapT=THREE.ClampToEdgeWrapping; T.anisotropy=4; T.generateMipmaps=true; T.needsUpdate=true;
   const ring=E.ring, n=ring.n||ring.pts.length, wi=Math.floor((win.at%1+1)%1*n)%n, p=ring.pts[wi], th0=Math.atan2(p.z-E.cz,p.x-E.cx);
   const P=[],UV=[],I=[]; let vi=0;
-  const strip=(rad,y0,y1,span,uv,seg)=>{ const base=vi; for(let i=0;i<=seg;i++){ const t=i/seg, th=th0-span+2*span*t, X=E.cx+Math.cos(th)*rad, Z=E.cz+Math.sin(th)*rad;
+  const strip=(rad,y0,y1,span,uv,seg,off)=>{ const base=vi; for(let i=0;i<=seg;i++){ const t=i/seg, th=th0+(off||0)-span+2*span*t, X=E.cx+Math.cos(th)*rad, Z=E.cz+Math.sin(th)*rad;
       P.push(X,y0,Z,X,y1,Z); UV.push(uv[0]+(uv[2]-uv[0])*t,uv[1],uv[0]+(uv[2]-uv[0])*t,uv[3]); vi+=2; }
     for(let i=0;i<seg;i++){ const a=base+i*2; I.push(a,a+2,a+1,a+1,a+2,a+3); } };
   const ex=Math.max(E.floorX,E.floorZ);   /* about how far the wall stands from the middle: the far strips lie beyond the stands' back, the near one just past the wall */
   /* far: the city, 330 m out, half a turn wide, 150 m tall; near: what stands close behind the wall */
   strip(330,-4,85,0.72,[0.0,1-(far.y+far.h)/Hh,1.0,1-far.y/Hh],20);
-  if(lay.near) strip(ex+38,-0.3,17.5,0.40,[0.0,1-(near.y+near.h)/Hh,1.0,1-near.y/Hh],8);
+  if(lay.near) strip(ex+38,-0.3,17.5,0.40,[0.0,1-(near.y+near.h)/Hh,1.0,1-near.y/Hh],8,0.30);
   /* the ground: a sector from the wall out to the city, y just under the floor */
   { const base=vi, seg=14, r0=ex*0.55, r1=335; for(let i=0;i<=seg;i++){ const t=i/seg, th=th0-0.72+2*0.72*t; for(const rr of [r0,r1]){ const X=E.cx+Math.cos(th)*rr, Z=E.cz+Math.sin(th)*rr; P.push(X,-0.5,Z); UV.push(t*4%1*0.0+t*3.0,(rr===r0?1-900/Hh:1-1020/Hh)); vi++; } }
     for(let i=0;i<seg;i++){ const a=base+i*2; I.push(a,a+1,a+2,a+2,a+1,a+3); } }
