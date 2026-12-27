@@ -697,7 +697,7 @@ function drawBike(){
   sec.hidden=false;
   var on=EN.enabled();
   annSeg("bikeSeg","data-bk",[["on","On"],["off","Off"]],on?"on":"off",function(x){ EN.set(x==="on"); drawBike(); });
-  $("bikeNote").textContent=on?"The bikes' engines, in the 3D race: your rider's and the nearest few, the pack's roar, the gate drop and the jumps. Effects volume sets the level.":"No engine sounds. The cannon, the flags and the crash sounds stay.";
+  $("bikeNote").textContent=on?"The bikes' engines, in the 3D race: your rider's and the nearest few, the pack's roar, the gate drop, the jumps and the slow-motion replays. Effects volume sets the level.":"No engine sounds. The flags and the crash sounds stay.";
 }
 function annVoiceSelect(id,list,cur,def){
   var el=$(id); if(!el) return;
@@ -1042,6 +1042,11 @@ function standRows(L,max){
   if(rest.length){ out.push('<li class="is-gap" aria-hidden="true">...</li>'); rest.forEach(function(r){ out.push(stRow(r,meIds,top,sn)); }); }
   return out.join("");
 }
+/* the TV's standings panel is one screen: the top of the table gives way (a row at a time) until the rider's own row and the hurt riders' rows all stand inside it (audit: they were cut off at the bottom) */
+function fitStand(L,n){
+  var el=$("standList"), box=el&&el.closest?el.closest("section,.bg-card,.bg-panel"):null; if(!box||box.id==="seasonView") return;
+  var k=0; while(n>3&&k++<16&&box.scrollHeight>box.clientHeight+1){ n--; el.innerHTML=standRows(L,n); }
+}
 function teamTable(){
   var t={}, rows=[];
   G.results.forEach(function(res){
@@ -1104,6 +1109,7 @@ function renderSeason(){
   var none=!G.results.length;
   $("standHead").textContent=none?"Real "+G.year+" top riders":"Championship standings";
   $("standList").innerHTML=none?realOrder(onTV()?9:10):standRows(L,onTV()?(fanAny()?9:20):10);
+  if(!none&&onTV()) fitStand(L,fanAny()?9:20);
   $("fullBtn").hidden=none||L.length<=(onTV()&&!fanAny()?20:10);
   var T=teamTable();
   $("teamList").innerHTML=T.length?T.slice(0,onTV()?10:8).map(function(r){ return '<li><span class="mx-st__p">'+r.place+'</span><span class="mx-mk" style="'+A.mkStyle(r.make)+'">'+esc(r.make)+'</span><span class="mx-st__n"></span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.wins?plural(r.wins,"win"):"")+"</span></li>"; }).join(""):
@@ -1243,15 +1249,14 @@ function released3D(){ v3relT=Date.now(); holdUI(); if(!G||!ui.rc||ui.view!=="ra
    Party TV has the same (firestick/games/mxwar.js flyShow). */
 function flyOn(){ return !!(ui.fly&&ui.fly.s==="on"); }
 function flyWait(rc){   /* the gate waits (true) while a flight is due or on */
-  if(preWait(rc)) return true;   /* number 14: the show before the race comes first */
-  var f=ui.fly; if(!f||f.rc!==rc) return false;
-  if(f.s==="on"){ if(intent){ intent=0; flySkip(); } return flyOn(); }
-  if(intent||!race3DWanted()||v3state==="failed"||v3state==="slow"){ ui.fly=null; return false; }   /* (a tap while the picture still loads: the person wants to go on; no 3D: no flight) */
+  var f=ui.fly; if(!f||f.rc!==rc) return preWait(rc);   /* number 14: one programme: first the place from the air (outdoors, once a round), then the show with the riders, then the gate */
+  if(f.s==="on"){ if(intent){ intent=0; flySkip(); } return flyOn()||preWait(rc); }
+  if(intent||!race3DWanted()||v3state==="failed"||v3state==="slow"){ ui.fly=null; return preWait(rc); }   /* (a tap while the picture still loads: the person wants to go on; no 3D: no flight) */
   if(hold3D()) return true;   /* (released3D drives on) */
-  if(!race3D()||!V3.flight){ ui.fly=null; return false; }
+  if(!race3D()||!V3.flight){ ui.fly=null; return preWait(rc); }
   var info=null; try{ info=V3.flight({done:function(why){ flyEnd(f,why); }}); }catch(e){ info=null; }
-  if(!info){ ui.fly=null; return false; }
-  f.s="on"; f.at=Date.now(); f.info=info; f.t=setTimeout(function(){ flyEnd(f,"late"); },info.ms+8000);   /* (never stuck: a view that stopped drawing) */
+  if(!info){ ui.fly=null; return preWait(rc); }
+  ui.flown=rc; f.s="on"; f.at=Date.now(); f.info=info; f.t=setTimeout(function(){ flyEnd(f,"late"); },info.ms+8000);   /* (never stuck: a view that stopped drawing) */
   flyCap(info); if(BOOTH&&BOOTH.flight) try{ BOOTH.flight(Object.assign({venue:flyPlace().venue||flyPlace().city},info),G.year); }catch(e){}
   syncControls(); if(onTV()) focusTV($("flipBtn")); return true;
 }
@@ -1259,6 +1264,7 @@ function flyEnd(f,why){
   if(!f||ui.fly!==f) return; ui.fly=null; clearTimeout(f.t); if(f.s!=="on") return;
   if(why==="late"&&V3&&V3.flightStop) try{ V3.flightStop("late"); }catch(e){}
   flyCap(null); if(BOOTH&&BOOTH.flightEnd) try{ BOOTH.flightEnd(why!=="end"); }catch(e){}
+  if(why==="skip"){ var p=ui.pre; if(p&&p.rc===f.rc&&p.s!=="on") ui.pre=null; try{ if(MX.Show) MX.Show.skipGate=true; }catch(e){} intent=1; }   /* (one press before the race: straight to the gate, not to the next part of the programme) */
   v3relT=Date.now(); syncControls(); driveSoon();
 }
 function flySkip(){ var f=ui.fly; if(!f||f.s!=="on") return false; if(Date.now()-f.at<350) return true; try{ V3.flightStop("skip"); }catch(e){} flyEnd(f,"skip"); return true; }   /* (a tap the same moment it starts is not a skip) */
@@ -1276,7 +1282,7 @@ var v3relT=0, GATE3D=1500;
 function gateWait3D(){ return race3D()?Math.max(0,v3relT+GATE3D-Date.now()):0; }
 /* the card over the 3D picture while it gets ready (index.html .mx-v3hold: its light bar is moved by the compositor, so it keeps moving while the page builds) */
 function holdUI(){
-  var on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&hold3D());
+  var fr=!!(!hold3D()&&race3D()&&V3.fresh&&V3.fresh()), on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&(hold3D()||fr)); if(fr){ clearTimeout(holdUI.t); holdUI.t=setTimeout(holdUI,90); }   /* (fr: the first pictures are still being drawn) */
   if(on!==document.body.classList.contains("mx-3dhold")) document.body.classList.toggle("mx-3dhold",on);
   if(on){ var t=$("v3holdT"), w=ui.rc.phase==="gate"?"The riders roll up to the gate":"The 3D race is getting ready"; if(t&&t.textContent!==w) t.textContent=w; if(window.MXWar&&MXWar.GateHold){ var cl=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}; MXWar.GateHold.cal($("v3hold"),cl,G.series==="mx"); } }
 }
@@ -1298,7 +1304,7 @@ function slow3D(info){
   try{ console.warn("mxwar: the 3D race is too slow on this device: the 2D view",info&&info.why); }catch(e){}
   if(gfx()==="auto") lsSet(SLOWK,Date.now());
   v3state="slow"; to2D();
-  toast("The 3D race was too slow here: the race goes on in the classic 2D view (Menu, Graphics, to try 3D again).",{ms:5200});
+  toast("The 3D race was too slow here: the race goes on in the classic 2D view (Menu, Settings, Picture and replays, to try 3D again).",{ms:5200});
 }
 /* the page's mode: body.mx-3d shows the 3D picture in the lane's place (index.html) and the camera button */
 function mode3D(){ var on=race3D(); document.body.classList.toggle("mx-3d",on); var b=$("camBtn"); if(b) b.hidden=!on; if(on) camLabel(); if(!on&&ui.std){ ui.std=false; document.body.classList.remove("mx-std"); } syncRest(); }
@@ -1327,13 +1333,13 @@ function rpCss(){
   /* (brief 113, the CEO 2026-12-24: "don't have the words instant replay in the center of the screen because you can't see what's going on. Maybe have it up top or out of the way": one small word at the very top edge, in the place of the race clock while it plays; nothing else over the picture) */
   st.textContent=".mx-rp{position:absolute;top:.35rem;left:50%;z-index:8;pointer-events:none;opacity:0;transform:translateX(-50%);transition:opacity .22s ease}"+
     ".mx-rp.is-on{opacity:1}.is-rpon #lapChip,.is-rpon #yelChip{visibility:hidden}"+
-    ".mx-rp__b{font:800 .7rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.3rem .6rem;border-radius:.25rem;display:flex;align-items:center;gap:.4rem}"+
+    ".mx-rp__b{font:800 .75rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.3rem .6rem;border-radius:.25rem;display:flex;align-items:center;gap:.4rem}"+
     ".mx-rp__b i{display:inline-block;width:0;height:0;border-style:solid;border-width:.36em 0 .36em .55em;border-color:transparent transparent transparent #fff;transform:scaleX(-1)}"+
     ".mx-rp__l{font:700 .78rem/1 system-ui,'Segoe UI',sans-serif;color:#fff;background:rgba(8,10,14,.84);padding:.32rem .55rem;border-radius:3px;display:flex;gap:.4rem;align-items:center;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}"+
     ".mx-rp__l b{color:#ff3b3b;letter-spacing:.08em}"+
     ".mx-rp__d{width:.5rem;height:.5rem;border-radius:50%;background:#ff2a2a;flex:none;animation:mxRpBl 1s steps(2,start) infinite}"+
     ".mx-rp__s{font:600 .7rem/1 system-ui,sans-serif;color:rgba(255,255,255,.82);background:rgba(8,10,14,.6);padding:.25rem .5rem;border-radius:3px}"+
-    ".mx-rp.is-tv{top:.9rem}.mx-rp.is-tv .mx-rp__b{font-size:.95rem;padding:.35rem .7rem}"+
+    ".mx-rp.is-tv{top:.9rem}.mx-rp.is-tv .mx-rp__b{font-size:1.25rem;padding:.3rem .8rem}"+
     "@keyframes mxRpBl{to{visibility:hidden}}@media (prefers-reduced-motion:reduce){.mx-rp{transition:none}.mx-rp__d{animation:none}}";
   document.head.appendChild(st);
 }
@@ -1366,7 +1372,7 @@ function rpSkip(){ if(!RP.on||!V3||!V3.replayStop) return false; if(Date.now()-R
 /* the last big moment, on demand (R, Rewind, the Menu's button): from the Menu the race is shown again first */
 function rpNow(){
   if(!race3D()||!V3||!V3.camReplay) return false; if(RP.on){ rpSkip(); return true; }
-  if(rpSet()==="off"){ toast("Instant replays are Off (Menu, Graphics).",{icon:"info",ms:1800}); return false; }
+  if(rpSet()==="off"){ toast("Instant replays are Off (Menu, Settings, Picture and replays).",{icon:"info",ms:1800}); return false; }
   var ok=false; try{ ok=V3.camReplay(); }catch(e){ ok=false; } if(!ok) toast("Nothing to replay just yet.",{icon:"info",ms:1400}); return ok; }
 function rpFromMenu(){
   if(!G||G.over||!race3D()) return;
@@ -2059,7 +2065,8 @@ function syncControls(){
   if(gate&&onTV()) t=t.replace(/^The riders roll up to the gate\.\.\.$/,"The riders roll up.").replace(/, (then )?to the gate\./,".").replace(/[:.] .*$/,".");   /* (the TV's bar: the hint beside it says what OK does; the long line was cut) */
   stat.textContent=tvWords(noCards(t));
   $("hintOk").textContent=fl?"Skip the flight":gate&&(hs.length||proc)?lbl:need.length?"Flip":f.hidden&&!skip.hidden?okSkip():"Flip";
-  if(onTV()&&!busy){ var mc=mainControl(), a=document.activeElement; if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
+  if(onTV()&&!busy){ var mc=mainControl(), a=document.activeElement; if(gate&&ui.gfRc!==rc&&!sheetUp()){ ui.gfRc=rc; if(mc&&!mc.hidden&&a!==mc) { focusTV(mc); a=document.activeElement; } }   /* (audit: the next race's gate started with the ring left on the camera button of the last one) */
+    if(mc&&!mc.hidden&&(a===document.body||!a||(a.disabled)||a.hidden||!$("race").contains(a))&&!sheetUp()) focusTV(mc); }
 }
 /* a race the person is not in: one short line, and where their own race is */
 function watchWords(){
@@ -2521,7 +2528,7 @@ function beatCss(){
   document.head.appendChild(st);
 }
 beatCss();
-(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent=MX.Beat&&MX.Beat.HAND_MS<5000?"Your turns play by themselves, so there is nothing to tap. (A race saved before keeps its own 10-second turns.)":"Your turn plays by itself every 10 seconds. Off: you tap every 10 seconds, and a missed tap turns Auto back on."; })();
+(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent=MX.Beat&&MX.Beat.HAND_MS<5000?"The gate drops by itself, so you only watch. Switch it off to drop the gate yourself.":"Your turn plays by itself every 10 seconds. Off: you tap every 10 seconds, and a missed tap turns Auto back on."; })();
 document.addEventListener("visibilitychange",function(){ if(!beatRace()) return; trackShow(); if(!document.hidden) beatDrive(); else { clearTimeout(btimer); btimer=0; } });
 /* the Auto switch in a beat race sets every person's Auto from what they have now (one person on Auto by his shot clock: the tap turns it off) */
 ["autoBtn","autoRow"].forEach(function(id){ $(id).addEventListener("click",function(){ if(bOn()){ var hs=raceHumans(); if(hs.length) cfg.auto=hs.every(autoOf); } },true); $(id).addEventListener("click",function(){ beatAutoAll(cfg.auto); }); });
@@ -2878,7 +2885,7 @@ function preWait(rc){   /* the gate waits (true) while the show before the race 
   if(v3state==="loading"&&race3DWanted()&&Date.now()-v3loadT<V3LOADMAX){ setTimeout(function(){ if(ui.pre===p) driveSoon(); },250); return true; }   /* (the 3D picture is still loading: the show waits for it, it is never played on a black card) */
   p.s="on";
   var done=function(){ if(ui.pre!==p) return; ui.pre=null; v3relT=Date.now(); syncControls(); driveSoon(); };
-  MX.ShowUI.run("pre",G,{V:race3D()?V3:null,ready:function(){ return !race3D()||!hold3D(); },fast:cfg.speed==="fast",tv:onTV(),race:rc,seg:showSeg("pre"),end:showEnd("pre")}).then(done,done);
+  MX.ShowUI.run("pre",G,{V:race3D()?V3:null,ready:function(){ return !race3D()||!hold3D(); },fast:cfg.speed==="fast",tv:onTV(),race:rc,flown:ui.flown===rc,seg:showSeg("pre"),end:showEnd("pre")}).then(function(why){ if(why==="skip"){ try{ if(MX.Show) MX.Show.skipGate=true; }catch(e){} intent=1; } done(); },done);   /* (one press of Skip: straight to the drop, no flight, no opening, no introductions) */
   return ui.pre===p;
 }
 function simNow(){
@@ -2955,6 +2962,12 @@ function resultWords0(e,order,me){
    .is-cond), then the first name as an initial ("A. Pocorobba Jr.": art.js initialName; the whole name stays in the title); one that still does not fit keeps
    its ellipsis. Measured as the sheet opens and again on the next frame. */
 function iniText(full){ var k=full.indexOf(" ("), head=k>=0?full.slice(0,k):full.replace(/\s+$/,""), tail=full.slice(head.length); return (A.initialName?A.initialName(head):head)+tail; }
+/* the TV's sheets are one screen: when a long list (22 riders, two injuries) is taller than it, the rows get tighter, then the chips (never a title scrolled out of sight) */
+function fitTV(box){
+  if(!box||!onTV()) return;
+  function go(){ box.classList.remove("is-t1","is-t2"); var k=0; while(box.scrollHeight>box.clientHeight+1&&k<2){ k++; box.classList.add("is-t"+k); } }
+  go(); if(window.requestAnimationFrame) requestAnimationFrame(go);
+}
 function fitCond(root){
   if(!root) return;
   function cut(n){ return n.clientWidth>0&&n.scrollWidth>n.clientWidth+0.5; }
@@ -2997,7 +3010,7 @@ function openResults0(e,simmed){
     var dl=topT[1]-x.laps; return dl>0?"+"+dl+(dl>1?" Laps":" Lap"):Tt.fmtGap((x.t-topT[2])/1000);
   }
   var fastTxt=TX&&TX.best?(onTV()?"Fastest lap: #"+G.riders[TX.best.id].plate+" "+(A.shortName?A.shortName(G.riders[TX.best.id].name):G.riders[TX.best.id].name)+" "+Tt.fmtLap(TX.best.t):"Fastest lap: #"+G.riders[TX.best.id].plate+" "+G.riders[TX.best.id].name+" "+Tt.fmtLap(TX.best.t)+" (lap "+TX.best.k+")"):"";   /* (audit: on a TV the chips ran onto a second row and pushed the sheet's title out of the screen) */
-  function injResult(){ var t=MX.Injury?MX.Injury.after(G):""; return t?'<p class="mx-inj">'+esc(t)+"</p>":""; }   /* number 9: who was hurt in this race (made up by the game) */
+  function injResult(){ var t=MX.Injury?MX.Injury.after(G):""; if(t&&onTV()) t=t.replace(" Injuries are made up by the game from the falls of its own races."," (Made up by the game.)"); return t?'<p class="mx-inj">'+esc(t)+"</p>":""; }   /* number 9: who was hurt in this race (made up by the game) */
   var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span>'+(TX&&topT?"":'<span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>")+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>"+(MX.RoughUI&&e.rough?MX.RoughUI.sheet(e,G,"mx-rule"):"")+rivResult()+injResult()+fightResult();   /* brief 95 B: what the race did between two rivals */
   var rsn=(onTV()||innerWidth<520)&&order.length>10?lastNames(order.map(function(id){ return {id:id}; })):null;
   var list='<ol class="mx-res" style="--res-rows:'+Math.ceil(order.length/2)+'">'+order.map(function(id,i){ var R=G.riders[id], tc=timeCell(id,i); return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-res__p">'+(i+1)+"</span>"+plateHTML(R)+'<span class="mx-res__n">'+(rsn?esc(rsn[id])+(R.kind==="privateer"?' <span class="mx-priv">(privateer)</span>':""):nameHTML(R))+"</span>"+(tc?'<span class="mx-res__t">'+esc(tc)+"</span>":"")+resultTags(e,id,i)+"</li>"; }).join("")+"</ol>";
@@ -3016,7 +3029,7 @@ function openResults0(e,simmed){
     /* closed with Back (or the scrim) after the round's last race: the podium still comes (the CEO's podium after every Main / overall) */
     if(ui.pendRound&&!setupShown()){ setView("season"); setTimeout(function(){ if(ui.pendRound&&!setupShown()&&!sheetUp()) openPodium(); },60); return; }
     ui.pendRound=null; if(!setupShown()){ setView("season"); drive(); } } }});
-  fitCond($("resSheet"));
+  fitCond($("resSheet")); fitTV($("resBox"));
   if(simmed&&!reduced()) $("resSheet").querySelectorAll(".mx-res li").forEach(function(li,i){ if(i<14&&li.animate) try{ li.animate([{opacity:0,transform:"translateX(1.5rem)"},{opacity:1,transform:"none"}],{duration:sp(260),delay:dl(i*55),easing:"ease-out",fill:"backwards"}); }catch(x){} });
   function go(fn){ return function(){ sheetClose($("resBox"),"go"); if(!ui.pendRound) annLeave(); fn(); }; }   /* (the results are closed: that race is not talked about any more) */
   var n1=$("resNext"), s1=$("resSim"), se=$("resSeason");

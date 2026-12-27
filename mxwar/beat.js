@@ -542,6 +542,7 @@ function beat(G){
   if(b===1){
     var hs=L0.tabs&&L0.tabs[0]?L0.tabs[0].win:-1, cv=function(s){ return L0.c[s]!=null?cval(G,L0.c[s]):0; }, fw=function(s){ return L0.w&&L0.w[s]?1:0; };
     var so=rankOn(G)?rankOrder(G,act):act.slice().sort(function(a,c){ return (c===hs)-(a===hs)||(cv(c)-cv(a))||(fw(c)-fw(a))||(tm.r[c].q-tm.r[a].q)||(a-c); });   /* (rank by cards: the order of the stacks after the gate's hand) */
+    if(tm.rc&&tm.rc.r2&&MX.Craft&&!rankOn(G)){ var o2=MX.Craft.startOrder(G,act,G.hs>=0?G.hs:hs); if(o2&&o2.length){ so=o2; hs=G.hs>=0?G.hs:o2[0]; } }   /* (race realism, second pass: who is first into turn 1 is the form of the day, the gate and the start as much as the card; racecraft.js; a race without tm.rc.r2 keeps the card's order) */
     tm.start={ ph:tm.t1, ord:so.slice(), t:[] }; tm.hs=hs; if(hs>=0) ev.push({ e:"holeshot", s:hs, t:0 });
     if(tm.lc) so.forEach(function(s,j){ var sp1=P.S1*p*sE*(j+0.02*j*j)*1000, d1=Math.min(sp1,(FG_DT[tm.ser]||90)*j); tm.r[s].t1=tm.r[s].t10=Math.round(tm.lc.T+d1); tm.r[s].sg=Math.round(sp1-d1); tm.start.t.push(tm.r[s].t1); });   /* (brief 91: FG_DT ms a place at turn 1, the rest of the stagger through lap 1) */
     else so.forEach(function(s,j){ var sp=P.S1*p*sE*(j+0.02*j*j), k1=P.K1!=null?P.K1:1; tm.r[s].t1=Math.round(TF+sp*k1*1000); tm.r[s].t10=tm.r[s].t1; tm.r[s].sg=k1<1?Math.round(sp*(1-k1)*1000):0; tm.start.t.push(tm.r[s].t1); });   /* (fix19: a race made before has no P.K1 and keeps the whole stagger at turn 1; R.sg = the stagger carried through lap 1) */

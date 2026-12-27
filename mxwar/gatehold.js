@@ -20,6 +20,7 @@
       ".gh-lt{top:8%;width:11%;height:11%;border-radius:50%;background:radial-gradient(circle,rgba(255,244,214,.95) 0 6%,rgba(255,226,170,.5) 14%,rgba(255,200,120,.16) 40%,rgba(255,200,120,0) 70%);animation:ghGlow 3.2s ease-in-out infinite}" +
       ".gh-fl{width:6px;height:6px;border-radius:50%;background:#fff;opacity:0;animation:ghFlash 2.6s linear infinite}" +
       ".gh-n{position:absolute;left:4%;right:4%;top:14%;text-align:center}" +
+      "html[data-tv] .gh-n{left:31%;right:3%}" +   /* (a TV shows the timing board on the left: the name of the place stands beside it, never under it) */
       ".gh-t{text-wrap:balance;color:#f3e6cf;font:700 clamp(1.4rem,5.4vw,3rem)/1.1 var(--font-ui,system-ui,sans-serif);letter-spacing:.04em;text-shadow:0 2px 18px rgba(0,0,0,.8)}" +
       ".gh-s{margin-top:.45em;color:#ecb967;font:600 clamp(.7rem,1.9vw,1.1rem)/1.2 var(--font-ui,system-ui,sans-serif);letter-spacing:.18em;text-transform:uppercase}" +
       /* outdoors, by day */

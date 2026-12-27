@@ -19,7 +19,7 @@ const PLANS={
   stad: {key:"#eaf4ff", sh:"#46536e", f:0.10}
 };
 const BY_MOOD={noon:"dry",cu:"dry",hazy:"dry",gold:"eve",after:"eve",over:"over",rain:"grey",dusk:"eve",night:"stad",dome:"stad"};
-const STAD_EL=50;   /* the corner lamps' height, degrees (45 to 55) */
+const STAD_EL=45, BACK_EL=55;   /* the nearest corner lamp's height and the opposite one's, degrees (45 to 55): the lower key and the higher back light keep the lit side of a rider at twice the shaded side */
 
 export function planOf(look,C,M){
   const k=BY_MOOD[M&&M.name]||(C&&C.kind==="stadium"?"stad":"dry"), P=PLANS[k], stadium=!!(C&&C.kind==="stadium");
@@ -30,6 +30,8 @@ export function stadiumSun(plan,out,azDeg){
   const az=Math.atan2(36,-78)+(azDeg||0)*Math.PI/180*0, el=plan.el*Math.PI/180, h=Math.hypot(-78,36);
   return out.set(Math.cos(az)*h,Math.tan(el)*h,Math.sin(az)*h);
 }
+/* the opposite corner lamp's direction (toward it): across the floor from the key, at its own height */
+export function backDir(SUN,out){ const h=Math.hypot(SUN.x,SUN.z)||1, c=Math.cos(BACK_EL*Math.PI/180); return out.set(-SUN.x/h*c,Math.sin(BACK_EL*Math.PI/180),-SUN.z/h*c); }
 const C1=new THREE.Color(), C2=new THREE.Color(), D1=new THREE.Vector3(), D2=new THREE.Vector3();
 export function apply(S,plan,full){
   if(!plan) return;
@@ -43,11 +45,25 @@ export function apply(S,plan,full){
   hemi.color.copy(C1); C2.set(plan.sh).lerp(C1.set("#6a5034"),0.5); hemi.groundColor.copy(C2);
   if(plan.stadium){
     const back=0.6, ky=Math.sin(plan.el*Math.PI/180), kc=LUM(sun.color), fcL=kc;
-    D1.copy(S.SUN); D2.set(-D1.x,D1.y,-D1.z).normalize(); fill.position.copy(D2).multiplyScalar(80); fill.color.set(plan.key);
-    const K=E0/(ky*kc+back*ky*fcL+plan.f*LUM(hemi.color)); sun.intensity=K; fill.intensity=K*back; hemi.intensity=K*plan.f; S.amb.intensity=0;
+    backDir(S.SUN,D2); fill.position.copy(D2).multiplyScalar(80); fill.color.set(plan.key);
+    const by=D2.y, K=E0/(ky*kc+back*by*fcL+plan.f*LUM(hemi.color)); sun.intensity=K; fill.intensity=K*back; hemi.intensity=K*plan.f; S.amb.intensity=0;
   } else {
     const hy=LUM(hemi.color), K=E0/(sy*LUM(sun.color)+plan.f*hy);
     sun.intensity=K; hemi.intensity=K*plan.f; fill.intensity=0; S.amb.intensity=0;
   }
   if(full){ S.kick.intensity*=0.35; }   /* (the cool fill from behind the lens would fill the shade: a third of it) */
 }
+
+/* how much of the light on flat ground is the key's own (0..1): a clear day about 0.66, a grey one a half of that: it sets how dark and how sharp every cast shadow is */
+export function share(plan,sy){
+  if(!plan||plan.stadium) return 1;
+  C1.set(plan.sh); const m=Math.max(C1.r,C1.g,C1.b)||1; C1.multiplyScalar(1/m); const sh=plan.f*LUM(C1); C2.set(plan.key); const k=Math.max(0.05,sy)*LUM(C2);
+  return k/(k+sh);
+}
+/* THE EDGE OF THE LIGHT: where a body turns away from the lens and still faces the key, its edge catches the light (helmet, shoulder, forearm, fender). Added to the colour a Lambert / Phong body has
+   just worked out, before it is written: the first directional light is the key. A fifth of the key on a bright surface, gone on the side away from the key and in the middle of a face. */
+const RIM=`#if NUM_DIR_LIGHTS > 0
+{ vec3 mxN=normalize(normal), mxV=normalize(vViewPosition); float mxE=pow(1.0-clamp(dot(mxN,mxV),0.0,1.0),2.6), mxL=smoothstep(0.05,0.6,dot(mxN,directionalLights[0].direction));
+  outgoingLight+=directionalLights[0].color*(mxE*mxL*0.11)*mix(diffuseColor.rgb,vec3(1.0),0.55); }
+#endif`;
+export function rimFS(src){ return src.indexOf("#include <opaque_fragment>")<0?src:src.replace("#include <opaque_fragment>",RIM+"\n#include <opaque_fragment>"); }

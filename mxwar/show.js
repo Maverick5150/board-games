@@ -321,10 +321,12 @@ function pre(G,ri,race,o){
     segs.push({ k:"spot", ph:"game", ms:6500, tag:"THE CROWD", big:(c.city||c.venue||"Today")+" opens the season", small:"The season starts here, in front of the people", ids:[], cam:"crowd" });
     var LY=lastYear(); if(!LY||!LY.top||!LY.top.length) return;
     function line(t){ var R=t.id&&G.riders[t.id], bike=R&&R.bike&&R.bike!=="Privateer"?R.bike+" \u00b7 ":""; return bike+(t.pos===1?"Champion in "+LY.year:ord(t.pos)+" in the "+LY.year+" championship")+(t.w>0?" \u00b7 "+t.w+(t.w===1?" win":" wins"):""); }
-    var ch=LY.top[0]; function inRace0(x){ return ids.indexOf(x)>=0; }
-    if(ch&&ch.pos===1&&ch.id){ segs.push({ k:"spot", ph:"game", ms:8000, tag:"LAST YEAR'S CHAMPION", big:ch.name, small:"The man everybody wants to beat \u00b7 "+line(ch), ids:[ch.id], plate:pl(G,ch.id), cam:inRace0(ch.id)?"rider":"gate", cv:1 }); used[ch.id]=1; }
+    /* only men who are here today: in this race, or (a stadium heat) in the qualifying of the round. A champion who stays at home hurt is not "the one to watch" */
+    function inRace0(x){ return ids.indexOf(x)>=0; } function here(x){ return inRace0(x)||!!qualRow(G,ri,x); }
+    var ch=LY.top[0];
+    if(ch&&ch.pos===1&&ch.id&&here(ch.id)){ segs.push({ k:"spot", ph:"game", ms:8000, tag:"LAST YEAR'S CHAMPION", big:ch.name, small:"The man everybody wants to beat \u00b7 "+line(ch), ids:[ch.id], plate:pl(G,ch.id), cam:inRace0(ch.id)?"rider":"gate", cv:1 }); used[ch.id]=1; }
     var inRace={}; ids.forEach(function(x){ inRace[x]=1; });
-    var fav=0; LY.top.filter(function(t){ return t&&t.pos>1&&t.id; }).sort(function(a,b){ return (inRace[b.id]?1:0)-(inRace[a.id]?1:0)||a.pos-b.pos; }).forEach(function(t){ if(fav>=2) return; fav++; segs.push({ k:"spot", ph:"game", ms:7000, tag:fav===1?"THE FAVOURITE":"THE CHALLENGER", big:t.name, small:line(t), ids:[t.id], plate:pl(G,t.id), cam:inRace[t.id]?"rider":"gate", cv:fav===1?2:1 }); used[t.id]=1; });
+    var fav=0; LY.top.filter(function(t){ return t&&t.pos>1&&t.id&&here(t.id); }).sort(function(a,b){ return (inRace[b.id]?1:0)-(inRace[a.id]?1:0)||a.pos-b.pos; }).forEach(function(t){ if(fav>=2) return; fav++; segs.push({ k:"spot", ph:"game", ms:7000, tag:fav===1?"THE FAVOURITE":"THE CHALLENGER", big:t.name, small:line(t), ids:[t.id], plate:pl(G,t.id), cam:inRace[t.id]?"rider":"gate", cv:fav===1?2:1 }); used[t.id]=1; });
   }
   /* 1. THE PRE-GAME SHOW: once per round, first of all (45 to 75 s): the place, the points, the stories of the day, the picks */
   if(firstOfRound){
@@ -333,7 +335,7 @@ function pre(G,ri,race,o){
     else if(ri===0&&!one){ roundOne(); spotRival(K.pre.gameSpot+500); spotYou(K.pre.gameSpot); spotPicks(K.pre.gameSpot-1500); }   /* (round one of a season: like on TV: the place, last year's champion, the favourites) */
     else { spotLeader(K.pre.gameSpot); spotQual(K.pre.gameSpot); spotRival(K.pre.gameSpot+500); spotYou(K.pre.gameSpot); spotPicks(K.pre.gameSpot-1500); }
     segs[segs.length-1].endGame=true;
-    if(!sh) stretch(segs,0,segs.length,46000);   /* (45 to 75 s) */
+    /* one programme (number 14): the pre-game is at most about 30 s; the gate's own opening and introductions follow it */
   }
   /* 2. THE PRE-RACE SHOW: before every race but the first two heats of a season: the look back at the last race, then what is coming */
   if(!startOfDay){
@@ -345,9 +347,11 @@ function pre(G,ri,race,o){
     else if(!sh&&!firstOfRound&&kind!=="heat"){ spotYou(K.pre.spot); }
     var iR=segs.length;
     segs.push({ k:"spot", ms:K.pre.gate, tag:"AT THE GATE", big:(race&&race.n?race.n:ids.length)+" riders", small:label+" \u00b7 "+(c.city||c.venue||""), ids:[], cam:"gate" });
-    if(!sh) stretch(segs,gStart,segs.length,36000);   /* (35 to 60 s) */
+    
   }
-  if(!startOfDay&&!firstOfRound&&!long) fit(segs,25000);
+  if(o.flown&&firstOfRound){ var kept=segs.filter(function(x){ return !(x.k==="title"&&x.ph!=="back"||x.tag==="THE PLACE"||x.tag==="THE CROWD"||x.tag==="AT THE GATE"); }); if(kept.length>=2){ segs=kept; segs.forEach(function(x){ x.endGame=false; }); segs[segs.length-1].endGame=true; } }   /* (the flight over the place came just before: the riders only, then the gate) */
+  if(firstOfRound) fit(segs,o.flown?25000:32000); else if(!startOfDay) fit(segs,long?24000:20000);
+  try{ if(MX.Show){ MX.Show.progFirst=!!firstOfRound; MX.Show.skipGate=false; } }catch(e){}
   segs.raceLabel=label;
   return segs;
 }
