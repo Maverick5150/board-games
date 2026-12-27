@@ -1223,6 +1223,12 @@
              race clock stays on real time (the clock is the 2D track's, never the frame rate): only the diagnostic records it */
           slow: function (info) { DG.slow = (info && info.why) || "frames run long"; diag("on", "slow: " + DG.slow); },
           shown: function (k, i) { if (shownFn && is3() && !far()) try { shownFn(k, i); } catch (e) { } } });
+        /* the picture's free part for the camera guard: the chips on the top left and the caption at the bottom are kept clear of the rider */
+        try { mv.setSafeFn(function () { var c = host3 && host3.getBoundingClientRect(); if (!c || !(c.width > 300 && c.height > 200)) return null; var r = { l: 0.03, r: 0.985, t: 0.1, b: 0.92 }, q = document.querySelector(".mxp-chips"), k = document.getElementById("mxpCap"), w = document.querySelector(".mx-tw");
+          if (q) { var a = q.getBoundingClientRect(); if (a.width > 20 && a.height > 10) { r.t = Math.max(r.t, Math.min(0.3, (a.bottom + 8 - c.top) / c.height)); } }
+          if (k && !k.hidden) { var d = k.getBoundingClientRect(); if (d.width > 20 && d.height > 8 && d.top > c.top + c.height * 0.6) r.b = Math.min(r.b, Math.max(0.6, (d.top - 8 - c.top) / c.height)); }
+          if (w) { var e = w.getBoundingClientRect(); if (e.width > 20 && e.height > 20 && e.left < c.left + c.width * 0.5) r.l = Math.max(r.l, Math.min(0.42, (e.right + 10 - c.left) / c.width)); }
+          return r; }); } catch (e) { }
         return mv;
     }
     if (RM && RM.usable()) { pick(); if (!far()) load(); else released(); } else load();
