@@ -2976,11 +2976,13 @@ function create(o){
   /* what the booth may know of a fall while the race is on: the model decided it at the gate (injury.js peek: the same draws as the book). Serious or long falls of a rider who is OUT: the medical team is on the track and the riders are waved around (inj_stop); a long one is then taken to be looked at (inj_hosp, a lap or so later). One line per man, never two in a row; the booth does not shout about him, or about anything else for a while (r.hush), and the talk never goes back to his fall as a crash. */
   function injPeek(){ var r=A.race; if(!r) return null; var I=MX.Injury; try{ return I&&A.G&&A.R&&A.G.rkey&&!A.G.one?I.peek(A.G,A.R,A.G.rkey):null; }catch(x){ return null; } }   /* (every time: the model decides its falls as the race goes on, a list kept from the first fall would miss the later ones) */
   function injDown(s,cit,at){
-    var r=A.race, pk=injPeek(), id=pk?seatId(s):null, p=id?pk[id]:null; if(!p||!p.out||p.sev<3||!EV.inj_stop||!nameRec(id)) return;
-    r.hurt=r.hurt||{}; if(r.hurt[s]) return; r.hurt[s]=1; (A.injSaid=A.injSaid||{})[(A.G?A.G.ri:0)+":"+id]=1; r.hush=Math.max(r.hush||0,at+10000); if(cit) cit.followP=0;
+    var r=A.race, pk=injPeek(), id=pk?seatId(s):null, p=id?pk[id]:null; if(!p||!p.out||p.sev<3) return false;
+    r.hurt=r.hurt||{}; if(r.hurt[s]) return true; r.hurt[s]=1; r.hush=Math.max(r.hush||0,at+10000); if(cit) cit.followP=0;   /* (a man is hurt on the ground: nobody shouts, with a recorded line about him or without one) */
+    if(!EV.inj_stop||!nameRec(id)) return true; (A.injSaid=A.injSaid||{})[(A.G?A.G.ri:0)+":"+id]=1;
     var you=isHumanId(id);
     q("inj_stop",{role:"C",due:at,after:cit?cit.id:null,delay:1100,ttl:9,pri:2,rank:30,key:"inj@"+s,ctx:injCtx("inj_stop",id,you),followP:you?0:0.3,story:"crash",subj:[s]});
     if(p.sev>=4&&EV.inj_hosp) q("inj_hosp",{role:"C",due:at+20000,ttl:14,pri:2,rank:30,key:"inj2@"+s,ctx:injCtx("inj_hosp",id,you),followP:0,story:"crash",subj:[s]});
+    return true;
   }
   function injOpen(chain,rc){
     var I=MX.Injury, Gs=A.G, nr=I&&Gs&&I.on(Gs)&&Gs.inj?Gs.inj.nr:null; if(!nr||nr.ri!==Gs.ri||!EV.inj_miss||rc.injSaid) return; rc.injSaid=1;
@@ -3194,7 +3196,7 @@ function create(o){
       if(cq.every(function(x){ return x.pile; })) cit=q("crash_pile",{role:"C",ctx:crashCtx(cq,sector,gain),due:at,ttl:7,followP:0.7,key:"crash@"+b,story:"crash",subj:cq.map(function(x){ return x.s; })});
       else if(cq.length>=2) cit=q("multi_crash",{role:"C",ctx:crashCtx(cq,sector,gain),due:at,ttl:7,followP:0.8,key:"crash@"+b,story:"crash",subj:cq.map(function(x){ return x.s; })});
       else cit=q(cq[0].kind==="out"?"crash_out":"crash_remount",{role:"C",ctx:crashCtx(cq,sector,gain),due:at,ttl:7,followP:cq[0].kind==="out"?0.85:0.7,key:"crash@"+b,story:"crash",subj:[cq[0].s]});
-      if(cq.length===1&&cq[0].kind==="out"&&!cq[0].pile) injDown(cq[0].s,cit,at);   /* number 9 */
+      cq.some(function(x){ return x.kind==="out"&&!x.pile&&injDown(x.s,cit,at); });   /* number 9: a man hurt in it (one of a pair too): the medical team, and nobody shouts */
       cq.forEach(function(x){ used[x.s]=1; var ent={s:x.s,lap:b,kind:x.kind,from:placeIn(prev,x.s)||placeIn(cur,x.s),at:at}; (r.crashLog=r.crashLog||[]).push(ent); if(cit) (cit.crashRefs=cit.crashRefs||[]).push(ent); });   /* talk: what each crash cost, told later (by the lap its call was heard on) */
     }
     /* the main story of the lap */

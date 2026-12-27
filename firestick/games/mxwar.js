@@ -1108,7 +1108,7 @@
       clearTimeout(standT); if (LEAN) return; standT = setTimeout(function () {
         if (dead || !far() || !race || gfx() === "2d" || !gl2()) return; if (!L3) { load(true); return; } if (L3.lost || lRace === race) return;
         var g = ++genL, r = race; lOn = false; lRace = null; Promise.resolve(L3.prepareWorld ? L3.prepareWorld(r) : null).then(function () { return new Promise(function (z) { setTimeout(z, 50); }); }).then(function () {
-          if (g !== genL || dead || !far() || race !== r) return; L3.setRace(r); if (model) L3.setModel(model, { clock: clock }); lRace = r; return L3.warm ? L3.warm() : null; }).then(function () { if (g === genL && lRace === r) lOn = true; }).catch(function (e) { try { console.warn("mxwar party: the TV's own view", e); } catch (x) { } });
+          if (g !== genL || dead || !far() || race !== r) return; L3.injOf = injF; L3.setRace(r); if (model) L3.setModel(model, { clock: clock }); lRace = r; return L3.warm ? L3.warm() : null; }).then(function () { if (g === genL && lRace === r) lOn = true; }).catch(function (e) { try { console.warn("mxwar party: the TV's own view", e); } catch (x) { } });
       }, ms);
     }
     if (RM && RM.onChange) offRM = RM.onChange(function () { if (!dead) comeBack(); });
@@ -1136,7 +1136,7 @@
         if (g !== gen3 || dead) return; prep = false;
         if (!V3 || V3.lost || st3 !== "on") { setTimeout(fin, 0); return; }
         try {
-          V3.setRace(race); if (model) V3.setModel(model, { clock: clock });
+          V3.injOf = injF; V3.setRace(race); if (model) V3.setModel(model, { clock: clock });
           var w = V3.warm ? V3.warm() : null;   /* in THIS task, right after setRace (the view's warm hold needs it) */
           if (w && w.then) w.then(fin, fin); else setTimeout(fin, 0);
         } catch (e) { fail(e); return; }
@@ -1202,7 +1202,7 @@
       replayStop: function () { try { return !!(is3() && V3.replayStop && V3.replayStop()); } catch (e) { return false; } },
       replayNow: function () { try { return !!(is3() && V3.camReplay && V3.camReplay()); } catch (e) { return false; } },
       replaying: function () { try { return !!(is3() && V3.camState && V3.camState().replay); } catch (e) { return false; } },
-      setModel: function (rc) { if (T.setModel) T.setModel(rc); model = rc && rc.tm ? rc : null; if (V3 && race && !prep) try { V3.setModel(model, { clock: clock }); } catch (e) { } },   /* mxtime: the race clock of the time model rides the field (a 3D race still being built takes it with its riders: apply3) */
+      setModel: function (rc) { if (T.setModel) T.setModel(rc); model = rc && rc.tm ? rc : null; if (V3 && race && !prep) try { V3.injOf = injF; V3.setModel(model, { clock: clock }); } catch (e) { } },   /* mxtime: the race clock of the time model rides the field (a 3D race still being built takes it with its riders: apply3) */
       modelOn: function () { return !!(T.model && T.model()); },
       rows: function () { return T.rows ? T.rows() : null; },                      /* the live timing tower at the race clock */
       clock: function () { return T.clock ? T.clock() : 0; },

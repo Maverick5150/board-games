@@ -1046,7 +1046,8 @@ function stRow(r,meIds,top){
 function standRows(L,max){
   var meIds=G.humans, out=[], top=L.length?L[0].pts:0, shown={};
   L.slice(0,max).forEach(function(r){ out.push(stRow(r,meIds,top)); shown[r.id]=1; });
-  var rest=L.filter(function(r){ return meIds.indexOf(r.id)>=0&&!shown[r.id]; });
+  var oi={}; try{ if(MX.Injury&&MX.Injury.on(G)) MX.Injury.outList(G).forEach(function(o){ oi[o.id]=1; }); }catch(e){}   /* number 9: a man who is out is on the sheet wherever he stands */
+  var rest=L.filter(function(r){ return (meIds.indexOf(r.id)>=0||oi[r.id])&&!shown[r.id]; });
   if(rest.length){ out.push('<li class="is-gap" aria-hidden="true">...</li>'); rest.forEach(function(r){ out.push(stRow(r,meIds,top)); }); }
   return out.join("");
 }
