@@ -32,7 +32,7 @@ export function groundLight(look,S,film,e,full){
   const sl=S.sun.intensity*sy*(0.3*S.sun.color.r+0.6*S.sun.color.g+0.1*S.sun.color.b), hl=S.hemi.intensity*(0.3*S.hemi.color.r+0.6*S.hemi.color.g+0.1*S.hemi.color.b)+S.amb.intensity;
   look.dirtU.value.set(clamp(Math.sqrt(lo*hi)*(full?FULL:1),0.35,2.8),clamp(sl/Math.max(1e-3,sl+hl)/0.64,0.45,1.1));
 }
-const FULL=1.0;
+const FULL=0.92;   /* (measured at Southwick and Millville: the sky map of the lit tiers adds a little of its own) */
 
 /* the turn that lays the tile's +u toward the sun: u = c x + s z, v = -s x + c z (metres) */
 export function sunTurn(look){ const d=look&&look.sunDir||[-160,90,90], l=Math.hypot(d[0],d[2])||1; return new THREE.Vector2(d[0]/l,d[2]/l); }

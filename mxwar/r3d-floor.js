@@ -24,11 +24,11 @@ function poolAt(L,x,z){ let m=0; const r0=Math.floor((z-L[1])/16.454);   /* (the
   return 0.40+0.60*m; }
 
 /* the lanes' polylines as paths grouped by half width, so a stroke of one width is one path: no beads where round caps overlap */
-function lanePaths(C,grow){
+function lanePaths(C,grow,lapOnly){
   const out=[]; let cur=null, cw=-1;
   const addSeg=(x,z,hw,i)=>{ const w=Math.round((hw+grow)*4)/4; if(!cur||w!==cw){ if(cur) cur.p.lineTo(x,z); cur={p:new Path2D(),w:w}; cur.p.moveTo(x,z); cw=w; out.push(cur); } else cur.p.lineTo(x,z); };
   for(let i=0;i<=C.N;i+=2){ const k=i%C.N; addSeg(C.x[k],C.z[k],C.hw[k],i); }
-  if(C.S&&C.S.n>1){ cur=null; cw=-1; for(let i=0;i<C.S.n;i+=2) addSeg(C.S.x[i],C.S.z[i],C.S.hw[i],i); }
+  if(!lapOnly&&C.S&&C.S.n>1){ cur=null; cw=-1; for(let i=0;i<C.S.n;i+=2) addSeg(C.S.x[i],C.S.z[i],C.S.hw[i],i); }
   return out;
 }
 
@@ -64,8 +64,9 @@ export function floorBake(mat,C,look,q,box){
      The clods are the clod tile's now, with their light baked in at 6 mm a texel: r3d-dirt-clods.js) */
   /* 4. the lanes sit in the floor: the contact shade beside both shoulders (tight and dark at the foot, long and faint beyond), then a pale ridge of loose dirt just outside it */
   g.lineJoin="round"; g.lineCap="round";
+  /* (the start straight is level with the floor: it throws no contact shade. With one, the wedges between it and a lane were shaded twice, near black, with an edge like cut cardboard) */
   const shade=[[7.5,0.07],[4.4,0.10],[2.5,0.12],[1.3,0.14],[0.55,0.16]];
-  for(const [w,a] of shade){ g.strokeStyle="rgba(24,16,10,"+a+")"; for(const L of lanePaths(C,w)){ g.lineWidth=2*L.w; g.stroke(L.p); } }
+  for(const [w,a] of shade){ g.strokeStyle="rgba(24,16,10,"+a+")"; for(const L of lanePaths(C,w,true)){ g.lineWidth=2*L.w; g.stroke(L.p); } }
   /* 5. footprints and the broom marks right beside the lanes: short bars of crumbs along the shoulder, dry and pale */
   g.lineCap="butt"; for(let i=0;i<C.N;i+=3){ if(rnd()<0.45) continue; const x=C.x[i], z=C.z[i], th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.9+1.6*rnd(), px=x-Math.sin(th)*side*d, pz=z+Math.cos(th)*side*d;
     if(!inBox(px,pz)) continue; g.strokeStyle=tone(rnd()<0.6?226:92,0.16+0.12*rnd()); g.lineWidth=0.12+0.2*rnd(); g.beginPath(); g.moveTo(px,pz); g.lineTo(px+Math.cos(th)*(1+3*rnd()),pz+Math.sin(th)*(1+3*rnd())); g.stroke(); }
