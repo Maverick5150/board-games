@@ -37,7 +37,7 @@ function draw(S,w,h,o){
   else if(pose==="air"){ st.air=true; st.stand=1; st.crouch=0; pz=0.16; st.compF=0; st.compR=0; st.hAir=1.4; P.y=1.1; }
   else { st.stand=1; st.crouch=0.12; }
   e.set(roll,yaw,pz,"YZX"); q.setFromEuler(e); B.compose(P,q,ONE);
-  const cam=new THREE.PerspectiveCamera(o.fov||26,w/h,0.2,60), az=(o.az!=null?o.az:0.62), d=o.dist||4.7, tg=new THREE.Vector3(0.0,0.92+P.y*0.8,0);
+  const cam=new THREE.PerspectiveCamera(o.fov||26,w/h,0.2,60), az=(o.az!=null?o.az:0.62), d=o.dist||(w/h>2.1?4.1:4.7), tg=new THREE.Vector3(0.0,0.92+P.y*0.8,0);
   cam.position.set(Math.cos(az)*d,0.95+P.y*0.5,Math.sin(az)*d); cam.lookAt(tg); cam.updateMatrixWorld();
   const NF=o.seq?Math.max(1,o.frames|0||6):1, out=document.createElement("canvas"); out.width=w*NF; out.height=h; const ox=out.getContext("2d");
   if(!o.seq){

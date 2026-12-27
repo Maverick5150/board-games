@@ -28,7 +28,7 @@ var CSS=[
  ".mxc-ov{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:.7rem;overflow:auto;background:rgba(6,8,13,.975)}.mxc-ov__in{width:min(100%,36rem)}.mxc-ov__x{display:block;width:100%;min-height:3rem;margin-top:.4rem;border:0;border-radius:.7rem;background:#e7ca90;color:#1a1306;font:800 1.05rem/1 var(--font-ui,system-ui);cursor:pointer}",
  "@media (max-width:560px) and (orientation:portrait){.mxc{grid-template-columns:minmax(0,1fr);grid-template-areas:'pic' 'bars' 'form';gap:.55rem}.mxc__pic{min-height:0;aspect-ratio:16/10}.mxc__ph{font-size:5.2rem}}",
  "@media (max-height:430px) and (orientation:landscape){.mxc__pic{min-height:8.2rem}.mxc__bars{gap:.22rem}.mxc__bars li{font-size:.68rem}.mxc__line{font-size:.76rem;padding:.25rem .45rem}.mxc__nm b{font-size:1.25rem}.mxc__no{font-size:1.3rem}.mxc{margin-bottom:.3rem}}",
- "html[data-tv] .mxc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.2rem 1.4rem;margin:0}html[data-tv] .mxc__pic{min-height:0;aspect-ratio:2/1;align-self:start}html[data-tv] .mxc__bars li{font-size:1.05rem;grid-template-columns:7rem 1fr 3rem}html[data-tv] .mxc__bars b{font-size:1.3rem}html[data-tv] .mxc__t{height:.7rem}html[data-tv] .mxc__line{font-size:1.15rem}html[data-tv] .mxc__chip{font-size:1.05rem}html[data-tv] .mxc__chip b{font-size:1rem}html[data-tv] .mxc__nm b{font-size:2.2rem}html[data-tv] .mxc__nm span{font-size:1.05rem}html[data-tv] .mxc__no{font-size:2.2rem;min-width:4.2rem}"
+ "html[data-tv] .mxc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.2rem 1.4rem;margin:0}html[data-tv] .mxc__pic{min-height:0;align-self:stretch}html[data-tv] .mxp-rcw,html[data-tv] .mxp-rcw .mxc{height:100%}html[data-tv] #mxpPanel[data-kind=rcard] .mxp-pbody{overflow:hidden}html[data-tv] .mxc__bars li{font-size:1.05rem;grid-template-columns:7rem 1fr 3rem}html[data-tv] .mxc__bars b{font-size:1.3rem}html[data-tv] .mxc__t{height:.7rem}html[data-tv] .mxc__line{font-size:1.15rem}html[data-tv] .mxc__chip{font-size:1.05rem}html[data-tv] .mxc__chip b{font-size:1rem}html[data-tv] .mxc__nm b{font-size:2.2rem}html[data-tv] .mxc__nm span{font-size:1.05rem}html[data-tv] .mxc__no{font-size:2.2rem;min-width:4.2rem}"
 ].join("\n");
 function css(){ if(document.getElementById("mxc-css")) return; var s=document.createElement("style"); s.id="mxc-css"; s.textContent=CSS; (document.head||document.documentElement).appendChild(s); }
 function split(n){ n=String(n||""); var i=n.indexOf(" "); return i<0?["",n]:[n.slice(0,i),n.slice(i+1)]; }
@@ -53,7 +53,8 @@ function loadPortrait(){
 /* the picture: asked once the card is on screen; a card closed before it is ready simply never shows it (el.isConnected) */
 function mount(el,c,o){
   css(); el.innerHTML=html(c); var root=el.querySelector(".mxc"), pic=el.querySelector(".mxc__pic"), im=el.querySelector(".mxc__img"); o=o||{};
-  var tv=document.documentElement.hasAttribute("data-tv"), w=o.w||(g.innerWidth<600?640:800), h=Math.round(w*(tv?0.5:0.625));
+  var tv=document.documentElement.hasAttribute("data-tv"), w=o.w||(g.innerWidth<600?640:800), h=Math.round(w*0.625);
+  try{ var bw=pic.clientWidth, bh=pic.clientHeight; if(bw>40&&bh>40) h=Math.round(w*Math.max(0.38,Math.min(0.75,bh/bw))); }catch(e){}   /* (the picture is drawn as tall as its box is: nothing is cropped) */
   if(o.noPic||(g.location&&/[?&]gl=0(&|$)/.test(g.location.search))) return root;
   loadPortrait().then(function(m){
     if(!m||!m.supported||!m.supported()||!root.isConnected) return null;

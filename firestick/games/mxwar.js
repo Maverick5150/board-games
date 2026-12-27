@@ -2546,7 +2546,7 @@
       var btns = nxt ? roundButtons(nxt) : [{ id: "back", label: "Back to the results" }];
       if (nxt && fanLast()) btns.push({ id: "fan", label: "Fantasy points" });   /* fix49: the season's fantasy table again */
       if (rvH) btns.push({ id: "riv", label: "All rivalries" });   /* brief 95 B */
-      if (MX.RCard && L.length && L[0].pts > 0) btns.push({ id: "cards", label: "Rider cards" });   /* number 19: a card with his picture for each of the top riders */
+      if (MX.RCard && L.length) btns.push({ id: "cards", label: "Rider cards" });   /* number 19: a card with his picture for each of the top riders */
       var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "" };
       for (;;) {
       var chS = await panel({ kind: "standings", stay: !withNext, eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc("After " + plural(G.results.length, "round") + " of " + G.cal.length + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")), sum: rvH,
