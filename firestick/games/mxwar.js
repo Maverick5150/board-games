@@ -609,7 +609,7 @@
     Q + '#mxpPanel[data-kind="results"] .mxp-ph .bg-eyebrow{grid-area:1/1;white-space:nowrap}',
     Q + '#mxpPanel[data-kind="results"] .mxp-ph h2{grid-area:2/1}',
     Q + '#mxpPanel[data-kind="results"] .mxp-ph > div:first-child > p{grid-area:3/1/4/3;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    Q + '#mxpPanel[data-kind="results"] .mxp-ph .mxp-rvl{position:static !important;grid-area:1/2;margin:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-sm)}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-ph .mxp-rvl{position:static !important;grid-area:1/2;margin:0;text-align:right;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15;overflow:hidden;font-size:var(--fs-sm)}',   /* (the audit: the rivals' sentence was cut after one line: two lines now) */
     Q + '#mxpPanel[data-kind="results"] .mxp-sum{grid-area:2/2;justify-content:flex-end;flex-wrap:nowrap;min-width:0}',
     Q + '#mxpPanel[data-kind="results"] .mxp-sum .mxp-chip{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-sm)}',
     Q + ".mxp-res{gap:.12rem 1.25rem}",
@@ -1470,11 +1470,11 @@
       if (!document.getElementById("mxpRpCss")) { var st = document.createElement("style"); st.id = "mxpRpCss";
         st.textContent = ".mxp-rp{position:absolute;top:1rem;right:1.5rem;z-index:9;pointer-events:none;opacity:0;transition:opacity .22s ease}" +
           ".mxp-rp.is-on{opacity:1}" +
-          ".mxp-rp__b{font:800 .95rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.35rem .7rem;border-radius:.25rem;display:flex;align-items:center;gap:.45rem}" +
+          ".mxp-rp__b{font:800 max(15px,.95rem)/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.35rem .7rem;border-radius:.25rem;display:flex;align-items:center;gap:.45rem}" +
           ".mxp-rp__b i{display:inline-block;width:0;height:0;border-style:solid;border-width:.36em 0 .36em .55em;border-color:transparent transparent transparent #fff;transform:scaleX(-1)}" +
           ".mxp-rp__l{font:700 1.15rem/1 system-ui,'Segoe UI',sans-serif;color:#fff;background:rgba(8,10,14,.84);padding:.45rem .8rem;border-radius:4px;display:flex;gap:.55rem;align-items:center;white-space:nowrap}" +
           ".mxp-rp__l b{color:#ff3b3b;letter-spacing:.08em}.mxp-rp__d{width:.7rem;height:.7rem;border-radius:50%;background:#ff2a2a;flex:none;animation:mxpRpBl 1s steps(2,start) infinite}" +
-          ".mxp-rp__s{font:600 .95rem/1 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(8,10,14,.6);padding:.35rem .6rem;border-radius:4px}" +
+          ".mxp-rp__s{font:600 max(15px,.95rem)/1 system-ui,sans-serif;color:rgba(255,255,255,.85);background:rgba(8,10,14,.6);padding:.35rem .6rem;border-radius:4px}" +
           "@keyframes mxpRpBl{to{visibility:hidden}}@media (prefers-reduced-motion:reduce){.mxp-rp{transition:none}.mxp-rp__d{animation:none}}";
         document.head.appendChild(st); }
       el = document.createElement("div"); el.id = "mxpRp"; el.className = "mxp-rp"; el.setAttribute("aria-hidden", "true");
@@ -2513,7 +2513,7 @@
       if (H.paintIcons) H.paintIcons(p);
       fitPanel();
       head(); $("mxpSkip").hidden = true; closeSkipSheet();
-      status(o.status || o.title || ""); H.hint(o.hint || "OK: " + ((o.buttons && o.buttons[0] && o.buttons[0].label) || "continue"));
+      status(o.status || o.title || ""); H.hint(o.hint || "");   /* (the audit: "OK: Next: Qualifying" said it twice, the bar's own OK key already says Choose) */
       pushNow();
       return new Promise(function (res) {
         panelRes = res;
@@ -3033,7 +3033,7 @@
       var chips = (more ? mine.slice(0, 5) : mine).map(function (x) { return '<span class="mxpf-me" style="--seat:' + hex(x.k) + '"><b>' + ord(x.r.place) + "</b> " + esc(x.r.name) + (x.r.prov ? " (provisional)" : "") + "</span>"; }).join("") + (more ? '<span class="mxpf-me is-more">+' + more + " more on the phones</span>" : "");
       var p = panel({ kind: "quali", eyebrow: roundOf(G.ri) + " · " + (Q.kind || c.venue || ""), title: Q.title + " · " + Q.city,
         sub: "Fastest today: <b>#" + esc(b.plate) + " " + esc(b.name) + "</b>, " + esc(T(b.best)), sum: '<div class="mxpf-mine">' + chips + "</div>",
-        body: '<ol class="mxpf-ten" aria-label="The ten fastest">' + Q.rows.slice(0, 10).map(function (r) { return qLi(r); }).join("") + '</ol><p class="mxpf-cut">' + esc("The fastest " + Q.cut + " ride " + dayW() + "." + (last ? " Last one in: #" + last.plate + " " + last.name + ", " + T(last.best) + "." : "") + (out ? " " + plural(out, "rider") + (out === 1 ? " goes home." : " go home.") : "")) + "<span>" + esc("Small: " + Q.ses.map(function (x) { return x.toLowerCase(); }).join(", ")) + "</span></p>",
+        body: '<ol class="mxpf-ten" aria-label="The ten fastest">' + Q.rows.slice(0, 10).map(function (r) { return qLi(r); }).join("") + '</ol><p class="mxpf-cut">' + esc("The fastest " + Q.cut + " ride " + dayW() + "." + (last ? " Last one in: #" + last.plate + " " + last.name + ", " + T(last.best) + "." : "") + (out ? " " + plural(out, "rider") + (out === 1 ? " goes home." : " go home.") : "")) + "<span>" + esc("Times: " + Q.ses.map(function (x) { return x.toLowerCase(); }).join(", ")) + "</span></p>",
         buttons: [picks ? { id: "go", label: "Pick your top five", sub: "on your phones" } : { id: "go", label: "Next: the line-up" }], countdown: 30000, status: Q.title + ": " + Q.city, hint: picks ? "Phones: the whole list, and your picks" : "",
         info: { kind: "quali", title: Q.title, city: Q.city, w: Q.kind || "", dw: dayW(), fw: finalW(G.ri) } });
       fitNames(); return p;
