@@ -11,6 +11,7 @@
    r3d-world.js calls trackMaterial() first and addTrack() where the track joins the scene; the stadium floor and the starting pad use dirtMaps() / padMaps() / SOIL from here.
    addTrack() returns {track, frame, relief}: race3d.js calls frame(dt, riders) every frame if it is set. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
+import {trackU as wxU,trackFs as wxFs} from "./r3d-weather.js";   /* (weather team: puddles that mirror the sky) */
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,vnoise,pfbm,canvas,tex,normalTex,rngf,merge,clear,getAniso} from "./r3d-util.js";
 import {looseTile,packedTile} from "./r3d-dirt-tiles.js";
@@ -202,7 +203,7 @@ float mxMp=sin(vWxz.x*1.7+2.1*sin(vWxz.y*0.71+1.3))*sin(vWxz.y*1.45+1.7*sin(vWxz
 float mxMc=sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)), mxMd=sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11));   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
 float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),1.0,mxK); mxLu*=(1.0+0.17*mxMd)*(1.0+0.10*mxMp);   /* (the look target: the loose tile's tone is used once, not squared: no light flakes) */
 float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
-float mxPud=uWetK.y*smoothstep(0.76,0.64,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);   /* (rain: puddles lie in the hollows of the relief and of the crumbs, and mirror the sky and the lamps) */
+float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);   /* (rain: puddles lie in the hollows of the relief and of the crumbs, and mirror the sky and the lamps) */
 float mxWet=clamp(vWet+0.12*mxMp+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*mxMc+uWetK.x+mxPud,0.0,1.0);
 #ifdef MX_RUT
 mxWet=clamp(mxWet+uRt.z*(0.65*mxDp+0.5*mxPo)*(1.0-0.7*mxLp),0.0,1.0); mxAO*=1.0-uRt.z*0.72*smoothstep(0.03,0.6,mxDp); mxLu*=(1.0-uRt.z*(0.36*mxDp+0.30*mxPo))*(1.0+uRt.z*0.30*mxLp);
@@ -267,7 +268,7 @@ function dirtMaterial(tier,tiles,look,start){
     uTun:{value:new THREE.Vector4(1.0,0.95,hi?1.25:1.6,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
   const syncT=()=>{ U.uTile.value.x=1/tiles.Lm[0]; U.uTile.value.y=8/tiles.Lm[1]; U.uTile.value.z=1/tiles.Lc; }; if(tiles.cbs){ tiles.cbs.push(syncT); syncT(); }
   if(start){ U.uGt={value:new THREE.Vector4(2,1,20,100)}; m.userData.gate=(C,N)=>{ try{ const Co=CO(), f=Co.startFrame(C,C.gateAt||2,{}), GR=Co.gateRows(N,f.hw||8); U.uGt.value.set(C.gateAt||2,GR.P,GR.per,C.S&&C.S.n?C.S.n*C.S.ds:100); }catch(e){} }; }   /* (race3d.js tells the start strip the gate's own pitch: ruts only where a bike stands) */
-  m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
+  wxU(U,look,hi); m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GL_VS_PARS).replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n"+GL_VS_NORMAL)
@@ -276,9 +277,9 @@ function dirtMaterial(tier,tiles,look,start){
       .replace("#include <color_fragment>","#include <color_fragment>\n"+GL_COLOR).replace("#include <normal_fragment_maps>",GL_NORMAL)
       .replace("#include <aomap_fragment>",hi?GL_AO_HI:GL_AO_LO);
     if(hi) f=f.replace("#include <roughnessmap_fragment>",GL_ROUGH);
-    sh.fragmentShader=f;
+    sh.fragmentShader=wxFs(f,look);
   };
-  m.customProgramCacheKey=()=>"mx-dirt30-"+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"");
+  m.customProgramCacheKey=()=>"mx-dirt30-"+(look&&look.puddles>0?"w":"")+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"");
   return m;
 }
 /* the track-space texture (slopes of the fine detail, cavity, loose mask) from the relief */

@@ -6,7 +6,7 @@ let pass = 0, fail = 0;
 function t(name, f) { try { f(); pass++; console.log("ok   " + name); } catch (e) { fail++; console.log("FAIL " + name + ": " + e.message); } }
 function mk(n, seed, extra) {
   const ent = []; for (let i = 0; i < n; i++) ent.push({ id: i, name: "R" + i, human: i === 0 });
-  const info = { series: "mx", year: 2025, kind: "moto", L: 14, p: 55, fl: 55, b: 0, beat: true, fmt: "laps" };
+  const info = { series: "mx", year: 2025, kind: "moto", L: 14, p: 55, fl: 55, b: 0, beat: true, fmt: "laps", hand: 10000 };   /* (the legacy 10-s beat: a new race rides fast hands of HAND_MS, beat.js) */
   const G = Race.newRace(Object.assign({ len: 14 }, extra || {}), ent, seed, info);
   return G;
 }
@@ -64,6 +64,16 @@ t("shot clock: 10 s, Auto turns on at 0 (wired in game.js, phone and Party)", ()
   const tv = fs.readFileSync(path.join(__dirname, "..", "..", "firestick", "games", "mxwar.js"), "utf8");
   assert.ok(/mxph-shot/.test(ph), "phone shot ring");
   assert.ok(/shot|auto/i.test(tv), "party host");
+});
+t("a new race rides fast hands: a hand every 1.25 s (the 10-s beat is only for races saved before)", () => {
+  const ent = []; for (let i = 0; i < 22; i++) ent.push({ id: i, name: "R" + i, human: i === 0 });
+  const info = { series: "mx", year: 2025, kind: "moto", L: 14, p: 55, fl: 55, b: 0, beat: true, fmt: "laps" };
+  const G = Race.newRace({ len: 14 }, ent, 7, info);
+  assert.strictEqual(G.tm.D, 1250);
+  assert.strictEqual(Beat.winAt(G.tm, 4) - Beat.winAt(G.tm, 3), 1250);
+  assert.ok(G.tm.w1 >= 5000, "the gate's hand stays long");
+  const H = runAll(G), hands = Beat.winAt(H.tm, H.tm.k + 1) / 1250;
+  assert.ok(H.battle > 14 * 20 && Math.abs(H.battle - hands) < 12, "about one battle per hand: " + H.battle + " vs " + hands);
 });
 console.log("pass " + pass + " fail " + fail);
 process.exit(fail ? 1 : 0);
