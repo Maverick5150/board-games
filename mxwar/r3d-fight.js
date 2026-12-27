@@ -55,7 +55,7 @@ export function createFight(o){
   function downAmt(r,t){ const g=S.plan.ground; if(!g||g.down!==r) return 0; return sst(g.t0,g.t1,t)*(1-sst(g.up,g.t2,t)); }
   function topAmt(r,t){ const g=S.plan.ground; if(!g||g.top!==r) return 0; return sst(g.t0,g.t1,t)*(1-sst(g.up-0.6,g.up+0.2,t)); }
   /* the other man's blow lands on this one: the push back (m) of the moment */
-  function pushOf(r,t){ let s=0; const B=S.plan.blows; for(let n=0;n<B.length;n++){ const b=B[n]; if(b.who===r||b.land===0||b.land===3) continue; const u=t-b.t; if(u>0&&u<0.7) s+=(b.kind==="body"?0.16:0.30)*Math.sin(PI*u/0.7); } return s; }
+  function pushOf(r,t){ let s=0; const B=S.plan.blows; for(let n=0;n<B.length;n++){ const b=B[n]; if(b.who===r||b.land===0||b.land===3) continue; const u=t-b.t; if(u>0&&u<0.7) s+=(b.kind==="body"?0.16:b.land===1?0.40:0.30)*Math.sin(PI*u/0.7); } return s; }
   function setup(oo){
     S=oo; S.gate=oo.gate||null; T=0; on=true; hold=0; const A=oo.bikes[0], B=oo.bikes[1];
     for(let k=0;k<2;k++){ const m=M[k]; let b=oo.bikes[k]; const h=b.h, c=Math.cos(h), s=Math.sin(h); const dv=oo.place==='infield'||oo.place==='pits'?0:clamp((b.v||0)*0.55,0,6); m.b0x=b.x; m.b0z=b.z; b={x:b.x+c*dv,z:b.z+s*dv,h:h}; m.has=true; m.bike.x=b.x; m.bike.z=b.z; m.sx0=b.x; m.sz0=b.z; m.bike.h=h; m.bike.roll=0; m.bike.y=gyOf(b.x,b.z);
@@ -121,7 +121,7 @@ export function createFight(o){
   function loc(m,f,r,u,out){ shoulders(m,SC); const c=Math.cos(m.hc), s=Math.sin(m.hc); out[0]=SC[0]+c*f-s*r; out[1]=SC[1]+u; out[2]=SC[2]+s*f+c*r; return out; }
   /* a point in the frame of the man's HEAD (forward, right, up from the head's middle), turned the way he looks */
   function hloc(m,f,r,u,out){ head(m,SC); const c=Math.cos(m.hh), s=Math.sin(m.hh); out[0]=SC[0]+c*f-s*r; out[1]=SC[1]+u; out[2]=SC[2]+s*f+c*r; return out; }
-  const HEAD_=new Float64Array(3), SH2=new Float64Array(3), TMP=new Float64Array(3), TM2=new Float64Array(3), HQ_=new Float64Array(3);
+  const HEAD_=new Float64Array(3), SH2=new Float64Array(3), TMP=new Float64Array(3), TM2=new Float64Array(3), TM3=new Float64Array(3), HQ_=new Float64Array(3);
   function setHand(m,k,x,y,z,w){ const h=m.hand[k]; h.t[0]=x; h.t[1]=y; h.t[2]=z; h.w=w; }
   /* the cock position of a blow (the arm drawn back) */
   function cockOf(m,b,sg,out){ const k=b.kind; if(k==="hook") return loc(m,-0.10,sg*0.55,0.02,out); if(k==="over") return loc(m,-0.05,sg*0.34,0.30,out); if(k==="body") return loc(m,-0.02,sg*0.34,-0.40,out); if(k==="down") return loc(m,0.05,sg*0.30,0.30,out); return loc(m,0.04,sg*0.20,-0.10,out); }
@@ -185,6 +185,8 @@ export function createFight(o){
     if(T0>=S.tW+1.0&&!R){ loc(m,-0.14,0.30,-0.50,TMP); setHand(m,1,TMP[0],TMP[1],TMP[2],10); R=true; }
     /* ---- everything else: in the fight both fists are up by the chin (lower as the arms tire); open hands before it starts, hanging after the walk ---- */
     const fgt=sst(PL.ta,PL.ta+0.5,T0)*(1-sst(PL.tSep-0.4,PL.tSep+0.2,T0)); m.fg=fgt;
+    let cov=0; for(let n=0;n<PL.blows.length;n++){ const b=PL.blows[n]; if(b.who===r||b.land!==1) continue; const u=T0-b.t; if(u>0.2&&u<1.15) cov=Math.max(cov,sst(0.2,0.45,u)*(1-sst(0.8,1.15,u))); }   /* (hit on the head: he covers up, both forearms before his face) */
+    if(cov>0.02&&fgt>0.5){ for(let hn=0;hn<2;hn++){ if(hn===0?L:R) continue; const sg=hn?1:-1; loc(m,0.30,sg*0.17,-0.12*tir,TMP); loc(m,0.24,sg*0.07,0.13,TM3); setHand(m,hn,lerp(TMP[0],TM3[0],cov),lerp(TMP[1],TM3[1],cov),lerp(TMP[2],TM3[2],cov),16); if(hn===0) L=true; else R=true; } }
     if(!L){ if(T0<1.2||walk>0.5&&T0<PL.ta){ loc(m,0.05,-0.30,-0.46,TMP); } else if(fgt>0.5){ loc(m,0.30,-0.17,0.0-0.12*tir,TMP); } else loc(m,0.30,-0.22,-0.18,TMP); setHand(m,0,TMP[0],TMP[1],TMP[2],fgt>0.5?14:9); }
     if(!R){ if(T0<1.2||walk>0.5&&T0<PL.ta) loc(m,0.05,0.30,-0.46,TMP); else if(fgt>0.5) loc(m,0.30,0.17,0.02-0.12*tir,TMP); else loc(m,0.28,0.22,-0.18,TMP); setHand(m,1,TMP[0],TMP[1],TMP[2],fgt>0.5?14:9); }
     void dt; void ro; }
@@ -206,7 +208,7 @@ export function createFight(o){
     let lean=0.05+0.20*fight+0.06*Math.sin(T*2.9+k), twist=0, hy=0, hq=0, crouch=0.12*fight;
     for(let n=0;n<PL.blows.length;n++){ const w=PL.blows[n];
       if(w.who===r){ const u=T-w.t; if(u>-0.25&&u<0.5){ lean+=0.22*Math.exp(-(u*u)/0.05); twist+=(w.hand?-1:1)*0.95*Math.exp(-((u-0.05)*(u-0.05))/0.03); } }
-      else if(w.land===1||w.land===2){ const u=T-w.t-0.02; if(u>0&&u<0.9){ const e=Math.exp(-u*5.2)*Math.sin(u*PI/0.9+0.5); if(w.land===2) lean+=0.28*e; else lean-=0.30*e; const sn=Math.exp(-u*7); if(w.land===1){ if(w.kind==="hook") hy+=(w.hand?1:-1)*0.80*sn; else if(w.kind==="down"){ hq+=0.25*sn; hy+=(w.hand?-1:1)*(dn>0.5?1.0:0.35)*sn; }   /* (on the dirt his face is turned 40 to 60 degrees aside at every hit) */ else { hq-=0.45*sn; hy+=0.55*sn*(w.hand?1:-1); } } else hq+=0.15*sn; } }
+      else if(w.land===1||w.land===2){ const u=T-w.t-0.02; if(u>0&&u<0.9){ const e=Math.exp(-u*5.2)*Math.sin(u*PI/0.9+0.5); if(w.land===2) lean+=0.28*e; else lean-=0.30*e; const sn=Math.exp(-u*7), sh=u<0.08?u/0.08:u<0.23?1:Math.exp(-(u-0.23)*6); if(w.land===1){ if(w.kind==="hook") hy+=(w.hand?1:-1)*0.80*sh; else if(w.kind==="down"){ hq+=0.25*sn; hy+=(w.hand?-1:1)*(dn>0.5?1.0:0.35)*sn; }   /* (on the dirt his face is turned 40 to 60 degrees aside at every hit) */ else { hq-=0.45*sn; hy+=0.80*sh*(w.hand?1:-1); } }   /* (the art director 4: the head 45 degrees aside within 0.08 s, held 0.15 s, then back) */ else hq+=0.15*sn; } }
       else if(w.land===3){ const u=T-w.t-0.05; if(u>0&&u<0.6) lean-=0.05*Math.exp(-u*5); }
       else { const u=T-w.t-0.12; if(u>0&&u<0.6) lean-=0.08*Math.exp(-u*5); } }
     for(let n=0;n<PL.shove.length;n++){ const w=PL.shove[n]; if(w[1]===r){ const u=T-w[0]; if(u>-0.1&&u<0.5) lean+=0.18*Math.exp(-((u-0.1)*(u-0.1))/0.03); } else { const u=T-w[0]-0.12; if(u>0&&u<0.9) lean-=0.34*Math.exp(-u*3.4)*Math.sin(u*PI/0.9+0.4); } }
