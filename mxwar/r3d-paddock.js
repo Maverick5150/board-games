@@ -16,7 +16,7 @@ export function stadiumPits(root,o){
   const C=o&&o.C; if(!C||!C.N||!o.plane||!o.hf) return null;
   const look=o.look||{}, lo=!!o.lo, yr=look.year||2025, R=rngf(9137+(yr%89)), free=o.free||(()=>true);
   /* the ground: the infield's own triangles (a PlaneGeometry's grid at hf - 0.15), so a wheel stands on it, never above it */
-  const [px,pz,PW,PD,nx,nz]=o.plane, sx=PW/nx, sz=PD/nz, X0=px-PW/2, Z0=pz-PD/2, hv=(i,j)=>o.hf(X0+i*sx,Z0+j*sz)-0.15;
+  const [px,pz,PW,PD,nx,nz]=o.plane, sx=PW/nx, sz=PD/nz, X0=px-PW/2, Z0=pz-PD/2, HG=new Float32Array((nx+1)*(nz+1)), hv=(i,j)=>HG[j*(nx+1)+i]; for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++) HG[j*(nx+1)+i]=o.hf(X0+i*sx,Z0+j*sz)-0.15;
   const gy=(x,z)=>{ const fx=(x-X0)/sx, fz=(z-Z0)/sz, i=Math.max(0,Math.min(nx-1,Math.floor(fx))), j=Math.max(0,Math.min(nz-1,Math.floor(fz))), u=fx-i, v=fz-j;
     return u+v<=1?hv(i,j)+u*(hv(i+1,j)-hv(i,j))+v*(hv(i,j+1)-hv(i,j)):hv(i+1,j+1)+(1-u)*(hv(i,j+1)-hv(i+1,j+1))+(1-v)*(hv(i+1,j)-hv(i+1,j+1)); };
   const y=(x,z)=>gy(x,z)-0.02, yL=(x,z,hl)=>Math.min(gy(x-hl,z),gy(x,z),gy(x+hl,z))-0.02;   /* (a long thing stands on the lowest of its feet) */
@@ -24,6 +24,10 @@ export function stadiumPits(root,o){
      other; where the start straight reaches out toward it, free() leaves that slot empty */
   let zt=-1e9, xa=1e9, xb=-1e9; for(let i=0;i<C.N;i++){ zt=Math.max(zt,C.z[i]+C.hw[i]); xa=Math.min(xa,C.x[i]); xb=Math.max(xb,C.x[i]); }
   const zF=zt+42, z1=zF+5.6, z2=z1+13.5, step=25.4, nS=Math.max(3,Math.floor((xb-xa-8)/step)), x0=(xa+xb)/2-(nS-1)*step/2, ok=(x,z,hl,hw)=>free(x-hl,z,hw)&&free(x,z,hw)&&free(x+hl,z,hw);
+  /* the paddock stands on a level lot: the infield's corners under it (and one cell round) at their mean height, written back into the infield (o.geo), so no shadow or floor sinks into the grass */
+  { const i0=Math.max(0,Math.floor((xa-24-X0)/sx)), i1=Math.min(nx,Math.ceil((xb+24-X0)/sx)), j0=Math.max(0,Math.floor((zF-12-Z0)/sz)), j1=Math.min(nz,Math.ceil((z2+14-Z0)/sz)); let sm=0, nm=0;
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ sm+=HG[j*(nx+1)+i]; nm++; } const y0=nm?sm/nm:0, PA=o.geo&&o.geo.attributes.position;
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const k=j*(nx+1)+i; HG[k]=y0; if(PA&&k<PA.count) PA.setY(k,y0); } if(PA){ PA.needsUpdate=true; o.geo.computeVertexNormals(); } }
   const folk=[]; let nd=0;
   const built=paddock(look,lo,(S,K)=>{
     const nP=lo?2:3;   /* (the privateers' slots at each end of the line) */
