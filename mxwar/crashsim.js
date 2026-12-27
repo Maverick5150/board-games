@@ -40,6 +40,8 @@ export const BALLS=[[HEA,0.008,0.132,0,0.146,0.9,"helmet"],[HEA,0.125,0.050,0,0.
   [FAL,0,0,0,0.054,1,"elbow"],[FAL,0,-0.340,0,0.046,1.05,"hand"],[FAR,0,0,0,0.054,1,"elbow"],[FAR,0,-0.340,0,0.046,1.05,"hand"],
   [THL,0,-0.200,0,0.086,1,"thigh"],[SHL,0.004,0,0,0.080,1,"knee"],[SHL,-0.055,-0.495,0,0.042,1.05,"foot"],[SHL,0.165,-0.500,0,0.032,1.05,"foot"],
   [THR,0,-0.200,0,0.086,1,"thigh"],[SHR,0.004,0,0,0.080,1,"knee"],[SHR,-0.055,-0.495,0,0.042,1.05,"foot"],[SHR,0.165,-0.500,0,0.032,1.05,"foot"]];
+/* (what a ball on the dirt carries: a forearm that stands on its elbow, a shin on its knee is not carried by it: the elbow carries the upper arm, the knee the thigh) */
+const SUP=new Int32Array([HEA,HEA,CHE,CHE,CHE,CHE,PEL,PEL,UAL,FAL,UAR,FAR,THL,THL,SHL,SHL,THR,THR,SHR,SHR]);
 const NS=BALLS.length, SBD=new Int32Array(NS), SLC=new Float64Array(NS*3), SRD=new Float64Array(NS), SMU=new Float64Array(NS);
 BALLS.forEach((s,i)=>{ SBD[i]=s[0]; for(let k=0;k<3;k++) SLC[i*3+k]=s[1+k]-COM[s[0]][k]; SRD[i]=s[4]; SMU[i]=s[5]; });
 /* limbs that must not go through the body or each other: pairs of balls (index, index, least distance) */
@@ -48,7 +50,7 @@ const PAIR0=[[9,4,0.165],[9,5,0.165],[11,4,0.165],[11,5,0.165],[9,6,0.160],[11,7
 const BOX=[[-0.06,0.63,0,0.44,0.30,0.125],[-0.74,0.955,0,0.26,0.055,0.085],[0.46,0.88,0,0.15,0.30,0.125]], WHL=[[0.74,0.34],[-0.74,0.34]], BAR=[0.24,1.21,0.40,0.028];
 /* the poses his muscles pull towards: [back bent forward, neck, shoulder forward, out, turned in, elbow, hip forward, out, knee] (degrees) */
 const POSE={brace:[4,-4,92,30,14,38,48,14,56],tuck:[40,36,62,14,34,104,92,12,104],loose:[10,8,24,34,20,36,24,15,32]};
-const KP=[130,130,26,40,15,40,15,95,42,95,42], KSP=[130,24,38,14,38,14,95,42,95,42], KDP=[9,1.5,1.7,0.55,1.7,0.55,5.5,2.2,5.5,2.2];
+const KP=[130,130,26,40,15,40,15,95,42,95,42], KSP=[130,64,38,14,38,14,95,42,95,42], KDP=[9,2.6,1.7,0.55,1.7,0.55,5.5,2.2,5.5,2.2];   /* (the neck, 2026-12-27: a rider who falls holds his head up: his shoulder meets the dirt first, not his helmet) */
 
 /* ---------------- small quaternion helpers on flat arrays (x y z w) ---------------- */
 function qset(q,k,x,y,z,w){ q[k]=x; q[k+1]=y; q[k+2]=z; q[k+3]=w; }
@@ -69,7 +71,7 @@ export function newSim(){
   return {p:new Float64Array(NB*3),q:new Float64Array(NB*4),v:new Float64Array(NB*3),w:new Float64Array(NB*3),pp:new Float64Array(NB*3),pq:new Float64Array(NB*4),Iw:new Float64Array(NB*6),tq:new Float64Array(NB*3),
     gp:new Float64Array(NS*6),ln:new Float64Array(NS),cr:new Float64Array(NS*3),vn:new Float64Array(NS),cn:new Float64Array(NS*3),free:new Uint8Array(NS*6),near:new Uint8Array(NS),hit:new Uint8Array(NS),lastHit:new Float64Array(NS),
     b0:new Float64Array(7),b1:new Float64Array(7),bk:new Float64Array(7),bv:new Float64Array(7),bc:new Float64Array(NS*3),br:0,sp0:0,dd:new Float64Array(3),tT:new Float64Array(NJT*4*3),kT:new Float64Array(3),
-    tab:new Float32Array(n*NJ),n:n,i:0,done:false,rest:0,env:null,t:0,log:[],hold:[null,null,null,null]};
+    tab:new Float32Array(n*NJ),n:n,i:0,done:false,rest:0,env:null,t:0,log:[],hold:[null,null,null,null],gc:new Uint8Array(NB),gn:new Uint8Array(NB)};
 }
 /* the turns the muscles want for a pose (relative to the parent part), a little different for every fall (r = 6 stable numbers 0..1) */
 function poseT(S,slot,a,r){
@@ -83,7 +85,7 @@ function poseT(S,slot,a,r){
 /* start a fall. env = {J: the drawn joints now (this file's frame), V: [vx, vy, vz] the speed he has, kick: {t0, t1 (s), dv: [x, y, z] (m/s more), dw: [x, y, z] (rad/s more)}, let: [when the left, the right hand, the left, the right boot let go (s)], ground(x, z) -> y,
    bike(t, o) -> o = [x, y, z, qx, qy, qz, qw], X, Z: where he should come to rest, wall: how far out he may go, r: 6 stable numbers, near(x, z, o) -> blocks (r3d-crash.js), boxes: other fallen bikes and riders [x, z, radius, height]...} */
 export function simStart(S,env){
-  const J=env.J, p=S.p, q=S.q, v=S.v, w=S.w; S.env=env; S.i=0; S.t=0; S.done=false; S.rest=0; S.log.length=0; S.calm=0; S.first=-1; S.br=0; S.sp0=0; S.touch=0; S.still=0; S.vm=9; S.low=1; S.mu=0.8; S.tone=1; S.pose=0; S.slow=0; S.land=0; S.maxT=clamp(env.maxT||4.2,2,TMAX-0.05);
+  const J=env.J, p=S.p, q=S.q, v=S.v, w=S.w; S.env=env; S.i=0; S.t=0; S.done=false; S.rest=0; S.log.length=0; S.calm=0; S.first=-1; S.br=0; S.sp0=0; S.touch=0; S.still=0; S.vm=9; S.low=1; S.mu=0.8; S.tone=1; S.pose=0; S.slow=0; S.land=0; S.maxT=clamp(env.maxT||4.2,2,TMAX-0.05); S.aimS=env.aimY!=null?0:2; S.aimN=0;
   const setB=(b,jx,jy,jz)=>{ rot(q,b*4,COM[b][0],COM[b][1],COM[b][2],0); p[b*3]=jx+O[0]; p[b*3+1]=jy+O[1]; p[b*3+2]=jz+O[2]; };
   for(let k=0;k<4;k++){ q[k]=J[3+k]; q[4+k]=J[10+k]; q[8+k]=J[14+k]; }
   setB(PEL,J[0],J[1],J[2]);
@@ -97,7 +99,7 @@ export function simStart(S,env){
   poseT(S,0,POSE.brace,env.r); poseT(S,1,POSE.tuck,env.r); poseT(S,2,POSE.loose,env.r);
   /* (he starts with the muscles of a rider: the pose he has is held until he is thrown) */
   if(!S.t0) S.t0=new Float64Array(NJT*4); for(let j=0;j<NJT;j++) relq(q,JA[j]*4,JB[j]*4,S.t0,j*4);
-  S.hit.fill(0); S.gp.fill(-1e9); S.lastHit.fill(-9); S.free.fill(0); S.ln.fill(0);
+  S.hit.fill(0); S.gc.fill(1); S.gn.fill(0); S.gp.fill(-1e9); S.lastHit.fill(-9); S.free.fill(0); S.ln.fill(0);
   env.bike(0,S.b1); S.b0.set(S.b1); S.holdOn=[true,true,true,true];
   /* what of him is inside the bike now (he sits on it, his knees on the tank) does not collide with that part of it until it has been clear of it once */
   S.bk.set(S.b1); centres(S); for(let i=0;i<NS;i++){ bikeSee(S,i); for(let k=0;k<6;k++) S.free[i*6+k]=bikeHit(k,SRD[i]+0.05)>0?1:0; }
@@ -148,6 +150,10 @@ function tick(S){
   /* how fast he is as a whole, where he is */
   let mx=0,my=0,mz=0,cx=0,cy=0,cz=0,mt=0; for(let b=0;b<NB;b++){ const m=MASS[b]; mx+=v[b*3]*m; my+=v[b*3+1]*m; mz+=v[b*3+2]*m; cx+=p[b*3]*m; cy+=p[b*3+1]*m; cz+=p[b*3+2]*m; mt+=m; } mx/=mt; my/=mt; mz/=mt; cx/=mt; cy/=mt; cz/=mt; S.cx=cx; S.cz=cz;
   const sp=Math.hypot(mx,mz);
+  /* 2026-12-27 (the owner: "falls that look like falls"): HE TURNS IN THE AIR TO MEET THE DIRT. From the moment his last hand leaves the bars until he touches, how far his trunk will have turned when he meets the dirt is looked at every tick from how it turns now and how long he will
+     still fly; what is more (or less) than the kind's own aim (env.aimY: how high his back's way up is then: 0 flat, below 0 the head lower than the hips) his arms and legs take away, a little a tick (at most 14 rad/s2: a man who throws his arms out). So a man thrown over the front dives
+     in with his hands out, a highside lands on its side: never on the helmet with the boots in the sky */
+  if(S.aimS===0){ if(S.first>=0) S.aimS=2; else if(!S.holdOn[0]&&!S.holdOn[1]&&t0>=E.kick.t1) aim(S,cx,cy,cz,my); }
   const K=E.kick;
   /* (the bike moves its own way and never feels him: what it pushes him with is held to what a thrown rider can have: never faster ahead than he came, never higher than the kind of fall throws him) */
   if(S.first<0&&t0<0.75){ const ex=mx-E.vmax, ey=my-E.umax; const ez=t0>K.t1?clamp(clamp((E.Z-cz)/0.8,-3.2,3.2)-mz,-1.6,1.6)*0.09:0; for(let b=0;b<NB;b++){ if(ex>0) v[b*3]-=ex*0.4; if(ey>0) v[b*3+1]-=ey*0.4; v[b*3+2]+=ez; } }
@@ -160,7 +166,7 @@ function tick(S){
   let k0=1-th, k1=th*(1-Math.max(cu,lo)), k2=th*cu*(1-lo), k3=th*lo; const ks=k0+k1+k2+k3||1; k0/=ks; k1/=ks; k2/=ks; k3/=ks;
   const slack=hitT<0?0:1-sst(0.6,2.2,sp); S.tone=(k0*1.5+k1*0.75+k2*0.95+k3*0.42)*(1-0.86*slack); const tone=S.tone, dmp=1+1.6*k3+2.2*slack;
   /* coming to rest: the last of the movement is taken out softly */
-  if(hitT>0.45&&sp<0.8) S.slow+=DT; else S.slow=Math.max(0,S.slow-DT*2); /* (only a body that really lies: hips and chest down on the dirt; one that stands on its knees or leans on an arm gives way first) */ const lies=S.low<0.26; if(lies&&S.slow>0.15&&S.vm<0.30) S.still+=DT; else S.still=Math.max(0,S.still-DT*3); const sl2=sst(0.05,0.45,S.still); const late=sst(S.maxT-1.3,S.maxT-0.3,t0), dg=Math.exp(-H*(0.05+(lies?3.2:0.4)*sst(0.05,0.6,S.slow)+(5+22*late)*late*late+34*sl2)), brk=S.touch>0&&sp>0.05?S.br*H/sp:0, dgw=Math.exp(-H*(0.25+(lies?5:0.8)*sst(0.05,0.6,S.slow)+(6+22*late)*late*late+34*sl2+(S.touch>0?S.br*0.30:0)));   /* (S.touch: a ball of his trunk or his knees was on the dirt in the last tick) */ let touch=0;
+  if(hitT>0.45&&sp<0.8) S.slow+=DT; else S.slow=Math.max(0,S.slow-DT*2); /* (only a body that really lies: hips and chest down on the dirt; one that stands on its knees or leans on an arm gives way first) */ const lies=S.low<0.26; if(lies&&S.slow>0.15&&S.vm<0.30) S.still+=DT; else S.still=Math.max(0,S.still-DT*3); const sl2=sst(0.05,0.45,S.still); const late=sst(S.maxT-1.3,S.maxT-0.3,t0), dg=Math.exp(-H*(0.05+(lies?3.2:0.4)*sst(0.05,0.6,S.slow)+(5+22*late)*late*late+34*sl2)), brk=S.touch>0&&sp>0.05?S.br*H/sp:0, dgw=Math.exp(-H*(0.25+(lies?5:0.8)*sst(0.05,0.6,S.slow)+(6+22*late)*late*late+34*sl2+(S.touch>0?S.br*0.30:0))), dgF=Math.exp(-H*(0.05+(5+22*late)*late*late)), dgwF=Math.exp(-H*(0.25+(6+22*late)*late*late));   /* (dgF, dgwF, 2026-12-27: an arm or a leg that rests on nothing, neither the dirt nor the bike, is not held up by the drag that brings him to rest: it falls (a leg stood straight up for seconds) */ const gc=S.gc, gn=S.gn; gn.fill(0);   /* (S.touch: a ball of his trunk or his knees was on the dirt in the last tick) */ let touch=0;
   for(let s=0;s<SUB;s++){
     const t=t0+s*H, u=(s+1)/SUB, odd=s&1;
     /* the muscles' pull and the joints' own drag (worked out every second step) */
@@ -176,7 +182,7 @@ function tick(S){
         Iw[m]=xx*xx*a+xy*xy*c+xz*xz*d; Iw[m+1]=xx*yx*a+xy*yy*c+xz*yz*d; Iw[m+2]=xx*zx*a+xy*zy*c+xz*zz*d; Iw[m+3]=yx*yx*a+yy*yy*c+yz*yz*d; Iw[m+4]=yx*zx*a+yy*zy*c+yz*zz*d; Iw[m+5]=zx*zx*a+zy*zy*c+zz*zz*d; }
       v[i+1]-=G*H; if(kk>0){ const rx=p[i]-cx, ry=p[i+1]-cy, rz=p[i+2]-cz, dw=K.dw, dv=K.dv; v[i]+=(dv[0]+dw[1]*rz-dw[2]*ry)*kk; v[i+1]+=(dv[1]+dw[2]*rx-dw[0]*rz)*kk; v[i+2]+=(dv[2]+dw[0]*ry-dw[1]*rx)*kk; w[i]+=dw[0]*kk; w[i+1]+=dw[1]*kk; w[i+2]+=dw[2]*kk; }
       { const tx=tq[i], ty=tq[i+1], tz=tq[i+2]; w[i]+=(Iw[m]*tx+Iw[m+1]*ty+Iw[m+2]*tz)*H; w[i+1]+=(Iw[m+1]*tx+Iw[m+3]*ty+Iw[m+4]*tz)*H; w[i+2]+=(Iw[m+2]*tx+Iw[m+4]*ty+Iw[m+5]*tz)*H; }
-      if(brk>0){ v[i]-=mx*brk; v[i+2]-=mz*brk; } v[i]*=dg; v[i+2]*=dg; if(v[i+1]>0) v[i+1]*=dg; { let wl=w[i]*w[i]+w[i+1]*w[i+1]+w[i+2]*w[i+2]; const f=wl>900?30/Math.sqrt(wl)*dgw:dgw; w[i]*=f; w[i+1]*=f; w[i+2]*=f; }
+      const fr=b>2&&!gc[b], d1=fr?dgF:dg, d2=fr?dgwF:dgw; if(brk>0){ v[i]-=mx*brk; v[i+2]-=mz*brk; } v[i]*=d1; v[i+2]*=d1; if(v[i+1]>0) v[i+1]*=d1; { let wl=w[i]*w[i]+w[i+1]*w[i+1]+w[i+2]*w[i+2]; const f=wl>900?30/Math.sqrt(wl)*d2:d2; w[i]*=f; w[i+1]*=f; w[i+2]*=f; }
       pp[i]=p[i]; pp[i+1]=p[i+1]; pp[i+2]=p[i+2]; pq[k]=q[k]; pq[k+1]=q[k+1]; pq[k+2]=q[k+2]; pq[k+3]=q[k+3];
       p[i]+=v[i]*H; p[i+1]+=v[i+1]*H; p[i+2]+=v[i+2]*H;
       { const ax=w[i]*H*0.5, ay=w[i+1]*H*0.5, az=w[i+2]*H*0.5, x=q[k], y=q[k+1], z=q[k+2], ww=q[k+3], nx=x+ax*ww+ay*z-az*y, ny=y-ax*z+ay*ww+az*x, nzz=z+ax*y-ay*x+az*ww, nw=ww-ax*x-ay*y-az*z, l=1/Math.sqrt(nx*nx+ny*ny+nzz*nzz+nw*nw); q[k]=nx*l; q[k+1]=ny*l; q[k+2]=nzz*l; q[k+3]=nw*l; } }
@@ -206,14 +212,14 @@ function tick(S){
     /* the bike's body against his (soft, at most 5 m/s: he is never shot away by it) */
     if(anyNear&&!odd){ const B=S.bk; for(let i=0;i<NS;i++){ if(!S.near[i]) continue; const b=SBD[i], b3=b*3, r=SRD[i]; bikeSee(S,i); if(O[9]>1.30||O[9]<-1.30||O[10]>1.45||O[10]<-0.2||O[11]>0.62||O[11]<-0.62) { for(let k=0;k<6;k++) S.free[i*6+k]=0; continue; }
       for(let k=0;k<6;k++){ const fr=S.free[i*6+k], pen=bikeHit(k,fr?r+0.012:r); if(fr){ if(!(pen>0)||t>0.55||S.first>=0&&t0-S.first>0.1) S.free[i*6+k]=0; continue; } if(!(pen>0)) continue;
-        const nx0=O[12], ny0=O[13], nz0=O[14], t1=2*(B[4]*nz0-B[5]*ny0), t2=2*(B[5]*nx0-B[3]*nz0), t3=2*(B[3]*ny0-B[4]*nx0), nx=nx0+B[6]*t1+B[4]*t3-B[5]*t2, ny=ny0+B[6]*t2+B[5]*t1-B[3]*t3, nzz=nz0+B[6]*t3+B[3]*t2-B[4]*t1, rx=bc[i*3]-p[b3]-nx*r, ry=bc[i*3+1]-p[b3+1]-ny*r, rz=bc[i*3+2]-p[b3+2]-nzz*r, L=Math.min(Math.min(pen,9*H)/(wAt(S,b,nx,ny,nzz,rx,ry,rz)+1e-6/(H*H)),2600*H*H); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); } } }
+        const nx0=O[12], ny0=O[13], nz0=O[14], t1=2*(B[4]*nz0-B[5]*ny0), t2=2*(B[5]*nx0-B[3]*nz0), t3=2*(B[3]*ny0-B[4]*nx0), nx=nx0+B[6]*t1+B[4]*t3-B[5]*t2, ny=ny0+B[6]*t2+B[5]*t1-B[3]*t3, nzz=nz0+B[6]*t3+B[3]*t2-B[4]*t1, rx=bc[i*3]-p[b3]-nx*r, ry=bc[i*3+1]-p[b3+1]-ny*r, rz=bc[i*3+2]-p[b3+2]-nzz*r, L=Math.min(Math.min(pen,9*H)/(wAt(S,b,nx,ny,nzz,rx,ry,rz)+1e-6/(H*H)),2600*H*H); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; } } }
     /* other things in the way: blocks beside the track, riders and bikes that lie there (posts: x, z, radius, top, a block?, struck?, from when it is there) */
     if(E.posts&&!odd) for(let n=0;n<E.posts.length;n++){ const Q=E.posts[n], far=Q[2]+1.2; if(Q[6]>t) continue;   /* (not there yet: another one's bike that is still sliding) */ if(Math.abs(cx-Q[0])>far||Math.abs(cz-Q[1])>far) continue; for(let i=0;i<NS;i++){ const b=SBD[i], b3=b*3, dx=bc[i*3]-Q[0], dz=bc[i*3+2]-Q[1], R=Q[2]+SRD[i], d=Math.sqrt(dx*dx+dz*dz), y=bc[i*3+1]-SRD[i]; if(d>=R||d<1e-6||y>Q[3]) continue;
-        const up=Q[3]-y, side=R-d; let nx=dx/d, ny=0, nzz=dz/d, pen=side; if(up<side){ nx=0; ny=1; nzz=0; pen=up; } const rx=bc[i*3]-p[b3], ry=bc[i*3+1]-p[b3+1], rz=bc[i*3+2]-p[b3+2], L=Math.min(pen,(Q[6]>0?2.5:8)*H)/wAt(S,b,nx,ny,nzz,rx,ry,rz); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); if(Q[4]&&!Q[5]){ Q[5]=1; S.log.push({t:t,part:"block",i:n,v:sp,x:bc[i*3],z:bc[i*3+2],vx:v[b3],vz:v[b3+2]}); } } }
+        const up=Q[3]-y, side=R-d; let nx=dx/d, ny=0, nzz=dz/d, pen=side; if(up<side){ nx=0; ny=1; nzz=0; pen=up; } const rx=bc[i*3]-p[b3], ry=bc[i*3+1]-p[b3+1], rz=bc[i*3+2]-p[b3+2], L=Math.min(pen,(Q[6]>0?2.5:8)*H)/wAt(S,b,nx,ny,nzz,rx,ry,rz); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; if(Q[4]&&!Q[5]){ Q[5]=1; S.log.push({t:t,part:"block",i:n,v:sp,x:bc[i*3],z:bc[i*3+2],vx:v[b3],vz:v[b3+2]}); } } }
     /* the dirt (last: nothing of him is ever under it), with the grip of a slow contact */
     let down=0;
     for(let i=0;i<NS;i++){ const b=SBD[i], b3=b*3, g=i*6, r=SRD[i], nx=gp[g+3], ny=gp[g+4], nzz=gp[g+5]; ln[i]=0; if((bc[i*3]-gp[g])*nx+(bc[i*3+1]-gp[g+1])*ny+(bc[i*3+2]-gp[g+2])*nzz>r+0.03) continue;
-      rot(q,b*4,SLC[i*3],SLC[i*3+1],SLC[i*3+2],0); const pen=r-((p[b3]+O[0]-gp[g])*nx+(p[b3+1]+O[1]-gp[g+1])*ny+(p[b3+2]+O[2]-gp[g+2])*nzz); if(!(pen>0)) continue; down++; if(i<9||i===10||i===12||i===13||i===16||i===17) touch=1;
+      rot(q,b*4,SLC[i*3],SLC[i*3+1],SLC[i*3+2],0); const pen=r-((p[b3]+O[0]-gp[g])*nx+(p[b3+1]+O[1]-gp[g+1])*ny+(p[b3+2]+O[2]-gp[g+2])*nzz); if(!(pen>0)) continue; down++; gn[SUP[i]]=1; if(i<9||i===10||i===12||i===13||i===16||i===17) touch=1;
       const rx=O[0]-nx*r, ry=O[1]-ny*r, rz=O[2]-nzz*r;
       { const vx=v[b3]+w[b3+1]*rz-w[b3+2]*ry, vy=v[b3+1]+w[b3+2]*rx-w[b3]*rz, vz=v[b3+2]+w[b3]*ry-w[b3+1]*rx; S.vn[i]=vx*nx+vy*ny+vz*nzz; }
       const L=pen/wAt(S,b,nx,ny,nzz,rx,ry,rz); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); ln[i]=L; S.cr[i*3]=rx; S.cr[i*3+1]=ry; S.cr[i*3+2]=rz;
@@ -230,13 +236,21 @@ function tick(S){
       v[b3]+=ix*IMS[b]; v[b3+1]+=iy*IMS[b]; v[b3+2]+=iz*IMS[b]; { const m=b*6, tx=ry*iz-rz*iy, ty=rz*ix-rx*iz, tz=rx*iy-ry*ix; w[b3]+=Iw[m]*tx+Iw[m+1]*ty+Iw[m+2]*tz; w[b3+1]+=Iw[m+1]*tx+Iw[m+3]*ty+Iw[m+4]*tz; w[b3+2]+=Iw[m+2]*tx+Iw[m+4]*ty+Iw[m+5]*tz; } }
     if(down&&S.first<0&&t>K.t0+0.04) for(let i=0;i<NS;i++) if(ln[i]>0&&(i<9||i===10||t>K.t1+0.05)){ S.first=t; break; }   /* (a boot that drags does not count while he is still on the bike) */
   }
-  S.t=t0+DT; S.i++; S.touch=touch;
+  S.t=t0+DT; S.i++; S.touch=touch; for(let b=0;b<NB;b++) gc[b]=gn[b]; for(let j=2;j<NJT;j++) if(gn[JB[j]]) gc[JA[j]]=1;
   /* is he still? */
   let vm=0; for(let b=0;b<NB;b++){ const i=b*3, a=Math.abs(v[i])+Math.abs(v[i+1])+Math.abs(v[i+2]); if(a>vm) vm=a; } S.vm=vm;
   if(hitT>0.3&&vm<0.12&&S.still>0.12) S.calm++; else S.calm=0;
   write(S);
   if(S.calm>=9||S.t>=S.maxT-DT*0.5){ S.done=true; S.rest=S.t; }
 }
+/* the turn in the air (above): his trunk's turn now (pelvis and chest) about the horizontal axis n it tilts about, his back's way up u, the time until he meets the dirt (his middle comes down to 0.55 m over it: his hands or a shoulder are there first): the angle ph about n (-PI .. PI) that brings u's height to
+   the aim then; the whole body's turn is changed by a little of what that asks (a turn of all of him about his middle: what he does with his arms and legs) */
+function aim(S,cx,cy,cz,my){ const E=S.env, p=S.p, v=S.v, w=S.w, q=S.q, m0=MASS[PEL], m1=MASS[CHE], ox=(w[0]*m0+w[3]*m1)/(m0+m1), oz=(w[2]*m0+w[5]*m1)/(m0+m1); let nx=ox, nz=oz, l=Math.hypot(nx,nz);
+  if(l<0.4){ const d=E.kick.dw, k=Math.hypot(d[0],d[2]); if(k<1e-3) return; nx=d[0]/k; nz=d[2]/k; l=ox*nx+oz*nz; } else { nx/=l; nz/=l; }
+  E.dirt(cx,cz,S.dd); const h=cy-S.dd[0]-0.55, tr=(my+Math.sqrt(Math.max(0,my*my+2*G*Math.max(0,h))))/G; if(tr<0.10) return;
+  rot(q,4,0,1,0,0); const ux=O[0], uy=O[1], uz=O[2], b=nz*ux-nx*uz, R=Math.max(1e-3,Math.hypot(uy,b)), d=Math.atan2(b,uy), e=Math.acos(clamp(E.aimY/R,-1,1)); let ph=d+e; if(ph<0) ph+=2*PI; { let p2=d-e; while(p2<0) p2+=2*PI; if(p2<ph) ph=p2; } if(ph>PI) ph-=2*PI;
+  const dl=clamp(clamp(ph/tr,-2,7)-l,-14*DT,14*DT), ax=nx*dl, az=nz*dl; S.aimN+=dl;
+  for(let b2=0;b2<NB;b2++){ const i=b2*3, ry=p[i+1]-cy; v[i]+=-az*ry; v[i+1]+=az*(p[i]-cx)-ax*(p[i+2]-cz); v[i+2]+=ax*ry; w[i]+=ax; w[i+2]+=az; } }
 function fit(T,x,y,z,k,a,b,dirt,d,lo){ for(let e=0;e<2;e++){ const n=k+e*3, h=dirt(T[n],T[n+2],d)+lo-T[n+1]; if(h>0){ T[n+1]+=h; if(!e) T[n+4]+=h*0.5; } }   /* (never under the dirt) */
   for(let e=0;e<2;e++){ const n=k+e*3, l=e?b:a; let dx=T[n]-x, dy=T[n+1]-y, dz=T[n+2]-z; if(!e){ T[k+3]-=T[k]; T[k+4]-=T[k+1]; T[k+5]-=T[k+2]; } const f=l/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1); x+=dx*f; y+=dy*f; z+=dz*f; T[n]=x; T[n+1]=y; T[n+2]=z; if(!e){ T[k+3]+=x; T[k+4]+=y; T[k+5]+=z; } } }
 /* the drawn joints of this moment into the table */
