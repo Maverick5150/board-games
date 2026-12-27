@@ -21,6 +21,7 @@ import {createPhonePost} from "./r3d-phone-post.js";   /* (number 33: the phone'
 import {createShade} from "./r3d-shade.js";
 import {moodOf} from "./r3d-mood.js";
 import * as KEY from "./r3d-key.js";
+import {frameCull} from "./r3d-cull.js";   /* the Fire TV budget: what the lens does not see is not drawn */
 import {createFeet} from "./r3d-feet.js";   /* the spectators' shadows (light and shadow team) */   /* the one key light of a place and its shade (light and shadow team) */   /* the round's hour and weather (light and air team) */
 
 /* THE FILM (number 30 C): the curve of a TV camera for every picture drawn straight to the canvas (the Fire TV; the post chain keeps its own). three.js' ACES crushes the darks and turns bright orange dirt into glowing amber; a broadcast
@@ -118,7 +119,7 @@ export function createLook(renderer,opts){
   renderer.shadowMap.enabled=SHADOWS; renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.setClearColor(0x03040a,1);
   /* the scene and its lights */
-  const scene=new THREE.Scene();
+  const scene=new THREE.Scene(); frameCull(scene);   /* (the Fire TV budget, r3d-cull.js: boxes tested once a picture) */
   const hemi=new THREE.HemisphereLight(0x4f68b0,0x8a5a34,0.9); scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xeef3ff,4.4); sun.position.set(-78,50,36); scene.add(sun); scene.add(sun.target);
   sun.castShadow=SHADOWS; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.025;
@@ -226,7 +227,7 @@ export function createLook(renderer,opts){
       L.post=post; L._mine=post;
     } else if(L.post&&L.post===L._mine){ L.post=null; L._mine=null; }
     /* the stadium's glow sprites are written in HDR units: 2.5x when the chain's bloom is on (the floodlights bloom and star), 1x on the plain frame (no clipped white blobs on the TV tier) */
-    { const gm=L._world&&L._world.ctx&&L._world.ctx.glowMesh; if(gm&&gm.material&&gm.material.uniforms&&gm.material.uniforms.uHdr) gm.material.uniforms.uHdr.value=(wantPost&&F.bloom>0)?2.5:1.8; }   /* (polish, D7: with no bloom chain the halos carry the glow: 1.8x, additive, clipped by the frame) */
+    { const gm=L._world&&L._world.ctx&&L._world.ctx.glowMesh; if(gm&&gm.material&&gm.material.uniforms&&gm.material.uniforms.uHdr) gm.material.uniforms.uHdr.value=(wantPost&&F.bloom>0)?2.5:1.8; if(gm) gm.userData.cutOn=!L.post; }   /* (the Fire TV budget, r3d-cull.js glowFrame: straight into the screen, a glow is drawn only where it adds a level) */   /* (polish, D7: with no bloom chain the halos carry the glow: 1.8x, additive, clipped by the frame) */
     /* the fog */
     if(scene.fog&&L._fogOn) applyFog();
     cssVigOn(!!F.cssVig&&!L.post&&opts.host);

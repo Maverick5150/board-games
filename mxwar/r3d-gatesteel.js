@@ -5,14 +5,17 @@
         (the place's number) on both faces, rubber at the foot; a hinge pipe and two end frames stand under them. When the gate drops they fall FORWARD, flat onto the dirt in front of the front wheels (the same angle as before).
      2. 1980 to 1989: a low galvanised bar of plates without the sticker and without the paint, the same fall. Before 1980: no plates: a RUBBER BAND at the height of the front wheel's hub between two posts, which the
         starter's man lets go and which swings out of the way along the edge of the strip.
-     3. THE STARTER'S STAND: a small steel platform with a ladder and a rail beside the strip, a little ahead of the row, with the starter on it in a vest and a cap, one arm up (parts of the gate's steel: they sink with it).
+     3. THE STARTER'S STAND: a small steel platform with a ladder and a rail beside the strip, a little ahead of the row (parts of the gate's steel: they sink with it). The starter on it is one of the crew
+        (package 9: r3d-crew.js draws him, a jointed man in a vest and a cap who holds the board up and turns to watch the field go; gateNow() tells it where the stand is and what the board does).
      4. THE 30-SECOND BOARD: a red board with a white 30 on a pole in the starter's hand, face to the riders; at "sideways" it is turned edge-on; for the revs and the drop it is down. board(stage) with the booth's stage names
         ("board", "side", anything else = down). No random, nothing allocated per frame (set() and board() only turn two objects).
-   gateSteel(o) -> {plates: Mesh | null (the hinged meshes: the page's pads), statics: [geometry], board: Mesh | null, set(a), stage(name)}
+   gateSteel(o) -> {plates: Mesh | null (the hinged meshes: the page's pads), statics: [geometry], board: Mesh | null, set(a), stage(name), stand: [x, y, z] (the gate's own frame: where the starter's feet are), now: the stage}
+   gateNow() -> the gate built last (r3d-crew.js)
    o = {THREE, util: {paint, merge, xf, lin, canvas, tex}, steelPart (r3d-world.js's baked-shade part), slots, pad, gw, year, hw (the strip's half width), ground(lat) -> metres to the ground under the stand}.
    ES module. */
 const PI=Math.PI;
-let ATLAS=null;
+let ATLAS=null, LAST=null;
+export function gateNow(){ return LAST; }
 /* the plates' art: 8 x 8 cells of 128 x 64 pixels; cell 0 plain worn steel, cell 1 the same with the yellow band, cells 8 to 63 the numbers 1 to 56 on a white sticker */
 function atlas(U,THREE){
   if(ATLAS) return ATLAS; const cw=128, ch=64, c=U.canvas(cw*8,ch*8), x=c.getContext("2d");
@@ -31,7 +34,7 @@ function boardTex(U){ if(BTEX) return BTEX; const c=U.canvas(256,200), x=c.getCo
   x.fillStyle="#f4f1e8"; x.font="900 132px Arial,Helvetica,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("30",128,92); x.font="700 30px Arial,Helvetica,sans-serif"; x.fillText("SECONDS",128,170);
   BTEX=U.tex(c,true); return BTEX; }
 export function gateSteel(o){
-  const THREE=o.THREE, U=o.util, y=o.year|0, slots=o.slots, pad=o.pad, gw=o.gw, steelPart=o.steelPart, lin=U.lin, out={plates:null,statics:[],board:null,set(){},stage(){}};
+  const THREE=o.THREE, U=o.util, y=o.year|0, slots=o.slots, pad=o.pad, gw=o.gw, steelPart=o.steelPart, lin=U.lin, out={plates:null,statics:[],board:null,set(){},stage(){},stand:null,now:""}; LAST=out;
   const box=(w,h,d,x,yy,z,rgb,k)=>steelPart(new THREE.BoxGeometry(w,h,d).translate(x,yy,z),rgb,k||1), steel=lin("#2c2f3a"), dark=lin("#1d1f24"), zinc=lin("#8d9096");
   const band=y>0&&y<1980, low=y>0&&y<1990&&!band;
   /* ---- the plates / the bar / the band ---- */
@@ -67,14 +70,15 @@ export function gateSteel(o){
   S.push(box(1.2,0.07,1.2,xs,hs,zs,zinc,0.95));
   S.push(box(0.04,0.04,1.2,xs-0.58,hs+0.55,zs,steel), box(0.04,0.04,1.2,xs+0.58,hs+0.55,zs,steel), box(1.2,0.04,0.04,xs,hs+0.55,zs+0.58,steel), box(0.04,0.55,0.04,xs-0.58,hs+0.27,zs+0.58,steel), box(0.04,0.55,0.04,xs+0.58,hs+0.27,zs+0.58,steel), box(0.04,0.55,0.04,xs-0.58,hs+0.27,zs-0.58,steel), box(0.04,0.55,0.04,xs+0.58,hs+0.27,zs-0.58,steel));
   S.push(box(0.04,hs+0.3,0.5,xs+0.4,0.5,zs-0.8,steel,0.9).rotateZ(0)); for(let r=0;r<4;r++) S.push(box(0.05,0.04,0.46,xs+0.4+0.02,0.2+r*0.23,zs-0.8,zinc));
-  { const vest=lin("#ee6a10"), skin=lin("#c58f6a"), jeans=lin("#2c3342"), cap=lin("#e8e6e0"), by=hs+0.04;   /* the man: legs, vest, head and cap, the right arm up holding the board's pole */
-    S.push(box(0.15,0.86,0.2,xs-0.02,by+0.43,zs-0.1,jeans), box(0.15,0.86,0.2,xs-0.02,by+0.43,zs+0.1,jeans), box(0.22,0.6,0.46,xs-0.02,by+1.16,zs,vest), box(0.12,0.12,0.2,xs-0.02,by+1.52,zs,skin), box(0.22,0.2,0.22,xs-0.02,by+1.66,zs,skin), box(0.24,0.07,0.24,xs-0.02,by+1.79,zs,cap), box(0.12,0.04,0.2,xs+0.12,by+1.77,zs,cap),
-      box(0.1,0.5,0.1,xs-0.02,by+1.12,zs-0.29,vest), box(0.1,0.56,0.1,xs-0.02,by+1.62,zs+0.31,vest), box(0.09,0.12,0.09,xs-0.02,by+1.95,zs+0.31,skin)); }
+  out.stand=[xs,hs+0.04,zs];   /* (package 9: the man on it is r3d-crew.js's: the box figure that stood here is gone) */
   /* ---- the board: a red 30 on a pole, a hand above the man's head, face to the riders (-x), turned edge-on at "side", down otherwise ---- */
   if(y===0||y>=1972){
-    const grp=new THREE.Group(), pole=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,1.5,5),new THREE.MeshLambertMaterial({color:0x30323a})), bm=new THREE.MeshBasicMaterial({map:boardTex(U),side:THREE.DoubleSide}); bm.userData.keepMaps=true;
-    const bd=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.78),bm); bd.position.set(0,0.95,0); bd.rotation.y=-PI/2;   /* (the plane faces -x: the riders) */
+    const grp=new THREE.Group(), pole=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,1.5,5),new THREE.MeshLambertMaterial({color:0x30323a})), bm=new THREE.MeshBasicMaterial({map:boardTex(U)}); bm.userData.keepMaps=true;
+    /* (package 9) both faces read 30: the back is the same plane turned round (from behind its picture runs the right way), one geometry, no mirrored 03 */
+    const bf=new THREE.PlaneGeometry(1.0,0.78), bb=new THREE.PlaneGeometry(1.0,0.78).rotateY(PI), bg2=new THREE.BufferGeometry(), cat=k=>{ const a=bf.attributes[k].array, b=bb.attributes[k].array, c=new Float32Array(a.length+b.length); c.set(a); c.set(b,a.length); return new THREE.BufferAttribute(c,bf.attributes[k].itemSize); };
+    for(const k of ["position","normal","uv"]) bg2.setAttribute(k,cat(k)); { const i0=Array.from(bf.index.array), n0=bf.attributes.position.count; bg2.setIndex(i0.concat(Array.from(bb.index.array).map(v=>v+n0))); } bf.dispose(); bb.dispose();
+    const bd=new THREE.Mesh(bg2,bm); bd.position.set(0,0.95,0); bd.rotation.y=-PI/2;   /* (the plane faces -x: the riders) */
     pole.position.set(0,0.2,0); grp.add(pole,bd); grp.position.set(xs-0.02,hs+0.04+2.0,zs+0.36); grp.visible=false; grp.frustumCulled=false; out.board=grp;
-    out.stage=function(name){ if(name==="board"){ grp.visible=true; grp.rotation.y=0; } else if(name==="side"){ grp.visible=true; grp.rotation.y=PI/2; } else grp.visible=false; };
+    out.stage=function(name){ out.now=name||""; if(name==="board"){ grp.visible=true; grp.rotation.y=0; } else if(name==="side"){ grp.visible=true; grp.rotation.y=PI/2; } else grp.visible=false; };
   }
   return out; }
