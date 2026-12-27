@@ -29,13 +29,13 @@ const LAND={
  thunder:{arch:"range",x:["snow","oak","stack"],g:0.35,k:1.2,sure:1},
  miller:{arch:"desert",x:["snow","rock"],g:0.05,k:1.1,sure:1},
  washougal:{arch:"fir",x:["mist","green"],g:0.9,k:1.4,sure:1},
- springcreek:{arch:"hardwood",x:["barn","green","mist"],g:0.75,k:1.2,sure:1},
- highpoint:{arch:"hardwood",x:["barn","green"],g:0.7,k:1.3,sure:1},
+ springcreek:{arch:"hardwood",x:["barn","green","mist"],g:0.75,k:1.6,sure:1},
+ highpoint:{arch:"hardwood",x:["barn","green"],g:0.7,k:1.7,sure:1},
  budds:{arch:"farm",x:["barn","green","stack"],g:0.72,k:1,sure:1},
  broome:{arch:"hardwood",x:["barn","green","mist"],g:0.72,k:1.3,sure:1},
  redbud:{arch:"farm",x:["barn","camp"],g:0.75,k:1,sure:1},
  steelcity:{arch:"hardwood",x:["barn","green","stack"],g:0.7,k:1.2,sure:1},
- unadilla:{arch:"hardwood",x:["barn","green","mist"],g:0.75,k:1.3,sure:1},
+ unadilla:{arch:"hardwood",x:["barn","green","mist"],g:0.75,k:1.7,sure:1},
  southwick:{arch:"pineflat",x:["lake"],g:0.5,k:1,sure:1},
  ironman:{arch:"farm",x:["barn","stack"],g:0.78,k:1,sure:1},
  kenworthy:{arch:"farm",x:["barn"],g:0.7,k:1,sure:0},
@@ -52,11 +52,15 @@ const LAND={
  e12:{arch:"southern",x:["barn","mist"],g:0.8,k:1.2,sure:0}, e13:{arch:"range",x:["snow"],g:0.3,k:1.1,sure:0}, e14:{arch:"pineflat",x:[],g:0.6,k:1,sure:0}, e15:{arch:"hardwood",x:["barn"],g:0.7,k:1.1,sure:0},
  e16:{arch:"farm",x:[],g:0.7,k:1,sure:0}, e17:{arch:"golden",x:["oak"],g:0.2,k:1.2,sure:0}
 };
-export function landOf(V,key){ const r=LAND[key]; if(r) return r; const h=V.h[2]; return {arch:h==="peaks"||h==="sierra"?"range":h==="fir"?"fir":h==="dry"?"golden":h==="ridge"?"hardwood":"farm",x:[],g:V.y?0.2:0.7,k:1,sure:0}; }
+/* the grass in the race month: the dry West is green in the winter and spring and straw from June; the East is lush in summer and thin in the cold months (deltas to the place's own g, which is its May-June colour) */
+const DM={dry:[0.7,0.7,0.6,0.35,0,-0.12,-0.16,-0.17,-0.15,-0.1,0.2,0.55],wet:[-0.45,-0.45,-0.35,-0.15,0,0.05,0.08,0.06,-0.05,-0.2,-0.4,-0.45]};
+let MONTH=6; export function setDay(date){ const m=+(String(date||"").slice(5,7)); MONTH=m>=1&&m<=12?m:6; }
+export function landOf(V,key){ let r=LAND[key]; if(!r){ const h=V.h[2]; r={arch:h==="peaks"||h==="sierra"?"range":h==="fir"?"fir":h==="dry"?"golden":h==="ridge"?"hardwood":"farm",x:[],g:V.y?0.2:0.7,k:1,sure:0}; LAND[key]=r; }
+  if(r._m!==MONTH){ const dry=r.arch==="golden"||r.arch==="chaparral"||r.arch==="texas"||r.arch==="desert", d=DM[dry?"dry":"wet"][MONTH-1]*(r.arch==="desert"?0.2:r.arch==="texas"?0.6:1); r._g0=r._g0==null?r.g:r._g0; r.g=clamp(r._g0+d,0,1); r._m=MONTH; } return r; }
 /* the colours of a country (sRGB): [far hill, near hill, tree dark, tree light, the field's straw, the field's green] */
 function palette(V,L){ const g0=hx(V.g[0]), g1=hx(V.g[1]), gr=L.g;
   const straw=mx(hx("#b79a58"),g0,0.25), lush=sat(mx(hx("#4f7a34"),g0,0.4),1.0), grass=mx(straw,lush,gr), dark=mx(hx("#243019"),hx("#3a4a22"),gr);
-  return {grass,straw,lush,dark,lite:mx(grass,hx("#e8dca0"),0.25),hill:mx(grass,g1,0.35),rock:hx("#8a7a68"),fir:hx("#1d2e22"),firL:hx("#2f4a30"),leaf:mx(hx("#3b5a28"),g0,0.3),leafL:mx(hx("#5f8438"),g0,0.2)}; }
+  return {grass,straw,lush,dark,lite:mx(grass,hx("#e8dca0"),0.25),hill:mx(grass,g1,0.35),rock:hx("#76624c"),fir:hx("#1d2e22"),firL:hx("#2f4a30"),leaf:mx(hx("#3b5a28"),g0,0.3),leafL:mx(hx("#5f8438"),g0,0.2)}; }
 
 /* ---------------- the ring ---------------- */
 /* a ridge: a closed curve over 360 degrees from sines of whole turns (it meets itself), 0..1 */
@@ -67,11 +71,11 @@ const smooth=(y,n)=>{ const W=y.length, o=new Float32Array(W); for(let i=0;i<W;i
 /* what each country is made of: layers far to near. h: height of the hills (fraction of the venue's hill height), hz: how much haze lies on it (0 none, 1 gone), tex: how it is covered */
 const ARCH={
  golden:[{h:1.0,hz:0.62,tex:"blue",p:1.5,pw:1.7},{h:0.62,hz:0.40,tex:"gold",p:1.3,pw:1.9},{h:0.36,hz:0.22,tex:"gold",p:1.1,pw:2.1}],
- chaparral:[{h:1.0,hz:0.40,tex:"rockdry",p:1.9,pw:1.2},{h:0.7,hz:0.34,tex:"scrub",p:1.5,pw:1.5},{h:0.4,hz:0.2,tex:"scrub",p:1.2,pw:1.9}],
+ chaparral:[{h:1.0,hz:0.34,tex:"rockdry",p:1.9,pw:1.2},{h:0.7,hz:0.34,tex:"scrub",p:1.5,pw:1.5},{h:0.4,hz:0.2,tex:"scrub",p:1.2,pw:1.9}],
  range:[{h:1.0,hz:0.45,tex:"alpine",p:2.4,pw:1.05},{h:0.55,hz:0.34,tex:"pines",p:1.6,pw:1.4},{h:0.28,hz:0.2,tex:"scrubpine",p:1.2,pw:1.9}],
  desert:[{h:1.0,hz:0.5,tex:"rockdry",p:2.2,pw:1.1},{h:0.55,hz:0.32,tex:"rockdry",p:1.8,pw:1.4},{h:0.2,hz:0.18,tex:"sage",p:1.1,pw:2.0}],
  fir:[{h:1.0,hz:0.55,tex:"fir",p:1.3,pw:1.7},{h:0.7,hz:0.38,tex:"fir",p:1.2,pw:1.9},{h:0.45,hz:0.2,tex:"fir",p:1.1,pw:2.1}],
- hardwood:[{h:1.0,hz:0.55,tex:"leaf",p:1.1,pw:1.8},{h:0.72,hz:0.38,tex:"leaf",p:1.0,pw:2.0},{h:0.45,hz:0.2,tex:"leaf",p:1.0,pw:2.2}],
+ hardwood:[{h:1.0,hz:0.50,tex:"leaf",p:1.1,pw:1.8},{h:0.72,hz:0.38,tex:"leaf",p:1.0,pw:2.0},{h:0.45,hz:0.2,tex:"leaf",p:1.0,pw:2.2}],
  farm:[{h:0.8,hz:0.5,tex:"treeline",p:0.9,pw:2.2},{h:0.5,hz:0.32,tex:"fields",p:0.9,pw:2.4},{h:0.3,hz:0.18,tex:"treeline",p:0.9,pw:2.6}],
  pineflat:[{h:0.8,hz:0.45,tex:"pinewall",p:0.8,pw:2.4},{h:0.55,hz:0.3,tex:"pinewall",p:0.8,pw:2.6}],
  texas:[{h:0.9,hz:0.48,tex:"gold",p:0.9,pw:2.2},{h:0.55,hz:0.3,tex:"postoak",p:0.9,pw:2.5}],
@@ -129,8 +133,10 @@ function texture(c,tex,o){ const {W,H,top,Yp,mpp,rnd}=o, nCol=W, per=o.lo?1:1.5,
     crest(1.4,(x,t0)=>{ if(rnd()<0.55) pine(c,x,t0+3,(5+rnd()*13)*sc0,o.fir,o.firL); });
     break; }
   case"leaf": case"mixed": {
-    each(Math.round(2400*sc0*per),(x,y,d)=>{ const r=(3+rnd()*7)*sc0*(0.6+d*0.6), col=rnd()<0.5?o.leaf:mx(o.leaf,o.dark,0.4); blob(c,x,y,r,r*0.85,col,rnd()<0.6?o.leafL:null); });
-    crest(2,(x,t0)=>{ if(rnd()<0.8){ const r=(2.5+rnd()*5)*sc0; blob(c,x,t0+r*0.25,r,r*0.9,rnd()<0.4?o.dark:o.leaf,o.leafL); } });
+    const tones=[o.leaf,mx(o.leaf,o.dark,0.5),mx(o.leaf,o.lite,0.28),mx(o.leaf,[70,100,110],0.3)];
+    each(Math.round(2600*sc0*per),(x,y,d)=>{ const r=(3+rnd()*8)*sc0*(0.6+d*0.6), col=tones[(rnd()*4)|0]; blob(c,x,y,r,r*0.85,col,rnd()<0.6?o.leafL:null); });
+    for(let n=0;n<Math.round(46*sc0);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), y=t0+(0.25+0.6*rnd())*(H-t0), w=(14+rnd()*60)*sc0, h=2+rnd()*5; c.fillStyle=css(rnd()<0.6?o.lush:o.straw,0.5+0.25*rnd()); c.fillRect(x,y,w,h); c.fillStyle=css(o.dark,0.45); c.fillRect(x,y+h,w,1); }
+    crest(2,(x,t0)=>{ if(rnd()<0.85){ const r=(2.5+rnd()*5.5)*sc0; blob(c,x,t0+r*0.25,r,r*0.9,rnd()<0.4?o.dark:tones[(rnd()*4)|0],o.leafL); } });
     if(tex==="mixed") each(Math.round(260*sc0),(x,y)=>pine(c,x,y+4,(6+rnd()*8)*sc0,o.fir,o.firL));
     break; }
   case"treeline": case"pinewall": case"postoak": {
@@ -185,7 +191,7 @@ export function patch(x,z,key,V,far){ const L=landOf(V,key), g=L.g, s=hashS(key)
 /* ---------------- the far shape of the land: hills the cameras see across the plain (only beyond ~90 m of the dirt: what stands near the lap is untouched) ----------------
    extra height in metres at (x, z), d = distance to the nearest dirt, cs = cosine of the angle to the side where the hills stand */
 const RELIEF={golden:46,chaparral:30,range:22,desert:14,fir:70,hardwood:52,farm:9,pineflat:3,texas:14,southern:40};
-export function relief(x,z,d,key,V,cs){ if(d<90) return 0; const L=landOf(V,key), A=(RELIEF[L.arch]||8)*(L.k||1), s=hashS(key)%97*3.1;
+export function relief(x,z,d,key,V,cs){ if(d<90) return 0; const L=landOf(V,key), A=(RELIEF[L.arch]||8)*(0.6+0.4*(L.k||1)), s=hashS(key)%97*3.1;
   const e=sstep(90,430,d), dir=0.42+0.58*sstep(-0.35,0.55,cs);
   const a=fbm(x/540+s,z/540+4,3), b=fbm(x/230+s*0.7,z/230+9,3), r=1-Math.abs(2*fbm(x/330+3,z/330+s,3)-1);
   const h=(a-0.45)*1.6+(b-0.45)*0.55+(L.arch==="fir"||L.arch==="hardwood"?r*0.35:0);
