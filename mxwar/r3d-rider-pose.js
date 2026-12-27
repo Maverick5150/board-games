@@ -79,7 +79,7 @@ function tearStep(rig,st,dt,air,teleport){
   const to=rig.to; to.ev=0;
   if(teleport||!(dt>0)){ if(teleport){ to.on=false; to.stg=0; to.A=0; to.P=0; } return; }
   if(to.cool>0) to.cool-=dt;
-  const hold=!air&&st.toHold===true;
+  const hold=!air&&(st.toHold===true||(to.on&&(to.cmd||to.seen)&&st.toHoldL===true));
   if(!to.on){
     if(to.cool<=0&&to.stack>0&&((st.lens||0)>=to.thr||((st.toSee>0||st.toCmd)&&(st.lens||0)>=0.26))&&st.toOK===true&&!air){ to.on=true; to.stg=1; to.u=0; to.lens0=st.lens; to.seen=st.toSee>0||st.toCmd?1:0; to.cmd=st.toCmd?1:0; st.toCmd=false; }   /* (E5: a man who is seen, or asked by the tear shot, tears off at a lens of 0.26) */
     else { to.A=0; to.P=0; return; }

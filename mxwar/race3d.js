@@ -1384,7 +1384,7 @@ function create0(host,hooks){
        height (0 when not: the number is the helmet's share of the height); st.toCmd: the director's tear shot (r3d-cams.js) asks him to do it now. A man who is seen (or asked) tears at a lens of 0.28 after 0.35 s of calm instead of at his own 0.60-0.85 after 0.7 s;
        the road, the braking zone, the traffic ahead are checked as ever (st.toGo = every safety check, without the dirt). Nothing flows back into the model. */
     { const tg2=fr.tag||"", calm=!r.air&&!landed&&!onStart&&!isGate&&!r.rem&&!r.boot&&tg2===""&&Math.abs(fr.k)<1/40&&!r.dOn&&(r.v||0)>7&&r.D>40;
-      r.toQ=calm?(r.toQ||0)+dt:0; st.toHold=calm; st.toOK=false; st.toGo=false; st.toSee=0;
+      r.toQ=calm?(r.toQ||0)+dt:0; st.toHold=calm; st.toHoldL=!r.air&&!landed&&!onStart&&!isGate&&!r.rem&&!r.boot&&tg2===""&&Math.abs(fr.k)<1/20&&!r.dOn&&(r.v||0)>5;   /* (E5 round 2: a tear-off that is under way and was asked for or seen goes on through a gentle bend) */ st.toOK=false; st.toGo=false; st.toSee=0;
       if(isGate){ st.lens=0; st.toCmd=false; }
       if(calm&&!isGate&&r.pos&&!CAMS.replaying()){ const hx=r.pos.x-cam.position.x, hy=r.pos.y-cam.position.y, hz=r.pos.z-cam.position.z, dd=Math.sqrt(hx*hx+hy*hy+hz*hz); if(dd>0.8&&dd<9){ const tn=Math.tan(cam.fov*Math.PI/360), sz=0.30/(2*dd*tn); if(sz>=1/12){ tagP.set(r.pos.x,(r.gy!=null?r.gy:r.pos.y-1)+1.5,r.pos.z).project(cam); if(tagP.z<1&&Math.abs(tagP.x)<0.9&&Math.abs(tagP.y)<0.88) st.toSee=sz; } } }
       st.toWhy=calm?5:6;
