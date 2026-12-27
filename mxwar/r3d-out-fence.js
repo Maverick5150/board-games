@@ -9,7 +9,7 @@ const THREE=THREE_NS;
 import {lin,clamp,vnoise,canvas,rngf,getAniso} from "./r3d-util.js";
 import {sagQuad,pairOK} from "./r3d-trackside.js";
 import {WIND,GLSL_WIND} from "./r3d-props.js";   /* brief 93: the wind, the gusts of the pack, the knocks */
-import {paint as paintMarks} from "./r3d-marks.js";   /* number 29: what stands at a real place */
+import {paint as paintMarks,marksOn} from "./r3d-marks.js";   /* number 29: what stands at a real place (marksOn: each place its own pictures) */
 import {TAU} from "./r3d-out-base.js";
 import {car} from "./r3d-out-things.js";
 import {paintThings} from "./r3d-out-paint.js";   /* the plank wall, the ribbed roof and the canvas of the houses and tents */
@@ -157,7 +157,7 @@ const FENCE_A="if((mxK>0.5&&mxK<4.5)||(mxK>9.5&&mxK<10.5)){ vec4 M=vMx; vec2 fw=
 const RS=new THREE.Vector2(); const MSC=new WeakMap(); function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const g=r.getContext(), a=g.getContextAttributes(); v=a&&a.antialias&&g.getParameter(0x80A9)>1?1:0; }catch(e){} MSC.set(r,v); } return v; }   /* (the canvas is multisampled: SAMPLES > 1) */
 Soup.prototype.mesh=function(lo){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(this.P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(this.N,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(this.C,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(this.U,2)); g.setAttribute("aO",new THREE.Float32BufferAttribute(this.O,4)); const TL=this.tall||[], nv=this.P.length/3; if(TL.length&&TL[TL.length-1].b<0) TL[TL.length-1].b=nv; const LW=this.lows||[]; if(LW.length&&LW[LW.length-1].b<0) LW[LW.length-1].b=nv; g.setAttribute("aV",new THREE.BufferAttribute(new Uint8Array(nv).fill(1),1)); g.setAttribute("aW",new THREE.BufferAttribute(new Uint8Array(this.W),2,true));
   g.setAttribute("aM",new THREE.Float32BufferAttribute(this.M,4)); g.setAttribute("aF",new THREE.BufferAttribute(new Uint8Array(this.F),4,true));
-  const m=new THREE.MeshLambertMaterial({map:sheetTex(lo),vertexColors:true,alphaTest:0.42,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}); m.userData.keepMaps=true;   /* (the alpha only sets the coverage: the canvas keeps its own) */
+  const m=new THREE.MeshLambertMaterial({map:marksOn(sheetTex(lo)),vertexColors:true,alphaTest:0.42,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}); m.userData.keepMaps=true;   /* (the alpha only sets the coverage: the canvas keeps its own) */
   const E={uEye:{value:new THREE.Vector4(0,0,0,0)},uTgt:{value:new THREE.Vector4(0,0,0,0)}}, U={uMs:{value:0},uTs:{value:lo?512:1024},uRes:{value:1e6},uOut:{value:0},uMud:{value:new THREE.Vector3().fromArray(this.mud||[0.10,0.07,0.045])},uMudW:{value:this.wet||0}}; m.userData.eye=E; const FP=this.fpt||null, lastE=new THREE.Vector4(1e9,0,0,0);
   const outside=(x,z)=>{ if(!FP) return 0; let bd=1e18, k=-1; for(let i=0;i<FP.length;i+=4){ const dx=x-FP[i], dz=z-FP[i+1], d=dx*dx+dz*dz; if(d<bd){ bd=d; k=i; } } return k>=0&&bd<196&&(x-FP[k])*FP[k+2]+(z-FP[k+1])*FP[k+3]>0.4?1:0; };   /* (package 6: the lens stands on the people's side of the fence) */
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,E,WIND,U);

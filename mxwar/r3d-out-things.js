@@ -334,7 +334,7 @@ export function props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane){ const 
   { const f=Co.frame(C,-9,o), sg=-(C.finSide||-1), lat=sg*(f.hw+12), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(G.d(x,z,14)>4) tower(S,x,y(x,z),z,f.th,era===0?3.6:5.2); }
   const nf=V.m==="flags"?(lo?16:28):6; for(let i=0;i<nf;i++){ const k=((i*0.618+0.07)%1*E.n)|0, sd=i%2, a=E.side[sd][k], sg=sd?1:-1, x=a.x-Math.sin(a.th)*sg*3.4, z=a.z+Math.cos(a.th)*sg*3.4; if(!a.ok||G.d(x,z,8)<3.6||C.exit&&C.exit.near(x,z)<4.5) continue; flag(S,x,y(x,z),z,4.6,1.7,false,V.m==="flags"&&i%3===0?null:lin(tc[1+(i%5)]),2.1); }
   if(V.m==="flags"){ const f=Co.frame(C,14,o), sg=(C.finSide||-1); for(const e of [20,28,36]){ const lat=sg*(f.hw+e), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(G.d(x,z,14)<5) continue; flag(S,x,y(x,z),z,16,8.4,true,null,2.1); break; } }
-  { const k=look.vl&&look.vl.key; if(k) placeMarks(S,{C,G,L,E,SI,Co,key:k,yr,rnd,flag,FENCE,lin}); }   /* (number 29) */
+  { const k=look.vl&&look.vl.key; if(k) placeMarks(S,{C,G,L,E,SI,Co,key:k,yr,rnd,flag,FENCE,lin,plan}); }   /* (number 29; plan: the food stall gets its menu) */
   if(typeof window!=="undefined") window.__mxThings={tris:Math.round((S.P.length/3-n0)/3+T.P.length/9),own:Math.round(T.P.length/9),at:SPOT,hf:L.hf,dt:(x,z)=>G.d(x,z,90),mask,wet,cx:G.cx,cz:G.cz,sun:SUN.slice(),eve:EVE,plan}; }
 /* the test bench: each thing alone (a soup of its own, drawn on the things' sheet) */
 export const __bench={dome,heap,house,tower,stand,toilets,stall,bike,tyres,pitKit,umbrella,ambulance,waterTruck,truck,tent,car,chair,cooler,dress,setLook,
