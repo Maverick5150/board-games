@@ -800,7 +800,7 @@ function create0(host,hooks){
   /* a timed race (20 minutes + 1 lap) knows its number of laps only when its clock has run out (beat.js tm.Lf): lenLaps, the estimate the race began with, was 1 to 3 laps short in most of them: the flagger waved the white and the
      chequered flag that much too early, the big screen's lap stood still, no replay came any more. Until it is known there are always two more laps to go; then it is the race's own number */
   function realLaps(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4) return; const n=tm.fmt&&tm.Lf==null?Math.max(lenLaps,lapNo+2):tm.L; if(n>0) lenLaps=n; }
-  V.setFlag=function(k){ flag=k||null; if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
+  V.setFlag=function(k){ flag=k||null; if(k==="white"&&LADY.early&&!ladyP&&MX&&MX.InterviewUI&&MX.InterviewUI.on&&MX.InterviewUI.on()) setTimeout(ladyMake,1500); if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
   V.setRed=function(seat){ if(seat===redSeat) return; redSeat=seat; list.forEach(r=>r.red=r.s===seat); if(R) atlasRed(R,list); };
   V.setSpeed=function(){ /* real time only (the CEO, 21:10): Game speed never changes the race */ };
   V.lapDone=function(){};
@@ -1956,16 +1956,20 @@ function create0(host,hooks){
     const lw=ladyWant&&!ladyObj?ladyP:null; if(intMod&&!lw) return go(intMod); const my=++ivTok; Promise.all([intMod||import("./r3d-interview.js"),lw]).then(a=>{ intMod=a[0]; if(my===ivTok){ if(ladyWant&&ladyObj) V.interviewReporter(ladyObj); go(a[0]); } },()=>{}); return null; };   /* (skipped before the file was there: the stage is not put up afterwards) */
   V.interviewStop=function(){ ivTok++; if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } ivBack(); };
   V.interviewSay=function(level,talking,tone,ask,key){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; if(key!=null) intKey=String(key); };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking, the key of what he tells (what his hands do) */
-  V.interviewShot=function(n){ intShot=n==="wide"||n==="set"?"wide":n==="react"?"react":n==="two"?"two":n==="lady"?"lady":"close"; };
+  V.interviewShot=function(n){ if(ladyWant&&ladyObj&&reporterObj!==ladyObj) V.interviewReporter(ladyObj); intShot=n==="wide"||n==="set"?"wide":n==="react"?"react":n==="two"?"two":n==="lady"?"lady":"close"; };
   /* the woman reporter (from a file, set by the lead): V.interviewReporter(obj) with obj={root,update?,hand?}; V.interviewLady() says whether she stands there (the two-shot and her close shot exist only then) */
   V.interviewReporter=function(o){ reporterObj=o||null; if(INTV) INTV.reporterObj=reporterObj; };
   V.interviewLady=function(){ return !!(INTV&&INTV.on&&INTV.hasLady&&INTV.hasLady()); };
   /* the lady reporter's own figure (r3d-lady-a.js, made once): V.interviewWoman(true) lends her to the stage (the stage waits for her the first time), false takes her away */
+  /* (two teams made her, the same {root, update, hand, ownMic, dispose}: r3d-lady-a.js (team A) and r3d-lady-b.js (team B, made in a worker); the one that stands there is LADY.file. From the white flag on, when the interviews are on, she is
+     made in the background (V.setFlag), and once made she steps in at the next cut (V.interviewShot)) */
+  const LADY={file:"./r3d-lady-b.js",early:true};   /* (the join, side by side at the Fire TV build: team B's face, hair and smile read as a woman, team A's as a mask; the same 3 draw calls and about 13,700 triangles. early: made from the white flag on, only for a figure made in a worker (r3d-lady-b.js); r3d-lady-a.js would be made while the show begins, never in a race) */
   let ladyObj=null, ladyP=null, ladyWant=false, ladyLite=false;
+  const ladyMake=()=>{ if(ladyP) return ladyP; const lite=QUAL.tierName==="firetv"||LO; ladyLite=lite; return ladyP=import(LADY.file).then(m=>m.createLady({THREE:THREE,lite:lite})).then(o=>{ ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }); };
   V.interviewWoman=function(on){ ladyWant=!!on; if(!on){ if(ladyObj){ ladyObj.root.visible=false; if(reporterObj===ladyObj) V.interviewReporter(null); } return false; }
     const lite=QUAL.tierName==="firetv"||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (the picture got cheaper or richer: she is made again) */
     if(ladyObj){ V.interviewReporter(ladyObj); return true; }
-    if(!ladyP){ ladyLite=lite; ladyP=import("./r3d-lady-a.js").then(m=>m.createLady({THREE:THREE,lite:lite})).then(o=>{ ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },()=>null); } return null; };
+    ladyMake(); return null; };
   V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0,kind:INTV.kind,clip:!!(SHOW&&SHOW.on)}:{on:false}; };
   V.interviewDof=function(){ try{ const I=LOOK.post&&LOOK.post.info?LOOK.post.info():null; return !!(I&&I.dof); }catch(e){ return false; } };
   const aftO=[{x:0,z:0,hx:0,hz:0,th:0,h:0}];
