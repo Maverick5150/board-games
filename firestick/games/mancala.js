@@ -195,7 +195,12 @@
     Q + "#mkPl.bg-players{grid-template-columns:minmax(0,1fr);gap:.6rem;padding:.25rem 0 0}",
     Q + "#mkPl .bg-player{padding:.5rem .8rem .6rem .5rem}",
     Q + "#mkPl .bg-token{width:2.25rem;height:2.25rem}",
-    Q + "#mkPl .bg-badge{flex:none;min-width:2.8rem;text-align:center}",
+    Q + "#mkPl .bg-badge{flex:none;min-width:2.8rem;height:2.3rem;padding:0 .5rem;font-size:1.55rem;text-align:center}",
+    /* the numbers on the board (Dec 2026, the owner: clearly visible, bigger): 26 px or more in the TV picture, light on a dark badge */
+    Q + ".mk-n{min-width:1.45em;height:1.3em;padding:0 .22em;border-radius:.65em;right:calc(var(--cs) * -.1);bottom:calc(var(--cs) * -.1);font-size:max(2rem,calc(var(--cs) * .42));font-weight:800}",
+    Q + ".mk-store .mk-n{min-width:1.6em;height:1.35em;border-radius:.675em;font-size:max(2.2rem,calc(var(--cs) * .46))}",
+    Q + ".mk-plate{font-size:max(1.5rem,calc(var(--cs) * .22))}",
+    Q + ".mk-hand{width:max(calc(var(--cs) * .62),1.75em);height:max(calc(var(--cs) * .62),1.75em);font-size:max(2rem,calc(var(--cs) * .42));font-weight:800}",
     Q + ".mk-stat{margin:0;font:var(--fw-ui-strong) var(--fs-md)/1.3 var(--font-ui);color:var(--text-1)}",
     Q + ".mk-say{display:flex;align-items:center;gap:.5rem;margin:0;min-height:1.6rem;font:italic 400 var(--fs-md)/1.3 var(--font-display);color:var(--text-2)}",
     Q + ".mk-say:empty{display:none}",

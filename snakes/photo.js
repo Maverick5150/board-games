@@ -17,11 +17,12 @@ function css() {
     ".sn-lit{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}",
     H + ".sn-svghost{position:relative}" + H + ".is-lit .sn-svg{position:relative}",
     H + ".is-lit .sn-sq," + H + ".is-lit .sn-grid," + H + ".is-lit .sn-svg>rect," + H + ".is-lit .sn-svg>circle," + H + ".is-lit .sn-ladder>:not(.sn-glow)," + H + ".is-lit .sn-snake>:not(.sn-glow):not(.sn-warn){display:none}",
-    H + ".is-lit .sn-num{paint-order:stroke;stroke:rgba(8,5,14,.72);stroke-width:5px;stroke-linejoin:round}",
+    H + ".is-lit .sn-num{paint-order:stroke;stroke:rgba(8,5,14,.92);stroke-width:5px;stroke-linejoin:round}",
     H + ".is-lit .sn-num.is-100{stroke:rgba(255,244,206,.85)}",
     H + ".sn-board{background:linear-gradient(145deg,#fff0c0,#c08c3e 22%,#7a4c16 45%,#e8c478 60%,#8a5a1e 82%,#d9b060);box-shadow:inset 0 0 0 1px rgba(255,240,200,.55),inset 0 0 3px 2px rgba(40,20,4,.6),0 .9rem 2.2rem rgba(0,0,0,.7)}",
     H + ".sn-tok .bg-token{background:url(" + PH.url("bingo", "ball-shine") + ") center/100% 100%,url(" + PH.url("bingo", "ball-shade") + ") center/100% 100%,var(--seat);background-blend-mode:screen,multiply;box-shadow:0 0 0 1.5px rgba(10,6,16,.85),0 .12rem .2rem rgba(0,0,0,.55),0 .35rem .7rem rgba(0,0,0,.5)}",
-    H + ".sn-tok.is-turn .bg-token{box-shadow:0 0 0 2px #0b0a12,0 0 0 4px var(--seat),0 0 0 6px #fff3d1,0 .35rem .8rem rgba(0,0,0,.6)}"
+    H + ".sn-tok.is-turn .bg-token{box-shadow:0 0 0 2px #0b0a12,0 0 0 4px var(--seat),0 0 0 6px #fff3d1,0 .35rem .8rem rgba(0,0,0,.6)}",
+    H + ".sn-tok.is-shared.is-turn .bg-token{box-shadow:0 0 0 1px #0b0a12,0 0 0 3px #fff3d1,0 .35rem .8rem rgba(0,0,0,.6)}"   // a shared square: a thin ring that never covers the neighbour
   ].join("\n"); d.head.appendChild(s);
 }
 function path(c, t) {

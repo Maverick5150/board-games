@@ -81,9 +81,9 @@
     Q + ".cd-art .cd-svg{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:transform}",
     'html[data-pgame="candy"] .cd-svg .cd-startlbl{font-family:var(--font-display);fill:#5c1532;letter-spacing:.02em}',
     Q + ".cd-toks{position:absolute;inset:0;pointer-events:none}",
-    Q + ".cd-tok{position:absolute;aspect-ratio:1;z-index:2;will-change:transform}",
-    Q + ".cd-tok.is-turn{z-index:4}",
-    Q + ".cd-tok.is-moving{z-index:5}",
+    Q + ".cd-tok{position:absolute;aspect-ratio:1}",   /* no layer of its own: every letter (z 6) above every body (z 1, the turn's z 3), a moving mover above all */
+    Q + ".cd-tok .cd-gb{z-index:1}" + Q + ".cd-tok.is-turn .cd-gb{z-index:3}",
+    Q + ".cd-tok.is-moving{z-index:7}",
     Q + ".cd-hopw{position:absolute;inset:0}",
     Q + ".cd-gb{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}",
     Q + ".cd-gb .cd-gbody{fill:var(--seat);stroke:#2a1208;stroke-width:4;stroke-linejoin:round}",
@@ -91,7 +91,9 @@
     Q + ".cd-gb .cd-gring{fill:none;stroke:#fff3d1;stroke-width:5;opacity:0}",
     Q + ".cd-tok.is-turn .cd-gring{opacity:1;stroke:var(--seat-hi)}",
     Q + ".cd-tok.is-done .cd-gring{opacity:1;stroke:#e2bd72}",
-    Q + ".cd-tok .cd-ini{position:absolute;left:0;right:0;top:52%;transform:translateY(-50%);text-align:center;font:800 max(var(--fs-micro), calc(var(--tw, 28px) * .36))/1 var(--font-ui);color:var(--seat-ink);pointer-events:none}",
+    Q + ".cd-tok .cd-ini{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:6;pointer-events:none}",   /* the letter: white, a dark edge, 26 px in the TV picture */
+    Q + ".cd-ini text{font:800 max(1.5rem, calc(var(--tw, 28px) * .5))/1 var(--font-ui);fill:#fff;stroke:#1c0d06;stroke-width:.17em;stroke-linejoin:round;paint-order:stroke;text-anchor:middle;dominant-baseline:central}",
+    Q + ".cd-ini.is-two text{font-size:max(1.5rem, calc(var(--tw, 28px) * .42))}",
     Q + ".cd-banner{position:absolute;left:50%;top:46%;z-index:8;display:grid;justify-items:center;gap:.3rem;width:max-content;max-width:88%;padding:.6rem 1.4rem .75rem;transform:translate(-50%,-50%);border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(40,16,30,.95),rgba(12,8,16,.95));box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .8rem 2rem rgba(0,0,0,.6);text-align:center;pointer-events:none;opacity:0;visibility:hidden}",
     Q + ".cd-banner.is-on{opacity:1;visibility:visible}",
     Q + ".cd-banner b{font:400 var(--fs-4xl)/1.05 var(--font-display);color:var(--gold-100)}",
@@ -110,7 +112,8 @@
     Q + ".cdp-chip.is-hot{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-text)}",
     Q + "#cdpPl.bg-players{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;padding:.5rem 0 0}",
     Q + "#cdpPl .bg-player{padding:.55rem .9rem .7rem .5rem}",
-    Q + "#cdpPl .bg-token{width:2.25rem;height:2.25rem}",
+    Q + "#cdpPl .bg-token{width:2.6rem;height:2.6rem;font-size:1.55rem}",   /* the tokens' letters: 26 px in the TV picture, white with a dark edge */
+    Q + "#cdpPl .bg-token," + Q + ".cdp-say .bg-token{color:#fff;text-shadow:0 0 .1em #0b0a12,0 0 .1em #0b0a12,0 .05em .12em #0b0a12}",
     Q + "#cdpPl .bg-player__cpu{left:2.75rem}",
     Q + "#cdpPl .bg-badge{flex:none;min-width:2.6rem;text-align:center}",
     Q + ".cdp-stat{margin:0;min-height:1.4em;font:var(--fw-ui-strong) var(--fs-lg)/1.35 var(--font-ui);color:var(--text-1)}",
@@ -122,7 +125,9 @@
     Q + ".cdp-pile .cd-cardsvg.is-under2{transform:translate(-6px,6px)}",
     Q + ".cdp-pile.is-empty::before{content:\"\";position:absolute;inset:0;border-radius:.5rem;box-shadow:inset 0 0 0 2px rgba(231,202,144,.4);background:rgba(255,255,255,.03)}",
     Q + ".cdp-cnt{position:absolute;right:-.5rem;bottom:-.55rem;z-index:2;min-width:2.2rem;padding:.1rem .4rem;border-radius:var(--r-pill);background:var(--ink-1);box-shadow:inset 0 0 0 1.5px var(--gold-200);font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui);color:var(--gold-100);text-align:center;font-variant-numeric:tabular-nums}",
+    Q + ".cdp-cnt{min-width:2.6rem;font-size:1.55rem}",   /* the piles' counts: 26 px figures in the TV picture */
     Q + ".cdp-pilelbl{position:absolute;left:50%;top:-1.75rem;transform:translateX(-50%);white-space:nowrap;font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}",
+    Q + ".cdp-pilelbl{font-size:1.5rem;top:-2.1rem}",   /* the piles' names: 26 px in the TV picture */
     /* the two cards of "draw two": each with where it leads (the exact outcome) and the best one marked */
     Q + ".cdp-pick{flex:1;min-width:0;display:grid;gap:.6rem;margin-top:-1.5rem}",
     Q + ".cdp-pick[hidden]{display:none}",
@@ -136,7 +141,7 @@
     Q + ".cdp-pk.is-picked{box-shadow:inset 0 0 0 3px var(--accent), 0 0 1rem var(--accent-glow)}",
     Q + ".cdp-say{display:flex;align-items:center;gap:.6rem;margin:0;min-height:2.5rem;font:italic 400 var(--fs-md)/1.3 var(--font-display);color:var(--text-2)}",
     Q + ".cdp-say:empty{visibility:hidden}",
-    Q + ".cdp-say .bg-token{flex:none;width:2rem;height:2rem;font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}",
+    Q + ".cdp-say .bg-token{flex:none;width:2.6rem;height:2.6rem;font:var(--fw-caps) 1.55rem/1 var(--font-ui)}",
     Q + ".cdp-log{list-style:none;margin:0;padding:.75rem 1rem;display:grid;gap:.3rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-body) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
     Q + ".cdp-log li:last-child{color:var(--text-1)}",
     Q + ".cdp-log:empty{display:none}",
@@ -297,6 +302,9 @@
     var hex = function (s) { return LUXE[(SEATS[s].seat - 1) % LUXE.length] || SEATS[s].hex; };
     var ixOf = function (c) { for (var i = 0; i < n; i++) if (SEATS[i].color === c) return i; return -1; };
     var nm = function (s) { return G.players[s].name; };
+    // the mark on a mover and its chip: the initial, two letters when two players share one (candy/board.js marks: colour-blind safe)
+    var markK = "", marks = [];
+    function markOf(s) { var ns = G.players.map(function (p) { return p.name; }), k = ns.join("\n"); if (k !== markK) { markK = k; marks = BD.marks ? BD.marks(ns, ini) : ns.map(ini); } return marks[s] || "?"; }
     var stats = window.__cdp = { ask: null, seq: [], cards: 0, phoneDraws: 0, phonePicks: 0, cpuMoves: 0, hops: 0, glides: 0, flips: 0, reshuffles: 0, banners: [], reconnects: 0, takes: 0, leaves: 0, saves: 0, resumed: false };
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
@@ -343,16 +351,16 @@
       '<path class="cd-gice" d="M16 46.5q4 3 8 0t8 0M68 46.5q4 3 8 0t8 0M26 87q3-4 6-1M68 86q3-3 6 1M42 19a2 2 0 1 0 0 .1M58 19a2 2 0 1 0 0 .1M43 27q7 5 14 0"/></svg>';
     G.players.forEach(function (p, s) {
       var el = document.createElement("div"); el.className = "cd-tok"; el.setAttribute("data-seat", SEATS[s].seat); el.setAttribute("data-s", s);
-      el.innerHTML = '<div class="cd-hopw">' + GB + '<span class="cd-ini">' + esc(ini(p.name)) + "</span></div>";
+      el.innerHTML = '<div class="cd-hopw">' + GB + (BD.letter ? BD.letter(markOf(s)) : '<span class="cd-ini">' + esc(markOf(s)) + "</span>") + "</div>";
       $("cdpToks").appendChild(el); tokEls.push(el);
     });
     disp = G.players.map(function (p) { return p.pos; });
     H.music(ID);
 
-    var TR = 36;   // a mover's half size in board units (a square is about 54 x 64)
+    var TR = 42;   // a mover's half size in board units (a square is about 54 x 64; 36 before Dec 2026)
     function unit() { return art && art.isConnected ? art.clientWidth / BD.W : 0; }
-    function layout() { var u = unit(); if (!u) return; BD.label(u, remPx() * .875); $("cdpToks").style.setProperty("--tw", Math.round(2 * TR * u) + "px"); }
-    var FAN = { 1: [[0, 0]], 2: [[-16, -8], [16, 8]], 3: [[-18, -12], [18, -12], [0, 14]], 4: [[-18, -15], [18, -15], [-18, 15], [18, 15]] };
+    function layout() { var u = unit(); if (!u) return; BD.label(u, remPx() * 1.47); $("cdpToks").style.setProperty("--tw", Math.round(2 * TR * u) + "px"); }   // the board's words: 26 px in the TV picture
+    var FAN = { 1: [[0, 0]], 2: [[-25, -9], [25, 9]], 3: [[-26, -17], [26, -17], [0, 21]], 4: [[-26, -19], [26, -19], [-26, 19], [26, 19]] };   // no two letters touch
     function restPose(s, pos) {
       if (!pos) { var ss = BD.startSlot(s, G.n); return { x: ss.x, y: ss.y, k: .82 }; }
       var c = BD.centre(pos), here = [];
@@ -444,7 +452,7 @@
       host.innerHTML = E.standings(G).map(function (r) {
         var c = SEATS[r.s].color, p = G.players[r.s];
         var pos = p.done ? E.END : (disp[r.s] != null ? disp[r.s] : p.pos);
-        return H.chipHTML({ color: hex(r.s), name: nm(r.s), tok: ini(nm(r.s)), meta: (p.done ? "Home!" : busy && r.s === mover ? (pos ? "Square " + pos : "Start") : standMeta(r.s)) + (H.isAway(c) ? " · away" : ""), cpu: !H.isPhone(c), turn: !G.over && !fpShow && r.s === who, badge: E.ord(r.place) });
+        return H.chipHTML({ color: hex(r.s), name: nm(r.s), tok: markOf(r.s), meta: (p.done ? "Home!" : busy && r.s === mover ? (pos ? "Square " + pos : "Start") : standMeta(r.s)) + (H.isAway(c) ? " · away" : ""), cpu: !H.isPhone(c), turn: !G.over && !fpShow && r.s === who, badge: E.ord(r.place) });
       }).join("");
       H.markTurn(host, "t" + who);
       $("cdpTurn").textContent = "Turn " + G.turn;
@@ -457,7 +465,7 @@
     function say(r) {
       var el = $("cdpSay"); if (!el) return;
       if (!r || !G.players[r.s]) { el.innerHTML = ""; return; }
-      el.innerHTML = '<span class="bg-token" data-seat="' + SEATS[r.s].seat + '" aria-hidden="true">' + esc(ini(nm(r.s))) + "</span><span>" + esc(nm(r.s)) + ": “" + esc(r.text) + "”</span>";
+      el.innerHTML = '<span class="bg-token" data-seat="' + SEATS[r.s].seat + '" aria-hidden="true">' + esc(markOf(r.s)) + "</span><span>" + esc(nm(r.s)) + ": “" + esc(r.text) + "”</span>";
     }
     function sync() { disp = G.players.map(function (p) { return p.pos; }); syncDeck(); layout(); renderTokens(); renderStand(); renderLog(); renderPiles(); renderPick(); }
     stats.sync = function () { if (!busy) { sync(); pushAll(false); } };   // tests: redraw after they set up a position
@@ -470,7 +478,7 @@
       var L = G.last;
       return { v: 1, me: i, cur: G.cur, turn: G.turn, step: G.step, phase: G.phase, over: G.over, ask: ask || null, busy: !!playing, mover: playing ? mover : -1,
         older: !!G.o.older, exact: !!G.o.exact, ver: ver.name, last: lastColour(), deck: G.deck.length, goal: E.END,
-        pl: G.players.map(function (p, k) { return { n: p.name, seat: SEATS[k].seat, pos: p.pos, done: p.done, stuck: p.stuck ? CN[p.stuck] : null, skip: p.skip, cpu: !H.isPhone(SEATS[k].color) }; }),
+        pl: G.players.map(function (p, k) { return { n: p.name, m: markOf(k), seat: SEATS[k].seat, pos: p.pos, done: p.done, stuck: p.stuck ? CN[p.stuck] : null, skip: p.skip, cpu: !H.isPhone(SEATS[k].color) }; }),
         stand: sn.standings.map(function (r) { return { s: r.s, place: r.place }; }),
         hand: G.phase === "choose" && G.hand.length === 2 ? G.hand.map(function (id, k) { var cd = pub(id); return { cd: cd, w: BD.cardWords(cd), out: outText(G.cur, id), best: k === best }; }) : [],
         lc: L ? { s: L.s, cd: L.card, w: BD.cardWords(L.card), from: L.from, to: L.to, kind: L.kind, stay: L.stay, win: L.win, pick: !!L.pick } : null,
@@ -481,7 +489,7 @@
     function pushAll(playing) { H.pushAll(function (c) { return phoneSt(c, null, playing); }); }
     H.onReconnect(function () { stats.reconnects++; pushAll(busy); });
     H.onTakeOver(function (c) { stats.takes++; var i = ixOf(c); if (i >= 0) G.players[i].human = true; H.push(c, phoneSt(c, null, busy)); renderStand(); });
-    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); if (i >= 0) { G.players[i].human = false; G.players[i].skill = H.skill(c); G.players[i].name = H.name(c); var t = tokEls[i] && tokEls[i].querySelector(".cd-ini"); if (t) t.textContent = ini(G.players[i].name); } renderStand(); pushAll(busy); });
+    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); if (i >= 0) { G.players[i].human = false; G.players[i].skill = H.skill(c); G.players[i].name = H.name(c); tokEls.forEach(function (el, j) { var t = el.querySelector(".cd-ini"); if (t) t.outerHTML = BD.letter ? BD.letter(markOf(j)) : '<span class="cd-ini">' + esc(markOf(j)) + "</span>"; }); } renderStand(); pushAll(busy); });
     // the Victory's rows in the same order as E.standings (the host sorts: winner, s keys bigger first, at smaller first, k)
     H.standings(function () {
       return G.players.map(function (p, s) {

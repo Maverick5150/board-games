@@ -155,10 +155,19 @@
   .ck-sq.is-dk{background:linear-gradient(135deg,var(--ck-dk),var(--ck-dk2)); cursor:pointer}
   /* one stylesheet draws 8 x 8, 10 x 10 and 12 x 12: board.js sets --n (squares a side), --cw (one square as a share of the board) and --sq (one square in px). The number is drawn over the piece
      (z-index 4) so the standard number of an occupied square is never hidden; on the big boards it is bolder and has a dark edge, so 30 px squares still read. */
-  .ck-frame{--nmin:.75rem}
-  html[data-tv] .ck-frame{--nmin:.875rem}
-  .ck-frame[data-w="10"], .ck-frame[data-w="12"]{--nmin:10px}
-  html[data-tv] .ck-frame[data-w="10"], html[data-tv] .ck-frame[data-w="12"]{--nmin:.875rem}
+  /* the board's letters and numbers: 26 px in the TV picture, 16 px on a phone (the owner, Dec 2026; were 13 and 12) */
+  .ck-frame, .ck-frame[data-w="10"], .ck-frame[data-w="12"]{--nmin:16px; --nfl:16px}
+  html[data-tv] .ck-frame, html[data-tv] .ck-frame[data-w="10"], html[data-tv] .ck-frame[data-w="12"]{--nmin:1.5rem; --nfl:1.5rem}
+  .ck-frame.ph-frame{--nfl:18.5px}   /* a number at the back of the photographed board is drawn a little smaller (.86): it starts bigger */
+  html[data-tv] .ck-frame.ph-frame{--nfl:1.8rem}
+  .ck-nums{position:absolute; inset:0; z-index:6; pointer-events:none}
+  .ck-nl{position:absolute; left:0; top:0; width:var(--cw,12.5%); height:var(--cw,12.5%); font-style:normal}
+  .ck-nl b{position:absolute; left:4%; top:1%; font:800 max(var(--nfl,16px), calc(var(--sq,45px) * .3))/1 var(--font-ui); letter-spacing:-.02em; color:#fff3d6; text-shadow:0 0 .08em #000, 0 0 .08em #000, 0 0 .16em #000, 0 .05em .1em #000}
+  .ph-frame .ck-nl b{top:auto; bottom:calc(50% - var(--ph-cos,.67) * 50% + 3%)}   /* the front corner of the square as it is seen */
+  .ph-frame[data-phv="ph"]{--ph-cos:.89}
+  .ph-frame .ck-nl.is-rk b{bottom:auto; top:calc(50% - var(--ph-cos,.67) * 50% + 2%); color:#ffd27a}
+  .ck-el{position:absolute; left:0; top:0; width:var(--cw,12.5%); height:var(--cw,12.5%); display:grid; place-items:center; font:800 var(--nfl,16px)/1 var(--font-ui); font-style:normal; color:#ffd27a; text-shadow:0 0 .08em #000, 0 0 .08em #000, 0 0 .16em #000, 0 .05em .1em #000}
+  .ph-frame[data-phv="ph"] .ck-er{display:none}
   .ck-sq .ck-n{position:absolute; z-index:4; left:.2rem; top:0; font-style:normal; font:var(--fw-ui) max(var(--nmin),calc(var(--sq,45px) * .216))/1.1 var(--font-ui); color:#f1e3b6; opacity:.7; pointer-events:none}
   .ck-frame[data-w="10"] .ck-sq .ck-n, .ck-frame[data-w="12"] .ck-sq .ck-n{left:2px; font-weight:700; opacity:.95; text-shadow:0 0 2px #000, 0 1px 1px #000}
   .ck-pcs{position:absolute; inset:0; pointer-events:none; z-index:3}
@@ -173,7 +182,7 @@
   .ck-pc.is-jp::after{content:""; position:absolute; inset:24%; z-index:4; border-radius:50%; background:
     linear-gradient(45deg,transparent 43%,#ff9f7a 43% 57%,transparent 57%), linear-gradient(-45deg,transparent 43%,#ff9f7a 43% 57%,transparent 57%); filter:drop-shadow(0 0 2px #000)}
   .ck-burst{position:absolute; left:0; top:0; width:var(--cw,12.5%); height:var(--cw,12.5%); z-index:7; pointer-events:none; border-radius:50%; box-shadow:0 0 0 .22rem #fff0b8, 0 0 1rem 0 #f6d768}
-  .ck-files, .ck-ranks{position:absolute; display:grid; pointer-events:none; z-index:8; color:#fff6d6; font:var(--fw-ui-strong) max(var(--nmin,.75rem),calc(var(--sq,45px) * .216))/1 var(--font-ui);
+  .ck-files, .ck-ranks{position:absolute; display:grid; pointer-events:none; z-index:8; color:#ffd27a; font:var(--fw-ui-strong) max(var(--nmin,.75rem),calc(var(--sq,45px) * .216))/1 var(--font-ui);
     text-shadow:0 0 2px #000, 0 0 3px #000, 0 1px 2px #000}
   .ck-files{left:0; right:0; bottom:0; height:var(--cw,12.5%); grid-template-columns:repeat(var(--n,8),1fr)}
   .ck-ranks{top:0; bottom:0; right:0; width:var(--cw,12.5%); grid-template-rows:repeat(var(--n,8),1fr)}
@@ -183,7 +192,8 @@
   .ck-sq.is-from{box-shadow:inset 0 0 0 .2rem var(--lm,#fff); background:linear-gradient(var(--lm28,rgba(255,255,255,.28)),var(--lm28,rgba(255,255,255,.28))),linear-gradient(135deg,var(--ck-dk),var(--ck-dk2))}
   .ck-sq.is-via{box-shadow:inset 0 0 0 .14rem var(--lm70,rgba(255,255,255,.7))}
   .ck-sq.is-to{box-shadow:inset 0 0 0 .3rem var(--lm,#fff), inset 0 0 1.4rem rgba(255,255,255,.28); background:linear-gradient(var(--lm38,rgba(255,255,255,.38)),var(--lm38,rgba(255,255,255,.38))),linear-gradient(135deg,var(--ck-dk),var(--ck-dk2))}
-  .ck-sq.is-mov{box-shadow:inset 0 0 0 max(2px,.12rem) rgba(255,224,138,.62)}
+  .ck-sq.is-mov{box-shadow:inset 0 0 0 max(3px,.22rem) rgba(255,224,138,.92)}
+  .ck-pc.is-mvp svg{filter:drop-shadow(0 0 .3rem #ffe08a) drop-shadow(0 0 .12rem #fff3c4) drop-shadow(0 .18rem .14rem rgba(0,0,0,.55))}   /* a man that can move glows */
   .ck-frame.is-must .ck-sq.is-mov{animation:ckjmp 1.3s ease-in-out infinite}
   @keyframes ckjmp{0%,100%{box-shadow:inset 0 0 0 .1rem rgba(255,224,138,.4)}50%{box-shadow:inset 0 0 0 .3rem rgba(255,224,138,.98),inset 0 0 1.2rem rgba(255,224,138,.4)}}
   .ck-sq.is-pt{box-shadow:inset 0 0 0 .22rem #fff6c4; background:linear-gradient(135deg,#7a6330,#5a4620)}
@@ -213,6 +223,7 @@
   .ph-frame .ck-files i, .ph-frame .ck-ranks i{display:grid; place-items:center; padding:0; color:#e7c07a; opacity:.85; text-shadow:0 1px 1px rgba(0,0,0,.9)}
   .ph-frame[data-phv="ph"] .ck-ranks, .ph-frame[data-phv="ph"] .ck-sq.has-p .ck-n{display:none}
   .ph-frame .ck-pc.is-jp .ph-b{filter:drop-shadow(0 0 .35rem #ff9f7a)}
+  .ph-frame .ck-pc.is-mvp .ph-b{filter:drop-shadow(0 0 .35rem #ffe08a) drop-shadow(0 0 .14rem #fff3c4)}
   .ph-frame .ck-pc.ck-ghost .ph-u{opacity:.35}
   html[data-photo="checkers"] .ck-tok{background:center 54%/152% no-repeat} html[data-photo="checkers"] .ck-tok svg{display:none}
   html[data-photo="checkers"] .ck-tok.is-l, html[data-photo="checkers"] .is-l>.ck-tok{background-image:url(../ui/photo/checkers/m-l-ph-body.webp)} html[data-photo="checkers"] .ck-tok.is-d, html[data-photo="checkers"] .is-d>.ck-tok{background-image:url(../ui/photo/checkers/m-d-ph-body.webp)}
