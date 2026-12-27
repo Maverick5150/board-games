@@ -120,8 +120,8 @@ export function createLook(renderer,opts){
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     /* (the key light and its neighbours: r3d-key.js. A stadium: the nearest corner 100 %, the opposite one 60 %, a faint third; by day the sun, and under every wheel, boot and block the sky's contact shadow: 60 % in the middle) */
     if(night){ const ox=-SUN.x, oz=-SUN.z, oy=SUN.y;
-      shade.lamps([{down:true,s:0.60},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.55,w:0.05,far:true},{x:ox,y:oy,z:oz,s:0.33,w:0.07,far:true}],[0.96,1.0,1.02]); }
-    else shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.55,w:0.012,far:true},{down:true,s:0.60}],[1.0,0.95,0.86]);
+      shade.lamps([{down:true,s:0.66},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.72,w:0.04,far:true},{x:ox,y:oy,z:oz,s:0.42,w:0.06,far:true}],[0.96,1.0,1.02]); }
+    else shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.64,w:0.012,far:true},{down:true,s:0.66}],[1.0,0.95,0.86]);
     feet.lamp(SUN,night&&keyPlan&&keyPlan.stadium?0.0:1);   /* (the spectators' shadows: by day only; a stadium's floor has crew, drawn with the bikes' shadows) */
     LENS.rim.value=night?0.85:0.30;
     applyIntensities();
