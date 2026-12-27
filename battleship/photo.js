@@ -5,6 +5,7 @@
 "use strict";
 var PH = g.BGPhoto, d = g.document; if (!PH || !d || g.BattleshipPhoto) return;
 var u = function (n) { return PH.url("battleship", n); }, SHIPS = ["carrier", "battleship", "cruiser", "submarine", "destroyer"];
+var CROSS = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><g stroke-linecap="round" fill="none"><path d="M40.5 29.5 61.5 50.5M61.5 29.5 40.5 50.5" stroke="#3d0602" stroke-opacity=".7" stroke-width="10.5"/><path d="M40.5 29.5 61.5 50.5M61.5 29.5 40.5 50.5" stroke="#fff" stroke-width="6"/></g></svg>') + '")';
 function css() {
   if (d.getElementById("bs-ph-css")) return; var s = d.createElement("style"), H = "html[data-photo='battleship'] ", out; s.id = "bs-ph-css";
   out = [
@@ -17,7 +18,8 @@ function css() {
     H + ".bs-hull.is-v{left:calc(var(--cs) * (var(--o,.7) + var(--c) - .05));top:calc(var(--cs) * (var(--o,.7) + var(--r)));width:calc(var(--cs) * 1.15);height:calc(var(--cs) * var(--len));border-radius:0}",
     H + ".bs-hull.is-sunk{background-color:transparent;filter:brightness(.40) saturate(.55) sepia(.45);opacity:1}",
     H + ".bs-c[data-v='1'] i::before," + H + ".bsph-c[data-v='1'] i::before{inset:-14% -4% 2%;border:0;border-radius:0;background:url(" + u("peg-w") + ") center/100% 100% no-repeat}",
-    H + ".bs-c[data-v='2'] i::before," + H + ".bs-c[data-v='3'] i::before," + H + ".bsph-c[data-v='2'] i::before," + H + ".bsph-c[data-v='3'] i::before{inset:-14% -4% 2%;border-radius:0;background:url(" + u("peg-r") + ") center/100% 100% no-repeat;box-shadow:none}",
+    /* a hit: the red peg with a white cross on its head (Dec 2026), so a hit and a miss differ in shape as well as colour */
+    H + ".bs-c[data-v='2'] i::before," + H + ".bs-c[data-v='3'] i::before," + H + ".bsph-c[data-v='2'] i::before," + H + ".bsph-c[data-v='3'] i::before{inset:-14% -4% 2%;border-radius:0;background:" + CROSS + " center/100% 100% no-repeat,url(" + u("peg-r") + ") center/100% 100% no-repeat;box-shadow:none}",
     H + ".bs-c[data-v='2'] i::after," + H + ".bs-c[data-v='3'] i::after," + H + ".bsph-c[data-v='2'] i::after," + H + ".bsph-c[data-v='3'] i::after{inset:-18%;background:radial-gradient(circle at 50% 46%,rgba(255,196,96,.62) 0,rgba(255,112,34,.34) 34%,transparent 66%);mix-blend-mode:screen}"
   ];
   out.push(H + ".bs-hull[data-ship='submarine']:not(.is-sunk){filter:brightness(1.7)}");   /* black on a dark sea: a little more light */
