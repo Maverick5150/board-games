@@ -1873,6 +1873,7 @@ function drawTower(){
   var ct0=cutNow(), cr=$("cutRule"); if(cr){ var rt=ct0&&ct0.rule?ct0.rule:""; if(tv&&rt) rt=rt.split(" \u00b7 ")[0]; if(cr.textContent!==rt) cr.textContent=rt; cr.hidden=!rt; }   /* the advance rule in one line under the tower's head (none in a Main / moto) */
   drawYou(rows);
   beatTower(rows); beatYou(rows); youFinal(rows);
+  { var th=$("towerHead"), tt=pre?"Gate picks":"Timing"; if(th&&th.textContent!==tt) th.textContent=tt; }   /* (on the gate the list is the gate picks, in the order they stand on the gate) */
   if(tv&&race3D()) $("towerSub").textContent=n+" riders"+(pre?" · "+lenWords():"");   /* (the clock is the chip over the picture: not twice) */   /* mxbeat: the clock head, the chase, the beat line, the AUTO chip */
 }
 /* mxfix1: a tower that shows the whole name (one column on a phone: a Supercross race; the TV's standings) shows the short name on a row where the whole name
