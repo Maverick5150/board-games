@@ -1227,6 +1227,7 @@ function create(o){
      intro line) that has nothing to say renders its alternative instead */
   function useAlt(it){ if(!it.alt||it.altUsed) return false; it.altUsed=true; it.ev=it.alt.ev; if(it.alt.role) it.role=it.alt.role; it.ctx=it.alt.ctx; return true; }
   function prepare(it){
+    if(it.replay){ var rp=it.replay; return {ctx:{facts:rp.facts||{named:[]},slots:{},tags:{}},role:rp.role,out:rp.out,who:rp.role==="C"?"a":"b",est:rp.est||estMs(rp.role==="C"?"a":"b",rp.out.text)}; }   /* N5: the original call, said again over its clip */
     var ctx=null; try{ ctx=it.ctx?it.ctx():baseCtx(); }catch(e){ ctx=null; if(o.debug) throw e; }
     if(!ctx) return useAlt(it)?prepare(it):null;
     ctx.follow=it.follow; if(it.follow&&ctx.tags) ctx.tags.fol=1;   /* mxann4: an answer to the caller can take the answers written for it (fol) */
@@ -1295,6 +1296,7 @@ function create(o){
     setStory(it,ctx,line);
     var tpc=TOPIC_OF[it.ev]; if(tpc&&A.race&&A.race.gated) A.tk.at[tpc]=A.now;   /* an event line that told a topic's facts counts as that topic */
     A.hist.push(line); if(A.hist.length>400) A.hist.shift();
+    if(A.race&&!it.showT&&!it.replay&&!/^show_/.test(it.ev)&&A.race.gated&&it.rc===A.race){ var ck0=rclock(); if(ck0!=null){ var cl0=A.race.callLog||(A.race.callLog=[]); if(cl0.length<500) cl0.push({t:ck0,ev:it.ev,role:role,out:out,facts:ctx.facts,est:pr.est,pri:it.pri}); } }   /* N5: the live calls with the race clock: a highlight clip says its own original call again */
     A.q=A.q.filter(function(x){ return x!==it; }); resolveAfter(it.id);
     /* the flag has fallen: what the race was doing is old news (a pass or a crash at the line is still called, before the results are read);
        once the results are read, nothing more from that race's laps */
@@ -4114,7 +4116,7 @@ function create(o){
     var rvg=rivalGate(); if(rvg){ put("rival_c","rival_gate","C",rivalCtx(rvg,null)); put("rival_a","rival_gate","A",rivalCtx(rvg,null)); }
     if(ik&&EV[ik]){ put("intro_c",ik,"C",introCtx(ik)); put("intro_a",ik,"A",introCtx(ik)); }
     if(q61(memRi())){ put("quali_open","quali_open","C",qOpenCtx61()); put("quali_story","quali_story","any",qStoryCtx61("story")); put("quali_story2","quali_story","any",qStoryCtx61("story")); put("quali_you","quali_story","any",qStoryCtx61("you")); }
-    var pf=facts61(); if(pf.length){ put("place","talk_place","any",placeCtx61(pf[0].id)); if(pf[1]) put("place2","talk_place","any",placeCtx61(pf[1].id)); }
+    var pf=facts61(); pf.slice(0,5).forEach(function(f,i){ put(i?"place"+(i+1):"place","talk_place","any",placeCtx61(f.id)); });
     ["lastHere","countHere","firstHere","mostHere","earlierHere","newHere"].forEach(function(v){ put("venue_"+v,"talk_venue","any",venueTalkCtx(v)); });
     ["nth","firstChamp","defending","defendingIn","mostTitles"].forEach(function(v){ put("series_"+v,"talk_series","any",seriesTalkCtx(v)); });
     if(fin&&fin.order&&fin.order.length){ put("winner","winner_line","C",winnerCtx(fin.order)); put("rundown_c","result_rundown","C",rundownCtx(fin.order,false)); put("rundown_a","result_rundown","A",rundownCtx(fin.order,true)); }
@@ -4138,16 +4140,26 @@ function create(o){
     });
     tick(A.now); return n>0;
   }
+  /* N5: what was said live at this moment of the race (the call log of emit2) is said again over the clip, at the offsets it had in the race (at most two calls; talk and colour are not calls) */
+  function replayCalls(og,ms){
+    var r=A.race, L=r&&r.callLog||[], lo=(+og.tm||0)-2800, hi=(+og.tm||0)+3000, sel=[], last=null;
+    L.forEach(function(x){ if(x.t<lo||x.t>hi||x.pri<2||/^(talk_|color_|idle_|records|engines|midpack|teammates|privateer|runaway|lap_|halfway|show_|quali_|race_intro|lineup|season_|career_|wes_|analyst_|rival_|round_|fan_|pick_)/.test(x.ev)) return; sel.push(x); });
+    sel.sort(function(a,b){ return Math.abs(a.t-og.tm)-Math.abs(b.t-og.tm); }); sel=sel.slice(0,2).sort(function(a,b){ return a.t-b.t; });
+    sel.forEach(function(x){ var it=q(x.ev,{role:x.role,ttl:12,pri:2,rank:40,stg:2,budget:false,followP:0,delay:100,due:A.now+Math.max(0,Math.min(5000,(x.t-(+og.t0||x.t))*1.15)),after:last?last.id:null,showT:1}); if(it){ it.replay=x; it.showT=1; last=it; } });
+    return last;
+  }
   function showTalk(seg){
     seg=seg||{}; if(!A.G) return false; if(seg.now!=null) A.now=seg.now;
     if(seg.talk&&seg.talk.length) return showTurns(seg,seg.ph==="pre"?"pre":"post");
+    var rpl=null; if(seg.orig) rpl=replayCalls(seg.orig,seg.ms);
     var m=seg.m||seg, ph=(seg.ph==="pre"||seg.show==="pre")?"pre":"post", k=String(seg.k||m.k||""); k=SHOWKIND[k]||k;
     var ev=k==="bridge"?"show_bridge":(k==="back"||k==="forward"||/^game_/.test(k))?"show_"+k:"show_"+ph+"_"+k;   /* (the look back, the way from it to the gate, the pre-game: events of their own) */
     if(!EV[ev]) return false;
     var ttl=ph=="post"?Math.max(3,Math.min(40,Math.round((+seg.ms||8000)/1000-1))):Math.max(6,Math.min(40,Math.round(((+seg.ms||8000)/1000)+2)));   /* (the post-race show: a line that cannot begin inside its own clip is dropped, never said over the next one) */
-    var it=q(ev,{role:"C",ttl:ttl,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:1,delay:150,budget:false,ctx:showCtx(ev,ph,k,m,seg)});
+    var it=q(ev,rpl?{role:"A",ttl:ttl+8,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:0,delay:350,budget:false,after:rpl.id,ctx:showCtx(ev,ph,k,m,seg),showT:1}:{role:"C",ttl:ttl,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:1,delay:150,budget:false,ctx:showCtx(ev,ph,k,m,seg)});
+    if(it&&rpl) it.showT=1;
     tick(A.now);
-    return !!it;
+    return !!(it||rpl);
   }
   /* the press that skips the show (or the end of it): every waiting show line goes; true = a show line is being said and the voice has to stop */
   /* number 14: a show is on (until: its own segment plus a margin; every segment moves it on, so a show that never ended cannot silence the booth for long): what the old chain had waiting goes, and
@@ -4204,7 +4216,7 @@ function create(o){
      (the tests). */
   var warned=false;
   function safe(f,def){ return function(){ try{ return f.apply(null,arguments); }catch(e){ if(o.debug) throw e; if(!warned){ warned=true; try{ if(g.console&&g.console.warn) g.console.warn("announce.js:",e&&e.message); }catch(x){} } return def; } }; }
-  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showProbe:safe(function(){ var S=showSubs(), out={}, k, ok; for(k in S){ ok=null; try{ ok=!!S[k].ctx(); }catch(e){ ok="ERR "+e.message; } out[k]=ok; } out._memOn=memOn(); out._ri=memRi(); out._rdone=!!A.rdone; return out; },{}),showBegin:safe(showBegin,false),showOff:safe(showOff),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
+  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),callsBetween:safe(function(t0,t1){ var r=A.race, L=r&&r.callLog||[]; return L.filter(function(x){ return x.t>=t0&&x.t<=t1; }).map(function(x){ return {t:x.t,ev:x.ev,role:x.role,text:x.out.text}; }); },[]),showProbe:safe(function(){ var S=showSubs(), out={}, k, ok; for(k in S){ ok=null; try{ ok=!!S[k].ctx(); }catch(e){ ok="ERR "+e.message; } out[k]=ok; } out._memOn=memOn(); out._ri=memRi(); out._rdone=!!A.rdone; return out; },{}),showBegin:safe(showBegin,false),showOff:safe(showOff),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
     state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),leave:safe(leave,true),liveLine:safe(liveLine,false),pause:safe(pause),resume:safe(resume),
     history:function(){ return A.hist.slice(); },queue:function(){ return A.q.map(function(x){ return {ev:x.ev,pri:x.pri,due:x.due,exp:x.exp,after:x.after}; }); },
     clockLeft:safe(clockLeft,null),   /* the seconds left on the race clock as the announcer knows them (a test compares it with the clock on the screen) */

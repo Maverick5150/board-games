@@ -41,11 +41,12 @@ function spec(seg,n,kind,tNow){
     if(mk==="lead"||mk==="pass"){ sp.ll=!!m.late; sp.sector=m.sector; }
     if(mk==="lead"){ var lastLead=null; for(var i=0;i<Mx.length;i++) if(Mx[i].k==="lead") lastLead=Mx[i]; sp.win=!!(lastLead===m&&K&&K.rows&&K.rows[0]&&K.rows[0].s===m.a); }
     if(mk==="finish"&&m.k==="near"&&m.cut) sp.spot=true;
+    if(m.t0!=null&&m.tm!=null) sp.orig={ t0:m.t0, t1:m.t1, tm:m.tm };   /* N5: the original live call of this moment is said again over the clip (announce.js replayCalls) */
     if(seg.title) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };
     return sp;
   }
   if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
-  if(seg.k==="next"){ sp.k="next"; sp.next=showNext(seg.names?"Through to the Main":(seg.nk||seg.big)); return sp; }
+  if(seg.k==="next"){ sp.k="next"; sp.next=/^Round \d/.test(String(seg.big||""))&&!seg.names?"none":showNext(seg.names?"Through to the Main":(seg.nk||seg.big)); return sp; }
   if(seg.talk){ sp.k="talk"; return sp; }
   return null;
 }
@@ -62,7 +63,7 @@ function plan(kind,G,segs,info){
   if(kind==="pre"){
     if(info.first){
       /* THE PRE-GAME SHOW (4:30 to 5:30 when the bank has the words): the place, the season, the day's qualifying, the picks, the rivalries, the gate. Every turn is a recorded line the season's own facts allow; a turn with nothing true to say is dropped. */
-      var a1=act("THE PLACE",info.venue||where||"The track",where,"venue",scene(seed+"|1"),["series_nth","venue_countHere","venue_lastHere","place","venue_mostHere","place2","venue_firstHere"],"game");
+      var a1=act("THE PLACE",info.venue||where||"The track",where,"venue",scene(seed+"|1"),["series_nth","venue_countHere","venue_lastHere","place","venue_mostHere","place2","venue_firstHere","place3","place4","place5"],"game");
       var a2=act("THE SEASON","The story so far","What the season has been","crowd",scene(seed+"|2"),["story_lead","story_second","career","series_defending","series_defendingIn","series_mostTitles","series_firstChamp"],"game");
       var a3=act("THE QUALIFYING","Who was fast today","The sheet","gate",scene(seed+"|3"),["quali_open","quali_story","quali_story2","quali_you"],"game");
       var a4=act("THE PICKS","The picks","Wes and Hutch","gate",scene(seed+"|4"),["wes_pick","analyst_pick"],"game");
@@ -98,7 +99,7 @@ function plan(kind,G,segs,info){
 
 /* the voice-driven hold of a talk segment (show-ui.js and the node tool): it lasts until the turns are said (the announcer's queue is empty and nobody speaks), at least min, at most max */
 function hold(seg){ var ms=+seg.ms||4000; return { min:seg.min!=null?seg.min:Math.min(ms,2500), max:seg.max!=null?seg.max:ms+60000 }; }
-var ALLSUBS=["story_lead","story_second","career","wes_pick","analyst_pick","rival_c","rival_a","intro_c","intro_a","quali_open","quali_story","quali_story2","quali_you","place","place2","venue_lastHere","venue_countHere","venue_firstHere","venue_mostHere","venue_earlierHere","venue_newHere","series_nth","series_firstChamp","series_defending","series_defendingIn","series_mostTitles","winner","rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ","pick_good","pick_res","wrap_story","wrap_you"];
+var ALLSUBS=["story_lead","story_second","career","wes_pick","analyst_pick","rival_c","rival_a","intro_c","intro_a","quali_open","quali_story","quali_story2","quali_you","place","place2","place3","place4","place5","venue_lastHere","venue_countHere","venue_firstHere","venue_mostHere","venue_earlierHere","venue_newHere","series_nth","series_firstChamp","series_defending","series_defendingIn","series_mostTitles","winner","rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ","pick_good","pick_res","wrap_story","wrap_you"];
 MX.ShowTalk={ spec:spec, hold:hold, plan:plan, ALLSUBS:ALLSUBS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.ShowTalk;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);
