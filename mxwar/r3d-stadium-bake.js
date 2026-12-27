@@ -30,7 +30,7 @@ export function wallTex(lo,paintBoards){
   x.save(); x.translate(0,PH+P1); paintBoards(x,PH); x.restore();
   /* ---- the second row: dark cloths hung on the wall, 110-230 px each (1.2-2.6 m), half of them without a word ---- */
   x.save(); x.translate(0,PH); x.beginPath(); x.rect(0,0,W,P1); x.clip(); x.scale(sc,sc);
-  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","MX WAR","FLAT OUT","RACE DAY","MAIN EVENT"];
+  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","GATE DROP","FLAT OUT","RACE DAY","MAIN EVENT"];
   let wi=0; const splits=[[256],[128,128],[100,156],[156,100],[88,168],[168,88],[120,136],[136,120]];
   for(let pn=0;pn<8;pn++){ let px=pn*256; for(const w of splits[(pn*5+3)%8]){ const col=base[(R()*base.length)|0], g=x.createLinearGradient(0,0,0,88); g.addColorStop(0,col); g.addColorStop(1,"#0a0b10");
     x.fillStyle=g; x.fillRect(px,0,w-3,88);
