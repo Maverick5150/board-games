@@ -1841,7 +1841,7 @@ function cutNow(){
 function cutMap(){ var c=cutNow(), m={}; if(c&&c.lines) c.lines.forEach(function(l){ m[l.at]=l; }); return m; }
 /* package 14: the small board of the 3D race on a TV shows the leader, the two in front of each person, the person, the one behind: the rest is the Standings button's */
 function hudRows(rows,hud){
-  var keep={}, i, hs=raceHumans(); if(hud){ keep[0]=1; rows.forEach(function(r,k){ if(hs.indexOf(r.s)>=0){ for(i=k-2;i<=k+1;i++) if(i>=0&&i<rows.length) keep[i]=1; } }); if(rows.length>1&&Object.keys(keep).length<2) keep[1]=1; }
+  var keep={}, i, hs=raceHumans(); if(hud){ keep[0]=1; rows.forEach(function(r,k){ if(hs.indexOf(r.s)>=0){ for(i=k-2;i<=k+1;i++) if(i>=0&&i<rows.length) keep[i]=1; } }); if(Object.keys(keep).length<2) for(i=1;i<5&&i<rows.length;i++) keep[i]=1; }   /* (nobody of the family in this race: the top five) */
   rows.forEach(function(r,k){ var e=TW.els[r.s]; if(e&&e.li) e.li.classList.toggle("is-sh",!!keep[k]); });
 }
 function hudHeadSet(head,yon){ ui.hudHead=head; var h=document.querySelector(".mx-tower__h"); if(h) h.classList.toggle("is-yel",!!yon); }
