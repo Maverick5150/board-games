@@ -38,6 +38,7 @@ import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
 import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,looseAt,NB,setRed as atlasRed} from "./r3d-riders.js";
 import {BIKE,kickCode,gripAt} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
+import {createPhoneGfx} from "./r3d-phonegfx.js";   /* number 33: the phone's pieces (crumbs, grass blades, the shadows of blocks) */
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
@@ -1100,6 +1101,7 @@ export function create(host,hooks){
     relod(R,cam); commit(R,cam,dt,H);   /* the bikes' level of detail and the riders' full model by the camera AS DRAWN, every instance buffer and the bone texture are uploaded (r3d-riders.js; brief 99: it used to run before the camera moved) */
     // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
+    phonePieces();   /* number 33 */
     LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
     tags();
     // [hook:sound]
@@ -1110,6 +1112,7 @@ export function create(host,hooks){
   const sjF=new THREE.Vector3();
   function subjectDist(){
     if(!LOOK.flags.dof) return 0;
+    if(QUAL.tier.pieces&&!(CAMS.replaying()||FLY.on||finished||mode==='gate')) return 0;   /* number 33: the depth of field is for replays and shows, never the live chase */
     cam.getWorldDirection(sjF); let best=0, bs=1e9;
     for(let i=0;i<rs.length;i++){ const r=rs[i]; if((r.gone&&!r.crash)||!r.pos) continue;
       const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>34||d<1.2) continue;
@@ -1845,7 +1848,7 @@ export function create(host,hooks){
   /* tests: where the camera is, how far above the dirt under it, the shadows */
   V.camInfo=function(){ const p=cam.position, shot=CAMS.shot, dirtTop=CAMS.dirtTop; return {x:+p.x.toFixed(1),y:+p.y.toFixed(2),z:+p.z.toFixed(1),aboveDirt:+(p.y-Math.max(dirtTop(p.x,p.z),-50)).toFixed(2),fov:+cam.fov.toFixed(1),shot:shot?shot.type+(shot.why?":"+shot.why:""):"",shadows:LOOK.shadows,shHalf:LOOK.shHalf,weakGPU:QUAL.weakGPU}; };
   V.setShadows=function(on){ LOOK.setShadows(on); };
-  V.hold30=on=>{ QUAL.hold30=!!on; }; V.fixPR=function(p){ QUAL.fix(p,W,H); };
+  V.hold30=on=>{ QUAL.hold30=!!on; }; V.nudge=(d,why)=>QUAL.nudge(d,why); V.phoneDraw=(on,o)=>{ const r=QUAL.phoneDraw(on,o); driveLook(); return r; };   /* number 33: this view draws for a TV: the phone's cuts, a picture of a fixed width */ V.fixPR=function(p){ QUAL.fix(p,W,H); };
   // [hook:perf]
   /* THE QUALITY TIERS (r3d-quality.js, CONTRACT.md section 3 and 9.4): V.qualityNames() -> ["firetv","balanced","high","ultra"]; V.setQuality(name) (also "auto", and the old names stick / low / medium) applies the
      run-time flags at once (render scale, shadows, the ladder) and rebuilds the world when the tier's build flags differ and no race is running; V.quality() = what was chosen and why;
@@ -1887,12 +1890,18 @@ export function create(host,hooks){
   QUAL.onChange((what,info)=>{ if(what==="slow"&&hooks.slow) setTimeout(()=>{ try{ hooks.slow(info); }catch(e){} },0); });
   /* The look (r3d-look.js) may have its own tier table (high / medium / low / stick): our tier drives it, and the ladder's cuts (post chain, bloom, depth of field) are forwarded as flags it understands.
      Guarded: a look without setTier / setFlags is left alone (the base look). The post flags of a tier are the MOST it may draw; the ladder only switches them off. */
-  const LOOKTIER={lite:()=>QUAL.dev.tv?"stick":"low",firetv:()=>QUAL.dev.tv?"stick":"low",balanced:()=>"medium",high:()=>(QUAL.dev.mobile||QUAL.dev.tv)?"medium":"high",ultra:()=>"ultra"};
+  const LOOKTIER={lite:()=>QUAL.dev.tv?"stick":"low",firetv:()=>QUAL.dev.tv?"stick":"low",balanced:()=>"medium",high:()=>((QUAL.dev.mobile||QUAL.dev.tv)&&!QUAL.phone)?"medium":"high",ultra:()=>"ultra"};
+  /* number 33: the phone's pieces: made for the world that is on screen, switched by the ladder's live flags, the crumbs follow the lens */
+  let PG=null, PGw=null;
+  function phonePieces(){ const p=QUAL.live.pieces, T=QUAL.tier; if(LO||!T.pieces||!(p.crumbs>0||p.casters)||!world||!C){ if(PG){ PG.dispose(); PG=null; PGw=null; } return; }
+    if(PGw!==world){ if(PG) PG.dispose(); try{ PG=createPhoneGfx({scene:scene,world:world,C:C,Course:MX.Course,look:look}); PGw=world; PG.apply(p); }catch(e){ PG=null; PGw=world; } } if(PG) PG.frame(cam); }
+  V.pieces=()=>({live:QUAL.live.pieces,cost:PG?PG.cost():null});
   function driveLook(){ if(LOOK.setTier&&LOOK.tiers){ try{ const nm=LOOKTIER[LO?"firetv":QUAL.tierName](); LOOK.setTier(nm); driveLive(); }catch(e){} } }
   function driveLive(){
     if(!LOOK.setFlags||!LOOK.tiers) return;
     try{ const base=LOOK.tiers[LOOK.tier], lv=QUAL.live; if(!base) return;
-      LOOK.setFlags({post:lv.post.on?base.post:"off",dof:!!(lv.post.dof&&base.dof),bloom:lv.post.bloom?base.bloom*(lv.post.bloomScale<1?0.6:1):0}); }catch(e){}
+      LOOK.setFlags(Object.assign({post:lv.post.on?base.post:"off",dof:!!(lv.post.dof&&base.dof),bloom:lv.post.bloom?base.bloom*(lv.post.bloomScale<1?0.6:1):0},
+        QUAL.phone&&lv.pieces?{softShadow:!!QUAL.tier.pieces,motionBlur:lv.pieces.mb?base.motionBlur:0,haze:lv.pieces.shafts?base.haze:0,shadowRes:lv.pieces.shsize||base.shadowRes}:null)); if(PG) PG.apply(lv.pieces); }catch(e){}
   }
   QUAL.onChange((what)=>{ if(what==="tier") driveLook(); else if(what==="rung") driveLive(); });
   QUAL.bindLook(LOOK); driveLook();
