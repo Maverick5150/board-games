@@ -157,8 +157,8 @@ function tick(S){
      still fly; what is more (or less) than the kind's own aim (env.aimY: how high his back's way up is then: 0 flat, below 0 the head lower than the hips) his arms and legs take away, a little a tick (at most 14 rad/s2: a man who throws his arms out). So a man thrown over the front dives
      in with his hands out, a highside lands on its side: never on the helmet with the boots in the sky */
   if(S.aimS===0){ if(S.first>=0) S.aimS=2; else if(!S.holdOn[0]&&!S.holdOn[1]&&t0>=E.kick.t1) aim(S,cx,cy,cz,my); }
-  /* (2026-12-27) HE KEEPS HIS HEAD OFF THE DIRT as he meets it: for the first 0.8 s his neck and shoulders pull his head up when it comes low, the same pull down on his chest (a man's own muscles, at most 400 N) */
-  if(S.first>=0&&t0-S.first<0.8){ const hb=HEA*3; E.dirt(p[hb],p[hb+2],S.dd); const hH=p[hb+1]-S.dd[0]; if(hH<0.34){ const a=clamp(150*(0.34-hH)-12*v[hb+1],0,62)*(1-sst(0.5,0.8,t0-S.first)); v[hb+1]+=a*DT; v[CHE*3+1]-=a*DT*MASS[HEA]/MASS[CHE]; } }
+  /* (2026-12-27) HE KEEPS HIS HEAD OFF THE DIRT as he comes down and meets it: in the air and for the first 0.8 s on the dirt his neck and shoulders pull his head up when it comes low, the same pull down on his chest (a man's own muscles, at most 400 N) */
+  if(S.first>=0?t0-S.first<0.8:t0>E.kick.t1){ const hb=HEA*3; E.dirt(p[hb],p[hb+2],S.dd); const hH=p[hb+1]-S.dd[0]; if(hH<0.34){ const a=clamp(150*(0.34-hH)-12*v[hb+1],0,62)*(1-sst(0.5,0.8,t0-S.first)); v[hb+1]+=a*DT; v[CHE*3+1]-=a*DT*MASS[HEA]/MASS[CHE]; } }
   const K=E.kick;
   /* (the bike moves its own way and never feels him: what it pushes him with is held to what a thrown rider can have: never faster ahead than he came, never higher than the kind of fall throws him) */
   if(S.first<0&&t0<0.75){ const ex=mx-E.vmax, ey=my-E.umax; const ez=t0>K.t1?clamp(clamp((E.Z-cz)/0.8,-3.2,3.2)-mz,-1.6,1.6)*0.09:0; for(let b=0;b<NB;b++){ if(ex>0) v[b*3]-=ex*0.4; if(ey>0) v[b*3+1]-=ey*0.4; v[b*3+2]+=ez; } }
