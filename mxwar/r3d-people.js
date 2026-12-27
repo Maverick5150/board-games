@@ -91,13 +91,13 @@ function folkTab(F){
 /* the lights of the scene, found once: the brightest directional is the sun */
 const LITS=new WeakMap();
 function litsOf(sc){ let L=LITS.get(sc); if(L) return L; L={dir:[],hemi:null,amb:null}; const ch=sc&&sc.children||[]; for(const o of ch){ if(o.isDirectionalLight) L.dir.push(o); else if(o.isHemisphereLight) L.hemi=o; else if(o.isAmbientLight) L.amb=o; } LITS.set(sc,L); return L; }
-export const CUT={d:3.2};   /* (the nearest a person is drawn this picture: r3d-feet.js leaves the shadow away with him) */
+export const CUT={d:3.2,t:-1e9};   /* (the nearest a person is drawn this picture: r3d-feet.js leaves the shadow away with him) */
 const FOLK_VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform float uFlash; uniform vec2 uFd; uniform sampler2D uTab; uniform float uNF; uniform vec3 uTop[24]; uniform vec3 uBot[15];
-attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aC; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear;
+attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aC; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear; varying float vFade;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
-  vS=vec3(0.0); vTop=vec3(0.0); vBot=vec3(0.0); vR=vec3(1.0,0.0,0.0); vU=vec3(0.0,1.0,0.0); vF=vec3(0.0,0.0,1.0); vNear=0.0; vT=vec3(1.0);
+  vS=vec3(0.0); vTop=vec3(0.0); vBot=vec3(0.0); vR=vec3(1.0,0.0,0.0); vU=vec3(0.0,1.0,0.0); vF=vec3(0.0,0.0,1.0); vNear=0.0; vT=vec3(1.0); vFade=1.0;
   float P11=projectionMatrix[1][1], dmN=max(3.2,P11*uFd.x*0.00269);
   if(position.z>0.5){ /* the shadow: a flat card on the ground, long away from the sun, as wide as the shoulders (gone with the person when he is too near) */
     vec2 dir=-normalize(uSd+vec2(0.0001,0.0)); float dd=length(cameraPosition.xz-aP.xz), kk=aV*aD.z*step(dmN,dd), sl=0.95+0.5*fract(aD.y*3.1), sw=0.36+0.10*fract(aD.y*5.3);
@@ -125,7 +125,7 @@ void main(){
   int fr=int((pose<0.5?sl.x:pose<1.5?sl.y:pose<2.5?sl.z:sl.w)+0.5);
   float near=step(d,18.0*(0.86+0.28*fract(r*17.7)));
   vec4 uv=texelFetch(uTab,ivec2(near>0.5?0:1,fr),0), M=texelFetch(uTab,ivec2(2,fr),0), PH=texelFetch(uTab,ivec2(3,fr),0);
-  float k=aV*step(near>0.5?dmN:max(1.7,P11*uFd.x*0.005375),d);   /* (nobody larger than 1.6 times his own pixels: nearer than that he is left out) */
+  float dmin=near>0.5?dmN:max(1.7,P11*uFd.x*0.005375), k=aV*step(dmin,d); vFade=smoothstep(dmin,dmin*1.18,d);   /* (nobody larger than 1.6 times his own pixels: nearer than that he is left out, and he melts away over the last sixth before it) */
   float flip=sa>0.0?uMir:1.0-uMir, el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2);
   float hop=(pose==3.0)?abs(sin(uT*(5.8+r2*1.6)+r3*40.0))*0.05*cl.z:0.0, sway=sin(uT*(0.35+0.5*r2)+r3*30.0)*0.012*(1.0-0.6*step(1.0,pose));
   vec3 upv=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el)), rt=vec3(n.y,0.0,-n.x);
@@ -143,7 +143,7 @@ void main(){
   #include <fog_vertex>
 }`;
 const FOLK_FS=`uniform sampler2D uNc; uniform sampler2D uNn; uniform sampler2D uFc; uniform sampler2D uFn; uniform vec3 uGain; uniform float uMs; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uAmb; uniform vec3 uDirD[3]; uniform vec3 uDirC[3];
-varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear;
+varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear; varying float vFade;
 #include <common>
 #include <fog_pars_fragment>
 void main(){
@@ -155,6 +155,7 @@ void main(){
     #include <colorspace_fragment>
     #include <fog_fragment>
     return; }
+  if(vFade<0.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))>vFade) discard;
   vec2 gx=dFdx(vUv), gy=dFdy(vUv); vec4 t, nn;
   if(vNear>0.5){ t=textureGrad(uNc,vUv,gx,gy); nn=textureGrad(uNn,vUv,gx,gy); } else { t=textureGrad(uFc,vUv,gx,gy); nn=textureGrad(uFn,vUv,gx,gy); }
   float a=t.a, fl=vFl.z*(1.0-smoothstep(0.35,1.0,length(vQ-vFl.xy)/vFl.w));
@@ -193,7 +194,7 @@ function folkMesh(S,attrs,n,extra,flash){
     const h=L.hemi; if(h){ const k=h.visible?h.intensity:0; U.uSky.value.set(h.color.r,h.color.g,h.color.b).multiplyScalar(k); U.uGnd.value.set(h.groundColor.r,h.groundColor.g,h.groundColor.b).multiplyScalar(k); }
     const am=L.amb; if(am){ const k=am.visible?am.intensity:0; U.uAmb.value.set(am.color.r,am.color.g,am.color.b).multiplyScalar(k); } };
   me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y; lit(sc);
-    const P11=cam.projectionMatrix.elements[5]; CUT.d=Math.max(3.2,P11*V2.y*0.00269);
+    const P11=cam.projectionMatrix.elements[5]; CUT.d=Math.max(3.2,P11*V2.y*0.00269); CUT.t=performance.now(); if(MXG) MXG.FolkCut=CUT;
     const e=cam.matrixWorld.elements, cx=e[12], cy=e[13], cz=e[14], fx=-e[8], fy=-e[9], fz=-e[10], rx=e[0], ry=e[1], rz=e[2], xs=1.12/Math.max(0.2,cam.projectionMatrix.elements[0]), pP=kP.array, pD=kD.array, pV=kV.array, pC=kC.array; let c=0;
     for(let i=0;i<n;i++){ if(sV[i]<1) continue; const o=i*4, dx=sP[o]-cx, dy=sP[o+1]-cy, dz=sP[o+2]-cz, dep=dx*fx+dy*fy+dz*fz; if(dep<-3) continue; const lat=dx*rx+dy*ry+dz*rz; if((lat<0?-lat:lat)>(dep+4)*xs+2.5) continue;
       const q=c*4; pP[q]=sP[o]; pP[q+1]=sP[o+1]; pP[q+2]=sP[o+2]; pP[q+3]=sP[o+3]; pD[q]=sD[o]; pD[q+1]=sD[o+1]; pD[q+2]=sD[o+2]; pD[q+3]=sD[o+3]; pV[c]=1; pC[c*2]=cols[i*2]; pC[c*2+1]=cols[i*2+1]; c++; }
