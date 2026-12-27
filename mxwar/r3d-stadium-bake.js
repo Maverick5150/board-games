@@ -10,7 +10,7 @@ const THREE=THREE_NS;
 const FONT="'Arial Black', Impact, 'Helvetica Neue', Arial, system-ui, sans-serif";
 
 /* rows of the wall strip, metres from the bottom: boards 1.1, cloths 1.0, rail 1.1 (pixels in the same ratio) */
-export const WALL={m:[1.1,1.0,1.1],px:[96,88,96],top:3.2,rep:23.5};
+export const WALL={m:[1.1,1.0,1.1],px:[96,88,96],top:3.2,rep:23.5,panels:8,open:5};   /* (package 11: every panel of 256 px is whole in all three rows, so the bowl can lay the panels in any order: the wall no longer repeats every 23.5 m. open: the panel with the opening) */
 
 function say(x,txt,cx,cy,size,fill,maxW){ x.save(); x.font="900 "+size+"px "+FONT; const w=x.measureText(txt).width; if(maxW&&w>maxW) size=size*maxW/w; x.translate(cx,cy); x.transform(1,0,-0.18,1,0,0); x.font="900 "+size+"px "+FONT; x.textAlign="center"; x.textBaseline="middle"; x.fillStyle=fill; x.fillText(txt,0,0); x.restore(); }
 /* one person seen from the front behind a rail: a head, shoulders and chest in dull real clothes, a face lit a little; (cx, the rail's top y, h = how high the person is) */
@@ -31,28 +31,28 @@ export function wallTex(lo,paintBoards){
   /* ---- the second row: dark cloths hung on the wall, 110-230 px each (1.2-2.6 m), half of them without a word ---- */
   x.save(); x.translate(0,PH); x.beginPath(); x.rect(0,0,W,P1); x.clip(); x.scale(sc,sc);
   const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","MX WAR","FLAT OUT","RACE DAY","MAIN EVENT"];
-  let px=0, wi=0;
-  while(px<2048){ const w=110+((R()*120)|0), col=base[(R()*base.length)|0], g=x.createLinearGradient(0,0,0,88); g.addColorStop(0,col); g.addColorStop(1,"#0a0b10");
+  let wi=0; const splits=[[256],[128,128],[100,156],[156,100],[88,168],[168,88],[120,136],[136,120]];
+  for(let pn=0;pn<8;pn++){ let px=pn*256; for(const w of splits[(pn*5+3)%8]){ const col=base[(R()*base.length)|0], g=x.createLinearGradient(0,0,0,88); g.addColorStop(0,col); g.addColorStop(1,"#0a0b10");
     x.fillStyle=g; x.fillRect(px,0,w-3,88);
     for(let f=0;f<5;f++){ const fx=px+w*(0.1+0.2*f)+R()*8; x.fillStyle="rgba(255,255,255,"+(0.025+R()*0.03)+")"; x.fillRect(fx,0,3+R()*5,88); x.fillStyle="rgba(0,0,0,0.22)"; x.fillRect(fx+5,0,4+R()*6,88); }   /* the folds of the cloth */
     if(R()<0.52){ const k=(R()*ink.length)|0, ty=26+R()*30; x.globalAlpha=0.55; if(R()<0.5){ x.fillStyle=ink[k]; x.fillRect(px+8,ty+16,w-22,3); } say(x,words[wi++%words.length],px+w/2-1,ty,24,ink[k],w-26); x.globalAlpha=1; }
     else if(R()<0.35){ x.fillStyle="rgba(150,160,190,0.12)"; x.fillRect(px+6,8,w-18,5); x.fillRect(px+6,76,w-18,3); }
     x.fillStyle="#050608"; for(const gx of [px+7,px+w-12]){ x.beginPath(); x.arc(gx,5,2.2,0,7); x.fill(); }   /* the ties */
-    x.fillStyle="rgba(0,0,0,0.5)"; x.fillRect(px+w-3,0,3,88); px+=w; }
+    x.fillStyle="rgba(0,0,0,0.5)"; x.fillRect(px+w-3,0,3,88); px+=w; } }
   x.restore();
   /* ---- the top row: dark concrete #1a1c20 with a railing of 5 cm tubes; people lean on it on 40 % of the length; an opening every repeat, 3 m wide, black inside ---- */
   x.save(); x.beginPath(); x.rect(0,0,W,PH); x.clip(); x.scale(sc,sc);
   let g=x.createLinearGradient(0,0,0,96); g.addColorStop(0,"#202228"); g.addColorStop(1,"#14161a"); x.fillStyle=g; x.fillRect(0,0,2048,96);
   for(let i=0;i<40;i++){ x.fillStyle="rgba(0,0,0,"+(0.1+R()*0.2)+")"; x.fillRect(R()*2048,R()*96,18+R()*60,1.5); }   /* seams and stains of the concrete */
-  x.fillStyle="rgba(0,0,0,0.35)"; for(let b=0;b<2048;b+=146) x.fillRect(b,0,2,96);
-  /* the people first (behind the tubes): on 40 % of the length, in knots of two to four */
-  let lx=40; while(lx<2048-60){ if(R()<0.4){ const n=2+((R()*3)|0); for(let k=0;k<n;k++){ const h=64+R()*18; leaner(x,lx+k*(26+R()*10),30-R()*4,h,R); } lx+=n*34+60; } else lx+=80+R()*140; }
-  /* the opening: black, a faint warm edge and two shapes inside */
-  { const ox=1290, ow=262; x.fillStyle="#020203"; x.fillRect(ox,0,ow,96); x.fillStyle="rgba(255,190,120,0.10)"; x.fillRect(ox,0,3,96); x.fillRect(ox+ow-3,0,3,96); x.fillStyle="#090a0e"; x.fillRect(ox,0,ow,10);
+  x.fillStyle="rgba(0,0,0,0.35)"; for(let b=0;b<2048;b+=128) x.fillRect(b,0,2,96);
+  /* the people first (behind the tubes): on about 40 % of the length, in knots of two to four, each knot inside its panel */
+  for(let pn=0;pn<8;pn++){ if(pn===WALL.open) continue; let lx=pn*256+22+R()*30; for(let kn=0;kn<2;kn++){ if(R()>(kn?0.3:0.85)) break; const n=2+((R()*3)|0), sp=26+R()*8; if(lx+n*sp>pn*256+244) break; for(let k=0;k<n;k++){ const h=64+R()*18; leaner(x,lx+12+k*sp,30-R()*4,h,R); } lx+=n*sp+30+R()*20; } }
+  /* the opening: black, a faint warm edge and two shapes inside (one whole panel, 2.9 m) */
+  { const ox=WALL.open*256, ow=256; x.fillStyle="#020203"; x.fillRect(ox,0,ow,96); x.fillStyle="rgba(255,190,120,0.10)"; x.fillRect(ox,0,3,96); x.fillRect(ox+ow-3,0,3,96); x.fillStyle="#090a0e"; x.fillRect(ox,0,ow,10);
     x.fillStyle="rgba(255,200,130,0.14)"; x.beginPath(); x.ellipse(ox+ow*0.5,86,ow*0.32,9,0,0,7); x.fill(); x.fillStyle="#0e1014"; x.fillRect(ox+ow*0.3,48,10,48); x.fillRect(ox+ow*0.62,52,10,44); }
   /* the railing: two tubes (5 cm = 4 px) and a post every 1.5 m, a thin bright line on the top tube */
   for(const ty of [12,52]){ x.fillStyle="#0a0b0e"; x.fillRect(0,ty+3,2048,4); x.fillStyle="#3a3e4a"; x.fillRect(0,ty,2048,4); x.fillStyle="rgba(190,200,225,0.55)"; x.fillRect(0,ty,2048,1.2); }
-  x.fillStyle="#1e2026"; for(let b=0;b<2048;b+=131) x.fillRect(b,10,5,86);
+  x.fillStyle="#1e2026"; for(let b=0;b<2048;b+=128) x.fillRect(b,10,5,86);
   x.fillStyle="#2c2f38"; x.fillRect(0,92,2048,4);
   x.restore();
   const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; return t;

@@ -173,7 +173,16 @@ export function stadium(C,look,q,root,ctx){
     const me=new THREE.Mesh(wg,sm2); me.name="mx-suites"; root.add(me); }
   /* the ad boards round the floor: warm light under every bank (milestone 2: the wall was one flat level) */
   const bt=boardsTall(lo,look.year), MB=Mesher(), wallL=LV(-0.55).len, VB=WALL.m[0]/WALL.top;   /* (VB: the boards are the bottom third of the strip) */
-  loft(MB,LV,segs,[-0.55,0.0,-0.55,WALL.top],1,(t,r,Uu,o)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*Math.min(1,t/VB))*(1+0.75*sstepJ(VB-0.02,VB+0.02,t)); o.u=Uu/WALL.rep; o.v=t; o.r=k*(0.86+0.5*p); o.g=k*(0.88+0.4*p); o.b=k*(0.95+0.26*p); });
+  /* package 11: the wall is laid panel by panel (2.9 m each) in a seeded order, never two alike side by side, the opening about every 25 m: it repeated every 23.5 m, two or three times in a picture */
+  { const NP=WALL.panels, sw=WALL.rep/NP, nS=Math.max(NP,Math.round(wallL/sw)), oEv=Math.round(25/sw), R5=rngf(2203+(look.round|0)), L0=LV(-0.55);
+    let wi=0; const pt=f=>{ const d=f*L0.U[segs]; while(wi>0&&L0.U[wi]>d) wi--; while(wi<segs-1&&L0.U[wi+1]<=d) wi++; const t=Math.min(1,(d-L0.U[wi])/Math.max(1e-6,L0.U[wi+1]-L0.U[wi])); return [L0.X[wi]+(L0.X[wi+1]-L0.X[wi])*t,L0.Z[wi]+(L0.Z[wi+1]-L0.Z[wi])*t,(wi+t)/segs]; };   /* (by length along the wall: the ring's segments are not all as long) */
+    const col=(r,t)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*Math.min(1,t/VB))*(1+0.75*sstepJ(VB-0.02,VB+0.02,t)); return [k*(0.86+0.5*p),k*(0.88+0.4*p),k*(0.95+0.26*p)]; };
+    let prev=-1, prev2=-1;
+    for(let sI=0;sI<nS;sI++){ const f0=sI/nS, f1=(sI+1)/nS, a0=pt(f0), a1=pt(f1); let pn;
+      if(sI%oEv===2) pn=WALL.open; else { let g=0; do{ pn=(R5()*NP)|0; g++; }while(g<20&&(pn===prev||pn===prev2||pn===WALL.open)); }
+      prev2=prev; prev=pn; const u0=pn/NP, u1=(pn+1)/NP, r0=a0[2], r1=a1[2], cb0=col(r0,0), ct0=col(r0,1), cb1=col(r1,0), ct1=col(r1,1);
+      const v0=MB.vert(a0[0],0,a0[1],u0,0,cb0[0],cb0[1],cb0[2],r0), v1=MB.vert(a1[0],0,a1[1],u1,0,cb1[0],cb1[1],cb1[2],r1), v2=MB.vert(a0[0],WALL.top,a0[1],u0,1,ct0[0],ct0[1],ct0[2],r0), v3=MB.vert(a1[0],WALL.top,a1[1],u1,1,ct1[0],ct1[1],ct1[2],r1);
+      MB.quad(v0,v1,v2,v3); } }
   /* hero signs (milestone 2): big upright panels of the boards' art (6 x 2.25 m on two legs) on the floor's edge wherever the track leaves room, lit like the wall */
   let netOn=false; const heroLegs=[], signs=[], heroN=lo?0:(q.heroSigns!=null?q.heroSigns:22);
   for(let k=0;k<heroN;k++){ const f=(k+0.5)/heroN, p=ring.pts[Math.floor(f*segs)%segs], dd=-2.4, qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx, hw=3.0;
