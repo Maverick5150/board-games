@@ -187,6 +187,24 @@ export function createShow(o){
         const WW=PP.map(()=>1); const s=seesW(q,PP,WW,null)/PP.length; if(s<0.9){ ok=false; break; } sc+=s-fore(q,PP)*0.3; }
       if(ok&&sc>bs){ bs=sc; best={rad:rad,a0:a0,a1:a0+sw,oh:2.4,v:6+sc,s:1,sa:1,x:cen[0].x,y:cen[0].y,z:cen[0].z}; } yield; }
     out.best=best; return best; }
+  /* the walk: the first man's ride (the model's walker) through the lens, a tenth of a second at a time */
+  /* the sun's glow (world.ctx.sunMesh, a 420 m additive disc at 2300 m, r3d-world.js): a lens that looks toward it shows a big white ball in the sky: such a lens is not used */
+  const sunIn=(q,p,v)=>{ const sm=V.world&&V.world.ctx&&V.world.ctx.sunMesh; if(!sm||!sm.visible) return false; const sx=sm.position.x-q.x, sy=sm.position.y-q.y, sz=sm.position.z-q.z, sl=Math.hypot(sx,sy,sz)||1, dx=p.x-q.x, dy=p.y-q.y, dz=p.z-q.z, dl=Math.hypot(dx,dy,dz)||1, cs=(sx*dx+sy*dy+sz*dz)/(sl*dl); return Math.acos(Math.max(-1,Math.min(1,cs)))<v*0.5*asp()+0.18; };
+  const SZMIN={crane:0.07,drone:0.07,overhead:0.07,deck:0.07,tower:0.07};
+  function* visTrim(pk,c,from,to,slowK,tm){
+    const cf=pk.cfg, id=pk.d.id, seat=c.seats[0], N=Math.max(2,Math.floor((to-from)/100)+1), ok=new Array(N), szMin=SZMIN[id]||0.12; let nok=0;
+    const free=cf.mode==='chase'||cf.mode==='orbit'; const q=new V3(), p=new V3(), e0=pk.eye, e2=pk.cfg.mode==='rise'&&pk.cfg.rise?{x:e0.x,y:e0.y+pk.cfg.rise,z:e0.z}:e0;
+    for(let i=0;i<N;i++){ const t=from+i*100, w=o.where(seat,t,c.G); if(!w||w.D==null){ ok[i]=false; continue; } ptD(w.D,0,1.0,p);
+      if(free){ let g=true; if(cf.mode==='chase'){ const th=frameD(w.D).th; q.set(p.x-Math.cos(th)*cf.back,p.y+cf.up-0.4,p.z-Math.sin(th)*cf.back); const hA2=1.75/Math.max(1,cf.back), v2=clamp(hA2/cf.fill,cf.fmin*PI/180,cf.fmax*PI/180); g=!sunIn(q,p,v2); } ok[i]=g; if(g) nok++; continue; }
+      const u=cf.mode==='rise'?clamp(i/(N-1),0,1):0, e=u*0.5+u*u*(3-2*u)*0.5; q.set(e0.x+(e2.x-e0.x)*e,e0.y+(e2.y-e0.y)*e,e0.z+(e2.z-e0.z)*e);
+      const d3=Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z), hA=1.75/Math.max(1,d3), v=clamp(hA/cf.fill,cf.fmin*PI/180,cf.fmax*PI/180), sz=hA/v;
+      ok[i]=sz>=szMin&&!flagStand(q,p)&&CAMS.sees(q,p,0.12)&&!sunIn(q,p,v); if(ok[i]) nok++; if(i%6===5) yield; }
+    /* the run of seen samples that holds the moment (a gap of up to two samples, 0.2 s, does not break it) */
+    let im=Math.max(0,Math.min(N-1,Math.round((tm-from)/100))); let a=im, b=im; if(!ok[im]){ let j=-1; for(let d=1;d<N&&j<0;d++){ if(im-d>=0&&ok[im-d]) j=im-d; else if(im+d<N&&ok[im+d]) j=im+d; } if(j<0) return {ok:false,vis:0}; a=b=j; }
+    for(let i=a-1,g=0;i>=0;i--){ if(ok[i]){ a=i; g=0; } else if(++g>2) break; } for(let i=b+1,g=0;i<N;i++){ if(ok[i]){ b=i; g=0; } else if(++g>2) break; }
+    let n=0, h=0; for(let i=a;i<=b;i++){ n++; if(ok[i]) h++; }
+    const f1=from+a*100, t1=from+b*100+100, need=1600*(slowK<1?Math.max(0.5,slowK):1);
+    return {ok:(t1-f1)>=need&&(!n||h/n>=0.95),from:f1,to:Math.min(to,t1),vis:n?h/n:0}; }
   /* the context of a moment: the riders' places round it (where the model's walker has them), the road there, what stands near it */
   function* planMoment(sp){
     usedFor(sp);
@@ -211,7 +229,7 @@ export function createShow(o){
       for(const d of POOL){ if(!(d.ven==="A"||d.ven===ven)||d.m.indexOf(L)<0||used.indexOf(d.id)>=0) continue; if(d.st.indexOf(style)<0&&n>1) continue; if(d.need&&!d.need(c)) continue;
         const pen=SM?SM.memPen(d.id,bucket,k):0, pre=2.4*d.w+jit(k+"|"+(tm|0)+"|"+d.id+"|"+pi)*1.3-pen; list.push({d,pen,pre}); }
       list.sort((a,b)=>b.pre-a.pre);
-      let bs=-1e9, pick=null; const top=list.slice(0,4);
+      const cands=[]; const top=list.slice(0,6);
       for(const e of top){ const cfg=e.d.mk(c), o1={}; if(!cfg) continue;
         if(cfg.mode==="chase"){ o1.best={v:5.4,s:1,sa:1,x:PM[0].x,y:PM[0].y,z:PM[0].z}; }
         else if(cfg.special==="orbit") yield* findOrbit(c,cfg,o1);
@@ -219,11 +237,16 @@ export function createShow(o){
         const b=o1.best; if(!b) continue; const eye=cfg.mode==="chase"?PM[0]:cfg.mode==="orbit"?{x:b.x+Math.cos(b.a0)*b.rad,y:b.y+2.4,z:b.z+Math.sin(b.a0)*b.rad}:b;
         const d3=Math.hypot(eye.x-PM[0].x,eye.y-PM[0].y,eye.z-PM[0].z), size=1.75/Math.max(1,d3)/(cfg.fmin*PI/180);   /* the size of the man at the narrowest the lens goes */
         let sc=b.v+2.0*e.d.w-e.pen+jit(k+"|"+(tm|0)+"|"+e.d.id)*0.8-(b.sa<0.85?12:0)-(size<0.2?9:0)-(cfg.mode==="fix"&&b.s<0.8?6:0);
-        if(sc>bs){ bs=sc; pick={d:e.d,cfg,b,eye}; } yield; }
-      if(!pick) continue; used.push(pick.d.id); const cf=pick.cfg, b=pick.b;
+        cands.push({sc,pick:{d:e.d,cfg,b,eye}}); yield; }
+      cands.sort((x,y)=>y.sc-x.sc);
       const real=pi===0;
-      const from=real?Math.max(lo,tm-(fall?2300:k==="finish"||k==="win"||k==="near"?2400:2100)):Math.max(lo,tm-1500), to=real?Math.min(hi,end):Math.min(hi,end>tm+1500?Math.min(end,tm+2600):tm+(k==="finish"||k==="near"?1200:1500));
-      const Pz={from:from,to:to,sa:tm/1000-0.45,sb:tm/1000+0.55,slow:(real&&n>1)||n===1?1:slowK,subj:subj,lx:mid.x,lz:mid.z,ly:mid.y,fill:cf.fill,fmin:cf.fmin,fmax:cf.fmax,pan:cf.pan,name:pick.d.id,cam:pick.d.id,bucket:bucket,mode:cf.mode,eye:cf.mode==="chase"||cf.mode==="orbit"?null:b,L:L};
+      const from0=real?Math.max(lo,tm-(fall?2300:k==="finish"||k==="win"||k==="near"?2400:2100)):Math.max(lo,tm-1500), to0=real?Math.min(hi,end):Math.min(hi,end>tm+1500?Math.min(end,tm+2600):tm+(k==="finish"||k==="near"?1200:1500));
+      /* E2: THE MAN IN THE PICTURE. Before a clip is used, the recorded ride of the story's man is walked through the lens in steps of 0.1 s (a free line of sight, big enough: 12 % of the picture's height, 7 % for a crane or a drone): the clip is cut to the part where he is seen,
+         and a lens that leaves less than 1.6 s of it is dropped for the next of the pool. */
+      let pick=null, from=from0, to=to0, vis=1, tried=0;
+      for(const cd of cands){ const r=yield* visTrim(cd.pick,c,from0,to0,real?1:slowK,tm); tried++; if(r.ok){ pick=cd.pick; from=r.from; to=r.to; vis=r.vis; break; } if(!pick&&tried===1){ pick=cd.pick; vis=r.vis; } if(tried>=5) break; }
+      if(!pick) continue; used.push(pick.d.id); const cf=pick.cfg, b=pick.b;
+      const Pz={from:from,to:to,sa:tm/1000-0.45,sb:tm/1000+0.55,slow:(real&&n>1)||n===1?1:slowK,subj:subj,lx:mid.x,lz:mid.z,ly:mid.y,fill:cf.fill,fmin:cf.fmin,fmax:cf.fmax,pan:cf.pan,name:pick.d.id,cam:pick.d.id,vis:vis,bucket:bucket,mode:cf.mode,eye:cf.mode==="chase"||cf.mode==="orbit"?null:b,L:L};
       if(cf.mode==="rise"){ const e2=CAMS.safeCam(new V3(b.x,b.y+cf.rise,b.z),0.7); Pz.e2={x:e2.x,y:e2.y,z:e2.z}; }
       if(cf.mode==="orbit"){ Pz.rad=b.rad; Pz.a0=b.a0; Pz.a1=b.a1; Pz.oh=b.oh; }
       if(cf.mode==="chase"){ Pz.back=cf.back; Pz.up=cf.up; Pz.side=cf.side; Pz.carry=subj[0]; if(cf.pair){ let lowI=subj[0], lowD=1e9, hiD=-1e9; for(const seat of seats){ const w=o.where(seat,tm-1500,sp.G); if(w&&w.D!=null){ if(w.D>hiD) hiD=w.D; if(w.D<lowD){ lowD=w.D; lowI=idxOf(seat); } } } Pz.carry=(lowI>=0&&hiD-lowD<22)?lowI:subj[0]; }   /* (E2: the chase rides with the man behind only when the two are close: a last-lap lead of seconds left the lens on empty dirt) */ const f0=frameD(D0); Pz.h0=f0.th; }
@@ -251,7 +274,7 @@ export function createShow(o){
     const n=ok&&chain&&NX&&NX.done&&NX.P&&NX.P.length&&NX.tm===o.tm()?NX:null;
     if(n){ NX=null; CL=n; n.phase="play"; if(!n.pr) n.pr=new Promise(res=>{ n.res=res; }); CAMS.replayCancel("clip"); cut(0); } else if(ok) CAMS.pickShot(true);
     try{ c.res&&c.res(!!ok); }catch(e){} }
-  function logPass(){ const c=CL; if(!c||!c.P||!c.P[c.pi]||c.lg===c.pi||c.phase!=="play") return; c.lg=c.pi; const P=c.P[c.pi], sp=c.sp, e=P.eye||{}; LOG.push({show:c.sp.sh||0,k:sp.k,tm:sp.tm|0,a:sp.a,d:sp.d,pass:c.pi,of:c.P.length,cam:P.cam,bucket:P.bucket,mode:P.mode,from:P.from|0,to:P.to|0,slow:P.slow,wall:+c.wall.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0,smin:ST.s0<9?+ST.s0.toFixed(3):0,n:ST.n,small:ST.small,x:e.x!=null?+e.x.toFixed(1):null,z:e.z!=null?+e.z.toFixed(1):null,h:e.y!=null?+e.y.toFixed(1):null}); if(LOG.length>400) LOG.shift(); }
+  function logPass(){ const c=CL; if(!c||!c.P||!c.P[c.pi]||c.lg===c.pi||c.phase!=="play") return; c.lg=c.pi; const P=c.P[c.pi], sp=c.sp, e=P.eye||{}; LOG.push({show:c.sp.sh||0,vis:P.vis,k:sp.k,tm:sp.tm|0,a:sp.a,d:sp.d,pass:c.pi,of:c.P.length,cam:P.cam,bucket:P.bucket,mode:P.mode,from:P.from|0,to:P.to|0,slow:P.slow,wall:+c.wall.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0,smin:ST.s0<9?+ST.s0.toFixed(3):0,n:ST.n,small:ST.small,x:e.x!=null?+e.x.toFixed(1):null,z:e.z!=null?+e.z.toFixed(1):null,h:e.y!=null?+e.y.toFixed(1):null}); if(LOG.length>400) LOG.shift(); }
   function cut(i){ const P=CL.P[i]; if(i>0) logPass(); resetPass(); if(i===0) resetSt(); try{ const S=SHOWMEM(); if(S&&S.memUse&&!CL.sp.G) S.memUse(P.cam,P.bucket,CL.sp.k); }catch(e){} CL.pi=i; CL.ct=P.from; CL.soon=-1; CL.log.push([i,P.name]); o.seek(true,CL.sp.G); CL.seeked=true; FR.on=false;
     CAMS.setShot({type:"show",subj:P.subj[0],pri:99,min:1e9,max:1e9,own:()=>!!CL&&CL.phase==="play",why:"clip",reason:"the show",free:true,rig:rigFrame,cam:null}); }
   /* where the first man really is in the picture the camera drew last (what a test reads: info().fr.ny / nx / pix = the share of the picture's height he stands in) */

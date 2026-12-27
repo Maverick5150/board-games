@@ -60,7 +60,7 @@ var CSS=[
 ".mxs.is-quiet .mxs-main,.mxs.is-quiet .mxs-top{opacity:0}",
 ".mxs.is-quiet .mxs-lt{transform:translateX(-102%)}",
 ".mxs-wipe{position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none;opacity:0;background:linear-gradient(90deg,#0a0e18 0%,#0a0e18 88%,#fff 88%,#fff 91%,#d4111c 91%,#d4111c 100%);z-index:5}",
-".mxs-wipe.is-go{animation:mxsWipe .46s cubic-bezier(.45,0,.55,1) forwards}",
+".mxs-wipe.is-go{animation:mxsWipe .24s cubic-bezier(.45,0,.55,1) forwards}",
 ".mxs-wipe.is-dip{left:0;width:100%;background:#0a0e18;animation:mxsDip .26s linear forwards}",
 "@keyframes mxsWipe{0%{opacity:1;transform:translateX(-100%) skewX(-12deg)}37%{opacity:1;transform:translateX(0) skewX(-12deg)}100%{opacity:1;transform:translateX(100%) skewX(-12deg)}}",
 "@keyframes mxsDip{0%{opacity:0}45%{opacity:.75}100%{opacity:0}}",
@@ -182,7 +182,7 @@ function start(kind,G,api,segs,resolve){
   function keyOfSeg(seg){ var m=seg.m; return (m.k||"")+"|"+(m.tm|0)+"|"+m.a+"|"+m.d; }
   function prepFrom(j){ if(!V||!V.clipPrep) return; for(var q=j;q<segs.length;q++){ var sg=segs[q]; if(sg.k==="clip"&&sg.m){ try{ V.clipPrep(specOf(sg)); }catch(e){} return; } } }
   function wipe(cls){ var w=$("mxsWipe"); if(!w||reduced()) return; w.className="mxs-wipe"; void w.offsetWidth; w.className="mxs-wipe "+cls; }
-  function onCut(ev){ var d=ev&&ev.detail||{}; wipe(d.pass+1<d.of?"is-dip":"is-go"); }
+  function onCut(ev){ var d=ev&&ev.detail||{}; if(d.pass+1<d.of) return; wipe("is-go");   /* (E2: a hard cut between the two angles of a moment, a quick wipe (0.24 s) only between moments) */ }
   doc.addEventListener("mxclipcut",onCut);
   function end(why){
     if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
