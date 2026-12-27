@@ -67,12 +67,13 @@ void main(){ float k=aA.w, s=aB.z; vec3 p=aA.xyz, R=vec3(viewMatrix[0][0],viewMa
     vec4 L=uL[int(aB.w+0.5)]; float a=uT-L.x, D=L.y, sz=L.z; off=D<=0.0||a<0.0||a>D+(${T_END.toFixed(4)}-${T_CLOSE.toFixed(2)})+${SMOKE.toFixed(2)}||uOk<0.5;
     float vr=abs(L.w)-1.0, f0=9.0+floor(vr*4.0), rt=clamp((${F_OPEN}.0-f0)/max(0.3,D*${FPS}.0),0.7,1.4);   /* (each burst its own: it starts in the simulation at picture 9 to 12, past the slow bulb of the first pictures, and runs to the valve's picture in its own time) */
     float tO=f0+a*${FPS}.0*rt, tC=(${T_CLOSE.toFixed(2)}+a-D)*${FPS}.0, w=clamp((a-D)/0.10,0.0,1.0), fA, fB, m;
-    if(a<D){ float f=min(tO,${F_OPEN}.0); fA=floor(f); fB=min(fA+1.0,${F_OPEN}.0); m=f-fA; }                                       /* the valve open */
-    else if(w<1.0){ fA=floor(min(tO,${F_OPEN}.0)+0.5); fB=floor(clamp(tC,${(T_CLOSE*FPS).toFixed(1)},${NF-1}.0)+0.5); m=w; }            /* a tenth of a second from the open flame into the closing one */
+    float tS=tO>${F_OPEN}.0?${F_OPEN}.0-abs(mod(tO-${F_OPEN}.0+8.0,16.0)-8.0):tO;   /* (past the valve's picture the steady jet rocks between pictures 20 and 28: never a frozen flame) */
+    if(a<D){ float f=tS; fA=floor(f); fB=min(fA+1.0,${F_OPEN}.0); m=f-fA; }                                       /* the valve open */
+    else if(w<1.0){ fA=floor(tS+0.5); fB=floor(clamp(tC,${(T_CLOSE*FPS).toFixed(1)},${NF-1}.0)+0.5); m=w; }            /* a tenth of a second from the open flame into the closing one */
     else { float f=clamp(tC,${(T_CLOSE*FPS).toFixed(1)},${NF-1}.0); fA=floor(f); fB=min(fA+1.0,${NF-1}.0); m=f-fA; }
     float af=max(0.0,a-D-(${T_END.toFixed(4)}-${T_CLOSE.toFixed(2)})); vF=vec4(fA,fB,m,af); vC=vec4(L.w,sz,a,D); vL=uJ[int(floor((aB.w+0.5)/${NLAY}.0))].x;
     float tc=max(0.0,a-D), W=${(FW/2).toFixed(2)}*sz*(0.88+0.24*fract(vr*7.3))*(1.0+0.32*af), H=${FH.toFixed(1)}*sz*(1.0+0.20*af)*mix(0.62,1.0,smoothstep(0.0,0.10,a));   /* (the jet stands at full height within a tenth of a second) */
-    p+=rh*(position.x*W)+uWind*(position.y*H*0.035+(tc+af)*(0.55+0.35*af)); p.y+=position.y*H+(0.55*tc+af*(1.05-0.10*af))*sz; vU.x=position.x*sign(L.w); }
+    p+=rh*(position.x*W+position.y*H*(fract(vr*13.7)-0.5)*0.12)+uWind*(position.y*H*0.035+(tc+af)*(0.55+0.35*af));   /* (each burst leans a little its own way) */ p.y+=position.y*H+(0.55*tc+af*(1.05-0.10*af))*sz; vU.x=position.x*sign(L.w); }
   else if(k<1.5){ /* the glow in the air round a jet */ vec4 J=uJ[int(aB.w+0.5)]; float lv=J.x; p.y+=aB.y*(0.30+0.25*lv); p+=(R*position.x+U*(position.y*2.0-1.0))*aB.x*(0.65+0.35*lv); off=lv<0.01; vC.x=lv; }
   else if(k<2.5){ /* the light of a jet on the dirt */ vec4 J=uJ[int(aB.w+0.5)]; float lv=J.x; p.y+=0.07; p.x+=position.x*aB.x; p.z+=(position.y*2.0-1.0)*aB.x; off=lv<0.01; vC.x=lv; }
   else if(k<3.5){ /* the steel box the jet comes out of */ p+=rh*(position.x*aB.x); p.y+=position.y*aB.y; off=uBox<0.5; vC.x=uJ[int(aB.w+0.5)].x; }
@@ -102,9 +103,9 @@ void main(){ vec3 col=vec3(0.0); float f=0.0, a=0.0;
     float cut=0.50*smoothstep(0.0,0.45,tc)+0.22*tc/(tc+1.2), lift=smoothstep(cut-0.10,cut+0.14,v+nz.y*0.10), liftE=smoothstep(cut*1.25-0.06,cut*1.25+0.10,v+nz.y*0.08), side=mix(1.0,smoothstep(0.0,0.34,u)*smoothstep(1.0,0.66,u),kc*0.9);
     float dome=1.0-smoothstep(0.80,1.04,length(vec2((u-0.5)/0.48,max(0.0,v-0.45)/0.47))+nz.x*0.14);   /* (a round, ragged top: never the flat roof and the walls of the simulation's box) */
     float e0=pow(d.r,2.2)*2.2, e=(e0*0.55+e0*e0*e0*0.16)*exp(-af*4.0)*exp(-tc*3.2)*liftE*dome, A=d.g*exp(-af*1.35)*(1.0-0.30*kc)*lift*side*dome*(1.0-smoothstep(0.92,1.0,v))*smoothstep(0.0,0.03,u)*(1.0-smoothstep(0.97,1.0,u));   /* (the body a deep orange, the core white-yellow; out within a few tenths once the valve shuts) */
-    if(tc>0.0){ float br=texture2D(uN,vec2(u*0.9+vU.z*1.7,v*0.8-uT*0.12)).b, ero=smoothstep(0.10,1.5,tc+af*0.8); A*=smoothstep(ero*0.85-0.14,ero*0.85+0.14,br)*(1.0-0.40*kc); }   /* (once the valve shuts the cloud frays into rags and thins: never a smooth grey box) */
+    if(tc>0.0){ float br=texture2D(uN,vec2(u*0.9+vU.z*1.7,v*0.8-uT*0.12)).b, ero=smoothstep(0.10,1.5,tc+af*0.8); A*=smoothstep(ero*0.85-0.14,ero*0.85+0.14,br)*(1.0-0.40*kc)*(1.0-0.70*vL*kc); }   /* (and an old cloud gives way when the jet fires again) */   /* (once the valve shuts the cloud frays into rags and thins: never a smooth grey box) */
     vec3 c=ramp(d.b)*e*uHdr, soot=mix(vec3(0.030,0.026,0.024),(uAmb*1.35+uSunC*0.05)*(0.70+0.55*smoothstep(0.35,0.95,v)),kc*0.8);   /* (soot: near black; the smoke after it lit from above by the lamps) */
-    soot+=vec3(0.30,0.11,0.025)*vL*0.30*(1.0-v)*(1.0-v);   /* (only low down is the soot lit by its own fire) */
+    soot+=vec3(0.36,0.14,0.035)*vL*(0.20+0.45*(1.0-v))*kc;   /* (an old cloud is lit by the jet's new fire under it) */
     col=c+soot*A; a=A; f=max(A,max(c.r,c.g)*4.0); }
   else if(vK<1.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),2.2)*0.30*vC.x; col=vec3(1.0,0.42,0.10); a=0.0; }
   else if(vK<2.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),2.0)*0.58*vC.x*(0.90+0.10*sin(uT*23.0+vU.z*9.0)); col=vec3(1.0,0.43,0.11); a=0.0; }
@@ -118,9 +119,9 @@ void main(){ vec3 col=vec3(0.0); float f=0.0, a=0.0;
     float vq=floor(fract(vU.z*3.1)*4.0); vec4 tx=texture2D(uS,vec2(mod(vq,2.0),floor(vq*0.5))*0.5+clamp(r*0.5+0.5,0.01,0.99)*0.5);
     vec3 nl=tx.rgb*2.0-1.0; nl.xy=vec2(nl.x*cs+nl.y*sn,-nl.x*sn+nl.y*cs);
     vec3 RR=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), UU=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]), FF=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]), N=normalize(RR*nl.x+UU*nl.y+FF*nl.z), L=normalize(uSun);
-    float th=tx.a, A=th*0.46*(1.0-smoothstep(${(NPUFF*PUFF_DT*0.45).toFixed(2)},${(NPUFF*PUFF_DT).toFixed(2)},age))*smoothstep(0.0,0.30,age)*(1.0-0.35*smoothstep(1.0,5.0,age)), wrp=0.5+0.5*dot(N,L), dif=wrp*wrp, back=pow(max(dot(L,-FF),0.0),4.0)*0.30;   /* (the sun behind it: the whole cloud a little brighter, never a bright ring round each puff) */
-    vec3 tc=uPC[int(vC.y+0.5)], lu=vec3(dot(tc,vec3(0.30,0.59,0.11))), gry=lu*0.80+vec3(0.05), dye=mix(mix(tc,lu,0.22),gry,0.40*smoothstep(1.5,7.0,age))*0.80;   /* (dye in smoke: paler than the paint) */
-    float self=mix(1.0,0.50,th*th)*(0.60+0.40*vU.y)*(0.72+0.28*smoothstep(0.0,2.5,age));   /* (thick, low in each billow and young near the flare: in its own shade) */
+    float th=tx.a, A=th*0.46*(1.0-smoothstep(${(NPUFF*PUFF_DT*0.45).toFixed(2)},${(NPUFF*PUFF_DT).toFixed(2)},age))*smoothstep(0.0,0.30,age)*(1.0-0.35*smoothstep(1.0,5.0,age)), wrp=0.5+0.5*dot(N,L), dif=wrp*wrp, back=pow(max(dot(L,-FF),0.0),3.0)*(0.10+0.45*(1.0-th)*(1.0-th));   /* (the sun behind it: the thin wisps glow, the thick middle stays dark) */
+    vec3 tc=uPC[int(vC.y+0.5)], lu=vec3(dot(tc,vec3(0.30,0.59,0.11))), gry=lu*0.80+vec3(0.05), dye=mix(mix(tc,lu,0.32),gry,0.45*smoothstep(1.5,7.0,age))*0.72;   /* (dye in smoke: paler than the paint) */
+    float self=mix(1.0,0.38,th*th)*(0.55+0.45*vU.y)*(0.72+0.28*smoothstep(0.0,2.5,age));   /* (thick, low in each billow and young near the flare: in its own shade) */
     col=dye*(uAL*(0.70+0.30*N.y)+uSL*dif*0.85*self+uSL*back)*A; a=A; f=A; }
   if(f<0.004) discard;
   gl_FragColor=vec4(col,1.0);
@@ -177,6 +178,12 @@ function horns(){ const S=GL.Sound; if(!S||!S.addSfx||HORN) return !!HORN; HORN=
 export function createFinFx(o){
   const V=o.view, Co=()=>GL.MXWar.Course, lo=()=>!!(V.opts&&V.opts.lo);
   let FM=null, PM=null, placed=null, P=null, jets=[], legs=null, lights=null, cannons=[], gerbs=[], plumes=[], prime=0, horned=false, PL0=-1, GY=null;
+  const JGN=NLAY+3, JG=new Float32Array(NJ*JGN*8), jo=new Int8Array(NJ), jd=new Float32Array(NJ), camAt=new Float32Array(3);   /* (the jets' instances as placed, their order, the lens where they were last ordered) */
+  function orderJets(cam){
+    for(let j=0;j<NJ;j++){ const q=jets[j]; jd[j]=q&&q.ok?(q.x-cam.x)*(q.x-cam.x)+(q.z-cam.z)*(q.z-cam.z):0; jo[j]=j; }
+    for(let i=1;i<NJ;i++){ const v=jo[i]; let k=i-1; while(k>=0&&jd[jo[k]]<jd[v]){ jo[k+1]=jo[k]; k--; } jo[k+1]=v; }   /* (farthest first) */
+    const A=FM.A.array, B=FM.B.array, n=JGN*4, o2=NJ*JGN*4; for(let g=0;g<NJ;g++){ const j=jo[g]; A.set(JG.subarray(j*n,j*n+n),g*n); B.set(JG.subarray(o2+j*n,o2+j*n+n),g*n); }
+    FM.A.needsUpdate=true; FM.B.needsUpdate=true; camAt[0]=cam.x; camAt[1]=cam.y; camAt[2]=cam.z; }
   const tB={}, ENV={sun:0,hemi:0,fog:-1,sky:-1};
   /* ---------------- once a world: the jets (from r3d-finish.js), the phones in the stands, the arch's feet ---------------- */
   function place(J,bulbs,w){
@@ -184,8 +191,9 @@ export function createFinFx(o){
     if(!PM){ PM=paperMesh(lo()?620:1460); o.scene.add(PM.me); }
     if(!lights&&!lo()&&o.scene){ lights=[0,1].map(()=>{ const L=new THREE.PointLight(0xff8a3a,0,22,2); L.name="mx-fire-light"; o.scene.add(L); return L; }); }   /* (the better screens: two lights, dark until the jets burn) */
     placed=w; jets=J.slice(0,NJ); const A=FM.A.array, B=FM.B.array; let k=0; const add=(x,y,z,kind,b0,b1,s,sl)=>{ A[k*4]=x; A[k*4+1]=y; A[k*4+2]=z; A[k*4+3]=kind; B[k*4]=b0; B[k*4+1]=b1; B[k*4+2]=s; B[k*4+3]=sl; k++; };
-    for(let j=0;j<NJ;j++){ const q=jets[j]||{x:0,y:-950,z:0,ok:false}, gone=q.ok?0:-950; for(let l=0;l<NLAY;l++) add(q.x,q.y+0.30+gone,q.z,0,0,0,0.13+j*0.271+l*0.61,j*NLAY+l); }
-    for(let j=0;j<NJ;j++){ const q=jets[j]||{x:0,y:-950,z:0,ok:false}, gone=q.ok?0:-950; add(q.x,q.y+0.4+gone,q.z,1,4.2,3.0,0,j); add(q.x,q.y+0.10+gone,q.z,2,7.5,0,0.31*j,j); add(q.x,q.y-0.12+gone,q.z,3,0.27,0.46,0,j); }
+    for(let j=0;j<NJ;j++){ const q=jets[j]||{x:0,y:-950,z:0,ok:false}, gone=q.ok?0:-950;   /* (each jet a group: its light on the dirt, its box, its three flames, its glow; orderJets() draws the groups far to near) */
+      add(q.x,q.y+0.10+gone,q.z,2,7.5,0,0.31*j,j); add(q.x,q.y-0.12+gone,q.z,3,0.27,0.46,0,j); for(let l=0;l<NLAY;l++) add(q.x,q.y+0.30+gone,q.z,0,0,0,0.13+j*0.271+l*0.61,j*NLAY+l); add(q.x,q.y+0.4+gone,q.z,1,4.2,3.0,0,j); }
+    JG.set(A.subarray(0,NJ*JGN*4),0); JG.set(B.subarray(0,NJ*JGN*4),NJ*JGN*4); camAt[0]=1e9;
     /* the arch's feet: where the cannons and the fountains stand (r3d-world.js finishBuild: legs at lat -side*(hw+2.3) and side*(hw+3.5), the line at s = 0) */
     const C=V.C, K=Co(), f=K.frame(C,0,tB), side=w.fin&&w.fin.side||C.finSide||-1, c=Math.cos(f.th), s=Math.sin(f.th), at=(a,l)=>({x:f.x+c*a-s*l,z:f.z+s*a+c*l});
     const gy=(x,z)=>{ let y=-1e9; try{ y=Math.max(o.cams.dirtTop?o.cams.dirtTop(x,z):-1e9,w.ctx&&w.ctx.hf?w.ctx.hf(x,z):-1e9,C.kind==="stadium"?-0.16:-1e9); }catch(e){} return y>-1e8?y:(f.y||0); };
@@ -212,7 +220,7 @@ export function createFinFx(o){
   function plan(p){
     const C=V.C, R=rngf(p.seed>>>0||1), year=p.year||2025, outdoor=C.kind!=="stadium"&&C.kind!=="hybrid", night=!outdoor||ENV.hemi>0&&ENV.hemi<1.0, small=!!KIND_SMALL[p.kind];   /* (the day: the venue's sky light, read from the scene: 2.2 outdoors in the day, 0.5 under a roof) */
     const fire=!small&&year>=1990&&(!outdoor||night), paper=!small&&year>=1998&&(!outdoor||night||!!p.title), smoke=!small&&outdoor&&!night&&year>=1985, big=!!p.title;
-    P={fire,paper,smoke,big,small,year,outdoor,bursts:[],gl:[],gerb:[],plume:[],home:0,lastH:[-9,-9],t:0,seed:p.seed,horn:outdoor&&!small&&year>=1975,cols:p.cols||[],sided:false};
+    P={fire,paper,smoke,big,small,year,outdoor,bursts:[],gl:[],gerb:[],plume:[],home:0,lastH:[-9,-9],t:0,seed:p.seed,horn:outdoor&&!small&&year>=1975,cols:p.cols||[],sided:false,pick:[]};
     { const RW=rngf((p.seed^0x51ed)>>>0||1), wa=RW()*TAU, wv=outdoor?0.8+RW()*1.4:0.15+RW()*0.25; P.wind=[Math.cos(wa)*wv,0,Math.sin(wa)*wv]; FM.U.uWind.value.set(P.wind[0],0,P.wind[2]); }
     if(fire){ /* the winner's: the pair before the line as he passes it, the pair at the line as he crosses; a title race a third and a fourth */
       const ok=j=>jets[j]&&jets[j].ok, burst=(j,t0,D)=>{ if(!ok(j)) return; P.bursts.push({j,t0:t0+(R()-0.5)*0.16,D:clamp(D+(R()-0.5)*0.22,0.6,1.2),s:0.62+R()*0.30,fl:(R()<0.5?-1:1)*(1+R()*0.99)}); };
@@ -242,9 +250,17 @@ export function createFinFx(o){
   /* the flares: in the hands of people at the fence ACROSS the track from the finish camera (never between it and the riders), spread along it so the smoke drifts behind them */
   function sidePlumes(){
     if(PL0<0||!placed) return; const C=V.C, K=Co(), f=K.frame(C,0,tB), c=Math.cos(f.th), s=Math.sin(f.th), cam=V.cam&&V.cam.position, side=placed.fin&&placed.fin.side||C.finSide||-1;
-    let cs=side; if(cam){ const l=-(cam.x-f.x)*s+(cam.z-f.z)*c; cs=l>=0?1:-1; } const far=-cs, A=FM.A.array;
-    const spots=[[-7.0,far*(f.hw+4.4)],[3.5,far*(f.hw+4.7)],[12.0,far*(f.hw+4.3)]];
-    for(let q=0;q<NPL;q++){ const x=f.x+c*spots[q][0]-s*spots[q][1], z=f.z+s*spots[q][0]+c*spots[q][1], y=(GY?GY(x,z):(f.y||0))+1.5; for(let i=0;i<NPUFF;i++){ const k=PL0+q*NPUFF+i; A[k*4]=x; A[k*4+1]=y; A[k*4+2]=z; } }
+    let cs=side; if(cam){ const l=-(cam.x-f.x)*s+(cam.z-f.z)*c; cs=l>=0?1:-1; } const far=-cs, A=FM.A.array, wv=Math.hypot(P.wind[0],P.wind[2])||1, dr=(P.seed&1)?1:-1;
+    const wx0=c*dr-s*far*0.3, wz0=s*dr+c*far*0.3, wn=Math.hypot(wx0,wz0), wx=wx0/wn, wz=wz0/wn; FM.U.uWind.value.set(wx*wv,0,wz*wv);   /* (the smoke's wind along the fence and a little out: it drifts down the line, not over the riders nor into a bank) */
+    /* a spot is good when the ground does not rise across the drift (smoke cut by a hillside looks painted on it); three good spots at least 6 m apart, nearest the line first */
+    const tries=[3.5,-4.0,9.0,-9.5,14.5,-14.0,19.5,0.0], got=[];
+    for(const a of tries){ if(got.length>=NPL) break; const l=far*(f.hw+4.5), x=f.x+c*a-s*l, z=f.z+s*a+c*l, y0=GY?GY(x,z):(f.y||0); let ok=true;
+      let why=""; for(const d of [2.0,4.0,6.0]){ const y=GY?GY(x+wx*d,z+wz*d):y0; if(y>y0+1.3){ ok=false; why="bank"; break; } }
+      { const y=GY?GY(x-s*far*2.5,z+c*far*2.5):y0; if(y>y0+1.6){ ok=false; why="slope"; } }   /* (nor at the foot of a bank) */
+      if(ok&&cam){ const ax=x-cam.x, az=z-cam.z, bx=f.x-cam.x, bz=f.z-cam.z, cn=(ax*bx+az*bz)/((Math.hypot(ax,az)*Math.hypot(bx,bz))||1); if(cn>0.985){ ok=false; why="line"; } }   /* (never right behind the riders at the line, seen from the lens) */
+      for(const g of got) if(Math.hypot(g[0]-x,g[2]-z)<6){ ok=false; why="near"; } if(ok) got.push([x,y0,z]); P.pick.push(a+(ok?"":":"+why)); }
+    while(got.length<NPL){ const a=-7+got.length*9, l=far*(f.hw+4.5); got.push([f.x+c*a-s*l,GY?GY(f.x+c*a-s*l,f.z+s*a+c*l):(f.y||0),f.z+s*a+c*l]); }
+    for(let q=0;q<NPL;q++){ const x=got[q][0], z=got[q][2], y=got[q][1]+2.1; for(let i=0;i<NPUFF;i++){ const k=PL0+q*NPUFF+i; A[k*4]=x; A[k*4+1]=y; A[k*4+2]=z; } }   /* (held up high in a hand, above the wall and the heads) */
     FM.A.needsUpdate=true; }
   /* ---------------- once a frame ---------------- */
   const lev=new Float32Array(NJ), cnt=new Int8Array(NJ);
@@ -262,6 +278,7 @@ export function createFinFx(o){
     /* the layers: each jet's last three bursts that have begun */
     const L=FM.U.uL.value; for(const q of L) q.set(0,-1,1,1); lev.fill(0); cnt.fill(0);
     const cam=V.cam&&V.cam.position;
+    if(cam&&P.fire&&t>-3&&(cam.x-camAt[0])*(cam.x-camAt[0])+(cam.y-camAt[1])*(cam.y-camAt[1])+(cam.z-camAt[2])*(cam.z-camAt[2])>4) orderJets(cam);   /* (a new shot: the near jet's flame over the far jet's box, never the other way) */
     for(let b=P.bursts.length-1;b>=0;b--){ const u=P.bursts[b]; if(u.t0>t) continue; const j=u.j; if(cnt[j]>=NLAY) continue;
       if(!u.ck){ u.ck=1; const q=jets[j]; if(cam&&q&&Math.hypot(cam.x-q.x,cam.y-q.y-3,cam.z-q.z)<7.5) u.off=1; } if(u.off) continue;   /* (no jet fires with the lens beside it: nobody films from there) */ L[j*NLAY+cnt[j]].set(u.t0,u.D,u.s,u.fl); cnt[j]++; const e=env(t-u.t0,u.D)*(0.88+0.12*Math.sin(t*31+j*1.7)); if(e>lev[j]) lev[j]=e; }
     for(const u of P.gerb){ const q=gerbs[u.g], a=t-u.t0; if(!q||q.j<0||a<0||a>u.dur) continue; const e=0.30*sstep(0,0.15,a)*(1-sstep(u.dur-0.4,u.dur,a))*(0.85+0.15*Math.sin(t*37+u.g)); if(e>lev[q.j]) lev[q.j]=e; }   /* (a fountain lights the dirt round it too) */
@@ -274,5 +291,5 @@ export function createFinFx(o){
   function lightsOff(){ if(lights) for(const L of lights) if(L.intensity!==0) L.intensity=0; }
   function hide(){ if(FM) FM.me.visible=false; if(PM){ PM.me.visible=false; PM.g.instanceCount=0; } lightsOff(); P=null; horned=false; }
   return {place,plan,frame,hide,get plan0(){ return P; },lev:j=>lev[j]||0,
-    info:()=>({ok:!!(FM&&FM.ATL.ok),bad:!!(FM&&FM.ATL.bad),plan:P?{fire:P.fire,paper:P.paper,smoke:P.smoke,big:P.big,small:P.small,bursts:P.bursts.length,gl:P.gl.slice(),gerb:P.gerb.length,plume:P.plume.length}:null,paper:PM?PM.g.instanceCount:0,vis:FM?FM.me.visible:false,lights:!!lights,env:ENV})};
+    info:()=>({ok:!!(FM&&FM.ATL.ok),bad:!!(FM&&FM.ATL.bad),plan:P?{fire:P.fire,paper:P.paper,smoke:P.smoke,big:P.big,small:P.small,bursts:P.bursts.length,gl:P.gl.slice(),gerb:P.gerb.length,plume:P.plume.length,pick:P.pick.join(" ")}:null,paper:PM?PM.g.instanceCount:0,vis:FM?FM.me.visible:false,lights:!!lights,env:ENV})};
 }
