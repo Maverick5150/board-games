@@ -95,11 +95,11 @@ const AP_FS_COLOR=`
   #ifdef MX_APPAREL_HELMET
    wgt=(part>7.5&&part<9.5)?0.07:((part>9.5&&part<10.5)||(part>6.5&&part<7.5))?0.34:0.20;
   #else
-   if(part<0.5) wgt=(1.0-smoothstep(0.04,0.34,P.y))*mix(0.35,0.80,step(P.x,0.0))+0.08;
+   if(part<0.5) wgt=(1.0-smoothstep(0.04,0.50,P.y))*mix(0.40,1.15,step(P.x,0.0))+0.08;   /* number 30j: mud up the back, from the hem to between the shoulder blades */
    else if(part<1.5) wgt=(1.0-smoothstep(-0.05,0.26,P.y))*0.45+0.06;
    else if(part<2.5) wgt=0.6;
-   else if(part<3.5) wgt=(1.0-smoothstep(-0.56,-0.10,P.y))*0.85+0.10;
-   else if(part<4.5) wgt=0.55+0.45*smoothstep(-0.60,-0.92,P.y);
+   else if(part<3.5) wgt=(1.0-smoothstep(-0.56,-0.02,P.y))*1.15+0.10;
+   else if(part<4.5) wgt=0.95+0.4*smoothstep(-0.60,-0.92,P.y);
    else wgt=0.22;
   #endif
   #ifdef MX_APPAREL_HI
@@ -138,7 +138,8 @@ const AP_FS_COLOR=`
    #endif
    /* the dirt, cheaply: one step of noise for the patches, crossed waves for the crumbs in them, a film of dust between them */
    { float md=clamp(mud,0.0,1.0)*wgt; if(md>0.004){ float n0=apN2(vec2(P.x*29.0+P.z*33.0,P.y*37.0-P.x*13.0+P.z*9.0)+vApI.w*1.7), n=n0*0.86+0.07+0.07*sin(P.y*131.0+P.x*57.0+n0*17.0), th=1.05-md*1.02;
-     float k=smoothstep(th-0.30,th+0.22,n); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),md*0.42); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.86); } }
+     float k=smoothstep(th-0.30,th+0.22,n); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),min(md*0.55,0.8)); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.88);
+     float sk2=apN2(vec2((P.x*61.0+P.z*67.0),P.y*7.0)+vApI.w*5.3); float dr=smoothstep(0.64,0.80,sk2)*smoothstep(0.15,0.6,md); c=mix(c,vec3(0.105,0.064,0.033),dr*0.75); apMk=max(apMk,dr*0.6); } }   /* number 30j: drips and streaks of thrown dirt */
   #endif
   diffuseColor.rgb=c;
 }
