@@ -32,6 +32,7 @@
    the track), r3d-bike.js, r3d-riders.js, r3d-fx.js (roost, dust), r3d-cams.js (the director and every camera). See CONTRACT.md. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {apartPrepare} from "./r3d-apart.js";
+import * as MOT from "./r3d-motion.js";   /* the physics audit: the drawn line, the back wheel on its line, the wheels' road speed, the start's sideways give at a bike's pace (view only) */
 import {clamp,sstep,now,clear,MX_KEEP} from "./r3d-util.js";
 import {isTV,motionMode,createQuality} from "./r3d-quality.js";
 import {createLook} from "./r3d-look.js";
@@ -49,6 +50,8 @@ import {createFight,toWorld,findSpot} from "./r3d-fight.js";   /* number 11: two
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
+import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
+import {createSolid} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
 import {createHome} from "./r3d-home.js";   /* number 29: the home crowd's signs */
@@ -428,7 +431,9 @@ function create0(host,hooks){
     return 1-sstep(0.05,1.9,left); }
   function apart(d){ const L=C&&C.L>0?C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; }
   const SEP=1.2;
-  const LN=createLines({Co:MX.Course,walk:(s,t)=>LIVE?LIVE.walk.at(s,t):null,ct:()=>LIVE?LIVE.ct:0,key:()=>raceKey(),name:k=>list[k]?list[k].name:"",len:()=>lenLaps,apart:d=>apart(d),tm:()=>LIVE&&LIVE.G&&LIVE.G.tm||null,G:()=>LIVE?LIVE.G:null,craft:()=>MX.Craft||null,dOf:pr=>MX.Course.dOfT(C,tauPr(pr)),rutAt:(s,lat)=>{ const w=world&&world.dirt&&world.dirt.ruts; return w?w.ruts.depthAt(s,lat):0; }});   /* (number 20: rutAt = the depth of the dirt he reads) */   /* (the lines through the turns: r3d-lines.js; number 16: the model's own tries, tm.rc.v===2) */
+  const LN=createLines({Co:MX.Course,walk:(s,t)=>LIVE?LIVE.walk.at(s,t):null,ct:()=>LIVE?LIVE.ct:0,key:()=>raceKey(),name:k=>list[k]?list[k].name:"",len:()=>lenLaps,apart:d=>apart(d),tm:()=>LIVE&&LIVE.G&&LIVE.G.tm||null,G:()=>LIVE?LIVE.G:null,craft:()=>MX.Craft||null,dOf:pr=>MX.Course.dOfT(C,tauPr(pr)),room:(c,r,s,l)=>LA.land(c,r,s,l),rutAt:(s,lat)=>{ const w=world&&world.dirt&&world.dirt.ruts; return w?w.ruts.depthAt(s,lat):0; }});   /* (number 20: rutAt = the depth of the dirt he reads) */   /* (the lines through the turns: r3d-lines.js; number 16: the model's own tries, tm.rc.v===2) */
+  const LA=createLanes({apart:d=>apart(d),ct:()=>LIVE?LIVE.ct:0,walk:(s,t)=>LIVE?LIVE.walk.at(s,t):null,dOf:pr=>MX.Course.dOfT(C,tauPr(pr)),limit:()=>LIVE&&LIVE.G?MX.Time.clockLimit(LIVE.G):0,line:(r,s)=>LN.at(C,r,s),race:()=>LIVE&&LIVE.G?LIVE.G.tm:null,riders:()=>rs});   /* (N1: who rides beside whom, r3d-lanes.js; passLine below: round the men who lie on the track) */
+  const SOL=createSolid({apart:d=>apart(d),line:r=>lineW(r)});   /* (N1: the bikes are solid, r3d-solid.js) */
   function passLine(r,a,ord,target,ia,ib,blk){
     let lo=ia, hi=ib; const bad=[], mem=r.sd||(r.sd={});
     for(let b=0;b<ord.length;b++){ const o=ord[b]; if(o===r||o.crash) continue;
@@ -1065,6 +1070,7 @@ function create0(host,hooks){
     }
     /* the frames and the lateral lines, front to back (as drawn) */
     const ordB=ordA.slice().sort((a,b)=>(b.D-a.D)||(a.k-b.k)), loopStart=!(C.S&&C.S.n), turn1=loopStart?C.hsD:C.Ls, sl=racing&&!atGate&&slOn(); if(sl&&dt>0&&lapNo<=1) startLanes();   /* (brief 91: the lanes of the start) */
+    if(racing&&!atGate&&dtM>0) LA.step(rs,C);
     for(let a=0;a<ordB.length;a++){
       const r=ordB[a];
       let fr;
@@ -1112,7 +1118,7 @@ function create0(host,hooks){
           if(Math.abs(pl)>hw+0.7) continue;   /* off the track: no obstacle */
           if(dd>-3&&dd<22){ (blk=blk||[]).push([pl-1.9,pl+1.9,pl,dd]); cz=Math.max(cz,1-sstep(12,22,dd)); } } }
       r.czone=cz;
-      if(pushes) target=passLine(r,a,ordB,target,iaS,ibS,blk);
+      if(pushes) target=blk?passLine(r,a,ordB,target,iaS,ibS,blk):LA.put(r,target,iaS,ibS,startMode);   /* (N1: his line and the lane he holds beside it) */
       if(blk){ const bs=blk.slice().sort((x,y)=>x[0]-y[0]), mg=[]; bs.forEach(v=>{ const l=mg[mg.length-1]; if(l&&v[0]<=l[1]) l[1]=Math.max(l[1],v[1]); else mg.push([v[0],v[1]]); });
         const cur=clamp(r.lat,iaS,ibS), tc=clamp(target,iaS,ibS), lo2=Math.min(cur,tc), hi2=Math.max(cur,tc);
         const hit=mg.find(v=>(tc>v[0]&&tc<v[1])||(cur>v[0]&&cur<v[1])||(lo2<=v[0]&&hi2>=v[1]));
@@ -1125,7 +1131,7 @@ function create0(host,hooks){
       /* the follower */
       if(!r.init&&!r.rem){ r.lat=target; r.vl=0; r.al=0; }   /* a placement frame */
       else if(dtM>0){
-        const sw=sl&&startMode, am=cz>0||sw?6:4, vmax=Math.min(sw?6:cz>0?4.5:3.2,0.15+0.42*Math.max(0,r.v||0)),   /* (sw, brief 91: the start's edges come in at up to 5 m/s: the outside riders steer in with them) */
+        const sw=sl&&startMode, cm=!sw&&!blk&&!r.lu&&!r.ct&&!r.lab&&r.lp&&!r.lp.fin, am=cz>0||sw?6:cm?2.6:4, vmax=Math.min(sw?6:cz>0?4.5:cm?1.7:3.2,0.15+0.42*Math.max(0,r.v||0)),   /* (cm, N1: on a straight, nobody against him: calm hands) */   /* (sw, brief 91: the start's edges come in at up to 5 m/s: the outside riders steer in with them) */
           n=Math.max(1,Math.ceil(dtM*120)), h=dtM/n, v0=r.vl||0;
         let lat=r.lat, vl=v0;
         for(let q=0;q<n;q++){ let ac=0;
@@ -1153,6 +1159,7 @@ function create0(host,hooks){
       r.vlD=dtM>0&&(r.init||r.rem)?(r.lat-lat0)/dtM:(r.vl||0);   /* (brief 74, defect 4) how fast he is REALLY drawn moving sideways this frame, every limit included: the heading follows it (rider(): the bike points where it goes) */
       r.latP=lat0;
     }
+    if(racing&&!atGate&&dtM>0) SOL.step(rs,C,dtM,T);   /* (N1: nobody rides through anybody: r3d-solid.js) */
     // [/hook:motion]
     /* the flagger: the white flag as the leader comes to the line to start the last lap, the checkered flag as the winner arrives */
     if(racing&&!finished){ const L0=leaderIdx(); if(L0>=0&&!rs[L0].onStart){ const tl=(C.L-rs[L0].s)/Math.max(4,rs[L0].v||8);
@@ -1241,9 +1248,9 @@ function create0(host,hooks){
   }
   /* one rider: speed, the axles (sprung masses on the wheels), the stance, the bike and body matrices */
   function rider(i,r,dt,isGate,tw){
-    const fr=r.fr, s=r.s, onStart=r.onStart;
-    const th=fr.th, cth=Math.cos(th), sth=Math.sin(th), nx=-sth, nz=cth, lat=r.lat;
-    let x=fr.x+nx*lat, z=fr.z+nz*lat;
+    const fr=r.fr, s=r.s, onStart=r.onStart, fM=MOT.drawn(C,r,fr,tmpM);   /* (the physics audit: the drawn line without the centre-line's zigzags, r3d-motion.js) */
+    const th=fM.th, cth=Math.cos(th), sth=Math.sin(th), nx=-sth, nz=cth, lat=r.lat;
+    let x=fM.x+nx*lat, z=fM.z+nz*lat;
     // [hook:motion]
     /* (brief 74, defect 4) THE SEAM where the start path meets the loop: the two do not meet to the centimetre (a rider out at 2.7 m saw his point step 0.1-0.2 m back and
        across in one frame: drawn going sideways or backwards, up to 172 deg). The step becomes an offset that fades in 0.25 s (place and heading), so the bike rides on as it was going */
@@ -1252,13 +1259,13 @@ function create0(host,hooks){
       if(o2<(gs?9:1)){ let dh=r.th-(th+(r.psi||0)); while(dh>PI) dh-=2*PI; while(dh<-PI) dh+=2*PI; r.seam={x:ox,z:oz,h:Math.abs(dh)<(gs?0.9:0.3)?dh:0,T:gs?0.25+0.14*Math.sqrt(o2):0.25}; } }
     r.wasOn=onStart;
     if(r.seam){ if(dt>0){ const f=Math.exp(-dt/r.seam.T); r.seam.x*=f; r.seam.z*=f; r.seam.h*=f; } if(r.crash||Math.abs(r.seam.x)+Math.abs(r.seam.z)<0.002) r.seam=null; else { x+=r.seam.x; z+=r.seam.z; } }
-    if(r.ao&&!r.crash){ x+=nx*r.ao; z+=nz*r.ao; }   /* (the audit of the start: bikes never stand inside each other, drawn only: r3d-apart.js) */
+    { const ao=MOT.ao(r,dt,isGate||!r.init); if(ao&&!r.crash){ x+=nx*ao; z+=nz*ao; } }   /* (the audit of the start: bikes never stand inside each other, drawn only: r3d-apart.js; at a bike's sideways pace: r3d-motion.js) */
     let v=r.ex?r.exV:r.rem?0:r.init&&dt>0?(r.D-r.Dp)/dt:(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem) */
     if(!isFinite(v)||v<0) v=0; r.vp=r.v; r.v=r.init?r.v+(v-r.v)*Math.min(1,dt*10):v; r.vi=v;   /* (r.vi: this frame's own speed, unsmoothed: the jump arcs plan with it) */
     /* (2026-12-26, the lines: how fast he really rides: on the inside of a turn his way is shorter than the lane's, round the outside longer. The brakes, the springs, the gas, the dirt off his tyre and the engine's note follow this speed) */
     { const q=onStart||r.ex||r.rem?1:r.air&&r.wp!=null?r.wp:clamp(1-fr.k*lat,0.62,1.40); if(r.wp==null||!r.init||!(dt>0)) r.wp=q; else r.wp+=(q-r.wp)*Math.min(1,dt*5); r.vw0=r.vw; r.vw=r.v*r.wp; }
     const acc=dt>0&&r.init&&r.vw0!=null?(r.vw-r.vw0)/dt:0;
-    const wF=onStart?null:wheelGround(r,s,BIKE.WB/2,WPF), wR=onStart?null:wheelGround(r,s,-BIKE.WB/2,WPR);   /* (fix11: where each tyre really stands, and the dirt it really meets) */
+    const hW=th+(r.psi||0)+(r.slp||0)+(r.seam?r.seam.h:0)+(r.mYo||0), wF=onStart?null:wheelGround(r,s,BIKE.WB/2,WPF,x,z,hW), wR=onStart?null:wheelGround(r,s,-BIKE.WB/2,WPR,x,z,hW);   /* (fix11: where each tyre really stands, and the dirt it really meets; the physics audit: from the bike as drawn, its sideways give and its yaw about its middle included) */
     const gF=ride(r,s,onStart,BIKE.WB/2,wF), gR=ride(r,s,onStart,-BIKE.WB/2,wR), tF=gnd(r,s,onStart,BIKE.WB/2,wF), tR=gnd(r,s,onStart,-BIKE.WB/2,wR);
     const gl0=onStart?0:clamp(MX.Course.ground(C,s,lat+0.5)-MX.Course.ground(C,s,lat-0.5),-1.2,1.2);   /* the dirt's slope across the lane (dy per lateral metre, + = rises to the right): the shadow and the lean's cap read it */
     const wh=onStart||r.crash||r.roll?0:whoopW(r,s);   /* fix5: how deep in a whoop section he is, and at what pace (0..1): the rider's hips go back, his legs work, the nose is light */
@@ -1341,7 +1348,7 @@ function create0(host,hooks){
       if(dt>0){ const sT=on?sg*sstep(0.26,0.58,la)*(0.150*sstep(0.8,3.6,Math.max(r.aS,0.9*(RST[i].aP||0)))*(r.slS||0.7)*(r.lp?r.lp.slip:1)+0.045*sstep(2,5.5,-r.aS))*clamp((v1-2)/3,0,1)*(1+0.4*(fr.sand||0)):0, n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n;
         const kS=onStart?fr.k:MX.Course.frame(C,s+clamp(0.35+v1*0.17,0.5,2.8),tmpP).k, hi=sstep(5,13,v1), stT=isGate?0:r.air?Math.atan(BIKE.WB*fr.k)*0.25:Math.atan(BIKE.WB*kS/Math.max(0.35,1-kS*(r.lat||0)))*(1.0-0.40*hi)-0.036*(r.lv||0)*hi;
         for(let k=0;k<n;k++){ r.slpv+=(78*(sT-r.slp)-9.4*r.slpv)*h; r.slp+=r.slpv*h; r.strv+=(360*(stT-r.str)-34*r.strv)*h; r.str+=r.strv*h; } r.slp=clamp(r.slp,-0.17,0.17); } }
-    const hd=th+r.psi+(r.slp||0)+(r.seam?r.seam.h:0);   /* the bike's heading (brief 74: plus what is left of the start path's seam) */
+    const yM=MOT.yaw(r,fr.k,lat,r.v||0,dt,isGate||r.air), hd=th+r.psi+(r.slp||0)+(r.seam?r.seam.h:0)+yM;   /* the bike's heading (brief 74: plus what is left of the start path's seam; the physics audit, yM: turned about its middle so the back wheel runs along it, r3d-motion.js) */
     let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.7,-0.22,0.22), yaw=-hd, pz=pitch+r.pa;
     if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=Math.min(leanCap(sg*gl0,Math.abs(r.dab||0),r.cmpA||0),Math.max(natLean(sg*gl0),Math.abs(r.lean))+0.05); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     const rv=isGate?revK(r.k,tw):0;   /* brief 91: this rider's rev (0 idle .. 1 on the limiter; his own start within 0.3 s of the others') */
@@ -1382,7 +1389,7 @@ function create0(host,hooks){
       if(dF>0||dR>0){ oy+=(dF+dR)/2; pz+=(dF-dR)/BIKE.WB; } }
     eul.set(roll,yaw,pz,"YZX"); q.setFromEuler(eul);
     BW.compose(v3.set(x,isGate&&rv>0?oy+rv*(0.022*Math.sin(tw*47+i*2.1)+0.012*Math.sin(tw*31+i*1.3)):oy,z),q,sc1); if(FIN) FIN.hold(i,BW,roll,yaw,pz);   /* (brief 91 round 1: the bike and the rider on it shake about 5 cm top to bottom at 7 and 5 times a second on the limiter) */
-    { const vw=(r.vi!=null?r.vi:r.v)*(r.wp||1); r.spinF+=vw*dt/BIKE.WR; r.spinR+=vw*dt/BIKE.WR*(r.air||isGate?1:1+0.5*(RST[i].slip||0)*sstep(1,4,r.aS||0)-0.55*sstep(4,8,-(r.aS||0))); }   /* (brief 115: with the power on the back wheel turns faster than the road, on hard brakes it is half locked) */   /* the wheels turn with the bike's drawn speed this frame (hotfix: the smoothed speed spun them on a bike drawn standing still) */
+    { const vw=(r.vi!=null?r.vi:r.v)*(r.wp||1); MOT.spin(r,x,z,hd,(r.str||0)-(r.slp||0)*0.95,vw,r.air||isGate?1:1+0.5*(RST[i].slip||0)*sstep(1,4,r.aS||0)-0.55*sstep(4,8,-(r.aS||0)),dt,r.air||isGate); }   /* (the physics audit: each wheel at its own axle's road speed, r3d-motion.js) */   /* (brief 115: with the power on the back wheel turns faster than the road, on hard brakes it is half locked) */   /* the wheels turn with the bike's drawn speed this frame (hotfix: the smoothed speed spun them on a bike drawn standing still) */
     /* the rider crouches with the CHASSIS' load (the springs over the ground the chassis rides: a landing, a compression), not with a wheel punching a whoop's crest under a calm
        chassis (scale: the drawn wheels now track every crest, and a crouch from them bobbed the rider 4-5 cm at every whoop) */
     const crouch=clamp((2*LsEq-(yF-gF-BIKE.WR)-(yR-gR-BIKE.WR))*1.6,0,0.6)+(isGate?0.5+0.22*rv+0.045*rv*Math.sin(tw*23+i*1.9):0);   /* (brief 91: on the revs he crouches over the bars and bounces a little) */
@@ -1460,7 +1467,7 @@ function create0(host,hooks){
     // [/hook:motion]
     shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
     // [hook:motion]
-    r.pos=r.pos||new THREE.Vector3(); r.pos.set(x,oy+1.0,z); r.th=hd-(r.slp||0); r.oy=oy; r.gy=gy;   /* r.th = the way he rides (brief 115: without the back end's slide: the cameras follow the rider, not the tail) */
+    r.pos=r.pos||new THREE.Vector3(); r.pos.set(x,oy+1.0,z); r.th=hd-(r.slp||0)-yM; r.oy=oy; r.gy=gy;   /* r.th = the way he rides (brief 115: without the back end's slide: the cameras follow the rider, not the tail) */
     // [/hook:motion]
     // [hook:fx]
     if(rv>0.12&&FX.revPuff&&dt>0){ const e=BW.elements, lx=-0.66, ly=0.80, lz=0.15; FX.revPuff(e[0]*lx+e[4]*ly+e[8]*lz+e[12],e[1]*lx+e[5]*ly+e[9]*lz+e[13],e[2]*lx+e[6]*ly+e[10]*lz+e[14],e[0],e[2],rv,dt,i); }   /* brief 91: the exhaust at the rev */
@@ -1479,9 +1486,9 @@ function create0(host,hooks){
      profile. Cheap (the ground is a table lookup) and the same numbers for the solo page and the Party TV. */
   const BELLY=0.225, BELLYT=[0.3,0.5,0.7];   /* the chassis' lowest line above the bike's origin (the model's lowest frame point is 0.242), and where along the wheelbase it is checked */
   const WRING=[-0.24,-0.12,0,0.12,0.24], WRDROP=WRING.map(d=>BIKE.WR-Math.sqrt(BIKE.WR*BIKE.WR-d*d)), WF1={}, WPF={s:0,lat:0,g:0}, WPR={s:0,lat:0,g:0};
-  function wheelGround(r,s,off,out){
-    const fr=r.fr, th=fr.th, psi=(r.psi||0)+(r.slp||0), hd=th+psi, lat=r.lat, Co=MX.Course;
-    const px=fr.x-Math.sin(th)*lat+Math.cos(hd)*off, pz=fr.z+Math.cos(th)*lat+Math.sin(hd)*off;
+  function wheelGround(r,s,off,out,mx,mz,hw){
+    const fr=r.fr, th=fr.th, hd=hw!=null?hw:th+(r.psi||0)+(r.slp||0), psi=hd-th, lat=r.lat, Co=MX.Course;   /* (mx, mz, hw: the bike's middle and heading as drawn) */
+    const px=(mx!=null?mx:fr.x-Math.sin(th)*lat)+Math.cos(hd)*off, pz=(mz!=null?mz:fr.z+Math.cos(th)*lat)+Math.sin(hd)*off;
     let sw=s+off*Math.cos(psi)/Math.max(0.35,1-fr.k*lat), f=Co.frame(C,sw,WF1), la=lat;
     for(let it=0;it<2;it++){ const dx=px-f.x, dz=pz-f.z, ct=Math.cos(f.th), sn=Math.sin(f.th); la=-dx*sn+dz*ct; if(it===1) break; sw+=(dx*ct+dz*sn)/Math.max(0.35,1-f.k*la); f=Co.frame(C,sw,WF1); }
     const cp=Math.cos(psi)/Math.max(0.35,1-f.k*la), sp=Math.sin(psi); let g=-1e9, lo=1e9, hi=-1e9;
@@ -1680,7 +1687,7 @@ function create0(host,hooks){
      sideways acceleration, the bike leans atan(a / g); a little EARLY (the bend a fifth of a second ahead on the road, 65% of it: a bike is leaned before it turns), saturating where the inside peg / boot /
      bar end would meet the dirt (leanCap: the dirt's slope across the lane gives a berm more room, the leg out gives the boot room). What the physics asks above that is the rider's, not the bike's: his leg
      out and his hips in (r3d-rider-pose.js). r.leanD = the demand, signed, before the cap (the leg out reads it). */
-  const tmpL={}, tmpP={}, LEANRATE=2.0, LEANACC=11, LEANGAIN=0.84;
+  const tmpL={}, tmpP={}, tmpM={}, LEANRATE=2.0, LEANACC=11, LEANGAIN=0.84;
   /* THE NATURAL LEAN (brief 115; the CEO, 2026-12-24: "I feel like the riders are leaning in too hard. Just make their turns natural. And follow the physics"). The layouts are shorter than the real tracks, so the speed and the
      radius of a turn ask for 55-65 degrees all the time; a real motocross bike leans about 30-40 in a flat turn and 45-50 only where a berm carries it. So: 84% of what the speed asks, easing out at 40 degrees on the flat plus half of
      the bank's own slope (52 at the most), and it rolls in and out more gently. What is left is the rider's: he sits up over the bike */

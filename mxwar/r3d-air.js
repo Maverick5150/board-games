@@ -43,6 +43,13 @@ export function airPre(tl,d,run){ return tl>0&&tl<0.95?0.30*(1-sstep(0.42,0.95,t
    air (up to two g sideways while flying) and rocked from side to side down every rhythm lane. evenLanes(c), once, before the ramps and the ground are made: the real corners (a turn of more than 34 degrees one way) and the place where the start joins stay
    where they are, what lies between them is drawn out into a straight or one long gentle bend; nothing moves more than about a metre, less where two lanes run side by side. Stadiums only (outdoors the land was measured) ---------------- */
 const TAU=Math.PI*2, norm=a=>{ while(a>Math.PI) a-=TAU; while(a<-Math.PI) a+=TAU; return a; };
+/* (N1, 2026-12-27, the CEO: "they'll zigzag ... no, they just got to keep moving forward") one smooth line through the points X with the weights W: min sum W (x-X)^2 + a sum (third difference)^2 on the closed loop: the bend changes gently from one point to the next and
+   nothing else moves. A banded solve (the loop laid out with some overlap at both ends), a few milliseconds, once per course */
+function fair(X,W,a){ const n=X.length, E=Math.min(n-1,120), M=n+2*E, f=()=>new Float64Array(M), b0=f(), b1=f(), b2=f(), b3=f(), y=f(), q=i=>(((i-E)%n)+n)%n; for(let i=0;i<M;i++){ b0[i]=W[q(i)]; y[i]=W[q(i)]*X[q(i)]; }
+  for(let j=0;j+3<M;j++){ b0[j]+=a; b0[j+1]+=9*a; b0[j+2]+=9*a; b0[j+3]+=a; b1[j]-=3*a; b1[j+1]-=9*a; b1[j+2]-=3*a; b2[j]+=3*a; b2[j+1]+=3*a; b3[j]-=a; }
+  for(let i=0;i<M;i++){ let d=b0[i], l1=b1[i], l2=b2[i]; if(i>0){ const e=b0[i-1]; d-=b1[i-1]*b1[i-1]*e; l1-=b1[i-1]*b2[i-1]*e; l2-=b1[i-1]*b3[i-1]*e; y[i]-=b1[i-1]*y[i-1]; } if(i>1){ const e=b0[i-2]; d-=b2[i-2]*b2[i-2]*e; l1-=b2[i-2]*b3[i-2]*e; y[i]-=b2[i-2]*y[i-2]; } if(i>2){ d-=b3[i-3]*b3[i-3]*b0[i-3]; y[i]-=b3[i-3]*y[i-3]; }
+    b0[i]=d; b1[i]=l1/d; b2[i]=l2/d; b3[i]/=d; }
+  for(let i=M-1;i>=0;i--){ let v=y[i]/b0[i]; if(i+1<M) v-=b1[i]*y[i+1]; if(i+2<M) v-=b2[i]*y[i+2]; if(i+3<M) v-=b3[i]*y[i+3]; y[i]=v; } for(let i=0;i<n;i++) X[i]=y[i+E]; }
 export function evenLanes(c){
   if(!c||c.kind==="outdoor"||c.even!=null||!c.x||!c.th||!c.k) return 0; const N=c.N, ds=c.ds, q=i=>((i%N)+N)%N, free=new Float64Array(N).fill(1), M=x=>Math.max(1,Math.round(x/ds)); c.even=0;
   /* the corners: a run of one-way curvature (tighter than 45 m, small gaps allowed) that turns more than 34 degrees */
@@ -53,9 +60,13 @@ export function evenLanes(c){
   pass(M(12),60); pass(M(7),60); pass(M(4),40); pass(M(2),20); let most=0;
   /* (how far a point may move: 1.1 m, less where another lane runs close by) */
   const st=M(2), lim=new Float64Array(N).fill(1.1); for(let i=0;i<N;i+=st){ let b=99; for(let k=0;k<N;k+=st){ let d=Math.abs(i-k); d=Math.min(d,N-d)*ds; if(d<18) continue; const e=Math.hypot(c.x[i]-c.x[k],c.z[i]-c.z[k]); if(e<b) b=e; } const l=clamp(0.35+(b-8)*0.25,0.35,1.1); for(let k=-st;k<=st;k++) lim[q(i+k)]=Math.min(lim[q(i+k)],l); }
-  for(let i=0;i<N;i++){ const dx=X[i]-c.x[i], dz=Z[i]-c.z[i], d=Math.hypot(dx,dz), l=lim[i]; if(d>0.6*l){ const g=(0.6*l+0.4*l*Math.tanh((d-0.6*l)/(0.4*l)))/d; X[i]=c.x[i]+dx*g; Z[i]=c.z[i]+dz*g; } } pass(M(1.5),6); for(let i=0;i<N;i++) most=Math.max(most,Math.hypot(X[i]-c.x[i],Z[i]-c.z[i]));
-  const w2=M(2), K=new Float64Array(N); for(let i=0;i<N;i++){ c.x[i]=X[i]; c.z[i]=Z[i]; } for(let i=0;i<N;i++) if(free[i]>0||free[q(i-1)]>0||free[q(i+1)]>0) c.th[i]=Math.atan2(Z[q(i+1)]-Z[q(i-1)],X[q(i+1)]-X[q(i-1)]);
-  for(let i=0;i<N;i++) K[i]=norm(c.th[q(i+w2)]-c.th[q(i-w2)])/(2*w2*ds); const w3=M(3); for(let i=0;i<N;i++){ let s=0, n=0; for(let k=-w3;k<=w3;k++){ const g=1-Math.abs(k)/(w3+1); s+=K[q(i+k)]*g; n+=g; } if(free[i]>0) c.k[i]=c.k[i]+(s/n-c.k[i])*free[i]; }
+  for(let i=0;i<N;i++){ const dx=X[i]-c.x[i], dz=Z[i]-c.z[i], d=Math.hypot(dx,dz), l=lim[i]; if(d>0.6*l){ const g=(0.6*l+0.4*l*Math.tanh((d-0.6*l)/(0.4*l)))/d; X[i]=c.x[i]+dx*g; Z[i]=c.z[i]+dz*g; } } pass(M(1.5),6);
+  /* (N1: where a corner that stays meets a lane that moved, and where a point held at its limit stood next to one that was not, the line jumped 10 to 70 degrees from one half metre to the next (34 stadium tracks: 502 such places, 425 zigzags): every rider who kept his
+     distance from it was thrown sideways there, lap after lap. One smooth line over the whole loop takes them out: no place over 9 degrees left, 33 bends of the 425; the corners keep their place and get 4 to 5 m of radius instead of 3 to 3.5; the start's join is held) */
+  { const W=new Float64Array(N).fill(1), a=6000/Math.pow(ds/0.5,6); if(c.join!=null){ const j=Math.round(c.join/ds), w=M(6); for(let k=-w;k<=w;k++) W[q(j+k)]=1+150*(1-Math.abs(k)/(w+1)); } fair(X,W,a); fair(Z,W,a); }
+  for(let i=0;i<N;i++) most=Math.max(most,Math.hypot(X[i]-c.x[i],Z[i]-c.z[i]));
+  const w2=M(2), K=new Float64Array(N); for(let i=0;i<N;i++){ c.x[i]=X[i]; c.z[i]=Z[i]; } for(let i=0;i<N;i++) c.th[i]=Math.atan2(Z[q(i+1)]-Z[q(i-1)],X[q(i+1)]-X[q(i-1)]);
+  for(let i=0;i<N;i++) K[i]=norm(c.th[q(i+w2)]-c.th[q(i-w2)])/(2*w2*ds); const w3=M(3); for(let i=0;i<N;i++){ let s=0, n=0; for(let k=-w3;k<=w3;k++){ const g=1-Math.abs(k)/(w3+1); s+=K[q(i+k)]*g; n+=g; } c.k[i]=s/n; }
   return c.even=most; }
 /* ---------------- A FLIGHT IS A STRAIGHT LINE seen from above: from where he leaves the lip to where he comes down nobody can steer. flyLine(...) lays it when his front wheel leaves (r.fl), latOn(r, fr, s) = how far beside the middle of the road that line
    runs at s (null: the flight is over) ---------------- */
