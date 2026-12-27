@@ -19,7 +19,7 @@ var PASSW=/\bpass|goes by|gets by|is through|takes it away|left the door|that's 
 var PAST={season:1,rider:1,memory:1,venue:1,series:1,quali:1,picks:1,place:1,colour:1};
 /* (2026-12-27, a listener's review) two claims that cannot both be true a minute apart: one is not said after the other */
 var SPEED=/quick laps|turning (quick|fast)|is flying|riding at the limit|found some speed|found (a|his) rhythm|makes it look easy|hasn't put a wheel wrong|no mistakes/i;   /* (a review: "Pauli is turning quick laps", 10 s after his fall) */
-var HEADED=/never been headed|led every lap|holeshot to checkered|wire to wire/i, LOSTLEAD=/lost the lead, and (won it back|came back)/i;
+var HEADED=/never been headed|led every lap|holeshot to checkered|wire to wire|led from the start/i, FROMHS=/never been headed|holeshot to checkered|wire to wire|led from the start/i, LOSTLEAD=/lost the lead, and (won it back|came back)/i;
 var CLASH=[[/can't hear anybody|nobody near|is well back|has space behind|all on his own|on his own out there/i,/can feel somebody|keeps coming|somebody coming|closing in|reeling (him|them) in/i,100000],[/led every lap/i,/had to work for (this|the) lead/i,1e9]];
 
 function make(X){
@@ -51,12 +51,13 @@ function make(X){
     { var z=st(), zl=z&&z.last; if(zl&&A.now-zl.at<16000&&zl.role!==tp.role&&MISS.test(plain)&&MISS.test(zl.text)) return false; }   /* ("just misses out" and "missed by one spot" are one fact) */
     /* a podium is spoken of where there is one: never in a heat or the last chance; after a race only when this very race fills it */
     if(r&&!r.sim&&/\bpodium\b|\bthe box\b/i.test(plain)&&/^(result_rundown|home_call|running_order|first_lap_order|talk_top5|talk_battle|track_pass|pass_top|you_up)$/.test(ev)){ if(!r.isFinal) return false; if((ev==="result_rundown"||ev==="home_call")&&(r.motos||1)>1) return false; }
-    if(r&&r.gated&&!r.sim&&(HEADED.test(plain)||LOSTLEAD.test(plain))){ var zh=st(), ah=f.seats?f.seats[0]:f.rid!=null?seat(f.rid):-1, lh=!!(zh&&zh.lost&&ah>=0&&zh.lost[ah]); if(zh&&ah>=0&&zh.lead>=0&&(HEADED.test(plain)?lh:!lh)) return false; }   /* (2026-12-27, a review: the race's own bookkeeping counts the cards; who was in front is what the picture showed) */
+    if(r&&r.gated&&!r.sim&&(HEADED.test(plain)||LOSTLEAD.test(plain))){ var zh=st(), ah=f.seats?f.seats[0]:f.rid!=null?seat(f.rid):-1, lh=!!(zh&&zh.lost&&ah>=0&&zh.lost[ah]); if(zh&&ah>=0&&zh.lead>=0&&(HEADED.test(plain)?lh:!lh)) return false; if(FROMHS.test(plain)&&r.hs!=null&&ah>=0&&r.hs!==ah) return false; }   /* (a review: "Savatgy has led from the start" after Ann's holeshot, "Webb has never been headed" of a pass for the lead) */   /* (2026-12-27, a review: the race's own bookkeeping counts the cards; who was in front is what the picture showed) */
     if(!r||!r.gated||r.sim||r.done||(r.lap|0)<1) return true;
     var rows=X.rows(), s=st(); if(!rows||!rows.length||!s||s.lead<0) return true;
     { var lg=s.log||[], cA, cB, j; for(i=0;i<CLASH.length;i++){ cA=CLASH[i][0].test(plain); cB=CLASH[i][1].test(plain); if(!cA&&!cB) continue; for(j=lg.length-1;j>=0&&A.now-lg[j].at<=CLASH[i][2];j--) if((cA&&CLASH[i][1].test(lg[j].text))||(cB&&CLASH[i][0].test(lg[j].text))) return false; } }
     if(/almost home|nearly home/i.test(plain)&&!closing()&&part()<0.85) return false;   /* ("Ann is almost home" four minutes from the flag) */
     if(rows[0].s!==s.lead) watch();
+    if(f.cut>0&&f.you!=null&&(t.in||t.out)){ var yq=seat(f.you), yx=yq>=0?row(rows,yq):null; if(yx&&yx.place>0&&(t.in?yx.place>f.cut:yx.place<=f.cut)) return false; }   /* (a review: "stay inside those transfer spots" 24 s after she slipped out of one) */
     /* the winner is home: only the flag, the men coming home and a fall */
     if(r.flagged&&!ATFLAG[ev]&&!ctx.post&&FRESH[ev]) return false;
     var ids=(o&&o.parts||[]).filter(function(p){ return p.rid!=null; }).map(function(p){ return seat(p.rid); }).filter(function(x){ return x>=0; }), i, x;

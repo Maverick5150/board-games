@@ -3910,7 +3910,7 @@ function create(o){
     if(finals.length>1){ ch("round_podium",{role:"C",ctx:podiumCtx(cls)}); if(chance(0.45)) ch("round_podium",{role:"A",ctx:podiumCtx(cls),delay:600}); }
     else { if(chance(0.5)) ch("round_podium",{role:"A",ctx:podiumCtx(cls),delay:600}); chFan(); }
     /* number 9: what is known after the race: the one who was hurt worst in this round (not the one whose fall was told while it happened), told once and short */
-    (function(){ var I=MX.Injury, bk=I&&I.on(Gs)&&Gs.inj?Gs.inj.log:null; if(!bk||!EV.inj_after) return; var pick=null; bk.forEach(function(x){ if(x[0]!==e.ri||x[2]<2||x[5]||(A.injSaid&&A.injSaid[e.ri+":"+x[1]])||!nameRec(x[1])) return; if(!pick||x[2]>pick[2]||(x[2]===pick[2]&&x[1]<pick[1])) pick=x; }); if(!pick) return; var you=isHumanId(pick[1]); ch("inj_after",{role:"C",ctx:injCtx("inj_after",pick[1],you),delay:900,followP:you?0:0.4}); (A.injSaid=A.injSaid||{})[e.ri+":"+pick[1]]=1; })();
+    (function(){ var I=MX.Injury, bk=I&&I.on(Gs)&&Gs.inj?Gs.inj.log:null; if(!bk||!EV.inj_after) return; var pick=null; bk.forEach(function(x){ if(x[0]!==e.ri||x[2]<2||x[5]||(A.injSaid&&A.injSaid[e.ri+":"+x[1]])||!nameRec(x[1])) return; var s9=A.rmap?A.rmap.indexOf(x[1]):-1; if(A.R&&A.R.r&&s9>=0&&A.R.r[s9]&&(A.R.r[s9].crashes|0)===0) return; if(!pick||x[2]>pick[2]||(x[2]===pick[2]&&x[1]<pick[1])) pick=x; }); if(!pick) return; var you=isHumanId(pick[1]); ch("inj_after",{role:"C",ctx:injCtx("inj_after",pick[1],you),delay:900,followP:you?0:0.4}); (A.injSaid=A.injSaid||{})[e.ri+":"+pick[1]]=1; })();
     var redA=redNow(), redB=rc?rc.redBefore:null;
     if(res&&res.title){
       var firstRed=A.sit.redHist.length===(Gs.results.length-1)&&A.sit.redHist.indexOf(redA)<0;
@@ -4047,6 +4047,7 @@ function create(o){
     else if(kind==="lapped"&&info.s!=null&&!r.ckSaid){   /* after the winner's call, traffic is no news */
       /* info.s = the rider being lapped, info.by = the rider lapping him (the view tells us): only a lap by the LEADER is called as the leader's */
       if(Object.keys(r.usedT||{}).some(function(k){ return k.indexOf("lapped#")===0; })&&!isHumanSeat(info.s)&&!(info.by!=null&&isHumanSeat(info.by))){ tick(A.now); return; }   /* (2026-12-27: the first traffic of a race is news, the next is not unless it is the person's: five recorded lines, heard six times a season each) */
+      if(r.lapQ!=null&&A.now-r.lapQ<60000){ tick(A.now); return; } r.lapQ=A.now;   /* (a review: four traffic calls in 28 s while the person led) */
       q("lapped",{ctx:function(){
         var c=baseCtx(), sid=seatId(info.s); c.facts.ev="lapped"; c.facts.rid=sid; c.facts.named=[sid]; riderSlots(c.slots,sid,"other");
         var human=!!(nameRec(sid)&&nameRec(sid).human);
