@@ -229,14 +229,14 @@ export function createShow(o){
       for(const d of POOL){ if(!(d.ven==="A"||d.ven===ven)||d.m.indexOf(L)<0||used.indexOf(d.id)>=0) continue; if(d.st.indexOf(style)<0&&n>1) continue; if(d.need&&!d.need(c)) continue;
         const pen=SM?SM.memPen(d.id,bucket,k):0, pre=2.4*d.w+jit(k+"|"+(tm|0)+"|"+d.id+"|"+pi)*1.3-pen; list.push({d,pen,pre}); }
       list.sort((a,b)=>b.pre-a.pre);
-      const cands=[]; const top=list.slice(0,6);
+      const cands=[]; const top=list.slice(0,(L==="F"||L==="N"||L==="W")?9:6);   /* (E2: the finish line is always the same place: more lenses are tried there, so the memory can find one that was not used lately) */
       for(const e of top){ const cfg=e.d.mk(c), o1={}; if(!cfg) continue;
         if(cfg.mode==="chase"){ o1.best={v:5.4,s:1,sa:1,x:PM[0].x,y:PM[0].y,z:PM[0].z}; }
         else if(cfg.special==="orbit") yield* findOrbit(c,cfg,o1);
         else yield* findLens(cfg.fl,cfg.al,cfg.off,cfg.hs,P1,W1,(q,a,of,h,sd)=>cfg.bias(q,a,of,h,sd)-taboo(sp,q)-bd(c,q),o1,PA1,tg);
         const b=o1.best; if(!b) continue; const eye=cfg.mode==="chase"?PM[0]:cfg.mode==="orbit"?{x:b.x+Math.cos(b.a0)*b.rad,y:b.y+2.4,z:b.z+Math.sin(b.a0)*b.rad}:b;
         const d3=Math.hypot(eye.x-PM[0].x,eye.y-PM[0].y,eye.z-PM[0].z), size=1.75/Math.max(1,d3)/(cfg.fmin*PI/180);   /* the size of the man at the narrowest the lens goes */
-        let sc=b.v+2.0*e.d.w-e.pen+jit(k+"|"+(tm|0)+"|"+e.d.id)*0.8-(b.sa<0.85?12:0)-(size<0.2?9:0)-(cfg.mode==="fix"&&b.s<0.8?6:0);
+        let sc=b.v+2.0*e.d.w-e.pen*1.7+jit(k+"|"+(tm|0)+"|"+e.d.id)*0.8-(b.sa<0.85?12:0)-(size<0.2?9:0)-(cfg.mode==="fix"&&b.s<0.8?6:0);
         cands.push({sc,pick:{d:e.d,cfg,b,eye}}); yield; }
       cands.sort((x,y)=>y.sc-x.sc);
       const real=pi===0;
@@ -244,7 +244,7 @@ export function createShow(o){
       /* E2: THE MAN IN THE PICTURE. Before a clip is used, the recorded ride of the story's man is walked through the lens in steps of 0.1 s (a free line of sight, big enough: 12 % of the picture's height, 7 % for a crane or a drone): the clip is cut to the part where he is seen,
          and a lens that leaves less than 1.6 s of it is dropped for the next of the pool. */
       let pick=null, from=from0, to=to0, vis=1, tried=0;
-      for(const cd of cands){ const r=yield* visTrim(cd.pick,c,from0,to0,real?1:slowK,tm); tried++; if(r.ok){ pick=cd.pick; from=r.from; to=r.to; vis=r.vis; break; } if(!pick&&tried===1){ pick=cd.pick; vis=r.vis; } if(tried>=5) break; }
+      for(const cd of cands){ const r=yield* visTrim(cd.pick,c,from0,to0,real?1:slowK,tm); tried++; if(r.ok){ pick=cd.pick; from=r.from; to=r.to; vis=r.vis; break; } if(tried>=8) break; }   /* (no lens that keeps the man in the picture: this pass is left out, never a picture without him) */
       if(!pick) continue; used.push(pick.d.id); const cf=pick.cfg, b=pick.b;
       const Pz={from:from,to:to,sa:tm/1000-0.45,sb:tm/1000+0.55,slow:(real&&n>1)||n===1?1:slowK,subj:subj,lx:mid.x,lz:mid.z,ly:mid.y,fill:cf.fill,fmin:cf.fmin,fmax:cf.fmax,pan:cf.pan,name:pick.d.id,cam:pick.d.id,vis:vis,bucket:bucket,mode:cf.mode,eye:cf.mode==="chase"||cf.mode==="orbit"?null:b,L:L};
       if(cf.mode==="rise"){ const e2=CAMS.safeCam(new V3(b.x,b.y+cf.rise,b.z),0.7); Pz.e2={x:e2.x,y:e2.y,z:e2.z}; }
