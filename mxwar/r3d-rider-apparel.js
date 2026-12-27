@@ -79,6 +79,7 @@ const AP_FS_COLOR=`
    else if(part<10.5){ c=mix(apMix(apTex(${v4(REG.CH)},vec2((P.x-0.02)*5.0,(0.702-P.y)*10.0),dd,hel),HA,HB,HC),vc,dk); apGl=0.40; apGp=60.0; }
    else c=mix(mix(vec3(0.018),HC*0.5,0.35),vc,dk);
   #ifndef MX_APPAREL_HELMET
+   if(part<1.5) c*=mix(1.0,vc.r,0.95); else if(part>2.5&&part<3.5) c*=min(vc.r*2.17,1.0);   /* number 30f: the shade baked into the vertex colours */
    if(part>3.5&&part<4.5) c=mix(c,vec3(0.150,0.100,0.062),0.10+0.26*smoothstep(-0.72,-0.96,P.y));   /* (nobody's boots are clean, not even on the gate) */
   #endif
   float wgt=1.0;   /* where the dirt lands: the boots and the shins first, then the seat, the forearms, the chin bar */
