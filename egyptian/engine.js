@@ -627,6 +627,7 @@ function falseSlap(G,s,ms,ev){
         take(G,to,ev,"penalty",null);
       } else { ev.push({k:"false",s:s,ms:ms,ids:[]}); log(G,nm(G,s)+" slaps wrongly.","false",s); }
     }
+    if(had&&o.out3&&p.falses>=3) putOut(G,s,"three",ev);
     if(o.fiveOut&&p.frun>5) putOut(G,s,"five",ev);
     return;
   }
