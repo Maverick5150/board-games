@@ -8,7 +8,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
-import {gateFolk} from "./r3d-gatecrew.js";   /* the people at the gate (the audit of the start) */
+import {gateFolk} from "./r3d-gatecrew.js"; import {gateNow} from "./r3d-gatesteel.js";   /* the people at the gate (the audit of the start) */
 import {crewBody,crewMat,dress,HIP,FOOTZ,SHO,ELB,SHZ} from "./r3d-crew-body.js";
 import {CARDS,createCards,cardCell} from "./r3d-crew-cards.js";   /* the eight of them as photo cards, nearer than 15 m (package 9) */   /* the figure, its sheet of cloth and skin, its shader (package 9) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
@@ -75,12 +75,15 @@ function aidPose(p,col,x,y,z,h,v,g,since,act,ph,t){ p.x=x; p.y=y; p.z=z; p.th=h;
   p.lean=lean; p.cr=cr; p.aP=aP; p.aA=aA; p.aE=aE; p.bP=bP; p.bA=bA; p.bE=bE; p.hy=hy; p.tw=tw; p.aT=0; p.bT=0; }
 
 export function createCrew(C,look,q,opt){
-  const ground=opt.ground, PR=opt.props||null, CLAIM=new Set(), SEENAT=new Map(), lo=!!q.lo, U={uT:{value:0}}, geo=crewBody(lo), mat=crewMat(U,q), A=posts(C,look,q,ground,opt.avoid,opt.exit), MAXN=A.length+2+NAID, AT=["iP","iL","iT","iR","iQ","iC","iD","iG"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
+  const ground=opt.ground, PR=opt.props||null, CLAIM=new Set(), SEENAT=new Map(), lo=!!q.lo, U={uT:{value:0}}, geo=crewBody(lo), mat=crewMat(U,q), A=posts(C,look,q,ground,opt.avoid,opt.exit), MAXN=A.length+3+NAID, AT=["iP","iL","iT","iR","iQ","iC","iD","iG"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
   const RDY=mat.userData.RD, SHEET=mat.userData.sheet, mesh=new THREE.Mesh(geo,mat); mesh.name="mx-crew"; mesh.frustumCulled=false; geo.instanceCount=0; const PXM=13, Co=CO(), ST={drawn:0,runs:0,steps:0};
   /* a person: home, where he is now, his pose (every number is eased toward what he wants) */
   const API={ex:null};   /* (number 13: ex() -> VIEW.exit, who comes to the way out next: r3d-cams.js sets it) */
   const mk=(d,i)=>({k:d.k,x0:d.x,z0:d.z,th0:d.th,x:d.x,z:d.z,y:0,th:d.th,s:d.s||0,sd:d.sd||1,c:d.c,tr:d.tr||0,ph:d.ph||0,w:d.w||1,v:0,gait:0,cr:0,crT:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,bP:0.1,bA:0.12,bE:0.25,fl:0,flT:0,item:d.it!=null?d.it:d.k==="photo"?CAMERA:d.k==="board"?BOARD:d.k==="post"?FLAGS.yellow:0,near:-1,nd:99,sk:d.sk|0,job:null,tx:d.x,tz:d.z,hop:0,wait:0,up:0,i:i,on:true,yG:NaN,r:d.k==="photo"||d.k==="board"?1.6:2.6,see:-1,b:d.b|0,jk:d.jk|0,pv:d.pv|0,wt:d.wt||0,kn:0,lk:d.lk||[0,0],gL:0,gR:0});
   const P=A.map(mk), F=[]; for(const p of P) p.yG=ground(p.x,p.z).y; P.forEach((p,i)=>{ p.cd=A[i].cd!=null?A[i].cd:-1; p.cj=A[i].cj|0; p.fc=A[i].fc||null; p.vr=A[i].vr|0; p.card=0; p.cv=0; });
+  /* (package 9) the starter at the gate, on his stand (r3d-gatesteel.js gateNow: the box figure there is gone): he faces the riders; while the 30-second board is up its pole is in his left hand above his head, the other
+     hand on his hip; at the drop he lets the arm down and turns to watch the field go, clear of it on his stand. He goes down with the gate's steel when the cameras sink it (r3d-cams.js) */
+  const GST=mk({k:"gstart",x:0,z:0,th:0,c:lin("#a89a2c"),tr:0,ph:1.3,lk:dress("sec",rngf(919),[]),jk:0},A.length+2); GST.r=2.4; GST.wt=0.6;
   const CD=createCards(MAXN,1.5,U.uT); mesh.add(CD.mesh); ST.cards=0;   /* (the cards: drawn with the crew, after it) */
   const AID=[], RA=rngf(9071); for(let i=0;i<NAID;i++){ const p=mk({k:"aid",x:0,z:0,th:0,c:AIDC.m},90+i); p.r=2.2; p.on=false; p.lks={m:dress("post",RA,[]),d:dress("med",RA,[]),s:dress("sec",RA,[])}; p.b=i%4; AID.push(p); } let nAid=0, LEAD=-1;
   API.aid=(M,col,x,y,z,h,v,g,since,act,ph,t)=>{ if(nAid<NAID) aidPose(AID[nAid++],col,x,y,z,h,v,g,since,act,ph,t); };   /* (said anew for every picture: race3d.js crashPose) */
@@ -92,7 +95,7 @@ export function createCrew(C,look,q,opt){
   const REACH=h=>0.43*Math.cos(h)+0.5, LEG=(h,k)=>0.43*Math.cos(h)+0.41*Math.cos(k-h)+0.09, PLANT=(h,k,f)=>{ const v=(f-0.43*Math.cos(h)-0.09)/0.41; return v>=1?k:h+(k>=h?1:-1)*Math.acos(Math.max(-1,v)); }, FX=(h,k)=>0.43*Math.sin(h)+0.41*Math.sin(h-k);
   /* (package 9) every sole on the ground under it, not on a height worked out for his middle: the ground is asked under each foot (where the hips put it), in the figure's own measure (his build: GS across, HS up) */
   const GS=[1,0.92,1.07,1.14], HS=[1,1.04,0.97,1];
-  function under(p,fx,sd){ if(p.k==="starter") return 0; const b=p.b&3, gs=GS[b], c=Math.cos(p.th), s=Math.sin(p.th), x=fx*gs, z=sd*FOOTZ*gs, d=ground(p.x+c*x-s*z,p.z+s*x+c*z).y-p.y; return d>0.3||d<-0.3?0:d/HS[b]; }   /* (the flagger on his stand, or anyone on a step: the boards under him, not the dirt below) */
+  function under(p,fx,sd){ if(p.k==="starter"||p.k==="gstart") return 0; const b=p.b&3, gs=GS[b], c=Math.cos(p.th), s=Math.sin(p.th), x=fx*gs, z=sd*FOOTZ*gs, d=ground(p.x+c*x-s*z,p.z+s*x+c*z).y-p.y; return d>0.3||d<-0.3?0:d/HS[b]; }   /* (the flagger on his stand, or anyone on a step: the boards under him, not the dirt below) */
   function legs(p,k,i){ const a=BUF[1].array, D=BUF[6].array, o=i*4; let hL,hR,kL,kR,H, gL=0, gR=0;
     if(p.v>0.15){ const run=clamp((p.v-1.2)/3.4,0,1), A1=0.42+0.42*run, g=p.gait, s=Math.sin(g), c=Math.cos(g), b=(0.55+0.75*run); hL=s*A1+0.12*run; hR=-s*A1+0.12*run; kL=0.12+b*Math.max(0,c); kR=0.12+b*Math.max(0,-c); gL=under(p,FX(hL,kL),-1); gR=under(p,FX(hR,kR),1); H=Math.max(LEG(hL,kL)+gL,LEG(hR,kR)+gR); }
     else { const cr=clamp(p.cr,0,0.3), h0=cr*1.62, k0=cr*2.45, sh=0.03*Math.sin(p.ph+k*0.31*p.w), w=p.wt||0, aw=Math.abs(w), kn=Math.max(p.kn||0,clamp((p.cr-0.5)/0.3,0,1)), L=w>0;
@@ -167,6 +170,11 @@ export function createCrew(C,look,q,opt){
     if(walk){ aT=0; bT=0; lean=p.v>2.5?0.24:0.07; bP=-sw*0.9; bE=p.v>2.5?1.35:0.4; bA=0.12; if(p.k!=="board"&&p.k!=="photo"){ aP=sw*0.8+0.2; aE=p.v>2.5?1.35:0.8; } cr=0; }
     p.aP=E(p.aP,aP,Math.min(1,dt*(fl>1?16:7))); p.aA=E(p.aA,aA,Math.min(1,dt*(fl>1?18:7))); p.aE=E(p.aE,aE,k6); p.bP=E(p.bP,bP,k6); p.bA=E(p.bA,bA,k6); p.bE=E(p.bE,bE,k6); p.lean=E(p.lean,lean,k6); p.cr=E(p.cr,cr,k3); p.kn=E(p.kn||0,kn,k3); p.fl=E(p.fl,fl,k3); p.aT=E(p.aT||0,aT,k6); p.bT=E(p.bT||0,bT,k6);
     if(cOK){ const Q=CARDS[p.cd].poses[p.cj]; p.cOK=Math.abs(p.aP-aP)+Math.abs(p.aE-aE)+Math.abs(p.bP-bP)+Math.abs(p.bE-bE)+Math.abs(p.hy-Q.t[2])+Math.abs(p.kn-kn)+Math.abs(p.lean-lean)<0.10&&p.v<0.1?1:0; } else p.cOK=0; }
+  function starter(dt,tw,RST){ const G=gateNow(), gp=G&&G.plates&&G.plates.parent; if(!G||!G.stand||!gp||!gp.visible||!gp.parent||gp.parent!==mesh.parent) return false; const st=gp.children[gp.children.length-1]; if(!st||st.visible===false||st.position.y<-0.3) return false;
+    const p=GST, snap=p.act!==turn-1; p.act=turn; const th=-gp.rotation.y, c=Math.cos(th), s=Math.sin(th), S=G.stand, up=!RST&&(G.now==="board"||G.now==="side"), k=snap?1:Math.min(1,dt*5), q=snap?1:Math.min(1,dt*2.2);   /* (back in the picture after a cut: already as he stands now) */
+    p.x=gp.position.x+S[0]*c-S[2]*s; p.z=gp.position.z+S[0]*s+S[2]*c; p.y=gp.position.y+S[1]; p.th+=wrap((RST?th-0.45:th+PI)-p.th)*q;   /* (before the drop to the riders, after it after them) */
+    p.bP=E(p.bP,up?2.95:0.10,k); p.bA=E(p.bA,up?0.30:0.12,k); p.bE=E(p.bE,up?0.30:0.34,k); p.bT=E(p.bT||0,up?0.2:0,k);   /* (the board's pole in his fist, the forearm upright: worked out against r3d-gatesteel.js's board) */
+    p.aP=E(p.aP,RST?0.08:-0.10,k); p.aA=E(p.aA,RST?0.10:0.62,k); p.aE=E(p.aE,RST?0.32:1.55,k); p.aT=E(p.aT||0,RST?0:1.57,k); p.lean=0.02; p.tw=0; p.hy=E(p.hy,up?-0.18:0.22*Math.sin(tw*0.35),k); p.hp=up?0.06:-0.04; p.v=0; p.cr=0; p.kn=0; p.fl=0; p.item=0; return true; }
   /* the starter and the marshal at a fall: they stand where race3d.js puts them and wave with its clock */
   function waveMan(p,dt,tw){ const g=p.grp, a=Math.min(1.3,p.amp), t=p.t, mar=p.k==="fall", k=Math.min(1,dt*12); p.x=mar?p.bx:g.position.x; p.y=mar?p.by:g.position.y; p.z=mar?p.bz:g.position.z; p.th=PI/2-g.rotation.y; const s=Math.sin(t*(mar?5.2:6)), c=Math.sin(t*(mar?5.2:6)+0.9);
     p.aP=E(p.aP,a>0.2?2.72+0.14*Math.sin(t*2.6):0.32,k); p.aA=E(p.aA,a>0.2?0.16+(mar?0.82:0.70)*s*a:0.62,Math.min(1,dt*20)); p.aE=E(p.aE,a>0.2?0.26+0.2*c*a:0.95,k); p.fl=0.35+0.85*Math.min(1,a*2.2); p.aT=E(p.aT,a>0.2?0:0.6,k);   /* (package 9: between waves the pole down and out from his hand, the cloth hanging beside him, not a pole held at the lens) */ p.bT=0; p.tw=0.16*s*a; p.lean=0.05+0.04*c*a; p.bP=0.25+0.18*Math.sin(t*1.3)+(mar?0.7*a:0); p.bA=mar?0.5*a:0.12; p.bE=0.5; p.hy=mar&&p.lkOn?E(p.hy,clamp(wrap(Math.atan2(p.lkz-p.z,p.lkx-p.x)-p.th),-1.25,1.25),k):0.25*Math.sin(tw*0.5); if(mar&&p.lkOn) p.tw=E(p.tw,clamp(p.hy*0.3,-0.4,0.4),k); p.hp=-0.05; p.v=0; p.cr=0.03; }
@@ -201,9 +209,10 @@ export function createCrew(C,look,q,opt){
     if(dt>0&&RST) jobs(RST); for(const p of P){ if(dt>0||p.first!==1){ p.first=1; live(p,dt>0?dt:0.001,tw,RST); } p.see=p.hid!==1&&inPic(p)?1:-1; if(p.see>0){ card(p,cok); if(p.card!==2) write(p,n++,tw); } else p.card=0; }
     for(const p of F){ if(!p.grp.visible){ p.vis=0; continue; } if(p.k==="fall"&&RST){ let bd=4900; p.lkOn=0; for(let i=0;i<RST.length;i++){ const s=RST[i]; if(!s||s.visible===false||s.crash) continue; const ex=p.x-s.x, ez=p.z-s.z, e2=ex*ex+ez*ez; if(e2<bd&&ex*Math.cos(s.th)+ez*Math.sin(s.th)>0){ bd=e2; p.lkOn=1; p.lkx=s.x; p.lkz=s.z; } } }   /* (package 9: the flagger at a fall looks at the nearest rider who comes, within 70 m) */
       if(p.k!=="fall"||!runIn(p,dt)) waveMan(p,dt||0.016,tw); if(inPic(p)) write(p,n++,tw); }
+    if(starter(dt||0.016,tw,RST)&&inPic(GST)) write(GST,n++,tw);
     for(let i=0;i<nAid;i++) if(inPic(AID[i])) write(AID[i],n++,tw); nAid=0;
     ST.cards=CD.end(); geo.instanceCount=n; mesh.visible=n>0; ST.drawn=n; if(n) for(const a of BUF){ a.clearUpdateRanges(); a.addUpdateRange(0,n*4); a.needsUpdate=true; } }
   /* at a cut: whoever stands between the lens and the riders, or right before a lens that stands still (7 m: a man's back), is left out for this whole shot (nobody pops in or out during one) */
   function clear(e,way){ let n=0; const still=!!(way&&way.n); for(const p of P){ if(p.mine===1){ p.hid=0; continue; } if(p.k==="usher"){ p.hid=(p.x-e.x)*(p.x-e.x)+(p.z-e.z)*(p.z-e.z)<6.8?1:0; n+=p.hid; continue; }   /* (number 13: he belongs in the picture of the way out: he stands on the side nobody comes from) */ p.hid=still&&(p.x-e.x)*(p.x-e.x)+(p.z-e.z)*(p.z-e.z)<49||inTheWay(e,way,p.x,p.z,p.k==="post"?0.6:0.45,p.y,p.y+(p.k==="post"||p.k==="board"?2.35:1.85))?1:0; n+=p.hid; } ST.hid=n; return n; }
   function reset(){ SEEN.clear(); CLAIM.clear(); SEENAT.clear(); for(const p of P) p.fx=null; for(const p of P){ p.hid=0; p.x=p.x0; p.z=p.z0; p.th=p.th0; p.tx=p.x0; p.tz=p.z0; p.job=null; p.hop=0; p.v=0; p.yG=ground(p.x,p.z).y; p.up=0; } }
-  return Object.assign(API,{mesh,frame,flagman,reset,clear,people:P,flagmen:F,free:freeWay,stats:()=>({people:P.length,drawn:ST.drawn,cards:ST.cards,near:ST.near||0,tris:geo.userData.tris,runs:ST.runs,steps:ST.steps,hid:ST.hid||0,blue:ST.blue||0})}); }
+  return Object.assign(API,{mesh,frame,flagman,reset,clear,people:P,flagmen:F,starter:GST,free:freeWay,stats:()=>({people:P.length,drawn:ST.drawn,cards:ST.cards,near:ST.near||0,tris:geo.userData.tris,runs:ST.runs,steps:ST.steps,hid:ST.hid||0,blue:ST.blue||0})}); }
