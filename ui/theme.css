@@ -211,6 +211,15 @@ html[data-tv] {
   --text-3: #bdb7d0;   /* captions step up for the couch */
 }
 
+/* 10-foot floor (second look): a 960x540 WebView has a 12px root, so the lifted scale above still left text at 10.5-12 CSS px, too small from a sofa.
+   For the board games (not Motocross War, not Monopoly) every token-sized text now starts at 16 CSS px (1.3334rem). Party plugin games are marked
+   html[data-pgame]; a solo page in TV mode carries its own data-game. */
+html[data-tv][data-pgame]:not([data-pgame="mxwar"]):not([data-pgame="monopoly"]),
+html[data-tv][data-game]:not([data-game="party"]):not([data-game="mxwar"]):not([data-game="monopoly"]) {
+  --fs-micro: 1.3334rem; --fs-xs: 1.3334rem; --fs-sm: 1.3334rem; --fs-md: 1.375rem; --fs-lg: 1.5rem; --fs-xl: 1.75rem;
+  --fs-2xl: 2.1rem; --fs-3xl: 2.7rem; --fs-4xl: 3.4rem; --fs-5xl: 4.4rem;
+}
+
 /* =====================================================================
    Base (opt-in: put class="bg-app" on <body>)
    ===================================================================== */
@@ -605,6 +614,7 @@ html[data-tv] .bg-players--scroll::after { content: none; }
   content: "Turn"; position: absolute; left: .65rem; top: -.6rem; z-index: 1; padding: .125rem .45rem; border-radius: var(--r-pill);
   font: var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--seat-ink); background: var(--seat);
 }
+html[data-tv] .bg-player.is-turn::before { left: auto; right: 1.1rem; top: -.8rem; }   /* the 16 px tag sits on the top edge at the right, never over the name */
 /* an out player (bankrupt, knocked out): a dark chip whose piece and CPU badge fade, while the name and the meta line keep full contrast
    (text-3 on ink-2: 7.8:1 phone, 9.7:1 TV). The whole chip at opacity .5 had put "Bankrupt" at 2.65:1 (step 4 Monopoly) */
 .bg-player.is-out { background: var(--ink-2); }
