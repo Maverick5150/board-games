@@ -5,7 +5,7 @@
    glowBake  - the sprite sheet of the lamps: a wide soft glow, a six-pointed star, a beam of haze (three tiles, 256 px each).
    Original art, no logo, no brand. Pure canvas drawing, nothing per frame. ES module. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
-import {canvas,tex,rngf,getAniso} from "./r3d-util.js";
+import {canvas,tex,rngf,getAniso,sstep} from "./r3d-util.js";
 const THREE=THREE_NS;
 const FONT="'Arial Black', Impact, 'Helvetica Neue', Arial, system-ui, sans-serif";
 
@@ -58,34 +58,40 @@ export function wallTex(lo,paintBoards){
   const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; return t;
 }
 
-/* the glass of the suites: 12 boxes in 48 m (4 m each). Dark glass #12161c, every third box warm #ffcf8f at about 40 %, a few cool ones, never two neighbours with the same light */
+/* the glass of the suites: 12 boxes in 48 m (4 m each; the Fire TV 6 boxes in 24 m, so that its 512 px keep a person's head and shoulders in every lit box: the tier shrinks a bigger picture to 512, r3d-quality.js fitTextures).
+   Dark glass #12161c, every third box warm #ffcf8f at about 40 %, never two neighbours with the same light. userData.rep: the metres of one repeat */
 export function suiteTex(lo){
-  const sc=lo?0.5:1, W=2048*sc, H=128*sc, c=canvas(W,H), x=c.getContext("2d"), R=rngf(6107); x.scale(sc,sc);
+  const nB=lo?6:12, sc=lo?0.5:1, W=Math.round(nB*2048/12*sc), H=128*sc, c=canvas(W,H), x=c.getContext("2d"), R=rngf(6107); x.scale(sc,sc);
   const bw=2048/12, y0=18, y1=108;
   x.fillStyle="#0a0c10"; x.fillRect(0,0,2048,128);
   const plan=[1,0,4,3,4,0,1,0,4,3,4,0];   /* every third box warm (1 warm, 3 a little dimmer), between them two kinds of dark glass that take turns, so no two neighbours are alike: 0 dark glass #12161c with a reflection, 4 dark glass with drawn blinds and a faint screen */
-  for(let b=0;b<12;b++){ const bx=b*bw, kind=plan[b], wx=bx+9, ww=bw-18;
+  for(let b=0;b<nB;b++){ const bx=b*bw, kind=plan[b], wx=bx+9, ww=bw-18;
     if(kind===0){ const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,"#161b24"); g.addColorStop(0.45,"#12161c"); g.addColorStop(1,"#0b0e13"); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
-      x.fillStyle="rgba(120,150,200,0.07)"; x.beginPath(); x.moveTo(wx,y0); x.lineTo(wx+ww*0.38,y0); x.lineTo(wx+ww*0.1,y1); x.lineTo(wx,y1); x.fill(); }   /* a faint reflection in the glass */
+      x.fillStyle="rgba(120,150,200,0.10)"; x.beginPath(); x.moveTo(wx,y0); x.lineTo(wx+ww*0.38,y0); x.lineTo(wx+ww*0.1,y1); x.lineTo(wx,y1); x.fill();   /* a faint reflection in the glass */
+      x.fillStyle="#1d222c"; for(let m=1;m<4;m++) x.fillRect(wx+ww*m/4-1,y0,2.5,y1-y0); x.fillRect(wx,y0+(y1-y0)*0.62,ww,2); }   /* the mullions and the rail inside: the glass is never one flat colour */
     else if(kind===4){ x.fillStyle="#0e1116"; x.fillRect(wx,y0,ww,y1-y0); x.fillStyle="rgba(60,70,90,0.35)"; for(let s=y0+4;s<y1;s+=7) x.fillRect(wx,s,ww,2);   /* blinds */
       const sx=wx+ww*(0.15+R()*0.5); x.fillStyle="rgba(90,130,190,0.22)"; x.fillRect(sx,y0+30,ww*0.22,16); }   /* the cold light of a screen through them */
-    else { const warm=kind!==2, k=kind===3?0.33+R()*0.04:0.39+R()*0.06, a=warm?[255,207,143]:[150,190,255], g=x.createLinearGradient(0,y0,0,y1);
-      g.addColorStop(0,"rgb("+(a[0]*k*1.25|0)+","+(a[1]*k*1.25|0)+","+(a[2]*k*1.25|0)+")"); g.addColorStop(0.5,"rgb("+(a[0]*k|0)+","+(a[1]*k|0)+","+(a[2]*k|0)+")"); g.addColorStop(1,"rgb("+(a[0]*k*0.5|0)+","+(a[1]*k*0.5|0)+","+(a[2]*k*0.5|0)+")"); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
-      x.fillStyle="rgba(255,248,230,"+(0.14+0.1*k)+")"; x.fillRect(wx+10,y0+2,ww-20,4);   /* the ceiling light */
-      if(R()<0.5){ const sx=wx+ww*(0.1+R()*0.5); x.fillStyle="rgba(120,170,230,0.55)"; x.fillRect(sx,y0+14,ww*0.25,14); }   /* a screen */
-      for(let p=0,np=(R()*4)|0;p<np;p++){ const px=wx+ww*(0.1+R()*0.8), h=34+R()*10; x.fillStyle="rgba(18,14,16,0.85)"; x.beginPath(); x.ellipse(px,y1-h*0.84,h*0.1,h*0.12,0,0,7); x.fill(); x.fillRect(px-h*0.17,y1-h*0.72,h*0.34,h*0.72); } }
+    else { const k=kind===3?0.40+R()*0.05:0.47+R()*0.07, tone=[[255,200,135],[255,214,168],[246,222,190]][(R()*3)|0], C=(f,al)=>"rgba("+(tone[0]*k*f|0)+","+(tone[1]*k*f|0)+","+(tone[2]*k*f|0)+","+(al==null?1:al)+")";
+      /* a lit box is a room: the back wall lit from the ceiling, three spots, maybe a screen, people at the front over the counter, a sheen on the glass and a mullion (it was a blank cream card in the long lenses) */
+      const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,C(1.3)); g.addColorStop(0.35,C(1.0)); g.addColorStop(0.75,C(0.62)); g.addColorStop(1,C(0.35)); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
+      for(let q=0;q<3;q++){ const sx=wx+ww*(0.18+0.32*q)+(R()-0.5)*8, gg=x.createRadialGradient(sx,y0+3,0,sx,y0+3,26); gg.addColorStop(0,"rgba(255,246,225,"+(0.5+0.2*k).toFixed(2)+")"); gg.addColorStop(1,"rgba(255,240,215,0)"); x.fillStyle=gg; x.fillRect(sx-26,y0,52,30); }
+      if(R()<0.6){ const sx=wx+ww*(0.12+R()*0.55); x.fillStyle="rgba(20,22,30,0.9)"; x.fillRect(sx-1,y0+15,ww*0.2+2,15); x.fillStyle="rgba(110,160,225,0.6)"; x.fillRect(sx,y0+16,ww*0.2,13); }
+      for(let p=0,np=2+((R()*4)|0);p<np;p++){ const px=wx+ww*(0.08+R()*0.84), h=40+R()*12, top=y1-26-h*0.42+R()*4; x.fillStyle="rgba(16,12,14,0.92)"; x.beginPath(); x.ellipse(px,top,h*0.1,h*0.12,0,0,7); x.fill(); x.beginPath(); x.ellipse(px,top+h*0.3,h*0.2,h*0.2,0,Math.PI,0); x.fill(); x.fillRect(px-h*0.2,top+h*0.3,h*0.4,h*0.3); }
+      x.fillStyle="#120f10"; x.fillRect(wx,y1-26,ww,26); x.fillStyle=C(0.9,0.5); x.fillRect(wx,y1-27,ww,1.5);
+      x.fillStyle="rgba(255,255,255,0.05)"; x.beginPath(); x.moveTo(wx+ww*0.55,y0); x.lineTo(wx+ww*0.8,y0); x.lineTo(wx+ww*0.5,y1); x.lineTo(wx+ww*0.25,y1); x.fill();
+      x.fillStyle="rgba(14,16,21,0.9)"; x.fillRect(wx+ww*0.5-1.5,y0,3,y1-y0); }
     x.fillStyle="#0e1015"; x.fillRect(bx-4,y0-3,8,y1-y0+6); }   /* the posts */
   x.fillStyle="#1b1d24"; x.fillRect(0,y1,2048,128-y1); x.fillStyle="rgba(150,158,180,0.22)"; x.fillRect(0,y1,2048,2); x.fillStyle="#0f1116"; x.fillRect(0,0,2048,y0-3);
-  const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; return t;
+  const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.userData.rep=nB*4; return t;
 }
 
-/* the sprite sheet of the lamps, five tiles of 256 px side by side: 0 the wide glow of a bank (and of a bulb), 1 a six-pointed star, 2 a cone of haze (the bank at the bottom, v 0), 3 a puff of smoke and dust,
-   4 a broad even veil (the air under the roof). White: the instance colour tints it. userData.lin: the sprites' shader writes the colour as it is and the blending multiplies it by the alpha once, so a tile's
+/* the sprite sheet of the lamps, six tiles of 256 px side by side: 0 the wide glow of a bank (and of a bulb), 1 a six-pointed star, 2 a cone of haze (the bank at the bottom, v 0), 3 a puff of smoke and dust,
+   4 a broad even veil (the air under the roof), 5 a line of twelve step lights up an aisle (only its middle 8 px column is read: a thin sprite keeps its dots in the small mipmaps). White: the instance colour tints it. userData.lin: the sprites' shader writes the colour as it is and the blending multiplies it by the alpha once, so a tile's
    alpha IS the share of the light it gives at that place (r3d-stadium-bowl.js glowSprites). Made once a page, pixel by pixel; every tile is 0 along its border (no bleeding into the next one in the small mipmaps). */
 let SHEET=null;
 export function glowBake(){
   if(SHEET) return SHEET;
-  const S=256, N=5, c=canvas(S*N,S), x=c.getContext("2d"), id=x.createImageData(S*N,S), d=id.data, R=rngf(4049);
+  const S=256, N=6, c=canvas(S*N,S), x=c.getContext("2d"), id=x.createImageData(S*N,S), d=id.data, R=rngf(4049);
   const put=(tile,i,j,a)=>{ const p=(j*S*N+tile*S+i)*4; d[p]=255; d[p+1]=255; d[p+2]=255; d[p+3]=Math.max(0,Math.min(255,Math.round(a*255))); };
   /* a value noise for the smoke (tiles round its own 256 px) */
   const G=32, gv=new Float32Array(G*G); for(let k=0;k<G*G;k++) gv[k]=R();
@@ -93,11 +99,11 @@ export function glowBake(){
     const a=g(i0,j0)+(g(i0+1,j0)-g(i0,j0))*sx, b=g(i0,j0+1)+(g(i0+1,j0+1)-g(i0,j0+1))*sx; return a+(b-a)*sy; };
   for(let j=0;j<S;j++) for(let i=0;i<S;i++){
     const u=(i+0.5)/S, v=1-(j+0.5)/S, px=u*2-1, py=v*2-1, r=Math.hypot(px,py);
-    /* 0: the glow as a camera sees it in haze: a hot core about the bank's own size and a long soft veil that runs out at the edge (half the light in each) */
-    put(0,i,j,r>=1?0:0.5*Math.exp(-(r/0.09)*(r/0.09))+0.5*Math.pow(1-r,1.7));
+    /* 0: the glow as a lens sees it in haze: a sharp hot core, a bloom about twice the bank's size and a thin veil that runs out at the edge (the veil was half of it: many of them lifted the whole sky to grey) */
+    put(0,i,j,r>=1?0:(0.40*Math.exp(-r/0.045)+0.46*Math.exp(-r/0.21))*(1-sstep(0.85,1,r))+0.12*Math.pow(1-r,2.2));
     /* 1: the star: three thin rays through the middle at 60 degrees (a six-pointed star) with a faint wider sheen, fading to the edge, and a small hot core */
     { let s=0; for(let k=0;k<3;k++){ const an=k*Math.PI/3+0.12, ca=Math.cos(an), sa=Math.sin(an), along=Math.abs(px*ca+py*sa), across=Math.abs(-px*sa+py*ca)*S/2, len=k===0?1.0:0.86;
-        if(along<len) s=Math.max(s,(Math.exp(-across*across/(2*2.4*2.4))+0.25*Math.exp(-across*across/(2*8*8)))*Math.pow(1-along/len,1.6)); }
+        if(along<len) s=Math.max(s,(Math.exp(-across*across/(2*2.4*2.4))+0.25*Math.exp(-across*across/(2*8*8)))*Math.pow(1-along/len,2.4)); }   /* (short rays: long spikes looked like a filter) */
       const core=r<0.14?Math.pow(1-r/0.14,2):0; put(1,i,j,Math.min(1,s*0.85+core)); }
     /* 2: the cone of haze: soft across (u), brightest just below the bank (v 0) and gone at the far end; a soft start so it never begins with an edge */
     { const ac=Math.exp(-(px/0.6)*(px/0.6))*Math.sqrt(Math.max(0,1-px*px)), t=Math.min(1,v/0.06), al=Math.pow(1-v,0.9)*t*t*(3-2*t); put(2,i,j,ac*al); }
@@ -105,6 +111,8 @@ export function glowBake(){
     { const n=0.55*vn(u,v,4)+0.30*vn(u+0.37,v+0.61,8)+0.15*vn(u+0.11,v+0.83,16), m=r>=1?0:Math.pow(1-r*r,2.0), k=Math.min(1,Math.max(0,(n-0.25)/0.5)); put(3,i,j,m*(0.25+0.75*k*k*(3-2*k))); }
     /* 4: the veil: broad and even, soft to its edge */
     put(4,i,j,r>=1?0:Math.pow(1-r*r,1.5));
+    /* 5: the step lights: twelve small dots up the middle column (8 px wide, soft across), none at the ends */
+    { const dx=i+0.5-S/2; let s=0; if(Math.abs(dx)<4.5) for(let k=0;k<12;k++){ const dv=(v-(k+0.5)/12)*S; s=Math.max(s,Math.exp(-dv*dv/(2*2.4*2.4))); } put(5,i,j,s*Math.exp(-dx*dx/4)); }
   }
   x.putImageData(id,0,0);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.userData.tiles=N; t.userData.lin=true; SHEET=t; return t;
