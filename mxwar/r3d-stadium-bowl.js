@@ -15,6 +15,7 @@ import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
 import {floorBake} from "./r3d-floor.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
 import {boardsTex,boardsTall,ribbonTex,suitesTex,suiteTex,glowBake,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
+import {crispMap,crispNet} from "./r3d-crisp.js";   /* (crystal clear surfaces: the wall's lettering sharp where it is magnified, the catch net without crawling dashes) */
 import {WALL,SUITES} from "./r3d-stadium-bake.js";   /* package 11: the baked wall, suites and lamp sprites */
 import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stadium itself */
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
@@ -216,11 +217,11 @@ export function stadium(C,look,q,root,ctx){
     for(const sd of [-0.8,0.8]) heroLegs.push(xf(paint(new THREE.BoxGeometry(0.12,y0+0.05,0.12),lin("#14151b")),qx+tx*hw*sd+p.nx*0.08,(y0+0.05)/2,qz+tz*hw*sd+p.nz*0.08));
     heroLegs.push(xf(paint(new THREE.BoxGeometry(0.1,y1-y0+0.1,0.1),lin("#14151b")),qx+tx*hw+p.nx*0.06,(y0+y1)/2,qz+tz*hw+p.nz*0.06), xf(paint(new THREE.BoxGeometry(0.1,y1-y0+0.1,0.1),lin("#14151b")),qx-tx*hw+p.nx*0.06,(y0+y1)/2,qz-tz*hw+p.nz*0.06));
     { const bg=lin("#686a74"), bk=paint(new THREE.PlaneGeometry(hw*2+0.08,y1-y0+0.08),[bg[0]*kr,bg[1]*kg,bg[2]*kb]);   /* a grey back lit like the wall (a near-black back read as a black slab from the stands) */ bk.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(p.nx,0,p.nz)).setPosition(qx+p.nx*0.035,(y0+y1)/2,qz+p.nz*0.035)); heroLegs.push(bk); } }   /* a plain dark back: seen from the stands the art read mirrored (the first try) */
-  { const me=new THREE.Mesh(open(MB.geo()),softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide}))); me.name="mx-wall"; root.add(me); }
+  { const me=new THREE.Mesh(open(MB.geo()),crispMap(softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide})),0.6)); me.name="mx-wall"; root.add(me); }
   /* the catch net over the wall (milestone 2): posts every 2.6 m, a top cable and a fine dark net (alpha-tested: it fades away with distance instead of shimmering) */
   if(!lo){ const nc=canvas(64,64), nx2=nc.getContext("2d"); nx2.clearRect(0,0,64,64); nx2.strokeStyle="rgba(70,72,80,1)"; nx2.lineWidth=1.6; nx2.beginPath(); for(let i=-64;i<=64;i+=16){ nx2.moveTo(i,0); nx2.lineTo(i+64,64); nx2.moveTo(i+64,0); nx2.lineTo(i,64); } nx2.stroke();
     const nt=tex(nc,true), MN=Mesher(), netL=LV(-0.45).len; loft(MN,LV,segs,[-0.5,3.2,-0.5,4.3],1,(t,r,Uu,o)=>{ o.u=Uu/1.6; o.v=t*0.75; o.r=o.g=o.b=1; });
-    const nm=new THREE.MeshBasicMaterial({map:nt,vertexColors:true,side:THREE.DoubleSide,alphaTest:0.5,transparent:false}); root.add(new THREE.Mesh(open(MN.geo()),nm));
+    const nm=crispNet(new THREE.MeshBasicMaterial({map:nt,vertexColors:true,side:THREE.DoubleSide,alphaTest:0.5,transparent:false})); root.add(new THREE.Mesh(open(MN.geo()),nm));
     const npost=Math.round(netL/2.6); for(let k=0;k<npost;k++){ const p=ring.pts[Math.floor(k/npost*segs)%segs]; if(atMouth(p.x,p.z,3,2.8)) continue; heroLegs.push(xf(paint(new THREE.CylinderGeometry(0.035,0.04,1.5,5),lin("#202128")),p.x-p.nx*0.52,3.95,p.z-p.nz*0.52)); }
     netOn=true; }
   /* ---- the lights: LED strips, light towers on the rim (a mast, a bank of floodlights facing the floor, a catwalk), the bulbs as emissive discs (brighter than white), a ring of

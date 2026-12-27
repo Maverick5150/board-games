@@ -7,6 +7,7 @@ import {boards as oldBoards} from "./r3d-olddays.js";
 const THREE=THREE_NS;
 import {clamp,canvas,tex,rngf,getAniso} from "./r3d-util.js";
 import {wallTex,suiteTex,glowBake} from "./r3d-stadium-bake.js";
+import {crispMark} from "./r3d-crisp.js";   /* (crystal clear surfaces: the props picture keeps its size on every tier but LITE) */
 export {suiteTex,glowBake};
 
 /* the brand palette (11_SKIN_DESIGN_TOKENS.json) */
@@ -131,7 +132,7 @@ export function propsUV(r){ return [r[0]/PROPS.w,1-(r[1]+r[3])/PROPS.h,(r[0]+r[2
 function loMode(){ try{ const d=document.documentElement; return d.getAttribute("data-effects")==="reduced"||d.getAttribute("data-motion")==="reduce"; }catch(e){ return false; } }
 const PTEX=[null,null];
 export function propsTex(){
-  const lo=loMode()?1:0; if(PTEX[lo]) return PTEX[lo];
+  const lo=loMode()?1:0; if(PTEX[lo]) return crispMark(PTEX[lo]);   /* (r3d-crisp.js: kept at 1024 x 512 on the Fire TV too: the gate's and the arch's words are read up close) */
   const sc=lo?0.5:1, c=canvas(PROPS.w*sc,PROPS.h*sc), x=c.getContext("2d"), B=BRAND, R=rngf(88); x.scale(sc,sc);
   x.fillStyle="#ffffff"; x.fillRect(0,0,PROPS.w,PROPS.h);   /* white everywhere but the art: the plain steel samples it (uv 0,0 is its bottom-left corner) */
   /* the gate banner: war red with the black slash, MOTOCROSS WAR, the gold START */
@@ -159,5 +160,5 @@ export function propsTex(){
     else if(k===2){ words(x,"FLAT",60,64,48,B.night,null,0.18,null,112); words(x,"OUT",60,122,52,B.red,B.white,0.18,null,112); x.fillStyle=B.night; x.fillRect(10,160,100,4); words(x,"MOTOCROSS WAR",60,192,13,B.night,null,0.2,null,110); }
     else { for(let i=0;i<8;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?B.night:B.white; x.fillRect(i*15,j*15,15,15); x.fillRect(i*15,170+j*15,15,15); } words(x,"RACE",60,86,44,B.red,B.night,0.18,null,112); words(x,"DAY",60,134,48,B.night,B.red,0.18,null,112); }
     worn(x,120,230,R,26,"#1c120c"); x.restore(); });
-  const t=tex(c,false); t.anisotropy=getAniso(); PTEX[lo]=t; return t;
+  const t=tex(c,false); t.anisotropy=getAniso(); PTEX[lo]=t; return crispMark(t);
 }

@@ -72,8 +72,8 @@ function glowTex(){
   x.fillStyle=g; x.fillRect(0,0,64,64); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
 }
 function checkerTex(){
-  const c=canvas(64,16), x=c.getContext("2d"); for(let i=0;i<16;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?"#111114":"#f4f1e8"; x.fillRect(i*4,j*4,4,4); }
-  const t=tex(c,true); t.magFilter=THREE.NearestFilter; return t;
+  const c=canvas(256,64), x=c.getContext("2d"); for(let i=0;i<16;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?"#111114":"#f4f1e8"; x.fillRect(i*16,j*16,16,16); }
+  const t=tex(c,true); t.anisotropy=Math.max(4,t.anisotropy); return t;   /* (crystal clear surfaces: 16 px a square, filtered: the line's squares kept straight edges without the stair steps that crawled) */
 }
 
 /* (the starting pad's dirt maps are cached by r3d-track.js padMaps) */

@@ -17,7 +17,7 @@ export function createHome(THREE){
   const g=new THREE.BufferGeometry(), pos=new Float32Array(NS*8*3), uv=new Float32Array(NS*8*2), idx=[];
   for(let i=0;i<NS;i++){ const b=i*8; idx.push(b,b+1,b+2,b,b+2,b+3,b+4,b+5,b+6,b+4,b+6,b+7); }
   g.setAttribute("position",new THREE.BufferAttribute(pos,3)); g.setAttribute("uv",new THREE.BufferAttribute(uv,2)); g.setIndex(idx);
-  const cv=document.createElement("canvas"); cv.width=512; cv.height=256; const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.generateMipmaps=false; tx.minFilter=THREE.LinearFilter;
+  const cv=document.createElement("canvas"); cv.width=512; cv.height=256; const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.generateMipmaps=true; tx.minFilter=THREE.LinearMipmapLinearFilter; tx.anisotropy=4;   /* (crystal clear surfaces: mip levels, so the names do not sparkle when the signs are small) */
   const mat=new THREE.MeshBasicMaterial({map:tx,side:THREE.DoubleSide,alphaTest:0.5,fog:true}), mesh=new THREE.Mesh(g,mat); mesh.frustumCulled=false; mesh.visible=false; mesh.name="mx-home-signs";
   const S={on:false,hero:-1,idx:[],text:[],a:new Float32Array(NS),side:new Float32Array(NS),off:new Float32Array(NS),k:new Float32Array(NS),tilt:new Float32Array(NS),hot:0,prev:{},lead:false,lastRank:99,passT:-99,t:0,said:-9,key:""};
   mesh.userData.S=S;

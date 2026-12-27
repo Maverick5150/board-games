@@ -23,6 +23,7 @@ export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 import {clothSheet} from "./r3d-rider-cloth.js";   /* the cloth package: the folds baked from a cloth simulation */
 import {gearTexture,gearCell,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
+import {printNew,printStep} from "./r3d-crisp.js";   /* crystal clear surfaces: the three biggest riders' back and chest print at twice the atlas' fineness */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
 
@@ -259,6 +260,7 @@ export function createRiders(list,opts){
   /* scratch */
   R._m=new THREE.Matrix4(); R._q=new THREE.Quaternion(); R._e=new THREE.Euler(0,0,0,"YZX"); R._v=new THREE.Vector3(); R._s=new THREE.Vector3(1,1,1);
   R.G=G;   /* (the apparel's uniforms: the cloth sheet, the gear atlas) */
+  R.print=printNew(R,opts);   /* (r3d-crisp.js: the near print, G.numH / G.numHR) */
   if(FINE_LIVE) fineEnd(FINE_LIVE); R.fine=GT.image.width<=1024?{t:0,done:0,year:opts.year,slot:[-1,-1,-1],b:new Int32Array(3),tex:null,data:null}:null; if(R.fine) FINE_LIVE=R;
   return R;
 }
@@ -437,7 +439,7 @@ export function commit(R,cam,dt,hp){
     if(R.force===i) score=-1e3;   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
     order.push(i,score); }
   /* sort the (index, score) pairs by score (n is at most 40) */
-  if(R.fine) fineStep(R,dt,hpx*2);
+  if(R.fine) fineStep(R,dt,hpx*2); if(R.print) printStep(R,dt,hpx*2);
   const k=order.length/2, idx=[]; for(let j=0;j<k;j++) idx.push(j); idx.sort((a,b)=>order[a*2+1]-order[b*2+1]);
   const H=R.hiInst, L=R.loInst; let nh=0, nl=0;
     /* the full model: the nearest R.nHi, and any rider taller than R.bigPx pixels up to R.nHiMax (a rider already full stays so down to 0.8 of that: no popping at the edge); the TV never shows its biggest rider thin */
