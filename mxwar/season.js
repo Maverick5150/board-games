@@ -125,7 +125,7 @@ function newSeason(season,index,opts,humans,seed){
   function need(id){ if(!fm[id]) throw new Error("Unknown format "+id); G.formats[id]=clone(fm[id]); }
   need(season.format);
   season.rounds.forEach(function(r){
-    if(!r.title&&!o.nonTitle) return;
+    if(!r.title&&!o.nonTitle&&r.n!==o.one) return;   /* (one race: the round the person picked stays in the calendar, also a night that paid no points) */
     if(r.format) need(r.format);
     G.cal.push({n:r.n,date:r.date,city:r.city,state:r.state,country:r.country,venue:r.venue,name:r.name,stage:r.stage||null,title:!!r.title,tc:!!r.tc,mult:r.mult||1,motos:r.motos||null,format:r.format||null,winner:r.winner||null,
       entry:(r.entry||[]).map(function(k){ return "r"+k; }),tm:r.tm?clone(r.tm):null});   /* mxtimewire: that night's researched races (round.js raceInfo) */
