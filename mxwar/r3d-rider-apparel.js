@@ -51,6 +51,10 @@ const vec3 apLP[24]=vec3[24](vec3(1.00,0.72,0.12),vec3(0.35,0.85,0.28),vec3(0.55
   vec3(1.00,0.25,0.58),vec3(0.88,0.15,0.84),vec3(0.52,0.20,0.98),vec3(1.00,0.72,0.25),
   vec3(0.55,0.86,1.00),vec3(0.22,0.68,0.96),vec3(0.18,0.92,0.86),vec3(0.78,0.96,1.00),
   vec3(0.82,0.84,0.88),vec3(0.46,0.50,0.58),vec3(0.72,0.74,0.80),vec3(0.30,0.33,0.40));
+vec3 apVentEdge(vec3 c,float d,float fq){ /* a vent seen with depth: a light lip on the outside, a dark inner wall right behind it */
+  float lip=smoothstep(-0.0042-fq,-0.0042+fq,d)*(1.0-smoothstep(-0.0012-fq,-0.0012+fq,d)); float wall=smoothstep(-fq,fq,d)*(1.0-smoothstep(0.0022,0.0022+fq*2.0,d));
+  c=mix(c,c*0.35+vec3(0.20),lip*0.65); return mix(c,vec3(0.004),wall*0.8); }
+float apGl2(float h,float n){ return fract(sin(h*127.1+n*311.7)*43758.5453); }
 vec3 apPal(int p,float t){ t=clamp(t,0.0,0.999)*3.0; int i=int(t); float f=t-float(i); f=f*f*(3.0-2.0*f); return mix(apLP[p*4+i],apLP[p*4+i+1],f); }
 /* one read of the atlas: reg = the region in its cell (px), q = the place in it (0..1), d = atlas px a screen pixel, lay = the layout */
 vec4 apTex(vec4 reg,vec2 q,float d,int lay){ vec2 e=min(vec2(0.5*d),reg.zw*0.45), r=reg.xy+clamp(q*reg.zw,e,reg.zw-e);
@@ -93,15 +97,21 @@ const AP_FS_COLOR=`
     else if(ac==1){ float st=(apBand(abs(lz-0.040),0.0,0.0042,fq)+apBand(abs(lz-0.056),0.0,0.0028,fq))*smoothstep(0.030,0.050,ly); c=mix(c,HC,clamp(st,0.0,1.0)); }
     else if(ac==2){ float s2=min(0.022-abs(ly+0.45*lx+0.045),min(lz-0.085,0.105-lx)); c=mix(c,HC,smoothstep(-fq,fq,s2)*smoothstep(-0.14,-0.11,lx)); c=mix(c,HB,pin*0.0); }
     else { float u1=(lx+ly)*0.7071/0.0034, v1=(lx-ly)*0.7071/0.0034, ck=mod(floor(u1)+floor(v1),2.0); c=mix(c,vec3(0.018,0.019,0.022)*(0.55+1.25*ck)+HC*0.025*ck,eA*smoothstep(0.0,0.004,sd)); c=mix(c,HC,pin*0.8); }
-    float cr=1.0-smoothstep(0.0016,0.0016+fq*2.0,abs(ly+0.22*(lx-0.03)-0.052)); c=mix(c,c*0.30,cr*smoothstep(0.085,0.10,lz)*smoothstep(-0.12,-0.06,lx)*(1.0-smoothstep(0.05,0.09,lx)));   /* the crease from the screw back and down */
-    float sl=min(0.0475-abs(lx-0.027),0.0065-abs(lz-0.040)); float sv=smoothstep(-fq,fq,sl)*smoothstep(0.050,0.075,ly); { float mh=0.5+0.5*sin(lx*1100.0)*sin(ly*1100.0+lz*300.0); c=mix(c,vec3(0.014)+vec3(0.03)*mh,sv); }   /* the scooped vents beside the spine: dark mesh */
-    float rs=min(0.030-abs(lz-0.040),0.0070-abs(ly+0.083)); c=mix(c,vec3(0.012),smoothstep(-fq,fq,rs)*smoothstep(-0.115,-0.135,lx));   /* the two slots under the tail */
+    float cr=1.0-smoothstep(0.0016,0.0016+fq*2.0,abs(ly+0.22*(lx-0.03)-0.052)); float cl=1.0-smoothstep(0.0016,0.0016+fq*2.0,abs(ly+0.22*(lx-0.03)-0.0615)); c=mix(c,c*0.5+vec3(0.28),cl*0.55*smoothstep(0.085,0.10,lz)*smoothstep(-0.12,-0.06,lx)*(1.0-smoothstep(0.05,0.09,lx))); c=mix(c,c*0.30,cr*smoothstep(0.085,0.10,lz)*smoothstep(-0.12,-0.06,lx)*(1.0-smoothstep(0.05,0.09,lx)));   /* the crease from the screw back and down */
+    float sl=min(0.0475-abs(lx-0.027),0.0065-abs(lz-0.040)); float sd2=min(sl,ly-0.052); float sv=smoothstep(-fq,fq,sd2)*smoothstep(0.050,0.075,ly); { float mh=0.5+0.5*sin(lx*1100.0)*sin(ly*1100.0+lz*300.0); c=apVentEdge(c,sd2,fq); c=mix(c,vec3(0.014)+vec3(0.03)*mh,sv); }   /* the scooped vents beside the spine: dark mesh */
+    float rs=min(0.030-abs(lz-0.040),0.0070-abs(ly+0.083)); float rsm=smoothstep(-0.115,-0.135,lx); c=apVentEdge(c,rs-1.0*(1.0-rsm),fq); c=mix(c,vec3(0.012),smoothstep(-fq,fq,rs)*rsm);   /* the two slots under the tail */
+    { float uu=lx*sign(lp.z)+0.040, cw=0.0085, gx=floor(uu/cw), gy=floor((ly+0.078)/cw); float gi=floor(gx/4.0), cx=gx-gi*4.0;
+      if(lz>0.100&&gi>=0.0&&gi<3.0&&cx<3.0&&gy>=0.0&&gy<5.0){ float hsh=fract(sin(dot(vec2(gi*7.0+cx,gy+vApI.w*13.0),vec2(12.9898,78.233)))*43758.5453); float on=step(0.42,hsh)+step(gy,0.5)*step(cx,1.5)*0.0; float body2=step(abs(fract(uu/cw)-0.5),0.40)*step(abs(fract((ly+0.078)/cw)-0.5),0.40); c=mix(c,HC,on*body2*smoothstep(0.100,0.108,lz)*0.95); } }   /* a made-up word, three letters, on each side under the strap */
+    { float fr=pow(1.0-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.0,1.0),3.0); apMr+=vec3(0.55,0.65,0.85)*fr*0.20; }   /* edge light */
     c=mix(c,vc,dk); apGl=0.95; apGp=120.0; }
    else if(part<7.6){
     float chv=smoothstep(-fq,fq,(lx-0.150)-1.10*lz);
     c=HA; if(bd==0||bd==2) c=mix(c,HB,chv); else if(bd==1) c=mix(c,HB,smoothstep(-fq,fq,0.034-lz)); else c=mix(c,HB,smoothstep(-fq,fq,lx-0.185));
     c=mix(c,HC,apBand(lz,0.013,0.021,fq)*step(0.5,float(ac&1))+apBand(lx,0.190,0.197,fq)*step(0.5,float(ac>>1)));
     c*=1.0-0.45*(apBand(lz,0.0285,0.0315,fq)+apBand(lz,0.0605,0.0635,fq));   /* the two ribs' edges */
+    c*=1.0+0.35*(apBand(lz,0.0255,0.0285,fq)+apBand(lz,0.0575,0.0605,fq));
+    { float dsl=min(abs(lz),min(abs(lz-0.045),abs(lz+0.045))), sd3=min(0.0065-dsl,0.016-abs(lx-0.135)); c=apVentEdge(c,sd3,fq); c=mix(c,vec3(0.006),smoothstep(-fq,fq,sd3)*step(0.0,0.5)); }   /* the three dark slots at the visor's root */
+    { float fr=pow(1.0-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.0,1.0),3.0); apMr+=vec3(0.55,0.65,0.85)*fr*0.20; }
     c=mix(c,vc,dk); apGl=0.35; apGp=44.0; }
    else if(part<8.6){
     float ang=atan(lp.z,lx), us=ang*0.13, vs=(ly-0.008)/0.0225; int sp=int(mod(floor(fract(vApI.w*0.377+0.31)*8.0),8.0));
@@ -125,17 +135,19 @@ const AP_FS_COLOR=`
     #endif
     float lk=max(dot(rv,Lk),0.0);
     float hh=fract(vApI.w*0.6180339+0.07*float((sty>>5)&3)); int pal=int(mod(floor(hh*6.0),6.0)); float r1=fract(vApI.w*7.13+0.11), r2=fract(vApI.w*3.71+0.37);
-    float q=0.5+0.5*u+0.30*rw.x+0.18*rw.z+0.10*(r1-0.5), qb=q*5.0+r2*3.0, bi=floor(qb), bf=fract(qb);   /* hard bands: unequal, near-black between, one blazing */
-    float h1=fract(sin(bi*12.9898+vApI.w*78.233)*43758.5453), h2=fract(h1*7.31+0.37); vec3 mc=apPal(pal,h1);
-    float wd=0.55+0.45*h2, body=smoothstep(0.0,0.05,bf)*(1.0-smoothstep(wd-0.05,wd,bf));
-    float blaze=step(0.78,h1)+0.0; float lum=body*(0.34+0.26*h2+0.75*blaze)*(0.70+0.40*gv)+0.02;
-    float hl=pow(lk,22.0)*0.9+pow(lk,5.0)*0.10, sky=max(rw.y,0.0)*0.10, edge=1.0-0.45*smoothstep(0.85,1.0,abs(u));
-    apMr=(mc*(lum+sky)*edge+hl*mc*1.1)*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gv)));   /* (the nose cut stays dark) */
-    c=vec3(0.006,0.0065,0.008); apGl=1.1; apGp=90.0; apRm=0.12; }
+    float q=0.5+0.5*u+0.30*rw.x+0.18*rw.z+0.10*(r1-0.5), qb=q*4.0+r2*3.0, bi=floor(qb), bf=fract(qb);   /* hard bands: unequal, near-black gaps between, one blazing, a hard white streak on its edge */
+    float h1=fract(sin(bi*12.9898+vApI.w*78.233)*43758.5453), h2=fract(h1*7.31+0.37); vec3 mc=apPal(pal,h1); mc=normalize(mc+0.001)*min(1.0,length(mc)); mc=pow(max(mc/max(max(mc.r,mc.g),max(mc.b,0.05)),0.0),vec3(1.35));
+    float wd=0.50+0.45*h2, body=smoothstep(0.0,0.05,bf)*(1.0-smoothstep(wd-0.05,wd,bf)), blaze=step(0.74,h1);
+    float skyg=mix(0.55,1.25,clamp(rw.y*0.5+0.5,0.0,1.0)), lower=0.30+0.70*smoothstep(0.0,0.45,gv);   /* the lower edge falls dark; sky above, ground under, they move with the head */
+    float lum=(body*(0.30+0.14*h2+0.42*blaze)*skyg*lower+0.006);
+    float streak=(1.0-smoothstep(0.0,0.035,bf-0.02))*step(0.0,bf-0.02)*blaze*smoothstep(0.30,0.6,gv);
+    float hl=pow(lk,30.0)*0.7;
+    apMr=(mc*lum*(1.0-0.40*smoothstep(0.80,1.0,abs(u)))+vec3(1.0,0.97,0.92)*(streak*0.55+hl*0.5))*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gv)));   /* (the nose cut stays dark) */
+    c=vec3(0.004,0.004,0.005); apGl=0.10; apGp=40.0; apRm=0.12; }
    else if(part<10.6){
     c=HA; c=mix(c,HB,smoothstep(-fq,fq,lz-0.040)*smoothstep(-0.050,-0.058,ly)); c=mix(c,HC,smoothstep(-0.140,-0.146,ly));
     float cvv=smoothstep(-fq,fq,min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)))*step(0.15,lx), svv=smoothstep(-fq,fq,min(0.0175-abs(lz-0.056),min(-0.056-ly+(lz-0.056)*0.8,ly+0.104-(lz-0.056)*0.6)))*step(0.10,lx);   /* the middle vent and one big slanted vent each side */
-    float vm=cvv+svv; if(vm>0.0){ vec2 hc=vec2(lz*1000.0,ly*1000.0); float dt=0.5+0.5*sin(hc.x*2.3+hc.y*0.0)*sin(hc.y*2.6+hc.x*1.3); c=mix(c,vec3(0.012)+vec3(0.06)*dt,clamp(vm,0.0,1.0)); }
+    float vsd=max(min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)),min(0.0175-abs(lz-0.056),min(-0.056-ly+(lz-0.056)*0.8,ly+0.104-(lz-0.056)*0.6))); c=apVentEdge(c,vsd,fq); float vm=cvv+svv; if(vm>0.0){ vec2 hc=vec2(lz*1000.0,ly*1000.0); float dt=0.5+0.5*sin(hc.x*2.3+hc.y*0.0)*sin(hc.y*2.6+hc.x*1.3); c=mix(c,vec3(0.012)+vec3(0.06)*dt,clamp(vm,0.0,1.0)); }
     c=mix(c,vc,dk); apGl=0.45; apGp=60.0; }
    else { c=mix(HB,HC,0.20)*0.95; c=mix(c,vc,dk); apGl=0.35; apGp=40.0; }
   } else {

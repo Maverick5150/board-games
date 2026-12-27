@@ -34,7 +34,7 @@ function shellMods(b){
   const pz=1-sstp(0.092,0.104,az), py=sstp(0.070,0.056,y), px=sstp(0.00,0.05,x), pm=pz*py*px;
   x-=0.042*pm;
   /* the raised spine from the brow back over the crown, the tail kicked up and out at the back with the slots under it */
-  const sp=gau(z,0,0.024)*sstp(-0.150,-0.05,x)*sstp(0.12,0.06,x)*sstp(0.02,0.07,y)*0.0075; y+=sp;
+  const sp=gau(z,0,0.024)*sstp(-0.150,-0.05,x)*sstp(0.12,0.06,x)*sstp(0.02,0.07,y)*sstp(0.1318,0.123,y)*0.0075; y+=sp;
   const tb=sstp(-0.08,-0.125,x)*gau(y,-0.065,0.034);
   x-=0.030*tb; y+=0.011*tb*sstp(-0.06,-0.04,y);
   /* the temple: the shell steps in a little under the visor's wings, the side crease runs from the screw back and down */
@@ -65,7 +65,7 @@ function visorPoint(u,v,top){
   y+=0.006*Math.sin(Math.PI*Math.min(1,u*1.0))*(1-0.55*a*a);                  /* the arch */
   const rib=(0.0075*gau(a,0.30,0.040)+0.0060*gau(a,0.62,0.040)+0.0090*(1-sstp(0.20,0.34,a)))*sstp(0.10,0.40,u);   /* the raised middle and two ribs */
   y+=top?rib:0;
-  y-=(top?0:0.0075);
+  y-=(top?0:0.004);
   return [x,y,z];
 }
 
