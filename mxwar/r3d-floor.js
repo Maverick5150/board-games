@@ -48,14 +48,8 @@ export function floorBake(mat,C,look,q,box){
   /* 3. the dozer's blade: a wide soft darker sweep with a bright windrow of crumbs along its edge, a few metres to twenty long */
   for(let n=0;n<(lo?8:14);n++){ const x=box.x0+Wf*rnd(), z=box.z0+Df*rnd(), a=6.283*rnd(), len=10+22*rnd(), w=2.6+1.8*rnd(); g.save(); g.translate(x,z); g.rotate(a);
     g.fillStyle=tone(120,0.22); g.fillRect(0,-w/2,len,w); g.fillStyle=tone(236,0.36); g.fillRect(0,w/2-0.16,len,0.32+0.2*rnd()); g.fillStyle=tone(70,0.30); g.fillRect(0,w/2+0.2,len,0.3); g.restore(); }
-  /* 3b. CLODS: fists and crumbs of dirt, each with a lit side (toward the key light) and a shade side; thick along the lanes (what the shoulders shed), in clusters, thinner over the open floor.
-     Drawn here as light and shade so they cost no triangle; the key light comes from +x, -z, so the shade falls toward -x, +z */
-  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; const q=0.75+0.35*rnd(), a=6.283*rnd(); g.fillStyle=tone(40+22*rnd(),0.55); g.beginPath(); g.ellipse(x-0.62*r,z+0.30*r,r,r*q,a,0,6.283); g.fill();
-      g.fillStyle=tone(190+42*rnd(),0.88); g.beginPath(); g.ellipse(x,z,r*1.06,r*q*1.06,a,0,6.283); g.fill(); };   /* (a lump: its shadow shows on ONE side only. It was a dark ring round a light spot: from above the floor looked like a sheet of craters) */
-    const nB=5200, nE=5200, nC=3600;
-    for(let n=0;n<nB;n++) clod(box.x0+Wf*rnd(),box.z0+Df*rnd(),0.07+0.16*rnd()*rnd());
-    for(let n=0;n<nE;n++){ const i=Math.floor(rnd()*C.N), th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.4+3.2*rnd()*rnd(), a=1+3*rnd(); clod(C.x[i]-Math.sin(th)*side*d+Math.cos(th)*a*(rnd()-0.5),C.z[i]+Math.cos(th)*side*d+Math.sin(th)*a*(rnd()-0.5),0.07+0.2*rnd()*rnd()); }
-    for(let k=0;k<40;k++){ const cx=box.x0+Wf*rnd(), cz=box.z0+Df*rnd(), R=1.5+5*rnd(); for(let n=0;n<nC/40;n++){ const a=6.283*rnd(), d=R*Math.sqrt(rnd()); clod(cx+Math.cos(a)*d,cz+Math.sin(a)*d,0.07+0.2*rnd()*rnd()); } } }
+  /* 3b. (the clods drawn here as ellipses of light and shade, 14 000 of them, are gone since the art director's difference 1: at 8 cm a texel they were soft blots, rings and leaves.
+     The clods are the clod tile's now, with their light baked in at 6 mm a texel: r3d-dirt-clods.js) */
   /* 4. the lanes sit in the floor: the contact shade beside both shoulders (tight and dark at the foot, long and faint beyond), then a pale ridge of loose dirt just outside it */
   g.lineJoin="round"; g.lineCap="round";
   const shade=[[7.5,0.07],[4.4,0.10],[2.5,0.12],[1.3,0.14],[0.55,0.16]];
@@ -64,12 +58,12 @@ export function floorBake(mat,C,look,q,box){
   g.lineCap="butt"; for(let i=0;i<C.N;i+=3){ if(rnd()<0.45) continue; const x=C.x[i], z=C.z[i], th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.9+1.6*rnd(), px=x-Math.sin(th)*side*d, pz=z+Math.cos(th)*side*d;
     if(!inBox(px,pz)) continue; g.strokeStyle=tone(rnd()<0.6?226:92,0.16+0.12*rnd()); g.lineWidth=0.12+0.2*rnd(); g.beginPath(); g.moveTo(px,pz); g.lineTo(px+Math.cos(th)*(1+3*rnd()),pz+Math.sin(th)*(1+3*rnd())); g.stroke(); }
   g.setTransform(1,0,0,1,0,0);
-  /* 6. the grain: a value noise at two sizes (about 0.4 m and 1.6 m) so that the floor has dark and light crumbs the camera can read at twenty metres */
+  /* 6. the grain: a value noise at two sizes (about 0.4 m and 1.6 m) so that the floor has dark and light crumbs the camera can read at twenty metres (softer since difference 1: near the lens it was blots; the clod tile has the crumbs) */
   const im=g.getImageData(0,0,Wc,Hc), d=im.data, LA=64, lat=[new Float32Array(LA*LA),new Float32Array(LA*LA)]; for(const a of lat) for(let i=0;i<a.length;i++) a[i]=rnd()*2-1;
   const smp=(a,u,v)=>{ const x=u*LA, y=v*LA, ix=Math.floor(x), iy=Math.floor(y), fx=x-ix, fy=y-iy, sx2=fx*fx*(3-2*fx), sy2=fy*fy*(3-2*fy), i0=(iy&63)*LA, i1=((iy+1)&63)*LA, x0=ix&63, x1=(ix+1)&63;
     return (a[i0+x0]*(1-sx2)+a[i0+x1]*sx2)*(1-sy2)+(a[i1+x0]*(1-sx2)+a[i1+x1]*sx2)*sy2; };
   const f1=Wf/0.4/LA, f2=Wf/1.6/LA, f3=Df/0.4/LA, f4=Df/1.6/LA;
-  for(let y=0;y<Hc;y++){ const v=y/Hc; for(let x=0;x<Wc;x++){ const u=x/Wc, p=(y*Wc+x)*4, nz=1+0.30*smp(lat[0],u*f1*0.999,v*f3)+0.22*smp(lat[1],u*f2+0.37,v*f4+0.11); d[p]=Math.min(255,d[p]*nz); d[p+1]=Math.min(255,d[p+1]*nz); d[p+2]=Math.min(255,d[p+2]*nz); } }
+  for(let y=0;y<Hc;y++){ const v=y/Hc; for(let x=0;x<Wc;x++){ const u=x/Wc, p=(y*Wc+x)*4, nz=1+0.10*smp(lat[0],u*f1*0.999,v*f3)+0.16*smp(lat[1],u*f2+0.37,v*f4+0.11); d[p]=Math.min(255,d[p]*nz); d[p+1]=Math.min(255,d[p+1]*nz); d[p+2]=Math.min(255,d[p+2]*nz); } }
   /* a DATA texture, not the canvas: the quality tiers shrink canvas textures to 512 and the clods would be gone (the rows are turned: canvas row 0 is the north edge, a data texture's row 0 the south edge) */
   const px=new Uint8Array(Wc*Hc*4); for(let y=0;y<Hc;y++) px.set(d.subarray(y*Wc*4,(y+1)*Wc*4),(Hc-1-y)*Wc*4);
   const t=new THREE.DataTexture(px,Wc,Hc,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=lo?4:8; t.needsUpdate=true;

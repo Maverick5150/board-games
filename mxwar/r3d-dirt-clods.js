@@ -12,7 +12,7 @@ function rng(seed){ let t=seed>>>0; return ()=>{ t=(t+0x6D2B79F5)>>>0; let x=Mat
 /* smooth noise on a lattice of p x p cells that wraps, added to h (amp: its height) */
 function lattice(h,W,p,amp,rnd){ const T=new Float32Array(p*p); for(let k=0;k<T.length;k++) T[k]=rnd()-0.5; const X=new Int32Array(W), X1=new Int32Array(W), U=new Float32Array(W); for(let i=0;i<W;i++){ const x=i/W*p, a=x|0, f=x-a; X[i]=a%p; X1[i]=(a+1)%p; U[i]=f*f*(3-2*f); }
   for(let j=0;j<W;j++){ const r0=X[j]*p, r1=X1[j]*p, v=U[j], o=j*W; for(let i=0;i<W;i++){ const a=T[r0+X[i]], c=T[r0+X1[i]], d=T[r1+X[i]], e=T[r1+X1[i]], u=U[i], q=a+(c-a)*u, s=d+(e-d)*u; h[o+i]+=amp*(q+(s-q)*v); } } }
-const K0={seed:31337,groups:1.0,singles:1.0,crumbs:1.0,size:1.25,hi:1.0,slabs:1.0,lx:-0.908,lz:0.419,elev:0.785,amb:0.22,ao:1.0,shadow:1.0,tone:0.10,base:0.70,ct:1.30,cr:0.50,crt:0.85,enc:3.0};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees) */
+const K0={seed:31337,groups:1.15,singles:1.15,crumbs:1.0,size:1.25,hi:1.0,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.22,ao:1.0,shadow:1.0,tone:0.10,base:0.70,ct:1.30,cr:0.80,crt:0.85,enc:3.0,fl:0.25};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees) */
 export function clodField(W,L,o){ const it=clodFieldSteps(W,L,o); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 /* [live] the same in steps (a generator: each yield is a point where the page may be handed back to the browser while a world is being prepared) */
 export function* clodFieldSteps(W,L,o){
@@ -24,7 +24,7 @@ export function* clodFieldSteps(W,L,o){
   for(let k=0;k<N;k++){ H[k]+=0.0012*(rnd()-0.5); T[k]*=P.base*(1+0.10*(rnd()-0.5)); }
   /* one clod: an irregular outline (harmonics), a crown that is flat and tilted, a steep flank; it sits on whatever is below it. slab: a broken piece of crust, straight sides */
   const clod=(x,y,r,slab,tk)=>{
-    const hi=r*(0.42+0.40*rnd())*P.hi, el=0.70+0.55*rnd(), an=rnd()*6.283, ca=Math.cos(an), sa=Math.sin(an), tx=(rnd()-0.5)*0.6, ty=(rnd()-0.5)*0.6, tn=(P.ct+P.cr*rnd())*(tk||1), flat=rnd()<0.5, hrt=hi/r*0.5;
+    const hi=r*(0.42+0.40*rnd())*P.hi, el=0.70+0.55*rnd(), an=rnd()*6.283, ca=Math.cos(an), sa=Math.sin(an), tx=(rnd()-0.5)*0.6, ty=(rnd()-0.5)*0.6, tn=(P.ct+P.cr*rnd())*(tk||1), flat=rnd()<P.fl, hrt=hi/r*0.5;
     const hm=[rnd()*6.283,rnd()*6.283,rnd()*6.283], am=[0.10+0.10*rnd(),0.06+0.08*rnd(),0.04*rnd()], ch=hm.map(Math.cos), sh2=hm.map(Math.sin);   /* (sin(n a + h) = sin(n a) cos h + cos(n a) sin h) */
     const ns=slab?5+(rnd()*3|0):0, co=[], si=[]; if(slab){ const a0=rnd()*6.283; for(let i=0;i<ns;i++){ const a=a0+(i+0.6*(rnd()-0.5))/ns*6.283, d=0.78+0.22*rnd(); co.push(Math.cos(a)/d); si.push(Math.sin(a)/d); } }
     const R=r*1.35, i0=Math.floor((x-R)/m), i1=Math.ceil((x+R)/m), j0=Math.floor((y-R)/m), j1=Math.ceil((y+R)/m), b0=H[wr(Math.round(y/m))*W+wr(Math.round(x/m))];

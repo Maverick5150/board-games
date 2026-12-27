@@ -91,14 +91,15 @@ vFxz=(modelMatrix*vec4(transformed,1.0)).xz;`);
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
 uniform sampler2D uPatch; uniform sampler2D uCrumb; uniform sampler2D uClod; uniform vec4 uKey2; varying vec2 vFxz;`)
       .replace("#include <map_fragment>",`#include <map_fragment>
-vec4 fA=texture2D(uCrumb,vFxz*0.4167), fB=texture2D(uCrumb,vec2(0.8253*vFxz.x-0.5646*vFxz.y,0.5646*vFxz.x+0.8253*vFxz.y)*0.137+vec2(0.37,0.11));
-vec4 fC=texture2D(uClod,vFxz*${(1/CLOD_L).toFixed(5)}+vec2(0.13,0.41));   /* (the clods of 3 - 15 cm with their light baked in, one tile every 3.2 m: r3d-floor.js clodTile) */
-{ vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)); float fq=0.62+0.38*smoothstep(0.40,0.66,pt.g); diffuseColor.rgb*=mix(1.0,fC.r*3.0,fq); float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), t=mix(1.0,fA.r*2.0,0.45)*mix(1.0,fB.r*2.0,0.35);   /* (difference 1: the clods carry the light and dark now; the loose tile's own blobs, squared and blown up to 7 m, were the floor's cells) */
-  float arc=pt.b*2.0-1.0; diffuseColor.rgb*=t*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${dimOf(look,!lo)>0?"0.80":"1.0"}; }`)
-      .replace("#include <normal_fragment_maps>",`{ vec2 g=(fA.gb*2.0-1.0)*0.35+(fC.gb*2.0-1.0)*0.45; float c8=0.8253, s8=0.5646; vec2 h=(fB.gb*2.0-1.0)*0.3; g+=vec2(c8*h.x+s8*h.y,-s8*h.x+c8*h.y); normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
-      .replace("#include <aomap_fragment>",GL_KEY2+`{ float ao=mix(1.0,fA.a*fB.a,0.55); reflectedLight.directDiffuse*=ao; reflectedLight.indirectDiffuse*=ao; }`);
+vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)), fC=texture2D(uClod,vFxz*${(1/CLOD_L).toFixed(5)}+vec2(0.13,0.41)), fD=texture2D(uClod,vFxz*${(1/(CLOD_L*1.37)).toFixed(5)}+vec2(0.57,0.29));
+fC=mix(fC,fD,clamp((fD.a-fC.a)*2.5+(pt.g-0.5)*5.0+0.5,0.0,1.0));   /* (the clods of 3 - 15 cm with their light baked in, r3d-floor.js clodTile: twice, at 3.2 and 4.4 m, the higher crown wins, so neither repeat shows and no blend averages them flat) */
+{ float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), arc=pt.b*2.0-1.0;   /* (difference 1: the clods carry the light and dark; the loose tile's own blobs, squared and blown up to 7 m, were the floor's cells: it is not read here any more) */
+  float fm=fC.r*3.0; fm+=${lo?0.45:0.20}*fm*max(fm-1.0,0.0)+${lo?0.10:0.60}*max(1.0-fm,0.0);   /* (the crowns brighter again, the mip chain averages the brightest texels away first; the gaps a little less black: #17110d, not #0d0a08. The lit tiers' lamps are warmer and harder: less of both, a cooler soil) */
+  diffuseColor.rgb*=vec3(${lo?"1.08,0.975,0.85":"0.98,1.0,1.10"})*fm*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${(dimOf(look,!lo)>0?0.80:1.0)*0.60}; }`)
+      .replace("#include <normal_fragment_maps>",`{ vec2 g=(fC.gb*2.0-1.0)*0.45; normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
+      .replace("#include <aomap_fragment>",GL_KEY2);
   };
-  m.customProgramCacheKey=()=>"mx-floor32"+(dimOf(look,!lo)>0?"d":"");
+  m.customProgramCacheKey=()=>"mx-floor33"+(dimOf(look,!lo)>0?"d":"");
   return m;
 }
 
