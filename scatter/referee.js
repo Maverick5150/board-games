@@ -158,7 +158,7 @@ function lookup(G,opts){
 /* ---------------- the live "already used" marks (the same rule the engine scores by) ---------------- */
 /* items: [{raw, s, k}] in sheet order (slot, then answer number). Returns, per item, null or {line, same:true|false} - the EARLIER line that already has the word */
 function usedMarks(items,o){
-  var strict=o&&o.strict||"plurals", ref=o&&o.judge==="ref", st=(!ref&&strict==="fuzzy")?"plurals":strict, keys=items.map(function(it){ return E.keyOf(it.raw); }), out=[];
+  var strict=o&&o.strict||"plurals", ref=o&&o.judge==="ref", st=(!ref&&strict==="fuzzy")?"plurals":strict, keys=items.map(function(it){ return (o&&o.startRule==="must"&&it.letter&&!E.startsWith(it.raw,it.letter))?"":E.keyOf(it.raw); }), out=[];   /* a wrong-letter line is scratched, so it never makes a later line "already used" */
   for(var i=0;i<items.length;i++){
     var hit=null; if(keys[i]){ for(var j=0;j<i;j++){ if(keys[j]&&E.same(keys[j],keys[i],st)){ hit=j; break; } } }
     out.push(hit==null?null:{line:items[hit].s+1,sameLine:items[hit].s===items[i].s});

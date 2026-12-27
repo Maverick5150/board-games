@@ -32,6 +32,7 @@ var K={
   go:0.065, give:0.045, near:0.05, up:0.03, dn:0.045, ATN:9, cool:[0.6,1.2], slow:-0.0015,   /* the pace of the move, what the other man loses of his, what a near miss costs, how quickly it comes and goes a hand, the longest move (hands), laps until he starts again; a man who is slower than that (share of a lap) sits and hopes for a mistake, he does not try */
   ans:[0.55,0.40], ansE:0.15, duel:0.88, duels:2, chain:5,          /* who is passed answers: at least, by his daring, at the end; the one or two fights a race that go on and on, how many changes at most */
   push:[0.008,4.5,3.1], dfw:1.12,                                   /* the last laps: who has a man within so many seconds ahead finds this much more, from so many laps to go on (the most when he is close); the day counts this much more against the luck of the hands */
+  leadRL:{sx:[4.5,0.004,0.012],smx:[4.5,0.004,0.012],mx:[8,0.003,0.012]},   /* audit (a race of real lap times, tm.rl): a real leader pulls a clear lead out (a Supercross main is won by 3 to 6 s, a moto by 5 to 15), he does not ease at 1.4 s: that made nearly half of the finishes a photo finish */
   lead:{sx:[1.4,0.006,0.016],smx:[1.4,0.006,0.016],mx:[2.4,0.004,0.016]},   /* the leader manages his lead: from so many seconds on, this much of his pace a second, at most */
   out:{w:1.5,pc:0.05,ps:0.04,gv:-0.02,door:[2.2,0.25]}, ins:{gv:0.03,door:[0.35,1.5],dive:0.6,pAns:0.18,gvA:-0.02,under:0.7},   /* number 16: outside (7th kind): the weight of its option, its better odds by cool head / skill, what it gives on the exit, the man ahead on the inside (x) or the outside (x); inside: slower out, the man ahead's door, the hothead, the answer after it, his better exit, how often it is "under" */
   ln:{vin:80,vout:85,sc:0.0,jit:0.5,keep:0.3},   /* the lines: what a lap gains (1/100000) on a tight flat turn on the inside, on a long berm turn outside; how much he keeps his favourite, how much it is chosen anew every lap */
@@ -43,6 +44,15 @@ function tune(o){ for(var k in o) K[k]=o[k]; }
 function low(s){ return String(s||"").toLowerCase(); }
 function brain(name,rt){ var Q=QL(), h=Q?Q.hs(low(name)):0, u=function(i){ return Q?Q.hu(h,i,7,461):0.5; }, r=rt==null?0.5:rt;
   return [Math.round(100*u(1)),Math.round(100*u(2)),Math.round(100*(0.55*u(3)+0.45*r)),Math.round(100*(0.5*u(4)+0.5*r))]; }   /* [patience, daring, cool head, skill] 0..100 */
+
+/* number 19, round 2: how he rides (styles.js, the same numbers the picture takes) tilts his head: a hard, loose man dares more and keeps a cooler head less, so he tries more passes and falls more; a smooth man keeps
+   a cool head and a steady hand, so at the end of a race he is the one who does not lose it. Zero in the mean (traits are taken from 0.5), 12 points at most; only a season made with o.rstyle "on" (a season saved before has no key and rides as it did) */
+function tilt(G,id,b){
+  if(!G||!G.o||G.o.rstyle!=="on") return b; var S=MX.Styles||(typeof require==="function"?(function(){ try{ return require("./styles.js"); }catch(e){ return null; } })():null); if(!S) return b;
+  var T=S.traits(G.riders[id].name,G.sty&&G.sty[G.riders[id].name],G.year), w=T.ag-0.5, sm=T.sm-0.5, cl=function(x){ return x<0?0:x>100?100:Math.round(x); };
+  var k=0.5;   /* (round 3: half of the first tilt: over 50 seasons of 17 rounds no rider's average place moved by more than the noise between two sets of seeds, 1.0) */
+  return [b[0],cl(b[1]+k*(24*w*0.5+12*(0.5-sm)*0.5)-3*k),cl(b[2]+k*(16*sm-8*w)-k),cl(b[3]+k*10*sm-k)];   /* (the offsets keep the mean at zero over 200 names: +3.2, +0.9, +0.8 before) */
+}
 
 /* ---------------- the day ---------------- */
 /* [the share of a lap in 1/100000 (+ = slower), how he is: 0 steady 1 on fire 2 sharp 3 flat 4 off 5 sore 6 far from himself]: a model's number, never shown and never named */
@@ -58,7 +68,7 @@ function day(G,id){
 function info(G,ids,rts,tin){
   var q=G.ql&&G.ql[G.ri], d=ids.map(function(id){ return (q&&q.rows?(q.dy&&q.dy[id]||[0,0]):day(G,id)).slice(); });
   if(!q||!q.rows||q.dy) rts.map(function(x,i){ return i; }).sort(function(a,b){ return ((rts[b]||0)-(rts[a]||0))||(a-b); }).forEach(function(i,k){ d[i][0]+=Math.round(K.best*(2*k/Math.max(1,ids.length-1)-1)); });   /* (the best stay the best, a little: with all the rest left open) */
-  return { tn:tin&&tin.tn&&tin.tn.length?tin.tn:null, day:d, br:ids.map(function(id,i){ return brain(G.riders[id].name,rts[i]); }), me:ids.map(function(id){ var m=G.cft&&G.cft[id]; return m?[m.w|0,m.x|0]:[0,0]; }) };
+  return { tn:tin&&tin.tn&&tin.tn.length?tin.tn:null, day:d, br:ids.map(function(id,i){ return tilt(G,id,brain(G.riders[id].name,rts[i])); }), me:ids.map(function(id){ var m=G.cft&&G.cft[id]; return m?[m.w|0,m.x|0]:[0,0]; }) };
 }
 function init(G,x){ var n=G.n; if(!x||!x.day||x.day.length!==n) return;
   G.tm.P.DFW=Math.min(0.95,G.tm.P.DFW*K.dfw); var v2=x.tn&&x.tn.length>0; G.tm.rc={ v:v2?2:1, day:x.day.map(function(d){ return d[0]|0; }), st:x.day.map(function(d){ return d[1]|0; }), b:x.br, me:x.me, w:x.br.map(function(){ return [0,0]; }), du:[], n:{t:0,m:0,f:0,w:0,a:0,am:0,e:0,o:0,om:0,i:0,im:0,u:0,um:0}, L:[] }; if(v2) G.tm.rc.T=x.tn; }   /* (number 16: v 2 = the new races: the choice of the line counts; tn = the turns of the course as the model counts them) */
@@ -185,7 +195,7 @@ function ride(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b,ev,stateAt,inSection
       var h3=hot(a,d), gg=at&&at[0]===d?(yel(x)?0.15*ms:0.02*ms):at?Math.min(ga,0.15*ms):h3>0?ga*(1-RVS.g*h3):ga, cap=pd.xEnd-gg; if(cap<lim){ lim=cap; by=d; } }
     if(first&&R.sk) R.sk=null;
     var want=at?K.go:0; if(!at&&lf<K.push[2]&&i>0){ var ah=(X0[ord[i-1]]-x)/ms; if(ah>0&&ah<K.push[1]&&runs[ord[i-1]]) want=K.push[0]*(1-ah/K.push[1]/2)*(0.6+0.8*br[1]/100); }
-    if(i===0&&!end&&!lap1&&ord.length>1&&!at){ var LD=K.lead[tm.ser]||K.lead.sx, gl=(x-X0[ord[1]])/ms-LD[0]; if(gl>0) want=-Math.min(LD[2],gl*LD[1]); } if(at&&yel(x)){ want=0; at[1]++; } if(rvM&&(at?hot(a,at[0]):R.sk?hot(a,R.sk[0]):0)>0) want-=RVS.t; if(R.gv){ if(b<=R.gv[0]) want-=R.gv[1]; else R.gv=null; } if(R.mk&&b<=R.mk[1]) want-=R.mk[2];
+    if(i===0&&!end&&!lap1&&ord.length>1&&!at){ var LD=(tm.rl?K.leadRL:K.lead)[tm.ser]||K.lead.sx, gl=(x-X0[ord[1]])/ms-LD[0]; if(gl>0) want=-Math.min(LD[2],gl*LD[1]); } if(at&&yel(x)){ want=0; at[1]++; } if(rvM&&(at?hot(a,at[0]):R.sk?hot(a,R.sk[0]):0)>0) want-=RVS.t; if(R.gv){ if(b<=R.gv[0]) want-=R.gv[1]; else R.gv=null; } if(R.mk&&b<=R.mk[1]) want-=R.mk[2];
     if(xf+want*adv>lim) want=adv>0?Math.min(want,Math.max(-K.hld,(lim-xf)/adv)):0; else by=-1;
     var dl=want>d0+K.up?d0+K.up:want<d0-K.dn?d0-K.dn:want; dl=Math.round(dl*1e4)/1e4; R.dl=dl;
     pa.xEnd=Math.max(st0,xf+Math.round(dl*adv)); if(by>=0&&dl<0) heldBy[a]=by; }

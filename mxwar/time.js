@@ -669,7 +669,7 @@ function you(G,s,k,f,nameOf){
     if(Math.abs(w.card)>=0.3&&!(f.win&&f.war===0&&big)) add("card","The pace of the lap",-w.card);
   }
   ev.forEach(function(e){
-    if(e.e==="held"&&e.s===s) add("held","stuck behind "+nm(e.by),-e.lost);
+    if(e.e==="held"&&e.s===s){ var hx=null; for(var hi=0;hi<rs.length;hi++) if(rs[hi].kind==="held"&&rs[hi].text==="stuck behind "+nm(e.by)) hx=rs[hi]; if(hx) hx.sec-=e.lost; else add("held","stuck behind "+nm(e.by),-e.lost); }   /* (held again by the same rider on the lap: one chip, the seconds added) */
     else if(e.e==="lapping"&&e.s===s) add("lapping","lapping "+e.n+(e.n>1?" riders":" rider")+" (blue flag)",-e.cost);
     else if(e.e==="pass"&&e.a===s&&!e.crash) add("pass","passed "+nm(e.d),0);
     else if(e.e==="pass"&&e.d===s&&!e.crash) add("passed","passed by "+nm(e.a),0);

@@ -163,6 +163,10 @@ function normalize(o,n){
   (v.lock||[]).forEach(function(k){ o[k]=v.opts[k]; });
   if(o.board!=="auto"&&o.board!=="shuffle"&&!(ensure()[o.board])) o.board="auto";   // an unknown board (or boards.js not loaded): the Version's own
   ["six","threeStart","two","start1","needSix","places","big","spinner"].forEach(function(k){ o[k]=!!o[k]; });
+  var gm=geoOf(boardOf(o));
+  if(gm.play==="leela"){ o.two=false; o.needSix=false; o.start1=false; }   // Johari: one die, a 6 to enter (the board's own entry, not the House switch)
+  if(gm.play==="va72"){ o.needSix=false; o.start1=false; }                 // everyone starts on square 1 (the board's own start)
+  // (the board's own start and entry come first, so a dice choice it overrides never reaches the spinner or finish rules below)
   if(o.first!=="youngest"||o.version!=="american") o.first="high";
   var y=Math.floor(+o.youngest); o.youngest=(o.first==="youngest"&&y>=0&&(!n||y<n))?y:-1;
   if(o.first==="youngest"&&o.youngest<0) o.first="high";               // nobody picked: fall back to the spin (RULES 7.4)
@@ -173,9 +177,6 @@ function normalize(o,n){
   if(o.two||o.start1) o.needSix=false;                                  // nobody waits off the board with start1; two dice: see HDESC
   if(n&&n<3) o.places=false;                                            // 2 players: the game is decided by the first to 100
   if(n>MAXP) o.big=true;
-  var gm=geoOf(boardOf(o));
-  if(gm.play==="leela"){ o.two=false; o.needSix=false; o.start1=false; }   // Johari: one die, a 6 to enter (the board's own entry, not the House switch)
-  if(gm.play==="va72"){ o.needSix=false; o.start1=false; }                 // everyone starts on square 1 (the board's own start)
   return o;
 }
 function boardOf(o){ var v=versionOf(o.version)||VERSIONS[0]; return (o.board&&o.board!=="auto"&&o.board!=="shuffle"&&ensure()[o.board])?o.board:v.board; }

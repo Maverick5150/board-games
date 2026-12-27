@@ -82,7 +82,7 @@ S.addSfx("mxFire",function(t,out,C,nb){ flame(C,nb,t,out,0.62,1.35,1500); },{pri
 S.addSfx("mxFireS",function(t,out,C,nb){ flame(C,nb,t,out,0.30,0.38,1100); },{pri:3});
 
 /* ---------- S2: Sound.show ---------- */
-var BUDGET=(function(){ try{ var m=g.navigator&&g.navigator.deviceMemory; return m&&m<=1?14e6:28e6; }catch(e){ return 28e6; } })(), RACE_SET=["whooshIn","whooshOut","checkered","war"], SHOW_SET=["open","theme","hit","outro","whooshIn","whooshOut"];
+var BUDGET=(function(){ try{ var m=g.navigator&&g.navigator.deviceMemory, ua=(g.navigator&&g.navigator.userAgent)||""; return (m&&m<=1)||/AFT[A-Z0-9]*[ ;)]|Fire ?TV/i.test(ua)?14e6:28e6; }catch(e){ return 28e6; } })()   /* (2026-12-27: a Fire TV Stick has 2 GB for everything: the TV decodes half as much sound ahead of time, as a 1 GB device does) */, RACE_SET=["whooshIn","whooshOut","checkered","war"], SHOW_SET=["open","theme","hit","outro","whooshIn","whooshOut"];
 var WHOOSH_SFX=0.307;  // a package whoosh in a live replay rides the effects bus at the synthesized pair's level (-22 LUFS momentary)
 var P={id:null,man:null,ready:null,files:{},bytes:0,pend:0,peak:0,delay:null,stakes:1,rot:null,lastBar:{},drawn:{},titleDone:false,gen:0,synth:false,blocked:null};
 var BED=null, GRID=null, LIVE=[], STREAMS=[];   // LIVE: every source scheduled on a decoded cue, with its scheduled end
@@ -893,7 +893,7 @@ function ctrl(I,dtc){
   }
   /* the room: the crowd (a faint bed that swells on the drop, a close pass, a big landing and the flag), the wind outdoors, the reverb that grows with the distance */
   if(amb){
-    var aK=fin?clamp(1-(finT-5)/7,0,1):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK, wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
+    var aK=fin?Math.max(clamp(1-(finT-5)/7,0,1),fightK):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK*(g.__mxEmpty?0.03:1), wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
     setP(amb.gC.gain,amb,"cg",cT,0.25,t,0.0004); setP(amb.gW.gain,amb,"wg",wT,0.4,t,0.0004); setP(amb.bpC.frequency,amb,"cf",cf,0.3,t,25);
   }
   if(rev){
@@ -935,7 +935,7 @@ E.frame=function(I){
    Effects volume at zero and a hidden page: nothing. Returns what it did: "engine", "flat" or "". */
 E.roar=function(lv,ms,k){
   lv=lv|0; if(lv<2||!on||(g.document&&g.document.hidden)) return "";
-  if(volOf()<0.02) return "";
+  if(volOf()<0.02||g.__mxEmpty) return "";
   k=(+k>0?Math.min(+k,1):1)*(lv>=3?1:0.5);
   ms=clamp(+ms>0?+ms:1800,700,9000);
   if(active&&built&&amb){ roarK=Math.max(k,roarV>0.05&&wall()<roarEnd?roarK:0); roarEnd=wall()+ms+250; return "engine"; }
@@ -990,6 +990,8 @@ E.boom=function(){
   if(!on||!built||!active||volOf()<0.005) return false;
   try{ var C=ctxOf(); res(C); gateBoom(C,now(C)+0.004); if(TEST&&TEST.klog) TEST.klog({i:-1,ev:"boom",e:now(C),ta:now(C)+0.004,t:now(C)}); return true; }catch(e){ return false; }
 };
+/* number 11: a fight in the 3D picture after the flag: the crowd bed stays up and swells while it lasts (0..1; 0 = off) */
+var fightK=0; E.fight=function(k){ fightK=clamp(+k||0,0,1); if(fightK>0){ swell=Math.max(swell,0.55*fightK); roarK=Math.max(roarK,0.7*fightK); roarEnd=wall()+1200; } return fightK; };
 E.stop=function(ms){ stopNow(ms); };
 E.enabled=function(){ return on; };
 E.set=function(v){ on=!!v; try{ g.localStorage.setItem(KEY,on?"on":"off"); }catch(e){} if(!on) stopNow(300); return on; };
