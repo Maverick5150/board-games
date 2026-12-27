@@ -26,7 +26,7 @@ var K={
   sliceMs:7,      /* a slice of the scan on a slow chip */
   minGap:4200,    /* two highlights are at least this far apart on the race clock (unless one is the finish) */
   maxFall:4,      /* falls in a show */
-  pre:{ title:3000, spot:4200, gameTitle:6000, gameSpot:8000, gate:4200, back:2400, backClip:5400, photo:3600, full:true },
+  pre:{ title:5600, spot:5000, gameTitle:6000, gameSpot:8000, gate:4800, back:2800, backClip:5400, photo:3600, full:true },
   clipMs:{ finish:10800, near:9000, lead:9000, pass:8800, fall:12500, holeshot:8800, win:8000, you:6000, battle:9200, lastlap:8800, form:4600 },   /* (E2: every moment is two passes: real time, then slow motion from another camera) */
   battleGap:0.9, battleMin:8000,   /* (the clip's own length with its slow motion: r3d-show.js plans) */
   shortF:0.72   /* a heat's clips are this share of a Main's */
