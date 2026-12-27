@@ -29,7 +29,9 @@ function keep(G,R,rdef){
   KEPT=null;
   try{ if(!G||!R||!R.tm||R.tm.v!==4||!TM()||!TM().progressAt) return null;
     var rd=rdef||null, RG=G.round;
-    KEPT={ R:R, ri:G.ri, key:rd?rd.key:"", label:rd?rd.label:"", kind:rd?rd.kind:"", one:!!G.one, fin:!!(rd&&rd.st<0), roundDone:!!(RG&&RG.done), year:G.year, n:R.n|0, mem:{}, plans:null, err:null };
+    var cal=G.cal&&G.cal[G.ri]||{};
+    KEPT={ R:R, ri:G.ri, key:rd?rd.key:"", label:rd?rd.label:"", kind:rd?rd.kind:"", one:!!G.one, fin:!!(rd&&rd.st<0), roundDone:!!(RG&&RG.done), year:G.year, n:R.n|0, mem:{}, plans:null, err:null,
+      city:String(cal.city||cal.venue||cal.name||""), venue:String(cal.venue||""), rn:(cal.n!=null?cal.n:(G.ri|0)+1), ctitle:String(cal.title||""), sname:String(G.seriesName||""), rounds:G.cal?G.cal.length:0, outdoor:!(G.series==="sx"||G.series==="smx") };   /* (E3: the place and the round are the RACE's: season.js moves G.ri on before the interview is shown) */
   }catch(e){ KEPT=null; }
   return KEPT;
 }
@@ -151,17 +153,21 @@ function headline(m){
 /* the candidates: {key, t (race time ms: the order of the telling), score, clip (the moment to cut to) or null, grp (two of one group never together)} */
 function candidates(m){
   var C=[], T1=0, clipOf=function(k,q,ms){ return q?{k:k,t0:q.t0!=null?q.t0:q.tm-(ms&&ms[0]||3800),t1:q.t1!=null?q.t1:q.tm+(ms&&ms[1]||2400),tm:q.tm,a:q.a,d:q.d!=null?q.d:-1,place:q.place||m.place,gap:null,why:""}:null; };
+  var stClip=function(){ var t=Math.max(2200,Math.min(m.hsT||4500,9000)); return {k:"start",t0:Math.max(0,t-2400),t1:t+2000,tm:t,a:m.s,d:-1,place:m.lap1,gap:null,why:"",gen:1}; };
+  var fin={k:"finish",t0:Math.max(0,m.tEnd-4500),t1:m.tEnd+1500,tm:m.tEnd,a:m.s,d:-1,place:m.place,gap:null,why:"",gen:1};
+  var lateClip={k:"near",t0:m.tEnd-6000,t1:m.tEnd,tm:m.tEnd-2600,a:m.s,d:-1,place:m.place,gap:null,why:"",gen:1};
+  var midP=m.passes&&m.passes.length?m.passes[Math.floor(m.passes.length/2)]:null;
   /* the start */
   if(m.hs&&m.lap1<=2) C.push({key:"s_hole",t:0,score:m.place<=3?72:44,clip:{k:"holeshot",t0:Math.max(0,(m.hsT||4500)-3500),t1:(m.hsT||4500)+1600,tm:m.hsT||4500,a:m.s,d:-1,place:1},grp:"start"});
-  else if(m.lap1<=3) C.push({key:"s_top3",t:0,score:m.place<=5?30:22,clip:null,grp:"start"});
-  else if(m.lap1<=9) C.push({key:"s_mid",t:0,score:m.net>=4?48:18,clip:null,grp:"start"});
-  else C.push({key:"s_bad",t:0,score:m.net>=5?70:36,clip:null,grp:"start"});
+  else if(m.lap1<=3) C.push({key:"s_top3",t:0,score:m.place<=5?30:22,clip:stClip(),grp:"start"});
+  else if(m.lap1<=9) C.push({key:"s_mid",t:0,score:m.net>=4?48:18,clip:stClip(),grp:"start"});
+  else C.push({key:"s_bad",t:0,score:m.net>=5?70:36,clip:stClip(),grp:"start"});
   /* the race */
   if(m.took) C.push({key:"took_lead",t:m.took.tm,score:86,clip:clipOf("lead",m.took),grp:"pass"});
   else if(m.bigPass) C.push({key:"pass",t:m.bigPass.tm,score:50+(6-m.bigPass.place)*3,clip:clipOf("pass",m.bigPass),grp:"pass"});
-  if(m.net>=5&&!m.took) C.push({key:"climb",t:m.tEnd*0.5,score:74+Math.min(10,m.net),clip:null,grp:"pass"});
+  if(m.net>=5&&!m.took) C.push({key:"climb",t:m.tEnd*0.5,score:74+Math.min(10,m.net),clip:midP?clipOf("pass",midP):null,grp:"pass"});
   if(m.lostPass&&m.lostPass.place<=5) C.push({key:"passed",t:m.lostPass.tm,score:36,clip:clipOf("pass",{tm:m.lostPass.tm,a:m.lostPass.a,d:m.lostPass.d,place:m.lostPass.place,t0:m.lostPass.t0,t1:m.lostPass.t1}),grp:"passed"});
-  if(m.battle) C.push({key:"battle",t:m.battle.tm,score:62+Math.min(10,m.battle.laps),clip:null,grp:"battle"});
+  if(m.battle) C.push({key:"battle",t:m.battle.tm,score:62+Math.min(10,m.battle.laps),clip:{k:"near",t0:m.battle.tm-5000,t1:m.battle.tm+1500,tm:m.battle.tm,a:m.s,d:m.battle.w,place:m.place,gap:null,why:"",gen:1},grp:"battle"});
   if(m.alone) C.push({key:"alone",t:m.tEnd*0.5,score:24,clip:null,grp:"alone"});
   /* the falls: the worst (the one that cost the most places) tells */
   if(m.falls.length){ var f=null; m.falls.forEach(function(q){ if(!f||q.place<f.place||(q.place===f.place&&q.tm>f.tm)) f=q; });
@@ -170,9 +176,10 @@ function candidates(m){
   if(m.lp) C.push({key:"l_pass",t:m.lp.tm,score:96,clip:clipOf("pass",m.lp),grp:"late"});
   else if(m.ll&&!m.dnf) C.push({key:"l_lost",t:m.ll.tm,score:70,clip:clipOf("pass",{tm:m.ll.tm,a:m.ll.a,d:m.ll.d,place:m.ll.place,t0:m.ll.t0,t1:m.ll.t1}),grp:"late"});
   else if(m.held) C.push({key:"l_held",t:m.tEnd-1500,score:m.place===1?68:60,clip:{k:"near",t0:m.tEnd-5200,t1:m.tEnd+1800,tm:m.tEnd,a:m.s,d:m.held.d,place:m.place,gap:m.held.gap,why:""},grp:"late"});
-  else if(m.push>=2&&!m.dnf) C.push({key:"l_push",t:m.tEnd-4000,score:52,clip:null,grp:"late"});
+  else if(m.push>=2&&!m.dnf) C.push({key:"l_push",t:m.tEnd-4000,score:52,clip:lateClip,grp:"late"});
   if(m.outBy!=null&&!m.lp&&!m.ll) C.push({key:"l_out",t:m.tEnd-2500,score:58,clip:{k:"near",t0:m.tEnd-6000,t1:m.tEnd+1500,tm:m.tEnd,a:m.s,d:m.outBy,place:m.place,gap:m.ahead,why:""},grp:"late"});
-  if(m.fast) C.push({key:"x_fast",t:m.tEnd,score:40,clip:null,grp:"fast"});
+  if(m.fast) C.push({key:"x_fast",t:m.tEnd,score:40,clip:lateClip,grp:"fast"});
+  C.fin=m.dnf?null:fin;
   return C;
 }
 /* the follow-up question for a beat key */
@@ -205,7 +212,7 @@ function store(){ if(ST) return ST; var s=null; try{ var raw=g.localStorage&&g.l
   if(!s||s.v!==1||!s.s||!s.q) s={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; ST=s; return s; }
 function persist(){ try{ if(g.localStorage&&ST) g.localStorage.setItem(SK,JSON.stringify(ST)); }catch(e){} }
 function resetStore(){ ST={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; persist(); return ST; }
-K.fresh=40; K.freshQ=1e9;   /* a question wording is never asked again once heard (the CEO: never repeat ever); riders' sentences: not inside 40 interviews of their voice */
+K.fresh=14; K.freshQ=1e9;   /* a question wording is never asked again once heard (the CEO: never repeat ever); riders' sentences: not inside 40 interviews of their voice */
 function sid(t){ return hashS(t).toString(36); }
 function strip(t){ return String(t).replace(/^\s*\[[^\]]+\]\s*/,""); }
 function f3(t){ return strip(t).toLowerCase().replace(/[^a-z' ]/g," ").trim().split(/\s+/).slice(0,3).join(" "); }
@@ -261,18 +268,18 @@ function otherOf(m,key,c){
 function talk(G,m,voice,o,ctx){
   ctx=ctx||newCtx(o); ctx.hurt=hurtOf(m); var seed=(KEPT?KEPT.key:"")+"|"+m.id+"|"+(store().n|0), head=headline(m), Cs=candidates(m), tries=m.tries, win=!m.dnf&&m.place===1;
   /* the facts of his race that his voice can tell fresh: the result first of all candidates by score, then the others */
-  var facts=[]; Cs.forEach(function(c){ if(c.clip&&MX.Show&&MX.Show.wasShown&&MX.Show.wasShown(c.clip)) return;   /* (the post-race show has played this moment: not told twice) */ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:c.clip,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
-  if(hasFresh(ctx,voice,head,1)) facts.push({key:head,t:0.5,score:SCORE[head]||20,clip:null,grp:"res",c:{},qk:null,other:null,res:true});
+  var facts=[]; Cs.forEach(function(c){ var cl=c.clip; if(cl&&MX.Show&&MX.Show.wasShown&&MX.Show.wasShown(cl)){ if(cl.gen) cl=null; else return; }   /* (the post-race show has played this moment: not told twice; a footage-only clip just goes) */ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:cl,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
+  if(hasFresh(ctx,voice,head,1)) facts.push({key:head,t:0.5,score:SCORE[head]||20,clip:Cs.fin||null,grp:"res",c:{},qk:null,other:null,res:true});
   facts.sort(function(a,b){ return b.score-a.score; });
-  var h0=hashS(seed+"|n"), want=win?(2+(h0&1)):(1+((h0>>1)&1)); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) want=1;   /* a heat: one fresh question and its answer (the pool lasts a whole season) */
+  var h0=hashS(seed+"|n"), want=3+((h0>>1)%3); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) want=2+(h0&1);   /* a heat: one fresh question and its answer (the pool lasts a whole season) */
   var  chosen=[], used={}, i;
-  facts.forEach(function(f){ if(chosen.length>=want||used[f.grp]) return; if(f.score<28&&chosen.length>=1) return; used[f.grp]=1; chosen.push(f); });
+  facts.forEach(function(f){ if(chosen.length>=want||used[f.grp]) return; if(f.score<28&&chosen.length>=3) return; used[f.grp]=1; chosen.push(f); });
   if(!chosen.length&&facts.length) chosen.push(facts[0]);
   if(!chosen.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
   /* the order: the strongest fact first, the rest as they happened or by their strength (it differs from interview to interview) */
   var first=chosen[0], rest=chosen.slice(1); if(h0&2) rest.sort(function(a,b){ return a.t-b.t; });
   chosen=[first].concat(rest);
-  var LIM=o&&o.limit||(win?25000:20000); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) LIM=Math.min(LIM,14000);   /* (a heat: the show and the talk together stay under a minute) */
+  var LIM=o&&o.limit||(win?45000:42000); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) LIM=Math.min(LIM,26000);   /* (a heat: the show and the talk together stay under a minute) */
   var steps=[], ms=0, prevQ=ctx.qlast, nA=0, kept=[];
   for(i=0;i<chosen.length;i++){
     var f=chosen[i], qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb";
@@ -291,6 +298,7 @@ function talk(G,m,voice,o,ctx){
   if(m.red&&(hashS(seed+"|pt")&1)===0){ var xp=pickSent(ctx,voice,"x_points",1,seed+"|xp"); if(xp&&lastA&&lastA.units.length<3&&ms+estMs(lastA.who,strip(xp))<=LIM){ useSent(ctx,xp); lastA.units.push(xp); lastA.ks.push("x_points"); lastA.text+=" "+strip(xp); lastA.ms=estMs(lastA.who,lastA.text); } }
   var cl=question(G,"close",m,o,seed+"|close","C",null,ctx); if(cl&&ms+cl.ms<=LIM+3500){ steps.push(cl); prevQ="close"; ms+=cl.ms; }
   ctx.qlast=prevQ;
+  var op=question(G,"open",m,o,seed+"|open","C",null,ctx); if(op&&ms+op.ms<=LIM+5000){ steps.unshift(op); ms+=op.ms; }   /* (E3: a real show opens with the reporter: "the winner is with us, ...") */
   return { steps:steps, head:head, beats:kept.map(function(f){ return f.key; }), ms:ms };
 }
 function captionOf(G,m,c){
@@ -325,6 +333,7 @@ function plan(G,o){
       var rr=R.r[s], P=G.riders[rr.id];
       out.push({ seat:s, id:rr.id, name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), voice:v, voiceName:W&&W.voices?W.voices[v].n:"", why:t.head, beats:t.beats, tag:tag, human:!!m.human,
         lt:{ name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), tag:tag }, steps:t.steps, ms:t.ms, second:si>0, repeats:0 }); });
+    var lp=out[out.length-1]; if(lp){ var lm=memory(G,lp.seat), so=lm?question(G,"out",lm,o,(Kp.key||"")+"|out",null,null,ctx):null; if(so){ lp.steps.push(so); lp.ms+=so.ms; } }   /* (E3: and signs off to the booth) */
     out.repeats=ctx.repeats;
   }catch(e){ Kp.err=String(e&&e.message||e); out=[]; }
   Kp.plans=out; return out;
