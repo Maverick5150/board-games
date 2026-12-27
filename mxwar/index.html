@@ -256,6 +256,7 @@
     max-width:calc(100vw - 2 * var(--gutter,1rem)); box-shadow:inset 0 0 0 1px rgba(232,226,255,.18), 0 .5rem 1.4rem rgba(0,0,0,.6)}
   html:root .bgv-cap.mx-capfix.is-over-sheet{top:auto; bottom:var(--cap-bot,auto)}
   html:root .bgv-cap.mx-capfix .bgv-cap__text{font-size:var(--fs-sm); -webkit-line-clamp:3}
+  html:root .bgv-cap.mx-capfix .bgv-cap__who{font-size:var(--fs-micro)}   /* (audit: the name tag was 10.5 px on the TV) */
   html:root body.mx-capfix-on .bgv-cap.mx-capfix{display:flex}
   html[data-ann] body.mx-capfix-on .mx-capband .bgv-cap{display:none}
   .mx-track{position:absolute; inset:0; z-index:0}
@@ -958,7 +959,7 @@
   html[data-tv][data-ann] body.mx-3d .mx-tower{--cap-h:4.9rem}
   html[data-tv] body.mx-3d .mx-tower__h{grid-area:twh; margin:0; padding:.45rem .65rem .3rem; border-radius:var(--r-lg) var(--r-lg) 0 0; background:rgba(13,17,27,.86); box-shadow:inset 0 1px 0 rgba(236,185,103,.3)}
   html[data-tv] body.mx-3d .mx-tw{grid-area:twl; align-self:start; padding:0 .45rem .45rem; border-radius:0 0 var(--r-lg) var(--r-lg); background:rgba(13,17,27,.86)}
-  html[data-tv] body.mx-3d .mx-tw.is-hud li{display:none; grid-template-columns:1.6rem auto minmax(0,1fr) 4.6rem}
+  html[data-tv] body.mx-3d .mx-tw.is-hud li{display:none; grid-template-columns:1.6rem auto minmax(0,1fr) minmax(4.6rem,max-content)}
   html[data-tv] body.mx-3d .mx-tw.is-hud li:nth-child(-n+8), html[data-tv] body.mx-3d .mx-tw.is-hud li.is-me{display:grid}
   html[data-tv] body.mx-3d .mx-tw.is-hud li.is-me:nth-child(n+9){margin-top:.35rem}
   html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__c, html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__l, html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__f{display:none}
@@ -1028,6 +1029,7 @@
   html[data-tv] .mx-pk__s{grid-template-columns:repeat(6,minmax(0,1fr)); gap:.5rem; margin:0 0 .5rem}
   html[data-tv] .mx-pk__s button{min-height:3.25rem; padding:.2rem .5rem; grid-template-columns:auto minmax(0,1fr)}
   html[data-tv] .mx-pk__s .mx-pl{font-size:var(--fs-xs); min-width:2.2em}
+  html[data-tv] .mx-pk__s button.is-e .mx-pk__sl, html[data-tv] .mx-pk__s button.is-e .mx-pk__sn.is-none{grid-column:auto}   /* (audit: "1st pick" broke in two lines) */
   html[data-tv] .mx-pk__l{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem .8rem; flex:1 1 auto; min-height:0; padding:.25rem .5rem .25rem .25rem; margin:0 0 .35rem; overflow-x:hidden}
   html[data-tv] #pickBox .mx-sacts .mx-pk__no{flex:1 1 10rem; min-height:3.5rem; font-size:var(--fs-lg)}
   html[data-tv] .mx-pk__l button{padding:.3rem .7rem; min-height:0; scroll-margin:1rem}
@@ -1212,7 +1214,7 @@
   .mx-yc__gap[hidden], .mx-yc__line:empty, .mx-yc__red[hidden]{display:none}
   .mx-yc__top .mx-yc__laps{margin-left:0}
   html[data-tv] .mx-yc__gap{flex:1 1 100%; order:5} html[data-tv] .mx-yc__laps{order:6; flex:1 1 100%}
-  html[data-tv] .mx-yc__line{-webkit-line-clamp:1}
+  html[data-tv] .mx-yc__line{-webkit-line-clamp:2}
   /* timing list: the cut line is drawn, its words stand once (in the head); rows never touch */
   .mx-tw li.is-cut[data-cut]::after{display:none}
   html[data-tv] body.mx-3d .mx-tw.is-hud li{min-height:1.6rem}
@@ -1550,9 +1552,10 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="rough.js"></script><script src="rough-ui.js"></script>
 <script src="injury.js"></script>
 <script src="fights.js"></script><script src="words-11.js"></script>
+<script src="words-15.js"></script><script src="interviews.js"></script><script src="interview-ui.js"></script>
 <script src="places.js"></script>
-<script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="data/riderlore.js"></script><script src="site.js"></script><script src="causes.js"></script>
-<script src="journal.js"></script>
+<script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="data/culture-places.js"></script><script src="data/riderlore.js"></script><script src="site.js"></script><script src="causes.js"></script>
+<script src="journal.js"></script><script src="show.js"></script><script src="photos.js"></script><script src="show-pics.js"></script><script src="show-ui.js"></script>
 <script src="memory.js"></script>
 <script src="words.js"></script><script src="booth-memory.js"></script><script src="words-41.js"></script>
 <script src="words-9.js"></script>

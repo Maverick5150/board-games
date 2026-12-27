@@ -22,7 +22,7 @@ export function leaps(c,A,h){
     let pre=0; while(pre<10/ds&&at(a-1-pre)<0.05) pre++; const room=pre*ds+(l-a)*ds;
     /* how far he can fly: 0.92 s of air (the bigger mound a little more), as much as the ground behind it gives: a landing slope and four metres of flat before the next mound, a corner or the whoops */
     let fr=0; const max=30/ds; for(;fr<max;fr++){ const k=b+1+fr; if(at(k)>=0.05&&!free.some(q=>q!==r&&k>=q[0]&&k<=q[1]&&at(k)<1.3&&(k-l)*ds<16)||h.hop(W(k*ds))||h.turn(W(la),W(k*ds))>0.22||h.stop(W(k*ds))&&!(Math.abs(k*ds)<4||Math.abs(k*ds-L)<4)||Math.abs(base(k)-base(l))>0.5) break; }
-    const end=b+fr, Ld=5.2, T=0.84+0.10*clamp((H-0.8)/0.8,0,1)+0.10*((K.hash(c.name+"|settle|"+l)>>>0)%100)/100, d=Math.min(V*T,seam?19:22,(end-l)*ds-Ld+1.2-4), Ta=d/V;
+    const end=b+fr, Ld=5.2, T=0.84+0.10*clamp((H-0.8)/0.8,0,1)+0.10*((K.hash(c.name+"|settle|"+l)>>>0)%100)/100, d=Math.min(V*T,seam?19:22,c.cap||99,(end-l)*ds-Ld+1.2-4), Ta=d/V;
     if(Ta<0.64||room<4){ if(!r.q) wipe(); continue; } if(r.q) A.splice(A.indexOf(r.q),1);
     const w=G*d/(2*V*V)-0.02, top=G*d*d/(8*V*V), h1=clamp(Math.min(Math.max(H,Math.min(1.35,top*0.9)),w*clamp(room-0.3,1.8,10)/2.05+0.12),0.45,1.7); const e=l+Math.round((d-1.0)/ds), f=e+Math.round(Ld/ds);
     for(let k=a;k<l;k++) put(k,at(k)*h1/H); for(let k=l;k<=e;k++) put(k,h1); for(let k=e+1;k<=Math.max(f,b);k++) put(k,Math.max(0,h1*(1-sstep(0,1,(k-e)/(f-e))))); for(const q of free) if(q!==r&&q[0]>l&&q[0]<=f+2){ q.gone=1; for(let k=Math.max(q[0],f+1);k<=q[1];k++) put(k,0); }
