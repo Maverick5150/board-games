@@ -7,9 +7,9 @@
 const LEN=1.9, WID=0.45, GAP=0.32, MAXO=1.2, TAIL=16, IT=8, AV=2.5;
 /* (the gate team, 2026-12-27: since the launch is quick the field reaches the first turn shoulder to shoulder, and two things showed, measured in the bikes' own frame: two bikes level with each other stood 0.77 m apart, the bars are 0.80 m
    wide, so the bar ends were inside each other; and one who changed lanes behind another (1.3 to 1.7 m behind, the front wheel beside the other's back wheel) went through his back wheel, because the push turned round as the two
-   lanes crossed. Now how far apart across two bikes must be depends on how far apart along they are, as the bikes are built (FOOT: bars level 0.82 m, the bars beside the other's seat 0.72 m, wheel beside wheel 0.55 m), and two who
+   lanes crossed. Now how far apart across two bikes must be depends on how far apart along they are, as the bikes are built (FOOT: bars level 0.86 m: the bars are 0.80 m wide and where the start narrows the offset runs 2-4 cm behind, the bars beside the other's seat 0.72 m, wheel beside wheel 0.55 m), and two who
    meet keep the sides they met on until they are clear along (SD: one side for each pair; it lets go once they are more than LEN + 0.5 m apart along or a metre more apart across than they need)) */
-const FOOT=af=>af<0.5?0.82:af<1.2?0.82-0.10*(af-0.5)/0.7:af<LEN?0.72-0.17*(af-1.2)/(LEN-1.2):0.55;
+const FOOT=af=>af<0.5?0.86:af<1.2?0.86-0.14*(af-0.5)/0.7:af<LEN?0.72-0.17*(af-1.2)/(LEN-1.2):0.55;
 let px=new Float32Array(48), pz=px.slice(), py=px.slice(), nx=px.slice(), nz=px.slice(), hh=px.slice(), tg=px.slice(), nt=px.slice(), ee=px.slice(), ez=px.slice(), act=new Uint8Array(48), SD=new Int8Array(48*48), CAP=48;
 const ss=(a,b,x)=>{ const k=x<=a?0:x>=b?1:(x-a)/(b-a); return k*k*(3-2*k); };
 export const AP={tg:null,act:null};   /* (the test bench: this frame's targets and who counts) */
