@@ -29,19 +29,39 @@ export function speedwayStands(THREE,root,ctx,E){
   loft(MS,LV,segs,PR.back,1,flat(dark));
   loft(MS,LV,segs,[PR.roof[0],PR.roof[1],PR.roof[2],PR.roof[3]],1,(t,r,Uu,o)=>{ const p=poolAt(r,1000); o.r=roofC[0]*(1+1.3*p*(1-t)); o.g=roofC[1]*(1+1.2*p*(1-t)); o.b=roofC[2]*(1+0.9*p*(1-t)); });   /* (the roof lit under its front edge) */
   loft(MS,LV,segs,[PR.roof[2],PR.roof[3],PR.roof[2],PR.roof[3]+1.4],1,flat(steel));
+  /* package 11, review 3: the press box over the start and finish line and camera platforms under the roof's edge: the long straight top of the stand is broken where a real one is.
+     at(t, rf): the point t metres out from the ring at the ring fraction rf; dRf(t, rf, m): how far along the ring m metres are there */
+  const at=(t,rf)=>{ const L=LV(t), ff=(((rf%1)+1)%1)*segs, i=Math.floor(ff)%segs, f=ff-Math.floor(ff); return [L.X[i]+(L.X[i+1]-L.X[i])*f,L.Z[i]+(L.Z[i+1]-L.Z[i])*f]; },
+    dRf=(t,rf,m)=>{ const L=LV(t), i=Math.floor((((rf%1)+1)%1)*segs)%segs; return m/Math.max(1,(L.U[i+1]-L.U[i])*segs); },
+    blk=(M,t0,t1,y0,y1,r0,r1,cF,cS,cT)=>{ const a=at(t0,r0), b=at(t0,r1), c=at(t1,r0), d=at(t1,r1), rm=(r0+r1)/2,
+      q=(p,col)=>{ const v=p.map(w=>M.vert(w[0],w[1],w[2],0,0,col[0],col[1],col[2],rm)); M.quad(v[0],v[1],v[2],v[3]); };
+      q([[a[0],y0,a[1]],[b[0],y0,b[1]],[a[0],y1,a[1]],[b[0],y1,b[1]]],cF); q([[a[0],y0,a[1]],[c[0],y0,c[1]],[a[0],y1,a[1]],[c[0],y1,c[1]]],cS);
+      q([[b[0],y0,b[1]],[d[0],y0,d[1]],[b[0],y1,b[1]],[d[0],y1,d[1]]],cS); q([[a[0],y1,a[1]],[b[0],y1,b[1]],[c[0],y1,c[1]],[d[0],y1,d[1]]],cT); };
+  const pbH=dRf(28,keepAt,45), boxC=lin("#1c1e26"), boxS=lin("#15161c"), boxT=lin("#24262e");
+  blk(MS,28,46,40.0,50.5,keepAt-pbH,keepAt+pbH,boxC,boxS,boxT);   /* (90 m of press box and race control on the roof, its glass front lit: the suites' picture) */
+  blk(MS,27.6,28.1,49.6,50.5,keepAt-pbH*1.02,keepAt+pbH*1.02,lin("#3a3c46"),boxS,lin("#3a3c46"));   /* (its lid's lit edge) */
+  const RC=rngf(7321), cams=[];
+  for(const off of [-0.115,-0.05,0.07,0.128]){ const rf=keepAt+off*keepW/0.34+(RC()-0.5)*0.006, h=dRf(22,rf,1.6); blk(MS,20.6,23.4,40.6,42.8,rf-h,rf+h,lin("#202228"),lin("#17181d"),lin("#2a2c33")); cams.push(at(20.4,rf)); }
+  function pressGlass(M){ const a=at(27.5,keepAt-pbH), b=at(27.5,keepAt+pbH), u1=90/48, k=1.1, v0=M.vert(a[0],43.2,a[1],0,0,k,k,k,keepAt), v1=M.vert(b[0],43.2,b[1],u1,0,k,k,k,keepAt), v2=M.vert(a[0],48.6,a[1],0,1,k,k,k,keepAt), v3=M.vert(b[0],48.6,b[1],u1,1,k,k,k,keepAt); M.quad(v0,v1,v2,v3); }
   { const g=MS.geo(); cutGeo(g,gone,-1); root.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:true}))); }
-  { const st=suiteTex(lo), M2=Mesher(); loft(M2,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/48; o.v=t; o.r=o.g=o.b=0.95; }); const g=M2.geo(); cutGeo(g,gone,-1);
+  { const st=suiteTex(lo), M2=Mesher(); const RS=rngf(7313), sv=[]; for(let i=0;i<=segs;i++) sv.push(RS()<0.4?0.12+0.1*RS():0.65+0.55*RS());   /* (package 11, review 3: stretches of suites dark, dim or bright, not one dotted line of the same windows the whole length) */
+    loft(M2,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/48; o.v=t; o.r=o.g=o.b=0.95*sv[Math.round(r*segs)%segs]; });
+    pressGlass(M2); const g=M2.geo(); cutGeo(g,gone,-1);
     root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})))); }
   { const bt=boardsTex(lo,E.year), MB=Mesher(), L0=LV(PR.wall[0]).len; loft(MB,LV,segs,[PR.wall[0],0.0,PR.wall[0],1.6],1,(t,r,Uu,o)=>{ o.u=Uu/23.5; o.v=t; o.r=o.g=o.b=1.1; }); const g=MB.geo(); cutGeo(g,gone,-1);
     root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide})))); }
   /* the lamps: a bank every 26 m (44 m on the TV) under the roof's edge, and the world's light towers round the infield (lamps(list), list = [x, y, z, size]); each bank as the bowl's:
      its bulbs, a glow 12.5 times as wide, a six-pointed star 5 times, a soft core, a cone of haze 30 m long toward the track. All of them in one draw call, built when the world hands over its towers */
   const U={uTime:{value:0}}, LC=lin("#dfe9ff"), LS=[], BLM=!lo&&(E.rank|0)>=1;   /* (as in the bowl: every tier above the TV's blooms its glows, so the halo is a third there; no flat core disc) */ let gm=null;
-  const bank=(x,y,z,bw,tx,tz)=>{ const dx=tx-x, dy=1-y, dz=tz-z, bl=30/(Math.hypot(dx,dy,dz)||1);
-    LS.push({x:x,y:y,z:z,s:bw*1.6,r:1.0,g:0.95,b:0.86,k:0,a:0.5},{x:x,y:y,z:z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:BLM?0.015:0.05},{x:x,y:y,z:z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:lo?0.085:0.04},
+  const bank=(x,y,z,bw,tx,tz,m)=>{ m=m||1; const dx=tx-x, dy=1-y, dz=tz-z, bl=30/(Math.hypot(dx,dy,dz)||1);
+    LS.push({x:x,y:y,z:z,s:bw*1.6,r:1.0,g:0.95,b:0.86,k:0,a:0.5*m},{x:x,y:y,z:z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:(BLM?0.015:0.05)*m},{x:x,y:y,z:z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:(lo?0.085:0.04)*m},
       {x:x,y:y,z:z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06}); };
-  if(E.night){ const L=LV(PR.roof[2]), nL=Math.round(L.len*keepW/(lo?44:26));
-    for(let k=0;k<nL;k++){ const ff=(keepAt-keepW/2+(k+0.5)/nL*keepW)*segs, i=Math.floor(ff)%segs, f=ff-Math.floor(ff); bank(L.X[i]+(L.X[i+1]-L.X[i])*f,PR.roof[3]-2.0,L.Z[i]+(L.Z[i+1]-L.Z[i])*f,4.0,cx,cz); } }
+  if(E.night){ const L=LV(PR.roof[2]), nL=Math.round(L.len*keepW/(lo?44:26)), RL=rngf(7307);
+    /* (package 11, review 3: the banks hang in the roof's bays: now and then a bay is dark, now and then two banks hang side by side; each a little brighter or dimmer; no longer one even row of identical dots) */
+    for(let k=0;k<nL;k++){ const rr=RL(), j=(RL()-0.5)*0.44, m=0.8+0.35*RL(), bw=3.4+1.2*RL(); if(rr<0.12) continue;
+      const rf=keepAt-keepW/2+(k+0.5+j)/nL*keepW, two=rr>0.72, sp=two?dRf(PR.roof[2],rf,2.8):0;
+      for(const o2 of two?[-sp,sp]:[0]){ const p=at(PR.roof[2],rf+o2); bank(p[0],PR.roof[3]-2.0-(two?0.4:0),p[1],two?bw*0.8:bw,cx,cz,m); } }
+    for(const c of cams) LS.push({x:c[0],y:41.0,z:c[1],s:1.1,r:1.0,g:0.12,b:0.08,k:0,a:0.5});   /* (the red tally lights of the cameras) */ }
   const lamps=list=>{ if(gm) return gm; (list||[]).forEach(g=>bank(g[0],g[1],g[2],Math.max(2.5,g[3]*0.3),cx,cz-40)); if(!LS.length) return null;
     gm=glowSprites(glowBake(),LS,U); gm.name="mx-glows"; root.add(gm); ctx.glowMesh=gm; return gm; };
   const frame=(dt,tw,cam,T,lap,len,num,RST,Li,done)=>{ CR.frame(dt,tw,T,lap,len,RST,Li,done); U.uTime.value=tw%3600; };
