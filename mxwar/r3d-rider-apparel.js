@@ -159,7 +159,8 @@ const AP_FS_COLOR=`
      if(ld>0.004){ float n1=apN(P*vec3(190.0,230.0,190.0)+vApI.w*2.3), n2=apN(P*vec3(520.0,520.0,520.0)+7.7), n3=apN(P*vec3(60.0,70.0,60.0)+vApI.w*0.9), spk=0.45*n1+0.25*n2+0.30*n3;
       float cv=smoothstep(0.98-ld*0.80,1.06-ld*0.80,spk+0.10*ld), hz=smoothstep(0.04,0.85,ld)*0.62;
       vec3 dc=mix(vec3(0.095,0.060,0.032),vec3(0.26,0.185,0.115),smoothstep(0.35,0.85,n2)*0.8+0.2*ld);
-      float m=clamp(max(cv*0.94,hz),0.0,0.96); c=mix(c,dc,m); apMk=max(apMk,m); } }
+      float m=clamp(max(cv*0.94,hz),0.0,0.96); c=mix(c,dc,m); apMk=max(apMk,m); }
+     if(ld<-0.004){ c=mix(c,vec3(1.0,0.99,0.93),clamp(-ld,0.0,1.0)*0.92); apRo=0.02; } }   /* E5: the lens the film has just come off flashes clean and bright for 0.45 s (r3d-riders.js: a negative lens) */
     else if(part>7.5&&part<8.5){ apRo=0.86; apCc=0.0; }      /* the strap: woven elastic */
     else if(part>10.5){ apRo=0.52; apCc=0.2; }               /* the goggles' frame: moulded rubber */
    #else

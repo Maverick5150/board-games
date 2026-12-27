@@ -52,11 +52,17 @@ function atlas(riders,scale,wear){
     x.fillStyle=R.me?"#ffd76a":R.red?"#ff6b6b":"#ffffff"; fit(t,cell-26,64); x.fillText(t,gx+cell/2,gy+cell/2+3);
     cells[R.s]={plate:p,decal:d,tag:g};
   });
-  const blank=k; x.fillStyle="#ffffff"; x.fillRect((blank%cols)*cell,Math.floor(blank/cols)*cell,cell,cell);   /* (number 8: one plain white cell: the film off the goggles and a broken fender take their colour from their slot) */
+  const blank=k++; x.fillStyle="#ffffff"; x.fillRect((blank%cols)*cell,Math.floor(blank/cols)*cell,cell,cell);
+  /* E5 (the CEO, 2026-12-27: "I still haven't seen a rider rip their tear strip off"): THE TEAR-OFF FILM'S OWN CELL: a clear sheet (the middle is a hole in the cut-out) with a thick bright edge, a tab at one corner and the dirt of the lens in brown flecks and a smear, so that it reads in the air against the dirt and the sky */
+  const filmC=k++; { const fx=(filmC%cols)*cell, fy=Math.floor(filmC/cols)*cell; x.save(); x.beginPath(); x.rect(fx,fy,cell,cell); x.clip(); x.clearRect(fx,fy,cell,cell);
+    rr(fx+10,fy+22,cell-20,cell-44,10); x.lineWidth=13; x.strokeStyle="#f6fbff"; x.stroke();   /* the bright edge */
+    x.fillStyle="#f6fbff"; x.fillRect(fx+10,fy+10,30,24);   /* the tab the rider takes hold of */
+    x.fillStyle="#3b2a19"; for(let q=0;q<26;q++){ const sx=fx+22+((q*53)%83), sy=fy+30+((q*37)%60), sr=2.5+((q*11)%9)*0.9; x.beginPath(); x.arc(sx,sy,sr,0,6.2832); x.fill(); }
+    x.fillStyle="#4a3520"; x.beginPath(); x.ellipse(fx+78,fy+78,26,14,0.5,0,6.2832); x.fill(); x.restore(); }   /* (number 8: one plain white cell: the film off the goggles and a broken fender take their colour from their slot) */
   /* the FIRE TV tier (q.texMax 512): the atlas is drawn at 2048 px and kept at half size (the cells keep their place: the UVs are fractions of the grid): 1.7 MB with mipmaps instead of 7 MB, the biggest texture of that tier */
   let img=c; if(scale&&scale<1){ img=canvas(Math.round(c.width*scale),Math.round(c.height*scale)); const g=img.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(c,0,0,img.width,img.height); }
   const T=new THREE.CanvasTexture(img); T.colorSpace=THREE.SRGBColorSpace; T.anisotropy=4; T.generateMipmaps=true; T.minFilter=THREE.LinearMipmapLinearFilter;
-  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img,blank:blank,PS:PS};
+  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img,blank:blank,film:filmC,PS:PS};
 }
 /* a Lambert material whose map is one atlas cell per instance (attribute aCell = column, row) */
 function atlasMat(T,cols,rows,opts){
@@ -267,7 +273,8 @@ export function poseRider(R,i,B,st){
   else if(st.body) poseBody(rig,st.body,st.limbs,R.dt,R.bones,base);
   else if(st.kk) poseKick(rig,e,st,R.dt,R.bones,base);   /* brief 100: he kick-starts the bike */
   else{ poseRide(rig,e,st,R.dt,R.bones,base);
-    if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; filmSpawn(R,i,e,st,rig.to); } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
+    if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; rig.to.ft=0.45; filmSpawn(R,i,e,st,rig.to); }
+    if(rig.to.ft>0){ rig.to.ft-=R.dt; if(rig.to.ft>0) R.lens[i]=-rig.to.ft/0.45; else rig.to.ft=0; } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand; E5: and the clean lens flashes for 0.45 s: a negative lens in the shader) */   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
   blendStep(rig,R.bones,base,ref,R.dt);
   if(R.fl[i*16]!==0) filmStep(R,i,R.dt);
   if(R.shown) R.shown[i]=1;
@@ -277,7 +284,7 @@ function filmZero(R,i){ const a=R.film.instanceMatrix.array, o=i*16; for(let k=0
 function filmKill(R,i){ R.fl[i*16]=0; R.filmLive=Math.max(0,R.filmLive-1); filmZero(R,i); }
 /* number 8: what the flying slot of rider i shows: k -1 the film, 0 his number plate, 1 the end of his rear fender */
 const FILM_COL=0x857662, _lc=new THREE.Color();
-function slotLook(R,i,k){ if(R.slotK[i]===k) return; R.slotK[i]=k; const M=R.M.plate, a=M.geometry.attributes.aCell, c=k===0?R.A.cells[R.list[i].s].plate:R.A.blank; a.setXY(i,c%R.A.cols,Math.floor(c/R.A.cols)); a.needsUpdate=true; M.setColorAt(i,_lc.set(k<0?FILM_COL:k===0?"#ffffff":(R.list[i].color||"#888"))); M.instanceColor.needsUpdate=true; }
+function slotLook(R,i,k){ if(R.slotK[i]===k) return; R.slotK[i]=k; const M=R.M.plate, a=M.geometry.attributes.aCell, c=k===0?R.A.cells[R.list[i].s].plate:k<0?R.A.film:R.A.blank; a.setXY(i,c%R.A.cols,Math.floor(c/R.A.cols)); a.needsUpdate=true; M.setColorAt(i,_lc.set(k<=0?"#ffffff":(R.list[i].color||"#888"))); M.instanceColor.needsUpdate=true; }
 /* a piece off rider i's bike (k: 0 the plate, 1 the fender's end), its matrix m (16 numbers, in the world, its size in it): in the air in his flying slot (second = another one is in that slot: it flies in its own place on the ground), then lying where it stopped, for the rest of the race (DMG.PLATE_LIES << k says it lies) */
 export function looseAt(R,i,k,m,lies,second){
   const q=(i*2+k)*16; for(let j=0;j<16;j++) R.looseM[q+j]=m[j]; const a=R.film.instanceMatrix.array, o=i*16;
@@ -302,9 +309,9 @@ function filmSpawn(R,i,e,st,to){
 const TWO_PI=6.283185307;
 function filmStep(R,i,dt){
   const f=R.fl, o=i*16, a=R.film.instanceMatrix.array; if(!(dt>0)) return;
-  let ph=f[o+15], t=(f[o+1]+=dt), mode=f[o], sc=0.07, rx, ry, rz;
+  let ph=f[o+15], t=(f[o+1]+=dt), mode=f[o], sc=0.095, rx, ry, rz;   /* (E5: a third bigger than life, so that the TV shows it) */
   if(mode===1){   /* in the air: the speed bleeds off to the still air (it stays behind the bike in a second), it falls at 2.6 m/s at most, flutters, tumbles */
-    const dk=Math.exp(-5.5*dt); f[o+5]*=dk; f[o+7]*=dk; f[o+6]+=(-9.81-3.8*f[o+6])*dt;
+    const dk=Math.exp(-3.0*dt); f[o+5]*=dk; f[o+7]*=dk; f[o+6]+=(-9.81-11*f[o+6])*dt;   /* (E5: the wake of the rider carries it back a few metres and it comes down at about 0.9 m/s: about 1.8 s of flutter and tumble from the hand to the dirt) */
     f[o+5]+=Math.sin(t*13+ph)*1.3*dt; f[o+7]+=Math.cos(t*11+ph*1.7)*1.3*dt;
     f[o+2]+=f[o+5]*dt; f[o+3]+=f[o+6]*dt; f[o+4]+=f[o+7]*dt;
     const wk=Math.exp(-0.5*dt); f[o+8]+=f[o+11]*dt; f[o+9]+=f[o+12]*dt; f[o+10]+=f[o+13]*dt; f[o+11]*=wk; f[o+12]*=wk; f[o+13]*=wk;
@@ -321,6 +328,7 @@ function filmStep(R,i,dt){
   a[o+4]=(-cb*sc2+sb*sa*cc)*sc; a[o+5]=ca*cc*sc; a[o+6]=(sb*sc2+cb*sa*cc)*sc; a[o+7]=0;
   a[o+8]=sb*ca*sc; a[o+9]=-sa*sc; a[o+10]=cb*ca*sc; a[o+11]=0;
   a[o+12]=f[o+2]; a[o+13]=f[o+3]; a[o+14]=f[o+4]; a[o+15]=1;
+  if(mode===1){ const nx=a[o+8]/sc, ny=a[o+9]/sc, nz=a[o+10]/sc, d=Math.abs(nx*0.30+ny*0.88+nz*0.37)/1.0, g=d*d; R.film.setColorAt(i,_lc.setRGB(1+2.4*g*g*g,1+2.4*g*g*g,1+2.6*g*g*g)); R.film.instanceColor.needsUpdate=true; }   /* (E5: it catches the light: its bright edge flashes when its face turns to the sky) */
 }
 export function hideRider(R,i){
   hideBike(R.M,i); R.vis[i]=0; if(R.shown) R.shown[i]=0; if(R.fl[i*16]!==0) filmKill(R,i); R.M.bk.dm[i]=R.dmg[i];

@@ -1379,14 +1379,18 @@ function create0(host,hooks){
     /* brief 82 THE TEAR-OFF'S GATES (view only: this reads the model's road and the drawn state and writes two flags for r3d-rider-pose.js; nothing flows back). st.toHold: this very moment is calm (a plain straight, on the
        ground, not just landed, not in the start, not in a remount's first 2.2 s, not in a hard turn, riding at pace). st.toOK: a tear-off may START: calm for 0.7 s, the dirt on the lens is worth it (checked only when it is over
        0.55), the road is plain for the next 30 m (the track's tag, its bend, and the model's own speed: a braking zone is a drop of 8% in the next 30 m), nobody within 5 m in front in his lane. */
+    /* E5 (2026-12-27, the CEO: "I still haven't seen a rider rip their tear strip off"): a tear-off is view only, so it may wait for the lens and the lens for it. st.toSee: his helmet is in the live picture, ahead of the lens and at least a twelfth of its
+       height (0 when not: the number is the helmet's share of the height); st.toCmd: the director's tear shot (r3d-cams.js) asks him to do it now. A man who is seen (or asked) tears at a lens of 0.28 after 0.35 s of calm instead of at his own 0.60-0.85 after 0.7 s;
+       the road, the braking zone, the traffic ahead are checked as ever (st.toGo = every safety check, without the dirt). Nothing flows back into the model. */
     { const tg2=fr.tag||"", calm=!r.air&&!landed&&!onStart&&!isGate&&!r.rem&&!r.boot&&tg2===""&&Math.abs(fr.k)<1/40&&!r.dOn&&(r.v||0)>7&&r.D>40;
-      r.toQ=calm?(r.toQ||0)+dt:0; st.toHold=calm; st.toOK=false;
-      if(isGate) st.lens=0;
+      r.toQ=calm?(r.toQ||0)+dt:0; st.toHold=calm; st.toOK=false; st.toGo=false; st.toSee=0;
+      if(isGate){ st.lens=0; st.toCmd=false; }
+      if(calm&&!isGate&&r.pos&&!CAMS.replaying()){ const hx=r.pos.x-cam.position.x, hy=r.pos.y-cam.position.y, hz=r.pos.z-cam.position.z, dd=Math.sqrt(hx*hx+hy*hy+hz*hz); if(dd>0.8&&dd<9){ const tn=Math.tan(cam.fov*Math.PI/360), sz=0.30/(2*dd*tn); if(sz>=1/12){ tagP.set(r.pos.x,(r.gy!=null?r.gy:r.pos.y-1)+1.5,r.pos.z).project(cam); if(tagP.z<1&&Math.abs(tagP.x)<0.9&&Math.abs(tagP.y)<0.88) st.toSee=sz; } } }
       st.toWhy=calm?5:6;
-      if(calm&&r.toQ>0.7&&(st.lens||0)>0.55){ let ok=true; const v0=r.v||0; st.toWhy=0;
+      if(calm&&r.toQ>0.35&&((st.lens||0)>(st.toSee>0||st.toCmd?0.26:0.40))){ let ok=true; const v0=r.v||0; st.toWhy=0;
         for(let d=6;d<=30&&ok;d+=6){ const f2=MX.Course.frame(C,r.s+d,tmpO); if(f2.tag!=="") { ok=false; st.toWhy=1; } else if(Math.abs(f2.k)>1/50){ ok=false; st.toWhy=2; } else if(MX.Course.vOfD(C,r.D+d)<v0*0.92){ ok=false; st.toWhy=3; } }
         for(let q=0;q<rs.length&&ok;q++){ const o2=rs[q]; if(o2===r||o2.gone||o2.crash) continue; const dd=apart(o2.D-r.D); if(dd>-1&&dd<5&&Math.abs((o2.lat||0)-r.lat)<1.1){ ok=false; st.toWhy=4; } }
-        st.toOK=ok; } }
+        st.toGo=ok; st.toOK=ok&&((r.toQ>0.7&&(st.lens||0)>0.55)||((st.toSee>0||st.toCmd)&&(st.lens||0)>0.26)); } }
     /* number 10 (rough.js, view only): a rider who was wronged shows it: the model says who and when (tm.ro.g: [t ms, seat, gesture, toward seat]); the left hand comes off the bar only on a calm stretch (the tear-off's rule: st.toHold), about 1.1 s, and a stretch
        that stops being calm ends it. The picture only: nothing flows back into the model. */
     { const gl=LIVE&&LIVE.G&&LIVE.G.tm&&LIVE.G.tm.ro&&LIVE.G.tm.ro.g; let Y=st.rg;

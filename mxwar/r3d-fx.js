@@ -623,7 +623,7 @@ export function createFx(opts){
          a second); the speed (a face at 16 m/s), the track's wetness (st.mud: the dirt already on the bike says how wet the ground is) and his own seeded spread (his index, never Math.random)
          scale it. A fall adds half of it (race3d.js beginCrash). A tear-off (r3d-rider-pose.js) sets it back to 0. */
       { const spd=clamp(v/16,0,1.2), wet=1+2*(st.mud||0), sp=0.8+0.4*(((st.i*2654435761)>>>0)%1000)/1000;
-        st.lens=clamp((st.lens||0)+(0.0009+LENSK*ex2)*spd*wet*sp*dt,0,1); } }
+        const sn=st.toSee>0?1:0; st.lens=clamp((st.lens||0)+(0.0009+LENSK*ex2*(1+3*sn)+0.02*sn)*spd*wet*sp*dt,0,1); } }   /* (E5: a man the picture is on, helmet a twelfth of its height or more, collects the dirt four times as fast in a roost and a little even in clean air: his lens is dirty enough to be torn off before the cut is over; view only) */
     if(st.dig>0) e.power=st.dig;   /* (number 31: the winner stands and lets the back wheel spin: r3d-joy.js) */
     if(st.air||st.gate||v<0.3&&!(st.dig>0)){ e.spray*=Math.exp(-dt*2.5); return; }
     const pw=e.power, bm=e.berm, ef=Math.max(pw,bm*0.9), cruise=clamp(v/18,0,1), sand=st.sand||0, brake=clamp((-e.acc-1.6)/4,0,1), loose=COL.loose;
