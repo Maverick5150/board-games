@@ -238,7 +238,7 @@ function question(G,key,m,o,seed,wantRole,other,ctx){
   var W=WD(), L=W&&W.q&&W.q["iv_"+key]; if(!L) return null; ctx=ctx||newCtx(o);
   var good=!m.dnf&&m.place<=3, un=nameUnit(G,m.id,o&&o.has,"C"), ou=other!=null&&KEPT&&KEPT.R.r[other]?nameUnit(G,KEPT.R.r[other].id,o&&o.has,"C"):null, best=null;
   L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("n")>=0&&good) return;
-    var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return; if(!usesL&&un&&q.tags.indexOf("nn")<0&&false) return;
+    var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return;
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
     var text=units.join(" "); if(KEPT&&KEPT.asked&&KEPT.asked[text]) return; var age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });

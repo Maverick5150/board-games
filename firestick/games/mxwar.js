@@ -1676,7 +1676,8 @@
     $("mxpBig").onclick = function () { try { localStorage.removeItem(FKEY); } catch (e) { } fullSync(); };
     function onPoint() { if (fullOn() && !ctlOn()) ctlShow(true); }
     document.addEventListener("pointerdown", onPoint, true);
-    H.onEnd(function () { clearInterval(camIv); clearInterval(twTimer); clearInterval(pushTick); clearTimeout(pushT); clearInterval(panelT); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onPoint, true); clearTimeout(ctlT); document.body.classList.remove("mx-full", "mx-ctl"); closeSkipSheet(); rv.destroy(); if (booth) try { booth.destroy(); } catch (e) { } });
+    H.onEnd(function () { try { if (MX.ShowUI) MX.ShowUI.skip(); } catch (e) { } try { var ivE = MX.InterviewUI && MX.InterviewUI.NOW; if (ivE && ivE.skip) ivE.skip(); } catch (e) { }   /* (the room closed mid show or interview: the overlay and its key trap must not outlive the game) */
+      clearInterval(camIv); clearInterval(twTimer); clearInterval(pushTick); clearTimeout(pushT); clearInterval(panelT); window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onPoint, true); clearTimeout(ctlT); document.body.classList.remove("mx-full", "mx-ctl"); closeSkipSheet(); rv.destroy(); if (booth) try { booth.destroy(); } catch (e) { } });
 
     /* ---------- the Victory: the season's top 16 (places 1..N, never shared: season.js standings break every tie) ---------- */
     H.standings(function () {
@@ -2635,7 +2636,7 @@
       var fresh0 = !G.race;
       if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done ? G.race : null; }
       ui.preShowDue = !!(fresh0 && G.race);   /* number 14: the show before the gate runs in raceShow, once the race screen and the 3D gate are up (the pictures of the show are the live 3D gate) */
-      if (false) { }   /* number 14: the show before the gate (a race picked up again has none) */   /* the race event opens the show; brief 118: the flight once a round, before its first gate */
+      /* number 14: the show before the gate (a race picked up again has none): the race event opens the show; brief 118: the flight once a round, before its first gate */
       var d2 = await raceShow(); return { done: d2, simmed: false };
     }
     /* mxfix1: the results line says a table player's win like a win ("Ann wins Moto 2!") and a podium like a podium, as the phone game does */
