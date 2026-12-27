@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Motocross War</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="../ui/art/icon-mxwar-192.png">
-<link rel="apple-touch-icon" href="../ui/art/icon-mxwar-maskable-512.png">
+<link rel="icon" type="image/png" href="../ui/art/icon-mxwar-r-192.png">
+<link rel="apple-touch-icon" href="../ui/art/icon-mxwar-r-apple-180.png">
 <script>/* before first paint: TV for ?tv=1 or the Fire TV bridge, and the stored effects level */
 (function (h) {
   if (/[?&]tv=1(&|$)/.test(location.search) || window.AndroidTV) h.setAttribute("data-tv", "");
@@ -163,10 +163,10 @@
   .mx-pv__band::after{content:""; position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,rgba(16,13,20,0) 25%,rgba(16,13,20,.92))}
   .mx-pv__y{position:relative; z-index:2; font:400 2.6em/1 var(--font-display); color:var(--gold-100)}
   .mx-pv__h{position:relative; z-index:2; display:grid; gap:.15em; min-width:0; padding-bottom:.2em}
-  .mx-pv__s{font:var(--fw-ui-strong) 1.08em/1.2 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .mx-pv__c{font:var(--fw-ui) 1em/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-pv__s{font:var(--fw-ui-strong) 1.08em/1.35 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-pv__c{font:var(--fw-ui) 1em/1.35 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .mx-pv__body{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:.4em .9em; min-height:0; padding:.45em .8em .6em; overflow:hidden}
-  .mx-pv__lab{grid-column:auto; font:var(--fw-caps) 1em/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200)}
+  .mx-pv__lab{grid-column:auto; font:var(--fw-caps) 1em/1.4 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200)}
   .mx-pv__col{display:flex; flex-direction:column; gap:.25em; min-width:0; min-height:0; overflow:hidden}
   .mx-pv__cities{display:flex; flex-wrap:wrap; align-content:flex-start; gap:.25em .3em; min-height:0; overflow:hidden}
   .mx-pv__city{padding:.08em .4em; border-radius:var(--r-pill); font:var(--fw-ui) 1em/1.3 var(--font-ui); color:var(--text-1); background:rgba(255,255,255,.07); white-space:nowrap}
@@ -192,9 +192,13 @@
   .mx-prog{position:relative; height:.4rem; margin-top:.35rem; border-radius:var(--r-pill); background:rgba(255,255,255,.08); overflow:hidden}
   .mx-prog > i{position:absolute; left:0; top:0; bottom:0; width:100%; transform-origin:0 50%; background:linear-gradient(90deg,var(--gold-300),var(--gold-100))}
   .mx-next{display:grid; gap:.75rem; padding:1rem; border-radius:var(--r-xl); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  .mx-next__pic{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-lg,12px);background:#05060d}
+  .mx-next__pic[hidden]{display:none}
+  html[data-tv] .mx-next__pic{max-height:22vh}
   .mx-next__t{margin:0; font:400 var(--fs-2xl)/1.15 var(--font-display); color:var(--text-1)}
   .mx-next__s{margin:0; font:var(--fw-ui) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
   .mx-next__s b{color:var(--text-1)}
+  .mx-ln{display:block}
   .mx-next__acts{display:flex; flex-wrap:wrap; gap:.625rem; margin:0 calc(-1 * var(--focus-room)); padding:var(--focus-room)}
   .mx-next__acts .bg-btn{flex:1 1 10rem; min-width:0}
   .mx-panel{padding:.875rem 1rem 1rem; border-radius:var(--r-xl); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1); min-width:0}
@@ -255,6 +259,7 @@
     max-width:calc(100vw - 2 * var(--gutter,1rem)); box-shadow:inset 0 0 0 1px rgba(232,226,255,.18), 0 .5rem 1.4rem rgba(0,0,0,.6)}
   html:root .bgv-cap.mx-capfix.is-over-sheet{top:auto; bottom:var(--cap-bot,auto)}
   html:root .bgv-cap.mx-capfix .bgv-cap__text{font-size:var(--fs-sm); -webkit-line-clamp:3}
+  html:root .bgv-cap.mx-capfix .bgv-cap__who{font-size:var(--fs-micro)}   /* (audit: the name tag was 10.5 px on the TV) */
   html:root body.mx-capfix-on .bgv-cap.mx-capfix{display:flex}
   html[data-ann] body.mx-capfix-on .mx-capband .bgv-cap{display:none}
   .mx-track{position:absolute; inset:0; z-index:0}
@@ -653,12 +658,17 @@
   .mx-rv__b.is-me{box-shadow:inset 0 0 0 1.5px var(--gold-200); background:linear-gradient(90deg,rgba(231,202,144,.18),var(--ink-3))}
   .mx-rv__who{display:flex; flex-wrap:wrap; align-items:center; gap:.15rem .4rem; min-width:0; font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui)}
   .mx-rv__who .mx-pl{font-size:var(--fs-xs)}
+  html[data-tv] .mx-rv__who .mx-rv__m .mx-pl{font-size:1.25rem}   /* (audit: 14 px on the TV) */
   .mx-rv__who i{font-style:normal; font-weight:var(--fw-ui); color:var(--text-2); font-size:var(--fs-sm)}
   .mx-rv__m{display:inline-flex; align-items:center; gap:.4rem; min-width:0; max-width:100%}
   .mx-rv__m > span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .mx-rv__w{justify-self:end; padding:.14rem .5rem .16rem; border-radius:var(--r-pill); background:rgba(231,202,144,.16); box-shadow:inset 0 0 0 1px rgba(231,202,144,.5); font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); color:var(--gold-100); white-space:nowrap}
   .is-blood > .mx-rv__w{background:#4a1016; box-shadow:inset 0 0 0 1px #ff8d86; color:#ffd3cf}
   .mx-rv__h{grid-column:1 / -1; position:relative; height:.3rem; border-radius:var(--r-pill); background:rgba(255,255,255,.1); overflow:hidden}
+  .mx-sty{margin:.4rem 0 .6rem} .mx-sty__b{list-style:none; margin:0 0 .4rem; padding:0; display:grid; gap:.28rem}
+  .mx-sty__b li{display:grid; grid-template-columns:5.2rem 1fr; gap:.5rem; align-items:center; font-size:.8rem; opacity:.95}
+  .mx-sty__t{position:relative; height:.42rem; border-radius:var(--r-pill); background:rgba(255,255,255,.1); overflow:hidden} .mx-sty__t i{position:absolute; left:0; top:0; bottom:0; border-radius:inherit; background:linear-gradient(90deg,var(--gold-300),var(--gold-100))}
+  .mx-duels{margin:.6rem 0 .2rem; font-size:.85rem; letter-spacing:.04em; text-transform:uppercase; opacity:.8}
   .mx-rv__h i{position:absolute; left:0; top:0; bottom:0; border-radius:inherit; background:linear-gradient(90deg,var(--gold-300),var(--gold-100))}
   .is-blood > .mx-rv__h i{background:linear-gradient(90deg,#a3151f,#ff6a5e)}
   .mx-rv__y{grid-column:1 / -1; color:var(--text-1)}
@@ -855,6 +865,7 @@
   html[data-tv] .mx-cal__c span{display:inline; margin-left:.5rem}
   html[data-tv] .mx-st{gap:.12rem}
   html[data-tv] .mx-st li{padding:.12rem .5rem}
+  html[data-tv] .mx-st li{flex-wrap:wrap} html[data-tv] .mx-st .mx-out{order:5; flex:0 0 100%; margin:0; padding-left:2.2rem; font-size:var(--fs-xs); line-height:1.15; opacity:.85}   /* (audit: "out, back at round 3" was 11 px and the name beside it was cut to one letter) */
   html[data-tv] .mx-next{padding:.875rem 1rem}
   html[data-tv] .mx-next__t{font-size:var(--fs-xl)}
   html[data-tv] .mx-next__acts{gap:1.5rem}
@@ -893,7 +904,7 @@
   html[data-tv] #lineBox .bg-sheet__grip{margin-bottom:.4rem}
   html[data-tv] .mx-lu{margin-bottom:.4rem}
   html[data-tv] .mx-lu__l.is-wide{grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:column; grid-template-rows:repeat(var(--lu-rows,20),auto); column-gap:1.5rem}
-  html[data-tv] .mx-lu__tm{margin-bottom:.25rem}
+  html[data-tv] .mx-lu__tm{margin-bottom:.25rem} html[data-tv] .mx-lu__mk{display:none} html[data-tv] .mx-lu__l li{padding:.05rem .4rem; line-height:1.3} html[data-tv] .mx-lu__l{gap:.2rem}
   html[data-tv] .mx-bd__mk{display:none}
   html[data-tv] .mx-bd__c{flex-wrap:nowrap}
   html[data-tv] .mx-bd li{grid-template-columns:1.6rem auto minmax(0,1fr) minmax(4rem,auto) 2.4rem 2.6rem}
@@ -901,9 +912,11 @@
   html[data-tv] .mx-tw{--tw-row:1.6rem; gap:.18rem}
   html[data-tv] .mx-tw.is-two{grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:column; grid-template-rows:repeat(var(--tw-rows,20),var(--tw-row)); column-gap:.75rem}
   html[data-tv] .mx-tw li{grid-template-columns:1.6rem auto minmax(0,1fr) 2.6rem 4.2rem 4.4rem}
-  html[data-tv] .mx-tw.is-two li{grid-template-columns:1.4rem auto minmax(0,1fr) 3.7rem 4.4rem; gap:.3rem}   /* (mxfix1: the gap column holds "+1:37.828") */
+  html[data-tv] .mx-tw.is-two li{grid-template-columns:1.4rem auto minmax(0,1fr) auto 4.4rem; gap:.3rem}   /* (mxfix1: the gap column holds "+1:37.828") */
   html[data-tv] .mx-tw.is-two .mx-tw__c{display:none}
   html[data-tv] .mx-tw.is-tight{--tw-row:1.22rem; row-gap:.1rem}
+  .mx-out{margin-left:.45em;font-size:.72em;opacity:.8;white-space:nowrap}   /* number 9: out, back at round N */
+  .mx-inj--out{margin:.3rem 0;font-size:.85em;opacity:.85}
   html[data-tv] #flipBtn{flex:1 1 13rem}   /* the main button keeps room for its words (Drop the gate): Auto stays beside it, the board and Skip share the next row */
   html[data-tv] #skipBtn{flex:1 1 10rem}
   html[data-tv] #boardBtn{flex:1 1 auto}
@@ -951,7 +964,7 @@
   html[data-tv][data-ann] body.mx-3d .mx-tower{--cap-h:4.9rem}
   html[data-tv] body.mx-3d .mx-tower__h{grid-area:twh; margin:0; padding:.45rem .65rem .3rem; border-radius:var(--r-lg) var(--r-lg) 0 0; background:rgba(13,17,27,.86); box-shadow:inset 0 1px 0 rgba(236,185,103,.3)}
   html[data-tv] body.mx-3d .mx-tw{grid-area:twl; align-self:start; padding:0 .45rem .45rem; border-radius:0 0 var(--r-lg) var(--r-lg); background:rgba(13,17,27,.86)}
-  html[data-tv] body.mx-3d .mx-tw.is-hud li{display:none; grid-template-columns:1.6rem auto minmax(0,1fr) 4.6rem}
+  html[data-tv] body.mx-3d .mx-tw.is-hud li{display:none; grid-template-columns:1.6rem auto minmax(0,1fr) minmax(4.6rem,max-content)}
   html[data-tv] body.mx-3d .mx-tw.is-hud li:nth-child(-n+8), html[data-tv] body.mx-3d .mx-tw.is-hud li.is-me{display:grid}
   html[data-tv] body.mx-3d .mx-tw.is-hud li.is-me:nth-child(n+9){margin-top:.35rem}
   html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__c, html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__l, html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__f{display:none}
@@ -982,15 +995,47 @@
   html[data-tv] .mx-sacts, html[data-tv] #fullBox .bg-sheet__options{gap:1.5rem}
   /* the results sheet lists every rider's time or gap (mxtime): two columns of 28 rem each leave room for the name next to the time and the tags (to the Main, DNF, points) */
   html[data-tv] #resBox{width:min(100%,64rem)}
-  html[data-tv] #resBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:1rem; max-height:min(52vh,30rem); overflow-x:hidden}
+  html[data-tv] #resBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(var(--res-rows,10),auto); grid-auto-flow:column; column-gap:1rem; row-gap:.1rem; max-height:none; overflow:visible}
+  html[data-tv] #resBox .mx-res li{padding-top:.15rem; padding-bottom:.15rem; min-height:0}
+  /* the podium on the TV: the steps on the left, the night and the top five on the right, the button under both: no scrolling */
+  html[data-tv] #podBox{width:min(100%,58rem)}
+  html[data-tv] #podSheet .mx-pod__nm{overflow-wrap:normal; word-break:normal; -webkit-line-clamp:1}
+  html[data-tv] #podSheet{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-areas:"head head" "pod tops" "pod line" "acts acts"; column-gap:2rem; align-items:start; align-content:start}
+  html[data-tv] #podSheet > .bg-sheet__grip{display:none}
+  html[data-tv] #podSheet > .mx-shd{grid-area:head} html[data-tv] #podSheet > .mx-pod{grid-area:pod; margin:0 auto; width:100%}
+  html[data-tv] #podSheet > .mx-tops{grid-area:tops; margin:0} html[data-tv] #podSheet > .mx-line{grid-area:line; margin:.5rem 0 0} html[data-tv] #podSheet > .mx-sacts{grid-area:acts; margin-top:.75rem}
+  #gfxSeg{grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr))}   /* (six choices: two rows of three, whole words) */
+  html[data-tv] #resBox .mx-line{display:none}
+  html[data-tv] #resBox .mx-res li{flex-wrap:nowrap} html[data-tv] #resBox .mx-tag{white-space:nowrap}
+  html[data-tv] #resBox .mx-res__n{line-height:1.45; padding-bottom:.05rem}
+  html[data-tv] #resBox .mx-sum{margin-bottom:.4rem}
+  /* (audit: with 20 rows, the chips and an injury line the sheet was taller than the screen and the title scrolled out of sight: the title and the winner share a line, the round (in the top bar) goes) */
+  html[data-tv] #resBox .mx-shd{grid-template-columns:auto minmax(0,1fr); align-items:baseline; column-gap:1rem; row-gap:0; margin-bottom:.3rem}
+  html[data-tv] #resBox .mx-shd .bg-eyebrow{display:none}
+  html[data-tv] #resBox .mx-shd .bg-sheet__sub{margin:0}
+  html[data-tv] #resBox .mx-res li{padding-top:.08rem; padding-bottom:.08rem}
+  html[data-tv] #resBox .mx-inj{margin:.1rem 0 .3rem}
+  html[data-tv] #resBox.is-t1 .mx-res li{padding-top:0; padding-bottom:0} html[data-tv] #resBox.is-t1 .mx-res__n{line-height:1.2}
+  html[data-tv] #resBox.is-t2 .mx-res{row-gap:0} html[data-tv] #resBox.is-t2 .mx-sum{margin-bottom:.15rem} html[data-tv] #resBox.is-t2 .mx-inj{margin:0 0 .15rem}
+  html[data-tv] #resBox .bg-sheet__sub{margin-bottom:.4rem}
   html[data-tv] #winBox .bg-win__card{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); grid-template-areas:"medal pod" "eye pod" "title list" "sub list" "stats acts" "stats home";
     column-gap:2.5rem; align-items:center; width:min(100%,76rem)}
+  html[data-tv] #winBox .mx-winhome{display:none}   /* (the Menu leads there: five buttons did not fit under the list) */
+  html[data-tv] #winBox .bg-win__medal{margin-top:2.2rem}
   html[data-tv] #winBox .bg-win__medal{grid-area:medal} html[data-tv] #winEyebrow{grid-area:eye} html[data-tv] #winTitle{grid-area:title; font-size:var(--fs-4xl)}
   html[data-tv] #winSub{grid-area:sub} html[data-tv] #winPod{grid-area:pod; margin-top:0} html[data-tv] #winList{grid-area:list}
   html[data-tv] #winStats{grid-area:stats; align-self:start} html[data-tv] #winBox .bg-win__actions{grid-area:acts} html[data-tv] #winHome{grid-area:home}
   html[data-tv] #winBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:.75rem; width:100%; max-height:min(21vh,9.5rem)}   /* brief 107: three rows of buttons now sit under the standings: the list gives room (the podium above shows the top three) */
   html[data-tv] #winBox .bg-win__actions{gap:.5rem 1.5rem; margin-top:.25rem}
   html[data-tv] #winBox .mx-winhome{margin-top:0}
+  /* (audit: the champion screen was 65 px taller than the TV: the buttons sit two by two, the trophy is smaller) */
+  html[data-tv] #winBox .bg-win__medal{margin-top:0}
+  html[data-tv] #winBox .bg-win__medal svg, html[data-tv] #winBox .bg-win__medal img{max-height:4.2rem; width:auto}
+  html[data-tv] #winBox .bg-win__card{row-gap:.15rem}
+  html[data-tv] #winBox .mx-wgo, html[data-tv] #winBox #winOther{grid-column:auto}
+  html[data-tv] #winBox .bg-win__actions .bg-btn{padding-left:.5rem; padding-right:.5rem}
+  html[data-tv] #winBox .bg-win__actions .bg-btn{white-space:normal; line-height:1.1; height:auto; min-height:42px; padding-top:.2rem; padding-bottom:.2rem; text-align:center}   /* (audit: "The 2024 SMX playoffs season" ran out of its button on one line) */
+  #winBox .bg-win__actions .bg-btn{white-space:normal; min-width:0; max-width:100%; line-height:1.15; text-align:center}   /* (second look: "The 2025 SMX playoffs season" ran out of its button on the TV; the label wraps in its button) */
   html[data-tv] #fullBox .mx-res li{scroll-margin:1rem}
   /* fix49 on the TV: the qualifying list in two columns (the fastest at once, the remote's Up and Down go through the rest), the picks with the six places on the left and the riders on the right */
   html[data-tv] #qualBox, html[data-tv] #pickBox{width:min(100%,78rem); max-height:96vh}
@@ -1001,11 +1046,14 @@
   html[data-tv] .mx-ql li{padding:.3rem .7rem; scroll-margin:1rem}
   html[data-tv] .mx-ql li.is-cut{grid-column:1 / -1}
   html[data-tv] .mx-qw{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.1rem 1.5rem; margin-bottom:.4rem}
-  html[data-tv] #pickSheet > .mx-pk{display:grid; grid-template-columns:21rem minmax(0,1fr); grid-template-rows:minmax(0,1fr); column-gap:1.75rem; align-items:start}
-  html[data-tv] .mx-pk__s{grid-template-columns:minmax(0,1fr); gap:.6rem; margin:0}
-  html[data-tv] .mx-pk__s button{min-height:3.5rem; padding:.3rem .8rem}
-  html[data-tv] .mx-pk__s .mx-pl{font-size:var(--fs-xs)}
-  html[data-tv] .mx-pk__l{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem .8rem; max-height:100%; padding:var(--focus-room); margin:calc(-1 * var(--focus-room)); overflow-x:hidden}
+  html[data-tv] #pickSheet > .mx-pk{display:flex; flex-direction:column}
+  html[data-tv] .mx-pk__s{grid-template-columns:repeat(6,minmax(0,1fr)); gap:.5rem; margin:0 0 .5rem}
+  html[data-tv] .mx-pk__s button{min-height:3.25rem; padding:.2rem .5rem; grid-template-columns:auto minmax(0,1fr)}
+  html[data-tv] .mx-pk__s .mx-pl{font-size:var(--fs-xs); min-width:2.2em}
+  .mx-pk__s button.is-e .mx-pk__sl, .mx-pk__s button.is-e .mx-pk__sn.is-none{grid-column:auto}   /* (audit: "1st pick" broke in two lines) */
+  html[data-tv] .mx-pk__l{grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem .8rem; flex:1 1 auto; min-height:0; padding:.25rem .5rem .25rem .25rem; margin:0 0 .35rem; overflow-x:hidden}
+  /* the D-pad: Fill in for me / No picks today sit above the 87 riders, a few presses away (audit: 38 presses down the list to reach them) */
+  html[data-tv] #pickSheet > *{order:4} html[data-tv] #pickSheet > .bg-sheet__grip{order:0} html[data-tv] #pickSheet > .mx-shd{order:1} html[data-tv] #pickSheet > .mx-sacts{order:2; margin-bottom:.4rem} html[data-tv] #pickSheet > .mx-pk{order:3}
   html[data-tv] #pickBox .mx-sacts .mx-pk__no{flex:1 1 10rem; min-height:3.5rem; font-size:var(--fs-lg)}
   html[data-tv] .mx-pk__l button{padding:.3rem .7rem; min-height:0; scroll-margin:1rem}
   html[data-tv] .mx-fnw{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:1.75rem; align-items:start}
@@ -1017,6 +1065,7 @@
   html[data-tv] body.mx-riv-on .mx-scol--c .mx-panel{display:none}
   html[data-tv] .mx-scol--a #rivPanel{grid-area:riv; padding:.5rem .8rem .7rem; overflow:visible}
   html[data-tv] #rivPanel h2{margin-bottom:.3rem}
+  html[data-tv] #rivPanel .mx-rv > li:nth-child(n+2){display:none}   /* (one rivalry on the page; the others are under All rivalries) */
   html[data-tv] #rivPanel .mx-rv{gap:.6rem}
   html[data-tv] #rivPanel .mx-rv__b{padding:.3rem .6rem .4rem; gap:.12rem .5rem; font-size:var(--fs-xs); line-height:1.25; min-height:0}
   html[data-tv] #rivPanel .mx-rv__who{grid-column:1 / -1; font-size:var(--fs-sm)}   /* (a narrow column: the two names have the first line to themselves, the word stands at the end of the last one, as on the Party TV) */
@@ -1064,6 +1113,7 @@
   html[data-tv][data-ann] .mx-arena{--cap-h:4.9rem; height:auto}
   html[data-tv][data-ann] .mx-capband .bgv-cap{padding:.25rem .8rem .3rem .7rem}
   html[data-tv]:root .bgv-cap.mx-capfix{--bgv-left:2.5rem; top:calc(var(--bg-bar-h,4.75rem) + .75rem)}
+  html[data-tv]:root .bgv-cap.mx-capfix.is-over-sheet, html[data-tv]:root body.mx-annshow .bgv-cap.mx-capfix.is-in-sheet{top:auto}   /* (above or inside the open sheet: not stretched from the top bar down to it) */
   html[data-tv] .mx-saylab{gap:.35rem}
   .mx-ann{display:grid; gap:.25rem}
   .mx-annv{display:grid; gap:.6rem; margin-top:.75rem}
@@ -1145,6 +1195,91 @@
     html:not([data-tv]) .mx-hero{padding-top:5.5rem}
     html:not([data-tv]) .mx-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
   }
+
+  /* ================= the audit pass (solo screens) ================= */
+  /* no drawings behind the menus: no cards, no dice, no wheels (the background is the dark stage and its light, nothing else) */
+  .bg-motifs{display:none !important}
+  /* TV: nothing under 15 px at 960x540 (1rem = 12px there): the type scale starts at 15px */
+  html[data-tv]{--fs-micro:1.25rem; --fs-xs:1.25rem; --fs-sm:1.3125rem; --fs-md:1.375rem; --fs-lg:1.5rem; --fs-xl:1.75rem; --fs-2xl:2.125rem; --fs-3xl:2.75rem; --fs-4xl:3.5rem}
+  /* TV start page: ONE screen, no scrolling. Left: the picture, series and year. Right: your rider, Start, Settings, Back */
+  html[data-tv] .mx-setup{grid-template-columns:minmax(0,31rem) minmax(0,33rem); column-gap:2.5rem; padding-bottom:1rem}
+  html[data-tv] .mx-col--a.is-one .mx-hero{padding-top:3rem !important} html[data-tv] .mx-col--a.is-one .mx-hero .bg-hero__pitch{display:none} html[data-tv] .mx-col--a.is-one #seasonCard{padding-block:.6rem} html[data-tv] .mx-col--a.is-one #roundCard{padding-block:.6rem}   /* (a single race: the race's card is whole on 540 lines, the picture above gives way) */
+  html[data-tv] .mx-hero{margin:.75rem 0 0; padding-top:6rem; min-height:0} html[data-tv] .mx-hero .bg-hero__layer{bottom:0; height:auto; aspect-ratio:auto; background-size:100% 100%,cover; background-position:0 0,50% 30%} html[data-tv] .mx-hero .bg-hero__body{gap:.25rem; padding:0 .75rem .5rem}
+  html[data-tv] .mx-hero .bg-eyebrow{display:none} html[data-tv] .mx-hero .bg-hero__title{font-size:var(--fs-3xl)} html[data-tv] .mx-hero .bg-hero__pitch{font-size:var(--fs-sm)}
+  html[data-tv] .mx-sec--names{order:0} html[data-tv] .mx-col--b .mx-sec--names .bg-section{margin-top:.75rem}
+  html[data-tv] .mx-dock{padding-top:1rem} html[data-tv] .mx-set{margin-top:1rem} html[data-tv] .mx-back{margin-top:1rem}
+  html[data-tv] #seriesSeg{gap:.35rem} html[data-tv] #seriesSeg button{padding-inline:.25rem; white-space:nowrap} .bg-topbar__name{line-height:1.25; overflow:visible; height:auto} #barEyebrow{line-height:1.3; overflow:visible}
+  .mx-pvbig .bg-pk__text{display:none}   /* (the year's picture already says the year, the series and the rounds) */
+  /* TV season page: one screen. The top bar already says the year and the round, so the heading block is only the progress line */
+  html[data-tv] .mx-shead > :not(.mx-prog){display:none} html[data-tv] .mx-shead{min-height:0}
+  html[data-tv] .mx-season{grid-template-columns:21rem minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto minmax(0,auto) minmax(0,1fr); grid-template-areas:"head head head" "next cal stand" "teams cal stand"; padding-top:.25rem; row-gap:.75rem}
+  html[data-tv] .mx-cal__v{display:none !important}
+  html[data-tv] .mx-cal li{grid-template-columns:1.6rem minmax(0,1fr) auto}
+  html[data-tv] .mx-cal__c span{margin-left:.4rem} html[data-tv] .mx-cal__c, html[data-tv] .mx-cal__w{overflow:visible} html[data-tv] .mx-cal li{line-height:1.3}
+  html[data-tv] .mx-next{gap:.5rem} html[data-tv] .mx-next__t{line-height:1.2}
+  html[data-tv] .mx-next .bg-btn{min-height:2.75rem}
+  html[data-tv] body.mx-v-season, html[data-tv] body.mx-v-race{overflow:hidden}   /* (one screen: no scroll bar) */
+  /* the TV race fills the screen: the top bar floats over the picture, and the bars fade after a few seconds (game.js HUD); the timing list, the clock and the caption stay */
+  html[data-tv] body.mx-3d.mx-v-race{--hudtop:4.5rem}
+  html[data-tv] body.mx-3d.mx-v-race.mx-hud-off{--hudtop:0rem}
+  html[data-tv] body.mx-3d.mx-v-race .bg-topbar{position:fixed; left:0; right:0; top:0; background:linear-gradient(180deg,rgba(7,9,18,.94),rgba(7,9,18,.7) 70%,rgba(7,9,18,0)); box-shadow:none; transition:opacity .45s ease, transform .45s ease}
+  html[data-tv] body.mx-3d.mx-v-race .mx-race{height:100vh; padding-top:0}
+  html[data-tv] body.mx-3d .mx-rhead{margin-top:calc(.75rem + var(--hudtop,0rem)); transition:margin-top .45s ease}
+  html[data-tv] body.mx-3d .mx-tower{padding-top:calc(.75rem + var(--hudtop,0rem)); transition:padding-top .45s ease}
+  html[data-tv] body.mx-3d .mx-capband, html[data-tv] body.mx-3d .mx-table, html[data-tv] body.mx-3d .mx-cambtn{transition:bottom .45s ease, opacity .45s ease}
+  html[data-tv] body.mx-3d .mx-acts, html[data-tv] body.mx-3d .mx-stat, html[data-tv] body.mx-3d .mx-logw, html[data-tv] body.mx-3d .mx-race::before{transition:opacity .45s ease}
+  html[data-tv] body.mx-hud-off .bg-topbar{opacity:0; pointer-events:none; transform:translateY(-100%)}
+  html[data-tv] body.mx-hud-off .mx-race{--tvbar:0rem}
+  html[data-tv] body.mx-hud-off .mx-acts, html[data-tv] body.mx-hud-off .mx-stat, html[data-tv] body.mx-hud-off .mx-logw, html[data-tv] body.mx-hud-off .mx-cambtn, html[data-tv] body.mx-hud-off .mx-race::before{opacity:0; pointer-events:none}
+  html[data-tv] body.mx-3d.mx-atgate #lapChip, html[data-tv] body.mx-3d.mx-atgate .mx-yc{visibility:hidden}   /* (at the gate the clock lay over the START banner: the length of the race stands in the timing list instead) */
+  html[data-tv] body.mx-3d .mx-capband{width:min(54rem,66%)}   /* (a caption is one line when it fits) */
+  html[data-tv] body.mx-3d .mx-skip, html[data-tv] body.mx-3d #skipBtn{background:transparent; box-shadow:inset 0 0 0 1px var(--line-2,rgba(255,255,255,.25)); color:var(--text-2)}
+  /* the rider's box: place, gap ahead with the name, last lap; an empty line takes no room */
+  .mx-yc__gap[hidden], .mx-yc__line:empty, .mx-yc__red[hidden]{display:none}
+  .mx-yc__top .mx-yc__laps{margin-left:0}
+  html[data-tv] .mx-yc__gap{flex:1 1 100%; order:5} html[data-tv] .mx-yc__laps{order:6; flex:1 1 100%}
+  html[data-tv] .mx-yc__line{-webkit-line-clamp:2}
+  /* timing list: the cut line is drawn, its words stand once (in the head); rows never touch */
+  .mx-tw li.is-cut[data-cut]::after{display:none}
+  html[data-tv] body.mx-3d .mx-tw.is-hud li{min-height:1.6rem}
+  html[data-tv] body.mx-3d.mx-std .mx-tw.is-two{grid-template-columns:repeat(var(--tw-cols,2),minmax(0,1fr)); column-gap:1.25rem}
+  html[data-tv] body.mx-3d.mx-std .mx-tw{--tw-row:1.9rem; gap:.1rem; align-content:start}
+  html[data-tv] body.mx-3d.mx-std .mx-tw.is-two{grid-template-rows:repeat(var(--tw-rows,10),var(--tw-row))}
+  html[data-tv] body.mx-3d.mx-std .mx-tw li{grid-template-columns:1.8rem auto minmax(0,1fr) 5rem; line-height:1.4}
+  html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__l, html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__c{display:none}
+  /* ===== package 14: the boxes on the screen of the 3D race on a TV. The board is 190 x 165 px of the 960 x 540 page (leader, the two in front of you, you, the one behind; the whole list on the Standings button),
+     the clock and the laps stand in its head, your card is 190 x 40, one message at a time, no letter under 15 px ===== */
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower{grid-template-columns:15.8rem minmax(0,1fr) 15.8rem; column-gap:.5rem; padding-left:1.25rem; padding-right:1.25rem; padding-top:calc(.6rem + var(--hudtop,0rem)); padding-bottom:calc(var(--cap-h,0px) + .6rem)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h{display:flex; justify-content:center; align-items:center; min-height:1.9rem; padding:.1rem .5rem; border-radius:.5rem .5rem 0 0; background:rgba(13,17,27,.88)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h #towerHead, html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h .mx-cutrule{display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) #towerSub{font:700 1.3rem/1.2 var(--mx-cond); letter-spacing:.04em; color:#f6e9cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h.is-yel{background:rgba(58,46,4,.94); box-shadow:inset 0 0 0 1.5px #ffd21f}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h.is-yel #towerSub{color:#ffe58a}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h.is-yel #towerSub::before{content:""; display:inline-block; width:1.1rem; height:.75rem; margin-right:.45rem; background:#ffd21f}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud{padding:0 .3rem .25rem; border-radius:0 0 .5rem .5rem; background:rgba(13,17,27,.88)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li, html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li:nth-child(-n+8){display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li.is-sh, html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li.is-me.is-sh:nth-child(n){display:grid; grid-template-columns:1.5rem auto minmax(0,1fr) auto; column-gap:.3rem; align-items:center; min-height:1.8rem; margin:0; padding:0 .2rem; font:700 1.3rem/1.2 var(--mx-cond)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-tw__p, html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-tw__g{font:700 1.3rem/1.2 var(--mx-cond); letter-spacing:.01em}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-tw__s{font:700 1.3rem/1.2 var(--mx-cond); letter-spacing:.01em}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-pl{font:800 1.25rem/1.15 var(--mx-cond); min-width:2rem; padding:.05rem .2rem .05rem .5em}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower .mx-yc{display:block; padding:.08rem .6rem .1rem; line-height:1.1; border-radius:.5rem; min-height:0}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc .mx-yc__top{display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:.4rem}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__tag{padding:0; background:none; font:800 1.25rem/1.1 var(--mx-cond); letter-spacing:.04em; white-space:nowrap}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__pos{font:800 1.3rem/1.1 var(--mx-cond); white-space:nowrap}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__gap{flex:1 1 100%; order:5; display:block; font:600 1.3rem/1.1 var(--mx-cond); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc .mx-yc__top{flex-wrap:wrap}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__laps, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__line, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__why, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__red{display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-rhead{display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband{left:1.25rem; width:min(36rem,56%)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband .bgv-cap__text{font-family:var(--mx-cond); font-weight:600; font-size:1.3rem; letter-spacing:.01em; line-height:1.15}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband .bgv-cap{max-width:100%; padding-block:.15rem}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag), html[data-tv] body.mx-3d .mx-banner.is-yellow:not(.is-flag){top:calc(.6rem + var(--hudtop,0rem)); bottom:auto; left:50%; right:auto; width:max-content; max-width:calc(100% - 34rem); display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; gap:0 .5rem; padding:.2rem .8rem .25rem; border-radius:.4rem; text-wrap:balance}
+  html[data-tv] body.mx-3d .mx-banner.is-bot:not(.is-flag){top:auto; left:auto; right:1.25rem; bottom:calc(.6rem + var(--tvbar,0rem)); transform:none; max-width:min(30rem,52%)}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) b, html[data-tv] body.mx-3d .mx-banner.is-yellow:not(.is-flag) b{font:800 1.3rem/1.2 var(--mx-cond); letter-spacing:.03em; text-transform:none}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) b br{display:none}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) span{font:600 1.3rem/1.2 var(--mx-cond); letter-spacing:.01em}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) span:not(:empty)::before{content:"\00b7"; margin-right:.5rem; opacity:.7}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) .mx-flag{width:1.3rem; height:.9rem}
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
@@ -1175,9 +1310,9 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="bg-hero__layer is-on"></div>
         <div class="bg-hero__shade"></div>
         <div class="bg-hero__body">
-          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Gate drop · holeshot · war</span>
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Gate drop · holeshot · checkered flag</span>
           <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Motocross War</h1>
-          <p class="bg-hero__pitch" data-stage-text>Race a real season against the real pros of that year.</p>
+          <p class="bg-hero__pitch" data-stage-text>Race a real season against the real pros.</p>
         </div>
       </section>
       <section class="mx-sec mx-sec--series" aria-labelledby="seriesHead">
@@ -1187,12 +1322,12 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="bg-seg bg-seg--text" id="oneSeg" role="group" aria-label="The whole season or one race" style="margin-top:.75rem"><button type="button" data-one="0" aria-pressed="true">Whole season</button><button type="button" data-one="1" aria-pressed="false">One race</button></div>
         <button class="mx-scard bg-focus" id="roundCard" type="button" aria-haspopup="dialog" hidden style="margin-top:.75rem"></button>
       </section>
+    </div>
+    <div class="mx-col mx-col--b">
       <section class="mx-sec mx-sec--names" aria-labelledby="namesHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Your rider</h2></div>
         <div class="bg-card mx-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Pick your team and a free number for the season; the pros race as themselves.</p></div>
       </section>
-    </div>
-    <div class="mx-col mx-col--b">
       <!-- THE SETTINGS IN ONE DROP-DOWN (the CEO, 2026-12-26: "There's too many settings on there ... organized in like maybe a drop-down screen"): picture, season, your rider and Start stay on the page, everything else is
            in five groups, one open at a time (mxwar/setbox.js). In a season (the Menu) the list of groups is open at once. -->
       <section class="mx-set" id="setBox">
@@ -1209,7 +1344,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
           <p class="mx-vdesc" id="fieldDesc" style="margin:0"></p>
           <div class="bg-rows mx-autorow">
             <button class="bg-row" id="autoRow" type="button" role="switch" aria-checked="false">
-              <span class="bg-row__main"><span class="bg-row__title">Auto turns</span><span class="bg-row__desc">Your turn plays by itself as the leader starts each lap. Switch it off any time.</span></span>
+              <span class="bg-row__main"><span class="bg-row__title">Start races for me</span><span class="bg-row__desc">The gate drops by itself, so you only watch. Switch it off to drop the gate yourself.</span></span>
               <span class="bg-toggle" aria-hidden="true"></span>
             </button>
           </div>
@@ -1307,6 +1442,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div id="svbar"></div>
       </section>
           </div>
+          <button class="mx-g__h mx-g__link bg-focus" type="button" id="mxRecBtn"><span class="mx-g__m"><b>Records</b><small>Who raced, who won, which day</small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
           <button class="mx-g__h mx-g__link bg-focus" type="button" id="getGame"><span class="mx-g__m"><b>Get this game on a phone</b><small>iPhone or Android</small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
         </div>
         </div>
@@ -1328,6 +1464,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
     </div>
     <div class="mx-scol mx-scol--a">
       <section class="mx-next" aria-labelledby="nextTitle">
+        <img class="mx-next__pic" id="nextPic" hidden alt="" decoding="async">
         <span class="bg-eyebrow" id="nextEyebrow">Next race</span>
         <h2 class="mx-next__t" id="nextTitle"></h2>
         <p class="mx-next__s" id="nextSub"></p>
@@ -1364,9 +1501,8 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
     </div>
     <div class="mx-scol mx-scol--c">
       <section class="mx-panel" aria-labelledby="teamHead">
-        <h2 class="bg-eyebrow" id="teamHead">Team standings (ours)</h2>
+        <h2 class="bg-eyebrow" id="teamHead">Bike makes</h2>
         <ol class="mx-st" id="teamList"></ol>
-        <p class="mx-note" id="teamNote">Each make scores its best finisher's points at every round. Our own table: the series is scored for the riders.</p>
       </section>
     </div>
   </main>
@@ -1471,17 +1607,24 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="beat.js"></script>
 <script src="round.js"></script>
 <script src="season.js"></script>
-<script src="racecraft.js"></script><script src="quali.js"></script><script src="fantasy.js"></script><script src="rivals.js"></script>
+<script src="styles.js"></script><script src="rcard.js"></script><script src="racecraft.js"></script><script src="quali.js"></script><script src="fantasy.js"></script><script src="rivals.js"></script>
+<script src="rough.js"></script><script src="rough-ui.js"></script>
+<script src="injury.js"></script>
+<script src="fights.js"></script><script src="words-11.js"></script>
+<script src="words-15.js"></script><script src="interviews.js"></script><script src="interview-ui.js"></script>
 <script src="places.js"></script>
-<script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="site.js"></script><script src="causes.js"></script>
-<script src="journal.js"></script>
+<script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="trackpick.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="data/culture-places.js"></script><script src="data/riderlore.js"></script><script src="site.js"></script><script src="causes.js"></script>
+<script src="journal.js"></script><script src="show.js"></script><script src="photos.js"></script><script src="show-pics.js"></script><script src="show-ui.js"></script>
 <script src="memory.js"></script>
 <script src="words.js"></script><script src="booth-memory.js"></script><script src="words-41.js"></script>
+<script src="words-9.js"></script>
 <script src="announce-lines.js"></script>
+<script src="words-10.js"></script>
 <script src="saynames.js"></script>
 <script src="sayclose.js"></script><script src="namebank.js"></script>
 <script src="intensity-data.js"></script>
 <script src="intensity.js"></script>
+<script src="gatehold.js"></script>
 <script src="announce.js"></script>
 <script src="brain.js"></script>
 <script src="art.js"></script>

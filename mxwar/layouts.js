@@ -236,10 +236,51 @@ function lookFor(series,year,cal,shared){
   var day=/daytona/i.test(v);
   var soil=shared&&shared.soil||(series==="mx"?(/southwick|wick|daytona/i.test(v)?"sand":/hangtown|prairie city|glen helen|pala|fox raceway|carlsbad|lake elsinore/i.test(v)?"hardpack":"loam"):day?"sand":"stadium-dirt");
   return {soil:soil,around:around||(series==="mx"?"hills-trees":day?"beach-speedway":dome?"stadium-dome":"stadium-open"),era:year<1990?"old":year<2006?"mid":"modern",
-    night:series!=="mx",bales:year<1996,year:year,
-    venue:(cal&&cal.venue)||"",city:(cal&&cal.city)||"",state:(cal&&(cal.state||cal.st))||"",vk:series==="mx"?hash(((cal&&cal.venue)||"")+"|"+((cal&&cal.city)||"")).toString(36)+(year<1984?"a":year<2004?"b":"c"):""};   /* (brief 112: venue / city / state pick the place's own look in venues.js; vk = the look's key: the place and its era of fences) */
+    night:series!=="mx"&&!(day&&year<2004),bales:year<1996,year:year,
+    venue:(cal&&cal.venue)||"",city:(cal&&cal.city)||"",state:(cal&&(cal.state||cal.st))||"",date:(cal&&cal.date)||"",vk:series==="mx"?hash(((cal&&cal.venue)||"")+"|"+((cal&&cal.city)||"")).toString(36)+(year<1984?"a":year<2004?"b":"c"):""};   /* (brief 112: venue / city / state pick the place's own look in venues.js; vk = the look's key: the place and its era of fences) */
 }
-function pick(series,year,roundN,cal,data){
+/* THE COURSE THAT NEEDS THE REAL LAP (audit, the owner: "the bikes on the track must really need that time"). A race made with real lap times (tm.rl) rides the researched lap, so the course
+   must be as long as that lap takes at a real speed: Supercross 46 to 52 km/h on the average, outdoors 52 to 58. A traced course that is shorter than that (Anaheim 764 m for a 65.7 s lap = 42 km/h)
+   is stretched evenly in the plane (the heights stay): at most 12% on a traced or measured course, 30% on a template. Never shortened. One course per round: the lap is the night's quickest
+   typical lap, not the race's own. The pure function of the round's numbers: the TV, a phone and a solo page build the same course. */
+var KMAX={traced:1.12,template:1.30};
+function nightFast(series,year,cal){
+  var t=cal&&cal.tm&&cal.tm.r, best=0, k, j, L; if(t) for(k in t){ L=t[k]||[]; for(j=0;j<L.length;j++) if(L[j]&&L[j].p>0&&(!best||L[j].p<best)) best=L[j].p; }
+  if(!best&&MX.Round) best=MX.Round.lapTime(series,year,cal);
+  return best||0;
+}
+function pathLen(lay){
+  var P=lay.pts, i, n, a, b, len=0;
+  if(lay.path){ lay.path.forEach(function(sg){ len+=sg[0]==="S"?sg[1]:sg[1]*sg[2]*Math.PI/180; }); return len; }
+  if(!P||P.length<3) return 0; n=P.length;
+  for(i=0;i<n;i++){ a=P[i]; b=P[(i+1)%n]; len+=Math.hypot(b[0]-a[0],b[1]-a[1]); }
+  return len*1.04;   /* (a smooth curve through the points is a little longer than the polygon) */
+}
+function stretch(lay,k){
+  var o=clone(lay), M=["from","to","s0","lip","peak","touch","s1","end","top0","top1","sp"], i;
+  function xz(a){ return a&&a.map(function(p){ return [p[0]*k,p[1]*k].concat(p.slice(2)); }); }
+  if(o.pts) o.pts=xz(o.pts);
+  if(o.path) o.path=o.path.map(function(sg){ return sg[0]==="S"?["S",sg[1]*k]:[sg[0],sg[1]*k,sg[2]]; });
+  if(o.x0!=null) o.x0*=k; if(o.z0!=null) o.z0*=k;
+  if(o.start){ if(o.start.pts) o.start.pts=xz(o.start.pts); if(o.start.fwd>0) o.start.fwd*=k; if(o.start.narrow0) o.start.narrow0*=k; if(o.start.narrow1) o.start.narrow1*=k; }
+  if(o.floor) o.floor=o.floor.map(function(v){ return v*k; });
+  ["gateS","startLen","startHs"].forEach(function(q){ if(o[q]>0) o[q]*=k; });
+  if(o.deck) o.deck=o.deck.map(function(r){ return [r[0]*k,r[1]*k,r[2]]; });
+  (o.features||[]).forEach(function(f){
+    if(f.k==="obs"){ f.o=f.o.map(function(r){ return [r[0]*k,r[1]*k,r[2]*k,r[3]*k].concat(r.slice(4)); }); if(f.fl) f.fl=f.fl.map(function(r){ return [r[0],r[1],r[2]*k]; }); return; }
+    M.forEach(function(q){ if(f[q]!=null&&typeof f[q]==="number") f[q]*=k; });
+    if(f.crests) f.crests=f.crests.map(function(c){ return [c[0]*k,c[1]]; });
+  });
+  o.id=o.id+"~"+Math.round(k*100); o.vavg=o.vavg>0?o.vavg*k:o.vavg;
+  return o;
+}
+function fitFor(series,year,cal,lay){
+  var lap=nightFast(series,year,cal), L=pathLen(lay); if(!(lap>0)||!(L>0)) return 1;
+  var u=(hash(String((cal&&cal.venue)||"")+"|"+String((cal&&cal.city)||""))%1000)/1000, mx=series==="mx",
+      v=(mx?14.4:12.8)+u*(mx?1.2:1.6), want=v*lap, k=want/L, lim=lay.shared||lay.prof||lay.real?KMAX.traced:KMAX.template;
+  return k<=1.01?1:Math.min(lim,k);
+}
+function pick(series,year,roundN,cal,data,rl){
   var key=(series==="smx"?"smx":series)+"-"+year+"-r"+roundN, D=data||g.MXWarTracks, shared=null, lay=null;
   /* brief 117 (the CEO, 2026-12-24: "I told you I wanted the real tracks"): a venue whose real ground has been measured is drawn as it is (site.js) */
   var S=MX.Site, rid=series==="mx"&&S&&!data?S.forVenue(cal&&cal.venue,cal&&cal.city,year):null, real=rid?S.layout(rid):null;
@@ -254,6 +295,7 @@ function pick(series,year,roundN,cal,data){
     else if(/daytona/i.test(v)||series==="smx") lay=hybrid(seed||1);   /* SMX: the big playoff tracks on speedways and dragways */
     else lay=sxModern(seed||1);
   }
+  if(rl&&lay&&!lay.prof){ var kk=fitFor(series,year,cal,lay); if(kk>1) lay=stretch(lay,kk); }   /* (audit: a race with real lap times rides a course that needs them) */
   var look=lookFor(series,year,cal,lay.shared?lay:null);
   if(lay.kind==="hybrid"&&!lay.shared) look.around="beach-speedway";
   return {layout:lay,look:look,key:key,shared:!!(lay&&lay.shared)};
@@ -264,16 +306,18 @@ function pick(series,year,roundN,cal,data){
    first lap's road time T1 (the standing start from the gate, the start path, then the loop to the line), the course time th the standing start needs to turn 1 (the same
    clamp as race3d.js tauPr) and its lap time Tlap. Pure and deterministic (no random, no cache: the TV, a solo page and a replay compute the same numbers); null when the
    course scripts are not loaded. lapT = the model's lap (seconds, after the pace). */
-function startInfo(series,year,roundN,cal,lapT){
+/* the bike of the year (a race made from now on, season option era): 1974 leaves the gate with 0.72 of today's push, 2000 and after with all of it */
+function eraK(year){ var y=year|0; return y>0&&y<2000?Math.max(0.72,0.72+0.28*(y-1974)/26):1; }
+function startInfo(series,year,roundN,cal,lapT,rl,era){
   var Co=MX.Course; if(!Co||!Co.build||!Co.tOfD) return null;
-  var pk=pick(series,year,roundN,cal); if(!pk||!pk.layout) return null;
+  var pk=pick(series,year,roundN,cal,null,rl); if(!pk||!pk.layout) return null;
   var C=Co.build(pk.layout);
   if(lapT>0&&Math.abs(C.Tlap/lapT-1)>0.04){ var want=Math.max(C.Tlap*0.70,Math.min(C.Tlap*1.15,lapT)), fit={}, k; for(k in pk.layout) if(Object.prototype.hasOwnProperty.call(pk.layout,k)) fit[k]=pk.layout[k]; fit.vavg=C.L/want; C=Co.build(fit); }
   var T1=C.T1, th=Math.max(0.05*T1,Math.min(0.6*T1,Co.tOfD(C,C.hsD)));
   if(!(T1>0)||!(C.Tlap>0)||!(th>0)) return null;
-  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
+  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th,era?eraK(year):1):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
 }
 
-MX.Layouts={sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};
+MX.Layouts={stretch:stretch,fitFor:fitFor,pathLen:pathLen,sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,eraK:eraK,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Layouts;
 })(typeof window!=="undefined"?window:globalThis);

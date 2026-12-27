@@ -235,10 +235,10 @@
   html[data-tv] #cpuSeg{grid-template-columns:repeat(8,minmax(0,1fr))}
   html[data-tv] #speedHead + .bg-row__desc, html[data-tv] #skillHead + .bg-row__desc{display:none}
   /* Game speed and Computer skill sit side by side on TV (one row of height, so the Start CTA stays on the first screenful) */
-  html[data-tv] .rm-pair{grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem}
+  html[data-tv] .rm-pair{grid-template-columns:minmax(0,1fr); gap:.75rem}   /* one under the other: the words at the 15 px floor (Medium, Normal) do not fit half a card */
   html[data-tv] #skillSeg{gap:1.5rem}
   /* two three-button rows share the card's width: 21 px (the TV floor) with a slim padding keeps "Medium" and "Normal" whole (no ellipsis) */
-  html[data-tv] #speedSeg > button, html[data-tv] #skillSeg > button{font-size:21px; padding-inline:.25rem}
+  html[data-tv] #speedSeg > button, html[data-tv] #skillSeg > button{font-size:var(--fs-lg); padding-inline:.25rem}
   html[data-tv] .bg-topbar__end{gap:1.5rem}
   html[data-tv] #svbar button{grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center; row-gap:.3rem; padding:.625rem .5rem}
   html[data-tv] #svbar button .bg-ico{width:1.25em; height:1.25em}

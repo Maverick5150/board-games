@@ -174,10 +174,18 @@ function damageOf(P,D0){
   const thr=(k,e)=>{ const t0=Math.max(1/60,e+1/60), a=bikeTab(P.B,t0,new Float64Array(7)), b=bikeTab(P.B,t0-1/60,new Float64Array(7)), L=k?FDP:PLP, Q=k?FDQ:PLQ, pt=(q,o)=>{ const tx=2*(q[4]*L[2]-q[5]*L[1]), ty=2*(q[5]*L[0]-q[3]*L[2]), tz=2*(q[3]*L[1]-q[4]*L[0]); o[0]=q[0]+L[0]+q[6]*tx+q[4]*tz-q[5]*ty; o[1]=q[1]+L[1]+q[6]*ty+q[5]*tx-q[3]*tz; o[2]=q[2]+L[2]+q[6]*tz+q[3]*ty-q[4]*tx; return o; }, p=pt(a,[0,0,0]), p0=pt(b,[0,0,0]), c=0.62;
     const vx=clamp((p[0]-p0[0])*60*c,-3,8), vz=clamp((p[2]-p0[2])*60*c,-3,3)+(h(7+k)>0.5?1:-1)*(0.7+1.5*h(9+k)), vy=clamp((p[1]-p0[1])*60*0.3,-0.5,1.5)+2.0+1.7*h(11+k), x=Q[0], y=Q[1], z=Q[2], u=Q[3], q=[a[6]*x+a[3]*u+a[4]*z-a[5]*y,a[6]*y-a[3]*z+a[4]*u+a[5]*x,a[6]*z+a[3]*y-a[4]*x+a[5]*u,a[6]*u-a[3]*x-a[4]*y-a[5]*z]; p[1]=Math.max(p[1],P.dirt(p[0],p[2],_t9)+0.06);
     const B=simBit({p:p,v:[vx,vy,vz],w:[(h(13+k)-0.5)*22,(h(15+k)-0.5)*14,-(7+8*h(17+k))],q:q,dirt:P.dirt,r:k?0.045:0.035,face:k===1||h(19)<0.8}); bits.push({k:k,t0:t0,t1:t0+B.rest,B:B,done:false}); ev.push([t0,d=>d|(16<<k)]); ev.push([t0+B.rest,d=>d|(1024<<k)]); };
+  if(P.dmc>=0&&!out){   /* number 9: the model says what broke (beat.js dm: 0 whole, 1 plastics, 2 bars, 3 lever, 4 flat / wheel, 5 smoke): the picture shows that and nothing else, and the time it cost is in the hold */
+    ev.length=0; const k=P.dmc|0, tg=g?g.t:0.3;
+    if(k===1){ thr(0,tg); if(h(4)<0.7) thr(1,tg+0.12); }
+    else if(k===2){ const bb=clamp(4+Math.round(3*h(1)),4,7), sd=h(2)<0.5?1:0; ev.push([tg,d=>(d&~15)|bb|(sd?8:0)]); }
+    else if(k===3){ const sd=h(2)<0.5?1:0; ev.push([tg,d=>(d&~15)|2|(sd?8:0)]); ev.push([tg+0.02,d=>d|(h(3)<0.5?64:128)]); }
+    else if(k===4){ ev.push([tg,d=>d|(h(5)<0.5?4096:8192)]); }
+  } else {
   const pl=top(8,9), ba=top(16,16), ff=top(7,7), fw=top(17,21), rw=top(22,26), tail=top(6,6); let pe=null, pv=0; for(const [e,k] of [[pl,1.15],[ba,1.1],[ff,0.9],[fw,0.40],[g,0.42]]) if(e&&e.v*w*k>pv){ pv=e.v*w*k; pe=e; }
   const a=!(D&16)&&(out||pv>1.5+3.0*h(2)), b=!(D&32)&&(v(tail)>3.0+3.4*h(3)||(out&&P.sev>0.45)); if(a) thr(0,at(pe,late)); if(b&&(out||!a||h(4)<0.35)) thr(1,at(tail,late+0.2));
   if(!(D&768)){ if(v(fw)>5.2+5.5*h(5)||(out&&h(5)<0.8)) ev.push([at(fw,late),d=>d|256]); else if(v(rw)>3.8+4.0*h(6)) ev.push([at(rw,late),d=>d|512]); }
-  ev.sort((x,y)=>x[0]-y[0]); P.brk=ev.map(e=>[e[0],D=e[1](D)]); P.D0=D0|0; P.D1=D; P.bits=bits; P.smk=out?1:P.sev>0.5&&h(8)<0.15+0.5*P.sev?0.35+0.5*P.sev:0; const en=top(12,15); P.smkT=at(en,0.6); }
+  }
+  ev.sort((x,y)=>x[0]-y[0]); P.brk=ev.map(e=>[e[0],D=e[1](D)]); P.D0=D0|0; P.D1=D; P.bits=bits; P.smk=out?1:P.dmc>=0?(P.dmc===5?0.45+0.4*h(8):P.dmc===4?0.25:0):P.sev>0.5&&h(8)<0.15+0.5*P.sev?0.35+0.5*P.sev:0; const en=top(12,15); P.smkT=at(en,0.6); }
 /* what is broken at t */
 export function breakAt(P,t){ let D=P.D0; for(let i=0;i<P.brk.length&&P.brk[i][0]<=t;i++) D=P.brk[i][1]; return D; }
 /* a piece b of P.bits at t as a matrix in the world (column-major), its own size in it (a plate 22 x 26 cm, a fender's end 19 x 40 cm: r3d-riders.js looseAt) */
@@ -199,7 +207,7 @@ export function build(c){
   const rd=ck==="lowside"?-side:side;      /* the way the bike lies: a lowside bike drops on its inside, the rest on the side they slide to */
   const ts=SI.ts, slideEnd=SI.end, lat0=c.lat0||0, hw=c.hw||4, bl=c.kind==="out"?hw+1.5:hw-0.6, r=c.r||[0.5,0.5,0.5,0.5,0.5,0.5], w=0.8+0.4*sev;
   const latEnd=clamp(lat0+side*Math.min(SI.lm,0.9*ts),-bl,bl)-lat0;       /* the bike's lateral rest (the view clamps it to the dirt: a bike that will be ridden on stays on the track) */
-  const P={ck:ck,v0:v0,a:SI.a,lm:SI.lm,side:side,rd:rd,rdir:rdir,ts:ts,slideEnd:slideEnd,latEnd:latEnd,lat0:lat0,bl:bl,hw:hw,sev:sev,kc:kc,out:c.kind==="out",bk:c.bk||1,fxT:[1e9,1e9,1e9],gnd:c.gnd||FLAT,dirt:null,B:null,end:{roll:0,yaw:0},world:c.world||null,st0:c.st0||null,r:r,
+  const P={dmc:c.dmc!=null?c.dmc:-1,ck:ck,v0:v0,a:SI.a,lm:SI.lm,side:side,rd:rd,rdir:rdir,ts:ts,slideEnd:slideEnd,latEnd:latEnd,lat0:lat0,bl:bl,hw:hw,sev:sev,kc:kc,out:c.kind==="out",bk:c.bk||1,fxT:[1e9,1e9,1e9],gnd:c.gnd||FLAT,dirt:null,B:null,end:{roll:0,yaw:0},world:c.world||null,st0:c.st0||null,r:r,
     ready:false,rest:1e9,brk:[],bits:[],smk:0,smkT:0,rdd:0,rll:0,ex:0,ez:0,kh:c.kh==null?0.5:c.kh,Jr:null,S:null,wx:0,wz:0,wth:0};   /* (brief 100: he waits on the bike's LEFT, the side a rider mounts from, the kick lever is on the right; kh = a stable hash for how many kicks) */
   /* the bike: from how it is drawn now (its lean, pitch and heading) */
   P.dirt=dirtOf(P.gnd); { const F=BFALL[ck], q=new Float64Array(4), s0=P.st0, y0=s0?-s0.y:0, jt=k=>1+0.4*(r[k]-0.5), sc=0.85+0.3*sev; turnYZX(q,0,s0?s0.r:0,y0,s0?s0.p:0);
@@ -259,6 +267,8 @@ const breathOf=(i,KS,sev)=>KS.bre*(0.4+0.9*sev)*(i>1?1.25:1);
 function kTotal(n,KS,sev){ let k=KS.sw+KS.pre+KS.post; for(let i=0;i<n;i++){ k+=KS.prep+KS.drive; if(i<n-1) k+=KS.ret+breathOf(i+1,KS,sev); } return k; }
 /* how many strokes: one for about half of the falls, two for about a third, three or four for the rest; harder falls and long holds more (the stable hash, never Math.random) */
 let KFORCE=0; export function kickForce(n){ KFORCE=n|0; }   /* (a test rigs the number of strokes) */
+/* 2026-12-27 (the owner: "the kick start only once in a while"): most falls leave the engine running or it catches on its own at the first touch: he lifts the bike, swings on and goes. Only about a third of them (more of the hard ones; never a quick tip-over) stall it and ask for the kick. A stable number of the fall, not the one that counts the strokes */
+export function needsKick(kh,sev,ck){ if(KFORCE>0) return true; const x=(clamp(kh,0,1)*7919)%1; return x<(ck==="tip"?0.06:0.10+0.50*clamp(sev,0,1)); }
 export function nKicks(kh,sev,avail){ if(KFORCE>0) return KFORCE; const sc=0.72*clamp(kh,0,1)+0.14*clamp(sev,0,1)+0.14*clamp((avail-8)/30,0,1), n=sc<0.43?1:sc<0.71?2:sc<0.86?3:4; return n; }
 /* knots (s from the fall): t1 lie ends, t2 on his feet, t3 at the bike, t4 the bike is up (the swing over starts), tS astride, t5 the engine fires, t6 the riding pose takes over, t7 = the hold's end; down = the hold's length (remount) or Infinity (out: t1 lie ends, t2 up, t3 off the track) */
 export function layout(P,down,out){
@@ -272,8 +282,8 @@ export function layout(P,down,out){
     L.t1=rest+lie; L.t2=L.t1+rise; L.w0=L.t2; L.w1=L.t3=L.t2+walk; L.t4=L.t5=L.t6=L.t7=L.t3; L.end=1e9; }
   else {
     const pa=pathOf(P), dist=pa.len+0.4, walk0=pa.len<0.35?0.55:Math.max(0.75,dist/Math.max(st.sp,pa.len>4?1.7:0)), avail=down-rest, KS=KSTY[nm], tail=0.25, sev=P.sev;
-    let n=nKicks(P.kh,sev,avail); const minOther=st.lie*0.25+(st.rise+rx)*0.6+walk0*0.6+st.lift*0.6+tail*0.6;
-    while(n>1&&avail<minOther+kTotal(n,KS,sev)) n--;
+    let n=needsKick(P.kh,sev,P.ck)?nKicks(P.kh,sev,avail):0; const minOther=st.lie*0.25+(st.rise+rx)*0.6+walk0*0.6+st.lift*0.6+tail*0.6;
+    while(n>1&&avail<minOther+kTotal(n,KS,sev)) n--;   /* (n = 0: no kick: kTotal is the swing, the pause astride and the glance; the engine only blips) */
     const Kn=kTotal(n,KS,sev), need=st.lie+st.rise+rx+walk0+st.lift+Kn+tail;
     let lie=st.lie, rise=st.rise+rx, walk=walk0, lift=st.lift, tl=tail, pre=KS.pre, post=KS.post, k=1;
     let s1=0, s2=0;   /* (he stands a moment when he is up and looks for his bike; he looks it over before he bends down) */
@@ -291,9 +301,9 @@ export function layout(P,down,out){
     /* the strokes: kSt the prep starts, kDn the drive starts, kBt the lever hits the bottom, kRe the lever is back (the last one does not return: the engine fires) */
     let t=L.tS+L.pre; for(let i=0;i<4;i++){ if(i>=n){ L.kSt[i]=L.kDn[i]=L.kBt[i]=L.kRe[i]=1e9; continue; }
       if(i>0) t+=breathOf(i,KS,sev)*k; L.kSt[i]=t; L.kDn[i]=t+KS.prep*k; L.kBt[i]=L.kDn[i]+KS.drive*k; L.kRe[i]=L.kBt[i]+(i<n-1?KS.ret*k:0); t=L.kRe[i]; }
-    L.tf=L.kBt[n-1]+0.03*k; L.t5=L.tf; L.post=post*k; L.tPost=L.kBt[n-1]+L.post;
+    L.tf=n>0?L.kBt[n-1]+0.03*k:L.tS+L.pre+0.04*k; L.t5=L.tf; L.post=post*k; L.tPost=(n>0?L.kBt[n-1]:L.tf)+L.post;
     L.t7=down; L.t6=Math.max(L.tPost,down-tl*k); L.end=down;
-    L.kick={n:n,tb:L.kBt,td:L.kDn,tf:L.tf,t0:L.tS+L.pre,tr:L.t6,post:L.post,end:down};
+    L.kick=n>0?{n:n,tb:L.kBt,td:L.kDn,tf:L.tf,t0:L.tS+L.pre,tr:L.t6,post:L.post,end:down}:null;
   }
   P._lk=key; P._l=L; return L;
 }
@@ -306,8 +316,8 @@ function kickFill(P,L,t,r,b){
   const n=L.n, tS=L.tS, tf=L.tf, pk=Math.max(0.3,L.post), sw=sst(L.t4,tS,t); r.ksw=sw;
   let s=0, kh=0, kb=0, dr=0;
   r.kn=0; r.kfoot=0; r.kleft=0; r.kseat=0; r.kgl=0; r.kbl=0;   /* (the pooled sample object is shared by every fallen rider: nothing may be left over from another rider's phase) */
-  r.kf=sst(tS-0.05,tS+0.18,t);
-  { const a=tS+0.15, b=L.kSt[0]-0.15; if(b-a>0.7&&t>a&&t<b) kb=0.75*sst(a,a+0.4,t)*(1-sst(b-0.4,b,t))*(0.8+0.2*Math.sin((t-a)*3.3)); }   /* (2026-12-26: astride it he bends over the bars first: are they straight, are the levers there; and gets his breath) */
+  r.kf=n>0?sst(tS-0.05,tS+0.18,t):0; if(!n) r.kfoot=1;
+  { const a=tS+0.15, b=(n>0?L.kSt[0]:tf)-0.15; if(b-a>0.7&&t>a&&t<b) kb=0.75*sst(a,a+0.4,t)*(1-sst(b-0.4,b,t))*(0.8+0.2*Math.sin((t-a)*3.3)); }   /* (2026-12-26: astride it he bends over the bars first: are they straight, are the levers there; and gets his breath) */
   for(let i=0;i<n;i++){
     if(t>=L.kSt[i]&&t<L.kBt[i]){ r.kn=i+1;
       if(t<L.kDn[i]) kh=KUP*sst(L.kSt[i],L.kDn[i],t);
@@ -316,11 +326,11 @@ function kickFill(P,L,t,r,b){
     else if(i<n-1&&t>=L.kRe[i]&&t<L.kSt[i+1]){ const v=(t-L.kRe[i])/Math.max(0.05,L.kSt[i+1]-L.kRe[i]); kb=Math.sin(clamp(v,0,1)*PI); }
   }
   /* the engine fires at tf (the last stroke's bottom): the lever springs back, the boot goes to its peg, the left foot leaves the dirt, he sits down, tucks the lever in, glances back */
-  if(t>=L.kBt[n-1]){ const p=clamp((t-tf)/(pk-0.03),0,1); r.kn=t<tf+0.06?n:0;
-    s=t<tf?1:1-sst(tf,tf+0.16,t); kh=-KDN; dr=t<tf?1:Math.max(0,1-(t-tf)/0.2);
+  if(t>=(n>0?L.kBt[n-1]:tf)){ const p=clamp((t-tf)/(pk-0.03),0,1); r.kn=n>0&&t<tf+0.06?n:0;
+    s=n>0?(t<tf?1:1-sst(tf,tf+0.16,t)):0; kh=n>0?-KDN:0; dr=n>0?(t<tf?1:Math.max(0,1-(t-tf)/0.2)):0;
     r.kfoot=sst(0.15,0.45,p); r.kleft=sst(0.40,0.75,p); r.kseat=sst(0.22,0.70,p); r.kgl=sst(0.55,0.85,p);
-    r.kf=Math.min(r.kf,1-sst(0.30,0.60,p)); r.kbl=Math.max(Math.exp(-Math.pow((p-0.16)/0.07,2)),Math.exp(-Math.pow((p-0.34)/0.07,2)));
-    b.klean=-0.30*(1-sst(0.30,0.80,p))*sw; kh=-KDN*(1-r.kseat);
+    r.kf=n>0?Math.min(r.kf,1-sst(0.30,0.60,p)):0; r.kbl=Math.max(Math.exp(-Math.pow((p-0.16)/0.07,2)),Math.exp(-Math.pow((p-0.34)/0.07,2)));
+    b.klean=-0.30*(1-sst(0.30,0.80,p))*sw; kh=n>0?-KDN*(1-r.kseat):0; if(!n) r.kfoot=1;
     b.kroll=0.012*Math.sin((t-tf)*90)*Math.max(0,1-p/0.14); b.kpitch=0.014*r.kbl; }
   else b.klean=-0.30*sw;
   r.ks=s; r.kh=kh; r.kb=kb; b.kdip=0.022*dr; b.kpitch-=0.012*dr;

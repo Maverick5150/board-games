@@ -63,7 +63,7 @@ function place(E,x0,z0,o){ let best=null; const st=E.map(x0,z0,_o), sx=st.px, sz
 export function makeStory(P,CR,E){ const g=storySteps(P,CR,E); let r; do r=g.next(); while(!r.done); return r.value; }
 /* the same in steps, one a picture (the planning takes a few hundredths of a second on a small box): the first gives the story with its way up (St.L), the last one says that the rest is there (St.done), or null: no place for him, he walks off as he always did */
 export function* storySteps(P,CR,E){
-  const h=E.h, sev=P.sev, x=0.30*sev+0.70*h("kind")+({tip:-0.15,lowside:-0.08,highside:0.04,case:0.05,slam:0.05}[P.ck]||0), kind=E.force||(x>0.80?"down":x>0.56?"hurt":"push"), St={P,CR,E,kind,gy:E.gy,seg:[],men:[],room:[],bk:null,t0:0,b7:{},Jb:new Float64Array(NJ)}, Wd={gy:E.gy}, agg=E.agg||5;
+  const h=E.h, sev=P.sev, x=0.30*sev+0.70*h("kind")+({tip:-0.15,lowside:-0.08,highside:0.04,case:0.05,slam:0.05}[P.ck]||0), inj=E.inj&&E.inj.out?E.inj.sev|0:0, kind=E.force||(inj>=3||x>0.80?"down":x>0.56||inj>=2?"hurt":"push"), St={P,CR,E,kind,hurt:inj>=3,gy:E.gy,seg:[],men:[],room:[],bk:null,t0:0,b7:{},Jb:new Float64Array(NJ)}, Wd={gy:E.gy}, agg=E.agg||5;
   const Qn=()=>({world:Wd,G:null,W:null}), stance=(x,z,hd)=>({x,z,h:hd,f:[-1,1].map(s=>{ const X=x-Math.sin(hd)*0.125*s, Z=z+Math.cos(hd)*0.125*s; return [X,E.gy(X,Z)+0.09,Z,hd+0.09*s]; }),br:2.2+0.5*h("br"),ph:6*h("ph"),lk:16+14*h("lk"),t0:0}), gOf=F=>({st:[F.x,F.z,F.h],feet:F.f.map(f=>[f[0],f[1],f[2]]),fh:F.f.map(f=>f[3]),fe:F.f.map(f=>f[3])}), endOf=F=>({f:F.f.map(f=>[f[0],f[2]]),h:F.h});
   const add=(t0,t1,run)=>{ St.seg.push({t0,t1,run}); return t1; };
   const lastFeet=W=>[0,1].map(f=>{ const s=W.sw.filter(q=>q[0]===f).pop(); return [s[1],s[2],s[3],s[4]]; });
@@ -76,7 +76,7 @@ export function* storySteps(P,CR,E){
     const cx=(end.f[0][0]+end.f[1][0])/2, cz=(end.f[0][1]+end.f[1][1])/2, F=stance(cx,cz,end.h); F.f=end.f.map((f,i)=>[f[0],E.gy(f[0],f[1])+0.09,f[1],end.h+(i?0.09:-0.09)]); Q.G=gOf(F); planWalk(Q,[[cx,cz],[cx+0.01,cz]],end,{t0:t0-3,t1:t0-2,step:0.5,jog:0,hurt:{arm:0,leg:0}}); planLift(Q,bm,t0,tv,zl); const lf=lastFeet(Q.W); return {Q,F,feet:lf,t0,tv}; };
   /* the bike's way off: from where it stands at t0 (a matrix) to its place */
   const pushB=(m0,t0,G)=>{ const x0=m0[12], z0=m0[14], h0=Math.atan2(m0[2],m0[0]), h1=G.th+G.sd*(G.hd||1.0), K=curve(x0,z0,h0,G.x,G.z,h1), T=K.len/0.92+0.9; St.push={K,t0,t1:t0+T}; return St.push; };
-  if(kind==="push"){ St.L=CR.layout(P,P.rest+8.6+3*sev,false); St.tA=St.L.t4; } else { const L0=CR.layout(P,1e9,true), L=St.L=Object.assign({},L0); if(kind==="down"){ L.t1=P.rest+20+14*h("tu"); L.t2=L.t1+3.3+(P.rx||0); L.t3=L.w1=L.t2+99; } St.tA=L.t2; }
+  if(kind==="push"){ St.L=CR.layout(P,P.rest+8.6+3*sev,false); St.tA=St.L.t4; } else { const L0=CR.layout(P,1e9,true), L=St.L=Object.assign({},L0); if(kind==="down"){ L.t1=P.rest+(inj>=3?44+8*(inj-3)+18*h("tu"):20+14*h("tu")); L.t2=L.t1+3.3+(P.rx||0); L.t3=L.w1=L.t2+99; } St.tA=L.t2; }
   yield St;
   const spotB=place(E,P.slideEnd,P.latEnd,{off:[1.9,2.3,2.8,1.6],ds:[2.2,3.2,4.4,6,1.4],d0:2.6})||place(E,P.slideEnd,P.latEnd,{off:[1.7,2.4],ds:[3,8,12,-4],d0:3,any:1});
   if(!spotB) return null;   /* (nowhere to go: the old way) */
@@ -161,4 +161,5 @@ export function menOf(St,t,put){ if(!St.done) return; const E=St.E; for(let k=0;
     else { let i=0; while(i<W.length-1&&t>=W[i+1].t) i++; const a=W[i], n=W[i+1], t0=Math.max(a.t,a.till||a.t); if(n&&t>t0){ const d=Math.hypot(n.x-a.x,n.z-a.z), u=clamp((t-t0)/Math.max(0.05,n.t-t0),0,1), e=n.act||a.act?0.5*u+0.5*u*u*(3-2*u):u; x=lerp(a.x,n.x,e); z=lerp(a.z,n.z,e); v=d<0.05?0:d/Math.max(0.05,n.t-t0); h=v>0.1?Math.atan2(n.z-a.z,n.x-a.x):0; for(let q=1;q<=i;q++) g+=Math.hypot(W[q].x-W[q-1].x,W[q].z-W[q-1].z); g+=d*e; act=v>0.1?"go":(a.act||"stand"); if(v<=0.1&&a.lx) h=Math.atan2(a.lz-z,a.lx-x); }
       else { x=a.x; z=a.z; act=a.act||"stand"; since=t-a.t; if(act==="flag"){ const q=E.map(M.end.dd,-E.lat0,_n); h=Math.atan2(q.pz-z,q.px-x); } else h=Math.atan2(a.lz-z,a.lx-x); } }
     put(M,M.col,x,E.gy(x,z),z,h,v,g,since,act,M.ph,t); } }
+export {stanceAt};   /* (number 15: the interview stage poses a standing man with it) */
 export const _poses={ST,KNEES,KNEES2,HIPS,HIPS2,HEAD,HEAD2,GOG,GOG2,UP,DOWN,KB,KF,LOW,SIT,SIT2,SIT3,SIT4,SITB,FLAT,SQUAT,SQUAT2,holdP};

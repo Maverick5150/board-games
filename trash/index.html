@@ -191,6 +191,8 @@
   .tr-seat.is-first .tr-hd .bg-token{box-shadow:0 0 0 2px var(--gold-200),0 0 0 4px rgba(3,22,13,.9)}
   .tr-lbl{position:absolute; z-index:2; transform:translateX(-50%); font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-100); white-space:nowrap; pointer-events:none; max-width:12rem; overflow:hidden; text-overflow:ellipsis}
   .tr-table.is-nolbl .tr-lbl{display:none}
+  html[data-tv] .tr-go{font-size:var(--fs-sm); padding-inline:.5rem; white-space:normal; line-height:1.1}   /* "Draw from the stock" fits two lines instead of being cut */
+  html[data-tv] .tr-lbl{letter-spacing:0; text-transform:none; font-weight:700}   /* 16 px: mixed case, so "Stock / Jamie holds / Discard" stay apart */
   .tr-stock-n{position:absolute; z-index:30; transform:translate(-50%,-50%); min-width:1.8rem; padding:.02rem .5rem; border-radius:var(--r-pill); text-align:center; background:rgba(3,14,9,.9); box-shadow:0 0 0 1.5px var(--tr-gold);
     font:400 var(--fs-lg)/1.15 var(--font-display); font-variant-numeric:tabular-nums; color:var(--tr-gold); pointer-events:none}
   .tr-banner{position:absolute; z-index:6; display:grid; justify-items:center; gap:.05rem; width:max-content; max-width:92%; padding:.25rem 1rem .3rem; transform:translate(-50%,-50%); border-radius:var(--r-lg);

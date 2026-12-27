@@ -370,6 +370,8 @@ function deadlock(G,tied,ev){
   log(G,names(G,tied)+" tie with their last cards: "+n+" cards are set aside.","tie");
   return endBattle(G,-1,ev);
 }
+/* race realism, second pass: a race made with tm.rc.r2 gives the holeshot to the rider who is really first into turn 1 (racecraft.js holeshot); any other race: the winner of the table */
+function hsOf(G,w){ var C=G.tm&&G.tm.rc; return C&&C.r2&&MX.Craft?MX.Craft.holeshot(G,w):w; }
 function win(G,w,ev,fought){
   var war=G.warN>0, pot=G.tb.map(function(e){ return e.c; }), kit=0;
   if(war&&G.kitty.length){ kit=G.kitty.length; G.kitty.forEach(function(c){ pot.push(c); }); G.kitty=[]; ev.push({e:"kitty",s:w,n:kit}); }
@@ -378,7 +380,7 @@ function win(G,w,ev,fought){
   G.st.won[w]++; if(G.warN>G.st.chain) G.st.chain=G.warN; if(pot.length>G.st.pot) G.st.pot=pot.length;
   G.last={b:G.battle+1,w:w,n:pot.length,war:G.warN,how:"win",c:G.cur[w]};
   ev.push({e:"win",s:w,n:pot.length,war:G.warN,c:G.cur[w]});
-  if(G.hs<0){ G.hs=w; ev.push({e:"holeshot",s:w,b:G.battle+1}); log(G,"Holeshot: "+nm(G,w)+"!","holeshot"); }
+  if(G.hs<0){ var hw=hsOf(G,w); G.hs=hw; ev.push({e:"holeshot",s:hw,b:G.battle+1}); log(G,"Holeshot: "+nm(G,hw)+"!","holeshot"); }
   else log(G,nm(G,w)+(war?" wins the war":" wins")+" with "+shortName(G.cur[w])+(isWild(G,G.cur[w])?" (wild)":"")+" and takes "+pot.length+" cards.",war?"war":"win");
   G.tb=[];
   if(fought&&G.warN>=2) crash(G,w,ev);
@@ -498,7 +500,7 @@ function winnersOfSeats(G,seats){ var best=-1, w=[]; seats.forEach(function(s){ 
 function takePot(G,w,pot,depth,tab,ti,ev){
   if(depth>0&&G.kitty.length){ G.kitty.forEach(function(c){ pot.push(c); }); ev.push({e:"kitty",s:w,n:G.kitty.length}); G.kitty=[]; }
   shuffle(G,pot); pot.forEach(function(c){ G.r[w].pk.push(c); });
-  G.st.won[w]++; if(G.hs<0){ G.hs=w; ev.push({e:"holeshot",s:w,b:G.battle+1}); log(G,"Holeshot: "+nm(G,w)+"!","holeshot"); }
+  G.st.won[w]++; if(G.hs<0){ var hw=hsOf(G,w); G.hs=hw; ev.push({e:"holeshot",s:hw,b:G.battle+1}); log(G,"Holeshot: "+nm(G,hw)+"!","holeshot"); }
   if(depth>G.st.chain) G.st.chain=depth; if(pot.length>G.st.pot) G.st.pot=pot.length;
   tab.win=w; tab.war=depth; tab.n=pot.length; tab.wc=G.cur[w];
   ev.push({e:"win",s:w,n:pot.length,war:depth,c:G.cur[w],tab:ti});
@@ -555,7 +557,9 @@ var FEW_W=[0.12,0.3,0.3,0.5,0.5,0.5,0.8,0.8,0.8,0.8];
 function fewWeight(G,s,k){ var p=G.r[s]; return (k<FEW_W.length?FEW_W[k]:1)*(p.crashes>0?0.04:1)*(G.o.real&&p.rt!=null?1.25-0.65*p.rt:1); }
 function fallNow(G,s,kind,depth,by,ti,v,ev,cz){
   var p=G.r[s], e={e:"crash",s:s,kind:kind,depth:depth,by:by,tab:ti}, c={s:s,kind:kind,depth:depth,by:by,tab:ti,v:v}; p.crashes++; G.st.crashes++; if(by<0) e.solo=1; ev.push(e);
-  if(cz){ e.why=c.why=cz.why; e.o=c.o=cz.o; c.xf=cz.xf; c.xs=cz.xs; if(cz.o>=0) delete e.solo; }
+  if(cz){ e.why=c.why=cz.why; e.o=c.o=cz.o; c.xf=cz.xf; c.xs=cz.xs; if(cz.o>=0) delete e.solo;
+    if(cz.dl&&G.tm.ro&&MX.Rough){ e.dl=c.dl=cz.dl; var Bm=BM(), S1=Bm.winAt(G.tm,G.tm.k+1);   /* number 10: a take-out (rough.js): the record, with its gesture */
+      if(cz.dl===1) MX.Rough.note(G,"take",cz.o,s,1,S1,Bm.xAt(G,cz.o,S1)); else { var LL=G.tm.ro.L; for(var li=LL.length-1;li>=0;li--) if(LL[li][1]==="take"&&LL[li][2]===s&&LL[li][3]===cz.o){ LL[li][4]=2; break; } } } }
   G.lap.cr.push(c);
   var om=by>=0?by:cz&&cz.why==="contact"&&cz.o>=0?cz.o:-1; if(om>=0&&G.tm.rv) (G.tm.rf||(G.tm.rf=[])).push([G.battle+1,s,om,kind==="out"?1:0]);   /* (brief 95 B: who went down fighting whom, for the rivalries: rivals.js falls; since every fall has a reason (brief 98) that is a contact with a rider who really is beside him) */
   if(kind==="out"){ p.outN=p.pk.length; p.pk.forEach(function(c){ G.aside.push(c); }); p.pk=[]; p.out=true; p.outAt=G.battle+1; p.dnf={lap:G.battle+1,why:"crash"}; }
@@ -600,21 +604,33 @@ function whyRun(G,ev){
     if(p[2]>x+v*(dH-60)){ keep.push(p); return; }
     var why=p[1], o=p[4];
     if(why==="contact"&&o>=0){ var t=S+(p[3]-x)/v, xo=B.xAt(G,o,Math.min(S,t)), vo=(B.xAt(G,o,S)-B.xAt(G,o,S-800))/800, d=p[3]-(t>S?xo+vo*(t-S):xo); d-=U*Math.round(d/U); if(B.stateAt(G,o,Math.min(S,t))!=="run"||Math.abs(d/v)>650){ why="hot"; o=-1; } }   /* (the two have come apart meanwhile: he went into the turn too fast) */
-    if(e){ e[4]=b; e[5]=why; } fallNow(G,s,p[5]?"out":"remount",0,-1,-1,p[6],ev,{why:why,o:o,xs:p[2],xf:p[3]}); });
+    if(e){ e[4]=b; e[5]=why; } fallNow(G,s,p[5]?"out":"remount",0,-1,-1,p[6],ev,{why:why,o:o,xs:p[2],xf:p[3],dl:why==="contact"&&o>=0?(p[9]|0):0}); });
   tm.pf=keep; }
 function whyFall(G,ev){
   whyRun(G,ev);
-  var B=BM(), C=CZ(), F=B.FEW, tm=G.tm, b=G.battle+1, e=B.fallDue(G,b); if(!e||b<3) return;
+  var B=BM(), C=CZ(), F=B.FEW, tm=G.tm, b=G.battle+1, e=B.fallDue(G,b), RT=tm.ro&&tm.ro.tk&&!tm.ro.tk.done?tm.ro.tk:null; if(b<3||(!e&&!RT)) return;   /* (number 10: RT = the take-out this race has planned, rough.js) */
   var S=B.winAt(tm,tm.k+1), dH=B.winLen(tm,b), U=C.U, run=[], X={}, V={}, s, AR=F.ARM*dH, pf=tm.pf||(tm.pf=[]); if(tm.flag!=null) return; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin&&B.stateAt(G,s,S)==="run"&&B.stateAt(G,s,S-1500)==="run"&&!G.lap.cr.some(function(c){ return c.s===s; })&&!pf.some(function(p){ return p[0]===s||p[4]===s; })) run.push(s);
   if(run.length<3) return;
   run.forEach(function(x){ X[x]=B.xAt(G,x,S); V[x]=Math.max(1e-9,(X[x]-B.xAt(G,x,S-800))/800); });
   var ord=fewOrder(G,run), W={}; ord.forEach(function(x,k){ W[x]=fewWeight(G,x,k); });
   function pick(L,salt){ var sum=0, i; L.forEach(function(q){ sum+=q.w; }); var u=B.hu(G.cs,b,e[0],salt)*sum; for(i=0;i<L.length;i++){ u-=L[i].w; if(u<0||i===L.length-1) return L[i]; } return null; }
-  function down(q,e1,cz){ e1[4]=b; e1[5]=cz.why; pf.push([q,cz.why,Math.round(cz.xs),Math.round(cz.xf),cz.o,e1[1]?1:0,e1[2],tm.fp.indexOf(e1),b]); }
+  function down(q,e1,cz){ e1[4]=b; e1[5]=cz.why; pf.push([q,cz.why,Math.round(cz.xs),Math.round(cz.xf),cz.o,e1[1]?1:0,e1[2],tm.fp.indexOf(e1),b,cz.dl|0]); }
   /* where rider x is at t (ms): the past as ridden, the next hand at his speed now */
   function at(x,t){ return t<=S?B.xAt(G,x,t):X[x]+V[x]*(t-S); }
   function mates(x,p){ var t=p[1]<=X[x]?B.timeAt(G,x,p[1]/U):S+(p[1]-X[x])/V[x]; if(t==null) return null; var best=null, nk=tm.ser==="mx"?0.7:1;   /* (outdoors they ride half as fast again: the same metres are fewer ms) */
     run.forEach(function(o){ if(o===x||B.stateAt(G,o,t)!=="run") return; var d=(p[1]-at(o,t)); d-=U*Math.round(d/U); d/=V[x]; if(d>F.NA*nk||d<-F.NB*nk) return; if(!best||Math.abs(d+60)<Math.abs(best.d+60)) best={o:o,d:d,t:t}; }); return best; }
+  /* number 10 (rough.js): the planned take-out: when the two really are side by side in a turn (the same places and the same closeness as any fall in a fight) the one who has had enough puts the other down; now and then he goes down too. It is a fall like any other
+     (a reason: contact; its own plan entry), marked dl = 1 (the one who was taken out) / 2 (the one who did it, down as well). Only inside its window; never forced. */
+  if(RT){ if(b>RT.to) RT.done=2; else if(b>=RT.from&&run.indexOf(RT.a)>=0&&run.indexOf(RT.v)>=0){
+    var hit=null; [[RT.v,RT.a],[RT.a,RT.v]].some(function(pr){ return whyAt(G,pr[0],1<<C.IX.contact,S,X[pr[0]],V[pr[0]],AR+80,AR+dH-80,b,C).some(function(p){ var m=mates(pr[0],p); if(!m||m.o!==pr[1]) return false; hit={s:pr[0],p:p,m:m}; return true; }); });
+    if(hit) RT.h=(RT.h|0)+1;
+    if(hit&&B.hu(G.cs,b,RT.v,505)<MX.Rough.K.tkp){
+      var e1=[b,RT.out,RT.hard,0,0,"",1,1], e2=[b,0,Math.round(80*RT.hard)/100,0,0,"",1,1], xv, xa;
+      if(hit.s===RT.v){ xv=[hit.p[0],hit.p[1]]; var fa=at(RT.a,hit.m.t); xa=[fa+(hit.p[0]-hit.p[1])*1.06,fa]; } else { xa=[hit.p[0],hit.p[1]]; var fv=at(RT.v,hit.m.t); xv=[fv+(hit.p[0]-hit.p[1])*1.06,fv]; }
+      tm.fp.push(e1); RT.done=1; down(RT.v,e1,{why:"contact",o:RT.a,xs:xv[0],xf:xv[1],dl:1});
+      if(B.hu(G.cs,b,RT.a,506)<MX.Rough.K.both){ tm.fp.push(e2); down(RT.a,e2,{why:"contact",o:RT.v,xs:xa[0],xf:xa[1],dl:2}); }
+      return; } } }
+  if(!e) return;
   var fight=!e[3]&&(!!e[6]||B.hu(G.cs,e[0],8,337)<F.CT);
   if(fight){   /* a fall in a fight: two riders side by side */
     var L=[]; run.forEach(function(x){ whyAt(G,x,1<<C.IX.contact,S,X[x],V[x],AR+80,AR+dH-80,b,C).some(function(p){ var m=mates(x,p); if(!m) return false; var cl=1.2-Math.abs(m.d+60)/430; L.push({s:x,w:W[x]*cl*cl,p:p,m:m}); return true; }); });   /* (the nearer the two, the likelier) */
