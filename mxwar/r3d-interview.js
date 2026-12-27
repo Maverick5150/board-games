@@ -49,15 +49,16 @@ export function createInterview(env){
   I.pose=function(st,dt,level,talking,toneIn,ask){ if(!I.on) return; t+=dt;
     I.level+=(clamp(level||0,0,1)-I.level)*Math.min(1,dt*18); I.talk+=((talking?1:0)-I.talk)*Math.min(1,dt*6); I.ask+=((ask?1:0)-I.ask)*Math.min(1,dt*(ask?3.2:2.6)); if(toneIn!=null) tone=toneIn|0;
     /* a gesture every few seconds while he talks, none while he listens; between them he looks at the reporter */
-    if(!cur){ if(I.talk>0.5&&t>=nextG){ const L=BY_TONE[tone]||BY_TONE[0], g=GE[L[gi%L.length]]; gi=(gi*7+3+((hash(spec.id+"|"+Math.floor(t))>>>3)%5))>>>0; cur=g; curT=0; curD=g[2]; ges.k=g[0]; ges.t=0; flip=g[3]||1; } }
+    if(I.ask>0.3&&cur){ cur=null; ges.k=G_LOOK; ges.t=0; ges.e=0; nextG=t+1.2; }
+    if(!cur){ if(I.talk>0.5&&I.ask<0.3&&t>=nextG){ const L=BY_TONE[tone]||BY_TONE[0]; let g=GE[L[gi%L.length]]; if(!I.isWide&&g[0]!==26&&g[0]!==27&&g[0]!==5&&g[0]!==4) g=GE.nod;   /* the close shot keeps 8 % above the helmet: nothing goes up (a raised fist only in the wide shot, after a win) */ gi=(gi*7+3+((hash(spec.id+"|"+Math.floor(t))>>>3)%5))>>>0; cur=g; curT=0; curD=g[2]; ges.k=g[0]; ges.t=0; flip=g[3]||1; } }
     if(cur){ curT+=dt; ges.t=curT; const u=curT/curD; ges.e=u<0.18?sst(0,0.18,u):1-sst(0.72,1,u); if(curT>=curD){ cur=null; nextG=t+1.6+((hash(spec.id+"|n"+Math.floor(t))>>>4)%30)/10; ges.k=G_LOOK; ges.t=0; ges.e=0; } }
     else { ges.k=G_LOOK; ges.t+=dt; const tg=I.ask>0.3?0.78:0.62, d=tg-ges.e; ges.e+=clamp(d,-dt*1.1,dt*1.1); }
     ges.s=-camSide*(spec.look!=null?spec.look:1)*(I.ask>0.3?1.0:0.6);
     st.v=0; st.vw=0; st.acc=0; st.k=0; st.stand=0; st.crouch=0; st.lean=0; st.pitch=0; st.air=false; st.gate=false; st.trk=null; st.kk=0; st.J=null; st.body=null; st.hide=false; st.slo=0; st.whoop=0; st.tl=null; st.rev=0;
     st.dab=dabS*0.95; st.throttle=0; st.slip=0; st.roost=0; st.spinF=0; st.spinR=0; st.compF=0.012; st.compR=0.016; st.mud=spec.mud!=null?spec.mud:0.62; st.lodD=1; st.lodCut=true; st.ges=ges; st.toOK=false; };
   /* ---------------- the cameras ---------------- */
-  I.camera=function(shot,u){ if(!I.on) return null; const sp=spec, wide=shot==="wide", dist=(wide?3.9:2.75)-0.10*clamp(u||0,0,1), cx=sp.cx, cz=sp.cz, sw=t;
-    const hy=sp.y+(wide?0.95:1.25), eyeH=sp.y+(wide?0.80:1.42);
+  I.camera=function(shot,u){ if(!I.on) return null; const sp=spec, wide=shot==="wide"; I.isWide=wide; const  dist=(wide?3.9:2.75)-0.10*clamp(u||0,0,1), cx=sp.cx, cz=sp.cz, sw=t;
+    const hy=sp.y+(wide?0.95:1.36), eyeH=sp.y+(wide?0.80:1.46);
     /* a very small handheld sway: a few millimetres and a tenth of a degree, two slow waves each */
     const sx=0.006*Math.sin(sw*1.31)+0.004*Math.sin(sw*2.9+1), sy=0.005*Math.sin(sw*1.07+2)+0.003*Math.sin(sw*2.3), lx=0.007*Math.sin(sw*0.9+0.5), ly=0.005*Math.sin(sw*1.6);
     const off=wide?0:0.80, ox=-cz*off, oz=cx*off;   /* the close shot: he stands in the right third, the reporter's arm comes in from the lower right corner */

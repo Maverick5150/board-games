@@ -242,8 +242,8 @@ function question(G,key,m,o,seed,wantRole,other,ctx){
     var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return; if(!usesL&&un&&q.tags.indexOf("nn")<0&&false) return;
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
-    var text=units.join(" "), age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
-  if(!best) return null; if(best.age<K.fresh){ if(wantRole==='A') return null; ctx.repeats++; }   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
+    var text=units.join(" "); if(KEPT&&KEPT.asked&&KEPT.asked[text]) return; var age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
+  if(!best) return null; if(best.age<K.fresh) return null;   /* never the same question again inside the window: the host asks something else, or nothing */   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ if(KEPT){ (KEPT.asked||(KEPT.asked={}))[best.text]=1; } return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
 }
 /* what the add-on sentences are for a fact (all of them true by the memory's own tests) */
 function addOns(m,key,tries){
@@ -277,6 +277,7 @@ function talk(G,m,voice,o,ctx){
     var f=chosen[i], qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb";
     if(qk===prevQ&&i>0) continue;   /* the same kind of question twice in a row: not told */
     var wr=(i>0&&(hashS(seed+"|who"+i)&3)===0)?"A":"C", q=question(G,qk,m,o,seed+"|q"+i,wr,f.other,ctx)||(wr==="A"?question(G,qk,m,o,seed+"|q"+i,"C",f.other,ctx):null)||(f.other!=null?question(G,qk,m,o,seed+"|q"+i+"x","C",null,ctx):null);
+    if(!q) continue;   /* no fresh question for this fact: it is not told (an answer with no question would be odd) */
     var ans=answer(G,f.key,voice,o,seed+"|a"+f.key,ctx,{two:(hashS(seed+"|t"+i)%3)!==0,add:addOns(m,f.key,tries)}); if(!ans) continue;
     if(ms+ans.ms+(q?q.ms:0)>LIM&&kept.length) break;
     if(q){ steps.push(q); ms+=q.ms; prevQ=qk; }
@@ -300,7 +301,7 @@ function captionOf(G,m,c){
 /* ---------------- who is interviewed ---------------- */
 function teamOf(G,id){ var R=G.riders&&G.riders[id]; return R?(R.bike||R.team||""):""; }
 function plan(G,o){
-  o=o||{}; var Kp=KEPT; if(!Kp) return []; if(Kp.plans&&!o.fresh) return Kp.plans;
+  o=o||{}; var Kp=KEPT; if(!Kp) return []; if(Kp.plans&&!o.fresh) return Kp.plans; Kp.asked={};
   var R=Kp.R, out=[], S=store(), ctx=newCtx(o);
   try{
     var T=TM(), rows=T.standings(R), winner=rows[0].s;
