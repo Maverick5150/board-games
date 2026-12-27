@@ -6,7 +6,9 @@
      on the deck beside the second's block: a man of the winner's team, filming him with his phone;
      below the stage's front corners, two of each other team in their team's colours (the second's on the left, the third's on the right): one claps, one films, one has his arms up, one points at his man.
    P.frame(t) once a frame (t: seconds since the podium began); P.mesh (its geometry goes with the stage's: r3d-podium.js disposes it; its material is put in the stage's list). Nothing allocated per frame;
-   no Math.random (seeded by the round). */
+   no Math.random (seeded by the round).
+   PAID FOR HERE: while the podium is on, the track crew (r3d-crew.js: the marshals at their posts, two to four of them in the podium's picture, behind the stage, and their far pictures) is taken out of
+   the picture (render layer 30) and put back by P.restore() when the podium goes: their draw call (or two) for this one, 2 300 to 4 600 of these 6 800 triangles on the TV. */
 import {createIvCrew,dress,lin} from "./r3d-iv-crew.js";
 import {fitLook} from "./r3d-crew-body.js";
 const PI=Math.PI, DECK=0.30;
@@ -44,4 +46,6 @@ export function podiumCrew(grp,sp,lo,gl,seed){
       p.aP=E(p.aP,aP,k6*1.6); p.aA=E(p.aA,aA,k6*1.6); p.aE=E(p.aE,aE,k6*1.6); p.aT=E(p.aT,aT,k6); p.bP=E(p.bP,bP,k6*1.6); p.bA=E(p.bA,bA,k6*1.6); p.bE=E(p.bE,bE,k6*1.6); p.bT=E(p.bT,bT,k6);
       p.lean=E(p.lean,lean,k6); p.tw=E(p.tw,tw,dt*3); p.hy=E(p.hy,hyT,dt*3.5); p.hp=E(p.hp,hpT,dt*3); }
     C.frame(t); }
-  frame(0,1); return {mesh:C.mesh,frame,people:M}; }
+  const OFF=[]; { const sc=grp.parent; if(sc) for(const nm of ["mx-crew","mx-crew-cards"]){ const o=sc.getObjectByName(nm); if(o&&o!==C.mesh){ OFF.push([o,o.layers.mask]); o.layers.set(30); } } }
+  function restore(){ for(const [o,m] of OFF) o.layers.mask=m; OFF.length=0; }
+  frame(0,1); return {mesh:C.mesh,frame,restore,people:M}; }

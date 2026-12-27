@@ -2,6 +2,8 @@
    by the model. r3d-crew.js live() asks act(p, tw, dt, st, d) every frame for a man or a woman who stands about (the marshals, security, the medics, the team people at the gate; not the flaggers,
    the photographers or anybody at work, walking or helping): null, he stands as before (his own way of standing about, r3d-crew.js pv); else the pose of his arms, his lean and his crouch for this
    frame (one object, reused), and what he holds (p.item: 14 a phone, 15 a radio, r3d-crew-body.js). st: the nearest rider (r3d-crew.js), d: how far he is.
+   F: where the crew's far pictures begin (r3d-crew.js FAR: 20 m, 25 m on the better screens). A man who has a picture of himself (p.cd) does nothing from 3 m before it on, so that he can turn
+   into it as before: an act seen from further away would keep him a whole figure there, and the TV pays for every one of those.
    Each one has an act of his own (p.ac), chosen once from his kind and his way of standing about, so that two neighbours (who never stand alike) never act alike either:
      1 film: the phone up, its screen to his eyes, while a rider is within 32 m (his chest turns with the rider); between the riders he looks down at it, then puts it away a while;
      2 point: a rider coming within 30 m: his arm out at him for two and a half seconds, the other hand on his hip;
@@ -16,9 +18,10 @@ const ACTS={crew:[1,2,3,5,4,1],sec:[4,2,4,5,2,4],med:[4,3,5,2,4,3],usher:[4,2,1,
 const PHONE=14, RADIO=15;
 function set(aP,aA,aE,aT,bP,bA,bE,bT,lean,cr){ O.aP=aP; O.aA=aA; O.aE=aE; O.aT=aT; O.bP=bP; O.bA=bA; O.bE=bE; O.bT=bT; O.lean=lean; O.cr=cr; return O; }
 function init(p){ const L=ACTS[p.fc?"team":p.k]; p.ac=L&&(p.item|0)===0?L[(p.pv|0)%L.length]:0; const h=Math.sin((p.x0||p.x||0)*12.9898+(p.z0||p.z||0)*78.233)*43758.5453; p.acH=h-Math.floor(h); p.acT=-99; p.acA=0; }
-export function act(p,tw,dt,st,d){
+export function act(p,tw,dt,st,d,F){
   if(p.ac===undefined) init(p);
   const k=p.ac; if(!k) return null;
+  if(p.cd>=0&&F&&(p.dh||0)>F-3){ if(p.item===PHONE) p.item=0; return null; }
   const rider=!!(st&&!st.crash&&st.visible!==false), seen=rider?wrap(Math.atan2(st.z-p.z,st.x-p.x)-p.th):0, mov=rider&&(st.v||0)>3;
   if(k===1){ p.item=PHONE;
     if(rider&&d<32){ p.tw=E(p.tw,clamp(seen*0.75,-0.85,0.85),dt*4); const s=0.02*Math.sin(tw*1.7+p.acH*9);   /* (filming: the phone up before his eyes, a little unsteady) */

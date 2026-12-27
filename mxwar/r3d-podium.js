@@ -201,7 +201,7 @@ export function createPodium(o){
       try{ S.PC=podiumCrew(grp,sp,lo,gl,res.ri|0); S.mats.push(S.PC.mesh.material); }catch(e){ S.PC=null; }
       pose(0); return 7200;
     }catch(e){ if(GL.console) console.warn("mxwar: the podium",e); hide(); return 0; } }
-  function hide(){ if(!S) return; try{ V.scene&&V.scene.remove(S.grp); S.grp.traverse(x=>{ if(x.geometry) x.geometry.dispose(); }); S.mats.forEach(m=>m.dispose()); S.map.dispose(); }catch(e){} if(S.cut&&CAMS&&CAMS.pickShot) try{ CAMS.pickShot(true); }catch(e){} S=null; }
+  function hide(){ if(!S) return; try{ if(S.PC) S.PC.restore(); }catch(e){} try{ V.scene&&V.scene.remove(S.grp); S.grp.traverse(x=>{ if(x.geometry) x.geometry.dispose(); }); S.mats.forEach(m=>m.dispose()); S.map.dispose(); }catch(e){} if(S.cut&&CAMS&&CAMS.pickShot) try{ CAMS.pickShot(true); }catch(e){} S=null; }
 
   /* ---------------- the arms: what each man does, second by second (pitch: 0 hanging, PI/2 forward, PI up; abduction: out to his side; elbow: bent forward) ---------------- */
   const ARM=[[0,0,0],[0,0,0]];
