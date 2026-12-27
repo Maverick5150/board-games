@@ -160,6 +160,7 @@ export function createLook(renderer,opts){
   function autoTier(){ return TV?"stick":(LO||WEAK)?"low":MOBILE?"medium":"high"; }
   function setFlags(f){
     const was=Object.assign({},F); Object.assign(F,f||{});
+    if(!L.softBg){ F.dof=false; F.motionBlur=0; F.grain=0; }   /* (N3, 2026-12-27, the CEO: "things are getting a little blurry at times... crystal clear"): no depth of field, no motion blur and no film grain on anything a viewer looks at; L.softBg=true is for a portrait that wants a soft background */
     /* the shadow map: its size and its filter */
     if(sun.shadow.mapSize.x!==F.shadowRes){ sun.shadow.mapSize.set(F.shadowRes,F.shadowRes); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } shHalf=0; }
     const st=F.softShadow?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
@@ -327,12 +328,12 @@ export function createLook(renderer,opts){
     feet.sync(L._world); feet.show(true); feet.update(cam);
     if(on){ shade.world(L._world,LC,0.7); const b=shade.things(L._world); if(b) scene.add(b); shade.update(RD,cam,viewH,L._world.crew); shade.floor(plain?0:renderer.toneMappingExposure||1); shade.show(true); } else shade.show(false);
     if(RD&&RD.M&&RD.M.shadow) RD.M.shadow.visible=!on;
-    glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.028:0.012,(nPic*37)%251,(nPic*91)%239);
+    glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,L.softBg?(venueNight?0.028:0.012):0,(nPic*37)%251,(nPic*91)%239);
       { const e=cam.matrixWorld.elements, ty=Math.tan((cam.fov||50)*Math.PI/360), tx=ty*(cam.aspect||1.78); v.uF.value.set(-e[8],-e[9],-e[10]); v.uRt.value.set(e[0]*tx,e[1]*tx,e[2]*tx); v.uUp.value.set(e[4]*ty,e[5]*ty,e[6]*ty); }
       if(L._stadium) v.uA.value.set(AIR[0],AIR[1],AIR[2],0); else v.uA.value.set(0,0,0,0);
       v.uS.value.set(SUN.x,SUN.y,SUN.z,venueNight?0:airDay); }
     /* out of focus: a real lens of this length, focused on the riders, on a camera's sensor: how many points of the picture a far light is wide */
-    const f=12/Math.tan(cam.fov*Math.PI/360), d=clamp(lensD,6,60); const bl=Math.log2(0.55+f*f/(2.8*d*1000)/24*viewH*2.0); LENS.blur.value=bl>0?Math.min(2,bl):0;   /* (never a number that is none: it would go into the stadium's own picture that lights the bikes on the higher tiers) */
+    const f=12/Math.tan(cam.fov*Math.PI/360), d=clamp(lensD,6,60); const bl=Math.log2(0.55+f*f/(2.8*d*1000)/24*viewH*2.0); LENS.blur.value=(L.softBg&&bl>0)?Math.min(2,bl):0;   /* (never a number that is none: it would go into the stadium's own picture that lights the bikes on the higher tiers) */
   }
   let lensD=20;
   L.render=function(sc,cam,tw){
