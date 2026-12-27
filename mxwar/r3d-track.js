@@ -138,13 +138,13 @@ export function* soilWarmSteps(q){ yield* soilTilesSteps(); }
    THE NIGHT'S WEAR (2026-10-19, the CEO: "the track should be perfect, but the ruts get deeper and deeper as the night goes on"): every vertex carries the groomed track (its position, its normal, aCol0 = its colour and moisture) and what the
    racing digs (aRut = the height the ruts, bumps and chop add at a wear of 1, aNw = the normal there, color / aWet = the worn colour and moisture); uNight = (m: the ruts' depth, 0.12 at the first heat's gate .. 1.2 at the end of the Main; wN: the
    worn look's share, 0 .. 1.23; the fine detail's strength; the hollows' strength). The normal at a wear m is exact: the height is linear in m, so the normal's slope is too. */
-const GL_VS_PARS="#ifdef MX_RUT\nattribute float aMem;\n#endif\nattribute float aWet;\nattribute float aTraf;\nattribute float aRut;\nattribute vec3 aNw;\nattribute vec4 aCol0;\nattribute vec4 aDir;\nuniform vec4 uNight;\nvarying float vWet;\nvarying float vTraf;\nvarying vec2 vTm;\nvarying vec2 vWxz;\nvarying vec4 vDir;\n";
+const GL_VS_PARS="#ifdef MX_RUT\nattribute float aMem;\n#endif\nattribute float aWet;\nattribute float aTraf;\nattribute float aRut;\nattribute vec3 aNw;\nattribute vec4 aCol0;\nattribute vec4 aDir;\nuniform vec4 uNight;\nvarying float vWet;\nvarying float vTraf;\nvarying vec2 vTm;\nvarying vec2 vWxz;\nvarying vec4 vDir;\nvarying vec2 vMx;\n";
 const GL_VS_NORMAL="{ vec3 mxN0=objectNormal/max(objectNormal.y,0.05), mxN1=aNw/max(aNw.y,0.05); objectNormal=normalize(mxN0+(mxN1-mxN0)*uNight.x); }\n";
-const GL_VS_BODY="transformed.y+=uNight.x*aRut*0.5;\n#ifdef MX_RUT\ntransformed.y+=aMem*0.5;\n#endif\nvWet=clamp(mix(aCol0.a,aWet,min(uNight.y,1.0)),0.0,1.0); vTraf=aTraf; vTm=uv; vDir=aDir; vWxz=(modelMatrix*vec4(transformed,1.0)).xz;\n";
+const GL_VS_BODY="transformed.y+=uNight.x*aRut*0.5;\n#ifdef MX_RUT\ntransformed.y+=aMem*0.5;\n#endif\nvWet=clamp(mix(aCol0.a,aWet,min(uNight.y,1.0)),0.0,1.0); vTraf=aTraf; vTm=uv; vDir=aDir; vWxz=(modelMatrix*vec4(transformed,1.0)).xz;\nvMx=vec2(sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)),sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11)));   /* (speed: the 25-90 m damp and dry patches are slower than the vertices, so they are made per vertex, not per pixel) */\n";
 const GL_VS_COLOR="#ifdef USE_COLOR\nvColor=mix(aCol0.rgb*aCol0.rgb,vColor,min(uNight.y,1.0));\n#endif\n";
 const GL_FS_PARS=`uniform sampler2D uTrack; uniform sampler2D uMarks; uniform sampler2D uCrumb;
 uniform vec2 uWetK; uniform vec4 uTm; uniform vec3 uSheen; uniform vec4 uTun; uniform vec4 uTile; uniform vec4 uWear; uniform vec4 uNight; uniform vec4 uKey2;
-varying float vWet; varying float vTraf; varying vec2 vTm; varying vec2 vWxz; varying vec4 vDir;
+varying float vWet; varying float vTraf; varying vec2 vTm; varying vec2 vWxz; varying vec4 vDir; varying vec2 vMx;
 #ifdef MX_HI
 uniform sampler2D uWearT;
 #endif
@@ -191,7 +191,7 @@ mxTw*=mix(0.30,1.0,smoothstep(0.0,0.45,mxUse));
 #endif   /* (the tracks are not equally fresh everywhere: no even wood grain) */
 float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*mxTw;
 float mxCl=mxC.r*2.0; mxCl*=mix(1.0,sqrt(mxCl),0.75);
-float mxMc=sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)), mxMd=sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11));   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
+float mxMc=vMx.x, mxMd=vMx.y;   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
 float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK); mxLu*=1.0+0.17*mxMd;
 float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
 float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);   /* (rain: puddles lie in the hollows of the relief and of the crumbs, and mirror the sky and the lamps) */
