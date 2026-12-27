@@ -1,7 +1,7 @@
 /* MOTOCROSS WAR 3D - THE SPEEDWAY'S GRANDSTAND AND ITS SKY (the stadiums' kinds, r3d-stadium-kinds.js): Daytona is one huge grandstand along the front stretch and nothing else: three levels of people on the rake, a band of lit suite windows,
    a long roof over the top with the floodlights hung under its edge, banner boards along the fence, the banked turn and the night sky with a moon and stars behind. The old picture was one flat sheet of a crowd.
    Built from the same parts as the stadium bowl (a footprint round the oval, the rows of people as one picture and one card a seat on the front rows: r3d-crowd.js) and cut down to the one stretch that has seats.
-   speedwayStands(THREE, root, ctx, E) with E = {cx, cz, A, B, lo, night, year, rank} -> {frame(dt, tw, cam, T, lap, len, num, RST, Li, done), tris}; moonAndStars(THREE, root, night, lo).
+   speedwayStands(THREE, root, ctx, E) with E = {cx, cz, A, B, lo, night, year, rank} -> {frame(dt, tw, cam, T, lap, len, num, RST, Li, done), crowd, lamps(list)}; moonAndStars(THREE, root, night, lo).
    One draw call for the structure, one for the boards, one for the rows, one to three for the cards, one for the sky's moon and stars; nothing per frame but the crowd's clock. */
 import {lin,clamp,sstep,canvas,tex,rngf,merge,paint,xf,softMap} from "./r3d-util.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
@@ -34,12 +34,18 @@ export function speedwayStands(THREE,root,ctx,E){
     root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})))); }
   { const bt=boardsTex(lo,E.year), MB=Mesher(), L0=LV(PR.wall[0]).len; loft(MB,LV,segs,[PR.wall[0],0.0,PR.wall[0],1.6],1,(t,r,Uu,o)=>{ o.u=Uu/23.5; o.v=t; o.r=o.g=o.b=1.1; }); const g=MB.geo(); cutGeo(g,gone,-1);
     root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide})))); }
-  /* the lamps under the roof's edge: a glow every 24 m along the stand */
-  if(E.night){ const gl=[], nL=Math.round(LV(PR.roof[2]).len*keepW/(lo?44:26)); for(let k=0;k<nL;k++){ const rf=keepAt-keepW/2+(k+0.5)/nL*keepW, i=Math.floor(rf*segs)%segs, L=LV(PR.roof[2]); const f=rf*segs-i; gl.push({x:L.X[i]+(L.X[i+1]-L.X[i])*f,y:PR.roof[3]-2.0,z:L.Z[i]+(L.Z[i+1]-L.Z[i])*f,s:lo?16:12,r:1.0,g:0.92,b:0.76,k:0,a:0.9});
-      /* package 11: the bank's own light: a wide glow, a six-pointed star, a beam of haze toward the track */ const bx=gl[gl.length-1], tx=cx-bx.x, ty=-bx.y, tz=cz-bx.z, tl=30/(Math.hypot(tx,ty,tz)||1); gl.push({x:bx.x,y:bx.y,z:bx.z,s:36,r:0.74,g:0.81,b:1,k:0,a:0.35},{x:bx.x,y:bx.y,z:bx.z,s:16,r:0.74,g:0.81,b:1,k:1,a:0.25},{x:bx.x,y:bx.y,z:bx.z,s:5,ax:tx*tl,ay:ty*tl,az:tz*tl,r:0.74,g:0.81,b:1,k:2,a:3.2}); }
-    const m=glowSprites(glowBake(),gl,CR); root.add(m); ctx.glowMesh=m; }
-  const frame=(dt,tw,cam,T,lap,len,num,RST,Li,done)=>{ CR.frame(dt,tw,T,lap,len,RST,Li,done); };
-  return {frame:frame,crowd:crowdObjs};
+  /* the lamps: a bank every 26 m (44 m on the TV) under the roof's edge, and the world's light towers round the infield (lamps(list), list = [x, y, z, size]); each bank as the bowl's:
+     its bulbs, a glow 12.5 times as wide, a six-pointed star 5 times, a soft core, a cone of haze 30 m long toward the track. All of them in one draw call, built when the world hands over its towers */
+  const U={uTime:{value:0}}, LC=lin("#dfe9ff"), LS=[]; let gm=null;
+  const bank=(x,y,z,bw,tx,tz)=>{ const dx=tx-x, dy=1-y, dz=tz-z, bl=30/(Math.hypot(dx,dy,dz)||1);
+    LS.push({x:x,y:y,z:z,s:bw*1.6,r:1.0,g:0.95,b:0.86,k:0,a:0.5},{x:x,y:y,z:z,s:bw*12.5,r:LC[0],g:LC[1],b:LC[2],k:0,a:0.08},{x:x,y:y,z:z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:lo?0.085:0.04},
+      {x:x,y:y,z:z,s:bw*2.2,r:LC[0],g:LC[1],b:LC[2],k:4,a:lo?0.075:0.07},{x:x,y:y,z:z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06}); };
+  if(E.night){ const L=LV(PR.roof[2]), nL=Math.round(L.len*keepW/(lo?44:26));
+    for(let k=0;k<nL;k++){ const ff=(keepAt-keepW/2+(k+0.5)/nL*keepW)*segs, i=Math.floor(ff)%segs, f=ff-Math.floor(ff); bank(L.X[i]+(L.X[i+1]-L.X[i])*f,PR.roof[3]-2.0,L.Z[i]+(L.Z[i+1]-L.Z[i])*f,4.0,cx,cz); } }
+  const lamps=list=>{ if(gm) return gm; (list||[]).forEach(g=>bank(g[0],g[1],g[2],Math.max(2.5,g[3]*0.3),cx,cz-40)); if(!LS.length) return null;
+    gm=glowSprites(glowBake(),LS,U); gm.name="mx-glows"; root.add(gm); ctx.glowMesh=gm; return gm; };
+  const frame=(dt,tw,cam,T,lap,len,num,RST,Li,done)=>{ CR.frame(dt,tw,T,lap,len,RST,Li,done); U.uTime.value=tw%3600; };
+  return {frame:frame,crowd:crowdObjs,lamps:lamps};
 }
 import {cutGeo,cutRows} from "./r3d-stadium-shape.js";
 /* the moon and a few hundred stars over a night sky (one draw call; additive, behind everything) */

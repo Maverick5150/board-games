@@ -5,14 +5,16 @@
      R  the light the dirt shows, BAKED (one key direction a venue, the floor's lamps): the lit side and the top of every clod, its shadow foot on ONE side (no ring round it), black
         where two clods touch; 255/enc = the soil's own colour at the floor's middle (x enc decodes it: 0 .. enc, enc = 3 by default)
      G, B  the slopes along x and z (0.5 = flat, +-0.5 = 1 : 1), for the little the moving light adds
-     A  how high the place is in the heap (0 = the floor between, 1 = a clod's crown): where a lane's border sheds its loose clods, the shader keeps the crowns only
+     A  how much a clod is there (0 = the floor between, 1 = a clod's crown; its shadow foot counts as three quarters): where a lane's border sheds its loose clods, the shader keeps the clods WITH their shadows
    The sizes are the ones that survive the lens: clods of 3 - 15 cm in uneven groups (a few big ones in the middle of a group, crumbs of 1 - 3 cm round them), broken crust slabs with
    straight sides here and there, single clods in between, open ground of fine crumbs between the groups: no closed outline (no ring, no leaf, no cell). */
 function rng(seed){ let t=seed>>>0; return ()=>{ t=(t+0x6D2B79F5)>>>0; let x=Math.imul(t^(t>>>15),t|1); x^=x+Math.imul(x^(x>>>7),x|61); return ((x^(x>>>14))>>>0)/4294967296; }; }
 /* smooth noise on a lattice of p x p cells that wraps, added to h (amp: its height) */
 function lattice(h,W,p,amp,rnd){ const T=new Float32Array(p*p); for(let k=0;k<T.length;k++) T[k]=rnd()-0.5; const X=new Int32Array(W), X1=new Int32Array(W), U=new Float32Array(W); for(let i=0;i<W;i++){ const x=i/W*p, a=x|0, f=x-a; X[i]=a%p; X1[i]=(a+1)%p; U[i]=f*f*(3-2*f); }
   for(let j=0;j<W;j++){ const r0=X[j]*p, r1=X1[j]*p, v=U[j], o=j*W; for(let i=0;i<W;i++){ const a=T[r0+X[i]], c=T[r0+X1[i]], d=T[r1+X[i]], e=T[r1+X1[i]], u=U[i], q=a+(c-a)*u, s=d+(e-d)*u; h[o+i]+=amp*(q+(s-q)*v); } } }
-const K0={seed:31337,groups:1.15,singles:1.15,crumbs:1.0,size:1.25,hi:1.0,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.22,ao:1.0,shadow:1.0,tone:0.10,base:0.70,ct:1.30,cr:0.80,crt:0.85,enc:3.0,fl:0.25};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees) */
+const K0={seed:31337,groups:1.15,singles:1.15,crumbs:1.7,size:1.25,hi:1.4,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.10,ao:1.0,shadow:1.0,tone:0.10,base:0.80,ct:1.15,cr:0.55,crt:1.0,enc:3.0,fl:0.25};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees)
+   (the fresh eyes, round 4: the clods were PALE FLAKES on dark ground, 2 - 3 times its colour: wood chips. Now the same soil, a little paler on top (1.15 - 1.70 of 0.80), taller, the lamp's side lit and a long shadow behind:
+   the light carries the shape, and twice the crumbs of 1 - 2 cm lie between) */
 export function clodField(W,L,o){ const it=clodFieldSteps(W,L,o); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 /* [live] the same in steps (a generator: each yield is a point where the page may be handed back to the browser while a world is being prepared) */
 export function* clodFieldSteps(W,L,o){
@@ -49,7 +51,7 @@ export function* clodFieldSteps(W,L,o){
   yield "clods:crumbs";
   /* ---- the light, baked: the key from (lx, lz) at elev (radians), the sky from above; a shadow cast from every texel toward the light; the gaps where clods touch are black (a short horizon).
      (speed: whole-texel offsets worked out once, a power-of-two wrap by mask, the shadow's march stops once the ray is over the highest crown) ---- */
-  const ce=Math.cos(P.elev), se=Math.sin(P.elev), lh=Math.hypot(P.lx,P.lz)||1, Lx=P.lx/lh*ce, Lz=P.lz/lh*ce, Ly=se, tE=Math.tan(P.elev), out=new Uint8Array(N*4), B=new Float32Array(N);
+  const ce=Math.cos(P.elev), se=Math.sin(P.elev), lh=Math.hypot(P.lx,P.lz)||1, Lx=P.lx/lh*ce, Lz=P.lz/lh*ce, Ly=se, tE=Math.tan(P.elev), out=new Uint8Array(N*4), B=new Float32Array(N), SH=new Float32Array(N);
   let hMax=-1e9; for(let k=0;k<N;k++) if(H[k]>hMax) hMax=H[k];
   const nSt=Math.ceil(0.14/m), SX=new Int32Array(nSt), SY=new Int32Array(nSt), SZ=new Float32Array(nSt); for(let s=0;s<nSt;s++){ SX[s]=Math.round((s+1)*P.lx/lh); SY[s]=Math.round((s+1)*P.lz/lh); SZ[s]=(s+1)*m*tE; }
   const AR=[1,3,6].map(s=>Math.max(1,Math.round(s*0.006/m))), nA=8*AR.length, AX=new Int32Array(nA), AY=new Int32Array(nA), AD=new Float32Array(nA);
@@ -60,10 +62,10 @@ export function* clodFieldSteps(W,L,o){
       let sh=1; for(let s=0;s<nSt;s++){ const dz=SZ[s]; if(dz>top) break; const hh=at(x+SX[s],y+SY[s])-h0-dz; if(hh>0){ const v=1-hh/0.006; if(v<sh) sh=v; if(sh<=0){ sh=0; break; } } }
       let occ=0; for(let q=0;q<8;q++){ let mx=0; for(let s=0;s<nAR;s++){ const i=q*nAR+s, hh=(at(x+AX[i],y+AY[i])-h0)*AD[i]; if(hh>mx) mx=hh; } occ+=mx<1.111?mx*0.9:1; }
       const ao=1-P.ao*0.9*Math.pow(occ/8,0.8);
-      B[k]=T[k]*(P.amb*sky*ao+(1-P.amb)*lam*(1-P.shadow+P.shadow*sh)*(0.35+0.65*ao)); } }
+      B[k]=T[k]*(P.amb*sky*ao+(1-P.amb)*lam*(1-P.shadow+P.shadow*sh)*(0.35+0.65*ao)); SH[k]=sh; } }
   /* the soil's own colour at the floor's MIDDLE, not its mean: the crowns may go to enc times it */
   const srt=Float32Array.from(B).sort(), med=srt[N>>1]||1e-3, ke=1/(med*P.enc);
   for(let y=0;y<W;y++){ const yc=y*W; for(let x=0;x<W;x++){ const k=yc+x, p=k*4, gx=(at(x+1,y)-at(x-1,y))*i2m, gy=(at(x,y+1)-at(x,y-1))*i2m, b=B[k]*ke;
-      out[p]=b>=1?255:b<=0?0:Math.round(b*255); out[p+1]=Math.round(Math.min(1,Math.max(0,0.5+gx*0.5))*255); out[p+2]=Math.round(Math.min(1,Math.max(0,0.5+gy*0.5))*255); out[p+3]=Math.round(Math.min(1,C[k])*255); } }
+      out[p]=b>=1?255:b<=0?0:Math.round(b*255); out[p+1]=Math.round(Math.min(1,Math.max(0,0.5+gx*0.5))*255); out[p+2]=Math.round(Math.min(1,Math.max(0,0.5+gy*0.5))*255); out[p+3]=Math.round(Math.min(1,Math.max(C[k],0.75*(1-SH[k])))*255); } }
   return out;
 }
