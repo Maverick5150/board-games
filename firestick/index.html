@@ -16,6 +16,7 @@
 <link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="dns-prefetch" href="https://broker.emqx.io"><link rel="dns-prefetch" href="https://broker.hivemq.com"><link rel="dns-prefetch" href="https://public.cloud.shiftr.io">
+<script src="../ui/tokens.js"></script>
 <script src="../ui/icons.js" defer></script>
 <script src="../ui/ui.js" defer></script>
 <style>
@@ -232,9 +233,11 @@
   .mcenter{display:flex;align-items:center;justify-content:center;width:100%;height:100%;}
   .mtk{display:inline-block;vertical-align:middle;}.mtk svg{display:block;width:3.4vh;height:3.4vh;}
   /* Trouble and Sorry! boards: the single-device Luxe boards (trouble/index.html, sorry/index.html) */
-  #tboard .tb-lbl{font:800 16px/1 var(--font-ui);letter-spacing:.11em;pointer-events:none;}
+  #tboard .tb-lbl{font:800 21px/1 var(--font-ui);letter-spacing:.04em;pointer-events:none;}
   #tboard .tb-nm{font:800 16px/1 var(--font-ui);letter-spacing:.05em;paint-order:stroke;stroke:#05060d;stroke-width:2.6px;stroke-linejoin:round;pointer-events:none;}
-  #tboard .tb-pn{font:800 14px/1 var(--font-ui);fill:#0b0a12;pointer-events:none;}
+  /* the numbered pegs (ui/tokens.js; as on trouble/index.html): a bold white figure on a round badge in the seat's darker colour */
+  #tboard .bgt{transition:transform .2s ease-out;}
+  #tboard .peg.is-fin .tb-body{transform:scale(.78);}
   #tboard .tb-pop{font:800 26px/1 var(--font-ui);letter-spacing:.14em;fill:#f1e8d4;opacity:.92;pointer-events:none;}
   #sboard .sr-lbl{font:800 15px/1 var(--font-ui);letter-spacing:.1em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
   #sboard .sr-pn{font:800 8.5px/1 var(--font-ui);fill:#0b0a12;pointer-events:none;}
@@ -1813,7 +1816,7 @@ function playTrouble(){
   function absSpace(c,d){ return (START[c]+d)%TRACK; }
   function pegXY(c,d){ if(d===null) return null; if(d<=27) return trackXY(absSpace(c,d)); var j=d-28,a=ang(START[c]),r=198-29*j; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; }
   var PADC={red:[70,70], green:[530,70], yellow:[530,530], blue:[70,530]}, PADW=110, PADH=112;   // each colour's home tray sits in a corner of the square board
-  function homeSlotXY(c,k){ var p=PADC[c]; return [p[0]+(k%2?25:-25), p[1]+(k<2?-8:30)]; }
+  function homeSlotXY(c,k){ var p=PADC[c]; return [p[0]+(k%2?27:-27), p[1]+(k<2?-12:34)]; }   // four 23-unit pegs in the tray, side by side and not touching; HOME is written above them
   function occupantAt(color,targetD){
     if(targetD>27){ for(var k=0;k<4;k++) if(pegs[color][k]===targetD) return {color:color,peg:k}; return null; }
     var abs=absSpace(color,targetD);
@@ -1908,9 +1911,9 @@ function playTrouble(){
       s+='<rect x="'+(px0-PADW/2-2.5)+'" y="'+(py0-PADH/2-2.5)+'" width="'+(PADW+5)+'" height="'+(PADH+5)+'" rx="23" fill="#02030a" opacity=".45"/>'+
          '<rect x="'+(px0-PADW/2)+'" y="'+(py0-PADH/2)+'" width="'+PADW+'" height="'+PADH+'" rx="21" fill="'+K.tint+'" stroke="'+K.m+'" stroke-width="2.4"/>'+
          '<rect x="'+(px0-PADW/2+4)+'" y="'+(py0-PADH/2+4)+'" width="'+(PADW-8)+'" height="'+(PADH-8)+'" rx="17" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>';
-      s+=lbl(c,"HOME",'x="'+px0+'" y="'+(py0-34)+'" text-anchor="middle"');
+      s+=lbl(c,"HOME",'x="'+px0+'" y="'+(py0-38)+'" text-anchor="middle"');
       for(var k=0;k<4;k++){ var hp=homeSlotXY(c,k); s+=holeDeep(hp[0],hp[1],c,holeR); }
-      if(active.indexOf(c)>=0) s+='<text x="'+px0+'" y="'+(py0+54.5)+'" text-anchor="middle" class="tb-nm" fill="'+K.hi+'">'+esc(nmOf(c).toUpperCase().slice(0,11))+'</text>';
+      if(active.indexOf(c)>=0) s+='<text x="'+(px0+(px0<300?62:-62))+'" y="'+(py0+5)+'" text-anchor="'+(px0<300?"start":"end")+'" class="tb-nm" fill="'+K.hi+'">'+esc(nmOf(c).toUpperCase().slice(0,11))+'</text>';
       // START label on the plate beside the start space, and FINISH beside the lane
       var side=SIDE[c], W=CNAME[c].toUpperCase()+" START";
       if(side==="top") s+=lbl(c,W,'x="300" y="30" text-anchor="middle"');
@@ -1936,17 +1939,20 @@ function playTrouble(){
   }
   function pegMarkup(c,k){
     var K=SEATC[c], ph=window.TroublePhoto?TroublePhoto.peg(c,k):"";   // ph: the photograph of the peg; the drawn peg stays under it, hidden while the look is on
-    return (ph?'<g class="ph-d">':'')+'<ellipse cx="1.5" cy="8.5" rx="11.5" ry="4.2" fill="#000" opacity=".5"/>'+
-      '<circle r="12" fill="'+K.m+'" stroke="'+K.lo+'" stroke-width="1.6"/><circle r="12" fill="url(#tbPeg)"/>'+
-      '<ellipse cx="-4.2" cy="-5.6" rx="4.6" ry="2.9" transform="rotate(-34 -4.2 -5.6)" fill="#fff" opacity=".55"/>'+
-      '<text y="5.3" text-anchor="middle" class="tb-pn">'+(k+1)+'</text>'+(ph?'</g>'+ph:'');
+    return '<g class="'+(ph?'ph-d ':'')+'tb-body"><ellipse cx="2" cy="14" rx="20" ry="7" fill="#000" opacity=".5"/>'+
+      '<circle r="23" fill="'+K.m+'" stroke="'+K.lo+'" stroke-width="2"/><circle r="23" fill="url(#tbPeg)"/>'+
+      '<ellipse cx="-8" cy="-12" rx="8" ry="5" transform="rotate(-34 -8 -12)" fill="#fff" opacity=".5"/></g>'+ph+
+      BGTokens.badge(c,k+1,{r:19.5,cls:"tb-bd"});   // the number: on the drawn peg's centre; on the photographed peg's head (renderPegs moves it)
   }
   function renderPegs(){
     var layer=svg.querySelector("#tbPegs"); if(!layer) return;
+    var photoOn=document.documentElement.getAttribute("data-photo")==="trouble";
     active.forEach(function(c){ for(var k=0;k<4;k++){
       var key=c+k, g=pegEls[key], fresh=false;
       if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-k",k); g.setAttribute("data-c",c); g.setAttribute("class","peg"); g.innerHTML='<g class="tb-hopw">'+pegMarkup(c,k)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }
-      var d=pegs[c][k], xy=d===null?homeSlotXY(c,k):pegXY(c,d);
+      var d=pegs[c][k], xy=d===null?homeSlotXY(c,k):pegXY(c,d), fin=d!==null&&d>27, bd=g.querySelector(".tb-bd");
+      g.setAttribute("class","peg"+(d===null?" is-in":"")+(fin?" is-fin":""));
+      if(bd) bd.style.transform="translate(0px,"+(photoOn&&d!==null?(fin?-26:-33):0)+"px) scale("+(fin?.78:1)+")";
       g.setAttribute("transform","translate("+xy[0].toFixed(1)+","+xy[1].toFixed(1)+")");
       g.style.transform="translate("+xy[0].toFixed(1)+"px,"+xy[1].toFixed(1)+"px)";
       if(fresh) requestAnimationFrame(function(){ g.style.transition=""; });

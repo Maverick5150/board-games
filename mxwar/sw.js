@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v135";
+const VERSION = "mxwar-v139";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -22,8 +22,14 @@ const ASSETS3D = [/*3d:assets*/ "./r3d-phone-post.js", "./r3d-upscale.js", "./r3
 
 ASSETS3D.push("./r3d-rider-cloth.js", "./art/rider-cloth.webp");   // the cloth package: the riders' folds baked from a cloth simulation (a line of its own: the list above is synced)
 ASSETS3D.push("./art/grass-blades.webp", "./art/grass-blades-lo.webp");   // the meadow package: the grass by the lens (r3d-out-meadow.js), offline from the first visit (a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-pile.js");   // past a fall on the ground: slow, round it, never over anybody (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-rider-seat.js");   // the trousers: hips, buttocks and legs as one skin (a line of its own)
 ASSETS3D.push("./r3d-rider-skin.js");   // team E7: the sculpted rider skin (a line of its own)
+ASSETS3D.push("./r3d-lanes.js");   // N1: the lane a rider holds beside others (a line of its own)
+ASSETS3D.push("./r3d-solid.js");   // N1: the bikes are solid (a line of its own)
+ASSETS3D.push("./r3d-startroad.js");   /* N1: a stretched old stadium's start road runs into its lap again */
+ASSETS3D.push("./r3d-even.js");   /* N1: a speed plan a bike can ride: no spurt behind the finish line */
+ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like a bike (the drawn line, the back wheel on its line, the wheels' road speed; a line of its own: the list above is synced)
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
 // a repeated address (Cache.addAll fails on a list that names one twice, and the visual pack's list names these files too)
 const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fonts/barlowcondensed-700-latin.woff2"];

@@ -11,7 +11,7 @@
    Seeded by race, rider, lap and turn. Decided once a turn, on the way in; no allocation in a normal frame. The follower in race3d.js (its limits on speed and force across the track) rides the line, the passing solver keeps the bikes apart. */
 import {clamp,sstep} from "./r3d-util.js";
 import {styleOf,digit} from "./r3d-riding.js";
-const LEAD=0.36, RATE=2.15;   /* the follower's lag (s); how fast a planned line may cross the track (m/s) */
+const LOOK=2.7, LEAD=0.36, RATE=2.15, RATE_S=1.45;   /* how long before a turn the way through it is picked (s: the race knows its next 4 s); the follower's lag (s); how fast a planned line may cross the track (m/s): in a turn, on a straight */
 /*            way in  turn1  at   turn2  at    out */
 const WAY={ M:[-0.32,-0.38,0.35,-0.36,0.70,-0.30], R:[-0.05, 0.08,0.35, 0.06,0.70,-0.10], B:[-0.55,-0.88,0.38,-0.90,0.72,-0.72], I:[0.20,0.86,0.40,0.84,0.66,0.25],
             C:[-0.80,-0.72,0.36, 0.35,0.78, 0.62], S:[-0.50,-0.66,0.42, 0.22,0.74, 0.12], D:[0.55,0.82,0.30,0.10,0.70,-0.62],
@@ -37,7 +37,7 @@ export function turnsOf(C,Co){
     a=e; }
   /* the last touch before it, the foot of the next jump after it */
   for(const K of T) for(const A of C.arcs||[]){ const u=Co.wrap(C,K.a-A.b); if(u<K.pre&&u<L/2) K.pre=u;
-    let f=0; while(f<9&&C.F[q(Math.round((A.a-f)/ds))]>0.08) f+=0.5; const d=Co.wrap(C,A.a-Math.max(3,f)-4.5-K.b+8)-8; if(d<K.nx) K.nx=d; }
+    let f=0; while(f<9&&C.F[q(Math.round((A.a-f)/ds))]>0.08) f+=0.5; let e=Co.wrap(C,A.a-K.b); if(e>L-K.len) e-=L; const d=e-Math.max(3,f)-4.5; if(d<K.nx) K.nx=Math.max(d,-0.45*K.len); }   /* (N1: a jump right at the end of the turn counts too: he is straight again before its face) */
   return T; }
 
 /* THE BLUE FLAG (the CEO, 2026-12-26: "out of respect, the riders who are getting lapped would move over and let the leaders go"). VIEW ONLY too. A man with somebody a lap (or more) up on him coming from behind is shown the blue flag (r3d-crew.js reads st.blue), looks
@@ -46,6 +46,9 @@ export function turnsOf(C,Co){
    last laps): then the leader has to find a way round him. A man on the lead lap moves over for nobody.
    r.yd = {on, by: whose, sd: the side he goes to (-1 left, 1 right), y: where to (m), blue: 0..2, late ..}; r.yl = how far behind his schedule he lets himself fall for it (m; race3d.js's speed plan): the other one is by in two or three seconds and he stays behind him */
 const FARB=34, YSEP=1.95;
+/* how far a man still drifts across the track before his sideways speed is gone (m): where a new line starts, where a landing leaves him (N1: no hook at the start of a line) */
+export const carry=v=>clamp((v||0)*Math.abs(v||0)/5.2,-0.45,0.45);
+const fA={}, fB={};
 
 /* (number 20: how a rut of depth d (m) changes the wish for a line: a shallow clean one holds the wheels (a little keener), over ten centimetres it is a chore, and a smooth rider (cn) leaves it sooner) */
 const rutF=(d,cn)=>d<0.10?1+0.35*sstep(0.01,0.05,d)*(0.5+cn):1.35*Math.exp(-(d-0.10)/0.05*(0.6+cn));
@@ -61,7 +64,12 @@ export function createLines(o){
       const soon=g>-5||g>-10&&Y.on||gapAt(C,x,r,ct+3000)>-3; if(soon){ w=2; if(g>g2){ g2=g; b2=x.k; } } else if(g>-FARB&&gapAt(C,x,r,ct+6500)>-3){ if(!w) w=1; if(g>g1){ g1=g; b1=x.k; } } }
     Y.by=b2>=0?b2:b1; return w; }
   /* a flight that comes down right before a hairpin: he aims it at the room there is (never at the marker), up to 8 cm sideways a metre of flight; a man who moves over (or goes by one) uses his flights for it, a little */
-  function land(C,s,d,r,l){ turns(C); if(r.lz>0||r.yd&&r.yd.on){ const y=r.yd&&r.yd.on?r.yd.sd*Math.min(r.yd.mx,C.hw[Math.round(s/C.ds)%C.N]-0.9):r.lz>1?r.lzy:l; l+=clamp(y-l,-0.055*d,0.055*d); } if(!T.length) return l; const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)>9) return l; const w=clamp(K.R-3.95,0.1,9), g=K.sg>0?Math.min(l,w):Math.max(l,-w); return l+clamp(g-l,-0.08*d,0.08*d); }
+  function land(C,s,d,r,l){ turns(C);
+    if(!API.off&&r.init&&r.lp&&r.lp.C===C&&r.lp.n&&!(r.lz>0)&&!(r.yd&&r.yd.on)){ const hw=C.hw[Math.round(s/C.ds)%C.N]-0.7, m=clamp((r.vl||0)/Math.max(5,r.v||0),-0.12,0.12)*d;   /* (N1: over a jump he stays on his line: he comes down where it runs on the other side, the way he leaves the lip turned by 3 degrees at most) */
+      const T0=at(C,r,s)+(r.le||0), a=Co.frame(C,r.s,fA), b=Co.frame(C,s,fB); let T1=T0; for(let q=0;q<2;q++){ const x=b.x-a.x-Math.sin(b.th)*T1+Math.sin(a.th)*r.lat, z=b.z-a.z+Math.cos(b.th)*T1-Math.cos(a.th)*r.lat, u=Math.max(1,x*Math.cos(b.th)+z*Math.sin(b.th)), w=-x*Math.sin(b.th)+z*Math.cos(b.th); T1=T0-carry(clamp(w/u,-0.15,0.15)*Math.max(5,r.v||0)); }   /* (he comes down short of it by what he still drifts on: the way he flies against the way the road goes there) */
+      const l0=r.lat+clamp(T1-r.lat,m-0.06*d,m+0.06*d), l1=o.room?o.room(C,r,s,l0):l0;   /* (o.room: clear of the men beside him, r3d-lanes.js) */
+      l=clamp(r.lat+clamp(l1-r.lat,m-0.10*d,m+0.10*d),-hw,hw); }
+    if(r.lz>0||r.yd&&r.yd.on){ const y=r.yd&&r.yd.on?r.yd.sd*Math.min(r.yd.mx,C.hw[Math.round(s/C.ds)%C.N]-0.9):r.lz>1?r.lzy:l; l+=clamp(y-l,-0.055*d,0.055*d); } if(!T.length) return l; const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)>9) return l; const w=clamp(K.R-3.95,0.1,9), g=K.sg>0?Math.min(l,w):Math.max(l,-w); return l+clamp(g-l,-0.08*d,0.08*d); }
   /* which side he leaves the line for */
   function side(C,r,B,ord,hw){
     for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x!==r&&x.yd&&x.yd.on&&x.yd.by===B.k&&Math.abs(o.apart(x.D-r.D))<14) return x.yd.sd; }   /* (two who fight each other both give way, to the same side) */
@@ -120,14 +128,27 @@ export function createLines(o){
   function target(C,r,ord,hw,base){ turns(C); const y=API.off?base:line(C,r,ord,hw,base); return API.noYield?y:way(C,r,ord,hw,y); }
   function line(C,r,ord,hw,base){
     if(!T.length) return base; const s=r.s, v=Math.max(5,r.v||0); let P=r.lp;
-    if(!P||P.C!==C||!r.init||r.rem) P=r.lp={C:C,j:0,n:0,s0:s,D:0,u:new Float64Array(8),y:new Float64Array(8),k:"",k0:"",for:-1,att:0,lap:0,slip:1,rt:4};
+    if(!P||P.C!==C||!r.init||r.rem) P=r.lp={C:C,j:0,n:0,s0:s,D:0,u:new Float64Array(8),y:new Float64Array(8),k:"",k0:"",for:-1,hd:-1,att:0,lap:0,slip:1,rt:4,sl:0,fin:0,nw:0};
     P.j=near(C,s); const K=T[P.j];
-    if((P.for!==P.j||r.D-P.D>C.L*0.5)&&!r.air){ const d=Co.wrap(C,K.a-s), inIt=d>C.L*0.5, ap=Math.min(clamp(1.35*v,9,22)+LEAD*v,Math.max(1.5,K.pre-0.2)); if(inIt||d<ap) plan(C,r,K,ord,inIt?-Co.wrap(C,s-K.a):d,v,hw); }
+    /* (N1, the CEO, 2026-12-27: "they got to stop zigzagging and go straight and move forward") ONE LINE FOR A STRAIGHT: the way through the next turn is picked as soon as the last one is behind him, and he rides one straight line from where he
+       comes out to where he goes in (before: a lane of his own right after the turn, and 9 to 22 m before the next one across the track again). On the way in the plan is looked at once more: only a real reason changes the way (the race's own
+       pass or try, a man on his wheel, the last lap, a lapped man), and a man who was moved off his line by traffic goes into the turn from the lane he holds */
+    if(!r.air){ const d=Co.wrap(C,K.a-s), inIt=d>C.L*0.5, ap=Math.min(clamp(1.35*v,9,22)+LEAD*v,Math.max(1.5,K.pre-0.2)), near2=inIt||d<ap;
+      if(P.for!==P.j||r.D-P.D>C.L*0.5){
+        if(inIt||d<clamp(LOOK*v,16,48)){ plan(C,r,K,ord,inIt?-Co.wrap(C,s-K.a):d,v,hw,0); P.fin=near2?1:0; }
+        else if(P.hd!==P.j||r.D-P.D>C.L*0.5) hold(C,r,v,hw); }   /* (a long straight: straight on in the lane he came out in, until the race has decided who is where in the next turn: then one line to its way in) */
+      else if(!P.fin&&near2){ if(!inIt) plan(C,r,K,ord,d,v,hw,1); P.fin=1; } }
     if(!P.n) return base;
-    const u=Co.wrap(C,s-P.s0+4)-4+LEAD*v, U=P.u, Y=P.y; if(u<=U[0]) return Y[0]; for(let i=1;i<P.n;i++) if(u<U[i]){ const w=(u-U[i-1])/(U[i]-U[i-1]); return Y[i-1]+(Y[i]-Y[i-1])*w*w*(3-2*w); }
+    return knot(P,Co.wrap(C,s-P.s0+4)-4+LEAD*v); }
+  function hold(C,r,v,hw){ const P=r.lp, U=P.u, V=P.y, w=Math.max(0.5,hw-0.75); P.s0=r.s; P.D=r.D; P.hd=P.j; U[0]=0; V[0]=r.lat; U[1]=0.7*v; V[1]=clamp(r.lat+carry(r.vl),-w,w); P.n=2; P.sl=0; P.fin=0; P.nw=1; P.att=0; }
+  /* the line laid down, u m on from where it was laid; its first piece on a straight (P.sl): straight, eased in and out over a few metres */
+  function knot(P,u){ const U=P.u, Y=P.y; if(u<=U[0]) return Y[0]; for(let i=1;i<P.n;i++) if(u<U[i]){ const w=(u-U[i-1])/(U[i]-U[i-1]); if(i===1&&P.sl){ const e=clamp(7/U[1],0.04,0.4), k=1/(2*e*(1-e)); return Y[0]+(Y[1]-Y[0])*(w<e?w*w*k:w>1-e?1-(1-w)*(1-w)*k:(w-e/2)/(1-e)); } return Y[i-1]+(Y[i]-Y[i-1])*w*w*(3-2*w); }
     return Y[P.n-1]; }
-  function plan(C,r,K,ord,d,v,hw){
-    const P=r.lp, j=P.j, lap=r.lapN|0, seat=r.seat, H=Co.hash(o.key()+"|line|"+seat+"|"+lap+"|"+j), HF=Co.hash(o.key()+"|fav|"+seat+"|"+j), q=(h,n)=>((h>>>n)&255)/255;
+  /* his own line at the loop's place s (no lead); a rider without one: where he is */
+  function at(C,r,s){ const P=r.lp; return P&&P.C===C&&P.n?knot(P,Co.wrap(C,s-P.s0+4)-4):r.lat; }
+  /* re = the second look on the way in: the way he has already is kept unless there is a reason (0: a new line) */
+  function plan(C,r,K,ord,d,v,hw,re){
+    const P=r.lp, off=re?Math.abs(r.lat-at(C,r,r.s)):0, k1=re&&off<0.8?P.k:"", j=P.j, lap=r.lapN|0, seat=r.seat, H=Co.hash(o.key()+"|line|"+seat+"|"+lap+"|"+j), HF=Co.hash(o.key()+"|fav|"+seat+"|"+j), q=(h,n)=>((h>>>n)&255)/255;
     const st=styleOf(o.name(r.k)), hm=Co.hash("man|"+(o.name(r.k)||seat)), ag=digit(st,0)?digit(st,0)/10:0.30+0.5*q(hm,3), sm=digit(st,1)?digit(st,1)/10:0.30+0.5*q(hm,9), cn=digit(st,4)?digit(st,4)/10:0.35+0.4*q(hm,15);
     const sg=K.sg, wO=Math.max(0.6,K.hw-0.72), wI=clamp(Math.min(K.hw-0.65,K.R-3.15),0.25,wO), u0=r.lat*sg>=0?r.lat*sg/wI:r.lat*sg/wO;
     const vr=clamp(v/Math.max(3,C.v[Math.round(r.s/C.ds)%C.N]),0.6,1.5), vAt=u=>Math.max(4,C.v[Math.round(Co.wrap(C,r.s+u)/C.ds)%C.N]*vr), tm=(a,b)=>Math.max(0,b-a)/((vAt(a)+vAt((a+b)/2)+vAt(b))/3);
@@ -137,37 +158,39 @@ export function createLines(o){
     W[0]=1.15; W[1]=0.50; W[2]=(0.30+0.85*berm)*(0.45+0.95*sm); W[3]=(0.20+0.70*tight)*(0.45+0.95*ag); W[4]=0.50*long*(0.35+0.95*cn); W[5]=0.45*long*(0.35+0.5*cn+0.5*ag);
     /* who is round him: the man ahead, the man behind, how many beside him */
     let A=null, B=null, gA=1e9, gB=1e9, n=0; for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x===r||x.crash||x.gone||x.ex) continue; const g=o.apart(x.D-r.D); if(Math.abs(g)<6) n++; if(g>=0&&g<gA&&!(g===0&&x.k>r.k)){ gA=g; A=x; } else if(g<0&&-g<gB){ gB=-g; B=x; } }
-    const kA=A&&gA<1.1*v+3&&A.lp&&A.lp.C===C&&A.lp.for===j?A.lp.k:"", inA=kA?WAY[kA][1]>0.3:A?A.lat*sg>0.8:false;
+    const kA=A&&gA<1.1*v+3&&A.lp&&A.lp.C===C&&A.lp.for===j?A.lp.k:"", beA=!!A&&gA<4.5&&Math.abs(A.lat-r.lat)>0.45, inA=beA?(A.lat-r.lat)*sg>0:kA?WAY[kA][1]>0.3:A?A.lat*sg>0.8:false, inB=!!B&&gB<4.5&&(r.lat-B.lat)*sg>0.45;   /* (beA, inB, N1: side by side already: the side he is on counts) */
     /* the race's own truth: who comes past whom before the turn is over (0 = nobody; 1 = by its middle; 2 = by its end) */
     const swap=(x,y)=>{ if(!x||!y||x.mst==="down"||y.mst==="down") return 0; const t=o.ct(), f=(z,dt)=>o.walk(z.seat,t+dt*1000), dl=dt=>{ const a=f(x,dt), b=f(y,dt); if(a==null||b==null) return -1; const e=a-b; return e-Math.round(e); }; return dl(tA+(tB-tA)*0.55)>0?1:dl(tB+0.5)>0?2:0; };
     const over=gA<9&&A?swap(r,A):0, bL=B&&B.mpr!=null&&r.mpr!=null&&B.mpr-r.mpr>0.5, under=gB<9&&B&&!bL?swap(B,r):0, last=lap>=o.len(), e=q(H,8), free=A&&gA<26&&A.yd&&A.yd.on&&r.mpr-A.mpr>0.5?-A.yd.sd*sg:0; let k="", att=0, RP=null, CL=null;
     if(rcTm()){ RP=rcPick(C,r,j,o.ct()+500*(tA+tB));   /* (number 16: the model's own try in this turn) */
-      if(!RP&&(!A||gA>14)&&(!B||gB>14)&&o.craft&&o.craft()&&o.craft().line){ try{ const w=o.craft().line(o.G(),r.seat,lap,j); if(w) CL=w[0]<0?"O":w[0]>0?(K.R<20?"I":"R"):"M"; }catch(e){ CL=null; } } }   /* (alone in the turn: the way the model gave him) */
+      if(!RP&&!re&&(!A||gA>14)&&(!B||gB>14)&&o.craft&&o.craft()&&o.craft().line){ try{ const w=o.craft().line(o.G(),r.seat,lap,j); if(w) CL=w[0]<0?"O":w[0]>0?(K.R<20?"I":"R"):"M"; }catch(e){ CL=null; } } }   /* (alone in the turn: the way the model gave him) */
     if(RP){ k=RP.k; att=RP.att?1:-1; }
     else if(CL){ k=CL; att=0; }
     else if(free){ att=3; k=free>0?(e<0.45?"I":e<0.80?"R":"D"):(e<0.60?"B":"M"); }   /* (a lapped man has moved over: the side he left free) */
     else if(over&&n<5){ att=1; k=inA?(over===2&&e<0.45?"C":"B"):over===1?(e<0.78?"D":"I"):(e<0.50?"C":e<0.85?"D":"I"); }   /* (he gets by in this turn: that is how) */
-    else if(under&&n<5){ k=e<0.45?"M":e<0.80?"B":"S"; att=-1; }   /* (somebody comes by: the door he leaves open) */
-    else if(last&&A&&gA<0.8*v&&n<4&&e<0.30+0.5*ag){ k=inA?"C":e<0.22+0.3*ag?"D":"C"; att=2; }   /* (the last lap: he tries, whatever comes of it) */
-    else if(B&&!bL&&gB<0.55*v&&n<4&&e<0.10+0.30*ag){ k=e<0.03+0.13*ag?"I":"R"; att=-2; }   /* (a man on his rear wheel: he shuts the inside) */
+    else if(under&&n<5){ k=inB?(e<0.6?"I":"R"):e<0.45?"M":e<0.80?"B":"S"; att=-1; }   /* (somebody comes by: the door he leaves open) */
+    else if(!re&&last&&A&&gA<0.8*v&&n<4&&e<0.30+0.5*ag){ k=inA?"C":e<0.22+0.3*ag?"D":"C"; att=2; }   /* (the last lap: he tries, whatever comes of it) */
+    else if(!re&&B&&!bL&&gB<0.55*v&&n<4&&e<0.10+0.30*ag){ k=e<0.03+0.13*ag?"I":"R"; att=-2; }   /* (a man on his rear wheel: he shuts the inside) */
+    else if(k1){ k=k1; att=P.att; }
     else {
       /* his favourite for this turn; behind a man the other line; in the pack the one nearest to where he is */
       let fv=0, fb=-1; for(let i=0;i<6;i++){ const x=W[i]*(0.25+q(Math.imul(HF^(i*2654435),2654435761)>>>0,11)); if(x>fb){ fb=x; fv=i; } }
-      let s=0; const crowd=n>=3?1:n===2?0.4:0, rutAt=o.rutAt, sM=rutAt?Co.wrap(C,K.a+K.len*0.4):0; for(let i=0;i<6;i++){ const kk=KS[i], w=WAY[kk]; let x=W[i]; if(i===fv) x=x*2+0.9;
+      let s=0; const crowd=n>=3||re?1:n===2?0.4:0, rutAt=o.rutAt, sM=rutAt?Co.wrap(C,K.a+K.len*0.4):0; for(let i=0;i<6;i++){ const kk=KS[i], w=WAY[kk]; let x=W[i]; if(i===fv) x=x*2+0.9;
         if(rutAt){ const uu=w[1]*am, dp=rutAt(sM,uu>=0?sg*uu*wI:sg*uu*wO); if(dp>0.01) x*=rutF(dp,cn); }   /* (number 20: the dirt he reads: a clean rut is a rail, a deep or chopped one he leaves for fresh dirt, the smooth and cool ones first) */ if(kA){ const same=(w[1]>0.3)===inA&&Math.abs(w[1]-WAY[kA][1])<0.45; x*=same?0.30:1.35; }
-        const need=Math.abs(w[0]*am-u0)*(wI+wO)*0.5/(RATE*Math.max(0.3,tA+0.4)); x*=need>1.15?0.12:1; if(crowd) x*=Math.exp(-3.2*crowd*Math.abs((d<0?w[1]:w[0])-u0)); W[i]=x+1e-6; s+=W[i]; }
+        const need=Math.abs(w[0]*am-u0)*(wI+wO)*0.5/((d>12?RATE_S:RATE)*Math.max(0.3,tA+0.4)); x*=need>1.15?0.12:1; if(crowd) x*=Math.exp(-3.2*crowd*Math.abs((d<0?w[1]:w[0])-u0)); W[i]=x+1e-6; s+=W[i]; }
       let z=e*s, i=0; while(i<5&&(z-=W[i])>0) i++; k=KS[i]; }
+    if(re&&k===P.k&&off<0.3&&Math.abs(r.le||0)<0.3) return;   /* (nothing new: the line he is on goes on) */
     /* laid down: the knots, each no further across than he can ride */
     const Y=WAY[k], a2=(k==="B"||k==="M"||k==="O"||k==="W")?Math.max(0.7,am):am, ji=RP?0:(q(H,16)-0.5)*0.24+(q(hm,20)-0.5)*0.14, lat=x=>{ x=clamp(x,-1,1); return x>=0?sg*x*wI:sg*x*wO; }, U=P.u, V=P.y; let m=0; const s1=d+K.len;
-    P.s0=r.s; P.D=r.D; U[0]=0; V[0]=r.lat; m=1; let SO=null; if(RP){ if(RP.att&&RP.kind!=="under"&&WAY[RP.pk]) SO={pk:RP.pk,sg:RP.kind==="outside"||RP.rec.res===0?-1:1}; }
+    P.s0=r.s; P.D=r.D; U[0]=0; V[0]=r.lat+(d>6?carry(r.vl):0); m=1; const y0=V[0]; let SO=null; if(RP){ if(RP.att&&RP.kind!=="under"&&WAY[RP.pk]) SO={pk:RP.pk,sg:RP.kind==="outside"||RP.rec.res===0?-1:1}; }
     else if(att===1&&A&&over&&k!=="C"&&rcTm()){ const pk=A.lp&&A.lp.C===C&&A.lp.for===j&&WAY[A.lp.k]?A.lp.k:"M"; SO={pk:pk,sg:Y[1]>0.3?1:-1}; }   /* (a pass the model makes in this turn, without a try of its own: the same room beside him) */
     const sepOn=!!SO, Yp=sepOn?WAY[SO.pk]:null, sgd=sepOn?SO.sg:1, SEP=sgd>0?SEP_IN:SEP_OUT;
     /* two bikes side by side: the man who attacks keeps SEP from the other one's line (the one he is to ride), on the inside of him or on the outside, and no more room is taken than the turn has */
     const pLat=f=>{ const a=Yp, f1=a[2], f2=a[4]; const v=f<=0?a[0]:f<f1?a[0]+(a[1]-a[0])*f/f1:f<f2?a[1]+(a[3]-a[1])*(f-f1)/(f2-f1):a[3]+(a[5]-a[3])*Math.min(1,(f-f2)/(1-f2)); return lat(v*a2); };
     const fx=(f,y)=>{ if(!sepOn) return y; const yp=pLat(f); return sgd>0?sg*Math.min(wI,Math.max(sg*y,sg*yp+SEP)):sg*Math.max(-wO,Math.min(sg*y,sg*yp-SEP)); };
-    const add=(u,y)=>{ const p=m-1; if(u<=U[p]+0.8) return; const mx=RATE*tm(U[p],u); U[m]=u; V[m]=V[p]+clamp(y-V[p],-mx,mx); m++; };
-    const end=Math.min(s1,d+K.len+Math.min(0,K.nx)); add(d+Math.min(1,K.len*0.05),fx(0,lat(Y[0]*a2+ji))); if(d+K.len*Y[2]<end) add(d+K.len*Y[2],fx(Y[2],lat(Y[1]*a2+ji))); if(d+K.len*Y[4]<end) add(d+K.len*Y[4],fx(Y[4],lat(Y[3]*a2+ji))); const N2=T[(j+1)%T.length], w2=clamp(N2.R-3.9,0.2,9), nxt=y=>N2.sg>0?Math.min(y,w2):Math.max(y,-w2), yE=fx(1,lat(Y[5]*a2+ji)); if(end>0) add(end,Co.wrap(C,N2.a-K.b)<45?nxt(yE):yE);   /* (nobody rides on the inside of a hairpin's marker: the next turn's own room counts already on the way out of this one) */
-    /* the straight after it: his lane; before a jump's face he is there and rides straight */
-    const own=(q(Co.hash(HF+"lane"),7)-0.5)*0.9*hw+(q(H,22)-0.5)*0.5, x0=V[m-1], fr=clamp(K.nx,0,60), ln=x0+(nxt(own)-x0)*clamp(fr/34,0,0.85); if(fr>2) add(Math.max(0,s1)+Math.min(fr,26),ln);
-    P.n=m; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; P.rt=k==="M"||k==="R"||k==="B"||k==="O"||k==="W"?4:3;   /* (the tightest he may turn, m: a bike turned on its back wheel at the marker needs three; the race's own angle through the turn stays, so he is slow there) */ P.slip=k==="I"||k==="S"||k==="N"?1.35:k==="C"||k==="D"?1.15:k==="B"||k==="O"?0.55:0.9;   /* (tight inside and squared off he turns the bike on its back wheel; on the berm it carries him round) */ if(API.log) API.log(r,K,P,j); }
-  return Object.assign(API,{target,land,state,turns,WAY}); }
+    const add=(u,y,rt)=>{ const p=m-1; if(u<=U[p]+0.8) return; const mx=(rt||RATE)*tm(U[p],u); U[m]=u; V[m]=V[p]+clamp(y-V[p],-mx,mx); m++; };
+    const end=Math.min(s1,d+K.len+Math.min(0,K.nx)); { const y1=fx(Y[2],lat(Y[1]*a2+ji)); let yA=fx(0,lat(Y[0]*a2+ji)); if(!SO&&d>6&&Math.abs(yA-y0)<0.8) yA=y0;   /* (N1: nobody crosses the straight for less than a bike's width: he goes in from the lane he is in) */ P.sl=d>6?1:0; const keep=re&&!RP&&!free&&!over&&!under;   /* (N1: the way in lies between where he is and where the turn takes him: across the track one way only; at the second look without a reason: from the lane he holds) */
+      add(d+Math.min(1,K.len*0.05),keep?clamp(y0,-wO,wO):clamp(yA,Math.min(y0,y1),Math.max(y0,y1)),d>12?RATE_S:RATE); }
+     if(d+K.len*Y[2]<end) add(d+K.len*Y[2],fx(Y[2],lat(Y[1]*a2+ji))); if(d+K.len*Y[4]<end) add(d+K.len*Y[4],fx(Y[4],lat(Y[3]*a2+ji))); const N2=T[(j+1)%T.length], w2=clamp(N2.R-3.9,0.2,9), nxt=y=>N2.sg>0?Math.min(y,w2):Math.max(y,-w2), yE=fx(1,lat(Y[5]*a2+ji)); if(end>0) add(end,Co.wrap(C,N2.a-K.b)<45?nxt(yE):yE);   /* (nobody rides on the inside of a hairpin's marker: the next turn's own room counts already on the way out of this one) */
+    P.n=m; P.nw=1; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; P.rt=k==="M"||k==="R"||k==="B"||k==="O"||k==="W"?4:3;   /* (the tightest he may turn, m: a bike turned on its back wheel at the marker needs three; the race's own angle through the turn stays, so he is slow there) */ P.slip=k==="I"||k==="S"||k==="N"?1.35:k==="C"||k==="D"?1.15:k==="B"||k==="O"?0.55:0.9;   /* (tight inside and squared off he turns the bike on its back wheel; on the berm it carries him round) */ if(API.log) API.log(r,K,P,j); }
+  return Object.assign(API,{target,land,state,turns,at,WAY}); }
