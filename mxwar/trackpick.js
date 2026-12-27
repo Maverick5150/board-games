@@ -25,7 +25,8 @@ function info(sid,i){
   var id=IDX.ids[S.p[i]], real=id.slice(0,2)!=="k-", kd=real?"":id.replace(/-(old|mid|modern)$/,""), c=real?IDX.c[id]:null, lap=mmss(S.t[i]), f=[];
   if(real&&c){ f.push(["Length",dist(c.L)]); if(lap) f.push(["Lap",lap]); f.push(c.f?["Best known",c.f]:["Place",CK[c.k]||"Track"]); }
   else { if(lap) f.push(["Lap",lap]); f.push(["Place",KIND[kd]||"Track"]); }
-  return {id:id,real:real,kind:real&&c?CK[c.k]:KIND[kd],src:DIR+id+".webp",small:DIR+id+"-s.webp",facts:f,
+  var pic=(!real&&/^k-stadium-dome-(old|mid)$/.test(id))?id.replace("dome","open"):id; if(pic!==id) kd=pic.replace(/-(old|mid|modern)$/,"");   /* (a domed stadium of the early days has no photograph of its own: the open stadium of that era is shown) */
+  return {id:id,real:real,kind:real&&c?CK[c.k]:KIND[kd],src:DIR+pic+".webp",small:DIR+pic+"-s.webp",facts:f,
     cap:real?"A photograph of the real course, taken from the air in the game.":"The course is the game's own layout for this place: no traced map of it yet. The picture shows a "+String(KIND[kd]||"track").toLowerCase()+ERA[id.replace(/^.*-/,"")]+"."};
 }
 var CSS=".mxtp{position:fixed;inset:0;z-index:2147483000;background:#05060d;color:#f6f1e7;font-family:var(--font-ui,system-ui,sans-serif);overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;opacity:0;transition:opacity .22s ease}"+
