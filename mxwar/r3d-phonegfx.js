@@ -1,6 +1,6 @@
 /* MOTOCROSS WAR 3D — THE PHONE'S PIECES (number 33; owner: the phone's picture). What only a strong graphics chip pays for, built here and nowhere else, each piece with its own switch so the
    ladder (r3d-quality.js, PCUTS) can take it away one at a time:
-     crumbs   the dirt close to the lens: ~1800 crumbs of 1 to 4 cm and ~600 clods as big as a fist along the driving lines of the track, each lit on one side and shadowed on the other
+     crumbs   the dirt close to the lens: ~2700 crumbs of 1 to 7 cm and ~900 clods up to a fist and a half along the driving lines of the track, each lit on one side and shadowed on the other
               (a real shadow map receives them), so the ground has depth where the camera looks down at it. They live on a ring of rows that follows the camera along the track: only the rows
               that just came into reach are worked out each frame (a few dozen crumbs), nothing is allocated per frame.
      blades   outdoors: ~1300 tufts of grass blades and weeds along both edges of the track, in the same ring.
@@ -11,7 +11,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {SOIL} from "./r3d-track.js";
 const THREE=THREE_NS;
 
-const DS=0.36, R=64, LC=28, LB=10;   /* row step (m), rows in the ring (about 23 m of track around the lens), crumb slots across, grass tufts a side */
+const DS=0.30, R=60, LC=45, LB=10;   /* row step (m), rows in the ring (about 23 m of track around the lens), crumb slots across, grass tufts a side */
 const hash=(a,b,c)=>{ let h=(a*374761393+b*668265263+c*2147483647)|0; h=Math.imul(h^(h>>>13),1274126177); h^=h>>>16; return (h>>>0)/4294967296; };
 
 function crumbGeo(){ const g=new THREE.TetrahedronGeometry(1,0); g.scale(1,0.7,1); return g; }
@@ -50,12 +50,12 @@ export function createPhoneGfx(o){
     const sw=(((rr*DS)%L)+L)%L; Co.frame(C,sw,fo); const hw=fo.hw||4, th=fo.th, nx=-Math.sin(th), nz=Math.cos(th);
     for(let j=0;j<LC;j++){
       const k=ix*LC+j, h1=hash(rr,j,1), h2=hash(rr,j,2), h3=hash(rr,j,3), h4=hash(rr,j,4);
-      const lat=((j+h1*0.9)/(LC-1)*2-1)*hw*0.97, s=sw+(h2-0.5)*DS, y=Co.ground(C,((s%L)+L)%L,lat), x=fo.x+nx*lat+Math.cos(th)*(h2-0.5)*DS, z=fo.z+nz*lat+Math.sin(th)*(h2-0.5)*DS;
-      const sz=0.010+0.030*h3*h3+0.008*h4;   /* 1 to 4 cm, mostly the small ones */
+      const lat=((j+h1*0.9)/(LC-1)*2-1)*hw*1.0, s=sw+(h2-0.5)*DS, y=Co.ground(C,((s%L)+L)%L,lat), x=fo.x+nx*lat+Math.cos(th)*(h2-0.5)*DS, z=fo.z+nz*lat+Math.sin(th)*(h2-0.5)*DS;
+      const sz=0.014+0.050*h3*Math.sqrt(h3)+0.006*h4;   /* 1.4 to 7 cm radius: crumbs the size of a thumb up to a plum */
       const live=h4<dens?1:0; const sc=sz*live;
       e4.set(h1*6.28,h2*6.28,h3*6.28); q4.setFromEuler(e4); v3.set(x,y+sz*0.25,z); s3.set(sc*(0.8+h2*0.6),sc,sc*(0.8+h1*0.6)); m4.compose(v3,q4,s3); A.setMatrixAt(k,m4);
       const c=palette[(h3*3.99)|0], t=0.55+0.7*h1; col.setRGB(c.r*t,c.g*t,c.b*t); A.setColorAt(k,col);
-      if(j%3===0){ const kb=ix*(LC/3|0)+(j/3|0), big=0.045+0.05*h2*h3, lb=((j+h4)/(LC-1)*2-1)*hw*0.95, yb=Co.ground(C,((sw%L)+L)%L,lb), live2=hash(rr,j,5)<dens*0.8?1:0;
+      if(j%3===0){ const kb=ix*(LC/3|0)+(j/3|0), big=0.065+0.10*h2*h3, lb=((j+h4)/(LC-1)*2-1)*hw*0.95, yb=Co.ground(C,((sw%L)+L)%L,lb), live2=hash(rr,j,5)<dens*0.8?1:0;
         e4.set(h3*6.28,h1*6.28,h4*6.28); q4.setFromEuler(e4); v3.set(fo.x+nx*lb,yb+big*0.35,fo.z+nz*lb); s3.set(big*live2,big*live2*(0.8+h2*0.4),big*live2); m4.compose(v3,q4,s3); B.setMatrixAt(kb,m4);
         const c2=palette[(h2*2.99)|0], t2=0.5+0.6*h4; col.setRGB(c2.r*t2,c2.g*t2,c2.b*t2); B.setColorAt(kb,col); }
     }
@@ -93,7 +93,7 @@ export function createPhoneGfx(o){
     if(on===castOn) return; castOn=on; casters.forEach(m=>{ m.castShadow=on; m.receiveShadow=on; });
   };
   PG.cost=function(){ const t=m=>{ const g=m.geometry; return (g.index?g.index.count:g.attributes.position.count)/3*(m.count|0); };
-    const own=(A.count?t(A):0)+(B.count?t(B):0)+(G&&G.count?t(G):0), sh=castOn?casters.reduce((a,m)=>a+t(m),0):0;
+    const own=Math.round((A.count?t(A)*dens:0)+(B.count?t(B)*dens*0.8:0)+(G&&G.count?t(G)*densG:0)), sh=castOn?casters.reduce((a,m)=>a+t(m),0):0;
     return {tris:own,calls:(A.count?1:0)+(B.count?1:0)+(G&&G.count?1:0),shadowTris:sh,casters:castOn?casters.length:0,crumbs:A.count?NA*dens|0:0,clods:B.count?NB*dens*0.8|0:0,tufts:G&&G.count?NG*densG|0:0}; };
   PG.dispose=function(){ scene.remove(root); root.traverse(m=>{ if(m.geometry) m.geometry.dispose(); if(m.material) m.material.dispose(); }); PG.casters(false); };
   return PG;

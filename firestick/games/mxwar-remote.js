@@ -49,11 +49,12 @@
     var o = { bps: 0, down: 0, why: "" }, bad, bw = s.lim === "bandwidth" || s.loss > 0.04;
     bad = s.lim === "cpu" || (s.tvFps > 0 && s.tvFps < 26) || s.tvDec > 40 || (s.fps > 0 && s.fps < 26);
     st.bad = bad ? (st.bad | 0) + 1 : 0; st.bw = bw ? (st.bw | 0) + 1 : 0; st.good = (!bad && !bw && s.fps >= 28 && s.loss < 0.01) ? (st.good | 0) + 1 : 0;
+    if (st.good >= 20) st.floorN = 0;
     if (s.t - (st.t | 0) < 8000) return o;
     var big = s.w > 1300;   /* only a picture bigger than 720p gets smaller for the line, the encoder or the TV's decoder: the pieces cost the phone's drawing, not the stream */
     if (st.bw >= 3) { st.t = s.t; st.bw = 0; if (s.bps > 3.2e6) { o.bps = Math.max(3e6, Math.round(s.bps * 0.75)); o.why = "the line is full: less per picture"; } else if (big) { o.down = 1; o.why = "the line is full: a smaller picture"; } return o; }
     if (st.bad >= 4) { st.t = s.t; st.bad = 0; o.why = s.lim === "cpu" ? "the phone's encoder is busy" : s.tvDec > 40 ? "the TV's decoder is busy" : "pictures are late";
-      if (big) o.down = 1; else if ((s.lim === "cpu" || s.tvDec > 40 || (s.tvFps > 0 && s.tvFps < 26)) && (st.floorN = (st.floorN | 0) + 1) >= 3) { o.hand = 1; o.why += " even at 720p: the TV draws"; } return o; }
+      if (big) o.down = 1; else if ((s.lim === "cpu" || s.tvDec > 40 || (s.tvFps > 0 && s.tvFps < 26)) && (st.floorN = (st.floorN | 0) + 1) >= 5) { o.hand = 1; o.why += " even at 720p: the TV draws"; } return o; }
     if (st.good >= 20 && s.bps < s.want * 0.98) { st.t = s.t; st.good = 0; o.bps = Math.min(s.want, Math.round(s.bps * 1.12)); o.why = "the line is free: a sharper picture"; }
     return o;
   }
