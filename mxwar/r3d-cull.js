@@ -22,7 +22,7 @@ export function sphereOut(F,x,y,z,r){ const P=F.planes; for(let k=0;k<6;k++){ co
    reaches a given alpha is read from the sheet itself when the sprites are made (glowEnv: whatever the lamps' sheet holds, the cut stays exact). uCut = 0 (the HDR chain, which
    keeps every fraction of a level; a test with cullOff()): every sprite whole as before. ---- */
 let GVS=null;
-const NT=6, NE=36;   /* (tiles of the sheet the cut knows; per tile 32 rings out to the edge of its circle, then the corners) */
+const NT=7, NE=36;   /* (tiles of the sheet the cut knows; per tile 32 rings out to the edge of its circle, then the corners) */
 /* the octagon: apothem 0.5 (its corners on the quad's edges), uv = position + 0.5 as the plane's; a fan, counter-clockwise like the plane */
 export function glowGeo(){ const t=Math.tan(Math.PI/8)*0.5, P=[0.5,t,0, t,0.5,0, -t,0.5,0, -0.5,t,0, -0.5,-t,0, -t,-0.5,0, t,-0.5,0, 0.5,-t,0], U=[];
   for(let k=0;k<8;k++) U.push(P[k*3]+0.5,P[k*3+1]+0.5);
