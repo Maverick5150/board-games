@@ -1251,7 +1251,8 @@ function screenLobby(){
     applySettings:function(s){ if(s.cpu!=null) cpuCount=s.cpu; setCpuSkill(s.skill); if(s.speed==="slow"||s.speed==="medium"||s.speed==="fast") setSpeedMode(s.speed); else if(s.pace>0) setPace(s.pace); lobbyApply(s); cpuPicked=s.cpu!=null; redrawRules(); },
     standard:function(){ setSpeedMode("medium"); setCpuSkill("normal"); lobbyStandard(); lastOn=false; var ln=$("psLast"); if(ln) ln.remove(); redrawRules(); }});
   dressSaveBar();
-  psLobbyLoad();   // brief 63: a saved game of this game is offered first ("Continue last game")
+  psLobbyLoad(); try{ if(PSV()&&PSV().rescue) PSV().rescue(chosenGame,function(ok){ if(ok) psLobbyLoad(); }); }catch(e){}   // a save the hard end of the page kept only in IndexedDB comes back
+  // brief 63: a saved game of this game is offered first ("Continue last game")
   broadcastLobby();
   $("startBtn").onclick=startGame; $("watchBtn").onclick=startWatch;
   lobbyFocus();
