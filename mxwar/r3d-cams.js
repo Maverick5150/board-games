@@ -233,6 +233,7 @@ export function createCams(VIEW){
       add(shot.subj>=0?shot.subj:VIEW.leaderIdx()); if(shot.victim!=null) add(shot.victim); if(shot.type==="crash"&&VIEW.marshal&&VIEW.marshal.grp.visible){ const m=VIEW.marshal.grp.position; if(Math.hypot(m.x-shot.cam.x,m.z-shot.cam.z)<40) put(m.x,m.y+1.2,m.z); }
       if(shot.type==="turn1"){ let q=0; for(let i=0;i<VIEW.rs.length&&q<4;i++) if(i!==shot.subj&&rankOf(i)<5){ add(i); q++; } }
       if(shot.type==="bcast"){ let q=0; const D=VIEW.rs[shot.subj]?VIEW.rs[shot.subj].D||0:0; for(let i=0;i<VIEW.rs.length&&q<4;i++) if(i!==shot.subj&&Math.abs((VIEW.rs[i].D||0)-D)<30){ add(i); q++; } } }
+    if(!RP&&shot&&shot.pts&&shot.cam&&VIEW.mode==="race") for(let q=0;q+2<shot.pts.length;q+=3) put(shot.pts[q],shot.pts[q+1],shot.pts[q+2]);   /* (N8 step 2: the road at the finish line: what stands between the planted lens and it is taken out of the picture too) */
     WAY.n=n; WAY.exit=!RP&&!!(shot&&shot.xw); return WAY; }   /* (exit, number 13: in a picture of the way out its own low fence stays) */
 
   /* the finish tower (the flagger's stand) and the finish arch's two steel legs (0.36 m boxes, 7.6 m tall, either side of the lane: r3d-world.js finishBuild) are solid things the dirt
