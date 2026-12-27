@@ -27,7 +27,7 @@ ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
-ASSETS.push("./r3d-people.js", "./art/crowd2-lo.webp", "./art/crowd2-hi.webp");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
+ASSETS.push("./r3d-people.js", "./art/crowd2-lo.webp", "./art/crowd2-hi.webp", "./art/crowd2r-lo.webp", "./art/crowd2r-hi.webp", "./art/crowd2o-lo.webp", "./art/crowd2o-hi.webp");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
