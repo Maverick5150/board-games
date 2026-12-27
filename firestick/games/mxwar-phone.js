@@ -252,7 +252,7 @@
         if (asking) { title = "Your bike"; sub = "Pick a team and a number for " + (st.su ? st.su.year + " " + st.su.series : "the season") + "."; }
         else if (my.ready) { title = "#" + my.num + " · " + (my.bike || ""); sub = "Ready. Waiting for the other riders."; }
         else { title = "Sign-up"; sub = "Pick your number and team when the TV asks."; }
-      } else if (st.ph === "over" || (se && se.over)) { title = "Season over"; sub = pn && pn.title ? pn.title : se ? "You finished " + ord(se.place) + " with " + plural(se.pts, "point") : ""; }
+      } else if (st.ph === "over" || (se && se.over)) { title = se && se.one ? "Race over" : "Season over"; sub = pn && pn.title ? pn.title : se ? "You finished " + ord(se.place) + " with " + plural(se.pts, "point") : ""; }
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (!R.inRace) { title = "Watching " + R.label; sub = "You're not in this race."; }
         else if (R.gate && st.fly) { title = "Race day"; sub = "The TV flies over " + (st.fly.k === "camp" ? "the campground at " : "") + (st.fly.at || "the track") + ", then to the gate."; }   /* brief 118 */
