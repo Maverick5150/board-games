@@ -1,6 +1,6 @@
 /* MOTOCROSS WAR 3D — THE STADIUM'S ART (owner: stadium): every texture of the bowl, drawn in code (original art, no photos, no logos, no
    brands): the ad boards round the floor
-   (MOTOCROSS WAR in the brand palette and plain words of the game), the LED ribbon, the suites' windows, the big video board, the starburst
+   (the brand palette and plain words of the sport; never the word "war" on a board: rule 2), the LED ribbon, the suites' windows, the big video board, the starburst
    flares and the soft glow. ES module (three.js r160 vendored at ui/vendor). Used by r3d-stadium-bowl.js and r3d-world.js. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
@@ -31,7 +31,7 @@ export function boardsTall(lo,year,look){ return wallTex(lo,look,year); }
 export function ribbonTex(lo){
   const W=lo?512:1024, H=lo?32:64, c=canvas(W,H), x=c.getContext("2d"), B=BRAND;
   const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,"#0a1a4a"); g.addColorStop(0.5,"#0f2a78"); g.addColorStop(1,"#081238"); x.fillStyle=g; x.fillRect(0,0,W,H);
-  const items=[["MOTOCROSS WAR",B.white],["FULL SEND",B.gold],["BIG AIR",B.white],["HOLESHOT",B.gold]];
+  const items=[["MOTOCROSS",B.white],["FULL SEND",B.gold],["BIG AIR",B.white],["HOLESHOT",B.gold]];
   const sl=W/items.length;
   items.forEach((it,i)=>{ words(x,it[0],sl*(i+0.5),H*0.52,H*0.6,it[1],null,0.2,null,sl*0.78); x.fillStyle=B.red; x.fillRect(sl*i-3,H*0.2,6,H*0.6); });
   const gl=x.createLinearGradient(0,0,0,H); gl.addColorStop(0,"rgba(255,255,255,0.25)"); gl.addColorStop(0.5,"rgba(255,255,255,0)"); x.fillStyle=gl; x.fillRect(0,0,W,H*0.5);
@@ -76,7 +76,7 @@ export function drawBoard(x,W,H,st){
   x.scale(W/512,H/256);
   g=x.createLinearGradient(0,0,512,0); g.addColorStop(0,"#ff3a30"); g.addColorStop(1,"#b01018"); x.fillStyle=g; x.fillRect(0,0,512,50);
   x.fillStyle=B.night; x.beginPath(); x.moveTo(300,0); x.lineTo(330,0); x.lineTo(300,50); x.lineTo(270,50); x.fill();
-  words(x,"MOTOCROSS WAR",150,26,30,B.white,"#4a0508"); x.textAlign="right"; x.font="900 22px "+FONT; x.fillStyle=B.gold; x.fillText("LIVE",492,28);
+  words(x,"MOTOCROSS",150,26,30,B.white,"#4a0508"); x.textAlign="right"; x.font="900 22px "+FONT; x.fillStyle=B.gold; x.fillText("LIVE",492,28);
   const lap=st.lap|0, len=st.len|0;
   x.textAlign="left"; x.textBaseline="alphabetic"; x.font="800 22px "+FONT; x.fillStyle=B.gold; x.fillText(lap>0?"LAP":"RACE",24,96);
   x.font="900 108px "+FONT; x.fillStyle=B.white; const big=lap>0?String(lap):String(len); x.fillText(big,24,196); const bw=x.measureText(big).width;
@@ -117,12 +117,12 @@ export function propsTex(){
   const lo=loMode()?1:0; if(PTEX[lo]) return PTEX[lo];
   const sc=lo?0.5:1, c=canvas(PROPS.w*sc,PROPS.h*sc), x=c.getContext("2d"), B=BRAND, R=rngf(88); x.scale(sc,sc);
   x.fillStyle="#ffffff"; x.fillRect(0,0,PROPS.w,PROPS.h);   /* white everywhere but the art: the plain steel samples it (uv 0,0 is its bottom-left corner) */
-  /* the gate banner: war red with the black slash, MOTOCROSS WAR, the gold START */
+  /* the gate banner: deep red with the black slash, MOTOCROSS, the gold START */
   let r=PROPS.gate; x.save(); x.beginPath(); x.rect(r[0],r[1],r[2],r[3]); x.clip(); x.translate(r[0],r[1]);
   let g=x.createLinearGradient(0,0,0,r[3]); g.addColorStop(0,"#ff4a3c"); g.addColorStop(1,"#a80f18"); x.fillStyle=g; x.fillRect(0,0,r[2],r[3]);
   x.fillStyle=B.night; x.beginPath(); x.moveTo(0,0); x.lineTo(260,0); x.lineTo(210,r[3]); x.lineTo(0,r[3]); x.fill();
   x.fillStyle=B.gold; x.beginPath(); x.moveTo(760,0); x.lineTo(1024,0); x.lineTo(1024,r[3]); x.lineTo(710,r[3]); x.fill();
-  words(x,"MOTOCROSS WAR",500,50,66,B.white,"#3a0509",0.22,null,440); words(x,"START",868,50,64,B.night,null,0.22,null,230); words(x,"WAR",110,52,62,B.red,B.white,0.22,null,150);
+  words(x,"MOTOCROSS",500,50,66,B.white,"#3a0509",0.22,null,440); words(x,"START",868,50,64,B.night,null,0.22,null,230); words(x,"MX",110,52,62,B.red,B.white,0.22,null,150);
   worn(x,r[2],r[3],R,70,"#3a0509"); x.restore();
   /* the finish banner: a checkered band round the word FINISH */
   r=PROPS.finish; x.save(); x.beginPath(); x.rect(r[0],r[1],r[2],r[3]); x.clip(); x.translate(r[0],r[1]);
@@ -137,9 +137,9 @@ export function propsTex(){
     (g)=>{ g.addColorStop(0,"#f0f1f3"); g.addColorStop(1,"#c0c2cc"); }];
   PROPS.ban.forEach((r,k)=>{ x.save(); x.beginPath(); x.rect(r[0],r[1],r[2],r[3]); x.clip(); x.translate(r[0],r[1]); x.scale(2,1);
     const g=x.createLinearGradient(0,0,0,230); ban[k](g); x.fillStyle=g; x.fillRect(0,0,120,230);
-    if(k===0){ x.fillStyle=B.night; x.beginPath(); x.moveTo(0,0); x.lineTo(46,0); x.lineTo(0,120); x.fill(); words(x,"MOTOCROSS",60,26,19,B.white,"#3a0509",0.2,null,112); ["W","A","R"].forEach((ch,i)=>words(x,ch,60,78+i*46,56,B.white,"#3a0509",0.18)); words(x,"MAIN EVENT",60,214,15,B.gold,"#3a0509",0.2,null,112); }
+    if(k===0){ x.fillStyle=B.night; x.beginPath(); x.moveTo(0,0); x.lineTo(46,0); x.lineTo(0,120); x.fill(); words(x,"MOTOCROSS",60,26,19,B.white,"#3a0509",0.2,null,112); words(x,"450",60,124,56,B.white,"#3a0509",0.18,null,112); words(x,"MAIN EVENT",60,214,15,B.gold,"#3a0509",0.2,null,112); }
     else if(k===1){ chevrons(x,0,18,120,34,3,B.red); words(x,"FULL",60,86,46,B.white,B.red,0.18,null,112); words(x,"SEND",60,138,46,B.gold,"#3a1a05",0.18,null,112); chevrons(x,0,176,120,34,3,B.red); }
-    else if(k===2){ words(x,"FLAT",60,64,48,B.night,null,0.18,null,112); words(x,"OUT",60,122,52,B.red,B.white,0.18,null,112); x.fillStyle=B.night; x.fillRect(10,160,100,4); words(x,"MOTOCROSS WAR",60,192,13,B.night,null,0.2,null,110); }
+    else if(k===2){ words(x,"FLAT",60,64,48,B.night,null,0.18,null,112); words(x,"OUT",60,122,52,B.red,B.white,0.18,null,112); x.fillStyle=B.night; x.fillRect(10,160,100,4); words(x,"MOTOCROSS",60,192,13,B.night,null,0.2,null,110); }
     else { for(let i=0;i<8;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?B.night:B.white; x.fillRect(i*15,j*15,15,15); x.fillRect(i*15,170+j*15,15,15); } words(x,"RACE",60,86,44,B.red,B.night,0.18,null,112); words(x,"DAY",60,134,48,B.night,B.red,0.18,null,112); }
     worn(x,120,230,R,26,"#1c120c"); x.restore(); });
   const t=tex(c,false); t.anisotropy=getAniso(); PTEX[lo]=t; return t;
