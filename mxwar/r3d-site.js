@@ -69,7 +69,9 @@ function flagMast(B,r,col){ B.pole(B.w(0,0,0),B.w(0,0,3.6),0.03,STEEL); const a=
 export function createSite(C,look,q,opt){
   opt=opt||{}; const ground=opt.ground, outd=C.kind==="outdoor", lo=!!q.lo, Co=CO(), o={}, L=C.L, r=rngf(9091+Math.round(L)), B=new Bag(), F=C.layout&&C.layout.floor, items=[]; B.hi=!lo;
   const people=opt.people||[], avoid=opt.avoid||[], exit=opt.exit, IT=[];
-  const free=(x,z,rad)=>{ if(F&&!outd&&(x<F[0]+rad+0.8||x>F[1]-rad-0.8||z<F[2]+rad+0.8||z>F[3]-rad-0.8)) return false; const g=ground(x,z); if(g.in>-(rad+1.6)) return false; if(exit&&exit.near&&exit.near(x,z)<rad+4) return false;
+  /* the start straight is the riders' ground too: nothing may lie on it or stick out from under its edge */
+  const SP=C.S, onStart=(x,z,rad)=>{ if(SP&&SP.n) for(let i=0;i<SP.n;i+=4) if(Math.hypot(SP.x[i]-x,SP.z[i]-z)<SP.hw[i]+rad+1.2) return true; return false; };
+  const free=(x,z,rad)=>{ if(onStart(x,z,rad)) return false; if(F&&!outd&&(x<F[0]+rad+0.8||x>F[1]-rad-0.8||z<F[2]+rad+0.8||z>F[3]-rad-0.8)) return false; const g=ground(x,z); if(g.in>-(rad+1.6)) return false; if(exit&&exit.near&&exit.near(x,z)<rad+4) return false;
     for(const p of items) if(Math.hypot(p.x-x,p.z-z)<p.r+rad+0.3) return false; for(const p of people) if(Math.hypot(p.x0-x,p.z0-z)<rad+1.0) return false; for(const p of avoid) if(Math.hypot(p.x-x,p.z-z)<(p.hw||0)+2.6+rad) return false;
     let a=g.y, b=g.y; for(let k=0;k<8;k++){ const aa=k/8*TAU, y=ground(x+Math.cos(aa)*rad*0.8,z+Math.sin(aa)*rad*0.8).y; if(y<a) a=y; if(y>b) b=y; } return b-a<0.22+rad*0.06; };
   const put=(fn,x,z,th,rad,extra)=>{ const g=ground(x,z); let y=g.y; for(let k=0;k<8;k++){ const aa=k/8*TAU, h=ground(x+Math.cos(aa)*rad*0.7,z+Math.sin(aa)*rad*0.7).y; if(h>y) y=h; } B.at(x,y-0.03,z,th); const v0=B.P.length/3; fn(B,r,extra); for(let i=v0;i<B.P.length/3;i++) IT.push(x,z,rad); items.push({x,z,r:rad}); };
