@@ -42,10 +42,17 @@ function wanted(G){
 }
 
 /* ---------------- the voice of a rider ---------------- */
-function voiceOf(id,G){ var W=WD(), n=W&&W.voices?W.voices.length:12, R=G&&G.riders&&G.riders[id], c=R&&R.country?String(R.country):"", nm=R&&R.name?String(R.name):"";
-  /* number 15 (the lead): Australian riders (the Lawrence brothers and everybody the data marks as Australian) get voice 5, British ones voice 10 or 11 (by the rider's own hash), the rest by hash */
-  if(n>11){ if(c==="Australia"||/Lawrence$/.test(nm)&&c==="") return 5; if(c==="United Kingdom"||c==="England"||c==="Great Britain") return 10+(hashS("iv|uk|"+id)&1); }
-  return hashS("iv|"+id)%n; }
+/* (the CEO, 2026-12-27: "all the players that are playing are American") the recorded voices by their accent: American 0 1 2 3 4 7 8 (9), Australian 5, British 10 11, in between 6. A person who plays at home always
+   speaks American, so does every American rider; Australian riders (the Lawrence brothers and everybody the data marks as Australian) get voice 5, British ones 10 or 11 (by the rider's own hash) */
+var V_HOME=[0,1,2,4,7,3], V_US=[0,1,2,3,4,7,8], V_AU=[5], V_UK=[10,11], V_ELSE=[6,9,2,7];
+function voicesFor(id,G){ var W=WD(), n=W&&W.voices?W.voices.length:12, R=G&&G.riders&&G.riders[id], c=R&&R.country?String(R.country):"", nm=R&&R.name?String(R.name):"";
+  if(n<12){ var a=[], i; for(i=0;i<n;i++) a.push(i); return a; }
+  if((R&&R.kind==="human")||/^h\d+$/.test(String(id))) return V_HOME;
+  if(c==="Australia"||c==="New Zealand"||/Lawrence$/.test(nm)&&c==="") return V_AU;
+  if(c==="United Kingdom"||c==="England"||c==="Great Britain") return V_UK;
+  if(c===""||c==="United States"||c==="USA"||c==="US"||c==="Canada") return V_US;
+  return V_ELSE; }
+function voiceOf(id,G){ var L=voicesFor(id,G); return L[hashS("iv|"+id)%L.length]; }
 
 /* ---------------- what he remembers ---------------- */
 function nm(G,id){ var R=G&&G.riders&&G.riders[id]; return R?R.name:""; }
@@ -318,7 +325,7 @@ function plan(G,o){
     if(!o.two&&!(G.humans||[]).length&&Kp.kind!=="main"&&!Kp.fin&&!Kp.roundDone&&seats.length>1) seats.length=1;   /* a heat or an early moto: the winner only */
     var usedV={};
     seats.forEach(function(s,si){
-      var m=memory(G,s); if(!m) return; var v=voiceOf(m.id,G), W=WD(), nv=W&&W.voices?W.voices.length:12; while(usedV[v]) v=(v+1)%nv; usedV[v]=1;
+      var m=memory(G,s); if(!m) return; var v=voiceOf(m.id,G), W=WD(), VL=voicesFor(m.id,G), vq=0; while(usedV[v]&&++vq<VL.length) v=VL[(VL.indexOf(v)+1)%VL.length]; usedV[v]=1;   /* (two men in one show: two voices, each inside his own accent) */
       var t=talk(G,m,v,o,ctx); if(!t.steps.length) return;
       var tag=m.dnf?"Out of the race":m.place===1?(Kp.kind==="main"||Kp.fin?"Race winner":"Winner"):ord(m.place)+" place";
       if(m.falls.length&&!m.dnf&&m.place!==1) tag+=", fell and got back up";
@@ -340,6 +347,6 @@ function heard(plans){
   Object.keys(S.s).forEach(function(v){ var a=S.s[v], lim=(S.vn[v]|0)-400; Object.keys(a).forEach(function(k){ if(a[k]<lim) delete a[k]; }); }); Object.keys(S.q).forEach(function(k){ if(S.q[k]<S.n-100000) delete S.q[k]; });
   persist(); }
 
-MX.Interviews={ heard:heard, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
+MX.Interviews={ heard:heard, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, voicesFor:voicesFor, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Interviews;
 })(typeof window!=="undefined"?window:globalThis);
