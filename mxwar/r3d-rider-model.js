@@ -8,6 +8,7 @@
    every bone is the identity (REST[b] is the bone's joint). Pure geometry: no rendering, no DOM. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {OLD} from "./r3d-olddays.js";   /* the old seasons: open-face helmets before 1981 */
+import {openJaw,openSkin,openGuard} from "./r3d-era-looks.js";   /* (the open-face helmet: the jaw and the cheeks bare, a mouth guard) */
 import {lin} from "./r3d-util.js";
 import {trousers,offSeat,overThigh} from "./r3d-rider-seat.js";
 import {SKIN_META,SKIN_B64} from "./r3d-rider-skin.js";   /* team E7: the sculpted skin (jersey, sleeves, trousers, boots) as one baked mesh, three levels */
@@ -247,6 +248,7 @@ function band(g,A,B,closed,col,slot,sk,want){
     if(want([mx,my,mz],[nx,ny,nz])) g.I.push(a,b,c,b,d,c); else g.I.push(a,c,b,b,c,d); }
 }
 function addHelmet(g,hi){
+  const OPF=OLD.cur().open, SKJ=openSkin(SKIN);
   const H=BN.HEAD, sk=[H,H,1,0], nlon=hi?(LITE?24:30):12, nlat=hi?(LITE?8:14):6, th0=-1.0, th1=Math.PI/2;   /* (the faces package: one row of latitude fewer pays for the visor's 24-cornered edge) */
   /* the shell */
   const base=g.n; g.part=PART.SHELL;
@@ -259,6 +261,7 @@ function addHelmet(g,hi){
       else if(Math.abs(dz)>0.80&&dy>-0.45&&dy<0.32&&dx<0.35&&dx>-0.55) slot=4;
       if(dx<-0.5&&dy<-0.22){ slot=2; col=COL.mid; }
       if(!hi&&dx>0.62&&dy>-0.16&&dy<0.30){ slot=2; col=COL.lens; }   /* the pack: the goggles painted on */
+      if(OPF&&openJaw(dx,dy,dz)){ slot=2; col=SKJ; }   /* (an open-face helmet: below the goggles the shell is his bare jaw and cheeks) */
       g.vert([SP[0],SP[1],SP[2]],col,sk,[slot,0,0.38*sstp(0.25,0.9,dx)*(dy<0.35?1:0.35)]); } }
   const T=[]; for(let j=0;j<nlat;j++) for(let k=0;k<nlon;k++){ const a=base+j*nlon+k, b=base+j*nlon+(k+1)%nlon, cc=base+(j+1)*nlon+k, d=base+(j+1)*nlon+(k+1)%nlon; T.push(a,cc,b,b,cc,d); }
   { let s=0; const P=g.P; for(let t=0;t<T.length;t+=3){ const a=T[t]*3, b=T[t+1]*3, cc=T[t+2]*3, ux=P[b]-P[a], uy=P[b+1]-P[a+1], uz=P[b+2]-P[a+2], vx=P[cc]-P[a], vy=P[cc+1]-P[a+1], vz=P[cc+2]-P[a+2];
@@ -269,11 +272,11 @@ function addHelmet(g,hi){
     for(let k=0;k<nlon;k++) g.I.push(ph0+k,ph0+(k+1)%nlon,ci); { const n0=g.I.length-nlon*3, P=g.P, a=g.I[n0]*3, b=g.I[n0+1]*3, cc=g.I[n0+2]*3; const ny=(P[b+2]-P[a+2])*(P[cc]-P[a])-(P[b]-P[a])*(P[cc+2]-P[a+2]); if(ny>0) for(let t=n0;t<g.I.length;t+=3){ const s2=g.I[t+1]; g.I[t+1]=g.I[t+2]; g.I[t+2]=s2; } } }
   /* the chin bar: rings round a horizontal arc that wraps the face, juts forward into a beak; a dark vent at its front */
   { const OP=OLD.cur().open;   /* (the old seasons: an open-face helmet: a thin mouth guard bar in place of the chin bar) */
-    g.part=hi?PART.CHIN:PART.SHELL; const nr=hi?(LITE?11:15):8, seg=hi?(LITE?7:10):7, rows=[], spine=f=>{ const cf=Math.cos(f), beak=Math.pow(Math.max(0,cf),6), Rx=0.150+0.058*beak; return [0.028+Rx*cf,0.626+0.030*(1-cf)-0.008*beak,0.114*Math.sin(f),beak]; };   /* (the faces package: 2.5 cm lower and slimmer: its top edge is at the mouth's line, the face shows above it) */
+    g.part=hi?PART.CHIN:PART.SHELL; const nr=hi?(LITE?11:15):8, seg=hi?(LITE?7:10):7, rows=[], spine=f=>{ const cf=Math.cos(f), beak=Math.pow(Math.max(0,cf),6), Rx=0.150+(OP?openGuard.jut:0.058)*beak; return [0.028+Rx*cf,0.626+0.030*(1-cf)-0.008*beak,0.114*Math.sin(f),beak]; };   /* (the faces package: 2.5 cm lower and slimmer: its top edge is at the mouth's line, the face shows above it) */
     for(let j=0;j<nr;j++){ const f=OP?-1.05+2.10*j/(nr-1):-1.70+3.40*j/(nr-1), P0=spine(f), Pa=spine(f-0.01), Pb=spine(f+0.01);
       let nx=Pb[2]-Pa[2], nz=-(Pb[0]-Pa[0]); const nl=Math.hypot(nx,nz)||1; nx/=nl; nz/=nl; if(nx*(P0[0]-0.028)+nz*P0[2]<0){ nx=-nx; nz=-nz; }
       const vent=!OP&&Math.abs(f)<0.22;   /* (a narrow vent: a wide black one read as a robot's mouth) */
-      rows.push(ring([P0[0],P0[1]+(OP?0.038:0),P0[2]],OP?0.009:0.020,OP?0.014:0.032+0.006*P0[3],{u:[nx,0,nz],v:Y,n:2.6,bones:[H,H,0],col:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?COL.mid:K1,slot:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?2:0,mud:0.45})); }
+      rows.push(ring([P0[0],P0[1]+(OP?0.038:0),P0[2]],OP?openGuard.ru:0.020,OP?openGuard.rv:0.032+0.006*P0[3],{u:[nx,0,nz],v:Y,n:2.6,bones:[H,H,0],col:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?COL.mid:K1,slot:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?2:0,mud:0.45})); }
     loft(g,rows,seg,"tb"); }
   /* the visor: grows out of the brow (on the shell) and runs back along the temples; a top sheet (team colour), a dark underside, a rim */
   { g.part=PART.TRIM; const nu=hi?(LITE?2:3):2, nv=hi?24:6, W=nv+1, p0=g.n;   /* (the faces package: the visor's edge has 24 corners; it was a polygon of 12 in every close-up) */
@@ -332,11 +335,11 @@ function addFace(g){
   /* number 30e / 30h, the faces package: a FACE in the helmet's shade: ten rings from the chin to the goggle frame, the nose a real bump of them, the cheek pads dark at both sides (PART.GEAR, vertex
      colours); its mouth's line, the shadow under the nose, the nostrils, the nose's tip and bridge, the cheeks are painted sharp in the shader (r3d-rider-apparel.js), which also keeps most of the direct
      light off it. The chin bar sits low enough that nose, cheeks and the mouth's line show between it and the goggles */
-  { g.part=PART.GEAR; const wr=a=>{ a=a%6.2832; return a>3.1416?a-6.2832:(a<-3.1416?a+6.2832:a); }, nose=a=>Math.exp(-Math.pow(wr(a),2)/0.05);
+  { g.part=PART.GEAR; const OPF=OLD.cur().open, wr=a=>{ a=a%6.2832; return a>3.1416?a-6.2832:(a<-3.1416?a+6.2832:a); }, nose=a=>Math.exp(-Math.pow(wr(a),2)/0.05);
     /* y, forward radius, side radius, the skin's brightness, the nose's bump (m) */
     const R=[[0.628,0.066,0.063,0.24,0,0],[0.646,0.074,0.068,0.32,0,0],[0.657,0.074,0.069,0.34,0,0],[0.664,0.072,0.069,0.33,0,0],[0.672,0.077,0.071,0.36,0.006,0],[0.682,0.078,0.073,0.36,0.014,0],[0.692,0.078,0.075,0.38,0.024,0],[0.704,0.077,0.076,0.36,0.014,0],[0.714,0.074,0.076,0.24,0.006,0],[0.722,0.070,0.074,0.10,0,0]];
     const fr=R.map((t,fi)=>ring([0.080,t[0],0],t[1],t[2],{bones:[BN.HEAD,BN.HEAD,0],slot:2,
-      col:a=>{ const ca=Math.cos(a), w=Math.abs(wr(a)), k=t[3]*(0.70+0.30*ca*ca), q=0.96+0.08*Math.sin(a*3+fi*1.7), pad=sstp(0.70,0.92,w);   /* (the features are painted in the shader, r3d-rider-apparel.js; the cheek pads close the face in at both sides: dark foam) */
+      col:a=>{ const ca=Math.cos(a), w=Math.abs(wr(a)), k=t[3]*(OPF?openGuard.lit:1)*(0.70+0.30*ca*ca), q=0.96+0.08*Math.sin(a*3+fi*1.7), pad=OPF?sstp(1.25,1.55,w):sstp(0.70,0.92,w);   /* (the features are painted in the shader, r3d-rider-apparel.js; the cheek pads close the face in at both sides: dark foam) */
         return [mix1(SKIN[0]*k*q,0.020,pad),mix1(SKIN[1]*k*q*0.96,0.021,pad),mix1(SKIN[2]*k*q*0.94,0.024,pad)]; },
       k:t[4]>0?(a=>1+t[4]/t[1]*nose(a)*(wr(a)>-1.2&&wr(a)<1.2?1:0)):null}));
     loft(g,fr,LITE?8:12,"tb"); }

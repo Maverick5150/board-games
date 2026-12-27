@@ -7,6 +7,7 @@
    is r3d-track.js (buildWorld calls trackMaterial() and addTrack() there). Draw calls are kept low: the stands, the crowd, the lights'
    glow (one instanced mesh), the trees (two), the gate pads (one), the flaggers.
    Moved out of the old one-file r3d-world.js byte for byte (the file split: no visual change). */
+import {feathersUp} from "./r3d-era-looks.js";   /* (feather flags from 2000) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,fbm,pfbm,canvas,tex,rngf,merge,paint,xf,clear,getAniso} from "./r3d-util.js";
@@ -99,7 +100,7 @@ function propsMesh(parts){ const t=propsTex(), m=new THREE.MeshBasicMaterial({ma
   if(normal.y>0.5&&mod(floor(uHid/exp2(floor(normal.y-0.5))+0.001),2.0)>0.5) transformed=vec3(0.0,-900.0,0.0); }`); }; m.customProgramCacheKey=()=>"mx-props-cloth";
   return new THREE.Mesh(merge(parts),m); }
 /* tall feather flags on the floor beside the lanes (the four tall banners' art; the finish arch's mesh draws them): a bent pole, the cloth held along it. They stand where nobody rides and no lens is blocked for long */
-function featherFlags(C,f,lat0,ground,signs,lo){ const Co=CO(), o={}, out=[], put=[]; out.at=put; const F=C.layout&&C.layout.floor, steel=lin("#2c2f3a"), ct=Math.cos(f.th), st=Math.sin(f.th), want=lo?6:9; if(!ground||C.kind==="outdoor") return out;
+function featherFlags(C,f,lat0,ground,signs,lo,yr){ const Co=CO(), o={}, out=[], put=[]; out.at=put; const F=C.layout&&C.layout.floor, steel=lin("#2c2f3a"), ct=Math.cos(f.th), st=Math.sin(f.th), want=lo?6:9; if(!ground||C.kind==="outdoor"||!feathersUp(yr)) return out;
   for(let q=0;q<want*3&&put.length<want;q++){ const s=C.L*((q+0.62)/(want*3)), fr=Co.frame(C,s,o); for(const sd of [1,-1]){ const lat=sd*(fr.hw+2.1), x=fr.x-Math.sin(fr.th)*lat, z=fr.z+Math.cos(fr.th)*lat; if(F&&(x<F[0]+1||x>F[1]-1||z<F[2]+1||z>F[3]-1)) continue; const g=ground(x,z); if(-g.in<1.7||C.exit&&C.exit.near(x,z)<4.5||put.some(p=>Math.hypot(p[0]-x,p[1]-z)<15)||Math.hypot(x-f.x,z-f.z)<9) continue; put.push([x,z,g.y,fr.th]); break; } }
   put.forEach((p,k)=>{ const H=3.5, W=0.78, nx=2, ny=5, pg=steelPart(new THREE.CylinderGeometry(0.02,0.03,H,3,1,true),steel); xf(pg,0,H/2,0); const cg=new THREE.PlaneGeometry(W,H-0.5,nx,ny), P=cg.attributes.position, uv=cg.attributes.uv, r=propsUV(PROPS.ban[k%4]), cl=[], c=new Float32Array(P.count*3).fill(1.15);
     for(let i=0;i<P.count;i++){ const u=P.getX(i)/W+0.5, v=P.getY(i)/(H-0.5)+0.5, cut=u*Math.max(0,0.30-v)*1.6; P.setXYZ(i,u*W*(0.72+0.28*Math.sin(v*PI)),0.45+v*(H-0.5)+cut,0); uv.setXY(i,r[0]+(r[2]-r[0])*u,r[1]+(r[3]-r[1])*v); cl.push(u*1.5); } cg.setAttribute("color",new THREE.BufferAttribute(c,3));
@@ -172,7 +173,7 @@ function finishBuild(C,look,ground,signs,lo){
     for(const zz of [zi,zo]){ for(const cx of [-0.155,0.155]) for(const cz of [-0.155,0.155]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.05,7.6,0.05),steel),cx,3.8,zz+cz));   /* (a lattice of four 5 cm tubes, not a solid 36 cm box: a lens close to it sees the arch through it, no black pillar) */
       parts.push(xf(steelPart(new THREE.BoxGeometry(1.0,0.12,1.0),steel,0.8),0,0.06,zz)); }
     const nPre=parts.length; parts.push.apply(parts,trussParts(span+0.4,7.3,0,steel,lamp,Math.max(5,Math.round(span/1.6)))); parts.forEach((p,i)=>{ if(i>=nPre) p.translate(0,0,zc); });
-    const bq1=bannerQuad(span-0.2,1.15,PROPS.finish,1), bq2=bannerQuad(span-0.2,1.15,PROPS.finish,-1); xf(bq1,0.12,6.3,zc); xf(bq2,-0.12,6.3,zc); parts.push(bq1,bq2); const ff=featherFlags(C,f,lat,ground,signs,lo); parts.push.apply(parts,ff); feathers=ff.at;
+    const bq1=bannerQuad(span-0.2,1.15,PROPS.finish,1), bq2=bannerQuad(span-0.2,1.15,PROPS.finish,-1); xf(bq1,0.12,6.3,zc); xf(bq2,-0.12,6.3,zc); parts.push(bq1,bq2); const ff=featherFlags(C,f,lat,ground,signs,lo,look&&look.year); parts.push.apply(parts,ff); feathers=ff.at;
     grp.add(propsMesh(parts)); }
   grp.position.set(f.x,f.y||0,f.z); grp.rotation.y=-f.th;
   return {grp:grp,flagAt:new THREE.Vector3(f.x+Math.cos(f.th)*0.9-Math.sin(f.th)*lat,(f.y||0)+2.47,f.z+Math.sin(f.th)*0.9+Math.cos(f.th)*lat),th:f.th,side:side,lat:lat,

@@ -4,6 +4,7 @@
    ONE draw call for all of them, their flags, cameras and boards (an instanced mesh; the vertex shader bends the joints; about 330 triangles a man on the Fire TV, those out of the picture are not drawn). The figures
    replace the old starter and marshal of r3d-world.js (eight draw calls when both showed). No Math.random, nothing allocated per frame. ES module (three.js r160).
    createCrew(C, look, q, {ground(x, z) -> {y, in}}) -> {mesh, frame(dt, tw, T, RST, cam), flagman({marshal}) -> {grp, wave(t, amp), setTex(tex)} (the API of flaggerBuild), stats()} */
+import {eraCrew} from "./r3d-era-looks.js";   /* (no hi-vis vest, no hard hat before 2000) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,clamp,sstep,rngf} from "./r3d-util.js";
@@ -54,7 +55,7 @@ function posts(C,look,q,ground,avoid,exit){
       if(cs.length){ const ci=cs[(R()*cs.length)|0], c=CARDS[ci]; let j=p.k==="photo"?0:(R()*2)|0; if(p.k!=="photo"&&c.poses[j].pv>=0&&pvs.indexOf(c.poses[j].pv)>=0) j=1-j;
         p.cd=ci; p.cj=j; p.c=crewLin(c.c); p.lk=c.lk; p.b=c.b; p.jk=c.jk; p.tr=0; p.sk=0; p.wt=c.poses[j].w; if(p.k==="photo") p.ph=p.ph%PI;   /* (on his card he kneels on the right knee) */ if(c.poses[j].pv>=0) p.pv=c.poses[j].pv; } }
     if(p.k==="photo"){ const used=near.filter(o=>o.k==="photo").map(o=>o.vr); if(p.cd>=0) p.vr=1; else { p.vr=[0,2,1].find(v=>used.indexOf(v)<0); if(p.vr==null) p.vr=0; } }   /* (package 9: how he shoots and waits, not as the photographer beside him) */
-    const FOLD=k=>k==="sec"||k==="med"||k==="crew"||k==="usher"; if(FOLD(p.k)&&p.cd<0){ const used=near.map(o=>FOLD(o.k)?o.pv:-1); for(let t=0;t<6&&used.indexOf(p.pv)>=0;t++) p.pv=(p.pv+1)%6; } }); return out; }
+    const FOLD=k=>k==="sec"||k==="med"||k==="crew"||k==="usher"; if(FOLD(p.k)&&p.cd<0){ const used=near.map(o=>FOLD(o.k)?o.pv:-1); for(let t=0;t<6&&used.indexOf(p.pv)>=0;t++) p.pv=(p.pv+1)%6; } }); return eraCrew(out,look&&look.year,crewLin); }
 /* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */
 const NAID=12, AIDC={m:crewLin("#c9541c"),d:crewLin("#b4b6b0"),s:crewLin("#a89a2c")};   /* (s: number 11, security in plain bright vests) */
 function aidPose(p,col,x,y,z,h,v,g,since,act,ph,t){ p.x=x; p.y=y; p.z=z; p.th=h; p.c=AIDC[col]||AIDC.m; p.lk=p.lks?p.lks[col]||p.lks.m:p.lk; p.jk=col==="d"?1:0; p.tr=0; p.side=0; p.ph=ph; p.v=v; p.gait=g*(v>2.5?2.2:5.7); p.item=0; p.fl=0; p.hp=-0.2; const s=Math.sin(p.gait)*Math.min(1,v/2), a=Math.sin(t*2.3+ph), b=Math.sin(t*1.7+2*ph), w=sstep(0,0.6,since), run=clamp((v-1.2)/3,0,1);
