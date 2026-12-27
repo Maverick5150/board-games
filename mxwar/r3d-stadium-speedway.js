@@ -5,7 +5,7 @@
    One draw call for the structure, one for the boards, one for the rows, one to three for the cards, one for the sky's moon and stars; nothing per frame but the crowd's clock. */
 import {lin,clamp,sstep,canvas,tex,rngf,merge,paint,xf,softMap} from "./r3d-util.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
-import {boardsTex,suitesTex,glowSheet} from "./r3d-stadium-art.js";
+import {boardsTex,suiteTex,glowBake} from "./r3d-stadium-art.js";
 import {stadiumParts} from "./r3d-stadium-bowl.js";
 const sgn=v=>v<0?-1:1;
 export function speedwayStands(THREE,root,ctx,E){
@@ -30,13 +30,14 @@ export function speedwayStands(THREE,root,ctx,E){
   loft(MS,LV,segs,[PR.roof[0],PR.roof[1],PR.roof[2],PR.roof[3]],1,(t,r,Uu,o)=>{ const p=poolAt(r,1000); o.r=roofC[0]*(1+1.3*p*(1-t)); o.g=roofC[1]*(1+1.2*p*(1-t)); o.b=roofC[2]*(1+0.9*p*(1-t)); });   /* (the roof lit under its front edge) */
   loft(MS,LV,segs,[PR.roof[2],PR.roof[3],PR.roof[2],PR.roof[3]+1.4],1,flat(steel));
   { const g=MS.geo(); cutGeo(g,gone,-1); root.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:true}))); }
-  { const st=suitesTex(lo), M2=Mesher(); st.wrapS=THREE.RepeatWrapping; loft(M2,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/16; o.v=t; o.r=0.95; o.g=0.9; o.b=0.8; }); const g=M2.geo(); cutGeo(g,gone,-1);
+  { const st=suiteTex(lo), M2=Mesher(); loft(M2,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/48; o.v=t; o.r=o.g=o.b=0.95; }); const g=M2.geo(); cutGeo(g,gone,-1);
     root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})))); }
   { const bt=boardsTex(lo,E.year), MB=Mesher(), L0=LV(PR.wall[0]).len; loft(MB,LV,segs,[PR.wall[0],0.0,PR.wall[0],1.6],1,(t,r,Uu,o)=>{ o.u=Uu/23.5; o.v=t; o.r=o.g=o.b=1.1; }); const g=MB.geo(); cutGeo(g,gone,-1);
     root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide})))); }
   /* the lamps under the roof's edge: a glow every 24 m along the stand */
-  if(E.night){ const gl=[], nL=Math.round(LV(PR.roof[2]).len*keepW/(lo?44:26)); for(let k=0;k<nL;k++){ const rf=keepAt-keepW/2+(k+0.5)/nL*keepW, i=Math.floor(rf*segs)%segs, L=LV(PR.roof[2]); const f=rf*segs-i; gl.push({x:L.X[i]+(L.X[i+1]-L.X[i])*f,y:PR.roof[3]-2.0,z:L.Z[i]+(L.Z[i+1]-L.Z[i])*f,s:lo?16:12,r:1.0,g:0.92,b:0.76,k:0,a:0.9}); }
-    const m=glowSprites(glowSheet(),gl,CR); root.add(m); ctx.glowMesh=m; }
+  if(E.night){ const gl=[], nL=Math.round(LV(PR.roof[2]).len*keepW/(lo?44:26)); for(let k=0;k<nL;k++){ const rf=keepAt-keepW/2+(k+0.5)/nL*keepW, i=Math.floor(rf*segs)%segs, L=LV(PR.roof[2]); const f=rf*segs-i; gl.push({x:L.X[i]+(L.X[i+1]-L.X[i])*f,y:PR.roof[3]-2.0,z:L.Z[i]+(L.Z[i+1]-L.Z[i])*f,s:lo?16:12,r:1.0,g:0.92,b:0.76,k:0,a:0.9});
+      /* package 11: the bank's own light: a wide glow, a six-pointed star, a beam of haze toward the track */ const bx=gl[gl.length-1], tx=cx-bx.x, ty=-bx.y, tz=cz-bx.z, tl=30/(Math.hypot(tx,ty,tz)||1); gl.push({x:bx.x,y:bx.y,z:bx.z,s:36,r:0.74,g:0.81,b:1,k:0,a:0.35},{x:bx.x,y:bx.y,z:bx.z,s:16,r:0.74,g:0.81,b:1,k:1,a:0.25},{x:bx.x,y:bx.y,z:bx.z,s:5,ax:tx*tl,ay:ty*tl,az:tz*tl,r:0.74,g:0.81,b:1,k:2,a:3.2}); }
+    const m=glowSprites(glowBake(),gl,CR); root.add(m); ctx.glowMesh=m; }
   const frame=(dt,tw,cam,T,lap,len,num,RST,Li,done)=>{ CR.frame(dt,tw,T,lap,len,RST,Li,done); };
   return {frame:frame,crowd:crowdObjs};
 }

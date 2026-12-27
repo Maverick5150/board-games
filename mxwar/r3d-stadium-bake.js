@@ -63,11 +63,11 @@ export function suiteTex(lo){
   const sc=lo?0.5:1, W=2048*sc, H=128*sc, c=canvas(W,H), x=c.getContext("2d"), R=rngf(6107); x.scale(sc,sc);
   const bw=2048/12, y0=18, y1=108;
   x.fillStyle="#0a0c10"; x.fillRect(0,0,2048,128);
-  const plan=[1,0,2,0,0,1,0,3,0,1,0,2];   /* 0 dark glass, 1 warm, 2 cool, 3 dim warm */
+  const plan=[1,0,0,3,0,0,2,0,0,1,0,0];   /* 0 dark glass, 1 warm, 2 cool, 3 dim warm */
   for(let b=0;b<12;b++){ const bx=b*bw, kind=plan[b], wx=bx+9, ww=bw-18;
     if(kind===0){ const g=x.createLinearGradient(0,y0,0,y1); const tint=R()<0.5?"#141a24":"#10151c"; g.addColorStop(0,"#1a2230"); g.addColorStop(0.45,tint); g.addColorStop(1,"#0c1016"); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
       x.fillStyle="rgba(120,150,200,0.10)"; x.beginPath(); x.moveTo(wx,y0); x.lineTo(wx+ww*0.38,y0); x.lineTo(wx+ww*0.1,y1); x.lineTo(wx,y1); x.fill(); }   /* a faint reflection in the glass */
-    else { const warm=kind!==2, k=kind===3?0.22:0.40+R()*0.06, a=warm?[255,207,143]:[150,190,255], g=x.createLinearGradient(0,y0,0,y1);
+    else { const warm=kind!==2, k=kind===3?0.22:0.32+R()*0.16, a=warm?[255,207,143]:[150,190,255], g=x.createLinearGradient(0,y0,0,y1);
       g.addColorStop(0,"rgb("+(a[0]*k*1.25|0)+","+(a[1]*k*1.25|0)+","+(a[2]*k*1.25|0)+")"); g.addColorStop(0.5,"rgb("+(a[0]*k|0)+","+(a[1]*k|0)+","+(a[2]*k|0)+")"); g.addColorStop(1,"rgb("+(a[0]*k*0.5|0)+","+(a[1]*k*0.5|0)+","+(a[2]*k*0.5|0)+")"); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
       x.fillStyle="rgba(255,248,230,"+(0.14+0.1*k)+")"; x.fillRect(wx+10,y0+2,ww-20,4);   /* the ceiling light */
       if(R()<0.5){ const sx=wx+ww*(0.1+R()*0.5); x.fillStyle="rgba(120,170,230,0.55)"; x.fillRect(sx,y0+14,ww*0.25,14); }   /* a screen */

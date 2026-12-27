@@ -200,7 +200,7 @@ export function stadium(C,look,q,root,ctx){
   /* package 11: the light of a bank. A glow 11 times as wide as the bank (35 % in the middle, fading to 0, #dfe9ff), a six-pointed star 5 times as wide (25 %), a beam of haze 30 m long under it (the same draw call: the sprite sheet has a beam tile) */
   const LC=lin("#dfe9ff"), bankLight=(c0,bw)=>{ const dx=cx-c0.x, dy=-c0.y, dz=cz-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=30/dl;
     glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:0.35}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:0.25});
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:Math.max(5,bw*0.9),ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:1.5}); };
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:Math.max(5,bw*0.9),ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:3.2}); };
   const towers=kind.lamps==="ring"&&dome?0:nTow;   /* (under a closed roof the lamps hang from the roof: r3d-stadium-roof.js says where) */
   for(let k=0;k<towers;k++){
     const idx=Math.floor(((k+0.5)/nTow+0.037)*segs)%segs, p=ring.pts[idx], baseD=PR.rim[0]+1.8, hM=dome?3+(k%3)*1.2:13+(k%3)*2.5; if(gone&&gone(idx/segs)) continue;
@@ -245,7 +245,7 @@ export function stadium(C,look,q,root,ctx){
   ctx.lightBanks=banks.map(b=>[b.c.x,b.c.y,b.c.z]).concat(roofC);   /* (milestone 2 polish, director note N6: where the light banks are, for the broadcast camera's establishing frame) */
   const discs=bulbs.map(b=>{ const g=new THREE.CircleGeometry(b.rim?0.52:0.8,lo?6:12); g.applyMatrix4(b.M); return paint(g,[4.2,4.0,3.5]); });
   const lamps=merge([(gone?cutGeo(open(MA.geo()),gone,cutY):open(MA.geo()))].concat(parts,discs));   /* (number 30 C: drawn with the video boards below: one draw call for both; the boards' texture has a white strip for whatever is plain) */
-  { const AIR=lin("#2a3240"); for(let k=0;k<4;k++){ const an=(k+0.5)*Math.PI/2+0.4; glows.push({x:cx+Math.cos(an)*W*0.28,y:36,z:cz+Math.sin(an)*D*0.28,s:Math.max(W,D)*1.5,r:AIR[0],g:AIR[1],b:AIR[2],k:0,a:0.16,p:0.5}); } }   /* the air under the roof: the upper half of the bowl a little lighter */
+  { const AIR=lin("#2a3240"); for(let k=0,na=lo?2:4;k<na;k++){ const an=(k+0.5)*Math.PI*2/na+0.4; glows.push({x:cx+Math.cos(an)*W*0.28,y:36,z:cz+Math.sin(an)*D*0.28,s:Math.max(W,D)*1.5,r:AIR[0],g:AIR[1],b:AIR[2],k:0,a:0.16,p:0.5}); } }   /* the air under the roof: the upper half of the bowl a little lighter */
   const sheet=glowBake(), gm=glowSprites(sheet,glows,U); root.add(gm); ctx.glowMesh=gm;
   /* ---- the roof of a dome ---- */
   /* (the old black dome is gone: every closed building has its own roof above) */
