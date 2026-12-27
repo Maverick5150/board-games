@@ -571,7 +571,9 @@ function chips(){
   var h=Math.max(1,G.hole);
   $("gfHoleChip").textContent="Hole "+h+" of "+G.o.holes; var rt=$("gfRt"); if(rt) rt.textContent="Hole "+h+"/"+G.o.holes;
 }
-function holdLabel(){ var el=$("gfLblH"); if(!el||!DB) return; var t=DB.hold?(youish(DB.hold.s)?"You hold":nm(DB.hold.s)+" holds"):(peeking()||dealing?"":"In hand"); if(el.textContent!==t) el.textContent=t; }
+function holdLabel(){ var el=$("gfLblH"); if(!el||!DB) return; var t=DB.hold?(youish(DB.hold.s)?"You hold":nm(DB.hold.s)+" holds"):(peeking()||dealing?"":"In hand"); if(el.textContent!==t) el.textContent=t; fitHold(el); }
+/* the label may not be wider than the space between the piles (the words are at the 15 px floor on the TV): a long name gives "Holds" */
+function fitHold(el){ var mw=GEO&&GEO.pitch?GEO.pitch-8:0; if(!mw||!DB||!DB.hold) return; el.style.maxWidth=mw+"px"; if(el.scrollWidth>mw+1) el.textContent=youish(DB.hold.s)?"You hold":"Holds"; }
 function paintStock(){
   if(!stockEl||!DB) return;
   var e0=DB.sn<=0;

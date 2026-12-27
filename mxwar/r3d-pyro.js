@@ -29,10 +29,10 @@ export function createPyro(THREE,view){
     for(let j=0;j<NJ;j++){ const side=j<2?-1:1, out=5.5+(j%2)*8, fwd=5+(j%2)*3, x=g.x+fx*fwd+rx*side*out, z=g.z+fz*fwd+rz*side*out, y=g.y-1.0;
       for(let c=0;c<NC;c++){ M.A.setXYZW(i,x+(c-1)*0.25,y,z+(c-1)*0.25,0); M.B.setXYZW(i,1.5-0.28*c,6.2+1.2*(c===1?1:0)+(j%2)*1.0,j*1.7+c*3.1,0); i++; }
       M.A.setXYZW(i,x,y,z,0); M.B.setXYZW(i,1.0,6.2,j*1.7,3); i++; }
-    M.A.needsUpdate=true; M.B.needsUpdate=true; M.placed=g.x+","+g.z+","+half; }
+    M.A.needsUpdate=true; M.B.needsUpdate=true; M.px=g.x; M.pz=g.z; M.ph=half; }
   return {
     set(g,half,k,dim){ const r=view.renderer;
-      if(k>0.001){ if(!M) M=build(); const key=g.x+","+g.z+","+half; if(M.placed!==key) place(g,half); M.U.uK.value=k; M.U.uT.value=(typeof performance!=="undefined"?performance.now():Date.now())/1000%600; M.mesh.visible=true; }
+      if(k>0.001){ if(!M) M=build(); if(M.px!==g.x||M.pz!==g.z||M.ph!==half) place(g,half); M.U.uK.value=k; M.U.uT.value=(typeof performance!=="undefined"?performance.now():Date.now())/1000%600; M.mesh.visible=true; }
       else if(M&&M.mesh.visible){ M.mesh.visible=false; M.U.uK.value=0; }
       if(r){ if(dim>0.001){ if(!dimmed){ base=r.toneMappingExposure; dimmed=true; } r.toneMappingExposure=base*(1-0.66*Math.min(1,dim)); } else if(dimmed){ r.toneMappingExposure=base; dimmed=false; } } },
     end(){ if(M&&M.mesh.visible){ M.mesh.visible=false; M.U.uK.value=0; } const r=view.renderer; if(dimmed&&r){ r.toneMappingExposure=base; } dimmed=false; }

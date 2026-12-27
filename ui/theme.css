@@ -205,7 +205,7 @@
    layout is identical at every size. The lifted scale keeps all text >= .875rem = 21px at 1080p (10.5 CSS px at 960x540 = 21 device px). */
 html[data-tv] {
   font-size: clamp(12px, min(1.25vw, 2.2223vh), 48px);
-  --fs-micro: .875rem; --fs-xs: .9375rem; --fs-sm: 1rem; --fs-md: 1.0625rem; --fs-lg: 1.25rem; --fs-xl: 1.5rem;
+  --fs-micro: 1.25rem; --fs-xs: 1.25rem; --fs-sm: 1.25rem; --fs-md: 1.3125rem; --fs-lg: 1.4375rem; --fs-xl: 1.625rem;   /* the floor on the TV is 15 px in the 960x540 page (the owner's rule), not 10.5 */
   --fs-2xl: 1.875rem; --fs-3xl: 2.5rem; --fs-4xl: 3.25rem; --fs-5xl: 4.25rem;
   --gutter: 2.5rem; --tap: 3rem; --tap-lg: 3rem; --row-h: 3.5rem; --focus-room: 1rem; --focus-scale: 1.05;
   --text-3: #bdb7d0;   /* captions step up for the couch */

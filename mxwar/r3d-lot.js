@@ -12,7 +12,7 @@ const PI=Math.PI, TAU=PI*2, MXG=(typeof window!=="undefined"?window:globalThis).
 const ease=k=>k*k*(3-2*k);
 
 export function createLot(view){
-  let S=null, wk=null, failed=false; const uT={value:0}, V3=new THREE.Vector3();
+  let S=null, wk=null, failed=false, hid=null; const uT={value:0}, V3=new THREE.Vector3();
   function ground(C){ const R=new THREE.Raycaster(), root=view.world&&view.world.root; if(!root) return 0; R.set(new THREE.Vector3(C.cx,400,C.cz),new THREE.Vector3(0,-1,0)); const h=R.intersectObject(root,true).filter(x=>x.object&&x.object.isMesh); return h.length?h[0].point.y:0; }
   function asphalt(){ const c=canvas(256,256), x=c.getContext("2d"), r=rngf(77); x.fillStyle="#3a3c40"; x.fillRect(0,0,256,256); for(let i=0;i<1800;i++){ const k=30+r()*34|0; x.fillStyle="rgba("+k+","+k+","+(k+4)+","+(0.25+r()*0.4)+")"; x.fillRect(r()*256,r()*256,1+r()*2,1+r()*2); }
     x.strokeStyle="rgba(214,214,206,.55)"; x.lineWidth=2.4; for(let i=0;i<8;i++){ x.beginPath(); x.moveTo(8+i*32,0); x.lineTo(8+i*32,70); x.stroke(); x.beginPath(); x.moveTo(8+i*32,186); x.lineTo(8+i*32,256); x.stroke(); }
@@ -20,7 +20,7 @@ export function createLot(view){
   function glowTex(){ const c=canvas(64,64), x=c.getContext("2d"), g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,"rgba(255,244,214,1)"); g.addColorStop(0.18,"rgba(255,214,150,.55)"); g.addColorStop(1,"rgba(255,170,80,0)"); x.fillStyle=g; x.fillRect(0,0,64,64); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; }
   function build(){
     const C=view.C, w=view.world; if(!C||!w||!w.root||!C.layout||!C.layout.floor) return null; const F=C.layout.floor, cx=(F[0]+F[1])/2, cz=(F[2]+F[3])/2, big=Math.max(F[1]-F[0],F[3]-F[2]), g=view.gate, th=(g&&g.th||0)+PI/2, key=Math.round(cx*7+cz*13+big*3);
-    const gy=ground({cx,cz}), rr=big*0.5+235, ax=Math.cos(th), az=Math.sin(th), x0=cx+ax*rr, z0=cz+az*rr, rnd=rngf(key), op=view.opts||{}, q={lo:!!op.lo,lite:false,rank:op.rank||0};
+    const gy=ground({cx,cz}), rr=big*0.5+235, ax=Math.cos(th), az=Math.sin(th), x0=cx+ax*rr, z0=cz+az*rr, rnd=rngf(key), op=view.opts||{}, q={lo:true,lite:true,rank:0};
     /* the road: from the far end of the lot toward the bowl, straight; its pitches both sides (the camp's own rows) */
     const P=[]; for(let i=0;i<5;i++){ const d=rr+70-i*32; P.push([cx+ax*d+(i%2?0.8:-0.6),cz+az*d+(i%2?-0.6:0.8)]); }
     const CU={mix:{home:0.04,trailer:0.06,toy:0.14,pickup:0.46,van:0.18,tents:0.12},fl:{us:2,mxw:3,chk:2,send:2,brap:1,wide:1},fire:-1,grill:0.95,kid:0.9,dog:0.9,cl:"warm",ring:false};
@@ -41,13 +41,17 @@ export function createLot(view){
       const R=refine(O,{rnd:rngf(key+5)}), n=R.length; if(n){ const pP=new Float32Array(n*4), pD=new Float32Array(n*4), pV=new Uint8Array(n).fill(1); R.forEach((p,i)=>{ pP.set([p[0],p[1],p[2],p[3]],i*4); pD.set([p[4],p[5],p[6],p[7]],i*4); });
         spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const lead=new THREE.Vector4(0,0,70,0);
         people=peopleMesh(q.rank>=2?"hi":"lo",{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:new THREE.InstancedBufferAttribute(pV,1)},n,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:new THREE.Vector2(-0.8,0.5)},uSh:{value:new THREE.Vector3(0.34,0.36,0.50)},uSn:{value:new THREE.Vector3(1.05,0.96,0.84)},uK:{value:new THREE.Vector3(0.88,0,0.4)}},0.55); people.renderOrder=2; grp.add(people); } }
+    CAMP.group.traverse(m=>{ if(m.name==="camp-smoke") m.visible=false; });   /* (no fires in a lot: its smoke card is not drawn) */
     w.root.add(grp);
     return {grp,plan,CAMP,spots,people,gy,cx,cz,rr,ax,az,L:plan.road.L,tris:CAMP.tris+(people?people.geometry.instanceCount*2:0)+120,seed:rnd()}; }
-  const o5=[0,0,0,0];
+  const o5=[0,0,0,0], HIDE=["mx-blocks","mx-bales","mx-stand-rows","mx-stand-people"];
   return {
     ready(){ return !!S&&wk===view.world; },
     prepare(){ if(failed||wk===view.world&&S) return; wk=view.world; try{ S=build(); }catch(e){ S=null; failed=true; try{ console.warn("mxwar: the lot",e); }catch(x){} } if(!S) wk=null; },
-    show(on){ if(S&&wk===view.world){ S.grp.visible=!!on; S.CAMP.group.visible=!!on; } },
+    show(on){ if(S&&wk===view.world){ S.grp.visible=!!on; S.CAMP.group.visible=!!on;
+      /* paid for in the same job: from out here the bowl's wall hides the floor, so the track's bales and blocks and the stand people inside it are not drawn while the lot is on (put back the moment it is off) */
+      if(on&&!hid){ hid=[]; view.world.root.traverse(m=>{ if(m.visible&&(m.isMesh||m.isPoints)&&HIDE.indexOf(m.name)>=0) hid.push(m); }); hid.forEach(m=>{ m.visible=false; }); }
+      else if(!on&&hid){ hid.forEach(m=>{ m.visible=true; }); hid=null; } } },
     frame(t){ if(!S||!S.grp.visible) return; uT.value=t%600; if(S.CAMP.life) S.CAMP.life.tick(t); },
     /* the shot: down the road toward the bowl at the height of a man; a slow glance from side to side; the people turn to the lens */
     shot(u,E,T){ if(!S||wk!==view.world) return 0; const R=S.plan.road, s0=5, s1=Math.min(R.L-14,s0+34), s=s0+(s1-s0)*u, r=R.at(s), r2=R.at(Math.min(R.L,s+22)), side=Math.sin(u*2.4)*7;

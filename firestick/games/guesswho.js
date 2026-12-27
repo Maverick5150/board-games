@@ -196,7 +196,7 @@
     Q + ".gw-turn span#gwTurnT{overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-call{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:18px;min-height:64px;margin:0;padding:4px 28px;box-sizing:border-box;border-radius:14px;background:rgba(29,23,14,.82);box-shadow:inset 0 0 0 2px var(--gw-line);text-align:center;max-width:100%}",
     Q + ".gw-call b{font:700 46px/1.05 var(--font-ui);letter-spacing:.02em;color:var(--accent-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    Q + ".gw-call span{font:600 26px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".gw-call span{font:600 30px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-call span:empty{display:none}",
     Q + ".gw-call.is-yes{box-shadow:inset 0 0 0 3px var(--gw-yes);background:rgba(12,52,28,.86)}",
     Q + ".gw-call.is-yes b{color:var(--gw-yes);font-size:58px}",

@@ -157,7 +157,7 @@
     Q + ".bs-turn span#bsTurnT{overflow:hidden;text-overflow:ellipsis}",
     Q + ".bs-call{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:18px;min-height:64px;margin:0;padding:4px 28px;box-sizing:border-box;border-radius:14px;background:rgba(4,23,16,.78);box-shadow:inset 0 0 0 2px var(--bs-line);text-align:center;max-width:100%}",
     Q + ".bs-call b{font:700 42px/1.05 var(--font-ui);letter-spacing:.02em;color:var(--accent-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    Q + ".bs-call span{font:600 24px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".bs-call span{font:600 30px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     Q + ".bs-call span:empty{display:none}",
     Q + ".bs-call.is-hit{box-shadow:inset 0 0 0 3px var(--bs-hit);background:rgba(70,14,8,.82)}",
     Q + ".bs-call.is-hit b{color:#ffb4a4}",
