@@ -265,7 +265,7 @@ export function createFinish(o){
   function hand(o,L,e,x,y,z,px,py,pz){ const i=L?0:1, k=i*3; o.rel[i]=e; o.relT[k]=x; o.relT[k+1]=y; o.relT[k+2]=z; o.relP[k]=px; o.relP[k+1]=py; o.relP[k+2]=pz; }
   const PQ={pp:0,pr:0,py:0};
   TRK.fn=function(P,Rp,o,k){
-    const e=k.a, f=k.fist*(1-e), cs=k.cs; let pp=o.pitch*0.28, pr=o.roll*0.30, py=0;
+    const e=k.a, f=k.fist*(1-e), cs=k.cs; let pp=o.pitch*(o.pvS||0.28), pr=o.roll*0.30, py=0;
     if(e>0.0005){ o.trk=e;
       if(k.k==="superman"){ P[0]=lerp(P[0],-0.68,e); P[1]=lerp(P[1],1.60,e); P[2]=lerp(P[2],0,e); pp=lerp(pp,1.22,e); pr*=1-e; o.pitch=lerp(o.pitch,0.26,e); o.roll*=1-e; o.hpitch=lerp(o.hpitch,-1.02,e);
         foot(o,true,e,-0.80,0.98,-0.62,-1.50,1.70,-0.10); foot(o,false,e,-0.80,0.98,0.62,-1.50,1.70,0.10); o.kneeAim*=1-e; o.kneeB=0.9*e; o.kneeU=-0.9*e; o.toe[0]=lerp(o.toe[0],1.15,e); o.toe[1]=lerp(o.toe[1],1.15,e); }

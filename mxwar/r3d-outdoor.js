@@ -270,7 +270,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   yield "world:horizon";
   const far=panoMesh(G,V,vl.key,mixc(hor,top,0.10),{lo,hi:q.rank>=2}); root.add(far); root.add(hazeBand(G,mixc(hor,top,0.06),V.s[2])); const cl=MD.pano?null:clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);   /* (the sprite clouds only without the cloud picture) */
   const hex=c=>new THREE.Color().setRGB(clamp(c[0],0,1),clamp(c[1],0,1),clamp(c[2],0,1)).getHex();
-  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key),pano:MD.pano&&{kind:MD.pano,hi:tier==="hi",cov:MD.cov,tint:MD.tint}}); ctx.fog(hex(mixc(far.userData.foot,hh,MD.fogMix)),(70+190*(1-hz))*MD.fogK,(950+2300*Math.pow(1-hz,1.5))*MD.fogK);   /* (number 30 D: the distance goes blue) */
+  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key),pano:MD.pano&&{kind:MD.pano,hi:tier==="hi",cov:MD.cov,tint:MD.tint}}); ctx.fog(hex(mixc(far.userData.foot,hh,MD.fogMix)),(70+190*(1-hz))*MD.fogK,(950+2300*Math.pow(1-hz,1.5))*MD.fogK,MD.fogY);   /* (number 30 D: the distance goes blue) */
   sunRays(ctx,MD); ctx.day={disc:MD.disc,sun:sun,sunC:parseInt(MD.sunC.slice(1),16),key:(3.45-hz*0.5)*MD.key,hemi:(1.32+hz*0.25)*MD.hemi,exp:MD.exp,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
   yield "world:out";
 

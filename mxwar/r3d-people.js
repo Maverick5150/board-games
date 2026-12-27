@@ -54,7 +54,7 @@ export function refine(P,ctx){
       const th=0.5*Math.atan2(2*sxz,sxx-szz), lx=Math.cos(th), lz=Math.sin(th); let bt=0, bg=-9;   /* (along the line the ones round him stand on: a fence, a row on the bank) */
       for(let t=-1.2;t<1.21;t+=0.2){ const g=vnoise((p[0]+lx*t)/2.6+41.3,(p[2]+lz*t)/2.6+17.9)-0.06*Math.abs(t); if(g>bg){ bg=g; bt=t; } } if(Math.abs(bt)<0.1) continue;
       let sw=0, sb=0; near(p,3.0,(q,j)=>{ if(j===i||drop[j]) return; const s=(q[0]-p[0])*lx+(q[2]-p[2])*lz, w=1/(0.3+Math.hypot(q[0]-p[0],q[2]-p[2])); if(Math.abs(s)<0.2) return; sw+=w*s*s; sb+=w*s*(q[1]-p[1]); }); if(sw<0.4) continue;
-      const b=Math.max(-0.6,Math.min(0.6,sb/sw)); for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=(!FR||FR(x,z))&&(!TK||TK(x,z)>=TK(p[0],p[2])-0.15); near(p,1.8,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]=HF?HF(x,z)-0.02:p[1]+b*bt*f; break; } } }   /* (the ground's own height where he now stands: a guess from the slope sinks him into a bank) */
+      const b=Math.max(-0.6,Math.min(0.6,sb/sw)), t0=TK?TK(p[0],p[2]):0; for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=(!FR||FR(x,z))&&(!TK||TK(x,z)>=t0-0.15); near(p,1.8,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]=HF?HF(x,z)-0.02:p[1]+b*bt*f; break; } } }   /* (the ground's own height where he now stands: a guess from the slope sinks him into a bank) */
     for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; near(p,1.4,(q,j)=>{ if(j<=i||drop[j]) return; const dx=q[0]-p[0], dz=q[2]-p[2], d=Math.hypot(dx,dz), m=0.46+0.06*(p[5]+q[5]-1); if(d<m&&d>1e-3){ const s=(m-d)/2/d; p[0]-=dx*s; p[2]-=dz*s; q[0]+=dx*s; q[2]+=dz*s; if(HF){ p[1]=HF(p[0],p[2])-0.02; q[1]=HF(q[0],q[2])-0.02; } } }); }
     rebuild();
     /* 2c. the one who stands alone in a row steps to the nearest one along it (to 0.6..0.85 m, never into a puddle or the way out): twos and threes with gaps between, not a man every two metres */
@@ -91,14 +91,15 @@ const PAL_BOT=[[0.075,0.105,0.17],[0.038,0.048,0.078],[0.032,0.032,0.035],[0.11,
   [0.030,0.030,0.032],[0.050,0.050,0.054],[0.036,0.046,0.075],[0.11,0.11,0.11],[0.050,0.055,0.035]];
 /* who wears which colour: nobody within 8 m is the same person in the same colours, and in a group of two or three (1.6 m) the tops and the trousers differ */
 const lumOf=c=>0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
+const LOG_TOP=PAL_TOP.map(c=>c.map(v=>Math.log(v+0.01))), LOG_BOT=PAL_BOT.map(c=>c.map(v=>Math.log(v+0.01)));   /* (how the eye takes a cloth: by its ratio, not its difference) */
 function folkColours(P,D,n,cls){   /* each one's top and trousers: never the same person in the same clothes within 8 m, and what the ones round him (5 m, the nearest most) wear least */
   const out=new Float32Array(n*2), cell=8, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), twin=new Uint8Array(40), wt=new Float32Array(8), wb=new Float32Array(5), CL=new Int8Array(n*2),
-    sim=(a,b)=>Math.max(0,1-(Math.abs(Math.log((a[0]+0.01)/(b[0]+0.01)))+Math.abs(Math.log((a[1]+0.01)/(b[1]+0.01)))+Math.abs(Math.log((a[2]+0.01)/(b[2]+0.01))))/0.6);   /* (how alike two cloths look: two in the same green side by side read as twins, whatever their list says) */
+    sim=(a,b)=>Math.max(0,1-(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]))/0.6);   /* (how alike two cloths look: two in the same green side by side read as twins, whatever their list says) */
   for(let i=0;i<n;i++){ const k=key(Math.floor(P[i*4]/cell),Math.floor(P[i*4+2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
   for(let i=0;i<n;i++){ const x=P[i*4], z=P[i*4+2], id=D[i*4]|0, ci=Math.floor(x/cell), cj=Math.floor(z/cell), cc0=cls?cls(id)||[0,0]:[0,0]; twin.fill(0); wt.fill(0); wb.fill(0);
     for(let a=-3;a<=3;a++) for(let b=-3;b<=3;b++){ const L=H.get(key(ci+a,cj+b)); if(!L) continue; for(const j of L){ if(j>=i) continue; const dx=P[j*4]-x, dz=P[j*4+2]-z, d2=dx*dx+dz*dz; if(d2>400) continue; const t=out[j*2]|0, bo=out[j*2+1]|0, me=(D[j*4]|0)===id;
         if(me&&d2<64) twin[t*5+bo]=1; if(me) wt[t]+=d2<64?8:0.25;   /* (the same one again within 8 m never in the same top; within 20 m: in another top) */
-        if(d2<25&&cc0){ const w=1/(0.6+d2), tj=PAL_TOP[CL[j*2]*8+t], bj=PAL_BOT[CL[j*2+1]*5+bo]; for(let u=0;u<8;u++) wt[u]+=w*sim(PAL_TOP[cc0[0]*8+u],tj); for(let u=0;u<5;u++) wb[u]+=w*sim(PAL_BOT[cc0[1]*5+u],bj); } } }
+        if(d2<25&&cc0){ const w=1/(0.6+d2), tj=LOG_TOP[CL[j*2]*8+t], bj=LOG_BOT[CL[j*2+1]*5+bo]; for(let u=0;u<8;u++) wt[u]+=w*sim(LOG_TOP[cc0[0]*8+u],tj); for(let u=0;u<5;u++) wb[u]+=w*sim(LOG_BOT[cc0[1]*5+u],bj); } } }
     const r=D[i*4+1], s0=Math.floor((((r*7919.31)%1)+1)%1*40)%40; let pick=-1, best=1e9;
     const cc=cc0;   /* (a light top over light trousers hardly ever: an old man in cream from cap to shoes) */
     for(let q=0;q<40;q++){ const c=(s0+q*17)%40, t=(c/5)|0, bo=c%5; if(twin[c]) continue; const ll=cc&&lumOf(PAL_TOP[cc[0]*8+t])>0.10&&lumOf(PAL_BOT[cc[1]*5+bo])>0.10?6:0, sc=wt[t]*2+wb[bo]+ll+q*0.0005; if(sc<best){ best=sc; pick=c; } }
@@ -190,7 +191,8 @@ void main(){
     #include <fog_fragment>
     return; }
   vec2 gx=dFdx(vUv), gy=dFdy(vUv); vec4 t, nn;
-  if(vNear>0.5){ t=textureGrad(uNc,vUv,gx,gy); nn=textureGrad(uNn,vUv,gx,gy); } else { t=textureGrad(uFc,vUv,gx,gy); nn=textureGrad(uFn,vUv,gx,gy); }
+  vec3 tb; if(vNear>0.5){ t=textureGrad(uNc,vUv,gx,gy); nn=textureGrad(uNn,vUv,gx,gy); tb=textureGrad(uNc,vUv,gx*4.0,gy*4.0).rgb; } else { t=textureGrad(uFc,vUv,gx,gy); nn=textureGrad(uFn,vUv,gx,gy); tb=textureGrad(uFc,vUv,gx*4.0,gy*4.0).rgb; }
+  t.rgb=max(tb+(t.rgb-tb)*1.45,t.rgb*0.35);   /* (the folds, the creases and a face's lines a little deeper than the sheet holds them: what a photograph keeps and a soft picture loses) */
   float a=t.a, fl=max(vFl.z,0.0)*(1.0-smoothstep(0.35,1.0,length(vQ-vFl.xy)/vFl.w)), gk=max(-vFl.z,0.0)*(1.0-smoothstep(0.1,0.7,length(vQ-vFl.xy)/vFl.w));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
   /* the colour: what the studio drew (skin, hair, shoes, a phone: as it is; the cloth the game colours: its light and its weave, in this person's colours) */
