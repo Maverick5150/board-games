@@ -195,7 +195,7 @@ function dirtMaterial(tier,tiles,look,start){
   const m=hi?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0,vertexColors:true,side:THREE.DoubleSide})
             :new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
   const k2=KEY2(); if(!night) k2.w=0;
-  const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look))},uKey2:{value:k2},
+  const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look)).multiplyScalar(1+2.2*(look.wet||0))},uKey2:{value:k2},
     uTun:{value:new THREE.Vector4(1.0,0.85,1.0,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
   m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
   m.onBeforeCompile=sh=>{
