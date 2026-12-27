@@ -484,12 +484,14 @@ function recFill(text,sl){
 /* the caption of a chain of units, the words exactly as they are said: a unit that goes on from the one before does not start with a capital, and a name that runs into its verb has its little pause in the voice, not in the
    caption ("Roczen is closing in.", "Tomac takes the lead!"); without a verb the comma stays ("Webb, half a second back.") */
 var RECVERB=/^(?!(?:points|plus|this|always|second|seconds|laps|less|across|riders|(?:just|only|still|never) (?:hold|bring|finish|the|enjoy|below|behind|ahead))\b)(?:is|isn't|has|hasn't|had|was|wasn't|can|can't|won't|will|did|didn't|doesn't|couldn't|won|took|came|led|went|got|made|fell|lost|beat|swept|stole|started|finished|finally|crashed|qualified|looked|used|rode|missed|paid|proved|found|fought|called|wrote|let|said|kept|held|gave|hit|ran|set|put|just|only|already|never|still|[a-z]+s)\b/;
+var RECPROPER=/^(?:I|I'm|I'll|I've|I'd|Honda|Yamaha|Suzuki|Kawasaki|KTM|Husqvarna|Husky|Maico|CZ|Penton|Bultaco|Montesa|Can-Am|GasGas|Triumph|Ducati|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|American|America|Europe|European|Supercross|Motocross|Nationals|Pro|AMA|FIM|USA|Canada)\b/;
 function recCap(units){
   var c="", s="";
   units.forEach(function(u,ui){ var uc=u.c, us=u.s, nx=units[ui+1]; if(u.fn){ c+=(c?" ":"")+uc; s+=(s?" ":"")+us; return; }
-    if(c&&u.low&&!u.nm&&!/[.!?]$/.test(c)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);
-    if(u.nm&&/[,!]$/.test(uc)&&nx&&!nx.nm&&nx.low&&!(ui&&units[ui-1].nm&&!units[ui-1].fn)&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))) uc=uc.slice(0,-1);
-    if(s&&u.low&&!u.nm&&!/[.!?]$/.test(s)) us=us.charAt(0).toLowerCase()+us.slice(1);
+    var afterName=ui&&!u.nm&&!u.low&&units[ui-1].nm&&!units[ui-1].fn&&/,$/.test(units[ui-1].c)&&!RECPROPER.test(uc);   /* "Vohland, Has the lead." (words written with a capital after the comma): it goes on from the name, so it is not a new sentence */
+    if(c&&(u.low||afterName)&&!u.nm&&!/[.!?]$/.test(c)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);
+    if(u.nm&&/[,!]$/.test(uc)&&nx&&!nx.nm&&(nx.low||!RECPROPER.test(nx.c))&&!(ui&&units[ui-1].nm&&!units[ui-1].fn)&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))) uc=uc.slice(0,-1);
+    if(s&&(u.low||afterName)&&!u.nm&&!/[.!?]$/.test(s)) us=us.charAt(0).toLowerCase()+us.slice(1);
     c+=(c?" ":"")+uc; s+=(s?" ":"")+us; });
   return {c:c,s:s};
 }
@@ -635,8 +637,8 @@ function create(o){
     var v;
     if(!human){ v=c.last; var rl=recLast(raw); if(RB&&RB.RecSame&&RB.RecSame[rl]) rl=RB.RecSame[rl]; if(rl&&rl!==v.c) v=V(rl,v.s); if(RB&&RB.RecFull&&RB.RecFull[raw]===1&&(recWhole(raw)||recTwin(id,rl))) v=V(raw,c.whole.s); else { var f1=MX.SayNames?MX.SayNames.exact(raw.split(" ")[0]):null; if(f1&&raw.split(" ").length>1){ v=V(v.c,v.s); v.first=f1; v.firstC=f1; } } v.rid=id; }   /* the caption is the surname as the plan has it: prefix words kept (De Coster, Van Nest), never a nickname or a second first name (Jet Browne -> Browne), a capital first letter */
     else {
-      var RK=(RB&&RB.RecNames)||{}, core=String(raw).replace(/\s+/g," ").trim(), w1=core.split(" ")[0], d=/^[A-Za-z][A-Za-z'-]*$/.test(w1)?RK[w1.toLowerCase()]:null;
-      var SV=c.pf&&MX.SayNames?MX.SayNames.voice(c.pf):null, sf=!SV&&!d&&MX.SayNames&&w1?MX.SayNames.find(w1):null;   /* number 33: the last name he typed, else the first, found among the recorded ones by spelling or by sound; the caption keeps his spelling */
+      var RK=(RB&&RB.RecNames)||{}, core=String(raw).replace(/\s+/g," ").trim(), w1=core.split(" ")[0], d=/^[A-Za-z][A-Za-z'-]*$/.test(w1)&&!/^you$/i.test(core)?RK[w1.toLowerCase()]:null;   /* ("You" is a person who raced without a name, not a recorded name: "You has the next one in sight") */
+      var SV=c.pf&&MX.SayNames?MX.SayNames.voice(c.pf):null, sf=!SV&&!d&&MX.SayNames&&w1&&!/^you$/i.test(core)?MX.SayNames.find(w1):null;   /* number 33: the last name he typed, else the first, found among the recorded ones by spelling or by sound; the caption keeps his spelling */
       if(SV&&SV.call){ var cw=SV.last?c.pf.l:c.pf.f; v=V(cw,SV.call); if(SV.call!==cw) v.key=SV.call; if(SV.last&&SV.first){ v.first=SV.first; v.firstC=c.pf.f; } }
       else if(d&&!c.pf) v=V(d,d);
       else if(sf&&!c.pf){ v=V(w1,sf); if(sf!==w1) v.key=sf; }
