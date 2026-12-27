@@ -397,6 +397,7 @@ function drawAction(G,p){
   if(!c1){ ev(G,"draw",{p:p,n:0,text:"No cards left to draw"}); G.turn=nextIdx(G,p,1); return finishAction(G); }
   pl.hand.push(c1); if(pl.hand.length>1) pl.called=false; unoGone(G,p);
   ev(G,"draw",{p:p,n:1,vol:1,col:colBefore,text:nm(G,p)+" draws a card"});
+  checkMercy(G,p); if(!pl.alive){ G.turn=nextIdx(G,p,1); return finishAction(G); }
   if(canPlay(G,p,c1)){ G.phase="drawn"; G.drawnId=c1.id; return {ok:true,events:G.evq.slice(),drawn:c1.id}; }
   G.turn=nextIdx(G,p,1); return finishAction(G);
 }
