@@ -376,12 +376,12 @@
 <body class="bg-app bg-app--scene">
   <header class="bg-topbar" id="topbar">
     <div class="bg-topbar__start"><a id="homebtn" class="bg-btn bg-btn--icon" href="../index.html" aria-label="Back to all games" data-icon="home"></a><button id="lvbtn" class="bg-btn bg-btn--secondary bg-btn--sm pill" type="button" style="display:none"><span data-icon="close" aria-hidden="true"></span>Leave</button></div>
-    <div class="bg-topbar__title"><span class="bg-eyebrow" id="room">Room —</span><span class="bg-topbar__name" id="barName">Party Mode</span><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.55;font-size:11px;margin-left:6px"></small></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="room">Room —</span><span class="bg-topbar__name" id="barName">Party Mode</span><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.75;font-size:12px;margin-left:6px"></small></div>
     <div class="bg-topbar__end"><button id="plbtn" class="bg-btn bg-btn--icon" type="button" style="display:none" aria-label="Players and holdings" data-icon="user"></button><button id="setbtn" class="bg-btn bg-btn--icon" type="button" aria-label="Settings" data-icon="gear"></button></div>
   </header>
   <main class="big" id="main"></main>
   <section class="bg-sheet" id="ov" aria-label="Details"><div class="bg-sheet__grip" aria-hidden="true"></div><div id="ovin" class="ph-sheet-body"></div></section>
-  <section class="bg-sheet" id="setsheet" aria-labelledby="setTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body"><h2 class="bg-sheet__title" id="setTitle">Settings</h2><div class="ph-effects" id="effRow"></div><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setrules" data-icon="info" style="display:none">Rules in play</button><a class="bg-btn bg-btn--ghost bg-btn--block" id="sethome" href="../index.html" data-icon="home">Back to all games</a><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setDone">Done</button></div></section>
+  <section class="bg-sheet" id="setsheet" aria-labelledby="setTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body"><h2 class="bg-sheet__title" id="setTitle">Settings</h2><div class="ph-effects" id="effRow"></div><div id="setExtra"></div><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setrules" data-icon="info" style="display:none">Rules in play</button><a class="bg-btn bg-btn--ghost bg-btn--block" id="sethome" href="../index.html" data-icon="home">Back to all games</a><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setDone">Done</button></div></section>
   <section class="bg-sheet" id="rlsheet" aria-labelledby="rlTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body" id="rlin"></div></section>
   <section class="bg-sheet" id="rkdsheet" aria-labelledby="rkdTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body" id="rkdin"></div></section><!-- Risk: "Defender chooses 1 or 2 dice" (brief 58) -->
 
@@ -835,6 +835,7 @@ $("lvbtn").onclick=function(){
 /* settings (the gear): Reduce effects, the way back to all games */
 $("setbtn").onclick=function(){
   var B=BG(); if(B&&B.mount&&B.mount.effectsRow&&!$("effRow").firstChild) B.mount.effectsRow($("effRow"));
+  try{ var pp=pgPhone(curGame); $("setExtra").innerHTML=""; if(pp&&pp.settings) pp.settings($("setExtra")); }catch(e){}   // a plugin game may add its own switch here
   openSheet($("setsheet"),{});
 };
 $("setDone").onclick=function(){ closeSheet($("setsheet")); };
