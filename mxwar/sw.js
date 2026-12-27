@@ -27,6 +27,7 @@ ASSETS3D.push("./r3d-rider-seat.js");   // the trousers: hips, buttocks and legs
 ASSETS3D.push("./r3d-crisp.js");   // crystal clear surfaces: the lettering pictures at their tier's size, the near print, the catch net (a line of its own)
 ASSETS3D.push("./r3d-spray.js");   // flying dirt: the round knobbly lumps (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-paddock.js");   // the teams' paddock on a speedway's infield (a line of its own)
+ASSETS3D.push("./r3d-culture-flags.js");   // the place's flags and the fans' signs (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-rider-skin.js");   // team E7: the sculpted rider skin (a line of its own)
 ASSETS3D.push("./r3d-phone-shadow.js");   // the phone's picture: its soft shadows (r3d-phone-post.js imports it; a line of its own: the list above is synced)
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
