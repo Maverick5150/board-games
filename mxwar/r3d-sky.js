@@ -59,7 +59,7 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
     /* the picture is soft: a seven times enlargement gets its torn edges and its crumbs from a fast noise at the screen's own scale */
     vec2 q=d.xz/(el+0.12)*9.0+uSd; float nz=fb4(q), nz2=vn(q*3.1+4.0);
     float ae=pc.a+(nz-0.5)*0.34*uPanoDet/0.32*(1.0-abs(2.0*pc.a-1.0));
-    float a=mix(smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),ae),smoothstep(0.0,1.0,clamp(ae*1.06-0.02,0.0,1.0)),uPanoLin);
+    float a=mix(smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),ae),smoothstep(0.0,1.0,clamp(ae*1.06-0.02,0.0,1.0))*uPanoCov,uPanoLin);
     float dk=uPanoDet*(1.0-0.65*uPanoLin); vec3 cc=pc.rgb*uPanoTint*(1.0+dk*(nz2-0.5)*0.8)*(1.0+dk*0.5*(smoothstep(0.1,0.6,nz)-0.5));
     cc=mix(cc,uHor*1.05,clamp(foot*0.85,0.0,0.9));
     base=mix(base,cc,a*(1.0-0.55*clamp(foot,0.0,1.0)*0.0)); }
