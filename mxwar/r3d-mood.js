@@ -7,6 +7,7 @@
    A mood: {name, night, dusk, stadium, elDeg, azDeg (the sun's height and its turn from the old fixed direction, degrees), sunC, key, hemi (multiples of the venue's own light), top, hor (sky colours, sRGB hex),
             haze 0..1, pano ("cu" | "gold" | "dusk" | "grey": the cloud picture, art/sky-*.webp), cov (how much of it shows), tint [r,g,b] (the clouds' gain), wet, dirtK (the soil's darkening), landK (the grass's), exp (exposure), fogW}
    look needs: night, around, year, date ("YYYY-MM-DD"), venue, city, state. */
+import {kindOf,isClosed} from "./r3d-stadium-kinds.js";   /* (the stadiums' kinds: which buildings have a shut roof) */
 const GROUPS={dry:"CA AZ NV UT NM",mtn:"CO WY MT ID",pnw:"WA OR",se:"FL GA AL SC NC LA MS TN",tx:"TX OK AR",mid:"IN OH MI IL MN WI IA MO KS KY NE"};
 function groupOf(st){ st=String(st||"").toUpperCase().trim(); for(const k in GROUPS) if((" "+GROUPS[k]+" ").indexOf(" "+st+" ")>=0) return k; return "east"; }
 function hash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,0x85ebca6b); h^=h>>>16; return h>>>0; }
@@ -46,7 +47,7 @@ export function moodOf(look){
   const place=(String(look.venue||"")+" "+String(look.city||"")).toLowerCase(), grp=groupOf(look.state), around=String(look.around||"");
   let M, name;
   if(look.night||/^stadium|^beach/.test(around)){
-    const dome=/dome/.test(around);
+    const dome=/beach/.test(around)?false:isClosed(kindOf(look));
     name=dome?"dome":(u<(grp==="se"||grp==="dry"?0.55:0.42)?"dusk":"night");
     { const F=typeof globalThis!=="undefined"&&globalThis.__mxMoodForce; if(F&&STAD[F]) name=F; }   /* (the test bench forces a night) */
     const base=STAD[name]; M=Object.assign({name:name,night:name!=="dusk",dusk:name==="dusk",stadium:true},base);
@@ -65,7 +66,9 @@ export function moodOf(look){
     M=Object.assign({name:name,night:false,dusk:false,stadium:false},D);
     M.elDeg=D.el[0]+(D.el[1]-D.el[0])*unit(h,2); M.azDeg=D.az[0]+(D.az[1]-D.az[0])*unit(h,3);
   }
+  /* where the key light stands, for everything that bakes its shade when the track is built (r3d-track.js reads look.sunDir): a stadium's nearest lamp (45 degrees, r3d-key.js), outdoors the sun of the round */
+  { const PI=Math.PI; if(M.stadium) look.sunDir=[-78,Math.tan(45*PI/180)*85.9,36]; else { const e=M.elDeg*PI/180, a=M.azDeg*PI/180; look.sunDir=[-160*Math.cos(a)-90*Math.sin(a),Math.tan(e)*183.6,90*Math.cos(a)-160*Math.sin(a)]; } }
   if(M.stadium){ M.rain=M.wet>0?0.7:0; M.pud=M.wet>0?0.3:0; }   /* (weather team: the rain's streaks and the puddles' share of the ground) */
   look.mood=M; look.wet=M.wet; look.puddles=M.pud||0; return M;
 }
-export function moodKey(look){ try{ const M=moodOf(look); return "|"+M.name+(M.wet?"w":"")+(M.elDeg|0)+"_"+(M.azDeg|0); }catch(e){ return ""; } }
+export function moodKey(look){ try{ const M=moodOf(look); return "|"+M.name+(M.wet?"w":"")+(M.elDeg|0)+"_"+(M.azDeg|0)+(look.around==="hills-trees"?"":"|"+kindOf(look).id); }catch(e){ return ""; } }

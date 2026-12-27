@@ -44,6 +44,7 @@ import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,lo
 import {BIKE,kickCode,gripAt,hideBike} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
 import {createPhoneGfx} from "./r3d-phonegfx.js";   /* number 33: the phone's pieces (crumbs, grass blades, the shadows of blocks) */
+import {shoulderY} from "./r3d-surf.js";   /* the dirt beside the track as drawn: the fall rests on it */
 import {createFight,toWorld,findSpot} from "./r3d-fight.js";   /* number 11: two riders come to blows after the flag, security pulls them apart */
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
@@ -117,7 +118,7 @@ export function create(host,hooks){
   let safeFn=null, safeV=null, safeT=-1e9; const safeGet=()=>{ if(!safeFn) return null; const t=now(); if(t-safeT>150){ safeT=t; try{ safeV=safeFn(); }catch(e){ safeV=null; } } return safeV; };
   const VIEW={cam:cam,leaderIdx:leaderIdx,
     hurt:i=>{ const r=rs[i]; if(!r||!V.injOf) return false; const c=r.crash; if(c&&c.hq!==undefined) return c.hq; const q=V.injOf(r.seat), h=!!(q&&q.out&&q.sev>=3); if(c) c.hq=h; return h; },   /* number 9: a man the model has hurt in his fall: no replay of it, no close look at him later (the camera stays with the race) */
-    get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; }, get scene(){ return scene; }, get renderer(){ return renderer; }, get list(){ return list; },   /* (the opening show before the gate: r3d-pyro.js, r3d-pregate.js) */
+    get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; }, get scene(){ return scene; }, get renderer(){ return renderer; }, get list(){ return list; }, get opts(){ return QUAL.options(LO); },   /* (the opening show before the gate: r3d-pyro.js, r3d-pregate.js) */
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
     /* (brief 84) is the leader, as he is drawn, on the race's real last lap? A timed race knows its number of laps only when its clock has run out (beat.js tm.Lf); lenLaps is the estimate it began with. null: not a race of the beat model */
     get finalLap(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4||!C) return null; if(tm.fmt&&tm.Lf==null) return false; const r=rs[leaderIdx()]; return !!r&&r.D>=MX.Course.lapStartD(C,tm.L); },
@@ -263,7 +264,7 @@ export function create(host,hooks){
     // [/hook:fx]
     if(world.props){ world.props.reset(); world.props.onHit=FX.knock||null; } if(world.crew) world.crew.reset(); if(world.ctx&&world.ctx.room) world.ctx.room.clear();   /* brief 93: a new race: every block back in its row; a knock throws up dirt (r3d-fx.js) */
     if(gate){ world.root.remove(gate.grp); disposeTree(gate.grp); }
-    gate=gateBuild(C,look,N); world.root.add(gate.grp);
+    gate=gateBuild(C,look,N); world.root.add(gate.grp); try{ const sm=world.dirt&&world.dirt.startMat; if(sm&&sm.userData.gate) sm.userData.gate(C,N); }catch(e){}
     // [hook:motion]
     gridBuild();   /* the start grid: fixed slots in staggered rows inside the start's width (gridLat / gridBack) */
     rs=list.map((r,k)=>({k:k,seat:r.s,g:0,tg:null,boot:null,lat:gridLat(k),latT:gridLat(k),bias:(((k*7919)%11)/10-0.5)*0.7,D:-gridBack(k),Dp:-gridBack(k),s:0,onStart:true,v:0,vp:0,
@@ -1797,9 +1798,10 @@ export function create(host,hooks){
   V.yellowOff=function(){ if(marshal&&!rs.some(r=>r.crash)) marshal.grp.visible=false; };
   const BM=new THREE.Matrix4();
   /* a point on the dirt as it is drawn: race distance D, lateral lat (+ right): {px, py, pz} and the frame (th, hw) in o */
+  let CRASH_SURF=true;   /* (view only: the fall rests where the picture's dirt is) */
   function surfY(s,lat,f,x,z){ const a=Math.abs(lat); let y;
     if(a<=f.hw) y=MX.Course.ground(C,s,lat);
-    else { const edge=MX.Course.ground(C,s,Math.sign(lat)*f.hw); y=edge+((f.y||0)-(C.kind==="stadium"?0.3:0.55)-edge)*sstep(0,1,(a-f.hw)/2.2); }
+    else { const edge=MX.Course.ground(C,s,Math.sign(lat)*f.hw); if(CRASH_SURF) return shoulderY(C,f,s,lat,x,z,edge,world&&world.ctx&&world.ctx.hf); y=edge+((f.y||0)-(C.kind==="stadium"?0.3:0.55)-edge)*sstep(0,1,(a-f.hw)/2.2); }
     return Math.max(y,CAMS.terrainAt(x,z,-1e9),C.kind==="stadium"?-0.16:-1e9); }
   function trackXZ(D,lat,o){ const l=MX.Course.atD(C,Math.max(0,D),o), on=l.onStart, sl=l.s;
     const f=on?MX.Course.startFrame(C,Math.max(0,D),o):MX.Course.frame(C,sl,o);
