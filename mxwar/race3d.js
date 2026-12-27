@@ -40,7 +40,7 @@ import {moodKey} from "./r3d-mood.js";   /* light and air team: the day (hour, w
 import * as MEM from "./r3d-mem.js";
 import {createGuard} from "./r3d-guard.js";   /* 2026-12-27: frames > 60 ms for 5 s, or the heap near its limit: FIRE TV LITE for this visit, quietly */   /* 2026-12-27: everything a view made is given back (disposeTree, V.dispose) */
 import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
-import {GATE_AT} from "./r3d-gatesteel.js";   /* the gate team: the front row's tyres stand right behind the plates (courseOf) */
+import {GATE_AT} from "./r3d-gatesteel.js"; import {snake} from "./r3d-start-go.js";   /* the gate team: the front row's tyres stand right behind the plates (courseOf) */
 import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,looseAt,NB,setRed as atlasRed} from "./r3d-riders.js";
 import {BIKE,kickCode,gripAt,hideBike} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
@@ -1341,7 +1341,7 @@ function create0(host,hooks){
     /* brief 115 THE BACK END STEPS OUT AND IS CAUGHT: with the power on in a leaned bike the rear tyre drifts to the outside (up to 8 degrees, more on sand, a little on the brakes at the way in), a quick damped spring, and THE BARS (st.steer below)
        turn against it. The bars lead the bend: at walking and turning speed they turn in 0.2 s before the lean comes; at speed a lean is begun by a short push the other way, and a leaned bike needs less of them */
     { const on=!onStart&&!r.air&&!isGate, sg=(r.lean||0)<0?-1:1, la=Math.abs(r.lean||0), v1=r.v||0;
-      if(dt>0){ const sT=on?sg*sstep(0.26,0.58,la)*(0.150*sstep(0.8,3.6,Math.max(r.aS,0.9*(RST[i].aP||0)))*(r.slS||0.7)*(r.lp?r.lp.slip:1)+0.045*sstep(2,5.5,-r.aS))*clamp((v1-2)/3,0,1)*(1+0.4*(fr.sand||0)):0, n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n;
+      if(dt>0){ const sT=on?sg*sstep(0.26,0.58,la)*(0.150*sstep(0.8,3.6,Math.max(r.aS,0.9*(RST[i].aP||0)))*(r.slS||0.7)*(r.lp?r.lp.slip:1)+0.045*sstep(2,5.5,-r.aS))*clamp((v1-2)/3,0,1)*(1+0.4*(fr.sand||0)):onStart&&!isGate&&!r.air&&mode==="race"?snake(i,T,v1):0, n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n;   /* (the gate team: off the gate the bikes weave a little, r3d-start-go.js) */
         const kS=onStart?fr.k:MX.Course.frame(C,s+clamp(0.35+v1*0.17,0.5,2.8),tmpP).k, hi=sstep(5,13,v1), stT=isGate?0:r.air?Math.atan(BIKE.WB*fr.k)*0.25:Math.atan(BIKE.WB*kS/Math.max(0.35,1-kS*(r.lat||0)))*(1.0-0.40*hi)-0.036*(r.lv||0)*hi;
         for(let k=0;k<n;k++){ r.slpv+=(78*(sT-r.slp)-9.4*r.slpv)*h; r.slp+=r.slpv*h; r.strv+=(360*(stT-r.str)-34*r.strv)*h; r.str+=r.strv*h; } r.slp=clamp(r.slp,-0.17,0.17); } }
     const hd=th+r.psi+(r.slp||0)+(r.seam?r.seam.h:0);   /* the bike's heading (brief 74: plus what is left of the start path's seam) */

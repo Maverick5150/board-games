@@ -4,7 +4,7 @@
    apartPrepare(rs, T, dt) once a frame before the riders are posed: works out every rider's sideways offset from where ALL of them will be drawn this frame (not from last frame's pictures: a slow device draws 3 a second
    and a bike moves 3 m between two of them); each rider's r.ao is then added to his drawn place along his lane's side (race3d.js rider()). Only while the start is going on (the race clock under TAIL seconds), never for a rider
    who is down or gone, and not between two of whom one flies over the other. ES module, pure, nothing allocated in a frame (the arrays grow once with the field).  */
-const LEN=1.9, WID=0.45, GAP=0.32, MAXO=1.2, TAIL=16, IT=8;
+const LEN=1.9, WID=0.45, GAP=0.32, MAXO=1.2, TAIL=16, IT=8, AV=1.5;
 let px=new Float32Array(48), pz=px.slice(), py=px.slice(), nx=px.slice(), nz=px.slice(), hh=px.slice(), tg=px.slice(), nt=px.slice(), ee=px.slice(), ez=px.slice(), act=new Uint8Array(48);
 const ss=(a,b,x)=>{ const k=x<=a?0:x>=b?1:(x-a)/(b-a); return k*k*(3-2*k); };
 export function apartPrepare(rs,T,dt){
@@ -19,5 +19,7 @@ export function apartPrepare(rs,T,dt){
         want+=(dl>0.02?1:dl<-0.02?-1:i>j?1:-1)*need*0.5*(1-ss(LEN+0.15,LEN+0.5,af)); }
       let v=tg[i]+want; nt[i]=v>MAXO?MAXO:v<-MAXO?-MAXO:v; }
     for(let i=0;i<n;i++) tg[i]=nt[i]; }
-  for(let i=0;i<n;i++){ const r=rs[i], a=r.ao||0; if(!(dt>0)) continue; const t=act[i]?tg[i]:0, v=a+(t-a)*Math.min(1,dt*(t!==0?24:7)); r.ao=(v<0.004&&v>-0.004)?0:v; r.apx=px[i]+nx[i]*r.ao; r.apz=pz[i]+nz[i]*r.ao; }
+  /* (the gate team, 2026-12-27: with the whole field shoulder to shoulder off the gate the offset jumped sideways by up to a metre in one frame, 17 to 30 m/s, when a third man turned a pair's sides round: it now moves at most AV m/s
+     sideways, a rider's own quick swerve, never a jump) */
+  for(let i=0;i<n;i++){ const r=rs[i], a=r.ao||0; if(!(dt>0)) continue; const t=act[i]?tg[i]:0, m=AV*dt; let v=a+(t-a)*Math.min(1,dt*(t!==0?24:7)); if(v>a+m) v=a+m; else if(v<a-m) v=a-m; r.ao=(v<0.004&&v>-0.004)?0:v; r.apx=px[i]+nx[i]*r.ao; r.apz=pz[i]+nz[i]*r.ao; }
 }
