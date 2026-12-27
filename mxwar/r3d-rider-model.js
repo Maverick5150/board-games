@@ -156,7 +156,7 @@ function addArm(g,sd,seg,lo){
     g.part=PART.GLOVE;
     const cuff=[[-0.028,0.036,0.040,[FA,FA,0]],[-0.050,0.040,0.045,[FA,HA,0.5]],[-0.066,0.037,0.046,[FA,HA,0.85]]].map(t=>ring([0.002,t[0],z],t[1],t[2],{bones:t[3],col:[0.9,0.9,0.9],slot:1,n:2.4,mud:0.3}));
     loft(g,cuff,10,"");
-    const hand=[[-0.062,0.002,0.026,0.038],[-0.080,0.004,0.021,0.043],[-0.099,0.006,0.019,0.045],[-0.116,0.008,0.017,0.044],[-0.128,0.009,0.012,0.040]].map(t=>ring([t[1],t[0],z],t[2],t[3],{bones:[HA,HA,0],col:COL.glove,slot:2,n:2.6,mud:0.45}));
+    const hand=[[-0.062,0.002,0.026,0.038],[-0.080,0.004,0.021,0.043],[-0.099,0.006,0.019,0.045],[-0.116,0.008,0.017,0.044],[-0.128,0.009,0.012,0.040]].map((t,hi)=>{ const kb=[0,0.05,0.16,0.12,0][hi]; return ring([t[1],t[0],z],t[2],t[3],{bones:[HA,HA,0],col:COL.glove,slot:2,n:2.6,mud:0.45,k:kb?(a=>1+kb*Math.pow(Math.max(0,Math.cos(a)),2)):null}); });   /* (number 30g: the knuckle guard: a padded ridge across the back of the hand) */
     loft(g,hand,10,"b");
     const GY=-0.145, R=0.0245, sd2=sd;
     /* brief 115: the first finger (and on the right hand the second) has a second shape: reached out over the lever, its tip hooked round it (the lever sits about 5.6 cm in front of the grip, r3d-bike-model.js CTL; the paths are in the hand's own
@@ -297,7 +297,7 @@ function addHelmet(g,hi){
 function addFace(g){
   /* number 30e (in the BODY mesh: the helmet mesh paints every part as shell): a FACE. Under the goggles and over the chin bar the shell was empty: a black hole, so the rider had no face. Now a small block of skin (cheeks, nose and mouth, in the helmet's shade, darker towards the throat) sits in that opening: about 40 triangles, painted from its vertex colour (PART.GEAR). */
   { g.part=PART.GEAR; const fc=(y,k)=>[SKIN[0]*k,SKIN[1]*k,SKIN[2]*k];
-    const fr=[[0.618,0.052,0.060,0.45],[0.652,0.078,0.080,0.80],[0.684,0.086,0.086,1.0],[0.716,0.080,0.084,0.92]].map(t=>ring([0.082,t[0],0],t[1],t[2],{bones:[BN.HEAD,BN.HEAD,0],col:fc(t[0],t[3]),slot:2}));
+    const fr=[[0.618,0.052,0.060,0.32],[0.652,0.078,0.080,0.78],[0.684,0.086,0.086,0.92],[0.716,0.080,0.084,0.50]].map((t,fi)=>ring([0.082,t[0],0],t[1],t[2],{bones:[BN.HEAD,BN.HEAD,0],col:a=>{ const sd=0.78+0.22*Math.cos(a)*Math.cos(a), q=fc(t[0],t[3]*sd); return q; },slot:2,k:(fi===1||fi===2)?(a=>1+(fi===2?0.30:0.16)*Math.exp(-a*a/0.10)*(a<Math.PI?1:0)+(Math.abs(a-6.2832)<0.5?(fi===2?0.30:0.16)*Math.exp(-(a-6.2832)*(a-6.2832)/0.10):0)):null}));   /* (number 30g: a nose, the cheeks darker at the sides, a shadow under the goggle frame) */
     loft(g,fr,LITE?8:10,"tb"); }
 }
 /* the number patch on the jersey's back: a curved grid 0.30 x 0.30 m laid 7 mm above the jersey; u runs to the rider's right, v up (the atlas cell: the name over the number) */
