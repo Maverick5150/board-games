@@ -757,7 +757,7 @@
     var list = seasonsOf(cfg.series), groups = [], byDec = {};
     list.forEach(function (s) {
       var d = Math.floor(s.year / 10) * 10; if (!byDec[d]) { byDec[d] = { head: d + "s", items: [] }; groups.push(byDec[d]); }
-      byDec[d].items.push({ id: s.id, name: String(s.year), meta: s.cls + " · " + plural(s.rounds, "round"), desc: "Champion " + s.champion, detail: s.riders + " riders", tags: [s.status === "VERIFIED" ? { text: "verified", kind: "official" } : { text: "partly inferred", kind: "paper" }] });
+      byDec[d].items.push({ id: s.id, name: String(s.year), meta: s.cls + " · " + plural(s.rounds, "round"), desc: "The real calendar and riders", detail: s.riders + " riders", tags: [s.status === "VERIFIED" ? { text: "verified", kind: "official" } : { text: "partly inferred", kind: "paper" }] });
     });
     B.picker.open({ eyebrow: "Choose the year", title: LONG[cfg.series], sub: "Every season from " + list[list.length - 1].year + " to " + list[0].year + ": the real calendar and the real " + (list[0].cls || "premier") + " riders of that year.",
       groups: groups, chosen: cfg.sid, aspect: 4 / 3, render: function (id) { return preview(id); }, fit: function (pic, id, o) { pic._fit = o; fitPreview(pic, o); },
@@ -971,7 +971,7 @@
       '<div class="bg-seg mxp-seg" role="group" aria-label="Series">' + [["sx", "Supercross"], ["mx", "Motocross"], ["smx", "SMX Playoffs"]].map(function (s) { var on = s[0] === cfg.series; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxs="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       (si ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpYear" aria-label="Season ' + si.year + " " + esc(LONG[si.series]) + '. Choose the year">' +
         '<span class="mxp-ythumb" aria-hidden="true">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxpy" + (++pvSeq)) + "<b>" + si.year + "</b></span>" +
-        '<span class="bg-row__main"><span class="bg-row__title">' + esc(si.year + " " + LONG[si.series] + " · " + si.cls) + '</span><span class="bg-row__desc">' + esc(plural(si.rounds, "round") + " · " + si.riders + " real riders · champion " + si.champion + (si.status === "VERIFIED" ? " · verified" : " · partly inferred")) + "</span></span>" +
+        '<span class="bg-row__main"><span class="bg-row__title">' + esc(si.year + " " + LONG[si.series] + " · " + si.cls) + '</span><span class="bg-row__desc">' + esc(plural(si.rounds, "round") + " · " + si.riders + " real riders" + (si.status === "VERIFIED" ? " · verified" : " · partly inferred")) + "</span></span>" +
         '<span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' +
         oneHTML(cfg) : '<p class="ps-vdesc">No season for this series.</p>') + "</section>";
     var raceB = (si ? '<p class="ps-vdesc"><b>A night' + (si.series === "mx" ? " outdoors" : " in the stadium") + ":</b> " + esc(progWords(F)) + ". " + esc(pointsWords(F)) + " " +
@@ -2550,10 +2550,10 @@
     }
     /* a race in real life, one line (the phone game's realLine, short): its laps, the winner, the winning time */
     function realBit(nx) {
-      var R = nx && nx.real; if (!R || !(R.w || R.l > 0 || R.t)) return "";
+      var R = nx && nx.real; if (!R || !(R.l > 0 || R.t)) return "";
       var t = [], tm = R.t ? String(R.t).replace(/\.\d+$/, "") : "";
       if (R.l > 0) t.push(plural(R.l, "lap"));
-      if (R.w) t.push((tm ? "won in " + tm + " by " : "won by ") + R.w); else if (tm) t.push("won in " + tm);
+      if (tm) t.push("won in " + tm);
       return nx.label + " in real life: " + t.join(", ") + ".";
     }
     /* ================= brief 95 B: THE RIVALRIES (mxwar/rivals.js: the book and every word; the solo page says the same) =================
