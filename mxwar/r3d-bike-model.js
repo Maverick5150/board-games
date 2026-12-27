@@ -358,6 +358,9 @@ function plastics(B,L){
   B.addM(sheet(L>=1?CVR:pickv(CVR,[0,1,3],[0,2]),[0,0,1],{su:su,sv:L>=3?3:1,roll:L>=2?[0.004,0.004,-0.012]:null,e:7}),withMat(MAT.tank,{ao:0.85}));
   /* the airbox between them: dark */
   B.add(loft([superSec(-0.10,0,0.800,0.080,0.080,3.5,S3(L,10,6,4)),superSec(-0.36,0,0.838,0.092,0.072,3.5,S3(L,10,6,4)),superSec(-0.600,0,0.945,0.090,0.022,3.5,S3(L,10,6,4))],{}),withMat(MAT.side,{ao:0.75}));
+  /* (package 3) the airbox's lower wall on the right, between the rear tyre and the silencer: dark; seen from the left the silencer no longer shows through the bike under the side panel (one more pale metal in every left side view), from the right it is the dark ground behind the silencer; 12 mm off the tyre, 7 cm above the swing arm at full travel */
+  if(L>=1){ const q=[[-0.30,0.79],[-0.62,0.86],[-0.62,0.70],[-0.34,0.60]], zw=0.072, WP=[], WI=[]; for(const sz of [1,-1]){ const o=WP.length/3; q.forEach(p=>WP.push(p[0],p[1],zw+sz*0.001)); if(sz>0) WI.push(o,o+1,o+2,o,o+2,o+3); else WI.push(o,o+2,o+1,o,o+3,o+2); }
+    B.add(makeGeo(WP,WI),withMat(MAT.side,{ao:0.55,uv:"none"})); }
   B.mark('before-fender');
   /* the rear fender: a thin crowned sheet, its lower face dark in its own shade */
   const fr=L>=2?RFND:pick(RFND,L===1?[0,1,2,4,5,7]:[0,1,3,5,7]);
@@ -411,7 +414,7 @@ function bodyBuild(d){
   /* ---- the exhaust: the header out of the front of the head, round the right of the engine, the silencer behind the right panel ---- */
   B.add(sweep(HDR.map(v3),t=>0.0195-0.002*t,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.exh,{ao:0.9}));
   if(d>=1){ B.add(sweep(HDR.slice(0,3).map(v3),0.0201,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.heat,{ao:0.9}));   /* (the pipe's first hand span next to the head: heat-blued) */
-    B.add(sweep(HDR.slice(2,5).map(v3),0.0200,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.heatG,{ao:0.9})); }   /* (package 3: then straw gold, then the polished steel of the rest) */
+    if(!TV) B.add(sweep(HDR.slice(2,5).map(v3),0.0200,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.heatG,{ao:0.9})); }   /* (package 3: then straw gold, then the polished steel of the rest) */
   { const md=MUF.D, mp=MUF.P, mq=new THREE.Quaternion().setFromUnitVectors(V(0,1,0),md), me=mp.clone().addScaledVector(md,MUF.L), sc=a=>a.map(p=>[p[0]*MUF.R,p[1]*MUF.L/0.52]);
     B.add(lathe(sc(d>=2?[[0.001,0.0],[0.022,0.0],[0.040,0.05],[0.0520,0.12],[0.0545,0.20],[0.0545,0.44],[0.051,0.47],[0.041,0.505],[0.034,0.52],[0.001,0.52]]:[[0.020,0.0],[0.0530,0.13],[0.0545,0.44],[0.034,0.52],[0.001,0.52]]),S(d,24,8,6)),
       withMat(MAT.muff,{m:new THREE.Matrix4().compose(mp,mq,V(MUF.SX,1,MUF.SZ)),uv:"none",ao:1}));
