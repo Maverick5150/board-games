@@ -21,8 +21,8 @@ function seg(V,G,api,sg,el){
     var spec=null, ms=sg.ms||4000;
     if(sg.k==="title") spec={k:"venue",ms:ms};
     else if(sg.k==="spot"){ var seats=[], i; for(i=0;sg.ids&&i<sg.ids.length;i++){ var s=seatOf(api,G,sg.ids[i]); if(s>=0) seats.push(s); }
-      if(sg.cam==="gate"||!seats.length&&sg.cam==="gate") spec={k:"gate",ms:ms}; else if(sg.cam==="pair"&&seats.length>1) spec={k:"pair",seats:seats,ms:ms}; else if(seats.length) spec={k:"rider",seats:seats,ms:ms}; else spec={k:"venue",ms:ms}; }
-    if(!spec) return false;
+      if(sg.cam==="crowd") spec={k:"crowd",ms:ms}; else if(sg.cam==="gate"||!seats.length&&sg.cam==="gate") spec={k:"gate",ms:ms}; else if(sg.cam==="pair"&&seats.length>1) spec={k:"pair",seats:seats,ms:ms}; else if(seats.length) spec={k:"rider",seats:seats,ms:ms}; else spec={k:"venue",ms:ms}; }
+    if(!spec) return false; if(sg.cv) spec.v=sg.cv|0;
     var p=V.pre(spec); if(p&&p.then) p.then(function(){},function(){});
     var on=!!V.preInfo(); el.classList.toggle("is-3d",on); MX.ShowPics.last={k:spec.k,seats:spec.seats||null,ids:sg.ids||null,on:on,mode:V.preInfo&&V.preInfo(),dbg:V.preDbg?V.preDbg():null}; return on;
   }catch(e){ return false; }

@@ -36,18 +36,25 @@ export function createPreshow(o){
     /* the line from the front: low beside the lane, the whole row of riders on the diagonal */
     T.push(take(0.42,ground(at(G,F,8.5,-(gw*0.5+2.5),1.15),0.5),ground(at(G,F,8.5,-(gw*0.5+1.2),1.3),0.5),at(G,F,0,gw*0.12,1.0),at(G,F,0,gw*0.06,1.1),38,34,"line"));
     return T; }
+  /* the people: from the floor in front of the gate, a lens looks sideways and up into the stands, then across to the other side */
+  function planCrowd(sp){
+    const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14, stad=V.C&&V.C.kind==="stadium", d=stad?30:44, hh=stad?9:5;
+    return [ take(0.55,ground(at(G,F,6,-(gw*0.5+3),1.3),0.5),ground(at(G,F,9,-(gw*0.5+2),1.5),0.5),at(G,F,14,-d,hh),at(G,F,20,-d,hh+1),46,38,"crowdL"),
+             take(0.45,ground(at(G,F,5,(gw*0.5+3),1.3),0.5),ground(at(G,F,2,(gw*0.5+2),1.5),0.5),at(G,F,-4,d,hh),at(G,F,-10,d,hh+1),46,38,"crowdR") ]; }
   function planGate(sp){
     const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14;
+    if((sp.v|0)===1) return [ take(1,ground(at(G,F,6.5,gw*0.45,0.75),0.5),ground(at(G,F,6.0,-gw*0.1,0.85),0.5),at(G,F,0,gw*0.2,1.0),at(G,F,0,-gw*0.2,1.0),44,38,"low") ];   /* (the second gate shot: from the right, low and close) */
+    if((sp.v|0)===2) return [ take(1,ground(at(G,F,13,-gw*0.2,2.6),0.5),ground(at(G,F,11,gw*0.2,2.2),0.5),at(G,F,0,-gw*0.3,1.0),at(G,F,0,gw*0.3,1.0),30,26,"high") ];   /* (the third: higher and further, the long lens) */
     return [ take(1,ground(at(G,F,8.5,-gw*0.42,1.1),0.5),ground(at(G,F,8.5,gw*0.42,1.1),0.5),at(G,F,0,-gw*0.18,1.0),at(G,F,0,gw*0.18,1.0),36,32,"sweep") ]; }
   function riderPts(i){ const r=V.rs[i]; if(!r||!r.pos) return null; const F=fwdOf(); return {P:{x:r.pos.x,y:r.pos.y,z:r.pos.z},F:F}; }
   function planRider(sp){
-    const i=idxOf(sp.seats&&sp.seats[0]); if(i<0) return null; const q=riderPts(i); if(!q) return null; const P=q.P, F=q.F, T=[];
-    /* 1 his face: goggles and helmet, a little to one side, the lens opens up and pushes in a metre */
-    T.push(take(0.40,ground(at(P,F,2.7,0.55,1.48),1.2),ground(at(P,F,2.05,0.38,1.5),1.2),at(P,F,0.05,0,1.42),at(P,F,0.05,0,1.42),22,17,"face"));
-    /* 2 his hands: the grips and the throttle, from the side of the bars */
-    T.push(take(0.27,ground(at(P,F,1.8,-0.85,1.05),1.2),ground(at(P,F,1.6,-0.7,1.08),1.2),at(P,F,0.45,0.15,1.0),at(P,F,0.45,0.12,1.02),24,21,"hands"));
-    /* 3 the bike and the plate from low in front */
-    T.push(take(0.33,ground(at(P,F,3.5,-1.8,0.7),1.2),ground(at(P,F,3.0,-1.4,0.8),1.2),at(P,F,0,0,0.95),at(P,F,0,0,0.98),31,28,"bike"));
+    const i=idxOf(sp.seats&&sp.seats[0]); if(i<0) return null; const q=riderPts(i); if(!q) return null; const P=q.P, F=q.F, T=[], gy=P.y-1.0;   /* (r.pos is the rider's middle: 1 m over the ground) */
+    /* 1 from the front and a little to his right: head and shoulders to the waist, the plate on the front of the bike, the lens pushes in */
+    T.push(take(0.38,ground(at(P,F,2.9,0.95,gy+1.5),1.2),ground(at(P,F,2.3,0.7,gy+1.5),1.2),at(P,F,0,0,gy+1.35),at(P,F,0,0,gy+1.4),34,27,"front"));
+    /* 2 from the front and low on his left: the bike and the man over it, the number plate and the goggles */
+    T.push(take(0.32,ground(at(P,F,2.7,-1.25,gy+0.95),1.2),ground(at(P,F,2.2,-1.05,gy+1.05),1.2),at(P,F,0,0,gy+1.05),at(P,F,0,0,gy+1.15),36,31,"low"));
+    /* 3 from behind and a little above: his back, the name on it, the bars in front of him */
+    T.push(take(0.30,ground(at(P,F,-3.1,0.55,gy+1.65),1.2),ground(at(P,F,-2.7,0.35,gy+1.6),1.2),at(P,F,0,0,gy+1.35),at(P,F,0.2,0,gy+1.35),32,28,"back"));
     return T; }
   function planPair(sp){
     const a=idxOf(sp.seats&&sp.seats[0]), b=idxOf(sp.seats&&sp.seats[1]); if(a<0||b<0) return planRider(sp);
@@ -74,7 +81,7 @@ export function createPreshow(o){
   function pre(sp){
     sp=sp||{}; stopQuiet();
     if(V.mode!=="gate"||!V.C||!V.world||!V.gate||!(V.rs&&V.rs.length)||o.motion()==="off") return Promise.resolve(false);
-    let T=null; try{ T=sp.k==="rider"?planRider(sp):sp.k==="pair"?planPair(sp):sp.k==="gate"?planGate(sp):planVenue(sp); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the pre-race show's lens",e); T=null; }
+    let T=null; try{ T=sp.k==="rider"?planRider(sp):sp.k==="pair"?planPair(sp):sp.k==="gate"?planGate(sp):sp.k==="crowd"?planCrowd(sp):planVenue(sp); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the pre-race show's lens",e); T=null; }
     if(!T||!T.length) return Promise.resolve(false);
     const len=clamp((+sp.ms||4000)/1000,1,12); let sh=0; for(const k of T) sh+=k.share; for(const k of T) k.len=len*k.share/sh;
     return new Promise(res=>{ CL={spec:sp,res:res,takes:T,ti:0,t:0,T:0,len:len,done:false}; cut(0); }); }

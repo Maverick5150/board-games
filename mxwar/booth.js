@@ -313,10 +313,11 @@ function create(o){
       if(mk==="lead"||mk==="pass"){ sp.ll=!!m.late; sp.sector=m.sector; }
       if(mk==="lead"){ var lastLead=null; for(var i=0;i<Mx.length;i++) if(Mx[i].k==="lead") lastLead=Mx[i]; sp.win=!!(lastLead===m&&K&&K.rows&&K.rows[0]&&K.rows[0].s===m.a); }
       if(mk==="finish"&&m.k==="near"&&m.cut) sp.spot=true;
+      if(seg.title) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };
       return sp;
     }
     if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
-    if(seg.k==="next"){ sp.k="next"; sp.next=showNext(seg.big); return sp; }
+    if(seg.k==="next"){ sp.k="next"; sp.next=showNext(seg.names?"Through to the Main":seg.big); return sp; }
     return null;
   }
   B.showSeg=function(seg,i,n,kind){

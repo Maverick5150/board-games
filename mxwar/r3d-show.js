@@ -86,7 +86,7 @@ export function createShow(o){
       a0=Math.min(a0,a-h); a1=Math.max(a1,a+h); e0=Math.min(e0,Math.atan2(p.y-0.2-E.y,d)); e1=Math.max(e1,Math.atan2(p.y+1.8-E.y,d)); n++; dn+=d; }
     if(!n){ a0=-0.1; a1=0.1; e0=Math.atan2(P.ly-0.5-E.y,dL); e1=e0+0.2; }
     if(P.line){ const h=Math.atan(P.line/dL); a0=Math.min(a0,-h); a1=Math.max(a1,h); e0=Math.min(e0,Math.atan2(P.ly-0.3-E.y,dL)); e1=Math.max(e1,Math.atan2(P.ly+1.2-E.y,dL)); }   /* (the line itself is in the picture: who was ahead) */
-    const v=clamp(Math.max(vOfH((a1-a0)*1.20),(e1-e0)*1.45),P.fmin*PI/180,P.fmax*PI/180), am=(a0+a1)/2, ep=(e0+e1)/2+0.04*v, want=v*R2D, fresh=snap||!FR.on||FR.pass!==CL.pi;
+    const v=clamp(Math.max(vOfH((a1-a0)*1.5),(e1-e0)*1.45),P.fmin*PI/180,P.fmax*PI/180), am=(a0+a1)/2-0.15*2*Math.atan(Math.tan(v/2)*asp()), ep=(e0+e1)/2+0.04*v, want=v*R2D, fresh=snap||!FR.on||FR.pass!==CL.pi;
     if(fresh){ FR.am=am; FR.ep=ep; FR.f=want; FR.on=true; FR.pass=CL.pi; } else if(dt>0){ const k=P.pan; FR.am=fol(FR.am,am,k,dt); FR.ep=fol(FR.ep,ep,k*1.2,dt); FR.f=fol(FR.f,want,k*2.2,dt); }
     const ay=b+FR.am; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f,6,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
 
@@ -126,7 +126,7 @@ export function createShow(o){
   function clip(sp){
     if(CL||V.mode!=="race"||o.motion()==="off"||!V.C||!V.world||!(sp&&sp.tm>=0)||!o.tm()||sp.G&&!(o.fits&&o.fits(sp.G))) return Promise.resolve(false);
     return new Promise(res=>{ CL={sp,res,phase:"prep",P:null,pi:0,ct:0,wall:0,rate:1,tm:o.tm(),gen:null,rate0:1,log:[]}; CL.gen=planOf(sp); }); }
-  function* planOf(sp){ usedFor(sp); if(sp.k==='win'){ const WT=sp.G?sp.G.tm:o.tm(), f=WT&&WT.flag; if(!(f>0)) return false; CL.P=[{from:Math.max(sp.t0!=null?sp.t0:0,f-4700),to:f+16000,slow:1,fin:true,subj:[],eye:null,name:"winner"}]; return CL.P; }   /* the winner's celebration: the finish show itself runs again on the clock (r3d-finish.js: the crossing, his ride, his trick), from its own lenses */
+  function* planOf(sp){ usedFor(sp); if(sp.k==='win'){ const WT=sp.G?sp.G.tm:o.tm(), f=WT&&WT.flag; if(!(f>0)) return false; CL.P=[{from:Math.max(sp.t0!=null?sp.t0:0,f-4700),to:(sp.t1!=null&&sp.t1>f?Math.min(f+16000,sp.t1):f+16000),slow:1,fin:true,subj:[],eye:null,name:"winner"}]; return CL.P; }   /* the winner's celebration: the finish show itself runs again on the clock (r3d-finish.js: the crossing, his ride, his trick), from its own lenses */
     const P=sp.k==='finish'?yield* planFinish(sp):yield* planAt(sp); CL.P=P||null; if(P) remember(sp,P); return P; }
   function finish(ok){ if(!CL) return; const c=CL; c.phase="done"; if(c.seeked) o.seek(false,c.sp.G); CL=null; if(ok) CAMS.pickShot(true); try{ c.res(!!ok); }catch(e){} }
   function cut(i){ const P=CL.P[i]; CL.pi=i; CL.ct=P.from; CL.log.push([i,P.name]); o.seek(true,CL.sp.G); CL.seeked=true; FR.on=false; if(P.fin){ CAMS.pickShot(true); return; }
