@@ -543,7 +543,7 @@ function create0(host,hooks){
   const tmpTr={};
   function cornerSide(s){ try{ const t=CR.terrain(MX.Course,C,s,tmpTr); return t.corner?(t.kc>0?-1:1):0; }catch(e){ return 0; } }   /* a corner: the bike slides to its outside */
   /* the view's own course: its ramps shaped for the flights at the speed this race is drawn at (p = the race's lap time), then the straights (r3d-jumps.js) */
-  function courseOf(Lo,p){ const c=MX.Course.build(Lo); c.e4=1;   /* (E4: the leader's clock as a cubic between the nodes, on the view's course only: course.js tAt) */ if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ evenLanes(c); shapeCourse(c,p); straights(c); lapOne(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
+  function courseOf(Lo,p){ const c=MX.Course.build(Lo); if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ evenLanes(c); shapeCourse(c,p); straights(c); lapOne(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
   function raceKey(){ const G0=LIVE&&LIVE.G; return String((G0&&(G0.rkey!=null?G0.rkey:G0.sid))||"")+"|"+(C&&C.name||"")+"|"+(lastRace&&(lastRace.key||lastRace.label||lastRace.name)||""); }
   function packAround(r){ let n=0, nb=0, bd=1e9;
     for(let q=0;q<rs.length;q++){ const o=rs[q]; if(o===r||o.gone||o.crash||!o.fr||o.onStart&&!r.onStart) continue;
