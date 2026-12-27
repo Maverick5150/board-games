@@ -2387,6 +2387,7 @@
         panelRes = res;
         Array.prototype.forEach.call(p.querySelectorAll("[data-pb]"), function (b) { b.onclick = function () { if (panelRes !== res) return; var id = b.getAttribute("data-pb"); if (o.onClick && o.onClick(id) === false) return; panelRes = null; stopCountdown(); res(id); }; });
         var first = p.querySelector("[data-pb]"); setTimeout(function () { if (first && first.isConnected) setFocus(first); }, 60);
+        [500, 1500].forEach(function (ms) { setTimeout(function () { if (first && first.isConnected && panelRes === res && !p.contains(document.activeElement) && !sheetOpen()) setFocus(first); }, ms); });   /* a sheet that was just closed (the picks) or the race view going away gives the focus back to nothing a moment later: the remote's OK must still find the button */
         if (o.countdown && first && !reduced()) {
           var left = Math.max(5, Math.round(dl(o.countdown) / 1000));
           var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in " + left + " s"; };
