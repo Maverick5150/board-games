@@ -321,7 +321,7 @@ function talk(G,m,voice,o,ctx){
   var steps=[], ms=0, prevQ=ctx.qlast, kept=[], used={}, LIM=o&&o.limit||K.limit, want=K.want, prevKey=null, tries2=0, dbg={ voice:voice, facts:facts.map(function(f){ return f.key; }), head:head, hf:!!hf, why:[] }; if(KEPT) KEPT.dbg=dbg;
   if(LIM>K.limit) LIM=K.limit;
   function exchange(f){
-    var qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb"; if(qk===prevQ){ dbg.why.push('sameQ:'+qk); return false; }   /* the same kind of question twice in a row: not told */
+    var qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb"; if(qk===prevQ){ dbg.why.push('sameQ:'+qk); return false; }   /* (N5: after the question about the close finish, the last lap is not asked again in other words) */ if(qk==='f_last'&&prevQ==='q_win_close'){ dbg.why.push('nearQ:'+qk); return false; }   /* the same kind of question twice in a row: not told */
     var wr=((hashS(seed+"|who"+kept.length)&3)===0)?"A":"C", q=question(G,qk,m,o,seed+"|q"+kept.length,wr,f.other,ctx)||(wr==="A"?question(G,qk,m,o,seed+"|q"+kept.length,"C",f.other,ctx):null)||(f.other!=null?question(G,qk,m,o,seed+"|q"+kept.length+"x","C",null,ctx):null);
     if(!q){ dbg.why.push('noQ:'+qk); return false; }   /* no open question for this fact: it is not asked (an answer that does not answer is worse than none) */
     var ans=longAnswer(G,f.key,voice,o,seed+"|a"+f.key,ctx);
