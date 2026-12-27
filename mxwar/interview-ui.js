@@ -95,10 +95,11 @@ function play(G,o){
     var showIt=function(){ if(shown||st.dead) return; shown=true; st.wall0=Date.now(); st.env=envOf(B); var dur=st.env?st.env.total*1000:Math.max(900,s.ms);
       elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); NOW.cur={who:who(s.who,p),text:s.text}; try{ if(o.onStep) o.onStep(NOW.cur); }catch(e){}
       if(!rider) say(0,false,st.tone,true,st.key); else say(0.4,true,st.tone,false,st.key); cutsFor(p,s,rider,dur); };
-    var played=false;
-    try{ if(B&&B.play&&s.units&&s.units.every(function(u){ return B.has(s.who,u); })){ var sup=B.play.length>=3; B.play(lineOf(s),adv,sup?showIt:undefined); played=true; if(!sup) showIt(); else st.timer=setTimeout(function(){ if(!shown){ /* (a sound that does not begin: the caption stays away; the line is skipped by the booth) */ } },3000); } }catch(e){ played=false; }
-    if(!played){ showIt(); st.timer=setTimeout(adv,Math.max(900,s.ms)); }   /* captions only: the length of the words */
-    else { clearTimeout(st.timer); st.timer=setTimeout(adv,s.ms+9000); }   /* (a clip that never ends does not hold the show) */
+    var md="voice", ok=false, V=g.BGVoice; try{ md=MX.Booth.stored().mode; }catch(e){}
+    if(md==="captions"){ showIt(); st.timer=setTimeout(adv,Math.max(900,s.ms)); return; }
+    try{ if(B&&B.on&&B.on()){ ok=!!(s.units&&s.units.every(function(u){ return B.has(s.who,u); }))&&B.play(lineOf(s),adv,showIt); } else if(V&&V.speak) ok=V.speak(s.text,{who:rider?"b":"a",ttl:6000,onStart:showIt,onEnd:adv})!=null; }catch(e){ ok=false; }
+    if(!ok){ adv(); return; }   /* (a sentence that cannot be heard is not shown) */
+    clearTimeout(st.timer); if(!over) st.timer=setTimeout(adv,s.ms+7000);   /* (a clip that never ends does not hold the show) */
   }
   st.tick=setInterval(levelTick,50);
   nextPlan();
