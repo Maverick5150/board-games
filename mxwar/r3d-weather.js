@@ -54,7 +54,7 @@ const MIR=`if(uWxK.w>1.05&&mxPud<0.5){ vec2 wq=floor(vWxz*22.0); float wh=fract(
 if(mxPud>0.01){ vec3 wV=normalize(vViewPosition), wN=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float wc=clamp(dot(wN,wV),0.0,1.0);
   float wr=sin(vWxz.x*2.9+1.7*sin(vWxz.y*1.9))*sin(vWxz.y*4.3+1.3*sin(vWxz.x*2.3))+0.6*sin(vWxz.y*11.0+vWxz.x*0.7);
   vec3 wR=reflect(-wV,wN); wR=normalize(wR+wN*(0.012*wr)); vec3 wD=normalize((vec4(wR,0.0)*viewMatrix).xyz); wD.y=max(wD.y,0.003); wD=normalize(wD);
-  vec3 wsk=min(wxSky(wD,1.0-wc),vec3(0.8))*uWxK.y*0.5*(0.78+0.22*smoothstep(-0.7,0.8,mxPl));
+  vec3 wsk=min(wxSky(wD,1.0-wc),vec3(0.5))*uWxK.y*0.34*vec3(0.80,0.86,0.95)*(0.76+0.22*smoothstep(-0.7,0.8,mxPl))*(0.92+0.08*wr);
   float wis=smoothstep(0.30,0.72,sin(vWxz.x*7.0+1.3*sin(vWxz.y*5.0))*sin(vWxz.y*6.0+1.1*sin(vWxz.x*4.0)));   /* (crumbs and clods stand out of the water here and there) */ float wf=0.22+0.50*pow(1.0-wc,2.0);
   outgoingLight=mix(outgoingLight,wsk*0.9+outgoingLight*0.22,clamp(wf*smoothstep(0.0,0.75,mxPud)*uWxK.x*(1.0-0.75*wis),0.0,0.9)); }
 `;
@@ -62,6 +62,7 @@ export function trackFs(f,look){
   if(!(look&&look.puddles>0)) return f;
   const a="float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);";
   if(f.indexOf(a)<0||f.indexOf("#include <opaque_fragment>")<0||f.indexOf("#include <color_fragment>")<0) return f;
+  f=f.replace("uSheen*mxPud*(fr*0.30+sp*uTun.w*8.0+0.02)","uSheen*mxPud*(fr*0.02+sp*uTun.w*0.6)");   /* (the sky does the shining now: the old lamp glare in the water is a third of what it was) */
   return f.replace("#include <common>","#include <common>\n"+PARS).replace(a,PUD).replace("#include <color_fragment>","#include <color_fragment>\n"+RIM).replace("#include <opaque_fragment>",MIR+"#include <opaque_fragment>");
 }
 
