@@ -1081,7 +1081,6 @@
   end("near",["Not this time!","Almost!","That was close!","He thinks better of it!","He can't get it done!","Oh, so close!","He had a look, and that's all!","Nothing doing!"]),
   end("near door",["Door closed!","Nothing there for him!","He covers it!","He saw him coming!"]),
   end("fall",["It doesn't work! He's down!","He pushed too hard, and he's on the ground!","Oh no, he's down!"]),[
-"A|made|That pass was a long time coming.",
 "A|made|He picked his spot, and he didn't miss.",
 "A|made|Good passes look easy. That one did.",
 "A|made|He'll want to make a gap now, right away.",
@@ -1094,8 +1093,7 @@
 "A|near|He'll try that again. You can bet on it.",
 "A|near|Good thinking. Live to try it next time.",
 "A|near|There wasn't enough room for two.",
-"A|near door|That's good defense. He knew where it was coming from.",
-"A|fall|That move wasn't there. Not from that far back."]),
+"A|near door|That's good defense. He knew where it was coming from.",]),
 "line_go": [].concat(
   go("",["He's going for it!","He makes his move!","He's right there beside him!","Look at this!","He wants it right now!","He's got a run on him!"]),
   go(" inside",["Sticks a wheel up the inside!","Down the inside he goes!","Shows him a wheel on the inside!"]),
@@ -1145,7 +1143,7 @@
 "C||{last1}, ~Still heads the field. ~{last2}, ~Sits second.",
 "C||{last1}, ~Has everybody behind him. ~{last2}, ~Leads the chase.",
 "C||{last1}, ~Is up front. ~{last2}, ~Is the closest man to him.",
-"C||{last1}, ~Has the clear track.",
+"C|big|{last1}, ~Has the clear track.",
 "C|gapF|{last1}, ~Is your leader. ~The lead is {gap}.",
 "C|gapF|{last1}, ~Shows the way. ~{last2}, ~{gap} back.",
 "C|gapF|{last1}, ~Is the man out front. ~The lead is {gap}.",
@@ -1196,8 +1194,8 @@
 "A|fol|Points now, trophies later.",
 "A|fol|They all count the same, in the first round and the last."],
 "talk_history": [
-"A||{last}, ~Knows his way around this championship.",
-"A||{last}, ~Has raced this series before, and it shows.",
+"A|pos|{last}, ~Knows his way around this championship.",
+"A|lastyear|{last}, ~Has raced this series before, and it shows.",
 "A|champ|{last}, ~Has the big number one on his wall at home.",
 "A|lastyear|{last}, ~Was up there in the points last year. He belongs here."],
 "lead_change": [
@@ -1249,12 +1247,10 @@
 "race_intro_moto": [
 "C|moto1|Let's go racing. ~{race} is next. ~{n} riders on the gate.",
 "C|moto1|It starts right here. ~{n} riders on the gate.",
-"C|moto1|The first gate of the day is about to drop. ~{n} riders on the gate.",
 "C|moto2 motos2|One down, one to go. ~The overall is on the line.",
 "C|moto2|They've had a rest. Now they do it again. ~Everything from the first moto counts.",
 "C|moto2|Back to the gate. ~The overall is on the line.",
 "A|moto1|Nobody knows yet who has it today. That's the fun part.",
-"A|moto2|The track is rougher now than it was this morning.",
 "A|moto2|Tired arms make mistakes. Watch the end of this one.",
 "A|mx|This is where the training pays off."],
 "wes_pick": [
