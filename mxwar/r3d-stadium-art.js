@@ -47,8 +47,8 @@ export function ribbonTex(lo){
 }
 /* the suites: a band of lit boxes (warm light, a few TVs, people in the glass), a counter rail along the bottom */
 export function suitesTex(lo){
-  const W=lo?1024:512, H=128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(31), n=8, w=W/n;
-  if(lo){   /* (number 30 E: one repeat is sixteen metres: four boxes, each its own: glass with a lit ceiling and a back wall, a screen on some, people at the glass, thick posts with a bright edge: it was one blurred band of 256 pixels) */
+  const W=1024, H=128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(31), n=8, w=W/n;
+  if(true){   /* (number 30 E: every tier: one repeat is sixteen metres: four boxes, each its own: glass with a lit ceiling and a back wall, a screen on some, people at the glass, thick posts with a bright edge: it was one blurred band of 256 pixels) */
     x.fillStyle="#08090d"; x.fillRect(0,0,W,H); const bw=W/4, y0=H*0.12, y1=H*0.86;
     for(let b=0;b<4;b++){ const bx=b*bw, k=0.35+R()*0.65, cool=R()<0.2, wa=cool?[150,180,230]:[255,214,150], dk=R()<0.12;
       const g=x.createLinearGradient(0,y0,0,y1); if(dk){ g.addColorStop(0,"#1c2030"); g.addColorStop(1,"#0e1018"); } else { g.addColorStop(0,"rgb("+(wa[0]*k*1.0|0)+","+(wa[1]*k*1.0|0)+","+(wa[2]*k*1.0|0)+")"); g.addColorStop(0.5,"rgb("+(wa[0]*k*0.62|0)+","+(wa[1]*k*0.6|0)+","+(wa[2]*k*0.55|0)+")"); g.addColorStop(1,"rgb("+(wa[0]*k*0.22|0)+","+(wa[1]*k*0.2|0)+","+(wa[2]*k*0.18|0)+")"); }
