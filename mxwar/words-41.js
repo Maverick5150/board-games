@@ -85,7 +85,7 @@
 "C|steady|{aLast}, ~Keeps the same pace. ~{bLast}, ~Keeps right with him.",
 "C|steady|{bLast}, ~Is looking for something. ~{aLast}, ~Isn't leaving anything.",
 "C|many|{bLast}, ~{cLast}, ~Are both waiting.",
-"C|many|{aLast}, ~Is out front of the bunch. ~{bLast}, ~{cLast}, ~Are lining up behind.",
+"C|many lead|{aLast}, ~Is out front of the bunch. ~{bLast}, ~{cLast}, ~Are lining up behind.",
 "C|many|{cLast}, ~Is close too. ~{bLast}, ~Has someone on his tail.",
 "C|lead|{aLast}, ~Is out in front. ~{bLast}, ~Is the closest man.",
 "C|lead|{aLast}, ~Has the lead for now. ~{bLast}, ~Is lurking.",

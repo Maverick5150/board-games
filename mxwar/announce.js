@@ -480,11 +480,13 @@ function recFill(text,sl){
   }
   lit(text.slice(last)); push();
   if(!units.length) return null;
+  units.forEach(function(u,i){ var p=units[i-1]; if(p&&p.nm&&/,$/.test(p.c)&&!u.nm&&/^[A-Z][a-z']*/.test(u.c)&&!RECPROPER.test(u.c)) u.low=true; });   /* ("Roczen, ~Has the lead." is one sentence, however the bank writes it: "Roczen has the lead.") */
   cp=recCap(units); return {c:cp.c,s:cp.s,parts:parts,units:units};
 }
 /* the caption of a chain of units, the words exactly as they are said: a unit that goes on from the one before does not start with a capital, and a name that runs into its verb has its little pause in the voice, not in the
    caption ("Roczen is closing in.", "Tomac takes the lead!"); without a verb the comma stays ("Webb, half a second back.") */
-var RECVERB=/^(?!(?:points|plus|this|always|second|seconds|laps|less|across|riders|(?:just|only|still|never) (?:hold|bring|finish|the|enjoy|below|behind|ahead))\b)(?:is|isn't|has|hasn't|had|was|wasn't|can|can't|won't|will|did|didn't|doesn't|couldn't|won|took|came|led|went|got|made|fell|lost|beat|swept|stole|started|finished|finally|crashed|qualified|looked|used|rode|missed|paid|proved|found|fought|called|wrote|let|said|kept|held|gave|hit|ran|set|put|just|only|already|never|still|[a-z]+s)\b/;
+var RECPROPER=/^(?:I|I'[a-z]+|Kawasaki|Yamaha|Honda|Suzuki|KTM|Husqvarna|GasGas|Beta|Adam|Eric|Round|Heat|Main|LCQ|January|February|March|April|May|June|July|August|September)\b/;
+var RECVERB=/^(?!(?:points|plus|this|always|second|seconds|laps|less|across|riders|(?:just|only|still|never) (?:hold|bring|finish|the|enjoy|below|behind|ahead))\b)(?:is|isn't|are|aren't|has|hasn't|had|hadn't|would|wouldn't|should|could|must|might|picked|rode|topped|earned|owned|dropped|slipped|jumped|moved|pulled|stayed|tried|turned|was|wasn't|can|can't|won't|will|did|didn't|doesn't|couldn't|won|took|came|led|went|got|made|fell|lost|beat|swept|stole|started|finished|finally|crashed|qualified|looked|used|rode|missed|paid|proved|found|fought|called|wrote|let|said|kept|held|gave|hit|ran|set|put|just|only|already|never|still|[a-z]+s)\b/;
 var RECAFTER=/^(?:is|isn't|has|hasn't|had|was|are|can|can't|could|won't|will|would|must|should|in|on|at|out|across|and|both|just|still|finally|needs|knows|wants|holds|wins|won|takes|rides|rode|races|keeps|gets|got|found|finds|crosses|made|makes|brings|started|smells|sits|set|sets|owns|hangs|gives|doesn't|carries|came|comes|wears|topped|sweeps|stays|seems|runs|put|picked|lost|locked|goes|follows|feels|earned|drops|chases|leads|that's|the|a|your|what|well|those|every|all|after|close|tight|level|same|right|left|one|three|fourth|fifth|somebody|settling)\b/i;
 function recCap(units){
   var c="", s="";
