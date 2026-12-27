@@ -310,8 +310,12 @@ function tradeCards(G,ids,bonusTerr){
   var events=[];
   if(G.o.terrBonus!=="none"){
     var mine=cards.filter(function(c){ return c.t>=0&&G.terr[c.t].o===G.turn; });
-    if(G.o.terrBonus==="perCard"){ mine.forEach(function(c){ G.terr[c.t].a+=2; bonus+=2; }); }
-    else if(mine.length&&!(G.o.terrBonus==="cap2turn"&&G.terrBonusTurn)){ var bt=(bonusTerr!=null&&mine.some(function(c){ return c.t===bonusTerr; }))?bonusTerr:mine[0].t; G.terr[bt].a+=2; bonus=2; G.terrBonusTurn=true; }   // 1980/1993: "On a single turn, you may receive no more than 2 extra armies"
+    var room2=function(t){ return G.o.capArmies?Math.max(0,Math.min(2,G.o.capArmies-G.terr[t].a)):2; };   // the army cap holds for bonus armies too
+    if(G.o.terrBonus==="perCard"){ mine.forEach(function(c){ var add=room2(c.t); G.terr[c.t].a+=add; bonus+=add; }); }
+    else if(mine.length&&!(G.o.terrBonus==="cap2turn"&&G.terrBonusTurn)){
+      var bt=(bonusTerr!=null&&mine.some(function(c){ return c.t===bonusTerr; }))?bonusTerr:mine[0].t;
+      if(!room2(bt)) mine.forEach(function(c){ if(!room2(bt)&&room2(c.t)) bt=c.t; });   // that territory is full: another territory on the cards takes it
+      var add2=room2(bt); G.terr[bt].a+=add2; bonus=add2; G.terrBonusTurn=true; }   // 1980/1993: "On a single turn, you may receive no more than 2 extra armies"
   }
   events.push(ev(G,"trade",{p:G.turn,val:val,bonus:bonus,text:pn(G,G.turn)+" trades in a set for "+val+" armies"+(bonus?" (+"+bonus+" bonus on owned territories)":"")}));
   if(p.cards.length<G.o.forcedTrade) G.tradedThisTurnForced=false;
