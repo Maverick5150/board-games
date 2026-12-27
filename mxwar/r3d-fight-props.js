@@ -10,8 +10,9 @@
 import {rng} from "./r3d-fight-plan.js";
 const PI=Math.PI, TAU=PI*2, clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, sst=(a,b,x)=>{ const t=clamp((x-a)/((b-a)||1e-9),0,1); return t*t*(3-2*t); };
 const NSPOT=110;
-const SKIN=[0xe8c3a4,0xd9ad8a,0xc48f68,0xa0694a,0x73482f], HAIR=[0xc8a45a,0x7a5230,0x3a2618,0x1c1a1a,0x8a3b1e,0xa8481f];
+const SKIN=[0xe6bf9f,0xc48f68,0x80523a], HAIR=[0xc8a45a,0x7a5230,0x3a2618,0x1c1a1a];   /* (three skin tones, short dark / brown / blond hair) */
 
+const NRIM=11, wrapA=a=>{ a=a%TAU; return a>PI?a-TAU:a; };
 export function createFightProps(THREE,o){
   const gy=o.gy||(()=>0), col=new THREE.Color();
   const ico=new THREE.IcosahedronGeometry(1,0).toNonIndexed(), sph=new THREE.SphereGeometry(1,8,6).toNonIndexed(), sphS=new THREE.SphereGeometry(1,5,4).toNonIndexed(), cap=new THREE.SphereGeometry(1,10,5,0,TAU,0,1.55).toNonIndexed(), dome=new THREE.SphereGeometry(1,12,6,0,TAU,0,1.95).toNonIndexed(), box=new THREE.BoxGeometry(1,1,1).toNonIndexed();
@@ -28,15 +29,18 @@ export function createFightProps(THREE,o){
     const sh=[fl[0]*0.50,fl[1]*0.44,fl[2]*0.46], bs=[fl[0]*0.62,fl[1]*0.66,fl[2]*0.72];
     add(T,sph,stub?0.0645:0.0001,stub?0.0525:0.0001,stub?0.0605:0.0001,0.0465,-0.0785,0,0,bs);   /* (the beard shadow on some: the jaw and chin a shade darker and bluer, a little over it) */
     mark("cheek",()=>{ add(T,sph,0.034,0.036,0.026,0.062,-0.040,0.050,0.15,fl); add(T,sph,0.034,0.036,0.026,0.062,-0.040,-0.050,-0.15,fl); });   /* the cheeks (redden under the punches) */
-    mark("nose",()=>add(T,sphS,0.020,0.024,0.018,0.098,-0.020,0,0,[fl[0]*0.97,fl[1]*0.90,fl[2]*0.88]));   /* the nose */
+    mark("nose",()=>{ add(T,sphS,0.020,0.024,0.018,0.098,-0.020,0,0,[fl[0]*0.97,fl[1]*0.90,fl[2]*0.88]); add(T,box,0.012,0.030,0.011,0.094,0.002,0,0.12,[fl[0]*0.98,fl[1]*0.93,fl[2]*0.92]); });   /* the nose and its bridge */
+    add(T,box,0.012,0.011,0.064,0.084,0.036,0,0,[fl[0]*0.72,fl[1]*0.66,fl[2]*0.66]);   /* (the brow ridge, in its own shade) */
+    add(T,sphS,0.016,0.014,0.014,0.080,-0.054,0.070,0,[fl[0]*1.04,fl[1]*1.03,fl[2]*1.02]); add(T,sphS,0.016,0.014,0.014,0.080,-0.054,-0.070,0,[fl[0]*1.04,fl[1]*1.03,fl[2]*1.02]);   /* (the cheekbones, a little lighter) */
     add(T,sphS,0.020,0.016,0.024,0.083,0.016,0.034,0,sh); add(T,sphS,0.020,0.016,0.024,0.083,0.016,-0.034,0,sh);   /* (the eye sockets in shadow) */
     add(T,sphS,0.008,0.007,0.009,0.091,0.016,0.034,0,dk); add(T,sphS,0.008,0.007,0.009,0.091,0.016,-0.034,0,dk);   /* the eyes */
     mark("brow",()=>{ add(T,box,0.005,0.005,0.020,0.090,0.038,0.034,0.10,hr); add(T,box,0.005,0.005,0.020,0.090,0.038,-0.034,-0.10,hr); });   /* the brows */
     add(T,box,0.006,0.007,0.030,0.090,-0.054,0,0,lip);                       /* the mouth */
     mark("ear",()=>{ add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,0.080,0,ear); add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,-0.080,0,ear); });   /* the ears */
     add(T,sph,0.064,0.115,0.062,-0.014,-0.150,0,0,[fl[0]*0.96,fl[1]*0.88,fl[2]*0.86]);   /* the neck (wide enough to cover the dark neck brace of the rider's own body under it) */
+    { const nv=T.p.length/3; for(let v=0;v<nv;v++){ const ny=T.n[v*3+1], nx=T.n[v*3], k=0.78+0.26*clamp(0.5+0.5*ny+0.15*nx,0,1); T.c[v*3]*=k; T.c[v*3+1]*=k*0.99; T.c[v*3+2]*=k*0.98; } }   /* (light from above, dark under the chin and the brow: by the normal) */
     add(T,cap,0.101,0.117,0.086,-0.012,0.001,0,0.10,hr);                     /* the hair: a cap, the front lifted, the back down to the nape */
-    add(T,sphS,0.0001,0.0001,0.0001,0,0,0,0,hr); add(T,sphS,0.0001,0.0001,0.0001,0,0,0,0,hr); add(T,sphS,0.0001,0.0001,0.0001,0,0,0,0,hr); add(T,sphS,0.0001,0.0001,0.0001,0,0,0,0,hr);   /* (no tufts: they made teddy ears; the hair is a close cap) */   /* (tufts: the hair is not a smooth cap) */
+    for(let i=0;i<NRIM;i++){ const a=0.5+i*(TAU-1.0)/(NRIM-1), fr=Math.abs(wrapA(a))<1.1; add(T,sphS,0.016+0.006*((i*7)%3),0.013,0.016+0.005*((i*5)%3),-0.012+0.097*Math.cos(a),(fr?0.030:0.004)+0.006*Math.sin(i*2.3),0.085*Math.sin(a),0,hr); }   /* (the rough edge of a short cut: small clumps round the rim, a ragged hairline in front) */   /* (tufts: the hair is not a smooth cap) */
     add(T,sph,longHair?0.056:0.0001,longHair?0.075:0.0001,longHair?0.074:0.0001,-0.058,-0.050,0,0,hr);   /* (longer at the back) */
     return T; }
   /* a helmet lying about: a dome in the team's colour, a peak, a chin bar, the dark eye port */
@@ -111,7 +115,7 @@ export function createFightProps(THREE,o){
   let lastS=null, off=[0,0];
   function begin(F,R){
     const S=F.scene; lastS=S; const PL=F.plan(); makeSpots(F,R);
-    for(let k=0;k<2;k++){ const i=k?S.b:S.a, nm=R&&R.list&&R.list[i]?R.list[i].name+"|"+(R.list[i].num||R.list[i].n||""):String(i), hs=hashStr(nm), sk=SKIN[hs%5], hr=HAIR[(hs>>>4)%6], lg=((hs>>>9)&3)===0;
+    for(let k=0;k<2;k++){ const i=k?S.b:S.a, nm=R&&R.list&&R.list[i]?R.list[i].name+"|"+(R.list[i].num||R.list[i].n||""):String(i), hs=hashStr(nm), sk=SKIN[hs%3], hr=HAIR[(hs>>>4)%4], lg=((hs>>>9)&3)===0;
       const hc=rgb(hr,0.72); hc[0]*=1.12; hc[1]*=0.92; hc[2]*=0.86;   /* (the hair dark and wet, a little red from the heat) */
       const T2=headT(sk,hr,lg,0.18,((hs>>>12)&3)<2?1:0); applyHair(T2,hc,hr); setBase(HD[k],T2); HB[k]={T:T2,c0:Float32Array.from(T2.c),lv:0}; HD[k].on=false; hide(HD[k]); }
     for(let n=0;n<2;n++){ const H=HL[n], h=PL.helm[n]||null; H.h=h; H.on=false; H.landed=false; H.rest=false; H.acc=0; H.idx=-1; if(h){ const man=F.role(0)===h.who?0:1; H.owner=man; H.carrier=h.k==="pulled"?(F.role(0)===h.by?0:1):man; H.idx=man?S.b:S.a; const tc=R&&R.team?[R.team[H.idx*3],R.team[H.idx*3+1],R.team[H.idx*3+2]]:[0.6,0.1,0.1]; const rr=rng(PL.seed*3.1+n*5.3+1); H.ang0=rr()*TAU; H.dirA=Math.atan2(S.uz,S.ux)+(n?PI:0)+(rr()-0.5)*0.9; H.sp=1.0+0.9*rr(); setBase(HM[n],helmT(tc)); }
@@ -119,7 +123,7 @@ export function createFightProps(THREE,o){
     for(const P of SP) hide(P); off[0]=off[1]=0; if(R&&R.helmOff){ R.helmOff[S.a]=0; R.helmOff[S.b]=0; } mesh.visible=true; }
   /* the hair: the cap and the long part take the hair colour: the head template painted again over its cap vertices (the last two prims) */
   function applyHair(T,hc,raw){ /* the cap and the back lump are the last primitives: their vertices are the tail of the arrays */
-    const nCap=cap.attributes.position.count+4*sphS.attributes.position.count, nBack=sph.attributes.position.count, n=T.c.length/3; for(let v=n-nCap-nBack;v<n;v++){ T.c[v*3]=hc[0]; T.c[v*3+1]=hc[1]; T.c[v*3+2]=hc[2]; }
+    const nCap=cap.attributes.position.count+NRIM*sphS.attributes.position.count, nBack=sph.attributes.position.count, n=T.c.length/3; for(let v=n-nCap-nBack;v<n;v++){ T.c[v*3]=hc[0]; T.c[v*3+1]=hc[1]; T.c[v*3+2]=hc[2]; }
     /* (and the brows, before them, a shade darker than the hair) */ void raw; }
   const WR=new Float64Array(6);
   /* the wrist of man k's hand h: x y z and the way the fingers point */
