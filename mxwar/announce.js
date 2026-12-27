@@ -637,8 +637,8 @@ function create(o){
     var v;
     if(!human){ v=c.last; var rl=recLast(raw); if(RB&&RB.RecSame&&RB.RecSame[rl]) rl=RB.RecSame[rl]; if(rl&&rl!==v.c) v=V(rl,v.s); if(RB&&RB.RecFull&&RB.RecFull[raw]===1&&(recWhole(raw)||recTwin(id,rl))) v=V(raw,c.whole.s); else { var f1=MX.SayNames?MX.SayNames.exact(raw.split(" ")[0]):null; if(f1&&raw.split(" ").length>1){ v=V(v.c,v.s); v.first=f1; v.firstC=f1; } } v.rid=id; }   /* the caption is the surname as the plan has it: prefix words kept (De Coster, Van Nest), never a nickname or a second first name (Jet Browne -> Browne), a capital first letter */
     else {
-      var RK=(RB&&RB.RecNames)||{}, core=String(raw).replace(/\s+/g," ").trim(), w1=core.split(" ")[0], d=/^[A-Za-z][A-Za-z'-]*$/.test(w1)?RK[w1.toLowerCase()]:null;
-      var SV=c.pf&&MX.SayNames?MX.SayNames.voice(c.pf):null, sf=!SV&&!d&&MX.SayNames&&w1?MX.SayNames.find(w1):null;   /* number 33: the last name he typed, else the first, found among the recorded ones by spelling or by sound; the caption keeps his spelling */
+      var RK=(RB&&RB.RecNames)||{}, core=String(raw).replace(/\s+/g," ").trim(), w1=core.split(" ")[0], nl=!/[A-Za-z]/.test(core)||/^you$/i.test(core), d=!nl&&/^[A-Za-z][A-Za-z'-]*$/.test(w1)?RK[w1.toLowerCase()]:null;   /* nl: nobody typed a name ("You"): he is not called "You" ("You has made up three spots", said as the recorded name Yu): the bike or the home rider, as every unknown name */
+      var SV=c.pf&&MX.SayNames?MX.SayNames.voice(c.pf):null, sf=!SV&&!d&&!nl&&MX.SayNames&&w1?MX.SayNames.find(w1):null;   /* number 33: the last name he typed, else the first, found among the recorded ones by spelling or by sound; the caption keeps his spelling */
       if(SV&&SV.call){ var cw=SV.last?c.pf.l:c.pf.f; v=V(cw,SV.call); if(SV.call!==cw) v.key=SV.call; if(SV.last&&SV.first){ v.first=SV.first; v.firstC=c.pf.f; } }
       else if(d&&!c.pf) v=V(d,d);
       else if(sf&&!c.pf){ v=V(w1,sf); if(sf!==w1) v.key=sf; }
