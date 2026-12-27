@@ -63,6 +63,8 @@ function defaultOpts(){
     rough:"on",           // number 10: on | clean | off: rough riding, take-outs, gestures and the officials' rulings (rough.js); "clean" = clean fights only; no key = off
     injuries:"on",       // on | off: a rider who falls hard may miss a round or two and comes back a little slow (injury.js); no key = off
     worst:"off",          // on | off: the very worst, super rare (injury.js); needs injuries on; Off until the stopped-race picture exists
+    r2:"on",             // race realism, second pass: on | off: how races end and start, the gate pick of the second moto, a noisier qualifying, the person's rider by the computer skill (racecraft.js); a season saved before has no key = off
+    era:"on",            // on | off: the bike of the year leaves the gate as it did then (layouts.js eraK, course.js launch); a season saved before has no key = off
     ruts:"on"            // number 20: on | off: the track remembers where every bike went (r3d-ruts.js, view only); a season saved before has no key = off (the old fixed ruts)
   };
 }
@@ -83,6 +85,8 @@ function normalize(o){
   d.injuries=d.injuries==="off"||d.injuries===false?"off":"on";
   d.worst=d.worst==="on"||d.worst===true?"on":"off";
   d.ruts=d.ruts==="off"||d.ruts===false?"off":"on";
+  d.r2=d.r2==="off"||d.r2===false?"off":"on";
+  d.era=d.era==="off"||d.era===false?"off":"on";
   return d;
 }
 
@@ -91,6 +95,8 @@ function normalize(o){
 var PF="Alex|Ben|Brody|Caleb|Carter|Cody|Colton|Dalton|Derek|Dylan|Evan|Garrett|Hayden|Jace|Jared|Jesse|Josh|Kade|Kyle|Landon|Logan|Luke|Mason|Nate|Owen|Parker|Reid|Ryder|Seth|Shane|Travis|Tyler|Wade|Wyatt|Zane".split("|");
 var PL="Abbott|Barnes|Bennett|Brooks|Carver|Dawson|Ellis|Fowler|Grant|Hale|Hayes|Holt|Keller|Lane|Mercer|Monroe|Nolan|Parsons|Pierce|Quinn|Rhodes|Sawyer|Shaw|Sutton|Talbot|Vance|Walsh|Warren|Wells|Yates".split("|");
 var MAKES=["Honda","Yamaha","Kawasaki","Suzuki","KTM","Husqvarna","GasGas"];
+/* facts audit: a labelled privateer of a NEW season (G.fm) rides one of the makes that season's real riders rode (no GasGas in 1980); a season saved before has no G.fm and keeps the old list */
+function makesOf(G){ var out=[],seen={"Privateer":1},k,b; for(k in G.riders){ b=G.riders[k].kind==="pro"?G.riders[k].bike:null; if(b&&!seen[b]){ seen[b]=1; out.push(b); } } return out.length?out:MAKES; }
 
 /* ---------------- a new season ---------------- */
 function newSeason(season,index,opts,humans,seed){
@@ -99,7 +105,7 @@ function newSeason(season,index,opts,humans,seed){
   var o=normalize(opts);
   var G={v:VER,id:"mxwar",sid:season.id,series:season.series,seriesName:season.seriesName,year:season.year,cls:season.cls,name:season.name,
     fmt:season.format,status:season.status,o:o,rs:(seed==null?Math.floor(Math.random()*4294967296):seed)>>>0,
-    riders:{},roster:[],humans:[],priv:[],formats:{},cal:[],ri:0,round:null,race:null,rmap:null,rkey:null,
+    fm:1,riders:{},roster:[],humans:[],priv:[],formats:{},cal:[],ri:0,round:null,race:null,rmap:null,rkey:null,
     results:[],pts:{},st:{},last:null,over:false,log:[],ai:{}};
   if(o.quali==="on") G.qs=G.rs;   /* (fix49: the season's own seed, the root of every qualifying time and form) */
   var used={}, i, holder={};
@@ -174,7 +180,7 @@ function privateer(G){
   if(taken[nm.toLowerCase()]) nm="Privateer "+(G.priv.length+1);
   var used={}; for(id in G.riders) used[G.riders[id].plate]=1;
   id="p"+G.priv.length;
-  G.riders[id]={id:id,name:nm,kind:"privateer",plate:plate(G,used),plateGen:true,bike:MAKES[rint(G,MAKES.length)],country:null,pos:null};
+  G.riders[id]={id:id,name:nm,kind:"privateer",plate:plate(G,used),plateGen:true,bike:(G.fm?makesOf(G):MAKES)[rint(G,(G.fm?makesOf(G):MAKES).length)],country:null,pos:null};
   G.priv.push(id); return id;
 }
 
@@ -221,11 +227,12 @@ function posKey(r){ return r.pos!=null?r.pos:500; }
    so a rider who started 3 rounds is not rated like a full season) and his wins per start (x2, at most 1; the same prior). 45 / 35 / 20 per cent. A generated
    privateer is 0. The people (and the seats they fill) all ride at one rating: that of a good top-10 rider of THAT year (the average of the year's 2nd to 5th): anybody's race,
    never the champion's level, never the back of the field. + - * / only (every device the same bits); read from the riders' own data, so a season saved before needs nothing new. */
-var RT={hLo:2,hHi:5,hK:1};
+var RT={hLo:2,hHi:5,hK:1,sk:{easy:[1,1],hard:[6,10]}};
 function ratingOf(G,id){
   var r=G.riders[id]; if(!r) return 0;
   if(r.kind==="human"){   /* a person: the average rating of that year's real riders who finished RT.hLo..RT.hHi (2nd to 5th) in the championship, x RT.hK */
-    var sum=0, c=0; G.roster.forEach(function(x){ var R=G.riders[x]; if(R.kind==="pro"&&R.pos!=null&&R.pos>=RT.hLo&&R.pos<=RT.hHi){ sum+=proRating(G,R); c++; } });
+    var lo=RT.hLo, hi=RT.hHi, sk=G.o&&G.o.r2==="on"&&RT.sk[G.o.skill]; if(sk){ lo=sk[0]; hi=sk[1]; }   /* (race realism, second pass: the computer skill sets how good a person's rider is among the real ones: Easy a front runner, Hard a mid-pack man) */
+    var sum=0, c=0; G.roster.forEach(function(x){ var R=G.riders[x]; if(R.kind==="pro"&&R.pos!=null&&R.pos>=lo&&R.pos<=hi){ sum+=proRating(G,R); c++; } });
     var h=c?RT.hK*sum/c:0.5; return Math.round((h>1?1:h)*1000)/1000; }
   if(r.kind!=="pro") return 0;
   return proRating(G,r);
@@ -341,6 +348,7 @@ function startRace(G){
   if(G.race) return [];
   if(!G.round) startRound(G);
   var RG=G.round, r=Round.current(RG), ent=Round.entrants(RG);
+  if(G.o.r2==="on"&&MX.Craft&&MX.Craft.gateOrder) try{ ent=MX.Craft.gateOrder(G,RG,r,ent)||ent; }catch(x){}   /* (race realism, second pass: the gate pick of a second moto is the first moto's finish, racecraft.js) */
   gateStart(G.o);
   var o=clone(G.o.war); o.len=r.len;   /* (len: the round's laps, the season screen's estimate; a timed race finds its own laps on the clock) */
   if(o.cards==null) o.cards="auto";    /* mxbeat: every race is a beat race: 52 cards per rider whatever the House row says (race.js deals them; the row's value is kept as o.house) */
@@ -380,7 +388,7 @@ var FL_BAND=0.05;   /* lap 1 after turn 1 may ride this much quicker / slower th
 function firstLap(G,info){
   var Ly=MX.Layouts, B=MX.Beat; if(!Ly||!Ly.startInfo||!B||!B.paceOf||!(info.p>0)||!G.cal||!G.cal.length) return;
   var c=G.cal[Math.min(G.ri,G.cal.length-1)], pace=B.paceOf(G.series,info.rl), p=info.p*pace;   /* (the fast hands' pace: the model's lap is p x pace, the lap the 3D view fits its course to) */
-  var si=Ly.startInfo(G.series,G.year,c.n||(G.ri+1),c,p,info.rl); if(!si) return;
+  var si=Ly.startInfo(G.series,G.year,c.n||(G.ri+1),c,p,info.rl,G.o&&G.o.era==="on"); if(!si) return;
   var rate2=si.Tlap/p, flG=si.T1/rate2, tau=si.th/si.T1;   /* flG: lap 1's road at the later laps' pace (model seconds); tau: the standing start's share of it */
   var lo=flG*(tau+(1-tau)/(1+FL_BAND)), hi=flG*(tau+(1-tau)/(1-FL_BAND));   /* the first laps whose ride after turn 1 is within the band of lap 2 */
   var fl=info.fl>0?info.fl*pace:flG; fl=Math.max(lo,Math.min(hi,fl));
@@ -492,6 +500,8 @@ function endRace(G){
   try{ styAfter(G,R); }catch(x){}   /* number 19: how he rides develops (view only) */
   var IJ3=IJ(); if(IJ3&&IJ3.on(G)) try{ var il=IJ3.race(G,R,r); if(il&&il.length) G.last.inj=il; }catch(x){}   /* number 9: who was hurt in this race's falls (G.last.inj) */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
+  if(MX.Show&&MX.Show.keep) try{ MX.Show.keep(G,R,r); }catch(x){}   /* number 14: the finished race stays for the shows (a reference, nothing written) */
+  if(MX.Interviews&&MX.Interviews.keep) try{ MX.Interviews.keep(G,R,r); }catch(x){}   /* number 15: the finished race stays for the interviews (a reference, nothing written) */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));
   return ev;

@@ -497,7 +497,7 @@
        bottom row, then the seats run clockwise: along the bottom to the left, up the left side, along the top to the right, down the right side. */
     var CWG = [4.8, 4.4, 4.0, 3.65, 3.3, 3.0, 2.75, 2.5, 2.3, 2.15, 2.0];   // grid card widths, in rem
     function plateDims(cwgRem, rem) {
-      var cwg = Math.round(cwgRem * rem), gap = Math.max(3, Math.round(cwg * .07)), pad = Math.max(3, Math.round(cwg * .07)), hd = Math.round(rem * 1.75), ft = Math.round(rem * 1.5);
+      var cwg = Math.round(cwgRem * rem), gap = Math.max(3, Math.round(cwg * .07)), pad = Math.max(3, Math.round(cwg * .07)), hd = Math.round(rem * 1.9), ft = Math.round(rem * 1.6);
       var gw = COLS * cwg + (COLS - 1) * gap, chg = Math.round(cwg * 1.42), gh = ROWS * chg + (ROWS - 1) * gap;
       return { cwg: cwg, gap: gap, pad: pad, gw: gw, gh: gh, chg: chg, hd: hd, ft: ft, pw: Math.max(gw + 2 * pad + 2, Math.round(rem * 10.2)), ph: hd + gh + ft + 2 * pad };
     }
@@ -520,7 +520,7 @@
       return { rects: out, region: region };
     }
     function centreFit(region, rem) {
-      var W2 = region.x1 - region.x0, H2 = region.y1 - region.y0, lblH = Math.round(rem * 1.25), banH = Math.round(rem * 2.8), hi = Math.floor(rem * 6.2), lo = Math.floor(rem * 2.6);
+      var W2 = region.x1 - region.x0, H2 = region.y1 - region.y0, lblH = Math.round(rem * 1.55), banH = Math.round(rem * 2.8), hi = Math.floor(rem * 6.2), lo = Math.floor(rem * 2.6);
       var c = Math.min(hi, Math.floor((H2 - lblH - banH - rem * .3) / 1.42), Math.floor(W2 / 3.9));
       if (c < lo) return null;
       return { cwc: c, lblH: lblH, banH: banH };
@@ -544,7 +544,7 @@
       if (!best) {   // nothing fits at any size: the smallest plates in two rows (never happens at 1920 x 1080 with 8 seats)
         d = plateDims(CWG[CWG.length - 1], rem); var bb = Math.ceil(n / 2), ar2 = arrange(bb, 0, n - bb, 0, d, Wd, Ht, tp), cf2;
         if (!ar2) { var rr = []; for (k = 0; k < n; k++) rr.push({ x: Math.round((Wd - d.pw) * (k % 4) / 3), y: k < 4 ? Ht - d.ph : 0, w: d.pw, h: d.ph }); ar2 = { rects: rr, region: { x0: tp, x1: Wd - tp, y0: d.ph, y1: Ht - d.ph } }; }
-        cf2 = centreFit(ar2.region, rem) || { cwc: Math.floor(rem * 2.6), lblH: Math.round(rem * 1.25), banH: Math.round(rem * 2.8) };
+        cf2 = centreFit(ar2.region, rem) || { cwc: Math.floor(rem * 2.6), lblH: Math.round(rem * 1.55), banH: Math.round(rem * 2.8) };
         best = { d: d, cand: { ar: ar2, cf: cf2, tpl: [bb, 0, n - bb, 0], bad: true } };
       }
       d = best.d; var ar3 = best.cand.ar, cf3 = best.cand.cf, rg = ar3.region, cwc = cf3.cwc, gapc = Math.round(cwc * .42), chc = Math.round(cwc * 1.42);

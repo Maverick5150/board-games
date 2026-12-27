@@ -306,16 +306,18 @@ function pick(series,year,roundN,cal,data,rl){
    first lap's road time T1 (the standing start from the gate, the start path, then the loop to the line), the course time th the standing start needs to turn 1 (the same
    clamp as race3d.js tauPr) and its lap time Tlap. Pure and deterministic (no random, no cache: the TV, a solo page and a replay compute the same numbers); null when the
    course scripts are not loaded. lapT = the model's lap (seconds, after the pace). */
-function startInfo(series,year,roundN,cal,lapT,rl){
+/* the bike of the year (a race made from now on, season option era): 1974 leaves the gate with 0.72 of today's push, 2000 and after with all of it */
+function eraK(year){ var y=year|0; return y>0&&y<2000?Math.max(0.72,0.72+0.28*(y-1974)/26):1; }
+function startInfo(series,year,roundN,cal,lapT,rl,era){
   var Co=MX.Course; if(!Co||!Co.build||!Co.tOfD) return null;
   var pk=pick(series,year,roundN,cal,null,rl); if(!pk||!pk.layout) return null;
   var C=Co.build(pk.layout);
   if(lapT>0&&Math.abs(C.Tlap/lapT-1)>0.04){ var want=Math.max(C.Tlap*0.70,Math.min(C.Tlap*1.15,lapT)), fit={}, k; for(k in pk.layout) if(Object.prototype.hasOwnProperty.call(pk.layout,k)) fit[k]=pk.layout[k]; fit.vavg=C.L/want; C=Co.build(fit); }
   var T1=C.T1, th=Math.max(0.05*T1,Math.min(0.6*T1,Co.tOfD(C,C.hsD)));
   if(!(T1>0)||!(C.Tlap>0)||!(th>0)) return null;
-  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
+  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th,era?eraK(year):1):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
 }
 
-MX.Layouts={stretch:stretch,fitFor:fitFor,pathLen:pathLen,sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};
+MX.Layouts={stretch:stretch,fitFor:fitFor,pathLen:pathLen,sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,eraK:eraK,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Layouts;
 })(typeof window!=="undefined"?window:globalThis);

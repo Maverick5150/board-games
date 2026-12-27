@@ -4,7 +4,9 @@
    its own (drawn from its name). With the name of the place and, where it says something new, of the race. CSS and one small SVG in one element (no picture file, nothing drawn per frame: the few animations run on the
    compositor, so they move while the page builds the 3D world).
    MXWar.GateHold.paint(host, title, sub, day): host = the element that holds the card (solo: .mx-v3hold, Party TV: .mxp-v3hold); title = the place, sub = the race, day = outdoors.
-   MXWar.GateHold.cal(host, cal, day): the same from a round of the calendar {venue, city, state, name}. ES5, a plain script. */
+   MXWar.GateHold.cal(host, cal, day, ctx): the same from a round of the calendar {venue, city, state, name}; ctx = {series, year, round} (optional) also puts a FINISHED PHOTOGRAPH OF THE GAME ITSELF behind the name
+   (art/hold/<kind>.webp: taken with the engine at its best quality from the ground at the start; 16 of them, chosen by the kind of place and the round's mood (r3d-mood.js) and by the era): it fades in over a quarter of a
+   second once it is decoded (the drawn picture is under it until then and stays if the file is not there) and pushes in slowly. ES5, a plain script. */
 (function () {
   "use strict";
   var G = (window.MXWar = window.MXWar || {}), done = false;
@@ -20,6 +22,7 @@
       ".gh-lt{top:8%;width:11%;height:11%;border-radius:50%;background:radial-gradient(circle,rgba(255,244,214,.95) 0 6%,rgba(255,226,170,.5) 14%,rgba(255,200,120,.16) 40%,rgba(255,200,120,0) 70%);animation:ghGlow 3.2s ease-in-out infinite}" +
       ".gh-fl{width:6px;height:6px;border-radius:50%;background:#fff;opacity:0;animation:ghFlash 2.6s linear infinite}" +
       ".gh-n{position:absolute;left:4%;right:4%;top:14%;text-align:center}" +
+      "html[data-tv] .gh-n{left:31%;right:3%}" +   /* (a TV shows the timing board on the left: the name of the place stands beside it, never under it) */
       ".gh-t{text-wrap:balance;color:#f3e6cf;font:700 clamp(1.4rem,5.4vw,3rem)/1.1 var(--font-ui,system-ui,sans-serif);letter-spacing:.04em;text-shadow:0 2px 18px rgba(0,0,0,.8)}" +
       ".gh-s{margin-top:.45em;color:#ecb967;font:600 clamp(.7rem,1.9vw,1.1rem)/1.2 var(--font-ui,system-ui,sans-serif);letter-spacing:.18em;text-transform:uppercase}" +
       /* outdoors, by day */
@@ -30,10 +33,14 @@
       ".gh-shade{inset:0;background:linear-gradient(180deg,rgba(10,16,26,.42) 0%,rgba(10,16,26,.1) 34%,rgba(12,9,6,0) 60%,rgba(12,9,6,.55) 100%)}" +
       ".gh-p.is-day .gh-t{color:#fff;text-shadow:0 2px 14px rgba(20,26,36,.75),0 0 2px rgba(20,26,36,.6)}" +
       ".gh-p.is-day .gh-s{color:#fff2d2;text-shadow:0 1px 8px rgba(20,26,36,.85)}" +
+      ".gh-ph{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .25s ease-out;pointer-events:none}.gh-ph.is-on{opacity:1}" +
+      ".gh-ph img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;transform-origin:60% 58%;animation:ghPush 45s cubic-bezier(.25,.6,.35,1) forwards;will-change:transform}" +
+      ".gh-ph:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,8,14,.5) 0%,rgba(6,8,14,.12) 26%,rgba(6,8,14,0) 52%,rgba(6,8,14,.46) 100%)}" +
+      "@keyframes ghPush{from{transform:scale(1) translate3d(0,0,0)}to{transform:scale(1.13) translate3d(-1.2%,.8%,0)}}" +
       "@keyframes ghGlow{0%,100%{opacity:.78}50%{opacity:1}}" +
       "@keyframes ghFlash{0%,86%{opacity:0}88%{opacity:1}92%{opacity:.2}100%{opacity:0}}" +
       "@keyframes ghDrift{from{transform:translateX(-4%)}to{transform:translateX(4%)}}" +
-      "@media (prefers-reduced-motion:reduce){.gh-lt,.gh-fl,.gh-sun,.gh-mist{animation:none}.gh-fl{opacity:0}}";
+      "@media (prefers-reduced-motion:reduce){.gh-lt,.gh-fl,.gh-sun,.gh-mist,.gh-ph img{animation:none}.gh-fl{opacity:0}}";
     document.head.appendChild(s);
   }
   function make() {
@@ -85,7 +92,37 @@
     if (nm && rest.length && (!day || rest.join(" ") !== words(c.city).join(" "))) return nm;
     return c.venue && town && c.venue !== town ? town : "";
   }
+  /* ---------------- the photograph ---------------- */
+  var BASE = (function () { var s = document.currentScript && document.currentScript.src || "", i, a; if (!s) { a = document.getElementsByTagName("script"); for (i = 0; i < a.length; i++) if (/gatehold\.js/.test(a[i].src || "")) s = a[i].src; } return s.replace(/[^\/]*$/, ""); })();
+  var KEYS = ["sx-night", "sx-dusk", "sx-dome", "sx-speed", "sx-old", "mx-hills-noon", "mx-hills-gold", "mx-mount", "mx-woods-cu", "mx-woods-gold", "mx-sand", "mx-hazy", "mx-over", "mx-after", "mx-rain", "mx-old"];
+  try { setTimeout(function () { try { (new Function("u", "return import(u)"))(BASE + "r3d-mood.js").then(function () { }, function () { }); } catch (e) { } }, 800); } catch (e) { }   /* (the mood's module is fetched while the page is idle: the picture then needs no wait for it) */
+  function lum(h) { var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ""); return m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255 : 0.4; }
+  function landOf(c) {   /* the place's own land (venues.js): peaks, woods, sand or hills */
+    try { var V = G.Venues && G.Venues.look && G.Venues.look(c.venue, c.city, c.state), r = V && V.row; if (!r) return "hills"; if (r.f === "mount") return "mount"; if ((r.w || 0) >= 0.6) return "woods"; if (!r.y && lum(r.d && r.d[0]) > 0.58) return "sand"; } catch (e) { }
+    return "hills"; }
+  function keyOf(look, m, year, c) {
+    var ar = String(look && look.around || ""), n = m && m.name || "noon";
+    if (/^stadium|^beach/.test(ar) || (look && look.night && !/^hills/.test(ar))) { if (/^beach/.test(ar)) return "sx-speed"; if (year && year < 1990) return "sx-old"; if (n === "dome") return "sx-dome"; return (m && m.dusk) || n === "dusk" ? "sx-dusk" : "sx-night"; }
+    if (year && year < 1985) return "mx-old";
+    if (n === "rain" || n === "after" || n === "over" || n === "hazy") return "mx-" + n;
+    var l = landOf(c); if (l === "mount") return "mx-mount"; if (l === "sand") return "mx-sand"; if (l === "woods") return n === "gold" ? "mx-woods-gold" : "mx-woods-cu"; return n === "gold" ? "mx-hills-gold" : "mx-hills-noon"; }
+  /* the kind of picture for a round: cb(key | "") (the same mood the race itself takes: r3d-mood.js moodOf on the layout's look) */
+  function pickKey(c, ctx, cb) {
+    var year = +ctx.year || +String(c.date || "").slice(0, 4) || 0, pk, look, imp;
+    try { pk = G.Layouts && G.Layouts.pick(ctx.series, year, ctx.round || c.n || 1, c, null, 0); look = pk && pk.look; } catch (e) { }
+    if (!look) { cb(""); return; }
+    look = Object.assign({}, look, { date: c.date, venue: c.venue, city: c.city, state: c.state, year: year });
+    try { imp = new Function("u", "return import(u)"); imp(BASE + "r3d-mood.js").then(function (m) { var k = ""; try { k = keyOf(look, m.moodOf(look), year, c); } catch (e) { } cb(k); }, function () { cb(""); }); } catch (e) { cb(""); } }
+  function showPhoto(p, key) {
+    if (!key || p.getAttribute("data-ph") === key) return; p.setAttribute("data-ph", key);
+    var old = p.querySelector(".gh-ph"), img = new Image(), d = document.createElement("div");
+    d.className = "gh-ph"; img.alt = ""; img.decoding = "async"; img.onload = function () { if (p.getAttribute("data-ph") !== key) return; if (old && old.parentNode) old.parentNode.removeChild(old); var n = p.querySelector(".gh-n"); p.insertBefore(d, n); void d.offsetWidth; d.classList.add("is-on"); };
+    img.onerror = function () { }; d.appendChild(img); img.src = BASE + "art/hold/" + key + ".webp"; }
+  var CACHE = {};
+  function idOf(c, ctx) { return (c.venue || "") + "|" + (c.date || "") + "|" + (ctx && ctx.series || ""); }
   G.GateHold = {
+    /* warm(c, ctx): chooses and fetches the round's picture before the 3D world's build begins (which keeps the page's thread busy): cal() then has it at once */
+    warm: function (c, ctx) { c = c || {}; if (!ctx || !ctx.series) return; var id = idOf(c, ctx); if (id in CACHE) return; CACHE[id] = ""; pickKey(c, ctx, function (k) { CACHE[id] = k; if (k) { var i = new Image(); i.src = BASE + "art/hold/" + k + ".webp"; } }); },
     paint: function (host, title, sub, day) {
       if (!host) return; css();
       var key = day ? "day|" + (title || "") : "night", p = host.querySelector(".gh-p");
@@ -95,6 +132,10 @@
       if (t && t.textContent !== (title || "")) t.textContent = title || "";
       if (s && s.textContent !== (sub || "")) s.textContent = sub || "";
     },
-    cal: function (host, c, day) { c = c || {}; this.paint(host, c.venue || c.city || "", second(c, day), !!day); }
+    cal: function (host, c, day, ctx) {
+      c = c || {}; this.paint(host, c.venue || c.city || "", second(c, day), !!day);
+      var p = host && host.querySelector(".gh-p"), id = idOf(c, ctx);
+      if (p && ctx && ctx.series && p.getAttribute("data-pk") !== id) { p.setAttribute("data-pk", id); if (CACHE[id]) showPhoto(p, CACHE[id]); else pickKey(c, ctx, function (k) { CACHE[id] = k; if (p.getAttribute("data-pk") === id) showPhoto(p, k); }); } },
+    keys: KEYS
   };
 })();

@@ -142,7 +142,7 @@
       if (d.k === "c") { if (cur && cur.pid === pid && cur.id === d.id && cur.has) add(cur, d.c); else (orphans[d.id] = orphans[d.id] || []).push.apply(orphans[d.id], d.c || []); return; }
       if (d.k !== "o") return;
       if (crashed && !d.m) { reply({ k: "no", id: d.id, why: "Off for now: the TV's app stopped in the last race a phone was drawing. Press Turn on to try it again." }); return; } if (d.m) crashed = false;
-      if (!d.m && !proven) { reply({ k: "no", id: d.id, why: "Press Turn on: this phone then draws the race for the TV, sharper. After one whole race it is on by itself." }); return; }
+      if (!d.m && !proven && !capable) { reply({ k: "no", id: d.id, why: "Press Turn on: this phone then draws the race for the TV, sharper. After one whole race it is on by itself." }); return; }
       if (!GL.RTCPeerConnection) { reply({ k: "no", id: d.id, why: "This TV cannot show a picture from a phone: its browser is too old." }); return; }
       if (cur && cur.pid !== pid) { var old = cur; try { old.reply({ k: "bump", by: name }); } catch (e) { } drop(old, "bump"); }   /* the newest phone wins */
       else if (cur) drop(cur, "again");
@@ -162,6 +162,8 @@
     var CG = "bg_mxr_codec"; function cg(v) { try { if (v === undefined) return localStorage.getItem(CG) || ""; if (v === null) localStorage.removeItem(CG); else localStorage.setItem(CG, v); } catch (e) { } return ""; }
     if (/^try/.test(cg())) cg("bad"); try { GL.addEventListener("pagehide", function () { if (/^try/.test(cg())) cg("ok"); }); } catch (e) { }
     function ask(type, w, h, br) { var mc = GL.navigator && navigator.mediaCapabilities; if (!mc || !mc.decodingInfo) return Promise.resolve(null); try { return mc.decodingInfo({ type: "webrtc", video: { contentType: type, width: w, height: h, bitrate: br, framerate: 30 } }).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); } }
+    /* the second look (the CEO: "this should automatically be on"): a TV that measures hardware H.264 at 720p as smooth needs no proof race; the guard above (a stopped app) and the codec mark still switch it off */
+    var capable = false; ask("video/H264;profile-level-id=42e01f", 1280, 720, 4e6).then(function (r) { capable = !!(r && r.supported && r.smooth && r.powerEfficient && cg() !== "bad"); }).catch(function () { });
     function choose(pc, c) {
       var tr = null; try { pc.getTransceivers().forEach(function (t) { if (!tr && t.receiver && t.receiver.track && t.receiver.track.kind === "video") tr = t; }); } catch (e) { }
       var force = ""; try { force = localStorage.getItem("bg_mxr_force") || ""; } catch (e) { }
@@ -434,6 +436,9 @@
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */
     var hold = { n: 0, t: 0, low: 0 }, pf = 0, pe = null, top = LEVELS.length - 1; try { var l1 = localStorage.getItem(LKEY + "max"); if (l1 != null && +l1 >= 0) top = Math.min(top, +l1); } catch (e) { }
+    /* BATTERY (number 34): a phone under 15 % and not charging draws a lighter picture (two ladder steps, once, quietly); the next charge gives the ladder its room back by itself */
+    var bat = null, eco = false; try { if (navigator.getBattery) navigator.getBattery().then(function (b) { bat = b; }, function () { }); } catch (e) { }
+    function lowPower() { var low = !!(bat && !bat.charging && bat.level < 0.15); if (low && !eco) { eco = true; try { V.nudge(1, "battery"); V.nudge(1, "battery"); } catch (e) { } } else if (!low && bat && bat.charging) eco = false; }
     function tooMuch() { top = Math.max(0, level - 1); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(top); }   /* (what this phone could not hold is not tried again) */
     function steady() { try { V.hold30(true); } catch (e) { } }
     function codecName() { var c = lastOut && codecs[lastOut.codec] || ""; return /h264/i.test(c) ? "h264" : /vp8/i.test(c) ? "vp8" : /vp9/i.test(c) ? "vp9" : ""; }
@@ -448,6 +453,7 @@
       if (o.fps < 24 && Z.rungs && Z.rung >= Z.rungs - 1) { if (++hold.low >= 10) { hold.low = 0; handBack(); return; } } else hold.low = 0;
       var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!bps || Math.abs(want / bps - 1) > 0.3 && (!link.t || t - link.t > 8000) && o.w !== lastOut.pw) { setBits(want); }
       var a = linkStep(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, bps: bps || want, want: want, t: t });
+      lowPower();
       if (a.hand) { handBack(); return; } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
       if (lastOut) lastOut.pw = o.w;
       if (hold.n % 15 === 0 && Z.rungs) try { localStorage.setItem(LKEY + "rung", JSON.stringify({ l: level, k: Z.rung })); } catch (e) { }   /* (where the ladder has settled) */
