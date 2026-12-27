@@ -770,7 +770,8 @@ html[data-tv] .bg-win__card { width: min(100%, 36rem); }
 .bg-win__stats { margin: 1rem 0 0; }
 .bg-win__actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .75rem; margin-top: 1.5rem; padding: var(--focus-room); margin-inline: calc(-1 * var(--focus-room)); }
 .bg-win__actions .bg-btn { white-space: normal; }
-html[data-tv] .bg-win__actions { gap: 1.5rem; }   /* the focused button's 1.04 lift + ring stays clear of its neighbour */
+html[data-tv] .bg-win__actions { gap: 1.5rem; }
+html[data-tv] .bg-win__actions .bg-btn, html[data-tv] .bg-win__actions .bg-btn__label { white-space: nowrap; }   /* 16 px text: one line each, never "See the / board" */   /* the focused button's 1.04 lift + ring stays clear of its neighbour */
 
 /* =====================================================================
    Hub / TV game tile: spot-lit art fading into the game's deep colour, serif name, player-count badge, seal.
