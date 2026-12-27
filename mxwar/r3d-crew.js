@@ -9,7 +9,7 @@ const THREE=THREE_NS;
 import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
 import {gateFolk} from "./r3d-gatecrew.js"; import {gateNow} from "./r3d-gatesteel.js";   /* the people at the gate (the audit of the start) */
-import {crewBody,crewMat,dress,HIP,FOOTZ,SHO,ELB,SHZ} from "./r3d-crew-body.js";
+import {crewBody,crewMat,dress,HIP,FOOTZ,SHO,ELB,SHZ,bGS,bHS,pickBuild} from "./r3d-crew-body.js";
 import {CARDS,createCards,cardCell,crewLin} from "./r3d-crew-cards.js";   /* the eight of them as photo cards, nearer than 15 m (package 9) */   /* the figure, its sheet of cloth and skin, its shader (package 9) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const FARB=46, FLAGS={yellow:1,white:2,green:3,checkered:4,red:5,blue:6}, CAMERA=10, BOARD=11;
@@ -54,6 +54,7 @@ function posts(C,look,q,ground,avoid,exit){
       if(cs.length){ const ci=cs[(R()*cs.length)|0], c=CARDS[ci]; let j=p.k==="photo"?0:(R()*2)|0; if(p.k!=="photo"&&c.poses[j].pv>=0&&pvs.indexOf(c.poses[j].pv)>=0) j=1-j;
         p.cd=ci; p.cj=j; p.c=crewLin(c.c); p.lk=c.lk; p.b=c.b; p.jk=c.jk; p.tr=0; p.sk=0; p.wt=c.poses[j].w; if(p.k==="photo") p.ph=p.ph%PI;   /* (on his card he kneels on the right knee) */ if(c.poses[j].pv>=0) p.pv=c.poses[j].pv; } }
     if(p.k==="photo"){ const used=near.filter(o=>o.k==="photo").map(o=>o.vr); if(p.cd>=0) p.vr=1; else { p.vr=[0,2,1].find(v=>used.indexOf(v)<0); if(p.vr==null) p.vr=0; } }   /* (package 9: how he shoots and waits, not as the photographer beside him) */
+    if(p.cd<0) p.b=(p.b&3)+4*pickBuild(p.fc?"team":p.k,R,near.map(o=>o.b>>2));   /* (2026-12-27: his own shape, not that of anybody within 10 m) */
     const FOLD=k=>k==="sec"||k==="med"||k==="crew"||k==="usher"; if(FOLD(p.k)&&p.cd<0){ const used=near.map(o=>FOLD(o.k)?o.pv:-1); for(let t=0;t<6&&used.indexOf(p.pv)>=0;t++) p.pv=(p.pv+1)%6; } }); return out; }
 /* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */
 const NAID=12, AIDC={m:crewLin("#c9541c"),d:crewLin("#b4b6b0"),s:crewLin("#a89a2c")};   /* (s: number 11, security in plain bright vests) */
@@ -95,8 +96,8 @@ export function createCrew(C,look,q,opt){
   /* the legs (2026-12-27): both soles always on the ground. Walking: the lowest foot is the ground. Standing: the weight on one leg, the other a step ahead with a bent knee, both feet planted (hip height H, each knee solved to reach it). Kneeling (a photographer when the riders are near, a man at a fallen rider): the front foot flat, the other knee and toes on the dirt, not a seat on thin air */
   const REACH=h=>0.43*Math.cos(h)+0.5, LEG=(h,k)=>0.43*Math.cos(h)+0.41*Math.cos(k-h)+0.09, PLANT=(h,k,f)=>{ const v=(f-0.43*Math.cos(h)-0.09)/0.41; return v>=1?k:h+(k>=h?1:-1)*Math.acos(Math.max(-1,v)); }, FX=(h,k)=>0.43*Math.sin(h)+0.41*Math.sin(h-k);
   /* (package 9) every sole on the ground under it, not on a height worked out for his middle: the ground is asked under each foot (where the hips put it), in the figure's own measure (his build: GS across, HS up) */
-  const GS=[1,0.92,1.07,1.10], HS=[1,1.04,0.97,1];
-  function under(p,fx,sd){ if(p.k==="starter"||p.k==="gstart") return 0; const b=p.b&3, gs=GS[b], c=Math.cos(p.th), s=Math.sin(p.th), x=fx*gs, z=sd*FOOTZ*gs, d=ground(p.x+c*x-s*z,p.z+s*x+c*z).y-p.y; return d>0.3||d<-0.3?0:d/HS[b]; }   /* (the flagger on his stand, or anyone on a step: the boards under him, not the dirt below) */
+  const GS=[],HS=[]; for(let b=0;b<64;b++){ GS.push(bGS(b)); HS.push(bHS(b)); }   /* (2026-12-27: the build = frame + 4 x shape, r3d-crew-body.js BUILDS) */
+  function under(p,fx,sd){ if(p.k==="starter"||p.k==="gstart") return 0; const b=p.b&63, gs=GS[b], c=Math.cos(p.th), s=Math.sin(p.th), x=fx*gs, z=sd*FOOTZ*gs, d=ground(p.x+c*x-s*z,p.z+s*x+c*z).y-p.y; return d>0.3||d<-0.3?0:d/HS[b]; }   /* (the flagger on his stand, or anyone on a step: the boards under him, not the dirt below) */
   function legs(p,k,i){ const a=BUF[1].array, D=BUF[6].array, o=i*4; let hL,hR,kL,kR,H, gL=0, gR=0;
     if(p.v>0.15){ const run=clamp((p.v-1.6)/2.6,0,1), g=p.gait, s=Math.sin(g), c=Math.cos(g), gp=((g%TAU)+TAU)%TAU, gq=(gp+PI)%TAU, wh=0.33*s, sL=Math.exp(-(gp-PI)*(gp-PI)/0.3025), sR=Math.exp(-(gq-PI)*(gq-PI)/0.3025);
       /* (2026-12-27) walking: steps of 55 cm at most, the knee bends as the leg swings through. Running: the thighs swing 0.10 +- 0.55 rad, the swinging knee folds high (the heel comes up), the knee under him gives
@@ -113,7 +114,7 @@ export function createCrew(C,look,q,opt){
         hL+=((fl?hF:hB)-hL)*kn; hR+=((fl?hB:hF)-hR)*kn; kL+=((fl?kF:kB)-kL)*kn; kR+=((fl?kB:kF)-kR)*kn; H+=(HK-H)*kn; if(fl){ gL=gF; gR=gB; } else { gL=gB; gR=gF; }
         const bk=clamp((kn-0.1)/0.4,0,1); kL=fl?PLANT(hL,kL,H-gL):kL+(PLANT(hL,kL,H-gL)-kL)*(1-bk); kR=fl?kR+(PLANT(hR,kR,H-gR)-kR)*(1-bk):PLANT(hR,kR,H-gR); }
       else { kL=PLANT(hL,kL,H-gL); kR=PLANT(hR,kR,H-gR); } }
-    p.gL=gL; p.gR=gR; a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=(p.jk|0)+(p.card===1?2:0); return (H-HIP)*HS[p.b&3]; }
+    p.gL=gL; p.gR=gR; a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=(p.jk|0)+(p.card===1?2:0); return (H-HIP)*HS[p.b&63]; }
   const PK=(e,t)=>Math.min(2.95,Math.max(0,e))+3*Math.round(Math.min(PI,Math.max(0,t||0))*40);   /* (the elbow's bend and its turn about the upper arm in one number: r3d-crew-body.js bendArm) */
   function write(p,i,tw){ let o=i*4, a=BUF[0].array; const dy=legs(p,tw,i); p.dy0=dy; a[o]=p.x; a[o+1]=p.y+dy; a[o+2]=p.z; a[o+3]=p.th; a=BUF[2].array; a[o]=p.lean; a[o+1]=p.tw; a[o+2]=p.hy; a[o+3]=p.hp; a=BUF[3].array; a[o]=p.aP; a[o+1]=p.aA; a[o+2]=PK(p.aE,p.aT); a[o+3]=p.fl; a=BUF[4].array; a[o]=p.bP; a[o+1]=p.bA; a[o+2]=PK(p.bE,p.bT); a[o+3]=(p.help===1?0:p.item)+(p.fs||0); a=BUF[5].array; a[o]=p.c[0]; a[o+1]=p.c[1]; a[o+2]=p.c[2]; a[o+3]=p.tr+(p.side||0)+0.01*(p.sk|0); a=BUF[7].array; a[o]=p.lk[0]; a[o+1]=p.lk[1]; a[o+2]=p.gL; a[o+3]=p.gR; }   /* (side 2: his cloth hangs out to the side of the pole, not to the front) */
   /* can he walk from here to there without setting foot on a lane (the last metre does not count) and without climbing the side of a jump (nothing steeper than 39 degrees)? */
@@ -214,7 +215,7 @@ export function createCrew(C,look,q,opt){
     t=c*x-s*z; z=s*x+c*z; x=t; c=Math.cos(E); s=Math.sin(E); t=c*x-s*y; y=s*x+c*y; x=t; c=Math.cos(tw); s=-Math.sin(tw); t=c*x-s*z; z=s*x+c*z; x=t; y+=ELB-SHO;   /* (the elbow) */
     c=Math.cos(p.aA); s=-Math.sin(p.aA); t=c*y-s*z; z=s*y+c*z; y=t; c=Math.cos(p.aP); s=Math.sin(p.aP); t=c*x-s*y; y=s*x+c*y+SHO-0.95; x=t;   /* (out from the side, then forward and up, about the shoulder) */
     c=Math.cos(p.tw); s=Math.sin(p.tw); t=c*x-s*z; z=s*x+c*z+SHZ*c; x=t-s*SHZ; c=Math.cos(p.lean); s=-Math.sin(p.lean); t=c*x-s*y; y=s*x+c*y+0.95; x=t;   /* (his twist and his lean) */
-    const b=p.b&3; x*=GS[b]; z*=GS[b]; y*=HS[b]; c=Math.cos(p.th); s=Math.sin(p.th); PL[o]=p.x+c*x-s*z; PL[o+1]=p.y+(p.dy0||0)+y; PL[o+2]=p.z+s*x+c*z; }
+    const b=p.b&63; x*=GS[b]; z*=GS[b]; y*=HS[b]; c=Math.cos(p.th); s=Math.sin(p.th); PL[o]=p.x+c*x-s*z; PL[o+1]=p.y+(p.dy0||0)+y; PL[o+2]=p.z+s*x+c*z; }
   function frame(dt,tw,T,RST,cam){ U.uT.value=tw%600; turn++; LEAD=-1; if(RST){ let bD=-1e9; for(let i=0;i<RST.length;i++){ const s=RST[i]; if(s&&s.visible!==false&&!s.crash&&(s.D||0)>bD){ bD=s.D||0; LEAD=i; } } } RDY.value=SHEET.userData.ok?1:0; dt=Math.min(dt,0.12); let n=0; lens(cam); CD.begin(); ST.near=0; const cok=CD.ok();
     if(dt>0&&RST) jobs(RST); for(const p of P){ if(dt>0||p.first!==1){ p.first=1; live(p,dt>0?dt:0.001,tw,RST); } p.see=p.hid!==1&&inPic(p)?1:-1; if(p.see>0){ card(p,cok); if(p.card!==2) write(p,n++,tw); } else p.card=0; }
     for(const p of F){ if(!p.grp.visible){ p.vis=0; continue; } if(p.k==="fall"&&RST){ let bd=4900; p.lkOn=0; for(let i=0;i<RST.length;i++){ const s=RST[i]; if(!s||s.visible===false||s.crash) continue; const ex=p.x-s.x, ez=p.z-s.z, e2=ex*ex+ez*ez; if(e2<bd&&ex*Math.cos(s.th)+ez*Math.sin(s.th)>0){ bd=e2; p.lkOn=1; p.lkx=s.x; p.lkz=s.z; } } }   /* (package 9: the flagger at a fall looks at the nearest rider who comes, within 70 m) */

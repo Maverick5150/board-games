@@ -4,11 +4,11 @@
    lean, tw (chest turn), hy (head yaw), hp (head pitch), aP aA aE aT (the right arm: forward pitch, out, elbow bend, elbow plane), bP bA bE bT (the left), item (0 nothing), on (false: not drawn). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
-import {crewBody,crewMat,dress,HIP} from "./r3d-crew-body.js";
+import {crewBody,crewMat,dress,HIP,bHS} from "./r3d-crew-body.js";
 import {lin} from "./r3d-util.js";
 const PI=Math.PI, clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const REACH=h=>0.43*Math.cos(h)+0.5, LEG=(h,k)=>0.43*Math.cos(h)+0.41*Math.cos(k-h)+0.09, PLANT=(h,k,f)=>{ const v=(f-0.43*Math.cos(h)-0.09)/0.41; return v>=1?k:h+(k>=h?1:-1)*Math.acos(Math.max(-1,v)); };
-const HS=[1,1.04,0.97,1];
+const HS=[]; for(let b=0;b<64;b++) HS.push(bHS(b));   /* (the build = frame + 4 x shape: r3d-crew-body.js BUILDS) */
 const PK=(e,t)=>Math.min(2.95,Math.max(0,e))+3*Math.round(Math.min(PI,Math.max(0,t||0))*40);
 export const hex=n=>"#"+("000000"+(n>>>0).toString(16)).slice(-6);
 export { dress, lin };
@@ -22,7 +22,7 @@ export function createIvCrew(lo,max){
     if(p.v>0.15){ const run=clamp((p.v-1.2)/3.4,0,1), A1=0.42+0.42*run, g=p.gait, s=Math.sin(g), c=Math.cos(g), b=0.55+0.75*run; hL=s*A1+0.12*run; hR=-s*A1+0.12*run; kL=0.12+b*Math.max(0,c); kR=0.12+b*Math.max(0,-c); H=Math.max(LEG(hL,kL),LEG(hR,kR)); }
     else { const sh=0.03*Math.sin(p.ph+t*0.31*p.w), w=p.wt||0, aw=Math.abs(w), L=w>0, hS=0.03+sh, kS=0.05, hX=0.02+0.15*aw, kX=hX+0.08; hL=L?hS:hX; kL=L?kS:kX; hR=L?hX:hS; kR=L?kX:kS;
       H=Math.min(LEG(L?hL:hR,L?kL:kR),REACH(L?hR:hL)-0.01); kL=PLANT(hL,kL,H); kR=PLANT(hR,kR,H); }
-    a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=p.jk|0; return (H-HIP)*HS[p.b&3]; }
+    a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=p.jk|0; return (H-HIP)*HS[p.b&63]; }
   function frame(t){ U.uT.value=t%600; RDY.value=SHEET.userData.ok?1:0; let n=0;
     for(const p of P){ const i=n, o=i*4; if(!p.on) continue; n++; const dy=legs(p,t,i,BUF[1].array,BUF[6].array); let a=BUF[0].array; a[o]=p.x; a[o+1]=p.y+dy; a[o+2]=p.z; a[o+3]=p.th;
       a=BUF[2].array; a[o]=p.lean; a[o+1]=p.tw; a[o+2]=p.hy; a[o+3]=p.hp; a=BUF[3].array; a[o]=p.aP; a[o+1]=p.aA; a[o+2]=PK(p.aE,p.aT); a[o+3]=0; a=BUF[4].array; a[o]=p.bP; a[o+1]=p.bA; a[o+2]=PK(p.bE,p.bT); a[o+3]=p.item;
