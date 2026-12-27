@@ -324,7 +324,7 @@ export function createLook(renderer,opts){
   L.resize=function(W,H,pr){ viewH=H*(pr||1); if(L.post&&L.post.resize) L.post.resize(W,H,pr); };
   /* tests: make the capture again now (-> its time in ms, the real clock) */
   L.envRecapture=function(){ capWorld=null; captureWorldEnv(); setFlags({}); return L._envCapMs||0; };
-  L.dispose=function(){ shade.dispose(); feet.dispose(); glass.geometry.dispose(); glass.material.dispose();  if(post) post.dispose(); post=null; if(envRT) envRT.dispose(); envRT=null; if(capRT) capRT.dispose(); capRT=null; capWorld=null; cssVigOn(false); };
+  L.dispose=function(){ shade.dispose(); feet.dispose(); glass.geometry.dispose(); glass.material.dispose();  if(post) post.dispose(); post=null; if(envRT) envRT.dispose(); envRT=null; if(capRT) capRT.dispose(); capRT=null; capWorld=null; cssVigOn(false); try{ if(typeof window!=="undefined"&&window.__mxLook===L) window.__mxLook=null; }catch(e){} };
   L.info=function(){ return {tier:tierName,post:!!(L.post&&L.post===post),postInfo:post?post.info():null,env:!!envRT&&!!scene.environment,envCap:!!capRT&&scene.environment===capRT.texture,envCapMs:L._envCapMs||0,tvaa:!!(post&&L.post===post&&post.flags.ldr),rig:F.rig,pbr:F.pbr,shadowRes:sun.shadow.mapSize.x,fog:scene.fog?(scene.fog.isFogExp2?"exp2 "+scene.fog.density:"linear"):"none",exposure:renderer.toneMappingExposure,envError:L._envError||""}; };
   setFlags(TIERS[autoTierInit()]);
   function autoTierInit(){ tierName=autoTier(); return tierName; }
