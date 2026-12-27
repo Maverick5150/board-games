@@ -54,8 +54,8 @@ export function speedwayStands(THREE,root,ctx,E){
      its bulbs, a glow 12.5 times as wide, a six-pointed star 5 times, a soft core, a cone of haze 30 m long toward the track. All of them in one draw call, built when the world hands over its towers */
   const U={uTime:{value:0}}, LC=lin("#dfe9ff"), LS=[], BLM=!lo&&(E.rank|0)>=1;   /* (as in the bowl: every tier above the TV's blooms its glows, so the halo is a third there; no flat core disc) */ let gm=null;
   const bank=(x,y,z,bw,tx,tz,m)=>{ m=m||1; const dx=tx-x, dy=1-y, dz=tz-z, bl=30/(Math.hypot(dx,dy,dz)||1);
-    LS.push({x:x,y:y,z:z,s:bw*1.6,r:1.0,g:0.95,b:0.86,k:0,a:0.5*m},{x:x,y:y,z:z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:(BLM?0.015:0.05)*m},{x:x,y:y,z:z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:(lo?0.085:0.04)*m},
-      {x:x,y:y,z:z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06}); };
+    LS.push({x:x,y:y,z:z,s:bw*1.6,r:1.0,g:0.95,b:0.86,k:0,a:0.5*m},{x:x,y:y,z:z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:(BLM?0.015:0.05)*m},{x:x,y:y,z:z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:(lo?0.085:0.04)*m},{x:x,y:y,z:z,s:bw*4.5,r:LC[0],g:LC[1],b:LC[2],k:0,a:(BLM?0:0.055)*m},
+      {x:x,y:y,z:z,s:bw*4.4,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06}); };
   if(E.night){ const L=LV(PR.roof[2]), nL=Math.round(L.len*keepW/(lo?44:26)), RL=rngf(7307);
     /* (package 11, review 3: the banks hang in the roof's bays: now and then a bay is dark, now and then two banks hang side by side; each a little brighter or dimmer; no longer one even row of identical dots) */
     for(let k=0;k<nL;k++){ const rr=RL(), j=(RL()-0.5)*0.44, m=0.8+0.35*RL(), bw=3.4+1.2*RL(); if(rr<0.12) continue;
