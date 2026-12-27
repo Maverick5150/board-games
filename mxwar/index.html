@@ -163,10 +163,10 @@
   .mx-pv__band::after{content:""; position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,rgba(16,13,20,0) 25%,rgba(16,13,20,.92))}
   .mx-pv__y{position:relative; z-index:2; font:400 2.6em/1 var(--font-display); color:var(--gold-100)}
   .mx-pv__h{position:relative; z-index:2; display:grid; gap:.15em; min-width:0; padding-bottom:.2em}
-  .mx-pv__s{font:var(--fw-ui-strong) 1.08em/1.2 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .mx-pv__c{font:var(--fw-ui) 1em/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-pv__s{font:var(--fw-ui-strong) 1.08em/1.35 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-pv__c{font:var(--fw-ui) 1em/1.35 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .mx-pv__body{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:.4em .9em; min-height:0; padding:.45em .8em .6em; overflow:hidden}
-  .mx-pv__lab{grid-column:auto; font:var(--fw-caps) 1em/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200)}
+  .mx-pv__lab{grid-column:auto; font:var(--fw-caps) 1em/1.4 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200)}
   .mx-pv__col{display:flex; flex-direction:column; gap:.25em; min-width:0; min-height:0; overflow:hidden}
   .mx-pv__cities{display:flex; flex-wrap:wrap; align-content:flex-start; gap:.25em .3em; min-height:0; overflow:hidden}
   .mx-pv__city{padding:.08em .4em; border-radius:var(--r-pill); font:var(--fw-ui) 1em/1.3 var(--font-ui); color:var(--text-1); background:rgba(255,255,255,.07); white-space:nowrap}
@@ -998,6 +998,7 @@
   html[data-tv] #podSheet > .bg-sheet__grip{display:none}
   html[data-tv] #podSheet > .mx-shd{grid-area:head} html[data-tv] #podSheet > .mx-pod{grid-area:pod; margin:0 auto; width:100%}
   html[data-tv] #podSheet > .mx-tops{grid-area:tops; margin:0} html[data-tv] #podSheet > .mx-line{grid-area:line; margin:.5rem 0 0} html[data-tv] #podSheet > .mx-sacts{grid-area:acts; margin-top:.75rem}
+  #gfxSeg{grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr))}   /* (six choices: two rows of three, whole words) */
   html[data-tv] #resBox .mx-line{display:none}
   html[data-tv] #resBox .mx-res li{flex-wrap:nowrap} html[data-tv] #resBox .mx-tag{white-space:nowrap}
   html[data-tv] #resBox .mx-res__n{line-height:1.45; padding-bottom:.05rem}
@@ -1005,6 +1006,8 @@
   html[data-tv] #resBox .bg-sheet__sub{margin-bottom:.4rem}
   html[data-tv] #winBox .bg-win__card{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); grid-template-areas:"medal pod" "eye pod" "title list" "sub list" "stats acts" "stats home";
     column-gap:2.5rem; align-items:center; width:min(100%,76rem)}
+  html[data-tv] #winBox .mx-winhome{display:none}   /* (the Menu leads there: five buttons did not fit under the list) */
+  html[data-tv] #winBox .bg-win__medal{margin-top:2.2rem}
   html[data-tv] #winBox .bg-win__medal{grid-area:medal} html[data-tv] #winEyebrow{grid-area:eye} html[data-tv] #winTitle{grid-area:title; font-size:var(--fs-4xl)}
   html[data-tv] #winSub{grid-area:sub} html[data-tv] #winPod{grid-area:pod; margin-top:0} html[data-tv] #winList{grid-area:list}
   html[data-tv] #winStats{grid-area:stats; align-self:start} html[data-tv] #winBox .bg-win__actions{grid-area:acts} html[data-tv] #winHome{grid-area:home}
@@ -1179,7 +1182,7 @@
   html[data-tv] .mx-hero .bg-eyebrow{display:none} html[data-tv] .mx-hero .bg-hero__title{font-size:var(--fs-3xl)} html[data-tv] .mx-hero .bg-hero__pitch{font-size:var(--fs-sm)}
   html[data-tv] .mx-sec--names{order:0} html[data-tv] .mx-col--b .mx-sec--names .bg-section{margin-top:.75rem}
   html[data-tv] .mx-dock{padding-top:1rem} html[data-tv] .mx-set{margin-top:1rem} html[data-tv] .mx-back{margin-top:1rem}
-  html[data-tv] #seriesSeg{gap:.35rem} html[data-tv] #seriesSeg button{padding-inline:.25rem; white-space:nowrap} html[data-tv] .bg-topbar__name{line-height:1.25; overflow:visible; height:auto} html[data-tv] #barEyebrow{line-height:1.3; overflow:visible}
+  html[data-tv] #seriesSeg{gap:.35rem} html[data-tv] #seriesSeg button{padding-inline:.25rem; white-space:nowrap} .bg-topbar__name{line-height:1.25; overflow:visible; height:auto} #barEyebrow{line-height:1.3; overflow:visible}
   .mx-pvbig .bg-pk__text{display:none}   /* (the year's picture already says the year, the series and the rounds) */
   /* TV season page: one screen. The top bar already says the year and the round, so the heading block is only the progress line */
   html[data-tv] .mx-shead > :not(.mx-prog){display:none} html[data-tv] .mx-shead{min-height:0}
