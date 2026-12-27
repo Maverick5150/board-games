@@ -9,7 +9,10 @@
    newGateLife(i, name) -> the state (rig.gl); gateStep(rig, st, dt, v, snap) once a frame while he waits and until his boots are up: fills the smooth numbers r3d-rider-pose.js reads; gateFeet(...) puts his boots.
    GATE.who = the rider the programme introduces now (r3d-pregate.js): he looks into the lens and nods. ES module; no three.js. */
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, sst=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
-export const GATE={who:-1,off:false,lo:0.355,px:-0.05};   /* (off: the test bench's switch) */
+import {gateNow} from "./r3d-gatesteel.js";   /* (the gate team: the starter's board, for the last seconds below) */
+/* (the gate team, 2026-12-27: on the revs every man comes DOWN over the bars as on television: he sits forward (px), his arms bent short (lo: the shoulder 0.21 m from the grips' line, it was 0.355: the reach kept him upright),
+   the elbows up and out (ed), the chest over the bars, the eyes on the gate. off, rv: the test bench's switches; rv >= 0 holds every man's revs there) */
+export const GATE={who:-1,off:false,lo:0.21,px:0.02,ed:-0.08,rv:-1};
 /* the smooth numbers (rig.gl.C, [value, speed] pairs) */
 export const GC={TP:0,PX:1,PY:2,ROLL:3,YAW:4,HY:5,HP:6,HR:7,TL:8,TR:9,GG:10,HANG:11,ED:12,EB:13,HG:14,SHU:15,N:16};
 /* the ways to wait: torso forward (rad), hips forward (m), hips down (m), left hand on the thigh, right hand on the thigh, left arm hanging, elbows lower (m), elbows closer to him (0..1), where he looks (rad under the horizon), how much he sits up straight from
@@ -29,7 +32,7 @@ const h1=(s,k)=>{ const x=Math.sin(s*12.9898+k*78.233)*43758.5453; return x-Math
 const pick=(W,at,u)=>{ let a=0, i=0; for(;i<W.length-1;i++){ a+=at<0?W[i]:W[i][at]; if(u<a) break; } return i; };
 export function newGateLife(i,name){ let s=i*7.31+3; const n=String(name||""); for(let k=0;k<n.length;k++) s=(s*31+n.charCodeAt(k))%9973;
   return {i,seed:s,race:0,live:false,t:0,rd:0,C:new Float64Array(GC.N*2),k:0,kq:0,kT:0,a:0,aq:0,aT:0,aD:1,side:0,has:false,br:0,
-    f:[0,0],fx:[0,0],fz:[0,0],lift:[0.1,0.1],toe:[0,0],hF:[0,0],moved:0,kn:new Float64Array(6),sh:new Float64Array(3),knOk:false,gT:0,s:0,u:0.5,away:false}; }
+    f:[0,0],fx:[0,0],fz:[0,0],lift:[0.1,0.1],toe:[0,0],hF:[0,0],moved:0,kn:new Float64Array(6),sh:new Float64Array(3),knOk:false,gT:0,s:0,u:0.5,away:false,stg:"",stT:0,lk:-1}; }
 const ac=(x,p,v,w,dt)=>{ const n=Math.max(1,Math.ceil(dt/0.0083)), h=dt/n; let a=x[p], b=x[p+1]; for(let k=0;k<n;k++){ b+=(w*w*(v-a)-2*w*b)*h; a+=b*h; } x[p]=a; x[p+1]=b; };
 const T=new Float64Array(GC.N);   /* the frame's targets */
 export function gateStep(rig,st,dt,v,snap){
@@ -40,12 +43,18 @@ export function gateStep(rig,st,dt,v,snap){
     const d=st.dab||0; g.side=Math.abs(d)>0.05?(d>0?1:-1):0; for(let j=0;j<2;j++){ g.f[j]=g.side===0||(g.side>0?j===1:j===0)?1:0; g.fx[j]=lerp(-0.25,-0.09,h1(s,20+j)); g.fz[j]=lerp(0.27,0.33,h1(s,22+j)); g.lift[j]=0.07+0.16*h1(s,24+j)+(g.side===0&&j===(h1(s,26)<0.5?0:1)?0.10:0); }
     snap=true; }
   if(gate&&(st.rev||0)<0.02){ const d=st.dab||0, sd=Math.abs(d)>0.05?(d>0?1:-1):0; if(sd!==g.side&&g.t<0.5){ g.side=sd; for(let j=0;j<2;j++) g.f[j]=sd===0||(sd>0?j===1:j===0)?1:0; } }
-  g.gT=gate?0:rig.wk.gT; if(dt>0) g.t+=dt; const s=g.s, rev=gate?st.rev||0:1, intro=gate&&GATE.who===g.i;
+  g.gT=gate?0:rig.wk.gT; if(dt>0) g.t+=dt; const s=g.s, rev=gate?(GATE.rv>=0?GATE.rv:st.rev||0):1, intro=gate&&GATE.who===g.i;
   const rdT=gate?sst(0.01,0.30+0.35*h1(s,30),rev):1; g.rd+=(rdT-g.rd)*Math.min(1,Math.max(0,dt)*9); if(snap) g.rd=rdT; const rd=g.rd;
+  /* THE LAST SECONDS (the gate team, 2026-12-27; the owner: "the minute before the start must look like TV ... a last look to the side"): when the 30-second board goes up every hand goes back to the bars, each man at his own
+     moment within three seconds; when it turns sideways he settles, takes ONE last look to the side (to the neighbour he picks, 0.8 - 1.3 s) and from then his eyes stay down on the gate. The board is r3d-gatesteel.js's (gateNow) */
+  const stg=gate?((gateNow()||{}).now||""):""; if(stg!==g.stg){ g.stg=stg; g.stT=0; g.lk=stg==="side"?0.15+1.1*h1(s,51):-1; } if(dt>0) g.stT+=dt;
+  const side=gate&&dt>0&&rev<0.02&&stg==="side";
+  if(side){ if(g.a&&(g.aT-=dt)<=0) g.a=0; if(g.lk>=0&&g.stT>=g.lk){ g.a=h1(s,52)<0.5?1:2; g.aD=g.aT=0.8+0.5*h1(s,53); g.lk=-1; g.aq++; } else if(g.lk<0&&!g.a){ g.a=4; g.aD=g.aT=5; g.aq++; } }
   /* the next way to wait, the next little thing */
-  if(gate&&dt>0&&rev<0.02){
+  if(gate&&dt>0&&rev<0.02&&!side){
     if((g.kT-=dt)<=0){ g.kq++; let k=pick(K,10,h1(s+g.kq*3.1,4)); if(k===g.k) k=(k+1+Math.floor(5*h1(s+g.kq,5)))%K.length; g.k=k; g.kT=6+7*h1(s+g.kq,6); }
     if((g.aT-=dt)<=0){ g.aq++; if(g.a){ g.a=0; g.aD=1; g.aT=1.2+4.2*h1(s+g.aq,7); } else { g.a=pick(A_W,-1,h1(s+g.aq*1.7,8)); if(g.a===5&&(K[g.k][3]||K[g.k][5])&&h1(s+g.aq,9)<0.5) g.a=4; g.aD=g.aT=A_T[g.a]*(0.85+0.4*h1(s+g.aq,10)); } } }
+  if(gate&&(stg==="board"||stg==="side")){ const q0=K[g.k]; if((q0[3]||q0[4]||q0[5])&&g.stT>0.3+2.6*h1(s,50)) g.k=h1(s,54)<0.6?0:1; if(g.kT<1) g.kT=1; }   /* (hands back on the bars, each at his own moment) */
   const q=K[g.k], sp=k=>h1(s+g.kq*0.77,40+k)-0.5, lo=1-rd;   /* (sp: this man's own version of it) */
   T[GC.TP]=q[0]+0.14*sp(0); T[GC.PX]=q[1]+0.05*sp(1); T[GC.PY]=-q[2]; T[GC.ROLL]=0.07*sp(2)+0.02*g.side; T[GC.YAW]=0.16*sp(3); T[GC.HY]=0.5*sp(4); T[GC.HP]=q[8]+0.16*sp(5); T[GC.HR]=0.16*sp(6); T[GC.TL]=q[3]; T[GC.TR]=q[4]; T[GC.GG]=0; T[GC.HANG]=q[5];
   T[GC.ED]=q[6]+0.03*sp(7); T[GC.EB]=q[7]+0.4*sp(8); T[GC.HG]=q[9]; T[GC.SHU]=0;
@@ -63,7 +72,7 @@ export function gateStep(rig,st,dt,v,snap){
       case 8: T[GC.SHU]=0.035*e*Math.sin(tt*4.2); T[GC.TP]-=0.05*e; break;
       case 9: T[GC.PX]+=0.045*e*Math.sin(tt*5.4); T[GC.TP]+=0.07*e*Math.sin(tt*5.4+0.5); break;
       case 10: T[GC.HY]=lerp(T[GC.HY],r*0.95,e); T[GC.ROLL]-=r*0.10*e; T[GC.YAW]+=r*0.14*e; T[GC.HP]=lerp(T[GC.HP],0.10+0.05*Math.sin(tt*7),e); break; } }
-  if(lo<1){ for(let k=0;k<GC.N;k++) if(k!==GC.TP) T[k]*=lo; T[GC.HY]+=rd*0.22*(h1(s,31)-0.5); T[GC.HP]+=rd*(0.34+0.16*(h1(s,32)-0.5)); T[GC.HR]+=rd*0.10*(h1(s,33)-0.5); T[GC.ROLL]+=rd*0.05*(h1(s,34)-0.5); T[GC.YAW]+=rd*0.08*(h1(s,35)-0.5); T[GC.PX]+=rd*(0.05*(h1(s,36)-0.5)+GATE.px); T[GC.EB]+=rd*0.35*(h1(s,37)-0.5); }
+  if(lo<1){ for(let k=0;k<GC.N;k++) if(k!==GC.TP) T[k]*=lo; T[GC.HY]+=rd*0.22*(h1(s,31)-0.5); T[GC.HP]+=rd*(0.34+0.16*(h1(s,32)-0.5)); T[GC.HR]+=rd*0.10*(h1(s,33)-0.5); T[GC.ROLL]+=rd*0.05*(h1(s,34)-0.5); T[GC.YAW]+=rd*0.08*(h1(s,35)-0.5); T[GC.PX]+=rd*(0.05*(h1(s,36)-0.5)+GATE.px); T[GC.EB]+=rd*0.35*(h1(s,37)-0.5); T[GC.ED]+=rd*GATE.ed; }
   /* breathing: a breath every three to four seconds, the chest out and the shoulders up a little */
   { const b=Math.sin(g.t*(1.65+0.5*h1(s,38))+h1(s,39)*6.28); T[GC.SHU]+=0.0045*b; T[GC.TP]-=0.010*b; }
   if(!gate){ const f=1-sst(0,0.5,rig.wk.gT); for(let k=0;k<FADE.length;k++) T[FADE[k]]*=f; }   /* (after the drop what is left of it goes into the launch's own stance) */

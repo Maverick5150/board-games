@@ -89,10 +89,10 @@ export function gateSteel(o){
     const m=new THREE.MeshLambertMaterial({map:atlas(U,THREE),vertexColors:true,side:THREE.DoubleSide}); m.userData.keepMaps=true;   /* (the atlas is shared: never freed with a gate) */
     const mesh=new THREE.Mesh(g,m); mesh.position.set(0.075,0.0,0); mesh.frustumCulled=false; out.plates=mesh;
     fallOf(out,g,slots,pad,gw,-th,0.02,ph);   /* (the gate team: they fall BACKWARD now, toward the riders, each plate on its own: below) */
-    /* the hinge pipe along the foot, the end frames, a low rail IN FRONT of the plates that holds them up (they fall back toward the riders, so nothing stands behind them) */
+    /* the hinge pipe along the foot, the end frames, a rail on the dirt IN FRONT of the plates, the latch's (they fall back toward the riders, so nothing stands behind them) */
     out.statics.push(U.xf(steelPart(new THREE.CylinderGeometry(0.045,0.045,gw+0.4,8,1,true).rotateX(PI/2),dark,1),0.075,0.045,0,0,0,0));
     for(const sd of [-1,1]){ out.statics.push(box(0.1,0.62,0.1,0.13,0.31,sd*(gw/2+0.08),steel), box(0.46,0.08,0.12,0.3,0.07,sd*(gw/2+0.08),steel)); }
-    out.statics.push(box(0.06,0.06,gw+0.2,0.2,0.34,0,zinc,0.85));
+    out.statics.push(box(0.06,0.06,gw+0.2,0.2,0.05,0,zinc,0.85));
   } else {
     /* the rubber band: a flat strip of black rubber at the hub's height from the post on the left to the post on the right; it swings away round the left post */
     const bg=new THREE.BoxGeometry(gw+0.4,0.05,0.012); bg.translate((gw+0.4)/2,0,0); const mesh=new THREE.Mesh(bg,new THREE.MeshLambertMaterial({color:0x14100d})); mesh.position.set(0.05,0.52,gw/2+0.2); mesh.rotation.y=PI/2; mesh.frustumCulled=false;
