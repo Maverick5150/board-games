@@ -107,7 +107,34 @@ export function createUpscaler(renderer,o){
   }
   UP.setLevel=setLevelNow;
   /* the switch a race asks for: it happens at the start of the next frame that is drawn (UP.frame), so the new canvas size and the picture are made in one call: no black frame */
-  UP.request=function(l,why){ if(l===UP.level&&!pend) return; pend={l:l,why:why||""}; };
+  /* a request to go OFF locks the pass for this visit: it never comes back (no flicker of sharpness); only the self-test at the gate and ?up=1 set a level without a lock */
+  UP.lock=false;
+  UP.request=function(l,why){ if(l==="off") UP.lock=true; else if(UP.lock) return; if(l===UP.level&&!pend) return; pend={l:l,why:why||""}; };
+  /* THE STRICT WATCH (coordinator, 2026-12-27: nobody can measure a real stick here): in a race the pass stays on only if the measured frame cost WITH it (JavaScript + a true GPU finish, every 4th frame)
+     is under 20 ms over the first 3 seconds of real racing; after that every second is a spell: a spell whose median cost is 20 ms or more (or whose frames run over 45 ms apart) is a slow one, and the
+     second slow spell turns the pass off for good. Off is never undone in the same visit. */
+  const WS={racing:false,t:0,verified:false,samples:[],spell:0,sT:0,sSamples:[],slowSpells:0,fr:0,gap:0,gapN:0,why:""}; UP.ws=WS; UP.racingFn=null; UP.watchMs=20;
+  const med=a=>{ const s=a.slice().sort((x,y)=>x-y); return s[s.length>>1]; };
+  UP.watch=function(dt,js){
+    const r=UP.racingFn?UP.racingFn():false;
+    if(!r){ WS.racing=false; return; }
+    if(!WS.racing){ WS.racing=true; WS.t=0; WS.verified=false; WS.samples.length=0; WS.sT=0; WS.sSamples.length=0; WS.fr=0; WS.gap=0; WS.gapN=0; }
+    if(!(UP.on&&act())||UP.level==="off") return;
+    if(dt>0.5) return;   /* (a hitch, a tab wake-up: not a measure) */
+    WS.t+=dt; WS.sT+=dt; WS.fr++; WS.gap+=dt; WS.gapN++;
+    const every=WS.verified?10:4; let cost=-1;
+    if(WS.fr%every===0){ try{ const t0=realNow(); gl.finish(); cost=(js||0)+(realNow()-t0); }catch(e){} }
+    if(cost>=0){ if(WS.verified) WS.sSamples.push(cost); else WS.samples.push(cost); }
+    if(!WS.verified){
+      if(WS.t>=3){ const m=WS.samples.length>=4?med(WS.samples):-1;
+        if(m>=0&&m<UP.watchMs){ WS.verified=true; WS.sT=0; WS.sSamples.length=0; WS.gap=0; WS.gapN=0; UP.why="verified in the race: "+m.toFixed(1)+" ms"; UP.upMs=+m.toFixed(1); }
+        else{ WS.why="the first 3 s of racing cost "+(m<0?"too few samples":m.toFixed(1)+" ms")+" with the pass (limit "+UP.watchMs+" ms)"; UP.request("off",WS.why); }
+      }
+      return;
+    }
+    if(WS.sT>=1){ const m=WS.sSamples.length>=2?med(WS.sSamples):0, g=WS.gap/Math.max(1,WS.gapN)*1000; WS.sT=0; WS.sSamples.length=0; WS.gap=0; WS.gapN=0;
+      if(m>=UP.watchMs||g>45){ WS.slowSpells++; if(WS.slowSpells>=2){ WS.why="two slow spells with the pass ("+m.toFixed(1)+" ms cost, "+g.toFixed(0)+" ms between frames)"; UP.request("off",WS.why); } } }
+  };
   UP.resync=apply;
   function fail(why){ UP.failed=why; UP.why=why; UP.level="off"; UP.on=false; pend=null; try{ apply(); }catch(e){} }
   UP.fail=fail;
@@ -167,7 +194,7 @@ export function createUpscaler(renderer,o){
       return done("off","too dear: full +"+(r.full-A).toFixed(1)+" ms, light +"+(r.light-A).toFixed(1)+" ms over "+A.toFixed(1)+" ms");
     }catch(e){ try{ renderer.autoClear=true; renderer.setRenderTarget(null); }catch(e2){} return done("off","exception: "+(e&&e.message||e)); }
   };
-  UP.status=function(){ return {up:UP.active()?(UP.level==="light"?"light":"on"):"off",level:UP.level,upMs:UP.upMs,why:UP.why||UP.failed,tested:UP.tested,failed:UP.failed,forced:UP.forced}; };
+  UP.status=function(){ return {slowSpells:WS.slowSpells,verified:WS.verified,locked:UP.lock,up:UP.active()?(UP.level==="light"?"light":"on"):"off",level:UP.level,upMs:UP.upMs,why:UP.why||UP.failed,tested:UP.tested,failed:UP.failed,forced:UP.forced}; };
   UP.info=function(){ return {ok:true,on:UP.on,tierOK:UP.tierOK,level:UP.level,active:act(),sharp:UP.sharp,mode:UP.mode,samples:UP.samples,inner:[rw,rh],canvas:[cv.width,cv.height],ip:+ip.toFixed(3),op:+outPR().toFixed(3),frames:UP.frames,why:UP.why,failed:UP.failed}; };
   UP.dispose=function(){ try{ killRT(); geo.dispose(); mat.dispose(); }catch(e){} renderer.setPixelRatio=origSPR; renderer.setSize=origSS; };
   return UP;

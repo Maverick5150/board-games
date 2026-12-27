@@ -585,7 +585,7 @@ export function createQuality(env){
     fence=null;
   }
   Q.adapt=function(dt,ms){
-    frameNo++; sinceSample++;
+    frameNo++; sinceSample++; if(UP&&UP.ok&&UP.on&&!UP.failed&&UP.level!=="off") UP.watch(dt,ms);
     if(!GL.DEMO) Q.frameCost(ms);   /* (fix2: the frame spacing of skipFrame; the capture harness keeps its own pace) */
     const benchRunning=Q.bench&&Q.bench.running();
     if(fence) pollFence();   /* (no frame-start poll happened: a loop without the shadowed requestAnimationFrame) */
