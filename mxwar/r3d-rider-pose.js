@@ -71,7 +71,7 @@ export function newRig(i,name,dev,year){
    grip (the right stays on the throttle), goes up to the goggles in 0.28 s, pulls the film off in 0.17 s (the film leaves the hand at 0.36 s and the lens is clean), and the hand is back on the grip 0.35 s later: 0.8 s in all. The
    hand is the whole of it: o.toA 0..1 blends its target from the grip to the lens, o.toP is the pull. Each rider carries a stack of 5-8 films (seeded): when it is empty the lens keeps getting dirty, no penalty. If the moment stops
    being safe (the air, a fall) the hand comes back to the grip in 0.2 s and the film is not used. rig.to.ev = 1 on the frame the film comes off: r3d-riders.js clears the lens and lets the film go. */
-const TO_UP=0.28, TO_OFF=0.36, TO_PULL=0.45, TO_END=0.80, TO_COOL=3.6;
+const TO_UP=0.34, TO_GRAB=0.44, TO_OFF=0.56, TO_PULL=0.66, TO_END=1.08, TO_COOL=3.6;   /* (E5, 2026-12-27: slower and readable on the TV: up to the goggles' outer edge 0.34 s, a grip 0.1 s, the rip sideways with the elbow out 0.22 s (the film leaves at 0.56 s), back to the grip 0.42 s) */
 function newTear(i){
   const h=k=>{ const x=Math.sin((i+1)*7.3137+k*41.173)*24634.6345; return x-Math.floor(x); };
   return {on:false,off:false,stg:0,u:0,A:0,P:0,ru:0,rA:0,rP:0,rd:0.35,ev:0,cnt:0,abort:0,stack:5+Math.min(3,Math.floor(h(1)*4)),thr:0.60+0.25*h(2),cool:0,lens0:0,hx:0,hy:0,hz:0,spin:h(3)};
@@ -80,14 +80,14 @@ function tearStep(rig,st,dt,air,teleport){
   const to=rig.to; to.ev=0;
   if(teleport||!(dt>0)){ if(teleport){ to.on=false; to.stg=0; to.A=0; to.P=0; } return; }
   if(to.cool>0) to.cool-=dt;
-  const hold=!air&&st.toHold===true;
+  const hold=!air&&(st.toHold===true||(to.on&&(to.cmd||to.seen)&&st.toHoldL===true));
   if(!to.on){
-    if(to.cool<=0&&to.stack>0&&(st.lens||0)>=to.thr&&st.toOK===true&&!air){ to.on=true; to.stg=1; to.u=0; to.lens0=st.lens; }
+    if(to.cool<=0&&to.stack>0&&((st.lens||0)>=to.thr||((st.toSee>0||st.toCmd)&&(st.lens||0)>=0.26))&&st.toOK===true&&!air){ to.on=true; to.stg=1; to.u=0; to.lens0=st.lens; to.seen=st.toSee>0||st.toCmd?1:0; to.cmd=st.toCmd?1:0; st.toCmd=false; }   /* (E5: a man who is seen, or asked by the tear shot, tears off at a lens of 0.26) */
     else { to.A=0; to.P=0; return; }
   }
   if(to.stg<3&&!hold){ to.stg=3; to.ru=0; to.rA=to.A; to.rP=to.P; to.rd=0.2; to.abort++; to.cool=1.0; }   /* (not safe any more: back to the grip, the film is not used) */
   if(to.stg===1){ to.u+=dt; to.A=sst(0,1,to.u/TO_UP); to.P=0; if(to.u>=TO_UP){ to.stg=2; to.A=1; } }
-  else if(to.stg===2){ to.u+=dt; to.A=1; to.P=sst(0,1,(to.u-TO_UP)/(TO_PULL-TO_UP));
+  else if(to.stg===2){ to.u+=dt; to.A=1; to.P=sst(0,1,(to.u-TO_GRAB)/(TO_PULL-TO_GRAB));
     if(to.u>=TO_OFF&&!to.off){ to.off=true; to.ev=1; to.stack--; to.cnt++; }
     if(to.u>=TO_PULL){ to.stg=3; to.ru=0; to.rA=1; to.rP=1; to.rd=TO_END-TO_PULL; to.A=1; to.P=1; } }
   else if(to.stg===3){ to.ru+=dt; const k=1-clamp(to.ru/to.rd,0,1), e=k*k*(3-2*k); to.A=to.rA*e; to.P=to.rP*e;
@@ -192,13 +192,13 @@ function skeleton(Pp,Rpel,o){
     G[0]=o.hand[h]; G[1]=o.hand[h+1]; G[2]=o.hand[h+2];
     if(o.grip&&PT.prM>0){ const gx=G[0]-S[0], gy=G[1]-S[1], gz=G[2]-S[2], dg=Math.sqrt(gx*gx+gy*gy+gz*gz)||1, e=dg-PT.prR; if(e>0){ const k=PT.prM*Math.tanh(e*PT.prK/PT.prM)/dg; S[0]+=gx*k; S[1]+=gy*k; S[2]+=gz*k; } }   /* (package 4: a far grip draws his shoulder blade toward it, as a man's does: the inside arm on the brakes into a turn and the arm of a turned bar stood straight with the elbow on its line, 10 cm under the shoulder) */
     if(L&&o.toA>0.0005){   /* (brief 82: the tear-off: the left hand's target goes from the grip to the goggles' left edge (3 cm in front of the lens, in the head's own frame) and, in the pull, forward and out) */
-      const a=o.toA, p=o.toP||0; mulv(Rh,0.19+0.11*p,0.145-0.045*p,-0.07-0.055*p,tv);
+      const a=o.toA, p=o.toP||0; mulv(Rh,0.17+0.07*p,0.150-0.030*p,-0.108-0.19*p,tv);   /* (E5: the hand takes hold at the goggles' OUTER edge (10.8 cm out of the middle) and rips sideways, 19 cm out, forward 7 cm) */
       G[0]=lerp(G[0],Oh[0]+tv[0],a); G[1]=lerp(G[1],Oh[1]+tv[1],a); G[2]=lerp(G[2],Oh[2]+tv[2],a); o.toG[0]=G[0]; o.toG[1]=G[1]; o.toG[2]=G[2]; }
     const rl=o.grip?o.rel[L?0:1]:0; if(rl>0.0005){ const q=o.relS[L?0:1]; G[0]=lerp(G[0],o.relT[h]+q*S[0],rl); G[1]=lerp(G[1],o.relT[h+1]+q*S[1],rl); G[2]=lerp(G[2],o.relT[h+2]+q*S[2],rl); }   /* (number 12: a hand off the bars; relS 1: measured from his own shoulder) */
     /* the pole: out to the side and up in the chest's frame, a little back */
     pole[0]=-o.elbowBack; pole[1]=o.elbowUp*(o.elbowAdapt?clamp((S[1]-G[1]-0.17)/0.17,0.25,1):1); pole[2]=sd*o.elbowOut;   /* out to the side and up, in the bike's frame (milestone 2: less up when the shoulders are low over the bars, so the elbows never rise over the shoulders: the gate's 'scarecrows') */
     const ta=Math.max(rl,o.grip&&L&&o.toA>0.0005?o.toA:0);
-    if(L&&o.toA>0.0005&&!o.grip){ const a=o.toA; pole[0]=lerp(pole[0],0.05,a); pole[1]=lerp(pole[1],-0.32,a); pole[2]=lerp(pole[2],-1.05,a); }   /* (brief 82: reaching the goggles the elbow goes out and down, not up over the helmet) */
+    if(L&&o.toA>0.0005&&!o.grip){ const a=o.toA; pole[0]=lerp(pole[0],0.05,a); pole[1]=lerp(pole[1],-0.12-0.2*(o.toP||0),a); pole[2]=lerp(pole[2],-1.35-0.5*(o.toP||0),a); }   /* (E5: the elbow goes out sideways, level with the shoulder, wider in the rip) */   /* (brief 82: reaching the goggles the elbow goes out and down, not up over the helmet) */
     let hx=0, hy=0, hz=0, zx=0, zy=0, zz=0;
     if(o.grip){   /* brief 115: the hand on its bar, then the arm to the WRIST, the elbow out to the side at a height of its own under the shoulder (o.ed, m, measured against the horizon: o.uy / o.uz is the world's up in the leaned bike's frame):
          the old fixed pole leaned with the bike and stood the outside elbow over the helmet in every turn */
@@ -426,8 +426,9 @@ export function poseRide(rig,Bm,st,dt,out,base){
     const q=rig.pC||0; rig.pC=dt>0?q+clamp(pC-q,-PT.rcW*dt,PT.rcW*dt):q; pitch+=rig.pC; }   /* package 4: THE ARMS AS HE IS: where the legs' absorber, a landing or the bike's own pitch have put the hips (P), the chest leans over the bars before the arms lock straight and sits up before they fold flat (the reach rcLo to rcHi: 91 to 126 degrees at the elbow), at most rcW rad/s; the head keeps its look (below). Over the rollers of an outdoor start the arms went from 70 to 149 degrees and back */
   Rz(T1,-pitch*(1-PT.bkS-PT.bkC)); Rx(T2,roll*0.30); mm(T2,T1,Rp);
   /* the contact targets: hands on the grips, the ankles over the pegs (the boot's ball on the peg; the inside foot out in a flat turn) */
+
   const o=SKO; o.pitch=pitch; o.roll=roll; o.yaw=S[14]; o.hpitch=S[10]-rig.pC; o.hyaw=S[12]-S[14]; o.hroll=clamp(-0.36*(lean+S[8])+(sy.hRo||0),-0.5,0.5)*(air?0.4:1);   /* brief 82: the head stays nearer upright than the bike and the torso (the neck takes 36% of the lean back: the eyes level) */ o.fwdX=HINT; o.herr=0;
-  tearStep(rig,st,dt,air,teleport); o.toA=rig.to.A; o.toP=rig.to.P;   /* brief 82: the left hand's trip to the goggles (above) */
+  tearStep(rig,st,dt,air,teleport); o.toA=rig.to.A; o.toP=rig.to.P; if(o.toA>0.0005){ o.hyaw+=0.17*o.toA*(1-0.35*o.toP); o.hroll+=0.10*o.toA; o.hpitch+=0.05*o.toA; }   /* (E5 round 2: the head turns a little towards the hand that pulls, his left, and tips) */   /* brief 82: the left hand's trip to the goggles (above) */
   /* the hands are on the grips AS THE BARS ARE TURNED (r3d-bike.js steerOf / steerXYZ: the same turn the bike draws), so the arms follow the steering */
   { const D=st.dm|0, dl=steerOf(st)+barShake(D,st); gripAt(D,0,o.hand,0); gripAt(D,1,o.hand,3); if(dl>1e-4||dl<-1e-4) for(let k=0;k<6;k+=3) steerXYZ(o.hand[k],o.hand[k+1],o.hand[k+2],dl,o.hand,k);   /* (number 8: bent bars: his hands are where the grips are now) */
     /* brief 115: the bars as they are turned (along them, forward, up) and each hand's angle round its grip: the right one rolls with the throttle, a finger on a lever lifts the knuckles a little */

@@ -100,7 +100,7 @@ void main(){ vec4 t=texture2D(map,vUv); vec2 ts=vUv*uTs; float lod=max(0.0,0.5*l
     #ifdef FOG_EXP2
       float fogF=1.0-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
     #else
-      float fogF=smoothstep(fogNear,fogFar,vFogDepth);
+      float fogF=0.65-0.65*exp(min(fogNear-vFogDepth,0.0)*2.5/fogFar);   /* (the air of everything else, r3d-look.js: the old line went to a solid wall: rows of white woods in the rain) */
     #endif
     float ff=fogF*(1.0-0.5*low*(1.0-uOv)), hz=max(0.0,uHz.z*(1.0-exp(-max(vFogDepth-uHz.x,0.0)/uHz.y))*(1.0-0.8*low*(1.0-uOv))-ff);   /* (the day's own fog first; the air of a clear day on top of it, a little darker than the fog) */
     gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,fogColor*uHz.w,hz),fogColor,ff);

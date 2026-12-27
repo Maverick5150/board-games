@@ -84,6 +84,8 @@ const AIR=[0.165*0.27,0.196*0.27,0.251*0.27];
    The sky alone is handed to the curve as c l^g with g = 1.15 / 1.55 and c^1.55 5.88 = 1.29: it comes out as it was measured before (middle 0.53 to 0.61, bellies 0.45 to 0.5), the world keeps the new curve.
    r3d-sky.js does it on the luminance, so no colour turns; [c, g]) */
 const SKY_FILM=[Math.pow(1.2934/5.877,1/1.55),1.15/1.55];
+/* (the lead: the air is the sky seen through: its colour answers the curve as the sky does. It went through the world's curve and came out at 0.83 to 0.98 under a sky of 0.5 to 0.8: white woods in the rain, milk over the far hills) */
+const skyQ=(c,e)=>SKY_FILM[0]*Math.pow(Math.max((0.3*c.r+0.6*c.g+0.1*c.b)*e,1e-5),SKY_FILM[1]-1);
 function glassMesh(){
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const m=new THREE.ShaderMaterial({uniforms:{uV:{value:new THREE.Vector4(0,0,0,0)},uK:{value:new THREE.Vector4(0.2,0.03,0,0)},uA:{value:new THREE.Vector4(0,0,0,0)},uF:{value:new THREE.Vector3(0,0,-1)},uRt:{value:new THREE.Vector3(1,0,0)},uUp:{value:new THREE.Vector3(0,1,0)},uS:{value:new THREE.Vector4(0,1,0,0)},uSw:{value:new THREE.Vector3(1,0.9,0.75)},uSc:{value:new THREE.Vector3(0.5,0.6,0.75)}},depthTest:false,depthWrite:false,transparent:true,fog:false,toneMapped:false,
@@ -343,7 +345,9 @@ export function createLook(renderer,opts){
     if(F.fog==="exp"&&venueNight&&fogDen>0){ scene.fog=new THREE.FogExp2(fogCol,fogDen); }
     else { scene.fog=world.ctx.fogC?new THREE.Fog(world.ctx.fogC[0],world.ctx.fogC[1],world.ctx.fogC[2]):null;
       /* (number 30 C: three.js mixes the fog in AFTER the film curve: on the plain frame its colour has to be the finished one, else a pale horizon fogs the far hills dark) */
-      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else { filmRGB(c.r,c.g,c.b,e); c.setRGB(FO[0],FO[1],FO[2],THREE.LinearSRGBColorSpace); } } }
+      if(scene.fog&&!(L.post&&!(L.post.flags&&L.post.flags.ldr))){ const c=scene.fog.color, e=renderer.toneMappingExposure; if(venueNight) c.setRGB(srgbOf(c.r),srgbOf(c.g),srgbOf(c.b),THREE.LinearSRGBColorSpace); else { const q=skyQ(c,e), cap=world.ctx.fogC[3]; filmRGB(c.r*q,c.g*q,c.b*q,e); const y=0.2126*FO[0]+0.7152*FO[1]+0.0722*FO[2], k=cap>0&&y>cap?cap/y:1; c.setRGB(FO[0]*k,FO[1]*k,FO[2]*k,THREE.LinearSRGBColorSpace); } }
+      else if(scene.fog&&!venueNight&&L.post&&L.post.phone&&L.post.flags&&L.post.flags.tone!=="lead"){ const c=scene.fog.color, e=L.post.flags.exposure!=null?L.post.flags.exposure:renderer.toneMappingExposure, q=skyQ(c,e), cap=world.ctx.fogC[3]; c.multiplyScalar(q);   /* (the phone's chain mixes the air before its curve: the same answer, in scene light) */
+        if(cap>0){ filmRGB(c.r,c.g,c.b,e); const lin=x=>x<=0.04045?x/12.92:Math.pow((x+0.055)/1.055,2.4), y=0.2126*FO[0]+0.7152*FO[1]+0.0722*FO[2]; if(y>cap) c.multiplyScalar(Math.pow(lin(cap)/lin(y),1/1.55)); } } }
   }
 
   /* ---- the physically based stand-ins: a Phong material (the base bike, the helmets) gets a Physical one that reflects the environment; the originals are kept for the low tiers ---- */
