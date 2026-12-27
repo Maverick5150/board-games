@@ -65,7 +65,7 @@ export function moodOf(look){
     M=Object.assign({name:name,night:false,dusk:false,stadium:false},D);
     M.elDeg=D.el[0]+(D.el[1]-D.el[0])*unit(h,2); M.azDeg=D.az[0]+(D.az[1]-D.az[0])*unit(h,3);
   }
-  if(M.stadium){ M.rain=M.wet>0?0.7:0; M.pud=M.wet>0?0.45:0; }   /* (weather team: the rain's streaks and the puddles' share of the ground) */
+  if(M.stadium){ M.rain=M.wet>0?0.7:0; M.pud=M.wet>0?0.3:0; }   /* (weather team: the rain's streaks and the puddles' share of the ground) */
   look.mood=M; look.wet=M.wet; look.puddles=M.pud||0; return M;
 }
 export function moodKey(look){ try{ const M=moodOf(look); return "|"+M.name+(M.wet?"w":"")+(M.elDeg|0)+"_"+(M.azDeg|0); }catch(e){ return ""; } }
