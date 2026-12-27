@@ -29,7 +29,7 @@ const SMOKE=2.6;                                                         /* seco
 const ATLS=[{tex:null,ok:false,bad:false},{tex:null,ok:false,bad:false}];   /* [the full sheet 1024 x 1536 (0.8 MB), the Fire TV's half-size one 512 x 768 (0.25 MB)] */
 function fireTex(lo){
   const ATL=ATLS[lo?1:0]; if(ATL.tex) return ATL; const t=new THREE.Texture(); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.name="mx-fire-jet"; ATL.tex=t;
-  if(typeof Image!=="undefined"){ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; ATL.ok=true; }; im.onerror=()=>{ ATL.bad=true; }; im.src=lo?"art/fx-fire-jet-lo.webp":"art/fx-fire-jet.webp"; }
+  if(typeof Image!=="undefined"){ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; ATL.ok=true; }; im.onerror=()=>{ ATL.bad=true; }; im.src=new URL(lo?"./art/fx-fire-jet-lo.webp":"./art/fx-fire-jet.webp",import.meta.url).href; }
   return ATL; }
 let NOISE=null;
 function noiseTex(){ if(NOISE) return NOISE; const n=96, d=new Uint8Array(n*n*4); for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const u=i/n*6, v=j/n*6, k=(j*n+i)*4; d[k]=clamp(pfbm(u,v,6,3)*255,0,255); d[k+1]=clamp(pfbm(u*2+3,v*2+7,12,2)*255,0,255); d[k+2]=clamp(pfbm(u*4+11,v*4+5,24,2)*255,0,255); d[k+3]=255; }
