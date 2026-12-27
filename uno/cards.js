@@ -355,9 +355,10 @@ function create(cfg){
       if(BG.ambient&&BG.ambient.remove) old.forEach(function(c){ BG.ambient.remove(c); });
       stripKey=key; turnKey="";
     }
+    var tv=tvOn(); el.toggleAttribute("data-many",V.players.length>8);   // the TV: nine and ten players stand closer together
     V.players.forEach(function(p,i){
       var c=el.children[i]; if(!c) return;
-      var m=p.cards+(p.cards===1?" card":" cards")+(V.o.target?" · "+p.score+" pts":"")+(p.team>=0?" · Team "+(p.team+1):"")+(p.alive?"":" · out");
+      var m=p.cards+(p.cards===1?" card":" cards")+(V.o.target?(tv||row?(p.score?" · "+p.score:""):" · "+p.score+" pts"):"")+(p.team>=0?" · Team "+(p.team+1):"")+(p.alive?"":" · out");
       var mt=c.querySelector(".bg-player__meta"); if(mt.textContent!==m) mt.textContent=m;
       c.classList.toggle("is-out",!p.alive);
     });
@@ -391,7 +392,7 @@ function create(cfg){
     else if(V.phase==="challenge"){ var c=V.chal; st=V.actor===me?("<b>"+esc(V.players[c.by].name)+" played a "+esc(E.VNAME[c.v])+"</b> — accept the penalty or challenge it?"):(esc(V.players[V.actor].name)+" is deciding whether to challenge…"); }
     else if(V.phase==="roulette") st=V.actor===me?"<b>Color Roulette</b> — pick a colour; you'll draw until one shows up.":esc(V.players[V.actor].name)+" is spinning the roulette…";
     else if(V.phase==="drawn"&&V.turn===me) st="<b>You drew a playable card</b> — play it"+(V.canPass?" or keep it.":".");
-    else if(myTurn) st=V.pen?"<b>Stack a draw card</b> or take the "+V.pen.n+" cards.":(V.playable.length?"<b>Your turn</b> — "+ts+" a glowing card.":"<b>Your turn</b> — nothing to play, draw a card.");
+    else if(myTurn) st=V.pen?"<b>Stack a draw card</b> or take the "+V.pen.n+" cards.":(V.playable.length?"<b>Your turn</b> — "+(tv?"pick":ts)+" a glowing card.":"<b>Your turn</b> — nothing to play, draw a card.");
     else st="<b>"+esc(tp.name)+"</b> is playing…";
     if(!V.over&&!V.roundOver){
       if(V.needColor&&V.turn===me) acts+=colorBtns("scolor");
@@ -414,10 +415,12 @@ function create(cfg){
     // hand
     if(me>=0){
       var pl=V.playable||[], jmp=V.jump||[];
+      var hn=V.hand.length<=10?"s":V.hand.length<=18?"m":"l"; $("uhand").setAttribute("data-n",hn); root.setAttribute("data-hand",hn);   // a long hand: smaller cards that overlap more, so it stays one row
       put($("uhand"),V.hand.map(function(c){ var can=pl.indexOf(c.id)>=0, j=jmp.indexOf(c.id)>=0;
         return cardHTML(c,V.side,{dim:(myTurn||V.phase==="drawn")&&!can&&!j,glow:can&&myTurn,cls:j?"jmp":"",attrs:'data-h="1" role="button" aria-label="'+esc(faceName(c.f[V.side]))+(can&&myTurn?", playable":"")+'"'+(tv?' data-focus tabindex="-1"':"")}); }).join("")||'<div class="un-empty">no cards</div>');
     } else put($("uhand"),'<div class="un-empty" data-stage-text>'+esc(tp.name)+' is playing…</div>');
-    put($("ulog"),(V.log||[]).slice(-3).map(esc).join("<br>"));
+    put($("ulog"),(V.log||[]).slice(-3).map(function(t){ return "<div>"+esc(t)+"</div>"; }).join(""));
+    if(BG.wholeLines) BG.wholeLines($("ulog"));   // never half a line at the edge
     if(tvOn()) tvKeep(fk);
   }
 
