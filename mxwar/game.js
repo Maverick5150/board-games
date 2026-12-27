@@ -457,17 +457,18 @@ function preview(id){
 function fillPreview(el,D){
   var body=el.querySelector(".mx-pv__body"); if(!body) return;
   var top=D.riders.filter(function(r){ return r.pos!=null; }).sort(function(a,b){ return a.pos-b.pos; }).slice(0,8);
+  var tsn=A.shortNames?A.shortNames(top.map(function(r){ return r.name; })):top.map(function(r){ return r.name.split(" ").pop(); });   /* (the riders' last names: one rule, art.js shortNames) */
   body.innerHTML='<div class="mx-pv__col"><span class="mx-pv__lab">'+(D.series==="mx"?"Tracks":"Cities")+'</span><div class="mx-pv__cities">'+
     D.rounds.map(function(r){ return '<span class="mx-pv__city"><b>'+r.n+"</b> "+esc(r.city||r.venue)+"</span>"; }).join("")+'</div></div>'+
     '<div class="mx-pv__col"><span class="mx-pv__lab">Top riders</span><ol class="mx-pv__riders">'+
-    top.map(function(r){ return '<li><span class="mx-pv__rk">'+r.pos+'</span><span class="mx-pl'+(r.ns==="a"?" is-gen":"")+'" style="'+A.mkStyle(r.bike)+'">'+(r.num!=null?r.num:"-")+'</span><span class="mx-pv__nm">'+esc(r.name)+'</span>'+(r.bike?'<span class="mx-mk" style="'+A.mkStyle(r.bike)+'">'+esc(r.bike)+"</span>":"")+"</li>"; }).join("")+"</ol></div>";
+    top.map(function(r,ti){ return '<li><span class="mx-pv__rk">'+r.pos+'</span><span class="mx-pl'+(r.ns==="a"?" is-gen":"")+'" style="'+A.mkStyle(r.bike)+'">'+(r.num!=null?r.num:"-")+'</span><span class="mx-pv__nm">'+esc(tsn[ti])+'</span>'+(r.bike?'<span class="mx-mk" style="'+A.mkStyle(r.bike)+'">'+esc(r.bike)+"</span>":"")+"</li>"; }).join("")+"</ol></div>";
   if(el._fit) fitPreview(el,el._fit); else { var p=el.closest&&el.parentNode; if(p&&p._fit) fitPreview(el,p._fit); }
 }
 function fitPreview(pic,o){
   var el=pic.classList&&pic.classList.contains("mx-pv")?pic:pic.querySelector(".mx-pv"); if(!el||!o) return;
   el._fit=o;
   el.classList.toggle("is-narrow",o.width<520);
-  var fs=Math.max(o.floor||12,Math.min(o.width/26,onTV()?o.floor*1.1:16));
+  var fl=Math.max(o.floor||12,onTV()?15:0), fs=Math.max(fl,Math.min(o.width/26,onTV()?fl*1.1:16));   /* (the TV: never under 15 px) */
   el.style.setProperty("--pv-fs",fs.toFixed(1)+"px");
   /* the cities and riders that don't fit are counted, not squeezed under the floor */
   var box=el.querySelector(".mx-pv__cities");
@@ -728,7 +729,7 @@ function annRec(s,off){
   }
   wrap.hidden=off||s.mode!=="voice";
   var rec=BC.on();
-  annSeg("annRecSeg","data-rc",[["rec","Adam and Eric (recorded)"],["device","This device's voice"]],rec?"rec":"device",function(x){ BC.setOn(x==="rec"); drawAnn(); });
+  annSeg("annRecSeg","data-rc",[["rec","Adam and Eric"],["device","This device's voice"]],rec?"rec":"device",function(x){ BC.setOn(x==="rec"); drawAnn(); });
   $("annRecNote").textContent=rec?"Recorded once, the same on every device. The first call of a race may show as a caption while its sound loads.":"The announcers use this device's own speech voice.";
   var useRec=rec&&s.mode==="voice";
   if(useRec){ $("annVoices").hidden=true; $("annNames").hidden=true; $("annNamesNote").textContent=""; }
@@ -1421,7 +1422,7 @@ function gfxNote(cur){
   if(cur==="auto"&&slowMarked()) return "The 3D race was too slow on this "+dev+", so Auto uses the classic 2D view. Pick a quality (or Auto again) to try 3D.";
   if(v3state==="failed") return "The 3D view could not start here, so the race uses the classic 2D view.";
   var q=null; try{ q=V3&&V3.quality?V3.quality():null; }catch(e){ q=null; }
-  var lab=q?(q.label||(V3.qualityLabel&&q.tier?V3.qualityLabel(q.tier):"")):"", ch=cur==="auto"?(lab?"Auto: "+lab+" on this "+dev+".":"Auto: the quality is chosen for this "+dev+(tvLike()?" (Fire TV on a TV)":"")+" when the race starts."):
+  var lab=q?(q.label||(V3.qualityLabel&&q.tier?V3.qualityLabel(q.tier):"")):"", ch=cur==="auto"?(lab?"Auto: "+lab+" on this "+dev+".":"Auto: the quality is chosen for this "+dev+" when the race starts."):
     ({firetv:"Fire TV: the lightest 3D, made for TV sticks (30 frames a second).",balanced:"Balanced: real shadows and the glow of the lights, for most phones.",high:"High: the full look, for new phones and good laptops.",ultra:"Ultra: everything at the highest detail, for strong graphics cards."})[cur];
   return ch+" The resolution adapts by itself to keep the race smooth. The camera button over the race changes the camera.";
 }
@@ -3053,9 +3054,10 @@ function openWin(){
   $("winEyebrow").textContent=G.year+" "+LONG[G.series]+" · "+G.cls;
   $("winTitle").textContent=me.indexOf(ch.id)>=0?"Champion!":G.year+" champion";
   var mine=me.map(function(h){ var r=L.filter(function(x){ return x.id===h; })[0]; return r?(me.length>1?r.name+" ":"You: ")+ord(r.place)+", "+plural(r.pts,"point"):""; }).filter(Boolean);
-  $("winSub").textContent=R.name+" (#"+R.plate+(R.bike?", "+R.bike:"")+") "+(R.name==="You"?"win":"wins")+" the title with "+plural(ch.pts,"point")+" and "+plural(ch.wins,"win")+"."+(mine.length?" "+mine.join(" · ")+".":"")+(T.length?" Team title (ours): "+T[0].make+".":"");
+  $("winSub").textContent=R.name+" (#"+R.plate+(R.bike?", "+R.bike:"")+") "+(R.name==="You"?"win":"wins")+" the title with "+plural(ch.pts,"point")+" and "+plural(ch.wins,"win")+"."+(mine.length?" "+mine.join(" · ")+".":"")+(T.length?" Top bike make: "+T[0].make+".":"");
   $("winPod").innerHTML=podiumHTML(L.slice(0,3).map(function(r){ return r.id; }),function(id){ var r=L.filter(function(x){ return x.id===id; })[0]; return plural(r.pts,"pt"); });
-  $("winList").innerHTML=L.map(function(r){ var Rr=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-res__p">'+r.place+"</span>"+plateHTML(Rr)+'<span class="mx-res__n">'+nameHTML(Rr)+'</span><span class="mx-res__x">'+r.pts+"</span></li>"; }).join("");
+  var wsn=onTV()?lastNames(L):null;
+  $("winList").innerHTML=L.map(function(r){ var Rr=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-res__p">'+r.place+"</span>"+plateHTML(Rr)+'<span class="mx-res__n">'+(wsn?esc(wsn[r.id]):nameHTML(Rr))+'</span><span class="mx-res__x">'+r.pts+"</span></li>"; }).join("");
   var my=me.length?L.filter(function(x){ return x.id===me[0]; })[0]:null, st=my?G.st[my.id]||{}:{};
   $("winStats").innerHTML='<li class="bg-stat"><b>'+G.cal.length+'</b><span>rounds</span></li>'+(my?'<li class="bg-stat"><b>'+ord(my.place)+'</b><span>'+(single?"your place":esc(my.name))+'</span></li><li class="bg-stat"><b>'+(my.wins||0)+'</b><span>wins</span></li><li class="bg-stat"><b>'+(st.hsAll||0)+"</b><span>holeshots</span></li>":
     '<li class="bg-stat"><b>'+ch.wins+'</b><span>champion\'s wins</span></li>');
