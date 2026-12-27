@@ -308,7 +308,7 @@
 §.bgt-top{display:grid;grid-template-columns:15.5rem minmax(0,1fr) 17rem;column-gap:1rem;min-height:0}
 §.bgt-pan{position:relative;min-width:0;min-height:0;border-radius:1.1rem;background:radial-gradient(120% 90% at 50% 35%,var(--bg-felt-lite) 0%,var(--bg-felt) 58%,var(--bg-felt-deep) 100%);box-shadow:inset 0 0 0 2px rgba(240,212,138,.4),inset 0 0 2.5rem rgba(0,0,0,.5),0 .6rem 1.6rem rgba(0,0,0,.45)}
 §.bgt-call{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:.7rem .4rem .6rem}
-§.bgt-lab{margin:0;font:var(--fw-caps,700) .875rem/1 var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--bg-gold)}
+§.bgt-lab{margin:0;font:var(--fw-caps,700) 1.25rem/1 var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--bg-gold)}
 §.bgt-bigwrap{position:relative;width:12.4rem;height:12.4rem;display:grid;place-items:center}
 §.bgt-big{font-size:12rem;display:block;line-height:0}
 §.bgt-big.is-empty .bgp-ball{opacity:.16;filter:grayscale(1)}
