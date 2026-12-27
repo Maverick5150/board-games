@@ -138,7 +138,7 @@ export function workStep(rig,st,dt){
   w.clu=clamp(spring(S,12,cl,27,0.95,dt,0),0,1); w.cvL=clamp(spring(S,14,cl>0.02?1:cL,17,1,dt,0),0,1); w.bk=clamp(spring(S,16,bk,8.6/w.lag,0.9,dt,0),0,1.1); w.gas=clamp(spring(S,18,gas,8.0/w.lag,0.85,dt,0),0,1.8);
   return w;
 }
-export const DBG={on:false,rows:[]};   /* test bench only */
+export const DBG={on:false,rows:[],err:[],id:0};   /* test bench only */
 export const TRK={fn:null};   /* number 12: the winner's trick after the flag (r3d-finish.js puts it here): fn(P, Rp, o, st.trk) moves the pelvis, its frame and the targets of the hands and feet, all in the bike's frame; o.rel [L, R] = how far a hand is off its grip, o.relT its place, o.relP its elbow's side */
 /* number 13: THE MEN RIDE HOME (r3d-exit.js says what and when; view only). g = {k: 1 a wave to the stands, 2 a fist, 3 the arm hangs and is shaken out, 4 a look back over a shoulder (s: + right), 5 he hangs his head, 6 a hand over to the man beside him on the
    left, 7 the left hand rests on his thigh; e 0..1 how far; t its seconds; rx 0..1 he has sat up; hon: the winner on the pegs}. The left hand: the right one stays on the gas. Up and sideways are the world's (o.uy, o.uz: the leaned bike's own view of it) */
@@ -218,7 +218,7 @@ function skeleton(Pp,Rpel,o){
         al+=(fa+PT.wmax*Math.tanh(df/PT.wmax)-al)*(1-ta); lt=PT.wlat*fl/Math.max(0.10,Math.sqrt(fu*fu+ff*ff)); lt=0.8*Math.tanh(lt/0.8)*(1-ta); }   /* (a wrist bends about 60 deg each way: near its end the hand gives way on the grip) */
       const WS=L?WL:WR; WS[0]=Wt[0]; WS[1]=Wt[1]; WS[2]=Wt[2]; }
     else ik2(S,G,LEN.UA,LEN.FA+LEN.HAND,pole,E);
-    if(DBG.on) DBG.rows.push([0,sd,S[0],S[1],S[2],E[0],E[1],E[2],(o.grip?Wt:G)[0],(o.grip?Wt:G)[1],(o.grip?Wt:G)[2],o.uy,o.uz]);   /* (test bench only: DBG.on is off in the game) */
+    if(DBG.on) DBG.rows.push([DBG.id,sd,S[0],S[1],S[2],E[0],E[1],E[2],(o.grip?Wt:G)[0],(o.grip?Wt:G)[1],(o.grip?Wt:G)[2],o.uy,o.uz]);   /* (test bench only: DBG.on is off in the game) */
     let dx=E[0]-S[0], dy=E[1]-S[1], dz=E[2]-S[2];
     /* brief 87 (the elbow is a HINGE): the old forearm frame took the upper arm's X axis as its hint; with the arm reaching forward-down that axis lies along the forearm, the frame spun (forearm twist over 1000 deg/s in 5% of the
        frames: a flicker at the elbow). Now both bones share the hinge: the upper arm's X looks along the way the forearm bends (f, half-weight with the chest's X for the shoulder's own roll), the forearm's X is the upper arm's
@@ -300,6 +300,7 @@ function bikePts(){
 Object.assign(PT,{bar:-0.20,sdx:0.15,sdp:0.18});
 /* B = the bike's world matrix elements (column-major, 16), st = the per-rider state (CONTRACT.md section 5), dt the last step (s) */
 export function poseRide(rig,Bm,st,dt,out,base){
+  DBG.id=rig.ph;
   const bp=bikePts(), S=rig.S;
   const px=Bm[12], py=Bm[13], pz=Bm[14];
   /* the bike's own acceleration in its frame (world position differences, filtered): a landing, a bump, the brakes, a turn */
@@ -414,7 +415,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   /* the elbows (milestone 2; they were a straight 'wing' out to the side from behind): OUT and a little BACK with the arm visibly bent, as the cover's
      riders: from behind the upper arm drops about 30 degrees from the shoulder to the elbow, the forearm comes back in and down to the grip; each rider
      carries them his own way (rig.sty.flare, rig.sty.up) */
-  o.toeOut=0.12+0.15*adab; o.kneeOut=0.20+0.06*stand; o.elbowOut=(0.62+0.06*turn)*sy.flare; o.elbowUp=(sy.up-1.0)*0.5-0.04+0.05*stand; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.022+0.026*stand+0.018*wk.gas-0.014*wk.bk+PT.shFb; o.shU=0.008+0.014*stand+PT.shUp;
+  o.toeOut=0.12+0.15*adab; o.kneeOut=0.20+0.06*stand; o.elbowOut=(0.62+0.06*turn)*sy.flare; o.elbowUp=(sy.up-1.0)*0.5-0.04+0.05*stand; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.022+0.026*stand+0.018*wk.gas-0.014*wk.bk+PT.shFb-0.05*wk.gas; o.shU=0.008+0.014*stand+PT.shUp+0.03*wk.gas;
   /* brief 115: the two elbows: about level with the shoulders, each rider his own way; the outside one comes up in a turn (he pushes the bars down with it), the inside one drops; the right one sinks as the wrist rolls the gas open and rises as it shuts */
   { const ln=S[16], tn=clamp(ln/0.62,-1,1), a=tn*tn*(3-2*Math.abs(tn)), l=tn>0, b=PT.eDr-(sy.up-1)*0.22-0.02*wk.gas+0.025*(st.tir||0)*sy.tire;   /* (number 19: and his elbows sag) */ o.ed[0]=b+(l?-PT.eOut:PT.eIn)*a; o.ed[1]=b+(l?PT.eIn:-PT.eOut)*a+PT.eTh*(wk.thr-0.4); o.uy=Math.cos(ln); o.uz=-Math.sin(ln); }
   o.rel[0]=o.rel[1]=0; o.relS[0]=o.relS[1]=0; o.trk=0; o.kneeU=0; o.kneeB=0; if(st.trk&&TRK.fn) TRK.fn(P,Rp,o,st.trk); else if(st.ges&&st.ges.k) gesture(P,Rp,o,st.ges,stand);   /* (number 12: the winner's trick, his fist in the air) */
@@ -428,7 +429,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   for(let it=0;it<3;it++){ const lmax=LEN.UA+LEN.FA-0.022; let dxs=0, dys=0, dzs=0, cm=0;   /* (brief 115: to the wrists; asked again when one pull is not enough: the inside arm in the deepest turns) */
     for(let sd=0;sd<2;sd++){ if(o.rel[sd]>0.35) continue; const S0=sd?SRr:SL, W0=sd?WR:WL, dx=W0[0]-S0[0], dy=W0[1]-S0[1], dz=W0[2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }
     if(!(cm>1e-4)) break; const c=Math.min(0.12,cm); P[0]+=dxs*c; P[1]+=dys*c*0.7; P[2]+=dzs*c*0.6; o.herr=0; skeleton(P,Rp,o); }
-  rig.err.hand=o.herr;
+  rig.err.hand=o.herr; if(DBG.on) DBG.err.push(o.herr);
   if(rig.to.ev===1){ rig.to.hx=o.toG[0]; rig.to.hy=o.toG[1]; rig.to.hz=o.toG[2]; }   /* (where the film leaves the hand, in the bike's frame) */
   emit(Bm,out,base);
 }
