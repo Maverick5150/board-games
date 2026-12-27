@@ -2009,7 +2009,7 @@ export function createCams(VIEW){
      front quarter of a man who can do it now (calm for 0.35 s, the road plain for 30 m, nobody in front, someone ahead of him whose roost would have dirtied his lens: it is brought to half a lens, which is what that roost would have done): the
      lens is seen dirty for 0.7 s, then he is asked (st.toCmd) and the hand goes up to the goggles' outer edge, rips the film off sideways, the film flutters back in the wake, the lens flashes clean, the hand goes back to the bar. 3.4 s at the most.
      tearScan() counts every tear-off that happens in the live picture (the helmet's share of the picture's height, the seconds he was in the frame, big enough and not hidden): CAMS.tearLog() is what the tests and the shows read. */
-  const TEARX={last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:""};
+  const TEARX={last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:"",h:{}};
   const tearWrapD=d=>{ const L=VIEW.C&&VIEW.C.L>0?VIEW.C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; };
   function tearEye(r,yaw,d,s,o){ const c=Math.cos(yaw), sn=Math.sin(yaw), g=(r.gy!=null?r.gy:r.pos.y-1); o.set(r.pos.x+c*d+sn*s,g+1.28,r.pos.z+sn*d-c*s); return o; }   /* (forward = (cos, sin), his left = (sin, -cos)) */
   function tearPick(){
@@ -2034,10 +2034,10 @@ export function createCams(VIEW){
     VIEW.tearWant=false;
     { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<2.2?"shot young":shot.story?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
         (shot.type==="crash"||shot.type==="line"||shot.type==="gate"||shot.type==="turn1"||shot.type==="show"||shot.why==="start"||shot.why==="yellow"||shot.why==="launch"||shot.why==="holeshot")?"shot type":"";
-      if(why){ TEARX.why=why; return false; } }
+      if(why){ TEARX.why=why; TEARX.h[why]=(TEARX.h[why]|0)+1; return false; } }
     VIEW.tearWant=true;   /* (race3d.js works out who could go for every man while the director looks) */
-    if(T0-TEARX.chk<0.25) return false; TEARX.chk=T0; const D=DR(); if(!D) return false; actScan(); const w=D.busy(ACT,bigNow(),30,null); if(w){ TEARX.why="busy: "+w; return false; }
-    const i=tearPick(); if(i<0){ TEARX.why="nobody"; return false; }
+    if(T0-TEARX.chk<0.25) return false; TEARX.chk=T0; const D=DR(); if(!D) return false; actScan(); const w=D.busy(ACT,bigNow(),30,null); if(w){ TEARX.why="busy: "+w; TEARX.h.busy=(TEARX.h.busy|0)+1; return false; }
+    const i=tearPick(); if(i<0){ TEARX.why="nobody"; TEARX.h.nobody=(TEARX.h.nobody|0)+1; return false; }
     tearStart(i,"goggles"); return true; }
   /* the shot: from the front quarter, 3.6 m ahead and 1.3 m to his left (the hand that tears is the left one), the lens at the height of his chest, aimed at his head; it closes to 2.9 m / 1.1 m as the lens is seen and the hand goes up, and
      opens a little as the film leaves so that the film and the flash are in the picture; his own heading, smoothed (a rider's yaw is not steady) */
@@ -2085,7 +2085,7 @@ export function createCams(VIEW){
       recFrame:REC?REC.total*4:0,recN:REC?REC.Q.length:0,subj:RP?RP.subj:-1,k:RP?RP.k:"",plan:RP?planInfo(RP.A):JOB?{st:JOB.st,n:JOB.n}:null,why:RPX.why||"",real:RP?+RP.real.toFixed(2):0,style:RP?RP.style:-1,tp:RP?+RP.tp.toFixed(2):0,dbg:Object.assign({},RPX.dbg)}; },
     state:function(){ const sd=i=>{ const q=i!=null&&i>=0?VIEW.rs[i]:null; return q?q.seat:-1; }; return {mode:mode,shot:shot?{type:shot.type,style:shot.style||"",why:shot.why||"",kind:shot.story?shot.story.kind:"",subj:shot.subj,subjSeat:sd(shot.subj),victimSeat:sd(shot.victim),mount:shot.k&&shot.k.mount||"",fov:+camS.fov.toFixed(1),need:shot.fovNeed!=null?+shot.fovNeed.toFixed(1):0,out:+(shot.out||0).toFixed(1)}:null,act:ACT.top?{kind:ACT.top.kind,seats:ACT.top.idx.map(sd),score:+ACT.top.score.toFixed(2),n:ACT.list.length}:null,youOut:+youOut.toFixed(1),replay:!!RP,replays:replays,rec:REC?REC.Q.length:0,recMB:REC?+((REC.Q.length+KEPT.Q.length+(REC.pool?REC.pool.length:0))*REC.total*4/1048576).toFixed(1):0,recLite:!!(REC&&REC.lite),share:+share.toFixed(2)}; },
     setShot:setShot, pickShot:pickShot, director:director, camera:camera, force:force, focus:focus,
-    tearLog:function(){ return TEARX.log.map(x=>Object.assign({},x)); }, tearInfo:function(){ return {n:TEARX.n,last:+TEARX.last.toFixed(1),why:TEARX.why,best:TEARX.best}; }, tearGo:function(i){ if(i==null||i<0||!VIEW.rs[i]||!VIEW.R) return false; tearStart(i,"test"); return true; },   /* (E5: the tests) */
+    tearLog:function(){ return TEARX.log.map(x=>Object.assign({},x)); }, tearInfo:function(){ return {n:TEARX.n,last:+TEARX.last.toFixed(1),why:TEARX.why,h:TEARX.h,best:TEARX.best}; }, tearGo:function(i){ if(i==null||i<0||!VIEW.rs[i]||!VIEW.R) return false; tearStart(i,"test"); return true; },   /* (E5: the tests) */
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },
     solidList:()=>{ for(let i=0;i<8&&!(SOL&&SOL.w===VIEW.world&&SOL.m>=SOL.M.length);i++) solids(); return SOL&&SOL.m>=SOL.M.length?SOL.L:null; },   /* (number 14: the things that stand on the ground, for the show's lenses) */
