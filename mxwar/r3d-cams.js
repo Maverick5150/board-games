@@ -2009,6 +2009,7 @@ export function createCams(VIEW){
      front quarter of a man who can do it now (calm for 0.35 s, the road plain for 30 m, nobody in front, someone ahead of him whose roost would have dirtied his lens: it is brought to half a lens, which is what that roost would have done): the
      lens is seen dirty for 0.7 s, then he is asked (st.toCmd) and the hand goes up to the goggles' outer edge, rips the film off sideways, the film flutters back in the wake, the lens flashes clean, the hand goes back to the bar. 3.4 s at the most.
      tearScan() counts every tear-off that happens in the live picture (the helmet's share of the picture's height, the seconds he was in the frame, big enough and not hidden): CAMS.tearLog() is what the tests and the shows read. */
+  const TEAR_FILLER={leader:1,runaway:1,section:1,line:1};   /* (the booth's filler lines about the man in front: the picture may leave them for 3 s; a pass, a fight, a fall, a lead change, the person or a war it may not) */
   const TEARX={last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:"",h:{}};
   const tearWrapD=d=>{ const L=VIEW.C&&VIEW.C.L>0?VIEW.C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; };
   function tearEye(r,yaw,d,s,o){ const c=Math.cos(yaw), sn=Math.sin(yaw), g=(r.gy!=null?r.gy:r.pos.y-1); o.set(r.pos.x+c*d+sn*s,g+1.28,r.pos.z+sn*d-c*s); return o; }   /* (forward = (cos, sin), his left = (sin, -cos)) */
@@ -2032,7 +2033,7 @@ export function createCams(VIEW){
       else if(shot.cmdT&&!to.on&&to.cnt===shot.c0&&t>shot.cmdT+1.1){ st.toCmd=false; TEARX.why="no go"; pickShot(true); return true; }
       return false; }
     VIEW.tearWant=false;
-    { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<2.2?"shot young":shot.story?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
+    { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<1.6?"shot young":shot.story&&!TEAR_FILLER[shot.story.kind]?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
         (shot.type==="crash"||shot.type==="line"||shot.type==="gate"||shot.type==="turn1"||shot.type==="show"||shot.why==="start"||shot.why==="yellow"||shot.why==="launch"||shot.why==="holeshot")?"shot type":"";
       if(why){ TEARX.why=why; TEARX.h[why]=(TEARX.h[why]|0)+1; return false; } }
     VIEW.tearWant=true;   /* (race3d.js works out who could go for every man while the director looks) */
