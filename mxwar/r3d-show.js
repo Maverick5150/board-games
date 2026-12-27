@@ -226,7 +226,7 @@ export function createShow(o){
       const Pz={from:from,to:to,sa:tm/1000-0.45,sb:tm/1000+0.55,slow:(real&&n>1)||n===1?1:slowK,subj:subj,lx:mid.x,lz:mid.z,ly:mid.y,fill:cf.fill,fmin:cf.fmin,fmax:cf.fmax,pan:cf.pan,name:pick.d.id,cam:pick.d.id,bucket:bucket,mode:cf.mode,eye:cf.mode==="chase"||cf.mode==="orbit"?null:b,L:L};
       if(cf.mode==="rise"){ const e2=CAMS.safeCam(new V3(b.x,b.y+cf.rise,b.z),0.7); Pz.e2={x:e2.x,y:e2.y,z:e2.z}; }
       if(cf.mode==="orbit"){ Pz.rad=b.rad; Pz.a0=b.a0; Pz.a1=b.a1; Pz.oh=b.oh; }
-      if(cf.mode==="chase"){ Pz.back=cf.back; Pz.up=cf.up; Pz.side=cf.side; Pz.carry=subj[0]; if(cf.pair){ let lowI=subj[0], lowD=1e9; for(const seat of seats){ const w=o.where(seat,tm-1500,sp.G); if(w&&w.D!=null&&w.D<lowD){ lowD=w.D; lowI=idxOf(seat); } } Pz.carry=lowI>=0?lowI:subj[0]; } const f0=frameD(D0); Pz.h0=f0.th; }
+      if(cf.mode==="chase"){ Pz.back=cf.back; Pz.up=cf.up; Pz.side=cf.side; Pz.carry=subj[0]; if(cf.pair){ let lowI=subj[0], lowD=1e9, hiD=-1e9; for(const seat of seats){ const w=o.where(seat,tm-1500,sp.G); if(w&&w.D!=null){ if(w.D>hiD) hiD=w.D; if(w.D<lowD){ lowD=w.D; lowI=idxOf(seat); } } } Pz.carry=(lowI>=0&&hiD-lowD<22)?lowI:subj[0]; }   /* (E2: the chase rides with the man behind only when the two are close: a last-lap lead of seconds left the lens on empty dirt) */ const f0=frameD(D0); Pz.h0=f0.th; }
       P.push(Pz); }
     if(!P.length) return false;
     /* the spans overlap in the race clock (the second pass begins before the moment again): an end that is not after its start is dropped */
