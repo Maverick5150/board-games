@@ -12,9 +12,10 @@ function rng(seed){ let t=seed>>>0; return ()=>{ t=(t+0x6D2B79F5)>>>0; let x=Mat
 /* smooth noise on a lattice of p x p cells that wraps, added to h (amp: its height) */
 function lattice(h,W,p,amp,rnd){ const T=new Float32Array(p*p); for(let k=0;k<T.length;k++) T[k]=rnd()-0.5; const X=new Int32Array(W), X1=new Int32Array(W), U=new Float32Array(W); for(let i=0;i<W;i++){ const x=i/W*p, a=x|0, f=x-a; X[i]=a%p; X1[i]=(a+1)%p; U[i]=f*f*(3-2*f); }
   for(let j=0;j<W;j++){ const r0=X[j]*p, r1=X1[j]*p, v=U[j], o=j*W; for(let i=0;i<W;i++){ const a=T[r0+X[i]], c=T[r0+X1[i]], d=T[r1+X[i]], e=T[r1+X1[i]], u=U[i], q=a+(c-a)*u, s=d+(e-d)*u; h[o+i]+=amp*(q+(s-q)*v); } } }
-const K0={seed:31337,groups:1.15,singles:1.15,crumbs:1.7,size:1.25,hi:1.4,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.10,ao:1.0,shadow:1.0,tone:0.10,base:0.80,ct:1.15,cr:0.55,crt:1.0,enc:3.0,fl:0.25};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees)
+const K0={seed:31337,groups:1.15,singles:1.15,crumbs:1.4,size:1.45,hi:1.4,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.20,ao:0.70,shadow:0.82,tone:0.10,base:0.80,ct:1.06,cr:0.55,crt:1.0,enc:3.0,fl:0.25};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees)
    (the fresh eyes, round 4: the clods were PALE FLAKES on dark ground, 2 - 3 times its colour: wood chips. Now the same soil, a little paler on top (1.15 - 1.70 of 0.80), taller, the lamp's side lit and a long shadow behind:
-   the light carries the shape, and twice the crumbs of 1 - 2 cm lie between) */
+   the light carries the shape, and twice the crumbs of 1 - 2 cm lie between. Round 6: a third of the tile was black (light under a quarter of the middle): a leopard's print of flakes on holes.
+   Now the sky fills the shade (amb 0.20, shadow 0.82, occlusion 0.7): black only in the crevices where clods touch (5 - 8 %), the shadow side and the cast shadow a grey that shows the clod is piled, the clods a little bigger and the crumbs fewer) */
 export function clodField(W,L,o){ const it=clodFieldSteps(W,L,o); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 /* [live] the same in steps (a generator: each yield is a point where the page may be handed back to the browser while a world is being prepared) */
 export function* clodFieldSteps(W,L,o){
