@@ -46,6 +46,7 @@
   body.ps-ingame #barEyebrow{letter-spacing:.06em;}   /* the audit: "MOTOCROSS WAR · ROOM ABCDE · 2026 SUPER…" was cut */
   .status{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:1.6rem;max-width:100%;font:var(--fw-ui-strong) var(--fs-lg)/1.2 var(--font-ui);color:var(--text-1);text-align:center;}
   .status:empty, body:not(.ps-ingame) .status{display:none;}
+  .status.is-long{display:block;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* setStatus: words for two lines go smaller on one line: the bar keeps its height (it grew by 18 px and pushed the table down) */
   .dot{width:.85rem;height:.85rem;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.2);}
   /* remote legend + the live hint */
   .bg-hintbar{width:100%;margin-top:1vh;}
@@ -1784,7 +1785,7 @@ function startGame(){
 }
 
 /* status helper */
-function setStatus(html){ var s=$("status"); if(s) s.innerHTML=html; }
+function setStatus(html){ var s=$("status"); if(!s) return; s.classList.remove("is-long"); s.innerHTML=html; if(chosenGame!=="monopoly"&&chosenGame!=="mxwar"&&s.offsetHeight>s.closest(".bg-topbar").offsetHeight*.55) s.classList.add("is-long"); }   // one line, always
 function gameFrame(boardId,extra){
   enterGame();
   wrap.innerHTML='<div id="boardWrap" data-toast-avoid><svg id="'+boardId+'" viewBox="0 0 600 600"></svg>'+(extra||"")+'</div>'+hintBar("");
