@@ -57,7 +57,7 @@ import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the gr
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
 import {createHome} from "./r3d-home.js";   /* number 29: the home crowd's signs */
 import {OLD,layout as oldLayout} from "./r3d-olddays.js";   /* the old seasons (1972-1999): the era table, the picture's own track of the time */
-import {startRoad,closing} from "./r3d-startroad.js";   /* N1: a stretched old stadium's start road runs into its lap again */
+import {startRoad,closing,inner,evenStep,joinOn} from "./r3d-startroad.js";   /* N1: a stretched old stadium's start road runs into its lap again */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
 const FIT_LO=0.70, FIT_HI=1.15;
@@ -359,6 +359,7 @@ function create0(host,hooks){
     const n=Math.ceil(C.Ls)+1, lo=new Float32Array(n), hi=new Float32Array(n), o={}, E=[lo,hi], W=new Float32Array(n);
     for(let d=0;d<n;d++){ const f=Co.startFrame(C,Math.min(d,C.Ls-0.3),o), hw=Math.max(1,f.hw-0.55), y0=(f.y||0)+0.02; W[d]=hw;
       for(let e=0;e<2;e++){ const sg=e?1:-1; let lim=99, last=hw; for(let w=hw;w>=0.8&&last-w<1.3;w-=0.25){ if(lgAt(f.x-Math.sin(f.th)*w*sg,f.z+Math.cos(f.th)*w*sg,y0)-y0>0.35){ lim=w-0.45; last=w; } } E[e][d]=lim; } }
+    for(let d=0;d<n;d++) if(lo[d]<0.8&&hi[d]<0.8) W[d]=-W[d]; for(let d=0;d<n;d++) if(W[d]<0){ W[d]=-W[d]; for(let k=Math.max(0,d-8);k<=Math.min(n-1,d+8);k++) lo[k]=hi[k]=99; }   /* (N1: a jump of the lap that lies right across the start road, Daytona, Salt Lake City: there is no way round it, everybody rides over it. All 22 were squeezed into the 3 m in its middle, 25 m from the gate) */
     for(let e=0;e<2;e++){ const a=E[e]; for(let d=n-2;d>=0;d--) a[d]=Math.min(a[d],a[d+1]+0.2); for(let d=1;d<n;d++) a[d]=Math.min(a[d],a[d-1]+0.35); }
     for(let d=0;d<n;d++){ let a=Math.min(W[d],lo[d]), b=Math.min(W[d],hi[d]); const need=Math.min(3.2,2*W[d]); if(a+b<need){ const k=(need-a-b)/2; a+=k; b+=k; } lo[d]=-Math.min(W[d],a); hi[d]=Math.min(W[d],b); }
     LG.lo=lo; LG.hi=hi; }
@@ -402,13 +403,13 @@ function create0(host,hooks){
     const e0=e>0?e:Math.max(10,C.hsD-30); let l=e0; if(C.S&&C.S.n){ const hE=MX.Course.startFrame(C,C.Ls-0.5,slF).hw; l=C.Ls; while(l>e0&&MX.Course.startFrame(C,l-1,slF).hw<=hE*1.03) l-=1; if(l<e0) l=e0; }
     const m=N*(N-1)/2; SLN={n:N,C:C,e:e0,l:l,y:new Float64Array(N),d:new Float64Array(N),v:new Float64Array(N),h:new Float64Array(N),g:new Float64Array(N),q:new Float64Array(N),on:new Uint8Array(N),pa:new Uint8Array(m),pb:new Uint8Array(m),pw:new Float64Array(m)}; }
   let RW=null;
-  function slHw(D){ if(C.S&&C.S.n>1&&D<C.Ls){ const u=GRID?GRID.use:8; if(!RW||RW.C!==C||RW.use!==u) RW=closing(C,u); const W=RW.w, q=clamp(D/C.S.ds,0,C.S.n-1.001), i=q|0; return W[i]+(W[i+1]-W[i])*(q-i); }   /* (N1: the room the lanes have: it closes in evenly from the gate on and evenly between two places of the road; it came in by steps of up to 31 cm and shoved whoever rode at the edge) */
-    return MX.Course.frame(C,MX.Course.wrap(C,C.join+D-(C.S&&C.S.n?C.Ls:0)),slF).hw; }
-  function slLim(D,e){ const h=slHw(D)-0.55; if(LG&&LG.C===C&&LG.hi&&D<C.Ls){ const a=e?LG.hi:LG.lo, q=clamp(D,0,a.length-1.001), i=q|0, v=a[i]+(a[i+1]-a[i])*(q-i); return e?Math.min(v,h):Math.max(v,-h); } return e?h:-h; }   /* how far out his line may go at D (e: 1 = to the right) */
+  function slHw(D,e){ if(C.S&&C.S.n>1&&D<C.Ls){ const u=GRID?GRID.use:8; if(!RW||RW.C!==C||RW.use!==u) RW=closing(C,u); const W=e==null?RW.w:e?RW.r:RW.l, q=clamp(D/C.S.ds,0,C.S.n-1.001), i=q|0; return W[i]+(W[i+1]-W[i])*(q-i); }   /* (N1: the room the lanes have: it closes in evenly from the gate on and evenly between two places of the road; it came in by steps of up to 31 cm and shoved whoever rode at the edge) */
+    MX.Course.frame(C,MX.Course.wrap(C,C.join+D-(C.S&&C.S.n?C.Ls:0)),slF); if(e!=null&&D<C.jEnd) joinOn(C,D,slF); return e==null?slF.hw:inner(slF.hw,e?slF.k:-slF.k); }
+  function slLim(D,e){ const h=slHw(D,e)-0.55; if(LG&&LG.C===C&&LG.hi&&D<C.Ls){ const a=e?LG.hi:LG.lo, q=clamp(D,0,a.length-1.001), i=q|0, v=a[i]+(a[i+1]-a[i])*(q-i); return e?Math.min(v,h):Math.max(v,-h); } return e?h:-h; }   /* how far out his line may go at D (e: 1 = to the right) */
   function startLanes(){
     if(!SLN||SLN.n!==N||SLN.C!==C) slInit(); const S=SLN, use=GRID?GRID.use:8; let any=0, np=0;
     for(let i=0;i<N;i++){ const r=rs[i], on=!r.gone&&!r.crash&&r.fr&&r.lapN<=1&&r.D<S.l+20; S.on[i]=on?1:0; if(!on) continue; any=1; const v=Math.max(0,r.v||0);
-      S.v[i]=v; S.d[i]=r.D+v*SLT; const Dl=Math.min(r.D+v*SLH,S.l+20), gl=gridLat(i); S.h[i]=Math.max(0.5,slLim(Dl,1)-0.05); S.g[i]=Math.min(-0.5,slLim(Dl,0)+0.05); S.q[i]=gl>0?gl*Math.min(1,S.h[i]/use):gl*Math.min(1,-S.g[i]/use); if(r.ly==null) r.ly=r.lat; S.y[i]=r.ly+(S.q[i]-r.ly)*0.05; }
+      S.v[i]=v; S.d[i]=r.D+v*SLT; const Dl=Math.min(r.D+v*SLH,S.l+20), gl=gridLat(i); S.h[i]=Math.max(0.5,slLim(Dl,1)-0.05); S.g[i]=Math.min(-0.5,slLim(Dl,0)+0.05); { const a=Math.max(-use,S.g[i]), b=Math.min(use,S.h[i]); S.q[i]=a+(gl+use)/(2*use)*(b-a); }   /* (N1: his place in the row, laid evenly over the room there is: the whole field moves out for the turn's inside) */ if(r.ly==null) r.ly=r.lat; S.y[i]=r.ly+(S.q[i]-r.ly)*0.05; }
     if(!any) return;
     /* who is, or will be, beside whom: pw = the room between them, + = i to the right of j */
     for(let i=0;i<N;i++){ if(!S.on[i]) continue; const r=rs[i];
@@ -555,7 +556,7 @@ function create0(host,hooks){
   const tmpTr={};
   function cornerSide(s){ try{ const t=CR.terrain(MX.Course,C,s,tmpTr); return t.corner?(t.kc>0?-1:1):0; }catch(e){ return 0; } }   /* a corner: the bike slides to its outside */
   /* the view's own course: its ramps shaped for the flights at the speed this race is drawn at (p = the race's lap time), then the straights (r3d-jumps.js) */
-  function courseOf(Lo,p){ const c=MX.Course.build(Lo); c.e4=1;   /* (E4: the leader's clock as a cubic between the nodes, on the view's course only: course.js tAt) */ if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ evenLanes(c); shapeCourse(c,p); straights(c); lapOne(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
+  function courseOf(Lo,p){ const c=MX.Course.build(Lo); c.e4=1;   /* (E4: the leader's clock as a cubic between the nodes, on the view's course only: course.js tAt) */ if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ evenLanes(c); evenStep(c); shapeCourse(c,p); straights(c); lapOne(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
   function raceKey(){ const G0=LIVE&&LIVE.G; return String((G0&&(G0.rkey!=null?G0.rkey:G0.sid))||"")+"|"+(C&&C.name||"")+"|"+(lastRace&&(lastRace.key||lastRace.label||lastRace.name)||""); }
   function packAround(r){ let n=0, nb=0, bd=1e9;
     for(let q=0;q<rs.length;q++){ const o=rs[q]; if(o===r||o.gone||o.crash||!o.fr||o.onStart&&!r.onStart) continue;
@@ -1084,10 +1085,10 @@ function create0(host,hooks){
       const r=ordB[a];
       let fr;
       if(r.onStart){ fr=MX.Course.startFrame(C,Math.max(0,r.P),tmpO2); if(r.P<0){ fr.x+=Math.cos(fr.th)*r.P; fr.z+=Math.sin(fr.th)*r.P; } }   /* the second row stands behind the start path's first point */
-      else fr=MX.Course.frame(C,r.s,tmpO2);
+      else { fr=MX.Course.frame(C,r.s,tmpO2); fr.je=0; if(r.D<C.jEnd&&r.lapN<=1) joinOn(C,r.D,fr); }   /* (N1: off the start road on one line into the lap) */
       const hw=r.onStart?slHw(Math.max(0,r.P)):fr.hw;
       r.fr={x:fr.x,z:fr.z,th:fr.th,k:fr.k,hw:hw,y:fr.y||0,tag:fr.tag,sand:fr.sand||0};
-      if(sl&&C.asis&&r.lapN<=1&&Math.abs(r.D-C.Ls)<24) r.fr.th=joinTh(r.D,r.fr.th);   /* (brief 91) */
+      if(sl&&C.asis&&!C.S.evn&&r.lapN<=1&&Math.abs(r.D-C.Ls)<24) r.fr.th=joinTh(r.D,r.fr.th);   /* (brief 91; N1: r3d-startroad.js evenStep bends the road itself into the lap: no angle is left there) */
       if(r.crash) continue;
       if(r.ex){ r.latP=r.lat; r.lat=r.latT=r.exL; r.vl=r.vlD=r.exVl; r.al=r.exAl; r.czone=0; continue; }
       if(r.fl){ const l=r.air&&!r.onStart&&!r.rem?latOn(r,C,MX.Course,fr,r.s):null; if(l==null) r.fl=null; else { r.latP=r.lat; r.vlD=dtM>0?clamp((l-r.lat)/dtM,-6,6):0; r.vl=clamp(r.vlD,-1.5,1.5); r.al=0; r.lat=r.latT=l; r.czone=0; continue; } }   /* (number 17, r3d-air.js: in the air he flies straight on, whatever the lane does) */
@@ -1099,9 +1100,10 @@ function create0(host,hooks){
            time; the hard limit above (6 m ahead) used to find him still inside and drag him over at 6 m/s with the bike still pointing down the track (drawn sliding sideways) */
         const vq=Math.max(0,r.v||0); let kp=Math.max(0,kk), kn=Math.min(0,kk);
         for(let q=1;q<=3;q++){ const k3=MX.Course.frame(C,r.s+6+0.6*q*vq,tmpO).k; if(k3>kp) kp=k3; else if(k3<kn) kn=k3; }
-        ibS=kp>1/40?Math.max(ia+0.6,Math.min(ib,1/kp-RT)):ib; iaS=kn<-1/40?Math.min(ibS-0.6,Math.max(ia,-(1/-kn-RT))):ia; }
-      else if(sl&&LG&&LG.C===C&&LG.hi){ const vq=Math.max(0,r.v||0); ia=Math.max(ia,slLim(r.D,0)); ib=Math.min(ib,slLim(r.D,1)); iaS=Math.min(ib-0.6,Math.max(ia,slLim(r.D+0.6*vq,0))); ibS=Math.max(iaS+0.6,Math.min(ib,slLim(r.D+0.6*vq,1))); }   /* (brief 91: clear of a jump's side that reaches into the start road) */
+        ibS=kp>1/40?Math.max(ia+0.6,Math.min(ib,1/kp-RT)):ib; iaS=kn<-1/40?Math.min(ibS-0.6,Math.max(ia,-(1/-kn-RT))):ia; if(fr.je>0) ibS=Math.max(iaS+0.6,ibS-fr.je); else if(fr.je<0) iaS=Math.min(ibS-0.6,iaS-fr.je); }
+      else if(sl){ const vq=Math.max(0,r.v||0); ia=Math.max(ia,slLim(r.D,0)); ib=Math.min(ib,slLim(r.D,1)); iaS=Math.min(ib-0.6,Math.max(ia,slLim(r.D+0.6*vq,0))); ibS=Math.max(iaS+0.6,Math.min(ib,slLim(r.D+0.6*vq,1))); }   /* (brief 91: clear of a jump's side that reaches into the start road) */
       else { iaS=ia; ibS=ib; }
+      if(r.onStart){ r.l0=ia; r.l1=ib; }   /* (r3d-solid.js: nobody is pushed out of his room) */
       if(atGate){ r.lat=gridLat(r.k); r.latT=r.lat; r.vl=0; r.al=0; r.alF=0; r.psi=0; continue; }   /* the grid: still, each in his own slot */
       let target, pushes=true;
       const startMode=r.onStart||(loopStart&&r.lapN===1&&r.D<C.hsD)||(sl&&r.lapN===1&&SLN&&r.D<SLN.l);
