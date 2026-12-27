@@ -49,6 +49,8 @@ function css() {
     ".c4-fixcol{position:absolute;z-index:3;pointer-events:none;top:calc(var(--cs) * 1.33);height:calc(var(--cs) * (var(--H) - .06));left:calc(var(--cs) * (.33 + var(--fc)));width:calc(var(--cs) * .94);border-radius:calc(var(--cs) * .2);box-shadow:inset 0 0 0 max(1.5px,calc(var(--cs) * .035)) rgba(240,208,140,.75),inset 0 0 calc(var(--cs) * .3) rgba(240,208,140,.16)}" + F + " .c4ph-cell.is-fix::after{content:'';position:absolute;inset:14%;border-radius:50%;box-shadow:0 0 0 2px rgba(240,208,140,.85)}",
     /* the wet table mirrors the discs (the table is .68 cells under the holes) */
     F + " .c4-discs{-webkit-box-reflect:below calc(var(--cs) * 1.36) linear-gradient(transparent 58%,rgba(0,0,0,.46))}",
+    /* (not on a TV: the board fills the screen's height there, so the mirrored discs were cut by the screen's edge and lay under the words at the bottom) */
+    "html[data-tv] " + F + " .c4-discs{-webkit-box-reflect:initial}",   /* ("none" is not a value Chrome takes here) */
     "html[data-photo='connect4'] .c4-sw,html[data-photo='connect4'] .c4ph-me{background:center/118% no-repeat}html[data-photo='connect4'] .c4-sw::after,html[data-photo='connect4'] .c4-sw::before{content:none}html[data-photo='connect4'] .c4-sw.is-r,html[data-photo='connect4'] .c4ph-me.is-r{background-image:" + MK.r + ",url(" + u("disc-r-body") + ")}html[data-photo='connect4'] .c4-sw.is-y,html[data-photo='connect4'] .c4ph-me.is-y{background-image:" + MK.y + ",url(" + u("disc-y-body") + ")}",
     /* the Party phone's board */
     F + ".c4ph-bd{position:relative;padding:0 0 calc(var(--cs) * 1.0);border-radius:0}" + F + " .c4ph-strip," + F + " .c4ph-cols{width:calc(var(--cs) * var(--W));margin:0 auto}",

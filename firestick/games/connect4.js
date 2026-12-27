@@ -111,6 +111,7 @@
     Q + ".c4t-say:empty{display:none}",
     Q + ".c4t-log{list-style:none;margin:0;padding:.6rem .85rem;display:grid;gap:.3rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2)}",
     Q + ".c4t-log li:last-child{color:var(--text-1)}",
+    Q + ".c4t-log li{text-wrap:pretty}",   /* (a line that wraps takes two words with it: never "6." alone on the next line) */
     Q + ".c4t-log:empty{display:none}",
     Q + ".c4t.is-over .c4t-log li:nth-last-child(n+3){display:none}",
     /* the lobby extras */
