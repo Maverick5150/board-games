@@ -18,6 +18,7 @@ import {dress,outdoorSteps} from "./r3d-outdoor.js";
 import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
 import {createCrew} from "./r3d-crew.js";
 import {createSite} from "./r3d-site.js";
+import {FOLD as FLAG_FOLD,DIM_UNLIT as FLAG_DIMU,TONE as FLAG_TONE} from "./r3d-flags.js";   /* round 12: the cloth of a flag (three soft folds) */
 import {gateSteel} from "./r3d-gatesteel.js";
 import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
 import {speedwayStands} from "./r3d-stadium-speedway.js";   /* package 11: the speedway's grandstand */
@@ -94,15 +95,17 @@ function bannerQuad(w,h,rect,face){ const g=new THREE.PlaneGeometry(w,h,Math.max
 const HIDF={value:0};
 function propsMesh(parts){ const t=propsTex(), m=new THREE.MeshBasicMaterial({map:t,vertexColors:true,side:THREE.DoubleSide}); m.userData.keepMaps=true;
   parts=parts.map(g=>{ const n=g.attributes.position.count, c=g.userData.cl, d=g.userData.dir||[1,0], N=new Float32Array(n*3), fk=g.userData.fk||0; if(fk) for(let i=0;i<n;i++) N[i*3+1]=fk; if(c) for(let i=0;i<n;i++){ N[i*3]=d[0]*c[i]; N[i*3+2]=d[1]*c[i]; } g.setAttribute("normal",new THREE.BufferAttribute(N,3)); return g; });
-  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,WIND); sh.uniforms.uHid=HIDF; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uHid;\n"+GLSL_WIND).replace("#include <begin_vertex>",`#include <begin_vertex>
-{ float w=length(normal.xz); if(w>0.001){ vec2 nn=normal.xz/w, wp=(modelMatrix*vec4(position,1.0)).xz; float a1=position.z*0.9+position.x*0.9, g=gustAt(wp), ph=uT*2.6+a1*1.15+position.y*0.9, p2=uT*(7.0+5.0*g)+a1*2.3-position.y*1.4;
-  transformed.xz+=nn*w*(0.19*sin(ph)+0.07*sin(p2)+g*(0.20+0.26*sin(p2*1.35))); vColor.rgb*=1.0+w*(0.16*cos(ph)+(0.10+0.22*g)*cos(p2)); }
+  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,WIND); sh.uniforms.uHid=HIDF; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vFf;").replace("#include <color_fragment>","#include <color_fragment>\nif(vFf>0.5){ "+FLAG_TONE+" }");
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uHid; varying float vFf;\n"+GLSL_WIND+FLAG_FOLD).replace("#include <begin_vertex>",`#include <begin_vertex>
+vFf=step(0.5,normal.y); { float w=length(normal.xz); if(w>0.001){ vec2 nn=normal.xz/w, wp=(modelMatrix*vec4(position,1.0)).xz; float a1=position.z*0.9+position.x*0.9, g=gustAt(wp), ph=uT*2.6+a1*1.15+position.y*0.9, p2=uT*(7.0+5.0*g)+a1*2.3-position.y*1.4;
+  if(normal.y>0.5){ vec3 fo=mxFold(w/1.5,uT,normal.y*2.39+position.y*0.45,g); transformed.xz+=nn*(fo.x*0.78+0.05*w*sin(ph)); transformed.y+=fo.y*0.78; vColor.rgb*=fo.z; }   /* (round 12: a feather flag's cloth: r3d-flags.js) */
+  else { transformed.xz+=nn*w*(0.19*sin(ph)+0.07*sin(p2)+g*(0.20+0.26*sin(p2*1.35))); vColor.rgb*=1.0+w*(0.16*cos(ph)+(0.10+0.22*g)*cos(p2)); } }
   if(normal.y>0.5&&mod(floor(uHid/exp2(floor(normal.y-0.5))+0.001),2.0)>0.5) transformed=vec3(0.0,-900.0,0.0); }`); }; m.customProgramCacheKey=()=>"mx-props-cloth";
   return new THREE.Mesh(merge(parts),m); }
 /* tall feather flags on the floor beside the lanes (the four tall banners' art; the finish arch's mesh draws them): a bent pole, the cloth held along it. They stand where nobody rides and no lens is blocked for long */
 function featherFlags(C,f,lat0,ground,signs,lo,yr){ const Co=CO(), o={}, out=[], put=[]; out.at=put; const F=C.layout&&C.layout.floor, steel=lin("#2c2f3a"), ct=Math.cos(f.th), st=Math.sin(f.th), want=lo?6:9; if(!ground||C.kind==="outdoor"||!feathersUp(yr)) return out;
   for(let q=0;q<want*3&&put.length<want;q++){ const s=C.L*((q+0.62)/(want*3)), fr=Co.frame(C,s,o); for(const sd of [1,-1]){ const lat=sd*(fr.hw+2.1), x=fr.x-Math.sin(fr.th)*lat, z=fr.z+Math.cos(fr.th)*lat; if(F&&(x<F[0]+1||x>F[1]-1||z<F[2]+1||z>F[3]-1)) continue; const g=ground(x,z); if(-g.in<1.7||C.exit&&C.exit.near(x,z)<4.5||put.some(p=>Math.hypot(p[0]-x,p[1]-z)<15)||Math.hypot(x-f.x,z-f.z)<9) continue; put.push([x,z,g.y,fr.th]); break; } }
-  put.forEach((p,k)=>{ const H=3.5, W=0.78, nx=2, ny=5, pg=steelPart(new THREE.CylinderGeometry(0.02,0.03,H,3,1,true),steel); xf(pg,0,H/2,0); const cg=new THREE.PlaneGeometry(W,H-0.5,nx,ny), P=cg.attributes.position, uv=cg.attributes.uv, r=propsUV(PROPS.ban[k%4]), cl=[], c=new Float32Array(P.count*3).fill(1.15);
+  put.forEach((p,k)=>{ const H=3.5, W=0.78, nx=lo?6:8, ny=5, pg=steelPart(new THREE.CylinderGeometry(0.02,0.03,H,3,1,true),steel); xf(pg,0,H/2,0); const cg=new THREE.PlaneGeometry(W,H-0.5,nx,ny), P=cg.attributes.position, uv=cg.attributes.uv, r=propsUV(PROPS.ban[k%4]), cl=[], c=new Float32Array(P.count*3).fill(1.15*FLAG_DIMU);
     for(let i=0;i<P.count;i++){ const u=P.getX(i)/W+0.5, v=P.getY(i)/(H-0.5)+0.5, cut=u*Math.max(0,0.30-v)*1.6; P.setXYZ(i,u*W*(0.72+0.28*Math.sin(v*PI)),0.45+v*(H-0.5)+cut,0); uv.setXY(i,r[0]+(r[2]-r[0])*u,r[1]+(r[3]-r[1])*v); cl.push(u*1.5); } cg.setAttribute("color",new THREE.BufferAttribute(c,3));
     const a=p[3]+PI/2, dx=p[0]-f.x, dz=p[1]-f.z, lx=dx*ct+dz*st, lz=-dx*st+dz*ct, ry=-(a-f.th); xf(pg,lx,p[2]-(f.y||0),lz,0,ry,0); xf(cg,lx,p[2]-(f.y||0),lz,0,ry,0); cg.userData.cl=cl; cg.userData.dir=[Math.sin(ry),Math.cos(ry)]; pg.userData.fk=cg.userData.fk=k+1; out.push(pg,cg); if(signs) signs.push({x:p[0],z:p[1],hw:0.4,tx:Math.cos(a),tz:Math.sin(a),h:3.4}); }); return out; }   /* the props texture is shared: never freed with a gate or a world */
 /* a truss: two chords, struts and zig-zag braces, along z from -len/2 to len/2 */

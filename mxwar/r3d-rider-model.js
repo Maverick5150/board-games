@@ -12,6 +12,7 @@ import {openJaw,openSkin,openGuard} from "./r3d-era-looks.js";   /* (the open-fa
 import {lin} from "./r3d-util.js";
 import {trousers,offSeat,overThigh} from "./r3d-rider-seat.js";
 import {SKIN_META,SKIN_B64} from "./r3d-rider-skin.js";   /* team E7: the sculpted skin (jersey, sleeves, trousers, boots) as one baked mesh, three levels */
+import {elbowFit} from "./r3d-rider-elbow.js";   /* the elbow's rings and their share of the bend */
 const THREE=THREE_NS;
 
 /* ---------------- the skeleton ---------------- */
@@ -386,7 +387,8 @@ function addSkin(g,l,keep){   /* keep: the outfit parts taken from the skin (PAR
     const d=part===PART.SLEEVE?sleeveFit(S.P[i*3+1],l):0;
     let px=S.P[i*3]+nx/nl*d, py=S.P[i*3+1]+ny/nl*d, pz=S.P[i*3+2]+nz/nl*d; if(part===PART.JERSEY){ const wa=Math.exp(-(py-0.13)*(py-0.13)/0.0081); pz*=1-0.085*wa; if(px<0) px*=1-0.05*wa; } const hem=part===PART.JERSEY&&py<0.075;
     if(hem){ const q=hemFit(px,py,pz); px=q[0]; py=q[1]; pz=q[2]; }
-    const id=g.vert([px,py,pz],col,[S.sk[i*3],S.sk[i*3+1],1-w,w],[S.fx[i*4],S.fx[i*4+1]/127,S.fx[i*4+2]/255]);
+    const e=part===PART.SLEEVE?elbowFit(px,py,pz,S.sk[i*3],S.sk[i*3+1],w,pz<0?BN.UAL:BN.UAR,pz<0?BN.FAL:BN.FAR):null; if(e){ px=e[0]; py=e[1]; pz=e[2]; }   /* (r3d-rider-elbow.js: the rings at the elbow share its bend) */
+    const id=g.vert([px,py,pz],col,e?[e[3],e[4],1-e[5],e[5]]:[S.sk[i*3],S.sk[i*3+1],1-w,w],[S.fx[i*4],S.fx[i*4+1]/127,S.fx[i*4+2]/255]);
     if(part===PART.JERSEY&&l<2&&px>-0.03&&py<0.09&&Math.abs(pz)>0.012){ const o=overThigh([px,py,pz],0.008+0.05*Math.max(0,py)); if(Math.abs(o[0])+Math.abs(o[1])+Math.abs(o[2])>0.001){ g.G=g.G||[]; g.G.push([id,[o[0],o[1],o[2],2]]); const j=id*4; g.K[j]=0; g.K[j+1]=pz<0?BN.THL:BN.THR; g.K[j+2]=0.998; g.K[j+3]=0.002; } }
     at[i]=id; if(!hem) g.NO.push([id,nx/nl,ny/nl,nz/nl]); }
   for(let k=0;k<S.I.length;k+=3){ const a=at[S.I[k]], b=at[S.I[k+1]], c=at[S.I[k+2]]; if(a>=0&&b>=0&&c>=0) g.I.push(a,b,c); }
