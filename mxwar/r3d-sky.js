@@ -11,7 +11,7 @@ function stillWorld(){ try{ const d=document.documentElement, B=(typeof window!=
    straight alpha. Until it has arrived (or if it never does) the sky keeps the procedural clouds below. One texture a kind, kept for every world. */
 const PANOS={};
 /* the pictures made by the sky team's ray march (alpha = the cloud's own opacity): [how much screen-scale detail tears their edges] */
-const LINEAR={cuc:[0.26,9.0],bank:[0.36,15.0]};
+const LINEAR={bank:[0.36,15.0],heap:[0.34,16.0]};
 export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
   if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
@@ -84,20 +84,28 @@ export function moodSky(ctx,M,hi){
    (gold, after the rain), long soft shafts that fan out round it and breathe slowly: the light through the clouds. M.rays 0..1 is how strong. No new mesh, no new draw call. */
 export function sunRays(ctx,M){
   const sm=ctx&&ctx.sunMesh; if(!sm||!M) return;
-  const U={uC:{value:new THREE.Color(0xfff3d0)},uRay:{value:M.rays||0},uT:{value:0},uSd:{value:(M.azDeg||0)*0.1+3.0}};
+  /* (sky team: the disc stands where the dome's own sun is, seen from the lens: it was fixed 2300 m from the middle of the place and showed a second, false sun beside the dome's when the lens was
+     far from the middle; and the clouds of the dome's picture cover it: behind a thick cloud no disc, only a little glow; at a thin edge it shines through) */
+  const su=ctx.skyMesh&&ctx.skyMesh.material&&ctx.skyMesh.material.userData.skyU;
+  const U={uC:{value:new THREE.Color(0xfff3d0)},uRay:{value:M.rays||0},uT:{value:0},uSd:{value:(M.azDeg||0)*0.1+3.0},
+    uPano:su?su.uPano:{value:null},uPanoOn:su?su.uPanoOn:{value:0},uPanoCov:su?su.uPanoCov:{value:1},uPanoLin:su?su.uPanoLin:{value:0},uSunD:su?su.uSun:{value:new THREE.Vector3(0,1,0)}};
   const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
-    vertexShader:"varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-    fragmentShader:`varying vec2 vUv; uniform vec3 uC; uniform float uRay; uniform float uT; uniform float uSd;
+    vertexShader:"varying vec2 vUv; varying vec3 vD; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vD=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }",
+    fragmentShader:`varying vec2 vUv; varying vec3 vD; uniform vec3 uC; uniform float uRay; uniform float uT; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform float uPanoLin; uniform vec3 uSunD;
 ${NOISE}
 void main(){ vec2 p=vUv-0.5; float r=length(p)*2.0, a=atan(p.y,p.x);
   float disc=smoothstep(0.020,0.011,r)*2.2, cor=0.55*exp(-r*30.0)+0.16*exp(-r*7.0);
   float s=0.62*vn(vec2(a*6.0+uSd,uT*0.008))+0.38*vn(vec2(a*17.0+uSd*2.0,uT*0.011+5.0));
   float ray=uRay*pow(clamp(s*1.35-0.18,0.0,1.0),2.6)*exp(-r*2.9)*smoothstep(0.012,0.12,r)*0.75;
-  vec3 c=uC*(disc+cor+ray);
+  float see=1.0; if(uPanoOn>0.5){ vec3 d=normalize(vD); float el=max(d.y,0.0), u=fract((atan(d.x,d.z)-atan(uSunD.x,uSunD.z))*0.15915494+0.5), v=pow(min(el*0.63661977,1.0),0.6);
+    float ae=texture2D(uPano,vec2(u,1.0-v)).a; see=1.0-mix(smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),ae),smoothstep(0.0,1.0,clamp(ae*1.06-0.02,0.0,1.0))*uPanoCov,uPanoLin); }
+  vec3 c=uC*(disc*see*see*see+cor*(0.22+0.78*see*see)+ray*(0.45+0.55*see));
   gl_FragColor=vec4(c,1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`});
-  sm.material=m; sm.scale.set(1800,1800,1);
-  if(!stillWorld()){ let t0=-1; sm.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }; }
+  sm.material=m; sm.scale.set(1800,1800,1); sm.frustumCulled=false;
+  const still=stillWorld(), D=new THREE.Vector3(); let t0=-1;
+  sm.onBeforeRender=(r,sc,cam)=>{ if(!still){ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }
+    D.copy(U.uSunD.value).normalize(); sm.position.copy(cam.position).addScaledVector(D,2300); sm.lookAt(cam.position); sm.updateMatrixWorld(); };
 }

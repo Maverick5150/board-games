@@ -12,8 +12,8 @@ function rng(seed){ let t=seed>>>0; return ()=>{ t=(t+0x6D2B79F5)>>>0; let x=Mat
 /* smooth noise on a lattice of p x p cells that wraps, added to h (amp: its height) */
 function lattice(h,W,p,amp,rnd){ const T=new Float32Array(p*p); for(let k=0;k<T.length;k++) T[k]=rnd()-0.5; const X=new Int32Array(W), X1=new Int32Array(W), U=new Float32Array(W); for(let i=0;i<W;i++){ const x=i/W*p, a=x|0, f=x-a; X[i]=a%p; X1[i]=(a+1)%p; U[i]=f*f*(3-2*f); }
   for(let j=0;j<W;j++){ const r0=X[j]*p, r1=X1[j]*p, v=U[j], o=j*W; for(let i=0;i<W;i++){ const a=T[r0+X[i]], c=T[r0+X1[i]], d=T[r1+X[i]], e=T[r1+X1[i]], u=U[i], q=a+(c-a)*u, s=d+(e-d)*u; h[o+i]+=amp*(q+(s-q)*v); } } }
-const K0={seed:31337,groups:1.15,singles:1.15,crumbs:1.7,size:1.25,hi:1.3,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.12,ao:1.0,shadow:1.0,tone:0.10,base:0.85,ct:1.05,cr:0.40,crt:0.95,enc:3.0,fl:0.25};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees)
-   (the fresh eyes, round 4: the clods were PALE FLAKES on dark ground, 2 - 3 times its colour: wood chips. Now the same soil, a little paler on top (1.05 - 1.45 of 0.85), taller, the lamp's side lit and a long shadow behind:
+const K0={seed:31337,groups:1.15,singles:1.15,crumbs:1.7,size:1.25,hi:1.4,slabs:0.3,lx:-0.908,lz:0.419,elev:0.785,amb:0.10,ao:1.0,shadow:1.0,tone:0.10,base:0.80,ct:1.15,cr:0.55,crt:1.0,enc:3.0,fl:0.25};   /* (lx, lz, elev: toward a stadium's key lamp, r3d-key.js stadiumSun: from -x, +z, 45 degrees)
+   (the fresh eyes, round 4: the clods were PALE FLAKES on dark ground, 2 - 3 times its colour: wood chips. Now the same soil, a little paler on top (1.15 - 1.70 of 0.80), taller, the lamp's side lit and a long shadow behind:
    the light carries the shape, and twice the crumbs of 1 - 2 cm lie between) */
 export function clodField(W,L,o){ const it=clodFieldSteps(W,L,o); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 /* [live] the same in steps (a generator: each yield is a point where the page may be handed back to the browser while a world is being prepared) */
@@ -63,8 +63,10 @@ export function* clodFieldSteps(W,L,o){
       let occ=0; for(let q=0;q<8;q++){ let mx=0; for(let s=0;s<nAR;s++){ const i=q*nAR+s, hh=(at(x+AX[i],y+AY[i])-h0)*AD[i]; if(hh>mx) mx=hh; } occ+=mx<1.111?mx*0.9:1; }
       const ao=1-P.ao*0.9*Math.pow(occ/8,0.8);
       B[k]=T[k]*(P.amb*sky*ao+(1-P.amb)*lam*(1-P.shadow+P.shadow*sh)*(0.35+0.65*ao)); SH[k]=sh; } }
+  yield "clods:middle";
   /* the soil's own colour at the floor's MIDDLE, not its mean: the crowns may go to enc times it */
   const srt=Float32Array.from(B).sort(), med=srt[N>>1]||1e-3, ke=1/(med*P.enc);
+  yield "clods:pack";
   for(let y=0;y<W;y++){ const yc=y*W; for(let x=0;x<W;x++){ const k=yc+x, p=k*4, gx=(at(x+1,y)-at(x-1,y))*i2m, gy=(at(x,y+1)-at(x,y-1))*i2m, b=B[k]*ke;
       out[p]=b>=1?255:b<=0?0:Math.round(b*255); out[p+1]=Math.round(Math.min(1,Math.max(0,0.5+gx*0.5))*255); out[p+2]=Math.round(Math.min(1,Math.max(0,0.5+gy*0.5))*255); out[p+3]=Math.round(Math.min(1,Math.max(C[k],0.75*(1-SH[k])))*255); } }
   return out;
