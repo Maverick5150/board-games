@@ -50,3 +50,23 @@ vec2 mxGlowAt(float rc){ return rc>1.5?sign(position.xy)*0.5:position.xy*rc; }`;
 const _vs=new THREE.Vector2();
 export function glowFrame(m){ const ob=m.onBeforeRender; m.onBeforeRender=function(r,s,c,g,mt){ const u=mt.uniforms; if(u&&u.uExp){ u.uExp.value=r.toneMappingExposure; r.getDrawingBufferSize(_vs); u.uVH.value=_vs.y; u.uCut.value=m.userData.cutOn&&!cullOff()?1:0; } if(ob) ob.apply(this,arguments); }; return m; }
 
+/* ---- THE GROUND NEAR FIRST (the outdoor land, r3d-out-meadow.js landMesh: one mesh of 24k triangles with the dearest shader of the frame). Its triangles were drawn in rows across the
+   venue: from half the cameras the far hills first and the near ground over them, a pixel of ground shaded two and three times. Now they are drawn in order of their distance from the
+   lens: the near ground hides the far, and the depth test skips it before its shader runs. The order is made again (a counting sort into 512 rings, nothing allocated) whenever the
+   lens has gone 20 m from where the last one was made: a cut, a ride along the lap. Only the order of drawing changes; the picture is the same (measured: mx-2025 round 7 at 14 s,
+   a fifth of all the paint of the frame). The shadow map's camera does not reorder it. ---- */
+export function eyeOrder(mesh){ const g=mesh.geometry, I=g.index; if(!I||!g.attributes.position) return mesh;
+  const A=I.array, nT=(A.length/3)|0, src=A.slice(), key=new Uint16Array(nT), NB=512, cnt=new Uint32Array(NB+1), at=new THREE.Vector3(1e9,0,0); let cen=null, on=false;
+  const ob=mesh.onBeforeRender;
+  mesh.onBeforeRender=function(r,s,cam){
+    if(cam&&cam.isPerspectiveCamera){ const e=cam.matrixWorld.elements, x=e[12], y=e[13], z=e[14];
+      if(cullOff()){ if(on){ A.set(src); I.needsUpdate=true; on=false; at.set(1e9,0,0); } }
+      else if(!on||(x-at.x)*(x-at.x)+(y-at.y)*(y-at.y)+(z-at.z)*(z-at.z)>400){
+        if(!cen){ const P=g.attributes.position.array, m=mesh.matrixWorld.elements; cen=new Float32Array(nT*3);   /* (each triangle's middle in the world, once) */
+          for(let t=0;t<nT;t++){ let px=0, py=0, pz=0; for(let k=0;k<3;k++){ const v=src[t*3+k]*3; px+=P[v]; py+=P[v+1]; pz+=P[v+2]; } px/=3; py/=3; pz/=3; cen[t*3]=m[0]*px+m[4]*py+m[8]*pz+m[12]; cen[t*3+1]=m[1]*px+m[5]*py+m[9]*pz+m[13]; cen[t*3+2]=m[2]*px+m[6]*py+m[10]*pz+m[14]; } }
+        cnt.fill(0); for(let t=0;t<nT;t++){ const dx=cen[t*3]-x, dy=cen[t*3+1]-y, dz=cen[t*3+2]-z; let b=Math.sqrt(Math.sqrt(dx*dx+dy*dy+dz*dz))*8; b=b>NB-1?NB-1:b|0; key[t]=b; cnt[b+1]++; }   /* (rings finer near the lens: 0.8 m at 10 m, 8 m at 1 km) */
+        for(let b=0;b<NB;b++) cnt[b+1]+=cnt[b];
+        for(let t=0;t<nT;t++){ const p=cnt[key[t]]++*3; A[p]=src[t*3]; A[p+1]=src[t*3+1]; A[p+2]=src[t*3+2]; }
+        I.needsUpdate=true; on=true; at.set(x,y,z); } }
+    if(ob) ob.apply(this,arguments); };
+  return mesh; }

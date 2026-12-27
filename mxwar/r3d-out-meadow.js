@@ -5,6 +5,7 @@ import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,rngf,getAniso} from "./r3d-util.js"
 import {soilTiles} from "./r3d-track.js";   /* number 30 D: the same loose dirt beside the track as on its edge */
 import {patch as landPatch,groves as landGroves} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields (r3d-land.js) */
 import {CO,PI,TAU,lum,sat,mul,v3of,hashS,inPoly,sheetOf} from "./r3d-out-base.js";
+import {eyeOrder} from "./r3d-cull.js";   /* the Fire TV budget: the ground drawn near first */
 /* ---------------- the trees and bushes ---------------- */
 export const KIND=/* (tree-atlas.js adds the other pictures of every kind) */(g=>g.MXWar&&g.MXWar.TreeAtlas&&g.MXWar.TreeAtlas.extend?g.MXWar.TreeAtlas.extend:x=>x)(typeof window!=="undefined"?window:globalThis)({ "douglas-fir":{v:["douglas-fir-1","douglas-fir-2"],con:1,t:[1.04,0.92,0.9]}, "white-pine":{v:["white-pine-1","white-pine-2"],con:0.8,t:[1.04,0.95,0.88]}, loblolly:{v:["loblolly-1","loblolly-2"],con:0.5,t:[1.06,0.92,0.76]},
   maple:{v:["maple-1","maple-2"],t:[0.98,0.96,0.95]}, oak:{v:["oak-1","oak-2"],t:[0.98,0.94,0.9]}, "live-oak":{v:["live-oak-1","live-oak-2"],t:[1.12,1.02,0.86]}, birch:{v:["birch-1"],t:[1,1,0.95]}, cottonwood:{v:["cottonwood-1"],t:[1,1,0.95]},
@@ -175,7 +176,7 @@ float mxvn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(m
         float lit=clamp(0.78-0.30*dot(dv,uSun2)+0.18*(h.w-0.5),0.35,1.25); vec3 bc=uScrC*(0.7+0.8*h.z)*lit*mix(vec3(1.0),vec3(1.12,1.0,0.82),h.w*0.7); float shd=(1.0-smoothstep(0.7,1.3,length(dv+uSun2*0.75)))*0.40*(1.0-bl);
         float a=near*far2*open; c=mix(c*(1.0-shd*a),bc,bl*a*0.92); } } }
   diffuseColor.rgb*=c*mix(uShd,vec3(1.0),li); }`); };
-  m.customProgramCacheKey=()=>"mx-land31"; const me=new THREE.Mesh(g,m); me.name="land"; me.receiveShadow=true; g.addEventListener("dispose",()=>{ gm.tex.dispose(); gm.fine.dispose(); }); return me; }
+  m.customProgramCacheKey=()=>"mx-land31"; const me=new THREE.Mesh(g,m); me.name="land"; me.receiveShadow=true; g.addEventListener("dispose",()=>{ gm.tex.dispose(); gm.fine.dispose(); }); return eyeOrder(me); }   /* (the Fire TV budget, r3d-cull.js: drawn near first) */
 const VS_WATER="varying vec3 vW; varying vec2 vUv; varying vec3 vT; varying float vCut;\n#include <common>\n#include <fog_pars_vertex>\nvoid main(){ vec4 mvPosition=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mvPosition; vW=position;\n#include <fog_vertex>\n}";
 export function waterMesh(SI,L,V,sky,lo){ const P=[]; for(const w2 of SI.water){ const ys=[]; for(let i=0;i<40;i++){ const x=w2.x0+(w2.x1-w2.x0)*((i*0.618)%1), z=w2.z0+(w2.z1-w2.z0)*((i*0.387)%1); if(inPoly(w2,x,z)) ys.push(SI.h(x,z)); } ys.sort((a,b)=>a-b); const y=(ys.length?ys[ys.length>>1]:SI.h((w2.x0+w2.x1)/2,(w2.z0+w2.z1)/2))+0.06; let c=w2.p.map(p=>new THREE.Vector2(p[0],p[1])); THREE.ShapeUtils.triangulateShape(c,[]).forEach(t=>t.forEach(i=>P.push(c[i].x,y,c[i].y))); }
   if(!P.length) return null; const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.computeBoundingSphere(); const body=mul(mixc(lin(V.d[0]),lin("#4a5a40"),0.5),0.5);
