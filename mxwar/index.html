@@ -1145,6 +1145,19 @@
     html:not([data-tv]) .mx-hero{padding-top:5.5rem}
     html:not([data-tv]) .mx-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
   }
+
+  /* ================= the audit pass (solo screens) ================= */
+  /* no drawings behind the menus: no cards, no dice, no wheels (the background is the dark stage and its light, nothing else) */
+  .bg-motifs{display:none !important}
+  /* TV: nothing under 15 px at 960x540 (1rem = 12px there): the type scale starts at 15px */
+  html[data-tv]{--fs-micro:1.25rem; --fs-xs:1.25rem; --fs-sm:1.3125rem; --fs-md:1.375rem; --fs-lg:1.5rem; --fs-xl:1.75rem; --fs-2xl:2.125rem; --fs-3xl:2.75rem; --fs-4xl:3.5rem}
+  /* TV start page: ONE screen, no scrolling. Left: the picture, series and year. Right: your rider, Start, Settings, Back */
+  html[data-tv] .mx-setup{grid-template-columns:minmax(0,31rem) minmax(0,33rem); column-gap:2.5rem; padding-bottom:1rem}
+  html[data-tv] .mx-hero{margin:.75rem 0 0; padding-top:6rem; min-height:0} html[data-tv] .mx-hero .bg-hero__layer{bottom:0; height:auto; aspect-ratio:auto; background-size:100% 100%,cover; background-position:0 0,50% 30%} html[data-tv] .mx-hero .bg-hero__body{gap:.25rem; padding:0 .75rem .5rem}
+  html[data-tv] .mx-hero .bg-eyebrow{display:none} html[data-tv] .mx-hero .bg-hero__title{font-size:var(--fs-3xl)} html[data-tv] .mx-hero .bg-hero__pitch{font-size:var(--fs-sm)}
+  html[data-tv] .mx-sec--names{order:0} html[data-tv] .mx-col--b .mx-sec--names .bg-section{margin-top:.75rem}
+  html[data-tv] .mx-dock{padding-top:1rem} html[data-tv] .mx-set{margin-top:1rem} html[data-tv] .mx-back{margin-top:1rem}
+  html[data-tv] #seriesSeg{gap:.35rem} html[data-tv] #seriesSeg button{padding-inline:.25rem; white-space:nowrap} html[data-tv] .bg-topbar__name{line-height:1.2} html[data-tv] #barEyebrow{line-height:1.3}
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
@@ -1175,9 +1188,9 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="bg-hero__layer is-on"></div>
         <div class="bg-hero__shade"></div>
         <div class="bg-hero__body">
-          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Gate drop · holeshot · war</span>
+          <span class="bg-eyebrow bg-eyebrow--accent" data-stage-text="strong">Gate drop · holeshot · checkered flag</span>
           <h1 class="bg-hero__title" id="setupTitle" data-stage-text>Motocross War</h1>
-          <p class="bg-hero__pitch" data-stage-text>Race a real season against the real pros of that year.</p>
+          <p class="bg-hero__pitch" data-stage-text>Race a real season against the real pros.</p>
         </div>
       </section>
       <section class="mx-sec mx-sec--series" aria-labelledby="seriesHead">
@@ -1187,12 +1200,12 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div class="bg-seg bg-seg--text" id="oneSeg" role="group" aria-label="The whole season or one race" style="margin-top:.75rem"><button type="button" data-one="0" aria-pressed="true">Whole season</button><button type="button" data-one="1" aria-pressed="false">One race</button></div>
         <button class="mx-scard bg-focus" id="roundCard" type="button" aria-haspopup="dialog" hidden style="margin-top:.75rem"></button>
       </section>
+    </div>
+    <div class="mx-col mx-col--b">
       <section class="mx-sec mx-sec--names" aria-labelledby="namesHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="namesHead" data-stage-text>Your rider</h2></div>
         <div class="bg-card mx-namecard" id="nameCard"><p class="bg-names-note" id="namesNote">Your name is kept on this device for every game. Pick your team and a free number for the season; the pros race as themselves.</p></div>
       </section>
-    </div>
-    <div class="mx-col mx-col--b">
       <!-- THE SETTINGS IN ONE DROP-DOWN (the CEO, 2026-12-26: "There's too many settings on there ... organized in like maybe a drop-down screen"): picture, season, your rider and Start stay on the page, everything else is
            in five groups, one open at a time (mxwar/setbox.js). In a season (the Menu) the list of groups is open at once. -->
       <section class="mx-set" id="setBox">
