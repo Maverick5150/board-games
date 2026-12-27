@@ -7,6 +7,7 @@
    is r3d-track.js (buildWorld calls trackMaterial() and addTrack() there). Draw calls are kept low: the stands, the crowd, the lights'
    glow (one instanced mesh), the trees (two), the gate pads (one), the flaggers.
    Moved out of the old one-file r3d-world.js byte for byte (the file split: no visual change). */
+import {feathersUp} from "./r3d-era-looks.js";   /* (feather flags from 2000) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,fbm,pfbm,canvas,tex,rngf,merge,paint,xf,clear,getAniso} from "./r3d-util.js";
@@ -17,9 +18,11 @@ import {dress,outdoorSteps} from "./r3d-outdoor.js";
 import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
 import {createCrew} from "./r3d-crew.js";
 import {createSite} from "./r3d-site.js";
+import {FOLD as FLAG_FOLD,DIM_UNLIT as FLAG_DIMU,TONE as FLAG_TONE} from "./r3d-flags.js";   /* round 12: the cloth of a flag (three soft folds) */
 import {gateSteel} from "./r3d-gatesteel.js";
 import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
 import {speedwayStands} from "./r3d-stadium-speedway.js";   /* package 11: the speedway's grandstand */
+import {stadiumPits} from "./r3d-paddock.js";   /* 2026-12-27: the teams' paddock on the speedway's infield (r3d-paddock.js) */
 import {moodOf} from "./r3d-mood.js"; import {moodSky} from "./r3d-sky.js";   /* light and air team: the day of the round, the dusk sky over a stadium */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course, PI=Math.PI;
@@ -72,8 +75,8 @@ function glowTex(){
   x.fillStyle=g; x.fillRect(0,0,64,64); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
 }
 function checkerTex(){
-  const c=canvas(64,16), x=c.getContext("2d"); for(let i=0;i<16;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?"#111114":"#f4f1e8"; x.fillRect(i*4,j*4,4,4); }
-  const t=tex(c,true); t.magFilter=THREE.NearestFilter; return t;
+  const c=canvas(256,64), x=c.getContext("2d"); for(let i=0;i<16;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?"#111114":"#f4f1e8"; x.fillRect(i*16,j*16,16,16); }
+  const t=tex(c,true); t.anisotropy=Math.max(4,t.anisotropy); return t;   /* (crystal clear surfaces: 16 px a square, filtered: the line's squares kept straight edges without the stair steps that crawled) */
 }
 
 /* (the starting pad's dirt maps are cached by r3d-track.js padMaps) */
@@ -92,15 +95,17 @@ function bannerQuad(w,h,rect,face){ const g=new THREE.PlaneGeometry(w,h,Math.max
 const HIDF={value:0};
 function propsMesh(parts){ const t=propsTex(), m=new THREE.MeshBasicMaterial({map:t,vertexColors:true,side:THREE.DoubleSide}); m.userData.keepMaps=true;
   parts=parts.map(g=>{ const n=g.attributes.position.count, c=g.userData.cl, d=g.userData.dir||[1,0], N=new Float32Array(n*3), fk=g.userData.fk||0; if(fk) for(let i=0;i<n;i++) N[i*3+1]=fk; if(c) for(let i=0;i<n;i++){ N[i*3]=d[0]*c[i]; N[i*3+2]=d[1]*c[i]; } g.setAttribute("normal",new THREE.BufferAttribute(N,3)); return g; });
-  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,WIND); sh.uniforms.uHid=HIDF; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uHid;\n"+GLSL_WIND).replace("#include <begin_vertex>",`#include <begin_vertex>
-{ float w=length(normal.xz); if(w>0.001){ vec2 nn=normal.xz/w, wp=(modelMatrix*vec4(position,1.0)).xz; float a1=position.z*0.9+position.x*0.9, g=gustAt(wp), ph=uT*2.6+a1*1.15+position.y*0.9, p2=uT*(7.0+5.0*g)+a1*2.3-position.y*1.4;
-  transformed.xz+=nn*w*(0.19*sin(ph)+0.07*sin(p2)+g*(0.20+0.26*sin(p2*1.35))); vColor.rgb*=1.0+w*(0.16*cos(ph)+(0.10+0.22*g)*cos(p2)); }
+  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,WIND); sh.uniforms.uHid=HIDF; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vFf;").replace("#include <color_fragment>","#include <color_fragment>\nif(vFf>0.5){ "+FLAG_TONE+" }");
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uHid; varying float vFf;\n"+GLSL_WIND+FLAG_FOLD).replace("#include <begin_vertex>",`#include <begin_vertex>
+vFf=step(0.5,normal.y); { float w=length(normal.xz); if(w>0.001){ vec2 nn=normal.xz/w, wp=(modelMatrix*vec4(position,1.0)).xz; float a1=position.z*0.9+position.x*0.9, g=gustAt(wp), ph=uT*2.6+a1*1.15+position.y*0.9, p2=uT*(7.0+5.0*g)+a1*2.3-position.y*1.4;
+  if(normal.y>0.5){ vec3 fo=mxFold(w/1.5,uT,normal.y*2.39+position.y*0.45,g); transformed.xz+=nn*(fo.x*0.78+0.05*w*sin(ph)); transformed.y+=fo.y*0.78; vColor.rgb*=fo.z; }   /* (round 12: a feather flag's cloth: r3d-flags.js) */
+  else { transformed.xz+=nn*w*(0.19*sin(ph)+0.07*sin(p2)+g*(0.20+0.26*sin(p2*1.35))); vColor.rgb*=1.0+w*(0.16*cos(ph)+(0.10+0.22*g)*cos(p2)); } }
   if(normal.y>0.5&&mod(floor(uHid/exp2(floor(normal.y-0.5))+0.001),2.0)>0.5) transformed=vec3(0.0,-900.0,0.0); }`); }; m.customProgramCacheKey=()=>"mx-props-cloth";
   return new THREE.Mesh(merge(parts),m); }
 /* tall feather flags on the floor beside the lanes (the four tall banners' art; the finish arch's mesh draws them): a bent pole, the cloth held along it. They stand where nobody rides and no lens is blocked for long */
-function featherFlags(C,f,lat0,ground,signs,lo){ const Co=CO(), o={}, out=[], put=[]; out.at=put; const F=C.layout&&C.layout.floor, steel=lin("#2c2f3a"), ct=Math.cos(f.th), st=Math.sin(f.th), want=lo?6:9; if(!ground||C.kind==="outdoor") return out;
+function featherFlags(C,f,lat0,ground,signs,lo,yr){ const Co=CO(), o={}, out=[], put=[]; out.at=put; const F=C.layout&&C.layout.floor, steel=lin("#2c2f3a"), ct=Math.cos(f.th), st=Math.sin(f.th), want=lo?6:9; if(!ground||C.kind==="outdoor"||!feathersUp(yr)) return out;
   for(let q=0;q<want*3&&put.length<want;q++){ const s=C.L*((q+0.62)/(want*3)), fr=Co.frame(C,s,o); for(const sd of [1,-1]){ const lat=sd*(fr.hw+2.1), x=fr.x-Math.sin(fr.th)*lat, z=fr.z+Math.cos(fr.th)*lat; if(F&&(x<F[0]+1||x>F[1]-1||z<F[2]+1||z>F[3]-1)) continue; const g=ground(x,z); if(-g.in<1.7||C.exit&&C.exit.near(x,z)<4.5||put.some(p=>Math.hypot(p[0]-x,p[1]-z)<15)||Math.hypot(x-f.x,z-f.z)<9) continue; put.push([x,z,g.y,fr.th]); break; } }
-  put.forEach((p,k)=>{ const H=3.5, W=0.78, nx=2, ny=5, pg=steelPart(new THREE.CylinderGeometry(0.02,0.03,H,3,1,true),steel); xf(pg,0,H/2,0); const cg=new THREE.PlaneGeometry(W,H-0.5,nx,ny), P=cg.attributes.position, uv=cg.attributes.uv, r=propsUV(PROPS.ban[k%4]), cl=[], c=new Float32Array(P.count*3).fill(1.15);
+  put.forEach((p,k)=>{ const H=3.5, W=0.78, nx=lo?6:8, ny=5, pg=steelPart(new THREE.CylinderGeometry(0.02,0.03,H,3,1,true),steel); xf(pg,0,H/2,0); const cg=new THREE.PlaneGeometry(W,H-0.5,nx,ny), P=cg.attributes.position, uv=cg.attributes.uv, r=propsUV(PROPS.ban[k%4]), cl=[], c=new Float32Array(P.count*3).fill(1.15*FLAG_DIMU);
     for(let i=0;i<P.count;i++){ const u=P.getX(i)/W+0.5, v=P.getY(i)/(H-0.5)+0.5, cut=u*Math.max(0,0.30-v)*1.6; P.setXYZ(i,u*W*(0.72+0.28*Math.sin(v*PI)),0.45+v*(H-0.5)+cut,0); uv.setXY(i,r[0]+(r[2]-r[0])*u,r[1]+(r[3]-r[1])*v); cl.push(u*1.5); } cg.setAttribute("color",new THREE.BufferAttribute(c,3));
     const a=p[3]+PI/2, dx=p[0]-f.x, dz=p[1]-f.z, lx=dx*ct+dz*st, lz=-dx*st+dz*ct, ry=-(a-f.th); xf(pg,lx,p[2]-(f.y||0),lz,0,ry,0); xf(cg,lx,p[2]-(f.y||0),lz,0,ry,0); cg.userData.cl=cl; cg.userData.dir=[Math.sin(ry),Math.cos(ry)]; pg.userData.fk=cg.userData.fk=k+1; out.push(pg,cg); if(signs) signs.push({x:p[0],z:p[1],hw:0.4,tx:Math.cos(a),tz:Math.sin(a),h:3.4}); }); return out; }   /* the props texture is shared: never freed with a gate or a world */
 /* a truss: two chords, struts and zig-zag braces, along z from -len/2 to len/2 */
@@ -109,7 +114,8 @@ const thin=(w,h,d)=>LOQ?new THREE.PlaneGeometry(d,h).rotateY(Math.PI/2):new THRE
 function trussParts(len,y,x,steel,lamp,nLamps){ const P=[], cs=0.5, st=1.2;
   P.push(xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y+cs/2,0), xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y-cs/2,0));
   const nn=Math.max(2,Math.round(len/st)); for(let i=0;i<=nn;i++){ const z=-len/2+len*i/nn; P.push(xf(steelPart(thin(0.08,cs,0.08),steel),x,y,z)); if(i<nn){ const zc=z+len/nn/2, L=Math.hypot(cs,len/nn), a=Math.atan2(len/nn,cs); P.push(xf(steelPart(thin(0.06,L,0.06),steel,0.9),x,y,zc,a*(i%2?1:-1)+0,0,0)); } }
-  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps; P.push(xf(lampPart(thin(0.28,0.2,0.28),lamp),x+0.12,y-cs/2-0.18,z)); }
+  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps, sd=i%2?1:-1;   /* (the audit of the start: a lamp is a dark can hung under the truss, its glass turned down and a little to one side, a white sheet of paper by day and by night before) */
+    P.push(xf(steelPart(new THREE.CylinderGeometry(0.09,0.15,0.26,6,1,true),steel,0.8),x+0.02*sd,y-cs/2-0.22,z,0,0,0.5*sd), xf(lampPart(new THREE.CircleGeometry(0.135,6).rotateX(Math.PI/2),lamp),x+0.082*sd,y-cs/2-0.33,z,0,0,0.5*sd)); }
   return P; }
 
 /* ---------------- the starting gate: a long beam, one pad per rider slot, the concrete pad behind it ---------------- */
@@ -120,6 +126,7 @@ function gateBuild(C,look,n,year){
   const GR=Co.gateRows(n,f.hw||8), th=f.th, slots=GR.per, pad=GR.P, gw=slots*pad;
   const GS=gateSteel({THREE:THREE,util:{lin:lin,xf:xf,merge:merge,paint:paint,canvas:canvas,tex:tex},steelPart:steelPart,slots:slots,pad:pad,gw:gw,year:year});   /* (r3d-gatesteel.js: the hinged plates or the rubber band, the starter's stand, the 30-second board) */
   /* the concrete pad behind the gate */
+  if(!(C.S&&C.S.n)){   /* (only where the start has no road of its own: else the strip's soil runs on behind the gate: r3d-track.js startMesh) */
   /* the packed starting pad behind the gate: hard dirt with the floor's grain (polish: it was a flat brown slab from above) */
   const sk=look.soil||"stadium-dirt", pm=padMaps(sk);   /* drawn once per soil (the gate is rebuilt every race) */
   const Sp=look.trk?[look.trk[1],look.trk[0],look.trk[2]]:SOIL[look.soil]||SOIL["stadium-dirt"], pc=mixc(lin(Sp[0]),lin(Sp[2]),0.35);
@@ -128,19 +135,22 @@ function gateBuild(C,look,n,year){
   if(!look.edge){ /* (the audit of the start: in a stadium the pad was a dark rectangle with hard edges under the riders: its rim now fades out into the floor's dirt) */ const P=pg.attributes.position, c=new Float32Array(P.count*4); for(let i=0;i<P.count;i++){ const ex=Math.max(0,(Math.abs(P.getX(i))-(2.1-1.5))/1.5), ey=Math.max(0,(Math.abs(P.getY(i))-((gw+1)/2-1.6))/1.6), k=sstep(0,1,Math.max(ex,ey)*0.97); c[i*4]=c[i*4+1]=c[i*4+2]=1; c[i*4+3]=1-k; } pg.setAttribute("color",new THREE.BufferAttribute(c,4)); }
   const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:true,transparent:!look.edge,depthWrite:!!look.edge,polygonOffset:!look.edge,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
-  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc);
+  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc); }
   if(GS.plates) grp.add(GS.plates); if(GS.board) grp.add(GS.board);
   /* the gate's steel: two end posts, a truss over the whole gate with a MOTOCROSS WAR START banner hung under it (both faces), lamps along it; one draw call */
-  { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], span=gw+2.2, parts=[];
+  { const steel=lin("#2c2f3a"), lamp=C.kind==="stadium"&&look.night!==false?[4.2,3.9,3.3]:[0.42,0.44,0.46], span=gw+2.2, parts=[];
     for(const sd of [-1,1]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.34,7.2,0.34),steel),-0.35,3.6,sd*(span/2)), xf(steelPart(new THREE.BoxGeometry(0.9,0.12,0.9),steel,0.8),-0.35,0.06,sd*(span/2)));
     parts.push.apply(parts,trussParts(span,6.9,-0.35,steel,lamp,Math.max(6,Math.round(span/1.6))));
     /* (the audit: the banner was 19 m x 1.8 m, a pixelated red wall that hung into every picture from behind; it is now the width of the art's own proportion, about a third of the gate, and hangs close under the truss) */
     const bw=Math.min(span-0.6,Math.max(5,Math.min(9.5,span*0.24))), bh=bw*96/1024*1.12, bq1=bannerQuad(bw,bh,PROPS.gate,1), bq2=bannerQuad(bw,bh,PROPS.gate,-1); xf(bq1,-0.2,6.62-bh/2,0); xf(bq2,-0.5,6.62-bh/2,0); parts.push(bq1,bq2); parts.push.apply(parts,GS.statics);
     steelMesh=propsMesh(parts); grp.add(steelMesh); }
+  /* (the audit of the start: the front wheels stood 0.9 m behind the gate; the drawn gate comes to the wheels, the course and the race know nothing of it) */
+  f.x+=Math.cos(th)*GS.shift; f.z+=Math.sin(th)*GS.shift;
   grp.position.set(f.x,(f.y||0)+0.01,f.z); grp.rotation.y=-th;
   const state={grp:grp,pads:GS.plates,board:GS.stage,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
-  state.set=GS.set;   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
+  state.made={ht:GS.ht,shift:GS.shift}; state.set=function(a){ GS.set(a); if(state.sh) state.sh(a); };   /* (state.sh: the gate's shadow on the strip goes down with it: r3d-track.js) */   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
+  state.fall=GS.fall?function(t,rs,RST,g){ const a=GS.fall(t,rs,RST,g); if(state.sh) state.sh(a); return a; }:null;   /* (the gate team: the frames fall on the race clock, each onto its rider's tyre: r3d-gatesteel.js) */
   state.set(0);
   return state;
 }
@@ -167,7 +177,7 @@ function finishBuild(C,look,ground,signs,lo){
     for(const zz of [zi,zo]){ for(const cx of [-0.155,0.155]) for(const cz of [-0.155,0.155]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.05,7.6,0.05),steel),cx,3.8,zz+cz));   /* (a lattice of four 5 cm tubes, not a solid 36 cm box: a lens close to it sees the arch through it, no black pillar) */
       parts.push(xf(steelPart(new THREE.BoxGeometry(1.0,0.12,1.0),steel,0.8),0,0.06,zz)); }
     const nPre=parts.length; parts.push.apply(parts,trussParts(span+0.4,7.3,0,steel,lamp,Math.max(5,Math.round(span/1.6)))); parts.forEach((p,i)=>{ if(i>=nPre) p.translate(0,0,zc); });
-    const bq1=bannerQuad(span-0.2,1.15,PROPS.finish,1), bq2=bannerQuad(span-0.2,1.15,PROPS.finish,-1); xf(bq1,0.12,6.3,zc); xf(bq2,-0.12,6.3,zc); parts.push(bq1,bq2); const ff=featherFlags(C,f,lat,ground,signs,lo); parts.push.apply(parts,ff); feathers=ff.at;
+    const bq1=bannerQuad(span-0.2,1.15,PROPS.finish,1), bq2=bannerQuad(span-0.2,1.15,PROPS.finish,-1); xf(bq1,0.12,6.3,zc); xf(bq2,-0.12,6.3,zc); parts.push(bq1,bq2); const ff=featherFlags(C,f,lat,ground,signs,lo,look&&look.year); parts.push.apply(parts,ff); feathers=ff.at;
     grp.add(propsMesh(parts)); }
   grp.position.set(f.x,f.y||0,f.z); grp.rotation.y=-f.th;
   return {grp:grp,flagAt:new THREE.Vector3(f.x+Math.cos(f.th)*0.9-Math.sin(f.th)*lat,(f.y||0)+2.47,f.z+Math.sin(f.th)*0.9+Math.cos(f.th)*lat),th:f.th,side:side,lat:lat,
@@ -212,7 +222,7 @@ function speedway(C,look,q,root,ctx){
   const EX=exitPlace(C,{hf:(x,z)=>hf(x,z)-0.15});   /* number 13: the pit road the riders leave by (part of this mesh) */
   root.add(new THREE.Mesh(EX?merge([og].concat(roadParts(EX))):og,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
   /* the grandstand along the front stretch (south), with the crowd */
-  const ST=speedwayStands(THREE,root,ctx,{cx:cx,cz:cz+40,A:A,B:B,lo:!!q.lo,night:look.night!==false,year:look.year,rank:q.rank|0});   /* (package 11: the grandstand with its rows, suites, roof and lamps: r3d-stadium-speedway.js; it was one flat sheet of a crowd) */
+  const ST=speedwayStands(THREE,root,ctx,{cx:cx,cz:cz+40,A:A,B:B,lo:!!q.lo,night:look.night!==false,year:look.year,rank:q.rank|0,look:look});   /* (package 11: the grandstand with its rows, suites, roof and lamps: r3d-stadium-speedway.js; it was one flat sheet of a crowd) */
   /* the infield ground */
   const W=1500, D=900, cs=q.lo?40:24, nx=Math.ceil(W/cs), nz=Math.ceil(D/cs);
   const g=new THREE.PlaneGeometry(W,D,nx,nz); g.rotateX(-Math.PI/2); g.translate(cx,0,cz+40);
@@ -234,6 +244,7 @@ function speedway(C,look,q,root,ctx){
   for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, x=cx+Math.cos(a)*150, z=cz+Math.sin(a)*95; if(!clear(C,x,z,8)||EX&&(EX.near(x,z)<6||EX.yard(x,z))) continue; towers.push([x,z]); glows.push([x,31,z,10]); }
   const tg=paint(new THREE.CylinderGeometry(0.35,0.5,30,6),lin("#3a3c44")); tg.translate(0,15,0);
   const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
+  { const PD=stadiumPits(root,{C,look,lo:!!q.lo,rank:q.rank|0,plane:[cx,cz+40,W,D,nx,nz],geo:g,hf,free:(x,z,r)=>clear(C,x,z,r)&&!(EX&&(EX.near(x,z)<r+2||EX.yard(x,z)))&&!palms.some(p=>Math.hypot(p[0]-x,p[1]-z)<r+1.2)&&!towers.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+1.5)}); if(PD) ctx.paddock=PD; }   /* (2026-12-27: the teams' trucks, motorhomes and pop-ups on the infield, r3d-paddock.js) */
   /* stadium-style lights along the far grandstand roof */
   if(look.night!==false) ST.lamps(glows);   /* (package 11: the towers' lamps as the stadium's, with the grandstand's in one draw call) */   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */
   ctx.hf=hf;
@@ -251,12 +262,35 @@ export function buildWorld(C,look,q){ const it=buildWorldSteps(C,look,q); let r=
 /* The ring also takes the sky's own colour, a third of it at the same brightness: far woods go blue-grey in the air, they stay land (darker than the sky over them) */
 /* (sky team: the air between the rows of trees comes from the day: on a clear day a wood 100 m off keeps its dark green and every row behind it is a few hundredths paler and bluer;
    in haze and rain the air is thicker. The trees' own shader (r3d-trees.js, uHz: from x m, y m to two thirds, z at most, w its shade) is kept; only y and z come from the mood: tair = [y, z]) */
-function treeAir(root,look){ const T=moodOf(look).tair; if(!T) return; root.traverse(o=>{ const u=o.material&&o.material.uniforms&&o.material.uniforms.uHz; if(u&&u.value&&u.value.isVector4) u.value.set(u.value.x,T[0],T[1],u.value.w); }); }   /* (where the air starts and its colour stay the trees' own) */
-function keepFar(root,q,ctx){ let me=null; root.traverse(o=>{ if(o.name==="ridges"&&o.material&&o.material.map) me=o; }); const t=me&&me.material.map, im=t&&t.image; if(!im||!im.getContext) return;
+function treeAir(root,look){ const T=moodOf(look).tair, A="gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,fogColor*uHz.w,hz),fogColor,ff);"; root.traverse(o=>{ const m=o.material, u=m&&m.uniforms&&m.uniforms.uHz; if(!(u&&u.value&&u.value.isVector4)) return; if(T) u.value.set(T[2]!=null?T[2]:u.value.x,T[0],T[1],u.value.w);
+    if(m.isShaderMaterial&&!m.userData.mxAir&&m.fragmentShader.indexOf(A)>=0){ m.fragmentShader=m.fragmentShader.replace(A,A+" mxAir( gl_FragColor.rgb, vFogV, fogColor, ff );"); m.userData.mxAir=1; m.needsUpdate=true; } }); }   /* (where the air starts and its colour stay the trees team's; the sun-lit air of every place (r3d-look.js mxAir) goes into their own fog line, so a wood far off is veiled as the land round it is) */
+/* (sky team, the air of every place: the dust of the pack hangs over turn 1, the busiest corner: its middle a few metres past the end of the run to it, on the ground; 34 m across, 7 m high (r3d-look.js mxDust)) */
+function dustAt(C,ctx){ const M=(typeof window!=="undefined"?window:globalThis).MXWar, K=M&&M.Course; if(!K||!C||!(C.hsD>0)) return; try{ const D=C.hsD+6, a=K.atD(C,D,{}), f=a.onStart?K.startFrame(C,D,{}):K.frame(C,a.s,{}); if(!isFinite(f.x)||!isFinite(f.z)) return;
+  const y=ctx.hf?ctx.hf(f.x,f.z):(f.y||0); ctx.dust=[f.x,isFinite(y)?y:(f.y||0),f.z,34,7,null]; }catch(e){} }
+/* (sky team, after the lead's 133 film: the far air answers the curve as the sky does, r3d-look.js SKY_FILM: the ring of far woods and the band of haze at its foot) */
+const FAR_FILM="{ float L=max(dot(outgoingLight*uFilm.z,vec3(0.3,0.6,0.1)),1e-5); outgoingLight*=uFilm.x*pow(L,uFilm.y-1.0); }\n#include <opaque_fragment>";
+/* (the air of every place on the two that have no fog: the sky's own foot, r3d-sky.js: brighter toward the sun and lit by it, a cooler blue away from it (uFarA.x: the day's amount, r3d-look.js); sd = the sun's side, 0..1) */
+const FAR_AIR=`vec3 farAir(vec3 v,out float sd){ vec3 d=normalize((vec4(v,0.0)*viewMatrix).xyz); float mu=dot(d,normalize(uSunA)); sd=max(mu,0.0);
+  vec3 k=vec3(1.0+0.35*sd*sd*sd)+vec3(1.0,0.80,0.52)*(0.10*pow(sd,5.0)+0.30*pow(sd,40.0))*1.6; k=mix(k,vec3(0.86,0.92,1.02),smoothstep(0.1,-0.9,mu)); return mix(vec3(1.0),k,uFarA.x); }`;
+/* (the air of every place, "cloud shadows wandering over the hills": slow patches of shade drift over the far ring with the wind, 300 m to 1 km across at its distance, about 6 m/s (uFarA.y: the day's sun on them, r3d-look.js; none under a grey sky). Around the ring the noise wraps) */
+const FAR_CS=`float csh(vec2 p,float n){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); float a=mod(i.x,n), b=mod(i.x+1.0,n);
+  float h00=fract(sin(a*127.1+i.y*311.7)*43758.5453), h10=fract(sin(b*127.1+i.y*311.7)*43758.5453), h01=fract(sin(a*127.1+(i.y+1.0)*311.7)*43758.5453), h11=fract(sin(b*127.1+(i.y+1.0)*311.7)*43758.5453);
+  return mix(mix(h00,h10,f.x),mix(h01,h11,f.x),f.y); }
+float farShadow(vec2 uv){ vec2 q=vec2(uv.x*40.0+uT*0.019,uv.y*3.0); return smoothstep(0.50,0.74,0.64*csh(q,40.0)+0.36*csh(q*vec2(2.3,2.0)+vec2(5.2,1.3),92.0)); }`;
+function airFilm(root,su,ctx){ if(!su||!su.uFilm) return; root.traverse(o=>{ if(o.name!=="haze"||!o.material||o.material.isShaderMaterial) return; const m=o.material;
+  m.onBeforeCompile=sh=>{ sh.uniforms.uFilm=su.uFilm; sh.uniforms.uSunA=su.uSun; sh.uniforms.uFarA=ctx.farAir;
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vAirV;").replace("#include <project_vertex>","#include <project_vertex>\nvAirV=mvPosition.xyz;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uFilm; uniform vec3 uSunA; uniform vec4 uFarA; varying vec3 vAirV;\n"+FAR_AIR).replace("#include <opaque_fragment>","{ float sd; outgoingLight*=farAir(vAirV,sd); }\n"+FAR_FILM); };
+  m.customProgramCacheKey=()=>"mx-haze-air2"; m.needsUpdate=true; }); }
+function keepFar(root,q,ctx){ let me=null; root.traverse(o=>{ if(o.name==="ridges"&&o.material&&o.material.map) me=o; }); const t=me&&me.material.map, im=t&&t.image; if(!im) return;
   const su=ctx&&ctx.skyMesh&&ctx.skyMesh.material.userData.skyU, m=me.material;
-  if(su){ const uA={value:su.uHor.value}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir;").replace("#include <map_fragment>",
-    "#include <map_fragment>\n{ float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*(l/h)*1.04,0.45)*0.80; }"); };   /* (review 2: a pale teal wall: the far woods take the sky's blue-grey, a little darker than they were painted) */
-    m.customProgramCacheKey=()=>"mx-far-air"; m.needsUpdate=true; }
+  if(su){ const uA={value:su.uHor.value}; ctx.farAir=ctx.farAir||{value:new THREE.Vector4(0,0,0,0)}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.uniforms.uFilm=su.uFilm; sh.uniforms.uSunA=su.uSun; sh.uniforms.uFarA=ctx.farAir; sh.uniforms.uT=su.uT;
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vAirV;").replace("#include <project_vertex>","#include <project_vertex>\nvAirV=mvPosition.xyz;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir; uniform vec3 uFilm; uniform vec3 uSunA; uniform vec4 uFarA; uniform float uT; varying vec3 vAirV;\n"+FAR_AIR+"\n"+FAR_CS).replace("#include <opaque_fragment>",FAR_FILM).replace("#include <map_fragment>",
+    "#include <map_fragment>\n{ diffuseColor.rgb*=1.0-uFarA.y*farShadow(vMapUv); float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))), sd; vec3 ka=farAir(vAirV,sd); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*ka*(l/h)*1.04,0.45+0.22*uFarA.x*sd*sd*sd)*0.80; }"); if(me.userData.mxFar) me.userData.mxFar(sh); };   /* (review 2: a pale teal wall: the far woods take the sky's blue-grey, a little darker than they were painted) (horizon team: then the crowns and the crisp crests, r3d-land.js panoLook) */
+    m.customProgramCacheKey=()=>me.userData.mxFar?"mx-far-air4p":"mx-far-air4"; m.needsUpdate=true; airFilm(root,su,ctx); }
+  if(t.userData&&t.userData.mxOwn) return;   /* (horizon team, review 3: the ring brings its own crisp crests and its uneven top: smoothing it was the blur) */
+  if(!im.getContext){ if(im.data&&im.data.length===im.width*im.height*4){ roughTop(im); t.needsUpdate=true; } return; }   /* (the land team now hands the ring over as data, already at the tier's size) */
   const W=q&&q.rank>=2?4096:2048; if(im.width<=W) { try{ t.image=roughTop(im.getContext("2d").getImageData(0,0,im.width,im.height)); t.needsUpdate=true; }catch(e){} return; }
   const H=Math.max(8,Math.round(im.height*W/im.width)), c=canvas(W,H), x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,W,H);
   try{ t.image=roughTop(x.getImageData(0,0,W,H)); t.needsUpdate=true; }catch(e){ t.image=c; } }
@@ -291,12 +325,12 @@ export function* buildWorldSteps(C,look,q){
     if(sun){ const s=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ctx.glowTex,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,color:0xfff3d0}));
       s.scale.set(420,420,1); ctx.sunMesh=s; root.add(s); }
   };
-  ctx.fog=function(col,near,far){ ctx.fogC=[col,near,far]; };
+  ctx.fog=function(col,near,far,cap){ ctx.fogC=[col,near,far,cap||0]; };   /* (cap: no air brighter than this in the finished picture: the sky over a grey day's horizon) */
   yield "world:around";   /* [live] */
   let info;
   if(C.kind==="stadium"){ info=stadiumBowl(C,look,q,root,ctx); ctx.bowlY=info.bowlY; ctx.signs=info.signs; }   /* ctx.signs: the hero sign panels on the floor's edge, [{x, z, hw, tx, tz, h}] (centre, half width, the panel's direction, height);   ctx.bowlY(x, z) -> {y, d}: the height of the stands at a place (for cameras) */
   else if(!OUT) info=speedway(C,look,q,root,ctx);
-  else { info=yield* outdoorSteps(C,look,q,root,ctx); keepFar(root,q,ctx); treeAir(root,look); }
+  else { info=yield* outdoorSteps(C,look,q,root,ctx); keepFar(root,q,ctx); treeAir(root,look); dustAt(C,ctx); }
   yield "world:track";   /* [live] */
   const dirt=yield* addTrackSteps(C,look,q,root,matTrack), track=dirt.track;   /* ([live] the steps of addTrack) */   /* the track surface (r3d-track.js) joins the scene where it always did */
   if(OUT) look.light=null;   /* (the shade map was for the dirt's colours only) */

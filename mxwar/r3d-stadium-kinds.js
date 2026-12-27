@@ -7,7 +7,7 @@
      shape: bowl | shoe (one end open) | ball (a baseball park: the outfield side low, the scoreboard behind it) | track (one grandstand of a speedway, the rest open)
      tiers: 1, 2 or 3; e: how square the footprint is (6 = a rounded rectangle, 3.6 = nearly an oval); ks / kh: the depth and the height of the bowl (1 = the old default)
      cut.at: 0..1 round the bowl where the open side lies (0 = the east end) or "far" (the end furthest from the tunnel), w its width (share of the ring), from: "all" | "mid" (the upper two tiers go) | "up" (the top tier goes)
-     board: small (a scoreboard of lamps) | mid | big | hung (the video board over the floor) | halo (a ring of screen round the bowl); view: what stands behind an open side (r3d-stadium-view.js)
+     board: small (a scoreboard of lamps) | mid | big | hung (the video board over the floor) | halo (a ring of screen round the bowl) | gondola (the old Superdome's) | corner (one in every corner); view: what stands behind an open side (r3d-stadium-view.js)
    WHAT IS CERTAIN and what is not: roof kind, shape, open sides and landmarks are what the buildings are known for (the table in the project notes names the sources); the colour of seats is a best reading of public photos and where it is not sure the row says doubt:1.
    Nothing here names a sponsor or draws a logo. */
 const H=s=>s;
@@ -33,14 +33,15 @@ const T=[
   [/metrodome/i,1974,2030,{id:"metrodome",name:"Metrodome",roof:"air",tiers:2,e:4.5,seat:["#2a4f9a","#6a4a48","#5a4a6a"],board:"mid",lamps:"ring",rh:11,view:"none",doubt:1}],
   [/u\.?s\.? bank stadium/i,1974,2030,{id:"usbank",name:"U.S. Bank Stadium",roof:"glass",tiers:3,e:5,seat:["#4a2c7e","#3c3e48","#2a2c36"],board:"big",view:"window",cut:{at:"far",w:0.20,from:"mid"},lamps:"ring",rh:18,doubt:1}],
   [/hoosier|rca dome/i,1974,2030,{id:"rca",name:"RCA Dome",roof:"air",tiers:2,e:4.4,seat:["#2a4a9c","#3a548c","#2f3e66"],board:"mid",lamps:"ring",rh:13,view:"none",doubt:1}],
-  [/lucas oil/i,1974,2030,{id:"lucas",name:"Lucas Oil Stadium",roof:"slide",tiers:3,e:5.2,seat:["#2a4a8e","#3a4458","#2c3342"],board:"hung",view:"window",cut:{at:"far",w:0.20,from:"mid"},lamps:"ring",rh:20,doubt:1}],
+  [/lucas oil/i,1974,2030,{id:"lucas",name:"Lucas Oil Stadium",roof:"slide",tiers:3,e:5.2,seat:["#2a4a8e","#3a4458","#2c3342"],board:"big",view:"window",cut:{at:"far",w:0.20,from:"mid"},lamps:"ring",rh:20,doubt:1}],
   /* ---- the domes of the south and the midwest ---- */
-  [/superdome/i,1974,2030,{id:"superdome",name:"Superdome",roof:"truss",tiers:3,e:3.4,seat:["#6a2a3a","#c4a45a","#4c505c"],board:"mid",lamps:"ring",rh:30,view:"none",doubt:1}],
+  [/superdome/i,1974,2005,{id:"superdome",name:"Superdome",roof:"truss",tiers:3,e:3.4,seat:["#6a2a3a","#c4a45a","#4c505c"],board:"gondola",lamps:"ring",rh:30,view:"none",doubt:1}],   /* (the gondola of screens over the middle, 1975 to 2005) */
+  [/superdome/i,2006,2030,{id:"superdome",name:"Superdome",roof:"truss",tiers:3,e:3.4,seat:["#6a2a3a","#c4a45a","#4c505c"],board:"big",lamps:"ring",rh:30,view:"none",doubt:1}],
   [/georgia dome/i,1974,2030,{id:"gadome",name:"Georgia Dome",roof:"cable",tiers:3,e:3.8,seat:["#7a2430","#5a5e68","#3c4864"],board:"big",lamps:"ring",rh:16,view:"none",doubt:1}],
   [/mercedes-benz/i,1974,2030,{id:"merc",name:"Mercedes-Benz Stadium",roof:"petal",tiers:3,e:4.6,seat:["#8a2432","#3a3e48","#242830"],board:"halo",lamps:"ring",rh:20,view:"none",doubt:1}],
   [/trans world|edward jones|america.s center/i,1974,2030,{id:"stlouis",name:"The St. Louis dome",roof:"truss",tiers:3,e:4.6,seat:["#1f3a6e","#d0c4a0","#26324e"],board:"mid",lamps:"ring",rh:17,view:"none",doubt:1}],
   [/suncoast|tropicana/i,1974,2030,{id:"suncoast",name:"Suncoast Dome",roof:"cable",tiers:3,e:3.6,seat:["#1a6a72","#2a4a66","#3a3e48"],board:"mid",lamps:"ring",rh:15,view:"none",doubt:1}],
-  [/state farm|university of phoenix/i,1974,2030,{id:"glendale",name:"The Glendale stadium",roof:"slide",tiers:3,e:5,seat:["#7a2030","#3c3f48","#2a2d36"],board:"big",lamps:"ring",rh:19,view:"none",doubt:1}],
+  [/state farm|university of phoenix/i,1974,2030,{id:"glendale",name:"The Glendale stadium",roof:"slide",tiers:3,e:5,seat:["#7a2030","#3c3f48","#2a2d36"],board:"big",lamps:"ring",rh:19,view:"none",doubt:1,dim:0.55,few:5}],
   [/at&t stadium|cowboys stadium/i,1974,2030,{id:"att",name:"The Arlington stadium",roof:"slide",tiers:3,e:5.2,seat:["#2c466e","#8a96a8","#3a4864"],board:"hung",view:"window",cut:{at:"far",w:0.22,from:"mid"},lamps:"ring",rh:24,doubt:1}],
   [/bank one|chase field/i,1974,2030,{id:"phoenixbp",name:"The Phoenix ballpark",roof:"slide",shape:"ball",tiers:3,e:4.6,seat:["#6e2a34","#2a6a6a","#33384a"],board:"big",lamps:"ring",rh:17,view:"brick",cut:{at:"far",w:0.30,from:"mid"},doubt:1}],
   [/rogers centre|skydome/i,1974,2030,{id:"toronto",name:"Rogers Centre",roof:"slide",shape:"ball",tiers:3,e:4.6,seat:["#233a6e","#324a7a","#2a3550"],board:"big",lamps:"ring",rh:20,view:"cn",cut:{at:"far",w:0.30,from:"mid"},doubt:1}],
@@ -62,6 +63,7 @@ const T=[
   /* ---- the east ---- */
   [/gillette|foxboro|sullivan/i,1974,1999,{id:"foxboro",name:"Foxboro Stadium",shape:"bowl",tiers:1,e:4.4,ks:0.8,kh:0.7,seat:["#a02a2a","#5a6a9a","#3a4a7a"],board:"small",view:"none",doubt:1}],
   [/gillette/i,2000,2030,{id:"gillette",name:"Gillette Stadium",shape:"shoe",tiers:3,e:5.4,seat:["#1c2c5a","#2f3a52","#3a4056"],board:"big",view:"lighthouse",cut:{at:"far",w:0.22,from:"up"},doubt:1}],
+  [/metlife/i,2010,2030,{id:"meadow",name:"The Meadowlands stadium",tiers:3,e:5.2,seat:["#2a3f6a","#4a5262","#6a7080"],board:"corner",view:"nyc",doubt:1}],   /* (a screen in every corner of the upper deck) */
   [/giants stadium|metlife/i,1974,2030,{id:"meadow",name:"The Meadowlands stadium",tiers:3,e:5.2,seat:["#2a3f6a","#4a5262","#6a7080"],board:"big",view:"nyc",doubt:1}],
   [/lincoln financial|john f kennedy|jfk/i,2000,2030,{id:"philly",name:"Lincoln Financial Field",tiers:3,e:5,seat:["#0f4a45","#1f2a35","#1c2d38"],board:"big",view:"city",doubt:1}],
   [/john f kennedy|jfk/i,1974,1999,{id:"jfk",name:"JFK Stadium",shape:"shoe",tiers:1,e:3.8,ks:0.9,kh:0.7,seat:["#8a8e90","#9a9e9e","#7e8284"],board:"small",view:"city",cut:{at:"far",w:0.26,from:"all"},doubt:1}],

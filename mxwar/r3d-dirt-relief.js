@@ -225,7 +225,7 @@ function fineMap(Rl,nt,nv){
       const lat=-LATR+(j+0.5)*dlT, a=Math.abs(lat), edge=(1-sstep(hw-0.2,hw-0.02,a))*fl, k=i*nv+j;
       let f=0;
       /* the three tyre tracks of a straight (fewer in a corner, where the ruts are) */
-      const gk=(1-A*0.85)*(1+wh*0.7);
+      const gk=(rows.rutK<0.01?0:1)*(1-A*0.85)*(1+wh*0.7);   /* (part 8: with the memory on (rutK 0.0001) the tyres' own lines are drawn, not these three) */
       let d=(lat-gC0)/gw; if(d*d<1){ const t=1-d*d; f-=0.036*gA0*gk*t*t; }
       d=(lat-gC1)/gw; if(d*d<1){ const t=1-d*d; f-=0.03*gA1*gk*t*t; }
       d=(lat-gC2)/gw; if(d*d<1){ const t=1-d*d; f-=0.036*gA2*gk*t*t; }
