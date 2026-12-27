@@ -77,7 +77,7 @@
     Q + ".sn-board{position:relative;width:100%;padding:.3rem;border-radius:1rem;background:linear-gradient(145deg,#f6e2ac,#b88a45 40%,#e9cb87 62%,#7d5523);box-shadow:0 .75rem 2rem rgba(0,0,0,.55)}",
     Q + ".sn-art{position:relative;width:100%;aspect-ratio:1000 / 1070;border-radius:.75rem;overflow:hidden;background:#0b0a12;user-select:none}",
     Q + ".sn-art .sn-svg{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:transform}",
-    Q + ".sn-svg .sn-num{font-family:var(--font-ui);font-weight:800;fill:#f8efd8;stroke:#0b0a12;stroke-opacity:.72;stroke-width:5px;paint-order:stroke;stroke-linejoin:round}",
+    Q + ".sn-svg .sn-num{font-family:var(--font-ui);font-weight:800;fill:#fff6e0;stroke:#0b0a12;stroke-opacity:.92;stroke-width:5px;paint-order:stroke;stroke-linejoin:round}",
     Q + ".sn-svg .sn-num.is-100{fill:#3a2408;stroke:#fff3cf;stroke-opacity:.5}",
     Q + ".sn-svg .sn-num.is-mid{text-anchor:middle}",
     Q + ".sn-svg .sn-railtxt{font-family:var(--font-ui);font-weight:800;letter-spacing:.06em;text-transform:uppercase;fill:#e7ca90;text-anchor:end}",
@@ -90,6 +90,10 @@
     Q + ".sn-tok .bg-token{width:100%;height:100%;font-size:max(var(--fs-micro), calc(var(--tw, 24px) * .44));box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 2px #0b0a12, 0 .2rem .45rem rgba(0,0,0,.6)}",
     Q + ".sn-tok.is-turn .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 2px #0b0a12, 0 0 0 4px var(--seat), 0 0 0 6px #fff3d1}",
     Q + ".sn-tok.is-done .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 2px #0b0a12, 0 0 0 4px #e2bd72}",
+    Q + ".sn-tok.is-shared.is-turn .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 1px #0b0a12, 0 0 0 3px #fff3d1}",   /* a shared square: a thin ring */
+    Q + ".sn-tok.is-shared.is-done .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 1px #0b0a12, 0 0 0 3px #e2bd72}",
+    Q + ".sn-tok .sn-face{position:absolute;inset:0;width:100%;height:100%;overflow:visible}",   /* the pawn's letter: white, a dark edge, .7 of the pawn */
+    Q + ".sn-face text{font-family:var(--font-ui);font-weight:800;fill:#fff;stroke:#0b0a12;stroke-width:9px;stroke-linejoin:round;paint-order:stroke;text-anchor:middle}",
     Q + ".sn-banner{position:absolute;left:50%;top:46%;z-index:8;display:grid;justify-items:center;gap:.3rem;width:max-content;max-width:88%;padding:.6rem 1.4rem .75rem;transform:translate(-50%,-50%);border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(18,14,32,.95),rgba(8,10,21,.95));box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .8rem 2rem rgba(0,0,0,.6);text-align:center;pointer-events:none;opacity:0;visibility:hidden}",
     Q + ".sn-banner.is-on{opacity:1;visibility:visible}",
     Q + ".sn-banner b{font:400 var(--fs-4xl)/1.05 var(--font-display);color:var(--gold-100)}",
@@ -106,7 +110,8 @@
     Q + "#snpPl.bg-players{grid-template-columns:minmax(0,1fr);gap:.75rem;padding:.75rem 0 0}",
     Q + "#snpPl.bg-players.is-two{grid-template-columns:repeat(2,minmax(0,1fr))}",
     Q + "#snpPl .bg-player{padding:.55rem .9rem .7rem .5rem}",
-    Q + "#snpPl .bg-token{width:2.25rem;height:2.25rem}",
+    Q + "#snpPl .bg-token{width:2.6rem;height:2.6rem;font-size:1.55rem}",   /* the tokens' letters: 26 px in the TV picture */
+    Q + "#snpPl .bg-token," + Q + ".snp-say .bg-token{color:#fff;text-shadow:0 0 .1em #0b0a12,0 0 .1em #0b0a12,0 .05em .12em #0b0a12}",
     Q + "#snpPl .bg-badge{flex:none;min-width:2.6rem;text-align:center}",
     Q + ".snp-roll{display:flex;align-items:center;gap:1.5rem;min-height:6.5rem}",
     Q + ".snp-dice{flex:none;display:flex;align-items:center;gap:.6rem}",
@@ -116,7 +121,7 @@
     Q + ".snp-stat{margin:0;font:var(--fw-ui-strong) var(--fs-lg)/1.35 var(--font-ui);color:var(--text-1);min-width:0}",
     Q + ".snp-say{display:flex;align-items:center;gap:.6rem;margin:0;min-height:2.5rem;font:italic 400 var(--fs-md)/1.3 var(--font-display);color:var(--text-2)}",
     Q + ".snp-say:empty{visibility:hidden}",
-    Q + ".snp-say .bg-token{flex:none;width:2rem;height:2rem;font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}",
+    Q + ".snp-say .bg-token{flex:none;width:2.6rem;height:2.6rem;font:var(--fw-caps) 1.55rem/1 var(--font-ui)}",
     Q + ".snp-side>*{flex:none}",
     Q + ".snp-side .snp-log{flex:0 1 auto;min-height:0;overflow:hidden;align-content:end}",
     Q + ".snp-log{list-style:none;margin:0;padding:.75rem 1rem;display:grid;gap:.3rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-body) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
@@ -286,6 +291,9 @@
     var hex = function (s) { return LUXE[(SEATS[s].seat - 1) % LUXE.length] || SEATS[s].hex; };
     var ixOf = function (c) { for (var i = 0; i < n; i++) if (SEATS[i].color === c) return i; return -1; };
     var nm = function (s) { return G.players[s].name; };
+    // the mark on a pawn and its chip: the initial, two letters when two players share one (snakes/board.js marks: colour-blind safe)
+    var markK = "", marks = [];
+    function markOf(s) { var ns = G.players.map(function (p) { return p.name; }), k = ns.join("\n"); if (k !== markK) { markK = k; marks = BD.marks ? BD.marks(ns) : ns.map(function (n) { return (n.trim().charAt(0) || "?").toUpperCase(); }); } return marks[s] || "?"; }
     var stats = window.__snp = { seq: [], rolls: 0, phoneRolls: 0, cpuRolls: 0, hops: 0, climbs: 0, slides: 0, reconnects: 0, takes: 0, leaves: 0, views: 0, saves: 0, resumed: false };
 
     // ---- the players: the seats in order (phones keep their names; computers get fresh random names from the host) ----
@@ -326,7 +334,7 @@
     $("snpCap").textContent = G.bd === "shuffle" ? "Shuffled fair board" : boardCap(G.bd);
     G.players.forEach(function (p, s) {
       var el = document.createElement("div"); el.className = "sn-tok"; el.setAttribute("data-seat", SEATS[s].seat); el.setAttribute("data-s", s);
-      el.innerHTML = '<div class="sn-hopw"><span class="bg-token" data-seat="' + SEATS[s].seat + '">' + esc((p.name.trim().charAt(0) || "?").toUpperCase()) + "</span></div>";
+      el.innerHTML = '<div class="sn-hopw"><span class="bg-token" data-seat="' + SEATS[s].seat + '">' + (BD.pawnFace ? BD.pawnFace(markOf(s)) : esc(markOf(s))) + "</span></div>";
       $("snpToks").appendChild(el); tokEls.push(el);
     });
     disp = G.players.map(function (p) { return p.pos; });
@@ -334,17 +342,19 @@
 
     function unit() { return art && art.isConnected ? art.clientWidth / BD.W : 0; }
     function tokR() { return 31 * (BD.scale ? BD.scale() : 1); }
-    function layout() { var u = unit(); if (!u) return; BD.numbers(u, remPx() * .875); $("snpToks").style.setProperty("--tw", Math.round(2 * tokR() * u) + "px"); }
+    function layout() { var u = unit(); if (!u) return; BD.numbers(u, remPx() * 1.47); $("snpToks").style.setProperty("--tw", Math.round(2 * tokR() * u) + "px"); }   // the numbers: 26 px figures in the TV picture
     var FAN = { 1: [[0, 0]], 2: [[-19, -6], [19, 6]], 3: [[-20, -12], [20, -12], [0, 16]], 4: [[-21, -19], [21, -19], [-21, 19], [21, 19]], 5: [[-27, -22], [27, -22], [0, 0], [-27, 22], [27, 22]], 6: [[-28, -21], [0, -21], [28, -21], [-28, 21], [0, 21], [28, 21]] };
     function restPose(s, pos) {
       if (!pos) { var a = BD.startSlot(s, G.n); return { x: a.x, y: a.y, k: G.n > 4 ? .9 : 1 }; }
       var c = BD.centre(pos), here = [], sc = BD.scale ? BD.scale() : 1;
       for (var q = 0; q < G.n; q++) if (disp[q] === pos) here.push(q);
+      var sp = BD.pawnSpot && BD.pawnSpot(pos, here.indexOf(s), here.length);
+      if (sp) return { x: sp.x, y: sp.y, k: sp.r / tokR(), sh: here.length > 1 };   // a square: every letter clear of the square's number (board.js)
       if (here.length < 2) return { x: c.x, y: c.y, k: 1 };
       var f2 = FAN[Math.min(6, here.length)][here.indexOf(s)] || [0, 0];
       return { x: c.x + f2[0] * sc, y: c.y + f2[1] * sc, k: here.length > 3 ? .68 : .74 };
     }
-    function setPose(el, p) { el._p = p; var r = tokR() * (p.k || 1); el.style.left = ((p.x - r) / BD.W * 100) + "%"; el.style.top = ((p.y - r) / BD.H * 100) + "%"; el.style.width = (2 * r / BD.W * 100) + "%"; }
+    function setPose(el, p) { el._p = p; var r = tokR() * (p.k || 1); el.classList.toggle("is-shared", !!p.sh); el.style.left = ((p.x - r) / BD.W * 100) + "%"; el.style.top = ((p.y - r) / BD.H * 100) + "%"; el.style.width = (2 * r / BD.W * 100) + "%"; }
     function renderTokens() {
       tokEls.forEach(function (el, s) { setPose(el, restPose(s, disp[s])); el.classList.remove("is-moving"); el.classList.toggle("is-turn", !G.over && !fpShow && s === G.cur); el.classList.toggle("is-done", !!G.players[s].done); });
     }
@@ -393,7 +403,7 @@
       var rows0 = E.standings(G);
       host.innerHTML = rows0.map(function (r) {
         var c = SEATS[r.s].color;
-        return H.chipHTML({ color: hex(r.s), name: nm(r.s), tok: (nm(r.s).trim().charAt(0) || "?").toUpperCase(), meta: placeWord(r) + (H.isAway(c) ? " · away" : ""), cpu: !H.isPhone(c), turn: !G.over && !fpShow && r.s === (busy && mover >= 0 ? mover : G.cur), badge: E.ord(r.place) });
+        return H.chipHTML({ color: hex(r.s), name: nm(r.s), tok: markOf(r.s), meta: placeWord(r) + (H.isAway(c) ? " · away" : ""), cpu: !H.isPhone(c), turn: !G.over && !fpShow && r.s === (busy && mover >= 0 ? mover : G.cur), badge: E.ord(r.place) });
       }).join("");
       H.markTurn(host, "t" + (busy && mover >= 0 ? mover : G.cur));
       $("snpTurn").textContent = "Turn " + G.turn;
@@ -402,7 +412,7 @@
     function say(r) {
       var el = $("snpSay"); if (!el) return;
       if (!r || !G.players[r.s]) { el.innerHTML = ""; return; }
-      el.innerHTML = '<span class="bg-token" data-seat="' + SEATS[r.s].seat + '" aria-hidden="true">' + esc(nm(r.s).charAt(0).toUpperCase()) + "</span><span>" + esc(nm(r.s)) + ": “" + esc(r.text) + "”</span>";
+      el.innerHTML = '<span class="bg-token" data-seat="' + SEATS[r.s].seat + '" aria-hidden="true">' + esc(markOf(r.s)) + "</span><span>" + esc(nm(r.s)) + ": “" + esc(r.text) + "”</span>";
     }
     function sync() { disp = G.players.map(function (p) { return p.pos; }); layout(); renderTokens(); renderStand(); renderLog(); dice(); }
     stats.sync = function () { if (!busy) { sync(); pushAll(false); } };   // tests: redraw after they set up a position
@@ -414,7 +424,7 @@
       var i = ixOf(c), sn = E.snapshot(G, i), h = sn.hint;
       return { v: 1, me: i, cur: G.cur, turn: G.turn, step: G.step, over: G.over, spin: !!G.o.spinner, two: !!G.o.two, six: !!G.o.six, goal: gm.goal, end: gm.end,
         board: G.bd === "shuffle" ? "Shuffled fair board" : boardCap(G.bd), sixes: G.sixes, rolling: !!rolling,
-        pl: G.players.map(function (p, k) { return { n: p.name, seat: SEATS[k].seat, pos: p.pos, done: p.done, cpu: !H.isPhone(SEATS[k].color) }; }),
+        pl: G.players.map(function (p, k) { return { n: p.name, m: markOf(k), seat: SEATS[k].seat, pos: p.pos, done: p.done, cpu: !H.isPhone(SEATS[k].color) }; }),
         stand: sn.standings.map(function (r) { return { s: r.s, place: r.place }; }),
         hint: h ? { pos: h.pos, left: h.left, outs: h.outs, near: h.near, exact: h.exact, ahead: h.ahead.slice(0, 4).map(function (a) { return { kind: a.kind, roll: a.roll, at: a.at, to: a.to }; }), wait: G.players[i].pos === 0 && (G.o.needSix || gm.need6) } : null,
         last: G.last ? { s: G.last.s, d: G.last.d, tot: G.last.tot, from: G.last.from, to: G.last.to, kind: G.last.kind, jump: G.last.jump } : null,
@@ -423,7 +433,7 @@
     function pushAll(rolling) { H.pushAll(function (c) { return phoneSt(c, rolling); }); }
     H.onReconnect(function () { stats.reconnects++; pushAll(busy); });
     H.onTakeOver(function (c) { stats.takes++; var i = ixOf(c); if (i >= 0) G.players[i].human = true; H.push(c, phoneSt(c, busy)); renderStand(); });
-    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); if (i >= 0) { G.players[i].human = false; G.players[i].name = H.name(c); var t = tokEls[i] && tokEls[i].querySelector(".bg-token"); if (t) t.textContent = (G.players[i].name.charAt(0) || "?").toUpperCase(); } renderStand(); pushAll(busy); });
+    H.onLeave(function (c) { stats.leaves++; var i = ixOf(c); if (i >= 0) { G.players[i].human = false; G.players[i].name = H.name(c); tokEls.forEach(function (el, j) { var t = el.querySelector(".bg-token"); if (t) t.innerHTML = BD.pawnFace ? BD.pawnFace(markOf(j)) : esc(markOf(j)); }); } renderStand(); pushAll(busy); });
     H.onView(function (c, d) { stats.views++; });
     // the Victory's rows in the same order as E.standings (the host sorts: winner, s keys bigger first, at smaller first, k)
     H.standings(function () {

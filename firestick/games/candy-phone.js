@@ -39,6 +39,9 @@
       ".cdph-hint li.is-good b{color:#c9f59a}",
       ".cdph .ph-stand{max-width:none}",
       ".cdph-stand li.is-me{box-shadow:inset 0 0 0 2px var(--seat, var(--gold-300))}",
+      /* the tokens' letters (the TV's marks: two letters when two players share an initial) and the places: 16 px and more, white with a dark edge */
+      ".cdph-stand .bg-token{width:2.25rem;height:2.25rem;font-size:17px}.cdph-stand .ph-stand__n{font-size:1.25rem}.cdph-stand .ph-stand__nm,.cdph-stand .ph-stand__v{font-size:1rem}",
+      ".cdph .bg-token{color:#fff;text-shadow:0 0 .1em #0b0a12,0 0 .1em #0b0a12,0 .05em .12em #0b0a12}",
       ".cdph-foot{margin:0;font:var(--fw-ui) var(--fs-xs)/1.35 var(--font-ui);color:var(--text-2)}"
     ].join("\n");
     document.head.appendChild(st);
@@ -70,9 +73,10 @@
     return '<ol class="ph-stand cdph-stand" aria-label="Standings">' + (st.stand || []).map(function (r) {
       var p = st.pl[r.s]; if (!p) return "";
       var v = p.done ? "Home!" : p.pos ? "Square " + p.pos : "Start";
-      return '<li data-seat="' + p.seat + '"' + (r.s === st.me ? ' class="is-me"' : "") + '><span class="ph-stand__n">' + r.place + '</span><span class="bg-token" data-seat="' + p.seat + '" style="width:1.5rem;height:1.5rem;font-size:12px" aria-hidden="true">' + esc((p.n.trim().charAt(0) || "?").toUpperCase()) + '</span><span class="ph-stand__nm">' + esc(p.n) + (r.s === st.me ? " (you)" : "") + (p.cpu ? " · computer" : "") + '</span><span class="ph-stand__v">' + v + "</span></li>";
+      return '<li data-seat="' + p.seat + '"' + (r.s === st.me ? ' class="is-me"' : "") + '><span class="ph-stand__n">' + r.place + '</span><span class="bg-token" data-seat="' + p.seat + '" aria-hidden="true">' + esc(mark(p)) + '</span><span class="ph-stand__nm">' + esc(p.n) + (r.s === st.me ? " (you)" : "") + (p.cpu ? " · computer" : "") + '</span><span class="ph-stand__v">' + v + "</span></li>";
     }).join("") + "</ol>";
   }
+  function mark(p) { return String(p && (p.m || ((p.n || "?").trim().charAt(0) || "?").toUpperCase()) || "?"); }
   P.definePhone(ID, {
     show: function (st, ask, api) { if (window.CandyPhoto && window.CandyPhoto.on() && window.BGPhoto.cur !== "candy") window.CandyPhoto.page("ph");
       css();
@@ -81,7 +85,7 @@
       var head = mode === "pick" ? "Choose a card" : mode === "draw" ? "Your turn" : st.over ? "Game over" : mine ? "Your turn" : esc(cur.n) + "’s turn";
       var tokSeat = mine || st.over ? (st.pl[me] || {}).seat : cur.seat, tokName = mine || st.over ? (st.pl[me] || {}).n : cur.n;
       var html = '<div class="pgph cdph">' + (st.afk ? api.afkHTML("cdTake") : "") +
-        '<div class="cdph-who"><span class="bg-token" data-seat="' + (tokSeat || 1) + '" aria-hidden="true">' + esc(((tokName || "?").trim().charAt(0) || "?").toUpperCase()) + '</span><h1>' + head + "</h1></div>";
+        '<div class="cdph-who"><span class="bg-token" data-seat="' + (tokSeat || 1) + '" aria-hidden="true">' + esc(mark(mine || st.over ? st.pl[me] : cur)) + '</span><h1>' + head + "</h1></div>";
       if (mode === "draw") html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat cdph-draw" data-seat="' + (st.pl[me] || {}).seat + '" id="cdDraw">Draw<small>' + (st.older ? "Draw two cards, then choose one" : "Draw the top card") + "</small></button>";
       else if (mode === "pick" && st.hand && st.hand.length === 2) {
         html += '<div class="cdph-pick" role="group" aria-label="Your two cards">' + st.hand.map(function (h, i) {
