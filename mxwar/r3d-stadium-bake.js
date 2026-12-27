@@ -58,18 +58,22 @@ export function wallTex(lo,paintBoards){
   const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; return t;
 }
 
-/* the glass of the suites: 12 boxes in 48 m (4 m each). Dark glass #12161c, every third box warm #ffcf8f at about 40 %, a few cool ones, never two neighbours with the same light */
+/* the glass of the suites: 12 boxes in 48 m (4 m each). Dark glass #12161c, every third box warm #ffcf8f at about 40 %, a few cool ones, never two neighbours with the same light.
+   Under it (rows 128-160, v 0-0.2) the step lights of the aisles: a warm dot every 128 px on black (r3d-stadium-bowl.js lays a strip of it up every aisle) */
+export const SUITE_V=128/160;
 export function suiteTex(lo){
-  const sc=lo?0.5:1, W=2048*sc, H=128*sc, c=canvas(W,H), x=c.getContext("2d"), R=rngf(6107); x.scale(sc,sc);
+  const sc=lo?0.5:1, W=2048*sc, H=160*sc, c=canvas(W,H), x=c.getContext("2d"), R=rngf(6107); x.scale(sc,sc);
   const bw=2048/12, y0=18, y1=108;
-  x.fillStyle="#0a0c10"; x.fillRect(0,0,2048,128);
+  x.fillStyle="#0a0c10"; x.fillRect(0,0,2048,128); x.fillStyle="#060709"; x.fillRect(0,128,2048,32);
+  for(let d=0;d<16;d++){ const g=x.createRadialGradient(d*128+64,144,0,d*128+64,144,13); g.addColorStop(0,"rgba(255,226,180,1)"); g.addColorStop(0.45,"rgba(255,206,150,0.55)"); g.addColorStop(1,"rgba(255,200,140,0)"); x.fillStyle=g; x.fillRect(d*128+48,130,32,28); }   /* the step lights */
   const plan=[1,0,4,3,4,0,1,0,4,3,4,0];   /* every third box warm (1 warm, 3 a little dimmer), between them two kinds of dark glass that take turns, so no two neighbours are alike: 0 dark glass #12161c with a reflection, 4 dark glass with drawn blinds and a faint screen */
   for(let b=0;b<12;b++){ const bx=b*bw, kind=plan[b], wx=bx+9, ww=bw-18;
     if(kind===0){ const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,"#161b24"); g.addColorStop(0.45,"#12161c"); g.addColorStop(1,"#0b0e13"); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
-      x.fillStyle="rgba(120,150,200,0.07)"; x.beginPath(); x.moveTo(wx,y0); x.lineTo(wx+ww*0.38,y0); x.lineTo(wx+ww*0.1,y1); x.lineTo(wx,y1); x.fill(); }   /* a faint reflection in the glass */
+      x.fillStyle="rgba(120,150,200,0.07)"; x.beginPath(); x.moveTo(wx,y0); x.lineTo(wx+ww*0.38,y0); x.lineTo(wx+ww*0.1,y1); x.lineTo(wx,y1); x.fill();   /* a faint reflection in the glass */
+      x.fillStyle="#1d222c"; for(let m=1;m<4;m++) x.fillRect(wx+ww*m/4-1,y0,2.5,y1-y0); x.fillRect(wx,y0+(y1-y0)*0.62,ww,2); }   /* the mullions and the rail inside: the glass is never one flat colour */
     else if(kind===4){ x.fillStyle="#0e1116"; x.fillRect(wx,y0,ww,y1-y0); x.fillStyle="rgba(60,70,90,0.35)"; for(let s=y0+4;s<y1;s+=7) x.fillRect(wx,s,ww,2);   /* blinds */
       const sx=wx+ww*(0.15+R()*0.5); x.fillStyle="rgba(90,130,190,0.22)"; x.fillRect(sx,y0+30,ww*0.22,16); }   /* the cold light of a screen through them */
-    else { const warm=kind!==2, k=kind===3?0.33+R()*0.04:0.39+R()*0.06, a=warm?[255,207,143]:[150,190,255], g=x.createLinearGradient(0,y0,0,y1);
+    else { const warm=kind!==2, k=kind===3?0.40+R()*0.05:0.47+R()*0.07, a=warm?[255,207,143]:[150,190,255], g=x.createLinearGradient(0,y0,0,y1);
       g.addColorStop(0,"rgb("+(a[0]*k*1.25|0)+","+(a[1]*k*1.25|0)+","+(a[2]*k*1.25|0)+")"); g.addColorStop(0.5,"rgb("+(a[0]*k|0)+","+(a[1]*k|0)+","+(a[2]*k|0)+")"); g.addColorStop(1,"rgb("+(a[0]*k*0.5|0)+","+(a[1]*k*0.5|0)+","+(a[2]*k*0.5|0)+")"); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
       x.fillStyle="rgba(255,248,230,"+(0.14+0.1*k)+")"; x.fillRect(wx+10,y0+2,ww-20,4);   /* the ceiling light */
       if(R()<0.5){ const sx=wx+ww*(0.1+R()*0.5); x.fillStyle="rgba(120,170,230,0.55)"; x.fillRect(sx,y0+14,ww*0.25,14); }   /* a screen */
