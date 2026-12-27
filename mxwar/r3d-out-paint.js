@@ -51,7 +51,9 @@ const rgb=(r,g2,b,a)=>"rgba("+(r|0)+","+(g2|0)+","+(b|0)+","+(a==null?1:a)+")", 
 function lg(x,x0,y0,x1,y1,stops){ const G=x.createLinearGradient(x0,y0,x1,y1); stops.forEach(s=>G.addColorStop(s[0],s[1])); return G; }
 /* glass: dark, the sky in its upper part, a darker band of the far trees, the ground below (a picture of what a window mirrors, not a hole) */
 function glassIn(x,a,b,w,h,lit){ x.fillStyle="#0b0e12"; x.fillRect(a,b,w,h); x.fillStyle=lg(x,a,b,a,b+h,[[0,"rgba(168,186,204,"+(0.62*lit)+")"],[0.42,"rgba(120,138,156,"+(0.36*lit)+")"],[0.5,"rgba(22,26,24,.6)"],[0.62,"rgba(40,40,36,.35)"],[1,"rgba(0,0,0,0)"]]); x.fillRect(a,b,w,h);
-  x.fillStyle="rgba(255,255,255,"+(0.10*lit)+")"; x.beginPath(); x.moveTo(a+w*0.12,b); x.lineTo(a+w*0.34,b); x.lineTo(a+w*0.16,b+h); x.lineTo(a-w*0.06,b+h); x.closePath(); x.fill(); }
+  x.fillStyle="rgba(255,255,255,"+(0.10*lit)+")"; x.beginPath(); x.moveTo(a+w*0.12,b); x.lineTo(a+w*0.34,b); x.lineTo(a+w*0.16,b+h); x.lineTo(a-w*0.06,b+h); x.closePath(); x.fill(); glassMark(x,a,b,w,h); }
+/* the glass keeps 70 % of its alpha (the cut is at 42 %): r3d-out-things.js's shader knows it by that and lets it mirror the sky of the moment */
+function glassMark(x,a,b,w,h){ x.save(); x.globalCompositeOperation="destination-out"; x.fillStyle="rgba(0,0,0,0.3)"; x.fillRect(a,b,w,h); x.restore(); }
 function tyre(x,cx,cy,r,rim){ x.fillStyle="#0e0e0f"; x.beginPath(); x.arc(cx,cy,r,0,7); x.fill(); x.strokeStyle="rgba(70,70,72,.55)"; x.lineWidth=Math.max(0.5,r*0.08); x.beginPath(); x.arc(cx,cy,r*0.86,3.6,5.9); x.stroke();
   x.fillStyle=rim||"#55595f"; x.beginPath(); x.arc(cx,cy,r*0.58,0,7); x.fill(); x.fillStyle="#3a3c40"; for(let k=0;k<5;k++){ const a=k/5*6.283+0.3; x.beginPath(); x.arc(cx+Math.cos(a)*r*0.34,cy+Math.sin(a)*r*0.34,r*0.1,0,7); x.fill(); }
   x.fillStyle="#24262a"; x.beginPath(); x.arc(cx,cy,r*0.16,0,7); x.fill(); x.fillStyle="rgba(255,255,255,.22)"; x.beginPath(); x.arc(cx-r*0.12,cy-r*0.14,r*0.5,3.4,4.6); x.lineTo(cx,cy); x.fill(); }
@@ -137,7 +139,7 @@ export function paintSheet(x){ const P=PIC; let s1=4242; const R=()=>{ s1=(s1*16
   /* the decals (painted again for every race: paintDecals) start blank */
   { const [a,b,c,d]=P.dec; x.clearRect(a,b,c-a,d-b); }
   /* the glass of the windscreens and back windows (along v: the top of the rect is the top of the glass) */
-  { const [a,b,c,d]=P.glass; x.fillStyle="#0b0e12"; x.fillRect(a,b,c-a,d-b); x.fillStyle=lg(x,0,b,0,d,[[0,"rgba(150,168,188,.55)"],[0.38,"rgba(110,128,146,.36)"],[0.46,"rgba(20,24,22,.5)"],[0.6,"rgba(34,34,30,.3)"],[1,"rgba(0,0,0,0)"]]); x.fillRect(a,b,c-a,d-b); x.fillStyle="rgba(20,20,22,1)"; x.fillRect(a,b,c-a,1.2); x.fillRect(a,d-1.2,c-a,1.2); }
+  { const [a,b,c,d]=P.glass; x.fillStyle="#0b0e12"; x.fillRect(a,b,c-a,d-b); x.fillStyle=lg(x,0,b,0,d,[[0,"rgba(150,168,188,.55)"],[0.38,"rgba(110,128,146,.36)"],[0.46,"rgba(20,24,22,.5)"],[0.6,"rgba(34,34,30,.3)"],[1,"rgba(0,0,0,0)"]]); x.fillRect(a,b,c-a,d-b); x.fillStyle="rgba(20,20,22,1)"; x.fillRect(a,b,c-a,1.2); x.fillRect(a,d-1.2,c-a,1.2); glassMark(x,a,b+1.2,c-a,d-b-2.4); }
   /* the ends (u across, heights in metres): under the body its shadow and the tyres seen from behind, lamps, a plate, the bumper */
   const RED="#8a1814", WH="#cfcbbd", AMB="#b8701c";
   endPic(x,P.carR,{bot:0.34,under:[0.04,0.96],tyres:[[0.03,0.17,0.32],[0.83,0.97,0.32]],bump:[0,0.3,1,0.47],lamps:[[0.02,0.62,0.25,0.84,RED],[0.75,0.62,0.98,0.84,RED]],plate:[0.38,0.49,0.62,0.62],gaps:[[0.06,0.875,0.94,0.885],[0.06,0.6,0.07,0.88],[0.93,0.6,0.94,0.88]]});
@@ -152,9 +154,9 @@ export function paintSheet(x){ const P=PIC; let s1=4242; const R=()=>{ s1=(s1*16
   { const [a,b,c,d]=P.loo, w=c-a, h=d-b; x.fillStyle="#e0e0de"; x.fillRect(a,b,w,h); x.fillStyle=lg(x,a,0,c,0,[[0,"rgba(0,0,0,.18)"],[0.15,"rgba(0,0,0,0)"],[0.85,"rgba(0,0,0,0)"],[1,"rgba(0,0,0,.18)"]]); x.fillRect(a,b,w,h);
     x.fillStyle="rgba(0,0,0,.3)"; x.fillRect(a+2,b+4,w-4,0.6); x.fillRect(a+2,d-2.4,w-4,0.6); x.fillRect(a+2,b+4,0.6,h-6.4); x.fillRect(c-2.6,b+4,0.6,h-6.4); for(let k=0;k<4;k++){ x.fillStyle="rgba(0,0,0,.45)"; x.fillRect(a+5,b+6.5+k*1.6,w-10,0.8); }
     x.fillStyle="#d8d4cc"; x.fillRect(c-6,b+h*0.48,3.2,2.2); x.fillStyle="#2f7a3a"; x.fillRect(c-5.6,b+h*0.48+0.4,2.4,1.4); x.fillStyle="#2a2a2c"; x.fillRect(c-5,b+h*0.56,1.2,4.2);
-    x.fillStyle=lg(x,0,d-6,0,d,[[0,"rgba(80,62,40,0)"],[1,"rgba(70,54,36,.6)"]]); x.fillRect(a,d-6,w,6); }
+    x.fillStyle=lg(x,0,d-11,0,d,[[0,"rgba(80,62,40,0)"],[0.55,"rgba(76,58,38,.35)"],[1,"rgba(62,48,32,.8)"]]); x.fillRect(a,d-11,w,11); }   /* (mud splashed up 40 cm from the foot) */
   { const [a,b,c,d]=P.looS, w=c-a, h=d-b; x.fillStyle="#e0e0de"; x.fillRect(a,b,w,h); for(let k=0;k<3;k++){ x.fillStyle="rgba(0,0,0,.14)"; x.fillRect(a+3+k*w/3.2,b+4,1.2,h-8); x.fillStyle="rgba(255,255,255,.18)"; x.fillRect(a+4.2+k*w/3.2,b+4,0.8,h-8); }
-    x.fillStyle="rgba(0,0,0,.35)"; x.fillRect(a+w*0.3,b+3,w*0.4,1.6); x.fillStyle=lg(x,0,d-6,0,d,[[0,"rgba(80,62,40,0)"],[1,"rgba(70,54,36,.6)"]]); x.fillRect(a,d-6,w,6); }
+    x.fillStyle="rgba(0,0,0,.35)"; x.fillRect(a+w*0.3,b+3,w*0.4,1.6); x.fillStyle=lg(x,0,d-11,0,d,[[0,"rgba(80,62,40,0)"],[0.55,"rgba(76,58,38,.35)"],[1,"rgba(62,48,32,.8)"]]); x.fillRect(a,d-11,w,11); }
   { const [a,b,c,d]=P.dark; x.fillStyle="#26272a"; x.fillRect(a,b,c-a,d-b); }   /* (plain black-grey: tyres, mats, grilles) */
   { const [a,b,c,d]=P.cool; x.fillStyle="#e4e4e2"; x.fillRect(a,b,c-a,d-b); x.fillStyle="rgba(0,0,0,.3)"; x.fillRect(a,b+(d-b)*0.3,c-a,0.8); x.fillStyle="rgba(255,255,255,.9)"; x.fillRect(a,b+(d-b)*0.3+0.8,c-a,(d-b)*0.7-0.8); }   /* (a cooler: coloured lid, white body) */
   { const [a,b,c,d]=P.tyreS; x.fillStyle="#141415"; x.fillRect(a,b,c-a,d-b); x.fillStyle="rgba(90,90,92,.5)"; for(let k=0;k<11;k++) x.fillRect(a+k*2,b+1,1,d-b-2); }   /* (a tyre's tread seen from the side) */
