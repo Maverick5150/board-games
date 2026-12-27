@@ -154,7 +154,7 @@ function addArm(g,sd,seg,lo){
     g.part=PART.GLOVE; loft(g,gr,7,"b");
   } else {
     g.part=PART.GLOVE;
-    const cuff=[[-0.028,0.036,0.040,[FA,FA,0]],[-0.050,0.040,0.045,[FA,HA,0.5]],[-0.066,0.037,0.046,[FA,HA,0.85]]].map(t=>ring([0.002,t[0],z],t[1],t[2],{bones:t[3],col:[0.9,0.9,0.9],slot:1,n:2.4,mud:0.3}));
+    const cuff=[[-0.018,0.049,0.050,[FA,FA,0]],[-0.046,0.045,0.050,[FA,HA,0.5]],[-0.066,0.038,0.046,[FA,HA,0.85]]]   /* (number 30h: the cuff stands clear of the sleeve's end: where the two crossed, a jagged white star showed at every wrist) */.map(t=>ring([0.002,t[0],z],t[1],t[2],{bones:t[3],col:[0.9,0.9,0.9],slot:1,n:2.4,mud:0.3}));
     loft(g,cuff,10,"");
     const hand=[[-0.062,0.002,0.026,0.038],[-0.080,0.004,0.021,0.043],[-0.099,0.006,0.019,0.045],[-0.116,0.008,0.017,0.044],[-0.128,0.009,0.012,0.040]].map((t,hi)=>{ const kb=[0,0.05,0.16,0.12,0][hi]; return ring([t[1],t[0],z],t[2],t[3],{bones:[HA,HA,0],col:COL.glove,slot:2,n:2.6,mud:0.45,k:kb?(a=>1+kb*Math.pow(Math.max(0,Math.cos(a)),2)):null}); });   /* (number 30g: the knuckle guard: a padded ridge across the back of the hand) */
     loft(g,hand,10,"b");
@@ -164,7 +164,7 @@ function addArm(g,sd,seg,lo){
     const reach=sd>0?[[0.0143,0.020],[0.0300,-0.012],[0.0285,-0.044],[0.0165,-0.0665],[0.0010,-0.0600]]:[[0.0143,0.020],[0.0255,-0.014],[0.0200,-0.047],[0.0065,-0.0690],[-0.0090,-0.0610]];
     [[-0.029,0.0094,-2.85],[-0.0095,0.0097,-2.95],[0.0095,0.0093,-2.85],[0.027,0.0082,-2.5]].forEach((f,fi)=>{
       const zf=z+sd2*f[0], n=LITE?5:7, rows=[];
-      for(let k=0;k<n;k++){ const th=0.95+(f[2]-0.95)*k/(n-1), r=f[1]*(1-0.18*k/(n-1)), ct=Math.cos(th), s2=Math.sin(th);
+      for(let k=0;k<n;k++){ const th=0.95+(f[2]-0.95)*k/(n-1), r=f[1]*(1-0.18*k/(n-1))*(1+0.09*Math.cos(k/(n-1)*Math.PI*6-Math.PI*0.5+0.4)),   /* (number 30h: the finger has three joints) */ ct=Math.cos(th), s2=Math.sin(th);
         rows.push(ring([R*ct,GY+R*s2,zf],r,r,{u:[ct,s2,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45})); }
       const b0=loft(g,rows,LITE?5:6,"t");
       if(fi===0||(fi===1&&sd>0)){ const m=reach.length-1, at=u=>{ const q=Math.min(m-1e-6,Math.max(0,u*m)), i=Math.floor(q), t=q-i, a=reach[Math.max(0,i-1)], b=reach[i], c=reach[i+1], d=reach[Math.min(m,i+2)], k=[0,0]; for(let j=0;j<2;j++) k[j]=0.5*((2*b[j])+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t); return k; };
