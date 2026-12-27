@@ -175,9 +175,9 @@ float mxBl=sin(vWxz.x*0.23+1.4*sin(vWxz.y*0.15))*sin(vWxz.y*0.19+1.2*sin(vWxz.x*
 vec2 mxL2=vec2(vDir.w*13.0,vDir.w*8.5+mxS*0.034), mxLi=floor(mxL2), mxLh=fract(sin(mxLi*vec2(12.99,41.23)+vec2(3.1,7.7))*4375.85);
 vec2 mxLd=fract(mxL2)-0.5-0.30*sin(mxS*(0.05+0.07*mxLh.yx)+mxLh*6.28)-0.06*sin(mxS*vec2(0.41,0.33)+mxLh*23.0), mxLa=abs(mxLd);
 vec2 mxLw=vec2(0.10,0.07)*(0.75+0.7*mxLh)*vec2(1.0+0.6*mxNear,1.0);
-vec2 mxLg=(1.0-smoothstep(mxLw*0.55,mxLw*1.35,mxLa+(mxC.r-0.5)*0.05))*vec2(mix(smoothstep(-0.30,0.45,sin(mxS*0.15+mxLh.x*40.0)+0.5*mxBl)*0.55,1.0,mxNear*(0.45+0.55*mxLh.y)),smoothstep(-0.2,0.6,sin(mxS*0.17+mxLh.y*31.0))*0.55)*(1.0-smoothstep(0.93,1.02,mxU));
+vec2 mxLg=(1.0-smoothstep(mxLw*0.55,mxLw*1.35,mxLa+(mxC.r-0.5)*0.05))*vec2(mix(smoothstep(-0.30,0.45,sin(mxS*0.15+mxLh.x*40.0)+0.5*mxBl)*0.45,0.8,mxNear*(0.22+0.40*mxLh.y)),smoothstep(-0.2,0.6,sin(mxS*0.17+mxLh.y*31.0))*0.55)*(1.0-smoothstep(0.93,1.02,mxU));
 float mxG=max(mxLg.x,mxLg.y), mxGe=dot(sign(mxLd)*mxLg*(1.0-mxLg)*4.0,vec2(1.0));
-float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.75*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
+float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.42*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
 #else
 float mxWr=clamp(uWear.x*vTraf,0.0,1.0);
 float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+0.14+(mxC.r-0.5)*1.1+(mxC.a-0.9)*1.0;   /* (number 30 E: the loose tile's own height (its cavity) lifts the clods out of the packed line) */
@@ -200,7 +200,7 @@ float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*
 mxWet=clamp(mxWet+uRt.z*(0.65*mxDp+0.5*mxPo)*(1.0-0.7*mxLp),0.0,1.0); mxAO*=1.0-uRt.z*0.72*smoothstep(0.03,0.6,mxDp); mxLu*=(1.0-uRt.z*(0.36*mxDp+0.30*mxPo))*(1.0+uRt.z*0.30*mxLp);
 #endif
 #ifdef MX_START
-mxLu=mix(mxLu,1.0,0.35*(1.0-mxK))*(1.0+0.20*mxBl)*(1.0-0.50*mxG); mxWet=clamp(mxWet+0.35*mxG-0.12*mxBl,0.0,1.0);
+mxLu=mix(mxLu,1.0,0.35*(1.0-mxK))*(1.0+0.20*mxBl)*(1.0-0.26*mxG); mxWet=clamp(mxWet+0.35*mxG-0.12*mxBl,0.0,1.0);
 #endif
 `;
 const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.30,1.7)*(1.0-0.30*smoothstep(0.35,1.0,mxWet))*(1.0-0.42*mxPud)*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));

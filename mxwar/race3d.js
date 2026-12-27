@@ -31,6 +31,7 @@
    slot), r3d-quality.js (adaptive pixel ratio, weak GPU), r3d-track.js (the dirt surface), r3d-world.js (the stadium and everything round
    the track), r3d-bike.js, r3d-riders.js, r3d-fx.js (roost, dust), r3d-cams.js (the director and every camera). See CONTRACT.md. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
+import {apartPrepare} from "./r3d-apart.js";
 import {clamp,sstep,now,clear,MX_KEEP} from "./r3d-util.js";
 import {isTV,motionMode,createQuality} from "./r3d-quality.js";
 import {createLook} from "./r3d-look.js";
@@ -1098,6 +1099,7 @@ export function create(host,hooks){
     if(finished&&!FGT.on&&!fgDone&&EXIT&&EXIT.on&&LIVE&&dt>0){ fgA+=dt; if(fgT0<0) fgT0=fgA; if(fgA-fgT0>60) fgDone=true; else if(fgA-fgT0>3&&(!VIEW.show||fgA-fgT0>16)){   /* (after the winner's show, or sooner if that goes on) */ let v=null; try{ const S0=lastRace&&lastRace.season?lastRace.season():null, Fm=MX.Fights; v=Fm&&S0&&Fm.on(S0)?Fm.view(S0,LIVE.G,false):null; }catch(e){ v=null; }
       if(!v) fgDone=true; else { const ia=rs.findIndex(r=>r.seat===(v.start===v.a?v.a:v.b)), ib=rs.findIndex(r=>r.seat===(v.start===v.a?v.b:v.a)), ok=k=>k>=0&&!rs[k].gone&&!rs[k].crash&&!rs[k].fx&&rs[k].pos&&EXIT.api.st(k)>=1&&EXIT.api.st(k)<=2; if(ok(ia)&&ok(ib)&&Math.hypot(rs[ia].pos.x-rs[ib].pos.x,rs[ia].pos.z-rs[ib].pos.z)<34){ fgDone=true; let h=0; for(let q=0;q<v.key.length;q++) h=(h*31+v.key.charCodeAt(q))>>>0; if(V.fightNow(ia,ib,{seed:(h%1000)/1000})) fgSay(v); } } } }   /* number 11: the fight the race's record holds (fights.js) starts once both men are rolling home */
     fgInfield(dt,racing); if(FGT.on){ FGT.frame(dt); V.fightFx(1); if(!FGT.on){ for(const r of rs) r.fx=false; V.fightFx(0); } }
+    apartPrepare(rs,racing&&!atGate?T:0,dt);
     for(let i=0;i<N;i++){ const r=rs[i]; if(!r.fx&&((r.gone&&!r.crash)||!r.fr)){ hideRider(R,i); RST[i].visible=false; continue; }
       const q=FIN?FIN.time(i):1; if(q===1) rider(i,r,dt,atGate,tw); else { const d0=R.dt; R.dt=d0*q; rider(i,r,dt*q,atGate,tw); R.dt=d0; } }   /* (q: the winner's trick in slow motion, his own time only) */
     // [hook:fx]
@@ -1170,6 +1172,7 @@ export function create(host,hooks){
       if(o2<(gs?9:1)){ let dh=r.th-(th+(r.psi||0)); while(dh>PI) dh-=2*PI; while(dh<-PI) dh+=2*PI; r.seam={x:ox,z:oz,h:Math.abs(dh)<(gs?0.9:0.3)?dh:0,T:gs?0.25+0.14*Math.sqrt(o2):0.25}; } }
     r.wasOn=onStart;
     if(r.seam){ if(dt>0){ const f=Math.exp(-dt/r.seam.T); r.seam.x*=f; r.seam.z*=f; r.seam.h*=f; } if(r.crash||Math.abs(r.seam.x)+Math.abs(r.seam.z)<0.002) r.seam=null; else { x+=r.seam.x; z+=r.seam.z; } }
+    if(r.ao&&!r.crash){ x+=nx*r.ao; z+=nz*r.ao; }   /* (the audit of the start: bikes never stand inside each other, drawn only: r3d-apart.js) */
     let v=r.ex?r.exV:r.rem?0:r.init&&dt>0?(r.D-r.Dp)/dt:(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem) */
     if(!isFinite(v)||v<0) v=0; r.vp=r.v; r.v=r.init?r.v+(v-r.v)*Math.min(1,dt*10):v; r.vi=v;   /* (r.vi: this frame's own speed, unsmoothed: the jump arcs plan with it) */
     /* (2026-12-26, the lines: how fast he really rides: on the inside of a turn his way is shorter than the lane's, round the outside longer. The brakes, the springs, the gas, the dirt off his tyre and the engine's note follow this speed) */
