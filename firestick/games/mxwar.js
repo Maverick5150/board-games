@@ -545,6 +545,9 @@
     Q + ".mxpf-tab.is-two .mxpf-n b," + Q + ".mxpf-tab.is-two .mxpf-t b{font-size:1.25rem}",
     fk("[data-fit].is-cond") + "{font-family:\"MXW Barlow Condensed\",\"Barlow Condensed\",\"Roboto Condensed\",\"sans-serif-condensed\",\"Arial Narrow\",sans-serif;font-weight:700;letter-spacing:.01em}",
     /* the champion's screen: the fantasy winner's own line, on the right of the title */
+    Q + '#mxpPanel[data-kind="season"] .mxp-ph{position:relative;padding-right:15.5rem}',
+    Q + '#mxpPanel .mxp-pic{position:absolute;right:0;top:0;width:14.5rem;aspect-ratio:16/9;object-fit:cover;border-radius:.6rem}',
+    Q + '#mxpPanel .mxp-pic[hidden]{display:none}',
     Q + '#mxpPanel[data-kind="final"] .mxp-ph{flex-wrap:nowrap}',
     Q + '#mxpPanel[data-kind="final"] .mxp-ph > div:first-child{flex:1 1 auto;min-width:0}',
     Q + ".mxpf-champ{flex:0 0 auto;align-self:center;max-width:40%;padding:.45rem 1rem;border-radius:var(--r-lg);background:#46340f;box-shadow:inset 0 0 0 .14rem #f0d48a;font:var(--fw-ui-strong) 1.25rem/1.25 var(--font-ui);color:#f6e2b4}"
@@ -1603,7 +1606,7 @@
       var id = G.humans[k], R = id ? G.riders[id] : null; if (!R) return st;
       st.me = { name: R.name, plate: R.plate, bike: R.bike, mk: A.mk(R.bike), red: R.id === redId(), hex: hex(k) };
       var L = S.standings(G), my = L.filter(function (r) { return r.id === id; })[0];
-      st.season = { year: G.year, name: SHORTS[G.series], ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0 };
+      st.season = { year: G.year, name: SHORTS[G.series], ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0, pic: (!G.over && !G.one && MX.TrackPick && MX.TrackPick.info(G.sid, G.ri) || {}).small || "" };   /* (the next round's little photograph for the phone) */
       var rc = ui.rc;
       if (rc && (ui.ph === "race" || ui.ph === "gate")) {
         var s = sOfK(k), RS = RC.standings(rc), cnt = disp ? disp.cnt : rc.r.map(function (p) { return p.pk.length; }), mine = null, order = ui.order.length ? ui.order : RS.map(function (r) { return r.s; });
@@ -2701,6 +2704,7 @@
     async function podiumPanel() {
       ui.pendRound = null; stats.podiums++;
       var res = G.results[G.results.length - 1]; if (!res) return;
+      var p3 = MX.Pod3D ? MX.Pod3D.show(G, res) : 0; if (p3 > 0) await wait(reduced() ? Math.min(p3, 2500) : p3);   /* (2026-12-27: the 3D podium first: mxwar/r3d-podium.js) */
       var c = G.cal[res.ri], L = S.standings(G), top = L.length ? L[0].pts : 0;
       /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if (!(BCM && BCM.plays())) H.sfx("win"); /* [/bcast] */
       var B = BG(); if (B && B.celebrate && !reduced()) try { B.celebrate(); } catch (e) { }
@@ -2710,7 +2714,7 @@
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
         buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
-      annLeave(G.over ? "season" : "");   /* the podium is closed */
+      if (MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
     function susText() { try { if (!MX.Rough || !G.ro || !G.ro.s) return ""; var a = Object.keys(G.ro.s).filter(function (id) { return MX.Rough.back(G, id) && G.riders[id]; }).slice(0, 2).map(function (id) { return G.riders[id].name + " suspended, back at round " + MX.Rough.back(G, id); }); return a.join(" · "); } catch (x) { return ""; } }   /* number 10: for the phones' line */
     /* the second look: every race of the round on now, its laps and lap time, and what the real race was (the solo page's "Race times of this round") */
@@ -3217,6 +3221,7 @@
           if (!G.results.length && !(G.round && G.round.races.some(function (x) { return x.res; }))) {
             var nx0 = nextRace(), cl = G.one ? [G.cal[G.ri]] : G.cal;   /* (the audit: one race shows its own track, not the 17-round calendar) */
             var rvS0 = rivSide(), bt0 = roundButtons(nx0); if (rvS0 && MX.Rivals.top(G, 2).length > 1) bt0.push({ id: "riv", label: "All rivalries" });   /* brief 95 B: the rivalries that came along from last season */
+            setTimeout(function () { var h = document.querySelector("#mxpPanel .mxp-ph"); if (!h || !MX.TrackPick || h.querySelector(".mxp-pic")) return; var im = document.createElement("img"); im.className = "mxp-pic"; h.appendChild(im); MX.TrackPick.fill(im, G.sid, G.ri, false, G.cal.length); }, 0);   /* the next round's photograph beside the heading (mxwar/trackpick.js) */
             for (;;) {
             ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: G.one ? "One race: " + oneNm() : plural(cl.length, "round") + ", " + G.roster.length + " real riders",
               sub: esc((G.one ? "" : "Round 1: ") + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". " + (dayW() === "today" ? "Today" : "Tonight") + ": " + progWords(G.round.F) + "." + carryTxt()),

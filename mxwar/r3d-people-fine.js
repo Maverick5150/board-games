@@ -1,4 +1,4 @@
-/* MOTOCROSS WAR 3D - THE PEOPLE NEAR THE LENS (owner: people). Everybody nearer than about 19 m is drawn from a second, finer sheet (art/crowd4-near.webp, 1024 x 1280: ten people x two moments x two sides
+/* MOTOCROSS WAR 3D - THE PEOPLE NEAR THE LENS (owner: people). Everybody nearer than about 19 m is drawn from a second, finer sheet (art/crowd5-near.webp, 1024 x 1280: ten people x two moments x two sides
    in cells of 128 x 256 px = 0.86 cm a pixel, made in our own people studio: modelled heads with eyes, nose, mouth and ears, hanging shoulders, hands with thumbs, folds in the cloth, shoes on the ground).
    Nobody is drawn bigger than 1.6 times his own pixels: nearer than about 3.8 m he is left out. The far sheet (crowd-atlas.js) carries on beyond; between 15 and 19 m one dissolves into the other.
    The cloth is grey in the sheet with a mark in its colour (jackets and shirts: violet, trousers: green-blue): the shader dresses it, so ten bodies come in eight shirts and five trousers.
@@ -91,8 +91,8 @@ export function nearMesh(parent,attrs,NR){
   let cnt=0;
   me.onBeforeRender=(r,sc,cam)=>{
     for(const k of SYNC) if(oU[k]&&U[k]!==oU[k]) U[k]=oU[k]; U.uMs.value=oU.uMs.value;
-    const on=!!(tex.userData&&tex.userData.ok); if(!on){ g.instanceCount=0; parent.material.uniforms.uFn.value=0; return; }
-    me.userData.range(r,cam,RG); parent.material.uniforms.uFn.value=RG.y+2;
+    const on=!!(tex.userData&&tex.userData.ok); if(!on){ g.instanceCount=0; parent.material.uniforms.uFine.value=0; return; }
+    me.userData.range(r,cam,RG); parent.material.uniforms.uFine.value=RG.y+2;
     const cp=cam.position, e=cam.matrixWorld.elements, fx=-e[8], fz=-e[10], R2=(RG.z+0.5)*(RG.z+0.5); let c=0;
     for(let i=0;i<n&&c<cap;i++){ if(!sV[i]) continue; const o=i*4, dx=sP[o]-cp.x, dz=sP[o+2]-cp.z, d2=dx*dx+dz*dz; if(d2>R2||d2<9||dx*fx+dz*fz<-3) continue;   /* (behind the lens: not drawn) */
       ga[c*4]=sP[o]; ga[c*4+1]=sP[o+1]; ga[c*4+2]=sP[o+2]; ga[c*4+3]=sP[o+3]; gd[c*4]=sD[o]; gd[c*4+1]=sD[o+1]; gd[c*4+2]=sD[o+2]; gd[c*4+3]=sD[o+3]; c++; }

@@ -1078,13 +1078,14 @@ function renderSeason(){
   /* the next race */
   var go=$("goBtn"), sim=$("simBtn");
   if(G.over){
-    $("nextEyebrow").textContent=one?"Race over":"Season over"; $("nextTitle").textContent=one?G.riders[oneWinner()].name+" wins "+one:L[0].name+" is the "+G.year+" champion";
+    $("nextPic").hidden=true; $("nextEyebrow").textContent=one?"Race over":"Season over"; $("nextTitle").textContent=one?G.riders[oneWinner()].name+" wins "+one:L[0].name+" is the "+G.year+" champion";
     $("nextSub").innerHTML=one?"":esc(plural(G.cal.length,"round")+" raced.");
     setBtn(go,one?"The winner":"The champion","trophy"); sim.hidden=true; $("timesBtn").hidden=true;
   } else {
     var nx=S.next(G), c=nx.round, F=S.calFormat(G,c);
     $("nextEyebrow").textContent="Round "+(G.ri+1)+" of "+n+(c.title?"":" · no points (exhibition)")+(c.mult>1?" · points x"+c.mult:"");
     $("nextTitle").textContent=(c.city||c.venue)+" · "+nx.label;
+    if(MX.TrackPick&&!one) MX.TrackPick.fill($("nextPic"),G.sid,G.ri,!document.documentElement.hasAttribute("data-tv"),G.cal.length);
     var L1=[], L2=[], ex=[];   /* one short line per fact: where and when, how long, what tonight is */
     if(c.venue&&c.city) L1.push(esc(c.venue)); else if(c.venue||c.city) L1.push(esc(c.venue||c.city)); if(c.date) L1.push(esc(fmtDate(c.date)));
     if(nx.n) L2.push(nx.n+" riders"); L2.push(esc(plural(nx.len,"lap"))+(nx.lapS?" · about "+Math.max(1,Math.round(nx.len*nx.lapS/60))+" min":""));
@@ -2473,7 +2474,7 @@ function beatTrackEvent(e){
       if(T2) T2.setFlag("checkered"); if(race3D()){ try{ V3.setFlag("checkered"); }catch(x){} } else annShown("checkered",{s:e.s});   /* (3D: the view calls it as the winner crosses the line) */
       annFeed(ui.bb.flag(rc,e.t));
       var w=e.s, hw=w>=0&&me(w); bcFlag(hw?"win":"conquer"); logLine(T.eventLine(rc,e,nameOfSeat,me)); ui.flagged=true;   /* ([bcast] the checkered fanfare on a Main or the round's last race) */
-      if(w>=0) banner("Checkered flag",MX.Beat.flagText(rc,w,nm(w)),dl(1500),"is-flag",true); chips(); renderTower({win:w}); syncControls(); break; }
+      if(w>=0) banner("Checkered flag",youVerb(MX.Beat.flagText(rc,w,nm(w))),dl(1500),"is-flag",true); chips(); renderTower({win:w}); syncControls(); break; }
     case "down": {
       annFeed(ui.bb.down(rc,e.s));
       if(rc.pile&&rc.pile.indexOf(e.s)>=0&&e.k===1&&e.t<MX.Beat.w1Of(rc.tm)){ var R=G.riders[seatId(e.s)]; if(!ui.pileSaid||ui.pileSaid!==rc){ ui.pileSaid=rc; var all=rc.pile.map(function(x){ var Rx=G.riders[seatId(x)]; return "#"+Rx.plate+" "+Rx.name; });
@@ -2794,7 +2795,7 @@ async function animEvent(my,e){
       ui.order=e.order.slice(); renderTower({win:w});
       /* [bcast] the checkered fanfare (MX War Theme) on a Main or the round's last race; a heat keeps today's effect */ bcFlag(hw?"win":"conquer"); /* [/bcast] */
       $("midBig").textContent="Flag"; $("midSmall").textContent="";
-      await banner("Checkered flag",nm(w)+" wins"+(e.why==="all"?": every card":e.why==="deadlock"?"":""),dl(1500),"is-flag",true);
+      await banner("Checkered flag",youVerb(nm(w)+" wins")+(e.why==="all"?": every card":e.why==="deadlock"?"":""),dl(1500),"is-flag",true);
       return;
     }
     case "raceDone": { ui.lastDone=e; var rl=null; try{ rl=BR.react(G,e); }catch(x){} logLine(rl?rl+" ("+e.label+")":nm0(e.order[0])+" wins "+e.label+"."); return; }
@@ -3072,6 +3073,9 @@ function podiumHTML(ids,sub){
 function openPodium(){
   var e=ui.pendRound; ui.pendRound=null; annLeave("round");
   var res=G.results[G.results.length-1]; if(!res){ setView("season"); return; }
+  var p3=ui.view==="race"&&MX.Pod3D?MX.Pod3D.show(G,res):0; if(p3>0){ (function later(ms){ setTimeout(function(){ if(!G) return; if(sheetUp()||setupShown()) return later(400); podSheet(res); },ms); })(reduced()?Math.min(p3,2500):p3); return; }   /* (2026-12-27: the 3D podium first: r3d-podium.js) */
+  podSheet(res); }
+function podSheet(res){
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
   var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"you finished ")+ord(p+1)+(res.pts[h]?", +"+plural(res.pts[h],"point"):""):null; }).filter(Boolean);
   var psn=onTV()?lastNames(L.slice(0,5)):{};
@@ -3088,7 +3092,7 @@ function openPodium(){
 }
 /* the podium is closed: the round's fantasy points (fix49), then the season (or its champion) */
 function afterPodium(){
-  annLeave(G.over?"season":""); setView("season");
+  if(MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over?"season":""); setView("season");
   if(fanDue()){ setTimeout(function(){ if(!G) return; if(setupShown()||sheetUp()) afterFan(); else openFan(afterFan); },60); return; }
   afterFan();
 }
