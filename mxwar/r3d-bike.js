@@ -363,7 +363,7 @@ function newFrame(K,i){ if(i<=K.lastI){ for(const S of K.sets){ S.cnt=0; for(con
   K.lastI=i; }
 /* the bike's pose: B = the bike's world matrix; st = the per-frame state (compF, compR, spinF, spinR, lodD, mud, steer, k) */
 /* number 9: a flat tyre (D bit 12 the front's, 13 the rear's: the model says it, r3d-crash.js damageOf): the wheel sags, its rim near the dirt (the matrix m, a wheel's in the world, pressed down in the bike's own frame about the ground) */
-const FLAT=0.70;
+const FLAT=0.62;
 function flatTyre(B,m){ _m3.copy(B).invert().multiply(m); _m3.elements[1]*=FLAT; _m3.elements[5]*=FLAT; _m3.elements[9]*=FLAT; _m3.elements[13]*=FLAT; m.multiplyMatrices(B,_m3); }
 export function poseBike(M,i,B,st,dm){
   const K=M.bk; newFrame(K,i);
