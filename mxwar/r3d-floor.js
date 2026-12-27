@@ -45,8 +45,8 @@ export function floorBake(mat,C,look,q,box){
     g.fillStyle=tone(120,0.22); g.fillRect(0,-w/2,len,w); g.fillStyle=tone(236,0.36); g.fillRect(0,w/2-0.16,len,0.32+0.2*rnd()); g.fillStyle=tone(70,0.30); g.fillRect(0,w/2+0.2,len,0.3); g.restore(); }
   /* 3b. CLODS: fists and crumbs of dirt, each with a lit side (toward the key light) and a shade side; thick along the lanes (what the shoulders shed), in clusters, thinner over the open floor.
      Drawn here as light and shade so they cost no triangle; the key light comes from +x, -z, so the shade falls toward -x, +z */
-  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; g.fillStyle=tone(30+30*rnd(),0.78); g.beginPath(); g.ellipse(x-0.8*r,z+0.38*r,r*1.05,r*0.8,0.5,0,6.283); g.fill();
-      g.fillStyle=tone(215+40*rnd(),0.85); g.beginPath(); g.ellipse(x+0.12*r,z-0.1*r,r*0.85,r*0.7,0.5+rnd(),0,6.283); g.fill(); };
+  { const clod=(x,z,r)=>{ if(!inBox(x,z)) return; const q=0.75+0.35*rnd(), a=6.283*rnd(); g.fillStyle=tone(64+24*rnd(),0.42); g.beginPath(); g.ellipse(x-0.62*r,z+0.30*r,r,r*q,a,0,6.283); g.fill();
+      g.fillStyle=tone(176+34*rnd(),0.80); g.beginPath(); g.ellipse(x,z,r*1.06,r*q*1.06,a,0,6.283); g.fill(); };   /* (a lump: its shadow shows on ONE side only. It was a dark ring round a light spot: from above the floor looked like a sheet of craters) */
     const nB=5200, nE=5200, nC=3600;
     for(let n=0;n<nB;n++) clod(box.x0+Wf*rnd(),box.z0+Df*rnd(),0.07+0.16*rnd()*rnd());
     for(let n=0;n<nE;n++){ const i=Math.floor(rnd()*C.N), th=C.th[i], side=rnd()<0.5?-1:1, d=C.hw[i]+0.4+3.2*rnd()*rnd(), a=1+3*rnd(); clod(C.x[i]-Math.sin(th)*side*d+Math.cos(th)*a*(rnd()-0.5),C.z[i]+Math.cos(th)*side*d+Math.sin(th)*a*(rnd()-0.5),0.07+0.2*rnd()*rnd()); }
@@ -78,14 +78,16 @@ export function floorBake(mat,C,look,q,box){
 let CLODT=null;
 export function clodTile(){
   if(CLODT) return CLODT; const N=256, H=new Float32Array(N*N), rnd=rngf(60671), wrap=v=>((v%N)+N)%N;
-  const heap=(cx,cy,rr,a)=>{ const R=Math.ceil(rr*1.2), ph=rnd()*6.28, wob=0.18+0.2*rnd(); for(let y=-R;y<=R;y++) for(let x=-R;x<=R;x++){ const ang=Math.atan2(y,x), d=Math.hypot(x,y)/(rr*(1+wob*Math.sin(ang*3+ph)+0.5*wob*Math.sin(ang*5-ph))); if(d>=1) continue;
-      const h=a*Math.pow(1-d*d,0.7)*(0.9+0.1*Math.sin(x*0.9+ph)*Math.sin(y*0.8-ph)), k=wrap(cy+y)*N+wrap(cx+x); if(h>H[k]) H[k]=h; } };
-  for(let n=0;n<26;n++) heap(rnd()*N,rnd()*N,10+16*rnd()*rnd(),0.7+0.3*rnd());     /* clods: 6 to 16 cm across the middle */
-  for(let n=0;n<70;n++) heap(rnd()*N,rnd()*N,4+7*rnd(),0.45+0.4*rnd());          /* fists and chunks */
-  for(let n=0;n<520;n++) heap(rnd()*N,rnd()*N,1.5+2.6*rnd(),0.3+0.5*rnd());       /* crumbs */
+  /* a broken lump: a polygon of six sides at their own distances, flat on top, steep at its rim (no round blob, no star); whole texels: with a broken number nothing was ever written, the tile was one flat grey */
+  const heap=(cx,cy,rr,a)=>{ cx|=0; cy|=0; const n=6, co=[], si=[], a0=rnd()*6.283; for(let i=0;i<n;i++){ const an=a0+(i+0.7*(rnd()-0.5))/n*6.283, d=rr*(0.60+0.40*rnd()); co.push(Math.cos(an)/d); si.push(Math.sin(an)/d); }
+    const R=Math.ceil(rr*1.5), tx=(rnd()-0.5)*0.35/rr, ty=(rnd()-0.5)*0.35/rr; for(let y=-R;y<=R;y++) for(let x=-R;x<=R;x++){ let m=0; for(let i=0;i<n;i++){ const v=x*co[i]+y*si[i]; if(v>m) m=v; } if(m>=1) continue;
+      const h=a*Math.pow(1-m*m,0.6)*(0.88+x*tx+y*ty), k=wrap(cy+y)*N+wrap(cx+x); if(h>H[k]) H[k]=h; } };
+  for(let n=0;n<4;n++) heap(rnd()*N,rnd()*N,6+4*rnd(),0.45+0.2*rnd());        /* clods: 4 to 9 cm across the middle */
+  for(let n=0;n<110;n++) heap(rnd()*N,rnd()*N,2.6+4.2*rnd()*rnd(),0.35+0.4*rnd());   /* chunks */
+  for(let n=0;n<900;n++) heap(rnd()*N,rnd()*N,1.1+1.7*rnd(),0.22+0.4*rnd());      /* crumbs */
   const o=new Uint8Array(N*N*4), at=(x,y)=>H[wrap(y)*N+wrap(x)];
-  for(let y=0;y<N;y++) for(let x=0;x<N;x++){ const h=at(x,y), gx=(at(x+1,y)-at(x-1,y))*0.5, gy=(at(x,y+1)-at(x,y-1))*0.5, near=Math.max(at(x+3,y),at(x-3,y),at(x,y+3),at(x,y-3)), cav=Math.max(0,near-h);
-    const r=Math.min(1,Math.max(0,0.30+0.62*h+0.18*(gx*-0.785+gy*0.362)*9-0.9*cav)), p=(y*N+x)*4;   /* lit on the side that faces the key light (+x, -z), shaded on the other, dark in the cracks */
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++){ const h=at(x,y), gx=(at(x+1,y)-at(x-1,y))*0.5, gy=(at(x,y+1)-at(x,y-1))*0.5; let cav=0; for(let k=1;k<=5;k++){ const b=at(Math.round(x+k*1.55),Math.round(y-k*0.72))-h-0.09*k; if(b>cav) cav=b; }   /* (the clod's own shadow, on the side away from the key light only) */
+    const r=Math.min(1,Math.max(0,0.40+0.30*h+0.13*(gx*-0.785+gy*0.362)*9-0.55*cav)), p=(y*N+x)*4;   /* lit on the side that faces the key light (+x, -z), shaded on the other, dark in the cracks */
     o[p]=Math.round(r*255); o[p+1]=Math.round(Math.min(1,Math.max(0,0.5+gx*7))*255); o[p+2]=Math.round(Math.min(1,Math.max(0,0.5+gy*7))*255); o[p+3]=255; }
   const t=new THREE.DataTexture(o,N,N,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=4; t.needsUpdate=true;
   return CLODT=t;

@@ -49,8 +49,8 @@ mxPe+=0.09;
 float mxPud=uWetK.y>0.0?smoothstep(mxPth+0.012,mxPth-0.012,mxPe):0.0;
 float mxPrim=uWetK.y>0.0?smoothstep(mxPth+0.075,mxPth+0.012,mxPe)*(1.0-mxPud):0.0;`;
 const RIM=`diffuseColor.rgb*=(1.0-0.62*mxPrim)*mix(uWxK.w,1.0,mxPud);\n`;
-const MIR=`if(uWxK.w>1.05&&mxPud<0.5){ vec2 wq=floor(vWxz*22.0); float wh=fract(sin(dot(mod(wq,289.0),vec2(12.9898,78.233)))*43758.5453), wc2=clamp(dot(normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz),normalize(vViewPosition)),0.0,1.0);
-  outgoingLight+=vec3(0.17,0.18,0.20)*smoothstep(0.90,0.985,wh)*(0.45+0.55*(1.0-wc2))*(1.0-mxPud)*smoothstep(0.0,0.2,mxLu)*smoothstep(46.0,14.0,length(vViewPosition)); }   /* (small cool highlights on 8 to 10 % of the wet mud) */
+const MIR=`if(uWxK.w>1.05&&mxPud<0.5){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5)*0.7, wc2=clamp(dot(normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz),normalize(vViewPosition)),0.0,1.0);
+  outgoingLight+=vec3(0.050,0.054,0.062)*smoothstep(0.12,0.55,wh)*(0.40+0.60*(1.0-wc2))*(1.0-mxPud)*smoothstep(40.0,10.0,length(vViewPosition)); }   /* (a cool shine on the flanks of the wet crumbs and ruts that look to the sky's light side; never a square cell) */
 if(mxPud>0.01){ vec3 wV=normalize(vViewPosition), wN=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float wc=clamp(dot(wN,wV),0.0,1.0);
   float wr=sin(vWxz.x*2.9+1.7*sin(vWxz.y*1.9))*sin(vWxz.y*4.3+1.3*sin(vWxz.x*2.3))+0.6*sin(vWxz.y*11.0+vWxz.x*0.7);
   vec3 wR=reflect(-wV,wN); wR=normalize(wR+wN*(0.012*wr)); vec3 wD=normalize((vec4(wR,0.0)*viewMatrix).xyz); wD.y=max(wD.y,0.003); wD=normalize(wD);
@@ -62,7 +62,7 @@ export function trackFs(f,look){
   if(!(look&&look.puddles>0)) return f;
   const a="float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);";
   if(f.indexOf(a)<0||f.indexOf("#include <opaque_fragment>")<0||f.indexOf("#include <color_fragment>")<0) return f;
-  f=f.replace("uSheen*mxPud*(fr*0.30+sp*uTun.w*8.0+0.02)","uSheen*mxPud*(fr*0.02+sp*uTun.w*0.6)");   /* (the sky does the shining now: the old lamp glare in the water is a third of what it was) */
+  f=f.replace(/uSheen\*mxPud\*\(fr\*0\.30\+sp\*uTun\.w\*8\.0\+0\.\d+\)/,"uSheen*mxPud*(fr*0.02+sp*uTun.w*0.6)");   /* (the sky does the shining now: the old lamp glare in the water is a third of what it was) */
   return f.replace("#include <common>","#include <common>\n"+PARS).replace(a,PUD).replace("#include <color_fragment>","#include <color_fragment>\n"+RIM).replace("#include <opaque_fragment>",MIR+"#include <opaque_fragment>");
 }
 
