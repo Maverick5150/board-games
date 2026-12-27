@@ -122,18 +122,42 @@ export function treeLook(me,o){ if(!me) return me; o=o||{}; const m=me.material,
     const en=!!(s&&s.environment); U.uQ.value.z=en?EN[2]:6.0; U.uEn.value.set(en?EN[0]:1,en?EN[1]:1.15);   /* (Fire TV: the shade's floor a little higher near, for leaves never darker than 0.05) */ };   /* (EN: gain, the near crowns' lift, the shade's lift on the settings with the sky picture: measured against the Fire TV's picture of the same wood) */   /* (where the scene lights its things with a sky picture too (the better settings), the leaves' own shade gets that much more of it) */
   return me; }
 
-/* ---------------- the far edge of the woods as one picture (in place of r3d-outdoor.js lineTex): three rows of the venue's own trees, the back ones taller (the hill behind) and darker (deeper
-   in the wood), a top line that rises and falls in groups with gaps, never a comb of equal spikes; half the trees turned round; the wood's floor dark between the trunks ---------------- */
+/* ---------------- the far edge of the woods as one picture (in place of r3d-outdoor.js lineTex): four rows of the venue's own trees, the back ones taller (the hill behind) and darker (deeper
+   in the wood), a top line that rises and falls in groups with gaps, never a comb of equal spikes; half the trees turned round; the wood's floor dark between the trunks ----------------
+   (horizon team, number 11: the line's mesh (r3d-outdoor.js farLine) stretches this picture over 112 m of the ring and mx x 1.02 m of height: a texel stands ax times taller than it is wide, so
+   every tree is drawn ax times wider here, or a fir 14 m across stood on the far line as a spindle 4 m wide (Washougal: ax 3.7). So drawn, a row holds a quarter of the trees it held, each its
+   true width; a fourth row of young trees and bushes stands over the wood's floor, which was one flat dark band; each tree its own light (+-15 %) and its kind's own colour (the tint the
+   planted trees of r3d-outdoor.js get in their shader: without it the far firs were 1.6 times darker and teal); between the trunks low down the land behind shows through.) */
+const lineTint=(T,K,nm)=>{ const t=(T&&T[nm])||(K&&K.t)||[1,1,1], g=t[1]||1, hu=Math.max(-0.3,Math.min(0.3,(t[0]-t[2])/(2*g)-0.02)); return [Math.pow(g*1.04*(1+hu),1/2.2),Math.pow(g,1/2.2),Math.pow(g*0.94*(1-hu),1/2.2)]; };   /* (the card shader's vT, r3d-outdoor.js aT: linear; the picture is sRGB) */
 export function treeLine(V,file,A,lo,seed,KIND){ const W=lo?1024:2048, H=lo?96:192, cv=canvas(W,H), t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.NoColorSpace; t.flipY=false; t.premultiplyAlpha=true; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.name="treeline";
-  photo(file,im=>{ const x=cv.getContext("2d"), R=rngf(seed), sp=V.t.length?V.t:[["maple",1,0,16]], tot=sp.reduce((s,q)=>s+q[1],0), mx=Math.max.apply(null,sp.map(s=>s[3])), TAU=Math.PI*2, ph=[R()*TAU,R()*TAU,R()*TAU,R()*TAU];
-    const top=u=>0.80+0.11*Math.sin(u*TAU*2+ph[0])+0.08*Math.sin(u*TAU*5+ph[1])+0.06*Math.sin(u*TAU*9+ph[2]);   /* (whole waves over the picture's width: it repeats round the ring without a seam) */
+  photo(file,im=>{ const x=cv.getContext("2d"), R=rngf(seed), sp=V.t.length?V.t:[["maple",1,0,16]], tot=sp.reduce((s,q)=>s+q[1],0), mx=Math.max.apply(null,sp.map(s=>s[3])), TAU=Math.PI*2, ph=[R()*TAU,R()*TAU,R()*TAU,R()*TAU,R()*TAU,R()*TAU];
+    const ax=(mx*1.02/H)/(112/W), TT=(typeof window!=="undefined"&&window.MXWar&&window.MXWar.TreeAtlas&&window.MXWar.TreeAtlas.tint)||{};
+    const top=(u,r)=>0.80+0.11*Math.sin(u*TAU*2+ph[0]+r*1.3)+0.08*Math.sin(u*TAU*5+ph[1]+r*2.1)+0.06*Math.sin(u*TAU*9+ph[2])+0.05*Math.sin(u*TAU*14+ph[3]+r);   /* (whole waves over the picture's width: it repeats round the ring without a seam) */
+    const pick=()=>{ let u=R()*tot; for(const q of sp){ if(u<q[1]) return q; u-=q[1]; } return sp[0]; };
+    /* the pictures of a kind once, in its own colour (getImageData on a cell, not on the whole sheet) */
+    const cache=new Map(), cell=(nm,c,tn)=>{ let o=cache.get(nm); if(o) return o; o=canvas(c[2],c[3]); const q=o.getContext("2d"); q.drawImage(im,c[0],c[1],c[2],c[3],0,0,c[2],c[3]);
+      try{ const d=q.getImageData(0,0,c[2],c[3]), p=d.data; for(let i=0;i<p.length;i+=4){ p[i]=Math.min(255,p[i]*tn[0]); p[i+1]=Math.min(255,p[i+1]*tn[1]); p[i+2]=Math.min(255,p[i+2]*tn[2]); } q.putImageData(d,0,0); }catch(e){}
+      cache.set(nm,o); return o; };
+    const bushes=((V.u||[]).filter(b=>b&&KIND[b[0]]&&KIND[b[0]].b&&b[0]!=="dry-grass").map(b=>b[0])), fl=("filter" in x);
+    /* rows: back to front. h: height range (of the kind's height), sp: the step between trees in crowns' widths, dk: the shade deep in the wood laid over it, y: how far down it stands */
+    const ROWS=[{h:[0.84,1.04],sp:0.46,dk:0.38,y:0},{h:[0.70,0.96],sp:0.52,dk:0.22,y:0.025},{h:[0.56,0.88],sp:0.58,dk:0.08,y:0.05},{h:[0.20,0.44],sp:0.62,dk:0,y:0.07,young:1}];
     x.clearRect(0,0,W,H);
-    for(let row=0;row<3;row++){ const n=[64,58,52][row];
-      for(let i=0;i<n;i++){ let u=R()*tot, s=sp[0]; for(const q of sp){ if(u<q[1]){ s=q; break; } u-=q[1]; } const K=KIND[s[0]]||KIND.maple, c=A[K.v[(R()*K.v.length)|0]]; if(!c) continue;
-        const px=(i+R()*0.9)/n, g=R(); if(g<0.07&&row<2) continue;   /* (a gap) */
-        const r1=R(), h=H*(0.97-row*0.15)*(s[3]/mx)*top(px+row*0.17)*(r1<0.1?1.12+0.2*R():0.5+0.5*R())*(row===2&&r1>0.8?0.6:1), w=h*c[2]/c[3], m=R()<0.5;
-        for(const ox of [0,-W,W]){ const X=px*W+ox; if(X<-w||X>W+w) continue; if(m){ x.save(); x.translate(X,0); x.scale(-1,1); x.drawImage(im,c[0],c[1],c[2],c[3],-w/2,H-h+H*0.035*row,w,h); x.restore(); } else x.drawImage(im,c[0],c[1],c[2],c[3],X-w/2,H-h+H*0.035*row,w,h); } }
-      if(row<2){ x.globalCompositeOperation="source-atop"; x.fillStyle="rgba(10,16,14,"+(0.40-row*0.15)+")"; x.fillRect(0,0,W,H); x.globalCompositeOperation="source-over"; } }
-    x.globalCompositeOperation="destination-over"; const gr=x.createLinearGradient(0,H*0.62,0,H); gr.addColorStop(0,"rgba(20,27,18,0)"); gr.addColorStop(0.3,"rgba(20,27,18,1)"); gr.addColorStop(1,"rgba(16,21,14,1)"); x.fillStyle=gr; x.fillRect(0,H*0.62,W,H*0.38); x.globalCompositeOperation="source-over"; t.needsUpdate=true; });
+    ROWS.forEach((RW,row)=>{ let aw=0; for(const s of sp){ const K=KIND[s[0]]||KIND.maple, c=A[K.v[0]]; if(c) aw+=s[1]/tot*s[3]*((RW.h[0]+RW.h[1])/2)*c[4]/c[5]; } aw=Math.max(aw,2.5);
+      const n=Math.max(6,Math.round(112/(aw*RW.sp)));
+      for(let i=0;i<n;i++){ const px=(i+0.5+(R()-0.5)*0.8)/n; if(row<2&&R()<0.06) continue;   /* (a gap) */
+        let s=pick(), K=KIND[s[0]]||KIND.maple, kn=s[0], bushy=false; if(RW.young&&bushes.length&&R()<0.34){ kn=bushes[(R()*bushes.length)|0]; K=KIND[kn]; bushy=true; }
+        const vn=K.v[(R()*K.v.length)|0], c=A[vn]; if(!c) continue;
+        const r1=R(), hm=bushy?c[5]*(1.1+0.9*R()):s[3]*(RW.h[0]+(RW.h[1]-RW.h[0])*R())*(RW.young?1:top(px,row))*(!RW.young&&r1<0.08?1.12+0.16*R():1), h=Math.min(H*1.0,hm/(mx*1.02)*H), w=h*c[2]/c[3]*ax, m=R()<0.5;
+        const src=cell(vn,c,lineTint(TT,K,kn)), Y=H-h+H*RW.y, b=0.85+0.30*R();
+        if(fl) x.filter=Math.abs(b-1)>0.02?"brightness("+b.toFixed(3)+")":"none";
+        for(const ox of [0,-W,W]){ const X=px*W+ox; if(X<-w||X>W+w) continue; if(m){ x.save(); x.translate(X,0); x.scale(-1,1); x.drawImage(src,-w/2,Y,w,h); x.restore(); } else x.drawImage(src,X-w/2,Y,w,h); } }
+      if(fl) x.filter="none";
+      if(RW.dk>0){ x.globalCompositeOperation="source-atop"; x.fillStyle="rgba(8,14,12,"+RW.dk+")"; x.fillRect(0,0,W,H); x.globalCompositeOperation="source-over"; } });
+    /* the floor of the wood behind it all: dark, its top an uneven line low among the trunks (never one flat band), and low down the light between the trunks: a glade deeper in, never a hole
+       (through a hole the sky showed under a wood on a crest: white sticks) */
+    { const f=canvas(W,H), q=f.getContext("2d"); q.fillStyle="#141b12"; q.beginPath(); q.moveTo(0,H); const st=lo?2:3; for(let X=0;X<=W;X+=st){ const u=X/W, y=H*(0.70+0.06*Math.sin(u*TAU*7+ph[4])+0.04*Math.sin(u*TAU*23+ph[5])+0.05*(R()-0.5)); q.lineTo(X,y); } q.lineTo(W,H); q.closePath(); q.fill();
+      q.globalCompositeOperation="source-atop"; for(let i=0;i<Math.round(W/(lo?12:24));i++){ const X=R()*W, w=(1+R()*2)*(lo?1:2), y0=H*(0.78+0.12*R()), l=R(); q.fillStyle="rgba("+(46+24*l|0)+","+(58+26*l|0)+","+(44+18*l|0)+",0.9)"; q.fillRect(X,y0,w,H-y0); } q.globalCompositeOperation="source-over";
+      x.globalCompositeOperation="destination-over"; x.drawImage(f,0,0); x.globalCompositeOperation="source-over"; }
+    t.needsUpdate=true; });
   return t; }
 
