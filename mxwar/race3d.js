@@ -1143,7 +1143,7 @@ function create0(host,hooks){
       /* the follower */
       if(!r.init&&!r.rem){ r.lat=target; r.vl=0; r.al=0; }   /* a placement frame */
       else if(dtM>0){
-        const sw=sl&&startMode, cm=!sw&&!gP&&!blk&&!r.lu&&!r.ct&&!r.lab&&r.lp&&!r.lp.fin, am=cz>0||sw||gP?6:cm?2.6:4, vmax=gP?Math.min(4.5,0.25+0.7*Math.max(0,r.v||0)):Math.min(sw?6:cz>0?4.5:cm?1.7:3.2,0.15+0.42*Math.max(0,r.v||0)),   /* (cm, N1: on a straight, nobody against him: calm hands) */   /* (sw, brief 91: the start's edges come in at up to 5 m/s: the outside riders steer in with them) */
+        const sw=sl&&startMode, cm=!sw&&!gP&&!blk&&!r.lu&&!r.ct&&!r.lab&&r.lp&&!r.lp.fin, am=cz>0||sw||gP?6:cm?2.6:4, vmax=gP?Math.min(4.5,0.25+0.7*Math.max(0,r.v||0)):Math.min(sw?6:cz>0?4.5:cm?1.7:3.2,0.15+(sw?0.3*clamp(1-fr.k*r.lat,0.4,1):0.42)*Math.max(0,r.v||0)),   /* (cm, N1: on a straight, nobody against him: calm hands) */   /* (sw, brief 91: the start's edges come in at up to 5 m/s: the outside riders steer in with them) */
           n=Math.max(1,Math.ceil(dtM*120)), h=dtM/n, v0=r.vl||0;
         let lat=r.lat, vl=v0;
         for(let q=0;q<n;q++){ let ac=0;
@@ -1152,7 +1152,7 @@ function create0(host,hooks){
         r.al=(vl-v0)/dtM; r.vl=vl; r.lat=lat;
       }
       /* hard limits: the track's edge; a fallen rider or bike level with him */
-      const vSide=Math.min(6,0.6+0.6*Math.max(0,r.v||0));   /* (brief 74: the fastest a hard limit moves him sideways, 6 m/s at most and less when slow; the bike is drawn pointing that way: r.vlD below) */
+      const vSide=r.onStart?Math.min(6,0.3+0.35*Math.max(0,r.v||0)):Math.min(6,0.6+0.6*Math.max(0,r.v||0));   /* (brief 74: the fastest a hard limit moves him sideways, 6 m/s at most and less when slow; the bike is drawn pointing that way: r.vlD below) */
       { const lim=dt>0&&(r.init||r.rem)?Math.max(0.02,vSide*dtM):99;   /* back inside the track's edge (and the inside of a hairpin): quickly, never in one jump */
         if(r.lat<ia-0.15){ r.lat+=Math.min(ia-0.15-r.lat,lim); if(r.vl<0) r.vl=0; } else if(r.lat>ib+0.15){ r.lat-=Math.min(r.lat-ib-0.15,lim); if(r.vl>0) r.vl=0; } }
       if(blk){ /* the fallen riders and bikes level with him: one merged no-go stretch each (never pushed from one onto the other), left on the

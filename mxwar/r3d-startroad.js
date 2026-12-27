@@ -17,7 +17,7 @@ export function startRoad(L){
 export function closing(C,use){
   const S=C.S, n=S.n, ds=S.ds, lap=[0]; for(let d=1;d<=14;d++){ const o=(typeof window!=="undefined"?window:globalThis).MXWar.Course.frame(C,C.join+d,{}); joinOn(C,C.Ls+d,o); lap.push([o.hw,o.k]); }   /* (and what comes right after the joint) */
   const at=Math.min(n-1,Math.round(9/ds)), want=Math.min(S.hw[at],use+0.55)-0.05, f=()=>new Float32Array(n), w=f(), l=f(), r=f();
-  const shut=(v,q)=>{ for(let i=n-2;i>=0;i--){ const m=v[i+1]+q*ds; if(v[i]>m) v[i]=m; } }, side=(v,e)=>{ for(let i=0;i<n;i++) v[i]=inner(S.hw[i],S.k[i]*e); for(let d=1;d<=14;d++){ const m=lap[d]?inner(lap[d][0],lap[d][1]*e)+0.3*d:99; if(m<v[n-1]) v[n-1]=m; } for(let i=1;i<n;i++) v[i]=Math.min(v[i],v[i-1]+0.3*ds); };
+  const shut=(v,q)=>{ for(let i=n-2;i>=0;i--){ const m=v[i+1]+q*ds; if(v[i]>m) v[i]=m; } }, side=(v,e)=>{ for(let i=0;i<n;i++) v[i]=inner(S.hw[i],S.k[i]*e); for(let d=1;d<=14;d++){ const m=lap[d]?inner(lap[d][0],lap[d][1]*e)+0.3*d:99; if(m<v[n-1]) v[n-1]=m; } for(let i=1;i<n;i++) v[i]=Math.min(v[i],v[i-1]+0.12*ds); };
   for(const q of [0.12,0.15,0.18,0.21,0.25,0.29,0.33,0.38,0.44,0.52,0.65]){ w.set(S.hw); side(l,-1); side(r,1); shut(w,q); shut(l,q); shut(r,q); if(l[at]>=want&&r[at]>=want) break; }
   return {C:C,use:use,w:w,l:l,r:r}; }
 export function inner(hw,k){ return k>1/40?Math.min(hw,Math.max(1.3,1/k-4)+0.55):hw; }   /* the half width of a side towards which the road bends with k: 4 m, the tightest radius a man rides (race3d.js: the same on the lap) */
