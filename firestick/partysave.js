@@ -29,9 +29,21 @@ function put(game,env){
   try{ var o={}; for(var k in env) o[k]=env[k]; o.v=V; o.game=game; if(typeof o.ts!=="number") o.ts=Date.now(); txt=JSON.stringify(o); }catch(e){ lastWhy="bad"; return {ok:false,why:"bad"}; }
   if(txt.length>MAXCHARS){ lastWhy="size"; return {ok:false,why:"size",bytes:txt.length}; }
   try{ s.setItem(KEY+game,txt); }catch(e){ lastWhy="quota"; return {ok:false,why:"quota",bytes:txt.length}; }
-  lastWhy=""; return {ok:true,bytes:txt.length};
+  idbPut(game,txt); lastWhy=""; return {ok:true,bytes:txt.length};
 }
-function del(game){ var s=store(); if(!s) return; try{ s.removeItem(KEY+game); }catch(e){} }
+function del(game){ var s=store(); if(!s) return; try{ s.removeItem(KEY+game); }catch(e){} idbPut(game,null); }
+/* a second copy in IndexedDB: a page that is ended hard (the system closing the app) loses the last localStorage writes that were not on disk yet (found by ending the page at six moments of a
+   Motocross War evening); a finished IndexedDB write survives. rescue(game, cb) at the start: a newer copy there is put back into localStorage, cb(true). */
+function idb(fn){ try{ var q=g.indexedDB.open("bg_psave",1); q.onupgradeneeded=function(){ try{ q.result.createObjectStore("s"); }catch(e){} }; q.onsuccess=function(){ try{ fn(q.result); }catch(e){ try{ q.result.close(); }catch(e2){} } }; q.onerror=function(){}; }catch(e){} }
+function idbPut(game,txt){ idb(function(db){ var tx=db.transaction("s","readwrite"); if(txt==null) tx.objectStore("s").delete(game); else tx.objectStore("s").put(txt,game); tx.oncomplete=tx.onerror=tx.onabort=function(){ try{ db.close(); }catch(e){} }; }); }
+function rescue(game,cb){
+  var done=false; function fin(v){ if(done) return; done=true; try{ cb&&cb(v); }catch(e){} }
+  idb(function(db){ var r=db.transaction("s").objectStore("s").get(game); r.onsuccess=function(){ try{ db.close(); }catch(e){}
+    var txt=r.result, s=store(); if(!txt||!s) return fin(false);
+    try{ var o=JSON.parse(txt), c=s.getItem(KEY+game), oc=c?JSON.parse(c):null; if(o&&typeof o.ts==="number"&&(!oc||!(oc.ts>=o.ts))){ s.setItem(KEY+game,txt); return fin(true); } }catch(e){}
+    fin(false); }; r.onerror=function(){ fin(false); }; });
+  setTimeout(function(){ fin(false); },3000);
+}
 /* the checks every save passes before anyone reads it (not the game's own: see adapters.<id>.check) */
 function shape(game,o){
   if(!o||typeof o!=="object"||Array.isArray(o)) return "bad";
@@ -83,18 +95,20 @@ function describe(env,now){
 /* ---------------- a writer for the host: coalesced, never throws ----------------
    build() -> env | null (null: nothing to keep right now). note() after any move (a write at most every `gap` ms, the last one always goes out), flush() writes at once
    (Save and quit, the page being hidden), stop() ends it (nothing more is written, a waiting write is dropped), clear() = stop + delete the slot (the game is over). */
+var CAP=500000, RATE=2500;   /* characters: a burst of about nine saves, then about 2.5 KB a second on average */
 function saver(game,build,opt){
-  var gap=(opt&&opt.gap)||1500, last=0, timer=0, dirty=false, off=false, fails=0, why="", writes=0, st=(opt&&opt.timers)||{set:function(f,ms){ return setTimeout(f,ms); },clear:function(t){ clearTimeout(t); }};
+  var gap=(opt&&opt.gap)||1500, last=0, timer=0, dirty=false, off=false, fails=0, why="", writes=0, credit=CAP, ct=Date.now(), lastB=0, st=(opt&&opt.timers)||{set:function(f,ms){ return setTimeout(f,ms); },clear:function(t){ clearTimeout(t); }};
   function write(){
     timer=0; dirty=false; if(off) return null;
     var env=null; try{ env=build(); }catch(e){ env=null; fails++; why="build"; return {ok:false,why:"build"}; }
     if(!env) return null;
     var r=put(game,env); last=Date.now();
-    if(r.ok) writes++; else { fails++; why=r.why; }
+    if(r.ok){ writes++; lastB=r.bytes||0; credit-=lastB; } else { fails++; why=r.why; }
     return r;
   }
   return {
-    note:function(){ if(off) return; var d=Date.now()-last; if(d>=gap&&!timer){ write(); } else { dirty=true; if(!timer) timer=st.set(write,Math.max(50,gap-d)); } },
+    note:function(){ if(off) return; var n=Date.now(), d=n-last, w=gap; credit=Math.min(CAP,credit+(n-ct)*RATE/1000); ct=n; if(credit<lastB) w=Math.max(gap,(lastB-credit)/RATE*1000);   // the browser keeps only a trickle of storage writes on disk (the rest waits for minutes, and a hard end of the app loses it): the writes stay inside a budget
+      if(d>=w&&!timer){ write(); } else { dirty=true; if(!timer) timer=st.set(write,Math.max(50,w-d)); } },
     flush:function(){ if(off) return null; if(timer){ st.clear(timer); timer=0; } return write(); },
     flushIfDirty:function(){ if(off||!dirty) return null; if(timer){ st.clear(timer); timer=0; } return write(); },
     stop:function(){ off=true; dirty=false; if(timer){ st.clear(timer); timer=0; } },
@@ -633,7 +647,7 @@ function kit(o){
 
 var adapters={risk:risk,rummy500:rummy500,monopoly:monopoly,trouble:trouble,sorry:sorry,uno:uno,scatter:scatter};
 
-g.PartySave={V:V,KEY:KEY,put:put,get:get,peek:peek,has:has,del:del,ago:ago,describe:describe,saver:saver,kit:kit,adapters:adapters,clone:clone,
+g.PartySave={V:V,KEY:KEY,rescue:rescue,put:put,get:get,peek:peek,has:has,del:del,ago:ago,describe:describe,saver:saver,kit:kit,adapters:adapters,clone:clone,
   get lastWhy(){ return lastWhy; }, why:WHY};
 if(typeof module!=="undefined"&&module.exports) module.exports=g.PartySave;
 })(typeof window!=="undefined"?window:globalThis);

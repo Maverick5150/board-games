@@ -27,7 +27,7 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 	color = max( color, vec3( 0.0 ) ) * toneMappingExposure;
 	float l = dot( color, vec3( 0.3, 0.6, 0.1 ) );
 	color = mix( vec3( l ), color, 1.0 - 0.02 - 0.45 * l / ( l + 2.6 ) );
-	color *= pow( max( l, 1e-4 ) / 0.18, 0.11 );   /* (light and air team: the film's contrast about middle grey: the black of a shaded crumb goes deeper, a lit one keeps its punch) */
+	color *= pow( max( l, 1e-4 ) / 0.18, 0.15 );   /* (light and air team: the film's contrast about middle grey: the black of a shaded crumb goes deeper, a lit one keeps its punch) */
 	color = saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
 	float g = dot( color, vec3( 0.3, 0.6, 0.1 ) );   /* (number 30 E: the camera's contrast: shade goes deeper and the lights keep their punch, by the luminance so no colour turns) */
 	color = saturate( color * mix( 1.0, smoothstep( 0.0, 1.0, g ) / max( g, 0.002 ), 0.40 ) );
@@ -54,8 +54,8 @@ void main(){ float r=dot(vP,vP*vec2(0.62,0.5)), v=uK.x*r*r; vec2 c=floor(gl_Frag
 
 /* the tier table: every effect is one flag. post: "full" (HDR scene + bloom + DOF + SMAA + grade) | "lite" (HDR scene + bloom + grade, MSAA) | "off" (the renderer's own frame: nothing extra) */
 export const TIERS={
-  high:  {rig:"full",shadowRes:1024,softShadow:false,env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:4,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.34,grain:0.035,exposure:1.0,cssVig:false,half:true,ao:1.0,envCap:true},   /* (polish: 1024 and a plain filter, as the quality table says: a 2048 soft map was 4x the texels and 9 taps) */
-  ultra: {rig:"full",shadowRes:2048,softShadow:true, env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:2,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.34,grain:0.035,exposure:1.0,cssVig:false,half:true,ao:1.0,envCap:true},
+  high:  {rig:"full",shadowRes:1024,softShadow:false,env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:4,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.34,grain:0.035,exposure:1.0,cssVig:false,half:true,ao:1.0,clarity:0.45,envCap:true},   /* (polish: 1024 and a plain filter, as the quality table says: a 2048 soft map was 4x the texels and 9 taps) */
+  ultra: {rig:"full",shadowRes:2048,softShadow:true, env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:2,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.34,grain:0.035,exposure:1.0,cssVig:false,half:true,ao:1.0,clarity:0.6,envCap:true},
   medium:{motionBlur:0,haze:0,hazeI:1,rig:"full",shadowRes:1024,softShadow:false,env:true, pbr:true, fog:"exp",post:"lite",bloom:0.75,bloomDiv:4,dof:false,aa:"fxaa",msaa:0,grade:1,vignette:0.30,grain:0.0, exposure:1.0,cssVig:false,half:true,ao:0,envCap:true,fmt:"r11"},   /* (m2: an R11F_G11F_B10F scene target: half the bytes of RGBA16F; measured -2.9 ms of 50.4 at 1080p on the laptop's iGPU) */
   low:   {motionBlur:0,haze:0,hazeI:1,rig:"lite",shadowRes:1024,softShadow:false,env:false,pbr:false,fog:"lin",post:"off", bloom:0,   dof:false,aa:"none",msaa:0,grade:0,vignette:0,   grain:0.0, exposure:1.0,cssVig:false,half:false,ao:0,envCap:false,tvaa:false,tvGlow:0},
   stick: {motionBlur:0,haze:0,hazeI:1,rig:"lite",shadowRes:1024,softShadow:false,env:false,pbr:false,fog:"lin",post:"off", bloom:0,   dof:false,aa:"none",msaa:0,grade:0,vignette:0,   grain:0.0, exposure:1.0,cssVig:false,half:false,ao:0,envCap:false,tvaa:false,tvGlow:0}
@@ -98,7 +98,7 @@ export function createLook(renderer,opts){
       hemi.color.set(0x5a76c8); hemi.groundColor.set(0x8a5a34); sun.color.set(0xfff2e2); sun.position.set(-78,50,36); fill.color.set(0x8fa6ff);
       Object.assign(base,{key:6.8,hemi:0.8,fill:0.5,rim:1.8,kick:0.55,bounce:0.9,amb:0.0}); venueExp=1.12; fogCol=0x0b1226; fogDen=0.0042;
       /* (number 30 C, the plain tiers: forty banks of white light from all round: high, even, neutral; what the lamps do not reach is lit by the bright floor itself: no black side anywhere) */
-      if(F.rig!=="full"){ hemi.color.set(0xb9c4dc); hemi.groundColor.set(0x9a7a5c); sun.color.set(0xfffaf2); fill.color.set(0xdfe8ff); sun.position.set(-78,82,36); Object.assign(base,{key:6.0,hemi:1.9,fill:1.1}); venueExp=1.0; }
+      if(F.rig!=="full"){ hemi.color.set(0xb9c4dc); hemi.groundColor.set(0x9a7a5c); sun.color.set(0xfffaf2); fill.color.set(0xdfe8ff); sun.position.set(-78,82,36); Object.assign(base,{key:6.6,hemi:1.25,fill:0.8}); venueExp=1.0; }   /* (light and air team: the owner's pictures have deep blacks: less light from all round, more from the lamps) */
     } else if(night){
       hemi.color.set(0x4a5a94); hemi.groundColor.set(0x7a5030); sun.color.set(0xf0f2ff); sun.position.set(-70,56,50); fill.color.set(0x8fa6ff);
       Object.assign(base,{key:4.0,hemi:0.9,fill:0.45,rim:1.9,kick:0.45,bounce:0.7,amb:0.04}); venueExp=1.1; fogCol=0x0a0f1c; fogDen=0.0030;
@@ -112,7 +112,7 @@ export function createLook(renderer,opts){
       if(MS.dusk){ hemi.color.set(MS.hemiC); base.hemi*=MS.hemi; base.key*=MS.key; sun.color.lerp(V1C.set(MS.sunC),0.4); venueExp*=MS.exp; }
       fogCol=parseInt(MS.fogC.slice(1),16); fogDen*=MS.fogD*(1+0.35*MS.wet); } }
     rim.color.set(night?0xffe0bc:0xfff1dc); kick.color.set(night?0xa9bcff:0xdfe8ff); bounce.color.set(night?0xd88a46:0xb88a5a);
-    if(world.ctx.sunMesh){ const sm=world.ctx.sunMesh; sm.position.copy(sun.position).normalize().multiplyScalar(2300); sm.lookAt(0,0,0); const dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1; sm.visible=dk>0.02; sm.material.color.set(0xfff3d0).multiplyScalar(dk); }   /* (the sun's disc: none under a grey sky, half in haze) */
+    if(world.ctx.sunMesh){ const sm=world.ctx.sunMesh; sm.position.copy(sun.position).normalize().multiplyScalar(2300); sm.lookAt(0,0,0); const dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1; sm.visible=dk>0.02; if(sm.material.uniforms&&sm.material.uniforms.uC) sm.material.uniforms.uC.value.copy(sun.color).lerp(V1C.set(0xffffff),0.35).multiplyScalar(dk); else sm.material.color.set(0xfff3d0).multiplyScalar(dk); }   /* (the sun's disc: none under a grey sky, half in haze) */
     rigWas=F.rig; SUN.copy(sun.position).normalize();
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     if(night) shade.lamps([{down:true,s:0.62},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.46,w:0.06,far:true},{x:0.62,y:0.80,z:-0.35,s:0.32,w:0.07},{x:0.16,y:0.76,z:0.63,s:0.20,w:0.08}],[0.96,1.0,1.02]);
@@ -124,7 +124,7 @@ export function createLook(renderer,opts){
   function applyIntensities(){
     if(LC&&LOOKC&&L._world&&rigWas&&(rigWas==="full")!==(F.rig==="full")){ rigWas=F.rig; lights(LC,LOOKC,L._world); return; }   /* (the tier changed after the venue was lit: the stadium's light is another one with the light rig) */
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
-    sun.intensity=base.key; hemi.intensity=base.hemi*(full?1:1.5); fill.intensity=base.fill*(full?1:1.3); amb.intensity=base.amb+(full?0:0.28);
+    sun.intensity=base.key; hemi.intensity=base.hemi*(full?1:1.5); fill.intensity=base.fill*(full?1:1.3); amb.intensity=base.amb+(full?0:0.16);
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
     renderer.toneMappingExposure=venueExp*e;
   }
@@ -155,8 +155,8 @@ export function createLook(renderer,opts){
     if(wantPost||wantTvaa){
       if(!post){ post=createPost(renderer,{}); }
       if(wantTvaa) post.setFlags({ldr:true,tvFxaa:!!F.tvaa,tvGlow:F.tvGlow||0});
-      else post.setFlags({ldr:false,bloom:F.bloom,bloomDiv:F.bloomDiv||2,dof:F.post==="full"&&F.dof,motionBlur:F.post==="full"?F.motionBlur:0,haze:F.post==="full"?F.haze:0,hazeI:F.hazeI,aa:F.aa,grade:F.grade,vignette:F.vignette,grain:F.grain,exposure:null,
-        half:!!F.half,ao:F.post==="full"?(F.ao||0):0,aoDebug:!!F.aoDebug,fmt:(F.fmt==="r11"&&floatRT())?"r11":"rgba16f"});
+      else post.setFlags({ldr:false,bloom:F.bloom,bloomDiv:F.bloomDiv||2,dof:F.post==="full"&&F.dof,motionBlur:F.post==="full"?F.motionBlur:0,haze:F.post==="full"?F.haze:0,hazeI:F.hazeI*(venueNight?1:0.22),aa:F.aa,grade:F.grade,vignette:F.vignette,grain:F.grain,exposure:null,
+        half:!!F.half,clarity:F.post==="full"?(F.clarity||0):0,ao:F.post==="full"?(F.ao||0):0,aoDebug:!!F.aoDebug,fmt:(F.fmt==="r11"&&floatRT())?"r11":"rgba16f"});
       L.post=post; L._mine=post;
     } else if(L.post&&L.post===L._mine){ L.post=null; L._mine=null; }
     /* the stadium's glow sprites are written in HDR units: 2.5x when the chain's bloom is on (the floodlights bloom and star), 1x on the plain frame (no clipped white blobs on the TV tier) */

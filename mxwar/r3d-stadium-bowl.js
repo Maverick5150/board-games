@@ -11,6 +11,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,canvas,tex,rngf,merge,paint,xf,clear,softMap} from "./r3d-util.js";
 import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
+import {floorBake} from "./r3d-floor.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
 import {boardsTex,ribbonTex,suitesTex,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
 import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stadium itself */
@@ -89,7 +90,8 @@ export function stadium(C,look,q,root,ctx){
   /* the dirt floor: the dirt specialist's floor material (milestone 2 merge, the dirt's request: r3d-track.js floorMaterial: the same calm floor maps plus a second, rotated sample and
      damp / dry patches 15-30 m across, so the floor no longer repeats every 7 m when seen from the stands; 2 texture samples and 1 program more) */
   const Sx=SOIL[look.soil]||SOIL["stadium-dirt"], fc=mixc(lin(Sx[0]),lin(Sx[2]),0.6);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+4,D+4),floorMaterial(look,lo,[fc[0]*1.12,fc[1]*1.10,fc[2]*1.06],W,D));
+  const floorMat=floorMaterial(look,lo,[fc[0]*1.12,fc[1]*1.10,fc[2]*1.06],W,D); floorBake(floorMat,C,look,q,{x0:cx-(W+4)/2,z0:cz-(D+4)/2,w:W+4,d:D+4});   /* (r3d-floor.js: the baked floor: patches, loader arcs, the lanes' contact shade) */
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+4,D+4),floorMat);
   floor.rotation.x=-Math.PI/2; floor.position.set(cx,-0.16,cz); floor.receiveShadow=true; root.add(floor);   /* under the deepest rut of the track, so it never shows through the dirt */
   /* the footprint and the profile of the bowl: [distance out, height, distance out, height] */
   const ring=makeRing(cx,cz,W/2+1.5,D/2+1.5,6,segs), LV=levelFn(ring);

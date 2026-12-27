@@ -33,7 +33,7 @@ const GPU_RULES=[
   [/Intel.*(?:HD Graphics (?:[2-5]\d\d\d|4[0-1]\d|50[0-5])(?!\d)|GMA|Q\d\d)/i,0,"intel-old"],
   [/Mali-G(?:52|57|68|71|72|76)(?!\d)|Adreno \(TM\) 6[0-3]\d(?!\d)|Adreno 6[0-3]\d(?!\d)/i,1,"mobile-mid"],
   [/Apple M\d|GeForce (?:GTX|RTX)|NVIDIA|Radeon (?:RX|Pro|VII)|Arc\(TM\)|Arc A\d|Quadro|RTX/i,3,"discrete"],
-  [/Immortalis|Mali-G(?:77|78|310|510|610|615|620|710|715|720)(?!\d)|Adreno \(TM\) (?:6[4-9]|[7-9])\d(?!\d)|Adreno (?:6[4-9]|[7-9])\d(?!\d)|Xclipse/i,2,"mobile-high"],
+  [/Immortalis|Mali-G(?:77|78|310|510|610|615|620|710|715|720)(?!\d)|Adreno \(TM\) (?:6[4-9]|[7-9]\d)\d(?!\d)|Adreno (?:6[4-9]|[7-9]\d)\d(?!\d)|Xclipse/i,2,"mobile-high"],
   [/Iris Xe|Iris\(R\) Xe|Radeon.*Graphics|Intel.*(?:UHD|Iris|HD Graphics)/i,1,"integrated"],
   [/Apple/i,2,"apple"]
 ];
@@ -150,19 +150,22 @@ const CUTS=[["s"],["s"],["fx",0.6],["dof"],["bloomHalf"],["shadows"],["s"],["cro
 /* THE PHONE'S CUTS (number 33): a phone that draws for the TV (or a phone / laptop that plays alone on HIGH / ULTRA) is cut in this order: the size of the picture first (the last size
    step is 1280 of 1920: the floor, 720p), then the dear pieces one by one, the cheap-to-see ones first: motion blur, depth of field, the light shafts, the bloom at full size,
    the shadows thrown by fences and blocks, half the dust, half the crumbs and blades near the lens, the shadow map's size. Never cut: the crowd, the dirt, the riders, their shadows (the last rung). */
-const PCUTS=[["s"],["s"],["s"],["s"],["mb"],["dof"],["shafts"],["bloomHalf"],["casters"],["fx",0.6],["crumbs",0.5],["s"],["shsize"],["fx",0.35],["bloom"],["shadows"]];
-const PFLOOR=4;   /* the last size step the phone cuts reach (STEPS[4] = 0.67: 1280 of 1920 = 720p) */
+const PCUTS=[["s"],["s"],["s"],["s"],["mb"],["dof"],["ao"],["shafts"],["bloomHalf"],["casters"],["fx",0.6],["crumbs",0.5],["s"],["shsize"],["fx",0.35],["bloom"],["shadows"]];
 function nearestStep(v){ let b=0,bd=9; STEPS.forEach((s,i)=>{ const d=Math.abs(s-v); if(d<bd){ bd=d; b=i; } }); return b; }
+/* phone: 0 / false = the ordinary cuts; a number > 0 = the phone's cuts for a picture that many pixels wide at the most (the size steps stop where the picture would get under 1280 wide, the floor: 720p);
+   -1 = the phone's cuts relative to the screen (a phone or laptop that plays alone: five size steps) */
 export function buildRungs(tier,noBonus,phone){
-  const s0=nearestStep(tier.res.start||1), P=tier.pieces||{}, ph=!!(phone&&tier.pieces);
+  const s0=nearestStep(tier.res.start||1), P=tier.pieces||{}, ph=!!(phone&&(tier.pieces||phone>0));
+  let floor=4; if(phone>0){ floor=0; STEPS.forEach((v,i)=>{ if(v*phone>=1279) floor=i; }); }
   const st={si:s0,shadows:!!tier.shadow.real,fx:1,dof:!!tier.post.dof,bloom:tier.post.bloom?(tier.post.bloomScale||1):0,post:!!tier.post.on,crowdAnim:!!tier.crowd.anim,
-    mb:!!P.mb,soft:!!P.soft,shafts:!!P.shafts&&!!tier.post.shafts,casters:!!P.casters,crumbs:P.crumbs||0,shsize:P.shadowSize||tier.shadow.size};
+    mb:!!P.mb,ao:tier.post.on&&tier.pieces?true:false,soft:!!P.soft,shafts:!!P.shafts&&!!tier.post.shafts,casters:!!P.casters,crumbs:P.crumbs||0,shsize:P.shadowSize||tier.shadow.size};
   const rungs=[Object.assign({},st)];
   (ph?PCUTS:CUTS).forEach(c=>{
     const n=Object.assign({},st); let did=false;
     switch(c[0]){
-      case "s": if(n.si<(ph?PFLOOR:STEPS.length-1)){ n.si++; did=true; } break;
+      case "s": if(n.si<(ph?floor:STEPS.length-1)){ n.si++; did=true; } break;
       case "mb": if(n.mb){ n.mb=false; did=true; } break;
+      case "ao": if(n.ao){ n.ao=false; did=true; } break;
       case "soft": if(n.soft){ n.soft=false; did=true; } break;
       case "shafts": if(n.shafts){ n.shafts=false; did=true; } break;
       case "casters": if(n.casters){ n.casters=false; did=true; } break;
@@ -185,7 +188,7 @@ export function buildRungs(tier,noBonus,phone){
 /* the relative frame cost of a rung (arbitrary units, from the measured split of the base frame: ~35% fixed calls / triangles, ~40% fill, ~10% shadow pass,
    ~10% post, ~5% particles); only RATIOS are used, to predict whether one rung up would still hold the frame rate */
 export function rungCost(r,tier){
-  const s=STEPS[r.si]; return 0.35+0.40*s*s+(r.shadows&&tier.shadow.real?0.10*((r.shsize||1024)>1024?1.4:1):0)+(r.post?0.10*(0.4+0.6*(r.bloom||0)+(r.dof?0.5:0)+(r.mb?0.35:0)):0)+0.05*r.fx+(r.soft?0.03:0)+(r.casters?0.025:0)+0.02*(r.crumbs||0)+(r.shafts?0.02:0);
+  const s=STEPS[r.si]; return 0.35+0.40*s*s+(r.shadows&&tier.shadow.real?0.10*((r.shsize||1024)>1024?1.4:1):0)+(r.post?0.10*(0.4+0.6*(r.bloom||0)+(r.dof?0.5:0)):0)+(r.mb?0.30*s*s:0)+0.05*r.fx+(r.soft?0.03:0)+(r.casters?0.025:0)+0.02*(r.crumbs||0)+(r.shafts?0.02:0);
 }
 
 /* ---------------------------------------------------------------- THE LADDER: a pure controller (no GL, no clock: tested on simulated devices in BG_audit/sprint/mxvis/perf/ladder-sim.js
@@ -423,8 +426,8 @@ export function createQuality(env){
   /* ---- the ladder: rungs of this tier, the current render scale, the live flags ---- */
   let LOcur=LO0, pr=1, prCap=1, RG=null, ladder=null, rung=null, lastW=0, lastH=0, fixedPR=false;
   let pendPR=0, pendT=0, pendMax=0, pendWhy="";   /* a resolution step waiting for a camera cut (applyRung) */
-  let phoneOn=false, phoneFps=30, phoneW=1920;
-  const live={pieces:{soft:false,casters:false,crumbs:0,blades:0,mb:false,shafts:false,puddles:false,shsize:1024},tier:tierId,shadows:false,shadowSize:1024,particleScale:1,crowdAnim:true,scale:1,pr:1,post:{on:false,bloom:false,bloomScale:1,aa:"none",dof:false,shafts:false}};
+  let phoneOn=false, phoneFps=30, phoneW=0;
+  const live={pieces:{soft:false,casters:false,crumbs:0,blades:0,mb:false,ao:false,shafts:false,puddles:false,shsize:1024},tier:tierId,shadows:false,shadowSize:1024,particleScale:1,crowdAnim:true,scale:1,pr:1,post:{on:false,bloom:false,bloomScale:1,aa:"none",dof:false,shafts:false}};
   Q.live=live;
   const listeners=[];
   Q.onChange=fn=>{ listeners.push(fn); return ()=>{ const i=listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; };
@@ -432,14 +435,16 @@ export function createQuality(env){
   const eff=()=>LOcur&&tierId!=="lite"?TIERS.firetv:tier;   /* (fix2: LITE is lighter than the Reduce-effects flags: it stays) */           /* Reduce effects / reduced motion = the FIRE TV flags whatever the tier */
   const targetFps=()=>{ const e=eff(); return (dev.tv&&e.fpsTV)?e.fpsTV:e.fps; };
   function setRung(){
-    const e=eff(); RG=buildRungs(e,LOcur,phoneOn);
-    ladder=createLadder({T:phoneOn?1000/(phoneFps||30):1000/targetFps(),rungs:RG.rungs,k0:RG.k0,cost:k=>rungCost(RG.rungs[k],e),upMargin:phoneOn?0.7:0,dwell:phoneOn?10:0});   /* (a phone that draws for the TV keeps 30 % of the frame free: it must not grow hot in 20 minutes) */
+    const e=eff(); RG=buildRungs(e,LOcur,phoneOn&&!LOcur?(phoneW>0?phoneW:-1):0);
+    ladder=createLadder({T:phoneOn&&phoneW>0?1000/(phoneFps||30):1000/targetFps(),rungs:RG.rungs,k0:RG.k0,cost:k=>rungCost(RG.rungs[k],e),upMargin:phoneOn&&(phoneW>0||e.pieces)?0.7:0,dwell:phoneOn&&(phoneW>0||e.pieces)?10:0});   /* (a phone that draws for the TV keeps 30 % of the frame free: it must not grow hot in 20 minutes) */
     rung=RG.rungs[ladder.k]; recompute();
   }
+  /* what the pieces are at a rung (live.pieces; the warm-up asks for every rung's too) */
+  function piecesOf(r,e){ const P=e.pieces; return {soft:!!(r.soft&&P),casters:!!(r.casters&&P),crumbs:P?(r.crumbs||0):0,blades:P?Math.min(P.blades||0,r.crumbs||0):0,mb:!!(r.mb&&P),ao:!!(r.ao&&P),shafts:!!(r.shafts&&P),puddles:!!(P&&P.puddles&&r.crumbs>=0.5),shsize:r.shsize||e.shadow.size}; }
   function recompute(){
     const e=eff(), r=rung||RG.rungs[RG.k0];
     live.tier=e.id; live.shadows=!!(e.shadow.real&&r.shadows); live.shadowSize=e.shadow.size; live.particleScale=r.fx; live.crowdAnim=!!(e.crowd.anim&&r.crowdAnim);
-    live.scale=STEPS[r.si]; live.pieces={soft:!!(r.soft&&e.pieces),casters:!!(r.casters&&e.pieces),crumbs:e.pieces?(r.crumbs||0):0,blades:e.pieces?Math.min(e.pieces.blades||0,r.crumbs||0):0,mb:!!(r.mb&&e.pieces),shafts:!!(r.shafts&&e.pieces),puddles:!!(e.pieces&&e.pieces.puddles&&r.crumbs>=0.5),shsize:r.shsize||e.shadow.size};
+    live.scale=STEPS[r.si]; live.pieces=piecesOf(r,e);
     if(r.shsize&&e.pieces) live.shadowSize=r.shsize;
     Object.assign(live.post,{on:!!(e.post.on&&r.post),bloom:!!(e.post.bloom&&r.bloom>0),bloomScale:r.bloom||e.post.bloomScale,aa:r.post?e.post.aa:"none",dof:!!(e.post.dof&&r.dof),shafts:!!(e.post.shafts&&r.post)});
   }
@@ -454,7 +459,7 @@ export function createQuality(env){
   /* the names of the tiers; indexOf also knows the old names and "auto" (the capture harness checks DEMO.quality(name) against this list) */
   Q.names=function(){ const a=tierNames(); Object.defineProperty(a,"indexOf",{value:function(x){ const id=resolveTier(x)||(String(x).toLowerCase()==="auto"?this[0]:x); return Array.prototype.indexOf.call(this,id); }}); return a; };
   /* number 33: THE PHONE DRAWS FOR THE TV (or plays alone on a phone / laptop): Q.phoneDraw(true, {fps:30, w:1920}) puts the ladder on the phone's cuts (r3d-quality.js PCUTS) at the frame rate to hold and a picture of w wide at the most */
-  Q.phoneDraw=function(on,o){ o=o||{}; on=!!on; const ch=on!==phoneOn||(o.fps&&o.fps!==phoneFps)||(o.w&&o.w!==phoneW); phoneOn=on; if(o.fps) phoneFps=o.fps; if(o.w) phoneW=o.w; if(ch){ setRung(); if(o.k>=0&&on) ladder.k=Math.min(ladder.n-1,o.k|0); if(lastW) Q.resize(lastW,lastH,env.W(),env.H(),LOcur); applyRung("phone",false); } return phoneOn; };
+  Q.phoneDraw=function(on,o){ o=o||{}; on=!!on; const ch=on!==phoneOn||(o.fps&&o.fps!==phoneFps)||(o.w!=null&&o.w!==phoneW); phoneOn=on; if(o.fps) phoneFps=o.fps; if(o.w!=null) phoneW=o.w; if(ch){ setRung(); if(o.k>=0&&on) ladder.k=Math.min(ladder.n-1,o.k|0); if(lastW){ Q.resize(lastW,lastH,env.W(),env.H(),LOcur); applyRung("phone",false); } } return phoneOn; };
   /* a move the link asked for (the encoder, the line or the TV's decoder is the limit): d rungs cheaper (+) or dearer (-), at the next camera cut where it can wait */
   Q.nudge=function(d,why){ const k=Math.max(0,Math.min(ladder.n-1,ladder.k+(d|0))); if(k===ladder.k) return false; ladder.k=k; applyRung(why||"nudge",true); if(ladder.restart) ladder.restart(); return true; };
   Object.defineProperty(Q,"phone",{get:()=>phoneOn});
@@ -485,7 +490,7 @@ export function createQuality(env){
     const dpr=GL.devicePixelRatio||1, e=eff();
     if(!Q.fixed){
       let cap=Math.min(dpr,(dev.tv&&e.res.maxPRtv)||e.res.maxPR); if(e.res.capW) cap=Math.min(cap,e.res.capW/w); if(dev.tv&&e.res.tvW) cap=Math.min(cap,e.res.tvW/w);
-      if(phoneOn&&e.pieces) cap=phoneW/w;   /* (a phone that draws for the TV: the size of the picture is a fixed width, whatever this phone's pixel ratio is) */
+      if(phoneOn&&phoneW>0) cap=phoneW/w;   /* (a phone that draws for the TV: the size of the picture is a fixed width, whatever this phone's pixel ratio is) */
       /* (maxPRtv, milestone 2: a TV WebView may report 960 x 540 CSS pixels at a device pixel ratio of 2; with the old cap of 1.0 the FIRE TV tier started at 720x405 there instead of 960x540) */
       prCap=Math.max(0.5,cap); pr=Math.max(0.5,prCap*STEPS[rung.si]); live.pr=pr; pendPR=0;   /* (a resolution step that waited for a cut is part of this new size) */
       /* the ladder's steps are relative to the cap; a cap that is itself small leaves the steps alone, it never goes below half of it */
@@ -542,7 +547,7 @@ export function createQuality(env){
   Q.rungTable=function(){ return RG.rungs.map((r,i)=>Object.assign({k:i},r,{scale:STEPS[r.si]})); };
   /* the live flags rung k would give (nothing is applied) and every state the ladder of this tier can reach: what the warm-up (r3d-perf-warm.js) compiles while the gate shows */
   Q.liveOf=function(k){ const e=eff(), r=RG.rungs[Math.max(0,Math.min(RG.rungs.length-1,k|0))];
-    return {k:k,scale:STEPS[r.si],shadows:!!(e.shadow.real&&r.shadows&&!LOcur),crowdAnim:!!(e.crowd.anim&&r.crowdAnim),fx:r.fx,post:{on:!!(e.post.on&&r.post),bloom:!!(e.post.bloom&&r.bloom>0),bloomScale:r.bloom||e.post.bloomScale,dof:!!(e.post.dof&&r.dof)}}; };
+    return {k:k,pieces:piecesOf(r,e),scale:STEPS[r.si],shadows:!!(e.shadow.real&&r.shadows&&!LOcur),crowdAnim:!!(e.crowd.anim&&r.crowdAnim),fx:r.fx,post:{on:!!(e.post.on&&r.post),bloom:!!(e.post.bloom&&r.bloom>0),bloomScale:r.bloom||e.post.bloomScale,dof:!!(e.post.dof&&r.dof)}}; };
   Q.warmPlan=function(){ const lives=RG.rungs.map((r,k)=>Q.liveOf(k)), u=a=>a.filter((x,i)=>a.indexOf(x)===i); return {lives:lives,shadows:u(lives.map(l=>l.shadows)),crowd:u(lives.map(l=>l.crowdAnim)),post:u(lives.map(l=>l.post.on))}; };
   /* the warm-up: Q.warm(ctx, async) -> the report (async: a Promise of it); Q.warmer.last = the last report (programs, keepers, ms per slice) */
   const WARM=createWarm(renderer); Q.warmer=WARM;
@@ -618,6 +623,7 @@ export function createQuality(env){
     if(!id) throw new Error("no quality '"+name+"' (tiers: "+ORDER.join(", ")+", auto; aliases stick, low, medium)");
     const buildChanged=Q.buildKey(LOcur)!==(TIERS[id].id+(LOcur?"+lo":""));
     const changed=id!==tierId;
+    if(!dev.tv&&!phoneOn&&TIERS[id].pieces){ phoneOn=true; phoneW=0; phoneFps=targetFps(); }   /* (number 33: a phone or laptop that plays alone gets the phone's cuts when it moves up to HIGH / ULTRA) */
     tierId=id; tier=TIERS[id]; source=src||"manual"; Q.source=source; applyAniso(); setRung();
     shadowSizeApplied=0; applyShadowMap();
     if(env.shadowsOn()!==(live.shadows&&!LOcur)) env.setShadows(live.shadows&&!LOcur);

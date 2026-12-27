@@ -163,10 +163,10 @@
   .mx-pv__band::after{content:""; position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,rgba(16,13,20,0) 25%,rgba(16,13,20,.92))}
   .mx-pv__y{position:relative; z-index:2; font:400 2.6em/1 var(--font-display); color:var(--gold-100)}
   .mx-pv__h{position:relative; z-index:2; display:grid; gap:.15em; min-width:0; padding-bottom:.2em}
-  .mx-pv__s{font:var(--fw-ui-strong) 1.08em/1.2 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .mx-pv__c{font:var(--fw-ui) 1em/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-pv__s{font:var(--fw-ui-strong) 1.08em/1.35 var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mx-pv__c{font:var(--fw-ui) 1em/1.35 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .mx-pv__body{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:.4em .9em; min-height:0; padding:.45em .8em .6em; overflow:hidden}
-  .mx-pv__lab{grid-column:auto; font:var(--fw-caps) 1em/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200)}
+  .mx-pv__lab{grid-column:auto; font:var(--fw-caps) 1em/1.4 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-200)}
   .mx-pv__col{display:flex; flex-direction:column; gap:.25em; min-width:0; min-height:0; overflow:hidden}
   .mx-pv__cities{display:flex; flex-wrap:wrap; align-content:flex-start; gap:.25em .3em; min-height:0; overflow:hidden}
   .mx-pv__city{padding:.08em .4em; border-radius:var(--r-pill); font:var(--fw-ui) 1em/1.3 var(--font-ui); color:var(--text-1); background:rgba(255,255,255,.07); white-space:nowrap}
@@ -958,7 +958,7 @@
   html[data-tv][data-ann] body.mx-3d .mx-tower{--cap-h:4.9rem}
   html[data-tv] body.mx-3d .mx-tower__h{grid-area:twh; margin:0; padding:.45rem .65rem .3rem; border-radius:var(--r-lg) var(--r-lg) 0 0; background:rgba(13,17,27,.86); box-shadow:inset 0 1px 0 rgba(236,185,103,.3)}
   html[data-tv] body.mx-3d .mx-tw{grid-area:twl; align-self:start; padding:0 .45rem .45rem; border-radius:0 0 var(--r-lg) var(--r-lg); background:rgba(13,17,27,.86)}
-  html[data-tv] body.mx-3d .mx-tw.is-hud li{display:none; grid-template-columns:1.6rem auto minmax(0,1fr) 4.6rem}
+  html[data-tv] body.mx-3d .mx-tw.is-hud li{display:none; grid-template-columns:1.6rem auto minmax(0,1fr) minmax(4.6rem,max-content)}
   html[data-tv] body.mx-3d .mx-tw.is-hud li:nth-child(-n+8), html[data-tv] body.mx-3d .mx-tw.is-hud li.is-me{display:grid}
   html[data-tv] body.mx-3d .mx-tw.is-hud li.is-me:nth-child(n+9){margin-top:.35rem}
   html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__c, html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__l, html[data-tv] body.mx-3d .mx-tw.is-hud .mx-tw__f{display:none}
@@ -989,9 +989,25 @@
   html[data-tv] .mx-sacts, html[data-tv] #fullBox .bg-sheet__options{gap:1.5rem}
   /* the results sheet lists every rider's time or gap (mxtime): two columns of 28 rem each leave room for the name next to the time and the tags (to the Main, DNF, points) */
   html[data-tv] #resBox{width:min(100%,64rem)}
-  html[data-tv] #resBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:1rem; max-height:min(52vh,30rem); overflow-x:hidden}
+  html[data-tv] #resBox .mx-res{grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(var(--res-rows,10),auto); grid-auto-flow:column; column-gap:1rem; row-gap:.1rem; max-height:none; overflow:visible}
+  html[data-tv] #resBox .mx-res li{padding-top:.15rem; padding-bottom:.15rem; min-height:0}
+  /* the podium on the TV: the steps on the left, the night and the top five on the right, the button under both: no scrolling */
+  html[data-tv] #podBox{width:min(100%,58rem)}
+  html[data-tv] #podSheet .mx-pod__nm{overflow-wrap:normal; word-break:normal; -webkit-line-clamp:1}
+  html[data-tv] #podSheet{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-areas:"head head" "pod tops" "pod line" "acts acts"; column-gap:2rem; align-items:start; align-content:start}
+  html[data-tv] #podSheet > .bg-sheet__grip{display:none}
+  html[data-tv] #podSheet > .mx-shd{grid-area:head} html[data-tv] #podSheet > .mx-pod{grid-area:pod; margin:0 auto; width:100%}
+  html[data-tv] #podSheet > .mx-tops{grid-area:tops; margin:0} html[data-tv] #podSheet > .mx-line{grid-area:line; margin:.5rem 0 0} html[data-tv] #podSheet > .mx-sacts{grid-area:acts; margin-top:.75rem}
+  #gfxSeg{grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr))}   /* (six choices: two rows of three, whole words) */
+  html[data-tv] #resBox .mx-line{display:none}
+  html[data-tv] #resBox .mx-res li{flex-wrap:nowrap} html[data-tv] #resBox .mx-tag{white-space:nowrap}
+  html[data-tv] #resBox .mx-res__n{line-height:1.45; padding-bottom:.05rem}
+  html[data-tv] #resBox .mx-sum{margin-bottom:.4rem}
+  html[data-tv] #resBox .bg-sheet__sub{margin-bottom:.4rem}
   html[data-tv] #winBox .bg-win__card{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); grid-template-areas:"medal pod" "eye pod" "title list" "sub list" "stats acts" "stats home";
     column-gap:2.5rem; align-items:center; width:min(100%,76rem)}
+  html[data-tv] #winBox .mx-winhome{display:none}   /* (the Menu leads there: five buttons did not fit under the list) */
+  html[data-tv] #winBox .bg-win__medal{margin-top:2.2rem}
   html[data-tv] #winBox .bg-win__medal{grid-area:medal} html[data-tv] #winEyebrow{grid-area:eye} html[data-tv] #winTitle{grid-area:title; font-size:var(--fs-4xl)}
   html[data-tv] #winSub{grid-area:sub} html[data-tv] #winPod{grid-area:pod; margin-top:0} html[data-tv] #winList{grid-area:list}
   html[data-tv] #winStats{grid-area:stats; align-self:start} html[data-tv] #winBox .bg-win__actions{grid-area:acts} html[data-tv] #winHome{grid-area:home}
@@ -1024,6 +1040,7 @@
   html[data-tv] body.mx-riv-on .mx-scol--c .mx-panel{display:none}
   html[data-tv] .mx-scol--a #rivPanel{grid-area:riv; padding:.5rem .8rem .7rem; overflow:visible}
   html[data-tv] #rivPanel h2{margin-bottom:.3rem}
+  html[data-tv] #rivPanel .mx-rv > li:nth-child(n+2){display:none}   /* (one rivalry on the page; the others are under All rivalries) */
   html[data-tv] #rivPanel .mx-rv{gap:.6rem}
   html[data-tv] #rivPanel .mx-rv__b{padding:.3rem .6rem .4rem; gap:.12rem .5rem; font-size:var(--fs-xs); line-height:1.25; min-height:0}
   html[data-tv] #rivPanel .mx-rv__who{grid-column:1 / -1; font-size:var(--fs-sm)}   /* (a narrow column: the two names have the first line to themselves, the word stands at the end of the last one, as on the Party TV) */
@@ -1071,6 +1088,7 @@
   html[data-tv][data-ann] .mx-arena{--cap-h:4.9rem; height:auto}
   html[data-tv][data-ann] .mx-capband .bgv-cap{padding:.25rem .8rem .3rem .7rem}
   html[data-tv]:root .bgv-cap.mx-capfix{--bgv-left:2.5rem; top:calc(var(--bg-bar-h,4.75rem) + .75rem)}
+  html[data-tv]:root .bgv-cap.mx-capfix.is-over-sheet, html[data-tv]:root body.mx-annshow .bgv-cap.mx-capfix.is-in-sheet{top:auto}   /* (above or inside the open sheet: not stretched from the top bar down to it) */
   html[data-tv] .mx-saylab{gap:.35rem}
   .mx-ann{display:grid; gap:.25rem}
   .mx-annv{display:grid; gap:.6rem; margin-top:.75rem}
@@ -1164,7 +1182,7 @@
   html[data-tv] .mx-hero .bg-eyebrow{display:none} html[data-tv] .mx-hero .bg-hero__title{font-size:var(--fs-3xl)} html[data-tv] .mx-hero .bg-hero__pitch{font-size:var(--fs-sm)}
   html[data-tv] .mx-sec--names{order:0} html[data-tv] .mx-col--b .mx-sec--names .bg-section{margin-top:.75rem}
   html[data-tv] .mx-dock{padding-top:1rem} html[data-tv] .mx-set{margin-top:1rem} html[data-tv] .mx-back{margin-top:1rem}
-  html[data-tv] #seriesSeg{gap:.35rem} html[data-tv] #seriesSeg button{padding-inline:.25rem; white-space:nowrap} html[data-tv] .bg-topbar__name{line-height:1.25; overflow:visible; height:auto} html[data-tv] #barEyebrow{line-height:1.3; overflow:visible}
+  html[data-tv] #seriesSeg{gap:.35rem} html[data-tv] #seriesSeg button{padding-inline:.25rem; white-space:nowrap} .bg-topbar__name{line-height:1.25; overflow:visible; height:auto} #barEyebrow{line-height:1.3; overflow:visible}
   .mx-pvbig .bg-pk__text{display:none}   /* (the year's picture already says the year, the series and the rounds) */
   /* TV season page: one screen. The top bar already says the year and the round, so the heading block is only the progress line */
   html[data-tv] .mx-shead > :not(.mx-prog){display:none} html[data-tv] .mx-shead{min-height:0}
@@ -1532,6 +1550,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="rough.js"></script><script src="rough-ui.js"></script>
 <script src="injury.js"></script>
 <script src="fights.js"></script><script src="words-11.js"></script>
+<script src="words-15.js"></script><script src="interviews.js"></script><script src="interview-ui.js"></script>
 <script src="places.js"></script>
 <script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="data/riderlore.js"></script><script src="site.js"></script><script src="causes.js"></script>
 <script src="journal.js"></script>
