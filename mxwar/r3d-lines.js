@@ -22,6 +22,13 @@ const SEP_IN=2.0, SEP_OUT=2.3;   /* two bikes side by side in a turn: the gap be
 const KS=["M","R","B","I","C","S"], W=new Float64Array(6);
 
 /* the turns of a course (once a course) */
+/* THE LINE AT THE END OF LAP 1 (the motion audit, 2026-12-27): lap 1 maps race distance to the loop with the start's own length (course.js atD), lap 2 on from the loop's zero; on a stadium the two did not meet: the whole field hopped
+   12 to 19 cm forward in ONE picture as every rider crossed the line (a speed of 30 m/s for a sixtieth of a second, at 18). The gap is closed once, softly, over the last 90 m of lap 1: drawn only (the model's places, times and the saved races
+   stay as they are; at most a fifth of a metre over ninety, 0.2 % of the speed). seamS(C, D, s, onStart) -> the loop position to draw */
+export function seamS(C,D,s,onStart){
+  if(onStart||!(C.D1>0)||D>=C.D1||D<C.D1-90) return s;
+  let e=C.sE; if(e==null){ const L=C.L, end=(C.join||0)+(C.D1-(C.Ls||0))*(C.k1||1); e=((L-end)%L+L)%L; if(e>L/2) e-=L; C.sE=Math.abs(e)<1?e:0; e=C.sE; }
+  if(!e) return s; const u=clamp((D-(C.D1-90))/90,0,1); return s+e*u*u*(3-2*u); }
 export function turnsOf(C,Co){
   const N=C.N, ds=C.ds, L=C.L, q=i=>((i%N)+N)%N, T=[]; let i0=0; while(i0<N&&Math.abs(C.k[i0])>1/30) i0++; if(i0>=N) return T;
   for(let a=0;a<N;a++){ const k0=C.k[q(i0+a)]; if(Math.abs(k0)<=1/30) continue; const sg=k0>0?1:-1; let e=a, gap=0, turn=0, kM=0, m=0, mw=0, bk=0;
