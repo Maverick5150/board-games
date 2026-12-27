@@ -16,7 +16,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,clearDist,pfbm,rngf} from "./r3d-util.js";
 import {BIKE} from "./r3d-bike.js";
-import {lineRig,nextIn,who,fovOf} from "./r3d-linecam.js";   /* the action camera at the line */
+import {lineRig,nextIn,who,fovOf,emptyFor} from "./r3d-linecam.js";   /* the action camera at the line */
 import {flightOf} from "./r3d-jumps.js";   /* N8: the flight he really has */
 import {TRK} from "./r3d-rider-pose.js";
 import {createJoy,airPose,airBike} from "./r3d-joy.js";   /* number 31: every winner his own way */
@@ -167,16 +167,19 @@ export function createFinish(o){
     const pl=[]; for(const al of [5,8,2,11,14,-1.5]) for(const sd of [1,-1]) for(const off of [1.5,3,5,7.5,10.5]) pl.push([al,sd*(fl.hw+off),sd,off]); for(const al of [13,17,21]) for(const l of [0,3,-3]) pl.push([al,l,l<0?-1:1,-1]);   /* (the last ones: straight ahead of him, where the road turns away behind the landing) */
     /* N8: how fast the lens must turn at the worst moment of the shot (rad/s): his speed across the line of sight over the distance, along the whole way from 22 m before the lip to past the landing */
     const turnRate=p=>{ let m=0; for(let q=0;q<P.length;q++){ const dx=P[q].x-p.x, dz=P[q].z-p.z, d=Math.max(2,Math.hypot(dx,dz)), k=(dx*ct+dz*sn)/d; m=Math.max(m,vpk*Math.sqrt(Math.max(0,1-k*k))/d); } return m; };
+    /* N8 step 2: every metre of his way from 8 m before the line... of the lip to 4 m past the landing, at three heights: a leg, a board or a flame before him close to the line rules the place out, elsewhere it costs */
+    const DP=[], DN=[]; for(let d=Math.min(lip,0)-8;d<=Math.max(land,0)+4;d++) for(const h of [0.5,1.2,1.9]){ DP.push(way(S.DL+d,lat,h,new V3())); DN.push(Math.abs(d)<=3); }
+    const dense=q=>{ let hid=0, bad=false; for(let i=0;i<DP.length;i++){ let h=stand(q,DP[i])||!CAMS.sees(q,DP[i],0.12); if(!h&&DN[i]&&FL&&FL.jets) for(const j of FL.jets) if(j.ok&&post(q,DP[i],j.x,j.z,0.95,j.y+6)){ h=true; break; } if(h){ hid++; if(DN[i]) bad=true; } } return (hid/DP.length)*3+(bad?4:0); };
     let best=null, bs=-1e9;
     for(const [al,l,sd,off] of pl){ const p=CAMS.inFloor({x:fl.x+ct*al-sn*l,z:fl.z+sn*al+ct*l}); let dn=1e9; for(let q=n;q<n+6;q++) dn=Math.min(dn,Math.hypot(P[q].x-p.x,P[q].z-p.z)); if(dn<5.2||dn>20) continue; const cd=clearDist(C,p.x,p.z)-0.1; if(off<0&&cd<0.95) continue;
       const dm=Math.hypot(p.x-M.x,p.z-M.z), cs=((p.x-M.x)*ux+(p.z-M.z)*uz)/dm, dl=Math.hypot(p.x-N.x,p.z-N.z), rate=turnRate(p), g0=CAMS.terrainAt(p.x,p.z,fl.y), A=Math.abs(l); if(cs<0.05) continue; let ln=-1;
       const base=1.7*Math.exp(-Math.pow((cs-0.78)/0.32,2))-Math.max(0,dm/dn-1.5)*0.9-Math.abs(dn-8)*0.09-Math.max(0,rate-1.5)*1.5-tight(cd)+(sd===-fin.side?0.3:0);
       for(const h of [1.0,1.6,2.4,3.6,5.0]){ if(h<minH(cd)) continue; const q=CAMS.safeCam(new V3(p.x,g0+h,p.z),0.6), s=seesW(q,P,W)/all; let v=base+9*s-(q.y-g0)*0.20; if(v<=bs) continue;
         if(C.kind!=="stadium"&&A>lf+0.2){ const t=(A-lf)/Math.max(0.5,A-lat*(l<0?-1:1)), y=q.y+(M.y-0.85-q.y)*t-CAMS.terrainAt(fl.x-sn*(l<0?-1:1)*lf,fl.z+ct*(l<0?-1:1)*lf,fl.y||0); v-=clamp((1.3-y)/0.4,0,1)*2.4; }   /* (outdoors: does a fence, 1.25 m high, hide his wheels?) */
-        if(CAMS.sees(q,S.fp,0.1)) v+=0.6; v-=1.1*jet(q); if(v<=bs) continue; if(ln<0) ln=lanes(p); v-=1.3*ln; if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,cs:sd,dn:Math.min.apply(null,P.slice(n,n+6).map(w=>Math.hypot(w.x-q.x,w.y-q.y,w.z-q.z))),al,off,ln,cv:cs,rate,h:q.y-g0}; } if(s>0.985) break; } yield; }
+        if(CAMS.sees(q,S.fp,0.1)) v+=0.6; v-=1.1*jet(q); if(v<=bs) continue; if(ln<0) ln=lanes(p); v-=1.3*ln; if(v>bs) v-=dense(q); if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,cs:sd,dn:Math.min.apply(null,P.slice(n,n+6).map(w=>Math.hypot(w.x-q.x,w.y-q.y,w.z-q.z))),al,off,ln,cv:cs,rate,h:q.y-g0}; } if(s>0.985) break; } yield; }
     if(!best||best.s<0.45) return null;
     const b=Math.atan2(R.z-best.z,R.x-best.x), hd=yaw(H.x,H.z,best,b); best.lx=R.x; best.lz=R.z; best.ly=R.y; best.fx=c0; best.fz=n0; best.hw=f0.hw; best.bh=st.low?3.7:4.2; best.bw=st.low?4.2:4.6; best.lip=lip; best.land=land; best.as=hd<0?-1:1; best.ah=Math.abs(hd);
-    let e1=land+1.5; for(let d=land+1.5;d<=land+9;d+=0.5){ const p=way(S.DL+d,lat,1.1,a1); if(Math.abs(yaw(p.x,p.z,best,b)-hd)>0.42||Math.hypot(p.x-best.x,p.z-best.z)<2.6) break; e1=d; } best.e1=e1; best.e2=land+1.5;
+    let e1=land+1.5; for(let d=land+1.5;d<=land+9;d+=0.5){ const p=way(S.DL+d,lat,1.1,a1); if(Math.abs(yaw(p.x,p.z,best,b)-hd)>0.42||Math.hypot(p.x-best.x,p.z-best.z)<2.6) break; e1=d; } best.pts=[]; for(const d of [-18,-12,-6,0,6,12]) for(const l2 of [-1.8,0,1.8]){ const p=way(S.DL+d,clamp(lat+l2,-3,3),1.0,a1); best.pts.push(p.x,p.y,p.z); } best.e1=e1; best.e2=land+1.5;
     /* N8: from how far before the lip he can be seen, for good, and the lens may turn to him: the shot begins there (not before 2.6 s) */
     { const as0=asp(), fv=fovOf(best,as0), hv0=fv/R2D/2, hh0=Math.atan(Math.tan(hv0)*as0), qs=[22,16,11,7,3.5]; let sg=0; for(let i=n-1;i>=0;i--){ const y=yaw(P[i].x,P[i].z,best,b); if(stand(best,P[i])||!CAMS.sees(best,P[i],0.12)||!(best.as>0?y<=best.ah+hh0*0.8:y>=-best.ah-hh0*0.8)) break; sg=qs[i]; } best.sight=sg; best.free=sg>0; }
     return best; }
@@ -254,9 +257,10 @@ export function createFinish(o){
   function show1(t,r){
     if(V.dir&&V.dir.on){ S.hm=true; return; }
     if(S.hm){ S.hm=false; if(S.on&&!S.done){ S.done=true; stop("home"); } return; }   /* (number 38: they are across) */
-    if(S.done||t<T_IN) return; if(!S.on){ if(S.c1&&t<0.7&&mayShow()){ if(!ready(r)) return; refit(r); S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),rig:rigCross}); } else if(t>0.7) S.done=true; return; }
+    if(S.done||t<T_IN) return; if(!S.on){ if(S.rest){ if(t<40&&nextIn(V)<=2.4&&mayShow()){ S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),pts:S.c1.pts,rig:rigCross}); } else if(t>=40) S.done=true; return; }   /* (N8 step 2: the lens went back to the director because nobody was in its picture: it comes back when the next man is due) */
+      if(S.c1&&t<0.7&&mayShow()){ if(!ready(r)) return; refit(r); S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),pts:S.c1.pts,rig:rigCross}); } else if(t>0.7) S.done=true; return; }
     if(!mayShow()){ S.done=true; stop("camera"); return; }
-    const a=acted(t); if(a>0.9) told(""); if((a>1.3||t>7)&&t>2.2&&nextIn(V)>4.2||t>40){ S.done=true; stop("line"); } }   /* (the CEO, 2026-12-26: the lens stays at the line for everybody who comes; nobody rides along with the winner; 2026-12-27: and not before his trick is over) */
+    const a=acted(t); if(a>0.9) told(""); if(t>40){ S.done=true; stop("line"); } else if(t>0.8&&emptyFor()>0.4||(a>1.3||t>7)&&t>2.2&&nextIn(V)>4.2){ S.rest=true; stop(t>0.8&&emptyFor()>0.4?"empty":"line"); } }   /* (the CEO, 2026-12-26: the lens stays at the line for everybody who comes; nobody rides along with the winner; 2026-12-27: and not before his trick is over) */
   /* N8: the shot begins when he can be seen (c1.sight: metres before the lip), never later than 0.6 s before he leaves it; and at its first frame the lens' one distance is worked out again from the line he is on now */
   const ready=r=>{ const c=S.c1; if(!c||c.sight==null||!S.st||!S.st.A) return true; const dl=S.DL+S.st.d-(r.D||0); return dl<=c.sight||dl/Math.max(8,r.v||0)<=0.6; };
   function refit(r){ const c=S.c1; if(!c||c.dn==null||!S.st||!S.st.A) return; const lat=clamp(r.lat||0,-2.5,2.5); let dn=1e9; for(let q=0;q<=5;q++){ const p=way(S.DL+c.lip+(c.land-c.lip)*q/5,lat,1.2,a1); dn=Math.min(dn,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)); } c.dn0=c.dn; c.dn=Math.max(3.2,Math.min(c.dn,dn)); }
