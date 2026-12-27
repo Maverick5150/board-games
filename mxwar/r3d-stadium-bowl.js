@@ -124,19 +124,21 @@ export function stadium(C,look,q,root,ctx){
      per vertex (the slope) or per person (the cards, the near people): no per-pixel lights. ---- */
   const towerF=[]; for(let k=0;k<nTow;k++) towerF.push((((k+0.5)/nTow+0.037)%1+1)%1);
   const lightK=(lo?0.62:1.0)*(dome?1:kind.roof==="open"?0.7:0.85);   /* (an open bowl: its stands were 0.2-0.35 under the towers, grey in the night; round 3 of package 11) */   /* (package 11: the far stands were 0.16-0.22 in the game's pictures, the broadcast's are 0.10-0.16 with the blue of the air over them) */
+  /* (package 11, review 5: a hall that is dark above its boards (kind.dim, The Glendale stadium as the owner's reference shows it: the boards at the bottom, the tiers above in the dark, a handful of lit windows in the whole hall, kind.few)) */
+  const DIM=kind.dim||1, FEW=kind.few|0;
   function poolAt(rf,len){ const sg=Math.max(18,0.36*len/nTow); let s=0; for(const f of towerF){ let d=Math.abs(rf-f); d=Math.min(d,1-d)*len; s+=Math.exp(-(d*d)/(sg*sg)); } return Math.min(1.25,s); }
   /* -> [how much of the cool level, how much of the warm pools] (their colours: r3d-crowd.js COOL, WARM) */
   function lightAt(band,t,rf,len){ const p=poolAt(rf,len), w=0.92+0.08*Math.sin(rf*Math.PI*2*7+0.7)+0.05*Math.sin(rf*Math.PI*2*17); let base,pw;
     if(band===0){ base=0.95+0.22*(1-t); pw=0.5; } else if(band===1){ base=0.86; pw=0.62; } else { base=0.66+0.12*t; pw=0.5+0.7*t; }
     /* (number 30 E: the far stands were flat: the back rows of a tier sit in the shade of the tier above, the light lies in pools under the banks and is dim between them, and every block of seats between two aisles is a little brighter or darker than its neighbour: the same numbers feed the near people and the far picture, so no seam shows) */
     const ov=band===0?1:band===1?1-0.40*sstepJ(0.50,1.0,t):1-0.28*sstepJ(0.82,1.0,t), sec=Math.floor(rf*SEATS.aisles+0.5), hh=Math.sin(sec*12.9898+band*78.233)*43758.5453, hs=hh-Math.floor(hh), blk=0.80+0.36*hs, pl=0.72+0.28*Math.min(1,p);
-    const k=lightK*w*ov*blk*(lo?(band===2?0.55:1):(band===2?0.8:band===1?1.1:1.0)); return [k*base*pl,k*pw*p*(0.8+0.4*hs)]; }   /* (package 11: per tier: on high the far tiers sink in the dark air of the post chain; on the Fire TV the halos of the banks lie on the top tier) */
+    const k=lightK*w*ov*blk*(lo?(band===2?0.55:1):(band===2?0.8:band===1?1.1:1.0))*(band>0?DIM:1); return [k*base*pl,k*pw*p*(0.8+0.4*hs)]; }   /* (package 11: per tier: on high the far tiers sink in the dark air of the post chain; on the Fire TV the halos of the banks lie on the top tier) */
   function sstepJ(a,b,x){ const q=clamp((x-a)/(b-a),0,1); return q*q*(3-2*q); }
   /* ---- the crowd (r3d-crowd.js): the lower tier one upright card a seat (ULTRA: the second tier too), every slope the rows of people as one picture; still with Reduce effects or reduced motion ---- */
   /* (package 11: on the TV the slopes of the middle and top tiers have one row of vertices fewer: the slope is flat, only the sampling of the light up it is coarser; with half the flashes this pays for the lamps' new sprites and the wall's panels) */
   const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?2:6,k:nCards>1?1.5:1.12,cards:nCards>1}].concat(MID?[{pr:PR.up,sub:lo?3:8,k:nCards>2?1.5:1.05,cards:nCards>2}]:[]);   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
   ctx.fight=ctx.fight||{on:false,x:0,z:0};   /* number 11: where a fight is on (race3d.js sets it): the crowd nearest to it gets up */
-  const CR=crowdState({fight:ctx.fight,gain:lo?0.50:0.72,gainC:lo?0.60:0.86,far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
+  const CR=crowdState({fight:ctx.fight,gain:(lo?0.50:0.72)*(DIM<1?0.72:1),gainC:(lo?0.60:0.86)*(DIM<1?0.72:1),far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
   const crowdObjs=[];
   /* ---- the open stretch (r3d-stadium-kinds.js): an open end of a horseshoe, the outfield of a ballpark, or everything but one grandstand of a speedway. rfFar = the end furthest from the way out ---- */
   let rfFar=0; if(EX){ let b=0; for(let i=0;i<segs;i++){ const p=ring.pts[i], d=(p.x-EX.gate.x)*(p.x-EX.gate.x)+(p.z-EX.gate.z)*(p.z-EX.gate.z); if(d>b){ b=d; rfFar=i/segs; } } rfFar=Math.round(rfFar*2)/2%1;   /* (an end: 0 or 0.5) */ if(kind.keep) rfFar=rfFar; }
@@ -167,7 +169,7 @@ export function stadium(C,look,q,root,ctx){
   /* ---- the LED ribbons (the lower on the concourse, the upper on the rim), the suites' windows, the ad boards round the floor (1.1 m, 0.55 m inside the footprint) ---- */
   const rt=ribbonTex(lo), MR=Mesher();
   const OLDY=!place(look.year).wall, RK=OLDY?0.30:1.5;   /* (the old seasons: no LED ribbons, a dim fascia; few lit suites) */
-  (MID?[PR.rib1,PR.rim]:[PR.rim]).forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=RK; o.g=RK; o.b=RK; }); });
+  (MID?[PR.rib1,PR.rim]:[PR.rim]).forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); const kr=RK*(DIM<1?(pr===PR.rim?0.6:0.8):1); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=kr; o.g=kr; o.b=kr; }); });
   { const rg=MR.geo(); if(gone) cutGeo(rg,gone,cutY); { const me=new THREE.Mesh(rg,softMap(new THREE.MeshBasicMaterial({map:rt,vertexColors:true,side:THREE.DoubleSide}))); me.name="mx-ribbons"; root.add(me); } }
   const st=suiteTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
   /* package 11, reviews 3 and 4: the suites are laid group by group (three boxes, 12 m, each group in two pieces so the strip follows the corners) in a seeded order, never the same group twice
@@ -175,10 +177,11 @@ export function stadium(C,look,q,root,ctx){
   if(MID){ const LB=LV(PR.suite[0]), LT=LV(PR.suite[2]), NG=SUITES.groups, gw=SUITES.bays*SUITES.bay/NG, nS=Math.max(NG,Math.round(LB.len/gw)), RS=rngf(4409+(look.round|0)*7);
     let wi=0; const pt=f=>{ const d=f*LB.U[segs]; while(wi>0&&LB.U[wi]>d) wi--; while(wi<segs-1&&LB.U[wi+1]<=d) wi++; const t=Math.min(1,(d-LB.U[wi])/Math.max(1e-6,LB.U[wi+1]-LB.U[wi]));
       return [LB.X[wi]+(LB.X[wi+1]-LB.X[wi])*t,LB.Z[wi]+(LB.Z[wi+1]-LB.Z[wi])*t,LT.X[wi]+(LT.X[wi+1]-LT.X[wi])*t,LT.Z[wi]+(LT.Z[wi+1]-LT.Z[wi])*t,(wi+t)/segs]; };
-    const kAt=r=>{ const k=(0.64+0.48*sk[Math.round(r*segs)%segs]/1.13)*(lo?1.22:1.65); return OLDY?0.5*k:k; };
+    const kAt=r=>{ const k=(0.64+0.48*sk[Math.round(r*segs)%segs]/1.13)*(lo?1.22:1.65); return OLDY?0.5*k:k; }, litP=[];
+    if(FEW){ const RF=rngf(4421); for(let k=0;k<FEW;k++) litP.push((k+0.25+0.5*RF())/FEW); }   /* (the few pieces left lit, spread round the hall) */
     let prev=-1;
     for(let sI=0;sI<nS;sI++){ let g=0, n=0; do{ g=(RS()*NG)|0; n++; }while(n<20&&g===prev); prev=g;
-      for(let h=0;h<2;h++){ const a0=pt((sI+h*0.5)/nS), a1=pt((sI+h*0.5+0.5)/nS), u0=(g+h*0.5)/NG, u1=(g+h*0.5+0.5)/NG, r0=a0[4], r1=a1[4], k0=kAt(r0), k1=kAt(r1);
+      for(let h=0;h<2;h++){ const a0=pt((sI+h*0.5)/nS), a1=pt((sI+h*0.5+0.5)/nS), u0=(g+h*0.5)/NG, u1=(g+h*0.5+0.5)/NG, r0=a0[4], r1=a1[4], fm=(sI+h*0.5+0.25)/nS, dk=FEW&&!litP.some(f=>Math.abs(f-fm)<0.25/nS)?0.18:1, k0=kAt(r0)*dk, k1=kAt(r1)*dk;
         const v0=MW.vert(a0[0],PR.suite[1],a0[1],u0,0,k0,k0,k0,r0), v1=MW.vert(a1[0],PR.suite[1],a1[1],u1,0,k1,k1,k1,r1), v2=MW.vert(a0[2],PR.suite[3],a0[3],u0,1,k0,k0,k0,r0), v3=MW.vert(a1[2],PR.suite[3],a1[3],u1,1,k1,k1,k1,r1);
         MW.quad(v0,v1,v2,v3); } } }
   if(MID){ const wg=MW.geo(); if(gone) cutGeo(wg,gone,cutY); const sm2=softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})), sb=sm2.onBeforeCompile;
@@ -270,7 +273,7 @@ export function stadium(C,look,q,root,ctx){
   /* ---- the roof of a closed building (r3d-stadium-roof.js) and the floodlight banks that hang from it ---- */
   let roofInfo=null;
   if(kind.roof!=="open"){
-    roofInfo=buildRoof(THREE,kind,{ring:ring,LV:LV,segs:segs,cx:cx,cz:cz,rimD:PR.roof[2],rimY:PR.roof[3],lo:lo,lin:lin,pool:poolAt,util:{canvas:canvas,tex:tex},nLamps:lo?10:16});
+    roofInfo=buildRoof(THREE,kind,{ring:ring,LV:LV,segs:segs,cx:cx,cz:cz,rimD:PR.roof[2],rimY:PR.roof[3],lo:lo,lin:lin,pool:poolAt,util:{canvas:canvas,tex:tex},nLamps:lo?10:16,dim:Math.sqrt(DIM)});
     if(roofInfo){ roofInfo.mesh.name="mx-roof"; root.add(roofInfo.mesh);
       if(kind.lamps==="ring"||kind.roof==="hole"||kind.roof==="canopy") for(const Lp of roofInfo.lamps){ if(gone&&gone(Lp.rf)) continue;
         dummy.position.set(Lp.x,Lp.y,Lp.z); dummy.lookAt(cx,0,cz); dummy.updateMatrix(); const Mb=dummy.matrix.clone(), bw=(rcols-1)*rsp+1.6, bh=(rrows-1)*rsp+1.6;
