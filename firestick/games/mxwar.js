@@ -2628,6 +2628,9 @@
       if (mine.length) { out = out.slice(0, Math.max(1, max - 1 - mine.length)); out.push({ sep: true }); out = out.concat(mine); }
       return out;
     }
+    /* a continued evening shows its results from G.last, which keeps the officials' rulings as {rl, raw, n, wr} and the fight as its record: read them as the race's own raceDone event has them
+       (season.js; the rulings as a list was a TypeError that sent a whole saved evening back to the games, every time it was continued on its results) */
+    function lastAsDone(L) { if (!L) return L; var o = {}, k; for (k in L) o[k] = L[k]; if (L.rough && !Array.isArray(L.rough)) o.rough = L.rough.rl && L.rough.rl.length ? L.rough.rl : null; if (L.fight && !L.fight.l) o.fight = { key: L.fight.key, l: L.fight.rule && L.fight.rule.l || [], at: L.fight.at }; return o; }
     function resultTags(e, id, p) {
       var t = "";   /* fix19: no cards held shown (was brief-47's tag) */
       if (e.toMain && e.toMain.indexOf(id) >= 0) t += '<span class="mxp-tag">' + (e.kind === "main" || e.kind === "moto" ? "Main" : "to the " + (roundFinals(e) === "moto" ? "motos" : "Main")) + "</span>";
@@ -3222,7 +3225,7 @@
     }
     while (H.live() && (!G.over || from)) {
       var r;
-      if (from) r = { done: G.last, simmed: !!(at && at.sim) };
+      if (from) r = { done: lastAsDone(G.last), simmed: !!(at && at.sim) };
       else if (G.race) r = { done: await raceShow(), simmed: false };
       else {
         var ch = pend; pend = null;
