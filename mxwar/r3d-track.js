@@ -11,11 +11,13 @@
    r3d-world.js calls trackMaterial() first and addTrack() where the track joins the scene; the stadium floor and the starting pad use dirtMaps() / padMaps() / SOIL from here.
    addTrack() returns {track, frame, relief}: race3d.js calls frame(dt, riders) every frame if it is set. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
+import {trackU as wxU,trackFs as wxFs} from "./r3d-weather.js";   /* (weather team: puddles that mirror the sky) */
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,vnoise,pfbm,canvas,tex,normalTex,rngf,merge,clear,getAniso} from "./r3d-util.js";
-import {marksTile,crumbTile,MARKS_M,CRUMB_M} from "./r3d-dirt-tiles.js";
+import {looseTile,packedTile} from "./r3d-dirt-tiles.js";
 import {buildRelief,buildStartFine,shadowRows} from "./r3d-dirt-relief.js";
 import {wantSoil,soilKinds,hasHi,LOOSE_M,PACKED_M} from "./r3d-dirt-soil.js";
+const MARKS_M=[PACKED_M,PACKED_M], CRUMB_M=LOOSE_M;   /* (the tiles are built at the sizes of r3d-dirt-soil.js now: the stand-ins are the real ones) */
 import {createBlocks,shoulderOf} from "./r3d-props.js";
 import {clodTile} from "./r3d-floor.js";
 import {createRuts} from "./r3d-ruts.js";
@@ -106,9 +108,9 @@ function dataTex(data,w,h,rep,aniso){ const t=new THREE.DataTexture(data,w,h,THR
   t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=aniso; t.needsUpdate=true; return t; }
 export function soilTiles(){ const it=soilTilesSteps(); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 export function* soilTilesSteps(){
-  if(TILES) return TILES; const W=512, M=marksTile(W);
+  if(TILES) return TILES; const W=512, M=packedTile("line",W);
   yield "soil:marks";   /* [live] */
-  if(TILES) return TILES; const K=crumbTile(W), an=Math.max(4,Math.min(getAniso(),8));   /* (seen at a grazing angle from every camera: four samples also on the TV; the reads this shader saves pay for it) */
+  if(TILES) return TILES; const K=looseTile("tilled",W), an=Math.max(4,Math.min(getAniso(),8));   /* (seen at a grazing angle from every camera: four samples also on the TV; the reads this shader saves pay for it) */
   yield "soil:crumb";   /* [live] */
   if(TILES) return TILES; TILES={M:dataTex(M,W,W,true,an),C:dataTex(K,W,W,true,an),W:W,Lm:MARKS_M,Lc:CRUMB_M,cbs:[]};   /* (the code-painted tiles stand in until the studio's tiles (r3d-dirt-soil.js) are decoded: the default pair is swapped in place) */
   swapIn(TILES,"tilled","line",false); return TILES;
@@ -143,6 +145,9 @@ const GL_VS_NORMAL="{ vec3 mxN0=objectNormal/max(objectNormal.y,0.05), mxN1=aNw/
 const GL_VS_BODY="transformed.y+=uNight.x*aRut*0.5;\n#ifdef MX_RUT\ntransformed.y+=aMem*0.5;\n#endif\nvWet=clamp(mix(aCol0.a,aWet,min(uNight.y,1.0)),0.0,1.0); vTraf=aTraf; vTm=uv; vDir=aDir; vWxz=(modelMatrix*vec4(transformed,1.0)).xz;\n";
 const GL_VS_COLOR="#ifdef USE_COLOR\nvColor=mix(aCol0.rgb*aCol0.rgb,vColor,min(uNight.y,1.0));\n#endif\n";
 const GL_FS_PARS=`uniform sampler2D uTrack; uniform sampler2D uMarks; uniform sampler2D uCrumb;
+#ifdef MX_START
+uniform vec4 uGt;
+#endif
 uniform vec2 uWetK; uniform vec4 uTm; uniform vec3 uSheen; uniform vec4 uTun; uniform vec4 uTile; uniform vec4 uWear; uniform vec4 uNight; uniform vec4 uKey2;
 varying float vWet; varying float vTraf; varying vec2 vTm; varying vec2 vWxz; varying vec4 vDir;
 #ifdef MX_HI
@@ -158,8 +163,8 @@ vec4 mxT=texture2D(uTrack,mxUv);
 vec4 mxQ=texture2D(uRuts,vec2(mxUv.y,mxUv.x-uRt.x));
 float mxDp=clamp((0.5-mxQ.a)*8.0,0.0,1.0), mxLp=clamp((mxQ.a-0.5)*18.0,0.0,1.0), mxPo=0.0, mxUse=mxQ.b;   /* the trench (1 = 10 cm), the loose lip, the polish (r3d-ruts.js texRow) */
 #endif
-vec4 mxM=texture2D(uMarks,vec2(vTm.x*uTile.x,vDir.z*uTile.y));
-vec4 mxC=texture2D(uCrumb,vWxz*uTile.z);
+vec4 mxM=texture2D(uMarks,vec2(vTm.x*uTile.x,vDir.z*uTile.y),-0.4);
+vec4 mxC=texture2D(uCrumb,vWxz*uTile.z,-0.6);   /* (a sharper mip: nothing is blurred at 960 x 540) */
 float mxGv=0.0, mxGd=0.0; vec2 mxGw=vec2(0.0);
 #ifdef MX_HI
 { vec4 c2=texture2D(uCrumb,vec2(0.62*vWxz.x-0.785*vWxz.y,0.785*vWxz.x+0.62*vWxz.y)*uTile.z*0.43+vec2(0.31,0.17)), w=texture2D(uWearT,mxUv);
@@ -167,17 +172,20 @@ float mxGv=0.0, mxGd=0.0; vec2 mxGw=vec2(0.0);
   mxGv=w.a<0.995?smoothstep(w.a,w.a+0.07,uWear.x):0.0; mxGd=w.b*mxGv; mxGw=(w.rg*2.0-1.0)*mxGv; }
 #endif
 #ifdef MX_START
-/* THE START STRAIGHT: vTraf = how far inside the lap's own lane this point lies (m, minus = outside): the sheet ends there along a ragged line; vDir.w = the place across, -1 .. 1.
-   A line a rider from the gate toward the first turn, dark and deep where the wheels spun, broken and crossed further on */
+/* THE START STRAIGHT (the dirt look-target): groomed soil of the track's own colour; in front of each gate place a short spun-out rut (2 - 3 m, the rear wheel's), further on a mess of overlapping tyre marks that
+   narrows toward the first turn, broken and crossing: no stripe from end to end. vTraf = how far inside the lap's own lane this point lies (m, minus = outside): the sheet ends there along a ragged line.
+   vTm = (m along the start, m across); uGt = (the gate's place along it, the pitch of the gate places, how many, the start's length) */
 if(vTraf+(mxC.r-0.5)*0.7+0.16*sin(vWxz.x*2.3+vWxz.y*1.1)>0.22) discard;
-float mxU=abs(vDir.w), mxS=vTm.x, mxNear=1.0-smoothstep(6.0,60.0,mxS), mxWr=0.0;
+float mxU=abs(vDir.w), mxS=vTm.x, mxLat=vTm.y, mxWr=0.0;
 float mxBl=sin(vWxz.x*0.23+1.4*sin(vWxz.y*0.15))*sin(vWxz.y*0.19+1.2*sin(vWxz.x*0.12+0.7));
-vec2 mxL2=vec2(vDir.w*13.0,vDir.w*8.5+mxS*0.034), mxLi=floor(mxL2), mxLh=fract(sin(mxLi*vec2(12.99,41.23)+vec2(3.1,7.7))*4375.85);
-vec2 mxLd=fract(mxL2)-0.5-0.30*sin(mxS*(0.05+0.07*mxLh.yx)+mxLh*6.28)-0.06*sin(mxS*vec2(0.41,0.33)+mxLh*23.0), mxLa=abs(mxLd);
-vec2 mxLw=vec2(0.10,0.07)*(0.75+0.7*mxLh)*vec2(1.0+0.6*mxNear,1.0);
-vec2 mxLg=(1.0-smoothstep(mxLw*0.55,mxLw*1.35,mxLa+(mxC.r-0.5)*0.05))*vec2(mix(smoothstep(-0.30,0.45,sin(mxS*0.15+mxLh.x*40.0)+0.5*mxBl)*0.45,0.8,mxNear*(0.22+0.40*mxLh.y)),smoothstep(-0.2,0.6,sin(mxS*0.17+mxLh.y*31.0))*0.55)*(1.0-smoothstep(0.93,1.02,mxU));
-float mxG=max(mxLg.x,mxLg.y), mxGe=dot(sign(mxLd)*mxLg*(1.0-mxLg)*4.0,vec2(1.0));
-float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.42*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
+float mxX=(mxLat+uGt.y*(uGt.z-1.0)*0.5)/uGt.y, mxKs=floor(mxX+0.5), mxDl=(mxX-mxKs)*uGt.y, mxIn=step(-0.5,mxKs)*step(mxKs,uGt.z-0.5), mxH=fract(sin(mxKs*12.9898+4.1)*43758.5), mxQ=mxS-uGt.x, mxLn=2.0+1.1*mxH, mxWb=0.035*sin(mxQ*2.3+mxH*20.0);
+float mxRu=mxIn*(1.0-smoothstep(0.030,0.075,abs(mxDl-mxWb)))*smoothstep(-0.5,0.3,mxQ)*(1.0-smoothstep(mxLn-1.0,mxLn,mxQ)), mxGe=sign(mxDl-mxWb)*mxRu*(1.0-mxRu)*4.0;
+float mxFn=1.0-0.80*smoothstep(uGt.x+7.0,max(uGt.x+30.0,uGt.w),mxS), mxHw=uGt.y*uGt.z*0.5, mxMs=smoothstep(uGt.x+5.0,uGt.x+13.0,mxS), mxMe=0.0;
+for(int mi=0;mi<5;mi++){ float fi=float(mi), h1=fract(sin(fi*7.13+1.3)*4375.85), h2=fract(sin(fi*3.77+5.1)*2918.3), c1=(h1*2.0-1.0)*mxHw*mxFn+1.1*sin(mxS*0.045*(0.7+h2)+h1*30.0)*mxFn, dl=mxLat-c1, g=(1.0-smoothstep(0.035,0.095,abs(dl)))*smoothstep(-0.25,0.55,sin(mxS*0.11*(0.6+h2)+h2*50.0))*mxMs*(0.45+0.4*h2);
+  mxRu=max(mxRu,g); mxMe+=sign(dl)*g*(1.0-g)*4.0; }
+mxGe+=mxMe*0.6;
+float mxG=mxRu;
+float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.55*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
 #else
 float mxWr=clamp(uWear.x*vTraf,0.0,1.0);
 float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+0.14+(mxC.r-0.5)*1.1+(mxC.a-0.9)*1.0;   /* (number 30 E: the loose tile's own height (its cavity) lifts the clods out of the packed line) */
@@ -190,20 +198,21 @@ float mxSl=vDir.z*8.0, mxBr=smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+
 mxTw*=mix(0.62,1.0,smoothstep(0.0,0.45,mxUse));
 #endif   /* (the tracks are not equally fresh everywhere: no even wood grain) */
 float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*mxTw;
-float mxCl=mxC.r*2.0; mxCl*=mix(1.0,sqrt(mxCl),0.75);
+float mxCl=mxC.r*2.0; mxCl*=mix(1.0,sqrt(mxCl),0.75); mxCl*=mxCl*0.35+0.65;   /* (a little more tone contrast: from 10 m only the lumps and their shadows are left) */
+float mxMp=sin(vWxz.x*1.7+2.1*sin(vWxz.y*0.71+1.3))*sin(vWxz.y*1.45+1.7*sin(vWxz.x*0.63+0.4))+0.5*sin(vWxz.x*0.93-vWxz.y*1.21+2.0);   /* (damp and dry patches as big as a car, 2 - 6 m) */
 float mxMc=sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)), mxMd=sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11));   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
-float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),1.0,mxK); mxLu*=1.0+0.17*mxMd;   /* (the look target: the loose tile's tone is used once, not squared: no light flakes) */
+float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),1.0,mxK); mxLu*=(1.0+0.17*mxMd)*(1.0+0.10*mxMp);   /* (the look target: the loose tile's tone is used once, not squared: no light flakes) */
 float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
 float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);   /* (rain: puddles lie in the hollows of the relief and of the crumbs, and mirror the sky and the lamps) */
-float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*mxMc+uWetK.x+mxPud,0.0,1.0);
+float mxWet=clamp(vWet+0.12*mxMp+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*mxMc+uWetK.x+mxPud,0.0,1.0);
 #ifdef MX_RUT
 mxWet=clamp(mxWet+uRt.z*(0.65*mxDp+0.5*mxPo)*(1.0-0.7*mxLp),0.0,1.0); mxAO*=1.0-uRt.z*0.72*smoothstep(0.03,0.6,mxDp); mxLu*=(1.0-uRt.z*(0.36*mxDp+0.30*mxPo))*(1.0+uRt.z*0.30*mxLp);
 #endif
 #ifdef MX_START
-mxLu=mix(mxLu,1.0,0.35*(1.0-mxK))*(1.0+0.20*mxBl)*(1.0-0.26*mxG); mxWet=clamp(mxWet+0.35*mxG-0.12*mxBl,0.0,1.0);
+mxLu=mix(mxLu,1.0,0.25*(1.0-mxK))*(1.0+0.14*mxBl)*(1.0-0.34*mxG)*0.80; mxWet=clamp(mxWet+0.30*mxG-0.10*mxBl,0.0,1.0);
 #endif
 `;
-const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.30,1.7)*(1.0-0.30*smoothstep(0.35,1.0,mxWet))*(1.0-0.42*mxPud)*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));
+const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.30,1.7)*(1.0+1.3*uWetK.x)*(1.0-0.22*smoothstep(0.35,1.0,mxWet))*mix(vec3(1.0),vec3(1.12,0.97,0.82),smoothstep(0.3,1.0,mxWet))*(1.0-0.42*mxPud)*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));
 #ifdef MX_RUT
 diffuseColor.rgb*=mix(vec3(1.0),vec3(0.80,0.77,0.74),clamp(mxPo*(1.0-mxLp)*uRt.z,0.0,1.0))*mix(vec3(1.0),vec3(1.30,1.16,0.92),mxLp*0.8*uRt.z)*mix(vec3(1.0),vec3(0.90,0.82,0.74),mxDp*0.6*uRt.z);   /* blue-black polish on the used line, dry pale loose dirt on the lips, a damp warm dark trench floor */
 #endif
@@ -217,15 +226,23 @@ const GL_NORMAL=`vec3 mxNg=normal;
   gt.y+=mxGe*0.55;
 #endif
   vec2 g=d*gt.x+vec2(-d.y,d.x)*gt.y+(mxC.gb*2.0-1.0)*uTun.z*mxK;
+  float mxNr=1.0-smoothstep(2.5,7.0,length(vViewPosition));
+  if(mxNr>0.001){ /* the finest layer (2 - 8 mm grain), made by arithmetic, no texture read: it fades out under 7 m, where the tile's own crumbs take over */
+    vec2 q1=vWxz*170.0, i1=floor(q1), f1=fract(q1), u1=f1*f1*(3.0-2.0*f1), q2=vWxz*47.0+7.3, i2=floor(q2), f2=fract(q2), u2=f2*f2*(3.0-2.0*f2);
+    vec4 a1=fract(sin(vec4(dot(i1,vec2(127.1,311.7)),dot(i1+vec2(1.0,0.0),vec2(127.1,311.7)),dot(i1+vec2(0.0,1.0),vec2(127.1,311.7)),dot(i1+vec2(1.0,1.0),vec2(127.1,311.7))))*43758.5);
+    vec4 a2=fract(sin(vec4(dot(i2,vec2(127.1,311.7)),dot(i2+vec2(1.0,0.0),vec2(127.1,311.7)),dot(i2+vec2(0.0,1.0),vec2(127.1,311.7)),dot(i2+vec2(1.0,1.0),vec2(127.1,311.7))))*43758.5);
+    vec2 g1=vec2((a1.y-a1.x)*(1.0-u1.y)+(a1.w-a1.z)*u1.y,(a1.z-a1.x)*(1.0-u1.x)+(a1.w-a1.y)*u1.x)*6.0*vec2(f1.x*(1.0-f1.x),f1.y*(1.0-f1.y));
+    vec2 g2=vec2((a2.y-a2.x)*(1.0-u2.y)+(a2.w-a2.z)*u2.y,(a2.z-a2.x)*(1.0-u2.x)+(a2.w-a2.y)*u2.x)*6.0*vec2(f2.x*(1.0-f2.x),f2.y*(1.0-f2.y));
+    g+=(g1*0.020+g2*0.045)*mxNr*(0.5+0.5*mxK); }
   normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); normal=normalize(mix(normal,mxNg,mxPud)); }
 `;
 /* the light: hollows are darker; packed wet clay shines toward the lamps and at a low angle */
 const GL_AO_LO=GL_KEY2+`reflectedLight.indirectDiffuse*=mxAO*mxAO; reflectedLight.directDiffuse*=mix(1.0,mxAO,0.85);
-{ vec3 V=normalize(vViewPosition); float ws=smoothstep(0.25,1.0,mxWet)*(1.0-0.8*mxK), fr=1.0-max(dot(normal,V),0.0); fr*=fr; fr*=fr; float sp=0.0;
+{ vec3 V=normalize(vViewPosition); float ws=smoothstep(0.52,1.05,mxWet)*(1.0-0.8*mxK), fr=1.0-max(dot(normal,V),0.0); fr*=fr; fr*=fr; float sp=0.0;   /* (wet days: the shine lies in the ruts and the hollows, not over the whole ground) */
 #if NUM_DIR_LIGHTS > 0
   sp=max(dot(normal,normalize(directionalLights[0].direction+V)),0.0)+uKey2.w*1.4*max(dot(normal,normalize(mat3(viewMatrix)*uKey2.xyz+V)),0.0); sp*=sp; sp*=sp; sp*=sp; sp*=0.5;
 #endif
-  reflectedLight.directDiffuse+=(uSheen*0.55+diffuseColor.rgb*3.0)*(ws*(sp*uTun.w+fr*0.09)*mxAO*mxAO*mxLu)+uSheen*mxPud*(fr*0.30+sp*uTun.w*8.0+0.02); }
+  reflectedLight.directDiffuse+=(uSheen*0.55+diffuseColor.rgb*3.0)*(ws*(sp*uTun.w+fr*0.04)*mxAO*mxAO*mxLu)+uSheen*mxPud*(fr*0.30+sp*uTun.w*8.0+0.20); }
 `;
 const GL_AO_HI=GL_KEY2+`reflectedLight.indirectDiffuse*=mxAO*mxAO; reflectedLight.directDiffuse*=mix(1.0,mxAO,0.9);
 float mxWs=smoothstep(0.4,0.92,mxWet);
@@ -247,10 +264,11 @@ function dirtMaterial(tier,tiles,look,start){
   const m=hi?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0,vertexColors:true,side:THREE.DoubleSide})
             :new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
   const k2=KEY2(); if(!night) k2.w=0;
-  const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uWetK:{value:new THREE.Vector2(Math.max(0,Math.min(0.5,+(look&&(look.wet||look.rain))||0)),Math.max(0,Math.min(1,+(look&&(look.puddles||look.rain))||0)))},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look)).multiplyScalar(1+2.2*((look&&look.wet)||0))},uKey2:{value:k2},
+  const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uWetK:{value:new THREE.Vector2(Math.max(0,Math.min(0.5,+(look&&(look.wet||look.rain))||0)),Math.max(0,Math.min(1,+(look&&(look.puddles||look.rain))||0)))},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look)).multiplyScalar(1+1.4*((look&&look.wet)||0))},uKey2:{value:k2},
     uTun:{value:new THREE.Vector4(1.0,0.95,hi?1.25:1.6,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
   const syncT=()=>{ U.uTile.value.x=1/tiles.Lm[0]; U.uTile.value.y=8/tiles.Lm[1]; U.uTile.value.z=1/tiles.Lc; }; if(tiles.cbs){ tiles.cbs.push(syncT); syncT(); }
-  m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
+  if(start){ U.uGt={value:new THREE.Vector4(2,1,20,100)}; m.userData.gate=(C,N)=>{ try{ const Co=CO(), f=Co.startFrame(C,C.gateAt||2,{}), GR=Co.gateRows(N,f.hw||8); U.uGt.value.set(C.gateAt||2,GR.P,GR.per,C.S&&C.S.n?C.S.n*C.S.ds:100); }catch(e){} }; }   /* (race3d.js tells the start strip the gate's own pitch: ruts only where a bike stands) */
+  wxU(U,look,hi); m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GL_VS_PARS).replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n"+GL_VS_NORMAL)
@@ -259,9 +277,9 @@ function dirtMaterial(tier,tiles,look,start){
       .replace("#include <color_fragment>","#include <color_fragment>\n"+GL_COLOR).replace("#include <normal_fragment_maps>",GL_NORMAL)
       .replace("#include <aomap_fragment>",hi?GL_AO_HI:GL_AO_LO);
     if(hi) f=f.replace("#include <roughnessmap_fragment>",GL_ROUGH);
-    sh.fragmentShader=f;
+    sh.fragmentShader=wxFs(f,look);
   };
-  m.customProgramCacheKey=()=>"mx-dirt30-"+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"");
+  m.customProgramCacheKey=()=>"mx-dirt30-"+(look&&look.puddles>0?"w":"")+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"");
   return m;
 }
 /* the track-space texture (slopes of the fine detail, cavity, loose mask) from the relief */
@@ -595,7 +613,7 @@ function startMesh(C,look,q,mat){
   for(let i=0;i<S2.n;i+=st2){ rows++; const th=S2.th[i], nx=-Math.sin(th), nz=Math.cos(th), hw=S2.hw[i], y0=S2.y[i]||0;
     for(let j=0;j<nl2;j++){ const u=fr2[j], a=Math.abs(u), lat=u*hw+(a>1?(real?Math.min(1.5,3-(a-1)*hw):outdoor?3-(a-1)*hw:(a-1)*3)*Math.sign(u):0); let y=a<=1?y0+0.02+(vnoise(i*0.4,lat)-0.5)*0.012:y0-(outdoor?0.32:0.06);   /* (number 30 D: outdoors the start field's rim is 3 m wide and runs under the land, which is painted with the same dirt, ragged: it was half a field wide, with edges like a ruler's) */   /* (fix11: the bumps were +-2 cm; the riders' ground here is the flat y0 + 0.02, a tyre sank up to 4 cm: +-6 mm) */
       const px=S2.x[i]+nx*lat, pz=S2.z[i]+nz*lat; const il=inLoop(px,pz); IN2.push(il); if(il>2.2) y=Math.min(y,y0-0.14); if(real){ const g=lapUnder(px,pz); if(g<y) y=g; }
-      P2.push(px,y,pz); const lg=shade?0.36+0.64*shade(px,pz):1, c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(base,dark,Math.exp(-u*u*3)*0.25+0.12); C2.push(c[0]*lg,c[1]*lg,c[2]*lg); U2.push(i*S2.ds,lat); W2.push(a>1?0.25:0.38); } }
+      P2.push(px,y,pz); const lg=shade?0.36+0.64*shade(px,pz):1, c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(base,dark,0.74+Math.exp(-u*u*3)*0.12); C2.push(c[0]*lg,c[1]*lg,c[2]*lg); U2.push(i*S2.ds,lat); W2.push(a>1?0.25:0.26); } }
   for(let k=0;k<rows-1;k++) for(let j=0;j<nl2-1;j++){ const a=k*nl2+j, b=a+1, c2=a+nl2, d=c2+1; if(Math.min(IN2[a],IN2[b],IN2[c2],IN2[d])>0.85) continue; I2.push(a,b,c2,b,d,c2); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P2,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(C2,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(U2,2));
   g.setAttribute("aWet",new THREE.Float32BufferAttribute(W2,1)); g.setAttribute("aTraf",new THREE.Float32BufferAttribute(new Float32Array(IN2),1)); g.setIndex(I2);
@@ -641,7 +659,7 @@ export function* addTrackSteps(C,look,q,root,mat){
   T.info.totalMs=RT()-tb; T.info.tilesMs=T.info.tilesMs||0;
   const nf0=nightFrame([mat,sm,T.clodMat,T.pebMat],C.L,T.relief), ra=T.rutsApi; let nf=nf0, setNightF=nf0.setNight;
   if(ra){ nf=function(dt,RST){ nf0(dt,RST); ra.frame(dt,RST); }; setNightF=function(o){ const N=nf0.setNight(o); ra.setNight(N); return N; }; }   /* (number 20: the memory follows the night) */
-  return {track:T.root,frame:nf,setNight:setNightF,night:nf0.state,relief:T.relief,info:T.info,tier:tier,props:props,ruts:ra,restart:ra?ra.restart:null};
+  return {startMat:st?sm:null,track:T.root,frame:nf,setNight:setNightF,night:nf0.state,relief:T.relief,info:T.info,tier:tier,props:props,ruts:ra,restart:ra?ra.restart:null};
 }
 /* THE NIGHT'S WEAR (2026-10-19, the CEO: "the ruts get deeper as the night goes on. So for the heat races ... the track should be perfect, but the ruts get deeper and deeper as
    the night goes on, just like actual motocross physics"). race3d.js calls frame(dt, riders) every frame (the dirt zone) and setNight({base, total, len}) for every race: the laps the

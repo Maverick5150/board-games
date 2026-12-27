@@ -1,0 +1,53 @@
+/* MOTOCROSS WAR 3D - THE KEY LIGHT (light and shadow team). One light per place, fixed for the whole race, and the same light on everything: ground, riders, bikes, blocks, people, trees, stands.
+   The art director's numbers: outdoors the sun stands 20 to 35 degrees over the horizon (r3d-mood.js gives each round its hour); the shade is a cool blue-grey of its own, a fixed share of the key
+   (dry day: key #fff0d8, shade #6b7c98 at 35 %; evening #ffc98a / #46536e at 25 %; rain: bright side #f2ead8, the rest #7d8590 at about 80 % of it; a stadium #eaf4ff). A stadium has lamps in its four corners,
+   45 to 55 degrees high: the nearest at 100 %, the opposite one at 60 % (the back light), the other two 10 % each.
+   THE RULE THAT KEEPS THE PICTURE WHERE IT IS: the light that lands on flat ground is kept exactly as r3d-look.js had it (the owner's middle brightness of the ground is right); only its make-up changes: how much of it
+   is key (so a slope toward the sun is bright and a slope away from it is dark: lit side twice the shaded side) and how much is shade. Pure arithmetic over the view's own lights; nothing allocated per frame,
+   nothing random, nothing in the race model.
+   planOf(look, C, mood) -> the plan of the place; stadiumSun(plan) -> the key's direction; apply(S, plan, full) -> sets the light intensities and colours (S: {sun, hemi, fill, amb, rim, kick, bounce, SUN}) */
+import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
+const THREE=THREE_NS;
+
+const LUM=(c)=>0.2126*c.r+0.7152*c.g+0.0722*c.b;
+/* the plans by kind of light: key colour, the shade's colour, the shade's share of the key (on flat ground, in the units of the key's own contribution there) */
+const PLANS={
+  dry:  {key:"#fff0d8", sh:"#6b7c98", f:0.35},
+  eve:  {key:"#ffc98a", sh:"#46536e", f:0.25},
+  grey: {key:"#f2ead8", sh:"#7d8590", f:0.80},
+  over: {key:"#f2ead8", sh:"#7d8590", f:0.60},
+  stad: {key:"#eaf4ff", sh:"#46536e", f:0.10}
+};
+const BY_MOOD={noon:"dry",cu:"dry",hazy:"dry",gold:"eve",after:"eve",over:"over",rain:"grey",dusk:"eve",night:"stad",dome:"stad"};
+const STAD_EL=50;   /* the corner lamps' height, degrees (45 to 55) */
+
+export function planOf(look,C,M){
+  const k=BY_MOOD[M&&M.name]||(C&&C.kind==="stadium"?"stad":"dry"), P=PLANS[k], stadium=!!(C&&C.kind==="stadium");
+  return {kind:k,key:P.key,sh:P.sh,f:P.f,stadium:stadium,el:stadium?STAD_EL:null,wet:+(M&&M.wet)||0};
+}
+/* the key's place in a stadium: the old fixed corner (its turn is the round's own), lifted to the lamps' height */
+export function stadiumSun(plan,out,azDeg){
+  const az=Math.atan2(36,-78)+(azDeg||0)*Math.PI/180*0, el=plan.el*Math.PI/180, h=Math.hypot(-78,36);
+  return out.set(Math.cos(az)*h,Math.tan(el)*h,Math.sin(az)*h);
+}
+const C1=new THREE.Color(), C2=new THREE.Color(), D1=new THREE.Vector3(), D2=new THREE.Vector3();
+export function apply(S,plan,full){
+  if(!plan) return;
+  const sun=S.sun, hemi=S.hemi, fill=S.fill, sy=Math.max(0.05,S.SUN.y);
+  /* 1. what lands on flat ground now: the key, the sky (the hemisphere's top), the ambient, the fill's share (kept: the middle brightness is right) */
+  const fy=Math.max(0,fill.position.y)/Math.max(1,fill.position.length());
+  const E0=sun.intensity*sy*LUM(sun.color)+hemi.intensity*LUM(hemi.color)+S.amb.intensity+fill.intensity*fy*LUM(fill.color);
+  /* 2. the new make-up. A stadium: the nearest corner is the key, the opposite one a directional fill at 60 % of it from the other side, the sky only what the other two lamps give (10 % each) */
+  sun.color.set(plan.key);
+  C1.set(plan.sh); const m=Math.max(C1.r,C1.g,C1.b)||1; C1.multiplyScalar(1/m);   /* the shade's colour, normalised: its strength is the share f */
+  hemi.color.copy(C1); C2.set(plan.sh).lerp(C1.set("#6a5034"),0.5); hemi.groundColor.copy(C2);
+  if(plan.stadium){
+    const back=0.6, ky=Math.sin(plan.el*Math.PI/180), kc=LUM(sun.color), fcL=kc;
+    D1.copy(S.SUN); D2.set(-D1.x,D1.y,-D1.z).normalize(); fill.position.copy(D2).multiplyScalar(80); fill.color.set(plan.key);
+    const K=E0/(ky*kc+back*ky*fcL+plan.f*LUM(hemi.color)); sun.intensity=K; fill.intensity=K*back; hemi.intensity=K*plan.f; S.amb.intensity=0;
+  } else {
+    const hy=LUM(hemi.color), K=E0/(sy*LUM(sun.color)+plan.f*hy);
+    sun.intensity=K; hemi.intensity=K*plan.f; fill.intensity=0; S.amb.intensity=0;
+  }
+  if(full){ S.kick.intensity*=0.35; }   /* (the cool fill from behind the lens would fill the shade: a third of it) */
+}
