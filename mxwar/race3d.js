@@ -150,7 +150,7 @@ export function create(host,hooks){
 
   /* ---------------- the per-rider state the modules read every frame (CONTRACT.md "Per-rider state"): one object per rider, refilled in
      rider() / crashPose(); read-only for everyone but the zones marked [hook:...] below ---------------- */
-  let RST=[];
+  let RST=[]; const RG_K=[1,2,40,41,42,43];   /* number 10: rough.js gesture 0..5 -> r3d-rider-pose.js gesture(): arm up (a wave), the fist shaken, a tap on the helmet, the head shaken, a point, the middle finger */
   function newState(k,r0){ return {i:k,seat:r0.s,me:!!r0.me,red:!!r0.red,visible:true,
     x:0,y:0,z:0,th:0,yaw:0,pitch:0,lean:0, v:0,acc:0,throttle:0,slip:0,roost:0, lat:0,s:0,D:0,onStart:true,k:0,tag:"",sand:0,gate:false,
     air:false,landed:false,impact:0,hAir:0,gF:0,gR:0,tF:0,tR:0,gy:0, compF:0,compR:0,spinF:0,spinR:0, stand:0,dab:0,crouch:0, rev:0, gl:0, whoop:0, mud:0, crash:null,body:null,limbs:null}; }
@@ -1296,6 +1296,14 @@ export function create(host,hooks){
         for(let d=6;d<=30&&ok;d+=6){ const f2=MX.Course.frame(C,r.s+d,tmpO); if(f2.tag!=="") { ok=false; st.toWhy=1; } else if(Math.abs(f2.k)>1/50){ ok=false; st.toWhy=2; } else if(MX.Course.vOfD(C,r.D+d)<v0*0.92){ ok=false; st.toWhy=3; } }
         for(let q=0;q<rs.length&&ok;q++){ const o2=rs[q]; if(o2===r||o2.gone||o2.crash) continue; const dd=apart(o2.D-r.D); if(dd>-1&&dd<5&&Math.abs((o2.lat||0)-r.lat)<1.1){ ok=false; st.toWhy=4; } }
         st.toOK=ok; } }
+    /* number 10 (rough.js, view only): a rider who was wronged shows it: the model says who and when (tm.ro.g: [t ms, seat, gesture, toward seat]); the left hand comes off the bar only on a calm stretch (the tear-off's rule: st.toHold), about 1.1 s, and a stretch
+       that stops being calm ends it. The picture only: nothing flows back into the model. */
+    { const gl=LIVE&&LIVE.G&&LIVE.G.tm&&LIVE.G.tm.ro&&LIVE.G.tm.ro.g; let Y=st.rg;
+      if(gl&&gl.length&&!r.crash&&!r.gone&&!st.home&&!st.trk){ const ct=LIVE.ct;
+        if(!Y||Y.k===0){ for(let q=0;q<gl.length;q++){ const x=gl[q]; if(x[1]===r.seat&&ct>=x[0]&&ct<x[0]+6000&&x[0]!==(Y&&Y.done)&&st.toHold&&r.toQ>0.5&&r.pos&&cam.position.distanceTo(r.pos)<28&&inPicture(r)){ const od=rs.find(o2=>o2.seat===x[3]); Y=st.rg={k:RG_K[x[2]]||2,e:0,t:0,s:od?(od.lat>r.lat?1:-1):1,rx:0,hon:0,done:x[0],len:x[2]===5?1.0:0.8,fin:x[2]===5,on:1}; break; } } }
+        if(Y&&Y.on){ Y.t+=dt; const ok=st.toHold||Y.t>0.35; const up=Math.min(1,Y.t/0.25), dn=Math.min(1,Math.max(0,(Y.len-Y.t)/0.25)); Y.e=ok?0.8*Math.min(up,dn):Math.max(0,Y.e-dt*5);   /* small and short: seen when the camera is there anyway */ if(Y.t>=Y.len||(!ok&&Y.e<=0.001)){ Y.on=0; Y.e=0; Y.k=0; } }
+        if(Y&&Y.on&&Y.e>0.001&&!st.ges){ st.ges=Y; st.toOK=false; } }
+      if(Y&&!Y.on&&st.ges===Y) st.ges=null; r.rgk=Y&&Y.on&&Y.e>0.05?Y.k:0; }   /* (r.rgk: the gesture being shown, for the test bench) */
     // [hook:fx]
     /* the effects inputs (r3d-fx.js owns these formulas): the throttle and the rear wheel's wheelspin as 0..1 (st.throttle, st.slip), how hard it
        throws dirt (st.roost); st.mud (0..1, kept between frames, raised when riding in another rider's roost) is raised in FX.rider */
@@ -1320,6 +1328,7 @@ export function create(host,hooks){
     /* (the rider branch raised st.mud toward 1 with a 50 s time constant here: in the merged build st.mud has ONE physical source, the bike zone above (distance ridden, sand, landings: the bike specialist's request) plus the roost of other riders (r3d-fx.js FX.inputs); a second, time-based writer would have every bike and rider fully caked after two laps). The skinned riders' shader browns the boots, legs, gloves and chest with st.mud. */
     // [/hook:rider]
     if(FIN) FIN.state(i,r,st); if(EXIT) EXIT.state(i,r,st); LN.state(r,st,dt); if(FIN&&FIN.joy) FIN.joy.state(i,r,st);
+    if(st.rg&&st.rg.on&&st.rg.e>0.001&&!st.ges&&!st.trk&&!st.home){ st.ges=st.rg; st.toOK=false; }   /* (number 10: the exit's and the joy's own state() reset st.ges after the block above: the gesture is put back just before the pose) */
     poseRider(R,i,BW,st);   /* the bike, then the rider on it (r3d-riders.js, r3d-bike.js) */
     if(r.smk){ if(T>r.smk.t) r.smk=null; else smokeStep(r,dt,r.smk.rate,BW.elements,cth*r.v*0.35,sth*r.v*0.35); }   /* (number 8: he rides on with a smoking engine for a while) */
     const gl=gl0;

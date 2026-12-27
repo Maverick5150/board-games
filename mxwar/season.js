@@ -35,6 +35,7 @@ function JN(){ if(MX.Journal) return MX.Journal; try{ return typeof require==="f
 function QL(){ if(MX.Quali) return MX.Quali; try{ return typeof require==="function"?require("./quali.js"):null; }catch(e){ return null; } }
 /* brief 95 B: the rivalries (mxwar/rivals.js), an option of a NEW season (o.rivals); a season saved before has no key and runs exactly as it did. The hooks: startRace (the pairs on the gate go to the race), endRace
    (what the race did between the riders), endRound (they cool, the title), nextSeason (the book goes along) */
+function RH(){ if(MX.Rough) return MX.Rough; try{ return typeof require==="function"?require("./rough.js"):null; }catch(e){ return null; } }   /* number 10: rough stuff and the officials (mxwar/rough.js) */
 function RV(){ if(MX.Rivals) return MX.Rivals; try{ return typeof require==="function"?require("./rivals.js"):null; }catch(e){ return null; } }
 function FN(){ if(MX.Fantasy) return MX.Fantasy; try{ return typeof require==="function"?require("./fantasy.js"):null; }catch(e){ return null; } }
 
@@ -54,7 +55,8 @@ function defaultOpts(){
     fantasy:"on",        // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
     one:null,            // number 36: the number of the one round that is raced alone (a single race); null = the whole season
     rivals:"on",         // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
-    rstyle:"on"          // on | off: number 19: how he rides tilts his racecraft a little (racecraft.js); no key (a season saved before) = off
+    rstyle:"on",          // on | off: number 19: how he rides tilts his racecraft a little (racecraft.js); no key (a season saved before) = off
+    rough:"on"           // number 10: on | clean | off: rough riding, take-outs, gestures and the officials' rulings (rough.js); "clean" = clean fights only; no key = off
   };
 }
 function normalize(o){
@@ -70,6 +72,7 @@ function normalize(o){
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
   d.one=d.one!=null&&+d.one>=1?Math.floor(+d.one):null;
   d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on"; d.rstyle=d.rstyle==="off"||d.rstyle===false?"off":"on";   /* number 19: how he rides tilts the head of a rider in a NEW season (racecraft.js tilt); a season saved before has no key */
+  d.rough=d.rough==="off"||d.rough===false?"off":"on";
   return d;
 }
 
@@ -172,7 +175,8 @@ function startRound(G){
   /* candidates: this round's real riders, then the roster (most starts, then the real final position), then privateers */
   var seen={}, cand=[];
   cal.entry.forEach(function(id){ if(!seen[id]){ seen[id]=1; cand.push(id); } });
-  var rest=G.roster.filter(function(id){ return !seen[id]; });
+  var HR=RH(); if(HR&&G.ro) cand=cand.filter(function(id){ return !HR.away(G,id)||G.riders[id].kind==="human"; });   /* number 10: a rider who is suspended does not start (a person's rider is never ruled on here) */
+  var rest=G.roster.filter(function(id){ return !seen[id]&&!(HR&&G.ro&&HR.away(G,id)); });
   rest.sort(function(a,b){ var A=G.riders[a], B=G.riders[b]; return (B.starts|0)-(A.starts|0)||posKey(A)-posKey(B)||G.roster.indexOf(a)-G.roster.indexOf(b); });
   cand=cand.concat(rest);
   var field=full;
@@ -181,7 +185,7 @@ function startRound(G){
   var entry, pk=0;
   if(F.direct){
     /* SMX: the seeds first (seed order: they ride straight into the motos), then the LCQ riders */
-    var sd=G.humans.concat(G.roster).filter(function(id){ return G.riders[id].seed; }).sort(function(a,b){ return G.riders[a].seed-G.riders[b].seed; });
+    var sd=G.humans.concat(G.roster).filter(function(id){ return G.riders[id].seed&&!(HR&&G.ro&&HR.away(G,id)&&G.riders[id].kind!=="human"); }).sort(function(a,b){ return G.riders[a].seed-G.riders[b].seed; });
     entry=sd.concat(cand.filter(function(id){ return !G.riders[id].seed; }).slice(0,Math.max(0,field-sd.length)));
     while(entry.length<field){ entry.push(G.priv[pk]||privateer(G)); pk++; }
   } else {
@@ -331,6 +335,7 @@ function startRace(G){
   var F1=FN(); if(RG.cur===0&&F1&&F1.on(G)) try{ F1.lock(G); }catch(x){}   /* fix49: the first gate of the round: the fantasy sheets are closed */
   var V1=RV(); if(V1&&V1.on(G)) try{ tin.rv=V1.seats(G,ent)||[]; }catch(x){ tin.rv=[]; }   /* brief 95 B: the rivals on this gate (beat.js fewRide) */
   if(MX.Craft) try{ tin.rc=MX.Craft.info(G,ent,list.map(function(e){ return e.rt; }),tin); }catch(x){}   /* number 39: every rider's head and his day (racecraft.js) */
+  var H1=RH(); if(H1&&H1.on(G)) try{ tin.ro=H1.info(G,ent,tin); }catch(x){ tin.ro=null; }   /* number 10: the rival pairs on this gate, their tempers and what is on the line (rough.js; tm.ro) */
   G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),tin);
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
   var cal=G.cal[G.ri], R=Round.realRace(cal,RG.F,r.kind,r.i);
@@ -440,7 +445,9 @@ function simRace(G){
 function timeSummary(R){
   var T1=TM(); if(!R||!R.tm||!T1) return null;
   try{ var tm=R.tm, rows=T1.standings(R);
-    return {L:tm.L,p:tm.p,flag:tm.flag,rows:rows.map(function(r){ return [R.r[r.s].id,r.laps,r.t,r.dnf?1:0]; }),best:tm.best?{id:R.r[tm.best.s].id,k:tm.best.k,t:tm.best.t}:null}; }catch(x){ return null; }
+    var ro=tm.ro&&tm.ro.rl&&tm.ro.rl.length?tm.ro:null, rr=rows.map(function(r){ return [R.r[r.s].id,r.laps,r.t,r.dnf?1:0]; });
+    if(ro&&R.res){ ro.rl.forEach(function(q){ if(q.t==="time"&&q.sec) rr.forEach(function(x){ if(x[0]===q.id&&!x[3]) x[2]+=q.sec*1000; }); }); var ix={}; R.res.forEach(function(id,i){ ix[id]=i; }); rr.sort(function(a,b){ return ix[a[0]]-ix[b[0]]; }); }   /* (number 10: the rulings are in the table too: the penalty seconds, the ruled order) */
+    return {L:tm.L,p:tm.p,flag:tm.flag,rows:rr,best:tm.best?{id:R.r[tm.best.s].id,k:tm.best.k,t:tm.best.t}:null}; }catch(x){ return null; }
 }
 function endRace(G){
   var R=G.race, RG=G.round, r=Round.current(RG), ev=[];
@@ -450,7 +457,8 @@ function endRace(G){
   R.r.forEach(function(p){ if(p.dnf) dnf[p.id]={lap:p.dnf.lap,why:p.dnf.why}; if(p.crashes) cr[p.id]=p.crashes; });
   if(bt){ /* mxbeat: the model's record (its laps, not the beats; a crash voided after his line never happened) */
     dnf={}; cr={}; R.tm.r.forEach(function(Rm,s){ var id=R.r[s].id; if(Rm.dnf) dnf[id]={lap:Rm.dnf.lap,why:Rm.dnf.why}; var c=Rm.cr+(Rm.dnf&&Rm.dnf.why==="crash"?1:0); if(c) cr[id]=c; }); }
-  var tr=Round.record(RG,order,hs,R.why,dnf);
+  var ej=null; if(R.tm&&R.tm.ro&&R.tm.ro.rl) R.tm.ro.rl.forEach(function(q){ if(q.t==="eject"){ (ej=ej||[]).push(q.id); } });   /* number 10: the officials threw him out for the night */
+  var tr=Round.record(RG,order,hs,R.why,dnf,ej);
   order.forEach(function(id,p){ var s=stOf(G,id); s.races++; if(fin){ s.finals++; } if(cr[id]) s.crashes=(s.crashes|0)+cr[id]; if(dnf[id]&&dnf[id].why==="crash") s.dnfs=(s.dnfs|0)+1; });
   if(hs!=null){ var sh=stOf(G,hs); sh.hsAll++; if(fin) sh.hs++; }
   G.last={ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,battles:bt?R.tm.L:R.battle,len:R.o.len,wars:R.wars,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,dnf:dnf,crashes:cr,tm:timeSummary(R)};
@@ -459,7 +467,8 @@ function endRace(G){
   if(R.o&&R.o.rank==="cards"){ var cd={}; R.r.forEach(function(p){ cd[p.id]=p.out?0:p.pk.length; }); G.last.rank="cards"; G.last.cards=cd; }
   var cal=G.cal[G.ri];
   log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
-  ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null});
+  ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null,rough:R.tm&&R.tm.ro&&R.tm.ro.rl&&R.tm.ro.rl.length?R.tm.ro.rl:null});   /* (number 10: the officials' rulings: each says why in plain words, rough.js) */
+  var H2=RH(); if(H2&&R.tm&&R.tm.ro) try{ H2.after(G,R,r); G.last.rough={rl:R.tm.ro.rl||[],raw:R.tm.ro.raw||null,n:R.tm.ro.L.length,wr:H2.wronged(G,R)}; }catch(x){}   /* number 10: the rulings go into the season's book and the results sheet */
   var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
   if(MX.Craft) try{ MX.Craft.after(G,R); }catch(x){}   /* number 39: what he remembers of it */
   try{ styAfter(G,R); }catch(x){}   /* number 19: how he rides develops (view only) */

@@ -147,6 +147,10 @@ function gesture(P,Rp,o,g,stand){
   if(k>=20&&TRK.joy) pt=TRK.joy(P,o,g,e,stand,pt);   /* (number 31: r3d-joy.js) */
   if(k===1){ const w=Math.sin(t*8.8); gesHand(o,e,0.10,0.50-0.05*w*w,-0.25+0.17*w,-0.30,-0.35,-1); pt=lerp(pt,0.30,e*(0.45+0.25*stand)); o.hpitch-=0.16*e; o.hyaw+=0.45*e; }
   else if(k===2){ const w=Math.sin(t*8.2); gesHand(o,e,0.10,0.53+0.075*w,-0.04,-0.35,-0.2,-1); pt=lerp(pt,0.30,e*(0.45+0.25*stand)); P[1]+=0.02*e; o.hpitch-=0.20*e; o.hyaw+=0.12*e*g.s; }
+  else if(k===40){ const w=Math.abs(Math.sin(t*12)); gesHand(o,e,0.12,0.44+0.045*w,-0.08,-0.35,-0.2,-1); pt=lerp(pt,0.32,e*0.5); o.hpitch+=0.06*e; o.hyaw+=0.10*e*g.s; }   /* number 10 (rough.js): "are you crazy?": a tap on the helmet */
+  else if(k===41){ gesHand(o,e,0.05,0.12,-0.45,-0.3,-0.3,-0.6); o.hyaw+=0.40*Math.sin(t*9.5)*e; o.hpitch+=0.05*e; pt=lerp(pt,0.34,e*0.4); }   /* the head shaken, the hand out and open */
+  else if(k===42){ gesHand(o,e,0.42,0.20,-0.22,-0.3,-0.3,-0.6); o.hyaw=lerp(o.hyaw,-g.s*0.95,e); o.yaw=lerp(o.yaw,-g.s*0.20,e); pt=lerp(pt,0.36,e*0.5); }   /* he points at the other man */
+  else if(k===43){ const w=Math.sin(t*5.0)*0.02; gesHand(o,e,0.24+w,0.60,-0.14,-0.3,-0.2,-1); o.hyaw=lerp(o.hyaw,-g.s*0.85,e); o.hpitch-=0.04*e; pt=lerp(pt,0.32,e*0.5); }   /* the arm up, held, the head turned to him (the glove's finger is not drawn at the Fire TV tier: the arm and the look are what is seen) */
   else if(k===3){ const w=Math.sin(t*30), b=sst(0.35,0.6,t); gesHand(o,e,-0.05+0.03*Math.sin(t*30+1.4)*b,-0.50+0.025*w*b,-0.17+0.06*w*b,-1,-0.1,-0.5); pt=lerp(pt,0.36,e*0.6); o.hyaw+=0.40*e; o.hpitch+=0.22*e; }
   else if(k===4){ o.hyaw=lerp(o.hyaw,-g.s*1.12,e); o.yaw=lerp(o.yaw,-g.s*0.42,e); pt=lerp(pt,0.42,e*0.5); o.hpitch+=0.05*e; }
   else if(k===5){ o.hpitch+=0.80*e; o.hyaw+=0.17*Math.sin(t*4.0)*sst(0.5,0.9,t)*(1-sst(2.2,2.8,t))*e; pt+=0.13*e; o.shU-=0.02*e; }

@@ -2956,7 +2956,7 @@ function create(o){
         case "gate": onGate(e); break;
         case "reveal": if(e.w===0) onLapStart(e); else onWarCards(e); break;
         case "war": onWar(e); break;
-        case "win": onWin(e); lapDone=true; break;
+        case "win": onWin(e); lapDone=true; r10Live(); break;
         case "holeshot": onHoleshot(e); break;
         case "crash": if(A.race) A.race.crashQ.push(e); break;
         case "pileup": onPile(e); break;   /* the CEO's gate-drop pile-up: its own call (crash_pile), no lost war in it */
@@ -3736,7 +3736,20 @@ function create(o){
       var hs=me!=null?[me]:order.filter(function(s){ return isHumanSeat(s)&&!(R&&R.r[s]&&R.r[s].dnf); }); if(!hs.length&&youOnly) return null; if(hs.length){ t.you=1; sl.you=nameRec(seatId(hs[0])).full; sl.place=ordV(order.indexOf(hs[0])+1); c.facts.you=seatId(hs[0]); c.facts.place=order.indexOf(hs[0])+1; if(REC){ if(c.facts.place===1) t.youwin=1; else if(c.facts.place>22) t.youdeep=1; if(youOnly&&c.facts.place<=3&&A.hist.slice(-3).some(function(x){ return x.ev==="result_rundown"&&x.race===r.key; })) return null; } }   /* (Wes has just read him out among the first three) */
       c.story={kind:"podium",riders:order.slice(0,3)}; return c; };
   }
+  /* ---- rough10 (number 10: rough.js, words-10.js): what the booth says about rough riding, the gestures and the officials' rulings. Truth only: what the model did (tm.ro). The officials' word is the only word that calls a take-out deliberate: nothing is said
+     about a take-out until the ruling. A line is spoken only when every unit of it is recorded (recHas, in the rec booth) ---- */
+  function r10Reg(){ return !!(EV&&EV.rough10_rule_warn); }   /* (the lines come in through words.js; until the bank has them nothing is said) */
+  function r10Ctx(k,tags,id){ return function(){ var c=baseCtx(); for(var t in tags) c.tags[t]=1; if(id) riderSlots(c.slots,id); c.facts.ev="rough10_"+k; c.facts.rid=id||null; c.story={kind:"rough",riders:[]}; return c; }; }
+  function r10Say(k,tags,id,due,ttl,key){ var a=q("rough10_"+k,{role:"C",ctx:r10Ctx(k,tags,id),due:due,ttl:ttl||7,key:key,story:"rough",subj:[]}); if(a&&chance(0.7)) q("rough10_"+k,{role:"A",ctx:r10Ctx(k,tags,id),due:due+2600,ttl:(ttl||7)+2,key:key+"A",story:"rough",subj:[]}); return a; }
+  var R10W={warn:"rule_warn",time:"rule_time",places:"rule_places",dsq:"rule_dsq",eject:"rule_eject",susp:"rule_susp"}, R10G=["arm","fist","helm","head","pnt","fing"];
+  function r10Rulings(e){ try{ if(!e.rough||!r10Reg()) return; e.rough.slice(0,2).forEach(function(rq){ var k=R10W[rq.t]; if(!k) return; var tg={}; if(rq.t==="time") tg["sec"+rq.sec]=1; if(rq.t==="susp") tg["s"+(rq.rounds>1?2:1)]=1; r10Say(k,tg,rq.id,A.now+1800,8,"r10@"+rq.key+rq.id); }); }catch(x){} }
+  /* during the race: new incidents and gestures of tm.ro, said as the picture shows them (called once a lap) */
+  function r10Live(){ try{ var r=A.race, R=A.R, ro=R&&R.tm&&R.tm.ro; if(!r||!ro||!r10Reg()) return; var T=TMm(); r.r10i=r.r10i|0; r.r10g=r.r10g|0;
+      for(;r.r10i<ro.L.length;r.r10i++){ var I=ro.L[r.r10i]; if(I[1]==="take"||I[1]==="kick"||I[1]==="fist"){ r10Say("rough_review",{},null,screenAt(I[6])+4200,7,"r10v"+r.r10i); continue; }   /* (under review: no word about what it was) */
+        if(chance(0.5)) r10Say("rough_mild",{},null,screenAt(I[6])+900,6,"r10m"+r.r10i); }
+      for(;r.r10g<ro.g.length;r.r10g++){ var g=ro.g[r.r10g], tg={}; tg[R10G[g[2]]]=1; if(chance(g[2]===5?0.9:0.5)) r10Say(g[2]===5?"gesture_fing":"gesture",tg,null,screenAt(g[0])+500,6,"r10g"+r.r10g); } }catch(x){} }
   function onRaceDone(e,watched){
+    r10Rulings(e);   /* (rough10) */
     var r=A.race&&A.race.key===e.key?A.race:null;
     if(!r){ r=setupRace(e.key,e.label,e.kind,e.order.length,e.order,true,e.ri); r.sim=true; }
     var Gs=A.G;
