@@ -694,10 +694,10 @@ export function createFx(opts){
   };
   /* brief 91: the rev before the drop: a thin blue-grey wisp out of the silencer, more as the revs climb (rv 0..1; x, y, z the silencer's end, dx, dz the way the bike points); a few per second per bike, the tier's rate, the same pool as the dust (nothing else puffs on the gate) */
   FX.early=function(on){ PCe=on?NPF:(T.puffsRace||NPF); };   /* (race3d.js: the gate and the first 3 s after the drop) */
-  FX.revPuff=function(x,y,z,dx,dz,rv,dt,i){
+  FX.revPuff=function(x,y,z,dx,dz,rv,dt,i,thin){   /* (thin: how dense, 1 = as before: the haze of the wait is a third of it) */
     /* (round 1: it was a faint haze, alpha 0.10-0.22 at 1.2-8 puffs a second: 7 of 255 on the picture. Now a grey-blue plume, about 0.8 m wide a metre behind the bike on the 720-line picture, thicker as the revs climb) */
     const e=recOf(i); e.rA=(e.rA||0)+(3+11*rv)*SMOKEK*Math.min(dt,0.1)*RATE*PS.p; let n=e.rA|0; e.rA-=n; if(n>2) n=2;
-    while(n-->0){ const sp=0.9+2.0*rnd()*rv; puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.18+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.12+0.05*rnd(),1.0+0.5*rnd(),0.8+0.4*rnd(),0.30+0.22*rv+0.06*rnd(),[0.80,0.82,0.86],0.12,2.0,y-0.5); }
+    while(n-->0){ const sp=0.9+2.0*rnd()*rv; puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.18+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.12+0.05*rnd(),1.0+0.5*rnd(),0.8+0.4*rnd(),(0.30+0.22*rv+0.06*rnd())*(thin||1),[0.80,0.82,0.86],0.12,2.0,y-0.5); }
   };
 
   /* brief 100: the kick-start catches: a puff of blue-grey exhaust smoke out of the silencer (x, y, z: its end; dx, dz: the way the bike points; n: 0 the first bang, 1 and 2 the blips) */

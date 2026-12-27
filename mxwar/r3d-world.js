@@ -137,6 +137,8 @@ function gateBuild(C,look,n,year){
     /* (the audit: the banner was 19 m x 1.8 m, a pixelated red wall that hung into every picture from behind; it is now the width of the art's own proportion, about a third of the gate, and hangs close under the truss) */
     const bw=Math.min(span-0.6,Math.max(5,Math.min(9.5,span*0.24))), bh=bw*96/1024*1.12, bq1=bannerQuad(bw,bh,PROPS.gate,1), bq2=bannerQuad(bw,bh,PROPS.gate,-1); xf(bq1,-0.2,6.62-bh/2,0); xf(bq2,-0.5,6.62-bh/2,0); parts.push(bq1,bq2); parts.push.apply(parts,GS.statics);
     steelMesh=propsMesh(parts); grp.add(steelMesh); }
+  /* (the audit of the start: the front wheels stood 0.9 m behind the gate; the drawn gate comes to the wheels, the course and the race know nothing of it) */
+  f.x+=Math.cos(th)*GS.shift; f.z+=Math.sin(th)*GS.shift;
   grp.position.set(f.x,(f.y||0)+0.01,f.z); grp.rotation.y=-th;
   const state={grp:grp,pads:GS.plates,board:GS.stage,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
