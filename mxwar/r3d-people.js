@@ -21,13 +21,15 @@ function folkIn(A){ if(!A||!A.sets||A._folk) return; A._folk=1; for(const k in F
 export function setFor(look){
   const A=MXG.CrowdAtlas; folkIn(A); const yr=look&&look.year||2000; let ls=null; try{ ls=localStorage.getItem("mx_crowd"); }catch(e){}
   const wet=look&&(look.rain||(look.wet||0)>=0.6||look.weather==="rain"), era=yr<1985?"e70":yr<2000?"e90":yr<2010?"e00":"modern";   /* (the clothes and the hair of the time: the seventies, the eighties and nineties, the two thousands, today) */
-  let name=ls?ls:look&&look.crowd||(wet&&A.sets.rain&&A.sets.rain.ok?"rain":A.sets[era]?era:"modern");
+  let name=ls?ls:look&&look.crowd||(wet&&A.sets.rain&&A.sets.rain.ok?"rain":A.sets[era]?era:"modern"); A.noPhone=yr<2008?1:0;   /* (a wet day of any year: the rain folk; before 2008 nobody holds a phone up) */
   if(!A.sets[name]) name="modern"; A.people=A.sets[name].people; A.setName=name; return name; }
 
 /* places: [x, y, z, look, person, random, scale, light] as r3d-outdoor.js found them -> the same, loosened up */
 export function refine(P,ctx){
   folkIn(MXG.CrowdAtlas); const A=MXG.CrowdAtlas, pl=A.sets[A.setName||"modern"].people, R=ctx.rnd, n=P.length, cell=2.2, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096);
   const stand=[], sit=[], kids=[], pairs=[]; for(let i=0;i<pl.length;i++){ if(pl[i].pair){ pairs.push(i); continue; } (pl[i].sit?sit:stand).push(i); if(pl[i].child) kids.push(i); }
+  const S0=A.sets[A.setName||"modern"], FT=S0.folk&&S0.folk.T, phOnly=i=>!!(FT&&A.noPhone&&pl[i].slots&&pl[i].slots.slice(0,4).every(f=>FT[f*16+14]>0.5));
+  if(FT&&A.noPhone){ for(const L of [stand,kids]) for(let k=L.length-1;k>=0;k--) if(phOnly(L[k])) L.splice(k,1); if(!stand.length) stand.push(0); }
   const grown=stand.filter(i=>!pl[i].child);
   for(let i=0;i<n;i++){ const p=P[i], k=key(Math.floor(p[0]/cell),Math.floor(p[2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
   const near=(p,r,f)=>{ const ci=Math.floor(p[0]/cell), cj=Math.floor(p[2]/cell), c=Math.ceil(r/cell); for(let a=-c;a<=c;a++) for(let b=-c;b<=c;b++){ const L=H.get(key(ci+a,cj+b)); if(L) for(const j of L) f(P[j],j); } };
@@ -50,7 +52,7 @@ export function refine(P,ctx){
     for(let i=0;i<n;i++) P[i][7]=1; }   /* (the folk's own light: the shader takes the sun from the ground's light alone) */
   /* 3. who: the old pick is kept unless the same person stands near; seated ones stay seated; children now and then, one on a man's shoulders is a picture of its own (not here) */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], sitting=!!(pl[p[4]]&&pl[p[4]].sit), used=new Set(), c=[0,0]; near(p,3.6,(q,j)=>{ if(j!==i&&!drop[j]&&j<i) used.add(q[4]); if(j!==i&&Math.hypot(q[0]-p[0],q[2]-p[2])<1.6&&j<i) c[0]++; });
-    const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7||pl[id].umb&&R()<0.45))){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)&&!(pl[id]&&pl[id].umb&&R()<0.45)) break; } } p[4]=id; }   /* (an umbrella: one in nine or ten) */
+    const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||phOnly(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7||pl[id].umb&&R()<0.52))){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)&&!(pl[id]&&pl[id].umb&&R()<0.52)) break; } } if(phOnly(id)) id=grown.length?grown[0]:L[0]; p[4]=id; }   /* (an umbrella: one in nine or ten) */
   /* 4. looks: a loose spread round the way they were turned, the ones in a group turn to each other now and then */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; p[3]+=(R()-0.5)*0.5; let best=null, bd=1.5; near(p,1.5,(q,j)=>{ if(j===i||drop[j]) return; const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<bd){ bd=d; best=q; } }); if(best&&R()<0.34) p[3]=Math.atan2(best[2]-p[2],best[0]-p[0])+(R()-0.5)*0.5; }
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
@@ -92,7 +94,7 @@ function folkTab(F){
 const LITS=new WeakMap();
 function litsOf(sc){ let L=LITS.get(sc); if(L) return L; L={dir:[],hemi:null,amb:null}; const ch=sc&&sc.children||[]; for(const o of ch){ if(o.isDirectionalLight) L.dir.push(o); else if(o.isHemisphereLight) L.hemi=o; else if(o.isAmbientLight) L.amb=o; } LITS.set(sc,L); return L; }
 export const CUT={d:3.2,t:-1e9};   /* (the nearest a person is drawn this picture: r3d-feet.js leaves the shadow away with him) */
-const FOLK_VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform float uFlash; uniform vec2 uFd; uniform sampler2D uTab; uniform float uNF; uniform vec3 uTop[24]; uniform vec3 uBot[15];
+const FOLK_VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform float uFlash; uniform vec2 uFd; uniform sampler2D uTab; uniform float uNF; uniform float uNoPh; uniform vec3 uTop[24]; uniform vec3 uBot[15];
 attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aC; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear; varying float vFade;
 #include <common>
 #include <fog_pars_vertex>
@@ -123,6 +125,7 @@ void main(){
   if(up>0.5){ pose=(r4<0.55)?1.0:2.0; if(ex>th+0.30&&r5<0.72) pose=3.0; if(ex>th+0.5) pose=(r5<0.5)?3.0:pose; }
   int pr=int(uNF+id+0.5); vec4 sl=texelFetch(uTab,ivec2(ca>0.0?0:1,pr),0), cl=texelFetch(uTab,ivec2(2,pr),0);
   int fr=int((pose<0.5?sl.x:pose<1.5?sl.y:pose<2.5?sl.z:sl.w)+0.5);
+  if(uNoPh>0.5&&texelFetch(uTab,ivec2(3,fr),0).z>0.5){ int f0=int(sl.x+0.5), f2=int(sl.z+0.5), f3=int(sl.w+0.5); fr=texelFetch(uTab,ivec2(3,f0),0).z<0.5?f0:texelFetch(uTab,ivec2(3,f2),0).z<0.5?f2:f3; }   /* (before 2008: no phones) */
   float near=step(d,18.0*(0.86+0.28*fract(r*17.7)));
   vec4 uv=texelFetch(uTab,ivec2(near>0.5?0:1,fr),0), M=texelFetch(uTab,ivec2(2,fr),0), PH=texelFetch(uTab,ivec2(3,fr),0);
   float dmin=near>0.5?dmN:max(1.7,P11*uFd.x*0.005375), k=aV*step(dmin,d); vFade=smoothstep(dmin,dmin*1.18,d);   /* (nobody larger than 1.6 times his own pixels: nearer than that he is left out, and he melts away over the last sixth before it) */
@@ -184,7 +187,7 @@ function folkMesh(S,attrs,n,extra,flash){
   [kP,kD,kV,kC].forEach(b=>b.setUsage(THREE.DynamicDrawUsage));
   g.setAttribute("aP",kP); g.setAttribute("aD",kD); g.setAttribute("aV",kV); g.setAttribute("aC",kC); g.instanceCount=n; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
   const upd=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; }, V3=()=>new THREE.Vector3();
-  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{uNc:{value:sheet(F.near,true)},uNn:{value:sheet(F.nearN,false)},uFc:{value:sheet(F.far,true)},uFn:{value:sheet(F.farN,false)},uTab:{value:folkTab(F)},uNF:{value:nF},
+  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{uNc:{value:sheet(F.near,true)},uNn:{value:sheet(F.nearN,false)},uFc:{value:sheet(F.far,true)},uFn:{value:sheet(F.farN,false)},uTab:{value:folkTab(F)},uNF:{value:nF},uNoPh:{value:MXG.CrowdAtlas&&MXG.CrowdAtlas.noPhone?1:0},
     uTop:{value:PAL_TOP.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uBot:{value:PAL_BOT.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uFlash:{value:flash},uFd:{value:new THREE.Vector2(540,0)},
     uSunD:{value:new THREE.Vector3(0.5,0.7,0.3).normalize()},uSunC:{value:new THREE.Vector3(3,2.9,2.7)},uSky:{value:new THREE.Vector3(0.9,1.0,1.2)},uGnd:{value:new THREE.Vector3(0.5,0.4,0.3)},uAmb:{value:new THREE.Vector3()},uDirD:{value:[V3(),V3(),V3()]},uDirC:{value:[V3(),V3(),V3()]}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:FOLK_VS,fragmentShader:FOLK_FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
