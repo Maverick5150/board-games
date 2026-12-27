@@ -42,7 +42,7 @@ mxHol-=0.34*mxDp+0.10*mxPo;
 float mxPw=(sin(vWxz.x*1.7+2.3*sin(vWxz.y*1.3+0.4))*sin(vWxz.y*1.9+2.0*sin(vWxz.x*1.1+1.1))+0.5*sin(vWxz.x*5.3+vWxz.y*3.7))*0.045+(mxC.r-0.5)*0.035;
 vec2 mxPd=normalize(vDir.xy), mxPq=vec2(dot(vWxz,mxPd)*0.16,dot(vWxz,vec2(-mxPd.y,mxPd.x))*0.85);   /* (water lies long: 1 to 6 m along the riding line, a metre across) */
 float mxPl=sin(mxPq.x+1.7*sin(mxPq.y*0.9+0.3))*sin(mxPq.y*1.1+1.2*sin(mxPq.x*0.8+2.0))+0.6*sin(mxPq.x*0.43+mxPq.y*0.37+1.0);
-float mxPth=mix(0.25,0.76,uWetK.y), mxPe=mxHol+mxPw+0.10*mxPl+0.06*sin(vWxz.x*0.21+1.3*sin(vWxz.y*0.17))*sin(vWxz.y*0.19+0.9);
+float mxPth=mix(0.20,0.52,uWetK.y), mxPe=mxHol+mxPw+0.10*mxPl+0.06*sin(vWxz.x*0.21+1.3*sin(vWxz.y*0.17))*sin(vWxz.y*0.19+0.9);
 #ifdef MX_START
 mxPe+=0.09;
 #endif
