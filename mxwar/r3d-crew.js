@@ -9,94 +9,11 @@ const THREE=THREE_NS;
 import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
 import {gateFolk} from "./r3d-gatecrew.js";   /* the people at the gate (the audit of the start) */
+import {crewBody,crewMat,dress,HIP,FOOTZ} from "./r3d-crew-body.js";   /* the figure, its sheet of cloth and skin, its shader (package 9) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
-const HIP=0.93, KNEE=0.50, SHO=1.44, ELB=1.15, SHZ=0.215;
 const FARB=46, FLAGS={yellow:1,white:2,green:3,checkered:4,red:5,blue:6}, CAMERA=10, BOARD=11;
 
-/* ---------------- the figure: standing, arms hanging, facing +x; every vertex knows its joint and its part of the clothes ----------------
-   joints: 0 hips, 1 chest, 2 head, 3 / 4 left upper arm / forearm, 5 / 6 right, 7 / 8 left thigh / shin, 9 / 10 right; 11 what the right hand holds, 12 the camera at the eyes. zones: 0 as painted, 1 vest, 2 trousers, 3 flag cloth, 4 skin, 5 the vest's band,
-   6 the pit board, 7 pole, 8 the camera, 9 the cap, 10 tools, 12 lens, 13 contact shadow (aJ.w: 0 body, 1 / 2 left / right boot, 3 / 4 left / right knee), 14 sleeves (aJ.w 1: the forearm, bare on some), 15 the dark of the face.
-   (2026-12-27, the look target: a head with a jaw, a nose, brows and a cap, a torso that narrows to the waist, legs that taper and crease at the knee, boots of 30 cm with a sole, hands of 18 cm with fingers, dust on the hems.) */
-function figure(lo){
-  const P=[], N=[], K=[], J=[], I=[], ns=lo?6:9, dark=lin("#15161a"), pole=lin("#c9c9ce"), W=[1,1,1], BOOT=[0.022,0.018,0.015], SOLE=[0.008,0.007,0.007];
-  const vert=(x,y,z,nx,ny,nz,c,j,zone,u,v)=>{ const l=Math.hypot(nx,ny,nz)||1; P.push(x,y,z); N.push(nx/l,ny/l,nz/l); K.push(c[0],c[1],c[2]); J.push(j,zone,u||0,v||0); return P.length/3-1; };
-  const tube=(x,z,y0,y1,r0,r1,j,zone,c,kx,kz,cap,n)=>{ n=n||ns; kx=kx||1; kz=kz||1; const b=P.length/3; for(let q=0;q<2;q++) for(let i=0;i<n;i++){ const a=i/n*TAU+0.3, r=q?r1:r0; vert(x+Math.cos(a)*r*kx,q?y1:y0,z+Math.sin(a)*r*kz,Math.cos(a)/kx,(r0-r1)/Math.max(0.05,Math.abs(y1-y0))*(y1>y0?1:-1),Math.sin(a)/kz,c,j,zone); } for(let i=0;i<n;i++){ const a=b+i, d=b+(i+1)%n; if(y1>y0) I.push(a,a+n,d,d,a+n,d+n); else I.push(a,d,a+n,d,d+n,a+n); }
-    if(cap){ const m=vert(x,y1,z,0,y1>y0?1:-1,0,c,j,zone); for(let i=0;i<n;i++) I.push(m,b+n+(y1>y0?(i+1)%n:i),b+n+(y1>y0?i:(i+1)%n)); } };
-  const box=(x0,x1,y0,y1,z0,z1,j,zone,c)=>{ const F=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]], X=[x0,x1], Y=[y0,y1], Z=[z0,z1]; F.forEach(f=>{ const b=P.length/3, ax=f[0]?0:f[1]?1:2, s=f[ax]>0?1:0; for(let q=0;q<4;q++){ const a=q&1, d=q>>1; vert(ax===0?X[s]:X[a],ax===1?Y[s]:ax===0?Y[a]:Y[d],ax===2?Z[s]:Z[d],f[0],f[1],f[2],c,j,zone); } const flip=(ax===0?1:ax===1?-1:1)*(s?1:-1)*(ax===0?1:ax===2?1:1); if(flip>0) I.push(b,b+1,b+3,b,b+3,b+2); else I.push(b,b+3,b+1,b,b+2,b+3); }); };
-  /* a lathe: rings [y, half depth (x), half width (z), colour (a number or [r, g, b]), 1 = only on the better screens], the sides in order; the colour is a dust or a crease that the shader multiplies onto the cloth */
-  const lathe=(x,z,R,j,zone,o)=>{ o=o||{}; const n=o.n||ns, off=o.off==null?0.3:o.off; R=R.filter(r=>!(lo&&r[4]===1)); const m=R.length, up=R[m-1][0]>=R[0][0], b=P.length/3;
-    for(let q=0;q<m;q++){ const r=R[q], a0=R[Math.max(0,q-1)], a1=R[Math.min(m-1,q+1)], dy=(a1[0]-a0[0])||1e-3, ny=-((a1[1]+a1[2])-(a0[1]+a0[2]))*0.5/dy, c=r[3]==null?W:typeof r[3]==="number"?[r[3],r[3],r[3]]:r[3];
-      for(let i=0;i<n;i++){ const a=i/n*TAU+off, ca=Math.cos(a), sa=Math.sin(a), hx=ca*r[2], hz=sa*r[1], hl=Math.hypot(hx,hz)||1; vert(x+ca*r[1],r[0],z+sa*r[2],hx/hl,ny,hz/hl,c,j,zone,0,o.v||0); } }
-    for(let q=0;q<m-1;q++) for(let i=0;i<n;i++){ const a=b+q*n+i, d=b+q*n+(i+1)%n; if(up) I.push(a,a+n,d,d,a+n,d+n); else I.push(a,d,a+n,d,d+n,a+n); }
-    if(o.cap){ const r=R[m-1], c=r[3]==null?W:typeof r[3]==="number"?[r[3],r[3],r[3]]:r[3], k=vert(x,r[0],z,0,up?1:-1,0,c,j,zone), e=b+(m-1)*n; for(let i=0;i<n;i++) I.push(k,e+(up?(i+1)%n:i),e+(up?i:(i+1)%n)); } };
-  /* a flat-sided hull along x: sections [x, half width, y low, y high], centred on z = zc (the boot) */
-  const qd=(p0,p1,p2,p3,cen,c,j,zone)=>{ const ux=p1[0]-p0[0], uy=p1[1]-p0[1], uz=p1[2]-p0[2], vx=p2[0]-p0[0], vy=p2[1]-p0[1], vz=p2[2]-p0[2]; let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx], A=[p0,p1,p2,p3]; if(n[0]*((p0[0]+p2[0])/2-cen[0])+n[1]*((p0[1]+p2[1])/2-cen[1])+n[2]*((p0[2]+p2[2])/2-cen[2])<0){ n=[-n[0],-n[1],-n[2]]; A=[p0,p3,p2,p1]; } const b=P.length/3; for(const p of A) vert(p[0],p[1],p[2],n[0],n[1],n[2],c,j,zone); I.push(b,b+1,b+2,b,b+2,b+3); };
-  const hull=(zc,S,j,zone,c,wd)=>{ wd=wd||0; const cen=[0,0,zc]; for(const s of S){ cen[0]+=s[0]/S.length; cen[1]+=(s[2]+s[3])/2/S.length; } const pt=(s,u,w)=>[s[0],u?s[3]:s[2],zc+w*(s[1]+wd)];
-    for(let i=0;i<S.length-1;i++){ const a=S[i], b=S[i+1]; qd(pt(a,1,-1),pt(b,1,-1),pt(b,1,1),pt(a,1,1),cen,c,j,zone); qd(pt(a,0,-1),pt(b,0,-1),pt(b,0,1),pt(a,0,1),cen,c,j,zone); qd(pt(a,0,-1),pt(b,0,-1),pt(b,1,-1),pt(a,1,-1),cen,c,j,zone); qd(pt(a,0,1),pt(b,0,1),pt(b,1,1),pt(a,1,1),cen,c,j,zone); }
-    for(const s of [S[0],S[S.length-1]]) qd(pt(s,0,-1),pt(s,0,1),pt(s,1,1),pt(s,1,-1),cen,c,j,zone); };
-  const DU=[0.74,0.68,0.60], DU2=[0.88,0.84,0.78];
-  /* the trousers' top and belt, the vest (it narrows to the waist, broadens at the chest and the shoulders, a dusty hem), the collar, the reflective band */
-  lathe(0,0,[[0.80,0.098,0.148,DU2],[0.90,0.112,0.160,1,1],[1.01,0.104,0.150,0.40]],0,2);
-  lathe(0,0,[[0.975,0.110,0.158,DU],[1.08,0.114,0.164,DU2,1],[1.20,0.124,0.182,0.96],[1.32,0.132,0.204,1,1],[1.42,0.124,0.222],[1.49,0.088,0.150],[1.53,0.052,0.060]],1,1,{cap:!lo});
-  lathe(0,0,[[1.168,0.127,0.185],[1.228,0.127,0.186]],1,5); if(!lo) lathe(0,0,[[1.045,0.116,0.168],[1.085,0.116,0.170]],1,5);
-  if(!lo) lathe(0.005,0,[[1.482,0.080,0.090],[1.535,0.062,0.068]],1,14);
-  tube(0.005,0,1.50,1.60,0.052,0.050,2,4,W,1,1,false,lo?3:0);
-  /* the head: a jaw, cheeks, a brow, the back of the skull; a nose, brows, eyes, a mouth, ears; the cap on it with its peak */
-  lathe(0.012,0,[[1.563,0.030,0.036],[1.595,0.072,0.062,1,1],[1.640,0.092,0.074,1,1],[1.690,0.101,0.079],[1.716,0.101,0.080,1,1],[1.756,0.090,0.073,1,1],[1.790,0.048,0.050]],2,4,{off:0,cap:!lo});
-  if(!lo) box(0.098,0.128,1.642,1.684,-0.012,0.012,2,4,W);
-  box(0.100,0.116,1.690,1.704,-0.052,0.052,2,15,W); if(!lo){ box(0.098,0.114,1.608,1.620,-0.026,0.026,2,15,W); box(-0.008,0.030,1.640,1.700,0.074,0.086,2,4,W); box(-0.008,0.030,1.640,1.700,-0.086,-0.074,2,4,W); }
-  lathe(0.010,0,[[1.696,0.112,0.088,0.9],[1.742,0.109,0.087,1,1],[1.783,0.092,0.076,1,1],[1.815,0.046,0.046],[1.823,0.010,0.010]],2,9,{off:0.1,cap:!lo});
-  { const b=[[0.05,-0.08],[0.20,-0.068],[0.20,0.068],[0.05,0.08]].map(p=>vert(p[0],1.706,p[1],0,1,0,W,2,9)); I.push(b[0],b[2],b[1],b[0],b[3],b[2]); const e=[[0.05,-0.08],[0.20,-0.068],[0.20,0.068],[0.05,0.08]].map(p=>vert(p[0],1.700,p[1],0,-1,0,[0.55,0.55,0.55],2,9)); I.push(e[0],e[1],e[2],e[0],e[2],e[3]); }
-  for(const s of [-1,1]){ const u=s<0?3:5, t=s<0?7:9, zc=s*SHZ, zl=s*0.095;
-    /* the arm: shoulder, elbow with its crease, a cuff, then the hand: palm, fingers, thumb (18 cm) */
-    lathe(0,zc,[[1.468,0.064,0.068],[1.405,0.058,0.062,1,1],[1.30,0.053,0.057,1,1],[1.19,0.047,0.051,1,1],[1.156,0.046,0.049,0.66]],u,14,{n:lo?5:7});
-    lathe(0,zc,[[1.150,0.046,0.049,0.66],[1.125,0.045,0.049,1,1],[1.04,0.040,0.043,1,1],[0.95,0.034,0.037,1,1],[0.895,0.031,0.034,0.74]],u+1,14,{n:lo?5:7,v:1});
-    if(lo) box(-0.022,0.034,0.728,0.898,zc-0.032,zc+0.032,u+1,16,W); else { box(-0.024,0.028,0.800,0.898,zc-0.036,zc+0.036,u+1,16,W); box(-0.020,0.038,0.724,0.802,zc-0.033,zc+0.033,u+1,16,W); const tz=zc-s*0.035; box(0.014,0.042,0.774,0.856,tz-0.012,tz+0.012,u+1,16,W); }
-    /* the leg: a thigh that tapers, a crease at the knee, a calf, the hem bunched on the boot with dust; the boot (30 cm, a sole) */
-    lathe(0,zl,[[0.975,0.108,0.111],[0.86,0.100,0.104,1,1],[0.70,0.086,0.090,1,1],[0.58,0.072,0.075,1,1],[0.508,0.066,0.068,0.70]],t,2,{n:lo?5:7});
-    lathe(0,zl,[[0.508,0.066,0.068,0.70],[0.46,0.064,0.066,1,1],[0.36,0.068,0.072,1,1],[0.24,0.054,0.058,[0.90,0.85,0.78],1],[0.135,0.050,0.054,[0.66,0.60,0.52]],[0.094,0.055,0.061,[0.52,0.46,0.40]]],t+1,2,{n:lo?5:7});
-    hull(zl,lo?[[-0.075,0.052,0.0,0.095],[0.225,0.036,0.0,0.034]]:[[-0.075,0.050,0.0,0.097],[-0.02,0.054,0.0,0.102],[0.07,0.057,0.0,0.078],[0.17,0.053,0.0,0.050],[0.225,0.036,0.0,0.032]],t+1,0,BOOT);
-    if(!lo) hull(zl,[[-0.078,0.050,0.0,0.026],[0.225,0.036,0.0,0.020]],t+1,0,SOLE,0.004); }
-  /* in the right hand: the pole and the cloth (they go on along the forearm), or the pit board */
-  tube(0,SHZ,0.96,-0.50,0.012,0.012,11,7,pole,1,1,false,3); { const nx=lo?7:12, ny=lo?2:4, b=P.length/3; for(let a=0;a<=nx;a++) for(let q=0;q<=ny;q++) vert(a/nx,-0.48+q/ny*0.60,SHZ,0,0,1,W,11,3,a/nx,q/ny); for(let a=0;a<nx;a++) for(let q=0;q<ny;q++){ const e=b+a*(ny+1)+q; I.push(e,e+ny+1,e+1,e+1,e+ny+1,e+ny+2); } }
-  { const b=[]; for(const [x,g,e] of [[0,1,0],[0.012,0.82,0.03]]) for(const q of [[-1,-1],[1,-1],[1,1],[-1,1]]) b.push(vert(x*(x?1:0)+0.03,0.56+q[1]*(0.24-e),SHZ-0.12+q[0]*(0.30-e),1,0,0,x?[0.62,0.62,0.6]:[0.02,0.02,0.025],11,6)); I.push(b[0],b[1],b[2],b[0],b[2],b[3],b[4],b[5],b[6],b[4],b[6],b[7]); }
-  /* the tools: a rake (head 12) and a shovel (13) on the same pole, the arm hanging: the head on the ground */ box(-0.17,0.17,0.0,0.055,SHZ-0.014,SHZ+0.014,11,10,W); if(!lo) for(let q=-3;q<=3;q++) box(q*0.05-0.008,q*0.05+0.008,-0.045,0.0,SHZ-0.01,SHZ+0.01,11,10,W); box(-0.10,0.10,0.0,0.27,SHZ-0.008,SHZ+0.008,11,12,W);
-  /* the soft shadow under him and the contact patches under each boot and each knee (zone 13; the shader keeps them on the ground whatever his hips do) */
-  { const fan=(cx,cz,rx,rz,n,tag)=>{ const m=vert(cx,0.0,cz,0,1,0,W,0,13,0,tag), b=[]; for(let i=0;i<n;i++){ const a=i/n*TAU; b.push(vert(cx+Math.cos(a)*rx,0.0,cz+Math.sin(a)*rz,0,1,0,W,0,13,1,tag)); } for(let i=0;i<n;i++) I.push(m,b[(i+1)%n],b[i]); };
-    fan(0,0,0.50,0.42,lo?6:10,0); fan(0.07,-0.095,0.19,0.085,lo?5:8,1); fan(0.07,0.095,0.19,0.085,lo?5:8,2); fan(0.02,-0.095,0.085,0.085,lo?4:6,3); fan(0.02,0.095,0.085,0.085,lo?4:6,4); }
-  box(0.10,lo?0.30:0.20,1.61,1.73,-0.075,0.075,12,8,dark); if(!lo) box(0.20,0.34,1.64,1.71,-0.035,0.035,12,8,dark);
-  const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(N,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(K,3)); g.setAttribute("aJ",new THREE.Float32BufferAttribute(J,4)); g.setIndex(I); g.userData.tris=I.length/3; return g; }
-
-const VS_PARS=`attribute vec4 aJ; attribute vec4 iP; attribute vec4 iL; attribute vec4 iT; attribute vec4 iR; attribute vec4 iQ; attribute vec4 iC; attribute vec4 iD; uniform float uT; varying vec3 vFl; varying float vAl; varying float vSh;
-vec2 cr2(vec2 v,float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
-float legH(float h,float k){ return 0.43*cos(h)+0.41*cos(k-h)+0.09; }
-vec3 skinC(float ix){ float q=mod(ix,5.0); return q<0.5?vec3(0.34,0.19,0.125):q<1.5?vec3(0.27,0.135,0.07):q<2.5?vec3(0.19,0.095,0.05):q<3.5?vec3(0.09,0.045,0.025):vec3(0.40,0.245,0.18); }
-vec3 cwP; vec3 cwN;
-void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.y+0.5), kd=floor(iQ.w+0.5); vFl=vec3(0.0); vAl=1.0; vSh=1.0;
-  if(z==13.0){ float tag=floor(aJ.w+0.5); p.y=0.03+iD.x; vAl=0.36*(1.0-aJ.z);
-    if(tag>0.5){ bool lf=tag==1.0||tag==3.0; float h=lf?iL.x:iL.y, k=lf?iL.z:iL.w; if(tag<2.5){ p.x+=0.43*sin(h)+0.41*sin(h-k); vAl=0.62*(1.0-aJ.z)*(1.0-smoothstep(0.0,0.10,iD.z-legH(h,k))); } else { p.x+=0.43*sin(h); vAl=0.55*(1.0-aJ.z)*(1.0-smoothstep(0.02,0.09,iD.z-0.43*cos(h))); } } }
-  if(z==8.0){ float lw=1.0-clamp(iR.w,0.0,1.0); p.y-=lw*0.30; p.x+=lw*0.05; }
-  bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0;
-  if(kd>11.5&&z==7.0) p.y=0.96+(p.y-0.96)*0.66;
-  if(cloth){ float a=iR.w, u=aJ.z, fs=1.0+4.0*(iQ.w-kd), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*14.5+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*23.0+iP.z*1.7+aJ.w*3.0, Lx=(0.30+0.45*A)*fs;
-    float zz=(sin(ph)*0.080+sin(ph2)*0.022)*u*w, dz=((-14.5*0.080*cos(ph)-23.0*0.022*cos(ph2))*u+sin(ph)*0.080+sin(ph2)*0.022)*w/Lx;
-    p.y=-0.48+(p.y+0.48)*fs; p.x=u*Lx; p.z+=zz; p.y+=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a-(1.0-A)*0.22*u*u; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.72+0.28*smoothstep(-0.7,0.8,sin(ph)); if(iC.w>1.5){ float ex=p.x; p.x=p.z-${SHZ.toFixed(3)}; p.z=${SHZ.toFixed(3)}+ex; n=n.zyx; } vFl=vec3(kd,u,aJ.w); }
-  if(j>6.5&&j<10.5){ float R=step(8.5,j), h=mix(iL.x,iL.y,R), k=mix(iL.z,iL.w,R); if(j==8.0||j==10.0){ p.xy=vec2(0.0,${KNEE.toFixed(2)})+cr2(p.xy-vec2(0.0,${KNEE.toFixed(2)}),-k); n.xy=cr2(n.xy,-k); } p.xy=vec2(0.0,${HIP.toFixed(2)})+cr2(p.xy-vec2(0.0,${HIP.toFixed(2)}),h); n.xy=cr2(n.xy,h); }
-  else if(j>2.5&&j<11.5){ float R=step(4.5,j), sd=R*2.0-1.0, zs=sd*${SHZ.toFixed(3)}; vec3 a=mix(iQ.xyz,iR.xyz,R); if(j==4.0||j==6.0||j==11.0){ p.xy=vec2(0.0,${ELB.toFixed(2)})+cr2(p.xy-vec2(0.0,${ELB.toFixed(2)}),a.z); n.xy=cr2(n.xy,a.z); }
-    vec2 q=cr2(vec2(p.y-${SHO.toFixed(2)},(p.z-zs)*sd),-a.y), m=cr2(vec2(n.y,n.z*sd),-a.y); p.y=${SHO.toFixed(2)}+q.x; p.z=zs+q.y*sd; n.y=m.x; n.z=m.y*sd; p.xy=vec2(0.0,${SHO.toFixed(2)})+cr2(p.xy-vec2(0.0,${SHO.toFixed(2)}),a.x); n.xy=cr2(n.xy,a.x); }
-  if(j==2.0||j==12.0){ p.xy=vec2(0.0,1.58)+cr2(p.xy-vec2(0.0,1.58),iT.w); n.xy=cr2(n.xy,iT.w); p.xz=cr2(p.xz,iT.z); n.xz=cr2(n.xz,iT.z); }
-  if((j>0.5&&j<6.5)||j>10.5){ p.xz=cr2(p.xz,iT.y); n.xz=cr2(n.xz,iT.y); p.xy=vec2(0.0,0.95)+cr2(p.xy-vec2(0.0,0.95),-iT.x); n.xy=cr2(n.xy,-iT.x); }
-  { float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.14, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; p.xz*=gs; p.y*=hs; }
-  p.xz=cr2(p.xz,iP.w); n.xz=cr2(n.xz,iP.w); cwP=on?p+iP.xyz:vec3(0.0,-900.0,0.0); cwN=n; }
-`;
-function crewMat(U){ const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,transparent:true,forceSinglePass:true});
-  m.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT;
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+VS_PARS)
-      .replace("#include <color_vertex>","#include <color_vertex>\n{ float z=floor(aJ.y+0.5), ix=floor(fract(iC.w)*100.0+0.5), tr=mod(floor(iC.w),2.0); vec3 sk=skinC(ix); if(z==1.0) vColor=iC.rgb*0.78; else if(z==13.0) vColor=vec3(0.02,0.015,0.01); else if(z==2.0){ float q=mod(ix,4.0); vColor=tr<0.5?(q<0.5?vec3(0.016,0.018,0.026):q<1.5?vec3(0.02,0.03,0.07):q<2.5?vec3(0.05,0.05,0.055):vec3(0.035,0.045,0.025)):(q<1.5?vec3(0.075,0.062,0.042):q<2.5?vec3(0.02,0.035,0.085):vec3(0.04,0.04,0.042)); } else if(z==5.0) vColor=iC.w<0.5?vec3(0.62,0.64,0.62):iC.rgb*0.55;\nelse if(z==4.0) vColor=sk;\n    else if(z==16.0) vColor=mod(ix,2.0)<0.5?vec3(0.045,0.032,0.024):sk;\n    else if(z==9.0){ float q=mod(floor(ix/5.0),9.0); vColor=q<0.5?iC.rgb:q<1.5?vec3(0.02):q<2.5?vec3(0.03,0.018,0.01):q<3.5?vec3(0.35,0.22,0.08):q<4.5?vec3(0.45):q<5.5?vec3(0.62):q<6.5?vec3(0.02,0.03,0.09):q<7.5?vec3(0.4,0.03,0.03):vec3(0.08,0.045,0.02); }\n    else if(z==14.0){ float q=mod(ix,5.0); vColor=q<0.5?vec3(0.10,0.11,0.14):q<1.5?vec3(0.20,0.20,0.19):q<2.5?vec3(0.27,0.28,0.26):q<3.5?vec3(0.10,0.14,0.09):vec3(0.24,0.10,0.08); if(aJ.w>0.5&&mod(ix,3.0)<0.5) vColor=sk; if(iD.w>0.5) vColor=iC.rgb; }\n    else if(z==15.0) vColor=sk*0.26;\n    else if(z==10.0||z==12.0) vColor=vec3(0.16,0.16,0.17); else if(z==7.0&&floor(iQ.w+0.5)>11.5) vColor=vec3(0.30,0.20,0.10);\n    if(z==1.0||z==2.0||z==4.0||z==5.0||z==9.0||z==14.0||z==15.0||z==16.0) vColor*=color; }")
-      .replace("#include <beginnormal_vertex>","crewBend();\nvec3 objectNormal=cwN;").replace("#include <begin_vertex>","vec3 transformed=cwP;");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vFl; varying float vAl; varying float vSh;\nvec3 flagC(vec3 f){ if(f.x<1.5) return vec3(0.92,0.62,0.02); if(f.x<2.5) return vec3(0.86,0.86,0.82); if(f.x<3.5) return vec3(0.03,0.40,0.09); if(f.x<4.5) return mod(floor(f.y*7.98)+floor(f.z*5.98),2.0)<0.5?vec3(0.86,0.84,0.78):vec3(0.008); return f.x<5.5?vec3(0.62,0.02,0.03):vec3(0.03,0.09,0.55); }")
-      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.a*=vAl;\nif(vFl.x>0.5) diffuseColor.rgb=flagC(vec3(floor(vFl.x+0.5),vFl.yz))*0.75*vSh;").replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\nif(vFl.x>0.5) totalEmissiveRadiance+=diffuseColor.rgb*0.06;"); };
-  m.customProgramCacheKey=()=>"mx-crew3"; return m; }
+/* (the figure, its cloth and skin sheet and its shader: r3d-crew-body.js) */
 
 /* ---------------- who stands where ---------------- */
 const VEST=["#c9541c","#c9541c","#a89a2c"], SHIRT=["#1d2a4a","#3a3d46","#7a1f24","#e8e6e0","#22543a","#5a4a86"];
@@ -127,10 +44,13 @@ function posts(C,look,q,ground,avoid,exit){
   try{ for(const d of gateFolk(C,Co,ground,steep)) add(d.k,d.x,d.z,d.th,{s:0,sd:d.sd,fc:d.fc}); }catch(e){}
   /* (2026-12-27) no two neighbours alike: each man's colour, build, pose and stance differ from the one placed before him (a group of two or three stands within a few metres) */
   let lc=-1, lb=0, lv=0; out.forEach((p,i)=>{ const L2=KC[p.k]?KC[p.k].length:SHIRT.length; let ci=(R()*L2)|0; if(ci===lc) ci=(ci+1)%L2; lc=ci; p.jk=p.fc||p.k==="photo"?1:0; p.c=lin(p.fc||(p.k==="usher"?VEST[i%2?2:0]:p.k==="post"?VEST[i%3]:p.k==="crew"?VEST[i%2?0:2]:KC[p.k]?KC[p.k][ci]:SHIRT[ci])); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; p.sk=(R()*45)|0;
-    p.b=(lb+1+((R()*3)|0))%4; lb=p.b; p.pv=(lv+1+((R()*5)|0))%6; lv=p.pv; p.wt=(i%2?1:-1)*(0.45+0.55*R()); p.kn=0; }); return out; }
+    p.b=(lb+1+((R()*3)|0))%4; lb=p.b; p.pv=(lv+1+((R()*5)|0))%6; lv=p.pv; p.wt=(i%2?1:-1)*(0.45+0.55*R()); p.kn=0; });
+  /* (package 9) what each one wears and which of the twelve faces is his: nobody within 10 m has the same face, cap or pose as another */
+  out.forEach((p,i)=>{ const near=out.filter((o,j)=>j<i&&Math.hypot(o.x-p.x,o.z-p.z)<10); p.lk=dress(p.fc?"team":p.k,R,near.map(o=>o.lk)); if(p.fc||p.k==="med") p.jk=1; else if(p.k==="photo") p.jk=0;
+    const FOLD=k=>k==="sec"||k==="med"||k==="crew"||k==="usher"; if(FOLD(p.k)){ const used=near.map(o=>FOLD(o.k)?o.pv:-1); for(let t=0;t<6&&used.indexOf(p.pv)>=0;t++) p.pv=(p.pv+1)%6; } }); return out; }
 /* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */
 const NAID=12, AIDC={m:lin("#c9541c"),d:lin("#b4b6b0"),s:lin("#a89a2c")};   /* (s: number 11, security in plain bright vests) */
-function aidPose(p,col,x,y,z,h,v,g,since,act,ph,t){ p.x=x; p.y=y; p.z=z; p.th=h; p.c=AIDC[col]||AIDC.m; p.tr=0; p.side=0; p.ph=ph; p.v=v; p.gait=g*(v>2.5?2.7:3.9); p.item=0; p.fl=0; p.hp=-0.2; const s=Math.sin(p.gait)*Math.min(1,v/2), a=Math.sin(t*2.3+ph), b=Math.sin(t*1.7+2*ph), w=sstep(0,0.6,since), run=clamp((v-1.2)/3,0,1);
+function aidPose(p,col,x,y,z,h,v,g,since,act,ph,t){ p.x=x; p.y=y; p.z=z; p.th=h; p.c=AIDC[col]||AIDC.m; p.lk=p.lks?p.lks[col]||p.lks.m:p.lk; p.jk=col==="d"?1:0; p.tr=0; p.side=0; p.ph=ph; p.v=v; p.gait=g*(v>2.5?2.7:3.9); p.item=0; p.fl=0; p.hp=-0.2; const s=Math.sin(p.gait)*Math.min(1,v/2), a=Math.sin(t*2.3+ph), b=Math.sin(t*1.7+2*ph), w=sstep(0,0.6,since), run=clamp((v-1.2)/3,0,1);
   let aP=0.10+0.04*a, aA=0.10, aE=0.30, bP=0.10-0.04*a, bA=0.10, bE=0.30, lean=0.04, cr=0, hy=0.35*Math.sin(t*0.4+ph), tw=0;
   if(act==="go"){ lean=0.06+0.18*run; aP=s*0.9; bP=-s*0.9; aE=bE=0.4+0.95*run; hy=0; }
   else if(act==="push"){ lean=0.42; aP=1.30; bP=1.30; aE=bE=0.30; aA=bA=0.02; hy=0; p.hp=0.1; }
@@ -149,30 +69,36 @@ function aidPose(p,col,x,y,z,h,v,g,since,act,ph,t){ p.x=x; p.y=y; p.z=z; p.th=h;
   p.lean=lean; p.cr=cr; p.aP=aP; p.aA=aA; p.aE=aE; p.bP=bP; p.bA=bA; p.bE=bE; p.hy=hy; p.tw=tw; }
 
 export function createCrew(C,look,q,opt){
-  const ground=opt.ground, PR=opt.props||null, CLAIM=new Set(), SEENAT=new Map(), lo=!!q.lo, U={uT:{value:0}}, geo=figure(lo), mat=crewMat(U), A=posts(C,look,q,ground,opt.avoid,opt.exit), MAXN=A.length+2+NAID, AT=["iP","iL","iT","iR","iQ","iC","iD"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
-  const mesh=new THREE.Mesh(geo,mat); mesh.name="mx-crew"; mesh.frustumCulled=false; geo.instanceCount=0; const PXM=13, Co=CO(), ST={drawn:0,runs:0,steps:0};
+  const ground=opt.ground, PR=opt.props||null, CLAIM=new Set(), SEENAT=new Map(), lo=!!q.lo, U={uT:{value:0}}, geo=crewBody(lo), mat=crewMat(U,q), A=posts(C,look,q,ground,opt.avoid,opt.exit), MAXN=A.length+2+NAID, AT=["iP","iL","iT","iR","iQ","iC","iD","iG"], BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
+  const RDY=mat.userData.RD, SHEET=mat.userData.sheet, mesh=new THREE.Mesh(geo,mat); mesh.name="mx-crew"; mesh.frustumCulled=false; geo.instanceCount=0; const PXM=13, Co=CO(), ST={drawn:0,runs:0,steps:0};
   /* a person: home, where he is now, his pose (every number is eased toward what he wants) */
   const API={ex:null};   /* (number 13: ex() -> VIEW.exit, who comes to the way out next: r3d-cams.js sets it) */
-  const mk=(d,i)=>({k:d.k,x0:d.x,z0:d.z,th0:d.th,x:d.x,z:d.z,y:0,th:d.th,s:d.s||0,sd:d.sd||1,c:d.c,tr:d.tr||0,ph:d.ph||0,w:d.w||1,v:0,gait:0,cr:0,crT:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,bP:0.1,bA:0.12,bE:0.25,fl:0,flT:0,item:d.it!=null?d.it:d.k==="photo"?CAMERA:d.k==="board"?BOARD:d.k==="post"?FLAGS.yellow:0,near:-1,nd:99,sk:d.sk|0,job:null,tx:d.x,tz:d.z,hop:0,wait:0,up:0,i:i,on:true,yG:NaN,r:d.k==="photo"||d.k==="board"?1.6:2.6,see:-1,b:d.b|0,jk:d.jk|0,pv:d.pv|0,wt:d.wt||0,kn:0});
+  const mk=(d,i)=>({k:d.k,x0:d.x,z0:d.z,th0:d.th,x:d.x,z:d.z,y:0,th:d.th,s:d.s||0,sd:d.sd||1,c:d.c,tr:d.tr||0,ph:d.ph||0,w:d.w||1,v:0,gait:0,cr:0,crT:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,bP:0.1,bA:0.12,bE:0.25,fl:0,flT:0,item:d.it!=null?d.it:d.k==="photo"?CAMERA:d.k==="board"?BOARD:d.k==="post"?FLAGS.yellow:0,near:-1,nd:99,sk:d.sk|0,job:null,tx:d.x,tz:d.z,hop:0,wait:0,up:0,i:i,on:true,yG:NaN,r:d.k==="photo"||d.k==="board"?1.6:2.6,see:-1,b:d.b|0,jk:d.jk|0,pv:d.pv|0,wt:d.wt||0,kn:0,lk:d.lk||[0,0],gL:0,gR:0});
   const P=A.map(mk), F=[]; for(const p of P) p.yG=ground(p.x,p.z).y;
-  const AID=[]; for(let i=0;i<NAID;i++){ const p=mk({k:"aid",x:0,z:0,th:0,c:AIDC.m},90+i); p.r=2.2; p.on=false; AID.push(p); } let nAid=0;
+  const AID=[], RA=rngf(9071); for(let i=0;i<NAID;i++){ const p=mk({k:"aid",x:0,z:0,th:0,c:AIDC.m},90+i); p.r=2.2; p.on=false; p.lks={m:dress("post",RA,[]),d:dress("med",RA,[]),s:dress("sec",RA,[])}; p.b=i%4; AID.push(p); } let nAid=0;
   API.aid=(M,col,x,y,z,h,v,g,since,act,ph,t)=>{ if(nAid<NAID) aidPose(AID[nAid++],col,x,y,z,h,v,g,since,act,ph,t); };   /* (said anew for every picture: race3d.js crashPose) */
   /* the starter on his stand and the marshal at a fall: race3d.js places and waves them as before */
-  function flagman(o){ o=o||{}; const p=mk({k:o.marshal?"fall":"starter",x:0,z:0,th:0,c:lin(o.marshal?"#c9541c":"#b8b6b0"),tr:0,ph:0.4},P.length+F.length); p.item=FLAGS[o.marshal?"yellow":"white"]; p.amp=0; p.t=0; p.side=2; const grp=new THREE.Object3D(); p.grp=grp; F.push(p); /* (flag.scale.set(k, k, 1): a bigger cloth, up to 2.8 times: r3d-finish.js, the checkered flag at the winner) */ const flag={scale:{x:1,y:1,z:1,set(x,y,z){ this.x=x; this.y=y; this.z=z; p.fs=clamp((x-1)/4,0,0.45); }},position:{x:0,y:0,z:0}};
+  function flagman(o){ o=o||{}; const p=mk({k:o.marshal?"fall":"starter",x:0,z:0,th:0,c:lin(o.marshal?"#c9541c":"#b8b6b0"),tr:0,ph:0.4,lk:dress(o.marshal?"post":"starter",rngf(733+F.length),[]),jk:o.marshal?0:1},P.length+F.length); p.item=FLAGS[o.marshal?"yellow":"white"]; p.amp=0; p.t=0; p.side=2; const grp=new THREE.Object3D(); p.grp=grp; F.push(p); /* (flag.scale.set(k, k, 1): a bigger cloth, up to 2.8 times: r3d-finish.js, the checkered flag at the winner) */ const flag={scale:{x:1,y:1,z:1,set(x,y,z){ this.x=x; this.y=y; this.z=z; p.fs=clamp((x-1)/4,0,0.45); }},position:{x:0,y:0,z:0}};
     return {grp,arm:null,flag,wave(t,a){ p.t=t; p.amp=a; },setTex(t){ const k=t&&t.userData&&t.userData.flag; p.item=FLAGS[k]||FLAGS.red; }}; }
   const wrap=a=>{ while(a>PI) a-=TAU; while(a<-PI) a+=TAU; return a; };
   /* the legs (2026-12-27): both soles always on the ground. Walking: the lowest foot is the ground. Standing: the weight on one leg, the other a step ahead with a bent knee, both feet planted (hip height H, each knee solved to reach it). Kneeling (a photographer when the riders are near, a man at a fallen rider): the front foot flat, the other knee and toes on the dirt, not a seat on thin air */
-  const REACH=h=>0.43*Math.cos(h)+0.5, LEG=(h,k)=>0.43*Math.cos(h)+0.41*Math.cos(k-h)+0.09, PLANT=(h,k,f)=>{ const v=(f-0.43*Math.cos(h)-0.09)/0.41; return v>=1?k:h+(k>=h?1:-1)*Math.acos(Math.max(-1,v)); };
-  function legs(p,k,i){ const a=BUF[1].array, D=BUF[6].array, o=i*4; let hL,hR,kL,kR,H;
-    if(p.v>0.15){ const run=clamp((p.v-1.2)/3.4,0,1), A1=0.42+0.42*run, g=p.gait, s=Math.sin(g), c=Math.cos(g), b=(0.55+0.75*run); hL=s*A1+0.12*run; hR=-s*A1+0.12*run; kL=0.12+b*Math.max(0,c); kR=0.12+b*Math.max(0,-c); H=Math.max(LEG(hL,kL),LEG(hR,kR)); }
-    else { const cr=clamp(p.cr,0,0.3), h0=cr*1.62, k0=cr*2.45, sh=0.03*Math.sin(p.ph+k*0.31*p.w), w=p.wt||0, aw=Math.abs(w), kn=Math.max(p.kn||0,clamp((p.cr-0.25)/0.45,0,1)), L=w>0;
+  const REACH=h=>0.43*Math.cos(h)+0.5, LEG=(h,k)=>0.43*Math.cos(h)+0.41*Math.cos(k-h)+0.09, PLANT=(h,k,f)=>{ const v=(f-0.43*Math.cos(h)-0.09)/0.41; return v>=1?k:h+(k>=h?1:-1)*Math.acos(Math.max(-1,v)); }, FX=(h,k)=>0.43*Math.sin(h)+0.41*Math.sin(h-k);
+  /* (package 9) every sole on the ground under it, not on a height worked out for his middle: the ground is asked under each foot (where the hips put it), in the figure's own measure (his build: GS across, HS up) */
+  const GS=[1,0.92,1.07,1.14], HS=[1,1.04,0.97,1];
+  function under(p,fx,sd){ const b=p.b&3, gs=GS[b], c=Math.cos(p.th), s=Math.sin(p.th), x=fx*gs, z=sd*FOOTZ*gs; return clamp((ground(p.x+c*x-s*z,p.z+s*x+c*z).y-p.y)/HS[b],-0.3,0.3); }
+  function legs(p,k,i){ const a=BUF[1].array, D=BUF[6].array, o=i*4; let hL,hR,kL,kR,H, gL=0, gR=0;
+    if(p.v>0.15){ const run=clamp((p.v-1.2)/3.4,0,1), A1=0.42+0.42*run, g=p.gait, s=Math.sin(g), c=Math.cos(g), b=(0.55+0.75*run); hL=s*A1+0.12*run; hR=-s*A1+0.12*run; kL=0.12+b*Math.max(0,c); kR=0.12+b*Math.max(0,-c); gL=under(p,FX(hL,kL),-1); gR=under(p,FX(hR,kR),1); H=Math.max(LEG(hL,kL)+gL,LEG(hR,kR)+gR); }
+    else { const cr=clamp(p.cr,0,0.3), h0=cr*1.62, k0=cr*2.45, sh=0.03*Math.sin(p.ph+k*0.31*p.w), w=p.wt||0, aw=Math.abs(w), kn=Math.max(p.kn||0,clamp((p.cr-0.5)/0.3,0,1)), L=w>0;
       const hS=0.03+sh+h0, kS=0.05+k0, hX=0.02+0.15*aw+h0*0.9, kX=hX+0.08+k0*0.2; hL=L?hS:hX; kL=L?kS:kX; hR=L?hX:hS; kR=L?kX:kS;
-      H=Math.min(LEG(L?hL:hR,L?kL:kR),REACH(L?hR:hL)-0.01);
-      if(kn>0.01){ const fl=p.ph<PI, hF=1.62, kF=1.35, hB=0, kB=1.92; hL+=((fl?hF:hB)-hL)*kn; hR+=((fl?hB:hF)-hR)*kn; kL+=((fl?kF:kB)-kL)*kn; kR+=((fl?kB:kF)-kR)*kn; H+=(LEG(hF,kF)-H)*kn;
-        const bk=clamp((kn-0.1)/0.4,0,1), fl2=fl; kL=fl2?PLANT(hL,kL,H):kL+(PLANT(hL,kL,H)-kL)*(1-bk); kR=fl2?kR+(PLANT(hR,kR,H)-kR)*(1-bk):PLANT(hR,kR,H); }
-      else { kL=PLANT(hL,kL,H); kR=PLANT(hR,kR,H); } }
-    a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=p.jk|0; return H-HIP; }
-  function write(p,i,tw){ let o=i*4, a=BUF[0].array; const dy=legs(p,tw,i); a[o]=p.x; a[o+1]=p.y+dy; a[o+2]=p.z; a[o+3]=p.th; a=BUF[2].array; a[o]=p.lean; a[o+1]=p.tw; a[o+2]=p.hy; a[o+3]=p.hp; a=BUF[3].array; a[o]=p.aP; a[o+1]=p.aA; a[o+2]=p.aE; a[o+3]=p.fl; a=BUF[4].array; a[o]=p.bP; a[o+1]=p.bA; a[o+2]=p.bE; a[o+3]=p.item+(p.fs||0); a=BUF[5].array; a[o]=p.c[0]; a[o+1]=p.c[1]; a[o+2]=p.c[2]; a[o+3]=p.tr+(p.side||0)+0.01*(p.sk|0); }   /* (side 2: his cloth hangs out to the side of the pole, not to the front) */
+      gL=under(p,FX(hL,kL),-1); gR=under(p,FX(hR,kR),1);
+      H=Math.min(LEG(L?hL:hR,L?kL:kR)+(L?gL:gR),REACH(L?hR:hL)-0.01+(L?gR:gL));
+      if(kn>0.01){ /* down on one knee: the front foot flat, the back knee and its toes on the dirt (the back thigh tilts back as far as it must to put the knee on its ground) */
+        const fl=p.ph<PI, hF=1.62, kF=1.35, gF=under(p,FX(hF,kF),fl?-1:1), gB=under(p,0,fl?1:-1), HK=LEG(hF,kF)+gF, hB=-Math.acos(clamp((HK-gB-0.035)/0.43,-1,1)), kB=hB+1.92;
+        hL+=((fl?hF:hB)-hL)*kn; hR+=((fl?hB:hF)-hR)*kn; kL+=((fl?kF:kB)-kL)*kn; kR+=((fl?kB:kF)-kR)*kn; H+=(HK-H)*kn; if(fl){ gL=gF; gR=gB; } else { gL=gB; gR=gF; }
+        const bk=clamp((kn-0.1)/0.4,0,1); kL=fl?PLANT(hL,kL,H-gL):kL+(PLANT(hL,kL,H-gL)-kL)*(1-bk); kR=fl?kR+(PLANT(hR,kR,H-gR)-kR)*(1-bk):PLANT(hR,kR,H-gR); }
+      else { kL=PLANT(hL,kL,H-gL); kR=PLANT(hR,kR,H-gR); } }
+    p.gL=gL; p.gR=gR; a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=p.jk|0; return (H-HIP)*HS[p.b&3]; }
+  function write(p,i,tw){ let o=i*4, a=BUF[0].array; const dy=legs(p,tw,i); a[o]=p.x; a[o+1]=p.y+dy; a[o+2]=p.z; a[o+3]=p.th; a=BUF[2].array; a[o]=p.lean; a[o+1]=p.tw; a[o+2]=p.hy; a[o+3]=p.hp; a=BUF[3].array; a[o]=p.aP; a[o+1]=p.aA; a[o+2]=p.aE; a[o+3]=p.fl; a=BUF[4].array; a[o]=p.bP; a[o+1]=p.bA; a[o+2]=p.bE; a[o+3]=p.item+(p.fs||0); a=BUF[5].array; a[o]=p.c[0]; a[o+1]=p.c[1]; a[o+2]=p.c[2]; a[o+3]=p.tr+(p.side||0)+0.01*(p.sk|0); a=BUF[7].array; a[o]=p.lk[0]; a[o+1]=p.lk[1]; a[o+2]=p.gL; a[o+3]=p.gR; }   /* (side 2: his cloth hangs out to the side of the pole, not to the front) */
   /* can he walk from here to there without setting foot on a lane (the last metre does not count) and without climbing the side of a jump (nothing steeper than 39 degrees)? */
   function freeWay(x0,z0,x1,z1){ const d=Math.hypot(x1-x0,z1-z0), n=Math.ceil(d/0.8); let y=ground(x0,z0).y; for(let k=1;k<=n;k++){ const u=k/n, g=ground(x0+(x1-x0)*u,z0+(z1-z0)*u); if((1-u)*d>=1.0&&g.in>-0.35||Math.abs(g.y-y)>0.8*d/n) return false; y=g.y; } return true; }
   let turn=0, SEEN=new Map();
@@ -244,7 +170,7 @@ export function createCrew(C,look,q,opt){
   function lens(cam){ cam.updateMatrixWorld(); VM=cam.matrixWorldInverse.elements; const M=cam.projectionMatrix.elements, f=1.75*360/PXM*M[5]; cX=cam.position.x; cY=cam.position.y; cZ=cam.position.z; far2=f*f; kx=M[0]; ky=M[5]; sx=M[8]; sy=M[9]; nR=Math.sqrt(kx*kx+(1+sx)*(1+sx)); nL=Math.sqrt(kx*kx+(1-sx)*(1-sx)); nU=Math.sqrt(ky*ky+(1+sy)*(1+sy)); nD=Math.sqrt(ky*ky+(1-sy)*(1-sy)); }
   function inPic(p){ const dx=p.x-cX, dy=p.y+1-cY, dz=p.z-cZ, d2=dx*dx+dy*dy+dz*dz; if(d2>=far2||d2<=6.3) return false; const r=p.r+3.9*(p.fs||0), y=p.y+1.3, X=VM[0]*p.x+VM[4]*y+VM[8]*p.z+VM[12], Y=VM[1]*p.x+VM[5]*y+VM[9]*p.z+VM[13], D=-(VM[2]*p.x+VM[6]*y+VM[10]*p.z+VM[14]);
     return D>-r&&kx*X-(1+sx)*D<r*nR&&-kx*X-(1-sx)*D<r*nL&&ky*Y-(1+sy)*D<r*nU&&-ky*Y-(1-sy)*D<r*nD; }
-  function frame(dt,tw,T,RST,cam){ U.uT.value=tw%600; turn++; dt=Math.min(dt,0.12); let n=0; lens(cam);
+  function frame(dt,tw,T,RST,cam){ U.uT.value=tw%600; turn++; RDY.value=SHEET.userData.ok?1:0; dt=Math.min(dt,0.12); let n=0; lens(cam);
     if(dt>0&&RST) jobs(RST); for(const p of P){ if(dt>0||p.first!==1){ p.first=1; live(p,dt>0?dt:0.001,tw,RST); } p.see=p.hid!==1&&inPic(p)?1:-1; if(p.see>0) write(p,n++,tw); }
     for(const p of F){ if(!p.grp.visible){ p.vis=0; continue; } if(p.k!=="fall"||!runIn(p,dt)) waveMan(p,dt||0.016,tw); if(inPic(p)) write(p,n++,tw); }
     for(let i=0;i<nAid;i++) if(inPic(AID[i])) write(AID[i],n++,tw); nAid=0;
