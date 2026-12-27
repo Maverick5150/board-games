@@ -345,6 +345,7 @@ var HYPE=["unbelievable","what a","statement","heartbreak","huge","monster","inc
 /* brief 71: the events whose bank has lines written to be shouted ("shout" tag) */
 var SHOUTEV={holeshot:1,crash_remount:1,crash_out:1,crash_pile:1,multi_crash:1,lead_change:1,track_pass:1,pass_top:1,big_move:1,white_flag:1,laps_to_go:1,checkered:1,photo_finish:1,last_lap_battle:1,you_up:1,you_down:1};
 var PRONOUN=/\b(he|him|his|he's|himself)\b/i;
+var LINEEV={line_look:1,line_go:1,line_end:1};   /* the inside / outside lines: their templates tagged you say "he" and "him" of the person (or of the other man: no way to tell which), a person is never gendered */
 /* action events: an analyst line spoken on its own (not as the follow-up of a call) must name the rider it is about */
 var ACTION={lap_win:1,big_move:1,pass_top:1,war_won:1,wild_card:1,transfer_change:1,lead_battle:1,bubble:1,midpack_battle:1,teammates:1,privateer:1,runaway:1,
   out_of_cards:1,deadlock:1,kitty:1,you_up:1,you_down:1,lead_change:1,crash_remount:1,crash_out:1,multi_crash:1,crash_pile:1,holeshot:1,war_start:1,double_war:1,triple_war:1,last_lap_battle:1};
@@ -486,10 +487,12 @@ function recFill(text,sl){
    caption ("Roczen is closing in.", "Tomac takes the lead!"); without a verb the comma stays ("Webb, half a second back.") */
 var RECPROPER=/^(?:I|I'[a-z]+|Kawasaki|Yamaha|Honda|Suzuki|KTM|Husqvarna|GasGas|Beta|Adam|Eric|Round|Heat|Main|LCQ|January|February|March|April|May|June|July|August|September)\b/;
 var RECVERB=/^(?!(?:points|plus|this|always|second|seconds|laps|less|across|riders|(?:just|only|still|never) (?:hold|bring|finish|the|enjoy|below|behind|ahead))\b)(?:is|isn't|are|aren't|has|hasn't|had|hadn't|would|wouldn't|should|could|must|might|picked|rode|topped|earned|owned|dropped|slipped|jumped|moved|pulled|stayed|tried|turned|was|wasn't|can|can't|won't|will|did|didn't|doesn't|couldn't|won|took|came|led|went|got|made|fell|lost|beat|swept|stole|started|finished|finally|crashed|qualified|looked|used|rode|missed|paid|proved|found|fought|called|wrote|let|said|kept|held|gave|hit|ran|set|put|just|only|already|never|still|[a-z]+s)\b/;
+var RECAFTER=/^(?:is|isn't|has|hasn't|had|was|are|can|can't|could|won't|will|would|must|should|in|on|at|out|across|and|both|just|still|finally|needs|knows|wants|holds|wins|won|takes|rides|rode|races|keeps|gets|got|found|finds|crosses|made|makes|brings|started|smells|sits|set|sets|owns|hangs|gives|doesn't|carries|came|comes|wears|topped|sweeps|stays|seems|runs|put|picked|lost|locked|goes|follows|feels|earned|drops|chases|leads|that's|the|a|your|what|well|those|every|all|after|close|tight|level|same|right|left|one|three|fourth|fifth|somebody|settling)\b/i;
 function recCap(units){
   var c="", s="";
   units.forEach(function(u,ui){ var uc=u.c, us=u.s, nx=units[ui+1]; if(u.fn){ c+=(c?" ":"")+uc; s+=(s?" ":"")+us; return; }
     if(c&&u.low&&!u.nm&&!/[.!?]$/.test(c)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);
+    else if(c&&!u.nm&&!u.low&&/,$/.test(c)&&ui&&units[ui-1].nm&&!units[ui-1].fn&&RECAFTER.test(uc)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);   /* "Cooper, Is out front." is "Cooper, is out front." (a unit recorded with its own capital that goes on from the name before it; the recording is untouched) */
     if(u.nm&&/[,!]$/.test(uc)&&nx&&!nx.nm&&nx.low&&!(ui&&units[ui-1].nm&&!units[ui-1].fn)&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))) uc=uc.slice(0,-1);
     if(s&&u.low&&!u.nm&&!/[.!?]$/.test(s)) us=us.charAt(0).toLowerCase()+us.slice(1);
     c+=(c?" ":"")+uc; s+=(s?" ":"")+us; });
@@ -1125,7 +1128,7 @@ function create(o){
     var humanRef=!!ctx.human||((ctx.facts&&ctx.facts.named)||[]).some(function(id){ var R=rider(id); return !!(R&&R.kind==="human"); }), solo=role==="A"&&!ctx.follow&&(ACTION[ev]||TALKSOLO[ev]);
     var handHold=A.now-(A.tk.handAt!=null?A.tk.handAt:-1e9)<(o.chatter==="more"?120000:180000);   /* mxann4: one of them names the other now and then, never every minute */
     if(REC&&ctx.follow&&ctx.call){ P=P.filter(function(tp){ return recFits(tp,ctx.call); }); if(!P.length) return null; }
-    P=P.filter(function(tp){ if(rec[tp.id]) return false; if(tp.tags.indexOf("you")<0&&PRONOUN.test(tp.text)&&(humanRef||printsHuman(tp.text,ctx.slots))) return false; if(solo&&!NAMED.test(tp.text)) return false; if(handHold&&tp.tags.indexOf("hand")>=0) return false; return true; });
+    P=P.filter(function(tp){ if(rec[tp.id]) return false; if(tp.tags.indexOf("you")<0&&PRONOUN.test(tp.text)&&(humanRef||printsHuman(tp.text,ctx.slots))) return false; if(LINEEV[ev]&&ctx.tags.you&&PRONOUN.test(tp.text)) return false; if(solo&&!NAMED.test(tp.text)) return false; if(handHold&&tp.tags.indexOf("hand")>=0) return false; return true; });
     if(!P.length) return null;
     if(ctx.onlyYou) P=P.filter(function(tp){ return tp.tags.indexOf("you")>=0; });
     if(ctx.must) P=P.filter(function(tp){ return tp.tags.indexOf(ctx.must)>=0; });   /* mxann4: a memory line only from the templates of its variant (they state its claims) */

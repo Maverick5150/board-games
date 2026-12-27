@@ -541,6 +541,7 @@ function settleTable(G,seats,ti,ev){
     });
     ev.push({e:"reveal",w:depth,cards:laid,tab:ti});
   }
+  dead(best);   /* (60 wars and still no winner: the pot is set aside, as a deadlock's, not dropped) */
 }
 /* the fast hands: a lost double / triple war falls on a share of the hands (tm.P.crq: a hand is a tenth of the old beat, so the falls per race stay about as they were), chosen by a stable hash of
    the race, the hand, the seat and the depth (never G.rs: the cards stay as they were dealt) */

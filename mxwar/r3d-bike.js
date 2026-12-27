@@ -206,6 +206,8 @@ function bikeMaterial(lo,D,U,year){
          :"  mudK=max(coat,c1);",
       "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
       ""].join("\n"));
+    /* number 30f: EDGES THAT CATCH THE LIGHT: where the surface turns sharply (a plastic's rolled edge, a bolt, a fork cap) the normal changes fast from pixel to pixel: a thin bright line on the plastics, worn bare metal on the metal; no extra pass */
+    fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkEd=smoothstep(0.10,0.45,length(fwidth(normal))*2.2)*(1.0-mudK); totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5+vec3(0.16,0.16,0.17)*bkEd*step(0.5,vMat.x); }");
     if(std){
       fs=fs.replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(mix(mix(mix(vMat.y,"+(phys?"0.42":"0.30")+",bkPl),0.62,bkMk*0.5),0.55,bkRib*0.6),mix(0.96,0.50,bkWet),mudK);")
            .replace("#include <metalnessmap_fragment>","float metalnessFactor=vMat.x*(1.0-mudK);");
