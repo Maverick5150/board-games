@@ -10,6 +10,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
+import {lambertPeople} from "./r3d-people-light.js";   /* (the people's own light, as the spectators have it: r3d-people-light.js) */
 const PI=Math.PI, TAU=PI*2;
 export const HIP=0.93, KNEE=0.50, SHO=1.44, ELB=1.15, SHZ=0.20, SPLAY=0.030, FOOTZ=0.095+SPLAY;
 /* the twelve faces' skin and hair (the sheet's own, in the same order) */
@@ -214,5 +215,6 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
       .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.a*=vAl;\nif(vFl.x>0.5) diffuseColor.rgb=flagC(vec3(floor(vFl.x+0.5),vFl.yz))*0.75*vSh;\nfloat tapeW=0.0; if(vCU.z>0.75){ vec3 tx=texture2D(uCrewMap,vCU.xy).rgb; tapeW=vCU.z>1.5?0.0:tx.b; diffuseColor.rgb*=vCU.z>1.5?pow(tx,vec3(2.2)):mix(mix(vC1,vC2,tx.g),vec3(0.46,0.47,0.45),tx.b)*(tx.r*2.0); } else if(vCU.z>0.25) diffuseColor.rgb*=vC1;")
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFl.x>0.5){ float kl=dot(normal,directionalLights[0].direction); diffuseColor.rgb*=mix(0.36,1.0,smoothstep(-0.12,0.12,kl)); if(kl<0.0) normal-=2.0*kl*directionalLights[0].direction; }\n#endif")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.022,0.022,0.021)*tapeW; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */
+    lambertPeople(sh);
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
   m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew5"; return m; }
