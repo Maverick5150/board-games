@@ -100,7 +100,7 @@ function relief(y,z,x0,th){
   d-=0.0018*g1(y-0.004,0.004)*g1(z,0.006);                                    /* the nasion's dip */
   d-=0.0100*g1(y-0.0005,0.0120)*g1(az-EYE_Z,0.0170);                          /* eye sockets */
   d-=0.0016*g1(y+0.013,0.0045)*g1(az-0.026,0.010);                            /* the soft fold under the eye */
-  d+=0.0040*g1(y+0.022,0.0140)*g1(az-0.043,0.0160);                           /* cheeks */
+  d+=0.0040*g1(y+0.022,0.0140)*g1(az-0.043,0.0160)+0.0042*g1(y+0.044,0.016)*g1(az-0.050,0.016);   /* cheeks (and their fullness lower down: the far side is not a flat plane) */
   d+=0.0040*g1(y+0.009,0.0085)*g1(az-0.054,0.0110);                           /* cheek bones */
   d-=0.0030*g1(y-0.026,0.014)*g1(az-0.066,0.010);                             /* temples */
   /* the nose */
@@ -141,6 +141,7 @@ function buildHead(B,Q){
   for(let r=0;r<R;r++){ const y=rows[r];
     for(let c=0;c<C;c++){ const th=cols[c], q=headBase(y,th,S[r],SN[r]); BQ[r*C+c]=q; let x=q[0], z=q[1]; const d=relief(y,z,x,th)*q[4], ep=Math.abs(th)<1.2?eyePush(y,z):0;
       x+=q[2]*d; z+=q[3]*d; x-=ep*0.0175;
+      if(y<-0.075&&q[4]<0.5){ const lx=lerp(0.010,0.092,clamp((y+0.185)/0.13,0,1)), dx=Math.abs(th)*0.05-lx, nk=(0.0026*g1(dx,0.008)-0.0016*g1(dx+0.016,0.006)*sst(-0.12,-0.17,y))*(1-q[4]*2)*sst(-0.075,-0.095,y); x+=q[2]*nk; z+=q[3]*nk; }
       P[r*C+c]=[HO[0]+x,HO[1]+y,HO[2]+z]; } }
   const N=gridNormals(P,R,C,true,(p)=>[p[0]-HO[0]+0.01,0.25*(p[1]-HO[1]),p[2]]);
   const ri=rows.findIndex(v=>v===LIPY), th0=cols;
@@ -149,7 +150,7 @@ function buildHead(B,Q){
   const W=(r,c,p)=>{ const y=rows[r]; const j=jawW(r,c); const hn=sst(-0.112,-0.150,y), ns=sst(-0.150,-0.185,y); const head=1-hn;
     return [[BI.head,head*(1-j)],[BI.jaw,head*j],[BI.neck,hn*(1-ns)],[BI.spine2,hn*ns]]; };
   const mat=(r,c,p)=>{ const y=rows[r]; return [y>hairLine(cols[c])+0.004?0.2:1, lipG(y,Math.abs(BQ[r*C+c][1]),cols[c])]; };
-  function lipG(y,az,th){ if(Math.cos(th)<0.6) return 0.16; const l=az<MOUTHW*1.1&&y<-0.060&&y>-0.084?0.32:0.16; return l; }
+  function lipG(y,az,th){ if(Math.cos(th)<0.6) return 0.16; if(az<0.014&&y>-0.05&&y<-0.02) return 0.30; if(az<0.035&&y>0.025&&y<0.06) return 0.26; const l=az<MOUTHW*1.1&&y<-0.060&&y>-0.084?0.32:0.16; return l; }
   emitGrid(B,{R,C,cyc:true,P,N,uv:(r,c)=>ruv("face",c/C,r/(R-1)),w:W,m:mat,
     split:{r:ri,test:c=>{ const az=Math.abs(BQ[ri*C+c][1]); return Math.cos(cols[c])>0.5&&az<MOUTHW*1.02; },wU:(c,p)=>[[BI.head,1]],wD:(c,p)=>[[BI.jaw,1]],
       pU:(c,p)=>{ const az=Math.abs(BQ[ri*C+c][1]), k=Math.max(0,1-Math.pow(az/MOUTHW,2)); return [p[0]+0.0003*k,p[1]+0.00025*k,p[2]]; }, pD:(c,p)=>{ const az=Math.abs(BQ[ri*C+c][1]), k=Math.max(0,1-Math.pow(az/MOUTHW,2)); return [p[0]-0.0002*k,p[1]-0.00025*k,p[2]]; }}});
@@ -165,7 +166,7 @@ function buildEyes(B,Q){
     for(let r=1;r<R-1;r++) for(let cc=0;cc<C;cc++){ const a=P[(r-1)*C+cc], b=P[(r+1)*C+cc], d1=sub(b,a), q=P[r*C+(cc+1)%C], q2=P[r*C+(cc+C-1)%C], d2=sub(q,q2); let n=nrm(cross(d1,d2)); if(dot(n,sub(P[r*C+cc],c))<0) n=mul(n,-1); N[r*C+cc]=n; }
     emitGrid(B,{R,C,cyc:true,P,N,uv:(r,cc)=>{ const p=P[r*C+(cc%C)], d=nrm(sub(p,c)); return ruv("eye",0.5+0.49*d[2]*s,0.5-0.49*d[1]); },w:()=>[[BI["eye"+k],1]],m:()=>[1,1]}); } }
 /* the lids: thin shells round the eyeball; the upper one moves (blink), the lower a little; the margin is the almond of the opening */
-function lidMargin(al,up,s){ const tilt=0.045*clamp(al*s/1.30,-1,1); return up?(0.37*Math.pow(Math.max(0,1-Math.pow(al/1.33,2)),0.55)+tilt):(-0.285*Math.pow(Math.max(0,1-Math.pow(al/1.33,2)),0.70)+tilt); }
+function lidMargin(al,up,s){ const tilt=0.045*clamp(al*s/1.30,-1,1); return up?(0.33*Math.pow(Math.max(0,1-Math.pow(al/1.33,2)),0.55)+tilt):(-0.255*Math.pow(Math.max(0,1-Math.pow(al/1.33,2)),0.70)+tilt); }
 function buildLids(B,Q){
   for(const s of [-1,1]) for(const up of [true,false]){ const k=s<0?"L":"R", c=[HO[0]+EYE_X,HO[1],s*EYE_Z], C=Q.lidC, R=Q.lidR, P=[], meta=[];
     for(let r=0;r<R;r++){ const t=r/(R-1); for(let cc=0;cc<C;cc++){ const al=lerp(-1.62,1.62,cc/(C-1)), bm=lidMargin(al,up,s), be=up?lerp(bm,1.40,Math.pow(t,0.9)):lerp(bm,-1.25,Math.pow(t,0.9));
@@ -323,7 +324,7 @@ function buildHand(B,Q,s,grip,frame,bone){
         P.push(W([x,y,l])); } }
     emitGrid(B,{R:xs.length,C,cyc:true,P,out:(p,r)=>sub(p,W([xs[r],0,0])),uv:(r,c)=>ruv("hand",0.5+0.5*(c/C),r/(xs.length-1)*0.5),w:(r)=>r===0?[[BI[bone],0.6],[BI["fore"+(s<0?"L":"R")],0.4]]:wv,m:()=>[1,0.18]}); }
   /* the fingers: index, middle, ring, little; [knuckle l, x, lengths, radius]; curl per joint */
-  const F=[[0.026,0.093,[0.040,0.024,0.020],0.0085],[0.008,0.096,[0.044,0.027,0.021],0.0088],[-0.011,0.092,[0.041,0.026,0.020],0.0082],[-0.028,0.083,[0.032,0.020,0.018],0.0071]];
+  const F=[[0.026,0.093,[0.040,0.024,0.020],0.0078],[0.008,0.096,[0.044,0.027,0.021],0.0081],[-0.011,0.092,[0.041,0.026,0.020],0.0075],[-0.028,0.083,[0.032,0.020,0.018],0.0064]];
   const curl=grip?[[1.20,1.55,0.85],[1.25,1.60,0.80],[1.30,1.55,0.80],[1.35,1.45,0.75]]:[[0.42,0.62,0.30],[0.50,0.72,0.34],[0.58,0.80,0.38],[0.66,0.86,0.40]];
   F.forEach((f,i)=>{ const pts=[], ang=curl[i]; let p=[f[1]-0.012,0,f[0]], dir=[1,0,-0.012*(i-1.2)], a=0; pts.push(p); p=add(p,mul(dir,0.012)); pts.push(p);
     for(let j=0;j<3;j++){ a+=ang[j]; const d=[Math.cos(a)*dir[0],-Math.sin(a),dir[2]]; const n=4; for(let k=1;k<=n;k++){ p=add(p,mul(nrm(d),f[2][j]/n)); pts.push(p); } }
@@ -455,7 +456,8 @@ function paintFace(ctx,X,Y,S,head,rnd){
     for(let px=0;px<S;px++){ const th=colT((px+0.5)/S), q=headBase(y,th,sec,sn), z=q[1], az=Math.abs(z), fr=Math.cos(th);
       let c=[SK0[0],SK0[1],SK0[2]];
       /* the skin's own unevenness */
-      const n1=nz(px*0.09,py*0.09)*0.05+nz(px*0.35,py*0.35)*0.025; c=mul(c,1+n1);
+      const n1=nz(px*0.09,py*0.09)*0.05+nz(px*0.35,py*0.35)*0.03+nz(px*1.3,py*1.3)*0.035; c=mul(c,1+n1);
+      if(fr>0.1){ c=mix3(c,[214,166,128],0.30*sst(0.0,0.05,y)*g1(z,0.05)); c=mix3(c,[200,118,104],0.30*g1(y+0.030,0.022)*g1(z,0.020)); c=mix3(c,[178,142,140],0.22*g1(y+0.014,0.006)*g1(az-0.030,0.012)); c=mix3(c,[176,124,104],0.25*sst(-0.06,-0.10,y)*sst(0.02,0.05,az)); }
       if(fr>0.2){
         c=mix3(c,CHEEK,0.42*g1(y+0.026,0.016)*g1(az-0.041,0.016));                           /* cheeks */
         c=mix3(c,CHEEK,0.26*g1(y+0.038,0.007)*g1(z,0.011));                                  /* the nose's tip */
@@ -490,7 +492,7 @@ function paintFace(ctx,X,Y,S,head,rnd){
       if(y<-0.06){ const lx=lerp(0.010,0.092,clamp((y+0.185)/0.13,0,1)), dx=Math.abs(th)*0.05-lx; c=mul(c,1-0.08*g1(dx+0.011,0.006)+0.04*g1(dx,0.005)-0.12*g1(y+0.179,0.006)*g1(az,0.009)); }
       /* the neck under the jaw: a little shade; the hair line: the scalp under the hair is dark */
       { const jl=jawLine(th); c=mul(c,1-0.30*sst(jl+0.003,jl-0.016,y)*(1-sst(jl-0.050,jl-0.095,y))*(0.55+0.45*sst(-0.4,0.5,fr))); }
-      const hl=hairLine(th), above=y-hl; if(above>-0.003){ c=mix3(c,HAIRC,sst(-0.003,0.004,above)); }
+      const hl=hairLine(th), above=y-hl; if(above>-0.010){ const st=0.5+0.5*Math.sin(th*900+nz(px*0.8,py*0.2)*9); c=mix3(c,HAIRC,Math.max(sst(-0.001,0.004,above),sst(-0.010,0.0,above)*0.75*st*st)); }
       const o=(py*S+px)*4; d[o]=clamp(c[0],0,255); d[o+1]=clamp(c[1],0,255); d[o+2]=clamp(c[2],0,255); d[o+3]=255; } }
   ctx.putImageData(img,X,Y); }
 function fabric(ctx,X,Y,w,h,base,o){ /* cloth: the colour, the weave, the seams, the shade of the folds */
@@ -550,19 +552,19 @@ async function paintBody(S,head,lite){
   /* the eyes: the white, the iris (hazel, its darker rim), the pupil, a light spot */
   { const [X0,Y0,w,h]=px("eye"); const img=ctx.createImageData(w,h), d=img.data; for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const u=(x+0.5)/w*2-1, v=(y+0.5)/h*2-1, r=Math.hypot(u,v)/0.98;
       let c=[204,192,184]; c=mix3(c,[184,144,134],0.55*sst(0.45,0.95,r)); c=mul(c,1-0.42*sst(0.02,0.55,-v)-0.18*sst(0.30,0.85,v));   /* the white, pinker toward the sides */
-      const ri=Math.sin(31*PI/180), rp=Math.sin(11*PI/180); const rr=r;
+      const ri=Math.sin(33.5*PI/180), rp=Math.sin(12.5*PI/180); const rr=r;
       if(rr<ri*1.06){ const t=rr/ri, an=Math.atan2(v,u); let ic=mix3([112,80,48],[66,46,30],sst(0.30,0.95,t)); ic=mul(ic,0.85+0.3*(0.5+0.5*Math.sin(an*23+t*7))*0.5+0.1*Math.sin(an*57)); ic=mix3(ic,[30,22,18],sst(0.78,1.0,t)); if(rr<rp) ic=[12,10,10]; else ic=mix3(ic,[22,18,16],1-sst(rp,rp*1.25,rr)); c=mix3(c,ic,1-sst(0.98,1.06,t)); }
       const hl=g1(u+0.18,0.06)*g1(v+0.20,0.07); c=mix3(c,[255,255,255],0.85*hl);
       const o=(y*w+x)*4; d[o]=c[0]; d[o+1]=c[1]; d[o+2]=c[2]; d[o+3]=255; } ctx.putImageData(img,X0,Y0); }
   /* the lids: skin, the lash line at the edge */
   { const [X0,Y0,w,h]=px("lid"); fabric(ctx,X0,Y0,w,h,[206,154,130],{seed:9,fn:(u,v,c)=>{ const up=v<0.5, e=up?v:1-v; let col=null;
       if(up){ if(e<0.072) col=[44,30,26]; else if(e<0.13) col=mix3([140,96,82],[204,152,128],sst(0.072,0.13,e)); }
-      else { if(e<0.040) col=[190,136,122]; else if(e<0.062) col=[150,102,90]; else if(e<0.14) col=mix3([194,142,122],[206,154,130],sst(0.062,0.14,e)); }
+      else { if(e<0.040) col=[176,126,110]; else if(e<0.062) col=[140,96,84]; else if(e<0.14) col=mix3([194,142,122],[206,154,130],sst(0.062,0.14,e)); }
       if(col){ c[0]=col[0]; c[1]=col[1]; c[2]=col[2]; } return 1; }}); }
   /* the ears: skin, the hollow darker */
   { const [X0,Y0,w,h]=px("ear"); fabric(ctx,X0,Y0,w,h,[196,136,114],{seed:10,fn:(u,v,c)=>{ const r=Math.hypot(u-0.5,v-0.5)*2; let k=1-0.24*sst(0.35,0.05,r)-0.16*g1(r-0.70,0.07)+0.08*g1(r-0.90,0.05)-0.10*g1(r-0.50,0.05); c[0]+=10*sst(0.6,1,r); return k; }}); }
   /* the mouth inside: dark, the upper teeth's edge */
-  { const [X0,Y0,w,h]=px("mouth"); fabric(ctx,X0,Y0,w,h,[64,28,28],{seed:11,fn:(u,v,c)=>{ const fr=Math.cos(u*TAU); if(v>0.30&&v<0.46&&fr>0.4){ c[0]=176; c[1]=164; c[2]=150; return 0.85-0.25*sst(0.6,0.4,fr); } if(v>0.56&&v<0.64&&fr>0.5){ c[0]=140; c[1]=128; c[2]=118; return 0.6; } return 1-0.4*sst(0.2,-0.8,fr); }}); }
+  { const [X0,Y0,w,h]=px("mouth"); fabric(ctx,X0,Y0,w,h,[104,48,48],{seed:11,fn:(u,v,c)=>{ const fr=Math.cos(u*TAU); if(v>0.20&&v<0.40&&fr>0.4){ c[0]=196; c[1]=184; c[2]=168; return 0.85-0.25*sst(0.6,0.4,fr); } if(v>0.56&&v<0.64&&fr>0.5){ c[0]=140; c[1]=128; c[2]=118; return 0.6; } return 1-0.4*sst(0.2,-0.8,fr); }}); }
   /* the pass: white card, a red band with MEDIA, a grey picture square, lines */
   { const [X0,Y0,w,h]=px("card"); ctx.fillStyle="#f1f1ee"; ctx.fillRect(X0,Y0,w,h); ctx.fillStyle="#b8322a"; ctx.fillRect(X0,Y0,w,Math.round(h*0.22)); ctx.fillStyle="#ffffff"; ctx.font="bold "+Math.round(h*0.13)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("MEDIA",X0+w/2,Y0+h*0.115);
     ctx.fillStyle="#9aa0a8"; ctx.fillRect(X0+w*0.1,Y0+h*0.30,w*0.32,h*0.30); ctx.fillStyle="#3a3f46"; for(let i=0;i<4;i++) ctx.fillRect(X0+w*0.5,Y0+h*(0.32+i*0.075),w*(0.40-i*0.06),Math.max(1,h*0.03)); for(let i=0;i<22;i++){ if((i*7)%5<3) ctx.fillRect(X0+w*(0.12+i*0.034),Y0+h*0.72,Math.max(1,w*0.018),h*0.14); }
@@ -751,7 +753,7 @@ function animator(THREE,L,hf,arms,mic){
     /* ---- the shoulders: the breath, the right one up a little with the arm ---- */
     const raise=0.4+0.6*u; setE(BI.clavL,0.010*br+0.01,0,0); setE(BI.clavR,-0.010*br-0.035*raise,-0.04*u,0);
     /* ---- the left arm hangs, a little away from the hip ---- */
-    setE(BI.armL,0.075+0.020*Math.max(0,-w)+0.008*Math.sin(t*0.6),0,0.05+0.01*Math.sin(t*0.45)); setE(BI.foreL,0,0,0.16); setE(BI.handL,0.05,0,0.04);
+    setE(BI.armL,0.075+0.020*Math.max(0,-w)+0.008*Math.sin(t*0.6),0,0.05+0.01*Math.sin(t*0.45)); setE(BI.foreL,0,-0.25,0.26); setE(BI.handL,0.10,0,0.10);
     /* ---- the microphone: at her own mouth while she asks, at his while he answers, one smooth way between ---- */
     const gt=typeof st.go==="number"?clamp(st.go,0,1):talk; S.go+=(gt-S.go)*Math.min(1,dt*4.5);
     S.idle+=(((!ask&&!talk)?1:0)-S.idle)*Math.min(1,dt*2.0);
