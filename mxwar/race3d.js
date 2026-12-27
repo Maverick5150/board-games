@@ -273,7 +273,7 @@ function create0(host,hooks){
     // [/hook:fx]
     if(world.props){ world.props.reset(); world.props.onHit=FX.knock||null; } if(world.crew) world.crew.reset(); if(world.ctx&&world.ctx.room) world.ctx.room.clear();   /* brief 93: a new race: every block back in its row; a knock throws up dirt (r3d-fx.js) */
     if(gate){ world.root.remove(gate.grp); disposeTree(gate.grp); }
-    gate=gateBuild(C,look,N,o.year); world.root.add(gate.grp); try{ const sm=world.dirt&&world.dirt.startMat; if(sm&&sm.userData.gate) sm.userData.gate(C,N,o.year); }catch(e){} PUFFK=o.year>0&&o.year<2003?1.0:0.55;
+    gate=gateBuild(C,look,N,o.year); world.root.add(gate.grp); try{ const sm=world.dirt&&world.dirt.startMat; if(sm&&sm.userData.gate) sm.userData.gate(C,N,o.year,gate); }catch(e){} PUFFK=o.year>0&&o.year<2003?1.0:0.55;
     // [hook:motion]
     gridBuild();   /* the start grid: fixed slots in staggered rows inside the start's width (gridLat / gridBack) */
     rs=list.map((r,k)=>({k:k,seat:r.s,g:0,tg:null,boot:null,lat:gridLat(k),latT:gridLat(k),bias:(((k*7919)%11)/10-0.5)*0.7,D:-gridBack(k),Dp:-gridBack(k),s:0,onStart:true,v:0,vp:0,

@@ -46,6 +46,7 @@ const TRK={ "stadium-dirt":["#6b5540","#574330","#382b20","#241b16"], loam:["#7d
   hardpack:["#ad8c6a","#80634a","#574130","#35271d"], sand:["#a78b69","#8d7354","#6e5840","#4e3d2c"] };
 /* the colours of the soil of a venue, linear: [dry, body, moist, wet] (r3d-fx.js throws the same dirt, r3d-props.js soils the blocks with it) */
 export function soilOf(look){ return trkOf(look||{}).map(h=>lin(h)); }
+const GRP=(C,N)=>{ const f=CO().startFrame(C,C.gateAt||2,{}); return CO().gateRows(N,f.hw||8).P; };
 const trkOf=look=>look.trk||TRK[look.soil]||TRK["stadium-dirt"], edgeOf=look=>look.bare?[look.bare[0]*0.6,look.bare[1]*0.6,look.bare[2]*0.6]:lin("#4f6b33");   /* (brief 112) */
 /* the dirt of the starting pad behind the gate (r3d-world.js): a map and a normal map cut out of the loose tile, laid every 6 m */
 export function dirtMaps(){
@@ -153,9 +154,10 @@ varying float vPool;
 #endif
 uniform sampler2D uTrack; uniform sampler2D uMarks; uniform sampler2D uCrumb;
 #ifdef MX_START
-uniform vec4 uGt; uniform vec4 uGr;   /* uGr (the audit of the start): the METAL GRATE the bikes stand on (a stadium since 2016, outdoors since 2023): on, its front and its back end (m from the gate's mark) */
+uniform vec4 uGt; uniform vec4 uGs; uniform vec4 uGb; uniform vec4 uGr;   /* uGr (the audit of the start): the METAL GRATE the bikes stand on (a stadium since 2016, outdoors since 2023): on, its front and its back end (m from the gate's mark) */
 /* how much of a stretch w (one pixel) is covered by bars of width h, one every p metres: never a flicker, a plain grey far off */
 float mxBI(float x,float p,float h){ float q=x/p; return floor(q)*h+min(fract(q)*p,h); }
+float mxBox(float x,float a,float b,float w){ return clamp((min(x+w*0.5,b)-max(x-w*0.5,a))/w,0.0,1.0); }
 float mxBars(float x,float p,float h,float w){ return clamp((mxBI(x+w*0.5,p,h)-mxBI(x-w*0.5,p,h))/w,0.0,1.0); }
 #endif
 uniform vec2 uWetK; uniform vec3 uLh;
@@ -239,10 +241,22 @@ vec4 mxRg=vec4(0.0);   /* (the start has its own grooves, below) */
 /* THE START STRAIGHT (the dirt look-target): groomed soil of the track's own colour; in front of each gate place a short spun-out rut (2 - 3 m, the rear wheel's), further on a mess of overlapping tyre marks that
    narrows toward the first turn, broken and crossing: no stripe from end to end. vTraf = how far inside the lap's own lane this point lies (m, minus = outside): the sheet ends there along a ragged line.
    vTm = (m along the start, m across); uGt = (the gate's place along it, the pitch of the gate places, how many, the start's length) */
-if(vTraf+(mxC.r-0.5)*0.7+0.16*sin(vWxz.x*2.3+vWxz.y*1.1)>0.22) discard;
 float mxU=abs(vDir.w), mxS=vTm.x, mxLat=vTm.y, mxWr=0.0;
 float mxBl=sin(vWxz.x*0.23+1.4*sin(vWxz.y*0.15))*sin(vWxz.y*0.19+1.2*sin(vWxz.x*0.12+0.7));
-float mxX=(mxLat+uGt.y*(uGt.z-1.0)*0.5)/uGt.y, mxKs=floor(mxX+0.5), mxDl=(mxX-mxKs)*uGt.y, mxIn=step(-0.5,mxKs)*step(mxKs,uGt.z-0.5), mxH=fract(sin(mxKs*12.9898+4.1)*43758.5), mxQ=mxS-uGt.x, mxLn=1.3+3.0*mxH, mxWb=0.035*sin(mxQ*2.3+mxH*20.0);
+float mxX=(mxLat+uGt.y*(uGt.z-1.0)*0.5)/uGt.y, mxKs=floor(mxX+0.5), mxDl=(mxX-mxKs)*uGt.y, mxIn=step(-0.5,mxKs)*step(mxKs,uGt.z-0.5), mxH=fract(sin(mxKs*12.9898+4.1)*43758.5), mxQ=mxS-uGt.x, mxLn=1.3+3.0*mxH, mxWb=0.035*sin(mxQ*2.3+mxH*20.0), mxEd=vTraf;
+/* (behind the gate, outdoors, the soil ends in trodden patches and in the tracks of the bikes that rolled up to their places, 4 to 8 m back; it was one scalloped line from side to side) */
+if(mxQ<-2.4&&uGb.w>0.5){ float hb=fract(mxH*23.7), tk=mxIn*(1.0-smoothstep(0.07,0.17,abs(mxDl-0.12*sin(mxQ*1.1+hb*9.0))+(mxC.r-0.5)*0.24)); mxEd+=2.6+1.6*sin(vWxz.x*0.83+1.9*sin(vWxz.y*0.61))*sin(vWxz.y*1.07+1.6*sin(vWxz.x*0.47))+0.7*sin(vWxz.x*2.9+1.3*sin(vWxz.y*2.1))*sin(vWxz.y*3.3)-tk*(0.8+3.6*hb); }
+if(mxEd+(mxC.r-0.5)*0.7+0.16*sin(vWxz.x*2.3+vWxz.y*1.1)>0.22) discard;
+/* the sun's shadow of the gate and of the banner tower over it, on the strip (outdoors, the TV's picture, which has no shadow maps): uGs = how far a shadow runs per metre of height (along the start, across it), how dark, how high the frames stand
+   now (0: down); uGb = the frames' and the tower's place along the start (from the gate's mark), the uprights' pitch, outdoors */
+float mxSh=0.0;
+if(uGs.z>0.0){ float gW=uGt.y*uGt.z*0.5, hq=(mxQ-uGb.x)/uGs.x, hw1=max(fwidth(mxQ/uGs.x),1e-3)+0.012;
+  if(hq>-0.05&&hq<uGs.w+0.05){ float l0=mxLat-hq*uGs.y, wl=max(fwidth(l0),1e-3)+0.008, sx=(l0+gW)/uGt.y, in1=step(-gW,l0)*step(l0,gW);
+    mxSh=in1*max(max(mxBox(hq,uGs.w-0.055,uGs.w,hw1),mxBox(hq,0.0,0.075,hw1)),max(mxBox(hq,0.235,0.271,hw1)*step(0.45,uGs.w),mxBars(l0+gW+0.012,uGb.z,0.032,wl)*step(hq,uGs.w)*step(0.0,hq))); }
+  hq=(mxQ-uGb.y)/uGs.x; if(hq>0.0&&hq<7.3){ float l0=mxLat-hq*uGs.y, sp=gW+1.1, wl=max(fwidth(l0),1e-3)+0.05, al=abs(l0), bw=clamp(sp*0.48,2.5,4.75);
+    float tz=abs(fract(l0/1.6)-0.5)*2.0, tr=max(max(mxBox(hq,6.60,6.72,hw1),mxBox(hq,7.10,7.22,hw1)),0.8*mxBox(hq,6.66+0.48*tz,6.73+0.48*tz,hw1+0.04))*step(al,sp);
+    mxSh=max(mxSh,max(max(tr,mxBox(hq,6.62-bw*0.21,6.62,hw1)*step(al,bw)),mxBox(al,sp-0.17,sp+0.17,wl))*0.94); }
+  mxSh*=uGs.z; }
 float mxH2=fract(mxH*7.31), mxH3=fract(mxH*13.7), mxEg=(mxC.r-0.5)*0.16, mxW2=mxWb+(mxH3-0.5)*0.55;   /* (no two places dug alike: length, depth, a torn edge, at some a second older rut beside it) */
 float mxRu=mxIn*max((1.0-smoothstep(0.05,0.13,abs(mxDl-mxWb)+mxEg))*(0.40+0.60*mxH2)*(1.0-smoothstep(mxLn*0.35,mxLn,mxQ)),(1.0-smoothstep(0.04,0.12,abs(mxDl-mxW2)+mxEg))*0.45*step(0.4,mxH2)*(1.0-smoothstep(0.2,1.0+2.0*mxH3,mxQ)))*mix(smoothstep(-2.0-0.5*mxH2,-1.2,mxQ),smoothstep(uGr.y+0.05,uGr.y+0.55,mxQ),uGr.x), mxGe=sign(mxDl-mxWb)*mxRu*(1.0-mxRu)*4.0;
 /* the grate: one panel a place, a flat frame round it, two straps the tyre stands between, cross bars every 5 cm, rods every 11 cm; 3 cm high, so from low down one sees the bars' dark sides and hardly the dirt between them */
@@ -354,6 +368,9 @@ const GL_NORMAL=`vec3 mxNg=normal;
 `;
 /* the light: hollows are darker; packed wet clay shines toward the lamps and at a low angle */
 const GL_AO_LO=GL_KEY2+`reflectedLight.indirectDiffuse*=mxAO*mxAO; reflectedLight.directDiffuse*=mix(1.0,mxAO,0.85);
+#ifdef MX_START
+reflectedLight.directDiffuse*=1.0-mxSh; reflectedLight.indirectDiffuse*=1.0-0.18*mxSh;
+#endif
 { float ws=smoothstep(0.52,1.05,mxWet)*(1.0-0.8*mxK); if(ws>0.0||mxPud>0.0){ vec3 V=normalize(vViewPosition); float fr=1.0-max(dot(normal,V),0.0); fr*=fr; fr*=fr; float sp=0.0;   /* (speed: dry dirt has no sheen: its pixels skip the whole block, the picture is the same) */
 #if NUM_DIR_LIGHTS > 0
   sp=max(dot(normal,normalize(directionalLights[0].direction+V)),0.0)+uKey2.w*1.4*max(dot(normal,normalize(mat3(viewMatrix)*uKey2.xyz+V)),0.0); sp*=sp; sp*=sp; sp*=sp; sp*=0.5;
@@ -386,7 +403,9 @@ function dirtMaterial(tier,tiles,look,start){
   const clods=String(look&&look.around||"").indexOf("stadium")===0;   /* (difference 1: a stadium's loose dirt is the floor's clod tile, lit by the stadium's key) */
   if(clods){ U.uCrumb.value=clodTile(); U.uTile.value.z=1/CLOD_L; U.uPoolL=POOLL; U.uPoolK=POOLK; }
   const syncT=()=>{ U.uTile.value.x=1/tiles.Lm[0]; U.uTile.value.y=8/tiles.Lm[1]; if(!clods) U.uTile.value.z=1/tiles.Lc; }; if(tiles.cbs){ tiles.cbs.push(syncT); syncT(); }
-  if(start){ U.uGt={value:new THREE.Vector4(2,1,20,100)}; U.uGr={value:new THREE.Vector4(0,-0.62,-3.32,0)}; m.userData.gate=(C,N,year)=>{ try{ const y=year|0; U.uGr.value.x=(y===0||y>=(C.kind==="stadium"?2016:2023))?1:0; const Co=CO(), f=Co.startFrame(C,C.gateAt||2,{}), GR=Co.gateRows(N,f.hw||8); U.uGt.value.set(C.gateAt||2,GR.P,GR.per,C.S&&C.S.n?C.S.n*C.S.ds:100); }catch(e){} }; }   /* (race3d.js tells the start strip the gate's own pitch: ruts only where a bike stands) */
+  if(start){ U.uGt={value:new THREE.Vector4(2,1,20,100)}; U.uGr={value:new THREE.Vector4(0,-0.62,-3.32,0)}; U.uGs={value:new THREE.Vector4(1,0,0,0)}; U.uGb={value:new THREE.Vector4(-0.45,-0.9,0.18,0)}; m.userData.gate=(C,N,year,gate)=>{ try{ const y=year|0;
+    { const M=look&&look.mood||{}, d=look&&look.sunDir, th=gate?gate.th:0, G=gate&&gate.made||{}; U.uGb.value.w=C.kind==="stadium"?0:1; U.uGs.value.z=0; if(!hi&&C.kind!=="stadium"&&d&&d[1]>0&&gate){ const a=-(d[0]*Math.cos(th)+d[2]*Math.sin(th))/d[1], b=-(-d[0]*Math.sin(th)+d[2]*Math.cos(th))/d[1];
+        U.uGs.value.set(Math.abs(a)<0.15?(a<0?-0.15:0.15):a,b,M.rain?0.12:M.name==="over"?0.25:0.90,G.ht||0); U.uGb.value.set((G.shift||0)+0.05,(G.shift||0)-0.35,G.ht<0.45?(GRP(C,N)-0.1)/2:(GRP(C,N)-0.1)/5,1); gate.sh=k=>{ U.uGs.value.w=(G.ht||0)*(1-Math.min(1,k/0.62)); }; } } U.uGr.value.x=(y===0||y>=(C.kind==="stadium"?2016:2023))?1:0; const Co=CO(), f=Co.startFrame(C,C.gateAt||2,{}), GR=Co.gateRows(N,f.hw||8); U.uGt.value.set(C.gateAt||2,GR.P,GR.per,C.S&&C.S.n?C.S.n*C.S.ds:100); }catch(e){} }; }   /* (race3d.js tells the start strip the gate's own pitch: ruts only where a bike stands) */
   if(clods) U.uFill={value:new THREE.Color(1.0,0.95,0.88).multiplyScalar(hi?0.40:0.55)};   /* (the other lamp banks of a stadium: their light reaches the key's shadows and the faces turned from it; since the film of version 133 made a shaded face 0.11 where it was 0.17, a quarter more of it) */
   wxU(U,look,hi); m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1}); if(clods) m.defines=Object.assign({},m.defines,{MX_CLOD:1});
   m.onBeforeCompile=sh=>{
@@ -734,11 +753,11 @@ function startMesh(C,look,q,mat){
   const real=!!(C.layout&&(C.layout.site==="steelcity"||C.layout.site==="lorettalynn"||C.layout.site==="thundervalley")), lapUnder=(x,z)=>{ let bi=-1, bd=0.6; for(let i=0;i<C.N;i+=2){ const dx=C.x[i]-x, dz=C.z[i]-z, d=Math.sqrt(dx*dx+dz*dz)-C.hw[i]; if(d<bd){ bd=d; bi=i; } } if(bi<0) return 1e9; let j=Math.abs(bi*C.ds-C.join); j=Math.min(j,C.L-j); if(j<12) return 1e9; const la=-(x-C.x[bi])*Math.sin(C.th[bi])+(z-C.z[bi])*Math.cos(C.th[bi]); return Co.ground(C,bi*C.ds,Math.max(-C.hw[bi],Math.min(C.hw[bi],la)))-0.2; };   /* (fix62: at Steel City and Loretta Lynn's the start field's edge is at most 3 m wide and where it meets the lap's lane it lies 0.2 m under the lap's own dirt, so no panel covers the rollers or the riders' wheels) */
   const lst=Math.max(1,Math.round(1/C.ds)), inLoop=(x,z)=>{ let b=-6; for(let i=0;i<C.N;i+=lst){ const dx=C.x[i]-x, dz=C.z[i]-z, r=C.hw[i]-b; if(dx*dx+dz*dz<r*r) b=C.hw[i]-Math.sqrt(dx*dx+dz*dz); } return b; }, IN2=[];   /* (how far inside the lap's lane, m; minus outside: the shader cuts the sheet along that line) */
   /* (the audit of the start: the ground the riders stand on, behind the gate, is the strip's own soil too: a few rows straight back from its first one, with a ragged end; it was a blurred slab with a white rim, ruler-straight) */
-  const nb=Math.max(2,Math.ceil((outdoor?5.2:3.0)/(st2*S2.ds))), bk=nb*st2*S2.ds;
+  const nb=Math.max(2,Math.ceil((outdoor?8.6:3.0)/(st2*S2.ds))), bk=nb*st2*S2.ds;
   for(let q=-nb*st2;q<S2.n;q+=st2){ rows++; const i=Math.max(0,q), bx=Math.min(0,q)*S2.ds, th=S2.th[i], nx=-Math.sin(th), nz=Math.cos(th), hw=S2.hw[i], y0=S2.y[i]||0;
     for(let j=0;j<nl2;j++){ const u=fr2[j], a=Math.abs(u), lat=u*hw+(a>1?(real?Math.min(1.5,3-(a-1)*hw):outdoor?3-(a-1)*hw:(a-1)*3)*Math.sign(u):0); let y=a<=1?y0+0.02+(vnoise(q*0.4,lat)-0.5)*0.012:outdoor?y0-0.32:y0+0.010;   /* (number 30 D: outdoors the start field's rim is 3 m wide and runs under the land, which is painted with the same dirt, ragged: it was half a field wide, with edges like a ruler's) */   /* (fix11: the bumps were +-2 cm; the riders' ground here is the flat y0 + 0.02, a tyre sank up to 4 cm: +-6 mm) */
       const px=S2.x[i]+nx*lat+Math.cos(th)*bx, pz=S2.z[i]+nz*lat+Math.sin(th)*bx; const il=inLoop(px,pz); IN2.push(Math.max(il,bx<0?0.9-bk-bx:-9,!outdoor&&a>=1?(a>1?0.62:-0.95):-9));   /* (in a stadium the sheet ends beside its edge along the same ragged line as at a lane: its rim dived under the floor, a ruler's edge) */ if(il>2.2) y=Math.min(y,y0-0.14); if(real){ const g=lapUnder(px,pz); if(g<y) y=g; }
-      P2.push(px,y,pz); const lg=shade?0.36+0.64*shade(px,pz):1, c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(base,dark,0.74+Math.exp(-u*u*3)*0.12); C2.push(c[0]*lg,c[1]*lg,c[2]*lg); U2.push(q*S2.ds,lat); W2.push(a>1?0.25:0.26); } }
+      P2.push(px,y,pz); const lg=shade?0.36+0.64*shade(px,pz):1, bz=outdoor&&bx<-1.5?Math.min(1,(-1.5-bx)/(bk-2.5)):0, c=a>1?(outdoor?grassEdge:mixc(base,dark,0.25)):mixc(mixc(base,dark,0.74+Math.exp(-u*u*3)*0.12),grassEdge,look.bare?0.7*bz*bz:0); C2.push(c[0]*lg,c[1]*lg,c[2]*lg); U2.push(q*S2.ds,lat); W2.push(a>1?0.25:0.26); } }
   for(let k=0;k<rows-1;k++) for(let j=0;j<nl2-1;j++){ const a=k*nl2+j, b=a+1, c2=a+nl2, d=c2+1; if(Math.min(IN2[a],IN2[b],IN2[c2],IN2[d])>0.85) continue; I2.push(a,b,c2,b,d,c2); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P2,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(C2,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(U2,2));
   g.setAttribute("aWet",new THREE.Float32BufferAttribute(W2,1)); g.setAttribute("aTraf",new THREE.Float32BufferAttribute(new Float32Array(IN2),1)); g.setIndex(I2);

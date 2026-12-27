@@ -33,14 +33,14 @@ function atlas(U,THREE){
   const skin=(i,base,wear,n,mud)=>{ const ox=(i%8)*cw, oy=Math.floor(i/8)*ch; x.save(); x.beginPath(); x.rect(ox,oy,cw,ch); x.clip(); x.translate(ox,oy); x.fillStyle=base; x.fillRect(0,0,cw,ch);
     for(let k=0;k<n;k++){ x.fillStyle=wear[(R()*wear.length)|0]; x.globalAlpha=0.10+0.45*R(); x.fillRect(R()*cw,R()*ch,2+R()*16,1+R()*3); } x.globalAlpha=1;
     for(let k=0;k<mud;k++){ const r=1+R()*4; x.fillStyle="rgba(74,50,32,"+(0.25+R()*0.5).toFixed(2)+")"; x.beginPath(); x.arc(R()*cw,ch*(0.35+0.65*R()),r,0,7); x.fill(); } x.restore(); };
-  skin(2,"#d2a015",["#8a7a4a","#5d5f64","#f0c640","#3b3a36"],70,16); skin(3,"#85898e",["#a4a8ac","#6b6e73","#4e5054","#7a6a55"],90,14); for(let n=1;n<=56;n++) cell(7+n,n,true);
+  skin(2,"#d2a015",["#8a7a4a","#5d5f64","#f0c640","#3b3a36"],60,5); skin(3,"#85898e",["#a4a8ac","#6b6e73","#4e5054","#7a6a55"],90,7); for(let n=1;n<=56;n++) cell(7+n,n,true);
   const t=U.tex(c,true); t.anisotropy=2; ATLAS=t; return t; }
 let BTEX=null;
 function boardTex(U){ if(BTEX) return BTEX; const c=U.canvas(256,200), x=c.getContext("2d"); x.fillStyle="#c91f2a"; x.fillRect(0,0,256,200); x.fillStyle="#f4f1e8"; x.fillRect(0,0,256,10); x.fillRect(0,190,256,10); x.fillRect(0,0,10,200); x.fillRect(246,0,10,200);
   x.fillStyle="#f4f1e8"; x.font="900 132px Arial,Helvetica,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("30",128,92); x.font="700 30px Arial,Helvetica,sans-serif"; x.fillText("SECONDS",128,170);
   BTEX=U.tex(c,true); return BTEX; }
 export function gateSteel(o){
-  const THREE=o.THREE, U=o.util, y=o.year|0, slots=o.slots, pad=o.pad, gw=o.gw, steelPart=o.steelPart, lin=U.lin, out={plates:null,statics:[],board:null,set(){},stage(){},stand:null,now:"",shift:0}; LAST=out;
+  const THREE=o.THREE, U=o.util, y=o.year|0, slots=o.slots, pad=o.pad, gw=o.gw, steelPart=o.steelPart, lin=U.lin, out={plates:null,statics:[],board:null,set(){},stage(){},stand:null,now:"",shift:0,ht:0}; LAST=out;
   const box=(w,h,d,x,yy,z,rgb,k)=>steelPart(new THREE.BoxGeometry(w,h,d).translate(x,yy,z),rgb,k||1), steel=lin("#2c2f3a"), dark=lin("#1d1f24"), zinc=lin("#8d9096");
   const band=y>0&&y<1980, low=y>0&&y<1990&&!band;
   /* ---- the frames / the bar / the band ---- */
@@ -67,7 +67,7 @@ export function gateSteel(o){
     const mesh=new THREE.Mesh(g,m); mesh.name="mx-gate"; mesh.position.set(0.075,PY,0); out.plates=mesh; g.computeBoundingSphere(); g.boundingSphere.radius+=0.6;   /* (it turns about its foot: drawn only while somebody looks at it) */
     /* a = 0 up, 1 down: the fall itself is quick and hard, then it jumps once, a hand high, and lies still */
     const dir=low?-1:1; out.set=function(a){ const f=Math.min(1,a/0.62), h=a>0.62&&a<1?0.055*Math.sin((a-0.62)/0.38*PI):0; mesh.rotation.z=dir*PI*(0.5*f*f-h); };
-    out.shift=low?-0.865:-0.575;   /* (tyre to bar: about 10 cm; tyre to frame: 40 cm, room for it to fall into) */
+    out.ht=HT; out.shift=low?-0.865:-0.52;   /* (tyre to bar: about 10 cm; tyre to frame: 40 cm, room for it to fall into) */
     /* the pipe it hangs on along the foot, a flat sill under it, the two end posts with the cylinder that lets it go */
     out.statics.push(U.xf(steelPart(new THREE.CylinderGeometry(0.030,0.030,gw+0.4,7,1,true).rotateX(PI/2),dark,1),0.10,0.03,0,0,0,0), box(0.16,0.012,gw+0.3,0.13,0.008,0,zinc,0.55));
     for(const sd of [-1,1]) out.statics.push(box(0.10,HT+0.08,0.10,0.10,(HT+0.08)/2,sd*(gw/2+0.10),steel), box(0.62,0.07,0.14,-0.08,0.05,sd*(gw/2+0.10),steel), box(0.34,0.10,0.10,-0.16,0.16,sd*(gw/2+0.11),low?zinc:lin("#8a2a1e"),0.9));

@@ -120,6 +120,7 @@ function gateBuild(C,look,n,year){
   const GR=Co.gateRows(n,f.hw||8), th=f.th, slots=GR.per, pad=GR.P, gw=slots*pad;
   const GS=gateSteel({THREE:THREE,util:{lin:lin,xf:xf,merge:merge,paint:paint,canvas:canvas,tex:tex},steelPart:steelPart,slots:slots,pad:pad,gw:gw,year:year});   /* (r3d-gatesteel.js: the hinged plates or the rubber band, the starter's stand, the 30-second board) */
   /* the concrete pad behind the gate */
+  if(!(C.S&&C.S.n)){   /* (only where the start has no road of its own: else the strip's soil runs on behind the gate: r3d-track.js startMesh) */
   /* the packed starting pad behind the gate: hard dirt with the floor's grain (polish: it was a flat brown slab from above) */
   const sk=look.soil||"stadium-dirt", pm=padMaps(sk);   /* drawn once per soil (the gate is rebuilt every race) */
   const Sp=look.trk?[look.trk[1],look.trk[0],look.trk[2]]:SOIL[look.soil]||SOIL["stadium-dirt"], pc=mixc(lin(Sp[0]),lin(Sp[2]),0.35);
@@ -128,7 +129,7 @@ function gateBuild(C,look,n,year){
   if(!look.edge){ /* (the audit of the start: in a stadium the pad was a dark rectangle with hard edges under the riders: its rim now fades out into the floor's dirt) */ const P=pg.attributes.position, c=new Float32Array(P.count*4); for(let i=0;i<P.count;i++){ const ex=Math.max(0,(Math.abs(P.getX(i))-(2.1-1.5))/1.5), ey=Math.max(0,(Math.abs(P.getY(i))-((gw+1)/2-1.6))/1.6), k=sstep(0,1,Math.max(ex,ey)*0.97); c[i*4]=c[i*4+1]=c[i*4+2]=1; c[i*4+3]=1-k; } pg.setAttribute("color",new THREE.BufferAttribute(c,4)); }
   const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:true,transparent:!look.edge,depthWrite:!!look.edge,polygonOffset:!look.edge,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
-  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; if(!(C.S&&C.S.n)) grp.add(conc);   /* (with a start path of its own the strip's soil runs on behind the gate: r3d-track.js startMesh) */
+  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc); }
   if(GS.plates) grp.add(GS.plates); if(GS.board) grp.add(GS.board);
   /* the gate's steel: two end posts, a truss over the whole gate with a MOTOCROSS WAR START banner hung under it (both faces), lamps along it; one draw call */
   { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], span=gw+2.2, parts=[];
@@ -142,7 +143,7 @@ function gateBuild(C,look,n,year){
   grp.position.set(f.x,(f.y||0)+0.01,f.z); grp.rotation.y=-th;
   const state={grp:grp,pads:GS.plates,board:GS.stage,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
-  state.set=GS.set;   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
+  state.made={ht:GS.ht,shift:GS.shift}; state.set=function(a){ GS.set(a); if(state.sh) state.sh(a); };   /* (state.sh: the gate's shadow on the strip goes down with it: r3d-track.js) */   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
   state.set(0);
   return state;
 }
