@@ -171,13 +171,14 @@ function bikeMaterial(lo,D,U,year){
       "if(bkK>0.5&&bkK<1.5&&vMud.z>0.02){ if(bkIgn<vMud.z*0.62) discard; }",   /* the spokes of a fast wheel thin out: the translucent blur disc shows the spinning wheel */
       "vec3 bkN=normalize(vNl); vec3 bkAN=abs(bkN); vec2 bkPP=bkAN.z>max(bkAN.x,bkAN.y)?vLoc.xy:(bkAN.y>bkAN.x?vLoc.xz:vLoc.zy); float bkFW=length(fwidth(bkPP));",
       /* the printed graphics, on the team plastics (tint 1): kind 0 the shrouds and the side panels from the side, kind 3 the fenders from above and the fork guards round the leg; one read, its mip level worked out here (no seam where two views meet) */
+      /* (round 12: the guard begins on the fork's foot now, 5 cm over the axle: the art from its 30th hundredth up is laid on it, so its foot block and the stripe over it, white on most bikes, are left off: "fork feet as white combs") */
       "vec3 b0=diffuseColor.rgb; float bkNd=floor((vMud.y+0.5)/8.0), sty=vMud.y-8.0*bkNd;",
       "vec3 bkDx=dFdx(vLoc), bkDy=dFdy(vLoc); float bkMp=sqrt(max(length(bkDx)*length(bkDy),1e-12));",
       "if(bkTn>0.5&&bkTn<1.5&&(bkK<0.5||(bkK>2.5&&bkK<3.5))){ vec4 rg; vec2 q; float den=200.0;",
       "  if(bkK<0.5){ q=vec2((vLoc.x-("+f(BL.X0)+"))/"+f(BL.XW)+",("+f(BL.Y1)+"-vLoc.y)/"+f(BL.YH)+"); if(vLoc.z<0.0){ q.x=1.0-q.x; rg="+rv(BREG.L)+"; } else rg="+rv(BREG.R)+"; }",
       "  else if(vLoc.x<-0.42){ q=vec2((-0.480-vLoc.x)/0.570,0.5-vLoc.z*4.4); rg="+rv(BREG.RF)+"; }",
       "  else if(vLoc.y>0.76){ q=vec2((vLoc.x-0.330)/0.665,0.5+vLoc.z*4.4); rg="+rv(BREG.FF)+"; }",
-      "  else { vec2 d2=vLoc.xy-vec2("+f(BIKE.FA.x)+","+f(BIKE.FA.y)+"); q=vec2((dot(d2,vec2("+f(UA.x)+","+f(UA.y)+"))+0.035)/0.390,0.5+(vLoc.z<0.0?1.0:-1.0)*(abs(vLoc.z)-0.112)*9.0); rg="+rv(BREG.GU)+"; den=400.0; }",
+      "  else { vec2 d2=vLoc.xy-vec2("+f(BIKE.FA.x)+","+f(BIKE.FA.y)+"); q=vec2((dot(d2,vec2("+f(UA.x)+","+f(UA.y)+"))+0.0807)/0.4357,0.5+(vLoc.z<0.0?1.0:-1.0)*(abs(vLoc.z)-0.112)*9.0); rg="+rv(BREG.GU)+"; den=400.0; }",
       "  float dd=clamp(bkMp*den,1.0,8.0); vec2 e=min(vec2(0.5*dd),rg.zw*0.45); vec2 px=rg.xy+clamp(q*rg.zw,e,rg.zw-e)+vec2(0.0,"+f(BL.H)+"*floor(sty+0.5));",
       "  vec4 g=textureLod(uLiv,px*vec2("+(1/BL.W).toFixed(9)+","+(1/(BL.H*4)).toFixed(9)+"),log2(dd)+uLivL); vec3 tc=diffuseColor.rgb;",
       "  b0=tc*g.r+vAcc*g.g*0.92+(tc*0.16+vec3(0.006,0.007,0.010))*g.b+vec3(0.72,0.73,0.75)*g.a+vec3(0.007); if(bkK>2.5&&bkN.y<-0.15&&vLoc.y>0.76) b0=tc*0.34; }",
