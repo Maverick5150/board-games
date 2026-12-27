@@ -193,7 +193,7 @@ function bikeMaterial(lo,D,U,year){
       /* MUD: splats flung back off the wheels (stretched along the bike) at two sizes, and a caked coat that creeps up from the lower parts, the rear, the undersides,
          the skid plate and the tyres as st.mud grows; wet (dark, glossy) and dry (light, rough) patches */
       /* rubber that has touched the dirt: the knobs' tops and the crown are brown from the first metre on (number 30) */
-      "if(bkK>1.5&&bkK<2.5&&bkW>0.5){ float r=length(vLoc.xy); diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*0.80,0.30+0.55*smoothstep(0.318,0.336,r)); }",
+      "if(bkK>1.5&&bkK<2.5&&bkW>0.5){ float r=length(vLoc.xy); vec3 bkSd=vec3(0.0116,0.0103,0.0103), bkGap=vec3(0.0060,0.0037,0.0024), bkTop=vec3(0.0467,0.0203,0.0123); diffuseColor.rgb=mix(mix(bkSd,bkGap,smoothstep(0.30,0.318,r)),bkTop,smoothstep(0.322,0.334,r)); }",   /* the tyre: black side wall, dark gaps, brown only on the knobs' tops */
       "float mudK=0.0, bkWet=0.5;",
       "if(vMud.x>0.002){ float mud=vMud.x; float low=1.0-smoothstep(0.28,0.86,vLoc.y), rear=smoothstep(0.15,-0.95,vLoc.x)*0.35, under=smoothstep(0.15,-0.7,bkN.y)*0.55;",
       "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); if(bkK>1.5&&bkK<2.5) w=max(w,0.95);",
@@ -205,7 +205,7 @@ function bikeMaterial(lo,D,U,year){
       "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep(1.0,3.0,bkFW*bkSc*"+(lo?"256.0":"512.0")+"));",
       std?"  float c2=mix(smoothstep(0.965-d2,1.035-d2,bkM2.r),d2*0.30,smoothstep(1.0,3.0,bkFW*7.7*512.0));\n  mudK=max(coat,max(c1,c2*0.9)); bkWet=bkM1.b;"
          :"  mudK=max(coat,c1);",
-      "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
+      "  mudK*=(bkK>1.5&&bkK<2.5)?0.25:(bkPl>0.5?1.0:0.6);   /* the swing arm, engine and boot keep their own colour under the mud (60 % at most), a tyre's side wall 25 % */\n  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
       ""].join("\n"));
     /* number 30f: EDGES THAT CATCH THE LIGHT: where the surface turns sharply (a plastic's rolled edge, a bolt, a fork cap) the normal changes fast from pixel to pixel: a thin bright line on the plastics, worn bare metal on the metal; no extra pass */
     fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkEd=smoothstep(0.10,0.45,length(fwidth(normal))*2.2)*(1.0-mudK); totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5+vec3(0.16,0.16,0.17)*bkEd*step(0.5,vMat.x); }");
@@ -243,12 +243,12 @@ function bikeMaterial(lo,D,U,year){
 /* the wheel's blur disc (milestone 2, director note: "airborne and fast-spinning wheels are hollow hoops"): a translucent, lit disc in each plane of spokes, densest at the hub
    (where the spokes crowd), as the spokes thin out; one instanced draw per level of detail for both wheels of every bike, no shadow, faded near the lens like the bike */
 function blurMaterial(){
-  const m=new THREE.MeshLambertMaterial({color:0x9a9da6,transparent:true,depthWrite:false,side:THREE.DoubleSide}); m.forceSinglePass=true;   /* (a transparent double-sided material is two draws in three.js; the disc has no inside to sort) */
+  const m=new THREE.MeshLambertMaterial({color:0x2b2624,transparent:true,depthWrite:false,side:THREE.DoubleSide}); m.forceSinglePass=true;   /* (a transparent double-sided material is two draws in three.js; the disc has no inside to sort) */
   m.onBeforeCompile=sh=>{
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own wheels keep their blur disc near the lens, like his bike) */
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+KEEP_VS_DECL+"varying float vBl;\nvarying vec2 vRd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvBl=instanceColor.r; vRd=position.xy;").replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET);
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"varying float vBl;\nvarying vec2 vRd;").replace("#include <color_fragment>",
-      "#include <color_fragment>\ndiffuseColor.rgb=diffuse;\n{ float r=length(vRd), an=atan(vRd.y,vRd.x); float a=vBl*(0.13+0.40*pow(0.19/max(r,0.19),1.35))*(0.86+0.14*cos(an*9.0));\n"+
+      "#include <color_fragment>\ndiffuseColor.rgb=diffuse;\n{ float r=length(vRd), an=atan(vRd.y,vRd.x); float a=vBl*(0.060+0.075*pow(0.19/max(r,0.19),1.6))*(0.90+0.10*cos(an*9.0));\n"+
       " a*=smoothstep(0.19,0.25,r)*(1.0-smoothstep(0.93,1.0,r))*(mxKept()?1.0:smoothstep(0.5,1.15,vViewPosition.z)); diffuseColor.a*=a; }");
   };
   m.customProgramCacheKey=()=>"mxbike2-blur";
@@ -380,7 +380,7 @@ export function poseBike(M,i,B,st,dm){
   /* (brief 99: st.relod = the second pass of the frame, after the camera is placed (r3d-riders.js relod): the wheels' blur is the first pass's, the spin is not counted twice) */
   let blur;
   if(st.relod) blur=K.bl[i]; else { const dsp=Math.max(Math.abs((st.spinR||0)-K.sp[i*2+1]),Math.abs((st.spinF||0)-K.sp[i*2])); K.sp[i*2]=st.spinF||0; K.sp[i*2+1]=st.spinR||0;
-    blur=dsp>6?0:clamp((dsp-0.16)/0.5,0,0.9); K.bl[i]=blur; }
+    blur=dsp>6?0:clamp((dsp-0.22)/0.45,0,0.9); K.bl[i]=blur; }
   for(const m of S0.meshes){ m.count=S0.cnt; m.visible=true; }
   /* this bike's colours and mud in its slot */
   const kc=(st.kc|0)>0?(st.kc|0):0; K.kc[i]=kc;   /* (brief 115: the low 9 bits are the kick lever's, the rest the controls') */
