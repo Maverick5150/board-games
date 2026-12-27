@@ -14,7 +14,7 @@ const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "
   "../ui/theme.css", "../ui/voice.css", "../ui/ui.js","../ui/getapp.js", "../ui/icons.js", "../ui/picker.js", "../ui/voice.js",
   "../ui/fonts/dmserifdisplay-latin.woff2", "../ui/fonts/dmserifdisplay-italic-latin.woff2", "../ui/fonts/manrope-var-latin.woff2",
   "../ui/tex/felt.webp", "../ui/tex/paper.webp", "../ui/tex/orb-gold.webp", "../ui/tex/orb-violet.webp", "../ui/tex/rays-core.webp",
-  "../ui/art/icon-mxwar-192.png", "../ui/art/icon-mxwar-512.png", "../ui/art/icon-mxwar-maskable-512.png", "../ui/art/hero-mxwar.jpg"];
+  "../ui/art/icon-mxwar-r-192.png", "../ui/art/hero-mxwar.jpg"];
 // the 3D race view (race3d.js and its modules from the development branch mxvis, mxwar/CONTRACT.md): every module, the course scripts, the dirt tiles, three.js r160
 // and the add-ons the view imports. BG_audit/sprint/mxlive/sync-view.sh copies the view and rewrites the next two lines (the synced commit; the list).
 // mxwar 3D view: synced from mxvis fd207c6 (BG_audit/sprint/mxlive/sync-view.sh writes this line and the ASSETS3D list)
@@ -22,6 +22,7 @@ const ASSETS3D = [/*3d:assets*/ "./r3d-phone-post.js", "./r3d-cull.js", "./r3d-t
 
 ASSETS3D.push("./r3d-rider-cloth.js", "./art/rider-cloth.webp");   // the cloth package: the riders' folds baked from a cloth simulation (a line of its own: the list above is synced)
 ASSETS3D.push("./art/grass-blades.webp", "./art/grass-blades-lo.webp");   // the meadow package: the grass by the lens (r3d-out-meadow.js), offline from the first visit (a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-rider-skin.js");   // team E7: the sculpted rider skin (a line of its own)
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
 // a repeated address (Cache.addAll fails on a list that names one twice, and the visual pack's list names these files too)
 const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fonts/barlowcondensed-700-latin.woff2"];
