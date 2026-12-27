@@ -3151,7 +3151,7 @@ function openPicks(key,go){
   var F=FA.ensure(G), q=qlNow(), s=F&&F.sheets[key]; if(!s||!q||F.locked){ if(go) go(); return; }
   var many=faPeople(F).length>1, n=F.bonus?6:5, slot=0, slots=[], i, box=$("pickSheet");
   function all(){ return s.p.concat(F.bonus?[s.b]:[]); }
-  function lab(j){ return j<5?FA.slotName(F,j):"Bonus place: "+FA.slotName(F,5); }
+  function lab(j){ return FA.slotName(F,j); }
   function hop(){ var a=all(), k, j, s0=slot<0?0:slot; for(k=0;k<n;k++){ j=(s0+k)%n; if(!a[j]){ slot=j; return; } } slot=-1; }   /* the next empty place, from the one just filled on; -1 = all are filled */
   hop();
   for(i=0;i<n;i++) slots.push('<button type="button" data-sl="'+i+'"></button>');
@@ -3159,12 +3159,12 @@ function openPicks(key,go){
     '<div class="mx-pk"><div class="mx-pk__s" role="group" aria-label="Your picks">'+slots.join("")+"</div>"+
     '<ol class="mx-pk__l" aria-label="The riders, the fastest today first">'+QL.racers(q).map(function(r){ var st=[r.note,QL.story(G,r.id)].filter(Boolean).join(" · "); return '<li><button type="button" data-rd="'+esc(r.id)+'"><span class="mx-ql__p">'+r.place+"</span>"+plateHTML(rowRider(r))+'<span class="mx-ql__n">'+nameHTML(rowRider(r))+'<span class="mx-pk__tag"></span></span><b class="mx-ql__t">'+esc(QL.fmt(r.best))+"</b>"+
       (st?'<span class="mx-ql__h">'+esc(st)+"</span>":"")+"</button></li>"; }).join("")+"</ol></div>"+
-    '<p class="mx-pk__rule">Points: the exact place 25, 22, 20, 18, 17; one place off 10; else in the top five 5'+(F.bonus?"; the bonus place 25":"")+".</p>"+CAPSTRIP+
+    '<p class="mx-pk__rule">The exact place scores up to 25 · one place off 10 · in the top five 5'+(F.bonus?" · exactly "+esc(FA.slotName(F,5))+" 25":"")+"</p>"+CAPSTRIP+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="pickDone" type="button">Done</button><button class="bg-btn bg-btn--secondary bg-btn--lg" id="pickAuto" type="button">Fill in for me</button><button class="bg-btn bg-btn--ghost mx-pk__no" id="pickSkip" type="button">No picks today</button></div>';
   function sync(){
     var a=all(), left=a.filter(function(x){ return !x; }).length, d=$("pickDone");
     box.querySelectorAll("[data-sl]").forEach(function(b){ var j=+b.getAttribute("data-sl"), r=a[j]?QL.rowOf(q,a[j]):null, on=j===slot; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",String(on));
-      b.innerHTML='<span class="mx-pk__sl">'+esc(lab(j))+"</span>"+(r?plateHTML(rowRider(r))+'<span class="mx-pk__sn mx-res__n">'+esc(r.name)+"</span>":'<span class="mx-pk__sn is-none">'+(on?"Now pick a rider":"Empty")+"</span>"); });
+      b.innerHTML='<span class="mx-pk__sl">'+esc(lab(j))+"</span>"+(r?plateHTML(rowRider(r))+'<span class="mx-pk__sn mx-res__n">'+esc(A.shortName?A.shortName(r.name):r.name)+"</span>":(on?'<span class="mx-pk__sn is-none">pick</span>':"")); });
     box.querySelectorAll("[data-rd]").forEach(function(b){ var j=a.indexOf(b.getAttribute("data-rd")); b.classList.toggle("is-used",j>=0); b.querySelector(".mx-pk__tag").textContent=j>=0?FA.slotName(F,j):""; });
     d.disabled=left>0; d.textContent=left?left+" more to pick":"Done"; $("pickAuto").disabled=!left;
     fitCond(box);
