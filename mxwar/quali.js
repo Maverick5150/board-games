@@ -39,7 +39,7 @@ var K={
   luck:0.002,                     /* a session's own luck: up to this share of a lap lost */
   shift:0.006,                    /* the track gets quicker or rougher for everybody between the sessions (+- this share) */
   crash:0.028, sore:[0.003,0.009],/* a session lost to a crash, per rider and session; the other one is then a little slower too (sore, a spare bike): a good man can stand far down the list for it */
-  q2:{sx:0.006,mx:0.016},          /* race realism, second pass (G.o.r2): how far a rider's qualifying can be off his race form (a share of a lap, at most) */
+  q2:{sx:0.006,mx:0.022},          /* race realism, second pass (G.o.r2): how far a rider's qualifying can be off his race form (a share of a lap, at most) */
   pole:{sx:0.970,smx:0.970,mx:0.950}   /* the fastest lap of the day against the round's typical race lap (an open track, one hard lap: about as quick as the best lap of the race, measured) */
 };
 
