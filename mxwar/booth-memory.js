@@ -7,12 +7,12 @@
    - the FIRST TWO WORDS of a line: not the opening of one of the last 6 lines of that voice, not more than 3 times a race (openBad()).
    - every race has its own SHAPE drawn once at the gate from the race key and this memory (which subjects they like tonight, how much Eric talks, how the order is told, how a
      line hands over, busy or calm, how often it is quiet); the draw may not repeat the last three shapes.
-   Store: localStorage "bg_mxwar_said", at most 24 KB: {n: races so far, u: "hhhhhRR,..." (5 characters of unit hash, race number in base 36), sh: the last shapes}. */
+   Store: localStorage "bg_mxwar_said", at most 64 KB: {n: races so far, u: "hhhhhRR,..." (5 characters of unit hash, race number in base 36), sh: the last shapes}. */
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{};
 if(MX.BoothMemory) return;
-var KEY="bg_mxwar_said", MAXB=24000, KEEP=12, FREE=8, RECENT=5;
+var KEY="bg_mxwar_said", MAXB=64000, KEEP=90, FREE=8, RECENT=5;   /* (2026-12-27: a unit is remembered for 90 races, a whole season and more, not 12: the longest ago is said first all season long) */
 var st={n:0,u:{},sh:[]}, cur={key:null,units:{},opens:{},last:{C:[],A:[]},shape:null,lines:0}, dirty=0, store=true;
 function ls(){ try{ return g.localStorage||null; }catch(e){ return null; } }
 function fnv(s){ var h=0x811c9dc5; s=String(s); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return h>>>0; }
@@ -53,13 +53,13 @@ function rate(ev,role,text){
     else if(a<=0) t=u.ex||exev?0:3;           /* heard in this very race (counted above unless exempt) */
     else if(a<=RECENT) t=u.ex||exev?0:3;
     else if(a<FREE) t=1;
-    if(t>tier) tier=t; sum+=Math.min(a,60); n++; }
+    if(t>tier) tier=t; sum+=Math.min(a,99); n++; }
   return {tier:tier,age:n?sum/n:60};
 }
 /* the candidates (templates, as render() has them) in the order the memory wants: free first, the longest ago first; a stable order inside equal ones */
 function order(ev,role,tries){
   var arr=tries.map(function(tp,i){ var r=rate(ev,role,tp.text); return {tp:tp,i:i,t:r.tier,a:r.age}; });
-  arr.sort(function(x,y){ return x.t-y.t||Math.min(y.a,20)-Math.min(x.a,20)||x.i-y.i; });   /* free first; the longest ago first; the booth's own order (least recently used, a little chance) inside equal ones */
+  arr.sort(function(x,y){ return x.t-y.t||Math.min(y.a,99)-Math.min(x.a,99)||x.i-y.i; });   /* free first; the longest ago first; the booth's own order (least recently used, a little chance) inside equal ones */
   return arr.map(function(x){ return x.tp; });
 }
 function tierOf(ev,role,text){ return rate(ev,role,text).tier; }
