@@ -140,7 +140,8 @@ function gateBuild(C,look,n,year){
   grp.position.set(f.x,(f.y||0)+0.01,f.z); grp.rotation.y=-th;
   const state={grp:grp,pads:GS.plates,board:GS.stage,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
-  state.set=GS.set;   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
+  state.set=GS.set;   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders) */
+  state.fall=GS.fall||null;   /* (the gate team: the fall on the race clock, each plate on its own: r3d-gatesteel.js) */
   state.set(0);
   return state;
 }

@@ -40,6 +40,7 @@ import {moodKey} from "./r3d-mood.js";   /* light and air team: the day (hour, w
 import * as MEM from "./r3d-mem.js";
 import {createGuard} from "./r3d-guard.js";   /* 2026-12-27: frames > 60 ms for 5 s, or the heap near its limit: FIRE TV LITE for this visit, quietly */   /* 2026-12-27: everything a view made is given back (disposeTree, V.dispose) */
 import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
+import {GATE_AT} from "./r3d-gatesteel.js";   /* the gate team: the front row's tyres stand right behind the plates (courseOf) */
 import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,looseAt,NB,setRed as atlasRed} from "./r3d-riders.js";
 import {BIKE,kickCode,gripAt,hideBike} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
@@ -543,7 +544,7 @@ function create0(host,hooks){
   const tmpTr={};
   function cornerSide(s){ try{ const t=CR.terrain(MX.Course,C,s,tmpTr); return t.corner?(t.kc>0?-1:1):0; }catch(e){ return 0; } }   /* a corner: the bike slides to its outside */
   /* the view's own course: its ramps shaped for the flights at the speed this race is drawn at (p = the race's lap time), then the straights (r3d-jumps.js) */
-  function courseOf(Lo,p){ const c=MX.Course.build(Lo); c.e4=1;   /* (E4: the leader's clock as a cubic between the nodes, on the view's course only: course.js tAt) */ if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ evenLanes(c); shapeCourse(c,p); straights(c); lapOne(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
+  function courseOf(Lo,p){ const c=MX.Course.build(Lo); c.e4=1; if(c.S&&c.S.n&&c.gateAt>GATE_AT) c.gateAt=GATE_AT;   /* (E4: the leader's clock as a cubic between the nodes, on the view's course only: course.js tAt) */ if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ evenLanes(c); shapeCourse(c,p); straights(c); lapOne(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
   function raceKey(){ const G0=LIVE&&LIVE.G; return String((G0&&(G0.rkey!=null?G0.rkey:G0.sid))||"")+"|"+(C&&C.name||"")+"|"+(lastRace&&(lastRace.key||lastRace.label||lastRace.name)||""); }
   function packAround(r){ let n=0, nb=0, bd=1e9;
     for(let q=0;q<rs.length;q++){ const o=rs[q]; if(o===r||o.gone||o.crash||!o.fr||o.onStart&&!r.onStart) continue;
@@ -926,7 +927,7 @@ function create0(host,hooks){
       }
     }
     if(gate&&gate.steel&&racing&&mode==="race"&&C.kind!=="outdoor"&&T>3.1&&gate.steel.position.y>-8.4) gate.steel.position.y=-8.5;   /* brief 91 round 1: the START tower's inner leg stands on a racing lane of a stadium (the start is 14 m from lane A): the steel is down for the rest of the race once the start shot has sunk it (r3d-cams.js towerStays) */
-    if(gate&&racing){ const a=gate.dropT>0?clamp((now()-gate.dropT)/260,0,1):1; if(a!==gate.drop){ gate.drop=a; gate.set(a*a); } }
+    if(gate&&racing){ if(gate.fall) gate.drop=gate.fall(T,rs,RST,gate); else { const a=gate.dropT>0?clamp((now()-gate.dropT)/260,0,1):1; if(a!==gate.drop){ gate.drop=a; gate.set(a*a); } } }   /* (the gate team: the plates fall back toward the riders on the race clock, r3d-gatesteel.js) */
     const atGate=mode==="gate"; if(atGate&&dt>0) CR.warmUp();   /* (number 8: the falling body's code is ready before the first fall) */
     if(FX&&FX.early) FX.early(atGate||(mode==="race"&&T<3.2));   /* brief 91 round 2: the big dust pool of the Fire TV tier is for the revs and the first 3 s only */
     // [hook:motion]
