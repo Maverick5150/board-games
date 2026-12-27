@@ -1619,7 +1619,7 @@ function riders3D(){
   ui.trk3=key;
   var c=G.cal[Math.min(G.ri,G.cal.length-1)], red=redId();
   var o={series:G.series,year:G.year,round:c.n||(G.ri+1),cal:c,len:rc.o.len,lapT:rc.tm.p||realLap(),night:night3D(),season:function(){ return G; },
-    riders:rc.r.map(function(p,s){ var R=G.riders[seatId(s)], m=A.mk(R.bike); return {s:s,color:m[0],accent:m[0]==="#f2f4f8"?"#183a8c":(m[1]==="#0b0a12"?"#16161c":"#f2f2f6"),num:R.plate,name:R.name,red:R.id===red,me:R.kind==="human"}; })};
+    riders:rc.r.map(function(p,s){ var R=G.riders[seatId(s)], m=A.mk(R.bike); return {s:s,color:m[0],accent:m[0]==="#f2f4f8"?"#183a8c":(m[1]==="#0b0a12"?"#16161c":"#f2f2f6"),num:R.plate,name:R.name,dev:MX.Season.styDev(G,R.name),red:R.id===red,me:R.kind==="human"}; })};
   if(TRK&&!(beatRace()&&rc.phase!=="gate"&&ui.bRan===rc)) TRK.setLive(false);   /* (mxbeat: once its clock has run on screen after the drop a beat race never waits) the view's build takes a few tasks and its warm a few seconds: the race clock waits (trackShow starts it again once the picture is ready) */
   /* the world first, over several short tasks (V3.prepareWorld: the course, the stadium, the track; nothing when this layout is built already), then the riders in one task */
   var my=gen, tok=v3prep={k:key};
@@ -3245,7 +3245,7 @@ $("fanBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return;
 var RV=MX.Rivals||null;
 function rvOn(){ return !!(RV&&G&&RV.on(G)); }
 function rvHas(id){ return rvOn()?RV.of(G,id,1)[0]||null:null; }
-function rvAttr(id){ return rvHas(id)?' data-rider="'+esc(id)+'"':""; }
+function rvAttr(id){ return rvOn()?' data-rider="'+esc(id)+'"':""; }   /* (number 19: every rider has a card now, with or without a rival) */
 /* a person's biggest rival, marked in the standings as he is in the timing of a race */
 function rvTag(id){ if(!rvOn()||isHumanId(id)) return ""; return G.humans.some(function(h){ var P=RV.of(G,h,1)[0]; return !!P&&(P.a===id||P.b===id); })?'<span class="mx-rvt">'+(onTV()||G.humans.length>1?"rival":"your rival")+"</span>":""; }
 /* the pairs a screen shows: the people's own first, then the hottest */
@@ -3266,14 +3266,21 @@ function rivCal(){ var c=$("calList"), rl=$("rivList"); if(!c) return; if(!onTV(
   function fit(){ var g=c.children.length>1?c.children[1].offsetTop-c.children[0].offsetTop:nx.offsetHeight; return g>0?Math.max(1,Math.floor((c.clientHeight+g-nx.offsetHeight+1)/g)):1; }
   var n=fit(); while(n<Math.min(5,c.children.length)&&rl&&rl.children.length>1){ rl.removeChild(rl.lastElementChild); n=fit(); }   /* (five rounds stay in sight: one rivalry less when there is no room; its card opens all of them) */
   var f=Math.max(0,Math.min(k-Math.floor((n-1)/2),c.children.length-n)); var g1=c.children.length>1?c.children[1].offsetTop-c.children[0].offsetTop:0; if(g1>0) c.style.maxHeight=(n*g1)+"px";   /* (whole rows only) */ c.scrollTop=Math.max(0,c.children[f].offsetTop-c.children[0].offsetTop); }
+/* number 19: how he rides (styles.js): five bars and one sentence; the same words on the Party TV and the phones */
+function styCard(R){
+  var Y=MX.Styles; if(!Y) return ""; var c=Y.card(R.name,MX.Season.styDev(G,R.name),G.year);
+  return '<div class="mx-sty"><ul class="mx-sty__b">'+c.bars.map(function(b){ return '<li><span>'+esc(b[0])+'</span><span class="mx-sty__t" role="img" aria-label="'+esc(b[0])+' '+b[1]+' of 100"><i style="width:'+Math.max(4,b[1])+'%"></i></span></li>'; }).join("")+'</ul><p class="mx-line">'+esc(c.line)+'</p></div>';
+}
 /* every rivalry, or one rider's card (his place, his points and his rivals) */
 function openRivals(id){
   if(!rvOn()) return; var R=id?G.riders[id]:null, L=id?RV.of(G,id):rvList(0), tv=onTV();   /* (all of them, as many as the button says) */
   var st=R?S.standings(G).filter(function(x){ return x.id===id; })[0]:null, sub=R?[R.bike,st?ord(st.place)+" with "+plural(st.pts,"point"):"",st&&st.wins?plural(st.wins,"win"):""].filter(Boolean).join(" · "):"Two riders who keep meeting on the track. The game makes it all up from what happened in its own races.";
-  $("rivSheet").innerHTML=sheetHead(G.year+" "+LONG[G.series]+(R?" · rider card":""),"rivTitle",R?"#"+R.plate+" "+R.name:"Rivalries",sub)+
-    (L.length?'<ol class="mx-rv'+(L.length===1?" is-one":"")+'">'+L.map(function(P){ return rvRow(P,{all:true,id:id,foc:tv}); }).join("")+"</ol>":'<p class="mx-line">No rival yet.</p>')+
+  $("rivSheet").innerHTML=(R&&MX.RCard?'<div class="bg-sheet__grip" aria-hidden="true"></div><h2 class="bg-sheet__title" id="rivTitle" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">#'+esc(R.plate)+" "+esc(R.name)+"</h2>":sheetHead(G.year+" "+LONG[G.series]+(R?" · rider card":""),"rivTitle",R?"#"+R.plate+" "+R.name:"Rivalries",sub))+
+    (R?'<div id="rcMount"></div>':"")+(R&&L.length?'<h3 class="mx-duels">The duels</h3>':"")+
+    (L.length?'<ol class="mx-rv'+(L.length===1?" is-one":"")+'">'+L.map(function(P){ return rvRow(P,{all:true,id:id,foc:tv}); }).join("")+"</ol>":(R&&MX.RCard?"":'<p class="mx-line">No rival yet.</p>'))+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="rivClose" type="button">Close</button></div>';
   sheetOpen($("rivBox"),{focus:"#rivClose"});
+  if(R&&MX.RCard&&$("rcMount")){ var cm=A.mk(R.bike); MX.RCard.mount($("rcMount"),{name:R.name,num:R.plate,color:cm[0],accent:cm[0]==="#f2f4f8"?"#183a8c":(cm[1]==="#0b0a12"?"#16161c":"#f2f2f6"),bike:R.bike,year:G.year,dev:MX.Season.styDev(G,R.name),sub:sub.replace(R.bike,"").replace(/^[\s·]+/,""),form:MX.RCard.formOf(G,R.id)}); }   /* number 19: his picture, five bars, a sentence, his form */
   $("rivClose").addEventListener("click",function(){ sheetClose($("rivBox")); });
 }
 $("rivBtn").addEventListener("click",function(){ if(!G||busy||sheetUp()) return; openRivals(null); });
@@ -3429,7 +3436,7 @@ Sound.mountButton();
 /* [bcast] the CEO's picks when the package is on (mxmusic.js), else today's synthesized playlist */ if(BCM) bcSync(); else Sound.music(GAME); /* [/bcast] */
 deviceCopy(); drawSetup(); saveBar.refresh(); showSetup(true); contOffer();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(function(){}); }
-window.__mxwar={get G(){ return G; },get booth(){ return BOOTH; },get v3(){ return V3; },get v3state(){ return v3state; },use3D:function(){ return use3D(); },race3D:function(){ return race3D(); },hold3D:function(){ return hold3D(); },gfx:gfx,setGfx:setGfx,camNext:camNext,rows:function(){ return liveRows(); },drawTower:drawTower,toSeason:function(){ ui.rc=null; setView("season"); drive(); },cfg:cfg,ui:ui,drive:drive,act:act,simNow:simNow,enterRace:enterRace,startSeason:startSeason,loadSeason:loadSeason,
+window.__mxwar={card:function(id){ openRivals(id); },get G(){ return G; },get booth(){ return BOOTH; },get v3(){ return V3; },get v3state(){ return v3state; },use3D:function(){ return use3D(); },race3D:function(){ return race3D(); },hold3D:function(){ return hold3D(); },gfx:gfx,setGfx:setGfx,camNext:camNext,rows:function(){ return liveRows(); },drawTower:drawTower,toSeason:function(){ ui.rc=null; setView("season"); drive(); },cfg:cfg,ui:ui,drive:drive,act:act,simNow:simNow,enterRace:enterRace,startSeason:startSeason,loadSeason:loadSeason,
   handRes:function(x,live){ handResShow(x||{rc:ui.rc,me:-1},!!live); },handResHide:handResHide,
   state:function(){ return {busy:busy,gen:gen,view:ui.view,intent:intent,phase:ui.rc?ui.rc.phase:null,battle:ui.rc?ui.rc.battle:null,over:G?G.over:null,finished:ui.finished,winShown:ui.winShown}; }};
 })();

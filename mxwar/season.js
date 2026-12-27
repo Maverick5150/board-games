@@ -53,7 +53,8 @@ function defaultOpts(){
     quali:"on",          // on | off: qualifying before every round (quali.js); no key (a season saved before) = off
     fantasy:"on",        // on | off: everybody picks the top five (fantasy.js; needs quali on); no key = off
     one:null,            // number 36: the number of the one round that is raced alone (a single race); null = the whole season
-    rivals:"on"          // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
+    rivals:"on",         // on | off: rivalries between two riders, made up from what happens in the races (rivals.js); no key = off
+    rstyle:"on"          // on | off: number 19: how he rides tilts his racecraft a little (racecraft.js); no key (a season saved before) = off
   };
 }
 function normalize(o){
@@ -68,7 +69,7 @@ function normalize(o){
   d.nonTitle=d.nonTitle!==false;
   d.skill=["easy","normal","hard"].indexOf(d.skill)>=0?d.skill:"normal";
   d.one=d.one!=null&&+d.one>=1?Math.floor(+d.one):null;
-  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on";
+  d.quali=d.quali==="off"||d.quali===false?"off":"on"; d.fantasy=d.fantasy==="off"||d.fantasy===false?"off":"on"; d.rivals=d.rivals==="off"||d.rivals===false?"off":"on"; d.rstyle=d.rstyle==="off"||d.rstyle===false?"off":"on";   /* number 19: how he rides tilts the head of a rider in a NEW season (racecraft.js tilt); a season saved before has no key */
   return d;
 }
 
@@ -461,11 +462,28 @@ function endRace(G){
   ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null});
   var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
   if(MX.Craft) try{ MX.Craft.after(G,R); }catch(x){}   /* number 39: what he remembers of it */
+  try{ styAfter(G,R); }catch(x){}   /* number 19: how he rides develops (view only) */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));
   return ev;
 }
+/* number 19 (brief 95, the CEO: "each rider must have their own way of racing and that can develop as the season progresses"): HOW HE RIDES, drawn (r3d-style.js), changes in small steps from what happened to him. VIEW ONLY: no model number, lap time or result reads it.
+   G.sty[name] = six steps [aggression, smoothness, corners, whoops, jump boldness, fitness] added to his traits, at most +-0.15 each (r3d-style.js clamps); after a race: a win and a result better than his rating raise his aggression, corners and boldness, a worse one lowers them,
+   a hard fall makes him careful for a race or two (aggression and boldness down, smoothness up; every step also fades 7% a race, so a small thing is forgotten), long races build fitness; a man in his first four races learns 1.6 times as fast.
+   Next season each man starts half way back to his beginning (nextSeason). Old saves have no G.sty: they start from the traits as they are. */
+function styAfter(G,R){
+  var order=R&&R.res; if(!order||!order.length||!G.riders) return; var S=G.sty||(G.sty={}), n=order.length, tm=R.tm, rated={}, ex={};
+  order.forEach(function(id){ rated[id]=ratingOf(G,id); }); order.slice().sort(function(a,b){ return (rated[b]-rated[a])||(a<b?-1:1); }).forEach(function(id,i){ ex[id]=i; });
+  var long=(R.o&&R.o.len||0)>=8?0.008:0.003;
+  order.forEach(function(id,p){ var Rd=G.riders[id]; if(!Rd||!Rd.name) return; var d=S[Rd.name]; if(!d) d=S[Rd.name]=[0,0,0,0,0,0];
+    var seat=-1; for(var q=0;q<R.r.length;q++) if(R.r[q].id===id){ seat=q; break; }
+    var Rm=tm&&tm.r&&seat>=0?tm.r[seat]:null, hard=!!(Rm&&((Rm.dnf&&Rm.dnf.why==="crash")||(Rm.hold&&tm.P&&tm.P.FH&&Rm.hold.some(function(h){ return h[1]-h[0]>1000*tm.P.FH[2]; })))),
+        e=n>1?(ex[id]-p)/(n-1):0, st=G.st&&G.st[id], k=st&&st.races<=4?1.6:1, w=p===0?1:0;
+    for(var i=0;i<6;i++) d[i]*=0.93;
+    d[0]+=k*(0.012*e+0.015*w-(hard?0.02:0)); d[1]+=k*(hard?0.012:-0.003*Math.max(e,0)); d[2]+=k*0.006*e; d[4]+=k*(0.010*e-(hard?0.02:0)+0.006*w); d[5]+=k*long*(0.5+0.5*e);
+    for(i=0;i<6;i++) d[i]=Math.round(Math.max(-0.15,Math.min(0.15,d[i]))*10000)/10000; }); }
+function styDev(G,name){ var d=G&&G.sty&&name?G.sty[name]:null; return d||null; }
 function endRound(G){
   var RG=G.round, cal=G.cal[G.ri], sc=Round.score(RG,cal.title), ev=[], id;
   if(cal.mult>1) for(id in sc.pts) sc.pts[id]*=cal.mult;   // SMX: Playoff 2 pays double, the Final triple
@@ -636,6 +654,7 @@ function nextSeason(G,D2,index,o){
   var o2=clone(o||G.o); o2.one=null;   /* (the next season of a season is a whole season: the Menu's One race switch, left on, is not a rule of it) */
   var G2=newSeason(D2c,index,gateStart(o2),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
   if(hl.length>MAXH) addHumans(G2,hl.slice(MAXH));
+  if(G.sty){ G2.sty={}; for(var sn in G.sty) G2.sty[sn]=G.sty[sn].map(function(x){ return Math.round(x*5000)/10000; }); }   /* (number 19: half way back to where each man began) */
   /* every person keeps his own number (it comes back when he loses #1) and his seasons, titles and wins */
   var people={}, lines=[];
   G.humans.forEach(function(h,k){
@@ -727,7 +746,7 @@ function check(G){
   return err;
 }
 
-MX.Season={timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
+MX.Season={styDev:styDev,styAfter:styAfter,timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
   standings:standings,rename:rename,nextSeason:nextSeason,addHumans:addHumans,nextChoices:nextChoices,nextWords:nextWords,careerLine:careerLine,carryWords:carryWords,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Season;
 })(typeof window!=="undefined"?window:globalThis);

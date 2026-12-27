@@ -198,7 +198,7 @@ export function create(host,hooks){
     // [hook:fx]
     if(FX){ if(FX.dispose) FX.dispose(); disposeTree(FX.group); scene.remove(FX.group); }
     // [/hook:fx]
-    list=o.riders.map((r,k)=>({s:r.s!=null?r.s:k,color:r.color,accent:r.accent,num:r.num,name:r.name,red:!!r.red,me:!!r.me}));
+    list=o.riders.map((r,k)=>({s:r.s!=null?r.s:k,color:r.color,accent:r.accent,num:r.num,name:r.name,dev:r.dev||null,red:!!r.red,me:!!r.me}));
     N=list.length; meSeats=list.filter(r=>r.me).map(r=>r.s); redSeat=(list.find(r=>r.red)||{s:-1}).s;
     R=createRiders(list,Object.assign({year:o.year},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
     // [hook:fx]
@@ -1273,7 +1273,7 @@ export function create(host,hooks){
     // [/hook:motion]
     st.v=r.vw; st.acc=acc; st.lat=r.lat; st.s=s; st.D=r.D; st.onStart=onStart; st.k=fr.k; st.tag=fr.tag||""; st.sand=fr.sand||0; st.gate=isGate;
     st.air=r.air; st.landed=landed; st.impact=impact; st.hAir=hAir; st.gF=gF; st.gR=gR; st.tF=tF; st.tR=tR; st.gy=gy;
-    st.compF=compF; st.compR=compR; st.spinF=r.spinF; st.spinR=r.spinR; st.stand=isGate?0:r.stand; st.dab=r.dab; st.dabH=r.dabH||0; st.kP=r.kP||0; st.gFt=r.gFt; st.lean=roll; st.gl=gl0; st.whoop=wh; st.crouch=Math.min(0.8,crouch+(r.awc||0)+(!r.air&&!isGate&&r.jN&&r.jN.A?airPre(MX.Course.wrap(C,r.jN.A.a-s-BIKE.WB/2)/Math.max(5,r.v||0),r.jN.A.b-r.jN.A.a,r.jN.A.run):0)+(!r.air&&!isGate&&!onStart?soakAt(C,s+0.08*(r.v||0),r.v||0):0)); st.rev=rv;
+    st.compF=compF; st.compR=compR; st.spinF=r.spinF; st.spinR=r.spinR; st.stand=isGate?0:r.stand; st.dab=r.dab; st.dabH=r.dabH||0; st.kP=r.kP||0; st.gFt=r.gFt; st.lean=roll; st.gl=gl0; st.whoop=wh; st.tir=mode==="race"?clamp(((r.lapN||1)-1)/Math.max(2,lenLaps)-0.45,0,0.55)/0.55:0; st.crouch=Math.min(0.8,crouch+(r.awc||0)+(!r.air&&!isGate&&r.jN&&r.jN.A?airPre(MX.Course.wrap(C,r.jN.A.a-s-BIKE.WB/2)/Math.max(5,r.v||0),r.jN.A.b-r.jN.A.a,r.jN.A.run):0)+(!r.air&&!isGate&&!onStart?soakAt(C,s+0.08*(r.v||0),r.v||0):0)); st.rev=rv;
     st.crash=null; st.body=null; st.limbs=null; st.fallen=false;
     /* brief 115: what his eyes and hands know (r3d-rider-pose.js workStep / poseRide): the change of speed a quarter of a second ahead (m/s2: the model's own schedule there, plus what this rider does
        differently from it now, held up in traffic or catching up: he shuts the gas and reaches for the lever BEFORE the bike slows, and never brakes a bike that is pulling away), the bend
@@ -1431,7 +1431,7 @@ export function create(host,hooks){
     for(let k=0;k<C.arcs.length;k++){ const q=C.arcs[k]; if(q===A) continue; const u=MX.Course.wrap(C,q.a-A.a); if(u>d-1&&u-1.4<o) o=u-1.4; } A.edge=e; return A.jl={edge:e,foot:f,room:o}; }
   /* what a rider knows when his wheels leave the lip (r3d-air.js airPick reads it once a flight): his own seed for this jump on this lap, who he is, how far up he runs, whether a man is close beside him */
   const AIRW={i:0,J:null,o:{seed:0,man:0,name:"",year:0,rank:0,lap1:false,near:0,big:true}};
-  function airCtx(){ const i=AIRW.i, r=rs[i], J=AIRW.J, o=AIRW.o, w=list[i]||{}; o.seed=MX.Course.hash(raceKey()+"|air|"+(r.seat!=null?r.seat:i)+"|"+(J.A?J.A.a:0)+"|"+(r.lapN||0)); o.name=w.name||""; o.year=lastRace&&lastRace.year||0; o.man=MX.Course.hash("man|"+(w.name||w.num||r.seat||i)); o.rank=r.cr<900&&N>1?r.cr/(N-1):0.5; o.lap1=mode==="race"&&(r.lapN||1)<=1; o.near=0;
+  function airCtx(){ const i=AIRW.i, r=rs[i], J=AIRW.J, o=AIRW.o, w=list[i]||{}; o.seed=MX.Course.hash(raceKey()+"|air|"+(r.seat!=null?r.seat:i)+"|"+(J.A?J.A.a:0)+"|"+(r.lapN||0)); o.name=w.name||""; o.dev=w.dev||null; o.year=lastRace&&lastRace.year||0; o.man=MX.Course.hash("man|"+(w.name||w.num||r.seat||i)); o.rank=r.cr<900&&N>1?r.cr/(N-1):0.5; o.lap1=mode==="race"&&(r.lapN||1)<=1; o.near=0;
     for(let k=0;k<N;k++){ const q=rs[k]; if(k===i||q.gone||q.crash) continue; const dl=(q.lat||0)-(r.lat||0); if(Math.abs((q.D||0)-(r.D||0))<3.2&&Math.abs(dl)<1.7){ o.near=dl<0?-1:1; break; } } return o; }
   function jumpHow(r,A,v,tf){
     let z=MX.Course.hash(raceKey()+"|jump|"+(r.seat!=null?r.seat:r.k)+"|"+A.a+"|"+(r.lapN||0))>>>0; const rn=()=>{ z=(Math.imul(z,1664525)+1013904223)>>>0; return ((z>>>8)&0xffff)/65536; }; rn();
