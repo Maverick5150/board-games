@@ -134,7 +134,7 @@ export function createFight(o){
   function hitOf(m,q,b,sg,fx,fz,out){
     head(q,HEAD_); shoulders(q,SH2); const rx=-fz*sg, rz=fx*sg;
     /* (the art director: the knuckles are ON the other man's cheek, jaw or brow at the hit: from the striker's shoulder to the head's real middle, 6 to 9.5 cm short of it, a hook a little round the side; the wrist is 6 cm behind the knuckles; never past the head) */
-    if(b.land===1&&q.bt){ realHead(q,HR_); shoulders(m,SH3); let ux=HR_[0]-SH3[0], uy=HR_[1]-SH3[1], uz=HR_[2]-SH3[2]; const ul=Math.hypot(ux,uy,uz)||1; ux/=ul; uy/=ul; uz/=ul; const hk=b.kind==="hook", off=hk?0.05:0.095, sd=hk?0.075:0.02;
+    if(b.land===1&&q.bt){ realHead(q,HR_); shoulders(m,SH3); let ux=HR_[0]-SH3[0], uy=HR_[1]-SH3[1], uz=HR_[2]-SH3[2]; const ul=Math.hypot(ux,uy,uz)||1; ux/=ul; uy/=ul; uz/=ul; const hk=b.kind==="hook", off=hk?0.075:0.118, sd=hk?0.075:0.02;
       out[0]=HR_[0]-ux*(off+0.06)+rx*sd; out[1]=HR_[1]-uy*(off+0.06)-(b.kind==="over"?0:0.01); out[2]=HR_[2]-uz*(off+0.06)+rz*sd; return out; }
     if(b.land===1){ out[0]=HEAD_[0]-fx*0.10+rx*(b.kind==="hook"?0.11:0.02); out[1]=HEAD_[1]+(b.kind==="down"?0.03:0.0); out[2]=HEAD_[2]-fz*0.10+rz*(b.kind==="hook"?0.11:0.02); }
     else if(b.land===2){ out[0]=SH2[0]-fx*0.20+rx*0.08; out[1]=SH2[1]-0.40; out[2]=SH2[2]-fz*0.20+rz*0.08; }
@@ -163,7 +163,8 @@ export function createFight(o){
         else { loc(m,0.30,-0.22,-0.18,TMP); setHand(m,0,TMP[0],TMP[1],TMP[2],14); if(u<tr-0.10) loc(m,0.20,0.55,0.0,TMP); else loc(m,0.35,0.70,-0.20,TMP); setHand(m,1,TMP[0],TMP[1],TMP[2],u<tr-0.10?18:40); }
         L=R=true; } }
     /* ---- the blows: wind-up, strike, follow-through, back to the guard ---- */
-    if(!(L&&R)) for(let n=0;n<PL.blows.length;n++){ const b=PL.blows[n]; if(b.who!==r) continue; const sl=strikeLen(b), u=T0-b.t; if(u<-(sl+0.22)||u>0.62) continue; const hand=b.hand; if(hand===0&&L||hand===1&&R) continue; const sg=hand===0?-1:1;
+    if(!(L&&R)) for(let n=0;n<PL.blows.length;n++){ const b=PL.blows[n]; if(b.who!==r) continue; const sl=strikeLen(b), u=T0-b.t; if(u<-(sl+0.22)||u>0.62) continue; const hand=b.hand; if(hand===0&&L||hand===1&&R) continue;
+      { let later=false; for(let z=n+1;z<PL.blows.length;z++){ const c=PL.blows[z]; if(c.who===r&&c.hand===hand&&T0>=c.t-strikeLen(c)-0.22){ later=true; break; } } if(later) continue; }   /* (the art director: the NEXT blow of the same hand owns the arm from its wind-up on; before this only the first punch of a run was ever struck) */ const sg=hand===0?-1:1;
       cockOf(m,b,sg,TMP); hitOf(m,q,b,sg,fx,fz,TM2);
       if(u<-sl){ setHand(m,hand,TMP[0],TMP[1],TMP[2],22); }
       else if(u<=0){ const s=sst(-sl,0,u), up=b.kind==="over"?0.20*Math.sin(PI*s):0, lat=b.kind==="hook"?0.22*Math.sin(PI*s):0; setHand(m,hand,lerp(TMP[0],TM2[0],s)+(-fz)*sg*lat,lerp(TMP[1],TM2[1],s)+up,lerp(TMP[2],TM2[2],s)+fx*sg*lat,70); }
@@ -183,7 +184,7 @@ export function createFight(o){
     if(T0>=PL.tSep-0.3&&!L){ loc(m,-0.16,-0.30,-0.50,TMP); setHand(m,0,TMP[0],TMP[1],TMP[2],10); L=true; }
     if(T0>=S.tW+1.0&&!R){ loc(m,-0.14,0.30,-0.50,TMP); setHand(m,1,TMP[0],TMP[1],TMP[2],10); R=true; }
     /* ---- everything else: in the fight both fists are up by the chin (lower as the arms tire); open hands before it starts, hanging after the walk ---- */
-    const fgt=sst(PL.ta,PL.ta+0.5,T0)*(1-sst(PL.tSep-0.4,PL.tSep+0.2,T0));
+    const fgt=sst(PL.ta,PL.ta+0.5,T0)*(1-sst(PL.tSep-0.4,PL.tSep+0.2,T0)); m.fg=fgt;
     if(!L){ if(T0<1.2||walk>0.5&&T0<PL.ta){ loc(m,0.05,-0.30,-0.46,TMP); } else if(fgt>0.5){ loc(m,0.30,-0.17,0.0-0.12*tir,TMP); } else loc(m,0.30,-0.22,-0.18,TMP); setHand(m,0,TMP[0],TMP[1],TMP[2],fgt>0.5?14:9); }
     if(!R){ if(T0<1.2||walk>0.5&&T0<PL.ta) loc(m,0.05,0.30,-0.46,TMP); else if(fgt>0.5) loc(m,0.30,0.17,0.02-0.12*tir,TMP); else loc(m,0.28,0.22,-0.18,TMP); setHand(m,1,TMP[0],TMP[1],TMP[2],fgt>0.5?14:9); }
     void dt; void ro; }
@@ -239,7 +240,7 @@ export function createFight(o){
     shoulders(m,SC);
     for(let hn=0;hn<2;hn++){ const H=m.hand[hn], sg=hn?1:-1, o=12+hn*3; A[o]=H.x[0]; A[o+1]=H.x[1]; A[o+2]=H.x[2];
       /* the elbow points out and down, and back */ const fx=Math.cos(m.hc), fz=Math.sin(m.hc); const ox=-fz*sg, oz=fx*sg; A[18+hn*3]=ox*0.85-fx*0.30; A[19+hn*3]=-0.62; A[20+hn*3]=oz*0.85-fz*0.30;
-      /* the hand: the fingers go along the arm */ let ex=H.x[0]-SC[0], ey=H.x[1]-SC[1], ez=H.x[2]-SC[2]; const el=Math.hypot(ex,ey,ez)||1; A[24+hn*3]=ex/el*0.6; A[25+hn*3]=ey/el*0.6-0.5; A[26+hn*3]=ez/el*0.6; }
+      /* the hand: the fingers go along the arm */ let ex=H.x[0]-SC[0], ey=H.x[1]-SC[1], ez=H.x[2]-SC[2]; const el=Math.hypot(ex,ey,ez)||1; A[24+hn*3]=ex/el*0.6; A[25+hn*3]=ey/el*0.6-0.5*(1-(m.fg||0)); A[26+hn*3]=ez/el*0.6;   /* (in the fight the hand lies along the arm: a straight wrist) */ }
     t=T; body(m.P,m.J,t); m.bt=1; }
 
   /* ---------------- the security and the marshal ---------------- */

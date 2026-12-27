@@ -1733,6 +1733,7 @@ export function createCams(VIEW){
   function replayStart(o){
     const A=o.A;
     if(RP||!A||!A.ok||!VIEW.R||!VIEW.rs.length||VIEW.mode!=="race"||motion()==="off") return false;
+    if(VIEW.fight&&VIEW.fight.on){ const pl=VIEW.fight.plan(); if(pl&&VIEW.fight.T>=Math.min(pl.helmT[0],pl.helmT[1])-0.5) return false; }   /* (the fight owns the picture from half a second before the first helmet) */
     if(typeof document!=="undefined"&&document.hidden) return false;
     if(!REC||REC.R!==VIEW.R||!REC.Q.length||!VIEW.rs[A.a]) return false;
     const Q=REC.Q, ev=A.ev, ts=PL.t0+LK[0].k0/PHZ, te=PL.t0+LK[0].k1/PHZ; if(Q[0].T>ts+0.25) return false;   /* (the ring has let its first frames go meanwhile) */
