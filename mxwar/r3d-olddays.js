@@ -12,6 +12,7 @@
      linkages that made 10 to 12 inches of travel (Honda Pro-Link, Suzuki Full Floater, Kawasaki Uni-Trak, Yamaha Monocross) arrived in 1981-82; water cooling spread through 1983 to 1986; rear disc brakes 1984-86; open-face helmets with a peak
      and a mouth guard were the rule until about 1980 (full-face chin bars after); supercross: 1974 the Los Angeles Coliseum, 1975-76 the Astrodome and Daytona, the Kingdome from 1976, the first triples in the late eighties; video boards in the stadiums in the middle nineties.
    Pure data and small functions: no THREE import here (the geometry builders get THREE from their caller). */
+import {bikeTag} from "./r3d-era-bike.js";   /* the whole bike of its time (1974 to 2009): its shape's name for the geometry caches */
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
 const TAB={};
 /* the facts of a year: the table walks in steps so that two neighbouring years never look the same, and nothing is a switch on one day of the year */
@@ -46,7 +47,7 @@ let CUR=NOW;
 export const OLD={
   set(year){ CUR=era(year); return OLD.tag(); },
   cur(){ return CUR; },
-  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n"):""; },
+  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n")+bikeTag(CUR.year):bikeTag(CUR.year); },
   era:era
 };
 
@@ -125,7 +126,7 @@ export function place(year){ const E=era(year); return {wall:E.wall,bales:E.bale
 /* the ad boards of the old seasons, drawn over the modern strip (8 panels of PW x PH): painted plywood in dull flat colours with one plain word each, a rope-and-stake look in the first years; fewer words the earlier the year (era().banner) */
 export function boards(x,PW,PH,year,R){
   const E=era(year), W=PW*8, cols=[["#d9d2bd","#2a2a26"],["#7d1f1c","#e8e0cc"],["#1d2c4a","#e6dcc0"],["#4b5b3a","#ece6d2"],["#c9b27a","#2b2418"],["#2b2b2b","#d8d0b8"],["#a8452a","#efe6cf"],["#cfc8b4","#7a1d1d"]],
-    wd=["RACING","SUPERCROSS","MOTOCROSS","RACE DAY","PITS","MOTO-X","FULL SEND","SUPERCROSS"], blank=Math.round((1-E.banner)*8*0.9);
+    wd=["MX RACING","SUPERCROSS","MOTOCROSS","RACE DAY","PITS","MAIN EVENT","FULL SEND","SUPERCROSS"], blank=Math.round((1-E.banner)*8*0.9);
   x.save(); x.setTransform(1,0,0,1,0,0);
   for(let k=0;k<8;k++){ const c=cols[(k*3+year)%8], x0=k*PW, plain=((k*5+year)%8)<blank;
     x.fillStyle=plain?"#b9ae93":c[0]; x.fillRect(x0,0,PW,PH);

@@ -24,7 +24,7 @@ const rng=s=>()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Ma
 export function hash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; h^=h>>>13; h=Math.imul(h,1540483477)>>>0; return (h^h>>>15)>>>0; }
 
 /* ---------------- a pen that writes weights: canvas A keeps colours 1, 2, 3 in r, g, b; canvas B the white in r ---------------- */
-function Pen(W,H,S){
+export function Pen(W,H,S){   /* (exported: the printed graphics of the older bikes, r3d-era-livery.js) */
   const mk=()=>{ const c=canvas(W*S,H*S), x=c.getContext("2d",{willReadFrequently:true}); x.fillStyle="#000"; x.fillRect(0,0,c.width,c.height); x.lineJoin="round"; x.lineCap="butt"; return x; };
   this.x=[mk(),mk()]; this.S=S; this.W=W; this.H=H; this.perm=[0,1,2];
 }
@@ -261,7 +261,7 @@ const TEAM={"#d62828":[["#d3131f","#f3f4f6","#14151a"],["#f3f4f6","#d3131f","#14
   "#1b1b1e":[["#111317","#f3f4f6","#e3ea1c"],["#f3f4f6","#111317","#e3ea1c"],["#111317","#e3ea1c","#f3f4f6"]],"#c3102a":[["#c3102a","#f3f4f6","#152a5a"],["#f3f4f6","#c3102a","#152a5a"],["#152a5a","#f3f4f6","#c3102a"]]};
 const teamPal=(T,q)=>{ const a=TEAM[T]; if(a) return a[q%a.length]; const lt=lum(L(T)); if(lt>0.6) return [["#f0f1f4","#15233f","#ffc21a"],["#15233f","#f0f1f4","#ffc21a"]][q%2]; if(lt<0.03) return ["#15161b","#eceef1","#d9202c"]; return [["#f0f1f4",T,"#13151b"],["#13151b",T,"#f0f1f4"],[T,"#f0f1f4","#13151b"],["#111c38",T,"#f0f1f4"]][q%4]; };
 export function gearSet(list,year){
-  const era=eraOf(year), by={}; list.forEach(R=>{ (by[R.color]=by[R.color]||[]).push(R); });
+  const era=eraOf(year), by={}; list.forEach(R=>{ const k=R.base||R.color; (by[k]=by[k]||[]).push(R); });
   const team=new Set(); Object.keys(by).forEach(k=>{ const a=by[k].slice().sort((p,q)=>(parseInt(p.num,10)||999)-(parseInt(q.num,10)||999)); if(a.length>=3&&(parseInt(a[0].num,10)||999)<100) a.slice(0,a.length>=7?3:2).forEach(R=>{ if((parseInt(R.num,10)||999)<100) team.add(R); }); });
   return list.map(R=>{ const own=hash((R.name||R.s)+"|"+R.num), h=hash((R.name||R.s)+"|"+R.num+"|"+year), nu=parseInt(R.num,10)||999, fac=team.has(R)||nu<100||((h>>>21)&1)===0; let lay=h%12, pal;
     if(fac) pal=teamPal(R.color,(h>>>8)&255); else { const P=[PAL_OLD,PAL_LOUD,PAL_NEW][era]; pal=P[(h>>>8)%P.length]; }
