@@ -188,12 +188,12 @@ mxPo=smoothstep(0.1,0.9,mxUse)*uRt.w;   /* (the groomed dirt has hardly a track 
 #endif
 float mxSl=vDir.z*8.0, mxBr=smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+vTm.x*0.07))+sin(vTm.x*0.19-mxSl*0.9)), mxTw=uTile.w*mix(0.62,1.0,mxBr);
 #ifdef MX_RUT
-mxTw*=mix(0.30,1.0,smoothstep(0.0,0.45,mxUse));
+mxTw*=mix(0.62,1.0,smoothstep(0.0,0.45,mxUse));
 #endif   /* (the tracks are not equally fresh everywhere: no even wood grain) */
 float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*mxTw;
 float mxCl=mxC.r*2.0; mxCl*=mix(1.0,sqrt(mxCl),0.75);
 float mxMc=sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)), mxMd=sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11));   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
-float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK); mxLu*=1.0+0.17*mxMd;
+float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),1.0,mxK); mxLu*=1.0+0.17*mxMd;   /* (the look target: the loose tile's tone is used once, not squared: no light flakes) */
 float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
 float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);   /* (rain: puddles lie in the hollows of the relief and of the crumbs, and mirror the sky and the lamps) */
 float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*mxMc+uWetK.x+mxPud,0.0,1.0);
@@ -206,7 +206,7 @@ mxLu=mix(mxLu,1.0,0.35*(1.0-mxK))*(1.0+0.20*mxBl)*(1.0-0.26*mxG); mxWet=clamp(mx
 `;
 const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.30,1.7)*(1.0-0.30*smoothstep(0.35,1.0,mxWet))*(1.0-0.42*mxPud)*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));
 #ifdef MX_RUT
-diffuseColor.rgb*=mix(vec3(1.0),vec3(0.74,0.82,1.04),clamp(mxPo*(1.0-mxLp)*uRt.z,0.0,1.0))*mix(vec3(1.0),vec3(1.30,1.16,0.92),mxLp*0.8*uRt.z)*mix(vec3(1.0),vec3(0.90,0.82,0.74),mxDp*0.6*uRt.z);   /* blue-black polish on the used line, dry pale loose dirt on the lips, a damp warm dark trench floor */
+diffuseColor.rgb*=mix(vec3(1.0),vec3(0.80,0.77,0.74),clamp(mxPo*(1.0-mxLp)*uRt.z,0.0,1.0))*mix(vec3(1.0),vec3(1.30,1.16,0.92),mxLp*0.8*uRt.z)*mix(vec3(1.0),vec3(0.90,0.82,0.74),mxDp*0.6*uRt.z);   /* blue-black polish on the used line, dry pale loose dirt on the lips, a damp warm dark trench floor */
 #endif
 `;
 const GL_NORMAL=`vec3 mxNg=normal;
