@@ -187,8 +187,11 @@ const AP_FS_BUMP=`
   float f1=mix(sin(a1),sin(a1+tph),mv);
   float f2=mix(sin(a2),sin(a2-tph*1.3),mv);
   float cloth=(part<1.5||(part>2.5&&part<3.5))?1.0:0.0;
-  float amp=0.0068*cloth*(part<0.5?(1.0+1.2*(1.0-smoothstep(0.0,0.22,q.y))):1.0)*(1.0+0.45*wnd*loose);
-  float h=amp*(0.62*f1+0.38*f2);
+  float a3=dot(q,vec3(4.0,12.0,-6.0))+1.9*sin(dot(q,vec3(9.0,3.0,11.0))+vApI.w*0.7), f3=mix(sin(a3),sin(a3+tph*0.6),mv*0.7);   /* rider close-up: a slow, deep fold family over the two fine ones: the cloth hangs in real folds, not a ripple */
+  float bend=clamp(vApD,0.0,1.2)*(part<2.5?1.0:0.6);
+  float amp=0.0100*cloth*(part<0.5?(1.0+1.2*(1.0-smoothstep(0.0,0.22,q.y))):1.0)*(1.0+0.45*wnd*loose)*(1.0+0.5*bend);
+  float h=amp*(0.50*f1+0.28*f2+0.46*f3);
+  diffuseColor.rgb*=1.0+cloth*(0.22*(h/0.0100)+0.0)*(1.0-0.5*step(0.5,part));   /* the cavities of the folds are darker, the ridges catch more: contrast the lights alone do not give */
   vec3 sp=-vViewPosition; vec3 dX=dFdx(sp), dY=dFdy(sp); vec3 R1=cross(dY,normal), R2=cross(normal,dX);
   float det=dot(dX,R1)*faceDirection; vec3 grad=sign(det)*(dFdx(h)*R1+dFdy(h)*R2);
   vec3 nb=abs(det)*normal-grad; float nl=length(nb); if(nl>1e-12) normal=nb/nl;   /* (never normalize a zero vector: a grazing pixel gave NaN) */
