@@ -21,7 +21,7 @@ import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,canvas,rngf,getAniso} from "./r3d-u
 import {WIND,GLSL_WIND,windKnock} from "./r3d-props.js";   /* brief 93: the wind, the gusts of the pack, the knocks */
 import {exitPlan,laneParts} from "./r3d-exitgate.js";   /* number 13: the lane the riders leave by */
 import {soilTiles} from "./r3d-track.js";   /* number 30 D: the same loose dirt beside the track as on its edge */
-import {place as placeMarks,paint as paintMarks} from "./r3d-marks.js";   /* number 29: what stands at a real place */
+import {place as placeMarks,paint as paintMarks,trackTone} from "./r3d-marks.js";   /* number 29: what stands at a real place */
 import {pitches,campSteps,campers} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
@@ -44,6 +44,7 @@ export function photo(file,onload){
 export function dress(C,look){
   const vl=MXG.Venues.look(look.venue,look.city,look.state), V=vl.row;
   look.vl=vl; look.trk=[V.d[0],V.d[1],V.d[2],"#"+new THREE.Color(V.d[2]).multiplyScalar(0.42).getHexString()];
+  look.trk=trackTone(vl.key,look.year||0,look.trk)||look.trk;   /* (number 29: a place's own dirt) */
   look.worn=mixc(sat(lin(V.d[0]),0.85),lin(V.g[1]),0.16);   /* the worn ground along the fences: the dirt's dry tone, a little of the grass */
   look.edge=mul(mixc(lin(V.d[1]),lin(V.d[0]),0.50),0.96); look.bare=mul(look.edge,1/0.6);   /* (number 30 D: r3d-track.js lets its shoulders run out in look.bare x 0.6: that is look.edge, the very dirt the land carries on with: no edge of a polygon shows) */
   return vl; }
