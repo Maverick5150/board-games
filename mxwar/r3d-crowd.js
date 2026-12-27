@@ -17,7 +17,7 @@ import {photo} from "./r3d-outdoor.js";
 
 export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wide, a row every 0.85 m up the slope, 44 aisles of 0.66 m round the bowl */
 /* the sixteen (fix39/stand/mk-stand.js writes these numbers): how high the chin is above the step, sitting (hands on the knees, busy) and standing (watching, arms up); hw 0 = hair, else a cap or a hat; curly hair */
-const PPL=/*[people]*/{sit:[[1.187,1.191],[1.066,1.14],[1.165,1.166],[1.092,1.118],[1.216,1.221],[1.072,1.148],[1.15,1.155],[1.138,1.162],[1.136,1.14],[1.056,1.129],[1.198,1.202],[1.078,1.104],[1.172,1.173],[1.104,1.184],[0.948,0.951],[0.9,0.917]],up:[[1.577,1.576],[1.456,1.455],[1.525,1.525],[1.404,1.403],[1.646,1.646],[1.473,1.473],[1.49,1.49],[1.516,1.516],[1.456,1.455],[1.43,1.429],[1.603,1.602],[1.369,1.369],[1.542,1.542],[1.56,1.559],[1.051,1.051],[0.967,0.967]],hw:[1,0,0,2,0,0,0,1,2,2,1,0,1,0,1,0],curly:[0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0],kid:[14,15]}/*[/people]*/;
+const PPL=/*[people]*/{sit:[[1.017,1.017],[1.007,1.007],[1.05,1.05],[1.067,1.067],[1.114,1.114],[1.114,1.114],[1.058,1.058],[1.105,1.105],[1.12,1.12],[1.048,1.048],[1.028,1.028],[1.052,1.052],[1.081,1.081],[0.992,0.992],[0.889,0.889],[0.869,0.869]],up:[[1.41,1.41],[1.392,1.392],[1.468,1.468],[1.498,1.498],[1.581,1.581],[1.58,1.58],[1.481,1.481],[1.566,1.566],[1.592,1.592],[1.464,1.464],[1.429,1.429],[1.471,1.471],[1.523,1.523],[1.366,1.366],[1.194,1.194],[1.159,1.159]],hw:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],curly:[1,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0],kid:[14,15]}/*[/people]*/;
 /* what a crowd wears on a night at the races (linear light; the last number = how often): mostly dark, denim, grey and white; the bright ones are rare and washed out (stand/pack.js colours the far rows from the same list) */
 const PAL={
   shirt:[[.012,.012,.014,13],[.030,.031,.035,11],[.019,.024,.051,9],[.086,.088,.094,8],[.231,.235,.239,8],[.481,.477,.460,8],[.552,.559,.566,4],[.282,.037,.035,6],[.129,.020,.023,4],[.041,.085,.233,5],[.103,.159,.271,5],[.044,.068,.048,4],[.090,.094,.054,3],[.390,.143,.053,2],[.430,.311,.107,2],[.188,.132,.084,5],[.102,.062,.041,3],[.382,.190,.206,2],[.049,.145,.145,1],[.111,.055,.159,1]],
@@ -93,10 +93,10 @@ export function seatCards(o){
   const quad=new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3), qi=new THREE.BufferAttribute(new Uint16Array([0,1,2,0,2,3]),1);
   const geo=(P,D)=>{ const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",quad); g.setIndex(qi); g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); g.setAttribute("aD",new THREE.InstancedBufferAttribute(new Float32Array(D),4)); g.instanceCount=P.length/4;
     const c=new THREE.Vector3(), b=new THREE.Box3(); for(let i=0;i<P.length;i+=4) b.expandByPoint(c.set(P[i],P[i+1]+1,P[i+2])); g.boundingSphere=b.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=2.5; g.boundingBox=b; return g; };
-  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-"+(o.hi?"hi":"lo")+".webp")},uMs:{value:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uBlur:LENS.blur});
+  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-"+(o.hi?"hi":"lo")+".webp")},uMs:{value:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur});
   const F2=a=>"vec2["+a.length+"]("+a.map(q=>"vec2("+q[0].toFixed(3)+","+q[1].toFixed(3)+")").join(",")+")";
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,   /* (the alpha only sets the coverage: smooth edges on the Fire TV's multisampled canvas) */
-    vertexShader:`attribute vec4 aP; attribute vec4 aD; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC;
+    vertexShader:`attribute vec4 aP; attribute vec4 aD; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC; uniform float uFlash; flat varying float vFl;
 varying vec2 vUv; varying vec2 vQ; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
 #include <common>
 #include <fog_pars_vertex>
@@ -124,16 +124,18 @@ void main(){ int k=int(aD.x+0.5), id=k&15; float r=aD.y, r1=fract(r*7.31), r2=fr
   float u=mix(position.x+0.5,0.5-position.x,flip); vUv=(o0+vec2(0.5)+vec2(u,1.0-position.y)*(wh-1.0))/vec2(1024.0,864.0);
   vec3 lt=(aD.z*${COOL}+aD.w*${WARM})*(0.74+0.46*r4)*uGainC; cS=SH[(k>>14)&31]*lt*(0.75+0.5*r2); cH=HD[(k>>7)&15]*lt; cP=PT[(k>>11)&7]*lt; cK=SK[(k>>4)&7]*lt*(0.85+0.25*r3);
   vF=vec2(mix(0.5,0.24,smoothstep(12.0,70.0,d)),back);
+  vFl=step(fract(uT*0.04+r3*23.0),0.0055)*step(fract(r*3.7+0.3),0.05*uFlash)*step(0.5,far*kk);   /* (a phone's flash: now and then, somewhere in the picture; at the flag all round) */
   #include <fog_vertex>
 }`,
-    fragmentShader:`uniform sampler2D map; uniform float uBlur; uniform float uMs; uniform float uFogK; varying vec2 vUv; varying vec2 vQ; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
+    fragmentShader:`uniform sampler2D map; uniform float uBlur; uniform float uMs; uniform float uFogK; flat varying float vFl; varying vec2 vUv; varying vec2 vQ; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
 #include <common>
 #include <fog_pars_fragment>
-void main(){ vec4 t=texture2D(map,vUv,uBlur*0.8); float a=t.a;
-  if(uMs>0.5){ a=clamp((a-vF.x)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03) discard; } else { if(a<vF.x) discard; a=1.0; }
+void main(){ vec4 t=texture2D(map,vUv,uBlur*0.8); float a=t.a, fl=vFl*(1.0-smoothstep(0.3,1.0,length(vQ-vec2(0.13,0.20))/0.075));
+  if(uMs>0.5){ a=clamp((a-vF.x)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vF.x&&fl<0.05) discard; a=1.0; }
   float hd=smoothstep(-0.03,0.01,vQ.y)*(1.0-smoothstep(0.13,0.155,abs(vQ.x)));   /* above the chin: hair or a cap; the raised sleeves beside it keep the shirt */
   vec3 c=(t.r*mix(cS,cH,hd)+t.g*cP+t.b*cK)/max(t.a,0.02);
   c*=mix(0.30,1.0,smoothstep(-0.74,-0.10,vQ.y))*(1.0-0.45*vF.y);   /* (between the rows it is dark; from behind they have the light in front of them) */
+  c=mix(c,vec3(4.0,3.7,2.9),clamp(fl,0.0,1.0)); a=max(a,clamp(fl,0.0,1.0));
   gl_FragColor=vec4(c,a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
