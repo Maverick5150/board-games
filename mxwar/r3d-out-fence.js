@@ -178,7 +178,7 @@ export function fences(S,C,G,L,V,E,look,q){
   S.mud=lin((look.trk&&typeof look.trk[0]==="string"&&look.trk[0][0]==="#")?look.trk[0]:"#6a5440"); S.wet=wet;   /* (the mud on the fence is the track's own dirt) */
   const gap=new Set(); for(let k=0;k<10;k++) gap.add(Math.round(C.L*((k+0.35)/10)/E.st)%E.n);   /* (where the flag marshals stand: r3d-crew.js posts() puts ten at L (k + 0.35) / 10, on the + side first: a gap in the fence) */
   const BAL=[], ROWS=[FENCE.banner,FENCE.banner2,FENCE.banner3], BL=[[448,222,480,235],[480,222,512,235],[448,235,480,248],[480,235,512,248]]; let nBale=0;
-  const design=(ip,sd,last)=>{ let d=(hs(ip*0.61,sd+7.7)*12)|0; if(d===last) d=(d+5)%12; return d; }, printOf=(d,bp)=>{ const F=ROWS[d>>2], bw=F.r[2]/4, c=d&3; return [c*bw+bp*bw/2+0.4,F.r[1],c*bw+bp*bw/2+bw/2-0.4,F.r[3]]; };   /* (twelve designs; the same one never twice side by side) */
+  const design=(ip,sd,last)=>{ let d=(hs(ip*0.61,sd+7.7)*12)|0; d=((d%12)+12)%12; if(d===last) d=(d+5)%12; return d; }, printOf=(d,bp)=>{ const F=ROWS[d>>2], bw=F.r[2]/4, c=d&3; return [c*bw+bp*bw/2+0.4,F.r[1],c*bw+bp*bw/2+bw/2-0.4,F.r[3]]; };   /* (twelve designs; the same one never twice side by side) */
   const FP=[]; for(let sd=0;sd<2;sd++){ const sg=sd?1:-1; for(const a of E.side[sd]) if(a.ok) FP.push(a.x,a.z,-Math.sin(a.th)*sg,Math.cos(a.th)*sg); } S.fpt=new Float32Array(FP);   /* (where the fence stands and which way is out: the lens behind it, see mesh()) */
   for(let sd=0;sd<2;sd++){ const R=E.side[sd], n=E.n, sg=sd?1:-1, K=[]; for(let i=0;i<n;i++) K.push(R[i].ok?kindOf(E,C,i,sd,yr):null);
     let lastD=-1, curIp=-1, curD=0, lastB=-1;
