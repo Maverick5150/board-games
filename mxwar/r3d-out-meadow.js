@@ -19,6 +19,8 @@ export function* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane){
     if(C.exit&&(C.exit.near(x,z)<3.4+(K.b?0:h*0.10)||C.exit.yard(x,z))) return;   /* (number 13: the lane out) */
     T.push({x,z,y:L.hf(x,z)-(kind==="dry-grass"?h*0.36:Math.min(0.35,h*0.03)),c,w:c[4]*s*(0.78+rnd()*0.44),h:h,t:[K.t[0]*g*(1+hue),K.t[1]*g,K.t[2]*g*(1-hue)],m:mir,K:K,vi:vi,con:K.con||0,b:K.b?1:0,far:!!far}); };
   const free=(x,z)=>{ if(lane&&lane.near(x,z)<54) return false; if(SI) for(const w2 of SI.camp) if(inPoly(w2,x,z)) return vnoise(x*7.3,z*7.3)<0.05; for(const r of res) if((x-r.x)*(x-r.x)+(z-r.z)*(z-r.z)<r.r*r.r) return false; return true; };
+  /* (number 32: the edge of a wood is not a row of trees: a bush or two stand in front of a trunk, on the track's side) */
+  const edge=(px,pz,d)=>{ const nm=(V.u&&V.u.find(b=>b[0]!=="dry-grass"&&KIND[b[0]]))||["willow-shrub"], K=KIND[nm[0]]; for(let k=0;k<4;k++){ const a=rnd()*TAU, r=4+rnd()*4, bx=px+Math.cos(a)*r, bz=pz+Math.sin(a)*r; if(L.df(bx,bz)<d-2&&free(bx,bz)){ add(nm[0],bx,bz,A[K.v[0]][5]*(BUSH[nm[0]]||1)*(0.8+0.5*rnd()),false); return; } } };
   const REAL=SI&&(SI.woods.length||SI.trees.length);
   if(REAL){ /* its own woods, tree by tree inside their outlines, thinner where nobody looks closely; its single trees where they stand */
     const RX={pine:/pine|loblolly/,fir:/fir/,palm:/palm/,leaf:/maple|oak|birch|cotton|syca|euca/}, DEF={pine:[["white-pine",1,0,20]],fir:[["douglas-fir",1,0,34]],palm:[["palm",1,0,9]],leaf:[["oak",1,0,17],["maple",1,0,16]]};
@@ -33,7 +35,7 @@ export function* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane){
     for(let z=z0;z<z1;z+=step){ if(++nR%12===0) yield "trees:rows"; for(let x=x0;x<x1;x+=step){ const px=x+rnd()*step, pz=z+rnd()*step, r1=rnd(), r2=rnd(), r3=rnd(); let d=L.df(px,pz); if(d<d0-14||d>=d1||(REAL&&SI.out(px,pz)<4)||wet(px,pz)>0.2) continue; if(d<26) d=G.d(px,pz,30); if(d<d0||d>=d1) continue;
       const inn=L.inn(px,pz); let p=w<0.15?w*(d0>40?0.5:0.34)*(vnoise(px/60+3,pz/60)>0.45?1.6:0.3):mask(px,pz)*(w>0.6?0.96:0.85); if(inn) p*=w>0.6?0.42:0.3; if(r1>=p) continue;
       let u=r2*tot, s=sp[0]; for(const t of sp){ if(u<t[1]){ s=t; break; } u-=t[1]; }
-      const h=s[3]*(0.7+0.5*r3)*(d<18&&w>0.6?0.9:1), cr=h*0.21; if(d<Math.max(s[2]*(w>0.6?1:0.9),cr+1.6)||!free(px,pz)) continue; add(s[0],px,pz,h,d0>90); } } };
+      const h=s[3]*(0.7+0.5*r3)*(d<18&&w>0.6?0.9:1), cr=h*0.21; if(d<Math.max(s[2]*(w>0.6?1:0.9),cr+1.6)||!free(px,pz)) continue; add(s[0],px,pz,h,d0>90); if(d<60&&w>0.15&&r3<0.2&&!(KIND[s[0]]&&KIND[s[0]].b)) edge(px,pz,d); } } };
   yield* pass(3,46,6.1*k0); yield* pass(46,118,10*k0); if(REAL) yield* pass(118,500,22*k0); else yield* pass(118,w>0.6?300:360,18.5*k0); yield* landGroves({add,free,G,L,V,wet,rnd,key:L.key,lo,hi:q.rank>=2}); yield "trees:bushes";   /* (r3d-land.js: trees stand together) */
   /* the bushes: along the edges of the clearing and all over a dry hillside */
   for(const u of V.u||[]){ const K=KIND[u[0]]; if(!K||u[0]==="dry-grass") continue; const hc=A[K.v[0]][5]*(BUSH[u[0]]||1), hillside=V.f==="mount"||V.f==="slope"||V.f==="basin", grass=u[0]==="dry-grass";
