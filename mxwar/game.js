@@ -425,8 +425,9 @@ function drawOne(){
 function openRoundPicker(){
   var B=BG(), O=MX.OneRace, id=cfg.sid; if(!B||!B.picker||!O){ toast("The race list needs the page to finish loading."); return; }
   loadSeason(id).then(function(D){ var r=O.find(D,cfg.oneN);
-    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race of that season, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
-      render:function(n){ return O.pic(D,n); },pickLabel:"Race here",keepLabel:"Keep this race",refocus:"#roundCard",onPick:function(n){ cfg.oneN=+n; drawOne(); }}); },function(){ toast("Couldn't load that season (offline?)."); });
+    var old=function(){ B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race of that season, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
+      render:function(n){ return O.pic(D,n); },pickLabel:"Race here",keepLabel:"Keep this race",refocus:"#roundCard",onPick:function(n){ cfg.oneN=+n; drawOne(); }}); };
+    if(MX.TrackPick) MX.TrackPick.rounds({D:D,chosen:r.n,long:LONG,onPick:function(n){ cfg.oneN=+n; drawOne(); },refocus:"#roundCard"}).then(function(ok){ if(!ok) old(); },old); else old(); },function(){ toast("Couldn't load that season (offline?)."); });
 }
 function pointsWords(F){
   if(!F||!F.table) return "";
@@ -439,10 +440,11 @@ function openYearPicker(){
   var list=seasonsOf(cfg.series), groups=[], byDec={};
   list.forEach(function(s){ var d=Math.floor(s.year/10)*10; if(!byDec[d]){ byDec[d]={head:d+"s",items:[]}; groups.push(byDec[d]); }
     byDec[d].items.push({id:s.id,name:String(s.year),meta:s.cls+" · "+plural(s.rounds,"round"),desc:"The real calendar and riders",detail:s.riders+" riders"}); });
-  B.picker.open({eyebrow:"Choose the year",title:LONG[cfg.series],sub:"Every season from "+list[list.length-1].year+" to "+list[0].year+": the real calendar and the real "+(list[0].cls||"premier")+" riders of that year.",
+  var oldY=function(){ B.picker.open({eyebrow:"Choose the year",title:LONG[cfg.series],sub:"Every season from "+list[list.length-1].year+" to "+list[0].year+": the real calendar and the real "+(list[0].cls||"premier")+" riders of that year.",
     groups:groups,chosen:cfg.sid,aspect:4/3,render:function(id){ return preview(id); },fit:function(pic,id,o){ pic._fit=o; var bg=pic.closest?pic.closest(".bg-pk__big"):null; if(bg) bg.classList.add("mx-pvbig"); fitPreview(pic,o); },
     pickLabel:"Race this season",keepLabel:"Keep this season",refocus:"#seasonCard",
-    onPick:function(id){ cfg.sid=id; drawSetup(); }});
+    onPick:function(id){ cfg.sid=id; drawSetup(); }}); };
+  if(MX.TrackPick) MX.TrackPick.years({list:list,chosen:cfg.sid,long:LONG,onPick:function(id){ cfg.sid=id; drawSetup(); },refocus:"#seasonCard"}).then(function(ok){ if(!ok) oldY(); },oldY); else oldY();
 }
 var pvSeq=0;
 function preview(id){

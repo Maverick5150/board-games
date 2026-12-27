@@ -30,6 +30,7 @@ ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // n
 ASSETS.push("./fights.js", "./words-11.js", "./r3d-fight.js");   // number 11: a fight after the flag and the security
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
 ASSETS.push("./r3d-people.js", "./art/crowd3-lo.webp", "./art/crowd3-hi.webp", "./art/crowd3r-lo.webp", "./art/crowd3r-hi.webp", "./art/crowd3a-lo.webp", "./art/crowd3a-hi.webp", "./art/crowd3b-lo.webp", "./art/crowd3b-hi.webp", "./art/crowd3c-lo.webp", "./art/crowd3c-hi.webp");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
+ASSETS.push("./trackpick.js");   // the track chooser (its pictures, art/tracks/, are fetched when a chooser opens and kept by the worker as they come: not listed here)
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
