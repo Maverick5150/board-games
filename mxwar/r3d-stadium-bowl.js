@@ -206,6 +206,9 @@ export function stadium(C,look,q,root,ctx){
      wide: the light is set at the chords' ends). The boards, the tarps and the parapet are one quad a chord (one scale in the texture, the upper rows' light baked in), the people one more, 10 cm behind
      the face, mirrored now and then, never over the tunnel's mouth. The chords are laid in stretches: a stretch shows whole panels (stretched or squeezed by at most 12 % to end on a chord's end),
      the next starts, by lot, where none of its panels was seen in the last four (boards, 11.8 m) or five (people, 14.7 m): the order is not one cycle all round. Each venue its own order (wallSeed). It was a quad per panel in three rows: 910 triangles, three times the old strip */
+  const kT=lo?[1,1,1]:[0.37,0.8,0.5];   /* (the tiers with the film's exposure at 1.42 and its grade (r3d-look.js: medium, high, ultra) lift the bright things that have no lamps of their own: the boards' white showed at 0.9 there,
+     0.65 on the TV. The face's light at its foot and its cap there: the boards at about half (a little more at their top, as under lamps above), the dark parapet at 0.8 (the grade darkens what is dark); the hero signs at half.
+     The people on the rail keep theirs) */
   { const NP=WALL.panels, PL=WALL.rep/NP, WS=wallSeed(look), R5=rngf(2203+WS%9973), R6=rngf(2251+WS%9967), L0=LV(-0.55), L1=LV(-0.55+WALL.inset), KB=WALL.lightB, KP=WALL.light;
     const col=(r,k)=>{ const p=poolAt(r,wallL); return [k*(0.86+0.5*p),k*(0.88+0.4*p),k*(0.95+0.26*p)]; }, kAt=y=>KB[0]+(KB[1]-KB[0])*y/WALL.m[0];
     const C=[0]; for(let i=0;i<segs;){ let j=i+1; for(;j<segs;j++){ const k=j+1; if(L0.U[k]-L0.U[i]>15) break; const dx=L0.X[k]-L0.X[i], dz=L0.Z[k]-L0.Z[i], l=Math.hypot(dx,dz)||1; let ok=true; for(let m=i+1;m<k&&ok;m++) ok=Math.abs((L0.X[m]-L0.X[i])*dz-(L0.Z[m]-L0.Z[i])*dx)/l<0.06; if(!ok) break; } C.push(j); i=j; }
@@ -224,7 +227,7 @@ export function stadium(C,look,q,root,ctx){
           MB.quad(MB.vert(a.x,y0,a.z,u0,v0,b0[0],b0[1],b0[2],a.r),MB.vert(b.x,y0,b.z,u1,v0,b1[0],b1[1],b1[2],b.r),MB.vert(a.x,y1,a.z,u0,v1,t0[0],t0[1],t0[2],a.r),MB.vert(b.x,y1,b.z,u1,v1,t1[0],t1[1],t1[2],b.r)); d+=len[kq]; }
         pos+=S; q=e; } };
     const fv=-WALL.foot/WALL.top*WV[3];
-    lay(pts(L0,()=>false),-WALL.foot,WALL.top,fv,WV[3],kAt(-WALL.foot),kAt(WALL.top),R5,false);
+    lay(pts(L0,()=>false),-WALL.foot,WALL.top,fv,WV[3],kAt(-WALL.foot)*kT[0],kAt(WALL.top)*kT[1],R5,false);
     lay(pts(L1,(x,z)=>atMouth(x,z,5.5,MOUTH.b+1.5)),WALL.peo[0],WALL.peo[1],WV[3],WV[4],KP,KP,R6,true); }
   /* hero signs (milestone 2): big upright panels of the boards' art (6 x 2.25 m on two legs) on the floor's edge wherever the track leaves room, lit like the wall */
   let netOn=false; const heroLegs=[], signs=[], heroN=lo?0:(q.heroSigns!=null?q.heroSigns:22);
@@ -232,11 +235,11 @@ export function stadium(C,look,q,root,ctx){
     if(EX&&EX.near(qx,qz)<hw+3.4) continue;   /* (nothing stands in the way out) */
     if(!clear(C,qx,qz,3.4)||!clear(C,qx-tx*hw,qz-tz*hw,2.6)||!clear(C,qx+tx*hw,qz+tz*hw,2.6)) continue;
     signs.push({x:qx,z:qz,hw:hw,tx:tx,tz:tz,h:2.7});   /* (published as world.ctx.signs: a camera spot must not stand right behind one) */
-    const pk=(k*3)%8, u0=pk/8, u1=(pk+1)/8, y0=0.45, y1=2.7, pl=poolAt(f,wallL), hk=WALL.lightB[1], kr=hk*(0.86+0.5*pl), kg=hk*(0.88+0.4*pl), kb=hk*(0.95+0.26*pl);   /* (package 13: as the wall's boards) */
+    const pk=(k*3)%8, u0=pk/8, u1=(pk+1)/8, y0=0.45, y1=2.7, pl=poolAt(f,wallL), hk=WALL.lightB[1]*kT[2], kr=hk*(0.86+0.5*pl), kg=hk*(0.88+0.4*pl), kb=hk*(0.95+0.26*pl);   /* (package 13: as the wall's boards) */
     const vf=10/(WALL.px[0]+WALL.px[1]+WALL.px[2]+WALL.px[3]), v0=MB.vert(qx-tx*hw,y0,qz-tz*hw,u0,vf,kr,kg,kb), v1=MB.vert(qx+tx*hw,y0,qz+tz*hw,u1,vf,kr,kg,kb), v2=MB.vert(qx-tx*hw,y1,qz-tz*hw,u0,VB,kr,kg,kb), v3=MB.vert(qx+tx*hw,y1,qz+tz*hw,u1,VB,kr,kg,kb); MB.quad(v0,v1,v2,v3);
     for(const sd of [-1,1]){ const ex=qx+tx*hw*sd, ez=qz+tz*hw*sd;   /* (two posts at its ends down to the floor, each on a block of ballast: two legs in its middle read as one stick under a floating board) */
       heroLegs.push(xf(paint(new THREE.BoxGeometry(0.1,y1+0.05,0.1),lin("#14151b")),ex+p.nx*0.06,(y1+0.05)/2,ez+p.nz*0.06), xf(paint(new THREE.BoxGeometry(0.34,0.2,0.62),lin("#25262b")),ex+p.nx*0.1,0.1,ez+p.nz*0.1)); }
-    { const bg=lin("#686a74"), bq=0.5/hk, bk=paint(new THREE.PlaneGeometry(hw*2+0.08,y1-y0+0.08),[bg[0]*kr*bq,bg[1]*kg*bq,bg[2]*kb*bq]);   /* (the back keeps its old light: it is no board) */   /* a grey back lit like the wall (a near-black back read as a black slab from the stands) */ bk.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(p.nx,0,p.nz)).setPosition(qx+p.nx*0.035,(y0+y1)/2,qz+p.nz*0.035)); heroLegs.push(bk); } }   /* a plain dark back: seen from the stands the art read mirrored (the first try) */
+    { const bg=lin("#686a74"), bq=0.5*kT[2]/hk, bk=paint(new THREE.PlaneGeometry(hw*2+0.08,y1-y0+0.08),[bg[0]*kr*bq,bg[1]*kg*bq,bg[2]*kb*bq]);   /* (the back keeps its old light: it is no board) */   /* a grey back lit like the wall (a near-black back read as a black slab from the stands) */ bk.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(p.nx,0,p.nz)).setPosition(qx+p.nx*0.035,(y0+y1)/2,qz+p.nz*0.035)); heroLegs.push(bk); } }   /* a plain dark back: seen from the stands the art read mirrored (the first try) */
   { const me=new THREE.Mesh(open(MB.geo()),softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide,alphaTest:0.45,alphaToCoverage:true}))); me.name="mx-wall"; root.add(me); }   /* (the people are cut out: alpha) */
   /* the catch net over the wall (milestone 2): posts every 2.6 m, a top cable and a fine dark net (alpha-tested: it fades away with distance instead of shimmering) */
   if(!lo){ const nc=canvas(64,64), nx2=nc.getContext("2d"); nx2.clearRect(0,0,64,64); nx2.strokeStyle="rgba(70,72,80,1)"; nx2.lineWidth=1.25; nx2.beginPath(); for(let i=-64;i<=64;i+=16){ nx2.moveTo(i,0); nx2.lineTo(i+64,64); nx2.moveTo(i+64,0); nx2.lineTo(i,64); } nx2.stroke();
