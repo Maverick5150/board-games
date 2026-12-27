@@ -22,6 +22,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,now,clear,clearDist} from "./r3d-util.js";
 import {motionMode} from "./r3d-quality.js";
+import {createPreGate} from "./r3d-pregate.js";   /* the gate's own cameras of the wait (the walk, the faces, the place) */
 import {commit,PB,NB,BIKE} from "./r3d-riders.js";   /* brief 72: the LITE replay ring re-poses the live riders' meshes from its samples */
 import {poseBike,hideBike} from "./r3d-bike.js";
 const GLB=typeof window!=="undefined"?window:globalThis;
@@ -1399,6 +1400,7 @@ export function createCams(VIEW){
       if(!slab(ex,px-ex,b.x0,b.x1,lfT)||!slab(ey,py-ey,0,b.y1,lfT)||!slab(ez,pz-ez,b.z0,b.z1,lfT)) continue;
       if(lfT[1]>=lfT[0]&&lfT[1]>=0&&lfT[0]<=1) return false; }
     return true; }
+  const PG=createPreGate({view:VIEW,E:E,T:T,RG:RG,shot:()=>shot,cut:()=>{ camS.snap=true; },terrainAt:terrainAt,safeCam:(p,c)=>safeCam(p,c),free:()=>freeRect()});
   function rigStart(dt,snap){
     const g=VIEW.gate, K=shot.k, rs=VIEW.rs, asp=VIEW.W/Math.max(1,VIEW.H), port=asp<1, racing=VIEW.mode==="race";
     let n=0, minD=1e9, leadD=-1e9, d1=-1e9, d2=-1e9, d3=-1e9;
@@ -1930,7 +1932,7 @@ export function createCams(VIEW){
       if(have&&(snap||!camS.offT||now()-camS.offT>6000)){ camS.offT=now(); cTarget.copy(r.pos); const p=inFloor({x:r.pos.x+24,z:r.pos.z+20}); E.set(p.x,r.pos.y+24,p.z); safeCam(E,6); camS.offE=E.clone(); }
       if(camS.offE) E.copy(camS.offE); T.copy(cTarget); RG.fov=50; RG.roll=0; RG.near=0.5; RG.clr=6; RG.follow=false;
     } else if(shot.rig&&(have||shot.free)){ shot.rig(dt,snap,E,T,RG,shot); cFocus.copy(T); }   /* (a shot that brings its own rig: r3d-finish.js) */
-    else if(sh==="gate"&&VIEW.gate) rigStart(dt,snap);
+    else if(sh==="gate"&&VIEW.gate){ if(PG.rig(dt)) cFocus.copy(T); else rigStart(dt,snap||PG.back()); }
     else if(!have){ set=false; /* nothing to follow */ }
     else if(sh==="chase"){ if(shot.wide) rigChase(r,j,dt,snap,{back:CHASE.back,up:CHASE.up,side:shot.why==="launch"?-1.5:CHASE.side,fov:CHASE.fov}); else rigHero(r,j,dt,snap); }   /* the hero chase (milestone 2) unless the shot asks for the wide one */
     else if(sh==="act") rigAct(r,j,dt,snap);
