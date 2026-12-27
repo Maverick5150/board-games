@@ -159,8 +159,8 @@ function hideOut(scene,cam,r){
   for(let i=0;i<SPECIAL.length;i++){ const s=SPECIAL[i], o=s.o; if(!o.visible||!o.parent||shadows&&o.castShadow) continue; if(!s.t(o)){ o.visible=false; HID[nHid++]=o; } } }
 export function frameCull(scene){ if(!scene||scene.userData.mxFrameCull) return; scene.userData.mxFrameCull=true;
   const b0=scene.onBeforeRender, a0=scene.onAfterRender;
-  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); if(!off){ hideOut(s,cam,r); runsFrame(cam); } ringFrame(cam,off); } };
-  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); ringAfter(); if(a0) a0.apply(this,arguments); }; }
+  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); backsFrame(cam,off); if(!off){ hideOut(s,cam,r); runsFrame(cam); } ringFrame(cam,off); } };
+  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); ringAfter(); backsAfter(); if(a0) a0.apply(this,arguments); }; }
 /* a glow sprite: a square of side s round its point, pulled toward the lens by up to 2 m (a big one slides along its line of sight: as big on the screen) (r3d-stadium-bowl.js);
    a beam or a line of step lights (kind 2, 5): along column 1 from its point, s wide; a section of seats where phones flash (aAmp below 0): columns 0 and 1 span it from its corner, column 2 = the flash */
 function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, P=m.geometry.attributes.aAmp, n=m.count; if(!K) return true; const k=K.array, a=P?P.array:null;
@@ -170,7 +170,7 @@ function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKin
     else if(k[i]>1.5&&k[i]<2.5||k[i]>4.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
     else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
   return false; }
-export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length),rings:RING.length}; }
+export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length),rings:RING.length,backs:BACKS.map(B=>[B.use,B.b.geometry.index.count/3,Math.round(B.r)])}; }
 /* ---- CARDS NEAR FIRST (the Fire TV budget, step 5): the trees are thousands of cards in one draw call, in the order they were planted, so a far card is painted before the near
    one that hides it (mx-2025 round 7 at 14 s: 340k points shaded for the 55k that stay). The mesh draws them nearest first instead: a card behind a nearer one fails the depth test.
    The owner's attributes stay as they are (it writes them by index: which tree a shot hides, its tint); the mesh draws copies in that order, gathered again when the lens has moved
@@ -256,3 +256,27 @@ function ringFrame(cam,off){ const ce=cam.matrixWorld.elements;
       R.ix.needsUpdate=true; R.v=R.src.version; }
     ringUse(R,true); } }
 function ringAfter(){}
+/* ---- THE BACK OF THE STANDS AFTER THE SEATS (the Fire TV budget, painted twice): the stand frame (r3d-stadium-bowl.js) is drawn before the seat rows, which are drawn last on
+   purpose (their points are the dearest of the picture); so the whole back of the stands, the slope from the top edge down to the ground behind them, was painted and then hidden
+   by the rows: 150k points in a frame of sx-2025 round 4. For a lens inside the bowl the back lies behind the rows wherever they meet: drawn right after them instead, the depth test
+   leaves out what they hide and keeps what shows (through a gap). The back = the frame's triangles whose middle lies beyond the outer edge of the rows at that angle, below their
+   top and higher than 4.5 m (the exit tunnel and anything a shadow can fall on keep their place). A lens outside the bowl, or the test switch: the frame as it was. */
+const BACKS=[];
+export function backLast(mesh,root){ try{ const g=mesh&&mesh.geometry, A=g&&g.index&&g.index.array, P=g&&g.attributes.position; if(!A||!P||!root) return mesh;
+  const RW=[]; root.traverse(q=>{ if(q.name==="mx-stand-rows"&&q.isMesh&&q.geometry&&q.geometry.attributes.position) RW.push(q); }); if(!RW.length) return mesh;
+  root.updateMatrixWorld(true); mesh.updateMatrix(); const v=new THREE.Vector3(), MW=mesh.matrix, RI=new THREE.Matrix4().copy(root.matrixWorld).invert(), RM=new THREE.Matrix4(); let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9;   /* (all in the root's own space: the frame is not in it yet) */
+  for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(MW); if(v.x<x0) x0=v.x; if(v.x>x1) x1=v.x; if(v.z<z0) z0=v.z; if(v.z>z1) z1=v.z; }
+  const cx=(x0+x1)/2, cz=(z0+z1)/2, NB=72, RR=new Float32Array(NB), YT=new Float32Array(NB).fill(-1e9), bin=(x,z)=>{ const b=Math.floor((Math.atan2(z-cz,x-cx)+Math.PI)/(2*Math.PI)*NB); return b<0?0:b>=NB?NB-1:b; };
+  let ro=-1e9; for(const rw of RW){ ro=Math.max(ro,rw.renderOrder); const p=rw.geometry.attributes.position; RM.multiplyMatrices(RI,rw.matrixWorld); for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyMatrix4(RM); const b=bin(v.x,v.z), r=Math.hypot(v.x-cx,v.z-cz); if(r>RR[b]) RR[b]=r; if(v.y>YT[b]) YT[b]=v.y; } }
+  const bk=[], fr=[]; let rin=1e9;
+  for(let t=0;t<A.length;t+=3){ let sx=0, sy=0, sz=0; for(let k=0;k<3;k++){ v.fromBufferAttribute(P,A[t+k]).applyMatrix4(MW); sx+=v.x/3; sy+=v.y/3; sz+=v.z/3; } const b=bin(sx,sz);
+    const isB=RR[b]>0&&Math.hypot(sx-cx,sz-cz)>RR[b]+0.5&&sy<YT[b]-0.2&&sy>4.5; (isB?bk:fr).push(A[t],A[t+1],A[t+2]);
+    if(isB) for(let k=0;k<3;k++){ v.fromBufferAttribute(P,A[t+k]).applyMatrix4(MW); rin=Math.min(rin,Math.hypot(v.x-cx,v.z-cz)); } }
+  if(!bk.length) return mesh;
+  const part=(arr,o)=>{ const h=new THREE.BufferGeometry(); for(const k in g.attributes) h.setAttribute(k,g.attributes[k]); h.setIndex(new THREE.BufferAttribute(new A.constructor(arr),1)); h.computeBoundingSphere();
+    const m=new THREE.Mesh(h,mesh.material); m.renderOrder=o; m.visible=false; m.userData.mxRuns=true; m.position.copy(mesh.position); m.quaternion.copy(mesh.quaternion); m.scale.copy(mesh.scale); m.name="mx-stand-back"; root.add(m); return m; };
+  BACKS.push({o:mesh,root:root,f:part(fr,mesh.renderOrder),b:part(bk,ro+0.5),cx:cx,cz:cz,r:rin-1,ov:true,use:false}); return mesh; }catch(e){ return mesh; } }
+function backsFrame(cam,off){ const e=cam.matrixWorld.elements;
+  for(let i=BACKS.length-1;i>=0;i--){ const B=BACKS[i]; if(!B.o.parent){ if(B.f.parent) B.f.parent.remove(B.f); if(B.b.parent) B.b.parent.remove(B.b); BACKS.splice(i,1); continue; }
+    _ev.set(e[12],e[13],e[14]).applyMatrix4(_mi.copy(B.root.matrixWorld).invert()); const dx=_ev.x-B.cx, dz=_ev.z-B.cz; B.ov=B.o.visible; B.use=B.ov&&!off&&dx*dx+dz*dz<B.r*B.r; B.o.visible=B.ov&&!B.use; B.f.visible=B.b.visible=B.use; } }
+function backsAfter(){ for(let i=0;i<BACKS.length;i++){ const B=BACKS[i]; B.o.visible=B.ov; B.f.visible=B.b.visible=false; } }
