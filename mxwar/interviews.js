@@ -271,7 +271,7 @@ function talk(G,m,voice,o,ctx){
   var facts=[]; Cs.forEach(function(c){ var cl=c.clip; if(cl&&MX.Show&&MX.Show.wasShown&&MX.Show.wasShown(cl)){ if(cl.gen) cl=null; else return; }   /* (the post-race show has played this moment: not told twice; a footage-only clip just goes) */ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:cl,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
   if(hasFresh(ctx,voice,head,1)) facts.push({key:head,t:0.5,score:SCORE[head]||20,clip:Cs.fin||null,grp:"res",c:{},qk:null,other:null,res:true});
   facts.sort(function(a,b){ return b.score-a.score; });
-  var h0=hashS(seed+"|n"), want=3+((h0>>1)%3); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) want=2+(h0&1);   /* a heat: one fresh question and its answer (the pool lasts a whole season) */
+  var h0=hashS(seed+"|n"), want=3+((h0>>1)%3); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) want=3+(h0&1);   /* a heat: one fresh question and its answer (the pool lasts a whole season) */
   var  chosen=[], used={}, i;
   facts.forEach(function(f){ if(chosen.length>=want||used[f.grp]) return; if(f.score<28&&chosen.length>=3) return; used[f.grp]=1; chosen.push(f); });
   if(!chosen.length&&facts.length) chosen.push(facts[0]);
@@ -279,14 +279,14 @@ function talk(G,m,voice,o,ctx){
   /* the order: the strongest fact first, the rest as they happened or by their strength (it differs from interview to interview) */
   var first=chosen[0], rest=chosen.slice(1); if(h0&2) rest.sort(function(a,b){ return a.t-b.t; });
   chosen=[first].concat(rest);
-  var LIM=o&&o.limit||(win?45000:42000); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) LIM=Math.min(LIM,26000);   /* (a heat: the show and the talk together stay under a minute) */
+  var LIM=o&&o.limit||(win?45000:42000); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) LIM=Math.min(LIM,38000);   /* (a heat: the show and the talk together stay under a minute) */
   var steps=[], ms=0, prevQ=ctx.qlast, nA=0, kept=[];
   for(i=0;i<chosen.length;i++){
     var f=chosen[i], qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb";
     if(qk===prevQ&&i>0) continue;   /* the same kind of question twice in a row: not told */
     var wr=(i>0&&(hashS(seed+"|who"+i)&3)===0)?"A":"C", q=question(G,qk,m,o,seed+"|q"+i,wr,f.other,ctx)||(wr==="A"?question(G,qk,m,o,seed+"|q"+i,"C",f.other,ctx):null)||(f.other!=null?question(G,qk,m,o,seed+"|q"+i+"x","C",null,ctx):null);
     if(!q) continue;   /* no fresh question for this fact: it is not told (an answer with no question would be odd) */
-    var ans=answer(G,f.key,voice,o,seed+"|a"+f.key,ctx,{two:(hashS(seed+"|t"+i)%3)!==0,add:addOns(m,f.key,tries)}); if(!ans) continue;
+    var ans=answer(G,f.key,voice,o,seed+"|a"+f.key,ctx,{two:(chosen.length<=3&&(hashS(seed+"|t"+i)%3)!==0),add:addOns(m,f.key,tries)}); if(!ans) continue;
     if(ms+ans.ms+(q?q.ms:0)>LIM&&kept.length) break;
     if(q){ steps.push(q); ms+=q.ms; prevQ=qk; }
     if(f.clip){ ans.ev=f.clip; ans.beat=f.key; ans.cap=captionOf(G,m,f.c); }

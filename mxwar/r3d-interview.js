@@ -48,7 +48,7 @@ export function createInterview(env){
     if(nm==="finish"){ fence(-6,6,-3.4,1.15); crowd(-3.9,-5.5,5.5,9,2); flagPole(-6,-5,0xc8372d); flagPole(-6.5,4.5,0x2d6a3c);
       const p0=wp(-4.6,-4.2), p1=wp(-4.6,4.2); const q=[p0,p1]; q.forEach((p,k)=>S.cyl(p[0],gyF(p[0],p[1])+2.6,p[1],0.12,0.12,5.2,0x2a2d33,8)); const m=wp(-4.6,0); S.box(m[0],gyF(m[0],m[1])+5.0,m[1],0.35,0.7,8.6,0x1f2128,yawAlong); for(let k=0;k<10;k++){ const b=-4.0+k*0.8, pp=wp(-4.43,b); S.box(pp[0],gyF(pp[0],pp[1])+5.0,pp[1],0.02,0.34,0.38,(k&1)?0xf2f2f2:0x111111,yawAlong); } }
     else if(nm==="podium"){ boxAt(-3.2,0,1.6,0.52,2.0,0,0xcfd2d6,yawAlong); boxAt(-3.2,-2.0,1.6,0.38,2.0,0,0xb9bec6,yawAlong); boxAt(-3.2,2.0,1.6,0.28,2.0,0,0xa7acb4,yawAlong); boxAt(-4.3,0,0.1,2.6,7.0,0,0x232830,yawAlong); boxAt(-4.25,0,0.06,0.5,7.0,1.2,team,yawAlong); flagPole(-4.6,-3.6,team); flagPole(-4.6,3.6,0xd8d2c4); crowd(-6.0,-6,6,10,3); fence(-7,7,-5.2,1.1); }
-    else if(nm==="truck"){ const col=team, bx=-6.2; boxAt(bx,0,7.5,2.7,2.5,0.55,0xe4e6ea,yawAlong+PI/2); boxAt(bx,0,7.52,0.5,2.52,1.7,col,yawAlong+PI/2); boxAt(bx-0.0,-4.7,2.2,2.0,2.4,0.5,0xdadde2,yawAlong+PI/2); boxAt(bx+1.2,3.6,0.12,2.3,2.0,0.6,0x15171b,yawAlong+PI/2);
+    else if(nm==="truck"){ const col=team, bx=-6.2; boxAt(bx,0,7.5,2.7,2.5,0.55,0x8c929c,yawAlong+PI/2); boxAt(bx,0,7.52,0.5,2.52,1.7,col,yawAlong+PI/2); boxAt(bx-0.0,-4.7,2.2,2.0,2.4,0.5,0x7a808a,yawAlong+PI/2); boxAt(bx+1.2,3.6,0.12,2.3,2.0,0.6,0x15171b,yawAlong+PI/2);
       for(const bb of [-3.2,2.8]) for(const sd of [-1.26,1.26]){ const q=wp(bx+sd,bb); S.box(q[0],gyF(q[0],q[1])+0.5,q[1],1.0,1.0,0.32,0x16171a,yawAlong); } boxAt(-3.4,3.3,0.5,1.0,1.2,0,0x6a5a46,yawAlong); boxAt(-3.3,-1.8,0.6,0.55,0.6,0,0xb83a2c,yawAlong); cylAt(-2.6,3.0,0.33,0.33,0.34,0,0x171717,10); cylAt(-2.6,3.0,0.33,0.33,0.34,0.34,0x1d1d1d,10); fence(-9,5,-10.4,1.1); }
     else if(nm==="fence"){ fence(-5,7,-3.0,1.15); crowd(-3.5,-5,7,13,2); crowd(-5.0,-7,8,9,2); S.box(...(()=>{ const q=wp(-5.2,1); return [q[0],gyF(q[0],q[1])+2.2,q[1]]; })(),0.1,1.5,6.0,0x2d3a52,yawAlong); flagPole(-7,-6,team); }
     else if(nm==="tent"){ const col=team, a=-4.6; for(const [da,db] of [[-1.7,-2.2],[-1.7,2.2],[1.7,-2.2],[1.7,2.2]]) cylAt(a+da,db,0.05,0.05,2.3,0,0xc2c6cc,6); const q=wp(a,0), top=gyF(q[0],q[1])+2.3; S.box(q[0],top+0.04,q[1],3.6,0.08,4.6,col,yawAlong); S.box(q[0],top+0.28,q[1],2.4,0.5,3.4,col,yawAlong); boxAt(a-1.0,0,0.9,0.9,2.4,0,0x7a7f86,yawAlong); boxAt(a-1.4,-1.6,0.5,1.1,0.8,0,0x3b3f46,yawAlong); boxAt(a+0.4,1.7,0.6,0.6,0.7,0,0xb83a2c,yawAlong); cylAt(a+0.6,-1.8,0.28,0.28,0.55,0,0x1a1a1a,10); cylAt(a+0.6,-1.8,0.28,0.28,0.55,0.55,0x222222,10); crowd(-9,-6,6,8,2); }
@@ -63,12 +63,12 @@ export function createInterview(env){
     setup=((sp.setup|0)%SETUPS.length+SETUPS.length)%SETUPS.length; I.kind=SETUPS[setup]; const h0=hash(sp.id+"|"+sp.seed); camSide=(sp.side!=null?sp.side:((h0&1)?1:-1));
     E1=[sp.cx,sp.cz]; RR=[sp.cz,-sp.cx]; anchor={x:sp.x,z:sp.z}; const rnd=build(sp);
     /* the rider: standing, facing the reporter who stands a step towards the lens and to the screen's left (b < 0 with camSide) */
-    M=createMan(gyF,h0%97); const rp=wp(0.74,-0.40); M.x=anchor.x; M.z=anchor.z; M.h=Math.atan2(rp[1]-anchor.z,rp[0]-anchor.x); if(setup===7){ M.h=Math.atan2(RR[1]*camSide,RR[0]*camSide); } M.lean=0.5; M.crouch=0.10; M.breath=1; M.look=0; M.hand[0].w=M.hand[1].w=9; I.J=M.J; M.step(0.016,0);
+    M=createMan(gyF,h0%97); const rp=wp(0.50,0.52); M.x=anchor.x; M.z=anchor.z; M.h=Math.atan2(rp[1]-anchor.z,rp[0]-anchor.x); if(setup===7){ M.h=Math.atan2(RR[1]*camSide,RR[0]*camSide); } M.lean=0.5; M.crouch=0.10; M.breath=1; M.look=0; M.hand[0].w=M.hand[1].w=9; I.J=M.J; M.step(0.016,0);
     /* the bike: standing on its stand behind him, or beside */
     const bp=wp(-1.25,0.95); I.bx=bp[0]; I.bz=bp[1]; I.bh=Math.atan2(RR[1]*camSide,RR[0]*camSide)+0.25*(h0&2?1:-1); I.bike=true; mat16(I.bikeM,I.bx,gyF(I.bx,I.bz)+0.02,I.bz,I.bh,0.2);
     /* the reporter */
     rep=makePerson({h:1.74+((h0>>3)%9)/100,skin:SKINS[(h0>>5)%6],jacket:JACKETS[(h0>>7)%JACKETS.length],trousers:TROUS[(h0>>9)%4],hair:HAIRS[(h0>>11)%6],hairStyle:(h0>>13)&1?"long":(h0>>14)&1?"bun":"short",mic:true,build:0.96+((h0>>15)%8)/60}); scene.add(rep.root); folk.push(rep);
-    const rr=wp(0.74,-0.40); repS={x:rr[0],z:rr[1]}; rep.place(rr[0],gyF(rr[0],rr[1]),rr[1],Math.atan2(anchor.z-rr[1],anchor.x-rr[0]));
+    const rr=wp(0.50,0.52); repS={x:rr[0],z:rr[1]}; rep.place(rr[0],gyF(rr[0],rr[1]),rr[1],Math.atan2(anchor.z-rr[1],anchor.x-rr[0]));
     /* a mechanic or a team mate, standing and watching, near the bike */
     const mp=wp(-1.15,-0.65), mh=(sp.cap!=null?sp.cap:0x3366aa); MECH=makePerson({h:1.80,skin:SKINS[(h0>>2)%6],jacket:mh,shirt:mh,trousers:0x23262c,hair:HAIRS[(h0>>6)%6],cap:mh,build:1.05}); scene.add(MECH.root); folk.push(MECH);
     MECH.place(mp[0],gyF(mp[0],mp[1]),mp[1],Math.atan2(anchor.z-mp[1],anchor.x-mp[0])); MECH.x=mp[0]; MECH.z=mp[1]; MECH.ph=(h0%11)/3;
@@ -157,7 +157,7 @@ export function createInterview(env){
   /* ---------------- the cameras ---------------- */
   I.isWide=false;
   /* the stage's own frame: a along the lens' axis (toward the camera), b to the screen's right (mirrored by camSide). A: over the reporter's shoulder, shoulder high, he stands in the right third; B: the reaction, closer, from his other side; C: the set */
-  const SHOTS={ close:{a:2.7,b:-0.20,eye:1.46,aimB:-0.20,aimH:1.50,fov:21}, react:{a:2.05,b:0.62,eye:1.40,aimB:0.0,aimH:1.55,fov:17}, wide:{a:5.4,b:-1.0,eye:1.62,aimB:0.0,aimH:1.15,fov:38} };
+  const SHOTS={ close:{a:2.8,b:0.10,eye:1.46,aimB:0.20,aimH:1.46,fov:21}, react:{a:2.15,b:-0.62,eye:1.42,aimB:0.0,aimH:1.55,fov:17}, wide:{a:5.4,b:-1.0,eye:1.62,aimB:0.0,aimH:1.15,fov:38} };
   I.camera=function(shot,u){ if(!I.on) return null; const S=SHOTS[shot==="set"?"wide":shot]||SHOTS.close; I.isWide=S===SHOTS.wide; const sw=t; u=clamp(u||0,0,1);
     /* the hand-held breath: a few millimetres and a quarter of a degree, three slow waves each */
     const sx=0.011*Math.sin(sw*1.31)+0.006*Math.sin(sw*2.9+1)+0.004*Math.sin(sw*0.43), sy=0.008*Math.sin(sw*1.07+2)+0.004*Math.sin(sw*2.3), lx=0.014*Math.sin(sw*0.9+0.5)+0.005*Math.sin(sw*2.2), ly=0.009*Math.sin(sw*1.6)+0.004*Math.sin(sw*3.1);
