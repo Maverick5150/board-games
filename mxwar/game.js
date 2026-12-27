@@ -424,7 +424,7 @@ function drawOne(){
 function openRoundPicker(){
   var B=BG(), O=MX.OneRace, id=cfg.sid; if(!B||!B.picker||!O){ toast("The race list needs the page to finish loading."); return; }
   loadSeason(id).then(function(D){ var r=O.find(D,cfg.oneN);
-    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race on its real track, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
+    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race of that season, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
       render:function(n){ return O.pic(D,n); },pickLabel:"Race here",keepLabel:"Keep this race",refocus:"#roundCard",onPick:function(n){ cfg.oneN=+n; drawOne(); }}); },function(){ toast("Couldn't load that season (offline?)."); });
 }
 function pointsWords(F){
