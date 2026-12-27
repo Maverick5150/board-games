@@ -284,7 +284,7 @@ export function* buildWorldSteps(C,look,q){
   const fin=finishBuild(C,look,gAt,signs,!!q.lo); root.add(fin.grp);
   yield "world:crew";   /* [live] */
   const exit=exitPlace(C,{ground:GR,hf:ctx.hf,road:ctx.exitRoad});   /* (the place was chosen before the wall, the fences and the blocks were made: C.exit; now its heights and its lenses) */
-  const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs,exit:exit}); root.add(crew.mesh);
+  const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs,exit:exit,props:props}); root.add(crew.mesh);
   const site=createSite(C,look,q,{ground:gAt,avoid:signs,exit:exit,people:crew.people}); root.add(site.mesh);   /* (2026-12-27: the medic post, the water truck, tents, tyres, bins: r3d-site.js) */
   const around=info&&info.frame, frame=function(dt,tw,cam,T,lap,len,num,RST,Li,done){ windFrame(dt,tw,cam,RST); if(around) around(dt,tw,cam,T,lap,len,num,RST,Li,done); };
   /* (brief 84's rule for brief 93's things) at every cut, live or in a replay: whoever and whatever of ours stands between the lens and the riders' way (CAMS.way) is left out until the next one */
