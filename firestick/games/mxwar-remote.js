@@ -194,7 +194,7 @@
 
     /* ---- the view: race3d.js's calls, answered by the phone. hooks: shown(kind, info), lost(why): the picture is no longer there; clock comes with setModel ---- */
     function view(host, hooks) {
-      var c = null, epoch = 0, ready = false, waitR = null, readyT = 0, on = false, seen = false, clock = null, model = null, copy = null, iv = 0, pokeAt = 0, gateFn = null, fly = null, flyDone = null, st = {}, falls = [], sizeK = "", prepK = "", vfc = 0, frames = 0, fT = 0, hist = [], failed = false, I = null, eT = 0, kicks = [], askT = 0, tickT = 0, blackN = 0;
+      var c = null, epoch = 0, ready = false, waitR = null, readyT = 0, on = false, seen = false, clock = null, model = null, copy = null, iv = 0, pokeAt = 0, gateFn = null, fly = null, flyDone = null, st = {}, cutW = null, cutAck = null, cutAckT = 0, falls = [], sizeK = "", prepK = "", vfc = 0, frames = 0, fT = 0, hist = [], failed = false, I = null, eT = 0, kicks = [], askT = 0, tickT = 0, blackN = 0;
       var v = document.createElement("video"), fr = document.createElement("canvas");
       v.muted = true; v.defaultMuted = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.setAttribute("disablepictureinpicture", ""); v.className = "mxr-video";
       v.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#05060a;display:none;z-index:3"; fr.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:4";
@@ -248,7 +248,9 @@
         resize: function () { size(false); },
         quality: function () { var i = c && c.info || {}; return { label: "drawn by " + (c ? c.name + "'s phone" : "a phone"), tier: "remote", pr: host.clientWidth ? (v.videoWidth || 1280) / host.clientWidth : 1, ladderMean: T.fps > 1 ? 1000 / T.fps : 0, info: i }; },
         revUp: function (ms) { if (!ready) return false; return tx({ k: "call", f: "revUp", a: [ms] }); }, drop: function () { tx({ k: "call", f: "drop", a: [] }); },
-        hold: function (o) { tx({ k: "call", f: "hold", a: [plain(o || null)] }); }, focus: function (s) { return tx({ k: "call", f: "focus", a: [plain(s)] }); },
+        hold: function (o) { tx({ k: "call", f: "hold", a: [plain(o || null)] }); }, focus: function (s) { var ok = tx({ k: "call", f: "focus", a: [plain(s)] }); cutW = ok && s && s.lineId != null ? { id: s.lineId, t: now() } : null; return ok; },   /* E1 (v131): the story goes with the line; the voice waits for the phone's answer (storyReady) */
+        storyReady: function (id) { if (id == null || !cutW || cutW.id !== id || failed || !ready || !on) return true; if (cutAck === id) return now() - cutAckT >= 250; return now() - cutW.t > 550; },   /* (the phone has cut, and the picture's own delay of the video has passed; or 0.55 s and the voice goes on) */
+        voiceStart: function (id) { tx({ k: "call", f: "voiceStart", a: [id] }); }, canSeat: function () { return st.rp ? -1 : 1; }, see: function () { return 1; }, replaying: function () { return !!st.rp; },
         setFlag: function (f) { tx({ k: "call", f: "setFlag", a: [f] }); }, setRed: function (s) { tx({ k: "call", f: "setRed", a: [s] }); },
         camModes: function () { return st.modes || []; }, camState: function () { return { mode: st.mode || "auto", replay: !!st.rp }; },
         camMode: function (m) { if (!st.modes || st.modes.some(function (x) { return x.id === m; })) st.mode = m; tx({ k: "call", f: "camMode", a: [m] }); return st.mode; },
@@ -262,6 +264,7 @@
         from: function (o) {
           if (o.k === "ready") { if (o.e !== epoch || failed) return; ready = true; readyT = now(); blackN = 0; fly = o.fl || null; seen = false; hist.length = 0; fT = now(); var f0 = frames, t0 = now(), w = waitR; waitR = null; if (o.st) st = o.st;
             (function go() { if (failed) return; if (v.requestVideoFrameCallback ? frames > f0 : v.videoWidth) { seen = true; } if (seen || now() - t0 > 2500) { if (w) w.ok(); if (!seen) { var q = setInterval(function () { if (failed || seen) { clearInterval(q); return; } if (frames > f0) { seen = true; clearInterval(q); } }, 100); } return; } setTimeout(go, 40); })(); return; }
+          if (o.k === "cut") { cutAck = o.id; cutAckT = now(); GL.__mxCuts = (GL.__mxCuts | 0) + 1; return; }
           if (o.k === "st") { st = o.st; if (o.falls) falls = o.falls; return; }
           if (o.k === "falls") { falls = o.falls; return; }
           if (o.k === "shown") { if (o.n === "replay") st.rp = 1; if (o.n === "replayEnd") st.rp = 0; if (!failed && on) out(o.n, o.i); return; }
@@ -412,7 +415,9 @@
         send({ k: "ready", e: X.e, fl: fl ? plain(fl) : null, st: state() }); say("Drawing for the TV", "live");
       }).catch(function (e) { warn("the race", e); if (E === X) { send({ k: "dead", why: String(e && e.message || e).slice(0, 120) }); say("This phone could not build the race: the TV draws it."); } });
     }
-    function call(m) { try { var x = V[m.f] && V[m.f].apply(V, m.a || []); if (m.f === "camReplay" || m.f === "camMode") mirror(); return x; } catch (e) { warn(m.f, e); } }
+    function call(m) { try { var x = V[m.f] && V[m.f].apply(V, m.a || []); if (m.f === "camReplay" || m.f === "camMode") mirror(); if (m.f === "focus" && m.a && m.a[0] && m.a[0].lineId != null) ackCut(m.a[0].lineId); return x; } catch (e) { warn(m.f, e); } }
+    /* E1 (v131): the phone tells the TV the moment its director has gone to what the line is about (the voice waits for it) */
+    function ackCut(id) { var n = 0; (function p() { var ok = true; try { ok = !V.storyReady || V.storyReady(id); } catch (e) { ok = true; } if (ok || ++n > 12) { GL.__mxAcks = (GL.__mxAcks | 0) + 1; GL.__mxAckN = n; send({ k: "cut", id: id }); } else setTimeout(p, 50); })(); }
     function state() { var s = { mode: "auto", rp: 0, modes: [] }; try { var q = V.camState(); s.mode = q.mode; s.rp = q.replay ? 1 : 0; s.modes = V.camModes(); } catch (e) { } return s; }
     function mirror() { if (!V || !E.built) return; var a = state(), k = JSON.stringify(a); if (k !== sentS) { sentS = k; send({ k: "st", st: a }); } try { var L = V.crashes ? V.crashes().map(function (x) { return { s: x.s, why: x.why, o: x.o, kind: x.kind, T: x.T, lap: x.lap }; }) : [], j = JSON.stringify(L); if (j !== sentF) { sentF = j; send({ k: "falls", falls: L }); } } catch (e) { } }
     function on(m) {

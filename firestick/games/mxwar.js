@@ -972,7 +972,7 @@
   function rpSet() { try { var v = localStorage.getItem(RPK); return v === "off" || v === "often" ? v : "some"; } catch (e) { return "some"; } }
   var RPW = { off: "no replays: the race stays live.", some: "now and then a big moment (a crash up front, a pass for the lead, the finish) is shown again in slow motion while the race clock runs on. OK skips it; Rewind on the remote, or Replay on a phone, shows the last big moment.", often: "more replays, big jumps too, at most one every 30 seconds of race. OK skips one; Rewind on the remote, or Replay on a phone, shows the last big moment." };
   /* number 15: the rider interviews on the TV (the same On/Off as the solo page's Rules row; default On) */
-  function ivRow() { var on = !MX.InterviewUI || MX.InterviewUI.on(); return '<p class="ps-vdesc"><b>Rider interviews:</b> after a race the winner and a rider with a story talk on the stage, in his own words. Made up by the game from the race results.</p><div class="bg-seg mxp-seg mxp-iseg" role="group" aria-label="Rider interviews">' + [["on", "Interviews on"], ["off", "Interviews off"]].map(function (s) { var a = (s[0] === "on") === on; return '<button type="button" class="aibtn' + (a ? " on" : "") + '" aria-pressed="' + a + '" data-mxiv="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>"; }
+  function ivRow() { var on = !MX.InterviewUI || MX.InterviewUI.on(); return '<p class="ps-vdesc"><b>Rider interviews:</b> after a race the winner and a rider with a story talk beside the track, in his own words, with the moments of the race under them. Made up by the game from the race results.</p><div class="bg-seg mxp-seg mxp-iseg" role="group" aria-label="Rider interviews">' + [["on", "Interviews on"], ["off", "Interviews off"]].map(function (s) { var a = (s[0] === "on") === on; return '<button type="button" class="aibtn' + (a ? " on" : "") + '" aria-pressed="' + a + '" data-mxiv="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>"; }
   function replayRow() {
     var cur = rpSet();
     return '<div class="bg-seg mxp-seg mxp-rseg" role="group" aria-label="Instant replays">' + [["off", "No replays"], ["some", "Replays sometimes"], ["often", "Replays often"]].map(function (s) { var on = s[0] === cur; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxr="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
@@ -1279,6 +1279,9 @@
       race3D: function (o) { race = o || null; model = null; if (race) pick(); apply3(); show(); },   /* {series, year, round, cal, len, lapT, riders: [{s, color, accent, num, name, red, me}]}; rv.setModel(rc) follows (the race clock) */
       hold: function (o) { if (is3()) try { V3.hold(o || null); } catch (e) { } },  /* a war: the director looks at its riders */
       onShown: function (fn) { shownFn = fn; },                                   /* the moments the 3D picture shows (the announcers) */
+      storyReady: function (id) { if (!is3() || !V3.storyReady) return true; try { return V3.storyReady(id); } catch (e) { return true; } },   /* E1 (v131): the picture has gone to what the line is about (the voice waits up to 0.6 s) */
+      voiceStart: function (id) { if (is3() && V3.voiceStart) try { V3.voiceStart(id); } catch (e) { } },
+      picture: { reach: function (seats) { if (!is3() || !V3.canSeat) return 1; var all = 2, i, c; for (i = 0; i < seats.length; i++) { try { c = V3.canSeat(seats[i]); } catch (e) { c = 1; } if (c <= 0) return 0; try { if (!V3.see(seats[i])) all = 1; } catch (e) { } } return all; }, replaying: function () { try { return !!(is3() && V3.replaying && V3.replaying()); } catch (e) { return false; } }, age: function () { try { return is3() && V3.shotAge ? V3.shotAge() : 99; } catch (e) { return 99; } }, crash: function () { try { return !!(is3() && V3.crashOn && V3.crashOn()); } catch (e) { return false; } } },
       focus: function (st) { if (is3() && V3.focus) try { return V3.focus(st); } catch (e) { } return false; },   /* the camera goes where the announcers talk: the booth's story of the line being said (the same director the solo page has: r3d-cams.js) */
       onMode: function (fn) { modeFn = fn; },                                     /* 3D on / off (the layout) */
       camNext: function () { if (!is3() || !V3.camNext) return null; var id = V3.camNext(), l = V3.camModes().filter(function (x) { return x.id === id; })[0]; return l ? l.name : id; },
@@ -1468,7 +1471,7 @@
     if (MX.Booth && MX.Announce && window.BGVoice) {
       try {
         booth = MX.Booth.create({ sayNames: function () { return MX.Booth.say.all(); }, speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: false, quiet: skipSheetUp() }; }, onChange: annBand,
-          onStory: function (st) { try { rv.focus(st); } catch (e) { } },   /* what the line is about: the director's picture follows it (solo and Party share r3d-cams.js) */
+          onStory: function (st) { try { rv.focus(st); } catch (e) { } }, picture: rv.picture, cutReady: function (id) { return rv.storyReady(id); }, onVoice: function (id) { rv.voiceStart(id); },   /* what the line is about: the director's picture follows it (solo and Party share r3d-cams.js) */
           clock: function () { return modelOn() ? { t: rv.clock(), rate: modelRate(ui.rc) } : null; },
           career: function (n) { try { return MX.Journal ? MX.Journal.career(null, n) : []; } catch (e) { return []; } } });   /* mxann4: the people's earlier seasons on this TV */   /* the race clock the picture is at: the commentator reads the race at that moment */
         var capEls = booth.attach({ band: $("mxpCap") });
@@ -2706,6 +2709,7 @@
     async function podiumPanel() {
       ui.pendRound = null; stats.podiums++;
       var res = G.results[G.results.length - 1]; if (!res) return;
+      var p3 = MX.Pod3D ? MX.Pod3D.show(G, res) : 0; if (p3 > 0) await wait(reduced() ? Math.min(p3, 2500) : p3);   /* (2026-12-27: the 3D podium first: mxwar/r3d-podium.js) */
       var c = G.cal[res.ri], L = S.standings(G), top = L.length ? L[0].pts : 0;
       /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if (!(BCM && BCM.plays())) H.sfx("win"); /* [/bcast] */
       var B = BG(); if (B && B.celebrate && !reduced()) try { B.celebrate(); } catch (e) { }
@@ -2715,7 +2719,7 @@
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
         buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
-      annLeave(G.over ? "season" : "");   /* the podium is closed */
+      if (MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
     function susText() { try { if (!MX.Rough || !G.ro || !G.ro.s) return ""; var a = Object.keys(G.ro.s).filter(function (id) { return MX.Rough.back(G, id) && G.riders[id]; }).slice(0, 2).map(function (id) { return G.riders[id].name + " suspended, back at round " + MX.Rough.back(G, id); }); return a.join(" · "); } catch (x) { return ""; } }   /* number 10: for the phones' line */
     /* the second look: every race of the round on now, its laps and lap time, and what the real race was (the solo page's "Race times of this round") */

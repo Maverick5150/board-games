@@ -136,6 +136,10 @@ function annOn(){ return !!(BOOTH&&BOOTH.callsRace()); }
 function annFeed(ev){ if(BOOTH&&G) try{ BOOTH.feed(G,ev); }catch(e){} }
 function annShown(kind,info){ if(BOOTH) try{ BOOTH.shown(kind,info); }catch(e){} }
 /* the camera goes where the announcers talk: the booth tells the 3D director what each line is about (the story: kind, the riders' seats, how long) the moment the line starts (r3d-cams.js focus) */
+/* E1: what the picture can show (the announcer begins no filler about a rider the camera cannot show, and is quiet in an instant replay) */
+var annPicture={ reach:function(seats){ if(!(V3&&V3.canSeat&&race3D())) return 1; var all=2; for(var i=0;i<seats.length;i++){ var c=V3.canSeat(seats[i]); if(c<0) return 0; if(!c) return 0; if(!V3.see(seats[i])) all=1; } return all; }, replaying:function(){ try{ return !!(V3&&V3.replaying&&race3D()&&V3.replaying()); }catch(e){ return false; } }, age:function(){ try{ return V3&&V3.shotAge&&race3D()?V3.shotAge():99; }catch(e){ return 99; } }, crash:function(){ try{ return !!(V3&&V3.crashOn&&race3D()&&V3.crashOn()); }catch(e){ return false; } } };
+function annCut(id){ if(!(V3&&V3.storyReady&&race3D())) return true; try{ return V3.storyReady(id); }catch(e){ return true; } }
+function annVoice(id){ if(V3&&V3.voiceStart&&race3D()) try{ V3.voiceStart(id); }catch(e){} }
 function annStory(st){ if(V3&&V3.focus&&race3D()) try{ V3.focus(st); }catch(e){} }
 /* the race clock the picture is at (the view riding the time model): the commentator reads its gaps, places and lap times at that moment */
 function annClock(){ var T=TRK; if(!T||!T.model||!T.model()||!ui.rc||!ui.rc.tm||ui.view!=="race") return null; return {t:T.clock(),rate:T.rate>0?T.rate:1}; }
@@ -2476,7 +2480,7 @@ function beatTrackEvent(e){
       if(T2) T2.setFlag("checkered"); if(race3D()){ try{ V3.setFlag("checkered"); }catch(x){} } else annShown("checkered",{s:e.s});   /* (3D: the view calls it as the winner crosses the line) */
       annFeed(ui.bb.flag(rc,e.t));
       var w=e.s, hw=w>=0&&me(w); bcFlag(hw?"win":"conquer"); logLine(T.eventLine(rc,e,nameOfSeat,me)); ui.flagged=true;   /* ([bcast] the checkered fanfare on a Main or the round's last race) */
-      if(w>=0) banner("Checkered flag",MX.Beat.flagText(rc,w,nm(w)),dl(1500),"is-flag",true); chips(); renderTower({win:w}); syncControls(); break; }
+      if(w>=0) banner("Checkered flag",youVerb(MX.Beat.flagText(rc,w,nm(w))),dl(1500),"is-flag",true); chips(); renderTower({win:w}); syncControls(); break; }
     case "down": {
       annFeed(ui.bb.down(rc,e.s));
       if(rc.pile&&rc.pile.indexOf(e.s)>=0&&e.k===1&&e.t<MX.Beat.w1Of(rc.tm)){ var R=G.riders[seatId(e.s)]; if(!ui.pileSaid||ui.pileSaid!==rc){ ui.pileSaid=rc; var all=rc.pile.map(function(x){ var Rx=G.riders[seatId(x)]; return "#"+Rx.plate+" "+Rx.name; });
@@ -2797,7 +2801,7 @@ async function animEvent(my,e){
       ui.order=e.order.slice(); renderTower({win:w});
       /* [bcast] the checkered fanfare (MX War Theme) on a Main or the round's last race; a heat keeps today's effect */ bcFlag(hw?"win":"conquer"); /* [/bcast] */
       $("midBig").textContent="Flag"; $("midSmall").textContent="";
-      await banner("Checkered flag",nm(w)+" wins"+(e.why==="all"?": every card":e.why==="deadlock"?"":""),dl(1500),"is-flag",true);
+      await banner("Checkered flag",youVerb(nm(w)+" wins")+(e.why==="all"?": every card":e.why==="deadlock"?"":""),dl(1500),"is-flag",true);
       return;
     }
     case "raceDone": { ui.lastDone=e; var rl=null; try{ rl=BR.react(G,e); }catch(x){} logLine(rl?rl+" ("+e.label+")":nm0(e.order[0])+" wins "+e.label+"."); return; }
@@ -3075,6 +3079,9 @@ function podiumHTML(ids,sub){
 function openPodium(){
   var e=ui.pendRound; ui.pendRound=null; annLeave("round");
   var res=G.results[G.results.length-1]; if(!res){ setView("season"); return; }
+  var p3=ui.view==="race"&&MX.Pod3D?MX.Pod3D.show(G,res):0; if(p3>0){ (function later(ms){ setTimeout(function(){ if(!G) return; if(sheetUp()||setupShown()) return later(400); podSheet(res); },ms); })(reduced()?Math.min(p3,2500):p3); return; }   /* (2026-12-27: the 3D podium first: r3d-podium.js) */
+  podSheet(res); }
+function podSheet(res){
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
   var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"you finished ")+ord(p+1)+(res.pts[h]?", +"+plural(res.pts[h],"point"):""):null; }).filter(Boolean);
   var psn=onTV()?lastNames(L.slice(0,5)):{};
@@ -3091,7 +3098,7 @@ function openPodium(){
 }
 /* the podium is closed: the round's fantasy points (fix49), then the season (or its champion) */
 function afterPodium(){
-  annLeave(G.over?"season":""); setView("season");
+  if(MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over?"season":""); setView("season");
   if(fanDue()){ setTimeout(function(){ if(!G) return; if(setupShown()||sheetUp()) afterFan(); else openFan(afterFan); },60); return; }
   afterFan();
 }
@@ -3605,7 +3612,7 @@ readRiders();
 /* the announcers: the booth, its captions (the band under the track; one on top for the sheets and the season) and its mode on the page */
 if(MX.Booth&&MX.Announce&&window.BGVoice){
   try{
-    BOOTH=MX.Booth.create({speed:function(){ return cfg.speed; },ctx:annCtx,sayNames:annNames,onChange:annMode,onStory:annStory,clock:annClock,career:annCareer});
+    BOOTH=MX.Booth.create({speed:function(){ return cfg.speed; },ctx:annCtx,sayNames:annNames,onChange:annMode,onStory:annStory,picture:annPicture,cutReady:annCut,onVoice:annVoice,clock:annClock,career:annCareer});
     capEls=BOOTH.attach({band:$("capBand"),top:document.body})||null;
     if(capEls&&capEls.top) capEls.top.el.classList.add("mx-capfix");
     if(capEls&&capEls.band){ var idle=document.createElement("span"); idle.className="mx-capidle"; idle.textContent="Adam and Eric on the call"; $("capBand").appendChild(idle); }

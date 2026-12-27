@@ -89,13 +89,15 @@ const LAYERS={
   cn:     {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:60,hmax:0.8}), near:"cn"},
   window: {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:50,hmax:0.7})}
 };
+/* both ends of a strip of the atlas run out into nothing */
+function melt(x,W,y,h){ x.save(); x.globalCompositeOperation="destination-out"; const e=Math.round(W*0.17); for(const m of [0,1]){ const g=m?x.createLinearGradient(W,0,W-e,0):x.createLinearGradient(0,0,e,0); for(let i=0;i<=6;i++){ const t=i/6, s=t*t*(3-2*t); g.addColorStop(t,"rgba(0,0,0,"+(1-s).toFixed(3)+")"); } x.fillStyle=g; x.fillRect(m?W-e:0,y,e,h); } x.restore(); }
 export function viewParts(THREE,root,E){
   const k=E.kind, win=E.win, lay=LAYERS[k.view]; if(!win||k.keep||!lay) return null;
   const U=E.util, R=rngf(7000+(k.id.charCodeAt(0)|0)*13), W=2048, Hh=1024, c=U.canvas(W,Hh), x=c.getContext("2d");
   /* the atlas: rows 0-239 the far strip, 240-399 the near strip, 400-511 the ground */
   const far={x:0,y:4,w:W,h:384}, near={x:0,y:392,w:W,h:448};
   x.clearRect(0,0,W,Hh);
-  { const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(255,160,90,0)"); g.addColorStop(1,"rgba(255,150,80,"+(k.view==="none"?0:0.34)+")"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); }   /* (the glow of a city over its roofs) */
+  { const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(255,160,90,0)"); g.addColorStop(1,"rgba(255,164,104,"+(k.view==="none"?0:0.24)+")"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); }   /* (the glow of a city over its roofs) */
   lay.far(x,far,R);
   /* (the strip is only a quarter of the way round: its glow and its hills stopped in a hard upright line in the evening sky; both ends melt into the sky now) */
   { x.save(); x.globalCompositeOperation="destination-out"; const e=Math.round(W*0.17); for(const m of [0,1]){ const g=m?x.createLinearGradient(W,0,W-e,0):x.createLinearGradient(0,0,e,0); for(let i=0;i<=6;i++){ const t=i/6, s=t*t*(3-2*t); g.addColorStop(t,"rgba(0,0,0,"+(1-s).toFixed(3)+")"); } x.fillStyle=g; x.fillRect(m?W-e:0,far.y-4,e,far.h+4); } x.restore(); }
@@ -111,12 +113,13 @@ export function viewParts(THREE,root,E){
     for(let i=0;i<seg;i++){ const a=base+i*2; I.push(a,a+2,a+1,a+1,a+2,a+3); } };
   const ex=Math.max(E.floorX,E.floorZ);   /* about how far the wall stands from the middle: the far strips lie beyond the stands' back, the near one just past the wall */
   /* far: the city, 330 m out, half a turn wide, 150 m tall; near: what stands close behind the wall */
+  if(k.view!=="none") strip(345,20,330,1.15,[0.0,1-888/Hh,1.0,1-848/Hh],16);   /* (the night behind the city: drawn first, the city over it) */
   strip(330,-4,85,0.72,[0.0,1-(far.y+far.h)/Hh,1.0,1-far.y/Hh],20);
   if(lay.near) strip(ex+38,-0.3,17.5,0.40,[0.0,1-(near.y+near.h)/Hh,1.0,1-near.y/Hh],8,0.30);
   /* the ground: a sector from the wall out to the city, y just under the floor */
   { const base=vi, seg=14, r0=ex*0.55, r1=335; for(let i=0;i<=seg;i++){ const t=i/seg, th=th0-0.72+2*0.72*t; for(const rr of [r0,r1]){ const X=E.cx+Math.cos(th)*rr, Z=E.cz+Math.sin(th)*rr; P.push(X,-0.5,Z); UV.push(t*4%1*0.0+t*3.0,(rr===r0?1-900/Hh:1-1020/Hh)); vi++; } }
     for(let i=0;i<seg;i++){ const a=base+i*2; I.push(a,a+1,a+2,a+2,a+1,a+3); } }
-  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(UV,2)); g.setIndex(I);
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(UV,2)); g.setIndex(I); if(k.view!=="none") g.userData.night=16*6;   /* (how many of its corners are the night band: an evening sky leaves it out, r3d-sky.js) */
   const m=new THREE.MeshBasicMaterial({map:T,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false}); m.userData.keepMaps=true; T.wrapS=THREE.RepeatWrapping;
   const mesh=new THREE.Mesh(g,m); mesh.name="mx-view"; mesh.frustumCulled=false; mesh.renderOrder=-5; root.add(mesh);
   return {mesh:mesh,tris:I.length/3};
@@ -124,8 +127,13 @@ export function viewParts(THREE,root,E){
 
 /* the wall of glass at an open end of a closed building (Lucas Oil, Ford Field, U.S. Bank, the Arlington stadium): dark panes with a faint blue, steel mullions, long streaks of the lamps; transparent, drawn over the city behind it */
 export function glassTex(THREE,U){
-  const c=U.canvas(256,256), x=c.getContext("2d"), R=rngf(99); x.clearRect(0,0,256,256); x.fillStyle="rgba(70,100,150,0.16)"; x.fillRect(0,0,256,256);
-  for(let i=0;i<24;i++){ x.fillStyle="rgba("+(R()<0.5?"255,236,200":"170,200,255")+","+(0.03+R()*0.07)+")"; x.fillRect(R()*256,0,2+R()*16,256); }
-  x.fillStyle="rgba(8,10,16,0.95)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-3,0,6,256); } for(let j=0;j<=256;j+=128){ x.fillRect(0,j-2,256,4); } x.fillStyle="rgba(120,130,150,0.7)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-4,0,1,256); }
+  /* (package 11, review 3: dark glass, the night and the city seen through it a little darker; a few faint reflections of the bowl's lights that fade at the top and the bottom.
+     With a pale blue tint and twenty-four bright streaks every 16 m the end wall was a grey curtain brighter than the stands, and a royal-blue slab on PC) */
+  const c=U.canvas(256,256), x=c.getContext("2d"), R=rngf(99); x.clearRect(0,0,256,256); x.fillStyle=U.hi?"rgba(13,16,22,0.5)":"rgba(12,17,28,0.40)"; x.fillRect(0,0,256,256);   /* (PC: the night behind is a deep blue there, so the glass is a little denser and neutral) */
+  for(let i=0;i<9;i++){ const w=1+R()*7, x0=R()*256, a0=0.012+R()*0.03, g=x.createLinearGradient(0,0,0,256), cc=R()<0.5?"255,232,196":"176,198,240"; g.addColorStop(0,"rgba("+cc+",0)"); g.addColorStop(0.25+R()*0.3,"rgba("+cc+","+a0+")"); g.addColorStop(1,"rgba("+cc+",0)"); x.fillStyle=g; x.fillRect(x0,0,w,256); }
+  x.fillStyle="rgba(8,10,16,0.95)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-3,0,6,256); } for(let j=0;j<=256;j+=128){ x.fillRect(0,j-2,256,4); }
+  /* (review 5: the frames catch the hall's light: a lit edge down one side of every mullion and along the top of every transom; with a dim line only, the end was a black slab) */
+  x.fillStyle="rgba(150,162,186,0.55)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-4.5,0,1.5,256); } x.fillStyle="rgba(150,162,186,0.22)"; for(let i=0;i<=256;i+=64){ x.fillRect(i+3,0,1,256); }
+  x.fillStyle="rgba(150,162,186,0.40)"; for(let j=0;j<=256;j+=128){ x.fillRect(0,j-3,256,1); }
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t;
 }
