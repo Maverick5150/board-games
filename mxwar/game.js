@@ -2881,8 +2881,8 @@ function simDone(wasLive,ev){
 function roundFinals(e){ try{ return S.calFormat(G,G.cal[e.ri]).finals.kind; }catch(x){ return G.formats[G.fmt].finals.kind; } }
 function resultTags(e,id,p){
   var t="";   /* (fix19: no cards held / card count tag any more) */
-  if(e.toMain&&e.toMain.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--main">'+(e.kind==="lcq"||e.kind==="heat"||e.kind==="semi"||e.kind==="qual"?"to the "+(roundFinals(e)==="moto"?"motos":"Main"):"Main")+"</span>";
-  else if(e.toNext&&e.toNext.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--next">to the '+esc(nextStageName(e))+"</span>";
+  if(e.toMain&&e.toMain.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--main">'+(e.kind==="lcq"||e.kind==="heat"||e.kind==="semi"||e.kind==="qual"?(onTV()?"":"to the ")+(roundFinals(e)==="moto"?"motos":"Main"):"Main")+"</span>";
+  else if(e.toNext&&e.toNext.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--next">'+(onTV()?"":"to the ")+esc(nextStageName(e))+"</span>";
   else if(e.out&&e.out.indexOf(id)>=0) t+='<span class="mx-tag mx-tag--out">out</span>';
   if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">crash, lap '+e.dnf[id].lap+"</span>";
   else if(e.crashes&&e.crashes[id]) t+='<span class="mx-tag mx-tag--cr">'+(e.crashes[id]>1?e.crashes[id]+" crashes":"crashed")+"</span>";
@@ -2952,7 +2952,7 @@ function openResults(e,simmed){
   if(V3&&!(!simmed&&race3D()&&V3.rollOut&&V3.rollOut(25))) V3.show(false);   /* the 3D race rests under the results (number 13: once the last riders have left the track) */
   if(boardOpen()) sheetClose($("boardBox"),"go");
   var c=G.cal[e.ri], me=G.humans, order=e.order, rcStats=G.last||{}, rw=resultWords(e,order,me);
-  var head='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(e.ri+1)+" · "+esc(c.city||c.venue)+(simmed?" · simmed":"")+'</span>'+
+  var head='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(e.ri+1)+" · "+esc(c.city||c.venue)+(simmed?" · skipped to the finish":"")+'</span>'+
     '<h2 class="bg-sheet__title" id="resTitle">'+esc(e.label)+" results</h2>"+
     '<p class="bg-sheet__sub'+(rw.hot?" mx-winline":"")+'">'+esc(rw.t)+"</p></div>";
   var TX=e.tm||(rcStats&&rcStats.tm)||null, Tt=MX.Time, tmap={}, topT=null;
