@@ -1295,7 +1295,7 @@ function create0(host,hooks){
       /* fix5 THE LEG OUT (the CEO, "put their leg out as they're turning"): the inside foot comes off the peg and out, forward, a hand over the dirt, as soon as the turn asks for more than about 20 deg of
          lean (full at about 34), seated (not in the air, not standing on the pegs, not at a walk), and goes back as the turn ends: a third of a second each way, never a pop. The demand is the lane's
          (r.leanD, before the dirt's cap), so a sweeper at speed shows it a little and a berm turn all the way. */
-      dabStep(r,inAir,dt);   /* brief 82: the leg comes out BEFORE a hard turn, stays through it, goes back on the exit (view only: below) */
+      dabStep(r,inAir,dt); if(onStart&&RD.startLeg) RD.startLeg(r,rs,dt,inAir);   /* (package 4: the first turn: r3d-rider-gate.js) */   /* brief 82: the leg comes out BEFORE a hard turn, stays through it, goes back on the exit (view only: below) */
     }
     let yF=r.F.y, yR=r.Rr.y; const LsEq=BIKE.TRAVEL-BIKE.SAG;
     /* brief 115 THE BIKE ANSWERS HIS HANDS (the CEO, 2026-12-24: "it should move the way a bike should move"; VIEW ONLY: the point on the road, the speed and the clock are untouched). The weight goes forward on the brakes and back with
