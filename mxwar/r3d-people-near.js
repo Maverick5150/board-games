@@ -95,10 +95,10 @@ function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const a=r.getCo
 
 /* far: the far mesh (its uniforms are shared); attrs: its instanced attributes; returns the near mesh (a child of the far one) or null.
    Every picture the people within 21 m of the lens are packed into small buffers of its own (nothing allocated), so that the near mesh costs a few hundred triangles, not two for each of the thousands along the track. */
-export function nearMesh(far,attrs,n,pl,setName){
-  const set=NEAR_SETS[setName]; if(!set||!n) return null;
-  const P=attrs.aP.array, D=attrs.aD.array, V=attrs.aV.array, an=assignNear(P,D,n,pl,set);
-  const aN=new THREE.InstancedBufferAttribute(an,2); far.geometry.setAttribute("aN",aN);
+export function nearAssign(attrs,n,pl,setName){ const set=NEAR_SETS[setName]; return set&&n?assignNear(attrs.aP.array,attrs.aD.array,n,pl,set):null; }
+export function nearMesh(far,attrs,n,pl,setName,an){
+  const set=NEAR_SETS[setName]; if(!set||!n||!an) return null;
+  const P=attrs.aP.array, D=attrs.aD.array, V=attrs.aV.array;
   const CAP=Math.min(n,1600), pP=new Float32Array(CAP*4), pD=new Float32Array(CAP*4), pN=new Float32Array(CAP*2);
   const bP=new THREE.InstancedBufferAttribute(pP,4), bD=new THREE.InstancedBufferAttribute(pD,4), bN=new THREE.InstancedBufferAttribute(pN,2); [bP,bD,bN].forEach(b=>b.setUsage(THREE.DynamicDrawUsage));
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3)); g.setIndex([0,1,2,0,2,3]);

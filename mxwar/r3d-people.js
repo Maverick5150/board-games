@@ -7,7 +7,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,vnoise,rngf} from "./r3d-util.js";
 import {photo} from "./r3d-outdoor.js";
-import {nearMesh} from "./r3d-people-near.js";   /* (the sheet for everybody nearer than about 18 m: one more mesh, a child of this one) */
+import {nearMesh,nearAssign} from "./r3d-people-near.js";   /* (the sheet for everybody nearer than about 18 m: one more mesh, a child of this one) */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
@@ -122,10 +122,20 @@ export function peopleMesh(tier,attrs,n,extra,flash){
   const A=MXG.CrowdAtlas, S=A.sets[A.setName||"modern"], T=S[tier], pl=S.people, rows=Math.ceil(pl.length/A.per), hd=new Float32Array(96);
   for(let i=0;i<pl.length&&i<96;i++) hd[i]=pl[i].h*0.945/2.2;
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,1,-1,1,1,1,1,-1,1,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
-  for(const k in attrs) g.setAttribute(k,attrs[k]); g.instanceCount=n;
+  /* what the lens sees is packed every picture (nobody behind the lens or far to the side, nobody hidden): fewer triangles than one card for each of the thousands along the track; nothing is allocated */
+  const sP=attrs.aP.array, sD=attrs.aD.array, sV=attrs.aV.array, an=nearAssign(attrs,n,pl,A.setName);
+  const kP=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4), kD=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4), kV=new THREE.InstancedBufferAttribute(new Uint8Array(n),1), kN=an?new THREE.InstancedBufferAttribute(new Float32Array(n*2),2):null;
+  [kP,kD,kV].forEach(b=>b.setUsage(THREE.DynamicDrawUsage)); if(kN) kN.setUsage(THREE.DynamicDrawUsage); const kN2=kN?kN.array:null;
+  g.setAttribute("aP",kP); g.setAttribute("aD",kD); g.setAttribute("aV",kV); if(kN) g.setAttribute("aN",kN); g.instanceCount=n; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
+  const upd=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; };
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
     uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uHd:{value:hd},uNr:{value:0},uFd:{value:new THREE.Vector2(540,1.6*T.ch)}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
-  me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y; };   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */
-  const nm=nearMesh(me,attrs,n,pl,A.setName); if(nm) me.add(nm);
+  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y;
+    const e=cam.matrixWorld.elements, cx=e[12], cy=e[13], cz=e[14], fx=-e[8], fy=-e[9], fz=-e[10], rx=e[0], ry=e[1], rz=e[2], xs=1.12/Math.max(0.2,cam.projectionMatrix.elements[0]), pP=kP.array, pD=kD.array, pV=kV.array; let c=0;
+    for(let i=0;i<n;i++){ if(sV[i]<1) continue; const o=i*4, dx=sP[o]-cx, dy=sP[o+1]-cy, dz=sP[o+2]-cz, dep=dx*fx+dy*fy+dz*fz; if(dep<-3) continue; const lat=dx*rx+dy*ry+dz*rz; if((lat<0?-lat:lat)>(dep+4)*xs+2.5) continue;
+      const q=c*4; pP[q]=sP[o]; pP[q+1]=sP[o+1]; pP[q+2]=sP[o+2]; pP[q+3]=sP[o+3]; pD[q]=sD[o]; pD[q+1]=sD[o+1]; pD[q+2]=sD[o+2]; pD[q+3]=sD[o+3]; pV[c]=1; if(an){ kN2[c*2]=an[i*2]; kN2[c*2+1]=an[i*2+1]; } c++; }
+    g.instanceCount=c; if(c){ upd(kP,c); upd(kD,c); upd(kV,c); if(an) upd(kN,c); } };   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */
+  const nm=nearMesh(me,attrs,n,pl,A.setName,an); if(nm) me.add(nm);
+  me.userData.crowd={n:n,places:sP,near:an};   /* (for the tests) */
   return me; }
