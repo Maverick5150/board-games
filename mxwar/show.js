@@ -259,7 +259,7 @@ var TAG={ finish:"The finish", near:"Close finish", lead:"The lead", pass:"A pas
 function story(ms,G,Kp,long,fast,sd){
   var R=Kp.R, hum={}; (G.humans||[]).forEach(function(h){ hum[h]=1; });
   var isH=function(s){ return s>=0&&R.r[s]&&hum[R.r[s].id]; };
-  var cnt=long?(fast?3:5):(fast?2:4); if(sd) cnt=2;
+  var cnt=long?(fast?3:5):(fast?2:4); if(sd) cnt=2; if(long&&!fast&&!sd&&!G.one&&(!G.round||G.round.done)) cnt=8;   /* N5: the last race of a round: the long post-game show has the room (about four minutes) */
   var cands=ms.map(function(m){ var c={}; for(var k in m) c[k]=m[k]; var s=m.score; if(m.seen&&m.k!=="finish"&&m.k!=="win"&&!m.first) s-=(m.k==="near"?60:34); c.rank=s; return c; });
   var fm=null, nears=[], chosen=[], capK={ fall:2, pass:2, lead:2, battle:1, holeshot:1, lastlap:1 }, nk={};
   cands.forEach(function(m){ if(m.k==="finish"||m.first) fm=fm||m; });
@@ -316,7 +316,7 @@ function post(G,ms,o){
   var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
   if(one&&long) nxt="";
   if(nxt){ segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(!tail&&nx&&nx.label)||"" }); }   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */
-  fit(segs,long?(fast?52000:70000):(fast?36000:60000));
+  fit(segs,long?(fast?52000:((!G.round||G.round.done)&&!one?118000:70000)):(fast?36000:60000));
   /* N5: the conversation over the pictures (show-talk.js): the result, the interview, the round in the points, the wrap; a fast game (or a day the people skipped) keeps the old short show */
   if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!shortDay&&!one){ try{ var RG1=G.round, endRound=!RG1||!!RG1.done; MX.ShowTalk.plan("post",G,segs,{ endRound:endRound&&long, kind:kind, ri:Kp.ri, label:label, where:c.city||c.venue||"", slot:long&&!!(MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G)) }); }catch(e){} }
   return segs;

@@ -4134,7 +4134,7 @@ function create(o){
     var S=showSubs(), prev=null, n=0, ttl=Math.max(20,Math.round((+seg.ms||8000)/1000)+40);
     if(A.race) A.race.wrapN=0, A.race.wrapW=9;
     seg.talk.forEach(function(tu){
-      var d=S[tu.sub]; if(!d) return;
+      var d=S[String(tu.sub).replace(/#\d+$/,"")]; if(!d) return;
       var role=tu.role||d.role, it=q(d.ev,{role:role,ttl:ttl,pri:2,rank:40,stg:2,budget:false,followP:0,delay:prev?(tu.gap!=null?tu.gap:350):150,ctx:d.ctx,after:prev?prev.id:null,showT:1});
       if(it){ it.showT=1; prev=it; n++; }
     });
@@ -4158,6 +4158,8 @@ function create(o){
     var ttl=ph=="post"?Math.max(3,Math.min(40,Math.round((+seg.ms||8000)/1000-1))):Math.max(6,Math.min(40,Math.round(((+seg.ms||8000)/1000)+2)));   /* (the post-race show: a line that cannot begin inside its own clip is dropped, never said over the next one) */
     var it=q(ev,rpl?{role:"A",ttl:ttl+8,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:0,delay:350,budget:false,after:rpl.id,ctx:showCtx(ev,ph,k,m,seg),showT:1}:{role:"C",ttl:ttl,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:1,delay:150,budget:false,ctx:showCtx(ev,ph,k,m,seg)});
     if(it&&rpl) it.showT=1;
+    if(ph==="post"&&it&&seg.orig&&(+seg.ms||0)>=7000){   /* N5: a long clip is not quiet in its second half: one more turn of the conversation, only if it can still begin inside the clip */
+      var it3=q(ev,{role:rpl?"C":"A",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.52),ctx:showCtx(ev,ph,k,m,seg),showT:1}); if(it3) it3.showT=1; }
     tick(A.now);
     return !!(it||rpl);
   }
