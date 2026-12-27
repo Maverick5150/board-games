@@ -76,7 +76,9 @@ const AP_FS_COLOR=`
    else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; vec4 gS=apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay);
      if(a<0.07||a>0.93){ float t=0.5*(a<0.5?1.0-a/0.07:(a-0.93)/0.07); gS=mix(gS,apTex(${v4(REG.SL)},vec2(a<0.5?a+1.0:a-1.0,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),t); }   /* number 30f: the sleeve's back seam: the two edges of the picture meet softly */
      if(P.y>0.46){ bool bkS=P.x<0.0; vec2 qj=bkS?vec2(0.5+P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}):vec2(0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}); gS=mix(gS,apTex(bkS?${v4(REG.JB)}:${v4(REG.JF)},qj,dd,lay),smoothstep(0.46,0.53,P.y)); }   /* the shoulder cap takes the yoke's colour: it was a white ball with a hard edge */
-     c=apCloth(gS,C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; }
+     c=apCloth(gS,C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; 
+     c*=1.0-0.42*apBand(P.y,0.478,0.500,0.008)*smoothstep(0.0,0.05,az-0.12);   /* number 5: the armhole's seam, a dark sewn line: the shoulder is a sleeve set into a shirt, not a ball */
+   }
    else if(part<2.5){ vec2 q=vec2(0.5+(az-0.215)*10.0*(P.z<0.0?-1.0:1.0),(-0.040-P.y)/0.115); vec4 g=apTex(${v4(REG.GL)},q,dd,lay); c=mix(vec3(0.016),apMix(g,C1,C2,C3),smoothstep(0.000,0.010,P.x)); }
    else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5; if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
      bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
@@ -84,15 +86,19 @@ const AP_FS_COLOR=`
      vec3 m=bt<2?vec3(0.0125,0.0112,0.0112):(bt==2?C3:W), e=bt<2?vec3(0.0065,0.0058,0.0058):(bt==2?W:C2);   /* number 5: boots #1c1a1a, the light buckles and trim are the atlas's white */
      float vk=smoothstep(0.05,0.20,max(max(vc.r,vc.g),vc.b)); c=mix(vc,apMix(apTex(${v4(REG.BT)},vec2(a,(${f2(MAP.BT)}-P.y)/${f2(MAP.BH)}),dd,lay),m,e,C3),vk); apGl=0.16*vk; apGp=26.0; }
    else if(part<5.5){ c=vc;
-     if(P.x>0.085&&P.y>0.610&&P.y<0.736&&az<0.105){   /* number 5: THE FACE in the helmet's shade: cheeks, a nose with its shadow under it, the line of the mouth (what the goggles and the chin bar leave open is a hand's width) */
-       float fy=P.y-0.652;
-       float nose=smoothstep(0.019,0.004,az)*smoothstep(0.668,0.690,P.y);                       /* the bridge: a light ridge */
-       float nsh=smoothstep(0.038,0.010,az)*smoothstep(0.676,0.660,P.y)*smoothstep(0.640,0.652,P.y);   /* the shadow under the nose */
-       float cheek=smoothstep(0.020,0.050,az)*smoothstep(0.700,0.668,P.y)*(1.0-smoothstep(0.080,0.100,az));
-       float mouth=smoothstep(0.0035,0.0,abs(P.y-0.6555-0.010*az*az*40.0))*smoothstep(0.036,0.018,az)*smoothstep(0.640,0.650,P.y);
-       vec3 sk=vc*0.70; sk=mix(sk,sk*vec3(1.18,0.92,0.84),cheek*0.55); sk*=1.0+0.55*nose; sk*=1.0-0.65*nsh; sk=mix(sk,vec3(0.012,0.006,0.006),mouth*0.6);
-       sk*=mix(1.0,0.55,smoothstep(0.700,0.735,P.y));   /* under the goggles' frame and the visor: dark */
-       float lit=0.34+0.66*smoothstep(0.640,0.700,P.y); c=sk*lit; apRo=0.7; } }
+     if(P.x>0.085&&P.y>0.610&&P.y<0.736&&az<0.105){   /* number 5: THE FACE in the helmet's shade (0.10 to 0.18): cheeks, the tip of the nose with its shadow, a line for the mouth; the window the goggles and the chin bar leave open is 5 cm tall */
+       float y=P.y;
+       float ridge=smoothstep(0.016,0.003,az)*smoothstep(0.682,0.700,y);                                  /* the bridge of the nose: a light ridge */
+       float tip=smoothstep(0.012,0.003,length(vec2(P.z,y-0.679)));                                         /* the tip */
+       float nsh=smoothstep(0.034,0.008,az)*smoothstep(0.676,0.666,y)*smoothstep(0.658,0.664,y);         /* the shadow under the nose */
+       float cheek=smoothstep(0.026,0.045,az)*smoothstep(0.700,0.676,y)*(1.0-smoothstep(0.070,0.098,az));
+       float lips=smoothstep(0.034,0.012,az)*smoothstep(0.657,0.661,y)*smoothstep(0.670,0.662,y);
+       float mouth=smoothstep(0.0030,0.0,abs(y-0.6585+0.06*az*az))*smoothstep(0.040,0.020,az);
+       vec3 sk=vc*0.62; sk=mix(sk,sk*vec3(1.22,0.90,0.82),cheek*0.6); sk*=1.0+0.55*ridge+0.50*tip; sk=mix(sk,sk*vec3(1.25,0.78,0.72),lips*0.5); sk*=1.0-0.62*nsh; sk=mix(sk,vec3(0.010,0.005,0.005),mouth*0.75);
+       sk*=1.0-0.50*smoothstep(0.075,0.100,az);                                   /* the sides turn away into the helmet's shade */
+       sk*=mix(1.0,0.45,smoothstep(0.690,0.718,y));                               /* under the goggles' frame: dark */
+       sk*=0.55+0.45*smoothstep(0.652,0.670,y);                                   /* over the chin bar: dark */
+       c=sk; apRo=0.7; } }
    else
   #endif
    if(part<6.5){ vec3 d=normalize(P-vec3(0.020,0.742,0.0)); float r=sqrt(max(0.0,1.0-abs(d.z))); vec2 q=0.5+0.5*r*normalize(vec2(d.x,-d.y)+1e-5);
@@ -153,7 +159,7 @@ const AP_FS_COLOR=`
    #ifndef MX_APPAREL_HELMET
     if(part>1.5&&part<4.5||part<0.5){ float dc=(part>3.5?0.15:(part>2.5?0.10:0.04)); vec3 sd=apSplash(sp,0.03,dc*(1.0-0.9*nA),0.42,max(0.004,mpp),vApI.w+9.0); c=mix(c,vec3(0.30,0.235,0.165)*(0.6+0.5*sd.y),sd.x*0.55*(1.0-mk)); }
    #else
-    if(part>6.5&&part<8.5){ vec3 sd=apSplash(sp,0.03,0.10,0.42,max(0.004,mpp),vApI.w+9.0); c=mix(c,vec3(0.30,0.235,0.165)*(0.6+0.5*sd.y),sd.x*0.5*(1.0-mk)); }
+    if(part>6.5&&part<8.5){ vec3 sd=apSplash(sp,0.05,0.12,0.45,max(0.004,mpp),vApI.w+9.0); c=mix(c,vec3(0.30,0.235,0.165)*(0.6+0.5*sd.y),sd.x*0.45*(1.0-mk)); }
    #endif
    apMk=mk; }
   #ifdef MX_APPAREL_HI
@@ -226,7 +232,7 @@ const AP_FS_BUMP=`
   float cloth=(part<1.5||(part>2.5&&part<3.5))?1.0:0.0;
   float a3=dot(q,vec3(4.0,12.0,-6.0))+1.9*sin(dot(q,vec3(9.0,3.0,11.0))+vApI.w*0.7), f3=mix(sin(a3),sin(a3+tph*0.6),mv*0.7);   /* rider close-up: a slow, deep fold family over the two fine ones: the cloth hangs in real folds, not a ripple */
   float bend=clamp(vApD,0.0,1.2)*(part<2.5?1.0:0.6);
-  float amp=0.0100*cloth*(part<0.5?(1.0+1.2*(1.0-smoothstep(0.0,0.22,q.y))):1.0)*(1.0+0.45*wnd*loose)*(1.0+0.5*bend);
+  float amp=0.0100*cloth*(1.0-0.75*step(0.5,part)*step(part,1.5)*smoothstep(0.40,0.50,q.y))*(part<0.5?(1.0+1.2*(1.0-smoothstep(0.0,0.22,q.y))):1.0)*(1.0+0.45*wnd*loose)*(1.0+0.5*bend);
   float h=amp*(0.50*f1+0.28*f2+0.46*f3);
   diffuseColor.rgb*=1.0+cloth*(0.22*(h/0.0100)+0.0)*(1.0-0.5*step(0.5,part));   /* the cavities of the folds are darker, the ridges catch more: contrast the lights alone do not give */
   vec3 sp=-vViewPosition; vec3 dX=dFdx(sp), dY=dFdy(sp); vec3 R1=cross(dY,normal), R2=cross(normal,dX);
