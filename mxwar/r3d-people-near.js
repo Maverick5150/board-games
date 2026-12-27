@@ -2,7 +2,7 @@
    nearer than about 18 m. The sheet is made offline from smooth solid shapes (heads with brow, nose, cheeks, eyes and mouth, hanging shoulders, folds, hands with thumbs, shoes), lit by one low sun, the blue sky and the brown ground.
    Used by r3d-people.js (peopleMesh): one more instanced mesh that shares the places, looks and visibility of the far mesh, one more draw call. Nobody is drawn larger than 1.6 times his own pixels: the sheet is good down to about
    4 m, nearer people are left out (the far mesh leaves out whoever the near mesh draws; the seated and the pair on shoulders stay on the far sheet and go at 10 m).
-   WHO: every far person is given one of the ten (the same sort: man, woman, child) and one of six colourings (the cloth turns in hue and darkness, skin and hair stay), so that nobody within 8 m has a twin.
+   WHO: every far person is given one of the ten (the same sort: man, woman, child) and one of eight colourings (the cloth turns in hue and darkness, skin and hair stay), so that nobody within 8 m has a twin.
    Vertex shader only, nothing is allocated per frame. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
@@ -13,7 +13,7 @@ import {NEAR_SETS} from "./r3d-near-sets.js";
 export function assignNear(P,D,n,pl,set){
   const out=new Float32Array(n*2).fill(-1); if(!set) return out;
   const ids={man:[],woman:[],child:[]}; set.sex.forEach((s,i)=>{ (s==="m"?ids.man:s==="w"?ids.woman:ids.child).push(i); });
-  const cell=8, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), NC=6, used=new Uint8Array(set.sex.length*NC), cand=[];
+  const cell=8, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), NC=8, used=new Uint8Array(set.sex.length*NC), cand=[];
   const cells=new Int32Array(n*2);
   for(let i=0;i<n;i++){ const ci=Math.floor(P[i*4]/cell), cj=Math.floor(P[i*4+2]/cell); cells[i*2]=ci; cells[i*2+1]=cj; const k=key(ci,cj); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
   for(let i=0;i<n;i++){ const fp=pl[D[i*4]|0]; if(!fp||fp.sit||fp.pair) continue;
@@ -65,9 +65,9 @@ void main(){
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
   float u=mix(0.5+position.x,0.5-position.x,flip);
   vUv=vec2((col+0.03+u*0.94)/uAt.x,(row+1.0-0.006-position.y*0.988)/uAt.y);
-  float cls=aN.y, br=cls<2.5?1.0:(cls<3.5?0.80:(cls<4.5?1.10:0.90));
+  float cls=aN.y, br=cls<2.5?1.0:(cls<3.5?0.80:(cls<4.5?1.10:(cls<5.5?0.90:(cls<6.5?0.86:1.06))));
   vT=vec3(aD.w*br)*vec3(1.0+0.06*(fract(aD.y*9.7)-0.5),1.0,1.0-0.06*(fract(aD.y*9.7)-0.5)); vCut=0.5;
-  vH=vec2(cls<0.5?0.0:cls<1.5?1.05:cls<2.5?-1.15:cls<3.5?0.55:cls<4.5?-0.6:2.3,1.0);
+  vH=vec2(cls<0.5?0.0:cls<1.5?1.05:cls<2.5?-1.15:cls<3.5?0.55:cls<4.5?-0.6:cls<5.5?2.3:cls<6.5?1.6:-1.9,1.0);
   float fk=fract(uT*0.045+r3*17.0), fon=(B>0.5&&kd<0.5)?step(fk,0.006)*step(r4,uFlash):0.0;
   vec2 ph=uPh[int(cell)]; vQ=vec2(position.x+0.5,position.y); vFl=vec4(flip>0.5?1.0-ph.x:ph.x,ph.y,fon,0.07+0.004*d);
   #include <fog_vertex>
