@@ -315,7 +315,7 @@ function tradeCards(G,ids,bonusTerr){
     else if(mine.length&&!(G.o.terrBonus==="cap2turn"&&G.terrBonusTurn)){
       var bt=(bonusTerr!=null&&mine.some(function(c){ return c.t===bonusTerr; }))?bonusTerr:mine[0].t;
       if(!room2(bt)) mine.forEach(function(c){ if(!room2(bt)&&room2(c.t)) bt=c.t; });   // that territory is full: another territory on the cards takes it
-      var add2=room2(bt); G.terr[bt].a+=add2; bonus=add2; G.terrBonusTurn=true; }   // 1980/1993: "On a single turn, you may receive no more than 2 extra armies"
+      var add2=room2(bt); G.terr[bt].a+=add2; bonus=add2; if(add2) G.terrBonusTurn=true; }   // 1980/1993: "On a single turn, you may receive no more than 2 extra armies"
   }
   events.push(ev(G,"trade",{p:G.turn,val:val,bonus:bonus,text:pn(G,G.turn)+" trades in a set for "+val+" armies"+(bonus?" (+"+bonus+" bonus on owned territories)":"")}));
   if(p.cards.length<G.o.forcedTrade) G.tradedThisTurnForced=false;

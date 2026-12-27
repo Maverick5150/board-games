@@ -494,6 +494,7 @@ function endRace(G){
   try{ styAfter(G,R); }catch(x){}   /* number 19: how he rides develops (view only) */
   var IJ3=IJ(); if(IJ3&&IJ3.on(G)) try{ var il=IJ3.race(G,R,r); if(il&&il.length) G.last.inj=il; }catch(x){}   /* number 9: who was hurt in this race's falls (G.last.inj) */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
+  if(MX.Interviews&&MX.Interviews.keep) try{ MX.Interviews.keep(G,R,r); }catch(x){}   /* number 15: the finished race stays for the interviews (a reference, nothing written) */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));
   return ev;
