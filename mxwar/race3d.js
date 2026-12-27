@@ -52,6 +52,7 @@ import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* numbe
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
 import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
 import {createSolid} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
+import {leapStep,leapOn,leapLand} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the ground: slow, round it, never over anybody */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
@@ -1294,9 +1295,9 @@ function create0(host,hooks){
     } else {
       const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub, vgF=(gF-r.gF)/dt, vgR=(gR-r.gR)/dt;
       const vyIn=(r.F.v+r.Rr.v)*0.5;
-      const kg=r.roll?2.6:1; for(let k=0;k<sub;k++){ axle(r.F,aF,gF,vgF,h,r.v,kg); axle(r.Rr,aR,gR,vgR,h,r.v,kg); }   /* (kg, number 13: a man who rolls over a jump soaks its lip up with his legs: the wheels go down the other side with the dirt) */
+      const kg=r.roll?2.6:1; if(!leapStep(r,C,MX.Course,aF,aR,gF,gR,vgF,vgR,dt,r.v,kg,axle,!onStart&&!isGate&&!(wh>0)&&!r.rem)) for(let k=0;k<sub;k++){ axle(r.F,aF,gF,vgF,h,r.v,kg); axle(r.Rr,aR,gR,vgR,h,r.v,kg); }   /* (kg, number 13: a man who rolls over a jump soaks its lip up with his legs: the wheels go down the other side with the dirt) */
       // [hook:motion]
-      if(!aF&&!aR) holdAir(r,gF,gR,dt);   /* (hotfix) off a jump arc the bike is ridden, not thrown */
+      if(!aF&&!aR&&!leapOn(r)) holdAir(r,gF,gR,dt);   /* (hotfix) off a jump arc the bike is ridden, not thrown (r3d-leap.js: a hop it flies is its own) */
       // [/hook:motion]
       r.gF=gF; r.gR=gR;
       const inAir=!!(aF||aR);
@@ -1367,7 +1368,8 @@ function create0(host,hooks){
        nose-down 7-14 deg against its landing (lab p50 10 deg). In the last 0.2 s of a flight (past 35% of it) the bike's pitch is brought to the landing's own slope (the dirt under both
        wheels at his touch point, read once per flight), held while the rear comes down, and handed back to the axles over about 0.1 s after the touch. Draw only (the replay ring records
        the drawn pose) */
-    if(!isGate&&dt>=0&&b76on()){ const J=r.air?(r.jF||r.jR):null;
+    { const lq=leapLand(r); if(lq>=0){ landed=lq>0; impact=lq>0?lq:0; } }   /* (r3d-leap.js: the dust, the knees and the sound at the real touch of the tyres) */
+    if(!isGate&&dt>=0&&b76on()&&!leapOn(r)){ const J=r.air?(r.jF||r.jR):null;
       if(J&&J.d>0){ if(J.pl==null){ const sl=J.a+J.d; J.pl=Math.atan2(MX.Course.ground(C,sl+BIKE.WB/2,r.lat)-MX.Course.ground(C,sl-BIKE.WB/2,r.lat),BIKE.WB); }
         const xf=MX.Course.wrap(C,s+BIKE.WB/2-J.a), xq=xf>J.d+BIKE.WB+2?-1:xf, tl=(J.d-xq)/Math.max(4,J.v), w=(1-sstep(0,0.2,tl))*sstep(0.35,0.6,xq/J.d);
         const Hj=J.H; if(Hj){ const te=Math.atan(J.tan-G*J.d/(J.v*J.v)); if(J.pd==null) J.pd=clamp(J.pl+Hj.e-te,-0.30,0.34); const u=clamp(xq/J.d,0,1); r.pO=xq<0?0:xq>=J.d?J.pl+Hj.e-pz:J.pd*u*u*(3-2*u)+Hj.h*Math.sin(PI*u); if(xq>=J.d&&Math.abs(r.pO)>0.35) r.pO=0.35*Math.sign(r.pO); } else r.pO=w*(J.pl-pz); }   /* (number 17: two wheels on one arc turn the bike by themselves, as in life; what is left to the landing's slope is spread over the whole flight, not thrown in at the end) */
