@@ -274,7 +274,7 @@
         else if (R.gate) { title = "On the gate"; sub = R.label + " · " + R.n + " riders. The gate drops on the TV." + (R.cut && R.cut.rule ? " " + R.cut.rule + "." : ""); }
         else if (asking) { title = "Your turn"; sub = "Lap " + R.lap + " of " + R.len + "."; }   /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no war or card words */
         else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out"; sub = "Watch the rest of " + R.label + " on the TV."; }
-        else if (R.over) { title = ord(R.place) + " of " + R.n; sub = "Checkered flag. Watch the TV."; }
+        else if (R.over) { title = ord(R.place) + " of " + R.n; sub = st.iv ? "" : "Checkered flag. Watch the TV.";   /* (number 15: no race chip while the interview runs) */ }
         else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + (R.beat && R.head ? "" : " · lap " + R.lap + " of " + R.len) + (R.fast ? "" : isAuto ? " · Auto plays for you" : ""); }
       } else if (pn) {
         var mr = pn.res && pn.res.mine ? pn.res.mine[api.color()] : null;
