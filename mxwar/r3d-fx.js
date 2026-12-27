@@ -34,11 +34,11 @@ const GL=typeof window!=="undefined"?window:globalThis;
    bank = how strongly the dust glows when it is seen against the ring of floodlight banks (forward scattering); size = crumbs and clods larger on the
    lower resolutions and smaller pools (FIRE TV draws 960x540: a 1 cm crumb there is under a pixel at 5 m) */
 const TIERS={
-  high:  {n:"high",   specks:20000, spk:1.30, ssz:1.30, clods:1400, puffs:300, haze:36, motes:170, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.30, maxPx:12, bank:0.20, size:1.0},
-  medium:{n:"medium", specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
-  low:   {n:"low",    specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
-  ultra: {n:"ultra",  specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
-  stick: {n:"stick",  specks:720, spk:0.40, spray:1, shut:1/75, clods:80,  puffs:110, puffsRace:40, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.55}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
+  high:  {n:"high",   lay:900, specks:20000, spk:1.30, ssz:1.30, clods:1400, puffs:300, haze:36, motes:170, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.30, maxPx:12, bank:0.20, size:1.0},
+  medium:{n:"medium", lay:700, specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
+  low:   {n:"low",    lay:300, specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
+  ultra: {n:"ultra",  lay:1000, specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
+  stick: {n:"stick",  lay:600, csz:1.55, ssz:2.0, roost:140, cardA:1.7, dustA:1.5, specks:1800, spk:0.70, spray:1, shut:1/75, clods:150,  puffs:110, puffsRace:40, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.55}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
 function tierOf(o){
@@ -150,7 +150,7 @@ const GROUND_FN=[
 const SPR_VS=[
 "attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD;",   /* aA = x y z radius; aB = vx vy vz alpha; aC = r g b kind (1..4 puff variants); aD = rotation, the ground under it, -, - */
 "uniform float uH; uniform float uVeil; uniform float uCapR; uniform float uBank;",
-"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow;",
+"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow; varying float vHt;",
 "#include <fog_pars_vertex>",
 "void main(){",
 "  vec4 mvPosition=modelViewMatrix*vec4(aA.xyz,1.0);",
@@ -164,13 +164,14 @@ const SPR_VS=[
 "  alpha*=uVeil;",                                                   /* m2: the whole dust layer's coverage cap (set while the frame is drawn) */
 "  vec3 wd=normalize(aA.xyz-cameraPosition); float ce=0.868*sqrt(max(0.0,1.0-wd.y*wd.y))+0.497*wd.y;",   /* m2: the ring of floodlight banks 30 degrees up all round the bowl: the angle between the view ray and the nearest bank */
 "  vGlow=uBank*0.64/pow(1.36-1.2*clamp(ce,-1.0,1.0),1.5);",          /* forward scattering (Henyey-Greenstein, g 0.6): dust seen against the lights glows, dust seen from above does not */
+"  vHt=(aA.y-aD.y)+(sn*c.x+cs*c.y)*size*viewMatrix[1][1];",   /* (number 30 D: the height above the ground of this corner of the card: the fragment shader fades the part under the soil, so no card meets the ground in a hard line) */
 "  mvPosition.xy+=off; vVP=mvPosition.xyz; vUv=c*0.5+0.5; vC=aC; vA=alpha;",
 "  gl_Position=projectionMatrix*mvPosition;",
 "  #include <fog_vertex>",
 "}"].join("\n");
 const SPR_FS=[
 "uniform sampler2D uAtlas; uniform float uGain;",
-"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow;",
+"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow; varying float vHt;",
 "#include <common>",
 "#include <fog_pars_fragment>",
 "#include <lights_pars_begin>",
@@ -180,7 +181,7 @@ LIGHT_FN,
 "  float cell=floor(vC.w-0.5); vec2 uv=(vec2(mod(cell,2.0),floor(cell*0.5))+0.02+0.96*vUv)*0.5; vec4 t=texture2D(uAtlas,uv);",
 "  vec2 nt=t.rg*2.0-1.0; vec3 n=normalize(vec3(vRot.x*nt.x-vRot.y*nt.y,vRot.y*nt.x+vRot.x*nt.y,0.62));",
 "  vec3 L=sceneLight(n,vd,0.8)*(1.0-0.26*t.b)+vGlow*vC.rgb*2.4*(0.45+0.55*(1.0-t.b));",   /* the thick middle is a little darker (self shadow) unless the light is behind it */
-"  vec4 col=vec4(vC.rgb*L*uGain,pow(t.a,1.6)*vA);",   /* m2: softer edges (dust, not a disc) */
+"  vec4 col=vec4(vC.rgb*L*uGain,pow(t.a,1.6)*vA*smoothstep(0.0,0.3,vHt));",   /* m2: softer edges (dust, not a disc) */
 "  if(col.a<0.003) discard;",
 "  gl_FragColor=col;",
 "  #include <tonemapping_fragment>",
@@ -241,13 +242,13 @@ GROUND_FN,
 "  #include <fog_vertex>",
 "}"].join("\n");
 const SPK_FS=[
-"uniform float uGain; uniform sampler2D uSpray; varying vec3 vLit;",
+"uniform float uGain; uniform float uCardA; uniform sampler2D uSpray; varying vec3 vLit;",
 "varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vGlint; varying vec3 vVP; varying float vBank; varying float vLen; varying vec2 vDir;",
 "#include <common>",
 "#include <fog_pars_fragment>",
 "void main(){",
 "  vec4 sp=texture2D(uSpray,vUv);",   /* (read before the branch: its derivatives) */
-"  if(vLen<0.0){ float a=sp.a*vA;",
+"  if(vLen<0.0){ float a=min(1.0,sp.a*vA*uCardA);",
 "  #ifdef SPK_DEPTH",
 "    if(a<0.05) discard;",
 "  #else",
@@ -323,11 +324,17 @@ export function createFx(opts){
   const COL={wet:mix3(S30[2],S30[1],0.25),mid:mix3(S30[1],S30[0],0.12),dry:mix3(S30[1],S30[0],0.3),dust:mul(grey(S30[0]),1.05),loose:B0.loose};
   if(stadium&&!T.pbr) for(const k of ["wet","mid","dry"]) COL[k]=mul(COL[k],0.78);   /* (the TV's packed clay is drawn that much darker: r3d-track.js dimOf) */
   COL.clod=COL.mid;
+  /* (number 30 D: THE SOIL'S OWN THROW. Sand: long pale-gold fans and plenty of fine dust, few lumps. Hard ground: small stones and a dust trail. Loam: dark, clumpy, heavy blobs, little dust. Clay and the stadium's packed dirt in between.
+     clod = how many lumps, csz = their size, dust = the fine dust, fine = the crumbs and spray, len = how far the fan reaches) */
+  const PF=soil==="sand"?{clod:0.35,csz:0.8,dust:1.6,fine:1.35,len:1.3,stone:0}:soil==="hardpack"?{clod:0.6,csz:0.8,dust:1.35,fine:1.1,len:1.0,stone:0.22}
+    :soil==="loam"?{clod:1.5,csz:1.35,dust:0.5,fine:0.85,len:0.85,stone:0}:soil==="clay"?{clod:1.15,csz:1.15,dust:0.75,fine:0.95,len:0.92,stone:0}:{clod:1.0,csz:1.0,dust:1.0,fine:1.0,len:1.0,stone:0};
+  const STONE=[0.34,0.31,0.28], TWOSTROKE=!!(look.year&&look.year<=2003), SMOKEK=look.year?(look.year<=2003?1:look.year<2006?0.5:0.2):0.4;   /* two-strokes (before about 2003) leave blue smoke */
+  const WA=((((look.vk||look.venue||soil).length*2654435761)>>>0)%6283)/1000, WINDK=0.35+0.9*(((look.venue||"").length*7)%10)/10, WX=Math.cos(WA)*WINDK, WZ=Math.sin(WA)*WINDK*(stadium?0.3:1);   /* the day's wind: from the venue's name, steady (the dust drifts with it for seconds); a stadium's air hardly moves */
   /* a private generator: the effects never touch Math.random (same race = same dirt) */
   let sd=0x5EEDF00D|0; const rnd=()=>{ sd=(sd+0x6D2B79F5)|0; let t=Math.imul(sd^(sd>>>15),1|sd); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
   const gauss=()=>(rnd()+rnd()+rnd()+rnd()-2)*1.732;   /* about a unit normal (Irwin-Hall) */
   const logn=(med,s,a,b)=>clamp(med*Math.exp(s*gauss()),a,b);
-  const FX={group:grp,lo:lo,tier:T.n,budget:1,off:OFF,time:0};
+  const FX={group:grp,lo:lo,tier:T.n,budget:1,off:OFF,time:0}; GL.__mxfx=FX;   /* (tests: the live effects object) */
   const noop=()=>{};
   if(OFF){ FX.kickPuff=noop; FX.inputs=FX.rider=FX.step=FX.crashStart=FX.crashStep=FX.setBudget=FX.dispose=FX.focus=FX.debug=noop; FX.stats=()=>({tier:T.n,off:true}); FX.hash=()=>({off:true}); FX.emit=noop; FX.part={n:0,life:new Float32Array(0)}; return FX; }
 
@@ -345,6 +352,20 @@ export function createFx(opts){
   for(let k=0;k<NC;k++){ cm[k*16+15]=1; cm[k*16+12]=0; cm[k*16+13]=-999; cm[k*16+14]=0; }
   grp.add(rocks);
   let cNext=0, cLive=0, colDirty=true;
+  /* ================= THE LYING CLODS (number 30 D): a clod that comes to rest stays where it fell for the rest of the race, in a fixed store (T.lay of them, the oldest give way); one more draw call, 8 triangles each ================= */
+  const NL=T.lay||0, LAYP=T.layp||0.4; let lay=null, layG=null, lm4=null, lcol=null, lNext=0, lN=0, layDirty=false;
+  if(NL>0){
+    layG=rockGeometry(8); lay=new THREE.InstancedMesh(layG,rockM,NL); lay.frustumCulled=false; lay.receiveShadow=true; lay.castShadow=false; lay.name="fx-lying"; lay.count=0;
+    lay.instanceMatrix.setUsage(THREE.DynamicDrawUsage); lay.setColorAt(0,new THREE.Color(1,1,1)); lay.instanceColor.setUsage(THREE.DynamicDrawUsage); lm4=lay.instanceMatrix.array; lcol=lay.instanceColor.array;
+    for(let k=0;k<NL;k++){ lm4[k*16+15]=1; lm4[k*16+13]=-999; }
+    grp.add(lay);
+  }
+  function layPut(k,x,y,z){
+    const j=lNext; lNext=(lNext+1)%NL; if(j>=lN) lN=j+1;
+    const o=k*3, th=cAng[k], c=Math.cos(th), s=Math.sin(th), t=1-c, ax=cAx[o], ay=cAx[o+1], az=cAx[o+2], f=cRad[k], sx=f*cSc[o], sy=f*cSc[o+1]*0.8, sz=f*cSc[o+2], m=j*16;
+    lm4[m]=(c+t*ax*ax)*sx; lm4[m+1]=(t*ax*ay+s*az)*sx; lm4[m+2]=(t*ax*az-s*ay)*sx; lm4[m+4]=(t*ax*ay-s*az)*sy; lm4[m+5]=(c+t*ay*ay)*sy; lm4[m+6]=(t*ay*az+s*ax)*sy; lm4[m+8]=(t*ax*az+s*ay)*sz; lm4[m+9]=(t*ay*az-s*ax)*sz; lm4[m+10]=(c+t*az*az)*sz;
+    lm4[m+12]=x; lm4[m+13]=y-f*0.3; lm4[m+14]=z; lcol[j*3]=ccol[o]*1.08; lcol[j*3+1]=ccol[o+1]*1.08; lcol[j*3+2]=ccol[o+2]*1.08; lay.count=lN; layDirty=true;   /* (a little drier than it flew: a day on the ground) */
+  }
   const hwOf=C&&C.hw, shoulder=stadium?0.3:0.55, floorY=stadium?-0.16:-1e9;
   /* the dirt's height under a clod: its own course coordinates from where it left (s, lateral), the course's real ground(); the start pad is flat */
   function groundAt(k,x,z){
@@ -357,7 +378,7 @@ export function createFx(opts){
   /* one clod: where, how fast, radius (m), life (s), linear colour, the ground reference (s0 < 0 = flat at gy) */
   function clod(x,y,z,vx,vy,vz,rad,life,col,gy,s0,lat0,th0){
     const k=cNext; cNext=(cNext+1)%NC; const o=k*3;
-    cPos[o]=x; cPos[o+1]=y; cPos[o+2]=z; cVel[o]=vx; cVel[o+1]=vy; cVel[o+2]=vz; cLife[k]=life; cMax[k]=life; cRad[k]=rad; cRest[k]=0;
+    life+=lay?1.6:0; cPos[o]=x; cPos[o+1]=y; cPos[o+2]=z; cVel[o]=vx; cVel[o+1]=vy; cVel[o+2]=vz; cLife[k]=life; cMax[k]=life;   /* (long enough to land: it is the ground that takes it out of the air) */ cRad[k]=rad; cRest[k]=0;
     const q1=0.7+0.65*rnd(), q2=0.6+0.6*rnd(), q3=0.7+0.6*rnd(); cSc[o]=q1; cSc[o+1]=q2; cSc[o+2]=q3;
     let ax=rnd()-0.5, ay=rnd()-0.5, az=rnd()-0.5; const al=Math.sqrt(ax*ax+ay*ay+az*az)||1; cAx[o]=ax/al; cAx[o+1]=ay/al; cAx[o+2]=az/al; cAng[k]=rnd()*6.28; cSpin[k]=(rnd()<0.5?-1:1)*(4+14*rnd());
     cS0[k]=s0; cL0[k]=lat0; cCs[k]=Math.cos(th0); cSn[k]=Math.sin(th0); cX0[k]=x; cZ0[k]=z; cG0[k]=gy;
@@ -366,8 +387,8 @@ export function createFx(opts){
   }
   /* m2: clod sizes are log-normal (radius about 1-3.4 cm, 4% big chunks of 3.2-6.5 cm: the first cut's 0.5-2 cm were under a pixel or two at the chase distance
      of 3-8 m and the storm did not show in the captures), clod colours from wet to the soil (moist chunks are darker) */
-  const SZ=T.size||1, clodR=()=>SZ*(rnd()<0.04?logn(0.045,0.25,0.032,0.065):logn(0.018,0.4,0.009,0.034));
-  const clodC=()=>mix3(COL.wet,COL.mid,0.35+0.65*rnd());
+  const SZ=(T.size||1)*(T.csz||1)*PF.csz, clodR=()=>SZ*(rnd()<0.04?logn(0.045,0.25,0.032,0.065):logn(0.018,0.4,0.009,0.034));
+  const clodC=()=>PF.stone>0&&rnd()<PF.stone?mul(STONE,0.8+0.5*rnd()):mix3(COL.wet,COL.mid,0.35+0.65*rnd());
 
   /* ================= SPECKS: the storm of crumbs, ballistic on the GPU ================= */
   const NK=Math.max(16,T.specks), kP=new Float32Array(NK*4), kV=new Float32Array(NK*4), kS=new Float32Array(NK*4), kC=new Float32Array(NK*4);
@@ -377,7 +398,7 @@ export function createFx(opts){
   const jP=new THREE.InstancedBufferAttribute(kP,4).setUsage(THREE.DynamicDrawUsage), jV=new THREE.InstancedBufferAttribute(kV,4).setUsage(THREE.DynamicDrawUsage),
     jS=new THREE.InstancedBufferAttribute(kS,4).setUsage(THREE.DynamicDrawUsage), jC=new THREE.InstancedBufferAttribute(kC,4).setUsage(THREE.DynamicDrawUsage);
   kg.setAttribute("aP",jP); kg.setAttribute("aV",jV); kg.setAttribute("aS",jS); kg.setAttribute("aK",jC); kg.instanceCount=NK;
-  const km=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uShutter:{value:T.shut||1/250},uMaxPx:{value:T.maxPx},uGain:{value:1},uBank:{value:T.bank||0},uCamV:{value:new THREE.Vector3()},uMaxTrail:{value:40},uSpray:{value:null},uSoil:{value:new THREE.Vector3(COL.mid[0]*0.55+COL.wet[0]*0.45,COL.mid[1]*0.55+COL.wet[1]*0.45,COL.mid[2]*0.55+COL.wet[2]*0.45).multiplyScalar(stadium&&!T.pbr?1:0.92)}}]),
+  const km=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uShutter:{value:T.shut||1/250},uMaxPx:{value:T.maxPx},uGain:{value:1},uCardA:{value:T.cardA||1},uBank:{value:T.bank||0},uCamV:{value:new THREE.Vector3()},uMaxTrail:{value:40},uSpray:{value:null},uSoil:{value:new THREE.Vector3(COL.mid[0]*0.55+COL.wet[0]*0.45,COL.mid[1]*0.55+COL.wet[1]*0.45,COL.mid[2]*0.55+COL.wet[2]*0.45).multiplyScalar(stadium&&!T.pbr?1:0.92)}}]),
     vertexShader:SPK_VS,fragmentShader:SPK_FS,lights:true,fog:true,transparent:true,depthWrite:!!T.depth,depthTest:true,defines:T.depth?{SPK_DEPTH:1}:{},
     /* THE CRUMB MASK (milestone 2 merge, the lead's request): the colour blends as before, the scene target's ALPHA becomes 1 - the crumb's coverage, so the post chain's half-resolution
        camera motion blur (r3d-lead-post.js: a scene alpha under 0.5 packs a negative depth) leaves the crumbs alone: they already streak themselves with their own shutter.
@@ -416,7 +437,7 @@ export function createFx(opts){
   const SSZ=T.ssz||1, speckR=chip=>SZ*SSZ*(chip?logn(0.012,0.55,0.005,0.034):logn(0.009,0.6,0.003,0.03));
 
   /* ================= SPRITES: dust puffs and haze, one instanced draw call ================= */
-  const NPF=T.puffs, NHZ=T.haze, NS=NPF+NHZ, H0=NPF;
+  const NPF=T.puffs, NHZ=T.haze, NR=T.roost||0, NS=NPF+NHZ+NR, H0=NPF, R0=NPF+NHZ;   /* (number 30 D: R0.. = the roost lumps: dark soil thrown off the rear wheel, drawn with the dust in the same call) */
   let PCe=T.puffsRace||NPF;   /* brief 91 round 2: the dust the emitters may keep alive: the whole pool (110 on the Fire TV tier) for the revs and the first seconds of the start only, then the tier's race pool (40: the cost the stick has always paid) */
   const sPos=new Float32Array(NS*3), sVel=new Float32Array(NS*3), sLife=new Float32Array(NS), sMax=new Float32Array(NS), sSize=new Float32Array(NS), sGrow=new Float32Array(NS), sA0=new Float32Array(NS),
     sDrag=new Float32Array(NS), sBuoy=new Float32Array(NS);
@@ -447,7 +468,7 @@ export function createFx(opts){
   };
   grp.add(sprites);
   let nextPf=0, nextHz=H0, colDirtyS=true;
-  let liveP=0, liveH=0;
+  let liveP=0, liveH=0, liveR=0, nextRs=R0;
   function sprite(k,x,y,z,vx,vy,vz,size,grow,life,alpha,col,kind,rot,drag,buoy,gy){
     colDirtyS=true; const o=k*3, o4=k*4; sPos[o]=x; sPos[o+1]=y; sPos[o+2]=z; sVel[o]=vx; sVel[o+1]=vy; sVel[o+2]=vz; sSize[k]=size; sGrow[k]=grow; sLife[k]=life; sMax[k]=life; sA0[k]=alpha; sDrag[k]=drag; sBuoy[k]=buoy;
     aC[o4]=col[0]; aC[o4+1]=col[1]; aC[o4+2]=col[2]; aC[o4+3]=kind; aD[o4]=rot; aD[o4+1]=gy;
@@ -456,7 +477,12 @@ export function createFx(opts){
   /* a puff of dust: radius r0 growing, a life, a peak alpha, a variant of the atlas; gy = the ground under it (the shader thins it with height) */
   function puff(x,y,z,vx,vy,vz,r0,grow,life,alpha,col,buoy,drag,gy){
     if(NPF<1) return; const k=nextPf; nextPf=(nextPf+1)%PCe; const m=0.88+0.24*rnd();
-    sprite(k,x,y,z,vx,vy,vz,r0,grow,life,alpha,[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,drag==null?1.5:drag,buoy==null?0.2:buoy,gy==null?y-0.3:gy);
+    sprite(k,x,y,z,vx,vy,vz,r0,grow,life,alpha*(T.dustA||1),[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,drag==null?1.5:drag,buoy==null?0.2:buoy,gy==null?y-0.3:gy);
+  }
+  /* a lump of roost: a small dark clump of soil in flight (one sprite of the lumpy atlas, falling under its own weight) */
+  function roost(x,y,z,vx,vy,vz,r0,life,alpha,col,gy){
+    const k=nextRs; nextRs=R0+((nextRs-R0+1)%NR); const m=0.8+0.4*rnd();
+    sprite(k,x,y,z,vx,vy,vz,r0,0.7+0.5*rnd(),life,alpha*(T.dustA||1),[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,1.0,-9.0,gy);
   }
   function haze(x,y,z,vx,vy,vz,r0,grow,life,alpha,col,gy){
     if(NHZ<1) return; const k=nextHz; nextHz=H0+((nextHz-H0+1)%NHZ);
@@ -501,7 +527,7 @@ export function createFx(opts){
   /* ================= the per-rider memory and the emission regulator ================= */
   function recOf(i){ let e=rec[i]; if(!e){ e={f:-9,wA:0,air:false,x:0,y:0,z:0,spray:0,acc:0,power:0,berm:0,launch:0,ls:0,cA:0,kA:0,dA:0,hA:0,fA:0,mudS:0}; rec[i]=e; } return e; }
   let bdK=1;   /* the budget alone: the cards of spray are few, the full crumb pool does not hold them back */
-  const PS={c:1,k:1,p:1,h:1};   /* how much of the wanted emission the pools take now (from last frame's fill) */
+  const PS={c:1,k:1,p:1,h:1,r:1};   /* how much of the wanted emission the pools take now (from last frame's fill) */
   const RATE=T.rate, LENSK=0.0226;   /* (brief 82: the lens dirt's growth per second per unit of roost behind him: calibrated in fix27/lab27.js, 1-3 tear-offs a 100 s race for a pack rider) */
   let FRAME=1, slowT=0, fastT=0;   /* FRAME counts the steps: a rider's memory is current if FX.rider ran for it this frame or the last */
 
@@ -564,7 +590,8 @@ export function createFx(opts){
     if(st.landed&&st.impact>1.0) landing(st,cth,sth,rx,rz);
     if(st.air&&!e.air&&v>5) takeoff(st,cth,sth,rx,rz); e.air=st.air;
     /* mud: riding in the roost of a rider ahead in the same line dirties him (st.mud 0..1, slowly clears); the lens reads the sprays */
-    { let ex=0, ex2=0; for(let j=0;j<rec.length;j++){ const o=rec[j]; if(!o||o===e||o.f<FRAME-1||o.spray<0.05) continue; const dx=o.x-st.x, dz=o.z-st.z, al=dx*cth+dz*sth, ac=Math.abs(-dx*sth+dz*cth); if(al>1.2&&al<9&&ac<1.7) ex+=o.spray*(1-al/9)*(1-ac/1.7); if(al>0.8&&al<15&&ac<2.2) ex2+=o.spray*(1-al/15)*(1-ac/2.2); }
+    let ex=0, ex2=0;
+    { for(let j=0;j<rec.length;j++){ const o=rec[j]; if(!o||o===e||o.f<FRAME-1||o.spray<0.05) continue; const dx=o.x-st.x, dz=o.z-st.z, al=dx*cth+dz*sth, ac=Math.abs(-dx*sth+dz*cth); if(al>1.2&&al<9&&ac<1.7) ex+=o.spray*(1-al/9)*(1-ac/1.7); if(al>0.8&&al<15&&ac<2.2) ex2+=o.spray*(1-al/15)*(1-ac/2.2); }
       st.mud=clamp((st.mud||0)*(1-dt*0.012)+ex*dt*0.1,0,1);
       /* brief 82 THE GOGGLE LENS (view only: nothing here reaches the model): the film of dirt on the lens, per rider 0..1. It grows with the dirt actually thrown at him: a rider within 15 m behind another
          one (ex2: the same roost the mud above reads, over a longer and wider window) at speed collects it fast, the pack's roost faster, a rider alone in clean air almost none (a tenth of a percent
@@ -579,19 +606,38 @@ export function createFx(opts){
     e.spray+=(clamp(pw*0.9+bm*0.9+sand*cruise*0.5,0,1)-e.spray)*Math.min(1,dt*4);
     const gR=st.tR+0.03, gF=st.tF+0.03, s0R=st.onStart?-1:st.s-0.8, s0F=st.onStart?-1:st.s+0.8, sgn=st.k>0?1:-1, lift=0.55+0.45*Math.min(1,ef+0.3);
     /* clods: a fan thrown up and back off the rear tyre (in the world's frame the dirt barely moves while the bike drives away from it); in a turn the back end slides and throws them to the outside */
-    e.cA+=(T.pbr?0.55:0.4)*(1+6*cruise+230*pw+230*bm+60*sand*cruise)*(1-0.35*e.ls)*dt*PS.c*imp; let n=e.cA|0; e.cA-=n; if(n>30) n=30;
+    e.cA+=(T.pbr?0.55:0.4)*PF.clod*(1+6*cruise+230*pw+230*bm+60*sand*cruise)*(1-0.35*e.ls)*dt*PS.c*imp; let n=e.cA|0; e.cA-=n; if(n>30) n=30;
     while(n-->0){
       const up=(2.4+6.0*Math.pow(rnd(),0.9))*lift, bk=(rnd()-0.25)*(1.4+3.6*ef)+0.06*v, sd=(rnd()+rnd()-1)*(1.6+1.8*bm)-sgn*bm*(1.5+3.5*rnd()), cr=(0.1+0.25*rnd())*v, u=rnd();
       const bx=st.x-cth*(0.8+v*dt*u)+rx*(rnd()-0.5)*0.14, bz=st.z-sth*(0.8+v*dt*u)+rz*(rnd()-0.5)*0.14;
       clod(bx,gR+0.05+0.1*rnd(),bz,cth*cr-cth*bk+rx*sd,up,sth*cr-sth*bk+rz*sd,clodR()*(1+0.6*e.ls),0.9+0.9*rnd(),clodC(),gR,s0R,st.lat,st.th);   /* (m2: the launch digs bigger chunks off the start pad: the gate roost must read from the gate camera and the stands) */
     }
     /* THE FAN (number 30 B): under power the wheel throws one low, dense sheet of soil: a stream of spray cards, each a painted piece of it, 12 to 40 degrees up, straight back, in a turn out over the edge; strongest out of a corner, nothing when he rolls or brakes */
-    { const gas=clamp(e.acc/2.6,0,1)*(1.05-0.45*cruise)+(e.acc>-0.4?0.16*cruise:0), dv=clamp(Math.max(gas,pw,bm*0.75)*1.1+0.25*sand*cruise-0.06,0,1); e.wA=(e.wA||0)+(dv>0.05?(8+12*dv)*(1-0.6*e.ls):0)*dt*bdK*Math.min(1,imp/RATE*1.3); n=e.wA|0; e.wA-=n; if(n>3) n=3;
-      while(n-->0){ const u=rnd(), el=0.24+0.42*rnd()*(0.5+0.5*dv), S=(3.6+6.0*dv)*(0.75+0.4*rnd()), bk=S*Math.cos(el), up=S*Math.sin(el)+0.4, sd=(rnd()+rnd()-1)*0.9-sgn*bm*S*(0.25+0.4*rnd()), cr=0.10*v;
-        spray(st.x-cth*(0.74+v*dt*u),gR+0.05,st.z-sth*(0.74+v*dt*u),cth*(cr-bk)+rx*sd,up,sth*(cr-bk)+rz*sd,(0.25+0.13*rnd())*(0.8+0.4*dv),0.42+0.26*rnd(),cth*v,sth*v,(0.72+0.28*dv),gR-0.02,u); } }
+    { const gas=clamp(e.acc/2.6,0,1)*(1.05-0.45*cruise)+(e.acc>-0.4?0.16*cruise:0), dv=clamp(Math.max(gas,pw,bm*0.75)*1.1+0.25*sand*cruise-0.06,0,1); e.wA=(e.wA||0)+(dv>0.05?(8+12*dv)*(1-0.6*e.ls)*(0.7+0.3*PF.fine):0)*dt*bdK*Math.min(1,imp/RATE*1.3); n=e.wA|0; e.wA-=n; if(n>3) n=3;
+      while(n-->0){ const u=rnd(), el=0.24+0.42*rnd()*(0.5+0.5*dv), S=(3.6+6.0*dv)*(0.75+0.4*rnd())*PF.len, bk=S*Math.cos(el), up=S*Math.sin(el)+0.4, sd=(rnd()+rnd()-1)*0.9-sgn*bm*S*(0.25+0.4*rnd()), cr=0.10*v;
+        spray(st.x-cth*(0.74+v*dt*u),gR+0.05,st.z-sth*(0.74+v*dt*u),cth*(cr-bk)+rx*sd,up,sth*(cr-bk)+rz*sd,(0.25+0.13*rnd())*(0.8+0.4*dv),0.42+0.26*rnd(),cth*v,sth*v,(0.72+0.28*dv),gR-0.02,u); }
+      /* THE ROOST LUMPS (number 30 D): on the small picture a crumb is under a pixel: the lumps of soil off the wheel are dark clumps a hand to a head wide, thrown back and up in a fan, falling in an arc */
+      if(NR>0&&dv>0.1){ e.rsA=(e.rsA||0)+(5+19*dv)*(1-0.6*e.ls)*(0.7+0.3*PF.fine)*dt*PS.r*imp; n=e.rsA|0; e.rsA-=n; if(n>3) n=3;
+        while(n-->0){ const u=rnd(), el=0.2+0.5*rnd(), S=(3.2+6.5*dv)*(0.6+0.5*rnd())*PF.len, up=S*Math.sin(el)+0.6, bk=S*Math.cos(el), sd=(rnd()+rnd()-1)*(0.7+0.07*S)-sgn*bm*S*(0.25+0.4*rnd()), cr=0.10*v;
+          roost(st.x-cth*(0.74+v*dt*u)+rx*(rnd()-0.5)*0.12,gR+0.1+0.1*rnd(),st.z-sth*(0.74+v*dt*u)+rz*(rnd()-0.5)*0.12,cth*(cr-bk)+rx*sd,up,sth*(cr-bk)+rz*sd,0.15+0.13*rnd()+0.07*dv,0.4+0.35*rnd(),(0.5+0.3*rnd())*(0.6+0.4*dv),rnd()<0.7?COL.wet:COL.mid,gR); } } }
+    /* THE BERM WALL (number 30 D): out of a berm under power the rear wheel throws a high wall of soil to the outside: a sheet of cards and lumps 3 to 4 m high that goes on for the length of the berm (10 to 15 m at 14 m/s) */
+    { const wl=clamp((bm-0.45)/0.4,0,1)*clamp((pw-0.12)/0.45,0,1)*clamp((v-6)/7,0,1); e.wl=(e.wl||0)+(wl>0.02?(5+17*wl)*(0.6+0.4*PF.fine):0)*dt*bdK*Math.min(1,imp/RATE*1.3); n=e.wl|0; e.wl-=n; if(n>2) n=2;
+      while(n-->0){ const u=rnd(), el=0.62+0.6*rnd(), S=(5.2+4.6*wl)*(0.7+0.5*rnd())*PF.len, out=-sgn*S*Math.cos(el)*(0.7+0.5*rnd()), up=S*Math.sin(el)+0.6, bk=S*Math.cos(el)*0.35, cr=0.12*v, wx=st.x-cth*(0.74+v*dt*u), wz=st.z-sth*(0.74+v*dt*u);
+        spray(wx,gR+0.06,wz,cth*(cr-bk)+rx*out,up,sth*(cr-bk)+rz*out,(0.30+0.16*rnd())*(0.8+0.5*wl),0.62+0.34*rnd(),cth*v,sth*v,0.62+0.34*wl,gR-0.02,u);
+        if(rnd()<0.5*PF.clod) clod(wx,gR+0.1,wz,cth*(cr-bk)+rx*out,up*0.8,sth*(cr-bk)+rz*out,clodR(),1.0+0.6*rnd(),clodC(),gR,s0R,st.lat,st.th); } }
+    /* a whoop's top: the rear wheel lifts off the crest and a small puff of soil comes off it (the slope of the ground under the wheel turns over at speed) */
+    { const sl=e.tp!=null?(st.tR-e.tp)/dt:0; e.tp=st.tR; if(e.sl1>0.9&&sl<0.2&&v>7&&!brake&&!e.ls){ const k0=e.sl1; for(let q=0,m=Math.round(8*PF.fine*SPK*(T.spray?2:1));q<m;q++){ const up=0.8+1.8*rnd(); speck(st.x-cth*0.8+rx*(rnd()-0.5)*0.2,gR+0.05,st.z-sth*0.8+rz*(rnd()-0.5)*0.2,-cth*(0.5+2*rnd())+rx*(rnd()-0.5)*1.4,up,-sth*(0.5+2*rnd())+rz*(rnd()-0.5)*1.4,speckR(false),0.4+0.4*rnd(),speckC(),gR-0.05,0,rnd()); }
+        puff(st.x-cth*0.9,gR+0.15,st.z-sth*0.9,cth*v*0.1-cth*0.4,0.35+0.4*rnd(),sth*v*0.1-sth*0.4,0.26+0.14*rnd(),1.0,1.0+0.5*rnd(),0.10*clamp(k0/2,0.5,1.4)*PF.dust*WETAIR,COL.dust,0.2,1.4,gR); }
+      e.sl1=e.sl1==null?sl:e.sl1+(sl-e.sl1)*Math.min(1,dt*9); }
+    /* the two-stroke's blue smoke: a thin wisp out of the pipe at every blip of the throttle (bikes before about 2003) */
+    if(TWOSTROKE){ e.smA=(e.smA||0)+(1.5+8*Math.max(pw,bm*0.5)+3*(1-cruise))*dt*PS.p*RATE*SMOKEK; n=e.smA|0; e.smA-=n; if(n>2) n=2;
+      while(n-->0) puff(st.x-cth*(0.95+v*dt*rnd())+rx*0.22,gR+0.5+0.15*rnd(),st.z-sth*(0.95+v*dt*rnd())+rz*0.22,cth*v*0.06-cth*0.5+rx*(rnd()-0.5)*0.4,0.2+0.3*rnd(),sth*v*0.06-sth*0.5+rz*(rnd()-0.5)*0.4,0.10+0.05*rnd(),1.4+0.6*rnd(),1.1+0.7*rnd(),0.17+0.09*rnd()+0.1*pw,[0.64,0.69,0.82],0.22,1.7,gR+0.3); }
+    /* THE ROOST HITS HIM: a rider in the line of the one ahead takes it on his front plate, his goggles and his chest: crumbs come off him, a little dust */
+    if(ex>0.05&&v>4&&!(st.gate)){ e.htA=(e.htA||0)+(10+60*Math.min(1,ex*1.2))*dt*PS.k*RATE; n=e.htA|0; e.htA-=n; if(n>3) n=3;
+      while(n-->0){ const hy=gR+0.55+0.55*rnd(), sp=1+2.2*rnd(); speck(st.x+cth*(0.45+0.4*rnd())+rx*(rnd()-0.5)*0.4,hy,st.z+sth*(0.45+0.4*rnd())+rz*(rnd()-0.5)*0.4,cth*v*0.4-cth*sp*0.3+rx*(rnd()-0.5)*sp,0.4+1.6*rnd(),sth*v*0.4-sth*sp*0.3+rz*(rnd()-0.5)*sp,speckR(false),0.25+0.3*rnd(),speckC(),gR-0.05,0,rnd()); } }
     /* THE STORM (m2): hundreds of crumbs a second off the rear tyre. Under power a tight ROOSTER TAIL (thrown back at the wheelspin speed, a clear arc that reads
        from the chase and from the stands) inside a wider fan; in a berm the back end slides and sprays to the outside; at speed the knobs keep throwing a steady spray (up to 450 a second) */
-    e.kA+=(T.spray?0.5:1)*(110*cruise+2600*pw+2000*bm+500*sand*cruise)*SPK*(0.4+0.6*(1-e.ls)*(1-e.ls))*dt*PS.k*imp;   /* (m2: 40% on the start pad, was 3%: the old cut was for milestone 1's big cream spray sprites; dark 1 cm crumbs do not veil the gate) */
+    e.kA+=(T.spray?0.5:1)*PF.fine*(110*cruise+2600*pw+2000*bm+500*sand*cruise)*SPK*(0.4+0.6*(1-e.ls)*(1-e.ls))*dt*PS.k*imp;   /* (m2: 40% on the start pad, was 3%: the old cut was for milestone 1's big cream spray sprites; dark 1 cm crumbs do not veil the gate) */
     n=e.kA|0; e.kA-=n; if(n>KMAX) n=KMAX;
     while(n-->0){
       const tail=rnd()<0.5*ef, u=rnd(), chip=rnd()<0.25;
@@ -609,7 +655,7 @@ export function createFx(opts){
       else { const chip=rnd()<0.3; speck(fx,gF+0.06,fz,cth*fr+rx*out*1.2,up*1.1,sth*fr+rz*out*1.2,speckR(chip),0.45+0.6*rnd(),speckC(),gF-0.06,chip?1:0,u); } }
     /* the dust off the rear tyre: a rooster tail of puffs in a hollow fan (the line straight behind the bike stays clear for a chase camera), low on the floor, more under power, on the brakes and in sand; the 22 on the gate throw less each */
     const lf=1-0.93*e.ls, pwD=pw*lf*lf, efD=Math.max(pwD,bm*0.9);   /* (polish: the 22 on the gate throw almost no dust each: together they were a wall of it between the camera and the field) */
-    e.dA+=((1.2+3.5*cruise*loose)*lf+16*pwD*loose+9*bm+6*sand*cruise+6*brake)*dt*PS.p*imp; n=e.dA|0; e.dA-=n; if(n>8) n=8;
+    e.dA+=((1.2+3.5*cruise*loose)*lf+16*pwD*loose+9*bm+6*sand*cruise+6*brake)*PF.dust*dt*PS.p*imp; n=e.dA|0; e.dA-=n; if(n>8) n=8;
     while(n-->0){ const side=(rnd()<0.5?-1:1)*(0.5+1.4*rnd()), hi=rnd()<0.2*efD?1.8:1, off=0.9+v*dt*rnd(), ox=rx*side*0.2;
       puff(st.x-cth*off+ox,gR+0.18+0.2*rnd(),st.z-sth*off+rz*side*0.2,cth*v*0.12-cth*(0.3+0.8*rnd())+rx*side*0.9-sgn*bm*rx*1.2,(0.35+0.8*rnd())*hi,sth*v*0.12-sth*(0.3+0.8*rnd())+rz*side*0.9-sgn*bm*rz*1.2,
       (0.5+0.36*rnd()+0.28*efD)*(1-0.4*e.ls),1.05+0.65*rnd()+0.4*efD,1.5+1.0*rnd()+0.4*efD,(0.18+0.13*rnd()+0.15*efD+0.05*sand)*(0.7+0.3*loose)*lf*1.25*WETAIR,COL.dust,0.18,1.4,gR); }   /* (m2: 1.4x bigger, 1.3x faster growing and x1.25 as opaque as the first cut: coverage from size, not opacity; x2.6 opacity drew solid pancakes) */
@@ -631,7 +677,7 @@ export function createFx(opts){
   FX.early=function(on){ PCe=on?NPF:(T.puffsRace||NPF); };   /* (race3d.js: the gate and the first 3 s after the drop) */
   FX.revPuff=function(x,y,z,dx,dz,rv,dt,i){
     /* (round 1: it was a faint haze, alpha 0.10-0.22 at 1.2-8 puffs a second: 7 of 255 on the picture. Now a grey-blue plume, about 0.8 m wide a metre behind the bike on the 720-line picture, thicker as the revs climb) */
-    const e=recOf(i); e.rA=(e.rA||0)+(3+11*rv)*Math.min(dt,0.1)*RATE*PS.p; let n=e.rA|0; e.rA-=n; if(n>2) n=2;
+    const e=recOf(i); e.rA=(e.rA||0)+(3+11*rv)*SMOKEK*Math.min(dt,0.1)*RATE*PS.p; let n=e.rA|0; e.rA-=n; if(n>2) n=2;
     while(n-->0){ const sp=0.9+2.0*rnd()*rv; puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.18+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.12+0.05*rnd(),1.0+0.5*rnd(),0.8+0.4*rnd(),0.30+0.22*rv+0.06*rnd(),[0.80,0.82,0.86],0.12,2.0,y-0.5); }
   };
 
@@ -675,6 +721,7 @@ export function createFx(opts){
     const sub=dt>0.034?Math.ceil(dt/0.0167):1, h=dt/sub;
     for(let s=0;s<sub;s++) stepOnce(h);
     rocks.instanceMatrix.needsUpdate=true; if(colDirty){ rocks.instanceColor.needsUpdate=true; colDirty=false; }
+    if(layDirty){ lay.instanceMatrix.needsUpdate=true; lay.instanceColor.needsUpdate=true; layDirty=false; }
     iA.needsUpdate=true; iB.needsUpdate=true; iC.needsUpdate=colDirtyS; iD.needsUpdate=colDirtyS; colDirtyS=false;
     /* the specks thrown this frame: only their slots go up to the GPU (one or two ranges of the ring) */
     if(kNew>0){
@@ -686,7 +733,7 @@ export function createFx(opts){
     let lk=0; for(let k=0;k<NK;k++){ const o=k*4; if(simT-kP[o+3]<kV[o+3]) lk++; } liveK=lk;
     /* the regulator: a pool that is filling up slows its emitters down (so 22 riders on the gate share the budget); the budget scales it all */
     FRAME++; const bd=FX.budget*(LIVE&&LIVE.particleScale!=null?clamp(LIVE.particleScale,0.05,1):1); bdK=bd;
-    PS.c=clamp(1.7*(1-cLive/NC),0.08,1)*bd; PS.k=clamp(1.6*(1-liveK/NK),0.06,1)*bd; PS.p=clamp(1.7*(1-liveP/Math.max(1,PCe)),0.06,1)*bd; PS.h=NHZ?clamp(1.7*(1-liveH/NHZ),0.05,1)*bd:0;
+    PS.c=clamp(1.7*(1-cLive/NC),0.08,1)*bd; PS.k=clamp(1.6*(1-liveK/NK),0.06,1)*bd; PS.p=clamp(1.7*(1-liveP/Math.max(1,PCe)),0.06,1)*bd; PS.h=NHZ?clamp(1.7*(1-liveH/NHZ),0.05,1)*bd:0; PS.r=NR?clamp(1.7*(1-liveR/NR),0.05,1)*bd:0;
   };
 
   function stepOnce(h){
@@ -704,7 +751,7 @@ export function createFx(opts){
         const g=groundAt(k,x,z)+cRad[k]*0.55;
         if(y<g){ y=g;
           if(vy<-1.3){ vy=-vy*0.3; vx*=0.6; vz*=0.6; cSpin[k]*=0.55; }
-          else { vx=vy=vz=0; cRest[k]=1; cSpin[k]=0; const keep=0.4+0.5*(k%5)/5; if(L>keep) cLife[k]=L=keep; } }
+          else { vx=vy=vz=0; cRest[k]=1; cSpin[k]=0; if(lay&&rnd()<LAYP){ layPut(k,x,y,z); cAlive[k]=0; live--; cm[m]=cm[m+1]=cm[m+2]=cm[m+4]=cm[m+5]=cm[m+6]=cm[m+8]=cm[m+9]=cm[m+10]=0; cm[m+13]=-999; continue; } const keep=0.4+0.5*(k%5)/5; if(L>keep) cLife[k]=L=keep; } }
         cVel[o]=vx; cVel[o+1]=vy; cVel[o+2]=vz; cPos[o]=x; cPos[o+1]=y; cPos[o+2]=z; cAng[k]+=cSpin[k]*h;
       }
       /* the matrix: rotation about the clod's own axis by its angle (Rodrigues), scaled, shrinking away at the end of its life; m2: stretched along its velocity when it is fast (a fast shutter's blur, at most 1.9x) */
@@ -720,18 +767,18 @@ export function createFx(opts){
     }
     cLive=live;
     /* sprites */
-    let lp=0, lh=0;
+    let lp=0, lh=0, lr=0;
     for(let k=0;k<NS;k++){
       let L=sLife[k]; if(L<=0) continue; L-=h; sLife[k]=L; const o=k*3, o4=k*4;
       if(L<=0){ aA[o4+3]=0; aB[o4+3]=0; continue; }
-      if(k<H0) lp++; else lh++;
-      const dr=1-sDrag[k]*h; let vx=sVel[o]*dr, vy=sVel[o+1]*dr+sBuoy[k]*h, vz=sVel[o+2]*dr;
+      if(k<H0) lp++; else if(k<R0) lh++; else lr++;
+      const dr=1-sDrag[k]*h, wx=WX*0.9, wz=WZ*0.9; let vx=wx+(sVel[o]-wx)*dr, vy=sVel[o+1]*dr+sBuoy[k]*h, vz=wz+(sVel[o+2]-wz)*dr;   /* (the dust slows to the wind's speed, not to a standstill: it drifts for seconds) */
       sVel[o]=vx; sVel[o+1]=vy; sVel[o+2]=vz; const x=sPos[o]+vx*h, y=sPos[o+1]+vy*h, z=sPos[o+2]+vz*h; sPos[o]=x; sPos[o+1]=y; sPos[o+2]=z;
       const sz=sSize[k]+sGrow[k]*h; sSize[k]=sz;
       const m=sMax[k], att=Math.min(1,(m-L)/0.14), fo=Math.pow(L/m,0.85);
       aA[o4]=x; aA[o4+1]=y; aA[o4+2]=z; aA[o4+3]=sz; aB[o4]=vx; aB[o4+1]=vy; aB[o4+2]=vz; aB[o4+3]=sA0[k]*att*fo;
     }
-    liveP=lp; liveH=lh;
+    liveP=lp; liveH=lh; liveR=lr;
   }
 
   /* tests: the live particles within r metres of (x, z): counts and a few samples; the rider memory */
@@ -752,7 +799,7 @@ export function createFx(opts){
   };
   FX.setBudget=function(f){ FX.budget=clamp(f,0.05,1); FX.pinned=f<1; };   /* (a budget set from outside is kept: the self-adapting ladder only brings back what it took) */
   FX.emit=function(x,y,z,vx,vy,vz,size,life,dirt){ if(size>0.3) puff(x,y,z,vx,vy,vz,size,0.5,life,0.25,dirt||COL.dust,0.2,1.5,y-0.3); else clod(x,y,z,vx,vy,vz,Math.max(0.006,size*0.4),life,dirt||COL.clod,y-0.1,-1,0,0); };
-  FX.stats=function(){ return {tier:T.n,clods:cLive,clodPool:NC,specks:liveK,speckPool:NK,puffs:liveP,puffPool:NPF,haze:liveH,hazePool:NHZ,motes:T.motes,lens:T.lens,budget:FX.budget,veil:{cov:+veil.cov.toFixed(3),gain:+veil.gain.toFixed(3),cap:VEIL},regulator:{c:+PS.c.toFixed(2),k:+PS.k.toFixed(2),p:+PS.p.toFixed(2)}}; };
+  FX.stats=function(){ return {tier:T.n,clods:cLive,clodPool:NC,specks:liveK,speckPool:NK,puffs:liveP,puffPool:NPF,haze:liveH,hazePool:NHZ,motes:T.motes,lens:T.lens,budget:FX.budget,veil:{cov:+veil.cov.toFixed(3),gain:+veil.gain.toFixed(3),cap:VEIL},regulator:{c:+PS.c.toFixed(2),k:+PS.k.toFixed(2),p:+PS.p.toFixed(2)},roost:liveR,roostPool:NR,lying:lN}; };
   FX.part={n:NC,pos:cPos,vel:cVel,life:cLife,max:cMax,get next(){ return cNext; }};
   /* brief 93: something struck a block beside the track (r3d-props.js): the crust of roost that lay on it bursts off, a puff of dust off the padding; a bale of hay sheds straw. (x, y, z) the place, (nx, nz) the way it was pushed, f how hard (m/s),
      kind 0 a riding bike, 1 a sliding bike, 2 a man, (vx, vz) the speed of what struck it */
@@ -763,6 +810,6 @@ export function createFx(opts){
     for(let k=0;k<nC;k++){ const s=(rnd()-0.5)*3; clod(x+(rnd()-0.5)*0.4,y,z+(rnd()-0.5)*0.4,nx*f*0.3*rnd()-nz*s,1.0+2.4*rnd()*(0.5+p),nz*f*0.3*rnd()+nx*s,clodR(),0.9+0.6*rnd(),clodC(),g,-1,0,0); }
     for(let k=0;k<nP;k++) puff(x+(rnd()-0.5)*0.5,y+0.1*rnd(),z+(rnd()-0.5)*0.5,nx*f*0.22*rnd()+vx*0.08,0.35+0.5*rnd(),nz*f*0.22*rnd()+vz*0.08,0.26+0.2*rnd()+0.14*p,0.8+0.5*rnd(),0.8+0.6*rnd(),0.16+0.16*p+0.06*rnd(),bale?STRAW:COL.dust,0.2,1.6,g);
     if(kind===0&&burst.length<5) burst.push([x,y,z,0.2+0.25*p]); };
-  FX.dispose=function(){ rocks.dispose(); rockG.dispose(); rockM.dispose(); kg.dispose(); km.dispose(); if(SPRAY){ SPRAY.dispose(); } sg.dispose(); sm.dispose(); atlasTex.dispose(); if(motes){ motes.geometry.dispose(); mm.dispose(); } if(lens){ lg.dispose(); lm.dispose(); } };
+  FX.dispose=function(){ if(lay){ lay.dispose(); layG.dispose(); } if(GL.__mxfx===FX) GL.__mxfx=null; rocks.dispose(); rockG.dispose(); rockM.dispose(); kg.dispose(); km.dispose(); if(SPRAY){ SPRAY.dispose(); } sg.dispose(); sm.dispose(); atlasTex.dispose(); if(motes){ motes.geometry.dispose(); mm.dispose(); } if(lens){ lg.dispose(); lm.dispose(); } };
   return FX;
 }
