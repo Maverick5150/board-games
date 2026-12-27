@@ -22,6 +22,7 @@
   if(window.MutationObserver){ var o=new MutationObserver(menu), r0=$("resumeBtn"); if(r0) o.observe(r0,{attributes:true,attributeFilter:["style"]}); }
   menu(); setTimeout(sums,900); setTimeout(sums,3000);
   /* "Get this game on a phone": a row of the Settings, the one place in the game that offers it (not in the installed app); a phone goes to the download page, a TV or a computer shows the code and the link (ui/getapp.js) */
+  var rb=$("mxRecBtn"); if(rb) rb.addEventListener("click",function(){ try{ if(window.Records) window.Records.open({game:"mxwar"}); }catch(e){} });   /* the second look: the record book on the solo page too */
   var g=$("getGame"); try{ if(g&&(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)) g.hidden=true; }catch(e){} if(g) g.addEventListener("click",function(){ if(window.BGGet) window.BGGet.open({back:function(){ try{ g.focus(); }catch(e){} }}); });
   window.MXWar=window.MXWar||{}; window.MXWar.SetBox={open:function(k){ all(true); var h=$("gh-"+k); if(h&&h.getAttribute("aria-expanded")!=="true") h.click(); },sums:sums};
 })();
