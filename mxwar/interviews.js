@@ -37,9 +37,8 @@ function last(){ return KEPT; }
 function forget(){ KEPT=null; }
 function wanted(G){
   var Kp=KEPT; if(!Kp) return false;
-  if(Kp.kind==="main") return true;
-  if(Kp.kind==="moto") return Kp.roundDone||Kp.fin;
-  return false;
+  if(Kp.kind==="qual") return false;
+  return true;   /* every race with something to tell (heat, last chance, main, moto): one interview at least (plan decides who and what) */
 }
 
 /* ---------------- the voice of a rider ---------------- */
@@ -243,7 +242,7 @@ function question(G,key,m,o,seed,wantRole,other,ctx){
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
     var text=units.join(" "); if(KEPT&&KEPT.asked&&KEPT.asked[text]) return; var age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
-  if(!best) return null; if(best.age<K.fresh) return null;   /* never the same question again inside the window: the host asks something else, or nothing */   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ if(KEPT){ (KEPT.asked||(KEPT.asked={}))[best.text]=1; } return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
+  if(!best) return null; if(best.age<K.fresh){ if(!ctx.relax) return null; ctx.repeats++; }   /* never the same question again inside the window: the host asks something else, or nothing */   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ if(KEPT){ (KEPT.asked||(KEPT.asked={}))[best.text]=1; } return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
 }
 /* what the add-on sentences are for a fact (all of them true by the memory's own tests) */
 function addOns(m,key,tries){
@@ -283,6 +282,7 @@ function talk(G,m,voice,o,ctx){
     if(q){ steps.push(q); ms+=q.ms; prevQ=qk; }
     if(f.clip){ ans.ev=f.clip; ans.beat=f.key; ans.cap=captionOf(G,m,f.c); }
     ans.beat=f.key; steps.push(ans); ms+=ans.ms; kept.push(f); }
+  if(!steps.length&&!ctx.relax){ ctx.relax=true; return talk(G,m,voice,o,ctx); }   /* a race with something to tell gets one interview: only then the oldest question is asked again (counted in repeats) */
   if(!steps.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
   /* his last word about THIS race, on the end of his last answer; then the host's closing words */
   var lastA=null; for(i=steps.length-1;i>=0;i--) if(steps[i].who.charAt(0)==="V"){ lastA=steps[i]; break; }
@@ -314,6 +314,7 @@ function plan(G,o){
     pickScore.sort(function(a,b){ return b.sc-a.sc; });
     if(pickScore.length&&pickScore[0].sc>=50) seats.push(pickScore[0].s);
     if(!o.two&&seats.length>1&&!(G.humans||[]).length&&(hashS((Kp.key||"")+"|two"+(S.n|0))&3)!==0) seats.pop();   /* the second interview is not every time: three races in four */
+    if(!o.two&&!(G.humans||[]).length&&Kp.kind!=="main"&&!Kp.fin&&!Kp.roundDone&&seats.length>1) seats.length=1;   /* a heat or an early moto: the winner only */
     var usedV={};
     seats.forEach(function(s,si){
       var m=memory(G,s); if(!m) return; var v=voiceOf(m.id,G), W=WD(), nv=W&&W.voices?W.voices.length:12; while(usedV[v]) v=(v+1)%nv; usedV[v]=1;

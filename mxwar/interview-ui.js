@@ -38,9 +38,9 @@ function play(G,o){
   css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
   root.innerHTML='<div class="mxiv-bug">Interview</div><div class="mxiv-lt"><b></b><i></i></div><div class="mxiv-cap"></div><div class="mxiv-note">Made up by the game from the race results</div><div class="mxiv-sk">OK: skip</div>';
   host.appendChild(root); try{ doc.body.classList.add("mx-iv"); var hk=doc.getElementById("hintOk"); if(hk){ o.hk0=hk.textContent; hk.textContent="Skip"; } try{ g.dispatchEvent(new g.Event("resize")); }catch(e){} }catch(e){} var elLt=root.querySelector(".mxiv-lt"), elN=elLt.querySelector("b"), elT=elLt.querySelector("i"), elCap=root.querySelector(".mxiv-cap"), elSk=root.querySelector(".mxiv-sk");
-  var st={ pi:0, si:0, dead:false, timer:0, tick:0, t0:0, shown:0, skipped:false, step:null, tEnd:0, lvlSeed:0 }, total=0; plans.forEach(function(p){ total+=p.ms; });
+  NOW.skip=function(){ finish(true); }; var st={ pi:0, si:0, dead:false, timer:0, tick:0, t0:0, shown:0, skipped:false, step:null, tEnd:0, lvlSeed:0 }, total=0; plans.forEach(function(p){ total+=p.ms; });
   function say(level,talking,tone,ask){ try{ if(o.V.interviewSay) o.V.interviewSay(level,talking,tone,ask); }catch(e){} }
-  function finish(skipped){ if(st.dead) return; st.dead=true; st.skipped=!!skipped; clearTimeout(st.timer); clearInterval(st.tick); say(0,false); try{ if(MX.BoothClips&&MX.BoothClips.stop) MX.BoothClips.stop(); }catch(e){} try{ o.V.interviewStop(); }catch(e){} doc.removeEventListener("keydown",onKey,true); if(root.parentNode) root.parentNode.removeChild(root); try{ doc.body.classList.remove("mx-iv"); var hk2=doc.getElementById("hintOk"); if(hk2&&o.hk0!=null) hk2.textContent=o.hk0; try{ g.dispatchEvent(new g.Event("resize")); }catch(e){} }catch(e){} if(o.done) try{ o.done({shown:st.shown,skipped:!!skipped,ms:Date.now()-st.t0}); }catch(e){} }
+  function finish(skipped){ if(st.dead) return; st.dead=true; NOW.cur=null; NOW.skip=null; try{ if(o.onStep) o.onStep(null); }catch(e){} st.skipped=!!skipped; clearTimeout(st.timer); clearInterval(st.tick); say(0,false); try{ if(MX.BoothClips&&MX.BoothClips.stop) MX.BoothClips.stop(); }catch(e){} try{ o.V.interviewStop(); }catch(e){} doc.removeEventListener("keydown",onKey,true); if(root.parentNode) root.parentNode.removeChild(root); try{ doc.body.classList.remove("mx-iv"); var hk2=doc.getElementById("hintOk"); if(hk2&&o.hk0!=null) hk2.textContent=o.hk0; try{ g.dispatchEvent(new g.Event("resize")); }catch(e){} }catch(e){} if(o.done) try{ o.done({shown:st.shown,skipped:!!skipped,ms:Date.now()-st.t0}); }catch(e){} }
   function onKey(e){ var k=e.key; if(k==="Enter"||k===" "||k==="Escape"||k==="OK"||k==="Select"||e.keyCode===13||e.keyCode===27||e.keyCode===32){ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} finish(true); } }
   doc.addEventListener("keydown",onKey,true); elSk.addEventListener("click",function(){ finish(true); }); elCap.addEventListener("click",function(){ finish(true); });
   function nextPlan(){
@@ -53,7 +53,7 @@ function play(G,o){
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); st.timer=setTimeout(nextPlan,700); return; }
     st.si++; st.step=s; st.t0s=Date.now(); st.lvlSeed=hash(s.text)%100;
-    var rider=s.who.charAt(0)==="V"; elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); st.tone=toneOf(s,p); if(!rider) say(0,false,st.tone,true); else say(0.4,true,st.tone,false);
+    var rider=s.who.charAt(0)==="V"; elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); NOW.cur={who:who(s.who,p),text:s.text}; try{ if(o.onStep) o.onStep(NOW.cur); }catch(e){} st.tone=toneOf(s,p); if(!rider) say(0,false,st.tone,true); else say(0.4,true,st.tone,false);
     try{ if(o.V.interviewShot) o.V.interviewShot(st.si%2===0?"wide":"close"); }catch(e){}   /* the second angle for every second line */
     if(s.ev&&o.V.clip&&rider){ try{ o.V.clip({t0:s.ev.t0,t1:s.ev.t1,tm:s.ev.tm,a:s.ev.a,d:s.ev.d,k:s.ev.k}); }catch(e){} }
     var over=false, adv=function(){ if(over||st.dead) return; over=true; st.timer=setTimeout(nextStep,rider?260:200); };
@@ -65,6 +65,6 @@ function play(G,o){
   nextPlan();
   return { ms:total, who:plans.map(function(p){ return p.name; }), skip:function(){ finish(true); } };
 }
-MX.InterviewUI={ css:css, play:play, on:on, setOn:setOn, HELP:"After a Main event, the winner and a rider with a story are interviewed on a stage, in his own words. Made up by the game from the race results." };
+var NOW={cur:null,skip:null}; MX.InterviewUI={ NOW:NOW, css:css, play:play, on:on, setOn:setOn, HELP:"After a Main event, the winner and a rider with a story are interviewed on a stage, in his own words. Made up by the game from the race results." };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.InterviewUI;
 })(typeof window!=="undefined"?window:globalThis);
