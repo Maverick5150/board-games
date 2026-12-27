@@ -2033,7 +2033,7 @@ export function createCams(VIEW){
     const T0=+VIEW.T||0;
     if(TEARX.R!==VIEW.R){ TEARX.R=VIEW.R; TEARX.last=-1e9; TEARX.n=0; TEARX.seq.length=0; TEARX.log.length=0; TEARX.best=null; TEARX.fm.length=0; TEARX.rep=false; TEARX.ev=null; TEARX.h={}; TEARX.ends.length=0; TEARX.tr.length=0; TEARX.sh=null; }   /* (a new race: the count and the minute start again) */
     tearScan(dt);
-    if(TEARX.sh&&TEARX.sh!==shot&&TEARX.sh.why==="tear"){ TEARX.ends.push({t:+TEARX.sh.t.toFixed(2),hid:+(TEARX.sh.hid||0).toFixed(2),small:+(TEARX.sh.small||0).toFixed(2),out:+(TEARX.sh.out||0).toFixed(2),cmd:TEARX.sh.cmdT||0,next:shot?shot.type+":"+(shot.why||""):"",reason:shot&&shot.reason||""}); if(TEARX.ends.length>12) TEARX.ends.shift(); tearOffer(T0); } TEARX.sh=shot;
+    if(TEARX.sh&&TEARX.sh!==shot&&TEARX.sh.why==="tear"){ TEARX.ends.push({t:+TEARX.sh.t.toFixed(2),hid:+(TEARX.sh.hid||0).toFixed(2),small:+(TEARX.sh.small||0).toFixed(2),out:+(TEARX.sh.out||0).toFixed(2),cmd:TEARX.sh.cmdT||0,next:shot?shot.type+":"+(shot.why||""):"",reason:shot&&shot.reason||""}); if(TEARX.ends.length>12) TEARX.ends.shift(); }   /* (the lead: no replay offer; tearOffer below stays unused) */ TEARX.sh=shot;
     if(shot.why==="tear"){ const i=shot.subj, r=VIEW.rs[i], st=VIEW.st[i], to=VIEW.R&&VIEW.R.rig[i]&&VIEW.R.rig[i].to, t=shot.t;
       if(!TEARX.ev&&VIEW.R&&VIEW.R.fl&&VIEW.R.fl[i*16]===1) TEARX.ev={i:i,T:T0};
       if(TEARX.tr.length<80) TEARX.tr.push([+t.toFixed(2),st.toHold?1:0,to.on?1:0,+(to.A||0).toFixed(2),+(st.lens||0).toFixed(2),to.cnt,r.air?1:0,+(r.v||0).toFixed(1),+(shot.hid||0).toFixed(2),shot.out?+shot.out.toFixed(2):0,st.toWhy|0,st.toGo?1:0,st.toOK?1:0,+(r.toQ||0).toFixed(2),to.cool>0?1:0,to.stack|0,+(to.u||0).toFixed(2),to.stg|0]);
