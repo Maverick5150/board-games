@@ -18,7 +18,7 @@ import {SHEET,CELLS,KIDS,PAL2} from "./r3d-crowd-cells.js";
 
 export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wide, a row every 0.85 m up the slope, 44 aisles of 0.66 m round the bowl */
 /* (package 12: the stands are a calm dark mass, the track is what the eye goes to: the light on the people x 0.45, the top tier darker still) */
-const DIM=0.45, REF=1.28, UPPER_TV=0.31, UPPER_HDR=0.75, FOGU=0.18;   /* the light on the stands. Its shape is the building's (r3d-stadium-*.js: the pools under the banks, the shade of the roof, the
+const DIM=0.45, REF=1.28, UPPER_TV=0.22, UPPER_HDR=0.75, FOGU=0.18;   /* the light on the stands. Its shape is the building's (r3d-stadium-*.js: the pools under the banks, the shade of the roof, the
    tiers); its LEVEL is set here: the mean over the lowest tier is brought to REF (the pictures' middle of 0.10 to 0.14 was measured with it). The upper tier gets UPPER of the lowest tier's light at the most
    (TV / high: to show 40 % darker in the picture: the TV's frame lifts the far deck, and its pale fog only by FOGU there; the high tiers' curve sinks it) */
 const LUC=0.2126*0.80+0.7152*0.86+0.0722, LUW=0.2126+0.7152*0.79+0.0722*0.55;   /* (the luminance of COOL and WARM below) */
@@ -32,7 +32,7 @@ const upOfB=(B,bi)=>{ if(bi<1||bi!==B.length-1) return false; const p=B[bi-1].pr
 const KF=18, KS=70;
 function meanLight(o,pr,bi){ let s=0,n=0; for(let k=0;k<5;k++){ const t=(k+0.5)/5, L=o.LV(pr[0]+(pr[2]-pr[0])*t); for(let i=0;i<48;i++){ const c=o.light(bi,t,(i+0.5)/48,L.len); s+=c[0]*LUC+c[1]*LUW; n++; } } return s/n; }
 function lightNorm(o,pr0){ const U=o.U; if(U.lnorm==null){ const m=meanLight(o,pr0,0); U.lnorm=m>1e-4?REF/m:1; U.lmean=m; } return U.lnorm; }   /* (once a stadium: the cards and the far picture alike) */
-const NEAR=8, KG=1.60, KR=1.0, SEATK=2.0, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.46, CAP=0.115, KNEE=0.045, SATC=0.82, SATR=0.70, GF=0.22, STAND=0.20;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
+const NEAR=8, TVK=0.42, KG=1.60, KR=1.0, SEATK=2.0, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.46, CAP=0.115, KNEE=0.045, SATC=0.82, SATR=0.70, GF=0.22, STAND=0.20;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(4)+","+c[1].toFixed(4)+","+c[2].toFixed(4)+")").join(",")+");\n";
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
 const HASH=`uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
@@ -45,7 +45,7 @@ vec3 rnd3(uvec2 p){ uint w=pcg(p.x*1973u+p.y*9277u+26700u); return vec3(uvec3(w,
 const HDR=(lit,hz)=>`#ifndef TONE_MAPPING
   gl_FragColor.rgb=(gl_FragColor.rgb*${HK.toFixed(3)}+vec3(dot(${lit},vec3(0.2126,0.7152,0.0722)))*${HL.toFixed(3)})*(1.0-${HZ.toFixed(2)}*${hz});   /* (the post chain's height haze adds the light of the air with distance and dims nothing: the stand's own light gives way to it) */
 #else
-  gl_FragColor.rgb+=${lit}*${AL.toFixed(4)};   /* (the TV: a little of the same lit air) */
+  gl_FragColor.rgb=gl_FragColor.rgb*${TVK.toFixed(3)}+${lit}*${AL.toFixed(4)};   /* (the TV: its film since the lead's 133 lifts the middle tones to the double and the sky team's air lies over the upper half: the people half as light; a little of the same lit air) */
 #endif`;
 const FOG_K=(k)=>`#ifdef USE_FOG
 	#ifdef FOG_EXP2
