@@ -1295,9 +1295,9 @@ function create0(host,hooks){
     } else {
       const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub, vgF=(gF-r.gF)/dt, vgR=(gR-r.gR)/dt;
       const vyIn=(r.F.v+r.Rr.v)*0.5;
-      const kg=r.roll?2.6:1; if(!leapStep(r,C,MX.Course,aF,aR,gF,gR,vgF,vgR,dt,r.v,kg,axle)) for(let k=0;k<sub;k++){ axle(r.F,aF,gF,vgF,h,r.v,kg); axle(r.Rr,aR,gR,vgR,h,r.v,kg); }   /* (kg, number 13: a man who rolls over a jump soaks its lip up with his legs: the wheels go down the other side with the dirt) */
+      const kg=r.roll?2.6:1; if(!leapStep(r,C,MX.Course,aF,aR,gF,gR,vgF,vgR,dt,r.v,kg,axle,!onStart&&!isGate&&!(wh>0)&&!r.rem)) for(let k=0;k<sub;k++){ axle(r.F,aF,gF,vgF,h,r.v,kg); axle(r.Rr,aR,gR,vgR,h,r.v,kg); }   /* (kg, number 13: a man who rolls over a jump soaks its lip up with his legs: the wheels go down the other side with the dirt) */
       // [hook:motion]
-      if(!aF&&!aR) holdAir(r,gF,gR,dt);   /* (hotfix) off a jump arc the bike is ridden, not thrown */
+      if(!aF&&!aR&&!leapOn(r)) holdAir(r,gF,gR,dt);   /* (hotfix) off a jump arc the bike is ridden, not thrown (r3d-leap.js: a hop it flies is its own) */
       // [/hook:motion]
       r.gF=gF; r.gR=gR;
       const inAir=!!(aF||aR);
