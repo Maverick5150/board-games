@@ -382,6 +382,7 @@ function markTurn(host,key){ var B=BG(); if(!host||!B||!B.setTurn) return; var c
 /* where you are: the eyebrow and the name in the top bar (in a game the name gives way to the status line) */
 function setBar(eyebrow,name){ var e=$("barEyebrow"), n=$("barName"); if(e) e.textContent=eyebrow||""; if(n) n.textContent=name||""; }
 function setMode(mode){   /* "select" | "lobby" | "game": the page background, the wrap layout, the bar */
+  document.documentElement.setAttribute("data-tvgame",mode==="game"?(chosenGame||""):"");   /* (ui/theme.css: tables that are laid out to the last pixel keep the tighter words) */
   var b=document.body; b.classList.toggle("bg-app--scene",mode!=="game"); b.classList.toggle("ps-ingame",mode==="game"); b.classList.toggle("ps-lobby",mode==="lobby"); b.classList.remove("ps-mono-side");
   wrap.className="wrap is-"+mode; var st=$("status"); if(st&&mode!=="game") st.innerHTML="";
   var mb=$("menubtn"); if(mb) mb.style.display=(mode==="game"&&!gameOver)?"":"none";   // getting back in: the Menu (Invite a player back) during a game
@@ -3521,7 +3522,7 @@ function playScatter(){
     SE.beginReview(G); setPhase("review"); revealN=0; ready={}; pendCh=null; RS.tok++; RS.ch=null; startRefLookup();
     if(researchOn()) computerChallenges();   // step 10: the computers challenge doubtful answers; every challenge is researched (runRulings)
     else Object.keys(G.challenges).forEach(function(s){ Object.keys(G.challenges[s]).forEach(function(k){ var c=G.challenges[s][k]; if(c.state!=="open") return; if(!pendCh) pendCh={raw:((G.answers[c.p][c.slot]||[])[c.k])||"",p:c.p}; autoClose(c); }); });   // a computer challenged a made-up answer
-    setStatus(G.o.judge==="ref"?"Scoring — the referee scratches wrong and repeated answers (struck through, with the reason)":"Scoring — duplicates score nothing. Players can challenge on their phones"); Sound.sfx("bell");
+    setStatus(G.o.judge==="ref"?"Scoring: wrong and repeated answers are struck out":"Scoring — duplicates score nothing. Players can challenge on their phones"); Sound.sfx("bell");
     drawReview(false); pushAll(-1);
     while(alive()&&revealN<G.slots.length){ await sleep(1500); revealN++; drawReview(false); }
     if(!alive()) return;
