@@ -1020,8 +1020,10 @@ function createPose(THREE,self,bones,hf,P,shadow){
     { const k=Math.min(1,dt*6); S.gx+=(mo.x-S.gx)*k; S.gy+=(mo.y-S.gy)*k; S.gz+=(mo.z-S.gz)*k; }
     const goT=clamp(+st.go||0,0,1); { const k=7.0; S.micV+=(-k*k*(S.mic-goT)-2*k*S.micV)*dt; S.mic=clamp(S.mic+S.micV*dt,-0.04,1.04); } const u=sst(0,1,clamp(S.mic,0,1));
 
-    /* WHERE SHE LOOKS: at him, while she asks and while he answers; into the lens only as her first question begins (and seldom after); for a moment at her cards while he talks */
-    if(ask>0.5&&!S.was){ S.nq=(S.nq||0)+1; if(r()<(S.nq===1?0.85:0.10)){ S.look=1; S.lookT=T+1.0+r()*0.6; S.bT=Math.min(S.bT,T+0.10); } } S.was=ask>0.5;
+    /* WHERE SHE LOOKS: at him, while she asks and while he answers; into the lens only when her words are for the people at home ("I'm here with ...": the first words of it;
+       "Back to you in the booth": all of it); for a moment at her cards while he talks */
+    const lk0=String(st.key||""); if(ask>0.5&&!S.was){ S.nq=(S.nq||0)+1; S.toLens=lk0==="out"; if(lk0==="lens"||S.toLens){ S.look=1; S.lookT=T+1.5+r()*0.4; S.bT=Math.min(S.bT,T+0.10); } else if(S.look===1){ S.lookT=T; } }
+    if(S.toLens&&ask>0.5){ S.look=1; S.lookT=Math.max(S.lookT,T+0.3); } if(ask<0.5) S.toLens=false; S.was=ask>0.5;
     if(T>S.lookT){ if(S.look!==0){ S.look=0; S.lookT=T+7+r()*8; S.bT=Math.min(S.bT,T+0.12); } else if(ask<0.5&&r()<0.35){ S.look=2; S.lookT=T+0.55+r()*0.5; } else S.lookT=T+4+r()*6; }
     if(T>S.sacT){ S.sx=(r()-0.5)*0.040; S.sy=(r()-0.5)*0.024; S.sacT=T+0.5+r()*1.7; }
     const look=S.look, gaze=tv[2]; if(look===1) gaze.copy(camL); else if(look===2) gaze.set(0.30,1.03,-0.17); else gaze.set(S.gx+S.sx*0.4,S.gy+0.078+S.sy,S.gz+S.sx);

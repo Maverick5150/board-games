@@ -52,7 +52,7 @@ function play(G,o){
   var plans=IV.plan(G,{has:has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
   try{ if(o.V&&o.V.interviewWoman&&plans.some(function(p){ return !!p.lady; })) o.V.interviewWoman(true); }catch(e){}   /* (her figure is made while the show begins) */
   css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
-  var soft=true; try{ soft=!(o.V.interviewDof&&o.V.interviewDof()); if(g.CSS&&g.CSS.supports&&!(g.CSS.supports("backdrop-filter","blur(2px)")||g.CSS.supports("-webkit-backdrop-filter","blur(2px)"))) soft=false; }catch(e){ soft=false; }
+  var soft=false;   /* (the CEO, 2026-12-27: "crystal clear": no blur in the interview either; the soft edge of the picture also fell on the rider's face when the two stood side by side) */
   root.innerHTML='<div class="mxiv-dof'+(soft?'':' off')+'"></div><div class="mxiv-bug">Interview</div><div class="mxiv-lt"><b></b><i></i></div><div class="mxiv-clip"></div><div class="mxiv-cap"></div><div class="mxiv-sk">OK: skip</div>';
   host.appendChild(root); try{ doc.body.classList.add("mx-iv"); var hk=doc.getElementById("hintOk"); if(hk){ o.hk0=hk.textContent; hk.textContent="Skip"; } try{ g.dispatchEvent(new g.Event("resize")); }catch(e){} }catch(e){} var elLt=root.querySelector(".mxiv-lt"), elN=elLt.querySelector("b"), elT=elLt.querySelector("i"), elCap=root.querySelector(".mxiv-cap"), elSk=root.querySelector(".mxiv-sk"), elClip=root.querySelector(".mxiv-clip"), elDof=root.querySelector(".mxiv-dof");
   NOW.skip=function(){ finish(true); }; var st={ pi:0, si:0, dead:false, timer:0, tick:0, t0:0, shown:0, skipped:false, step:null, tone:0, key:"", env:null, wall0:0, rider:false, tm:[], ex:0 }, total=0; plans.forEach(function(p){ total+=p.ms; });
@@ -96,7 +96,7 @@ function play(G,o){
     say(Math.max(0,Math.min(1,v)),st.rider,st.tone,st.ask,st.key); }
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); try{ o.V.clipStop(); }catch(e){} st.timer=setTimeout(nextPlan,700); return; }
-    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.ask=!rider&&(s.who==="L"||!p.lady); st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||"";
+    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.ask=!rider&&(s.who==="L"||!p.lady); st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||""; if(!rider&&/^I'm here with|is with me now/.test(s.text||"")) st.key="lens";   /* (her words for the people at home: she says them into the lens) */
     /* the next line is loaded while this one is spoken (the sound begins at once when its turn comes) */
     try{ if(B&&B.warm){ var n1=p.steps[st.si], n2=p.steps[st.si+1]; if(n1) B.warm(lineOf(n1)); if(n2&&n2.units) B.warm(lineOf(n2)); } }catch(e){}
     var over=false, shown=false, adv=function(){ if(over||st.dead) return; over=true; clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?240:150); };
