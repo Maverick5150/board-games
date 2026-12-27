@@ -32,7 +32,7 @@ const upOfB=(B,bi)=>{ if(bi<1||bi!==B.length-1) return false; const p=B[bi-1].pr
 const KS=70;
 function meanLight(o,pr,bi){ let s=0,n=0; for(let k=0;k<5;k++){ const t=(k+0.5)/5, L=o.LV(pr[0]+(pr[2]-pr[0])*t); for(let i=0;i<48;i++){ const c=o.light(bi,t,(i+0.5)/48,L.len); s+=c[0]*LUC+c[1]*LUW; n++; } } return s/n; }
 function lightNorm(o,pr0){ const U=o.U; if(U.lnorm==null){ const m=meanLight(o,pr0,0); U.lnorm=m>1e-4?REF/m:1; U.lmean=m; } return U.lnorm; }   /* (once a stadium: the cards and the far picture alike) */
-const LEGR=0.50, HEADR=1.30, PHS=0.10, PHMIN=0.20, PHTV=0.55, PHHDR=0.45;   /* (the crowd's package: the far picture's people lit from above as the cards' are: LEGR on the lap and the legs, HEADR on the head and the shoulders. A phone's screen is its own light: PHS its size (m), PHMIN the least of it a far one shows, PHTV / PHHDR its light after the stand's own is taken down (they vanished with the people on the TV)) */
+const WMID=3.5, VOMW=3.4, VOMR=6, VOMH=2.5, LEGR=0.50, HEADR=1.30, PHS=0.10, PHMIN=0.20, PHTV=0.55, PHHDR=0.45;   /* (the crowd's package: VOMW, VOMR: the tunnels the people come up through (the vomitories), in every third section of the lowest tier, so wide (m) and so many rows deep, past the cards. The far picture's people lit from above as the cards' are: LEGR on the lap and the legs, HEADR on the head and the shoulders. A phone's screen is its own light: PHS its size (m), PHMIN the least of it a far one shows, PHTV / PHHDR its light after the stand's own is taken down (they vanished with the people on the TV)) */
 const KNS_TV=0.62, NEAR=8, TVK=0.41, KG=1.60, KR=1.0, SEATK=2.0, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.46, CAP=0.115, KNEE=0.045, SATC=0.82, SATR=0.70, LEGK=0.55, HEADK=1.12, GF=0.22, STAND=0.20;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(4)+","+c[1].toFixed(4)+","+c[2].toFixed(4)+")").join(",")+");\n";
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
@@ -144,6 +144,18 @@ export function seatCards(o){
         P.push(x,y,z,fq+R()*0.999); C.push(top+32*bot+512*sk+4096*hr,id+64*cp+1024*a1+8192*a2+65536*(busy+loud+mf),lt[0]*gk,lt[1]*gk);
         X.push(x); Z.push(z); TH.push(alw?-1:0.10+0.86*R()); DL.push(gd); SD.push(0.4+2.2*R()); FL.push(loud); } }
     front=line; } }
+  /* the crowd's package: people on the stairs (cards of their own, moved in the vertex shader by the clock: nothing per frame): in every third aisle one goes up to his seat, stops, comes
+     down again (seen from behind going up); in every sixth a vendor in a bright shirt and a pale cap works his way up and down two rows at a time, turned to the rows. Their own seed: the seated people stay as they were */
+  const STEP=new THREE.Vector2(0,0), RW=rngf(8822), vTop=PAL2.top.reduce((b,c,k)=>c[0]+c[1]-2*c[2]>PAL2.top[b][0]+PAL2.top[b][1]-2*PAL2.top[b][2]?k:b,0);
+  for(const bd of BL){ const pr=bd.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)); if(Math.min(rows,NEAR)<6) continue; STEP.set((pr[2]-pr[0])/rows,(pr[3]-pr[1])/rows);
+    const t=(WMID+0.5)/rows, d=pr[0]+(pr[2]-pr[0])*t, y=pr[1]+(pr[3]-pr[1])*t, L=o.LV(d), gk=LK*gradK(tierFrac(B0,Math.max(0,B0.indexOf(bd)),t,upO)); let i=0;
+    for(let a=0;a<nA;a++){ const vend=a%6===3, walk=a%3===0; if(!vend&&!walk) continue;
+      const q0=a/nA*segs, j0=Math.min(segs-1,Math.floor(q0)), q=L.U[j0]+(L.U[j0+1]-L.U[j0])*(q0-j0)+SEATS.aisle*0.5; while(i<segs-1&&L.U[i+1]<q) i++; while(i>0&&L.U[i]>q) i--;
+      const f=(q-L.U[i])/((L.U[i+1]-L.U[i])||1), rf=(i+f)/segs, p0=ring.pts[i%segs], p1=ring.pts[(i+1)%segs]; let nx=p0.nx+(p1.nx-p0.nx)*f, nz=p0.nz+(p1.nz-p0.nz)*f; const nl=Math.hypot(nx,nz)||1; nx/=nl; nz/=nl;
+      const x=L.X[i]+(L.X[i+1]-L.X[i])*f, z=L.Z[i]+(L.Z[i+1]-L.Z[i])*f; if(o.skip&&o.skip(x,z)) continue;
+      const top=vend?vTop:pickW(PAL2.top,RW,E), bot=pickW(PAL2.bot,RW), sk=pickW(PAL2.skin,RW), hr=pickW(PAL2.hair,RW), cp=vend?2:pickW(PAL2.cap,RW), id=(RW()*64)|0, mf=RW()<0.5?4:0, lt=o.light(bd.band|0,t,rf,L.len), fq=Math.round((Math.atan2(-nz,-nx)+Math.PI)/(Math.PI*2)*1023);
+      P.push(x,y,z,fq+RW()*0.999); C.push(top+32*bot+512*sk+4096*hr,(kid[id]?(id+1)%64:id)+64*cp+65536*(mf+8+(vend?16:0)),lt[0]*gk,lt[1]*gk);
+      X.push(x); Z.push(z); TH.push(-1); DL.push(0); SD.push(1); FL.push(0); } }
   const N=P.length/4, all=new THREE.Group(); all.name="mx-stand-people"; all.matrixAutoUpdate=false; if(!N) return all;
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([0,0,0,1,0,0,1,1,0,0,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
   g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); o.U.flP=g.attributes.aP.array;   /* (where the flashes may go: flashMesh) */ g.setAttribute("aC",new THREE.InstancedBufferAttribute(new Float32Array(C),4));
@@ -157,10 +169,10 @@ export function seatCards(o){
       const nv=v+(LDa[i]&&v>0.5&&e>Math.max(THa[i],0.25)+0.06?2:0); if(nv!==ST[i]){ ST[i]=nv; ch=true; } }
     if(ch) aS.needsUpdate=true; });
   const hi=!!o.hi, U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{uMap:{value:photo(hi?SHEET.md:SHEET.lo)},uMask:{value:maskTex(hi?SHEET.maskMd:SHEET.maskLo)},uCells:{value:cellTex()},uMs:{value:0},uK:{value:1/SHEET.k},
-    uPh:{value:o.U.uFlash.value>0?1:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur,uPxA:o.U.uPxA});
+    uPh:{value:o.U.uFlash.value>0?1:0},uStep:{value:STEP},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur,uPxA:o.U.uPxA});
   const A8=L=>{ const out=[]; for(const t of L) for(const e of t) out.push(e); return out; };
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,   /* (the alpha only sets the coverage: smooth edges on the Fire TV's multisampled canvas) */
-    vertexShader:`attribute vec4 aP; attribute vec4 aC; attribute float aS; uniform highp sampler2D uCells; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC; uniform float uK; uniform float uFlash; uniform float uPh;
+    vertexShader:`attribute vec4 aP; attribute vec4 aC; attribute float aS; uniform highp sampler2D uCells; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC; uniform float uK; uniform float uFlash; uniform float uPh; uniform vec2 uStep;
 varying vec2 vUv; varying vec2 vQ; flat varying vec3 cT; flat varying vec3 cB; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cC; flat varying vec3 cA1; flat varying vec3 cA2; flat varying vec4 vL; flat varying float vA; flat varying vec3 vLit; flat varying float vHz; flat varying uint vId;
 #include <common>
 #include <fog_pars_vertex>
@@ -168,10 +180,17 @@ ${REACH}
 ${glArr("TOP",PAL2.top)}${glArr("BOT",PAL2.bot)}${glArr("SKN",PAL2.skin)}${glArr("HAI",PAL2.hair)}${glArr("CAP",PAL2.cap)}${glArr("AL1",A8(PAL2.alt1))}${glArr("AL2",A8(PAL2.alt2))}
 void main(){ float fw=floor(aP.w), r=aP.w-fw, fa=fw*(6.2831853/1023.0)-3.1415927, r1=fract(r*7.31), r2=fract(r*5.37+0.17), r3=fract(r*13.7+0.41), r4=fract(r*29.3+0.07), r5=fract(r*41.7+0.23), r6=fract(r*3.71+0.59);
   int k1=int(aC.x+0.5), k2=int(aC.y+0.5), pid=k2&63, fl=k2>>16;
-  vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d; vec2 rt=vec2(n.y,-n.x);
+  /* the crowd's package: on the stairs (fl 8; 16 a vendor): how many rows up from his mark, which way he faces, the bob of his steps */
+  bool wk=(fl&8)!=0, vd=(fl&16)!=0; vec3 bp=aP.xyz; float wb=0.0, wup=0.0;
+  if(wk){ vec2 o0=-vec2(cos(fa),sin(fa)); float ph=fract(uT/(vd?150.0:50.0)+r*13.1), rw;
+    if(vd){ float k8=ph*8.0, st=floor(k8)+smoothstep(0.85,1.0,fract(k8)); rw=1.5*(st<=4.0?st:8.0-st); wb=step(0.85,fract(k8)); }
+    else { rw=ph<0.4?7.0*ph/0.4:ph<0.5?7.0:ph<0.9?7.0*(1.0-(ph-0.5)/0.4):0.0; wup=ph<0.5?1.0:0.0; wb=(ph<0.4||(ph>0.5&&ph<0.9))?1.0:0.0; }
+    bp+=vec3(o0.x*uStep.x,uStep.y,o0.y*uStep.x)*(rw-${WMID.toFixed(1)}); }
+  vec2 n=cameraPosition.xz-bp.xz; float d=max(length(n),0.01); n/=d; vec2 rt=vec2(n.y,-n.x);
   /* where he looks: at the floor in front of him, most of them after the leader, everybody a little differently */
-  vec2 l0=vec2(cos(fa),sin(fa)), tl=uLead.xy-aP.xz; tl/=max(length(tl),0.01); float fo=uLead.w*step(0.14,r2)*smoothstep(-0.3,0.15,dot(tl,l0));
+  vec2 l0=vec2(cos(fa),sin(fa)), tl=uLead.xy-bp.xz; tl/=max(length(tl),0.01); float fo=uLead.w*step(0.14,r2)*smoothstep(-0.3,0.15,dot(tl,l0));
   vec2 lk=normalize(l0+(tl-l0)*fo*(0.35+0.5*r1)+vec2(1e-4)); float ja=(r3-0.5)*0.6, cj=cos(ja), sj=sin(ja); lk=vec2(lk.x*cj-lk.y*sj,lk.x*sj+lk.y*cj);
+  if(wk) lk=vd?vec2(-l0.y,l0.x)*((fl&4)!=0?1.0:-1.0):(wup>0.5?-l0:l0);   /* (up the stairs his back to the floor; a vendor faces along the row) */
   float ca=dot(lk,n), sa=dot(lk,rt), an=atan(abs(sa),ca);
   /* up or not (the CPU keeps his temper: aS 0 sitting .. 1 up, +2 loud) */
   float sv=aS, ld=step(1.5,sv); sv-=2.0*ld; bool up=sv>0.5;
@@ -183,13 +202,14 @@ void main(){ float fw=floor(aP.w), r=aP.w-fw, fa=fw*(6.2831853/1023.0)-3.1415927
   float lift=up?-(1.0-smoothstep(0.5,0.9,sv))*0.20:smoothstep(0.15,0.5,sv)*0.07, lo3=float(pose==3), sway=lo3*sin(uT*(1.3+r2*1.2)+r3*40.0)*0.035*ly/1.8, bob=lo3*abs(sin(uT*(3.6+r2*1.6)+r1*30.0))*0.025;
   float fe=mix(uFar.x+4.0,uFar.y,fract(r*17.9+0.31))+reach(abs(dot(l0,n))), far=(1.0-smoothstep(fe-1.2,fe,d))*step(0.8,d);   /* (at the end of their reach they leave one by one, each whole) */
   float scl=0.95+0.10*r6, dy=up?0.0:(r5-0.75)*0.08;   /* (each a little taller or smaller, as he is, never stretched; sitting, some slump) */
-  vec3 p=aP.xyz+vec3(rt.x,0.0,rt.y)*((lx*scl+sway)*sx*far)+vec3(0.0,(ly*scl+lift+bob+dy)*far,0.0)+vec3(n.x,0.0,n.y)*(0.015+0.05*r4);
+  if(wk) dy=wb*abs(sin(uT*5.2+r*40.0))*0.05;
+  vec3 p=bp+vec3(rt.x,0.0,rt.y)*((lx*scl+sway)*sx*far)+vec3(0.0,(ly*scl+lift+bob+dy)*far,0.0)+vec3(n.x,0.0,n.y)*(0.015+0.05*r4);
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition; if(far<0.02) gl_Position=vec4(0.0,0.0,-2.0,1.0);
   vUv=vec2(T0.x+position.x*T0.z,T0.y+(1.0-position.y)*T0.w); vQ=vec2(lx,ly);
   /* his colours in the stand's light (the cool level, the warm pools); seen from behind, the light is on his other side */
   vLit=(aC.z*${COOL}+aC.w*${WARM})*uGainC;
   vec3 lt=(aC.z*${COOL}+aC.w*${WARM})*(uGainC*uK)*(0.86+0.28*r4)*(1.0-0.5*smoothstep(1.75,2.2,an)); int at=int(T2.z+0.5);
-  cT=TOP[k1&31]*lt; cB=BOT[(k1>>5)&15]*lt; cS=SKN[(k1>>9)&7]*lt*(0.9+0.2*r3); cH=HAI[(k1>>12)&7]*lt; cC=CAP[(k2>>6)&15]*lt; cA1=AL1[at*8+((k2>>10)&7)]*lt; cA2=AL2[at*8+((k2>>13)&7)]*lt;
+  cT=TOP[k1&31]*lt; cB=BOT[(k1>>5)&15]*lt; cS=SKN[(k1>>9)&7]*lt*(0.9+0.2*r3); cH=HAI[(k1>>12)&7]*lt; if(wk&&an>2.0) cS=cH;   /* (seen from behind: hair, not a face) */ cC=CAP[(k2>>6)&15]*lt; cA1=AL1[at*8+((k2>>10)&7)]*lt; cA2=AL2[at*8+((k2>>13)&7)]*lt;
   /* his phone: a small light where he holds it up to film (dim, each its own); now and then somebody takes a picture: the flash in front of his face, or from the phone he films with */
   bool hp=T2.x!=0.0||T2.y!=0.0; vL=vec4(hp?vec2(T2.x*sx,T2.y):vec2((r4-0.5)*0.22*sx,T2.w-0.08),hp?uPh*(0.16+0.40*r1*r1):0.0,T2.w); vId=uint(gl_InstanceID);   /* (w: the height of his head) */
   vA=mix(0.5,0.30,smoothstep(12.0,60.0,d)); vHz=smoothstep(25.0,110.0,d);
@@ -260,6 +280,9 @@ void main(){
   /* the step itself: dark seats and concrete, an aisle's steps */
   float L=vLen.z+vLen.w*vf, x0=vRing, sc=fract(x0*${nA}.0), aw=${(SEATS.aisle*nA).toFixed(2)}/L, fr=fract(vf); vec3 base=vec3(0.012,0.013,0.020)+vec3(0.010,0.012,0.022)*smoothstep(0.25,0.6,fr)*smoothstep(4.0,20.0,px); base*=${SEATK.toFixed(2)};   /* (an empty seat shows #1a1c22 to #23262e in the picture) */
   if(sc<aw){ float s2=fract(vf*2.0), e=smoothstep(8.0,40.0,px); base=vec3(0.050,0.049,0.056)*mix(1.0,0.65+0.9*step(0.80,s2),e); }
+  /* the crowd's package: the mouth of a tunnel up from the concourse: black inside, a pale rail along both walls and the lid's edge over it */
+  float vr0=max(${NEAR}.0,floor(rows*0.35+0.5)), vr1=vr0+${VOMR}.0; bool vok=band<0.5&&rows>15.5;
+  if(vok&&vf>=vr0&&vf<vr1+0.35){ float sk3=mod(floor(x0*${nA}.0),3.0), dv=abs(sc-0.5-0.5*aw)*L/${nA}.0; if(sk3>0.5&&sk3<1.5&&dv<${(VOMW/2).toFixed(2)}){ base=vf>=vr1?vec3(0.045,0.045,0.050):dv>${(VOMW/2-0.16).toFixed(2)}?vec3(0.040,0.040,0.046):vec3(0.0012,0.0012,0.0016)*(0.6+0.4*smoothstep(vr1,vr0,vf)); } }
   vec4 acc=vec4(0.0); float ln=max(length(E.xz),0.01), rc=reach(abs(go)/ln), bk=dir<0.0?1.0:0.0, cd=vRow.w>0.5&&vRow.w<1.5?smoothstep(uFar.x+rc,mix(uFar.x,uFar.y,0.6)+rc,D):1.0;   /* (the first rows of the lowest tier: near the lens those people are cards) */
   {
     /* sq: seen from the side a row's picture is as narrow as the row looks, but people are not: every group of ten seats shows fewer of them, each as wide as he is (they were thin strokes in the corners of the bowl) */
@@ -269,6 +292,7 @@ void main(){
     for(int i=m0;i>=m1;i--){ float q=d0+float(i), h=q*kap, r=r0-dir*float(i); if(r<-0.5||r>rows-0.5) continue;
       float ck=r<${NEAR}.0-0.5?cd:1.0; if(ck<0.004) continue;
       float sh=gt/ag*q*a, Lr=vLen.z+vLen.w*(r+0.5), x=fract(x0-sh/Lr), xs=x*${nA}.0, sec=floor(xs), ar=xs-sec, w2=${(SEATS.aisle*nA).toFixed(2)}/Lr; if(ar<w2) continue;
+      if(vok&&r>=vr0-1.0&&r<vr1){ float sk3=mod(sec,3.0), dv=abs(ar-0.5-0.5*w2)*Lr/${nA}.0; if(sk3>0.5&&sk3<1.5&&dv<${(VOMW/2).toFixed(2)}){ float vh=${VOMH.toFixed(2)}*smoothstep(vr0-1.0,vr0+1.0,r); if(h<vh){ acc+=(1.0-acc.a)*vec4(dv>${(VOMW/2-0.22).toFixed(2)}||h>vh-0.32?vec3(0.20,0.20,0.21):vec3(0.003,0.003,0.004),1.0); break; } continue; } }   /* (nobody sits over a tunnel's mouth, nor in the row in front of it, the landing: from the floor it is a dark doorway VOMH tall over the landing, its walls pale) */
       float s=vLen.x+vLen.y*(r+0.5)-sh; uvec2 key=uvec2(uint(sec)+64u*uint(band),uint(r)); vec3 o=rnd3(key);
       float mg=(floor(s/5.87+o.z*7.0)+0.5-o.z*7.0)*5.87; s=mg+(s-mg)*sq;
       uvec2 gq=uvec2(key.x*37u+uint(s/1.7+256.0),key.y); float us=(o.y>0.5?-s:s)/70.4+floor(o.x*128.0)/128.0+(o.z-0.5)*0.006, up=max(vEx>0.10?step(0.10+0.86*rnd(gq,4u),vEx):0.0,step(rnd(gq,9u),${STAND.toFixed(2)}));   /* (they get up in twos and threes; a fifth of them stand all the time) */
