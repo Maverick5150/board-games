@@ -5,6 +5,7 @@
    createPreGate(env) -> {rig(dt) -> true when it placed the camera, back() -> true once on the frame the plain start shot takes over again, reset()}
    env: {view, E, T, RG, shot(), cut(), terrainAt(x,z,y), safeCam(p,clr), free()} (E, T the camera's eye and aim, RG its lens request; free() = the rectangle the page leaves free)
    ES module; no three.js needed (E and T are vectors with set()). */
+import {GATE} from "./r3d-rider-gate.js";   /* (package 4: the rider who is introduced looks into the lens) */
 const PI=Math.PI, clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,k)=>a+(b-a)*k, ss=k=>k*k*(3-2*k);
 /* the plan, seconds into the wait: [from, to, kind, which] (kind: 0 the plain shot, 1 the place, 2 the walk, 3 a face, 4 the row from its end, 5 the front wheels, 6 the walk back, 8 THE OPENING SHOW (the house lights go down,
    the flames fire beside the gate: r3d-pyro.js), 9 THE INTRODUCTION of rider number `which`: his face, his name and number in the corner). Five riders are introduced one after the other (four to six by the size of the field), each
@@ -24,11 +25,11 @@ export function createPreGate(env){
   /* the show: flames and the dimmed house (env.pyro, r3d-pyro.js), and the name of the rider who is introduced in the corner of the picture (the page's own caption card: .mx-fly on the solo page, .mxp-fly on the TV) */
   const esc=t=>String(t==null?"":t).replace(/[&<>]/g,c=>c==="&"?"&amp;":c==="<"?"&lt;":"&gt;");
   function lotShow(on){ if(LOT&&lotOn!==on){ lotOn=on; LOT.show(on); } }
-  function show(k,dim,half,who){ if(PY){ if(k>0||dim>0){ PY.set(V.gate,half,k,dim); pyroOn=true; } else if(pyroOn){ PY.end(); pyroOn=false; } }
+  function show(k,dim,half,who){ GATE.who=who==null?-1:who; if(PY){ if(k>0||dim>0){ PY.set(V.gate,half,k,dim); pyroOn=true; } else if(pyroOn){ PY.end(); pyroOn=false; } }
     if(typeof document==="undefined") return; let el=document.getElementById("mxIntro");
     if(who==null||who<0){ if(el&&introIdx!==-1){ el.classList.remove("is-on"); introIdx=-1; } return; }
     if(who===introIdx) return; const host=document.getElementById("arena")||document.getElementById("mxpMain"); if(!host) return; if(!el){ el=document.createElement("div"); el.id="mxIntro"; el.className=document.getElementById("arena")?"mx-fly":"mxp-fly"; host.appendChild(el); }
-    const w=(V.list||[])[who]||{}; if(!w.name){ el.classList.remove("is-on"); return; } introIdx=who; el.innerHTML="<b>"+esc(w.name)+"</b><span>"+(w.num!=null?"#"+esc(w.num):"")+"</span>"; el.classList.add("is-on"); }
+    const w=(V.list||[])[who]||{}; if(!w.name){ el.classList.remove("is-on"); return; } introIdx=who; const SL=window.MXWar&&window.MXWar.ShowLook; el.innerHTML=(SL&&w.num!=null?SL.plate(w.color,w.num):"")+"<b>"+esc(w.name)+"</b><span>"+(w.num!=null?"#"+esc(w.num):"")+"</span>"; el.classList.add("is-on"); }   /* (the programme: the plate in his colours, show-look.js) */
   /* the lens shift that puts the subject in the middle of the free part of the picture (the timing table on the left of the solo page) */
   function frame(fov,sub){ RG.outside=false; const f=env.free(), asp=Math.max(0.2,V.W/Math.max(1,V.H)); RG.fov=fov; RG.roll=0; RG.near=0.4; RG.clr=1.0; RG.follow=false; RG.sx=sub?(f.l+f.r-1):0; RG.sy=sub?(1-f.t-f.b):0; }
   function place(ex,ey,ez,tx,ty,tz){ E.set(ex,ey,ez); T.set(tx,ty,tz); }

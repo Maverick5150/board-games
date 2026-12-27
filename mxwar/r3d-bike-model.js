@@ -13,6 +13,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
 import {OLD,twinShock,dressAir,dressTank,dressDrum,dressPipe} from "./r3d-olddays.js";   /* the old seasons (1972-1999): twin shocks, finned cylinder, round tank, drum brakes */
+import {eraBike,eraFar} from "./r3d-era-bike.js";   /* the whole bike of an older season (1974 to 2009), built with this file's helpers (eraKit below) */
 
 const PI=Math.PI, TAU=PI*2;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -90,16 +91,16 @@ const K=(hex,mt,rg,tint,ao,kind)=>({c:lin(hex),mt:mt,rg:rg,tint:tint||0,ao:ao==n
 export const MAT={
   alu:K("#82868d",0.90,0.38), aluD:K("#6c7078",0.88,0.42), aluB:K("#c4c7cd",0.95,0.26),
   caseM:K("#2c2e33",0.62,0.56), cover:K("#4a4d53",0.80,0.44), cyl:K("#202127",0.55,0.50), head:K("#3c3e45",0.72,0.46),
-  steel:K("#9a9da5",0.92,0.34), exh:K("#6f604f",0.86,0.40), heat:K("#6f6486",0.85,0.36), muff:K("#a3a6ab",0.88,0.30), cap:K("#18191c",0.35,0.42),
+  steel:K("#9a9da5",0.92,0.34), exh:K("#77726c",0.90,0.32), heat:K("#4d4f7a",0.88,0.32), heatG:K("#9a7a46",0.90,0.30), muff:K("#83878d",0.84,0.44), capR:K("#2c2e33",0.80,0.44), cap:K("#18191c",0.35,0.42),
   black:K("#111215",0.25,0.55), blackM:K("#0d0e10",0.0,0.82), seat:K("#17181b",0.0,0.82,0,1,5), rubber:K("#0c0c0e",0.0,0.90), tread:K("#1c1a1a",0.0,0.88,0,1,2), side:K("#17171a",0.0,0.84),
-  gold:K("#b88f3e",0.92,0.34), upper:K("#8a6a2e",0.72,0.40), forkO:K("#5b5e63",0.45,0.52), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.80,0.42),
-  rim:K("#c8cbd2",0.93,0.30), hub:K("#50535a",0.85,0.40), spoke:K("#8d9097",0.85,0.42,0,1,1), disc:K("#8a8d92",0.40,0.46), discD:K("#3c3e44",0.8,0.45),
+  gold:K("#b88f3e",0.92,0.34), upper:K("#8a6a2e",0.72,0.40), forkO:K("#5b5e63",0.80,0.34), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.80,0.42),
+  rim:K("#c8cbd2",0.93,0.30), hub:K("#3c3f45",0.85,0.42), spoke:K("#8d9097",0.85,0.42,0,1,1), disc:K("#8a8d92",0.80,0.46), discD:K("#3c3e44",0.8,0.45),
   plastic:{c:[1,1,1],mt:0.0,rg:0.17,tint:1,ao:1,kind:0}, accent:{c:[1,1,1],mt:0.0,rg:0.26,tint:2,ao:1,kind:0}, grip:K("#1a1a1d",0.0,0.85), lever:K("#b6b9c0",0.9,0.35), bolt:K("#8c8f97",0.9,0.4),
   spring:{c:[1,1,1],mt:0.55,rg:0.35,tint:2,ao:1,kind:0}, shockB:K("#17181c",0.8,0.38), chain:K("#4b4842",0.85,0.42), rad:K("#4a4d55",0.75,0.5), slit:K("#050506",0.0,0.9),
   tank:K("#1c1d21",0.0,0.46),   /* brief 116 */
   /* (package 3, the bikes close up: "frame, engine, swing arm and silencer look like one casting of light grey plastic") every metal has its own colour and shine: the frame's spars are tint 3, satin aluminium or the make's painted
      steel (KTM orange, GasGas red, Husqvarna blue: r3d-bike.js frameOf), the swing arm a duller cast alloy, the engine's cases and covers dark magnesium (natural alloy before 2000: MATO below), the rear sprocket dark anodized alloy */
-  frame:{c:[1,1,1],mt:0.90,rg:0.32,tint:3,ao:1,kind:0}, swingA:K("#5d6167",0.84,0.56), sprk:K("#3f4146",0.75,0.50),
+  frame:{c:[1,1,1],mt:0.90,rg:0.32,tint:3,ao:1,kind:0}, swingA:K("#858a90",0.84,0.52), sprk:K("#3f4146",0.75,0.50),
   /* milestone 2 */
   guard:{c:[1,1,1],mt:0.0,rg:0.22,tint:1,ao:1,kind:3}, hose:K("#0f0f11",0.0,0.58), cable:K("#0c0c0e",0.0,0.46), skid:K("#141518",0.05,0.48,0,1,4),
   plateK:K("#1a1a1e",0.0,0.40), plateF:{c:[1,1,1],mt:0.0,rg:0.22,tint:1,ao:1,kind:6}, link:K("#7d7a74",0.88,0.40,0,1,1), linkD:K("#3a3936",0.8,0.5,0,1,1), blurFar:K("#5c5f66",0.55,0.55), outlet:K("#08080a",0.2,0.7)
@@ -114,10 +115,10 @@ export function Builder(){ this.P=[]; this.N=[]; this.C=[]; this.U=[]; this.A=[]
 Builder.prototype.add=function(g,o){
   o=o||{}; const pa=g.attributes.position, na=g.attributes.normal, cnt=pa.count, base=this.P.length/3, m=o.m||_I, flip=m.determinant()<0;
   _nm.getNormalMatrix(m);
-  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0)+64*(o.ctl||0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad;
+  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0)+64*(o.ctl||0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad, cv=o.cv;   /* (package 3: o.cv(x, y, z) = how light the colour is at this point: a flat metal side gets the light and dark of the horizon and the ground it mirrors, at no triangle) */
   for(let i=0;i<cnt;i++){
     _v.fromBufferAttribute(pa,i).applyMatrix4(m); _n.fromBufferAttribute(na,i).applyMatrix3(_nm).normalize();
-    this.P.push(_v.x,_v.y,_v.z); this.N.push(_n.x,_n.y,_n.z); this.C.push(c[0],c[1],c[2]);
+    this.P.push(_v.x,_v.y,_v.z); this.N.push(_n.x,_n.y,_n.z); const ck=cv?cv(_v.x,_v.y,_v.z):1; this.C.push(c[0]*ck,c[1]*ck,c[2]*ck);
     if(uvm==="side") this.U.push((_v.x+1.2)/2.4,0.5+0.5*clamp((_v.y-0.45)/0.75,0,1));
     else if(uvm==="top") this.U.push((_v.x+1.2)/2.4,0.5*clamp(0.5+_v.z*2.6,0,1));
     else this.U.push(0,0);
@@ -180,8 +181,15 @@ export function loft(secs,o){
   orient(P,I);
   return makeGeo(P,I);
 }
+/* (package 3) a box section through stations [x, cz, cy, half width, half height]: four faces with their own vertices, so each face takes the light flat, as a box does; both ends capped
+   (4 faces x 2 triangles a station gap + 2 x 2 for the caps: the TV's swing arm, 44 triangles an arm instead of the octagon's 48) */
+export function boxLoft(st){ const P=[], I=[], C=s=>[[s[1]+s[3],s[2]+s[4]],[s[1]-s[3],s[2]+s[4]],[s[1]-s[3],s[2]-s[4]],[s[1]+s[3],s[2]-s[4]]], ns=st.length;
+  for(let f=0;f<4;f++){ const o=P.length/3; st.forEach(s=>{ const c=C(s), a=c[f], b=c[(f+1)%4]; P.push(s[0],a[1],a[0], s[0],b[1],b[0]); });
+    for(let i=0;i<ns-1;i++){ const a=o+i*2, b=a+1, c=a+2, d=a+3; I.push(a,b,c,b,d,c); } }
+  [[0,0],[ns-1,1]].forEach(([e,last])=>{ const o=P.length/3, c=C(st[e]); c.forEach(q=>P.push(st[e][0],q[1],q[0])); if(!last) I.push(o+3,o+2,o+1,o+3,o+1,o); else I.push(o,o+1,o+2,o,o+2,o+3); });
+  orient(P,I); return makeGeo(P,I); }
 /* section helpers: a closed loop in the (z, y) plane at station x */
-export function superSec(x,cz,cy,hw,hh,e,n){ const s=[]; for(let k=0;k<n;k++){ const a=k/n*TAU; s.push(V(x,cy+hh*spow(Math.sin(a),2/e),cz+hw*spow(Math.cos(a),2/e))); } return s; }
+export function superSec(x,cz,cy,hw,hh,e,n,off){ const s=[]; for(let k=0;k<n;k++){ const a=(k+(off||0))/n*TAU; s.push(V(x,cy+hh*spow(Math.sin(a),2/e),cz+hw*spow(Math.cos(a),2/e))); } return s; }
 /* sections resampled through a Catmull-Rom: sub extra stations between each pair */
 export function smoothSecs(secs,sub){
   if(sub<=1) return secs; const nj=secs[0].length, curves=[]; for(let j=0;j<nj;j++) curves.push(new THREE.CatmullRomCurve3(secs.map(s=>s[j]),false,"centripetal"));
@@ -223,8 +231,15 @@ function beam(path,t,n,su){
   for(let i=0;i<=m;i++){ const u=i/m, p=c.getPoint(u), T=c.getTangent(u), q=u*(path.length-1), k=Math.min(path.length-2,Math.floor(q)), h=path[k][3]+(path[k+1][3]-path[k][3])*(q-k), D=V(-T.y,T.x,0).normalize(), N=T.clone().cross(D).normalize(), s=[];
     for(let j=0;j<n;j++){ const a=(j+0.5)/n*TAU, cd=n===4?Math.sign(Math.sin(a)):spow(Math.sin(a),0.45), cn=n===4?Math.sign(Math.cos(a)):spow(Math.cos(a),0.45); s.push(p.clone().addScaledVector(D,cd*h/2).addScaledVector(N,cn*t/2)); }
     secs.push(s); }
-  return loft(secs,{});
+  return n===4?loftFlat(secs):loft(secs,{});   /* (package 3: the four-sided spar of the TV with flat faces: an aluminium beam, not a pillow) */
 }
+/* (package 3) a loft whose faces keep their own vertices: each side between two corners takes the light flat, the corners stay sharp; capped at both ends as loft is (same triangles) */
+function loftFlat(secs){ const P=[], I=[], ns=secs.length, nj=secs[0].length;
+  for(let j=0;j<nj;j++){ const o=P.length/3; secs.forEach(s=>{ const a=s[j], b=s[(j+1)%nj]; P.push(a.x,a.y,a.z,b.x,b.y,b.z); });
+    for(let i=0;i<ns-1;i++){ const a=o+i*2, b=a+1, c=a+2, d=a+3; I.push(a,b,c,b,d,c); } }
+  for(const e of [0,ns-1]){ const s=secs[e], cx=s.reduce((q,p)=>q+p.x,0)/nj, cy=s.reduce((q,p)=>q+p.y,0)/nj, cz=s.reduce((q,p)=>q+p.z,0)/nj, ci=P.length/3; P.push(cx,cy,cz);
+    const r0=P.length/3; s.forEach(p=>P.push(p.x,p.y,p.z)); for(let j=0;j<nj;j++){ const a=r0+j, b=r0+(j+1)%nj; if(e===0) I.push(ci,b,a); else I.push(ci,a,b); } }
+  orient(P,I); return makeGeo(P,I); }
 /* package 3: THE WELD SEAMS of the close bike: a bead round each spar where it meets the head stock, the middle casting and the pivot casting (the beam's own rounded section, a little bigger), and a ring round both ends of the head tube */
 function welds(B){
   const c=new THREE.CatmullRomCurve3(SPAR.map(p=>V(p[0],p[1],p[2])),false,"centripetal"), mt=withMat(MAT.frame,{ao:0.78});
@@ -290,25 +305,26 @@ function wheelBuild(d,rear){
   /* spokes: 36 laced in two sets (d2), 16 (d1) */
   const nsp=d>=2?18:d===1?(TV?8:9):0;   /* (number 30f: the wheel was a disc with four spokes a side on the TV) */
   for(let k=0;k<nsp;k++) for(const sd of [-1,1]){ const th=k/nsp*TAU+(sd>0?PI/nsp:0), off=(sd>0?1:-1)*0.5, a=V(Math.cos(th)*0.040,Math.sin(th)*0.040,sd*hubW*0.9), th2=th+off*0.62, b=V(Math.cos(th2)*(ri-0.003),Math.sin(th2)*(ri-0.003),sd*rw*0.35);
-    B.add(TV?strip2(a,b,0.0030):rod(a,b,0.0030,0.0030,3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }   /* (package 3: the TV's spokes flat strips, 4 triangles instead of 6: they are a pixel wide there) */
+    B.add(TV?strip2(a,b,0.0030):rod(a,b,0.0025,0.0025,3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }   /* (package 3: the TV's spokes flat strips, 4 triangles instead of 6: they are a pixel wide there) */
   /* brake disc (right, +z): wave rotor and its carrier; the rear has the sprocket on the left */
   const drum=rear?OLD.cur().drumR:OLD.cur().drumF;
   if(d>=1&&drum) dressDrum({THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,Zaxis},B,rear,d,TV);
   /* (package 3, "hubcaps like a car": a solid carrier filled the disc from the hub to the braking band, and the TV's band had 12 corners) THE BRAKE DISC: a thin wave band (#8a8d92) with its ring of dark holes, held to the hub by five or six
      narrow dark arms with open space between them, so the wheel is seen through the disc as through the spokes; the band has 48 / 24 / 16 corners (close / middle / the TV's middle), the middle bikes' holes and arms on the outer face only (the budget) */
-  if(d>=1&&!drum){ const R=rear?0.119:0.133, zd=rear?0.052:0.047, nw=d>=2?48:(TV?16:24), P=[], I=[], rIn=R-0.028;
+  /* (package 3: the front disc and its caliper are on the LEFT, as on every modern motocross bike, the hose crossing behind the plate from the right lever: seen from the right a bike showed two discs) */
+  if(d>=1&&!drum){ const R=rear?0.119:0.133, zd=rear?0.052:-0.047, zs=Math.sign(zd), nw=d>=2?48:(TV?16:24), P=[], I=[], rIn=R-0.028;
     for(let i=0;i<nw;i++){ const t=i/nw*TAU, ro=R+(d>=2?0.0045*Math.cos(t*(rear?10:12)):0); P.push(Math.cos(t)*ro,Math.sin(t)*ro,zd+0.0025,Math.cos(t)*rIn,Math.sin(t)*rIn,zd+0.0025,Math.cos(t)*ro,Math.sin(t)*ro,zd-0.0025,Math.cos(t)*rIn,Math.sin(t)*rIn,zd-0.0025); }
     for(let i=0;i<nw;i++){ const j=(i+1)%nw, a=i*4, b=j*4; I.push(a,b,a+1,b,b+1,a+1, a+2,a+3,b+2,b+2,a+3,b+3); if(d>=2) I.push(a,a+2,b,b,a+2,b+2, a+1,b+1,a+3,b+1,b+3,a+3); }
     orient(P,I); B.add(makeGeo(P,I),withMat(MAT.disc,{uv:"none",noGrad:true,ctl:7}));   /* (package 3: ctl 7 = bare metal the pads keep clean: the mud barely sticks, r3d-bike.js) */
     /* (the disc's holes: a ring of dark dashes a little inside the rim, on both faces) */
-    { const nh=d>=2?24:12, HP=[], HI=[], r0=R-0.0225, r1=R-0.0105; for(const sz of (d>=2?[-1,1]:[1])) for(let i=0;i<nh;i++){ const t0=(i+0.12)/nh*TAU, t1=(i+0.62)/nh*TAU, b=HP.length/3, z=zd+sz*0.0027;
+    { const nh=d>=2?24:12, HP=[], HI=[], r0=R-0.0225, r1=R-0.0105; for(const sz of [zs,-zs]){ const nk=sz===zs||d>=2?nh:(TV?6:12); for(let i=0;i<nk;i++){ const t0=(i+0.12)/nk*TAU, t1=(i+0.62)/nk*TAU, b=HP.length/3, z=zd+sz*0.0027;
         HP.push(Math.cos(t0)*r0,Math.sin(t0)*r0,z,Math.cos(t1)*r0,Math.sin(t1)*r0,z,Math.cos(t1)*r1,Math.sin(t1)*r1,z,Math.cos(t0)*r1,Math.sin(t0)*r1,z);
-        if(sz>0) HI.push(b,b+1,b+2,b,b+2,b+3); else HI.push(b,b+2,b+1,b,b+3,b+2); }
+        if(sz>0) HI.push(b,b+2,b+1,b,b+3,b+2); else HI.push(b,b+1,b+2,b,b+2,b+3); } }   /* (package 3: each face's dashes now face out from it: they faced the disc and were never drawn; the inner face has its own, coarser on the TV: from the other side the disc was a plain washer) */
       const hg=new THREE.BufferGeometry(); hg.setAttribute("position",new THREE.Float32BufferAttribute(HP,3)); hg.setIndex(HI); hg.computeVertexNormals(); B.add(hg,withMat(MAT.discD,{uv:"none",noGrad:true})); }
     /* the carrier's arms from the hub's flange to the band (the middle bikes: flat strips on the outer face) */
     const na=rear?5:6, a0=0.040, a1=rIn+0.004, al=a1-a0;
     for(let k=0;k<na;k++){ const t=(k+0.25)/na*TAU, mx=Math.cos(t)*(a0+al/2), my=Math.sin(t)*(a0+al/2);
-      if(d<2){ const c=Math.cos(t), s=Math.sin(t), q=[-s*0.0075,c*0.0075], AP=[], AI=[]; for(const sz of [1]){ const b=AP.length/3, z=zd+sz*0.0030; AP.push(c*a0+q[0],s*a0+q[1],z,c*a1+q[0],s*a1+q[1],z,c*a1-q[0],s*a1-q[1],z,c*a0-q[0],s*a0-q[1],z); if(sz>0) AI.push(b,b+2,b+1,b,b+3,b+2); else AI.push(b,b+1,b+2,b,b+2,b+3); }
+      if(d<2){ const c=Math.cos(t), s=Math.sin(t), q=[-s*0.0075,c*0.0075], AP=[], AI=[]; for(const sz of [zs]){ const b=AP.length/3, z=zd+sz*0.0030; AP.push(c*a0+q[0],s*a0+q[1],z,c*a1+q[0],s*a1+q[1],z,c*a1-q[0],s*a1-q[1],z,c*a0-q[0],s*a0-q[1],z); if(sz>0) AI.push(b,b+2,b+1,b,b+3,b+2); else AI.push(b,b+1,b+2,b,b+2,b+3); }
         const ag=new THREE.BufferGeometry(); ag.setAttribute("position",new THREE.Float32BufferAttribute(AP,3)); ag.setIndex(AI); ag.computeVertexNormals(); B.add(ag,withMat(MAT.discD,{uv:"none",noGrad:true})); }
       else B.add(new THREE.BoxGeometry(al,d>=2?0.017:0.015,0.0052),withMat(MAT.discD,{m:Tm(mx,my,zd,0,0,t),uv:"none",noGrad:true})); } }
   if(d>=1){
@@ -343,6 +359,9 @@ function plastics(B,L){
   B.addM(sheet(L>=1?CVR:pickv(CVR,[0,1,3],[0,2]),[0,0,1],{su:su,sv:L>=3?3:1,roll:L>=2?[0.004,0.004,-0.012]:null,e:7}),withMat(MAT.tank,{ao:0.85}));
   /* the airbox between them: dark */
   B.add(loft([superSec(-0.10,0,0.800,0.080,0.080,3.5,S3(L,10,6,4)),superSec(-0.36,0,0.838,0.092,0.072,3.5,S3(L,10,6,4)),superSec(-0.600,0,0.945,0.090,0.022,3.5,S3(L,10,6,4))],{}),withMat(MAT.side,{ao:0.75}));
+  /* (package 3) the airbox's lower wall on the right, between the rear tyre and the silencer: dark; seen from the left the silencer no longer shows through the bike under the side panel (one more pale metal in every left side view), from the right it is the dark ground behind the silencer; 12 mm off the tyre, 7 cm above the swing arm at full travel */
+  if(L>=1){ const q=[[-0.30,0.79],[-0.62,0.86],[-0.62,0.70],[-0.34,0.60]], zw=0.072, WP=[], WI=[]; for(const sz of [1,-1]){ const o=WP.length/3; q.forEach(p=>WP.push(p[0],p[1],zw+sz*0.001)); if(sz>0) WI.push(o,o+1,o+2,o,o+2,o+3); else WI.push(o,o+2,o+1,o,o+3,o+2); }
+    B.add(makeGeo(WP,WI),withMat(MAT.side,{ao:0.55,uv:"none"})); }
   B.mark('before-fender');
   /* the rear fender: a thin crowned sheet, its lower face dark in its own shade */
   const fr=L>=2?RFND:pick(RFND,L===1?[0,1,2,4,5,7]:[0,1,3,5,7]);
@@ -395,13 +414,14 @@ function bodyBuild(d){
   B.mark('before-exhaust');
   /* ---- the exhaust: the header out of the front of the head, round the right of the engine, the silencer behind the right panel ---- */
   B.add(sweep(HDR.map(v3),t=>0.0195-0.002*t,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.exh,{ao:0.9}));
-  if(d>=1) B.add(sweep(HDR.slice(0,4).map(v3),0.0201,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.heat,{ao:0.9}));   /* (the pipe's first hand span next to the head: heat-blued) */
+  if(d>=1){ B.add(sweep(HDR.slice(0,3).map(v3),0.0201,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.heat,{ao:0.9}));   /* (the pipe's first hand span next to the head: heat-blued) */
+    if(!TV) B.add(sweep(HDR.slice(2,5).map(v3),0.0200,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.heatG,{ao:0.9})); }   /* (package 3: then straw gold, then the polished steel of the rest) */
   { const md=MUF.D, mp=MUF.P, mq=new THREE.Quaternion().setFromUnitVectors(V(0,1,0),md), me=mp.clone().addScaledVector(md,MUF.L), sc=a=>a.map(p=>[p[0]*MUF.R,p[1]*MUF.L/0.52]);
     B.add(lathe(sc(d>=2?[[0.001,0.0],[0.022,0.0],[0.040,0.05],[0.0520,0.12],[0.0545,0.20],[0.0545,0.44],[0.051,0.47],[0.041,0.505],[0.034,0.52],[0.001,0.52]]:[[0.020,0.0],[0.0530,0.13],[0.0545,0.44],[0.034,0.52],[0.001,0.52]]),S(d,24,8,6)),
       withMat(MAT.muff,{m:new THREE.Matrix4().compose(mp,mq,V(MUF.SX,1,MUF.SZ)),uv:"none",ao:1}));
     /* the end cap (milestone 2): a bright machined ring round a dark face and a short outlet pipe, the first thing the chase camera sees */
     const mcm=new THREE.Matrix4().compose(me,mq,V(MUF.SX,1,MUF.SZ));
-    B.add(lathe(d>=1&&!TV?[[0.0300,-0.002],[0.0362,0.0],[0.0376,0.006],[0.0376,0.017],[0.0330,0.023],[0.0215,0.023],[0.0205,0.019]]:[[0.03,0],[0.0376,0.006],[0.0376,0.017],[0.021,0.023]],S(d,18,10,6)),withMat(MAT.aluB,{m:mcm,uv:"none",ao:1}));
+    B.add(lathe(d>=1&&!TV?[[0.0300,-0.002],[0.0362,0.0],[0.0376,0.006],[0.0376,0.017],[0.0330,0.023],[0.0215,0.023],[0.0205,0.019]]:[[0.03,0],[0.0376,0.006],[0.0376,0.017],[0.021,0.023]],S(d,18,10,6)),withMat(MAT.capR,{m:mcm,uv:"none",ao:1}));
     B.add(lathe([[0.0215,0.019],[0.0215,0.010],[0.001,0.010]],S(d,14,8,6)),withMat(MAT.cap,{m:mcm,uv:"none"}));
     if(d>=1&&!TV){ B.add(lathe([[0.0168,0.008],[0.0168,0.040],[0.0150,0.041]],S(d,14,8,6)),withMat(MAT.steel,{m:mcm,uv:"none"})); B.add(lathe([[0.0150,0.041],[0.0150,0.012],[0.001,0.012]],S(d,12,8,6)),withMat(MAT.outlet,{m:mcm,uv:"none"})); }
     if(d>=2) B.add(lathe([[0.0552,0.150],[0.0566,0.152],[0.0566,0.166],[0.0552,0.168]],24),withMat(MAT.aluD,{m:new THREE.Matrix4().compose(mp,mq,V(MUF.SX,1,MUF.SZ)),uv:"none"})); }   /* its strap */
@@ -476,7 +496,7 @@ function steerBuild(d){
   /* the front brake line, the clutch cable and the throttle cables (milestone 2): black lines looping forward from the bars; they carry on below the
      head tube in the chassis (bodyBuild) and down the right fork leg to the caliper (forkBuild) */
   if(d>=1){ const cs=S(d,6,4,3), cp={per:S(d,3,2,1),caps:false};
-    B.add(sweep([V(0.238,1.222,0.248),V(0.285,1.226,0.225),V(0.360,1.180,0.186),V(0.392,1.090,0.156),forkPt(0.66).setZ(0.138).addScaledVector(NF,0.040),forkPt(0.50).setZ(0.139).addScaledVector(NF,0.034)],0.0045,cs,cp),withMat(MAT.hose,{ao:0.9}));
+    B.add(sweep([V(0.238,1.222,0.248),V(0.285,1.226,0.225),V(0.360,1.180,0.186),forkPt(0.82).setZ(0.150).addScaledVector(NF,0.050),forkPt(0.745).setZ(0.075).addScaledVector(NF,0.040),forkPt(0.725).setZ(-0.060).addScaledVector(NF,0.040),forkPt(0.66).setZ(-0.138).addScaledVector(NF,0.040),forkPt(0.50).setZ(-0.139).addScaledVector(NF,0.034)],0.0045,cs,cp),withMat(MAT.hose,{ao:0.9}));   /* (package 3: across behind the plate to the left leg) */
     B.add(sweep([V(0.240,1.204,-0.262),V(0.290,1.212,-0.238),V(0.365,1.165,-0.186),V(0.388,1.095,-0.120),V(0.376,1.030,-0.064),V(0.348,0.985,-0.036)],0.0040,cs,cp),withMat(MAT.cable,{ao:0.9}));
     if(!TV) B.add(sweep([V(0.226,1.204,0.276),V(0.262,1.196,0.245),V(0.330,1.140,0.172),V(0.354,1.080,0.112),V(0.350,1.020,0.070),V(0.328,0.975,0.052)],0.0034,cs,cp),withMat(MAT.cable,{ao:0.9}));
     if(d>=2) B.add(sweep([V(0.220,1.200,0.280),V(0.254,1.188,0.252),V(0.320,1.130,0.178),V(0.344,1.072,0.118),V(0.340,1.014,0.076),V(0.318,0.970,0.056)],0.0032,cs,cp),withMat(MAT.cable,{ao:0.9})); }
@@ -510,11 +530,11 @@ function forkBuild(d){
     /* the fork guard (brief 116): a long shield in the team colour round the front and the outside of the inner tube, from the axle to the outer tube, wider at the axle; it rides up over the outer tube with the wheel */
     B.add(guardSheet(sd,zf,S(d,8,5,4),S(d,[0,1,2,3,4],[0,2,4],[0,2,4])),withMat(MAT.guard,{ao:1}));
   });
-  /* the brake caliper (right) and its bracket: behind the leg at the disc's edge */
-  { const cp=V(FA.x-0.098,FA.y+0.074,0.060); B.add(blob(0.034,0.040,0.020,3,S(d,4,3,3),S(d,8,5,4)),withMat(MAT.anodG,{m:Tm(cp.x,cp.y,cp.z,0,0,0.65),ao:0.9}));
-    if(d>=2) B.add(rod(V(FA.x-0.075,FA.y+0.04,0.066),V(FA.x-0.045,FA.y+0.12,0.099),0.011,0.011,6),withMat(MAT.aluD)); }
-  /* the front brake line's lower half (milestone 2): down the outside of the right leg to the caliper */
-  if(d>=1&&!TV) B.add(sweep([forkPt(0.51).setZ(0.139),forkPt(0.38).setZ(0.143),forkPt(0.24).setZ(0.143),V(0.640,0.500,0.112),V(0.650,0.462,0.078)],0.0045,S(d,6,4,4),{per:S(d,3,2,1),caps:false}),withMat(MAT.hose,{ao:0.85}));
+  /* the brake caliper (left, package 3) and its bracket: behind the leg at the disc's edge */
+  { const cp=V(FA.x-0.098,FA.y+0.074,-0.060); B.add(blob(0.034,0.040,0.020,3,S(d,4,3,3),S(d,8,5,4)),withMat(MAT.anodG,{m:Tm(cp.x,cp.y,cp.z,0,0,0.65),ao:0.9}));
+    if(d>=2) B.add(rod(V(FA.x-0.075,FA.y+0.04,-0.066),V(FA.x-0.045,FA.y+0.12,-0.099),0.011,0.011,6),withMat(MAT.aluD)); }
+  /* the front brake line's lower half (milestone 2): down the outside of the left leg to the caliper */
+  if(d>=1&&!TV) B.add(sweep([forkPt(0.51).setZ(-0.139),forkPt(0.38).setZ(-0.143),forkPt(0.24).setZ(-0.143),V(0.640,0.500,-0.112),V(0.650,0.462,-0.078)],0.0045,S(d,6,4,4),{per:S(d,3,2,1),caps:false}),withMat(MAT.hose,{ao:0.85}));
   return B.geometry();
 }
 /* rows up the leg [s (m up the fork from the axle), radius, how far its middle stands in front of the tube]; n = steps round it, from the inside front to behind the outside */
@@ -527,9 +547,10 @@ function guardSheet(sd,zf,n,ks){
 function swingBuild(d){
   const B=new Builder(), L=ARM, sg=S(d,8,5,4);
   /* two arms: box-section aluminium, deeper at the pivot */
-  const arm=(sd)=>{ const sec=[]; const st=[[0.0,0.085],[0.12,0.075],[0.30,0.058],[0.46,0.050],[0.545,0.062],[L+0.012,0.056]];
-    st.forEach(p=>sec.push(superSec(-p[0],sd*0.088,0,0.0165,p[1]/2,4,S(d,8,5,4)))); return loft(smoothSecs(sec,S(d,2,1,1)),{}); };
-  B.add(arm(1),withMat(MAT.swingA,{ao:0.95,uv:"none"})); B.add(arm(-1),withMat(MAT.swingA,{ao:0.95,uv:"none"}));   /* (package 3: cast alloy, duller than the frame's spars) */
+  const st=[[0.0,0.085],[0.12,0.075],[0.30,0.058],[0.46,0.050],[0.545,0.062],[L+0.012,0.056]];
+  const arm=(sd)=>{ if(TV) return boxLoft(st.map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2]));
+    const n=8, sec=[]; st.forEach(p=>sec.push(superSec(-p[0],sd*0.088,0,0.0165,p[1]/2,4,n,0.5))); return loft(smoothSecs(sec,S(d,2,1,1)),{}); };   /* (package 3: the points half a step round, so the sides, the top and the bottom are flat and the corners chamfered: it was an octagon, a round rod to the eye) */
+  const acv=TV?(x,y)=>y>0?1.25:0.70:null; B.add(arm(1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv})); B.add(arm(-1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv}));   /* (package 3: cast alloy, duller than the frame's spars) */
   B.add(rod(V(-0.065,0.0,-0.09),V(-0.065,0.0,0.09),0.016,0.016,8),withMat(MAT.swingA,{ao:0.8,uv:"none"}));                                  /* the cross brace near the pivot */
   if(d>=2) B.add(rod(V(-0.45,0.0,-0.09),V(-0.45,0.0,0.09),0.0125,0.0125,6),withMat(MAT.swingA,{ao:0.8,uv:"none"}));
   /* the axle blocks and chain adjusters at the wheel end */
@@ -568,7 +589,7 @@ function shockBuild(d){
   const B=new Builder(), L=SHOCK_L, Y=y=>y/L;
   /* parts are built in real metres along y then squashed by 1/L so a bone() of length L is the real shock */
   const sq=new THREE.Matrix4().makeScale(1,1/L,1);
-  const put=(g,mat,m)=>{ const mm=m?sq.clone().multiply(m):sq.clone(); B.add(g,withMat(mat,{m:mm,uv:"none",noGrad:true})); };
+  const put=(g,mat,m,cv)=>{ const mm=m?sq.clone().multiply(m):sq.clone(); B.add(g,withMat(mat,{m:mm,uv:"none",noGrad:true,cv:cv})); };
   put(cyl(0.020,0.020,0.20,S(d,12,6,5)),MAT.shockB,Tm(0,0.12,0));                                              /* damper body */
   if(d>=2) put(cyl(0.010,0.010,0.30,6),MAT.steel,Tm(0,0.35,0));                                                  /* the shaft */
   put(cyl(0.025,0.025,0.012,S(d,14,7,5)),MAT.gold,Tm(0,0.222,0));                                              /* lower spring seat (adjuster) */
@@ -577,7 +598,7 @@ function shockBuild(d){
     put(cyl(0.021,0.021,0.10,8),MAT.gold,Tm(0.036,0.12,0.0)); }                                         /* the piggyback reservoir */
   /* the coil: ~9 turns of wire, in the accent colour */
   const y0=0.235, y1=L-0.052, Rr=0.0345;
-  if(d<2){ const nr=TV?9:13, rb=[]; for(let k=0;k<=nr;k++) rb.push([k%2?0.0385:0.0300,y0+(y1-y0)*k/nr]); put(lathe(rb,TV?6:8),MAT.spring); return B.geometry(); }
+  if(d<2){ const nr=TV?9:13, rb=[]; for(let k=0;k<=nr;k++) rb.push([k%2?0.0385:0.0300,y0+(y1-y0)*k/nr]); put(lathe(rb,TV?6:8),MAT.spring,null,(x,y,z)=>Math.hypot(x,z)>0.032?0.9:0.10); return B.geometry(); }   /* (package 3: dark between the coils: a white spring was a white lump) */
   const turns=8, per=12, pts=[];
   for(let k=0;k<=turns*per;k++){ const f=k/(turns*per), a=f*turns*TAU; pts.push(V(Math.cos(a)*Rr,y0+(y1-y0)*f,Math.sin(a)*Rr)); }
   B.add(sweep(pts,0.0055,4,{ns:turns*per,per:1}),withMat(MAT.spring,{m:sq.clone(),uv:"none",noGrad:true}));
@@ -601,7 +622,7 @@ function farBuild(){
     const hub=lathe([[0.012,-0.044],[0.040,0],[0.012,0.044]],4); hub.applyMatrix4(Zaxis); B.add(hub,withMat(MAT.hub,Object.assign({m:mm},nm)));
     for(let k=0;k<6;k++){ const th=k/6*TAU, sd=k%2?1:-1, a=V(Math.cos(th)*0.042,Math.sin(th)*0.042,sd*0.040), b=V(Math.cos(th+0.30*sd)*(ri-0.002),Math.sin(th+0.30*sd)*(ri-0.002),sd*0.016);
       B.add(strip2(a,b,0.0026),withMat(MAT.spoke,Object.assign({m:mm},nm))); } });
-  { const g=new THREE.RingGeometry(0.095,0.134,10,1); B.add(g,withMat(MAT.disc,Object.assign({m:Tm(FA.x,FA.y,0.049),ctl:7},nm))); }   /* the front brake disc's face */
+  { const g=new THREE.RingGeometry(0.095,0.134,10,1); B.add(g,withMat(MAT.disc,Object.assign({m:Tm(FA.x,FA.y,-0.049,0,PI,0),ctl:7},nm))); }   /* the front brake disc's face (left, facing out) */
   B.mark('before-frame');
   /* frame and engine */
   B.addM(beam(pick(SPAR,[0,2,4,5,7,8]),0.030,4,1),withMat(MAT.frame));
@@ -655,11 +676,14 @@ export function buildBike(d,tv){
   if(CACHE[key]) return CACHE[key];
   TV=tv; try{ return (CACHE[key]=buildBikeParts(d)); } finally{ TV=false; }
 }
+/* the helpers and tables the older seasons' bikes are built with (r3d-era-bike.js) */
+const eraKit=()=>({THREE,V,Builder,withMat,Tm,fromAxis,sweep,loft,boxLoft,superSec,blob,cyl,rod,lathe,Zaxis,sheet,beam,across,seatRow,fendTop,fendLow,pick,pickv,tyreGeo,addKnobs,TYRE_F,TYRE_R,strip2,box3,orient,makeGeo,guardSheet,MAT,rec:K,BIKE,KICK,CTL,PLATE,BARS,FRK,HDR,SPAR,CRDL,axisPt,forkPt,UA,NF,RAKE,ARM,PIVOT,FA,RA,WR,shockNow:shockBuild});
 function buildBikeParts(d){
+  const era=eraBike(eraKit(),d,TV,OLD.cur().year); if(era) return era;   /* (an older season rides its own bike) */
   const o={body:bodyBuild(d),steer:steerBuild(d),fork:forkBuild(d),swing:swingBuild(d),shock:shockBuild(d),wheelF:wheelBuild(d,false),wheelR:wheelBuild(d,true)};
   return o;
 }
-export function buildFarBike(){ return CACHE.far||(CACHE.far=farBuild()); }
+export function buildFarBike(){ const k="far"+OLD.tag(); return CACHE[k]||(CACHE[k]=eraFar(eraKit(),OLD.cur().year)||farBuild()); }
 export function triCount(g){ return (g.index?g.index.count:g.attributes.position.count)/3; }
 export {Tm,rod,sweep as sweepTube,Zaxis,SHOCK_L,ARM};
 /* brief 116: the controls' pivots (CTL, brief 115: the levers and the throttle turn about them in the shader) were measured at the bars' old place: they move with the bars. (typeof: a build without brief 115 has no CTL) */

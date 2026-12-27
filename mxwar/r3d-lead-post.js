@@ -106,7 +106,7 @@ void main(){
 const GATHER_FRAG=`
 precision highp float;
 uniform sampler2D tHalf; uniform vec2 uTexel; uniform float uDof; uniform float uFocus; uniform float uAper; uniform float uDead; uniform float uMaxPx; uniform float uFar;
-uniform float uMB; uniform mat4 uPrevVP; uniform mat4 uCamWorld; uniform vec2 uProjInv;
+uniform float uMB; uniform mat4 uPrevVP; uniform mat4 uCamWorld; uniform vec2 uProjInv; uniform vec2 uProjS;
 varying vec2 vUv;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715)))); }
 float coc(float z){ float f=1.0/uFocus, d=1.0/max(z,0.05)-f; return d>0.0?clamp((d-uDead-0.6*f)*uAper,0.0,1.0):clamp((-d-uDead)*uAper*0.5,0.0,0.30); }
@@ -129,7 +129,7 @@ void main(){
   if(uMB>0.001&&h0.a>0.0&&z0<uFar*0.98){
     float fg=1.0-smoothstep(0.28*uFocus,0.58*uFocus,z0);
     if(fg>0.01){
-      vec2 ndc=vUv*2.0-1.0; vec3 wp=(uCamWorld*vec4(ndc.x*uProjInv.x*z0,ndc.y*uProjInv.y*z0,-z0,1.0)).xyz;
+      vec2 ndc=vUv*2.0-1.0; vec3 wp=(uCamWorld*vec4((ndc.x+uProjS.x)*uProjInv.x*z0,(ndc.y+uProjS.y)*uProjInv.y*z0,-z0,1.0)).xyz;   /* (uProjS: the start shot's lens shift, r3d-cams.js) */
       vec4 pp=uPrevVP*vec4(wp,1.0); vec2 puv=pp.xy/pp.w*0.5+0.5; vec2 vel=(vUv-puv)*uMB*fg; float vl=length(vel); if(vl>0.03) vel*=0.03/vl;
       if(vl>0.0015){ vec3 acc=h0.rgb; float n=1.0, jt=ign(gl_FragCoord.xy)-0.5;
         for(int i=1;i<=8;i++){ float f=(float(i)+jt)/8.0-0.5; vec4 t=textureLod(tHalf,vUv-vel*f*2.0,0.0); float m=step(0.0,t.a); acc+=t.rgb*m; n+=m; }   /* a crumb tap is left out: it is never smeared into the dirt's streak */
@@ -142,10 +142,10 @@ void main(){
 /* ---------- (half + ao) contact shadows at half size, from the packed depth: 8 taps on a spiral within aoR metres, the normal from the depth (the flatter side at an edge), a range check ---------- */
 const AO_FRAG=`
 precision highp float;
-uniform sampler2D tHalf; uniform vec2 uHTexel; uniform vec2 uProjInv; uniform float uAoR; uniform float uAoFar; uniform float uAoK;
+uniform sampler2D tHalf; uniform vec2 uHTexel; uniform vec2 uProjInv; uniform vec2 uProjS; uniform float uAoR; uniform float uAoFar; uniform float uAoK;
 varying vec2 vUv;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715)))); }
-vec3 vpos(vec2 uv,float z){ vec2 n=uv*2.0-1.0; return vec3(n.x*uProjInv.x*z,n.y*uProjInv.y*z,-z); }
+vec3 vpos(vec2 uv,float z){ vec2 n=uv*2.0-1.0; return vec3((n.x+uProjS.x)*uProjInv.x*z,(n.y+uProjS.y)*uProjInv.y*z,-z); }
 float zat(vec2 uv){ return abs(textureLod(tHalf,uv,0.0).a); }   /* (explicit level 0: no derivatives in the loop and after the early return; the target has no mips) */
 void main(){
   float z0=zat(vUv);
@@ -347,7 +347,7 @@ export function createPost(renderer,f0){
   let mFinal=null, mDof=null, mHalf=null, mGather=null, mAo=null;
   const fu={tScene:{value:null},tBloom:{value:null},tDepth:{value:null},tBlur:{value:null},uTexel:{value:new THREE.Vector2()},uBloom:{value:0.4},uDof:{value:0},uFocus:{value:8},uAper:{value:3.2},uDead:{value:0.022},uMaxPx:{value:16},uNear:{value:0.5},uFar:{value:4200},
     uInvVP:{value:new THREE.Matrix4()},uPrevVP:{value:new THREE.Matrix4()},uCamPos:{value:new THREE.Vector3()},uMB:{value:0},uHaze:{value:0},uHazeI:{value:1},uHazeK:{value:0.22},uVig:{value:0.3},uClar:{value:0},uGrain:{value:0.03},uTime:{value:0},uGrade:{value:1},uAspect:{value:1.78},uSat:{value:1.14},uCon:{value:0.5},toneMappingExposure:{value:1},
-    tHalf:{value:null},tFx:{value:null},uFxOn:{value:0},uCamWorld:{value:new THREE.Matrix4()},uProjInv:{value:new THREE.Vector2(1,1)},
+    tHalf:{value:null},tFx:{value:null},uFxOn:{value:0},uCamWorld:{value:new THREE.Matrix4()},uProjInv:{value:new THREE.Vector2(1,1)},uProjS:{value:new THREE.Vector2()},
     tAo:{value:null},uAoOn:{value:0},uAoMix:{value:1},uAoDbg:{value:0},uHTexel:{value:new THREE.Vector2()},uAoR:{value:0.45},uAoFar:{value:30},uAoK:{value:1.6}};
   function rt(w,h,o){ return new THREE.WebGLRenderTarget(Math.max(1,w),Math.max(1,h),Object.assign({type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false},o||{})); }
   function free(){ if(rtScene){ rtScene.dispose(); if(depthTex) depthTex.dispose(); } if(rtLdr) rtLdr.dispose(); if(rtDof) rtDof.dispose(); rtDof=null; levels.forEach(l=>l.dispose()); levels=[]; rtScene=rtLdr=depthTex=null; if(smaa){ smaa.dispose(); smaa=null; }
@@ -430,7 +430,7 @@ export function createPost(renderer,f0){
       const fxOn=!!mGather&&((builtDof&&u.uDof.value>0.002)||(builtMB&&u.uMB.value>0.001)), aoOn=builtAo&&F.ao>0&&aoWant;
       u.uFxOn.value=fxOn?1:0; u.uAoOn.value=aoOn?1:0;
       if(fxOn||aoOn){
-        const pe=cam.projectionMatrix.elements; u.uProjInv.value.set(1/pe[0],1/pe[5]); u.uCamWorld.value.copy(cam.matrixWorld);
+        const pe=cam.projectionMatrix.elements; u.uProjInv.value.set(1/pe[0],1/pe[5]); u.uProjS.value.set(pe[8],pe[9]); u.uCamWorld.value.copy(cam.matrixWorld);
         fsMesh.material=mHalf; renderer.setRenderTarget(rtHalf); renderer.render(fsScene,fsCam); u.tHalf.value=rtHalf.texture; lastFx=1;
         if(fxOn){ fsMesh.material=mGather; renderer.setRenderTarget(rtFx); renderer.render(fsScene,fsCam); u.tFx.value=rtFx.texture; lastFx++; }
         if(aoOn){ u.uHTexel.value.set(1/rtHalf.width,1/rtHalf.height); u.uAoR.value=F.aoR; u.uAoFar.value=F.aoFar; u.uAoK.value=F.aoK; u.uAoMix.value=Math.min(1,F.ao); u.uAoDbg.value=F.aoDebug?1:0;
