@@ -313,7 +313,7 @@ function installMeshGround(R,G,list){
 
 /* ---------------- the track ribbon: a global grid, then chunks ---------------- */
 function trackBuild(C,look,q,tier,tiles){
-  const Co=CO(), hi=tier==="hi", S=trkOf(look), DKR=a=>{ const l=0.3*a[0]+0.59*a[1]+0.11*a[2], k=GROUND_DK; return [(a[0]*0.84+l*0.16)*k,(a[1]*0.84+l*0.16)*k,(a[2]*0.84+l*0.16)*k]; }, lite=DKR(lin(S[0])), base=DKR(lin(S[1])), dark=DKR(lin(S[2])), deep=DKR(lin(S[3])), sandc=look.trk?mixc(lin(SOIL.sand[1]),lite,0.6):C.kind==="stadium"?lin("#a08767"):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
+  const Co=CO(), hi=tier==="hi", S=trkOf(look), DKR=a=>{ const l=0.3*a[0]+0.59*a[1]+0.11*a[2], k=GROUND_DK; return [(a[0]*0.84+l*0.16)*k,(a[1]*0.84+l*0.16)*k,(a[2]*0.84+l*0.16)*k]; }, lite=DKR(lin(S[0])), base=DKR(lin(S[1])), dark=DKR(lin(S[2])), deep=DKR(lin(S[3])), sandc=look.trk?mixc(lin(SOIL.sand[1]),lite,0.6):C.kind==="stadium"?lin("#7d654b"):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
   const outdoor=C.kind!=="stadium", long=C.L>(outdoor||hi?800:1000);   /* (number 30 B: a stadium keeps a row every half metre: its lips and the feet of its jumps lie on them) */
   /* milestone 2: 61 columns on the near level (0.125 m across a 7.5 m track: a 20-28 cm rut is five to six vertices wide, not a crease); the TV's single mesh keeps 21 columns, so its ruts are
      drawn at 65% of the depth (a V that deep would read as a fold; the fine map's shading carries the rest) */
