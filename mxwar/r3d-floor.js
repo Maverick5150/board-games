@@ -67,7 +67,7 @@ export function floorBake(mat,C,look,q,box){
   /* a DATA texture, not the canvas: the quality tiers shrink canvas textures to 512 and the clods would be gone (the rows are turned: canvas row 0 is the north edge, a data texture's row 0 the south edge) */
   const px=new Uint8Array(Wc*Hc*4); for(let y=0;y<Hc;y++) px.set(d.subarray(y*Wc*4,(y+1)*Wc*4),(Hc-1-y)*Wc*4);
   const t=new THREE.DataTexture(px,Wc,Hc,THREE.RGBAFormat); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=lo?4:8; t.needsUpdate=true;
-  mat.map=t; mat.color.multiplyScalar(K); mat.needsUpdate=true;
+  mat.map=t; mat.color.multiplyScalar(K*(lo?1:1.4));   /* (the physically lit tiers are darker already: the lamps barely reach the floor) */ mat.needsUpdate=true;
   return t;
 }
 

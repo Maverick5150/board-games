@@ -295,7 +295,7 @@ function trackBuild(C,look,q,tier,tiles){
         let col=mixc(mixc(mixc(lite,base,sstep(0.06,0.32,w)),dark,sstep(0.42,0.78,w)),deep,sstep(0.84,1.0,w));
         col=mixc(col,dark,bermFace*0.18);
         const cvx=outdoor||!inner?0:sstep(0.5,3.2,-CV[jr0])-sstep(0.5,3.0,CV[jr0])*0.95;
-        const tn=(0.84+0.32*tone)*hs*lg*(1+(cvx>0?0.42*cvx:0.38*cvx))*(outdoor?1:0.82);   /* (a stadium's lanes: dark, like the floor beside them (the owner's pictures: ground middle 0.20 - 0.30)) */ col=[col[0]*tn,col[1]*tn,col[2]*tn];
+        const tn=(0.84+0.32*tone)*hs*lg*(1+(cvx>0?0.42*cvx:0.50*cvx))*(outdoor?1:hi?0.94:0.70);   /* (a stadium's lanes: dark, like the floor beside them (the owner's pictures: ground middle 0.20 - 0.30)) */ col=[col[0]*tn,col[1]*tn,col[2]*tn];
         if(sand>0) col=mixc(col,sandc,sand*0.85);
         if(!inner){ const hAbove=y-(f.y-0.55);
           col=outdoor?mixc(mixc(base,lite,0.3),grassEdge,sstep(1.05,1.8,a)*(1-sstep(0.35,1.1,hAbove))):mixc(mixc(base,dark,0.2),FLR,sstep(0.9,1.4,a)); if(!outdoor){ const cs=0.86+0.14*sstep(1.0,1.5,a); col=[col[0]*cs,col[1]*cs,col[2]*cs]; } w=0.25; if(ck>0&&a<1.5){ col=mixc(col,[dark[0]*0.85,dark[1]*0.85,dark[2]*0.85],ck*0.7); w=0.25+0.3*ck; } }   /* (the foot of a cut: moist, in the shade) */
