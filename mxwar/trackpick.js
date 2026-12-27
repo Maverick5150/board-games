@@ -149,7 +149,7 @@ function years(o){
     var items=L.map(function(s,i){ if(s.id===o.chosen) start=i; var X=ix.y[s.id]||{t:[],o:""}, y=ix.s[s.id];
       return {id:s.id,title:String(s.year),sub:(o.long?o.long[s.series]+" \u00b7 ":"")+s.cls+" \u00b7 "+s.rounds+(s.rounds===1?" round":" rounds"),mark:String(s.year).slice(2),
         pic:function(){ var k=y?ownRound(s.id):-1, q=y?info(s.id,k<0?0:k):null; if(!q) return {src:"",facts:[],cap:"",rd:X.t}; var f=[["Opens at",X.o||"\u2014"],["Rounds",String(s.rounds)],["Champion",s.champion||"\u2014"]];
-          return {src:q.src,small:q.small,facts:f,rd:X.t,cap:!q.real?"No map of this year's tracks yet: a "+String(q.kind||"track").toLowerCase()+" of that time, in the game.":k===0?"The real "+(X.o||"opening")+" track of "+s.year+", photographed from the air in the game.":"The real "+placeOf(q.id)+" track of "+s.year+" (round "+(k+1)+"), photographed from the air in the game."}; }}; });
+          return {src:q.src,small:q.small,facts:f,rd:X.t,cap:!q.real?"No map of this year's tracks yet: a "+String(q.kind||"track").toLowerCase()+" of that time, in the game.":/^real-/.test(q.id)?"The real "+placeOf(q.id)+" track, photographed from the air in the game.":k===0?"The real "+(X.o||"opening")+" track of "+s.year+", photographed from the air in the game.":"The real "+placeOf(q.id)+" track of "+s.year+" (round "+(k+1)+"), photographed from the air in the game."}; }}; });
     open({items:items,start:start,eyebrow:o.eyebrow||"Choose the year",pickLabel:o.pickLabel||"Race this season",onPick:o.onPick,onClose:o.onClose,refocus:o.refocus}); return true; });
 }
 MX.TrackPick={fill:fill,ready:ready,info:info,rounds:rounds,years:years,close:function(){ if(OPEN) OPEN.close(true); },isOpen:function(){ return !!OPEN; },dir:DIR};
