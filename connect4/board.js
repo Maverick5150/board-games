@@ -49,6 +49,10 @@
         s += '<rect x="' + (c2 + .4) + '" y=".4" width="1" height="' + H + '" rx=".18" fill="#e7ca90" fill-opacity=".1" stroke="#e7ca90" stroke-opacity=".6" stroke-width=".05" stroke-dasharray=".16 .1"/>';
       });
       plate.innerHTML = s;
+      /* the column numbers on the foot of the frame, under their columns (Dec 2026: the log and the TV keys name columns by number) */
+      var nums = q(".c4-nums"), nh = "";
+      if (!nums) { nums = document.createElement("div"); nums.className = "c4-nums"; nums.setAttribute("aria-hidden", "true"); frame.appendChild(nums); }
+      for (c = 0; c < W; c++) nh += "<i>" + (c + 1) + "</i>"; nums.innerHTML = nh;
       discsEl.innerHTML = ""; ringsEl.innerHTML = ""; ghostEl.hidden = true; heldEl.hidden = true; colhl.hidden = true; frame.classList.remove("has-win");
       for (c = 0; c < W; c++) { b.DC[c] = []; b.dEls[c] = []; }
       if (window.Connect4Photo) Connect4Photo.apply(frame, W, H, b.fix);   /* the photographed board (photo.js): the plate, the night and the wet table */
@@ -81,6 +85,7 @@
 
     /* ---- the ghost over a column (the person's pick, a computer's choice), the held Pop 10 disc, the pop mark, the win rings ---- */
     b.setGhost = function (s, c, kind) {
+      var nm = q(".c4-nums"); if (nm) Array.prototype.forEach.call(nm.children, function (e, i) { e.classList.toggle("is-on", i === c); });   // the chosen column's number turns gold
       if (c == null || c < 0 || c >= b.W || s == null || s < 0) { ghostEl.hidden = true; colhl.hidden = true; b.setPopMark(-1); return; }
       var pop = kind === "pop";
       ghostEl.className = "c4-ghost " + (s ? "is-y" : "is-r") + (kind === "cpu" ? " is-cpu" : ""); ghostEl.style.setProperty("--gc", c); ghostEl.hidden = pop;

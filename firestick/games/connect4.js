@@ -86,6 +86,10 @@
     Q + ".c4-foot{position:absolute;top:calc(var(--cs) * (var(--H) + 1.55));width:calc(var(--cs) * .5);height:calc(var(--cs) * .3);border-radius:0 0 calc(var(--cs) * .1) calc(var(--cs) * .1);background:linear-gradient(180deg,var(--c4-lapis-lo),#0a1a52);z-index:1}",
     Q + ".c4-foot--l{left:calc(var(--cs) * .5)}",
     Q + ".c4-foot--r{left:calc(var(--cs) * (var(--W) + .6 - 1))}",
+    /* the column numbers (Dec 2026): 26 px or more in the TV picture, light with a dark edge */
+    Q + ".c4-nums{position:absolute;z-index:4;left:calc(var(--cs) * .3);top:calc(var(--cs) * (var(--H) + 1.24));width:calc(var(--cs) * var(--W));height:calc(var(--cs) * .36);display:grid;grid-template-columns:repeat(var(--W),1fr);pointer-events:none}",
+    Q + ".c4-nums i.is-on{color:#ffd27a;transform:scale(1.2)}",
+    Q + ".c4-nums i{display:grid;place-items:center;font:800 max(1.55rem,calc(var(--cs) * .34))/1 var(--font-ui);font-style:normal;color:#eef3ff;text-shadow:0 0 .08em #000a2e,0 0 .08em #000a2e,0 0 .18em #000a2e,0 .05em .1em #000}",
     /* the side column: the two players, the keepers, the log */
     Q + ".c4t-side{display:flex;flex-direction:column;gap:.75rem;min-width:0;min-height:0;padding-top:.15rem}",
     Q + ".c4t-meta{display:flex;flex-wrap:wrap;gap:.4rem .5rem}",
@@ -264,7 +268,7 @@
       '<div class="c4-well" id="c4Well"><div class="c4-back"></div><div class="c4-discs" id="c4Discs"></div>' +
       '<div class="c4-colhl" id="c4ColHl" hidden></div><div class="c4-rings" id="c4Rings"></div></div>' +
       '<svg class="c4-plate" id="c4Plate" viewBox="0 0 ' + (W + .6) + " " + (HT + .6) + '" aria-hidden="true"></svg>' +
-      '<div class="c4-foot c4-foot--l"></div><div class="c4-foot c4-foot--r"></div></div></div></div>' +
+      '<div class="c4-foot c4-foot--l"></div><div class="c4-foot c4-foot--r"></div>' + (function () { var s = "", c; for (c = 0; c < W; c++) s += "<i>" + (c + 1) + "</i>"; return '<div class="c4-nums" aria-hidden="true">' + s + "</div>"; })() + '</div></div></div>' +   // the column numbers on the foot of the frame
       '<aside class="c4t-side" aria-label="The players"><div class="c4t-meta"><span class="c4t-chip c4t-chip--v" id="c4Ver"></span><span class="c4t-chip" id="c4Rule"></span><span class="c4t-chip" id="c4Move"></span></div>' +
       '<ul class="bg-players" id="c4Pl" aria-label="Players"></ul><div class="c4t-keep" id="c4Keep"></div><p class="c4t-stat" id="c4Stat" role="status"></p><p class="c4t-say" id="c4Say" data-stage-text></p><ol class="c4t-log" id="c4Log" aria-label="What happened"></ol></aside></div>',
       "Players: use your phones");
@@ -321,7 +325,8 @@
 
     // ---- the hover ghost (the column a phone is thinking of), the held Pop 10 disc, the winning rings ----
     function setGhost(s, c, kind) {
-      var g = $("c4Ghost"), h = $("c4ColHl"), pop = kind === "pop";
+      var g = $("c4Ghost"), h = $("c4ColHl"), pop = kind === "pop", nm = frame.querySelector(".c4-nums");
+      if (nm) Array.prototype.forEach.call(nm.children, function (e, i) { e.classList.toggle("is-on", i === c && s != null && s >= 0); });   // the chosen column's number turns gold
       if (c == null || c < 0 || c >= W || s == null || s < 0) { g.hidden = true; h.hidden = true; clearPopHl(); hover = null; return; }
       hover = { s: s, c: c, kind: kind || "drop" };
       g.className = "c4-ghost " + (s ? "is-y" : "is-r"); g.style.setProperty("--gc", c); g.hidden = pop;

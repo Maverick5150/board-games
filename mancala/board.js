@@ -189,7 +189,7 @@ function create(frame, fx) {
     var PHO = window.MancalaPhoto && window.MancalaPhoto.on() ? window.MancalaPhoto : null, cw = Math.floor(Math.min(aw / (P + (PHO ? PHO.wide : 3.7)), ah / 3.2)), ct = Math.floor(Math.min(aw / (P + .3), ah / 4.45));
     var tight = ct < 44 && Math.floor(Math.min(aw / (P + .1), ah / 4.45)) > ct, pw = tight ? P + .1 : P + .3;
     if (tight) ct = Math.floor(Math.min(aw / pw, ah / 4.45));
-    var want = fx.tv() ? "wide" : (cw >= 44 && cw >= ct * .6) ? "wide" : "tall";
+    var want = fx.tv() ? (ct >= cw * 1.3 ? "tall" : "wide") : (cw >= 44 && cw >= ct * .6) ? "wide" : "tall";   /* on a TV the tall board when its houses are much bigger (Dec 2026: seen from the sofa) */
     var changed = setLay(want, false);
     CS = Math.max(12, want === "wide" ? cw : ct);
     frame.style.setProperty("--cs", CS + "px"); frame.style.setProperty("--pw", pw); frame.style.setProperty("--g", ((pw - P) / 2 + .05).toFixed(3));
@@ -220,8 +220,8 @@ function create(frame, fx) {
   /* a chip with a number flies from one cell to another (a capture, the end sweep) */
   async function flyChip(fromI, toI, count, ms) {
     if (fx.calm()) return;
-    var a = center(fromI), b = center(toI), el = document.createElement("div"), w = CS * .62;
-    el.className = "mk-hand"; el.textContent = count; el.style.transform = "translate(" + (b.x - w / 2) + "px," + (b.y - w / 2) + "px)"; frame.appendChild(el);
+    var a = center(fromI), b = center(toI), el = document.createElement("div"), w;
+    el.className = "mk-hand"; el.textContent = count; frame.appendChild(el); w = el.offsetWidth || CS * .62; el.style.transform = "translate(" + (b.x - w / 2) + "px," + (b.y - w / 2) + "px)";
     await fly(el, [{ transform: "translate(" + (a.x - w / 2) + "px," + (a.y - w / 2) + "px) scale(1)", opacity: 1 }, { transform: "translate(" + (b.x - w / 2) + "px," + (b.y - w / 2) + "px) scale(.8)", opacity: .95 }], ms, { easing: "cubic-bezier(.3,.6,.3,1)", fill: "none" });
     el.remove();
   }

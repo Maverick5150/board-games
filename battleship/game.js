@@ -560,7 +560,7 @@ function fit(){
   } else {
     var ptop=play.getBoundingClientRect().top+(window.pageYOffset||0), cap2=$("bsBoardT").getBoundingClientRect().height+12, avail=vh-ptop-cap2-(tv?40:16);
     cs=Math.floor(avail/(n+.7)); cs=Math.min(cs,Math.floor(pw*(tv?.5:.56)/(n+.7)));
-    cs=clamp(cs,20,tv?96:80); cs2=clamp(Math.floor(cs*(tv?.42:.46)),11,tv?34:30);
+    cs=clamp(cs,20,tv?96:80); cs2=clamp(Math.floor(cs*(tv?.6:.46)),11,tv?34:30);   /* Dec 2026: the TV's small chart as big as its corner allows (the pegs are seen from the sofa); the check below shrinks it if the column runs over */
   }
   play.style.setProperty("--cs",cs+"px"); play.style.setProperty("--cs2",cs2+"px");
   ui.cs=cs; ui.cs2=cs2;
