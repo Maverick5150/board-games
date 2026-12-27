@@ -18,13 +18,13 @@ export const MAP={JW:0.52,JT:0.57,JH:0.60,ST:0.58,SH:0.66,PT:0.045,PH:0.675,BT:-
 /* the numbers on the jersey: the back's box (half width, bottom, height) with the name over it, the chest's */
 export const NUMB={BW:0.185,BY:0.104,BH:0.392,FW:0.100,FY:0.225,FH:0.150,FV:0.76};
 
-const WORDS=["HOLESHOT","BIG AIR","FULL SEND","MOTOCROSS WAR","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"];
+const WORDS=["HOLESHOT","BIG AIR","FULL SEND","MOTOCROSS","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"];
 const FONT="Manrope, system-ui, sans-serif";
 const rng=s=>()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 export function hash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; h^=h>>>13; h=Math.imul(h,1540483477)>>>0; return (h^h>>>15)>>>0; }
 
 /* ---------------- a pen that writes weights: canvas A keeps colours 1, 2, 3 in r, g, b; canvas B the white in r ---------------- */
-function Pen(W,H,S){
+export function Pen(W,H,S){   /* (exported: the printed graphics of the older bikes, r3d-era-livery.js) */
   const mk=()=>{ const c=canvas(W*S,H*S), x=c.getContext("2d",{willReadFrequently:true}); x.fillStyle="#000"; x.fillRect(0,0,c.width,c.height); x.lineJoin="round"; x.lineCap="butt"; return x; };
   this.x=[mk(),mk()]; this.S=S; this.W=W; this.H=H; this.perm=[0,1,2];
 }
@@ -54,8 +54,9 @@ Pen.prototype={
     const cres=k=>{ const v=[]; C.forEach(c=>v.push(c[0]-c[2]*0.4,c[1]-c[3]*0.4)); for(let i=N;i>=0;i--){ const c=C[i]; v.push(c[0]+c[2]*k,c[1]+c[3]*k); } return v; };
     for(let j=1;j<=6;j++) this.poly("k",cres(w*Math.pow(j/6,1.5)),al*0.24);
     const v=cres(-w*0.42), x=this.x[1]; x.save(); x.globalCompositeOperation="lighter"; x.fillStyle="rgba(255,0,0,"+(al*0.045)+")"; x.beginPath(); for(let i=0;i<v.length;i+=2) i?x.lineTo(v[i],v[i+1]):x.moveTo(v[i],v[i+1]); x.fill(); x.restore(); return this; },
-  texture(aniso){ const w=this.W*this.S, h=this.H*this.S, A=this.x[0].getImageData(0,0,w,h).data, B=this.x[1].getImageData(0,0,w,h).data; for(let i=0;i<A.length;i+=4) A[i+3]=B[i];
-    const t=new THREE.DataTexture(new Uint8Array(A.buffer),w,h,THREE.RGBAFormat,THREE.UnsignedByteType); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=aniso||1; t.needsUpdate=true; return t; }
+  bytes(){ const w=this.W*this.S, h=this.H*this.S, A=this.x[0].getImageData(0,0,w,h).data, B=this.x[1].getImageData(0,0,w,h).data; for(let i=0;i<A.length;i+=4) A[i+3]=B[i]; return new Uint8Array(A.buffer); },
+  texture(aniso){ const w=this.W*this.S, h=this.H*this.S;
+    const t=new THREE.DataTexture(this.bytes(),w,h,THREE.RGBAFormat,THREE.UnsignedByteType); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=aniso||1; t.needsUpdate=true; return t; }
 };
 
 /* ---------------- THE JERSEYS: (p, back, W words, r) on 104 x 112 (the middle at x 52, the shoulders at y 14, the chest's number 36..64, the back's 19..81, the waist at y 84, the hem at y 106; the arms' seams at x 8 and 96) ---------------- */
@@ -186,8 +187,9 @@ const boot=(p,i,old)=>{ p.fill(1);
 
 /* ---------------- light and dark baked once, laid over every layout: folds, seams, the shade under the arms, between the legs and under the helmet ---------------- */
 const FOLDK=0.30;   /* (the painted folds' strength: the simulated ones of the cloth sheet lie under them) */
-function shadeCell(p,ox,oy,n){
+function shadeCell(p,ox,oy,n,w){ w=w==null?3:w;
   const r=rng(n*131+7), jit=(q,d)=>q.map(v=>v+(r()-0.5)*2*d), F=(L,al,d)=>L.forEach(c=>p.fold(jit(c.slice(0,8),d),c[8]*(0.85+0.4*r()),al*FOLDK*(c[9]||1)*(0.8+0.4*r())));   /* (every layout hangs a little differently; the cloth package: the folds come from the cloth sheet now, r3d-rider-cloth.js, a breath of the painted ones stays for the pack far away) */
+  if(w&1){
   for(const k of ["JF","JB"]){ p.at(ox,oy,REG[k]); const b=k==="JB";
     p.fade("k",0,0,14,0,0,16,14,96,0.62,0); p.fade("k",104,0,90,0,90,16,14,96,0.62,0);           /* the sides, where the arms keep the light off */
     p.fade("k",0,4,0,b?9:14,24,4,56,b?5:10,b?0.35:0.60,0);                                       /* right under the chin and the helmet only */
@@ -204,7 +206,8 @@ function shadeCell(p,ox,oy,n){
   p.at(ox,oy,REG.PT); p.fade("k",0,0,18,0,0,0,18,144,0.70,0); p.fade("k",112,0,98,0,98,0,14,144,0.66,0); p.fade("k",0,6,0,16,0,6,112,12,0.5,0); p.fade("k",0,130,0,143,0,130,112,14,0,0.5);
   F([[106,12,92,16,76,26,64,42,6.5,1.1],[106,22,96,34,88,44,84,60,5.5,0.9],[8,22,20,36,34,42,48,38,6.5,1.0],[14,46,24,56,36,60,46,56,-5,0.7],[22,104,32,94,42,84,56,78,-6.5,1.2],[20,106,34,104,44,106,58,100,5,1.0],[22,109,34,116,44,126,48,136,6.5,1.2],[100,72,90,82,78,86,64,82,6,1.1],[62,122,74,132,88,133,102,126,5,1.0],[26,128,38,136,52,137,66,131,-4.5,0.9],[60,48,58,58,61,68,58,78,4,0.6]],0.84,2.6);
   p.line("k",[36,6,38,70,42,144],0.8,0.45); p.line("k",[76,6,74,70,66,86,66,130],0.8,0.45); p.end();
-  p.at(ox,oy,REG.HE); p.fade("k",0,62,0,96,0,62,96,34,0,0.6); { const x=p.x[1]; x.save(); x.globalCompositeOperation="lighter"; const g=x.createRadialGradient(44,18,2,44,18,34); g.addColorStop(0,"rgba(255,0,0,.13)"); g.addColorStop(1,"rgba(255,0,0,0)"); x.fillStyle=g; x.fillRect(0,0,96,70); x.restore(); } p.end();
+  }
+  if(w&2){ p.at(ox,oy,REG.HE); p.fade("k",0,62,0,96,0,62,96,34,0,0.6); { const x=p.x[1]; x.save(); x.globalCompositeOperation="lighter"; const g=x.createRadialGradient(44,18,2,44,18,34); g.addColorStop(0,"rgba(255,0,0,.13)"); g.addColorStop(1,"rgba(255,0,0,0)"); x.fillStyle=g; x.fillRect(0,0,96,70); x.restore(); } p.end(); }
 }
 
 /* ---------------- the texture ---------------- */
@@ -212,21 +215,33 @@ const TEX={};
 export const eraOf=y=>{ y=+y||2024; return y<1986?0:y<1996?1:2; };
 export function gearTexture(year,scale){
   const era=eraOf(year), S=scale||1, key=era+"|"+S; if(TEX[key]) return TEX[key];
-  const p=new Pen(CELL*COLS,CELL*ROWS,S), J=[J_OLD,J_LOUD,J_NEW][era], SL=[S_OLD,S_LOUD,S_NEW][era], P=[P_OLD,P_LOUD,P_NEW][era], HM=era===0?H_OLD:H_NEW;
-  for(let i=0;i<12;i++){ const ox=(i%COLS)*CELL, oy=Math.floor(i/COLS)*CELL, r=rng(977*(i+1)+era*31), n=J.length, k=i%n, W=WORDS.map((w,q)=>WORDS[(q+i+(i>=n?5:0))%12]); p.perm=i>=n?[2,0,1]:[0,1,2];   /* (six old layouts, six loud ones: the second six are the same cut in the colours turned round, with other words) */
-    p.at(ox,oy,REG.JF); J[k](p,false,W,r); p.end(); p.at(ox,oy,REG.JB); J[k](p,true,W,r); p.end();
-    p.at(ox,oy,REG.SL); SL[k](p,W,r); p.poly(SHO[era][k%SHO[era].length],[0,0,48,0,48,24,36,17,24,11,12,15,0,22]); p.line("k",[0,22,12,15,24,11,36,17,48,24],0.8,0.4); if(era!==1) elbow(p); p.end();
-    p.at(ox,oy,REG.PT); P[k](p,W,r); waist(p,3); hips(p,3); p.end();
-    p.perm=[0,1,2];
-    p.at(ox,oy,REG.HE); HM[i%HM.length](p,W,r); helmAll(p); p.end();
-    p.at(ox,oy,REG.BT); boot(p,i,era===0); p.end();
-    p.at(ox,oy,REG.VI); p.fill([2,3,1,2,"k",3][i%6]); p.poly(i%2?1:"w",[0,0,48,0,48,7,24,11,0,7]); p.poly(i%3?3:"k",[20,8,28,8,31,48,17,48]); p.fade("k",0,34,0,48,0,34,48,14,0,0.6); p.end();
-    p.at(ox,oy,REG.ST); p.fill([3,"k",2,"w"][i%4]); p.rect(i%4===3?3:"w",0,0,96,3); p.rect(i%4===3?3:"w",0,21,96,3); p.word(i%4===1?3:i%4===3?"k":"w",W[4],48,12,56,11,i%4===1?null:{edge:i%4===3?"w":"k",ew:5}); p.end();
-    p.at(ox,oy,REG.GL); p.fill("k"); p.poly([1,3,2][i%3],[5,0,43,0,40,14,8,14]); p.poly("w",[14,3,34,3,32,7,16,7]); for(let q=0;q<4;q++) p.rect([3,"w",1][i%3],6+q*9.6,16,7,6); p.end();
-    p.at(ox,oy,REG.CH); p.fill([1,2,1,3][i%4]); p.rect("k",0,19,48,5); p.poly([3,1,2,"k"][i%4],[0,12,48,6,48,12,0,18]); p.rect("k",38,6,10,8); p.end();
-    shadeCell(p,ox,oy,i+12*era);
-    if(p.tw){ p.at(ox,oy,REG.PT); thighDraw(p); p.end(); } }
+  const p=new Pen(CELL*COLS,CELL*ROWS,S);
+  for(let i=0;i<12;i++) drawCell(p,era,i,(i%COLS)*CELL,Math.floor(i/COLS)*CELL,3);
   return (TEX[key]=p.texture(1));
+}
+/* one layout into its cell at (ox, oy): w = 1 the clothes (jersey, sleeve, trousers, boot, glove), 2 the helmet (shell, visor, strap, chin bar), 3 both (its random numbers run the same way whatever w is) */
+function drawCell(p,era,i,ox,oy,w){
+  const J=[J_OLD,J_LOUD,J_NEW][era], SL=[S_OLD,S_LOUD,S_NEW][era], P=[P_OLD,P_LOUD,P_NEW][era], HM=era===0?H_OLD:H_NEW;
+  { const r=rng(977*(i+1)+era*31), n=J.length, k=i%n, W=WORDS.map((w,q)=>WORDS[(q+i+(i>=n?5:0))%12]); p.perm=i>=n?[2,0,1]:[0,1,2];   /* (six old layouts, six loud ones: the second six are the same cut in the colours turned round, with other words) */
+    if(w&1){ p.at(ox,oy,REG.JF); J[k](p,false,W,r); p.end(); p.at(ox,oy,REG.JB); J[k](p,true,W,r); p.end();
+      p.at(ox,oy,REG.SL); SL[k](p,W,r); p.poly(SHO[era][k%SHO[era].length],[0,0,48,0,48,24,36,17,24,11,12,15,0,22]); p.line("k",[0,22,12,15,24,11,36,17,48,24],0.8,0.4); if(era!==1) elbow(p); p.end();
+      p.at(ox,oy,REG.PT); P[k](p,W,r); waist(p,3); hips(p,3); p.end(); }
+    p.perm=[0,1,2];
+    if(w&2){ p.at(ox,oy,REG.HE); HM[i%HM.length](p,W,r); helmAll(p); p.end(); }
+    if(w&1){ p.at(ox,oy,REG.BT); boot(p,i,era===0); p.end(); }
+    if(w&2){ p.at(ox,oy,REG.VI); p.fill([2,3,1,2,"k",3][i%6]); p.poly(i%2?1:"w",[0,0,48,0,48,7,24,11,0,7]); p.poly(i%3?3:"k",[20,8,28,8,31,48,17,48]); p.fade("k",0,34,0,48,0,34,48,14,0,0.6); p.end();
+      p.at(ox,oy,REG.ST); p.fill([3,"k",2,"w"][i%4]); p.rect(i%4===3?3:"w",0,0,96,3); p.rect(i%4===3?3:"w",0,21,96,3); p.word(i%4===1?3:i%4===3?"k":"w",W[4],48,12,56,11,i%4===1?null:{edge:i%4===3?"w":"k",ew:5}); p.end(); }
+    if(w&1){ p.at(ox,oy,REG.GL); p.fill("k"); p.poly([1,3,2][i%3],[5,0,43,0,40,14,8,14]); p.poly("w",[14,3,34,3,32,7,16,7]); for(let q=0;q<4;q++) p.rect([3,"w",1][i%3],6+q*9.6,16,7,6); p.end(); }
+    if(w&2){ p.at(ox,oy,REG.CH); p.fill([1,2,1,3][i%4]); p.rect("k",0,19,48,5); p.poly([3,1,2,"k"][i%4],[0,12,48,6,48,12,0,18]); p.rect("k",38,6,10,8); p.end(); }
+    shadeCell(p,ox,oy,i+12*era,w);
+    if(p.tw){ if(w&1){ p.at(ox,oy,REG.PT); thighDraw(p); p.end(); } p.tw=null; } }
+}
+/* the faces package (19e): ONE rider's outfit at twice the atlas's fineness, for the TV tiers' close pictures: the clothes of layout lay and the helmet of layout hel in one cell of 512 px, laid out as an atlas cell
+   (r3d-riders.js keeps three of them, the riders the programme shows big, and throws them away at the start) -> RGBA bytes, 512 x 512 x 4 */
+export function gearCell(year,lay,hel){
+  const era=eraOf(year), p=new Pen(CELL,CELL,2);
+  drawCell(p,era,hel,0,0,2); drawCell(p,era,lay,0,0,1);
+  return p.bytes();
 }
 
 /* ---------------- who wears what ---------------- */
@@ -246,7 +261,7 @@ const TEAM={"#d62828":[["#d3131f","#f3f4f6","#14151a"],["#f3f4f6","#d3131f","#14
   "#1b1b1e":[["#111317","#f3f4f6","#e3ea1c"],["#f3f4f6","#111317","#e3ea1c"],["#111317","#e3ea1c","#f3f4f6"]],"#c3102a":[["#c3102a","#f3f4f6","#152a5a"],["#f3f4f6","#c3102a","#152a5a"],["#152a5a","#f3f4f6","#c3102a"]]};
 const teamPal=(T,q)=>{ const a=TEAM[T]; if(a) return a[q%a.length]; const lt=lum(L(T)); if(lt>0.6) return [["#f0f1f4","#15233f","#ffc21a"],["#15233f","#f0f1f4","#ffc21a"]][q%2]; if(lt<0.03) return ["#15161b","#eceef1","#d9202c"]; return [["#f0f1f4",T,"#13151b"],["#13151b",T,"#f0f1f4"],[T,"#f0f1f4","#13151b"],["#111c38",T,"#f0f1f4"]][q%4]; };
 export function gearSet(list,year){
-  const era=eraOf(year), by={}; list.forEach(R=>{ (by[R.color]=by[R.color]||[]).push(R); });
+  const era=eraOf(year), by={}; list.forEach(R=>{ const k=R.base||R.color; (by[k]=by[k]||[]).push(R); });
   const team=new Set(); Object.keys(by).forEach(k=>{ const a=by[k].slice().sort((p,q)=>(parseInt(p.num,10)||999)-(parseInt(q.num,10)||999)); if(a.length>=3&&(parseInt(a[0].num,10)||999)<100) a.slice(0,a.length>=7?3:2).forEach(R=>{ if((parseInt(R.num,10)||999)<100) team.add(R); }); });
   return list.map(R=>{ const own=hash((R.name||R.s)+"|"+R.num), h=hash((R.name||R.s)+"|"+R.num+"|"+year), nu=parseInt(R.num,10)||999, fac=team.has(R)||nu<100||((h>>>21)&1)===0; let lay=h%12, pal;
     if(fac) pal=teamPal(R.color,(h>>>8)&255); else { const P=[PAL_OLD,PAL_LOUD,PAL_NEW][era]; pal=P[(h>>>8)%P.length]; }
@@ -263,8 +278,8 @@ export const BREG={R:[0,0,208,96],L:[208,0,208,96],FF:[416,0,96,64],RF:[416,64,9
 const SHROUD=[0.46,0.98,0.40,0.80,0.25,0.62,0.05,0.80,-0.16,0.85,-0.16,0.91,0.05,1.00,0.22,1.02], PANEL=[-0.09,0.91,-0.42,0.74,-0.54,0.78,-0.68,0.87,-0.66,1.0,-0.30,0.94];
 /* sp: a shape in metres; wd: a word in metres (it reads the right way on both sides) */
 const SIDES=[
-  (sp,wd,W)=>{ sp("k",[0.46,0.96,0.30,0.935,0.12,0.915,0.02,0.90,0.02,0.60,0.46,0.60]); sp("w",[0.46,0.985,0.30,0.958,0.12,0.938,-0.16,0.915,-0.16,0.895,0.02,0.90,0.12,0.915,0.30,0.935,0.46,0.96]); wd("w","WAR",0.272,0.843,0.215,0.125,0.16); sp("k",[-0.09,0.92,-0.30,0.90,-0.30,0.80]); },
-  (sp,wd,W)=>{ sp(2,[0.46,1.02,0.30,1.02,0.08,0.80,0.20,0.60,0.46,0.60]); sp(3,[0.30,1.02,0.25,1.02,0.030,0.80,0.08,0.80]); wd("k","WAR",0.274,0.850,0.212,0.130,0.20); sp(3,[-0.30,1.0,-0.24,1.0,-0.36,0.70,-0.42,0.70]); sp(2,[-0.60,1.02,-0.68,1.02,-0.68,0.80,-0.55,0.76]); },
+  (sp,wd,W)=>{ sp("k",[0.46,0.96,0.30,0.935,0.12,0.915,0.02,0.90,0.02,0.60,0.46,0.60]); sp("w",[0.46,0.985,0.30,0.958,0.12,0.938,-0.16,0.915,-0.16,0.895,0.02,0.90,0.12,0.915,0.30,0.935,0.46,0.96]); wd("w","PRO",0.272,0.843,0.215,0.125,0.16); sp("k",[-0.09,0.92,-0.30,0.90,-0.30,0.80]); },
+  (sp,wd,W)=>{ sp(2,[0.46,1.02,0.30,1.02,0.08,0.80,0.20,0.60,0.46,0.60]); sp(3,[0.30,1.02,0.25,1.02,0.030,0.80,0.08,0.80]); wd("k","RACE",0.274,0.850,0.212,0.130,0.20); sp(3,[-0.30,1.0,-0.24,1.0,-0.36,0.70,-0.42,0.70]); sp(2,[-0.60,1.02,-0.68,1.02,-0.68,0.80,-0.55,0.76]); },
   (sp,wd,W)=>{ sp(3,[0.46,0.60,0.46,0.92,0.10,0.94,-0.16,0.89,-0.16,0.60]); sp(2,[0.46,0.92,0.46,0.955,0.10,0.965,-0.16,0.905,-0.16,0.89,0.10,0.94]); wd("w","ROOST",0.243,0.862,0.275,0.105,0.10); sp("k",[0.46,0.60,0.46,0.70,0.24,0.76,0.10,0.60]); sp(3,[-0.09,0.92,-0.68,0.86,-0.68,0.70,-0.09,0.70]); },
   (sp,wd,W)=>{ sp("k",[0.46,1.02,0.38,1.02,0.14,0.60,0.46,0.60]); sp(2,[0.38,1.02,0.31,1.02,0.07,0.60,0.14,0.60]); sp(2,[0.27,1.02,0.235,1.02,0.0,0.60,0.035,0.60]); wd(2,"13",0.335,0.835,0.115,0.150,0.10); sp(2,[-0.09,0.94,-0.68,0.98,-0.68,0.95,-0.09,0.905]); }
 ];
