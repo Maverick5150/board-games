@@ -39,7 +39,7 @@ const TIERS={
   medium:{n:"medium", marks:700, lay:300, specks:5000, spk:0.90, ssz:1.15, clods:560,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
   low:   {n:"low",    minS:0.006, marks:200, lay:200, specks:1200, spk:0.55, clods:300,  puffs:64,  haze:0,  motes:0,   lens:0, rock:12,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
   ultra: {n:"ultra",  marks:1200, lay:600, specks:26000, spk:1.45, ssz:1.30, clods:1200, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
-  stick: {n:"stick",  minS:0.007, marks:300, mkA:0.9, lay:280, csz:1.15, ssz:2.0, roost:0, cardA:1.2, dustA:1.2, specks:1400, spk:0.70, spray:1, shut:1/75, clods:360,  puffs:110, puffsRace:84, dsz:1.5, haze:0,  motes:0,   lens:0, rock:12,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.9}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
+  stick: {n:"stick",  minS:0.007, marks:300, mkA:0.9, lay:280, csz:1.15, ssz:1.6, roost:0, cardA:1.2, dustA:1.2, specks:1400, spk:0.70, spray:1, shut:1/75, clods:360,  puffs:110, puffsRace:84, dsz:1.5, haze:0,  motes:0,   lens:0, rock:12,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.9}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
 function tierOf(o){
@@ -229,7 +229,7 @@ GROUND_FN,
 "  if(aK.w>0.5){ float ph=aS.w*40.0+age*(9.0+15.0*fract(aS.w*13.7)); hw*=0.3+0.7*abs(cos(ph)); float g=abs(sin(ph)); vGlint=aS.w; } else vGlint=aS.w;",   /* a flat chip tumbling: it thins and flashes as it turns */
 "  vec3 vr=(modelViewMatrix*vec4(v-uCamV,0.0)).xyz; vec3 q=mvPosition.xyz-vr*uShutter; q.z=min(q.z,-0.1);",   /* THE SHUTTER (m2): where it was one shutter ago RELATIVE TO THE LENS (its flight minus the camera's motion) ... */
 "  vec4 c0=projectionMatrix*mvPosition, c1=projectionMatrix*vec4(q,1.0); vec2 sp=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.0)*(uH*0.5);",   /* ... both ends projected (clip -> square pixels): dirt the camera rushes past streaks, dirt flying along with it does not */
-"  vec2 d=c0.xy/c0.w*sp-c1.xy/c1.w*sp; float lp=length(d), lmax=min(uMaxTrail,4.0*hw); if(lp>lmax){ d*=lmax/max(lp,1e-4); lp=lmax; } vec2 dir=lp>1e-3?d/lp:vec2(1.0,0.0);",
+"  vec2 d=c0.xy/c0.w*sp-c1.xy/c1.w*sp; float lp=length(d), lmax=min(uMaxTrail,1.6*hw); if(lp>lmax){ d*=lmax/max(lp,1e-4); lp=lmax; } vec2 dir=lp>1e-3?d/lp:vec2(1.0,0.0);",
 "  float hl=hw+0.5*lp; vLen=hl/max(hw,1e-3); vDir=dir;",
 "  alpha*=clamp(1.7*hw/hl,0.3,1.0);",                                               /* a long streak is fainter (the same dirt, spread out) */
 "  alpha*=smoothstep(0.3,1.1,depth)*(1.0-smoothstep(75.0,120.0,depth));",
@@ -394,7 +394,7 @@ export function createFx(opts){
   function clod(x,y,z,vx,vy,vz,rad,life,col,gy,s0,lat0,th0){
     const k=cNext; cNext=(cNext+1)%NC; const o=k*3;
     life+=NL>0?1.6:0; cPos[o]=x; cPos[o+1]=y; cPos[o+2]=z; cVel[o]=vx; cVel[o+1]=vy; cVel[o+2]=vz; cLife[k]=life; cMax[k]=life;   /* (long enough to land: it is the ground that takes it out of the air) */ cRad[k]=rad; cRest[k]=0;
-    const q1=0.7+0.65*rnd(), q2=0.6+0.6*rnd(), q3=0.7+0.6*rnd(); cSc[o]=q1; cSc[o+1]=q2; cSc[o+2]=q3;
+    const q1=0.8+0.4*rnd(), q2=0.75+0.4*rnd(), q3=0.8+0.4*rnd();   /* (number 31: round lumps, no sticks: the three sides within 1.5 to 1) */ cSc[o]=q1; cSc[o+1]=q2; cSc[o+2]=q3;
     let ax=rnd()-0.5, ay=rnd()-0.5, az=rnd()-0.5; const al=Math.sqrt(ax*ax+ay*ay+az*az)||1; cAx[o]=ax/al; cAx[o+1]=ay/al; cAx[o+2]=az/al; cAng[k]=rnd()*6.28; cSpin[k]=(rnd()<0.5?-1:1)*(4+14*rnd());
     cS0[k]=s0; cL0[k]=lat0; cCs[k]=Math.cos(th0); cSn[k]=Math.sin(th0); cX0[k]=x; cZ0[k]=z; cG0[k]=gy;
     const m=0.88+0.3*rnd(), tint=1+0.10*(rnd()-0.5); ccol[o]=col[0]*m*tint; ccol[o+1]=col[1]*m; ccol[o+2]=col[2]*m/tint; colDirty=true;
@@ -772,7 +772,7 @@ export function createFx(opts){
       const th=cAng[k], c=Math.cos(th), s=Math.sin(th), t=1-c, ax=cAx[o], ay=cAx[o+1], az=cAx[o+2], f=cRad[k]*(L<0.3?L/0.3:1), sx=f*cSc[o], sy=f*cSc[o+1], sz=f*cSc[o+2];
       let m0=(c+t*ax*ax)*sx, m1=(t*ax*ay+s*az)*sx, m2=(t*ax*az-s*ay)*sx, m4=(t*ax*ay-s*az)*sy, m5=(c+t*ay*ay)*sy, m6=(t*ay*az+s*ax)*sy, m8=(t*ax*az+s*ay)*sz, m9=(t*ay*az-s*ax)*sz, m10=(c+t*az*az)*sz;
       const sp2=vx*vx+vy*vy+vz*vz;
-      if(sp2>36){ const sp=Math.sqrt(sp2), ux=vx/sp, uy=vy/sp, uz=vz/sp, q=Math.min(0.45,(sp-6)*0.09);   /* S = I + q u u^T on every column (1x at 6 m/s .. 1.45x from 11 m/s) */
+      if(sp2>36){ const sp=Math.sqrt(sp2), ux=vx/sp, uy=vy/sp, uz=vz/sp, q=Math.min(0.3,(sp-6)*0.06);   /* S = I + q u u^T on every column (1x at 6 m/s .. 1.3x from 11 m/s: a streak of its own path, never more than 1.3 times its width) */
         let d=ux*m0+uy*m1+uz*m2; m0+=q*ux*d; m1+=q*uy*d; m2+=q*uz*d;
         d=ux*m4+uy*m5+uz*m6; m4+=q*ux*d; m5+=q*uy*d; m6+=q*uz*d;
         d=ux*m8+uy*m9+uz*m10; m8+=q*ux*d; m9+=q*uy*d; m10+=q*uz*d; }
