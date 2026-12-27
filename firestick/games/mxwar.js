@@ -2180,7 +2180,7 @@
       var rc = ui.rc, R = st.race; if (!R || !beatOn()) return; bInit();
       var ct = rv.clock(), lk = MX.Beat.nextLock(rc);
       R.beat = 1; if (fastB()) { R.fast = 1; R.hz = MX.Beat.dOf(rc.tm); R.hw = handWord(); } R.k = rc.battle + 1; R.lock = isFinite(lk) ? Math.round(lk) : -1; R.clk = { t: Math.round(ct), run: !!(rv.running() && ui.ph === "race" && !rc.over), rate: +modelRate(rc).toFixed(4) };
-      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = Math.max(1, ui.lap);
+      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = rc.over || rc.tm.flag != null && ct >= rc.tm.flag ? rc.tm.L : Math.max(1, ui.lap);   /* (from the flag on: the race's laps, all of them; the leader over the line after it is no lap more, and a skipped timed race ran to its own count: the phones read "5 lap of 4", "10 lap of 11") */
       if (s >= 0) { var wn = MX.Causes && MX.Beat.whyNow ? MX.Causes.now(rc, s, ct) : null; R.dw = wn ? MX.Causes.brief(wn.why, wn.o >= 0 ? nameOfSeat(wn.o) : "") : ""; }   /* brief 98: why he is down (or out), as the solo page's own line says it */
       if (s >= 0) { var w4 = bWalk(s, ct); R.downTo = w4 && w4.state === "down" ? Math.round(w4.h1) : 0; R.down = bDownLeft(s, ct); R.fin = !!rc.tm.r[s].fin; R.mine = rc.pick[s] && rc.r[s].pk.length ? rc.r[s].pk[0] : null; R.need = RC.need(rc).indexOf(s) >= 0 && !rc.pick[s];
         var bl = MX.Beat.beatLine(rc, s, nameOfSeat); R.bline = bl ? bl.text : ""; R.pile = !!(rc.pile && rc.pile.indexOf(s) >= 0 && rc.battle <= 2); R.own = rc.r[s].own | 0; R.autoN = rc.r[s].auto | 0; R.hand = handSt(s); }
