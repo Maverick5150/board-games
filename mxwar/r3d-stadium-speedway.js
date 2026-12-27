@@ -47,7 +47,7 @@ export function speedwayStands(THREE,root,ctx,E){
   /* package 11 (the TV's budget of draw calls): the structure, the suites and the boards are ONE draw call. The boards and the suites share one picture, one above the other with
      a few rows of each one's edge between them (so the small mips do not mix them), and a white strip at its foot: every vertex of the structure sits at (0,0), on that strip,
      and as all its corners sample the one point the sampler stays on the sharp level and the white never mixes; three calls were one in the old flat picture of a crowd */
-  const AT=(()=>{ const bt=boardsTex(lo,E.year), st=suiteTex(lo), bi=bt.image, si=st.image, AW=bi.width, BH=bi.height, SH=si.height, G=lo?4:8, WH=lo?8:16, AH=BH+G+SH+G+WH, c=canvas(AW,AH), x=c.getContext("2d");
+  const AT=(()=>{ const bt=boardsTex(lo,E.year,E.look), st=suiteTex(lo), bi=bt.image, si=st.image, AW=bi.width, BH=bi.height, SH=si.height, G=lo?4:8, WH=lo?8:16, AH=BH+G+SH+G+WH, c=canvas(AW,AH), x=c.getContext("2d");
     x.drawImage(bi,0,0); x.drawImage(bi,0,BH-1,AW,1,0,BH,AW,G/2); x.drawImage(si,0,0,si.width,1,0,BH+G/2,AW,G/2); x.drawImage(si,0,0,si.width,SH,0,BH+G,AW,SH); x.drawImage(si,0,SH-1,si.width,1,0,BH+G+SH,AW,G);
     x.fillStyle="#ffffff"; x.fillRect(0,AH-WH,AW,WH);
     const t=tex(c,true); t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=getAniso(); const rep=st.userData.rep; bt.dispose(); st.dispose();

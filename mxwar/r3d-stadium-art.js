@@ -3,10 +3,9 @@
    (MOTOCROSS WAR in the brand palette and plain words of the game), the LED ribbon, the suites' windows, the big video board, the starburst
    flares and the soft glow. ES module (three.js r160 vendored at ui/vendor). Used by r3d-stadium-bowl.js and r3d-world.js. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
-import {boards as oldBoards} from "./r3d-olddays.js";
 const THREE=THREE_NS;
 import {clamp,canvas,tex,rngf,getAniso} from "./r3d-util.js";
-import {wallTex,suiteTex,glowBake} from "./r3d-stadium-bake.js";
+import {wallTex,suiteTex,glowBake,paintBoards} from "./r3d-stadium-bake.js";
 export {suiteTex,glowBake};
 
 /* the brand palette (11_SKIN_DESIGN_TOKENS.json) */
@@ -20,30 +19,14 @@ function words(x,txt,cx,cy,size,fill,stroke,skew,font,maxW){
 }
 function worn(x,w,h,R,n,col){ x.fillStyle=col; for(let i=0;i<n;i++){ x.globalAlpha=0.25+R()*0.5; const s=0.6+R()*R()*2.6; x.fillRect(R()*w,R()*h,s*(1+R()*2),s); } x.globalAlpha=1; }
 function chevrons(x,x0,y0,w,h,n,col){ x.fillStyle=col; for(let i=0;i<n;i++){ const o=i*w/n; x.beginPath(); x.moveTo(x0+o,y0); x.lineTo(x0+o+w/n*0.5,y0); x.lineTo(x0+o+w/n*0.5+h*0.35,y0+h/2); x.lineTo(x0+o+w/n*0.5,y0+h); x.lineTo(x0+o,y0+h); x.lineTo(x0+o+h*0.35,y0+h/2); x.closePath(); x.fill(); } }
-/* the ad boards round the floor: 8 panels of 4 m (a strip that tiles every 32 m), a padded cap on top */
-export function boardsTex(lo,year){
-  const PW=lo?128:256, PH=lo?48:96, W=PW*8, c=canvas(W,PH), x=c.getContext("2d"), R=rngf(515);
-  drawBoards(x,PW,PH,W,R,year,lo);
+/* the ad boards round the floor (package 13: r3d-stadium-bake.js paintBoards, the round's own words in real board layouts; the speedway's strip of 8 panels, look: the round) */
+export function boardsTex(lo,year,look){
+  const PW=lo?128:256, PH=lo?48:96, W=PW*8, c=canvas(W,PH), x=c.getContext("2d");
+  paintBoards(x,PW,PH,year,look);
   const t=tex(c,true); t.anisotropy=getAniso(); return t;
 }
-/* the wall strip of package 11 (r3d-stadium-bake.js): the same boards at the bottom, the cloths, the concrete with its railing above (3.2 m in all) */
-export function boardsTall(lo,year){ return wallTex(lo,(x,PH)=>{ const PW=PH*256/96; drawBoards(x,PW,PH,PW*8,rngf(515),year,lo); }); }
-function drawBoards(x,PW,PH,W,R,year,lo){
-  const B=BRAND;
-  const panel=(k,fn)=>{ x.save(); x.beginPath(); x.rect(k*PW,0,PW,PH); x.clip(); x.translate(k*PW,0); x.scale(PW/256,PH/96); fn(); x.restore(); };
-  const bg=(a,b)=>{ const g=x.createLinearGradient(0,0,0,96); g.addColorStop(0,a); g.addColorStop(1,b); x.fillStyle=g; x.fillRect(0,0,256,96); };
-  panel(0,()=>{ bg("#ff4a3c","#a80f18"); x.fillStyle=B.night; x.beginPath(); x.moveTo(-5,0); x.lineTo(60,0); x.lineTo(22,96); x.lineTo(-5,96); x.fill(); words(x,"MOTOCROSS",150,32,30,B.white,"#3a0509"); words(x,"WAR",160,70,46,B.night,B.white); });
-  panel(1,()=>{ bg("#15182a",B.night); chevrons(x,6,34,64,28,4,B.red); chevrons(x,186,34,64,28,4,B.red); words(x,"WAR",128,50,64,B.gold,"#3a1a05"); });
-  panel(2,()=>{ bg("#fafafc","#cfd0d8"); x.fillStyle=B.red; for(let i=-2;i<10;i++){ x.beginPath(); x.moveTo(i*34,96); x.lineTo(i*34+20,96); x.lineTo(i*34+60,0); x.lineTo(i*34+40,0); x.fill(); } words(x,"FULL SEND",128,48,36,B.night,B.white,0.2); });
-  panel(3,()=>{ bg("#ffd98a","#c4902c"); x.strokeStyle=B.night; x.lineWidth=5; x.strokeRect(10,10,236,76); words(x,"MAIN",128,34,34,B.night,null); words(x,"EVENT",128,70,34,B.night,null); });
-  panel(4,()=>{ bg("#2d6cff","#0a2a8a"); x.strokeStyle="rgba(255,255,255,0.6)"; x.lineWidth=3; x.beginPath(); for(let i=0;i<=256;i+=8) x.lineTo(i,80+Math.sin(i*0.06)*6); x.stroke(); words(x,"HOLESHOT",128,38,40,B.white,"#06164a"); });
-  panel(5,()=>{ bg(B.night,"#14161e"); for(let i=0;i<16;i++) for(let j=0;j<2;j++){ x.fillStyle=(i+j)%2?B.white:B.night; x.fillRect(i*16,j*8,16,8); x.fillRect(i*16,88-j*8,16,8); } words(x,"HOLESHOT",128,48,38,B.red,B.white); });
-  panel(6,()=>{ bg("#ff3b2e","#9c0f16"); words(x,"BIG AIR",128,34,34,B.white,"#3a0509"); words(x,"WHOOPS",128,72,28,B.gold,"#3a0509"); });
-  panel(7,()=>{ bg("#171b30","#0b0d18"); x.strokeStyle=B.gold; x.lineWidth=2; x.strokeRect(6,6,244,84); for(let i=0;i<4;i++) words(x,"MX WAR",36+i*62,48,20,i%2?B.gold:B.white,null); });
-  if(year&&year<1998) oldBoards(x,PW,PH,year,R);   /* (the old seasons: plain painted boards, r3d-olddays.js) */
-  for(let k=0;k<8;k++){ x.fillStyle="rgba(0,0,0,0.5)"; x.fillRect(k*PW,0,Math.max(1,PW/128),PH); }   /* the joints between the boards */
-  worn(x,W,PH,R,lo?60:220,"#1c120c");
-}
+/* the wall strip of packages 11 and 13 (r3d-stadium-bake.js): the boards, the cloths, the parapet, the people on the rail */
+export function boardsTall(lo,year,look){ return wallTex(lo,look,year); }
 /* the LED ribbon that runs round the bowl: dot-matrix words, scrolled by the view */
 export function ribbonTex(lo){
   const W=lo?512:1024, H=lo?32:64, c=canvas(W,H), x=c.getContext("2d"), B=BRAND;
