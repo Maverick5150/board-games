@@ -68,10 +68,10 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
 /* THE SKY OVER A STADIUM OR A SPEEDWAY (light and air team): at dusk the sky above the stands still glows (deep blue overhead, an afterglow low in the west) and carries real clouds, lit from below; at night it stays
    the dark it was (a dome's roof is shut). The dome mesh the venue built is recoloured in place (its vertex colours) and given the same cloud shader. M = the round's mood (r3d-mood.js), hi = a phone's picture. */
 export function moodSky(ctx,M,hi){
-  const sky=ctx&&ctx.skyMesh; if(!sky||!M||!M.dusk) return;
-  const g=sky.geometry, P=g.attributes.position, C=g.attributes.color, top=new THREE.Color(M.top), hor=new THREE.Color(M.hor), mid=top.clone().lerp(hor,0.30), col=new THREE.Color(), R=2600;
-  for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>0.25?Math.min(1,(y-0.25)/0.6):0; if(y>0.25) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/0.25+0.15))); C.setXYZ(i,col.r,col.g,col.b); }
-  C.needsUpdate=true;
+  const sky=ctx&&ctx.skyMesh, NT=!!(M&&M.name==="night"&&M.skyTop); if(!sky||!M||!(M.dusk||NT)) return;   /* (weather team: a night over an open stadium is deep blue-grey with a glow above the lamps, not black) */
+  const g=sky.geometry, P=g.attributes.position, C=g.attributes.color, top=new THREE.Color(NT?M.skyTop:M.top), hor=new THREE.Color(NT?M.skyHor:M.hor), mid=top.clone().lerp(hor,NT?0.42:0.30), col=new THREE.Color(), R=2600, Y1=NT?0.40:0.25;
+  for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>Y1?Math.min(1,(y-Y1)/0.6):0; if(y>Y1) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/Y1+0.15))); C.setXYZ(i,col.r,col.g,col.b); }
+  C.needsUpdate=true; if(NT) return;
   const az=Math.atan2(36,-78)+(M.azDeg||0)*Math.PI/180, el=(M.elDeg||3)*Math.PI/180, hl=[hor.r,hor.g,hor.b];
   skyShade(sky,{sun:[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.pano,hi:!!hi,cov:M.cov,tint:M.tint}});
 }
