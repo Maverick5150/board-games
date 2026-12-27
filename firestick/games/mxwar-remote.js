@@ -461,7 +461,7 @@
           if (s.type === "codec") codecs[s.id] = s.mimeType;
           if (s.type === "outbound-rtp" && s.kind === "video") { var q = pe || {}, n = (s.framesEncoded || 0) - (q.n || 0), t = (s.totalEncodeTime || 0) - (q.t || 0); fps = n; if (n > 0 && t > 0) enc = enc * 0.6 + 400 * t / n; pe = { n: s.framesEncoded || 0, t: s.totalEncodeTime || 0 }; o.fps = s.framesPerSecond || n; o.w = s.frameWidth; o.h = s.frameHeight; o.lim = s.qualityLimitationReason || "none"; o.codec = s.codecId; o.enc = s.encoderImplementation; o.ms = n > 0 ? Math.round(1000 * t / n) : 0; o.pli = s.pliCount; o.nack = s.nackCount; }
           if (s.type === "remote-inbound-rtp" && s.kind === "video") { if (s.roundTripTime > 0) rtt = rtt * 0.6 + s.roundTripTime * 400; o.loss = s.fractionLost || 0; }
-        }); o.cn = codecName(); lastOut = Object.assign(lastOut || {}, o); D.out = { fps: o.fps, w: o.w, h: o.h, enc: o.enc, lim: o.lim, codec: o.codec, cn: o.cn, ms: o.ms, bps: bps, loss: o.loss, tvdc: tvdc };
+        }); o.cn = codecName(); lastOut = lastOut || {}; for (var ok in o) lastOut[ok] = o[ok]; D.out = { fps: o.fps, w: o.w, h: o.h, enc: o.enc, lim: o.lim, codec: o.codec, cn: o.cn, ms: o.ms, bps: bps, loss: o.loss, tvdc: tvdc };
         control(lastOut);
       }).catch(function () { });
     }, 1000);
