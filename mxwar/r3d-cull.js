@@ -138,12 +138,12 @@ function kindOf(o){
   if(!ms.every(BUILTIN)) return 0;
   if(o.frustumCulled===false&&ms.some(OWNBC)) return 0;   /* (culling off and a shader of its own: it may draw its points elsewhere) */
   return 1; }
-function scan(scene){ nScan++; const RL=[]; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); }
+function scan(scene){ nScan++; const RL=[]; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); if(o.name==="ridges"||o.name==="haze"){ let R=null; for(const q of RING) if(q.o===o) R=q; if(R) R.seen=nScan; else { R=ringOf(o); if(R) RING.push(R); } } }
     if(CEM.has(o)) { const c=CEM.get(o); if(c) c.seen=nScan; return; } const k=kindOf(o); if(!k){ CEM.set(o,null); return; }
     const c={o:o,k:k,B:null,M:new Float64Array(16).fill(NaN),v:-1,moves:0,dead:false,seen:nScan}; CEM.set(o,c); CE.push(c); });
   for(let i=CE.length-1;i>=0;i--) if(CE[i].seen!==nScan){ CEM.delete(CE[i].o); CE.splice(i,1); }
   for(let i=SPECIAL.length-1;i>=0;i--) if(nScan-SPECIAL[i].seen>10){ delete SPECIAL[i].o.userData.mxEach; SPECIAL.splice(i,1); }
-  runsScan(RL); }   /* (a world that is gone: its things go too) */
+  runsScan(RL); for(let i=RING.length-1;i>=0;i--) if(RING[i].seen!==nScan){ RING[i].m.forceSinglePass=false; RING.splice(i,1); } }   /* (a world that is gone: its things go too) */
 /* instanced things tested one by one: the riders' floating tags (pulled up to 1.8 m toward the lens), the loose plates and fenders, the glow sprites */
 const SPECIAL=[];
 export function cullEach(mesh,test){ if(mesh.userData.mxEach) return mesh; const e={o:mesh,t:test,seen:nScan}; mesh.userData.mxEach=e; SPECIAL.push(e); return mesh; }
@@ -159,8 +159,8 @@ function hideOut(scene,cam,r){
   for(let i=0;i<SPECIAL.length;i++){ const s=SPECIAL[i], o=s.o; if(!o.visible||!o.parent||shadows&&o.castShadow) continue; if(!s.t(o)){ o.visible=false; HID[nHid++]=o; } } }
 export function frameCull(scene){ if(!scene||scene.userData.mxFrameCull) return; scene.userData.mxFrameCull=true;
   const b0=scene.onBeforeRender, a0=scene.onAfterRender;
-  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); if(!off){ hideOut(s,cam,r); runsFrame(cam); } } };
-  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); if(a0) a0.apply(this,arguments); }; }
+  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); if(!off){ hideOut(s,cam,r); runsFrame(cam); } ringFrame(cam,off); } };
+  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); ringAfter(); if(a0) a0.apply(this,arguments); }; }
 /* a glow sprite: a square of side s round its point, pulled toward the lens by up to 2 m (a big one slides along its line of sight: as big on the screen) (r3d-stadium-bowl.js);
    a beam or a line of step lights (kind 2, 5): along column 1 from its point, s wide; a section of seats where phones flash (aAmp below 0): columns 0 and 1 span it from its corner, column 2 = the flash */
 function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, P=m.geometry.attributes.aAmp, n=m.count; if(!K) return true; const k=K.array, a=P?P.array:null;
@@ -170,7 +170,7 @@ function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKin
     else if(k[i]>1.5&&k[i]<2.5||k[i]>4.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
     else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
   return false; }
-export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length)}; }
+export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length),rings:RING.length}; }
 /* ---- CARDS NEAR FIRST (the Fire TV budget, step 5): the trees are thousands of cards in one draw call, in the order they were planted, so a far card is painted before the near
    one that hides it (mx-2025 round 7 at 14 s: 340k points shaded for the 55k that stay). The mesh draws them nearest first instead: a card behind a nearer one fails the depth test.
    The owner's attributes stay as they are (it writes them by index: which tree a shot hides, its tint); the mesh draws copies in that order, gathered again when the lens has moved
@@ -235,3 +235,15 @@ function runsFrame(cam){ const F=viewFrustum(cam), e=cam.matrixWorld.elements, e
     for(let i=1;i<k;i++){ const qi=R.q[i], di=R.d[i]; let j=i-1; while(j>=0&&R.d[j]>di){ R.d[j+1]=R.d[j]; R.q[j+1]=R.q[j]; j--; } R.d[j+1]=di; R.q[j+1]=qi; }   /* (nearest run first) */
     G.length=0; for(let i=0;i<k;i++) G.push(R.GA[R.q[i]]); R.me.visible=k>0; } }
 function runsAfter(){ for(let r=0;r<RUNS.length;r++) RUNS[r].me.visible=false; }
+/* ---- ONE PASS FOR A RING ROUND THE LENS (the Fire TV budget, draw calls): three.js draws a see-through two-sided mesh twice, its back faces and then its front ones, so that a mesh
+   that lies over itself blends in order. The far country's painted ring and the haze band (r3d-land.js, r3d-outdoor.js) are each one ring of quads round the course: from inside it
+   a line of sight meets one face of it at most, so one pass of both sides paints the same. Only while the lens is inside the ring (a lens outside it would see both sides). */
+const RING=[];
+function ringOf(o){ const m=o.material, g=o.geometry; if(!o.isMesh||Array.isArray(m)||!m||!m.transparent||m.side!==THREE.DoubleSide||m.forceSinglePass||!g||!g.attributes.position) return null;
+  const A=g.attributes.position.array, n=A.length/3; let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9; for(let i=0;i<n;i++){ const x=A[i*3], z=A[i*3+2]; if(x<x0) x0=x; if(x>x1) x1=x; if(z<z0) z0=z; if(z>z1) z1=z; }
+  const cx=(x0+x1)/2, cz=(z0+z1)/2;
+  let r0=1e9, r1=0; for(let i=0;i<n;i++){ const r=Math.hypot(A[i*3]-cx,A[i*3+2]-cz); if(r<r0) r0=r; if(r>r1) r1=r; }
+  return r0>50&&r1-r0<r0*0.03?{o:o,m:m,x:cx,z:cz,r:r0*Math.cos(Math.PI/8)*0.98,seen:nScan}:null; }   /* (one ring only: every corner as far from its middle; inside the polygon of its corners, with room) */
+function ringFrame(cam,off){ const e=cam.matrixWorld.elements;
+  for(let i=0;i<RING.length;i++){ const R=RING[i], dx=e[12]-R.x, dz=e[14]-R.z; R.m.forceSinglePass=!off&&dx*dx+dz*dz<R.r*R.r; } }
+function ringAfter(){ for(let i=0;i<RING.length;i++) RING[i].m.forceSinglePass=false; }
