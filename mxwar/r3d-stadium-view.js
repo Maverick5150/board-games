@@ -25,7 +25,8 @@ function mountains(x,x0,y0,w,h,R,o){
   if(o.lights){ for(let i=0;i<o.lights*3;i++){ const px=x0+R()*w, py=base-R()*h*0.28; x.fillStyle=R()<0.7?"#ffd9a0":"#bcd4ff"; x.globalAlpha=0.5+R()*0.5; x.fillRect(px,py,3,3); } x.globalAlpha=1; }
 }
 /* palms: they stand on the ground (the strip's foot), 12 to 20 m tall above it, a thin curved trunk and a crown of drooping fronds 3 to 5 m long
-   (horizon team, review 3: their feet were half way up the strip, 40 m in the air over the city, and they were 20 to 42 m tall) */
+   (horizon team, review 3: their feet were half way up the strip, 40 m in the air over the city, and they were 20 to 42 m tall; VERDICT-3b's repair, the trunks run down behind the hills,
+   wanted the same: no sky under any trunk. Standing on the foot they are in front of the hills, as a palm 330 m out is, so they are drawn after them) */
 const FAR_MPP=89/384;   /* (metres per row of the far strip: it is 89 m tall, y -4 to 85 at 330 m out, over 384 rows; as many metres per column) */
 function palms(x,x0,y0,w,h,R,n){
   x.strokeStyle="#07090f"; x.fillStyle="#07090f"; x.lineCap="round"; const base=y0+h;

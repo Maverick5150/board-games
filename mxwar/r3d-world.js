@@ -109,7 +109,8 @@ const thin=(w,h,d)=>LOQ?new THREE.PlaneGeometry(d,h).rotateY(Math.PI/2):new THRE
 function trussParts(len,y,x,steel,lamp,nLamps){ const P=[], cs=0.5, st=1.2;
   P.push(xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y+cs/2,0), xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y-cs/2,0));
   const nn=Math.max(2,Math.round(len/st)); for(let i=0;i<=nn;i++){ const z=-len/2+len*i/nn; P.push(xf(steelPart(thin(0.08,cs,0.08),steel),x,y,z)); if(i<nn){ const zc=z+len/nn/2, L=Math.hypot(cs,len/nn), a=Math.atan2(len/nn,cs); P.push(xf(steelPart(thin(0.06,L,0.06),steel,0.9),x,y,zc,a*(i%2?1:-1)+0,0,0)); } }
-  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps; P.push(xf(lampPart(thin(0.28,0.2,0.28),lamp),x+0.12,y-cs/2-0.18,z)); }
+  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps, sd=i%2?1:-1;   /* (the audit of the start: a lamp is a dark can hung under the truss, its glass turned down and a little to one side, a white sheet of paper by day and by night before) */
+    P.push(xf(steelPart(new THREE.CylinderGeometry(0.09,0.15,0.26,6,1,true),steel,0.8),x+0.02*sd,y-cs/2-0.22,z,0,0,0.5*sd), xf(lampPart(new THREE.CircleGeometry(0.135,6).rotateX(Math.PI/2),lamp),x+0.082*sd,y-cs/2-0.33,z,0,0,0.5*sd)); }
   return P; }
 
 /* ---------------- the starting gate: a long beam, one pad per rider slot, the concrete pad behind it ---------------- */
@@ -120,6 +121,7 @@ function gateBuild(C,look,n,year){
   const GR=Co.gateRows(n,f.hw||8), th=f.th, slots=GR.per, pad=GR.P, gw=slots*pad;
   const GS=gateSteel({THREE:THREE,util:{lin:lin,xf:xf,merge:merge,paint:paint,canvas:canvas,tex:tex},steelPart:steelPart,slots:slots,pad:pad,gw:gw,year:year});   /* (r3d-gatesteel.js: the hinged plates or the rubber band, the starter's stand, the 30-second board) */
   /* the concrete pad behind the gate */
+  if(!(C.S&&C.S.n)){   /* (only where the start has no road of its own: else the strip's soil runs on behind the gate: r3d-track.js startMesh) */
   /* the packed starting pad behind the gate: hard dirt with the floor's grain (polish: it was a flat brown slab from above) */
   const sk=look.soil||"stadium-dirt", pm=padMaps(sk);   /* drawn once per soil (the gate is rebuilt every race) */
   const Sp=look.trk?[look.trk[1],look.trk[0],look.trk[2]]:SOIL[look.soil]||SOIL["stadium-dirt"], pc=mixc(lin(Sp[0]),lin(Sp[2]),0.35);
@@ -128,19 +130,21 @@ function gateBuild(C,look,n,year){
   if(!look.edge){ /* (the audit of the start: in a stadium the pad was a dark rectangle with hard edges under the riders: its rim now fades out into the floor's dirt) */ const P=pg.attributes.position, c=new Float32Array(P.count*4); for(let i=0;i<P.count;i++){ const ex=Math.max(0,(Math.abs(P.getX(i))-(2.1-1.5))/1.5), ey=Math.max(0,(Math.abs(P.getY(i))-((gw+1)/2-1.6))/1.6), k=sstep(0,1,Math.max(ex,ey)*0.97); c[i*4]=c[i*4+1]=c[i*4+2]=1; c[i*4+3]=1-k; } pg.setAttribute("color",new THREE.BufferAttribute(c,4)); }
   const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:true,transparent:!look.edge,depthWrite:!!look.edge,polygonOffset:!look.edge,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
-  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; if(!(C.S&&C.S.n)) grp.add(conc);   /* (with a start path of its own the strip's soil runs on behind the gate: r3d-track.js startMesh) */
+  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc); }
   if(GS.plates) grp.add(GS.plates); if(GS.board) grp.add(GS.board);
   /* the gate's steel: two end posts, a truss over the whole gate with a MOTOCROSS WAR START banner hung under it (both faces), lamps along it; one draw call */
-  { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], span=gw+2.2, parts=[];
+  { const steel=lin("#2c2f3a"), lamp=C.kind==="stadium"&&look.night!==false?[4.2,3.9,3.3]:[0.42,0.44,0.46], span=gw+2.2, parts=[];
     for(const sd of [-1,1]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.34,7.2,0.34),steel),-0.35,3.6,sd*(span/2)), xf(steelPart(new THREE.BoxGeometry(0.9,0.12,0.9),steel,0.8),-0.35,0.06,sd*(span/2)));
     parts.push.apply(parts,trussParts(span,6.9,-0.35,steel,lamp,Math.max(6,Math.round(span/1.6))));
     /* (the audit: the banner was 19 m x 1.8 m, a pixelated red wall that hung into every picture from behind; it is now the width of the art's own proportion, about a third of the gate, and hangs close under the truss) */
     const bw=Math.min(span-0.6,Math.max(5,Math.min(9.5,span*0.24))), bh=bw*96/1024*1.12, bq1=bannerQuad(bw,bh,PROPS.gate,1), bq2=bannerQuad(bw,bh,PROPS.gate,-1); xf(bq1,-0.2,6.62-bh/2,0); xf(bq2,-0.5,6.62-bh/2,0); parts.push(bq1,bq2); parts.push.apply(parts,GS.statics);
     steelMesh=propsMesh(parts); grp.add(steelMesh); }
+  /* (the audit of the start: the front wheels stood 0.9 m behind the gate; the drawn gate comes to the wheels, the course and the race know nothing of it) */
+  f.x+=Math.cos(th)*GS.shift; f.z+=Math.sin(th)*GS.shift;
   grp.position.set(f.x,(f.y||0)+0.01,f.z); grp.rotation.y=-th;
   const state={grp:grp,pads:GS.plates,board:GS.stage,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
-  state.set=GS.set;   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
+  state.made={ht:GS.ht,shift:GS.shift}; state.set=function(a){ GS.set(a); if(state.sh) state.sh(a); };   /* (state.sh: the gate's shadow on the strip goes down with it: r3d-track.js) */   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
   state.set(0);
   return state;
 }
