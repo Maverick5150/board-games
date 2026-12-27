@@ -37,9 +37,9 @@ const TUNE=GL.__fxk=GL.__fxk||{lump:1,lumpS:1,dust:1,card:1,crumb:1,clod:1,wall:
 const TIERS={
   high:  {n:"high",   lay:900, specks:20000, spk:1.30, ssz:1.30, clods:1400, puffs:300, haze:36, motes:170, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.30, maxPx:12, bank:0.20, size:1.0},
   medium:{n:"medium", lay:700, specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
-  low:   {n:"low",    lay:300, specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
+  low:   {n:"low",    minS:0.006, lay:300, specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
   ultra: {n:"ultra",  lay:1000, specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
-  stick: {n:"stick",  lay:600, csz:1.55, ssz:2.0, roost:140, cardA:1.7, dustA:1.5, specks:1800, spk:0.70, spray:1, shut:1/75, clods:150,  puffs:110, puffsRace:40, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.55}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
+  stick: {n:"stick",  minS:0.007, lay:600, csz:1.55, ssz:2.0, roost:140, cardA:1.7, dustA:1.5, specks:1800, spk:0.70, spray:1, shut:1/75, clods:150,  puffs:110, puffsRace:40, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.55}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
 function tierOf(o){
@@ -150,12 +150,12 @@ const GROUND_FN=[
 "  return L*RECIPROCAL_PI; }"].join("\n");
 const SPR_VS=[
 "attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD;",   /* aA = x y z radius; aB = vx vy vz alpha; aC = r g b kind (1..4 puff variants); aD = rotation, the ground under it, -, - */
-"uniform float uH; uniform float uVeil; uniform float uCapR; uniform float uBank;",
+"uniform float uH; uniform float uVeil; uniform float uCapR; uniform float uBank; uniform float uMinS;",
 "varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow; varying float vHt;",
 "#include <fog_pars_vertex>",
 "void main(){",
 "  vec4 mvPosition=modelViewMatrix*vec4(aA.xyz,1.0);",
-"  float depth=max(0.05,-mvPosition.z), size=aA.w, alpha=aB.w;",
+"  float depth=max(0.05,-mvPosition.z), size0=aA.w, size=max(size0,depth*uMinS), alpha=aB.w*mix(1.0,size0/size,0.55);",   /* (number 30 D: a puff never shrinks under a share of its distance: dust and roost still read in the wide shots, a little fainter) */
 "  vec2 c=position.xy;",
 "  float cs=cos(aD.x), sn=sin(aD.x); vec2 off=vec2(cs*c.x-sn*c.y,sn*c.x+cs*c.y)*size; vRot=vec2(cs,sn);",
 "  float ry=size*projectionMatrix[1][1]/depth;",                    /* the puff's radius as a share of the half height */
@@ -449,7 +449,7 @@ export function createFx(opts){
     iC=new THREE.InstancedBufferAttribute(aC,4).setUsage(THREE.DynamicDrawUsage), iD=new THREE.InstancedBufferAttribute(aD,4).setUsage(THREE.DynamicDrawUsage);
   sg.setAttribute("aA",iA); sg.setAttribute("aB",iB); sg.setAttribute("aC",iC); sg.setAttribute("aD",iD); sg.instanceCount=NS;
   const atlasTex=atlasTexture(T.atlas);
-  const sm=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uAtlas:{value:atlasTex},uH:{value:720},uGain:{value:T.gain||1},uVeil:{value:1},uCapR:{value:0.26},uBank:{value:T.bank||0}}]),
+  const sm=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uAtlas:{value:atlasTex},uH:{value:720},uGain:{value:T.gain||1},uVeil:{value:1},uCapR:{value:0.26},uBank:{value:T.bank||0},uMinS:{value:T.minS||0}}]),
     vertexShader:SPR_VS,fragmentShader:SPR_FS,lights:true,fog:true,transparent:true,depthWrite:false,depthTest:true});
   const sprites=new THREE.Mesh(sg,sm); sprites.frustumCulled=false; sprites.renderOrder=3; sprites.name="fx-sprites";
   /* THE VEIL RULE, worked out while the frame is drawn (the drawing camera; the simulation never reads it): the dust layer's opacity-weighted share of the frame,
@@ -526,7 +526,7 @@ export function createFx(opts){
   }
 
   /* ================= the per-rider memory and the emission regulator ================= */
-  function recOf(i){ let e=rec[i]; if(!e){ e={f:-9,wA:0,air:false,x:0,y:0,z:0,spray:0,acc:0,power:0,berm:0,launch:0,ls:0,cA:0,kA:0,dA:0,hA:0,fA:0,mudS:0}; rec[i]=e; } return e; }
+  function recOf(i){ let e=rec[i]; if(!e){ e={bk:0.78+0.44*(((i*2654435761)>>>0)%1000)/1000,f:-9,wA:0,air:false,x:0,y:0,z:0,spray:0,acc:0,power:0,berm:0,launch:0,ls:0,cA:0,kA:0,dA:0,hA:0,fA:0,mudS:0}; rec[i]=e; } return e; }
   let bdK=1;   /* the budget alone: the cards of spray are few, the full crumb pool does not hold them back */
   const PS={c:1,k:1,p:1,h:1,r:1};   /* how much of the wanted emission the pools take now (from last frame's fill) */
   const RATE=T.rate, LENSK=0.0226;   /* (brief 82: the lens dirt's growth per second per unit of roost behind him: calibrated in fix27/lab27.js, 1-3 tear-offs a 100 s race for a pack rider) */
@@ -618,9 +618,9 @@ export function createFx(opts){
       while(n-->0){ const u=rnd(), el=0.24+0.42*rnd()*(0.5+0.5*dv), S=(3.6+6.0*dv)*(0.75+0.4*rnd())*PF.len, bk=S*Math.cos(el), up=S*Math.sin(el)+0.4, sd=(rnd()+rnd()-1)*0.9-sgn*bm*S*(0.25+0.4*rnd()), cr=0.10*v;
         spray(st.x-cth*(0.74+v*dt*u),gR+0.05,st.z-sth*(0.74+v*dt*u),cth*(cr-bk)+rx*sd,up,sth*(cr-bk)+rz*sd,(0.25+0.13*rnd())*(0.8+0.4*dv),0.42+0.26*rnd(),cth*v,sth*v,(0.72+0.28*dv),gR-0.02,u); }
       /* THE ROOST LUMPS (number 30 D): on the small picture a crumb is under a pixel: the lumps of soil off the wheel are dark clumps a hand to a head wide, thrown back and up in a fan, falling in an arc */
-      if(NR>0&&dv>0.1){ e.rsA=(e.rsA||0)+TUNE.lump*(9+34*dv)*(1-0.6*e.ls)*(0.7+0.3*PF.fine)*dt*PS.r*imp; n=e.rsA|0; e.rsA-=n; if(n>3) n=3;
+      if(NR>0&&dv>0.1){ e.rsA=(e.rsA||0)+TUNE.lump*e.bk*(9+34*dv)*(1-0.6*e.ls)*(0.7+0.3*PF.fine)*dt*PS.r*imp; n=e.rsA|0; e.rsA-=n; if(n>3) n=3;
         while(n-->0){ const u=rnd(), el=0.2+0.5*rnd(), S=(3.2+6.5*dv)*(0.6+0.5*rnd())*PF.len, up=S*Math.sin(el)+0.6, bk=S*Math.cos(el), sd=(rnd()+rnd()-1)*(0.7+0.07*S)-sgn*bm*S*(0.25+0.4*rnd()), cr=0.10*v;
-          roost(st.x-cth*(0.74+v*dt*u)+rx*(rnd()-0.5)*0.12,gR+0.1+0.1*rnd(),st.z-sth*(0.74+v*dt*u)+rz*(rnd()-0.5)*0.12,cth*(cr-bk)+rx*sd,up,sth*(cr-bk)+rz*sd,0.07+0.11*rnd()*rnd()+0.05*dv+(rnd()<0.06?0.1:0),0.4+0.35*rnd(),(0.5+0.35*rnd())*(0.6+0.4*dv),rnd()<0.4?COL.wet:rnd()<0.75?COL.mid:COL.dry,gR); } } }
+          roost(st.x-cth*(0.74+v*dt*u)+rx*(rnd()-0.5)*0.12,gR+0.1+0.1*rnd(),st.z-sth*(0.74+v*dt*u)+rz*(rnd()-0.5)*0.12,cth*(cr-bk)+rx*sd,up,sth*(cr-bk)+rz*sd,(0.07+0.11*rnd()*rnd()+0.05*dv+(rnd()<0.06?0.1:0))*(0.85+0.3*e.bk),0.4+0.35*rnd(),(0.5+0.35*rnd())*(0.6+0.4*dv),rnd()<0.4?COL.wet:rnd()<0.75?COL.mid:COL.dry,gR); } } }
     /* THE BERM WALL (number 30 D): out of a berm under power the rear wheel throws a high wall of soil to the outside: a sheet of cards and lumps 3 to 4 m high that goes on for the length of the berm (10 to 15 m at 14 m/s) */
     { const wl=clamp((bm-0.4)/0.35,0,1)*clamp((Math.max(pw,0.45*cruise)-0.1)/0.4,0,1)*clamp((v-6)/7,0,1); e.wl=(e.wl||0)+TUNE.wall*(wl>0.02?(5+17*wl)*(0.6+0.4*PF.fine):0)*dt*bdK*Math.min(1,imp/RATE*1.3); n=e.wl|0; e.wl-=n; if(n>2) n=2;
       while(n-->0){ const u=rnd(), el=0.62+0.6*rnd(), S=(5.2+4.6*wl)*(0.7+0.5*rnd())*PF.len, out=-sgn*S*Math.cos(el)*(0.7+0.5*rnd()), up=S*Math.sin(el)+0.6, bk=S*Math.cos(el)*0.35, cr=0.12*v, wx=st.x-cth*(0.74+v*dt*u), wz=st.z-sth*(0.74+v*dt*u);
