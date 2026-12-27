@@ -370,6 +370,8 @@ function deadlock(G,tied,ev){
   log(G,names(G,tied)+" tie with their last cards: "+n+" cards are set aside.","tie");
   return endBattle(G,-1,ev);
 }
+/* race realism, second pass: a race made with tm.rc.r2 gives the holeshot to the rider who is really first into turn 1 (racecraft.js holeshot); any other race: the winner of the table */
+function hsOf(G,w){ var C=G.tm&&G.tm.rc; return C&&C.r2&&MX.Craft?MX.Craft.holeshot(G,w):w; }
 function win(G,w,ev,fought){
   var war=G.warN>0, pot=G.tb.map(function(e){ return e.c; }), kit=0;
   if(war&&G.kitty.length){ kit=G.kitty.length; G.kitty.forEach(function(c){ pot.push(c); }); G.kitty=[]; ev.push({e:"kitty",s:w,n:kit}); }
@@ -378,7 +380,7 @@ function win(G,w,ev,fought){
   G.st.won[w]++; if(G.warN>G.st.chain) G.st.chain=G.warN; if(pot.length>G.st.pot) G.st.pot=pot.length;
   G.last={b:G.battle+1,w:w,n:pot.length,war:G.warN,how:"win",c:G.cur[w]};
   ev.push({e:"win",s:w,n:pot.length,war:G.warN,c:G.cur[w]});
-  if(G.hs<0){ G.hs=w; ev.push({e:"holeshot",s:w,b:G.battle+1}); log(G,"Holeshot: "+nm(G,w)+"!","holeshot"); }
+  if(G.hs<0){ var hw=hsOf(G,w); G.hs=hw; ev.push({e:"holeshot",s:hw,b:G.battle+1}); log(G,"Holeshot: "+nm(G,hw)+"!","holeshot"); }
   else log(G,nm(G,w)+(war?" wins the war":" wins")+" with "+shortName(G.cur[w])+(isWild(G,G.cur[w])?" (wild)":"")+" and takes "+pot.length+" cards.",war?"war":"win");
   G.tb=[];
   if(fought&&G.warN>=2) crash(G,w,ev);
@@ -498,7 +500,7 @@ function winnersOfSeats(G,seats){ var best=-1, w=[]; seats.forEach(function(s){ 
 function takePot(G,w,pot,depth,tab,ti,ev){
   if(depth>0&&G.kitty.length){ G.kitty.forEach(function(c){ pot.push(c); }); ev.push({e:"kitty",s:w,n:G.kitty.length}); G.kitty=[]; }
   shuffle(G,pot); pot.forEach(function(c){ G.r[w].pk.push(c); });
-  G.st.won[w]++; if(G.hs<0){ G.hs=w; ev.push({e:"holeshot",s:w,b:G.battle+1}); log(G,"Holeshot: "+nm(G,w)+"!","holeshot"); }
+  G.st.won[w]++; if(G.hs<0){ var hw=hsOf(G,w); G.hs=hw; ev.push({e:"holeshot",s:hw,b:G.battle+1}); log(G,"Holeshot: "+nm(G,hw)+"!","holeshot"); }
   if(depth>G.st.chain) G.st.chain=depth; if(pot.length>G.st.pot) G.st.pot=pot.length;
   tab.win=w; tab.war=depth; tab.n=pot.length; tab.wc=G.cur[w];
   ev.push({e:"win",s:w,n:pot.length,war:depth,c:G.cur[w],tab:ti});

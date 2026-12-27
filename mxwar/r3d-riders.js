@@ -12,6 +12,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {LENS,RIM_FS,canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
+import {rimFS as KEY_RIM} from "./r3d-key.js";
 import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
@@ -132,6 +133,7 @@ function skinMat(mat,U,kind,opts){
       /* (milestone 2 polish, director notes D3 / N3: the chase subject rides WITH the lens, so the camera motion blur smeared his own body and bike into ghosts; inside the keep sphere the
          scene alpha is 0, the post chain's crumb mask (r3d-lead-post.js): never smeared, the depth of field still reads his depth. The canvas has no alpha: no effect without the chain) */
       .replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK; }
+    if(kind==="main") sh.fragmentShader=KEY_RIM(sh.fragmentShader);   /* (light and shadow team: the bright edge toward the key light, r3d-key.js) */
     if(kind==="main") sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n/* the near-lens fade (director note D12: no body ever fills the lens): a dithered dissolve between 1.15 m and 0.5 m from the camera (milestone 2 polish; was 1.7 / 0.8); never the chase subject (milestone 2 merge: r3d-util.js MX_KEEP) */\n { float mxZ=vViewPosition.z; if(mxZ<1.15&&!mxKept()){ float mxA=smoothstep(0.5,1.15,mxZ); if(mxA<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard; } }");
     if(opts.fing) sh.vertexShader="#define MX_FING\n"+sh.vertexShader;   /* (brief 115: the near rider's fingers) */
     if(opts.wrinkle&&!opts.apparel){ sh.vertexShader="#define MX_WRINKLE\n"+sh.vertexShader;
