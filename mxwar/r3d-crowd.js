@@ -18,9 +18,9 @@ import {SHEET,CELLS,KIDS,PAL2} from "./r3d-crowd-cells.js";
 
 export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wide, a row every 0.85 m up the slope, 44 aisles of 0.66 m round the bowl */
 /* (package 12: the stands are a calm dark mass, the track is what the eye goes to: the light on the people x 0.45, the top tier darker still) */
-const DIM=0.45, REF=1.28, UPPER_TV=0.22, UPPER_HDR=0.75, FOGU=0.18;   /* the light on the stands. Its shape is the building's (r3d-stadium-*.js: the pools under the banks, the shade of the roof, the
+const DIM=0.45, REF=1.28, UPPER_TV=0.40, UPPER_HDR=0.75, FOGU=0.18;   /* the light on the stands. Its shape is the building's (r3d-stadium-*.js: the pools under the banks, the shade of the roof, the
    tiers); its LEVEL is set here: the mean over the lowest tier is brought to REF (the pictures' middle of 0.10 to 0.14 was measured with it). The upper tier gets UPPER of the lowest tier's light at the most
-   (TV / high: to show 40 % darker in the picture: the TV's frame lifts the far deck, and its pale fog only by FOGU there; the high tiers' curve sinks it) */
+   (TV / high: to show 40 % darker in the picture: the TV's frame lifts the far deck, and its pale fog only by FOGU there; the high tiers' curve sinks it. The crowd's package: at 0.22 the TV's upper decks were black, nobody up there; at 0.40 a dim speckle of people) */
 const LUC=0.2126*0.80+0.7152*0.86+0.0722, LUW=0.2126+0.7152*0.79+0.0722*0.55;   /* (the luminance of COOL and WARM below) */
 /* SATC, SATR: how much of their colour the clothes keep near the lens and far off (under floodlights at night colours go dull); GF: the light falls off from the front row of a tier to its back
    (1 + GF at the front, 1 - GF at the back, the same on the mean: the back rows sit in the shade of the tier above); STAND: the groups who stand all the time */
@@ -32,7 +32,7 @@ const upOfB=(B,bi)=>{ if(bi<1||bi!==B.length-1) return false; const p=B[bi-1].pr
 const KS=70;
 function meanLight(o,pr,bi){ let s=0,n=0; for(let k=0;k<5;k++){ const t=(k+0.5)/5, L=o.LV(pr[0]+(pr[2]-pr[0])*t); for(let i=0;i<48;i++){ const c=o.light(bi,t,(i+0.5)/48,L.len); s+=c[0]*LUC+c[1]*LUW; n++; } } return s/n; }
 function lightNorm(o,pr0){ const U=o.U; if(U.lnorm==null){ const m=meanLight(o,pr0,0); U.lnorm=m>1e-4?REF/m:1; U.lmean=m; } return U.lnorm; }   /* (once a stadium: the cards and the far picture alike) */
-const LEGR=0.50, HEADR=1.30;   /* (the crowd's package: the far picture's people lit from above as the cards' are: LEGR on the lap and the legs, HEADR on the head and the shoulders) */
+const LEGR=0.50, HEADR=1.30, PHS=0.10, PHMIN=0.20, PHTV=0.55, PHHDR=0.45;   /* (the crowd's package: the far picture's people lit from above as the cards' are: LEGR on the lap and the legs, HEADR on the head and the shoulders. A phone's screen is its own light: PHS its size (m), PHMIN the least of it a far one shows, PHTV / PHHDR its light after the stand's own is taken down (they vanished with the people on the TV)) */
 const KNS_TV=0.62, NEAR=8, TVK=0.41, KG=1.60, KR=1.0, SEATK=2.0, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.46, CAP=0.115, KNEE=0.045, SATC=0.82, SATR=0.70, LEGK=0.55, HEADK=1.12, GF=0.22, STAND=0.20;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(4)+","+c[1].toFixed(4)+","+c[2].toFixed(4)+")").join(",")+");\n";
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
@@ -53,6 +53,11 @@ const HDR=(lit,hz)=>`#ifndef TONE_MAPPING
 #else
   gl_FragColor.rgb=gl_FragColor.rgb*${TVK.toFixed(3)}+${lit}*${AL.toFixed(4)};   /* (the TV: its film since the lead's 133 lifts the middle tones to the double and the sky team's air lies over the upper half: the people half as light; a little of the same lit air) */
 #endif`;
+const PHADD=(v)=>`#ifdef TONE_MAPPING
+  gl_FragColor.rgb+=${v}*${PHTV.toFixed(2)};
+#else
+  gl_FragColor.rgb+=${v}*${PHHDR.toFixed(2)};
+#endif`;   /* (the crowd's package: a phone's light is added after the stand's own is taken down) */
 const FOG_K=(k)=>`#ifdef USE_FOG
 	#ifdef FOG_EXP2
 		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
@@ -79,7 +84,7 @@ export function crowdState(o){
   const spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const key=new Int16Array(6).fill(-1), want=new Float32Array(6), hold=new Float32Array(6);
   const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain*DIM*KG},uGainC:{value:o.gainC*DIM*KG},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur,uPxA:{value:1/(1280*720)}};
   U.people=[];   /* the cards' people (seatCards): each block gets up and sits down by itself, frame by frame */
-  let doneT=-1; const FG=o.fight||null;   /* number 11: a fight (r3d-fight.js): { on, x, z }: the people nearest to it get up, point and film */
+  let doneT=-1; const FG=o.fight||null, pD=new Float64Array(64).fill(NaN), pT=new Float32Array(64), pK=new Float32Array(64);   /* (the crowd's package: pD the last frame's distances, pT how long the people round a pass stay up, pK how loud) */   /* number 11: a fight (r3d-fight.js): { on, x, z }: the people nearest to it get up, point and film */
   /* a place that keeps following its rider until he is down again; then it fades (the people sit down one after the other) */
   const put=(k,x,z,r,w)=>{ let f=-1; for(let i=1;i<6;i++) if(key[i]===k){ f=i; break; } if(f<0) for(let i=1;i<6;i++) if(spots[i].w<0.06&&want[i]<=0){ f=i; key[i]=k; spots[i].w=0; break; } if(f<0) return; const s=spots[f]; s.x=x; s.y=z; s.z=r; want[f]=w; hold[f]=0.5; };
   U.frame=function(dt,tw,clk,lap,len,RST,Li,done){
@@ -88,6 +93,12 @@ export function crowdState(o){
     if(l&&l.visible){ L.x=l.x; L.y=l.z; L.w=Math.min(1,L.w+h*1.5); const s=spots[0]; s.x=l.x; s.y=l.z; s.z=done?60:40; want[0]=done?0.9:lap>0&&lap>=len?0.72:0.52; hold[0]=0.3; } else L.w=Math.max(0,L.w-h);
     if(FG&&FG.on) put(300,FG.x,FG.z,46,0.97);
     if(RST) for(let i=0;i<RST.length;i++){ const s=RST[i]; if(!s||!s.visible) continue; if(s.crash){ if(s.crash.t<3.5) put(100+i,s.x,s.z,30,0.8); } else if(s.air&&s.hAir>1.1&&i!==Li) put(i,s.x,s.z,27,0.42+Math.min(0.46,s.hAir*0.13)); }
+    /* the crowd's package: a pass: two riders a few metres apart change places on the track: the people round it jump up for a few seconds (for the lead the whole side) */
+    if(RST&&clk!=null&&clk>6.5&&!done){ const n=Math.min(64,RST.length);
+      for(let i=0;i<n;i++){ const a=RST[i]; if(!a||!a.visible||a.crash||!(pD[i]===pD[i])) continue; for(let j=i+1;j<n;j++){ const b=RST[j]; if(!b||!b.visible||b.crash||!(pD[j]===pD[j])) continue;
+          const d0=pD[i]-pD[j], d1=a.D-b.D; if(d0*d1<0&&Math.abs(d1)<6){ const w=d1>0?i:j, ld=w===Li; if(pT[w]<1){ pT[w]=ld?3.2:2.4; pK[w]=ld?0.86:0.64; } } } }
+      for(let i=0;i<n;i++){ const a=RST[i]; pD[i]=a&&a.visible&&!a.crash?a.D:NaN; if(pT[i]>0){ pT[i]-=h; if(a&&a.visible) put(200+i,a.x,a.z,i===Li?44:30,pK[i]); } } }
+    else pD.fill(NaN);
     for(let i=0;i<6;i++){ if(hold[i]>0) hold[i]-=h; else { want[i]=0; } const s=spots[i], t=want[i]; s.w+=clamp(t-s.w,-h*0.34,h*2.6); if(s.w<0.004){ s.w=0; if(t<=0) key[i]=-1; } }
     /* everywhere: a few on their feet all the time; the whole stadium for the gate drop and for the flag, more on the last lap */
     if(done){ if(doneT<0) doneT=0; doneT+=h; } else doneT=-1; if(o.flash) U.uFlash.value=done&&doneT<11?7:1;   /* (number 12: cameras flash all round the stadium at the flag) */
@@ -191,16 +202,17 @@ ${HASH}
 ${KNEEDEF}
 void main(){ vec4 t=texture2D(uMap,vUv,uBlur*0.8); vec2 mk=texture2D(uMask,vUv,uBlur*0.8).rg; float a=t.a, mq=max(length(fwidth(vQ)),1e-4), dl=length(vQ-vL.xy);
   /* the phone's screen: as big as it is, never under a pixel and a third, and as much dimmer as it is smaller than that (far off a faint point, not a white one) */
-  float g=0.0, pk=0.0; if(vL.z>0.0){ g=1.0-smoothstep(0.3,1.0,dl/max(0.018,1.3*mq)); pk=clamp(pow(0.035/(1.3*mq),2.0),0.12,1.0); }
+  float g=0.0, pk=0.0; if(vL.z>0.0){ g=1.0-smoothstep(0.3,1.0,dl/max(0.018,1.3*mq)); pk=clamp(pow(${(PHS*0.6).toFixed(3)}/(1.3*mq),2.0),${PHMIN.toFixed(2)},1.0); }
   float gg=g;
   if(uMs>0.5){ a=clamp((a-vA)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&gg<0.02) discard; } else { if(a<vA&&gg<0.05) discard; a=1.0; }
   vec3 cA=mix(mix(cT,cH,mk.r),cA1,mk.g), cBb=mix(mix(cB,cC,mk.r),cA2,mk.g), c=(t.r*cA+t.g*cBb+t.b*cS)/max(t.a,0.02);
   c=mix(vec3(dot(c,vec3(0.2126,0.7152,0.0722))),c,${SATC.toFixed(2)});   /* (colours go dull at night) */
   c*=mix(${LEGK.toFixed(2)},${HEADK.toFixed(2)},smoothstep(0.15,max(vL.w,0.6)*0.92,vQ.y));   /* (the floodlights are high over the floor: head and shoulders in their light, the lap and the legs in the shade of the row in front) */
   { float l=dot(c,vec3(0.2126,0.7152,0.0722)); if(l>${KNEE.toFixed(3)}) c*=min(${KNEE.toFixed(3)}+(l-${KNEE.toFixed(3)})*KNS,${CAP.toFixed(3)})/l; }   /* (a white shirt under the floodlights is a dull grey on a TV camera at night: the light ones are held back, nobody brighter than 0.45 in the picture; the phones are not) */
-  c+=vec3(0.80,0.90,1.0)*(vL.z*pk*g); a=max(a,clamp(g*pk*2.0,0.0,1.0));
+  vec3 ph=vec3(0.80,0.90,1.0)*(vL.z*pk*g); a=max(a,clamp(g*pk*2.0,0.0,1.0));
   gl_FragColor=vec4(c,a);
 ${HDR("vLit","vHz")}
+  ${PHADD("ph")}
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 ${FOG_K("1.0")}
@@ -279,13 +291,15 @@ void main(){
   acc.rgb=pow(acc.rgb*(1.0/0.4),vec3(1.0+0.9*smoothstep(25.0,110.0,D)))*0.4;   /* (far off in the haze the dark clothes go darker, the faces stay: a packed crowd is a speckle, not a grey cloth) */
   #endif
   vec3 lit=(vLt.x*${COOL}+vLt.y*${WARM})*(uGainC*upk), col=acc.rgb*(uK*${KR.toFixed(3)})*lit+(1.0-acc.a)*base*sk*inversesqrt(upk)*mix(vec3(dot(lit,vec3(0.2126,0.7152,0.0722))),lit,0.25);   /* (the empty seats up there only half as much darker: they keep #1a1c22 to #23262e) */ { float l=dot(col,vec3(0.2126,0.7152,0.0722)); if(l>${KNEE.toFixed(3)}) col*=min(${KNEE.toFixed(3)}+(l-${KNEE.toFixed(3)})*KNS,${CAP.toFixed(3)})/l; }
+  vec3 ph=vec3(0.0);
   if(uFlash>0.5){   /* the phones: a round point at the head of the row the line of sight meets there (flat on the slope they were white dashes); a few film (a small steady light), now and then a flash */
     float fr0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), fd=abs(vf-(fr0+0.5)), fi=max(0.0,floor(1.25/kap-fd+0.5)), fw=fr0-dir*fi, fs=vLen.x+vLen.y*(fw+0.5)-gt/ag*(fd+fi)*a, g=px<14.0?1.65:0.55, fk=fw<${NEAR}.0-0.5?cd:1.0;
     if(fw>-0.5&&fw<rows-0.5&&fk>0.5){ uvec2 u2=uvec2(uint(fs/g+64.0),uint(fw+0.5)+64u*uint(band+1.0)); uint tp=uint(floor(uT*0.07+rnd(u2,5u)*9.0));
       float cpx=g*0.85/(mpp*mpp), dq=length(vec2((fract(fs/g)-0.5)*g,(fd+fi)*kap-1.25))/max(mpp,1e-4);   /* (cpx: the pixels of this place; dq: how far from the phone, in pixels) */
-      if(rnd(u2,tp+57u)<min(0.25,${KS.toFixed(1)}*cpx*uPxA)) col+=vec3(0.62,0.72,0.88)*((0.16+0.40*rnd(u2,tp+91u))*clamp(pow(0.035/(1.1*mpp),2.0),0.10,1.0)*exp(-dq*dq*0.7)); } }
+      if(rnd(u2,tp+57u)<min(0.25,${KS.toFixed(1)}*(0.7+1.6*vEx)*cpx*uPxA)) ph=vec3(0.62,0.72,0.88)*((0.30+0.70*rnd(u2,tp+91u))*clamp(pow(${PHS.toFixed(3)}/(1.1*mpp),2.0),${PHMIN.toFixed(2)},1.0)*exp(-dq*dq*0.7)); } }   /* (more of them film when it is loud there) */
   gl_FragColor=vec4(col,1.0);
 ${HDR("lit","smoothstep(25.0,110.0,D)")}
+  ${PHADD("ph")}
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 ${FOG_K("upf")}
