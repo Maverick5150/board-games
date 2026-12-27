@@ -378,7 +378,7 @@ export function createFx(opts){
     cx.putImageData(img,0,0); mkT=new THREE.CanvasTexture(cv); mkT.anisotropy=2;
     mkG=new THREE.BufferGeometry(); mkG.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,-0.5, 0.5,0,-0.5, 0.5,0,0.5, -0.5,0,0.5]),3));
     mkG.setAttribute("normal",new THREE.BufferAttribute(new Float32Array([0,1,0, 0,1,0, 0,1,0, 0,1,0]),3)); mkG.setAttribute("uv",new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 1,1, 0,1]),2)); mkG.setIndex([0,2,1, 0,3,2]);
-    mkM=new THREE.MeshBasicMaterial({map:mkT,transparent:true,opacity:T.mkA||0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    mkM=new THREE.MeshLambertMaterial({map:mkT,transparent:true,opacity:T.mkA||0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     mk=new THREE.InstancedMesh(mkG,mkM,NM); mk.frustumCulled=false; mk.count=0; mk.renderOrder=1; mk.name="fx-marks";
     mk.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mk.setColorAt(0,new THREE.Color(1,1,1)); mk.instanceColor.setUsage(THREE.DynamicDrawUsage); mm4=mk.instanceMatrix.array; mcol=mk.instanceColor.array;
     grp.add(mk);
@@ -650,7 +650,7 @@ export function createFx(opts){
     /* THE BERM WALL (number 30 D): out of a berm under power the rear wheel throws a high wall of soil to the outside: a sheet of cards and lumps 3 to 4 m high that goes on for the length of the berm (10 to 15 m at 14 m/s) */
     { const wl=clamp((bm-0.4)/0.35,0,1)*clamp((Math.max(pw,0.45*cruise)-0.1)/0.4,0,1)*clamp((v-6)/7,0,1); e.wl=(e.wl||0)+TUNE.wall*(wl>0.02?(5+17*wl)*(0.6+0.4*PF.fine):0)*dt*bdK*Math.min(1,imp/RATE*1.3); n=e.wl|0; e.wl-=n; if(n>2) n=2;
       while(n-->0){ const u=rnd(), el=0.62+0.6*rnd(), S=(5.2+4.6*wl)*(0.7+0.5*rnd())*PF.len, out=-sgn*S*Math.cos(el)*(0.7+0.5*rnd()), up=S*Math.sin(el)+0.6, bk=S*Math.cos(el)*0.35, cr=0.12*v, wx=st.x-cth*(0.74+v*dt*u), wz=st.z-sth*(0.74+v*dt*u);
-        spray(wx,gR+0.06,wz,cth*(cr-bk)+rx*out,up,sth*(cr-bk)+rz*out,(0.30+0.16*rnd())*(0.8+0.5*wl),0.62+0.34*rnd(),cth*v,sth*v,0.62+0.34*wl,gR-0.02,u);
+        spray(wx,gR+0.06,wz,cth*(cr-bk)+rx*out,up,sth*(cr-bk)+rz*out,(0.30+0.16*rnd())*(0.8+0.5*wl)*(T.cardA?0.5:1),0.62+0.34*rnd(),cth*v,sth*v,(0.62+0.34*wl)*(T.cardA?0.6:1),gR-0.02,u);
         if(rnd()<0.5*PF.clod) clod(wx,gR+0.1,wz,cth*(cr-bk)+rx*out,up*0.8,sth*(cr-bk)+rz*out,clodR(),1.0+0.6*rnd(),clodC(),gR,s0R,st.lat,st.th); } }
     /* a whoop's top: the rear wheel lifts off the crest and a small puff of soil comes off it (the slope of the ground under the wheel turns over at speed) */
     { const sl=e.tp!=null?(st.tR-e.tp)/dt:0; e.tp=st.tR; if(e.sl1>0.9&&sl<0.2&&v>7&&!brake&&!e.ls){ const k0=e.sl1; for(let q=0,m=Math.round(8*PF.fine*SPK*(T.spray?2:1));q<m;q++){ const up=0.8+1.8*rnd(); speck(st.x-cth*0.8+rx*(rnd()-0.5)*0.2,gR+0.05,st.z-sth*0.8+rz*(rnd()-0.5)*0.2,-cth*(0.5+2*rnd())+rx*(rnd()-0.5)*1.4,up,-sth*(0.5+2*rnd())+rz*(rnd()-0.5)*1.4,speckR(false),0.4+0.4*rnd(),speckC(),gR-0.05,0,rnd()); }
