@@ -7,6 +7,7 @@ import {WIND,GLSL_WIND} from "./r3d-props.js";   /* brief 93: the wind, the gust
 import {paint as paintMarks} from "./r3d-marks.js";   /* number 29: what stands at a real place */
 import {TAU} from "./r3d-out-base.js";
 import {car} from "./r3d-out-things.js";
+import {paintThings} from "./r3d-out-paint.js";   /* the plank wall, the ribbed roof and the canvas of the houses and tents */
 /* ---------------- fences, banners, and what stands behind them: one mesh on one drawn sheet ---------------- */
 const SHEET={};
 /* (number 30 D) the outlines of the vehicles, metres from the middle (front = +), metres up */
@@ -52,6 +53,7 @@ function sheetTex(lo){ const key=lo?1:2; if(SHEET[key]) return SHEET[key]; const
     side(334,320,32,4.9,VPROF.van,[[[0.95,1.2],[0.95,1.72],[1.45,1.72],[1.95,1.2]],[[-0.1,1.2],[-0.1,1.72],[0.8,1.72],[0.8,1.2]],[[-2.2,1.2],[-2.2,1.72],[-0.3,1.72],[-0.3,1.2]]],[-1.5,1.55],0.35,(px,py)=>{ line(px,py,0.87,0.4,1.8); line(px,py,-0.2,0.4,1.8); });
     side(2,382,17,9.6,VPROF.home,[[[3.3,1.5],[3.3,2.15],[3.75,2.15],[4.35,1.5]],[[-3.9,1.75],[-3.9,2.45],[-2.5,2.45],[-2.5,1.75]],[[-0.2,1.75],[-0.2,2.45],[1.0,2.45],[1.0,1.75]]],[-2.6,3.35],0.42,(px,py,sc)=>{ x.fillStyle="#a8643a"; x.fillRect(px(-4.8),py(1.45),8.0*sc,2.2); x.fillStyle="#6a4630"; x.fillRect(px(-4.8),py(1.2),8.0*sc,1.2); x.fillStyle="rgba(0,0,0,.14)"; x.fillRect(px(-1.7),py(2.5),0.9*sc,2.0*sc); }); }
   clothFinish(x);   /* (number 6 D: folds, mud at the foot, blank banners, a dark mesh back) */
+  paintThings(x);
   paintMarks(x);   /* (number 29: 384-512 are the boards and pictures of the real places, r3d-marks.js) */
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=getAniso(); t.needsUpdate=true; t.name="sheet"; return SHEET[key]=t; }
 /* a growing list of triangles on the sheet: position, normal, colour, uv */
