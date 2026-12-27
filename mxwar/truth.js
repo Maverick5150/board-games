@@ -18,6 +18,8 @@ var ACT=/takes|is through|the pass|gets by|gets it done|right to the front|here 
 var PASSW=/\bpass|goes by|gets by|is through|takes it away|left the door|that's how you take/i;
 var PAST={season:1,rider:1,memory:1,venue:1,series:1,quali:1,picks:1,place:1,colour:1};
 /* (2026-12-27, a listener's review) two claims that cannot both be true a minute apart: one is not said after the other */
+var SPEED=/quick laps|turning (quick|fast)|is flying|riding at the limit|found some speed|found (a|his) rhythm|makes it look easy|hasn't put a wheel wrong|no mistakes/i;   /* (a review: "Pauli is turning quick laps", 10 s after his fall) */
+var HEADED=/never been headed|led every lap|holeshot to checkered|wire to wire/i, LOSTLEAD=/lost the lead, and (won it back|came back)/i;
 var CLASH=[[/can't hear anybody|nobody near|is well back|has space behind|all on his own|on his own out there/i,/can feel somebody|keeps coming|somebody coming|closing in|reeling (him|them) in/i,100000],[/led every lap/i,/had to work for (this|the) lead/i,1e9]];
 
 function make(X){
@@ -25,7 +27,7 @@ function make(X){
   function st(){ var r=A.race; if(!r) return null; return r._tr||(r._tr={at:-1e9,n:0,t:[],pl:[],up:{},dn:{},lead:-1,leadAt:0,fell:{},told:{},who:{}}); }
   function watch(){
     var r=A.race; if(!r||!r.gated||r.sim||r.done) return; var s=st(), rows=X.rows(); if(!rows||!rows.length) return;
-    if(rows[0].s!==s.lead){ s.from=s.lead; s.lead=rows[0].s; s.leadAt=A.now; }
+    if(rows[0].s!==s.lead){ var ol=s.lead>=0?row(rows,s.lead):null; if(s.lead>=0&&!(ol&&ol.pr!=null&&X.laps&&ol.pr>=X.laps()-0.001)) (s.lost=s.lost||{})[s.lead]=A.now; s.from=s.lead; s.lead=rows[0].s; s.leadAt=A.now; }   /* (who has lost the lead this race: "never been headed", "lost the lead, and won it back") */
     var i, x, dn=s.down=s.down||{}, f;
     for(i=0;i<rows.length;i++){ x=rows[i]; f=x.status==="down"||!!x.dnf||x.status==="out"; if(f&&!dn[x.s]) s.fell[x.s]=A.now; dn[x.s]=f; }   /* a fall is noted the moment the rows show it (the crash call comes in that very tick: on the 0.4 s beat it found no fall and was thrown away) */
     if(A.now-s.at<STEP) return;
@@ -43,9 +45,11 @@ function make(X){
   function ok(ev,tp,ctx,o,follow){
     var tx=String(tp.text||""), r=A.race, f=ctx.facts||{}, t=ctx.tags||{}, plain=tx.replace(/~\s*/g,"").replace(/\s+/g," ");
     if(BAD.test(plain)) return false;
+    if(/won the heat|in the heat\b/i.test(plain)&&f.memKind==="heat"&&f.memKey&&!/\|heat[^|]*$/.test(String(f.memKey))) return false;   /* (a review: "Wilson won the heat earlier" of the last chance race, or of the first of three Mains) */
     { var z=st(), zl=z&&z.last; if(zl&&A.now-zl.at<16000&&zl.role!==tp.role&&MISS.test(plain)&&MISS.test(zl.text)) return false; }   /* ("just misses out" and "missed by one spot" are one fact) */
     /* a podium is spoken of where there is one: never in a heat or the last chance; after a race only when this very race fills it */
     if(r&&!r.sim&&/\bpodium\b|\bthe box\b/i.test(plain)&&/^(result_rundown|home_call|running_order|first_lap_order|talk_top5|talk_battle|track_pass|pass_top|you_up)$/.test(ev)){ if(!r.isFinal) return false; if((ev==="result_rundown"||ev==="home_call")&&(r.motos||1)>1) return false; }
+    if(r&&r.gated&&!r.sim&&(HEADED.test(plain)||LOSTLEAD.test(plain))){ var zh=st(), ah=f.seats?f.seats[0]:f.rid!=null?seat(f.rid):-1, lh=!!(zh&&zh.lost&&ah>=0&&zh.lost[ah]); if(zh&&ah>=0&&zh.lead>=0&&(HEADED.test(plain)?lh:!lh)) return false; }   /* (2026-12-27, a review: the race's own bookkeeping counts the cards; who was in front is what the picture showed) */
     if(!r||!r.gated||r.sim||r.done||(r.lap|0)<1) return true;
     var rows=X.rows(), s=st(); if(!rows||!rows.length||!s||s.lead<0) return true;
     { var lg=s.log||[], cA, cB, j; for(i=0;i<CLASH.length;i++){ cA=CLASH[i][0].test(plain); cB=CLASH[i][1].test(plain); if(!cA&&!cB) continue; for(j=lg.length-1;j>=0&&A.now-lg[j].at<=CLASH[i][2];j--) if((cA&&CLASH[i][1].test(lg[j].text))||(cB&&CLASH[i][0].test(lg[j].text))) return false; } }
@@ -59,7 +63,11 @@ function make(X){
     /* the place in the line is the place of a man in the line, now */
     if(/\{place\}/.test(tx)&&ctx.slots&&ctx.slots.place&&ids.length&&!r.flagged&&!CRASH[ev]&&!follow){ var hit=false; for(i=0;i<ids.length;i++){ x=row(rows,ids[i]); if(x&&X.ord(x.place)===ctx.slots.place.c) hit=true; } if(!hit) return false; }
     var a=f.seats?f.seats[0]:f.rid!=null?seat(f.rid):-1, me=a>=0?row(rows,a):null, slack=follow?4500:0, lim=FRESH[ev];
-    if(/won back what|made (it|that) all back|got (it|that) all back/i.test(plain)&&a>=0&&A.now-(s.fell[a]||-1e9)<45000) return false;   /* ("has won back what that fall cost", 13 s after it) */
+    if(/won back what|made (it|that) all back|got (it|that) all back/i.test(plain)&&a>=0&&A.now-(s.fell[a]||-1e9)<45000) return false;
+    if(SPEED.test(plain)){ if(a>=0&&A.now-(s.fell[a]||-1e9)<45000) return false; for(i=0;i<ids.length;i++) if(A.now-(s.fell[ids[i]]||-1e9)<45000) return false; }
+    if(/fighting for position|is in that pack/i.test(plain)&&ids.length){ x=row(rows,ids[0]); if(x&&x.place===1) return false; }   /* ("Ann is in there, fighting for position": she leads) */
+    if(ev==="bubble"&&r.cut>0&&(f.cutRider!=null||f.bubble!=null)){ var cx=f.cutRider!=null?row(rows,seat(f.cutRider)):null, bx=f.bubble!=null?row(rows,seat(f.bubble)):null; if((f.cutRider!=null&&(!cx||cx.place!==r.cut))||(f.bubble!=null&&(!bx||bx.place<=r.cut))) return false; }   /* ("Schlosser has the last ticket in. Lawrence wants it.": Lawrence had passed him 16 s before) */   /* ("has won back what that fall cost", 13 s after it) */
+    if(MOVE[ev]&&PASSW.test(plain)&&f.named&&f.named.length>1){ for(i=0;i<f.named.length;i++){ x=seat(f.named[i]); if(x>=0&&x!==a&&A.now-(s.fell[x]||-1e9)<12000) return false; } }   /* (the man ahead fell: nobody passed him, "Sexton makes the pass!") */
     if(lim&&me){
       if(ev==="you_down"){ if(!(A.now-(s.dn[a]||-1e9)<=lim+slack)||!(me.place>was(a,25000))) return false; }
       else { if(!(A.now-(s.up[a]||-1e9)<=lim+slack)||!(me.place<was(a,lim+slack+1500))) return false; }
@@ -116,7 +124,7 @@ function make(X){
   /* ---- the rhythm ---- */
   /* how much of the race is run, 0..1 (by the leader's laps), and whether this is the end of it */
   function part(){ var r=A.race, rows; if(!r||!r.gated||!(r.len>0)) return 0; rows=X.rows(); var pr=rows&&rows[0]&&rows[0].pr!=null?rows[0].pr:Math.max(0,(r.lap|0)-1); return Math.max(0,Math.min(1,pr/((X.laps&&X.laps())||r.len))); }
-  function closing(){ var r=A.race; return !!(r&&r.gated&&r.len>2&&(r.lap|0)>=r.len-1); }
+  function closing(){ var r=A.race; return !!(r&&r.gated&&r.len>2&&(r.lap|0)>=r.len-((r.lapS|0)>=90?0:1)); }   /* (a lap of two minutes outdoors: the last one only, about as long as two in a stadium; four minutes of "only the front" left 17 s silences) */
   /* the breath between two lines of talk: lively at the start, a little wider in the middle, short again toward the flag. k: the length already chosen (ms).
      (2026-12-27, the owner: "The announcers need to talk about what is happening": the old middle (x2.1, and now and then 3 to 7 s more, multiplied too) left up to
      30 s of nothing; the bikes are still heard, never more than about 5.5 s between two lines of talk) */
