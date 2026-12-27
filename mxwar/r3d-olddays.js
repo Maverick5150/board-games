@@ -12,6 +12,7 @@
      linkages that made 10 to 12 inches of travel (Honda Pro-Link, Suzuki Full Floater, Kawasaki Uni-Trak, Yamaha Monocross) arrived in 1981-82; water cooling spread through 1983 to 1986; rear disc brakes 1984-86; open-face helmets with a peak
      and a mouth guard were the rule until about 1980 (full-face chin bars after); supercross: 1974 the Los Angeles Coliseum, 1975-76 the Astrodome and Daytona, the Kingdome from 1976, the first triples in the late eighties; video boards in the stadiums in the middle nineties.
    Pure data and small functions: no THREE import here (the geometry builders get THREE from their caller). */
+import {bikeTag} from "./r3d-era-bike.js";   /* the whole bike of its time (1974 to 2009): its shape's name for the geometry caches */
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
 const TAB={};
 /* the facts of a year: the table walks in steps so that two neighbouring years never look the same, and nothing is a switch on one day of the year */
@@ -46,7 +47,7 @@ let CUR=NOW;
 export const OLD={
   set(year){ CUR=era(year); return OLD.tag(); },
   cur(){ return CUR; },
-  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n"):""; },
+  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n")+bikeTag(CUR.year):bikeTag(CUR.year); },
   era:era
 };
 

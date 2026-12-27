@@ -52,6 +52,7 @@ import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js"; 
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
 import {createHome} from "./r3d-home.js";   /* number 29: the home crowd's signs */
+import {shockPlace} from "./r3d-era-bike.js";   /* the bikes of the older seasons: where their shocks sit */
 import {OLD,layout as oldLayout} from "./r3d-olddays.js";   /* the old seasons (1972-1999): the era table, the picture's own track of the time */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
@@ -227,7 +228,7 @@ function create0(host,hooks){
   /* the picked layout, in the size of its time (r3d-olddays.js; a copy: the layouts file caches what it picks); keep = look at the era only (the next race's key), do not set it */
   function pickOf(o,keep){ const pk=MX.Layouts.pick(o.series,o.year,o.round,o.cal||{},null,o.rl); if(!keep) setEra(o.year); const L=oldLayout(pk.layout,o.year); return L===pk.layout?pk:Object.assign({},pk,{layout:L}); }
   const eraKey=o=>OLD.era(o.year).old?"|e"+(o.year|0):"";
-  function setEra(y){ const E=OLD.era(y); OLD.set(y); BIKE.TRAVEL=E.old?E.travel:0.30; BIKE.SAG=E.old?E.sag:0.10; if(E.twin){ BIKE.SHOCK_TOP.set(-0.52,0.93,0); BIKE.SHOCK_BOT.set(-0.80,0.47,0); BIKE.SHOCK_STROKE=0.08; } else { BIKE.SHOCK_TOP.set(-0.25,0.84,0); BIKE.SHOCK_BOT.set(-0.20,0.352,0); BIKE.SHOCK_STROKE=0.11; } }
+  function setEra(y){ const E=OLD.era(y); OLD.set(y); BIKE.TRAVEL=E.old?E.travel:0.30; BIKE.SAG=E.old?E.sag:0.10; if(E.twin){ BIKE.SHOCK_TOP.set(-0.52,0.93,0); BIKE.SHOCK_BOT.set(-0.80,0.47,0); BIKE.SHOCK_STROKE=0.08; } else { BIKE.SHOCK_TOP.set(-0.25,0.84,0); BIKE.SHOCK_BOT.set(-0.20,0.352,0); BIKE.SHOCK_STROKE=0.11; } shockPlace(y,BIKE); }
   V.setRace=function(o){
     FLY.stop("race");
     // [hook:perf]
@@ -266,7 +267,7 @@ function create0(host,hooks){
     list=o.riders.map((r,k)=>({s:r.s!=null?r.s:k,color:r.color,accent:r.accent,num:r.num,name:r.name,dev:r.dev||null,red:!!r.red,me:!!r.me}));
     HOME.set(look,list);   /* (number 29: a rider at home) */
     N=list.length; meSeats=list.filter(r=>r.me).map(r=>r.s); redSeat=(list.find(r=>r.red)||{s:-1}).s;
-    R=createRiders(list,Object.assign({year:o.year},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
+    R=createRiders(list,Object.assign({year:o.year,ser:o.series},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
     // [hook:fx]
     FX=createFx(Object.assign({C:C,look:look,cam:cam},QUAL.options(LO))); scene.add(FX.group);   /* the roost and dust particles: a new system for every race (r3d-fx.js) */
     // [/hook:fx]

@@ -21,6 +21,9 @@ export {BIKE,KICK,kickTip};
 import {PLATE} from "./r3d-bike-model.js";
 import {rimFS as KEY_RIM} from "./r3d-key.js";
 import {liveryTexture,hash,BREG,BL} from "./r3d-gear.js";   /* number 30: the printed graphics */
+import {period,PAL,packLook,plateOf} from "./r3d-era.js";   /* the older seasons: the makers' colours by year, the frame, seat, rims, engine and fenders of each bike, the plates of the class */
+import {sideOf} from "./r3d-era-bike.js";
+import {eraLivery} from "./r3d-era-livery.js";
 
 /* ---------------- textures (made once per page, shared by every race) ---------------- */
 const TEX={};
@@ -75,7 +78,7 @@ export const PLATE_CLASS={"450":{bg:"#c8c4ba",fg:"#121216"},"250":{bg:"#121216",
 /* package 3: THE FRAME'S COLOUR by the make (the team colour is the make's own, art.js MK): 0 satin aluminium (Honda, Yamaha, Kawasaki, Suzuki, every other make and every bike before 2000), 1 KTM's orange, 2 GasGas red,
    3 Husqvarna blue (painted chromoly, from 2014): the frame's spars, head tube and cradle are tint 3 (r3d-bike-model.js MAT.frame) */
 const FRAME_COL=["#8a8e94","#e0621c","#a3121e","#22408a"], FRAME_MK={"#ff7a1a":1,"#a8101c":2,"#f2f4f8":3};
-function frameOf(K,R){ const f=FRAME_MK[String(R.color||"").toLowerCase()]||0, y=K.year||2025; return y<2000||(f===3&&y<2014)?0:f; }
+function frameOf(K,R){ const f=FRAME_MK[String(R.base||R.color||"").toLowerCase()]||0, y=K.year||2025; return y<2000||(f===3&&y<2014)?0:f; }
 let plateClass="450";
 export function setPlateClass(c){ plateClass=PLATE_CLASS[c]?String(c):"450"; }
 function rrect(x,px,py,w,h,r){ x.beginPath(); x.moveTo(px+r,py); x.lineTo(px+w-r,py); x.quadraticCurveTo(px+w,py,px+w,py+r); x.lineTo(px+w,py+h-r); x.quadraticCurveTo(px+w,py+h,px+w-r,py+h); x.lineTo(px+r,py+h); x.quadraticCurveTo(px,py+h,px,py+h-r); x.lineTo(px,py+r); x.quadraticCurveTo(px,py,px+r,py); x.closePath(); }
@@ -137,8 +140,9 @@ const BREAK_GLSL=["vec3 bkBreak(vec3 p,float d,float ct,float mz){ float kd=floo
 "  if(b>0.5&&p.y>1.150&&ct<5.5&&!(kd>5.5&&kd<6.5)){ float z=p.z*s, w=smoothstep(0.05,0.17,z); if(w>0.0){ float e=w*b*"+BARA.toFixed(4)+", c=cos(e), n=sin(e), y=p.y-"+BARP[1].toFixed(3)+", q=z-"+BARP[2].toFixed(3)+"; p=vec3(p.x-q*n*0.75,"+BARP[1].toFixed(3)+"+y*c-q*n,("+BARP[2].toFixed(3)+"+y*n+q*c)*s); } }",
 "  return p; }",""].join("\n");
 const KICK_VS="float bkDm=floor(uBkA[int(instanceColor.r)].w+0.5); float bkCt=floor(aMat.z*0.015625+0.001), bkMz=aMat.z-64.0*bkCt, bkWk=floor(instanceColor.g*0.5+0.0002);\nfloat bkRr=bkMz-32.0*step(31.5,bkMz); float bkLev=step(27.5,bkRr), bkFt=bkLev*step(0.187,position.z); float bkKc=floor(instanceColor.b*0.5+0.00002), bkKs=0.0, bkKf=0.0;\nif(bkKc>0.5){ float kq=bkKc-1.0, kf=floor(kq/64.0+0.0001); bkKs=(kq-64.0*kf)/63.0; bkKf=kf/3.0; }\n";
+const BKPAL="const vec3 bkPAL[16]=vec3[16]("+PAL.map(C3).join(",")+");\n";   /* (the older seasons' small parts) */
 const NBK=64;   /* bikes a race at most in the per-bike uniform arrays (a field is 22 to 40) */
-function bikeMaterial(lo,D,U,year){
+function bikeMaterial(lo,D,U,year,outdoor){
   const T=tex(lo), std=!lo, phys=std&&getKitTier()==="high";
   const o={vertexColors:true,roughness:1,metalness:0,envMap:T.env,envMapIntensity:1.7};
   /* the plastics' clear coat comes from the lead's material kit on the high tier (MeshPhysicalMaterial, gloss preset); the shader keeps the coat on the plastics only, off the mud.
@@ -146,22 +150,22 @@ function bikeMaterial(lo,D,U,year){
      the look's run-time "bikeCoat" stand-in is retired: the bike carries its coat itself) */
   const m=lo?new THREE.MeshLambertMaterial({vertexColors:true}):(phys?KIT.gloss(null,Object.assign(o,{envMap:null,envMapIntensity:1.25,clearcoat:1,clearcoatRoughness:0.07})):new THREE.MeshStandardMaterial(o));
   m.userData.keepMaps=true;
-  const cl=PLATE_CLASS[plateClass]||PLATE_CLASS["450"], bg=new THREE.Color(cl.bg), fg=new THREE.Color(cl.fg);
+  const cl=plateOf(year,outdoor)||PLATE_CLASS[plateClass]||PLATE_CLASS["450"], bg=new THREE.Color(cl.bg), fg=new THREE.Color(cl.fg), SD=sideOf(year);
   m.onBeforeCompile=sh=>{
-    const liv=liveryTexture(year,lo?1:2); sh.uniforms.uLiv={value:liv}; sh.uniforms.uLivL={value:Math.log2(liv.image.width/BL.W)}; sh.uniforms.uDec={value:D.t}; sh.uniforms.uDecG={value:new THREE.Vector4(D.cols,D.rows,0,0)}; sh.uniforms.uBkC={value:U.c}; sh.uniforms.uBkA={value:U.a};
+    const liv=eraLivery(year,lo?1:2)||liveryTexture(year,lo?1:2); sh.uniforms.uDecB={value:new THREE.Vector4().fromArray(SD.dec)}; sh.uniforms.uDecK={value:SD.k}; sh.uniforms.uDecZ={value:new THREE.Vector3().fromArray(SD.z)}; sh.uniforms.uBlm={value:new THREE.Vector4().fromArray(SD.bl)}; sh.uniforms.uLiv={value:liv}; sh.uniforms.uLivL={value:Math.log2(liv.image.width/BL.W)}; sh.uniforms.uDec={value:D.t}; sh.uniforms.uDecG={value:new THREE.Vector4(D.cols,D.rows,0,0)}; sh.uniforms.uBkC={value:U.c}; sh.uniforms.uBkA={value:U.a};
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own bike is never dissolved near the lens: r3d-util.js MX_KEEP, CAMS.keep) */
     sh.uniforms.uMudCol={value:new THREE.Vector3(0.072,0.044,0.024)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
-      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);\nif(abs(bkRr-13.0)<0.5&&position.y>0.76) objectNormal=normalize(objectNormal+vec3(0.0,0.0,position.z*5.0)); else if(abs(bkRr-1.0)<0.5&&abs(normal.z)>0.4) objectNormal=normalize(objectNormal+vec3(0.0,(position.y-(position.x>-0.09?0.86:0.88))*4.2,0.0));   /* (number 30: pressed plastic is round) */")
+      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);\nif(abs(bkRr-13.0)<0.5&&position.y>0.76) objectNormal=normalize(objectNormal+vec3(0.0,0.0,position.z*5.0)); else if(abs(bkRr-1.0)<0.5&&bkCt<0.5&&abs(normal.z)>0.4) objectNormal=normalize(objectNormal+vec3(0.0,(position.y-(position.x>-0.09?0.86:0.88))*4.2,0.0));   /* (number 30: pressed plastic is round) */")
       .replace("#include <begin_vertex>","#include <begin_vertex>\nif(bkLev>0.5) transformed=bkKick(transformed,bkKs,bkKf,bkFt,1.0); else if(bkCt>0.5&&bkCt<5.5) transformed=bkCtlR(transformed,bkCt,bkWk,1.0);\nif(bkDm>0.5) transformed=bkBreak(transformed,bkDm,bkCt,bkMz);")
-      .replace("#include <common>","#include <common>\n"+KICK_GLSL+CTL_GLSL+BREAK_GLSL+KEEP_VS_DECL+"attribute vec4 aMat;\nuniform vec4 uBkC["+NBK+"];\nuniform vec4 uBkA["+NBK+"];\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;")
-      .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"float bkMt=aMat.x, bkMzF=bkMz;\n{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float nq=floor(kc.w/16.0+0.001), sw=kc.w-16.0*nq, nd=mod(nq,4.0), fk=floor(nq/4.0+0.001), sty=mod(sw,8.0), red=step(7.5,sw);\n  float wl=step(31.5,bkMz); float rr=bkMz-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd));\n"+
+      .replace("#include <common>","#include <common>\n"+KICK_GLSL+CTL_GLSL+BREAK_GLSL+KEEP_VS_DECL+BKPAL+"attribute vec4 aMat;\nuniform vec4 uBkC["+NBK+"];\nuniform vec4 uBkA["+NBK+"];\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;")
+      .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"float bkMt=aMat.x, bkMzF=bkMz;\n{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float bkEq=floor(kc.w/1024.0); kc.w-=1024.0*bkEq; float nq=floor(kc.w/16.0+0.001), sw=kc.w-16.0*nq, nd=mod(nq,4.0), fk=floor(nq/4.0+0.001), sty=mod(sw,8.0), red=step(7.5,sw);\n  float wl=step(31.5,bkMz); float rr=bkMz-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd));\n"+
         /* (package 3) tint 3 = THE FRAME: satin aluminium (a metal: its tint is taken off, so the fragment shader treats it as metal), or the make's painted steel (no metal: it shades as glossy paint) */
         "  vec3 fc=fk<0.5?"+C3(FRAME_COL[0])+":(fk<1.5?"+C3(FRAME_COL[1])+":(fk<2.5?"+C3(FRAME_COL[2])+":"+C3(FRAME_COL[3])+")); if(tn>2.5){ if(fk<0.5) bkMzF-=3.0; else bkMt=0.0; }\n"+
         /* (package 3) the brake discs (ctl 7) are 0.40 metal so that the physically based tiers' mirror does not paint them with the brown floor; the TV's Lambert has no mirror, and 0.40 left it two thirds of a plain grey's light: a lit disc went white. There it shades as the steel it is */
-        "  vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); if(bkCt>6.5) vMud.x*=0.12; }\n"+(std?"":"if(bkCt>6.5) bkMt=0.82;\n")+"vMat=vec4(bkMt,aMat.y,bkMzF,aMat.w); vLoc=position; vNl=normal;");
-    let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform float uLivL;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
+        "  vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); if(bkCt>7.5&&bkCt<12.5){ float ix=bkCt<8.5?fk:(bkCt<9.5?mod(bkEq,16.0):(bkCt<10.5?mod(floor(bkEq/16.0),16.0):(bkCt<11.5?mod(floor(bkEq/256.0),8.0):floor(bkEq/2048.0)))); tint=bkCt>11.5&&ix<0.5?kc.rgb:(bkCt>11.5&&ix>3.5&&ix<4.5?ka.rgb:bkPAL[int(ix+0.5)]); if(bkCt<8.5&&abs(ix-3.0)<0.5) bkMt=0.90; }   /* (the older seasons: frame, seat, rims, engine, fenders by the maker and the year) */\n  vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); if(abs(bkCt-7.0)<0.5) vMud.x*=0.12; }\n"+(std?"":"if(abs(bkCt-7.0)<0.5) bkMt=0.82;\n")+"vMat=vec4(bkMt,aMat.y,bkMzF,aMat.w); vLoc=position; vNl=normal;");
+    let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform float uLivL;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nuniform vec4 uDecB;\nuniform float uDecK;\nuniform vec3 uDecZ;\nuniform vec4 uBlm;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
     const f=n=>n.toFixed(4), rv=r=>"vec4("+r.map(f).join(",")+")";
     fs=fs.replace("#include <color_fragment>",[
       "#include <color_fragment>",
@@ -174,7 +178,7 @@ function bikeMaterial(lo,D,U,year){
       "vec3 b0=diffuseColor.rgb; float bkNd=floor((vMud.y+0.5)/8.0), sty=vMud.y-8.0*bkNd;",
       "vec3 bkDx=dFdx(vLoc), bkDy=dFdy(vLoc); float bkMp=sqrt(max(length(bkDx)*length(bkDy),1e-12));",
       "if(bkTn>0.5&&bkTn<1.5&&(bkK<0.5||(bkK>2.5&&bkK<3.5))){ vec4 rg; vec2 q; float den=200.0;",
-      "  if(bkK<0.5){ q=vec2((vLoc.x-("+f(BL.X0)+"))/"+f(BL.XW)+",("+f(BL.Y1)+"-vLoc.y)/"+f(BL.YH)+"); if(vLoc.z<0.0){ q.x=1.0-q.x; rg="+rv(BREG.L)+"; } else rg="+rv(BREG.R)+"; }",
+      "  if(bkK<0.5){ q=vec2((vLoc.x-uBlm.x)/uBlm.y,(uBlm.z-vLoc.y)/uBlm.w); if(vLoc.z<0.0){ q.x=1.0-q.x; rg="+rv(BREG.L)+"; } else rg="+rv(BREG.R)+"; }",
       "  else if(vLoc.x<-0.42){ q=vec2((-0.480-vLoc.x)/0.570,0.5-vLoc.z*4.4); rg="+rv(BREG.RF)+"; }",
       "  else if(vLoc.y>0.76){ q=vec2((vLoc.x-0.330)/0.665,0.5+vLoc.z*4.4); rg="+rv(BREG.FF)+"; }",
       "  else { vec2 d2=vLoc.xy-vec2("+f(BIKE.FA.x)+","+f(BIKE.FA.y)+"); q=vec2((dot(d2,vec2("+f(UA.x)+","+f(UA.y)+"))+0.035)/0.390,0.5+(vLoc.z<0.0?1.0:-1.0)*(abs(vLoc.z)-0.112)*9.0); rg="+rv(BREG.GU)+"; den=400.0; }",
@@ -182,9 +186,9 @@ function bikeMaterial(lo,D,U,year){
       "  vec4 g=textureLod(uLiv,px*vec2("+(1/BL.W).toFixed(9)+","+(1/(BL.H*4)).toFixed(9)+"),log2(dd)+uLivL); vec3 tc=diffuseColor.rgb;",
       "  b0=tc*g.r+vAcc*g.g*0.92+(tc*0.16+vec3(0.006,0.007,0.010))*g.b+vec3(0.72,0.73,0.75)*g.a+vec3(0.007); if(bkK>2.5&&bkN.y<-0.15&&vLoc.y>0.76) b0=tc*0.34; }",
       /* the side-panel number: the rider's cell projected on both panels */
-      "vec2 bkDu=vec2((vLoc.x-("+f(DEC.x0)+"))/"+f(DEC.w)+",(vLoc.y+(vLoc.x-("+f(DEC.x0)+"))*"+f(DEC.k)+"-"+f(DEC.y0)+")/"+f(DEC.h)+");",
+      "vec2 bkDu=vec2((vLoc.x-uDecB.x)/uDecB.y,(vLoc.y+(vLoc.x-uDecB.x)*uDecK-uDecB.z)/uDecB.w);",   /* (the side number's place by the year: r3d-era-bike.js sideOf) */
       "float bkDin=step(0.0,bkDu.x)*step(bkDu.x,1.0)*step(0.0,bkDu.y)*step(bkDu.y,1.0)*step(0.5,bkAN.z)*step(0.5,bkTn)*(1.0-step(1.5,bkTn))*(1.0-step(0.5,bkK));",
-      "bkDu=clamp(bkDu,0.0,1.0); if(vLoc.z<0.0) bkDu.x=1.0-bkDu.x;",
+      "bkDu=clamp(bkDu,0.0,1.0); if(vLoc.z<0.0) bkDu.x=1.0-bkDu.x; bkDu.x=0.5+(bkDu.x-0.5)*(bkNd<1.5?uDecZ.x:(bkNd<2.5?uDecZ.y:uDecZ.z));",
       "float bkCi=floor(vMud.w+0.01), bkRed=step(0.25,vMud.w-bkCi), bkCol=mod(bkCi,uDecG.x), bkRow=floor(bkCi/uDecG.x+0.001);",
       /* (the front plate's face, kind 6: the same cell in the plate's own frame (across = -z, up leaning back with the fork: PLATE in r3d-bike-model.js), stretched tall over the plate as real front numbers are; one fetch for both) */
       "vec3 bkFr=vLoc-vec3("+f(PLATE.X)+","+f(PLATE.Y)+",0.0); vec2 bkFu=vec2((-bkFr.z/"+f(PLATE.W)+"+0.5-0.04)/0.92,(dot(bkFr.xy,vec2(-0.45399,0.89101))/"+f(PLATE.H)+"+0.5+0.06)/0.98);",
@@ -288,7 +292,7 @@ function instGeo(src){
 const BLUR_R=[0.2667-0.016,0.2413-0.016];
 /* mk(geo, count, material): the instancing glue of r3d-riders.js; q = the quality options (optional) */
 export function createBike(n,lo,mk,q){
-  q=q||{}; const D=decalAtlas(n,lo), U={c:new Float32Array(NBK*4).fill(1),a:new Float32Array(NBK*4).fill(1)}, mat=bikeMaterial(lo,D,U,q.year), bmat=blurMaterial(), M={}, sets=[], d2=lo?null:buildBike(2), d1=buildBike(1,lo);   /* the Fire TV tiers (lo) get the lighter middle bike */
+  q=q||{}; const D=decalAtlas(n,lo), U={c:new Float32Array(NBK*4).fill(1),a:new Float32Array(NBK*4).fill(1)}, mat=bikeMaterial(lo,D,U,q.year,q.ser==="mx"), bmat=blurMaterial(), M={}, sets=[], d2=lo?null:buildBike(2), d1=buildBike(1,lo);   /* the Fire TV tiers (lo) get the lighter middle bike */
   const mkSet=(lod,src,far)=>{
     const S={lod:lod,cnt:0,meshes:[],parts:{},far:null,blur:null,col:new THREE.InstancedBufferAttribute(new Float32Array(n*3),3)};
     S.col.setUsage(THREE.DynamicDrawUsage);
@@ -314,7 +318,7 @@ export function createBike(n,lo,mk,q){
     /* milestone 2: the side-panel number atlas, each team's graphic style */
     dec:D,style:new Uint8Array(n),nd:new Uint8Array(n).fill(2),U:U,
     /* package 3: the season's year and each bike's frame (frameOf) */
-    year:q.year|0,fk:new Uint8Array(n)};
+    year:q.year|0,fk:new Float64Array(n),mono:new Uint8Array(n),noRed:(q.year|0)>0&&(q.year|0)<2000};   /* (fk: frame, seat, rims, engine, fenders in one number: r3d-era.js packLook; no red plate for the leader before 2000) */
   return M;
 }
 /* the team colours of rider i's bike: the plastics in the team colour, the graphics in the accent colour (written into the sets' instance attributes as the bikes are posed);
@@ -323,9 +327,9 @@ const _col=new THREE.Color();
 export function colorBike(M,i,R){
   const K=M.bk; _col.set(R.color||"#888"); K.pc[i*3]=_col.r; K.pc[i*3+1]=_col.g; K.pc[i*3+2]=_col.b;
   _col.set(R.accent||"#f2f2f6"); K.ac[i*3]=_col.r; K.ac[i*3+1]=_col.g; K.ac[i*3+2]=_col.b;
-  K.style[i]=(parseInt(R.num,10)||999)<100?styleOf(R.color):hash((R.name||i)+"|b")%4;   /* (number 30: the known riders of a make carry one design, the others their own) */ K.nd[i]=clamp(String(R.num==null?"":R.num).length,1,3); if(K.dec) drawDecal(K.dec,i,R);
-  K.fk[i]=frameOf(K,R);   /* (package 3) */
-  if(i<NBK){ const c=K.U.c, a=K.U.a; c[i*4]=K.pc[i*3]; c[i*4+1]=K.pc[i*3+1]; c[i*4+2]=K.pc[i*3+2]; c[i*4+3]=K.style[i]+(R.red?8:0)+16*K.nd[i]+64*K.fk[i]; a[i*4]=K.ac[i*3]; a[i*4+1]=K.ac[i*3+1]; a[i*4+2]=K.ac[i*3+2]; a[i*4+3]=0; }
+  K.style[i]=R.look?R.look.sty:(parseInt(R.num,10)||999)<100?styleOf(R.color):hash((R.name||i)+"|b")%4;   /* (number 30: the known riders of a make carry one design, the others their own) */ K.nd[i]=clamp(String(R.num==null?"":R.num).length,1,3); if(K.dec) drawDecal(K.dec,i,R);
+  K.fk[i]=R.look?packLook(R.look,period(K.year)>4?frameOf(K,R):null):64*frameOf(K,R); K.mono[i]=R.look&&R.look.mono?1:0;   /* (package 3; an older season: r3d-era.js) */
+  if(i<NBK){ const c=K.U.c, a=K.U.a; c[i*4]=K.pc[i*3]; c[i*4+1]=K.pc[i*3+1]; c[i*4+2]=K.pc[i*3+2]; c[i*4+3]=K.style[i]+(R.red?8:0)+16*K.nd[i]+K.fk[i]; a[i*4]=K.ac[i*3]; a[i*4+1]=K.ac[i*3+1]; a[i*4+2]=K.ac[i*3+2]; a[i*4+3]=0; }
 }
 /* the front number plate's face in the riders' atlas (milestone 2): the team-coloured plastic plate with a dark rim, the rider's name across its top, the number background
    in the class colours (PLATE_CLASS: 450 white with black numerals; the points leader red with white numerals), a gold ring for the person's own rider.
@@ -407,7 +411,7 @@ export function poseBike(M,i,B,st,dm){
   /* this bike's colours and mud in its slot */
   const kc=(st.kc|0)>0?(st.kc|0):0; K.kc[i]=kc;   /* (brief 115: the low 9 bits are the kick lever's, the rest the controls') */
   S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur+2*(kc>>9),Math.min(Math.max(mud,0.05),0.999)+2*(kc&511)); S0.col.needsUpdate=true;   /* (number 30: nearly clean on the gate, then the race makes it dirty) */
-  if(i<NBK){ K.U.c[i*4+3]=K.style[i]+(st.red?8:0)+16*K.nd[i]+64*K.fk[i]; K.U.a[i*4+3]=D; }   /* the red plate follows st.red (V.setRed) */
+  if(i<NBK){ K.U.c[i*4+3]=K.style[i]+(st.red&&!K.noRed?8:0)+16*K.nd[i]+K.fk[i]; K.U.a[i*4+3]=D; }   /* the red plate follows st.red (V.setRed) */
   let delta=0;
   if(S0.far){ S0.far.setMatrixAt(slot,B); } else {
     const P=S0.parts, wob=(D>>8)&3; delta=steerOf(st)+barShake(D,st);   /* (a front wheel out of true shakes the bars) */
@@ -424,8 +428,8 @@ export function poseBike(M,i,B,st,dm){
     _q1.setFromAxisAngle(_c.set(0,0,1),-(st.spinR||0)); if(wob===2) _q1.multiply(_q2.setFromAxisAngle(_c.set(1,0,0),0.085)); _a.set(rax,ray,0); _m1.compose(_a,_q1,_s1); _m2.multiplyMatrices(B,_m1); if(D&8192) flatTyre(B,_m2); P.wheelR.setMatrixAt(slot,_m2);
     if(S0.blur){ S0.blur.instanceColor.setXYZ(slot*2+1,blur,0,0); _m3.makeScale(BLUR_R[1],BLUR_R[1],1); _m1.multiplyMatrices(_m2,_m3); S0.blur.setMatrixAt(slot*2+1,_m1); S0.blur.instanceColor.needsUpdate=true; S0.blur.instanceMatrix.needsUpdate=true; }
     /* the shock: from the linkage (it rises as the wheel does) to the frame mount */
-    _a.copy(BIKE.SHOCK_TOP).sub(BIKE.SHOCK_BOT).normalize(); _b.copy(BIKE.SHOCK_BOT).addScaledVector(_a,clamp(cr/BIKE.TRAVEL,-0.45,1)*BIKE.SHOCK_STROKE).applyMatrix4(B); _c.copy(BIKE.SHOCK_TOP).applyMatrix4(B);
-    _fw.set(1,0,0).transformDirection(B); bone(P.shock,slot,_b,_c,1,_fw);
+    _a.copy(BIKE.SHOCK_TOP).sub(BIKE.SHOCK_BOT).normalize(); _b.copy(BIKE.SHOCK_BOT).addScaledVector(_a,clamp(cr/BIKE.TRAVEL,-0.45,1)*BIKE.SHOCK_STROKE).applyMatrix4(B); _c.copy(BIKE.SHOCK_TOP).applyMatrix4(B); if(BIKE.TWIN){ P.swing.getMatrixAt(slot,_m2); _b.copy(BIKE.TWIN).applyMatrix4(_m2); }   /* (twin shocks: their lower eyes ride on the swing arm) */
+    _fw.set(1,0,0).transformDirection(B); bone(P.shock,slot,_b,_c,1,_fw); if(BIKE.TWIN&&K.mono[i]) P.shock.setMatrixAt(slot,_Z);   /* (one maker's single shock was hidden under the tank from 1975 on) */
   }
   /* (number 8: the plates' own meshes are only for plates that lie on the ground now: r3d-riders.js looseStep; the ones on the bikes are painted: below) */
   /* (milestone 2: the numbers are part of the bike now: the side panels and the curved front plate (steer group) are painted by the bike's shader from the rider's cell, with the mud,
