@@ -700,7 +700,7 @@ export function createCams(VIEW){
       if(ordPrev[x.k]!=null&&ordPrev[y.k]!=null&&ordPrev[x.k]>ordPrev[y.k]){   /* x was behind y */
         const red=x.red||y.red, key=Math.min(x.k,y.k)+"/"+Math.max(x.k,y.k), pr=ACT.pairs.get(key), fought=!!pr&&pr.near>2.5;   /* (a pass is the TV's moment in the first nine places, or further back when the two had been fighting; the person gets no say in it) */
         if(q>=9&&!red&&!fought) { ordPrev[x.k]=rank[x.k]; ordPrev[y.k]=rank[y.k]; continue; }
-        if(T0-(evDeb[key]||-1e9)<20||T0-lastEvT<7){ ordPrev[x.k]=rank[x.k]; ordPrev[y.k]=rank[y.k]; continue; }   /* (one pair once in 20 s, any pass at most every 7 s: the TV shows the pass, not the shuffle of a pack) */
+        if(T0-(evDeb[key]||-1e9)<(q<=4?10:20)||T0-lastEvT<(q<=4?3.5:7)){   /* (the audit: a pass among the first five is shown, not swallowed by the shuffle rule) */ ordPrev[x.k]=rank[x.k]; ordPrev[y.k]=rank[y.k]; continue; }   /* (one pair once in 20 s, any pass at most every 7 s: the TV shows the pass, not the shuffle of a pack) */
         delete pend[x.k]; delete pend[y.k]; evDeb[key]=T0; lastEvT=T0; ev={kind:q===0?"lead-change":"pass",idx:[x.k,y.k],pri:8.0+(q<=2?0.15:0)+(red?0.15:0),hold:q===0?6:4.5}; ordPrev[x.k]=rank[x.k]; ordPrev[y.k]=rank[y.k]; } }
     ord.forEach(x=>{ if(pend[x.k]>0&&T0-pend[x.k]<3) return; delete pend[x.k]; ordPrev[x.k]=rank[x.k]; });
     /* a pass cuts in on a booth line that is only talk (the leader, the section, a battle elsewhere) once the picture has been up 3 s; a line about a crash, the start, the flag, or a pass itself keeps its picture */
