@@ -47,7 +47,7 @@ void main(){
   float d=min(disc(v0.xy),disc(v0.zw));   /* the wheels */
   d=min(d,min(cap(v1.xy,v1.zw,0.12),cap(v2.xy,v1.zw,0.19))); d=min(d,cap(v2.xy,v1.xy,0.13));   /* seat and tank, engine, side panels */
   d=min(d,min(cap(v0.zw,v1.zw,0.07),cap(v0.xy,v2.xy,0.07)));   /* fork, swingarm */
-  d=min(d,min(cap(v2.zw,v3.xy,0.19),length(vQ-v3.zw)-0.155));   /* trunk, helmet */
+  d=min(d,min(cap(v2.zw,v3.xy,0.19),length(vQ-v3.zw)-0.155)); d=min(d,cap(v3.xy,v3.zw,0.115));   /* trunk, helmet, and the neck between them (a low sun pulled the helmet's disc half a metre away from the shoulders) */
   d=min(d,min(cap(v2.zw,v4.xy,0.095),cap(v4.xy,v4.zw,0.08))); d=min(d,min(cap(v2.zw,v5.xy,0.095),cap(v5.xy,v5.zw,0.08)));   /* legs */
   if(vW.w<0.45){ d=min(d,min(cap(v3.xy,v6.xy,0.07),cap(v6.xy,v6.zw,0.06))); d=min(d,min(cap(v3.xy,v7.xy,0.07),cap(v7.xy,v7.zw,0.06))); }   /* arms: only where one could see them */
   float px=length(fwidth(vQ))*0.6, w=vW.w+px, a=clamp(0.5-d/(2.0*w),0.0,1.0); a*=a*(3.0-2.0*a)*min(0.92,vS*vK); if(a<0.004) discard;
