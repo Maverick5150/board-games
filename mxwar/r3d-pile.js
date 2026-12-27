@@ -124,11 +124,11 @@ export function createPile(V){
       r.vAir=null;
       const d=P.wall(r), vw=d>90?99:d>0?Math.max(0.8,r.pwv+Math.sqrt(10*d)):r.pwn>0?Math.max(0.5,r.pwv):Math.max(1.8,r.pwv);   /* (he can stop before the body he is not clear of, and steer round it at a walk; one that has slid under his wheels: out of there) */
       const vT2=vT*(1+0.35*sstep(30,60,sb0)); let t=Math.max(0,Math.min(goal,vT2,vw,vS)), bk=clamp(A1+3.0*(vr-t),A1,Math.min(vw,vS)<vT2?11.5:9.6);
-      let v=t<vr?Math.max(t,vr-bk*dt):Math.min(t,vr+clamp(7.4-0.22*vr,3.8,6.6)*dt);
+      let v=t<vr?Math.max(t,vr-bk*dt):Math.min(t,vr+clamp(7.4-0.22*vr,3.8,6.6)*dt); if(q&&r.pyv<v) v=Math.min(v,Math.max(r.pyv,vr-4.5*dt));   /* (he lets the man beside him go first: line) */
       { const a=(v-vr)/dt, p=r.pa3||0, a1=a>p?Math.min(a,p+42*dt):Math.max(a,p-110*dt); r.pa3=a1; v=Math.max(0,vr+a1*dt); }   /* (the gas comes in a tenth of a second, the brakes bite at once) */
       if(left<40){ const room=5+2.4*Math.max(0,left-1.3)-sb0; if(room<9) v=Math.max(v,Math.min(vS<vl?Math.max(vS,2):99,vl-Math.max(0,room)*1.3)); }   /* (his flag, or his own fall, is near: only as far behind his place as he can still make up) */
       return v; },
-    off(r){ r.pm=0; r.pq=r.pq0=null; },
+    off(r){ r.pm=0; r.pq=r.pq0=null; r.pyv=99; },
     /* which of the jumps ahead he rolls over: asked before the wheels are put on the dirt. A man who comes too fast to brake for it any more flies it (and comes down beside the bodies: land) */
     rolls(r){ if(r.ex) return; const C=V.C(), L=C.L, s=r.s||0;
       if(r.prl){ const B=r.prl, d=half(B.a-s,L)-BIKE.WB/2; if(!r.crash&&!r.onStart&&d<9.5&&d>-(B.b-B.a)-1.6){ r.roll=true; return; } r.prl=null; r.roll=false; }
@@ -139,7 +139,8 @@ export function createPile(V){
       if(!A) for(let i=0;i<C.arcs.length;i++){ const B=C.arcs[i], d=half(B.a-s,L)-BIKE.WB/2; if(d<1.4&&d>-0.2&&r.pfl!==B&&v<0.74*B.vx*(C.rate||1)){ A=B; break; } }   /* (held up by the others: too slow for this one) */
       if(A){ r.prl=A; r.roll=true; } },
     /* where across the road: {t the place he steers for, a, b how far he may go to the left and the right}, or null */
-    line(r,hw,target,ia,ib){ const q=on&&r.pm?r.pq:null, lat=r.lat||0; OUT.t=target; OUT.a=ia; OUT.b=ib; if(r.l0==null){ r.l0=ia; r.l1=ib; }
+    line(r,hw,target,ia,ib){ const q=on&&r.pm?r.pq:null, lat=r.lat||0; OUT.t=target; OUT.a=ia; OUT.b=ib; if(r.l0==null){ r.l0=ia; r.l1=ib; } r.pyv=99;
+      { const m=0.25+0.7*Math.max(0,r.v||0); if(r.vl>m) r.vl=m; else if(r.vl<-m) r.vl=-m; }   /* (wheels that stand do not go sideways) */
       if(!q||r.px<q.lo-FB+0.5){ if(r.pm&&Math.abs(lat)>hw-0.56){ OUT.a=Math.min(ia,lat-0.05); OUT.b=Math.max(ib,lat+0.05); return OUT; } return null; }
       const u=r.px-X0, W=q.W, dy=q.dy, ny=q.ny, look=clamp(0.62*(r.v||0),2.2,7); let j=clamp(Math.round(u),q.jA,q.jB-1), i=clamp(Math.round((lat+W)/dy),0,ny-1);
       if(!r.init&&!r.rem){ let b=i, bc=1e9; for(let n=0;n<ny;n++){ const c=q.J[j*NY+n]+0.4*Math.abs(-W+n*dy-target); if(c<bc){ bc=c; b=n; } } OUT.t=-W+b*dy; }
@@ -147,7 +148,9 @@ export function createPile(V){
         for(let e=0;e<q.nb;e++){ const b=q.b[e], dx=near2(bD[b]-r.D); if(dx<-(bA[b]+HALF)||dx>n+bA[b]) continue; const yb=PY[clamp(Math.round(dx),0,n)], g=yb-bL[b]; if(g>bS[b]+0.3||g<-bS[b]-0.3||g<0.2&&g>-0.2) continue; y=g>0?Math.max(y,Math.min(yb,bL[b]+bS[b])):Math.min(y,Math.max(yb,bL[b]-bS[b])); }   /* (he turns in again behind the body, not beside it) */
         OUT.t=y; }
       /* not into a man who rides level with him: he waits until that one is past (the speed: wall) */
-      { const rs=V.rs(); let a=-99, b=99; for(let n=0;n<rs.length;n++){ const o=rs[n]; if(o===r||o.crash||o.gone||o.ex||!o.fr) continue; const dd=near2(o.D-r.D); if(dd>2.3||dd<-2.3) continue; const e=(o.lat||0)-lat; if(e>0.3) b=Math.min(b,o.lat-0.82); else if(e<-0.3) a=Math.max(a,o.lat+0.82); } OUT.t=a<=b?clamp(OUT.t,a,b):lat; }
+      { const rs=V.rs(), y=OUT.t; let a=-99, b=99; for(let n=0;n<rs.length;n++){ const o=rs[n]; if(o===r||o.crash||o.gone||o.ex||!o.fr) continue; const dd=near2(o.D-r.D); if(dd>2.6||dd<-2.3) continue; const e=(o.lat||0)-lat; if(dd<=2.3){ if(e>0.3) b=Math.min(b,o.lat-0.82); else if(e<-0.3) a=Math.max(a,o.lat+0.82); }
+          /* he wants to go where that one rides: the one who is behind (level: the one further out) shuts the gas and tucks in behind him, one after the other through the gap */
+          if(dd>-0.4&&(e>0.3&&y>o.lat-0.62||e<-0.3&&y<o.lat+0.62)&&(dd>0.4||Math.abs(o.lat)<Math.abs(lat)-0.05||Math.abs(o.lat)<Math.abs(lat)+0.05&&n<r.k)) r.pyv=Math.min(r.pyv,Math.max(0.9,Math.max(0,o.v||0)-1.9)); } OUT.t=a<=b?clamp(y,a,b):lat; }
       j=clamp(Math.round(u),0,NX-1); OUT.a=Math.min(-hw-0.01-q.fL[j],lat<-hw?lat:0); OUT.b=Math.max(hw+0.01+q.fR[j],lat>hw?lat:0);
       /* for the others (r3d-lanes.js: he is steered from here, not by his lane; r3d-solid.js: two bikes that touch push each other sideways, but never one of them onto a man or a bike on the ground: r.l0, r.l1 = the free dirt left and right of him) */
       { let a=OUT.a, b=OUT.b; for(let i=0;i<q.nb;i++){ const n=q.b[i]; if(Math.abs(near2(bD[n]-r.D))>bA[n]+HALF+0.35) continue; const c=bS[n]-0.15; if(bL[n]<lat) a=Math.max(a,Math.min(lat,bL[n]+c)); else b=Math.min(b,Math.max(lat,bL[n]-c)); } r.l0=a; r.l1=b; r.lf=-1; }
