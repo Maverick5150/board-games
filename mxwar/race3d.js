@@ -158,6 +158,7 @@ export function create(host,hooks){
   function crashState(i,c,t,bx,by,bz,bth,hx,hy,hz,L,q){
     const st=RST[i]; st.visible=true; st.x=bx; st.y=by; st.z=bz; st.th=bth; st.yaw=-bth; st.pitch=0; st.lean=0; st.v=0; st.acc=0; st.throttle=0; st.slip=0; st.roost=0;
     st.air=false; st.landed=false; st.impact=0; st.gate=false; st.hAir=0; st.whoop=0; st.gy=by; st.crash={kind:c.kind,ck:c.ck||null,t:t,hx:hx,hy:hy,hz:hz,kick:L&&L.kick||null,kn:q&&q.kn||0,kbl:q&&q.kbl||0,ks:q&&q.ks||0}; { const e=BM.elements, k=st.crash; k.fx=e[0]; k.fz=e[2]; k.ux=e[4]; k.uz=e[6]; }   /* (brief 93: which way the bike lies, along it and up it, for the blocks beside the track: r3d-props.js) */
+    if(st.fallC!==c){ st.fallC=c; st.mud=Math.max(Math.min(1,(st.mud||0)+0.35),0.6); }   /* (number 30k: every fall puts him and his bike in the dirt: at least 0.6 of the mud scale, and he keeps it) */
     if(!st.fallen){ st.fallen=true; st.lens=Math.min(1,(st.lens||0)+0.5); if(R&&R.lens) R.lens[i]=st.lens; }   /* (brief 82: a fall puts half a lens of dirt on his goggles, once) */
     st.toOK=false; st.toHold=false;
   }
