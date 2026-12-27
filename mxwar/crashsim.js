@@ -42,12 +42,15 @@ export const BALLS=[[HEA,0.008,0.132,0,0.146,0.9,"helmet"],[HEA,0.125,0.050,0,0.
   [THR,0,-0.200,0,0.086,1,"thigh"],[SHR,0.004,0,0,0.080,1,"knee"],[SHR,-0.055,-0.495,0,0.042,1.05,"foot"],[SHR,0.165,-0.500,0,0.032,1.05,"foot"]];
 /* (what a ball on the dirt carries: a forearm that stands on its elbow, a shin on its knee is not carried by it: the elbow carries the upper arm, the knee the thigh) */
 const SUP=new Int32Array([HEA,HEA,CHE,CHE,CHE,CHE,PEL,PEL,UAL,FAL,UAR,FAR,THL,THL,SHL,SHL,THR,THR,SHR,SHR]);
+/* (a boot that slides fast skims the dirt: its grip falls to 0.4 of a still one's from 2 to 6 m/s; it does not trip the man over his own feet) */
+const FT=new Uint8Array(BALLS.map(s=>s[6]==="foot"?1:0)), skim=(i,u)=>FT[i]?1-0.6*sst(2,6,u):1;
 const NS=BALLS.length, SBD=new Int32Array(NS), SLC=new Float64Array(NS*3), SRD=new Float64Array(NS), SMU=new Float64Array(NS);
 BALLS.forEach((s,i)=>{ SBD[i]=s[0]; for(let k=0;k<3;k++) SLC[i*3+k]=s[1+k]-COM[s[0]][k]; SRD[i]=s[4]; SMU[i]=s[5]; });
 /* limbs that must not go through the body or each other: pairs of balls (index, index, least distance) */
 const PAIR0=[[9,4,0.165],[9,5,0.165],[11,4,0.165],[11,5,0.165],[9,6,0.160],[11,7,0.160],[8,4,0.150],[10,5,0.150],[9,0,0.180],[11,0,0.180],[13,17,0.140],[14,18,0.100],[15,19,0.090],[13,4,0.205],[17,5,0.205],[12,16,0.150],[14,17,0.120],[18,13,0.120],[14,6,0.150],[18,7,0.150]], NP=PAIR0.length, PI0=new Int32Array(NP), PI1=new Int32Array(NP), PR=new Float64Array(NP); PAIR0.forEach((a,n)=>{ PI0[n]=a[0]; PI1[n]=a[1]; PR[n]=a[2]; });
 /* the bike as he meets it, in its own frame (x forward, y up from its wheels' bottom, z right): boxes [cx, cy, cz, hx, hy, hz]: the middle (tank, seat, engine), the tail, the fork and the plate; the two wheels; the bars (a rod) */
-const BOX=[[-0.06,0.63,0,0.44,0.30,0.125],[-0.74,0.955,0,0.26,0.055,0.085],[0.46,0.88,0,0.15,0.30,0.125]], WHL=[[0.74,0.34],[-0.74,0.34]], BAR=[0.24,1.21,0.40,0.028];
+/* (the engine's box reaches down to the skid plate, 0.22 m: a boot that leaves the peg is pushed off the bike's side, never under its belly, where it would hang between the engine and the rear tyre) */
+const BOX=[[-0.06,0.575,0,0.44,0.355,0.125],[-0.74,0.955,0,0.26,0.055,0.085],[0.46,0.88,0,0.15,0.30,0.125]], WHL=[[0.74,0.34],[-0.74,0.34]], BAR=[0.24,1.21,0.40,0.028];
 /* the poses his muscles pull towards: [back bent forward, neck, shoulder forward, out, turned in, elbow, hip forward, out, knee] (degrees) */
 const POSE={brace:[4,-4,92,30,14,38,48,14,56],tuck:[40,36,62,14,34,104,92,12,104],loose:[10,8,24,34,20,36,24,15,32]};
 const KP=[130,130,26,40,15,40,15,95,42,95,42], KSP=[130,64,38,14,38,14,95,42,95,42], KDP=[9,2.6,1.7,0.55,1.7,0.55,5.5,2.2,5.5,2.2];   /* (the neck, 2026-12-27: a rider who falls holds his head up: his shoulder meets the dirt first, not his helmet) */
@@ -164,7 +167,7 @@ function tick(S){
   /* the muscles: hold (on the bike), reach (thrown), curl (hit), loose (sliding out), slack (lying) */
   const th=sst(K.t0*0.4,K.t1+0.10,t0), hitT=S.first>=0?t0-S.first:-1, cu=hitT<0?0:sst(0,0.10,hitT)*(1-sst(0.35,0.9,hitT)*(1-0.7*sst(2.5,6,sp))), lo=hitT<0?0:sst(0.25,0.9,hitT)*(1-0.7*sst(2.5,6,sp));
   let k0=1-th, k1=th*(1-Math.max(cu,lo)), k2=th*cu*(1-lo), k3=th*lo; const ks=k0+k1+k2+k3||1; k0/=ks; k1/=ks; k2/=ks; k3/=ks;
-  const slack=hitT<0?0:1-sst(0.6,2.2,sp); S.tone=(k0*1.5+k1*0.75+k2*0.95+k3*0.42)*(1-0.86*slack); const tone=S.tone, dmp=1+1.6*k3+2.2*slack;
+  const slack=hitT<0?0:1-sst(0.6,2.2,sp); S.tone=(k0*1.5+k1*0.75+k2*0.95+k3*0.42)*(1-0.86*slack); const tone=S.tone, dmp=1+1.6*k3+2.2*slack, nt=hitT<0?1.1:1.5*(1-sst(1.0,2.0,hitT));   /* (nt: the neck keeps its strength through the landing: he holds his head off the dirt as his shoulder takes it) */
   /* coming to rest: the last of the movement is taken out softly */
   if(hitT>0.45&&sp<0.8) S.slow+=DT; else S.slow=Math.max(0,S.slow-DT*2); /* (only a body that really lies: hips and chest down on the dirt; one that stands on its knees or leans on an arm gives way first) */ const lies=S.low<0.26; if(lies&&S.slow>0.15&&S.vm<0.30) S.still+=DT; else S.still=Math.max(0,S.still-DT*3); const sl2=sst(0.05,0.45,S.still); const late=sst(S.maxT-1.3,S.maxT-0.3,t0), dg=Math.exp(-H*(0.05+(lies?3.2:0.4)*sst(0.05,0.6,S.slow)+(5+22*late)*late*late+34*sl2)), brk=S.touch>0&&sp>0.05?S.br*H/sp:0, dgw=Math.exp(-H*(0.25+(lies?5:0.8)*sst(0.05,0.6,S.slow)+(6+22*late)*late*late+34*sl2+(S.touch>0?S.br*0.30:0))), dgF=Math.exp(-H*(0.05+(5+22*late)*late*late)), dgwF=Math.exp(-H*(0.25+(6+22*late)*late*late));   /* (dgF, dgwF, 2026-12-27: an arm or a leg that rests on nothing, neither the dirt nor the bike, is not held up by the drag that brings him to rest: it falls (a leg stood straight up for seconds) */ const gc=S.gc, gn=S.gn; gn.fill(0);   /* (S.touch: a ball of his trunk or his knees was on the dirt in the last tick) */ let touch=0;
   for(let s=0;s<SUB;s++){
@@ -173,8 +176,8 @@ function tick(S){
     if(!odd) tq.fill(0);
     if(!odd) for(let j=0;j<NJT;j++){ const a=JA[j], b=JB[j], ka=a*4, kb=b*4; relq(q,ka,kb,O,0); const rx=O[0], ry=O[1], rz=O[2], rw=O[3], i0=j*4, T=S.tT, A=S.t0, n=NJT*4;
       let x=k0*A[i0], y=k0*A[i0+1], z=k0*A[i0+2], ww=k0*A[i0+3]; for(let e=0;e<3;e++){ const kk=e===0?k1:e===1?k2:k3; if(kk<=0) continue; const m=e*n+i0, sg=T[m]*A[i0]+T[m+1]*A[i0+1]+T[m+2]*A[i0+2]+T[m+3]*A[i0+3]<0?-kk:kk; x+=T[m]*sg; y+=T[m+1]*sg; z+=T[m+2]*sg; ww+=T[m+3]*sg; }
-      const l=1/(Math.sqrt(x*x+y*y+z*z+ww*ww)||1); x*=l; y*=l; z*=l; ww*=l; qmul(O,4,rx,ry,rz,rw,-x,-y,-z,ww); let k=O[7]<0?-2:2; k*=KSP[j]*tone; rot(q,ka,O[4]*k,O[5]*k,O[6]*k,8);
-      const c=KDP[j]*dmp*(0.6+0.4*tone), a3=a*3, b3=b*3, tx=O[8]+c*(w[b3]-w[a3]), ty=O[9]+c*(w[b3+1]-w[a3+1]), tz=O[10]+c*(w[b3+2]-w[a3+2]); tq[a3]+=tx; tq[a3+1]+=ty; tq[a3+2]+=tz; tq[b3]-=tx; tq[b3+1]-=ty; tq[b3+2]-=tz; }
+      const l=1/(Math.sqrt(x*x+y*y+z*z+ww*ww)||1); x*=l; y*=l; z*=l; ww*=l; qmul(O,4,rx,ry,rz,rw,-x,-y,-z,ww); const tj=j===1?Math.max(tone,nt):tone; let k=O[7]<0?-2:2; k*=KSP[j]*tj; rot(q,ka,O[4]*k,O[5]*k,O[6]*k,8);
+      const c=KDP[j]*dmp*(0.6+0.4*tj), a3=a*3, b3=b*3, tx=O[8]+c*(w[b3]-w[a3]), ty=O[9]+c*(w[b3+1]-w[a3+1]), tz=O[10]+c*(w[b3+2]-w[a3+2]); tq[a3]+=tx; tq[a3+1]+=ty; tq[a3+2]+=tz; tq[b3]-=tx; tq[b3+1]-=ty; tq[b3+2]-=tz; }
     const kk=t>=K.t0&&t<K.t1?H/(K.t1-K.t0):0;
     for(let b=0;b<NB;b++){ const i=b*3, k=b*4, m=b*6;
       /* the inertia as the part is turned now */
@@ -225,13 +228,13 @@ function tick(S){
       const L=pen/wAt(S,b,nx,ny,nzz,rx,ry,rz); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); ln[i]=L; S.cr[i*3]=rx; S.cr[i*3+1]=ry; S.cr[i*3+2]=rz;
       /* where the touching point was before this step: it stays there while the grip can hold it */
       { const q0=-q[b*4], q1=-q[b*4+1], q2=-q[b*4+2], q3=q[b*4+3], tx=2*(q1*rz-q2*ry), ty=2*(q2*rx-q0*rz), tz=2*(q0*ry-q1*rx), lx=rx+q3*tx+q1*tz-q2*ty, ly=ry+q3*ty+q2*tx-q0*tz, lz=rz+q3*tz+q0*ty-q1*tx; rot(pq,b*4,lx,ly,lz,0);
-        let dx=p[b3]+rx-pp[b3]-O[0], dy=p[b3+1]+ry-pp[b3+1]-O[1], dz=p[b3+2]+rz-pp[b3+2]-O[2]; const dn=dx*nx+dy*ny+dz*nzz; dx-=dn*nx; dy-=dn*ny; dz-=dn*nzz; const d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>1e-8){ dx/=d; dy/=d; dz/=d; const Lt=d/wAt(S,b,dx,dy,dz,rx,ry,rz); if(Lt<L*S.mu*SMU[i]*1.15) push(S,b,-dx*Lt,-dy*Lt,-dz*Lt,rx,ry,rz); } } }
+        let dx=p[b3]+rx-pp[b3]-O[0], dy=p[b3+1]+ry-pp[b3+1]-O[1], dz=p[b3+2]+rz-pp[b3+2]-O[2]; const dn=dx*nx+dy*ny+dz*nzz; dx-=dn*nx; dy-=dn*ny; dz-=dn*nzz; const d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>1e-8){ dx/=d; dy/=d; dz/=d; const Lt=d/wAt(S,b,dx,dy,dz,rx,ry,rz); if(Lt<L*S.mu*SMU[i]*skim(i,d/H)*1.15) push(S,b,-dx*Lt,-dy*Lt,-dz*Lt,rx,ry,rz); } } }
     /* the speeds that came out of it */
     for(let b=0;b<NB;b++){ const i=b*3, k=b*4; v[i]=(p[i]-pp[i])/H; v[i+1]=(p[i+1]-pp[i+1])/H; v[i+2]=(p[i+2]-pp[i+2])/H; qmul(O,0,q[k],q[k+1],q[k+2],q[k+3],-pq[k],-pq[k+1],-pq[k+2],pq[k+3]); const f=(O[3]<0?-2:2)/H; w[i]=O[0]*f; w[i+1]=O[1]*f; w[i+2]=O[2]*f; }
     /* sliding friction and the little bounce of a hard hit */
     for(let i=0;i<NS;i++){ const L=ln[i]; if(!(L>0)) continue; const b=SBD[i], b3=b*3, g=i*6, nx=gp[g+3], ny=gp[g+4], nzz=gp[g+5], rx=S.cr[i*3], ry=S.cr[i*3+1], rz=S.cr[i*3+2];
       let vx=v[b3]+w[b3+1]*rz-w[b3+2]*ry, vy=v[b3+1]+w[b3+2]*rx-w[b3]*rz, vz=v[b3+2]+w[b3]*ry-w[b3+1]*rx; const vn=vx*nx+vy*ny+vz*nzz; vx-=vn*nx; vy-=vn*ny; vz-=vn*nzz; const vt=Math.sqrt(vx*vx+vy*vy+vz*vz); let ix=0, iy=0, iz=0;
-      if(vt>1e-5){ vx/=vt; vy/=vt; vz/=vt; const J=Math.min(S.mu*SMU[i]*L/H,vt/wAt(S,b,vx,vy,vz,rx,ry,rz)); ix-=vx*J; iy-=vy*J; iz-=vz*J; }
+      if(vt>1e-5){ vx/=vt; vy/=vt; vz/=vt; const J=Math.min(S.mu*SMU[i]*skim(i,vt)*L/H,vt/wAt(S,b,vx,vy,vz,rx,ry,rz)); ix-=vx*J; iy-=vy*J; iz-=vz*J; }
       { const v0=S.vn[i], e=v0<-1.2?(i<2?0.22:0.08):0, dv=Math.min(-e*v0,1.4)-vn; if(dv>0||vn>0.0){ const J=dv/wAt(S,b,nx,ny,nzz,rx,ry,rz); ix+=nx*J; iy+=ny*J; iz+=nzz*J; } if(v0<-0.9&&t-S.lastHit[i]>0.12){ S.log.push({t:t,part:BALLS[i][6],i:i,v:-v0,x:p[b3]+rx,z:p[b3+2]+rz}); } if(v0<-0.3) S.lastHit[i]=t; }
       v[b3]+=ix*IMS[b]; v[b3+1]+=iy*IMS[b]; v[b3+2]+=iz*IMS[b]; { const m=b*6, tx=ry*iz-rz*iy, ty=rz*ix-rx*iz, tz=rx*iy-ry*ix; w[b3]+=Iw[m]*tx+Iw[m+1]*ty+Iw[m+2]*tz; w[b3+1]+=Iw[m+1]*tx+Iw[m+3]*ty+Iw[m+4]*tz; w[b3+2]+=Iw[m+2]*tx+Iw[m+4]*ty+Iw[m+5]*tz; } }
     if(down&&S.first<0&&t>K.t0+0.04) for(let i=0;i<NS;i++) if(ln[i]>0&&(i<9||i===10||t>K.t1+0.05)){ S.first=t; break; }   /* (a boot that drags does not count while he is still on the bike) */
@@ -243,14 +246,18 @@ function tick(S){
   write(S);
   if(S.calm>=9||S.t>=S.maxT-DT*0.5){ S.done=true; S.rest=S.t; }
 }
-/* the turn in the air (above): his trunk's turn now (pelvis and chest) about the horizontal axis n it tilts about, his back's way up u, the time until he meets the dirt (his middle comes down to 0.55 m over it: his hands or a shoulder are there first): the angle ph about n (-PI .. PI) that brings u's height to
-   the aim then; the whole body's turn is changed by a little of what that asks (a turn of all of him about his middle: what he does with his arms and legs) */
-function aim(S,cx,cy,cz,my){ const E=S.env, p=S.p, v=S.v, w=S.w, q=S.q, m0=MASS[PEL], m1=MASS[CHE], ox=(w[0]*m0+w[3]*m1)/(m0+m1), oz=(w[2]*m0+w[5]*m1)/(m0+m1); let nx=ox, nz=oz, l=Math.hypot(nx,nz);
-  if(l<0.4){ const d=E.kick.dw, k=Math.hypot(d[0],d[2]); if(k<1e-3) return; nx=d[0]/k; nz=d[2]/k; l=ox*nx+oz*nz; } else { nx/=l; nz/=l; }
+/* the turn in the air (above). His back's way up u leans d from upright towards the side its foot on the dirt shows; n, level and square to that, is the axis he leans further about (l: how fast his trunk, pelvis and chest, turns about it now). The time until he
+   meets the dirt (his middle comes down to 0.55 m over it: his hands or a shoulder are there first); the lean then that the aim asks for: A (acos aimY); so he turns A - d more (or, turning so hard that he cannot stop in time, all the way round: 2 PI - A - d).
+   The whole body's turn about n is changed by a little of what that asks, and a fast twist about his own length is calmed (a thrown man spreads his arms and legs: he does not spin like a top) */
+function aim(S,cx,cy,cz,my){ const E=S.env, p=S.p, w=S.w, q=S.q, m0=MASS[PEL], m1=MASS[CHE], ox=(w[0]*m0+w[3]*m1)/(m0+m1), oy=(w[1]*m0+w[4]*m1)/(m0+m1), oz=(w[2]*m0+w[5]*m1)/(m0+m1);
   E.dirt(cx,cz,S.dd); const h=cy-S.dd[0]-0.55, tr=(my+Math.sqrt(Math.max(0,my*my+2*G*Math.max(0,h))))/G; if(tr<0.10) return;
-  rot(q,4,0,1,0,0); const ux=O[0], uy=O[1], uz=O[2], b=nz*ux-nx*uz, R=Math.max(1e-3,Math.hypot(uy,b)), d=Math.atan2(b,uy), e=Math.acos(clamp(E.aimY/R,-1,1)); let ph=d+e; if(ph<0) ph+=2*PI; { let p2=d-e; while(p2<0) p2+=2*PI; if(p2<ph) ph=p2; } if(ph>PI) ph-=2*PI;
-  const dl=clamp(clamp(ph/tr,-2,7)-l,-14*DT,14*DT), ax=nx*dl, az=nz*dl; S.aimN+=dl;
-  for(let b2=0;b2<NB;b2++){ const i=b2*3, ry=p[i+1]-cy; v[i]+=-az*ry; v[i+1]+=az*(p[i]-cx)-ax*(p[i+2]-cz); v[i+2]+=ax*ry; w[i]+=ax; w[i+2]+=az; } }
+  rot(q,4,0,1,0,0); const ux=O[0], uy=O[1], uz=O[2], hl=Math.hypot(ux,uz); let nx, nz;
+  if(hl>0.2){ nx=uz/hl; nz=-ux/hl; } else { const d=E.kick.dw, k=Math.hypot(d[0],d[2]); if(k<1e-3) return; nx=d[0]/k; nz=d[2]/k; if(nz*ux-nx*uz>0){ nx=-nx; nz=-nz; } }
+  const l=ox*nx+oz*nz, d=Math.atan2(hl,uy), A=Math.acos(clamp(E.aimY,-1,1)), p1=A-d, p2=2*PI-A-d, ph=Math.abs(p1/tr-l)>8.4*tr&&Math.abs(p2/tr-l)<Math.abs(p1/tr-l)?p2:p1;
+  const dl=clamp(clamp(ph/tr,-2,7)-l,-14*DT,14*DT), tw=ox*ux+oy*uy+oz*uz, dt=clamp(clamp(tw,-3,3)-tw,-20*DT,20*DT); S.aimN+=dl;
+  spin(S,cx,cy,cz,nx*dl+ux*dt,uy*dt,nz*dl+uz*dt); }
+/* a turn (ax, ay, az rad/s more) of all of him about his middle */
+function spin(S,cx,cy,cz,ax,ay,az){ const p=S.p, v=S.v, w=S.w; for(let b=0;b<NB;b++){ const i=b*3, rx=p[i]-cx, ry=p[i+1]-cy, rz=p[i+2]-cz; v[i]+=ay*rz-az*ry; v[i+1]+=az*rx-ax*rz; v[i+2]+=ax*ry-ay*rx; w[i]+=ax; w[i+1]+=ay; w[i+2]+=az; } }
 function fit(T,x,y,z,k,a,b,dirt,d,lo){ for(let e=0;e<2;e++){ const n=k+e*3, h=dirt(T[n],T[n+2],d)+lo-T[n+1]; if(h>0){ T[n+1]+=h; if(!e) T[n+4]+=h*0.5; } }   /* (never under the dirt) */
   for(let e=0;e<2;e++){ const n=k+e*3, l=e?b:a; let dx=T[n]-x, dy=T[n+1]-y, dz=T[n+2]-z; if(!e){ T[k+3]-=T[k]; T[k+4]-=T[k+1]; T[k+5]-=T[k+2]; } const f=l/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1); x+=dx*f; y+=dy*f; z+=dz*f; T[n]=x; T[n+1]=y; T[n+2]=z; if(!e){ T[k+3]+=x; T[k+4]+=y; T[k+5]+=z; } } }
 /* the drawn joints of this moment into the table */
