@@ -91,8 +91,8 @@ export function nearMesh(parent,attrs,NR){
   let cnt=0;
   me.onBeforeRender=(r,sc,cam)=>{
     for(const k of SYNC) if(oU[k]&&U[k]!==oU[k]) U[k]=oU[k]; U.uMs.value=oU.uMs.value;
-    const on=!!(tex.userData&&tex.userData.ok); if(!on){ g.instanceCount=0; return; }
-    me.userData.range(r,cam,RG); parent.material.uniforms.uNear.value=RG.y-0.5; parent.material.uniforms.uFd.value.set(RG.y,RG.z);
+    const on=!!(tex.userData&&tex.userData.ok); if(!on){ g.instanceCount=0; parent.material.uniforms.uFn.value=0; return; }
+    me.userData.range(r,cam,RG); parent.material.uniforms.uFn.value=RG.y+2;
     const cp=cam.position, e=cam.matrixWorld.elements, fx=-e[8], fz=-e[10], R2=(RG.z+0.5)*(RG.z+0.5); let c=0;
     for(let i=0;i<n&&c<cap;i++){ if(!sV[i]) continue; const o=i*4, dx=sP[o]-cp.x, dz=sP[o+2]-cp.z, d2=dx*dx+dz*dz; if(d2>R2||d2<9||dx*fx+dz*fz<-3) continue;   /* (behind the lens: not drawn) */
       ga[c*4]=sP[o]; ga[c*4+1]=sP[o+1]; ga[c*4+2]=sP[o+2]; ga[c*4+3]=sP[o+3]; gd[c*4]=sD[o]; gd[c*4+1]=sD[o+1]; gd[c*4+2]=sD[o+2]; gd[c*4+3]=sD[o+3]; c++; }

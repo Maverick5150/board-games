@@ -7,8 +7,10 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,vnoise,rngf} from "./r3d-util.js";
 import {photo} from "./r3d-outdoor.js";
-import {nearMesh} from "./r3d-people-fine.js";   /* everybody nearer than 19 m: the finer sheet (r3d-people-fine.js) */
+import {nearMesh,nearAssign} from "./r3d-people-near.js";
+import {nearMesh as fineMesh} from "./r3d-people-fine.js";   /* my own finer sheet (r3d-people-fine.js): used instead of the above when MXWar.fineCrowd is set */   /* (the sheet for everybody nearer than about 18 m: one more mesh, a child of this one) */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
+try{ if(GL.location&&/[?&]fine=1/.test(GL.location.search)) MXG.fineCrowd=1; }catch(e){}   /* (?fine=1: my finer sheet instead of the other team's near sheet) */
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
 export function setFor(look){
@@ -40,7 +42,7 @@ export function refine(P,ctx){
   /* 4. looks: a loose spread round the way they were turned, the ones in a group turn to each other now and then */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; p[3]+=(R()-0.5)*0.5; let best=null, bd=1.5; near(p,1.5,(q,j)=>{ if(j===i||drop[j]) return; const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<bd){ bd=d; best=q; } }); if(best&&R()<0.34) p[3]=Math.atan2(best[2]-p[2],best[0]-p[0])+(R()-0.5)*0.5; }
   /* 5. the finer sheet's ten people (the last NS of them sit in folding chairs, as the ones that sit in the far sheet do): the nearer two neighbours stand, the less likely they are the same man (the whole part before the point is who, the rest is his chance) */
-  { const NR=A.sets[A.setName||"modern"].near; if(NR){ const NN=NR.n, NS=NR.sit||0, cost=new Float32Array(NN), asg=new Int16Array(n).fill(-1);
+  { const NR=MXG.fineCrowd&&A.sets[A.setName||"modern"].near; if(NR){ const NN=NR.n, NS=NR.sit||0, cost=new Float32Array(NN), asg=new Int16Array(n).fill(-1);
     for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], sits=!!(pl[p[4]]&&pl[p[4]].sit), lo=sits&&NS?NN-NS:0, hi=sits&&NS?NN:NN-NS; cost.fill(0); near(p,6.6,(q,j)=>{ if(j>=i||drop[j]||asg[j]<0) return; const dx=q[0]-p[0], dz=q[2]-p[2]; cost[asg[j]]+=1/(0.5+dx*dx+dz*dz); });
       let b=lo, bc=1e9; for(let k=lo;k<hi;k++){ const c=cost[k]+R()*0.02; if(c<bc){ bc=c; b=k; } } asg[i]=b; p[5]=b+Math.min(0.999,p[5]%1); } } }
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
@@ -70,8 +72,8 @@ void main(){
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform vec4 uAt; uniform float uFlash; uniform float uNear; uniform float uHd[96];
-attribute vec4 aP; attribute vec4 aD; attribute float aV; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying float vD;
+const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform vec4 uAt; uniform float uFlash; uniform float uHd[96]; uniform float uNr; uniform float uFn; uniform vec2 uFd;
+attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aN; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
@@ -104,7 +106,7 @@ void main(){
   if(vw>2.5&&pose==3.0&&r5>0.4) pose=2.0;
   float flip=(vw>0.5&&vw<2.5)?(sa>0.0?uMir:1.0-uMir):step(0.5,r4);
   float col=mod(id,3.0)*16.0+pose*4.0+vw, row=floor(id/3.0);
-  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(max(1.7,uNear),d);
+  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(max(1.7,min(projectionMatrix[1][1]*uFd.x*1.1/uFd.y,12.0)),d)*step(uFn,d)*(uNr>0.5?(aN.x<-0.5?step(10.0,d):step(uNr*(0.86+0.28*fract(r*17.7)),d)):1.0);   /* (whoever the near sheet draws is not drawn here) */
   float hop=(pose==3.0)?abs(sin(uT*(5.8+r2*1.6)+r3*40.0))*0.05:(pose==1.0?0.0:0.0), sway=sin(uT*(0.35+0.5*r2)+r3*30.0)*0.014*(1.0-0.6*step(1.0,pose));
   vec3 upv=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el));
   vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1+sway)+upv*(position.y*2.2*(0.93+0.13*r5)+hop))*k;
@@ -119,17 +121,28 @@ void main(){
   #include <fog_vertex>
 }`;
 const CARDM={fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor};
-const MSC=new WeakMap();
+const MSC=new WeakMap(), V2=new THREE.Vector2();
 function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const a=r.getContext().getContextAttributes(); v=a&&a.antialias&&r.getContext().getParameter(0x80A9)>1?1:0; }catch(e){} MSC.set(r,v); } return v; }
 
 /* tier: "lo" | "hi"; attrs: {aP, aD, aV}; extra: uniforms of r3d-outdoor (uSpot, uLead, uT, uSd, uSh, uSn, uK); flash: 0..1 (the night) */
 export function peopleMesh(tier,attrs,n,extra,flash){
   const A=MXG.CrowdAtlas, S=A.sets[A.setName||"modern"], T=S[tier], pl=S.people, rows=Math.ceil(pl.length/A.per), hd=new Float32Array(96);
   for(let i=0;i<pl.length&&i<96;i++) hd[i]=pl[i].h*0.945/2.2;
-  const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,3,-1,1,-1,3,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6]);   /* (the shadow is one big triangle over the square, the fragment shader cuts its round shape: one triangle a person less, which the fine sheet's cards are paid for with) */
-  for(const k in attrs) g.setAttribute(k,attrs[k]); g.instanceCount=n;
+  const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,1,-1,1,1,1,1,-1,1,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  /* what the lens sees is packed every picture (nobody behind the lens or far to the side, nobody hidden): fewer triangles than one card for each of the thousands along the track; nothing is allocated */
+  const sP=attrs.aP.array, sD=attrs.aD.array, sV=attrs.aV.array, an=MXG.fineCrowd?null:nearAssign(attrs,n,pl,A.setName);
+  const kP=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4), kD=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4), kV=new THREE.InstancedBufferAttribute(new Uint8Array(n),1), kN=an?new THREE.InstancedBufferAttribute(new Float32Array(n*2),2):null;
+  [kP,kD,kV].forEach(b=>b.setUsage(THREE.DynamicDrawUsage)); if(kN) kN.setUsage(THREE.DynamicDrawUsage); const kN2=kN?kN.array:null;
+  g.setAttribute("aP",kP); g.setAttribute("aD",kD); g.setAttribute("aV",kV); if(kN) g.setAttribute("aN",kN); g.instanceCount=n; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
+  const upd=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; };
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
-    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uNear:{value:0},uFd:{value:new THREE.Vector2(15,19)},uHd:{value:hd}},extra||{});
+    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uHd:{value:hd},uNr:{value:0},uFn:{value:0},uFd:{value:new THREE.Vector2(540,1.6*T.ch)}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
-  let nm=null; if(S.near&&attrs.aV&&attrs.aV.array){ nm=nearMesh(me,attrs,S.near); me.add(nm); }   /* (the people nearer than 19 m: the finer sheet, one more draw call) */
-  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; if(nm&&nm.material.uniforms.map.value.userData.ok){ const o=nm.material.uniforms.uRng.value; nm.userData.range(r,cam,o); U.uNear.value=o.y-0.5; U.uFd.value.set(o.y,o.z); } else U.uNear.value=0; }; return me; }
+  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y;
+    const e=cam.matrixWorld.elements, cx=e[12], cy=e[13], cz=e[14], fx=-e[8], fy=-e[9], fz=-e[10], rx=e[0], ry=e[1], rz=e[2], xs=1.12/Math.max(0.2,cam.projectionMatrix.elements[0]), pP=kP.array, pD=kD.array, pV=kV.array; let c=0;
+    for(let i=0;i<n;i++){ if(sV[i]<1) continue; const o=i*4, dx=sP[o]-cx, dy=sP[o+1]-cy, dz=sP[o+2]-cz, dep=dx*fx+dy*fy+dz*fz; if(dep<-3) continue; const lat=dx*rx+dy*ry+dz*rz; if((lat<0?-lat:lat)>(dep+4)*xs+2.5) continue;
+      const q=c*4; pP[q]=sP[o]; pP[q+1]=sP[o+1]; pP[q+2]=sP[o+2]; pP[q+3]=sP[o+3]; pD[q]=sD[o]; pD[q+1]=sD[o+1]; pD[q+2]=sD[o+2]; pD[q+3]=sD[o+3]; pV[c]=1; if(an){ kN2[c*2]=an[i*2]; kN2[c*2+1]=an[i*2+1]; } c++; }
+    g.instanceCount=c; if(c){ upd(kP,c); upd(kD,c); upd(kV,c); if(an) upd(kN,c); } };   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */
+  const nm=MXG.fineCrowd?(S.near&&attrs.aV&&attrs.aV.array?fineMesh(me,attrs,S.near):null):nearMesh(me,attrs,n,pl,A.setName,an); if(nm) me.add(nm);   /* (MXWar.fineCrowd: my finer sheet instead of the other one; one near mesh either way) */
+  me.userData.crowd={n:n,places:sP,near:an};   /* (for the tests) */
+  return me; }
