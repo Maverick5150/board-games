@@ -655,6 +655,7 @@
   .mx-rv__b.is-me{box-shadow:inset 0 0 0 1.5px var(--gold-200); background:linear-gradient(90deg,rgba(231,202,144,.18),var(--ink-3))}
   .mx-rv__who{display:flex; flex-wrap:wrap; align-items:center; gap:.15rem .4rem; min-width:0; font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui)}
   .mx-rv__who .mx-pl{font-size:var(--fs-xs)}
+  html[data-tv] .mx-rv__who .mx-rv__m .mx-pl{font-size:1.25rem}   /* (audit: 14 px on the TV) */
   .mx-rv__who i{font-style:normal; font-weight:var(--fw-ui); color:var(--text-2); font-size:var(--fs-sm)}
   .mx-rv__m{display:inline-flex; align-items:center; gap:.4rem; min-width:0; max-width:100%}
   .mx-rv__m > span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
@@ -861,7 +862,7 @@
   html[data-tv] .mx-cal__c span{display:inline; margin-left:.5rem}
   html[data-tv] .mx-st{gap:.12rem}
   html[data-tv] .mx-st li{padding:.12rem .5rem}
-  html[data-tv] .mx-st .mx-out{display:block; margin:0; font-size:var(--fs-xs); line-height:1.15; opacity:.85}   /* (audit: "out, back at round 3" was 11 px and the name beside it was cut to one letter) */
+  html[data-tv] .mx-st li{flex-wrap:wrap} html[data-tv] .mx-st .mx-out{order:5; flex:0 0 100%; margin:0; padding-left:2.2rem; font-size:var(--fs-xs); line-height:1.15; opacity:.85}   /* (audit: "out, back at round 3" was 11 px and the name beside it was cut to one letter) */
   html[data-tv] .mx-next{padding:.875rem 1rem}
   html[data-tv] .mx-next__t{font-size:var(--fs-xl)}
   html[data-tv] .mx-next__acts{gap:1.5rem}
