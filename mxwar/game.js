@@ -418,7 +418,7 @@ function drawSeasonCard(){
 function drawOne(){
   var w=$("oneSeg"), c=$("roundCard"), O=MX.OneRace, id=cfg.sid; if(!w||!O) return;
   Array.prototype.forEach.call(w.children,function(b){ b.setAttribute("aria-pressed",String((b.getAttribute("data-one")==="1")===!!cfg.one)); });
-  c.hidden=!cfg.one; if(!cfg.one){ syncStart(); return; }
+  c.hidden=!cfg.one; if(c.parentNode&&c.parentNode.parentNode) c.parentNode.parentNode.classList.toggle("is-one",!!cfg.one); if(!cfg.one){ syncStart(); return; }
   loadSeason(id).then(function(D){ if(cfg.sid!==id||!cfg.one) return; var r=O.find(D,cfg.oneN); if(!r) return; cfg.oneN=r.n; var x=O.words(D,r); cfg.oneW=x.name;
     c.innerHTML='<span class="mx-scard__y">'+r.n+'</span><span class="mx-scard__n">'+esc(x.name)+'</span><span class="mx-scard__go">'+icon("chevron")+'Change race</span><span class="mx-scard__m">'+esc(x.sub)+"</span>"; c.setAttribute("aria-label","Race: "+x.name+". Change the race"); syncStart(); },function(){});
 }
