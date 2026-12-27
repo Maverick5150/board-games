@@ -114,7 +114,7 @@ export function create(host,hooks){
     /* (brief 84) is the leader, as he is drawn, on the race's real last lap? A timed race knows its number of laps only when its clock has run out (beat.js tm.Lf); lenLaps is the estimate it began with. null: not a race of the beat model */
     get finalLap(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4||!C) return null; if(tm.fmt&&tm.Lf==null) return false; const r=rs[leaderIdx()]; return !!r&&r.D>=MX.Course.lapStartD(C,tm.L); },
     get holdInfo(){ return holdInfo; }, get yellow(){ return yellow; }, get lapPlan(){ return lapPlan; }, get meSeats(){ return meSeats; }, rivalry:(a,b)=>rvOf&&rvOf[a<b?a+"|"+b:b+"|"+a]||0,
-    get W(){ return W; }, get H(){ return H; }, get safe(){ return safeGet(); },
+    get rev(){ return revOn; }, get W(){ return W; }, get H(){ return H; }, get safe(){ return safeGet(); },
     /* read-only views for the cameras' own needs: the per-rider state (lean, pitch, stance), the riders' and the particles' meshes (the replay
        draws copies of them from recorded frames), the flag, a finished race, a TV screen */
     get st(){ return RST; }, get R(){ return R; }, get FX(){ return FX; }, get flag(){ return flag; }, get finished(){ return finished; }, get tv(){ return tv(); },

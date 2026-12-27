@@ -227,11 +227,11 @@ function gateRevDrop(my,fn){   /* true = the drop waits for the revs and fn runs
   return true;
 }
 function annGateText(gs,people,watch){   /* the status line at the gate: it says what the button does (people: a person decides; watch: nobody of this phone races; else Auto) */
-  if(gs&&gs.stage==="board") return "The 30-second board is up. Tap again to drop the gate now.";
+  if(gs&&gs.stage==="board") return "The 30-second board is up. "+(onTV()?"Press OK again to drop the gate now.":"Tap again to drop the gate now.");
   if(gs&&gs.stage==="side") return "The board is sideways: the gate drops any moment.";
   if(gs&&gs.stage==="rev") return "The engines are revving: the gate drops!";
   if(gs&&gs.stage==="drop") return "The gate drops!";
-  return people?"Riders ready: drop the gate.":watch?"The show is opening: tap Start now to skip ahead.":"The show is opening (Auto): tap Start now to skip ahead.";
+  var tp=onTV()?"press OK":"tap Start now"; return people?"Riders ready: drop the gate.":watch?"The show is opening: "+tp+" to skip ahead.":"The show is opening (Auto): "+tp+" to skip ahead.";
 }
 function annGateStage(){ var g0=ui.gate&&ui.gate.d?ui.gate.d.state():null; return g0&&!g0.done&&!g0.cancelled?g0:null; }
 
@@ -1278,7 +1278,7 @@ function gateWait3D(){ return race3D()?Math.max(0,v3relT+GATE3D-Date.now()):0; }
 function holdUI(){
   var on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&hold3D());
   if(on!==document.body.classList.contains("mx-3dhold")) document.body.classList.toggle("mx-3dhold",on);
-  if(on){ var t=$("v3holdT"), w=ui.rc.phase==="gate"?"The riders roll up to the gate":"The 3D race is getting ready"; if(t&&t.textContent!==w) t.textContent=w; }
+  if(on){ var t=$("v3holdT"), w=ui.rc.phase==="gate"?"The riders roll up to the gate":"The 3D race is getting ready"; if(t&&t.textContent!==w) t.textContent=w; if(window.MXWar&&MXWar.GateHold){ var cl=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}; MXWar.GateHold.paint($("v3hold"),cl.venue||cl.city||"",cl.name||""); } }
 }
 function driveSoon(){ var my=gen; setTimeout(function(){ if(my===gen&&G&&!busy&&!setupShown()&&ui.view==="race") drive(); },0); }   /* (after the current task: never inside a render) */
 /* the GPU went away (a lost WebGL context) or the device is too slow at the lowest quality: the race goes on on the 2D track, from where the clock is */
@@ -2010,7 +2010,7 @@ function syncControls(){
   var t="";
   if(skipQ&&!rc.over) t="Skipping to the finish...";
   else if(rc.over) t="Checkered flag.";
-  else if(fl) t=ui.fly.info.kind==="camp"?"Over the campground, then to the gate. Tap to skip.":"Over the track, to the gate. Tap to skip.";
+  else if(fl) t=ui.fly.info.kind==="camp"?"Over the campground, then to the gate. "+(onTV()?"Press OK to skip.":"Tap to skip.")+"":"Over the track, to the gate. "+(onTV()?"Press OK to skip.":"Tap to skip.");
   else if(hold3D()&&!(gs&&gs.stage!=="open")) t=gate?"The riders roll up to the gate...":"The 3D race is getting ready: it goes on in a moment.";   /* (the 3D view loads or warms its shaders: the gate and the clock wait) */
   else if(rv) t=annGateText({stage:"rev"});
   else if(!hs.length) t=proc?annGateText(gs,false,true):G.humans.length?"You're not in this race: watch it, or skip to the finish.":"Watching the pros.";

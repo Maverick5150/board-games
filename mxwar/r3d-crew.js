@@ -8,6 +8,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
+import {gateFolk} from "./r3d-gatecrew.js";   /* the people at the gate (the audit of the start) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const HIP=0.93, KNEE=0.50, SHO=1.44, ELB=1.15, SHZ=0.215;
 const FARB=46, FLAGS={yellow:1,white:2,green:3,checkered:4,red:5,blue:6}, CAMERA=10, BOARD=11;
@@ -83,7 +84,8 @@ function posts(C,look,q,ground,avoid,exit){
     for(const far of [3.5,0]) for(const sd of [-from,from]) for(const [a,w] of l?[[0.4,3.3],[-0.4,3.5],[1.2,3.4],[2.2,3.4]]:[[-1.15,3.35],[-1.7,3.3],[-0.75,3.7],[-0.8,4.3],[-1.6,4.3],[-0.8,5.2],[-1.8,5.2]]){ if(b) break; const x=g.x+c*a-s*w*sd, z=g.z+s*a+c*w*sd; if(ground(x,z).in>-0.35||exit.near(x,z)<1.7||LE[0]&&Math.hypot(LE[0].x-x,LE[0].z-z)<far||far&&steep(ground,x,z)) continue; b={x,z,sd}; }
     if(b) add("usher",b.x,b.z,Math.atan2(m.z-b.z,m.x-b.x),{sd:b.sd}); }
   const KC={crew:["#ff6a12","#d8e020","#3a3d46","#22543a","#ff6a12","#7a1f24"],sec:["#d8e020","#d8e020","#e8e600"],med:["#c8342a","#c8342a","#e8e6e0"],photo:["#ff6a12","#1d2a4a","#3a3d46","#d8e020","#7a1f24","#e8e6e0","#22543a"]};
-  out.forEach((p,i)=>{ p.c=lin(p.k==="usher"?VEST[0]:p.k==="post"?VEST[i%3]:KC[p.k]?KC[p.k][(R()*KC[p.k].length)|0]:SHIRT[(R()*SHIRT.length)|0]); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; p.sk=(R()*45)|0; }); return out; }
+  try{ for(const d of gateFolk(C,Co,ground,steep)) add(d.k,d.x,d.z,d.th,{s:0,sd:d.sd,fc:d.fc}); }catch(e){}
+  out.forEach((p,i)=>{ p.c=lin(p.fc||(p.k==="usher"?VEST[0]:p.k==="post"?VEST[i%3]:KC[p.k]?KC[p.k][(R()*KC[p.k].length)|0]:SHIRT[(R()*SHIRT.length)|0])); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; p.sk=(R()*45)|0; }); return out; }
 /* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */
 const NAID=12, AIDC={m:lin("#ff6a12"),d:lin("#d9dbd6"),s:lin("#c8f018")};   /* (s: number 11, security in plain bright vests) */
 function aidPose(p,col,x,y,z,h,v,g,since,act,ph,t){ p.x=x; p.y=y; p.z=z; p.th=h; p.c=AIDC[col]||AIDC.m; p.tr=0; p.side=0; p.ph=ph; p.v=v; p.gait=g*(v>2.5?2.7:3.9); p.item=0; p.fl=0; p.hp=-0.2; const s=Math.sin(p.gait)*Math.min(1,v/2), a=Math.sin(t*2.3+ph), b=Math.sin(t*1.7+2*ph), w=sstep(0,0.6,since), run=clamp((v-1.2)/3,0,1);
