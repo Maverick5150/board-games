@@ -116,7 +116,7 @@ export function stadium(C,look,q,root,ctx){
   const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?3:6,k:nCards>1?1.5:1.12,cards:nCards>1},{pr:PR.up,sub:lo?4:8,k:1.05,cards:false}];   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
   const CR=crowdState({gain:lo?0.50:0.72,gainC:lo?0.60:0.86,far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
   { const cr=crowdRows({ring:ring,LV:LV,segs:segs,bands:bands,light:lightAt,U:CR}); if(EX) cr.geometry=open(cr.geometry); root.add(cr); }
-  for(let k=0;k<Math.min(2,nCards);k++) root.add(seatCards({ring:ring,LV:LV,segs:segs,pr:bands[k].pr,band:k,light:lightAt,U:CR,hi:q.rank>=2,skip:EX?(x,z)=>atMouth(x,z,4.7,3.05):null}));
+  for(let k=0;k<Math.min(2,nCards);k++) root.add(seatCards({year:look.year,ring:ring,LV:LV,segs:segs,pr:bands[k].pr,band:k,light:lightAt,U:CR,hi:q.rank>=2,skip:EX?(x,z)=>atMouth(x,z,4.7,3.05):null}));
   /* ---- the structure: dark concrete, rails, the concourse, the cantilever, the roof edge, the back, the wall's padded cap (vertex colours, unlit, fogged): one mesh ---- */
   const MS=Mesher(), flat=(rgb)=>(t,r,Uu,o)=>{ o.r=rgb[0]; o.g=rgb[1]; o.b=rgb[2]; };
   const conc=lin("#1d1c24"), concL=lin("#34333c"), dark=lin("#0b0b11"), navy=lin("#141b38"), steel=lin("#2a2c36");

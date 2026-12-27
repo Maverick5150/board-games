@@ -67,6 +67,10 @@ export function crowdState(o){
 
 /* ---------------- 1. one card for every seat ---------------- */
 const pickI=(L,R,a,b)=>{ let s=0; for(let i=a;i<b;i++) s+=L[i][3]; let x=R()*s; for(let i=a;i<b;i++){ x-=L[i][3]; if(x<=0) return i; } return a; };
+/* (number 30 E: what people wore: the shirt colours, by their index in PAL.shirt, weigh differently in each age: the seventies in rust, mustard, brown, tan and denim; the nineties in loud and light colours, white and bright blue; today dark, grey and black with the team colours) */
+const ERA=[[.25,.3,.3,.5,.5,1,1,1.4,.8,1.2,1.4,.6,1.2,3,3,3,3,.5,.2,.2],[.6,.7,.8,1,1.5,2,2,1.5,1,1.5,1.6,1,.8,2,1.5,.6,.5,2,2.5,2.5],[2.2,2,1.4,1.4,.9,.7,.6,1.1,1,1,1,1,1,.5,.5,.5,.5,.5,.5,.5]];
+const eraOf=y=>y<1985?0:y<2005?1:2;
+const pickE=(L,R,a,b,E)=>{ if(!E) return pickI(L,R,a,b); let s=0; for(let i=a;i<b;i++) s+=L[i][3]*E[i]; let x=R()*s; for(let i=a;i<b;i++){ x-=L[i][3]*E[i]; if(x<=0) return i; } return a; };
 /* o: {ring, LV, segs, pr: [d0, y0, d1, y1] (the slope), band, light(band, t, ringFrac, len) -> [base, pool], U, hi} */
 const SIX=6;
 export function seatCards(o){
@@ -82,7 +86,7 @@ export function seatCards(o){
         /* who: never the same as his neighbour or the one in front of him; a child one time in fourteen */
         const fr=front?front[Math.min(front.length-1,line.length)]:-1; let id=0; for(let k=0;k<6;k++){ id=R()<0.07?PPL.kid[(R()*2)|0]:(R()*14)|0; if(id!==prev&&id!==fr) break; } prev=id; line.push(id);
         if(grp>0) grp--; else { col=-1; if(R()<0.07){ grp=1+((R()*4)|0); col=[7,9,5,0,3,2,10,7,13,14][(R()*10)|0]; } }   /* friends who came in the same colour */
-        const sh=col>=0?col:pickI(PAL.shirt,R,0,PAL.shirt.length), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(o.band,t,rf,L.len);
+        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(o.band,t,rf,L.len);
         if(o.skip&&o.skip(x,z)) continue;   /* (number 13: the mouth of the riders' tunnel) */
         const P=PS[Math.min(SIX-1,rf*SIX|0)], D=DS[Math.min(SIX-1,rf*SIX|0)]; P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
     front=line; }
