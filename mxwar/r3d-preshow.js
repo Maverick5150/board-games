@@ -38,9 +38,10 @@ export function createPreshow(o){
     return T; }
   /* the people: from the floor in front of the gate, a lens looks sideways and up into the stands, then across to the other side */
   function planCrowd(sp){
-    const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14, stad=V.C&&V.C.kind==="stadium", d=stad?30:44, hh=stad?9:5;
-    return [ take(0.55,ground(at(G,F,6,-(gw*0.5+3),1.3),0.5),ground(at(G,F,9,-(gw*0.5+2),1.5),0.5),at(G,F,14,-d,hh),at(G,F,20,-d,hh+1),46,38,"crowdL"),
-             take(0.45,ground(at(G,F,5,(gw*0.5+3),1.3),0.5),ground(at(G,F,2,(gw*0.5+2),1.5),0.5),at(G,F,-4,d,hh),at(G,F,-10,d,hh+1),46,38,"crowdR") ]; }
+    const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14, stad=V.C&&V.C.kind==="stadium", d=stad?20:24;
+    /* the lens stands at the lane's edge and looks sideways into the lower tier, 15 to 25 m away, at the people's faces, and pans slowly along them */
+    return [ take(0.55,ground(at(G,F,4,-(gw*0.5+2),1.5),0.5),ground(at(G,F,8,-(gw*0.5+2),1.5),0.5),at(G,F,-4,-d,3.2),at(G,F,12,-d,3.4),40,36,"crowdL"),
+             take(0.45,ground(at(G,F,8,(gw*0.5+2),1.5),0.5),ground(at(G,F,4,(gw*0.5+2),1.5),0.5),at(G,F,12,d,3.2),at(G,F,-4,d,3.4),40,36,"crowdR") ]; }
   function planGate(sp){
     const g=V.gate, F=fwdOf(), G={x:g.x,y:g.y||0,z:g.z}, gw=g.gw||14;
     if((sp.v|0)===1) return [ take(1,ground(at(G,F,6.5,gw*0.45,0.75),0.5),ground(at(G,F,6.0,-gw*0.1,0.85),0.5),at(G,F,0,gw*0.2,1.0),at(G,F,0,-gw*0.2,1.0),44,38,"low") ];   /* (the second gate shot: from the right, low and close) */

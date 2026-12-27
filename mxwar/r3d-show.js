@@ -98,12 +98,14 @@ export function createShow(o){
     const PL=[]; for(const d of [-2,0,2]) PL.push(roadPt(d,0,1.1,new V3()));   /* (the line itself: how far the lens is from it) */
     const P2=[], W2=[]; for(const d of [-6,-3,0,3]) for(const lt of [-2,0,2]){ P2.push(roadPt(d,lt,1.1,new V3())); W2.push(d===0?2.2:1); }
     const o1={}, o2={}, lx=f.x, lz=f.z, ly=f.y||0, onLine=a=>K.frame(C,K.wrap(C,a),tA);
+    /* the flagman's tower must not stand between the lens and the line (the winner crosses there): a lens whose sight line passes within 4 m of it, or that stands beside it, is bad */
+    const FA=V.world&&V.world.fin&&V.world.fin.flagAt, LP=roadPt(0,0,1.1,new V3()), blocked=q=>{ if(!FA) return 0; const dx=LP.x-q.x, dz=LP.z-q.z, L2=dx*dx+dz*dz||1; let u=((FA.x-q.x)*dx+(FA.z-q.z)*dz)/L2; u=Math.max(0,Math.min(1,u)); const d=Math.hypot(q.x+dx*u-FA.x,q.z+dz*u-FA.z); return d<4?6:d<7?2:0; };
     /* the action lens: beyond the line, beside the lane, low: the pair grows out of the road and sweeps past the line */
-    yield* findLens(onLine,[4,7,10],[4.5,6.5,9],[1.5,2.0,2.8],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-2.0)-0.05*Math.abs(of-6.5)-0.04*Math.abs(a-7)-0.05*near(q,PL)-taboo(sp,q),o1); if(!o1.best) return false;
+    yield* findLens(onLine,[4,7,10],[4.5,6.5,9],[1.5,2.0,2.8],P1,W1,(q,a,of,h)=>-0.10*Math.abs(h-2.0)-0.05*Math.abs(of-6.5)-0.04*Math.abs(a-7)-0.05*near(q,PL)-taboo(sp,q)-blocked(q),o1); if(!o1.best) return false;
     /* the high side lens: level with the line, seen from over the lane: who was ahead */
-    yield* findLens(onLine,[-9,-6,-3,3,6,9],[6,8,11,14],[2.4,3.4,4.6,6.5],P2,W2,(q,a,of,h,sd)=>-0.03*Math.abs(Math.abs(a)-5)-0.06*Math.abs(of-9)-0.05*Math.abs(h-3.6)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)-taboo(sp,q)+(sd!==o1.best.sd?0.4:0),o2);
+    yield* findLens(onLine,[-9,-6,-3,3,6,9],[6,8,11,14],[2.4,3.4,4.6,6.5],P2,W2,(q,a,of,h,sd)=>-0.03*Math.abs(Math.abs(a)-5)-0.06*Math.abs(of-9)-0.05*Math.abs(h-3.6)-(Math.hypot(q.x-o1.best.x,q.z-o1.best.z)<7?3:0)-taboo(sp,q)-blocked(q)+(sd!==o1.best.sd?0.4:0),o2);
     const slow=clamp(sp.slow>0?sp.slow:0.3,0.12,1), lo=sp.t0!=null?sp.t0:0, hi=sp.t1!=null?sp.t1:1e12, P=[];
-    P.push({from:Math.max(lo,tm-3000),to:Math.min(hi,tm+1500),sa:tm/1000-1.0,sb:tm/1000+0.7,slow:slow,eye:o1.best,subj:subj,lx:lx,lz:lz,ly:ly,line:2.6,fmin:7,fmax:44,pan:0.10,name:"action"});
+    P.push({from:Math.max(lo,tm-1900),to:Math.min(hi,tm+1500),sa:tm/1000-1.0,sb:tm/1000+0.7,slow:slow,eye:o1.best,subj:subj,lx:lx,lz:lz,ly:ly,line:2.6,fmin:7,fmax:44,pan:0.10,name:"action"});
     if(o2.best) P.push({from:Math.max(lo,tm-2600),to:Math.min(hi,tm+1100),sa:tm/1000-0.9,sb:tm/1000+0.5,slow:Math.max(0.12,slow*0.8),eye:o2.best,subj:subj,lx:lx,lz:lz,ly:ly,line:3.4,fmin:9,fmax:46,pan:0.14,name:"side"});
     return P.filter(p=>p.to>p.from+500); }
 
