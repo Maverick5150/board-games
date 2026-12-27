@@ -181,11 +181,11 @@ export function panoMesh(G,V,key,hor,opt){ const R=2000, cv=paintPano(V,key,Obje
 export function patch(x,z,key,V,far){ const L=landOf(V,key), g=L.g, s=hashS(key)%97*3.7;
   const a=fbm(x/310+s,z/310+3,4), b=fbm(x/115+s*0.5,z/115+11,4), c=fbm(x/46+7,z/46+s,3), t=vnoise(x/21+s,z/21+5);
   /* dry <-> green: large soft drifts (irrigated lots, north slopes and low ground stay green; ridges and south slopes go to straw) */
-  const dry=clamp((0.55-g)*1.2+(a-0.5)*3.4+(b-0.5)*1.7,-0.7,0.7), kd=sstep(-0.1,0.55,dry), kg=sstep(0.1,-0.55,dry);
-  const tan=[1.28,1.04,0.66], grn=[0.78,1.12,0.80], dk=[0.80,0.78,0.74];
+  const dry=clamp((0.55-g)*1.2+(a-0.5)*3.4+(b-0.5)*1.7,-0.7,0.7), kd=sstep(-0.3,0.65,dry), kg=sstep(0.3,-0.65,dry);
+  const tan=[1.13,1.02,0.84], grn=[0.90,1.06,0.90], dk=[0.80,0.78,0.74];
   let r=1,gg=1,bb=1; const w=far;
   r+= (tan[0]-1)*kd*w+(grn[0]-1)*kg*w; gg+= (tan[1]-1)*kd*w+(grn[1]-1)*kg*w; bb+= (tan[2]-1)*kd*w+(grn[2]-1)*kg*w;
-  const m=(0.80+0.40*c)*(0.92+0.16*t); const dd=sstep(0.62,0.80,vnoise(x/64+s*2,z/64))*0.22*w;   /* (darker lots: shade of a wood, wet low ground) */
+  const m=(0.88+0.24*c)*(0.95+0.10*t); const dd=sstep(0.62,0.80,vnoise(x/64+s*2,z/64))*0.22*w;   /* (darker lots: shade of a wood, wet low ground) */
   return [r*m*(1-dd*(1-dk[0])),gg*m*(1-dd*(1-dk[1])),bb*m*(1-dd*(1-dk[2]))]; }
 
 /* ---------------- the far shape of the land: hills the cameras see across the plain (only beyond ~90 m of the dirt: what stands near the lap is untouched) ----------------
