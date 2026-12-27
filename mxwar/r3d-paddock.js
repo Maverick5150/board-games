@@ -36,7 +36,7 @@ export function stadiumPits(root,o){
         for(let b=0;b<(lo?1:2);b++){ const q=W(-5.6+b*3.4+(R()-0.5)*0.6,2.6+R()*0.5), qy=y(q[0],q[1]); K.box(S,q[0],qy,q[1],PI,0.42,0.36,0.3,[0.05,0.05,0.055]); K.bike(S,q[0],qy+0.18,q[1],PI+(R()-0.5)*0.3,lin(BK[(R()*BK.length)|0]),0); }   /* (the bikes on their stands, the wheels off the floor) */
         K.pitKit(S,y,W,-2.5,1.1,PI,R,lo,2); if(!lo) K.pitKit(S,y,W,-7.6,1.1,PI,R,lo,2);
         for(let m=0;m<(lo?2:3);m++){ const p=W(-9+R()*10,2.7+R()*2.2); folk.push([p[0],y(p[0],p[1]),p[1],R()*2*PI,m===2?1:0]); } }   /* (a mechanic or two at the bikes, someone in a chair) */
-      else for(const j of [-1,1]){ const xx=x+j*6.2; if(!ok(xx,z1,4.2,3.6)) continue; const W=(a,b)=>[xx-a,z1-b], v=W(0,0), t=W(0,4.4);
+      else for(const j of [-1,1]){ const xx=x+j*6.2; if(!ok(xx,z1,4.2,3.6)||!free(xx,z1-4.4,2.6)||!free(xx,z1-2.2,2.4)) continue; const W=(a,b)=>[xx-a,z1-b], v=W(0,0), t=W(0,4.4);   /* (the pop-up and its kit need their own ground: no palm through the cloth) */
         K.car(S,v[0],yL(v[0],v[1],2.6),v[1],PI,R()<0.6?"van":"pickup",R,yr); K.tent(S,t[0],y(t[0],t[1]),t[1],PI,3.1,3.4,lin(POP[(R()*POP.length)|0])); K.pitKit(S,y,W,0,0.6,PI,R,lo,2);
         const p=W(-1+R()*2,4+R()*1.4); folk.push([p[0],y(p[0],p[1]),p[1],R()*2*PI,0]); } }
     /* the motorhomes behind, nose to tail with gaps; now and then a van or a pick-up between them */
