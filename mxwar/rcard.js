@@ -66,8 +66,8 @@ function mount(el,c,o){
 function ordn(n){ var t=n%100; return n+((t>=11&&t<=13)?"th":(["th","st","nd","rd"][n%10]||"th")); }
 function formOf(G,id){
   var M=MX.Memory, f=null; try{ f=M&&M.form?M.form(G,id,G.ri,null):null; }catch(e){ f=null; }
-  if(!f||!f.n) return {w:"Fresh start",t:"No round ridden yet"};
-  var w=f.r>=0.72?"On fire":f.r>=0.52?"Good form":f.r>=0.34?"Steady":"Searching", L=f.list.slice(-3).map(function(x){ return typeof x==="number"?ordn(x):String(x); });
+  if(!f||!f.n) return {w:"Fresh start",t:"No round ridden yet"}; if(!f.list.some(function(x){ return x>0; })) return {w:"Steady",t:"Has not finished a round yet"};
+  var w=f.r>=0.72?"On fire":f.r>=0.52?"Good form":f.r>=0.34?"Steady":"Searching", L=f.list.filter(function(x){ return x>0; }).slice(-3).map(ordn);
   return {w:w,t:L.length?"Last: "+L.join(", "):""};
 }
 /* the colours of a make as the race view takes them: [team, ink] -> the second colour of the picture (the same line as the solo page's race) */

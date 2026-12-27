@@ -1484,7 +1484,7 @@
     var fmK = "", fmV = null;
     function formMap() {
       var k = (G.sid || "") + "|" + G.results.length; if (k === fmK && fmV) return fmV; var o = {}, L = S.standings(G).slice(0, 44);
-      L.forEach(function (r) { var R = G.riders[r.id]; if (R) { var f = MX.RCard.formOf(G, r.id), d = []; if (rvOn()) MX.Rivals.of(G, r.id, 2).forEach(function (P) { var v = MX.Rivals.view(G, P, r.id, true); if (v) d.push(v.B + ": " + v.word + (v.why ? ", " + v.why : "")); }); o[R.name] = [f.w, f.t, d]; } });
+      L.forEach(function (r) { var R = G.riders[r.id]; if (R) { var f = MX.RCard.formOf(G, r.id), d = []; if (rvOn()) MX.Rivals.of(G, r.id, 2).forEach(function (P) { var v = MX.Rivals.view(G, P, r.id, false); if (v) d.push((P.a === r.id ? v.B : v.A) + ": " + v.word + (v.brief && v.brief[0] ? " (" + v.brief[0] + ")" : "")); }); o[R.name] = [f.w, f.t, d]; } });
       fmK = k; fmV = o; return o;
     }
     function phoneSt(c, ask) {
