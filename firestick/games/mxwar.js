@@ -1483,7 +1483,8 @@
     /* number 19: every rider's form for the cards (name -> [word, last results]), kept until another round has been ridden */
     var fmK = "", fmV = null;
     function formMap() {
-      var k = (G.sid || "") + "|" + G.results.length; if (k === fmK && fmV) return fmV; var o = {}, L = S.standings(G).slice(0, 44);
+      var k = (G.sid || "") + "|" + G.results.length + "|" + (G.rkey || ""); if (k === fmK && fmV) return fmV; var o = {}, L = S.standings(G).slice(0, 44).map(function (r) { return { id: r.id }; });
+      (G.rmap || []).forEach(function (id) { if (!L.some(function (r) { return r.id === id; })) L.push({ id: id }); });   /* (and everybody on this gate) */
       L.forEach(function (r) { var R = G.riders[r.id]; if (R) { var f = MX.RCard.formOf(G, r.id), d = []; if (rvOn()) MX.Rivals.of(G, r.id, 2).forEach(function (P) { var v = MX.Rivals.view(G, P, r.id, false); if (v) d.push((P.a === r.id ? v.B : v.A) + ": " + v.word + (v.brief && v.brief[0] ? " (" + v.brief[0] + ")" : "")); }); o[R.name] = [f.w, f.t, d]; } });
       fmK = k; fmV = o; return o;
     }
