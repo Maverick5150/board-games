@@ -10,10 +10,11 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp} from "./r3d-util.js";
+import {setView} from "./r3d-pits.js";   /* (the programme's pits set needs the view: handed over here, once) */
 const PI=Math.PI, R2D=180/PI;
 
 export function createPreshow(o){
-  const V=o.view, CAMS=o.cams, V3=THREE.Vector3;
+  const V=o.view, CAMS=o.cams, V3=THREE.Vector3; setView(V);
   let CL=null;   /* the segment on: {spec, res, takes, ti, t, T (s), end} */
   const asp=()=>V.W/Math.max(1,V.H);
   const idxOf=seat=>seat==null||seat<0?-1:V.rs.findIndex(r=>r.seat===seat);
