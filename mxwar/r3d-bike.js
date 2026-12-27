@@ -252,7 +252,7 @@ function bikeMaterial(lo,D,U,year){
         " vec3 bkEm=mix(vec3(0.030,0.021,0.014),vec3(0.046,0.055,0.078),smoothstep(-0.06,0.10,bkUp))+vec3(0.72,0.68,0.60)*bkBd*bkLp;",
         " totalEmissiveRadiance+=bkEn*vMat.w*bkDry*bkPl*(0.040+0.42*bkFr)+bkEm*vMat.w*bkDry*vMat.x*0.60*(0.10+0.90*vColor.rgb); }",   /* (package 3: a metal mirrors in its own colour: a dark anodised fork tube or hub shows the lamps dimly, bright steel and aluminium clearly) */
         ""].join("\n")); }
-    fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider) */
+    fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>1.5||uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider; 2 = every bike) */
     sh.fragmentShader=KEY_RIM(fs);   /* (light and shadow team: the bright edge toward the key light, r3d-key.js) */
   };
   m.customProgramCacheKey=()=>"mxbike6-"+(phys?"phys":std?"std":"lam");
