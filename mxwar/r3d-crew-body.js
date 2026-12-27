@@ -220,10 +220,11 @@ const VS_COL=`{ float z=floor(aJ.y+0.5), reg=floor(aU.z+0.5), lf=floor(iG.x+0.5)
   vec3 shirt=q8<0.5?vec3(0.045,0.057,0.110):q8<1.5?vec3(0.110,0.110,0.105):q8<2.5?vec3(0.045,0.075,0.045):q8<3.5?vec3(0.140,0.040,0.035):q8<4.5?vec3(0.036,0.036,0.039):q8<5.5?vec3(0.40,0.39,0.37):q8<6.5?vec3(0.060,0.090,0.150):vec3(0.110,0.075,0.045);
   if(mod(iD.w,2.0)>0.5||topT>1.5) shirt=top*1.05;   /* (a polo's or a jacket's sleeves are of the garment) */
   vC1=vec3(1.0); vC2=vec3(1.0); vColor=color;
-  if(z==1.0){ vC1=topT<1.5?shirt:top; vC2=topT<1.5?shirt*0.8:shirt; }   /* (under a vest or a bib: his shirt) */
+  if(z==1.0){ vC1=topT<1.5?shirt:top; vC2=topT<1.5?shirt*0.8:shirt;   /* (under a vest or a bib: his shirt) */
 #ifdef CREW_LO
-  if(z==1.0&&topT<1.5){ vC1=top; vC2=shirt; reg=11.0; }   /* (2026-12-27: the TV's figure has no vest standing off the shirt, the vest is painted on it: the same triangles as the old body) */
+    if(topT<1.5){ vC1=top; vC2=shirt; reg=11.0; }   /* (2026-12-27: the TV's figure has no vest standing off the shirt, the vest is painted on it: the same triangles as the old body) */
 #endif
+  }
   else if(z==18.0){ vC1=top; vC2=shirt; }   /* the vest's own colour; the second: the shirt seen through its armholes and its V */
   else if(z==13.0){ vColor=vec3(0.02,0.015,0.01); md=0.0; }
   else if(z==2.0){ float q=mod(slC+trT,3.0); vC1=trT<0.5?(q<0.5?vec3(0.052,0.064,0.098):q<1.5?vec3(0.068,0.076,0.098):vec3(0.042,0.050,0.074)):trT<1.5?(q<0.5?vec3(0.150,0.118,0.072):q<1.5?vec3(0.115,0.098,0.062):vec3(0.092,0.086,0.060)):trT<2.5?vec3(0.050,0.050,0.053):(q<0.5?vec3(0.092,0.095,0.098):vec3(0.070,0.074,0.078));   /* (2026-12-27: the dark ones lighter: black trousers were holes in the picture, half as bright as the crowd's) */ vC2=vec3(0.150,0.115,0.078); }

@@ -13,6 +13,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,rngf,canvas,tex,clearDist} from "./r3d-util.js";
+import {podiumCrew} from "./r3d-podium-crew.js";   /* (2026-12-27: the trophy woman and the team people, as real people: r3d-podium-crew.js) */
 const GL=typeof window!=="undefined"?window:globalThis;
 const PI=Math.PI;
 const BLK=[{x:-1.72,h:0.76,w:1.66},{x:0,h:1.10,w:1.70},{x:1.72,h:0.50,w:1.66}];   /* the blocks of 2nd, 1st, 3rd (stage-local x, height, width); the deck is 0.30 high */
@@ -197,6 +198,7 @@ export function createPodium(o){
       AIR.A.needsUpdate=AIR.B.needsUpdate=true; AIR.g.instanceCount=k;
       V.scene.add(grp);
       S={grp,stage,men,AIR,UM,map,mats:[mS,mM,AIR.me.material],t:0,st,sp,drops:{n:0,w:0},em:[0,0,0],tip:[new V3(),new V3(),new V3()],dir:[new V3(),new V3(),new V3()],lo,R:rngf(77+(res.ri|0)),on:true,cut:false};
+      try{ S.PC=podiumCrew(grp,sp,lo,gl,res.ri|0); S.mats.push(S.PC.mesh.material); }catch(e){ S.PC=null; }
       pose(0); return 7200;
     }catch(e){ if(GL.console) console.warn("mxwar: the podium",e); hide(); return 0; } }
   function hide(){ if(!S) return; try{ V.scene&&V.scene.remove(S.grp); S.grp.traverse(x=>{ if(x.geometry) x.geometry.dispose(); }); S.mats.forEach(m=>m.dispose()); S.map.dispose(); }catch(e){} if(S.cut&&CAMS&&CAMS.pickShot) try{ CAMS.pickShot(true); }catch(e){} S=null; }
@@ -219,7 +221,7 @@ export function createPodium(o){
   const rot=(v,p,ab)=>{ let c=Math.cos(-p), s=Math.sin(-p); const y=v.y*c-v.z*s, z=v.y*s+v.z*c; v.y=y; v.z=z; c=Math.cos(ab); s=Math.sin(ab); const x=v.x*c-v.y*s, y2=v.x*s+v.y*c; v.x=x; v.y=y2; }, ryv=(v,a)=>{ const c=Math.cos(a), s=Math.sin(a), x=v.x*c+v.z*s, z=-v.x*s+v.z*c; v.x=x; v.z=z; };
 
   /* ---------------- once a frame ---------------- */
-  function frame(dt){ if(!S) return; dt=clamp(dt||0,0,0.1); S.t+=dt; const t=S.t; pose(t);
+  function frame(dt){ if(!S) return; dt=clamp(dt||0,0,0.1); S.t+=dt; const t=S.t; pose(t); if(S.PC) S.PC.frame(t,dt);
     /* the drops: born at the mouths while they spray, thrown out along the bottle, falling, a little drag */
     const A=S.AIR, Aa=A.A.array, Ba=A.B.array, nd=A.nd, R=S.R, rate=S.lo?70:140;
     for(let i=0;i<nd;i++){ if(Aa[i*4+3]<0) continue; const a=Aa[i*4+3]+dt; if(a>1.3||Aa[i*4+1]<DECK-0.2){ Aa[i*4+3]=-1; Aa[i*4+1]=-900; continue; } Aa[i*4+3]=a; const dr=Math.exp(-dt*0.9); Ba[i*4]*=dr; Ba[i*4+2]*=dr; Ba[i*4+1]=Ba[i*4+1]*dr-9.81*dt; Aa[i*4]+=Ba[i*4]*dt; Aa[i*4+1]+=Ba[i*4+1]*dt; Aa[i*4+2]+=Ba[i*4+2]*dt; }
