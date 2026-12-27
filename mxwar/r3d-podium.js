@@ -182,8 +182,8 @@ export function createPodium(o){
     /* the picture */
     if(CAMS&&CAMS.setShot&&!S.cut){ S.cut=true; try{ CAMS.setShot({type:"show",subj:-1,free:true,pri:99,min:1e9,max:1e9,own:()=>!!S,why:"podium",reason:"the podium",rig}); }catch(e){} } }
   /* the lens: a broadcast camera on its riser behind the people, 15 m out and 2.75 m up; it hardly moves (a slow drift), it zooms in from the stage and the people to the three */
-  function rig(dt,snap,E,T,RG,sh){ if(!S) return; const t=S.t, u=sstep(0.6,6.8,t), x=0.25+0.40*Math.sin(t*0.21), y=2.75+0.04*Math.sin(t*0.37), z=15.5-0.5*u, hw=6.4-2.7*u, asp=(V.W||16)/Math.max(1,V.H||9);
-    e1.set(x,y,z); S.grp.localToWorld(e1); E.copy(e1); e2.set(0,2.30+0.36*u,-0.3); S.grp.localToWorld(e2); T.copy(e2);
+  function rig(dt,snap,E,T,RG,sh){ if(!S) return; const t=S.t, u=sstep(0.6,6.8,t), x=0.25+0.40*Math.sin(t*0.21), y=2.75+0.04*Math.sin(t*0.37), z=15.5-0.5*u, hw=6.4-2.2*u, asp=(V.W||16)/Math.max(1,V.H||9);
+    e1.set(x,y,z); S.grp.localToWorld(e1); E.copy(e1); e2.set(0,2.30+0.22*u,-0.3); S.grp.localToWorld(e2); T.copy(e2);
     RG.fov=clamp(2*Math.atan(hw/Math.max(4,z+0.3)/asp)*180/PI,12,44); RG.roll=0; RG.near=0.3; RG.clr=0; RG.follow=true; }
   return {show,hide,frame,get on(){ return !!S; },info:()=>S?{t:+S.t.toFixed(2),at:{x:+S.st.x.toFixed(1),z:+S.st.z.toFixed(1),d:S.st.d,sd:S.st.sd},riders:S.sp.riders.map(r=>r?r.name+" #"+r.num:null),drops:S.AIR.A.array.filter((v,i)=>i%4===3&&v>=0).length,people:S.nph,tris:S.men.tris,woke:S.woke}:null};
 }
