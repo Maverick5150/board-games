@@ -13,7 +13,8 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {LENS,RIM_FS,canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
 import {rimFS as KEY_RIM} from "./r3d-key.js";
-import {BIKE,createBike,colorBike,poseBike,hideBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
+import {BIKE,createBike,colorBike,poseBike,hideBike,cullBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
+import {cullOff,viewFrustum,sphereOut} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
 import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
@@ -343,7 +344,7 @@ export function relod(R,cam){
   cam.updateMatrixWorld(); const mi=cam.matrixWorldInverse.elements, cp=cam.position, th2=Math.tan(cam.fov*Math.PI/360), asp=cam.aspect, n=R.n, pb=R.pb, e=_rM.elements, S=_rS;
   if(!R.relCam) R.relCam=new THREE.Vector3(1e9,0,0);
   const cut=R.relCam.distanceToSquared(cp)>9; R.relCam.copy(cp);
-  let skipN=0;
+  let skipN=0; const CF=cullOff()?null:viewFrustum(cam), cpad=R.M.bk.lo?0.3:60;   /* (the Fire TV budget: no real shadows on the TV tiers: a bike wholly outside the picture is not drawn; where the key light throws real shadows only one 60 m off it) */
   for(let i=0;i<n;i++){
     if(!R.vis[i]){ hideBike(R.M,i); continue; }
     const o=i*PB;
@@ -353,6 +354,7 @@ export function relod(R,cam){
     const x=e[12], y=e[13]+0.6, z=e[14], vx=mi[0]*x+mi[4]*y+mi[8]*z+mi[12], vy=mi[1]*x+mi[5]*y+mi[9]*z+mi[13], dz=-(mi[2]*x+mi[6]*y+mi[10]*z+mi[14]), dd=Math.sqrt((x-cp.x)*(x-cp.x)+(y-cp.y)*(y-cp.y)+(z-cp.z)*(z-cp.z));
     const off=dz<-1||Math.abs(vx)>th2*asp*dz+4||Math.abs(vy)>th2*dz+4;
     S.lodD=(dz>0.5?Math.min(dd,dz*1.02):dd)*(th2/0.577)*(off?2.6:1); S.lodCut=cut; if(R.force===i) S.lodD=0;
+    if(CF&&R.force!==i&&sphereOut(CF,x,y,z,1.5+cpad)){ cullBike(R.M,i,S.lodD,cut); continue; }   /* (its level of detail goes on as if drawn: the bikes in the picture keep theirs) */
     S.compF=pb[o+16]; S.compR=pb[o+17]; S.spinF=pb[o+18]; S.spinR=pb[o+19]; S.mud=pb[o+20]>=0?pb[o+20]:0; S.steer=pb[o+21]; S.red=pb[o+22]>0; S.kc=pb[o+23]|0;
     poseBike(R.M,i,_rM,S);
   }
@@ -371,8 +373,9 @@ export function commit(R,cam,dt,hp){
   /* brief 99: the rider's size ON THE SCREEN decides. Each rider is a sphere of 1.2 m round his middle (1 m up the bike's ground point); he is IN VIEW if any of that sphere is, so the rider who fills a third of the
      picture with his bike's wheels below the frame is the NEAREST one, not the last (the old test looked at the ground point alone: a rider close to the lens had it under the picture's edge and was ranked
      behind every far rider: the thin model on the biggest rider of the screen). R.sz[i] = his height in pixels (1.8 m with the bike; hpx = the picture's height). */
-  const hpx=(hp>0?hp:720)*0.5, sz=R.sz;
+  const hpx=(hp>0?hp:720)*0.5, sz=R.sz, CF=mi&&!cullOff()&&!(R.skipN>0)?viewFrustum(cam):null, cpad=R.M.bk.lo?0.3:60, cul=R.cul||(R.cul=new Uint8Array(n));   /* (the Fire TV budget: a rider on his bike wholly outside the picture is not drawn; in a fall, a blend or an instant replay he always is) */
   for(let i=0;i<n;i++) if(R.vis[i]){
+    cul[i]=CF&&R.force!==i&&R.rig[i].mode==="ride"&&!R.rig[i].blOn&&sphereOut(CF,P[i*3],P[i*3+1]+0.9,P[i*3+2],1.7+cpad)?1:0;   /* (he keeps his place in the order: who has the full model in the picture is as before) */
     let score=0; sz[i]=0;
     if(mi){ const x=P[i*3], y=P[i*3+1]+1.0, z=P[i*3+2], vz=mi[2]*x+mi[6]*y+mi[10]*z+mi[14];
       if(vz<-0.3){ const vx=mi[0]*x+mi[4]*y+mi[8]*z+mi[12], vy=mi[1]*x+mi[5]*y+mi[9]*z+mi[13], k=1/(-vz), nx=vx*pj[0]*k, ny=vy*pj[5]*k, rx=1.2*pj[0]*k, ry=1.2*pj[5]*k; sz[i]=1.8*pj[5]*k*hpx;
@@ -389,7 +392,7 @@ export function commit(R,cam,dt,hp){
   const H=R.hiInst, L=R.loInst; let nh=0, nl=0;
     /* the full model: the nearest R.nHi, and any rider taller than R.bigPx pixels up to R.nHiMax (a rider already full stays so down to 0.8 of that: no popping at the edge); the TV never shows its biggest rider thin */
   const lv=R.lod, nMax=Math.max(R.nHi,R.nHiMax|0), bigPx=R.bigPx?R.bigPx*(hpx*2/720):1e9;   /* (R.bigPx is in pixels of a 720-high picture) */
-  for(let q=0;q<k;q++){ const i=order[idx[q]*2], hi=q<R.nHi||(q<nMax&&sz[i]>=bigPx*(lv[i]===1?0.8:1)); lv[i]=hi?1:0; const I=hi?H:L, s=hi?nh++:nl++;
+  for(let q=0;q<k;q++){ const i=order[idx[q]*2], hi=q<R.nHi||(q<nMax&&sz[i]>=bigPx*(lv[i]===1?0.8:1)); lv[i]=hi?1:0; if(cul[i]) continue; const I=hi?H:L, s=hi?nh++:nl++;
     if(R.probe&&order[idx[q]*2+1]<1e3&&sz[i]<5000&&R.onS&&R.onS[i]){ const pr=R.probe, K=M.bk; if(sz[i]>=pr.px){ pr.bigN++; if(!hi) pr.thinN++; if(K.cur[i]===K.sets.length-1&&K.sets[K.cur[i]].far&&sz[i]*0.72>=pr.px){ pr.farN++; if(pr.fd.length<60) pr.fd.push([+K.dist[i].toFixed(1),Math.round(sz[i]*0.72),q,i,+Math.hypot(P[i*3]-cam.position.x,P[i*3+1]-cam.position.y,P[i*3+2]-cam.position.z).toFixed(1),+cam.fov.toFixed(1),K.cur[i],R.vis[i]]); } } }
     I.A.array[s*4]=i; I.A.array[s*4+1]=R.team[i*3]; I.A.array[s*4+2]=R.team[i*3+1]; I.A.array[s*4+3]=R.team[i*3+2];
     I.B.array[s*4]=R.acc[i*3]; I.B.array[s*4+1]=R.acc[i*3+1]; I.B.array[s*4+2]=R.acc[i*3+2]; I.B.array[s*4+3]=R.wind[i];

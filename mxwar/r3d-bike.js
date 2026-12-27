@@ -415,6 +415,8 @@ export function poseBike(M,i,B,st,dm){
 export function hideBike(M,i){
   const K=M.bk; newFrame(K,i); K.cur[i]=-1; K.dist[i]=1e9;
 }
+/* the Fire TV budget: a bike wholly outside the picture, left out of the second pass of the frame (r3d-riders.js relod): no slot this frame, its frame clock untouched */
+export function cullBike(M,i,d,cut){ const K=M.bk; newFrame(K,i,true); if(cut) K.cur[i]=-1; K.dist[i]=(d!=null&&isFinite(d))?d:1e9; K.cur[i]=capHi(K,lodOf(K,i,d),d,i); }   /* (its level of detail and its distance go on as if it were drawn: the cut distances, and so the levels of the bikes in the picture, are as before) */
 /* how many bikes each level of detail holds this frame (tests, the viewer) */
 export function lodCounts(M){ return M.bk.sets.map(S=>S.cnt); }
 /* the front plate (milestone 2): curved round the fork, its edges 2 cm back (the plate quad's local x across, z its face) */
