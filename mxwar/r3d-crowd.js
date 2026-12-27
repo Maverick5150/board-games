@@ -28,11 +28,11 @@ function tierFrac(B,bi,t,upOf){ if(upOf(bi)) return t; let L=0, a=0; for(let j=0
 const gradK=f=>1+GF-2*GF*f;
 /* the upper tier (40 % less light): the last band when a gap (a concourse, a cross aisle) parts it from the one before; a tier cut in two bands is one tier */
 const upOfB=(B,bi)=>{ if(bi<1||bi!==B.length-1) return false; const p=B[bi-1].pr, q=B[bi].pr; return q[1]-p[3]>1.5||q[0]-p[2]>1.8; };
-/* flashes and phones: KF flashes, KS phones filming, for each part of the picture the stands fill (a near seat as likely as a far block of them: two or three flashes in a picture, near or far) */
-const KF=18, KS=70;
+/* phones: KS of them filming for each part of the picture the stands fill (a near seat as likely as a far block of them); the flashes are sprites of their own (flashMesh, at the end) */
+const KS=70;
 function meanLight(o,pr,bi){ let s=0,n=0; for(let k=0;k<5;k++){ const t=(k+0.5)/5, L=o.LV(pr[0]+(pr[2]-pr[0])*t); for(let i=0;i<48;i++){ const c=o.light(bi,t,(i+0.5)/48,L.len); s+=c[0]*LUC+c[1]*LUW; n++; } } return s/n; }
 function lightNorm(o,pr0){ const U=o.U; if(U.lnorm==null){ const m=meanLight(o,pr0,0); U.lnorm=m>1e-4?REF/m:1; U.lmean=m; } return U.lnorm; }   /* (once a stadium: the cards and the far picture alike) */
-const NEAR=8, TVK=0.42, KG=1.60, KR=1.0, SEATK=2.0, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.46, CAP=0.115, KNEE=0.045, SATC=0.82, SATR=0.70, GF=0.22, STAND=0.20;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
+const KNS_TV=0.62, NEAR=8, TVK=0.41, KG=1.60, KR=1.0, SEATK=2.0, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.46, CAP=0.115, KNEE=0.045, SATC=0.82, SATR=0.70, LEGK=0.55, HEADK=1.12, GF=0.22, STAND=0.20;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(4)+","+c[1].toFixed(4)+","+c[2].toFixed(4)+")").join(",")+");\n";
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
 const HASH=`uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
@@ -42,6 +42,11 @@ vec3 rnd3(uvec2 p){ uint w=pcg(p.x*1973u+p.y*9277u+26700u); return vec3(uvec3(w,
 /* the high tiers draw into an HDR target and tone-map at the end (the same film as the TV's, at an exposure of 1.42, and a soft S-curve), the TV draws through the film curve
    straight: on the high tiers the people are taken down and get the air in front of them (a lift by the light of the place), so the stands show as on the TV (measured: the two curves
    on the stands of sx-2025-9; no TONE_MAPPING in the program = that chain) */
+const KNEEDEF=`#ifdef TONE_MAPPING
+#define KNS ${KNS_TV.toFixed(2)}
+#else
+#define KNS 0.45
+#endif`;   /* (the knee's slope: on the Fire TV light shirts and faces a little brighter, so the far people speckle) */
 const HDR=(lit,hz)=>`#ifndef TONE_MAPPING
   gl_FragColor.rgb=(gl_FragColor.rgb*${HK.toFixed(3)}+vec3(dot(${lit},vec3(0.2126,0.7152,0.0722)))*${HL.toFixed(3)})*(1.0-${HZ.toFixed(2)}*${hz});   /* (the post chain's height haze adds the light of the air with distance and dims nothing: the stand's own light gives way to it) */
 #else
@@ -129,7 +134,7 @@ export function seatCards(o){
     front=line; } }
   const N=P.length/4, all=new THREE.Group(); all.name="mx-stand-people"; all.matrixAutoUpdate=false; if(!N) return all;
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([0,0,0,1,0,0,1,1,0,0,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
-  g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); g.setAttribute("aC",new THREE.InstancedBufferAttribute(new Float32Array(C),4));
+  g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); o.U.flP=g.attributes.aP.array;   /* (where the flashes may go: flashMesh) */ g.setAttribute("aC",new THREE.InstancedBufferAttribute(new Float32Array(C),4));
   const ST=new Float32Array(N), aS=new THREE.InstancedBufferAttribute(ST,1); aS.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aS",aS); g.instanceCount=N;
   { const c=new THREE.Vector3(), b=new THREE.Box3(); for(let i=0;i<P.length;i+=4) b.expandByPoint(c.set(P[i],P[i+1]+1,P[i+2])); g.boundingSphere=b.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=2.5; g.boundingBox=b; }
   /* their temper, frame by frame: up when it is louder here than his own level (after his group's moment), down again a while after it is quiet; the loud ones with the arms up while it is loud */
@@ -174,7 +179,7 @@ void main(){ float fw=floor(aP.w), r=aP.w-fw, fa=fw*(6.2831853/1023.0)-3.1415927
   vec3 lt=(aC.z*${COOL}+aC.w*${WARM})*(uGainC*uK)*(0.86+0.28*r4)*(1.0-0.5*smoothstep(1.75,2.2,an)); int at=int(T2.z+0.5);
   cT=TOP[k1&31]*lt; cB=BOT[(k1>>5)&15]*lt; cS=SKN[(k1>>9)&7]*lt*(0.9+0.2*r3); cH=HAI[(k1>>12)&7]*lt; cC=CAP[(k2>>6)&15]*lt; cA1=AL1[at*8+((k2>>10)&7)]*lt; cA2=AL2[at*8+((k2>>13)&7)]*lt;
   /* his phone: a small light where he holds it up to film (dim, each its own); now and then somebody takes a picture: the flash in front of his face, or from the phone he films with */
-  bool hp=T2.x!=0.0||T2.y!=0.0; vL=vec4(hp?vec2(T2.x*sx,T2.y):vec2((r4-0.5)*0.22*sx,T2.w-0.08),hp?uPh*(0.16+0.40*r1*r1):0.0,0.0); vId=uint(gl_InstanceID);
+  bool hp=T2.x!=0.0||T2.y!=0.0; vL=vec4(hp?vec2(T2.x*sx,T2.y):vec2((r4-0.5)*0.22*sx,T2.w-0.08),hp?uPh*(0.16+0.40*r1*r1):0.0,T2.w); vId=uint(gl_InstanceID);   /* (w: the height of his head) */
   vA=mix(0.5,0.30,smoothstep(12.0,60.0,d)); vHz=smoothstep(25.0,110.0,d);
   #include <fog_vertex>
 }`,
@@ -182,17 +187,17 @@ void main(){ float fw=floor(aP.w), r=aP.w-fw, fa=fw*(6.2831853/1023.0)-3.1415927
 #include <common>
 #include <fog_pars_fragment>
 ${HASH}
+${KNEEDEF}
 void main(){ vec4 t=texture2D(uMap,vUv,uBlur*0.8); vec2 mk=texture2D(uMask,vUv,uBlur*0.8).rg; float a=t.a, mq=max(length(fwidth(vQ)),1e-4), dl=length(vQ-vL.xy);
   /* the phone's screen: as big as it is, never under a pixel and a third, and as much dimmer as it is smaller than that (far off a faint point, not a white one) */
   float g=0.0, pk=0.0; if(vL.z>0.0){ g=1.0-smoothstep(0.3,1.0,dl/max(0.018,1.3*mq)); pk=clamp(pow(0.035/(1.3*mq),2.0),0.12,1.0); }
-  /* a flash: each one a moment in a second (a new throw of the dice every 0.9 s), as likely as he is big in the picture: a core of a pixel and a glow of four */
-  float fl=0.0; if(uFlash>0.0){ float tt=uT*1.1+rnd(uvec2(vId,7u),1u)*97.0; if(rnd(uvec2(vId,uint(floor(tt))),3u)<min(0.3,${KF.toFixed(1)}*0.47*uPxA/(mq*mq))*uFlash){ float dq=dl/mq; fl=exp(-fract(tt)*7.0)*(2.4*exp(-dq*dq*0.8)+0.3*exp(-dq*0.7)); } }
-  float gg=max(g,min(fl*4.0,1.0));
+  float gg=g;
   if(uMs>0.5){ a=clamp((a-vA)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&gg<0.02) discard; } else { if(a<vA&&gg<0.05) discard; a=1.0; }
   vec3 cA=mix(mix(cT,cH,mk.r),cA1,mk.g), cBb=mix(mix(cB,cC,mk.r),cA2,mk.g), c=(t.r*cA+t.g*cBb+t.b*cS)/max(t.a,0.02);
   c=mix(vec3(dot(c,vec3(0.2126,0.7152,0.0722))),c,${SATC.toFixed(2)});   /* (colours go dull at night) */
-  { float l=dot(c,vec3(0.2126,0.7152,0.0722)); if(l>${KNEE.toFixed(3)}) c*=min(${KNEE.toFixed(3)}+(l-${KNEE.toFixed(3)})*0.45,${CAP.toFixed(3)})/l; }   /* (a white shirt under the floodlights is a dull grey on a TV camera at night: the light ones are held back, nobody brighter than 0.45 in the picture; the phones are not) */
-  c+=vec3(0.80,0.90,1.0)*(vL.z*pk*g)+vec3(1.0,0.97,0.90)*fl; a=max(a,clamp(max(g*pk,fl)*2.0,0.0,1.0));
+  c*=mix(${LEGK.toFixed(2)},${HEADK.toFixed(2)},smoothstep(0.15,max(vL.w,0.6)*0.92,vQ.y));   /* (the floodlights are high over the floor: head and shoulders in their light, the lap and the legs in the shade of the row in front) */
+  { float l=dot(c,vec3(0.2126,0.7152,0.0722)); if(l>${KNEE.toFixed(3)}) c*=min(${KNEE.toFixed(3)}+(l-${KNEE.toFixed(3)})*KNS,${CAP.toFixed(3)})/l; }   /* (a white shirt under the floodlights is a dull grey on a TV camera at night: the light ones are held back, nobody brighter than 0.45 in the picture; the phones are not) */
+  c+=vec3(0.80,0.90,1.0)*(vL.z*pk*g); a=max(a,clamp(g*pk*2.0,0.0,1.0));
   gl_FragColor=vec4(c,a);
 ${HDR("vLit","vHz")}
 #include <tonemapping_fragment>
@@ -233,6 +238,7 @@ void main(){ vP=position; vRing=aRing; vLen=aLen; vRow=aRow; vOut=aOut; vLt=aLt;
 #include <common>
 #include <fog_pars_fragment>
 ${HASH}
+${KNEEDEF}
 ${REACH}
 void main(){
   vec3 E=vP-cameraPosition; float D=length(E), mpp=min(length(dFdx(vP)),length(dFdy(vP))), band=floor(vRow.y+0.5), rows=floor(vRow.z+0.5), vf=vRow.x; vec2 n=normalize(vOut.xy);
@@ -270,12 +276,11 @@ void main(){
   #ifndef TONE_MAPPING
   acc.rgb=pow(acc.rgb*(1.0/0.4),vec3(1.0+0.9*smoothstep(25.0,110.0,D)))*0.4;   /* (far off in the haze the dark clothes go darker, the faces stay: a packed crowd is a speckle, not a grey cloth) */
   #endif
-  vec3 lit=(vLt.x*${COOL}+vLt.y*${WARM})*(uGainC*upk), col=(acc.rgb*(uK*${KR.toFixed(3)})+(1.0-acc.a)*base*sk*inversesqrt(upk))*lit;   /* (the empty seats up there only half as much darker: they keep #1a1c22 to #23262e) */ { float l=dot(col,vec3(0.2126,0.7152,0.0722)); if(l>${KNEE.toFixed(3)}) col*=min(${KNEE.toFixed(3)}+(l-${KNEE.toFixed(3)})*0.45,${CAP.toFixed(3)})/l; }
+  vec3 lit=(vLt.x*${COOL}+vLt.y*${WARM})*(uGainC*upk), col=acc.rgb*(uK*${KR.toFixed(3)})*lit+(1.0-acc.a)*base*sk*inversesqrt(upk)*mix(vec3(dot(lit,vec3(0.2126,0.7152,0.0722))),lit,0.25);   /* (the empty seats up there only half as much darker: they keep #1a1c22 to #23262e) */ { float l=dot(col,vec3(0.2126,0.7152,0.0722)); if(l>${KNEE.toFixed(3)}) col*=min(${KNEE.toFixed(3)}+(l-${KNEE.toFixed(3)})*KNS,${CAP.toFixed(3)})/l; }
   if(uFlash>0.5){   /* the phones: a round point at the head of the row the line of sight meets there (flat on the slope they were white dashes); a few film (a small steady light), now and then a flash */
     float fr0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), fd=abs(vf-(fr0+0.5)), fi=max(0.0,floor(1.25/kap-fd+0.5)), fw=fr0-dir*fi, fs=vLen.x+vLen.y*(fw+0.5)-gt/ag*(fd+fi)*a, g=px<14.0?1.65:0.55, fk=fw<${NEAR}.0-0.5?cd:1.0;
-    if(fw>-0.5&&fw<rows-0.5&&fk>0.5){ uvec2 u2=uvec2(uint(fs/g+64.0),uint(fw+0.5)+64u*uint(band+1.0)); float tt=uT*1.7+rnd(u2,2u)*137.0; uint ti=uint(floor(tt)), tp=uint(floor(uT*0.07+rnd(u2,5u)*9.0));
+    if(fw>-0.5&&fw<rows-0.5&&fk>0.5){ uvec2 u2=uvec2(uint(fs/g+64.0),uint(fw+0.5)+64u*uint(band+1.0)); uint tp=uint(floor(uT*0.07+rnd(u2,5u)*9.0));
       float cpx=g*0.85/(mpp*mpp), dq=length(vec2((fract(fs/g)-0.5)*g,(fd+fi)*kap-1.25))/max(mpp,1e-4);   /* (cpx: the pixels of this place; dq: how far from the phone, in pixels) */
-      if(rnd(u2,ti+31u)<min(0.3,${KF.toFixed(1)}*cpx*uPxA)*uFlash) col+=vec3(1.0,0.96,0.88)*exp(-fract(tt)*7.0)*(2.4*exp(-dq*dq*0.8)+0.3*exp(-dq*0.7));
       if(rnd(u2,tp+57u)<min(0.25,${KS.toFixed(1)}*cpx*uPxA)) col+=vec3(0.62,0.72,0.88)*((0.16+0.40*rnd(u2,tp+91u))*clamp(pow(0.035/(1.1*mpp),2.0),0.10,1.0)*exp(-dq*dq*0.7)); } }
   gl_FragColor=vec4(col,1.0);
 ${HDR("lit","smoothstep(25.0,110.0,D)")}
@@ -283,4 +288,56 @@ ${HDR("lit","smoothstep(25.0,110.0,D)")}
 #include <colorspace_fragment>
 ${FOG_K("upf")}
 }`});
-  const me=new THREE.Mesh(g,m); me.name="mx-stand-rows"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=2; me.onBeforeRender=r=>pxA(r,U.uPxA); return me; }   /* (after everything solid, the cards too: the dearest points of the picture, so none is drawn that the track, a rider or a board covers) */
+  const me=new THREE.Mesh(g,m); me.name="mx-stand-rows"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=2; me.onBeforeRender=r=>pxA(r,U.uPxA); me.add(flashMesh(o.U,me)); return me; }   /* (after everything solid, the cards too: the dearest points of the picture, so none is drawn that the track, a rider or a board covers) */
+
+/* ---------------- 3. the flashes: somebody takes a picture ----------------
+   A white-hot point and a soft glow round it (the glow is the lens's, so it is as big in the picture near or far: 20 pixels of a 1080-line
+   picture), for two frames. NFL of them take turns round the bowl, each one put where the picture sees people (a point of the rows' own
+   triangles or a seat of the cards, a phone's height over it): two or three in every picture, near or far; at the flag all round. They take
+   the race clock (uT), so a still picture is the same picture every time. One draw of 96 triangles; nothing allocated per frame. */
+const NFL=48, FLR=20.0, FLON=0.36;
+const hs=(a,b)=>{ let h=Math.imul((a|0)^0x9e3779b9,0x85ebca6b)^Math.imul((b|0)+0x632be5ab,0xc2b2ae35); h^=h>>>16; h=Math.imul(h,0x7feb352d); h^=h>>>15; h=Math.imul(h,0x846ca68b); h^=h>>>16; return (h>>>0)/4294967296; };
+function flashPool(g,cards){
+  const R=rngf(5150), p=g.attributes.position.array, ix=g.index?g.index.array:null, nt=ix?(ix.length/3)|0:(p.length/9)|0, cum=new Float64Array(nt), vt=(t,k)=>(ix?ix[t*3+k]:t*3+k)*3; let A=0;
+  for(let t=0;t<nt;t++){ const a=vt(t,0), b=vt(t,1), c=vt(t,2), ux=p[b]-p[a], uy=p[b+1]-p[a+1], uz=p[b+2]-p[a+2], vx=p[c]-p[a], vy=p[c+1]-p[a+1], vz=p[c+2]-p[a+2]; A+=0.5*Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx); cum[t]=A; }
+  const nr=A>0?4096:0, nc=cards?Math.min(1024,(cards.length/4)|0):0, out=new Float32Array((nr+nc)*3);
+  const RW=g.attributes.aRow, RG=g.attributes.aRing;   /* (only where people sit: not the top row's edge, not an aisle) */
+  for(let k=0;k<nr;k++){ let a=0, b=0, c=0, r1=0, r2=0;
+    for(let tr=0;tr<6;tr++){ const x=R()*A; let lo=0, hi=nt-1; while(lo<hi){ const md=(lo+hi)>>1; if(cum[md]<x) lo=md+1; else hi=md; }
+      a=vt(lo,0); b=vt(lo,1); c=vt(lo,2); r1=R(); r2=R(); if(r1+r2>1){ r1=1-r1; r2=1-r2; } if(!RW||!RG) break;
+      const ia=a/3, ib=b/3, ic=c/3, rc=RW.getX(ia)+(RW.getX(ib)-RW.getX(ia))*r1+(RW.getX(ic)-RW.getX(ia))*r2, rg=RG.getX(ia)+(RG.getX(ib)-RG.getX(ia))*r1+(RG.getX(ic)-RG.getX(ia))*r2, sa=(rg*SEATS.aisles)%1;
+      if(rc>0.15&&rc<RW.getZ(ia)-0.9&&sa>0.05&&sa<0.97) break; }
+    for(let d=0;d<3;d++) out[k*3+d]=p[a+d]+(p[b+d]-p[a+d])*r1+(p[c+d]-p[a+d])*r2; out[k*3+1]+=1.0+0.4*R(); }
+  for(let k=0;k<nc;k++){ const q=Math.min((cards.length/4|0)-1,Math.floor((k+R())*(cards.length/4)/nc))*4; out[(nr+k)*3]=cards[q]; out[(nr+k)*3+1]=cards[q+1]+1.05+0.35*R(); out[(nr+k)*3+2]=cards[q+2]; }
+  return {p:out,n:nr+nc}; }
+function flashMesh(U,rows){
+  const n=NFL, aC=new Float32Array(n*8), aI=new Float32Array(n*4), I=[];
+  for(let i=0;i<n;i++){ aC.set([-1,-1,1,-1,1,1,-1,1],i*8); aI.fill(i,i*4,i*4+4); I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3); }
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(n*12),3)); g.setAttribute("aC",new THREE.BufferAttribute(aC,2)); g.setAttribute("aI",new THREE.BufferAttribute(aI,1)); g.setIndex(I);
+  const FP=[]; for(let i=0;i<n;i++) FP.push(new THREE.Vector4(0,0,0,-1e6));
+  const m=new THREE.ShaderMaterial({uniforms:{uFP:{value:FP},uT:U.uT,uFlash:U.uFlash,uAsp:{value:9/16}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`attribute vec2 aC; attribute float aI; uniform vec4 uFP[${n}]; uniform float uT; uniform float uFlash; uniform float uAsp; varying vec2 vC; varying float vE;
+void main(){ vec4 f=uFP[int(aI+0.5)]; float age=uT-f.w; vE=uFlash>0.5&&age>=0.0&&age<0.3?exp(-age*14.0):0.0;
+  vec4 mv=viewMatrix*modelMatrix*vec4(f.xyz,1.0); mv.xyz*=max(0.0,1.0-0.35/max(length(mv.xyz),0.5));   /* (a little nearer: in front of the one who holds it) */
+  vec4 c=projectionMatrix*mv; c.xy+=aC*vec2(uAsp,1.0)*(${(2*FLR/1080).toFixed(5)}*c.w); vC=aC*${FLR.toFixed(1)}; gl_Position=vE>0.01?c:vec4(0.0,0.0,2.0,1.0); }`,
+    fragmentShader:`varying vec2 vC; varying float vE;
+void main(){ float u=length(vC), core=exp(-u*u*0.25), halo=exp(-u*0.22), wide=exp(-u*u*0.008);
+#ifndef TONE_MAPPING
+  vec3 c=vec3(1.0,0.97,0.92)*(core*6.0+halo*0.35+wide*0.03)*vE;   /* (high: light, the picture's own film makes it white) */
+#else
+  vec3 c=vec3(1.0,0.97,0.92)*(core*1.3+halo*0.45+wide*0.10)*vE;   /* (the Fire TV: straight onto the finished picture) */
+#endif
+  gl_FragColor=vec4(c,1.0); }`});
+  const me=new THREE.Mesh(g,m); me.name="mx-stand-flashes"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=6;
+  let pool=null; const K=new Float64Array(n).fill(NaN), M=new THREE.Matrix4(), CP=new Float64Array(6);
+  me.onBeforeRender=(r,sc,cam)=>{
+    const t=U.uT.value, on=U.uFlash.value, tg=r.getRenderTarget(); if(tg) m.uniforms.uAsp.value=tg.height/Math.max(1,tg.width); else { r.getDrawingBufferSize(PXV); m.uniforms.uAsp.value=PXV.y/Math.max(1,PXV.x); }
+    if(!pool) pool=flashPool(rows.geometry,U.flP); if(!pool.n) return;
+    const w=cam.matrixWorld.elements; if(Math.abs(w[12]-CP[0])+Math.abs(w[13]-CP[1])+Math.abs(w[14]-CP[2])>3||w[8]*CP[3]+w[9]*CP[4]+w[10]*CP[5]<0.97){ K.fill(NaN); CP[0]=w[12]; CP[1]=w[13]; CP[2]=w[14]; CP[3]=w[8]; CP[4]=w[9]; CP[5]=w[10]; }   /* (a cut: all of them anew) */
+    M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).multiply(me.matrixWorld); const e=M.elements, Q=pool.p;
+    for(let i=0;i<n;i++){ const P=0.30+0.26*hs(i,1), ph=hs(i,2)*P, k=Math.floor((t+ph)/P); if(k===K[i]) continue; K[i]=k; const v=FP[i]; v.w=-1e6;
+      if(on<=0||hs(i,k*3+7)>=(on>1.5?0.95:FLON)) continue;
+      for(let j=0;j<48;j++){ const q=Math.min(pool.n-1,(hs(i*131+j,k)*pool.n)|0)*3, x=Q[q], y=Q[q+1], z=Q[q+2], ww=e[3]*x+e[7]*y+e[11]*z+e[15]; if(ww<0.5) continue;
+        const cx=(e[0]*x+e[4]*y+e[8]*z+e[12])/ww, cy=(e[1]*x+e[5]*y+e[9]*z+e[13])/ww; if(cx<-0.97||cx>0.97||cy<-0.95||cy>0.95) continue;
+        v.set(x,y,z,k*P-ph+hs(i,k*3+8)*P*0.6); break; } } };
+  return me; }

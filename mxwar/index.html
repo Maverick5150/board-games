@@ -252,8 +252,8 @@
   html[data-ann] .mx-capband .bgv-cap[data-lv="3"][data-who="b"]{box-shadow:inset 0 0 0 1px rgba(132,200,255,.5)}
   html[data-ann] .mx-capband .bgv-cap__who{font-size:var(--fs-micro)}
   .mx-capidle{position:absolute; left:.6rem; right:.6rem; top:0; bottom:0; display:flex; align-items:center; justify-content:center; text-align:center; pointer-events:none;
-    font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--text-3); opacity:.75; transition:opacity 180ms ease-out}
-  .mx-capband .bgv-cap.is-on ~ .mx-capidle{opacity:0}
+    font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--text-3); opacity:.75; transition:opacity 220ms ease-out 420ms}   /* (it waits until the caption has faded: both were on top of each other for a moment) */
+  .mx-capband .bgv-cap.is-on ~ .mx-capidle{opacity:0; transition:none}
   /* over a sheet, or on the season: the caption sits on top, just above the open sheet or under the top bar (never over a sheet's contents) */
   html:root .bgv-cap.mx-capfix{--bgv-left:.75rem; --bgv-right:.75rem; background:rgba(6,8,18,.96); visibility:visible; display:none; position:fixed; left:var(--gutter,1rem); right:auto; bottom:auto; top:calc(var(--bg-bar-h,3.5rem) + .5rem); z-index:92; flex-direction:row; align-items:baseline; gap:.45rem;
     max-width:calc(100vw - 2 * var(--gutter,1rem)); box-shadow:inset 0 0 0 1px rgba(232,226,255,.18), 0 .5rem 1.4rem rgba(0,0,0,.6)}
@@ -740,7 +740,7 @@
   .mx-showcap{display:none}
   html[data-ann] body.mx-annshow .mx-showcap{position:relative; display:block; height:4.4rem; margin:0 0 .35rem; border-radius:var(--r-md); overflow:hidden;
     background:linear-gradient(180deg,rgba(26,18,11,.97),rgba(14,10,7,.99)); box-shadow:inset 0 0 0 1px rgba(231,202,144,.26)}
-  .mx-showcap.is-talk .mx-capidle{opacity:0}
+  .mx-showcap.is-talk .mx-capidle{opacity:0; transition:none}
   html:root body.mx-annshow .bgv-cap.mx-capfix.is-in-sheet{top:auto; bottom:var(--cap-bot,auto); left:var(--cap-left,1rem); max-width:var(--cap-w,90vw); box-shadow:inset 0 0 0 1px rgba(232,226,255,.14)}
   /* a low phone (game.js capRoom) has no room for the strip: the riders' list keeps all of it, the strip sits on the sheet's head and shows only while they speak: over the title and the subtitle, never over the places, the list or the buttons */
   #qualBox .mx-shd, #pickBox .mx-shd{position:relative}
@@ -1616,7 +1616,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="trackpick.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="data/culture-places.js"></script><script src="data/riderlore.js"></script><script src="site.js"></script><script src="causes.js"></script>
 <script src="journal.js"></script><script src="show.js"></script><script src="photos.js"></script><script src="show-pics.js"></script><script src="show-ui.js"></script>
 <script src="memory.js"></script>
-<script src="words.js"></script><script src="booth-memory.js"></script><script src="words-41.js"></script>
+<script src="truth.js"></script><script src="words.js"></script><script src="booth-memory.js"></script><script src="words-41.js"></script>
 <script src="words-9.js"></script>
 <script src="announce-lines.js"></script>
 <script src="words-10.js"></script>

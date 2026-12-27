@@ -1174,8 +1174,8 @@ function create0(host,hooks){
     if(finished&&!FGT.on&&!fgDone&&EXIT&&EXIT.on&&LIVE&&dt>0){ fgA+=dt; if(fgT0<0) fgT0=fgA; if(fgA-fgT0>60) fgDone=true; else if(fgA-fgT0>3&&(!VIEW.show||fgA-fgT0>16)){   /* (after the winner's show, or sooner if that goes on) */ let v=null; try{ const S0=lastRace&&lastRace.season?lastRace.season():null, Fm=MX.Fights; v=Fm&&S0&&Fm.on(S0)?Fm.view(S0,LIVE.G,false):null; }catch(e){ v=null; }
       if(!v) fgDone=true; else { const ia=rs.findIndex(r=>r.seat===(v.start===v.a?v.a:v.b)), ib=rs.findIndex(r=>r.seat===(v.start===v.a?v.b:v.a)), ok=k=>k>=0&&!rs[k].gone&&!rs[k].crash&&!rs[k].fx&&rs[k].pos&&EXIT.api.st(k)>=1&&EXIT.api.st(k)<=2; if(ok(ia)&&ok(ib)&&Math.hypot(rs[ia].pos.x-rs[ib].pos.x,rs[ia].pos.z-rs[ib].pos.z)<34){ fgDone=true; let h=0; for(let q=0;q<v.key.length;q++) h=(h*31+v.key.charCodeAt(q))>>>0; if(V.fightNow(ia,ib,{seed:(h%1000)/1000})) fgSay(v); } } } }   /* number 11: the fight the race's record holds (fights.js) starts once both men are rolling home */
     fgInfield(dt,racing); if(FGT.on){ FGT.frame(dt); V.fightFx(1); if(!FGT.on){ for(const r of rs) r.fx=false; V.fightFx(0); } }
-    if(!(INTV&&INTV.on)) apartPrepare(rs,racing&&!atGate?T:0,dt);
-    if(INTV&&INTV.on) intFrame(dt); else for(let i=0;i<N;i++){ const r=rs[i]; if(!r.fx&&((r.gone&&!r.crash)||!r.fr)){ hideRider(R,i); RST[i].visible=false; continue; }
+    if(!ivOn()) apartPrepare(rs,racing&&!atGate?T:0,dt);
+    if(ivOn()) intFrame(dt); else for(let i=0;i<N;i++){ const r=rs[i]; if(!r.fx&&((r.gone&&!r.crash)||!r.fr)){ hideRider(R,i); RST[i].visible=false; continue; }
       const q=FIN?FIN.time(i):1; if(q===1) rider(i,r,dt,atGate,tw); else { const d0=R.dt; R.dt=d0*q; rider(i,r,dt*q,atGate,tw); R.dt=d0; } }   /* (q: the winner's trick in slow motion, his own time only) */
     // [hook:fx]
     { const Li=leaderIdx(), Ld=Li>=0?rs[Li]:null, Me=meSeats.length?rs.find(r=>r.seat===meSeats[0]):null; FX.focus(Ld&&Ld.pos?Ld.pos:null,Me&&Me.pos?Me.pos:null); }   /* the leader and the person: where the viewer mostly looks (race state only, never the camera: the frames stay a pure function of the tick) (r3d-fx.js) */
@@ -1205,7 +1205,7 @@ function create0(host,hooks){
     if(V.camHook){ const h=V.camHook(dt,rs,T); if(h){ hkKeep=h.keep||null; cam.position.set(h.eye[0],h.eye[1],h.eye[2]); CAMS.target.set(h.target[0],h.target[1],h.target[2]); cam.lookAt(CAMS.target); if(h.fov&&Math.abs(cam.fov-h.fov)>1e-4){ cam.fov=h.fov; cam.updateProjectionMatrix(); } } }   /* the capture harness' camera (demo.js; null in the game): after the director, before the sky and the shadow box follow the lens */
     // [/hook:harness]
     if(FLY.on){ FLY.step(dt,cam,CAMS.target); if(!FLY.on) stillT=9; } else if(world.after) world.after(cam,CAMS.target,CAMS.shot,CAMS.way);   /* (brief 112, outdoors: at a cut, what stands between the lens and the track is hidden for the whole shot: r3d-outdoor.js) */
-    if(INTV&&INTV.on){ const h=INTV.camera(intShot,intU); if(h){ cam.position.set(h.eye[0],h.eye[1],h.eye[2]); CAMS.target.set(h.target[0],h.target[1],h.target[2]); cam.lookAt(CAMS.target); if(Math.abs(cam.fov-h.fov)>1e-4){ cam.fov=h.fov; cam.updateProjectionMatrix(); } hkKeep=[h.target[0],h.target[1]+0.3,h.target[2],2.5]; } }   /* number 15: the interview's own camera (r3d-interview.js) */
+    if(ivOn()){ INTV.aspect=W/Math.max(1,H); const h=INTV.camera(intShot,intU); if(h){ cam.position.set(h.eye[0],h.eye[1],h.eye[2]); CAMS.target.set(h.target[0],h.target[1],h.target[2]); cam.lookAt(CAMS.target); if(Math.abs(cam.fov-h.fov)>1e-4){ cam.fov=h.fov; cam.updateProjectionMatrix(); } hkKeep=[h.target[0],h.target[1]+0.3,h.target[2],2.5]; } }   /* number 15: the interview's own camera (r3d-interview.js) */
     /* the chase subject is spared from the riders' and bikes' near-lens fade (milestone 2 merge, the cams' request: CAMS.keep = his hip and a radius, w = 0 for nobody; r3d-util.js MX_KEEP);
        a camera the capture harness placed elsewhere spares nobody */
     MX_KEEP.value.copy(CAMS.keep); if(cam.position.distanceToSquared(keepCam)>1e-10) MX_KEEP.value.w=0;
@@ -1214,7 +1214,7 @@ function create0(host,hooks){
     if(world.crew) world.crew.frame(dt,tw,T,racing?RST:null,cam);   /* brief 93: the marshals, the starter, the photographers, the pit boards: posed for the lens as it stands now (r3d-crew.js) */
     // [hook:relod]
     { const sj=CAMS.subject(); R.force=(sj>=0&&rs[sj]&&rs[sj].crash&&rs[sj].pos&&!CAMS.replaying()&&Math.hypot(rs[sj].pos.x-cam.position.x,rs[sj].pos.z-cam.position.z)<14)?sj:-1; }   /* (brief 100: the rider the lens is on while he is down, gets up and kicks his bike: the best bike and the full model, on the Fire TV too) */
-    if(INTV&&INTV.on) R.force=INTV.i;
+    if(ivOn()) R.force=INTV.i;
     relod(R,cam); commit(R,cam,dt,H);   /* the bikes' level of detail and the riders' full model by the camera AS DRAWN, every instance buffer and the bone texture are uploaded (r3d-riders.js; brief 99: it used to run before the camera moved) */
     // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
@@ -1889,31 +1889,43 @@ function create0(host,hooks){
   let AFT=null; import("./r3d-after.js").then(m=>{ AFT=m; },()=>{}); V.story=k=>{ const r=rs.find(q=>q.seat===k), S=r&&r.crash&&r.crash.St; return S?{kind:S.kind,tA:S.tA,seg:S.seg.map(q=>+q.t0.toFixed(1)),push:S.push?[S.push.t0,S.push.t1]:null}:null; };   /* (V.story: tests) */
 
   /* ---------------- number 15: the rider interview (r3d-interview.js): one man, helmet off, in front of the race's wall; the other riders are not drawn ---------------- */
-  let INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intShot="close", intU=0, intT0=0, intLen=20, intMod=null, intOY=0.0;
-  function intFrame(dt){ const k=INTV.i; for(let i=0;i<N;i++) if(i!==k){ hideRider(R,i); RST[i].visible=false; }
-    intU=clamp((T-intT0)/intLen,0,1); const st=RST[k]; INTV.pose(st,dt,intLevel,intTalk,intTone,intAsk);
-    eul.set(INTV.roll,INTV.yaw,0,"YZX"); q.setFromEuler(eul); BW.compose(v3.set(INTV.x,INTV.y+intOY,INTV.z),q,sc1); poseRider(R,k,BW,st);   /* (number 15: the man on his own bike, engine off, helmet and goggles on: the ordinary rider and bike, posed by r3d-interview.js) */
-    INTV.late(R.bones,k*NB*12,intShot==="wide"); shadowAt(R,k*2,INTV.x,INTV.y+0.02,INTV.z,-INTV.yaw,2.1,0.9,1,0,0,LOOK.blobOp(INTV.x,INTV.y,INTV.z)); shadowAt(R,k*2+1,0,-999,0,0,0,0,0);
-    const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(INTV.x,INTV.y+0.6,INTV.z); } }
-  /* number 15 (the lead): the place is chosen by a test, once for a track: a flat floor, nothing higher than 1 m within 12 m behind him along the lens (and none at the lens), the sun on his face; the infield points of that very track are tried, the best one is taken (a jump's face or a berm behind him is a cave) */
-  let stageC=null, stageP=null;
-  function stagePick(){ if(stageC===C&&stageP) return stageP; const GO=world&&world.props&&world.props.ground, G=GO&&GO.at?(x,z)=>GO.at(x,z).y:null, o={}, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl; let best=null, L=C.L||600;
-    if(G){ for(let di=0;di<12;di++){ const D=L*di/12+4; for(const lat of [0,-6,6]){ trackXZ(D,lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.6,pz+Math.sin(a*1.571)*1.6)-y0); if(h>fl) fl=h; } if(fl>0.12) continue;
-        for(let ka=0;ka<6;ka++){ const an=ka*1.0472, cx=Math.cos(an), cz=Math.sin(an); let worst=-9, bad=false;
+  let reporterObj=null, INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intKey="", intShot="close", intU=0, intT0=0, intLen=20, intMod=null;
+  const ivOn=()=>!!(INTV&&INTV.on&&!(SHOW&&SHOW.on));   /* (E3: while a clip of the race plays under his words the stage steps aside: the riders are the race's again) */
+  function ivRider(k,J,bm,bx,bz,bh,hx,hy,hz){ const st=RST[k], be=BM.elements; for(let j=0;j<16;j++) be[j]=bm[j]; st.visible=true;
+    poseRider(R,k,BM,{J:J,mud:st.mud,spinF:0,spinR:0});
+    const gb=be[13]; shadowAt(R,k*2,bx,gb,bz,bh,2.0,0.9,1,0,0,LOOK.blobOp(bx,gb,bz)); shadowAt(R,k*2+1,hx,hy,hz,bh,1.0,0.8,1,0,0,LOOK.blobOp(hx,hy,hz));
+    const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(hx,hy+0.6,hz); } }
+  function intFrame(dt){ const k=INTV.i, ex=INTV.ext; const rp=INTV.rep; for(let i=0;i<N;i++){ if(i===k||(ex[0]&&ex[0].i===i)||(ex[1]&&ex[1].i===i)) continue; hideRider(R,i); RST[i].visible=false; }   /* (E3: the reporter's forearm is a rider-model body drawn in the close shot only) */
+    intU=clamp((T-intT0)/intLen,0,1); INTV.step(dt,T,intLevel,intTalk,intTone,intAsk,intKey);
+    ivRider(k,INTV.J,INTV.bikeM,INTV.bx,INTV.bz,INTV.bh,INTV.x,INTV.y,INTV.z);   /* (E3: he stands beside his bike, drawn from his joints: r3d-iv-man.js; the bike on its stand) */
+    for(const e of ex) ivRider(e.i,e.J,e.bikeM,e.bx,e.bz,e.bh,e.m.x,gyOf(e.m.x,e.m.z),e.m.z);
+    if(rp){ if(INTV.repOn){ ivRider(rp.i,rp.J,rp.bikeM,rp.bx,rp.bz,rp.bh,rp.m.x,gyOf(rp.m.x,rp.m.z),rp.m.z); } else { hideRider(R,rp.i); RST[rp.i].visible=false; } } }
+  const gyOf=(x,z)=>{ const GO=world&&world.props&&world.props.ground; return GO&&GO.at?GO.at(x,z).y:0; };
+  /* E3: the place is chosen by a test, once for a track and a set-up: a flat floor, nothing higher than 1.6 m within 12 m behind him along the lens (and none at the lens), the sun on his face (or, on every fourth, behind him: a rim); the set-up says where along the lap and how far from the track */
+  let stageC=null, stageP={};
+  function stagePick(wh,sn){ if(stageC!==C){ stageC=C; stageP={}; } const ck=wh[0]+"|"+wh[1].join(",")+"|"+(sn%4===0?1:0); if(stageP[ck]) return stageP[ck];
+    const GO=world&&world.props&&world.props.ground, G=GO&&GO.at?(x,z)=>GO.at(x,z).y:null, o={}, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl, pref=(sn%4===0)?-1:1; let best=null, L=C.L||600;
+    if(G){ for(const dd of [0,-9,9,-18,18,-30,30,-45,45]){ const D=clamp(wh[0]*L+dd,4,L-3); for(const sg of [1,-1]) for(const lat of wh[1]){ trackXZ(D,sg*lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.8,pz+Math.sin(a*1.571)*1.8)-y0); if(h>fl) fl=h; } if(fl>0.35) continue;
+        for(let ka=0;ka<6;ka++){ const an=ka*1.0472+0.3, cx=Math.cos(an), cz=Math.sin(an); let worst=-9, bad=false;
           for(let r=3;r<=12;r+=3) for(let lt=-2;lt<=2;lt+=4){ const h=G(px-cx*r-cz*lt,pz-cz*r+cx*lt)-y0; if(h>worst) worst=h; }
-          for(const r of [2.8,3.8]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; }
-          if(bad||worst>1.0) continue; const sc=worst+fl*3+0.45*(1-(cx*sx+cz*sz))+0.15*Math.abs(Math.min(di,12-di)/12)+(lat===0?0:0.05); if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
+          for(const r of [2.0,3.0]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; }
+          if(bad||worst>1.6) continue; const sc=Math.max(0,worst)+fl*3+0.45*(1-pref*(cx*sx+cz*sz))+Math.abs(dd)*0.012; if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
     if(!best){ trackXZ(C.L-30,0,o); best={x:o.px,z:o.pz,y:o.py,cx:sx,cz:sz}; }
-    stageC=C; stageP=best; return best; }
+    stageP[ck]=best; return best; }
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
-    const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,NB:NB,BN:{HEAD:4}});
-      const pk=stagePick(), spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0},sp);
-      intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; INTV.start(spec); INTV.camera(intShot,0); return true; };
+    const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,gy:gyOf,lo:LO}); if(reporterObj) INTV.reporterObj=reporterObj;
+      const su=((sp.setup|0)%m.SETUP_NAMES.length+m.SETUP_NAMES.length)%m.SETUP_NAMES.length, h0=(sp.seed|0)>>>0, pk=stagePick(m.WHERE_OF(su),h0), ext=[]; const ord=[]; for(let i=0;i<N;i++) if(i!==k) ord.push(i); ord.sort((a,b)=>((h0*2654435761+a*40503)>>>0)%9973-((h0*2654435761+b*40503)>>>0)%9973); for(let q=0;q<Math.min(2,ord.length);q++) ext.push({i:ord[q]}); const repI=ord.length>2?ord[2]:-1;
+      const spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0,setup:su,ext:ext,rep:repI>=0?{i:repI}:null},sp);
+      intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; intKey=""; INTV.start(spec); INTV.camera(intShot,0); return true; };
     if(intMod) return go(intMod); import("./r3d-interview.js").then(m=>{ intMod=m; go(m); },()=>{}); return null; };
-  V.interviewStop=function(){ if(INTV&&INTV.on){ INTV.stop(); R.force=-1; } };
-  V.interviewSay=function(level,talking,tone,ask){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking */
-  V.interviewShot=function(n){ intShot=n==="wide"?"wide":"close"; };
-  V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0}:{on:false}; };
+  V.interviewStop=function(){ if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } };
+  V.interviewSay=function(level,talking,tone,ask,key){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; if(key!=null) intKey=String(key); };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking, the key of what he tells (what his hands do) */
+  V.interviewShot=function(n){ intShot=n==="wide"||n==="set"?"wide":n==="react"?"react":n==="two"?"two":n==="lady"?"lady":"close"; };
+  /* the woman reporter (from a file, set by the lead): V.interviewReporter(obj) with obj={root,update?,hand?}; V.interviewLady() says whether she stands there (the two-shot and her close shot exist only then) */
+  V.interviewReporter=function(o){ reporterObj=o||null; if(INTV) INTV.reporterObj=reporterObj; };
+  V.interviewLady=function(){ return !!(INTV&&INTV.on&&INTV.hasLady&&INTV.hasLady()); };
+  V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0,kind:INTV.kind,clip:!!(SHOW&&SHOW.on)}:{on:false}; };
+  V.interviewDof=function(){ try{ const I=LOOK.post&&LOOK.post.info?LOOK.post.info():null; return !!(I&&I.dof); }catch(e){ return false; } };
   const aftO=[{x:0,z:0,hx:0,hz:0,th:0,h:0}];
   function storyOf(i,r,c,P,hw0){ if(c.St===null||c.St&&c.St.done||!P.ready||!AFT||!world||!world.props||!world.props.ground) return c.St||null;
     if(c.Sg){ try{ do{ const q=c.Sg.next(); if(q.done){ c.St=q.value||null; c.Sg=null; if(c.St&&world.ctx&&world.ctx.room) for(const o of c.St.room) world.ctx.room.add(o[0],o[1],o[2]); } }while(c.Sg&&T-c.T>c.St.tA-0.4); }catch(e){ c.St=null; c.Sg=null; try{ console.warn("mxwar: after the fall",e); }catch(x){} } return c.St; }

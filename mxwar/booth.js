@@ -237,7 +237,7 @@ function create(o){
     var out={};
     ["band","top"].forEach(function(k){
       if(!hosts[k]) return;
-      try{ var st=V.captions(hosts[k],{names:{a:"Adam",b:"Eric"}}); if(st){ strips.push(st); out[k]=st; } }catch(e){}
+      try{ var st=V.captions(hosts[k],{names:{a:"Adam",b:"Eric"},tail:200}); if(st){ strips.push(st); out[k]=st; } }catch(e){}
     });
     return out;
   };
