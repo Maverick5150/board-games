@@ -35,6 +35,7 @@ function JN(){ if(MX.Journal) return MX.Journal; try{ return typeof require==="f
 function QL(){ if(MX.Quali) return MX.Quali; try{ return typeof require==="function"?require("./quali.js"):null; }catch(e){ return null; } }
 /* brief 95 B: the rivalries (mxwar/rivals.js), an option of a NEW season (o.rivals); a season saved before has no key and runs exactly as it did. The hooks: startRace (the pairs on the gate go to the race), endRace
    (what the race did between the riders), endRound (they cool, the title), nextSeason (the book goes along) */
+function FT(){ if(MX.Fights) return MX.Fights; try{ return typeof require==="function"?require("./fights.js"):null; }catch(e){ return null; } }   /* number 11: fist fights after a race (fights.js; "Rough stuff" On) */
 function RH(){ if(MX.Rough) return MX.Rough; try{ return typeof require==="function"?require("./rough.js"):null; }catch(e){ return null; } }   /* number 10: rough stuff and the officials (mxwar/rough.js) */
 function RV(){ if(MX.Rivals) return MX.Rivals; try{ return typeof require==="function"?require("./rivals.js"):null; }catch(e){ return null; } }
 /* number 9: injuries (mxwar/injury.js), an option of a NEW season (o.injuries; o.worst = the very worst, Off until the stopped-race picture exists); a season saved before has no key and runs exactly as it did. The hooks: startRound
@@ -467,6 +468,7 @@ function endRace(G){
   if(bt){ /* mxbeat: the model's record (its laps, not the beats; a crash voided after his line never happened) */
     dnf={}; cr={}; R.tm.r.forEach(function(Rm,s){ var id=R.r[s].id; if(Rm.dnf) dnf[id]={lap:Rm.dnf.lap,why:Rm.dnf.why}; var c=Rm.cr+(Rm.dnf&&Rm.dnf.why==="crash"?1:0); if(c) cr[id]=c; }); }
   var ej=null; if(R.tm&&R.tm.ro&&R.tm.ro.rl) R.tm.ro.rl.forEach(function(q){ if(q.t==="eject"){ (ej=ej||[]).push(q.id); } });   /* number 10: the officials threw him out for the night */
+  var F2=FT(), fr=null; if(F2&&F2.on(G)) try{ fr=F2.record(G,R,r); if(fr&&fr.rule&&fr.rule.ej&&fr.rule.ej.length) ej=(ej||[]).concat(fr.rule.ej); }catch(x){ fr=null; }   /* number 11: a fight after the race (fights.js: decided from the race alone; the officials' ruling may throw a man out for the night) */
   var tr=Round.record(RG,order,hs,R.why,dnf,ej);
   order.forEach(function(id,p){ var s=stOf(G,id); s.races++; if(fin){ s.finals++; } if(cr[id]) s.crashes=(s.crashes|0)+cr[id]; if(dnf[id]&&dnf[id].why==="crash") s.dnfs=(s.dnfs|0)+1; });
   if(hs!=null){ var sh=stOf(G,hs); sh.hsAll++; if(fin) sh.hs++; }
@@ -477,8 +479,10 @@ function endRace(G){
   var cal=G.cal[G.ri];
   log(G,(cal.city||cal.venue)+" "+r.label+": "+G.riders[order[0]].name+" wins"+(hs!=null?" (holeshot "+G.riders[hs].name+")":"")+".","race");
   ev.push({e:"raceDone",ri:G.ri,key:r.key,label:r.label,kind:r.kind,order:order,hs:hs,why:R.why,toMain:tr.toMain,toNext:tr.toNext,out:tr.out,walkover:tr.walkover||null,dnf:dnf,crashes:cr,tm:G.last.tm,rank:G.last.rank||null,cards:G.last.cards||null,rough:R.tm&&R.tm.ro&&R.tm.ro.rl&&R.tm.ro.rl.length?R.tm.ro.rl:null});   /* (number 10: the officials' rulings: each says why in plain words, rough.js) */
+  if(fr){ G.last.fight=fr; ev[ev.length-1].fight=F2.sheet?{key:fr.key,l:fr.rule&&fr.rule.l||[],at:fr.at}:null; }   /* number 11: the fight and its ruling go to the results (sheet, TV) */
   var H2=RH(); if(H2&&R.tm&&R.tm.ro) try{ H2.after(G,R,r); G.last.rough={rl:R.tm.ro.rl||[],raw:R.tm.ro.raw||null,n:R.tm.ro.L.length,wr:H2.wronged(G,R)}; }catch(x){}   /* number 10: the rulings go into the season's book and the results sheet */
   var V2=RV(); if(V2&&V2.on(G)) try{ V2.race(G,R,r); }catch(x){}   /* brief 95 B: what this race did between the riders */
+  if(F2&&F2.on(G)) try{ F2.learn(G); }catch(x){}   /* number 11: the book remembers the fight */
   if(MX.Craft) try{ MX.Craft.after(G,R); }catch(x){}   /* number 39: what he remembers of it */
   try{ styAfter(G,R); }catch(x){}   /* number 19: how he rides develops (view only) */
   var IJ3=IJ(); if(IJ3&&IJ3.on(G)) try{ var il=IJ3.race(G,R,r); if(il&&il.length) G.last.inj=il; }catch(x){}   /* number 9: who was hurt in this race's falls (G.last.inj) */

@@ -1216,7 +1216,7 @@ function load3D(){
   var pre=MX.Course&&MX.Layouts&&MX.Site&&window.MXWarTracks?Promise.resolve():Promise.all(["course.js","layouts.js","data/tracks.js","data/real.js","data/ground.js","site.js"].map(loadScript));
   pre.then(function(){ if(G) loadTracks(G.sid).then(realTags); return imp(new URL("race3d.js",location.href).href); }).then(function(m){
     if(!m||!m.supported||!m.supported()){ v3state="failed"; v3gl=false; mode3D(); drawGfx(); released3D(); return; }   /* (no WebGL2 here after all: the classic 2D view for this visit) */
-    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},lost:lost3D,shown:shown3D,slow:slow3D,finShot:function(n){ document.body.classList.toggle("mx-cross",n==="finish"); }}); window.__mxv3=V3; v3state="on"; if(MX.Causes) MX.Causes.eyes=function(){ return race3D()?V3:null; };   /* (number 8: the words of a fall follow the picture) */ var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); if(V3.setSafeFn) V3.setSafeFn(safeRect); }
+    try{ V3=m.create($("v3"),{onLap:function(){},onFinish:function(){},fight:function(t){ logLine(t); },lost:lost3D,shown:shown3D,slow:slow3D,finShot:function(n){ document.body.classList.toggle("mx-cross",n==="finish"); }}); window.__mxv3=V3; v3state="on"; if(MX.Causes) MX.Causes.eyes=function(){ return race3D()?V3:null; };   /* (number 8: the words of a fall follow the picture) */ var cm=camSaved(); if(cm&&V3.camMode) V3.camMode(cm); rpApply(); if(V3.setSafeFn) V3.setSafeFn(safeRect); }
     catch(e){ v3state="failed"; V3=null; try{ console.warn("mxwar: no 3D view",e); }catch(x){} }
     mode3D(); drawGfx();
     if(ui.view==="race"&&ui.rc&&!setupShown()){ ui.trk3=null; layoutArena(); trackRiders(); trackShow(); }
@@ -2839,6 +2839,7 @@ function resultTags(e,id,p){
   if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">DNF: crash, lap '+e.dnf[id].lap+"</span>";
   else if(e.crashes&&e.crashes[id]) t+='<span class="mx-tag mx-tag--cr">'+(e.crashes[id]>1?e.crashes[id]+" crashes":"crashed")+"</span>";
   var pts=racePoints(e,p); if(pts) t+='<span class="mx-tag mx-tag--pts">+'+pts+"</span>";
+  if(e.fight&&e.fight.l){ var fq=e.fight.l.filter(function(x){ return x.id===id&&x.txt; })[0]; if(fq) t+='<span class="mx-tag mx-tag--dnf">'+esc(fq.txt)+"</span>"; }   /* number 11: the officials' ruling after a fight */
   if(e.rough){ var rq=e.rough.filter(function(x){ return x.id===id&&x.txt; })[0]; if(rq&&MX.RoughUI) t+='<span class="mx-tag mx-tag--dnf">'+esc(MX.RoughUI.tag(rq))+"</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
   return t;
 }
@@ -2916,7 +2917,7 @@ function openResults(e,simmed){
   }
   var fastTxt=TX&&TX.best?"Fastest lap: #"+G.riders[TX.best.id].plate+" "+G.riders[TX.best.id].name+" "+Tt.fmtLap(TX.best.t)+" (lap "+TX.best.k+")":"";
   function injResult(){ var t=MX.Injury?MX.Injury.after(G):""; return t?'<p class="mx-inj">'+esc(t)+"</p>":""; }   /* number 9: who was hurt in this race (made up by the game) */
-  var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span>'+(TX&&topT?"":'<span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>")+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>"+(MX.RoughUI&&e.rough?MX.RoughUI.sheet(e,G,"mx-rule"):"")+rivResult()+injResult();   /* brief 95 B: what the race did between two rivals */
+  var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span>'+(TX&&topT?"":'<span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>")+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>"+(MX.RoughUI&&e.rough?MX.RoughUI.sheet(e,G,"mx-rule"):"")+rivResult()+injResult()+fightResult();   /* brief 95 B: what the race did between two rivals */
   var list='<ol class="mx-res">'+order.map(function(id,i){ var R=G.riders[id], tc=timeCell(id,i); return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-res__p">'+(i+1)+"</span>"+plateHTML(R)+'<span class="mx-res__n">'+nameHTML(R)+"</span>"+(tc?'<span class="mx-res__t">'+esc(tc)+"</span>":"")+resultTags(e,id,i)+"</li>"; }).join("")+"</ol>";
   var acts='<div class="mx-sacts" id="resActs"></div>';
   $("resSheet").innerHTML=head+sum+list+acts;
@@ -3333,6 +3334,8 @@ function rivFit(){
   function go(){ var el=$("lineSheet"); set(el.querySelectorAll(".mx-lu__tm"),"is-two"); [].forEach.call(el.querySelectorAll(".mx-rv__b"),function(b){ set(b.querySelectorAll(".mx-rv__m > span:last-child")); set(b.querySelectorAll(".mx-rv__y")); }); }
   go(); if(window.requestAnimationFrame) requestAnimationFrame(go); condReady(go);
 }
+/* number 11: the fight after the flag and the officials' ruling (fights.js), one plain sentence on the results */
+function fightResult(){ var F=MX.Fights, t=F&&F.sheet&&G?F.sheet(G):null; return t&&t.text?'<p class="mx-line"><b>Fight:</b> '+esc(t.text)+"</p>":""; }
 function rivResult(){ var t=rvOn()?RV.after(G):""; return t?'<p class="mx-line"><b>Rivals:</b> '+esc(t)+"</p>":""; }
 /* the race on now: { mark: { seat of a person's rival }, L: [[seat, seat, heat]] } (tm.rv: the pairs on this gate) */
 function rivRace(){

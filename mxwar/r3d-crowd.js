@@ -50,18 +50,19 @@ const REACH=`float reach(float c){ return 44.0*(1.0-smoothstep(0.18,0.55,c)); }`
 export function crowdState(o){
   const spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const key=new Int16Array(6).fill(-1), want=new Float32Array(6), hold=new Float32Array(6);
   const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain},uGainC:{value:o.gainC},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
-  let doneT=-1;
+  let doneT=-1; const FG=o.fight||null;   /* number 11: a fight (r3d-fight.js): { on, x, z }: the people nearest to it get up, point and film */
   /* a place that keeps following its rider until he is down again; then it fades (the people sit down one after the other) */
   const put=(k,x,z,r,w)=>{ let f=-1; for(let i=1;i<6;i++) if(key[i]===k){ f=i; break; } if(f<0) for(let i=1;i<6;i++) if(spots[i].w<0.06&&want[i]<=0){ f=i; key[i]=k; spots[i].w=0; break; } if(f<0) return; const s=spots[f]; s.x=x; s.y=z; s.z=r; want[f]=w; hold[f]=0.5; };
   U.frame=function(dt,tw,clk,lap,len,RST,Li,done){
     if(o.still){ return; }
     U.uT.value=tw%600; const h=Math.min(0.1,Math.max(0,dt||0)), L=U.uLead.value, l=RST&&Li>=0?RST[Li]:null;
     if(l&&l.visible){ L.x=l.x; L.y=l.z; L.w=Math.min(1,L.w+h*1.5); const s=spots[0]; s.x=l.x; s.y=l.z; s.z=done?60:40; want[0]=done?0.9:lap>0&&lap>=len?0.72:0.52; hold[0]=0.3; } else L.w=Math.max(0,L.w-h);
+    if(FG&&FG.on) put(300,FG.x,FG.z,46,0.97);
     if(RST) for(let i=0;i<RST.length;i++){ const s=RST[i]; if(!s||!s.visible) continue; if(s.crash){ if(s.crash.t<3.5) put(100+i,s.x,s.z,30,0.8); } else if(s.air&&s.hAir>1.1&&i!==Li) put(i,s.x,s.z,27,0.42+Math.min(0.46,s.hAir*0.13)); }
     for(let i=0;i<6;i++){ if(hold[i]>0) hold[i]-=h; else { want[i]=0; } const s=spots[i], t=want[i]; s.w+=clamp(t-s.w,-h*0.34,h*2.6); if(s.w<0.004){ s.w=0; if(t<=0) key[i]=-1; } }
     /* everywhere: a few on their feet all the time; the whole stadium for the gate drop and for the flag, more on the last lap */
     if(done){ if(doneT<0) doneT=0; doneT+=h; } else doneT=-1; if(o.flash) U.uFlash.value=done&&doneT<11?7:1;   /* (number 12: cameras flash all round the stadium at the flag) */
-    const a=done?(doneT<16?0.95:0.40):clk!=null&&clk<6.5?0.94:clk!=null&&lap>0&&lap>=len?0.26:0.05; U.uAll.value+=clamp(a-U.uAll.value,-h*0.16,h*0.9); };
+    const a=done?(doneT<16?0.95:0.40):clk!=null&&clk<6.5?0.94:clk!=null&&lap>0&&lap>=len?0.26:0.05; U.uAll.value+=clamp((FG&&FG.on?Math.max(a,0.62):a)-U.uAll.value,-h*0.16,h*0.9); };
   if(o.still) U.uAll.value=0.05;
   return U; }
 

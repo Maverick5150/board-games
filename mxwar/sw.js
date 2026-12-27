@@ -27,6 +27,7 @@ ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the
 ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model and the words)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
+ASSETS.push("./fights.js", "./words-11.js", "./r3d-fight.js");   // number 11: a fight after the flag and the security
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
 ASSETS.push("./r3d-people.js", "./art/crowd2-lo.webp", "./art/crowd2-hi.webp");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)

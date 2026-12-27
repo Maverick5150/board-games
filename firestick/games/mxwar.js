@@ -351,6 +351,8 @@
     Q + ".mxp-ph p{margin:.2rem 0 0;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
     Q + ".mxp-ph p .mxp-winline{color:var(--gold-100);font-weight:var(--fw-ui-strong)}",   /* mxfix1: a table player's win or podium, said like one */
     Q + ".mxp-sum{display:flex;flex-wrap:wrap;gap:.4rem}",
+    Q + ".mxp-fgl{margin:.45rem 0 0;font-size:1.05rem;line-height:1.3;color:var(--text-1)}",
+    Q + ".mxp-fgl b{color:var(--gold-100)}",
     Q + ".mxp-pbody{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}",
     Q + ".mxp-acts{display:flex;flex-wrap:wrap;gap:1.5rem;padding:.5rem .25rem .25rem}",
     Q + ".mxp-acts .bg-btn small{display:block;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);opacity:.9}",
@@ -1174,7 +1176,7 @@
     function setTier() { var g = gfx(), de = document.documentElement; de.setAttribute("data-quality", g === "auto" ? "firetv" : g);   /* the TV: the FIRE TV quality unless this TV picked one */
       if (g === "auto") de.setAttribute("data-quality-src", "auto"); else de.removeAttribute("data-quality-src"); }   /* (fix2: an automatic FIRE TV may step down to FIRE TV LITE) */
     function make(m) {
-        return m.create(host3, { onLap: nop, onFinish: nop, lost: function () { if (far()) { L3 = null; lRace = null; return; } st3 = "failed"; diag("off", "the TV's graphics chip dropped the 3D picture (WebGL context lost)"); released(); },
+        return m.create(host3, { onLap: nop, onFinish: nop, fight: function (t) { logLine(t); pushSoon(); }, lost: function () { if (far()) { L3 = null; lRace = null; return; } st3 = "failed"; diag("off", "the TV's graphics chip dropped the 3D picture (WebGL context lost)"); released(); },
           /* fix2: TOO SLOW NEVER LEAVES 3D ON THE TV. The quality ladder has already stepped down to FIRE TV LITE; the view keeps drawing at its lowest cost and the
              race clock stays on real time (the clock is the 2D track's, never the frame rate): only the diagnostic records it */
           slow: function (info) { DG.slow = (info && info.why) || "frames run long"; diag("on", "slow: " + DG.slow); },
@@ -2490,6 +2492,7 @@
       if (e.dnf && e.dnf[id] && e.dnf[id].why === "crash") t += '<span class="mxp-tag mxp-tag--dnf">DNF lap ' + e.dnf[id].lap + "</span>";
       else if (e.crashes && e.crashes[id]) t += '<span class="mxp-tag mxp-tag--cr">' + (e.crashes[id] > 1 ? e.crashes[id] + " crashes" : "crashed") + "</span>";
       var pts = racePoints(e, p); if (pts) t += '<span class="mxp-tag mxp-tag--pts">+' + pts + "</span>";
+      if (e.fight && e.fight.l) { var fq = e.fight.l.filter(function (x) { return x.id === id && x.txt; })[0]; if (fq) t += '<span class="mxp-tag mxp-tag--dnf">' + esc(fq.txt) + "</span>"; }   /* number 11: the officials' ruling after a fight */
       if (e.rough) { var rq = e.rough.filter(function (x) { return x.id === id && x.txt; })[0]; if (rq && MX.RoughUI) t += '<span class="mxp-tag mxp-tag--dnf">' + esc(MX.RoughUI.tag(rq)) + "</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
       return t;
     }
@@ -2547,7 +2550,7 @@
       for (;;) {
         var ch = await panel({ kind: "results", sim: simmed, eyebrow: "Round " + (e.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue) + (simmed ? " · simmed" : ""), title: e.label + " results",
           sub: resultLine(e),
-          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + (ijT ? '<p class="mxp-rvl">' + esc(ijT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (TX && topT ? '<span class="mxp-chip">Race time ' + esc(Tt.fmtRace(topT[2])) + "</span>" : "") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>",
+          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + (ijT ? '<p class="mxp-rvl">' + esc(ijT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (TX && topT ? '<span class="mxp-chip">Race time ' + esc(Tt.fmtRace(topT[2])) + "</span>" : "") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
           info: { kind: "results", title: e.label + " results", res: resultsFor(e) } });
         if (ch !== "stand") { annLeave(ui.pendRound ? "round" : ""); return ch; }   /* brief 106: the results are closed: nothing more is said about that race */
@@ -2676,6 +2679,8 @@
     }
     /* a phone's own rivals: st.rv = [[name, plate, make colours, red plate, heat 0..100, bad blood 0/1, the word, why, the score, since when, the other reasons] ...] (between the races the first three, in a race the
        first one that is on the track), st.rvS = that rider's seat in the race, st.rvR = what the last race did between them */
+    /* number 11: the fight after the flag and the officials' ruling (fights.js), one plain sentence on the results */
+    function fightP() { var F = MX.Fights, t = F && F.sheet && G ? F.sheet(G) : null; return t && t.text ? '<p class="mxp-fgl"><b>Fight:</b> ' + esc(t.text) + "</p>" : ""; }
     function rivSt(st, id) {
       if (!rvOn() || G.over && !st.panel) return; var V = MX.Rivals, inR = !!st.race, K = inR ? rivRace() : null, s = K ? sOfK(kOfId(id)) : -1, o = K && s >= 0 && K.my[s] != null ? K.my[s] : null, L = V.of(G, id, 3);
       if (inR) { if (o == null) return; var P0 = V.pair(G, id, riderOfS(o).id); L = P0 ? [P0] : []; st.rvS = o; }

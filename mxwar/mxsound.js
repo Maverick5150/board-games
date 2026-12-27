@@ -892,7 +892,7 @@ function ctrl(I,dtc){
   }
   /* the room: the crowd (a faint bed that swells on the drop, a close pass, a big landing and the flag), the wind outdoors, the reverb that grows with the distance */
   if(amb){
-    var aK=fin?clamp(1-(finT-5)/7,0,1):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK, wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
+    var aK=fin?Math.max(clamp(1-(finT-5)/7,0,1),fightK):1, base=stad?0.55:0.14, cT=AMP.crowd*(base+0.95*swell+ROARW*roarV)*aK, wT=stad?0:AMP.wind*(0.4+0.6*clamp(camSp/22,0,1))*(0.8+0.2*Math.sin(t*0.37)*Math.sin(t*0.91))*aK, cf=640+620*swell+420*roarV;
     setP(amb.gC.gain,amb,"cg",cT,0.25,t,0.0004); setP(amb.gW.gain,amb,"wg",wT,0.4,t,0.0004); setP(amb.bpC.frequency,amb,"cf",cf,0.3,t,25);
   }
   if(rev){
@@ -987,6 +987,8 @@ E.boom=function(){
   if(!on||!built||!active||volOf()<0.005) return false;
   try{ var C=ctxOf(); res(C); gateBoom(C,now(C)+0.004); if(TEST&&TEST.klog) TEST.klog({i:-1,ev:"boom",e:now(C),ta:now(C)+0.004,t:now(C)}); return true; }catch(e){ return false; }
 };
+/* number 11: a fight in the 3D picture after the flag: the crowd bed stays up and swells while it lasts (0..1; 0 = off) */
+var fightK=0; E.fight=function(k){ fightK=clamp(+k||0,0,1); if(fightK>0){ swell=Math.max(swell,0.55*fightK); roarK=Math.max(roarK,0.7*fightK); roarEnd=wall()+1200; } return fightK; };
 E.stop=function(ms){ stopNow(ms); };
 E.enabled=function(){ return on; };
 E.set=function(v){ on=!!v; try{ g.localStorage.setItem(KEY,on?"on":"off"); }catch(e){} if(!on) stopNow(300); return on; };
