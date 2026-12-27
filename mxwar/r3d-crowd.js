@@ -18,18 +18,26 @@ import {SHEET,CELLS,KIDS,PAL2} from "./r3d-crowd-cells.js";
 
 export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wide, a row every 0.85 m up the slope, 44 aisles of 0.66 m round the bowl */
 /* (package 12: the stands are a calm dark mass, the track is what the eye goes to: the light on the people x 0.45, the top tier darker still) */
-const DIM=0.45, UPPER_TV=0.55, UPPER_HDR=0.68, FOGU=0.30;   /* the light on the stands; the upper tier's against the lower one's, to show 40 % darker in the picture: the TV's frame lifts the far deck (its pale fog: only a quarter of it there), the high tiers' curve sinks it */
-const NEAR=8, KG=1.60, KR=1.0, SEATK=2.2, FOGC=0.50, FOGH=0.50, HK=0.56, HL=0.065, CAP=0.13;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
+const DIM=0.45, REF=1.094, UPPER_TV=0.47, UPPER_HDR=0.65, FOGU=0.30;   /* the light on the stands. Its shape is the building's (r3d-stadium-*.js: the pools under the banks, the shade of the roof, the
+   tiers); its LEVEL is set here: the mean over the lowest tier is brought to REF (the pictures' middle of 0.10 to 0.14 was measured with it). The upper tier gets UPPER of the lowest tier's light at the most
+   (TV / high: to show 40 % darker in the picture: the TV's frame lifts the far deck, and its pale fog only by FOGU there; the high tiers' curve sinks it) */
+const LUC=0.2126*0.80+0.7152*0.86+0.0722, LUW=0.2126+0.7152*0.79+0.0722*0.55;   /* (the luminance of COOL and WARM below) */
+function meanLight(o,pr,bi){ let s=0,n=0; for(let k=0;k<5;k++){ const t=(k+0.5)/5, L=o.LV(pr[0]+(pr[2]-pr[0])*t); for(let i=0;i<48;i++){ const c=o.light(bi,t,(i+0.5)/48,L.len); s+=c[0]*LUC+c[1]*LUW; n++; } } return s/n; }
+function lightNorm(o,pr0){ const U=o.U; if(U.lnorm==null){ const m=meanLight(o,pr0,0); U.lnorm=m>1e-4?REF/m:1; U.lmean=m; } return U.lnorm; }   /* (once a stadium: the cards and the far picture alike) */
+const NEAR=8, KG=1.60, KR=1.0, SEATK=2.2, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.60, CAP=0.13;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(4)+","+c[1].toFixed(4)+","+c[2].toFixed(4)+")").join(",")+");\n";
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
 const HASH=`uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
 float rnd(uvec2 p,uint k){ return float(pcg(p.x*1973u+p.y*9277u+k*26699u+1u))*(1.0/4294967295.0); }
 vec3 rnd3(uvec2 p){ uint w=pcg(p.x*1973u+p.y*9277u+26700u); return vec3(uvec3(w,w>>10u,w>>20u)&1023u)*(1.0/1024.0); }`;   /* (three numbers from one draw: the far rows ask for every row they look at) */
 /* three.js' fog, weaker on the crowd (uFogK, and a quarter less again: the far stands are a calm dark mass, not a pale wall) */
-/* the high tiers draw into an HDR target and tone-map at the end (ACES and an S-curve that sinks the shade under 0.02 to black), the TV draws through the film curve whose floor
-   sits higher: on the high tiers the stands get the air in front of them (a lift by the light of the place) so they show as on the TV (no TONE_MAPPING in the program = that chain) */
-const HDR=(lit)=>`#ifndef TONE_MAPPING
-  gl_FragColor.rgb=gl_FragColor.rgb*${HK.toFixed(3)}+${lit}*${HL.toFixed(3)};
+/* the high tiers draw into an HDR target and tone-map at the end (the same film as the TV's, at an exposure of 1.42, and a soft S-curve), the TV draws through the film curve
+   straight: on the high tiers the people are taken down and get the air in front of them (a lift by the light of the place), so the stands show as on the TV (measured: the two curves
+   on the stands of sx-2025-9; no TONE_MAPPING in the program = that chain) */
+const HDR=(lit,hz)=>`#ifndef TONE_MAPPING
+  gl_FragColor.rgb=(gl_FragColor.rgb*${HK.toFixed(3)}+${lit}*${HL.toFixed(3)})*(1.0-${HZ.toFixed(2)}*${hz});   /* (the post chain's height haze adds the light of the air with distance and dims nothing: the stand's own light gives way to it) */
+#else
+  gl_FragColor.rgb+=${lit}*${AL.toFixed(4)};   /* (the TV: a little of the same lit air) */
 #endif`;
 const FOG_K=(k)=>`#ifdef USE_FOG
 	#ifdef FOG_EXP2
@@ -89,7 +97,7 @@ function maskTex(file){ const t=photo(file); if(!t.userData.mask){ t.userData.ma
 export function seatCards(o){
   const B0=o.bands||[{pr:o.pr,band:o.band||0}], BL=B0.filter(b=>(b.band|0)===0).slice(0,1); if(!BL.length) BL.push(B0[0]);
   const R=rngf(8821), nA=SEATS.aisles, segs=o.segs, ring=o.ring, E=o.year?ERA[eraOf(o.year)]:null, kid=new Uint8Array(64); for(const k of KIDS) kid[k]=1;
-  const P=[], C=[], X=[], Z=[], TH=[], DL=[], SD=[], FL=[];
+  const P=[], C=[], X=[], Z=[], TH=[], DL=[], SD=[], FL=[], LK=lightNorm(o,BL[0].pr);
   for(const bd of BL){ const pr=bd.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)), nr=Math.min(rows,NEAR); let front=null;
   for(let r=0;r<nr;r++){ const t=(r+0.5)/rows, d=pr[0]+(pr[2]-pr[0])*t, y=pr[1]+(pr[3]-pr[1])*t, L=o.LV(d), line=[], at=fr=>{ const q=fr*segs, j=Math.min(segs-1,Math.floor(q)); return L.U[j]+(L.U[j+1]-L.U[j])*(q-j); }; let i=0;
     for(let a=0;a<nA;a++){ const s0=at(a/nA)+SEATS.aisle, s1=at((a+1)/nA); let prev=-1, prev2=-1, left=0, gn=0, gd=0, col=-1;
@@ -107,7 +115,7 @@ export function seatCards(o){
         if(gn>0) gn--; else { gn=1+((R()*4)|0); gd=0.3*((R()*4)|0); col=R()<0.07?[0,4,12,15,16,1,9,7][(R()*8)|0]:-1; }
         const top=col>=0?col:pickW(PAL2.top,R,E), bot=pickW(PAL2.bot,R), sk=pickW(PAL2.skin,R), hr=pickW(PAL2.hair,R), cp=pickW(PAL2.cap,R), a1=(R()*8)|0, a2=(R()*8)|0;
         const busy=R()<0.38?1:0, loud=R()<0.55?2:0, mf=R()<0.5?4:0, alw=R()<0.03, lt=o.light(bd.band|0,t,rf,L.len), fq=Math.round((Math.atan2(-nz,-nx)+Math.PI)/(Math.PI*2)*1023);
-        P.push(x,y,z,fq+R()*0.999); C.push(top+32*bot+512*sk+4096*hr,id+64*cp+1024*a1+8192*a2+65536*(busy+loud+mf),lt[0],lt[1]);
+        P.push(x,y,z,fq+R()*0.999); C.push(top+32*bot+512*sk+4096*hr,id+64*cp+1024*a1+8192*a2+65536*(busy+loud+mf),lt[0]*LK,lt[1]*LK);
         X.push(x); Z.push(z); TH.push(alw?-1:0.10+0.86*R()); DL.push(gd); SD.push(0.4+2.2*R()); FL.push(loud); } }
     front=line; } }
   const N=P.length/4, all=new THREE.Group(); all.name="mx-stand-people"; all.matrixAutoUpdate=false; if(!N) return all;
@@ -127,7 +135,7 @@ export function seatCards(o){
   const A8=L=>{ const out=[]; for(const t of L) for(const e of t) out.push(e); return out; };
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,   /* (the alpha only sets the coverage: smooth edges on the Fire TV's multisampled canvas) */
     vertexShader:`attribute vec4 aP; attribute vec4 aC; attribute float aS; uniform highp sampler2D uCells; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC; uniform float uK; uniform float uFlash; uniform float uPh;
-varying vec2 vUv; varying vec2 vQ; flat varying vec3 cT; flat varying vec3 cB; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cC; flat varying vec3 cA1; flat varying vec3 cA2; flat varying vec4 vL; flat varying float vA; flat varying vec3 vLit;
+varying vec2 vUv; varying vec2 vQ; flat varying vec3 cT; flat varying vec3 cB; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cC; flat varying vec3 cA1; flat varying vec3 cA2; flat varying vec4 vL; flat varying float vA; flat varying vec3 vLit; flat varying float vHz;
 #include <common>
 #include <fog_pars_vertex>
 ${REACH}
@@ -157,10 +165,10 @@ void main(){ float fw=floor(aP.w), r=aP.w-fw, fa=fw*(6.2831853/1023.0)-3.1415927
   cT=TOP[k1&31]*lt; cB=BOT[(k1>>5)&15]*lt; cS=SKN[(k1>>9)&7]*lt*(0.9+0.2*r3); cH=HAI[(k1>>12)&7]*lt; cC=CAP[(k2>>6)&15]*lt; cA1=AL1[at*8+((k2>>10)&7)]*lt; cA2=AL2[at*8+((k2>>13)&7)]*lt;
   /* his phone: a small light where he holds it up to film, now and then its flash */
   vL=vec4(T2.x*sx,T2.y,0.0,0.0); if(T2.x!=0.0||T2.y!=0.0){ vL.z=uPh*(0.55+0.45*r1); float tt=uT*0.21+r2*31.0; vL.w=step(fract(tt),0.012)*step(r3,0.5)*uFlash; }
-  vA=mix(0.5,0.30,smoothstep(12.0,60.0,d));
+  vA=mix(0.5,0.30,smoothstep(12.0,60.0,d)); vHz=smoothstep(25.0,110.0,d);
   #include <fog_vertex>
 }`,
-    fragmentShader:`uniform sampler2D uMap; uniform sampler2D uMask; uniform float uBlur; uniform float uMs; uniform float uFogK; varying vec2 vUv; varying vec2 vQ; flat varying vec3 cT; flat varying vec3 cB; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cC; flat varying vec3 cA1; flat varying vec3 cA2; flat varying vec4 vL; flat varying float vA; flat varying vec3 vLit;
+    fragmentShader:`uniform sampler2D uMap; uniform sampler2D uMask; uniform float uBlur; uniform float uMs; uniform float uFogK; varying vec2 vUv; varying vec2 vQ; flat varying vec3 cT; flat varying vec3 cB; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cC; flat varying vec3 cA1; flat varying vec3 cA2; flat varying vec4 vL; flat varying float vA; flat varying vec3 vLit; flat varying float vHz;
 #include <common>
 #include <fog_pars_fragment>
 void main(){ vec4 t=texture2D(uMap,vUv,uBlur*0.8); vec2 mk=texture2D(uMask,vUv,uBlur*0.8).rg; float a=t.a;
@@ -170,7 +178,7 @@ void main(){ vec4 t=texture2D(uMap,vUv,uBlur*0.8); vec2 mk=texture2D(uMask,vUv,u
   { float l=dot(c,vec3(0.2126,0.7152,0.0722)); if(l>${CAP.toFixed(3)}) c*=${CAP.toFixed(3)}/l; }   /* (nobody brighter than 0.45 in the picture: a white shirt under the floodlights stops there; the phones do not) */
   c=mix(c,vec3(0.85,0.92,1.0)*(vL.z+vL.w*6.0),clamp(g,0.0,1.0)); a=max(a,clamp(g*2.0,0.0,1.0));
   gl_FragColor=vec4(c,a);
-${HDR("vLit")}
+${HDR("vLit","vHz")}
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 ${FOG_K("1.0")}
@@ -185,15 +193,17 @@ export function crowdRows(o){
   const P=[], RX=[], LN=[], RW=[], N=[], C=[], I=[], segs=o.segs, nA=SEATS.aisles;
   /* the upper tier (40 % less light): the last band when a gap (a concourse, a cross aisle) parts it from the one before; a tier cut in two bands is one tier */
   const upOf=bi=>{ const B=o.bands; if(bi<1||bi!==B.length-1) return false; const p=B[bi-1].pr, q=B[bi].pr; return q[1]-p[3]>1.5||q[0]-p[2]>1.8; };
+  const LK=lightNorm(o,o.bands[0].pr), uUp=new THREE.Vector2(1,1);
+  o.bands.forEach((b,bi)=>{ if(!upOf(bi)) return; const rel=meanLight(o,b.pr,bi)/Math.max(1e-4,o.U.lmean); uUp.set(Math.min(1,UPPER_TV/Math.max(rel,1e-3)),Math.min(1,UPPER_HDR/Math.max(rel,1e-3))); });
   o.bands.forEach((b,bi)=>{ const pr=b.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)), da=(pr[2]-pr[0])/rows, db=(pr[3]-pr[1])/rows, base=P.length/3, upF=upOf(bi)?2:0;
     /* the seats along a row are counted in real metres: the running length at the first row, how much longer it is a row further up (the corners fan out, the straights do not), and the metres a full turn
        would have HERE. (With the row's average the people were half as wide on the straights, three times as wide in the corners, and leaned when seen along the stand.) */
     const A=o.LV(pr[0]), B=o.LV(pr[2]), met=(Q,i)=>{ const j=i%segs, u=j?Q.U[j]-Q.U[j-1]:Q.U[segs]-Q.U[segs-1], v=Q.U[j+1]-Q.U[j]; return (u+v)*0.5*segs; };
     for(let s=0;s<=b.sub;s++){ const t=s/b.sub, L=o.LV(pr[0]+(pr[2]-pr[0])*t), y=pr[1]+(pr[3]-pr[1])*t;
-      for(let i=0;i<=segs;i++){ const p=o.ring.pts[i%segs], c=o.light(bi,t,i/segs,L.len); P.push(L.X[i],y,L.Z[i]); RX.push(i/segs); LN.push(A.U[i],(B.U[i]-A.U[i])/rows,met(A,i),(met(B,i)-met(A,i))/rows); RW.push(t*rows,bi,rows,(b.cards&&bi===0?1:0)+upF); N.push(p.nx,p.nz,da,db); C.push(c[0],c[1]); } }
+      for(let i=0;i<=segs;i++){ const p=o.ring.pts[i%segs], c=o.light(bi,t,i/segs,L.len); P.push(L.X[i],y,L.Z[i]); RX.push(i/segs); LN.push(A.U[i],(B.U[i]-A.U[i])/rows,met(A,i),(met(B,i)-met(A,i))/rows); RW.push(t*rows,bi,rows,(b.cards&&bi===0?1:0)+upF); N.push(p.nx,p.nz,da,db); C.push(c[0]*LK,c[1]*LK); } }
     for(let s=0;s<b.sub;s++) for(let i=0;i<segs;i++){ const a=base+s*(segs+1)+i, e=a+segs+1; I.push(a,a+1,e,a+1,e+1,e); } });
   const g=new THREE.BufferGeometry(), at=(k,A,n)=>g.setAttribute(k,new THREE.Float32BufferAttribute(A,n)); at("position",P,3); at("aRing",RX,1); at("aLen",LN,4); at("aRow",RW,4); at("aOut",N,4); at("aLt",C,2); g.setIndex(I);
-  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(SHEET.rows)},uGainC:o.U.uGainC,uK:{value:1/SHEET.k},uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur}); U.map.value.wrapS=THREE.RepeatWrapping;
+  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(SHEET.rows)},uGainC:o.U.uGainC,uK:{value:1/SHEET.k},uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur,uUp:{value:uUp}}); U.map.value.wrapS=THREE.RepeatWrapping;
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,
     vertexShader:`attribute float aRing; attribute vec4 aLen; attribute vec4 aRow; attribute vec4 aOut; attribute vec2 aLt; varying vec3 vP; varying float vRing; varying vec4 vLen; varying vec4 vRow; varying vec4 vOut; varying vec2 vLt; varying float vEx;
 #include <common>
@@ -202,7 +212,7 @@ ${NOISE}
 void main(){ vP=position; vRing=aRing; vLen=aLen; vRow=aRow; vOut=aOut; vLt=aLt; vEx=noiseAt(position.xz); vec4 mvPosition=viewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mvPosition;
   #include <fog_vertex>
 }`,
-    fragmentShader:`uniform sampler2D map; uniform float uBlur; uniform float uGainC; uniform float uK; uniform float uFogK; uniform float uT; uniform vec2 uFar; uniform float uFlash; varying vec3 vP; varying float vRing; varying vec4 vLen; varying vec4 vRow; varying vec4 vOut; varying vec2 vLt; varying float vEx;
+    fragmentShader:`uniform sampler2D map; uniform vec2 uUp; uniform float uBlur; uniform float uGainC; uniform float uK; uniform float uFogK; uniform float uT; uniform vec2 uFar; uniform float uFlash; varying vec3 vP; varying float vRing; varying vec4 vLen; varying vec4 vRow; varying vec4 vOut; varying vec2 vLt; varying float vEx;
 #include <common>
 #include <fog_pars_fragment>
 ${HASH}
@@ -231,9 +241,9 @@ void main(){
       acc+=(1.0-acc.a)*vec4(c*t.a,t.a); if(acc.a>0.92) break; }   /* (covered enough: a tenth fewer looks than with 0.97, under half a level of 255 apart) */
   }
   #ifdef TONE_MAPPING
-  float upk=vRow.w>1.5?${UPPER_TV.toFixed(2)}:1.0, upf=vRow.w>1.5?${FOGU.toFixed(2)}:1.0;
+  float upk=vRow.w>1.5?uUp.x:1.0, upf=vRow.w>1.5?${FOGU.toFixed(2)}:1.0;
   #else
-  float upk=vRow.w>1.5?${UPPER_HDR.toFixed(2)}:1.0, upf=1.0;
+  float upk=vRow.w>1.5?uUp.y:1.0, upf=1.0;
   #endif
   vec3 lit=(vLt.x*${COOL}+vLt.y*${WARM})*(uGainC*upk), col=(acc.rgb*(uK*${KR.toFixed(3)})+(1.0-acc.a)*base)*lit; { float l=dot(col,vec3(0.2126,0.7152,0.0722)); if(l>${CAP.toFixed(3)}) col*=${CAP.toFixed(3)}/l; }
   if(uFlash>0.5){   /* the phones: a round point at the head of the row the line of sight meets there (flat on the slope they were white dashes); a few film (a small steady light), now and then a flash */
@@ -243,7 +253,7 @@ void main(){
       if(rnd(u2,ti+31u)>1.0-0.0028*uFlash) col+=vec3(1.0,0.96,0.88)*exp(-fract(tt)*5.0)*sp*1.6;
       if(rnd(u2,tp+57u)>0.9965) col+=vec3(0.62,0.70,0.82)*(1.0-smoothstep(0.0,max(0.05,1.1*mpp),length(vec2((fract(fs/g)-0.5)*g,(fd+fi)*kap-1.25))))*0.30; } }
   gl_FragColor=vec4(col,1.0);
-${HDR("lit")}
+${HDR("lit","smoothstep(25.0,110.0,D)")}
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 ${FOG_K("upf")}
