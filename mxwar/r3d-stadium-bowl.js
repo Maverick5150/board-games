@@ -20,6 +20,7 @@ import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stad
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
 import {kindOf,windowOf} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
 import {buildRoof} from "./r3d-stadium-roof.js";
+import {glowGeo,glowUniforms,glowVS,glowFrame,backLast} from "./r3d-cull.js";   /* the Fire TV budget: each glow sprite drawn only where its light shows */
 import {profileOf,cutGeo,cutRows,seatTint} from "./r3d-stadium-shape.js";
 import {viewParts,glassTex} from "./r3d-stadium-view.js";
 
@@ -68,28 +69,33 @@ function loft(M,LV,segs,pr,sub,fn){
 /* a sprite glow: instanced camera-facing quads (soft light or starburst from the sheet), additive; per instance: position + size (the matrix), a tint (instance colour), the sprite and a
    twinkle. Tone mapping and the colour space are the frame's own (so the glow looks the same drawn directly or through a post chain). */
 export function glowSprites(sheet,list,U){
-  const geo=new THREE.PlaneGeometry(1,1), n=list.length, kind=new Float32Array(n), amp=new Float32Array(n), ph=new Float32Array(n);
-  const mat=new THREE.ShaderMaterial({uniforms:{map:{value:sheet},uTime:U.uTime,uHdr:{value:1},uTiles:{value:(sheet.userData&&sheet.userData.tiles)||2},uLin:{value:sheet.userData&&sheet.userData.lin?1:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
-    vertexShader:`attribute float aKind; attribute float aAmp; attribute float aPh; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; uniform float uTime;
-void main(){ vUv=uv; vK=aKind; vCol=instanceColor; float s=length(instanceMatrix[0].xyz); vI=aAmp*(1.0+(aKind<1.5?(s<6.0?0.14:0.03):0.0)*(sin(uTime*(3.0+aPh*5.0)+aPh*40.0)-1.0));   /* (package 11: only a small bulb sparkles; a halo, a cone, the smoke and the air are steady, as real floodlights) */
+  const geo=glowGeo(), n=list.length, kind=new Float32Array(n), amp=new Float32Array(n), ph=new Float32Array(n);
+  const mat=new THREE.ShaderMaterial({uniforms:Object.assign({map:{value:sheet},uTime:U.uTime,uHdr:{value:1},uTiles:{value:(sheet.userData&&sheet.userData.tiles)||2},uLin:{value:sheet.userData&&sheet.userData.lin?1:0}},glowUniforms(sheet)),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
+    vertexShader:`attribute float aKind; attribute float aAmp; attribute float aPh; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; uniform float uTime; uniform float uHdr; uniform float uLin;
+${glowVS()}
+void main(){ vK=aKind; vCol=instanceColor; float s=length(instanceMatrix[0].xyz); vI=aAmp*(1.0+(aKind<1.5?(s<6.0?0.14:0.03):0.0)*(sin(uTime*(3.0+aPh*5.0)+aPh*40.0)-1.0));   /* (package 11: only a small bulb sparkles; a halo, a cone, the smoke and the air are steady, as real floodlights) */
   if(aAmp<0.0){   /* package 11: a section of seats where phones flash: every 4 s (its own phase) a flash of 0.16 s at a new place in the section, now and then none */
     float cy=uTime*0.25+aPh*7.0, n=floor(cy), h1=fract(sin(n*12.9898+aPh*78.233)*43758.5453), h2=fract(sin(n*39.346+aPh*11.135)*24634.6345), on=step(fract(cy),0.04)*step(0.3,fract(h1*5.31+h2*2.7));
-    vec3 pw=instanceMatrix[3].xyz+instanceMatrix[1].xyz*(0.05+0.9*h1)+instanceMatrix[0].xyz*(0.08+0.84*h2); vec4 c=modelViewMatrix*vec4(pw,1.0); c.xy+=position.xy*length(instanceMatrix[2].xyz)*(0.8+0.4*h2); vI=-aAmp*on; gl_Position=projectionMatrix*c; }
+    vec3 pw=instanceMatrix[3].xyz+instanceMatrix[1].xyz*(0.05+0.9*h1)+instanceMatrix[0].xyz*(0.08+0.84*h2); vec4 c=modelViewMatrix*vec4(pw,1.0); float fs=length(instanceMatrix[2].xyz)*(0.8+0.4*h2); vI=-aAmp*on;
+    vec2 q=mxGlowAt(mxGlowCut(vCol*vI*1.5*uHdr,aKind,fs*projectionMatrix[1][1]*uVH*0.5/max(-c.z,1e-3),uLin)); vUv=q+0.5; c.xy+=q*fs; gl_Position=projectionMatrix*c; }   /* (the Fire TV budget, r3d-cull.js: between two flashes nothing is drawn) */
   else if(aKind>1.5&&aKind<2.5||aKind>4.5&&aKind<5.5){   /* a beam of haze: fixed along its axis (column 1 = from the lamp bank to its far end), turned round the axis to face the eye; wider and fainter toward the far end */
-    vec4 b=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0), t=modelViewMatrix*vec4(instanceMatrix[3].xyz+instanceMatrix[1].xyz,1.0), c=mix(b,t,uv.y);
-    vec3 sd=normalize(cross(c.xyz,t.xyz-b.xyz)); if(aKind>4.5){ c.xyz+=sd*position.x*s; vUv.x=0.5+(uv.x-0.5)*0.03125; } else { c.xyz+=sd*position.x*s*(0.35+0.55*uv.y); vI*=smoothstep(8.0,34.0,-c.z)*smoothstep(24.0,48.0,-b.z); } gl_Position=projectionMatrix*c; }   /* (review 2: a cone whose lamp is near the lens or behind it drew a stray beam across a corner of the picture: it fades out) */   /* (package 11, kind 5: a line of step lights, as wide all along; it reads only the middle column of its tile, so its dots live on in the small mipmaps) */   /* (package 11: the side vector the other way round: the quad was wound clockwise and culled, so no beam was ever drawn) */
-  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s)); float f=s>=12.0?0.6:1.0; c.xyz*=f; c.xy+=position.xy*s*f; c.z+=min(s*0.35,2.0)*step(s,12.0);   /* (a big glow slides 40 % of the way along its line of sight toward the eye, as big on the screen as before: the roof it hangs under cut it with a hard edge (package 11); a small one is pulled 2 m off its own fixture) */
-    if(aKind>2.5&&aKind<4.5){ float an=aPh*6.2832+uTime*(0.012+0.018*aPh)*(aPh>0.5?1.0:-1.0), ca=cos(an), sa=sin(an); vec2 q=uv-0.5; vUv=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y)+0.5; vI*=0.82+0.18*sin(uTime*0.07+aPh*20.0); }   /* (a puff of smoke turns slowly and breathes) */
+    vec4 b=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0), t=modelViewMatrix*vec4(instanceMatrix[3].xyz+instanceMatrix[1].xyz,1.0); float fb=aKind>4.5?1.0:smoothstep(24.0,48.0,-b.z);
+    vec2 q=mxGlowAt(mxGlowCut(vCol*vI*fb*1.5*uHdr,aKind,0.0,uLin)); vUv=q+0.5; vec4 c=mix(b,t,vUv.y);   /* (the Fire TV budget, r3d-cull.js: a beam or a line keeps its whole quad, bent along the axis; vAc: its alpha test; a beam faded out is not drawn) */
+    vec3 sd=normalize(cross(c.xyz,t.xyz-b.xyz)); if(aKind>4.5){ c.xyz+=sd*q.x*s; vUv.x=0.5+q.x*0.03125; } else { c.xyz+=sd*q.x*s*(0.35+0.55*vUv.y); vI*=smoothstep(8.0,34.0,-c.z)*fb; } gl_Position=projectionMatrix*c; }   /* (review 2: a cone whose lamp is near the lens or behind it drew a stray beam across a corner of the picture: it fades out) */   /* (package 11, kind 5: a line of step lights, as wide all along; it reads only the middle column of its tile, so its dots live on in the small mipmaps) */   /* (package 11: the side vector the other way round: the quad was wound clockwise and culled, so no beam was ever drawn) */
+  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s)); float f=s>=12.0?0.6:1.0; c.xyz*=f; c.z+=min(s*0.35,2.0)*step(s,12.0);   /* (a big glow slides 40 % of the way along its line of sight toward the eye, as big on the screen as before: the roof it hangs under cut it with a hard edge (package 11); a small one is pulled 2 m off its own fixture) */
+    if(aKind>2.5&&aKind<4.5) vI*=0.82+0.18*sin(uTime*0.07+aPh*20.0);
+    vec2 q=mxGlowAt(mxGlowCut(vCol*vI*1.5*uHdr,aKind,s*f*projectionMatrix[1][1]*uVH*0.5/max(-c.z,1e-3),uLin)); vUv=q+0.5; c.xy+=q*s*f;   /* (the Fire TV budget, r3d-cull.js: the octagon round the light that shows) */
+    if(aKind>2.5&&aKind<4.5){ float an=aPh*6.2832+uTime*(0.012+0.018*aPh)*(aPh>0.5?1.0:-1.0), ca=cos(an), sa=sin(an); vUv=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y)+0.5; }   /* (a puff of smoke turns slowly and breathes) */
     gl_Position=projectionMatrix*c; } }`,
-    fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; uniform float uLin; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI;
-void main(){ vec2 uv=vec2((clamp(vUv.x,0.004,0.996)+vK)/uTiles,clamp(vUv.y,0.004,0.996)); vec4 t=texture2D(map,uv); gl_FragColor=vec4(vCol*t.rgb*mix(t.a,1.0,uLin)*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold. uLin (package 11's sheet): the alpha is applied once, by the blending, so a tile's alpha is the light's share */
+    fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; uniform float uLin; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; varying float vAc;
+void main(){ vec2 uv=vec2((clamp(vUv.x,0.004,0.996)+vK)/uTiles,clamp(vUv.y,0.004,0.996)); vec4 t=texture2D(map,uv); if(t.a<vAc) discard; gl_FragColor=vec4(vCol*t.rgb*mix(t.a,1.0,uLin)*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold. uLin (package 11's sheet): the alpha is applied once, by the blending, so a tile's alpha is the light's share */
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
   const m=new THREE.InstancedMesh(geo,mat,n), M=new THREE.Matrix4(), c=new THREE.Color();
   list.forEach((g,i)=>{ if(g.a<0){ M.set(g.rx,g.ax,0,g.x, g.ry,g.ay,0,g.y, g.rz,g.az,g.s,g.z, 0,0,0,1); } else if(g.k===2||g.k===5){ M.set(g.s,g.ax,0,g.x, 0,g.ay,0,g.y, 0,g.az,g.s,g.z, 0,0,0,1); } else { M.makeScale(g.s,g.s,g.s); M.setPosition(g.x,g.y,g.z); } m.setMatrixAt(i,M); c.setRGB(g.r,g.g,g.b); m.setColorAt(i,c); kind[i]=g.k||0; amp[i]=g.a==null?1:g.a; ph[i]=g.p==null?(i*0.6180339)%1:g.p; });
   geo.setAttribute("aKind",new THREE.InstancedBufferAttribute(kind,1)); geo.setAttribute("aAmp",new THREE.InstancedBufferAttribute(amp,1)); geo.setAttribute("aPh",new THREE.InstancedBufferAttribute(ph,1));
-  mat.userData.hdr=true; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.renderOrder=5; return m;   /* userData.hdr: already written for the HDR chain (the lead's L.apply leaves it alone) */
+  mat.userData.hdr=true; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.renderOrder=5; glowFrame(m); return m;   /* userData.hdr: already written for the HDR chain (the lead's L.apply leaves it alone) */
 }
 
 /* package 11: the same parts for the speedway's grandstand (r3d-stadium-speedway.js) */
@@ -165,7 +171,7 @@ export function stadium(C,look,q,root,ctx){
   for(let k=0;k<nBan;k++){ const p=ring.pts[Math.floor((k+0.5)/nBan*segs)%segs], dd=PR.roof[2], qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx, hw=1.6, y1=PR.cap[3]+1.1, y0=y1-6, r=propsUV(PROPS.ban[k%4]), rb=((k+0.5)/nBan)%1;
     const v0=MS.vert(qx-tx*hw,y0,qz-tz*hw,r[0],r[1],1,1,1,rb), v1=MS.vert(qx+tx*hw,y0,qz+tz*hw,r[2],r[1],1,1,1,rb), v2=MS.vert(qx-tx*hw,y1,qz-tz*hw,r[0],r[3],1,1,1,rb), v3=MS.vert(qx+tx*hw,y1,qz+tz*hw,r[2],r[3],1,1,1,rb); MS.quad(v0,v1,v2,v3); }
   { const nT=MS.tris(); if(EX){ let rf=0, bd=1e9; for(let i=0;i<segs;i++){ const p=ring.pts[i], d=(p.x-EX.gate.x)*(p.x-EX.gate.x)+(p.z-EX.gate.z)*(p.z-EX.gate.z); if(d<bd){ bd=d; rf=i/segs; } } tunnelParts(MS,EX,{pool:poolAt(rf,LV(0).len),dirt:fc}); const dk=darkMesh(EX); root.add(dk); ctx.exitDark=dk; }
-    const sm=new THREE.MeshBasicMaterial({map:propsTex(),vertexColors:true,side:THREE.DoubleSide}); sm.userData.keepMaps=true; { const sg=open(MS.geo(),nT); if(gone) cutGeo(sg,gone,cutY); root.add(new THREE.Mesh(sg,sm)); } }
+    const sm=new THREE.MeshBasicMaterial({map:propsTex(),vertexColors:true,side:THREE.DoubleSide}); sm.userData.keepMaps=true; { const sg=open(MS.geo(),nT); if(gone) cutGeo(sg,gone,cutY); root.add(backLast(new THREE.Mesh(sg,sm),root)); } }   /* (the Fire TV budget, r3d-cull.js: the back of the stands drawn after the seats) */
   /* ---- the LED ribbons (the lower on the concourse, the upper on the rim), the suites' windows, the ad boards round the floor (1.1 m, 0.55 m inside the footprint) ---- */
   const rt=ribbonTex(lo), MR=Mesher();
   const OLDY=!place(look.year).wall, RK=OLDY?0.30:1.5;   /* (the old seasons: no LED ribbons, a dim fascia; few lit suites) */
