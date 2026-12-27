@@ -675,7 +675,14 @@ function aiFortifyPlan(G){
   if(best&&bs>1) return best;
   return null;
 }
+/* a secret mission is won the moment it is complete: the win check also runs after every action in a Secret Mission game, not only after a
+   conquest and at the end of the turn (a mission such as "occupy 24 territories" is not complete until the conquered territory holds its first army) */
 function applyAction(G,a){
+  var r=applyOne(G,a);
+  if(r&&r.ok&&!G.over&&G.o.mode==="mission"&&G.phase!=="occupy"){ if(!r.events) r.events=[]; checkWin(G,r.events); }
+  return r;
+}
+function applyOne(G,a){
   if((G.phase==="claim"||G.phase==="deploy")&&G.deployStart==null) ensureDeployStart(G);   // saves made before deployStart existed
   switch(a.t){
     case "claim": return claimTerr(G,a.terr);
