@@ -1867,7 +1867,7 @@ function drawTower(){
   for(i=0;i<n;i++){
     r=rows[i]; e=TW.els[r.s]; c=T.towerCells(r); if(pre){ c.gap=""; c.short=""; c.last=""; }
     var gt=compact&&c.short!=null?c.short:c.gap;   /* mxfix1: the phone's two-column board writes its gaps short ("+2.09", "+1:10.3") */
-    var card=ui.lastCards[r.s], chip=(card!=null&&c.tag!=="out"&&c.tag!=="pits")?A.chip(card):"", cls=(r.status==="down"?" is-down":"")+(c.tag==="out"||c.tag==="pits"?" is-out":"")+(r.fl&&r.lastK===r.bestK?" is-fl":"")+(mark&&mark.win===r.s?" is-win":"")+(mark&&mark.fight&&mark.fight.indexOf(r.s)>=0?" is-fight":"")+(G.riders[seatId(r.s)].kind==="human"?" is-me":"")+(TW.short&&TW.short[r.s]?" is-short":"")+(rvM&&rvM.mark[r.s]?" is-rival":"");   /* (brief 95 B: a person's rival) */
+    var card=ui.lastCards[r.s], chip=(card!=null&&c.tag!=="out"&&c.tag!=="pits")?A.chip(card):"", cls=(r.status==="down"?" is-down":"")+(c.tag==="out"||c.tag==="pits"?" is-out":"")+(c.tag==="fight"?" is-fight is-fighting":"")+(r.fl&&r.lastK===r.bestK?" is-fl":"")+(mark&&mark.win===r.s?" is-win":"")+(mark&&mark.fight&&mark.fight.indexOf(r.s)>=0?" is-fight":"")+(G.riders[seatId(r.s)].kind==="human"?" is-me":"")+(TW.short&&TW.short[r.s]?" is-short":"")+(rvM&&rvM.mark[r.s]?" is-rival":"");   /* (brief 95 B: a person's rival) */
     var cl=cm[i+1]; if(cl) cls+=" is-cut"+(cl.to==="next"?" is-cut2":"");   /* (the line falls under the row at the cut: the live order moves it with the riders) */
     var v=r.place+"|"+gt+"|"+c.last+"|"+cls+"|"+(card==null?"":card)+"|"+(r.fl&&r.lastK===r.bestK?1:0)+"|"+(cl?cl.text:""), old=TW.cells[r.s];
     if(old===v) continue;
@@ -1952,14 +1952,14 @@ function drawYou(rows){
   box.hidden=false;
   var R=G.riders[seatId(s)], n=rows.length, y=ui.you[s], c=T.towerCells(row), who=hs.length>1?R.name:"You", tv=onTV();
   var pre=rc.phase==="gate"||rc.tm.k===0;
-  var pos=pre?"On the gate":c.tag==="out"?"DNF":c.tag==="pits"?"out":T.ordText(row.place)+" of "+n;
-  var gap=pre?"the gate drops on your tap":c.tag==="down"?"down: getting going again":c.tag==="out"?"crashed out of the race":c.tag==="pits"?"pulled off":row.place===1?"leading the race":c.gap+(tv?" leader":" to the leader")+(row.int!=null?" · "+T.secText(row.int,1)+(tv?" ahead":" to the rider ahead"):"");
+  var pos=pre?"On the gate":c.tag==="out"?"DNF":c.tag==="pits"?"out":c.tag==="fight"?"Fighting":T.ordText(row.place)+" of "+n;   /* (N4: a man who fights has no running clock) */
+  var gap=pre?"the gate drops on your tap":c.tag==="fight"?"fighting: his clock is stopped":c.tag==="down"?"down: getting going again":c.tag==="out"?"crashed out of the race":c.tag==="pits"?"pulled off":c.fin?"finished: "+(row.place===1?"the winner":c.gap):row.place===1?"leading the race":c.gap+(tv?" leader":" to the leader")+(row.int!=null?" · "+T.secText(row.int,1)+(tv?" ahead":" to the rider ahead"):"");
   var rid=redId(), RR=rid?G.riders[rid]:null;
   var rpW=(G.year||2012)>=2012?"Red plate":"Points leader", redT=RR?plateHTML(RR)+" "+rpW+": "+esc(RR.name)+(rid===seatId(s)?" (you)":""):rpW+": nobody yet", rvY=rivYou(s,rows,pre);   /* (the points leader: season.js redPlate; the first race has none) */
   $("youRed").classList.toggle("has-rv",!!rvY); $("youRed").innerHTML=rvY?"<span>"+redT+"</span>"+rvY:redT;   /* brief 95 B: your rival and where he is, beside the red plate, or under it where the card is narrow */
   $("youTag").innerHTML=plateHTML(R)+" "+esc(who); $("youPos").textContent=pos; $("youGap").textContent=gap; $("youLaps").hidden=pre;   /* no laps to show on the gate */
   $("youLast").textContent="Previous lap "+(row.last!=null?T.fmtLap(row.last):"-");   /* (brief 70: the time of the lap just ridden; "Last lap" read as the final lap) */ $("youBest").textContent="Best "+(row.best!=null?T.fmtLap(row.best):"-")+(row.fl?" · fastest of the race":"");
-  box.classList.toggle("is-down",c.tag==="down"); box.classList.toggle("is-out",c.tag==="out"||c.tag==="pits");
+  box.classList.toggle("is-down",c.tag==="down"); box.classList.toggle("is-out",c.tag==="out"||c.tag==="pits"); box.classList.toggle("is-fight",c.tag==="fight");
   var recap=y&&y.s===s?y:null;
   var ctY=cutNow(); $("youLine").textContent=noCards(recap?recap.line:pre?(ctY&&ctY.rule?ctY.rule+". ":"")+T.RULES:"Your lap time and what it was worth show here after every lap.");
   $("youWhy").innerHTML=recap?recap.reasons.filter(function(r){ return !!noCards(r.text); }).slice(0,4).map(function(r){ var sec=Math.abs(r.sec)>=0.05?(r.sec>0?"+":"-")+T.secText(r.sec):""; return '<li class="'+(r.sec>0.04?"is-up":r.sec<-0.04?"is-dn":"")+'"><span>'+esc(noCards(r.text))+'</span>'+(sec?"<b>"+esc(sec)+"</b>":"")+"</li>"; }).join(""):"";
@@ -1972,9 +1972,11 @@ function youFinal(rows){
   var i, row=null; for(i=0;i<rows.length;i++) if(rows[i].s===s){ row=rows[i]; break; } if(!row) return;
   var c=T.towerCells(row), pre=rc.phase==="gate"||rc.tm.k===0, gap="", fin=function(x){ return x!=null&&isFinite(x)&&x>=0; }, nmOf=function(r){ var R=G.riders[seatId(r.s)]; return R?(A.shortName?A.shortName(R.name):R.name):""; };
   if(pre) gap="";
+  else if(c.tag==="fight") gap="Fighting: his clock is stopped";
   else if(c.tag==="down") gap="Down: getting going again";
   else if(c.tag==="out") gap="Crashed out of the race";
   else if(c.tag==="pits") gap="Pulled off";
+  else if(c.fin) gap=i===0?"Finished first":"Finished "+T.ordText(row.place)+", "+c.gap;
   else if(i===0) gap=rows[1]&&fin(rows[1].int)?"Leading by "+T.secText(rows[1].int,1):"Leading the race";
   else gap=(fin(row.int)?T.secText(row.int,1)+" behind ":"Behind ")+nmOf(rows[i-1]);
   $("youGap").textContent=gap; $("youGap").hidden=!gap;
