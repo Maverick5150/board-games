@@ -7,6 +7,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,vnoise,rngf} from "./r3d-util.js";
 import {photo} from "./r3d-outdoor.js";
+import {nearMesh} from "./r3d-people-near.js";   /* everybody nearer than 19 m: the finer sheet (r3d-people-near.js) */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
@@ -38,10 +39,14 @@ export function refine(P,ctx){
     const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7))){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)) break; } } p[4]=id; }
   /* 4. looks: a loose spread round the way they were turned, the ones in a group turn to each other now and then */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; p[3]+=(R()-0.5)*0.5; let best=null, bd=1.5; near(p,1.5,(q,j)=>{ if(j===i||drop[j]) return; const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<bd){ bd=d; best=q; } }); if(best&&R()<0.34) p[3]=Math.atan2(best[2]-p[2],best[0]-p[0])+(R()-0.5)*0.5; }
+  /* 5. the finer sheet's ten people: the nearer two neighbours stand, the less likely they are the same man (the whole part before the point is who, the rest is his chance) */
+  if(A.sets[A.setName||"modern"].near){ const NN=A.sets[A.setName||"modern"].near.n, cost=new Float32Array(NN), asg=new Int16Array(n).fill(-1);
+    for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; cost.fill(0); near(p,6.6,(q,j)=>{ if(j>=i||drop[j]||asg[j]<0) return; const dx=q[0]-p[0], dz=q[2]-p[2]; cost[asg[j]]+=1/(0.5+dx*dx+dz*dz); });
+      let b=0, bc=1e9; for(let k=0;k<NN;k++){ const c=cost[k]+R()*0.02; if(c<bc){ bc=c; b=k; } } asg[i]=b; p[5]=b+Math.min(0.999,p[5]%1); } }
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
 
 /* ---------------- the mesh ---------------- */
-const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
+const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; uniform float uNear; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying float vD;
 #include <common>
 #include <fog_pars_fragment>
 void main(){
@@ -53,6 +58,7 @@ void main(){
     #include <colorspace_fragment>
     #include <fog_fragment>
     return; }
+  if(uNear>0.5&&smoothstep(15.0,19.0,vD)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard;   /* (nearer than 15 m the fine sheet draws him; up to 19 m the two sheets share the dither) */
   vec4 t=texture2D(map,vUv); float a=t.a;
   float fl=vFl.z*(1.0-smoothstep(0.35,1.0,length((vQ-vFl.xy)*vec2(1.1,2.2)/vFl.w)));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
@@ -64,12 +70,12 @@ void main(){
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform vec4 uAt; uniform float uFlash; uniform float uHd[96];
-attribute vec4 aP; attribute vec4 aD; attribute float aV; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
+const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform vec4 uAt; uniform float uFlash; uniform float uNear; uniform float uHd[96];
+attribute vec4 aP; attribute vec4 aD; attribute float aV; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying float vD;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
-  vS=vec3(0.0);
+  vS=vec3(0.0); vD=0.0;
   if(position.z>0.5){ /* the shadow: a flat card on the ground, long away from the sun, as wide as the shoulders */
     vec2 dir=-normalize(uSd+vec2(0.0001,0.0)); float dd=length(cameraPosition.xz-aP.xz), kk=aV*aD.z*step(1.7,dd), sl=0.95+0.5*fract(aD.y*3.1), sw=0.36+0.10*fract(aD.y*5.3);
     vec3 pg=aP.xyz+vec3(dir.x*(0.30+position.y*sl*0.5)-dir.y*position.x*sw, 0.05, dir.y*(0.30+position.y*sl*0.5)+dir.x*position.x*sw);
@@ -78,8 +84,8 @@ void main(){
     vec4 mvPosition=mvg;
     #include <fog_vertex>
     return; }
-  vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d;
-  float id=aD.x, r=aD.y, r1=fract(r*7.31), r2=fract(r*5.37+0.17), r3=fract(r*13.7+0.41), r4=fract(r*29.3+0.07), r5=fract(r*3.9+0.6);
+  vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d; vD=d;
+  float id=aD.x, r=fract(aD.y), r1=fract(r*7.31), r2=fract(r*5.37+0.17), r3=fract(r*13.7+0.41), r4=fract(r*29.3+0.07), r5=fract(r*3.9+0.6);
   vec2 lk=vec2(cos(aP.w),sin(aP.w));
   /* the noise here (the leader, whoever is in the air, a crash, the flag): how strong, and where it is */
   float ex=0.0, bw=0.0; vec2 bt=vec2(0.0);
@@ -98,7 +104,7 @@ void main(){
   if(vw>2.5&&pose==3.0&&r5>0.4) pose=2.0;
   float flip=(vw>0.5&&vw<2.5)?(sa>0.0?uMir:1.0-uMir):step(0.5,r4);
   float col=mod(id,3.0)*16.0+pose*4.0+vw, row=floor(id/3.0);
-  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(1.7,d);
+  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(max(1.7,uNear),d);
   float hop=(pose==3.0)?abs(sin(uT*(5.8+r2*1.6)+r3*40.0))*0.05:(pose==1.0?0.0:0.0), sway=sin(uT*(0.35+0.5*r2)+r3*30.0)*0.014*(1.0-0.6*step(1.0,pose));
   vec3 upv=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el));
   vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1+sway)+upv*(position.y*2.2*(0.93+0.13*r5)+hop))*k;
@@ -123,6 +129,7 @@ export function peopleMesh(tier,attrs,n,extra,flash){
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,1,-1,1,1,1,1,-1,1,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
   for(const k in attrs) g.setAttribute(k,attrs[k]); g.instanceCount=n;
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
-    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uHd:{value:hd}},extra||{});
+    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uNear:{value:0},uHd:{value:hd}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
-  me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; }; return me; }
+  let nm=null; if(S.near&&attrs.aV&&attrs.aV.array){ nm=nearMesh(me,attrs,S.near); me.add(nm); }   /* (the people nearer than 19 m: the finer sheet, one more draw call) */
+  me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; U.uNear.value=nm&&nm.material.uniforms.map.value.userData.ok?15:0; }; return me; }
