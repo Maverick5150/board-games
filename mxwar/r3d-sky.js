@@ -10,12 +10,12 @@ function stillWorld(){ try{ const d=document.documentElement, B=(typeof window!=
    art/sky-<kind>-lo.webp (1024x256, the TV) or -hi.webp (2048x512, a phone drawing for the TV). Columns = the turn from the sun (the middle is the sun), rows = (the elevation / 90 degrees)^0.6, the zenith on top;
    straight alpha. Until it has arrived (or if it never does) the sky keeps the procedural clouds below. One texture a kind, kept for every world. */
 const PANOS={};
-function panoTex(kind,hi,onLoad){
+export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
   if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
     const D=t.userData={cb:[],ok:false}, url=new URL("./"+f,import.meta.url).href; let n=0;
     const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; D.ok=true; D.cb.splice(0).forEach(g=>{ try{ g(); }catch(e){} }); }; im.onerror=()=>{ if(n<3) setTimeout(get,[1500,5000,15000][n++]); }; im.src=url; }; get(); }
-  if(t.userData.ok) onLoad(); else t.userData.cb.push(onLoad);
+  if(t.userData.ok) Promise.resolve().then(()=>{ try{ onLoad(); }catch(e){} }); else t.userData.cb.push(onLoad);   /* (a picture that is already there answers a moment later: the caller has its texture in hand by then) */
   return t;
 }
 const NOISE=`float h2(vec2 p){ p=fract(p*vec2(0.1031,0.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
@@ -26,7 +26,7 @@ float fb4(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.0
 export function skyShade(sky,o){
   const m=sky.material, s=o.sun, l=Math.hypot(s[0],s[1],s[2])||1, c=o.cloud|0, hz=o.haze==null?0.4:o.haze, hor=o.hor||[0.7,0.78,0.85];
   const PA=o.pano||null, EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
-  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&PA.kind==="grey"?0.12:0.32},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
+  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&(PA.kind==="grey"||PA.kind==="storm")?0.12:0.32},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
   if(PA){ let T=null; const on=()=>{ if(T&&T.userData.ok){ U.uPano.value=T; U.uPanoOn.value=1; } }; T=panoTex(PA.kind,!!PA.hi,on); on(); }   /* (audit: a picture already loaded called back before T existed: "Cannot access T before initialization" threw the second race on the same sky into the flat view) */
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSd=position;");

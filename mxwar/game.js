@@ -285,6 +285,7 @@ var nameUI=null;
 function humanNames(n){ var B=BG(); if(!n) return []; if(nameUI&&B&&B.names) return B.names.list(n,nameUI.values()); var a=[]; for(var i=0;i<n;i++) a.push(n===1?"You":"Player "+(i+1)); return a; }
 function bikeOptions(cur){
   var list=A.MODERN.slice(), si=seasonInfo(cfg.sid), D=si&&DATA[si.id];
+  if(D) list=list.filter(function(m){ return D.riders.some(function(r){ return r.bike===m; }); });   /* (facts audit: only makes that raced that season: no GasGas in 1980) */
   if(D) D.riders.forEach(function(r){ if(r.bike&&list.indexOf(r.bike)<0) list.push(r.bike); });
   if(cur&&list.indexOf(cur)<0) list.push(cur);
   return list.map(function(b){ return '<option value="'+esc(b)+'"'+(b===cur?" selected":"")+">"+esc(b)+"</option>"; }).join("");
@@ -424,7 +425,7 @@ function drawOne(){
 function openRoundPicker(){
   var B=BG(), O=MX.OneRace, id=cfg.sid; if(!B||!B.picker||!O){ toast("The race list needs the page to finish loading."); return; }
   loadSeason(id).then(function(D){ var r=O.find(D,cfg.oneN);
-    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race on its real track, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
+    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race of that season, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
       render:function(n){ return O.pic(D,n); },pickLabel:"Race here",keepLabel:"Keep this race",refocus:"#roundCard",onPick:function(n){ cfg.oneN=+n; drawOne(); }}); },function(){ toast("Couldn't load that season (offline?)."); });
 }
 function pointsWords(F){
@@ -1155,6 +1156,7 @@ function enterRace(){
   flyEnd(ui.fly,"new"); var fresh=!G.race;
   if(!G.race){ var ev0=S.startRace(G); annFeed(ev0); }   /* the race event opens the show: the welcome, the intros, the engines */
   ui.fly=fresh&&G.race&&G.round&&G.round.cur===0&&!G.round.done?{s:"due",rc:G.race}:null;   /* brief 118: once a round, before its first gate */
+  ui.pre=fresh&&G.race&&MX.Show&&MX.ShowUI?{s:"due",rc:G.race}:null;   /* number 14: the show before the gate (a race picked up again has none) */
   if(ui.gate){ try{ ui.gate.d.cancel(); }catch(e){} ui.gate=null; }
   skipQ=false; ui.rc=G.race; ui.rmap=G.rmap.slice(); ui.label=raceLabel(); ui.hs=null; ui.lap=0; ui.lastWin=null; pipReset(); disp=null; ui.lastCards={}; ui.bikes={}; ui.order=[]; ui.flagged=false; ui.trkKey=null; ui.lapAt=0; ui.facts={}; ui.you={}; ui.factK=G.race.tm?G.race.tm.k:0; ui.twMark=null; TW.key=""; ui.trk3=null; v3wait={}; v3prep=null;
   save();
@@ -1247,6 +1249,7 @@ function released3D(){ v3relT=Date.now(); holdUI(); if(!G||!ui.rc||ui.view!=="ra
    Party TV has the same (firestick/games/mxwar.js flyShow). */
 function flyOn(){ return !!(ui.fly&&ui.fly.s==="on"); }
 function flyWait(rc){   /* the gate waits (true) while a flight is due or on */
+  if(preWait(rc)) return true;   /* number 14: the show before the race comes first */
   var f=ui.fly; if(!f||f.rc!==rc) return false;
   if(f.s==="on"){ if(intent){ intent=0; flySkip(); } return flyOn(); }
   if(intent||!race3DWanted()||v3state==="failed"||v3state==="slow"){ ui.fly=null; return false; }   /* (a tap while the picture still loads: the person wants to go on; no 3D: no flight) */
@@ -2290,7 +2293,7 @@ async function playBeat(ev){
   drawTower(); chips(); syncControls();
   if(rev&&!stale()) await bBoard(rev,ev,stale);
   if(done){
-    ui.lastDone=done;
+    ui.lastDone=done; try{ if(MX.Show&&MX.Show.prepare) MX.Show.prepare(G); }catch(x){}   /* number 14: the scan for the highlights runs while the riders come in */
     var lastIn=0; rc.tm.r.forEach(function(R){ var t=R.fin?R.fin.t:R.dnf?R.dnf.t:0; if(t>lastIn) lastIn=t; });
     for(var i=0;i<2400;i++){ if(my!==gen) return; if(skipQ) break; var T=track(); if(!T) break; var c=T.tick?T.tick():T.clock(); if(c>=lastIn+600) break; await sleep(Math.min(250,Math.max(30,lastIn+600-c))); }
     if(my!==gen) return;
@@ -2864,7 +2867,26 @@ function banner1(t,s,ms,cls,flagIcon,white){
 function afterBatch(){
   var e=ui.lastDone; if(!e) return;
   ui.lastDone=null; save();
+  if(showDue(e)){   /* number 14: the show after the flag: the highlights of this race, then the results (one press ends it) */
+    var my=gen, again=function(){ ui.showBusy=false; if(my===gen&&G) openResults(e,false); };
+    ui.showBusy=true; ui.showDone=gen+"|"+e.key; postShow().then(again,again); return;
+  }
   openResults(e,false);
+}
+/* ---- number 14: the shows (mxwar/show.js builds them, show-ui.js draws them; the same on the Party TV) ---- */
+function showDue(e){ var K=MX.Show&&MX.Show.last?MX.Show.last():null; return !!(MX.ShowUI&&K&&K.key===e.key&&K.ri===e.ri&&ui.showDone!==gen+"|"+e.key&&!ui.showBusy&&!setupShown()); }
+function showSeg(kind){ return function(seg,i,n){ if(BOOTH&&BOOTH.showSeg) try{ return BOOTH.showSeg(seg,i,n,kind); }catch(e){} return true; }; }
+function showEnd(kind){ return function(why){ if(BOOTH&&BOOTH.showEnd) try{ BOOTH.showEnd(why,kind); }catch(e){} }; }
+function postShow(){ return MX.ShowUI.run("post",G,{V:race3D()?V3:null,fast:cfg.speed==="fast",tv:onTV(),seg:showSeg("post"),end:showEnd("post")}); }
+function preWait(rc){   /* the gate waits (true) while the show before the race is due or on */
+  var p=ui.pre; if(!p||p.rc!==rc) return false;
+  if(p.s==="on") return true;
+  if(setupShown()||sheetUp()){ p.tries=(p.tries|0)+1; if(p.tries>16){ ui.pre=null; return false; } setTimeout(function(){ if(ui.pre===p) driveSoon(); },250); return true; }   /* (a sheet is still closing: wait for it, 4 s at most) */
+  if(v3state==="loading"&&race3DWanted()&&Date.now()-v3loadT<V3LOADMAX){ setTimeout(function(){ if(ui.pre===p) driveSoon(); },250); return true; }   /* (the 3D picture is still loading: the show waits for it, it is never played on a black card) */
+  p.s="on";
+  var done=function(){ if(ui.pre!==p) return; ui.pre=null; v3relT=Date.now(); syncControls(); driveSoon(); };
+  MX.ShowUI.run("pre",G,{V:race3D()?V3:null,ready:function(){ return !race3D()||!hold3D(); },fast:cfg.speed==="fast",tv:onTV(),race:rc,seg:showSeg("pre"),end:showEnd("pre")}).then(done,done);
+  return ui.pre===p;
 }
 function simNow(){
   if(!G||G.over||busy) return;

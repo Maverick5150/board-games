@@ -286,11 +286,13 @@
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
         else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
       }
+      if (st.show) { title = st.show.k === "pre" ? "Coming up" : "Highlights"; sub = (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
       try { document.documentElement.setAttribute("data-mxw", "1"); } catch (e) { }
       try { document.body.classList.toggle("mxph-racing", !!(R && (st.ph === "race" || st.ph === "gate"))); } catch (e) { }
       var html = '<div class="pgph mxph">' + (st.afk ? api.afkHTML("mxTake") : "") + who;
+      if (st.show) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxShowSkip">Skip<small>The TV goes straight on</small></button>';   /* number 14: any phone ends the show */
       if (st.iv) html += '<div class="mxph-box" role="status" style="display:block"><b>Interview</b><br>' + esc(st.iv.w) + ": " + esc(st.iv.t) + '<br><small>Made up by the game from the race results</small></div><button type="button" class="opt bg-btn bg-btn--block mxph-go" id="mxIvSkip">Skip<small>Straight to the results on the TV</small></button>';   /* number 15: the interview on the TV: its words and Skip */
       if (st.iv) { /* number 15: during an interview the phone shows only its words and Skip (no race chips) */ }
       else if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
@@ -343,6 +345,7 @@
       var au = document.getElementById("mxAuto");
       if (au) au.onclick = function () { autoLocal = !isAuto; autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); au.querySelector("small").textContent = autoLocal ? "On: the TV plays your turn every lap" : "Off: you tap Go every lap"; };
       Array.prototype.forEach.call(document.querySelectorAll("[data-nx]"), function (b) { b.onclick = function () { api.view({ nx: b.getAttribute("data-nx") }); Array.prototype.forEach.call(document.querySelectorAll("[data-nx]"), function (x) { x.disabled = true; }); }; });
+      var ssk = document.getElementById("mxShowSkip"); if (ssk) ssk.onclick = function () { ssk.disabled = true; api.view({ show: "skip" }); };   /* number 14 */
       var ivs = document.getElementById("mxIvSkip"); if (ivs) ivs.onclick = function () { ivs.disabled = true; api.view({ iv: "skip" }); };   /* number 15 */
       var fy = document.getElementById("mxFly"); if (fy) fy.onclick = function () { fy.disabled = true; api.view({ fly: "skip" }); setTimeout(function () { if (fy.isConnected) fy.disabled = false; }, 1500); };   /* brief 118 */
       var tk = document.getElementById("mxTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };

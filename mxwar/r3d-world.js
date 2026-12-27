@@ -268,7 +268,7 @@ export function* buildWorldSteps(C,look,q){
     const g=new THREE.SphereGeometry(2600,24,12), P=g.attributes.position, c=new Float32Array(P.count*3), t=lin("#"+top.toString(16).padStart(6,"0")), m=lin("#"+mid.toString(16).padStart(6,"0")), h=lin("#"+hor.toString(16).padStart(6,"0"));
     for(let i=0;i<P.count;i++){ const y=P.getY(i)/2600; const col=y>0.25?mixc(m,t,clamp((y-0.25)/0.6,0,1)):mixc(h,m,clamp(y/0.25+0.15,0,1)); c[i*3]=col[0]; c[i*3+1]=col[1]; c[i*3+2]=col[2]; }
     g.setAttribute("color",new THREE.BufferAttribute(c,3));
-    const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); sky.renderOrder=-10; root.add(sky); ctx.skyMesh=sky;
+    const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); sky.renderOrder=900; root.add(sky);   /* (speed: drawn AFTER the opaque world, the depth test keeps it out of every pixel the world covers: the cloud shader is paid only where the sky is seen) */ ctx.skyMesh=sky;
     if(sun){ const s=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ctx.glowTex,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,color:0xfff3d0}));
       s.scale.set(420,420,1); ctx.sunMesh=s; root.add(s); }
   };
@@ -282,7 +282,7 @@ export function* buildWorldSteps(C,look,q){
   const dirt=yield* addTrackSteps(C,look,q,root,matTrack), track=dirt.track;   /* ([live] the steps of addTrack) */   /* the track surface (r3d-track.js) joins the scene where it always did */
   if(OUT) look.light=null;   /* (the shade map was for the dirt's colours only) */
   /* (brief 93) the ground beside the lanes for whoever stands there: the blocks' own, outdoors the hills */
-  let props=dirt.props; if(!props){ props=createBlocks(C,look,q,{bales:true,floor:ctx.hf?(x,z)=>ctx.hf(x,z):()=>-0.55,list:placeBales}); if(props.n) root.add(props.mesh); yield "world:bales"; }   /* (outdoors: bales of hay at the turns and the landings, solid like the blocks) */
+  let props=dirt.props; if(!props){ props=createBlocks(C,look,q,{bales:(look.year||1998)<1995,floor:ctx.hf?(x,z)=>ctx.hf(x,z):()=>-0.55,list:placeBales}); if(props.n) root.add(props.mesh); yield "world:bales"; }   /* (outdoors: bales of hay at the turns and the landings, solid like the blocks) */
   const GR=props.ground, gAt=(x,z)=>GR.exact(x,z), signs=ctx.signs||(C.kind==="stadium"?ctx.signs=[]:null);
   const fin=finishBuild(C,look,gAt,signs,!!q.lo); root.add(fin.grp);
   yield "world:crew";   /* [live] */
