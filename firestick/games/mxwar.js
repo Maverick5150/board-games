@@ -444,6 +444,16 @@
     Q + ".mxp.is-full .mxp-banner span{font-size:var(--fs-sm);color:#e9e4d6}",
     Q + ".mxp.is-full .mxp-banner .mx-flag{width:2.1rem;height:1.4rem;margin:0}",
     Q + ".mxp.is-full .mxp-banner.is-yellow{border-left-color:#ffd21f}",
+    Q + ".mxp.is-full .mxp-banner{max-width:min(36rem,62%);padding:.3rem .9rem .35rem .8rem;gap:.5rem;flex-wrap:wrap}",
+    Q + ".mxp.is-full .mxp-banner b{font:800 var(--fs-md)/1.15 var(--font-ui)}",
+    Q + ".mxp.is-full .mxp-banner span:not(:empty)::before{content:\"\\00b7\";margin-right:.5rem;opacity:.7}",
+    Q + ".mxp.is-full .mxp-banner.is-top{left:50%;top:1rem;bottom:auto;transform:translateX(-50%)}",
+    'body.mxp-yelb ' + Q + ".mxp.is-full #mxpYelC{display:none}",
+    Q + ".mxp-fam{display:none}",
+    Q + ".mxp.is-full .mxp-fam{position:absolute;left:1.5rem;top:3.7rem;z-index:4;display:grid;grid-template-columns:repeat(2,auto);gap:.25rem .4rem;pointer-events:none}",
+    Q + ".mxp.is-full .mxp-fam:empty{display:none}",
+    Q + ".mxp-fam > span{display:inline-flex;align-items:center;gap:.4rem;padding:.1rem .6rem .1rem .3rem;border-radius:.35rem;background:rgba(8,9,14,.62);font:800 1.25rem/1.15 var(--font-ui);color:#fff;white-space:nowrap}",
+    Q + ".mxp-fam > span.is-out{opacity:.7}",
     Q + ".mxp-ctl{position:absolute;left:50%;bottom:1.6rem;z-index:12;display:flex;gap:.9rem;padding:.8rem 1rem;transform:translateX(-50%);border-radius:var(--r-lg);background:rgba(8,9,14,.86);box-shadow:0 .5rem 2rem rgba(0,0,0,.5)}",
     Q + ".mxp-ctl[hidden]{display:none}",
     Q + ".mxp-ctl .bg-btn{min-height:3rem;white-space:nowrap}",
@@ -1352,7 +1362,7 @@
       '<div class="mxp-lane bg-frame" id="mxpLane" role="img" aria-label="The race on the track"></div><div class="mxp-v3" id="mxpV3" aria-hidden="true"></div>' +
       '<div class="mxp-v3hold" aria-hidden="true"><div class="mxp-v3hold__card"><span class="mxp-v3hold__t">The riders roll up to the gate</span><span class="mxp-v3hold__bar"></span></div></div>' +
       '<div class="mxp-gate" id="mxpGate" aria-hidden="true"></div><div class="mxp-dust" id="mxpDust" aria-hidden="true"></div>' +
-      '<div class="mxp-chips"><span class="mxp-chip is-hot" id="mxpLapC"></span><span class="mxp-chip is-rival" id="mxpRvC" hidden></span><span class="mxp-chip" id="mxpHsC"></span><span class="mxp-chip" id="mxpYelC"></span><span class="mxp-chip" id="mxpFieldC"></span></div>' +
+      '<div class="mxp-chips"><span class="mxp-chip is-hot" id="mxpLapC"></span><span class="mxp-chip is-rival" id="mxpRvC" hidden></span><span class="mxp-chip" id="mxpHsC"></span><span class="mxp-chip" id="mxpYelC"></span><span class="mxp-chip" id="mxpFieldC"></span></div><div class="mxp-fam" id="mxpFam" aria-label="Places of the people riding"></div>' +
       '<div class="mxp-banner" id="mxpBanner" aria-live="polite"><b id="mxpBannerT"></b><span id="mxpBannerS"></span></div>' +
       '<div class="mxp-flash" id="mxpFlash"></div>' +
       '<button type="button" class="bg-btn bg-btn--secondary mxp-cambtn" id="mxpCam" aria-label="Camera: Director. Press OK to change the camera." hidden><span>Camera: <b id="mxpCamN">Director</b></span><small>C / Play</small></button>' +
@@ -1823,6 +1833,16 @@
         TWK.cells[r.s] = v; e.p.textContent = r.place; e.g.textContent = c.gap; e.l.textContent = c.last; e.li.className = cls.trim(); if (cl) e.li.setAttribute("data-cut", cl.text); else e.li.removeAttribute("data-cut");
         e.li.setAttribute("aria-label", ord(r.place) + ": " + R.name + ", " + (c.gap || "on the gate") + (c.last ? ", previous lap " + c.last : ""));
       }
+      famDraw(rows);
+    }
+    /* package 14: with two or more people on the gate, their places are one small line each at the top left of the picture: every person's rider is found at a glance */
+    function famDraw(rows) {
+      var el = $("mxpFam"); if (!el) return; var a = [];
+      rows.forEach(function (r) { var R = riderOfS(r.s), k = kOfId(R.id); if (k >= 0) a.push({ k: k, r: r, R: R }); });
+      if (a.length < 2) { if (el.innerHTML) el.innerHTML = ""; return; }
+      a.sort(function (x, y) { return x.r.place - y.r.place; });
+      var h = a.map(function (x) { var c = MX.Time.towerCells(x.r), out = c.tag === "out" || c.tag === "pits"; return '<span' + (out ? ' class="is-out"' : "") + '>' + plateHTML(x.R) + (out ? "out" : ord(x.r.place)) + "</span>"; }).join("");
+      if (el.getAttribute("data-h") !== h) { el.setAttribute("data-h", h); el.innerHTML = h; }
     }
     /* the old tower (a race without a model): the order of the cards */
     function legacyTower(mark) {
@@ -1884,13 +1904,24 @@
     function pipNote(t, ms) { return t && ms ? wait(ms) : Promise.resolve(); }
     function flash() { var fl = $("mxpFlash"); if (reduced() || !fl.animate) return; try { fl.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: sp(700), easing: "ease-out" }); } catch (e) { } }
     var bannerQ = Promise.resolve();
-    function banner(t, s, ms, cls, icon) { t = noCards(t); s = noCards(s); if (!t) return Promise.resolve(); var p = bannerQ.then(function () { return banner1(t, s, ms, cls, icon); }); bannerQ = p.then(null, function () { }); return p; }
+    function banner(t, s, ms, cls, icon) { t = noCards(t); s = noCards(s); if (!t) return Promise.resolve(); if (fullOn() && (/is-white/.test(cls || "") || /^\d laps? to go/i.test(t))) return Promise.resolve(); var p = bannerQ.then(function () { return banner1(t, s, ms, cls, icon); }); bannerQ = p.then(null, function () { }); return p; }
+    /* package 14: one message at a time, 4 seconds at most, in the corner where no rider the camera follows is; names short; the yellow chip is silent while the yellow message stands (the words once) */
+    function slimNames(t) { if (!t || !G || !A.shortName) return t; t = String(t).replace(/#\d+ /g, ""); Object.keys(G.riders).forEach(function (k) { var R = G.riders[k]; if (R && R.name && R.name.indexOf(" ") > 0 && t.indexOf(R.name) >= 0) t = t.split(R.name).join(A.shortName(R.name)); }); return t; }
+    function bannerSlot() {
+      var V = window.__mxpv3, P = null, sub = -1, top = 0, bl = 0;
+      try { P = V && V.screenPts ? V.screenPts() : null; var st = V.state(); if (st && st.shot && st.shot.subj != null && st.riders && st.riders[st.shot.subj]) sub = st.riders[st.shot.subj].s; } catch (e) { }
+      if (!P || !P.length) return "bl";
+      P.forEach(function (q) { var w = q[0] === sub ? 6 : 1, x = q[1], y = q[2]; if (x > .3 && x < .8 && y < .14) top += w; if (x < .55 && y > .78) bl += w; });
+      return top < bl ? "top" : "bl";
+    }
     function banner1(t, s, ms, cls, icon) {
       var b = $("mxpBanner"); if (!b) return Promise.resolve();
+      var full = fullOn(), slot = "bl"; if (full) { ms = Math.min(ms, 4000); s = slimNames(s); slot = bannerSlot(); }
+      document.body.classList.toggle("mxp-yelb", full && /is-yellow/.test(cls || ""));
       $("mxpBannerT").innerHTML = (icon ? icon + "<br>" : "") + esc(t); $("mxpBannerS").textContent = s || "";
-      b.className = "mxp-banner is-on" + (cls ? " " + cls : "");
+      b.className = "mxp-banner is-on" + (cls ? " " + cls : "") + (full && slot === "top" ? " is-top" : "");
       if (!reduced() && b.animate) try { b.animate([fullOn() ? { opacity: 0, transform: "translateX(-1.5rem)" } : { opacity: 0, transform: "translate(-50%,0) scale(.85)" }, fullOn() ? { opacity: 1, transform: "none" } : { opacity: 1, transform: "translate(-50%,0) scale(1)" }], { duration: sp(220), easing: "cubic-bezier(.2,.8,.3,1.2)" }); } catch (e) { }
-      return wait(ms).then(function () { b.className = "mxp-banner"; });
+      return wait(ms).then(function () { b.className = "mxp-banner"; document.body.classList.remove("mxp-yelb"); });
     }
     function trackSync() {
       var rc = ui.rc; if (!rc) return;

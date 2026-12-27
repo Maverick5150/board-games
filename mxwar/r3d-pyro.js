@@ -20,13 +20,13 @@ export function createPyro(THREE,view){
       "float n2(vec2 p){ return 0.5+0.5*sin(p.x*3.1+sin(p.y*2.3+uT*3.0))*sin(p.y*4.7-p.x*1.9+uT*2.0); }\n"+
       "void main(){ if(vG>0.5){ float r=length(vU.xy*vec2(1.0,1.0)-vec2(0.0,0.2)*0.0); float a=smoothstep(1.0,0.0,length(vec2(vU.x,vU.y*2.0-0.4)))*0.7*uK*(0.85+0.15*sin(uT*23.0+vU.z*5.0)); gl_FragColor=vec4(vec3(1.0,0.42,0.10),a); return; }\n"+
       "  float x=vU.x, y=vU.y, s=vU.z, t=uT; float w1=n2(vec2(x*2.0+s*7.0,y*2.2-t*2.4*(1.0+0.3*s))), w2=n2(vec2(x*4.5+s*3.0,y*5.0-t*4.2)); float xw=x+(w1-0.5)*0.6*y+(w2-0.5)*0.24*y; float wid=mix(0.64,0.10,smoothstep(0.12,1.0,y))*(0.8+0.5*w1);\n"+
-      "  float d=1.0-abs(xw)/max(wid,0.02); d-=smoothstep(0.62,1.0,y)*0.9; d-=(w2-0.45)*0.55*y; d*=smoothstep(0.0,0.05,y); float f=smoothstep(0.0,0.30,d); float core=smoothstep(0.45,0.95,d+0.30*(1.0-y*1.3));\n"+
-      "  vec3 col=mix(vec3(0.80,0.12,0.02),vec3(1.0,0.50,0.07),smoothstep(0.0,0.55,d)); col=mix(col,vec3(1.0,0.84,0.45),core); float a=f*0.95;\n"+
+      "  float d=1.0-abs(xw)/max(wid,0.02); d-=smoothstep(0.62,1.0,y)*0.9; d-=(w2-0.45)*0.55*y; d*=smoothstep(0.0,0.09,y); float f=smoothstep(0.0,0.30,d); float core=smoothstep(0.45,0.95,d+0.30*(1.0-y*1.3));\n"+
+      "  vec3 col=mix(vec3(0.745,0.127,0.012),vec3(0.92,0.33,0.04),smoothstep(0.0,0.55,d)); col=mix(col,vec3(1.0,0.644,0.195),core*0.9); float a=f*0.95*smoothstep(0.0,0.07,y);\n"+
 "  gl_FragColor=vec4(col,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}"});
     const me=new THREE.Mesh(g,m); me.name="mx-pyro"; me.frustumCulled=false; me.renderOrder=9; me.visible=false; view.scene.add(me);
     return {mesh:me,A:A,B:B,U:U,n:n}; }
   function place(g,half){ const fx=Math.cos(g.th), fz=Math.sin(g.th), rx=-fz, rz=fx; let i=0;
-    for(let j=0;j<NJ;j++){ const side=j<2?-1:1, out=5.5+(j%2)*8, fwd=5+(j%2)*3, x=g.x+fx*fwd+rx*side*out, z=g.z+fz*fwd+rz*side*out, y=g.y-1.0;
+    for(let j=0;j<NJ;j++){ const side=j<2?-1:1, out=5.5+(j%2)*8, fwd=5+(j%2)*3, x=g.x+fx*fwd+rx*side*out, z=g.z+fz*fwd+rz*side*out, y=g.y-0.15;
       for(let c=0;c<NC;c++){ M.A.setXYZW(i,x+(c-1)*0.25,y,z+(c-1)*0.25,0); M.B.setXYZW(i,1.5-0.28*c,6.2+1.2*(c===1?1:0)+(j%2)*1.0,j*1.7+c*3.1,0); i++; }
       M.A.setXYZW(i,x,y,z,0); M.B.setXYZW(i,1.0,6.2,j*1.7,3); i++; }
     M.A.needsUpdate=true; M.B.needsUpdate=true; M.px=g.x; M.pz=g.z; M.ph=half; }
