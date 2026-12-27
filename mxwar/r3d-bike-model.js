@@ -12,7 +12,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
-import {OLD,twinShock,dressAir,dressTank,dressDrum} from "./r3d-olddays.js";   /* the old seasons (1972-1999): twin shocks, finned cylinder, round tank, drum brakes */
+import {OLD,twinShock,dressAir,dressTank,dressDrum,dressPipe} from "./r3d-olddays.js";   /* the old seasons (1972-1999): twin shocks, finned cylinder, round tank, drum brakes */
 
 const PI=Math.PI, TAU=PI*2;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -355,12 +355,12 @@ function bodyBuild(d){
   B.add(blob(0.084,0.046,0.086,3.4,S(d,5,4,3),S(d,12,8,6)),withMat(MAT.head,{m:up(0.212),ao:0.8}));
   if(d>=1) B.add(blob(0.072,0.030,0.080,3.6,S(d,4,3,3),S(d,10,8,6)),withMat(MAT.cap,{m:up(0.272,0.002),ao:0.75}));                        /* the cam cover (black) */
   if(d>=1) B.add(rod(V(0.040,0.775,0),V(-0.120,0.800,0),0.030,0.046,S(d,8,6,4)),withMat(MAT.black,{ao:0.5}));                            /* throttle body and airbox boot */
-  const OE=OLD.cur(), KIT={THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,blob,Zaxis};   /* OE: the era of the race on the screen */
+  const OE=OLD.cur(), KIT={THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,blob,Zaxis,HDR};   /* OE: the era of the race on the screen */
   if(!OE.air) B.addM(new THREE.BoxGeometry(0.030,0.240,0.090),withMat(MAT.rad,{m:Tm(0.300,0.785,0.102,0,0,-0.52),ao:0.7}));                          /* radiators, behind the shrouds' front edge */
   if(d>=2&&!OE.air) for(let k=0;k<9;k++){ const q=(k-4)*0.026; B.addM(new THREE.BoxGeometry(0.004,0.004,0.086),withMat(MAT.aluD,{m:Tm(0.300+Math.sin(0.52)*q+0.0150*Math.cos(0.52),0.785+Math.cos(0.52)*q-0.0150*Math.sin(0.52),0.102,0,0,-0.52),uv:"none",ao:0.8})); }   /* their fins */
   B.mark('before-seat');
   /* ---- the bodywork ---- */
-  plastics(B,d>=2?3:TV?1:2); if(OE.air) dressAir(KIT,B,d,TV); if(OE.roundTank) dressTank(KIT,B,d,TV);
+  plastics(B,d>=2?3:TV?1:2); if(OE.air) dressAir(KIT,B,d,TV); if(OE.roundTank) dressTank(KIT,B,d,TV); if(OE.old&&OE.pipe) dressPipe(KIT,B,d,TV);
   B.mark('before-exhaust');
   /* ---- the exhaust: the header out of the front of the head, round the right of the engine, the silencer behind the right panel ---- */
   B.add(sweep(HDR.map(v3),t=>0.0195-0.002*t,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.exh,{ao:0.9}));
