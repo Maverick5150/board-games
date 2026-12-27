@@ -13,8 +13,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
 import {OLD,twinShock,dressAir,dressTank,dressDrum,dressPipe} from "./r3d-olddays.js";   /* the old seasons (1972-1999): twin shocks, finned cylinder, round tank, drum brakes */
-import {fork as eraFork,lowFender,forkSteer,forkSlide,fenderLow,forkFar,sparOf,thinFrame,farOld,mufScale} from "./r3d-era.js";   /* the looks of a year: the right-way-up fork, the low fender, tube frames, the far bike of the time */
-const EK=()=>({THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,blob,Zaxis,HDR,forkPt,FRK,FA,WR,BIKE});
+import {eraBike,eraFar} from "./r3d-era-bike.js";   /* the whole bike of an older season (1974 to 2009), built with this file's helpers (eraKit below) */
 
 const PI=Math.PI, TAU=PI*2;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -92,16 +91,16 @@ const K=(hex,mt,rg,tint,ao,kind)=>({c:lin(hex),mt:mt,rg:rg,tint:tint||0,ao:ao==n
 export const MAT={
   alu:K("#82868d",0.90,0.38), aluD:K("#6c7078",0.88,0.42), aluB:K("#c4c7cd",0.95,0.26),
   caseM:K("#2c2e33",0.62,0.56), cover:K("#4a4d53",0.80,0.44), cyl:K("#202127",0.55,0.50), head:K("#3c3e45",0.72,0.46),
-  steel:K("#9a9da5",0.92,0.34), exh:K("#8e8b87",0.90,0.30), heat:K("#4d4f7a",0.88,0.32), heatG:K("#9a7a46",0.90,0.30), muff:K("#8c9096",0.72,0.50), capR:K("#2c2e33",0.80,0.44), cap:K("#18191c",0.35,0.42),
+  steel:K("#9a9da5",0.92,0.34), exh:K("#77726c",0.90,0.32), heat:K("#4d4f7a",0.88,0.32), heatG:K("#9a7a46",0.90,0.30), muff:K("#83878d",0.84,0.44), capR:K("#2c2e33",0.80,0.44), cap:K("#18191c",0.35,0.42),
   black:K("#111215",0.25,0.55), blackM:K("#0d0e10",0.0,0.82), seat:K("#17181b",0.0,0.82,0,1,5), rubber:K("#0c0c0e",0.0,0.90), tread:K("#1c1a1a",0.0,0.88,0,1,2), side:K("#17171a",0.0,0.84),
   gold:K("#b88f3e",0.92,0.34), upper:K("#8a6a2e",0.72,0.40), forkO:K("#5b5e63",0.80,0.34), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.80,0.42),
-  rim:K("#c8cbd2",0.93,0.30), hub:K("#3c3f45",0.85,0.42), spoke:K("#8d9097",0.85,0.42,0,1,1), disc:K("#8a8d92",0.40,0.46), discD:K("#3c3e44",0.8,0.45),
+  rim:K("#c8cbd2",0.93,0.30), hub:K("#3c3f45",0.85,0.42), spoke:K("#8d9097",0.85,0.42,0,1,1), disc:K("#8a8d92",0.80,0.46), discD:K("#3c3e44",0.8,0.45),
   plastic:{c:[1,1,1],mt:0.0,rg:0.17,tint:1,ao:1,kind:0}, accent:{c:[1,1,1],mt:0.0,rg:0.26,tint:2,ao:1,kind:0}, grip:K("#1a1a1d",0.0,0.85), lever:K("#b6b9c0",0.9,0.35), bolt:K("#8c8f97",0.9,0.4),
   spring:{c:[1,1,1],mt:0.55,rg:0.35,tint:2,ao:1,kind:0}, shockB:K("#17181c",0.8,0.38), chain:K("#4b4842",0.85,0.42), rad:K("#4a4d55",0.75,0.5), slit:K("#050506",0.0,0.9),
   tank:K("#1c1d21",0.0,0.46),   /* brief 116 */
   /* (package 3, the bikes close up: "frame, engine, swing arm and silencer look like one casting of light grey plastic") every metal has its own colour and shine: the frame's spars are tint 3, satin aluminium or the make's painted
      steel (KTM orange, GasGas red, Husqvarna blue: r3d-bike.js frameOf), the swing arm a duller cast alloy, the engine's cases and covers dark magnesium (natural alloy before 2000: MATO below), the rear sprocket dark anodized alloy */
-  frame:{c:[1,1,1],mt:0.90,rg:0.32,tint:3,ao:1,kind:0}, swingA:K("#5d6167",0.84,0.56), sprk:K("#3f4146",0.75,0.50),
+  frame:{c:[1,1,1],mt:0.90,rg:0.32,tint:3,ao:1,kind:0}, swingA:K("#858a90",0.84,0.52), sprk:K("#3f4146",0.75,0.50),
   /* milestone 2 */
   guard:{c:[1,1,1],mt:0.0,rg:0.22,tint:1,ao:1,kind:3}, hose:K("#0f0f11",0.0,0.58), cable:K("#0c0c0e",0.0,0.46), skid:K("#141518",0.05,0.48,0,1,4),
   plateK:K("#1a1a1e",0.0,0.40), plateF:{c:[1,1,1],mt:0.0,rg:0.22,tint:1,ao:1,kind:6}, link:K("#7d7a74",0.88,0.40,0,1,1), linkD:K("#3a3936",0.8,0.5,0,1,1), blurFar:K("#5c5f66",0.55,0.55), outlet:K("#08080a",0.2,0.7)
@@ -116,10 +115,10 @@ export function Builder(){ this.P=[]; this.N=[]; this.C=[]; this.U=[]; this.A=[]
 Builder.prototype.add=function(g,o){
   o=o||{}; const pa=g.attributes.position, na=g.attributes.normal, cnt=pa.count, base=this.P.length/3, m=o.m||_I, flip=m.determinant()<0;
   _nm.getNormalMatrix(m);
-  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0)+64*(o.ctl||0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad;
+  const c=o.c||[1,1,1], mt=o.mt==null?0:o.mt, rg=o.rg==null?0.5:o.rg, tn=(o.tint||0)+4*(o.kind||0)+(o.noGrad?32:0)+64*(o.ctl||0), ao0=o.ao==null?1:o.ao, uvm=o.uv||"side", grad=!o.noGrad, cv=o.cv;   /* (package 3: o.cv(x, y, z) = how light the colour is at this point: a flat metal side gets the light and dark of the horizon and the ground it mirrors, at no triangle) */
   for(let i=0;i<cnt;i++){
     _v.fromBufferAttribute(pa,i).applyMatrix4(m); _n.fromBufferAttribute(na,i).applyMatrix3(_nm).normalize();
-    this.P.push(_v.x,_v.y,_v.z); this.N.push(_n.x,_n.y,_n.z); this.C.push(c[0],c[1],c[2]);
+    this.P.push(_v.x,_v.y,_v.z); this.N.push(_n.x,_n.y,_n.z); const ck=cv?cv(_v.x,_v.y,_v.z):1; this.C.push(c[0]*ck,c[1]*ck,c[2]*ck);
     if(uvm==="side") this.U.push((_v.x+1.2)/2.4,0.5+0.5*clamp((_v.y-0.45)/0.75,0,1));
     else if(uvm==="top") this.U.push((_v.x+1.2)/2.4,0.5*clamp(0.5+_v.z*2.6,0,1));
     else this.U.push(0,0);
@@ -306,7 +305,7 @@ function wheelBuild(d,rear){
   /* spokes: 36 laced in two sets (d2), 16 (d1) */
   const nsp=d>=2?18:d===1?(TV?8:9):0;   /* (number 30f: the wheel was a disc with four spokes a side on the TV) */
   for(let k=0;k<nsp;k++) for(const sd of [-1,1]){ const th=k/nsp*TAU+(sd>0?PI/nsp:0), off=(sd>0?1:-1)*0.5, a=V(Math.cos(th)*0.040,Math.sin(th)*0.040,sd*hubW*0.9), th2=th+off*0.62, b=V(Math.cos(th2)*(ri-0.003),Math.sin(th2)*(ri-0.003),sd*rw*0.35);
-    B.add(TV?strip2(a,b,0.0030):rod(a,b,0.0030,0.0030,3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }   /* (package 3: the TV's spokes flat strips, 4 triangles instead of 6: they are a pixel wide there) */
+    B.add(TV?strip2(a,b,0.0030):rod(a,b,0.0025,0.0025,3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }   /* (package 3: the TV's spokes flat strips, 4 triangles instead of 6: they are a pixel wide there) */
   /* brake disc (right, +z): wave rotor and its carrier; the rear has the sprocket on the left */
   const drum=rear?OLD.cur().drumR:OLD.cur().drumF;
   if(d>=1&&drum) dressDrum({THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,Zaxis},B,rear,d,TV);
@@ -318,9 +317,9 @@ function wheelBuild(d,rear){
     for(let i=0;i<nw;i++){ const j=(i+1)%nw, a=i*4, b=j*4; I.push(a,b,a+1,b,b+1,a+1, a+2,a+3,b+2,b+2,a+3,b+3); if(d>=2) I.push(a,a+2,b,b,a+2,b+2, a+1,b+1,a+3,b+1,b+3,a+3); }
     orient(P,I); B.add(makeGeo(P,I),withMat(MAT.disc,{uv:"none",noGrad:true,ctl:7}));   /* (package 3: ctl 7 = bare metal the pads keep clean: the mud barely sticks, r3d-bike.js) */
     /* (the disc's holes: a ring of dark dashes a little inside the rim, on both faces) */
-    { const nh=d>=2?24:12, HP=[], HI=[], r0=R-0.0225, r1=R-0.0105; for(const sz of (d>=2?[-1,1]:[zs])) for(let i=0;i<nh;i++){ const t0=(i+0.12)/nh*TAU, t1=(i+0.62)/nh*TAU, b=HP.length/3, z=zd+sz*0.0027;
+    { const nh=d>=2?24:12, HP=[], HI=[], r0=R-0.0225, r1=R-0.0105; for(const sz of [zs,-zs]){ const nk=sz===zs||d>=2?nh:(TV?6:12); for(let i=0;i<nk;i++){ const t0=(i+0.12)/nk*TAU, t1=(i+0.62)/nk*TAU, b=HP.length/3, z=zd+sz*0.0027;
         HP.push(Math.cos(t0)*r0,Math.sin(t0)*r0,z,Math.cos(t1)*r0,Math.sin(t1)*r0,z,Math.cos(t1)*r1,Math.sin(t1)*r1,z,Math.cos(t0)*r1,Math.sin(t0)*r1,z);
-        if(sz>0) HI.push(b,b+2,b+1,b,b+3,b+2); else HI.push(b,b+1,b+2,b,b+2,b+3); }   /* (package 3: each face's dashes now face out from it: they faced the disc and were never drawn) */
+        if(sz>0) HI.push(b,b+2,b+1,b,b+3,b+2); else HI.push(b,b+1,b+2,b,b+2,b+3); } }   /* (package 3: each face's dashes now face out from it: they faced the disc and were never drawn; the inner face has its own, coarser on the TV: from the other side the disc was a plain washer) */
       const hg=new THREE.BufferGeometry(); hg.setAttribute("position",new THREE.Float32BufferAttribute(HP,3)); hg.setIndex(HI); hg.computeVertexNormals(); B.add(hg,withMat(MAT.discD,{uv:"none",noGrad:true})); }
     /* the carrier's arms from the hub's flange to the band (the middle bikes: flat strips on the outer face) */
     const na=rear?5:6, a0=0.040, a1=rIn+0.004, al=a1-a0;
@@ -380,13 +379,12 @@ function plastics(B,L){
 }
 const S3=(L,a,b,c)=>L>=3?a:L===2?b:c;
 function bodyBuild(d){
-  mufScale(MUF);   /* (the silencer of the time: r3d-era.js) */
   const B=new Builder(), sg=S(d,8,5,4), per=S(d,3,1,1), v3=p=>V(p[0],p[1],p[2]);
   /* ---- the aluminium twin-spar frame: deep beams from the steering head round the engine down to the pivot, two tubes under the engine ---- */
-  B.addM(beam(sparOf(SPAR),0.030,S(d,10,6,4),S(d,3,1,1)),withMat(MAT.frame,{ao:0.95}));
+  B.addM(beam(SPAR,0.030,S(d,10,6,4),S(d,3,1,1)),withMat(MAT.frame,{ao:0.95}));
   B.add(rod(axisPt(0.712),axisPt(0.876),0.034,0.036,S(d,14,8,6)),withMat(MAT.frame,{ao:0.9}));                  /* the head tube */
   B.addM(sweep(CRDL.map(v3),0.0145,S(d,6,4,3),{per:per,caps:false}),withMat(MAT.frame,{ao:0.7}));
-  if(d>=2&&!thinFrame()) welds(B);   /* (package 3) the weld seams where the spars meet the head stock and the pivot castings */
+  if(d>=2) welds(B);   /* (package 3) the weld seams where the spars meet the head stock and the pivot castings */
   if(!TV&&d>=1) B.addM(sweep([V(-0.13,0.770,0.078),V(-0.36,0.868,0.080),V(-0.60,0.940,0.070)],0.0125,S(d,6,4,3),{per:per,caps:false}),withMat(MAT.alu,{ao:0.55}));   /* the subframe */
   B.mark('before-frame');
   /* the swingarm pivot's bolt, the skid plate (a black guard under the engine) */
@@ -412,7 +410,7 @@ function bodyBuild(d){
   if(d>=2&&!OE.air) for(let k=0;k<9;k++){ const q=(k-4)*0.026; B.addM(new THREE.BoxGeometry(0.004,0.004,0.086),withMat(MAT.aluD,{m:Tm(0.300+Math.sin(0.52)*q+0.0150*Math.cos(0.52),0.785+Math.cos(0.52)*q-0.0150*Math.sin(0.52),0.102,0,0,-0.52),uv:"none",ao:0.8})); }   /* their fins */
   B.mark('before-seat');
   /* ---- the bodywork ---- */
-  plastics(B,d>=2?3:TV?1:2); if(OE.air) dressAir(KIT,B,d,TV); if(OE.roundTank) dressTank(KIT,B,d,TV); if(OE.pipe) dressPipe(KIT,B,d,TV);
+  plastics(B,d>=2?3:TV?1:2); if(OE.air) dressAir(KIT,B,d,TV); if(OE.roundTank) dressTank(KIT,B,d,TV); if(OE.old&&OE.pipe) dressPipe(KIT,B,d,TV);
   B.mark('before-exhaust');
   /* ---- the exhaust: the header out of the front of the head, round the right of the engine, the silencer behind the right panel ---- */
   B.add(sweep(HDR.map(v3),t=>0.0195-0.002*t,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.exh,{ao:0.9}));
@@ -458,11 +456,11 @@ function steerBuild(d){
   const B=new Builder(), sg=S(d,12,6,5), L=d>=2?3:TV?1:2;
   const zf=0.105;                                                    /* the fork legs' lateral position */
   /* brief 99: the fork is INVERTED, as every modern motocross fork is: the fat outer tubes (59 mm, satin dark) are held by both clamps and reach down to FRK.UP0; the slim shiny inner tubes below them slide (forkBuild) */
-  const OFK=eraFork(); if(OFK) forkSteer(EK(),B,d,TV); else [-1,1].forEach(sd=>{ B.add(rod(forkPt(FRK.UP0).setZ(sd*zf),forkPt(FRK.UP1).setZ(sd*zf),0.0275,0.0295,sg,d<2),withMat(MAT.forkO,{ao:1}));
+  [-1,1].forEach(sd=>{ B.add(rod(forkPt(FRK.UP0).setZ(sd*zf),forkPt(FRK.UP1).setZ(sd*zf),0.0275,0.0295,sg,d<2),withMat(MAT.forkO,{ao:1}));
     B.add(rod(forkPt(FRK.UP0-0.016).setZ(sd*zf),forkPt(FRK.UP0+0.010).setZ(sd*zf),0.0300,0.0300,sg),withMat(MAT.black,{ao:0.85}));   /* the dust seal at the outer tube's lower end */
     if(d>=2) B.add(rod(forkPt(FRK.LO-0.020).setZ(sd*zf),forkPt(FRK.LO+0.022).setZ(sd*zf),0.0345,0.0345,sg),withMat(MAT.anod,{ao:0.9})); });   /* (the bottom clamp's grip on the tube) */
   /* the front fender: under the lower clamp, 30 cm over the tyre, turning with the bars, never sliding with the wheel (brief 116: level over the fork, then a beak that drops to the nose) */
-  if(!lowFender()){ const fr=L>=2?FFND:pick(FFND,[0,2,3,4,5,6,7,8,9]);
+  { const fr=L>=2?FFND:pick(FFND,[0,2,3,4,5,6,7,8,9]);
     B.add(sheet(fr.map(r=>fendTop(r,L>=3?7:4)),[0,1,0],{su:L>=3?2:1}),withMat(MAT.guard,{ao:1}));
     B.add(sheet(fr.map((r,i)=>fendLow(r,L>=2?4:3,i===fr.length-1)),[0,-1,0]),withMat(MAT.guard,{ao:0.62})); }
   /* top clamp: a forged plate with the bar mounts; the bottom clamp */
@@ -474,7 +472,7 @@ function steerBuild(d){
   /* the pinch bolts on the front of the top clamp */
   if(d>=2) [-1,1].forEach(sd=>{ const q=fa(FRK.HI-0.003,0.058); B.add(cyl(0.0085,0.0085,0.014,8),withMat(MAT.bolt,{m:Tm(q.x,q.y,sd*0.088,0,0,RAKE+PI/2)})); });
   /* fork caps and adjusters on top of the legs */
-  if(d>=1&&!OFK) [-1,1].forEach(sd=>{ const t=forkPt(FRK.UP1).setZ(sd*zf); B.add(cyl(0.0290,0.0290,0.014,sg),withMat(MAT.gold,{m:new THREE.Matrix4().compose(t.clone().addScaledVector(UA,0.007),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,RAKE)),V(1,1,1))})); });
+  if(d>=1) [-1,1].forEach(sd=>{ const t=forkPt(FRK.UP1).setZ(sd*zf); B.add(cyl(0.0290,0.0290,0.014,sg),withMat(MAT.gold,{m:new THREE.Matrix4().compose(t.clone().addScaledVector(UA,0.007),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,RAKE)),V(1,1,1))})); });
   /* bar mounts, the handlebar (brief 116: it rises 5 cm and sweeps back 9 cm from the clamp to the grips, as real bars do; it ran straight across): a tapered tube with its bends, the square pad on the clamp */
   if(d>=1) [-1,1].forEach(sd=>{ B.add(rod(V(0.322,1.140,sd*0.045),V(0.313,1.172,sd*0.045),0.019,0.017,S(d,8,6,4)),withMat(MAT.anod,{ao:0.9})); });
   const bar=[V(0.310,1.178,0.0),V(0.310,1.179,0.060),V(0.304,1.190,0.110),V(0.280,1.211,0.180),V(0.246,1.2195,0.250),V(0.222,1.220,0.310),V(0.220,1.220,0.410)];
@@ -522,22 +520,21 @@ function plateFace(nx,ny,side){
 
 /* ---------------- the lower fork: legs, guards, caliper, axle lugs (slides with the wheel and turns with the bars) ---------------- */
 function forkBuild(d){
-  const B=new Builder(), sg=S(d,14,6,4), zf=0.105, up=V(0,1,0), OFK=eraFork();
+  const B=new Builder(), sg=S(d,14,6,4), zf=0.105, up=V(0,1,0);
   [-1,1].forEach(sd=>{
     /* the slim inner tubes (49 mm, polished) carry the axle lugs and slide up into the outer tubes (steerBuild) as the wheel rises; their upper end hides inside the outer tube */
     const a=forkPt(0.0).setZ(sd*zf), b=forkPt(FRK.UP0+0.12).setZ(sd*zf);
-    if(OFK) forkSlide(EK(),B,d,TV,sd,zf); else B.add(rod(a,b,0.0235,0.0235,sg,true),withMat(MAT.upper,{ao:0.95}));
+    B.add(rod(a,b,0.0235,0.0235,sg,true),withMat(MAT.upper,{ao:0.95}));
     B.add(blob(0.036,0.042,0.022,3,S(d,4,3,3),S(d,8,6,4)),withMat(MAT.anodG,{m:new THREE.Matrix4().compose(FA.clone().setZ(sd*(zf-0.012)),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,RAKE)),V(1,1,1)),ao:0.9}));   /* the axle lug */
     if(d>=2) B.add(rod(FA.clone().setZ(sd*0.062),FA.clone().setZ(sd*0.122),0.0105,0.0105,8),withMat(MAT.steel,{ao:0.9}));                       /* the axle's end and nut */
     /* the fork guard (brief 116): a long shield in the team colour round the front and the outside of the inner tube, from the axle to the outer tube, wider at the axle; it rides up over the outer tube with the wheel */
-    if(!OFK) B.add(guardSheet(sd,zf,S(d,8,5,4),S(d,[0,1,2,3,4],[0,2,4],[0,2,4])),withMat(MAT.guard,{ao:1}));
+    B.add(guardSheet(sd,zf,S(d,8,5,4),S(d,[0,1,2,3,4],[0,2,4],[0,2,4])),withMat(MAT.guard,{ao:1}));
   });
-  if(lowFender()) fenderLow(EK(),B,d,TV);
   /* the brake caliper (left, package 3) and its bracket: behind the leg at the disc's edge */
-  if(!OLD.cur().drumF){ const cp=V(FA.x-0.098,FA.y+0.074,-0.060); B.add(blob(0.034,0.040,0.020,3,S(d,4,3,3),S(d,8,5,4)),withMat(MAT.anodG,{m:Tm(cp.x,cp.y,cp.z,0,0,0.65),ao:0.9}));
+  { const cp=V(FA.x-0.098,FA.y+0.074,-0.060); B.add(blob(0.034,0.040,0.020,3,S(d,4,3,3),S(d,8,5,4)),withMat(MAT.anodG,{m:Tm(cp.x,cp.y,cp.z,0,0,0.65),ao:0.9}));
     if(d>=2) B.add(rod(V(FA.x-0.075,FA.y+0.04,-0.066),V(FA.x-0.045,FA.y+0.12,-0.099),0.011,0.011,6),withMat(MAT.aluD)); }
   /* the front brake line's lower half (milestone 2): down the outside of the left leg to the caliper */
-  if(d>=1&&!TV&&!OLD.cur().drumF) B.add(sweep([forkPt(0.51).setZ(-0.139),forkPt(0.38).setZ(-0.143),forkPt(0.24).setZ(-0.143),V(0.640,0.500,-0.112),V(0.650,0.462,-0.078)],0.0045,S(d,6,4,4),{per:S(d,3,2,1),caps:false}),withMat(MAT.hose,{ao:0.85}));
+  if(d>=1&&!TV) B.add(sweep([forkPt(0.51).setZ(-0.139),forkPt(0.38).setZ(-0.143),forkPt(0.24).setZ(-0.143),V(0.640,0.500,-0.112),V(0.650,0.462,-0.078)],0.0045,S(d,6,4,4),{per:S(d,3,2,1),caps:false}),withMat(MAT.hose,{ao:0.85}));
   return B.geometry();
 }
 /* rows up the leg [s (m up the fork from the axle), radius, how far its middle stands in front of the tube]; n = steps round it, from the inside front to behind the outside */
@@ -553,7 +550,7 @@ function swingBuild(d){
   const st=[[0.0,0.085],[0.12,0.075],[0.30,0.058],[0.46,0.050],[0.545,0.062],[L+0.012,0.056]];
   const arm=(sd)=>{ if(TV) return boxLoft(st.map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2]));
     const n=8, sec=[]; st.forEach(p=>sec.push(superSec(-p[0],sd*0.088,0,0.0165,p[1]/2,4,n,0.5))); return loft(smoothSecs(sec,S(d,2,1,1)),{}); };   /* (package 3: the points half a step round, so the sides, the top and the bottom are flat and the corners chamfered: it was an octagon, a round rod to the eye) */
-  B.add(arm(1),withMat(MAT.swingA,{ao:0.95,uv:"none"})); B.add(arm(-1),withMat(MAT.swingA,{ao:0.95,uv:"none"}));   /* (package 3: cast alloy, duller than the frame's spars) */
+  const acv=TV?(x,y)=>y>0?1.25:0.70:null; B.add(arm(1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv})); B.add(arm(-1),withMat(MAT.swingA,{ao:0.95,uv:"none",cv:acv}));   /* (package 3: cast alloy, duller than the frame's spars) */
   B.add(rod(V(-0.065,0.0,-0.09),V(-0.065,0.0,0.09),0.016,0.016,8),withMat(MAT.swingA,{ao:0.8,uv:"none"}));                                  /* the cross brace near the pivot */
   if(d>=2) B.add(rod(V(-0.45,0.0,-0.09),V(-0.45,0.0,0.09),0.0125,0.0125,6),withMat(MAT.swingA,{ao:0.8,uv:"none"}));
   /* the axle blocks and chain adjusters at the wheel end */
@@ -592,7 +589,7 @@ function shockBuild(d){
   const B=new Builder(), L=SHOCK_L, Y=y=>y/L;
   /* parts are built in real metres along y then squashed by 1/L so a bone() of length L is the real shock */
   const sq=new THREE.Matrix4().makeScale(1,1/L,1);
-  const put=(g,mat,m)=>{ const mm=m?sq.clone().multiply(m):sq.clone(); B.add(g,withMat(mat,{m:mm,uv:"none",noGrad:true})); };
+  const put=(g,mat,m,cv)=>{ const mm=m?sq.clone().multiply(m):sq.clone(); B.add(g,withMat(mat,{m:mm,uv:"none",noGrad:true,cv:cv})); };
   put(cyl(0.020,0.020,0.20,S(d,12,6,5)),MAT.shockB,Tm(0,0.12,0));                                              /* damper body */
   if(d>=2) put(cyl(0.010,0.010,0.30,6),MAT.steel,Tm(0,0.35,0));                                                  /* the shaft */
   put(cyl(0.025,0.025,0.012,S(d,14,7,5)),MAT.gold,Tm(0,0.222,0));                                              /* lower spring seat (adjuster) */
@@ -601,7 +598,7 @@ function shockBuild(d){
     put(cyl(0.021,0.021,0.10,8),MAT.gold,Tm(0.036,0.12,0.0)); }                                         /* the piggyback reservoir */
   /* the coil: ~9 turns of wire, in the accent colour */
   const y0=0.235, y1=L-0.052, Rr=0.0345;
-  if(d<2){ const nr=TV?9:13, rb=[]; for(let k=0;k<=nr;k++) rb.push([k%2?0.0385:0.0300,y0+(y1-y0)*k/nr]); put(lathe(rb,TV?6:8),MAT.spring); return B.geometry(); }
+  if(d<2){ const nr=TV?9:13, rb=[]; for(let k=0;k<=nr;k++) rb.push([k%2?0.0385:0.0300,y0+(y1-y0)*k/nr]); put(lathe(rb,TV?6:8),MAT.spring,null,(x,y,z)=>Math.hypot(x,z)>0.032?0.9:0.10); return B.geometry(); }   /* (package 3: dark between the coils: a white spring was a white lump) */
   const turns=8, per=12, pts=[];
   for(let k=0;k<=turns*per;k++){ const f=k/(turns*per), a=f*turns*TAU; pts.push(V(Math.cos(a)*Rr,y0+(y1-y0)*f,Math.sin(a)*Rr)); }
   B.add(sweep(pts,0.0055,4,{ns:turns*per,per:1}),withMat(MAT.spring,{m:sq.clone(),uv:"none",noGrad:true}));
@@ -617,7 +614,6 @@ function strip2(a,b,r){ const w=V(0,0,1).cross(b.clone().sub(a)).normalize().mul
   for(const sz of [1,-1]){ const o=P.length/3; [a.clone().add(w),b.clone().add(w),b.clone().sub(w),a.clone().sub(w)].forEach(p=>P.push(p.x,p.y,p.z)); if(sz>0) I.push(o,o+2,o+1,o,o+3,o+2); else I.push(o,o+1,o+2,o,o+2,o+3); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); g.computeVertexNormals(); return g; }
 function farBuild(){
-  mufScale(MUF);
   const B=new Builder(), v3=p=>V(p[0],p[1],p[2]), nm={uv:"none",noGrad:true};
   /* wheels: round (FWS sides), a tyre with a crown, the rim's inside, a hub, spokes in two planes (the shader thins them out as the wheel blurs: nothing solid between the hub and the tyre) */
   [[FA,TYRE_F,false],[RA,TYRE_R,true]].forEach(([c,ty,rear])=>{ const w=ty.w, rb=rear?0.2413:0.2667, ri=rb-0.012, ex=rear?0.0247:0, mm=Tm(c.x,c.y,0,0,0,0);
@@ -626,26 +622,26 @@ function farBuild(){
     const hub=lathe([[0.012,-0.044],[0.040,0],[0.012,0.044]],4); hub.applyMatrix4(Zaxis); B.add(hub,withMat(MAT.hub,Object.assign({m:mm},nm)));
     for(let k=0;k<6;k++){ const th=k/6*TAU, sd=k%2?1:-1, a=V(Math.cos(th)*0.042,Math.sin(th)*0.042,sd*0.040), b=V(Math.cos(th+0.30*sd)*(ri-0.002),Math.sin(th+0.30*sd)*(ri-0.002),sd*0.016);
       B.add(strip2(a,b,0.0026),withMat(MAT.spoke,Object.assign({m:mm},nm))); } });
-  if(!OLD.cur().drumF){ const g=new THREE.RingGeometry(0.095,0.134,10,1); B.add(g,withMat(MAT.disc,Object.assign({m:Tm(FA.x,FA.y,-0.049,0,PI,0),ctl:7},nm))); }   /* the front brake disc's face (left, facing out) */
+  { const g=new THREE.RingGeometry(0.095,0.134,10,1); B.add(g,withMat(MAT.disc,Object.assign({m:Tm(FA.x,FA.y,-0.049,0,PI,0),ctl:7},nm))); }   /* the front brake disc's face (left, facing out) */
   B.mark('before-frame');
   /* frame and engine */
-  B.addM(beam(pick(sparOf(SPAR),[0,2,4,5,7,8]),0.030,4,1),withMat(MAT.frame));
+  B.addM(beam(pick(SPAR,[0,2,4,5,7,8]),0.030,4,1),withMat(MAT.frame));
   B.addM(sweep([v3(CRDL[0]),v3(CRDL[2]),v3(CRDL[4]),v3(CRDL[6])],0.016,3,{per:1}),withMat(MAT.frame,{ao:0.8}));
   B.add(blob(0.170,0.118,0.098,3,3,6),withMat(eraMat("caseM"),{m:Tm(0.012,0.468,0)}));
   B.add(new THREE.CircleGeometry(0.080,8),withMat(eraMat("cover"),{m:Tm(0.005,0.472,0.128),uv:"none"})); B.add(new THREE.CircleGeometry(0.070,8),withMat(eraMat("cover"),{m:Tm(0.060,0.480,-0.118,0,PI,0),uv:"none"}));
   B.add(new THREE.BoxGeometry(0.135,0.270,0.150),withMat(MAT.cyl,{m:Tm(0.094,0.680,0,0,0,-0.13)}));
-  if(!OLD.cur().air) B.addM(new THREE.BoxGeometry(0.030,0.240,0.090),withMat(MAT.rad,{m:Tm(0.300,0.785,0.102,0,0,-0.52),ao:0.7}));
+  B.addM(new THREE.BoxGeometry(0.030,0.240,0.090),withMat(MAT.rad,{m:Tm(0.300,0.785,0.102,0,0,-0.52),ao:0.7}));
   B.mark('before-seat');
   plastics(B,0);
   B.mark('before-fork');
   /* the inverted fork: fat outer tubes, the slim inner tubes, the guards in front; the clamps; the front fender high over the tyre */
   const zf=0.105;
-  if(eraFork()) forkFar(EK(),B); else [-1,1].forEach(sd=>{ B.add(rod(forkPt(FRK.UP0).setZ(sd*zf),forkPt(FRK.UP1).setZ(sd*zf),0.0275,0.0295,5,true),withMat(MAT.forkO));
+  [-1,1].forEach(sd=>{ B.add(rod(forkPt(FRK.UP0).setZ(sd*zf),forkPt(FRK.UP1).setZ(sd*zf),0.0275,0.0295,5,true),withMat(MAT.forkO));
     B.add(rod(forkPt(0).setZ(sd*zf),forkPt(FRK.UP0+0.02).setZ(sd*zf),0.0235,0.0235,3,true),withMat(MAT.upper));
     B.add(guardSheet(sd,zf,3,[0,1,4]),withMat(MAT.guard)); });
   B.add(blob(0.040,0.017,0.138,3.2,2,6),withMat(MAT.anod,{m:new THREE.Matrix4().compose(axisPt(FRK.HI).addScaledVector(NF,0.014),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,RAKE)),V(1,1,1))}));
   B.add(blob(0.046,0.022,0.142,3.2,2,6),withMat(MAT.anod,{m:new THREE.Matrix4().compose(axisPt(FRK.LO).addScaledVector(NF,0.012),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,RAKE)),V(1,1,1))}));
-  if(lowFender()) fenderLow(EK(),B,0,true); else { const fr=pick(FFND,[0,2,4,6,8,9]); B.add(sheet(fr.map(r=>fendTop(r,3)),[0,1,0]),withMat(MAT.guard)); B.add(sheet(pick(FFND,[0,3,6,9]).map((r,i)=>fendLow(r,3,i===3)),[0,-1,0]),withMat(MAT.guard,{ao:0.62})); }
+  { const fr=pick(FFND,[0,2,4,6,8,9]); B.add(sheet(fr.map(r=>fendTop(r,3)),[0,1,0]),withMat(MAT.guard)); B.add(sheet(pick(FFND,[0,3,6,9]).map((r,i)=>fendLow(r,3,i===3)),[0,-1,0]),withMat(MAT.guard,{ao:0.62})); }
   /* the bars: up and back to the grips; the pad */
   B.addM(sweep([V(0.310,1.178,0.0),V(0.304,1.190,0.110),V(0.246,1.2195,0.250),V(0.220,1.220,0.410)],0.0143,4,{per:1}),withMat(MAT.alu));
   B.addM(cyl(0.0190,0.0190,0.125,4),withMat(MAT.grip,{m:Tm(0.220,1.220,0.362,PI/2,0,0)}));
@@ -657,8 +653,7 @@ function farBuild(){
   B.add(plateFace(1,3,1),withMat(MAT.plateF,{m:PLATE_M,uv:"none"}));
   /* swingarm (two arms at the riding angle) and the shock */
   [-1,1].forEach(sd=>B.add(rod(V(PIVOT.x,PIVOT.y,sd*0.088),V(RA.x,RA.y,sd*0.088),0.036,0.026,4,true),withMat(MAT.swingA)));
-  if(!OLD.cur().twin) B.add(rod(BIKE.SHOCK_BOT.clone(),BIKE.SHOCK_TOP.clone(),0.034,0.034,4,true),withMat(MAT.spring));
-  farOld(EK(),B);   /* (the old seasons: round tank, twin shocks, the two-stroke's chamber: r3d-era.js) */
+  B.add(rod(BIKE.SHOCK_BOT.clone(),BIKE.SHOCK_TOP.clone(),0.034,0.034,4,true),withMat(MAT.spring));
   return B.geometry();
 }
 /* the spinning wheel's blur disc (milestone 2): two thin annuli (the two planes of spokes) from the hub to the rim at unit radius; r3d-bike.js scales them to the rim and draws them translucent */
@@ -681,11 +676,14 @@ export function buildBike(d,tv){
   if(CACHE[key]) return CACHE[key];
   TV=tv; try{ return (CACHE[key]=buildBikeParts(d)); } finally{ TV=false; }
 }
+/* the helpers and tables the older seasons' bikes are built with (r3d-era-bike.js) */
+const eraKit=()=>({THREE,V,Builder,withMat,Tm,fromAxis,sweep,loft,boxLoft,superSec,blob,cyl,rod,lathe,Zaxis,sheet,beam,across,seatRow,fendTop,fendLow,pick,pickv,tyreGeo,addKnobs,TYRE_F,TYRE_R,strip2,box3,orient,makeGeo,guardSheet,MAT,rec:K,BIKE,KICK,CTL,PLATE,BARS,FRK,HDR,SPAR,CRDL,axisPt,forkPt,UA,NF,RAKE,ARM,PIVOT,FA,RA,WR,shockNow:shockBuild});
 function buildBikeParts(d){
+  const era=eraBike(eraKit(),d,TV,OLD.cur().year); if(era) return era;   /* (an older season rides its own bike) */
   const o={body:bodyBuild(d),steer:steerBuild(d),fork:forkBuild(d),swing:swingBuild(d),shock:shockBuild(d),wheelF:wheelBuild(d,false),wheelR:wheelBuild(d,true)};
   return o;
 }
-export function buildFarBike(){ const k="far"+OLD.tag(); return CACHE[k]||(CACHE[k]=farBuild()); }   /* (one far bike per era: it was built once for whichever season came first) */
+export function buildFarBike(){ const k="far"+OLD.tag(); return CACHE[k]||(CACHE[k]=eraFar(eraKit(),OLD.cur().year)||farBuild()); }
 export function triCount(g){ return (g.index?g.index.count:g.attributes.position.count)/3; }
 export {Tm,rod,sweep as sweepTube,Zaxis,SHOCK_L,ARM};
 /* brief 116: the controls' pivots (CTL, brief 115: the levers and the throttle turn about them in the shader) were measured at the bars' old place: they move with the bars. (typeof: a build without brief 115 has no CTL) */

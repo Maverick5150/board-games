@@ -4,8 +4,7 @@
    suiteTex  - the glass of the suites: dark glass, every third box warm, never two neighbours alike (48 m per repeat);
    glowBake  - the sprite sheet of the lamps: a wide soft glow, a six-pointed star, a beam of haze (three tiles, 256 px each).
    Original art, no logo, no brand. Pure canvas drawing, nothing per frame. ES module. */
-import {clothWords,phonesUp} from "./r3d-era.js";
-let PHN=true;   /* (no phone held up on the wall before 2008: r3d-era.js) */
+import {clothWords,phonesUp} from "./r3d-era-looks.js";   /* (the words of the time on the wall, no phone held up before 2008) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {canvas,tex,rngf,getAniso,sstep} from "./r3d-util.js";
 const THREE=THREE_NS;
@@ -16,6 +15,7 @@ export const WALL={m:[1.1,1.0,1.1],px:[96,88,96],top:3.2,rep:23.5,panels:8,open:
 
 function say(x,txt,cx,cy,size,fill,maxW){ x.save(); x.font="900 "+size+"px "+FONT; const w=x.measureText(txt).width; if(maxW&&w>maxW) size=size*maxW/w; x.translate(cx,cy); x.transform(1,0,-0.18,1,0,0); x.font="900 "+size+"px "+FONT; x.textAlign="center"; x.textBaseline="middle"; x.fillStyle=fill; x.fillText(txt,0,0); x.restore(); }
 /* one person seen from the front behind a rail: a head, shoulders and chest in dull real clothes, a face lit a little; (cx, the rail's top y, h = how high the person is) */
+let PHN=true;
 function leaner(x,cx,top,h,R){
   const cloth=["#1c2230","#2a2524","#33383f","#4a2c2a","#26352f","#3b3a46","#1a1c22","#4d4a44","#2d3b55","#5a3a30"][(R()*10)|0], skin=["#7a5a48","#a07a62","#5a3f34","#c0987c","#8a6650"][(R()*5)|0];
   const sw=h*0.62, hr=h*0.15;
@@ -33,7 +33,7 @@ export function wallTex(lo,paintBoards,year){
   x.save(); x.translate(0,PH+P1); paintBoards(x,PH); x.restore();
   /* ---- the second row: dark cloths hung on the wall, 110-230 px each (1.2-2.6 m), half of them without a word ---- */
   x.save(); x.translate(0,PH); x.beginPath(); x.rect(0,0,W,P1); x.clip(); x.scale(sc,sc);
-  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=clothWords(year);   /* (the words of the time: r3d-era.js) */
+  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=clothWords(year);
   let wi=0; const splits=[[256],[128,128],[100,156],[156,100],[88,168],[168,88],[120,136],[136,120]];
   for(let pn=0;pn<8;pn++){ let px=pn*256; for(const w of splits[(pn*5+3)%8]){ const col=base[(R()*base.length)|0], g=x.createLinearGradient(0,0,0,88); g.addColorStop(0,col); g.addColorStop(1,"#0a0b10");
     x.fillStyle=g; x.fillRect(px,0,w-3,88);
@@ -49,7 +49,7 @@ export function wallTex(lo,paintBoards,year){
   for(let i=0;i<40;i++){ x.fillStyle="rgba(0,0,0,"+(0.1+R()*0.2)+")"; x.fillRect(R()*2048,R()*96,18+R()*60,1.5); }   /* seams and stains of the concrete */
   x.fillStyle="rgba(0,0,0,0.35)"; for(let b=0;b<2048;b+=128) x.fillRect(b,0,2,96);
   /* the people first (behind the tubes): on about 40 % of the length, in knots of two to four, each knot inside its panel */
-  for(let pn=0;pn<8;pn++){ if(pn===WALL.open) continue; let lx=pn*256+22+R()*30; for(let kn=0;kn<2;kn++){ if(R()>(kn?0.3:0.85)) break; const n=2+((R()*3)|0), sp=26+R()*8; if(lx+n*sp>pn*256+244) break; for(let k=0;k<n;k++){ const h=64+R()*18; leaner(x,lx+12+k*sp,30-R()*4,h,R); } lx+=n*sp+30+R()*20; } }
+  /* (the men behind the wall: out (eggs on coloured rectangles); the suites stay dark and empty until they get the crowd sheet's people) */
   /* the opening: black, a faint warm edge and two shapes inside (one whole panel, 2.9 m) */
   { const ox=WALL.open*256, ow=256; x.fillStyle="#020203"; x.fillRect(ox,0,ow,96); x.fillStyle="rgba(255,190,120,0.10)"; x.fillRect(ox,0,3,96); x.fillRect(ox+ow-3,0,3,96); x.fillStyle="#090a0e"; x.fillRect(ox,0,ow,10);
     x.fillStyle="rgba(255,200,130,0.14)"; x.beginPath(); x.ellipse(ox+ow*0.5,86,ow*0.32,9,0,0,7); x.fill(); x.fillStyle="#0e1014"; x.fillRect(ox+ow*0.3,48,10,48); x.fillRect(ox+ow*0.62,52,10,44); }

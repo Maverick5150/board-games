@@ -1,88 +1,64 @@
-/* MOTOCROSS WAR 3D - THE LOOKS OF A YEAR (owner: era looks). What a season's picture wears that the old-days table (r3d-olddays.js, era(year)) does not carry itself:
-     1. THE PLATES (plateCol, redOf): the class colours of the time. AMA rules: the Open / 500 cc class rode yellow plates with black numerals (outdoors 1974 to 1993, its last year), the
-        250 cc and today's premier class white with black; the red plate is a thing of 2000 and later: before that nobody wore one. 2000-2006 supercross gave it to the reigning champion
-        (the number 1), the outdoor series to the points leader; 2007-2011 both series gave it to the champion; from 2012 the points leader wears it in both (game.js shows the same years).
-     2. TWO-STROKES AND FOUR-STROKES (twoOf, ERA_VS): every bike a two-stroke until 2001, half the field in 2002-2003 (the same riders whose engines the sound plays as two-strokes:
-        mxsound.js twoOf), four-strokes from 2004. The expansion chamber is built into every bike of those years (r3d-olddays.js dressPipe, part mark ctl 8); the bike's vertex shader
-        folds it away on a four-stroke (one bit per bike in the colour uniform: no extra draw call, no extra part).
-     3. THE OLD FORK (fork, forkSteer, forkSlide, forkFar): right-way-up forks until 1988 (the first upside-down forks on production bikes came in 1989): thin chrome stanchions held by the
-        clamps, fat natural-alloy sliders that carry the axle and slide up them, no plastic guards; the low front fender on the sliders over the tyre until 1976 (fenderLow); no caliper with a drum.
-     4. THE FRAME (sparOf): round steel tubes before 1990, oval steel through 1996, the beam of today after.
-     5. THE FAR BIKE (farOld): the same facts in the few triangles of the far bike (it is most of the field on the TV): round tank, twin shocks, the chamber.
-   Pure data, small builders that take THREE and the model's helpers from their caller (K), as r3d-olddays.js does. Nothing here touches the race model: saved races ride as before. */
-import {OLD,dressTank} from "./r3d-olddays.js";
-import {lin} from "./r3d-util.js";
+/* MOTOCROSS WAR 3D - THE PERIODS: what tells the year at a glance. One small table for the whole package "the old years look like their time": which period a season belongs to and what a maker's bikes looked like in that year.
+   period(year): 0 = 1974 to 1979, 1 = 1980 to 1985, 2 = 1986 to 1991, 3 = 1992 to 1999, 4 = 2000 to 2009, 5 = 2010 to 2019, 6 = 2020 and later (today: nothing in this package may change a picture of period 6).
+   dressList(list, year): the riders of a race (r3d-riders.js createRiders) with the colours of their maker in THAT year (the yellow Yamahas of the seventies, white from 1985, blue from 1996) and the small things a maker chose: the frame's paint, the
+   seat's cover, rims, engine, fenders of another colour than the tank, which of the four printed designs. View only: the race model never sees any of it; the riders' names, numbers and makes stay what they are.
+   SOURCES: photographs and catalogues of those years as a fan remembers them; where a maker changed something in the middle of a season the next season carries it. No maker's mark, no sponsor. No THREE import here. */
+export function period(year){ const y=year|0; return y<=0||y>=2020?6:y>=2010?5:y>=2000?4:y>=1992?3:y>=1986?2:y>=1980?1:0; }
+export const PERIODS=["1974-79","1980-85","1986-91","1992-99","2000-09","2010-19","2020-"];
 
-let Y=0, MXS=false;
-/* the race on the screen (race3d.js setRace): its year and series */
-export function eraRace(o){ Y=(o&&o.year)|0; MXS=/^mx/i.test(String(o&&o.series||"")); }
-const yr=()=>Y||OLD.cur().year||0;
+/* THE PALETTE of the small parts (an index of four bits a part, r3d-bike.js; 0 = the team's own colour, 4 = gold; for a fender 4 = the accent colour) */
+export const PAL=["#ffffff","#17181c","#e4e1d8","#a4a8af","#b98a2f","#b01a19","#1d4aa0","#3f9433","#e6b50d","#d4601b","#5d6066","#c4c8ce","#5b2c8f","#17868d","#cf2f7c","#7a4a26"];
+const P={team:0,black:1,white:2,alloy:3,gold:4,red:5,blue:6,green:7,yellow:8,orange:9,grey:10,chrome:11,purple:12,teal:13,pink:14,tan:15};
 
-/* ---------------- 1. THE PLATES ---------------- */
-const YELLOW={bg:"#d2a91c",fg:"#141416"};   /* (toned as the white plate is: #c8c4ba, no glow on the TV) */
-export function plateCol(){ const y=yr(); return MXS&&y>=1974&&y<=1993?YELLOW:null; }
-export function redOf(red,one){ const y=yr(); if(!y||y>=2012) return !!red; if(y<2000) return false; if(MXS&&y<=2006) return !!red; return !!one; }
-export const isOne=R=>parseInt(R&&R.num,10)===1;
+/* the makes by their colour on today's boxes (art.js MK: the picture gets a colour, not a name) */
+const MAKE={"#d62828":"Honda","#1f4fc4":"Yamaha","#57b947":"Kawasaki","#f2cf1d":"Suzuki","#ff7a1a":"KTM","#f2f4f8":"Husqvarna","#a8101c":"GasGas","#e6dcc0":"Maico","#7d1f1f":"CZ","#a8adb5":"Bultaco","#26292e":"Can-Am","#c3102a":"Beta","#ef7d22":"Penton",
+  "#1b1b1e":"Triumph","#121214":"Harley","#c8101e":"Ducati","#2c5d9c":"ATK","#d9262e":"Montesa","#8cc63f":"Cannondale","#1f6f5c":"Greeves","#3a3a44":"","#b01c2e":"Cagiva","#55555f":"Islo","#222226":"AJS","#6b6f7a":""};
+export const makeOf=hex=>MAKE[String(hex||"").toLowerCase()]||"";
 
-/* ---------------- 2. TWO-STROKES ---------------- */
-export function twoP(){ const y=yr(); return y>0?(y<=2001?1:y<=2003?0.5:0):0; }
-export function twoOf(i){ const P=twoP(); return P>=1?1:((((i*0.7548776662+0.2)%1)<P)?1:0); }
-export const PIPE_CTL=8;
-/* (the bike's vertex shader: bkCt = the part's mark, the bike's colour uniform w carries 256 for a two-stroke) */
-export const ERA_VS="\nif(bkCt>7.5&&bkCt<8.5&&uBkC[int(instanceColor.r)].w<255.5) transformed=vec3(0.0);";
+/* from this year on: [year, the plastics, the second colour, frame, seat, rims, engine, fenders, printed design (0 a band, 1 blocks, 2 stripes, 3 a wedge)] */
+const T={
+  Honda:[[0,"#c0201b","#e9e4d6",P.alloy,P.black,P.alloy,P.alloy,0,2],[1978,"#c81d1a","#ece8dc",P.red,P.black,P.alloy,P.alloy,0,3],[1981,"#cc1d1b","#f0ede4",P.red,P.black,P.gold,P.black,0,3],[1984,"#cf1f1d","#ece9e2",P.red,P.blue,P.gold,P.black,0,3],[1986,"#d2201e","#eceae4",P.red,P.blue,P.alloy,P.black,0,3],
+    [1992,"#d8231f","#6a34a0",P.red,P.purple,P.alloy,P.alloy,0,2],[1995,"#d2211f","#efece6",P.red,P.black,P.alloy,P.alloy,0,0],[1997,"#d2211f","#f0eee8",P.alloy,P.black,P.alloy,P.alloy,0,0],[2000,"#d42422","#f2f0ea",P.alloy,P.black,P.alloy,P.alloy,0,0],[2010,"#d62828","#f2f2f6",P.alloy,P.black,P.black,P.alloy,0,0]],
+  Yamaha:[[0,"#e7e3d8","#b81f1b",P.black,P.black,P.alloy,P.alloy,0,2],[1975,"#eeb008","#16171a",P.black,P.black,P.alloy,P.alloy,0,1],[1978,"#f0b207","#16171a",P.black,P.black,P.gold,P.alloy,0,1],[1980,"#f1b408","#17181b",P.black,P.black,P.gold,P.black,0,1],[1985,"#e9e7df","#c41f1c",P.red,P.red,P.gold,P.black,0,1],
+    [1989,"#ebe9e2","#c9201e",P.alloy,P.red,P.alloy,P.black,0,2],[1992,"#edebe5","#c22f84",P.alloy,P.purple,P.alloy,P.alloy,0,2],[1996,"#2350b4","#eceaf0",P.alloy,P.black,P.alloy,P.alloy,0,1],[2000,"#1f4fc4","#f0f0f4",P.alloy,P.black,P.blue,P.alloy,0,1],[2010,"#1f4fc4","#f2f2f6",P.alloy,P.black,P.black,P.alloy,0,1]],
+  Suzuki:[[0,"#efc215","#1b2b5c",P.black,P.black,P.alloy,P.alloy,0,2],[1978,"#f1c514","#17181b",P.black,P.black,P.alloy,P.black,0,2],[1981,"#f2ca17","#20489c",P.blue,P.black,P.gold,P.black,0,2],[1984,"#f3cd18","#2150ac",P.white,P.blue,P.gold,P.black,0,2],[1988,"#f4d01a","#2455b4",P.white,P.blue,P.alloy,P.black,0,2],
+    [1992,"#f4d41b","#5a35a4",P.blue,P.blue,P.alloy,P.alloy,0,3],[1996,"#f3d01c","#1d1e22",P.black,P.blue,P.alloy,P.alloy,0,3],[2000,"#f3cf1c","#1b1c20",P.black,P.black,P.alloy,P.alloy,0,3],[2010,"#f2cf1d","#16161c",P.alloy,P.black,P.black,P.alloy,0,3]],
+  Kawasaki:[[0,"#4fa53a","#ece8dc",P.black,P.black,P.alloy,P.black,0,0],[1980,"#50ab3b","#ece9de",P.green,P.black,P.alloy,P.black,0,0],[1985,"#52b03d","#ebe9e2",P.green,P.blue,P.alloy,P.black,0,3],[1989,"#54b43f","#2246a4",P.black,P.blue,P.alloy,P.alloy,0,3],[1992,"#56b841","#5c2e96",P.black,P.purple,P.alloy,P.alloy,0,1],
+    [1996,"#56b843","#17181c",P.black,P.black,P.alloy,P.alloy,0,3],[2000,"#57b945","#17181c",P.black,P.black,P.alloy,P.alloy,0,3],[2010,"#57b947","#16161c",P.alloy,P.black,P.black,P.alloy,0,3]],
+  KTM:[[0,"#c4431c","#ece7da",P.black,P.black,P.alloy,P.alloy,2,2],[1980,"#bf231d","#ece9de",P.black,P.black,P.gold,P.alloy,2,2],[1984,"#e8e6de","#bb231f",P.blue,P.blue,P.alloy,P.alloy,0,2],[1989,"#ebe9e2","#7a2f8e",P.white,P.purple,P.alloy,P.alloy,0,1],[1996,"#ea6a16","#4a2a86",P.black,P.purple,P.alloy,P.alloy,0,3],
+    [1999,"#ee6f17","#1a1b1f",P.black,P.black,P.alloy,P.alloy,0,3],[2006,"#f27318","#1a1b1f",P.orange,P.black,P.black,P.alloy,0,3],[2010,"#ff7a1a","#16161c",P.orange,P.black,P.black,P.alloy,0,3]],
+  Husqvarna:[[0,"#a71f1b","#c4c7cc",P.alloy,P.black,P.alloy,P.alloy,2,0],[1979,"#b5211d","#ece8dc",P.black,P.black,P.alloy,P.alloy,2,0],[1983,"#e9e6dc","#1f4a9c",P.alloy,P.blue,P.gold,P.alloy,0,2],[1992,"#eae8e0","#1f4aa2",P.black,P.blue,P.alloy,P.alloy,0,2],[2000,"#eceae4","#c8242a",P.black,P.black,P.alloy,P.alloy,0,2],[2014,"#f2f4f8","#183a8c",P.blue,P.black,P.black,P.alloy,0,2]],
+  Maico:[[0,"#dfc774","#1d1e22",P.black,P.black,P.alloy,P.alloy,2,2],[1977,"#b3241c","#ece6d6",P.black,P.black,P.alloy,P.alloy,2,0],[1980,"#bd241c","#efe9da",P.black,P.black,P.gold,P.alloy,0,0]],
+  CZ:[[0,"#9b211c","#d2cbb4",P.black,P.black,P.alloy,P.alloy,3,0]],
+  Bultaco:[[0,"#b2301c","#dcd7c8",P.black,P.black,P.alloy,P.alloy,3,0],[1976,"#274f96","#e6e2d6",P.black,P.black,P.alloy,P.alloy,2,0]],
+  Montesa:[[0,"#b9211c","#e6e2d6",P.black,P.black,P.alloy,P.alloy,3,2]],
+  "Can-Am":[[0,"#1b1c20","#e6b80f",P.black,P.black,P.alloy,P.black,4,2],[1980,"#d9601c","#1b1c20",P.black,P.black,P.alloy,P.black,1,2]],
+  Penton:[[0,"#cf5f1c","#ece6d6",P.black,P.black,P.alloy,P.alloy,1,0]],
+  Harley:[[0,"#1a1a1d","#d9661c",P.black,P.black,P.alloy,P.alloy,4,2]],
+  ATK:[[0,"#e8e6de","#2c5d9c",P.blue,P.blue,P.alloy,P.alloy,0,2]],
+  Cagiva:[[0,"#b81f24","#ece9de",P.black,P.black,P.alloy,P.alloy,0,2]],
+  Cannondale:[[0,"#1f57b4","#e8c21a",P.alloy,P.black,P.black,P.alloy,0,2]],
+  Greeves:[[0,"#2a5e9c","#d9d4c4",P.blue,P.black,P.alloy,P.alloy,3,0]], AJS:[[0,"#1d1e22","#c9a24a",P.black,P.black,P.alloy,P.alloy,3,2]], Triumph:[[0,"#1d1e22","#d8d4c8",P.black,P.black,P.alloy,P.alloy,3,2]], Ducati:[[0,"#b91f1c","#e6e2d6",P.black,P.black,P.alloy,P.alloy,2,0]], Islo:[[0,"#d1a21c","#1d1e22",P.black,P.black,P.alloy,P.alloy,3,2]]
+};
+/* a bike whose maker no source gives: a plain tank in one of the quiet colours a private rider's bike had, by his name */
+const PLAIN=[["#d9d3c2","#1d1e22"],["#1f3f77","#d8d4c8"],["#23252a","#cfcabc"],["#8f2620","#ddd7c6"],["#b8bcc2","#1d1e22"]];
+const hash=s=>{ let h=2166136261; s=String(s||""); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; return h>>>0; };
 
-/* ---------------- 3. THE OLD FORK ---------------- */
-const KM=(hex,mt,rg,ao)=>({c:lin(hex),mt:mt,rg:rg,tint:0,ao:ao==null?1:ao,kind:0});
-const CHROME=KM("#d4d7dc",0.96,0.12), ALLOY=KM("#a9acb1",0.82,0.44), CAPM=KM("#8f9298",0.88,0.30);
-/* null = the inverted fork of today; else the stanchion's and the slider's radius (m), the slider's top (m up the fork from the axle) */
-export function fork(){ const E=OLD.cur(); if(!E.cfork) return null; return E.year<=1979?{rs:0.0180,rl:0.0255,top:0.33}:{rs:0.0200,rl:0.0275,top:0.34}; }
-export function lowFender(){ return !!OLD.cur().lowF; }
-const seg=(d,TV)=>d>=2?14:d===1&&!TV?8:6;
-/* the steer group: the stanchions from inside the slider (s 0.20) through both clamps, their caps, the bottom clamp's grip */
-export function forkSteer(K,B,d,TV){ const F=fork(), {rod,withMat,forkPt,FRK}=K, sg=seg(d,TV), zf=0.105;
-  for(const sd of [-1,1]){ const z=sd*zf;
-    B.add(rod(forkPt(0.20).setZ(z),forkPt(FRK.UP1).setZ(z),F.rs,F.rs,sg,d<2),withMat(CHROME,{ao:1}));
-    if(d>=1) B.add(rod(forkPt(FRK.UP1-0.004).setZ(z),forkPt(FRK.UP1+0.014).setZ(z),F.rs+0.0025,F.rs+0.0015,sg),withMat(CAPM,{ao:0.9}));
-    if(d>=2) B.add(rod(forkPt(FRK.LO-0.020).setZ(z),forkPt(FRK.LO+0.022).setZ(z),F.rs+0.011,F.rs+0.011,sg),withMat(K.MAT.anod,{ao:0.9})); }
+/* what the bike of this maker looked like in this year: {c, a, frame, seat, rim, eng, fend, sty} or null (today) */
+export function bikeLook(hex,year,name){
+  const p=period(year); if(p>=6) return null; const m=makeOf(hex); let t=T[m], r;
+  if(!t){ if(m) return {make:m,c:hex,a:null,frame:P.black,seat:P.black,rim:p<5?P.alloy:P.black,eng:P.alloy,fend:0,sty:hash(m)%4};
+    const q=PLAIN[hash(name+"|pl")%PLAIN.length]; return {make:"",c:p<4?q[0]:hex,a:p<4?q[1]:null,frame:p<4?P.black:P.alloy,seat:P.black,rim:p<5?P.alloy:P.black,eng:P.alloy,fend:p<1?2:0,sty:hash(name)%4}; }
+  r=t[0]; for(const q of t) if(year>=q[0]) r=q;
+  return {make:m,c:r[1],a:r[2],frame:r[3],seat:r[4],rim:r[5],eng:r[6],fend:r[7],sty:r[8],mono:m==="Yamaha"&&year>=1975};   /* (mono: one shock hidden under the tank while everybody else still had two) */
 }
-/* the fork group (one leg, sd = side): the slider, a little fatter at the axle, and the dust wiper at its top */
-export function forkSlide(K,B,d,TV,sd,zf){ const F=fork(), {rod,withMat,forkPt}=K, sg=seg(d,TV), z=sd*zf;
-  B.add(rod(forkPt(-0.035).setZ(z),forkPt(F.top).setZ(z),F.rl*1.07,F.rl,sg,false),withMat(ALLOY,{ao:0.95}));
-  if(d>=1) B.add(rod(forkPt(F.top-0.004).setZ(z),forkPt(F.top+0.020).setZ(z),F.rs+0.0065,F.rs+0.0035,sg),withMat(K.MAT.black,{ao:0.85}));
+/* the race's riders in the colours of their year; today's races get their own list back, untouched. base = the colour of today's boxes (the maker's sign for everybody who asks by colour), mk = the maker */
+export function dressList(list,year){
+  if(period(year)>=6||!list) return list;
+  return list.map(R=>{ const L=bikeLook(R.color,year,R.name||R.num); return L?Object.assign({},R,{base:R.color,mk:L.make,color:L.c,accent:L.a||R.accent,look:L}):R; });
 }
-/* the low front fender (to 1976): a band in the team colour 4 cm over the tyre, from 45 degrees in front of the top to the axle's height behind, riding with the wheel; an outer face, an inner
-   one and a lip turned down on each side (what the eye reads as a fender from the side) */
-export function fenderLow(K,B,d,TV){ const {THREE,withMat,MAT,FA,WR}=K, n=d>=2?16:d===1&&!TV?10:6, r=WR+0.040, hw=0.064, lip=0.024, t0=2.15, tl=2.40;
-  const flip=g=>{ const ix=g.index.array; for(let i=0;i<ix.length;i+=3){ const a=ix[i+1]; ix[i+1]=ix[i+2]; ix[i+2]=a; } const N=g.attributes.normal.array; for(let i=0;i<N.length;i++) N[i]=-N[i]; return g; };
-  for(const inner of [false,true]){ const g=new THREE.CylinderGeometry(r-(inner?0.003:0),r-(inner?0.003:0),hw*2,n,1,true,t0,tl); g.rotateX(Math.PI/2); g.translate(FA.x,FA.y,0); if(inner) flip(g);
-    B.add(g,withMat(MAT.guard,{ao:inner?0.62:1})); }
-  if(d>=1||!TV) for(const sd of [-1,1]){ const g=new THREE.RingGeometry(r-lip,r,n,1,t0-Math.PI/2,tl); if(sd<0) flip(g); g.translate(FA.x,FA.y,sd*hw); B.add(g,withMat(MAT.guard,{ao:0.85})); }
-}
-/* the far bike's fork: chrome stanchions, alloy sliders (no guards) */
-export function forkFar(K,B){ const F=fork(), {rod,withMat,forkPt,FRK}=K, zf=0.105;
-  for(const sd of [-1,1]){ const z=sd*zf; B.add(rod(forkPt(F.top-0.02).setZ(z),forkPt(FRK.UP1).setZ(z),F.rs,F.rs,4,true),withMat(CHROME)); B.add(rod(forkPt(-0.02).setZ(z),forkPt(F.top).setZ(z),F.rl*1.05,F.rl,4,true),withMat(ALLOY)); }
-}
+/* the small parts' colours as one number (engine and fenders: the first eight of the palette) for the bike's shader (r3d-bike.js colorBike): frame, seat, rims, engine, fenders above the ten bits it already carries */
+export const packLook=(L,frame)=>L?64*((frame==null?L.frame:frame)&15)+1024*((L.seat&15)+16*(L.rim&15)+256*(L.eng&7)+2048*(L.fend&7)):0;
 
-/* ---------------- 4. THE FRAME ---------------- */
-/* the spar rows [x, y, z, height]: round tubes of 34 mm before 1990, oval steel (0.7 of the beam) through 1996 */
-export function sparOf(S){ const t=OLD.cur().tube; if(!t) return S; return S.map(r=>[r[0],r[1],r[2],t===2?0.034:r[3]*0.7]); }
-export function thinFrame(){ return !!OLD.cur().tube; }
-
-/* ---------------- 5. THE FAR BIKE ---------------- */
-export function farOld(K,B){ const E=OLD.cur(), {V,rod,withMat,MAT,sweep,BIKE}=K;
-  if(E.roundTank) dressTank(K,B,0,true);
-  if(E.twin) for(const z of [-0.165,0.165]) B.add(rod(BIKE.SHOCK_BOT.clone().setZ(z),BIKE.SHOCK_TOP.clone().setZ(z),0.022,0.022,4,true),withMat(MAT.steel));
-  if(E.pipe&&K.HDR){ const H=[0,2,4,6,9].map(k=>K.HDR[k]).filter(Boolean).map(p=>V(p[0],p[1],p[2]+0.012)), rad=t=>0.0185+0.036*Math.pow(Math.sin(Math.PI*Math.min(1,Math.max(0,(t-0.08)/0.78))),1.2);
-    B.add(sweep(H,rad,4,{per:1,caps:false}),withMat(MAT.exh,{ctl:PIPE_CTL})); }
-}
-
-/* ---------------- 6. THE WORDS ON THE WALL ---------------- */
-/* the cloths hung on the stadium wall (r3d-stadium-bake.js wallTex): no slang before its time ("full send" is of the 2010s), never a war word */
-export function clothWords(year){ const y=year|0; return y&&y<2012?["FLAT OUT","BIG AIR","HOLESHOT","WHOOPS","SUPERCROSS","MAIN EVENT","RACE DAY","PITS"]:["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","SUPERCROSS","FLAT OUT","RACE DAY","MAIN EVENT"]; }
-
-/* ---------------- 7. THE SILENCER ---------------- */
-/* the two-stroke's small silencer of the old seasons (the model's MUF: its across scale and its length): slim and short in the seventies, slimmer than today's through the nineties */
-export function mufScale(M){ if(M.SX0==null){ M.SX0=M.SX; M.SZ0=M.SZ; M.L0=M.L; } const E=OLD.cur(), k=E.old?(E.year<=1981?0.72:0.85):1;
-  M.SX=M.SX0*k; M.SZ=M.SZ0*k; M.L=M.L0*(E.old&&E.year<=1981?0.80:1); }
-/* phones held up in the crowd: from 2008 (r3d-people.js says the same for the stands) */
-export const phonesUp=year=>!(year>0)||year>=2008;
+/* the plates' colours of the class (the background and the figures): the open class outdoors ran yellow plates with black figures until it ended in 1993, the 250s white with black */
+export function plateOf(year,outdoor){ const p=period(year); if(p>=6) return null; return outdoor&&(year|0)<=1993?{bg:"#dca70c",fg:"#141418"}:p<=1?{bg:"#d3cebf",fg:"#17171b"}:{bg:"#cbc8bf",fg:"#121216"}; }
