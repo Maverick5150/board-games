@@ -226,7 +226,7 @@ function bikeMaterial(lo,D,U,year){
       sh.uniforms.uLensRim=LENS.rim; fs="uniform float uLensRim;\n"+fs.replace("#include <emissivemap_fragment>",["#include <emissivemap_fragment>"+RIM_FS,   /* (number 30 C: the rim of floodlight; A: the mirror of metal and plastic) */
         "{ vec3 bkV=normalize(vViewPosition); float bkNv=clamp(dot(normal,bkV),0.0,1.0), bkFr=1.0-bkNv; bkFr*=bkFr*bkFr; float bkDry=1.0-mudK;",
         "#if NUM_DIR_LIGHTS > 0",
-        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0); totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,130.0)*0.26+pow(bkNh,20.0)*0.060)+vMat.x*pow(bkNh,38.0)*0.26));",
+        " vec3 bkH=normalize(directionalLights[0].direction+bkV); float bkNh=max(dot(normal,bkH),0.0); totalEmissiveRadiance+=directionalLights[0].color*(bkDry*(bkPl*(pow(bkNh,160.0)*0.46+pow(bkNh,20.0)*0.060)+vMat.x*pow(bkNh,38.0)*0.26));",
         "#endif",
         /* number 30: what the plastics and the metal mirror, without a texture: dark dirt below, a bright band of lights at the horizon, a dim sky (metal shows it whole, plastic at its edges) */
         " vec3 bkRf=reflect(-bkV,normal); float bkUp=dot(bkRf,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); vec3 bkEn=mix(vec3(0.050,0.032,0.019),vec3(0.060,0.072,0.100),smoothstep(-0.06,0.10,bkUp))+vec3(0.62,0.58,0.50)*smoothstep(0.02,0.14,bkUp)*(1.0-smoothstep(0.20,0.46,bkUp));",
