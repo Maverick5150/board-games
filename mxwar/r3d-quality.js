@@ -88,10 +88,10 @@ export const TIERS={
     fx:{particles:520,scale:1},
     crowd:{detail:1,anim:true},
     scenery:{trees:1,terrain:1},
-    riders:{full:12,mid:10,near:30,far:80},riderHi:6,bikeLod:[8,18],bikeHi:3,dirtTier:"hi",replay:true,
+    riders:{full:12,mid:10,near:30,far:80},riderHi:5,bikeLod:[6,14],bikeHi:3,dirtTier:"hi",replay:true,
     stadium:{twinkle:true,roofBanks:18,heroSigns:22,shaftI:0.065},   /* (twinkle: the phone flashes of a crowd that does not move; an animated crowd has its own) */
     tex:{max:1024,aniso:8,budgetMB:96},
-    pieces:{soft:true,casters:true,crumbs:0.6,blades:0.6,mb:false,shafts:true,puddles:false,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
+    pieces:{soft:true,casters:true,crumbs:0.45,blades:0.6,mb:false,shafts:true,puddles:false,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
     budget:{calls:90,tris:350000,geoMB:16}},
   ultra:{id:"ultra",rank:3,label:"ULTRA",aliases:["max"],fps:60,fpsTV:60,lo:false,msaa:false,
     note:"big GPUs: 2048 soft shadows, 900 particles, every rider detailed, 2x pixel ratio, 1920 wide on a TV",
