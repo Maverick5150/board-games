@@ -74,7 +74,7 @@ export function createInterview(env){
     { const mm=new THREE.MeshLambertMaterial({color:0x0c0c0e}), g=new THREE.Group(), h=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.026,0.13),mm), c=new THREE.Mesh(new THREE.BoxGeometry(0.064,0.064,0.064),mm); h.position.z=0.065; c.position.z=0.155; g.add(h); g.add(c); g.visible=false; scene.add(g); mic=g; own.push(h.geometry,c.geometry,mm); }
     const rnd=build(sp);
     /* the rider: standing, facing the reporter who stands a step towards the lens and to the screen's left (b < 0 with camSide) */
-    M=createMan(gyF,h0%97); const rp=wp(0.50,0.52); M.x=anchor.x; M.z=anchor.z; M.h=Math.atan2(rp[1]-anchor.z,rp[0]-anchor.x); if(setup===7){ M.h=Math.atan2(RR[1]*camSide,RR[0]*camSide); } M.lean=0.5; M.crouch=0.10; M.breath=1; M.look=0; M.hand[0].w=M.hand[1].w=9; I.J=M.J; M.step(0.016,0);
+    M=createMan(gyF,h0%97); const rp=wp(0.50,0.52); M.x=anchor.x; M.z=anchor.z; M.h=Math.atan2(rp[1]-anchor.z,rp[0]-anchor.x); if(setup===7){ M.h=Math.atan2(RR[1]*camSide,RR[0]*camSide); } M.lean=0.04; M.crouch=0; M.breath=1; M.look=0; M.hand[0].w=M.hand[1].w=9; I.J=M.J; M.step(0.016,0);
     /* the bike: standing on its stand behind him, or beside */
     const bp=wp(-1.25,0.95); I.bx=bp[0]; I.bz=bp[1]; I.bh=Math.atan2(RR[1]*camSide,RR[0]*camSide)+0.25*(h0&2?1:-1); I.bike=true; mat16(I.bikeM,I.bx,gyF(I.bx,I.bz)+0.02,I.bz,I.bh,0.2);
     /* the reporter: seen only as a forearm, a hand and a plain black microphone at the edge of the close shot (a second rider-model body of the game, posed from joints: sleeve, wrist, glove), and in the wide and the reaction shot as one of the game's own men (r3d-crew-body.js) */
@@ -82,7 +82,7 @@ export function createInterview(env){
     repC=null;   /* (the lead, 2026-12-27: no figure of my own; the woman reporter comes from a file and is set with I.reporterObj) */
     if(sp.rep&&sp.rep.i!=null){ const m=createMan(gyF,(h0>>5)%83); m.x=rr[0]; m.z=rr[1]; m.h=rh; m.breath=0.3; m.lean=0.18; m.step(0.016,0); const bm=new Float64Array(16); mat16(bm,rr[0],-600,rr[1],0,0); RP={i:sp.rep.i,m:m,J:m.J,bikeM:bm,bx:rr[0],bz:rr[1],bh:0}; } else RP=null;
     /* a mechanic of his team: behind him, 4 m or more from the lens, watching */
-    const mp=wp(-2.0,-1.15), mh=(sp.cap!=null?sp.cap:0x3366aa); MECH=CR.add({x:mp[0],y:gyF(mp[0],mp[1]),z:mp[1],th:Math.atan2(anchor.z-mp[1],anchor.x-mp[0])+0.5,c:lin(mh),lk:dress("team",rng(h0^91),LKS.slice(-4)),b:(h0>>2)&3,jk:1,wt:-0.5,ph:(h0%11)/3,aP:0.85,aA:-0.05,aE:2.1,bP:0.85,bA:-0.05,bE:2.1,aT:0.9,bT:0.9});
+    const mp=wp(-2.0,-1.15), mh=(sp.cap!=null?sp.cap:0x3366aa); MECH=CR.add({x:mp[0],y:gyF(mp[0],mp[1]),z:mp[1],th:Math.atan2(anchor.z-mp[1],anchor.x-mp[0])+0.5,c:lin(mh),lk:dress("team",rng(h0^91),LKS.slice(-4)),b:(h0>>2)&3,jk:1,wt:-0.5,ph:(h0%11)/3,aP:0.06,aA:0.10,aE:0.32,bP:0.14,bA:0.08,bE:0.22});   /* (the tester: arms hang; the fold read as an X of two sticks) */
     /* two crew who walk by behind him, back and forth */
     WALK=[]; for(let k=0;k<2;k++){ const a0=-3.8-k*1.8, p=CR.add({c:lin(JACKETS[(h0>>(k+3))%JACKETS.length]),lk:dress(k?"crew":"post",rng(h0^(k+5)),LKS.slice(-4)),b:(h0>>(k+1))&3,jk:k?0:1,ph:k*2.1}); WALK.push({p:p,a:a0,dir:k?-1:1,ph:k*2.1,sp:0.9+0.15*k}); }
     /* the bottle in his hand (drinking) */
@@ -122,9 +122,9 @@ export function createInterview(env){
     if(G==="jump"||G==="shrug"||G==="chest"){ g0=[lerp(HIP[0][0],tl[0],e), lerp(HIP[0][1],tl[1],e), lerp(HIP[0][2],tl[2],e)]; }
     /* while the reporter asks: he listens, hands low, one on the hip, a nod now and then; when he has finished a thought he looks back at the track */
     const lst=I.ask>0.3; if(lst){ g0=HIP[0]; g1=[0.03,0.25,-0.50]; lean=0.012; look=0.0; if(t-nodT>4.2&&I.ask>0.8){ nodT=t; } const nu=(t-nodT)/1.1; if(nu>=0&&nu<1) pitch=0.12*Math.sin(nu*PI*2); }
-    /* the first seconds: he has just raced, bent over, hands on his knees, then he straightens up and the breath calms down */
+    /* the first seconds: he has just raced, his chest still heaves, then the breath calms down (the tester: no bending over: hands on his knees read as a squat on a bike that is not there) */
     const heave=1-sst(1.6,4.6,t), br=lerp(0.28,1,heave*0.9+0.1)*(1-0.35*sst(8,30,t));
-    M.breath=br; const bent=1-sst(2.0,3.8,t); lean+=0.62*bent; cr=0.12*bent; if(bent>0.02){ g0=[lerp(g0[0],0.26,bent),lerp(g0[1],-0.19,bent),lerp(g0[2],-0.62,bent)]; g1=[lerp(g1[0],0.26,bent),lerp(g1[1],0.19,bent),lerp(g1[2],-0.62,bent)]; }
+    M.breath=br; const bent=0; lean+=0.62*bent; cr=0.12*bent; if(bent>0.02){ g0=[lerp(g0[0],0.26,bent),lerp(g0[1],-0.19,bent),lerp(g0[2],-0.62,bent)]; g1=[lerp(g1[0],0.26,bent),lerp(g1[1],0.19,bent),lerp(g1[2],-0.62,bent)]; }
     const sp=lst?0:1, wh=G?(10+4*e):7;
     M.lean+=((lean+0.0)-M.lean)*Math.min(1,dt*(bent>0.02?3:5)); M.crouch+=(cr-M.crouch)*Math.min(1,dt*6); M.twist+=(twist-M.twist)*Math.min(1,dt*5);
     /* his head: at the reporter while he is asked, at the lens a little when he is glad, away to the track on a look */
@@ -161,10 +161,10 @@ export function createInterview(env){
         else if(LD&&LD.root){ const g2=I.lastGo, hh=LD.hand&&LD.hand.getWorldPosition?LD.hand.getWorldPosition(_v3):null, ox=hh?hh.x:repS.x+ch*0.30-sh*0.18, oy=hh?hh.y:ry+1.22, oz=hh?hh.z:repS.z+sh*0.30+ch*0.18;
           hxw=lerp(ox,mxw-ch*0.14,g2); hyw=lerp(oy,myw-0.03,g2); hzw=lerp(oz,mzw-sh*0.14,g2); dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
         else on=false; mic.visible=on; if(on){ mic.position.set(hxw+dX*0.01,hyw+dY*0.01+0.01,hzw+dZ*0.01); mic.lookAt(hxw+dX,hyw+dY+0.01,hzw+dZ); } } }
-    /* the mechanic watches him, arms folded; the crew walk by; the fans wave */
+    /* the mechanic watches him; the crew walk by; a few fans raise a hand now and then and wave */
     if(MECH){ MECH.hy=0.25*Math.sin(t*0.4+MECH.ph); MECH.lean=0.02*Math.sin(t*0.6+MECH.ph); }
     for(const w of WALK){ const tt=t*w.sp*0.8+w.ph, wrap=(tt%14)/14, b=(w.dir>0?-6+12*wrap:6-12*wrap), p=wp(w.a,b), q=w.p; q.x=p[0]; q.z=p[1]; q.y=gyF(p[0],p[1]); q.th=Math.atan2(w.dir>0?RR[1]*camSide:-RR[1]*camSide,w.dir>0?RR[0]*camSide:-RR[0]*camSide); q.v=1.4*w.sp; q.gait=t*w.sp*4.2+w.ph; const s=Math.sin(q.gait); q.aP=0.1-0.55*s; q.bP=0.1+0.55*s; q.aE=0.3; q.bE=0.3; q.hy=0.3*Math.sin(t*0.5+w.ph); }
-    for(const f of FANS){ const ph=t*1.0+f.ph, q=f.p; q.hy=0.35*Math.sin(ph*0.7); if(f.kind){ q.aP=2.7+0.12*Math.sin(ph*6); q.aA=0.25; q.aE=0.3+0.2*Math.sin(ph*6); q.bP=2.6+0.12*Math.sin(ph*6+1); q.bA=0.25; q.bE=0.3; } else { q.aP=0.1+0.04*Math.sin(ph*0.9); q.bP=0.1; } }
+    for(const f of FANS){ const ph=t*1.0+f.ph, q=f.p; q.hy=0.35*Math.sin(ph*0.7); const up=f.kind?sst(0.15,0.55,Math.sin(ph*0.33)):0; q.aP=lerp(0.1+0.04*Math.sin(ph*0.9),2.45+0.08*Math.sin(ph*5.3),up); q.aA=lerp(0.12,0.30+0.22*Math.sin(ph*5.3),up); q.aE=lerp(0.25,0.55+0.25*Math.sin(ph*5.3+1),up); q.bP=0.1; q.bA=0.12; q.bE=0.25; }
     if(CR) CR.frame(t);
     for(const e of I.ext){ const m=e.m; m.breath=0.3+0.2*Math.sin(t*0.2); m.goal(0,0.0,-0.31,-0.42); m.goal(1,0.0,0.31,-0.42); m.look=0.3*Math.sin(t*0.23+e.i); m.step(dt,t); e.J=m.J; }
   };
@@ -180,7 +180,7 @@ export function createInterview(env){
     if(kind==="two"){ const d=2.7, fov=port?2*Math.atan((0.95/asp)/d)*180/PI:30; out.eye[0]=mx+nx*d-ux*0.55+sx; out.eye[1]=y0+1.42+sy; out.eye[2]=mz+nz*d-uz*0.55+sx*0.6; out.target[0]=mx-ux*0.10; out.target[1]=y0+(port?1.62-0.95/asp*0.35:1.38); out.target[2]=mz-uz*0.10; out.fov=fov; }
     else { const d=2.0, fov=port?2*Math.atan((0.58/asp)/d)*180/PI:24; out.eye[0]=repS.x+nx*d+ux*0.35+sx; out.eye[1]=y0+1.5+sy; out.eye[2]=repS.z+nz*d+uz*0.35+sx*0.6; out.target[0]=repS.x; out.target[1]=y0+(port?1.66-0.58/asp*0.35:1.55); out.target[2]=repS.z; out.fov=fov; }
     return out; }
-  I.camera=function(shot,u){ if(!I.on) return null; let nm=shot==="set"?"wide":shot; if((nm==="two"||nm==="lady")&&!I.hasLady()) nm=nm==="two"?"close":"react"; if(nm==="two"||nm==="lady"){ curShot=nm; I.repOn=false; I.isWide=false; return pairShot(nm,u); } const S=SHOTS[nm]||SHOTS.close; curShot=nm; I.repOn=!!RP&&S===SHOTS.close&&!I.hasLady(); I.isWide=S===SHOTS.wide; const sw=t; u=clamp(u||0,0,1);
+  I.camera=function(shot,u){ if(!I.on) return null; let nm=shot==="set"?"wide":shot; if((nm==="two"||nm==="lady")&&!I.hasLady()) nm=nm==="two"?"close":"react"; if(nm==="two"||nm==="lady"){ curShot=nm; I.repOn=false; I.isWide=false; return pairShot(nm,u); } const S=SHOTS[nm]||SHOTS.close; curShot=nm; I.repOn=false;   /* (the tester: the borrowed rider in helmet and race kit held the microphone in every close shot; without her the close shot is his alone) */ I.isWide=S===SHOTS.wide; const sw=t; u=clamp(u||0,0,1);
     /* the hand-held breath: a few millimetres and a quarter of a degree, three slow waves each */
     const sx=0.011*Math.sin(sw*1.31)+0.006*Math.sin(sw*2.9+1)+0.004*Math.sin(sw*0.43), sy=0.008*Math.sin(sw*1.07+2)+0.004*Math.sin(sw*2.3), lx=0.014*Math.sin(sw*0.9+0.5)+0.005*Math.sin(sw*2.2), ly=0.009*Math.sin(sw*1.6)+0.004*Math.sin(sw*3.1);
     const push=S===SHOTS.wide?0.0:0.14*u, bx=M?M.x:anchor.x, bz=M?M.z:anchor.z, y0=I.y;

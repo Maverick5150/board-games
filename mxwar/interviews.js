@@ -261,7 +261,7 @@ function parseQ(line){ var p=line.split("|"), role=p[0], tags=p[1]?p[1].split(" 
 function question(G,key,m,o,seed,wantRole,other,ctx){
   var W=WD(), L=W&&W.q&&W.q["iv_"+key]; if(!L) return null; ctx=ctx||newCtx(o); if(ctx.lady&&wantRole) wantRole="L"; var qrole=ctx.lady?"L":"C";
   var good=!m.dnf&&m.place<=3, un=nameUnit(G,m.id,o&&o.has,qrole), ou=other!=null&&KEPT&&KEPT.R.r[other]?nameUnit(G,KEPT.R.r[other].id,o&&o.has,qrole):null, best=null;
-  L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(!ctx.lady&&q.role==='L') return; if(ctx.lady&&!wantRole&&q.role!=='L') return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("n")>=0&&good) return;
+  L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(!ctx.lady&&q.role==='L') return; if(ctx.lady&&!wantRole&&q.role!=='L') return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("w")>=0&&m.place!==1&&/\bwin(ner|ning)?\b|\bwon\b/i.test(q.text)) return;   /* (the tester: "w" is the podium; "The winner is with us" went to the man in third) */ if(q.tags.indexOf("n")>=0&&good) return;
     var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return;
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
