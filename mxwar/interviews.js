@@ -205,7 +205,7 @@ function store(){ if(ST) return ST; var s=null; try{ var raw=g.localStorage&&g.l
   if(!s||s.v!==1||!s.s||!s.q) s={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; ST=s; return s; }
 function persist(){ try{ if(g.localStorage&&ST) g.localStorage.setItem(SK,JSON.stringify(ST)); }catch(e){} }
 function resetStore(){ ST={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; persist(); return ST; }
-K.fresh=40;
+K.fresh=40; K.freshQ=1e9;   /* a question wording is never asked again once heard (the CEO: never repeat ever); riders' sentences: not inside 40 interviews of their voice */
 function sid(t){ return hashS(t).toString(36); }
 function strip(t){ return String(t).replace(/^\s*\[[^\]]+\]\s*/,""); }
 function f3(t){ return strip(t).toLowerCase().replace(/[^a-z' ]/g," ").trim().split(/\s+/).slice(0,3).join(" "); }
@@ -242,7 +242,7 @@ function question(G,key,m,o,seed,wantRole,other,ctx){
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
     var text=units.join(" "); if(KEPT&&KEPT.asked&&KEPT.asked[text]) return; var age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
-  if(!best) return null; if(best.age<K.fresh){ if(!ctx.relax) return null; ctx.repeats++; }   /* never the same question again inside the window: the host asks something else, or nothing */   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ if(KEPT){ (KEPT.asked||(KEPT.asked={}))[best.text]=1; } return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
+  if(!best) return null; if(best.age<K.freshQ) return null;   /* never the same question again inside the window: the host asks something else, or nothing */   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ if(KEPT){ (KEPT.asked||(KEPT.asked={}))[best.text]=1; } return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
 }
 /* what the add-on sentences are for a fact (all of them true by the memory's own tests) */
 function addOns(m,key,tries){
@@ -264,7 +264,8 @@ function talk(G,m,voice,o,ctx){
   var facts=[]; Cs.forEach(function(c){ if(hasFresh(ctx,voice,c.key,1)) facts.push({key:c.key,t:c.t,score:c.score,clip:c.clip,grp:c.grp,c:c,qk:FOLLOW[c.key]||"f_more",other:otherOf(m,c.key,c)}); });
   if(hasFresh(ctx,voice,head,1)) facts.push({key:head,t:0.5,score:SCORE[head]||20,clip:null,grp:"res",c:{},qk:null,other:null,res:true});
   facts.sort(function(a,b){ return b.score-a.score; });
-  var h0=hashS(seed+"|n"), want=win?(2+(h0&1)):(1+((h0>>1)&1)), chosen=[], used={}, i;
+  var h0=hashS(seed+"|n"), want=win?(2+(h0&1)):(1+((h0>>1)&1)); if(KEPT&&KEPT.kind!=="main"&&!KEPT.fin&&!KEPT.roundDone) want=1;   /* a heat: one fresh question and its answer (the pool lasts a whole season) */
+  var  chosen=[], used={}, i;
   facts.forEach(function(f){ if(chosen.length>=want||used[f.grp]) return; if(f.score<28&&chosen.length>=1) return; used[f.grp]=1; chosen.push(f); });
   if(!chosen.length&&facts.length) chosen.push(facts[0]);
   if(!chosen.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
@@ -282,7 +283,6 @@ function talk(G,m,voice,o,ctx){
     if(q){ steps.push(q); ms+=q.ms; prevQ=qk; }
     if(f.clip){ ans.ev=f.clip; ans.beat=f.key; ans.cap=captionOf(G,m,f.c); }
     ans.beat=f.key; steps.push(ans); ms+=ans.ms; kept.push(f); }
-  if(!steps.length&&!ctx.relax){ ctx.relax=true; return talk(G,m,voice,o,ctx); }   /* a race with something to tell gets one interview: only then the oldest question is asked again (counted in repeats) */
   if(!steps.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
   /* his last word about THIS race, on the end of his last answer; then the host's closing words */
   var lastA=null; for(i=steps.length-1;i>=0;i--) if(steps[i].who.charAt(0)==="V"){ lastA=steps[i]; break; }
@@ -336,7 +336,7 @@ function heard(plans){
     if(p.second) S.sec=p.id; });
   var last=plans.length&&plans[plans.length-1].steps; if(last){ for(var i=last.length-1;i>=0;i--) if(last[i].key){ S.lq=last[i].key; break; } }
   /* the store stays small: the sentences and questions older than 400 interviews are forgotten */
-  Object.keys(S.s).forEach(function(v){ var a=S.s[v], lim=(S.vn[v]|0)-400; Object.keys(a).forEach(function(k){ if(a[k]<lim) delete a[k]; }); }); Object.keys(S.q).forEach(function(k){ if(S.q[k]<S.n-400) delete S.q[k]; });
+  Object.keys(S.s).forEach(function(v){ var a=S.s[v], lim=(S.vn[v]|0)-400; Object.keys(a).forEach(function(k){ if(a[k]<lim) delete a[k]; }); }); Object.keys(S.q).forEach(function(k){ if(S.q[k]<S.n-100000) delete S.q[k]; });
   persist(); }
 
 MX.Interviews={ heard:heard, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
