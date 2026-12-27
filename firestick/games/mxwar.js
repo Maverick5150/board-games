@@ -2335,6 +2335,7 @@
       if (rc.phase === "war" && rc.part && rc.part.length) { ui.war = { n: rc.warN, seats: rc.part.slice(), tied: [] }; drawWar(rc.part, false); } else { $("mxpWar").innerHTML = ""; pipNote(null); drawDuel(); }
       var hold0 = $("mxp") && $("mxp").querySelector(".mxp-v3hold__t"); if (hold0) hold0.textContent = rc.phase === "gate" ? "The riders roll up to the gate" : "Back to the race";   /* brief 120: the card while the 3D picture loads */
       pushNow();
+      if (rc.phase === "gate" && ui.preShowDue) { ui.preShowDue = false; try { var w4 = Date.now(); while (rv.holding && rv.holding() && H.live() && Date.now() - w4 < 20000) await raw(150); await tvShow("pre"); } catch (e) { stats.errors.push("pre show: " + (e && e.message || e)); } if (!H.live()) return null; }
       if (rc.phase === "gate") await gateShow();
       else { var wb = "lap " + ui.lap + " of " + rc.o.len; if (beatOn()) wb = beatBack(rc);
         status("Welcome back: " + ui.label + ", " + wb.charAt(0).toLowerCase() + wb.slice(1)); await banner("Welcome back", ui.label + " · " + wb, dl(1400), "is-calm"); }
@@ -2510,7 +2511,8 @@
       }
       var fresh0 = !G.race;
       if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done ? G.race : null; }
-      if (fresh0 && G.race) { try { await tvShow("pre"); } catch (e) { stats.errors.push("pre show: " + (e && e.message || e)); } if (!H.live()) return { done: null, simmed: false }; }   /* number 14: the show before the gate (a race picked up again has none) */   /* the race event opens the show; brief 118: the flight once a round, before its first gate */
+      ui.preShowDue = !!(fresh0 && G.race);   /* number 14: the show before the gate runs in raceShow, once the race screen and the 3D gate are up (the pictures of the show are the live 3D gate) */
+      if (false) { }   /* number 14: the show before the gate (a race picked up again has none) */   /* the race event opens the show; brief 118: the flight once a round, before its first gate */
       var d2 = await raceShow(); return { done: d2, simmed: false };
     }
     /* mxfix1: the results line says a table player's win like a win ("Ann wins Moto 2!") and a podium like a podium, as the phone game does */
