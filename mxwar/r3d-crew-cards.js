@@ -4,7 +4,9 @@
    (only while somebody is near); the jointed figure stays for whoever does something (waves, runs, rakes) and for everybody further away, and leaves its shadow on the ground under the card.
    WHO: CARDS[i] = {k: the kind it stands in for, it: what he holds, c: the top's colour, lk: the look (r3d-crew-body.js dress()), b: his build, jk, poses: [two, each {a, b: [pitch, out, elbow, turn] of
    the right and the left arm, w: the weight (+ on the left leg, - on the right), kn: on one knee, fl: the flag or the camera up, t: [lean, twist, head yaw, head pitch], pv: which of the six ways to stand about of r3d-crew.js it is, side: 2 when his flag's cloth hangs out to the side of the pole}]}. A crew man near the lens
-   takes the look of one of his kind (r3d-crew.js posts()), so that the card and the figure are the same man. ES module, nothing allocated per frame. */
+   takes the look of one of his kind (r3d-crew.js posts()), so that the card and the figure are the same man. ES module, nothing allocated per frame.
+   (2026-12-27: the sheet drawn again from the new body, the same eight men in the same poses, under 32 lamps of the sky and 8 of the ground with their shadows, as bright as the old sheet less 15 %:
+   a man no longer turns into the old, square figure as he goes past 20 m, 25 m on the better screens) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lambertPeople} from "./r3d-people-light.js";   /* (the people's own light, as the spectators have it: r3d-people-light.js) */
