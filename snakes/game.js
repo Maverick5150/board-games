@@ -39,6 +39,8 @@ function calm(){ var B=BG(); return reduced()||!!(B&&B.effects&&B.effects.get&&B
 function remPx(){ return parseFloat(getComputedStyle(document.documentElement).fontSize)||16; }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 function initials(name){ var m=/^(You|Player|CPU)\s*(\d*)$/.exec(String(name)); return m?(m[1]==="You"?"Y":m[1].charAt(0)+m[2]):String(name).charAt(0).toUpperCase(); }
+/* the mark on seat s's pawn (and its token in the lists): the initial, or two letters when two players share one (board.js marks) */
+function markOf(s){ var ns=G.players.map(function(p){ return p.name; }), k=ns.join("\n"); if(ui.markK!==k){ ui.markK=k; ui.marks=BD.marks?BD.marks(ns,initials):ns.map(initials); } return ui.marks[s]||initials(ns[s]); }
 function plural(n,w){ return n+" "+w+(n===1?"":"s"); }
 var COLN=["Red","Blue","Green","Yellow","Purple","Teal"];
 
@@ -140,7 +142,12 @@ function fixColours(){   // a permutation of 1..6 (old settings, bad data)
 }
 /* seat colours for a game: the humans' picks, then the computers take the rest in order */
 function seatColours(h,n){ fixColours(); var a=cfg.colors.slice(0,h), rest=cfg.colors.slice(h); return a.concat(rest.slice(0,n-h)); }
-function cpuNames(n,human){ var a=[]; try{ if(window.Names&&n>0) a=window.Names.pick(n,(human||[]).concat(["You"]))||[]; }catch(e){} while(a.length<n) a.push("CPU "+(a.length+1)); return a; }
+function cpuNames(n,human){ var a=[]; try{ if(window.Names&&n>0) a=window.Names.pick(n*8+8,(human||[]).concat(["You"]))||[]; }catch(e){}
+  // the pawns carry one letter each: computer players get names whose first letters differ from each other and from the players' own
+  var used={Y:1}, out=[]; (human||[]).forEach(function(h){ used[initials(h)]=1; });
+  a.forEach(function(x){ var c=initials(x); if(out.length<n&&!used[c]){ used[c]=1; out.push(x); } });
+  a.forEach(function(x){ if(out.length<n&&out.indexOf(x)<0) out.push(x); });
+  while(out.length<n) out.push("CPU "+(out.length+1)); return out; }
 function seatNames(){
   var hn=humanNames(cfg.humans), out=[], i;
   for(i=0;i<cfg.humans;i++) out.push(hn?hn[i]:cfg.humans===1?"You":"Player "+(i+1));
@@ -192,7 +199,8 @@ function drawSeats(){
   paintColours();
   $("nameCard").closest("section").hidden=cfg.humans===0;
   var n=nPlayers(), names=seatNames(), cols=seatColours(cfg.humans,n);
-  $("seatTokens").innerHTML=names.map(function(x,i){ return '<span class="bg-token" data-seat="'+cols[i]+'" aria-hidden="true">'+esc(initials(x))+"</span>"; }).join("");
+  var mk=BD.marks?BD.marks(names,initials):names.map(initials);
+  $("seatTokens").innerHTML=names.map(function(x,i){ return '<span class="bg-token" data-seat="'+cols[i]+'" aria-hidden="true">'+esc(mk[i])+"</span>"; }).join("");
   $("seatHead").textContent=n+" players"+(cfg.humans===0?" · watch mode":"");
   $("seatNote").textContent=(cfg.humans>1?"Two or more share the "+(onTV()?"remote":"phone")+". ":"")+"Play passes to the left, in this order.";
   $("cpuDesc").textContent=cfg.over.big?"2 to 6 players in all (House: Big table).":"2 to 4 players in all (the official count). 5 or 6: the Big table house rule.";
@@ -555,7 +563,7 @@ function buildBoard(){
   disp=G.players.map(function(p){ return p.pos; });
   G.players.forEach(function(p,s){
     var el=document.createElement("div"); el.className="sn-tok"; el.setAttribute("data-seat",seatNo(s)); el.setAttribute("data-s",s);
-    el.innerHTML='<div class="sn-hopw"><span class="bg-token" data-seat="'+seatNo(s)+'">'+esc(initials(p.name))+"</span></div>";
+    el.innerHTML='<div class="sn-hopw"><span class="bg-token" data-seat="'+seatNo(s)+'">'+(BD.pawnFace?BD.pawnFace(markOf(s)):esc(markOf(s)))+"</span></div>";
     box.appendChild(el); tokEls.push(el);
   });
   $("game").classList.toggle("is-multi",G.n>4);
@@ -567,7 +575,7 @@ function buildBoard(){
 }
 function layoutBoard(){
   var u=unit(); if(!u) return false;
-  BD.numbers(u,onTV()?remPx()*.875:12);
+  BD.numbers(u,onTV()?remPx()*1.47:16);   // the square numbers: 26 px figures in the TV picture (17.6 px type at 960 x 540), 16 px type on a phone
   $("stoks").style.setProperty("--tw",Math.round(2*tokR()*u)+"px");
   return true;
 }
@@ -575,13 +583,15 @@ function layoutBoard(){
 var FAN={1:[[0,0]],2:[[-19,-6],[19,6]],3:[[-20,-12],[20,-12],[0,16]],4:[[-21,-19],[21,-19],[-21,19],[21,19]],5:[[-27,-22],[27,-22],[0,0],[-27,22],[27,22]],6:[[-28,-21],[0,-21],[28,-21],[-28,21],[0,21],[28,21]]};
 function restPose(s,pos,all){
   if(!pos) return {x:BD.startSlot(s,G.n).x,y:BD.startSlot(s,G.n).y,k:G.n>4?.9:1};
-  var c=BD.centre(pos), here=all.filter(function(q){ return disp[q]===pos; }), sc=BD.scale?BD.scale():1;
+  var c=BD.centre(pos), here=all.filter(function(q){ return disp[q]===pos; }), sc=BD.scale?BD.scale():1, sp=BD.pawnSpot&&BD.pawnSpot(pos,here.indexOf(s),here.length);
+  if(sp) return {x:sp.x,y:sp.y,k:sp.r/tokR(),sh:here.length>1};   // a square: the pattern that keeps every letter clear of the square's number (board.js)
   if(here.length<2) return {x:c.x,y:c.y,k:1};
   var i=here.indexOf(s), f=FAN[Math.min(6,here.length)][i]||[0,0];
   return {x:c.x+f[0]*sc,y:c.y+f[1]*sc,k:here.length>3?.68:.74};
 }
 function setPose(el,p){
   el._p=p; var r=tokR()*(p.k||1);
+  el.classList.toggle("is-shared",!!p.sh);   // on a shared square the whose-turn ring is thin, so it never covers the neighbour's letter
   el.style.left=((p.x-r)/BD.W*100)+"%"; el.style.top=((p.y-r)/BD.H*100)+"%"; el.style.width=(2*r/BD.W*100)+"%";
 }
 function renderTokens(){
@@ -631,7 +641,7 @@ function buildStand(){
   var ul=$("sstand"); ul.innerHTML=""; standEls=[];
   G.players.forEach(function(p,s){
     var li=document.createElement("li"); li.className="bg-player"; li.setAttribute("data-seat",seatNo(s)); li.setAttribute("data-s",s);
-    li.innerHTML='<span class="sn-rk"></span><span class="bg-token" aria-hidden="true">'+esc(initials(p.name))+"</span>"+(p.human?"":'<span class="bg-player__cpu" title="Computer">'+icon("cpu")+"</span>")+
+    li.innerHTML='<span class="sn-rk"></span><span class="bg-token" aria-hidden="true">'+esc(markOf(s))+"</span>"+(p.human?"":'<span class="bg-player__cpu" title="Computer">'+icon("cpu")+"</span>")+
       '<span class="bg-player__txt"><span class="bg-player__name">'+esc(p.name)+'</span><span class="bg-player__meta"></span></span><span class="sn-bar" aria-hidden="true"><i></i></span>';
     ul.appendChild(li); standEls.push(li);
   });
@@ -717,7 +727,7 @@ function sync(){
 function say(r){
   var el=$("ssay");
   if(!r||!G||!G.players[r.s]){ el.innerHTML=""; ui.say=null; return; }
-  ui.say=r; ui.sayStep=G.step; el.innerHTML='<span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(initials(nm(r.s)))+"</span><span>"+esc(nm(r.s))+": “"+esc(r.text)+"”</span>";
+  ui.say=r; ui.sayStep=G.step; el.innerHTML='<span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(markOf(r.s))+"</span><span>"+esc(nm(r.s))+": “"+esc(r.text)+"”</span>";
 }
 
 /* ================= the turn: queue the person's roll, pace the computers ================= */
@@ -940,7 +950,7 @@ function firstShow(my){
     if(i>=9) return null; return {x:a.left+c.x/BD.W*a.width,y:a.top+c.y/BD.H*a.height}; };
   setTimeout(function(){ if(my!==gen) return;
     fp({mode:f.spinner?"card":"die",layout:"peek",eyebrow:"Who goes first?",title:f.spinner?"Everyone spins the spinner":"Everyone rolls the die",
-      players:G.players.map(function(p,s){ return {name:p.name,seat:seatNo(s),token:initials(p.name)}; }),rounds:rounds,winner:f.winner,
+      players:G.players.map(function(p,s){ return {name:p.name,seat:seatNo(s),token:markOf(s)}; }),rounds:rounds,winner:f.winner,
       pins:f.spinner?null:pin,
       face:f.spinner?function(v){ return spinFace(v); }:undefined,
       back:f.spinner?'<span class="sn-fpspin sn-fpspin--back">'+BD.spinnerSVG().replace(/<g class="sn-spin__nums">[\s\S]*?<\/g>/,"").replace(/<g class="sn-arrow">[\s\S]*?<\/g>/,"")+"</span>":undefined,
@@ -996,7 +1006,7 @@ function openWin(){
   $("winSub").textContent=sub;
   var rows=E.standings(G);
   $("winList").innerHTML=rows.map(function(r){ var p=G.players[r.s];
-    return '<li class="'+(r.place===1?"is-lead":"")+'"><span class="sn-fr">'+r.place+'</span><span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(initials(r.name))+'</span><span class="sn-fn">'+esc(r.name)+'</span><span class="sn-fc">'+(p.done?"Home · "+E.ord(p.place):"Square "+p.pos)+"</span></li>"; }).join("");
+    return '<li class="'+(r.place===1?"is-lead":"")+'"><span class="sn-fr">'+r.place+'</span><span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(markOf(r.s))+'</span><span class="sn-fn">'+esc(r.name)+'</span><span class="sn-fc">'+(p.done?"Home · "+E.ord(p.place):"Square "+p.pos)+"</span></li>"; }).join("");
   $("winList").classList.toggle("is-grid",rows.length>3);
   $("winStats").innerHTML='<li class="bg-stat"><b>'+G.stats.rolls+"</b><span>"+(G.o.spinner?"spins":"rolls")+'</span></li><li class="bg-stat"><b>'+G.stats.ladders+"</b><span>"+(G.stats.ladders===1?"ladder":"ladders")+"</span></li>"+
     '<li class="bg-stat"><b>'+G.stats.snakes+"</b><span>"+(G.stats.snakes===1?"snake":"snakes")+'</span></li><li class="bg-stat"><b>'+fmtTime(ms)+"</b><span>time</span></li>";
