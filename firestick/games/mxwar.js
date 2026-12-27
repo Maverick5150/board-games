@@ -930,7 +930,7 @@
     var EN = MX.Engine; if (!(EN && EN.set)) return "";
     var on = EN.enabled();
     return '<div class="bg-seg mxp-seg mxp-seg--2 mxp-bseg" role="group" aria-label="Bike sounds">' + [["on", "Bike sounds on"], ["off", "Off"]].map(function (s) { var cur = (s[0] === "on") === on; return '<button type="button" class="aibtn' + (cur ? " on" : "") + '" aria-pressed="' + cur + '" data-mxk="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
-      '<p class="ps-vdesc" id="mxpBikeWhy"><b>Bike sounds:</b> ' + (on ? "the bikes' engines in the 3D race: the leader and the nearest few, the pack's roar, the gate drop and the jumps. The TV's Effects volume sets the level." : "no engine sounds. The cannon, the flags and the crash sounds stay.") + "</p>";
+      '<p class="ps-vdesc" id="mxpBikeWhy"><b>Bike sounds:</b> ' + (on ? "the bikes' engines in the 3D race: the leader and the nearest few, the pack's roar, the gate drop, the jumps and the slow-motion replays. The TV's Effects volume sets the level." : "no engine sounds. The flags and the crash sounds stay.") + "</p>";
   }
   /* fix2: the Party TV's Graphics (kept on this TV only, never the phone game's choice): Auto = FIRE TV, stepping down to FIRE TV LITE by itself on a slow TV (it
      never leaves the 3D race because it is slow); Classic 2D only when picked here, or when the TV has no WebGL2 at all. The line under it says what the 3D view did

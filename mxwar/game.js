@@ -697,7 +697,7 @@ function drawBike(){
   sec.hidden=false;
   var on=EN.enabled();
   annSeg("bikeSeg","data-bk",[["on","On"],["off","Off"]],on?"on":"off",function(x){ EN.set(x==="on"); drawBike(); });
-  $("bikeNote").textContent=on?"The bikes' engines, in the 3D race: your rider's and the nearest few, the pack's roar, the gate drop and the jumps. Effects volume sets the level.":"No engine sounds. The cannon, the flags and the crash sounds stay.";
+  $("bikeNote").textContent=on?"The bikes' engines, in the 3D race: your rider's and the nearest few, the pack's roar, the gate drop, the jumps and the slow-motion replays. Effects volume sets the level.":"No engine sounds. The flags and the crash sounds stay.";
 }
 function annVoiceSelect(id,list,cur,def){
   var el=$(id); if(!el) return;

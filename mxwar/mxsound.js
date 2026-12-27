@@ -397,6 +397,15 @@ MXW.Sfx={
    THE ROOM. A faint crowd roar under the engines that swells on the drop, a close pass, a big landing and the flag; in a stadium a short P.A. slap and a small comb reverb (the bowl),
    outdoors only wind (more with the camera's speed). The announcers: the race bus of the broadcast mixer (sound.js) already ducks 5 dB (3 dB for a HUGE line) with a 2.5 kHz pocket while
    the booth speaks, so the lines stay clear; this module never touches that.
+   AUDIT 2026-12-27 (measured offline: the real engine code through a copy of the broadcast race chain, recorded to files; before -> after, the same scenes):
+     - a slow-motion replay was SILENT (digital zero for the whole replay, crowd too). Now r3d-cams.js liteApply feeds the ring's riders (E.rpFeed) and the engines play THEM at the replay's rate (pitch x 0.7, then x 0.4, darker);
+     - the bikes are louder: +3.7 dB near the lens, +8.4 dB in a wide shot (the microphone is wider: gdOf, a bike 30 m away is heard); a low shelf at 170 Hz in the exhaust chain (a TV cannot play a single's 50 to 95 Hz firing
+       note and it ate the headroom): the sound moves into the 250 Hz to 2 kHz range a TV speaker plays; the crowd bed was 22 dB under the bikes and a flat hiss: now 9 dB under, with slow waves;
+     - under a spoken line the bikes step back a further 7.5 dB on top of the mixer's 5 dB (Sound.duck / Sound.mix.duck are wrapped here): the words stand 6.8 to 7.8 dB over everything else at the lens;
+     - the gate: the idling is heard from the far camera (it was 39 dB under the race), the boom is its own level past the bikes and the bikes dip 11 dB for 0.3 s under it, so it stands 8 dB over the revving;
+     - the class (125 / 250 / 450 / 500, ENG.cls) sets the pitch: a 125 two-stroke screams (160 Hz firing note), a 500 two-stroke is deeper (100 Hz), a 250 four-stroke revs higher (93 Hz) than a 450 (77 Hz);
+     - the game's board-game effects are answered by track sounds while the broadcast mix is on (mxCrash / mxCrashBig for a fall, the engine's boom or mxGate for the gate): no square-wave buzz for the gate, no four falling notes for a fall;
+     - the audio is asked to resume while the page is up (after a call or a sleep it stayed suspended), the watchdog gives a half-second hitch of the picture 1.1 s, one-shots at once are capped (5, 7 with the boom and the kick-start).
    Levels: the race bus times the Effects volume and mute (sound.js state); the master limiter catches the sum. No allocation per frame (typed arrays); one control update every 45 ms; the audio
    context is the shared one (made after the first gesture). Every gain moves with a ramp (setTargetAtTime): no clicks at a start, a stop, a hand-over of a voice or a hidden page. */
 (function(g){
@@ -814,7 +823,7 @@ function ctrl(I,dtc){
   var rt=(roarK>0&&wall()<roarEnd)?roarK:0;
   roarV+=(rt-roarV)*(1-Math.exp(-dtc/(rt>roarV?0.15:0.8))); if(rt===0&&roarV<0.003) roarV=0;
   var F=I._F||(I._F={});   // (the frame's flags, one object kept on the caller's: nothing allocated per update)
-  F.C=C; F.gate=gate; F.launch=launch&&!rep; F.fin=fin; F.home=!!I.home; F.stalled=stalled; F.replay=rep; F.rt=rep?(RP.rate>0.2?RP.rate:0.7):1; F.c2=ccN>0&&ccN<=125?1.3:(ccN>=500?0.8:1); F.c4=ccN>0&&ccN<=250?1.2:1; F.P2=P2; F.tens=tens; F.eK=eK; F.rev=gate?(I.rev||0):0; F.revSec=I.revSec||0; F.revL=I.revLen||2.2; F.subj=subj;
+  F.C=C; F.gate=gate; F.launch=launch&&!rep; F.fin=fin; F.home=!!I.home; F.stalled=stalled; F.replay=rep; F.rt=rep?Math.pow(RP.rate>0.2?RP.rate:0.7,0.6):1;   /* (the pitch falls with the picture's slowing, but less than the picture: x 0.8 at 0.7 speed, x 0.58 at 0.4: a growl, still a note a TV plays) */ F.c2=ccN>0&&ccN<=125?1.3:(ccN>=500?0.8:1); F.c4=ccN>0&&ccN<=250?1.2:1; F.P2=P2; F.tens=tens; F.eK=eK; F.rev=gate?(I.rev||0):0; F.revSec=I.revSec||0; F.revL=I.revLen||2.2; F.subj=subj;
   /* riders: distance to the camera, crashes, the pack */
   var near=0, vsum=0, any=0, ri;
   for(i=0;i<N;i++){
