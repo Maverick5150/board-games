@@ -44,6 +44,7 @@ export function createPreGate(env){
       if(sawShow){ sawShow=false; base=(sh.t||0)-1.5; }
       const t=(sh.t||0)-base;
       if(V.mode!=="gate"||V.rev||!V.gate||V.rs.length<3||t<0){ if(lastOn){ lastOn=false; back=true; } show(0,0,0,null); lotShow(false); return false; }
+      if(V.flying&&V.flying()){ show(0,0,0,null); lotShow(false); return false; }   /* (the flight over the place has the picture: no card, no show under it) */
       let k=0; for(let i=0;i<PLAN.length;i++) if(t>=PLAN[i][0]&&t<PLAN[i][1]){ k=i; break; }
       const pl=PLAN[k], kd=pl[2], u=clamp((t-pl[0])/(pl[1]-pl[0]),0,1);
       if(kd===0){ if(lastOn){ lastOn=false; back=true; } kind=0; show(0,0,0,null); lotShow(false); if(LOT&&t>0.5&&t<3) LOT.prepare(); return false; }
@@ -68,7 +69,7 @@ export function createPreGate(env){
       else if(kd===8){   /* THE OPENING SHOW: the lens ahead of the row at the height of a man, looking back at it, a slow push in; the house goes dark, the flames fire either side of the row, the lights come back */
         let lo=1e9, hi=-1e9; for(let i=0;i<n;i++){ const l=rs[ord[i]].lat; if(l<lo) lo=l; if(l>hi) hi=l; } const half=Math.max(6,(hi-lo)/2+2), tt=u*(pl[1]-pl[0]), k=ss(clamp((tt-0.55)/0.5,0,1))*(1-ss(clamp((tt-3.3)/0.8,0,1))), dim=ss(clamp(tt/0.45,0,1))*(1-ss(clamp((tt-3.6)/0.9,0,1)));
         rowAt((n-1)/2,P); const d=lerp(23,19,ss(u));
-        place(P[0]+fx*d,P[1]+2.0,P[2]+fz*d, P[0]+fx*5,P[1]+2.6,P[2]+fz*5); frame(aspP?60:44,false); show(k,dim,half,null); }
+        place(P[0]+fx*d,P[1]+2.0,P[2]+fz*d, P[0]+fx*5,P[1]-0.9,P[2]+fz*5); frame(aspP?60:44,false); show(k,dim,half,null); }
       else if(kd===9){   /* THE INTRODUCTION of one rider: his face, a slow push in; his name and number in the corner; the side of the lens is the rider's and the gate's */
         const which=pl[3]|0, ix=introRider(which); if(ix<0){ env.safeCam(E,1.2); return true; } const rp=V.rs[ix].pos; P[0]=rp.x; P[1]=rp.y-1.0; P[2]=rp.z; const d=lerp(3.7,2.9,ss(u)), o=((which+cnt)&1?1:-1)*0.42;
         place(P[0]+fx*d+rx*o,P[1]+1.62,P[2]+fz*d+rz*o, P[0]+fx*0.15,P[1]+1.6,P[2]+fz*0.15); frame(aspP?26:16,true); show(0,0,0,ix); }
