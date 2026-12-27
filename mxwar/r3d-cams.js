@@ -997,7 +997,7 @@ export function createCams(VIEW){
     if(!FG.ok||n!==FG.n){   /* a cut: the next lens, from where the two stand now, the side the last one did not take first */
       let ux=M[1].x-M[0].x, uz=M[1].z-M[0].z; const ul=Math.hypot(ux,uz)||1; ux/=ul; uz/=ul; FG.ux=ux; FG.uz=uz; const nx=-uz, nz=ux, prev=FG.ok?FG.k:((P.seed||0)>0.5?1:-1); let best=false, ex=0, ez=0, y1=0, sgOK=1;
       for(let q=0;q<FGM.length*2&&!best;q++){ const sg=(q&1?1:-1)*(prev>0?-1:1)*(n===0?-1:1), dd=K.d*FGM[q>>1];
-        if(kind===1){ ex=mx-ux*dd*0.45*sg+nx*dd*0.89*sg; ez=mz-uz*dd*0.45*sg+nz*dd*0.89*sg; } else if(kind===2){ ex=mx+ux*dd*0.45*sg+nx*dd*0.89*sg; ez=mz+uz*dd*0.45*sg+nz*dd*0.89*sg; } else if(kind===3){ ex=mx-ux*dd*0.25+nx*dd*0.97*sg; ez=mz-uz*dd*0.25+nz*dd*0.97*sg; } else { ex=mx+nx*dd*sg; ez=mz+nz*dd*sg; }
+        if(kind===1){ ex=mx-ux*dd*0.25*sg+nx*dd*0.97*sg; ez=mz-uz*dd*0.25*sg+nz*dd*0.97*sg; } else if(kind===2){ ex=mx+ux*dd*0.25*sg+nx*dd*0.97*sg; ez=mz+uz*dd*0.25*sg+nz*dd*0.97*sg; } else if(kind===3){ ex=mx-ux*dd*0.25+nx*dd*0.97*sg; ez=mz-uz*dd*0.25+nz*dd*0.97*sg; } else { ex=mx+nx*dd*sg; ez=mz+nz*dd*sg; }
         y1=Math.max(floorFine(ex,ez)+(kind===4?1.7:1.4),y0+1.2); A.x=ex; A.y=y1; A.z=ez; if(sees(A,B,0.4)){ best=true; sgOK=sg; } }
       if(!best){ ex=mx+nx*5; ez=mz+nz*5; y1=Math.max(floorFine(ex,ez)+1.5,y0+1.2); sgOK=1; }
       FG.ex=ex; FG.ey=y1; FG.ez=ez; FG.k=sgOK; FG.n=n; FG.kind=kind; FG.ok=true; FG.fv=K.f; }

@@ -82,7 +82,7 @@ export function createFight(o){
     /* they run in from the edge of the place (the way out when there is one): at most 29 m at a real run (4.8 m/s), so the last of them is there after 4 to 7 s; nobody covers a distance in a time it cannot be run in */
     const g=oo.gate||{x:S.ox+S.uz*14,z:S.oz-S.ux*14}; let gx=g.x-S.ox, gz=g.z-S.oz; const gd=Math.hypot(gx,gz)||1; gx/=gd; gz/=gd; const D0=clamp(gd,14,29), lx=-gz, lz=gx;
     const at=[0.0,2.0,0.9,0.45,2.8], nn=oo.nsec||3; S.nsec=nn; S.arrMax=0;
-    for(let k=0;k<5;k++){ const q=SEC[k]; q.on=k===3||(k===0||k===2)||(k===1&&nn>=3)||(k===4&&nn>=4); q.col=k===3?"m":"s"; const sd=(k-1.5)*0.8, D=D0+((k&1)?1.2:-0.6)+k*0.3; q.sx=S.ox+gx*D+lx*sd; q.sz=S.oz+gz*D+lz*sd; q.x=q.sx; q.z=q.sz; q.h=Math.atan2(-gz,-gx); q.v=0; q.g=0; q.act="stand"; q.since=0; q.hide=true; q.arr=S.plan.tSep-0.35+at[k]; q.t0=q.arr-D/4.8-0.5; if(q.on&&q.arr>S.arrMax) S.arrMax=q.arr; }
+    for(let k=0;k<5;k++){ const q=SEC[k]; q.on=k===3||(k===0||k===2)||(k===1&&nn>=3)||(k===4&&nn>=4); q.col=k===3?"m":"s"; const sd=(k-1.5)*0.8, D=D0+((k&1)?1.2:-0.6)+k*0.3; q.sx=S.ox+gx*D+lx*sd; q.sz=S.oz+gz*D+lz*sd; q.x=q.sx; q.z=q.sz; q.h=Math.atan2(-gz,-gx); q.v=0; q.g=0; q.act="stand"; q.since=0; q.hide=true; q.arr=S.plan.tSep-0.35+at[k]; q.t0=q.arr-(D+5)/4.8-0.5; if(q.on&&q.arr>S.arrMax) S.arrMax=q.arr; }
     hold=0; T=-S.pre; }
   const person=(k)=>M[k];
   /* where a man is at t (before the feet are set): the middle moves with nobody: the two stand at the middle's sides, turning slowly round it while they fight */
@@ -91,7 +91,7 @@ export function createFight(o){
     if(t<0){ const u=sst(-S.pre,0,t), f=k===0?-S.d/2:S.d/2, m=M[k]; out[0]=lerp(m.px0,S.ox+ux*f,u); out[1]=lerp(m.pz0,S.oz+uz*f,u); return out; }
     let f;
     if(t<ta){ const f0=k===0?-S.d/2:S.d/2; f=lerp(f0,sg*0.62,sst(1.2,ta,t)); out[0]=S.ox+ux*f; out[1]=S.oz+uz*f; return out; }
-    let s=0.62-0.10*sst(ta,ta+0.4,t)+gapAt(t)*0.5+M[k].push-0.7*M[1-k].push;   /* (the man who is hit steps back, the one who hit him follows) */
+    let s=0.62-0.16*sst(ta,ta+0.4,t)+gapAt(t)*0.5+M[k].push-0.7*M[1-k].push;   /* (the man who is hit steps back, the one who hit him follows) */
     const g=PL.ground; if(g){ s=lerp(s,-0.80,topAmt(r,t)); s=lerp(s,0.50,downAmt(r,t)); }   /* (the one on top stands over the other's chest, the one below lies with his hips there) */
     s=lerp(s,k?1.7:2.2,sst(PL.tSep+0.2,PL.tSep+2.4,t));
     let phi=PL.turnEnd*sst(PL.tc0,PL.tc1,t); if(g&&g.roll) phi+=1.5*sst(g.roll[0],g.roll[1],t);
@@ -126,8 +126,16 @@ export function createFight(o){
   /* the cock position of a blow (the arm drawn back) */
   function cockOf(m,b,sg,out){ const k=b.kind; if(k==="hook") return loc(m,-0.10,sg*0.55,0.02,out); if(k==="over") return loc(m,-0.05,sg*0.34,0.30,out); if(k==="body") return loc(m,-0.02,sg*0.34,-0.40,out); if(k==="down") return loc(m,0.05,sg*0.30,0.30,out); return loc(m,0.04,sg*0.20,-0.10,out); }
   /* where the glove arrives: a landed blow on his head or body, a miss past it, a blocked one on his guard */
+  /* the REAL head's middle of a man from his drawn joints (the chest's and the head's rotations, as r3d-fight-props.js has it) */
+  const RQ=new Float64Array(3);
+  function rotQ(J,k,x,y,z,out){ const qx=J[k],qy=J[k+1],qz=J[k+2],qw=J[k+3], tx=2*(qy*z-qz*y), ty=2*(qz*x-qx*z), tz=2*(qx*y-qy*x); out[0]=x+qw*tx+(qy*tz-qz*ty); out[1]=y+qw*ty+(qz*tx-qx*tz); out[2]=z+qw*tz+(qx*ty-qy*tx); return out; }
+  function realHead(q,out){ const J=q.J; rotQ(J,10,0.008,0.27,0,RQ); let x=J[7]+RQ[0], y=J[8]+RQ[1], z=J[9]+RQ[2]; rotQ(J,14,0.010,0.212,0,RQ); out[0]=x+RQ[0]; out[1]=y+RQ[1]; out[2]=z+RQ[2]; return out; }
+  const HR_=new Float64Array(3), SH3=new Float64Array(3);
   function hitOf(m,q,b,sg,fx,fz,out){
     head(q,HEAD_); shoulders(q,SH2); const rx=-fz*sg, rz=fx*sg;
+    /* (the art director: the knuckles are ON the other man's cheek, jaw or brow at the hit: from the striker's shoulder to the head's real middle, 6 to 9.5 cm short of it, a hook a little round the side; the wrist is 6 cm behind the knuckles; never past the head) */
+    if(b.land===1&&q.bt){ realHead(q,HR_); shoulders(m,SH3); let ux=HR_[0]-SH3[0], uy=HR_[1]-SH3[1], uz=HR_[2]-SH3[2]; const ul=Math.hypot(ux,uy,uz)||1; ux/=ul; uy/=ul; uz/=ul; const hk=b.kind==="hook", off=hk?0.05:0.095, sd=hk?0.075:0.02;
+      out[0]=HR_[0]-ux*(off+0.06)+rx*sd; out[1]=HR_[1]-uy*(off+0.06)-(b.kind==="over"?0:0.01); out[2]=HR_[2]-uz*(off+0.06)+rz*sd; return out; }
     if(b.land===1){ out[0]=HEAD_[0]-fx*0.10+rx*(b.kind==="hook"?0.11:0.02); out[1]=HEAD_[1]+(b.kind==="down"?0.03:0.0); out[2]=HEAD_[2]-fz*0.10+rz*(b.kind==="hook"?0.11:0.02); }
     else if(b.land===2){ out[0]=SH2[0]-fx*0.20+rx*0.08; out[1]=SH2[1]-0.40; out[2]=SH2[2]-fz*0.20+rz*0.08; }
     else if(b.land===3){ out[0]=HEAD_[0]-fx*0.30+rx*0.05; out[1]=HEAD_[1]-0.06; out[2]=HEAD_[2]-fz*0.30+rz*0.05; }
@@ -232,7 +240,7 @@ export function createFight(o){
     for(let hn=0;hn<2;hn++){ const H=m.hand[hn], sg=hn?1:-1, o=12+hn*3; A[o]=H.x[0]; A[o+1]=H.x[1]; A[o+2]=H.x[2];
       /* the elbow points out and down, and back */ const fx=Math.cos(m.hc), fz=Math.sin(m.hc); const ox=-fz*sg, oz=fx*sg; A[18+hn*3]=ox*0.85-fx*0.30; A[19+hn*3]=-0.62; A[20+hn*3]=oz*0.85-fz*0.30;
       /* the hand: the fingers go along the arm */ let ex=H.x[0]-SC[0], ey=H.x[1]-SC[1], ez=H.x[2]-SC[2]; const el=Math.hypot(ex,ey,ez)||1; A[24+hn*3]=ex/el*0.6; A[25+hn*3]=ey/el*0.6-0.5; A[26+hn*3]=ez/el*0.6; }
-    t=T; body(m.P,m.J,t); }
+    t=T; body(m.P,m.J,t); m.bt=1; }
 
   /* ---------------- the security and the marshal ---------------- */
   const AT=new Float64Array(2);
@@ -243,7 +251,7 @@ export function createFight(o){
     for(let k=0;k<5;k++){ const q=SEC[k]; if(!q.on) continue; const arr=q.arr; attach(k,AT); const tgx=AT[0], tgz=AT[1];
       if(T<q.t0){ q.x=q.sx; q.z=q.sz; q.v=0; q.hide=true; q.act="stand"; continue; } q.hide=false;
       const px=q.x, pz=q.z;
-      if(T<arr){ /* a real run: a short push off, then a steady pace; he slows over the last two steps */ const u=clamp((T-q.t0)/(arr-q.t0),0,1), e=u*0.82+0.18*u*u*(3-2*u), tx=tgx-(tgx-q.sx)*0, d0=Math.hypot(tgx-q.sx,tgz-q.sz); q.x=lerp(q.sx,tx,e); q.z=lerp(q.sz,tgz,e); const dx=q.x-px, dz=q.z-pz, d=Math.hypot(dx,dz); q.v=dt>0?Math.min(d/dt,6.2):0; if(d>1e-4){ const hh=Math.atan2(dz,dx); q.h+=wrap(hh-q.h)*Math.min(1,dt*10); } q.g+=d; q.act=q.v>1.2?"go":"ready"; void d0; }
+      if(T<arr){ /* a real run: a short push off, then a steady pace; he slows over the last two steps */ const u=clamp((T-q.t0)/(arr-q.t0),0,1), e=u*0.82+0.18*u*u*(3-2*u), tx=tgx-(tgx-q.sx)*0, d0=Math.hypot(tgx-q.sx,tgz-q.sz); if(k===3){ q.x=lerp(q.sx,tx,e); q.z=lerp(q.sz,tgz,e); } else { /* (always from behind: first to a point 3.2 m behind the man he takes, then up to him) */ const mm=M[k===2||k===4?1:0], wx=tgx-Math.cos(mm.h)*3.2, wz=tgz-Math.sin(mm.h)*3.2, l1=Math.hypot(wx-q.sx,wz-q.sz), l2=Math.hypot(tgx-wx,tgz-wz), dd=e*(l1+l2); if(dd<l1){ const f=dd/(l1||1); q.x=q.sx+(wx-q.sx)*f; q.z=q.sz+(wz-q.sz)*f; } else { const f=(dd-l1)/(l2||1); q.x=wx+(tgx-wx)*f; q.z=wz+(tgz-wz)*f; } } const dx=q.x-px, dz=q.z-pz, d=Math.hypot(dx,dz); q.v=dt>0?Math.min(d/dt,6.2):0; if(d>1e-4){ const hh=Math.atan2(dz,dx); q.h+=wrap(hh-q.h)*Math.min(1,dt*10); } q.g+=d; q.act=q.v>1.2?"go":"ready"; void d0; }
       else { /* they have him: wrapped up from behind, then pulled back, held */ const hx=M[k===2?1:0]; let gx2=tgx, gz2=tgz; if(k===0){ const pu=T-arr; if(pu<0.9){ const pb=1.1*Math.sin(PI*clamp(pu/0.9,0,1)); gx2-=Math.cos(hx.h)*pb; gz2-=Math.sin(hx.h)*pb; } }   /* (the first man in is pushed off once, and comes back) */
         q.x+=(gx2-q.x)*Math.min(1,dt*(k===0&&T-arr<0.9?14:9)); q.z+=(gz2-q.z)*Math.min(1,dt*(k===0&&T-arr<0.9?14:9)); const dx=q.x-px, dz=q.z-pz, d=Math.hypot(dx,dz); q.v=dt>0?Math.min(d/dt,2.4):0; q.g+=(dt>0&&Math.cos(hx.h)*dx+Math.sin(hx.h)*dz<0?-d:d);
         let want=k===3?Math.atan2(M[0].z-q.z,M[0].x-q.x):hx.h; q.h+=wrap(want-q.h)*Math.min(1,dt*6); const w=T-arr; q.act=k===3?(T<S.tW+1.0?"block":"lead"):(k===0&&w<0.9)?"ready":w<(k===0?1.7:0.8)?"wrap":T<S.plan.tSep+2.3?"pull":T<S.tW+1.0?"hold":"lead"; }

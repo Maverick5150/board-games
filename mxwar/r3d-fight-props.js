@@ -9,7 +9,7 @@
    API: createFightProps(THREE, {gy}) -> {mesh, update(F, dt, R), reset(R), stats}. F is r3d-fight.js's scene. */
 import {rng} from "./r3d-fight-plan.js";
 const PI=Math.PI, TAU=PI*2, clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, sst=(a,b,x)=>{ const t=clamp((x-a)/((b-a)||1e-9),0,1); return t*t*(3-2*t); };
-const NSPOT=56;
+const NSPOT=110;
 const SKIN=[0xe8c3a4,0xd9ad8a,0xc48f68,0xa0694a,0x73482f], HAIR=[0xc8a45a,0x7a5230,0x3a2618,0x1c1a1a,0x8a3b1e,0xa8481f];
 
 export function createFightProps(THREE,o){
@@ -96,7 +96,9 @@ export function createFightProps(THREE,o){
       let ng=0; for(const w of PL.blows){ if(w.who===ro||w.land!==1||w.t<b.t||ng>=3) continue; spot(2,other,w.t+0.05,0,0,0,0,1,0,0.040,0.020,{hand:w.hand}); ng++; }
       /* a few drops on the dirt where he stood */
       for(let i=0;i<5;i++) spot(3,man,b.t+1.2+i*1.7+r(),0,0,0,0,1,0,0.030+0.024*r(),0.005,{ox:(r()-0.5)*0.5,oz:(r()-0.5)*0.5}); }
-    nSp=SPOTS.length; }
+    /* the drops that fly off at every punch to a bare head: 4 to 8, sweat and a little blood, small, 0.4 s */
+    { const rr=rng(PL.seed*5.17+9.1); for(const w of PL.blows){ if(w.land!==1||w.kind==="down") continue; const vr=1-w.who, vman=F.role(0)===vr?0:1; if(w.t<PL.helmT[vr]+0.1) continue; const n=4+Math.floor(rr()*5); for(let i=0;i<n;i++) spot(4,vman,w.t+0.02,0,0,0,0,1,0,0.011+0.006*rr(),0.011,{from:1-vman,vf:1.4+2.0*rr(),vu:0.5+1.4*rr(),vs:(rr()-0.5)*1.6,sw:rr()<0.55}); } }
+    nSp=SPOTS.length; const SWT=[0.78,0.84,0.90]; for(let i=0;i<NSPOT;i++){ const c=i<nSp&&SPOTS[i].sw?SWT:BLOOD, Pq=SP[i]; for(let v=0;v<SV;v++){ BB.colr[(Pq.s+v)*3]=c[0]; BB.colr[(Pq.s+v)*3+1]=c[1]; BB.colr[(Pq.s+v)*3+2]=c[2]; } } BB.aC.needsUpdate=true; }
   function hashStr(s){ let h=2166136261>>>0; s=String(s||""); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
   /* ----- the helmets: carried, thrown, lying ----- */
   function newHelm(){ return {on:false,h:null,idx:-1,carrier:0,owner:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,spin:0,ax:0,ay:0,az:1,ang:0,landed:false,rest:false,e0:new Float64Array(9),acc:0,lift0:0}; }
@@ -154,6 +156,10 @@ export function createFightProps(THREE,o){
         put(P,e,H.px,H.py+(lie?0.02:0),H.pz); } }
     /* the blood */
     for(let i=0;i<nSp;i++){ const s=SPOTS[i], P=SP[i]; if(T<s.t){ if(P.on) hide(P); continue; }
+      if(s.kind===4){ const u=T-s.t; if(u>0.42){ if(P.on) hide(P); continue; }
+        if(!s.set){ const A=men[s.from], B=men[s.man]; let dx=B.x-A.x, dz=B.z-A.z; const l=Math.hypot(dx,dz)||1; s.dx=dx/l; s.dz=dz/l; s.wx=HC[s.man][0]-s.dx*0.08; s.wy=HC[s.man][1]-0.03; s.wz=HC[s.man][2]-s.dz*0.08; s.set=true; }
+        const rw=s.rw*(1-0.4*u/0.42); EW[0]=rw; EW[1]=0; EW[2]=0; EW[3]=0; EW[4]=rw; EW[5]=0; EW[6]=0; EW[7]=0; EW[8]=rw;
+        put(P,EW,s.wx+(s.dx*s.vf-s.dz*s.vs)*u,s.wy+s.vu*u-4.9*u*u,s.wz+(s.dz*s.vf+s.dx*s.vs)*u); continue; }
       const k=s.man, g=sst(0,s.kind===0?1.6:0.5,T-s.t), rw=s.rw*(0.35+0.65*g), rt=s.rt*(0.5+0.5*g); let cx=0, cy=0, cz=0, nx=s.nx, ny=s.ny, nz=s.nz;
       if(s.kind===0){ mv(HE[k],s.x,s.y,s.z,V); cx=HC[k][0]+V[0]; cy=HC[k][1]+V[1]; cz=HC[k][2]+V[2]; mv(HE[k],nx,ny,nz,V3); nx=V3[0]; ny=V3[1]; nz=V3[2]; }
       else if(s.kind===1){ mv(CE[k],s.x,s.y,s.z,V); const J=men[k].Js; cx=J[7]+V[0]; cy=J[8]+V[1]; cz=J[9]+V[2]; mv(CE[k],nx,ny,nz,V3); nx=V3[0]; ny=V3[1]; nz=V3[2]; }
