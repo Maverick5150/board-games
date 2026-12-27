@@ -212,7 +212,7 @@ function raceKind(G,kp){ return (kp&&kp.kind)||""; }
 function post(G,ms,o){
   o=o||{}; var Kp=KEPT; if(!Kp) return [];
   var R=Kp.R, kind=Kp.kind, long=kind==="main"||kind==="moto", fast=!!o.fast, one=!!G.one;
-  var shortDay=dayShort(G), count=long?(fast?6:9):(fast?3:7); if(shortDay) count=Math.max(2,Math.ceil(count/3)); var segs=[], lr=G.last||{}, rows=Kp.rows||[];
+  var shortDay=dayShort(G), count=long?(fast?6:10):(fast?3:7); if(shortDay) count=Math.max(2,Math.ceil(count/3)); var segs=[], lr=G.last||{}, rows=Kp.rows||[];
   var winId=rows.length?R.r[rows[0].s].id:(lr.order&&lr.order[0])||null, label=Kp.label||lr.label||"The race";
   var c=G.cal&&G.cal[Kp.ri]||{};
   segs.push({ k:"title", ms:long?3400:2000, tag:"HIGHLIGHTS", big:label, small:(c.city||c.venue||"")+(winId?" · "+nm(G,winId)+" wins":""), ids:winId?[winId]:[] });
