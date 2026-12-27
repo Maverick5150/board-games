@@ -40,13 +40,13 @@
       ".egph-ev.is-bad{box-shadow:inset 0 0 0 1.5px #ff8a78}.egph-ev.is-bad b{color:#ffc4b6}",
       ".egph-ev.is-calm b{color:var(--text-1)}",
       ".egph-pile{display:flex;align-items:center;gap:.85rem;margin:0;padding:.5rem .75rem;border-radius:var(--r-lg);background:radial-gradient(120% 120% at 30% 30%,#1b5572,#0c2c40 70%);box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.4);text-align:left}",
-      ".egph-top{flex:none;position:relative;width:3.6rem;height:5.12rem;--cw:3.6rem}",
-      ".egph-top .ef{--cw:3.6rem}",
+      ".egph-top{flex:none;position:relative;width:5.6rem;height:7.95rem;--cw:5.6rem}",   /* the top card of the pile: big (the CEO, 2026-12-27: "They should be bigger") */
+      ".egph-top .ef{--cw:5.6rem}",
       ".egph-top.is-empty{border-radius:.45rem;box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.35)}",
       ".egph-pi{display:grid;gap:.25rem;min-width:0}",
       ".egph-pi{flex:1}",
-      ".egph-pi b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".egph-pi span{font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".egph-pi b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--text-1)}",   /* beside a bigger card the lines wrap, never cut short */
+      ".egph-pi span{font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2)}",
       ".egph-chip{display:inline-block;min-height:1.6rem;box-sizing:border-box;width:max-content;max-width:100%;padding:.22rem .7rem;border-radius:var(--r-pill);background:rgba(5,12,24,.82);box-shadow:inset 0 0 0 1.5px #e8775a;font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui);color:#ffd9cc}",
       ".egph-chip:empty{display:none}",
       ".egph-play{flex-direction:column;gap:.1rem;min-height:4.25rem !important;font-size:var(--fs-xl) !important;letter-spacing:.02em}",

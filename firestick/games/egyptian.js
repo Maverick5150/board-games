@@ -162,7 +162,7 @@
     Q + ".egt-stk{position:relative;display:block;flex:none;width:var(--sw);height:calc(var(--sw) * 1.42)}",
     Q + ".egt-stk::before{content:'';position:absolute;inset:0;transform:translate(.2rem,.16rem);border-radius:calc(var(--sw) * .115);background:#0a1f38;box-shadow:inset 0 0 0 1px rgba(231,202,144,.55)}",
     Q + ".egt-stk > .ef{--cw:var(--sw);position:absolute;left:0;top:0}",
-    Q + ".egt-n{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:1.5rem;padding:.05rem .35rem;border-radius:var(--r-pill);text-align:center;background:rgba(4,10,20,.86);box-shadow:0 0 0 1px rgba(231,202,144,.35);font:400 var(--fs-md)/1.15 var(--font-display);font-variant-numeric:tabular-nums;color:var(--eg-num);text-shadow:0 0 .3em var(--eg-num-glow),0 1px 1px rgba(0,0,0,.9)}",
+    Q + ".egt-n{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:1.5rem;padding:.05rem .35rem;border-radius:var(--r-pill);text-align:center;background:rgba(4,10,20,.86);box-shadow:0 0 0 1px rgba(231,202,144,.35);font:400 var(--fs-xl)/1.1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--eg-num);text-shadow:0 0 .3em var(--eg-num-glow),0 1px 1px rgba(0,0,0,.9)}",
     Q + ".egt-who{display:grid;gap:.12rem;min-width:0}",
     Q + ".egt-nm{display:flex;align-items:center;gap:.3rem;min-width:0}",
     Q + ".egt-nm .bg-token{flex:none;width:1.45rem;height:1.45rem;font-size:var(--fs-micro)}",
@@ -182,7 +182,7 @@
     Q + ".egt-chal:empty{display:none}",
     Q + ".egt-pinfo{position:absolute;z-index:2;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-2)}",
     Q + ".egt-pinfo:empty{display:none}",
-    Q + ".egt-banner{position:absolute;left:50%;top:50%;z-index:6;display:grid;justify-items:center;gap:.2rem;width:max-content;max-width:92%;padding:.45rem 1rem .55rem;transform:translate(-50%,-50%);border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(16,44,76,.96),rgba(6,18,34,.96));box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .8rem 2rem rgba(0,0,0,.6);text-align:center;pointer-events:none;opacity:0;visibility:hidden}",
+    Q + ".egt-banner{position:absolute;left:50%;top:50%;z-index:6;display:grid;justify-items:center;gap:.2rem;width:max-content;max-width:92%;padding:.45rem 1rem .55rem;transform:translate(-50%,0);border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(16,44,76,.96),rgba(6,18,34,.96));box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .8rem 2rem rgba(0,0,0,.6);text-align:center;pointer-events:none;opacity:0;visibility:hidden}",
     Q + ".egt-banner.is-on{opacity:1;visibility:visible}",
     Q + ".egt-banner b{font:400 min(var(--fs-3xl),max(1.1rem,calc(var(--bw,16rem) / 10)))/1.05 var(--font-display);color:#ffe6a8;letter-spacing:.01em}",
     Q + ".egt-banner span{font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:#f6e9cf}",
@@ -445,10 +445,11 @@
     function deadPose(j, m) { return GEO ? { x: GEO.cx - GEO.cw / 2 - (Math.max(1, m) - 1) * GEO.step / 2 - GEO.cw * .14 + j * 2.5, y: GEO.fanTop + GEO.cw * .1 - j * 2.5, r: -5 - j * 2, k: 1 } : ZERO; }
 
     // ---- the table geometry: a ring of seat plates, seat 0 at the bottom then clockwise; the biggest pile that fits between them ----
-    var SIZES = [[11, 4.3, 0], [9.8, 4, 0], [8.8, 3.7, 0], [7.6, 3.4, 0], [6.4, 3.1, 0], [5.2, 2.9, 0], [3.4, 2.9, 1], [2.8, 2.5, 1]];   // plate width, height (rem), mini (no name)
+    var SIZES = [[12, 5.6, 0], [11, 5.3, 0], [11, 4.3, 0], [9.8, 4, 0], [8.8, 3.7, 0], [7.6, 3.4, 0], [6.4, 3.1, 0], [5.2, 2.9, 0], [3.4, 2.9, 1], [2.8, 2.5, 1]];   // plate width, height (rem), mini (no name); the first two are tall enough for the name and two lines under it
     function ring(cnt, Wd, Ht, pw, ph, pad) {
       var rx = (Wd - pw) / 2 - pad, ry = (Ht - ph) / 2 - pad, out = [], i;
-      for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * Math.sin(a), y = Ht / 2 - ry * Math.cos(a); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }
+      var sq = function (v) { return (v < 0 ? -1 : 1) * Math.sqrt(Math.abs(v)); };   // a squarer ring: the plates stand nearer the corners, the middle stays free for a big pile
+      for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * sq(Math.sin(a)), y = Ht / 2 - ry * sq(Math.cos(a)); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }
       return out;
     }
     function hits(a, b, gp) { return a.x < b.x + b.w + gp && b.x < a.x + a.w + gp && a.y < b.y + b.h + gp && b.y < a.y + a.h + gp; }
@@ -457,7 +458,7 @@
       return true;
     }
     function fitPile(rects, Wd, Ht, rem, F, chalH, infoH, banH, dy) {
-      var cx = Wd / 2, cy = Ht / 2 + (dy || 0), gp = rem * .25, hi = Math.floor(rem * 5.6), lo = Math.floor(rem * 2), cw, r;
+      var cx = Wd / 2, cy = Ht / 2 + (dy || 0), gp = rem * .25, hi = Math.floor(rem * 8), lo = Math.floor(rem * 2), cw, r;   // big cards (the CEO, 2026-12-27: "They should be bigger")
       for (cw = hi; cw >= lo; cw -= 2) {
         var ch = cw * 1.42, fw = cw * (1 + (F - 1) * .34), fh = ch * 1.16, rw = Math.max(fw * .8, rem * 10.5), total = chalH + fh + infoH + banH, y0 = cy - total / 2;
         var bw = Math.max(rw, Math.min(Wd * .94, rem * 14));
@@ -478,7 +479,7 @@
     function layout() {
       var t = $("egtTable"), Wd = t.clientWidth, Ht = t.clientHeight;
       if (!G || !Wd || !Ht) return false;
-      var rem = remPx(), pad = Math.round(rem * .35), F = 8, chalH = rem * 1.7, infoH = rem * 1.25, banH = rem * 6.7, good = rem * 4.4, best = null, pick = null, k;
+      var rem = remPx(), pad = Math.round(rem * .35), F = 5, chalH = rem * 1.7, infoH = rem * 1.75, banH = rem * 7.5, good = rem * 6, best = null, pick = null, k;   // F: the last five cards of the pile, fanned
       for (k = 0; k < SIZES.length; k++) {
         var sz = SIZES[k], pw = Math.round(rem * sz[0]), ph = Math.round(rem * sz[1]), rects = ring(n, Wd, Ht, pw, ph, pad);
         if (!platesOk(rects, rem * .2, Wd, Ht)) continue;
@@ -501,8 +502,8 @@
       pi.style.left = Math.round(cx) + "px"; pi.style.top = Math.round(GEO.infoTop) + "px";
       var bt = GEO.banY - banH / 2, bb = GEO.banY + banH / 2, lo2 = 0, hi2 = Wd;
       L.rects.forEach(function (r) { if (r.y < bb + 2 && r.y + r.h > bt - 2) { if (r.x + r.w / 2 < cx) lo2 = Math.max(lo2, r.x + r.w + rem * .25); else hi2 = Math.min(hi2, r.x - rem * .25); } });
-      var bwid = Math.round(Math.max(rem * 9, Math.min(Wd * .94, rem * 22, 2 * Math.min(cx - lo2, hi2 - cx))));
-      bn.style.left = Math.round(cx) + "px"; bn.style.top = Math.round(GEO.banY) + "px"; bn.style.maxWidth = bwid + "px"; bn.style.setProperty("--bw", bwid + "px");
+      var bwid = Math.round(Math.max(rem * 9, Math.min(Wd * .94, rem * 27, 2 * Math.min(cx - lo2, hi2 - cx))));
+      bn.style.left = Math.round(cx) + "px"; bn.style.top = Math.round(bt) + "px";   // the banner hangs from the top of its band: a second line grows down, never over the pile line bn.style.maxWidth = bwid + "px"; bn.style.setProperty("--bw", bwid + "px");
       sizeRail();
       return true;
     }
@@ -595,6 +596,10 @@
         else if (G.chal) t = nm(G.chal.s) + "'s " + faceWord(G.chal.id) + " · " + G.chal.left + " left";
       }
       if (c.textContent !== t) c.textContent = t;
+      if (t && c.scrollWidth > c.clientWidth + 1) {   // a narrow chip: the short words (the Challenger tag on the plate says who), never cut short with dots
+        var t2 = G.phase === "collect" && G.col && G.col.why === "challenge" ? nm(G.col.s) + " wins" : G.chal ? faceWord(G.chal.id) + " \u00b7 " + G.chal.left + " left" : t;
+        if (c.textContent !== t2) c.textContent = t2;
+      }
     }
     // ---- the standings rail: always sorted, leader first, places 1..N, never shared (mid-animation: the counts on screen) ----
     function renderRail() {
@@ -703,7 +708,7 @@
       $("egtBannerT").textContent = title; $("egtBannerS").textContent = sub || "";
       b.className = "egt-banner is-on" + (kind ? " is-" + kind : "");
       if (!calm() && b.animate) {
-        try { var a = b.animate([{ opacity: 0, transform: "translate(-50%,-50%) scale(.6)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1.06)", offset: .16 }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: .26 }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: .84 }, { opacity: 0, transform: "translate(-50%,-50%) scale(.96)" }], { duration: ms, easing: "ease-out" }); b._a = a; await a.finished; }
+        try { var a = b.animate([{ opacity: 0, transform: "translate(-50%,0) scale(.6)" }, { opacity: 1, transform: "translate(-50%,0) scale(1.06)", offset: .16 }, { opacity: 1, transform: "translate(-50%,0) scale(1)", offset: .26 }, { opacity: 1, transform: "translate(-50%,0) scale(1)", offset: .84 }, { opacity: 0, transform: "translate(-50%,0) scale(.96)" }], { duration: ms, easing: "ease-out" }); b._a = a; await a.finished; }
         catch (e) { if (tok2 !== bannerTok) return; await wait(ms); }
       } else await wait(ms);
       if (tok2 === bannerTok) { b.classList.remove("is-on"); b._a = null; }
