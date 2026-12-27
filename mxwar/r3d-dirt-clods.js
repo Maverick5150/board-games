@@ -63,8 +63,10 @@ export function* clodFieldSteps(W,L,o){
       let occ=0; for(let q=0;q<8;q++){ let mx=0; for(let s=0;s<nAR;s++){ const i=q*nAR+s, hh=(at(x+AX[i],y+AY[i])-h0)*AD[i]; if(hh>mx) mx=hh; } occ+=mx<1.111?mx*0.9:1; }
       const ao=1-P.ao*0.9*Math.pow(occ/8,0.8);
       B[k]=T[k]*(P.amb*sky*ao+(1-P.amb)*lam*(1-P.shadow+P.shadow*sh)*(0.35+0.65*ao)); SH[k]=sh; } }
+  yield "clods:middle";
   /* the soil's own colour at the floor's MIDDLE, not its mean: the crowns may go to enc times it */
   const srt=Float32Array.from(B).sort(), med=srt[N>>1]||1e-3, ke=1/(med*P.enc);
+  yield "clods:pack";
   for(let y=0;y<W;y++){ const yc=y*W; for(let x=0;x<W;x++){ const k=yc+x, p=k*4, gx=(at(x+1,y)-at(x-1,y))*i2m, gy=(at(x,y+1)-at(x,y-1))*i2m, b=B[k]*ke;
       out[p]=b>=1?255:b<=0?0:Math.round(b*255); out[p+1]=Math.round(Math.min(1,Math.max(0,0.5+gx*0.5))*255); out[p+2]=Math.round(Math.min(1,Math.max(0,0.5+gy*0.5))*255); out[p+3]=Math.round(Math.min(1,Math.max(C[k],0.75*(1-SH[k])))*255); } }
   return out;
