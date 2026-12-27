@@ -271,7 +271,7 @@ export function createLook(renderer,opts){
       curDof+=(amt-curDof)*(cut?1:k); if(subjD>0) focusD+=(d-focusD)*(cut?1:Math.min(1,dt*6)); else focusD=d;
       post.setDof(F.dof?curDof:0,clamp(focusD,2.6,40));
       if(post.setAo) post.setAo(subjD>0&&subjD<(F.aoFar||30)); if(post.setLens) post.setLens(subjD);   /* (number 33: the phone's chain focuses a long lens on the subject) */
-      post.setMotion(cut?curVP:lastVP,cut?0:curDof);
+      post.setMotion(cut?curVP:lastVP,cut?0:curDof,dt);
     }
     lastVP.copy(curVP);
   };
@@ -338,7 +338,7 @@ export function createLook(renderer,opts){
   L.render=function(sc,cam,tw){
     lensFrame(cam);
     renderer.info.autoReset=false; renderer.info.reset();
-    MX_MASK.value=(L.post&&L.post.render&&L.flags&&L.flags.motionBlur>0)?1:0;   /* (polish: the chase subject's motion-blur mask only where the chain reads it; never on a frame drawn straight to the canvas) */
+    MX_MASK.value=(L.post&&L.post.render&&L.flags&&L.flags.motionBlur>0)?L.post.phone?2:1:0;   /* (2: on the phone's chain no rider and no bike is ever smeared: the lens moves because it follows riders, and the blur knows only the lens' own way: it drew a man who rides beside it as a streak) */   /* (polish: the chase subject's motion-blur mask only where the chain reads it; never on a frame drawn straight to the canvas) */
     if(L.post&&L.post.render) L.post.render(sc,cam,tw); else renderer.render(sc,cam);
   };
   L.shade=shade;
