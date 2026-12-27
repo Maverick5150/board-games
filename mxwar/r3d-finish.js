@@ -19,7 +19,7 @@ import {BIKE} from "./r3d-bike.js";
 import {lineRig,nextIn,who,fovOf} from "./r3d-linecam.js";   /* the action camera at the line */
 import {flightOf} from "./r3d-jumps.js";   /* N8: the flight he really has */
 import {TRK} from "./r3d-rider-pose.js";
-import {createJoy,airPose,airBike} from "./r3d-joy.js";   /* number 31: every winner his own way */
+import {createJoy,airPose,airBike,airTrick} from "./r3d-joy.js";   /* number 31: every winner his own way (airTrick: the whole trick in the air as a body can do it) */
 import {createFinFx} from "./r3d-finfx.js";   /* the fire as a photograph of fire, the smoke, the paper on the dirt (2026-12-27) */
 const GL=typeof window!=="undefined"?window:globalThis;
 const PI=Math.PI, R2D=180/PI, G=9.81, lerp=(a,b,t)=>a+(b-a)*t;
@@ -179,7 +179,7 @@ export function createFinish(o){
 
   /* the bike's own part of the trick (roll + = to the right, yaw + = the nose to the left): a whip lies down toward the lens and its tail swings out; the others only tip a little */
   function att(i,r){ const c=S&&S.cur; if(!c||S.late||i!==S.w||!(TK.w>0)||!c.air) return null; const k=c.k, e=TK.e, s=c.cs; r.whS=0; ATT.on=true;
-    if(k==="whip"){ const b=clamp(0.56+(c.t-0.62)*1.1,0.56,1)*clamp(0.84+c.clr*0.25,0.84,1); ATT.roll=s*1.08*b*e; ATT.yaw=-s*0.62*b*e; ATT.pz=0.05*e; }
+    if(airBike(k,ATT,e,s,c)){ /* (r3d-joy.js: the whip and the others, each man his own way) */ } else if(k==="whip"){ const b=clamp(0.56+(c.t-0.62)*1.1,0.56,1)*clamp(0.84+c.clr*0.25,0.84,1); ATT.roll=s*1.08*b*e; ATT.yaw=-s*0.62*b*e; ATT.pz=0.05*e; }
     else if(k==="nac"){ ATT.roll=-s*0.30*e; ATT.yaw=-s*0.20*e; ATT.pz=0.02*e; }
     else if(k==="superman"){ ATT.roll=s*0.06*e; ATT.yaw=0; ATT.pz=-0.10*e; }
     else if(k==="heel"){ ATT.roll=0; ATT.yaw=0; ATT.pz=0.10*e; }
@@ -192,7 +192,7 @@ export function createFinish(o){
   function lift(i,a,dt){ if(!S||S.late||i!==S.w) return a; const on=S.tk&&S.tk.k==="wheelie"&&S.tl==null&&S.go&&S.X>0&&S.X<1, T=on?(S.tk.up||0.62)*sstep(0,0.26,S.X)*(1-sstep(0.72,1,S.X))+0.03*Math.sin(S.ct*0.011):0; S.lift+=(T-S.lift)*Math.min(1,dt*9); return Math.max(a,S.lift); }
   /* the state the pose reads: the trick, the bars, no tear-off now */
   function state(i,r,st){ if(!S||S.late||!S.cur||i!==S.w||ctS()<-0.2&&!(TK.w>0)){ st.trk=null; return; } const c=S.cur, f=S.fist, tr=TK.w>0&&c.air&&TK.e>0.001; if(!tr&&f<0.002){ st.trk=null; return; }
-    TK.k=tr?c.k:"fist"; TK.cs=c.cs; TK.t=S.ct/1000; TK.fist=f; TK.a=tr?TK.e:0; st.trk=TK; st.toOK=false; st.toHold=false; if(tr&&(c.k==="whip"||c.k==="whipbig")) st.steer=clamp((st.steer||0)+c.cs*0.30*TK.e,-BIKE.STEER_MAX,BIKE.STEER_MAX); }
+    TK.k=tr?c.k:"fist"; TK.cs=c.cs; TK.t=S.ct/1000; TK.fist=f; TK.a=tr?TK.e:0; TK.x=c===S.p?S.px:S.X; TK.ro=ATT.roll; TK.yw=ATT.yaw; st.trk=TK; st.toOK=false; st.toHold=false; if(tr&&(c.k==="whip"||c.k==="whipbig")) st.steer=clamp((st.steer||0)+c.cs*0.30*TK.e,-BIKE.STEER_MAX,BIKE.STEER_MAX); }
 
   /* ---------------- the pictures ---------------- */
   const mayShow=()=>V.mode==="race"&&!(V.fight&&V.fight.on&&V.fight.T>-3)&&(CAMS.mode()==="auto"||V.clip||V.meSeats.indexOf(S.seat)>=0);   /* (number 11: a fight after the flag has the picture; number 14: a clip of the winner shows it whatever camera the person chose) */
@@ -250,8 +250,8 @@ export function createFinish(o){
   function foot(o,L,e,bx,by,bz,x,y,z){ const i=L?0:3; o.foot[i]=bez(o.foot[i],bx,x,e); o.foot[i+1]=bez(o.foot[i+1],by,y,e); o.foot[i+2]=bez(o.foot[i+2],bz,z,e); }
   function hand(o,L,e,x,y,z,px,py,pz){ const i=L?0:1, k=i*3; o.rel[i]=e; o.relT[k]=x; o.relT[k+1]=y; o.relT[k+2]=z; o.relP[k]=px; o.relP[k+1]=py; o.relP[k+2]=pz; }
   const PQ={pp:0,pr:0,py:0};
-  TRK.fn=function(P,Rp,o,k){
-    const e=k.a, f=k.fist*(1-e), cs=k.cs; let pp=o.pitch*0.28, pr=o.roll*0.30, py=0;
+  TRK.fn=function(P,Rp,o,k){ if(airTrick(P,Rp,o,k)) return;   /* (r3d-joy.js; what follows is the fallback for a kind it does not know) */
+    const e=k.a, f=k.fist*(1-e), cs=k.cs; let pp=o.pitch*(o.pvS||0.28), pr=o.roll*0.30, py=0;
     if(e>0.0005){ o.trk=e;
       if(k.k==="superman"){ P[0]=lerp(P[0],-0.68,e); P[1]=lerp(P[1],1.60,e); P[2]=lerp(P[2],0,e); pp=lerp(pp,1.22,e); pr*=1-e; o.pitch=lerp(o.pitch,0.26,e); o.roll*=1-e; o.hpitch=lerp(o.hpitch,-1.02,e);
         foot(o,true,e,-0.80,0.98,-0.62,-1.50,1.70,-0.10); foot(o,false,e,-0.80,0.98,0.62,-1.50,1.70,0.10); o.kneeAim*=1-e; o.kneeB=0.9*e; o.kneeU=-0.9*e; o.toe[0]=lerp(o.toe[0],1.15,e); o.toe[1]=lerp(o.toe[1],1.15,e); }

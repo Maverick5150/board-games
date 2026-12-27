@@ -40,7 +40,7 @@ void main(){
 /* the occlusion and the contact shadows (r = occlusion, g = light left by the contact shadows; 1 = none) */
 const CONTACT_FRAG=`
 precision highp float;
-uniform sampler2D tHalf; uniform vec2 uHTexel; uniform vec2 uProjInv; uniform vec3 uKeyV;
+uniform sampler2D tHalf; uniform vec2 uHTexel; uniform vec2 uProjInv; uniform vec2 uProjS; uniform vec3 uKeyV;
 uniform vec4 uAo;   /* x: the big ring's radius (m), y: the small ring's, z: how far it reaches (m), w: strength */
 uniform vec4 uCs;   /* x: the ray's length (m), y: how thick a thing is taken to be (m), z: strength, w: on */
 uniform sampler2D tShadow; uniform mat4 uShadowM; uniform mat4 uCamWorld; uniform vec2 uShadowT; uniform float uShOn; uniform vec3 uUpV;
@@ -48,7 +48,7 @@ uniform sampler2D tDepth; uniform float uNear; uniform float uFar;   /* (the ful
 #include <packing>
 varying vec2 vUv;
 ${IGN}
-vec3 vpos(vec2 uv,float z){ vec2 n=uv*2.0-1.0; return vec3(n.x*uProjInv.x*z,n.y*uProjInv.y*z,-z); }
+vec3 vpos(vec2 uv,float z){ vec2 n=uv*2.0-1.0; return vec3((n.x+uProjS.x)*uProjInv.x*z,(n.y+uProjS.y)*uProjInv.y*z,-z); }
 float zat(vec2 uv){ return abs(textureLod(tHalf,uv,0.0).a); }
 float zfull(vec2 uv){ float d=textureLod(tDepth,uv,0.0).x; return d>=0.9999999?uFar:-perspectiveDepthToViewZ(d,uNear,uFar); }
 void main(){
@@ -94,7 +94,7 @@ void main(){
     for(int i=0;i<10;i++){
       float t=(float(i)+jt)/10.0; t*=t; vec3 Rr=O+uKeyV*(t*len+0.01);
       float zr2=-Rr.z; if(zr2<0.05) break;
-      vec2 uv=vec2(Rr.x/(zr2*uProjInv.x),Rr.y/(zr2*uProjInv.y))*0.5+0.5;
+      vec2 uv=(vec2(Rr.x/(zr2*uProjInv.x),Rr.y/(zr2*uProjInv.y))-uProjS)*0.5+0.5;
       if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0) break;
       float zs=zfull(uv), dz=zr2-zs, bias=0.002+0.0012*zr2;
       occ=max(occ,smoothstep(bias,bias*2.5,dz)*(1.0-smoothstep(uCs.y*0.6,uCs.y,dz))*(1.0-0.55*t));
@@ -150,7 +150,7 @@ void main(){
 const LENS_FRAG=`
 precision highp float;
 uniform sampler2D tHalf; uniform vec2 uTexel; uniform vec4 uDof;   /* x: amount, y: focus (m), z: the near field's share (0 on a live long lens), w: the largest radius (half-size pixels) */
-uniform float uMB; uniform mat4 uPrevVP; uniform mat4 uCamWorld; uniform vec2 uProjInv; uniform float uFar;
+uniform float uMB; uniform mat4 uPrevVP; uniform mat4 uCamWorld; uniform vec2 uProjInv; uniform vec2 uProjS; uniform float uFar;
 varying vec2 vUv;
 ${IGN}
 float coc(float z){ float d=(z-uDof.y)/max(z,0.05); return d>0.0?clamp((d-0.08)*1.6,0.0,1.0):clamp((-d-0.12)*1.6,0.0,1.0)*uDof.z; }
@@ -171,7 +171,7 @@ void main(){
     }
   }
   if(uMB>0.001&&h0.a>0.0&&z0<uFar*0.98){
-    vec2 ndc=vUv*2.0-1.0; vec3 wp=(uCamWorld*vec4(ndc.x*uProjInv.x*z0,ndc.y*uProjInv.y*z0,-z0,1.0)).xyz;
+    vec2 ndc=vUv*2.0-1.0; vec3 wp=(uCamWorld*vec4((ndc.x+uProjS.x)*uProjInv.x*z0,(ndc.y+uProjS.y)*uProjInv.y*z0,-z0,1.0)).xyz;   /* (uProjS: the start shot shifts its lens to one side: without it the whole start was smeared although the lens stood still) */
     vec4 pp=uPrevVP*vec4(wp,1.0); vec2 puv=pp.xy/pp.w*0.5+0.5; vec2 vel=(vUv-puv)*uMB; float vl=length(vel); if(vl>0.025) vel*=0.025/vl;
     if(vl>0.0012){ vec3 acc=res; float n=1.0, jt=ign(gl_FragCoord.xy)-0.5;
       for(int i=1;i<=8;i++){ float f=(float(i)+jt)/8.0-0.5; vec4 t=textureLod(tHalf,vUv-vel*f*2.0,0.0); float m=step(0.0,t.a); acc+=t.rgb*m; n+=m; }   /* (the chased rider's pixels are never smeared into the streak) */
@@ -280,7 +280,7 @@ export function createPhonePost(renderer,f0){
   const fsMesh=new THREE.Mesh(fsGeo,null); fsMesh.frustumCulled=false; const fsScene=new THREE.Scene(); fsScene.add(fsMesh); const fsCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   const mk=(frag,uni,extra)=>new THREE.ShaderMaterial(Object.assign({uniforms:uni,vertexShader:VERT,fragmentShader:frag,depthTest:false,depthWrite:false,toneMapped:false,fog:false},extra||{}));
   const U={tScene:{value:null},tDepth:{value:null},tHalf:{value:null},tAo:{value:null},tFx:{value:null},tGlow:{value:null},tSrc:{value:null},
-    uTexel:{value:new THREE.Vector2()},uHTexel:{value:new THREE.Vector2()},uHSize:{value:new THREE.Vector2()},uNear:{value:0.5},uFar:{value:4200},uProjInv:{value:new THREE.Vector2(1,1)},uKeyV:{value:new THREE.Vector3(0,1,0)},
+    uTexel:{value:new THREE.Vector2()},uHTexel:{value:new THREE.Vector2()},uHSize:{value:new THREE.Vector2()},uNear:{value:0.5},uFar:{value:4200},uProjInv:{value:new THREE.Vector2(1,1)},uProjS:{value:new THREE.Vector2()},uKeyV:{value:new THREE.Vector3(0,1,0)},
     uAo:{value:new THREE.Vector4(0.6,0.14,36,1)},uCs:{value:new THREE.Vector4(0.45,0.32,0.55,1)},uStep:{value:new THREE.Vector2()},
     uThresh:{value:1.35},uKnee:{value:0.45},uGain:{value:1},
     uDof:{value:new THREE.Vector4(0,8,0,12)},uMB:{value:0},uPrevVP:{value:new THREE.Matrix4()},uCamWorld:{value:new THREE.Matrix4()},
@@ -290,13 +290,13 @@ export function createPhonePost(renderer,f0){
   const own=names=>{ const o={}; names.forEach(n=>{ o[n]=U[n]; }); return o; };
   const mPack=mk(PACK_FRAG,own(["tScene","tDepth","uTexel","uNear","uFar"]));
   U.uUpV={value:new THREE.Vector3(0,1,0)}; U.tShadow={value:null}; U.uShadowM={value:new THREE.Matrix4()}; U.uShadowT={value:new THREE.Vector2(1/1024,1/1024)}; U.uShOn={value:0};
-  const mContact=mk(CONTACT_FRAG,own(["tHalf","uHTexel","uProjInv","uKeyV","uAo","uCs","tShadow","uShadowM","uCamWorld","uShadowT","uShOn","uUpV","tDepth","uNear","uFar"]));
+  const mContact=mk(CONTACT_FRAG,own(["tHalf","uHTexel","uProjInv","uProjS","uKeyV","uAo","uCs","tShadow","uShadowM","uCamWorld","uShadowT","uShOn","uUpV","tDepth","uNear","uFar"]));
   const eU1=own(["tHalf"]); eU1.tAo={value:null}; eU1.uStep={value:new THREE.Vector2()};
   const mEdgeX=mk(EDGE_FRAG,eU1);
   const mGPre=mk(GPRE_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()},uThresh:U.uThresh,uKnee:U.uKnee});
   const mGDown=mk(GDOWN_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()}});
   const mGUp=mk(GUP_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()},uGain:{value:1}},{transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendEquation:THREE.AddEquation});
-  const lU=own(["tHalf","uDof","uMB","uPrevVP","uCamWorld","uProjInv","uFar"]); lU.uTexel={value:new THREE.Vector2()};
+  const lU=own(["tHalf","uDof","uMB","uPrevVP","uCamWorld","uProjInv","uProjS","uFar"]); lU.uTexel={value:new THREE.Vector2()};
   const mLens=mk(LENS_FRAG,lU);
   const mFinal=mk(FINAL_FRAG,own(["tScene","tDepth","tHalf","tAo","tFx","tGlow","uTexel","uHSize","uNear","uFar","uOn","uMix","uDof","uInvVP","uCamPos","uHaze","uHazeI","uHazeK","uVeil","uGlass","uDbg","uClar","uTone","toneMappingExposure"]));
   const sizeV=new THREE.Vector2(), prevVP=new THREE.Matrix4(), V3=new THREE.Vector3();
@@ -322,7 +322,7 @@ export function createPhonePost(renderer,f0){
     if(F.pcss!==false) PS.frame(scene,F.night,true); else { PS.off(); PS.frame(scene,F.night,true); PS.off(); }   /* the soft shadows (r3d-phone-shadow.js): the key light's radius for this frame */
     renderer.autoClear=true; renderer.setRenderTarget(rtScene); renderer.render(scene,cam); renderer.autoClear=false;
     const hw=rtHalf.width, hh=rtHalf.height, pe=cam.projectionMatrix.elements;
-    U.uTexel.value.set(1/W,1/H); U.uHTexel.value.set(1/hw,1/hh); U.uHSize.value.set(hw,hh); U.uNear.value=cam.near; U.uFar.value=cam.far; U.uProjInv.value.set(1/pe[0],1/pe[5]);
+    U.uTexel.value.set(1/W,1/H); U.uHTexel.value.set(1/hw,1/hh); U.uHSize.value.set(hw,hh); U.uNear.value=cam.near; U.uFar.value=cam.far; U.uProjInv.value.set(1/pe[0],1/pe[5]); U.uProjS.value.set(pe[8],pe[9]);
     U.tScene.value=rtScene.texture; U.tDepth.value=depthTex;
     cam.updateMatrixWorld(); U.uCamWorld.value.copy(cam.matrixWorld); U.uInvVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse); U.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
     /* the lens this frame: a long lens (30 degrees and less) blurs what lies behind the subject; the shows and replays keep the amount r3d-look.js gives (their near field too) */

@@ -24,6 +24,7 @@ import {clamp,sstep,now,clear,clearDist} from "./r3d-util.js";
 import {motionMode} from "./r3d-quality.js";
 import {createPreGate} from "./r3d-pregate.js";
 import {createPyro} from "./r3d-pyro.js";
+import {eraPyro} from "./r3d-era-looks.js";   /* (no flames, no darkened house before 2008) */
 import {createLot} from "./r3d-lot.js";   /* the party in the lot outside the stadium */   /* the flames and the dark house of the opening show */   /* the gate's own cameras of the wait (the walk, the faces, the place) */
 import {commit,PB,NB,BIKE} from "./r3d-riders.js";   /* brief 72: the LITE replay ring re-poses the live riders' meshes from its samples */
 import {poseBike,hideBike} from "./r3d-bike.js";
@@ -657,6 +658,7 @@ export function createCams(VIEW){
     if(!shot) return false;
     if(shot.type==="crash"&&shot.seq&&pri<9.5) return true;
     if(shot.why==="start"&&shot.t<shot.min) return true;
+    if(shot.why==="tear"&&shot.t<shot.min&&pri<9.3) return true;   /* (E5: the tear-off shot plays its 3 s: no booth line cuts it) */
     if(shot.why==="holeshot"&&shot.t<shot.min&&pri<9.3) return true;   /* the holeshot shot plays its 4.5 s: no line cuts it */
     if(shot.type==="line"&&shot.pri>=9) return true;
     if(shot.story&&story&&shot.story!==story&&VIEW.T<shot.story.until&&shot.t<2.5&&shot.story.pri>=pri) return true;   /* a story is on the screen for 2.5 s before the next one cuts it */
@@ -916,6 +918,7 @@ export function createCams(VIEW){
     /* THE CRASH SEQUENCE: the shot stays on the fallen rider until he is riding off (or walked off), whatever else is happening (crashSeq) */
     bigNow(); if(shot.type==="crash"&&shot.seq&&crashSeq()) return;
     if(heldTurn()) return;
+    if(tearDirect(dt)) return;   /* E5: the tear-off shot (below, before the presets) */
     /* the director's own eyes, and the booth's line waiting for a free moment */
     actScan(); scanEvents(); if(story&&story.seq&&story.applied&&shot.story===story&&shot.stage!=null&&shot.stage>=0&&VIEW.T<story.until&&stageOf(story)!==shot.stage){ story.applied=false; story.applyAt=VIEW.T; }   /* E1: the voice names the next rider */
     if(story&&!story.applied) applyStory();
@@ -1435,7 +1438,7 @@ export function createCams(VIEW){
       if(!slab(ex,px-ex,b.x0,b.x1,lfT)||!slab(ey,py-ey,0,b.y1,lfT)||!slab(ez,pz-ez,b.z0,b.z1,lfT)) continue;
       if(lfT[1]>=lfT[0]&&lfT[1]>=0&&lfT[0]<=1) return false; }
     return true; }
-  const PG=createPreGate({view:VIEW,E:E,T:T,RG:RG,pyro:createPyro(THREE,VIEW),lot:createLot(VIEW),shot:()=>shot,cut:()=>{ camS.snap=true; },terrainAt:terrainAt,safeCam:(p,c)=>safeCam(p,c),free:()=>freeRect()});
+  const PG=createPreGate({view:VIEW,E:E,T:T,RG:RG,pyro:eraPyro(createPyro(THREE,VIEW)),lot:createLot(VIEW),shot:()=>shot,cut:()=>{ camS.snap=true; },terrainAt:terrainAt,safeCam:(p,c)=>safeCam(p,c),free:()=>freeRect()});
   function rigStart(dt,snap){
     const g=VIEW.gate, K=shot.k, rs=VIEW.rs, asp=VIEW.W/Math.max(1,VIEW.H), port=asp<1, racing=VIEW.mode==="race";
     let n=0, minD=1e9, leadD=-1e9, d1=-1e9, d2=-1e9, d3=-1e9;
@@ -2024,6 +2027,82 @@ export function createCams(VIEW){
   /* E1: can the picture go to this rider at once (he is on the track, not gone)? -1 = an instant replay is on */
   const canSeat=seat=>{ if(RP) return -1; const i=VIEW.rs.findIndex(x=>x.seat===seat); if(i<0) return 0; const r=VIEW.rs[i]; return r&&r.pos&&(!r.gone||r.crash)?1:0; };
   function seeAll(out,hide){ const n=VIEW.rs.length; for(let i=0;i<n;i++) out[i]=seeIdx(i,hide); return n; }
+  /* ================ E5: THE TEAR-OFF SHOT (the CEO, 2026-12-27: "I still haven't seen a rider ... rip their tear strip off"; 2026-12-23: "Have the riders rip off their tear strips on their goggles when it collects too much dirt") ================
+     VIEW ONLY: nothing here reaches the model (the order, the times, the falls and the saved races are not touched). A man with a dirty lens tears the film off on a calm stretch (r3d-rider-pose.js tearStep, brief 82) but nobody had ever been
+     on him close enough. When nothing is going on (the director's own calm test, r3d-director.js busy()), no replay, no story, not the first 12 s and not the last lap, and not within 60 s of the last one, the director cuts to a tight shot from the
+     front quarter of a man who can do it now (calm for 0.35 s, the road plain for 30 m, nobody in front, someone ahead of him whose roost would have dirtied his lens: it is brought to half a lens, which is what that roost would have done): the
+     lens is seen dirty for 0.7 s, then he is asked (st.toCmd) and the hand goes up to the goggles' outer edge, rips the film off sideways, the film flutters back in the wake, the lens flashes clean, the hand goes back to the bar. 3.4 s at the most.
+     tearScan() counts every tear-off that happens in the live picture (the helmet's share of the picture's height, the seconds he was in the frame, big enough and not hidden): CAMS.tearLog() is what the tests and the shows read. */
+  const TEAR_KEEP=/^(crash|start|holeshot|yellow|checkered|podium|pass|lead-change|battle|war|fall|restart)$/;   /* (the booth's filler lines about the man in front: the picture may leave them for 3 s; a pass, a fight, a fall, a lead change, the person or a war it may not) */
+  const TEARX={fm:[],last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:"",h:{},ends:[],tr:[],sh:null};
+  const tearWrapD=d=>{ const L=VIEW.C&&VIEW.C.L>0?VIEW.C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; };
+  function tearEye(r,yaw,d,s,o){ const c=Math.cos(yaw), sn=Math.sin(yaw), g=(r.gy!=null?r.gy:r.pos.y-1); o.set(r.pos.x+c*d+sn*s,g+1.28,r.pos.z+sn*d-c*s); return o; }   /* (forward = (cos, sin), his left = (sin, -cos)) */
+  /* E5 round 2: the best tear-off of the race is one entry for the race show (TEARX.best, CAMS.tearInfo().best) and is shown ONCE as a slow-motion replay (the replay machine's own speed) in a quiet moment: right after the tear shot, never over a pass, a fall, the last lap or the finish */
+  function tearOffer(T0){ const ev=TEARX.ev; TEARX.ev=null; if(!ev||TEARX.rep||RP||VIEW.finished||lastLapNear()||HELD.length) return; const D=DR(); if(!D) return; actScan(); if(D.busy(ACT,bigNow(),30,null)) return;
+    if(shot&&(shot.type==="crash"||shot.type==="line"||shot.why==="start")) return; if(T0-ev.T>4.6) return;
+    try{ if(replayNow({subj:ev.i,ev:ev.T,k:"manual"})){ TEARX.rep=true; TEARX.repT=T0; } }catch(e){} }
+  function tearPick(){
+    const R=VIEW.R, rs=VIEW.rs, n=rs.length; let best=-1, bs=-1e9;
+    for(let i=0;i<n;i++){ const r=rs[i], st=VIEW.st[i], to=R&&R.rig&&R.rig[i]&&R.rig[i].to; if(!r||!r.pos||!st||!to||r.gone||r.crash||r.onStart||r.rem||r.boot||!st.toGo||!st.toHold||to.on||to.cool>0||to.stack<=0||(r.v||0)<9||(st.lens||0)<0) continue;
+      let ahead=false, near=false; for(let q=0;q<n;q++){ const o=rs[q]; if(o===r||o.gone||!o.pos) continue; const dd=tearWrapD((o.D||0)-(r.D||0)); if(dd>3&&dd<45&&Math.abs((o.lat||0)-(r.lat||0))<4) ahead=true; }
+      if(!ahead&&(st.lens||0)<0.4) continue;
+      tearEye(r,r.th||0,3.6,1.3,tv4); for(let q=0;q<n;q++){ const o=rs[q]; if(o===r||o.gone||!o.pos) continue; if(Math.hypot(o.pos.x-tv4.x,o.pos.z-tv4.z)<3.0&&Math.abs(o.pos.y-tv4.y)<3){ near=true; break; } } if(near) continue;
+      const sc=(st.lens||0)+(ahead?0.3:0)+(isMe(i)?0.2:0)+(st.toSee>0?0.15:0)-0.004*Math.abs((r.D||0)-(rs[VIEW.leaderIdx()]&&rs[VIEW.leaderIdx()].D||0)); if(sc>bs){ bs=sc; best=i; } }
+    return best; }
+  function tearStart(i,why){ const r=VIEW.rs[i], st=VIEW.st[i], to=VIEW.R.rig[i].to; const T0=+VIEW.T||0;
+    if((st.lens||0)<0.5){ st.lens=0.5; if(VIEW.R.lens) VIEW.R.lens[i]=0.5; }
+    TEARX.last=T0; TEARX.n++; st.toCmd=false; setShot({type:"show",style:"tear",subj:i,victim:null,pri:7.5,min:3.9,max:4.3,rig:rigTear,why:"tear",reason:why||"goggles",c0:to.cnt}); }
+  /* once a frame, from director(), after the replay and the show have had their say: the count of tear-offs in the picture, the abort of a shot that cannot go on, the decision to cut to one */
+  function tearDirect(dt){
+    const T0=+VIEW.T||0;
+    if(TEARX.R!==VIEW.R){ TEARX.R=VIEW.R; TEARX.last=-1e9; TEARX.n=0; TEARX.seq.length=0; TEARX.log.length=0; TEARX.best=null; TEARX.fm.length=0; TEARX.rep=false; TEARX.ev=null; TEARX.h={}; TEARX.ends.length=0; TEARX.tr.length=0; TEARX.sh=null; }   /* (a new race: the count and the minute start again) */
+    tearScan(dt);
+    if(TEARX.sh&&TEARX.sh!==shot&&TEARX.sh.why==="tear"){ TEARX.ends.push({t:+TEARX.sh.t.toFixed(2),hid:+(TEARX.sh.hid||0).toFixed(2),small:+(TEARX.sh.small||0).toFixed(2),out:+(TEARX.sh.out||0).toFixed(2),cmd:TEARX.sh.cmdT||0,next:shot?shot.type+":"+(shot.why||""):"",reason:shot&&shot.reason||""}); if(TEARX.ends.length>12) TEARX.ends.shift(); }   /* (the lead: no replay offer; tearOffer below stays unused) */ TEARX.sh=shot;
+    if(shot.why==="tear"){ const i=shot.subj, r=VIEW.rs[i], st=VIEW.st[i], to=VIEW.R&&VIEW.R.rig[i]&&VIEW.R.rig[i].to, t=shot.t;
+      if(!TEARX.ev&&VIEW.R&&VIEW.R.fl&&VIEW.R.fl[i*16]===1) TEARX.ev={i:i,T:T0};
+      if(TEARX.tr.length<80) TEARX.tr.push([+t.toFixed(2),st.toHold?1:0,to.on?1:0,+(to.A||0).toFixed(2),+(st.lens||0).toFixed(2),to.cnt,r.air?1:0,+(r.v||0).toFixed(1),+(shot.hid||0).toFixed(2),shot.out?+shot.out.toFixed(2):0,st.toWhy|0,st.toGo?1:0,st.toOK?1:0,+(r.toQ||0).toFixed(2),to.cool>0?1:0,to.stack|0,+(to.u||0).toFixed(2),to.stg|0]);
+      if(!r||!st||!to||r.crash||r.gone){ if(st) st.toCmd=false; TEARX.last=T0-40; pickShot(true); return true; }
+      if(!shot.cmdT&&!to.on&&to.cnt===shot.c0){ if(!st.toHold&&t<1.0){ TEARX.last=T0-40; TEARX.h.abortHold=(TEARX.h.abortHold|0)+1; pickShot(true); return true; } if(t>=0.45){ st.toCmd=true; shot.cmdT=t; } }
+      else if(shot.cmdT&&!to.on&&to.cnt===shot.c0&&t>shot.cmdT+2.6){ st.toCmd=false; TEARX.why="no go"; TEARX.last=T0-40; TEARX.h.noGo=(TEARX.h.noGo|0)+1; pickShot(true); return true; }
+      if(to.on&&!shot.ext){ shot.ext=1; shot.min=Math.max(shot.min,t+2.3); shot.max=Math.max(shot.max,t+2.6); }   /* (a tear-off that starts late (the road was not plain) takes the shot's time with it: the film still has its 1.8 s) */
+      if(t>=shot.max){ pickShot(true); return true; }
+      return true; }   /* (the director's own leaving rules (a line that is ending, a man who is a little small) do not cut the tear-off shot short: it plays its 3 s) */
+    VIEW.tearWant=false;
+    { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<1.0?"shot young":shot.story&&TEAR_KEEP.test(shot.story.kind)&&!(TEARX.n===0&&T0>30&&/^(battle|war)$/.test(shot.story.kind))?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
+        (shot.type==="crash"||shot.type==="line"||shot.type==="gate"||shot.type==="turn1"||shot.type==="show"||shot.why==="start"||shot.why==="yellow"||shot.why==="launch"||shot.why==="holeshot")?"shot type":"";
+      if(why){ TEARX.why=why; TEARX.h[why]=(TEARX.h[why]|0)+1; return false; } }
+    VIEW.tearWant=true;   /* (race3d.js works out who could go for every man while the director looks) */
+    if(T0-TEARX.chk<0.25) return false; TEARX.chk=T0; const D=DR(); if(!D) return false; actScan(); const w=D.busy(ACT,bigNow(),30,null); if(w&&!(TEARX.n===0&&T0>35&&!/crash|fall|start|flag|pass|lead/i.test(w))){ TEARX.why="busy: "+w; TEARX.h.busy=(TEARX.h.busy|0)+1; return false; }
+    const i=tearPick(); if(i<0){ TEARX.why="nobody"; TEARX.h.nobody=(TEARX.h.nobody|0)+1; return false; }
+    tearStart(i,"goggles"); return true; }
+  /* the shot: from the front quarter, 3.6 m ahead and 1.3 m to his left (the hand that tears is the left one), the lens at the height of his chest, aimed at his head; it closes to 2.9 m / 1.1 m as the lens is seen and the hand goes up, and
+     opens a little as the film leaves so that the film and the flash are in the picture; his own heading, smoothed (a rider's yaw is not steady) */
+  function rigTear(dt,snap,E,T,RG,sh){
+    const r=VIEW.rs[sh.subj]; if(!r||!r.pos) return; const K=sh.k, t=sh.t||0, asp=VIEW.W/Math.max(1,VIEW.H), th=r.th||0;
+    if(!K.hyT){ K.hyT=new Sd(th); K.tx2=new Sd(r.pos.x); K.tz2=new Sd(r.pos.z); } const yaw=K.hyT.stepA(th,0.2,dt);
+    const u=sstep(0,1.3,t), d=3.6-0.7*u+0.25*sstep(1.5,2.6,t), s=1.3-0.2*u;
+    tearEye(r,yaw,d,s,E); const g=(r.gy!=null?r.gy:r.pos.y-1);
+    T.set(r.pos.x+Math.cos(yaw)*0.05,g+1.46+0.02*Math.sin(t*2),r.pos.z+Math.sin(yaw)*0.05);
+    /* the lead (2026-12-27): THE LENS STAYS WITH THE MAN. (It went with the film: two seconds of a strip over empty dirt and no rider.) The film whips back past his shoulder by itself; the aim leans a quarter of the way toward it for half a second, then his clean goggles have the picture */
+    { const R=VIEW.R, fl=R&&R.fl, o=sh.subj*16, live=fl&&fl[o]===1; if(live&&K.fT===undefined) K.fT=t; const a=K.fT===undefined?9:t-K.fT, w0=live&&a<1.0?0.26*sstep(0,0.18,a)*(1-sstep(0.45,1.0,a)):0; K.fW=(K.fW||0)+(w0-(K.fW||0))*Math.min(1,dt*9);
+      if(K.fW>0.002&&live){ const fx=fl[o+2]-T.x, fy=fl[o+3]-T.y, fz=fl[o+4]-T.z, d2=Math.hypot(fx,fy,fz)||1, q=Math.min(1,1.6/d2)*K.fW; T.x+=fx*q; T.y+=fy*q; T.z+=fz*q; } }
+    RG.fov=(asp<1?1.45:1)*(25+7*sstep(1.1,1.9,t)); RG.roll=0; RG.near=0.25; RG.clr=0.45; RG.follow=false; }
+  /* the count: every tear-off in the live picture, from the first lift of the hand to the hand back on the bar */
+  const tearHead=new THREE.Vector3();
+  function tearScan(dt){
+    const R=VIEW.R; if(!R||!R.rig||RP||VIEW.mode!=="race"||!(dt>0)) return; const n=VIEW.rs.length;
+    cam.updateMatrixWorld(); const tn=Math.tan(cam.fov*PI/360);
+    for(let i=0;i<n;i++){ const to=R.rig[i]&&R.rig[i].to, r=VIEW.rs[i]; if(!to||!r) continue; let q=TEARX.seq[i];
+      { const fl=R.fl, fo=i*16, fm=TEARX.fm[i];   /* the film in the picture: its width as a share of the picture width, the seconds it is in the frame at 3 % or more, the best share */
+        if(fl&&fl[fo]===1){ tearHead.set(fl[fo+2],fl[fo+3],fl[fo+4]); const dx=tearHead.x-cam.position.x, dy=tearHead.y-cam.position.y, dz=tearHead.z-cam.position.z, dd=Math.sqrt(dx*dx+dy*dy+dz*dz), wf=0.28/(2*Math.max(0.2,dd)*tn*(VIEW.W/Math.max(1,VIEW.H)));
+          tearHead.project(cam); const inF=tearHead.z<1&&Math.abs(tearHead.x)<0.98&&Math.abs(tearHead.y)<0.98; const m=fm||(TEARX.fm[i]={vis:0,max:0,t:0,seat:r.seat}); m.t+=dt; if(inF&&wf>=0.03) m.vis+=dt; if(inF&&wf>m.max) m.max=wf; }
+        else if(fm){ TEARX.fm[i]=null; for(let k=TEARX.log.length-1;k>=0;k--){ const e=TEARX.log[k]; if(e.seat===fm.seat&&e.fw===undefined){ e.fw=+(fm.max*100).toFixed(1); e.fvis=+fm.vis.toFixed(2); break; } } } }
+      if(to.on&&r.pos){ if(!q) q=TEARX.seq[i]={T0:+(+VIEW.T||0).toFixed(2),vis:0,max:0,off:false,offOK:false,offSz:0,c0:to.cnt,lens:+(to.lens0||0).toFixed(2),how:to.cmd?"shot":to.seen?"seen":"own",shot:(shot?shot.type+":"+(shot.why||shot.style||""):"")};
+        tearHead.set(r.pos.x,(r.gy!=null?r.gy:r.pos.y-1)+1.5,r.pos.z); const dx=tearHead.x-cam.position.x, dy=tearHead.y-cam.position.y, dz=tearHead.z-cam.position.z, dd=Math.sqrt(dx*dx+dy*dy+dz*dz), sz=0.30/(2*Math.max(0.3,dd)*tn);
+        tearHead.project(cam); const inF=tearHead.z<1&&Math.abs(tearHead.x)<0.96&&Math.abs(tearHead.y)<0.94, ok=inF&&sz>=1/12&&seenNow(cam.position.x,cam.position.y,cam.position.z,i)>=0.5;
+        if(ok) q.vis+=dt; if(sz>q.max&&inF) q.max=sz; if(to.off&&!q.off){ q.off=true; q.offOK=ok; q.offSz=sz; } }
+      else if(q){ TEARX.seq[i]=null; if(to.cnt>q.c0){ const e={T:q.T0,seat:r.seat,lens:q.lens,how:q.how,shot:q.shot,vis:+q.vis.toFixed(2),size:+q.max.toFixed(3),offSize:+q.offSz.toFixed(3),clear:q.offOK&&q.vis>=0.45?1:0}; TEARX.log.push(e); if(TEARX.log.length>200) TEARX.log.shift(); if(e.clear&&(!TEARX.best||e.vis*e.size>TEARX.best.vis*TEARX.best.size)) TEARX.best=e; } } } }
+
   /* ---------------- the presets and the tools ---------------- */
   function setMode(m){ if(!m) return mode; if(!MODES.some(x=>x.id===m)) return mode; if(m===mode) return mode; mode=m; camS.snap=true; replayCancel("camera"); if(shot&&shot.type!=="gate"&&VIEW.mode==="race") pickShot(true); return mode; }
   function nextMode(){ const i=MODES.findIndex(x=>x.id===mode); return setMode(MODES[(i+1)%MODES.length].id); }
@@ -2049,6 +2128,7 @@ export function createCams(VIEW){
       recFrame:REC?REC.total*4:0,recN:REC?REC.Q.length:0,subj:RP?RP.subj:-1,k:RP?RP.k:"",plan:RP?planInfo(RP.A):JOB?{st:JOB.st,n:JOB.n}:null,why:RPX.why||"",real:RP?+RP.real.toFixed(2):0,style:RP?RP.style:-1,tp:RP?+RP.tp.toFixed(2):0,dbg:Object.assign({},RPX.dbg)}; },
     state:function(){ const sd=i=>{ const q=i!=null&&i>=0?VIEW.rs[i]:null; return q?q.seat:-1; }; return {mode:mode,shot:shot?{type:shot.type,style:shot.style||"",why:shot.why||"",kind:shot.story?shot.story.kind:"",subj:shot.subj,subjSeat:sd(shot.subj),victimSeat:sd(shot.victim),mount:shot.k&&shot.k.mount||"",fov:+camS.fov.toFixed(1),need:shot.fovNeed!=null?+shot.fovNeed.toFixed(1):0,out:+(shot.out||0).toFixed(1)}:null,act:ACT.top?{kind:ACT.top.kind,seats:ACT.top.idx.map(sd),score:+ACT.top.score.toFixed(2),n:ACT.list.length}:null,youOut:+youOut.toFixed(1),replay:!!RP,replays:replays,rec:REC?REC.Q.length:0,recMB:REC?+((REC.Q.length+KEPT.Q.length+(REC.pool?REC.pool.length:0))*REC.total*4/1048576).toFixed(1):0,recLite:!!(REC&&REC.lite),share:+share.toFixed(2)}; },
     setShot:setShot, pickShot:pickShot, director:director, camera:camera, force:force, focus:focus,
+    tearLog:function(){ return TEARX.log.map(x=>Object.assign({},x)); }, tearInfo:function(){ return {n:TEARX.n,last:+TEARX.last.toFixed(1),why:TEARX.why,h:TEARX.h,best:TEARX.best,ends:TEARX.ends,tr:TEARX.tr}; }, tearGo:function(i){ if(i==null||i<0||!VIEW.rs[i]||!VIEW.R) return false; tearStart(i,"test"); return true; },   /* (E5: the tests) */
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },
     solidList:()=>{ for(let i=0;i<8&&!(SOL&&SOL.w===VIEW.world&&SOL.m>=SOL.M.length);i++) solids(); return SOL&&SOL.m>=SOL.M.length?SOL.L:null; },   /* (number 14: the things that stand on the ground, for the show's lenses) */

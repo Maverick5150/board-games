@@ -3,7 +3,8 @@
    shoulders, cloth that hangs and folds, hands with a thumb, shoes), each in one to three actions (arms folded, a phone up, pointing, clapping, a cup, talking, a child's cheer, a folding chair, a cooler),
    seen from the front-left and the back-left (the game mirrors them for the other side). One sheet for everybody nearer than about 18 m (art/folk-near.webp, 0.86 cm a pixel), the same figures at half size for
    everybody further (art/folk-far.webp), and beside each its normal sheet (the normal, which cloth, how much is cloth). The game colours the cloth (dull washed colours, no two in a group alike, no twin within 8 m)
-   and lights every pixel with the round's own sun, the sky from above and the ground from below, as the riders are lit. One draw call for all of them; nobody is drawn larger than 1.6 times his own pixels.
+   and lights every pixel with the round's own sun, the sky from above and the ground from below, as the riders are lit, and with the people's own light (r3d-people-light.js: the whole sky
+   round a standing man and the warm bounce of the sunlit ground, so that a crowd with the sun behind it is never a row of black cut-outs). One draw call for all of them; nobody is drawn larger than 1.6 times his own pixels.
    THE OLD YEARS: crowd-atlas.js, ninety people in four moments seen from four sides (the code below the folk).
    REFINE: the places are loosened up: nobody stands in his neighbour, no two neighbours are the same person, groups talk to each other, the tall ones are not all in front, a few gaps.
    LIFE: most stand and shift their weight; now and then one in ten raises a phone for a while; when the riders come the heads turn with them, phones go up, the ones who have
@@ -12,8 +13,9 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,vnoise,rngf} from "./r3d-util.js";
 import {photo} from "./r3d-outdoor.js";
-import {nearMesh,nearAssign} from "./r3d-people-near.js";   /* (the old years' close sheet: none; kept for its callers) */
+import {nearMesh,nearAssign,prePack} from "./r3d-people-near.js";   /* (the old years' close sheet: none; kept for its callers) */
 import {FOLK} from "./r3d-folk-sets.js";   /* (the folk: who, where on the sheets, their actions) */
+import {PL} from "./r3d-people-light.js";   /* (the people's own light: the sky's share on them and the bounce of the sunlit ground) */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
@@ -54,7 +56,7 @@ export function refine(P,ctx){
       const th=0.5*Math.atan2(2*sxz,sxx-szz), lx=Math.cos(th), lz=Math.sin(th); let bt=0, bg=-9;   /* (along the line the ones round him stand on: a fence, a row on the bank) */
       for(let t=-1.2;t<1.21;t+=0.2){ const g=vnoise((p[0]+lx*t)/2.6+41.3,(p[2]+lz*t)/2.6+17.9)-0.06*Math.abs(t); if(g>bg){ bg=g; bt=t; } } if(Math.abs(bt)<0.1) continue;
       let sw=0, sb=0; near(p,3.0,(q,j)=>{ if(j===i||drop[j]) return; const s=(q[0]-p[0])*lx+(q[2]-p[2])*lz, w=1/(0.3+Math.hypot(q[0]-p[0],q[2]-p[2])); if(Math.abs(s)<0.2) return; sw+=w*s*s; sb+=w*s*(q[1]-p[1]); }); if(sw<0.4) continue;
-      const b=Math.max(-0.6,Math.min(0.6,sb/sw)); for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=(!FR||FR(x,z))&&(!TK||TK(x,z)>=TK(p[0],p[2])-0.15); near(p,1.8,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]=HF?HF(x,z)-0.02:p[1]+b*bt*f; break; } } }   /* (the ground's own height where he now stands: a guess from the slope sinks him into a bank) */
+      const b=Math.max(-0.6,Math.min(0.6,sb/sw)), t0=TK?TK(p[0],p[2]):0; for(let f=1;f>0.3;f-=0.5){ const x=p[0]+lx*bt*f, z=p[2]+lz*bt*f; let ok=(!FR||FR(x,z))&&(!TK||TK(x,z)>=t0-0.15); near(p,1.8,(q,j)=>{ if(j!==i&&!drop[j]&&Math.hypot(q[0]-x,q[2]-z)<0.44) ok=false; }); if(ok){ p[0]=x; p[2]=z; p[1]=HF?HF(x,z)-0.02:p[1]+b*bt*f; break; } } }   /* (the ground's own height where he now stands: a guess from the slope sinks him into a bank) */
     for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; near(p,1.4,(q,j)=>{ if(j<=i||drop[j]) return; const dx=q[0]-p[0], dz=q[2]-p[2], d=Math.hypot(dx,dz), m=0.46+0.06*(p[5]+q[5]-1); if(d<m&&d>1e-3){ const s=(m-d)/2/d; p[0]-=dx*s; p[2]-=dz*s; q[0]+=dx*s; q[2]+=dz*s; if(HF){ p[1]=HF(p[0],p[2])-0.02; q[1]=HF(q[0],q[2])-0.02; } } }); }
     rebuild();
     /* 2c. the one who stands alone in a row steps to the nearest one along it (to 0.6..0.85 m, never into a puddle or the way out): twos and threes with gaps between, not a man every two metres */
@@ -91,14 +93,15 @@ const PAL_BOT=[[0.075,0.105,0.17],[0.038,0.048,0.078],[0.032,0.032,0.035],[0.11,
   [0.030,0.030,0.032],[0.050,0.050,0.054],[0.036,0.046,0.075],[0.11,0.11,0.11],[0.050,0.055,0.035]];
 /* who wears which colour: nobody within 8 m is the same person in the same colours, and in a group of two or three (1.6 m) the tops and the trousers differ */
 const lumOf=c=>0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
+const LOG_TOP=PAL_TOP.map(c=>c.map(v=>Math.log(v+0.01))), LOG_BOT=PAL_BOT.map(c=>c.map(v=>Math.log(v+0.01)));   /* (how the eye takes a cloth: by its ratio, not its difference) */
 function folkColours(P,D,n,cls){   /* each one's top and trousers: never the same person in the same clothes within 8 m, and what the ones round him (5 m, the nearest most) wear least */
   const out=new Float32Array(n*2), cell=8, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096), twin=new Uint8Array(40), wt=new Float32Array(8), wb=new Float32Array(5), CL=new Int8Array(n*2),
-    sim=(a,b)=>Math.max(0,1-(Math.abs(Math.log((a[0]+0.01)/(b[0]+0.01)))+Math.abs(Math.log((a[1]+0.01)/(b[1]+0.01)))+Math.abs(Math.log((a[2]+0.01)/(b[2]+0.01))))/0.6);   /* (how alike two cloths look: two in the same green side by side read as twins, whatever their list says) */
+    sim=(a,b)=>Math.max(0,1-(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]))/0.6);   /* (how alike two cloths look: two in the same green side by side read as twins, whatever their list says) */
   for(let i=0;i<n;i++){ const k=key(Math.floor(P[i*4]/cell),Math.floor(P[i*4+2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
   for(let i=0;i<n;i++){ const x=P[i*4], z=P[i*4+2], id=D[i*4]|0, ci=Math.floor(x/cell), cj=Math.floor(z/cell), cc0=cls?cls(id)||[0,0]:[0,0]; twin.fill(0); wt.fill(0); wb.fill(0);
     for(let a=-3;a<=3;a++) for(let b=-3;b<=3;b++){ const L=H.get(key(ci+a,cj+b)); if(!L) continue; for(const j of L){ if(j>=i) continue; const dx=P[j*4]-x, dz=P[j*4+2]-z, d2=dx*dx+dz*dz; if(d2>400) continue; const t=out[j*2]|0, bo=out[j*2+1]|0, me=(D[j*4]|0)===id;
         if(me&&d2<64) twin[t*5+bo]=1; if(me) wt[t]+=d2<64?8:0.25;   /* (the same one again within 8 m never in the same top; within 20 m: in another top) */
-        if(d2<25&&cc0){ const w=1/(0.6+d2), tj=PAL_TOP[CL[j*2]*8+t], bj=PAL_BOT[CL[j*2+1]*5+bo]; for(let u=0;u<8;u++) wt[u]+=w*sim(PAL_TOP[cc0[0]*8+u],tj); for(let u=0;u<5;u++) wb[u]+=w*sim(PAL_BOT[cc0[1]*5+u],bj); } } }
+        if(d2<25&&cc0){ const w=1/(0.6+d2), tj=LOG_TOP[CL[j*2]*8+t], bj=LOG_BOT[CL[j*2+1]*5+bo]; for(let u=0;u<8;u++) wt[u]+=w*sim(LOG_TOP[cc0[0]*8+u],tj); for(let u=0;u<5;u++) wb[u]+=w*sim(LOG_BOT[cc0[1]*5+u],bj); } } }
     const r=D[i*4+1], s0=Math.floor((((r*7919.31)%1)+1)%1*40)%40; let pick=-1, best=1e9;
     const cc=cc0;   /* (a light top over light trousers hardly ever: an old man in cream from cap to shoes) */
     for(let q=0;q<40;q++){ const c=(s0+q*17)%40, t=(c/5)|0, bo=c%5; if(twin[c]) continue; const ll=cc&&lumOf(PAL_TOP[cc[0]*8+t])>0.10&&lumOf(PAL_BOT[cc[1]*5+bo])>0.10?6:0, sc=wt[t]*2+wb[bo]+ll+q*0.0005; if(sc<best){ best=sc; pick=c; } }
@@ -176,7 +179,7 @@ void main(){
   vQ=vec2(xm,ym); vFl=vec4(mix(M.x,M.y,PH.x),mix(M.z,M.w,PH.y),fon,0.05+0.0035*d);
   #include <fog_vertex>
 }`;
-const FOLK_FS=`uniform sampler2D uNc; uniform sampler2D uNn; uniform sampler2D uFc; uniform sampler2D uFn; uniform vec3 uGain; uniform float uMs; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uAmb; uniform vec3 uDirD[3]; uniform vec3 uDirC[3]; uniform float uWet;
+const FOLK_FS=`uniform sampler2D uNc; uniform sampler2D uNn; uniform sampler2D uFc; uniform sampler2D uFn; uniform vec3 uGain; uniform float uMs; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uAmb; uniform vec3 uDirD[3]; uniform vec3 uDirC[3]; uniform float uWet; uniform vec4 uPL;
 varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying vec3 vTop; varying vec3 vBot; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vNear;
 #include <common>
 #include <fog_pars_fragment>
@@ -190,7 +193,8 @@ void main(){
     #include <fog_fragment>
     return; }
   vec2 gx=dFdx(vUv), gy=dFdy(vUv); vec4 t, nn;
-  if(vNear>0.5){ t=textureGrad(uNc,vUv,gx,gy); nn=textureGrad(uNn,vUv,gx,gy); } else { t=textureGrad(uFc,vUv,gx,gy); nn=textureGrad(uFn,vUv,gx,gy); }
+  vec3 tb; if(vNear>0.5){ t=textureGrad(uNc,vUv,gx,gy); nn=textureGrad(uNn,vUv,gx,gy); tb=textureGrad(uNc,vUv,gx*4.0,gy*4.0).rgb; } else { t=textureGrad(uFc,vUv,gx,gy); nn=textureGrad(uFn,vUv,gx,gy); tb=textureGrad(uFc,vUv,gx*4.0,gy*4.0).rgb; }
+  t.rgb=max(tb+(t.rgb-tb)*1.45,t.rgb*0.35);   /* (the folds, the creases and a face's lines a little deeper than the sheet holds them: what a photograph keeps and a soft picture loses) */
   float a=t.a, fl=max(vFl.z,0.0)*(1.0-smoothstep(0.35,1.0,length(vQ-vFl.xy)/vFl.w)), gk=max(-vFl.z,0.0)*(1.0-smoothstep(0.1,0.7,length(vQ-vFl.xy)/vFl.w));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
   /* the colour: what the studio drew (skin, hair, shoes, a phone: as it is; the cloth the game colours: its light and its weave, in this person's colours) */
@@ -199,16 +203,17 @@ void main(){
   /* the light: the round's sun on the studio's normal, the sky from above and the ground from below (as three.js lights the riders), skin a little soft and lit through at its thin edges */
   vec2 q=nn.xy*2.0-1.0; float nz=sqrt(max(0.0,1.0-dot(q,q))); vec3 N=normalize(vR*q.x+vU*q.y+vF*nz);
   float mx=max(c.r,max(c.g,c.b)), sk=(1.0-cw)*smoothstep(0.10,0.25,(c.r-c.b)/max(mx,0.02))*step(c.b,c.g)*step(c.g,c.r)*step(0.025,mx);
-  c*=(1.0-0.22*sk)*(1.0-0.45*(1.0-cw)*(1.0-sk)*(1.0-smoothstep(0.06,0.14,vQ.y)))*(1.0-0.35*(1.0-cw)*(1.0-sk)*(1.0-smoothstep(0.0,0.035,vQ.y)));   /* (skin a little less bright in the low sun; shoes worn and dusty, never the brightest thing in the shade) */
+  float sd=1.0-0.22*sk; c*=(1.0-0.45*(1.0-cw)*(1.0-sk)*(1.0-smoothstep(0.06,0.14,vQ.y)))*(1.0-0.35*(1.0-cw)*(1.0-sk)*(1.0-smoothstep(0.0,0.035,vQ.y)));   /* (skin a little less bright in the low sun: in its light only (sd), a face in the shade keeps its own colour; shoes worn and dusty, never the brightest thing in the shade) */
   float ndl=dot(N,uSunD), dif=mix(max(ndl,0.0),clamp((ndl+0.2)/1.2,0.0,1.0),sk*0.6);
   /* the sky: brighter on the side of the sun than away from it, a little less blue than the lamp's colour (the land round them is not blue in its shade); the ground below: the warm bounce of the soil */
   vec3 LW=vec3(0.2126,0.7152,0.0722), sky=mix(vec3(dot(uSky,LW)),uSky,0.45), gnd=max(dot(uGnd,LW),0.20*(dot(uSunC,LW)*max(uSunD.y,0.0)*vT.x+dot(uSky,LW)))*vec3(1.30,0.95,0.62);   /* (the ground below: what the soil round him sends back of the sun and the sky on it, warm) */ vec2 sh=normalize(uSunD.xz+vec2(0.0001,0.0));
   float sf=0.85+0.15*dot(N.xz,sh);
   c*=mix(vec3(1.0),vec3(0.80),uWet*cw)*(1.0-0.20*uWet*cw*smoothstep(0.35,0.85,N.y));   /* (a rain day: the cloth soaked darker, most on the shoulders) */
-  vec3 L=uSunC*dif*vT.x+(mix(gnd,sky*sf,0.5+0.5*N.y)*vT.y+uAmb)*mix(vec3(1.0),vec3(1.10,0.94,0.84),sk);   /* (skin in the shade stays warm: the light under it) */
-  for(int i=0;i<3;i++) L+=uDirC[i]*max(dot(N,uDirD[i]),0.0);
+  float hw=0.5+0.5*N.y; vec3 L=uSunC*dif*vT.x*sd+((gnd*(1.0-hw)+sky*sf*min(hw*uPL.x,1.0))*vT.y+uAmb)*mix(vec3(1.0),vec3(1.10,0.94,0.84),sk)*mix(1.0,sd,uPL.z);   /* (skin in the shade stays warm: the light under it) */
+  L+=uSunC*(uPL.y*mix(0.35,1.0,vT.x)*smoothstep(0.0,0.30,uSunD.y)*clamp(1.0-N.y,0.0,1.5))*vec3(1.12,0.96,0.78);   /* (the people's own light: the whole sky round a man standing, not half of it, but never more than the whole sky on the top of a head or a shoulder; and the warm bounce of the sunlit ground on his front, his chin and his hands) */
+  for(int i=0;i<3;i++) L+=uDirC[i]*max(dot(N,uDirD[i]),0.0)*sd;
   float bk=max(0.0,-dot(normalize(vF.xz+vec2(0.0001,0.0)),sh)), bl=sk*pow(max(0.0,-dot(vF,uSunD)),3.0)*pow(1.0-nz,3.0)*0.22, rim=pow(1.0-nz,2.2)*bk*bk*0.9;   /* (the sun behind them: a warm edge on hair, shoulders and arms, also on dark cloth) */
-  c=c*L*RECIPROCAL_PI+uSunC*vT.x*RECIPROCAL_PI*(c*bl*vec3(1.0,0.55,0.40)+rim*(0.03+0.5*c));
+  c=c*L*RECIPROCAL_PI+uSunC*vT.x*RECIPROCAL_PI*(c*sd*bl*vec3(1.0,0.55,0.40)+rim*(0.03+0.5*c*sd)*uPL.w);
   { float m2=max(c.r,max(c.g,c.b)); if(m2>0.10) c*=(0.10+(m2-0.10)/(1.0+(m2-0.10)/0.14))/m2; }   /* (a soft shoulder at the top: the film's curve stretches a face in the low sun to white) */
   c*=uGain; float k=clamp(fl,0.0,1.0); c=mix(c,vec3(5.0,4.6,3.6),max(k,gk*step(0.5,a))); a=max(a,k);
   gl_FragColor=vec4(c,a);
@@ -225,19 +230,19 @@ function folkMesh(S,attrs,n,extra,flash){
   const upd=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; }, V3=()=>new THREE.Vector3();
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{uNc:{value:sheet(F.near,true)},uNn:{value:sheet(F.nearN,false)},uFc:{value:sheet(F.far,true)},uFn:{value:sheet(F.farN,false)},uTab:{value:folkTab(F)},uNF:{value:nF},uNoPh:{value:MXG.CrowdAtlas&&MXG.CrowdAtlas.noPhone?1:0},
     uTop:{value:PAL_TOP.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uBot:{value:PAL_BOT.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uFlash:{value:flash},uWet:{value:MXG.CrowdAtlas&&MXG.CrowdAtlas.setName==="rain"?1:0},uFd:{value:new THREE.Vector2(540,0)},
-    uSunD:{value:new THREE.Vector3(0.5,0.7,0.3).normalize()},uSunC:{value:new THREE.Vector3(3,2.9,2.7)},uSky:{value:new THREE.Vector3(0.9,1.0,1.2)},uGnd:{value:new THREE.Vector3(0.5,0.4,0.3)},uAmb:{value:new THREE.Vector3()},uDirD:{value:[V3(),V3(),V3()]},uDirC:{value:[V3(),V3(),V3()]}},extra||{});
+    uSunD:{value:new THREE.Vector3(0.5,0.7,0.3).normalize()},uSunC:{value:new THREE.Vector3(3,2.9,2.7)},uSky:{value:new THREE.Vector3(0.9,1.0,1.2)},uGnd:{value:new THREE.Vector3(0.5,0.4,0.3)},uAmb:{value:new THREE.Vector3()},uDirD:{value:[V3(),V3(),V3()]},uDirC:{value:[V3(),V3(),V3()]},uPL:{value:new THREE.Vector4(PL[0],PL[1],0,PL[2])}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:FOLK_VS,fragmentShader:FOLK_FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
   const lit=sc=>{ const L=litsOf(sc); let sun=null, sb=-1; for(const o of L.dir){ const b=o.visible?o.intensity*(o.color.r+o.color.g+o.color.b):0; if(b>sb){ sb=b; sun=o; } }
     if(sun){ U.uSunD.value.copy(sun.position).sub(sun.target.position).normalize(); U.uSunC.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.visible?sun.intensity:0); }
     let j=0; for(const o of L.dir){ if(o===sun||j>2) continue; U.uDirD.value[j].copy(o.position).sub(o.target.position).normalize(); U.uDirC.value[j].set(o.color.r,o.color.g,o.color.b).multiplyScalar(o.visible?o.intensity:0); j++; } for(;j<3;j++) U.uDirC.value[j].set(0,0,0);
     const h=L.hemi; if(h){ const k=h.visible?h.intensity:0; U.uSky.value.set(h.color.r,h.color.g,h.color.b).multiplyScalar(k); U.uGnd.value.set(h.groundColor.r,h.groundColor.g,h.groundColor.b).multiplyScalar(k); }
     const am=L.amb; if(am){ const k=am.visible?am.intensity:0; U.uAmb.value.set(am.color.r,am.color.g,am.color.b).multiplyScalar(k); } };
-  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y; lit(sc);
-    const P11=cam.projectionMatrix.elements[5]; CUT.d=Math.max(4.0,P11*V2.y*0.00269)*1.18; CUT.t=performance.now(); if(MXG) MXG.FolkCut=CUT;
-    const e=cam.matrixWorld.elements, cx=e[12], cy=e[13], cz=e[14], fx=-e[8], fy=-e[9], fz=-e[10], rx=e[0], ry=e[1], rz=e[2], xs=1.12/Math.max(0.2,cam.projectionMatrix.elements[0]), pP=kP.array, pD=kD.array, pV=kV.array, pC=kC.array; let c=0;
+  const pack=prePack(me,cam=>{ const e=cam.matrixWorld.elements, cx=e[12], cy=e[13], cz=e[14], fx=-e[8], fy=-e[9], fz=-e[10], rx=e[0], ry=e[1], rz=e[2], xs=1.12/Math.max(0.2,cam.projectionMatrix.elements[0]), pP=kP.array, pD=kD.array, pV=kV.array, pC=kC.array; let c=0;
     for(let i=0;i<n;i++){ if(sV[i]<1) continue; const o=i*4, dx=sP[o]-cx, dy=sP[o+1]-cy, dz=sP[o+2]-cz, dep=dx*fx+dy*fy+dz*fz; if(dep<-3) continue; const lat=dx*rx+dy*ry+dz*rz; if((lat<0?-lat:lat)>(dep+4)*xs+2.5) continue;
       const q=c*4; pP[q]=sP[o]; pP[q+1]=sP[o+1]; pP[q+2]=sP[o+2]; pP[q+3]=sP[o+3]; pD[q]=sD[o]; pD[q+1]=sD[o+1]; pD[q+2]=sD[o+2]; pD[q+3]=sD[o+3]; pV[c]=1; pC[c*2]=cols[i*2]; pC[c*2+1]=cols[i*2+1]; c++; }
-    g.instanceCount=c; if(c){ upd(kP,c); upd(kD,c); upd(kV,c); upd(kC,c); } };
+    g.instanceCount=c; if(c){ upd(kP,c); upd(kD,c); upd(kV,c); upd(kC,c); } });   /* (packed before the picture: prePack, r3d-people-near.js) */
+  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y; lit(sc);
+    const P11=cam.projectionMatrix.elements[5]; CUT.d=Math.max(4.0,P11*V2.y*0.00269)*1.18; CUT.t=performance.now(); if(MXG) MXG.FolkCut=CUT; pack(r,sc,cam); };
   me.userData.crowd={n:n,places:sP,data:sD,near:null,colours:cols,folk:true,people:S.people,table:F};   /* (for the tests) */
   return me; }
 
@@ -332,11 +337,11 @@ export function peopleMesh(tier,attrs,n,extra,flash){
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
     uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uHd:{value:hd},uNr:{value:0},uFd:{value:new THREE.Vector2(540,1.6*T.ch)}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
-  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y;
-    const e=cam.matrixWorld.elements, cx=e[12], cy=e[13], cz=e[14], fx=-e[8], fy=-e[9], fz=-e[10], rx=e[0], ry=e[1], rz=e[2], xs=1.12/Math.max(0.2,cam.projectionMatrix.elements[0]), pP=kP.array, pD=kD.array, pV=kV.array; let c=0;
+  const pack=prePack(me,cam=>{ const e=cam.matrixWorld.elements, cx=e[12], cy=e[13], cz=e[14], fx=-e[8], fy=-e[9], fz=-e[10], rx=e[0], ry=e[1], rz=e[2], xs=1.12/Math.max(0.2,cam.projectionMatrix.elements[0]), pP=kP.array, pD=kD.array, pV=kV.array; let c=0;
     for(let i=0;i<n;i++){ if(sV[i]<1) continue; const o=i*4, dx=sP[o]-cx, dy=sP[o+1]-cy, dz=sP[o+2]-cz, dep=dx*fx+dy*fy+dz*fz; if(dep<-3) continue; const lat=dx*rx+dy*ry+dz*rz; if((lat<0?-lat:lat)>(dep+4)*xs+2.5) continue;
       const q=c*4; pP[q]=sP[o]; pP[q+1]=sP[o+1]; pP[q+2]=sP[o+2]; pP[q+3]=sP[o+3]; pD[q]=sD[o]; pD[q+1]=sD[o+1]; pD[q+2]=sD[o+2]; pD[q+3]=sD[o+3]; pV[c]=1; if(an){ kN2[c*2]=an[i*2]; kN2[c*2+1]=an[i*2+1]; } c++; }
-    g.instanceCount=c; if(c){ upd(kP,c); upd(kD,c); upd(kV,c); if(an) upd(kN,c); } };   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */
+    g.instanceCount=c; if(c){ upd(kP,c); upd(kD,c); upd(kV,c); if(an) upd(kN,c); } });   /* (packed before the picture: prePack, r3d-people-near.js) */
+  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uFd.value.x=V2.y; pack(r,sc,cam); };   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */
   const nm=nearMesh(me,attrs,n,pl,A.setName,an); if(nm) me.add(nm);
   me.userData.crowd={n:n,places:sP,near:an};   /* (for the tests) */
   return me; }

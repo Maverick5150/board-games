@@ -10,6 +10,7 @@
    Everything is made from the course's own numbers with a fixed hash: the same crumbs lie in the same places in every race; the race model is never touched (Math.random is not used). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {SOIL} from "./r3d-track.js";
+import {lumpTones,lumpSoil} from "./r3d-dirt-light.js";   /* dirt team: outdoors the crumbs are the soil of the place */
 const THREE=THREE_NS;
 
 const DS=0.30, R=60, LC=45, LB=10;   /* row step (m), rows in the ring (about 23 m of track around the lens), crumb slots across, grass tufts a side */
@@ -31,10 +32,10 @@ export function createPhoneGfx(o){
   const scene=o.scene, world=o.world, C=o.C, Co=o.Course, look=o.look||{}, root=new THREE.Group(); root.name="mx-phonegfx";
   const outdoors=C.kind!=="stadium", S=SOIL[look.soil]||SOIL["stadium-dirt"];
   const hex=h=>new THREE.Color(h);
-  const palette=[hex(S[0]),hex(S[1]),hex(S[2])];
+  const palette=lumpTones(look)||[hex(S[0]),hex(S[1]),hex(S[2])];
   const NA=R*LC, NB=R*(LC/3|0), NG=outdoors?R*LB*2:0;
   /* the crumbs and the clods: one material, vertex-lit by the scene's lights, shadows received */
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0});
+  const mat=lumpSoil(new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0,envMapIntensity:outdoors?0.1:1}),look);
   const A=new THREE.InstancedMesh(crumbGeo(),mat,NA), B=new THREE.InstancedMesh(clodGeo(),mat,NB);
   A.name="mx-crumbs"; B.name="mx-clods"; [A,B].forEach(m=>{ m.frustumCulled=false; m.receiveShadow=true; m.castShadow=false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count=0;
     m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count*3),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); root.add(m); });
