@@ -9,7 +9,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {OLD} from "./r3d-olddays.js";   /* the old seasons: open-face helmets before 1981 */
 import {lin} from "./r3d-util.js";
-import {skinLod} from "./r3d-rider-skin.js";   /* E6b: the sculpted skin (jersey, sleeves, collar, trousers) */
+import {SKIN_META,SKIN_B64} from "./r3d-rider-skin.js";   /* team E7: the sculpted skin (jersey, sleeves, trousers, boots) as one baked mesh, three levels */
 const THREE=THREE_NS;
 
 /* ---------------- the skeleton ---------------- */
@@ -24,7 +24,7 @@ export const REST=[[0,0,0],[0,0.10,0],[0,0.26,0],[0.008,0.53,0],[0.012,0.61,0],
 export const LEN={UA:0.29,FA:0.27,HAND:0.075,TH:0.43,SH:0.45};
 
 /* ---------------- a tiny indexed-geometry builder ---------------- */
-function GB(){ this.P=[]; this.C=[]; this.K=[]; this.F=[]; this.G=null; this.I=[]; this.n=0; this.part=0; this.NN=[]; }
+function GB(){ this.P=[]; this.C=[]; this.K=[]; this.F=[]; this.G=null; this.NO=null; this.I=[]; this.n=0; this.part=0; }
 /* every vertex also carries its PART of the outfit (PART.*, set with g.part before a loft): the fragment shader paints the jersey, sleeves, gloves, pants, boots and helmet from it (r3d-riders.js apparel) */
 GB.prototype.vert=function(p,col,sk,fx){ this.P.push(p[0],p[1],p[2]); this.C.push(col[0],col[1],col[2]); this.K.push(sk[0],sk[1],sk[2],sk[3]); this.F.push(fx[0],fx[1],fx[2],this.part); return this.n++; };
 export const PART={JERSEY:0,SLEEVE:1,GLOVE:2,PANTS:3,BOOT:4,GEAR:5,SHELL:6,TRIM:7,STRAP:8,LENS:9,CHIN:10,FRAME:11};
@@ -35,7 +35,7 @@ GB.prototype.geometry=function(){
     const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
     N[a]+=nx; N[a+1]+=ny; N[a+2]+=nz; N[b]+=nx; N[b+1]+=ny; N[b+2]+=nz; N[c]+=nx; N[c+1]+=ny; N[c+2]+=nz; }
   for(let i=0;i<n;i++){ const l=Math.hypot(N[i*3],N[i*3+1],N[i*3+2])||1; N[i*3]/=l; N[i*3+1]/=l; N[i*3+2]/=l; }
-  for(let k=0;k<this.NN.length;k+=4){ const i=this.NN[k]*3; N[i]=this.NN[k+1]; N[i+1]=this.NN[k+2]; N[i+2]=this.NN[k+3]; }   /* (E6b: the sculpted skin brings its own smooth normals) */
+  if(this.NO) for(let q=0;q<this.NO.length;q++){ const e=this.NO[q]; N[e[0]*3]=e[1]; N[e[0]*3+1]=e[2]; N[e[0]*3+2]=e[3]; }   /* (the sculpted skin brings its own normals) */
   const g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.BufferAttribute(P,3)); g.setAttribute("normal",new THREE.BufferAttribute(N,3));
   g.setAttribute("color",new THREE.BufferAttribute(new Float32Array(this.C),3));
@@ -85,12 +85,6 @@ function loft(g,rings,seg,caps){
 }
 const thin=(a,on)=>on?a.filter((x,i)=>i===0||i===a.length-1||i%2===0):a;
 let LITE=false;   /* (set by buildRider while it builds the lite near rider) */
-let SKINON=false;   /* (E6b: set by buildRider: the jersey, sleeves, collar and trousers come from the sculpted skin, the lofts for them are skipped) */
-/* E6b: the sculpted skin (r3d-rider-skin.js) added to a geometry: level 0 near, 1 the Fire TV's near rider, 2 the far pack; vertices carry their part, shade, two bones, flutter and colour slot; the normals are its own */
-function addSkin(g,li){ const m=skinLod(li), base=g.n;
-  for(let i=0;i<m.nv;i++){ g.part=m.part[i]; const c=m.col[i]/255, w=m.w1[i]/255, o=i*3;
-    const id=g.vert([m.P[o],m.P[o+1],m.P[o+2]],[c,c,c],[m.b0[i],m.b1[i],1-w,w],[m.slot[i],m.flut[i]/255*2,0]); g.NN.push(id,m.N[o],m.N[o+1],m.N[o+2]); }
-  for(let k=0;k<m.I.length;k++) g.I.push(base+m.I[k]); }
 
 /* ---------------- the colours (linear) ---------------- */
 const COL={white:lin("#dfe2e8"),boot:lin("#e6e8ee"),dark:lin("#15161b"),mid:lin("#2a2c33"),glove:lin("#1a1b20"),strap:lin("#e9eaee"),sole:lin("#101114"),metal:lin("#8a8e98"),belt:lin("#6d7078"),lens:lin("#1a2234"),buckle:lin("#d3d6dc")};
@@ -128,7 +122,7 @@ function addTorso(g,seg,lo){
   const Y=lo?[0.0,0.07,0.15,0.25,0.33,0.40,0.46,0.50,0.538]:[-0.024,0.0,0.06,0.12,0.19,0.25,0.30,0.345,0.40,0.455,0.50,0.538];   /* (number 30e: the first row is the hem rolled under: a soft edge over the pants' waist, no flat plate) */
   const rows=Y.map(y=>{ const t=torsoAt(y), sk=skinY(y,SK_TORSO); if(y<0){ t.rx*=0.93; t.rz*=0.94; }
     const cp=lo?0:sstp(0.22,0.32,y)*(1-sstp(0.44,0.50,y)), cu=lo?0:sstp(0.42,0.47,y)*(1-sstp(0.50,0.54,y));
-    return ring([t.cx,y,0],t.rx,t.rz,{bones:sk,fold:lo?0:(y<0.02?0.040:y<0.15?0.030:y<0.35?0.014:0.005),dy:y<0.02?(a=>-0.040*Math.max(0,-Math.cos(a))+0.010*Math.sin(3*a+0.9)):null,   /* (number 30: the hem hangs loose over the trousers, longer behind, never a clean cut) */
+    return ring([t.cx,y,0],t.rx,t.rz,{bones:sk,fold:lo?0:(y<0.02?0.040:y<0.15?0.030:y<0.35?0.014:0.005),dy:y<0.02?(a=>-0.018*Math.max(0,-Math.cos(a))+0.010*Math.sin(3*a+0.9)):null,   /* (number 30: the hem hangs loose over the trousers, longer behind, never a clean cut; the faces package: 2 cm shorter behind, the trousers' waistband, yoke and patch show over the seat) */
       flap:a=>(y<0.02?1.15:y<0.12?0.65:y<0.30?0.18:0)*(1+0.55*Math.max(0,-Math.cos(a))),mud:a=>Math.max(0,Math.cos(a))*0.42*(1-sstp(0.08,0.5,y)),
       k:(cp>0||cu>0)?(a=>1+0.045*cp*Math.pow(Math.max(0,Math.cos(a)),2)+0.05*cu*Math.pow(Math.abs(Math.sin(a)),4)):null,   /* the chest protector's plate and shoulder cups under the jersey */
       /* the jersey in the team colour; the side panels under the arms, a band across the chest and the shoulder yoke in the accent colour */
@@ -136,9 +130,16 @@ function addTorso(g,seg,lo){
       col:a=>{ let c=1; if(y<0.09) c=0.86+0.14*sstp(-0.05,0.09,y); if(y>0.20&&y<0.30&&Math.cos(a)<-0.2) c*=0.95; if(Math.abs(Math.sin(a))>0.9&&y>0.15&&y<0.45) c*=0.72; if(Math.cos(a)<-0.985&&y>0.1&&y<0.45) c*=0.86;
         if(!lo) c*=jerseyAO(a,y); return [c,c,c]; } }); });
   g.part=PART.JERSEY; loft(g,rows,seg,"t");
+  addPelvis(g,seg,lo);
+}
+function addPelvis(g,seg,lo){
   /* the belt and the pants' waist under the jersey hem, the pelvis */
   const pel=[[-0.17,0.0,0.112,0.168],[-0.10,0.0,0.128,0.184],[-0.03,0.0,0.136,0.184],[0.04,0.0,0.132,0.176]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.PELVIS,BN.PELVIS,0],col:[0.46,0.46,0.46],slot:a=>Math.abs(Math.sin(a))>0.9?4:5,fold:lo?0:0.012,k:a=>1+0.13*Math.max(0,-Math.cos(a))}));
   g.part=PART.PANTS; loft(g,thin(pel,lo),seg,"b");
+}
+function addNeckBrace(g,seg,lo){
+  const nk=[[0.586,0.011,0.062,0.0625],[0.636,0.014,0.060,0.061]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.NECK,BN.HEAD,sstp(0.54,0.64,t[0])],col:[0.020,0.021,0.026],slot:2}));
+  g.part=PART.GEAR; loft(g,nk,lo?7:Math.max(7,seg-2),"");
 }
 function addNeck(g,seg,lo){
   /* number 30: the jersey runs up to a thin collar (painted as jersey), then a hand's width of dark neck under the helmet; it was a black brace as wide as the shoulders: the helmet seemed to float over a bib */
@@ -154,7 +155,12 @@ function addArm(g,sd,seg,lo){
     [0.200,0.060,0.057,[UA,FA,0.5],0.026],[0.165,0.063,0.059,[UA,FA,0.82],0.038],[0.090,0.058,0.054,[FA,FA,0],0.046],[0.010,0.048,0.046,[FA,FA,0],0.036],[-0.030,0.043,0.042,[FA,HA,0.12],0.026],[-0.050,0.036,0.037,[FA,HA,0.3],0]];   /* (number 30f: the forearm tapers to a wrist: it was a balloon) */   /* (number 30e: a round shoulder that flows into the upper arm, the sleeve one size looser) */
   const rows=thin(S,lo).map(t=>{ const y=t[0], rs=y>0.23?0.89:(y>0.5?0.92:1), ep=lo?0:(1-Math.min(1,Math.abs(y-0.200)/0.05)); return ring([0,y-0.020*sstp(0.49,0.55,y),z-sd*0.030*sstp(0.47,0.55,y)],t[1]*rs,t[2]*rs,{bones:t[3],fold:lo?0:t[4]*(y>0.08&&y<0.32?1.6:1.15),flap:y<-0.02?0.1:y<0.15?0.65:y<0.42?0.35:0,mud:y<0.1?0.35:0,slot:(y>0.29&&y<0.40)?3:y<0.03?1:0,col:lo?K1:(a=>{ const k=sleeveAO(a,y,sd); return [k,k,k]; }),
     k:ep>0?(a=>1+0.20*ep*Math.pow(Math.max(0,-Math.cos(a)),3)):null}); });   /* (milestone 2: an elbow guard under the sleeve, a bulge at the back of the elbow) */
-  if(!SKINON){ g.part=PART.SLEEVE; loft(g,rows,seg,"tb"); }
+  g.part=PART.SLEEVE; loft(g,rows,seg,"tb");
+  addGlove(g,sd,seg,lo);
+  if(!lo){ /* the elbow guard under the sleeve: a dark bump on the back of the elbow */ }
+}
+function addGlove(g,sd,seg,lo){
+  const z=0.215*sd, UA=sd<0?BN.UAL:BN.UAR, FA=sd<0?BN.FAL:BN.FAR, HA=sd<0?BN.HAL:BN.HAR;
   /* the glove (milestone 2: it was a mitten 12 cm across): the near rider's hand WRAPS THE GRIP. In the hand bone's rest frame the grip is a bar along z through
      (0, -0.145): the cuff (accent colour), the back of the hand down to the knuckles over the bar, four fingers curled round the front and under the bar, the thumb
      round its back from the inside. The pack keeps a small closed fist. */
@@ -185,7 +191,6 @@ function addArm(g,sd,seg,lo){
         rows.push(ring([rr*ct,GY+rr*s2,zt],r,r,{u:[ct,s2,0],v:Z,bones:[HA,HA,0],col:COL.glove,slot:2,mud:0.45})); }
       loft(g,rows,6,"tb"); }
   }
-  if(!lo){ /* the elbow guard under the sleeve: a dark bump on the back of the elbow */ }
 }
 function addLeg(g,sd,seg,lo){
   const z=0.095*sd, TH=sd<0?BN.THL:BN.THR, SH=sd<0?BN.SHL:BN.SHR, FT=sd<0?BN.FTL:BN.FTR;
@@ -194,7 +199,7 @@ function addLeg(g,sd,seg,lo){
     [-0.455,0.095,0.088,[TH,SH,0.5],0.016],[-0.520,0.091,0.086,[TH,SH,0.85],0.026],[-0.575,0.088,0.083,[SH,SH,0],0.034],[-0.615,0.070,0.065,[SH,SH,0],0.020]];
   const pr=thin(P,lo).map(t=>{ const y=t[0], kn=lo?0:(1-Math.min(1,Math.abs(y+0.455)/0.08)); return ring([0.003+(y<-0.2?0.006:0),y,z],t[1],t[2],{bones:t[3],fold:lo?0:t[4]*(y<-0.3&&y>-0.56?1.6:1.15),col:lo?[0.46,0.46,0.46]:(a=>{ const k=0.46*pantsAO(a,y,sd); return [k,k,k]; }),slot:5,flap:0.22,mud:sstp(-0.30,-0.62,y)*0.6,
     k:kn>0?(a=>1+0.10*kn*Math.pow(Math.max(0,Math.cos(a)),2)+0.04*kn*Math.pow(Math.abs(Math.sin(a)),6)):null}); });
-  if(!SKINON){ g.part=PART.PANTS; loft(g,pr,seg,""); }
+  g.part=PART.PANTS; loft(g,pr,seg,"");
   /* the boot (milestone 2: a size that fits the leg): the padded collar, the shaft with a shin plate in front, the ankle, buckles on the outer side */
   const B=[[-0.560,0.0,0.075,0.069,[SH,SH,0],COL.mid],[-0.590,0.006,0.072,0.067,[SH,SH,0],COL.boot],[-0.680,0.012,0.069,0.064,[SH,SH,0],COL.boot],[-0.770,0.012,0.067,0.062,[SH,FT,0.3],COL.boot],[-0.850,0.008,0.066,0.061,[SH,FT,0.75],COL.boot],[-0.905,0.004,0.064,0.060,[FT,FT,0],COL.boot],[-0.935,0.002,0.063,0.060,[FT,FT,0],COL.boot]];
   const br=thin(B,lo).map(t=>ring([t[1],t[0],z],t[2],t[3],{bones:t[4],col:t[5],slot:2,mud:sstp(-0.5,-0.95,t[0])*0.9,fold:lo?0:0.004,
@@ -329,14 +334,44 @@ function addBack(g,hi){
   { const P=g.P, a=g.I[0]*3, b=g.I[1]*3, c=g.I[2]*3, nx=(P[b+1]-P[a+1])*(P[c+2]-P[a+2])-(P[b+2]-P[a+2])*(P[c+1]-P[a+1]); if(nx>0) for(let t=0;t<g.I.length;t+=3){ const s=g.I[t+1]; g.I[t+1]=g.I[t+2]; g.I[t+2]=s; } }
 }
 
+/* ---------------- team E7: THE SCULPTED SKIN ----------------
+   jersey, sleeves, trousers and boots as ONE baked mesh (offline: a signed-distance sculpture in the riding pose, ring grids shrink-wrapped onto it, inverse-skinned to the rest pose; r3d-rider-skin.js).
+   Decoded once per level (0 near, 1 near on the Fire TV, 2 the far pack) and copied into the builder: the vertex's rest position, its own normal, bones and weights, colour slot, flutter, mud and part. */
+const SKIN_CACHE=[];
+function skinDecode(l){
+  if(SKIN_CACHE[l]) return SKIN_CACHE[l];
+  if(!SKIN_CACHE.raw){ const bin=atob(SKIN_B64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); SKIN_CACHE.raw=u; }
+  const u=SKIN_CACHE.raw, dv=new DataView(u.buffer); let o=0;
+  for(let q=0;q<l;q++){ const n=SKIN_META[q][0], t=SKIN_META[q][1]; o+=n*6+n*3+n+n*3+n*4+t*6; }
+  const n=SKIN_META[l][0], t=SKIN_META[l][1], r={n:n,P:new Float32Array(n*3),N:new Float32Array(n*3),col:new Float32Array(n),sk:u.subarray(0,0),fx:null,I:new Uint16Array(t*3)};
+  for(let i=0;i<n*3;i++) r.P[i]=dv.getInt16(o+i*2,true)/20000; o+=n*6;
+  for(let i=0;i<n*3;i++) r.N[i]=dv.getInt8(o+i)/127; o+=n*3;
+  for(let i=0;i<n;i++) r.col[i]=u[o+i]/255; o+=n;
+  r.sk=u.slice(o,o+n*3); o+=n*3; r.fx=u.slice(o,o+n*4); o+=n*4;
+  for(let i=0;i<t*3;i++) r.I[i]=dv.getUint16(o+i*2,true);
+  return (SKIN_CACHE[l]=r);
+}
+/* the sleeve on the sculpted arm, metres along its own normal by the height y in the rest pose: 14 to 15 cm across at the biceps and 14 at the forearm as a racer's jersey is (the sculpture alone: 12 to 13); its first ring goes under the jersey's shoulder and its last one into the glove's cuff (both lay ON the other surface: a ragged seam) */
+function sleeveFit(y,l){ const e=(c,w)=>Math.exp(-(y-c)*(y-c)/(w*w)); let d=0.0095*e(0.315,0.075)+0.003*e(0.10,0.07); if(l<2&&y>0.462) d-=0.011*sstp(0.462,0.485,y); if(y<0.0) d-=0.0075*sstp(0.0,-0.03,y); return d; }
+function addSkin(g,l,keep){   /* keep: the outfit parts taken from the skin (PART.*); all of them when it is left out */
+  const S=skinDecode(l), at=new Int32Array(S.n).fill(-1); g.NO=g.NO||[];
+  for(let i=0;i<S.n;i++){ const part=S.fx[i*4+3], c=S.col[i]; if(keep&&keep.indexOf(part)<0) continue; g.part=part;
+    let col=[c,c,c];
+    if(part===PART.BOOT){ const b=COL.boot; col=[b[0]*c,b[1]*c,b[2]*c]; }
+    const w=S.sk[i*3+2]/255, nx=S.N[i*3], ny=S.N[i*3+1], nz=S.N[i*3+2], nl=Math.hypot(nx,ny,nz)||1;
+    const d=part===PART.SLEEVE?sleeveFit(S.P[i*3+1],l):0;
+    const id=g.vert([S.P[i*3]+nx/nl*d,S.P[i*3+1]+ny/nl*d,S.P[i*3+2]+nz/nl*d],col,[S.sk[i*3],S.sk[i*3+1],1-w,w],[S.fx[i*4],S.fx[i*4+1]/127,S.fx[i*4+2]/255]);
+    at[i]=id; g.NO.push([id,nx/nl,ny/nl,nz/nl]); }
+  for(let k=0;k<S.I.length;k+=3){ const a=at[S.I[k]], b=at[S.I[k+1]], c=at[S.I[k+2]]; if(a>=0&&b>=0&&c>=0) g.I.push(a,b,c); }
+}
+
 /* ---------------- the whole rider ---------------- */
 /* detail 1: the near rider (own helmet mesh, buckles, folds); 0: the far pack (one mesh, thin rings). Returns the geometries and the triangle counts */
 /* lite (milestone 2): the near rider of the FIRE TV tier / Reduce effects: the same shapes with fewer segments (about 3,900 triangles, the old near rider's cost) */
 export function buildRider(detail,lite){
   const hi=detail>0, seg=hi?(lite?10:20):7, lo=!hi, body=new GB(), ls=hi?(lite?7:12):6;   /* (brief 99 fix 1: the thin rider is still round, 8 sides on the torso, 6 on the arms, 7 on the legs, a 14 x 7 helmet shell, about 1,150 triangles; the Fire TV full rider 10 sides, 7 on the limbs, a 16 x 8 helmet, a 6 x 5 number patch: about 3,200 [was 1,500 / 4,100]) */
-  LITE=!!lite&&hi; SKINON=false;
-  SKINON=true; if(SKINON) addSkin(body,hi?(lite?1:0):2); else { addTorso(body,seg,lo); addNeck(body,seg,lo); }
-  if(hi) addFace(body); addArm(body,-1,hi?(lite?8:ls):ls,lo); addArm(body,1,hi?(lite?8:ls):ls,lo); addLeg(body,-1,hi?ls:7,lo); addLeg(body,1,hi?ls:7,lo);
+  LITE=!!lite&&hi;
+  addSkin(body,hi?(lite?1:0):2,[PART.JERSEY,PART.SLEEVE]); addPelvis(body,seg,lo); addLeg(body,-1,hi?ls:7,lo); addLeg(body,1,hi?ls:7,lo); addNeckBrace(body,seg,lo); if(hi) addFace(body); addGlove(body,-1,hi?(lite?8:ls):ls,lo); addGlove(body,1,hi?(lite?8:ls):ls,lo);   /* (team E7: the sculpted skin replaces the lofted torso and sleeves (v133: shoulders, chest, back and arms of a real man, 13 to 15 cm of sleeve at the biceps; the CEO, 2026-12-27: "the arms ... look too skinny, too small"); the trousers and boots stay the lofted ones until the skin's knees are right standing up) */
   let helmet=null;
   if(hi){ const h=new GB(); addHelmet(h,true); helmet=h.geometry(); } else addHelmet(body,false);
   const gb=body.geometry();

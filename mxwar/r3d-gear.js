@@ -14,9 +14,9 @@ import {canvas,lin} from "./r3d-util.js";
 /* ---------------- where things are in a layout's cell (px of a 256 px cell: x, y, w, h) and how the body is laid on them (metres in the rest pose): the shader reads the same numbers ---------------- */
 export const CELL=256, COLS=4, ROWS=3;
 export const REG={JF:[0,0,104,112],JB:[104,0,104,112],SL:[208,0,48,112],PT:[0,112,112,144],HE:[112,112,96,96],BT:[208,112,48,96],VI:[112,208,48,48],ST:[160,208,96,24],GL:[160,232,48,24],CH:[208,232,48,24]};
-export const MAP={JW:0.40,JT:0.57,JH:0.60,ST:0.58,SH:0.66,PT:0.045,PH:0.675,BT:-0.555,BH:0.44};
+export const MAP={JW:0.52,JT:0.57,JH:0.60,ST:0.58,SH:0.66,PT:0.045,PH:0.675,BT:-0.555,BH:0.44};
 /* the numbers on the jersey: the back's box (half width, bottom, height) with the name over it, the chest's */
-export const NUMB={BW:0.145,BY:0.150,BH:0.300,FW:0.100,FY:0.225,FH:0.150,FV:0.76};
+export const NUMB={BW:0.185,BY:0.104,BH:0.392,FW:0.100,FY:0.225,FH:0.150,FV:0.76};
 
 const WORDS=["HOLESHOT","BIG AIR","FULL SEND","MOTOCROSS WAR","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"];
 const FONT="Manrope, system-ui, sans-serif";
@@ -115,9 +115,22 @@ const S_OLD=[p=>{ p.fill(1); p.rect(2,18,0,12,112); p.rect(3,15,0,2.5,112); p.re
 const S_LOUD=[(p,W,r)=>{ p.fill(1); for(let k=0;k<34;k++) p.circ([2,3,"w","k"][k%4],r()*48,r()*112,0.8+r()*r()*5); },p=>{ p.fill(2); for(let k=0;k<4;k++) p.poly(k%2?3:"k",[0,24+k*18,24,34+k*18,48,24+k*18,48,31+k*18,24,41+k*18,0,31+k*18]); },(p,W,r)=>{ p.fill(1); for(let k=0;k<14;k++){ const x=r()*48,y=r()*112,s=6+r()*10; p.poly([2,3,"w","k"][k%4],[x,y,x+s,y+s*0.4,x+s*0.2,y+s]); } },p=>{ p.fill(2); p.poly(3,[0,30,48,10,48,40,0,60]); p.poly("w",[0,60,48,40,48,44,0,64]); },p=>{ p.fill("k"); p.rect(1,14,0,20,112); p.rect(3,22,0,4,112); },(p,W,r)=>{ p.fill(1); for(let k=0;k<7;k++) p.poly([2,3,"w"][k%3],[0,14+k*14,48,8+k*14+r()*8,48,13+k*14+r()*8,0,20+k*14]); }];
 
 /* ---------------- THE TROUSERS on 112 x 144 (the outside of the leg at x 56, the front at x 84, the seat at x 28, the inside at both edges; the waist at y 3, the knee at y 106, the boot's top at y 137) ---------------- */
-const thigh=(p,c,t,o)=>p.word(c,t,o&&o.x||56,73,50,o&&o.h||17,Object.assign({rot:Math.PI/2,k:0},o||{}));
+/* (the faces package: the word down the thigh is drawn last, after the folds, on a label of the colour under its middle (x 44..68, y 45..101): the shader turns the label end for end on the
+   left leg, the right one's mirror image, so the word reads from the knee to the hip there, the right way round; inside the label nothing but the word changes) */
+const thigh=(p,c,t,o)=>{ const S=p.S, T=p.x[0].getTransform(), cx=Math.round(T.e+56*S), cy=Math.round(T.f+73*S), av=(x,ch)=>{ const d=x.getImageData(cx-1,cy-1,3,3).data; let v=0; for(let i=0;i<9;i++) v+=d[i*4+ch]; return Math.round(v/9); };
+  p.tw={c,t,o,bg:[av(p.x[0],0),av(p.x[0],1),av(p.x[0],2),av(p.x[1],0)]}; };
+const thighDraw=p=>{ const w=p.tw; if(!w) return; const b=w.bg; p.x[0].fillStyle="rgb("+b[0]+","+b[1]+","+b[2]+")"; p.x[1].fillStyle="rgb("+b[3]+",0,0)"; p.all(x=>x.fillRect(44,45,24,56));
+  p.word(w.c,w.t,56,73,50,w.o&&w.o.h||17,Object.assign({rot:Math.PI/2,k:0},w.o||{})); p.tw=null; };
 const knee=(p,c,ribs)=>{ p.poly(c,[70,84,98,84,102,104,97,128,72,128,67,106]); if(ribs) p.poly(ribs,[76,104,92,104,94,112,84,124,74,112]); };
 const waist=(p,c)=>{ p.rect("k",0,0,112,7); p.rect(c,60,1,14,5); };
+/* the faces package (13e): what shows of the hips under the jersey's hem (the pelvis maps the middle of the back to x 17, the side to x 55; the left half is the mirror image):
+   a dark waistband ending in the belt line with its light lower edge, the back yoke (a darker stretch panel) closed by its seam running down and out to the hip, a seam down the front
+   of the hip, a leather patch in the middle of the back (the third colour in a stitched dark border) and a smaller one on the side */
+const hips=(p,c)=>{ p.rect("k",0,15,112,9,0.42); p.rect("k",0,24,112,3.2,0.82); p.rect("w",0,27.2,112,0.9,0.22);
+  p.poly("k",[0,27,47,27,45,34,39,42,29,46,18,47.5,0,46.5],0.24); p.line("k",[47,27.5,45,34,39,42,29,46,18,47.5,2,46.5],2.0,0.38); p.line("w",[48.2,28,46.2,34.6,40,43,29.5,47.3,18,48.9,2,47.9],1.0,0.12);
+  p.line("k",[72,27,71,36,69.5,44],2.0,0.36);
+  p.poly("k",[10,29.5,24,29.5,24.4,38.4,10,38.4],0.80); p.rect(c,11.5,32.6,11.4,2.4,0.75); p.line("w",[11.2,30.8,23.2,30.8],0.9,0.18); p.line("w",[11.2,37.1,23.4,37.1],0.9,0.14);
+  p.poly("k",[48.5,30.5,63.5,30.5,64.1,40.5,47.9,40.5],0.88); p.poly(c,[50,32,62,32,62.5,39,49.5,39]); p.line("w",[50,32,62,32],0.7,0.35); };
 const P_NEW=[
   (p,W)=>{ p.fill(1); p.poly(2,[36,0,76,0,72,96,66,144,46,144,40,96]); p.rect(3,36,8,3,88); p.rect(3,73,8,3,88); thigh(p,"w",W[0],{edge:"k",ew:5}); knee(p,"k",2); },
   (p,W)=>{ p.fill(1); p.poly(2,[0,60,112,18,112,76,0,118]); p.poly(3,[0,118,112,76,112,82,0,124]); knee(p,"k",3); thigh(p,"w",W[1],{edge:"k",ew:5}); },
@@ -203,7 +216,7 @@ export function gearTexture(year,scale){
   for(let i=0;i<12;i++){ const ox=(i%COLS)*CELL, oy=Math.floor(i/COLS)*CELL, r=rng(977*(i+1)+era*31), n=J.length, k=i%n, W=WORDS.map((w,q)=>WORDS[(q+i+(i>=n?5:0))%12]); p.perm=i>=n?[2,0,1]:[0,1,2];   /* (six old layouts, six loud ones: the second six are the same cut in the colours turned round, with other words) */
     p.at(ox,oy,REG.JF); J[k](p,false,W,r); p.end(); p.at(ox,oy,REG.JB); J[k](p,true,W,r); p.end();
     p.at(ox,oy,REG.SL); SL[k](p,W,r); p.poly(SHO[era][k%SHO[era].length],[0,0,48,0,48,24,36,17,24,11,12,15,0,22]); p.line("k",[0,22,12,15,24,11,36,17,48,24],0.8,0.4); if(era!==1) elbow(p); p.end();
-    p.at(ox,oy,REG.PT); P[k](p,W,r); waist(p,3); p.end();
+    p.at(ox,oy,REG.PT); P[k](p,W,r); waist(p,3); hips(p,3); p.end();
     p.perm=[0,1,2];
     p.at(ox,oy,REG.HE); HM[i%HM.length](p,W,r); helmAll(p); p.end();
     p.at(ox,oy,REG.BT); boot(p,i,era===0); p.end();
@@ -211,7 +224,8 @@ export function gearTexture(year,scale){
     p.at(ox,oy,REG.ST); p.fill([3,"k",2,"w"][i%4]); p.rect(i%4===3?3:"w",0,0,96,3); p.rect(i%4===3?3:"w",0,21,96,3); p.word(i%4===1?3:i%4===3?"k":"w",W[4],48,12,56,11,i%4===1?null:{edge:i%4===3?"w":"k",ew:5}); p.end();
     p.at(ox,oy,REG.GL); p.fill("k"); p.poly([1,3,2][i%3],[5,0,43,0,40,14,8,14]); p.poly("w",[14,3,34,3,32,7,16,7]); for(let q=0;q<4;q++) p.rect([3,"w",1][i%3],6+q*9.6,16,7,6); p.end();
     p.at(ox,oy,REG.CH); p.fill([1,2,1,3][i%4]); p.rect("k",0,19,48,5); p.poly([3,1,2,"k"][i%4],[0,12,48,6,48,12,0,18]); p.rect("k",38,6,10,8); p.end();
-    shadeCell(p,ox,oy,i+12*era); }
+    shadeCell(p,ox,oy,i+12*era);
+    if(p.tw){ p.at(ox,oy,REG.PT); thighDraw(p); p.end(); } }
   return (TEX[key]=p.texture(1));
 }
 
