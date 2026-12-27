@@ -52,6 +52,10 @@ function filmRGB(r,g,b,e,o){
    still. No read of the picture, no second target: a plain blend in the same pass */
 /* (sky team, 7 e: the air of a lit bowl, #2a3240 at a quarter: the upper half of a stadium 0.04 to 0.06 paler, as air, on the tier without the chain) */
 const AIR=[0.165*0.27,0.196*0.27,0.251*0.27];
+/* (sky team, after the lead's 133 film: its curve answers a luminance l with 5.88 l^1.55 where it was 1.29 l^1.15, so the day's sky went to 0.85, white all over, and its gradient stretched.
+   The sky alone is handed to the curve as c l^g with g = 1.15 / 1.55 and c^1.55 5.88 = 1.29: it comes out as it was measured before (middle 0.53 to 0.61, bellies 0.45 to 0.5), the world keeps the new curve.
+   r3d-sky.js does it on the luminance, so no colour turns; [c, g]) */
+const SKY_FILM=[Math.pow(1.2934/5.877,1/1.55),1.15/1.55];
 function glassMesh(){
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const m=new THREE.ShaderMaterial({uniforms:{uV:{value:new THREE.Vector4(0,0,0,0)},uK:{value:new THREE.Vector4(0.2,0.03,0,0)},uA:{value:new THREE.Vector4(0,0,0,0)},uF:{value:new THREE.Vector3(0,0,-1)},uRt:{value:new THREE.Vector3(1,0,0)},uUp:{value:new THREE.Vector3(0,1,0)},uS:{value:new THREE.Vector4(0,1,0,0)},uSw:{value:new THREE.Vector3(1,0.9,0.75)},uSc:{value:new THREE.Vector3(0.5,0.6,0.75)}},depthTest:false,depthWrite:false,transparent:true,fog:false,toneMapped:false,
@@ -151,7 +155,7 @@ export function createLook(renderer,opts){
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
     KEY.apply(L,keyPlan,full);   /* (the key's make-up over the flat ground's own light: r3d-key.js) */
     renderer.toneMappingExposure=venueExp*e;
-    { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u) u.uK.value=Math.pow(Math.max(0.5,e),-0.55); }   /* (sky team: a tier whose exposure lifts the lit world to the TV's sunlight lifts the sky with it: the sky is brought back to what the TV shows, measured: the post chain's own grade takes the rest) */
+    { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u){ u.uK.value=Math.pow(Math.max(0.5,e),-0.55); if(u.uFilm) u.uFilm.value.set(SKY_FILM[0],SKY_FILM[1],venueExp*e); } }   /* (sky team: a tier whose exposure lifts the lit world to the TV's sunlight lifts the sky with it: the sky is brought back to what the TV shows, measured: the post chain's own grade takes the rest) */
   }
   /* ---- tiers and flags ---- */
   /* the tier nobody asked for: Reduce effects, a weak GPU or ANY TV (the Fire TV Stick model is not measured yet: design for the weakest) = no post chain at all (low / stick); a touch phone = the
