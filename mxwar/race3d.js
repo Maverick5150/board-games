@@ -44,6 +44,7 @@ import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,lo
 import {BIKE,kickCode,gripAt,hideBike} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
 import {createPhoneGfx} from "./r3d-phonegfx.js";   /* number 33: the phone's pieces (crumbs, grass blades, the shadows of blocks) */
+import {shoulderY} from "./r3d-surf.js";   /* the dirt beside the track as drawn: the fall rests on it */
 import {createFight,toWorld,findSpot} from "./r3d-fight.js";   /* number 11: two riders come to blows after the flag, security pulls them apart */
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
@@ -115,7 +116,7 @@ export function create(host,hooks){
   // [hook:cams]
   /* brief 91 round 1: the part of the picture the page leaves free of its panels ({l, r, t, b} as fractions of the picture): the page gives a function (V.setSafeFn), measured at most twice a second */
   let safeFn=null, safeV=null, safeT=-1e9; const safeGet=()=>{ if(!safeFn) return null; const t=now(); if(t-safeT>150){ safeT=t; try{ safeV=safeFn(); }catch(e){ safeV=null; } } return safeV; };
-  const VIEW={cam:cam,leaderIdx:leaderIdx,
+  const VIEW={cam:cam,leaderIdx:leaderIdx,get flying(){ return FLY.on; },   /* (r3d-pregate.js: the gate's own pictures rest while the flight is on) */
     hurt:i=>{ const r=rs[i]; if(!r||!V.injOf) return false; const c=r.crash; if(c&&c.hq!==undefined) return c.hq; const q=V.injOf(r.seat), h=!!(q&&q.out&&q.sev>=3); if(c) c.hq=h; return h; },   /* number 9: a man the model has hurt in his fall: no replay of it, no close look at him later (the camera stays with the race) */
     get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; }, get scene(){ return scene; }, get renderer(){ return renderer; }, get list(){ return list; }, get opts(){ return QUAL.options(LO); },   /* (the opening show before the gate: r3d-pyro.js, r3d-pregate.js) */
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
@@ -815,7 +816,7 @@ export function create(host,hooks){
     const c0=now();
     const off=motion()==="off";
     step(dt);
-    if(!off||(stillT+=dt)>=2){ stillT=0; render(); }
+    if(!off||(stillT+=dt)>=2){ stillT=0; render(); drawnN++; }
     const ms=now()-c0; stats.ms=stats.ms*0.95+ms*0.05; stats.msMax=Math.max(stats.msMax*0.995,ms); stats.frames++;
     stats.ft.push(dt*1000); if(stats.ft.length>120) stats.ft.shift();
     // [hook:perf]
@@ -844,7 +845,8 @@ export function create(host,hooks){
   };
   function renderOnce(){ if(!C||V.lost) return; step(0); if(drawHold) return; render(); }   /* (the warm hold: placed, not drawn) */
   /* the end of the warm hold: the stadium's environment is captured now (its programs are ready), then the first frame */
-  function releaseHold(){ drawHold=false; warmHold=null; if(V.lost||!C) return; try{ if(LOOK.envCapture) LOOK.envCapture(); }catch(e){} renderOnce(); }
+  let drawnN=0, relN=0, relT0=0; V.fresh=()=>!!(C&&running&&relT0&&drawnN-relN<3&&now()-relT0<8000);   /* (the pages keep the loading picture until the first pictures of this race have really been drawn: never a black screen) */
+  function releaseHold(){ drawHold=false; warmHold=null; relN=drawnN; relT0=now(); if(V.lost||!C) return; try{ if(LOOK.envCapture) LOOK.envCapture(); }catch(e){} renderOnce(); }
   function render(){
     LOOK.render(scene,cam,now()/1000);   /* the frame (through the post-processing slot when one is set) */
     if(PH.want) photoTake();   /* number 14: a still of this very frame (the buffer is valid until the task ends) */
@@ -1797,9 +1799,10 @@ export function create(host,hooks){
   V.yellowOff=function(){ if(marshal&&!rs.some(r=>r.crash)) marshal.grp.visible=false; };
   const BM=new THREE.Matrix4();
   /* a point on the dirt as it is drawn: race distance D, lateral lat (+ right): {px, py, pz} and the frame (th, hw) in o */
+  let CRASH_SURF=true;   /* (view only: the fall rests where the picture's dirt is) */
   function surfY(s,lat,f,x,z){ const a=Math.abs(lat); let y;
     if(a<=f.hw) y=MX.Course.ground(C,s,lat);
-    else { const edge=MX.Course.ground(C,s,Math.sign(lat)*f.hw); y=edge+((f.y||0)-(C.kind==="stadium"?0.3:0.55)-edge)*sstep(0,1,(a-f.hw)/2.2); }
+    else { const edge=MX.Course.ground(C,s,Math.sign(lat)*f.hw); if(CRASH_SURF) return shoulderY(C,f,s,lat,x,z,edge,world&&world.ctx&&world.ctx.hf); y=edge+((f.y||0)-(C.kind==="stadium"?0.3:0.55)-edge)*sstep(0,1,(a-f.hw)/2.2); }
     return Math.max(y,CAMS.terrainAt(x,z,-1e9),C.kind==="stadium"?-0.16:-1e9); }
   function trackXZ(D,lat,o){ const l=MX.Course.atD(C,Math.max(0,D),o), on=l.onStart, sl=l.s;
     const f=on?MX.Course.startFrame(C,Math.max(0,D),o):MX.Course.frame(C,sl,o);

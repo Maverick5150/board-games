@@ -123,7 +123,7 @@ function run(kind,G,api){
       if(!segs||!segs.length){ resolve("none"); return; }
       start(kind,G,api,segs,resolve);
     }
-    if(kind==="pre"){ var t0=Date.now(), W=function(){ var ok=true; try{ ok=!api.ready||api.ready(); }catch(e){ ok=true; } if(ok||Date.now()-t0>14000) go(SH.pre(G,G.ri,api.race||G.race,{fast:!!api.fast})); else setTimeout(W,150); }; W(); return; }   /* (the first picture of the 3D view stands before the show starts: never a dark empty screen) */
+    if(kind==="pre"){ var t0=Date.now(), W=function(){ var ok=true; try{ ok=!api.ready||api.ready(); }catch(e){ ok=true; } if(ok||Date.now()-t0>14000) go(SH.pre(G,G.ri,api.race||G.race,{fast:!!api.fast,flown:!!api.flown})); else setTimeout(W,150); }; W(); return; }   /* (the first picture of the 3D view stands before the show starts: never a dark empty screen) */
     /* post: the scan of the finished race (started when the flag fell) may still be running: wait for it a few seconds at most, never longer */
     var done=false, to=setTimeout(function(){ if(done) return; done=true; resolve("none"); },5000);
     SH.prepare(G,false);

@@ -1167,10 +1167,12 @@
     var relAt = 0, GATE3D = 1500;
     function gateWait() { return is3() ? Math.max(0, relAt + GATE3D - Date.now()) : 0; }
     function clock() { return T.tick ? T.tick() : T.clock(); }   /* the 2D track's model clock brought up to now: the 3D view asks every frame */
+    var freshT = 0;
     function show() {
-      var a = is3(), hd = holding(); T.setLive(live && !document.hidden && (noHold || !hd));
+      var a = is3(), hd = holding(), fr = false; try { fr = !!(a && !hd && live && V3.fresh && V3.fresh()); } catch (e) { } if (fr) { clearTimeout(freshT); freshT = setTimeout(function () { if (!dead) show(); }, 90); }   /* (fr: the first pictures of this race are still being drawn: the loading picture stays, never a black screen) */
+      T.setLive(live && !document.hidden && (noHold || !hd));
       if (wasLive !== !!T.live) { wasLive = !!T.live; if (liveFn) try { liveFn(wasLive); } catch (e) { } } T.show(live && !a && !(st3 === "loading" && hd)); if (V3) { try { V3.show(live && a); } catch (e) { } }
-      var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && hd)); if (mn && live && hd && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx"); }
+      var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr))); if (mn && live && (hd || fr) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx"); }
       if (modeFn) try { modeFn(a); } catch (e) { }
     }
     function apply3() {
@@ -1978,14 +1980,14 @@
        The phones get one line (SHW) and a Skip button; OK on the remote, a tap or Skip on any phone ends the show at once. */
     var SHW = { on: false, kind: "", cap: "", i: 0, n: 0 };
     function showCap(seg) { return seg.k === "clip" ? (seg.tag ? seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + seg.lt.l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
-    async function tvShow(kind) {
+    async function tvShow(kind, flown) {
       if (!MX.ShowUI || !MX.Show || !H.live() || SHW.on) return "none";
       try { var w3 = Date.now(); while (rv.state3D && rv.state3D() === "loading" && H.live() && Date.now() - w3 < 20000) await raw(150); } catch (e) { }   /* (the 3D picture is still loading: the show waits for it, it is never played on dark cards) */
       var V = null; try { V = rv.view ? rv.view() : null; } catch (e) { V = null; }
       SHW.on = true; SHW.kind = kind; SHW.cap = ""; SHW.i = 0; SHW.n = 0;
       var why = "none";
       try {
-        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { return !(rv.holding && rv.holding()); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc,
+        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { return !(rv.holding && rv.holding()); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc, flown: !!flown,
           seg: function (seg, i, n) { SHW.cap = showCap(seg); SHW.i = i; SHW.n = n; pushNow(); if (booth && booth.showSeg) try { return booth.showSeg(seg, i, n, kind); } catch (e) { } return true; },
           end: function (w) { if (booth && booth.showEnd) try { booth.showEnd(w, kind); } catch (e) { } } });
       } catch (e) { stats.errors.push("show: " + (e && e.message || e)); }
@@ -2006,12 +2008,12 @@
       if (annOn() && booth.flight) try { booth.flight(Object.assign({ venue: cal().venue || cal().city }, info), G.year); } catch (e) { }
       while (!over && H.live() && Date.now() - FLY.at < info.ms + 8000) { if (skipGate) { skipGate = false; flySkip(); } await raw(60); }
       if (!over) rv.flightStop("late");
-      FLY.on = false; skipGate = false; flyCap(null); if (booth && booth.flightEnd) try { booth.flightEnd(over !== "end"); } catch (e) { } pushNow();
+      FLY.over = over; FLY.on = false; skipGate = false; flyCap(null); if (booth && booth.flightEnd) try { booth.flightEnd(over !== "end"); } catch (e) { } pushNow();
     }
     document.addEventListener("pointerdown", flyTap, true); H.onEnd(function () { document.removeEventListener("pointerdown", flyTap, true); });
     function flyTap(ev) { if (FLY.on && !(ev.target && ev.target.closest && ev.target.closest("button"))) flySkip(); }
     async function gateShow() {
-      var rc = ui.rc; ui.ph = "gate"; skipGate = false; pushNow();
+      var rc = ui.rc; ui.ph = "gate"; skipGate = !!ui.toGate; ui.toGate = false; if (skipGate) try { MX.Show.skipGate = true; } catch (e) { } pushNow();
       try { await flyShow(); } catch (e) { FLY.on = false; rv.flightStop("error"); try { flyCap(null); booth.flightEnd(true); } catch (x) { } }   /* brief 118 (whatever goes wrong in it: the gate's picture and the commentator are back) */
       if (!H.live()) return;
       status(ui.label + ": " + rc.n + " riders behind the gate");
@@ -2437,7 +2439,9 @@
       if (rc.phase === "war" && rc.part && rc.part.length) { ui.war = { n: rc.warN, seats: rc.part.slice(), tied: [] }; drawWar(rc.part, false); } else { $("mxpWar").innerHTML = ""; pipNote(null); drawDuel(); }
       var hold0 = $("mxp") && $("mxp").querySelector(".mxp-v3hold__t"); if (hold0) hold0.textContent = rc.phase === "gate" ? "The riders roll up to the gate" : "Back to the race";   /* brief 120: the card while the 3D picture loads */
       pushNow();
-      if (rc.phase === "gate" && ui.preShowDue) { ui.preShowDue = false; try { var w4 = Date.now(); while (rv.holding && rv.holding() && H.live() && Date.now() - w4 < 20000) await raw(150); await tvShow("pre"); } catch (e) { stats.errors.push("pre show: " + (e && e.message || e)); } if (!H.live()) return null; }
+      /* number 14: one programme: first the place from the air (outdoors, once a round), then the show with the riders, then the gate; one press anywhere in it leads to the gate */
+      ui.toGate = false; if (rc.phase === "gate") { var nf = FLY.n; skipGate = false; try { await flyShow(); } catch (e) { FLY.on = false; rv.flightStop("error"); try { flyCap(null); booth.flightEnd(true); } catch (x) { } } if (!H.live()) return null; var flown = FLY.n > nf; if (skipGate || flown && FLY.over === "skip") { ui.preShowDue = false; ui.toGate = true; } }   /* (skipGate: OK while the picture was still loading) */
+      if (rc.phase === "gate" && ui.preShowDue) { ui.preShowDue = false; try { var w4 = Date.now(); while (rv.holding && rv.holding() && H.live() && Date.now() - w4 < 20000) await raw(150); if (await tvShow("pre", flown) === "skip") ui.toGate = true; } catch (e) { stats.errors.push("pre show: " + (e && e.message || e)); } if (!H.live()) return null; }
       if (rc.phase === "gate") await gateShow();
       else { var wb = "lap " + ui.lap + " of " + rc.o.len; if (beatOn()) wb = beatBack(rc);
         status("Welcome back: " + ui.label + ", " + wb.charAt(0).toLowerCase() + wb.slice(1)); await banner("Welcome back", ui.label + " · " + wb, dl(1400), "is-calm"); }
@@ -2860,7 +2864,7 @@
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
         return '<div class="mxp-suc' + (p.ready ? " is-ready" : "") + '" style="' + H.seatStyle(hex(j)) + '"><span class="mxp-tok" aria-hidden="true">' + tok + "</span><b>" + esc(p.name) + (cpu ? cpuIco() : "") + "</b>" +
-          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing on the phone...") + "</span></div>";
+          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing on the phone" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "") + "...") + "</span></div>";
       }).join("");
       var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike) cnt[p.bike] = (cnt[p.bike] || 0) + 1; }); t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
     }
@@ -2896,11 +2900,12 @@
         sub: esc("On your phones: a team (the makes of " + D.year + ") and a number free that season (the real riders keep theirs). Then the season's real riders fill the gate" + (si ? ": " + si.riders + " of them" : "") + "."),
         body: '<div class="mxp-su" id="mxpSu"></div><p class="mxp-teams" id="mxpTeams"></p>', buttons: [{ id: "go", label: "Start the season", sub: phonesN ? "It starts by itself when every rider is ready" : "" }],
         hint: "Players: pick your number and team on your phones", info: { kind: "signup" } });
+      var suEnd = Date.now() + (window.__mxpSuTO || 90000), suIv = setInterval(function () { if (done || ui.ph !== "signup") { clearInterval(suIv); return; } var l = Math.max(0, Math.ceil((suEnd - Date.now()) / 1000)); if (l !== ui.suLeft) { ui.suLeft = l; renderSignup(); } }, 1000);   /* (the audit: a phone that never answers kept "Choosing on the phone..." with no end in sight: the seconds that are left show) */
       renderSignup();
       SEATS.forEach(function (s, j) { if (H.isPhone(s.color)) askSeat(j); });
       check();
       var why = await Promise.race([pr, allIn]);
-      done = true; ui.step = null;
+      done = true; ui.step = null; clearInterval(suIv); ui.suLeft = null;
       SEATS.forEach(function (s, j) { if (!ui.picks[j].ready) { H.interrupt(s.color); autoPick(j); } });
       renderSignup();
       try { localStorage.setItem("bg_mxwar_party_last", JSON.stringify({ sid: cfg.sid, n: n })); } catch (e) { }
