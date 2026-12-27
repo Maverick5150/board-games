@@ -56,9 +56,9 @@ void main(){ float r=dot(vP,vP*vec2(0.62,0.5)), v=uK.x*r*r; vec2 c=floor(gl_Frag
 
 /* the tier table: every effect is one flag. post: "full" (HDR scene + bloom + DOF + SMAA + grade) | "lite" (HDR scene + bloom + grade, MSAA) | "off" (the renderer's own frame: nothing extra) */
 export const TIERS={
-  high:  {rig:"full",shadowRes:1024,softShadow:false,env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:4,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.34,grain:0.035,exposure:1.0,cssVig:false,half:true,ao:1.0,clarity:0.45,envCap:true},   /* (polish: 1024 and a plain filter, as the quality table says: a 2048 soft map was 4x the texels and 9 taps) */
-  ultra: {rig:"full",shadowRes:2048,softShadow:true, env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:2,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.34,grain:0.035,exposure:1.0,cssVig:false,half:true,ao:1.0,clarity:0.6,envCap:true},
-  medium:{motionBlur:0,haze:0,hazeI:1,rig:"full",shadowRes:1024,softShadow:false,env:true, pbr:true, fog:"exp",post:"lite",bloom:0.75,bloomDiv:4,dof:false,aa:"fxaa",msaa:0,grade:1,vignette:0.30,grain:0.0, exposure:1.0,cssVig:false,half:true,ao:0,envCap:true,fmt:"r11"},   /* (m2: an R11F_G11F_B10F scene target: half the bytes of RGBA16F; measured -2.9 ms of 50.4 at 1080p on the laptop's iGPU) */
+  high:  {rig:"full",shadowRes:1024,softShadow:false,env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:4,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.24,grain:0.035,exposure:1.42,cssVig:false,half:true,ao:1.0,clarity:0.45,envCap:true},   /* (polish: 1024 and a plain filter, as the quality table says: a 2048 soft map was 4x the texels and 9 taps) */
+  ultra: {rig:"full",shadowRes:2048,softShadow:true, env:true, pbr:true, fog:"exp",post:"full",bloom:1.0,bloomDiv:2,dof:true, motionBlur:1.0,haze:0.011,hazeI:1.0,aa:"fxaa",msaa:0,grade:1,vignette:0.24,grain:0.035,exposure:1.42,cssVig:false,half:true,ao:1.0,clarity:0.6,envCap:true},
+  medium:{motionBlur:0,haze:0,hazeI:1,rig:"full",shadowRes:1024,softShadow:false,env:true, pbr:true, fog:"exp",post:"lite",bloom:0.75,bloomDiv:4,dof:false,aa:"fxaa",msaa:0,grade:1,vignette:0.22,grain:0.0, exposure:1.42,cssVig:false,half:true,ao:0,envCap:true,fmt:"r11"},   /* (m2: an R11F_G11F_B10F scene target: half the bytes of RGBA16F; measured -2.9 ms of 50.4 at 1080p on the laptop's iGPU) */
   low:   {motionBlur:0,haze:0,hazeI:1,rig:"lite",shadowRes:1024,softShadow:false,env:false,pbr:false,fog:"lin",post:"off", bloom:0,   dof:false,aa:"none",msaa:0,grade:0,vignette:0,   grain:0.0, exposure:1.0,cssVig:false,half:false,ao:0,envCap:false,tvaa:false,tvGlow:0},
   stick: {motionBlur:0,haze:0,hazeI:1,rig:"lite",shadowRes:1024,softShadow:false,env:false,pbr:false,fog:"lin",post:"off", bloom:0,   dof:false,aa:"none",msaa:0,grade:0,vignette:0,   grain:0.0, exposure:1.0,cssVig:false,half:false,ao:0,envCap:false,tvaa:false,tvGlow:0}
 };
@@ -120,7 +120,7 @@ export function createLook(renderer,opts){
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     /* (the key light and its neighbours: r3d-key.js. A stadium: the nearest corner 100 %, the opposite one 60 %, a faint third; by day the sun, and under every wheel, boot and block the sky's contact shadow: 60 % in the middle) */
     if(night){ const B=KEY.backDir(SUN,V1), ox=B.x, oz=B.z, oy=B.y;
-      shade.lamps([{down:true,s:0.66},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.72,w:0.04,far:true},{x:ox,y:oy,z:oz,s:0.42,w:0.06,far:true}],[0.96,1.0,1.02]); }
+      shade.lamps(keyPlan&&keyPlan.stadium?[{down:true,patch:true,s:0.6}]:[{down:true,s:0.66},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.72,w:0.04,far:true},{x:ox,y:oy,z:oz,s:0.42,w:0.06,far:true}],[0.96,1.0,1.02]); }   /* (sky team: a stadium's ring of floodlights leaves one soft patch under a bike, not three black spiders: r3d-shade.js) */
     else { const k=KEY.share(keyPlan,SUN.y), q=Math.max(0.25,Math.min(1.15,k/0.66));   /* (a grey day: the shadows of the sun are paler and softer) */
       shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.64*q,w:0.012+0.05*(1-Math.min(1,q)),far:true},{down:true,s:0.66}],[1.0,0.95,0.86]); keyQ=q; }
     feet.lamp(SUN,night&&keyPlan&&keyPlan.stadium?0.0:keyQ);   /* (the spectators' shadows: by day only; a stadium's floor has crew, drawn with the bikes' shadows) */
@@ -307,7 +307,7 @@ export function createLook(renderer,opts){
   function lensFrame(cam){
     const plain=!(L.post&&L.post.render), on=!SHADOWS&&RD&&RD.M&&L._world&&LC; nPic++;
     feet.sync(L._world); feet.show(true); feet.update(cam);
-    if(on){ shade.world(L._world,LC,0.7); const b=shade.things(L._world); if(b) scene.add(b); shade.update(RD,cam,viewH,L._world.crew); shade.show(true); } else shade.show(false);
+    if(on){ shade.world(L._world,LC,0.7); const b=shade.things(L._world); if(b) scene.add(b); shade.update(RD,cam,viewH,L._world.crew); shade.floor(plain?0:renderer.toneMappingExposure||1); shade.show(true); } else shade.show(false);
     if(RD&&RD.M&&RD.M.shadow) RD.M.shadow.visible=!on;
     glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.028:0.012,(nPic*37)%251,(nPic*91)%239); }
     /* out of focus: a real lens of this length, focused on the riders, on a camera's sensor: how many points of the picture a far light is wide */

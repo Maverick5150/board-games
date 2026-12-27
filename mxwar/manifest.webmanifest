@@ -1,7 +1,7 @@
 {
   "name": "Motocross War",
   "short_name": "MX War",
-  "description": "Motocross War: race a real AMA Supercross or Pro Motocross season (1972 to 2026) against the pros of that year. Every heat, LCQ, Main and moto is a game of War.",
+  "description": "Motocross War: race a real AMA Supercross or Pro Motocross season (1972 to 2026) against the pros of that year. Every heat, LCQ, Main and moto is raced out on the track, with Adam and Eric on the call.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -58,7 +58,7 @@ export function buildRoof(THREE,kind,E){
       if(planar) UV.push((x-xmin)/(xmax-xmin),(z-zmin)/(zmax-zmin)); else UV.push(rf*(roof==="petal"?1:roof==="air"?3:roof==="cable"?1:1)*(roof==="rib"?1:1),s);
       /* lit from below: warm where a floodlight bank hangs, dim between; the middle of a dome glows (the lamps' light comes back off the fabric), the rim is dark */
       const p=E.pool?E.pool(rf,L.U[segs]*k):0.5, gl=roof==="air"||roof==="cable"?1.0:roof==="truss"?0.8:0.62;
-      const lvl=(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12))), kk=roof==="rib"?1.0:1.0;
+      const lvl=(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12))), kk=roof==="air"||roof==="cable"?0.42:0.50;   /* (package 11: the roof was 0.10-0.13 of white in the game's pictures, a broadcast's is 0.03-0.08: dark steel; a fabric dome stays the palest) */
       C.push(base[0]*lvl*kk*1.06,base[1]*lvl*kk,base[2]*lvl*kk*0.94); } }
   for(let r=0;r<rows;r++) for(let i=0;i<segs;i++){ const a=r*(segs+1)+i, b=a+1, c=a+segs+1, d=c+1; I.push(a,c,b,b,c,d); }
   /* the lip of a hole: a thin dark band hanging at the inner edge, the edge a ring of lights */
@@ -70,8 +70,8 @@ export function buildRoof(THREE,kind,E){
   if(!planar&&NU>1) map.repeat.set(NU,1);
   const mat=new THREE.MeshBasicMaterial({map:map,vertexColors:true,side:THREE.DoubleSide,fog:false}); mat.userData.keepMaps=true;
   const mesh=new THREE.Mesh(g,mat); mesh.name="mx-roof"; mesh.frustumCulled=false; mesh.renderOrder=0;
-  /* where the floodlight banks hang: a ring under the roof */
-  const n=E.nLamps||(lo?10:16), lamps=[], sL=hole||canopy?0.80:0.52, kL=1-sL*(1-kin), yL=rimY+(hole||canopy?rh*0.55:rh)*prof(sL)-(canopy?3*sL:0)-1.8;
+  /* where the floodlight banks hang: a ring under the roof (package 11: near the rim, 16 % of the way in, where the game's cameras see them over the far stands: at half way in no camera ever had one in the picture) */
+  const n=E.nLamps||(lo?10:16), lamps=[], sL=hole||canopy?0.80:0.16, kL=1-sL*(1-kin), yL=rimY+(hole||canopy?rh*0.55:rh)*prof(sL)-(canopy?3*sL:0)-1.8;
   for(let q=0;q<n;q++){ const rf=(q+0.25)/n, f=rf*segs, j=Math.floor(f)%segs, t=f-Math.floor(f), xr=L.X[j]+(L.X[j+1]-L.X[j])*t, zr=L.Z[j]+(L.Z[j+1]-L.Z[j])*t; lamps.push({x:cx+(xr-cx)*kL,y:yL,z:cz+(zr-cz)*kL,rf:rf}); }
   return {mesh:mesh,lamps:lamps,apex:apex,tris:I.length/3};
 }
