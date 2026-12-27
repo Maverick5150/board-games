@@ -1780,12 +1780,14 @@ export function createCams(VIEW){
     if(!sv.lite){ sv.vis=copyTo(sv.vis,R.vis); sv.pos=copyTo(sv.pos,R.pos); sv.mud=copyTo(sv.mud,R.mud); sv.lens=copyTo(sv.lens,R.lens); sv.fa=fa?copyTo(sv.fa,fa):null; sv.wind=copyTo(sv.wind,R.wind); sv.sm=copyTo(sv.sm,sm); sv.sc=sc?copyTo(sv.sc,sc):null; sv.lite=true; }   /* (the live riders' drawn state: put back by preStep) */
     const th2=Math.tan(cam.fov*PI/360), dtE=Math.max(1e-3,P.e1T-P.e0T);
     cam.updateMatrixWorld(); lCQ.copy(cam.quaternion).invert();
+    const rpf=GLB.MXWar&&GLB.MXWar.Engine&&GLB.MXWar.Engine.rpFeed;   /* the bikes' sound in a slow-motion replay: the engines play the ring's riders (mxsound.js rpFeed) */
     for(let i=0;i<n;i++){ const o=i*LR, Bn=f<0.5?b0:b1;
       if(!(Bn[o+14]>0.5)||!(b0[o+14]>0.5)&&!(b1[o+14]>0.5)){ hideBike(R.M,i); R.vis[i]=0; sm.fill(0,i*32,i*32+32); continue; }
       const A=b0[o+14]>0.5?b0:b1, Z=b1[o+14]>0.5?b1:b0, L=k=>A[o+k]+(Z[o+k]-A[o+k])*f;   /* (a rider shown in only one of the two samples: that one) */
       lP.set(L(0),L(1),L(2)); lQ0.set(A[o+3],A[o+4],A[o+5],A[o+6]); lQ1.set(Z[o+3],Z[o+4],Z[o+5],Z[o+6]); lQ0.slerp(lQ1,f); lBM.compose(lP,lQ0,lS1);
       lS.compF=L(7); lS.compR=L(8); lS.spinF=L(9); lS.spinR=L(10); lS.mud=Bn[o+11]>=0?L(11):null; lS.steer=L(12); lS.red=Bn[o+13]>0.5; lS.kc=Bn[o+68]|0;
       { const q=R.pb, ob=i*24, e=lBM.elements; if(q){ for(let k=0;k<16;k++) q[ob+k]=e[k]; q[ob+16]=lS.compF; q[ob+17]=lS.compR; q[ob+18]=lS.spinF; q[ob+19]=lS.spinR; q[ob+20]=lS.mud!=null?lS.mud:-1; q[ob+21]=lS.steer; q[ob+22]=lS.red?1:0; q[ob+23]=lS.kc|0; } }   /* brief 99: the bike's pose as R.pb has it, so the level of detail is worked out again from the lens as drawn (r3d-riders.js relod) */
+      if(rpf){ const gi=REC.ghOff+i*GH; rpf(i,lP.x,lP.y,lP.z,A[gi+6]+(Z[gi+6]-A[gi+6])*f,A[gi+9]>0.5&&Z[gi+9]>0.5,A[gi+11]>0.5||Z[gi+11]>0.5,P.style?0.4:0.7); }
       const dx=lP.x-cam.position.x, dy=lP.y-cam.position.y, dz=lP.z-cam.position.z, dd=Math.sqrt(dx*dx+dy*dy+dz*dz);   /* the level of detail as from the replay's lens (race3d.js rider(): the same rule) */
       lV.set(dx,dy+0.6,dz).applyQuaternion(lCQ); const dz2=-lV.z, off=dz2<-1||Math.abs(lV.x)>th2*cam.aspect*dz2+4||Math.abs(lV.y)>th2*dz2+4;
       lS.lodD=(dz2>0.5?Math.min(dd,dz2*1.02):dd)*(th2/0.577)*(off?2.6:1); lS.lodCut=!!P.cut;
