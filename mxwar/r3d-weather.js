@@ -23,7 +23,7 @@ export function trackU(U,look,hi){
   let M; try{ M=moodOf(look); }catch(e){ return; } if(!M||!(look.puddles>0)) return;
   const stadium=!!M.stadium, EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
   const top=lin(M.skyTop||M.top||"#454f5c"), hor=lin(M.skyHor||M.hor||"#79828c"), sc=M.night||M.dome?new THREE.Color(0x000000):lin(M.sunC||"#fff0d8"), tint=M.tint||[1,1,1];
-  const V={uWxP:{value:EMPTY},uWxPo:{value:0},uWxSun:{value:sunDir(M,stadium)},uWxTop:{value:new THREE.Vector3(top.r,top.g,top.b)},uWxHor:{value:new THREE.Vector3(hor.r,hor.g,hor.b)},uWxSc:{value:new THREE.Vector3(sc.r,sc.g,sc.b)},uWxT:{value:new THREE.Vector3(tint[0],tint[1],tint[2])},uWxK:{value:new THREE.Vector4(M.rain?1.0:0.8,M.night?0.5:1.0,stadium?1:0,M.rain&&!stadium?1.3:1.0)}};
+  const V={uWxP:{value:EMPTY},uWxPo:{value:0},uWxSun:{value:sunDir(M,stadium)},uWxTop:{value:new THREE.Vector3(top.r,top.g,top.b)},uWxHor:{value:new THREE.Vector3(hor.r,hor.g,hor.b)},uWxSc:{value:new THREE.Vector3(sc.r,sc.g,sc.b)},uWxT:{value:new THREE.Vector3(tint[0],tint[1],tint[2])},uWxK:{value:new THREE.Vector4(M.rain?1.0:0.8,M.night?0.5:1.0,stadium?1:0,M.rain&&!stadium?1.42:1.0)}};
   if(M.pano&&(!stadium||M.dusk)){ const T=panoTex(M.pano,!!hi,()=>{}), set=()=>{ V.uWxP.value=T; V.uWxPo.value=1; }; if(T.userData.ok) set(); else T.userData.cb.push(set); }
   Object.assign(U,V); U.uWxOn={value:1};
 }
@@ -42,7 +42,7 @@ mxHol-=0.34*mxDp+0.10*mxPo;
 float mxPw=(sin(vWxz.x*1.7+2.3*sin(vWxz.y*1.3+0.4))*sin(vWxz.y*1.9+2.0*sin(vWxz.x*1.1+1.1))+0.5*sin(vWxz.x*5.3+vWxz.y*3.7))*0.045+(mxC.r-0.5)*0.035;
 vec2 mxPd=normalize(vDir.xy), mxPq=vec2(dot(vWxz,mxPd)*0.16,dot(vWxz,vec2(-mxPd.y,mxPd.x))*0.85);   /* (water lies long: 1 to 6 m along the riding line, a metre across) */
 float mxPl=sin(mxPq.x+1.7*sin(mxPq.y*0.9+0.3))*sin(mxPq.y*1.1+1.2*sin(mxPq.x*0.8+2.0))+0.6*sin(mxPq.x*0.43+mxPq.y*0.37+1.0);
-float mxPth=mix(0.25,0.70,uWetK.y), mxPe=mxHol+mxPw+0.10*mxPl+0.06*sin(vWxz.x*0.21+1.3*sin(vWxz.y*0.17))*sin(vWxz.y*0.19+0.9);
+float mxPth=mix(0.25,0.76,uWetK.y), mxPe=mxHol+mxPw+0.10*mxPl+0.06*sin(vWxz.x*0.21+1.3*sin(vWxz.y*0.17))*sin(vWxz.y*0.19+0.9);
 #ifdef MX_START
 mxPe+=0.09;
 #endif
@@ -54,8 +54,9 @@ const MIR=`if(uWxK.w>1.05&&mxPud<0.5){ vec2 wq=floor(vWxz*22.0); float wh=fract(
 if(mxPud>0.01){ vec3 wV=normalize(vViewPosition), wN=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float wc=clamp(dot(wN,wV),0.0,1.0);
   float wr=sin(vWxz.x*2.9+1.7*sin(vWxz.y*1.9))*sin(vWxz.y*4.3+1.3*sin(vWxz.x*2.3))+0.6*sin(vWxz.y*11.0+vWxz.x*0.7);
   vec3 wR=reflect(-wV,wN); wR=normalize(wR+wN*(0.012*wr)); vec3 wD=normalize((vec4(wR,0.0)*viewMatrix).xyz); wD.y=max(wD.y,0.003); wD=normalize(wD);
-  vec3 wsk=min(wxSky(wD,1.0-wc),vec3(0.8))*uWxK.y*0.5; float wf=0.22+0.50*pow(1.0-wc,2.0);
-  outgoingLight=mix(outgoingLight,wsk*0.9+outgoingLight*0.22,clamp(wf*smoothstep(0.0,0.75,mxPud)*uWxK.x,0.0,0.92)); }
+  vec3 wsk=min(wxSky(wD,1.0-wc),vec3(0.8))*uWxK.y*0.5*(0.78+0.22*smoothstep(-0.7,0.8,mxPl));
+  float wis=smoothstep(0.30,0.72,sin(vWxz.x*7.0+1.3*sin(vWxz.y*5.0))*sin(vWxz.y*6.0+1.1*sin(vWxz.x*4.0)));   /* (crumbs and clods stand out of the water here and there) */ float wf=0.22+0.50*pow(1.0-wc,2.0);
+  outgoingLight=mix(outgoingLight,wsk*0.9+outgoingLight*0.22,clamp(wf*smoothstep(0.0,0.75,mxPud)*uWxK.x*(1.0-0.75*wis),0.0,0.9)); }
 `;
 export function trackFs(f,look){
   if(!(look&&look.puddles>0)) return f;
