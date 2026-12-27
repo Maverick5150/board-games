@@ -267,7 +267,7 @@ function entrants(RG,k){
   return r.ent?r.ent.slice():null;
 }
 /* the result of the current race: order = rider ids, place 1 first. Returns what happened (transfers) for the page. */
-function record(RG,order,hs,why,dnf){
+function record(RG,order,hs,why,dnf,ej){
   var r=RG.races[RG.cur], out={race:r.key,toMain:[],toNext:[],out:[]};
   if(!r||RG.done) throw new Error("No race to record.");
   var ent=entrants(RG,RG.cur), u={};
@@ -281,6 +281,7 @@ function record(RG,order,hs,why,dnf){
     var s=RG.st[r.st], nm=s.toMain, nn=s.toNext==="rest"?1e9:(+s.toNext||0), last=r.st===RG.st.length-1;
     if(last) nn=0;
     order.forEach(function(id,p){
+      if(ej&&ej.indexOf(id)>=0){ RG.elim[r.st].push({id:id,pos:p+1,r:r.i}); out.out.push(id); return; }   /* number 10: thrown out for the night: he does not start again */
       if(p<nm){ RG.main.push({id:id,pos:p+1,r:r.i,s:r.st}); out.toMain.push(id); }
       else if(p<nm+nn){ RG.send[r.st].push({id:id,pos:p+1,r:r.i}); out.toNext.push(id); }
       else { RG.elim[r.st].push({id:id,pos:p+1,r:r.i}); out.out.push(id); }

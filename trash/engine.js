@@ -372,7 +372,7 @@ function endTurn(G,s,ev){
     if(nxt<0){ finishRound(G,"out",ev); return; }
   } else nxt=(s+1)%n;
   if(G.turns>=CAP){ finishRound(G,G.out>=0?"out":"cap",ev); return; }
-  if(!canStock(G)&&!canTake(G)){ finishRound(G,G.out>=0?"out":"stock",ev); return; }
+  if(!canStock(G)){ finishRound(G,G.out>=0?"out":"stock",ev); return; }
   G.cur=nxt; ev.push({k:"turn",s:G.cur});
 }
 /* seat s has just turned its last slot face up */

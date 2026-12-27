@@ -16,6 +16,7 @@ import {glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
 import {dress,outdoorSteps} from "./r3d-outdoor.js";
 import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
 import {createCrew} from "./r3d-crew.js";
+import {createSite} from "./r3d-site.js";
 import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
 import {moodOf} from "./r3d-mood.js"; import {moodSky} from "./r3d-sky.js";   /* light and air team: the day of the round, the dusk sky over a stadium */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
@@ -123,9 +124,10 @@ function gateBuild(C,look,n){
   /* the packed starting pad behind the gate: hard dirt with the floor's grain (polish: it was a flat brown slab from above) */
   const sk=look.soil||"stadium-dirt", pm=padMaps(sk);   /* drawn once per soil (the gate is rebuilt every race) */
   const Sp=look.trk?[look.trk[1],look.trk[0],look.trk[2]]:SOIL[look.soil]||SOIL["stadium-dirt"], pc=mixc(lin(Sp[0]),lin(Sp[2]),0.35);
-  const pad0=look.edge?6.4:4.2, pg=look.edge?new THREE.PlaneGeometry(pad0,gw+3.2,4,14):new THREE.PlaneGeometry(4.2,gw+1.0), PU=pg.attributes.uv; for(let i=0;i<PU.count;i++) PU.setXY(i,PU.getX(i)*pad0/6,PU.getY(i)*(gw+(look.edge?3.2:1))/6);
+  const pad0=look.edge?6.4:4.2, pg=look.edge?new THREE.PlaneGeometry(pad0,gw+3.2,4,14):new THREE.PlaneGeometry(4.2,gw+1.0,8,16), PU=pg.attributes.uv; for(let i=0;i<PU.count;i++) PU.setXY(i,PU.getX(i)*pad0/6,PU.getY(i)*(gw+(look.edge?3.2:1))/6);
   if(look.edge){ /* (number 30 D, outdoors: its rim takes the colour of the land it lies in: no dark rectangle behind the gate) */ const P=pg.attributes.position, c=new Float32Array(P.count*3); for(let i=0;i<P.count;i++){ const e=Math.max(Math.abs(P.getX(i)+1.0)/(pad0/2-1.0),(Math.abs(P.getY(i))-(gw/2-1))/2.6), k=sstep(0.45,1,e); for(let a=0;a<3;a++) c[i*3+a]=1+(look.edge[a]*1.9/pc[a]-1)*k; } pg.setAttribute("color",new THREE.BufferAttribute(c,3)); }
-  const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:!!look.edge}));
+  if(!look.edge){ /* (the audit of the start: in a stadium the pad was a dark rectangle with hard edges under the riders: its rim now fades out into the floor's dirt) */ const P=pg.attributes.position, c=new Float32Array(P.count*4); for(let i=0;i<P.count;i++){ const ex=Math.max(0,(Math.abs(P.getX(i))-(2.1-1.5))/1.5), ey=Math.max(0,(Math.abs(P.getY(i))-((gw+1)/2-1.6))/1.6), k=sstep(0,1,Math.max(ex,ey)*0.97); c[i*4]=c[i*4+1]=c[i*4+2]=1; c[i*4+3]=1-k; } pg.setAttribute("color",new THREE.BufferAttribute(c,4)); }
+  const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:true,transparent:!look.edge,depthWrite:!!look.edge,polygonOffset:!look.edge,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
   conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc);
   grp.add(pads);
@@ -239,10 +241,10 @@ function speedway(C,look,q,root,ctx){
   const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
   /* stadium-style lights along the far grandstand roof */
   for(let i=0;i<14;i++) glows.push([cx-gsW/2+gsW*(i+0.5)/14,48,cz+B+40+52,9]);
-  ctx.glow(glows,0xfff1d6);
+  if(look.night!==false) ctx.glow(glows,0xfff1d6);   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */
   ctx.hf=hf;
-  ctx.sky(0x0a1024,0x2b3a66,0x6a4a5a);
-  ctx.fog(0x101626,220,1100);
+  if(look.night===false){ ctx.sky(0x3f78c4,0x7fb0e0,0xc9e0ee,true); ctx.fog(0xb8d0e4,260,1500); }
+  else { ctx.sky(0x0a1024,0x2b3a66,0x6a4a5a); ctx.fog(0x101626,220,1100); }
   return {cx:cx,cz:cz};
 }
 
@@ -285,12 +287,13 @@ export function* buildWorldSteps(C,look,q){
   const fin=finishBuild(C,look,gAt,signs,!!q.lo); root.add(fin.grp);
   yield "world:crew";   /* [live] */
   const exit=exitPlace(C,{ground:GR,hf:ctx.hf,road:ctx.exitRoad});   /* (the place was chosen before the wall, the fences and the blocks were made: C.exit; now its heights and its lenses) */
-  const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs,exit:exit}); root.add(crew.mesh);
+  const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs,exit:exit,props:props}); root.add(crew.mesh);
+  const site=createSite(C,look,q,{ground:gAt,avoid:signs,exit:exit,people:crew.people}); root.add(site.mesh);   /* (2026-12-27: the medic post, the water truck, tents, tyres, bins: r3d-site.js) */
   const around=info&&info.frame, frame=function(dt,tw,cam,T,lap,len,num,RST,Li,done){ windFrame(dt,tw,cam,RST); if(around) around(dt,tw,cam,T,lap,len,num,RST,Li,done); };
   /* (brief 84's rule for brief 93's things) at every cut, live or in a replay: whoever and whatever of ours stands between the lens and the riders' way (CAMS.way) is left out until the next one */
   const after0=info&&info.after, eyeL=new THREE.Vector3(1e9,0,0); let shotL=null; const after=function(cam,tgt,shot,way){ if(after0) after0(cam,tgt,shot,way); const p=cam.position, on=shot===shotL&&eyeL.distanceToSquared(p)<9; eyeL.copy(p); if(on) return; shotL=shot; const w=way?way():null; crew.clear(p,w); fin.clear(p,w); props.clear(p,w); };
   if(!OUT) moodSky(ctx,moodOf(look),q.rank>=2);   /* (light and air team: a dusk sky over a stadium or a speedway) */
-  return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,exit:exit,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
+  return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,site:site,exit:exit,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
 }
 
 /* the helpers the old one-file module exported: still importable from here (they live in r3d-util.js now) */
