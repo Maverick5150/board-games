@@ -1965,7 +1965,7 @@ function create0(host,hooks){
       poseRider(R,i,BM,{kk:kk,kc:kickCode(q.ks,q.kf),compR:S.b.kdip*1.3,compF:S.b.kdip*0.5,lean:bn.roll,stand:0,dab:0,crouch:0,mud:RST[i].mud,spinF:r.spinF,spinR:r.spinR}); shadowAt(R,i*2,bx,gy,bz,thB,2.1,0.9,1,0,0,LOOK.blobOp(bx,gy,bz)); shadowAt(R,i*2+1,0,-999,0,0,0,0,0);
       r.pos.set(bx,gy+1,bz); r.th=thB; c.rD=c.bD; c.rL=latB; crashState(i,c,t,bx,gy,bz,thB,bx,gy+1,bz,L,q); return; }
     /* falling, lying, getting up, walking, lifting: his drawn joints (S.J) */
-    const J=S.J, hx=J[0], hz=J[2], hgy=J[1]-q.hy, hy=q.hy; c.rD=c.D+q.dd; c.rL=c.lat+q.lat;   /* where the bike and the rider are (the others steer round them) */
+    const J=S.J, hx=J[0], hz=J[2], hgy=J[1]-q.hy, hy=q.hy; c.rD=c.D+q.dd; c.rL=c.lat+q.lat; if(t>P.rest){ dirtAt(c,hx,hz); c.rD=c.wD; c.rL=c.wL; }   /* where the bike and the rider are (the others steer round them; on foot: his place in the world put back onto the road, which may bend between the place where he lay and his bike) */
     if(VIEW.props&&VIEW.props.hit&&P.S.log.length>(c.hitN|0)){ const G8=P.S.log; for(;(c.hitN=c.hitN|0)<G8.length&&G8[c.hitN].t<=t;c.hitN++){ const e=G8[c.hitN]; if(e.part!=="block") continue; const m=trackXZ(c.D+e.x,c.lat+e.z,tmpW2), ct=Math.cos(m.th), sn=Math.sin(m.th); VIEW.props.hit(m.px,m.pz,e.vx*ct-e.vz*sn,e.vx*sn+e.vz*ct,60,0.35); } }   /* (he strikes a block: it is pushed in the moment the picture shows it) */
     // [hook:fx]
     FX.crashStep(c,t,dt,hx,hgy,hz,bx,gy,bz,thB,P.ts);   /* dust where the rider hits the dirt, a trail behind the sliding bike (r3d-fx.js) */
