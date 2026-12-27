@@ -71,7 +71,7 @@ export function glowFrame(m){ cullEach(m,glowIn); const ob=m.onBeforeRender; m.o
    lens: the near ground hides the far, and the depth test skips it before its shader runs. The order is made again (a counting sort into 512 rings, nothing allocated) whenever the
    lens has gone 20 m from where the last one was made: a cut, a ride along the lap. Only the order of drawing changes; the picture is the same (measured: mx-2025 round 7 at 14 s,
    a fifth of all the paint of the frame). The shadow map's camera does not reorder it. ---- */
-export function eyeOrder(mesh){ const g=mesh.geometry, I=g.index; if(!I||!g.attributes.position) return mesh;
+export function eyeOrder(mesh){ const g=mesh.geometry, I=g.index; if(!I||!g.attributes.position) return mesh; LANDS.add(mesh);   /* (the land: see THE START FIELD BEFORE THE LAND) */
   const A=I.array, nT=(A.length/3)|0, src=A.slice(), key=new Uint16Array(nT), NB=512, cnt=new Uint32Array(NB+1), at=new THREE.Vector3(1e9,0,0); let cen=null, on=false;
   const ob=mesh.onBeforeRender;
   mesh.onBeforeRender=function(r,s,cam){
@@ -138,14 +138,14 @@ function kindOf(o){
   if(!ms.every(BUILTIN)) return 0;
   if(o.frustumCulled===false&&ms.some(OWNBC)) return 0;   /* (culling off and a shader of its own: it may draw its points elsewhere) */
   return 1; }
-function scan(scene){ nScan++; const RL=[]; GRD.length=0; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan;
-    if(o.isMesh&&o.userData.mxGround) GRD.push(o);
+function scan(scene){ nScan++; const RL=[]; GRD.length=0; SCL.length=0; SCS.length=0; SCA.length=0; scene.traverse(o=>{ if(o.userData.mxSplit) return; if(o.userData.mxEach) o.userData.mxEach.seen=nScan;
+    if(o.isMesh){ SCA.push(o); if(o.userData.mxGround) GRD.push(o); if(LANDS.has(o)) SCL.push(o); else if(o.material&&!Array.isArray(o.material)&&o.material.defines&&o.material.defines.MX_START!==undefined&&o.geometry&&o.geometry.index&&o.geometry.attributes.aDir&&o.parent) SCS.push(o); }
     if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); if(o.material&&o.material.transparent){ let R=null; for(const q of RING) if(q.o===o) R=q; if(R) R.seen=nScan; else { R=ringOf(o); if(R) RING.push(R); } } }
     if(CEM.has(o)) { const c=CEM.get(o); if(c) c.seen=nScan; return; } const k=kindOf(o); if(!k){ CEM.set(o,null); return; }
     const c={o:o,k:k,B:null,M:new Float64Array(16).fill(NaN),v:-1,moves:0,dead:false,seen:nScan}; CEM.set(o,c); CE.push(c); });
   for(let i=CE.length-1;i>=0;i--) if(CE[i].seen!==nScan){ CEM.delete(CE[i].o); CE.splice(i,1); }
   for(let i=SPECIAL.length-1;i>=0;i--) if(nScan-SPECIAL[i].seen>10){ delete SPECIAL[i].o.userData.mxEach; SPECIAL.splice(i,1); }
-  runsScan(RL); for(let i=RING.length-1;i>=0;i--) if(RING[i].seen!==nScan){ ringUse(RING[i],false); RING.splice(i,1); } }   /* (a world that is gone: its things go too) */
+  runsScan(RL); for(let i=RING.length-1;i>=0;i--) if(RING[i].seen!==nScan){ ringUse(RING[i],false); RING.splice(i,1); } startsScan(); }   /* (a world that is gone: its things go too) */
 /* instanced things tested one by one: the riders' floating tags (pulled up to 1.8 m toward the lens), the loose plates and fenders, the glow sprites */
 const SPECIAL=[];
 export function cullEach(mesh,test){ if(mesh.userData.mxEach) return mesh; const e={o:mesh,t:test,seen:nScan}; mesh.userData.mxEach=e; SPECIAL.push(e); return mesh; }
@@ -161,8 +161,8 @@ function hideOut(scene,cam,r){
   for(let i=0;i<SPECIAL.length;i++){ const s=SPECIAL[i], o=s.o; if(!o.visible||!o.parent||shadows&&o.castShadow) continue; if(!s.t(o)){ o.visible=false; HID[nHid++]=o; } } }
 export function frameCull(scene){ if(!scene||scene.userData.mxFrameCull) return; scene.userData.mxFrameCull=true;
   const b0=scene.onBeforeRender, a0=scene.onAfterRender;
-  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); backsFrame(cam,off); if(!off){ hideOut(s,cam,r); runsFrame(cam); groundFrame(); } ringFrame(cam,off); } };
-  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); ringAfter(); backsAfter(); groundAfter(); if(a0) a0.apply(this,arguments); }; }
+  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); backsFrame(cam,off); if(!off){ hideOut(s,cam,r); runsFrame(cam); startsFrame(cam); groundFrame(); } ringFrame(cam,off); } };
+  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); ringAfter(); backsAfter(); startsAfter(); groundAfter(); if(a0) a0.apply(this,arguments); }; }
 /* a glow sprite: a square of side s round its point, pulled toward the lens by up to 2 m (a big one slides along its line of sight: as big on the screen) (r3d-stadium-bowl.js);
    a beam or a line of step lights (kind 2, 5): along column 1 from its point, s wide; a section of seats where phones flash (aAmp below 0): columns 0 and 1 span it from its corner, column 2 = the flash */
 function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, P=m.geometry.attributes.aAmp, n=m.count; if(!K) return true; const k=K.array, a=P?P.array:null;
@@ -172,7 +172,7 @@ function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKin
     else if(k[i]>1.5&&k[i]<2.5||k[i]>4.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
     else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
   return false; }
-export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length),rings:RING.length,backs:BACKS.map(B=>[B.use,B.b.geometry.index.count/3,Math.round(B.r)]),ground:GRD.length}; }
+export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length),rings:RING.length,backs:BACKS.map(B=>[B.use,B.b.geometry.index.count/3,Math.round(B.r)]),starts:SPL.map(E=>[E.use,E.pre.length,E.i.geometry.index.count/3,E.r.geometry.index.count/3]),ground:GRD.length}; }
 /* ---- CARDS NEAR FIRST (the Fire TV budget, step 5): the trees are thousands of cards in one draw call, in the order they were planted, so a far card is painted before the near
    one that hides it (mx-2025 round 7 at 14 s: 340k points shaded for the 55k that stay). The mesh draws them nearest first instead: a card behind a nearer one fails the depth test.
    The owner's attributes stay as they are (it writes them by index: which tree a shot hides, its tint); the mesh draws copies in that order, gathered again when the lens has moved
@@ -286,7 +286,35 @@ function backsAfter(){ for(let i=0;i<BACKS.length;i++){ const B=BACKS[i]; B.o.vi
    stadium's floor (r3d-stadium-bowl.js), made early, was drawn before the start field, the gate and the stands that hide most of it: at the start 100k points were painted and then
    painted over. The floor lies under everything (under the deepest rut of the track): drawn after every other solid thing of its renderOrder, it is left out wherever they stand, and as
    nothing lies below it, nothing changes. groundLast(mesh) marks it (one line where it is made); its renderOrder is raised by a millionth during each picture and put back after. ---- */
-const GRD=[];
+const GRD=[], SCL=[], SCS=[], SCA=[], LANDS=new WeakSet();
 export function groundLast(m){ if(m&&m.isMesh&&!m.userData.mxGround) m.userData.mxGround={base:m.renderOrder,set:NaN}; return m; }
 function groundFrame(){ for(let i=0;i<GRD.length;i++){ const o=GRD[i], u=o.userData.mxGround; if(!u) continue; if(o.renderOrder!==u.set) u.base=o.renderOrder; u.set=u.base+1e-6; o.renderOrder=u.set; } }
 function groundAfter(){ for(let i=0;i<GRD.length;i++){ const o=GRD[i], u=o.userData.mxGround; if(!u||o.renderOrder!==u.set) continue; o.renderOrder=u.base; u.set=u.base; } }
+/* ---- THE START FIELD BEFORE THE LAND (the Fire TV budget, painted twice): outdoors the land is drawn before the start field that lies on it (r3d-track.js startMesh), so at the
+   start the land under the whole field, 110k to 180k points, was painted and then painted over. The middle of the field (|aDir.w| <= 1, 2 cm above the land) is drawn right before
+   the land instead, after everything that was drawn before the land (moved a millionth earlier with it); its rim, which runs under the land, keeps its place after the land, so
+   where they cross, the points of equal depth go to the one drawn later, as before. One draw call more while the field is in view; the test switch: the field as it was. ---- */
+const SPL=[], SPLM=new WeakMap();
+function splitOf(o){ const g=o.geometry, A=g.index.array, D=g.attributes.aDir.array, inn=[], rim=[];
+  for(let t=0;t+2<A.length;t+=3){ const ok=Math.abs(D[A[t]*4+3])<=1&&Math.abs(D[A[t+1]*4+3])<=1&&Math.abs(D[A[t+2]*4+3])<=1; (ok?inn:rim).push(A[t],A[t+1],A[t+2]); }
+  if(!inn.length||!rim.length) return null; if(!g.boundingSphere) g.computeBoundingSphere();
+  const part=arr=>{ const h=new THREE.BufferGeometry(); for(const k in g.attributes) h.setAttribute(k,g.attributes[k]); h.setIndex(new THREE.BufferAttribute(new A.constructor(arr),1)); h.boundingSphere=g.boundingSphere;
+    const m=new THREE.Mesh(h,o.material); m.name="mx-start-part"; m.visible=false; m.matrixAutoUpdate=false; m.frustumCulled=false; m.userData.mxSplit=true; m.userData.mxRuns=true; o.parent.add(m); return m; };
+  return {o:o,i:part(inn),r:part(rim),pre:[],ro:[],v:g.index.version,par:o.parent,use:false,seen:nScan}; }
+function dropSplit(E){ const i=SPL.indexOf(E); if(i>=0) SPL.splice(i,1); SPLM.delete(E.o); for(const m of [E.i,E.r]){ if(m.parent) m.parent.remove(m); const h=m.geometry; for(const k in E.o.geometry.attributes) h.deleteAttribute(k); h.dispose(); } }
+function opaqueIds(o,id){ const ms=o.material; let lo=0, hi=0, eq=0; const one=m=>{ if(!m||m.transparent||m.transmission>0) return; if(m.id<id) lo++; else if(m.id>id) hi++; else eq++; };
+  if(Array.isArray(ms)) for(let k=0;k<ms.length;k++) one(ms[k]); else one(ms); return eq?3:lo&&hi?3:lo?1:hi?2:0; }   /* (1: all before, 2: all after, 0: none solid, 3: mixed or level: leave the field alone) */
+function startsScan(){
+  for(let s=0;s<SCS.length;s++){ const o=SCS[s]; let land=null; for(let l=0;l<SCL.length;l++){ const L=SCL[l]; if(L.renderOrder===o.renderOrder&&L.material&&!Array.isArray(L.material)&&!L.material.transparent&&L.material.id<o.material.id&&!o.material.transparent){ land=L; break; } }
+    let E=SPLM.get(o); if(E&&(E.v!==o.geometry.index.version||E.par!==o.parent)){ dropSplit(E); E=null; } if(!land) continue;
+    if(!E){ E=splitOf(o); if(!E){ SPLM.set(o,null); continue; } SPLM.set(o,E); SPL.push(E); }
+    E.seen=nScan; E.pre.length=0; let bad=false; const id=land.material.id;
+    const take=q=>{ if(q===o||q===land||q.renderOrder!==o.renderOrder||E.pre.indexOf(q)>=0) return; const k=opaqueIds(q,id); if(k===1) E.pre.push(q); else if(k===3) bad=true; };
+    for(let a=0;a<SCA.length;a++) take(SCA[a]); for(let r=0;r<RUNS.length;r++) if(RUNS[r].me.parent) take(RUNS[r].me);
+    if(bad) E.pre.length=0, E.seen=-1; }
+  for(let i=SPL.length-1;i>=0;i--) if(SPL[i].seen!==nScan) dropSplit(SPL[i]); SCA.length=0; }
+function startsFrame(cam){ const F=viewFrustum(cam);
+  for(let i=0;i<SPL.length;i++){ const E=SPL[i], o=E.o; E.use=false; if(!o.visible||!o.parent||o.parent!==E.par||!o.layers.test(cam.layers)||!F.intersectsObject(o)) continue;
+    E.use=true; o.visible=false; for(const m of [E.i,E.r]){ m.matrix.copy(o.matrix); m.matrixWorld.copy(o.matrixWorld); m.layers.mask=o.layers.mask; m.receiveShadow=o.receiveShadow; m.castShadow=o.castShadow; m.material=o.material; m.visible=true; }
+    E.i.renderOrder=o.renderOrder-1e-6; E.r.renderOrder=o.renderOrder; for(let k=0;k<E.pre.length;k++){ E.ro[k]=E.pre[k].renderOrder; E.pre[k].renderOrder=E.ro[k]-2e-6; } } }
+function startsAfter(){ for(let i=0;i<SPL.length;i++){ const E=SPL[i]; if(!E.use) continue; E.use=false; E.o.visible=true; E.i.visible=E.r.visible=false; for(let k=0;k<E.pre.length;k++) E.pre[k].renderOrder=E.ro[k]; } }
