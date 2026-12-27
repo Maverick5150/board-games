@@ -36,6 +36,7 @@ ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");  
 ASSETS.push("./r3d-people.js", "./r3d-people-near.js", "./r3d-near-sets.js");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
 ASSETS.push("./trackpick.js");   // the track chooser (its pictures, art/tracks/, are fetched when a chooser opens and kept by the worker as they come: not listed here)
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)
+ASSETS.push("./r3d-trees.js");   // number 33: the trees' own light, cut and air (their pictures, art/trees33-*.webp, are kept by the art cache when first drawn)
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
 // and takes over at once (skipWaiting + clients.claim). Pages and scripts are network-first, so a published update loads on the
