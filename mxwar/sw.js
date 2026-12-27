@@ -48,6 +48,7 @@ ASSETS.push("./fights.js", "./words-11.js", "./r3d-fight.js");   // number 11: a
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
 ASSETS.push("./r3d-people.js", "./r3d-people-near.js", "./r3d-near-sets.js", "./r3d-folk-sets.js");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
 ASSETS.push("./trackpick.js");   // the track chooser (its pictures, art/tracks/, are fetched when a chooser opens and kept by the worker as they come: not listed here)
+ASSETS.push("./trackshot.js");   // every round's own track photograph: the sharp pictures a page draws for itself and keeps (IndexedDB)
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)
 ASSETS.push("./r3d-crew-body.js", "./r3d-crew-cards.js", "./art/crew-hi.webp", "./art/crew-lo.webp", "./art/crew-cards.webp");   // package 9: the crew's body, cloth and skin (r3d-crew.js)
 ASSETS.push("./r3d-crowd-cells.js");   // the people in the stands: where each of the 64 is on the sheet (the pictures, art/stand2-*.webp, are fetched when a stadium is built)
