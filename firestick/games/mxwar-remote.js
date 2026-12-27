@@ -433,7 +433,7 @@
         case "idle": shown = false; setShow(); say("Ready: this phone draws the next race", "ready"); break;
       }
     }
-    function phoneHd() { try { var d = GL.devicePixelRatio || 1, sw = Math.max(GL.screen.width, GL.screen.height) * d; return sw >= 1900 && (navigator.hardwareConcurrency || 4) >= 6 && (navigator.deviceMemory || 4) >= 4; } catch (e) { return false; } }
+    function phoneHd() { try { if (/[?&]film=1080\b/.test(GL.location.search)) return true; if (/[?&]film=720\b/.test(GL.location.search)) return false; var d = GL.devicePixelRatio || 1, sw = Math.max(GL.screen.width, GL.screen.height) * d; return sw >= 1900 && (navigator.hardwareConcurrency || 4) >= 6 && (navigator.deviceMemory || 4) >= 4; } catch (e) { return false; } }
     function setLevel(l) { level = l; try { localStorage.setItem(LKEY, String(l)); } catch (e) { } }
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */

@@ -82,7 +82,7 @@ function create0(host,hooks){
   // [hook:perf]
   const QUAL=createQuality({host:host,lo:LO,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,W:()=>W,H:()=>H,resized:(w,h,p)=>LOOK.resize(w,h,p),redraw:()=>{ if(C&&!V.lost) LOOK.render(scene,cam); }});   /* the renderer, the tier (GPU class + probe + ?quality=), anisotropy, the adaptive ladder (r3d-quality.js) */
   if(QUAL.tier.pieces) QUAL.phoneDraw(true,QUAL.dev.tv?{fps:30,w:1280}:{fps:QUAL.targetFps,w:0});   /* number 33: a phone or laptop that plays alone on HIGH / ULTRA gets the same pieces and cuts, sized to its own screen; a TV page on those tiers (a strong box, ?tv=1&quality=high) draws as a phone draws for the TV */
-  const GUARD=createGuard({tier:()=>QUAL.tierName,atFloor:()=>{ try{ return QUAL.rung>=QUAL.ladder.n-1; }catch(e){ return true; } },step:n=>{ QUAL.set(n,"guard"); QUAL.pendingBuild=true; },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
+  const GUARD=createGuard({tier:()=>QUAL.tierName,passOff:()=>{ try{ const u=QUAL.up; if(u&&u.ok&&u.on&&u.level!=="off"&&u.active()){ u.request("off","the guard saw slow frames"); return true; } }catch(e){} return false; },atFloor:()=>{ try{ return QUAL.rung>=QUAL.ladder.n-1; }catch(e){ return true; } },step:n=>{ QUAL.set(n,"guard"); QUAL.pendingBuild=true; },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
   const renderer=QUAL.renderer; BOOT.r=renderer; setRutsGL(renderer);
   /* THE FRAME CAP: a 30 fps target (FIRE TV always; BALANCED on a TV) draws every second vsync (an even 33 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time: a Fire TV Stick throttles when it
      runs hot). Done by shadowing requestAnimationFrame inside this view: the loop (tick, start) calls this one; QUAL.skipFrame(t) says "not this time" and the request is simply renewed. 60 fps targets, tests (fixed ratio) and the harness are untouched. */
@@ -2018,7 +2018,7 @@ function create0(host,hooks){
      V.bench({seconds}) / V.benchResult(): the in-game benchmark (?bench=1 starts it by itself). The capture harness (demo.js, perf.js, shots.js) calls V.setQuality(name) right after V.setRace. */
   V.qualityNames=()=>QUAL.names();
   V.qualityLabel=name=>QUAL.label(name);
-  V.quality=()=>QUAL.summary();
+  V.quality=()=>{ const q=QUAL.summary(); try{ const f=LOOK.flags||{}; q.dof=!!f.dof; q.motionBlur=(f.motionBlur||0)>0; q.grain=(f.grain||0)>0; q.upStatus=QUAL.up&&QUAL.up.ok?QUAL.up.status():{up:"off",upMs:0,why:q.upWhy}; }catch(e){} return q; };   /* (N3: what the audit and the tests read: the sharp pass (on | light | off), its cost, whether depth of field, motion blur and grain are on) */
   V.setQuality=function(name){
     const was=QUAL.tierName, r=QUAL.set(name);
     let rebuilt=false;
@@ -2039,9 +2039,11 @@ function create0(host,hooks){
       postSets:sets, applyFlags:f=>{ if(LOOK.setFlags) LOOK.setFlags(f); }, restoreFlags:()=>driveLive(), alive:()=>g===raceGen&&!V.lost};
   }
   V.warm=()=>{ try{ if(!R||!C||V.lost){ if(drawHold) releaseHold(); return Promise.resolve(false); } warmPending=false;
-      const g=raceGen, p=QUAL.warm(warmCtx(),true);
+      const g=raceGen, p=QUAL.warm(warmCtx(),true).then(r=>{ try{ upTest(g); }catch(e){} return r; });
       if(drawHold){ warmHold=p; const done=()=>{ if(warmHold===p) warmHold=null; if(g===raceGen&&drawHold) releaseHold(); }; p.then(done,done); setTimeout(done,20000); }   /* (the warm hold ends with the warm; 20 s at most) */
       return p; }catch(e){ if(drawHold) releaseHold(); return Promise.resolve(false); } };
+  /* THE PASS'S SELF-TEST (r3d-upscale.js): once per GPU and version, behind the loading screen, when a race is at its gate (never in one that goes on) */
+  function upTest(g){ const u=QUAL.up; if(!u||!u.ok||u.forced||u.fromStore||u.tested||!u.tierOK||g!==raceGen||V.lost||mode!=="gate"||!(W>0)) return; u.selfTest(scene,cam); }
   V.warming=()=>!!(drawHold&&warmHold);   /* the game: true while the new race waits for its shaders (show "lining up", the drop waits by itself) */
   V.warmSync=()=>{ if(!R||!C||V.lost) return null; warmPending=false; return QUAL.warm(warmCtx(),false); };
   V.bench=o=>QUAL.bench.start(o);

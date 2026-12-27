@@ -11,7 +11,13 @@
    target, the canvas keeps its size (no new drawing buffer, no stall).
    createUpscaler(renderer, {maxW, samples}) -> UP: UP.on (enabled by the owner of the renderer), UP.active() (true when the picture is smaller than the screen), UP.sharp (0..1),
    UP.render(scene, cam), UP.bench(n) -> ms of the pass (GPU finished), UP.info(). It takes over renderer.setPixelRatio / setSize / getPixelRatio: the callers keep talking in
-   the ladder's ratio; the canvas gets the output ratio. ES module. */
+   the ladder's ratio; the canvas gets the output ratio. ES module.
+   THE SAFETY NET (coordinator, 2026-12-27: nobody has measured this on a real Fire TV Stick 4K Max, a tile-based PowerVR GE9215; the owner says motion is number 1, so the pass must never cost frames):
+     UP.level is "full" (cubic + sharpen, 4x multisampled target, canvas up to 1920), "light" (one bilinear read + four neighbours for the sharpen, no multisampling, canvas up to 1280) or "off" (exactly the
+     plain draw of build 137). UP.selfTest(scene, cam, {fake}) runs behind the loading screen, never in a race: it draws the real first frame the plain way and with the pass (a true sync by readPixels of
+     one pixel), keeps "full" when the pass costs at most 2.5 ms more and the frame stays under 24 ms, else tries "light", else "off"; under 400 ms; the answer is kept in localStorage per GPU string and version.
+     UP.request(level, why) switches at the START of the next drawn frame (the size change and the draw happen in one call: no black or stretched frame); UP.frame(scene, cam) is the one entry the look
+     draws through: any failure (no WebGL2, an incomplete target, a lost context, an exception) switches to the plain way in the same frame. UP.status() -> {up:"on"|"light"|"off", upMs, why, ...}. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 const GL=typeof window!=="undefined"?window:globalThis;
@@ -25,7 +31,7 @@ vec3 tp(vec2 uv){ return texture2D(tSrc,uv).rgb; }
 void main(){
   vec2 pos=vUv*uSize, tc=floor(pos-0.5)+0.5, f=pos-tc, f2=f*f, f3=f2*f;
   vec3 c;
-  if(uMode<0.5){ c=tp(vUv); }                                                            /* 0: the plain bilinear stretch (what the browser did): for comparison */
+  if(uMode<0.5||uMode>2.5){ c=tp(vUv); }                                                 /* 0: the plain bilinear stretch (what the browser did); 3: the same, then sharpened (the light version) */
   else {
     vec2 w0=f2-0.5*(f3+f), w1=1.5*f3-2.5*f2+1.0, w3=0.5*(f3-f2), w2=1.0-w0-w1-w3;       /* Catmull-Rom */
     vec2 w12=w1+w2, tc12=(tc+w2/w12)*uInv, tc0=(tc-1.0)*uInv, tc3=(tc+2.0)*uInv;
@@ -34,25 +40,34 @@ void main(){
     ivec2 mx=ivec2(uSize)-1, i0=ivec2(tc-0.5);                                           /* never rings: held to the four source pixels nearest to this one */
     vec3 a=texelFetch(tSrc,clamp(i0,ivec2(0),mx),0).rgb, b=texelFetch(tSrc,clamp(i0+ivec2(1,0),ivec2(0),mx),0).rgb, d=texelFetch(tSrc,clamp(i0+ivec2(0,1),ivec2(0),mx),0).rgb, e=texelFetch(tSrc,clamp(i0+ivec2(1,1),ivec2(0),mx),0).rgb;
     c=clamp(c,min(min(a,b),min(d,e)),max(max(a,b),max(d,e)));
-    if(uMode>1.5){                                                                        /* 2: and sharpened (contrast adaptive) */
-      vec3 n1=tp(vUv+vec2(uOutInv.x,0.0)), n2=tp(vUv-vec2(uOutInv.x,0.0)), n3=tp(vUv+vec2(0.0,uOutInv.y)), n4=tp(vUv-vec2(0.0,uOutInv.y));
-      vec3 mn=min(min(min(n1,n2),min(n3,n4)),c), mxx=max(max(max(n1,n2),max(n3,n4)),c);
-      vec3 amp=sqrt(clamp(min(mn,1.0-mxx)/max(mxx,vec3(0.02)),0.0,1.0));
-      vec3 w=amp*(-1.0/mix(8.0,5.0,uSharp));
-      c=clamp((c+(n1+n2+n3+n4)*w)/(1.0+4.0*w),0.0,1.0);
-    }
+  }
+  if(uMode>1.5){                                                                          /* 2 and 3: sharpened (contrast adaptive) */
+    vec3 n1=tp(vUv+vec2(uOutInv.x,0.0)), n2=tp(vUv-vec2(uOutInv.x,0.0)), n3=tp(vUv+vec2(0.0,uOutInv.y)), n4=tp(vUv-vec2(0.0,uOutInv.y));
+    vec3 mn=min(min(min(n1,n2),min(n3,n4)),c), mxx=max(max(max(n1,n2),max(n3,n4)),c);
+    vec3 amp=sqrt(clamp(min(mn,1.0-mxx)/max(mxx,vec3(0.02)),0.0,1.0));
+    vec3 w=amp*(-1.0/mix(8.0,5.0,uSharp));
+    c=clamp((c+(n1+n2+n3+n4)*w)/(1.0+4.0*w),0.0,1.0);
   }
   gl_FragColor=vec4(c,1.0);
 }`;
 
+const realNow=(GL.Performance&&GL.Performance.prototype&&GL.Performance.prototype.now&&GL.performance)?()=>GL.Performance.prototype.now.call(GL.performance):()=>Date.now();
+export const UP_VERSION="n3-up-1";   /* bump when the pass or the test changes: the stored answers of a device are asked again */
+const STORE="mxwar.up.v1", BUDGET_MS=400, EXTRA_MS=2.5, FRAME_MS=24;
+const LEVELS={full:{samples:4,mode:2,maxW:1920},light:{samples:0,mode:3,maxW:1280}};
+/* the answer a device gave on this GPU in this version (null = never asked) */
+export function readUpStore(gpu){ try{ const j=JSON.parse(GL.localStorage.getItem(STORE)||"null"); return (j&&gpu&&j.gpu===gpu&&j.ver===UP_VERSION&&(LEVELS[j.level]||j.level==="off"))?j:null; }catch(e){ return null; } }
+
 export function createUpscaler(renderer,o){
   o=o||{};
-  const UP={on:false,sharp:o.sharp!=null?o.sharp:0.55,mode:2,samples:o.samples!=null?o.samples:4,maxW:o.maxW||1920,ok:false,frames:0,rt:null,note:""};
+  const UP={on:false,tierOK:false,level:"off",forced:false,failed:"",why:"",upMs:0,tested:null,fake:o.fake||0,fakeLight:o.fakeLight||0,fromStore:false,failNext:0,modeForce:null,gpu:o.gpu||"",
+    sharp:o.sharp!=null?o.sharp:0.55,mode:2,samples:4,maxW:1920,ok:false,frames:0,rt:null,note:""};
   UP.ok=!!(renderer.capabilities&&renderer.capabilities.isWebGL2);
-  if(!UP.ok){ UP.note="no WebGL2"; UP.active=()=>false; UP.render=(s,c)=>renderer.render(s,c); UP.info=()=>({ok:false,note:UP.note}); return UP; }
+  if(!UP.ok){ UP.note="no WebGL2"; UP.why=UP.note; UP.active=()=>false; UP.render=(s,c)=>renderer.render(s,c); UP.frame=UP.render; UP.request=()=>{}; UP.setOn=()=>{}; UP.setLevel=()=>{}; UP.selfTest=()=>({ran:false,level:"off",why:UP.note});
+    UP.status=()=>({up:"off",upMs:0,why:UP.note}); UP.info=()=>({ok:false,note:UP.note}); return UP; }
   const cv=renderer.domElement, gl=renderer.getContext();
   const origSPR=renderer.setPixelRatio.bind(renderer), origSS=renderer.setSize.bind(renderer);
-  let ip=renderer.getPixelRatio(), W=0, H=0, busy=0, curPR=ip, rt=null, rw=0, rh=0;
+  let ip=renderer.getPixelRatio(), W=0, H=0, busy=0, curPR=ip, rt=null, rw=0, rh=0, pend=null, fbOK=false;
   /* the pass: one triangle over the whole screen */
   const geo=new THREE.BufferGeometry(); geo.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
   const mat=new THREE.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,depthTest:false,depthWrite:false,toneMapped:false,blending:THREE.NoBlending,
@@ -61,6 +76,7 @@ export function createUpscaler(renderer,o){
   function outPR(){ const d=GL.devicePixelRatio||1; return Math.max(1,Math.min(d,UP.maxW/Math.max(1,W))); }
   function act(){ return UP.on&&W>0&&ip<outPR()*0.97; }
   UP.active=act;
+  function killRT(){ if(rt){ try{ rt.dispose(); }catch(e){} rt=null; UP.rt=null; rw=rh=0; } }
   function target(){
     const w=Math.max(1,Math.round(W*ip)), h=Math.max(1,Math.round(H*ip));
     if(rt&&w===rw&&h===rh) return rt;
@@ -69,7 +85,7 @@ export function createUpscaler(renderer,o){
       rt.texture.colorSpace=THREE.NoColorSpace; rt.isXRRenderTarget=true;   /* (treated like the screen: tone mapping and the colour space are done by the materials; stored as plain RGBA8, no second encoding by the hardware) */
       UP.rt=rt;
     } else rt.setSize(w,h);
-    rw=w; rh=h; return rt;
+    rw=w; rh=h; fbOK=false; return rt;
   }
   /* the canvas follows the OUTPUT ratio while the picture is smaller than the screen, else the ratio of the picture itself; a call that changes nothing for the canvas is not passed on
      (setting a canvas size, even to the same number, throws its buffer away) */
@@ -82,26 +98,77 @@ export function createUpscaler(renderer,o){
   renderer.getPixelRatio=()=>ip;
   renderer.setPixelRatio=function(p){ if(p===undefined) return; ip=p; if(W>0) apply(); else { busy++; try{ origSPR(p); } finally { busy--; } curPR=p; } };
   renderer.setSize=function(w,h,u){ if(busy) return origSS(w,h,u); W=w; H=h; apply(); };
-  UP.setOn=function(on){ on=!!on; if(on===UP.on) return; UP.on=on; apply(); };
+  UP.setOn=function(on){ on=!!on; UP.tierOK=on; const e=on&&UP.level!=="off"&&!UP.failed; if(e===UP.on) return; UP.on=e; apply(); };   /* the tier says whether it may (no post chain) */
+  /* the level NOW (the size change is made here: call it where a draw follows at once, or in a test) */
+  function setLevelNow(l,why){
+    const c=LEVELS[l]; UP.level=c?l:"off"; if(why) UP.why=why;
+    if(c){ if(UP.samples!==c.samples){ UP.samples=c.samples; killRT(); } UP.mode=c.mode; UP.maxW=c.maxW; }
+    UP.on=UP.tierOK&&UP.level!=="off"&&!UP.failed; apply();
+  }
+  UP.setLevel=setLevelNow;
+  /* the switch a race asks for: it happens at the start of the next frame that is drawn (UP.frame), so the new canvas size and the picture are made in one call: no black frame */
+  UP.request=function(l,why){ if(l===UP.level&&!pend) return; pend={l:l,why:why||""}; };
   UP.resync=apply;
-  /* one frame: the scene into the target, then the pass onto the canvas */
+  function fail(why){ UP.failed=why; UP.why=why; UP.level="off"; UP.on=false; pend=null; try{ apply(); }catch(e){} }
+  UP.fail=fail;
+  const plain=(sc,cam)=>{ renderer.setRenderTarget(null); renderer.render(sc,cam); };
+  /* one frame, the only entry the look draws through: any trouble is the plain way in the same frame */
+  UP.frame=function(sc,cam){
+    if(pend){ const p=pend; pend=null; try{ setLevelNow(p.l,p.why); }catch(e){ fail("switch: "+(e&&e.message||e)); } }
+    if(UP.on&&act()){
+      try{ if(gl.isContextLost()) return; UP.render(sc,cam); return; }catch(e){ try{ renderer.autoClear=true; }catch(e2){} fail("exception: "+(e&&e.message||e)); }
+    }
+    plain(sc,cam);
+  };
+  /* the pass frame: the scene into the target, then the pass onto the canvas */
   UP.render=function(sc,cam){
     const t=target(); UP.frames++;
+    if(UP.failNext){ UP.failNext=0; throw new Error("test failure"); }
     t.texture.colorSpace=THREE.NoColorSpace; renderer.setRenderTarget(t); t.texture.colorSpace=THREE.SRGBColorSpace;   /* (allocated plain, drawn as the screen: the three.js programs read this flag when they are made) */
+    if(!fbOK){ const st=gl.checkFramebufferStatus(gl.FRAMEBUFFER); if(st!==gl.FRAMEBUFFER_COMPLETE){ renderer.setRenderTarget(null); throw new Error("the target is incomplete (0x"+st.toString(16)+")"); } fbOK=true; }
     renderer.render(sc,cam);
     renderer.setRenderTarget(null);
     pass(t);
   };
   function pass(t){
-    const u=mat.uniforms; u.tSrc.value=t.texture; u.uSize.value.set(rw,rh); u.uInv.value.set(1/rw,1/rh); u.uOutInv.value.set(1/cv.width,1/cv.height); u.uSharp.value=UP.sharp; u.uMode.value=UP.mode;
-    const ac=renderer.autoClear; renderer.autoClear=false; renderer.render(ps,pc); renderer.autoClear=ac;
+    const u=mat.uniforms; u.tSrc.value=t.texture; u.uSize.value.set(rw,rh); u.uInv.value.set(1/rw,1/rh); u.uOutInv.value.set(1/cv.width,1/cv.height); u.uSharp.value=UP.sharp; u.uMode.value=UP.modeForce!=null?UP.modeForce:UP.mode;
+    const ac=renderer.autoClear; renderer.autoClear=false;
+    try{ renderer.render(ps,pc); } finally { renderer.autoClear=ac; }
+    const fk=u.uMode.value===2?UP.fake:u.uMode.value===3?UP.fakeLight:0;
+    if(fk>0){ const e=realNow()+fk; while(realNow()<e){} }   /* (tests: ?upfake=9 makes the full pass slower by 9 ms, ?upfakel=9 the light one) */
   }
   /* tests: the cost of the pass alone (the target must have been drawn once): ms per pass with the GPU finished each time */
   UP.bench=function(n,mode){
-    n=n||30; const m0=UP.mode; if(mode!=null) UP.mode=mode; const t=rt; if(!t){ UP.mode=m0; return -1; }
-    renderer.setRenderTarget(null); pass(t); gl.finish(); const t0=performance.now(); for(let i=0;i<n;i++){ pass(t); gl.finish(); } const ms=(performance.now()-t0)/n; UP.mode=m0; return +ms.toFixed(3);
+    n=n||30; const m0=UP.modeForce; if(mode!=null) UP.modeForce=mode; const t=rt; if(!t){ UP.modeForce=m0; return -1; }
+    renderer.setRenderTarget(null); pass(t); gl.finish(); const t0=performance.now(); for(let i=0;i<n;i++){ pass(t); gl.finish(); } const ms=(performance.now()-t0)/n; UP.modeForce=m0; return +ms.toFixed(3);
   };
-  UP.info=function(){ return {ok:true,on:UP.on,active:act(),sharp:UP.sharp,mode:UP.mode,samples:UP.samples,inner:[rw,rh],canvas:[cv.width,cv.height],ip:+ip.toFixed(3),op:+outPR().toFixed(3),frames:UP.frames}; };
-  UP.dispose=function(){ try{ if(rt) rt.dispose(); geo.dispose(); mat.dispose(); }catch(e){} renderer.setPixelRatio=origSPR; renderer.setSize=origSS; };
+  /* THE SELF-TEST (behind the loading screen, never in a race; under 400 ms): the real first frame drawn the plain way and with the pass, each a few times with a true sync (readPixels of one pixel).
+     "full" stays when it costs at most 2.5 ms more and the frame is under 24 ms; else "light"; else "off" (exactly the plain draw). The answer is kept per GPU string and version. */
+  UP.selfTest=function(sc,cam){
+    const t00=realNow(), r={ran:true,level:"off",plain:0,full:0,light:0,extra:0,why:"",ms:0,remembered:false}; let remember=true;
+    const done=(lv,why)=>{ r.level=lv; r.why=why; try{ setLevelNow(lv,why); }catch(e){} r.ms=+(realNow()-t00).toFixed(0); UP.tested=r; UP.upMs=+r.extra.toFixed(2);
+      if(remember&&UP.gpu){ try{ GL.localStorage.setItem(STORE,JSON.stringify({gpu:UP.gpu,ver:UP_VERSION,level:lv,extra:+r.extra.toFixed(2),plain:+r.plain.toFixed(2),full:+r.full.toFixed(2),light:+r.light.toFixed(2),why:why,t:Date.now()})); r.remembered=true; }catch(e){} }
+      return r; };
+    if(!UP.tierOK||UP.failed||!(W>0)){ remember=false; return done("off","no test here (tier, size or an earlier failure)"); }
+    const px=new Uint8Array(4), sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+    const med=(fn,n)=>{ fn(); sync(); const a=[]; for(let i=0;i<n;i++){ if(realNow()-t00>BUDGET_MS) return -1; const t0=realNow(); fn(); sync(); a.push(realNow()-t0); } a.sort((x,y)=>x-y); return a[a.length>>1]; };
+    try{
+      setLevelNow("off","self-test"); const A=med(()=>plain(sc,cam),3); r.plain=A;
+      if(A<0){ remember=false; return done("off","too slow to test"); }
+      for(const lv of ["full","light"]){
+        setLevelNow(lv,"self-test");
+        if(!act()){ remember=false; return done("off","no upscale needed at this size"); }
+        const B=med(()=>UP.render(sc,cam),3);
+        if(B<0){ remember=false; return done("off","too slow to test"); }
+        r[lv]=B;
+        if(B-A<=EXTRA_MS&&B<=FRAME_MS){ r.extra=B-A; return done(lv,lv+": +"+(B-A).toFixed(1)+" ms, frame "+B.toFixed(1)+" ms"); }
+        if(lv==="full") r.extra=B-A;
+      }
+      return done("off","too dear: full +"+(r.full-A).toFixed(1)+" ms, light +"+(r.light-A).toFixed(1)+" ms over "+A.toFixed(1)+" ms");
+    }catch(e){ try{ renderer.autoClear=true; renderer.setRenderTarget(null); }catch(e2){} return done("off","exception: "+(e&&e.message||e)); }
+  };
+  UP.status=function(){ return {up:UP.active()?(UP.level==="light"?"light":"on"):"off",level:UP.level,upMs:UP.upMs,why:UP.why||UP.failed,tested:UP.tested,failed:UP.failed,forced:UP.forced}; };
+  UP.info=function(){ return {ok:true,on:UP.on,tierOK:UP.tierOK,level:UP.level,active:act(),sharp:UP.sharp,mode:UP.mode,samples:UP.samples,inner:[rw,rh],canvas:[cv.width,cv.height],ip:+ip.toFixed(3),op:+outPR().toFixed(3),frames:UP.frames,why:UP.why,failed:UP.failed}; };
+  UP.dispose=function(){ try{ killRT(); geo.dispose(); mat.dispose(); }catch(e){} renderer.setPixelRatio=origSPR; renderer.setSize=origSS; };
   return UP;
 }
