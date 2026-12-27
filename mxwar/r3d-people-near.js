@@ -88,7 +88,7 @@ export function nearMesh(parent,attrs,NR){
   for(const k of SYNC) U[k]=oU[k];
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people-near"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1;
   const sP=attrs.aP.array, sD=attrs.aD.array, sV=attrs.aV.array, n=sV.length, tex=U.map.value, RG=U.uRng.value, SZ=new THREE.Vector2(); me.userData.range=(r,cam,o)=>rangeOf(cam,r.getSize(SZ).y,o);
-  let cnt=0; GL.__mxPeopleDbg={aP:attrs.aP.array,aD:attrs.aD.array,aV:attrs.aV.array,mesh:me};   /*DBG*/
+  let cnt=0;
   me.onBeforeRender=(r,sc,cam)=>{
     for(const k of SYNC) if(oU[k]&&U[k]!==oU[k]) U[k]=oU[k]; U.uMs.value=oU.uMs.value;
     const on=!!(tex.userData&&tex.userData.ok); if(!on){ g.instanceCount=0; return; }

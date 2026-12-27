@@ -126,7 +126,7 @@ function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const a=r.getCo
 export function peopleMesh(tier,attrs,n,extra,flash){
   const A=MXG.CrowdAtlas, S=A.sets[A.setName||"modern"], T=S[tier], pl=S.people, rows=Math.ceil(pl.length/A.per), hd=new Float32Array(96);
   for(let i=0;i<pl.length&&i<96;i++) hd[i]=pl[i].h*0.945/2.2;
-  const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,1,-1,1,1,1,1,-1,1,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,3,-1,1,-1,3,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6]);   /* (the shadow is one big triangle over the square, the fragment shader cuts its round shape: one triangle a person less, which the fine sheet's cards are paid for with) */
   for(const k in attrs) g.setAttribute(k,attrs[k]); g.instanceCount=n;
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
     uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uNear:{value:0},uFd:{value:new THREE.Vector2(15,19)},uHd:{value:hd}},extra||{});
