@@ -47,8 +47,8 @@ function describe(G,a){
 var TVCSS=[
 ".rvtv{width:96vw;display:flex;flex-direction:column;align-items:center}",
 ".rvscore{display:flex;flex-wrap:wrap;gap:1vh;justify-content:center;margin:.4vh 0 1vh}",
-".rvchip{display:flex;align-items:center;gap:1vh;background:#00000060;border:.4vh solid #ffffff25;border-radius:99vh;padding:.7vh 1.8vh;font-size:2.5vh;font-weight:800}",
-".rvchip .rd{width:2.4vh;height:2.4vh;border-radius:50%}.rvchip b{color:#ffd84a}.rvchip small{opacity:.8;font-size:2vh}",
+".rvchip{display:flex;align-items:center;gap:1vh;background:#00000060;border:.4vh solid #ffffff25;border-radius:99vh;padding:.7vh 1.8vh;font-size:2.8vh;font-weight:800}",
+".rvchip .rd{width:2.4vh;height:2.4vh;border-radius:50%}.rvchip b{color:#ffd84a}.rvchip small{opacity:.8;font-size:2.8vh}",
 ".rvchip.act{border-color:var(--c);box-shadow:0 0 0 .4vh var(--c),0 0 3vh .5vh var(--c);background:#000000a0}",
 "#rtable{width:96vw;height:60vh;background:radial-gradient(120% 100% at 50% 20%,#1b7a4f,#0c4a2f);padding:1.4vh;position:relative;overflow:hidden;display:grid;box-sizing:border-box;gap:.4vh}",
 ".rvside{display:flex;min-width:0;min-height:0;gap:.8vh}.rvside.t,.rvside.b{flex-direction:row}.rvside.l,.rvside.r{flex-direction:column}",

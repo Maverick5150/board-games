@@ -7,17 +7,17 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 const MAXN=6000;
 export function createFeet(scene){
-  let mesh=null, cur=null, g=null;
+  let mesh=null, cur=null, g=null, all=null, ia=null, nAll=0;
   const U={uL:{value:new THREE.Vector2(0,0)},uA:{value:new THREE.Vector2(0.60,0.50)},uTint:{value:new THREE.Vector3(1,0.97,0.92)}};
   function build(P){
-    const n=Math.min(MAXN,P.length), a=new Float32Array(n*4);
-    for(let i=0;i<n;i++){ const p=P[i]; a[i*4]=p[0]; a[i*4+1]=p[1]; a[i*4+2]=p[2]; a[i*4+3]=1.75*(p[6]||1); }
-    g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,-1,0, 1,1,0, -1,1,0],3));
-    g.setAttribute("iP",new THREE.InstancedBufferAttribute(a,4)); g.instanceCount=n; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
+    const n=Math.min(MAXN,P.length); all=new Float32Array(n*4); nAll=n; const a=new Float32Array(n*4);
+    for(let i=0;i<n;i++){ const p=P[i]; all[i*4]=p[0]; all[i*4+1]=p[1]; all[i*4+2]=p[2]; all[i*4+3]=1.75*(p[6]||1); }
+    g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0],3));   /* (one big triangle over the square: one triangle a person) */
+    ia=new THREE.InstancedBufferAttribute(a,4); ia.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iP",ia); g.instanceCount=0; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
     const m=new THREE.ShaderMaterial({uniforms:U,side:THREE.DoubleSide,depthWrite:false,transparent:false,toneMapped:false,fog:false,
       blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
       vertexShader:`attribute vec4 iP; uniform vec2 uL; varying vec2 vQ; varying float vLen;
-void main(){ float len=length(uL)*iP.w; vec2 d=len>1e-4?uL/length(uL):vec2(1.0,0.0), t=vec2(-d.y,d.x); float u0=-0.5, u1=len+0.5; float u=mix(u0,u1,position.x*0.5+0.5), v=position.y*0.5;
+void main(){ float len=length(uL)*iP.w; vec2 d=len>1e-4?uL/length(uL):vec2(1.0,0.0), t=vec2(-d.y,d.x); float u0=-0.5, u1=len+0.5; float u=mix(u0,u1,position.x*0.5+0.5), v=position.y*0.5;   /* (the triangle's corner at 3 reaches past the quad: the card's shape is cut by the fragment shader) */
   vQ=vec2(u,v); vLen=len; vec3 w=vec3(iP.x+d.x*u+t.x*v, iP.y+0.05, iP.z+d.y*u+t.y*v); vec4 mv=viewMatrix*vec4(w,1.0); float dd=length(mv.xyz); mv.xyz*=1.0-min(0.7/dd,0.2); gl_Position=projectionMatrix*mv; }`,
       fragmentShader:`uniform vec2 uA; uniform vec3 uTint; varying vec2 vQ; varying float vLen;
 void main(){ float c=uA.x*(1.0-smoothstep(0.10,0.36,length(vQ*vec2(1.0,1.15))));
@@ -30,6 +30,10 @@ void main(){ float c=uA.x*(1.0-smoothstep(0.10,0.36,length(vQ*vec2(1.0,1.15))));
     /* the sun's direction (toward the sun, unit) and how strong its shadow is: the slide of the head's shadow per metre of height is the horizontal part over the height */
     lamp(SUN,k){ const y=Math.max(0.18,SUN.y); U.uL.value.set(-SUN.x/y,-SUN.z/y); U.uA.value.set(0.60,0.50*(k==null?1:k)); },
     show(on){ if(mesh) mesh.visible=!!on; },
+    /* every picture: only the people in front of the lens and within 110 m are handed to the card (their shadows are what the eye sees); nothing is allocated */
+    update(cam){ if(!mesh||!mesh.visible) return; const cp=cam.position, e=cam.matrixWorld.elements, fx=-e[8], fy=-e[9], fz=-e[10], A=ia.array; let c=0;
+      for(let i=0;i<nAll;i++){ const o=i*4, x=all[o]-cp.x, y=all[o+1]-cp.y, z=all[o+2]-cp.z, d2=x*x+y*y+z*z; if(d2>12100||x*fx+y*fy+z*fz<-4) continue; A[c*4]=all[o]; A[c*4+1]=all[o+1]; A[c*4+2]=all[o+2]; A[c*4+3]=all[o+3]; c++; }
+      g.instanceCount=c; if(c){ ia.clearUpdateRanges(); ia.addUpdateRange(0,c*4); ia.needsUpdate=true; } mesh.visible=c>0; },
     get mesh(){ return mesh; },
     dispose(){ if(mesh){ scene.remove(mesh); g.dispose(); mesh.material.dispose(); mesh=null; } cur=null; }
   };

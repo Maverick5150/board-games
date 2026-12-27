@@ -69,7 +69,8 @@ export function createPreshow(o){
   /* ---------------- the lens ---------------- */
   const lerp=(a,b,t)=>a+(b-a)*t;
   function rig(dt,snap,E,T,RG,sh){
-    const c=CL; if(!c||!c.takes) return; const k=c.takes[c.ti];
+    const c=CL; if(!c||!c.takes) return; if(V.mode!=="gate"){ stopQuiet(); return; }   /* (the gate dropped while a segment was on: the director has the race) */
+    const k=c.takes[c.ti];
     if(dt>0){ c.t+=dt; c.T+=dt; }
     let u=clamp(c.t/Math.max(0.05,k.len),0,1);
     E.set(lerp(k.e0.x,k.e1.x,u),lerp(k.e0.y,k.e1.y,u),lerp(k.e0.z,k.e1.z,u)); T.set(lerp(k.t0.x,k.t1.x,u),lerp(k.t0.y,k.t1.y,u),lerp(k.t0.z,k.t1.z,u));

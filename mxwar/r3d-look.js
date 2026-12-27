@@ -119,14 +119,15 @@ export function createLook(renderer,opts){
     rigWas=F.rig; SUN.copy(sun.position).normalize();
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     /* (the key light and its neighbours: r3d-key.js. A stadium: the nearest corner 100 %, the opposite one 60 %, a faint third; by day the sun, and under every wheel, boot and block the sky's contact shadow: 60 % in the middle) */
-    if(night){ const ox=-SUN.x, oz=-SUN.z, oy=SUN.y;
-      shade.lamps([{down:true,s:0.60},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.55,w:0.05,far:true},{x:ox,y:oy,z:oz,s:0.33,w:0.07,far:true}],[0.96,1.0,1.02]); }
-    else shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.55,w:0.012,far:true},{down:true,s:0.60}],[1.0,0.95,0.86]);
-    feet.lamp(SUN,night&&keyPlan&&keyPlan.stadium?0.0:1);   /* (the spectators' shadows: by day only; a stadium's floor has crew, drawn with the bikes' shadows) */
+    if(night){ const B=KEY.backDir(SUN,V1), ox=B.x, oz=B.z, oy=B.y;
+      shade.lamps([{down:true,s:0.66},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.72,w:0.04,far:true},{x:ox,y:oy,z:oz,s:0.42,w:0.06,far:true}],[0.96,1.0,1.02]); }
+    else { const k=KEY.share(keyPlan,SUN.y), q=Math.max(0.25,Math.min(1.15,k/0.66));   /* (a grey day: the shadows of the sun are paler and softer) */
+      shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.64*q,w:0.012+0.05*(1-Math.min(1,q)),far:true},{down:true,s:0.66}],[1.0,0.95,0.86]); keyQ=q; }
+    feet.lamp(SUN,night&&keyPlan&&keyPlan.stadium?0.0:keyQ);   /* (the spectators' shadows: by day only; a stadium's floor has crew, drawn with the bikes' shadows) */
     LENS.rim.value=night?0.85:0.30;
     applyIntensities();
   }
-  let rigWas="", LOOKC=null, keyPlan=null;
+  let rigWas="", LOOKC=null, keyPlan=null, keyQ=1;
   function applyIntensities(){
     if(LC&&LOOKC&&L._world&&rigWas&&(rigWas==="full")!==(F.rig==="full")){ rigWas=F.rig; lights(LC,LOOKC,L._world); return; }   /* (the tier changed after the venue was lit: the stadium's light is another one with the light rig) */
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
@@ -305,7 +306,7 @@ export function createLook(renderer,opts){
   /* ---- the frame ---- */
   function lensFrame(cam){
     const plain=!(L.post&&L.post.render), on=!SHADOWS&&RD&&RD.M&&L._world&&LC; nPic++;
-    feet.sync(L._world); feet.show(true);
+    feet.sync(L._world); feet.show(true); feet.update(cam);
     if(on){ shade.world(L._world,LC,0.7); const b=shade.things(L._world); if(b) scene.add(b); shade.update(RD,cam,viewH,L._world.crew); shade.show(true); } else shade.show(false);
     if(RD&&RD.M&&RD.M.shadow) RD.M.shadow.visible=!on;
     glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.028:0.012,(nPic*37)%251,(nPic*91)%239); }
@@ -323,7 +324,7 @@ export function createLook(renderer,opts){
   L.resize=function(W,H,pr){ viewH=H*(pr||1); if(L.post&&L.post.resize) L.post.resize(W,H,pr); };
   /* tests: make the capture again now (-> its time in ms, the real clock) */
   L.envRecapture=function(){ capWorld=null; captureWorldEnv(); setFlags({}); return L._envCapMs||0; };
-  L.dispose=function(){ shade.dispose(); feet.dispose(); glass.geometry.dispose(); glass.material.dispose();  if(post) post.dispose(); post=null; if(envRT) envRT.dispose(); envRT=null; if(capRT) capRT.dispose(); capRT=null; capWorld=null; cssVigOn(false); };
+  L.dispose=function(){ shade.dispose(); feet.dispose(); glass.geometry.dispose(); glass.material.dispose();  if(post) post.dispose(); post=null; if(envRT) envRT.dispose(); envRT=null; if(capRT) capRT.dispose(); capRT=null; capWorld=null; cssVigOn(false); try{ if(typeof window!=="undefined"&&window.__mxLook===L) window.__mxLook=null; }catch(e){} };
   L.info=function(){ return {tier:tierName,post:!!(L.post&&L.post===post),postInfo:post?post.info():null,env:!!envRT&&!!scene.environment,envCap:!!capRT&&scene.environment===capRT.texture,envCapMs:L._envCapMs||0,tvaa:!!(post&&L.post===post&&post.flags.ldr),rig:F.rig,pbr:F.pbr,shadowRes:sun.shadow.mapSize.x,fog:scene.fog?(scene.fog.isFogExp2?"exp2 "+scene.fog.density:"linear"):"none",exposure:renderer.toneMappingExposure,envError:L._envError||""}; };
   setFlags(TIERS[autoTierInit()]);
   function autoTierInit(){ tierName=autoTier(); return tierName; }

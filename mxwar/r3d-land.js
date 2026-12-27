@@ -71,7 +71,7 @@ const smooth=(y,n)=>{ const W=y.length, o=new Float32Array(W); for(let i=0;i<W;i
 /* what each country is made of: layers far to near. h: height of the hills (fraction of the venue's hill height), hz: how much haze lies on it (0 none, 1 gone), tex: how it is covered */
 const ARCH={
  golden:[{h:1.0,hz:0.62,tex:"blue",p:1.5,pw:1.7},{h:0.62,hz:0.40,tex:"gold",p:1.3,pw:1.9},{h:0.36,hz:0.22,tex:"gold",p:1.1,pw:2.1}],
- chaparral:[{h:1.0,hz:0.34,tex:"rockdry",p:1.9,pw:1.2},{h:0.7,hz:0.34,tex:"scrub",p:1.5,pw:1.5},{h:0.4,hz:0.2,tex:"scrub",p:1.2,pw:1.9}],
+ chaparral:[{h:1.0,hz:0.26,tex:"rockdry",p:1.9,pw:1.2},{h:0.7,hz:0.24,tex:"scrub",p:1.5,pw:1.5},{h:0.4,hz:0.14,tex:"scrub",p:1.2,pw:1.9}],
  range:[{h:1.0,hz:0.45,tex:"alpine",p:2.4,pw:1.05},{h:0.55,hz:0.34,tex:"pines",p:1.6,pw:1.4},{h:0.28,hz:0.2,tex:"scrubpine",p:1.2,pw:1.9}],
  desert:[{h:1.0,hz:0.5,tex:"rockdry",p:2.2,pw:1.1},{h:0.55,hz:0.32,tex:"rockdry",p:1.8,pw:1.4},{h:0.2,hz:0.18,tex:"sage",p:1.1,pw:2.0}],
  fir:[{h:1.0,hz:0.55,tex:"fir",p:1.3,pw:1.7},{h:0.7,hz:0.38,tex:"fir",p:1.2,pw:1.9},{h:0.45,hz:0.2,tex:"fir",p:1.1,pw:2.1}],
@@ -83,7 +83,7 @@ const ARCH={
 };
 
 /* paints the whole ring: W x H, x = the direction round (0 = east, running to the south: the course's own angle), y = metres above the foot (base) */
-export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, hi=!!opt.hi, R=opt.R||2000, W=hi?6144:lo?3072:4096, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k);
+export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, hi=!!opt.hi, R=opt.R||2000, W=hi?8192:lo?4096:6144, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k);
   const rnd=rngf(hashS(key+"|pano")), ymax=R*(hh*1.25+0.004), mpp=TAU*R/W, H=Math.max(48,Math.ceil((ymax-base)/mpp)), cv=canvas(W,H), c=cv.getContext("2d"), side=(V.a[3]||-90)*PI/180, kind=V.h[2];
   const dirW=kind==="peaks"||kind==="sierra"||V.f==="mount"||V.f==="slope"||V.f==="basin"; c.clearRect(0,0,W,H);
   const Yp=y=>H-(y-base)/mpp;   /* canvas row of a height */
@@ -118,8 +118,8 @@ function texture(c,tex,o){ const {W,H,top,Yp,mpp,rnd}=o, nCol=W, per=o.lo?1:1.5,
     each(Math.round(260*sc0*per),(x,y,d)=>{ c.strokeStyle=css(o.dark,0.18+0.14*rnd()); c.lineWidth=1; c.beginPath(); const l=(5+rnd()*18)*sc0; c.moveTo(x,y); c.lineTo(x+l,y+(rnd()-0.5)*1.5); c.stroke(); });
     break; }
   case"rockdry": case"alpine": { /* spurs and gullies run down from the crest, slanting away from it; the sunlit side of each is lit, the other dark */
-    for(let n=0;n<Math.round(5200*sc0*per);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), sl=top[(i+4)%W]-top[(i-4+W)%W], dep=H-t0; if(dep<4) continue; const y=t0+rnd()*rnd()*dep*0.9, len=(4+rnd()*Math.min(40,dep*0.8)), dx=(sl>0?-1:1)*(0.12+0.5*rnd())*len*(1+vnoise(x*0.02,o.li)), lit=(sl<0)===(o.li%2===0);
-      c.strokeStyle=lit?css(o.lite,0.16+0.16*rnd()):css(o.dark,0.20+0.22*rnd()); c.lineWidth=(0.8+rnd()*2.2)*sc0; c.beginPath(); c.moveTo(x,y); c.lineTo(x+dx,y+len); c.stroke(); }
+    for(let n=0;n<Math.round(4200*sc0*per);n++){ const x=rnd()*W, i=x|0, t0=Yp(top[i]), sl=top[(i+4)%W]-top[(i-4+W)%W], dep=H-t0; if(dep<4) continue; const y=t0+rnd()*rnd()*dep*0.9, len=(4+rnd()*Math.min(40,dep*0.8)), dx=(sl>0?-1:1)*(0.12+0.5*rnd())*len*(1+vnoise(x*0.02,o.li)), lit=(sl<0)===(o.li%2===0);
+      c.strokeStyle=lit?css(o.lite,0.22+0.22*rnd()):css(o.dark,0.28+0.30*rnd()); c.lineWidth=(1.2+rnd()*3.6)*sc0; c.beginPath(); c.moveTo(x,y); c.lineTo(x+dx,y+len); c.stroke(); }
     each(Math.round(700*sc0),(x,y,d)=>{ blob(c,x,y,(1.4+rnd()*4)*sc0,(0.7+rnd()*1.8)*sc0,rnd()<0.5?o.leaf:o.dark); });
     if(tex==="alpine"){ crest(1,(x,t0,i)=>{ const hgt=(H-t0), sn=sstep(0.55,0.7,vnoise(x*0.011+o.li,5.5)+(top[i]/o.hl-0.5)*0.6); if(sn>0&&hgt>8){ c.fillStyle="rgba(236,238,246,"+(0.8*sn*(1-o.k*0.5))+")"; c.fillRect(x,t0,1,hgt*0.18*sn*(0.4+vnoise(x*0.09,1.7))); } }); }
     break; }
@@ -182,7 +182,7 @@ export function patch(x,z,key,V,far){ const L=landOf(V,key), g=L.g, s=hashS(key)
   const a=fbm(x/310+s,z/310+3,4), b=fbm(x/115+s*0.5,z/115+11,4), c=fbm(x/46+7,z/46+s,3), t=vnoise(x/21+s,z/21+5);
   /* dry <-> green: large soft drifts (irrigated lots, north slopes and low ground stay green; ridges and south slopes go to straw) */
   const dry=clamp((0.55-g)*1.2+(a-0.5)*3.4+(b-0.5)*1.7,-0.7,0.7), kd=sstep(-0.1,0.55,dry), kg=sstep(0.1,-0.55,dry);
-  const tan=[1.22,1.03,0.72], grn=[0.70,1.16,0.76], dk=[0.80,0.78,0.74];
+  const tan=[1.28,1.04,0.66], grn=[0.78,1.12,0.80], dk=[0.80,0.78,0.74];
   let r=1,gg=1,bb=1; const w=far;
   r+= (tan[0]-1)*kd*w+(grn[0]-1)*kg*w; gg+= (tan[1]-1)*kd*w+(grn[1]-1)*kg*w; bb+= (tan[2]-1)*kd*w+(grn[2]-1)*kg*w;
   const m=(0.80+0.40*c)*(0.92+0.16*t); const dd=sstep(0.62,0.80,vnoise(x/64+s*2,z/64))*0.22*w;   /* (darker lots: shade of a wood, wet low ground) */
@@ -200,7 +200,12 @@ export function relief(x,z,d,key,V,cs){ if(d<90) return 0; const L=landOf(V,key)
 /* ---------------- groves and tree lines: trees stand together, in the hollows, along the draws and fences, not one by one ----------------
    o = {add(kind,x,z,h,far), free(x,z), G, L, V, wet, rnd, key, lo, hi, SI, mask}; a generator (short steps) */
 const GROVE={golden:[0.0016,[0.35,7,16]],chaparral:[0.0008,[0.3,5,13]],range:[0.0010,[0.3,6,16]],desert:[0.0002,[0.2,3,8]],fir:[0.0013,[0.5,10,26]],hardwood:[0.0018,[0.5,8,22]],farm:[0.0016,[0.4,6,20]],pineflat:[0.0014,[0.6,8,24]],texas:[0.0011,[0.3,5,12]],southern:[0.0016,[0.5,8,22]]};
-export function* groves(o){ const {add,free,G,L,V,wet,rnd,key,lo}=o, la=landOf(V,key), gv=GROVE[la.arch]||GROVE.farm, sp=V.t; if(!sp.length) return;
+/* tufts of grass and weeds: small cards along the edge of the lap, 2.5 to 22 m from the dirt: straw where the land is dry, green where it is not */
+function* tufts(o){ const {add,free,G,L,V,wet,rnd,key,lo,hi}=o, la=landOf(V,key), n=Math.round((hi?2600:lo?800:1400)*(1-0.55*clamp(V.w,0,1))), x0=G.x0-30, x1=G.x1+30, z0=G.z0-30, z1=G.z1+30, s=hashS(key)%97*3.7; let k=0, tries=0;
+  while(k<n&&tries<n*60){ tries++; const x=x0+rnd()*(x1-x0), z=z0+rnd()*(z1-z0), d=L.df(x,z); if(d<2.6||d>22||wet(x,z)>0.15||!free(x,z)) continue; const f=1-sstep(2.6,22,d);
+    if(rnd()>0.25+0.75*f) continue; const dry=clamp((0.55-la.g)*1.2+(fbm(x/310+s,z/310+3,4)-0.5)*3.4,-0.7,0.7), straw=rnd()<sstep(-0.15,0.5,dry)*0.9+0.08;
+    add(straw?"tuft-straw":"tuft-green",x,z,0.26+0.5*rnd()*rnd()+0.16*rnd(),false); if(++k%160===0) yield "trees:tufts"; } }
+export function* groves(o){ const {add,free,G,L,V,wet,rnd,key,lo}=o, la=landOf(V,key), gv=GROVE[la.arch]||GROVE.farm, sp=V.t; yield* tufts(o); if(!sp.length||V.w>0.8) return;
   const tot=sp.reduce((s,t)=>s+t[1],0)||1, pick=()=>{ let u=rnd()*tot; for(const t of sp){ if(u<t[1]) return t; u-=t[1]; } return sp[0]; };
   const x0=G.x0-340, x1=G.x1+340, z0=G.z0-340, z1=G.z1+340, area=(x1-x0)*(z1-z0), want=Math.min(lo?150:240,Math.round(area*gv[0]*(lo?0.7:1))), s=hashS(key)%97*2.3; let n=0, tries=0, yy=0;
   while(n<want&&tries<want*40){ tries++; const x=x0+rnd()*(x1-x0), z=z0+rnd()*(z1-z0), d=L.df(x,z); if(d<34||d>330||wet(x,z)>0.15||!free(x,z)) continue;
