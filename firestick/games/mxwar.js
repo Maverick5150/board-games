@@ -67,7 +67,7 @@
     var B = BG(); if (!B) return;
     try {
       if (B.icon && B.icon.add) { Object.keys(GLYPHS).forEach(function (k) { if (!B.icon.has || !B.icon.has(k)) B.icon.add(k, GLYPHS[k]); }); if (B.icon.seal && B.icon.seal.set) B.icon.seal.set(ID, "helmet"); }
-      if (B.stage && B.stage.register) B.stage.register(ID, { motifs: ["helmet", "wheel", "checkflag", "cards"] });
+      if (B.stage && B.stage.register) B.stage.register(ID, { motifs: ["helmet", "wheel", "checkflag", "helmet"] });
     } catch (e) { }
   })();
   if (window.Sound && Sound.addStyle && !(Sound.hasStyle && Sound.hasStyle(ID))) {
@@ -1494,7 +1494,7 @@
       var id = G.humans[k], R = id ? G.riders[id] : null; if (!R) return st;
       st.me = { name: R.name, plate: R.plate, bike: R.bike, mk: A.mk(R.bike), red: R.id === redId(), hex: hex(k) };
       var L = S.standings(G), my = L.filter(function (r) { return r.id === id; })[0];
-      st.season = { year: G.year, name: SHORTS[G.series], ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over };
+      st.season = { year: G.year, name: SHORTS[G.series], ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0 };
       var rc = ui.rc;
       if (rc && (ui.ph === "race" || ui.ph === "gate")) {
         var s = sOfK(k), RS = RC.standings(rc), cnt = disp ? disp.cnt : rc.r.map(function (p) { return p.pk.length; }), mine = null, order = ui.order.length ? ui.order : RS.map(function (r) { return r.s; });
@@ -2394,6 +2394,7 @@
         panelRes = res;
         Array.prototype.forEach.call(p.querySelectorAll("[data-pb]"), function (b) { b.onclick = function () { if (panelRes !== res) return; var id = b.getAttribute("data-pb"); if (o.onClick && o.onClick(id) === false) return; panelRes = null; stopCountdown(); res(id); }; });
         var first = p.querySelector("[data-pb]"); setTimeout(function () { if (first && first.isConnected) setFocus(first); }, 60);
+        [500, 1500].forEach(function (ms) { setTimeout(function () { if (first && first.isConnected && panelRes === res && !p.contains(document.activeElement) && !sheetOpen()) setFocus(first); }, ms); });   /* a sheet that was just closed (the picks) or the race view going away gives the focus back to nothing a moment later: the remote's OK must still find the button */
         if (o.countdown && first && !reduced()) {
           var left = Math.max(5, Math.round(dl(o.countdown) / 1000));
           var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in " + left + " s"; };
@@ -2938,12 +2939,13 @@
       var key = '<ol class="mxpf-key" style="--n:' + slots.length + '" aria-label="How it ended">' + slots.map(function (s) { var id = fin[s < 5 ? s : F.bonus - 1], R = id && G.riders[id]; return '<li class="' + (s === 5 ? "is-bn" : "") + '"><span>' + esc(FA.slotName(F, s) + (s === 5 ? " (bonus)" : "")) + "</span>" + (R ? plateHTML(R) + '<b data-fit="' + esc(R.name) + '">' + esc(R.name) + "</b>" : "<b>-</b>") + "</li>"; }).join("") + "</ol>";
       var w = tn[0], none = ks.filter(function (k) { return !by[k]; }).map(function (k) { return F.sheets[k].name; });
       stats.fanPanels = (stats.fanPanels || 0) + 1;
+      var bxF = $("mxp"); if (bxF) bxF.classList.add("is-annshow");   /* this panel takes the whole height: the announcers' box sits inside it beside the button (as on the qualifying and picks panels), not over it */
       var p = panel({ kind: "fantasy", stay: !!back, eyebrow: "Round " + (rs.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: "Fantasy points",
         sub: w && w.pts ? "Best of the round: <b>" + esc(w.name) + "</b>, with " + plural(w.pts, "point") + (w.pts >= FA.PTS.perfect ? ": a perfect round!" : ".") + (none.length ? " " + esc(listNames(none)) + ": no picks this round." : "") : "No points in this round.",
         body: '<div class="mxpf-fan">' + key + '<div class="mxpf-two"><section><h3>' + (dayW() === "today" ? "Today" : "Tonight") + "</h3>" + fanTab(tn, "Points of this round") + "</section><section><h3>The season, " + plural(G.results.length, "round") + "</h3>" + fanTab(sz, "The season's fantasy table") + "</section></div></div>",
         buttons: [{ id: "go", label: back ? "Back to the standings" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 20000, status: "Fantasy points", hint: "Phones: your own sheet",
         info: { kind: "fantasy", title: "Fantasy points", ri: rs.ri, city: c.city || c.venue, dw: dayW(), ms: missW(rs.ri), of: tn.length, tn: tn.map(function (r) { return [r.key, r.place, r.pts]; }), sz: sz.map(function (r) { return [r.key, r.place, r.name, r.pts, by[r.key] ? by[r.key].pts : null]; }) } });
-      fitNames(); await p;
+      fitNames(); try { await p; } finally { if (bxF) bxF.classList.remove("is-annshow"); }
     }
     function fanFirst() { if (!G || !G.over || !fOn()) return null; var T = MX.Fantasy.standings(G); return T.length && T[0].pts > 0 ? T[0] : null; }
     function fanChampion() { var w = fanFirst(); return w ? "Fantasy top five: " + w.name + " wins with " + plural(w.pts, "point") + "." : ""; }   /* (the same words on the solo page's champion screen) */
@@ -2961,7 +2963,7 @@
     }
     function minesOf() { var o = {}; G.humans.forEach(function (h, k) { if (SEATS[k]) { var l = numsOf(h); if (l.length) { var q = (G.st[h] || {}).hsAll | 0; l[0] = ["your place", l[0][1]]; if (q && l.length < 6) l.push([q === 1 ? "holeshot" : "holeshots", q]); o[SEATS[k].color] = l; } } }); return o; }
     function tvNums() {
-      var table = S.standings(G).filter(function (x) { return x.human; }), men = table.filter(function (x) { return isPerson(x.id); }), best = men[0] || table[0], nr = G.cal.length, out = [[nr === 1 ? "round" : "rounds", nr]]; if (!best) return out;
+      var table = S.standings(G).filter(function (x) { return x.human; }), men = table.filter(function (x) { return isPerson(x.id); }), best = men[0] || table[0], nr = G.one ? 1 : G.cal.length, out = [[nr === 1 ? "round" : "rounds", nr]]; if (!best) return out;
       var many = men.length > 1, named = many || !men.length, l = numsOf(best.id).slice(1), nm0 = G.riders[best.id].name; if (l.length > 3) l = l.filter(function (x) { return x[0] !== "best place"; });
       if (l.length > 3) out = []; l.forEach(function (x) { out.push([named ? x[0].replace("fantasy points", "fantasy").replace("fantasy point", "fantasy") + ", " + nm0 : x[0], x[1]]); }); return out.slice(0, 4);
     }
@@ -3008,12 +3010,12 @@
         var ch = pend; pend = null;
         if (!ch) {
           if (!G.results.length && !(G.round && G.round.races.some(function (x) { return x.res; }))) {
-            var nx0 = nextRace(), cl = G.cal;
+            var nx0 = nextRace(), cl = G.one && G.cal[G.ri] ? [G.cal[G.ri]] : G.cal, one1 = cl !== G.cal;   /* one race: the day's one round, not the whole calendar */
             var rvS0 = rivSide(), bt0 = roundButtons(nx0); if (rvS0 && MX.Rivals.top(G, 2).length > 1) bt0.push({ id: "riv", label: "All rivalries" });   /* brief 95 B: the rivalries that came along from last season */
             for (;;) {
-            ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: plural(cl.length, "round") + ", " + G.roster.length + " real riders",
-              sub: esc("Round 1: " + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". Tonight: " + progWords(G.round.F) + "." + carryTxt()),
-              body: rivWith('<ol class="mxp-res"' + (rvS0 ? ' data-cols="2"' : "") + ' aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city && !(rvS0 && realOf(c, i)) ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + (realOf(c, i) ? '<span class="mx-tag mx-tag--real">Real track</span> ' : "") + esc(c.date ? fmtDate(c.date) : "") + (c.title ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>", rvS0),
+            ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: (one1 ? "One race" : plural(cl.length, "round")) + ", " + G.roster.length + " real riders",
+              sub: esc((one1 ? "Round " + (cl[0].n || G.ri + 1) : "Round 1") + ": " + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". Tonight: " + progWords(G.round.F) + "." + carryTxt()),
+              body: rivWith('<ol class="mxp-res"' + (rvS0 ? ' data-cols="2"' : "") + ' aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (one1 ? c.n || G.ri + 1 : i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city && !(rvS0 && realOf(c, i)) ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + (realOf(c, i) ? '<span class="mx-tag mx-tag--real">Real track</span> ' : "") + esc(c.date ? fmtDate(c.date) : "") + (c.title ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>", rvS0),
               buttons: bt0, countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series], next: roundNext(nx0) } });
             if (ch !== "riv" || !H.live()) break;
             await rivalsPanel("Back to the calendar"); if (!H.live()) return; }

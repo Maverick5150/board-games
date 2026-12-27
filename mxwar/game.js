@@ -67,7 +67,7 @@ var registered=false;
 function register(){
   var B=BG(); if(!B||registered) return; registered=true;
   if(B.icon&&B.icon.add){ Object.keys(GLYPHS).forEach(function(k){ B.icon.add(k,GLYPHS[k]); }); if(B.icon.seal&&B.icon.seal.set) B.icon.seal.set(GAME,"helmet"); }
-  if(B.stage&&B.stage.register) B.stage.register(GAME,{motifs:["helmet","wheel","checkflag","cards"]});
+  if(B.stage&&B.stage.register) B.stage.register(GAME,{motifs:["helmet","wheel","checkflag","helmet"]});
 }
 /* the music: a driving rock style with its own 10 original song titles (Sound.addStyle, sound.js) */
 if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
@@ -992,7 +992,7 @@ function contOffer(){
   var a=null; try{ a=Saves.get?Saves.get(GAME,"auto"):null; }catch(e){ a=null; }
   var d=a&&a.data; if(!d||!d.G||d.G.id!=="mxwar") return false;
   ui.cont=true; $("resumeBtn").style.display="block"; $("resumeLabel").textContent="Continue";
-  $("resumeSub").innerHTML=subParts([d.G.year+" "+(SHORTS[d.G.series]||""),d.G.over?"season over":"round "+(d.G.ri+1)+" of "+d.G.cal.length].concat(Saves.when&&a.ts?[Saves.when(a.ts)]:[]));
+  $("resumeSub").innerHTML=subParts([d.G.year+" "+(SHORTS[d.G.series]||""),d.G.over?(d.G.one?"race over":"season over"):"round "+(d.G.ri+1)+" of "+d.G.cal.length].concat(Saves.when&&a.ts?[Saves.when(a.ts)]:[]));
   syncStart(); return true;
 }
 $("startBtn").addEventListener("click",function(){
