@@ -28,6 +28,7 @@ varying vec3 vApP; varying vec4 vApI; varying vec3 vApT; varying vec4 vApA; vary
 uniform sampler2D uGear; uniform float uGearL; uniform sampler2D uNum; uniform vec3 uNumG;
 /* materials per part of the outfit, set while painting: roughness, metalness, sheen, clear coat, how much mud covers it, the highlight of the plain-light tier (strength, sharpness) */
 float apRo=-1.0; float apMe=0.0; float apSh=1.0; float apCc=1.0; float apMk=0.0; float apGl=0.0; float apGp=30.0;
+float apSd=1.0, apRm=1.0, apFf=0.0; vec4 apLz=vec4(0.0); vec3 apLt=vec3(1.0);   /* (the faces package: apSd how much of the direct light reaches it (the face in the helmet's shade), apLz what a lens mirrors: sky, ground, the shining things, apLt its tint) */
 float apH(vec3 p){ uvec3 q=uvec3(ivec3(p)+ivec3(32768)); uint h=(q.x*1597334677u)^(q.y*3812015801u)^(q.z*2798796415u); h^=h>>15; h*=2246822519u; h^=h>>13; h*=3266489917u; h^=h>>16; return float(h&16777215u)*5.9604645e-8; }   /* (an INTEGER hash: bit-exact whatever the compiler does with float multiply-adds) */
 float apN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(apH(i),apH(i+vec3(1,0,0)),f.x),mix(apH(i+vec3(0,1,0)),apH(i+vec3(1,1,0)),f.x),f.y),
@@ -95,29 +96,48 @@ const AP_FS_COLOR=`
      if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
      bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
    else if(part<4.5){ float a=atan(P.x-0.010,az-0.095)*0.1591549+0.5; vec3 W=vec3(0.80,0.81,0.83), K=vec3(0.030,0.031,0.036);
-     vec3 m=bt==0?vec3(0.021,0.018,0.018):(bt==1?K*1.6:(bt==2?C3*0.8:W)), e=bt==0?vec3(0.62,0.63,0.66):(bt==1?vec3(0.30,0.30,0.32):(bt==2?W:C2));   /* boots: #1c1a1a with light buckles (a few in the team's colour or white) */
+     vec3 m=vec3(0.0116,0.0103,0.0103), e=bt==0?vec3(0.62,0.63,0.66):(bt==1?vec3(0.30,0.30,0.32):(bt==2?C3*0.8:C2));   /* boots: #1c1a1a every pair (the faces package: there were white ones and some in the team's colour), the trim light grey, dark grey, the third colour or the second */
      float vk=smoothstep(0.05,0.20,max(max(vc.r,vc.g),vc.b)); c=mix(vc,apMix(apTex(${v4(REG.BT)},vec2(a,(${f2(MAP.BT)}-P.y)/${f2(MAP.BH)}),dd,lay),m,e,C3),vk); apGl=0.16*vk; apGp=26.0; }
-   else if(part<5.5) c=vc;
+   else if(part<5.5){ c=vc; if(P.y>0.600&&P.y<0.735&&P.x>0.085){
+     /* THE FACE (the faces package), painted here where it is sharp (the vertex colours of 1 cm rings smeared a mouth into a black hole): the mouth's line 5.8 cm wide, the lower lip in the light,
+        the shadow under the nose and its nostrils, the nose's tip and bridge in the light, its sides in shade, the cheeks, the dark under the goggle frame; far away it melts into its mean */
+     float wa=abs(atan(P.z,P.x-0.080)), y=P.y, k=1.0;
+     k*=1.0-0.78*(1.0-smoothstep(0.0012,0.0034,abs(y-0.6635)))*(1.0-smoothstep(0.30,0.40,wa));
+     k*=1.0+0.24*(1.0-smoothstep(0.002,0.005,abs(y-0.6585)))*(1.0-smoothstep(0.20,0.32,wa));
+     k*=1.0-0.58*(1.0-smoothstep(0.003,0.0058,abs(y-0.6790)))*(1.0-smoothstep(0.18,0.30,wa));
+     { vec2 nd=vec2((wa-0.115)/0.050,(y-0.6832)/0.0030); k*=1.0-0.70*(1.0-smoothstep(0.55,1.0,length(nd))); }
+     k*=1.0+0.70*(1.0-smoothstep(0.004,0.009,abs(y-0.6915)))*(1.0-smoothstep(0.06,0.15,wa));
+     k*=1.0+0.30*smoothstep(0.686,0.698,y)*(1.0-smoothstep(0.710,0.717,y))*(1.0-smoothstep(0.05,0.11,wa));
+     k*=1.0-0.32*smoothstep(0.684,0.700,y)*smoothstep(0.11,0.16,wa)*(1.0-smoothstep(0.22,0.30,wa));
+     k*=1.0+0.36*smoothstep(0.30,0.45,wa)*(1.0-smoothstep(0.60,0.72,wa))*smoothstep(0.668,0.680,y)*(1.0-smoothstep(0.700,0.711,y));
+     k*=1.0-0.62*smoothstep(0.705,0.716,y);
+     c=vc*mix(k,0.92,smoothstep(0.002,0.005,mpp));
+     apSd=mix(0.12,0.70,smoothstep(0.138,0.172,P.x)); apFf=1.0; } }   /* (in the helmet's shade: what stands forward (the nose, the cheekbones) still catches some of the direct light, the hollows a tenth; the sky's light reaches all of it) */
    else
   #endif
    if(part<6.5){ vec3 d=normalize(P-vec3(0.020,0.742,0.0)); float r=sqrt(max(0.0,1.0-abs(d.z))); vec2 q=0.5+0.5*r*normalize(vec2(d.x,-d.y)+1e-5);
      c=mix(apMix(apTex(${v4(REG.HE)},q,dd,hel),HA,HB,HC),vc,dk); apGl=0.95; apGp=120.0; }   /* number 30i: clear lacquer, a hard highlight */
    else if(part<7.5){ c=mix(apMix(apTex(${v4(REG.VI)},vec2(0.5+P.z*4.1,(0.295-P.x)/0.20),dd,hel),HA,HB,HC),vc,dk); apGl=0.30; apGp=44.0; }
    else if(part<8.5){ float a=atan(az,P.x-0.02)*0.3183099; if(P.z>0.0) a=1.0-a; c=apMix(apTex(${v4(REG.ST)},vec2(a,(0.7715-P.y)/0.0405),dd,hel),HA,HB,HC); }
-   else if(part<9.5){ float g=clamp((P.y-0.712)/0.075,0.0,1.0); int k=(sty>>5)&3; float u=P.z*10.0*(sty>127?1.0:-1.0); int v=int(mod(floor(fract(vApI.w*0.6180339+0.07*float(k))*6.0),6.0));
-     /* the lens: dark glass with a quarter of the team's colour in it; one of SIX reflections (softbox, diagonal streak, two bars, sun, floodlight row, tree line), always with its horizon: bright sky above, dark ground below */
-     vec3 sky=mix(vec3(0.55,0.62,0.78),vec3(0.95,0.85,0.65),float(k==1||k==2)*0.5), R=vec3(0.0); float hz=smoothstep(0.50,0.60,g);
-     if(v==0) R=sky*hz*0.55;
-     else if(v==1) R=sky*smoothstep(0.16,0.0,abs(u*0.9-(g-0.5)*1.3-0.05))*0.9+sky*hz*0.12;
-     else if(v==2) R=sky*(smoothstep(0.14,0.04,abs(u+0.40))+smoothstep(0.10,0.02,abs(u-0.30)))*smoothstep(0.25,0.7,g)*0.8+sky*hz*0.10;
-     else if(v==3) R=vec3(1.0,0.86,0.62)*smoothstep(0.40,0.0,length(vec2(u-0.30,(g-0.72)*1.6)))*1.1+sky*hz*0.16;
-     else if(v==4){ float row=0.0; for(int q=0;q<4;q++) row+=smoothstep(0.085,0.0,length(vec2(u-(-0.55+0.37*float(q)),(g-0.78)*1.8))); R=vec3(1.0,0.95,0.85)*row*0.95+sky*hz*0.12; }
-     else { float tl=0.60+0.07*sin(u*13.0+1.3)+0.04*sin(u*31.0); R=sky*smoothstep(tl,tl+0.03,g)*0.5; }
-     c=mix(vec3(0.010,0.012,0.018),C1*0.45,0.25)*(0.6+0.8*g)+R*(0.45+0.55*smoothstep(-0.02,0.09,P.z*(sty>127?1.0:-1.0)+0.05));
-     c=mix(c,vec3(0.012,0.010,0.009)+C1*0.01,(1.0-smoothstep(0.50,0.60,g))*0.55);   /* the lower half mirrors the dark ground */
-     c*=1.0-0.65*smoothstep(0.018,0.0,abs(P.z))*(1.0-smoothstep(0.1,0.35,g));   /* the nose cut */
-     apGl=1.1; apGp=90.0; }
-   else if(part<10.5){ c=mix(apMix(apTex(${v4(REG.CH)},vec2((P.x-0.02)*5.0,(0.702-P.y)*10.0),dd,hel),HA,HB,HC),vc,dk); apGl=0.40; apGp=60.0; }
+   else if(part<9.5){ float g=clamp((P.y-0.712)/0.075,0.0,1.0); int k=(sty>>5)&3; int v=int(mod(floor(fract(vApI.w*0.6180339+0.07*float(k))*6.0),6.0));
+     /* the lens (the faces package): dark glass, a quarter of the team's colour in what it mirrors: the dark ground, a horizon with a light line over it, the sky (the stadium's roof), and one of six things
+        that shine (a softbox of cloud, a diagonal streak, two light towers, the sun, a row of floodlights, a tree line); each rider his own horizon (its height, its tilt), his own place for the shining thing,
+        and all of it slides a little with the direction the lens mirrors: no two goggles alike, none the same from two cameras */
+     float r1=fract(vApI.w*7.13+0.11), r2=fract(vApI.w*3.71+0.37), r3=fract(vApI.w*11.7+0.61), sg=r1>0.5?1.0:-1.0, u=P.z*10.0*sg;
+     vec3 vv=normalize(vViewPosition), nn=normalize(vNormal), rw=(vec4(reflect(-vv,nn),0.0)*viewMatrix).xyz; float nv=clamp(dot(nn,vv),0.0,1.0), su=rw.x*0.30+rw.z*0.12, sv=rw.y*0.30;
+     vec2 aw=max(vec2(fwidth(u),fwidth(g)),vec2(0.012));
+     float hg=0.40+0.20*(r1-0.5)+u*(r2-0.5)*0.30-sv; if(v==5) hg+=0.07*abs(sin(u*7.0+r3*6.0))+0.03*sin(u*21.0+r2*4.0);
+     float hz=smoothstep(hg-aw.y,hg+aw.y,g), ln=1.0-smoothstep(0.0,0.022+aw.y,abs(g-hg-0.035)), uc=(r3-0.5)*1.1+su, sp=0.0;
+     if(v==0){ vec2 d=abs(vec2(u-uc,g-0.74))-vec2(0.24,0.09); sp=(1.0-smoothstep(-0.02,0.09+aw.x,length(max(d,0.0))+min(max(d.x,d.y),0.0)))*0.42; }   /* a softbox of cloud (rounded, soft) */
+     else if(v==1){ float d=abs((u-uc)*0.80-(g-0.62)*(0.9+0.8*r2)); sp=(1.0-smoothstep(0.03,0.07+aw.x,d))*0.75+(1.0-smoothstep(0.0,0.16,d))*0.10; }   /* a diagonal streak */
+     else if(v==2){ for(int q=0;q<2;q++){ float d=abs(u-uc+(float(q)-0.5)*(0.42+0.20*r2)); sp+=(1.0-smoothstep(0.025,0.045+aw.x,d))*smoothstep(hg,hg+0.10,g)*0.65; } }   /* two light towers */
+     else if(v==3){ float d=length(vec2(u-uc,(g-0.76)*1.5)); sp=(1.0-smoothstep(0.075,0.075+aw.x*1.5,d))*2.4+(1.0-smoothstep(0.0,0.45,d))*0.22; }   /* the sun */
+     else if(v==4){ for(int q=0;q<5;q++){ float d=length(vec2(u-(uc-0.36+0.18*float(q)),(g-(0.66+0.10*(r2-0.5)))*1.3)); sp+=(1.0-smoothstep(0.030,0.030+aw.x*1.5,d))*2.0+(1.0-smoothstep(0.0,0.10,d))*0.10; } }   /* a row of floodlights */
+     float fr=0.55+0.45*pow(1.0-nv,2.0), cv=1.0-0.70*smoothstep(0.018,0.0,abs(P.z))*(1.0-smoothstep(0.15,0.38,g));   /* (the nose cut stays dark) */
+     c=vec3(0.006,0.0065,0.008);
+     apLz=vec4(((0.07+0.06*(1.0-smoothstep(hg,hg+0.45,g)))*hz+0.16*ln)*fr,0.012*(1.0-hz)*fr,sp*hz,1.0)*cv; apLt=mix(vec3(1.0),C1/max(max(C1.r,C1.g),max(C1.b,0.02)),0.25);
+     apGl=1.1; apGp=90.0; apRm=0.12; }   /* (apRm: the plain tier's grey rim stays off the glass: it made every lens a pale disc) */
+   else if(part<10.5){ c=mix(apMix(apTex(${v4(REG.CH)},vec2((P.x-0.02)*5.0,(0.679-P.y)*10.8),dd,hel),HA,HB,HC),vc,dk); apGl=0.40; apGp=60.0; }   /* (the faces package: the chin bar sits 2.5 cm lower and slimmer; its stripes went with it) */
    else c=mix(mix(vec3(0.020),HB*0.55,0.55),vc,dk);   /* number 30g: the goggle frame in the team's second colour, not grey */
   #ifndef MX_APPAREL_HELMET
    if(part<1.5) c*=mix(1.0,vc.r,0.95); else if(part>2.5&&part<3.5) c*=min(vc.r*2.17,1.0);   /* number 30f: the shade baked into the vertex colours */
@@ -137,10 +157,15 @@ const AP_FS_COLOR=`
   #endif
   { float nmk=mix(1.0,0.10,apNm); vec2 uv=vec2(P.z+P.x*1.31,P.y)+vApI.w*vec2(7.7,3.3), uvB=vec2(uv.x*0.80-uv.y*0.60,uv.x*0.60+uv.y*0.80)+9.1;
     float dn=gm*cov*nmk/0.26;
-    vec2 s1=apSpl(uv*16.0,clamp(0.55*dn,0.0,1.0),0.40,0.064), s2=apSpl(uvB*45.0,clamp(0.32*dn,0.0,1.0),0.40,0.15), s3=apSpl(uv.yx*100.0+3.7,clamp(0.30*dn,0.0,1.0),0.42,0.20);
+    #ifdef MX_APPAREL_HELMET
+    const float s3k=0.22;   /* (the faces package: on the helmet the centimetre drops made a printed grid of dots: few of them) */
+    #else
+    const float s3k=1.0;
+    #endif
+    vec2 s1=apSpl(uv*16.0,clamp(0.55*dn,0.0,1.0),0.40,0.064), s2=apSpl(uvB*45.0,clamp(0.32*dn,0.0,1.0),0.40,0.15), s3=apSpl(uv.yx*100.0+3.7,clamp(0.30*dn*s3k,0.0,1.0),0.42,0.20);
     float mm=max(s1.x,max(s2.x,s3.x)), sh=s1.x>=max(s2.x,s3.x)?s1.y:(s2.x>=s3.x?s2.y:s3.y);
     #ifdef MX_APPAREL_HELMET
-    vec2 d1=apSpl(uvB*95.0+5.3,clamp(dcov*nmk/0.26,0.0,1.0),0.40,0.2);
+    vec2 d1=apSpl(uvB*38.0+5.3,clamp(dcov*nmk/0.26*0.7,0.0,1.0),0.42,0.34);   /* (dust: soft spots of 1 to 2 cm) */
     #else
     vec2 d1=apSpl(uvB*30.0+5.3,clamp(dcov*nmk/0.26,0.0,1.0),0.40,0.12);
     #endif
@@ -154,7 +179,7 @@ const AP_FS_COLOR=`
     apMk=max(mm*0.9,dm*0.4); }
   #ifdef MX_APPAREL_HI
    #ifdef MX_APPAREL_HELMET
-    if(part>8.5&&part<9.5){ apRo=0.07; apMe=0.9; apCc=0.0;   /* the goggle lens: a mirror that catches the floodlight banks */
+    if(part>8.5&&part<9.5){ apRo=0.08; apMe=0.0; apCc=0.0;   /* the goggle lens: lacquered glass (the faces package: what it mirrors is painted from the world's direction above; a metal mirror of the sky map showed the same specks in every lens) */
      float ld=vApD;   /* brief 82: the dirt on the lens (r3d-fx.js): speckle first, then splatter that runs together into a film; matte; a clean lens (0) is exactly what it was */
      if(ld>0.004){ float n1=apN(P*vec3(190.0,230.0,190.0)+vApI.w*2.3), n2=apN(P*vec3(520.0,520.0,520.0)+7.7), n3=apN(P*vec3(60.0,70.0,60.0)+vApI.w*0.9), spk=0.45*n1+0.25*n2+0.30*n3;
       float cv=smoothstep(0.98-ld*0.80,1.06-ld*0.80,spk+0.10*ld), hz=smoothstep(0.04,0.85,ld)*0.62;
@@ -198,6 +223,27 @@ const AP_FS_PHYS=`
 #endif
 `;
 
+/* the faces package: the helmet's shade on the face (the direct light only), and what a lens mirrors, in the scene's own colours (the hemisphere's sky and ground, the key light for what shines) */
+const AP_FS_SHADE=`
+#ifdef MX_APPAREL
+ reflectedLight.directDiffuse*=apSd; reflectedLight.directSpecular*=apSd;
+#endif
+`;
+const AP_FS_EMIS=`
+#ifdef MX_APPAREL
+if(apLz.w>0.0||apFf>0.0){ vec3 kc=vec3(2.0), sk=vec3(0.50,0.60,0.80), gr=vec3(0.45,0.32,0.20), am=ambientLightColor;
+ #if NUM_DIR_LIGHTS > 0
+  kc=directionalLights[0].color;
+ #endif
+ #if NUM_HEMI_LIGHTS > 0
+  sk=hemisphereLights[0].skyColor; gr=hemisphereLights[0].groundColor; am+=0.5*(sk+gr); sk/=max(max(max(sk.r,sk.g),sk.b),1e-3); gr/=max(max(max(gr.r,gr.g),gr.b),1e-3);
+ #endif
+ float kl=max(max(kc.r,kc.g),kc.b)*0.3183;
+ totalEmissiveRadiance+=((apLz.x*sk+apLz.y*gr)*kl+apLz.z*kc*0.3183)*apLt;
+ totalEmissiveRadiance+=diffuseColor.rgb*(kc*0.10+am*0.5)*(0.3183*apFf); }   /* (the face: the light thrown back into the helmet by the chin bar, the jersey, the ground) */
+#endif
+`;
+
 /* the plain-light tier (the Fire TV): a small highlight of the key light on what shines (helmet, lens, visor, boots, a breath of it on nylon) and a thin light edge against the dark stands */
 const AP_FS_GLOSS=`
 #if defined(MX_APPAREL) && !defined(MX_APPAREL_HI)
@@ -205,7 +251,7 @@ const AP_FS_GLOSS=`
  #if NUM_DIR_LIGHTS > 0
   vec3 aH=normalize(directionalLights[0].direction+aV); totalEmissiveRadiance+=directionalLights[0].color*(pow(max(dot(normal,aH),0.0),apGp)*apGl*0.34*(1.0-apMk));
  #endif
- totalEmissiveRadiance+=(diffuseColor.rgb*0.85+vec3(0.040,0.044,0.054)*(1.0+4.0*apGl))*fr*(1.0-0.7*apMk)*(1.0+0.6*smoothstep(0.0,0.7,normal.y)); }   /* number 30i: a brighter rim on shoulders, helmet and what faces up (light from low behind) */
+ totalEmissiveRadiance+=(diffuseColor.rgb*0.85+vec3(0.040,0.044,0.054)*(1.0+4.0*apGl))*fr*(1.0-0.7*apMk)*(1.0+0.6*smoothstep(0.0,0.7,normal.y))*apRm*apSd; }   /* number 30i: a brighter rim on shoulders, helmet and what faces up (light from low behind) */
 #endif
 `;
 
@@ -231,6 +277,7 @@ export function applyApparel(sh,level,kind,G){
   fs=fs.replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n"+AP_FS_BUMP);
   fs=fs.replace("#include <metalnessmap_fragment>","#include <metalnessmap_fragment>\n"+AP_FS_ROUGH);
   fs=fs.replace("#include <lights_physical_fragment>","#include <lights_physical_fragment>\n"+AP_FS_PHYS);
-  fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+AP_FS_GLOSS);
+  fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+AP_FS_GLOSS+AP_FS_EMIS);
+  fs=fs.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+AP_FS_SHADE);
   sh.fragmentShader=fs;
 }

@@ -25,8 +25,8 @@ var MX=g.MXWar=g.MXWar||{};
 if(MX.BoothClips) return;
 var KEY="mxw_booth_rec", doc=g.document;
 var D={idx:null,p:null,url:"",base:"",opt:{},on:true,packs:{},q:[],active:0,seq:0,cur:null,own:null,attached:false,tick:0,busy:0,
-  st:{played:0,captionOnly:0,missing:0,missingKeys:[],late:0,unloaded:0,fetchedBytes:0,fetches:0,decoded:0,evicted:0,firstMs:[],lines:0}};
-var ENGINE={play:function(l,d){ return play(l,d); },stop:function(){ stop(); }};
+  st:{played:0,captionOnly:0,dropped:0,why:{},missing:0,missingKeys:[],late:0,unloaded:0,fetchedBytes:0,fetches:0,decoded:0,evicted:0,firstMs:[],lines:0}};
+var ENGINE={withVoice:true,play:function(l,d,b){ return play(l,d,b); },stop:function(){ stop(); }};
 
 function now(){ return g.performance&&performance.now?performance.now():Date.now(); }
 function lsGet(){ try{ return g.localStorage.getItem(KEY); }catch(e){ return null; } }
@@ -60,11 +60,29 @@ function loadBank(){
     (doc.head||doc.documentElement).appendChild(s);
   });
 }
+/* (2026-12-27) while the list is on its way, and Adam and Eric are the voices wanted, the queue's lines are let go: no words without a voice. A list that did not come is asked for again (0.7, 2, 5 s, then every 15 s);
+   after the third time a device with a voice of its own speaks until it comes */
+var WAITING={withVoice:true,play:function(l,d){ D.st.dropped++; D.st.why.list=(D.st.why.list||0)+1; setTimeout(function(){ try{ d(); }catch(e){} },0); return true; },stop:function(){}};
+function wanted(){ var v=lsGet(); return v==="rec"||(v!=="device"&&!pickedVoice()); }
+function hold(){ var V=g.BGVoice; if(D.idx||D.opt.noBank||!V||typeof V.useEngine!=="function"||!wanted()) return; V.useEngine(WAITING); D.waiting=true; }
+function unhold(){ var V=g.BGVoice; if(!D.waiting) return; D.waiting=false; if(V&&typeof V.useEngine==="function") V.useEngine(null); }
+function ownVoice(){ try{ var r=g.BGVoice.ready(); return !!r&&(r.engine==="speech"||r.engine==="native"); }catch(e){ return false; } }
 function init(url,o){
   if(D.p) return D.p;
   D.opt=o||{}; D.url=url||(SCRIPT_BASE+"audio/booth/index.json"); D.base=D.url.replace(/[?#].*$/,"").replace(/[^\/]*$/,"");
   var f=fetchOf(); if(!f){ D.p=Promise.resolve(false); return D.p; }
-  D.p=Promise.resolve().then(function(){ return f(D.url,{cache:"no-cache"}); }).then(function(r){ if(!r||!r.ok) throw new Error("no index"); return r.json(); }).then(function(j){
+  hold(); var n=0;
+  D.p=new Promise(function(res){
+    (function go(){ list(f).then(function(ok){
+      if(ok){ res(true); return; }
+      n++; if(n===3){ if(ownVoice()) unhold(); res(false); }
+      if(!D.opt.noRetry) setTimeout(go,n===1?700:n===2?2000:n===3?5000:15000); else if(n<3){ unhold(); res(false); }
+    }); })();
+  });
+  return D.p;
+}
+function list(f){
+  return Promise.resolve().then(function(){ return f(D.url,{cache:"no-cache"}); }).then(function(r){ if(!r||!r.ok) throw new Error("no index"); return r.json(); }).then(function(j){
     if(!j||typeof j!=="object"||!j.packs||!j.clips) throw new Error("bad index");
     return loadBank().then(function(){ return j; });
   }).then(function(j){
@@ -74,8 +92,7 @@ function init(url,o){
     sync(); hookGestures();
     if(!D.opt.noHot) setTimeout(warmHot,1200);
     return true;
-  }).catch(function(){ D.idx=null; sync(); return false; });
-  return D.p;
+  }).catch(function(e){ D.idx=null; D.lastFail=String(e&&e.message||e).slice(0,80); return false; });
 }
 function ready(){ return !!D.idx; }
 function available(){ return !!D.idx; }
@@ -88,7 +105,7 @@ function setOn(v){
 }
 function sync(){
   var V=g.BGVoice; if(!V||typeof V.useEngine!=="function") return;
-  if(on()){ V.useEngine(ENGINE); D.attached=true; } else if(D.attached){ V.useEngine(null); D.attached=false; }
+  if(on()){ V.useEngine(ENGINE); D.attached=true; D.waiting=false; } else if(D.attached){ V.useEngine(null); D.attached=false; } else unhold();
 }
 /* number 33: a first name ends in "\u2060": it runs straight into the last name (no breath between them); the clip is the plain unit's */
 var TIGHT=/\u2060/g;
@@ -113,7 +130,7 @@ function ctx(){
 var gestHooked=false;
 function hookGestures(){
   if(gestHooked||!doc||!doc.addEventListener) return; gestHooked=true;
-  var go=function(){ try{ var c=D.own; if(c&&c.state==="suspended"&&c.resume) c.resume(); }catch(e){} };
+  var go=function(){ try{ var c=ctx(); if(c&&c.state!=="running"&&c.state!=="closed"&&c.resume) c.resume(); }catch(e){} };
   ["touchend","pointerup","click","keydown"].forEach(function(t){ try{ doc.addEventListener(t,go,{capture:true,passive:true}); }catch(e){} });
   try{ doc.addEventListener("visibilitychange",function(){ if(doc.visibilityState==="hidden") stop(); else go(); }); }catch(e){}
   try{ g.addEventListener("pagehide",function(){ stop(); }); }catch(e){}
@@ -171,7 +188,7 @@ function loadRaw(i){
   D.raw=D.raw||{}; var r=D.raw[i];
   if(r&&r.state==="ready"){ r.used=now(); return Promise.resolve(r); }
   if(r&&r.state==="loading") return r.p;
-  if(r&&r.state==="fail"&&now()-r.failAt<20000) return Promise.reject(new Error("pack failed"));
+  if(r&&r.state==="fail"&&now()-r.failAt<250) return Promise.reject(new Error("pack failed"));
   var meta=D.idx.packs[i]; if(!meta) return Promise.reject(new Error("no pack"));
   var again=!!r; r=D.raw[i]={state:"loading"}; var f=fetchOf(), url=D.base+meta.f;
   r.p=Promise.resolve().then(function(){ return f(url,{cache:again?"reload":"force-cache"}); }).then(function(x){ if(!x||!x.ok) throw new Error("http"); return x.arrayBuffer(); }).then(function(ab){
@@ -198,7 +215,7 @@ function calib(){
   return D.cal;
 }
 function loadPiece(k){
-  var p=D.packs[k]; if(p&&p.state==="ready"){ p.used=now(); return Promise.resolve(p); } if(p&&p.state==="loading") return p.p; if(p&&p.state==="fail"&&now()-p.failAt<20000) return Promise.reject(new Error("pack failed"));
+  var p=D.packs[k]; if(p&&p.state==="ready"){ p.used=now(); return Promise.resolve(p); } if(p&&p.state==="loading") return p.p; if(p&&p.state==="fail"&&now()-p.failAt<250) return Promise.reject(new Error("pack failed"));
   var q=k.split(":"), i=+q[0], s=q[1]/1000+D.delay, x=Math.max(0,Math.floor(s/FR)-4), y=Math.ceil((s+q[2]/1000)/FR)+3;   /* four frames before the clip: the decoder's own start, and what a frame needs of the one before it */
   p=D.packs[k]={state:"loading"};
   p.p=loadRaw(i).then(function(r){ return enqueue(function(){ return decode(cutFrames(r,x,y)); }); }).then(function(buf){
@@ -222,7 +239,7 @@ function loadPack(i){
   var p=D.packs[i];
   if(p&&p.state==="ready"){ p.used=now(); return Promise.resolve(p); }
   if(p&&p.state==="loading") return p.p;
-  if(p&&p.state==="fail"&&now()-p.failAt<20000) return Promise.reject(new Error("pack failed"));
+  if(p&&p.state==="fail"&&now()-p.failAt<250) return Promise.reject(new Error("pack failed"));
   var meta=D.idx.packs[i]; if(!meta) return Promise.reject(new Error("no pack"));
   p=D.packs[i]={state:"loading"};
   var url=D.base+meta.f, f=fetchOf();
@@ -416,54 +433,53 @@ function finish(me){
   if(me.snd){ try{ me.snd.nodes.forEach(function(n){ try{ n.disconnect(); }catch(e){} }); }catch(e){} }
   var d=me.done; me.done=null; if(d) try{ d(); }catch(e){}
 }
-function captionOnly(line,done,why){
-  stop();
-  var me={fin:false,timers:[],done:done,why:why||"unit"}; D.cur=me; D.st.captionOnly++;
-  me.timers.push(setTimeout(function(){ finish(me); },readMs(line)));
-  return true;
-}
-function play(line,done){
+/* A LINE THAT CANNOT BE HEARD IS NOT SHOWN (the user, 2026-12-27): it is let go, the next one comes. why: "unit" (not recorded), "late" (its clips did not come in time), "pack" (a file that failed), "asleep" (the audio did not wake up) */
+function letGo(me,why){ if(!me||me.fin||me.started) return; D.st.dropped++; D.st.why[why]=(D.st.why[why]||0)+1; me.timers.forEach(clearTimeout); me.timers=[setTimeout(function(){ finish(me); },0)]; me.started=true; }
+function lost(line,done,why){ stop(); var me={fin:false,timers:[],done:done}; D.cur=me; letGo(me,why); return true; }
+function play(line,done,begins){
   if(!on()) return false;
   D.st.lines++;
   var t0=now(), us=line&&line.units, w=W(line&&line.who);
-  if(!Array.isArray(us)||!us.length){ miss(line,""); return captionOnly(line,done,"nounits"); }
+  if(!Array.isArray(us)||!us.length){ miss(line,""); return lost(line,done,"unit"); }
   var c=clips(), keys=[];
-  for(var i=0;i<us.length;i++){ var k=w+"|"+U(us[i]); if(!c[k]){ miss(line,us[i]); return captionOnly(line,done,"unit"); } keys.push(k); }
-  var cx=ctx(); if(!cx) return captionOnly(line,done,"noaudio");
+  for(var i=0;i<us.length;i++){ var k=w+"|"+U(us[i]); if(!c[k]){ miss(line,us[i]); return lost(line,done,"unit"); } keys.push(k); }
+  var cx=ctx(); if(!cx) return lost(line,done,"asleep");
   stop();
   var seed=String(line.id||line.text||keys.join("|"));
-  var me={fin:false,timers:[],done:done,line:line,keys:keys,packs:packsOfPlan(keys,seed),sl:sliced(),started:false,t0:t0,seed:seed};
+  var me={fin:false,timers:[],done:done,begins:begins,line:line,keys:keys,packs:packsOfPlan(keys,seed),sl:sliced(),started:false,t0:t0,seed:seed,why:"late"};
   D.cur=me;
+  /* how long the voice may take to come: a call of the moment (the gate, a lead change, a fall) 1.6 s, everything else 3 s; the words wait with it */
+  alive(line.tier==="T3"||line.pri>=3?1600:3000,function(){ if(D.cur===me&&!me.started&&!me.fin){ if(me.why==="late") D.st.late++; letGo(me,me.why); } },me);
   var need=[]; for(var pk in me.packs){ var pp=D.packs[pk]; if(pp&&pp.state==="ready") pp.used=now(); else need.push(pk); }
-  if(!need.length) begin(me,cx);
-  else{
-    Promise.all(need.map(loadPack)).then(function(){ if(D.cur===me&&!me.fin&&!me.started) begin(me,cx); },function(){ if(D.cur===me&&!me.fin){ D.st.unloaded++; toCaption(me,line); } });
-    alive(2500,function(){ if(D.cur===me&&!me.started&&!me.fin){ D.st.late++; toCaption(me,line); } },me);
-  }
+  if(!need.length) begin(me,cx); else fetchFor(me,cx,need,0);
   return true;
+}
+/* a file that failed is asked for once more while there is time; then the line is let go */
+function fetchFor(me,cx,need,n){
+  Promise.all(need.map(loadPack)).then(function(){ if(D.cur===me&&!me.fin&&!me.started) begin(me,cx); },function(){ if(D.cur!==me||me.fin||me.started) return; if(n<2) me.timers.push(setTimeout(function(){ if(D.cur===me&&!me.fin&&!me.started) fetchFor(me,cx,need,n+1); },180+n*320)); else { D.st.unloaded++; letGo(me,"pack"); } });
 }
 /* A timer that counts only the time the page was alive. While a race is being built the page stands still for seconds; afterwards every timer is due at once, and the one that gives up came before the sound that was a moment
    away: a line only written, not heard (measured: every line asked for in such a moment) */
 function alive(ms,f,me){ var left=Math.ceil(ms/250); (function w(){ var t=setTimeout(function(){ if(--left>0) w(); else f(); },250); if(me) me.timers.push(t); })(); }
-function toCaption(me,line){ me.started=true; D.st.captionOnly++; me.timers.forEach(clearTimeout); me.timers=[setTimeout(function(){ finish(me); },readMs(line))]; }
 function begin(me,cx){
-  if(cx.state!=="running"){
-    try{ cx.resume&&cx.resume(); }catch(e){}
-    me.timers.push(setTimeout(function(){ if(D.cur===me&&!me.started&&!me.fin){ if(cx.state==="running") begin(me,cx); else{ D.st.unloaded++; toCaption(me,me.line); } } },300));
+  if(cx.state!=="running"){   /* (asleep: woken and looked at again until the line's time is up) */
+    me.why="asleep"; try{ cx.resume&&cx.resume(); }catch(e){}
+    me.timers.push(setTimeout(function(){ if(D.cur===me&&!me.started&&!me.fin) begin(me,cx); },160));
     return;
   }
-  if(me.sl!==sliced()){ me.sl=sliced(); me.packs=packsOfPlan(me.keys,me.seed); Promise.all(Object.keys(me.packs).map(loadPack)).then(function(){ if(D.cur===me&&!me.fin&&!me.started) begin(me,cx); },function(){ if(D.cur===me&&!me.fin&&!me.started){ D.st.unloaded++; toCaption(me,me.line); } }); return; }   /* (the decoder was measured while this line was loading) */
+  if(me.sl!==sliced()){ me.sl=sliced(); me.packs=packsOfPlan(me.keys,me.seed); fetchFor(me,cx,Object.keys(me.packs),1); return; }   /* (the decoder was measured while this line was loading) */
   me.started=true;
   var pl=plan(me.line.units,me.line.who,me.seed,cx.sampleRate,true);   /* only takes whose packs are in memory (the ones play() loaded) */
-  if(!pl){ toCaption(me,me.line); return; }
+  if(!pl){ me.started=false; letGo(me,"pack"); return; }
   var t=Math.max(cx.currentTime+0.02,D.busy||0);   /* on the AUDIO clock: never before the previous line has really ended (a slow device's clock may run behind the wall clock) */
   try{
     me.plan=pl; me.t=t; me.snd=schedule(cx,cx.destination,pl.items,t,level(me.line)); me.cx=cx;
     D.st.played++; var first=now()-me.t0; D.st.firstMs.push(Math.round(first)); if(D.st.firstMs.length>200) D.st.firstMs.shift();
     D.last={units:me.line.units.slice(),plan:pl.items.map(function(x){ return {unit:x.unit,at:x.at,dur:x.dur,take:x.take}; }),t0:t,total:pl.total,who:W(me.line.who)};
     D.busy=t+pl.total+0.03; me.wall=now()+(pl.total+1.5)*2000;
+    var w8=(t-cx.currentTime)*1000, b=me.begins; me.begins=null; if(b){ if(w8<60) b(); else me.timers.push(setTimeout(function(){ if(D.cur===me&&!me.fin) b(); },w8-20)); }   /* the words, now */
     poll(me,t+pl.total+0.04);
-  }catch(e){ D.st.unloaded++; toCaption(me,me.line); }
+  }catch(e){ D.st.unloaded++; me.started=false; letGo(me,"pack"); }
 }
 /* the end of a line is when the audio clock says so (the wall clock only as a watchdog if the audio clock stands still) */
 function poll(me,endCtx){
@@ -509,7 +525,7 @@ function hear(cb){
 function sayUnits(units,text,cb){ var V=g.BGVoice; if(!V||!on()||!units||!units.length) return false; var l={id:"say"+Date.now(),who:"a",text:text,say:text,units:units,tier:"T1"}; if(!hasLine(l)) return false; warm(l); try{ V.stop(); return V.speak(text,{who:"a",say:text,tier:"T1",interrupt:true,priority:2,ttl:15000,line:l,onEnd:cb||null})!=null; }catch(e){ return false; } }
 
 MX.BoothClips={addName:addName,init:init,ready:ready,available:available,on:on,setOn:setOn,has:has,pairOk:pairOk,sayUnits:sayUnits,hasLine:hasLine,warm:warm,warmAhead:warmAhead,play:play,stop:stop,hear:hear,canHear:canHear,plan:plan,
-  stats:function(){ var s=D.st; return {played:s.played,captionOnly:s.captionOnly,missing:s.missing,missingKeys:s.missingKeys.slice(),late:s.late,unloaded:s.unloaded,fetches:s.fetches,ahead:s.ahead||0,
+  stats:function(){ var s=D.st; return {played:s.played,captionOnly:s.captionOnly,dropped:s.dropped,why:s.why,missing:s.missing,missingKeys:s.missingKeys.slice(),late:s.late,unloaded:s.unloaded,fetches:s.fetches,ahead:s.ahead||0,
       fetchedBytes:s.fetchedBytes,decoded:s.decoded,decodedMs:Math.round(s.decodedMs||0),evicted:s.evicted,firstMs:s.firstMs.slice(),lines:s.lines}; },
   memory:function(){ var n=0; for(var k in D.packs) if(D.packs[k].state==="ready") n++; return {bytes:used()+usedRaw(),packs:n,budget:budgetAll(),sliced:sliced(),mp3:usedRaw()}; },
   last:function(){ return D.last||null; },
