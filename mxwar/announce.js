@@ -484,10 +484,12 @@ function recFill(text,sl){
 /* the caption of a chain of units, the words exactly as they are said: a unit that goes on from the one before does not start with a capital, and a name that runs into its verb has its little pause in the voice, not in the
    caption ("Roczen is closing in.", "Tomac takes the lead!"); without a verb the comma stays ("Webb, half a second back.") */
 var RECVERB=/^(?!(?:points|plus|this|always|second|seconds|laps|less|across|riders|(?:just|only|still|never) (?:hold|bring|finish|the|enjoy|below|behind|ahead))\b)(?:is|isn't|has|hasn't|had|was|wasn't|can|can't|won't|will|did|didn't|doesn't|couldn't|won|took|came|led|went|got|made|fell|lost|beat|swept|stole|started|finished|finally|crashed|qualified|looked|used|rode|missed|paid|proved|found|fought|called|wrote|let|said|kept|held|gave|hit|ran|set|put|just|only|already|never|still|[a-z]+s)\b/;
+var RECAFTER=/^(?:is|isn't|has|hasn't|had|was|are|can|can't|could|won't|will|would|must|should|in|on|at|out|across|and|both|just|still|finally|needs|knows|wants|holds|wins|won|takes|rides|rode|races|keeps|gets|got|found|finds|crosses|made|makes|brings|started|smells|sits|set|sets|owns|hangs|gives|doesn't|carries|came|comes|wears|topped|sweeps|stays|seems|runs|put|picked|lost|locked|goes|follows|feels|earned|drops|chases|leads|that's|the|a|your|what|well|those|every|all|after|close|tight|level|same|right|left|one|three|fourth|fifth|somebody|settling)\b/i;
 function recCap(units){
   var c="", s="";
   units.forEach(function(u,ui){ var uc=u.c, us=u.s, nx=units[ui+1]; if(u.fn){ c+=(c?" ":"")+uc; s+=(s?" ":"")+us; return; }
     if(c&&u.low&&!u.nm&&!/[.!?]$/.test(c)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);
+    else if(c&&!u.nm&&!u.low&&/,$/.test(c)&&ui&&units[ui-1].nm&&!units[ui-1].fn&&RECAFTER.test(uc)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);   /* "Cooper, Is out front." is "Cooper, is out front." (a unit recorded with its own capital that goes on from the name before it; the recording is untouched) */
     if(u.nm&&/[,!]$/.test(uc)&&nx&&!nx.nm&&nx.low&&!(ui&&units[ui-1].nm&&!units[ui-1].fn)&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))) uc=uc.slice(0,-1);
     if(s&&u.low&&!u.nm&&!/[.!?]$/.test(s)) us=us.charAt(0).toLowerCase()+us.slice(1);
     c+=(c?" ":"")+uc; s+=(s?" ":"")+us; });
