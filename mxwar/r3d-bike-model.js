@@ -92,7 +92,7 @@ export const MAT={
   caseM:K("#363940",0.70,0.50), cover:K("#83878f",0.88,0.40), cyl:K("#202127",0.55,0.50), head:K("#4a4c54",0.75,0.42),
   steel:K("#9a9da5",0.92,0.34), exh:K("#86684a",0.88,0.38), muff:K("#7e8187",0.86,0.44), cap:K("#18191c",0.35,0.42),
   black:K("#111215",0.25,0.55), blackM:K("#0d0e10",0.0,0.82), seat:K("#17181b",0.0,0.82,0,1,5), rubber:K("#0c0c0e",0.0,0.90), tread:K("#1c1a1a",0.0,0.88,0,1,2), side:K("#17171a",0.0,0.84),
-  gold:K("#b88f3e",0.92,0.34), upper:K("#8a6a2e",0.80,0.36), forkO:K("#5b5e63",0.72,0.42), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.80,0.42),
+  gold:K("#b88f3e",0.92,0.34), upper:K("#8a6a2e",0.72,0.40), forkO:K("#5b5e63",0.45,0.52), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.80,0.42),
   rim:K("#c8cbd2",0.93,0.30), hub:K("#50535a",0.85,0.40), spoke:K("#8d9097",0.85,0.42,0,1,1), disc:K("#8a8d92",0.90,0.34), discD:K("#3c3e44",0.8,0.45),
   plastic:{c:[1,1,1],mt:0.0,rg:0.17,tint:1,ao:1,kind:0}, accent:{c:[1,1,1],mt:0.0,rg:0.26,tint:2,ao:1,kind:0}, grip:K("#1a1a1d",0.0,0.85), lever:K("#b6b9c0",0.9,0.35), bolt:K("#8c8f97",0.9,0.4),
   spring:{c:[1,1,1],mt:0.55,rg:0.35,tint:2,ao:1,kind:0}, shockB:K("#17181c",0.8,0.38), chain:K("#4b4842",0.85,0.42), rad:K("#4a4d55",0.75,0.5), slit:K("#050506",0.0,0.9),
@@ -276,7 +276,7 @@ function wheelBuild(d,rear){
   /* spokes: 36 laced in two sets (d2), 16 (d1) */
   const nsp=d>=2?18:d===1?(TV?8:9):0;   /* (number 30f: the wheel was a disc with four spokes a side on the TV) */
   for(let k=0;k<nsp;k++) for(const sd of [-1,1]){ const th=k/nsp*TAU+(sd>0?PI/nsp:0), off=(sd>0?1:-1)*0.5, a=V(Math.cos(th)*0.040,Math.sin(th)*0.040,sd*hubW*0.9), th2=th+off*0.62, b=V(Math.cos(th2)*(ri-0.003),Math.sin(th2)*(ri-0.003),sd*rw*0.35);
-    B.add(rod(a,b,d>=2?0.0016:0.0021,d>=2?0.0016:0.0021,d>=2?3:3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }
+    B.add(rod(a,b,0.0030,0.0030,3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }
   /* brake disc (right, +z): wave rotor and its carrier; the rear has the sprocket on the left */
   const drum=rear?OLD.cur().drumR:OLD.cur().drumF;
   if(d>=1&&drum) dressDrum({THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,Zaxis},B,rear,d,TV);
