@@ -36,7 +36,7 @@ var K={
   max:40, away:24, evmax:4,
   open:30000                       /* the first half minute of a race everybody is bunched up: nobody is "together with his rival" yet (the chip, the announcers, the camera) */
 };
-var EW={dn:8,t1:4.5,ti:9,ll:6,tr:5,sw:3,du:1.5};
+var EW={dn:8,t1:4.5,ti:9,ll:6,tr:5,sw:3,du:1.5,fi:10};
 
 function on(G){ return !!(G&&G.o&&G.o.rivals==="on"); }
 function r3(x){ return Math.round(x*1000)/1000; }
@@ -116,6 +116,11 @@ function race(G,R,rd){
   for(var i=0;i<pu.length;i++) for(var j=i+1;j<pu.length;j++){ var a1=id(pu[i]), b1=id(pu[j]); if(!fit(G,a1,b1)) continue; var P1=meet(G,bk,a1,b1); addM(P1,K.t1); mark(P1,note(G,P1,"t1",-1,0)); }
   bk.d={ri:G.ri,key:rd.key,l:Object.keys(ch).map(function(q){ var c=ch[q]; return [c[0].a,c[0].b,r3(heat(c[0])),c[1]?c[1].slice():null]; }).sort(function(p,q){ return q[2]-p[2]; }).slice(0,8)};
   trim(G,bk); return bk.d;
+}
+/* number 11 (fights.js): two riders were pulled apart by security after the race: more bad blood, a reason the book keeps for years, and it is what the race changed between them (the results' sentence) */
+function fight(G,a,b,who){
+  if(!on(G)) return null; var bk=book(G), P=meet(G,bk,a,b), e; addM(P,0.14); P.n=P.n||0; P.l=where(G); e=note(G,P,"fi",P.a===who?0:1,0);
+  if(bk.d&&bk.d.l){ var q=bk.d.l.filter(function(x){ return x[0]===P.a&&x[1]===P.b; })[0]; if(q){ q[2]=r3(heat(P)); q[3]=e.slice(); } else bk.d.l.unshift([P.a,P.b,r3(heat(P)),e.slice()]); } trim(G,bk); return e;
 }
 /* how many go through from this qualifier (the last place that does): straight to the final, or on to the next race */
 function cutAt(G,rd){ var RG=G.round, st=RG&&RG.st&&RG.st[rd.st]; if(!st) return 0; return (st.toMain|0)||(+st.toNext|0)||0; }
@@ -200,6 +205,7 @@ function line(G,P,e,named){
     case "ti": return A+" beat "+B+" to the "+e[2]+" title by "+plural(e[5],"point");
     case "ll": return A+" got by "+B+" on the last lap"+at;
     case "tr": return A+" took the last place through from "+B+at;
+    case "fi": return A+" and "+B+" had to be pulled apart after the race"+at;
     case "sw": return both+" traded places "+e[5]+" times"+at;
     default: return A+" beat "+B+" to "+(e[5]===1?"the win":Math.abs(e[5])===1?"a heat win":ord(Math.abs(e[5]))+(e[5]<0?" in a qualifier":""))+at+" after a long battle";
   }
@@ -235,6 +241,6 @@ function after1(G,ids){
 }
 var HELP="Two riders who keep battling each other on the track, or who go down in a battle, become rivals: they race each other harder, the announcers know it, and real bad blood lasts for years. The game makes it all up from what happens in its own races: it says nothing about the real riders.";
 
-MX.Rivals={K:K,HELP:HELP,on:on,read:read,falls:falls,race:race,round:round,season:season,carry:carry,seats:seats,top:top,of:of,pair:pair,heat:heat,view:view,brief:brief,line:line,why:why,reasons:reasons,kindOf:kindOf,word:word,score:score,since:since,after:after,nameOf:nameOf,lastOf:lastOf,sub:sub,maxRound:maxRound};
+MX.Rivals={K:K,HELP:HELP,on:on,read:read,falls:falls,race:race,fight:fight,round:round,season:season,carry:carry,seats:seats,top:top,of:of,pair:pair,heat:heat,view:view,brief:brief,line:line,why:why,reasons:reasons,kindOf:kindOf,word:word,score:score,since:since,after:after,nameOf:nameOf,lastOf:lastOf,sub:sub,maxRound:maxRound};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Rivals;
 })(typeof window!=="undefined"?window:globalThis);

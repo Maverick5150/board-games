@@ -44,7 +44,7 @@ export function createDirector(o){
       else if(p.place<=14&&d<=0.6) add([p,n],3.5,"close"); }
     P.forEach(p=>{ if(p.i!==S.w) add([p],3,"home"); });   /* (everybody who comes home is seen at the line) */
     return out.sort((x,y)=>x.a-y.a); }
-  const may=()=>V.mode==="race"&&CAMS.mode()==="auto", own=()=>!!(H&&H.on&&may());
+  const may=()=>V.mode==="race"&&!(V.fight&&V.fight.on&&V.fight.T>-3)&&CAMS.mode()==="auto", own=()=>!!(H&&H.on&&may());
   /* once a frame from r3d-finish.js (its clock), from the winner's flag on. S = its state (tm, tf, w, DL, c1 = the lens beyond the line, shot, go, on, done). True while the picture is here */
   function home(S,t,api){ const told=api.told;
     if(!S||S.late||!S.c1) return false; if(!H||H.S!==S) H={S,on:false,m:[],F:[],nT:-1e9,end:0,t0:0,log:[],first:-1};

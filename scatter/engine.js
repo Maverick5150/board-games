@@ -294,7 +294,7 @@ function evaluate(G){
     if(e.status!=="ok"){ e.pts=0; return; }
     var L=slotLetter(e.slot), sw=startsWith(e.raw,L), pts=1;
     if(o.startRule==="bonus") pts=sw?2:1;
-    if(sw&&o.bonus!=="none"){ var n=letterWords(e.raw,L); if(o.bonus==="double"&&n>=2) pts=2; else if(o.bonus==="extra"&&n>=2) pts=n; }
+    if(sw&&o.bonus!=="none"){ var n=letterWords(e.raw,L); if(o.bonus==="double"&&n>=2) pts*=2; else if(o.bonus==="extra"&&n>=2) pts+=n-1; }
     e.pts=pts;
   });
   // a junior-style answer that doesn't start with the letter still has to fit; with judge=auto we accept it

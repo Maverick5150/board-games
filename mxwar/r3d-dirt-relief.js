@@ -297,3 +297,17 @@ export function buildStartFine(C,nt,nv){
   }
   const enc=encode(F,H,LO,nt,nv,dsT,dlT,false); enc.L=L; enc.LAT=LAT; return enc;
 }
+
+/* THE LONG SHADOWS (number 30 E): the shadow every obstacle throws on the dirt behind it, worked out once when the track is built from the mesh's own heights (the Fire TV draws no shadow maps; the tiers above have real ones
+   and do not ask). For every vertex of the grid (rows ns+1, columns nc; PY heights, UVl lateral metres, DX / DZ the lap's direction on each row, hw the half width of each row) a ray goes toward the sun in ten steps up to 14 m
+   along the lap and across it (the grid is the lap's own, so a bend of the lap bends the ray a little wrong over those metres: no one sees it); what stands above the ray is the shadow, its edge softer with the distance.
+   sun = [hx, hz, slope]: the horizontal direction TO the sun (unit) and the rise per metre. -> Float32Array 0..1 (1 = in the shadow) */
+export function shadowRows(PY,UVl,DX,DZ,ns,nc,nl,ds,hw,sun){
+  const out=new Float32Array((ns+1)*nc), T=[0.45,1,1.6,2.4,3.4,4.6,6,8,10.5,14], hx=sun[0], hz=sun[1], sl=sun[2];
+  for(let i=0;i<=ns;i++){ const tx=DX[i], tz=DZ[i], a=hx*tx+hz*tz, b=-hx*tz+hz*tx, h=Math.max(0.5,hw[i%ns]), kk=(nl-1)/(2*h);
+    for(let c=0;c<nc;c++){ const k=i*nc+c, y0=PY[k], lat0=UVl[k]; let o=0;
+      for(let q=0;q<T.length;q++){ const t=T[q], r=(((Math.round(i+a*t/ds))%ns)+ns)%ns, l=lat0+b*t, cc=2+Math.max(0,Math.min(nl-1,Math.round((l+h)*kk))), e=(PY[r*nc+cc]-(y0+t*sl))/(0.05+0.045*t);
+        if(e>o) o=e; }
+      out[k]=o>1?1:o; } }
+  return out;
+}

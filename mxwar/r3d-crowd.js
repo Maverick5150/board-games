@@ -17,7 +17,7 @@ import {photo} from "./r3d-outdoor.js";
 
 export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wide, a row every 0.85 m up the slope, 44 aisles of 0.66 m round the bowl */
 /* the sixteen (fix39/stand/mk-stand.js writes these numbers): how high the chin is above the step, sitting (hands on the knees, busy) and standing (watching, arms up); hw 0 = hair, else a cap or a hat; curly hair */
-const PPL=/*[people]*/{sit:[[1.187,1.191],[1.066,1.14],[1.165,1.166],[1.092,1.118],[1.216,1.221],[1.072,1.148],[1.15,1.155],[1.138,1.162],[1.136,1.14],[1.056,1.129],[1.198,1.202],[1.078,1.104],[1.172,1.173],[1.104,1.184],[0.948,0.951],[0.9,0.917]],up:[[1.577,1.576],[1.456,1.455],[1.525,1.525],[1.404,1.403],[1.646,1.646],[1.473,1.473],[1.49,1.49],[1.516,1.516],[1.456,1.455],[1.43,1.429],[1.603,1.602],[1.369,1.369],[1.542,1.542],[1.56,1.559],[1.051,1.051],[0.967,0.967]],hw:[1,0,0,2,0,0,0,1,2,2,1,0,1,0,1,0],curly:[0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0],kid:[14,15]}/*[/people]*/;
+const PPL=/*[people]*/{sit:[[1.017,1.017],[1.007,1.007],[1.05,1.05],[1.067,1.067],[1.114,1.114],[1.114,1.114],[1.058,1.058],[1.105,1.105],[1.12,1.12],[1.048,1.048],[1.028,1.028],[1.052,1.052],[1.081,1.081],[0.992,0.992],[0.889,0.889],[0.869,0.869]],up:[[1.41,1.41],[1.392,1.392],[1.468,1.468],[1.498,1.498],[1.581,1.581],[1.58,1.58],[1.481,1.481],[1.566,1.566],[1.592,1.592],[1.464,1.464],[1.429,1.429],[1.471,1.471],[1.523,1.523],[1.366,1.366],[1.194,1.194],[1.159,1.159]],hw:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],curly:[1,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0],kid:[14,15]}/*[/people]*/;
 /* what a crowd wears on a night at the races (linear light; the last number = how often): mostly dark, denim, grey and white; the bright ones are rare and washed out (stand/pack.js colours the far rows from the same list) */
 const PAL={
   shirt:[[.012,.012,.014,13],[.030,.031,.035,11],[.019,.024,.051,9],[.086,.088,.094,8],[.231,.235,.239,8],[.481,.477,.460,8],[.552,.559,.566,4],[.282,.037,.035,6],[.129,.020,.023,4],[.041,.085,.233,5],[.103,.159,.271,5],[.044,.068,.048,4],[.090,.094,.054,3],[.390,.143,.053,2],[.430,.311,.107,2],[.188,.132,.084,5],[.102,.062,.041,3],[.382,.190,.206,2],[.049,.145,.145,1],[.111,.055,.159,1]],
@@ -50,18 +50,19 @@ const REACH=`float reach(float c){ return 44.0*(1.0-smoothstep(0.18,0.55,c)); }`
 export function crowdState(o){
   const spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const key=new Int16Array(6).fill(-1), want=new Float32Array(6), hold=new Float32Array(6);
   const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain},uGainC:{value:o.gainC},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
-  let doneT=-1;
+  let doneT=-1; const FG=o.fight||null;   /* number 11: a fight (r3d-fight.js): { on, x, z }: the people nearest to it get up, point and film */
   /* a place that keeps following its rider until he is down again; then it fades (the people sit down one after the other) */
   const put=(k,x,z,r,w)=>{ let f=-1; for(let i=1;i<6;i++) if(key[i]===k){ f=i; break; } if(f<0) for(let i=1;i<6;i++) if(spots[i].w<0.06&&want[i]<=0){ f=i; key[i]=k; spots[i].w=0; break; } if(f<0) return; const s=spots[f]; s.x=x; s.y=z; s.z=r; want[f]=w; hold[f]=0.5; };
   U.frame=function(dt,tw,clk,lap,len,RST,Li,done){
     if(o.still){ return; }
     U.uT.value=tw%600; const h=Math.min(0.1,Math.max(0,dt||0)), L=U.uLead.value, l=RST&&Li>=0?RST[Li]:null;
     if(l&&l.visible){ L.x=l.x; L.y=l.z; L.w=Math.min(1,L.w+h*1.5); const s=spots[0]; s.x=l.x; s.y=l.z; s.z=done?60:40; want[0]=done?0.9:lap>0&&lap>=len?0.72:0.52; hold[0]=0.3; } else L.w=Math.max(0,L.w-h);
+    if(FG&&FG.on) put(300,FG.x,FG.z,46,0.97);
     if(RST) for(let i=0;i<RST.length;i++){ const s=RST[i]; if(!s||!s.visible) continue; if(s.crash){ if(s.crash.t<3.5) put(100+i,s.x,s.z,30,0.8); } else if(s.air&&s.hAir>1.1&&i!==Li) put(i,s.x,s.z,27,0.42+Math.min(0.46,s.hAir*0.13)); }
     for(let i=0;i<6;i++){ if(hold[i]>0) hold[i]-=h; else { want[i]=0; } const s=spots[i], t=want[i]; s.w+=clamp(t-s.w,-h*0.34,h*2.6); if(s.w<0.004){ s.w=0; if(t<=0) key[i]=-1; } }
     /* everywhere: a few on their feet all the time; the whole stadium for the gate drop and for the flag, more on the last lap */
     if(done){ if(doneT<0) doneT=0; doneT+=h; } else doneT=-1; if(o.flash) U.uFlash.value=done&&doneT<11?7:1;   /* (number 12: cameras flash all round the stadium at the flag) */
-    const a=done?(doneT<16?0.95:0.40):clk!=null&&clk<6.5?0.94:clk!=null&&lap>0&&lap>=len?0.26:0.05; U.uAll.value+=clamp(a-U.uAll.value,-h*0.16,h*0.9); };
+    const a=done?(doneT<16?0.95:0.40):clk!=null&&clk<6.5?0.94:clk!=null&&lap>0&&lap>=len?0.26:0.05; U.uAll.value+=clamp((FG&&FG.on?Math.max(a,0.62):a)-U.uAll.value,-h*0.16,h*0.9); };
   if(o.still) U.uAll.value=0.05;
   return U; }
 
@@ -74,30 +75,31 @@ const pickE=(L,R,a,b,E)=>{ if(!E) return pickI(L,R,a,b); let s=0; for(let i=a;i<
 /* o: {ring, LV, segs, pr: [d0, y0, d1, y1] (the slope), band, light(band, t, ringFrac, len) -> [base, pool], U, hi} */
 const SIX=6;
 export function seatCards(o){
-  const pr=o.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)), R=rngf(8821+o.band), PS=[], DS=[], nA=SEATS.aisles, segs=o.segs, ring=o.ring; let front=null;   /* (PS, DS: one list for each sixth of the bowl: only the sixths in the picture are drawn) */
+  const BL=o.bands||[{pr:o.pr,band:o.band}], R=rngf(8821+BL[0].band), PS=[], DS=[], nA=SEATS.aisles, segs=o.segs, ring=o.ring; let front=null;   /* (number 30 E: o.bands: several tiers in one mesh, one draw call for all of them) */   /* (PS, DS: one list for each sixth of the bowl: only the sixths in the picture are drawn) */
   for(let k=0;k<SIX;k++){ PS.push([]); DS.push([]); }
+  for(const bd of BL){ const pr=bd.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)); front=null;
   for(let r=0;r<rows;r++){ const t=(r+0.5)/rows, d=pr[0]+(pr[2]-pr[0])*t, y=pr[1]+(pr[3]-pr[1])*t, L=o.LV(d), line=[], at=fr=>{ const q=fr*segs, j=Math.min(segs-1,Math.floor(q)); return L.U[j]+(L.U[j+1]-L.U[j])*(q-j); }; let i=0;
     for(let a=0;a<nA;a++){ const s0=at(a/nA)+SEATS.aisle, s1=at((a+1)/nA); let grp=0, col=-1, prev=-1, left=0;
       for(let s=s0+0.18+R()*0.22;s<s1-0.16;s+=SEATS.w*(0.93+R()*0.16)){
         if(left>0){ left--; continue; }
-        if(R()<0.045){ left=R()<0.35?1+((R()*2)|0):0; prev=-1; continue; }   /* an empty seat, now and then two or three */
+        if(R()<(bd.band===2?0.17:0.045)){ left=R()<0.35?1+((R()*2)|0):0; prev=-1; continue; }   /* (the top tier is never full: more gaps, and the triangles stay in the Fire TV's budget) */   /* an empty seat, now and then two or three */
         const q=s+(R()-0.5)*0.10; while(i<segs-1&&L.U[i+1]<q) i++; while(i>0&&L.U[i]>q) i--; const f=(q-L.U[i])/((L.U[i+1]-L.U[i])||1), rf=(i+f)/segs, p0=ring.pts[i%segs], p1=ring.pts[(i+1)%segs];
         let nx=p0.nx+(p1.nx-p0.nx)*f, nz=p0.nz+(p1.nz-p0.nz)*f; const nl=Math.hypot(nx,nz)||1; nx/=nl; nz/=nl; const dp=(R()-0.5)*0.22, x=L.X[i]+(L.X[i+1]-L.X[i])*f+nx*dp, z=L.Z[i]+(L.Z[i+1]-L.Z[i])*f+nz*dp;
         /* who: never the same as his neighbour or the one in front of him; a child one time in fourteen */
         const fr=front?front[Math.min(front.length-1,line.length)]:-1; let id=0; for(let k=0;k<6;k++){ id=R()<0.07?PPL.kid[(R()*2)|0]:(R()*14)|0; if(id!==prev&&id!==fr) break; } prev=id; line.push(id);
         if(grp>0) grp--; else { col=-1; if(R()<0.07){ grp=1+((R()*4)|0); col=[7,9,5,0,3,2,10,7,13,14][(R()*10)|0]; } }   /* friends who came in the same colour */
-        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(o.band,t,rf,L.len);
+        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(bd.band,t,rf,L.len);
         if(o.skip&&o.skip(x,z)) continue;   /* (number 13: the mouth of the riders' tunnel) */
         const P=PS[Math.min(SIX-1,rf*SIX|0)], D=DS[Math.min(SIX-1,rf*SIX|0)]; P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
-    front=line; }
-  const quad=new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3), qi=new THREE.BufferAttribute(new Uint16Array([0,1,2,0,2,3]),1);
+    front=line; } }
+  const quad=new THREE.BufferAttribute(new Float32Array([-1,0,0,1,0,0,0,2,0]),3), qi=new THREE.BufferAttribute(new Uint16Array([0,1,2]),1);   /* (number 30 E: one triangle that holds the card: half the triangles of a quad; what lies outside the card is cut in the pixel shader) */
   const geo=(P,D)=>{ const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",quad); g.setIndex(qi); g.setAttribute("aP",new THREE.InstancedBufferAttribute(new Float32Array(P),4)); g.setAttribute("aD",new THREE.InstancedBufferAttribute(new Float32Array(D),4)); g.instanceCount=P.length/4;
     const c=new THREE.Vector3(), b=new THREE.Box3(); for(let i=0;i<P.length;i+=4) b.expandByPoint(c.set(P[i],P[i+1]+1,P[i+2])); g.boundingSphere=b.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=2.5; g.boundingBox=b; return g; };
-  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-"+(o.hi?"hi":"lo")+".webp")},uMs:{value:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uBlur:LENS.blur});
+  const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-"+(o.hi?"hi":"lo")+".webp")},uMs:{value:0},uGainC:o.U.uGainC,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uLead:o.U.uLead,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur});
   const F2=a=>"vec2["+a.length+"]("+a.map(q=>"vec2("+q[0].toFixed(3)+","+q[1].toFixed(3)+")").join(",")+")";
   const m=new THREE.ShaderMaterial({uniforms:U,fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,   /* (the alpha only sets the coverage: smooth edges on the Fire TV's multisampled canvas) */
-    vertexShader:`attribute vec4 aP; attribute vec4 aD; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC;
-varying vec2 vUv; varying vec2 vQ; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
+    vertexShader:`attribute vec4 aP; attribute vec4 aD; uniform vec4 uLead; uniform float uT; uniform vec2 uFar; uniform float uGainC; uniform float uFlash; flat varying float vFl;
+varying vec2 vUv; varying vec2 vQ; varying vec2 vTri; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
 #include <common>
 #include <fog_pars_vertex>
 ${NOISE}
@@ -118,22 +120,24 @@ void main(){ int k=int(aD.x+0.5), id=k&15; float r=aD.y, r1=fract(r*7.31), r2=fr
   float flip=sideOn?step(0.0,sa):step(0.5,r4), chin=mix(r2<0.56?CS[id].x:CS[id].y,mix(CU[id].x,CU[id].y,arms),up)+(r3-0.5)*0.10;
   float bob=arms*abs(sin(uT*(5.0+r2*2.0)+r3*40.0))*0.05, sway=sin(uT*(0.5+r2*0.7)+r3*40.0)*0.012, fe=mix(uFar.x+4.0,uFar.y,fract(r*17.9+0.31))+reach(abs(dot(l0,n))), far=1.0-smoothstep(fe-1.2,fe,d), kk=step(1.6,d), el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2);
   /* (far: at the end of their reach they leave one by one, each whole: squashed all together they were a band of dashes) */
-  vQ=vec2(position.x*W,position.y*H-dn); vec3 uv3=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el));
+  vTri=position.xy; vQ=vec2(position.x*W,position.y*H-dn); vec3 uv3=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el));
   vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(vQ.x+sway)+uv3*(chin+vQ.y+bob))*(far*kk); if(far*kk<0.02) p=vec3(aP.x,-500.0,aP.z);
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
   float u=mix(position.x+0.5,0.5-position.x,flip); vUv=(o0+vec2(0.5)+vec2(u,1.0-position.y)*(wh-1.0))/vec2(1024.0,864.0);
   vec3 lt=(aD.z*${COOL}+aD.w*${WARM})*(0.74+0.46*r4)*uGainC; cS=SH[(k>>14)&31]*lt*(0.75+0.5*r2); cH=HD[(k>>7)&15]*lt; cP=PT[(k>>11)&7]*lt; cK=SK[(k>>4)&7]*lt*(0.85+0.25*r3);
   vF=vec2(mix(0.5,0.24,smoothstep(12.0,70.0,d)),back);
+  vFl=step(fract(uT*0.04+r3*23.0),0.0055)*step(fract(r*3.7+0.3),0.05*uFlash)*step(0.5,far*kk);   /* (a phone's flash: now and then, somewhere in the picture; at the flag all round) */
   #include <fog_vertex>
 }`,
-    fragmentShader:`uniform sampler2D map; uniform float uBlur; uniform float uMs; uniform float uFogK; varying vec2 vUv; varying vec2 vQ; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
+    fragmentShader:`uniform sampler2D map; uniform float uBlur; uniform float uMs; uniform float uFogK; flat varying float vFl; varying vec2 vUv; varying vec2 vQ; varying vec2 vTri; flat varying vec3 cS; flat varying vec3 cH; flat varying vec3 cP; flat varying vec3 cK; flat varying vec2 vF;
 #include <common>
 #include <fog_pars_fragment>
-void main(){ vec4 t=texture2D(map,vUv,uBlur*0.8); float a=t.a;
-  if(uMs>0.5){ a=clamp((a-vF.x)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03) discard; } else { if(a<vF.x) discard; a=1.0; }
+void main(){ if(abs(vTri.x)>0.5||vTri.y>1.0) discard; vec4 t=texture2D(map,vUv,uBlur*0.8); float a=t.a, fl=vFl*(1.0-smoothstep(0.3,1.0,length(vQ-vec2(0.13,0.20))/0.075));
+  if(uMs>0.5){ a=clamp((a-vF.x)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vF.x&&fl<0.05) discard; a=1.0; }
   float hd=smoothstep(-0.03,0.01,vQ.y)*(1.0-smoothstep(0.13,0.155,abs(vQ.x)));   /* above the chin: hair or a cap; the raised sleeves beside it keep the shirt */
   vec3 c=(t.r*mix(cS,cH,hd)+t.g*cP+t.b*cK)/max(t.a,0.02);
   c*=mix(0.30,1.0,smoothstep(-0.74,-0.10,vQ.y))*(1.0-0.45*vF.y);   /* (between the rows it is dark; from behind they have the light in front of them) */
+  c=mix(c,vec3(4.0,3.7,2.9),clamp(fl,0.0,1.0)); a=max(a,clamp(fl,0.0,1.0));
   gl_FragColor=vec4(c,a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -179,7 +183,7 @@ void main(){
   vec4 acc=vec4(0.0); float ln=max(length(E.xz),0.01), rc=reach(abs(go)/ln), bk=dir<0.0?1.0:0.0, show=vRow.w>0.5?smoothstep(uFar.x+rc,mix(uFar.x,uFar.y,0.6)+rc,D):1.0;   /* (the lower tier: near the lens the people are cards) */
   if(show>0.003){
     /* sq: seen from the side a row's picture is as narrow as the row looks, but people are not: every group of ten seats shows fewer of them, each as wide as he is (they were thin strokes in the corners of the bowl) */
-    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-0.40)+uBlur, i0=floor(2.15/kap-d0);
+    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-1.15)+uBlur, i0=floor(2.15/kap-d0);
     /* from below the line of sight clears ten or more rows: it starts at the first row whose HEADS reach it (sitting 1.36 m, on their feet 1.95 m), not at the knees of the nearest five; and never in front of the first row */
     if(i0>5.0) i0=max(5.0,floor(mix(1.36,1.95,smoothstep(0.12,0.55,vEx))/kap-d0)); int m0=int(clamp(min(i0,dir>0.0?r0:rows-1.0-r0),-1.0,48.0)), m1=max(0,m0-5);
     for(int i=m0;i>=m1;i--){ float q=d0+float(i), h=q*kap, r=r0-dir*float(i); if(r<-0.5||r>rows-0.5) continue;
