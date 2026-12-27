@@ -1039,8 +1039,7 @@ function create0(host,hooks){
       }
       /* E4: the setback is a plan that rides the floor and the cap a few millimetres either way every frame (a 2-frame sawtooth: 10-15 m/s^2 of along-track acceleration that no rider has). The picture draws it through a
          dead-zone low-pass: the smoothed value (0.1 s), never more than 1.5 cm from the plan's own. The plan, the order and the times are the plan's; the draw is 1.5 cm at most from it */
-      let sbD=sb; if(FC.on&&live&&dtP>0&&!r.rem&&!r.boot&&!r.air&&r.sbL!=null){ r.sbL+=(sb-r.sbL)*Math.min(1,dtP/0.1); sbD=sb-clamp(sb-r.sbL,-0.015,0.015); } else r.sbL=sb;
-      let D=r.Dl-sbD; const fw=live||still?lineW(r):0; if(fw>0) D+=(sbD-(sbD>0?Math.min(sbD,r.nF||0):0))*fw;
+      let D=r.Dl-sb; const fw=live||still?lineW(r):0; if(fw>0) D+=(sb-(sb>0?Math.min(sb,r.nF||0):0))*fw;
       if((live||still)&&D<r.D){ D=r.D; if(!(fw>0)) sb=r.Dl-D; }   /* never backwards */
       r.sb=sb;
       r.Dp=(r.init||r.rem)?r.D:D; r.D=D;
