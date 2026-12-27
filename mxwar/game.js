@@ -2296,7 +2296,7 @@ async function playBeat(ev){
   drawTower(); chips(); syncControls();
   if(rev&&!stale()) await bBoard(rev,ev,stale);
   if(done){
-    ui.lastDone=done; try{ if(MX.Show&&MX.Show.prepare) MX.Show.prepare(G); }catch(x){}   /* number 14: the scan for the highlights runs while the riders come in */
+    ui.lastDone=done; try{ if(MX.Show&&MX.Show.prepare) MX.Show.prepare(G); if(MX.ShowUI&&MX.ShowUI.warm) MX.ShowUI.warm(G,race3D()?V3:null); }catch(x){}   /* number 14: the scan for the highlights runs while the riders come in */
     var lastIn=0; rc.tm.r.forEach(function(R){ var t=R.fin?R.fin.t:R.dnf?R.dnf.t:0; if(t>lastIn) lastIn=t; });
     for(var i=0;i<2400;i++){ if(my!==gen) return; if(skipQ) break; var T=track(); if(!T) break; var c=T.tick?T.tick():T.clock(); if(c>=lastIn+600) break; await sleep(Math.min(250,Math.max(30,lastIn+600-c))); }
     if(my!==gen) return;

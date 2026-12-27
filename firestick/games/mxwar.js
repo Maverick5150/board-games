@@ -2419,7 +2419,7 @@
           await banner("Checkered flag", nm(w) + " wins", dl(1500), "is-flag", A.flag());
           return;
         }
-        case "raceDone": { ui.lastDone = e; try { if (MX.Show && MX.Show.prepare) MX.Show.prepare(G); } catch (x) { }   /* number 14: the scan for the highlights runs while the riders come in */ var rl = null; try { rl = BR && BR.react(G, e); } catch (x) { } logLine(rl ? rl + " (" + e.label + ")" : (G.riders[e.order[0]] || {}).name + " wins " + e.label + "."); return; }
+        case "raceDone": { ui.lastDone = e; try { if (MX.Show && MX.Show.prepare) MX.Show.prepare(G); if (MX.ShowUI && MX.ShowUI.warm) MX.ShowUI.warm(G, rv.view ? rv.view() : null); } catch (x) { }   /* number 14: the scan for the highlights runs while the riders come in */ var rl = null; try { rl = BR && BR.react(G, e); } catch (x) { } logLine(rl ? rl + " (" + e.label + ")" : (G.riders[e.order[0]] || {}).name + " wins " + e.label + "."); return; }
         case "roundDone": ui.pendRound = e; return;
         case "seasonOver": ui.pendSeason = e; return;
       }
