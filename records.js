@@ -108,7 +108,7 @@ function clean(e) {
   var pl = [], named = false, i, p, name, cpu, place, sc, o;
   for (i = 0; i < src.length; i++) {
     p = src[i]; if (!p || typeof p !== "object") return null;
-    cpu = !!p.cpu; name = str(p.name, 24);
+    cpu = !!p.cpu; name = str(p.name, 60);
     place = Math.floor(+p.place); if (!(place >= 1) || place > 99) return null;
     if (!name) name = cpu ? "Computer" : "Player " + (i + 1); else if (!cpu) named = true;
     o = { name: name, cpu: cpu, place: place };
@@ -271,12 +271,12 @@ var CSS = [
 ".rcv__body.is-focus,.rcv__body:focus-visible{box-shadow:inset 0 0 0 .1875rem var(--gold-200,#e7ca90)}",
 ".rcv__strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.25rem 0 .6rem}",
 ".rcv__stat{min-width:0;padding:.5rem .65rem;border-radius:var(--r-md,.875rem);background:var(--ink-3,#151930);box-shadow:inset 0 0 0 1px var(--line-1,rgba(232,226,255,.08))}",
-".rcv__stat b{display:block;font:400 var(--fs-xl,1.25rem)/1.15 var(--font-display,Georgia,serif);color:var(--gold-100,#f4e3b8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".rcv__stat b{display:block;font:400 var(--fs-xl,1.25rem)/1.15 var(--font-display,Georgia,serif);color:var(--gold-100,#f4e3b8);overflow-wrap:anywhere}",
 ".rcv__stat span{display:block;font:var(--fw-ui,600) var(--fs-micro,.75rem)/1.25 var(--font-ui,system-ui,sans-serif);color:var(--text-3,#aaa4bf)}",
 ".rcv__tbl{width:100%;border-collapse:separate;border-spacing:0 .2rem;table-layout:fixed;font-variant-numeric:tabular-nums;margin:0 0 .5rem}",
 ".rcv__tbl th,.rcv__tbl td{padding:.35rem .25rem;text-align:center;font:var(--fw-ui,600) var(--fs-sm,.875rem)/1.2 var(--font-ui,system-ui,sans-serif);color:var(--text-1,#f6f1e7);background:var(--ink-3,#151930)}",
 ".rcv__tbl thead th{background:none;font:var(--fw-caps,800) var(--fs-micro,.75rem)/1.2 var(--font-ui,system-ui,sans-serif);letter-spacing:.03em;text-transform:uppercase;color:var(--text-3,#aaa4bf)}",
-".rcv__tbl tbody th{text-align:left;padding-left:.6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".rcv__tbl tbody th{text-align:left;padding-left:.6rem;overflow-wrap:anywhere;white-space:normal;line-height:1.15}",
 ".rcv__tbl tbody th+td{}.rcv__tbl tbody tr>:first-child{border-radius:var(--r-sm,.625rem) 0 0 var(--r-sm,.625rem)}.rcv__tbl tbody tr>:last-child{border-radius:0 var(--r-sm,.625rem) var(--r-sm,.625rem) 0}",
 ".rcv__tbl col.c0{width:35%}",
 ".rcv__w{color:var(--ok-text,#4fd69c)!important;font-weight:800;font-size:1.12em}.rcv__lo{color:var(--danger-text,#ff8a98)!important;font-weight:800;font-size:1.12em}",
