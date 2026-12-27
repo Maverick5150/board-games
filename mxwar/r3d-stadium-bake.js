@@ -97,7 +97,7 @@ export function suiteTex(lo){
 let SHEET=null;
 export function glowBake(){
   if(SHEET) return SHEET;
-  const S=256, N=6, c=canvas(S*N,S), x=c.getContext("2d"), id=x.createImageData(S*N,S), d=id.data, R=rngf(4049);
+  const S=256, N=7, c=canvas(S*N,S), x=c.getContext("2d"), id=x.createImageData(S*N,S), d=id.data, R=rngf(4049);
   const put=(tile,i,j,a)=>{ const p=(j*S*N+tile*S+i)*4; d[p]=255; d[p+1]=255; d[p+2]=255; d[p+3]=Math.max(0,Math.min(255,Math.round(a*255))); };
   /* a value noise for the smoke (tiles round its own 256 px) */
   const G=32, gv=new Float32Array(G*G); for(let k=0;k<G*G;k++) gv[k]=R();
@@ -119,6 +119,9 @@ export function glowBake(){
     put(4,i,j,r>=1?0:Math.pow(1-r*r,1.5));
     /* 5: the step lights: twelve small dots up the middle column (8 px wide, soft across), none at the ends */
     { const dx=i+0.5-S/2; let s=0; if(Math.abs(dx)<4.5) for(let k=0;k<12;k++){ const dv=(v-(k+0.5)/12)*S; s=Math.max(s,Math.exp(-dv*dv/(2*2.4*2.4))); } put(5,i,j,s*Math.exp(-dx*dx/4)); }
+    /* 6: the halo of a bank in the haze (package 11, review 5): one smooth slope from the middle to the edge, no core. The TV's film curve is applied to every sprite on its own
+       and presses faint light down (about as its 1.55th power), so the slope is flatter here than the halo is to be seen: through the curve it reads as a glow 10 times the bank */
+    put(6,i,j,r>=1?0:Math.pow(1-r,1.7)*(1-sstep(0.9,1,r)));
   }
   x.putImageData(id,0,0);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.userData.tiles=N; t.userData.lin=true; SHEET=t; return t;
