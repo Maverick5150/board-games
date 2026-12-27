@@ -15,6 +15,7 @@ const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,vnoise,pfbm,canvas,tex,normalTex,rngf,merge,clear,getAniso} from "./r3d-util.js";
 import {marksTile,crumbTile,MARKS_M,CRUMB_M} from "./r3d-dirt-tiles.js";
 import {buildRelief,buildStartFine} from "./r3d-dirt-relief.js";
+import {wantSoil,soilKinds,hasHi,LOOSE_M,PACKED_M} from "./r3d-dirt-soil.js";
 import {createBlocks,shoulderOf} from "./r3d-props.js";
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course;
@@ -98,8 +99,24 @@ export function* soilTilesSteps(){
   yield "soil:marks";   /* [live] */
   if(TILES) return TILES; const K=crumbTile(W), an=Math.max(4,Math.min(getAniso(),8));   /* (seen at a grazing angle from every camera: four samples also on the TV; the reads this shader saves pay for it) */
   yield "soil:crumb";   /* [live] */
-  return TILES||(TILES={M:dataTex(M,W,W,true,an),C:dataTex(K,W,W,true,an),W:W});
+  if(TILES) return TILES; TILES={M:dataTex(M,W,W,true,an),C:dataTex(K,W,W,true,an),W:W,Lm:MARKS_M,Lc:CRUMB_M,cbs:[]};   /* (the code-painted tiles stand in until the studio's tiles (r3d-dirt-soil.js) are decoded: the default pair is swapped in place) */
+  swapIn(TILES,"tilled","line",false); return TILES;
 }
+/* THE STUDIO'S TILES (number 30 E): a record per (loose kind, packed kind, tier): two textures that start as the painted stand-ins and are swapped, when the webp files are decoded, for the real soil
+   (same texture objects, so every material that holds them follows; each material registers a callback for the tile sizes). The 1024 files are for the tiers above the TV. */
+const KT={};
+function swapTex(t,data,W){ t.image={data:data,width:W,height:W}; if(t.dispose) t.dispose(); t.needsUpdate=true; }
+function swapIn(o,kn,kp,hi){
+  wantSoil(kn,hi&&hasHi(kn)?1024:512,(tile,W)=>{ swapTex(o.C,tile,W); o.Lc=LOOSE_M; if(o===TILES) o.W=W>512?o.W:W; o.cbs.forEach(f=>f()); });
+  wantSoil(kp,hi&&hasHi(kp)?1024:512,(tile,W)=>{ swapTex(o.M,tile,W); o.Lm=[PACKED_M,PACKED_M]; o.cbs.forEach(f=>f()); });
+}
+export function kindTiles(look,tier){
+  const k=soilKinds(look), hi=tier==="hi", key=k[0]+"|"+k[1]+(hi?"|h":""); if(KT[key]) return KT[key];
+  const F=soilTiles(); if(!hi&&k[0]==="tilled"&&k[1]==="line"){ KT[key]=F; return F; }
+  const an=Math.max(4,Math.min(getAniso(),8)), o={M:dataTex(F.M.image.data,F.W,F.W,true,an),C:dataTex(F.C.image.data,F.W,F.W,true,an),W:F.W,Lm:MARKS_M,Lc:CRUMB_M,cbs:[]};
+  KT[key]=o; swapIn(o,k[0],k[1],hi); return o;
+}
+['tilled','line','loam','clay','sand','clayline','sandline'].forEach(k=>{ try{ wantSoil(k,512); }catch(e){} });   /* (all seven at once, 0.4 MB: the page keeps them) */
 /* [live] the soil tiles a world of quality q needs, in steps (race3d.js V.prepareWorld warms them before the world) */
 export function* soilWarmSteps(q){ yield* soilTilesSteps(); }
 
@@ -145,13 +162,15 @@ float mxG=max(mxLg.x,mxLg.y), mxGe=dot(sign(mxLd)*mxLg*(1.0-mxLg)*4.0,vec2(1.0))
 float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.75*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
 #else
 float mxWr=clamp(uWear.x*vTraf,0.0,1.0);
-float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
+float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+(mxC.r-0.5)*1.1+(mxC.a-0.9)*1.0;   /* (number 30 E: the loose tile's own height (its cavity) lifts the clods out of the packed line) */
 #endif
 float mxSl=vDir.z*8.0, mxBr=smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+vTm.x*0.07))+sin(vTm.x*0.19-mxSl*0.9)), mxTw=uTile.w*mix(0.62,1.0,mxBr);   /* (the tracks are not equally fresh everywhere: no even wood grain) */
 float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*mxTw;
-float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxC.r*2.0,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK);
+float mxCl=mxC.r*2.0; mxCl*=mix(1.0,sqrt(mxCl),0.75);
+float mxMc=sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)), mxMd=sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11));   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
+float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK); mxLu*=1.0+0.12*mxMd*(1.0-mxPk*0.5);
 float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
-float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22,0.0,1.0);
+float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*mxMc,0.0,1.0);
 #ifdef MX_START
 mxLu=mix(mxLu,1.0,0.35*(1.0-mxK))*(1.0+0.20*mxBl)*(1.0-0.50*mxG); mxWet=clamp(mxWet+0.35*mxG-0.12*mxBl,0.0,1.0);
 #endif
@@ -197,6 +216,7 @@ function dirtMaterial(tier,tiles,look,start){
   const k2=KEY2(); if(!night) k2.w=0;
   const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look))},uKey2:{value:k2},
     uTun:{value:new THREE.Vector4(1.0,0.85,1.0,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
+  const syncT=()=>{ U.uTile.value.x=1/tiles.Lm[0]; U.uTile.value.y=8/tiles.Lm[1]; U.uTile.value.z=1/tiles.Lc; }; if(tiles.cbs){ tiles.cbs.push(syncT); syncT(); }
   m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,U);
@@ -522,7 +542,7 @@ function tierOf(q){ return q&&q.dirtTier?q.dirtTier:(q&&q.lo?"lo":"hi"); }
 function sheenOf(look){ return look&&(look.night||String(look.around||"").indexOf("stadium")===0)?0xffe9d2:0xdfeaff; }
 /* the material the track is drawn with -> {mat, dirt (a colour texture for the old callers)} */
 export function trackMaterial(look,q){
-  const tier=tierOf(q), t0=RT(), tiles=soilTiles(), mat=dirtMaterial(tier,tiles,look);
+  const tier=tierOf(q), t0=RT(), tiles=kindTiles(look,tier), mat=dirtMaterial(tier,tiles,look);
   mat.userData.tier=tier; mat.userData.tiles=tiles;
   return {mat:mat,dirt:tiles.C};
 }
@@ -531,7 +551,7 @@ export function trackMaterial(look,q){
 /* [live] addTrack in STEPS (see trackMeshSteps): addTrack() runs every step at once, exactly as before */
 export function addTrack(C,look,q,root,mat){ const it=addTrackSteps(C,look,q,root,mat); let r=it.next(); while(!r.done) r=it.next(); return r.value; }
 export function* addTrackSteps(C,look,q,root,mat){
-  const tb=RT(), tier=mat.userData.tier||tierOf(q), tiles=mat.userData.tiles||soilTiles();
+  const tb=RT(), tier=mat.userData.tier||tierOf(q), tiles=mat.userData.tiles||kindTiles(look,tier);
   const T=yield* trackMeshSteps(C,look,q,mat,tier,tiles); root.add(T.root);
   yield "track:start";   /* [live] */
   const sm=dirtMaterial(tier,tiles,look,true), st=startMesh(C,look,q,sm);
