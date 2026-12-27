@@ -48,7 +48,7 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
   if((j>0.5&&j<6.5)||j>10.5){ p.xz=cr2(p.xz,iT.y); n.xz=cr2(n.xz,iT.y); p.xy=vec2(0.0,0.95)+cr2(p.xy-vec2(0.0,0.95),-iT.x); n.xy=cr2(n.xy,-iT.x); }
   p.xz=cr2(p.xz,iP.w); n.xz=cr2(n.xz,iP.w); cwP=on?p+iP.xyz:vec3(0.0,-900.0,0.0); cwN=n; }
 `;
-function crewMat(U){ const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,transparent:true});
+function crewMat(U){ const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,transparent:true,forceSinglePass:true});
   m.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT;
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+VS_PARS)
       .replace("#include <color_vertex>","#include <color_vertex>\n{ float z=floor(aJ.y+0.5), ix=floor(fract(iC.w)*100.0+0.5), tr=mod(floor(iC.w),2.0); if(z==1.0) vColor=iC.rgb; else if(z==13.0) vColor=vec3(0.02,0.015,0.01); else if(z==2.0){ float q=mod(ix,4.0); vColor=tr<0.5?(q<0.5?vec3(0.016,0.018,0.026):q<1.5?vec3(0.02,0.03,0.07):q<2.5?vec3(0.05,0.05,0.055):vec3(0.035,0.045,0.025)):(q<1.5?vec3(0.19,0.16,0.11):q<2.5?vec3(0.04,0.08,0.20):vec3(0.12,0.12,0.12)); } else if(z==5.0) vColor=iC.w<0.5?vec3(0.62,0.64,0.62):iC.rgb*0.55;\nelse if(z==4.0){ float q=mod(ix,5.0); vColor=q<0.5?vec3(0.62,0.36,0.24):q<1.5?vec3(0.49,0.24,0.12):q<2.5?vec3(0.33,0.17,0.08):q<3.5?vec3(0.15,0.075,0.04):vec3(0.72,0.45,0.34); }\n    else if(z==9.0){ float q=mod(floor(ix/5.0),9.0); vColor=q<0.5?iC.rgb:q<1.5?vec3(0.02):q<2.5?vec3(0.03,0.018,0.01):q<3.5?vec3(0.35,0.22,0.08):q<4.5?vec3(0.45):q<5.5?vec3(0.62):q<6.5?vec3(0.02,0.03,0.09):q<7.5?vec3(0.4,0.03,0.03):vec3(0.08,0.045,0.02); }\n    else if(z==10.0||z==12.0) vColor=vec3(0.16,0.16,0.17); else if(z==7.0&&floor(iQ.w+0.5)>11.5) vColor=vec3(0.30,0.20,0.10); }")
@@ -71,7 +71,7 @@ function posts(C,look,q,ground,avoid,exit){
   const J=C.feats.filter(f=>f.k==="jump"||f.k==="step"||f.k==="rhythm").sort((a,b)=>(b.big?1:0)-(a.big?1:0)||(b.h||0)-(a.h||0)); let np=0; for(const f of J){ if(np>=(outd?5:4)) break; for(const ds of [f.to-2,f.to+4,(f.from+f.to)/2]){ const p=place(ds,[2.0,2.6,1.6],1.4); if(p){ add("photo",p.x,p.z,p.th,{s:p.s,sd:p.sd}); np++; break; } } }
 
   /* (2026-12-27) PEOPLE IN TWOS AND THREES: the track crew with rakes and shovels, security with folded arms, medics, photographers side by side: one stands where there is room beside the lane, the others a step along it */
-  { const kinds=outd?["crew3","photo2","sec2","med2","crew2","photo2","crew3","sec2","med2","photo2","crew2","crew3"]:["crew3","photo2","sec2","med2","crew2","photo2"], ng=kinds.length, TOOL=[12,13,0,12,13]; let ti=0;
+  { const kinds=outd?["crew3","photo2","sec2","med2","crew2","photo2","crew3","sec2","med2"]:["crew3","photo2","sec2","med2","crew2","photo2"], ng=kinds.length, TOOL=[12,13,0,12,13]; let ti=0;
     for(let i=0;i<ng;i++){ const kd=kinds[i], n=+kd.slice(-1), base=kd.slice(0,-1); let p0=null;
       for(let q2=0;q2<10&&!p0;q2++){ const s=L*((i+0.62)/ng)+q2*5.5; p0=place(s,base==="photo"?[2.2,2.8]:[1.9,2.5,3.2],1.5,null,4.5); }
       if(!p0) continue; const sd=p0.sd, dl=base==="crew"?1.5:1.05;
