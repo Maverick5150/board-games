@@ -304,6 +304,12 @@ function talk(G,m,voice,o,ctx){
     if(f.clip){ ans.ev=f.clip; ans.beat=f.key; ans.cap=captionOf(G,m,f.c); }
     ans.beat=f.key; steps.push(ans); ms+=ans.ms; kept.push(f); }
   if(!steps.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
+  /* she listens too: once in a talk, before her next question, a word or two that fits what he just said (only words that are recorded; a sad story never gets a glad one) */
+  if(ctx.lady){ for(var ri=1;ri<steps.length;ri++){ var sa=steps[ri-1], sq=steps[ri]; if(sa.who.charAt(0)!=="V"||sq.who.charAt(0)==="V"||sa.ms<4500||(hashS(seed+"|rx"+ri)&1)) continue;
+    var k0=String((sa.ks&&sa.ks[0])||sa.beat||""), md=/^(fall|dnf|s_bad|back|passed|l_lost|l_held)/.test(k0)?2:/^(win|took_lead|c_win|p2|pass$|l_pass|climb|s_hole)/.test(k0)?1:0;
+    var set=LADYR.filter(function(t){ var sad=/tough|sorry|blame/i.test(t), glad=/great|earned|incredible|Wow/i.test(t); return md===2?!glad:md===1?!sad:!sad&&!glad; });
+    var rb=null; set.forEach(function(t){ if(!okHas(o&&o.has,"L",t)) return; var h=hashS(seed+"|"+t), age=ageQ(t); if(!rb||age>rb.age||(age===rb.age&&h<rb.h)) rb={t:t,h:h,age:age}; });
+    if(rb){ var rs={ who:"L", text:rb.t, units:[rb.t], key:"react", ev:null, ms:estMs("L",rb.t) }; if(KEPT){ (KEPT.asked||(KEPT.asked={}))[rb.t]=1; } steps.splice(ri,0,rs); ms+=rs.ms; } break; } }
   /* his last word about THIS race, on the end of his last answer; then the host's closing words */
   var lastA=null; for(i=steps.length-1;i>=0;i--) if(steps[i].who.charAt(0)==="V"){ lastA=steps[i]; break; }
   if(lastA&&lastA.units.length<3){ var cw=pickSent(ctx,voice,win?"c_win":"c_race",2,seed+"|cw"); if(cw&&ms+estMs(lastA.who,strip(cw))<=LIM){ useSent(ctx,cw); lastA.units.push(cw); lastA.ks.push(win?"c_win":"c_race"); lastA.text+=" "+strip(cw); lastA.ms=estMs(lastA.who,lastA.text); ms+=estMs(lastA.who,strip(cw)); } }
