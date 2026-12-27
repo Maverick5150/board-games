@@ -377,7 +377,7 @@ diffuseColor.rgb*=uGk.x*clamp(mxLu,0.06,3.4)*(1.0+0.10*uWetK.x)*   /* (outdoors 
 ; }   /* (a pale venue palette is pulled down, a dark one up: the ground sits where his pictures do, middle 0.24 - 0.32. Difference 1: by the palette's own brightness, not the pixel's: read per pixel it squeezed every crumb's light and dark to the power 0.6) */   /* (the dirt on his pictures is a warm, saturated brown, 1 : 0.76 : 0.63, not grey) */
 #ifdef MX_START
 { vec3 gS=vec3(0.098,0.096,0.095)*(0.70+0.60*mxC.r);
-#ifdef MX_CLOD
+#ifdef MX_STAD
   gS*=vPool*0.80;
 #endif
   diffuseColor.rgb=mix(diffuseColor.rgb,gS*mix(0.30,1.0,clamp(mxGt/max(mxGs,1e-3),0.0,1.0)),mxGs); }   /* (galvanised steel, dull; its sides in the shade) */
