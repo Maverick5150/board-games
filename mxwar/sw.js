@@ -72,7 +72,7 @@ const keep = (name, req, res) => { if (res && res.status === 200) { const c = re
 async function audio(req) {
   const url = req.url, c = await caches.open(AUDIO);
   // number 28: the booth's index.json is the one file of audio/booth/ that changes (the packs carry a content hash in their names): network first, the cached copy when offline
-  if (/\/audio\/booth\/index\.json$/.test(new URL(url).pathname)) {
+  if (/\/audio\/booth\/(index\.json|names\.json|n\/[^\/]+\.json)$/.test(new URL(url).pathname)) {   // names.json and the name shards n/<ab>.json keep their names when they change too (they were cache-first for ever: a new name never arrived)
     try { const res = await fetch(new Request(url, { cache: "no-cache" })); if (res.status === 200) { const old = await c.match(url), now = res.clone(); try { await c.put(url, res.clone()); } catch (x) { } boothPrune(c, old, now); } return res; }
     catch (x) { const hit = await c.match(url); if (hit) return hit; throw x; }
   }
