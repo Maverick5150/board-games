@@ -17,6 +17,7 @@ const THREE=THREE_NS;
 import {MX_MASK,LENS,clamp,sstep,setKitTier,pbrFromPhong} from "./r3d-util.js";
 import {makeEnvironment,captureEnvironment} from "./r3d-lead-env.js";
 import {createPost,postSupported} from "./r3d-lead-post.js";
+import {createPhonePost} from "./r3d-phone-post.js";   /* (number 33: the phone's own finish for HIGH / ULTRA when flags.phone: r3d-phone-post.js) */
 import {createShade} from "./r3d-shade.js";
 import {moodOf} from "./r3d-mood.js";
 import * as KEY from "./r3d-key.js";
@@ -135,6 +136,7 @@ export function createLook(renderer,opts){
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
     KEY.apply(L,keyPlan,full);   /* (the key's make-up over the flat ground's own light: r3d-key.js) */
     renderer.toneMappingExposure=venueExp*e;
+    { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u) u.uK.value=Math.pow(Math.max(0.5,e),-0.55); }   /* (sky team: a tier whose exposure lifts the lit world to the TV's sunlight lifts the sky with it: the sky is brought back to what the TV shows, measured: the post chain's own grade takes the rest) */
   }
   /* ---- tiers and flags ---- */
   /* the tier nobody asked for: Reduce effects, a weak GPU or ANY TV (the Fire TV Stick model is not measured yet: design for the weakest) = no post chain at all (low / stick); a touch phone = the
@@ -161,10 +163,11 @@ export function createLook(renderer,opts){
        Stick is measured; the perf engineer's 4x MSAA canvas is the TV tier's anti-aliasing) */
     const wantTvaa=!wantPost&&(!!F.tvaa||F.tvGlow>0)&&!LO&&canvasAA()===false&&!!renderer.capabilities.isWebGL2;
     if(wantPost||wantTvaa){
-      if(!post){ post=createPost(renderer,{}); }
+      const wantPhone=!!F.phone&&wantPost&&!wantTvaa; if(post&&!!post.phone!==wantPhone){ post.dispose(); post=null; }   /* (number 33: the phone's picture has its own chain) */
+      if(!post){ post=wantPhone?createPhonePost(renderer,{key:SUN}):createPost(renderer,{}); }
       if(wantTvaa) post.setFlags({ldr:true,tvFxaa:!!F.tvaa,tvGlow:F.tvGlow||0});
       else post.setFlags({ldr:false,bloom:F.bloom,bloomDiv:F.bloomDiv||2,dof:F.post==="full"&&F.dof,motionBlur:F.post==="full"?F.motionBlur:0,haze:F.post==="full"?F.haze:0,hazeI:F.hazeI*(venueNight?1:0.22),aa:F.aa,grade:F.grade,vignette:F.vignette,grain:F.grain,exposure:null,
-        half:!!F.half,clarity:F.post==="full"?(F.clarity||0):0,ao:F.post==="full"?(F.ao||0):0,aoDebug:!!F.aoDebug,fmt:(F.fmt==="r11"&&floatRT())?"r11":"rgba16f"});
+        half:!!F.half,clarity:F.post==="full"?(F.clarity||0):0,ao:F.post==="full"?(F.ao||0):0,aoDebug:!!F.aoDebug,fmt:(F.fmt==="r11"&&floatRT())?"r11":"rgba16f",night:venueNight});
       L.post=post; L._mine=post;
     } else if(L.post&&L.post===L._mine){ L.post=null; L._mine=null; }
     /* the stadium's glow sprites are written in HDR units: 2.5x when the chain's bloom is on (the floodlights bloom and star), 1x on the plain frame (no clipped white blobs on the TV tier) */
@@ -252,7 +255,7 @@ export function createLook(renderer,opts){
       const has=subjD!=null?subjD>0:true, d=subjD>0?subjD:cam.position.distanceTo(target)*0.62, amt=has?(1-0.5*sstep(5,16,d))*(1-sstep(18,36,d)):0, k=Math.min(1,(dt||0.016)*5);
       curDof+=(amt-curDof)*(cut?1:k); if(subjD>0) focusD+=(d-focusD)*(cut?1:Math.min(1,dt*6)); else focusD=d;
       post.setDof(F.dof?curDof:0,clamp(focusD,2.6,40));
-      if(post.setAo) post.setAo(subjD>0&&subjD<(F.aoFar||30));
+      if(post.setAo) post.setAo(subjD>0&&subjD<(F.aoFar||30)); if(post.setLens) post.setLens(subjD);   /* (number 33: the phone's chain focuses a long lens on the subject) */
       post.setMotion(cut?curVP:lastVP,cut?0:curDof);
     }
     lastVP.copy(curVP);
