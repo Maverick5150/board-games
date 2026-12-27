@@ -67,7 +67,17 @@ export function createFightProps(THREE,o){
       T.c[v*3]=r; T.c[v*3+1]=g; T.c[v*3+2]=b; }
     return T; }
   const th0=MH?{p:MH.p,n:MH.n,c:new Array(MH.p.length).fill(0),rg:MH.rg}:headT(SKIN[1],HAIR[1],false,0), tm0=helmT([0.7,0.1,0.1]), HV=th0.p.length/3, MV=tm0.p.length/3, SV=ico.attributes.position.count;
-  const NA=HV*2+MV*2, NB=SV*NSPOT, NV=NA+NB;
+  /* A CLOSED FIST (the art director 3b): a glove rolled up, 10 wide x 8.5 high x 10 deep cm: four fingers folded into the palm (one block with a flat front of four knuckles), the thumb across the first two, a wrist cuff. Local frame: origin at the wrist, +x along the fingers, +y up (the back of the hand), +z across. */
+  function fistT(){ const T=newT(), gl=rgb(0x1a1b1e), gl2=rgb(0x2c2e33), pad=rgb(0x3a3c42), skin=rgb(0x8a5a40);
+    add(T,box,0.050,0.078,0.098,0.058,0.0,0,0,gl);                                  /* the folded fingers and palm: one block (x 0.033..0.083, y 8.5 cm, z 10 cm) */
+    add(T,box,0.040,0.010,0.100,0.062,0.043,0,0,gl2);                              /* the back of the hand, a shade lighter */
+    for(let i=0;i<4;i++) add(T,sph,0.022,0.027,0.0225,0.104,0.012,-0.036+i*0.024,0,pad);   /* the four knuckles: a flat front */
+    add(T,box,0.036,0.018,0.050,0.086,-0.034,0.014,0,gl2);                         /* the thumb across the first two fingers */
+    add(T,box,0.034,0.080,0.100,-0.010,0.0,0,0,gl2);                               /* the cuff */
+    add(T,box,0.012,0.012,0.040,0.002,-0.052,0,0,skin);                            /* a strip of wrist */
+    return T; }
+  const ft0=fistT(), FV=ft0.p.length/3;
+  const NA=HV*2+MV*2+FV*4, NB=SV*NSPOT, NV=NA+NB;
   /* two buffers: the heads and helmets (lit), the blood (unlit, so it reads red whatever the light: the floodlights are dim on a face) */
   function mkBuf(n,name,mat){ const pos=new Float32Array(n*3), nor=new Float32Array(n*3), colr=new Float32Array(n*3), geo=new THREE.BufferGeometry(), aP=new THREE.BufferAttribute(pos,3), aN=new THREE.BufferAttribute(nor,3), aC=new THREE.BufferAttribute(colr,3); aP.setUsage(THREE.DynamicDrawUsage); aN.setUsage(THREE.DynamicDrawUsage); geo.setAttribute("position",aP); geo.setAttribute("normal",aN); geo.setAttribute("color",aC); geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e5);
     const mesh=new THREE.Mesh(geo,mat); mesh.name=name; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false; return {pos,nor,colr,geo,aP,aN,aC,mesh,at:0}; }
@@ -77,7 +87,7 @@ export function createFightProps(THREE,o){
   const parts=[];
   function mkPart(n,T,Bf){ const P={s:Bf.at,n:n,bp:new Float32Array(n*3),bn:new Float32Array(n*3),on:false,B:Bf}; if(T){ setBase(P,T); } Bf.at+=n; parts.push(P); return P; }
   function setBase(P,T){ for(let i=0;i<P.n*3;i++){ P.bp[i]=T.p[i]; P.bn[i]=T.n[i]; P.B.colr[P.s*3+i]=T.c[i]; } P.B.aC.needsUpdate=true; }
-  const HD=[mkPart(HV,th0,BA),mkPart(HV,th0,BA)], HM=[mkPart(MV,tm0,BA),mkPart(MV,tm0,BA)], SP=[];
+  const HD=[mkPart(HV,th0,BA),mkPart(HV,th0,BA)], HM=[mkPart(MV,tm0,BA),mkPart(MV,tm0,BA)], SP=[], FD=[]; for(let i=0;i<4;i++) FD.push(mkPart(FV,ft0,BA));
   for(let i=0;i<NSPOT;i++){ const P=mkPart(SV,null,BB); for(let v=0;v<SV;v++){ P.bp[v*3]=ico.attributes.position.array[v*3]; P.bp[v*3+1]=ico.attributes.position.array[v*3+1]; P.bp[v*3+2]=ico.attributes.position.array[v*3+2]; P.bn[v*3]=ico.attributes.normal.array[v*3]; P.bn[v*3+1]=ico.attributes.normal.array[v*3+1]; P.bn[v*3+2]=ico.attributes.normal.array[v*3+2]; } SP.push(P); }
   const BLOOD=rgb(0x7a0a0c); for(const P of SP) for(let v=0;v<SV;v++){ BB.colr[(P.s+v)*3]=BLOOD[0]; BB.colr[(P.s+v)*3+1]=BLOOD[1]; BB.colr[(P.s+v)*3+2]=BLOOD[2]; } BB.aC.needsUpdate=true;
   function hide(P){ if(P.on){ const pos=P.B.pos; for(let i=P.s*3;i<(P.s+P.n)*3;i+=3){ pos[i]=0; pos[i+1]=-1e4; pos[i+2]=0; } P.on=false; P.B.aP.needsUpdate=true; } }
@@ -88,7 +98,7 @@ export function createFightProps(THREE,o){
   /* quaternion (x y z w) from J[k..k+3] -> basis (9) */
   function basisQ(J,k,e){ const x=J[k], y=J[k+1], z=J[k+2], w=J[k+3], xx=x*x, yy=y*y, zz=z*z, xy=x*y, xz=x*z, yz=y*z, wx=w*x, wy=w*y, wz=w*z;
     e[0]=1-2*(yy+zz); e[1]=2*(xy+wz); e[2]=2*(xz-wy); e[3]=2*(xy-wz); e[4]=1-2*(xx+zz); e[5]=2*(yz+wx); e[6]=2*(xz+wy); e[7]=2*(yz-wx); e[8]=1-2*(xx+yy); return e; }
-  const E1=new Float64Array(9), E2=new Float64Array(9), EW=new Float64Array(9), HC=[new Float64Array(3),new Float64Array(3)], HE=[new Float64Array(9),new Float64Array(9)], CE=[new Float64Array(9),new Float64Array(9)], CP=[new Float64Array(3),new Float64Array(3)];
+  const FE=new Float64Array(9), E1=new Float64Array(9), E2=new Float64Array(9), EW=new Float64Array(9), HC=[new Float64Array(3),new Float64Array(3)], HE=[new Float64Array(9),new Float64Array(9)], CE=[new Float64Array(9),new Float64Array(9)], CP=[new Float64Array(3),new Float64Array(3)];
   const mv=(e,x,y,z,out)=>{ out[0]=e[0]*x+e[3]*y+e[6]*z; out[1]=e[1]*x+e[4]*y+e[7]*z; out[2]=e[2]*x+e[5]*y+e[8]*z; return out; };
   const V=new Float64Array(3), V2=new Float64Array(3), V3=new Float64Array(3);
   /* ----- the blood: the spots of this fight, made when the scene starts ----- */
@@ -152,9 +162,12 @@ export function createFightProps(THREE,o){
     for(let k=0;k<2;k++){ const m=men[k], J=m.Js, r=F.role(k), idx=k?S.b:S.a, tOff=PL.helmT[r]-0.10, isOff=T>=tOff;
       basisQ(J,10,CE[k]); mv(CE[k],0.008,0.27,0,V); CP[k][0]=J[7]+V[0]; CP[k][1]=J[8]+V[1]; CP[k][2]=J[9]+V[2];
       basisQ(J,14,HE[k]); mv(HE[k],0.010,0.212,0,V2); HC[k][0]=CP[k][0]+V2[0]; HC[k][1]=CP[k][1]+V2[1]; HC[k][2]=CP[k][2]+V2[2];
-      if(R&&R.helmOff) R.helmOff[idx]=isOff?1:0;
+      if(R&&R.helmOff) R.helmOff[idx]=isOff?(T<PL.tEnd?2:1):0;   /* (2: bare head AND no mitten: the fist of the fight is drawn in its place) */
       if(R&&R.pinHi) R.pinHi[idx]=1;
       if(isOff){ let lv=0; for(const w of PL.blows){ if(w.who===r||w.land!==1||w.t<tOff) continue; lv+=0.22*sst(w.t,w.t+1.6,T); } bruise(k,Math.min(1,lv)); put(HD[k],HE[k],HC[k][0],HC[k][1],HC[k][2]); } else hide(HD[k]); }
+    /* the fists: while a man fights bare-headed his gloves are closed rolled-up fists at the wrist */
+    for(let k=0;k<2;k++){ const J=men[k].Js, idx=k?S.b:S.a, on=R&&R.helmOff&&R.helmOff[idx]>1.5; for(let h=0;h<2;h++){ const P=FD[k*2+h]; if(!on){ hide(P); continue; } const o=21+9*h; let fx=J[o+3], fy=J[o+4], fz=J[o+5]; const fl=Math.hypot(fx,fy,fz)||1; fx/=fl; fy/=fl; fz/=fl;
+        let zx=-fz, zy=0, zz=fx; let zl=Math.hypot(zx,zz)||1; zx/=zl; zz/=zl; const yx=zy*fz-zz*fy, yy=zz*fx-zx*fz, yz=zx*fy-zy*fx; FE[0]=fx; FE[1]=fy; FE[2]=fz; FE[3]=yx; FE[4]=yy; FE[5]=yz; FE[6]=zx; FE[7]=0; FE[8]=zz; put(P,FE,J[o]-fx*0.0,J[o+1],J[o+2]); } }
     /* the helmets that are off: carried to the hand, then thrown or dropped, then lying */
     for(let n=0;n<2;n++){ const H=HL[n], h=H.h; if(!h){ continue; } const P=HM[n], tOff=PL.helmT[h.who]-0.10;
       if(T<tOff){ hide(P); continue; }

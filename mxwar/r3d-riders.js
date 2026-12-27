@@ -123,7 +123,8 @@ vec3 transformed=vec3(dot(mxR0,mxP),dot(mxR1,mxP),dot(mxR2,mxP));
  if(uHelmOff[int(clamp(aInstA.x,0.0,63.0)+0.5)]>0.5) transformed=vec3(0.0,-1.0e4,0.0);   /* (N4: a man in a fight whose helmet is off: the shell is gone from his head, r3d-fight-props.js draws his own head) */
 #endif
 #ifdef MX_FACEOFF
- if(aSkin.x>3.5&&aSkin.x<4.5&&aSkin.y>3.5&&aSkin.y<4.5&&aSkin.w<0.001&&uHelmOff[int(clamp(aInstA.x,0.0,63.0)+0.5)]>0.5) transformed=vec3(0.0,-1.0e4,0.0);   /* (N4: the body's own face plate, a loft on the head bone alone, goes with the helmet: the bare head of the fight is drawn in its place) */
+ if(aSkin.x>3.5&&aSkin.x<4.5&&aSkin.y>3.5&&aSkin.y<4.5&&aSkin.w<0.001&&uHelmOff[int(clamp(aInstA.x,0.0,63.0)+0.5)]>0.5) transformed=vec3(0.0,-1.0e4,0.0);
+ if(aSkin.w<0.001&&((aSkin.x>6.5&&aSkin.x<7.5&&aSkin.y>6.5&&aSkin.y<7.5)||(aSkin.x>9.5&&aSkin.x<10.5&&aSkin.y>9.5&&aSkin.y<10.5))&&uHelmOff[int(clamp(aInstA.x,0.0,63.0)+0.5)]>1.5) transformed=vec3(0.0,-1.0e4,0.0);   /* (N4 3b: uHelmOff 2 = a fighter: the mitten on the hand bones goes, r3d-fight-props.js draws a closed fist in its place) */   /* (N4: the body's own face plate, a loft on the head bone alone, goes with the helmet: the bare head of the fight is drawn in its place) */
 #endif
 #ifdef MX_WRINKLE
  vMxP=position; vMxK=clamp(0.25+aFx.y*1.4,0.0,1.0);
