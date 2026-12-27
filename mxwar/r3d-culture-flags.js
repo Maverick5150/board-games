@@ -71,3 +71,8 @@ export function worldFlag(x,code,r){ const x0=r[0], y0=r[1], w=r[2]-r[0], h=r[3]
     P("#f2b51c",[[0,0.14],[0.38,0.5],[0,0.86]]); P("#141416",[[0,0.22],[0.3,0.5],[0,0.78]]); break;
   default: x.restore(); return false; }
   x.restore(); return true; }
+const RNGf=a=>()=>{ a=(Math.imul(a,1664525)+1013904223)>>>0; return a/4294967296; };
+/* cloth, not a sheet of tin: the folds of a flag in the wind, soft light and dark bands across it (the fresh eyes: "flat stickers, no shading in folds") */
+export function folds(x,r,seed){ const w=r[2]-r[0], h=r[3]-r[1], q=RNGf(seed||5), f=2.6+q()*1.4, ph=q()*6.3; x.save(); x.beginPath(); x.rect(r[0],r[1],w,h); x.clip();
+  for(let i=0;i<w;i+=1){ const u=i/w, a=Math.sin((u*f+ph)*6.2832)*(0.3+0.7*u), sl=h*0.18*Math.sin(u*3+ph); x.fillStyle=a<0?"rgba(0,0,0,"+(-a*0.2).toFixed(3)+")":"rgba(255,255,255,"+(a*0.1).toFixed(3)+")"; x.beginPath(); x.moveTo(r[0]+i,r[1]); x.lineTo(r[0]+i+1.2,r[1]); x.lineTo(r[0]+i+1.2+sl,r[3]); x.lineTo(r[0]+i+sl,r[3]); x.fill(); }
+  x.restore(); }

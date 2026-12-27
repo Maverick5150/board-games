@@ -11,7 +11,7 @@
    They are on the same ONE mesh and material as the shapes above (one canvas 512 x 256, painted when the stadium is built and again for each race: fansSet(look, list, home) from r3d-home.js set()).
    The flags swing and some signs pump in the vertex shader (one time uniform set in onBeforeRender: nothing is allocated per frame). Cost: about 220 triangles, one draw call in every stadium.
    E also carries C (the course: the gate), gone (the cut window), EX (the tunnel), LV and light (the bowl's level curves and the crowd's light, so the signs are as bright as the people holding them). */
-import {stateFlag,worldFlag,HAS} from "./r3d-culture-flags.js";
+import {stateFlag,worldFlag,HAS,folds} from "./r3d-culture-flags.js";
 const PI=Math.PI, TAU=PI*2;
 const NAMES={california:"CA",colorado:"CO",pennsylvania:"PA",michigan:"MI",massachusetts:"MA",minnesota:"MN",washington:"WA","new york":"NY",maryland:"MD",indiana:"IN",tennessee:"TN",texas:"TX",arizona:"AZ",florida:"FL",utah:"UT",georgia:"GA",missouri:"MO"};
 function stOf(look){ const s=String((look&&(look.state||look.st))||"").trim(); return s.length===2?s.toUpperCase():(NAMES[s.toLowerCase()]||""); }
@@ -27,7 +27,7 @@ function paintFans(){ const x=FAN.cv.getContext("2d"), look=FAN.look||FAN.blook,
   const LORE=(typeof window!=="undefined"&&window.MXWarRiderLore)||{}, by={}; for(const k in LORE){ const r=LORE[k]; if(r&&r.name) by[r.name.toLowerCase()]=r; }
   const lands=[]; for(const r of list){ const L=by[String(r.name||"").toLowerCase()], c=L&&landOf(L.home); if(c&&lands.indexOf(c)<0) lands.push(c); }
   const S0=HAS[st]?st:"US", want=[S0,"US",lands[0]||S0,"CHK",S0,"US",lands[1]||"CHK",lands[0]||"US",S0,"US"];
-  want.forEach((c,k)=>{ const r=FL(k); if(!(HAS[c]&&stateFlag(x,c,r,yr))) worldFlag(x,c,r); });
+  want.forEach((c,k)=>{ const r=FL(k); if(!(HAS[c]&&stateFlag(x,c,r,yr))) worldFlag(x,c,r); folds(x,r,41+k*7); });
   const txt=[], seen={}, add=t=>{ if(t&&!seen[t]&&txt.length<10){ seen[t]=1; txt.push(t); } };
   for(const i of FAN.home||[]){ const r=list[i]; if(r&&!r.me) add(lastName(r.name)); }   /* (the riders at home first: their own state's crowd) */
   for(const r of list) if(r.me&&r.num!=null) add(String(r.num));   /* (the players' own numbers: never a player's typed name) */
@@ -109,7 +109,9 @@ function fans(E,ring,n,at,P,C,UV,AW){
     const yaw=(rnd()-0.5)*0.6, cn=Math.cos(yaw), sn=Math.sin(yaw), fx=-(rp.nx*cn-rp.nz*sn), fz=-(rp.nx*sn+rp.nz*cn), rx=fz, rz=-fx, ph=rnd()*TAU;   /* (F: toward the floor; R: the viewer's right) */
     if(!flag){ const r=SG(slot), big=q%3===1, wd=big?2.0:1.0+rnd()*0.2, ht=big?0.95:0.58,   /* (one in three a bed sheet held up by two) */ tl=0.12+rnd()*0.12, cy=B[1]+1.95+rnd()*0.25, ux=-fx*Math.sin(tl), uy=Math.cos(tl), uz=-fz*Math.sin(tl);
       const c=(a,b)=>[B[0]+rx*a+ux*b,cy+uy*b,B[2]+rz*a+uz*b], pump=rnd()<0.6, wl=pump?[0,0.07,0,ph]:[0,0,0,0], wr=pump?[0,0.025,0,ph]:[0,0,0,0];
-      Q(c(-wd/2,-ht/2),c(wd/2,-ht/2),c(wd/2,ht/2),c(-wd/2,ht/2),k,[r[0]/512,1-r[3]/256,r[2]/512,1-r[3]/256,r[2]/512,1-r[1]/256,r[0]/512,1-r[1]/256],[wl,wr,wr,wl]); }
+      Q(c(-wd/2,-ht/2),c(wd/2,-ht/2),c(wd/2,ht/2),c(-wd/2,ht/2),k,[r[0]/512,1-r[3]/256,r[2]/512,1-r[3]/256,r[2]/512,1-r[1]/256,r[0]/512,1-r[1]/256],[wl,wr,wr,wl]);
+      for(const [a,wa] of [[-wd/2+0.16,wl],[wd/2-0.16,wr]]){ const t0=c(a-0.04,-ht/2+0.05), t1=c(a+0.04,-ht/2+0.05), dn=(p,o)=>[p[0]+fx*0.06+rx*o,p[1]-0.52,p[2]+fz*0.06+rz*o], z0=[0,0,0,0];   /* (the arms that hold it up: the fresh eyes saw it float) */
+        Q(dn(t0,a<0?0.05:-0.05),dn(t1,a<0?0.05:-0.05),t1,t0,k*0.55,[SU,SV,SU,SV,SU,SV,SU,SV],[z0,z0,wa,wa]); } }
     else { const r=FL(slot), side=1, hy=B[1]+1.55, sl=1.75, fw=1.35, fh=0.82, amp=0.26+rnd()*0.14, ex=rx*side, ez=rz*side, sw=h=>[ex*h*amp,0,ez*h*amp,ph];
       const sx=B[0], sz=B[2], st=(h,o)=>[sx+rx*o,hy+h,sz+rz*o];   /* the stick, from the fan's hands up */
       Q(st(0,-0.025),st(0,0.025),st(sl,0.025),st(sl,-0.025),k*0.9,[SU,SV,SU,SV,SU,SV,SU,SV],[sw(0),sw(0),sw(sl),sw(sl)]);

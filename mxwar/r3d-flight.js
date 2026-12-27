@@ -88,6 +88,7 @@ export function createFlight(o){
     const path=[]; shots.forEach(s=>{ if(s.init) s.init(); for(let i=0;i<=8;i++){ s.eye(i/8,S1); path.push(S1.x,S1.y,S1.z); } if(s.clear) s.clear(path); });
     if(W.life&&W.life.list&&shots.some(s=>s.k==="kids")){ const R2=W.lane; for(let q=0;q<R2.L;q+=10){ const r=R2.at(q); path.push(r[0],W.hf(r[0],r[1])+1.4,r[1]); } }
     W.open(e,t,path);
+    { const i=shots.findIndex(s=>s.gone&&s.gone()); if(i>=0){ shots.splice(i,1); ms=0; shots.forEach(s=>{ s.t0=ms; ms+=s.dur*1000; }); } }   /* (2026-12-27: what the mark shot looks at went with what the flight takes away: no look at nothing) */
     F={W,w,shots,si:-1,ms,t:0,still,done:p&&p.done||null,e,g,cul,kind:camp?"camp":"over",site:W.site,n:0,pick:n,hid:false,cap:"",base:null,date:p&&p.date||""}; if(W.life) W.life.tick(W.uT.value);
     return {ms:Math.round(ms),kind:F.kind,site:F.site,still,shots:shots.map(s=>s.k)}; }
 
