@@ -647,7 +647,8 @@ function create0(host,hooks){
      the pits, the laps, the yellow flag, the finish, the passes */
   function liveStep(dt){
     const tm=LIVE.G.tm, W=LIVE.walk; if(!tm||!W) return;
-    const gct=+LIVE.clock()||0, ct=Math.max(0,SHOW&&SHOW.on?SHOW.ct:gct), jump=!!LIVE.force||LIVE.ct>=0&&Math.abs(ct-LIVE.ct)>1500; LIVE.force=false;   /* (number 14: in a clip the clip's clock; the game's own is asked all the same) */   /* a jump of the clock (a race picked up again, reduced motion, a long pause): placed at once */
+    const gct=+LIVE.clock()||0, clipOn=!!(SHOW&&SHOW.on); let ct=Math.max(0,clipOn?SHOW.ct:gct); const jump=!!LIVE.force||LIVE.ct>=0&&Math.abs(ct-LIVE.ct)>1500; LIVE.force=false;
+    if(FC.on&&!clipOn&&!jump&&dt>0&&LIVE.ct>=0&&LIVE.fc!=null) ct=Math.max(0,ctFilter(LIVE,gct,dt)); else LIVE.raw=gct; LIVE.fc=ct;   /* (E4: the clock the riders are placed on is the game's, filtered on the even frame step) */   /* (number 14: in a clip the clip's clock; the game's own is asked all the same) */   /* a jump of the clock (a race picked up again, reduced motion, a long pause): placed at once */
     if(dt>0&&LIVE.ct>=0&&!jump) LIVE.rate+=(clamp((ct-LIVE.ct)/(dt*1000),0,12)-LIVE.rate)*Math.min(1,dt/0.4);   /* the clock's rate (race s per wall s, smoothed): 1 in the game, 0 while it waits */
     LIVE.ct=ct; T=ct/1000; const cl=!!(SHOW&&SHOW.on); if(!cl||SHOW.fin){ if(FIN&&FIN.joy&&(tm.flag==null||ct<tm.flag)) FIN.joy.watch(tm,ct); if(FIN) FIN.clock(ct); }   /* (the finish show: it knows the winner and his time about 4 s ahead) */
     let lp=-1;
@@ -655,7 +656,7 @@ function create0(host,hooks){
       const r=rs[i], Rm=tm.r[r.seat]; if(!Rm) continue; r.fT=Rm.fin?Rm.fin.t:1e15;
       let pr=W.at(r.seat,ct); const st=W.state;
       if(st==="fin"&&Rm.fin) pr+=(ct-Rm.fin.t)/(tm.p*1000/0.55);   /* past his flag he rolls on, cooling down (as the 2D track does) */
-      r.mpr=pr; r.mst=st; r.mprS=st==="run"&&tm.v===4&&MX.Beat&&MX.Beat.knotsOf?(b76on()?boxPr(Rm,tm,ct):tm.lc?startPr(Rm,tm,pr,ct):null):null;
+      r.mpr=pr; r.mst=st; r.mprS=st==="run"&&tm.v===4&&MX.Beat&&MX.Beat.knotsOf?(b76on()||FC.on?boxPr(Rm,tm,ct):tm.lc?startPr(Rm,tm,pr,ct):null):null;   /* (E4: the knots' staircase is smoothed on every course, not only outdoors: the pace was stepping at every knot of the model, 20 spikes of acceleration a second) */
       if(st==="fin"&&Rm.fin&&EXIT&&EXIT.take(i,r,Rm,ct,jump)); else if(EXIT&&st!=="fin"&&r.ex) EXIT.drop(i,r); else   /* (number 13: from his flag on he rides home, the winner when his trick is over: r3d-exit.js) */
       if(FIN&&st==="fin"&&Rm.fin) r.mprS=FIN.after(i,r,Rm,ct,tm,Rm.fin.laps);   /* (number 12: where he is DRAWN past his flag: no more 45 % of his speed gone in one frame at the line, the winner on to his trick; r.mpr, the order and everything that reads it stay the model's) */
       if(jump) r.init=false;
@@ -815,14 +816,39 @@ function create0(host,hooks){
   };
   // [/hook:live]
 
+  /* ---------------- the frame clock (E4, 2026-12-27: "I want to be mesmerized as they're riding") ----------------
+     What the picture shows must move by an EVEN step per drawn frame. Two things made it uneven: (1) the time step of a frame was the raw gap between two callbacks, so one late callback was a long step
+     followed by a short one (a lurch and a hold: at 30 fps a bike at 25 m/s jumps 0.25 m for every 10 ms of jitter); (2) the race clock the riders are placed on (the game's wall clock, read when the frame
+     happens to run) jittered the same way. Now the step is the TYPICAL gap of the last frames (an average that ignores hitches), within 20% of it; what the real clock is ahead or behind is paid back a
+     little at a time (never more than 20% of a step per frame), and only a long hitch (over a quarter of a second) is taken in one go. The race clock the view places the riders on is the game's own
+     clock run through a filter on that even step (liveStep): never more than 80 ms behind the real one, never more than 40 ms ahead of it, and a clock that waits stops the picture at once. VIEW ONLY:
+     the model, the times and the results never see it. V._dbg.fcOn(false) turns it off for tests. */
+  const FC={on:true,n:0,e:0,debt:0,bad:0,dtR:0,rs:[0,0,0,0,0,0,0],ri:0};
+  function frameDt(raw){
+    if(!FC.on||!(raw>0)) return raw;
+    if(raw>0.25){ FC.debt=0; FC.bad=0; return raw; }   /* a long hitch (or a tab that was hidden): taken as it is */
+    if(!FC.e){ FC.e=raw; return raw; }
+    if(raw>FC.e*0.55&&raw<FC.e*1.75){ FC.e+=(raw-FC.e)*Math.max(0.04,0.4/(++FC.n+1)); FC.bad=0; } else if(++FC.bad>=6){ FC.e=raw; FC.bad=0; FC.debt=0; return raw; }   /* (a new rhythm: the quality ladder moved from 30 to 60 fps or back) */
+    const ee=FC.e; let use=clamp(ee+clamp(FC.debt*0.05,-0.2*ee,0.2*ee),ee*0.8,ee*1.2);
+    /* a frame that really was late (a missed vsync): the screen showed the old picture for whole refresh periods, so the picture moves on by whole periods, not by the jittery callback gap (a 50 ms frame is 3 periods) */
+    { const P=1/60, k=Math.round(ee/P); if(raw>ee*1.3&&k>=1&&Math.abs(ee-k*P)<0.12*k*P){ const n=Math.max(k+1,Math.round(raw/P)); use=n*P; } }
+    FC.debt=clamp(FC.debt+raw-use,-0.25,0.25); return use;
+  }
+  /* the race clock the riders are placed on: the game's clock (g, ms) run through the even step */
+  function ctFilter(q,g,dt){
+    const dR=FC.dtR>0?FC.dtR:dt; let rate=1;
+    if(q.raw!=null&&dR>0){ const x=clamp((g-q.raw)/(dR*1000),0,12); FC.rs[FC.ri=(FC.ri+1)%7]=x; const m=FC.rs.slice().sort((a,b)=>a-b)[3]; rate=m>0.8&&m<1.25?1:m; if(x<0.02) rate=0; }
+    q.raw=g; let c=q.fc+dt*1000*rate; c+=(g-c)*Math.min(1,dt*1.0); if(c>g+40) c=g+40; if(c<g-80) c=g-80; if(c<q.fc) c=Math.min(q.fc,g+40); return c;
+  }
   /* ---------------- the loop ---------------- */
   function tick(t){
     raf=0; if(!running) return;
     if(document.hidden){ running=false; return; }
     /* real time even on a slow device (frames up to half a second apart still move the race on by their real length; the physics
        sub-steps); timeScale: tests only (never in the game) */
-    const dt=Math.min(1.0,(lastT?Math.min(0.5,(t-lastT)/1000):1/60)*(V.timeScale||1)); lastT=t;
-    if(drawHold){ raf=requestAnimationFrame(tick); return; }   /* the warm hold (perf): nothing moves and nothing is drawn until the race's shaders are ready */
+    const dtRaw=lastT?Math.min(0.5,(t-lastT)/1000):1/60; lastT=t; FC.dtR=dtRaw;
+    const dt=Math.min(1.0,frameDt(dtRaw)*(V.timeScale||1));   /* (E4: the frame clock: an even step per drawn frame, see FC) */
+    if(drawHold){ FC.dtR=0; raf=requestAnimationFrame(tick); return; }   /* the warm hold (perf): nothing moves and nothing is drawn until the race's shaders are ready */
     GUARD.frame(dt);
     const c0=now();
     const off=motion()==="off";
@@ -836,7 +862,7 @@ function create0(host,hooks){
     if(rollT>=0&&(rollT+=dt)>0&&(rollT>rollMax+(FGT.on?40:0)||!EXIT||!(EXIT.left()||FGT.on))){ V.show(false); return; }   /* (number 13: everybody is out: the picture rests under the results) */
     raf=requestAnimationFrame(tick);
   }
-  function start(){ if(running||V.lost||V.disposed) return; if(document.hidden) return; running=true; lastT=0; raf=requestAnimationFrame(tick); }
+  function start(){ if(running||V.lost||V.disposed) return; if(document.hidden) return; running=true; lastT=0; FC.e=0; FC.n=0; FC.debt=0; raf=requestAnimationFrame(tick); }
   V.stop=function(){ if(SHOW) SHOW.stop("stop"); if(PRES) PRES.stop("hidden"); FLY.stop("hidden"); running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); };   /* (brief 72: a replay ends with the view: the Menu, a hidden tab, the results, a lost context) */   /* (the engines fade and go: the Menu, the results, a hidden tab) */
   V.show=function(on){ want=!!on; rollT=-1; if(on) start(); else V.stop(); };
   /* number 13: THE RESULTS ARE UP, the picture behind them goes on until the last man has left the track (sec at most), without the engines; then it rests, as it always did at once. false: nobody is on his way home (or motion is off, or the view is not running): the caller rests it */
@@ -1011,6 +1037,8 @@ function create0(host,hooks){
         } else if(live||still) sb=sb0;   /* ([hook:live] the race clock waits, or a frame of no time: nobody moves, the plan waits with him) */
         else { sb=LIVE?Math.min(SBMAX,need):need; r.sbv=0; r.vAir=null; r.vlS=null; }   /* a placement frame (the race restored, a test jump): placed at once ([hook:live] the setback cap holds here too) */
       }
+      /* E4: the setback is a plan that rides the floor and the cap a few millimetres either way every frame (a 2-frame sawtooth: 10-15 m/s^2 of along-track acceleration that no rider has). The picture draws it through a
+         dead-zone low-pass: the smoothed value (0.1 s), never more than 1.5 cm from the plan's own. The plan, the order and the times are the plan's; the draw is 1.5 cm at most from it */
       let D=r.Dl-sb; const fw=live||still?lineW(r):0; if(fw>0) D+=(sb-(sb>0?Math.min(sb,r.nF||0):0))*fw;
       if((live||still)&&D<r.D){ D=r.D; if(!(fw>0)) sb=r.Dl-D; }   /* never backwards */
       r.sb=sb;
@@ -1145,8 +1173,8 @@ function create0(host,hooks){
     if(finished&&!FGT.on&&!fgDone&&EXIT&&EXIT.on&&LIVE&&dt>0){ fgA+=dt; if(fgT0<0) fgT0=fgA; if(fgA-fgT0>60) fgDone=true; else if(fgA-fgT0>3&&(!VIEW.show||fgA-fgT0>16)){   /* (after the winner's show, or sooner if that goes on) */ let v=null; try{ const S0=lastRace&&lastRace.season?lastRace.season():null, Fm=MX.Fights; v=Fm&&S0&&Fm.on(S0)?Fm.view(S0,LIVE.G,false):null; }catch(e){ v=null; }
       if(!v) fgDone=true; else { const ia=rs.findIndex(r=>r.seat===(v.start===v.a?v.a:v.b)), ib=rs.findIndex(r=>r.seat===(v.start===v.a?v.b:v.a)), ok=k=>k>=0&&!rs[k].gone&&!rs[k].crash&&!rs[k].fx&&rs[k].pos&&EXIT.api.st(k)>=1&&EXIT.api.st(k)<=2; if(ok(ia)&&ok(ib)&&Math.hypot(rs[ia].pos.x-rs[ib].pos.x,rs[ia].pos.z-rs[ib].pos.z)<34){ fgDone=true; let h=0; for(let q=0;q<v.key.length;q++) h=(h*31+v.key.charCodeAt(q))>>>0; if(V.fightNow(ia,ib,{seed:(h%1000)/1000})) fgSay(v); } } } }   /* number 11: the fight the race's record holds (fights.js) starts once both men are rolling home */
     fgInfield(dt,racing); if(FGT.on){ FGT.frame(dt); V.fightFx(1); if(!FGT.on){ for(const r of rs) r.fx=false; V.fightFx(0); } }
-    if(!(INTV&&INTV.on)) apartPrepare(rs,racing&&!atGate?T:0,dt);
-    if(INTV&&INTV.on) intFrame(dt); else for(let i=0;i<N;i++){ const r=rs[i]; if(!r.fx&&((r.gone&&!r.crash)||!r.fr)){ hideRider(R,i); RST[i].visible=false; continue; }
+    if(!ivOn()) apartPrepare(rs,racing&&!atGate?T:0,dt);
+    if(ivOn()) intFrame(dt); else for(let i=0;i<N;i++){ const r=rs[i]; if(!r.fx&&((r.gone&&!r.crash)||!r.fr)){ hideRider(R,i); RST[i].visible=false; continue; }
       const q=FIN?FIN.time(i):1; if(q===1) rider(i,r,dt,atGate,tw); else { const d0=R.dt; R.dt=d0*q; rider(i,r,dt*q,atGate,tw); R.dt=d0; } }   /* (q: the winner's trick in slow motion, his own time only) */
     // [hook:fx]
     { const Li=leaderIdx(), Ld=Li>=0?rs[Li]:null, Me=meSeats.length?rs.find(r=>r.seat===meSeats[0]):null; FX.focus(Ld&&Ld.pos?Ld.pos:null,Me&&Me.pos?Me.pos:null); }   /* the leader and the person: where the viewer mostly looks (race state only, never the camera: the frames stay a pure function of the tick) (r3d-fx.js) */
@@ -1176,7 +1204,7 @@ function create0(host,hooks){
     if(V.camHook){ const h=V.camHook(dt,rs,T); if(h){ hkKeep=h.keep||null; cam.position.set(h.eye[0],h.eye[1],h.eye[2]); CAMS.target.set(h.target[0],h.target[1],h.target[2]); cam.lookAt(CAMS.target); if(h.fov&&Math.abs(cam.fov-h.fov)>1e-4){ cam.fov=h.fov; cam.updateProjectionMatrix(); } } }   /* the capture harness' camera (demo.js; null in the game): after the director, before the sky and the shadow box follow the lens */
     // [/hook:harness]
     if(FLY.on){ FLY.step(dt,cam,CAMS.target); if(!FLY.on) stillT=9; } else if(world.after) world.after(cam,CAMS.target,CAMS.shot,CAMS.way);   /* (brief 112, outdoors: at a cut, what stands between the lens and the track is hidden for the whole shot: r3d-outdoor.js) */
-    if(INTV&&INTV.on){ const h=INTV.camera(intShot,intU); if(h){ cam.position.set(h.eye[0],h.eye[1],h.eye[2]); CAMS.target.set(h.target[0],h.target[1],h.target[2]); cam.lookAt(CAMS.target); if(Math.abs(cam.fov-h.fov)>1e-4){ cam.fov=h.fov; cam.updateProjectionMatrix(); } hkKeep=[h.target[0],h.target[1]+0.3,h.target[2],2.5]; } }   /* number 15: the interview's own camera (r3d-interview.js) */
+    if(ivOn()){ INTV.aspect=W/Math.max(1,H); const h=INTV.camera(intShot,intU); if(h){ cam.position.set(h.eye[0],h.eye[1],h.eye[2]); CAMS.target.set(h.target[0],h.target[1],h.target[2]); cam.lookAt(CAMS.target); if(Math.abs(cam.fov-h.fov)>1e-4){ cam.fov=h.fov; cam.updateProjectionMatrix(); } hkKeep=[h.target[0],h.target[1]+0.3,h.target[2],2.5]; } }   /* number 15: the interview's own camera (r3d-interview.js) */
     /* the chase subject is spared from the riders' and bikes' near-lens fade (milestone 2 merge, the cams' request: CAMS.keep = his hip and a radius, w = 0 for nobody; r3d-util.js MX_KEEP);
        a camera the capture harness placed elsewhere spares nobody */
     MX_KEEP.value.copy(CAMS.keep); if(cam.position.distanceToSquared(keepCam)>1e-10) MX_KEEP.value.w=0;
@@ -1185,7 +1213,7 @@ function create0(host,hooks){
     if(world.crew) world.crew.frame(dt,tw,T,racing?RST:null,cam);   /* brief 93: the marshals, the starter, the photographers, the pit boards: posed for the lens as it stands now (r3d-crew.js) */
     // [hook:relod]
     { const sj=CAMS.subject(); R.force=(sj>=0&&rs[sj]&&rs[sj].crash&&rs[sj].pos&&!CAMS.replaying()&&Math.hypot(rs[sj].pos.x-cam.position.x,rs[sj].pos.z-cam.position.z)<14)?sj:-1; }   /* (brief 100: the rider the lens is on while he is down, gets up and kicks his bike: the best bike and the full model, on the Fire TV too) */
-    if(INTV&&INTV.on) R.force=INTV.i;
+    if(ivOn()) R.force=INTV.i;
     relod(R,cam); commit(R,cam,dt,H);   /* the bikes' level of detail and the riders' full model by the camera AS DRAWN, every instance buffer and the bone texture are uploaded (r3d-riders.js; brief 99: it used to run before the camera moved) */
     // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
@@ -1202,11 +1230,14 @@ function create0(host,hooks){
     if(!LOOK.flags.dof) return 0;
     const lng=!!(LOOK.post&&LOOK.post.phone)&&cam.fov<32;   /* number 33: the phone's picture: a long lens (the broadcast cameras) focuses on its rider, the background goes soft (r3d-phone-post.js) */
     if(QUAL.tier.pieces&&!lng&&!(CAMS.replaying()||FLY.on||finished||mode==='gate')) return 0;   /* number 33: the depth of field is for replays and shows, never the live chase */
-    cam.getWorldDirection(sjF); let best=0, bs=1e9; const cmin=lng?Math.cos(cam.fov*Math.PI/180*0.75):0.62;
+    cam.getWorldDirection(sjF); let best=0, bs=1e9, bf=0; const cmin=lng?Math.cos(cam.fov*Math.PI/180*0.75):0.62;
     for(let i=0;i<rs.length;i++){ const r=rs[i]; if((r.gone&&!r.crash)||!r.pos) continue;
-      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>(lng?160:34)||d<1.2) continue;
+      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+      if(lng&&d>bf&&d<600&&dx*sjF.x+dy*sjF.y+dz*sjF.z>=cmin*d) bf=d;   /* number 33: the farthest rider in the long lens' view: the phone's depth of field keeps every rider sharp */
+      if(d>(lng?160:34)||d<1.2) continue;
       const ca=(dx*sjF.x+dy*sjF.y+dz*sjF.z)/d; if(ca<cmin) continue;
       const sc=d*(1.9-ca); if(sc<bs){ bs=sc; best=d; } }
+    if(lng&&LOOK.post.setBand) LOOK.post.setBand(bf);
     return best;
   }
   /* one rider: speed, the axles (sprung masses on the wheels), the stance, the bike and body matrices */
@@ -1857,31 +1888,43 @@ function create0(host,hooks){
   let AFT=null; import("./r3d-after.js").then(m=>{ AFT=m; },()=>{}); V.story=k=>{ const r=rs.find(q=>q.seat===k), S=r&&r.crash&&r.crash.St; return S?{kind:S.kind,tA:S.tA,seg:S.seg.map(q=>+q.t0.toFixed(1)),push:S.push?[S.push.t0,S.push.t1]:null}:null; };   /* (V.story: tests) */
 
   /* ---------------- number 15: the rider interview (r3d-interview.js): one man, helmet off, in front of the race's wall; the other riders are not drawn ---------------- */
-  let INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intShot="close", intU=0, intT0=0, intLen=20, intMod=null, intOY=0.0;
-  function intFrame(dt){ const k=INTV.i; for(let i=0;i<N;i++) if(i!==k){ hideRider(R,i); RST[i].visible=false; }
-    intU=clamp((T-intT0)/intLen,0,1); const st=RST[k]; INTV.pose(st,dt,intLevel,intTalk,intTone,intAsk);
-    eul.set(INTV.roll,INTV.yaw,0,"YZX"); q.setFromEuler(eul); BW.compose(v3.set(INTV.x,INTV.y+intOY,INTV.z),q,sc1); poseRider(R,k,BW,st);   /* (number 15: the man on his own bike, engine off, helmet and goggles on: the ordinary rider and bike, posed by r3d-interview.js) */
-    INTV.late(R.bones,k*NB*12,intShot==="wide"); shadowAt(R,k*2,INTV.x,INTV.y+0.02,INTV.z,-INTV.yaw,2.1,0.9,1,0,0,LOOK.blobOp(INTV.x,INTV.y,INTV.z)); shadowAt(R,k*2+1,0,-999,0,0,0,0,0);
-    const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(INTV.x,INTV.y+0.6,INTV.z); } }
-  /* number 15 (the lead): the place is chosen by a test, once for a track: a flat floor, nothing higher than 1 m within 12 m behind him along the lens (and none at the lens), the sun on his face; the infield points of that very track are tried, the best one is taken (a jump's face or a berm behind him is a cave) */
-  let stageC=null, stageP=null;
-  function stagePick(){ if(stageC===C&&stageP) return stageP; const GO=world&&world.props&&world.props.ground, G=GO&&GO.at?(x,z)=>GO.at(x,z).y:null, o={}, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl; let best=null, L=C.L||600;
-    if(G){ for(let di=0;di<12;di++){ const D=L*di/12+4; for(const lat of [0,-6,6]){ trackXZ(D,lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.6,pz+Math.sin(a*1.571)*1.6)-y0); if(h>fl) fl=h; } if(fl>0.12) continue;
-        for(let ka=0;ka<6;ka++){ const an=ka*1.0472, cx=Math.cos(an), cz=Math.sin(an); let worst=-9, bad=false;
+  let reporterObj=null, INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intKey="", intShot="close", intU=0, intT0=0, intLen=20, intMod=null, ivTok=0;
+  const ivOn=()=>!!(INTV&&INTV.on&&!(SHOW&&SHOW.on));   /* (E3: while a clip of the race plays under his words the stage steps aside: the riders are the race's again) */
+  function ivRider(k,J,bm,bx,bz,bh,hx,hy,hz){ const st=RST[k], be=BM.elements; for(let j=0;j<16;j++) be[j]=bm[j]; st.visible=true;
+    poseRider(R,k,BM,{J:J,mud:st.mud,spinF:0,spinR:0});
+    const gb=be[13]; shadowAt(R,k*2,bx,gb,bz,bh,2.0,0.9,1,0,0,LOOK.blobOp(bx,gb,bz)); shadowAt(R,k*2+1,hx,hy,hz,bh,1.0,0.8,1,0,0,LOOK.blobOp(hx,hy,hz));
+    const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(hx,hy+0.6,hz); } }
+  function intFrame(dt){ const k=INTV.i, ex=INTV.ext; const rp=INTV.rep; for(let i=0;i<N;i++){ if(i===k||(ex[0]&&ex[0].i===i)||(ex[1]&&ex[1].i===i)) continue; hideRider(R,i); RST[i].visible=false; }   /* (E3: the reporter's forearm is a rider-model body drawn in the close shot only) */
+    intU=clamp((T-intT0)/intLen,0,1); INTV.step(dt,T,intLevel,intTalk,intTone,intAsk,intKey);
+    ivRider(k,INTV.J,INTV.bikeM,INTV.bx,INTV.bz,INTV.bh,INTV.x,INTV.y,INTV.z);   /* (E3: he stands beside his bike, drawn from his joints: r3d-iv-man.js; the bike on its stand) */
+    for(const e of ex) ivRider(e.i,e.J,e.bikeM,e.bx,e.bz,e.bh,e.m.x,gyOf(e.m.x,e.m.z),e.m.z);
+    if(rp){ if(INTV.repOn){ ivRider(rp.i,rp.J,rp.bikeM,rp.bx,rp.bz,rp.bh,rp.m.x,gyOf(rp.m.x,rp.m.z),rp.m.z); } else { hideRider(R,rp.i); RST[rp.i].visible=false; } } }
+  const gyOf=(x,z)=>{ const GO=world&&world.props&&world.props.ground; return GO&&GO.at?GO.at(x,z).y:0; };
+  /* E3: the place is chosen by a test, once for a track and a set-up: a flat floor, nothing higher than 1.6 m within 12 m behind him along the lens (and none at the lens), the sun on his face (or, on every fourth, behind him: a rim); the set-up says where along the lap and how far from the track */
+  let stageC=null, stageP={};
+  function stagePick(wh,sn){ if(stageC!==C){ stageC=C; stageP={}; } const ck=wh[0]+"|"+wh[1].join(",")+"|"+(sn%4===0?1:0); if(stageP[ck]) return stageP[ck];
+    const GO=world&&world.props&&world.props.ground, G=GO&&GO.at?(x,z)=>GO.at(x,z).y:null, o={}, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl, pref=(sn%4===0)?-1:1; let best=null, L=C.L||600;
+    if(G){ for(const dd of [0,-9,9,-18,18,-30,30,-45,45]){ const D=clamp(wh[0]*L+dd,4,L-3); for(const sg of [1,-1]) for(const lat of wh[1]){ trackXZ(D,sg*lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.8,pz+Math.sin(a*1.571)*1.8)-y0); if(h>fl) fl=h; } if(fl>0.35) continue;
+        for(let ka=0;ka<6;ka++){ const an=ka*1.0472+0.3, cx=Math.cos(an), cz=Math.sin(an); let worst=-9, bad=false;
           for(let r=3;r<=12;r+=3) for(let lt=-2;lt<=2;lt+=4){ const h=G(px-cx*r-cz*lt,pz-cz*r+cx*lt)-y0; if(h>worst) worst=h; }
-          for(const r of [2.8,3.8]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; }
-          if(bad||worst>1.0) continue; const sc=worst+fl*3+0.45*(1-(cx*sx+cz*sz))+0.15*Math.abs(Math.min(di,12-di)/12)+(lat===0?0:0.05); if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
+          for(const r of [2.0,3.0]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; }
+          if(bad||worst>1.6) continue; const sc=Math.max(0,worst)+fl*3+0.45*(1-pref*(cx*sx+cz*sz))+Math.abs(dd)*0.012; if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
     if(!best){ trackXZ(C.L-30,0,o); best={x:o.px,z:o.pz,y:o.py,cx:sx,cz:sz}; }
-    stageC=C; stageP=best; return best; }
+    stageP[ck]=best; return best; }
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
-    const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,NB:NB,BN:{HEAD:4}});
-      const pk=stagePick(), spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0},sp);
-      intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; INTV.start(spec); INTV.camera(intShot,0); return true; };
-    if(intMod) return go(intMod); import("./r3d-interview.js").then(m=>{ intMod=m; go(m); },()=>{}); return null; };
-  V.interviewStop=function(){ if(INTV&&INTV.on){ INTV.stop(); R.force=-1; } };
-  V.interviewSay=function(level,talking,tone,ask){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking */
-  V.interviewShot=function(n){ intShot=n==="wide"?"wide":"close"; };
-  V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0}:{on:false}; };
+    const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,gy:gyOf,lo:LO}); if(reporterObj) INTV.reporterObj=reporterObj;
+      const su=((sp.setup|0)%m.SETUP_NAMES.length+m.SETUP_NAMES.length)%m.SETUP_NAMES.length, h0=(sp.seed|0)>>>0, pk=stagePick(m.WHERE_OF(su),h0), ext=[]; const ord=[]; for(let i=0;i<N;i++) if(i!==k) ord.push(i); ord.sort((a,b)=>((h0*2654435761+a*40503)>>>0)%9973-((h0*2654435761+b*40503)>>>0)%9973); for(let q=0;q<Math.min(2,ord.length);q++) ext.push({i:ord[q]}); const repI=ord.length>2?ord[2]:-1;
+      const spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0,setup:su,ext:ext,rep:repI>=0?{i:repI}:null},sp);
+      intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; intKey=""; INTV.start(spec); INTV.camera(intShot,0); return true; };
+    if(intMod) return go(intMod); const my=++ivTok; import("./r3d-interview.js").then(m=>{ intMod=m; if(my===ivTok) go(m); },()=>{}); return null; };   /* (skipped before the file was there: the stage is not put up afterwards) */
+  V.interviewStop=function(){ ivTok++; if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } };
+  V.interviewSay=function(level,talking,tone,ask,key){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; if(key!=null) intKey=String(key); };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking, the key of what he tells (what his hands do) */
+  V.interviewShot=function(n){ intShot=n==="wide"||n==="set"?"wide":n==="react"?"react":n==="two"?"two":n==="lady"?"lady":"close"; };
+  /* the woman reporter (from a file, set by the lead): V.interviewReporter(obj) with obj={root,update?,hand?}; V.interviewLady() says whether she stands there (the two-shot and her close shot exist only then) */
+  V.interviewReporter=function(o){ reporterObj=o||null; if(INTV) INTV.reporterObj=reporterObj; };
+  V.interviewLady=function(){ return !!(INTV&&INTV.on&&INTV.hasLady&&INTV.hasLady()); };
+  V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0,kind:INTV.kind,clip:!!(SHOW&&SHOW.on)}:{on:false}; };
+  V.interviewDof=function(){ try{ const I=LOOK.post&&LOOK.post.info?LOOK.post.info():null; return !!(I&&I.dof); }catch(e){ return false; } };
   const aftO=[{x:0,z:0,hx:0,hz:0,th:0,h:0}];
   function storyOf(i,r,c,P,hw0){ if(c.St===null||c.St&&c.St.done||!P.ready||!AFT||!world||!world.props||!world.props.ground) return c.St||null;
     if(c.Sg){ try{ do{ const q=c.Sg.next(); if(q.done){ c.St=q.value||null; c.Sg=null; if(c.St&&world.ctx&&world.ctx.room) for(const o of c.St.room) world.ctx.room.add(o[0],o[1],o[2]); } }while(c.Sg&&T-c.T>c.St.tA-0.4); }catch(e){ c.St=null; c.Sg=null; try{ console.warn("mxwar: after the fall",e); }catch(x){} } return c.St; }
@@ -2242,7 +2285,7 @@ function create0(host,hooks){
     world=R=FX=gate=flagger=marshal=null; rs=[]; RST=[]; list=[]; lastRace=null; hooks={};
   };
   V.renderer=renderer; V.scene=scene; V.camera=cam;
-  V._dbg={fgState:()=>({A:+fgA.toFixed(1),T0:+fgT0.toFixed(1),done:fgDone,exOn:!!(EXIT&&EXIT.on),fin:finished,live:!!LIVE,fx:rs.filter(r=>r.fx).length}),fight:()=>FGT,lines:LN,exitP:()=>VIEW.exit.place,exit:()=>EXIT,kickForce:n=>CR.kickForce(n),b76all:x=>{B76ALL=!!x;},forceCk:k=>{FORCE_CK=k||null;},course:()=>C,rigs:()=>rs,crashOf:k=>{ const r=rs.find(x=>x.seat===k); const c=r&&r.crash; return c?{ck:c.ck,sev:+(c.sev||0).toFixed(2),pack:c.pack,kind:c.kind,side:c.side,v0:+c.v0.toFixed(2),down:c.down>1e8?null:+c.down.toFixed(2),t:+(T-c.T).toFixed(2),lay:c.P&&c.P._l?{rest:+c.P._l.rest.toFixed(2),t1:+c.P._l.t1.toFixed(2),t2:+c.P._l.t2.toFixed(2),t3:+c.P._l.t3.toFixed(2),t4:+c.P._l.t4.toFixed(2),t5:+c.P._l.t5.toFixed(2),t6:+c.P._l.t6.toFixed(2),style:c.P._l.name,tS:+(c.P._l.tS<1e8?c.P._l.tS:0).toFixed(3),n:c.P._l.n,tf:+(c.P._l.tf<1e8?c.P._l.tf:0).toFixed(3),kBt:c.P._l.kBt.slice(0,c.P._l.n),kDn:c.P._l.kDn.slice(0,c.P._l.n),kSt:c.P._l.kSt.slice(0,c.P._l.n),post:+(c.P._l.post||0).toFixed(3)}:null}:null; },crashMod:()=>CR,riders:()=>R,fx:()=>FX,look:()=>LOOK,quality:()=>QUAL,cams:()=>CAMS,state:()=>RST,gate:()=>gate,world:()=>world,marshal:()=>marshal,target:()=>CAMS.target.clone(),sees:(a,b)=>CAMS.sees(a,b),dirt:(x,z)=>CAMS.dirtTop(x,z),hf:(x,z)=>world.ctx.hf?world.ctx.hf(x,z):null,yellow:()=>yellow,shot:()=>CAMS.shot,pos:k=>{ const r=rs.find(x=>x.seat===k); return r&&r.pos?{x:+r.pos.x.toFixed(2),y:+r.pos.y.toFixed(2),z:+r.pos.z.toFixed(2),crash:r.crash?r.crash.kind:null,gy:r.gy!=null?+r.gy.toFixed(2):null,bike:r.bikeP?{x:+r.bikeP.x.toFixed(2),y:+r.bikeP.y.toFixed(2),z:+r.bikeP.z.toFixed(2)}:null}:null; },
+  V._dbg={fcOn:x=>{ FC.on=!!x; FC.e=0; FC.n=0; FC.debt=0; if(LIVE) LIVE.fc=null; },frame:(t)=>{ const raw=lastT?Math.min(0.5,(t-lastT)/1000):1/60; lastT=t; FC.dtR=raw; const d=Math.min(1.0,frameDt(raw)); return d; },step:dt=>{ step(dt); FC.dtR=0; },fcState:()=>({e:FC.e,debt:FC.debt}),fgState:()=>({A:+fgA.toFixed(1),T0:+fgT0.toFixed(1),done:fgDone,exOn:!!(EXIT&&EXIT.on),fin:finished,live:!!LIVE,fx:rs.filter(r=>r.fx).length}),fight:()=>FGT,lines:LN,exitP:()=>VIEW.exit.place,exit:()=>EXIT,kickForce:n=>CR.kickForce(n),b76all:x=>{B76ALL=!!x;},forceCk:k=>{FORCE_CK=k||null;},course:()=>C,rigs:()=>rs,crashOf:k=>{ const r=rs.find(x=>x.seat===k); const c=r&&r.crash; return c?{ck:c.ck,sev:+(c.sev||0).toFixed(2),pack:c.pack,kind:c.kind,side:c.side,v0:+c.v0.toFixed(2),down:c.down>1e8?null:+c.down.toFixed(2),t:+(T-c.T).toFixed(2),lay:c.P&&c.P._l?{rest:+c.P._l.rest.toFixed(2),t1:+c.P._l.t1.toFixed(2),t2:+c.P._l.t2.toFixed(2),t3:+c.P._l.t3.toFixed(2),t4:+c.P._l.t4.toFixed(2),t5:+c.P._l.t5.toFixed(2),t6:+c.P._l.t6.toFixed(2),style:c.P._l.name,tS:+(c.P._l.tS<1e8?c.P._l.tS:0).toFixed(3),n:c.P._l.n,tf:+(c.P._l.tf<1e8?c.P._l.tf:0).toFixed(3),kBt:c.P._l.kBt.slice(0,c.P._l.n),kDn:c.P._l.kDn.slice(0,c.P._l.n),kSt:c.P._l.kSt.slice(0,c.P._l.n),post:+(c.P._l.post||0).toFixed(3)}:null}:null; },crashMod:()=>CR,riders:()=>R,fx:()=>FX,look:()=>LOOK,quality:()=>QUAL,cams:()=>CAMS,state:()=>RST,gate:()=>gate,world:()=>world,marshal:()=>marshal,target:()=>CAMS.target.clone(),sees:(a,b)=>CAMS.sees(a,b),dirt:(x,z)=>CAMS.dirtTop(x,z),hf:(x,z)=>world.ctx.hf?world.ctx.hf(x,z):null,yellow:()=>yellow,shot:()=>CAMS.shot,pos:k=>{ const r=rs.find(x=>x.seat===k); return r&&r.pos?{x:+r.pos.x.toFixed(2),y:+r.pos.y.toFixed(2),z:+r.pos.z.toFixed(2),crash:r.crash?r.crash.kind:null,gy:r.gy!=null?+r.gy.toFixed(2):null,bike:r.bikeP?{x:+r.bikeP.x.toFixed(2),y:+r.bikeP.y.toFixed(2),z:+r.bikeP.z.toFixed(2)}:null}:null; },
     clearance:(k,full)=>{ const r=rs.find(x=>x.seat===k); if(!r||!r.crash||!r.pos) return null; const P=[r.pos,r.bikeP].filter(Boolean); let m=1e9, who=null;
       rs.forEach(o=>{ if(o===r||o.crash||o.gone||!o.pos) return; P.forEach((p,pi)=>{ const d=Math.hypot(o.pos.x-p.x,o.pos.z-p.z); if(d<m){ m=d; who={seat:o.seat,D:+o.D.toFixed(1),lat:+o.lat.toFixed(2),latT:+o.latT.toFixed(2),what:pi?"bike":"rider"}; } }); });
       if(!full) return +m.toFixed(2); const c=r.crash; return {m:+m.toFixed(2),who:who,crash:{D:+c.D.toFixed(1),bD:c.bD!=null?+c.bD.toFixed(1):null,bL:c.bL!=null?+c.bL.toFixed(2):null,rD:c.rD!=null?+c.rD.toFixed(1):null,rL:c.rL!=null?+c.rL.toFixed(2):null,t:+(T-c.T).toFixed(2)},hw:r.fr?+r.fr.hw.toFixed(2):null}; }};   /* tests only */
