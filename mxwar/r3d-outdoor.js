@@ -22,7 +22,7 @@ import {WIND,GLSL_WIND,windKnock} from "./r3d-props.js";   /* brief 93: the wind
 import {exitPlan,laneParts} from "./r3d-exitgate.js";   /* number 13: the lane the riders leave by */
 import {soilTiles} from "./r3d-track.js";   /* number 30 D: the same loose dirt beside the track as on its edge */
 import {moodOf} from "./r3d-mood.js";   /* light and air team: the hour and the weather of this round */
-import {skyShade} from "./r3d-sky.js";   /* number 30 E: the day sky (clouds, sun light, a hazy foot) */
+import {skyShade,sunRays} from "./r3d-sky.js";   /* number 30 E: the day sky (clouds, sun light, a hazy foot) */
 import {pitches,campSteps,campers} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
@@ -604,7 +604,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   const far=ridges(G,V,mixc(hor,top,0.10),lo); root.add(far); const cl=MD.pano?null:clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);   /* (the sprite clouds only without the cloud picture) */
   const hex=c=>new THREE.Color().setRGB(clamp(c[0],0,1),clamp(c[1],0,1),clamp(c[2],0,1)).getHex();
   const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key),pano:MD.pano&&{kind:MD.pano,hi:tier==="hi",cov:MD.cov,tint:MD.tint}}); ctx.fog(hex(mixc(far.userData.foot,hh,MD.fogMix)),(70+190*(1-hz))*MD.fogK,(950+2300*Math.pow(1-hz,1.5))*MD.fogK);   /* (number 30 D: the distance goes blue) */
-  ctx.day={disc:MD.disc,sun:sun,sunC:parseInt(MD.sunC.slice(1),16),key:(3.45-hz*0.5)*MD.key,hemi:(1.32+hz*0.25)*MD.hemi,exp:MD.exp,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
+  sunRays(ctx,MD); ctx.day={disc:MD.disc,sun:sun,sunC:parseInt(MD.sunC.slice(1),16),key:(3.45-hz*0.5)*MD.key,hemi:(1.32+hz*0.25)*MD.hemi,exp:MD.exp,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
   yield "world:out";
 
   /* per frame: where the noise is (the leader, whoever is in the air, a fresh crash, the flag), eased so arms go up and come down */

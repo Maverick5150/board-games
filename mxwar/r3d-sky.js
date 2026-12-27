@@ -75,3 +75,25 @@ export function moodSky(ctx,M,hi){
   const az=Math.atan2(36,-78)+(M.azDeg||0)*Math.PI/180, el=(M.elDeg||3)*Math.PI/180, hl=[hor.r,hor.g,hor.b];
   skyShade(sky,{sun:[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.pano,hi:!!hi,cov:M.cov,tint:M.tint}});
 }
+
+/* THE SUN (light and air team): the sun's own mesh (r3d-world.js ctx.sky makes it: one camera-facing plane far out, additive) gets a shader of its own instead of the soft glow picture: a small hot disc, a corona, and, where the sun is low
+   (gold, after the rain), long soft shafts that fan out round it and breathe slowly: the light through the clouds. M.rays 0..1 is how strong. No new mesh, no new draw call. */
+export function sunRays(ctx,M){
+  const sm=ctx&&ctx.sunMesh; if(!sm||!M) return;
+  const U={uC:{value:new THREE.Color(0xfff3d0)},uRay:{value:M.rays||0},uT:{value:0},uSd:{value:(M.azDeg||0)*0.1+3.0}};
+  const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
+    vertexShader:"varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    fragmentShader:`varying vec2 vUv; uniform vec3 uC; uniform float uRay; uniform float uT; uniform float uSd;
+${NOISE}
+void main(){ vec2 p=vUv-0.5; float r=length(p)*2.0, a=atan(p.y,p.x);
+  float disc=smoothstep(0.020,0.011,r)*2.2, cor=0.55*exp(-r*30.0)+0.16*exp(-r*7.0);
+  float s=0.62*vn(vec2(a*6.0+uSd,uT*0.008))+0.38*vn(vec2(a*17.0+uSd*2.0,uT*0.011+5.0));
+  float ray=uRay*pow(clamp(s*1.35-0.18,0.0,1.0),2.6)*exp(-r*2.9)*smoothstep(0.012,0.12,r)*0.75;
+  vec3 c=uC*(disc+cor+ray);
+  gl_FragColor=vec4(c,1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`});
+  sm.material=m; sm.scale.set(1800,1800,1);
+  if(!stillWorld()){ let t0=-1; sm.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }; }
+}

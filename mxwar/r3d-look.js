@@ -27,7 +27,7 @@ export const FILM_FS=`vec3 CustomToneMapping( vec3 color ) {
 	color = max( color, vec3( 0.0 ) ) * toneMappingExposure;
 	float l = dot( color, vec3( 0.3, 0.6, 0.1 ) );
 	color = mix( vec3( l ), color, 1.0 - 0.02 - 0.45 * l / ( l + 2.6 ) );
-	color *= pow( max( l, 1e-4 ) / 0.18, 0.11 );   /* (light and air team: the film's contrast about middle grey: the black of a shaded crumb goes deeper, a lit one keeps its punch) */
+	color *= pow( max( l, 1e-4 ) / 0.18, 0.15 );   /* (light and air team: the film's contrast about middle grey: the black of a shaded crumb goes deeper, a lit one keeps its punch) */
 	color = saturate( color * ( 2.35 * color + 0.21 ) / ( color * ( 2.25 * color + 0.86 ) + 0.25 ) );
 	float g = dot( color, vec3( 0.3, 0.6, 0.1 ) );   /* (number 30 E: the camera's contrast: shade goes deeper and the lights keep their punch, by the luminance so no colour turns) */
 	color = saturate( color * mix( 1.0, smoothstep( 0.0, 1.0, g ) / max( g, 0.002 ), 0.40 ) );
@@ -112,7 +112,7 @@ export function createLook(renderer,opts){
       if(MS.dusk){ hemi.color.set(MS.hemiC); base.hemi*=MS.hemi; base.key*=MS.key; sun.color.lerp(V1C.set(MS.sunC),0.4); venueExp*=MS.exp; }
       fogCol=parseInt(MS.fogC.slice(1),16); fogDen*=MS.fogD*(1+0.35*MS.wet); } }
     rim.color.set(night?0xffe0bc:0xfff1dc); kick.color.set(night?0xa9bcff:0xdfe8ff); bounce.color.set(night?0xd88a46:0xb88a5a);
-    if(world.ctx.sunMesh){ const sm=world.ctx.sunMesh; sm.position.copy(sun.position).normalize().multiplyScalar(2300); sm.lookAt(0,0,0); const dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1; sm.visible=dk>0.02; sm.material.color.set(0xfff3d0).multiplyScalar(dk); }   /* (the sun's disc: none under a grey sky, half in haze) */
+    if(world.ctx.sunMesh){ const sm=world.ctx.sunMesh; sm.position.copy(sun.position).normalize().multiplyScalar(2300); sm.lookAt(0,0,0); const dk=world.ctx.day&&world.ctx.day.disc!=null?world.ctx.day.disc:1; sm.visible=dk>0.02; if(sm.material.uniforms&&sm.material.uniforms.uC) sm.material.uniforms.uC.value.copy(sun.color).lerp(V1C.set(0xffffff),0.35).multiplyScalar(dk); else sm.material.color.set(0xfff3d0).multiplyScalar(dk); }   /* (the sun's disc: none under a grey sky, half in haze) */
     rigWas=F.rig; SUN.copy(sun.position).normalize();
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     if(night) shade.lamps([{down:true,s:0.62},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.46,w:0.06,far:true},{x:0.62,y:0.80,z:-0.35,s:0.32,w:0.07},{x:0.16,y:0.76,z:0.63,s:0.20,w:0.08}],[0.96,1.0,1.02]);
