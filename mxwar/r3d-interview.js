@@ -86,11 +86,11 @@ export function createInterview(env){
     const sway=0.006*Math.sin(t*0.53+1)+0.004*Math.sin(t*0.91);
     /* the pelvis: over the standing leg, the other hip down */
     const th=Math.atan2(-fz,fx);
-    J[0]=SP.x+rx*(0.042*w+sway)+fx*0.005; J[2]=SP.z+rz*(0.042*w+sway)+fz*0.005; J[1]=gy+0.940-0.008*Math.abs(w);
-    bodyQ(J,3,th+0.10*w,-0.035,-0.055*w);
+    J[0]=SP.x+rx*(0.066*w+sway)+fx*0.005; J[2]=SP.z+rz*(0.066*w+sway)+fz*0.005; J[1]=gy+0.940-0.014*Math.abs(w);
+    bodyQ(J,3,th+0.10*w,-0.035,-0.085*w);
     /* the chest: the shoulders tip the other way, it breathes, it turns a little more to the reporter, it moves with his words */
     const talkTw=tk*(0.05*Math.sin(t*1.7)+0.03*Math.sin(t*3.1))*(tone===3?1.6:1);
-    bodyQ(J,10,th+0.04*w+0.06+talkTw,-0.02+0.014*br+0.02*ak,0.032*w+0.01*Math.sin(t*0.8));
+    bodyQ(J,10,th+0.04*w+0.06+talkTw,-0.02+0.014*br+0.02*ak,0.048*w+0.01*Math.sin(t*0.8));
     qslerpHalf(J,3,J,10,W,0); qrot(J,3,0,0.10,0,W,4); qrot(W,0,0,0.16,0,W,7); J[7]=J[0]+W[4]+W[7]; J[8]=J[1]+W[5]+W[8]+0.004*br; J[9]=J[2]+W[6]+W[9];
     /* the head: at the reporter's face, now and then a look into the lens while he talks; it nods with his voice */
     qrot(J,10,0.008,0.27+0.08,0,W,10); const hx=J[7]+W[10], hy=J[8]+W[11]+0.06, hz=J[9]+W[12];
@@ -104,7 +104,7 @@ export function createInterview(env){
     /* the legs: the standing foot under him, the other a little ahead and out, its knee loose */
     for(let s=0;s<2;s++){ const sg=s?1:-1, stand=(w*sg)>0?1:0, k=36+s*10, hip=W, wl=Math.abs(w);
       qrot(J,3,0,-0.03,0.095*sg,W,16); W[19]=J[0]+W[16]; W[20]=J[1]+W[17]; W[21]=J[2]+W[18];
-      const fwd=stand?-0.02:0.07+0.11*wl, out=stand?0.085:0.125, ay=gy+(stand?0.045:0.050+0.030*wl);
+      const fwd=stand?-0.03:0.09+0.12*wl, out=stand?0.105:0.175, ay=gy+(stand?0.045:0.050+0.040*wl);
       W[22]=SP.x+rx*sg*out+fx*fwd; W[23]=ay; W[24]=SP.z+rz*sg*out+fz*fwd;
       ik2(W,19,W,22,0.43,0.45,fx+rx*sg*0.15,0.05,fz+rz*sg*0.15,J,k,J,k+3);
       bodyQ(J,k+6,th+sg*-0.16+(stand?0:sg*-0.05),stand?0:-0.10*wl,0); }
@@ -141,7 +141,7 @@ export function createInterview(env){
   I.late=function(bones,base,wide){ if(!I.on||!micG) return; const k=base+BH*12;
     _m.set(bones[k],bones[k+1],bones[k+2],bones[k+3], bones[k+4],bones[k+5],bones[k+6],bones[k+7], bones[k+8],bones[k+9],bones[k+10],bones[k+11], 0,0,0,1);
     _v.set(0.135,0.742-0.075,0).applyMatrix4(_m);   /* the front of his chin bar */
-    _x.set(bones[k],bones[k+4],bones[k+8]).normalize(); micG.visible=!wide&&!spec.quiet;   /* (his head's forward) */
+    _x.set(bones[k],bones[k+4],bones[k+8]).normalize(); micG.visible=!wide&&!spec.quiet; if(PITS&&PITS.rep) PITS.rep(wide,I.ask>0.5,!!spec.quiet);   /* (his head's forward; the reporter stands in the wide shot) */
     /* the lens' own axes: where is right, up and toward the lens */
     _d.set(tx-ex,ty-ey,tz-ez).normalize(); _r.crossVectors(_d,_up).normalize(); _u.crossVectors(_r,_d).normalize();
     /* the microphone's head: 10 cm in front of the chin bar and a little below the mouth, it follows his head */
