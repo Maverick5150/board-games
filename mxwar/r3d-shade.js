@@ -22,29 +22,36 @@ const RP=[[0,0,0.02,0],[2,0,0.22,0],[4,0.02,0.14,0],[12,0,0,0],[13,0,0,0],[15,0,
 const VS=`attribute vec4 aP0; attribute vec4 aP1; attribute vec4 aP2; attribute vec4 aP3; attribute vec4 aP4; attribute vec4 aP5; attribute vec4 aP6; attribute vec4 aP7;
 attribute vec4 aW; attribute vec4 aO; attribute vec4 aL; attribute vec4 aG;
 uniform sampler2D uH; uniform vec4 uHr;
-flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS; flat varying float vM;
+flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS; flat varying float vM; varying float vK;
 /* aW: the wheels' ellipse (3 numbers) and the softness; aO: the middle of the plane (x, height, z) and the quad's half size; aL: how far the shadow slides per metre down (x, z), how dark, -; aG: the quad's middle on the plane (x, z), the ground's height the riders' model says, how much higher than that the map may be */
 float groundAt(vec2 p){ vec2 u=(p-uHr.xy)*uHr.zw; if(u.x<0.0||u.y<0.0||u.x>1.0||u.y>1.0) return aG.z; float h=textureLod(uH,u,0.0).r; return h>aG.z+aG.w?aG.z:h; }
 void main(){ v0=aP0; v1=aP1; v2=aP2; v3=aP3; v4=aP4; v5=aP5; v6=aP6; v7=aP7; vW=aW; vS=aL.z; vM=aL.w;
   vec2 q=aO.xz+aG.xy+position.xz*aO.w, p=q+aL.xy*(aO.y-aG.z); float h=aG.z;
   for(int i=0;i<4;i++){ h=groundAt(p); p=q+aL.xy*(aO.y-h); }
+  /* (sky team) THE SLOPE UNDER IT: a shadow takes away the lamp's part of the light there and no more. Ground that turns away from the lamp has none of it to lose (no second shadow on a shaded face: the black
+     holes of an evening); ground that turns toward it loses more. The ground's normal from the same height map, the lamp's share there from its share on level ground (its darkness s) */
+  vK=1.0; if(dot(aL.xy,aL.xy)>1e-6){ float e=0.45; vec3 N=normalize(vec3(groundAt(p-vec2(e,0.0))-groundAt(p+vec2(e,0.0)),2.0*e,groundAt(p-vec2(0.0,e))-groundAt(p+vec2(0.0,e))));
+    vec3 Ld=normalize(vec3(-aL.x,1.0,-aL.y)); float r=max(0.0,dot(N,Ld))/Ld.y, s=clamp(aL.z,0.0,0.95); vK=r/(s*r+1.0-s); }
   vQ=q-aO.xz; vec4 mv=viewMatrix*vec4(p.x,h+0.03,p.y,1.0); float d=length(mv.xyz); mv.xyz*=1.0-min(0.55/d,0.25);   /* (0.55 m nearer to the lens along the line of sight: the same place in the picture, in front of the dirt between two points of the net) */
   gl_Position=projectionMatrix*mv; }`;
 const FS=`uniform vec3 uTint;
-flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS; flat varying float vM;
+flat varying vec4 v0; flat varying vec4 v1; flat varying vec4 v2; flat varying vec4 v3; flat varying vec4 v4; flat varying vec4 v5; flat varying vec4 v6; flat varying vec4 v7; flat varying vec4 vW; varying vec2 vQ; flat varying float vS; flat varying float vM; varying float vK;
 float cap(vec2 a,vec2 b,float r){ vec2 e=b-a, w=vQ-a; w-=e*clamp(dot(w,e)/(dot(e,e)+1e-4),0.0,1.0); return length(w)-r; }
 float disc(vec2 c){ vec2 p=vQ-c; float q=sqrt(vW.x*p.x*p.x+2.0*vW.y*p.x*p.y+vW.z*p.y*p.y)+1e-3; return length(p)*(1.0-1.0/q); }
 void main(){
   if(vM>0.5){ /* THE SOFT PATCH (a stadium, sky team): forty banks of light from all round leave one soft dark patch under a bike, a little wider than it: hub to hub, 0.40 m either side, 60 % dark in the middle, fading out over a quarter of a metre */
-    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS; if(a<0.004) discard; gl_FragColor=vec4(vec3(1.0)-a*uTint,1.0); return; }
+    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS; if(a<0.004) discard; gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); return; }
   float d=min(disc(v0.xy),disc(v0.zw));   /* the wheels */
   d=min(d,min(cap(v1.xy,v1.zw,0.12),cap(v2.xy,v1.zw,0.19))); d=min(d,cap(v2.xy,v1.xy,0.13));   /* seat and tank, engine, side panels */
   d=min(d,min(cap(v0.zw,v1.zw,0.07),cap(v0.xy,v2.xy,0.07)));   /* fork, swingarm */
   d=min(d,min(cap(v2.zw,v3.xy,0.19),length(vQ-v3.zw)-0.155));   /* trunk, helmet */
   d=min(d,min(cap(v2.zw,v4.xy,0.095),cap(v4.xy,v4.zw,0.08))); d=min(d,min(cap(v2.zw,v5.xy,0.095),cap(v5.xy,v5.zw,0.08)));   /* legs */
   if(vW.w<0.45){ d=min(d,min(cap(v3.xy,v6.xy,0.07),cap(v6.xy,v6.zw,0.06))); d=min(d,min(cap(v3.xy,v7.xy,0.07),cap(v7.xy,v7.zw,0.06))); }   /* arms: only where one could see them */
-  float px=length(fwidth(vQ))*0.6, w=vW.w+px, a=clamp(0.5-d/(2.0*w),0.0,1.0); a*=a*(3.0-2.0*a)*vS; if(a<0.004) discard;
-  gl_FragColor=vec4(vec3(1.0)-a*uTint,1.0); }`;
+  float px=length(fwidth(vQ))*0.6, w=vW.w+px, a=clamp(0.5-d/(2.0*w),0.0,1.0); a*=a*(3.0-2.0*a)*min(0.92,vS*vK); if(a<0.004) discard;
+  gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); }`;
+/* (sky team) HOW IT LIES ON THE GROUND: the ground under it times (1 - m) plus m times the sky's own light (FLOOR, the material's blend colour): on lit dirt as dark as before (m is a fifth stronger
+   for that), but a crumb that is dark already never sinks into black: the light of the sky still falls into every shadow (no pixel of a shadow under 0.045) */
+const FLOOR=0.05;
 
 /* THE FOOT OF A BLOCK: a foam block or a bale that stands on the dirt darkens it round its foot and throws one short shadow down the slope. A small net (3 by 2) a block; every point of it finds the ground on the same height map as the
    bikes' shadows, so it lies on the side of a jump instead of hanging in the air; where the ground falls away more than a metre it fades out. Only the blocks that are big enough in the picture (at most BN, nearest first by a sliding
@@ -84,11 +91,14 @@ export function createShade(cap){
   const flat=new THREE.DataTexture(new Uint16Array([0]),1,1,THREE.RedFormat,THREE.HalfFloatType); flat.needsUpdate=true;
   const U={uH:{value:flat},uHr:{value:new THREE.Vector4(1e6,1e6,1,1)},uTint:{value:new THREE.Vector3(1,1,1)}};
   const mat=new THREE.ShaderMaterial({uniforms:U,vertexShader:VS,fragmentShader:FS,side:THREE.DoubleSide,depthWrite:false,transparent:false,toneMapped:false,fog:false,
-    blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});   /* (not "transparent": it belongs between the ground and the bikes, in the list of the solid things) */
+    blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ConstantColorFactor,blendDst:THREE.OneMinusSrcColorFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
+  mat.blendColor=new THREE.Color(FLOOR*0.92,FLOOR*0.97,FLOOR*1.12); mat.blendAlpha=1;   /* (the floor of a shadow: a little bluer, it is the sky's light) */
+  let flWas=FLOOR; const setFloor=f=>{ if(f!==flWas){ flWas=f; mat.blendColor.setRGB(f*0.92,f*0.97,f*1.12,THREE.LinearSRGBColorSpace); } };   /* (in the post chain's own picture the light has not been through the film yet: there 0.009 becomes 0.045 on the screen) */   /* (not "transparent": it belongs between the ground and the bikes, in the list of the solid things) */
   const mesh=new THREE.Mesh(g,mat); mesh.name="mx-shade"; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.renderOrder=0.5;
   let hMap=null, hw=0, hh=0, hx=0, hz=0, hs=1, tex=null, wd=null, L=[{down:true,s:0.5}], nOut=0;
   const S={mesh:mesh,stats:{n:0,ms:0},get height(){ return heightAt; }};
   S.lamps=(list,tint)=>{ L=list; if(BS) lampB(); if(tint) U.uTint.value.set(tint[0],tint[1],tint[2]); };
+  S.floor=hdr=>setFloor(hdr?FLOOR*0.18/Math.max(0.5,hdr):FLOOR);   /* hdr: the exposure of a picture that goes through the post chain's film, or 0 for the plain picture */
 
   /* the blocks and the marshals of this world */
   let BS=null, CW=null; const lampB=()=>{ const M=L.filter(q=>!q.down)[0], d=L.filter(q=>q.down)[0]; if(M) BS.userData.lamp(M,d?Math.min(0.62,d.s+0.04):0.45); };
