@@ -1,5 +1,5 @@
 /* MOTOCROSS WAR 3D - THE LADY REPORTER, A REAL HUMAN BEING (team B, 2026-12-27; the owner: "Stop making people look like blocks. The interview process, like, it should be a lady standing there interviewing, lady's voice interviewing.")
-   VICTORIA MYERS, a made-up woman of about thirty (no likeness to anybody real), a TV reporter in the paddock: 5 foot 5, 115 pounds, a 29 inch waist, straight blonde hair, blue eyes; a white V-neck T-shirt, black yoga pants, ankle boots, a pass on a cord,
+   SARAH (her name on the screen), a made-up woman of about thirty (no likeness to anybody real), a TV reporter in the paddock: 5 foot 5, 115 pounds, a 29 inch waist, straight blonde hair, blue eyes; a white V-neck T-shirt, black yoga pants, ankle boots, a pass on a cord,
    a small ear piece, a hand microphone and a few cue cards.
    Everything is made here, by code, when she is first needed: no file is loaded, no model is downloaded.
    HOW SHE IS MADE: every part of the body is a smooth shape given by a signed distance: the face and the trunk are lofts (at each height a width, a front, a back and a roundness, taken from the measures of a real figure), the features (lids, nose, lips, cheekbones, chin, neck, bust,
@@ -655,7 +655,7 @@ function assemble(THREE,D,T0,how){
   const A=createPose(THREE,self,bones,handFrames,P,shadow);
   /* the lens: where the camera stood when she was last drawn (she looks into it now and then) */
   body.onBeforeRender=function(r,s,cam){ A.cam.setFromMatrixPosition(cam.matrixWorld); A.camOk=true; };
-  const info={ name:"Victoria Myers", tris:(G.I.length+HG.I.length)/3+2, calls:3, verts:G.n+HG.n, ms:Math.round(now0()-T0), work:D.work, parts:D.parts, count:D.count, how:how, texMB:+((AT*AT*4*1.33+128*128*4*1.33)/1048576).toFixed(1) };
+  const info={ name:"Sarah", tris:(G.I.length+HG.I.length)/3+2, calls:3, verts:G.n+HG.n, ms:Math.round(now0()-T0), work:D.work, parts:D.parts, count:D.count, how:how, texMB:+((AT*AT*4*1.33+128*128*4*1.33)/1048576).toFixed(1) };
   const L={ root:root, hand:hand, ownMic:true, info:info, body:body, hairMesh:hair, bones:bones, pose:A,
     update:function(dt,t,st){ try{ A.step(root,dt,t,st||{}); }catch(e){ if(!L._warned){ L._warned=1; try{ console.warn("lady-b",e); }catch(x){} } } },
     dispose:function(){ if(root.parent) root.parent.remove(root); body.geometry.dispose(); hair.geometry.dispose(); bodyM.dispose(); hairM.dispose(); tex.dispose(); stex.dispose(); shM.dispose(); shG.dispose(); skel.dispose&&skel.dispose(); } };

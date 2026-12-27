@@ -23,7 +23,7 @@ var CSS=".mxiv{position:absolute;left:0;right:0;bottom:0;top:0;pointer-events:no
 ".mxiv-dof{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);-webkit-mask-image:radial-gradient(ellipse 30% 50% at var(--fx,66%) var(--fy,48%),transparent 62%,#000 100%);mask-image:radial-gradient(ellipse 30% 50% at var(--fx,66%) var(--fy,48%),transparent 62%,#000 100%)}.mxiv-dof.off{display:none}";
 function css(){ if(!doc||doc.getElementById("mxivCss")) return; var s=doc.createElement("style"); s.id="mxivCss"; s.textContent=CSS; doc.head.appendChild(s); }
 var CAPS=["Adam","Eric"];
-function who(role,p){ return role==="C"?"Adam":role==="A"?"Eric":role==="L"?(MX.Interviews&&MX.Interviews.ladyName?MX.Interviews.ladyName():"VICTORIA MYERS"):(p&&p.name||""); }
+function who(role,p){ return role==="C"?"Adam":role==="A"?"Eric":role==="L"?(MX.Interviews&&MX.Interviews.ladyName?MX.Interviews.ladyName():"Sarah"):(p&&p.name||""); }
 function kept(){ try{ return MX.Interviews&&MX.Interviews.last&&MX.Interviews.last(); }catch(e){ return null; } }
 function eventTitle(G){ var kd=kept(), nm=kd&&kd.city||"", kind=kd&&kd.kind==="main"?"Main Event":kd&&kd.kind==="moto"?"Moto":"", lab=kd&&kd.label||""; return (nm||"")+(kind?" - "+kind:(lab&&nm?" - "+lab:""))||lab||"The race"; }
 function eventSub(G){ var kd=kept(); if(kd&&kd.one) return (kd.year||G.year||"")+" "+(kd.sname||G.seriesName||"")+" - single race"; return (kd&&kd.year||G.year||"")+" "+(kd&&kd.sname||G.seriesName||"")+(kd&&kd.rn!=null&&kd.rounds?" - Round "+kd.rn:""); }
@@ -48,7 +48,8 @@ function envOf(B){
 function lineOf(s,p){ return {who:s.who,units:s.units,text:s.text,rate:s.who.charAt(0)==='V'&&p&&p.rate?p.rate:1}; }
 function play(G,o){
   o=o||{}; var IV=MX.Interviews; if(!IV||!doc||!o.V||!on()) return null; if(!IV.wanted(G)) return null;
-  var plans=IV.plan(G,{has:o.has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
+  var B0=MX.BoothClips, has=o.has||(B0&&B0.on&&B0.on()&&B0.has?function(r,u){ return B0.has(r,u); }:undefined);   /* (the recorded booth: only what can be said is planned; with her own clips Sarah asks) */
+  var plans=IV.plan(G,{has:has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
   try{ if(o.V&&o.V.interviewWoman&&plans.some(function(p){ return !!p.lady; })) o.V.interviewWoman(true); }catch(e){}   /* (her figure is made while the show begins) */
   css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
   var soft=true; try{ soft=!(o.V.interviewDof&&o.V.interviewDof()); if(g.CSS&&g.CSS.supports&&!(g.CSS.supports("backdrop-filter","blur(2px)")||g.CSS.supports("-webkit-backdrop-filter","blur(2px)"))) soft=false; }catch(e){ soft=false; }
@@ -66,9 +67,11 @@ function play(G,o){
   function nextPlan(){
     if(st.dead) return; if(st.pi>=plans.length){ finish(false); return; }
     var p=plans[st.pi]; st.si=0; st.shown++; st.ex=0; elN.textContent=(p.num!==""&&p.num!=null?"#"+p.num+"  ":"")+(p.name||""); elT.textContent=(p.team?p.team+"\n":"")+p.tag+", "+lowerEvent(G)+"\n"+eventSub(G); elLt.style.opacity=0; elCap.innerHTML="";
-    var spec=specOf(G,p,st.pi); root.style.setProperty("--acc",spec.accent); try{ if(o.V.interviewWoman) o.V.interviewWoman(!!p.lady); }catch(e){} o.V.interview(spec); st.t0=st.t0||Date.now(); shot("wide");
-    later(function(){ elLt.style.opacity=1; },900); later(function(){ elLt.style.opacity=0; },5600);
-    st.timer=setTimeout(nextStep,2300);   /* (the camera settles on the set: a wide look, then in) */
+    var spec=specOf(G,p,st.pi); root.style.setProperty("--acc",spec.accent); try{ if(o.V.interviewWoman) o.V.interviewWoman(!!p.lady); }catch(e){} var up=o.V.interview(spec); st.t0=st.t0||Date.now();
+    var go=function(){ if(st.dead) return; shot("wide"); later(function(){ elLt.style.opacity=1; },900); later(function(){ elLt.style.opacity=0; },5600);
+      st.timer=setTimeout(nextStep,2300); };   /* (the camera settles on the set: a wide look, then in) */
+    /* the first sentence waits for the stage (her figure is made the first time): nobody speaks over an empty picture */
+    if(up===true) go(); else { var w0=Date.now(), wait=function(){ if(st.dead) return; var ok=false; try{ ok=!!(o.V.interviewState&&o.V.interviewState().on); }catch(e){} if(ok||Date.now()-w0>9000) go(); else st.timer=setTimeout(wait,150); }; wait(); }
   }
   /* what the picture is while a line is on: the reporter asks: his listening face (the second angle) or the shoulder shot; he answers: the shoulder shot, the second angle for a moment, the set now and then; a moment of the race under his words */
   function cutsFor(p,s,rider,dur){
@@ -90,16 +93,16 @@ function play(G,o){
     if(!st.rider&&!st.on) return;   /* (her question: her lips follow her own voice, from its first sound on) */
     var v=-1; if(st.env){ var e=st.env, t=(e.cx&&e.cx.currentTime!=null?e.cx.currentTime-e.t0:(Date.now()-st.wall0)/1000), ix=Math.floor(t*20); if(ix>=0&&ix<e.env.length) v=Math.max(e.env[ix],e.env[Math.min(e.env.length-1,ix+1)]); else v=0; }
     if(v<0){ var tt=(Date.now()-st.wall0)/1000; v=0.5+0.5*Math.sin(tt*9.3)*Math.sin(tt*5.1)+0.25*Math.sin(tt*17.0); }
-    say(Math.max(0,Math.min(1,v)),st.rider,st.tone,!st.rider,st.key); }
+    say(Math.max(0,Math.min(1,v)),st.rider,st.tone,st.ask,st.key); }
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); try{ o.V.clipStop(); }catch(e){} st.timer=setTimeout(nextPlan,700); return; }
-    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||"";
+    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.ask=!rider&&(s.who==="L"||!p.lady); st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||"";
     /* the next line is loaded while this one is spoken (the sound begins at once when its turn comes) */
     try{ if(B&&B.warm){ var n1=p.steps[st.si], n2=p.steps[st.si+1]; if(n1) B.warm(lineOf(n1)); if(n2&&n2.units) B.warm(lineOf(n2)); } }catch(e){}
     var over=false, shown=false, adv=function(){ if(over||st.dead) return; over=true; clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?240:150); };
     var showIt=function(){ if(shown||st.dead) return; shown=true; st.on=true; st.wall0=Date.now(); st.env=envOf(B); var dur=st.env?st.env.total*1000:Math.max(900,s.ms);
       elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); NOW.cur={who:who(s.who,p),text:s.text}; try{ if(o.onStep) o.onStep(NOW.cur); }catch(e){}
-      if(!rider) say(0,false,st.tone,true,st.key); else say(0.4,true,st.tone,false,st.key); cutsFor(p,s,rider,dur); };
+      if(!rider) say(0,false,st.tone,st.ask,st.key); else say(0.4,true,st.tone,false,st.key); cutsFor(p,s,rider,dur); };
     var md="voice", ok=false, V=g.BGVoice; try{ md=MX.Booth.stored().mode; }catch(e){}
     if(md==="captions"){ showIt(); st.timer=setTimeout(adv,Math.max(900,s.ms)); return; }
     try{ if(B&&B.on&&B.on()){ ok=!!(s.units&&s.units.every(function(u){ return B.has(s.who,u); }))&&B.play(lineOf(s,p),adv,showIt); } else if(V&&V.speak) ok=V.speak(s.text,{who:rider?"b":"a",ttl:6000,onStart:showIt,onEnd:adv})!=null; }catch(e){ ok=false; }
