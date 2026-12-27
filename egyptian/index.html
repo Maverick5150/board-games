@@ -139,7 +139,7 @@
   .eg-name{min-width:0; font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .eg-cpu{display:inline-grid; place-items:center; flex:none; width:.95rem; height:.95rem; color:var(--text-3)}
   .eg-cpu .bg-ico{width:.95rem; height:.95rem}
-  .eg-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .eg-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere}   /* wraps on the seat: nothing is cut with dots */
   .eg-sub:empty{display:none}
   .eg-seat.is-answer .eg-sub{color:#ffc9b8}
   .eg-tkm{display:none}

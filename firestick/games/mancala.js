@@ -162,7 +162,7 @@
     Q + ".mk-banner.is-calm{background:linear-gradient(180deg,rgba(30,22,16,.96),rgba(14,10,8,.96));box-shadow:inset 0 0 0 1px var(--line-2),0 .5rem 1.2rem rgba(0,0,0,.45)}",
     Q + ".mk-banner.is-calm b{color:var(--gold-100)}",
     Q + ".mk-area{flex:1;min-height:0;display:grid;place-items:center;overflow:visible}",
-    Q + ".mk-under{flex:none;min-height:2.4rem;margin:.2rem 0 0;text-align:center;font:var(--fw-body) var(--fs-md)/1.3 var(--font-ui);color:var(--text-2)}",
+    Q + ".mk-under{flex:none;min-height:2.4rem;margin:.2rem 0 0;text-align:center;font:var(--fw-body) var(--fs-sm)/1.25 var(--font-ui);color:var(--text-2)}",
     Q + ".mk-under b{color:var(--gold-100);font-weight:var(--fw-ui-strong)}",
     /* the board: everything is sized from --cs (one cell, set by layout()) and --P (houses a side); cell positions are in units of --cs */
     Q + ".mk-frame{position:relative;user-select:none;width:calc(var(--cs) * (var(--P) + 3.6));height:calc(var(--cs) * 3.1);border-radius:calc(var(--cs) * .46);background:linear-gradient(180deg,var(--mk-wood-hi) 0%,var(--mk-wood) 40%,var(--mk-wood-lo) 100%);box-shadow:inset 0 calc(var(--cs) * .035) 0 rgba(255,225,170,.5),inset 0 calc(var(--cs) * -.07) calc(var(--cs) * .14) rgba(40,18,4,.65),0 calc(var(--cs) * .16) calc(var(--cs) * .45) rgba(0,0,0,.6)}",
