@@ -29,7 +29,7 @@
     var Q = ".mxph ";
     st.textContent = [
       /* the second look: no letter on a phone is under 12 px (the page's own scale made the small tokens 10 to 11.7 px) */
-      ".mxph,.mxr-bar{--fs-micro:max(12px,.75rem);--fs-xs:max(12px,.8125rem);--fs-sm:max(12px,.875rem)}",
+      ".mxph,.mxr-bar,.mxph-say,.mxph-nst{--fs-micro:max(12px,.75rem);--fs-xs:max(12px,.8125rem);--fs-sm:max(12px,.875rem)}",
       ".mxph{width:100%;max-width:26rem;margin:0 auto;display:grid;gap:.7rem;text-align:center}",
       /* brief 95 B: this rider's rivals */
       Q + ".mxph-rvs{display:grid;gap:.5rem;text-align:left}",
