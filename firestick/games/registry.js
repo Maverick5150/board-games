@@ -43,6 +43,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/racecraft.js") < 0) t.splice(j + 1, 0, "../mxwar/racecraft.js"); } })();
   /* number 19: the riders' style traits (mxwar/styles.js) load before racecraft.js, as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/racecraft.js"); if (j >= 0 && t.indexOf("../mxwar/styles.js") < 0) t.splice(j, 0, "../mxwar/styles.js"); } })();
+  /* number 19: the rider card (mxwar/rcard.js; the phones load it and the traits too, for the card they open from a name) */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/styles.js"); if (j >= 0 && t.indexOf("../mxwar/rcard.js") < 0) t.splice(j + 1, 0, "../mxwar/rcard.js"); var q = LIST[i].files.phone, k = q.indexOf("games/mxwar-phone.js"); if (k >= 0 && q.indexOf("../mxwar/rcard.js") < 0) q.splice(k, 0, "../mxwar/styles.js", "../mxwar/rcard.js"); } })();
   /* brief 95 B: the rivalries (mxwar/rivals.js), as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/rivals.js") < 0) t.splice(j + 1, 0, "../mxwar/rivals.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};

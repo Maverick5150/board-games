@@ -204,6 +204,13 @@
   function ord(n) { var t = n % 100; return n + ((t >= 11 && t <= 13) ? "th" : (["th", "st", "nd", "rd"][n % 10] || "th")); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
   function mkStyle(mk) { return mk ? "--mk:" + mk[0] + ";--mk-ink:" + mk[1] : ""; }
+  /* number 19: a tap on a rider's name in the timing or the running order opens his card (mxwar/rcard.js: picture, bars, sentence, form); the TV sends the year and the forms (st.yr, st.fm) */
+  function rcAt(nm, pl, mk) { return nm && mk ? ' data-rcn="' + String(nm).replace(/"/g, "&quot;") + '" data-rcp="' + pl + '" data-rck="' + mk[0] + "|" + mk[1] + '"' : ""; }
+  document.addEventListener("click", function (e) {
+    var li = e.target.closest && e.target.closest("[data-rcn]"), RC = window.MXWar && window.MXWar.RCard; if (!li || !RC) return;
+    var k = li.getAttribute("data-rck").split("|"), nm = li.getAttribute("data-rcn"), S = RC.state || {}, f = S.fm && S.fm[nm];
+    RC.overlay({ name: nm, num: li.getAttribute("data-rcp"), color: k[0], accent: RC.accent(k), year: S.yr || 0, form: f ? { w: f[0], t: f[1] } : null });
+  });
   function mkOf(b) { return MXA && MXA.mk ? MXA.mk(b) : ["#3a3a44", "#fff"]; }
   function card(id, cls) { return '<div class="mx-card' + (id != null ? " is-up" : "") + (cls ? " " + cls : "") + '">' + (MXA && MXA.cardInner ? MXA.cardInner(id) : "") + "</div>"; }
   function chip(id) { return id == null || !MXA ? "" : '<span class="mx-tw__c' + (MXA.chipRed(id) ? " is-red" : "") + '">' + MXA.chip(id) + "</span>"; }
@@ -227,7 +234,7 @@
 
   P.definePhone(ID, {
     show: function (st, ask, api) {
-      css();
+      css(); if (window.MXWar && MXWar.RCard) MXWar.RCard.state = { yr: st.yr, fm: st.fm };   /* number 19: what a rider card needs from the TV */
       if (fanShow(st, api)) return;   /* fix49: qualifying, the picks and the fantasy points have screens of their own (below) */
       var esc = api.esc, me = st.me || {}, R = st.race, se = st.season, pn = st.panel;
       var A = api.ask && api.ask.st ? api.ask : null;
@@ -431,7 +438,7 @@
     var cutAt = {}; if (R.cut && R.cut.ls) R.cut.ls.forEach(function (l) { cutAt[l[0]] = l; });   /* brief-47 F1: the advance line falls under the row at the cut, in the live order */
     tw.forEach(function (r, i) {
       var short = r[11] || (mine ? mine[i] : String(r[3] || "").split(" ").pop()), tag = r[5], gap = two && typeof r[10] === "string" ? r[10] : r[4], cl = cutAt[i + 1];
-      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
+      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + rcAt(r[3], r[2], r[8]) + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
     });
     return h + "</ol>" + (R.cut && R.cut.rule ? '<p class="mxph-cutrule">' + esc(R.cut.rule) + "</p>" : "");
   }
@@ -440,7 +447,7 @@
     var esc = api.esc, h = '<p class="mxph-lbl">Running order</p><ol class="mxph-run" aria-label="Running order">';
     top.forEach(function (r, i) {
       if (i > 0 && r.p > top[i - 1].p + 1) h += '<li class="is-gap" aria-hidden="true">...</li>';
-      h += '<li class="' + (r.me ? "is-me" : "") + '"><span class="mxph-p">' + r.p + "</span>" + plate(r.pl, r.mk, r.red) + '<span class="mxph-n">' + esc(r.nm) + (r.me ? " (you)" : "") + '</span><span class="mxph-k">' + (r.k < 0 ? "out" : "") + "</span></li>";
+      h += '<li class="' + (r.me ? "is-me" : "") + '"' + rcAt(r.nm, r.pl, r.mk) + '><span class="mxph-p">' + r.p + "</span>" + plate(r.pl, r.mk, r.red) + '<span class="mxph-n">' + esc(r.nm) + (r.me ? " (you)" : "") + '</span><span class="mxph-k">' + (r.k < 0 ? "out" : "") + "</span></li>";
     });
     return h + "</ol>";
   }

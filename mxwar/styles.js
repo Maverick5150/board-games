@@ -40,11 +40,20 @@ function card(name,dev,year){
   var T=traits(name,dev,year), B={}, sty=S[name]||null, st=sty&&dg(sty,2)?dg(sty,2)/10:0.3+0.5*(((fnv("man|"+name)>>>27)&31)/31);
   var P=function(x){ return Math.round(100*cl(x,0,1)); };
   var bars=[["Starts",P(st)],["Corners",P(0.7*T.cn+0.3*T.ins)],["Jumps",P(0.5*T.sc+0.3*T.wp+0.2*T.wh)],["Fitness",P(T.ft)],["Temper",P(0.6*T.ag+0.4*(1-T.sm))]];
-  var p1=T.ag-T.sm>0.18?"Rides hard and loose, the bike moves under him":T.sm-T.ag>0.18?"Smooth and tidy, the bike hardly moves under him":"Rides steady with a bit of fight";
-  var p2=T.bd>0.62?"jumps low and fast, scrubbing whenever he can":T.bd<0.38?"jumps high and clean":"jumps the way the ramp asks";
-  var p3=T.ins>0.62?"likes the inside line":T.ins<0.38?"likes the outside berm":"takes whichever line is open";
-  var p4=T.ft>0.7?"and still goes hard at the end.":T.ft<0.35?"and fades when he is tired.":"and holds his pace to the flag.";
-  return {bars:bars,line:p1+"; "+p2+", "+p3+" "+p4};
+  /* the sentence: the three things he is most known for (the traits furthest from the average), each in plain words; two men never get the same one unless they ride the same */
+  var hv=fnv("say|"+name), V=function(n,a,b){ return ((hv>>>n)&1)?b:a; };
+  var X=[[(T.ag-0.5)*1.0,V(1,"attacks every corner, elbows up and out","fights the bike through every turn"),V(2,"rides within himself, calm on the bars","keeps a cool head and a quiet upper body")],
+    [(T.sm-0.5)*1.25,V(3,"smooth, the bike hardly moves under him","smooth and tidy, nothing wasted"),V(4,"loose and wild, the bike moves all over under him","loose and wild, always on the edge of control")],
+    [(T.wp-0.5)*1.15,V(5,"skims the whoops with his hips back","hips back, he skims the whoops"),V(6,"bounces through the whoops","bangs through the whoops")],
+    [(T.sc-0.5)*1.2,V(7,"scrubs low and flat","scrubs every jump flat"),V(8,"jumps high and tall","jumps tall and safe")],
+    [(T.ins-0.5)*1.0,V(9,"dives for the inside line","cuts the inside"),V(10,"rails the outside berm","rides the outside cushion")],
+    [(T.cn-0.5)*0.8,V(11,"great in the corners","carries speed in the corners"),V(12,"slow to turn in","a little slow into the turns")],
+    [(T.ft-0.5)*0.7,V(13,"still strong at the flag","gets stronger as the race goes"),V(14,"fades late in a race","tires late in a race")],
+    [(T.fl-0.55)*0.8,V(15,"lives on the edge and goes down more than most","lives on the edge, and the ground knows it"),V(16,"rarely falls","almost never on the ground")],
+    [(T.wh-0.5)*1.1,V(17,"whips it out over the jumps","lays the bike over in the air"),V(18,"keeps the bike straight in the air","keeps it straight over the jumps")]];
+  X.sort(function(a,b){ return Math.abs(b[0])-Math.abs(a[0]); });
+  var w=X.slice(0,3).map(function(x){ return x[0]>=0?x[1]:x[2]; }), line=w[0].charAt(0).toUpperCase()+w[0].slice(1)+"; "+w[1]+", and "+w[2]+".";
+  return {bars:bars,line:line};
 }
 MX.Styles={traits:traits,card:card};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Styles;

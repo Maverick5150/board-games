@@ -24,9 +24,10 @@ var CSS=[
  ".mxc__form{grid-area:form;display:grid;gap:.25rem;align-content:end}.mxc__line{margin:0;padding:.35rem .5rem;border-left:.22rem solid var(--tc);background:rgba(255,255,255,.06);font:500 .84rem/1.3 var(--font-ui,system-ui);color:#e9edf7}",
  ".mxc__chip{display:flex;flex-wrap:wrap;gap:.1rem .5rem;align-items:baseline;font:600 .76rem/1.25 var(--font-ui,system-ui);color:#cfd6e6}.mxc__chip b{padding:.04rem .45rem;background:var(--tc);color:var(--ta);font:800 .72rem/1.3 var(--font-ui,system-ui);letter-spacing:.1em;text-transform:uppercase;transform:skewX(-12deg)}.mxc__chip b span{display:inline-block;transform:skewX(12deg)}",
  ".mxc__sub{grid-column:1/-1;margin:.05rem 0 0;font:500 .8rem/1.3 var(--font-ui,system-ui);color:#aab3c8}",
+ ".mxc-ov{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:.7rem;overflow:auto;background:rgba(6,8,13,.975)}.mxc-ov__in{width:min(100%,36rem)}.mxc-ov__x{display:block;width:100%;min-height:3rem;margin-top:.4rem;border:0;border-radius:.7rem;background:#e7ca90;color:#1a1306;font:800 1.05rem/1 var(--font-ui,system-ui);cursor:pointer}",
  "@media (max-width:560px) and (orientation:portrait){.mxc{grid-template-columns:minmax(0,1fr);grid-template-areas:'pic' 'bars' 'form';gap:.55rem}.mxc__pic{min-height:0;aspect-ratio:16/10}.mxc__ph{font-size:5.2rem}}",
  "@media (max-height:430px) and (orientation:landscape){.mxc__pic{min-height:8.2rem}.mxc__bars{gap:.22rem}.mxc__bars li{font-size:.68rem}.mxc__line{font-size:.76rem;padding:.25rem .45rem}.mxc__nm b{font-size:1.25rem}.mxc__no{font-size:1.3rem}.mxc{margin-bottom:.3rem}}",
- "html[data-tv] .mxc{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:.2rem 1.4rem}html[data-tv] .mxc__pic{min-height:16rem}html[data-tv] .mxc__bars li{font-size:1.05rem;grid-template-columns:7rem 1fr 3rem}html[data-tv] .mxc__bars b{font-size:1.3rem}html[data-tv] .mxc__t{height:.7rem}html[data-tv] .mxc__line{font-size:1.15rem}html[data-tv] .mxc__chip{font-size:1.05rem}html[data-tv] .mxc__chip b{font-size:1rem}html[data-tv] .mxc__nm b{font-size:2.2rem}html[data-tv] .mxc__nm span{font-size:1.05rem}html[data-tv] .mxc__no{font-size:2.2rem;min-width:4.2rem}"
+ "html[data-tv] .mxc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.2rem 1.4rem;margin:0}html[data-tv] .mxc__pic{min-height:0;aspect-ratio:2/1;align-self:start}html[data-tv] .mxc__bars li{font-size:1.05rem;grid-template-columns:7rem 1fr 3rem}html[data-tv] .mxc__bars b{font-size:1.3rem}html[data-tv] .mxc__t{height:.7rem}html[data-tv] .mxc__line{font-size:1.15rem}html[data-tv] .mxc__chip{font-size:1.05rem}html[data-tv] .mxc__chip b{font-size:1rem}html[data-tv] .mxc__nm b{font-size:2.2rem}html[data-tv] .mxc__nm span{font-size:1.05rem}html[data-tv] .mxc__no{font-size:2.2rem;min-width:4.2rem}"
 ].join("\n");
 function css(){ if(document.getElementById("mxc-css")) return; var s=document.createElement("style"); s.id="mxc-css"; s.textContent=CSS; (document.head||document.documentElement).appendChild(s); }
 function split(n){ n=String(n||""); var i=n.indexOf(" "); return i<0?["",n]:[n.slice(0,i),n.slice(i+1)]; }
@@ -50,7 +51,7 @@ function loadPortrait(){
 /* the picture: asked once the card is on screen; a card closed before it is ready simply never shows it (el.isConnected) */
 function mount(el,c,o){
   css(); el.innerHTML=html(c); var root=el.querySelector(".mxc"), pic=el.querySelector(".mxc__pic"), im=el.querySelector(".mxc__img"); o=o||{};
-  var w=o.w||(g.innerWidth<600?640:800), h=Math.round(w*0.625);
+  var tv=document.documentElement.hasAttribute("data-tv"), w=o.w||(g.innerWidth<600?640:800), h=Math.round(w*(tv?0.5:0.625));
   if(o.noPic||(g.location&&/[?&]gl=0(&|$)/.test(g.location.search))) return root;
   loadPortrait().then(function(m){
     if(!m||!m.supported||!m.supported()||!root.isConnected) return null;
@@ -67,5 +68,18 @@ function formOf(G,id){
   var w=f.r>=0.72?"On fire":f.r>=0.52?"Good form":f.r>=0.34?"Steady":"Searching", L=f.list.slice(-3).map(function(x){ return typeof x==="number"?ordn(x):String(x); });
   return {w:w,t:L.length?"Last: "+L.join(", "):""};
 }
-MX.RCard={html:html,mount:mount,css:css,formOf:formOf};
+/* the colours of a make as the race view takes them: [team, ink] -> the second colour of the picture (the same line as the solo page's race) */
+function accent(m){ return m[0]==="#f2f4f8"?"#183a8c":(m[1]==="#0b0a12"?"#16161c":"#f2f2f6"); }
+/* the card over everything (the phones: a tap on a rider's name): its picture, bars, sentence and form, and a Close button (also Escape, also a tap outside) */
+function overlay(c,o){
+  css(); var old=document.getElementById("mxc-ov"); if(old&&old.parentNode) old.parentNode.removeChild(old);
+  var d=document.createElement("div"); d.id="mxc-ov"; d.className="mxc-ov"; d.setAttribute("role","dialog"); d.setAttribute("aria-modal","true"); d.setAttribute("aria-label",c.name+" rider card");
+  d.innerHTML='<div class="mxc-ov__in"><div class="mxc-ov__m"></div><button type="button" class="mxc-ov__x">Close</button></div>'; document.body.appendChild(d);
+  mount(d.querySelector(".mxc-ov__m"),c,o);
+  function shut(){ document.removeEventListener("keydown",key,true); if(d.parentNode) d.parentNode.removeChild(d); }
+  function key(e){ if(e.key==="Escape"||e.keyCode===27){ e.preventDefault(); shut(); } }
+  d.querySelector(".mxc-ov__x").addEventListener("click",shut); d.addEventListener("click",function(e){ if(e.target===d) shut(); }); document.addEventListener("keydown",key,true);
+  setTimeout(function(){ var b=d.querySelector(".mxc-ov__x"); if(b&&b.focus) try{ b.focus(); }catch(e){} },30); return d;
+}
+MX.RCard={html:html,mount:mount,css:css,formOf:formOf,accent:accent,overlay:overlay};
 })(typeof window!=="undefined"?window:globalThis);
