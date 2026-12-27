@@ -61,9 +61,12 @@ export function share(plan,sy){
   return k/(k+sh);
 }
 /* THE EDGE OF THE LIGHT: where a body turns away from the lens and still faces the key, its edge catches the light (helmet, shoulder, forearm, fender). Added to the colour a Lambert / Phong body has
-   just worked out, before it is written: the first directional light is the key. A fifth of the key on a bright surface, gone on the side away from the key and in the middle of a face. */
+   just worked out, before it is written: the first directional light is the key. A fifth of the key on a bright surface, gone on the side away from the key and in the middle of a face.
+   THE FACE IN THE SHADE (the lead, 2026-12-27): a man seen from the front with the key across or behind him was black (middle brightness 12 of 255 on the phone at the gate): lamps stand all round a floor and the ground
+   throws light back, so the side that looks at the lens and not at the key gets about a quarter of the key (0.08 of its colour = 25 % of what it gives a surface that faces it). */
+const FRONT=0.08;
 const RIM=`#if NUM_DIR_LIGHTS > 0
-{ vec3 mxN=normalize(normal), mxV=normalize(vViewPosition); float mxE=pow(1.0-clamp(dot(mxN,mxV),0.0,1.0),2.6), mxL=smoothstep(0.05,0.6,dot(mxN,directionalLights[0].direction));
-  outgoingLight+=directionalLights[0].color*(mxE*mxL*0.11)*mix(diffuseColor.rgb,vec3(1.0),0.55); }
+{ vec3 mxN=normalize(normal), mxV=normalize(vViewPosition); float mxC=clamp(dot(mxN,mxV),0.0,1.0), mxD=dot(mxN,directionalLights[0].direction), mxE=pow(1.0-mxC,2.6), mxL=smoothstep(0.05,0.6,mxD);
+  outgoingLight+=directionalLights[0].color*((mxE*mxL*0.11)*mix(diffuseColor.rgb,vec3(1.0),0.55)+diffuseColor.rgb*(${FRONT.toFixed(3)}*mxC*(1.0-smoothstep(-0.1,0.55,mxD)))); }
 #endif`;
 export function rimFS(src){ return src.indexOf("#include <opaque_fragment>")<0?src:src.replace("#include <opaque_fragment>",RIM+"\n#include <opaque_fragment>"); }
