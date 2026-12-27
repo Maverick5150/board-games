@@ -96,7 +96,7 @@ function relief(y,z,x0,th){
   const az=Math.abs(z), front=sst(0.05,0.55,Math.cos(th));
   if(front<=0) return 0;
   let d=0;
-  d+=0.0045*g1(y-0.017,0.0085)*g1(z,0.048);                                   /* brow ridge */
+  d+=0.0032*g1(y-0.017,0.0085)*g1(z,0.048);                                   /* brow ridge */
   d-=0.0018*g1(y-0.004,0.004)*g1(z,0.006);                                    /* the nasion's dip */
   d-=0.0100*g1(y-0.0005,0.0120)*g1(az-EYE_Z,0.0170);                          /* eye sockets */
   d-=0.0016*g1(y+0.013,0.0045)*g1(az-0.026,0.010);                            /* the soft fold under the eye */
@@ -112,8 +112,8 @@ function relief(y,z,x0,th){
   const mw=MOUTHW;
   if(az<mw*1.25){ const q=clamp(az/mw,0,1.2), ce=Math.pow(Math.max(0,1-q*q),0.62);
     const ytop=-0.0612-0.0012*g1(z,0.0035)+0.0006*g1(az-0.0052,0.0022);   /* (the bow of the upper lip) */
-    d+=0.0025*ce*sst(ytop+0.0012,ytop-0.0026,y)*sst(LIPY-0.0004,LIPY+0.0030,y);
-    d+=0.0031*Math.pow(Math.max(0,1-Math.pow(az/(mw*0.95),2)),0.75)*sst(LIPY+0.0004,LIPY-0.0030,y)*sst(-0.0845,-0.0790,y);
+    d+=0.0021*ce*sst(ytop+0.0012,ytop-0.0026,y)*sst(LIPY-0.0004,LIPY+0.0030,y);
+    d+=0.0026*Math.pow(Math.max(0,1-Math.pow(az/(mw*0.95),2)),0.75)*sst(LIPY+0.0004,LIPY-0.0030,y)*sst(-0.0845,-0.0790,y);
     d-=0.0014*g1(y-LIPY,0.0009)*ce; }
   d-=0.0020*g1(y-LIPY,0.0030)*g1(az-0.0262,0.0028);                           /* the corners */
   d-=0.0012*g1(y+0.050-(az-0.020)*0.9,0.0022)*sst(0.016,0.022,az)*sst(0.034,0.028,az)*sst(-0.074,-0.068,y);   /* the soft line from the nose to the corners */
@@ -125,7 +125,7 @@ const NOSEP=[[0.006,0,0.0068],[0.000,0.0012,0.0068],[-0.008,0.0040,0.0064],[-0.0
 /* the eye openings: the skin inside is pushed far back (the eyeball and the lids are drawn there) */
 function eyePush(y,z){ const s=z<0?-1:1, dz=z-s*EYE_Z, q=Math.sqrt(Math.pow(dz/0.0150,2)+Math.pow(y/0.0112,2)); return 1-sst(0.72,1.0,q); }
 /* the hair line: above it the scalp is the hair's (dark), the cap of the hair covers it */
-const HLT=[[0,0.060],[0.30,0.0615],[0.55,0.066],[0.80,0.061],[1.02,0.048],[1.17,0.028],[1.30,0.012],[1.40,0.020],[1.48,0.038],[1.62,0.048],[1.80,0.048],[1.96,0.040],[2.08,0.004],[2.22,-0.040],[2.50,-0.062],[PI,-0.070]];   /* (the ear spans 1.49..1.95: the line goes over it) */
+const HLT=[[0,0.060],[0.30,0.0615],[0.55,0.066],[0.80,0.061],[1.02,0.048],[1.17,0.032],[1.30,0.021],[1.40,0.025],[1.48,0.035],[1.62,0.039],[1.80,0.039],[1.93,0.031],[2.02,-0.010],[2.14,-0.045],[2.50,-0.062],[PI,-0.070]];   /* (the ear spans 1.49..1.95: the line goes over it) */
 function hairLine(th){ return spl2(HLT,Math.abs(th),1); }
 
 function buildHead(B,Q){
@@ -456,7 +456,7 @@ function paintFace(ctx,X,Y,S,head,rnd){
     for(let px=0;px<S;px++){ const th=colT((px+0.5)/S), q=headBase(y,th,sec,sn), z=q[1], az=Math.abs(z), fr=Math.cos(th);
       let c=[SK0[0],SK0[1],SK0[2]];
       /* the skin's own unevenness */
-      const n1=nz(px*0.09,py*0.09)*0.05+nz(px*0.35,py*0.35)*0.03+nz(px*1.3,py*1.3)*0.035; c=mul(c,1+n1);
+      const gu=th*0.075*S/0.30, gv=-y*S/0.30, n1=nz(gu*0.09,gv*0.09)*0.05+nz(gu*0.35,gv*0.35)*0.03+nz(gu*1.3,gv*1.3)*0.035; c=mul(c,1+n1);
       if(fr>0.1){ c=mix3(c,[214,166,128],0.30*sst(0.0,0.05,y)*g1(z,0.05)); c=mix3(c,[200,118,104],0.30*g1(y+0.030,0.022)*g1(z,0.020)); c=mix3(c,[178,142,140],0.22*g1(y+0.014,0.006)*g1(az-0.030,0.012)); c=mix3(c,[176,124,104],0.25*sst(-0.06,-0.10,y)*sst(0.02,0.05,az)); }
       if(fr>0.2){
         c=mix3(c,CHEEK,0.42*g1(y+0.026,0.016)*g1(az-0.041,0.016));                           /* cheeks */
@@ -476,7 +476,7 @@ function paintFace(ctx,X,Y,S,head,rnd){
         c=mix3(c,[150,96,86],0.45*g1(y-LIPY,0.0012)*g1(az-0.0255,0.0016));                  /* the corners */
         c=mix3(c,SHAD,0.18*g1(y+0.0875,0.0025)*g1(z,0.014));                                 /* under the lower lip */
         /* the brows: hairs that run out from the middle */
-        const bc=0.0182+0.0048*Math.pow(Math.max(0,1-Math.pow((az-0.036)/0.026,2)),1)-0.0040*sst(0.046,0.062,az), bt=lerp(0.0046,0.0019,sst(0.014,0.060,az));
+        const bc=0.0182+0.0048*Math.pow(Math.max(0,1-Math.pow((az-0.036)/0.026,2)),1)-0.0040*sst(0.046,0.062,az), bt=lerp(0.0058,0.0026,sst(0.014,0.060,az));
         if(az>0.010&&az<0.064){ const db=Math.abs(y-bc), on=1-sst(bt*0.30,bt*1.15,db), st=0.80+0.20*Math.sin((az*1700)+(y-bc)*900+nz(px*0.6,py*0.6)*6); c=mix3(c,BROW,on*0.80*clamp(st,0,1)*sst(0.010,0.019,az)*(1-0.35*sst(0.045,0.064,az))); }
         { let ao=0; const ez=az-EYE_Z;
           ao+=0.20*g1(y-0.004,0.010)*g1(ez+0.010,0.010);                 /* the inner corner of the eye, by the nose */
@@ -562,9 +562,9 @@ async function paintBody(S,head,lite){
       else { if(e<0.040) col=[176,126,110]; else if(e<0.062) col=[140,96,84]; else if(e<0.14) col=mix3([194,142,122],[206,154,130],sst(0.062,0.14,e)); }
       if(col){ c[0]=col[0]; c[1]=col[1]; c[2]=col[2]; } return 1; }}); }
   /* the ears: skin, the hollow darker */
-  { const [X0,Y0,w,h]=px("ear"); fabric(ctx,X0,Y0,w,h,[196,136,114],{seed:10,fn:(u,v,c)=>{ const r=Math.hypot(u-0.5,v-0.5)*2; let k=1-0.24*sst(0.35,0.05,r)-0.16*g1(r-0.70,0.07)+0.08*g1(r-0.90,0.05)-0.10*g1(r-0.50,0.05); c[0]+=10*sst(0.6,1,r); return k; }}); }
+  { const [X0,Y0,w,h]=px("ear"); fabric(ctx,X0,Y0,w,h,[184,122,104],{seed:10,fn:(u,v,c)=>{ const r=Math.hypot(u-0.5,v-0.5)*2; let k=1-0.24*sst(0.35,0.05,r)-0.16*g1(r-0.70,0.07)+0.08*g1(r-0.90,0.05)-0.10*g1(r-0.50,0.05); c[0]+=10*sst(0.6,1,r); return k; }}); }
   /* the mouth inside: dark, the upper teeth's edge */
-  { const [X0,Y0,w,h]=px("mouth"); fabric(ctx,X0,Y0,w,h,[104,48,48],{seed:11,fn:(u,v,c)=>{ const fr=Math.cos(u*TAU); if(v>0.20&&v<0.40&&fr>0.4){ c[0]=196; c[1]=184; c[2]=168; return 0.85-0.25*sst(0.6,0.4,fr); } if(v>0.56&&v<0.64&&fr>0.5){ c[0]=140; c[1]=128; c[2]=118; return 0.6; } return 1-0.4*sst(0.2,-0.8,fr); }}); }
+  { const [X0,Y0,w,h]=px("mouth"); fabric(ctx,X0,Y0,w,h,[104,48,48],{seed:11,fn:(u,v,c)=>{ const fr=Math.cos(u*TAU); if(v>0.24&&v<0.36&&fr>0.4){ c[0]=166; c[1]=154; c[2]=140; return 0.85-0.25*sst(0.6,0.4,fr); } if(v>0.56&&v<0.64&&fr>0.5){ c[0]=140; c[1]=128; c[2]=118; return 0.6; } return 1-0.4*sst(0.2,-0.8,fr); }}); }
   /* the pass: white card, a red band with MEDIA, a grey picture square, lines */
   { const [X0,Y0,w,h]=px("card"); ctx.fillStyle="#f1f1ee"; ctx.fillRect(X0,Y0,w,h); ctx.fillStyle="#b8322a"; ctx.fillRect(X0,Y0,w,Math.round(h*0.22)); ctx.fillStyle="#ffffff"; ctx.font="bold "+Math.round(h*0.13)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("MEDIA",X0+w/2,Y0+h*0.115);
     ctx.fillStyle="#9aa0a8"; ctx.fillRect(X0+w*0.1,Y0+h*0.30,w*0.32,h*0.30); ctx.fillStyle="#3a3f46"; for(let i=0;i<4;i++) ctx.fillRect(X0+w*0.5,Y0+h*(0.32+i*0.075),w*(0.40-i*0.06),Math.max(1,h*0.03)); for(let i=0;i<22;i++){ if((i*7)%5<3) ctx.fillRect(X0+w*(0.12+i*0.034),Y0+h*0.72,Math.max(1,w*0.018),h*0.14); }
