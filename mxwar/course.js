@@ -463,10 +463,8 @@ function evenArcs(C){
 function hSl(A,i,ds,n,per,T){ var a=i>0?A[i-1]:(per?A[n-1]-T:A[0]-(A[1]-A[0])), b=A[i], c=i+1<=n?A[i+1]:(per?T+A[1]:A[n]+(A[n]-A[n-1])), s0=(b-a)/ds, s1=(c-b)/ds; if(!(s0>0&&s1>0)) return 0; var m=(s0+s1)/2, lim=3*Math.min(s0,s1); return m>lim?lim:m; }
 function hCell(A,i,u,ds,n,per,T){ var m0=hSl(A,i,ds,n,per,T), m1=hSl(A,i+1,ds,n,per,T), u2=u*u, u3=u2*u; return (2*u3-3*u2+1)*A[i]+(u3-2*u2+u)*ds*m0+(-2*u3+3*u2)*A[i+1]+(u3-u2)*ds*m1; }
 function hInv(A,i,t,ds,n,per,T){ var a=A[i], b=A[i+1], u=(t-a)/Math.max(1e-9,b-a), lo=0, hi=1, k, v; if(u<0) u=0; if(u>1) u=1; for(k=0;k<7;k++){ v=hCell(A,i,u,ds,n,per,T)-t; if(v>0) hi=u; else lo=u; var e=1e-4, d=(hCell(A,i,Math.min(1,u+e),ds,n,per,T)-hCell(A,i,Math.max(0,u-e),ds,n,per,T))/(Math.min(1,u+e)-Math.max(0,u-e)), nu=d>1e-9?u-v/d:(lo+hi)/2; if(!(nu>lo&&nu<hi)) nu=(lo+hi)/2; if(Math.abs(nu-u)<1e-7){ u=nu; break; } u=nu; } return u; }
-/* (release check 2026-12-27: the cubic only on the view's own course, C.e4 = 1 (race3d.js courseOf). The model's course (Layouts.startInfo: the start's time to turn 1, causes.js's places, racecraft.js's
-   turns) reads the clock BETWEEN the nodes too, so it keeps the straight line: with the cubic everywhere 24 of 24 test seasons rode differently from the live game) */
-function tAt(C,s){ s=wrap(C,s); var f=s/C.ds, i=Math.floor(f); if(i>=C.N) return C.Tlap; return C.e4?hCell(C.t,i,f-i,C.ds,C.N,true,C.Tlap):C.t[i]+(C.t[i+1]-C.t[i])*(f-i); }
-function sAt(C,t){ t=((t%C.Tlap)+C.Tlap)%C.Tlap; var T=C.t, lo=0, hi=C.N; while(hi-lo>1){ var m=(lo+hi)>>1; if(T[m]<=t) lo=m; else hi=m; } return (lo+(C.e4?hInv(T,lo,t,C.ds,C.N,true,C.Tlap):(t-T[lo])/Math.max(1e-9,T[lo+1]-T[lo])))*C.ds; }
+function tAt(C,s){ s=wrap(C,s); var f=s/C.ds, i=Math.floor(f); if(i>=C.N) return C.Tlap; return hCell(C.t,i,f-i,C.ds,C.N,true,C.Tlap); }
+function sAt(C,t){ t=((t%C.Tlap)+C.Tlap)%C.Tlap; var T=C.t, lo=0, hi=C.N; while(hi-lo>1){ var m=(lo+hi)>>1; if(T[m]<=t) lo=m; else hi=m; } return (lo+hInv(T,lo,t,C.ds,C.N,true,C.Tlap))*C.ds; }
 
 function vAt(C,s){ return sample(C,C.v,s); }
 
@@ -596,12 +594,12 @@ function vOfD(C,D){
 var GCELL=80;
 function tOfD(C,D){
   if(D<=0) return 0;
-  if(D<C.D1){ var f=D/C.ds, i=Math.floor(f), u=f-i; if(i<GCELL){ var a=C.v1[i], b=C.v1[i+1]; u=u*(a+b)/Math.max(1e-9,a+Math.sqrt(a*a+(b*b-a*a)*u)); } if(C.e4&&i>=GCELL&&i+1<C.t1.length) return hCell(C.t1,i,u,C.ds,C.t1.length-1,false,0); return C.t1[i]+(C.t1[Math.min(i+1,C.t1.length-1)]-C.t1[i])*u; }
+  if(D<C.D1){ var f=D/C.ds, i=Math.floor(f), u=f-i; if(i<GCELL){ var a=C.v1[i], b=C.v1[i+1]; u=u*(a+b)/Math.max(1e-9,a+Math.sqrt(a*a+(b*b-a*a)*u)); } if(i>=GCELL&&i+1<C.t1.length) return hCell(C.t1,i,u,C.ds,C.t1.length-1,false,0); return C.t1[i]+(C.t1[Math.min(i+1,C.t1.length-1)]-C.t1[i])*u; }
   var x=D-C.D1, n=Math.floor(x/C.L); return C.T1+n*C.Tlap+tAt(C,x-n*C.L);
 }
 function dOfT(C,T){
   if(T<=0) return 0;
-  if(T<C.T1){ var A=C.t1, lo=0, hi=A.length-1; while(hi-lo>1){ var m=(lo+hi)>>1; if(A[m]<=T) lo=m; else hi=m; } var u=(T-A[lo])/Math.max(1e-9,A[lo+1]-A[lo]); if(lo<GCELL){ var a=C.v1[lo], b=C.v1[lo+1]; u=u*(2*a+(b-a)*u)/Math.max(1e-9,a+b); } if(C.e4&&lo>=GCELL&&lo+2<A.length) u=hInv(A,lo,T,C.ds,A.length-1,false,0); return (lo+u)*C.ds; }
+  if(T<C.T1){ var A=C.t1, lo=0, hi=A.length-1; while(hi-lo>1){ var m=(lo+hi)>>1; if(A[m]<=T) lo=m; else hi=m; } var u=(T-A[lo])/Math.max(1e-9,A[lo+1]-A[lo]); if(lo<GCELL){ var a=C.v1[lo], b=C.v1[lo+1]; u=u*(2*a+(b-a)*u)/Math.max(1e-9,a+b); } if(lo>=GCELL&&lo+2<A.length) u=hInv(A,lo,T,C.ds,A.length-1,false,0); return (lo+u)*C.ds; }
   var x=T-C.T1, n=Math.floor(x/C.Tlap); return C.D1+n*C.L+sAt(C,x-n*C.Tlap);
 }
 /* lap n (1-based) starts at race distance: 0 for lap 1 (the gate), D1 + (n - 2) L after */
