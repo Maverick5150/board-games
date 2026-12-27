@@ -309,10 +309,10 @@ void main(){
   #ifdef BLOOM
   c+=texture2D(tBloom,vUv).rgb*uBloom;
   #endif
-  c=ACESFilmicToneMapping(c);
+  c=CustomToneMapping(c);   /* (the film of r3d-look.js, the same camera as the picture without this chain: ACES crushed the darks and turned dirt into glowing amber) */
   float lum=dot(c,vec3(0.2126,0.7152,0.0722));
   /* grade: cool blue-black shadows, warm gold highlights, a little more colour, an S-curve for deep contrast */
-  vec3 cool=vec3(0.84,0.95,1.22), warm=vec3(1.07,1.01,0.90);
+  vec3 cool=vec3(0.94,0.985,1.07), warm=vec3(1.02,1.004,0.975);   /* (a breath: the film has its own cool shade and warm light) */
   c*=mix(vec3(1.0),cool,(1.0-smoothstep(0.0,0.28,lum))*0.75*uGrade);
   c*=mix(vec3(1.0),warm,smoothstep(0.22,0.85,lum)*0.60*uGrade);
   lum=dot(c,vec3(0.2126,0.7152,0.0722));
@@ -326,7 +326,7 @@ void main(){
 }`;
 
 export function createPost(renderer,f0){
-  const F=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:1.35,bloomKnee:0.45,dof:false,dofTaps:16,dofMax:0.017,aa:"none",grade:1,vignette:0.3,grain:0.03,exposure:null,sat:1.02,contrast:0.62,half:false,ldr:false,tvGlow:0,ao:0,clarity:0,aoR:0.45,aoFar:30,aoK:2.4,fmt:"rgba16f"},f0||{});
+  const F=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:1.35,bloomKnee:0.45,dof:false,dofTaps:16,dofMax:0.017,aa:"none",grade:1,vignette:0.3,grain:0.03,exposure:null,sat:1.0,contrast:0.30,half:false,ldr:false,tvGlow:0,ao:0,clarity:0,aoR:0.45,aoFar:30,aoK:2.4,fmt:"rgba16f"},f0||{});
   const ext=renderer.extensions;
   const P={flags:F,dead:false};
   /* the fullscreen triangle */

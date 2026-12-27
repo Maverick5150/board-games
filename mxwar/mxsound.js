@@ -837,7 +837,7 @@ function ctrl(I,dtc){
   assignT+=dtc;
   if(assignT>=ASSIGN||subj!==lastSubj||st!==lastRef||N!==lastN){
     if(st!==lastRef){ for(i=0;i<MAXN;i++){ RS[i].seen=0; vOf[i]=-1; mOf[i]=-1; } for(k=0;k<K;k++){ if(voices[k].ri>=0){ voices[k].ri=-1; voices[k].rel=0.22; } } for(k=0;k<M;k++){ if(mics[k].ri>=0){ mics[k].ri=-1; mics[k].rel=0.22; } } }
-    assignT=0; lastSubj=subj; lastRef=st; lastN=N;
+    assignT=0; lastSubj=subj; lastRef=st; lastN=N;   /* (second look: a voice just let go is taken again in the same pass, and a new one starts at 0.16 s of its ramp: after every camera cut all three full voices used to wait for the next pass, 0.3 s of no bike at all, even with a rider 3 m from the lens) */
     for(i=0;i<N;i++) taken[i]=0;
     var ns=0, best, bi, want=K+M;
     for(k=0;k<want;k++){ bi=-1; best=150; for(i=0;i<N;i++){ if(taken[i]) continue; var sc=score[i]; if(sc<best&&dist[i]<150){ best=sc; bi=i; } } if(bi<0) break; taken[bi]=1; sel[ns++]=bi; }
@@ -847,10 +847,10 @@ function ctrl(I,dtc){
     for(k=0;k<M;k++){ m=mics[k]; if(m.ri>=0&&taken[m.ri]!==2){ mOf[m.ri]=-1; m.ri=-1; m.rel=0.22; } }
     for(j=0;j<ns;j++){ i=sel[j];
       if(j<K){ if(vOf[i]>=0) continue; if(mOf[i]>=0){ mics[mOf[i]].ri=-1; mics[mOf[i]].rel=0.22; mOf[i]=-1; }
-        for(k=0;k<K;k++){ v=voices[k]; if(v.ri<0&&v.rel<=0){ v.ri=i; vOf[i]=k; v.age=0; v.crank=0; applyForm(v,twoOf(i,P2));
+        for(k=0;k<K;k++){ v=voices[k]; if(v.ri<0){ v.ri=i; vOf[i]=k; v.age=0.16; v.crank=0; applyForm(v,twoOf(i,P2));
           try{ v.evN.gain.cancelScheduledValues(t); v.evN.gain.setValueAtTime(1,t); }catch(e){} break; } } }
       else { if(mOf[i]>=0||vOf[i]>=0) continue;
-        for(k=0;k<M;k++){ m=mics[k]; if(m.ri<0&&m.rel<=0){ m.ri=i; mOf[i]=k; m.age=0; crashed[i]=0; break; } } }
+        for(k=0;k<M;k++){ m=mics[k]; if(m.ri<0){ m.ri=i; mOf[i]=k; m.age=0.16; crashed[i]=0; break; } } }
     }
   }
   /* each rider's engine state (the ones near enough to count) */

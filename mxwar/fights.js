@@ -76,7 +76,7 @@ function make(G,R,live){
   var c=cands[0], key=(G.sid||"")+"|"+G.year+"|"+G.ri+"|"+(R.key||R.id||G.rkey||"")+"|"+c.a+"|"+c.b;
   /* who starts it: mostly the one who went down; but whoever has the shorter fuse */
   var vic=c.kind==="dn"?c.a:(temper(G,c.a)>=temper(G,c.b)?c.a:c.b), agg=vic===c.a?c.b:c.a, st=u01(key+"|who")<K.victim?vic:agg;
-  var tf=K.tf[1]+(K.tf[0]-K.tf[1])*(1-temper(G,st)), p=Math.min(0.6,K.p*(0.3+1.8*(c.m-K.min)/(1-K.min)+0.2)*c.w*tf*(c.sc/(c.m*c.w)));
+  var tf=K.tf[1]+(K.tf[0]-K.tf[1])*(1-temper(G,st)), p=Math.min(0.6,K.p*(G.o&&G.o.era==="on"?0.4:1)*(0.3+1.8*(c.m-K.min)/(1-K.min)+0.2)*c.w*tf*(c.sc/(c.m*c.w)));   /* (second look: a season made from now on, the mark era: 3 a season, the cap every season, was not "very rarely"; 0.4 of the chance) */
   if(!(u01(key+"|roll")<p)) return null;
   var ss=st===c.a?c.sa:c.sb;
   return {v:1,at:c.at||"exit",tc:c.both||0,a:c.a,b:c.b,sa:c.sa,sb:c.sb,start:st,ss:ss,why:{kind:c.kind,out:c.out,a:c.a,b:c.b},m:Math.round(c.m*1000)/1000,p:Math.round(p*1000)/1000,ri:G.ri,yr:G.year,key:key,first:!ft.l.length};

@@ -317,7 +317,7 @@ function create(o){
       return sp;
     }
     if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
-    if(seg.k==="next"){ sp.k="next"; sp.next=showNext(seg.names?"Through to the Main":seg.big); return sp; }
+    if(seg.k==="next"){ sp.k="next"; sp.next=showNext(seg.names?"Through to the Main":(seg.nk||seg.big)); return sp; }
     return null;
   }
   B.showSeg=function(seg,i,n,kind){
