@@ -7,6 +7,7 @@
    takes the look of one of his kind (r3d-crew.js posts()), so that the card and the figure are the same man. ES module, nothing allocated per frame. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
+import {lambertPeople} from "./r3d-people-light.js";   /* (the people's own light, as the spectators have it: r3d-people-light.js) */
 
 const L=(face,cap,capC,top,tr,slv,gl,bt,slC)=>[face+16*cap+64*capC,top+4*tr+16*slv+64*gl+128*bt+256*slC];
 const ARM={rest:[0.08,0.10,0.30,0], restR:[0.10,0.12,0.34,0], hip:[-0.10,0.62,1.55,1.57], fold:[0.30,0.12,1.72,1.30], foldL:[0.22,0.10,1.98,1.38], back:[-0.10,0.14,1.40,2.20], pocket:[-0.04,0.16,0.40,0.5],
@@ -63,7 +64,7 @@ export function createCards(max,gain,uT){ const g=new THREE.InstancedBufferGeome
   m.onBeforeCompile=sh=>{ sh.uniforms.uT=UT; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+CVS).replace("#include <beginnormal_vertex>","vec3 cN; vec3 cpos=cardPos(cN); vec3 objectNormal=cN;")
     .replace("#include <begin_vertex>","vec3 transformed=cpos;\n#ifdef USE_MAP\nvMapUv=vCuv;\n#endif");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec4 vFk;").replace("#include <map_fragment>","#include <map_fragment>\nif(vFk.w>0.5) diffuseColor=vec4(vFk.rgb,1.0);")
-      .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFk.w>1.5){ float kl=dot(normal,directionalLights[0].direction); diffuseColor.rgb*=mix(0.36,1.0,smoothstep(-0.12,0.12,kl)); if(kl<0.0) normal-=2.0*kl*directionalLights[0].direction; }\n#endif"); };   /* (the cloth's side away from the sun as its lit side, 40 % darker in the picture: as the figure's own cloth, r3d-crew-body.js) */
+      .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFk.w>1.5){ float kl=dot(normal,directionalLights[0].direction); diffuseColor.rgb*=mix(0.36,1.0,smoothstep(-0.12,0.12,kl)); if(kl<0.0) normal-=2.0*kl*directionalLights[0].direction; }\n#endif"); lambertPeople(sh); };   /* (the cloth's side away from the sun as its lit side, 40 % darker in the picture: as the figure's own cloth, r3d-crew-body.js) */
   m.customProgramCacheKey=()=>"mx-crew-cards3";
   const mesh=new THREE.Mesh(g,m); mesh.name="mx-crew-cards"; mesh.frustumCulled=false; mesh.visible=false; let n=0;
   /* add(): one card; flag(): the card just added carries a flag (the pole's lower end, its upper end, the flag's colour: r3d-crew.js FLAGS) */
