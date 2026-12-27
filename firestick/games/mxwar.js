@@ -2615,6 +2615,9 @@
     function outPlain() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; return L.length ? "Out: " + L.slice(0, 3).map(function (o) { return G.riders[o.id].name + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 3 ? " and " + (L.length - 3) + " more" : "") + "." : ""; }   /* (the same for the phones' one line) */
     function outLineTV() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; if (!L.length) return ""; return '<p class="mxp-out2">Out: ' + L.slice(0, 6).map(function (o) { return esc(G.riders[o.id].name) + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 6 ? " and " + (L.length - 6) + " more" : "") + ".</p>"; }
     function resLi(id, place, extra) { var R = G.riders[id], k = kOfId(id); return '<li class="' + (k >= 0 ? "is-me" : "") + '"' + (k >= 0 ? ' style="--seat:' + hex(k) + '"' : "") + '><span class="mxp-rp">' + place + "</span>" + plateHTML(R) + '<span class="mxp-rn">' + nameHTML(R) + "</span>" + (extra && extra.indexOf("mxp-rx") >= 0 ? outTagTV(id) : "") + (extra || "") + "</li>"; }
+    /* the results and the standings on every phone too (the owner: the TV shows the race, "all the other information ... on everybody's phone"): place, plate, name, the row's last words */
+    function phRows(list, right) { return list.map(function (x) { if (x.sep) return null; var R = G.riders[x.id], k = kOfId(x.id); return { p: x.p, pl: R.plate, mk: A.mk(R.bike), nm: R.name, c: k >= 0 ? SEATS[k].color : "", red: R.id === redId(), x: right(x.id, x.p, x) }; }); }
+    function tagTxt(h) { return String(h || "").replace(/mxp-tag--pts">\+(\d+)</g, '">+$1 pts<').replace(/<\/span>/g, " ").replace(/<[^>]*>/g, "").replace(/\bto the /g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim(); }
     /* a long list: the rows that fit, then the table's riders below them (their real place kept) */
     function capRows(ids, max) {
       if (ids.length <= max) return ids.map(function (id, i) { return { id: id, p: i + 1 }; });
@@ -2694,7 +2697,7 @@
           sub: resultLine(e),
           sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + (ijT ? '<p class="mxp-rvl">' + esc(ijT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
-          info: { kind: "results", title: e.label + " results", res: resultsFor(e) } });
+          info: { kind: "results", title: e.label + " results", res: resultsFor(e), rows: phRows(capRows(e.order, 22), function (id, p) { return (timeCell(id, p - 1) + " " + tagTxt(resultTags(e, id, p))).trim(); }) } });
         if (ch !== "stand") { annLeave(ui.pendRound ? "round" : ""); return ch; }   /* brief 106: the results are closed: nothing more is said about that race */
         await standingsPanel(false);
       }
@@ -2740,7 +2743,7 @@
       if (rvH) btns.push({ id: "riv", label: "All rivalries" });   /* brief 95 B */
       if (G && !G.over && S.roundRaces && btns.length < 4) btns.push({ id: "times", label: "Race times" });   /* the second look: the solo page's Race times of this round */
       if (MX.RCard && L.length) btns.push({ id: "cards", label: "Rider cards" });   /* number 19: a card with his picture for each of the top riders */
-      var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "", sus: susText(), out: outPlain() };
+      var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "", sus: susText(), out: outPlain(), rows: !(top > 0) ? null : phRows(capRows(L.map(function (r) { return r.id; }), 22).map(function (x) { return x.sep ? x : { id: x.id, p: L[x.p - 1].place, pts: L[x.p - 1].pts }; }), function (id, p, x) { return x.pts + " pts"; }) };
       for (;;) {
       var chS = await panel({ kind: "standings", stay: !withNext, eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc((G.results.length ? "After " + plural(G.results.length, "round") + " of " + G.cal.length : "Nobody has points yet: the first ones are paid after round 1 of " + G.cal.length) + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")), sum: rvH,
         body: '<ol class="mxp-res" aria-label="Season standings">' + rowsX + "</ol>", buttons: btns, countdown: nxt ? 20000 : 0, info: info });
