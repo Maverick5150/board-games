@@ -169,3 +169,29 @@ function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKin
     else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
   return false; }
 export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length}; }
+/* ---- CARDS NEAR FIRST (the Fire TV budget, step 5): the trees are thousands of cards in one draw call, in the order they were planted, so a far card is painted before the near
+   one that hides it (mx-2025 round 7 at 14 s: 340k points shaded for the 55k that stay). The mesh draws them nearest first instead: a card behind a nearer one fails the depth test.
+   The owner's attributes stay as they are (it writes them by index: which tree a shot hides, its tint); the mesh draws copies in that order, gathered again when the lens has moved
+   20 m or the owner has changed one (its version). A card's blending replaces and its alpha is only its coverage: the nearest covered sample wins in any order, the picture is the
+   same. Off for a test (cullOff): the owner's own attributes, in their own order. Nothing allocated per picture. */
+export function nearFirst(mesh){ const g=mesh&&mesh.geometry; if(!g||!g.isInstancedBufferGeometry||!g.attributes.aP||mesh.userData.mxNear) return mesh; mesh.userData.mxNear=true;
+  const names=[], src=[], dst=[];
+  for(const k in g.attributes){ const a=g.attributes[k]; if(!a.isInstancedBufferAttribute||a.meshPerAttribute!==1||a.isInterleavedBufferAttribute) continue;
+    const c=new THREE.InstancedBufferAttribute(new a.array.constructor(a.array.length),a.itemSize,a.normalized,1); c.setUsage(THREE.DynamicDrawUsage); names.push(k); src.push(a); dst.push(c); }
+  const P=g.attributes.aP, n=P.count, ord=new Uint32Array(n), key=new Uint16Array(n), NB=1024, cnt=new Uint32Array(NB+1), ver=new Int32Array(src.length).fill(-1), at=new THREE.Vector3(1e9,0,0); let sw=false;
+  const swap=on=>{ if(on===sw) return; for(let j=0;j<names.length;j++) g.setAttribute(names[j],on?dst[j]:src[j]); sw=on; if(!on) at.set(1e9,0,0); };
+  const gather=j=>{ const S=src[j].array, D=dst[j].array, s=src[j].itemSize; for(let q=0;q<n;q++){ const i=ord[q]*s, o=q*s; for(let c=0;c<s;c++) D[o+c]=S[i+c]; } dst[j].needsUpdate=true; ver[j]=src[j].version; };
+  const ob=mesh.onBeforeRender;
+  mesh.onBeforeRender=function(r,s,cam){
+    if(cam&&cam.isPerspectiveCamera){
+      if(cullOff()) swap(false);
+      else { const e=cam.matrixWorld.elements, x=e[12], y=e[13], z=e[14];
+        if(!sw||(x-at.x)*(x-at.x)+(y-at.y)*(y-at.y)+(z-at.z)*(z-at.z)>400){
+          const A=P.array, m=Math.min(n,g.instanceCount==null||g.instanceCount===Infinity?n:g.instanceCount|0); cnt.fill(0);   /* (only the cards the owner draws are sorted; the rest keep their places) */
+          for(let i=0;i<m;i++){ const dx=A[i*4]-x, dy=A[i*4+1]+A[i*4+3]*0.5-y, dz=A[i*4+2]-z; let b=Math.sqrt(Math.sqrt(dx*dx+dy*dy+dz*dz))*16; b=b>NB-1?NB-1:b|0; key[i]=b; cnt[b+1]++; }   /* (0.4 m apart at 10 m, 4 m at 1 km) */
+          for(let b=0;b<NB;b++) cnt[b+1]+=cnt[b];
+          for(let i=0;i<m;i++) ord[cnt[key[i]]++]=i; for(let i=m;i<n;i++) ord[i]=i;
+          for(let j=0;j<names.length;j++) gather(j); swap(true); at.set(x,y,z); }
+        else for(let j=0;j<names.length;j++) if(src[j].version!==ver[j]) gather(j); } }
+    if(ob) ob.apply(this,arguments); };
+  return mesh; }
