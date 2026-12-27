@@ -651,6 +651,7 @@ export function createCams(VIEW){
     if(!shot) return false;
     if(shot.type==="crash"&&shot.seq&&pri<9.5) return true;
     if(shot.why==="start"&&shot.t<shot.min) return true;
+    if(shot.why==="tear"&&shot.t<shot.min&&pri<9.3) return true;   /* (E5: the tear-off shot plays its 3 s: no booth line cuts it) */
     if(shot.why==="holeshot"&&shot.t<shot.min&&pri<9.3) return true;   /* the holeshot shot plays its 4.5 s: no line cuts it */
     if(shot.type==="line"&&shot.pri>=9) return true;
     if(shot.story&&story&&shot.story!==story&&VIEW.T<shot.story.until&&shot.t<2.5&&shot.story.pri>=pri) return true;   /* a story is on the screen for 2.5 s before the next one cuts it */
@@ -2031,8 +2032,9 @@ export function createCams(VIEW){
       else if(shot.cmdT&&!to.on&&to.cnt===shot.c0&&t>shot.cmdT+1.1){ st.toCmd=false; TEARX.why="no go"; pickShot(true); return true; }
       return false; }
     VIEW.tearWant=false;
-    if(VIEW.mode!=="race"||mode!=="auto"||RP||VIEW.finished||VIEW.show||T0<12||T0-TEARX.last<60||lastLapNear()||!shot||shot.own||shot.pri>=8||shot.t<2.2||shot.story||(story&&!story.applied)||HELD.length) return false;
-    if(shot.type==="crash"||shot.type==="line"||shot.type==="gate"||shot.type==="turn1"||shot.type==="show"||shot.why==="start"||shot.why==="yellow"||shot.why==="launch"||shot.why==="holeshot") return false;
+    { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<2.2?"shot young":shot.story?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
+        (shot.type==="crash"||shot.type==="line"||shot.type==="gate"||shot.type==="turn1"||shot.type==="show"||shot.why==="start"||shot.why==="yellow"||shot.why==="launch"||shot.why==="holeshot")?"shot type":"";
+      if(why){ TEARX.why=why; return false; } }
     VIEW.tearWant=true;   /* (race3d.js works out who could go for every man while the director looks) */
     if(T0-TEARX.chk<0.25) return false; TEARX.chk=T0; const D=DR(); if(!D) return false; actScan(); const w=D.busy(ACT,bigNow(),30,null); if(w){ TEARX.why="busy: "+w; return false; }
     const i=tearPick(); if(i<0){ TEARX.why="nobody"; return false; }
