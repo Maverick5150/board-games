@@ -103,7 +103,7 @@ export function* clodTileSteps(){
    away from level n + 2 (bilinear, four times coarser) by HPG[n]: where the chain has averaged the clods of 4 - 15 cm toward one tone, 6 - 20 m from the lens, their light and their gaps
    come back. Level 0 (the lens) is left as it is; slopes and crowns (gba) are the plain average. No sample and no pass more at run time: the same texture, the same memory. */
 const HPG=[0,1.1,2.4,2.8,2.4,1.5,0.7,0,0,0];   /* (a third more since the clods are smaller: a clod of 3 cm is gone by level 2) */
-function* clodMips(o,N){
+export function* clodMips(o,N,G){
   yield;
   const L=[{data:o,width:N,height:N}]; let w=N, src=o;
   while(w>1){ const h=w>>1, d=new Uint8Array(h*h*4);
@@ -111,7 +111,7 @@ function* clodMips(o,N){
     L.push({data:d,width:h,height:h}); src=d; w=h; }
   yield;
   const out=L.map((m,k)=>k===0?m:{data:new Uint8Array(m.data),width:m.width,height:m.height});
-  for(let k=1;k+2<L.length;k++){ const g=HPG[k]||0; if(!g) continue; const A=L[k].data, B=L[k+2].data, wa=L[k].width, wb=L[k+2].width, D=out[k].data, m=wb-1;
+  for(let k=1;k+2<L.length;k++){ const g=(G||HPG)[k]||0; if(!g) continue; const A=L[k].data, B=L[k+2].data, wa=L[k].width, wb=L[k+2].width, D=out[k].data, m=wb-1;
     for(let y=0;y<wa;y++){ const v=(y+0.5)/4-0.5, y0=Math.floor(v), fy=v-y0, r0=((y0+wb)&m)*wb, r1=((y0+1+wb)&m)*wb;
       for(let x=0;x<wa;x++){ const u=(x+0.5)/4-0.5, x0=Math.floor(u), fx=u-x0, c0=(x0+wb)&m, c1=(x0+1+wb)&m,
           b=(B[(r0+c0)*4]*(1-fx)+B[(r0+c1)*4]*fx)*(1-fy)+(B[(r1+c0)*4]*(1-fx)+B[(r1+c1)*4]*fx)*fy, i=(y*wa+x)*4, r=A[i];
