@@ -56,7 +56,7 @@ export function wallTex(lo,paintBoards){
   x.fillStyle="#1e2026"; for(let b=0;b<2048;b+=128) x.fillRect(b,10,5,86);
   x.fillStyle="#2c2f38"; x.fillRect(0,92,2048,4);
   x.restore();
-  const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; return crispMark(t);
+  const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; return crispMark(t);   /* (wrapT clamped: repeated, the boards' bottom row bled into the wall's top edge, a dotted coloured line once the strip is sharp) */
 }
 
 /* the glass of the suites: 12 boxes in 48 m (4 m each; the Fire TV 6 boxes in 24 m, so that its 512 px keep a person's head and shoulders in every lit box: the tier shrinks a bigger picture to 512, r3d-quality.js fitTextures).

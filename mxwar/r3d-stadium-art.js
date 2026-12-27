@@ -54,7 +54,7 @@ export function ribbonTex(lo){
   items.forEach((it,i)=>{ words(x,it[0],sl*(i+0.5),H*0.52,H*0.6,it[1],null,0.2,null,sl*0.78); x.fillStyle=B.red; x.fillRect(sl*i-3,H*0.2,6,H*0.6); });
   const gl=x.createLinearGradient(0,0,0,H); gl.addColorStop(0,"rgba(255,255,255,0.25)"); gl.addColorStop(0.5,"rgba(255,255,255,0)"); x.fillStyle=gl; x.fillRect(0,0,W,H*0.5);
   if(!lo){ x.fillStyle="rgba(0,0,0,0.32)"; for(let y=0;y<H;y+=3) x.fillRect(0,y,W,1); for(let xx=0;xx<W;xx+=3) x.fillRect(xx,0,1,H); }
-  const t=tex(c,true); t.anisotropy=getAniso(); return t;
+  const t=tex(c,true); t.anisotropy=getAniso(); return crispMark(t);   /* (r3d-crisp.js: anisotropic filtering on the Fire TV too: the ribbons are seen along the ring) */
 }
 /* the suites: a band of lit boxes (warm light, a few TVs, people in the glass), a counter rail along the bottom */
 export function suitesTex(lo){
