@@ -83,7 +83,7 @@ const ARCH={
 };
 
 /* paints the whole ring: W x H, x = the direction round (0 = east, running to the south: the course's own angle), y = metres above the foot (base) */
-export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, hi=!!opt.hi, R=opt.R||2000, W=hi?8192:lo?4096:6144, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k);
+export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, hi=!!opt.hi, R=opt.R||2000, W=lo?2048:4096, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k);
   const rnd=rngf(hashS(key+"|pano")), ymax=R*(hh*1.25+0.004), mpp=TAU*R/W, H=Math.max(48,Math.ceil((ymax-base)/mpp)), cv=canvas(W,H), c=cv.getContext("2d"), side=(V.a[3]||-90)*PI/180, kind=V.h[2];
   const dirW=kind==="peaks"||kind==="sierra"||V.f==="mount"||V.f==="slope"||V.f==="basin"; c.clearRect(0,0,W,H);
   const Yp=y=>H-(y-base)/mpp;   /* canvas row of a height */
@@ -104,7 +104,7 @@ export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=
     c.restore(); }
   /* the air at the foot: the land's far edge melts into the horizon's colour */
   const g2=c.createLinearGradient(0,H,0,Yp(R*hh*0.30)); g2.addColorStop(0,css(hazeC,0.92)); g2.addColorStop(0.35,css(hazeC,0.45)); g2.addColorStop(1,css(hazeC,0)); c.fillStyle=g2; c.fillRect(0,Yp(R*hh*0.30),W,H);
-  cv.userData={H,W,ymax,base,foot:mx(P.hill,hazeC,0.5)}; return cv; }
+  cv.userData={H,W,ymax:base+H*mpp,base,foot:mx(P.hill,hazeC,0.5)}; return cv; }   /* (r3d-out-meadow: the ring spans exactly the rows painted, so a hill stands as high as it was drawn) */
 
 /* ---------------- what covers a layer ---------------- */
 function blob(c,x,y,w,h,col,lcol){ c.fillStyle=css(col); c.beginPath(); c.ellipse(x,y,w,h,0,0,TAU); c.fill(); if(lcol){ c.fillStyle=css(lcol,0.6); c.beginPath(); c.ellipse(x-w*0.22,y-h*0.3,w*0.6,h*0.55,0,0,TAU); c.fill(); } }
@@ -173,7 +173,10 @@ export function panoMesh(G,V,key,hor,opt){ const R=2000, cv=paintPano(V,key,Obje
   /* the picture's x runs with the angle a = 0..2PI round the course (east, then south): the mesh's vertices follow it */
   for(let i=0;i<=N;i++){ const a=i/N*TAU, x=G.cx+Math.cos(a)*R, z=G.cz+Math.sin(a)*R; P.push(x,U.base,z,x,U.ymax,z); T.push(i/N,1,i/N,0); if(i<N){ const b=i*2; I.push(b,b+2,b+1,b+1,b+2,b+3); } }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(T,2)); g.setIndex(I);
-  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.flipY=false; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=4; t.name="pano"; t.premultiplyAlpha=false;
+  /* (r3d-out-meadow: the painting goes to the GPU as data, not as a canvas: the quality code shrinks every canvas to the tier's size, and on the TV that left the far country 512 x 8 pixels round the whole
+     horizon, a smear. 2048 wide on the TV (0.4 MB), 4096 elsewhere. Above the ridge the clear texels take the colour below them, so the ridge has no dark seam in the small mip levels) */
+  const W=U.W, H=U.H, d=new Uint8Array(cv.getContext("2d").getImageData(0,0,W,H).data.buffer); for(let i=0;i<W;i++){ let l=-1; for(let j=H-1;j>=0;j--){ const k=(j*W+i)*4; if(d[k+3]>24) l=k; else if(l>=0){ d[k]=d[l]; d[k+1]=d[l+1]; d[k+2]=d[l+2]; } } }
+  const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.flipY=false; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=4; t.name="pano"; t.premultiplyAlpha=false; t.needsUpdate=true; cv.width=cv.height=1;
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false})); m.name="ridges"; m.frustumCulled=false; m.renderOrder=-4; m.userData.foot=[0,1,2].map(i=>Math.pow(U.foot[i]/255,2.2)); return m; }
 
 /* ---------------- the patchwork of the fields: big soft patches, never a pattern ----------------
