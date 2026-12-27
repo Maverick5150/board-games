@@ -221,11 +221,11 @@ const GL_NORMAL=`vec3 mxNg=normal;
 `;
 /* the light: hollows are darker; packed wet clay shines toward the lamps and at a low angle */
 const GL_AO_LO=GL_KEY2+`reflectedLight.indirectDiffuse*=mxAO*mxAO; reflectedLight.directDiffuse*=mix(1.0,mxAO,0.85);
-{ vec3 V=normalize(vViewPosition); float ws=smoothstep(0.25,1.0,mxWet)*(1.0-0.8*mxK), fr=1.0-max(dot(normal,V),0.0); fr*=fr; fr*=fr; float sp=0.0;
+{ float ws=smoothstep(0.25,1.0,mxWet)*(1.0-0.8*mxK); if(ws>0.0||mxPud>0.0){ vec3 V=normalize(vViewPosition); float fr=1.0-max(dot(normal,V),0.0); fr*=fr; fr*=fr; float sp=0.0;   /* (speed: dry dirt has no sheen: its pixels skip the whole block, the picture is the same) */
 #if NUM_DIR_LIGHTS > 0
   sp=max(dot(normal,normalize(directionalLights[0].direction+V)),0.0)+uKey2.w*1.4*max(dot(normal,normalize(mat3(viewMatrix)*uKey2.xyz+V)),0.0); sp*=sp; sp*=sp; sp*=sp; sp*=0.5;
 #endif
-  reflectedLight.directDiffuse+=(uSheen*0.55+diffuseColor.rgb*3.0)*(ws*(sp*uTun.w+fr*0.09)*mxAO*mxAO*mxLu)+uSheen*mxPud*(fr*0.30+sp*uTun.w*8.0+0.02); }
+  reflectedLight.directDiffuse+=(uSheen*0.55+diffuseColor.rgb*3.0)*(ws*(sp*uTun.w+fr*0.09)*mxAO*mxAO*mxLu)+uSheen*mxPud*(fr*0.30+sp*uTun.w*8.0+0.02); } }
 `;
 const GL_AO_HI=GL_KEY2+`reflectedLight.indirectDiffuse*=mxAO*mxAO; reflectedLight.directDiffuse*=mix(1.0,mxAO,0.9);
 float mxWs=smoothstep(0.4,0.92,mxWet);
