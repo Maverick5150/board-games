@@ -328,7 +328,7 @@
     Q + ".mxp-tower.is-cols2 .mx-tw__c{display:none}",
     Q + ".mx-tw__c{display:none !important}",   /* fix19: the card column is gone in every view */   /* NO CARDS ON THE RACE PICTURE (the CEO, 2026-12-21): the tower has no card column over the 3D race: place, name, last lap, gap */
     Q + ".mxp.is-3d .mxp-tower:not(.is-cols2) li{grid-template-columns:1.5rem auto minmax(0,1fr) 4.2rem 4.4rem}",
-    Q + ".mxp-rt{flex:none;margin-left:auto;padding-left:.5rem;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}",
+    Q + ".mxp-rt{flex:none;margin-left:auto;padding-left:.5rem;font:var(--fw-ui) min(1.1rem,calc(var(--rh,1.7rem) * .7))/1.2 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}",
     Q + ".mxp-tl{text-align:right;white-space:nowrap;color:var(--text-2);font-variant-numeric:tabular-nums}",
     Q + ".mxp-tower li.is-sep{background:none;height:.2rem}",
     Q + ".mxp-tp{font:400 var(--fs-md)/1 var(--font-display);color:var(--gold-100);text-align:center;font-variant-numeric:tabular-nums}",
@@ -355,7 +355,7 @@
     Q + ".mxp-acts{display:flex;flex-wrap:wrap;gap:1.5rem;padding:.5rem .25rem .25rem}",
     Q + ".mxp-acts .bg-btn small{display:block;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);opacity:.9}",
     Q + ".mxp-res{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,10),var(--rh,1.7rem));grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:.2rem 1.25rem;align-content:start}",
-    Q + ".mxp-res li{display:flex;align-items:center;gap:.45rem;height:var(--rh,1.7rem);min-width:0;padding:0 .5rem 0 .3rem;border-radius:.45rem;background:var(--ink-3);overflow:hidden;font:var(--fw-ui-strong) var(--fs-micro)/1 var(--font-ui);color:var(--text-1);white-space:nowrap}",
+    Q + ".mxp-res li{display:flex;align-items:center;gap:.45rem;height:var(--rh,1.7rem);min-width:0;padding:0 .5rem 0 .3rem;border-radius:.45rem;background:var(--ink-3);overflow:hidden;font:var(--fw-ui-strong) min(1.25rem,calc(var(--rh,1.7rem) * .78))/1 var(--font-ui);color:var(--text-1);white-space:nowrap}",   /* (the CEO: nothing under 15 px on the TV: names at 15 px where the rows are tall enough, smaller only when 40 riders crowd them) */
     Q + ".mxp-res li.is-me{box-shadow:inset .3rem 0 0 var(--seat,#e7ca90);background:#262038}",
     Q + ".mxp-res li.is-sep{background:none;justify-content:center;color:var(--text-2)}",
     Q + ".mxp-rp{flex:none;min-width:1.6rem;font:400 var(--fs-md)/1 var(--font-display);color:var(--gold-100);text-align:center}",

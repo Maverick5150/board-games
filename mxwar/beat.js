@@ -984,7 +984,9 @@ function beatLine(G,s,nameOf){
   else if(kind==="e") t="Chasing "+nm(tgt)+": even";
   else if(kind==="A") t=ahead<0?"Leading":"Riding alone";
   if(t==null) return null;
-  return { kind:kind, text:t+(sec!=null&&Math.abs(sec)>=0.05?" · "+(sec>0?"+":"-")+sx(sec)+(ahead>=0?" on "+nm(ahead):""):""), sec:sec, ahead:ahead, b:b };
+  var chase=kind==="C"||kind==="c"||kind==="e", same=chase&&ahead===tgt;   /* (a chase line names the man already: "Chasing #33 Name: gaining · -0.1 s on #33 Name" said it twice, and a minus on "gaining") */
+  if(chase&&sec!=null&&((kind==="C"&&sec<0)||(kind==="c"&&sec>0))) return { kind:kind, text:t, sec:sec, ahead:ahead, b:b };
+  return { kind:kind, text:t+(sec!=null&&Math.abs(sec)>=0.05?" · "+(sec>0?"+":"-")+sx(sec)+(ahead>=0&&!same?" on "+nm(ahead):""):""), sec:sec, ahead:ahead, b:b };
 }
 function fmtRace(msv){ var T=TM(); return T&&T.fmtRace?T.fmtRace(msv):String(msv); }
 /* the race clock head of the tower (plan 6.2): "12:40 + 1 lap" counting down a timed race, "TIME'S UP · last lap", "2 LAPS TO GO", "LAST LAP", "Lap 7 of 20" */
