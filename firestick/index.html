@@ -22,7 +22,8 @@
   *{box-sizing:border-box;}
   html,body{margin:0;}
   html{scrollbar-width:none;}   /* the host is always the TV layout: no scrollbar down the right edge (the D-pad still scrolls) */
-  body.bg-app{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;}
+  body.bg-app{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;}   /* no scrollbar on the TV: the D-pad still scrolls */
+  body.bg-app::-webkit-scrollbar{display:none;}
   [hidden]{display:none !important;}
   .muted{color:var(--text-2);}
   /* text straight on the stage keeps its contrast while a light beam passes: the shared dark halo (scene) */

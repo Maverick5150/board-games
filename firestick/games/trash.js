@@ -484,7 +484,7 @@
        of the bottom row, then the seats run clockwise: along the bottom to the left, up the left side, along the top to the right, down the right side. */
     var CWG = [4.6, 4.2, 3.85, 3.5, 3.2, 2.95, 2.7, 2.5, 2.3, 2.1, 1.95];   // layout card widths, in rem
     function plateDims(cwgRem, rem) {
-      var cwg = Math.round(cwgRem * rem), gap = Math.max(3, Math.round(cwg * .07)), pad = Math.max(3, Math.round(cwg * .07)), hd = Math.round(rem * 1.75), ft = Math.round(rem * 1.5), lbl = Math.round(rem * 1.1);
+      var cwg = Math.round(cwgRem * rem), gap = Math.max(3, Math.round(cwg * .07)), pad = Math.max(3, Math.round(cwg * .07)), hd = Math.round(rem * 1.9), ft = Math.round(rem * 1.6), lbl = Math.round(rem * 1.4);   // the 16 px TV text needs the room
       var gw = COLS * cwg + (COLS - 1) * gap, chg = Math.round(cwg * 1.42), rowh = chg + lbl, gh = ROWS * rowh + (ROWS - 1) * gap;
       return { cwg: cwg, gap: gap, pad: pad, gw: gw, gh: gh, chg: chg, lbl: lbl, rowh: rowh, hd: hd, ft: ft, pw: Math.max(gw + 2 * pad + 2, Math.round(rem * 10.2)), ph: hd + gh + ft + 2 * pad };
     }
