@@ -320,6 +320,7 @@
     Q + ".mxp-tower li.is-out{opacity:.55}",
     Q + ".mxp-tower li.is-down{background:#4a1f14;box-shadow:inset 0 0 0 2px #e8775a}",
     Q + ".mxp-tower li.is-down .mxp-tg{color:#ffb4a3;font-weight:800;letter-spacing:.04em}",
+    Q + ".mxp-tower li.is-fight .mxp-tg{color:#ffb4a3;font-weight:800;letter-spacing:.04em}",
     Q + ".mxp-tower li.is-fl .mxp-tl{color:#d9b3ff;font-weight:800}",
     Q + ".mxp-tower.is-cols2 li{grid-template-columns:1.5rem auto minmax(0,1fr) 3.8rem 4.6rem;gap:.25rem}",   /* (mxfix1: the gap column holds "+1:54.002"; the last lap "2:30.304" needs less than it had) */
     Q + ".mxp-ts{display:none}",
@@ -1541,7 +1542,8 @@
     function redId() { if (!G) return null; var k = G.sid + "|" + G.results.length + "|" + G.ri + "|" + (G.over ? 1 : 0); if (redK !== k) { redK = k; redV = S.redPlate(G); } return redV; }   /* (brief-47 F2: keyed by the season too, so a save loaded in the same session never shows the last game's red plate) */
     stats.stFor = function (k) { var c = SEATS[k] && SEATS[k].color; return c ? safeSt(c, null) : null; };   /* tests: the snapshot the phone of seat k would get */
     stats.beatCount = function () { return bt.show | 0; };   /* tests: how many beat shows ran */
-    stats.drawTower = function () { renderTower(null); };   /* tests: patch the tower now (brief 70: the DOM order against the rows of this instant) */
+    stats.drawTower = function () { renderTower(null); };
+    if (MX.FightClock && MX.FightClock.on && !MX.FightClock.__tv) { MX.FightClock.__tv = 1; MX.FightClock.on(function () { try { renderTower(null); pushSoon(); } catch (e) { } }); }   /* N4: the timing changes the moment a fight starts or ends */   /* tests: patch the tower now (brief 70: the DOM order against the rows of this instant) */
     stats.resetRed = function () { redK = ""; cutK = ""; if (typeof TWK !== "undefined" && TWK) TWK.key = ""; };   /* tests: forget the cached red plate and cut line and rebuild the tower rows */
     function plateHTML(R) { var red = R.id === redId(), gen = R.plateGen && R.kind !== "human"; return '<span class="mx-pl' + (gen ? " is-gen" : "") + (red ? " is-red" : "") + '" style="' + A.mkStyle(R.bike) + '">' + (R.plate != null ? R.plate : "-") + "</span>"; }
     function cpuIco() { var B = BG(); return B && B.icon ? B.icon("cpu") : ""; }
@@ -1832,7 +1834,7 @@
       for (i = 0; i < n; i++) {
         r = rows[i]; e = TWK.els[r.s]; c = T.towerCells(r); if (pre) { c.gap = ""; c.last = ""; }
         var R = riderOfS(r.s), k = kOfId(R.id), card = ui.lastCards[r.s], out = c.tag === "out" || c.tag === "pits";
-        var cls = (k >= 0 ? " is-me" : "") + (k >= 0 && ui.need.indexOf(r.s) >= 0 && !ui.intents[r.s] && !machine(k) ? " is-need" : "") + (out ? " is-out" : "") + (r.status === "down" ? " is-down" : "") + (r.fl && r.lastK === r.bestK ? " is-fl" : "") + (mk && mk.win === r.s ? " is-win" : "") + (mk && mk.fight && mk.fight.indexOf(r.s) >= 0 ? " is-fight" : "") + (TWK.short && TWK.short[r.s] ? " is-short" : "") + (rvR && rvR.mark[r.s] ? " is-rival" : "");
+        var cls = (k >= 0 ? " is-me" : "") + (k >= 0 && ui.need.indexOf(r.s) >= 0 && !ui.intents[r.s] && !machine(k) ? " is-need" : "") + (out ? " is-out" : "") + (r.status === "down" ? " is-down" : "") + (c.tag === "fight" ? " is-fight" : "") + (r.fl && r.lastK === r.bestK ? " is-fl" : "") + (mk && mk.win === r.s ? " is-win" : "") + (mk && mk.fight && mk.fight.indexOf(r.s) >= 0 ? " is-fight" : "") + (TWK.short && TWK.short[r.s] ? " is-short" : "") + (rvR && rvR.mark[r.s] ? " is-rival" : "");
         var cl = cm[i + 1]; if (cl) cls += " is-cut" + (cl.to === "next" ? " is-cut2" : "");
         var v = r.place + "|" + c.gap + "|" + c.last + "|" + cls + "|" + (card == null ? "" : card) + "|" + (out ? 1 : 0) + "|" + (cl ? cl.text : "");
         if (TWK.cells[r.s] === v) continue;
