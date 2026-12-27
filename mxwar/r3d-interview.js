@@ -70,7 +70,7 @@ export function createInterview(env){
   /* ---------------- start / stop ---------------- */
   I.start=function(sp){ I.stop(); spec=sp; I.i=sp.i; t=0; I.level=0; I.talk=0; I.ask=0; gesture=null; gT=0; gNext=3.2; tone=0; key=""; drink=0; lastLevel=0; kick=0; nodT=-9; looks=0; tLook=0; shW=0;
     setup=((sp.setup|0)%SETUPS.length+SETUPS.length)%SETUPS.length; I.kind=SETUPS[setup]; const h0=hash(sp.id+"|"+sp.seed); camSide=(sp.side!=null?sp.side:((h0&1)?1:-1));
-    E1=[sp.cx,sp.cz]; RR=[sp.cz,-sp.cx]; anchor={x:sp.x,z:sp.z}; CR=createIvCrew(!!env.lo,24); scene.add(CR.mesh); LKS=[]; FANS=[]; RP=null; curShot="close";
+    E1=[sp.cx,sp.cz]; RR=[sp.cz,-sp.cx]; anchor={x:sp.x,z:sp.z}; CR=createIvCrew(!!env.lo,26); scene.add(CR.mesh); LKS=[]; FANS=[]; RP=null; curShot="close";
     { const mm=new THREE.MeshLambertMaterial({color:0x0c0c0e}), g=new THREE.Group(), h=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.026,0.13),mm), c=new THREE.Mesh(new THREE.BoxGeometry(0.064,0.064,0.064),mm); h.position.z=0.065; c.position.z=0.155; g.add(h); g.add(c); g.visible=false; scene.add(g); mic=g; own.push(h.geometry,c.geometry,mm); }
     const rnd=build(sp);
     /* the rider: standing, facing the reporter who stands a step towards the lens and to the screen's left (b < 0 with camSide) */

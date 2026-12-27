@@ -83,7 +83,7 @@ function play(G,o){
   }
   function runClip(s,len){
     if(st.dead||!st.rider) return; var ev=s.ev, ok=false; elClip.textContent=(plans[st.pi].name||"")+(s.cap?"  \u00b7  "+s.cap:""); 
-    try{ var pr=o.V.clip({k:ev.k,t0:ev.t0,t1:ev.t1,tm:ev.tm,a:ev.a,d:ev.d,slow:0.6,why:"interview"}); if(pr&&pr.then) pr.then(function(v){ if(st.dead) return; if(v){ elClip.className="mxiv-clip on"; later(function(){ elClip.className="mxiv-clip"; try{ o.V.clipStop(); }catch(e){} },len); } else elClip.className="mxiv-clip"; }); ok=true; }catch(e){ ok=false; }
+    try{ var pr=o.V.clip({k:ev.k,t0:ev.t0,t1:ev.t1,tm:ev.tm,a:ev.a,d:ev.d,slow:0.6,why:"interview"}); elClip.className="mxiv-clip on"; var ct=later(function(){ elClip.className="mxiv-clip"; try{ o.V.clipStop(); }catch(e){} },len); if(pr&&pr.then) pr.then(function(){ clearTimeout(ct); elClip.className="mxiv-clip"; }); ok=true;   /* (the promise comes home when the moment is OVER, or at once when it cannot be shown) */ }catch(e){ ok=false; }
     void ok; }
   function levelTick(){ if(st.dead||!st.step) return; var s=st.step;
     if(!st.rider&&!st.on) return;   /* (her question: her lips follow her own voice, from its first sound on) */
