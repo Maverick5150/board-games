@@ -16,6 +16,7 @@ import {glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
 import {dress,outdoorSteps} from "./r3d-outdoor.js";
 import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
 import {createCrew} from "./r3d-crew.js";
+import {createSite} from "./r3d-site.js";
 import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course, PI=Math.PI;
@@ -284,10 +285,11 @@ export function* buildWorldSteps(C,look,q){
   yield "world:crew";   /* [live] */
   const exit=exitPlace(C,{ground:GR,hf:ctx.hf,road:ctx.exitRoad});   /* (the place was chosen before the wall, the fences and the blocks were made: C.exit; now its heights and its lenses) */
   const crew=CREW=createCrew(C,look,q,{ground:gAt,avoid:signs,exit:exit}); root.add(crew.mesh);
+  const site=createSite(C,look,q,{ground:gAt,avoid:signs,exit:exit,people:crew.people}); root.add(site.mesh);   /* (2026-12-27: the medic post, the water truck, tents, tyres, bins: r3d-site.js) */
   const around=info&&info.frame, frame=function(dt,tw,cam,T,lap,len,num,RST,Li,done){ windFrame(dt,tw,cam,RST); if(around) around(dt,tw,cam,T,lap,len,num,RST,Li,done); };
   /* (brief 84's rule for brief 93's things) at every cut, live or in a replay: whoever and whatever of ours stands between the lens and the riders' way (CAMS.way) is left out until the next one */
   const after0=info&&info.after, eyeL=new THREE.Vector3(1e9,0,0); let shotL=null; const after=function(cam,tgt,shot,way){ if(after0) after0(cam,tgt,shot,way); const p=cam.position, on=shot===shotL&&eyeL.distanceToSquared(p)<9; eyeL.copy(p); if(on) return; shotL=shot; const w=way?way():null; crew.clear(p,w); fin.clear(p,w); props.clear(p,w); };
-  return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,exit:exit,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
+  return {root,ctx,track,fin,info,matTrack,dirt,props:props,crew:crew,site:site,exit:exit,frame:frame,after:after};   /* frame(dt, tw, cam): optional per-frame work for the surroundings (race3d.js calls it if set) */
 }
 
 /* the helpers the old one-file module exported: still importable from here (they live in r3d-util.js now) */
