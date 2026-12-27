@@ -88,6 +88,8 @@ void main(){ vec2 uv=vec2((vUv.x+vK)/uTiles,vUv.y); vec4 t=texture2D(map,uv); gl
   mat.userData.hdr=true; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.renderOrder=5; return m;   /* userData.hdr: already written for the HDR chain (the lead's L.apply leaves it alone) */
 }
 
+/* the parts the speedway stand (r3d-stadium-speedway.js) is built from */
+export const stadiumParts={get Mesher(){return Mesher;},get loft(){return loft;},get makeRing(){return makeRing;},get levelFn(){return levelFn;},get glowSprites(){return glowSprites;}};
 export function stadium(C,look,q,root,ctx){
   const lo=!!q.lo, F=C.layout.floor||[-66,66,-48,32], x0=F[0], x1=F[1], z0=F[2], z1=F[3], cx=(x0+x1)/2, cz=(z0+z1)/2, W=x1-x0, D=z1-z0;
   /* the quality tier: from the perf specialist's options when they exist (crowd.detail 0.35 / 0.7 / 1, crowd.anim, post.shafts, tier id), else from lo; each field can also be given outright (q.segs, q.fancy, q.cards, q.towers, q.haze, q.banners) */

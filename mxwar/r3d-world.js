@@ -12,6 +12,8 @@ const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,fbm,pfbm,canvas,tex,rngf,merge,paint,xf,clear,getAniso} from "./r3d-util.js";
 import {SOIL,dirtMaps,padMaps,trackMaterial,addTrack,addTrackSteps} from "./r3d-track.js";   /* ([live] addTrackSteps: buildWorldSteps) */
 import {stadium as stadiumBowl,glowSprites} from "./r3d-stadium-bowl.js";
+import {speedwayStands,moonAndStars} from "./r3d-stadium-speedway.js";
+import {glowBake} from "./r3d-stadium-art.js";   /* package 11: the speedway's night grandstand */
 import {glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
 import {dress,outdoorSteps} from "./r3d-outdoor.js";
 import {WIND,GLSL_WIND,windFrame,createBlocks,placeBales,inTheWay} from "./r3d-props.js";
@@ -210,9 +212,10 @@ function speedway(C,look,q,root,ctx){
   const EX=exitPlace(C,{hf:(x,z)=>hf(x,z)-0.15});   /* number 13: the pit road the riders leave by (part of this mesh) */
   root.add(new THREE.Mesh(EX?merge([og].concat(roadParts(EX))):og,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
   /* the grandstand along the front stretch (south), with the crowd */
-  const gsW=900, gs=new THREE.Mesh(new THREE.PlaneGeometry(gsW,60),new THREE.MeshLambertMaterial({map:(()=>{ const t=crowdTex(q.lo,true); t.repeat.set(gsW/(CROWD.cols*CROWD.seat),60/(CROWD.rows*CROWD.row)); return t; })(),side:THREE.DoubleSide}));
+  let SP=null; try{ SP=speedwayStands(THREE,root,ctx,{cx:cx,cz:cz+40,A:A,B:B,lo:!!q.lo,night:look.night!==false,year:look.year,rank:q.rank,far:1.9}); if(SP&&look.night!==false) moonAndStars(THREE,root,true,!!q.lo); }catch(e){ SP=null; }   /* (the grandstand along the front stretch: three tiers, suites, a roof with lamp banks: r3d-stadium-speedway.js; the old flat sheet stays only if that fails) */
+  const gsW=SP?0:900, gs=SP?new THREE.Object3D():new THREE.Mesh(new THREE.PlaneGeometry(gsW,60),new THREE.MeshLambertMaterial({map:(()=>{ const t=crowdTex(q.lo,true); t.repeat.set(gsW/(CROWD.cols*CROWD.seat),60/(CROWD.rows*CROWD.row)); return t; })(),side:THREE.DoubleSide}));
   gs.position.set(cx,22,cz+B+40+28); gs.rotation.x=-0.78; root.add(gs);
-  const gsBack=new THREE.Mesh(new THREE.BoxGeometry(gsW,4,4),new THREE.MeshLambertMaterial({color:0x22222a})); gsBack.position.set(cx,44,cz+B+40+50); root.add(gsBack);
+  const gsBack=SP?new THREE.Object3D():new THREE.Mesh(new THREE.BoxGeometry(gsW,4,4),new THREE.MeshLambertMaterial({color:0x22222a})); gsBack.position.set(cx,44,cz+B+40+50); root.add(gsBack);
   /* the infield ground */
   const W=1500, D=900, cs=q.lo?40:24, nx=Math.ceil(W/cs), nz=Math.ceil(D/cs);
   const g=new THREE.PlaneGeometry(W,D,nx,nz); g.rotateX(-Math.PI/2); g.translate(cx,0,cz+40);
@@ -235,12 +238,12 @@ function speedway(C,look,q,root,ctx){
   const tg=paint(new THREE.CylinderGeometry(0.35,0.5,30,6),lin("#3a3c44")); tg.translate(0,15,0);
   const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
   /* stadium-style lights along the far grandstand roof */
-  for(let i=0;i<14;i++) glows.push([cx-gsW/2+gsW*(i+0.5)/14,48,cz+B+40+52,9]);
+  if(SP&&SP.glows) ctx.extraGlows=SP.glows; else for(let i=0;i<14;i++) glows.push([cx-gsW/2+gsW*(i+0.5)/14,48,cz+B+40+52,9]);
   if(look.night!==false) ctx.glow(glows,0xfff1d6);   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */
   ctx.hf=hf;
   if(look.night===false){ ctx.sky(0x3f78c4,0x7fb0e0,0xc9e0ee,true); ctx.fog(0xb8d0e4,260,1500); }
   else { ctx.sky(0x0a1024,0x2b3a66,0x6a4a5a); ctx.fog(0x101626,220,1100); }
-  return {cx:cx,cz:cz};
+  return {cx:cx,cz:cz,frame:SP&&SP.frame};
 }
 
 /* ---------------- the whole world ---------------- */
@@ -256,8 +259,9 @@ export function* buildWorldSteps(C,look,q){
   /* the lights' glow (outdoor night lights, the speedway): instanced camera-facing soft lights, additive; list = [x, y, z, size] (r3d-stadium-bowl.js glowSprites: the same sprite shader as the stadium's towers) */
   ctx.glow=function(list,color){
     if(q.lo) list=list.filter((g,i)=>i%2===0);
-    const c=new THREE.Color(color), L=list.map(g=>({x:g[0],y:g[1],z:g[2],s:g[3],r:c.r,g:c.g,b:c.b,k:0,a:1.15}));
-    const m=glowSprites(glowSheet(),L,{uTime:{value:0}}); root.add(m); ctx.glowMesh=m;
+    const c=new THREE.Color(color), L=list.map(g=>({x:g[0],y:g[1],z:g[2],s:g[3],r:c.r,g:c.g,b:c.b,k:0,a:1.15})), X=ctx.extraGlows;   /* (X: the grandstand's lamp banks, glows, stars and beams, in the same draw call) */
+    if(X) L.push.apply(L,X);
+    const m=glowSprites(X?glowBake():glowSheet(),L,{uTime:{value:0}}); root.add(m); ctx.glowMesh=m;
   };
   ctx.sky=function(top,mid,hor,sun){
     const g=new THREE.SphereGeometry(2600,24,12), P=g.attributes.position, c=new Float32Array(P.count*3), t=lin("#"+top.toString(16).padStart(6,"0")), m=lin("#"+mid.toString(16).padStart(6,"0")), h=lin("#"+hor.toString(16).padStart(6,"0"));
