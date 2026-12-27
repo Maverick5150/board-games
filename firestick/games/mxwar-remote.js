@@ -49,11 +49,12 @@
     var o = { bps: 0, down: 0, why: "" }, bad, bw = s.lim === "bandwidth" || s.loss > 0.04;
     bad = s.lim === "cpu" || (s.tvFps > 0 && s.tvFps < 26) || s.tvDec > 40 || (s.fps > 0 && s.fps < 26);
     st.bad = bad ? (st.bad | 0) + 1 : 0; st.bw = bw ? (st.bw | 0) + 1 : 0; st.good = (!bad && !bw && s.fps >= 28 && s.loss < 0.01) ? (st.good | 0) + 1 : 0;
+    if (st.good >= 20) st.floorN = 0;
     if (s.t - (st.t | 0) < 8000) return o;
     var big = s.w > 1300;   /* only a picture bigger than 720p gets smaller for the line, the encoder or the TV's decoder: the pieces cost the phone's drawing, not the stream */
     if (st.bw >= 3) { st.t = s.t; st.bw = 0; if (s.bps > 3.2e6) { o.bps = Math.max(3e6, Math.round(s.bps * 0.75)); o.why = "the line is full: less per picture"; } else if (big) { o.down = 1; o.why = "the line is full: a smaller picture"; } return o; }
     if (st.bad >= 4) { st.t = s.t; st.bad = 0; o.why = s.lim === "cpu" ? "the phone's encoder is busy" : s.tvDec > 40 ? "the TV's decoder is busy" : "pictures are late";
-      if (big) o.down = 1; else if ((s.lim === "cpu" || s.tvDec > 40 || (s.tvFps > 0 && s.tvFps < 26)) && (st.floorN = (st.floorN | 0) + 1) >= 3) { o.hand = 1; o.why += " even at 720p: the TV draws"; } return o; }
+      if (big) o.down = 1; else if ((s.lim === "cpu" || s.tvDec > 40 || (s.tvFps > 0 && s.tvFps < 26)) && (st.floorN = (st.floorN | 0) + 1) >= 5) { o.hand = 1; o.why += " even at 720p: the TV draws"; } return o; }
     if (st.good >= 20 && s.bps < s.want * 0.98) { st.t = s.t; st.good = 0; o.bps = Math.min(s.want, Math.round(s.bps * 1.12)); o.why = "the line is free: a sharper picture"; }
     return o;
   }
@@ -460,7 +461,7 @@
           if (s.type === "codec") codecs[s.id] = s.mimeType;
           if (s.type === "outbound-rtp" && s.kind === "video") { var q = pe || {}, n = (s.framesEncoded || 0) - (q.n || 0), t = (s.totalEncodeTime || 0) - (q.t || 0); fps = n; if (n > 0 && t > 0) enc = enc * 0.6 + 400 * t / n; pe = { n: s.framesEncoded || 0, t: s.totalEncodeTime || 0 }; o.fps = s.framesPerSecond || n; o.w = s.frameWidth; o.h = s.frameHeight; o.lim = s.qualityLimitationReason || "none"; o.codec = s.codecId; o.enc = s.encoderImplementation; o.ms = n > 0 ? Math.round(1000 * t / n) : 0; o.pli = s.pliCount; o.nack = s.nackCount; }
           if (s.type === "remote-inbound-rtp" && s.kind === "video") { if (s.roundTripTime > 0) rtt = rtt * 0.6 + s.roundTripTime * 400; o.loss = s.fractionLost || 0; }
-        }); o.cn = codecName(); lastOut = Object.assign(lastOut || {}, o); D.out = { fps: o.fps, w: o.w, h: o.h, enc: o.enc, lim: o.lim, codec: o.codec, cn: o.cn, ms: o.ms, bps: bps, loss: o.loss, tvdc: tvdc };
+        }); o.cn = codecName(); lastOut = lastOut || {}; for (var ok in o) lastOut[ok] = o[ok]; D.out = { fps: o.fps, w: o.w, h: o.h, enc: o.enc, lim: o.lim, codec: o.codec, cn: o.cn, ms: o.ms, bps: bps, loss: o.loss, tvdc: tvdc };
         control(lastOut);
       }).catch(function () { });
     }, 1000);

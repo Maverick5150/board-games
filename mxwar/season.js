@@ -91,6 +91,8 @@ function normalize(o){
 var PF="Alex|Ben|Brody|Caleb|Carter|Cody|Colton|Dalton|Derek|Dylan|Evan|Garrett|Hayden|Jace|Jared|Jesse|Josh|Kade|Kyle|Landon|Logan|Luke|Mason|Nate|Owen|Parker|Reid|Ryder|Seth|Shane|Travis|Tyler|Wade|Wyatt|Zane".split("|");
 var PL="Abbott|Barnes|Bennett|Brooks|Carver|Dawson|Ellis|Fowler|Grant|Hale|Hayes|Holt|Keller|Lane|Mercer|Monroe|Nolan|Parsons|Pierce|Quinn|Rhodes|Sawyer|Shaw|Sutton|Talbot|Vance|Walsh|Warren|Wells|Yates".split("|");
 var MAKES=["Honda","Yamaha","Kawasaki","Suzuki","KTM","Husqvarna","GasGas"];
+/* facts audit: a labelled privateer of a NEW season (G.fm) rides one of the makes that season's real riders rode (no GasGas in 1980); a season saved before has no G.fm and keeps the old list */
+function makesOf(G){ var out=[],seen={"Privateer":1},k,b; for(k in G.riders){ b=G.riders[k].kind==="pro"?G.riders[k].bike:null; if(b&&!seen[b]){ seen[b]=1; out.push(b); } } return out.length?out:MAKES; }
 
 /* ---------------- a new season ---------------- */
 function newSeason(season,index,opts,humans,seed){
@@ -99,7 +101,7 @@ function newSeason(season,index,opts,humans,seed){
   var o=normalize(opts);
   var G={v:VER,id:"mxwar",sid:season.id,series:season.series,seriesName:season.seriesName,year:season.year,cls:season.cls,name:season.name,
     fmt:season.format,status:season.status,o:o,rs:(seed==null?Math.floor(Math.random()*4294967296):seed)>>>0,
-    riders:{},roster:[],humans:[],priv:[],formats:{},cal:[],ri:0,round:null,race:null,rmap:null,rkey:null,
+    fm:1,riders:{},roster:[],humans:[],priv:[],formats:{},cal:[],ri:0,round:null,race:null,rmap:null,rkey:null,
     results:[],pts:{},st:{},last:null,over:false,log:[],ai:{}};
   if(o.quali==="on") G.qs=G.rs;   /* (fix49: the season's own seed, the root of every qualifying time and form) */
   var used={}, i, holder={};
@@ -174,7 +176,7 @@ function privateer(G){
   if(taken[nm.toLowerCase()]) nm="Privateer "+(G.priv.length+1);
   var used={}; for(id in G.riders) used[G.riders[id].plate]=1;
   id="p"+G.priv.length;
-  G.riders[id]={id:id,name:nm,kind:"privateer",plate:plate(G,used),plateGen:true,bike:MAKES[rint(G,MAKES.length)],country:null,pos:null};
+  G.riders[id]={id:id,name:nm,kind:"privateer",plate:plate(G,used),plateGen:true,bike:(G.fm?makesOf(G):MAKES)[rint(G,(G.fm?makesOf(G):MAKES).length)],country:null,pos:null};
   G.priv.push(id); return id;
 }
 
@@ -492,6 +494,7 @@ function endRace(G){
   try{ styAfter(G,R); }catch(x){}   /* number 19: how he rides develops (view only) */
   var IJ3=IJ(); if(IJ3&&IJ3.on(G)) try{ var il=IJ3.race(G,R,r); if(il&&il.length) G.last.inj=il; }catch(x){}   /* number 9: who was hurt in this race's falls (G.last.inj) */
   var J1=JN(); if(J1) try{ J1.race(G,R,r); }catch(x){}   /* mxann4: the race in the journal */
+  if(MX.Interviews&&MX.Interviews.keep) try{ MX.Interviews.keep(G,R,r); }catch(x){}   /* number 15: the finished race stays for the interviews (a reference, nothing written) */
   G.race=null; G.rmap=null; G.rkey=null;
   if(RG.done) ev=ev.concat(endRound(G));
   return ev;

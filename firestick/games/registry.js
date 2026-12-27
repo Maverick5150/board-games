@@ -47,6 +47,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/styles.js"); if (j >= 0 && t.indexOf("../mxwar/rcard.js") < 0) t.splice(j + 1, 0, "../mxwar/rcard.js"); var q = LIST[i].files.phone, k = q.indexOf("games/mxwar-phone.js"); if (k >= 0 && q.indexOf("../mxwar/rcard.js") < 0) q.splice(k, 0, "../mxwar/styles.js", "../mxwar/rcard.js"); } })();
   /* brief 95 B: the rivalries (mxwar/rivals.js), as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/rivals.js") < 0) t.splice(j + 1, 0, "../mxwar/rivals.js"); } })();
+  /* number 15: the rider interviews (mxwar/words-15.js, interviews.js, interview-ui.js; the phones never load them), as above */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/interviews.js") < 0) t.splice(j + 1, 0, "../mxwar/words-15.js", "../mxwar/interviews.js", "../mxwar/interview-ui.js"); } })();
   /* number 11: a fight after the flag (mxwar/fights.js, the words in words-11.js) */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/fights.js") < 0) t.splice(j + 1, 0, "../mxwar/fights.js", "../mxwar/words-11.js"); } })();
   /* number 10: rough stuff and the officials (mxwar/rough.js), after rivals.js; the phones never load it */
