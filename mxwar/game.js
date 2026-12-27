@@ -1301,7 +1301,7 @@ function slow3D(info){
   try{ console.warn("mxwar: the 3D race is too slow on this device: the 2D view",info&&info.why); }catch(e){}
   if(gfx()==="auto") lsSet(SLOWK,Date.now());
   v3state="slow"; to2D();
-  toast("The 3D race was too slow here: the race goes on in the classic 2D view (Menu, Graphics, to try 3D again).",{ms:5200});
+  toast("The 3D race was too slow here: the race goes on in the classic 2D view (Menu, Settings, Picture and replays, to try 3D again).",{ms:5200});
 }
 /* the page's mode: body.mx-3d shows the 3D picture in the lane's place (index.html) and the camera button */
 function mode3D(){ var on=race3D(); document.body.classList.toggle("mx-3d",on); var b=$("camBtn"); if(b) b.hidden=!on; if(on) camLabel(); if(!on&&ui.std){ ui.std=false; document.body.classList.remove("mx-std"); } syncRest(); }
@@ -1369,7 +1369,7 @@ function rpSkip(){ if(!RP.on||!V3||!V3.replayStop) return false; if(Date.now()-R
 /* the last big moment, on demand (R, Rewind, the Menu's button): from the Menu the race is shown again first */
 function rpNow(){
   if(!race3D()||!V3||!V3.camReplay) return false; if(RP.on){ rpSkip(); return true; }
-  if(rpSet()==="off"){ toast("Instant replays are Off (Menu, Graphics).",{icon:"info",ms:1800}); return false; }
+  if(rpSet()==="off"){ toast("Instant replays are Off (Menu, Settings, Picture and replays).",{icon:"info",ms:1800}); return false; }
   var ok=false; try{ ok=V3.camReplay(); }catch(e){ ok=false; } if(!ok) toast("Nothing to replay just yet.",{icon:"info",ms:1400}); return ok; }
 function rpFromMenu(){
   if(!G||G.over||!race3D()) return;
@@ -2525,7 +2525,7 @@ function beatCss(){
   document.head.appendChild(st);
 }
 beatCss();
-(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent=MX.Beat&&MX.Beat.HAND_MS<5000?"Your turns play by themselves, so there is nothing to tap. (A race saved before keeps its own 10-second turns.)":"Your turn plays by itself every 10 seconds. Off: you tap every 10 seconds, and a missed tap turns Auto back on."; })();
+(function(){ var d=$("autoRow")&&$("autoRow").querySelector(".bg-row__desc"); if(d) d.textContent=MX.Beat&&MX.Beat.HAND_MS<5000?"The gate drops by itself, so you only watch. Switch it off to drop the gate yourself.":"Your turn plays by itself every 10 seconds. Off: you tap every 10 seconds, and a missed tap turns Auto back on."; })();
 document.addEventListener("visibilitychange",function(){ if(!beatRace()) return; trackShow(); if(!document.hidden) beatDrive(); else { clearTimeout(btimer); btimer=0; } });
 /* the Auto switch in a beat race sets every person's Auto from what they have now (one person on Auto by his shot clock: the tap turns it off) */
 ["autoBtn","autoRow"].forEach(function(id){ $(id).addEventListener("click",function(){ if(bOn()){ var hs=raceHumans(); if(hs.length) cfg.auto=hs.every(autoOf); } },true); $(id).addEventListener("click",function(){ beatAutoAll(cfg.auto); }); });
