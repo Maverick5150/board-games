@@ -91,7 +91,7 @@ export const MAT={
   caseM:K("#363940",0.70,0.50), cover:K("#83878f",0.88,0.40), cyl:K("#202127",0.55,0.50), head:K("#4a4c54",0.75,0.42),
   steel:K("#9a9da5",0.92,0.34), exh:K("#8e8a82",0.86,0.42), muff:K("#7e8187",0.86,0.44), cap:K("#18191c",0.35,0.42),
   black:K("#111215",0.25,0.55), blackM:K("#0d0e10",0.0,0.82), seat:K("#17181b",0.0,0.82,0,1,5), rubber:K("#0c0c0e",0.0,0.90), tread:K("#101012",0.0,0.88,0,1,2), side:K("#17171a",0.0,0.84),
-  gold:K("#b88f3e",0.92,0.34), upper:K("#c9ccd3",1.0,0.14), forkO:K("#7d6438",0.84,0.38), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#1d1e22",0.86,0.34),
+  gold:K("#b88f3e",0.92,0.34), upper:K("#c9ccd3",1.0,0.14), forkO:K("#7d6438",0.84,0.38), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.88,0.30),
   rim:K("#c8cbd2",0.93,0.30), hub:K("#6f727a",0.92,0.34), spoke:K("#a9acb4",0.90,0.34,0,1,1), disc:K("#85898f",0.92,0.32), discD:K("#3c3e44",0.8,0.45),
   plastic:{c:[1,1,1],mt:0.0,rg:0.17,tint:1,ao:1,kind:0}, accent:{c:[1,1,1],mt:0.0,rg:0.26,tint:2,ao:1,kind:0}, grip:K("#1a1a1d",0.0,0.85), lever:K("#b6b9c0",0.9,0.35), bolt:K("#8c8f97",0.9,0.4),
   spring:{c:[1,1,1],mt:0.55,rg:0.35,tint:2,ao:1,kind:0}, shockB:K("#17181c",0.8,0.38), chain:K("#4b4842",0.85,0.42), rad:K("#4a4d55",0.75,0.5), slit:K("#050506",0.0,0.9),
@@ -273,9 +273,9 @@ function wheelBuild(d,rear){
   const hubW=rear?0.052:0.044, hubPts=[[0.012,-hubW-0.016],[0.026,-hubW-0.016],[0.026,-hubW],[0.050,-hubW],[0.050,-hubW+0.007],[0.030,-hubW+0.012],[0.030,hubW-0.012],[0.050,hubW-0.007],[0.050,hubW],[0.026,hubW],[0.026,hubW+0.016],[0.012,hubW+0.016]];
   const hub=lathe(d>=2?hubPts:(TV?[[0.012,-hubW-0.016],[0.050,-hubW],[0.050,hubW],[0.012,hubW+0.016]]:[[0.012,-hubW-0.016],[0.050,-hubW],[0.030,-hubW+0.012],[0.030,hubW-0.012],[0.050,hubW],[0.012,hubW+0.016]]),d>=2?16:8); hub.applyMatrix4(Zaxis); B.add(hub,withMat(MAT.hub,{uv:"none",noGrad:true}));
   /* spokes: 36 laced in two sets (d2), 16 (d1) */
-  const nsp=d>=2?18:d===1?(TV?4:6):0;
+  const nsp=d>=2?18:d===1?(TV?8:9):0;   /* (number 30f: the wheel was a disc with four spokes a side on the TV) */
   for(let k=0;k<nsp;k++) for(const sd of [-1,1]){ const th=k/nsp*TAU+(sd>0?PI/nsp:0), off=(sd>0?1:-1)*0.5, a=V(Math.cos(th)*0.046,Math.sin(th)*0.046,sd*hubW*0.9), th2=th+off*0.62, b=V(Math.cos(th2)*(ri-0.003),Math.sin(th2)*(ri-0.003),sd*rw*0.35);
-    B.add(rod(a,b,0.0016,0.0016,d>=2?3:3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }
+    B.add(rod(a,b,d>=2?0.0016:0.0021,d>=2?0.0016:0.0021,d>=2?3:3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }
   /* brake disc (right, +z): wave rotor and its carrier; the rear has the sprocket on the left */
   if(d>=1){ const R=rear?0.119:0.133, zd=rear?0.052:0.047, ring=[]; const nw=d>=2?48:(TV?12:16), P=[], I=[];
     for(let i=0;i<nw;i++){ const t=i/nw*TAU, ro=R+0.0045*Math.cos(t*(rear?10:12)); P.push(Math.cos(t)*ro,Math.sin(t)*ro,zd+0.0025,Math.cos(t)*(R-0.030),Math.sin(t)*(R-0.030),zd+0.0025,Math.cos(t)*ro,Math.sin(t)*ro,zd-0.0025,Math.cos(t)*(R-0.030),Math.sin(t)*(R-0.030),zd-0.0025); }
