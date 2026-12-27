@@ -792,6 +792,7 @@ export function createFx(opts){
   };
   /* tests (number 30 D): how much of the frame the see-through sprites (dust, smoke, roost lumps) paint twice or more: a 96-wide grid, every live sprite that is seen at 4% or more, projected with the drawing camera; the share of the cells painted once / twice / three times */
   FX.overdraw=function(cam,asp){
+    cam=cam||LCAM; asp=asp||(cam&&cam.aspect)||1.78; if(!cam) return null;
     const GW=96, GH=Math.max(8,Math.round(GW/(asp||1.78))), g=new Uint8Array(GW*GH), e=cam.matrixWorldInverse.elements, P0=cam.projectionMatrix.elements[0], P5=cam.projectionMatrix.elements[5];
     for(let k=0;k<NS;k++){ const o4=k*4; if(aB[o4+3]<0.04) continue; const x=aA[o4], y=aA[o4+1], z=aA[o4+2], s=aA[o4+3], d=-(e[2]*x+e[6]*y+e[10]*z+e[14]); if(d<0.7) continue;
       const nx=(e[0]*x+e[4]*y+e[8]*z+e[12])*P0/d, ny=(e[1]*x+e[5]*y+e[9]*z+e[13])*P5/d, rx=s*P0/d*0.8, ry=s*P5/d*0.8, a=aB[o4+3]*Math.min(1,(d-0.7)/1.5); if(a<0.04) continue;
