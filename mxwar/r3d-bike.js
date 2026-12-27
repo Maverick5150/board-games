@@ -131,7 +131,7 @@ export function gripAt(D,s,o,k){ const g=BIKE.GRIP; o[k]=g.x; o[k+1]=g.y; o[k+2]
 /* how much more than the steering the bars are turned: twisted in their clamps, shaken by a front wheel out of true */
 export const barShake=(D,st)=>(((D>>8)&3)===1?0.030*Math.sin(st.spinF||0):0);
 const BREAK_GLSL=["vec3 bkBreak(vec3 p,float d,float ct,float mz){ float kd=floor((mod(mz+0.01,32.0)+0.5)/4.0), b=mod(d+0.01,8.0), s=mod(floor(d/8.0+0.001),2.0)*2.0-1.0, lv=mod(floor(d/64.0+0.0002),4.0); b=floor(b);",
-"  if(mod(floor(d/16.0+0.0005),2.0)>0.5&&(ct>5.5||(kd>5.5&&kd<6.5))) return vec3(0.42,1.0,0.0);",
+"  if(mod(floor(d/16.0+0.0005),2.0)>0.5&&((ct>5.5&&ct<6.5)||(kd>5.5&&kd<6.5))) return vec3(0.42,1.0,0.0);",
 "  if(mod(floor(d/32.0+0.0003),2.0)>0.5&&kd>2.5&&kd<3.5&&p.x<-0.62){ float j=-0.655+0.028*sin(p.z*63.0); if(p.x<j) p=vec3(j,p.y>0.985?0.985:p.y,p.z); }",
 "  if(ct>0.5&&ct<2.5&&abs(lv-ct)<0.5){ vec2 P0=vec2("+CTL.LV[0].toFixed(4)+","+CTL.LV[1].toFixed(4)+"), q=p.xy-P0; p.xy=P0+vec2(0.42*q.x+0.91*q.y,-0.91*q.x*1.0+0.42*q.y); p.y-=0.30*max(0.0,abs(p.z)-"+CTL.LV[2].toFixed(3)+"); }",
 "  if(b>0.5&&p.y>1.150&&ct<5.5&&!(kd>5.5&&kd<6.5)){ float z=p.z*s, w=smoothstep(0.05,0.17,z); if(w>0.0){ float e=w*b*"+BARA.toFixed(4)+", c=cos(e), n=sin(e), y=p.y-"+BARP[1].toFixed(3)+", q=z-"+BARP[2].toFixed(3)+"; p=vec3(p.x-q*n*0.75,"+BARP[1].toFixed(3)+"+y*c-q*n,("+BARP[2].toFixed(3)+"+y*n+q*c)*s); } }",
@@ -150,7 +150,7 @@ function bikeMaterial(lo,D,U,year){
   m.onBeforeCompile=sh=>{
     const liv=liveryTexture(year,lo?1:2); sh.uniforms.uLiv={value:liv}; sh.uniforms.uLivL={value:Math.log2(liv.image.width/BL.W)}; sh.uniforms.uDec={value:D.t}; sh.uniforms.uDecG={value:new THREE.Vector4(D.cols,D.rows,0,0)}; sh.uniforms.uBkC={value:U.c}; sh.uniforms.uBkA={value:U.a};
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own bike is never dissolved near the lens: r3d-util.js MX_KEEP, CAMS.keep) */
-    sh.uniforms.uMudCol={value:new THREE.Vector3(0.115,0.066,0.032)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
+    sh.uniforms.uMudCol={value:new THREE.Vector3(0.072,0.044,0.024)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
       .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);\nif(abs(bkRr-13.0)<0.5&&position.y>0.76) objectNormal=normalize(objectNormal+vec3(0.0,0.0,position.z*5.0)); else if(abs(bkRr-1.0)<0.5&&abs(normal.z)>0.4) objectNormal=normalize(objectNormal+vec3(0.0,(position.y-(position.x>-0.09?0.86:0.88))*4.2,0.0));   /* (number 30: pressed plastic is round) */")
@@ -159,7 +159,7 @@ function bikeMaterial(lo,D,U,year){
       .replace("#include <color_vertex>","#include <color_vertex>\n"+KICK_VS+"float bkMt=aMat.x, bkMzF=bkMz;\n{ int bi=int(instanceColor.r); vec4 kc=uBkC[bi], ka=uBkA[bi]; float nq=floor(kc.w/16.0+0.001), sw=kc.w-16.0*nq, nd=mod(nq,4.0), fk=floor(nq/4.0+0.001), sty=mod(sw,8.0), red=step(7.5,sw);\n  float wl=step(31.5,bkMz); float rr=bkMz-32.0*wl; float kd=floor((rr+0.5)/4.0); float tn=(rr-4.0*kd)*(1.0-step(6.5,kd));\n"+
         /* (package 3) tint 3 = THE FRAME: satin aluminium (a metal: its tint is taken off, so the fragment shader treats it as metal), or the make's painted steel (no metal: it shades as glossy paint) */
         "  vec3 fc=fk<0.5?"+C3(FRAME_COL[0])+":(fk<1.5?"+C3(FRAME_COL[1])+":(fk<2.5?"+C3(FRAME_COL[2])+":"+C3(FRAME_COL[3])+")); if(tn>2.5){ if(fk<0.5) bkMzF-=3.0; else bkMt=0.0; }\n"+
-        "  vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); }\nvMat=vec4(bkMt,aMat.y,bkMzF,aMat.w); vLoc=position; vNl=normal;");
+        "  vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); if(bkCt>6.5) vMud.x*=0.12; }\nvMat=vec4(bkMt,aMat.y,bkMzF,aMat.w); vLoc=position; vNl=normal;");
     let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform float uLivL;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
     const f=n=>n.toFixed(4), rv=r=>"vec4("+r.map(f).join(",")+")";
     fs=fs.replace("#include <color_fragment>",[
@@ -248,7 +248,7 @@ function bikeMaterial(lo,D,U,year){
         " vec3 bkEm=mix(vec3(0.030,0.021,0.014),vec3(0.046,0.055,0.078),smoothstep(-0.06,0.10,bkUp))+vec3(0.72,0.68,0.60)*bkBd*bkLp;",
         " totalEmissiveRadiance+=bkEn*vMat.w*bkDry*bkPl*(0.040+0.42*bkFr)+bkEm*vMat.w*bkDry*vMat.x*0.60*(0.28+0.72*vColor.rgb); }",
         ""].join("\n")); }
-    fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider) */
+    fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>1.5||uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider; 2 = every bike) */
     sh.fragmentShader=KEY_RIM(fs);   /* (light and shadow team: the bright edge toward the key light, r3d-key.js) */
   };
   m.customProgramCacheKey=()=>"mxbike6-"+(phys?"phys":std?"std":"lam");
