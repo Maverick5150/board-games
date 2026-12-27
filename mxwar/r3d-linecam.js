@@ -9,7 +9,7 @@ import {clamp,sstep} from "./r3d-util.js";
 const PI=Math.PI, R2D=180/PI, lerp=(a,b,t)=>a+(b-a)*t, wr=a=>a>PI?a-2*PI:a<-PI?a+2*PI:a;
 /* K: a, e the lens' turn (from the line of rest) and tilt, va, ve its speed; oa, oe what is left of the last hand-over (critically damped, ova, ove its speed); i the man it is on; g the second man's share; fe the tilt he asks for, a little smoothed (whoops, landings);
    wa, we, wv, wu, n what the lens wanted last and how fast that moved (n: pictures since the last hand-over) */
-const K={on:false,a:0,e:0,va:0,ve:0,oa:0,oe:0,ova:0,ove:0,om:7,i:-1,g:0,fe:0,hold:0,wa:0,we:0,wv:0,wu:0,n:0,sk:{}}, Q={pos:{x:0,y:0,z:0}};
+const K={on:false,a:0,e:0,va:0,ve:0,oa:0,oe:0,ova:0,ove:0,om:7,i:-1,g:0,fe:0,hold:0,wa:0,we:0,wv:0,wu:0,n:0,pid:-1,py:0,vy:0,sk:{}}, Q={pos:{x:0,y:0,z:0}};
 /* the seconds until he is at the line (negative: he has just gone over it) */
 export function due(V,r){ const L=V.C.L; let d=-(r.s||0)%L; if(d<0) d+=L; if(d>L-32) d-=L; if(r.onStart) return 1e9; return d/Math.max(4,r.v||0); }
 /* metres past the line (negative: before it) */
@@ -37,7 +37,8 @@ export function lineRig(V,c,dt,snap,E,T,RG,first){
   const r0=i0>=0?V.rs[i0]:null, due0=r0?(lip-6-p0)/Math.max(5,r0.v||9):99;
   /* where the lens wants to look: his own direction, but as long as he is far away only so much that he stays inside the picture */
   let a=0, e=e0;
-  if(r0&&due0<3.4){ aim(r0,E,b,e0,hh,hv,c,A0,i0===wi?0:3.6); wait(A0,p0,lip,hh,e0); a=A0.a; e=A0.e;
+  if(r0&&K.pid===i0&&dt>0&&!snap) K.vy+=((r0.pos.y-K.py)/dt-K.vy)*(1-Math.exp(-dt/0.05)); else K.vy=0; if(r0){ K.py=r0.pos.y; K.pid=i0; } LVY=clamp(K.vy,-14,10);   /* (N8: where he will be a moment from now: the tilt leads him instead of lagging behind: the wheels of a man who falls stay in) */
+  if(r0&&due0<3.4){ aim(r0,E,b,e0,hh,hv,c,A0,i0===wi?0:3.6); if(!(c.free&&i0===wi)) wait(A0,p0,lip,hh,e0); a=A0.a; e=A0.e;
     let g=0; if(i1>=0&&asp>1.2){ const r1=V.rs[i1], gap=(p0-p1)/Math.max(6,r1.v||9); g=(i0===wi?0.22:0.5)*sstep(0.62,0.24,gap)*(1-sstep(land-3,land+1,p0)); if(g>0.002||K.g>0.002){ aim(r1,E,b,e0,hh,hv,c,A1,3.6); wait(A1,p1,lip,hh,e0); } }
     K.g=snap?g:K.g+(g-K.g)*(1-Math.exp(-Math.max(0,dt)/0.22)); if(K.g>0.002&&i1>=0){ a=lerp(a,A1.a,K.g); e=lerp(e,A1.e,K.g); } }
   else K.g=0;
@@ -46,7 +47,7 @@ export function lineRig(V,c,dt,snap,E,T,RG,first){
   if(snap||!K.on){ K.on=true; K.oa=K.oe=K.ova=K.ove=K.va=K.ve=0; K.i=id; K.hold=0; K.n=0; }
   else if(id!==K.i&&id<0&&(K.hold+=dt)<0.7){ const x=Math.exp(-7*dt); K.va*=x; K.ve*=x; a=K.a+K.va*dt; e=K.e+K.ve*dt; K.oa=K.oe=K.ova=K.ove=0; K.n=0; }   /* (nobody: it comes to rest where it is and stays there for a moment) */
   else if(id!==K.i){ K.oa=wr(K.a-a); K.oe=K.e-e; K.ova=K.va; K.ove=K.ve;   /* a hand-over: one soft swing, which begins with the speed the lens has just now */
-    if(id>=0){ const h=0.04, v=(r0.v||0)*h; Q.pos.x=r0.pos.x+Math.cos(r0.th||0)*v; Q.pos.y=r0.pos.y; Q.pos.z=r0.pos.z+Math.sin(r0.th||0)*v; Q.th=r0.th||0; aim(Q,E,b,e0,hh,hv,c,A1,i0===wi?0:3.6); wait(A1,p0+(r0.v||0)*h,lip,hh,e0); K.ova-=clamp(wr(A1.a-A0.a)/h,-6,6); }
+    if(id>=0){ const h=0.04, v=(r0.v||0)*h; Q.pos.x=r0.pos.x+Math.cos(r0.th||0)*v; Q.pos.y=r0.pos.y; Q.pos.z=r0.pos.z+Math.sin(r0.th||0)*v; Q.th=r0.th||0; aim(Q,E,b,e0,hh,hv,c,A1,i0===wi?0:3.6); if(!(c.free&&i0===wi)) wait(A1,p0+(r0.v||0)*h,lip,hh,e0); K.ova-=clamp(wr(A1.a-A0.a)/h,-6,6); }
     K.om=id<0?3.2:clamp(8.6-Math.abs(K.oa)*2.2,5.2,8.6); K.i=id; K.hold=0; K.n=0; }
   else { K.hold=0; if(K.n>1&&dt>0){ const lim=0.04+8*dt*dt, ja=wr(a-K.wa-K.wv*dt), je=e-K.we-K.wu*dt; if(Math.abs(ja)>lim||Math.abs(je)>lim){ K.oa=wr(K.oa-ja); K.oe-=je; K.n=0; } } }   /* (what it wants jumps, another second man or one who falls: the jump goes into the swing, the lens itself never jumps) */
   if(dt>0){ if(K.n>0){ K.wv=wr(a-K.wa)/dt; K.wu=(e-K.we)/dt; } K.n++; K.wa=a; K.we=e;
@@ -55,10 +56,10 @@ export function lineRig(V,c,dt,snap,E,T,RG,first){
     if(!snap&&dt>0){ const st=wr(a1-K.a), lm=(i0===wi?6:4.4)*dt; if(st>lm||st<-lm){ const q=wr(K.a+(st>0?lm:-lm)); K.oa=wr(K.oa+q-a1); K.ova=0; a1=q; } }   /* (nobody whips a big camera round: 250 degrees a second at the most; the man who is quicker than that goes out of the picture and the rest of the way is a soft swing) */
     if(snap) K.va=K.ve=0; else if(dt>0){ K.va=wr(a1-K.a)/dt; K.ve=(e1-K.e)/dt; } K.a=a1; K.e=e1; }
   T.set(E.x+Math.cos(b+K.a)*dL,E.y+Math.tan(K.e)*dL,E.z+Math.sin(b+K.a)*dL); RG.fov=fov; RG.roll=0; RG.near=0.25; RG.clr=0.5; RG.follow=true; }
-const A0={a:0,e:0,r:0}, A1={a:0,e:0,r:0};
+const A0={a:0,e:0,r:0}, A1={a:0,e:0,r:0}; let LVY=0;
 /* THE CAMERA WAITS AT THE LINE: a man who is still to come moves the lens by 20 degrees at the most, and not at all while he rides on another lane out of the picture (it swung round after a man 45 m before the line who rode past right behind it); from the lip on it is free to go with him */
 function wait(o,p,lip,hh,e0){ const f=1-sstep(lip-6,lip+1,p); if(f<=0) return; const w=1-sstep(0.35+hh*0.7,0.35+hh*1.5,Math.abs(o.r)); o.a=lerp(o.a,clamp(o.a,-0.35,0.35)*w,f); o.e=lerp(o.e,lerp(e0,o.e,w),f); }
 /* pm: a man who goes past closer to the lens than this is followed as if he went past at this distance: the turn stays a turn (he flew by at 0.9 m and the lens went round at 919 degrees a second); 0 for the winner, he stays in the middle */
 function aim(r,E,b,e0,hh,hv,c,o,pm){
   const p=r.pos, d=Math.max(1.2,Math.hypot(p.x-E.x,p.z-E.z)), near=sstep(30,9,d); let rx=p.x-E.x, rz=p.z-E.z; if(pm>0&&d<16){ const fx=Math.cos(r.th||0), fz=Math.sin(r.th||0), al=rx*fx+rz*fz, pe=rx*fz-rz*fx, sd=c.ah>0?(c.as>0?1:-1):(pe<0?-1:1), m0=pm*sstep(16,8,d), q=sd*Math.max(pe*sd,m0); rx=al*fx+q*fz; rz=al*fz-q*fx; } let a=wr(Math.atan2(rz,rx)-b); o.r=wr(Math.atan2(p.z-E.z,p.x-E.x)-b); if(c.ah>0){ if(c.as>0){ if(a<-1.9) a+=2*PI; a=Math.min(a,c.ah); } else { if(a>1.9) a-=2*PI; a=Math.max(a,-c.ah); } }   /* (no further than where they roll out: nobody is followed; a man who has gone past behind the lens counts as further round, not as one who comes again) */
-  const m=hh*lerp(0.56,0.14,near), n=hv*lerp(0.42,0.16,near), e=Math.atan2(p.y+0.12-E.y,d); o.a=a+clamp(-a,-m,m); o.e=e+clamp(e0-e,-n,n); }
+  const m=hh*lerp(0.56,0.14,near), n=hv*lerp(0.42,0.09,near), e=Math.atan2(p.y+0.12+clamp(LVY*0.07,-0.9,0.5)-0.2*near-E.y,d); o.a=a+clamp(-a,-m,m); o.e=e+clamp(e0-e,-n,n); }
