@@ -24,10 +24,11 @@ function make(X){
   function watch(){
     var r=A.race; if(!r||!r.gated||r.sim||r.done) return; var s=st(), rows=X.rows(); if(!rows||!rows.length) return;
     if(rows[0].s!==s.lead){ s.from=s.lead; s.lead=rows[0].s; s.leadAt=A.now; }
+    var i, x, dn=s.down=s.down||{}, f;
+    for(i=0;i<rows.length;i++){ x=rows[i]; f=x.status==="down"||!!x.dnf||x.status==="out"; if(f&&!dn[x.s]) s.fell[x.s]=A.now; dn[x.s]=f; }   /* a fall is noted the moment the rows show it (the crash call comes in that very tick: on the 0.4 s beat it found no fall and was thrown away) */
     if(A.now-s.at<STEP) return;
-    s.at=A.now; var last=s.pl.length?s.pl[s.pl.length-1]:null, p=s.pl.length>=KEEP?s.pl.shift():[], i, x, a, b; if(s.t.length>=KEEP) s.t.shift();
-    for(i=0;i<rows.length;i++){ x=rows[i]; p[x.s]=x.place; if(last&&last[x.s]!=null){ a=last[x.s]; b=x.place; if(b<a) s.up[x.s]=A.now; else if(b>a) s.dn[x.s]=A.now; }
-      if((x.status==="down"||x.dnf||x.status==="out")&&!(s.down&&s.down[x.s])) s.fell[x.s]=A.now; (s.down=s.down||{})[x.s]=x.status==="down"||!!x.dnf||x.status==="out"; }
+    s.at=A.now; var last=s.pl.length?s.pl[s.pl.length-1]:null, p=s.pl.length>=KEEP?s.pl.shift():[], a, b; if(s.t.length>=KEEP) s.t.shift();
+    for(i=0;i<rows.length;i++){ x=rows[i]; p[x.s]=x.place; if(last&&last[x.s]!=null){ a=last[x.s]; b=x.place; if(b<a) s.up[x.s]=A.now; else if(b>a) s.dn[x.s]=A.now; } }
     s.pl.push(p); s.t.push(A.now);
   }
   /* the place of a rider ms ago (null: not known that far back) */
@@ -110,13 +111,16 @@ function make(X){
   /* how much of the race is run, 0..1 (by the leader's laps), and whether this is the end of it */
   function part(){ var r=A.race, rows; if(!r||!r.gated||!(r.len>0)) return 0; rows=X.rows(); var pr=rows&&rows[0]&&rows[0].pr!=null?rows[0].pr:Math.max(0,(r.lap|0)-1); return Math.max(0,Math.min(1,pr/((X.laps&&X.laps())||r.len))); }
   function closing(){ var r=A.race; return !!(r&&r.gated&&r.len>2&&(r.lap|0)>=r.len-1); }
-  /* the breath between two lines of talk: lively at the start, wide in the middle, short again toward the flag. k: the length already chosen (ms) */
+  /* the breath between two lines of talk: lively at the start, a little wider in the middle, short again toward the flag. k: the length already chosen (ms).
+     (2026-12-27, the owner: "The announcers need to talk about what is happening": the old middle (x2.1, and now and then 3 to 7 s more, multiplied too) left up to
+     30 s of nothing; the bikes are still heard, never more than about 5.5 s between two lines of talk) */
   function breath(ms,rnd){
     var r=A.race, p=part(), k; if(!r||r.len<3) return ms;
     if(closing()) return Math.round(ms*0.75);
-    k=p<0.15?1.1:p<0.3?1.5:p<0.7?2.1:p<0.85?1.5:1;
-    if(p>=0.3&&p<0.7&&rnd()<0.22) ms+=3000+rnd()*4000;   /* now and then only the bikes */
-    return Math.round(ms*k);
+    k=p<0.15?1.05:p<0.3?1.2:p<0.7?1.35:p<0.85?1.2:1;
+    ms=Math.round(ms*k);
+    if(p>=0.3&&p<0.7&&rnd()<0.15) ms+=1200+rnd()*1600;   /* now and then only the bikes */
+    return Math.min(ms,5500);
   }
   /* how loud a topic counts now (0: not now). seats: the riders the line is about */
   function weigh(k,cd){

@@ -530,7 +530,7 @@ function create(o){
   }
   /* the intensity table rates the live bank's lines by their number: the recorded lines have other numbers and take their event's level (an empty table of lines) */
   function recTable(on){ try{ var D=MX.IntensityData; if(!D||!D.events) return; for(var k in D.events){ var e=D.events[k]; if(on){ if(e.lines&&!e._liveLines){ e._liveLines=e.lines; e.lines=[]; } } else if(e._liveLines){ e.lines=e._liveLines; delete e._liveLines; } } }catch(x){} }
-  var A={G:null,R:null,rmap:null,race:null,round:null,now:0,q:[],seq:0,id:0,rs:((o.seed==null?(Date.now()&0x7fffffff):o.seed)>>>0)||1,
+  var A={G:null,R:null,rmap:null,race:null,round:null,now:0,q:[],seq:0,id:0,usedRn:{},rs:((o.seed==null?(Date.now()&0x7fffffff):o.seed)>>>0)||1,
     booth:{until:0,cur:null,lastEnd:-1e9,lastWho:null,run:0,lastAction:-1e9,lastPri:0,lastEv:"",fb:false},
     recent:[],hype:{},bags:{},named:{},cd:{},names:{},sid:null,rounds:{},used:{},
     sit:{party:false,lcqSaid:false,redHist:[],redSeen:-1,clinched:false},
@@ -995,6 +995,21 @@ function create(o){
       r.lwAt=L.at; r.lwT=A.now; var ll=r.lap>=r.len&&lapsKnown();
       if(r.cur&&q(ll?"last_lap_battle":"lead_change",{role:"C",ctx:leadCtx({s:L.s,from:r.tl},ll),due:A.now,ttl:5,followP:0.4,story:ll?"last-lap":"lead-change",subj:[L.s]})){ r.changes++; r.changeLaps.push(r.lap); } }
     if(!r.llSaid&&r.lap>=r.len&&r.len>1&&lapsKnown()&&r.cur&&r.cur[0]&&L.lap>=0.3){ r.llSaid=1; if(!A.q.some(function(x){ return x.ev==="last_lap_lead"; })) q("last_lap_lead",{role:"C",ctx:lastLeadCtx(),due:A.now,ttl:9,pri:2,followP:0.35,story:"leader"}); }
+    if(TMm()) youWatch(r);
+  }
+  /* (2026-12-27) the home rider's place as the picture shows it: a place won or lost is called that second. The lap's plan called it as the lap was decided,
+     before the pass could be seen (truth.js said no: 28 of 65 of the person's passes went unheard, "loses a spot" never once). A crossing (the transfer
+     line, the podium, the top ten) after 9 s, any other change after 16 s; a fall is the crash call's story */
+  function youWatch(r){
+    if((r.lap|0)<2||!r.humanCd) return; var c=rclock(), rows=c!=null?liveRows(c):null; if(!rows||!rows.length) return; var yw=r.yw=r.yw||{};
+    humanSeats().forEach(function(s){
+      var x=rowOf(rows,s), w=yw[s]; if(!x||!racingRow(x)){ yw[s]=null; return; } if(!w){ yw[s]={p:x.place}; return; } if(x.place===w.p) return;
+      if(A.q.some(function(it){ return (it.ev==="you_up"||it.ev==="you_down"||/^crash_/.test(it.ev))&&it.subj&&it.subj.indexOf(s)>=0; })) return;
+      var m={s:s,p:x.place,p0:w.p,d:w.p-x.place}, cross=(r.cut>0&&((m.p0>r.cut&&m.p<=r.cut)||(m.p0<=r.cut&&m.p>r.cut)))||((m.p0>3)!==(m.p>3))||((m.p0>10)!==(m.p>10));
+      if(A.now-(r.humanCd[s]||-1e9)<(cross?9000:16000)) return;
+      yw[s]={p:x.place}; r.humanCd[s]=A.now;
+      q(m.d>0?"you_up":"you_down",{ctx:youCtx(m),due:A.now,ttl:4,pri:cross?2:1,story:"you",subj:[s],followP:lapLen(r.lap)>=15000?0.5:0});
+    });
   }
   function recTold(s){ var r=A.race; if(!r||!(s>=0)) return; if(r.tl!==s){ r.tl=s; r.tlAt=A.now; } r.tlNew=null; (r.tlAll=r.tlAll||{})[s]=1; }
   function recFront(){ var r=A.race; if(!r||!r.gated||r.sim||r.ckSaid||r.skipped||r.left||!A.R||A.R.over||(r.flagged&&A.now>=(r.flagAt||0)-1500)) return -1; var L=rstand(); return L.length&&L[0].live&&!L[0].out?L[0].s:-1; }
@@ -1276,7 +1291,7 @@ function create(o){
     b.cur={id:line.id,at:A.now,est:line.est,pri:it.pri,who:who,done:false,ev:it.ev,lv:lvr?lvr.lv:0,post:!!it.post,stg:it.stg|0};   /* stg (brief 106): 0 = about the race, 1 = the round (the podium), 2 = the season (the champion): what a later screen may still hear */
     b.until=A.now+line.est; b.run=b.lastWho===who?b.run+1:1; b.lastWho=who; b.lastPri=it.pri; b.lastEv=it.ev;
     if(it.pri===3&&role==="C") b.lastAction=A.now;
-    A.recent.push(out.tpl); if(A.recent.length>12) A.recent.shift(); A.used[out.tpl]=A.now;
+    A.recent.push(out.tpl); if(A.recent.length>12) A.recent.shift(); A.used[out.tpl]=A.now; { var bm9=BMM(); if(bm9) A.usedRn[out.tpl]=bm9.races(); }   /* (the race it was last heard in: talk staleLine()) */
     { var bm4=BMM(); if(bm4) bm4.said(it.ev,role,tplText(out.tpl),out.text); }   /* number 41 */
     if(TR) TR.said(it.ev,role,ctx,out);
     if(REC) recNote(it,ctx,out);   /* number 28: who leads and which gap the listener has heard */
@@ -1390,7 +1405,7 @@ function create(o){
   /* the next line in the queue that will come due (a chained line waits for its predecessor and is not counted) */
   /* the lines whose facts are read live when they are said (the race clock, the view's own moment): one held back for the next cards may still be
      said early in the next lap; every other line is about its own lap and goes stale with it */
-  var CARRY={crash_pile:1,crash_remount:1,crash_out:1,multi_crash:1,lead_change:1,lapped:1};   /* a lap of traffic the view showed at the very end of a lap is still true a moment later (its own 8 s) */
+  var CARRY={crash_pile:1,crash_remount:1,crash_out:1,multi_crash:1,lead_change:1,lapped:1,you_up:1,you_down:1};   /* (the home rider's pass is called as the picture shows it: deep in the field that is after the leader has started the next lap) */   /* a lap of traffic the view showed at the very end of a lap is still true a moment later (its own 8 s) */
   var FACTSLOT=/\{(?!(rider|last|other|otherLast|you|by|p[1-5]|last[1-5]|a|b|c|aLast|bLast|cLast|red|redLast|second|secondLast|third|first|cutRider|bubble|star|riders|others|humans|lapper|champion|champ|next|old|m1winner|bestBy|quickLast|leaderLast|aheadLast|behindLast|hsLast|wLast|lLast|hwinner|hchamp|num)\})[A-Za-z0-9]+\}/;   /* a slot that is a fact (any slot but a name or a plate) */
   var ATLINE={crash_pile:1,crash_remount:1,crash_out:1,multi_crash:1};   /* still news after the winner's call: a man on the ground (a pass is not: the places are called at the line) */
   function dropQ(pred){ var gone=[]; A.q=A.q.filter(function(x){ if(pred(x)){ gone.push(x.id); return false; } return true; }); gone.forEach(resolveAfter); }
@@ -1741,7 +1756,7 @@ function create(o){
     if(K>=2) rows.forEach(function(x){ if(!onTrack(x)||lapsBy(x.s,cl)<K||R.tm.r[x.s].hold[K]||R.tm.yz[K]) return; var lt=(crossT(x.s,K)-crossT(x.s,K-1))/1000; if(!quick||lt<quick.t) quick={s:x.s,t:lt,k:K}; });
     if(quick&&quick.s!==lead.s&&factFresh("L|quick|"+quick.k,600000)&&factFresh("L|lap|"+quick.s+"@"+quick.k,600000)) vs.push({v:"quick",w:1});
     var pk=pickVar("laps",vs); if(!pk) return null;
-    return {k:"laps",ev:"talk_laps",sc:pk.v==="bestNew"?1.4:1,fp:0.25,ctx:lapsTalkCtx(pk.v,best,quick,hs[0]),mark:function(){ useVar("laps",pk.v); if(pk.v==="bestNew"||pk.v==="best"||pk.v==="bestYou") A.tk.bestSaid=bestKey; }};
+    return {k:"laps",ev:"talk_laps",sc:pk.v==="bestNew"?3.2:1,now:pk.v==="bestNew",fp:0.25,   /* a new fastest lap of the race is news: told while it is new (it was heard for 3 of 32) */ctx:lapsTalkCtx(pk.v,best,quick,hs[0]),mark:function(){ useVar("laps",pk.v); if(pk.v==="bestNew"||pk.v==="best"||pk.v==="bestYou") A.tk.bestSaid=bestKey; }};
   }
   function lapsTalkCtx(v,best,quick,hseat){
     return function(){
@@ -2752,6 +2767,7 @@ function create(o){
       var cd=null; try{ cd=T[1](rows||[],cl); }catch(e){ if(o.debug) throw e; cd=null; }
       if(!cd) return;
       var tw=TR?TR.weigh(k,cd):1; if(!tw) return;
+      if(cd.now&&f<1) f=1;   /* news of this second (a new fastest lap): not held back because the topic was heard a moment ago */
       cd.k=k; cd.race=race; cd.fb=fb; cd.score=T[2]*f*(cd.sc||1)*(0.8+0.4*rnd())*tw;
       { var bm6=BMM(); if(bm6){ cd.score*=bm6.topicW(k); if(k==="battle"){ var sh6=bm6.shape(), ck6=rclock(); if(ck6!=null&&(r.battleN|0)>ck6/(sh6&&sh6.calm?40000:33000)+2){ cd.score*=0.12; if(rnd()<0.75) return; } } } }   /* number 41: tonight's likes; about 45 fight lines a race, not 84 */
       if(cd.sig&&tk.sigAt&&tk.sigAt[cd.sig]!=null&&t-tk.sigAt[cd.sig]<45000) cd.score*=0.3;   /* the same fact again inside 45 s: only when there is nothing fresher */
@@ -2784,7 +2800,7 @@ function create(o){
     var lo=1000, hi=2500; if(o.chatter==="less"){ lo=5200; hi=8200; } else if(o.chatter==="more"){ lo=600; hi=1500; }
     var r=A.race, b=Math.max(1,r.lap|0), real=(b===1&&r.fl>0?r.fl:r.lapS)*1000, scr=lapLen(b), k=real>0&&scr<real*0.9?Math.max(0.3,scr/real):1;
     var bm7=BMM(), sh7=bm7&&bm7.shape(), gk=1, extra=0; if(sh7){ gk=sh7.gapK; if(rnd()<sh7.quiet) extra=2000+rnd()*3000; }   /* number 41: busy or calm; now and then the bikes are heard (2 to 5 s) */
-    var ms=Math.round((lo+rnd()*(hi-lo))*k*gk+extra); return TR&&o.chatter!=="more"?TR.breath(ms,rnd):ms;   /* truth.js: the bikes have the middle of the race, the voices the end */
+    var ms=Math.round((lo+rnd()*(hi-lo))*k*gk+extra); return TR&&o.chatter!=="more"&&o.chatter!=="less"?TR.breath(ms,rnd):ms;   /* truth.js: a little more room in the middle, the voices the end (Chatter Less keeps its own long gaps, More its short ones) */
   }
   function talk(){
     if(!talkOK()) return false;
@@ -2807,6 +2823,12 @@ function create(o){
       (tk.recentK=tk.recentK||[]).push(!!cd.race); if(tk.recentK.length>10) tk.recentK.shift();
       if(cd.sig) (tk.sigAt=tk.sigAt||{})[cd.sig]=t; return true; }
     function drop(it){ A.q=A.q.filter(function(x){ return x!==it; }); }
+    /* (2026-12-27, the owner: "there's too much repeating. Every single race should be different."): the talk first looks for a topic whose line now is made of
+       phrases not heard in the last 5 races (booth-memory.js), and only then takes the best line heard lately: a topic that is said out (the top-five read
+       has a dozen lines the recording can say, and was read ten times a race) gives way to the topics with fresh words */
+    var fresh1=false, stale=[];
+    function staleLine(cd,pre){ var bm=BMM(); if(!bm||!pre.out||!EV[cd.ev]) return false; var tx=tplText(pre.out.tpl), rn=A.usedRn[pre.out.tpl]; return !!tx&&(bm.tierOf(cd.ev,pre.role,tx)>=3||(rn!=null&&bm.races()-rn<=2)); }   /* (or the very template in the last 2 races: a read of places only, "{p4} in fourth, {p5} in fifth", has no phrase the memory ages) */
+    function staleOK(){ return t-lastEnd()>=(TR&&TR.closing()?1500:3500); }   /* a line heard lately waits 3.5 s for news first (1.5 s on the last two laps) */
     var held=null;   /* mxann4: the talk lines that would refer to a person talked about in the last PN_REST: tried after the other RACE topics, before the
                         context (the race keeps its share of the talk) */
     function restHeld(pre){ return ((pre&&pre.out&&pre.out.refs)||[]).some(function(x){ var R=rider(x.id); return !!(R&&R.kind==="human"&&pnRest(x.id)); }); }
@@ -2818,6 +2840,7 @@ function create(o){
         it.talk=cd.k;
         var pre=inRace(it,function(){ return prepare(it); });
         if(!pre){ drop(it); continue; }
+        if(fresh1&&staleLine(cd,pre)){ stale.push(cd); drop(it); continue; }   /* (2026-12-27) its line was heard in the last 5 races: another topic's fresh line first */
         if(pre.est>fit){ if(!short||pre.est<short.pre.est) short={cd:cd,pre:pre,ev:cd.ev}; drop(it); continue; }
         if(held&&!cd.held&&restHeld(pre)){ cd.held=true; held.push(cd); drop(it); continue; }   /* mxann4: he was just talked about: the race around him first */
         it.pre=pre;
@@ -2869,7 +2892,7 @@ function create(o){
       var cands=talkCands(rows,cl); if(REC&&recStart()){ cands=cands.filter(function(x){ return x.k==="open"; }); if(!cands.length) return false; }   /* number 28: between the drop and turn one only the start is called (no "Roczen has won here before" over it) */
       else if(REC&&recBusy()) cands=cands.filter(function(x){ return !RECIDLE[x.k]; });
       var main=cands.filter(function(x){ return !x.fb; }), fbk=cands.filter(function(x){ return x.fb; });
-      held=[]; var ok1=tryList(main)||shorter(main); var hl=held; held=null;
+      held=[]; stale=[]; fresh1=!!BMM(); var ok1=tryList(main); fresh1=false; var st1=stale; stale=[]; ok1=ok1||(staleOK()&&tryList(st1))||shorter(main); var hl=held; held=null;
       if(ok1||tryList(hl)||tryList(fbk)||shorter(fbk)) return true;
       /* the leader is a moment from the line (the next lap's cards) and nothing else fits before it: a few words on him there */
       if(lapEnd!=null&&lapEnd-t<5000&&room>=1100&&t-(tk.at.line||-1e9)>(tk.relax?8000:20000)){
@@ -3288,7 +3311,7 @@ function create(o){
        crossed, or it is a big change) */
     var youCap=L>=90000?2:1, youN=0, swing=Math.max(6,Math.round(r.n/4));   /* in War a place jumps about every lap: only a crossing or a big swing is news */
     moves.slice().sort(function(a,c2){ return Math.abs(c2.d)-Math.abs(a.d); }).forEach(function(m){
-      if(!isHumanSeat(m.s)||used[m.s]||m.d===0||b===1||youN>=youCap) return;
+      if(!isHumanSeat(m.s)||used[m.s]||m.d===0||b===1||youN>=youCap||(REC&&TMm())) return;   /* (recorded mode on the time model: youWatch() calls it as the picture shows it) */
       var cross=(r.cut>0&&((m.p0>r.cut&&m.p<=r.cut)||(m.p0<=r.cut&&m.p>r.cut)))||((m.p0>3)!==(m.p>3))||((m.p0>10)!==(m.p>10))||Math.abs(m.d)>=swing;
       var lastAt=r.humanCd[m.s]||-1e9; if(A.now-lastAt<(cross?Math.max(20000,L*0.9):Math.max(30000,L*2.4))) return;
       r.humanCd[m.s]=A.now; youN++; used[m.s]=1;
