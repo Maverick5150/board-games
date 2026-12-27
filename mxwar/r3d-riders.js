@@ -15,6 +15,7 @@ import {LENS,RIM_FS,canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_S
 import {rimFS as KEY_RIM} from "./r3d-key.js";
 import {BIKE,createBike,colorBike,poseBike,hideBike,cullBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
 import {cullOff,viewFrustum,sphereOut} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
+import {SEAT_BD} from "./r3d-rider-seat.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
 import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
@@ -78,7 +79,7 @@ const SKIN_DECL=`
 attribute vec4 aSkin; attribute vec4 aFx; attribute vec4 aInstA; attribute vec4 aInstB; attribute vec4 aInstC; attribute vec4 aInstD;
 uniform highp sampler2D uBones; uniform float uTime;
 #ifdef MX_FING
-attribute vec4 aFing;
+attribute vec4 aFing; attribute vec3 aFlexN;
 #endif
 #ifdef MX_WRINKLE
 varying vec3 vMxP; varying float vMxK;
@@ -93,10 +94,17 @@ void mxRows(out vec4 R0,out vec4 R1,out vec4 R2){
     R0=a0*aSkin.z+c0*aSkin.w; R1=a1*aSkin.z+c1*aSkin.w; R2=a2*aSkin.z+c2*aSkin.w; mxBd=1.0-dot(vec3(a0.y,a1.y,a2.y),vec3(c0.y,c1.y,c2.y));
   } else { R0=a0; R1=a1; R2=a2; }
 }
+#ifdef MX_FING
+float mxFx(){ return aFing.w>1.5?clamp(mxBd*${(1/SEAT_BD).toFixed(4)},0.0,1.15):0.0; }   /* (r3d-rider-seat.js: the trousers and the shirt's front hem: how far they go from the standing man's shape to the riding man's: by how far the hip is bent) */
+#endif
 `;
 const SKIN_NORMAL=`
 vec4 mxR0,mxR1,mxR2; mxRows(mxR0,mxR1,mxR2);
-vec3 objectNormal=normalize(vec3(dot(mxR0.xyz,normal),dot(mxR1.xyz,normal),dot(mxR2.xyz,normal)));
+vec3 mxN=normal;
+#ifdef MX_FING
+ mxN+=aFlexN*mxFx();
+#endif
+vec3 objectNormal=normalize(vec3(dot(mxR0.xyz,mxN),dot(mxR1.xyz,mxN),dot(mxR2.xyz,mxN)));
 #ifdef USE_TANGENT
  vec3 objectTangent=vec3(tangent.xyz);
 #endif
@@ -108,7 +116,7 @@ const SKIN_POS=`
 #endif
 vec4 mxP=vec4(position,1.0);
 #ifdef MX_FING
- mxP.xyz+=aFing.xyz*(aFing.w>0.5?aInstD.y:(aFing.w<-0.5?aInstD.z:0.0));
+ mxP.xyz+=aFing.xyz*(aFing.w>1.5?mxFx():(aFing.w>0.5?aInstD.y:(aFing.w<-0.5?aInstD.z:0.0)));
 #endif
 vec3 transformed=vec3(dot(mxR0,mxP),dot(mxR1,mxP),dot(mxR2,mxP));
 #ifdef MX_WRINKLE
