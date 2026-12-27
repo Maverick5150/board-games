@@ -51,7 +51,7 @@
       ".egph-chip:empty{display:none}",
       ".egph-play{flex-direction:column;gap:.1rem;min-height:4.25rem !important;font-size:var(--fs-xl) !important;letter-spacing:.02em}",
       ".egph-play small{display:block;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);opacity:.92}",
-      ".egph-play[disabled]{opacity:.45}",
+      ".egph-play[disabled]{opacity:1;color:var(--text-2);background:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--line-2)}",   /* not now: calm, but its words stay readable (it was faded to 45 %) */
       ".egph-take{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}",
       ".egph-take button{min-height:4.25rem}",
       ".egph-slap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;width:100%;min-height:max(8.5rem,21vh);padding:.75rem;border:0;border-radius:var(--r-lg);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;",

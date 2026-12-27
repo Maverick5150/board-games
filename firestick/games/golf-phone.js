@@ -239,7 +239,7 @@
       ".gfph-go{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;width:100%;height:4.6rem;padding:.3rem .6rem;letter-spacing:.01em}",
       ".gfph-go b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;font:var(--fw-ui-strong) var(--fs-lg)/1.1 var(--font-ui)}",
       ".gfph-go small{display:block;max-width:100%;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".gfph-go[disabled]{opacity:.45}",
+      ".gfph-go[disabled]{opacity:1;color:var(--text-2);background:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--line-2)}",   /* not now: calm, but its words stay readable (it was faded to 45 %) */
       /* hole over / game over */
       ".gfph-score{display:grid;gap:.25rem;margin:0;padding:.45rem;list-style:none;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:left}",
       ".gfph-score[hidden]{display:none}",
@@ -423,12 +423,19 @@
     var big = Math.max(44, Math.min(5.4 * rem, Math.floor((W - (cols - 1) * gap) / cols))), mine = $("gfMine"), cl = $("gfCols"), lv;
     function setCw(v) { mine.style.setProperty("--cwg", v.toFixed(1) + "px"); mine.style.setProperty("--gg", gap.toFixed(1) + "px"); if (cl) { cl.style.setProperty("--cwg", v.toFixed(1) + "px"); cl.style.setProperty("--gg", gap.toFixed(1) + "px"); } }
     function over() { return go.getBoundingClientRect().bottom + (window.pageYOffset || 0) + 10 - window.innerHeight; }
+    var oth = $("gfOth"); root.style.removeProperty("--cwo");
     for (lv = 0; lv < 5; lv++) {   // the grid shrinks first (never below 44 px), then the extras fold away
       root.classList.remove("is-tight", "is-tighter", "is-tightest", "is-bare"); if (lv >= 1) root.classList.add("is-tight"); if (lv >= 2) root.classList.add("is-tighter"); if (lv >= 3) root.classList.add("is-tightest"); if (lv >= 4) root.classList.add("is-bare");
       setCw(big);
       var o = over(); if (o <= 0) break;
       setCw(Math.max(44, Math.floor(big - o / (rows * 1.42))));
       if (over() <= 0) break;
+    }
+    // room to spare: the other players' little grids grow (up to 2.6rem; they were 1.7rem) while the big button stays on the screen and the strip does not scroll
+    var wide = function () { return oth && !oth.hidden && oth.scrollWidth > oth.clientWidth + 1; };
+    if (lv === 0 && oth && !oth.hidden && over() < 0 && !wide()) {
+      for (var cwo = Math.floor(2.6 * rem); cwo > Math.floor(1.7 * rem); cwo -= 2) { root.style.setProperty("--cwo", cwo + "px"); if (over() <= 0 && !wide()) break; }
+      if (over() > 0 || wide()) root.style.removeProperty("--cwo");
     }
     // everything is folded and the grid is at its smallest, and the big button is still below the screen (the host's own "You go first" bar is up for 6 s on the first turn of a hole): scroll it into view, once per step, so a scrolled-up reader is not fought
     var left = over(); if (left > 0 && st.step !== autoStep) { autoStep = st.step; try { window.scrollBy(0, Math.ceil(left)); } catch (e) { } }

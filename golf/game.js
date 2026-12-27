@@ -886,7 +886,7 @@ function paintControls(){
   else if(a>=0){
     var who=nHumans()>1?nm(a)+": ":"", you=youish(a);
     if(G.ph==="peek"){
-      var k=G.pk[a]; evT=who+"Turn up "+plural(k,"card"); evS="Tap "+(k===1?"a face-down card":k+" of your face-down cards")+". They stay face up for the whole hole."; goL="Turn up "+plural(k,"card"); goC="Tap them on the grid"; hOk="Turn up";
+      var k=G.pk[a]; evT=who+"Turn up "+plural(k,"card"); evS=(onTV()?"Pick ":"Tap ")+(k===1?"a face-down card":k+" of your face-down cards")+". They stay face up for the whole hole."; goL="Turn up "+plural(k,"card"); goC=onTV()?"Pick them with OK":"Tap them on the grid"; hOk="Turn up";
       if(nHumans()>1) evS="Tap "+(k===1?"a face-down card":k+" of "+(youish(a)?"your":nm(a)+"’s")+" face-down cards")+" to turn them up.";
     } else if(G.ph==="draw"){
       var tp=G.discard.length?G.discard[G.discard.length-1]:-1;
