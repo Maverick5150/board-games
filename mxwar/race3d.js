@@ -2214,7 +2214,7 @@ function create0(host,hooks){
     const WARM_MAX=30000, WARM_HARD=75000;
     /* = the view's V.warm (the warm hold), with the cap WARM_MAX instead of 20 s (WARM_HARD while programs still compile) */
     V.warm=()=>{ try{ if(!R||!C||V.lost){ if(drawHold) releaseHold(); return Promise.resolve(false); } warmPending=false;
-        const g=raceGen, t0=now(), p=QUAL.warm(warmCtx(),true);
+        const g=raceGen, t0=now(), p=QUAL.warm(warmCtx(),true).then(r=>{ try{ upTest(g); }catch(e){ try{ if(QUAL.up) QUAL.up.why="self-test: "+(e&&e.message||e); }catch(e2){} } return r; });   /* (N3: the sharp pass's self-test, once the shaders are ready and before the gate drops) */
         if(drawHold){ warmHold=p; const done=()=>{ if(warmHold===p) warmHold=null; if(g===raceGen&&drawHold) releaseHold(); };
           const cap=()=>{ if(g!==raceGen||warmHold!==p) return; if(notReady()>0&&now()-t0<WARM_HARD){ setTimeout(cap,500); return; } done(); };
           p.then(done,done); setTimeout(cap,WARM_MAX); }
