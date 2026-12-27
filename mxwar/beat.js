@@ -37,7 +37,11 @@ var D=10000, U=100000;   /* beat ms of the LEGACY beat (a race built or saved be
    (no scripts): the old line from the gate, with a small stagger */
 var FG_K1=0.15, FG_DT={ sx:110, smx:90, mx:80 }, LCX=0.15;   /* (a stadium's start is narrower: the pack needs a little more length) */
 function lcU(T,R,t){ var x=t/R, c=1/(1-LCX/2), s=x<LCX?c*x*x/(2*LCX):c*(x-LCX/2); return t-(R-T)*s; }   /* a rider who reaches turn 1 at R ms (the front rider: T) is at time t where the front rider was at this time */
-function lcF(lc,R,f){ if(f<=0) return 0; if(f>=1) return 1; var m=lc.q.length-1, g=lcU(lc.T,R,f*R)/lc.T*m, i=Math.floor(g); return i<0?0:i>=m?1:(lc.q[i]+(lc.q[i+1]-lc.q[i])*(g-i))/10000; }
+/* the launch of version 2 (lc.v = 2, a race made from now on: course.js launch nv; the gate team, 2026-12-27: "shoulder to shoulder to the first turn"): the time a rider loses to turn 1 comes in as (t / R)^p, little in the first
+   seconds and most of it where the start narrows and brakes for turn 1, p = 0.55 R / (R - T) within 1 .. 2.2 (u stays monotone in t and in R: two riders from the gate never cross, and the last one still rides into turn 1 at about half
+   the front rider's speed there, never at a crawl). Anaheim, 20 riders: the field 1.5 m deep after 1.5 s and 3 m after 2 s (it was 2.6 and 5 m) */
+function lcU2(T,R,t){ var x=t/R, p=Math.max(1,Math.min(2.2,0.55*R/Math.max(1,R-T))); return t-(R-T)*Math.pow(x<0?0:x,p); }
+function lcF(lc,R,f){ if(f<=0) return 0; if(f>=1) return 1; var m=lc.q.length-1, g=(lc.v===2?lcU2:lcU)(lc.T,R,f*R)/lc.T*m, i=Math.floor(g); return i<0?0:i>=m?1:(lc.q[i]+(lc.q[i+1]-lc.q[i])*(g-i))/10000; }
 function sgAt(tm,x){ var y=(x/U-tm.t1)/Math.max(0.05,1-tm.t1); return SGF*(y<=0?SGA:y<SGB?SGA+(1-SGA)*y/SGB:1); }   /* the stagger of lap 1 comes in over the first quarter of the ride after turn 1 (mean 1 over the lap: the gaps at the line are the same): the pack leaves turn 1 at its own pace and strings out, nobody brakes where the start joins the lap; a rider's own slower pace comes in over the same stretch */
 var SGA=0.2, SGB=0.25, SGF=1/(1-(1-SGA)*SGB/2);
 function lcStep(t){ return t<1000?125:t<3000?200:300; }   /* ms between the knots of the launch */
@@ -217,7 +221,7 @@ function init(G,info){
   if(G.tm.P.few&&info.dmg) G.tm.dmg=1;   /* (number 9: bike damage: a fall may break the bike, the hold is longer by what it costs, and the picture shows exactly that: a race made without it, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rv) G.tm.rv=info.rv;   /* (brief 95 B: the rivals on this gate, [[seat, seat, heat 0..1] ...]; a race made without the rivalries, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rc&&MX.Craft&&G.o.craft!=="off") MX.Craft.init(G,info.rc);   /* (number 39: racecraft and the form of the day, racecraft.js: tm.rc; a race made without it, or saved before, has no key and rides as it did) */
-  if(fast&&G.o&&G.o.fg==="on"){ G.tm.fg=1; var lc=info.lc; if(lc&&lc.T>1000&&lc.q&&lc.q.length>4) G.tm.lc={ T:lc.T, q:lc.q.slice() }; else P.K1=FG_K1; }   /* (brief 91: THE GATE START, above; a race saved before has no tm.fg and rides as it did) */
+  if(fast&&G.o&&G.o.fg==="on"){ G.tm.fg=1; var lc=info.lc; if(lc&&lc.T>1000&&lc.q&&lc.q.length>4){ G.tm.lc={ T:lc.T, q:lc.q.slice() }; if(lc.v===2) G.tm.lc.v=2; } else P.K1=FG_K1; }   /* (brief 91: THE GATE START, above; a race saved before has no tm.fg and rides as it did) */
   return G.tm;
 }
 
