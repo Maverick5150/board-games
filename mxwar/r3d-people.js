@@ -7,7 +7,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,vnoise,rngf} from "./r3d-util.js";
 import {photo} from "./r3d-outdoor.js";
-import {nearMesh} from "./r3d-people-near.js";   /* everybody nearer than 19 m: the finer sheet (r3d-people-near.js) */
+import {nearMesh} from "./r3d-people-fine.js";   /* everybody nearer than 19 m: the finer sheet (r3d-people-fine.js) */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
