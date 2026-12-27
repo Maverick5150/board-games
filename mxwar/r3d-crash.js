@@ -281,7 +281,7 @@ const P3J=[0,7,18,21,27,30,36,39,46,49];
 function mapJ(J,o,ax,az,py0,q){ const c=Math.cos(o.th), n=Math.sin(o.th), P3=[0,7,18,21,27,30,36,39,46,49]; for(let i=0;i<10;i++){ const k=P3[i], x=J[k]-ax, z=J[k+2]-az; q[k]=o.px+x*c-z*n; q[k+1]=J[k+1]+(o.py-py0); q[k+2]=o.pz+x*n+z*c; } for(let i=0;i<2;i++){ const k=24+i*9, x=J[k], z=J[k+2]; q[k]=x*c-z*n; q[k+1]=J[k+1]; q[k+2]=x*n+z*c; }
   const sy=Math.sin(-o.th/2), cy=Math.cos(o.th/2), Q4=[3,10,14,42,52]; for(let i=0;i<5;i++){ const k=Q4[i], x=J[k], y=J[k+1], z=J[k+2], w=J[k+3]; q[k]=cy*x+sy*z; q[k+1]=cy*y+sy*w; q[k+2]=cy*z-sy*x; q[k+3]=cy*w-sy*y; } return q; }
 function prep(P,out){
-  if(P.G) return; const W=P.world||(P.world=IDW), J=P.Jr; W.map(J[0],J[2],_o); P.wx=_o.px; P.wz=_o.pz; P.wth=_o.th; P.Jw=mapJ(J,_o,J[0],J[2],P.gnd(J[0],J[2]),new Float64Array(NJ));
+  if(P.G) return; const W=P.world||(P.world=IDW), J=P.Jr; W.map(J[0],J[2],_o); P.wx=_o.px; P.wz=_o.pz; P.wth=_o.th; P.Jw=mapJ(J,_o,J[0],J[2],P.gnd(J[0],J[2]),new Float64Array(NJ)); if(W.gy) bodyOut(P.Jw,W.gy);   /* (out of the drawn dirt as his last falling picture was: he does not sink into it as he comes to lie) */
   let fw; if(out) fw=Math.atan2(P.ez-P.rll,Math.max(0.5,P.ex-P.rdd)); else { P.st=null; P.path=null; const pa=pathOf(P); fw=pa.len>0.4?pa.hd[0]:1.2; } const h=P.kh*997%1; planRise(P,P.wth+fw,h,STY[styleOf(P.ck,P.sev,out)].rise+0.25);
   /* where he stands then, in the fall's own frame: the walk starts there */
   { const g=P.G.st, dx=g[0]-P.wx, dz=g[1]-P.wz, c=Math.cos(P.wth), n=Math.sin(P.wth); P.st=[P.rdd+dx*c+dz*n,P.rll-dx*n+dz*c]; P.path=null; }
