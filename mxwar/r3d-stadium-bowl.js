@@ -139,7 +139,8 @@ export function stadium(C,look,q,root,ctx){
     const k=lightK*w*ov*blk*(lo?(band===2?0.55:1):(band===2?0.8:band===1?1.1:1.0)); return [k*base*pl,k*pw*p*(0.8+0.4*hs)]; }   /* (package 11: per tier: on high the far tiers sink in the dark air of the post chain; on the Fire TV the halos of the banks lie on the top tier) */
   function sstepJ(a,b,x){ const q=clamp((x-a)/(b-a),0,1); return q*q*(3-2*q); }
   /* ---- the crowd (r3d-crowd.js): the lower tier one upright card a seat (ULTRA: the second tier too), every slope the rows of people as one picture; still with Reduce effects or reduced motion ---- */
-  const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?3:6,k:nCards>1?1.5:1.12,cards:nCards>1}].concat(MID?[{pr:PR.up,sub:lo?4:8,k:nCards>2?1.5:1.05,cards:nCards>2}]:[]);   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
+  /* (package 11: on the TV the slopes of the middle and top tiers have one row of vertices fewer: the slope is flat, only the sampling of the light up it is coarser; with half the flashes this pays for the lamps' new sprites and the wall's panels) */
+  const still=stillWorld(), bands=[{pr:PR.low1,sub:lo?3:6,k:1.5,cards:nCards>0},{pr:PR.low2,sub:lo?2:6,k:nCards>1?1.5:1.12,cards:nCards>1}].concat(MID?[{pr:PR.up,sub:lo?3:8,k:nCards>2?1.5:1.05,cards:nCards>2}]:[]);   /* (k: measured, fix39/seam21.js: the far picture of a tier is as light as its near people, else the change shows) */
   ctx.fight=ctx.fight||{on:false,x:0,z:0};   /* number 11: where a fight is on (race3d.js sets it): the crowd nearest to it gets up */
   const CR=crowdState({fight:ctx.fight,gain:lo?0.50:0.72,gainC:lo?0.60:0.86,far:lo?80:96,flash:!still&&(fancy||q.twinkle!==false),still:still});
   const crowdObjs=[];
@@ -175,9 +176,9 @@ export function stadium(C,look,q,root,ctx){
   (MID?[PR.rib1,PR.rim]:[PR.rim]).forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=RK; o.g=RK; o.b=RK; }); });
   { const rg=MR.geo(); if(gone) cutGeo(rg,gone,cutY); { const me=new THREE.Mesh(rg,softMap(new THREE.MeshBasicMaterial({map:rt,vertexColors:true,side:THREE.DoubleSide}))); me.name="mx-ribbons"; root.add(me); } }
   const st=suiteTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
-  if(MID) loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/st.userData.rep; o.v=t; { const k=0.64+0.48*sk[Math.round(r*segs)%segs]/1.13; const kk=OLDY?0.5*k:k; o.r=kk; o.g=kk; o.b=kk; } });
+  if(MID) loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/st.userData.rep; o.v=t; { const k=(0.64+0.48*sk[Math.round(r*segs)%segs]/1.13)*1.32; const kk=OLDY?0.5*k:k; o.r=kk; o.g=kk; o.b=kk; } });
   if(MID){ const wg=MW.geo(); if(gone) cutGeo(wg,gone,cutY); const sm2=softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})), sb=sm2.onBeforeCompile;
-    sm2.onBeforeCompile=sh=>{ sb(sh); sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>",THREE.ShaderChunk.fog_fragment.replace("mix( gl_FragColor.rgb, fogColor, fogFactor )","mix( gl_FragColor.rgb, fogColor, fogFactor*0.7 )")); }; sm2.customProgramCacheKey=()=>"mx-soft-fog70";   /* (package 11: the glass shines through the haze: less of it on the suites, so the dark glass stays dark and the lit boxes stand out) */
+    sm2.onBeforeCompile=sh=>{ sb(sh); sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>",THREE.ShaderChunk.fog_fragment.replace("mix( gl_FragColor.rgb, fogColor, fogFactor )","mix( gl_FragColor.rgb, fogColor, fogFactor*0.9 )")); }; sm2.customProgramCacheKey=()=>"mx-soft-fog90";   /* (package 11: the glass shines through the haze: less of it on the suites, so the dark glass stays dark and the lit boxes stand out) */
     const me=new THREE.Mesh(wg,sm2); me.name="mx-suites"; root.add(me); }
   /* the ad boards round the floor: warm light under every bank (milestone 2: the wall was one flat level) */
   const bt=boardsTall(lo,look.year), MB=Mesher(), wallL=LV(-0.55).len, VB=WALL.m[0]/WALL.top;   /* (VB: the boards are the bottom third of the strip) */
@@ -223,10 +224,10 @@ export function stadium(C,look,q,root,ctx){
   /* package 11: the light of a bank. A glow 12.5 times as wide as the bank (35 % of white in the middle, fading to nothing at the edge: it shows over 10 bank widths, #dfe9ff), a six-pointed star 5 times as wide
      (25 %), a cone of haze 30 m long under it toward the floor on the bank's own side (8 % at the bank). All in the one draw call of the glows: the sprite sheet has the tiles. The amplitudes are measured on
      the frame (an isolated sprite on black: the film curve and the blending make 0.06 of the sheet's white 35 % of the picture's white) */
-  const LC=lin("#dfe9ff"), lampBanks=[], bankLight=(c0,bw)=>{ const ax=cx+(c0.x-cx)*0.62, az=cz+(c0.z-cz)*0.62, dx=ax-c0.x, dy=1-c0.y, dz=az-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=35/dl;   /* (steep, toward the floor's edge on the bank's own side: a cone that comes at the lens is too short to see) */
+  const LC=lin("#dfe9ff"), lampBanks=[], bankLight=(c0,bw)=>{ const kA=kind.roof==="open"?0.8:0.62, ax=cx+(c0.x-cx)*kA, az=cz+(c0.z-cz)*kA, dx=ax-c0.x, dy=1-c0.y, dz=az-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=35/dl;   /* (steep, toward the floor's edge on the bank's own side: a cone that comes at the lens is too short to see) */
     glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*12.5,r:LC[0],g:LC[1],b:LC[2],k:0,a:lo?0.08:0.08}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:lo?0.085:0.04});   /* (high: the post chain's bloom draws the rays longer) */
     glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.2,r:LC[0],g:LC[1],b:LC[2],k:4,a:lo?0.075:0.07});   /* (the bank burns a little past its bulbs. Review 2: at 0.22 on the TV a tower was a white blob, its grid of bulbs and its star gone) */
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06});   /* (0.03 was not seen in any picture) */
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06});   /* (0.03 was not seen in any picture. Package 11: in an open bowl the cone falls steeply over the stands in front of the lamp: aimed at the floor's edge it came at the floor's cameras and was a short stub) */
     { const ex=cx-c0.x, ey=1-c0.y, ez=cz-c0.z, el=35/(Math.hypot(ex,ey,ez)||1); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.6,ax:ex*el,ay:ey*el,az:ez*el,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.04}); }   /* (a second, fainter cone toward the middle of the floor: from the side the two fan apart, as the lamps of a bank do) */
     lampBanks.push({x:c0.x,y:c0.y,z:c0.z,w:bw}); };
   const towers=kind.lamps==="ring"&&dome?0:nTow;   /* (under a closed roof the lamps hang from the roof: r3d-stadium-roof.js says where) */
@@ -283,12 +284,17 @@ export function stadium(C,look,q,root,ctx){
         const pa=at(A), pb=at(B); if(gone&&gone(rfA)&&bi>=cutBand) continue; if(EX&&atMouth(pa[0],pa[1],5,4)) continue;
         const cl=R3()<0.25?CM:WM; if(R3()>0.32) glows.push({x:pa[0],y:pr[1]+0.1,z:pa[1],s:0.34,ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],r:cl[0],g:cl[1],b:cl[2],k:5,a:(0.24+0.1*R3())*kO*(lo?1:0.5)});
         /* the phones' flashes: one sprite for every section of seats (between this aisle and the next); now and then it flashes at a new place in the section (the sprites' shader: aAmp below 0) */
-        if(q.twinkle!==false){ const pn=at2(A,k+1), RW=[pn[0]-pa[0],0,pn[1]-pa[1]]; glows.push({x:pa[0],y:pr[1]+1.15,z:pa[1],rx:RW[0],ry:0,rz:RW[2],ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],s:lo?2.4:2.0,r:FL[0],g:FL[1],b:FL[2],k:1,a:-(0.55+0.2*R3()),p:R3()}); } } }); }
+        if(q.twinkle!==false&&(!lo||k%2===0)){ const pn=at2(A,k+1), RW=[pn[0]-pa[0],0,pn[1]-pa[1]]; glows.push({x:pa[0],y:pr[1]+1.15,z:pa[1],rx:RW[0],ry:0,rz:RW[2],ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],s:lo?2.4:2.0,r:FL[0],g:FL[1],b:FL[2],k:1,a:-(0.55+0.2*R3()),p:R3()}); } } }); }
   /* package 11: the smoke of the opening show and the dust of the race hanging under the roof (over an open bowl: at the rim): thin, bluish, lighter near a lamp bank; every puff turns and breathes slowly (the sprite shader) */
   { const SM=lin("#9aa8c4"), nP=lo?5:10, R2=rngf(5157), top=roofInfo?PR.cap[3]+6:PR.cap[3]-12, kS=roofInfo?1:0.35;   /* (an open bowl: the smoke stays in the bowl, below the rim, thinner: it was a grey film over the sky) */
     for(let k=0;k<nP;k++){ const an=(k+0.2+R2()*0.6)*Math.PI*2/nP, rr=0.25+0.6*R2(), x=cx+Math.cos(an)*(W/2+20)*rr, z=cz+Math.sin(an)*(D/2+20)*rr, y=top-4-R2()*12, sz=38+R2()*34;
       let nr=0; for(const b of lampBanks){ const d=Math.hypot(b.x-x,b.y-y,b.z-z); nr=Math.max(nr,1-d/55); }
       glows.push({x:x,y:y,z:z,s:sz,r:SM[0],g:SM[1],b:SM[2],k:3,a:(0.011+0.012*nr)*(lo?1:0.8)*kS,p:R2()}); } }
+  /* package 11: over an open bowl the smoke of the opening show drifts above the rim, thin and bluish, lighter where it passes a lamp: the night sky was one flat colour over a fifth of the picture */
+  if(!roofInfo&&!dome){ const SK=lin("#8e9cba"), R6=rngf(6161), nQ=lo?7:12;
+    for(let k=0;k<nQ;k++){ const an=(k+R6()*0.8)*Math.PI*2/nQ, rr=0.35+0.55*R6(), x=cx+Math.cos(an)*(W/2+30)*rr, z=cz+Math.sin(an)*(D/2+30)*rr, y=PR.cap[3]+6+R6()*22, sz=70+R6()*60;
+      let nr=0; for(const b of lampBanks){ const d=Math.hypot(b.x-x,b.y-y,b.z-z); nr=Math.max(nr,1-d/80); }
+      glows.push({x:x,y:y,z:z,s:sz,r:SK[0],g:SK[1],b:SK[2],k:3,a:(0.006+0.014*nr)*(lo?1:0.6),p:R6()}); } }
   const sheet=glowBake(), gm=glowSprites(sheet,glows,U); gm.name="mx-glows"; root.add(gm); ctx.glowMesh=gm;
   /* ---- the roof of a dome ---- */
   /* (the old black dome is gone: every closed building has its own roof above) */
