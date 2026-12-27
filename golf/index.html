@@ -188,6 +188,7 @@
     font:700 var(--fs-md)/1 var(--font-ui); color:#ffe6a8; pointer-events:none}
   .gf-lbl{position:absolute; z-index:2; transform:translateX(-50%); font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-100); white-space:nowrap; pointer-events:none; max-width:12rem; overflow:hidden; text-overflow:ellipsis}
   .gf-table.is-nolbl .gf-lbl{display:none}
+  html[data-tv] .gf-lbl{letter-spacing:0; text-transform:none; font-weight:700}   /* 16 px: mixed case, so "Stock / Jamie holds / Discard" stay apart */
   .gf-stock-n{position:absolute; z-index:30; transform:translate(-50%,-50%); min-width:1.8rem; padding:.02rem .5rem; border-radius:var(--r-pill); text-align:center; background:rgba(3,14,9,.9); box-shadow:0 0 0 1.5px var(--gf-gold);
     font:400 var(--fs-lg)/1.15 var(--font-display); font-variant-numeric:tabular-nums; color:var(--gf-gold); pointer-events:none}
   .gf-banner{position:absolute; z-index:6; display:grid; justify-items:center; gap:.05rem; width:max-content; max-width:92%; padding:.25rem 1rem .3rem; transform:translate(-50%,-50%); border-radius:var(--r-lg);
@@ -249,9 +250,9 @@
   .gf-ev.is-win{box-shadow:inset 0 0 0 2px var(--gold-200)}
   .gf-ev.is-bad{box-shadow:inset 0 0 0 2px #ff8a78}
   .gf-go{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; width:100%; min-height:4.2rem; padding:.4rem .6rem; font-size:var(--fs-xl) !important; letter-spacing:.01em}
-  .gf-go small{display:block; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); opacity:.95; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gf-go small{display:block; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); opacity:.95; text-align:center; white-space:normal; overflow-wrap:anywhere}   /* the words wrap on the button: nothing is cut with dots */
   .gf-go[disabled]{opacity:.45}
-  .gf-gl{display:inline-flex; align-items:center; gap:.25em; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis}
+  .gf-gl{display:inline-flex; flex-wrap:wrap; white-space:normal; justify-content:center; align-items:center; gap:0 .25em; max-width:100%; text-align:center; line-height:1.1; overflow-wrap:anywhere}
   .gf-row2{display:grid; grid-template-columns:repeat(var(--k,1),minmax(0,1fr)); gap:.4rem; min-height:max(var(--tap),2.9rem)}
   .gf-row2.is-idle{visibility:hidden}
   .gf-sb{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:max(var(--tap),2.9rem); padding:.3rem .5rem; border:0; border-radius:var(--r-md); background:var(--ink-3);
@@ -363,6 +364,7 @@
   html[data-tv] .gf-me{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch}
   html[data-tv] .gf-ev{grid-column:1; grid-row:1; min-height:0}
   html[data-tv] .gf-go{grid-column:2; grid-row:1; min-height:4.2rem}
+  html[data-tv] .gf-go{font-size:var(--fs-lg) !important; padding:.3rem .5rem}   /* the middle button is narrow on the TV: the label and its line wrap in two lines, never cut */
   html[data-tv] .gf-row2{grid-column:3; grid-row:1; min-height:0}
   html[data-tv] .gf-row2 .gf-sb{min-height:0}
   html[data-tv] #gfCancel{display:none}   /* the remote has Back (it puts the pick down) */

@@ -139,7 +139,7 @@
   .eg-name{min-width:0; font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .eg-cpu{display:inline-grid; place-items:center; flex:none; width:.95rem; height:.95rem; color:var(--text-3)}
   .eg-cpu .bg-ico{width:.95rem; height:.95rem}
-  .eg-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .eg-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere}   /* wraps on the seat: nothing is cut with dots */
   .eg-sub:empty{display:none}
   .eg-seat.is-answer .eg-sub{color:#ffc9b8}
   .eg-tkm{display:none}
@@ -282,8 +282,8 @@
   html[data-tv] .eg-auto{flex:0 0 auto}
   html[data-tv] .eg-meta{justify-content:flex-start}
   html[data-tv] .eg-log{flex:1; min-height:0; overflow:hidden; align-content:end; text-align:left}
-  html[data-tv] .eg-log li:nth-last-child(n+4){display:block}
-  html[data-tv] .eg-log li:nth-last-child(n+6){display:none}
+  html[data-tv] .eg-log{padding-right:6rem}   /* the scarab of the stage sits in the corner: the words stop before it */
+  html[data-tv] .eg-log li:nth-last-child(n+4){display:none}
   html[data-tv] .eg-hints{justify-content:flex-start; margin:0}
   html[data-tv] .eg-banner b{font-size:var(--fs-3xl)}
   html[data-tv] .eg-banner span{font-size:var(--fs-sm)}

@@ -7,8 +7,7 @@
    THE DICE ARE HELD HERE. Tap a die to hold it (it lifts, gets a ring and the word HELD, never colour alone); tap it again to let it go. The held dice are local to this
    phone until you press Roll again (that sends the held dice as a list of positions, {t:"roll", keep:[0,3]}); the phone also tells the TV (api.view({h, c, k})) so the
    TV shows the same held dice and a ring round the box you picked. After a roll the dice you held stay held (the TV's "kp"), you can change that. A reload or a
-   reconnect in the middle of a turn forgets holds that were not sent yet in Yahtzee and Yatzy (they come back as the dice held at the last roll); in Triple Yahtzee the TV also
-   hands back the live holds and the picked box and column (view.pv). All five held = nothing to roll: the button says "Pick a box to score" and is off.
+   reconnect in the middle of a turn gets the live holds and the picked box (and column in Triple) back from the TV (view.pv). All five held = nothing to roll: the button says "Pick a box to score" and is off.
    SELECT, THEN CONFIRM. Tap an open box on your sheet to pick it (it shows the points it would score now in pencil; a box the Joker rule forbids is off and says why): the one big
    button then says "Score 25 in Full House" (a zero: "Score 0 in Ones" with a warning line) and Cancel puts it back; only that button sends {t:"score", c}.
    TRIPLE YAHTZEE: the sheet has three columns, you tap a box IN a column (the box and the column are one tap: the cell), the button says "Score 25 in Full House, column 3",
@@ -26,7 +25,7 @@
   function holdsFor(view) {
     var h = [false, false, false, false, false], i, kp = view.kp || [];
     if (view.myturn && view.rolled > 0 && view.left > 0) {
-      if (isTri(view) && view.pv && Array.isArray(view.pv.h)) kp = view.pv.h;      // Triple: the TV hands back the live holds
+      if (view.pv && Array.isArray(view.pv.h)) kp = view.pv.h;      // the TV hands back the live holds (all three games)
       for (i = 0; i < kp.length; i++) if (kp[i] >= 0 && kp[i] < 5) h[kp[i]] = true;
     }
     if (h.every(function (x) { return x; })) h = [false, false, false, false, false];   // all five kept never happens (not a roll), but never start from it
@@ -34,8 +33,8 @@
   }
   function init(view) {
     var S = { step: view.step, holds: holdsFor(view), pick: null, col: 0 };
-    if (isTri(view) && view.pv && view.myturn && view.rolled > 0 && typeof view.pv.c === "string") {
-      var col = view.pv.col === 1 || view.pv.col === 2 ? view.pv.col : 0, b = boxState(view, view.pv.c, col);
+    if (view.pv && view.myturn && view.rolled > 0 && typeof view.pv.c === "string") {
+      var col = isTri(view) && (view.pv.col === 1 || view.pv.col === 2) ? view.pv.col : 0, b = boxState(view, view.pv.c, col);
       if (b.k === "ok") { S.pick = view.pv.c; S.col = col; }
     }
     return S;

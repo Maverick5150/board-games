@@ -59,7 +59,12 @@ var CSS=[
 ".mxs.is-photo .mxs-bg{background:#05070c}",
 ".mxs.is-quiet .mxs-main,.mxs.is-quiet .mxs-top{opacity:0}",
 ".mxs.is-quiet .mxs-lt{transform:translateX(-102%)}",
-".mxs.is-reduced *{transition:none!important}",
+".mxs-wipe{position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none;opacity:0;background:linear-gradient(90deg,#0a0e18 0%,#0a0e18 88%,#fff 88%,#fff 91%,#d4111c 91%,#d4111c 100%);z-index:5}",
+".mxs-wipe.is-go{animation:mxsWipe .46s cubic-bezier(.45,0,.55,1) forwards}",
+".mxs-wipe.is-dip{left:0;width:100%;background:#0a0e18;animation:mxsDip .26s linear forwards}",
+"@keyframes mxsWipe{0%{opacity:1;transform:translateX(-100%) skewX(-12deg)}37%{opacity:1;transform:translateX(0) skewX(-12deg)}100%{opacity:1;transform:translateX(100%) skewX(-12deg)}}",
+"@keyframes mxsDip{0%{opacity:0}45%{opacity:.75}100%{opacity:0}}",
+".mxs.is-reduced *{transition:none!important}.mxs.is-reduced .mxs-wipe{display:none}",
 "body.mx-showing .bg-topbar,body.mx-showing #youBox,body.mx-showing #tower,body.mx-showing #towerHead,body.mx-showing #towerSub,body.mx-showing #camBtn,body.mx-showing #banner,body.mx-showing #flipBtn,body.mx-showing .mx-fly,body.mx-showing #mxpTower,body.mx-showing #mxpHead,body.mx-showing #mxpFly,body.mx-showing #v3hold,body.mx-showing .mx-rhead,body.mx-showing .mx-acts,body.mx-showing .mx-stat,body.mx-showing #capBand,body.mx-showing #mxpCap,body.mx-showing .bg-hintbar,body.mx-showing .mx-gate,body.mx-showing #gate,body.mx-showing #rivChip,body.mx-showing #lapChip,body.mx-showing #stdBtn,body.mx-showing #skipBtn,body.mx-showing #autoBtn,body.mx-showing .mx-tower,body.mx-showing .mx-chip,body.mx-showing .mx-dust,body.mx-showing .mxp-chip,body.mx-showing #mxpPip,body.mx-showing #mxpClock,body.mx-showing .mxp-bar{visibility:hidden!important}",
 "html body.mx-showing.mx-3d .mx-arena{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;z-index:9400!important}",
 "body.mx-showing.mx-3d .mx-v3{height:100%!important}",
@@ -88,7 +93,7 @@ function mount(kind,api){
   css(); unmount();
   root=doc.createElement("div"); root.id="mxShow"; root.className="mxs"+(reduced()?" is-reduced":""); root.setAttribute("data-show",kind); root.setAttribute("role","status"); root.setAttribute("aria-live","polite");
   root.innerHTML='<div class="mxs-bg"></div><div class="mxs-still" id="mxsStill"></div><div class="mxs-top" id="mxsTop"></div><div class="mxs-tag" id="mxsTag" hidden></div><div class="mxs-main" id="mxsMain"></div>'+
-    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div>';
+    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div><div class="mxs-wipe" id="mxsWipe"></div>';
   doc.body.appendChild(root); try{ doc.body.classList.add("mx-showing"); }catch(e){}
   return root;
 }
@@ -147,11 +152,18 @@ function start(kind,G,api,segs,resolve){
   if(order&&order.length){ $("mxsTick").innerHTML=tickHTML(G,order); $("mxsTick").hidden=false; el.classList.add("has-tick"); }
   st={ kind:kind, el:el, segs:segs, i:-1, end:end, V:V };
 
+  /* the clips' lenses are searched while the clip before plays (V.clipPrep), and a clip takes over from the one before without a gap on the screen (r3d-show.js): the wipe covers the cut */
+  function specOf(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0 }; }
+  function keyOfSeg(seg){ var m=seg.m; return (m.k||"")+"|"+(m.tm|0)+"|"+m.a+"|"+m.d; }
+  function prepFrom(j){ if(!V||!V.clipPrep) return; for(var q=j;q<segs.length;q++){ var sg=segs[q]; if(sg.k==="clip"&&sg.m){ try{ V.clipPrep(specOf(sg)); }catch(e){} return; } } }
+  function wipe(cls){ var w=$("mxsWipe"); if(!w||reduced()) return; w.className="mxs-wipe"; void w.offsetWidth; w.className="mxs-wipe "+cls; }
+  function onCut(ev){ var d=ev&&ev.detail||{}; wipe(d.pass+1<d.of?"is-dip":"is-go"); }
+  doc.addEventListener("mxclipcut",onCut);
   function end(why){
     if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
     try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
     if(MX.ShowPics) MX.ShowPics.off(V);
-    g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true);
+    g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true); doc.removeEventListener("mxclipcut",onCut);
     eatLater();
     unmount();
     try{ MX.Show.noteEnd(G,why,kind); }catch(e){}
@@ -188,22 +200,24 @@ function start(kind,G,api,segs,resolve){
   function mark(){ var a=prog.children; for(var k=0;k<a.length;k++) a[k].className=k<i?"is-done":k===i?"is-on":""; }
   function next(){
     if(over) return; clearTimeout(T);
-    try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
+    var nsg=segs[i+1], took=false; try{ var ci0=V&&V.clipInfo?V.clipInfo():null; took=!!(nsg&&nsg.k==="clip"&&nsg.m&&ci0&&ci0.key===keyOfSeg(nsg)&&ci0.phase==="play"&&ci0.pass===0&&ci0.t<1.5); }catch(e){ took=false; }
+    if(!took) try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
     i++; st&&(st.i=i);
     if(i>=segs.length){ end("end"); return; }
-    var seg=segs[i]; mark(); show(seg);
+    var seg=segs[i]; mark(); show(seg); prepFrom(seg.k==='clip'?i+1:i);
+    if(!took&&seg.k==='clip'&&i>0&&segs[i-1].k!=='clip') wipe('is-go');
     var said=true; if(api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
     var hold=seg.ms||4000;
     if(said===false&&hold>3000&&seg.k!=="photo"){ hold=3000; if(seg.k==="clip"){ var cut=setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) next(); },3000); } }   /* (nobody says a word over it: at most 3 s, never a silence longer) */
     if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
     if(seg.k==="clip"||(seg.k==="next"&&seg.m&&V&&V.clip)){
       var played=false, settled=false, tgo=null;
-      var fallback=function(){ if(settled||over) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
+      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
-        var p=null; try{ p=V.clip({ t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, slow:seg.slow?1:0, rec:seg.rec||null, back:seg.back?1:0 }); }catch(e){ p=null; }
+        var p=null; try{ p=V.clip(specOf(seg)); }catch(e){ p=null; }
         if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+1500){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
-        if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+4000);   /* (a clip that never ends) */
-          p.then(function(ok){ if(settled||over) return; if(ok){ settled=true; clearTimeout(T); setTimeout(function(){ next(); },250); } else fallback(); },function(){ fallback(); });
+        if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+2500);   /* (a clip that never ends) */
+          p.then(function(ok){ if(settled||over||segs[i]!==seg) return; if(ok){ settled=true; clearTimeout(T); next(); } else fallback(); },function(){ fallback(); });
           if(seg.lt) setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450);          return; }
       }
       fallback(); return;
@@ -211,7 +225,9 @@ function start(kind,G,api,segs,resolve){
     T=setTimeout(next,hold);
   }
   /* the first segment: a beat after the overlay is on */
-  T=setTimeout(next,30);
+  var s0=null; for(var q0=0;q0<segs.length;q0++){ if(segs[q0].k==="clip"&&segs[q0].m){ s0=segs[q0]; break; } if(segs[q0].k!=="title") break; }
+  if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ var w0=Date.now(); try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }
+  else T=setTimeout(next,30);
 }
 
 /* a press that ended a show must not also press the button behind it: for a moment the keys, taps and clicks that follow are eaten */
@@ -223,7 +239,9 @@ function eatLater(){
   evs.forEach(function(n){ g.addEventListener(n,eat,true); }); setTimeout(cleanup,460);
 }
 
+/* ShowUI.warm(G, V): the race is over (the page calls it with the scan): the winner's lens is searched while the riders come in, so the show opens on him with no wait */
+function warm(G,V){ try{ var SH=MX.Show; if(!SH||!V||!V.clipPrep) return; var h=SH.head&&SH.head(G); if(h) V.clipPrep({ t0:h.t0, t1:h.t1, tm:h.tm, a:h.a, d:h.d, k:h.k, slow:0, rec:null, back:0 }); }catch(e){} }
 function active(){ return !!st; }
 function skip(){ if(st) { st.end("skip"); return true; } return false; }
-MX.ShowUI={ run:run, active:active, skip:skip, css:CSS };
+MX.ShowUI={ warm:warm, run:run, active:active, skip:skip, css:CSS };
 })(typeof window!=="undefined"?window:this);

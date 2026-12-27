@@ -196,7 +196,7 @@
     Q + ".gw-turn span#gwTurnT{overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-call{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:18px;min-height:64px;margin:0;padding:4px 28px;box-sizing:border-box;border-radius:14px;background:rgba(29,23,14,.82);box-shadow:inset 0 0 0 2px var(--gw-line);text-align:center;max-width:100%}",
     Q + ".gw-call b{font:700 46px/1.05 var(--font-ui);letter-spacing:.02em;color:var(--accent-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    Q + ".gw-call span{font:600 26px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".gw-call span{font:600 30px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-call span:empty{display:none}",
     Q + ".gw-call.is-yes{box-shadow:inset 0 0 0 3px var(--gw-yes);background:rgba(12,52,28,.86)}",
     Q + ".gw-call.is-yes b{color:var(--gw-yes);font-size:58px}",
@@ -211,16 +211,16 @@
     Q + ".gw-hd h2{margin:0;font:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-side.is-turn .gw-hd h2{text-decoration:underline;text-decoration-color:var(--seat);text-decoration-thickness:4px;text-underline-offset:6px}",
     Q + ".gw-side.is-turn .gw-hd::after{content:'';flex:none;border-left:20px solid var(--seat);border-top:12px solid transparent;border-bottom:12px solid transparent}",
-    Q + ".gw-cnt{margin:0;font:700 26px/1.2 var(--font-ui);color:var(--accent-bright);white-space:nowrap;min-height:34px}",
+    Q + ".gw-cnt{margin:0;font:700 32px/1.2 var(--font-ui);color:var(--accent-bright);white-space:nowrap;min-height:38px}",
     Q + ".gw-gal{display:grid;grid-template-columns:repeat(var(--cols,6),var(--fw,88px));gap:8px;justify-content:start;padding:8px;border-radius:12px;background:rgba(29,23,14,.7);box-shadow:inset 0 0 0 3px var(--seat,#bda180)}",
     Q + ".gw-f{position:relative;display:flex;flex-direction:column;align-items:center;width:var(--fw,88px);transition:opacity .45s,filter .45s}",
     Q + ".gw-f svg{display:block;width:var(--fw,88px);height:calc(var(--fw,88px) * 1.2)}",
-    Q + ".gw-f .gw-n{font:600 22px/1.3 var(--font-ui);color:var(--text-1);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".gw-f .gw-n{font:600 30px/1.2 var(--font-ui);letter-spacing:-.03em;color:var(--text-1);white-space:nowrap;max-width:calc(100% + 12px);margin-inline:-6px;overflow:hidden;text-overflow:clip}",
     Q + ".gw-f.is-out{opacity:.3;filter:grayscale(.85)}",
     Q + ".gw-f.is-out::after{content:'';position:absolute;left:6%;top:3%;width:88%;height:calc(var(--fw,88px) * 1.2 * .94);pointer-events:none;background:linear-gradient(45deg,transparent 46%,#f6efdc 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#f6efdc 46% 54%,transparent 54%)}",
     Q + ".gw-f.is-out .gw-n{text-decoration:line-through;text-decoration-thickness:3px}",
     Q + ".gw-mid{display:flex;flex-direction:column;gap:8px;min-width:0;height:100%;min-height:0}",
-    Q + ".gw-qh{margin:0;display:flex;align-items:center;min-height:44px;font:700 30px/1.1 var(--font-ui);color:var(--text-1)}",
+    Q + ".gw-qh{margin:0;display:flex;align-items:center;min-height:44px;font:700 32px/1.1 var(--font-ui);color:var(--text-1)}",
     Q + ".gw-log{flex:1;min-height:0;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;overflow:hidden}",
     Q + ".gw-q{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:2px;align-items:center;padding:8px 18px 10px;border-radius:14px;background:rgba(29,23,14,.78);box-shadow:inset 6px 0 0 var(--seat,#888),inset 0 0 0 2px var(--gw-line);animation:gwIn .45s ease-out both}",
     Q + ".gw-qw{grid-column:1;font:700 24px/1.2 var(--font-ui);color:var(--seat,#fff);display:flex;align-items:center;gap:10px;white-space:nowrap}",
@@ -232,9 +232,9 @@
     Q + ".gw-q.is-wrong .gw-qa{color:#4a1208;background:var(--gw-no)}",
     Q + ".gw-q.is-skip{box-shadow:inset 6px 0 0 var(--seat,#888),inset 0 0 0 2px var(--gw-line);opacity:.92}",
     Q + ".gw-q.is-skip .gw-qt{font-size:27px;color:var(--text-2)}",
-    Q + ".gw-empty{flex:none;margin:0;padding:18px;border-radius:14px;box-shadow:inset 0 0 0 2px var(--gw-line);font:600 28px/1.3 var(--font-ui);color:var(--text-2);text-align:center}",
+    Q + ".gw-empty{flex:none;margin:0;padding:18px;border-radius:14px;box-shadow:inset 0 0 0 2px var(--gw-line);font:600 32px/1.3 var(--font-ui);color:var(--text-2);text-align:center}",
     "@keyframes gwIn{from{transform:translateY(-14px) scale(.96);opacity:0}to{transform:none;opacity:1}}",
-    Q + ".gw-foot{flex:none;margin:0;padding:2px 8px;font:500 22px/1.3 var(--font-ui);color:var(--text-2);text-align:center}",
+    Q + ".gw-foot{flex:none;margin:0;padding:2px 8px;font:500 32px/1.12 var(--font-ui);color:var(--text-2);text-align:center}",
     Q + ".gw-say{flex:none;margin:0;min-height:30px;font:600 24px/1.25 var(--font-ui);color:var(--accent-bright);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-say:empty{visibility:hidden}",
     Q + ".gw-pickp{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;text-align:center}",
@@ -462,8 +462,8 @@
       var aw = a.clientWidth, ah = a.clientHeight; if (!aw || !ah) return false;
       var u = remPx() / 24, dp = Math.max(1, Math.round(g.devicePixelRatio || 1));   // u: the page's size against 1920 x 1080 (a Fire TV app's page is 960 x 540)
       var gap = 22 * u, pad = 16 * u, gp = 8 * u, hd = (44 + 34 + 16 + 16) * u;
-      var midW = clamp(Math.floor(aw * .3), 420 * u, 700 * u), sideW = Math.floor((aw - midW - 2 * gap) / 2);
-      var fwW = (sideW - pad - (COLS - 1) * gp) / COLS, fwH = ((ah - hd - 3 * gp) / 4 - 32 * u) / 1.2;
+      var midW = clamp(Math.floor(aw * .24), 340 * u, 600 * u), sideW = Math.floor((aw - midW - 2 * gap) / 2);
+      var fwW = (sideW - pad - (COLS - 1) * gp) / COLS, fwH = ((ah - hd - 3 * gp) / 4 - 40 * u) / 1.2;
       FW = Math.max(36 * u, Math.floor(Math.min(fwW, fwH) * dp) / dp);
       var gw = COLS * FW + (COLS - 1) * gp + pad;
       root.style.setProperty("--fw", FW + "px"); root.style.setProperty("--sw", gw + "px");

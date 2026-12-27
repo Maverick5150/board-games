@@ -1954,6 +1954,7 @@ export function createCams(VIEW){
     let snap=camS.snap||dt<=0;
     const j=shot.subj>=0?shot.subj:VIEW.leaderIdx();
     const r=j>=0?VIEW.rs[j]:null, have=!!(r&&r.pos);
+    if(PG.held()&&!(sh==="gate"&&VIEW.gate&&!RP&&!off&&!shot.rig)) PG.reset();   /* (the gate shot is over: the flames, the dark house, the name in the corner and the lot end with it) */
     let set=true; RG.sx=0; RG.sy=0;   /* (the start shot's lens shift: set by rigStart each frame, nothing else shifts the lens) */
     if(RP){ replayFrame(dt); if(!RP){ camera(dt); return; } snap=camS.snap||dt<=0; }   /* (brief 114: the frame in which a replay ends is the live picture already, not the live riders from the replay's lens) */
     else if(off&&VIEW.mode==="race"){
@@ -2014,7 +2015,7 @@ export function createCams(VIEW){
     reset:function(){ gateRestore(); holeShown=false; camS.gp=null; shotLog=[]; featLog=[]; cornLog=[]; story=null; dLog=[]; recent=[]; crashShown=new Map(); evT=-1e9; ordPrev=null; leadPrev=-1; evPend={}; lastEvT=-1e9; evDeb={}; storyAlt=0; lastBoothT=-1e9; share=0.5; youOut=0; ACT.T=-1e9; ACT.pairs.clear(); ACT.list=[]; ACT.top=null; ACT.rank=[]; pairShown.clear(); styleLog=[]; lastBlimpT=-1e9; dirT=null; earlyT=-1e9; onbBlk=false; onbClrT=-1e9; lapWide=-1; launched=false; onbCool=0; wideSide=0; camS.offE=null; recDispose(); replayed.clear(); replays=0;
       RPX.n=0; RPX.nj=0; RPX.nk=0; RPX.pf=0; MORE.length=0; WAIT.length=0; MISS.length=0; if(VIEW.dir) VIEW.dir.reset(); RPX.lastT=-1e9; RPX.pend.length=0; RPX.recent=null; RPX.log=[]; RPX.finT=-1; RPX.finWin=-1; RPX.finInfo=null; RPX.finDone=false; RPX.keep=false; RPX.cut=""; RPX.why=""; JOB=null; if(SOL&&SOL.w!==VIEW.world) SOL=null;
       XS.eT=XS.lT=XS.t0=-1e9; BIG.T=-1e9; BIG.kind=""; BIG.end=-1e9; HELD.length=0; MINE.clear(); CUTF.clear(); FRONT[0]=FRONT[1]=FRONT[2]=null; lateSt=null; KEPT.e=null; KEPT.Q.length=0; KEPT.done=false; XS.hon=false; XS.gi=0; XS.last=""; XS.tg=0; XS.tq=0; XS.roll=XS.way=XS.race=0; { const w=VIEW.world; if(w&&w.crew) w.crew.ex=()=>VIEW.exit; } },   /* (number 13: the marshal at the way out reads who comes next) */   /* (the old world is not kept alive by the list of its solid things) */
-    snap:function(){ camS.snap=true; }, recFree:recDispose,   /* (r3d-mem.js: the replay ring is given back when a view or a race is let go) */
+    snap:function(){ camS.snap=true; }, recFree:recDispose, pgEnd:function(){ PG.reset(); },   /* (r3d-mem.js: the replay ring is given back when a view or a race is let go) */
     modes:function(){ return MODES.map(m=>({id:m.id,name:m.name})); }, mode:setMode, nextMode:nextMode, replayNow:replayNow,
     /* brief 72: the automatic replays' moments (race3d.js), the live memory given back before each step, the page's controls (the setting, its gate, skip), the tests' log */
     rpEvent:rpEvent, rpFinish:rpFinish, preStep:preStep, replayCancel:replayCancel, fell:fell, big:function(){ const M=bigNow(); return M?{kind:M.kind,a:seatOf(M.a),b:seatOf(M.b),hot:M.hot}:null; }, held:function(){ return {held:HELD.map(h=>({s:seatOf(h.i),T:+h.T.toFixed(2),rank:h.rank,cut:h.cut})),kept:KEPT.e?{s:seatOf(KEPT.e.i),n:KEPT.Q.length,done:KEPT.done}:null,more:MORE.map(m=>({k:m.e.k,s:seatOf(m.e.i),n:m.Q.length,done:m.done,sc:m.e.sc})),missed:MISS.slice()}; },

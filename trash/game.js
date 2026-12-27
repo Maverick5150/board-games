@@ -498,7 +498,7 @@ function buildLabels(){
     lblEls[s]=[]; var d=GEO.seats[pos(s)].d; if(!d.lbl) return;
     for(var i=0;i<SZ[s];i++){
       var cp=PB.cellPos(GEO,pos(s),i,SZ[s]), e=document.createElement("i"); e.className="tr-sl"; e.textContent=PB.slotLabel(i);
-      e.style.left=Math.round(cp.x)+"px"; e.style.top=Math.round(cp.y+d.ch+1)+"px"; e.style.width=d.cwg+"px"; e.style.height=d.lbl+"px"; box.appendChild(e); lblEls[s][i]=e;
+      e.style.left=Math.round(cp.x)+"px"; e.style.top=Math.round(cp.y+d.ch+1)+"px"; e.style.width=d.cwg+"px"; e.style.height=d.lbl+"px"; e.style.lineHeight=d.lbl+"px"; e.style.fontSize=Math.min(15,d.lbl)+"px"; box.appendChild(e); lblEls[s][i]=e;
     }
   });
   syncLabels();
@@ -594,7 +594,9 @@ function chips(){
   $("trRoundChip").textContent="Round "+r+(pr?" of "+pr:""); var rt=$("trRt"); if(rt) rt.textContent="Round "+r+(pr?"/"+pr:"");
   var wn=E.wildName(G.o), jk=G.o.jokers==="on", wt=wn+(jk?(wn.indexOf(" and ")>=0?", Joker":" and Joker"):"")+" wild", wc=$("trWildChip"); wc.textContent=wt; wc.style.display=(!jk&&($("trVer").textContent||"").toLowerCase().indexOf(String(wn).toLowerCase().replace(/s$/,""))===0)?"none":"";   /* the Version chip already says "Kings wild" (unless Jokers are wild too) */
 }
-function holdLabel(){ var el=$("trLblH"); if(!el||!DB) return; var t=DB.hold?(youish(DB.hold.s)?"You hold":nm(DB.hold.s)+" holds"):(dealing?"":"In hand"); if(el.textContent!==t) el.textContent=t; }
+function holdLabel(){ var el=$("trLblH"); if(!el||!DB) return; var t=DB.hold?(youish(DB.hold.s)?"You hold":nm(DB.hold.s)+" holds"):(dealing?"":"In hand"); if(el.textContent!==t) el.textContent=t; fitHold(el); }
+/* the label may not be wider than the space between the piles (the words are at the 15 px floor on the TV): a long name gives "Holds" */
+function fitHold(el){ var mw=GEO&&GEO.pitch?GEO.pitch-8:0; if(!mw||!DB||!DB.hold) return; el.style.maxWidth=mw+"px"; if(el.scrollWidth>mw+1) el.textContent=youish(DB.hold.s)?"You hold":"Holds"; }
 function paintStock(){
   if(!stockEl||!DB) return;
   var e0=DB.sn<=0;
@@ -654,7 +656,7 @@ async function banner(title,sub,ms,kind){
   var b=$("trBanner"); if(!b) return; var tk=++bannerTok;
   if(b._a){ try{ b._a.cancel(); }catch(e){} b._a=null; }
   $("trBannerT").innerHTML=C.pipText(esc(title)); $("trBannerS").textContent=sub||"";
-  b.className="tr-banner is-on"+(kind?" is-"+kind:"");
+  b.className="tr-banner is-on"+(kind?" is-"+kind:""); { var bt=$("trBannerT"), over; bt.style.fontSize=""; over=bt.scrollWidth-bt.clientWidth; if(over>1) bt.style.fontSize=Math.max(11,Math.floor(parseFloat(getComputedStyle(bt).fontSize)*bt.clientWidth/(bt.clientWidth+2*over)*0.97))+"px"; }   /* the whole title: it was cut at both ends ("d 1: Megan plays") */
   if(!calm()&&b.animate){
     try{ var a=b.animate([{opacity:0,transform:"translate(-50%,-50%) scale(.6)"},{opacity:1,transform:"translate(-50%,-50%) scale(1.06)",offset:.16},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.26},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.84},{opacity:0,transform:"translate(-50%,-50%) scale(.96)"}],{duration:Math.max(60,ms),easing:"ease-out"}); b._a=a; await a.finished; }
     catch(e){ if(tk!==bannerTok) return; await sleep(Math.min(ms,1200)); }

@@ -94,7 +94,7 @@
     Q + ".wpt-pot b{font:400 var(--fs-xl)/1 var(--font-display);color:var(--gold-100)}",
     Q + ".wpt-pot.is-war{background:rgba(70,12,12,.8);box-shadow:inset 0 0 0 1px #ff9d8a;color:#ffd0c4}",
     Q + ".wpt-pot:empty{display:none}",
-    Q + ".wpt-note{flex:none;font:var(--fw-ui) var(--fs-sm)/1.2 var(--font-ui);color:#e7ca90}",
+    Q + ".wpt-note{display:none;flex:none;font:var(--fw-ui) var(--fs-sm)/1.2 var(--font-ui);color:#e7ca90}",
     Q + ".wpt-note:empty{display:none}",
     Q + ".wpt-banner{position:absolute;left:50%;top:50%;z-index:8;display:grid;justify-items:center;gap:.35rem;width:max-content;max-width:86%;padding:.7rem 1.6rem .85rem;transform:translate(-50%,-50%);border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(18,14,32,.96),rgba(8,10,21,.96));box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .8rem 2rem rgba(0,0,0,.6);text-align:center;pointer-events:none;opacity:0;visibility:hidden}",
     Q + ".wpt-banner.is-on{opacity:1;visibility:visible}",

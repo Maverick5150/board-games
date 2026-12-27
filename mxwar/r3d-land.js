@@ -182,7 +182,7 @@ export function patch(x,z,key,V,far){ const L=landOf(V,key), g=L.g, s=hashS(key)
   const a=fbm(x/310+s,z/310+3,4), b=fbm(x/115+s*0.5,z/115+11,4), c=fbm(x/46+7,z/46+s,3), t=vnoise(x/21+s,z/21+5);
   /* dry <-> green: large soft drifts (irrigated lots, north slopes and low ground stay green; ridges and south slopes go to straw) */
   const dry=clamp((0.55-g)*1.2+(a-0.5)*3.4+(b-0.5)*1.7,-0.7,0.7), kd=sstep(-0.1,0.55,dry), kg=sstep(0.1,-0.55,dry);
-  const tan=[1.22,1.03,0.72], grn=[0.70,1.16,0.76], dk=[0.80,0.78,0.74];
+  const tan=[1.28,1.04,0.66], grn=[0.78,1.12,0.80], dk=[0.80,0.78,0.74];
   let r=1,gg=1,bb=1; const w=far;
   r+= (tan[0]-1)*kd*w+(grn[0]-1)*kg*w; gg+= (tan[1]-1)*kd*w+(grn[1]-1)*kg*w; bb+= (tan[2]-1)*kd*w+(grn[2]-1)*kg*w;
   const m=(0.80+0.40*c)*(0.92+0.16*t); const dd=sstep(0.62,0.80,vnoise(x/64+s*2,z/64))*0.22*w;   /* (darker lots: shade of a wood, wet low ground) */
@@ -201,11 +201,11 @@ export function relief(x,z,d,key,V,cs){ if(d<90) return 0; const L=landOf(V,key)
    o = {add(kind,x,z,h,far), free(x,z), G, L, V, wet, rnd, key, lo, hi, SI, mask}; a generator (short steps) */
 const GROVE={golden:[0.0016,[0.35,7,16]],chaparral:[0.0008,[0.3,5,13]],range:[0.0010,[0.3,6,16]],desert:[0.0002,[0.2,3,8]],fir:[0.0013,[0.5,10,26]],hardwood:[0.0018,[0.5,8,22]],farm:[0.0016,[0.4,6,20]],pineflat:[0.0014,[0.6,8,24]],texas:[0.0011,[0.3,5,12]],southern:[0.0016,[0.5,8,22]]};
 /* tufts of grass and weeds: small cards along the edge of the lap, 2.5 to 22 m from the dirt: straw where the land is dry, green where it is not */
-function* tufts(o){ const {add,free,G,L,V,wet,rnd,key,lo,hi}=o, la=landOf(V,key), n=hi?2600:lo?800:1400, x0=G.x0-30, x1=G.x1+30, z0=G.z0-30, z1=G.z1+30, s=hashS(key)%97*3.7; let k=0, tries=0;
+function* tufts(o){ const {add,free,G,L,V,wet,rnd,key,lo,hi}=o, la=landOf(V,key), n=Math.round((hi?2600:lo?800:1400)*(1-0.55*clamp(V.w,0,1))), x0=G.x0-30, x1=G.x1+30, z0=G.z0-30, z1=G.z1+30, s=hashS(key)%97*3.7; let k=0, tries=0;
   while(k<n&&tries<n*60){ tries++; const x=x0+rnd()*(x1-x0), z=z0+rnd()*(z1-z0), d=L.df(x,z); if(d<2.6||d>22||wet(x,z)>0.15||!free(x,z)) continue; const f=1-sstep(2.6,22,d);
     if(rnd()>0.25+0.75*f) continue; const dry=clamp((0.55-la.g)*1.2+(fbm(x/310+s,z/310+3,4)-0.5)*3.4,-0.7,0.7), straw=rnd()<sstep(-0.15,0.5,dry)*0.9+0.08;
     add(straw?"tuft-straw":"tuft-green",x,z,0.26+0.5*rnd()*rnd()+0.16*rnd(),false); if(++k%160===0) yield "trees:tufts"; } }
-export function* groves(o){ const {add,free,G,L,V,wet,rnd,key,lo}=o, la=landOf(V,key), gv=GROVE[la.arch]||GROVE.farm, sp=V.t; yield* tufts(o); if(!sp.length) return;
+export function* groves(o){ const {add,free,G,L,V,wet,rnd,key,lo}=o, la=landOf(V,key), gv=GROVE[la.arch]||GROVE.farm, sp=V.t; yield* tufts(o); if(!sp.length||V.w>0.8) return;
   const tot=sp.reduce((s,t)=>s+t[1],0)||1, pick=()=>{ let u=rnd()*tot; for(const t of sp){ if(u<t[1]) return t; u-=t[1]; } return sp[0]; };
   const x0=G.x0-340, x1=G.x1+340, z0=G.z0-340, z1=G.z1+340, area=(x1-x0)*(z1-z0), want=Math.min(lo?150:240,Math.round(area*gv[0]*(lo?0.7:1))), s=hashS(key)%97*2.3; let n=0, tries=0, yy=0;
   while(n<want&&tries<want*40){ tries++; const x=x0+rnd()*(x1-x0), z=z0+rnd()*(z1-z0), d=L.df(x,z); if(d<34||d>330||wet(x,z)>0.15||!free(x,z)) continue;
