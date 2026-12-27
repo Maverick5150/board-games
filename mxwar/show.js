@@ -251,7 +251,7 @@ function post(G,ms,o){
   var nx=null; try{ nx=SN().next(G); }catch(e){ nx=null; }
   var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
   if(one&&long) nxt="";
-  if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null }); }
+  if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(!tail&&nx&&nx.label)||"" });   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */ }
   fit(segs,long?80000:34000);
   return segs;
 }
