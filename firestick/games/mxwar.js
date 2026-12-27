@@ -1764,7 +1764,8 @@
       if (!modelOn()) return null;
       var t = rv.clock(), k = ui.rc.tm.k;
       if (rowsMemo.rows && rowsMemo.t === t && rowsMemo.k === k) return rowsMemo.rows;
-      rowsMemo = { t: t, k: k, rows: rv.rows() }; return rowsMemo.rows;
+      var rws = rv.rows(), rm = rmap(); if (rws && rm && rws.length !== rm.length) rws = null;   /* the picture still holds the race before (a Main of 22, then a heat of 20): its rows are not this race's */
+      rowsMemo = { t: t, k: k, rows: rws }; return rowsMemo.rows;
     }
     /* THE CUT LINE (brief-47 F1): the advance line of a heat / semi / LCQ / qualifier in the live order (season.js cuts(G), the stage's own numbers), as the solo page */
     var cutK = "", cutV = null;
@@ -2784,7 +2785,7 @@
       }).join("") + "</div>";
       var nx = nextRace(), btns = nx.buttons.slice().sort(function (a, b) { return (a.id === ch ? 0 : 1) - (b.id === ch ? 0 : 1); }), rb = realBit(nx.nx);
       var rv1 = rivLine(cols);   /* brief 95 B: the rivals who race tonight */
-      var title = heats.length > 1 ? "Tonight's heats" : heats.length ? "Tonight's " + heats[0].label : "The gate";
+      var tn = dayW() === "today" ? "Today's " : "Tonight's ", title = heats.length > 1 ? tn + "heats" : heats.length ? tn + heats[0].label : "The gate";
       var p = panel({ kind: "lineup", real: realOf(c, G.ri), eyebrow: roundOf(G.ri) + " · " + (c.city || c.venue), title: title,
         sub: esc((heats.length > 1 ? "Each team's riders are shared out evenly between the heats." : "In gate-pick order: the fastest in qualifying picks first.") + (mineW.length ? " " + (mineW.length > 3 ? plural(mineW.length, "rider") + " from this table" : mineW.join(" · ")) + "." : "") + (rb ? " " + rb : "")),
         sum: (rv1 || "") + outLineTV(), body: body, buttons: btns, countdown: 20000, info: { kind: "lineup", title: title, mine: mine, out: outPlain(), next: (c.city || c.venue) + " · " + nx.nx.label } });
@@ -3128,7 +3129,7 @@
             var rvS0 = rivSide(), bt0 = roundButtons(nx0); if (rvS0 && MX.Rivals.top(G, 2).length > 1) bt0.push({ id: "riv", label: "All rivalries" });   /* brief 95 B: the rivalries that came along from last season */
             for (;;) {
             ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: G.one ? "One race: " + oneNm() : plural(cl.length, "round") + ", " + G.roster.length + " real riders",
-              sub: esc((G.one ? "" : "Round 1: ") + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". Tonight: " + progWords(G.round.F) + "." + carryTxt()),
+              sub: esc((G.one ? "" : "Round 1: ") + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". " + (dayW() === "today" ? "Today" : "Tonight") + ": " + progWords(G.round.F) + "." + carryTxt()),
               body: rivWith('<ol class="mxp-res"' + (rvS0 ? ' data-cols="2"' : "") + ' aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (G.one ? G.ri + 1 : i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city && !(rvS0 && realOf(c, i)) ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + esc(c.date ? fmtDate(c.date) : "") + (c.title || G.one ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>", rvS0),
               buttons: bt0, countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series], next: roundNext(nx0) } });
             if (ch !== "riv" || !H.live()) break;
