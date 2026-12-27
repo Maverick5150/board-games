@@ -656,7 +656,7 @@ function create0(host,hooks){
       const r=rs[i], Rm=tm.r[r.seat]; if(!Rm) continue; r.fT=Rm.fin?Rm.fin.t:1e15;
       let pr=W.at(r.seat,ct); const st=W.state;
       if(st==="fin"&&Rm.fin) pr+=(ct-Rm.fin.t)/(tm.p*1000/0.55);   /* past his flag he rolls on, cooling down (as the 2D track does) */
-      r.mpr=pr; r.mst=st; r.mprS=st==="run"&&tm.v===4&&MX.Beat&&MX.Beat.knotsOf?(b76on()?boxPr(Rm,tm,ct):tm.lc?startPr(Rm,tm,pr,ct):null):null;
+      r.mpr=pr; r.mst=st; r.mprS=st==="run"&&tm.v===4&&MX.Beat&&MX.Beat.knotsOf?(b76on()||FC.on?boxPr(Rm,tm,ct):tm.lc?startPr(Rm,tm,pr,ct):null):null;   /* (E4: the knots' staircase is smoothed on every course, not only outdoors: the pace was stepping at every knot of the model, 20 spikes of acceleration a second) */
       if(st==="fin"&&Rm.fin&&EXIT&&EXIT.take(i,r,Rm,ct,jump)); else if(EXIT&&st!=="fin"&&r.ex) EXIT.drop(i,r); else   /* (number 13: from his flag on he rides home, the winner when his trick is over: r3d-exit.js) */
       if(FIN&&st==="fin"&&Rm.fin) r.mprS=FIN.after(i,r,Rm,ct,tm,Rm.fin.laps);   /* (number 12: where he is DRAWN past his flag: no more 45 % of his speed gone in one frame at the line, the winner on to his trick; r.mpr, the order and everything that reads it stay the model's) */
       if(jump) r.init=false;
@@ -829,7 +829,9 @@ function create0(host,hooks){
     if(raw>0.25){ FC.debt=0; FC.bad=0; return raw; }   /* a long hitch (or a tab that was hidden): taken as it is */
     if(!FC.e){ FC.e=raw; return raw; }
     if(raw>FC.e*0.55&&raw<FC.e*1.75){ FC.e+=(raw-FC.e)*Math.max(0.04,0.4/(++FC.n+1)); FC.bad=0; } else if(++FC.bad>=6){ FC.e=raw; FC.bad=0; FC.debt=0; return raw; }   /* (a new rhythm: the quality ladder moved from 30 to 60 fps or back) */
-    const ee=FC.e, use=clamp(ee+clamp(FC.debt*0.05,-0.2*ee,0.2*ee),ee*0.8,ee*1.2);
+    const ee=FC.e; let use=clamp(ee+clamp(FC.debt*0.05,-0.2*ee,0.2*ee),ee*0.8,ee*1.2);
+    /* a frame that really was late (a missed vsync): the screen showed the old picture for whole refresh periods, so the picture moves on by whole periods, not by the jittery callback gap (a 50 ms frame is 3 periods) */
+    { const P=1/60, k=Math.round(ee/P); if(raw>ee*1.3&&k>=1&&Math.abs(ee-k*P)<0.12*k*P){ const n=Math.max(k+1,Math.round(raw/P)); use=n*P; } }
     FC.debt=clamp(FC.debt+raw-use,-0.25,0.25); return use;
   }
   /* the race clock the riders are placed on: the game's clock (g, ms) run through the even step */
@@ -1035,7 +1037,10 @@ function create0(host,hooks){
         } else if(live||still) sb=sb0;   /* ([hook:live] the race clock waits, or a frame of no time: nobody moves, the plan waits with him) */
         else { sb=LIVE?Math.min(SBMAX,need):need; r.sbv=0; r.vAir=null; r.vlS=null; }   /* a placement frame (the race restored, a test jump): placed at once ([hook:live] the setback cap holds here too) */
       }
-      let D=r.Dl-sb; const fw=live||still?lineW(r):0; if(fw>0) D+=(sb-(sb>0?Math.min(sb,r.nF||0):0))*fw;
+      /* E4: the setback is a plan that rides the floor and the cap a few millimetres either way every frame (a 2-frame sawtooth: 10-15 m/s^2 of along-track acceleration that no rider has). The picture draws it through a
+         dead-zone low-pass: the smoothed value (0.1 s), never more than 1.5 cm from the plan's own. The plan, the order and the times are the plan's; the draw is 1.5 cm at most from it */
+      let sbD=sb; if(FC.on&&live&&dtP>0&&!r.rem&&!r.boot&&!r.air&&r.sbL!=null){ r.sbL+=(sb-r.sbL)*Math.min(1,dtP/0.1); sbD=sb-clamp(sb-r.sbL,-0.015,0.015); } else r.sbL=sb;
+      let D=r.Dl-sbD; const fw=live||still?lineW(r):0; if(fw>0) D+=(sbD-(sbD>0?Math.min(sbD,r.nF||0):0))*fw;
       if((live||still)&&D<r.D){ D=r.D; if(!(fw>0)) sb=r.Dl-D; }   /* never backwards */
       r.sb=sb;
       r.Dp=(r.init||r.rem)?r.D:D; r.D=D;
