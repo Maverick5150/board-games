@@ -171,7 +171,7 @@ const LMIR=`if(wxLp>0.01){ vec3 wV=normalize(vViewPosition), wN=normalize((viewM
 export function landU(U,look,hi){ if(!look||!look.mood||!((look.mood.wet||0)>0.3)) return; trackU(U,look,hi); }
 export function landFs(f,U){
   if(!U||!U.uWxOn) return f;
-  const a="float pd=smoothstep(0.62,0.76,", z="totalEmissiveRadiance+=uPud*fz*pd;", i=f.indexOf(a), j=i<0?-1:f.indexOf(z,i);
+  const a="float pn=mxvn(vGx*0.62+vec2(4.0,9.0))", z="totalEmissiveRadiance+=uPud*fz*pd;", i=f.indexOf(a), j=i<0?-1:f.indexOf(z,i);
   if(j<0||f.indexOf("void main() {")<0||f.indexOf("void main() {")>i||f.indexOf("#include <opaque_fragment>",j)<0) return f;
   return f.slice(0,i).replace("#include <common>","#include <common>\n"+PARS).replace("void main() {","void main() {\n\tfloat wxLp=0.0, wxLd=-1.0, wxLm=1.0; vec2 wxLn=vec2(0.0,1.0);")+LPUD+f.slice(j+z.length).replace("#include <opaque_fragment>",LMIR+"#include <opaque_fragment>");
 }
