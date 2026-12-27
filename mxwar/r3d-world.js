@@ -250,8 +250,8 @@ export function buildWorld(C,look,q){ const it=buildWorldSteps(C,look,q); let r=
    of 15, a green smear with a ruler-straight top over every tree line. As pixels (ImageData) the cap leaves it: 0.8 MB on the TV, 3.2 MB on high, painted once) */
 /* The ring also takes the sky's own colour, a third of it at the same brightness: far woods go blue-grey in the air, they stay land (darker than the sky over them) */
 /* (sky team: the air between the rows of trees comes from the day: on a clear day a wood 100 m off keeps its dark green and every row behind it is a few hundredths paler and bluer;
-   in haze and rain the air is thicker. The trees' own shader (r3d-trees.js, uHz: from x m, y m to two thirds, z at most) is kept; only its numbers come from the mood: tair = [y, z]) */
-function treeAir(root,look){ const T=moodOf(look).tair; if(!T) return; root.traverse(o=>{ const u=o.material&&o.material.uniforms&&o.material.uniforms.uHz; if(u&&u.value&&u.value.isVector4) u.value.set(40,T[0],T[1],u.value.w); }); }
+   in haze and rain the air is thicker. The trees' own shader (r3d-trees.js, uHz: from x m, y m to two thirds, z at most, w its shade) is kept; only y and z come from the mood: tair = [y, z]) */
+function treeAir(root,look){ const T=moodOf(look).tair; if(!T) return; root.traverse(o=>{ const u=o.material&&o.material.uniforms&&o.material.uniforms.uHz; if(u&&u.value&&u.value.isVector4) u.value.set(u.value.x,T[0],T[1],u.value.w); }); }   /* (where the air starts and its colour stay the trees' own) */
 function keepFar(root,q,ctx){ let me=null; root.traverse(o=>{ if(o.name==="ridges"&&o.material&&o.material.map) me=o; }); const t=me&&me.material.map, im=t&&t.image; if(!im||!im.getContext) return;
   const su=ctx&&ctx.skyMesh&&ctx.skyMesh.material.userData.skyU, m=me.material;
   if(su){ const uA={value:su.uHor.value}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir;").replace("#include <map_fragment>",
