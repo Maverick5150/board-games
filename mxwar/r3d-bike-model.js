@@ -12,6 +12,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
+import {OLD,twinShock,dressAir,dressTank,dressDrum} from "./r3d-olddays.js";   /* the old seasons (1972-1999): twin shocks, finned cylinder, round tank, drum brakes */
 
 const PI=Math.PI, TAU=PI*2;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -277,11 +278,13 @@ function wheelBuild(d,rear){
   for(let k=0;k<nsp;k++) for(const sd of [-1,1]){ const th=k/nsp*TAU+(sd>0?PI/nsp:0), off=(sd>0?1:-1)*0.5, a=V(Math.cos(th)*0.046,Math.sin(th)*0.046,sd*hubW*0.9), th2=th+off*0.62, b=V(Math.cos(th2)*(ri-0.003),Math.sin(th2)*(ri-0.003),sd*rw*0.35);
     B.add(rod(a,b,d>=2?0.0016:0.0021,d>=2?0.0016:0.0021,d>=2?3:3,true),withMat(MAT.spoke,{uv:"none",noGrad:true})); }
   /* brake disc (right, +z): wave rotor and its carrier; the rear has the sprocket on the left */
+  const drum=rear?OLD.cur().drumR:OLD.cur().drumF;
+  if(d>=1&&drum) dressDrum({THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,Zaxis},B,rear,d,TV);
   if(d>=1){ const R=rear?0.119:0.133, zd=rear?0.052:0.047, ring=[]; const nw=d>=2?48:(TV?12:16), P=[], I=[];
-    for(let i=0;i<nw;i++){ const t=i/nw*TAU, ro=R+0.0045*Math.cos(t*(rear?10:12)); P.push(Math.cos(t)*ro,Math.sin(t)*ro,zd+0.0025,Math.cos(t)*(R-0.030),Math.sin(t)*(R-0.030),zd+0.0025,Math.cos(t)*ro,Math.sin(t)*ro,zd-0.0025,Math.cos(t)*(R-0.030),Math.sin(t)*(R-0.030),zd-0.0025); }
+    if(!drum){ for(let i=0;i<nw;i++){ const t=i/nw*TAU, ro=R+0.0045*Math.cos(t*(rear?10:12)); P.push(Math.cos(t)*ro,Math.sin(t)*ro,zd+0.0025,Math.cos(t)*(R-0.030),Math.sin(t)*(R-0.030),zd+0.0025,Math.cos(t)*ro,Math.sin(t)*ro,zd-0.0025,Math.cos(t)*(R-0.030),Math.sin(t)*(R-0.030),zd-0.0025); }
     for(let i=0;i<nw;i++){ const j=(i+1)%nw, a=i*4, b=j*4; I.push(a,b,a+1,b,b+1,a+1, a+2,a+3,b+2,b+2,a+3,b+3); if(!TV) I.push(a,a+2,b,b,a+2,b+2, a+1,b+1,a+3,b+1,b+3,a+3); }
     orient(P,I); B.add(makeGeo(P,I),withMat(MAT.disc,{uv:"none",noGrad:true}));
-    if(d>=2){ const car=lathe([[0.03,zd-0.004],[R-0.028,zd-0.004],[R-0.028,zd+0.004],[0.03,zd+0.004]],24); car.applyMatrix4(Zaxis); B.add(car,withMat(MAT.discD,{uv:"none",noGrad:true})); }
+    if(d>=2){ const car=lathe([[0.03,zd-0.004],[R-0.028,zd-0.004],[R-0.028,zd+0.004],[0.03,zd+0.004]],24); car.applyMatrix4(Zaxis); B.add(car,withMat(MAT.discD,{uv:"none",noGrad:true})); } }
     if(rear){ /* the sprocket (left): a toothed ring on a carrier */
       const nt=d>=2?36:(TV?8:14), ro=0.1220, ri2=0.1165, zS=-0.056, SP=[], SI=[];
       for(let i=0;i<nt*2;i++){ const t=i/(nt*2)*TAU, r=(i%2?ri2:ro); SP.push(Math.cos(t)*r,Math.sin(t)*r,zS+0.0035,Math.cos(t)*0.092,Math.sin(t)*0.092,zS+0.0035,Math.cos(t)*r,Math.sin(t)*r,zS-0.0035,Math.cos(t)*0.092,Math.sin(t)*0.092,zS-0.0035); }
@@ -319,12 +322,12 @@ function plastics(B,L){
   B.mark('before-tank');
   /* the tank's cover (dark) between the shrouds, its filler cap */
   const tk=(L>=1?TANK:pick(TANK,[0,2,3,5])), tn=L>=3?5:3;
-  B.add(sheet(tk.map(r=>across(r[0],tn===5?[[0,r[1]],[r[2]*0.45,r[1]-0.003],[r[2]*0.80,r[1]-0.014],[r[2],r[1]-0.040],[r[2]*1.02,r[3]]]:[[0,r[1]],[r[2]*0.80,r[1]-0.012],[r[2],r[3]]])),[0,1,0],{su:L>=3?2:1}),withMat(MAT.tank,{ao:0.95}));
-  if(L>=1) B.add(lathe([[0.031,0],[0.031,0.017],[0.026,0.022],[0.001,0.022]],S3(L,14,8,6)),withMat(MAT.cap,{m:Tm(0.205,1.026,0,0,0,-0.03),uv:"none"}));
+  if(!OLD.cur().roundTank){ B.add(sheet(tk.map(r=>across(r[0],tn===5?[[0,r[1]],[r[2]*0.45,r[1]-0.003],[r[2]*0.80,r[1]-0.014],[r[2],r[1]-0.040],[r[2]*1.02,r[3]]]:[[0,r[1]],[r[2]*0.80,r[1]-0.012],[r[2],r[3]]])),[0,1,0],{su:L>=3?2:1}),withMat(MAT.tank,{ao:0.95}));
+  if(L>=1) B.add(lathe([[0.031,0],[0.031,0.017],[0.026,0.022],[0.001,0.022]],S3(L,14,8,6)),withMat(MAT.cap,{m:Tm(0.205,1.026,0,0,0,-0.03),uv:"none"})); }
   /* the shrouds: wings standing off the tank, open at the front: the shoulder and the flank with a crease between them, the front and lower edges rolled in, and a dark inner face */
-  const hu=L>=2?[0,1,2,3,4,5]:L===1?[0,1,2,3,5]:[0,2,3,5];
-  B.addM(sheet(pickv(SHR,hu,[0,1]),[0,0,1],{su:su,roll:L>=1?[-0.008,0.006,-0.024]:null,e:1}),P); B.addM(sheet(pickv(SHR,hu,L>=2?[1,2,3]:[1,3]),[0,0,1],{su:su,sv:sv,roll:L>=1?[-0.008,0.006,-0.024]:null,e:3}),P);
-  if(L>=1) B.addM(sheet(pickv(SHR,L>=2?[0,1,2]:[0,1],[0,1,3]).map(r=>r.map(p=>[p[0]-0.012,p[1]+0.004,p[2]-0.013])),[0,0,-1]),withMat(MAT.side,{ao:0.7}));
+  const hu=L>=2?[0,1,2,3,4,5]:L===1?[0,1,2,3,5]:[0,2,3,5], oe=OLD.cur();
+  if(!oe.air){ B.addM(sheet(pickv(SHR,hu,[0,1]),[0,0,1],{su:su,roll:L>=1?[-0.008,0.006,-0.024]:null,e:1}),P); B.addM(sheet(pickv(SHR,hu,L>=2?[1,2,3]:[1,3]),[0,0,1],{su:su,sv:sv,roll:L>=1?[-0.008,0.006,-0.024]:null,e:3}),P);
+  if(L>=1) B.addM(sheet(pickv(SHR,L>=2?[0,1,2]:[0,1],[0,1,3]).map(r=>r.map(p=>[p[0]-0.012,p[1]+0.004,p[2]-0.013])),[0,0,-1]),withMat(MAT.side,{ao:0.7})); }   /* (no radiators, no shrouds: the old seasons) */
 }
 const S3=(L,a,b,c)=>L>=3?a:L===2?b:c;
 function bodyBuild(d){
@@ -352,11 +355,12 @@ function bodyBuild(d){
   B.add(blob(0.084,0.046,0.086,3.4,S(d,5,4,3),S(d,12,8,6)),withMat(MAT.head,{m:up(0.212),ao:0.8}));
   if(d>=1) B.add(blob(0.072,0.030,0.080,3.6,S(d,4,3,3),S(d,10,8,6)),withMat(MAT.cap,{m:up(0.272,0.002),ao:0.75}));                        /* the cam cover (black) */
   if(d>=1) B.add(rod(V(0.040,0.775,0),V(-0.120,0.800,0),0.030,0.046,S(d,8,6,4)),withMat(MAT.black,{ao:0.5}));                            /* throttle body and airbox boot */
-  B.addM(new THREE.BoxGeometry(0.030,0.240,0.090),withMat(MAT.rad,{m:Tm(0.300,0.785,0.102,0,0,-0.52),ao:0.7}));                          /* radiators, behind the shrouds' front edge */
-  if(d>=2) for(let k=0;k<9;k++){ const q=(k-4)*0.026; B.addM(new THREE.BoxGeometry(0.004,0.004,0.086),withMat(MAT.aluD,{m:Tm(0.300+Math.sin(0.52)*q+0.0150*Math.cos(0.52),0.785+Math.cos(0.52)*q-0.0150*Math.sin(0.52),0.102,0,0,-0.52),uv:"none",ao:0.8})); }   /* their fins */
+  const OE=OLD.cur(), KIT={THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,blob,Zaxis};   /* OE: the era of the race on the screen */
+  if(!OE.air) B.addM(new THREE.BoxGeometry(0.030,0.240,0.090),withMat(MAT.rad,{m:Tm(0.300,0.785,0.102,0,0,-0.52),ao:0.7}));                          /* radiators, behind the shrouds' front edge */
+  if(d>=2&&!OE.air) for(let k=0;k<9;k++){ const q=(k-4)*0.026; B.addM(new THREE.BoxGeometry(0.004,0.004,0.086),withMat(MAT.aluD,{m:Tm(0.300+Math.sin(0.52)*q+0.0150*Math.cos(0.52),0.785+Math.cos(0.52)*q-0.0150*Math.sin(0.52),0.102,0,0,-0.52),uv:"none",ao:0.8})); }   /* their fins */
   B.mark('before-seat');
   /* ---- the bodywork ---- */
-  plastics(B,d>=2?3:TV?1:2);
+  plastics(B,d>=2?3:TV?1:2); if(OE.air) dressAir(KIT,B,d,TV); if(OE.roundTank) dressTank(KIT,B,d,TV);
   B.mark('before-exhaust');
   /* ---- the exhaust: the header out of the front of the head, round the right of the engine, the silencer behind the right panel ---- */
   B.add(sweep(HDR.map(v3),t=>0.0195-0.002*t,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.exh,{ao:0.9}));
@@ -371,7 +375,7 @@ function bodyBuild(d){
     if(d>=2) B.add(lathe([[0.0552,0.150],[0.0566,0.152],[0.0566,0.166],[0.0552,0.168]],24),withMat(MAT.aluD,{m:new THREE.Matrix4().compose(mp,mq,V(MUF.SX,1,MUF.SZ)),uv:"none"})); }   /* its strap */
   B.mark('before-hoses');
   /* radiator hoses, the water pump cover, the cables below the head tube (their tops turn with the bars: steerBuild) */
-  if(d>=1&&!TV){ const hs=S(d,7,5,4), hp={per:S(d,3,1,1),caps:true};
+  if(d>=1&&!TV&&!OE.air){ const hs=S(d,7,5,4), hp={per:S(d,3,1,1),caps:true};
     B.add(sweep([V(0.262,0.690,0.090),V(0.232,0.620,0.112),V(0.182,0.560,0.122),V(0.120,0.525,0.110)],0.0115,hs,hp),withMat(MAT.hose,{ao:0.75}));
     if(d>=2){ B.add(sweep([V(0.262,0.690,-0.090),V(0.222,0.640,-0.070),V(0.180,0.690,-0.050),V(0.140,0.735,-0.045)],0.0110,hs,hp),withMat(MAT.hose,{ao:0.65}));
       B.add(lathe([[0.001,0],[0.034,0],[0.036,0.006],[0.036,0.016],[0.030,0.020],[0.001,0.020]],16),withMat(MAT.cover,{m:Tm(0.112,0.512,0.096,PI/2,0,0),uv:"none",ao:0.85}));
@@ -447,15 +451,17 @@ function steerBuild(d){
   if(d>=2){ B.add(blob(0.028,0.022,0.020,3,4,8),withMat(MAT.anod,{m:Tm(0.226,1.228,0.255),ao:0.9})); B.add(cyl(0.012,0.012,0.034,8),withMat(MAT.black,{m:Tm(0.225,1.250,0.255)})); }   /* brake master cylinder + reservoir */
   /* the front number plate: a curved plastic plate in the team colour, broad at the top and narrower at the foot (the shader paints the rider's number background, numerals and name from the side-panel atlas onto its face, kind 6),
      a dark back; its frame: PLATE's middle, leaning back with the fork */
-  B.add(plateFace(S(d,10,6,4),S(d,8,4,3),1),withMat(MAT.plateF,{m:PLATE_M,uv:"none",ao:1})); B.add(plateFace(S(d,10,6,4),S(d,8,4,3),-1),withMat(MAT.plateK,{m:PLATE_M,uv:"none",ao:0.9,ctl:6}));   /* (number 8: ctl 6: the plate's back goes with the plate when it is torn off) */
+  B.add(plateFace(S(d,10,6,4),S(d,8,4,3),1),withMat(MAT.plateF,{m:plateM(),uv:"none",ao:1})); B.add(plateFace(S(d,10,6,4),S(d,8,4,3),-1),withMat(MAT.plateK,{m:plateM(),uv:"none",ao:0.9,ctl:6}));   /* (number 8: ctl 6: the plate's back goes with the plate when it is torn off) */
   /* its straps: from the bars and to the lower clamp */
   if(!TV) B.addM(rod(V(0.312,1.198,0.070),V(0.366,1.168,0.070),0.006,0.006,4),withMat(MAT.black));
   return B.geometry();
 }
 /* the plate's face (side 1) or back (-1) in its own frame (x across, y up, z out of the face): sides curved back round the fork, the upper corners cut, the foot narrower */
 const PLATE_M=new THREE.Matrix4().compose(V(PLATE.X,PLATE.Y,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,PI/2,RAKE,"ZYX")),V(PLATE.W,PLATE.H,1));
+const PLATE_R=new THREE.Matrix4().compose(V(PLATE.X+0.010,PLATE.Y-0.012,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,PI/2,RAKE,"ZYX")),V(0.265,0.265,1));   /* the round plate of the old seasons */
+const plateM=()=>OLD.cur().roundPlate?PLATE_R:PLATE_M;
 function plateFace(nx,ny,side){
-  const wOf=v=>v>0.36?1-0.30*(v-0.36)/0.14:v>-0.12?1:1-0.42*Math.pow((-0.12-v)/0.38,1.3), rows=[];
+  const rp=OLD.cur().roundPlate, wOf=rp?(v=>Math.sqrt(Math.max(0.02,1-4*v*v))):v=>v>0.36?1-0.30*(v-0.36)/0.14:v>-0.12?1:1-0.42*Math.pow((-0.12-v)/0.38,1.3), rows=[];
   for(let i=0;i<=ny;i++){ const v=0.5-i/ny, w=wOf(v), r=[]; for(let j=0;j<=nx;j++){ const x=(j/nx-0.5)*w; r.push([x,v,-0.022*4*x*x-0.010*Math.max(0,-0.2-v)/0.3-(side<0?0.0045:0)]); } rows.push(r); }
   return sheet(rows,[0,0,side]);
 }
@@ -526,6 +532,7 @@ function box3(a,b,t,w){ const d=b.clone().sub(a), len=d.length(), g=new THREE.Bo
 /* ---------------- the rear shock: a unit-length bone along +Y (the eye at y = 0, the top at y = 1) with the coil spring on it ---------------- */
 const SHOCK_L=Math.hypot(BIKE.SHOCK_TOP.x-BIKE.SHOCK_BOT.x,BIKE.SHOCK_TOP.y-BIKE.SHOCK_BOT.y);
 function shockBuild(d){
+  if(OLD.cur().twin) return twinShock({THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe},SHOCK_L);   /* (the old seasons: two shocks) */
   const B=new Builder(), L=SHOCK_L, Y=y=>y/L;
   /* parts are built in real metres along y then squashed by 1/L so a bone() of length L is the real shock */
   const sq=new THREE.Matrix4().makeScale(1,1/L,1);
@@ -607,7 +614,7 @@ function merge3(list){ const B=new Builder(); list.forEach(g=>{ const P=g.attrib
 /* ---------------- the public builders (cached per level of detail) ---------------- */
 const CACHE={};
 export function buildBike(d,tv){
-  tv=!!tv&&d===1; const key=tv?"t1":d;
+  tv=!!tv&&d===1; const key=(tv?"t1":d)+OLD.tag();
   if(CACHE[key]) return CACHE[key];
   TV=tv; try{ return (CACHE[key]=buildBikeParts(d)); } finally{ TV=false; }
 }
