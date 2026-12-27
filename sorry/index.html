@@ -108,8 +108,10 @@
   .sr-stage.is-glide{transition:transform .25s ease-out}
   #boardWrap.is-gesture .sr-stage{will-change:transform}
   #board{display:block; width:100%; height:100%}
-  #board .sr-lbl{font:800 15px/1 var(--font-ui); letter-spacing:.1em; paint-order:stroke; stroke:#05060d; stroke-width:3.4px; stroke-linejoin:round; pointer-events:none}
-  #board .sr-pn{font:800 8.5px/1 var(--font-ui); fill:#0b0a12; pointer-events:none}
+  /* the words and numbers on the board, in board units (600 to a side): 21 = 16 px on the TV, 13 px on a phone */
+  #board .sr-lbl{font:800 21px/1 var(--font-ui); letter-spacing:.04em; paint-order:stroke; stroke:#05060d; stroke-width:3.4px; stroke-linejoin:round; pointer-events:none}
+  #board .sr-pn{font:800 17.5px/1 var(--font-ui); fill:#fffaf0; pointer-events:none}
+  #board .peg.is-in .sr-tag{display:none}
   #board .sr-title{font:400 42px/1 var(--font-display); letter-spacing:.03em; pointer-events:none}
   #srHint{pointer-events:none}
   /* a pawn glides to its new place (transform only); it stays put under Reduce effects / reduced motion */
@@ -208,18 +210,18 @@
   html[data-tv] #svbar .r{gap:1.5rem}
   html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
   html[data-tv] .sr-game{display:grid; grid-template-columns:auto minmax(0,30rem); grid-template-rows:auto auto auto auto 1fr;
-    grid-template-areas:"board strip" "board status" "board table" "board hints" "board ."; column-gap:3rem; justify-content:center; align-items:start; padding:1.25rem var(--gutter)}
+    grid-template-areas:"board strip" "board status" "board table" "board hints" "board ."; column-gap:3rem; justify-content:center; align-items:start; padding:.5rem var(--gutter)}
   html[data-tv] #legend{grid-area:strip; width:auto; grid-template-columns:1fr 1fr; padding:1rem 0 .25rem}
   html[data-tv] .sr-status{grid-area:status; width:auto; margin:.5rem 0 0}
-  html[data-tv] #boardWrap{grid-area:board; width:min(calc(100vh - 8rem),46vw); margin:0}
+  html[data-tv] #boardWrap{grid-area:board; width:min(calc(100vh - 6rem),50vw); margin:0}
   html[data-tv] .sr-table{grid-area:table; width:auto; margin-top:1.5rem; gap:1.5rem}
   html[data-tv] #deckSlot{width:7.5rem; height:10rem}
   html[data-tv] .sr-hints{grid-area:hints; justify-content:flex-start; margin-top:1.75rem}
   html[data-tv] #moveSub{margin-bottom:1.75rem}
   /* TV: the move sheet over the right-hand column (centred on it: 50% + (board + gap) / 2), clear of the board; toasts in game sit in
      that column too, under the hint bar, where BGUI.toast's free band at the bottom of the screen no longer meets the board */
-  html[data-tv] #moveSheet{left:calc(50% + (min(100vh - 8rem, 46vw) + 3rem) / 2 - 16rem); right:auto; width:32rem; margin:0; padding-left:1.75rem; padding-right:1.75rem}
-  html[data-tv] body:not(.sr-in-setup) .bg-toast{left:calc(50% + (min(100vh - 8rem, 46vw) + 3rem) / 2); max-width:30rem}
+  html[data-tv] #moveSheet{left:calc(50% + (min(100vh - 6rem, 50vw) + 3rem) / 2 - 16rem); right:auto; width:32rem; margin:0; padding-left:1.75rem; padding-right:1.75rem}
+  html[data-tv] body:not(.sr-in-setup) .bg-toast{left:calc(50% + (min(100vh - 6rem, 50vw) + 3rem) / 2); max-width:30rem}
 
   /* ---------- phone sideways (step 11): a short landscape screen (a phone turned on its side; not the TV, not a tablet) gets a real
      split layout like the TV's: a slimmer top bar, the board on the left at the full height under it, and on the right the players,
@@ -271,7 +273,7 @@
     html:not([data-tv]) .sr-inspect{grid-area:inspect; width:auto; margin:1rem 0 0}
     html:not([data-tv]) .sr-table{grid-area:table; width:auto; gap:1.5rem; margin-top:1.75rem}
     html:not([data-tv]) #deckSlot{width:9rem; height:12rem}
-    html:not([data-tv]) #board .sr-pn{font-size:11px}   /* (board units) */
+    html:not([data-tv]) #board .sr-lbl{font-size:16px; letter-spacing:.08em}
     html:not([data-tv]) #moveSheet{left:calc(50% + (var(--pc-board) + var(--pc-gap)) / 2 - 13.5rem); right:auto; width:27rem; margin:0}
     html:not([data-tv]) body:not(.sr-in-setup) .bg-toast{left:calc(50% + (var(--pc-board) + var(--pc-gap)) / 2); max-width:var(--pc-col)}
   }
@@ -896,6 +898,8 @@ function pawnXY(p,loc){
   return [bx-12+(p.id%2)*24, by-12+(p.id<2?0:24)];
 }
 let pegEls={}, highlightPawns=new Set();
+// a pawn's number: a small badge at its foot, on the track only (in Start and Home every pawn is as good as the next)
+const SR_TAG=(c,id)=>`<g class="sr-tag"><circle cx="6.5" cy="6" r="9.4" fill="#0a0c1e" stroke="${SEATC[c].m}" stroke-width="2.4"/><text x="6.5" y="12.2" text-anchor="middle" class="sr-pn">${id+1}</text></g>`;
 function pawnMarkup(c,id){
   const K=SEATC[c];
   return `<circle class="ring" r="21" cy="-2" fill="none" stroke="#fff3d1" stroke-width="3.2"/>`+   // circle[0]: the ring (the harnesses read circle[1] as the colour)
@@ -907,7 +911,7 @@ function pawnMarkup(c,id){
     `<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="url(#srGloss)"/><circle cy="-8.6" r="5.9" fill="url(#srGloss)"/>`+
     `<ellipse cx="-2" cy="-10.6" rx="2.3" ry="1.4" transform="rotate(-30 -2 -10.6)" fill="#fff" opacity=".6"/>`+
     (window.SorryPhoto?SorryPhoto.pawn(c):"")+   // the photograph of the pawn (photo.js); the drawn pawn stays, hidden while the look is on
-    `<text y="6" text-anchor="middle" class="sr-pn">${id+1}</text>`;
+    SR_TAG(c,id);
 }
 function hintRing(x,y,r,color,dash){ return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="none" stroke="#06070f" stroke-opacity=".6" stroke-width="6"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="none" stroke="${color}" stroke-width="3"${dash?' stroke-dasharray="5 4"':""}/>`; }
 function renderHints(){
@@ -926,7 +930,7 @@ function renderPawns(){
     let g=pegEls[key], fresh=false;
     if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-c",c); g.setAttribute("data-id",p.id); g.setAttribute("data-pawn",key); g.innerHTML='<g class="sr-hopw">'+pawnMarkup(c,p.id)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }   // data-pawn: which pawn (the move sheet marks the focused option's pawns, a tap through its scrim finds it)
     const [x,y]=pawnXY(p);
-    g.classList.add("peg"); g.classList.toggle("movable",highlightPawns.has(p));
+    g.classList.add("peg"); g.classList.toggle("movable",highlightPawns.has(p)); g.classList.toggle("is-in",p.loc.t==="start"||p.loc.t==="home");
     const sc=(p.loc.t==='ring'||p.loc.t==='safe')?1.2:1;   // a pawn is a little larger on the track, and fits its well in Start and Home
     g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})`);
     g.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${sc})`;
@@ -1048,7 +1052,7 @@ function beginTurn(){
   card=null; currentActions=[]; actionsEl.innerHTML=""; highlightPawns=new Set();
   renderPawns();
   const c=curColor();
-  setStatus(`${dot(c)} ${isHuman[c]?"<b>Your turn"+(named(c)?", "+esc(pn(c)):"")+"</b> — draw a card":pn(c)+" (CPU)…"}`);
+  setStatus(`${dot(c)} ${isHuman[c]?"<b>Your turn"+(named(c)&&pn(c)!=="You"?", "+esc(pn(c)):"")+"</b> — draw a card":pn(c)+" (CPU)…"}`);
   if(isHuman[c]){ showDeck(); }
   else { deckSlot.innerHTML=`<div class="cardFace small" data-seat="${SEAT[c]}"><div class="cv">…</div></div>`; uiSync(); busy=true; later(aiTurn,1050); }
 }

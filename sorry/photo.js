@@ -18,9 +18,7 @@ function css() {
     H + "#boardWrap{background:none!important;border-radius:6.667%;box-shadow:0 .3rem .7rem rgba(0,0,0,.5),0 .9rem 2.2rem rgba(0,0,0,.5)}",
     H + "#srArt text.sr-lbl{stroke:#0a0c1e;stroke-width:3.4px;paint-order:stroke}",
     /* the drawn pawn is hidden (its ring, the hop and the number stay); the photograph stands in its place */
-    H + ".peg .sr-hopw>:not(.ring):not(.ph-i):not(.sr-pn){display:none}",
-    H + ".peg .sr-pn{font-size:10px;fill:#fffaf0;stroke:rgba(8,6,16,.85);stroke-width:2.4px;stroke-linejoin:round;paint-order:stroke}",
-    H + ".peg[data-c='yellow'] .sr-pn{fill:#2a1700;stroke:rgba(255,236,170,.9)}",
+    H + ".peg .sr-hopw>:not(.ring):not(.ph-i):not(.sr-tag){display:none}",
     /* the cards on paper stock; the back is navy lacquer with gilt */
     H + ".cardFace{background:url(" + STOCK + ") center/100% 100% no-repeat,#f4efe2!important}",
     H + ".deck{background:linear-gradient(45deg,transparent 47%,rgba(230,201,143,.22) 48.5%,rgba(230,201,143,.22) 51.5%,transparent 53%) 0 0/1.1rem 1.1rem,linear-gradient(-45deg,transparent 47%,rgba(230,201,143,.22) 48.5%,rgba(230,201,143,.22) 51.5%,transparent 53%) 0 0/1.1rem 1.1rem,radial-gradient(85% 60% at 50% 22%,#1f2c63 0%,#101a42 58%,#070b20 100%)!important}",

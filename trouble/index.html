@@ -116,8 +116,10 @@
   .tb-stage.is-glide{transition:transform .25s ease-out}
   #boardWrap.is-gesture .tb-stage{will-change:transform}
   #board{display:block; width:100%; height:100%}
-  #board .tb-lbl{font:800 16px/1 var(--font-ui); letter-spacing:.11em; pointer-events:none}
-  #board .tb-pn{font:800 14px/1 var(--font-ui); fill:#0b0a12; pointer-events:none}
+  /* the words and numbers on the board, in board units (600 to a side): 21 = 16 px on the TV, 13 px on a phone */
+  #board .tb-lbl{font:800 21px/1 var(--font-ui); letter-spacing:.04em; pointer-events:none}
+  #board .tb-pn{font:800 21px/1 var(--font-ui); fill:#0b0a12; pointer-events:none}
+  #board .peg.is-in .tb-pn, #board .tb-home.is-off{display:none}   /* at home every peg is as good as the next; HOME shows where no peg stands in front of it */
   #board .tb-pop{font:800 26px/1 var(--font-ui); letter-spacing:.14em; fill:#f1e8d4; opacity:.92; pointer-events:none}
   #tbHint{pointer-events:none}
   #board .dome{transform-origin:300px 300px; transition:transform var(--tb-dome,.14s) ease-out}
@@ -197,16 +199,16 @@
   html[data-tv] #svbar .r{gap:1.5rem}
   html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
   html[data-tv] .tb-game{display:grid; grid-template-columns:auto minmax(0,30rem); grid-template-rows:auto auto auto auto 1fr;
-    grid-template-areas:"board strip" "board status" "board dock" "board hints" "board ."; column-gap:3rem; justify-content:center; align-items:start; padding:1.25rem var(--gutter)}
+    grid-template-areas:"board strip" "board status" "board dock" "board hints" "board ."; column-gap:3rem; justify-content:center; align-items:start; padding:.5rem var(--gutter)}
   html[data-tv] #legend{grid-area:strip; width:auto; grid-template-columns:1fr 1fr; padding:1rem 0 .25rem}
   html[data-tv] .tb-status{grid-area:status; width:auto; margin:.5rem 0 0}
-  html[data-tv] #boardWrap{grid-area:board; width:min(calc(100vh - 8rem),46vw)}
+  html[data-tv] #boardWrap{grid-area:board; width:min(calc(100vh - 6rem),50vw)}
   html[data-tv] .tb-gdock{grid-area:dock; justify-content:flex-start; min-height:0; margin-top:1.25rem}
   html[data-tv] #moveSub{margin-bottom:1.75rem}
   html[data-tv] .tb-hints{grid-area:hints; justify-content:flex-start; margin-top:1.25rem}
   /* TV: toasts in game sit in the right-hand column (centred on it: 50% + (board + gap) / 2), clear of the board, where BGUI.toast
      finds the free band under the hint bar, as on Sorry!'s same layout (step 4 shared 4c: centred, a toast sat on the board's rim) */
-  html[data-tv] body:not(.tb-in-setup) .bg-toast{left:calc(50% + (min(100vh - 8rem, 46vw) + 3rem) / 2); max-width:30rem}
+  html[data-tv] body:not(.tb-in-setup) .bg-toast{left:calc(50% + (min(100vh - 6rem, 50vw) + 3rem) / 2); max-width:30rem}
 
   /* ---------- phone sideways (step 11): a short landscape screen (a phone turned on its side; not the TV, not a tablet) gets a real
      split layout like the TV's: a slimmer top bar, the board on the left at the full height under it, and on the right the players,
@@ -717,7 +719,7 @@ function buildBoard(){
     s+=`<rect x="${px-PADW/2-2.5}" y="${py-PADH/2-2.5}" width="${PADW+5}" height="${PADH+5}" rx="23" fill="#02030a" opacity=".45"/>`+
        `<rect x="${px-PADW/2}" y="${py-PADH/2}" width="${PADW}" height="${PADH}" rx="21" fill="${K.tint}" stroke="${K.m}" stroke-width="2.4"/>`+
        `<rect x="${px-PADW/2+4}" y="${py-PADH/2+4}" width="${PADW-8}" height="${PADH-8}" rx="17" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>`;
-    s+=lbl(c,"HOME",`x="${px}" y="${py-34}" text-anchor="middle"`);
+    s+=lbl(c,"HOME",`x="${px}" y="${py-31}" text-anchor="middle" data-home="${c}"`," tb-home");
     for(let k=0;k<4;k++){ const [hx,hy]=homeSlotXY(c,k); s+=holeDeep(hx,hy,c,holeR); }
     // START label on the plate beside the start space, and FINISH beside the lane
     const side=SIDE[c], W=NAME[c].toUpperCase()+" START";
@@ -773,13 +775,14 @@ function renderPegs(){
       if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-k",k); g.setAttribute("data-c",c); g.innerHTML='<g class="tb-hopw">'+pegMarkup(c,k)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }
       const d=pegs[c][k], [x,y]=(d===null)?homeSlotXY(c,k):pegXY(c,d);
       const mv=(c===cur && movSet.has(k));
-      g.setAttribute("class","peg"+(mv?" movable":""));
+      g.setAttribute("class","peg"+(mv?" movable":"")+(d===null?" is-in":""));
       g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)})`);
       g.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       if(fresh) requestAnimationFrame(()=>{ g.style.transition=""; });
     }
   }
   for(const key of Object.keys(pegEls)) if(!keep.has(key)){ pegEls[key].remove(); delete pegEls[key]; }
+  svg.querySelectorAll(".tb-home").forEach(t=>{ const c=t.getAttribute("data-home"); t.classList.toggle("is-off",players.includes(c)&&(pegs[c][0]===null||pegs[c][1]===null)); });
   // hints: where each legal move lands (a dashed ring), the last move (a gold ring on the space it left and the one it reached), the inspected space
   let h="";
   if(human) for(const m of movable){ const [x,y]=pegXY(cur,m.to); h+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="19.5" fill="${SEATC[cur].m}" fill-opacity=".22" stroke="#fff3d1" stroke-width="2.6" stroke-dasharray="5 4"/>`; }
@@ -919,7 +922,7 @@ function curColor(){ return players[turn]; }
 function showTurn(){
   const c=curColor();
   const who=isHuman[c]?"Your turn":pn(c)+" (CPU)";
-  setStatus(`<span class="dot" style="background:${CSSCOL[c]}"></span> ${isHuman[c]?"<b>Your turn"+(named(c)?", "+esc(pn(c)):"")+"</b> — pop the die":esc(who)+"…"}`);
+  setStatus(`<span class="dot" style="background:${CSSCOL[c]}"></span> ${isHuman[c]?"<b>Your turn"+(named(c)&&pn(c)!=="You"?", "+esc(pn(c)):"")+"</b> — pop the die":esc(who)+"…"}`);
 }
 
 let armed=false, lastSnap=null;

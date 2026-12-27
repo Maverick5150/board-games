@@ -19,7 +19,7 @@ function css() {
     H + "#tbArt text.tb-lbl{fill:#fffaf0;stroke:#2a1204;stroke-width:3.1px;stroke-linejoin:round;paint-order:stroke;opacity:.97}",
     H + "#tbArt text.tb-lbl[fill='#ffa1ae']{stroke:#7c0f24}", H + "#tbArt text.tb-lbl[fill='#a2c2ff']{stroke:#0e2c82}", H + "#tbArt text.tb-lbl[fill='#90e5bf']{stroke:#065030}", H + "#tbArt text.tb-lbl[fill='#ffe199']{stroke:#6b4500}",
     H + "#tbArt text.tb-nm{fill:#fffaf0}",
-    H + "#board .tb-pop," + H + "#tboard .tb-pop{fill:#fffaf0;stroke:#0a0e24;stroke-width:5px;stroke-linejoin:round;paint-order:stroke;opacity:1;font-size:17px;transform:translateY(64px)}",
+    H + "#board .tb-pop," + H + "#tboard .tb-pop{fill:#fffaf0;stroke:#0a0e24;stroke-width:5px;stroke-linejoin:round;paint-order:stroke;opacity:1;font-size:21px;transform:translateY(64px)}",
     /* a peg that can move stands up a little: the ring round its foot stays */
     H + ".peg .ph-peg{transition:transform .16s ease-out}", H + ".peg.movable .ph-peg{transform:translateY(-4px)}"
   ].join("\n"); d.head.appendChild(s);
@@ -33,7 +33,7 @@ var A = {
   /* what the page's markup of a peg gets: the photograph, standing in the hole (the drawn peg stays under it, hidden while the look is on) */
   peg: function (c, k) {
     if (!PH.on() || !CO[c]) return ""; css();
-    return img("ph-i ph-peg", "peg-" + c, -50, -50, 100, 100) + '<text class="ph-i tb-pn" y="-21" text-anchor="middle" style="fill:' + (c === "yellow" ? "#2a1700" : "#fffaf0") + ';stroke:' + (c === "yellow" ? "#ffe9a0" : "rgba(10,4,6,.78)") + ';stroke-width:2.6px;stroke-linejoin:round;paint-order:stroke">' + (k + 1) + "</text>";
+    return img("ph-i ph-peg", "peg-" + c, -50, -50, 100, 100) + '<text class="ph-i tb-pn" y="-18.5" text-anchor="middle" style="fill:' + (c === "yellow" ? "#2a1700" : "#fffaf0") + ';stroke:' + (c === "yellow" ? "#ffe9a0" : "rgba(10,4,6,.78)") + ';stroke-width:2.6px;stroke-linejoin:round;paint-order:stroke">' + (k + 1) + "</text>";
   },
   /* the die of the dome (the page's own markup is `drawn`): a photographed die turned by rot; size 62 as the page draws it */
   die: function (v, ox, oy, size, rot, drawn) {
