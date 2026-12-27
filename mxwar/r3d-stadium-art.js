@@ -6,6 +6,8 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {boards as oldBoards} from "./r3d-olddays.js";
 const THREE=THREE_NS;
 import {clamp,canvas,tex,rngf,getAniso} from "./r3d-util.js";
+import {wallTex,suiteTex,glowBake} from "./r3d-stadium-bake.js";
+export {suiteTex,glowBake};
 
 /* the brand palette (11_SKIN_DESIGN_TOKENS.json) */
 export const BRAND={night:"#090C12",red:"#F72D2E",dust:"#7B4A2B",dirt:"#B6824C",gold:"#ECB967",white:"#F0F1F3"};
@@ -20,7 +22,14 @@ function worn(x,w,h,R,n,col){ x.fillStyle=col; for(let i=0;i<n;i++){ x.globalAlp
 function chevrons(x,x0,y0,w,h,n,col){ x.fillStyle=col; for(let i=0;i<n;i++){ const o=i*w/n; x.beginPath(); x.moveTo(x0+o,y0); x.lineTo(x0+o+w/n*0.5,y0); x.lineTo(x0+o+w/n*0.5+h*0.35,y0+h/2); x.lineTo(x0+o+w/n*0.5,y0+h); x.lineTo(x0+o,y0+h); x.lineTo(x0+o+h*0.35,y0+h/2); x.closePath(); x.fill(); } }
 /* the ad boards round the floor: 8 panels of 4 m (a strip that tiles every 32 m), a padded cap on top */
 export function boardsTex(lo,year){
-  const PW=lo?128:256, PH=lo?48:96, W=PW*8, c=canvas(W,PH), x=c.getContext("2d"), R=rngf(515), B=BRAND;
+  const PW=lo?128:256, PH=lo?48:96, W=PW*8, c=canvas(W,PH), x=c.getContext("2d"), R=rngf(515);
+  drawBoards(x,PW,PH,W,R,year,lo);
+  const t=tex(c,true); t.anisotropy=getAniso(); return t;
+}
+/* the wall strip of package 11 (r3d-stadium-bake.js): the same boards at the bottom, the cloths, the concrete with its railing above (3.2 m in all) */
+export function boardsTall(lo,year){ return wallTex(lo,(x,PH)=>{ const PW=PH*256/96; drawBoards(x,PW,PH,PW*8,rngf(515),year,lo); }); }
+function drawBoards(x,PW,PH,W,R,year,lo){
+  const B=BRAND;
   const panel=(k,fn)=>{ x.save(); x.beginPath(); x.rect(k*PW,0,PW,PH); x.clip(); x.translate(k*PW,0); x.scale(PW/256,PH/96); fn(); x.restore(); };
   const bg=(a,b)=>{ const g=x.createLinearGradient(0,0,0,96); g.addColorStop(0,a); g.addColorStop(1,b); x.fillStyle=g; x.fillRect(0,0,256,96); };
   panel(0,()=>{ bg("#ff4a3c","#a80f18"); x.fillStyle=B.night; x.beginPath(); x.moveTo(-5,0); x.lineTo(60,0); x.lineTo(22,96); x.lineTo(-5,96); x.fill(); words(x,"MOTOCROSS",150,32,30,B.white,"#3a0509"); words(x,"WAR",160,70,46,B.night,B.white); });
@@ -34,7 +43,6 @@ export function boardsTex(lo,year){
   if(year&&year<1998) oldBoards(x,PW,PH,year,R);   /* (the old seasons: plain painted boards, r3d-olddays.js) */
   for(let k=0;k<8;k++){ x.fillStyle="rgba(0,0,0,0.5)"; x.fillRect(k*PW,0,Math.max(1,PW/128),PH); }   /* the joints between the boards */
   worn(x,W,PH,R,lo?60:220,"#1c120c");
-  const t=tex(c,true); t.anisotropy=getAniso(); return t;
 }
 /* the LED ribbon that runs round the bowl: dot-matrix words, scrolled by the view */
 export function ribbonTex(lo){
