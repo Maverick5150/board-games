@@ -141,10 +141,10 @@ const AP_FS_COLOR=`
     float lk=max(dot(rv,Lk),0.0);
     float hh=fract(vApI.w*0.6180339+0.07*float((sty>>5)&3)); int pal=int(mod(floor(hh*6.0),6.0)); float r1=fract(vApI.w*7.13+0.11), r2=fract(vApI.w*3.71+0.37);
     float q=0.5+0.5*u+0.30*rw.x+0.18*rw.z+0.10*(r1-0.5), qb=q*4.0+r2*3.0, bi=floor(qb), bf=fract(qb);   /* hard bands: unequal, near-black gaps between, one blazing, a hard white streak on its edge */
-    float h1=fract(sin(bi*12.9898+vApI.w*78.233)*43758.5453), h2=fract(h1*7.31+0.37); vec3 mc=apPal(pal,h1); mc=normalize(mc+0.001)*min(1.0,length(mc)); mc=pow(max(mc/max(max(mc.r,mc.g),max(mc.b,0.05)),0.0),vec3(1.8));
+    float h1=fract(sin(bi*12.9898+vApI.w*78.233)*43758.5453), h2=fract(h1*7.31+0.37); vec3 mc=apPal(pal,h1); mc=normalize(mc+0.001)*min(1.0,length(mc)); mc=pow(max(mc/max(max(mc.r,mc.g),max(mc.b,0.05)),0.0),vec3(2.2));
     float wd=0.50+0.45*h2, body=smoothstep(0.0,0.05,bf)*(1.0-smoothstep(wd-0.05,wd,bf)), blaze=step(0.74,h1);
     float skyg=mix(0.55,1.25,clamp(rw.y*0.5+0.5,0.0,1.0)), lower=0.02+0.98*smoothstep(0.30,0.42,gv);   /* the lower edge falls dark; sky above, ground under, they move with the head */
-    float lum=(body*(0.17+0.07*h2+0.22*blaze)*skyg*lower+0.006);
+    float lum=(body*(0.20+0.08*h2+0.26*blaze)*skyg*lower+0.006);
     float streak=(1.0-smoothstep(0.0,0.05,abs(u-(rw.x*1.1+rw.z*0.9))))*smoothstep(0.30,0.5,gv);
     float hl=pow(lk,30.0)*0.7;
     apMr=(mc*lum*(1.0-0.40*smoothstep(0.80,1.0,abs(u)))+vec3(1.0,0.97,0.92)*(streak*0.45+hl*0.25))*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gv)));   /* (the nose cut stays dark) */
