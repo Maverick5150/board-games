@@ -125,6 +125,11 @@ function open(o){
 }
 function dayOf(s){ var m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||"")); return m?MON[+m[2]-1]+" "+(+m[3])+", "+m[1]:String(s||""); }
 /* the race chooser: every round of the season, one after the other */
+/* the season screen's picture of the next round: fills <img> el (small = the phone's little one). Quietly does nothing if the art is not there. */
+function fill(el,sid,i,small,len){
+  if(!el) return; el.hidden=true;
+  ready().then(function(){ var S=IDX&&IDX.s&&IDX.s[sid]; if(!S||(len&&S.p.length!==len)) return; var r=info(sid,i); if(!r) return; el.onload=function(){ el.hidden=false; }; el.onerror=function(){ el.hidden=true; }; el.alt=""; el.src=small?r.small:r.src; });
+}
 function rounds(o){
   var D=o.D, O=MX.OneRace; if(!D||!D.rounds||!O) return Promise.resolve(false);
   return ready().then(function(ix){
@@ -144,6 +149,6 @@ function years(o){
           return {src:q.src,small:q.small,facts:f,rd:X.t,cap:q.real?"The opening round's course, photographed from the air in the game.":"The opening round's place, in the game's own layout."}; }}; });
     open({items:items,start:start,eyebrow:o.eyebrow||"Choose the year",pickLabel:o.pickLabel||"Race this season",onPick:o.onPick,onClose:o.onClose,refocus:o.refocus}); return true; });
 }
-MX.TrackPick={ready:ready,info:info,rounds:rounds,years:years,close:function(){ if(OPEN) OPEN.close(true); },isOpen:function(){ return !!OPEN; },dir:DIR};
+MX.TrackPick={fill:fill,ready:ready,info:info,rounds:rounds,years:years,close:function(){ if(OPEN) OPEN.close(true); },isOpen:function(){ return !!OPEN; },dir:DIR};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.TrackPick;
 })(typeof window!=="undefined"?window:globalThis);
