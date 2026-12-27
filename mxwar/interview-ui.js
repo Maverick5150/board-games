@@ -71,10 +71,14 @@ function play(G,o){
   }
   /* what the picture is while a line is on: the reporter asks: his listening face (the second angle) or the shoulder shot; he answers: the shoulder shot, the second angle for a moment, the set now and then; a moment of the race under his words */
   function cutsFor(p,s,rider,dur){
-    if(!rider){ st.ex2=0; if(s.key==="open"){ shot("wide"); later(function(){ shot("close"); },Math.min(2200,dur*0.6)); } else { shot(dur>3400?"react":"close"); if(dur>3400) later(function(){ shot("close"); },dur*0.55); } return; }
+    var lady=false; try{ lady=!!(o.V.interviewLady&&o.V.interviewLady()); }catch(e){}
+    /* she asks: the two-shot (waist up, both in three-quarter profile, he bigger); one short close shot of her for a single question; with no woman on the stage the picture stays on him, listening */
+    if(!rider){ st.ex2=0; var ask=s.who==="L"||lady;
+      if(lady){ if(s.key==="open"||s.key==="handover"){ shot("two"); } else if(dur<3600&&(st.ex%2===0)){ shot("lady"); later(function(){ shot("two"); },Math.min(2300,dur*0.7)); } else shot("two"); return; }
+      if(s.key==="open"){ shot("wide"); later(function(){ shot("close"); },Math.min(2200,dur*0.6)); } else { shot(dur>3400?"react":"close"); if(dur>3400) later(function(){ shot("close"); },dur*0.55); } void ask; return; }
     st.ex++; shot("close"); var cut=[];
     if(s.ev&&o.V.clip){ var at=Math.max(1700,Math.min(dur*0.30,dur-4000)), len=Math.min(4800,Math.max(2500,dur-at-500)); if(dur>=4600){ later(function(){ runClip(s,len); },at); return; } }
-    if(dur>5200){ later(function(){ shot("react"); },dur*0.42); later(function(){ shot("close"); },dur*0.42+2300); }
+    if(dur>5200){ later(function(){ shot(lady?"two":"react"); },dur*0.42); later(function(){ shot("close"); },dur*0.42+2300); }
     if(st.ex%3===0&&dur>7000) { later(function(){ shot("wide"); },dur*0.72); later(function(){ shot("close"); },dur*0.72+2200); }
   }
   function runClip(s,len){
