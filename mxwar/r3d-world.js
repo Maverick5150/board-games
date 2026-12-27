@@ -282,7 +282,7 @@ export function* buildWorldSteps(C,look,q){
   const dirt=yield* addTrackSteps(C,look,q,root,matTrack), track=dirt.track;   /* ([live] the steps of addTrack) */   /* the track surface (r3d-track.js) joins the scene where it always did */
   if(OUT) look.light=null;   /* (the shade map was for the dirt's colours only) */
   /* (brief 93) the ground beside the lanes for whoever stands there: the blocks' own, outdoors the hills */
-  let props=dirt.props; if(!props){ props=createBlocks(C,look,q,{bales:true,floor:ctx.hf?(x,z)=>ctx.hf(x,z):()=>-0.55,list:placeBales}); if(props.n) root.add(props.mesh); yield "world:bales"; }   /* (outdoors: bales of hay at the turns and the landings, solid like the blocks) */
+  let props=dirt.props; if(!props){ props=createBlocks(C,look,q,{bales:(look.year||1998)<1995,floor:ctx.hf?(x,z)=>ctx.hf(x,z):()=>-0.55,list:placeBales}); if(props.n) root.add(props.mesh); yield "world:bales"; }   /* (outdoors: bales of hay at the turns and the landings, solid like the blocks) */
   const GR=props.ground, gAt=(x,z)=>GR.exact(x,z), signs=ctx.signs||(C.kind==="stadium"?ctx.signs=[]:null);
   const fin=finishBuild(C,look,gAt,signs,!!q.lo); root.add(fin.grp);
   yield "world:crew";   /* [live] */
