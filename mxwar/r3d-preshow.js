@@ -48,13 +48,13 @@ export function createPreshow(o){
     return [ take(1,ground(at(G,F,8.5,-gw*0.42,1.1),0.5),ground(at(G,F,8.5,gw*0.42,1.1),0.5),at(G,F,0,-gw*0.18,1.0),at(G,F,0,gw*0.18,1.0),36,32,"sweep") ]; }
   function riderPts(i){ const r=V.rs[i]; if(!r||!r.pos) return null; const F=fwdOf(); return {P:{x:r.pos.x,y:r.pos.y,z:r.pos.z},F:F}; }
   function planRider(sp){
-    const i=idxOf(sp.seats&&sp.seats[0]); if(i<0) return null; const q=riderPts(i); if(!q) return null; const P=q.P, F=q.F, T=[], gy=P.y-1.0;   /* (r.pos is the rider's middle: 1 m over the ground) */
+    const i=idxOf(sp.seats&&sp.seats[0]); if(i<0) return null; const q=riderPts(i); if(!q) return null; const P=q.P, F=q.F, T=[], gy=-1.0;   /* (r.pos is the rider's middle: 1 m over the ground) */
     /* 1 from the front and a little to his right: head and shoulders to the waist, the plate on the front of the bike, the lens pushes in */
-    T.push(take(0.38,ground(at(P,F,2.9,0.95,gy+1.5),1.2),ground(at(P,F,2.3,0.7,gy+1.5),1.2),at(P,F,0,0,gy+1.35),at(P,F,0,0,gy+1.4),34,27,"front"));
+    T.push(take(0.38,ground(at(P,F,2.9,0.95,gy+1.5),0.12),ground(at(P,F,2.3,0.7,gy+1.5),0.12),at(P,F,0,0,gy+1.35),at(P,F,0,0,gy+1.4),34,27,"front"));
     /* 2 from the front and low on his left: the bike and the man over it, the number plate and the goggles */
-    T.push(take(0.32,ground(at(P,F,2.7,-1.25,gy+0.95),1.2),ground(at(P,F,2.2,-1.05,gy+1.05),1.2),at(P,F,0,0,gy+1.05),at(P,F,0,0,gy+1.15),36,31,"low"));
+    T.push(take(0.32,ground(at(P,F,2.7,-1.25,gy+0.95),0.12),ground(at(P,F,2.2,-1.05,gy+1.05),0.12),at(P,F,0,0,gy+1.05),at(P,F,0,0,gy+1.15),36,31,"low"));
     /* 3 from behind and a little above: his back, the name on it, the bars in front of him */
-    T.push(take(0.30,ground(at(P,F,-3.1,0.55,gy+1.65),1.2),ground(at(P,F,-2.7,0.35,gy+1.6),1.2),at(P,F,0,0,gy+1.35),at(P,F,0.2,0,gy+1.35),32,28,"back"));
+    T.push(take(0.30,ground(at(P,F,-3.1,0.55,gy+1.65),0.12),ground(at(P,F,-2.7,0.35,gy+1.6),0.12),at(P,F,0,0,gy+1.35),at(P,F,0.2,0,gy+1.35),32,28,"back"));
     return T; }
   function planPair(sp){
     const a=idxOf(sp.seats&&sp.seats[0]), b=idxOf(sp.seats&&sp.seats[1]); if(a<0||b<0) return planRider(sp);
@@ -88,6 +88,7 @@ export function createPreshow(o){
   function stopQuiet(){ if(!CL) return false; const c=CL; CL=null; try{ if(!c.done) c.res(false); }catch(e){} return true; }
   function stop(why){ if(!CL) return false; stopQuiet(); if(V.mode==="gate") CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); return true; }
   const info=()=>CL?{k:CL.spec.k||"",take:CL.ti,of:CL.takes.length,name:CL.takes[CL.ti].name,t:+CL.T.toFixed(2)}:null;
-  const dbg=()=>({mode:V.mode,C:!!V.C,world:!!V.world,gate:!!V.gate,rs:V.rs&&V.rs.length,motion:o.motion(),gate:V.gate?[V.gate.x,V.gate.y,V.gate.z,V.gate.th]:null,tk:CL?(function(k){ const f=v=>[+v.x.toFixed(1),+v.y.toFixed(1),+v.z.toFixed(1)]; return {n:k.name,e0:f(k.e0),t0:f(k.t0),f0:k.f0}; })(CL.takes[CL.ti]):null,r0:(V.rs&&V.rs[0]&&V.rs[0].pos)?[V.rs[0].pos.x,V.rs[0].pos.y,V.rs[0].pos.z]:null});
+  const dbgBox=()=>{ try{ const sp=CL&&CL.spec, i=sp&&sp.seats?idxOf(sp.seats[0]):-1, cam=V.camera; if(i<0||!cam) return null; cam.updateMatrixWorld(); const r=V.rs[i], h=r.pos.clone(), f=r.pos.clone(); h.y+=0.75; f.y-=0.9; const a=h.project(cam), b=f.project(cam); return {eye:[+cam.position.x.toFixed(1),+cam.position.y.toFixed(1),+cam.position.z.toFixed(1)],head:[+a.x.toFixed(2),+a.y.toFixed(2)],foot:[+b.x.toFixed(2),+b.y.toFixed(2)],boxH:+(Math.abs(a.y-b.y)/2).toFixed(2),fov:cam.fov}; }catch(e){ return String(e); } };
+  const dbg=()=>({box:dbgBox(),mode:V.mode,C:!!V.C,world:!!V.world,gate:!!V.gate,rs:V.rs&&V.rs.length,motion:o.motion(),gate:V.gate?[V.gate.x,V.gate.y,V.gate.z,V.gate.th]:null,tk:CL?(function(k){ const f=v=>[+v.x.toFixed(1),+v.y.toFixed(1),+v.z.toFixed(1)]; return {n:k.name,e0:f(k.e0),t0:f(k.t0),f0:k.f0}; })(CL.takes[CL.ti]):null,r0:(V.rs&&V.rs[0]&&V.rs[0].pos)?[V.rs[0].pos.x,V.rs[0].pos.y,V.rs[0].pos.z]:null});
   return {get on(){ return !!CL; },pre,stop,info,dbg};
 }
