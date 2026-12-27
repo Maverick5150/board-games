@@ -111,6 +111,7 @@
     Q + "#snpPl.bg-players.is-two{grid-template-columns:repeat(2,minmax(0,1fr))}",
     Q + "#snpPl .bg-player{padding:.55rem .9rem .7rem .5rem}",
     Q + "#snpPl .bg-token{width:2.6rem;height:2.6rem;font-size:1.55rem}",   /* the tokens' letters: 26 px in the TV picture */
+    Q + "#snpPl .bg-token," + Q + ".snp-say .bg-token{color:#fff;text-shadow:0 0 .1em #0b0a12,0 0 .1em #0b0a12,0 .05em .12em #0b0a12}",
     Q + "#snpPl .bg-badge{flex:none;min-width:2.6rem;text-align:center}",
     Q + ".snp-roll{display:flex;align-items:center;gap:1.5rem;min-height:6.5rem}",
     Q + ".snp-dice{flex:none;display:flex;align-items:center;gap:.6rem}",
