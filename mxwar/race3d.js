@@ -2223,7 +2223,7 @@ export function create(host,hooks){
     if(V.disposed) return; V.disposed=true; MEM.viewDown(); FLY.stop("dispose");
     MEM.freeView({stop:()=>V.stop(), off:[()=>document.removeEventListener("visibilitychange",onVis)],
       trees:[gate&&gate.grp,world&&world.root,R&&R.grp,FX&&FX.group],
-      post:[()=>{ if(FX&&FX.dispose) FX.dispose(); }, ()=>{ if(CAMS.recFree) CAMS.recFree(); }, ()=>{ if(QUAL.warmer&&QUAL.warmer.dispose) QUAL.warmer.dispose(); }, ()=>LOOK.dispose()],
+      post:[()=>{ if(FX&&FX.dispose) FX.dispose(); }, ()=>{ if(CAMS.recFree) CAMS.recFree(); }, ()=>{ if(CAMS.pgEnd) CAMS.pgEnd(); }, ()=>{ if(QUAL.warmer&&QUAL.warmer.dispose) QUAL.warmer.dispose(); }, ()=>LOOK.dispose()],
       scene:scene, renderer:renderer, canvas:cv});
     world=R=FX=gate=flagger=marshal=null; rs=[]; RST=[]; list=[]; lastRace=null; hooks={};
   };

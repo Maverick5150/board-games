@@ -41,7 +41,7 @@ export function createFlight(o){
       aim(u,out){ out.set(fp[0],0,fp[1]); out.y=W.hf(fp[0],fp[1])+1.0+Math.sin(u*2+bob)*0.12; return out; }}; }
   function shotKids(c,rnd){ const M=c.W.life; if(!M||!M.list.some(m=>m.sp>0&&m.k<2)) return null; const W=c.W; let mi=-1, side=rnd()<0.5?1:-1;
     return {k:"kids",dur:3.4,fov:46,wave:0,
-      init(){ let best=-1, bi=-1, T=W.uT.value; M.list.forEach((m,i)=>{ if(!m.sp||m.k>1) return; const q=m.ph+T*m.sp/(2*m.len), f=q-Math.floor(q), rem=((f<0.5?0.5:1)-f)*2*m.len/m.sp-(m.k===0?0:1.5); if(rem>best){ best=rem; bi=i; } }); mi=bi; },
+      init(){ let best=-1e9, bi=-1, T=W.uT.value; M.list.forEach((m,i)=>{ if(!m.sp||m.k>1) return; const q=m.ph+T*m.sp/(2*m.len), f=q-Math.floor(q), rem=((f<0.5?0.5:1)-f)*2*m.len/m.sp-(m.k===0?0:1.5); if(rem>best){ best=rem; bi=i; } }); mi=bi; },
       eye(u,out){ M.at(mi,W.uT.value,o5); const hx=o5[2], hz=o5[3]; const bk=M.list[mi].k===0?2.6:2.0, lt=M.list[mi].k===0?4.4:3.6; out.set(o5[0]-hx*bk-hz*side*lt,0,o5[1]-hz*bk+hx*side*lt);   /* (from the side, a little behind: the card is seen side-on) */ out.y=W.hf(out.x,out.z)+lerp(1.25,1.6,u); return out; },
       aim(u,out){ M.at(mi,W.uT.value,o5); out.set(o5[0]+o5[2]*1.5,0,o5[1]+o5[3]*1.5); out.y=W.hf(out.x,out.z)+0.65; return out; }}; }
   function shotFans(c,rnd){ const W=c.W, SI=W.site0, cr=SI&&SI.crowd||[]; if(!cr.length||!W.frame||!W.Lm) return null; const g=c.g; let list=cr.map(q=>{ const P=q.p, cx=P.reduce((s,t)=>s+t[0],0)/P.length, cz=P.reduce((s,t)=>s+t[1],0)/P.length; return {cx,cz,d:Math.hypot(cx-g.x,cz-g.z)}; }).sort((p,q)=>p.d-q.d); list=list.slice(0,Math.min(3,list.length)); const T=list[(rnd()*list.length)|0], F0=W.frame, tmp={};
