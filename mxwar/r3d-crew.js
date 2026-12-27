@@ -42,14 +42,14 @@ function figure(lo){
   if(!lo) lathe(0.005,0,[[1.482,0.080,0.090],[1.535,0.062,0.068]],1,14);
   tube(0.005,0,1.50,1.60,0.052,0.050,2,4,W,1,1,false,lo?3:0);
   /* the head: a jaw, cheeks, a brow, the back of the skull; a nose, brows, eyes, a mouth, ears; the cap on it with its peak */
-  lathe(0.012,0,[[1.563,0.030,0.036],[1.595,0.072,0.062,1,1],[1.640,0.092,0.074],[1.690,0.101,0.079],[1.716,0.101,0.080,1,1],[1.756,0.090,0.073,1,1],[1.790,0.048,0.050]],2,4,{off:0,cap:!lo});
+  lathe(0.012,0,[[1.563,0.030,0.036],[1.595,0.072,0.062,1,1],[1.640,0.092,0.074,1,1],[1.690,0.101,0.079],[1.716,0.101,0.080,1,1],[1.756,0.090,0.073,1,1],[1.790,0.048,0.050]],2,4,{off:0,cap:!lo});
   if(!lo) box(0.098,0.128,1.642,1.684,-0.012,0.012,2,4,W);
   box(0.100,0.116,1.690,1.704,-0.052,0.052,2,15,W); if(!lo){ box(0.098,0.114,1.608,1.620,-0.026,0.026,2,15,W); box(-0.008,0.030,1.640,1.700,0.074,0.086,2,4,W); box(-0.008,0.030,1.640,1.700,-0.086,-0.074,2,4,W); }
-  lathe(0.010,0,[[1.696,0.112,0.088,0.9],[1.742,0.109,0.087,1,1],[1.783,0.092,0.076],[1.815,0.046,0.046],[1.823,0.010,0.010]],2,9,{off:0.1,cap:!lo});
+  lathe(0.010,0,[[1.696,0.112,0.088,0.9],[1.742,0.109,0.087,1,1],[1.783,0.092,0.076,1,1],[1.815,0.046,0.046],[1.823,0.010,0.010]],2,9,{off:0.1,cap:!lo});
   { const b=[[0.05,-0.08],[0.20,-0.068],[0.20,0.068],[0.05,0.08]].map(p=>vert(p[0],1.706,p[1],0,1,0,W,2,9)); I.push(b[0],b[2],b[1],b[0],b[3],b[2]); const e=[[0.05,-0.08],[0.20,-0.068],[0.20,0.068],[0.05,0.08]].map(p=>vert(p[0],1.700,p[1],0,-1,0,[0.55,0.55,0.55],2,9)); I.push(e[0],e[1],e[2],e[0],e[2],e[3]); }
   for(const s of [-1,1]){ const u=s<0?3:5, t=s<0?7:9, zc=s*SHZ, zl=s*0.095;
     /* the arm: shoulder, elbow with its crease, a cuff, then the hand: palm, fingers, thumb (18 cm) */
-    lathe(0,zc,[[1.468,0.064,0.068],[1.405,0.058,0.062,1,1],[1.30,0.053,0.057],[1.19,0.047,0.051,1,1],[1.156,0.046,0.049,0.66]],u,14,{n:lo?5:7});
+    lathe(0,zc,[[1.468,0.064,0.068],[1.405,0.058,0.062,1,1],[1.30,0.053,0.057,1,1],[1.19,0.047,0.051,1,1],[1.156,0.046,0.049,0.66]],u,14,{n:lo?5:7});
     lathe(0,zc,[[1.150,0.046,0.049,0.66],[1.125,0.045,0.049,1,1],[1.04,0.040,0.043,1,1],[0.95,0.034,0.037,1,1],[0.895,0.031,0.034,0.74]],u+1,14,{n:lo?5:7,v:1});
     if(lo) box(-0.022,0.034,0.728,0.898,zc-0.032,zc+0.032,u+1,16,W); else { box(-0.024,0.028,0.800,0.898,zc-0.036,zc+0.036,u+1,16,W); box(-0.020,0.038,0.724,0.802,zc-0.033,zc+0.033,u+1,16,W); const tz=zc-s*0.035; box(0.014,0.042,0.774,0.856,tz-0.012,tz+0.012,u+1,16,W); }
     /* the leg: a thigh that tapers, a crease at the knee, a calf, the hem bunched on the boot with dust; the boot (30 cm, a sole) */
@@ -63,7 +63,7 @@ function figure(lo){
   /* the tools: a rake (head 12) and a shovel (13) on the same pole, the arm hanging: the head on the ground */ box(-0.17,0.17,0.0,0.055,SHZ-0.014,SHZ+0.014,11,10,W); if(!lo) for(let q=-3;q<=3;q++) box(q*0.05-0.008,q*0.05+0.008,-0.045,0.0,SHZ-0.01,SHZ+0.01,11,10,W); box(-0.10,0.10,0.0,0.27,SHZ-0.008,SHZ+0.008,11,12,W);
   /* the soft shadow under him and the contact patches under each boot and each knee (zone 13; the shader keeps them on the ground whatever his hips do) */
   { const fan=(cx,cz,rx,rz,n,tag)=>{ const m=vert(cx,0.0,cz,0,1,0,W,0,13,0,tag), b=[]; for(let i=0;i<n;i++){ const a=i/n*TAU; b.push(vert(cx+Math.cos(a)*rx,0.0,cz+Math.sin(a)*rz,0,1,0,W,0,13,1,tag)); } for(let i=0;i<n;i++) I.push(m,b[(i+1)%n],b[i]); };
-    fan(0,0,0.50,0.42,lo?8:10,0); fan(0.07,-0.095,0.19,0.085,lo?6:8,1); fan(0.07,0.095,0.19,0.085,lo?6:8,2); fan(0.02,-0.095,0.085,0.085,lo?4:6,3); fan(0.02,0.095,0.085,0.085,lo?4:6,4); }
+    fan(0,0,0.50,0.42,lo?6:10,0); fan(0.07,-0.095,0.19,0.085,lo?5:8,1); fan(0.07,0.095,0.19,0.085,lo?5:8,2); fan(0.02,-0.095,0.085,0.085,lo?4:6,3); fan(0.02,0.095,0.085,0.085,lo?4:6,4); }
   box(0.10,lo?0.30:0.20,1.61,1.73,-0.075,0.075,12,8,dark); if(!lo) box(0.20,0.34,1.64,1.71,-0.035,0.035,12,8,dark);
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(N,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(K,3)); g.setAttribute("aJ",new THREE.Float32BufferAttribute(J,4)); g.setIndex(I); g.userData.tris=I.length/3; return g; }
 
