@@ -54,12 +54,17 @@ const AP_FS_COLOR=`
   vec3 HA=hp==0?C1:(hp==1?C2:C3), HB=hp==0?C2:C1, HC=hp==2?C2:C3; float dk=1.0-smoothstep(0.02,0.09,max(max(vc.r,vc.g),vc.b));   /* (the modelled dark parts stay: vents, the padding, the sole) */
   #ifndef MX_APPAREL_HELMET
    if(part<0.5){ bool bk=P.x<0.008; vec2 q=vec2(bk?0.5+P.z/${f2(MAP.JW)}:0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)});
-     c=apCloth(apTex(bk?${v4(REG.JB)}:${v4(REG.JF)},q,dd,lay),C1,C2,C3,vApD*(bk?-0.8:2.0));
+     vec4 gJ=apTex(bk?${v4(REG.JB)}:${v4(REG.JF)},q,dd,lay);
+     { float sx=P.x-0.008; if(abs(sx)<0.034){ vec2 q2=bk?vec2(0.5-P.z/${f2(MAP.JW)},q.y):vec2(0.5+P.z/${f2(MAP.JW)},q.y); gJ=mix(gJ,apTex(bk?${v4(REG.JF)}:${v4(REG.JB)},q2,dd,lay),0.5*(1.0-abs(sx)/0.034)); } }   /* number 30f: the side seam blends front into back: no hard colour edge */
+     c=apCloth(gJ,C1,C2,C3,vApD*(bk?-0.8:2.0));
      vec2 n=bk?vec2(0.5+P.z/${f2(NUMB.BW*2)},(P.y-${f2(NUMB.BY)})/${f2(NUMB.BH)}):vec2(0.5-P.z/${f2(NUMB.FW*2)},(P.y-${f2(NUMB.FY)})/${f2(NUMB.FH)}*${f2(NUMB.FV)});
      if(n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<(bk?0.99:${f2(NUMB.FV)})){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z*(bk?${f2(1/(NUMB.BW*2))}:${f2(1/(NUMB.FW*2))}),1.0)));
        float fold=0.80+0.20*smoothstep(0.0,0.5,dot(c,vec3(0.5))); c=mix(c,t.rgb*0.80*fold,t.a); }
      apGl=0.030; apGp=7.0; }
-   else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; c=apCloth(apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; }
+   else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; vec4 gS=apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay);
+     if(a<0.07||a>0.93){ float t=0.5*(a<0.5?1.0-a/0.07:(a-0.93)/0.07); gS=mix(gS,apTex(${v4(REG.SL)},vec2(a<0.5?a+1.0:a-1.0,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),t); }   /* number 30f: the sleeve's back seam: the two edges of the picture meet softly */
+     if(P.y>0.46){ bool bkS=P.x<0.0; vec2 qj=bkS?vec2(0.5+P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}):vec2(0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}); gS=mix(gS,apTex(bkS?${v4(REG.JB)}:${v4(REG.JF)},qj,dd,lay),smoothstep(0.46,0.53,P.y)); }   /* the shoulder cap takes the yoke's colour: it was a white ball with a hard edge */
+     c=apCloth(gS,C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; }
    else if(part<2.5){ vec2 q=vec2(0.5+(az-0.215)*10.0*(P.z<0.0?-1.0:1.0),(-0.040-P.y)/0.115); vec4 g=apTex(${v4(REG.GL)},q,dd,lay); c=mix(vec3(0.016),apMix(g,C1,C2,C3),smoothstep(0.000,0.010,P.x)); }
    else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5; if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
      bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
@@ -166,9 +171,9 @@ const AP_FS_GLOSS=`
 
 /* creases: a bump of the normal from a smooth height in the rest pose (the screen derivatives do the rest); jersey, sleeves and pants only */
 const AP_FS_BUMP=`
-#if defined(MX_APPAREL) && defined(MX_APPAREL_HI) && !defined(MX_APPAREL_HELMET)
+#if defined(MX_APPAREL) && !defined(MX_APPAREL_HELMET)
 {
-  vec3 q=vApP; float part=vApI.x;
+  vec3 q=vApP;   /* number 30f: the folds are on the Fire TV tier too (they were physically based tiers only) */ float part=vApI.x;
   /* milestone 2: the folds MOVE with the wind of speed (vApA.w: 0 standing .. 1 at 16 m/s): a ripple runs back over the loose jersey and the sleeves */
   /* (the time phase is the same over the whole rider: a phase that varied over the surface, times the clock, made sub-pixel stripes that sparkled; the looseness mixes a
      still fold with the moving one instead) */
@@ -177,7 +182,7 @@ const AP_FS_BUMP=`
   float f1=mix(sin(a1),sin(a1+tph),mv);
   float f2=mix(sin(a2),sin(a2-tph*1.3),mv);
   float cloth=(part<1.5||(part>2.5&&part<3.5))?1.0:0.0;
-  float amp=0.0052*cloth*(part<0.5?(1.0+1.2*(1.0-smoothstep(0.0,0.22,q.y))):1.0)*(1.0+0.45*wnd*loose);
+  float amp=0.0068*cloth*(part<0.5?(1.0+1.2*(1.0-smoothstep(0.0,0.22,q.y))):1.0)*(1.0+0.45*wnd*loose);
   float h=amp*(0.62*f1+0.38*f2);
   vec3 sp=-vViewPosition; vec3 dX=dFdx(sp), dY=dFdy(sp); vec3 R1=cross(dY,normal), R2=cross(normal,dX);
   float det=dot(dX,R1)*faceDirection; vec3 grad=sign(det)*(dFdx(h)*R1+dFdy(h)*R2);
