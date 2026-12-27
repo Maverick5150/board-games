@@ -149,7 +149,7 @@ export function create(host,hooks){
   /* number 14 (the pre-race show's pictures, r3d-preshow.js): V.pre(spec) -> promise, V.preStop(), V.preInfo(); and V.photo() a still of the picture for the look back */
   let PRES=null; import("./r3d-preshow.js").then(m=>{ PRES=m.createPreshow({view:VIEW,cams:CAMS,motion:motion,now:()=>now()}); },()=>{});
   V.pre=function(spec){ if(!PRES||V.lost||!C||!R||V.disposed) return Promise.resolve(false); try{ return PRES.pre(spec||{}); }catch(e){ try{ console.warn("mxwar: the pre show",e); }catch(x){} return Promise.resolve(false); } };
-  V.preStop=function(){ return PRES?PRES.stop("stop"):false; }; V.preInfo=()=>PRES?PRES.info():null;
+  V.preStop=function(){ return PRES?PRES.stop("stop"):false; }; V.preInfo=()=>PRES?PRES.info():null; V.preDbg=()=>PRES&&PRES.dbg?PRES.dbg():null;
   const PH={want:null,cv:null,busy:false};
   V.photo=function(opt){ opt=opt||{}; if(V.lost||!C||PH.busy||PH.want) return Promise.resolve(null); return new Promise(res=>{ PH.want={res:res,w:clamp(+opt.w||640,160,1280),h:clamp(+opt.h||360,90,720),q:clamp(+opt.q||0.62,0.3,0.9)}; setTimeout(()=>{ if(PH.want&&PH.want.res===res){ PH.want=null; res(null); } },1500); }); };
   function photoTake(){ const w=PH.want; PH.want=null; if(!w) return; try{ const cv=PH.cv||(PH.cv=document.createElement("canvas")); cv.width=w.w; cv.height=w.h; const g=cv.getContext("2d"), src=renderer.domElement, sa=src.width/src.height, da=w.w/w.h; let sx=0,sy=0,sw=src.width,sh=src.height; if(sa>da){ sw=src.height*da; sx=(src.width-sw)/2; } else { sh=src.width/da; sy=(src.height-sh)/2; } g.drawImage(src,sx,sy,sw,sh,0,0,w.w,w.h); PH.busy=true;

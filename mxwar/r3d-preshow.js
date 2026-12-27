@@ -81,5 +81,6 @@ export function createPreshow(o){
   function stopQuiet(){ if(!CL) return false; const c=CL; CL=null; try{ if(!c.done) c.res(false); }catch(e){} return true; }
   function stop(why){ if(!CL) return false; stopQuiet(); if(V.mode==="gate") CAMS.setShot({type:"gate",subj:-1,pri:0,min:1e9,max:1e9}); return true; }
   const info=()=>CL?{k:CL.spec.k||"",take:CL.ti,of:CL.takes.length,name:CL.takes[CL.ti].name,t:+CL.T.toFixed(2)}:null;
-  return {get on(){ return !!CL; },pre,stop,info};
+  const dbg=()=>({mode:V.mode,C:!!V.C,world:!!V.world,gate:!!V.gate,rs:V.rs&&V.rs.length,motion:o.motion(),gate:V.gate?[V.gate.x,V.gate.y,V.gate.z,V.gate.th]:null,tk:CL?(function(k){ const f=v=>[+v.x.toFixed(1),+v.y.toFixed(1),+v.z.toFixed(1)]; return {n:k.name,e0:f(k.e0),t0:f(k.t0),f0:k.f0}; })(CL.takes[CL.ti]):null,r0:(V.rs&&V.rs[0]&&V.rs[0].pos)?[V.rs[0].pos.x,V.rs[0].pos.y,V.rs[0].pos.z]:null});
+  return {get on(){ return !!CL; },pre,stop,info,dbg};
 }

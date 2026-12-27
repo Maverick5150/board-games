@@ -24,7 +24,7 @@ function seg(V,G,api,sg,el){
       if(sg.cam==="gate"||!seats.length&&sg.cam==="gate") spec={k:"gate",ms:ms}; else if(sg.cam==="pair"&&seats.length>1) spec={k:"pair",seats:seats,ms:ms}; else if(seats.length) spec={k:"rider",seats:seats,ms:ms}; else spec={k:"venue",ms:ms}; }
     if(!spec) return false;
     var p=V.pre(spec); if(p&&p.then) p.then(function(){},function(){});
-    var on=!!V.preInfo(); el.classList.toggle("is-3d",on); return on;
+    var on=!!V.preInfo(); el.classList.toggle("is-3d",on); MX.ShowPics.last={k:spec.k,seats:spec.seats||null,ids:sg.ids||null,on:on,mode:V.preInfo&&V.preInfo(),dbg:V.preDbg?V.preDbg():null}; return on;
   }catch(e){ return false; }
 }
 function off(V){ try{ if(V&&V.preStop) V.preStop(); }catch(e){} }
