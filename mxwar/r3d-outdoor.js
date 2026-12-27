@@ -22,6 +22,7 @@ import {WIND,GLSL_WIND,windKnock} from "./r3d-props.js";   /* brief 93: the wind
 import {exitPlan,laneParts} from "./r3d-exitgate.js";   /* number 13: the lane the riders leave by */
 import {soilTiles} from "./r3d-track.js";   /* number 30 D: the same loose dirt beside the track as on its edge */
 import {skyShade} from "./r3d-sky.js";   /* number 30 E: the day sky (clouds, sun light, a hazy foot) */
+import {setFor,refine,peopleMesh} from "./r3d-people.js";   /* the people: ninety of them, four moments, four sides (r3d-people.js) */
 import {pitches,campSteps,campers} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
@@ -208,7 +209,7 @@ function drawPitches(S,L,lane,yr){ const a=(S.tall||[]).length, rnd=rngf(911); f
 
 /* ---------------- the people ---------------- */
 function crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,lane){
-  const lo=!!q.lo, P=[], den=V.p, cap=q.lite?1800:lo?5600:q.rank>=2?8600:6400, step=(lo?0.86:0.66)/(0.72+0.42*den), NP=16, sit=[], stand=[]; const At=MXG.CrowdAtlas, pl=At&&At.people||[];
+  const lo=!!q.lo, P=[], den=V.p, cap=q.lite?1800:lo?5600:q.rank>=2?8600:6400, step=(lo?0.86:0.66)/(0.72+0.42*den), NP=((MXG.CrowdAtlas&&MXG.CrowdAtlas.people)||[]).length||16, sit=[], stand=[]; const At=MXG.CrowdAtlas, pl=At&&At.people||[];
   for(let p=0;p<NP;p++) (pl[p]&&(pl[p].sit||/sit|chair|cooler/i.test(String(pl[p].kind||"")))?sit:stand).push(p); const any=stand.length?stand:[0];
   const EX=C.exit, put=(x,z,look,hillside)=>{ if(wet(x,z)>0.25||EX&&(EX.near(x,z)<3.3||EX.yard(x,z))) return; const y=L.hf(x,z)-0.02, S=hillside&&sit.length&&rnd()<0.34?sit:any; P.push([x,y,z,look+(rnd()-0.5)*0.9,S[(rnd()*S.length)|0],rnd(),0.90+rnd()*0.17,0.72+rnd()*0.44]); };
   const Co=CO(), o={};
@@ -579,7 +580,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
     EX=L.exit=exitPlan(C,wayLand(G,L,SI,wet,mask,lane)),   /* (number 13: the lane out is chosen before the fences, the people, the trees and the pits: they leave it free) */
     E=edges(C,G,L,q), res=SI&&SI.park.length?[]:reserve(C,G,L,V,rnd), sites=campSites(SI,G,L,q,mask,wet,rnd,lane); yield "world:edges";
   const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); yield "world:trees";
-  const P=crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,lane); yield "world:people";
+  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,lane),{rnd:rngf(hashS(vl.key+"|people"))}); yield "world:people";
   const S=new Soup(); S.lo=lo; fences(S,C,G,L,V,E,look,q); yield "world:fences"; props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane);
   if(EX&&EX.lane){ /* number 13: the track's own fence to either side of the gap, then the lane */ const R=E.side[EX.side>0?1:0], n=E.n; let k=0, bd=1e9; for(let i=0;i<n;i++){ const dx=R[i].x-EX.gate.x, dz=R[i].z-EX.gate.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; k=i; } } const end=dir=>{ for(let e=0;e<9;e++){ const r=R[(k+dir*e+n)%n]; if(r.ok) return Math.hypot(r.x-EX.gate.x,r.z-EX.gate.z)<13?r:null; } return null; }, up=end(-1), dn=end(1);
     EX.tris=laneParts(S,EX,L.hf,{car,tent,flag,FENCE},look.year||1998,rngf(4513),lo,EX.side>0?[dn,up]:[up,dn]); }
@@ -596,7 +597,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   /* the people: one instanced card mesh */
   const nP=P.length, pP=new Float32Array(nP*4), pD=new Float32Array(nP*4), pV=new Uint8Array(nP).fill(1); const sL=Math.hypot(sun[0],sun[2]), sX=sun[0]/sL, sZ=sun[2]/sL; P.forEach((p,i)=>{ pP.set([p[0],p[1],p[2],p[3]],i*4); pD.set([p[4],p[5],p[6],p[7]*(0.58+0.42*gm.light(p[0]+sX*2.2,p[2]+sZ*2.2))],i*4); });   /* (who stands under the trees stands in their shade) */
   const vP=new THREE.InstancedBufferAttribute(pV,1), spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const lead=new THREE.Vector4(0,0,70,0), uT={value:0};
-  if(nP){ const pm=cardMesh("people",VS_MAN,photo((CA[tier]&&CA[tier].src)||"art/crowd-"+tier+".webp"),{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.30,0.35,0.48)},uSn:{value:new THREE.Vector3(1.24,1.12,0.94)},uK:{value:new THREE.Vector3(0.88,0,0.4)}}); pm.renderOrder=1; { const yr0=look.year||2000, E=yr0<1985?[1.10,0.96,0.78]:yr0<2005?[1.02,1.0,1.06]:[0.93,0.96,1.0]; pm.material.uniforms.uGain.value.set(1.02*E[0],0.98*E[1],0.93*E[2]); }   /* (the age's cloth: the seventies rust and brown, the nineties loud, today dark and cool) */   /* (number 30 E: deeper shade, warmer sun, richer cloth, each person his own height and brightness) */ root.add(pm); }
+  if(nP){ const pm=peopleMesh(tier,{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.30,0.35,0.48)},uSn:{value:new THREE.Vector3(1.24,1.12,0.94)},uK:{value:new THREE.Vector3(0.88,0,0.4)}},look.night?1:0.14); pm.renderOrder=1; { const yr0=look.year||2000, E=yr0<1985?[1.10,0.96,0.78]:yr0<2005?[1.02,1.0,1.06]:[0.93,0.96,1.0]; pm.material.uniforms.uGain.value.set(1.02*E[0],0.98*E[1],0.93*E[2]); }   /* (the age's cloth: the seventies rust and brown, the nineties loud, today dark and cool) */   /* (number 30 E: deeper shade, warmer sun, richer cloth, each person his own height and brightness) */ root.add(pm); }
   const CAMP=lane?yield* campSteps({plan:lane,hf:L.hf,q:q,sun:sun,uT:uT}):null; if(CAMP) root.add(CAMP.group);   /* (hidden: only the flight shows it) */
   yield "world:horizon";
   const far=ridges(G,V,mixc(hor,top,0.10),lo); root.add(far); const cl=clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);
