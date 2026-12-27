@@ -261,6 +261,11 @@ const FAR_FILM="{ float L=max(dot(outgoingLight*uFilm.z,vec3(0.3,0.6,0.1)),1e-5)
 /* (the air of every place on the two that have no fog: the sky's own foot, r3d-sky.js: brighter toward the sun and lit by it, a cooler blue away from it (uFarA.x: the day's amount, r3d-look.js); sd = the sun's side, 0..1) */
 const FAR_AIR=`vec3 farAir(vec3 v,out float sd){ vec3 d=normalize((vec4(v,0.0)*viewMatrix).xyz); float mu=dot(d,normalize(uSunA)); sd=max(mu,0.0);
   vec3 k=vec3(1.0+0.35*sd*sd*sd)+vec3(1.0,0.80,0.52)*(0.10*pow(sd,5.0)+0.30*pow(sd,40.0))*1.6; k=mix(k,vec3(0.86,0.92,1.02),smoothstep(0.1,-0.9,mu)); return mix(vec3(1.0),k,uFarA.x); }`;
+/* (the air of every place, "cloud shadows wandering over the hills": slow patches of shade drift over the far ring with the wind, 300 m to 1 km across at its distance, about 6 m/s (uFarA.y: the day's sun on them, r3d-look.js; none under a grey sky). Around the ring the noise wraps) */
+const FAR_CS=`float csh(vec2 p,float n){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); float a=mod(i.x,n), b=mod(i.x+1.0,n);
+  float h00=fract(sin(a*127.1+i.y*311.7)*43758.5453), h10=fract(sin(b*127.1+i.y*311.7)*43758.5453), h01=fract(sin(a*127.1+(i.y+1.0)*311.7)*43758.5453), h11=fract(sin(b*127.1+(i.y+1.0)*311.7)*43758.5453);
+  return mix(mix(h00,h10,f.x),mix(h01,h11,f.x),f.y); }
+float farShadow(vec2 uv){ vec2 q=vec2(uv.x*40.0+uT*0.019,uv.y*3.0); return smoothstep(0.50,0.74,0.64*csh(q,40.0)+0.36*csh(q*vec2(2.3,2.0)+vec2(5.2,1.3),92.0)); }`;
 function airFilm(root,su,ctx){ if(!su||!su.uFilm) return; root.traverse(o=>{ if(o.name!=="haze"||!o.material||o.material.isShaderMaterial) return; const m=o.material;
   m.onBeforeCompile=sh=>{ sh.uniforms.uFilm=su.uFilm; sh.uniforms.uSunA=su.uSun; sh.uniforms.uFarA=ctx.farAir;
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vAirV;").replace("#include <project_vertex>","#include <project_vertex>\nvAirV=mvPosition.xyz;");
@@ -268,11 +273,11 @@ function airFilm(root,su,ctx){ if(!su||!su.uFilm) return; root.traverse(o=>{ if(
   m.customProgramCacheKey=()=>"mx-haze-air2"; m.needsUpdate=true; }); }
 function keepFar(root,q,ctx){ let me=null; root.traverse(o=>{ if(o.name==="ridges"&&o.material&&o.material.map) me=o; }); const t=me&&me.material.map, im=t&&t.image; if(!im) return;
   const su=ctx&&ctx.skyMesh&&ctx.skyMesh.material.userData.skyU, m=me.material;
-  if(su){ const uA={value:su.uHor.value}; ctx.farAir=ctx.farAir||{value:new THREE.Vector4(0,0,0,0)}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.uniforms.uFilm=su.uFilm; sh.uniforms.uSunA=su.uSun; sh.uniforms.uFarA=ctx.farAir;
+  if(su){ const uA={value:su.uHor.value}; ctx.farAir=ctx.farAir||{value:new THREE.Vector4(0,0,0,0)}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.uniforms.uFilm=su.uFilm; sh.uniforms.uSunA=su.uSun; sh.uniforms.uFarA=ctx.farAir; sh.uniforms.uT=su.uT;
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vAirV;").replace("#include <project_vertex>","#include <project_vertex>\nvAirV=mvPosition.xyz;");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir; uniform vec3 uFilm; uniform vec3 uSunA; uniform vec4 uFarA; varying vec3 vAirV;\n"+FAR_AIR).replace("#include <opaque_fragment>",FAR_FILM).replace("#include <map_fragment>",
-    "#include <map_fragment>\n{ float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))), sd; vec3 ka=farAir(vAirV,sd); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*ka*(l/h)*1.04,0.45+0.22*uFarA.x*sd*sd*sd)*0.80; }"); };   /* (review 2: a pale teal wall: the far woods take the sky's blue-grey, a little darker than they were painted) */
-    m.customProgramCacheKey=()=>"mx-far-air3"; m.needsUpdate=true; airFilm(root,su,ctx); }
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir; uniform vec3 uFilm; uniform vec3 uSunA; uniform vec4 uFarA; uniform float uT; varying vec3 vAirV;\n"+FAR_AIR+"\n"+FAR_CS).replace("#include <opaque_fragment>",FAR_FILM).replace("#include <map_fragment>",
+    "#include <map_fragment>\n{ diffuseColor.rgb*=1.0-uFarA.y*farShadow(vMapUv); float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))), sd; vec3 ka=farAir(vAirV,sd); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*ka*(l/h)*1.04,0.45+0.22*uFarA.x*sd*sd*sd)*0.80; }"); };   /* (review 2: a pale teal wall: the far woods take the sky's blue-grey, a little darker than they were painted) */
+    m.customProgramCacheKey=()=>"mx-far-air4"; m.needsUpdate=true; airFilm(root,su,ctx); }
   if(!im.getContext){ if(im.data&&im.data.length===im.width*im.height*4){ roughTop(im); t.needsUpdate=true; } return; }   /* (the land team now hands the ring over as data, already at the tier's size) */
   const W=q&&q.rank>=2?4096:2048; if(im.width<=W) { try{ t.image=roughTop(im.getContext("2d").getImageData(0,0,im.width,im.height)); t.needsUpdate=true; }catch(e){} return; }
   const H=Math.max(8,Math.round(im.height*W/im.width)), c=canvas(W,H), x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,W,H);

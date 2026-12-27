@@ -17,7 +17,7 @@ const unit=(h,k)=>{ let x=(h^Math.imul(k+1,0x9e3779b1))>>>0; x=Math.imul(x^(x>>>
    key / hemi multiply the venue's own light; cov = how much of the cloud picture shows; dirtK darkens the soil */
 export const DAYS={
   noon:{skyMix:0.8,el:[27,34],az:[-26,26],sunC:"#fff3e0",key:1.04,hemi:0.80,top:"#5b7085",hor:"#718b9e",haze:0.18,pano:"torn",cov:1.0,tint:[0.93,0.93,0.945],wet:0,landK:0.62,dirtK:1.0,exp:1.0,fogK:1.0,rays:0,disc:1,fogMix:0.55,tair:[260,0.24]},
-  cu:  {skyMix:0.75,el:[24,31],az:[-30,30],sunC:"#ffefd4",key:1.06,hemi:0.78,top:"#557190",hor:"#799abb",haze:0.30,pano:"heap",cov:1.0,tint:[1,1,1],wet:0,landK:0.78,dirtK:0.98,exp:1.0,fogK:1.0,rays:0.07,disc:1,fogMix:0.55,tair:[260,0.26]},
+  cu:  {skyMix:0.75,el:[24,31],az:[-30,30],sunC:"#ffefd4",key:1.06,hemi:0.78,top:"#557190",hor:"#799abb",haze:0.30,pano:"heap",cov:1.0,tint:[1,1,1],wet:0,landK:0.78,dirtK:0.98,exp:1.0,fogK:1.0,rays:0.07,disc:1,fogMix:0.55,tair:[260,0.26],farCs:0.45},
   gold:{el:[20,25],az:[-38,38],sunC:"#ffb066",key:1.70,hemi:1.10,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"eve",cov:1.0,tint:[1,1,1],wet:0,landK:0.88,dirtK:1.0,exp:1.16,fogK:0.8,rays:0.95,disc:1,fogMix:0.6,tair:[230,0.34]},
   hazy:{skyMix:0.8,el:[28,35],az:[-30,30],sunC:"#fff0d6",key:0.86,hemi:0.98,top:"#7c8993",hor:"#9aa9a5",haze:0.78,pano:"torn",cov:1.0,tint:[1.05,1.04,1.02,0.45],wet:0,landK:0.74,dirtK:0.98,exp:1.0,fogK:0.85,rays:0.1,disc:0.6,fogMix:0.74,tair:[200,0.46]},
   over:{skyMix:1,pud:0.1,el:[24,30],az:[-20,20],sunC:"#e6ebf2",key:0.55,hemi:1.45,top:"#66727f",hor:"#a2aab3",haze:0.55,pano:"grey",cov:1.0,tint:[0.92,0.94,0.97],wet:0.28,landK:0.85,dirtK:0.95,exp:1.08,fogK:0.7,rays:0,disc:0,fogMix:0.6,tair:[220,0.34]},
