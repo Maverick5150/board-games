@@ -1224,6 +1224,7 @@ function create(o){
     if(!ctx) return useAlt(it)?prepare(it):null;
     ctx.follow=it.follow; if(it.follow&&ctx.tags) ctx.tags.fol=1;   /* mxann4: an answer to the caller can take the answers written for it (fol) */
     if(REC&&ctx.tags&&A.race&&A.race.gated&&!A.race.isFinal) ["podium","toPodium","third","gap3","podiumrace"].forEach(function(k){ delete ctx.tags[k]; });   /* number 28: a heat and the last chance have no podium: the first four or nine go on */
+    if(REC&&ctx.tags&&A.race&&A.race.isFinal&&A.race.kind!=="moto") ctx.tags.fnl=1;   /* number 41: words about the podium only where this very race has one */
     if(REC&&it.call&&ctx.tags){ ctx.call=it.call; ctx.tags[it.call.n>2?"trio":it.call.n===2?"duo":"solo"]=1; }   /* number 28: what the caller said (its tags, its words, how many riders): the answer has to fit it */
     if(REC&&recFell(it.ev,ctx)) return useAlt(it)?prepare(it):null;
     var E=EV[it.ev], roles=it.role==="any"?(REC&&RECWES[it.ev]&&!it.follow?["C"]:roleOrder(E,it)):[it.role], out=null, role=null, i;
@@ -1694,7 +1695,7 @@ function create(o){
       c.facts.order=al2.slice(0,5).map(function(x){ return seatId(x.s); }); c.facts.named=c.facts.order.slice(); c.facts.livePlace=1;
       c.fk={order5:[{k:f2.o5},{k:f2.o3},{k:f2.o45}],order3:{k:f2.o3},order45:{k:f2.o45}};
       if(f2.fo5&&f2.fo3&&f2.fo45) t.order5=1; if(f2.fo3) t.order3=1; if(f2.fo45) t.order45=1;
-      ["gap3","gap4","gap5"].forEach(function(n){ var g=f2.g[n]; if(!g||!g.fresh) return; var v=gapSecV(g.v); if(!v) return; sl[n]=v; t[n]=1; c.facts[n]=g.v; c.fk[n]={k:g.k,v:g.v}; });
+      ["gap3","gap4","gap5"].forEach(function(n){ var g=f2.g[n]; if(!g||!g.fresh) return; if(REC&&Math.round(g.v)>10){ var far="far"+n.charAt(3); t[far]=1; c.fk[far]={k:g.k,v:g.v}; return; } var v=gapSecV(g.v); if(!v) return; sl[n]=v; t[n]=1; c.facts[n]=g.v; c.fk[n]={k:g.k,v:g.v}; });
       if(al2.slice(1,5).every(function(x){ return x.int!=null&&x.int>=2; })&&factFresh("T5|spread",300000)){ t.spread=1; c.fk.spread={k:"T5|spread"}; }
       if(t.gap5&&al2[4].gs<=5&&factFresh("T5|tight",180000)){ t.tight5=1; c.fk.tight5=[{k:"T5|tight"},c.fk.gap5]; }
       if(al2.slice(0,5).some(function(x){ return isHumanSeat(x.s); })) c.human=true;
