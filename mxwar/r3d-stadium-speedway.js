@@ -2,8 +2,8 @@
    a long roof over the top with the floodlights hung under its edge, banner boards along the fence, the banked turn and the night sky with a moon and stars behind. The old picture was one flat sheet of a crowd.
    Built from the same parts as the stadium bowl (a footprint round the oval, the rows of people as one picture and one card a seat on the front rows: r3d-crowd.js) and cut down to the one stretch that has seats.
    speedwayStands(THREE, root, ctx, E) with E = {cx, cz, A, B, lo, night, year, rank} -> {frame(dt, tw, cam, T, lap, len, num, RST, Li, done), crowd, lamps(list)}; moonAndStars(THREE, root, night, lo).
-   One draw call for the structure, one for the boards, one for the rows, one to three for the cards, one for the sky's moon and stars; nothing per frame but the crowd's clock. */
-import {lin,clamp,sstep,canvas,tex,rngf,merge,paint,xf,softMap} from "./r3d-util.js";
+   One draw call for the structure with its suites and boards (one picture), one for the rows, one to three for the cards, one for the lamps, one for the sky's moon and stars; nothing per frame but the crowd's clock. */
+import {lin,clamp,sstep,canvas,tex,rngf,merge,paint,xf,softMap,getAniso} from "./r3d-util.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
 import {boardsTex,suiteTex,glowBake} from "./r3d-stadium-art.js";
 import {stadiumParts} from "./r3d-stadium-bowl.js";
@@ -42,14 +42,20 @@ export function speedwayStands(THREE,root,ctx,E){
   blk(MS,27.6,28.1,49.6,50.5,keepAt-pbH*1.02,keepAt+pbH*1.02,lin("#3a3c46"),boxS,lin("#3a3c46"));   /* (its lid's lit edge) */
   const RC=rngf(7321), cams=[];
   for(const off of [-0.115,-0.05,0.07,0.128]){ const rf=keepAt+off*keepW/0.34+(RC()-0.5)*0.006, h=dRf(22,rf,1.6); blk(MS,20.6,23.4,40.6,42.8,rf-h,rf+h,lin("#202228"),lin("#17181d"),lin("#2a2c33")); cams.push(at(20.4,rf)); }
-  function pressGlass(M){ const a=at(27.5,keepAt-pbH), b=at(27.5,keepAt+pbH), u1=90/72, k=1.1, v0=M.vert(a[0],43.2,a[1],0,0,k,k,k,keepAt), v1=M.vert(b[0],43.2,b[1],u1,0,k,k,k,keepAt), v2=M.vert(a[0],48.6,a[1],0,1,k,k,k,keepAt), v3=M.vert(b[0],48.6,b[1],u1,1,k,k,k,keepAt); M.quad(v0,v1,v2,v3); }
-  { const g=MS.geo(); cutGeo(g,gone,-1); root.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:true}))); }
-  { const st=suiteTex(lo), M2=Mesher(); const RS=rngf(7313), sv=[]; for(let i=0;i<=segs;i++) sv.push(RS()<0.4?0.12+0.1*RS():0.65+0.55*RS());   /* (package 11, review 3: stretches of suites dark, dim or bright, not one dotted line of the same windows the whole length) */
-    loft(M2,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/st.userData.rep; o.v=t; o.r=o.g=o.b=0.95*sv[Math.round(r*segs)%segs]; });
-    pressGlass(M2); const g=M2.geo(); cutGeo(g,gone,-1);
-    root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})))); }
-  { const bt=boardsTex(lo,E.year), MB=Mesher(), L0=LV(PR.wall[0]).len; loft(MB,LV,segs,[PR.wall[0],0.0,PR.wall[0],1.6],1,(t,r,Uu,o)=>{ o.u=Uu/23.5; o.v=t; o.r=o.g=o.b=1.1; }); const g=MB.geo(); cutGeo(g,gone,-1);
-    root.add(new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide})))); }
+  /* package 11 (the TV's budget of draw calls): the structure, the suites and the boards are ONE draw call. The boards and the suites share one picture, one above the other with
+     a few rows of each one's edge between them (so the small mips do not mix them), and a white strip at its foot: every vertex of the structure sits at (0,0), on that strip,
+     and as all its corners sample the one point the sampler stays on the sharp level and the white never mixes; three calls were one in the old flat picture of a crowd */
+  const AT=(()=>{ const bt=boardsTex(lo,E.year), st=suiteTex(lo), bi=bt.image, si=st.image, AW=bi.width, BH=bi.height, SH=si.height, G=lo?4:8, WH=lo?8:16, AH=BH+G+SH+G+WH, c=canvas(AW,AH), x=c.getContext("2d");
+    x.drawImage(bi,0,0); x.drawImage(bi,0,BH-1,AW,1,0,BH,AW,G/2); x.drawImage(si,0,0,si.width,1,0,BH+G/2,AW,G/2); x.drawImage(si,0,0,si.width,SH,0,BH+G,AW,SH); x.drawImage(si,0,SH-1,si.width,1,0,BH+G+SH,AW,G);
+    x.fillStyle="#ffffff"; x.fillRect(0,AH-WH,AW,WH);
+    const t=tex(c,true); t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=getAniso(); const rep=st.userData.rep; bt.dispose(); st.dispose();
+    return {t:t,rep:rep,vB:v=>1-BH/AH+v*BH/AH,vS:v=>1-(BH+G+SH)/AH+v*SH/AH}; })();
+  function pressGlass(M){ const a=at(27.5,keepAt-pbH), b=at(27.5,keepAt+pbH), u1=90/AT.rep, k=1.1, w0=AT.vS(0), w1=AT.vS(1), v0=M.vert(a[0],43.2,a[1],0,w0,k,k,k,keepAt), v1=M.vert(b[0],43.2,b[1],u1,w0,k,k,k,keepAt), v2=M.vert(a[0],48.6,a[1],0,w1,k,k,k,keepAt), v3=M.vert(b[0],48.6,b[1],u1,w1,k,k,k,keepAt); M.quad(v0,v1,v2,v3); }
+  { const RS=rngf(7313), sv=[]; for(let i=0;i<=segs;i++) sv.push(RS()<0.4?0.12+0.1*RS():0.65+0.55*RS());   /* (package 11, review 3: stretches of suites dark, dim or bright, not one dotted line of the same windows the whole length) */
+    loft(MS,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/AT.rep; o.v=AT.vS(t); o.r=o.g=o.b=0.95*sv[Math.round(r*segs)%segs]; });
+    pressGlass(MS); }
+  loft(MS,LV,segs,[PR.wall[0],0.0,PR.wall[0],1.6],1,(t,r,Uu,o)=>{ o.u=Uu/23.5; o.v=AT.vB(t); o.r=o.g=o.b=1.1; });
+  { const g=MS.geo(); cutGeo(g,gone,-1); const m=new THREE.Mesh(g,softMap(new THREE.MeshBasicMaterial({map:AT.t,vertexColors:true,side:THREE.DoubleSide}))); m.name="mx-speedway"; root.add(m); }
   /* the lamps: a bank every 26 m (44 m on the TV) under the roof's edge, and the world's light towers round the infield (lamps(list), list = [x, y, z, size]); each bank as the bowl's:
      its bulbs, a glow 12.5 times as wide, a six-pointed star 5 times, a soft core, a cone of haze 30 m long toward the track. All of them in one draw call, built when the world hands over its towers */
   const U={uTime:{value:0}}, LC=lin("#dfe9ff"), LS=[], BLM=!lo&&(E.rank|0)>=1;   /* (as in the bowl: every tier above the TV's blooms its glows, so the halo is a third there; no flat core disc) */ let gm=null;
