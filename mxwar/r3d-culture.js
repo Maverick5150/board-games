@@ -21,12 +21,12 @@ export function culture(THREE,root,E){
   if(kind==="slc2020"){
     /* the stands with nobody in them: the crowd's meshes are hidden, the seats are plain rows (a dark seat, a lighter step) on the same three slopes */
     for(const o of E.crowd||[]) o.visible=false;
-    const seat=hex("#2a3350"), step=hex("#3b4258"), aisle=hex("#50566a"), PR=E.PR, bands=[[PR.low1,E.lo?5:9],[PR.low2,E.lo?5:9],[PR.up,E.lo?6:12]], N=Math.min(n,E.segs||n);
+    const seat=hex("#6e1c28"), step=hex("#8f3140"), aisle=hex("#8a7a78"), PR=E.PR, bands=[[PR.low1,E.lo?5:9],[PR.low2,E.lo?5:9],[PR.up,E.lo?6:12]], N=Math.min(n,E.segs||n);
     for(const [pr,rows] of bands) for(let r=0;r<rows;r++){ const t0=r/rows, t1=(r+0.62)/rows, t2=(r+1)/rows, pt=t=>[pr[0]+(pr[2]-pr[0])*t,pr[1]+(pr[3]-pr[1])*t];
       for(let i=0;i<N;i++){ const col=(i%16===0)?aisle:seat, a=pt(t0), b=pt(t1), c=pt(t2); quad(at(i,a[0],0,a[1]),at(i+1,a[0],0,a[1]),at(i+1,b[0],0,b[1]),at(i,b[0],0,b[1]),col,1.15); quad(at(i,b[0],0,b[1]),at(i+1,b[0],0,b[1]),at(i+1,c[0],0,c[1]),at(i,c[0],0,c[1]),i%16===0?aisle:step,1.0); } }
   } else if(kind==="coliseum"){
     /* the peristyle: a row of 24 pale columns with a tall centre arch and an arch between each pair, an entablature, the cauldron above; over the rim at one end of the bowl */
-    const i0=Math.round(n*0.25), d=65.5, y0=44, stone=hex("#cfc4a8"), dark=hex("#171a22"), W=104, nc=24, gap=W/(nc-1), H=17;
+    const i0=0, d=65.5, y0=44, stone=hex("#cfc4a8"), dark=hex("#171a22"), W=104, nc=24, gap=W/(nc-1), H=17;
     box(i0,d+1.2,0,y0,W+8,H+3.2,1.2,stone,0.92);   /* the wall behind: the entablature and the arches are cut into it */
     for(let c=0;c<nc;c++){ const a=-W/2+c*gap; box(i0,d-0.6,a,y0,1.7,H,1.7,stone,1.0); box(i0,d-0.6,a,y0,2.3,0.8,2.3,stone,1.05); }
     for(let c=0;c<nc-1;c++){ const a0=-W/2+c*gap+1.05, a1=-W/2+(c+1)*gap-1.05, big=c===Math.floor((nc-1)/2), r=(a1-a0)/2, am=(a0+a1)/2, hh=big?H*0.86:H*0.7, seg=big?9:6;   /* (the arch opening: the dark of the passage behind) */
