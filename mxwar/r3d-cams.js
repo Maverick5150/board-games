@@ -2010,9 +2010,13 @@ export function createCams(VIEW){
      lens is seen dirty for 0.7 s, then he is asked (st.toCmd) and the hand goes up to the goggles' outer edge, rips the film off sideways, the film flutters back in the wake, the lens flashes clean, the hand goes back to the bar. 3.4 s at the most.
      tearScan() counts every tear-off that happens in the live picture (the helmet's share of the picture's height, the seconds he was in the frame, big enough and not hidden): CAMS.tearLog() is what the tests and the shows read. */
   const TEAR_KEEP=/^(crash|start|holeshot|yellow|checkered|podium|pass|lead-change|battle|war|fall|restart)$/;   /* (the booth's filler lines about the man in front: the picture may leave them for 3 s; a pass, a fight, a fall, a lead change, the person or a war it may not) */
-  const TEARX={last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:"",h:{},ends:[],tr:[],sh:null};
+  const TEARX={fm:[],last:-1e9,n:0,chk:0,seq:[],log:[],best:null,why:"",h:{},ends:[],tr:[],sh:null};
   const tearWrapD=d=>{ const L=VIEW.C&&VIEW.C.L>0?VIEW.C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; };
   function tearEye(r,yaw,d,s,o){ const c=Math.cos(yaw), sn=Math.sin(yaw), g=(r.gy!=null?r.gy:r.pos.y-1); o.set(r.pos.x+c*d+sn*s,g+1.28,r.pos.z+sn*d-c*s); return o; }   /* (forward = (cos, sin), his left = (sin, -cos)) */
+  /* E5 round 2: the best tear-off of the race is one entry for the race show (TEARX.best, CAMS.tearInfo().best) and is shown ONCE as a slow-motion replay (the replay machine's own speed) in a quiet moment: right after the tear shot, never over a pass, a fall, the last lap or the finish */
+  function tearOffer(T0){ const ev=TEARX.ev; TEARX.ev=null; if(!ev||TEARX.rep||RP||VIEW.finished||lastLapNear()||HELD.length) return; const D=DR(); if(!D) return; actScan(); if(D.busy(ACT,bigNow(),30,null)) return;
+    if(shot&&(shot.type==="crash"||shot.type==="line"||shot.why==="start")) return; if(T0-ev.T>4.6) return;
+    try{ if(replayNow({subj:ev.i,ev:ev.T,k:"manual"})){ TEARX.rep=true; TEARX.repT=T0; } }catch(e){} }
   function tearPick(){
     const R=VIEW.R, rs=VIEW.rs, n=rs.length; let best=-1, bs=-1e9;
     for(let i=0;i<n;i++){ const r=rs[i], st=VIEW.st[i], to=R&&R.rig&&R.rig[i]&&R.rig[i].to; if(!r||!r.pos||!st||!to||r.gone||r.crash||r.onStart||r.rem||r.boot||!st.toGo||!st.toHold||to.on||to.cool>0||to.stack<=0||(r.v||0)<9||(st.lens||0)<0) continue;
@@ -2023,12 +2027,15 @@ export function createCams(VIEW){
     return best; }
   function tearStart(i,why){ const r=VIEW.rs[i], st=VIEW.st[i], to=VIEW.R.rig[i].to; const T0=+VIEW.T||0;
     if((st.lens||0)<0.5){ st.lens=0.5; if(VIEW.R.lens) VIEW.R.lens[i]=0.5; }
-    TEARX.last=T0; TEARX.n++; st.toCmd=false; setShot({type:"show",style:"tear",subj:i,victim:null,pri:7.5,min:3.0,max:3.4,rig:rigTear,why:"tear",reason:why||"goggles",c0:to.cnt}); }
+    TEARX.last=T0; TEARX.n++; st.toCmd=false; setShot({type:"show",style:"tear",subj:i,victim:null,pri:7.5,min:3.9,max:4.3,rig:rigTear,why:"tear",reason:why||"goggles",c0:to.cnt}); }
   /* once a frame, from director(), after the replay and the show have had their say: the count of tear-offs in the picture, the abort of a shot that cannot go on, the decision to cut to one */
   function tearDirect(dt){
-    const T0=+VIEW.T||0; tearScan(dt);
-    if(TEARX.sh&&TEARX.sh!==shot&&TEARX.sh.why==="tear"){ TEARX.ends.push({t:+TEARX.sh.t.toFixed(2),hid:+(TEARX.sh.hid||0).toFixed(2),small:+(TEARX.sh.small||0).toFixed(2),out:+(TEARX.sh.out||0).toFixed(2),cmd:TEARX.sh.cmdT||0,next:shot?shot.type+":"+(shot.why||""):"",reason:shot&&shot.reason||""}); if(TEARX.ends.length>12) TEARX.ends.shift(); } TEARX.sh=shot;
+    const T0=+VIEW.T||0;
+    if(TEARX.R!==VIEW.R){ TEARX.R=VIEW.R; TEARX.last=-1e9; TEARX.n=0; TEARX.seq.length=0; TEARX.log.length=0; TEARX.best=null; TEARX.fm.length=0; TEARX.rep=false; TEARX.ev=null; TEARX.h={}; TEARX.ends.length=0; TEARX.tr.length=0; TEARX.sh=null; }   /* (a new race: the count and the minute start again) */
+    tearScan(dt);
+    if(TEARX.sh&&TEARX.sh!==shot&&TEARX.sh.why==="tear"){ TEARX.ends.push({t:+TEARX.sh.t.toFixed(2),hid:+(TEARX.sh.hid||0).toFixed(2),small:+(TEARX.sh.small||0).toFixed(2),out:+(TEARX.sh.out||0).toFixed(2),cmd:TEARX.sh.cmdT||0,next:shot?shot.type+":"+(shot.why||""):"",reason:shot&&shot.reason||""}); if(TEARX.ends.length>12) TEARX.ends.shift(); tearOffer(T0); } TEARX.sh=shot;
     if(shot.why==="tear"){ const i=shot.subj, r=VIEW.rs[i], st=VIEW.st[i], to=VIEW.R&&VIEW.R.rig[i]&&VIEW.R.rig[i].to, t=shot.t;
+      if(!TEARX.ev&&VIEW.R&&VIEW.R.fl&&VIEW.R.fl[i*16]===1) TEARX.ev={i:i,T:T0};
       if(TEARX.tr.length<80) TEARX.tr.push([+t.toFixed(2),st.toHold?1:0,to.on?1:0,+(to.A||0).toFixed(2),+(st.lens||0).toFixed(2),to.cnt,r.air?1:0,+(r.v||0).toFixed(1),+(shot.hid||0).toFixed(2),shot.out?+shot.out.toFixed(2):0]);
       if(!r||!st||!to||r.crash||r.gone){ if(st) st.toCmd=false; pickShot(true); return true; }
       if(!shot.cmdT&&!to.on&&to.cnt===shot.c0){ if(!st.toHold&&t<1.0){ pickShot(true); return true; } if(t>=0.7){ st.toCmd=true; shot.cmdT=t; } }
@@ -2036,11 +2043,11 @@ export function createCams(VIEW){
       if(t>=shot.max){ pickShot(true); return true; }
       return true; }   /* (the director's own leaving rules (a line that is ending, a man who is a little small) do not cut the tear-off shot short: it plays its 3 s) */
     VIEW.tearWant=false;
-    { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<1.0?"shot young":shot.story&&TEAR_KEEP.test(shot.story.kind)?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
+    { const why=VIEW.mode!=="race"||mode!=="auto"?"mode":RP?"replay":VIEW.finished||VIEW.show?"finished":T0<12?"early":T0-TEARX.last<60?"60 s":lastLapNear()?"last lap":!shot||shot.own||shot.pri>=9.3?"shot protected":shot.t<1.0?"shot young":shot.story&&TEAR_KEEP.test(shot.story.kind)&&!(TEARX.n===0&&T0>30&&/^(battle|war)$/.test(shot.story.kind))?"line on":(story&&!story.applied)?"line waits":HELD.length?"fall held":
         (shot.type==="crash"||shot.type==="line"||shot.type==="gate"||shot.type==="turn1"||shot.type==="show"||shot.why==="start"||shot.why==="yellow"||shot.why==="launch"||shot.why==="holeshot")?"shot type":"";
       if(why){ TEARX.why=why; TEARX.h[why]=(TEARX.h[why]|0)+1; return false; } }
     VIEW.tearWant=true;   /* (race3d.js works out who could go for every man while the director looks) */
-    if(T0-TEARX.chk<0.25) return false; TEARX.chk=T0; const D=DR(); if(!D) return false; actScan(); const w=D.busy(ACT,bigNow(),30,null); if(w){ TEARX.why="busy: "+w; TEARX.h.busy=(TEARX.h.busy|0)+1; return false; }
+    if(T0-TEARX.chk<0.25) return false; TEARX.chk=T0; const D=DR(); if(!D) return false; actScan(); const w=D.busy(ACT,bigNow(),30,null); if(w&&!(TEARX.n===0&&T0>35&&!/crash|fall|start|flag|pass|lead/i.test(w))){ TEARX.why="busy: "+w; TEARX.h.busy=(TEARX.h.busy|0)+1; return false; }
     const i=tearPick(); if(i<0){ TEARX.why="nobody"; TEARX.h.nobody=(TEARX.h.nobody|0)+1; return false; }
     tearStart(i,"goggles"); return true; }
   /* the shot: from the front quarter, 3.6 m ahead and 1.3 m to his left (the hand that tears is the left one), the lens at the height of his chest, aimed at his head; it closes to 2.9 m / 1.1 m as the lens is seen and the hand goes up, and
@@ -2051,6 +2058,11 @@ export function createCams(VIEW){
     const u=sstep(0,1.3,t), d=3.6-0.7*u+0.25*sstep(1.5,2.6,t), s=1.3-0.2*u;
     tearEye(r,yaw,d,s,E); const g=(r.gy!=null?r.gy:r.pos.y-1);
     T.set(r.pos.x+Math.cos(yaw)*0.05,g+1.46+0.02*Math.sin(t*2),r.pos.z+Math.sin(yaw)*0.05);
+    /* E5 round 2: once the film has left the hand the lens goes with it: the eye slides to a point 1.4 m ahead of the film and 0.8 m to its side, the aim goes from his head to the film, so that the strip turns over close to the lens, large, for its whole flight */
+    { const R=VIEW.R, fl=R&&R.fl, o=sh.subj*16, live=fl&&fl[o]===1;
+      if(live&&K.fT===undefined) K.fT=t; const w=live?sstep(0,1,(t-K.fT-0.3)/0.45):(K.fW||0)*Math.exp(-6*dt); K.fW=w;
+      if(w>0.001&&fl&&fl[o]!==0){ const c=Math.cos(yaw), sn=Math.sin(yaw), fx=fl[o+2], fy=fl[o+3], fz=fl[o+4];
+        E.x+=(fx+c*1.4+sn*0.8-E.x)*w; E.y+=(fy+0.1-E.y)*w; E.z+=(fz+sn*1.4-c*0.8-E.z)*w; T.x+=(fx-T.x)*w; T.y+=(fy-T.y)*w; T.z+=(fz-T.z)*w; } }
     RG.fov=(asp<1?1.45:1)*(25+7*sstep(1.1,1.9,t)); RG.roll=0; RG.near=0.25; RG.clr=0.45; RG.follow=false; }
   /* the count: every tear-off in the live picture, from the first lift of the hand to the hand back on the bar */
   const tearHead=new THREE.Vector3();
@@ -2058,6 +2070,10 @@ export function createCams(VIEW){
     const R=VIEW.R; if(!R||!R.rig||RP||VIEW.mode!=="race"||!(dt>0)) return; const n=VIEW.rs.length;
     cam.updateMatrixWorld(); const tn=Math.tan(cam.fov*PI/360);
     for(let i=0;i<n;i++){ const to=R.rig[i]&&R.rig[i].to, r=VIEW.rs[i]; if(!to||!r) continue; let q=TEARX.seq[i];
+      { const fl=R.fl, fo=i*16, fm=TEARX.fm[i];   /* the film in the picture: its width as a share of the picture width, the seconds it is in the frame at 3 % or more, the best share */
+        if(fl&&fl[fo]===1){ tearHead.set(fl[fo+2],fl[fo+3],fl[fo+4]); const dx=tearHead.x-cam.position.x, dy=tearHead.y-cam.position.y, dz=tearHead.z-cam.position.z, dd=Math.sqrt(dx*dx+dy*dy+dz*dz), wf=0.28/(2*Math.max(0.2,dd)*tn*(VIEW.W/Math.max(1,VIEW.H)));
+          tearHead.project(cam); const inF=tearHead.z<1&&Math.abs(tearHead.x)<0.98&&Math.abs(tearHead.y)<0.98; const m=fm||(TEARX.fm[i]={vis:0,max:0,t:0,seat:r.seat}); m.t+=dt; if(inF&&wf>=0.03) m.vis+=dt; if(inF&&wf>m.max) m.max=wf; }
+        else if(fm){ TEARX.fm[i]=null; for(let k=TEARX.log.length-1;k>=0;k--){ const e=TEARX.log[k]; if(e.seat===fm.seat&&e.fw===undefined){ e.fw=+(fm.max*100).toFixed(1); e.fvis=+fm.vis.toFixed(2); break; } } } }
       if(to.on&&r.pos){ if(!q) q=TEARX.seq[i]={T0:+(+VIEW.T||0).toFixed(2),vis:0,max:0,off:false,offOK:false,offSz:0,c0:to.cnt,lens:+(to.lens0||0).toFixed(2),how:to.cmd?"shot":to.seen?"seen":"own",shot:(shot?shot.type+":"+(shot.why||shot.style||""):"")};
         tearHead.set(r.pos.x,(r.gy!=null?r.gy:r.pos.y-1)+1.5,r.pos.z); const dx=tearHead.x-cam.position.x, dy=tearHead.y-cam.position.y, dz=tearHead.z-cam.position.z, dd=Math.sqrt(dx*dx+dy*dy+dz*dz), sz=0.30/(2*Math.max(0.3,dd)*tn);
         tearHead.project(cam); const inF=tearHead.z<1&&Math.abs(tearHead.x)<0.96&&Math.abs(tearHead.y)<0.94, ok=inF&&sz>=1/12&&seenNow(cam.position.x,cam.position.y,cam.position.z,i)>=0.5;
