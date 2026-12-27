@@ -3072,6 +3072,9 @@ function podiumHTML(ids,sub){
 function openPodium(){
   var e=ui.pendRound; ui.pendRound=null; annLeave("round");
   var res=G.results[G.results.length-1]; if(!res){ setView("season"); return; }
+  var p3=ui.view==="race"&&MX.Pod3D?MX.Pod3D.show(G,res):0; if(p3>0){ (function later(ms){ setTimeout(function(){ if(!G) return; if(sheetUp()||setupShown()) return later(400); podSheet(res); },ms); })(reduced()?Math.min(p3,2500):p3); return; }   /* (2026-12-27: the 3D podium first: r3d-podium.js) */
+  podSheet(res); }
+function podSheet(res){
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
   var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"you finished ")+ord(p+1)+(res.pts[h]?", +"+plural(res.pts[h],"point"):""):null; }).filter(Boolean);
   var psn=onTV()?lastNames(L.slice(0,5)):{};
@@ -3088,7 +3091,7 @@ function openPodium(){
 }
 /* the podium is closed: the round's fantasy points (fix49), then the season (or its champion) */
 function afterPodium(){
-  annLeave(G.over?"season":""); setView("season");
+  if(MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over?"season":""); setView("season");
   if(fanDue()){ setTimeout(function(){ if(!G) return; if(setupShown()||sheetUp()) afterFan(); else openFan(afterFan); },60); return; }
   afterFan();
 }
