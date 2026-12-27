@@ -3300,8 +3300,8 @@ function rivRace(){
   var m={}, my={}; rc.tm.rv.forEach(function(x){ [[x[0],x[1]],[x[1],x[0]]].forEach(function(q){ if(isHumanId(seatId(q[0]))&&my[q[0]]==null){ my[q[0]]=q[1]; m[q[1]]=1; } }); }); ui.rvR=rc; ui.rvK={mark:m,my:my,L:rc.tm.rv}; return ui.rvK;
 }
 function rivYou(s,rows,pre){
-  var K=rivRace(), o=K&&K.my[s]!=null?K.my[s]:null; if(o==null) return ""; var R=G.riders[seatId(o)], a=null, b=null; rows.forEach(function(r){ if(r.s===s) a=r; if(r.s===o) b=r; }); if(!a||!b||(a.dnf&&(a.dnf.why!=="cards"||a.cr))||a.status==="out") return "";
-  var t=pre?"is on this gate":(b.dnf&&(b.dnf.why!=="cards"||b.cr))||b.status==="out"?"is out of the race":a.gs!=null&&b.gs!=null?(Math.abs(b.gs-a.gs)<0.05?"right beside you":MX.Time.secText(Math.abs(b.gs-a.gs),1)+(b.place<a.place?" ahead":" behind")):b.place<a.place?"ahead":"behind";
+  var K=rivRace(), o=K&&K.my[s]!=null?K.my[s]:null; if(o==null) return ""; var R=G.riders[seatId(o)], a=null, b=null; rows.forEach(function(r){ if(r.s===s) a=r; if(r.s===o) b=r; }); if(!a||!b||a.dnf||a.status==="out") return "";
+  var t=pre?"is on this gate":b.dnf||b.status==="out"?"is out of the race":a.gs!=null&&b.gs!=null?(Math.abs(b.gs-a.gs)<0.05?"right beside you":MX.Time.secText(Math.abs(b.gs-a.gs),1)+(b.place<a.place?" ahead":" behind")):b.place<a.place?"ahead":"behind";
   return "<span><b>Your rival "+esc(RV.nameOf(G,R.id))+"</b> "+t+"</span>";
 }
 /* two rivals within a second of each other: a small line over the picture says who, for as long as it lasts (a person's own rival always; the others when it is worth it: in the top ten) */
