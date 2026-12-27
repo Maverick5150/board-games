@@ -32,6 +32,7 @@ const upOfB=(B,bi)=>{ if(bi<1||bi!==B.length-1) return false; const p=B[bi-1].pr
 const KS=70;
 function meanLight(o,pr,bi){ let s=0,n=0; for(let k=0;k<5;k++){ const t=(k+0.5)/5, L=o.LV(pr[0]+(pr[2]-pr[0])*t); for(let i=0;i<48;i++){ const c=o.light(bi,t,(i+0.5)/48,L.len); s+=c[0]*LUC+c[1]*LUW; n++; } } return s/n; }
 function lightNorm(o,pr0){ const U=o.U; if(U.lnorm==null){ const m=meanLight(o,pr0,0); U.lnorm=m>1e-4?REF/m:1; U.lmean=m; } return U.lnorm; }   /* (once a stadium: the cards and the far picture alike) */
+const LEGR=0.50, HEADR=1.30;   /* (the crowd's package: the far picture's people lit from above as the cards' are: LEGR on the lap and the legs, HEADR on the head and the shoulders) */
 const KNS_TV=0.62, NEAR=8, TVK=0.41, KG=1.60, KR=1.0, SEATK=2.0, FOGC=0.50, FOGH=0.50, HK=0.39, HL=0.019, AL=0.009, HZ=0.46, CAP=0.115, KNEE=0.045, SATC=0.82, SATR=0.70, LEGK=0.55, HEADK=1.12, GF=0.22, STAND=0.20;   /* NEAR: the rows of cards; KG: the light on the people (cards and picture alike); KR: the far picture against the cards; SEATK: the empty seats */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(4)+","+c[1].toFixed(4)+","+c[2].toFixed(4)+")").join(",")+");\n";
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
@@ -260,7 +261,8 @@ void main(){
       float mg=(floor(s/5.87+o.z*7.0)+0.5-o.z*7.0)*5.87; s=mg+(s-mg)*sq;
       uvec2 gq=uvec2(key.x*37u+uint(s/1.7+256.0),key.y); float us=(o.y>0.5?-s:s)/70.4+floor(o.x*128.0)/128.0+(o.z-0.5)*0.006, up=max(vEx>0.10?step(0.10+0.86*rnd(gq,4u),vEx):0.0,step(rnd(gq,9u),${STAND.toFixed(2)}));   /* (they get up in twos and threes; a fifth of them stand all the time) */
       float v=h/2.2; if(v>0.995) continue; vec4 t=textureLod(map,vec2(us,(up>0.5?0.25:0.5)+bk*0.5-v*0.25),lod)*ck; if(t.a<0.004) continue;
-      vec3 c=min(t.rgb/t.a,vec3(1.0)); c=c*(c*(c*0.305306011+0.682171111)+0.012522878); c*=0.84+0.32*o.z; c=mix(vec3(dot(c,vec3(0.2126,0.7152,0.0722))),c,${SATR.toFixed(2)});
+      vec3 c=min(t.rgb/t.a,vec3(1.0)); c=c*(c*(c*0.305306011+0.682171111)+0.012522878); c*=0.78+0.44*rnd(uvec2(key.x*131u+uint(s/0.55+4096.0),key.y),7u); c=mix(vec3(dot(c,vec3(0.2126,0.7152,0.0722))),c,${SATR.toFixed(2)});
+      { float hv=up>0.5?0.76:0.55; c*=mix(${LEGR.toFixed(2)},${HEADR.toFixed(2)},smoothstep(hv-0.30,hv-0.07,v)); }   /* (the crowd's package: each one his own light, not a row's: the floodlights are high, so head and shoulders are lit and the lap is in the shade of the row in front, as on the cards: a person, not a grey cloth) */
       acc+=(1.0-acc.a)*vec4(c*t.a,t.a); if(acc.a>0.92) break; }   /* (covered enough: a tenth fewer looks than with 0.97, under half a level of 255 apart) */
   }
   #ifdef TONE_MAPPING
