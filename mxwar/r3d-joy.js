@@ -16,7 +16,7 @@ const GL=typeof window!=="undefined"?window:globalThis, PI=Math.PI, TAU=PI*2, le
 /* ================ THE MOVEMENTS on the ground. n the pose's number, e how big a feeling it is (0 a nod .. 3 he explodes), d its seconds, h hands off the bars, q 1: a quiet man does it too, w 1: only for a showman, st how he sits (0) or stands (1),
    on: where it fits (w on the way at race pace, a after the trick, p before the line, h on the lap of honour) ================ */
 export const ACTS={
-  fist:   {n:2, e:1.5,d:2.0,h:1,on:"wah"},  punch:  {n:20,e:2.0,d:1.6,h:1,q:1,on:"wap"},     both:   {n:21,e:2.8,d:2.2,h:2,st:1,on:"ap"},   point:  {n:22,e:1.4,d:2.6,h:1,q:1,st:0.6,on:"wah"},
+  fist:   {n:44,e:1.5,d:2.2,h:1,on:"wah"},  punch:  {n:20,e:2.0,d:1.6,h:1,q:1,on:"wap"},     both:   {n:21,e:2.8,d:2.2,h:2,st:1,on:"ap"},   point:  {n:22,e:1.4,d:2.6,h:1,q:1,st:0.6,on:"wah"},
   helmet: {n:23,e:1.0,d:1.9,h:1,q:1,on:"wah"},  tank:   {n:24,e:1.7,d:1.7,h:1,q:1,st:0,on:"wa"}, wings:  {n:25,e:2.2,d:2.8,h:2,st:1,on:"ah"},  nod:    {n:26,e:0.2,d:2.6,h:0,q:1,st:0,on:"wah"},
   shake:  {n:27,e:0.8,d:2.6,h:0,q:1,st:0,on:"wa"},   belief: {n:28,e:2.6,d:3.0,h:2,st:0,on:"a"},    hang:   {n:29,e:2.2,d:3.0,h:0,q:1,st:0,on:"a"},  bow:    {n:30,e:1.8,d:2.7,h:2,w:1,st:0,on:"a"},
   thumb:  {n:31,e:0.8,d:1.9,h:1,q:1,on:"wah"},   crowd:  {n:32,e:1.6,d:2.4,h:1,st:0.8,on:"wah"},  legs:   {n:35,e:1.9,d:2.0,h:0,st:0,on:"wah"},   surf:   {n:34,e:2.3,d:3.0,h:1,w:1,st:1,on:"a"},
@@ -54,6 +54,9 @@ TRK.joy=function(P,o,g,e,stand,pt){
   else if(k===37){ /* a hand behind the ear: louder */ arm(o,true,e,0.03,0.25,0.06,-0.4,0.1); o.hyaw-=0.42*e; o.hroll=(o.hroll||0); o.roll-=0.16*e; o.yaw+=0.24*e; pt=lerp(pt,0.30,e*0.8); }
   else if(k===39){ /* the arm goes round over his head */ a=t*8.4; arm(o,true,e,0.05+0.15*Math.cos(a),0.51,0.05+0.15*Math.sin(a),-0.5,0.0); pt=lerp(pt,0.18,e*0.8); o.hpitch-=0.18*e; }
   else if(k===41){ /* "yes!": the elbow pulled back hard, twice */ a=t<0.95?sstep(0.42,0.54,t)*(1-sstep(0.72,0.92,t)):sstep(1.02,1.14,t); arm(o,true,e,lerp(0.30,0.02,a),lerp(0.16,-0.20,a),lerp(0.06,0.13,a),-1,-0.3); pt=lerp(pt,0.34+0.16*a,e*0.8); o.hpitch+=0.14*a*e; o.yaw+=0.16*a*e; }
+  else if(k===44){ /* THE FIST PUMP: the fist goes up over the helmet, then is pulled down hard and driven back up, two or three times (the elbow folds, the forearm comes in), and stays up a moment before the hand goes back */
+    const u=(t-0.32)/0.40, m=g.s>0?3:2, c=u>=0&&u<m?u-Math.floor(u):0; a=u>=0&&u<m?(c<0.30?sstep(0,0.30,c):1-sstep(0.30,1,c)):0;
+    arm(o,true,e,lerp(0.04,0.13,a),lerp(0.57,0.27,a),lerp(0.10,0.21,a),-0.45,lerp(0.15,-0.55,a)); pt=lerp(pt,0.20+0.10*a,e*0.85); P[1]+=0.04*e; o.hpitch-=(0.22-0.12*a)*e; o.yaw+=0.10*a*e; }
   else if(k===42){ /* up on the pegs, tall, both hands on the bars, looking round */ pt=lerp(pt,0.12,e*0.7); o.hyaw+=0.60*Math.sin(t*1.9)*e; o.hpitch-=0.08*e; P[1]+=0.04*e; }
   return pt; };
 
@@ -63,7 +66,60 @@ export function airPose(k,P,o,e,s,Q){
   else if(k==="nofoot"){ /* both boots off the pegs, the legs kicked out */ P[0]=lerp(P[0],-0.16,e); P[1]=lerp(P[1],1.16,e); Q.pp=lerp(Q.pp,-0.10,e); Q.pr*=1-e; o.pitch=lerp(o.pitch,0.42,e); foot(o,0,e,-0.15,0.62,-0.55,-0.30,0.86,-0.80); foot(o,3,e,-0.15,0.62,0.55,-0.30,0.86,0.80); o.kneeAim*=1-e; o.kneeOut=lerp(o.kneeOut,1.1,e); o.toe[0]=lerp(o.toe[0],0.7,e); o.toe[1]=lerp(o.toe[1],0.7,e); }
   else if(k==="cancan"){ /* one leg over the tank to the side of the lens */ const L=s>0, i=L?0:3; P[0]=lerp(P[0],-0.26,e); P[1]=lerp(P[1],1.20,e); P[2]=lerp(P[2],s*0.10,e); Q.pp=lerp(Q.pp,-0.22,e); Q.py=-s*0.28*e; Q.pr=lerp(Q.pr,s*0.12,e); o.pitch=lerp(o.pitch,0.30,e); o.hpitch=lerp(o.hpitch,-0.10,e); foot(o,i,e,0.30,1.70,-s*0.10,0.36,1.24,s*0.80); o.kneeAim=lerp(o.kneeAim,0.2,e); o.kneeU=0.5*e; o.toe[L?0:1]=lerp(o.toe[L?0:1],0.5,e); }
 }
-export const airBike=(k,A,e,s,c)=>{ if(k==="whipbig"){ const b=clamp((c.t-0.6)/0.5,0.8,1); A.roll=s*1.26*b*e; A.yaw=-s*0.86*b*e; A.pz=0.03*e; } else if(k==="nofoot"){ A.roll=s*0.62*e; A.yaw=-s*0.40*e; A.pz=0.05*e; } else if(k==="cancan"){ A.roll=s*0.20*e; A.yaw=-s*0.12*e; A.pz=0.09*e; } else if(k==="onehand"){ A.roll=s*0.24*e; A.yaw=-s*0.14*e; A.pz=0.05*e; } else return false; return true; };
+export const airBike=(k,A,e,s,c)=>{ if(k==="whip"){ const b=clamp(0.56+(c.t-0.62)*1.1,0.56,1)*clamp(0.84+(c.clr||0)*0.25,0.84,1)*AW.wd; A.roll=s*1.08*b*e; A.yaw=-s*0.62*b*AW.wy*e; A.pz=0.05*e; }   /* (a whip: how far he lays it is his own, AW.wd, and how far its tail swings out, AW.wy) */
+  else if(k==="whipbig"){ const b=clamp((c.t-0.6)/0.5,0.8,1)*(0.5+0.5*AW.wd); A.roll=s*1.26*b*e; A.yaw=-s*0.86*b*AW.wy*e; A.pz=0.03*e; } else if(k==="nofoot"){ A.roll=s*0.62*e; A.yaw=-s*0.40*e; A.pz=0.05*e; } else if(k==="cancan"){ A.roll=s*0.20*e; A.yaw=-s*0.12*e; A.pz=0.09*e; } else if(k==="onehand"){ A.roll=s*0.24*e; A.yaw=-s*0.14*e; A.pz=0.05*e; } else return false; return true; };
+
+/* ================ THE WHOLE TRICK IN THE AIR (r3d-finish.js TRK.fn hands it here; the winner only, while his trick is out). P the pelvis, Rp its frame, o the pose's targets (r3d-rider-pose.js), all in the bike's frame (+X forward, +Y up,
+   +Z right); k = {k the trick, a how far out it is (0..1), x where in the flight he is (0 the lip, 1 the back wheel down), cs the side the lens is on, ro / yw the bike's own roll and yaw of the trick (rad)}.
+   As a man's body can do it (the CEO: "physics and motion, the natural flow of things"): the BIKE is thrown and the MAN stays over it: in a whip the bike lies down under him while his chest and head stay up, his eyes on the
+   landing (it was the whole man lying down with the bike). A hand lets go after the lip and is back on its grip by three quarters of the flight, a boot back on its peg a little after: both before the wheels touch (they came back at
+   the touch-down). Each man his own way (AW, from begin(): how far he lays a whip and swings its tail, where his free arm goes, how he looks). Nothing is allocated. ================ */
+export const AW={wd:1,wy:1,h:0.3,g:0.6,f:0.5};   /* (exported for the test bench) */
+const R1=new Float64Array(9), R2=new Float64Array(9), R3=new Float64Array(9);
+function mm(A,B,O){ for(let r=0;r<3;r++) for(let c=0;c<3;c++) O[r*3+c]=A[r*3]*B[c]+A[r*3+1]*B[3+c]+A[r*3+2]*B[6+c]; }
+function frame(Rp,pitch,roll,yaw){ let c=Math.cos(-pitch), s=Math.sin(-pitch); R1[0]=c; R1[1]=-s; R1[2]=0; R1[3]=s; R1[4]=c; R1[5]=0; R1[6]=0; R1[7]=0; R1[8]=1; c=Math.cos(roll); s=Math.sin(roll); R2[0]=1; R2[1]=0; R2[2]=0; R2[3]=0; R2[4]=c; R2[5]=-s; R2[6]=0; R2[7]=s; R2[8]=c; mm(R2,R1,R3);
+  c=Math.cos(yaw); s=Math.sin(yaw); R1[0]=c; R1[1]=0; R1[2]=s; R1[3]=0; R1[4]=1; R1[5]=0; R1[6]=-s; R1[7]=0; R1[8]=c; mm(R1,R3,Rp); }
+/* a hand off its grip: e how far, (x, y, z) where: from his own shoulder (sh) or in the bike's frame; (a, b, c) the elbow's way */
+function free(o,L,e,sh,x,y,z,a,b,c){ const i=L?0:1, j=i*3; o.rel[i]=e; o.relS[i]=sh?1:0; o.relT[j]=x; o.relT[j+1]=y; o.relT[j+2]=z; o.relP[j]=a; o.relP[j+1]=b; o.relP[j+2]=c; }
+export function airTrick(P,Rp,o,k){
+  const e=k.a; if(!(e>0.0005)) return false; const w=k.k, s=k.cs||1, x=k.x, kx=x!=null&&x===x;
+  /* the hands' time and the boots' time in the flight (an old caller without x: the trick's own) */
+  const h=kx?Math.min(1,sstep(0.05,0.24,x)*(1-sstep(0.52,0.74,x))*1.0):e, l=kx?sstep(0.06,0.30,x)*(1-sstep(0.56,0.80,x)):e;
+  let pp=o.pitch*(o.pvS||0.28), pr=o.roll*0.30, py=0; o.trk=e;
+  if(w==="whip"||w==="whipbig"){ const ro=k.ro||0, yw=k.yw||0, big=w==="whipbig";
+    /* the world's up as the laid-down bike sees it: the chest comes back toward it, the head further (the eyes nearly level); the hips go over to the high side and up: the legs push the bike away under him */
+    const T=-ro*(big?0.52:0.58); pr=pr*(1-e)+T*0.40; o.roll=o.roll*(1-e)+T*0.86; o.hroll=(o.hroll||0)*(1-e)-ro*0.30;
+    P[1]+=0.05*e; P[2]-=Math.sin(ro)*0.09;
+    /* his chest stays square to where he flies, the head looks at the landing (the bike's nose turned away under him) */
+    o.yaw-=yw*0.42; o.hyaw-=yw*0.55; py=-yw*0.12; o.hpitch+=0.10*e*sstep(0.35,0.7,kx?x:0.5);
+    o.kneeAim=lerp(o.kneeAim,0.6,e); }
+  else if(w==="onehand"){ /* the left hand (the right one keeps the gas): his own way, straight back and out, out and up to the people, or up to the sky; the chest turns after it a little */
+    const v=AW.h, L=AW.f<0.3||s<0, z=L?-1:1; P[1]+=0.04*e;   /* (the hand on the lens's side, as most do it for the people there; a few always the left: the right keeps the gas) */
+    if(v<0.45) free(o,L,h,1,-0.40,0.05,0.47*z,-0.30,-0.40,z); else if(v<0.8) free(o,L,h,1,-0.12,0.30,0.54*z,-0.20,-0.30,z); else free(o,L,h,1,-0.06,0.58,0.20*z,-0.35,0.10,z);
+    o.yaw-=0.16*h*z; o.hyaw-=(v<0.45?0.10:0.30)*h*z; o.hpitch-=(v<0.8?0.06:0.20)*h; o.kneeAim=lerp(o.kneeAim,1,e); }
+  else if(w==="nohand"){ /* both hands off: the knees hold the tank, he sits up straight; the arms wide out to the sides, or up in a V, or back like wings; and both back on the grips before he lands */
+    const v=AW.g; P[0]=lerp(P[0],-0.30,e); P[1]=lerp(P[1],1.10,e); P[2]=lerp(P[2],0,e); pp=lerp(pp,-0.10,e); pr*=1-e; o.pitch=lerp(o.pitch,0.04,h); o.roll*=1-0.6*e; o.hpitch-=0.14*h;
+    if(v<0.5){ free(o,true,h,1,-0.06,0.12,-0.60,-0.30,-0.45,-1); free(o,false,h,1,-0.06,0.12,0.60,-0.30,-0.45,1); }
+    else if(v<0.8){ free(o,true,h,1,-0.10,0.52,-0.30,-0.35,0.05,-1); free(o,false,h,1,-0.10,0.52,0.30,-0.35,0.05,1); }
+    else { free(o,true,h,1,-0.36,0.16,-0.48,-0.55,-0.25,-1); free(o,false,h,1,-0.36,0.16,0.48,-0.55,-0.25,1); }
+    o.kneeAim=lerp(o.kneeAim,1,e); o.kneeOut=lerp(o.kneeOut,0.06,e); }
+  else if(w==="nofoot"){ /* both boots off the pegs, the legs kicked out wide and a little back; the arms pull him over the bars; the boots find the pegs again */
+    P[0]=lerp(P[0],-0.16,e); P[1]=lerp(P[1],1.16,e); pp=lerp(pp,-0.10,e); pr*=1-e; o.pitch=lerp(o.pitch,0.42,e);
+    foot(o,0,l,-0.15,0.62,-0.55,-0.30,0.86,-0.80); foot(o,3,l,-0.15,0.62,0.55,-0.30,0.86,0.80); o.kneeAim*=1-l; o.kneeOut=lerp(o.kneeOut,1.1,l); o.toe[0]=lerp(o.toe[0],0.7,l); o.toe[1]=lerp(o.toe[1],0.7,l); }
+  else if(w==="cancan"){ /* one leg over the tank to the side of the lens and out, then back over */
+    const L=s>0, i=L?0:3; P[0]=lerp(P[0],-0.26,e); P[1]=lerp(P[1],1.20,e); P[2]=lerp(P[2],s*0.10,e); pp=lerp(pp,-0.22,e); py=-s*0.28*e; pr=lerp(pr,s*0.12,e); o.pitch=lerp(o.pitch,0.30,e); o.hpitch=lerp(o.hpitch,-0.10,e);
+    foot(o,i,l,0.30,1.70,-s*0.10,0.36,1.24,s*0.80); o.kneeAim=lerp(o.kneeAim,0.2,l); o.kneeU=0.5*l; o.toe[L?0:1]=lerp(o.toe[L?0:1],0.5,l); }
+  else if(w==="nac"){ /* the nac-nac: one leg over the back of the seat to the far side, the body turned to the people, the head over the shoulder */
+    const L=s>0, i=L?0:3, j=L?0:1; P[0]=lerp(P[0],-0.36,e); P[1]=lerp(P[1],1.26,e); P[2]=lerp(P[2],s*0.17,e); pp=lerp(pp,0.62,e); pr=lerp(pr,-s*0.32,e); py=s*0.75*e; o.pitch=lerp(o.pitch,0.72,e); o.roll=lerp(o.roll,s*0.22,e); o.hpitch=lerp(o.hpitch,-0.85,e); o.hyaw=lerp(o.hyaw,-s*0.55,e); o.yaw=lerp(o.yaw,-s*0.45,e);
+    foot(o,i,l,-1.20,2.00,-s*0.42,-0.86,1.04,s*0.72); o.kneeAim=lerp(o.kneeAim,0.25,l); o.kneeB=0.5*l; o.toe[j]=lerp(o.toe[j],0.75,l); }
+  else if(w==="heel"){ /* the heel clicker: both boots up and forward over the arms, the heels knocked together in front of the plate, the body back */
+    P[0]=lerp(P[0],-0.20,e); P[1]=lerp(P[1],1.14,e); P[2]=lerp(P[2],0,e); pp=lerp(pp,-0.30,e); pr*=1-e; o.pitch=lerp(o.pitch,0.12,e); o.roll*=1-0.7*e; o.hpitch=lerp(o.hpitch,0.14,e);
+    const c=1-0.05*Math.sin(clamp((l-0.8)*5,0,1)*PI); foot(o,0,l,0.36,1.02,-0.92,0.50,1.50,-0.075*c); foot(o,3,l,0.36,1.02,0.92,0.50,1.50,0.075*c); o.kneeAim*=1-l; o.kneeOut=lerp(o.kneeOut,1.5,l); o.kneeB=0.55*l; o.kneeU=0.35*l; o.toe[0]=lerp(o.toe[0],-0.55,l); o.toe[1]=lerp(o.toe[1],-0.55,l); o.toeOut=lerp(o.toeOut,0.1,l); }
+  else if(w==="superman"){ /* the body out behind the bike, the hands on the bars, the boots off the back */
+    P[0]=lerp(P[0],-0.68,e); P[1]=lerp(P[1],1.60,e); P[2]=lerp(P[2],0,e); pp=lerp(pp,1.22,e); pr*=1-e; o.pitch=lerp(o.pitch,0.26,e); o.roll*=1-e; o.hpitch=lerp(o.hpitch,-1.02,e);
+    foot(o,0,l,-0.80,0.98,-0.62,-1.50,1.70,-0.10); foot(o,3,l,-0.80,0.98,0.62,-1.50,1.70,0.10); o.kneeAim*=1-l; o.kneeB=0.9*l; o.kneeU=-0.9*l; o.toe[0]=lerp(o.toe[0],1.15,l); o.toe[1]=lerp(o.toe[1],1.15,l); }
+  else if(w!=="plain") { o.trk=0; return false; }
+  frame(Rp,pp,pr,py); return true; }
 
 /* ================ what the last winners did: one line a race on this device, the last 40 ================ */
 const KEEP="bg_mxwar_joy", MEM={l:null};
@@ -101,7 +157,7 @@ export function createJoy(o){
     const how=howWon({season:sn,id,kind:rc.kind||"main",next:n2>=0&&rc.r&&rc.r[V.rs[n2].seat]?rc.r[V.rs[n2].seat].id:null,gap,fell:!!(tm.r[S.seat]&&tm.r[S.seat].cr>0),worst:worst[i],man});
     const hm=K.hash("joy|"+(name||S.seat)), key=(sn?sn.sid+"|"+sn.ri+"|"+(sn.rkey||""):"")+"|"+o.key()+"|"+Math.round(tm.flag); z=K.hash(key+"|"+(name||S.seat))>>>0; for(let q=0;q<3;q++) rn();
     const show=man&&man.show||[2,3,3,4,2,3,5,3,2,4][hm%10], agg=digit(sty,0)||3+(hm>>>5)%6, L=mem(), at=L.findIndex(x=>x.k===key), B=at>=0?L.slice(0,at):L, big=B.filter(x=>x.m), mine=B.filter(x=>x.n===name).slice(-1).concat(big.filter(x=>x.n===name).slice(-1)), fl=x=>x.reduce((a,b)=>a.concat(b.a),[]);
-    W={name,year,man,show,agg,smooth:digit(sty,1),whip:digit(sty,6),c:how.c,home:how.home,gap,key,E:clamp(CLS[how.c]+(show-3)*0.32+(rn()-0.5)*0.9,0,3.1),near:fl(B.slice(-2).concat(big.slice(-2))),own:fl(mine),far:fl(B.slice(-6,-2).concat(big.slice(-5,-2))),used:[],m:SMALL[rc.kind]?0:1}; P={pre:"",way:"",after:"",wheel:"",stop:"",hon:[],air:"",over:""}; const F=GL.__mxJoy; W.f=F||null;
+    W={name,year,man,show,agg,smooth:digit(sty,1),whip:digit(sty,6),c:how.c,home:how.home,gap,key,E:clamp(CLS[how.c]+(show-3)*0.32+(rn()-0.5)*0.9,0,3.1),near:fl(B.slice(-2).concat(big.slice(-2))),own:fl(mine),far:fl(B.slice(-6,-2).concat(big.slice(-5,-2))),used:[],m:SMALL[rc.kind]?0:1}; P={pre:"",way:"",after:"",wheel:"",stop:"",hon:[],air:"",over:""}; const F=GL.__mxJoy; W.f=F||null; AW.wd=W.whip?0.80+0.045*W.whip:0.90+0.2*(((hm>>>4)%61)/61); AW.wy=0.85+0.3*(((hm>>>7)%53)/53); AW.h=((hm>>>3)%97)/97; AW.g=((hm>>>13)%89)/89; AW.f=((hm>>>19)%83)/83;   /* (the trick in the air, his own way: airTrick(), airBike()) */
     /* before the line: only the man who has it won, or one who has been waiting for this */
     if(how.c==="far"||how.c==="routine"&&gap>5||gap>9) P.pre=rn()<0.80?act("p",W.E):""; else if(gap>3.5&&rn()<0.35) P.pre=act("p",W.E); if(gap<1.6) P.pre="";
     P.way=W.c==="heat"&&rn()<0.45?"":act("w",W.E); hs=[0,0.9,0.9,0.4][(hm>>>9)&3]; if(F){ if(F.pre!=null) P.pre=F.pre; if(F.way!=null) P.way=F.way; } }

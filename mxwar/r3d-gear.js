@@ -7,6 +7,7 @@
    gearOf(R, year) -> what this rider wears: {lay, hel, sty (the packed number the shader reads), c: [three colours, linear], num (the colours of the number on it)}: from his name, his number and his make alone: the same man wears the same gear
    in every race of a year, the first riders of a make wear one team's design, everybody else his own mix.
    liveryTexture(year, scale) -> the bikes' graphics: four designs, the same kind of weights (1 the make's colour, 2 the accent, 3 the make's colour in the dark, white, black): both sides, the two fenders from above, the fork guards. */
+import {gearWords} from "./r3d-era-looks.js";   /* (the words of the time on the gear) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {canvas,lin} from "./r3d-util.js";
@@ -18,7 +19,7 @@ export const MAP={JW:0.52,JT:0.57,JH:0.60,ST:0.58,SH:0.66,PT:0.045,PH:0.675,BT:-
 /* the numbers on the jersey: the back's box (half width, bottom, height) with the name over it, the chest's */
 export const NUMB={BW:0.185,BY:0.104,BH:0.392,FW:0.100,FY:0.225,FH:0.150,FV:0.76};
 
-const WORDS=["HOLESHOT","BIG AIR","FULL SEND","MOTOCROSS WAR","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"];
+const WORDS=["HOLESHOT","BIG AIR","FLAT OUT","MOTOCROSS","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"];
 const FONT="Manrope, system-ui, sans-serif";
 const rng=s=>()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 export function hash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; h^=h>>>13; h=Math.imul(h,1540483477)>>>0; return (h^h>>>15)>>>0; }
@@ -222,7 +223,7 @@ export function gearTexture(year,scale){
 /* one layout into its cell at (ox, oy): w = 1 the clothes (jersey, sleeve, trousers, boot, glove), 2 the helmet (shell, visor, strap, chin bar), 3 both (its random numbers run the same way whatever w is) */
 function drawCell(p,era,i,ox,oy,w){
   const J=[J_OLD,J_LOUD,J_NEW][era], SL=[S_OLD,S_LOUD,S_NEW][era], P=[P_OLD,P_LOUD,P_NEW][era], HM=era===0?H_OLD:H_NEW;
-  { const r=rng(977*(i+1)+era*31), n=J.length, k=i%n, W=WORDS.map((w,q)=>WORDS[(q+i+(i>=n?5:0))%12]); p.perm=i>=n?[2,0,1]:[0,1,2];   /* (six old layouts, six loud ones: the second six are the same cut in the colours turned round, with other words) */
+  { const r=rng(977*(i+1)+era*31), n=J.length, k=i%n, WL=gearWords(era), W=WL.map((w,q)=>WL[(q+i+(i>=n?5:0))%12]); p.perm=i>=n?[2,0,1]:[0,1,2];   /* (six old layouts, six loud ones: the second six are the same cut in the colours turned round, with other words) */
     if(w&1){ p.at(ox,oy,REG.JF); J[k](p,false,W,r); p.end(); p.at(ox,oy,REG.JB); J[k](p,true,W,r); p.end();
       p.at(ox,oy,REG.SL); SL[k](p,W,r); p.poly(SHO[era][k%SHO[era].length],[0,0,48,0,48,24,36,17,24,11,12,15,0,22]); p.line("k",[0,22,12,15,24,11,36,17,48,24],0.8,0.4); if(era!==1) elbow(p); p.end();
       p.at(ox,oy,REG.PT); P[k](p,W,r); waist(p,3); hips(p,3); p.end(); }
@@ -278,8 +279,8 @@ export const BREG={R:[0,0,208,96],L:[208,0,208,96],FF:[416,0,96,64],RF:[416,64,9
 const SHROUD=[0.46,0.98,0.40,0.80,0.25,0.62,0.05,0.80,-0.16,0.85,-0.16,0.91,0.05,1.00,0.22,1.02], PANEL=[-0.09,0.91,-0.42,0.74,-0.54,0.78,-0.68,0.87,-0.66,1.0,-0.30,0.94];
 /* sp: a shape in metres; wd: a word in metres (it reads the right way on both sides) */
 const SIDES=[
-  (sp,wd,W)=>{ sp("k",[0.46,0.96,0.30,0.935,0.12,0.915,0.02,0.90,0.02,0.60,0.46,0.60]); sp("w",[0.46,0.985,0.30,0.958,0.12,0.938,-0.16,0.915,-0.16,0.895,0.02,0.90,0.12,0.915,0.30,0.935,0.46,0.96]); wd("w","WAR",0.272,0.843,0.215,0.125,0.16); sp("k",[-0.09,0.92,-0.30,0.90,-0.30,0.80]); },
-  (sp,wd,W)=>{ sp(2,[0.46,1.02,0.30,1.02,0.08,0.80,0.20,0.60,0.46,0.60]); sp(3,[0.30,1.02,0.25,1.02,0.030,0.80,0.08,0.80]); wd("k","WAR",0.274,0.850,0.212,0.130,0.20); sp(3,[-0.30,1.0,-0.24,1.0,-0.36,0.70,-0.42,0.70]); sp(2,[-0.60,1.02,-0.68,1.02,-0.68,0.80,-0.55,0.76]); },
+  (sp,wd,W)=>{ sp("k",[0.46,0.96,0.30,0.935,0.12,0.915,0.02,0.90,0.02,0.60,0.46,0.60]); sp("w",[0.46,0.985,0.30,0.958,0.12,0.938,-0.16,0.915,-0.16,0.895,0.02,0.90,0.12,0.915,0.30,0.935,0.46,0.96]); wd("w","MX",0.272,0.843,0.215,0.125,0.16); sp("k",[-0.09,0.92,-0.30,0.90,-0.30,0.80]); },
+  (sp,wd,W)=>{ sp(2,[0.46,1.02,0.30,1.02,0.08,0.80,0.20,0.60,0.46,0.60]); sp(3,[0.30,1.02,0.25,1.02,0.030,0.80,0.08,0.80]); wd("k","PRO",0.274,0.850,0.212,0.130,0.20); sp(3,[-0.30,1.0,-0.24,1.0,-0.36,0.70,-0.42,0.70]); sp(2,[-0.60,1.02,-0.68,1.02,-0.68,0.80,-0.55,0.76]); },
   (sp,wd,W)=>{ sp(3,[0.46,0.60,0.46,0.92,0.10,0.94,-0.16,0.89,-0.16,0.60]); sp(2,[0.46,0.92,0.46,0.955,0.10,0.965,-0.16,0.905,-0.16,0.89,0.10,0.94]); wd("w","ROOST",0.243,0.862,0.275,0.105,0.10); sp("k",[0.46,0.60,0.46,0.70,0.24,0.76,0.10,0.60]); sp(3,[-0.09,0.92,-0.68,0.86,-0.68,0.70,-0.09,0.70]); },
   (sp,wd,W)=>{ sp("k",[0.46,1.02,0.38,1.02,0.14,0.60,0.46,0.60]); sp(2,[0.38,1.02,0.31,1.02,0.07,0.60,0.14,0.60]); sp(2,[0.27,1.02,0.235,1.02,0.0,0.60,0.035,0.60]); wd(2,"13",0.335,0.835,0.115,0.150,0.10); sp(2,[-0.09,0.94,-0.68,0.98,-0.68,0.95,-0.09,0.905]); }
 ];
@@ -288,7 +289,7 @@ const SIDES_OLD=[(sp,wd,W)=>{ sp(2,[0.46,0.93,-0.16,0.89,-0.16,0.86,0.46,0.88]);
 const LIVT={}, ridge=p=>{ for(const y of [23,39]) p.rect("k",4,y,88,2,0.42); p.fade("w",0,25,0,32,4,25,88,7,0,0.22); p.fade("w",0,39,0,32,4,32,88,7,0,0.22); p.fade("k",0,41,0,64,4,41,88,23,0.05,0.35); p.fade("k",0,23,0,0,4,0,88,23,0.05,0.35); };   /* the raised rib of a pressed fender */
 export function liveryTexture(year,scale){
   const old=eraOf(year)===0, S=scale||1, key=(old?"o":"n")+S; if(LIVT[key]) return LIVT[key]; const p=new Pen(BL.W,BL.H*4,S), D=old?SIDES_OLD:SIDES;
-  for(let i=0;i<4;i++){ const oy=i*BL.H, W=WORDS.map((w,q)=>WORDS[(q*5+i*3)%12]);
+  for(let i=0;i<4;i++){ const oy=i*BL.H, WL=gearWords(old?0:2), W=WL.map((w,q)=>WL[(q*5+i*3)%12]);
     for(const left of [0,1]){ const X=x=>{ const u=(x-BL.X0)/BL.XW*208; return left?208-u:u; }, Y=y=>(BL.Y1-y)/BL.YH*96; p.at(0,oy,left?BREG.L:BREG.R); p.fill(1);
       D[i]((c,v)=>p.poly(c,v.map((q,k)=>k%2?Y(q):X(q))),(c,t,x,y,w,h,rot)=>p.word(c,t,X(x),Y(y),w/BL.XW*208,h/BL.YH*96,{rot:left?-rot:rot,k:-0.2}),W);
       /* the light and the dark of pressed plastic: a bright shoulder, a darker lower edge, the gap between the shroud and the panel, bolts */

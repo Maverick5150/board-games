@@ -91,7 +91,7 @@ export const TIERS={
     riders:{full:12,mid:10,near:30,far:80},riderHi:5,bikeLod:[6,14],bikeHi:3,dirtTier:"hi",replay:true,
     stadium:{twinkle:true,roofBanks:18,heroSigns:22,shaftI:0.065},   /* (twinkle: the phone flashes of a crowd that does not move; an animated crowd has its own) */
     tex:{max:1024,aniso:8,budgetMB:96},
-    pieces:{soft:true,casters:true,crumbs:0.6,blades:0.6,mb:false,shafts:true,puddles:false,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
+    pieces:{soft:true,casters:true,crumbs:0.45,blades:0.6,mb:false,shafts:true,puddles:false,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
     budget:{calls:90,tris:350000,geoMB:16}},
   ultra:{id:"ultra",rank:3,label:"ULTRA",aliases:["max"],fps:60,fpsTV:60,lo:false,msaa:false,
     note:"big GPUs: 2048 soft shadows, 900 particles, every rider detailed, 2x pixel ratio, 1920 wide on a TV",
@@ -342,6 +342,7 @@ export function fitTextures(root,max){
   let n=0; const seen=new Set();
   root.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; ms.forEach(m=>{ for(const k in m){ const t=m[k];
     if(!t||!t.isTexture||seen.has(t.uuid)) continue; seen.add(t.uuid); const im=t.image; if(!im||!(im instanceof GL.HTMLCanvasElement)) continue;
+    if(t.userData&&(t.userData.crisp||t.userData.fullSize||t.userData.live)) continue;   /* (r3d-crisp.js: a lettering picture drawn at its tier's size on purpose; the stadium's wall strip: its people and letters keep their size on every tier, r3d-stadium-bake.js; a canvas redrawn while racing, the video boards: a copy would freeze them) */
     const big=Math.max(im.width,im.height); if(big<=max) continue; const f=max/big, c=document.createElement("canvas"); c.width=Math.max(1,Math.round(im.width*f)); c.height=Math.max(1,Math.round(im.height*f));
     const x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,c.width,c.height); t.image=c; t.needsUpdate=true; n++; } }); });
   return n;
