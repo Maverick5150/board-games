@@ -39,7 +39,7 @@ export const SOIL={ "stadium-dirt":["#57422f","#7a614d","#403023"], loam:["#4e33
 /* (number 30 B: the colour of a real floor on television: moist brown clay, about 1 : 0.76 : 0.58, not orange) */
 /* (number 30 E: the dirt on his pictures is dark brown, #48372d on a supercross floor, #62442c on a damp MXGP evening: the ground's albedo is this much of the venue's palette, a little less saturated) */
 const GROUND_DK=0.62;
-const TRK={ "stadium-dirt":["#836a50","#574330","#382b20","#241b16"], loam:["#7d6347","#4e3320","#2e1d10","#180f08"], clay:["#94603f","#67402a","#44291b","#2b1910"],
+const TRK={ "stadium-dirt":["#6b5540","#574330","#382b20","#241b16"], loam:["#7d6347","#4e3320","#2e1d10","#180f08"], clay:["#815439","#67402a","#44291b","#2b1910"],
   hardpack:["#ad8c6a","#80634a","#574130","#35271d"], sand:["#a78b69","#8d7354","#6e5840","#4e3d2c"] };
 /* the colours of the soil of a venue, linear: [dry, body, moist, wet] (r3d-fx.js throws the same dirt, r3d-props.js soils the blocks with it) */
 export function soilOf(look){ return trkOf(look||{}).map(h=>lin(h)); }
