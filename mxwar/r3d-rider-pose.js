@@ -456,7 +456,7 @@ export function poseRide(rig,Bm,st,dt,out,base){
   for(let it=0;it<3;it++){ const lmax=LEN.UA+LEN.FA-0.022; let dxs=0, dys=0, dzs=0, cm=0;   /* (brief 115: to the wrists; asked again when one pull is not enough: the inside arm in the deepest turns) */
     for(let sd=0;sd<2;sd++){ if(o.rel[sd]>0.35) continue; const S0=sd?SRr:SL, W0=sd?WR:WL, dx=W0[0]-S0[0], dy=W0[1]-S0[1], dz=W0[2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }
     if(!(cm>1e-4)) break; const c=Math.min(0.12,cm); P[0]+=dxs*c; P[1]+=dys*c*0.7; P[2]+=dzs*c*0.6; o.herr=0; skeleton(P,Rp,o); }
-  rig.err.hand=o.herr; if(DBG.on) DBG.err.push(o.herr);
+  rig.err.hand=o.herr; if(DBG.on) DBG.err.push(o.herr); if(DBG.cb) DBG.cb(rig.ph,O);   /* (E4: the test bench reads the bones' places in the bike's frame; null in the game) */
   if(rig.to.ev===1){ rig.to.hx=o.toG[0]; rig.to.hy=o.toG[1]; rig.to.hz=o.toG[2]; }   /* (where the film leaves the hand, in the bike's frame) */
   emit(Bm,out,base);
 }
