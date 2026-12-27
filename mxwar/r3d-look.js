@@ -44,14 +44,18 @@ const filmOf=(x,e)=>{ x=Math.max(0,x)*e; return Math.min(1,x*(2.35*x+0.21)/(x*(2
 
 /* THE GLASS (number 30 C): one triangle over the finished picture on the tiers without the post chain: a little light of the lamps lying on the whole picture (more toward them), corners a touch darker, a breath of grain that never stands
    still. No read of the picture, no second target: a plain blend in the same pass */
+/* (sky team, 7 e: the air of a lit bowl, #2a3240 at a quarter: the upper half of a stadium 0.04 to 0.06 paler, as air, on the tier without the chain) */
+const AIR=[0.165*0.27,0.196*0.27,0.251*0.27];
 function glassMesh(){
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
-  const m=new THREE.ShaderMaterial({uniforms:{uV:{value:new THREE.Vector4(0,0,0,0)},uK:{value:new THREE.Vector4(0.2,0.03,0,0)}},depthTest:false,depthWrite:false,transparent:true,fog:false,toneMapped:false,
+  const m=new THREE.ShaderMaterial({uniforms:{uV:{value:new THREE.Vector4(0,0,0,0)},uK:{value:new THREE.Vector4(0.2,0.03,0,0)},uA:{value:new THREE.Vector4(0,0,0,0)},uF:{value:new THREE.Vector3(0,0,-1)},uRt:{value:new THREE.Vector3(1,0,0)},uUp:{value:new THREE.Vector3(0,1,0)}},depthTest:false,depthWrite:false,transparent:true,fog:false,toneMapped:false,
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
     vertexShader:"varying vec2 vP; void main(){ vP=position.xy; gl_Position=vec4(position.xy,0.0,1.0); }",
-    fragmentShader:`uniform vec4 uV; uniform vec4 uK; varying vec2 vP;   /* uV: the veil's colour, how much more of it at the top; uK: vignette, grain, the grain's place */
+    fragmentShader:`uniform vec4 uV; uniform vec4 uK; uniform vec4 uA; uniform vec3 uF; uniform vec3 uRt; uniform vec3 uUp; varying vec2 vP;   /* uV: the veil's colour, how much more of it at the top; uK: vignette, grain, the grain's place;
+   uA: the air of a lit bowl (rgb) over what the lens sees above its own level (sky team, 7 e: the upper stands and the roof a little paler and bluer, the floor as it was); uF, uRt, uUp: the lens's axes (times the half field) */
 void main(){ float r=dot(vP,vP*vec2(0.62,0.5)), v=uK.x*r*r; vec2 c=floor(gl_FragCoord.xy*0.5)+uK.zw; vec3 q=fract(vec3(c.xyx)*0.1031); q+=dot(q,q.yzx+33.33); float n=fract((q.x+q.y)*q.z);
-  gl_FragColor=vec4(uV.rgb*(1.0+uV.w*vP.y)+vec3(n*uK.y),min(v+uK.y*0.55,1.0)); }`});
+  float el=normalize(uF+vP.x*uRt+vP.y*uUp).y;
+  gl_FragColor=vec4(uV.rgb*(1.0+uV.w*vP.y)+uA.rgb*smoothstep(-0.10,0.14,el)+vec3(n*uK.y),min(v+uK.y*0.55,1.0)); }`});
   const me=new THREE.Mesh(g,m); me.name="mx-glass"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1000; return me;
 }
 
@@ -312,7 +316,9 @@ export function createLook(renderer,opts){
     feet.sync(L._world); feet.show(true); feet.update(cam);
     if(on){ shade.world(L._world,LC,0.7); const b=shade.things(L._world); if(b) scene.add(b); shade.update(RD,cam,viewH,L._world.crew); shade.floor(plain?0:renderer.toneMappingExposure||1); shade.show(true); } else shade.show(false);
     if(RD&&RD.M&&RD.M.shadow) RD.M.shadow.visible=!on;
-    glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.028:0.012,(nPic*37)%251,(nPic*91)%239); }
+    glass.visible=plain; if(plain){ const v=glass.material.uniforms, up=clamp(cam.matrixWorld.elements[9]*-1+0.15,0,0.6); if(venueNight) v.uV.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else v.uV.value.set(0.007,0.008,0.010,0.5); v.uK.value.set(venueNight?0.20:0.14,venueNight?0.028:0.012,(nPic*37)%251,(nPic*91)%239);
+      if(L._stadium){ const e=cam.matrixWorld.elements, ty=Math.tan((cam.fov||50)*Math.PI/360), tx=ty*(cam.aspect||1.78); v.uF.value.set(-e[8],-e[9],-e[10]); v.uRt.value.set(e[0]*tx,e[1]*tx,e[2]*tx); v.uUp.value.set(e[4]*ty,e[5]*ty,e[6]*ty); v.uA.value.set(AIR[0],AIR[1],AIR[2],0); }
+      else v.uA.value.set(0,0,0,0); }
     /* out of focus: a real lens of this length, focused on the riders, on a camera's sensor: how many points of the picture a far light is wide */
     const f=12/Math.tan(cam.fov*Math.PI/360), d=clamp(lensD,6,60); const bl=Math.log2(0.55+f*f/(2.8*d*1000)/24*viewH*2.0); LENS.blur.value=bl>0?Math.min(2,bl):0;   /* (never a number that is none: it would go into the stadium's own picture that lights the bikes on the higher tiers) */
   }
