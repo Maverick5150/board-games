@@ -5,6 +5,7 @@
    Two levels: apparel 2 (near riders on the physically based tiers: cloth noise, creases, mud splatter, materials) and apparel 1 (the thin pack and the FIRE TV tier: the same gear, a cheap splatter, a small highlight on helmet, goggles and boots).
    applyApparel(sh, level, kind, G): patches a three.js shader (kind "cloth" = the body, "shell" = the near rider's helmet); G = {gear, gearL, num, numG}: the uniforms. */
 import {REG,MAP,NUMB,CELL,COLS,ROWS} from "./r3d-gear.js";
+import {CLOTH_R} from "./r3d-rider-cloth.js";   /* the cloth package: the folds, seams and flutter baked from a cloth simulation (one sheet under every layout) */
 
 /* what the vertex shader hands the fragment shader */
 export const AP_VERT_DECL=`
@@ -46,6 +47,14 @@ vec4 apTex(vec4 reg,vec2 q,float d,int lay){ vec2 e=min(vec2(0.5*d),reg.zw*0.45)
 /* cloth: the baked folds (what is missing of the four weights) deepen where the joint closes (k > 0) and are pulled flat where it stretches (k < 0) */
 vec3 apCloth(vec4 g,vec3 a,vec3 b,vec3 c,float k){ return ((a*g.r+b*g.g+c*g.b)*0.84+vec3(0.70,0.71,0.73)*g.a)*max(0.12,1.0-(1.0-min(1.0,g.r+g.g+g.b+g.a))*k)+vec3(0.0085); }
 vec3 apMix(vec4 g,vec3 a,vec3 b,vec3 c){ return (a*g.r+b*g.g+c*g.b)*0.84+vec3(0.70,0.71,0.73)*g.a+vec3(0.0085); }
+/* THE CLOTH (r3d-rider-cloth.js): the sheet's normal in the part's own (u, v) (x along u, y along v) and its light / dark (z); the frame it turns in (d view position / du, / dv); how much of it applies; the knit near the lens */
+uniform sampler2D uCloth; uniform vec4 uClothG;
+vec3 apCN=vec3(0.0), apCU=vec3(0.0), apCV=vec3(0.0); float apCW=0.0; vec2 apKn=vec2(0.0);
+/* one read: R = the region (0..1 of the sheet), q = (u, v) in it, gu / gv = d(u, v) / d(rest position) (exact: no seam where u wraps, the right mip level) */
+vec3 apClothAt(vec4 R,vec2 q,vec3 gu,vec3 gv,vec3 dPx,vec3 dPy){ vec2 sq=R.xy+clamp(q,vec2(0.002),vec2(0.998))*R.zw, gx=vec2(dot(gu,dPx),dot(gv,dPx))*R.zw, gy=vec2(dot(gu,dPy),dot(gv,dPy))*R.zw; return textureGrad(uCloth,sq,gx,gy).rgb*2.0-1.0; }
+/* the frame: the view position's change against the change of (u, v) over the pixel (the folds themselves come from the sheet, pixel by pixel: no 2 x 2 squares) */
+void apFrame(vec3 gu,vec3 gv,vec3 dPx,vec3 dPy,vec3 ex,vec3 ey){ float a=dot(gu,dPx), b=dot(gv,dPx), c=dot(gu,dPy), d=dot(gv,dPy), det=a*d-b*c;
+  if(abs(det)<1e-16){ apCW=0.0; return; } apCU=(d*ex-b*ey)/det; apCV=(a*ey-c*ex)/det; }
 #endif
 `;
 
@@ -55,24 +64,35 @@ const AP_FS_COLOR=`
 {
   vec3 P=vApP, T=vApT; vec4 A=vApA; vec3 vc=diffuseColor.rgb; float part=vApI.x, mud=vApI.y; int sty=int(vApI.z+0.5);
   float fw=clamp(fwidth(P.y)*1.2,0.0012,0.02);
-  vec3 dPx=dFdx(P), dPy=dFdy(P); float mpp=sqrt(max(length(dPx)*length(dPy),1e-12)), dd=clamp(mpp*210.0,1.0,8.0);   /* metres of the rest pose a pixel -> px of the atlas a pixel */
+  vec3 dPx=dFdx(P), dPy=dFdy(P), dEx=dFdx(-vViewPosition), dEy=dFdy(-vViewPosition); float mpp=sqrt(max(length(dPx)*length(dPy),1e-12)), dd=clamp(mpp*210.0,1.0,8.0);   /* metres of the rest pose a pixel -> px of the atlas a pixel */
   vec3 c=vc, C1=T, C2=A.xyz, C3=vApC; int lay=sty&15, hel=(sty>>4)&15, bt=(sty>>8)&3, hp=(sty>>10)&3; float az=abs(P.z);
   vec3 HA=hp==0?C1:(hp==1?C2:C3), HB=hp==0?C2:C1, HC=hp==2?C2:C3; float dk=1.0-smoothstep(0.02,0.09,max(max(vc.r,vc.g),vc.b));   /* (the modelled dark parts stay: vents, the padding, the sole) */
   #ifndef MX_APPAREL_HELMET
    if(part<0.5){ bool bk=P.x<0.008; vec2 q=vec2(bk?0.5+P.z/${f2(MAP.JW)}:0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)});
+     { vec3 gu=vec3(0.0,0.0,bk?${f2(1/MAP.JW)}:${f2(-1/MAP.JW)}), gv=vec3(0.0,${f2(-1/MAP.JH)},0.0); float w=clamp(A.w*1.5,0.0,1.0);
+       if(bk){ apCN=apClothAt(${v4(CLOTH_R.JB0)},q,gu,gv,dPx,dPy);   /* the back: calm, or at speed two moments of its flutter mixed (each rider his own beat) */
+         if(w>0.02){ float f=0.5+0.5*sin(uTime*(6.0+8.0*w)+vApI.w*2.3); apCN=mix(apCN,mix(apClothAt(${v4(CLOTH_R.JB1)},q,gu,gv,dPx,dPy),apClothAt(${v4(CLOTH_R.JB2)},q,gu,gv,dPx,dPy),f),w); } }
+       else { apCN=apClothAt(${v4(CLOTH_R.JF)},q,gu,gv,dPx,dPy); apCN.xy*=1.0-0.40*w; }   /* (the wind presses the front flat on the chest protector) */
+       apCW=1.0; apFrame(gu,gv,dPx,dPy,dEx,dEy); apKn=vec2(sin(q.x*${f2(MAP.JW/0.0030*2*Math.PI)}),sin(q.y*${f2(MAP.JH/0.0034*2*Math.PI)})); }
      vec4 gJ=apTex(bk?${v4(REG.JB)}:${v4(REG.JF)},q,dd,lay);
      { float sx=P.x-0.008; if(abs(sx)<0.034){ vec2 q2=bk?vec2(0.5-P.z/${f2(MAP.JW)},q.y):vec2(0.5+P.z/${f2(MAP.JW)},q.y); gJ=mix(gJ,apTex(bk?${v4(REG.JF)}:${v4(REG.JB)},q2,dd,lay),0.5*(1.0-abs(sx)/0.034)); } }   /* number 30f: the side seam blends front into back: no hard colour edge */
      c=apCloth(gJ,C1,C2,C3,vApD*(bk?-0.8:2.0));
      vec2 n=bk?vec2(0.5+P.z/${f2(NUMB.BW*2)},(P.y-${f2(NUMB.BY)})/${f2(NUMB.BH)}):vec2(0.5-P.z/${f2(NUMB.FW*2)},(P.y-${f2(NUMB.FY)})/${f2(NUMB.FH)}*${f2(NUMB.FV)});
+     n+=apCN.xy*uClothG.x*(bk?vec2(${f2(0.004/(NUMB.BW*2))},${f2(-0.004/NUMB.BH)}):vec2(${f2(0.004/(NUMB.FW*2))},${f2(-0.004/NUMB.FH*NUMB.FV)}));   /* (the print rides the folds: a few mm where the cloth turns) */
      if(n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<(bk?0.99:${f2(NUMB.FV)})){ apNm=1.0; vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z*(bk?${f2(1/(NUMB.BW*2))}:${f2(1/(NUMB.FW*2))}),1.0)));
        float fold=0.80+0.20*smoothstep(0.0,0.5,dot(c,vec3(0.5))); c=mix(c,t.rgb*0.80*fold,t.a); }
      apGl=0.030; apGp=7.0; }
    else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; vec4 gS=apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay);
+     { float r2=max(P.x*P.x+lat*lat,1e-5); vec3 gu=vec3(lat,0.0,-P.x*sign(P.z))*(0.1591549/r2), gv=vec3(0.0,${f2(-1/MAP.SH)},0.0); vec2 q=vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)});
+       apCN=apClothAt(${v4(CLOTH_R.SL)},q,gu,gv,dPx,dPy); apCW=1.0-smoothstep(0.42,0.47,P.y); apFrame(gu,gv,dPx,dPy,dEx,dEy); apKn=vec2(sin(a*${f2(0.39/0.0030*2*Math.PI)}),sin(q.y*${f2(MAP.SH/0.0034*2*Math.PI)})); }
      if(a<0.07||a>0.93){ float t=0.5*(a<0.5?1.0-a/0.07:(a-0.93)/0.07); gS=mix(gS,apTex(${v4(REG.SL)},vec2(a<0.5?a+1.0:a-1.0,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),t); }   /* number 30f: the sleeve's back seam: the two edges of the picture meet softly */
      if(P.y>0.46){ bool bkS=P.x<0.0; vec2 qj=bkS?vec2(0.5+P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}):vec2(0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}); gS=mix(gS,apTex(bkS?${v4(REG.JB)}:${v4(REG.JF)},qj,dd,lay),smoothstep(0.46,0.53,P.y)); }   /* the shoulder cap takes the yoke's colour: it was a white ball with a hard edge */
      c=apCloth(gS,C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; }
    else if(part<2.5){ vec2 q=vec2(0.5+(az-0.215)*10.0*(P.z<0.0?-1.0:1.0),(-0.040-P.y)/0.115); vec4 g=apTex(${v4(REG.GL)},q,dd,lay); c=mix(vec3(0.016),apMix(g,C1,C2,C3),smoothstep(0.000,0.010,P.x)); }
-   else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5; if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
+   else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5;
+     { float lat=az-0.095, px=P.x-0.006, r2=max(px*px+lat*lat,1e-5); vec3 gu=vec3(lat,0.0,-px*sign(P.z))*(0.1591549/r2), gv=vec3(0.0,${f2(-1/MAP.PH)},0.0); vec2 q=vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)});
+       apCN=apClothAt(${v4(CLOTH_R.PT)},q,gu,gv,dPx,dPy); apCW=1.0; apFrame(gu,gv,dPx,dPy,dEx,dEy); apKn=vec2(sin(a*${f2(0.60/0.0034*2*Math.PI)}),sin(q.y*${f2(MAP.PH/0.0040*2*Math.PI)})); }
+     if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
      bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
    else if(part<4.5){ float a=atan(P.x-0.010,az-0.095)*0.1591549+0.5; vec3 W=vec3(0.80,0.81,0.83), K=vec3(0.030,0.031,0.036);
      vec3 m=bt==0?vec3(0.021,0.018,0.018):(bt==1?K*1.6:(bt==2?C3*0.8:W)), e=bt==0?vec3(0.62,0.63,0.66):(bt==1?vec3(0.30,0.30,0.32):(bt==2?W:C2));   /* boots: #1c1a1a with light buckles (a few in the team's colour or white) */
@@ -153,6 +173,9 @@ const AP_FS_COLOR=`
     if(part>8.5&&part<9.5){ float k=clamp(vApD*0.92+smoothstep(0.1,0.8,vApD)*0.2,0.0,0.88); c=mix(c,vec3(0.17,0.115,0.07)+0.05*vApD,k); apMk=k; }   /* brief 82: the lens under dirt, flat */
    #endif
   #endif
+  #ifndef MX_APPAREL_HELMET
+   if(apCW>0.0){ c*=1.0+uClothG.y*apCN.z*apCW*(1.0-0.35*apMk); apKn*=0.07*uClothG.z*(1.0-smoothstep(0.00045,0.0009,mpp))*(1.0-apMk); }
+  #endif
   diffuseColor.rgb=c;
 }
 #endif
@@ -186,35 +209,20 @@ const AP_FS_GLOSS=`
 #endif
 `;
 
-/* creases: a bump of the normal from a smooth height in the rest pose (the screen derivatives do the rest); jersey, sleeves and pants only */
+/* THE CLOTH'S NORMAL (the cloth package): the sheet's normal turned into the frame of (u, v) on this pixel (both tangents laid flat on the surface's own normal);
+   it replaced the creases that were computed from a sine height and the screen's derivatives (a fold computed per 2 x 2 pixels made the square pattern on the shoulders) */
 const AP_FS_BUMP=`
 #if defined(MX_APPAREL) && !defined(MX_APPAREL_HELMET)
-{
-  vec3 q=vApP;   /* number 30f: the folds are on the Fire TV tier too (they were physically based tiers only) */ float part=vApI.x;
-  /* milestone 2: the folds MOVE with the wind of speed (vApA.w: 0 standing .. 1 at 16 m/s): a ripple runs back over the loose jersey and the sleeves */
-  /* (the time phase is the same over the whole rider: a phase that varied over the surface, times the clock, made sub-pixel stripes that sparkled; the looseness mixes a
-     still fold with the moving one instead) */
-  float wnd=clamp(vApA.w,0.0,1.0), loose=(part<0.5?(1.0-smoothstep(0.05,0.30,q.y)):(part<1.5?0.7:0.25)), tph=mod(uTime*(2.0+9.0*wnd)*wnd,6.2831853), mv=loose*wnd;
-  float a1=dot(q,vec3(9.0,33.0,13.0))+2.4*sin(dot(q,vec3(21.0,7.0,27.0))+vApI.w), a2=dot(q,vec3(37.0,15.0,-23.0))+1.7+vApI.w*0.6;
-  float f1=mix(sin(a1),sin(a1+tph),mv);
-  float f2=mix(sin(a2),sin(a2-tph*1.3),mv);
-  float cloth=(part<1.5||(part>2.5&&part<3.5))?1.0:0.0;
-  float a3=dot(q,vec3(4.0,12.0,-6.0))+1.9*sin(dot(q,vec3(9.0,3.0,11.0))+vApI.w*0.7), f3=mix(sin(a3),sin(a3+tph*0.6),mv*0.7);   /* rider close-up: a slow, deep fold family over the two fine ones: the cloth hangs in real folds, not a ripple */
-  float bend=clamp(vApD,0.0,1.2)*(part<2.5?1.0:0.6);
-  float amp=0.0100*cloth*(part<0.5?(1.0+1.2*(1.0-smoothstep(0.0,0.22,q.y))):1.0)*(1.0+0.45*wnd*loose)*(1.0+0.5*bend);
-  float lodf=1.0-smoothstep(0.7,1.8,max(max(fwidth(a1),fwidth(a2)),fwidth(a3)));   /* (folds finer than about 4 px fade out: they made a 2 x 2 px square pattern on the shoulders) */
-  float h=amp*lodf*(0.50*f1+0.28*f2+0.46*f3);
-  diffuseColor.rgb*=1.0+cloth*(0.22*(h/0.0100)+0.0)*(1.0-0.5*step(0.5,part));   /* the cavities of the folds are darker, the ridges catch more: contrast the lights alone do not give */
-  vec3 sp=-vViewPosition; vec3 dX=dFdx(sp), dY=dFdy(sp); vec3 R1=cross(dY,normal), R2=cross(normal,dX);
-  float det=dot(dX,R1)*faceDirection; vec3 grad=sign(det)*(dFdx(h)*R1+dFdy(h)*R2);
-  vec3 nb=abs(det)*normal-grad; float nl=length(nb); if(nl>1e-12) normal=nb/nl;   /* (never normalize a zero vector: a grazing pixel gave NaN) */
+if(apCW>0.0&&uClothG.x>0.0){
+  vec3 tu=apCU-normal*dot(apCU,normal), tv=apCV-normal*dot(apCV,normal); float lu=length(tu), lv=length(tv);
+  if(lu>1e-10&&lv>1e-10){ tu/=lu; tv/=lv; vec2 t=apCN.xy*(uClothG.x*apCW*(1.0-0.5*apMk))+apKn; vec3 nb=tu*t.x+tv*t.y; nb+=normal*sqrt(max(0.04,1.0-dot(nb,nb))); float nl=length(nb); if(nl>1e-6) normal=nb/nl; }
 }
 #endif
 `;
 
 /* patch a skin material's shader for the apparel: level 1 flat panels, 2 + noise / creases / mud (kind "shell" = the helmet) */
 export function applyApparel(sh,level,kind,G){
-  sh.uniforms.uGear=G.gear; sh.uniforms.uGearL=G.gearL; sh.uniforms.uNum=G.num; sh.uniforms.uNumG=G.numG;
+  sh.uniforms.uGear=G.gear; sh.uniforms.uGearL=G.gearL; sh.uniforms.uNum=G.num; sh.uniforms.uNumG=G.numG; sh.uniforms.uCloth=G.cloth; sh.uniforms.uClothG=G.clothG;
   const hi=level>=2, helmet=kind==="shell", defs="#define MX_APPAREL\n"+(hi?"#define MX_APPAREL_HI\n":"")+(helmet?"#define MX_APPAREL_HELMET\n":"");
   sh.vertexShader=defs+sh.vertexShader;
   let fs=defs+sh.fragmentShader;

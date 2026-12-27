@@ -1078,13 +1078,14 @@ function renderSeason(){
   /* the next race */
   var go=$("goBtn"), sim=$("simBtn");
   if(G.over){
-    $("nextEyebrow").textContent=one?"Race over":"Season over"; $("nextTitle").textContent=one?G.riders[oneWinner()].name+" wins "+one:L[0].name+" is the "+G.year+" champion";
+    $("nextPic").hidden=true; $("nextEyebrow").textContent=one?"Race over":"Season over"; $("nextTitle").textContent=one?G.riders[oneWinner()].name+" wins "+one:L[0].name+" is the "+G.year+" champion";
     $("nextSub").innerHTML=one?"":esc(plural(G.cal.length,"round")+" raced.");
     setBtn(go,one?"The winner":"The champion","trophy"); sim.hidden=true; $("timesBtn").hidden=true;
   } else {
     var nx=S.next(G), c=nx.round, F=S.calFormat(G,c);
     $("nextEyebrow").textContent="Round "+(G.ri+1)+" of "+n+(c.title?"":" · no points (exhibition)")+(c.mult>1?" · points x"+c.mult:"");
     $("nextTitle").textContent=(c.city||c.venue)+" · "+nx.label;
+    if(MX.TrackPick&&!one) MX.TrackPick.fill($("nextPic"),G.sid,G.ri,!document.documentElement.hasAttribute("data-tv"),G.cal.length);
     var L1=[], L2=[], ex=[];   /* one short line per fact: where and when, how long, what tonight is */
     if(c.venue&&c.city) L1.push(esc(c.venue)); else if(c.venue||c.city) L1.push(esc(c.venue||c.city)); if(c.date) L1.push(esc(fmtDate(c.date)));
     if(nx.n) L2.push(nx.n+" riders"); L2.push(esc(plural(nx.len,"lap"))+(nx.lapS?" · about "+Math.max(1,Math.round(nx.len*nx.lapS/60))+" min":""));
