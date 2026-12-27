@@ -1879,15 +1879,10 @@ function legacyTower(mark){
 }
 setInterval(function(){ if(G&&ui.rc&&ui.view==="race"&&!setupShown()&&!document.hidden&&ui.rc.tm) try{ drawTower(); }catch(e){} },250);
 /* number 10: THE PERSON'S CHOICE: a strip with three big buttons for a few seconds (in the action area, nothing over the race); no answer = ride clean. The model takes the answer at its next beat (rough.js pick). */
-function roughStrip(){
-  var box=$("roughAsk"), rc=ui.rc, q=null, s;
+function roughStrip(){   /* (the strip itself: rough-ui.js) */
+  var rc=ui.rc, q=null, s;
   if(G&&rc&&rc.tm&&ui.view==="race"&&!setupShown()&&!document.hidden&&MX.Rough&&MX.Rough.ask&&rc.tm.ro&&rc.tm.ro.of){ var ct=bClock(); for(s=0;s<rc.r.length&&!q;s++) if(rc.r[s].human){ var a=MX.Rough.ask(rc,s,ct); if(a) q=a; } }
-  if(!q){ if(box&&!box.hidden) box.hidden=true; return; }
-  if(!box){ var ac=$("acts"); if(!ac) return; box=document.createElement("div"); box.id="roughAsk"; box.className="mx-rough"; box.setAttribute("role","group"); box.setAttribute("aria-label","What do you do?"); ac.insertBefore(box,ac.firstChild); }
-  if(box.getAttribute("data-id")!==String(q.id)){ box.setAttribute("data-id",String(q.id)); box.hidden=false;
-    box.innerHTML='<p class="mx-rough__q">'+esc(q.why==="hit"?q.name+" hit you.":q.name+" is just ahead.")+'</p><div class="mx-rough__b"><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="0">Ride clean</button><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="1">Lean on him</button><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="2">Take him out</button></div>';
-    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ MX.Rough.pick(ui.rc,q.id,+b.getAttribute("data-l")); box.hidden=true; }); }); }
-  else box.hidden=false;
+  if(MX.RoughUI) MX.RoughUI.strip(q,function(id,l){ MX.Rough.pick(ui.rc,id,l); });
 }
 setInterval(function(){ try{ roughStrip(); }catch(e){} },250);
 setInterval(function(){ if(G&&ui.rc&&ui.view==="race"&&!setupShown()&&!document.hidden&&restable()) try{ pipAvoid(); }catch(e){} },125);   /* mxfix1: the cards window keeps off the person's rider */
