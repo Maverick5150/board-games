@@ -62,7 +62,8 @@ function defaultOpts(){
     rstyle:"on",          // on | off: number 19: how he rides tilts his racecraft a little (racecraft.js); no key (a season saved before) = off
     rough:"on",           // number 10: on | clean | off: rough riding, take-outs, gestures and the officials' rulings (rough.js); "clean" = clean fights only; no key = off
     injuries:"on",       // on | off: a rider who falls hard may miss a round or two and comes back a little slow (injury.js); no key = off
-    worst:"off"          // on | off: the very worst, super rare (injury.js); needs injuries on; Off until the stopped-race picture exists
+    worst:"off",          // on | off: the very worst, super rare (injury.js); needs injuries on; Off until the stopped-race picture exists
+    ruts:"on"            // number 20: on | off: the track remembers where every bike went (r3d-ruts.js, view only); a season saved before has no key = off (the old fixed ruts)
   };
 }
 function normalize(o){
@@ -81,6 +82,7 @@ function normalize(o){
   d.rough=d.rough==="off"||d.rough===false?"off":"on";
   d.injuries=d.injuries==="off"||d.injuries===false?"off":"on";
   d.worst=d.worst==="on"||d.worst===true?"on":"off";
+  d.ruts=d.ruts==="off"||d.ruts===false?"off":"on";
   return d;
 }
 

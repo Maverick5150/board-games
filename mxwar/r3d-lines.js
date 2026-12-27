@@ -40,6 +40,9 @@ export function turnsOf(C,Co){
    r.yd = {on, by: whose, sd: the side he goes to (-1 left, 1 right), y: where to (m), blue: 0..2, late ..}; r.yl = how far behind his schedule he lets himself fall for it (m; race3d.js's speed plan): the other one is by in two or three seconds and he stays behind him */
 const FARB=34, YSEP=1.95;
 
+/* (number 20: how a rut of depth d (m) changes the wish for a line: a shallow clean one holds the wheels (a little keener), over ten centimetres it is a chore, and a smooth rider (cn) leaves it sooner) */
+const rutF=(d,cn)=>d<0.10?1+0.35*sstep(0.01,0.05,d)*(0.5+cn):1.35*Math.exp(-(d-0.10)/0.05*(0.6+cn));
+
 /* o = {Co, walk(seat, ms) -> laps + phase | null, ct() ms, key() the race, name(k), len() laps, apart(d)} */
 export function createLines(o){
   const Co=o.Co, API={off:false,noYield:false,yields:0}; let C0=null, T=[];   /* (off, noYield: tests only) */
@@ -143,7 +146,8 @@ export function createLines(o){
     else {
       /* his favourite for this turn; behind a man the other line; in the pack the one nearest to where he is */
       let fv=0, fb=-1; for(let i=0;i<6;i++){ const x=W[i]*(0.25+q(Math.imul(HF^(i*2654435),2654435761)>>>0,11)); if(x>fb){ fb=x; fv=i; } }
-      let s=0; const crowd=n>=3?1:n===2?0.4:0; for(let i=0;i<6;i++){ const kk=KS[i], w=WAY[kk]; let x=W[i]; if(i===fv) x=x*2+0.9; if(kA){ const same=(w[1]>0.3)===inA&&Math.abs(w[1]-WAY[kA][1])<0.45; x*=same?0.30:1.35; }
+      let s=0; const crowd=n>=3?1:n===2?0.4:0, rutAt=o.rutAt, sM=rutAt?Co.wrap(C,K.a+K.len*0.4):0; for(let i=0;i<6;i++){ const kk=KS[i], w=WAY[kk]; let x=W[i]; if(i===fv) x=x*2+0.9;
+        if(rutAt){ const uu=w[1]*am, dp=rutAt(sM,uu>=0?sg*uu*wI:sg*uu*wO); if(dp>0.01) x*=rutF(dp,cn); }   /* (number 20: the dirt he reads: a clean rut is a rail, a deep or chopped one he leaves for fresh dirt, the smooth and cool ones first) */ if(kA){ const same=(w[1]>0.3)===inA&&Math.abs(w[1]-WAY[kA][1])<0.45; x*=same?0.30:1.35; }
         const need=Math.abs(w[0]*am-u0)*(wI+wO)*0.5/(RATE*Math.max(0.3,tA+0.4)); x*=need>1.15?0.12:1; if(crowd) x*=Math.exp(-3.2*crowd*Math.abs((d<0?w[1]:w[0])-u0)); W[i]=x+1e-6; s+=W[i]; }
       let z=e*s, i=0; while(i<5&&(z-=W[i])>0) i++; k=KS[i]; }
     /* laid down: the knots, each no further across than he can ride */
