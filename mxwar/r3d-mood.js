@@ -65,6 +65,8 @@ export function moodOf(look){
     M=Object.assign({name:name,night:false,dusk:false,stadium:false},D);
     M.elDeg=D.el[0]+(D.el[1]-D.el[0])*unit(h,2); M.azDeg=D.az[0]+(D.az[1]-D.az[0])*unit(h,3);
   }
+  /* where the key light stands, for everything that bakes its shade when the track is built (r3d-track.js reads look.sunDir): a stadium's nearest lamp (50 degrees, r3d-key.js), outdoors the sun of the round */
+  { const PI=Math.PI; if(M.stadium) look.sunDir=[-78,Math.tan(50*PI/180)*85.9,36]; else { const e=M.elDeg*PI/180, a=M.azDeg*PI/180; look.sunDir=[-160*Math.cos(a)-90*Math.sin(a),Math.tan(e)*183.6,90*Math.cos(a)-160*Math.sin(a)]; } }
   look.mood=M; look.wet=M.wet; return M;
 }
 export function moodKey(look){ try{ const M=moodOf(look); return "|"+M.name+(M.wet?"w":"")+(M.elDeg|0)+"_"+(M.azDeg|0); }catch(e){ return ""; } }
