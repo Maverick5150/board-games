@@ -41,7 +41,7 @@ import {createFx} from "./r3d-fx.js";
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
-import {createLines} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
+import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
@@ -936,7 +936,7 @@ export function create(host,hooks){
       r.Dp=(r.init||r.rem)?r.D:D; r.D=D;
       r.P=D+Math.max(0,-r.Db);   /* where he is drawn on the start: the front row stands at the start path's first metre while the clock's first 0.95 m pass (the wheel spins) */
       const loc=MX.Course.atD(C,Math.max(0,D),tmpO);
-      const sPrev=r.s; r.onStart=loc.onStart; r.s=loc.onStart?0:loc.s; r.lapN=loc.lap;
+      const sPrev=r.s; r.onStart=loc.onStart; r.s=loc.onStart?0:seamS(C,D,loc.s,false); r.lapN=loc.lap;   /* (the line at the end of lap 1: r3d-lines.js seamS) */
       /* a crash happens where the engine said, on the lap it said */
       if(racing&&r.crashPlan&&!r.crash&&r.crashPlan.D!=null&&dt>0){ const P0=r.crashPlan; if(r.livePlan&&r.livePlan.armed&&r.D>=P0.D-2) fillPlan(r,LIVE.G.tm.r[r.seat]);   /* (brief 98: never before the model has written it) */
         if(r.crashPlan&&!(r.livePlan&&r.livePlan.armed)){ const vq=Math.max(6,r.v||0), room=P0.Dc-r.D, must=!!(r.livePlan&&r.livePlan.h0!=null&&r.livePlan.h0-LIVE.ct<(r.air?90:380)), tight=must||room<=vq*vq/17+1.5; let go=must||r.D>=P0.D;   /* (must: the model puts him down in the next third of a second: a rider the traffic holds up behind his schedule goes down now, where he is, not in a jump to the model's point) */
