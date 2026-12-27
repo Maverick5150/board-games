@@ -399,6 +399,13 @@ export function bikeMat(P,b,t,m){
   m[0]=1-2*(yy*yy+z*z); m[1]=2*(x*yy+w*z); m[2]=2*(x*z-w*yy); m[3]=0; m[4]=2*(x*yy-w*z); m[5]=1-2*(x*x+z*z); m[6]=2*(yy*z+w*x); m[7]=0; m[8]=2*(x*z+w*yy); m[9]=2*(yy*z-w*x); m[10]=1-2*(x*x+yy*yy); m[11]=0; m[12]=px; m[13]=yB; m[14]=pz; m[15]=1; { const d=bikeOut(W,m); if(d>0){ m[13]+=d; } }
   _pb.gy=gy; _pb.th=th; _pb.roll=roll; return m; }
 export const bikeAtNow=_pb;   /* (of the last bikeMat: the dirt's height under it, the track's heading there, its whole roll) */
+/* (2026-12-27) HE LOOKS as he lies there: his head comes a little off the dirt (its top turned up to 17 degrees) and he looks round once, to one side and the other, then lays it down again before he gets up (only a lie of 0.8 s or more; none while he stirs) */
+function look(P,t,t0,t1,J){ const a=t0+0.3, b=Math.min(t1-0.2,a+1.8); if(b-a<0.5) return; const s=sst(a,a+0.4,t)*(1-sst(b-0.45,b,t)); if(s<=0) return;
+  const x=J[14], y=J[15], z=J[16], w=J[17], ux=2*(x*y-w*z), uy=1-2*(x*x+z*z), uz=2*(y*z+w*x), hl=Math.hypot(ux,uz); if(hl<1e-3) return;
+  const th=Math.min(0.30*s,Math.atan2(hl,uy)), sn=Math.sin(th/2)/hl, rx=-uz*sn, rz=ux*sn, rw=Math.cos(th/2);   /* (the turn that takes the top of his head towards the sky: lying on his back he lifts his chin to his chest, on his front he lifts his face, on his side he lifts his ear) */
+  const qx=rw*x+rx*w-rz*y, qy=rw*y+rz*x-rx*z, qz=rw*z+rx*y+rz*w, qw=rw*w-rx*x-rz*z;   /* (r * q: r turns him in the world) */
+  const be=0.42*s*Math.sin(2*PI*(t-a)/(b-a))*(P.kh<0.5?1:-1), sy=Math.sin(be/2), cy=Math.cos(be/2);   /* (then about his own neck: to one side and the other) */
+  J[14]=qx*cy-qz*sy; J[15]=qy*cy+qw*sy; J[16]=qz*cy+qx*sy; J[17]=qw*cy-qy*sy; }
 /* sample the sequence at t. Returns a reused object {b: bikeState, r: the rider {mode "fall"|"lie"|"rise"|"walk"|"lift"|"stand"|"kick"|"ride", dd, lat (his place in the fall's frame), hy (his hips over the dirt)}, J: his drawn joints in the world (not in "kick" and "ride")}; m = the bike's matrix, filled */
 export function sample(P,L,t,m){
   const b=bikeState(P,L,t,_s.b), r=_s.r, out=L.end>=1e8, J=_s.J, W=P.world||(P.world=IDW); r.mode="fall"; r.ksw=0; r.ks=0; r.kf=0; r.kh=0; r.kb=0; r.kfoot=0; r.kseat=0; r.kleft=0; r.kgl=0; r.kbl=0; r.kn=0;
@@ -408,7 +415,7 @@ export function sample(P,L,t,m){
   if(r.mode==="kick"){ const st=sst(0,0.35,r.ksw), xL=0.02-0.12*st, zL=-0.62+0.38*st; r.kgy=W.gy?W.gy(m[12]+m[0]*xL+m[8]*zL,m[14]+m[2]*xL+m[10]*zL):null; }   /* (the dirt under his LEFT boot, which stands beside the bike: r3d-rider-pose.js poseKick plants it there) */
   if(r.mode==="kick"||r.mode==="ride"){ r.dd=b.dd; r.lat=b.lat; r.hy=1; return _s; }
   if(t<=P.rest||!P.ready){ simAt(P.S,t,_Jf); W.map(_Jf[0],_Jf[2],_o); mapJ(_Jf,_o,_Jf[0],_Jf[2],P.gnd(_Jf[0],_Jf[2]),J); if(sp>0) for(let k=0;k<10;k++) J[P3J[k]+1]-=sp; if(W.gy){ bodyOut(J,W.gy); keepAbove(J,W.gy); } r.dd=_Jf[0]; r.lat=_Jf[2]; r.hy=J[1]-_o.py; return _s; }
-  if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); if(!out&&L.t1-P.rest>2.4){ /* (a longer lie: he stirs, gets an elbow under him, sinks back once: 2026-12-26) */ const u=(t-P.rest-0.7)/Math.min(1.9,L.t1-P.rest-1.0); if(u>0&&u<1) riseAt(P,Math.pow(Math.sin(PI*u),2)*0.5*P.G.uA,J,t); } }
+  if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); let st=false; if(!out&&L.t1-P.rest>2.4){ /* (a longer lie: he stirs, gets an elbow under him, sinks back once: 2026-12-26) */ const u=(t-P.rest-0.7)/Math.min(1.9,L.t1-P.rest-1.0); if(u>0&&u<1){ riseAt(P,Math.pow(Math.sin(PI*u),2)*0.5*P.G.uA,J,t); st=true; } } if(!st) look(P,t,P.rest,L.t1,J); }
   else if(t<L.t2){ r.mode="rise"; riseAt(P,(t-L.t1)/(L.t2-L.t1),J,t); }
   else { if(!P.W||P.Wk!==P._lk) plan2(P,L,out); if(t<L.t3){ r.mode="walk"; walkAt(P,t,J,false); } else if(out){ r.mode="stand"; walkAt(P,t,J,true); } else { r.mode="lift"; liftAt(P,t,m,J); } }
   keepAbove(J,W.gy);   /* (nothing of him in the dirt: r3d-getup.js) */
