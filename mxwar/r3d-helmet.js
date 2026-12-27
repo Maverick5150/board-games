@@ -22,7 +22,7 @@ function shellBase(th,ph){
   const c=Math.cos(th), s=Math.sin(th), cp=Math.cos(ph), sp=Math.sin(ph);
   let rf=Math.pow(Math.max(c,0),0.85); if(th<0) rf+=(1-rf)*0.30*sstp(0,-0.9,th);   /* a boxy section and a wide lower rim */
   const cx=sgn(cp)*Math.pow(Math.abs(cp),0.85), cz=sgn(sp)*Math.pow(Math.abs(sp),0.85);
-  let x=(cp>0?0.150:0.172)*rf*cx, z=0.126*rf*cz, y=(s>0?0.132:0.145)*s;
+  let x=(cp>0?0.150:0.135)*rf*cx, z=0.126*rf*cz, y=(s>0?0.132:0.145)*s;
   /* the face of a crown that is long, not round: the top flattens toward the back */
   if(s>0) y*=1-0.05*sstp(0,-0.9,cp)*s;
   return [x,y,z];
@@ -35,7 +35,7 @@ function shellMods(b){
   x-=0.042*pm;
   /* the raised spine from the brow back over the crown, the tail kicked up and out at the back with the slots under it */
   const sp=gau(z,0,0.024)*sstp(-0.150,-0.05,x)*sstp(0.12,0.06,x)*sstp(0.02,0.07,y)*0.0075; y+=sp;
-  const tb=sstp(-0.10,-0.15,x)*gau(y,-0.065,0.034);
+  const tb=sstp(-0.08,-0.125,x)*gau(y,-0.065,0.034);
   x-=0.030*tb; y+=0.011*tb*sstp(-0.06,-0.04,y);
   /* the temple: the shell steps in a little under the visor's wings, the side crease runs from the screw back and down */
   const cr=gau(y-(-0.22*(x-0.03)),0.06,0.016)*sstp(-0.13,0.02,x)*sstp(0.12,0.03,x)*sstp(0.06,0.11,az); z*=1-0.011*cr;
@@ -46,23 +46,23 @@ function shellMods(b){
 function shellPoint(th,ph){ return shellMods(shellBase(th,ph)).p; }
 
 /* ---- the chin bar: u across (0 = the left ear, 1 = the right ear), v from the top edge down and under ---- */
-const CHX=[0.0,0.252], CHZ=0.108;
-function chinPlan(s){ const a=Math.abs(s); return [CHX[0]+(CHX[1]-CHX[0])*(1-Math.pow(a,1.3)), CHZ*s]; }
+const CHX=[-0.005,0.205], CHZ=0.128;
+function chinPlan(s){ const a=Math.abs(s); return [CHX[0]+(CHX[1]-CHX[0])*(1-Math.pow(a,2.8)), CHZ*s]; }
 function chinK(v){ const K=[[0,0.86],[0.12,0.92],[0.30,0.98],[0.52,1.0],[0.74,0.94],[0.90,0.78],[1,0.50]]; for(let i=1;i<K.length;i++) if(v<=K[i][0]){ const a=K[i-1], b=K[i], t=(v-a[0])/(b[0]-a[0]); return mix(a[1],b[1],t*t*(3-2*t)); } return K[K.length-1][1]; }
 function chinPoint(u,v){
-  const s=clamp(2*u-1,-1,1), a=Math.abs(s), pl=chinPlan(s), k=chinK(v), ytop=-0.062+0.050*Math.pow(a,1.6), ybot=-0.160+0.076*Math.pow(a,1.6);
+  const s=clamp(2*u-1,-1,1), a=Math.abs(s), pl=chinPlan(s), k=chinK(v), ytop=-0.040+0.032*Math.pow(a,1.6), ybot=-0.125+0.041*Math.pow(a,1.6);
   const y=ytop+(ybot-ytop)*Math.pow(v,0.92);   /* (the plan shrinks toward the ears' line going down and under: a similar curve, so the pointed middle never folds over itself) */
   return [pl[0]*k,y,pl[1]*k];
 }
 
 /* ---- the visor: u from the root (on the brow) to the front edge, v across (-1 .. 1, the wings at the ends) ---- */
-function visorRoot(v){ const ph=v*1.22, th=0.42; return shellPoint(th,ph); }
-function visorTip(v){ const a=Math.abs(v); return [0.276-0.20*Math.pow(a,2.3), 0.082-0.062*Math.pow(a,2.6)-0.008*a, 0.130*v*(1+0.02*a)]; }
+function visorRoot(v){ const ph=v*1.22, th=0.68-0.34*Math.pow(Math.abs(v),1.6); return shellPoint(th,ph); }
+function visorTip(v){ const a=Math.abs(v); return [0.250-0.16*Math.pow(a,2.3), 0.108-0.062*Math.pow(a,2.2), 0.118*v*(1+0.02*a)]; }
 function visorPoint(u,v,top){
   const r=visorRoot(v), t=visorTip(v), a=Math.abs(v);
-  const lift=0.014*(1-a*a)*(1-a*a);
+  const lift=0.004*(1-a*a)*(1-a*a);
   let x=mix(r[0],t[0],u), y=mix(r[1]+lift,t[1],u), z=mix(r[2],t[2],u);
-  y+=0.012*Math.sin(Math.PI*Math.min(1,u*1.0))*(1-0.55*a*a);                  /* the arch */
+  y+=0.006*Math.sin(Math.PI*Math.min(1,u*1.0))*(1-0.55*a*a);                  /* the arch */
   const rib=(0.0075*gau(a,0.30,0.040)+0.0060*gau(a,0.62,0.040)+0.0090*(1-sstp(0.20,0.34,a)))*sstp(0.10,0.40,u);   /* the raised middle and two ribs */
   y+=top?rib:0;
   y-=(top?0:0.0075);
@@ -71,8 +71,8 @@ function visorPoint(u,v,top){
 
 /* ---- the goggles ---- */
 const GY=0.008;     /* the lens's centre, from HC (0.750 absolute) */
-const LX=0.148;     /* the lens's front at the centre */
-function lensX(z){ return LX-1.55*z*z; }
+const LX=0.152;     /* the lens's front at the centre */
+function lensX(z){ return LX-5.5*z*z; }
 function lensY(z,v,sh){ const bot=GY-sh+0.019*gau(z,0,0.022)*(sh>0.04?1:0.5), top=GY+sh+0.001; return mix(bot,top,v); }
 
 export function addModernHelmet(g,T,K){
@@ -104,7 +104,7 @@ export function addModernHelmet(g,T,K){
   const OUT=p=>[p[0]+0.0,p[1]-0.01,p[2]];
 
   /* ---- THE SHELL ---- */
-  { const nlon=gridN(36,24,14), nlat=gridN(14,9,6);
+  { const nlon=gridN(36,24,12), nlat=gridN(14,9,6);
     const fn=(u,v)=>{ const ph=(u-0.5)*Math.PI*2, a=Math.abs(ph), thm=Math.asin(RIM(a)/0.145), th=mix(thm,Math.PI/2,v); return shellPoint(th,ph); };
     const col=(u,v)=>{ const ph=(u-0.5)*Math.PI*2, a=Math.abs(ph), thm=Math.asin(RIM(a)/0.145), th=mix(thm,Math.PI/2,v), m=shellMods(shellBase(th,ph));
       const d=m.dark; return [mix(1,DK[0],d),mix(1,DK[1],d),mix(1,DK[2],d)]; };
@@ -125,12 +125,12 @@ export function addModernHelmet(g,T,K){
     if(full) patch(nv,1,(u,v)=>{ const p=visorPoint(1,u*2-1,v>0.5), q=visorPoint(1,u*2-1,false); return [mix(q[0],p[0],v)+0.003*(1-Math.abs(v-0.5)*2),mix(q[1],p[1],v),mix(q[2],p[2],v)]; },{part:PART.TRIM,col:[0.045,0.045,0.05],slot:2,hint:p=>[p[0]-0.12,0,p[2]*0.4]});
   }
   /* the visor's screws (a round silver head above the ear) */
-  if(full) for(let sd=-1;sd<=1;sd+=2){ const c=shellPoint(0.38,sd*1.32), q=[c[0]-0.004,c[1]+0.008,c[2]+sd*0.006]; blob(q,[0.0105,0.0105,0.0055],hi?8:6,hi?4:3,{part:PART.GEAR,col:[0.55,0.56,0.58],slot:2}); }
+  if(full) for(let sd=-1;sd<=1;sd+=2){ const c=visorPoint(0.5,sd*0.9,true), q=[c[0],c[1]+0.002,c[2]]; blob(q,[0.011,0.0035,0.011],hi?8:6,hi?4:3,{part:PART.GEAR,col:[0.55,0.56,0.58],slot:2}); }
 
   /* ---- THE GOGGLES ---- */
   if(!full){ const SW=0.085, SH=0.040; patch(8,1,(u,v)=>{ const w=1-0.16*Math.pow(Math.abs(2*v-1),5), z=SW*(2*u-1)*w, y=lensY(z,v,SH); return [lensX(z)+0.003,y,z]; },{part:PART.LENS,col:[0.02,0.02,0.025],slot:2,hint:[1,0,0]}); }   /* (the far pack: the lens alone, a coloured flash at 15 m) */
   if(full){
-    const SW=0.085, SH=0.040, FW=0.0075, FH=0.0072, N=hi?36:24;
+    const SW=0.085, SH=0.040, FW=0.005, FH=0.005, N=hi?36:24;
     /* the outline of the lens (a rounded rectangle with the nose cut), traced by u 0..1 round the loop; sw, sh half width and half height, dx how far in front of / behind the lens's face */
     const loop=(sw,sh,dx,u)=>{ const a=u*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a), e=2/5;
       const z=sw*sgn(ca)*Math.pow(Math.abs(ca),e); let y=GY+sh*sgn(sa)*Math.pow(Math.abs(sa),e); if(sa<0) y+=(sh*0.50)*gau(z,0,0.024)*(-sa);
@@ -161,7 +161,7 @@ export function addModernHelmet(g,T,K){
   }
   /* the rear slots, the crown's vents and the tail's lip are painted (r3d-rider-apparel.js), a small spoiler lip at the back keeps the tail's edge */
   /* the kicked-up tail (spoiler) at the back: a thin plate leaving the shell above the two slots, its edge lifted */
-  { const lipTop=(u,v)=>{ const z=(2*u-1)*(0.060-0.014*v), x=-0.150-0.052*v+0.010*(1-Math.abs(2*u-1)*Math.abs(2*u-1))*v, y=-0.034+0.024*v*v+0.004*v-0.004*(2*u-1)*(2*u-1)*v; return [x,y,z]; };
+  { const lipTop=(u,v)=>{ const z=(2*u-1)*(0.060-0.014*v), x=-0.115-0.045*v+0.010*(1-Math.abs(2*u-1)*Math.abs(2*u-1))*v, y=-0.034+0.024*v*v+0.004*v-0.004*(2*u-1)*(2*u-1)*v; return [x,y,z]; };
     patch(hi?10:6,hi?2:1,lipTop,{part:PART.SHELL,hint:[0,1,-0.2],mud:0.1});
-    if(full) patch(hi?10:6,1,(u,v)=>{ const q=lipTop(u,v); return [q[0],q[1]-0.0045,q[2]]; },{part:PART.SHELL,hint:[0,-1,0.2],col:[0.03,0.03,0.035]}); }
+  }
 }

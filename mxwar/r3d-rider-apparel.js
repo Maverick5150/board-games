@@ -99,8 +99,8 @@ const AP_FS_COLOR=`
     c=mix(c,vc,dk); apGl=0.95; apGp=120.0; }
    else if(part<7.6){
     float chv=smoothstep(-fq,fq,(lx-0.150)-1.10*lz);
-    c=HA; if(bd==0||bd==2) c=mix(c,HB,chv); else if(bd==1) c=mix(c,HB,smoothstep(-fq,fq,0.034-lz)); else c=mix(c,HB,smoothstep(-fq,fq,lx-0.240));
-    c=mix(c,HC,apBand(lz,0.013,0.021,fq)*step(0.5,float(ac&1))+apBand(lx,0.262,0.270,fq)*step(0.5,float(ac>>1)));
+    c=HA; if(bd==0||bd==2) c=mix(c,HB,chv); else if(bd==1) c=mix(c,HB,smoothstep(-fq,fq,0.034-lz)); else c=mix(c,HB,smoothstep(-fq,fq,lx-0.185));
+    c=mix(c,HC,apBand(lz,0.013,0.021,fq)*step(0.5,float(ac&1))+apBand(lx,0.190,0.197,fq)*step(0.5,float(ac>>1)));
     c*=1.0-0.45*(apBand(lz,0.0285,0.0315,fq)+apBand(lz,0.0605,0.0635,fq));   /* the two ribs' edges */
     c=mix(c,vc,dk); apGl=0.35; apGp=44.0; }
    else if(part<8.6){
@@ -125,14 +125,16 @@ const AP_FS_COLOR=`
     #endif
     float lk=max(dot(rv,Lk),0.0);
     float hh=fract(vApI.w*0.6180339+0.07*float((sty>>5)&3)); int pal=int(mod(floor(hh*6.0),6.0)); float r1=fract(vApI.w*7.13+0.11), r2=fract(vApI.w*3.71+0.37);
-    float t=0.5+0.46*u+0.20*rw.x+0.16*rw.z+0.10*(r1-0.5); vec3 mc=apPal(pal,t);
-    float st=0.5+0.5*sin(u*(9.0+4.0*r2)+rw.x*9.0+rw.z*6.0+r1*6.0), st2=0.5+0.5*sin(u*29.0+rw.z*14.0+r2*5.0), streak=0.50+0.50*st*(0.65+0.35*st2);
-    float lum=0.46*streak*(0.62+0.50*gv), hl=pow(lk,22.0)*2.8+pow(lk,5.0)*0.35, sky=max(rw.y,0.0)*0.30, edge=1.0-0.55*smoothstep(0.80,1.0,abs(u));
-    apMr=(mc*(lum+sky)*edge+hl*(vec3(0.55)+0.45*mc))*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gv)));   /* (the nose cut stays dark) */
+    float q=0.5+0.5*u+0.30*rw.x+0.18*rw.z+0.10*(r1-0.5), qb=q*5.0+r2*3.0, bi=floor(qb), bf=fract(qb);   /* hard bands: unequal, near-black between, one blazing */
+    float h1=fract(sin(bi*12.9898+vApI.w*78.233)*43758.5453), h2=fract(h1*7.31+0.37); vec3 mc=apPal(pal,h1);
+    float wd=0.55+0.45*h2, body=smoothstep(0.0,0.05,bf)*(1.0-smoothstep(wd-0.05,wd,bf));
+    float blaze=step(0.78,h1)+0.0; float lum=body*(0.62+0.5*h2+1.7*blaze)*(0.70+0.40*gv)+0.03;
+    float hl=pow(lk,22.0)*2.2+pow(lk,5.0)*0.30, sky=max(rw.y,0.0)*0.10, edge=1.0-0.45*smoothstep(0.85,1.0,abs(u));
+    apMr=(mc*(lum+sky)*edge+hl*mc*1.1)*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gv)));   /* (the nose cut stays dark) */
     c=vec3(0.006,0.0065,0.008); apGl=1.1; apGp=90.0; apRm=0.12; }
    else if(part<10.6){
     c=HA; c=mix(c,HB,smoothstep(-fq,fq,lz-0.040)*smoothstep(-0.050,-0.058,ly)); c=mix(c,HC,smoothstep(-0.140,-0.146,ly));
-    float cvv=smoothstep(-fq,fq,min(0.0195-abs(lz),min(-0.082-ly,ly+0.118)))*step(0.15,lx), svv=smoothstep(-fq,fq,min(0.0175-abs(lz-0.056),min(-0.092-ly+(lz-0.056)*0.8,ly+0.132-(lz-0.056)*0.6)))*step(0.10,lx);   /* the middle vent and one big slanted vent each side */
+    float cvv=smoothstep(-fq,fq,min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)))*step(0.15,lx), svv=smoothstep(-fq,fq,min(0.0175-abs(lz-0.056),min(-0.056-ly+(lz-0.056)*0.8,ly+0.104-(lz-0.056)*0.6)))*step(0.10,lx);   /* the middle vent and one big slanted vent each side */
     float vm=cvv+svv; if(vm>0.0){ vec2 hc=vec2(lz*1000.0,ly*1000.0); float dt=0.5+0.5*sin(hc.x*2.3+hc.y*0.0)*sin(hc.y*2.6+hc.x*1.3); c=mix(c,vec3(0.012)+vec3(0.06)*dt,clamp(vm,0.0,1.0)); }
     c=mix(c,vc,dk); apGl=0.45; apGp=60.0; }
    else { c=mix(HB,HC,0.20)*0.95; c=mix(c,vc,dk); apGl=0.35; apGp=40.0; }
