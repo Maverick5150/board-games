@@ -200,6 +200,7 @@
     Q + ".mk-n{min-width:1.45em;height:1.3em;padding:0 .22em;border-radius:.65em;right:calc(var(--cs) * -.1);bottom:calc(var(--cs) * -.1);font-size:max(2rem,calc(var(--cs) * .42));font-weight:800}",
     Q + ".mk-store .mk-n{min-width:1.6em;height:1.35em;border-radius:.675em;font-size:max(2.2rem,calc(var(--cs) * .46))}",
     Q + ".mk-plate{font-size:max(1.5rem,calc(var(--cs) * .22))}",
+    Q + ".mk-plate{left:50%;right:auto;transform:translateX(-50%);box-sizing:border-box;width:max-content;min-width:calc(var(--cs) * 1.1);max-width:calc(var(--cs) * 2.2);padding:0 calc(var(--cs) * .12)}",   /* (as wide as the name, a little over the store's edges if it must: the round ends cut the dot and the last letter of "Natalia") */
     Q + ".mk-hand{width:max(calc(var(--cs) * .62),1.75em);height:max(calc(var(--cs) * .62),1.75em);font-size:max(2rem,calc(var(--cs) * .42));font-weight:800}",
     Q + ".mk-stat{margin:0;font:var(--fw-ui-strong) var(--fs-md)/1.3 var(--font-ui);color:var(--text-1)}",
     Q + ".mk-say{display:flex;align-items:center;gap:.5rem;margin:0;min-height:1.6rem;font:italic 400 var(--fs-md)/1.3 var(--font-display);color:var(--text-2)}",
