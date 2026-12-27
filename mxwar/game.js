@@ -410,6 +410,7 @@ function drawSeasonCard(){
     '<span class="mx-scard__go">'+icon("chevron")+"Change year</span>"+
     '<span class="mx-scard__m">'+esc(plural(si.rounds,"round")+" · "+si.riders+" real riders")+"</span>";
   c.setAttribute("aria-label","Season "+si.year+" "+LONG[si.series]+". Change the year");
+  if(MX.TrackPick&&MX.TrackPick.ready) MX.TrackPick.ready().then(function(ix){ var q=ix&&MX.TrackPick.info(cfg.sid,0); if(q&&c.isConnected&&!c.__ph) { c.style.backgroundImage="linear-gradient(90deg,rgba(8,10,21,.94) 0,rgba(8,10,21,.72) 55%,rgba(8,10,21,.35) 100%),url("+q.small+")"; c.style.backgroundSize="cover"; c.style.backgroundPosition="center"; } },function(){});   /* (the second look: the card shows a photograph of the opening round's track) */
   $("seasonDesc").innerHTML="<b>A night"+(si.series==="mx"?" outdoors":" in the stadium")+":</b> "+esc(progWords(F))+". "+esc(pointsWords(F));
   loadSeason(si.id).then(function(){ if(cfg.sid===si.id){ refreshBikeSelects(); drawRiders(); drawLength(); } },function(){});
   drawOne();
