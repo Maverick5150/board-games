@@ -33,7 +33,7 @@ const GPU_RULES=[
   [/Intel.*(?:HD Graphics (?:[2-5]\d\d\d|4[0-1]\d|50[0-5])(?!\d)|GMA|Q\d\d)/i,0,"intel-old"],
   [/Mali-G(?:52|57|68|71|72|76)(?!\d)|Adreno \(TM\) 6[0-3]\d(?!\d)|Adreno 6[0-3]\d(?!\d)/i,1,"mobile-mid"],
   [/Apple M\d|GeForce (?:GTX|RTX)|NVIDIA|Radeon (?:RX|Pro|VII)|Arc\(TM\)|Arc A\d|Quadro|RTX/i,3,"discrete"],
-  [/Immortalis|Mali-G(?:77|78|310|510|610|615|620|710|715|720)(?!\d)|Adreno \(TM\) (?:6[4-9]|[7-9])\d(?!\d)|Adreno (?:6[4-9]|[7-9])\d(?!\d)|Xclipse/i,2,"mobile-high"],
+  [/Immortalis|Mali-G(?:77|78|310|510|610|615|620|710|715|720)(?!\d)|Adreno \(TM\) (?:6[4-9]|[7-9]\d)\d(?!\d)|Adreno (?:6[4-9]|[7-9]\d)\d(?!\d)|Xclipse/i,2,"mobile-high"],
   [/Iris Xe|Iris\(R\) Xe|Radeon.*Graphics|Intel.*(?:UHD|Iris|HD Graphics)/i,1,"integrated"],
   [/Apple/i,2,"apple"]
 ];
