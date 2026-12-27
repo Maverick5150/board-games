@@ -82,7 +82,7 @@ S.addSfx("mxFire",function(t,out,C,nb){ flame(C,nb,t,out,0.62,1.35,1500); },{pri
 S.addSfx("mxFireS",function(t,out,C,nb){ flame(C,nb,t,out,0.30,0.38,1100); },{pri:3});
 
 /* ---------- S2: Sound.show ---------- */
-var BUDGET=(function(){ try{ var m=g.navigator&&g.navigator.deviceMemory; return m&&m<=1?14e6:28e6; }catch(e){ return 28e6; } })(), RACE_SET=["whooshIn","whooshOut","checkered","war"], SHOW_SET=["open","theme","hit","outro","whooshIn","whooshOut"];
+var BUDGET=(function(){ try{ var m=g.navigator&&g.navigator.deviceMemory, ua=(g.navigator&&g.navigator.userAgent)||""; return (m&&m<=1)||/AFT[A-Z0-9]*[ ;)]|Fire ?TV/i.test(ua)?14e6:28e6; }catch(e){ return 28e6; } })()   /* (2026-12-27: a Fire TV Stick has 2 GB for everything: the TV decodes half as much sound ahead of time, as a 1 GB device does) */, RACE_SET=["whooshIn","whooshOut","checkered","war"], SHOW_SET=["open","theme","hit","outro","whooshIn","whooshOut"];
 var WHOOSH_SFX=0.307;  // a package whoosh in a live replay rides the effects bus at the synthesized pair's level (-22 LUFS momentary)
 var P={id:null,man:null,ready:null,files:{},bytes:0,pend:0,peak:0,delay:null,stakes:1,rot:null,lastBar:{},drawn:{},titleDone:false,gen:0,synth:false,blocked:null};
 var BED=null, GRID=null, LIVE=[], STREAMS=[];   // LIVE: every source scheduled on a decoded cue, with its scheduled end

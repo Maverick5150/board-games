@@ -205,7 +205,7 @@
         if (failed) return; failed = true; ready = false; mark(false); if (waitR) { waitR.no(why); waitR = null; }
         var name = c ? c.name : "The"; tx({ k: "show", v: 0 }); if (c && !c.dead && why !== "sleep") { cool(why === "slow" ? 30000 : 10000); tx({ k: "slow", why: why }); } else if (c && !c.dead) cool(3000);
         try { if (seen && v.videoWidth) { fr.width = Math.min(1280, v.videoWidth); fr.height = Math.round(fr.width * v.videoHeight / v.videoWidth); fr.getContext("2d").drawImage(v, 0, 0, fr.width, fr.height); fr.style.display = "block"; } } catch (e) { }
-        stopEngine(); v.style.display = "none"; clearInterval(iv); iv = 0; on = false;
+        stopEngine(); v.style.display = "none"; clearInterval(iv); iv = 0; on = false; try { v.srcObject = null; } catch (e) { }   /* (2026-12-27: the film's decoder and its buffers are given back at once; again() / stream() ties the next one) */
         try { if (hooks.lost) hooks.lost(why, name); } catch (e) { warn("lost", e); }
       }
       function stopEngine() { I = null; try { if (GL.MXWar && GL.MXWar.Engine) GL.MXWar.Engine.stop(); } catch (e) { } }
@@ -231,8 +231,8 @@
         remote: true, get lost() { return failed; }, get name() { return c ? c.name : ""; }, stream: stream, fail: fail, video: v,
         gone: function (why) { if (c) c.view = null; fail(why === "off" || why === "bump" ? why : "gone"); c = null; },
         /* (raceView: the view is used again after a failure) */
-        again: function () { failed = false; ready = false; seen = false; hist.length = 0; sizeK = ""; prepK = ""; fr.style.display = "none"; return bind(); },
-        thaw: function () { fr.style.display = "none"; },
+        again: function () { failed = false; ready = false; seen = false; hist.length = 0; sizeK = ""; prepK = ""; fr.style.display = "none"; fr.width = fr.height = 1; return bind(); },
+        thaw: function () { fr.style.display = "none"; fr.width = fr.height = 1; },   /* (the frozen last picture: up to 1280 x 720 x 4 bytes, let go) */
         prepareWorld: function (o) { var k = JSON.stringify(plain(o)); if (k !== prepK) { prepK = k; tx({ k: "prep", o: plain(o) }); } return null; }, worldReady: function () { return false; },
         setRace: function (o) { epoch++; ready = false; model = copy = null; clock = null; fly = null; flyDone = null; falls = []; kicks = []; I = null; if (!iv) iv = setInterval(tick, 100); size(true); tx({ k: "race", e: epoch, o: plain(o), s: seasonOf(o), fx: document.documentElement.getAttribute("data-effects") || "" }); },
         setModel: function (rc, o) { model = rc || null; clock = o && o.clock || null; copy = model ? plain(model) : null; tx({ k: "model", e: epoch, rc: copy }); return !!model; },

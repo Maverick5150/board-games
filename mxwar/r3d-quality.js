@@ -608,7 +608,7 @@ export function createQuality(env){
     pollFence(); applyPending();
     return false;
   };
-  Q.save=function(){ if(source==="url") return; writeStore({gpu:gpu0.string,tier:tierId,rung:ladder.k,src:source,t:Date.now()}); };
+  Q.save=function(){ if(source==="url"||source==="guard") return;   /* (guard: r3d-guard.js stepped down for this visit only) */ writeStore({gpu:gpu0.string,tier:tierId,rung:ladder.k,src:source,t:Date.now()}); };
 
   /* ---- choosing a tier by hand / by the system ---- */
   /* Q.set(name, src) -> {id, changed, buildChanged}: the run-time flags change at once, the build flags (crowd, textures, particle count ...) with the next race (or at once when the view rebuilds) */
@@ -623,7 +623,7 @@ export function createQuality(env){
     if(env.shadowsOn()!==(live.shadows&&!LOcur)) env.setShadows(live.shadows&&!LOcur);
     if(lastW) Q.resize(lastW,lastH,env.W(),env.H(),LOcur);
     if(lastW&&!Q.fixed) applyPR(pr);
-    if(source!=="url") Q.save();
+    if(source!=="url"&&source!=="guard") Q.save();
     emit("tier",{id:id,source:source});
     return {id:id,changed:changed,buildChanged:buildChanged};
   };

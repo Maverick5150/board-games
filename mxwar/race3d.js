@@ -36,6 +36,8 @@ import {isTV,motionMode,createQuality} from "./r3d-quality.js";
 import {createLook} from "./r3d-look.js";
 import {setRutsWanted,setRutsGL} from "./r3d-track.js";   /* number 20: ruts that remember where every bike went (r3d-ruts.js) */
 import {moodKey} from "./r3d-mood.js";   /* light and air team: the day (hour, weather) of a round makes its world new */
+import * as MEM from "./r3d-mem.js";
+import {createGuard} from "./r3d-guard.js";   /* 2026-12-27: frames > 60 ms for 5 s, or the heap near its limit: FIRE TV LITE for this visit, quietly */   /* 2026-12-27: everything a view made is given back (disposeTree, V.dispose) */
 import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
 import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,looseAt,NB,setRed as atlasRed} from "./r3d-riders.js";
 import {BIKE,kickCode,gripAt} from "./r3d-bike.js";
@@ -70,6 +72,7 @@ export function create(host,hooks){
   /* ---------------- renderer, look, quality ---------------- */
   // [hook:perf]
   const QUAL=createQuality({host:host,lo:LO,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,W:()=>W,H:()=>H,resized:(w,h,p)=>LOOK.resize(w,h,p),redraw:()=>{ if(C&&!V.lost) LOOK.render(scene,cam); }});   /* the renderer, the tier (GPU class + probe + ?quality=), anisotropy, the adaptive ladder (r3d-quality.js) */
+  const GUARD=createGuard({tier:()=>QUAL.tierName,step:n=>{ QUAL.set(n,"guard"); QUAL.pendingBuild=true; },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
   const renderer=QUAL.renderer; setRutsGL(renderer);
   /* THE FRAME CAP: a 30 fps target (FIRE TV always; BALANCED on a TV) draws every second vsync (an even 33 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time: a Fire TV Stick throttles when it
      runs hot). Done by shadowing requestAnimationFrame inside this view: the loop (tick, start) calls this one; QUAL.skipFrame(t) says "not this time" and the request is simply renewed. 60 fps targets, tests (fixed ratio) and the harness are untouched. */
@@ -94,7 +97,7 @@ export function create(host,hooks){
   // [/hook:harness]
   Object.defineProperty(V,"world",{get:()=>world,enumerable:false});   /* (tests: V.world.crew.people, V.world.props) */
   Object.defineProperty(V,"prFixed",{get:()=>QUAL.fixed,set:v=>{ QUAL.fixed=!!v; },enumerable:true});   /* (tests freeze the pixel-ratio ladder with V.prFixed = true; V.fixPR(p) does it too) */
-  cv.addEventListener("webglcontextlost",e=>{ if(V.disposed) return; e.preventDefault(); V.lost=true; V.stop(); if(hooks.lost) hooks.lost(); },false);
+  cv.addEventListener("webglcontextlost",e=>{ if(V.disposed) return; e.preventDefault(); V.lost=true; V.stop(); GUARD.lostContext(); if(hooks.lost) hooks.lost(); },false);   /* (the owner makes the view again at FIRE TV LITE: game.js lost3D, the Party TV make()) */
   const cam=new THREE.PerspectiveCamera(50,1,0.5,4200);
   let W=0,H=0;
   /* ---------------- state ---------------- */
@@ -204,6 +207,7 @@ export function create(host,hooks){
     const key=pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(LO?"lo":"hi")+"|"+(o.lapT>0?Math.round(o.lapT):"")+"|"+QUAL.buildKey(LO)+rutKey(o);   /* what makes a world new: the layout, its look, Reduce effects, the round's lap time, the quality tier's build flags */
     // [/hook:perf]
     if(key!==worldKey){
+      letGo();   /* (the old riders, particles and gate are let go before the new world is built) */
       if(world){ disposeTree(world.root); scene.remove(world.root); }
       C=courseOf(pick.layout,o.lapT); look=pick.look; worldKey=key;
       /* the round's real average lap (the timing research), when it differs: the speeds tuned to it, within believable bounds */
@@ -420,10 +424,8 @@ export function create(host,hooks){
   function flagT(k){ return texFlags[k]||(texFlags[k]=flagTex(k)); }
   /* free a world or a rider set: geometries, materials and every texture they hold (normal and glow maps, shader uniforms too: a new
      layout each round must not leave the old one's textures on the GPU) */
-  function disposeTree(o){ o.traverse(m=>{ if(m.isInstancedMesh) m.dispose(); if(m.geometry) m.geometry.dispose(); if(m.material){ const ms=Array.isArray(m.material)?m.material:[m.material]; ms.forEach(x=>{
-    if(!x.userData||!x.userData.keepMaps) ["map","normalMap","emissiveMap","alphaMap"].forEach(k=>{ if(x[k]) x[k].dispose(); });
-    if(x.uniforms) Object.values(x.uniforms).forEach(u=>{ if(u&&u.value&&u.value.isTexture) u.value.dispose(); });
-    x.dispose(); }); } }); }
+  function disposeTree(o,keepImg){ MEM.disposeTree(o,keepImg||MEM.views()>1); }
+  function letGo(){ try{ if(CAMS.recFree) CAMS.recFree(); if(R) disposeTree(R.grp); if(FX) disposeTree(FX.group); if(gate) disposeTree(gate.grp); if(world) disposeTree(world.root); }catch(e){} }   /* (the old race's GPU and instance buffers, at once; the CPU side goes with commit() or setRace) */   /* (r3d-mem.js: geometries, materials, EVERY texture slot, the instance buffers, skeletons; the decoded picture files go with the last view) */
 
   /* ---------------- the clock, the laps, the gaps ---------------- */
   function lapStartT(n){ return MX.Course.tOfD(C,MX.Course.lapStartD(C,n)); }
@@ -777,6 +779,7 @@ export function create(host,hooks){
        sub-steps); timeScale: tests only (never in the game) */
     const dt=Math.min(1.0,(lastT?Math.min(0.5,(t-lastT)/1000):1/60)*(V.timeScale||1)); lastT=t;
     if(drawHold){ raf=requestAnimationFrame(tick); return; }   /* the warm hold (perf): nothing moves and nothing is drawn until the race's shaders are ready */
+    GUARD.frame(dt);
     const c0=now();
     const off=motion()==="off";
     step(dt);
@@ -789,13 +792,13 @@ export function create(host,hooks){
     if(rollT>=0&&(rollT+=dt)>0&&(rollT>rollMax+(FGT.on?40:0)||!EXIT||!(EXIT.left()||FGT.on))){ V.show(false); return; }   /* (number 13: everybody is out: the picture rests under the results) */
     raf=requestAnimationFrame(tick);
   }
-  function start(){ if(running||V.lost) return; if(document.hidden) return; running=true; lastT=0; raf=requestAnimationFrame(tick); }
+  function start(){ if(running||V.lost||V.disposed) return; if(document.hidden) return; running=true; lastT=0; raf=requestAnimationFrame(tick); }
   V.stop=function(){ FLY.stop("hidden"); running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); };   /* (brief 72: a replay ends with the view: the Menu, a hidden tab, the results, a lost context) */   /* (the engines fade and go: the Menu, the results, a hidden tab) */
   V.show=function(on){ want=!!on; rollT=-1; if(on) start(); else V.stop(); };
   /* number 13: THE RESULTS ARE UP, the picture behind them goes on until the last man has left the track (sec at most), without the engines; then it rests, as it always did at once. false: nobody is on his way home (or motion is off, or the view is not running): the caller rests it */
   V.rollOut=function(sec){ if(!running||V.lost||!C||!EXIT||motion()!=="full"||document.hidden||!EXIT.left()) return false; rollT=0; rollMax=sec>0?sec:25; if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); return true; }; let rollMax=25;
   V.rolling=()=>rollT>=0&&running;
-  const onVis=()=>{ if(document.hidden) V.stop(); else if(want) start(); }; document.addEventListener("visibilitychange",onVis);
+  const onVis=()=>{ if(V.disposed) return; if(document.hidden) V.stop(); else if(want) start(); }; document.addEventListener("visibilitychange",onVis);   /* (kept so that V.dispose can take it off: it held the whole view alive for ever) */
   V.resize=function(){
     const w=Math.max(1,Math.round(host.clientWidth)), h=Math.max(1,Math.round(host.clientHeight));
     // [hook:perf]
@@ -1972,7 +1975,7 @@ export function create(host,hooks){
         back through the GPU process, 0.4-0.6 s each here. Until the first race is built, a 2D canvas made while the view builds is a CPU canvas (willReadFrequently). */
   {
     const HC=GL.HTMLCanvasElement&&GL.HTMLCanvasElement.prototype;
-    if(HC&&HC.getContext&&!HC.getContext.__mxLive){ const gc0=HC.getContext; const gc=function(t,o){ if((GL.__mxWRF|0)>0&&!GL.__mxWRFdone&&t==="2d") o=Object.assign({willReadFrequently:true},o||{}); return gc0.call(this,t,o); }; gc.__mxLive=true; HC.getContext=gc; }
+    MEM.patchGetContext(GL);   /* (r3d-mem.js: made at module level; made in here, the patch kept this very view alive for the page's life) */
     const building=fn=>{ GL.__mxWRF=(GL.__mxWRF|0)+1; try{ return fn(); } finally { GL.__mxWRF=Math.max(0,(GL.__mxWRF|0)-1); } };
     let prepTok=0, gap=false, BWS=null, SWS=null, PM=null, WB=null, inflight=null, sizeOK=0;
     try{ import("./r3d-world.js").then(m=>{ BWS=m&&m.buildWorldSteps||null; },()=>{}); import("./r3d-track.js").then(m=>{ SWS=m&&m.soilWarmSteps||null; PM=m&&m.padMaps||null; },()=>{}); import("./r3d-bike.js").then(m=>{ WB=m&&m.warmBike||null; },()=>{}); }catch(e){}
@@ -2007,13 +2010,14 @@ export function create(host,hooks){
           if(key===worldKey){ setTimeout(()=>{ try{ if(tok===prepTok) sizeAhead(); }catch(e){} res(true); },0); return; }   /* (the world is there: the canvas size only, in a task of its own) */
           me={key:key,p:null}; inflight=me;
           raceGen++; drawHold=holdWanted(); warmHold=null;   /* nothing draws while the world is replaced (a warm in flight for the old race stops) */
+          if(!running||!want) letGo();   /* (2026-12-27) the old race goes BEFORE the new one is built, not after: two worlds at once were the page's highest point */
           const q=QUAL.options(LO), alive=()=>tok===prepTok&&!V.lost;
           let C2=null, it=null, w2=null, n=0, sit=SWS?SWS(q):null, wb=false, wp=false;   /* (first the soil tiles the world needs: once a page, in steps) */
           const fail=e=>{ try{ console.warn("mxwar 3D: prepareWorld",e); }catch(x){} res(false); };   /* (setRace then builds it the old way) */
           const commit=()=>{
-            if(R){ disposeTree(R.grp); scene.remove(R.grp); R=null; }   /* the old race's riders, particles and gate go with the old world (setRace makes new ones) */
-            if(FX){ if(FX.dispose) FX.dispose(); disposeTree(FX.group); scene.remove(FX.group); FX=null; }
-            if(world){ disposeTree(world.root); scene.remove(world.root); } gate=null;
+            if(R){ disposeTree(R.grp,true); scene.remove(R.grp); R=null; }   /* the old race's riders, particles and gate go with the old world (setRace makes new ones) */
+            if(FX){ if(FX.dispose) FX.dispose(); disposeTree(FX.group,true); scene.remove(FX.group); FX=null; }
+            if(world){ disposeTree(world.root,true); scene.remove(world.root); } gate=null;   /* (the new world is built already and uses the same picture files: they stay) */
             C=C2; look=pick.look; world=w2; worldKey=key; gap=true;
             scene.add(world.root); builtTier=QUAL.buildKey(LO); QUAL.fitTextures(world.root);
             CAMS.buildGrid();
@@ -2145,7 +2149,16 @@ export function create(host,hooks){
     }
   }
   // [/hook:live]
-  V.dispose=function(){ V.stop(); want=false; document.removeEventListener("visibilitychange",onVis); if(world) disposeTree(world.root); if(R) disposeTree(R.grp); if(FX) disposeTree(FX.group); LOOK.dispose(); renderer.dispose(); V.disposed=true; try{ renderer.forceContextLoss(); }catch(e){} cv.remove(); };   /* (forceContextLoss: the chip gives the memory back at once and not when the browser gets round to it: a Fire Stick that turns to a phone's picture needs it now) */
+  V.guard=()=>GUARD.info();
+    MEM.viewUp();
+  V.dispose=function(){   /* the whole view given back (r3d-mem.js freeView): the loop, the listener, the GPU, and what the closure would keep (a phone that begins and ends drawing used to cost the TV a dead view every time) */
+    if(V.disposed) return; V.disposed=true; MEM.viewDown(); FLY.stop("dispose");
+    MEM.freeView({stop:()=>V.stop(), off:[()=>document.removeEventListener("visibilitychange",onVis)],
+      trees:[gate&&gate.grp,world&&world.root,R&&R.grp,FX&&FX.group],
+      post:[()=>{ if(FX&&FX.dispose) FX.dispose(); }, ()=>{ if(CAMS.recFree) CAMS.recFree(); }, ()=>{ if(QUAL.warmer&&QUAL.warmer.dispose) QUAL.warmer.dispose(); }, ()=>LOOK.dispose()],
+      scene:scene, renderer:renderer, canvas:cv});
+    world=R=FX=gate=flagger=marshal=null; rs=[]; RST=[]; list=[]; lastRace=null; hooks={};
+  };
   V.renderer=renderer; V.scene=scene; V.camera=cam;
   V._dbg={fgState:()=>({A:+fgA.toFixed(1),T0:+fgT0.toFixed(1),done:fgDone,exOn:!!(EXIT&&EXIT.on),fin:finished,live:!!LIVE,fx:rs.filter(r=>r.fx).length}),fight:()=>FGT,lines:LN,exitP:()=>VIEW.exit.place,exit:()=>EXIT,kickForce:n=>CR.kickForce(n),b76all:x=>{B76ALL=!!x;},forceCk:k=>{FORCE_CK=k||null;},course:()=>C,rigs:()=>rs,crashOf:k=>{ const r=rs.find(x=>x.seat===k); const c=r&&r.crash; return c?{ck:c.ck,sev:+(c.sev||0).toFixed(2),pack:c.pack,kind:c.kind,side:c.side,v0:+c.v0.toFixed(2),down:c.down>1e8?null:+c.down.toFixed(2),t:+(T-c.T).toFixed(2),lay:c.P&&c.P._l?{rest:+c.P._l.rest.toFixed(2),t1:+c.P._l.t1.toFixed(2),t2:+c.P._l.t2.toFixed(2),t3:+c.P._l.t3.toFixed(2),t4:+c.P._l.t4.toFixed(2),t5:+c.P._l.t5.toFixed(2),t6:+c.P._l.t6.toFixed(2),style:c.P._l.name,tS:+(c.P._l.tS<1e8?c.P._l.tS:0).toFixed(3),n:c.P._l.n,tf:+(c.P._l.tf<1e8?c.P._l.tf:0).toFixed(3),kBt:c.P._l.kBt.slice(0,c.P._l.n),kDn:c.P._l.kDn.slice(0,c.P._l.n),kSt:c.P._l.kSt.slice(0,c.P._l.n),post:+(c.P._l.post||0).toFixed(3)}:null}:null; },crashMod:()=>CR,riders:()=>R,fx:()=>FX,look:()=>LOOK,quality:()=>QUAL,cams:()=>CAMS,state:()=>RST,gate:()=>gate,world:()=>world,marshal:()=>marshal,target:()=>CAMS.target.clone(),sees:(a,b)=>CAMS.sees(a,b),dirt:(x,z)=>CAMS.dirtTop(x,z),hf:(x,z)=>world.ctx.hf?world.ctx.hf(x,z):null,yellow:()=>yellow,shot:()=>CAMS.shot,pos:k=>{ const r=rs.find(x=>x.seat===k); return r&&r.pos?{x:+r.pos.x.toFixed(2),y:+r.pos.y.toFixed(2),z:+r.pos.z.toFixed(2),crash:r.crash?r.crash.kind:null,gy:r.gy!=null?+r.gy.toFixed(2):null,bike:r.bikeP?{x:+r.bikeP.x.toFixed(2),y:+r.bikeP.y.toFixed(2),z:+r.bikeP.z.toFixed(2)}:null}:null; },
     clearance:(k,full)=>{ const r=rs.find(x=>x.seat===k); if(!r||!r.crash||!r.pos) return null; const P=[r.pos,r.bikeP].filter(Boolean); let m=1e9, who=null;
