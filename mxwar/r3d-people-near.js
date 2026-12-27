@@ -7,11 +7,16 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {photo} from "./r3d-out-base.js";
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
-export const NEAR_FROM=3.8, NEAR_TO=19.5, FADE_FROM=15.0, FADE_TO=19.0, CAP=900;
+export const CAP=900;
+/* where the fine sheet works, by what the lens sees: nobody is drawn bigger than 1.6 times his own pixels (a man 1.8 m, 209 px of the sheet, card up to 1.2 times: nearer than k * 1.2 / 334 he is left out, k = 1.8 m * lens height / (2 tan(fov / 2)));
+   the far sheet (79 px for a man) carries on from where he is smaller than 95 px, and further out than 19.5 m always; between the two they share the dither (the last 4 m) */
+export function rangeOf(cam,H,o){ const k=1.8*H/(2*Math.tan(Math.max(0.12,cam.fov*0.00872665))), far=Math.min(Math.max(19.5,k/95),90); o[0]=Math.max(2.4,k*1.2/334); o[1]=far-4; o[2]=far-0.5; return o; }
 /* the cloth: linear colours, dull, as people wear on a race day (jackets, shirts / trousers) */
 const TOPS=[[0.100,0.100,0.110],[0.050,0.070,0.150],[0.140,0.160,0.070],[0.330,0.130,0.060],[0.250,0.060,0.050],[0.340,0.250,0.070],[0.220,0.220,0.230],[0.060,0.140,0.090]];
 const BOTS=[[0.025,0.040,0.090],[0.110,0.180,0.300],[0.015,0.015,0.017],[0.220,0.200,0.110],[0.140,0.140,0.150]];
-const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform float uFlash; uniform vec4 uPh[10]; uniform vec3 uTop[8]; uniform vec3 uBot[5]; uniform vec2 uRng; uniform vec2 uAt;
+const RTOPS=[[0.040,0.060,0.140],[0.120,0.140,0.060],[0.020,0.020,0.025],[0.400,0.300,0.050],[0.200,0.040,0.040],[0.140,0.150,0.160],[0.040,0.110,0.070],[0.100,0.180,0.300]];
+const RBOTS=[[0.020,0.030,0.070],[0.070,0.100,0.170],[0.012,0.012,0.014],[0.150,0.140,0.080],[0.100,0.100,0.110]];
+const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform float uFlash; uniform vec4 uPh[10]; uniform vec3 uTop[8]; uniform vec3 uBot[5]; uniform vec3 uRng; uniform vec2 uAt;
 attribute vec4 aP; attribute vec4 aD; attribute float aV; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vTc; varying vec3 vBc; varying float vD;
 #include <common>
 #include <fog_pars_vertex>
@@ -35,7 +40,7 @@ void main(){
   float sp=pose<0.5?0.0:(pose<1.5?ph.z:1.0);   /* (the ones with no phone stand on while the others film) */
   float flip=(vw>0.5&&vw<2.5)?(sa>0.0?uMir:1.0-uMir):step(0.5,r4);
   float view=vw>2.5?1.0:0.0, col=mod(nid,2.0)*4.0+sp*2.0+view, row=floor(nid*0.5);
-  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(uRng.x,d)*(1.0-step(uRng.y,d));
+  float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(uRng.x,d)*(1.0-step(uRng.z+0.5,d));
   float hop=(pose==3.0)?abs(sin(uT*(5.8+r2*1.6)+r3*40.0))*0.05:0.0, sway=sin(uT*(0.35+0.5*r2)+r3*30.0)*0.010*(1.0-0.7*step(1.0,pose));
   vec3 upv=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el));
   vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1+sway)+upv*(position.y*2.2*(0.93+0.13*r5)+hop))*k;
@@ -49,11 +54,11 @@ void main(){
   vQ=vec2(position.x+0.5,position.y); vFl=vec4(flip>0.5?1.0-ph.x:ph.x,ph.y,fon,0.07+0.0035*d+0.02*r2);
   #include <fog_vertex>
 }`;
-const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vTc; varying vec3 vBc; varying float vD;
+const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; uniform vec3 uRng; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vTc; varying vec3 vBc; varying float vD;
 #include <common>
 #include <fog_pars_fragment>
 void main(){
-  float dz=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))), fd=smoothstep(${FADE_FROM.toFixed(1)},${FADE_TO.toFixed(1)},vD);
+  float dz=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))), fd=smoothstep(uRng.y,uRng.z,vD);
   if(fd>dz) discard;   /* (far away the old sheet's people stand in the dither that is left) */
   vec4 t=texture2D(map,vUv); float a=t.a;
   float fl=vFl.z*(1.0-smoothstep(0.35,1.0,length((vQ-vFl.xy)*vec2(1.1,2.2)/vFl.w)));
@@ -78,16 +83,17 @@ export function nearMesh(parent,attrs,NR){
   const ia=new THREE.InstancedBufferAttribute(ga,4), id=new THREE.InstancedBufferAttribute(gd,4), iv=new THREE.InstancedBufferAttribute(gv,1); ia.setUsage(THREE.DynamicDrawUsage); id.setUsage(THREE.DynamicDrawUsage);
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3)); g.setIndex([0,1,2,0,2,3]); g.setAttribute("aP",ia); g.setAttribute("aD",id); g.setAttribute("aV",iv); g.instanceCount=0;
   const ph=[]; for(let i=0;i<10;i++){ const p=NR.ph&&NR.ph[i]; ph.push(new THREE.Vector4(p?p[0]:0.5,p?p[1]:0.8,p?1:0,0)); }
-  const oU=parent.material.uniforms, U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(NR.src)},uMs:{value:0},uAt:{value:new THREE.Vector2(NR.cols,NR.rows)},uRng:{value:new THREE.Vector2(NEAR_FROM,NEAR_TO)},uPh:{value:ph},
-    uTop:{value:TOPS.map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uBot:{value:BOTS.map(c=>new THREE.Vector3(c[0],c[1],c[2]))}});
+  const oU=parent.material.uniforms, U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(NR.src)},uMs:{value:0},uAt:{value:new THREE.Vector2(NR.cols,NR.rows)},uRng:{value:new THREE.Vector3(3.8,15.5,19.0)},uPh:{value:ph},
+    uTop:{value:(NR.rain?RTOPS:TOPS).map(c=>new THREE.Vector3(c[0],c[1],c[2]))},uBot:{value:(NR.rain?RBOTS:BOTS).map(c=>new THREE.Vector3(c[0],c[1],c[2]))}});
   for(const k of SYNC) U[k]=oU[k];
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people-near"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1;
-  const sP=attrs.aP.array, sD=attrs.aD.array, sV=attrs.aV.array, n=sV.length, tex=U.map.value, R2=NEAR_TO*NEAR_TO;
+  const sP=attrs.aP.array, sD=attrs.aD.array, sV=attrs.aV.array, n=sV.length, tex=U.map.value, RG=U.uRng.value, SZ=new THREE.Vector2(); me.userData.range=(r,cam,o)=>rangeOf(cam,r.getSize(SZ).y,o);
   let cnt=0; GL.__mxPeopleDbg={aP:attrs.aP.array,aD:attrs.aD.array,aV:attrs.aV.array,mesh:me};   /*DBG*/
   me.onBeforeRender=(r,sc,cam)=>{
     for(const k of SYNC) if(oU[k]&&U[k]!==oU[k]) U[k]=oU[k]; U.uMs.value=oU.uMs.value;
     const on=!!(tex.userData&&tex.userData.ok); if(!on){ g.instanceCount=0; return; }
-    const cp=cam.position, e=cam.matrixWorld.elements, fx=-e[8], fz=-e[10]; let c=0;
+    me.userData.range(r,cam,RG); parent.material.uniforms.uNear.value=RG.y-0.5; parent.material.uniforms.uFd.value.set(RG.y,RG.z);
+    const cp=cam.position, e=cam.matrixWorld.elements, fx=-e[8], fz=-e[10], R2=(RG.z+0.5)*(RG.z+0.5); let c=0;
     for(let i=0;i<n&&c<cap;i++){ if(!sV[i]) continue; const o=i*4, dx=sP[o]-cp.x, dz=sP[o+2]-cp.z, d2=dx*dx+dz*dz; if(d2>R2||d2<9||dx*fx+dz*fz<-3) continue;   /* (behind the lens: not drawn) */
       ga[c*4]=sP[o]; ga[c*4+1]=sP[o+1]; ga[c*4+2]=sP[o+2]; ga[c*4+3]=sP[o+3]; gd[c*4]=sD[o]; gd[c*4+1]=sD[o+1]; gd[c*4+2]=sD[o+2]; gd[c*4+3]=sD[o+3]; c++; }
     g.instanceCount=c; if(c){ ia.clearUpdateRanges(); ia.addUpdateRange(0,c*4); ia.needsUpdate=true; id.clearUpdateRanges(); id.addUpdateRange(0,c*4); id.needsUpdate=true; } cnt=c; };

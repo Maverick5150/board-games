@@ -46,7 +46,7 @@ export function refine(P,ctx){
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
 
 /* ---------------- the mesh ---------------- */
-const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; uniform float uNear; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying float vD;
+const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; uniform float uNear; uniform vec2 uFd; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying float vD;
 #include <common>
 #include <fog_pars_fragment>
 void main(){
@@ -58,7 +58,7 @@ void main(){
     #include <colorspace_fragment>
     #include <fog_fragment>
     return; }
-  if(uNear>0.5&&smoothstep(15.0,19.0,vD)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard;   /* (nearer than 15 m the fine sheet draws him; up to 19 m the two sheets share the dither) */
+  if(uNear>0.5&&smoothstep(uFd.x,uFd.y,vD)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard;   /* (nearer than 15 m the fine sheet draws him; up to 19 m the two sheets share the dither) */
   vec4 t=texture2D(map,vUv); float a=t.a;
   float fl=vFl.z*(1.0-smoothstep(0.35,1.0,length((vQ-vFl.xy)*vec2(1.1,2.2)/vFl.w)));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
@@ -129,7 +129,7 @@ export function peopleMesh(tier,attrs,n,extra,flash){
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,1,-1,1,1,1,1,-1,1,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
   for(const k in attrs) g.setAttribute(k,attrs[k]); g.instanceCount=n;
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
-    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uNear:{value:0},uHd:{value:hd}},extra||{});
+    uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uNear:{value:0},uFd:{value:new THREE.Vector2(15,19)},uHd:{value:hd}},extra||{});
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people"; me.frustumCulled=false; me.matrixAutoUpdate=false;
   let nm=null; if(S.near&&attrs.aV&&attrs.aV.array){ nm=nearMesh(me,attrs,S.near); me.add(nm); }   /* (the people nearer than 19 m: the finer sheet, one more draw call) */
-  me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; U.uNear.value=nm&&nm.material.uniforms.map.value.userData.ok?15:0; }; return me; }
+  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; if(nm&&nm.material.uniforms.map.value.userData.ok){ const o=nm.material.uniforms.uRng.value; nm.userData.range(r,cam,o); U.uNear.value=o.y-0.5; U.uFd.value.set(o.y,o.z); } else U.uNear.value=0; }; return me; }
