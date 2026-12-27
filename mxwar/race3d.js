@@ -1202,11 +1202,14 @@ function create0(host,hooks){
     if(!LOOK.flags.dof) return 0;
     const lng=!!(LOOK.post&&LOOK.post.phone)&&cam.fov<32;   /* number 33: the phone's picture: a long lens (the broadcast cameras) focuses on its rider, the background goes soft (r3d-phone-post.js) */
     if(QUAL.tier.pieces&&!lng&&!(CAMS.replaying()||FLY.on||finished||mode==='gate')) return 0;   /* number 33: the depth of field is for replays and shows, never the live chase */
-    cam.getWorldDirection(sjF); let best=0, bs=1e9; const cmin=lng?Math.cos(cam.fov*Math.PI/180*0.75):0.62;
+    cam.getWorldDirection(sjF); let best=0, bs=1e9, bf=0; const cmin=lng?Math.cos(cam.fov*Math.PI/180*0.75):0.62;
     for(let i=0;i<rs.length;i++){ const r=rs[i]; if((r.gone&&!r.crash)||!r.pos) continue;
-      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>(lng?160:34)||d<1.2) continue;
+      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+      if(lng&&d>bf&&d<600&&dx*sjF.x+dy*sjF.y+dz*sjF.z>=cmin*d) bf=d;   /* number 33: the farthest rider in the long lens' view: the phone's depth of field keeps every rider sharp */
+      if(d>(lng?160:34)||d<1.2) continue;
       const ca=(dx*sjF.x+dy*sjF.y+dz*sjF.z)/d; if(ca<cmin) continue;
       const sc=d*(1.9-ca); if(sc<bs){ bs=sc; best=d; } }
+    if(lng&&LOOK.post.setBand) LOOK.post.setBand(bf);
     return best;
   }
   /* one rider: speed, the axles (sprung masses on the wheels), the stance, the bike and body matrices */
