@@ -1160,7 +1160,9 @@ export function createCams(VIEW){
        smoothed, so the suspension's bob over the whoops does not shake the frame) */
     if(first){ K.sy.snap(S.y); K.roll.snap(0); K.init=true; }
     const syS=K.sy.step(S.y,0.05,dt), be=Math.atan2(S.z-E.z,S.x-E.x), hd=Math.max(0.6,Math.hypot(S.x-E.x,S.z-E.z)), el=Math.atan2(syS-E.y,hd);
-    let psi=be-Math.atan(xT*tanH); const pit=clamp(el-Math.atan(yT*tanV),-0.7,0.8)+shk*0.4, cp=Math.cos(pit);
+    /* (the audit: half the picture black or empty sky) the lens does not tilt up beyond the horizon (a stadium's rim): in a jump only as far as keeps him in the upper part of the frame */
+    if(first||!K.pu) K.pu=new Sd(0.8); const capB=VIEW.C.kind==='stadium'?0.2:0.05, pUp=K.pu.step(crash?0.8:air>1.0?Math.max(capB,el-Math.atan(0.7*tanV)):capB,0.3,dt);   /* (capB: the horizon, or a stadium's rim, stays at about the middle of the frame: the sky is not more than about half of it) */
+    let psi=be-Math.atan(xT*tanH); const pit=clamp(el-Math.atan(yT*tanV),-0.7,pUp)+shk*0.4, cp=Math.cos(pit);
     /* (scale) the lens pans at most 115 degrees a second inside the shot (a camera operator's pan): a mount change, a hairpin at walking pace or a rival's push close to the lens no
        longer swing the view faster than the eye may move round him (the hotfix's 120 degrees a second); the tilt is not held back (a landing drops him fast, he stays in frame) */
     if(first||cut||K.psiL==null||!(dt>0)) K.psiL=psi; else { const lim=2.0*dt; psi=K.psiL+clamp(wrapA(psi-K.psiL),-lim,lim); K.psiL=psi; }
@@ -1192,9 +1194,10 @@ export function createCams(VIEW){
       const latE=clamp(latM+K.bSide*2.3,-(hw-0.7),hw-0.7);
       if(first){ K.eD=new Sd(rear.D-back); K.eD.v=vv; K.eL=new Sd(latE); K.eH=new Sd(0); }   /* (brief 84: from the first frame where it will ride; it began 0.45 s of his speed too far forward, beside the rear rider) */
       const eD=K.eD.step(rear.D+vv*0.45-back,0.45,dt), eL=K.eL.step(latE,0.6,dt), pc=pathAt(eD,eL,pa);   /* (fed forward by his speed: no lag: the camera bike keeps its distance) */
-      E.x=pc.x; E.z=pc.z;
+      E.x=pc.x; E.z=pc.z; const ex0=E.x, ez0=E.z;
       let near=0; for(let i=0;i<VIEW.rs.length;i++){ const o=VIEW.rs[i]; if((o.gone&&!o.crash)||!o.pos) continue; const fo=Math.cos(o.th||0), go=Math.sin(o.th||0); let tq=(E.x-o.pos.x)*fo+(E.z-o.pos.z)*go; tq=clamp(tq,-1.05,1.05);
         let dx=E.x-(o.pos.x+fo*tq), dz=E.z-(o.pos.z+go*tq), d=Math.hypot(dx,dz); if(d<2.4){ if(d<0.35){ dx=-go*0.35; dz=fo*0.35; d=0.35; } const k=(2.4-d)/d; E.x+=dx*k; E.z+=dz*k; near=Math.max(near,1-d/2.4); } }   /* riders are solid: a rider close to the lens pushes it away and lifts it over his head */
+      if(first||!K.pxS){ K.pxS=new Sd(E.x-ex0); K.pzS=new Sd(E.z-ez0); } E.x=ex0+K.pxS.step(E.x-ex0,0.22,dt); E.z=ez0+K.pzS.step(E.z-ez0,0.22,dt);   /* (the audit: the push glides, as the hero chase's: a rider who overtook the camera bike threw it 3.5 m to the other side in one frame) */
       if(VIEW.C.kind==="stadium") inFloor(E);
       const hAir=Math.max(0,(rear.oy!=null&&rear.gy!=null?rear.oy-rear.gy:0)), gE=floorFine(E.x,E.z,rear.pos.y), yT=Math.max(pc.g,gE)+2.1+clamp((back-8)*0.12,0,0.7)+0.4*Math.min(2.5,hAir)+1.2*near;
       if(first) K.eH.snap(yT); E.y=Math.max(K.eH.step(yT,0.35,dt),gE+0.55); duck(K,rear.pos,dt);
