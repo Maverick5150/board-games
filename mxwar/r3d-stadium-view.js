@@ -30,9 +30,24 @@ function mountains(x,x0,y0,w,h,R,o){
    (viewParts: front), so they stand dark against the hazy foot of the hills instead of melting into it; only in the middle of the strip, which does not melt into the sky) */
 const FAR_MPP=89/384;   /* (metres per row of the far strip: it is 89 m tall, y -4 to 85 at 330 m out, over 384 rows; as many metres per column) */
 function palms(x,x0,y0,w,h,R,n){
-  x.strokeStyle="#07090f"; x.fillStyle="#07090f"; x.lineCap="round"; const base=y0+h;
-  for(let i=0;i<n;i++){ const px=x0+w*(0.18+R()*0.64), ph=(15.5+R()*8)/FAR_MPP, lean=(R()-0.5)*ph*0.16, tx=px+lean, ty=base-ph; x.lineWidth=2+R()*1.2; x.beginPath(); x.moveTo(px,base); x.quadraticCurveTo(px+lean*0.2,base-ph*0.55,tx,ty); x.stroke();
-    const nf=9+Math.floor(R()*5); x.lineWidth=2.2; for(let k=0;k<nf;k++){ const a=-Math.PI*0.95+k*Math.PI*1.9/(nf-1)+(R()-0.5)*0.2, l=(3.2+R()*1.8)/FAR_MPP; x.beginPath(); x.moveTo(tx,ty); x.quadraticCurveTo(tx+Math.cos(a)*l*0.6,ty+Math.sin(a)*l*0.5-l*0.28,tx+Math.cos(a)*l,ty+Math.sin(a)*l*0.6+l*0.3); x.stroke(); } }
+  /* (review 3, round 1: "identical straight sticks with soft heads", and against dark hills they were gone. Two kinds now: tall thin fan palms (a small, dense head and a skirt
+     of dead leaves under it) and shorter, thicker feather palms (long fronds that rise and droop); each trunk tapers, leans and bends its own way; the fronds are thin tapered
+     leaves, not thick strokes; and the lamps of the car parks below light one side of each, a faint warm rim) */
+  const base=y0+h, M=1/FAR_MPP, DK="#07090f", RIM="rgba(255,176,112,", lean0=(R()-0.5)*0.06;
+  const leaf=(sx,sy,a,l,wd,droop)=>{ const ex=sx+Math.cos(a)*l, ey=sy+Math.sin(a)*l*0.75+droop*l, mx=sx+Math.cos(a)*l*0.55, my=sy+Math.sin(a)*l*0.55-l*0.12, nx=-Math.sin(a)*wd, ny=Math.cos(a)*wd;
+    x.beginPath(); x.moveTo(sx,sy); x.quadraticCurveTo(mx+nx,my+ny,ex,ey); x.quadraticCurveTo(mx-nx,my-ny,sx,sy); x.fill(); return [ex,ey]; };
+  for(let i=0;i<n;i++){ const fan=R()<0.6, px=x0+w*(0.12+R()*0.76), ht=(fan?18.5+R()*5.5:15+R()*5)*M, lean=(lean0+(R()-0.5)*(fan?0.12:0.22))*ht, bend=(R()-0.5)*ht*0.10, tx=px+lean, ty=base-ht, tw=(fan?0.72:1.05)*M;   /* (from the strip's foot, 4 m under the ground: 12 to 20 m above it) */
+    const cxp=px+lean*0.2+bend, cyp=base-ht*0.5, L=[], Rr=[], N=12;
+    for(let k=0;k<=N;k++){ const t=k/N, u=1-t, qx=u*u*px+2*u*t*cxp+t*t*tx, qy=u*u*base+2*u*t*cyp+t*t*ty, dx=2*u*(cxp-px)+2*t*(tx-cxp), dy=2*u*(cyp-base)+2*t*(ty-cyp), dl=Math.hypot(dx,dy)||1, hw=tw*0.5*(fan?(t<0.08?1.6-7.5*t:1.0-0.25*t):(1.1-0.2*t));
+      L.push([qx-dy/dl*hw,qy+dx/dl*hw]); Rr.push([qx+dy/dl*hw,qy-dx/dl*hw]); }
+    x.fillStyle=DK; x.beginPath(); x.moveTo(L[0][0],L[0][1]); for(const q of L) x.lineTo(q[0],q[1]); for(let k=N;k>=0;k--) x.lineTo(Rr[k][0],Rr[k][1]); x.closePath(); x.fill();
+    x.strokeStyle=RIM+(0.16+R()*0.10)+")"; x.lineWidth=1.3; x.beginPath(); x.moveTo(Rr[0][0],Rr[0][1]); for(let k=1;k<N;k++) x.lineTo(Rr[k][0],Rr[k][1]); x.stroke();   /* (the rim: the trunk's side toward the lamps) */
+    x.fillStyle=DK;
+    if(fan){ const sk=(1.6+R()*1.6)*M, sw=(0.75+R()*0.35)*M; x.beginPath(); x.moveTo(tx-sw*0.55,ty); x.quadraticCurveTo(tx-sw*0.7,ty+sk*0.6,tx-sw*0.3,ty+sk); x.lineTo(tx+sw*0.3,ty+sk); x.quadraticCurveTo(tx+sw*0.7,ty+sk*0.6,tx+sw*0.55,ty); x.closePath(); x.fill();   /* (the skirt of dead leaves) */
+      const nf=16+Math.floor(R()*7); for(let k=0;k<nf;k++){ const a=-Math.PI*1.08+k*Math.PI*1.16/(nf-1)+(R()-0.5)*0.22, l=(2.5+R()*1.0)*M; leaf(tx,ty,a,l,(0.26+R()*0.1)*M,0.10+0.12*R()); } }
+    else { const nf=12+Math.floor(R()*7); for(let k=0;k<nf;k++){ const a=-Math.PI*1.12+k*Math.PI*1.24/(nf-1)+(R()-0.5)*0.25, l=(4.2+R()*2.0)*M, up=Math.sin(a)<-0.6, e=leaf(tx,ty,a,l,(0.30+R()*0.12)*M,up?0.12:0.38+0.2*R());
+        if(!up&&R()<0.5){ x.strokeStyle=RIM+"0.12)"; x.lineWidth=1.2; x.beginPath(); x.moveTo(tx,ty+1); x.quadraticCurveTo((tx+e[0])*0.5,(ty+e[1])*0.5-l*0.05+1.5,e[0],e[1]+1); x.stroke(); } } }   /* (a drooping frond's underside catches the lamps) */
+  }
 }
 function trees(x,x0,y0,w,h,R,col){
   x.fillStyle=col||"#070a10"; let px=x0; while(px<x0+w){ const tw=10+R()*28, th=h*(0.35+R()*0.65); x.beginPath(); x.moveTo(px,y0+h); x.lineTo(px+tw/2,y0+h-th); x.lineTo(px+tw,y0+h); x.fill(); px+=tw*0.55; }
@@ -88,10 +103,10 @@ const LAYERS={
   lake:   {far:(x,r,R)=>{ skyline(x,r.x,r.y,r.w*0.45,r.h,R,{n:20,hmax:0.8}); water(x,r.x,r.y+r.h*0.72,r.w,r.h*0.28,R); }},
   woods:  {far:(x,r,R)=>{ trees(x,r.x,r.y,r.w,r.h,R); trees(x,r.x,r.y+r.h*0.4,r.w,r.h*0.6,R,"#0a0e16"); }},
   brick:  {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:40,hmax:0.6}), near:"brick"},
-  rocks:  {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,14), near:"rocks"},
-  bigA:   {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,14), near:"bigA"},
+  rocks:  {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,18), near:"rocks"},
+  bigA:   {far:(x,r,R)=>{ hills(x,r.x,r.y,r.w,r.h,R); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,18), near:"bigA"},
   lighthouse:{far:(x,r,R)=>trees(x,r.x,r.y+r.h*0.5,r.w,r.h*0.5,R), near:"lighthouse"},
-  ship:   {far:(x,r,R)=>{ skyline(x,r.x,r.y,r.w,r.h,R,{n:30,hmax:0.5}); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,12), near:"ship"},
+  ship:   {far:(x,r,R)=>{ skyline(x,r.x,r.y,r.w,r.h,R,{n:30,hmax:0.5}); }, front:(x,r,R)=>palms(x,r.x,r.y,r.w,r.h,R,15), near:"ship"},
   cn:     {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:60,hmax:0.8}), near:"cn"},
   window: {far:(x,r,R)=>skyline(x,r.x,r.y,r.w,r.h,R,{n:50,hmax:0.7})}
 };
