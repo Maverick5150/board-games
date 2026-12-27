@@ -1077,7 +1077,6 @@
     fixSeason(c);
     var si = seasonInfo(c.sid), bits = [];
     if (si) bits.push(si.year + " " + SHORTS[si.series]);
-    if (c.one) bits.push(c.oneW || "One race");
     return bits.join(" · ");   /* (the audit: the top bar said "Motocross War · Room X · 2026 Supercross · Half length" and ran under the buttons at 15 px: the length is a Settings row, not a title) */
   }
 
@@ -1290,6 +1289,7 @@
       pace: function (lapMs, firstMs) { T.setPace(lapMs); if (T.setFirst) T.setFirst(firstMs || 0); },
       gate: function (on) { T.gate(on); },
       gateRect: function () { return T.gateRect(); },
+      gateBoard: function (n) { if (V3 && V3.gateBoard && is3()) V3.gateBoard(n); },   /* the starter's 30-second board on the 3D gate (mxwar/r3d-gatesteel.js) */
       revUp: function (ms) { return is3() ? (V3 && V3.revUp && V3.revUp(ms) ? true : "wait") : holding() ? "wait" : false; },   /* brief 91: the engines rev before the drop (the 3D view and its sound; false = nothing to rev) */
       drop: function (len) { T.gate(false); T.lap(0, len); if (is3()) try { V3.drop(); } catch (e) { } },
       resume: function (laps, len, parked, yel) { T.gate(false); T.setLaps(laps, len); (parked || []).forEach(function (p) { T.park(p.s, p.sector); }); if (yel) T.setYellow(yel.lap, yel.s, yel.sector); },
@@ -1679,7 +1679,7 @@
     /* ---------- the Victory: the season's top 16 (places 1..N, never shared: season.js standings break every tie) ---------- */
     H.standings(function () {
       if (!G) return [];
-      return S.standings(G).slice(0, 16).map(function (r) { var R = G.riders[r.id], k = kOfId(r.id); return { name: "#" + R.plate + " " + R.name, color: k >= 0 ? hex(k) : A.mk(R.bike)[0], v: plural(r.pts, "pt"), s: [1000 - r.place], win: r.place === 1, k: r.place }; });
+      return S.standings(G).slice(0, 16).map(function (r) { var R = G.riders[r.id], k = kOfId(r.id); return { name: "#" + R.plate + " " + (k < 0 && R.name.length > 9 && A.initialName ? A.initialName(R.name) : R.name), color: k >= 0 ? hex(k) : A.mk(R.bike)[0], v: plural(r.pts, "pt"), s: [1000 - r.place], win: r.place === 1, k: r.place }; });
     });
     /* the record book (brief 107): the host records a game only when it ends (H.over), and its own rows carry the plate ("#77 Ann"), which it takes for computers.
        A season that goes on to the next one never ends there, so each finished season is entered here: the people (a person who is only away too) cpu:false, the table's computers and the pros cpu:true with the
@@ -2026,7 +2026,7 @@
       if (annOn()) {
         /* the announcers call the start (booth.js): the opening, the 30-second board, the board sideways, the drop; OK skips ahead (a second OK drops the gate at once) */
         gd = booth.gate({ G: G, label: ui.label, people: false, rev: function (ms) { return rv.revUp(ms); }, drop: function () { if (rv.holding() || rv.gateWait() > 0) return false; dropped = true; return true; },   /* (the 3D picture is not ready yet, or has shown the gate only a moment: the booth asks again at its next tick) */
-          stage: function (n) { if (n === "board") banner("30-second board", "The riders are on the gate", dl(1700), "is-calm"); else if (n === "side") banner("Board sideways", "The gate drops any moment", dl(1500), "is-calm"); } });
+          stage: function (n) { try { if (rv.gateBoard) rv.gateBoard(n); } catch (e) { } if (n === "board") banner("30-second board", "The riders are on the gate", dl(1700), "is-calm"); else if (n === "side") banner("Board sideways", "The gate drops any moment", dl(1500), "is-calm"); } });
         H.hint("OK: skip ahead to the gate drop");
       }
       if (gd) {

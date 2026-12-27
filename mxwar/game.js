@@ -195,7 +195,7 @@ function annGate(rc,hs){
     var d=BOOTH.gate({G:G,label:ui.label,people:people,
       drop:function(){ if(my!==gen||!G||ui.rc!==rc||rc.phase!=="gate"||rc.over) return true; if(busy||setupShown()||ui.view!=="race"||hold3D()||gateWait3D()>0) return false; var ok=act({t:"drop"}); if(ok) ui.gate=null; return !!ok; },   /* (hold3D: the 3D picture is not ready yet, or has shown the gate only a moment: asked again at the booth's next tick) */
       rev:function(ms){ return my===gen?gateRev(ms):false; },   /* brief 91: the engines rev for ms before the drop (the 3D view and its sound; false = nothing to rev: the drop does not wait) */
-      stage:function(name){ if(my!==gen) return;
+      stage:function(name){ if(my!==gen) return; try{ if(V3&&V3.gateBoard) V3.gateBoard(name); }catch(e){}   /* (the 3D gate's own 30-second board: r3d-gatesteel.js) */
         if(name==="board") banner("30-second board","The riders are on the gate",dl(1700),"is-calm");
         else if(name==="side") banner("Board sideways","The gate drops any moment",dl(1500),"is-calm");
         syncControls(); }});
