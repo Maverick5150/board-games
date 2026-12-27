@@ -6,8 +6,15 @@
        degrees), then its nose swung after it in the air. Now the way through the air starts EXACTLY where and how the bike is going on the lip (the same place, the same
        direction, the same speed) and bends only as much as it must to come down where the line asks: one even, gentle curve, and at the landing the bike rides on the
        way it came down (no snap back to the line).
+     - THE SPEED ALONG THE TRACK JUMPED: where a rider is drawn is the model's distance less the setback (the room he leaves the man ahead), and the setback braked and let go at
+       once (nothing to 5 or 7 m/s^2 in one picture) and caught up at 5 m/s^2 on top of his schedule's own pull out of a turn (12 m/s^2 drawn, Anaheim). Now its pull and brake are
+       eased in and out, and catching up uses only what the engine has left (sbStep).
+     - A FLIGHT CHANGED SPEED AT THE LIP AND IN THE AIR: it was laid at its own speed, not the one he had (19% slower than he came, Budds Creek), and a rider who had come in a little
+       ahead of his place was stopped dead in the air at 2.2 m (15 to 13 m/s in one picture). The flight is now laid at the speed he has on the lip (lipV), and in the air and coming out of
+       it he is let be ahead of his place until he is back on the dirt (race3d.js: the floor of the setback in the air, and no jump back onto it after the landing).
    fly(r, C, K, s0, l0, s1, l1): at the lip (s0, l0 across) to the landing (s1, l1). on(r, C, K, fr, s): how far across he is at s in the air (null: the flight is over).
-   No allocation per picture. */
+   sbStep(r, sbv, want, lo, hi, dt, inside): the setback's speed this picture (want: what the plan asks of it; lo, hi: its old limits, m/s^2); sbDone(r, sbv) once the plan is through.
+   lipV(r, v0, d): the speed a flight of d m is laid at. No allocation per picture. */
 const FA={}, FB={};
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 
@@ -29,3 +36,18 @@ export function on(r,C,K,fr,s){ const f=r.fl, u=K.wrap(C,s-f.s0+2)-2; if(u<-0.5|
   if(!isFinite(w)||Math.abs(w-w0)>0.3) w=w0;
   w=clamp(w,-0.1,1.05); f.w=w;
   const qx=px+f.vx*w+f.ex*w*w, qz=pz+f.vz*w+f.ez*w*w; return -qx*st+qz*ct; }
+
+/* the setback's own pull and brake (sbv: how much slower than his schedule he is drawn, m/s). It used to jump to its limit in one picture (nothing to 5 or 7 m/s^2: a kick) and to let go
+   at 5 m/s^2 on top of whatever his schedule pulled (out of a turn 7.5 + 5). Now the change is eased in and out (JRK m/s^3, much quicker when he is already in the bike ahead) and the
+   letting go (he is drawn catching up) is only what the engine has left over his schedule's own pull at this speed (7 m/s^2 low down, 3 at 25 m/s, at least LEFT) */
+const JRK=70, JIN=600, TAU=0.12, LEFT=0.8;
+export function sbStep(r,sbv,want,lo,hi,dt,inside){
+  const u=Math.max(0,r.vi!=null?r.vi:(r.v||0)), aS=Math.max(0,r.aSc||0), rel=Math.min(lo,Math.max(LEFT,Math.max(3,7-0.16*u)-aS));
+  const rd=clamp(want/TAU,-rel,hi), J=inside>0.05?JIN:JRK, a=r.sbA!=null&&r.sbAt===r.sbv?r.sbA:0, an=a+clamp(rd-a,-J*dt,J*dt);
+  const n=sbv+an*dt; r.sbA=an; return n; }
+export function sbDone(r,sbv){ r.sbAt=sbv; }
+
+/* a flight is laid at the speed he has on the lip (r.vi, as drawn), within a third of the one the plan would give it */
+export function lipV(r,v0,d){ const v=r.vi; if(!(v>2&&isFinite(v))) return v0; let w=clamp(v,0.7*v0,1.3*v0);
+  if(r.vlS!=null&&r.vlS>0&&r.sb!=null&&d>1){ const b=r.vlS+(r.sb+3.3)*w/d; if(w>b) w=Math.max(b,0.85*w); }   /* (no quicker than comes down at most 3.3 m ahead of his place: the setback lets him be 4.5 m ahead in the air, never more) */
+  return w; }
