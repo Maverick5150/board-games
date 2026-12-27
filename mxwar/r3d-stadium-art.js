@@ -36,6 +36,47 @@ export function boardsTex(lo,year){
   worn(x,W,PH,R,lo?60:220,"#1c120c");
   const t=tex(c,true); t.anisotropy=getAniso(); return t;
 }
+/* THE WALL ABOVE THE FLOOR (one strip, 3 rows of 8 panels, tiles every 23.5 m): bottom the ad boards (0 to 1.1 m, boardsTex), then dark cloths (about 1 m: some with a small word, half plain), then dark concrete
+   with a railing of thin tubes and, every repeat, a black opening 3 m wide. Rows: v 0..1/3 boards, 1/3..2/3 cloths, 2/3..1 concrete. */
+export const WALLV={boards:[0,1/3],cloth:[1/3,2/3],conc:[2/3,1]};
+export function wallTex(lo,year){
+  const PW=lo?128:256, PH=lo?48:96, W=PW*8, b=boardsTex(lo,year).image, c=canvas(W,PH*3), x=c.getContext("2d"), R=rngf(909);
+  x.drawImage(b,0,PH*2);   /* (canvas top is v = 1: the boards go at the bottom) */
+  const k=PW/256, T=PH*0, cl=["#16181f","#1a1d27","#12141a","#1d1a1f","#171c26","#1b1b21"], wd=["MX WAR","FULL SEND","BIG AIR","HOLESHOT","WHOOPS","MAIN EVENT"];
+  for(let i=0;i<8;i++){ x.save(); x.beginPath(); x.rect(i*PW,PH,PW,PH); x.clip(); x.translate(i*PW,PH); x.scale(k,PH/96);
+    const g=x.createLinearGradient(0,0,0,96); const a=cl[(R()*cl.length)|0]; g.addColorStop(0,a); g.addColorStop(1,"#0d0f14"); x.fillStyle=g; x.fillRect(0,0,256,96);
+    for(let f=0;f<14;f++){ x.globalAlpha=0.10+R()*0.12; x.fillStyle=R()<0.5?"#000":"#3a3f4c"; x.fillRect(R()*256,0,1+R()*3,96); } x.globalAlpha=1;   /* folds in the cloth */
+    if(R()<0.5){ x.fillStyle="rgba(120,125,140,"+(0.28+R()*0.2)+")"; x.font="900 22px "+FONT; x.textAlign="center"; x.textBaseline="middle"; x.save(); x.translate(128,50); x.transform(1,0,-0.2,1,0,0); x.fillText(wd[(R()*wd.length)|0],0,0); x.restore(); }
+    if(R()<0.35){ x.fillStyle="rgba(140,60,50,0.35)"; x.fillRect(0,86,256,4); }   /* a dim stripe along the hem */
+    x.fillStyle="rgba(0,0,0,0.55)"; x.fillRect(0,0,3,96); x.restore(); }
+  /* concrete, the tube rails and the black openings */
+  x.fillStyle="#1a1c20"; x.fillRect(0,0,W,PH);
+  for(let i=0;i<900*(lo?0.4:1);i++){ x.globalAlpha=0.06+R()*0.1; x.fillStyle=R()<0.5?"#0c0d10":"#3a3d46"; const s=1+R()*2.5; x.fillRect(R()*W,R()*PH,s*(1+R()*3),s); } x.globalAlpha=1;
+  x.fillStyle="rgba(0,0,0,0.4)"; for(let j=1;j<4;j++) x.fillRect(0,j*PH/4,W,1);   /* the joints of the cast panels */
+  for(let j=0;j<=16;j++){ x.fillStyle="rgba(0,0,0,0.45)"; x.fillRect(j*W/16,0,Math.max(1,PH/48),PH); }
+  const tube=(y,h,col)=>{ x.fillStyle=col; x.fillRect(0,y,W,h); x.fillStyle="rgba(255,255,255,0.22)"; x.fillRect(0,y,W,Math.max(1,h*0.3)); };
+  tube(PH*0.02,PH*0.085,"#4b4f5b"); tube(PH*0.40,PH*0.06,"#3b3e48");   /* (the top rail at 3.2 m is up in the uv's top edge, the lower at 2.7) */
+  x.fillStyle="#2c2f38"; for(let j=0;j<32;j++) x.fillRect(j*W/32+W/64-PH*0.03,PH*0.02,PH*0.06,PH*0.7);   /* the posts */
+  const ow=W*3/23.5, ox=W*0.62-ow/2; x.fillStyle="#020204"; x.fillRect(ox,PH*0.14,ow,PH*0.86); x.fillStyle="#0c0d12"; x.fillRect(ox-3,PH*0.1,ow+6,PH*0.06); x.fillStyle="rgba(255,255,255,0.05)"; x.fillRect(ox-2,PH*0.1,2,PH*0.9); x.fillRect(ox+ow,PH*0.1,2,PH*0.9);
+  const t=tex(c,true); t.anisotropy=getAniso(); return t;
+}
+/* the suites of the bowl: 15 windows of 2 m (30 m a repeat). Dark glass #12161c with a faint sheen; one window in three is lit, warm (#ffcf8f at about 40 %) or, less often, cool, each with its own strength; never two neighbours lit. */
+export function suitesTex2(lo){
+  const N=15, WW=lo?1024:2048, W=WW, H=lo?64:128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(311), w=W/N, y0=H*0.12, y1=H*0.88;
+  x.fillStyle="#07080c"; x.fillRect(0,0,W,H);
+  const lit=[]; let prev=-9; for(let g=0;g<5;g++){ let p=(R()*3)|0; if(g*3+p-prev<2) p=Math.min(2,p+1); if(g===4&&g*3+p===14&&lit[0]===0) p=1; lit.push(g*3+p); prev=g*3+p; }
+  for(let i=0;i<N;i++){ const bx=i*w+w*0.04, bw=w*0.92, L=lit.indexOf(i)>=0, cool=R()<0.22, k=L?0.30+R()*0.28:0;
+    const g=x.createLinearGradient(0,y0,0,y1);
+    if(L){ const a=cool?[190,215,255]:[255,207,143]; g.addColorStop(0,"rgb("+(a[0]*k*1.1|0)+","+(a[1]*k*1.1|0)+","+(a[2]*k*1.1|0)+")"); g.addColorStop(1,"rgb("+(a[0]*k*0.45|0)+","+(a[1]*k*0.45|0)+","+(a[2]*k*0.42|0)+")"); } else { g.addColorStop(0,"#171c25"); g.addColorStop(1,"#0e1218"); }
+    x.fillStyle=g; x.fillRect(bx,y0,bw,y1-y0);
+    if(!L){ x.fillStyle="rgba(120,150,200,0.07)"; x.beginPath(); x.moveTo(bx,y1); x.lineTo(bx+bw*0.3,y0); x.lineTo(bx+bw*0.46,y0); x.lineTo(bx+bw*0.16,y1); x.fill(); }   /* a sheen on the glass */
+    else { x.fillStyle="rgba(255,244,225,"+(0.3+k*0.4)+")"; x.fillRect(bx+bw*0.1,y0+2,bw*0.8,Math.max(2,H*0.04));
+      const np=(R()*3)|0; for(let p=0;p<np;p++){ const px=bx+bw*(0.15+R()*0.7), hh=H*(0.28+R()*0.1); x.fillStyle="rgba(14,12,14,0.8)"; x.beginPath(); x.ellipse(px,y1-hh*0.86,hh*0.1,hh*0.12,0,0,7); x.fill(); x.fillRect(px-hh*0.15,y1-hh*0.72,hh*0.3,hh*0.72); } }
+    x.fillStyle="#0a0b10"; x.fillRect(bx+bw*0.5-1,y0,2,y1-y0); }
+  x.fillStyle="#1a1c22"; for(let i=0;i<=N;i++) x.fillRect(i*w-w*0.04-1,y0-2,w*0.08+2,y1-y0+4);
+  x.fillStyle="#1c1e25"; x.fillRect(0,y1,W,H-y1); x.fillStyle="rgba(150,158,178,0.18)"; x.fillRect(0,y1,W,2); x.fillStyle="#0d0e13"; x.fillRect(0,0,W,y0-2);
+  const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; return t;
+}
 /* the LED ribbon that runs round the bowl: dot-matrix words, scrolled by the view */
 export function ribbonTex(lo){
   const W=lo?512:1024, H=lo?32:64, c=canvas(W,H), x=c.getContext("2d"), B=BRAND;
@@ -100,7 +141,7 @@ export function starTex(){
   const S=128, c=canvas(S,S), x=c.getContext("2d");
   let g=x.createRadialGradient(64,64,0,64,64,64); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(0.1,"rgba(255,244,220,0.8)"); g.addColorStop(0.35,"rgba(255,226,170,0.16)"); g.addColorStop(1,"rgba(255,220,160,0)"); x.fillStyle=g; x.fillRect(0,0,S,S);
   const ray=(ang,len,wd,a)=>{ x.save(); x.translate(64,64); x.rotate(ang); const gg=x.createLinearGradient(-len,0,len,0); gg.addColorStop(0,"rgba(255,240,210,0)"); gg.addColorStop(0.5,"rgba(255,250,235,"+a+")"); gg.addColorStop(1,"rgba(255,240,210,0)"); x.fillStyle=gg; x.beginPath(); x.ellipse(0,0,len,wd,0,0,7); x.fill(); x.restore(); };
-  ray(0,60,1.5,0.7); ray(Math.PI/2,60,1.5,0.7); ray(Math.PI/4,34,1.0,0.35); ray(-Math.PI/4,34,1.0,0.35);   /* (polish: thinner, shorter rays: a glare, not a cartoon star) */
+  ray(0,62,1.5,0.7); ray(Math.PI/3,62,1.5,0.7); ray(-Math.PI/3,62,1.5,0.7); ray(Math.PI/2,30,1.0,0.3);   /* (polish: thinner, shorter rays: a glare, not a cartoon star) */
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
 }
 /* a soft round light */
@@ -109,9 +150,23 @@ export function softTex(){
   g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(0.16,"rgba(255,246,224,0.9)"); g.addColorStop(0.45,"rgba(255,232,190,0.2)"); g.addColorStop(1,"rgba(255,230,180,0)"); x.fillStyle=g; x.fillRect(0,0,64,64);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
 }
-/* the sprite sheet the glow shader reads: the soft light on the left, the starburst on the right (u 0..0.5, 0.5..1) */
+/* a wide soft halo, cool white (#dfe9ff): 35 % in the middle, fading smoothly to nothing at the edge (the glow round a bank of lamps) */
+function haloTex(){
+  const c=canvas(128,128), x=c.getContext("2d"), g=x.createRadialGradient(64,64,0,64,64,64);
+  for(let i=0;i<=12;i++){ const r=i/12, a=0.40*Math.pow(1-r,1.9)*(1-Math.pow(r,2))*(i===12?0:1); g.addColorStop(r,"rgba(223,233,255,"+Math.max(0,a).toFixed(4)+")"); }
+  x.fillStyle=g; x.fillRect(0,0,128,128); return c;
+}
+/* a shaft of light in haze: narrow and bright at the lamp (top), wide and faint at the far end (bottom), soft at the sides */
+function coneTex(){
+  const c=canvas(64,128), x=c.getContext("2d");
+  for(let y=0;y<128;y++){ const a=y/127, w=0.10+0.90*a, al=Math.pow(1-a,1.25)*Math.min(1,a*14+0.25), cx=32, hw=32*w, g=x.createLinearGradient(cx-hw,0,cx+hw,0);
+    for(let i=0;i<=8;i++){ const q=i/8, e=Math.cos((q-0.5)*Math.PI); g.addColorStop(q,"rgba(223,233,255,"+(al*Math.pow(Math.max(0,e),1.6)).toFixed(4)+")"); }
+    x.fillStyle=g; x.fillRect(cx-hw,y,hw*2,1); }
+  return c;
+}
+/* the sprite sheet the glow shader reads, four cells of 128 (u 0..0.25 ...): 0 the soft light, 1 the star, 2 the halo, 3 the shaft */
 export function glowSheet(){
-  const c=canvas(256,128), x=c.getContext("2d"); x.drawImage(softTex().image,0,0,128,128); x.drawImage(starTex().image,128,0,128,128);
+  const c=canvas(512,128), x=c.getContext("2d"); x.drawImage(softTex().image,0,0,128,128); x.drawImage(starTex().image,128,0,128,128); x.drawImage(haloTex(),256,0,128,128); x.drawImage(coneTex(),384,0,128,128);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
 }
 
