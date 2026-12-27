@@ -313,7 +313,7 @@ export function* buildWorldSteps(C,look,q){
     if(sun){ const s=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ctx.glowTex,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,color:0xfff3d0}));
       s.scale.set(420,420,1); ctx.sunMesh=s; root.add(s); }
   };
-  ctx.fog=function(col,near,far){ ctx.fogC=[col,near,far]; };
+  ctx.fog=function(col,near,far,cap){ ctx.fogC=[col,near,far,cap||0]; };   /* (cap: no air brighter than this in the finished picture: the sky over a grey day's horizon) */
   yield "world:around";   /* [live] */
   let info;
   if(C.kind==="stadium"){ info=stadiumBowl(C,look,q,root,ctx); ctx.bowlY=info.bowlY; ctx.signs=info.signs; }   /* ctx.signs: the hero sign panels on the floor's edge, [{x, z, hw, tx, tz, h}] (centre, half width, the panel's direction, height);   ctx.bowlY(x, z) -> {y, d}: the height of the stands at a place (for cameras) */
