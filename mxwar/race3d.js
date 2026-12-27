@@ -242,7 +242,7 @@ export function create(host,hooks){
     // [/hook:fx]
     if(world.props){ world.props.reset(); world.props.onHit=FX.knock||null; } if(world.crew) world.crew.reset(); if(world.ctx&&world.ctx.room) world.ctx.room.clear();   /* brief 93: a new race: every block back in its row; a knock throws up dirt (r3d-fx.js) */
     if(gate){ world.root.remove(gate.grp); disposeTree(gate.grp); }
-    gate=gateBuild(C,look,N); world.root.add(gate.grp);
+    gate=gateBuild(C,look,N,o.year); world.root.add(gate.grp);
     // [hook:motion]
     gridBuild();   /* the start grid: fixed slots in staggered rows inside the start's width (gridLat / gridBack) */
     rs=list.map((r,k)=>({k:k,seat:r.s,g:0,tg:null,boot:null,lat:gridLat(k),latT:gridLat(k),bias:(((k*7919)%11)/10-0.5)*0.7,D:-gridBack(k),Dp:-gridBack(k),s:0,onStart:true,v:0,vp:0,
@@ -854,6 +854,7 @@ export function create(host,hooks){
       }
     }
     if(gate&&gate.steel&&racing&&mode==="race"&&C.kind!=="outdoor"&&T>3.1&&gate.steel.position.y>-8.4) gate.steel.position.y=-8.5;   /* brief 91 round 1: the START tower's inner leg stands on a racing lane of a stadium (the start is 14 m from lane A): the steel is down for the rest of the race once the start shot has sunk it (r3d-cams.js towerStays) */
+    if(gate&&gate.board) gate.board.tick(mode,revOn,gate.dropT>0?(now()-gate.dropT)/1000:0);   /* (r3d-gatehw.js: the 30-second board turns edge-on for the revs and goes with the drop) */
     if(gate&&racing){ const a=gate.dropT>0?clamp((now()-gate.dropT)/260,0,1):1; if(a!==gate.drop){ gate.drop=a; gate.set(a*a); } }
     const atGate=mode==="gate"; if(atGate&&dt>0) CR.warmUp();   /* (number 8: the falling body's code is ready before the first fall) */
     if(FX&&FX.early) FX.early(atGate||(mode==="race"&&T<3.2));   /* brief 91 round 2: the big dust pool of the Fire TV tier is for the revs and the first 3 s only */
