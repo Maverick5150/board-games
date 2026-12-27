@@ -18,7 +18,7 @@ const TAB={};
 export function era(year){
   const y=year|0; if(!(y>0)) return NOW; if(TAB[y]) return TAB[y];
   const o=Object.assign({},NOW,{year:y});
-  if(y>=2000){ TAB[y]=o; return o; }
+  if(y>=2000){ o.pipe=y<=2003; TAB[y]=o; return o; }   /* (2000-2003: the two-strokes of the last years, r3d-era.js twoOf: half the field in 2002-2003) */
   o.old=true;
   /* the longest flight the picture lets a bike fly (m, lip to touch): the stadium's big double of 1974 to the triples of the nineties */
   o.flight=y<=1976?14:y<=1979?15:y<=1981?16:y<=1983?17.5:y<=1985?19.5:y<=1987?21:y<=1989?22.5:y<=1993?24:y<=1996?25:26;
@@ -29,7 +29,8 @@ export function era(year){
   o.vtop=y<=1979?12.8:y<=1985?13.8:y<=1991?14.8:y<=1996?15.3:15.5; o.acc=y<=1979?0.50:y<=1985?0.58:y<=1991?0.64:y<=1996?0.69:0.72;
   /* the bike */
   o.twin=y<=1980; o.travel=y<=1974?0.12:y<=1977?0.16:y<=1980?0.19:y<=1981?0.24:y<=1984?0.27:y<=1989?0.29:0.30; o.sag=o.travel*0.33;
-  o.air=y<=1981; o.drumF=y<=1981; o.drumR=y<=1984; o.roundPlate=y<=1984; o.roundTank=y<=1981; o.longSeat=y<=1986; o.pipe=y<=2003;
+  o.air=y<=1981; o.drumF=y<=1983; o.drumR=y<=1986; o.roundPlate=y<=1984; o.roundTank=y<=1981; o.longSeat=y<=1986; o.pipe=y<=2003;
+  o.cfork=y<=1988; o.lowF=y<=1976; o.tube=y<=1989?2:y<=1996?1:0;   /* (r3d-era.js: the right-way-up fork to 1988, the low front fender to 1976, steel tubes for the frame: round to 1989, oval to 1996) */
   o.open=y<=1980; o.mouth=y<=1980;                              /* open-face helmet, peak and mouth guard */
   /* the style (r3d-style.js carries the man; this is the time): how much he stands, how rarely he scrubs, when a whip is ridden at all */
   o.stand=y<=1979?0.45:y<=1985?0.62:y<=1991?0.8:0.95; o.scrub=y<=1989?0:y<=1994?0.35:y<=1997?0.7:1; o.whip=y<=1989?0:y<=1993?0.3:y<=1996?0.6:1; o.feet=y<=1985?1:y<=1992?0.7:0.5;
@@ -39,14 +40,14 @@ export function era(year){
   o.wall=y>=1998; o.bales=y<=1995; o.rope=y<=1977; o.snow=y<=1985; o.banner=y<=1979?0.35:y<=1986?0.55:y<=1992?0.75:y<=1997?0.9:1;
   TAB[y]=o; return o;
 }
-const NOW={year:0,old:false,flight:99,hk:1,triple:true,rhythmMax:3,whoopH:0.75,whoopSp:4.2,berm:1.5,vtop:15.5,acc:0.72,twin:false,travel:0.30,sag:0.10,air:false,drumF:false,drumR:false,roundPlate:false,roundTank:false,longSeat:false,pipe:false,open:false,mouth:false,
+const NOW={year:0,old:false,flight:99,hk:1,triple:true,rhythmMax:3,whoopH:0.75,whoopSp:4.2,berm:1.5,vtop:15.5,acc:0.72,twin:false,travel:0.30,sag:0.10,air:false,drumF:false,drumR:false,roundPlate:false,roundTank:false,longSeat:false,pipe:false,cfork:false,lowF:false,tube:0,open:false,mouth:false,
   stand:1,scrub:1,whip:1,feet:0.5,heel:false,nofoot:false,wall:true,bales:false,rope:false,snow:false,banner:1};
 let CUR=NOW;
 /* the era of the race on the screen (race3d.js setRace) and a tag for the geometry caches (a bike built for 1978 is not the bike of 2025) */
 export const OLD={
   set(year){ CUR=era(year); return OLD.tag(); },
   cur(){ return CUR; },
-  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n"):""; },
+  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n")+(CUR.cfork?"c":"u")+(CUR.lowF?"l":"")+CUR.tube:(CUR.pipe?"p":""); },
   era:era
 };
 
@@ -115,7 +116,7 @@ export function dressDrum(K,B,rear,d,TV){
 /* the expansion chamber of a two-stroke: the header swells into a fat tapered belly on the right of the engine (it lies over the thin header of the model, which stays inside it) */
 export function dressPipe(K,B,d,TV){
   const {V,withMat,MAT,sweep}=K, H=K.HDR.map(p=>V(p[0],p[1],p[2]+0.012)), rad=t=>0.0185+0.036*Math.pow(Math.sin(Math.PI*Math.min(1,Math.max(0,(t-0.08)/0.78))),1.2)+0.004*t;
-  B.add(sweep(H,rad,d>=2?12:d===1&&!TV?8:6,{per:d>=2?3:1,caps:false}),withMat(MAT.exh,{ao:0.9}));
+  B.add(sweep(H,rad,d>=2?12:d===1&&!TV?8:6,{per:d>=2?3:1,caps:false}),withMat(MAT.exh,{ao:0.9,ctl:8}));   /* (ctl 8: folded away on a four-stroke of 2002-2003, r3d-era.js ERA_VS) */
 }
 /* ---------------- 3. THE RIDER and the RIDING ---------------- */
 /* how a rider of this year rides: the multipliers r3d-air.js / r3d-riding.js may apply (1 = today); never a rule that moves the model */
@@ -125,8 +126,8 @@ export function place(year){ const E=era(year); return {wall:E.wall,bales:E.bale
 /* the ad boards of the old seasons, drawn over the modern strip (8 panels of PW x PH): painted plywood in dull flat colours with one plain word each, a rope-and-stake look in the first years; fewer words the earlier the year (era().banner) */
 export function boards(x,PW,PH,year,R){
   const E=era(year), W=PW*8, cols=[["#d9d2bd","#2a2a26"],["#7d1f1c","#e8e0cc"],["#1d2c4a","#e6dcc0"],["#4b5b3a","#ece6d2"],["#c9b27a","#2b2418"],["#2b2b2b","#d8d0b8"],["#a8452a","#efe6cf"],["#cfc8b4","#7a1d1d"]],
-    wd=["MX WAR","SUPERCROSS","MOTOCROSS","RACE DAY","PITS","MX WAR","FULL SEND","SUPERCROSS"], blank=Math.round((1-E.banner)*8*0.9);
-  x.save(); x.setTransform(1,0,0,1,0,0);
+    wd=["MOTOR OIL","SUPERCROSS","MOTOCROSS","RACE DAY","TIRES","SPARK PLUGS","PITS","CHAINS"], blank=Math.round((1-E.banner)*8*0.9);   /* (plain words of the trade: no company names) */
+  x.save();   /* (in the caller's frame: the tall wall texture draws the boards in its lower row; a reset here painted them into the concrete row above, where the 1980s showed the boards of today) */
   for(let k=0;k<8;k++){ const c=cols[(k*3+year)%8], x0=k*PW, plain=((k*5+year)%8)<blank;
     x.fillStyle=plain?"#b9ae93":c[0]; x.fillRect(x0,0,PW,PH);
     x.globalAlpha=0.22; x.fillStyle="#3a2e1c"; for(let i=0;i<14;i++) x.fillRect(x0,R()*PH,PW,0.8+R()*1.4); x.globalAlpha=1;   /* the plank joints and the grain */

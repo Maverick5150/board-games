@@ -52,7 +52,8 @@ import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js"; 
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
 import {createHome} from "./r3d-home.js";   /* number 29: the home crowd's signs */
-import {OLD,layout as oldLayout} from "./r3d-olddays.js";   /* the old seasons (1972-1999): the era table, the picture's own track of the time */
+import {OLD,layout as oldLayout} from "./r3d-olddays.js";
+import {eraRace} from "./r3d-era.js";   /* the looks of a year: plates and the red plate of the time, two-strokes (r3d-era.js) */   /* the old seasons (1972-1999): the era table, the picture's own track of the time */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
 const FIT_LO=0.70, FIT_HI=1.15;
@@ -267,7 +268,7 @@ function create0(host,hooks){
     list=o.riders.map((r,k)=>({s:r.s!=null?r.s:k,color:r.color,accent:r.accent,num:r.num,name:r.name,dev:r.dev||null,red:!!r.red,me:!!r.me}));
     HOME.set(look,list);   /* (number 29: a rider at home) */
     N=list.length; meSeats=list.filter(r=>r.me).map(r=>r.s); redSeat=(list.find(r=>r.red)||{s:-1}).s;
-    R=createRiders(list,Object.assign({year:o.year},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
+    eraRace(o); R=createRiders(list,Object.assign({year:o.year},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
     // [hook:fx]
     FX=createFx(Object.assign({C:C,look:look,cam:cam},QUAL.options(LO))); scene.add(FX.group);   /* the roost and dust particles: a new system for every race (r3d-fx.js) */
     // [/hook:fx]

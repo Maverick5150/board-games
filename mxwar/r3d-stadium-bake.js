@@ -4,6 +4,7 @@
    suiteTex  - the glass of the suites: dark glass, every third box warm, never two neighbours alike (48 m per repeat);
    glowBake  - the sprite sheet of the lamps: a wide soft glow, a six-pointed star, a beam of haze (three tiles, 256 px each).
    Original art, no logo, no brand. Pure canvas drawing, nothing per frame. ES module. */
+import {clothWords} from "./r3d-era.js";
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {canvas,tex,rngf,getAniso,sstep} from "./r3d-util.js";
 const THREE=THREE_NS;
@@ -23,14 +24,14 @@ function leaner(x,cx,top,h,R){
   if(R()<0.42){ x.fillStyle="#0c0d10"; x.fillRect(cx+hr*0.6,top+h*0.08,hr*0.9,hr*1.4); x.fillStyle="rgba(150,190,255,0.55)"; x.fillRect(cx+hr*0.8,top+h*0.12,hr*0.5,hr*0.8); }   /* a phone held up */
 }
 /* the wall strip: one canvas, three rows. PW = width of one board panel (the old strip is 8 of them) */
-export function wallTex(lo,paintBoards){
+export function wallTex(lo,paintBoards,year){
   const sc=lo?0.5:1, W=2048*sc, PH=96*sc, P1=88*sc, H=PH*2+P1, c=canvas(W,H), x=c.getContext("2d"), R=rngf(9137);
   x.fillStyle="#08090c"; x.fillRect(0,0,W,H);
   /* the boards at the bottom: the caller's picture, in its own coordinates (8 panels of 256 x 96) */
   x.save(); x.translate(0,PH+P1); paintBoards(x,PH); x.restore();
   /* ---- the second row: dark cloths hung on the wall, 110-230 px each (1.2-2.6 m), half of them without a word ---- */
   x.save(); x.translate(0,PH); x.beginPath(); x.rect(0,0,W,P1); x.clip(); x.scale(sc,sc);
-  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","MX WAR","FLAT OUT","RACE DAY","MAIN EVENT"];
+  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=clothWords(year);   /* (the words of the time: r3d-era.js) */
   let wi=0; const splits=[[256],[128,128],[100,156],[156,100],[88,168],[168,88],[120,136],[136,120]];
   for(let pn=0;pn<8;pn++){ let px=pn*256; for(const w of splits[(pn*5+3)%8]){ const col=base[(R()*base.length)|0], g=x.createLinearGradient(0,0,0,88); g.addColorStop(0,col); g.addColorStop(1,"#0a0b10");
     x.fillStyle=g; x.fillRect(px,0,w-3,88);
