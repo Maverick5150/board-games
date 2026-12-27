@@ -6,6 +6,7 @@
    applyApparel(sh, level, kind, G): patches a three.js shader (kind "cloth" = the body, "shell" = the near rider's helmet); G = {gear, gearL, num, numG}: the uniforms. */
 import {REG,MAP,NUMB,CELL,COLS,ROWS} from "./r3d-gear.js";
 import {CLOTH_R} from "./r3d-rider-cloth.js";   /* the cloth package: the folds, seams and flutter baked from a cloth simulation (one sheet under every layout) */
+import {PRINT_GLSL,printHook} from "./r3d-crisp.js";   /* crystal clear surfaces: the near print (the three biggest riders' numbers at twice the fineness) */
 
 /* what the vertex shader hands the fragment shader */
 export const AP_VERT_DECL=`
@@ -26,6 +27,7 @@ const AP_FS_DECL=`
 #ifdef MX_APPAREL
 varying vec3 vApP; varying vec4 vApI; varying vec3 vApT; varying vec4 vApA; varying float vApD; varying vec3 vApC; varying vec2 vApN; uniform float uTime;
 uniform sampler2D uGear; uniform float uGearL; uniform sampler2D uNum; uniform vec3 uNumG; uniform sampler2D uGearH; uniform vec3 uGearHR; int apHi=-1;   /* (the faces package, 19e: a close rider's own cell at twice the fineness, r3d-riders.js fineStep) */
+${PRINT_GLSL}
 /* materials per part of the outfit, set while painting: roughness, metalness, sheen, clear coat, how much mud covers it, the highlight of the plain-light tier (strength, sharpness) */
 float apRo=-1.0; float apMe=0.0; float apSh=1.0; float apCc=1.0; float apMk=0.0; float apGl=0.0; float apGp=30.0;
 float apSd=1.0, apRm=1.0, apFf=0.0; vec4 apLz=vec4(0.0); vec3 apLt=vec3(1.0);   /* (the faces package: apSd how much of the direct light reaches it (the face in the helmet's shade), apLz what a lens mirrors: sky, ground, the shining things, apLt its tint) */
@@ -83,7 +85,7 @@ const AP_FS_COLOR=`
      c=apCloth(gJ,C1,C2,C3,vApD*(bk?-0.8:2.0));
      vec2 n=bk?vec2(0.5+P.z/${f2(NUMB.BW*2)},(P.y-${f2(NUMB.BY)})/${f2(NUMB.BH)}):vec2(0.5-P.z/${f2(NUMB.FW*2)},(P.y-${f2(NUMB.FY)})/${f2(NUMB.FH)}*${f2(NUMB.FV)});
      n+=apCN.xy*uClothG.x*(bk?vec2(${f2(0.008/(NUMB.BW*2))},${f2(-0.008/NUMB.BH)}):vec2(${f2(0.008/(NUMB.FW*2))},${f2(-0.008/NUMB.FH*NUMB.FV)}));   /* (the print rides the folds: a few mm where the cloth turns) */
-     if(n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<(bk?0.99:${f2(NUMB.FV)})){ apNm=1.0; vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z*(bk?${f2(1/(NUMB.BW*2))}:${f2(1/(NUMB.FW*2))}),1.0)));
+     if(n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<(bk?0.99:${f2(NUMB.FV)})){ apNm=1.0; vec4 t=mxPrint(n,bk?${f2(1/(NUMB.BW*2))}:${f2(1/(NUMB.FW*2))},mpp,vApI.w,vApN);
        float fold=0.80+0.20*smoothstep(0.0,0.5,dot(c,vec3(0.5))); c=mix(c,t.rgb*0.80*fold,t.a); }
      apGl=0.030; apGp=7.0; }
    else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; vec4 gS=apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay);
@@ -276,7 +278,7 @@ if(apCW>0.0&&uClothG.x>0.0){
 
 /* patch a skin material's shader for the apparel: level 1 flat panels, 2 + noise / creases / mud (kind "shell" = the helmet) */
 export function applyApparel(sh,level,kind,G){
-  sh.uniforms.uGear=G.gear; sh.uniforms.uGearL=G.gearL; sh.uniforms.uGearH=G.gearH; sh.uniforms.uGearHR=G.gearHR; sh.uniforms.uNum=G.num; sh.uniforms.uNumG=G.numG; sh.uniforms.uCloth=G.cloth; sh.uniforms.uClothG=G.clothG;
+  sh.uniforms.uGear=G.gear; sh.uniforms.uGearL=G.gearL; sh.uniforms.uGearH=G.gearH; sh.uniforms.uGearHR=G.gearHR; sh.uniforms.uNum=G.num; sh.uniforms.uNumG=G.numG; sh.uniforms.uCloth=G.cloth; sh.uniforms.uClothG=G.clothG; printHook(sh.uniforms,G);
   const hi=level>=2, helmet=kind==="shell", defs="#define MX_APPAREL\n"+(hi?"#define MX_APPAREL_HI\n":"")+(helmet?"#define MX_APPAREL_HELMET\n":"");
   sh.vertexShader=defs+sh.vertexShader;
   let fs=defs+sh.fragmentShader;
