@@ -1224,8 +1224,8 @@
     function gone(v) {
       if (v && far()) { if (L3 === v) { L3 = null; lRace = null; } try { v.dispose(); } catch (e) { } return; }
       lowered = true; lostN++;
+      if (V3 === v) V3 = null; if (L3 === v) L3 = null; if (window.__mxpv3 === v) window.__mxpv3 = null; try { v.dispose(); } catch (e) { }   /* (the dead view goes first, also when no new one is made: its canvas, world and textures) */
       if (dead || lostN > 2) { st3 = "failed"; diag("off", "the TV's graphics chip dropped the 3D picture (WebGL context lost)"); released(); return; }
-      if (V3 === v) V3 = null; if (L3 === v) L3 = null; if (window.__mxpv3 === v) window.__mxpv3 = null; try { v.dispose(); } catch (e) { }
       st3 = "off"; diag("loading", "the graphics chip dropped the 3D picture: made again, smaller"); released(); show();
       setTimeout(function () { if (!dead && st3 === "off" && !far()) { load(); show(); } }, 400);
     }

@@ -1293,7 +1293,7 @@ function to2D(){ if(V3) try{ V3.show(false); }catch(e){} mode3D(); drawGfx(); if
 var lostN=0;
 /* 2026-12-27 (the Fire Stick): a lost graphics context no longer ends the 3D for the visit. The view is let go and made again once or twice at FIRE TV LITE (the smaller picture, fewer spectators: mxwar/r3d-guard.js); the race rides on in 2D meanwhile and comes back to 3D by itself (load3D) */
 function lost3D(){
-  if(lostN++>=2||!want3D()||!window.__mxwar){ v3state="failed"; to2D(); return; }
+  if(lostN++>=2||!want3D()||!window.__mxwar){ var d=V3; v3state="failed"; to2D(); if(d){ V3=null; if(window.__mxv3===d) window.__mxv3=null; try{ if(d.dispose) d.dispose(); }catch(e){} } return; }   /* (the dead view goes too: its canvas, world and textures) */
   var v=V3; V3=null; v3state="off"; if(window.__mxv3===v) window.__mxv3=null; try{ if(v&&v.dispose) v.dispose(); }catch(e){}
   try{ document.documentElement.setAttribute("data-quality","lite"); }catch(e){}
   to2D(); setTimeout(function(){ if(v3state==="off"&&want3D()) load3D(); },400);
