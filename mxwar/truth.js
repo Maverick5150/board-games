@@ -144,9 +144,9 @@ function make(X){
     var r=A.race, s=st(), rows, i, x, best=99, hum=false; if(!r||!s) return 1;
     if(PAST[k]){
       if(closing()) return 0;   /* the last two laps are the race's own */
-      var big=r.isFinal, n=s.told[k]|0, all=s.told.all|0, id=cd&&cd.subj&&cd.subj[0];
-      if(k==="colour") return n>=(big?5:2)?0:1;
-      if(all>=(big?6:2)||n>=(k==="venue"||k==="series"?1:k==="place"?2:big?3:1)) return 0;
+      var big=r.isFinal, n=s.told[k]|0, all=s.told.all|0, id=cd&&cd.subj&&cd.subj[0], mn=(r.len|0)*(r.lapS||0)/60, xl=mn>8?Math.floor((mn-8)/2.5):0;   /* (2026-12-27) a long race (a 20 minute moto) has room for more than a heat: one more look back for every 2.5 minutes over 8 */
+      if(k==="colour") return n>=(big?5:2)+xl?0:1;
+      if(all>=(big?6:2)+xl||n>=(k==="venue"||k==="series"?1:k==="place"?2:big?3:1)+(xl>>1)) return 0;
       if(id!=null&&(s.who[id]|0)>=1) return 0;   /* one look back at a man a race is enough */
       return 1;
     }
