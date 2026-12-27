@@ -93,10 +93,11 @@ const AP_FS_COLOR=`
    else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5;
      { float lat=az-0.095, px=P.x-0.006, r2=max(px*px+lat*lat,1e-5); vec3 gu=vec3(lat,0.0,-px*sign(P.z))*(0.1591549/r2), gv=vec3(0.0,${f2(-1/MAP.PH)},0.0); vec2 q=vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)});
        apCN=apClothAt(${v4(CLOTH_R.PT)},q,gu,gv,dPx,dPy); apCW=1.0; apFrame(gu,gv,dPx,dPy,dEx,dEy); apKn=vec2(sin(a*${f2(0.60/0.0034*2*Math.PI)}),sin(q.y*${f2(MAP.PH/0.0040*2*Math.PI)})); }
-     if(P.z<0.0&&abs(a-0.5)<0.10) a=1.0-a;   /* (the left leg is the right one's mirror image: the word down the thigh is turned back so that it reads) */
-     bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)}),dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
+     vec2 tq=vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)});
+     if(P.z<0.0){ if(abs(tq.x-0.5)<0.1071&&abs(tq.y-0.50694)<0.19444) tq.y=1.01389-tq.y; else if(abs(tq.x-0.5)<0.135&&tq.y>0.86&&tq.y<0.97) tq.x=1.0-tq.x; }   /* (the left leg is the right one's mirror image: the faces package: the word down the thigh sits on its own label, turned end for end there so that it reads from the knee to the hip; the word round the boot's top is turned across) */
+     bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},tq,dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
    else if(part<4.5){ float a=atan(P.x-0.010,az-0.095)*0.1591549+0.5; vec3 W=vec3(0.80,0.81,0.83), K=vec3(0.030,0.031,0.036);
-     vec3 m=vec3(0.0116,0.0103,0.0103), e=bt==0?vec3(0.62,0.63,0.66):(bt==1?vec3(0.30,0.30,0.32):(bt==2?C3*0.8:C2));   /* boots: #1c1a1a every pair (the faces package: there were white ones and some in the team's colour), the trim light grey, dark grey, the third colour or the second */
+     vec3 m=vec3(0.0116,0.0103,0.0103), e=bt==0?vec3(0.030,0.028,0.028):(bt==1?vec3(0.052,0.052,0.056):(bt==2?mix(vec3(0.02),C3,0.30):mix(vec3(0.02),C2,0.30)));   /* boots: #1c1a1a every pair (the faces package: there were white ones and some in the team's colour); the plates a shade off it (#302e2e, #403f41 or a dark tint of the team's colour); only the buckles are light */
      float vk=smoothstep(0.05,0.20,max(max(vc.r,vc.g),vc.b)); c=mix(vc,apMix(apTex(${v4(REG.BT)},vec2(a,(${f2(MAP.BT)}-P.y)/${f2(MAP.BH)}),dd,lay),m,e,C3),vk); apGl=0.16*vk; apGp=26.0; }
    else if(part<5.5){ c=vc; if(P.y>0.600&&P.y<0.735&&P.x>0.085){
      /* THE FACE (the faces package), painted here where it is sharp (the vertex colours of 1 cm rings smeared a mouth into a black hole): the mouth's line 5.8 cm wide, the lower lip in the light,
@@ -148,22 +149,25 @@ const AP_FS_COLOR=`
   #ifdef MX_APPAREL_HELMET
    cov=(part>7.5&&part<9.5)?0.03:((part>9.5&&part<10.5)||(part>6.5&&part<7.5))?0.12:0.08; dcov=(part>6.5&&part<7.5)||(part>8.5&&part<9.5)?0.14:0.06;
   #else
-   if(part<0.5){ cov=0.15*(0.40+0.60*(1.0-smoothstep(0.04,0.50,P.y)))*mix(0.30,1.0,step(P.x,0.0)); dcov=0.05; }
+   if(part<0.5){ cov=(P.x<0.008?0.17:0.10)*(0.35+0.65*(1.0-smoothstep(0.04,0.50,P.y))); dcov=0.05; }   /* (the faces package, measured on the screen at full mud: the back 15 %, the front a little less) */
    else if(part<1.5){ cov=0.05+0.17*(1.0-smoothstep(-0.05,0.25,P.y)); dcov=0.06; }
    else if(part<2.5){ cov=0.20; dcov=0.07; }
-   else if(part<3.5){ float kn=apBand(P.y,-0.545,-0.330,fw)*smoothstep(-0.005,0.03,P.x); cov=0.10+0.30*kn+0.16*(1.0-smoothstep(-0.62,-0.45,P.y)); dcov=0.04+0.12*kn; }
-   else if(part<4.5){ cov=0.60*(0.80+0.20*smoothstep(-0.60,-0.92,P.y)); dcov=0.12; gm=max(gm,0.40); }
+   else if(part<3.5){ float kn=apBand(P.y,-0.545,-0.330,fw)*smoothstep(-0.005,0.03,P.x); cov=0.11+0.40*kn+0.20*(1.0-smoothstep(-0.62,-0.45,P.y)); dcov=0.04+0.12*kn; }   /* (knees 35 %) */
+   else if(part<4.5){ cov=0.66*(0.80+0.20*smoothstep(-0.60,-0.92,P.y)); dcov=0.12; gm=max(gm,0.40); }   /* (boots 60 %: the splashes and, below, the cake) */
    else { cov=0.12; dcov=0.05; }
   #endif
-  { float nmk=mix(1.0,0.10,apNm); vec2 uv=vec2(P.z+P.x*1.31,P.y)+vApI.w*vec2(7.7,3.3), uvB=vec2(uv.x*0.80-uv.y*0.60,uv.x*0.60+uv.y*0.80)+9.1;
+  { float nmk=mix(1.0,0.05,apNm); vec2 uv=vec2(P.z+P.x*1.31,P.y)+vApI.w*vec2(7.7,3.3), uvB=vec2(uv.x*0.80-uv.y*0.60,uv.x*0.60+uv.y*0.80)+9.1;
     float dn=gm*cov*nmk/0.26;
     #ifdef MX_APPAREL_HELMET
     const float s3k=0.22;   /* (the faces package: on the helmet the centimetre drops made a printed grid of dots: few of them) */
     #else
     const float s3k=1.0;
     #endif
-    vec2 s1=apSpl(uv*16.0,clamp(0.55*dn,0.0,1.0),0.40,0.064), s2=apSpl(uvB*45.0,clamp(0.32*dn,0.0,1.0),0.40,0.15), s3=apSpl(uv.yx*100.0+3.7,clamp(0.30*dn*s3k,0.0,1.0),0.42,0.20);
-    float mm=max(s1.x,max(s2.x,s3.x)), sh=s1.x>=max(s2.x,s3.x)?s1.y:(s2.x>=s3.x?s2.y:s3.y);
+    vec2 s0=apSpl(uvB.yx*8.5+2.1,clamp(0.50*dn,0.0,1.0),0.34,0.036), s1=apSpl(uv*16.0,clamp(0.55*dn,0.0,1.0),0.40,0.064), s2=apSpl(uvB*45.0,clamp(0.32*dn,0.0,1.0),0.40,0.15), s3=apSpl(uv.yx*100.0+3.7,clamp(0.30*dn*s3k,0.0,1.0),0.42,0.20);   /* (four sizes: 3 to 8 cm, 2 to 5, 1 to 2, the drops) */
+    vec2 sA=s0.x>=s1.x?s0:s1, sB=s2.x>=s3.x?s2:s3, sM=sA.x>=sB.x?sA:sB; float mm=sM.x, sh=sM.y;
+    #ifndef MX_APPAREL_HELMET
+    if(part>3.5&&part<4.5){ float ck=gm*smoothstep(-0.84,-0.95,P.y+0.05*(apN2(uv*vec2(26.0,34.0))-0.5)); mm=max(mm,ck); sh=mix(sh,0.45,ck*(1.0-sM.x)); }   /* (the boot's foot is caked: the mud is a crust from the sole up, its edge ragged) */
+    #endif
     #ifdef MX_APPAREL_HELMET
     vec2 d1=apSpl(uvB*38.0+5.3,clamp(dcov*nmk/0.26*0.7,0.0,1.0),0.42,0.34);   /* (dust: soft spots of 1 to 2 cm) */
     #else
