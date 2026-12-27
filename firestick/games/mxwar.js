@@ -2019,7 +2019,7 @@
       SHW.on = true; SHW.kind = kind; SHW.cap = ""; SHW.i = 0; SHW.n = 0;
       var why = "none";
       try {
-        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { return !(rv.holding && rv.holding()); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc, flown: !!flown,
+        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { if (rv.holding && rv.holding()) return false; return kind !== "pre" || !V || !(V.mode !== "gate" || !(V.rs && V.rs.length)); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc, flown: !!flown,
           seg: function (seg, i, n) { SHW.cap = showCap(seg); SHW.i = i; SHW.n = n; pushNow(); if (booth && booth.showSeg) try { return booth.showSeg(seg, i, n, kind); } catch (e) { } return true; },
           end: function (w) { if (booth && booth.showEnd) try { booth.showEnd(w, kind); } catch (e) { } } });
       } catch (e) { stats.errors.push("show: " + (e && e.message || e)); }
