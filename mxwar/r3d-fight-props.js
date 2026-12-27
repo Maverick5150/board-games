@@ -30,12 +30,12 @@ export function createFightProps(THREE,o){
     mark("cheek",()=>{ add(T,sph,0.034,0.036,0.026,0.062,-0.040,0.050,0.15,fl); add(T,sph,0.034,0.036,0.026,0.062,-0.040,-0.050,-0.15,fl); });   /* the cheeks (redden under the punches) */
     mark("nose",()=>add(T,sphS,0.020,0.024,0.018,0.098,-0.020,0,0,[fl[0]*0.97,fl[1]*0.90,fl[2]*0.88]));   /* the nose */
     add(T,sphS,0.020,0.016,0.024,0.083,0.016,0.034,0,sh); add(T,sphS,0.020,0.016,0.024,0.083,0.016,-0.034,0,sh);   /* (the eye sockets in shadow) */
-    add(T,sphS,0.011,0.009,0.011,0.090,0.016,0.034,0,dk); add(T,sphS,0.011,0.009,0.011,0.090,0.016,-0.034,0,dk);   /* the eyes */
+    add(T,sphS,0.008,0.007,0.009,0.091,0.016,0.034,0,dk); add(T,sphS,0.008,0.007,0.009,0.091,0.016,-0.034,0,dk);   /* the eyes */
     mark("brow",()=>{ add(T,box,0.005,0.005,0.020,0.090,0.038,0.034,0.10,hr); add(T,box,0.005,0.005,0.020,0.090,0.038,-0.034,-0.10,hr); });   /* the brows */
     add(T,box,0.006,0.007,0.030,0.090,-0.054,0,0,lip);                       /* the mouth */
     mark("ear",()=>{ add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,0.080,0,ear); add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,-0.080,0,ear); });   /* the ears */
-    add(T,sph,0.078,0.115,0.074,-0.014,-0.150,0,0,[fl[0]*0.96,fl[1]*0.88,fl[2]*0.86]);   /* the neck (wide enough to cover the dark neck brace of the rider's own body under it) */
-    add(T,cap,0.104,0.119,0.088,-0.012,0.006,0,0.30,hr);                     /* the hair: a cap, the front lifted, the back down to the nape */
+    add(T,sph,0.064,0.115,0.062,-0.014,-0.150,0,0,[fl[0]*0.96,fl[1]*0.88,fl[2]*0.86]);   /* the neck (wide enough to cover the dark neck brace of the rider's own body under it) */
+    add(T,cap,0.104,0.119,0.088,-0.012,0.002,0,0.12,hr);                     /* the hair: a cap, the front lifted, the back down to the nape */
     add(T,sphS,0.040,0.030,0.036,0.030,0.108,0.020,0.0,hr); add(T,sphS,0.040,0.030,0.036,-0.040,0.100,-0.030,0.0,hr); add(T,sphS,0.036,0.030,0.040,0.0,0.090,0.062,0.0,hr); add(T,sphS,0.036,0.030,0.040,-0.010,0.090,-0.062,0.0,hr);   /* (tufts: the hair is not a smooth cap) */
     add(T,sph,longHair?0.056:0.0001,longHair?0.075:0.0001,longHair?0.074:0.0001,-0.058,-0.050,0,0,hr);   /* (longer at the back) */
     return T; }
