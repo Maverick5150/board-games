@@ -1105,6 +1105,9 @@
      draws it over the lane wherever WebGL2 works, riding the 2D track's clock (V3.setModel). Every call below is what the race needs: the track (series +
      venue key) and the 3D race (race3D: the round, the riders), the riders (team colours, plates, the red plate, the people), the pace (the real lap and
      first lap), the corner hole, the gate, each lap's standings and laps decided, crashes, the yellow flag, the flags, the riding clock. */
+  /* the TV's Menu (firestick/index.html #pmMenu) pauses a race as the solo Menu does: the race clock and the announcers wait while it is open */
+  function menuUp() { var el = document.getElementById("pmMenu"), B = window.BGUI; try { return !!(el && B && B.sheet && B.sheet.isOpen(el)); } catch (e) { return false; } }
+  var rvLive = false;   /* a race is on the TV: the Menu's line says the race waits (menuNote below) */
   function raceView(host, host3) {
     var T = null, nop = function () { };
     try { T = MX.Track ? MX.Track.create(host) : null; } catch (e) { T = null; }
@@ -1187,7 +1190,7 @@
     var freshT = 0;
     function show() {
       var a = is3(), hd = holding(), fr = false; try { fr = !!(a && !hd && live && V3.fresh && V3.fresh()); } catch (e) { } if (fr) { clearTimeout(freshT); freshT = setTimeout(function () { if (!dead) show(); }, 90); }   /* (fr: the first pictures of this race are still being drawn: the loading picture stays, never a black screen) */
-      T.setLive(live && !document.hidden && (noHold || !hd));
+      T.setLive(live && !document.hidden && !menuUp() && (noHold || !hd)); rvLive = live && !dead;
       if (wasLive !== !!T.live) { wasLive = !!T.live; if (liveFn) try { liveFn(wasLive); } catch (e) { } } T.show(live && !a && !(st3 === "loading" && hd)); if (V3) { try { V3.show(live && a); } catch (e) { } }
       var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr))); if (mn && live && (hd || fr) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx", race ? { series: race.series, year: race.year || 0, round: race.round || (race.cal && race.cal.n) || 1 } : null); }
       if (modeFn) try { modeFn(a); } catch (e) { }
@@ -1263,6 +1266,7 @@
         return mv;
     }
     if (RM && RM.usable()) { pick(); if (!far()) load(); else released(); } else load();
+    var menuWas = false, menuIv = setInterval(function () { var m = menuUp(); if (m !== menuWas && !dead) { menuWas = m; show(); } }, 250);   /* (the Menu opened or closed: the clock stops or goes on) */
     var diagIv = setInterval(function () { if (!dead && st3 === "on") try { localStorage.setItem("bg_mxwar_tvdiag", JSON.stringify({ t: Date.now(), text: diagText() })); } catch (e) { } }, 15000);   /* (the lobby's line shows the latest numbers) */
     return {
       ok: true, get kind() { return is3() ? "3d" : "2d"; }, is3D: is3, state3D: function () { return st3; },
@@ -1327,7 +1331,7 @@
       tick: function () { return T.tick ? T.tick() : T.clock(); },
       diag: diagText,
       frameMs: function () { if (!is3()) return 0; try { var q = V3.quality(); return Math.min(1000, q && q.ladderMean || 0); } catch (e) { return 0; } },   /* fix2: the 3D picture's mean frame (the early lock) */
-      destroy: function () { dead = true; clearInterval(diagIv); document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (offRM) offRM(); clearTimeout(standT); clearTimeout(backT); if (R3) { try { R3.dispose(); } catch (e) { } if (V3 === R3) V3 = null; R3 = null; } if (L3 && L3 !== V3) { try { L3.dispose(); } catch (e) { } } L3 = null; if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
+      destroy: function () { dead = true; rvLive = false; clearInterval(diagIv); clearInterval(menuIv); document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (offRM) offRM(); clearTimeout(standT); clearTimeout(backT); if (R3) { try { R3.dispose(); } catch (e) { } if (V3 === R3) V3 = null; R3 = null; } if (L3 && L3 !== V3) { try { L3.dispose(); } catch (e) { } } L3 = null; if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
     };
   }
 
@@ -1466,7 +1470,7 @@
     function camInfo() { var on = rv.is3D(), o = { on: on, id: on ? rv.camId() : "", name: on ? rv.camName() : "", modes: on ? rv.camModes() : [] }; if (on && typeof RPV !== "undefined") { if (RPV.on) o.rp = 1; if (rpSet() !== "off") o.rpOk = 1; } return o; }   /* brief 72: rp = a replay on the TV now; rpOk = the phone's Replay button works */
     if (MX.Booth && MX.Announce && window.BGVoice) {
       try {
-        booth = MX.Booth.create({ sayNames: function () { return MX.Booth.say.all(); }, speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: false, quiet: skipSheetUp() }; }, onChange: annBand,
+        booth = MX.Booth.create({ sayNames: function () { return MX.Booth.say.all(); }, speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: menuUp(), quiet: skipSheetUp() }; }, onChange: annBand,
           onStory: function (st) { try { rv.focus(st); } catch (e) { } },   /* what the line is about: the director's picture follows it (solo and Party share r3d-cams.js) */
           clock: function () { return modelOn() ? { t: rv.clock(), rate: modelRate(ui.rc) } : null; },
           career: function (n) { try { return MX.Journal ? MX.Journal.career(null, n) : []; } catch (e) { return []; } } });   /* mxann4: the people's earlier seasons on this TV */   /* the race clock the picture is at: the commentator reads the race at that moment */
@@ -3312,6 +3316,7 @@
     versionName: versionName,
     lobby: lobby,
     start: start,
+    menuNote: function () { return rvLive ? "the race waits while this is open" : ""; },   /* the host's Menu line (the Menu pauses a race: menuUp) */
     noWait: true
   });
   SAVE.adopt();   /* the old private autosave moves into the host's saved game, once */
