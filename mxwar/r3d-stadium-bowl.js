@@ -359,7 +359,7 @@ export function stadium(C,look,q,root,ctx){
   ctx.screen=function(lap,len,num){ board.lap=lap|0; board.len=len|0; if(num!=null) board.num=num; if(!lap) board.T=null; board.dirty=true; redraw(); };
   ctx.screen(0,0,null);
   /* the night sky and the haze of a big night */
-  if(lo){ ctx.sky(0x030407,0x090c14,0x1b1e28); ctx.fog(0x1a2a48,12,1900); CR.uFogK.value=0.85;   /* (package 11: the air lifts black to about 0.05 at the far wall, with a blue cast; it was 0.07-0.10 and grey. After the lead's new film curve the look lays
+  if(lo){ ctx.sky(0x030407,0x090c14,0x1b1e28); ctx.fog(0x1a2a48,12,720); CR.uFogK.value=1.0;   /* (sky team, reviews 3 and 4: "the far stands as sharp as the riders": the same dark air nearer, 18 to 26 parts in 100 at 100 to 150 m, and the crowd takes it whole: softer at the back, never lighter) */   /* (package 11: the air lifts black to about 0.05 at the far wall, with a blue cast; it was 0.07-0.10 and grey. After the lead's new film curve the look lays
      its own air over the upper half (+0.05): with this fog at #34508a the roof read 0.11 between the lamps, 0.03-0.08 asked) */ }   /* (number 30 C: the night over a lit stadium is black, not navy; the air inside is full of light and dust: what is far is paler and softer. On the Fire TV's tier the fog is the only haze there is) */
   else { ctx.sky(0x04060e,0x101838,0x26253f); ctx.fog(0x141a2e,140,600); }
   /* per frame: the clock of the shaders, the ribbon's scroll, the board's clock */
