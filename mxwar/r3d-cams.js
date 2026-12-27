@@ -660,7 +660,7 @@ export function createCams(VIEW){
     if(shot.why==="holeshot"&&shot.t<shot.min&&pri<9.3) return true;   /* the holeshot shot plays its 4.5 s: no line cuts it */
     if(shot.type==="line"&&shot.pri>=9) return true;
     if(shot.story&&story&&shot.story!==story&&VIEW.T<shot.story.until&&shot.t<2.5&&shot.story.pri>=pri) return true;   /* a story is on the screen for 2.5 s before the next one cuts it */
-    if(pri<9&&shot.type!=="gate"&&shot.t<(story&&story.src==="event"?2.0:story&&story.src==="booth"&&/^(crash|pass|lead-change|start|holeshot|checkered|podium)$/.test(story.kind)?2.0:2.5)) return true;   /* (fix 7) no TV cut under 2.5 s but for a crash, a pass (2 s) or a booth line that is itself about a crash, a pass, the start or the flag (1.6 s); any other line waits for the 2.5 s: its picture is up a second late at worst */
+    if(pri<9&&shot.type!=="gate"&&shot.t<(story&&story.src==="event"?2.0:story&&story.src==="booth"&&/^(crash|pass|lead-change|start|holeshot|checkered|podium)$/.test(story.kind)?2.0:story&&story.src==="booth"&&story.names?1.6:2.5)) return true;   /* (fix 7) no TV cut under 2.5 s but for a crash, a pass (2 s) or a booth line that is itself about a crash, a pass, the start or the flag (1.6 s); any other line waits for the 2.5 s: its picture is up a second late at worst */
     return false;
   }
   function applyStory(){
@@ -690,7 +690,7 @@ export function createCams(VIEW){
     const st={kind:kind,seats:seats,idx:idxOfSeats(seats),src:"booth",pri:8.8,T0:T0,until:T0+clamp(Math.max(hold,KEEP_MIN[kind]||3.5),3,16),id:++storyId,applied:false,applyAt:T0};
     /* E1 (v131): the line's own id, and the riders it names with the second (from the voice's start) each name is heard: a line about two men that are far apart goes to the first, then to the second as he is named; two close men are one picture */
     st.lineId=spec.lineId!=null?spec.lineId:null; st.vT=null; if(Array.isArray(spec.names)&&spec.names.length>=2){ const sq=[]; spec.names.forEach(n=>{ const i=idxOfSeats([n.s])[0]; if(i!=null&&!sq.some(x=>x.i===i)) sq.push({i:i,s:n.s,at:+n.at||0}); }); if(sq.length>=2) st.seq=sq.slice(0,3); }
-    lastBoothT=T0; story=st; storyAlt=0;
+    st.names=Array.isArray(spec.names)&&spec.names.length?spec.names:null; lastBoothT=T0; story=st; storyAlt=0;
     dLog.push({T:+T0.toFixed(2),type:"focus",why:kind,subj:seats[0]!=null?seats[0]:-1,victim:seats[1]!=null?seats[1]:null,story:kind,reason:"booth line",pri:8.8});
     if(mode==="auto"&&VIEW.mode==="race") applyStory();
     return true;
