@@ -4031,6 +4031,7 @@ function create(o){
     else if(kind==="replayEnd"){ A.q=A.q.filter(function(x){ return !/^replay_/.test(x.ev); }); }   /* (back to live: what was not said about the replay is dropped) */
     else if(kind==="lapped"&&info.s!=null&&!r.ckSaid){   /* after the winner's call, traffic is no news */
       /* info.s = the rider being lapped, info.by = the rider lapping him (the view tells us): only a lap by the LEADER is called as the leader's */
+      if(Object.keys(r.usedT||{}).some(function(k){ return k.indexOf("lapped#")===0; })&&!isHumanSeat(info.s)&&!(info.by!=null&&isHumanSeat(info.by))){ tick(A.now); return; }   /* (2026-12-27: the first traffic of a race is news, the next is not unless it is the person's: five recorded lines, heard six times a season each) */
       q("lapped",{ctx:function(){
         var c=baseCtx(), sid=seatId(info.s); c.facts.ev="lapped"; c.facts.rid=sid; c.facts.named=[sid]; riderSlots(c.slots,sid,"other");
         var human=!!(nameRec(sid)&&nameRec(sid).human);
