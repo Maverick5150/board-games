@@ -76,6 +76,13 @@
       Q + ".mxph-who h1{margin:0;font:400 var(--fs-2xl)/1.1 var(--font-display);color:var(--text-1)}",
       Q + ".mxph-who p{margin:.15rem 0 0;font:var(--fw-body) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}",
       Q + ".mxph-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}",
+      /* the audit: the "Phone graphics on the TV" bar (mxwar-remote.js) took a fifth of every screen with a long sentence; it is one slim row now, and while a race runs it is only there when the phone really draws */
+      ".mxr-bar{margin:.35rem auto 0 !important;padding:.35rem .6rem !important;gap:.5rem !important}.mxr-bar .mxr-txt b{font-size:.95rem !important}.mxr-bar:not(.is-on) .mxr-say{display:none}",
+      "body.mxph-racing .mxr-bar:not(.is-on){display:none}",
+      /* the audit: the page sat in the middle of the screen with a dead quarter above it; it starts at the top now */
+      "#main.big:has(.mxph){justify-content:flex-start;padding-top:.6rem}",
+      "html[data-mxw] .bg-motifs{display:none !important}",
+      Q + ".mxph-doing{margin:0;padding:.5rem .7rem;border-radius:var(--r-md);background:rgba(231,202,144,.1);box-shadow:inset 0 0 0 1px rgba(231,202,144,.3);font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-1);text-align:left}",
       Q + ".mxph-stat{display:grid;gap:.15rem;padding:.55rem .4rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge)}",
       Q + ".mxph-stat b{font:400 var(--fs-2xl)/1 var(--font-display);color:var(--gold-100);font-variant-numeric:tabular-nums}",
       Q + ".mxph-stat span{font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}",
@@ -281,6 +288,8 @@
       }
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
+      try { document.documentElement.setAttribute("data-mxw", "1"); } catch (e) { }
+      try { document.body.classList.toggle("mxph-racing", !!(R && (st.ph === "race" || st.ph === "gate"))); } catch (e) { }
       var html = '<div class="pgph mxph">' + (st.afk ? api.afkHTML("mxTake") : "") + who;
       if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
       else if (R && (st.ph === "race" || st.ph === "gate")) {
@@ -343,7 +352,7 @@
       } else if (asking) api.focusFirst();
       beatDecorate(st, api, isAuto);   /* mxbeat: a beat race: the Flip button with its shot-clock ring (the TV's race clock), Auto at 0, stamped flips */
     },
-    reset: function () { sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "", say: null, sayOpen: false }; bReset(); fanStop(); fp = fanNew(); fq = null; }
+    reset: function () { try { document.documentElement.removeAttribute("data-mxw"); } catch (e) { } sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "", say: null, sayOpen: false }; bReset(); fanStop(); fp = fanNew(); fq = null; }
   });
 
   /* fix46b: TV camera: the button names the TV's camera now; it opens the list (the TV's own presets, from the TV: Director, Chase, Broadcast ...); a tap sends {cam: id}
@@ -378,10 +387,26 @@
   }
 
   /* brief 113 (the CEO, 2026-12-24: "the rider's seconds, the rider's time and everything, all the other information should be displayed on everybody's phone"): this rider's race at a glance */
+  /* the audit: a gap under a second shows two digits ("+0.04", not "+0.0"), longer ones one ("+2.3") */
+  function gapFmt(x) { x = Math.abs(+x || 0); return x < 1 ? x.toFixed(2) : x < 60 ? x.toFixed(1) : Math.floor(x / 60) + ":" + (x % 60 < 10 ? "0" : "") + (x % 60).toFixed(1); }
+  function gapSec(g) { var m = /^\+?(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(String(g == null ? "" : g).replace(/\s/g, "")); return m ? (m[1] ? +m[1] * 60 : 0) + +m[2] : null; }
+  /* what this rider is doing, said from the timing list: who he chases, who is on his wheel (no number the TV did not send) */
+  function doingLine(R) {
+    var tw = R.tw, i, me = -1, a, b, ga, gb, who = function (r) { return "#" + r[2] + " " + String(r[3] || "").split(" ").pop(); };
+    if (!tw || R.out || R.gate) return ""; for (i = 0; i < tw.length; i++) if (tw[i][0] === R.meS) me = i; if (me < 0) return "";
+    a = me > 0 ? tw[me - 1] : null; b = me < tw.length - 1 ? tw[me + 1] : null; var g0 = me === 0 ? 0 : gapSec(tw[me][4]);
+    ga = a && g0 != null && gapSec(a[4]) != null ? g0 - gapSec(a[4]) : null; gb = b && g0 != null && gapSec(b[4]) != null ? gapSec(b[4]) - g0 : null;
+    if (me === 0) return gb != null && gb < 1.5 ? "Leading, with " + who(b) + " " + gapFmt(gb) + " s behind." : "Leading the race on your own.";
+    if (ga != null && ga < 0.6 && gb != null && gb < 0.6) return "Squeezed: " + who(a) + " just ahead, " + who(b) + " on your wheel.";
+    if (ga != null && ga < 0.6) return "On the back wheel of " + who(a) + " (" + gapFmt(ga) + " s).";
+    if (gb != null && gb < 0.6) return "Defending against " + who(b) + " (" + gapFmt(gb) + " s behind).";
+    return ga != null ? "Chasing " + who(a) + ", " + gapFmt(ga) + " s ahead." : "";
+  }
   function liveHTML(st, api) {
     var R = st.race, y = R.you, esc = api.esc, pre = R.gate || !y, cell = function (v, l, c) { return '<div class="mxph-stat' + (c ? " " + c : "") + '"><b>' + esc(v) + "</b><span>" + l + "</span></div>"; };
-    var h = '<div class="mxph-stats">' + cell(R.out ? "Out" : pre ? "-" : ord(y.place), "of " + R.n) + cell(R.out || pre ? "-" : y.place === 1 ? "Lead" : y.gap || "-", "to the leader") + cell(R.out || pre || y.place === 1 || y.int == null ? "-" : "+" + (Math.round(Math.abs(y.int) * 10) / 10).toFixed(1), "to the man ahead") +
+    var h = '<div class="mxph-stats">' + cell(R.out ? "Out" : pre ? "-" : ord(y.place), "of " + R.n) + cell(R.out || pre ? "-" : y.place === 1 ? "Lead" : y.gap || "-", "to the leader") + cell(R.out || pre || y.place === 1 || y.int == null ? "-" : "+" + gapFmt(y.int), "to the man ahead") +
       cell(pre ? "-" : y.last || "-", "last lap", "is-t") + cell(pre ? "-" : y.best || "-", y && y.fl ? "best · race's fastest" : "best lap", "is-t" + (y && y.fl ? " is-fl" : "")) + cell(R.gate ? "-" : String(R.lap), "lap of " + R.len) + "</div>";
+    var dl = doingLine(R); if (dl && !R.out) h += '<p class="mxph-doing" role="status">' + esc(dl) + "</p>";
     if (!R.gate && (R.out || R.yellow || (y && y.tag === "down"))) h += '<div class="mxph-flagl' + (R.yellow && !R.out ? " is-yellow" : "") + '" role="status">' + (R.out ? (R.dnf === "crash" ? "You crashed out of the race" + (R.dw ? ": " + esc(R.dw) : "") + "." : "You're out of the race.") : y && y.tag === "down" ? "You are down" + (R.dw ? ": " + esc(R.dw) : "") + ". Getting back on..." : "Yellow flag: no passing there.") + "</div>";
     else if (!R.gate && R.cr) h += '<p class="mxph-last">You went down once and got back on.</p>';
     if (y && y.line) h += '<div class="mxph-you"><p class="mxph-you__line">' + esc(y.line) + "</p></div>";
