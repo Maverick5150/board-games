@@ -4,7 +4,8 @@
    suiteTex  - the glass of the suites: dark glass, every third box warm, never two neighbours alike (48 m per repeat);
    glowBake  - the sprite sheet of the lamps: a wide soft glow, a six-pointed star, a beam of haze (three tiles, 256 px each).
    Original art, no logo, no brand. Pure canvas drawing, nothing per frame. ES module. */
-import {clothWords} from "./r3d-era.js";
+import {clothWords,phonesUp} from "./r3d-era.js";
+let PHN=true;   /* (no phone held up on the wall before 2008: r3d-era.js) */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {canvas,tex,rngf,getAniso,sstep} from "./r3d-util.js";
 const THREE=THREE_NS;
@@ -21,10 +22,11 @@ function leaner(x,cx,top,h,R){
   x.fillStyle=cloth; x.beginPath(); x.moveTo(cx-sw/2,top+h); x.lineTo(cx-sw/2,top+h*0.42); x.quadraticCurveTo(cx-sw*0.45,top+h*0.30,cx,top+h*0.30); x.quadraticCurveTo(cx+sw*0.45,top+h*0.30,cx+sw/2,top+h*0.42); x.lineTo(cx+sw/2,top+h); x.fill();
   x.fillStyle=skin; x.beginPath(); x.ellipse(cx,top+h*0.19,hr*0.85,hr,0,0,7); x.fill();
   x.fillStyle=R()<0.5?"#14110f":"#3a2a1e"; x.beginPath(); x.ellipse(cx,top+h*0.19-hr*0.35,hr*0.9,hr*0.62,0,Math.PI,0); x.fill();   /* hair or a cap */
-  if(R()<0.42){ x.fillStyle="#0c0d10"; x.fillRect(cx+hr*0.6,top+h*0.08,hr*0.9,hr*1.4); x.fillStyle="rgba(150,190,255,0.55)"; x.fillRect(cx+hr*0.8,top+h*0.12,hr*0.5,hr*0.8); }   /* a phone held up */
+  if(R()<0.42&&PHN){ x.fillStyle="#0c0d10"; x.fillRect(cx+hr*0.6,top+h*0.08,hr*0.9,hr*1.4); x.fillStyle="rgba(150,190,255,0.55)"; x.fillRect(cx+hr*0.8,top+h*0.12,hr*0.5,hr*0.8); }   /* a phone held up */
 }
 /* the wall strip: one canvas, three rows. PW = width of one board panel (the old strip is 8 of them) */
 export function wallTex(lo,paintBoards,year){
+  PHN=phonesUp(year);
   const sc=lo?0.5:1, W=2048*sc, PH=96*sc, P1=88*sc, H=PH*2+P1, c=canvas(W,H), x=c.getContext("2d"), R=rngf(9137);
   x.fillStyle="#08090c"; x.fillRect(0,0,W,H);
   /* the boards at the bottom: the caller's picture, in its own coordinates (8 panels of 256 x 96) */

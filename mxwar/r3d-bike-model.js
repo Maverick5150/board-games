@@ -13,7 +13,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
 import {OLD,twinShock,dressAir,dressTank,dressDrum,dressPipe} from "./r3d-olddays.js";   /* the old seasons (1972-1999): twin shocks, finned cylinder, round tank, drum brakes */
-import {fork as eraFork,lowFender,forkSteer,forkSlide,fenderLow,forkFar,sparOf,thinFrame,farOld} from "./r3d-era.js";   /* the looks of a year: the right-way-up fork, the low fender, tube frames, the far bike of the time */
+import {fork as eraFork,lowFender,forkSteer,forkSlide,fenderLow,forkFar,sparOf,thinFrame,farOld,mufScale} from "./r3d-era.js";   /* the looks of a year: the right-way-up fork, the low fender, tube frames, the far bike of the time */
 const EK=()=>({THREE,Builder,V,Tm,cyl,withMat,MAT,sweep,lathe,rod,blob,Zaxis,HDR,forkPt,FRK,FA,WR,BIKE});
 
 const PI=Math.PI, TAU=PI*2;
@@ -380,6 +380,7 @@ function plastics(B,L){
 }
 const S3=(L,a,b,c)=>L>=3?a:L===2?b:c;
 function bodyBuild(d){
+  mufScale(MUF);   /* (the silencer of the time: r3d-era.js) */
   const B=new Builder(), sg=S(d,8,5,4), per=S(d,3,1,1), v3=p=>V(p[0],p[1],p[2]);
   /* ---- the aluminium twin-spar frame: deep beams from the steering head round the engine down to the pivot, two tubes under the engine ---- */
   B.addM(beam(sparOf(SPAR),0.030,S(d,10,6,4),S(d,3,1,1)),withMat(MAT.frame,{ao:0.95}));
@@ -616,6 +617,7 @@ function strip2(a,b,r){ const w=V(0,0,1).cross(b.clone().sub(a)).normalize().mul
   for(const sz of [1,-1]){ const o=P.length/3; [a.clone().add(w),b.clone().add(w),b.clone().sub(w),a.clone().sub(w)].forEach(p=>P.push(p.x,p.y,p.z)); if(sz>0) I.push(o,o+2,o+1,o,o+3,o+2); else I.push(o,o+1,o+2,o,o+2,o+3); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); g.computeVertexNormals(); return g; }
 function farBuild(){
+  mufScale(MUF);
   const B=new Builder(), v3=p=>V(p[0],p[1],p[2]), nm={uv:"none",noGrad:true};
   /* wheels: round (FWS sides), a tyre with a crown, the rim's inside, a hub, spokes in two planes (the shader thins them out as the wheel blurs: nothing solid between the hub and the tyre) */
   [[FA,TYRE_F,false],[RA,TYRE_R,true]].forEach(([c,ty,rear])=>{ const w=ty.w, rb=rear?0.2413:0.2667, ri=rb-0.012, ex=rear?0.0247:0, mm=Tm(c.x,c.y,0,0,0,0);

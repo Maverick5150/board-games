@@ -79,3 +79,10 @@ export function farOld(K,B){ const E=OLD.cur(), {V,rod,withMat,MAT,sweep,BIKE}=K
 /* ---------------- 6. THE WORDS ON THE WALL ---------------- */
 /* the cloths hung on the stadium wall (r3d-stadium-bake.js wallTex): no slang before its time ("full send" is of the 2010s), never a war word */
 export function clothWords(year){ const y=year|0; return y&&y<2012?["FLAT OUT","BIG AIR","HOLESHOT","WHOOPS","SUPERCROSS","MAIN EVENT","RACE DAY","PITS"]:["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","SUPERCROSS","FLAT OUT","RACE DAY","MAIN EVENT"]; }
+
+/* ---------------- 7. THE SILENCER ---------------- */
+/* the two-stroke's small silencer of the old seasons (the model's MUF: its across scale and its length): slim and short in the seventies, slimmer than today's through the nineties */
+export function mufScale(M){ if(M.SX0==null){ M.SX0=M.SX; M.SZ0=M.SZ; M.L0=M.L; } const E=OLD.cur(), k=E.old?(E.year<=1981?0.72:0.85):1;
+  M.SX=M.SX0*k; M.SZ=M.SZ0*k; M.L=M.L0*(E.old&&E.year<=1981?0.80:1); }
+/* phones held up in the crowd: from 2008 (r3d-people.js says the same for the stands) */
+export const phonesUp=year=>!(year>0)||year>=2008;
