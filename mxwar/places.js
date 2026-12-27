@@ -14,7 +14,8 @@ if(MX.Places) return;
 /* the venue's name in the season files (site.js uses the same names) -> the place */
 var VENUES={"budds creek motocross park":"budds","redbud mx":"redbud","red bud track n trail":"redbud","unadilla mx":"unadilla","unadilla valley sports center":"unadilla","motocross 338":"southwick","moto x 338":"southwick",
   "the wick 338":"southwick","high point raceway":"highpoint","washougal mx park":"washougal","spring creek mx park":"springcreek","thunder valley motocross park":"thunder","prairie city svra":"hangtown",
-  "prairie city ohv park":"hangtown","glen helen raceway":"glenhelen","ironman raceway":"ironman","fox raceway at pala":"pala","pala raceway":"pala"};
+  "prairie city ohv park":"hangtown","glen helen raceway":"glenhelen","ironman raceway":"ironman","fox raceway at pala":"pala","pala raceway":"pala",
+  "daytona international speedway":"daytona","anaheim stadium":"anaheim","edison international field":"anaheim","angel stadium":"anaheim"};   /* (number 29) */
 var P={
 /* ---- Budds Creek, Maryland ---- */
 budds:[
@@ -37,6 +38,12 @@ budds:[
     "C||The nation's capital is about an hour from here. Down in this valley you would never know it."]}],
 /* ---- RedBud, Michigan ---- */
 redbud:[
+  /* number 29 (the culture of the places): what the crowd and the calendar say */
+  {id:"rb_july",y:1978,open:1,L:[
+    "C||RedBud is the Fourth of July national. It has been, most years, since 1978.",
+    "A||The Fourth of July weekend belongs to this race. The whole region comes to it."]},
+  {id:"rb_crowd",y:1978,open:1,L:[
+    "A||This is the biggest crowd in American motocross. Ask the riders, and the fans are what they remember."]},
   {id:"rb_leap",y:1991,at:[0.485,0.58],then:"rb_clear",n:{who:"Mike LaRocco"},L:[
     "C||There it is, LaRocco's Leap: 120 feet, uphill, named for {who}.",
     "C||LaRocco's Leap, named for {who}. 120 feet from takeoff to landing, and it goes uphill."]},
@@ -76,6 +83,12 @@ unadilla:[
     "A||Everybody who comes here knows Gravity Cavity: down one side of the hole, straight up the other."]}],
 /* ---- Southwick, Massachusetts ---- */
 southwick:[
+  /* number 29 */
+  {id:"sw_sand",y:1976,open:1,L:[
+    "A||Southwick is the only sand track on the circuit. The ruts get deeper every moto.",
+    "C||It is the only sand track in the series, and by the last moto it is all ruts and whoops."]},
+  {id:"sw_first",y:1976,open:1,n:{who:"Pierre Karsmakers"},L:[
+    "C||The first national here was in 1976. Pierre Karsmakers won it, his last win in America."]},
   {id:"sw_legion",y:0,open:1,s:{post:["338","three thirty-eight"]},L:[
     "C||American Legion Post {post} is right next door. Its members cut this track out of the woods.",
     "A||The members of the Legion post next door, number {post}, cleared these woods and built this track."]},
@@ -89,6 +102,12 @@ southwick:[
     "C||Southwick lost its national after 2013. In 2016 the race came back."]}],
 /* ---- High Point, Pennsylvania ---- */
 highpoint:[
+  /* number 29 */
+  {id:"hp_bowl",y:1977,open:1,L:[
+    "A||High Point is a bowl of green hills. From almost anywhere on the grass you can see nearly the whole track.",
+    "C||The fans sit on the green slopes all around this bowl, and they can see almost every corner."]},
+  {id:"hp_rc",y:2008,n:{who:"Ricky Carmichael"},L:[
+    "C||Ricky Carmichael won every big-class national at this track from 2002 through 2007."]},
   {id:"hp_farm",y:1977,open:1,L:[
     "C||This was the Holbert family's farm. The race track opened in 1977.",
     "A||Two brothers named Holbert wanted a race track on their farm. It opened in 1977."]},
@@ -102,6 +121,12 @@ highpoint:[
     "A||This is where {who} won in the big class for the first time. That was 1995."]}],
 /* ---- Washougal, Washington ---- */
 washougal:[
+  /* number 29 */
+  {id:"wa_shade",y:1980,open:1,L:[
+    "A||Look at the shadows from those firs late in the day. The track is hard to read in there.",
+    "C||The tall firs throw long dark shadows across the track in the late motos."]},
+  {id:"wa_fence",y:1980,open:1,L:[
+    "C||At Washougal the fans stand right at the fence, and they get peppered with roost."]},
   {id:"wa_volcano",y:1980,open:1,L:[
     "C||The first national here was in July of 1980, seven weeks after Mount Saint Helens erupted.",
     "A||Mount Saint Helens erupted in May of 1980. Seven weeks later they ran the first national here."]},
@@ -118,6 +143,10 @@ washougal:[
     "A||Fir trees everywhere, and the Columbia River down below. It's one of the prettiest places we race."]}],
 /* ---- Spring Creek, Millville, Minnesota ---- */
 springcreek:[
+  /* number 29 */
+  {id:"sc_monster",y:1995,u:2010,open:1,L:[
+    "C||That is the Whoop Monster, in tattered camouflage, standing at the whoops. He hands toy bikes to the kids.",
+    "A||The Whoop Monster stands right in the whoops, and he gives out toy bikes and stuffed animals."]},
   {id:"sc_climb",y:1976,open:1,L:[
     "C||This place started with a hill climb in 1967. The motocross track came in 1976.",
     "A||It was a hill climb first, in 1967. They built the motocross track in 1976."]},
@@ -200,7 +229,24 @@ pala:[
     "A||The San Diego area went decades without a national, until this track got one in 2010.",
     "C||Before this track got a national in 2010, the San Diego area had gone decades without one."]},
   {id:"pa_tomac",y:2019,n:{who:"Eli Tomac"},L:[
-    "C||The nationals came back to Pala in 2019, and {who} won that day."]}]
+    "C||The nationals came back to Pala in 2019, and {who} won that day."]}],
+/* ---- number 29: two supercross places ---- */
+daytona:[
+  {id:"dy_week",y:1971,open:1,L:[
+    "C||Racing here goes back to 1971. That is three years before there was a supercross championship.",
+    "A||Daytona is part of Bike Week, in March. The track is cut into the infield of the big speedway."]},
+  {id:"dy_rough",y:1985,L:[
+    "A||Daytona is rough and sandy. It has always been the roughest track of the year."]},
+  {id:"dy_start",y:1990,open:1,L:[
+    "C||They say supercross starts at Daytona. Most years the leader after this race has won the title."]}],
+anaheim:[
+  {id:"an_open",y:1999,open:1,L:[
+    "C||Anaheim is where the year starts. No other stadium has hosted more openers.",
+    "A||Everybody marks this one on the calendar. It is where the season begins."]},
+  {id:"an_base",y:1976,open:1,L:[
+    "C||This is a baseball park. They build the whole track right on the field."]},
+  {id:"an_86",y:1987,L:[
+    "A||The race everybody brings up here is 1986. David Bailey and Rick Johnson, with the lead changing hands again and again."]}]
 };
 var BY={}, k;
 for(k in P) P[k].forEach(function(f){ f.place=k; BY[f.id]=f; });

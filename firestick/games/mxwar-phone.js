@@ -12,10 +12,14 @@
   "use strict";
   var P = window.PartyGames; if (!P) return;
   var ID = "mxwar", MXA = window.MXWar && window.MXWar.Art;
-  /* the audit: the phone's page drew the hub's dice and boxes behind the game; it draws a motocross helmet, a wheel and a flag now (never playing cards) */
-  (function motifs() {
-    var B = window.BGUI, G = { helmet: '<path d="M4 14a8 8 0 0 1 16-1.5V15h-6.5L12 18H6.5A2.5 2.5 0 0 1 4 15.5z"/><path d="M13.5 12.5H20"/><path d="M8 8.5l3 1"/>', wheel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4v5.8M12 14.2V20M4 12h5.8M14.2 12H20"/>', checkflag: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/><path d="M9 4v8M13 4v8M5 8h11"/>' };
-    try { if (!B || !B.icon || !B.stage || !B.stage.register) return; Object.keys(G).forEach(function (k) { if (!B.icon.has || !B.icon.has(k)) B.icon.add(k, G[k]); }); B.stage.register(ID, { motifs: ["helmet", "wheel", "checkflag", "wheel"] }); } catch (e) { }
+  /* the stage behind this phone: helmets, wheels and the chequered flag, never the dice and cards of the Party default (the same registry line as games/mxwar.js) */
+  (function () {
+    try {
+      var B = window.BGUI; if (!B) return;
+      var G = { helmet: '<path d="M4 14a8 8 0 0 1 16-1.5V15h-6.5L12 18H6.5A2.5 2.5 0 0 1 4 15.5z"/><path d="M13.5 12.5H20"/><path d="M8 8.5l3 1"/>', wheel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4v5.8M12 14.2V20M4 12h5.8M14.2 12H20"/>', checkflag: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/><path d="M9 4v8M13 4v8M5 8h11"/>' };
+      if (B.icon && B.icon.add) Object.keys(G).forEach(function (k) { if (!B.icon.has || !B.icon.has(k)) B.icon.add(k, G[k]); });
+      if (B.stage && B.stage.register) B.stage.register(ID, { motifs: ["helmet", "wheel", "checkflag", "helmet"] });
+    } catch (e) { }
   })();
   var sentStep = "", autoLocal = null, autoAt = 0, su = { key: "", num: "", bike: "" }, LKEY = "bg_mxwar_party";
   var camLocal = null, camAt = 0, camOpen = false;   /* fix46b: the "TV camera" control: the mode this phone just asked for (until the TV confirms it), the list open */
@@ -98,6 +102,7 @@
       Q + ".mxph-camb:focus-visible," + Q + ".mxph-camo:focus-visible{outline:none;box-shadow:var(--focus-ring)}",
       Q + ".mxph-camlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}",
       Q + ".mxph-camlist[hidden]{display:none}",
+      Q + ".mxph-rg{display:flex;flex-direction:column;gap:.5rem;padding:.6rem;border-radius:var(--r-md);box-shadow:inset 0 0 0 2px #ecb967;margin:.5rem 0}" + Q + ".mxph-rgb{display:flex;gap:.5rem}" + Q + ".mxph-rgb .bg-btn{flex:1;min-height:3.4rem;font-weight:700}",   /* number 10 */
       Q + ".mxph-camo{min-height:2.75rem;padding:.4rem .6rem;border:0;border-radius:var(--r-md);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}",
       Q + ".mxph-camo.is-on{box-shadow:inset 0 0 0 2px var(--gold-300);color:var(--gold-100)}",
       Q + ".mxph-box{display:flex;align-items:center;justify-content:center;gap:.85rem;min-height:5.5rem;margin:0;padding:.75rem 1rem;border-radius:var(--r-lg);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-md)/1.35 var(--font-ui);color:var(--text-1);text-align:left}",
@@ -216,6 +221,13 @@
   function ord(n) { var t = n % 100; return n + ((t >= 11 && t <= 13) ? "th" : (["th", "st", "nd", "rd"][n % 10] || "th")); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
   function mkStyle(mk) { return mk ? "--mk:" + mk[0] + ";--mk-ink:" + mk[1] : ""; }
+  /* number 19: a tap on a rider's name in the timing or the running order opens his card (mxwar/rcard.js: picture, bars, sentence, form); the TV sends the year and the forms (st.yr, st.fm) */
+  function rcAt(nm, pl, mk) { return nm && mk ? ' data-rcn="' + String(nm).replace(/"/g, "&quot;") + '" data-rcp="' + pl + '" data-rck="' + mk[0] + "|" + mk[1] + '"' : ""; }
+  document.addEventListener("click", function (e) {
+    var li = e.target.closest && e.target.closest("[data-rcn]"), RC = window.MXWar && window.MXWar.RCard; if (!li || !RC) return;
+    var k = li.getAttribute("data-rck").split("|"), nm = li.getAttribute("data-rcn"), S = RC.state || {}, f = S.fm && S.fm[nm];
+    RC.overlay({ name: nm, num: li.getAttribute("data-rcp"), color: k[0], accent: RC.accent(k), year: S.yr || 0, form: f ? { w: f[0], t: f[1] } : null, duels: f && f[2] });
+  });
   function mkOf(b) { return MXA && MXA.mk ? MXA.mk(b) : ["#3a3a44", "#fff"]; }
   function card(id, cls) { return '<div class="mx-card' + (id != null ? " is-up" : "") + (cls ? " " + cls : "") + '">' + (MXA && MXA.cardInner ? MXA.cardInner(id) : "") + "</div>"; }
   function chip(id) { return id == null || !MXA ? "" : '<span class="mx-tw__c' + (MXA.chipRed(id) ? " is-red" : "") + '">' + MXA.chip(id) + "</span>"; }
@@ -239,7 +251,7 @@
 
   P.definePhone(ID, {
     show: function (st, ask, api) {
-      css();
+      css(); if (window.MXWar && MXWar.RCard) MXWar.RCard.state = { yr: st.yr, fm: st.fm };   /* number 19: what a rider card needs from the TV */
       if (fanShow(st, api)) return;   /* fix49: qualifying, the picks and the fantasy points have screens of their own (below) */
       var esc = api.esc, me = st.me || {}, R = st.race, se = st.season, pn = st.panel;
       var A = api.ask && api.ask.st ? api.ask : null;
@@ -270,9 +282,9 @@
           var lb = pn.res && pn.res.label ? pn.res.label : "", pod = mr && mr.p > 1 && mr.p <= 3 && pn.res && pn.res.fin;
           title = mr && mr.p === 1 ? "You win" + (lb ? " " + lb : "") + "!" : pod ? "You finished " + ord(mr.p) + "!" : pn.title;
           sub = mr ? (mr.p === 1 ? (pn.title || "") + " · 1st of " + mr.of : pod ? "On the podium in " + (lb || "the race") + " · " + pn.res.win + " wins" : "You finished " + ord(mr.p) + " of " + mr.of) + (mr.tag ? " · " + mr.tag : "") + (mr.dnf ? " · DNF: crash" : "") + (mr.pts ? " · +" + mr.pts + " pts" : "") : (pn.res ? pn.res.win + " wins" : ""); }
-        else if (pn.kind === "lineup") { var ml = pn.mine ? pn.mine[api.color()] : null; title = pn.title; sub = ml ? (/^seeded/.test(ml) ? "You're " + ml + "." : "You ride " + ml + ".") + " Watch the TV." : "Watch the TV."; }
+        else if (pn.kind === "lineup") { var ml = pn.mine ? pn.mine[api.color()] : null; title = pn.title; sub = (ml ? (/^seeded/.test(ml) ? "You're " + ml + "." : "You ride " + ml + ".") + " Watch the TV." : "Watch the TV.") + (pn.out ? " " + pn.out : ""); }
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
-        else { title = pn.title || "Season standings"; sub = pn.next ? "Next: " + pn.next : "Watch the TV."; }
+        else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
       }
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
@@ -281,6 +293,7 @@
       var html = '<div class="pgph mxph">' + (st.afk ? api.afkHTML("mxTake") : "") + who;
       if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
       else if (R && (st.ph === "race" || st.ph === "gate")) {
+        if (st.rg && R && R.inRace && !R.out && !R.over) html += rgHTML(st.rg, esc);   /* number 10: the person's choice */
         if (st.fly && st.ph === "gate") html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxFly">Skip the flight<small>Straight to the gate on the TV</small></button>';   /* brief 118: any phone ends the flight before the race */
         if (R.inRace && R.beat) html += liveHTML(st, api);   /* brief 113: the timing page */
         else if (R.inRace) {
@@ -331,6 +344,7 @@
       var fy = document.getElementById("mxFly"); if (fy) fy.onclick = function () { fy.disabled = true; api.view({ fly: "skip" }); setTimeout(function () { if (fy.isConnected) fy.disabled = false; }, 1500); };   /* brief 118 */
       var tk = document.getElementById("mxTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };
       wireCam(api);
+      Array.prototype.forEach.call(document.querySelectorAll("[data-rgl]"), function (b) { b.onclick = function () { var bx = document.getElementById("mxRg"); if (bx) bx.hidden = true; api.view({ rg: { id: +b.getAttribute("data-rgid"), l: +b.getAttribute("data-rgl") } }); }; });
       if (st.ph === "signup" && asking && kind === "signup") wireSignup(st, api, numFocus);
       else if (asking && isAuto && (kind === "flip" || kind === "war")) {   // Auto is on but the TV still asked (the switch crossed the ask): answer it
         var stepNow = st.step;
@@ -351,6 +365,10 @@
       /* brief 72: the instant replay: one line while the TV shows one, and a Replay button (the last big moment on the TV; the same {cam} message the camera uses) */
       (cam.rp ? '<p class="mxph-rpl" role="status" style="margin:.5rem 0 0;font-weight:700;letter-spacing:.04em"><span aria-hidden="true" style="display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#e0001b;margin-right:.45rem;vertical-align:.05rem"></span>Replay on the TV</p>' : "") +
       (cam.rpOk ? '<button type="button" class="mxph-camo mxph-rpb" id="mxRp" style="margin-top:.5rem;width:100%">' + (cam.rp ? "Back to live on the TV" : "Replay on the TV") + "</button>" : "") + "</div>";
+  }
+  function rgHTML(rg, esc) {   /* number 10: a strip, three big buttons; no answer = ride clean */
+    return '<div class="mxph-rg" id="mxRg" role="group" aria-label="What do you do?"><p class="mxph-last"><b>' + esc(rg.why === "hit" ? rg.nm + " hit you." : rg.nm + " is just ahead.") + '</b></p><div class="mxph-rgb">' +
+      [["0", "Ride clean"], ["1", "Lean on him"], ["2", "Take him out"]].map(function (x) { return '<button type="button" class="opt bg-btn bg-btn--block" data-rgid="' + rg.id + '" data-rgl="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div>";
   }
   function wireCam(api) {
     var rb = document.getElementById("mxRp"); if (rb) rb.onclick = function () { rb.disabled = true; api.view({ cam: "replay" }); setTimeout(function () { if (rb.isConnected) rb.disabled = false; }, 1500); };   /* brief 72 (the TV toggles: a replay on = back to live) */
@@ -461,7 +479,7 @@
     var cutAt = {}; if (R.cut && R.cut.ls) R.cut.ls.forEach(function (l) { cutAt[l[0]] = l; });   /* brief-47 F1: the advance line falls under the row at the cut, in the live order */
     tw.forEach(function (r, i) {
       var short = r[11] || (mine ? mine[i] : String(r[3] || "").split(" ").pop()), tag = r[5], gap = two && typeof r[10] === "string" ? r[10] : r[4], cl = cutAt[i + 1];
-      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
+      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + rcAt(r[3], r[2], r[8]) + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
     });
     return h + "</ol>" + (R.cut && R.cut.rule ? '<p class="mxph-cutrule">' + esc(R.cut.rule) + "</p>" : "");
   }
@@ -470,7 +488,7 @@
     var esc = api.esc, h = '<p class="mxph-lbl">Running order</p><ol class="mxph-run" aria-label="Running order">';
     top.forEach(function (r, i) {
       if (i > 0 && r.p > top[i - 1].p + 1) h += '<li class="is-gap" aria-hidden="true">...</li>';
-      h += '<li class="' + (r.me ? "is-me" : "") + '"><span class="mxph-p">' + r.p + "</span>" + plate(r.pl, r.mk, r.red) + '<span class="mxph-n">' + esc(r.nm) + (r.me ? " (you)" : "") + '</span><span class="mxph-k">' + (r.k < 0 ? "out" : "") + "</span></li>";
+      h += '<li class="' + (r.me ? "is-me" : "") + '"' + rcAt(r.nm, r.pl, r.mk) + '><span class="mxph-p">' + r.p + "</span>" + plate(r.pl, r.mk, r.red) + '<span class="mxph-n">' + esc(r.nm) + (r.me ? " (you)" : "") + '</span><span class="mxph-k">' + (r.k < 0 ? "out" : "") + "</span></li>";
     });
     return h + "</ol>";
   }
