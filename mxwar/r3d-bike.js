@@ -150,7 +150,7 @@ function bikeMaterial(lo,D,U,year){
   m.onBeforeCompile=sh=>{
     const liv=liveryTexture(year,lo?1:2); sh.uniforms.uLiv={value:liv}; sh.uniforms.uLivL={value:Math.log2(liv.image.width/BL.W)}; sh.uniforms.uDec={value:D.t}; sh.uniforms.uDecG={value:new THREE.Vector4(D.cols,D.rows,0,0)}; sh.uniforms.uBkC={value:U.c}; sh.uniforms.uBkA={value:U.a};
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own bike is never dissolved near the lens: r3d-util.js MX_KEEP, CAMS.keep) */
-    sh.uniforms.uMudCol={value:new THREE.Vector3(0.115,0.066,0.032)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
+    sh.uniforms.uMudCol={value:new THREE.Vector3(0.072,0.044,0.024)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
       .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);\nif(abs(bkRr-13.0)<0.5&&position.y>0.76) objectNormal=normalize(objectNormal+vec3(0.0,0.0,position.z*5.0)); else if(abs(bkRr-1.0)<0.5&&abs(normal.z)>0.4) objectNormal=normalize(objectNormal+vec3(0.0,(position.y-(position.x>-0.09?0.86:0.88))*4.2,0.0));   /* (number 30: pressed plastic is round) */")
