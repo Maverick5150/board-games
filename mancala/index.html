@@ -197,6 +197,25 @@
   .mk-frame[data-lay="tall"] .mk-dir--opp{top:calc(var(--cs) * .12); left:calc(var(--cs) * (var(--pw) * .58 + .3)); right:calc(var(--cs) * .15)}
   .mk-frame[data-lay="tall"] .mk-dir--own{top:calc(var(--cs) * 3.33); left:calc(var(--cs) * .15); width:calc(var(--cs) * (var(--pw) * .42 - .45)); justify-content:flex-end}
   html[data-tv] .mk-frame[data-lay="tall"] .mk-dir{font-size:.875rem}
+  /* ---------- the numbers on the board (Dec 2026, the owner: the numbers must be clearly visible, bigger): 26 px or more in the TV picture, 16 px or more
+     on a phone, light on a dark badge or with a dark edge; an empty house's 0 is as bold as the others ---------- */
+  .mk-n{min-width:1.45em; height:1.3em; padding:0 .22em; border-radius:.65em; right:calc(var(--cs) * -.1); bottom:calc(var(--cs) * -.1); font-size:max(16px,calc(var(--cs) * .3)); font-weight:800}
+  html[data-tv] .mk-n{font-size:max(2rem,calc(var(--cs) * .42))}
+  .mk-store .mk-n{min-width:1.6em; height:1.35em; border-radius:.675em; font-size:max(18px,calc(var(--cs) * .4))}
+  html[data-tv] .mk-store .mk-n{font-size:max(2.2rem,calc(var(--cs) * .46))}
+  .mk-hn{min-width:1.4em; padding:.06em .25em; font-size:max(16px,calc(var(--cs) * .28)); font-weight:800}
+  html[data-tv] .mk-hn{left:calc(var(--cs) * -.14); top:calc(var(--cs) * -.14); font-size:max(1.9rem,calc(var(--cs) * .36))}
+  .mk-hand{width:max(calc(var(--cs) * .62),1.75em); height:max(calc(var(--cs) * .62),1.75em); font-size:max(17px,calc(var(--cs) * .34)); font-weight:800}
+  html[data-tv] .mk-hand{font-size:max(2rem,calc(var(--cs) * .42))}
+  .mk-plate{font-size:max(16px,calc(var(--cs) * .2))}
+  .mk-frame[data-lay="tall"] .mk-cup .mk-n{font-size:max(18px,calc(var(--cs) * .38)); font-weight:800; text-shadow:0 0 .1em #000, 0 0 .1em #000, 0 0 .2em #000, 0 .06em .12em #000}
+  .mk-frame[data-lay="tall"] .mk-cup[data-n="0"] .mk-n{color:#e2cfa6; font-weight:800; text-shadow:0 0 .1em #000, 0 0 .1em #000, 0 0 .2em #000}
+  html[data-tv] .mk-frame[data-lay="tall"] .mk-cup .mk-n{font-size:max(2rem,calc(var(--cs) * .38))}
+  .mk-frame[data-lay="tall"] .mk-store .mk-n{font-size:max(20px,calc(var(--cs) * .4))}
+  .mk-frame[data-lay="tall"] .mk-dir{font-size:16.5px; white-space:normal; line-height:1.1; text-wrap:balance}
+  .mk-frame[data-lay="tall"] .mk-dir--own{text-align:right}
+  html[data-tv] .mk-frame[data-lay="tall"] .mk-dir{font-size:1.5rem}
+  html[data-tv] .mk-frame[data-lay="tall"] .mk-hn{left:calc(var(--cs) * -.1); top:calc(var(--cs) * -.1); font-size:max(1.9rem,calc(var(--cs) * .26))}
 
   /* ---------- the controls ---------- */
   .mk-ctl{display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; min-width:0}
