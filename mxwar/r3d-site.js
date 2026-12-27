@@ -79,9 +79,10 @@ export function createSite(C,look,q,opt){
   const meds=people.filter(p=>p.k==="med"), crews=people.filter(p=>p.k==="crew");
   if(meds.length){ const m=meds[0], th=m.th0; for(const k of [3.4,4.4,5.4]) for(const sg of [1,-1]){ const dx=-Math.sin(th)*sg*1.8, dz=Math.cos(th)*sg*1.8, x=m.x0-Math.cos(th)*k+dx, z=m.z0-Math.sin(th)*k+dz; if(free(x,z,1.3)&&!items.length){ put(quadBike,x,z,th+PI/2+(sg>0?0:PI),1.3); } }
     if(outd) for(const k of [3.0,4.5,6.0]) for(const sg of [1,-1,2,-2]){ const x=m.x0-Math.cos(th)*k-Math.sin(th)*sg*2.6, z=m.z0-Math.sin(th)*k+Math.cos(th)*sg*2.6; if(items.length<2&&free(x,z,2.1)){ put(tent,x,z,th,2.1,3.0); } } }   /* (2026-12-27: no tent and no bin on the floor of a stadium: they stand outdoors only) */
-  for(const c of crews.slice(0,outd?4:3)){ const th=c.th0, k=2.6; const x=c.x0-Math.cos(th)*k, z=c.z0-Math.sin(th)*k; const fn=r()<0.5||!outd?barrow:bin; if(free(x,z,0.7)) put(fn,x,z,th+(r()-0.5)*1.0,0.7); }
-  const plan=outd?[["tent",4,2.6],["gen",2,2],["truck",1,4.8],["tyre",4,1.3],["straw",3,1.4],["bin",3,0.6],["ramp",2,0.8],["quad",1,1.4],["stretch",1,1.1]]
-    :[["tyre",3,1.3],["ramp",2,0.8],["straw",1,1.4],["stretch",1,1.1]];
+  for(const c of crews.slice(0,outd?4:3)){ const th=c.th0, k=2.6; const x=c.x0-Math.cos(th)*k, z=c.z0-Math.sin(th)*k; r(); if(free(x,z,0.7)) put(barrow,x,z,th+(r()-0.5)*1.0,0.7); }
+  /* (package 9) no bin anywhere inside the course (a green bin stood at the top of the riders' introductions), and on a stadium floor only what a supercross floor has: cable ramps and the medics' stretchers (the tyre stacks read as bins) */
+  const plan=outd?[["tent",4,2.6],["gen",2,2],["truck",1,4.8],["tyre",4,1.3],["straw",3,1.4],["ramp",2,0.8],["quad",1,1.4],["stretch",1,1.1]]
+    :[["ramp",2,0.8],["stretch",1,1.1]];
   const FN={tent:(B2,r2)=>tent(B2,r2,3.0),gen:generator,truck:waterTruck,tyre:tyreRow,straw:straw,bin:bin,ramp:cableRamp,quad:quadBike,flag:(B2,r2)=>flagMast(B2,r2,[BLUE,RED,GRN,ORG][(r2()*4)|0]),stretch:stretcherStack};
   const spots=(outd?24:12); let si=0; for(const [kd,n,rad] of plan) for(let j=0;j<n;j++){ const s0=L*((si++*0.6180339+0.13)%1); const sp=spot(s0,40,kd==="truck"||kd==="gen"?[4,6,9]:[2.4,3.4,5,7],rad); if(sp) put(FN[kd],sp.x,sp.z,kd==="truck"?sp.th:sp.th+PI/2*(r()<0.3?1:0),rad); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(B.P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(B.N,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(B.C,4)); g.setAttribute("aIt",new THREE.Float32BufferAttribute(IT,3)); g.setIndex(B.I);
