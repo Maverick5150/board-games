@@ -1757,13 +1757,22 @@ export function create(host,hooks){
   let INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intShot="close", intU=0, intT0=0, intLen=20, intMod=null, intOY=0.0;
   function intFrame(dt){ const k=INTV.i; for(let i=0;i<N;i++) if(i!==k){ hideRider(R,i); RST[i].visible=false; }
     intU=clamp((T-intT0)/intLen,0,1); const st=RST[k]; INTV.pose(st,dt,intLevel,intTalk,intTone,intAsk);
-    eul.set(0,INTV.yaw,0,"YZX"); q.setFromEuler(eul); BW.compose(v3.set(INTV.x,INTV.y+intOY,INTV.z),q,sc1); poseRider(R,k,BW,st);   /* (number 15: the man on his own bike, engine off, helmet and goggles on: the ordinary rider and bike, posed by r3d-interview.js) */
-    INTV.late(R.bones,k*NB*12); shadowAt(R,k*2,INTV.x,INTV.y+0.02,INTV.z,-INTV.yaw,2.1,0.9,1,0,0,LOOK.blobOp(INTV.x,INTV.y,INTV.z)); shadowAt(R,k*2+1,0,-999,0,0,0,0,0);
+    eul.set(INTV.roll,INTV.yaw,0,"YZX"); q.setFromEuler(eul); BW.compose(v3.set(INTV.x,INTV.y+intOY,INTV.z),q,sc1); poseRider(R,k,BW,st);   /* (number 15: the man on his own bike, engine off, helmet and goggles on: the ordinary rider and bike, posed by r3d-interview.js) */
+    INTV.late(R.bones,k*NB*12,intShot==="wide"); shadowAt(R,k*2,INTV.x,INTV.y+0.02,INTV.z,-INTV.yaw,2.1,0.9,1,0,0,LOOK.blobOp(INTV.x,INTV.y,INTV.z)); shadowAt(R,k*2+1,0,-999,0,0,0,0,0);
     const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(INTV.x,INTV.y+0.6,INTV.z); } }
+  /* number 15 (the lead): the place is chosen by a test, once for a track: a flat floor, nothing higher than 1 m within 12 m behind him along the lens (and none at the lens), the sun on his face; the infield points of that very track are tried, the best one is taken (a jump's face or a berm behind him is a cave) */
+  let stageC=null, stageP=null;
+  function stagePick(){ if(stageC===C&&stageP) return stageP; const GO=world&&world.props&&world.props.ground, G=GO&&GO.at?(x,z)=>GO.at(x,z).y:null, o={}, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl; let best=null, L=C.L||600;
+    if(G){ for(let di=0;di<12;di++){ const D=L*di/12+4; for(const lat of [0,-6,6]){ trackXZ(D,lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.6,pz+Math.sin(a*1.571)*1.6)-y0); if(h>fl) fl=h; } if(fl>0.12) continue;
+        for(let ka=0;ka<6;ka++){ const an=ka*1.0472, cx=Math.cos(an), cz=Math.sin(an); let worst=-9, bad=false;
+          for(let r=3;r<=12;r+=3) for(let lt=-2;lt<=2;lt+=4){ const h=G(px-cx*r-cz*lt,pz-cz*r+cx*lt)-y0; if(h>worst) worst=h; }
+          for(const r of [2.8,3.8]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; }
+          if(bad||worst>1.0) continue; const sc=worst+fl*3+0.45*(1-(cx*sx+cz*sz))+0.15*Math.abs(Math.min(di,12-di)/12)+(lat===0?0:0.05); if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
+    if(!best){ trackXZ(C.L-30,0,o); best={x:o.px,z:o.pz,y:o.py,cx:sx,cz:sz}; }
+    stageC=C; stageP=best; return best; }
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
     const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,NB:NB,BN:{HEAD:4}});
-      const o={}, D0=(sp.D!=null?sp.D:C.L-30); trackXZ(D0,0,o); const y0=o.py, sx=SUN.x, sz=SUN.z, sl=Math.hypot(sx,sz)||1;
-      const spec=Object.assign({i:k,x:o.px,z:o.pz,y:y0,cx:sx/sl,cz:sz/sl,skin:0,seed:1,id:"x",voice:0},sp);
+      const pk=stagePick(), spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0},sp);
       intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; INTV.start(spec); INTV.camera(intShot,0); return true; };
     if(intMod) return go(intMod); import("./r3d-interview.js").then(m=>{ intMod=m; go(m); },()=>{}); return null; };
   V.interviewStop=function(){ if(INTV&&INTV.on){ INTV.stop(); R.force=-1; } };
