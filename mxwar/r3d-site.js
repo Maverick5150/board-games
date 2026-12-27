@@ -50,7 +50,8 @@ function quadBike(B,r){ const c=r()<0.5?RED:lin("#c8c8c4"); B.box(-0.55,0.45,-0.
   for(const [a,b] of [[0.62,0.42],[0.62,-0.64],[-0.55,0.42],[-0.55,-0.64]]) B.drum(a,b-0.11,0,0.22,0.26,8,TYRE,null,2);   /* (four fat wheels) */
   B.box(-1.15,-0.1,-0.32,0.32,0.56,0.62,STEEL); B.box(-1.1,-0.2,-0.28,0.28,0.62,0.69,ORG); B.shadow(-0.1,0,1.5,0.85,0.4); }   /* (the rack behind: a stretcher on it) */
 function waterTruck(B,r){ const c=r()<0.5?lin("#d8d8d4"):lin("#c8a010"); B.box(-4.0,-2.2,-1.0,1.0,0.55,2.5,c); B.box(-4.02,-3.4,-0.9,0.9,1.5,2.2,GLASS,GLASS,true);   /* (the cab, its windscreen) */
-  B.drum(-2.0,0,0,5.6,1.0,12,lin("#c9c9c6"),lin("#bfc0bc"),1,1.0,1.65); B.box(3.7,3.9,-1.05,1.05,0.45,0.7,STEEL); B.box(-4.0,3.8,-1.1,1.1,0.4,0.6,DARK);   /* (the tank, the spray bar, the frame) */
+  B.drum(-2.0,0,0,5.6,1.0,12,lin("#5e5f5d"),lin("#565755"),1,1.0,1.65); B.box(3.7,3.9,-1.05,1.05,0.45,0.7,STEEL); B.box(-4.0,3.8,-1.1,1.1,0.4,0.6,DARK);   /* (the tank, the spray bar, the frame) (horizon team, review 3: "a tanker with a white-hot end": the tank was #c9c9c6, its ends #bfc0bc, white in the sun;
+     dull steel now, its end no more than 0.6 on the screen in full sun, as the things of r3d-out-things.js capT) */
   for(const a of [-3.0,2.2,3.3]) for(const b of [0.9,-1.35]) B.drum(a,b,0,0.45,0.55,9,TYRE,null,2);   /* (wheels) */
   B.shadow(0,0,4.9,1.7,0.42); }
 function generator(B,r){ B.box(-0.7,0.7,-0.45,0.45,0.2,1.05,ORG); B.box(-0.65,-0.3,0.46,0.5,0.4,0.9,DARK); B.pole(B.w(-0.7,-0.4,0.2),B.w(-0.7,0.4,0.2),0.03,DARK); B.pole(B.w(0.7,-0.4,0.2),B.w(0.7,0.4,0.2),0.03,DARK);
