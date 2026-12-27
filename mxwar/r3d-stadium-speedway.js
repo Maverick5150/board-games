@@ -18,7 +18,7 @@ export function speedwayStands(THREE,root,ctx,E){
   const poolAt=(rf,len)=>{ const n=18, f=((rf*n)%1+1)%1; return 0.55+0.5*Math.exp(-Math.pow((f-0.5)*len/n/20,2)); };
   const lightAt=(band,t,rf,len)=>{ const p=poolAt(rf,len), w=0.9+0.1*Math.sin(rf*Math.PI*2*23), base=band===0?1.0+0.2*(1-t):0.78+0.12*t; return [w*base*(0.05+1.05*p),w*(band===0?0.5:0.7)*p]; };
   const bands=[{pr:PR.low,sub:lo?3:6,k:1.5,cards:!lo},{pr:PR.up,sub:lo?4:8,k:1.05,cards:false}];
-  /* (gainC: this stand is 350 m off over a dark infield, so its far picture gets twice the light: on the TV a middle brightness of 0.14, it was 0.04) */
+  /* (gainC: this stand is 350 m off over a dark infield, so its far picture gets twice the light: on the TV a middle brightness of 0.13, it was 0.05) */
   const CR=crowdState({fight:ctx.fight||{on:false,x:0,z:0},gain:lo?0.50:0.72,gainC:lo?1.20:1.90,far:lo?80:96,flash:!!E.night,still:false});
   const crowdObjs=[]; let tris=0;
   { const cr=crowdRows({ring:ring,LV:LV,segs:segs,bands:bands,light:lightAt,U:CR}); cutRows(cr.geometry,gone,0); root.add(cr); crowdObjs.push(cr); }
