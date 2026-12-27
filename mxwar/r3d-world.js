@@ -255,11 +255,22 @@ function treeAir(root,look){ const T=moodOf(look).tair; if(!T) return; root.trav
 function keepFar(root,q,ctx){ let me=null; root.traverse(o=>{ if(o.name==="ridges"&&o.material&&o.material.map) me=o; }); const t=me&&me.material.map, im=t&&t.image; if(!im||!im.getContext) return;
   const su=ctx&&ctx.skyMesh&&ctx.skyMesh.material.userData.skyU, m=me.material;
   if(su){ const uA={value:su.uHor.value}; m.onBeforeCompile=sh=>{ sh.uniforms.uAir=uA; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uAir;").replace("#include <map_fragment>",
-    "#include <map_fragment>\n{ float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*(l/h)*1.04,0.32); }"); };
+    "#include <map_fragment>\n{ float l=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)), h=max(1e-3,dot(uAir,vec3(0.2126,0.7152,0.0722))); diffuseColor.rgb=mix(diffuseColor.rgb,uAir*(l/h)*1.04,0.45)*0.80; }"); };   /* (review 2: a pale teal wall: the far woods take the sky's blue-grey, a little darker than they were painted) */
     m.customProgramCacheKey=()=>"mx-far-air"; m.needsUpdate=true; }
-  const W=q&&q.rank>=2?4096:2048; if(im.width<=W) { try{ t.image=im.getContext("2d").getImageData(0,0,im.width,im.height); t.needsUpdate=true; }catch(e){} return; }
+  const W=q&&q.rank>=2?4096:2048; if(im.width<=W) { try{ t.image=roughTop(im.getContext("2d").getImageData(0,0,im.width,im.height)); t.needsUpdate=true; }catch(e){} return; }
   const H=Math.max(8,Math.round(im.height*W/im.width)), c=canvas(W,H), x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,W,H);
-  try{ t.image=x.getImageData(0,0,W,H); t.needsUpdate=true; }catch(e){ t.image=c; } }
+  try{ t.image=roughTop(x.getImageData(0,0,W,H)); t.needsUpdate=true; }catch(e){ t.image=c; } }
+/* (review 2, "a backdrop strip with a ruler-straight top and vertical streaks": once, on the ring's picture: the painted strokes are softened along the row, and the top of the far woods
+   is lowered by a few metres here and there (clumps of crowns, 6 to 60 m wide), so the line against the sky is uneven like a real wood's) */
+function roughTop(img){ const W=img.width, H=img.height, d=img.data, k=W/2048, row=new Float32Array(W*4);
+  for(let pass=0;pass<2;pass++) for(let y=0;y<H;y++){ const o=y*W*4; for(let x=0;x<W;x++){ const a=o+((x+W-1)%W)*4, b=o+x*4, c=o+((x+1)%W)*4; for(let j=0;j<3;j++) row[x*4+j]=(d[a+j]+2*d[b+j]+d[c+j])*0.25; }
+    for(let x=0;x<W;x++){ const b=o+x*4; if(d[b+3]>0) for(let j=0;j<3;j++) d[b+j]=row[x*4+j]; } }
+  const hz=i=>{ const v=Math.sin(i*127.1+311.7)*43758.5453; return v-Math.floor(v); }, vn=(x,p)=>{ const f=x/p, i=Math.floor(f), u=f-i, s=u*u*(3-2*u), n=Math.round(W/p); return hz(((i%n)+n)%n+p*7)*(1-s)+hz((((i+1)%n)+n)%n+p*7)*s; };
+  const cut=3.2*H/75;
+  for(let x=0;x<W;x++){ let t=-1; for(let y=0;y<H;y++){ if(d[(y*W+x)*4+3]>20){ t=y; break; } } if(t<0) continue;
+    const n=0.5*vn(x,6*k)+0.3*vn(x,18*k)+0.2*vn(x,56*k), c=Math.max(0,(n-0.35)/0.65)*cut, ci=Math.floor(c), cf=c-ci;
+    for(let y=t;y<Math.min(H,t+ci);y++) d[(y*W+x)*4+3]=0; const y2=t+ci; if(y2<H) d[(y2*W+x)*4+3]=Math.round(d[(y2*W+x)*4+3]*(1-cf)); }
+  return img; }
 export function* buildWorldSteps(C,look,q){
   LOQ=!!q.lo; const root=new THREE.Group(), ctx={}, OUT=C.kind!=="stadium"&&look.around!=="beach-speedway"&&C.kind!=="hybrid";
   moodOf(look);   /* (light and air team: the round's day first: look.wet, 0..1, is for the soil, the puddles and the spray) */
