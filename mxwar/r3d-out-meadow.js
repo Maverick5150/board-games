@@ -1,7 +1,7 @@
 /* MOTOCROSS WAR 3D - THE OUTDOOR WORLD: THE LAND ITSELF, meadow, worn dirt, plants, ponds: the painted ground map, the fine tile, the mesh, where trees and tufts stand (moved out of r3d-outdoor.js as they were). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
-import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,rngf,getAniso} from "./r3d-util.js";
+import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,rngf,getAniso,canvas} from "./r3d-util.js";
 import {patch as landPatch,groves as landGroves} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields (r3d-land.js) */
 import {CO,PI,TAU,lum,sat,mul,v3of,hashS,inPoly,sheetOf,photo} from "./r3d-out-base.js";
 import {eyeOrder} from "./r3d-cull.js";   /* the Fire TV budget: the ground drawn near first */
@@ -163,77 +163,103 @@ function detailTex(lo){ const key=lo?"lo":"hi"; if(DET[key]) return DET[key]; co
   const gk=[]; { let A=new Float32Array(N), w=W; for(let i=0;i<N;i++) A[i]=d[i*4]; const sd=()=>{ let m=0, v=0; const n=w*w; for(let i=0;i<n;i++) m+=A[i]/n; for(let i=0;i<n;i++) v+=(A[i]-m)*(A[i]-m)/n; return Math.sqrt(v); }, s0=sd();
     for(let l=1;l<=4;l++){ const w2=w>>1, B=new Float32Array(w2*w2); for(let y=0;y<w2;y++) for(let x=0;x<w2;x++) B[y*w2+x]=(A[2*y*w+2*x]+A[2*y*w+2*x+1]+A[(2*y+1)*w+2*x]+A[(2*y+1)*w+2*x+1])*0.25; A=B; w=w2; gk.push(clamp(s0/Math.max(sd(),1e-3),1,3.2)); } }
   const t=new THREE.DataTexture(d,W,W,THREE.RGBAFormat); t.userData.gk=gk; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=Math.max(1,Math.min(getAniso(),lo?4:8)); t.needsUpdate=true; t.name="grass"; return DET[key]=t; }
-/* ---------------- THE GRASS BY THE LENS (r3d-out-meadow, GRASS) ----------------
-   Real blades and weeds as cards from one sheet (art/grass-blades.webp, on the TV its half-size copy art/grass-blades-lo.webp: 4 x 2 pictures: short meadow, dense meadow, seed heads, clover, dandelion leaves, dry straw, reeds, trodden), 10 to 45 cm high, bent by
-   the wind and by feet, thinner where the ground is mown, trodden or worn: within 12 m of a camera that stands low, single tufts out to 25 m. A grid of 1 m cells fixed in the world round the place the lens looks
-   at: what grows in a cell is hashed from where it lies, so nothing swims; a cell that comes into the window is filled from the ground maps (worn, dry, shade, the dirt's edge, the land as drawn), and the cards
-   in view are copied into one instanced mesh during the renderer's own walk over the scene (an LOD's update), so they stand where the camera is in the same frame. One draw call, at most 800 cards on the TV
-   (1600 triangles), none when the camera is high: paid for by the tuft cards it replaces (r3d-land.js). Nothing is allocated per frame. Light: the ground's own (normal up, the same shade sheet). */
-/* the kinds of the sheet: 0 short meadow, 1 dense short meadow, 2 seed heads, 3 clover, 4 dandelion leaves, 5 dry straw, 6 reeds, 7 trodden. Two crops: the short grass (CH heights) on every metre near the lens,
-   a tall tuft (TH) now and then out to 25 m. cg / cd: the short kinds on green and on dry ground; tg / td: the tall ones. a: width over height. */
-const GK={CH:[0.17,0.12,0,0.10,0.11,0.15,0,0.08],TH:[0.32,0,0.42,0,0,0.32,0.46,0],a:[0.95,1.05,0.80,1.00,1.15,0.95,0.70,1.30],
-  cg:[0.42,0.27,0,0.12,0.08,0.05,0,0.06],cd:[0.26,0.14,0,0.03,0.02,0.42,0,0.13],tg:[0.25,0,0.55,0,0,0.12,0.08,0],td:[0.12,0,0.45,0,0,0.43,0,0]};
+/* ---------------- THE GRASS BY THE LENS (r3d-out-meadow, GRASS 2) ----------------
+   Real tufts by the lens: within 12 m of a camera that stands low (further out when it stands higher, the same number), 12 to 25 cm high, from four pictures drawn here blade by blade once a page
+   (tuftSheet: a meadow tuft, blades with seed stalks, a weed among blades, a trodden dry tuft). A grid of 1 m cells fixed in the world round the place the lens looks at: what grows in a cell
+   is hashed from where it lies, so nothing swims; a cell that comes into the window is filled from the ground maps (worn, dry, shade, the dirt's edge, the land as drawn), and the tufts in view are
+   copied into one instanced mesh during the renderer's own walk over the scene (an LOD's update), so they stand where the camera is in the same frame. One draw call, at most 400 tufts on the TV
+   (800 triangles), none when the camera is high. A tuft grows in over a few centimetres at the edge of its distance instead of popping. Nothing is allocated per frame. Light: the ground's own
+   (normal up the slope, the same shade sheet), dark at the foot of the blades, lit at their tips, the tips glowing when the sun stands behind them. */
+/* the pictures: 2 x 2 on one canvas (1024 x 512, on the TV 512 x 256). R = the light along a blade (dark at its foot inside the tuft, lit at its tip; the blades at the back darker), G = how dry,
+   B = a flower (1) or a seed head (0.5), A = cover. Nothing is loaded: the drawing is ours */
+const TUFTS={};
+function tuftSheet(lo){ const key=lo?"lo":"hi"; if(TUFTS[key]) return TUFTS[key];
+  const W=lo?512:1024, H=W>>1, cw=W>>1, ch=H>>1, cv=canvas(W,H), x=cv.getContext("2d"), R=rngf(lo?6151:6151), G=()=>(R()+R()+R()-1.5)/1.5;
+  const col=(l,d,f)=>"rgb("+Math.round(clamp(l,0,1)*255)+","+Math.round(clamp(d,0,1)*255)+","+Math.round(clamp(f,0,1)*255)+")";
+  /* one blade: from its foot (bx, foot) at angle a from the upright, len long, curled sideways (bend) and drooping at its tip (droop), w wide at its foot, tapering to a point; or a leaf (leaf: widest in its middle) */
+  const blade=(ox,oy,bx,a,len,bend,droop,w,l0,l1,dry,fl,leaf)=>{ const x0=ox+bx, y0=oy+ch-3, sx=Math.sin(a), sy=-Math.cos(a), px=Math.cos(a), py=Math.sin(a), x1=x0+sx*len*0.5, y1=y0+sy*len*0.5, x2=x0+(sx+px*bend)*len, y2=y0+(sy+py*bend+droop)*len, N=12, A=[], B=[];
+    for(let i=0;i<=N;i++){ const t=i/N, u=1-t, bx2=u*u*x0+2*u*t*x1+t*t*x2, by2=u*u*y0+2*u*t*y1+t*t*y2, tx=2*u*(x1-x0)+2*t*(x2-x1), ty=2*u*(y1-y0)+2*t*(y2-y1), tl=Math.hypot(tx,ty)||1, nx=-ty/tl, ny=tx/tl, hw=w*0.5*(leaf?Math.pow(Math.sin(Math.PI*Math.min(1,t*1.08+0.02)),0.8):Math.pow(1-t,0.8)*(t<0.1?0.85+1.5*t:1)); A.push(bx2+nx*hw,by2+ny*hw); B.push(bx2-nx*hw,by2-ny*hw); }
+    const g=x.createLinearGradient(x0,y0,x2,y2); g.addColorStop(0,col(l0,dry,fl)); g.addColorStop(0.45,col(l0+(l1-l0)*0.62,dry,fl)); g.addColorStop(1,col(l1,dry,fl)); x.fillStyle=g; x.beginPath(); x.moveTo(A[0],A[1]); for(let i=2;i<A.length;i+=2) x.lineTo(A[i],A[i+1]); for(let i=B.length-2;i>=0;i-=2) x.lineTo(B[i],B[i+1]); x.closePath(); x.fill();
+    if(leaf){ x.strokeStyle=col(Math.min(1,l1*0.9+0.12),dry,fl); x.lineWidth=Math.max(0.7,w*0.09); x.beginPath(); x.moveTo(x0,y0); x.quadraticCurveTo(x1,y1,x0+(x2-x0)*0.92,y0+(y2-y0)*0.92); x.stroke(); }
+    return [x2,y2,sx+px*bend,sy+py*bend+droop]; };
+  const head=(cx,cy,dx,dy,n,r,l,f)=>{ const d=Math.hypot(dx,dy)||1; for(let i=0;i<n;i++){ const t=i/n, jx=(R()-0.5)*r*0.9, jy=(R()-0.5)*r*0.9; x.fillStyle=col(l*(0.85+0.3*R()),0.75,f); x.beginPath(); x.ellipse(cx-dx/d*t*r*n*0.55+jx,cy-dy/d*t*r*n*0.55+jy,r*0.55,r*1.05,Math.atan2(dy,dx)+Math.PI/2,0,Math.PI*2); x.fill(); } };
+  const tuft=(k,ox,oy)=>{ const L=[], s=ch/256, add=(z,f)=>L.push({z,f});
+    const grass=(n,lmin,lmax,spread,lean,dryP)=>{ for(let i=0;i<n;i++){ const z=R(), o=clamp(G()*spread,-0.36,0.36), bx=cw*(0.5+o), a=o*1.9*lean+G()*0.34, len=ch*0.93*(lmin+(lmax-lmin)*Math.pow(R(),0.55)), dry=R()<dryP?0.55+0.4*R():0.04+0.16*R(), l1=(0.48+0.52*R())*(0.60+0.40*z)+(R()<0.12?0.25:0), w=ch*(0.012+0.020*R());
+      add(z,()=>blade(ox,oy,bx,a,len,(R()-0.5)*0.75,0.06+0.34*Math.abs(a)*(len/ch),w,0.05+0.10*R(),l1,dry,0,false)); } };   /* (the blades at the back of a tuft in its shade, one in eight catching the light) */
+    if(k===0){ grass(120,0.40,1.0,0.19,1.0,0.10); }
+    else if(k===1){ grass(74,0.25,0.62,0.18,1.1,0.16); for(let i=0;i<7;i++){ const z=0.3+0.7*R(), o=G()*0.07, a=o*2.2+G()*0.22, len=ch*0.93*(0.72+0.27*R()); add(z,()=>{ const e=blade(ox,oy,cw*(0.5+o),a,len,(R()-0.5)*0.18,0.02,ch*0.010,0.25,0.78,0.72+0.2*R(),0,false), d=Math.hypot(e[2],e[3])||1; head(e[0],e[1],e[2]/d,e[3]/d,7,ch*0.016,0.82,0.5); }); } }
+    else if(k===2){ grass(50,0.30,0.85,0.20,1.0,0.12); const nl=7+((R()*3)|0); for(let i=0;i<nl;i++){ const z=0.55+0.45*R(), a=(i/(nl-1)-0.5)*2.6+G()*0.15, len=ch*(0.30+0.24*R()); add(z,()=>blade(ox,oy,cw*(0.5+G()*0.03),a,len,(R()-0.5)*0.25,0.10*Math.abs(a),ch*(0.075+0.035*R()),0.10,0.72+0.25*R(),0.05+0.1*R(),0,true)); }
+      for(let i=0;i<2;i++){ const z=0.9+0.1*R(), o=G()*0.08, a=o*2+G()*0.2, len=ch*(0.36+0.22*R()); add(z,()=>{ const e=blade(ox,oy,cw*(0.5+o),a,len,(R()-0.5)*0.2,0.02,ch*0.008,0.2,0.6,0.1,0,false); for(let q=0;q<9;q++){ x.fillStyle=col(0.80+0.2*R(),0.15,1); x.beginPath(); x.arc(e[0]+(R()-0.5)*ch*0.05,e[1]+(R()-0.6)*ch*0.04,ch*(0.010+0.006*R()),0,Math.PI*2); x.fill(); } }); } }
+    else { const sd=R()<0.5?-1:1; for(let i=0;i<84;i++){ const z=R(), o=clamp(G()*0.16,-0.36,0.36), lie=R()<0.7, a=lie?sd*(0.75+0.55*R())+G()*0.2:o*1.4+G()*0.3, len=ch*0.93*(lie?0.45+0.55*R():0.25+0.4*R()), dry=R()<0.55?0.5+0.45*R():0.1+0.25*R();
+        add(z,()=>blade(ox,oy,cw*(0.5+o),a,len,(R()-0.5)*0.4,lie?0.05+0.12*R():0.05,ch*(0.012+0.018*R()),0.08+0.10*R(),(0.55+0.4*R())*(0.65+0.35*z),dry,0,false)); } }
+    L.sort((p,q)=>p.z-q.z); for(const b of L) b.f(); };
+  x.clearRect(0,0,W,H); for(let k=0;k<4;k++) tuft(k,(k&1)*cw,(k>>1)*ch);
+  const t=new THREE.CanvasTexture(cv); t.flipY=false; t.premultiplyAlpha=true; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=1; t.name="tufts"; t.userData.keep=true;
+  return TUFTS[key]=t; }
+export {tuftSheet};   /* (the test bench draws the sheet alone) */
+/* the kinds: 0 meadow tuft, 1 seed stalks, 2 weed, 3 trodden. H0..H1 = how tall (m), a = the card's width over its height (the picture is twice as wide as tall), g / d = the shares on green and on dry ground */
+const TK={H0:[0.13,0.15,0.12,0.11],H1:[0.25,0.25,0.21,0.17],a:[2.0,1.9,1.9,2.1],g:[0.62,0.16,0.14,0.08],d:[0.34,0.22,0.06,0.38]};
 const MSG=new WeakMap(); function msG(r){ let v=MSG.get(r); if(v===undefined){ v=0; try{ const a=r.getContext().getContextAttributes(); v=a&&a.antialias&&r.getContext().getParameter(0x80A9)>1?1:0; }catch(e){} MSG.set(r,v); } return v; }
 function stillW(){ try{ const d=document.documentElement, B=window.BGUI; return d.getAttribute("data-effects")==="reduced"||d.getAttribute("data-motion")==="reduce"||!!(B&&B.reducedMotion&&B.reducedMotion()); }catch(e){ return false; } }
-/* how much of each crop stands at a distance from the lens (the same in the shader: a blade grows in over a few centimetres instead of popping) */
-const GDENS="float mxGd(float d){ return d<2.4?0.10+0.90*smoothstep(1.1,2.4,d):d<5.0?1.0:d<7.5?1.0-0.75*(d-5.0)/2.5:d<10.0?0.25-0.25*(d-7.5)/2.5:0.0; } float mxGt(float d){ return d<2.0?smoothstep(0.9,2.0,d):d<18.0?1.0:d<25.0?1.0-(d-18.0)/7.0:0.0; }";
-const gdC=d=>d<2.4?0.10+0.90*sstep(1.1,2.4,d):d<5?1:d<7.5?1-0.75*(d-5)/2.5:d<10?0.25-0.25*(d-7.5)/2.5:0, gdT=d=>d<2?sstep(0.9,2,d):d<18?1:d<25?1-(d-18)/7:0;
-const pick=(T,a)=>{ let k=0; for(;k<7;k++){ if(a<T[k]) break; a-=T[k]; } return k; };
+/* how many of the tufts stand at a distance d from the lens (in units of the window: d / its scale; the same in the shader: a tuft grows in over a few centimetres instead of popping) */
+const GDENS="float mxGd(float d){ return d<2.4?smoothstep(1.0,2.4,d):d<6.5?1.0:d<10.5?1.0-0.62*smoothstep(6.5,10.5,d):d<12.5?0.38*(1.0-smoothstep(10.5,12.5,d)):0.0; }";
+const gdT=d=>d<2.4?sstep(1,2.4,d):d<6.5?1:d<10.5?1-0.62*sstep(6.5,10.5,d):d<12.5?0.38*(1-sstep(10.5,12.5,d)):0;
+const pickK=(T,a)=>{ let s=0; for(let k=0;k<4;k++) s+=T[k]; a*=s; for(let k=0;k<3;k++){ if(a<T[k]) return k; a-=T[k]; } return 3; };
 function lensGrass(L,V,look,gm,q,U0,vb){
   if(!gm.grassAt||!L.hf||!L.df) return null;
-  const lo=!!q.lo, NW=28, NC=NW*NW, KC=12, K=KC+1, NS=NC*K, NMAX=q.lite?500:lo?800:q.rank>=2?2000:1300, BUD=lo?200:NC, AHEAD=8, RMAX=25, HMAX=6.5, HC=3.6, dK=q.rank>=2?1.25:1, mown=!V.y&&V.w<0.9?0.85:1, wetDay=((look.mood&&look.mood.wet)||0)>0.3, TA=V.y?0.20:0.30;
+  const lo=!!q.lo, NW=30, NC=NW*NW, K=8, NS=NC*K, NMAX=q.lite?240:lo?400:q.rank>=2?1100:700, BUD=lo?220:NC, AHEAD=8, HMAX=8.0, dK=q.rank>=2?1.15:1, wetDay=((look.mood&&look.mood.wet)||0)>0.3, mown=!V.y&&V.w<0.9?0.9:1;
   const SP=new Float32Array(NS*4), SQ=new Float32Array(NS*4), SC=new Float32Array(NS*4), SN=new Float32Array(NS*3), CI=new Int32Array(NC).fill(-2147483647), CJ=new Int32Array(NC), o={w:0,s:0,d:0,f:0,r:0,l:1};
   const hs=(i,j,s)=>{ let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(s+7,83492791); h=Math.imul(h^(h>>>13),1274126177); h^=h>>>16; h=Math.imul(h,0x85ebca6b); h^=h>>>13; return (h>>>0)/4294967296; };
-  /* a cell of 1 m: twelve short tufts on a jittered 4 x 3, thinned by a clump field of 1.6 m (dense clumps and bare gaps, never an even sprinkle), one tall tuft now and then; each where it lies, what kind, how tall,
-     how bent, its light, the slope it stands on and the land's own tint there */
+  /* a cell of 1 m: eight tufts on a jittered 4 x 2, thinned by a clump field of 1.6 m (dense clumps and bare gaps, never an even sprinkle); each where it lies, what kind, how tall, its light, the slope it stands on and the land's own tint there.
+     The ground decides as the land shader does: nothing where it is worn through, where the soil lies, on a road, under the trees, on a face steeper than 48 degrees; at the edge of the dirt single tufts, thinning out over half a metre */
   const fill=(c,i,j)=>{ CI[c]=i; CJ[c]=j; const b=c*K; for(let s=0;s<K;s++) SP[(b+s)*4+3]=0; const cx=i+0.5, cz=j+0.5, df=L.df(cx,cz); if(df<-1.5) return;
     const y0=L.hf(cx,cz), yx=L.hf(cx+0.5,cz)-y0, yz=L.hf(cx,cz+0.5)-y0, vk=vb?vb(cx,cz,df):1, sg=4*(yx*yx+yz*yz); if(sg>1.3) return; const sk=Math.min(1,0.75/Math.sqrt(sg+1e-6)); let e0=99, ex=0, ez=0; if(df<4){ e0=gm.edge(cx,cz,4); if(e0<50){ ex=gm.edge(cx+0.5,cz,4)-e0; ez=gm.edge(cx,cz+0.5,4)-e0; if(Math.abs(ex)>2||Math.abs(ez)>2) ex=ez=0; } else e0=99; }
-    for(let s=0;s<K;s++){ const t=s*16, tall=s===KC; if(tall&&hs(i,j,t+13)>TA*(0.15+1.7*sstep(0.45,0.72,vnoise(cx*0.62+3.3,cz*0.62+1.1)))) continue; const u=tall?hs(i,j,t)-0.5:((s&3)+hs(i,j,t))/4-0.5, v=tall?hs(i,j,t+1)-0.5:((s>>2)+hs(i,j,t+1))/3-0.5, x=cx+u, z=cz+v, e=e0+2*(ex*u+ez*v);
-      const eb=e<0.25; if(e<-0.15||eb&&(tall||hs(i,j,t+2)>0.6)) continue;   /* (the torn edge: flattened clumps hang over the dirt by up to 15 cm, the meadow proper starts a little behind) */
-      const cf=vnoise(x*0.62+3.3,z*0.62+1.1); gm.grassAt(x,z,o); const w=o.w, nz=(hs(i,j,t+3)-0.5)*0.24, p=(1-sstep(0.50,0.70,eb?w*0.6:w+nz))*(1-sstep(0.38,0.58,eb?o.s*0.5:o.s+nz))*(1-0.9*o.f)*(1-o.r)*(tall?1:0.12+1.30*sstep(0.32,0.68,cf)); if(hs(i,j,t+4)>p) continue;   /* (as the shader: bare where it is worn through, soil where the dirt lies) */
-      const fl=sstep(0.10,0.55,w), h5=hs(i,j,t+5), dry=clamp(o.d*0.7+(V.y?0.35:0)+fl*0.25,0,1); let kd;
-      if(tall){ kd=pick(dry>0.6?GK.td:GK.tg,h5); if(kd===6&&!wetDay) kd=2; if(fl>0.5) continue; }
-      else if(eb) kd=1; else if(fl>0.45){ if(h5<0.55) continue; kd=7; } else if(wetDay&&fl>0.2&&h5<0.35) kd=5; else kd=pick(dry>0.6?GK.cd:GK.cg,h5);   /* (trodden and flattened where people walk; straw in the wet worn places) */
-      const k=(b+s)*4; SP[k]=x; SP[k+1]=L.hf(x,z)-0.025; SP[k+2]=z; const r6=hs(i,j,t+6); SP[k+3]=Math.max(0.10,(tall?GK.TH[kd]*(0.70+0.60*r6):GK.CH[kd]*(0.55+0.95*r6*r6)*(0.80+0.40*cf)*(kd<5?mown:1))*(1-0.40*fl)*(eb?0.85:1));
-      SQ[k]=kd+(hs(i,j,t+7)<0.5?8:0); SQ[k+1]=hs(i,j,t+8)+(tall?2:0); SQ[k+2]=hs(i,j,t+9); SQ[k+3]=GK.a[kd]*(0.80+0.40*hs(i,j,t+10));
-      SC[k]=o.l; SC[k+1]=clamp(dry*0.55+(hs(i,j,t+11)-0.5)*0.2,0,1); SC[k+2]=eb?Math.max(fl,0.5):fl; SC[k+3]=hs(i,j,t+12); const n3=(b+s)*3; SN[n3]=yx*2*sk; SN[n3+1]=yz*2*sk; SN[n3+2]=vk; } };   /* (r3d-out-meadow: no card on a face steeper than 50 degrees, where the land shader shows soil; each stands on the ground at its own foot, not on a plane through its cell) */
+    for(let s=0;s<K;s++){ const t=s*16, u=((s&3)+hs(i,j,t))/4-0.5, v=((s>>2)+hs(i,j,t+1))/2-0.5, x=cx+u, z=cz+v, e=e0+2*(ex*u+ez*v); if(e<0.05) continue;
+      const cf=vnoise(x*0.62+3.3,z*0.62+1.1), eb=1-sstep(0.10,0.75,e); gm.grassAt(x,z,o); const w=o.w, nz=(hs(i,j,t+3)-0.5)*0.24;
+      const p=(1-sstep(0.48,0.66,w+nz))*(1-sstep(0.36,0.56,o.s+nz))*(1-0.9*o.f)*(1-o.r)*(0.30+0.95*sstep(0.30,0.70,cf))*(1-0.72*eb); if(hs(i,j,t+4)>p) continue;   /* (as the shader: bare where it is worn through, soil where the dirt lies; single tufts at the edge) */
+      const fl=sstep(0.12,0.50,w), h5=hs(i,j,t+5), dry=clamp(o.d*0.7+(V.y?0.35:0)+fl*0.3,0,1); let kd=pickK(dry>0.55?TK.d:TK.g,h5); if(fl>0.35&&hs(i,j,t+6)<0.6) kd=3; if(eb>0.5&&kd===1) kd=0; if(wetDay&&kd===1&&hs(i,j,t+12)<0.5) kd=0;   /* (trodden where people walk; at the edge no seed stalks) */
+      const k=(b+s)*4, r6=hs(i,j,t+6); SP[k]=x; SP[k+1]=L.hf(x,z)-0.02; SP[k+2]=z; SP[k+3]=(TK.H0[kd]+(TK.H1[kd]-TK.H0[kd])*Math.pow(r6,0.8))*(0.80+0.30*cf)*(kd<2?mown:1)*(1-0.35*fl)*(1-0.25*eb);
+      SQ[k]=kd+(hs(i,j,t+7)<0.5?4:0); SQ[k+1]=hs(i,j,t+8); SQ[k+2]=hs(i,j,t+9); SQ[k+3]=TK.a[kd]*(0.85+0.30*hs(i,j,t+10));
+      SC[k]=o.l; SC[k+1]=clamp(dry*0.55+(hs(i,j,t+11)-0.5)*0.2,0,1); SC[k+2]=hs(i,j,t+13); SC[k+3]=hs(i,j,t+12); const n3=(b+s)*3; SN[n3]=yx*2*sk; SN[n3+1]=yz*2*sk; SN[n3+2]=vk; } };
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute([-0.5,0,0, 0.5,0,0, -0.5,1,0, 0.5,1,0],3)); g.setAttribute("normal",new THREE.Float32BufferAttribute([0,1,0, 0,1,0, 0,1,0, 0,1,0],3)); g.setAttribute("uv",new THREE.Float32BufferAttribute([0,0, 1,0, 0,1, 1,1],2)); g.setIndex([0,1,2, 2,1,3]);
   const IP=new THREE.InstancedBufferAttribute(new Float32Array(NMAX*4),4), IQ=new THREE.InstancedBufferAttribute(new Float32Array(NMAX*4),4), IC=new THREE.InstancedBufferAttribute(new Float32Array(NMAX*4),4), IN=new THREE.InstancedBufferAttribute(new Float32Array(NMAX*3),3); [IP,IQ,IC,IN].forEach(a=>a.setUsage(THREE.DynamicDrawUsage)); g.setAttribute("aP",IP); g.setAttribute("aQ",IQ); g.setAttribute("aC",IC); g.setAttribute("aN",IN); g.instanceCount=0;
-  const tex=photo(lo?"art/grass-blades-lo.webp":"art/grass-blades.webp"), U={uGsz:{value:new THREE.Vector2(lo?512:1024,lo?256:512)},uC1:U0.uC1,uC2:U0.uC2,uC3:U0.uC3,uStr:U0.uStr,uShd:U0.uShd,uCs:U0.uCs,uDt:{value:U0.uDt?U0.uDt.value:null},uGd:{value:new THREE.Vector4(dK,stillW()?0:1,0,0)},uGms:{value:0},uWet:U0.uWet};
+  const tex=tuftSheet(lo), U={uGsz:{value:new THREE.Vector2(lo?512:1024,lo?256:512)},uC1:U0.uC1,uC2:U0.uC2,uC3:U0.uC3,uStr:U0.uStr,uShd:U0.uShd,uCs:U0.uCs,uDt:{value:U0.uDt?U0.uDt.value:null},uGd:{value:new THREE.Vector4(dK,stillW()?0:1,1,0)},uGms:{value:0},uWet:U0.uWet,uSun2:U0.uSun2||{value:new THREE.Vector2(1,0)}};
   const m=new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide,alphaToCoverage:true}); m.userData.keepMaps=true;
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec4 aP; attribute vec4 aQ; attribute vec4 aC; attribute vec3 aN; uniform vec4 uGd; uniform vec3 uCs; uniform sampler2D uDt; varying vec2 vGu; varying vec4 vGc;\n"+GDENS)
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec4 aP; attribute vec4 aQ; attribute vec4 aC; attribute vec3 aN; uniform vec4 uGd; uniform vec3 uCs; uniform vec2 uSun2; uniform sampler2D uDt; varying vec2 vGu; varying vec4 vGc; varying vec2 vGf;\n"+GDENS)
       .replace("#include <beginnormal_vertex>","vec3 objectNormal=normalize(vec3(-aN.x*0.6,1.0,-aN.y*0.6));")   /* (the slope's own normal: a tuft on a shaded bank is as dark as the bank) */
-      .replace("#include <begin_vertex>",`vec2 tv=aP.xz-cameraPosition.xz; float dc=max(length(tv),0.01), rk=fract(aQ.y), hh=aP.w*smoothstep(rk,rk+0.06,(aQ.y>1.5?mxGt(dc):mxGd(dc))*uGd.x); vec2 fw=tv/dc, rt=vec2(-fw.y,fw.x); float ro=(aQ.z-0.5)*0.7; rt=rt*cos(ro)+fw*sin(ro);
-  float py=position.y, el=clamp((cameraPosition.y-aP.y)/dc,0.0,1.2), tl=0.55*el, tw=uCs.x*476.19; vec3 up=normalize(vec3(-fw.x*tl,1.0,-fw.y*tl));
-  vec2 ln=vec2(cos(aC.w*6.2832),sin(aC.w*6.2832))*(0.16+0.80*aC.z), wd=vec2(0.94,0.34); float sw=uGd.y*(0.6*sin(tw*1.9+dot(aP.xz,vec2(0.37,0.23)))+0.4*sin(tw*3.3+dot(aP.xz,vec2(-0.21,0.41))+aQ.z*6.0))*0.30;
-  vec3 transformed=aP.xyz+vec3(rt.x,0.0,rt.y)*(position.x*hh*aQ.w)+up*(py*hh*(1.0-0.5*aC.z))+vec3(ln.x+wd.x*sw,0.0,ln.y+wd.y*sw)*hh*py*py*0.55;
-  float kd=floor(aQ.x+0.01), mi=step(7.5,kd); kd-=mi*8.0; float uu=mix(0.012,0.988,mi>0.5?1.0-uv.x:uv.x); vGu=vec2((mod(kd,4.0)+uu)*0.25,(floor(kd*0.25+0.01)+mix(0.988,0.02,py))*0.5);
-  float cs=1.0-uCs.z*smoothstep(0.42,0.82,texture2D(uDt,aP.xz*0.00033+uCs.xy).g); vGc=vec4(aC.x*cs*clamp(aN.z,0.7,1.3),aC.y,py,fract(aQ.z*7.13));`);
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uStr; uniform vec3 uShd; uniform float uGms; uniform vec2 uGsz; uniform vec4 uWet; varying vec2 vGu; varying vec4 vGc;")
+      .replace("#include <begin_vertex>",`vec2 tv=aP.xz-cameraPosition.xz; float dc=max(length(tv),0.01), rk=fract(aQ.y), hh=aP.w*smoothstep(rk,rk+0.06,mxGd(dc/uGd.z)*uGd.x); vec2 fw=tv/dc, rt=vec2(-fw.y,fw.x); float ro=(aQ.z-0.5)*0.7; rt=rt*cos(ro)+fw*sin(ro);
+  float py=position.y, el=clamp((cameraPosition.y-aP.y)/dc,0.0,1.2), tl=0.50*el, tw=uCs.x*476.19; vec3 up=normalize(vec3(-fw.x*tl,1.0,-fw.y*tl));
+  vec2 wd=vec2(0.94,0.34); float sw=uGd.y*(0.6*sin(tw*1.9+dot(aP.xz,vec2(0.37,0.23)))+0.4*sin(tw*3.3+dot(aP.xz,vec2(-0.21,0.41))+aQ.z*6.0))*0.22;
+  vec3 transformed=aP.xyz+vec3(rt.x,0.0,rt.y)*(position.x*hh*aQ.w)+up*(py*hh)+vec3(wd.x*sw,0.0,wd.y*sw)*hh*py*py;
+  float kd=floor(aQ.x+0.01), mi=step(3.5,kd); kd-=mi*4.0; float uu=mix(0.006,0.994,mi>0.5?1.0-uv.x:uv.x); vGu=vec2((mod(kd,2.0)+uu)*0.5,(floor(kd*0.5+0.01)+mix(0.988,0.012,py))*0.5);
+  float cs=1.0-uCs.z*smoothstep(0.42,0.82,texture2D(uDt,aP.xz*0.00033+uCs.xy).g); vGc=vec4(aC.x*cs*clamp(aN.z,0.7,1.3),aC.y,py,aC.w); vGf=vec2(aC.z,max(dot(fw,uSun2),0.0));`);
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uStr; uniform vec3 uShd; uniform float uGms; uniform vec2 uGsz; uniform vec4 uWet; varying vec2 vGu; varying vec4 vGc; varying vec2 vGf;")
       .replace("#include <normal_fragment_begin>","float faceDirection=1.0; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;")
-      .replace("#include <map_fragment>",`{ vec4 gt=texture2D(map,vGu); vec2 gq=vGu*uGsz, gx=dFdx(gq), gy=dFdy(gq); float ga=gt.a*(1.0+0.12*max(0.0,0.5*log2(max(max(dot(gx,gx),dot(gy,gy)),1.0)))); vec3 gc=gt.rgb/max(gt.a,0.004);   /* (a thin blade keeps its cover in the small mip levels) */
-  if(uGms>0.5){ ga=clamp((ga-0.42)/max(fwidth(ga),0.002)+0.5,0.0,1.0); if(ga<0.02) discard; } else { if(ga<0.42) discard; ga=1.0; }
-  float gd=clamp(gc.g*1.15+vGc.y,0.0,1.0)*(1.0-0.45*uWet.x); vec3 gg=mix(uC1,uC2,vGc.w), col=mix(gg*0.74,mix(gg*1.12,uC3*0.92,gd),gc.r*gc.r)*(1.0-0.34*uWet.x)*0.92; col=mix(col,vec3(0.36,0.36,0.33)*(0.6+0.4*gc.r),gc.b*0.15);   /* (the land's own greens: the depth of a tuft as dark as the shade between the ground's blades, the lit tips as bright as the ground's lit blades, straw where it is dry; clover heads, never a white dot) */
-  col*=0.80+0.20*smoothstep(0.0,0.30,vGc.z); { float cl0=dot(col,vec3(0.30,0.59,0.11)); col=mix(vec3(cl0),col,${q.lo?"0.84":"0.70"}-0.16*uWet.x); }   /* (the foot of a tuft in its own shade; as grey as the land round it) */
+      .replace("#include <map_fragment>",`{ vec4 gt=texture2D(map,vGu); vec2 gq=vGu*uGsz, gx=dFdx(gq), gy=dFdy(gq); float ga=gt.a*(1.0+0.22*max(0.0,0.5*log2(max(max(dot(gx,gx),dot(gy,gy)),1.0)))); vec3 gc=gt.rgb/max(gt.a,0.004);   /* (a thin blade keeps its cover in the small mip levels) */
+  if(uGms>0.5){ ga=clamp((ga-0.40)/max(fwidth(ga),0.002)+0.5,0.0,1.0); if(ga<0.02) discard; } else { if(ga<0.40) discard; ga=1.0; }
+  float gd=clamp(gc.g*1.1+vGc.y*0.6,0.0,1.0)*(1.0-0.45*uWet.x), lt=gc.r; vec3 gg=mix(uC1,uC2,vGc.w), col=mix(gg,uC3*0.95,gd)*(0.20+1.12*lt*lt+0.10*lt)*(1.0-0.30*uWet.x);   /* (the land's own greens: the foot of a blade as dark as the gaps of the ground, its lit tip brighter than the ground; straw where it is dry) */
+  vec3 fc=vGf.x<0.6?vec3(0.86,0.84,0.76):vGf.x<0.85?vec3(0.80,0.66,0.12):vec3(0.62,0.42,0.58); col=mix(col,(gc.b>0.75?fc:mix(uC3,vec3(0.42,0.33,0.26),0.35))*(0.45+0.65*lt),smoothstep(0.25,0.45,gc.b));   /* (clover and daisy white, a dandelion's yellow, a little purple; seed heads pale) */
+  col*=1.0+vGf.y*vGf.y*lt*lt*(0.85-0.5*gd);   /* (the sun behind the tuft: its blades glow) */
   diffuseColor.rgb*=col*mix(mix(uShd,vec3(1.0),0.40),vec3(1.0),min(vGc.x,1.0))*max(vGc.x,1.0); diffuseColor.a=ga; }`); };
-  m.customProgramCacheKey=()=>"mx-lensgrass7"+(q.lo?"L":"");
+  m.customProgramCacheKey=()=>"mx-lensgrass8"+(q.lo?"L":"");
   const me=new THREE.Mesh(g,m); me.name="lens-grass"; me.frustumCulled=false; me.castShadow=false; me.receiveShadow=q.rank>=2; me.visible=false; me.renderOrder=1;
   me.onBeforeRender=r=>{ U.uGms.value=r.getRenderTarget()===null?msG(r):0; };
   const hook=new THREE.Object3D(); hook.name="lens-grass-hook"; hook.isLOD=true; hook.autoUpdate=true; hook.levels=[]; hook.add(me);
-  let n=0, lx=1e9, lz=1e9, lfx=0, lfz=0, pend=false, on=false, cur=null, tc=0; const AP=IP.array, AQ=IQ.array, AC=IC.array, AN=IN.array;
+  let n=0, lx=1e9, lz=1e9, lfx=0, lfz=0, ly=1e9, pend=false, on=false, cur=null, tc=0; const AP=IP.array, AQ=IQ.array, AC=IC.array, AN=IN.array;
   hook.update=cam=>{ if(!cam||!cam.isPerspectiveCamera||cam.far<300) return; const now=performance.now(); if(cam!==cur){ if(cur&&now-tc<250) return; cur=cam; lx=1e9; } tc=now;
-    const E=cam.matrixWorld.elements, px=E[12], py=E[13], pz=E[14], gy=L.hf(px,pz); if(!(py-gy<HMAX)){ if(on){ me.visible=false; on=false; } return; } if(!on){ me.visible=true; on=true; lx=1e9; }
+    const E=cam.matrixWorld.elements, px=E[12], py=E[13], pz=E[14], gy=L.hf(px,pz), hc=py-gy; if(!(hc<HMAX)){ if(on){ me.visible=false; on=false; } return; } if(!on){ me.visible=true; on=true; lx=1e9; }
     let fx=-E[8], fz=-E[10]; const fl=Math.sqrt(fx*fx+fz*fz); if(fl<0.08){ fx=1; fz=0; } else { fx/=fl; fz/=fl; }
-    if(Math.abs(px-lx)+Math.abs(pz-lz)<0.2&&Math.abs(fx-lfx)+Math.abs(fz-lfz)<0.025&&!pend) return;
-    const i0=Math.floor(px+fx*AHEAD)-(NW>>1), j0=Math.floor(pz+fz*AHEAD)-(NW>>1), sc=py-gy<HC?0:KC; let gn=0; pend=false;
+    if(Math.abs(px-lx)+Math.abs(pz-lz)<0.2&&Math.abs(fx-lfx)+Math.abs(fz-lfz)<0.025&&Math.abs(py-ly)<0.2&&!pend) return;
+    /* the window's scale: a lens higher than 3 m sees the ground first further out; the same tufts move out with it (so the band at the foot of the picture keeps its grass, never more of them) */
+    const sc=1+0.16*clamp(hc-3,0,5), RM=12.5*sc, ah=AHEAD*sc, i0=Math.floor(px+fx*ah)-(NW>>1), j0=Math.floor(pz+fz*ah)-(NW>>1); let gn=0; pend=false; U.uGd.value.z=sc;
     for(let dj=0;dj<NW;dj++) for(let di=0;di<NW;di++){ const i=i0+di, j=j0+dj, c=(((i%NW)+NW)%NW)+NW*(((j%NW)+NW)%NW); if(CI[c]===i&&CJ[c]===j) continue; if(gn>=BUD){ pend=true; continue; } fill(c,i,j); gn++; }
     const ha=Math.atan(Math.tan(cam.fov*PI/360)*cam.aspect)+0.12, cl=Math.cos(Math.min(PI*0.95,ha)); n=0;
-    for(let pass=0;pass<2;pass++) for(let dj=0;dj<NW;dj++) for(let di=0;di<NW;di++){ if(n>=NMAX) break; const i=i0+di, j=j0+dj, ux=i+0.5-px, uz=j+0.5-pz, ud=Math.sqrt(ux*ux+uz*uz); if(pass===0?ud>10.8:ud<9.2||ud>RMAX+0.8) continue; if(ux*fx+uz*fz<ud*cl-1.6) continue;
+    for(let pass=0;pass<2;pass++) for(let dj=0;dj<NW;dj++) for(let di=0;di<NW;di++){ if(n>=NMAX) break; const i=i0+di, j=j0+dj, ux=i+0.5-px, uz=j+0.5-pz, ud=Math.sqrt(ux*ux+uz*uz); if(pass===0?ud>6.8*sc:ud<5.2*sc||ud>RM+0.8) continue; if(ux*fx+uz*fz<ud*cl-1.6) continue;
       const c=(((i%NW)+NW)%NW)+NW*(((j%NW)+NW)%NW); if(CI[c]!==i||CJ[c]!==j) continue;
-      for(let s=pass?KC:sc;s<K;s++){ const k=(c*K+s)*4; if(SP[k+3]<=0) continue; const dx=SP[k]-px, dz=SP[k+2]-pz, d=Math.sqrt(dx*dx+dz*dz), tl=s===KC; if((d<10)!==(pass===0)||d>RMAX||dx*fx+dz*fz<d*cl-0.8||SQ[k+1]-(tl?2:0)>(tl?gdT(d):gdC(d))*dK+0.04) continue;
-        const t=n*4, kq=SQ[k]%8; AP[t]=SP[k]; AP[t+1]=SP[k+1]; AP[t+2]=SP[k+2]; AP[t+3]=SP[k+3]; AQ[t]=(kq===3||kq===4)&&d>5?SQ[k]-kq+1:SQ[k]; const n3=n*3, m3=(c*K+s)*3; AN[n3]=SN[m3]; AN[n3+1]=SN[m3+1]; AN[n3+2]=SN[m3+2]; AQ[t+1]=SQ[k+1]; AQ[t+2]=SQ[k+2]; AQ[t+3]=SQ[k+3]; AC[t]=SC[k]; AC[t+1]=SC[k+1]; AC[t+2]=SC[k+2]; AC[t+3]=SC[k+3]; if(++n>=NMAX) break; } }
-    g.instanceCount=n; IP.needsUpdate=IQ.needsUpdate=IC.needsUpdate=IN.needsUpdate=true; lx=px; lz=pz; lfx=fx; lfz=fz; };
+      for(let s=0;s<K;s++){ const k=(c*K+s)*4; if(SP[k+3]<=0) continue; const dx=SP[k]-px, dz=SP[k+2]-pz, d=Math.sqrt(dx*dx+dz*dz); if((d<6*sc)!==(pass===0)||d>RM||dx*fx+dz*fz<d*cl-0.8||SQ[k+1]>gdT(d/sc)*dK+0.04) continue;
+        const t=n*4, n3=n*3, m3=(c*K+s)*3; AP[t]=SP[k]; AP[t+1]=SP[k+1]; AP[t+2]=SP[k+2]; AP[t+3]=SP[k+3]; AQ[t]=SQ[k]; AQ[t+1]=SQ[k+1]; AQ[t+2]=SQ[k+2]; AQ[t+3]=SQ[k+3]; AN[n3]=SN[m3]; AN[n3+1]=SN[m3+1]; AN[n3+2]=SN[m3+2]; AC[t]=SC[k]; AC[t+1]=SC[k+1]; AC[t+2]=SC[k+2]; AC[t+3]=SC[k+3]; if(++n>=NMAX) break; } }
+    g.instanceCount=n; IP.needsUpdate=IQ.needsUpdate=IC.needsUpdate=IN.needsUpdate=true; lx=px; lz=pz; ly=py; lfx=fx; lfz=fz; };
   return hook; }
 export function landMesh(L,V,look,gm,mask,q,SI){
   const {xs,zs,nx,nz,H,D,strip}=L, n0=nx*nz, nS=strip?strip.n*strip.NC*2:0, n=n0+nS, pos=new Float32Array(n*3), col=new Float32Array(n*3), idx=new (n>65000?Uint32Array:Uint16Array)((nx-1)*(nz-1)*6+(strip?strip.n*(strip.NC-1)*12:0)); let t=0; const farm=V.y===0&&V.w<0.62&&(V.f==="flat"||V.f==="roll"||V.f==="valley"), canopy=[0.50,0.52,0.30];
