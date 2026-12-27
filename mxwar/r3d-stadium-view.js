@@ -95,8 +95,10 @@ export function viewParts(THREE,root,E){
   /* the atlas: rows 0-239 the far strip, 240-399 the near strip, 400-511 the ground */
   const far={x:0,y:4,w:W,h:384}, near={x:0,y:392,w:W,h:448};
   x.clearRect(0,0,W,Hh);
-  { const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(255,160,90,0)"); g.addColorStop(1,"rgba(255,150,80,"+(k.view==="none"?0:0.34)+")"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); }   /* (the glow of a city over its roofs) */
+  { const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(255,160,90,0)"); g.addColorStop(1,"rgba(255,164,104,"+(k.view==="none"?0:0.24)+")"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); }   /* (the glow of a city over its roofs) */
   lay.far(x,far,R);
+  /* (package 11, review 5: a city far beyond is hazy: the air between lies over its towers, thicker low down, so they read as far away and not as cut-outs) */
+  { x.globalCompositeOperation="source-atop"; const g=x.createLinearGradient(0,far.y,0,far.y+far.h); g.addColorStop(0,"rgba(44,54,78,0.16)"); g.addColorStop(0.7,"rgba(58,68,92,0.30)"); g.addColorStop(1,"rgba(74,82,104,0.44)"); x.fillStyle=g; x.fillRect(0,far.y,W,far.h); x.globalCompositeOperation="source-over"; }
   /* (package 11, review 3: the night over the city, a band of the atlas (rows 846-890) for a dark backing behind the far strip: through the upper glass the open end showed the sky dome's
      bright blue, a flat royal-blue slab on PC; now a night sky, darkest high up, with the warm grey of the city's light low over its roofs) */
   { const g=x.createLinearGradient(0,846,0,890); g.addColorStop(0,"rgba(7,9,14,0.96)"); g.addColorStop(0.65,"rgba(14,15,22,0.93)"); g.addColorStop(1,"rgba(38,33,38,0.86)"); x.fillStyle=g; x.fillRect(0,844,W,48); }
@@ -128,8 +130,11 @@ export function viewParts(THREE,root,E){
 export function glassTex(THREE,U){
   /* (package 11, review 3: dark glass, the night and the city seen through it a little darker; a few faint reflections of the bowl's lights that fade at the top and the bottom.
      With a pale blue tint and twenty-four bright streaks every 16 m the end wall was a grey curtain brighter than the stands, and a royal-blue slab on PC) */
-  const c=U.canvas(256,256), x=c.getContext("2d"), R=rngf(99); x.clearRect(0,0,256,256); x.fillStyle=U.hi?"rgba(13,14,17,0.5)":"rgba(10,13,20,0.34)"; x.fillRect(0,0,256,256);   /* (PC: the night behind is a deep blue there, so the glass is a little denser and neutral) */
+  const c=U.canvas(256,256), x=c.getContext("2d"), R=rngf(99); x.clearRect(0,0,256,256); x.fillStyle=U.hi?"rgba(13,16,22,0.5)":"rgba(12,17,28,0.40)"; x.fillRect(0,0,256,256);   /* (PC: the night behind is a deep blue there, so the glass is a little denser and neutral) */
   for(let i=0;i<9;i++){ const w=1+R()*7, x0=R()*256, a0=0.012+R()*0.03, g=x.createLinearGradient(0,0,0,256), cc=R()<0.5?"255,232,196":"176,198,240"; g.addColorStop(0,"rgba("+cc+",0)"); g.addColorStop(0.25+R()*0.3,"rgba("+cc+","+a0+")"); g.addColorStop(1,"rgba("+cc+",0)"); x.fillStyle=g; x.fillRect(x0,0,w,256); }
-  x.fillStyle="rgba(8,10,16,0.95)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-3,0,6,256); } for(let j=0;j<=256;j+=128){ x.fillRect(0,j-2,256,4); } x.fillStyle="rgba(120,130,150,0.32)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-4,0,1,256); }
+  x.fillStyle="rgba(8,10,16,0.95)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-3,0,6,256); } for(let j=0;j<=256;j+=128){ x.fillRect(0,j-2,256,4); }
+  /* (review 5: the frames catch the hall's light: a lit edge down one side of every mullion and along the top of every transom; with a dim line only, the end was a black slab) */
+  x.fillStyle="rgba(150,162,186,0.55)"; for(let i=0;i<=256;i+=64){ x.fillRect(i-4.5,0,1.5,256); } x.fillStyle="rgba(150,162,186,0.22)"; for(let i=0;i<=256;i+=64){ x.fillRect(i+3,0,1,256); }
+  x.fillStyle="rgba(150,162,186,0.40)"; for(let j=0;j<=256;j+=128){ x.fillRect(0,j-3,256,1); }
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t;
 }

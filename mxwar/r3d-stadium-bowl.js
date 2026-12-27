@@ -308,6 +308,12 @@ export function stadium(C,look,q,root,ctx){
     for(let k=0;k<nQ;k++){ const an=(k+R6()*0.8)*Math.PI*2/nQ, rr=0.35+0.55*R6(), x=cx+Math.cos(an)*(W/2+30)*rr, z=cz+Math.sin(an)*(D/2+30)*rr, y=PR.cap[3]+6+R6()*22, sz=70+R6()*60;
       let nr=0; for(const b of lampBanks){ const d=Math.hypot(b.x-x,b.y-y,b.z-z); nr=Math.max(nr,1-d/80); }
       glows.push({x:x,y:y,z:z,s:sz,r:SK[0],g:SK[1],b:SK[2],k:3,a:(0.006+0.014*nr)*(BLM?0.25:0.6),p:R6()}); } }
+  /* package 11, review 5: the glass end catches the hall's light: soft reflections of the floodlights across the hall on it, at the lamps' own height, a little in front of the
+     glass (in the one draw call of the glows). Without them, seen from the side, the dark glass was a black slab, a hole in the building */
+  if(WIN&&kind.view==="window"){ const LG=LV(PR.rim[0]-1.6), gy=PR.roof[3]+(roofInfo?3:0), RG=rngf(5531), cand=[]; for(let i=0;i<segs;i++) if(gone((i+0.5)/segs)) cand.push(i);
+    const nG=Math.min(cand.length,lo?6:9), yR=gy*(0.82+0.04*RG());   /* (one row, as the ring of lamps across the hall is one row, evenly spaced, each its own size and strength) */
+    for(let k=0;k<nG;k++){ const f=(k+0.5+0.24*(RG()-0.5))*cand.length/nG, i=cand[Math.min(cand.length-1,Math.floor(f))], t=f-Math.floor(f), x=LG.X[i]+(LG.X[i+1]-LG.X[i])*t, z=LG.Z[i]+(LG.Z[i+1]-LG.Z[i])*t;
+      glows.push({x:x,y:yR+1.2*(RG()-0.5),z:z,s:6+4*RG(),r:LC[0],g:LC[1],b:LC[2],k:6,a:(BLM?0.008:0.032)*(0.6+0.7*RG())}); } }
   const sheet=glowBake(), gm=glowSprites(sheet,glows,U); gm.name="mx-glows"; root.add(gm); ctx.glowMesh=gm;
   /* ---- the roof of a dome ---- */
   /* (the old black dome is gone: every closed building has its own roof above) */
