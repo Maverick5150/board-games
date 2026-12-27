@@ -2096,6 +2096,7 @@
     async function beatEnd(rc) {
       var lastIn = 0; rc.tm.r.forEach(function (R) { var t = R.fin ? R.fin.t : R.dnf ? R.dnf.t : 0; if (t > lastIn) lastIn = t; });
       for (var i = 0; i < 2400; i++) { if (!H.live() || skipQ) return; var c = rv.tick(); if (c >= lastIn + 600) break; await raw(Math.min(250, Math.max(30, lastIn + 600 - c))); }
+      if (MX.RoughUI && !skipQ && ui.lastDone && ui.lastDone.rough) { try { await MX.RoughUI.rulings(ui.lastDone, G, banner); } catch (x) { } }   /* number 10: the officials' ruling in the race's graphics */
       pushNow();
     }
     /* the TV's show of a beat: the card chips on the tower, the board plays the best-placed person's war (else the leader's table), the phones' war cards */
@@ -2461,7 +2462,7 @@
       if (e.dnf && e.dnf[id] && e.dnf[id].why === "crash") t += '<span class="mxp-tag mxp-tag--dnf">DNF lap ' + e.dnf[id].lap + "</span>";
       else if (e.crashes && e.crashes[id]) t += '<span class="mxp-tag mxp-tag--cr">' + (e.crashes[id] > 1 ? e.crashes[id] + " crashes" : "crashed") + "</span>";
       var pts = racePoints(e, p); if (pts) t += '<span class="mxp-tag mxp-tag--pts">+' + pts + "</span>";
-      if (e.rough) { var rq = e.rough.filter(function (x) { return x.id === id && x.txt; })[0]; if (rq) t += '<span class="mxp-tag mxp-tag--dnf">' + esc(rq.txt) + "</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
+      if (e.rough) { var rq = e.rough.filter(function (x) { return x.id === id && x.txt; })[0]; if (rq && MX.RoughUI) t += '<span class="mxp-tag mxp-tag--dnf">' + esc(MX.RoughUI.tag(rq)) + "</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
       return t;
     }
     function nextStage(e) { try { var F = S.calFormat(G, G.cal[e.ri]), qi = -1; F.qual.forEach(function (q, i) { if (q.kind === e.kind) qi = i; }); var nx = F.qual[qi + 1]; return nx ? nx.label : "next race"; } catch (x) { return "next race"; } }
@@ -2518,7 +2519,7 @@
       for (;;) {
         var ch = await panel({ kind: "results", sim: simmed, eyebrow: "Round " + (e.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue) + (simmed ? " · simmed" : ""), title: e.label + " results",
           sub: resultLine(e),
-          sum: (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (TX && topT ? '<span class="mxp-chip">Race time ' + esc(Tt.fmtRace(topT[2])) + "</span>" : "") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>",
+          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (TX && topT ? '<span class="mxp-chip">Race time ' + esc(Tt.fmtRace(topT[2])) + "</span>" : "") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>",
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
           info: { kind: "results", title: e.label + " results", res: resultsFor(e) } });
         if (ch !== "stand") { annLeave(ui.pendRound ? "round" : ""); return ch; }   /* brief 106: the results are closed: nothing more is said about that race */
@@ -2545,13 +2546,14 @@
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
       annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
+    function susText() { try { if (!MX.Rough || !G.ro || !G.ro.s) return ""; var a = Object.keys(G.ro.s).filter(function (id) { return MX.Rough.back(G, id) && G.riders[id]; }).slice(0, 2).map(function (id) { return G.riders[id].name + " suspended, back at round " + MX.Rough.back(G, id); }); return a.join(" · "); } catch (x) { return ""; } }   /* number 10: for the phones' line */
     async function standingsPanel(withNext) {
       var L = S.standings(G), top = L.length ? L[0].pts : 0, nxt = withNext ? nextRace() : null;
       var rvH = rivHead(), rowsX = capRows(L.map(function (r) { return r.id; }), 48).map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var r = L[x.p - 1]; return resLi(r.id, r.place, (MX.Rough && MX.Rough.back && MX.Rough.back(G, r.id) ? '<span class="mxp-tag mxp-tag--dnf">suspended, back at round ' + MX.Rough.back(G, r.id) + "</span>" : "") + '<span class="mxp-rx">' + r.pts + (r.place > 1 ? " · -" + (top - r.pts) : " pts") + "</span>"); }).join("");
       var btns = nxt ? roundButtons(nxt) : [{ id: "back", label: "Back to the results" }];
       if (nxt && fanLast()) btns.push({ id: "fan", label: "Fantasy points" });   /* fix49: the season's fantasy table again */
       if (rvH) btns.push({ id: "riv", label: "All rivalries" });   /* brief 95 B */
-      var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "" };
+      var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "", sus: susText() };
       for (;;) {
       var chS = await panel({ kind: "standings", stay: !withNext, eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc("After " + plural(G.results.length, "round") + " of " + G.cal.length + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")), sum: rvH,
         body: '<ol class="mxp-res" aria-label="Season standings">' + rowsX + "</ol>", buttons: btns, countdown: nxt ? 20000 : 0, info: info });

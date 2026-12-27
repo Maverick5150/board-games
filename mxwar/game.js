@@ -2234,6 +2234,7 @@ async function playBeat(ev){
     var lastIn=0; rc.tm.r.forEach(function(R){ var t=R.fin?R.fin.t:R.dnf?R.dnf.t:0; if(t>lastIn) lastIn=t; });
     for(var i=0;i<2400;i++){ if(my!==gen) return; if(skipQ) break; var T=track(); if(!T) break; var c=T.tick?T.tick():T.clock(); if(c>=lastIn+600) break; await sleep(Math.min(250,Math.max(30,lastIn+600-c))); }
     if(my!==gen) return;
+    if(MX.RoughUI&&!skipQ&&done.rough){ try{ await MX.RoughUI.rulings(done,G,banner); }catch(x){} if(my!==gen) return; }   /* (number 10: the officials' ruling in the race's graphics) */
     afterBatch(); drive();
   }
 }
@@ -2833,7 +2834,7 @@ function resultTags(e,id,p){
   if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">DNF: crash, lap '+e.dnf[id].lap+"</span>";
   else if(e.crashes&&e.crashes[id]) t+='<span class="mx-tag mx-tag--cr">'+(e.crashes[id]>1?e.crashes[id]+" crashes":"crashed")+"</span>";
   var pts=racePoints(e,p); if(pts) t+='<span class="mx-tag mx-tag--pts">+'+pts+"</span>";
-  if(e.rough){ var rq=e.rough.filter(function(x){ return x.id===id&&x.txt; })[0]; if(rq) t+='<span class="mx-tag mx-tag--dnf">'+esc(rq.txt)+"</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
+  if(e.rough){ var rq=e.rough.filter(function(x){ return x.id===id&&x.txt; })[0]; if(rq&&MX.RoughUI) t+='<span class="mx-tag mx-tag--dnf">'+esc(MX.RoughUI.tag(rq))+"</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
   return t;
 }
 function nextStageName(e){
@@ -2909,7 +2910,7 @@ function openResults(e,simmed){
     var dl=topT[1]-x.laps; return dl>0?"+"+dl+(dl>1?" Laps":" Lap"):Tt.fmtGap((x.t-topT[2])/1000);
   }
   var fastTxt=TX&&TX.best?"Fastest lap: #"+G.riders[TX.best.id].plate+" "+G.riders[TX.best.id].name+" "+Tt.fmtLap(TX.best.t)+" (lap "+TX.best.k+")":"";
-  var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span>'+(TX&&topT?"":'<span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>")+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>"+rivResult();   /* brief 95 B: what the race did between two rivals */
+  var sum='<div class="mx-sum"><span class="mx-chip is-hot">Holeshot: '+esc(e.hs!=null?G.riders[e.hs].name:"none")+'</span>'+(TX&&topT?"":'<span class="mx-chip">'+plural(rcStats.battles||0,"lap")+"</span>")+(TX&&topT?'<span class="mx-chip">Race time '+esc(Tt.fmtRace(topT[2]))+"</span>":"")+(fastTxt?'<span class="mx-chip">'+esc(fastTxt)+"</span>":"")+perfChip(simmed)+bFlipsChip(rcStats,simmed)+"</div>"+(MX.RoughUI&&e.rough?MX.RoughUI.sheet(e,G,"mx-rule"):"")+rivResult();   /* brief 95 B: what the race did between two rivals */
   var list='<ol class="mx-res">'+order.map(function(id,i){ var R=G.riders[id], tc=timeCell(id,i); return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-res__p">'+(i+1)+"</span>"+plateHTML(R)+'<span class="mx-res__n">'+nameHTML(R)+"</span>"+(tc?'<span class="mx-res__t">'+esc(tc)+"</span>":"")+resultTags(e,id,i)+"</li>"; }).join("")+"</ol>";
   var acts='<div class="mx-sacts" id="resActs"></div>';
   $("resSheet").innerHTML=head+sum+list+acts;
