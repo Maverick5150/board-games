@@ -115,7 +115,7 @@ function rockGeometry(tris){
   for(let i=0;i<p.count;i++){
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i), key=x.toFixed(3)+","+y.toFixed(3)+","+z.toFixed(3), l=Math.hypot(x,y,z)||1;
     let d=seen.get(key); if(d===undefined){ const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453; d=0.74+0.5*(s-Math.floor(s)); seen.set(key,d); }
-    p.setXYZ(i,x/l*d,y/l*d*0.76,z/l*d);
+    p.setXYZ(i,x/l*d,y/l*d*0.9,z/l*d);
   }
   g.computeVertexNormals();
   const nr=g.attributes.normal, col=new Float32Array(p.count*3);
@@ -159,7 +159,7 @@ const SPR_VS=[
 "  float ry=size*projectionMatrix[1][1]/depth;",                    /* the puff's radius as a share of the half height */
 "  alpha*=smoothstep(0.7,2.2,depth);",                               /* m2: a puff fades from 2.2 m to 0.7 m from the lens (it never fills the lens) */
 "  alpha*=ry>uCapR?mix(pow(uCapR/ry,1.5),1.0,smoothstep(3.0,6.0,depth)):1.0;",   /* m2: near the lens no single puff covers more than about a quarter of the frame's height; from 6 m a big cloud is a cloud (the layer cap still holds) */
-"  alpha*=mix(1.0,0.4,smoothstep(0.7,3.0,aA.y-aD.y));",              /* m2: denser near the floor, thinner higher up */
+"  alpha*=mix(1.0,0.4,smoothstep(0.7,3.0,aA.y-aD.y))*(1.0-smoothstep(0.9,1.8,aA.y-aD.y));",   /* (wave 2: dust starts at the ground; at head height it is gone: no ghost beside a fallen rider) */              /* m2: denser near the floor, thinner higher up */
 "  alpha*=uVeil;",                                                   /* m2: the whole dust layer's coverage cap (set while the frame is drawn) */
 "  vec3 wd=normalize(aA.xyz-cameraPosition); float ce=0.868*sqrt(max(0.0,1.0-wd.y*wd.y))+0.497*wd.y;",   /* m2: the ring of floodlight banks 30 degrees up all round the bowl: the angle between the view ray and the nearest bank */
 "  vGlow=uBank*0.64/pow(1.36-1.2*clamp(ce,-1.0,1.0),1.5);",          /* forward scattering (Henyey-Greenstein, g 0.6): dust seen against the lights glows, dust seen from above does not */
@@ -193,20 +193,20 @@ const SPK_VS=[
 "attribute vec4 aP; attribute vec4 aV; attribute vec4 aS; attribute vec4 aK;",   /* aP = x0 y0 z0 t0 (thrown); aV = vx vy vz life; aS = the ground y, radius, drag, seed; aK = r g b, kind (0 grain, 1 chip) */
 "uniform float uTime; uniform float uH; uniform float uShutter; uniform float uMaxPx; uniform float uBank; uniform vec3 uCamV; uniform float uMaxTrail;",
 "varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vGlint; varying vec3 vVP; varying float vBank; varying float vLen; varying vec2 vDir;",
-"varying vec3 vLit; uniform vec3 uSoil;",
+"varying vec3 vLit; uniform vec3 uSoil; varying float vDrop;",
 "#include <common>",
 "#include <fog_pars_vertex>",
 "#include <lights_pars_begin>",
 GROUND_FN,
 "void main(){",
-"  vUv=position.xy; vLit=vec3(0.0); vCol=aK.rgb; vA=0.0; vGlint=0.0; vVP=vec3(0.0,0.0,-1.0); vBank=0.0; vLen=1.0; vDir=vec2(1.0,0.0);",
+"  vUv=position.xy; vLit=vec3(0.0); vCol=aK.rgb; vA=0.0; vGlint=0.0; vVP=vec3(0.0,0.0,-1.0); vBank=0.0; vLen=1.0; vDir=vec2(1.0,0.0); vDrop=aK.w>2.5?1.0:0.0;",
 "  float age=uTime-aP.w, life=aV.w;",
 "  if(age<0.0||age>=life){ gl_Position=vec4(0.0,0.0,2.0,1.0); return; }",
 "  float k=aS.z, e=exp(-k*age); vec3 vt=vec3(0.0,-9.81/k,0.0);",                     /* the exact flight with linear air drag: v(t) = vt + (v0 - vt) e^(-kt) */
 "  vec3 p=aP.xyz+vt*age+(aV.xyz-vt)*((1.0-e)/k), v=vt+(aV.xyz-vt)*e;",
 "  float sink=aS.x-p.y;",                                                            /* under the dirt it is gone (the clods do the settling) */
 "  float alpha=(1.0-step(0.0,sink))*smoothstep(0.0,0.025,age)*(1.0-smoothstep(0.7*life,life,age));",
-"  bool card=aK.w>1.5;",
+"  bool card=aK.w>1.5&&aK.w<2.5;",
 "  if(card) alpha=smoothstep(0.0,0.05,age)*(1.0-smoothstep(0.45*life,life,age))*aK.b;",
 "  if(sink>0.0){ p.y=aS.x; if(!card) v=vec3(0.0); }",
 "  vec4 mvPosition=modelViewMatrix*vec4(p,1.0);",
@@ -216,9 +216,9 @@ GROUND_FN,
 "  if(card){",   /* a card of spray: it lies along the way the dirt leaves the bike (its flight less the bike's own speed, aK.rg), opens as it flies, stands on the ground; its near end is the wheel's */
 "    float gr=aS.y*(0.6+0.9*age/life), ppc=uH*0.5*projectionMatrix[1][1]/depth; vec3 ax=vec3(v.x-aK.r*0.55,max(v.y,-0.6),v.z-aK.g*0.55); vec4 h1=projectionMatrix*(modelViewMatrix*vec4(p+normalize(ax)*0.3,1.0)), h0=projectionMatrix*mvPosition;",
 "    vec2 q2=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.0)*(uH*0.5), e2=h1.xy/max(h1.w,0.05)*q2-h0.xy/h0.w*q2; float el=length(e2); vec2 dr=el>0.01?e2/el:vec2(0.0,1.0); float sh=clamp(el/(0.3*ppc),0.45,1.0);",
-"    float hw2=min(gr*ppc,0.12*uH), hl2=min(gr*ppc*1.0*sh,0.16*uH); alpha*=smoothstep(1.2,2.6,depth)*(1.0-smoothstep(55.0,90.0,depth))*clamp(hw2/3.0,0.0,1.0);",
+"    float hw2=min(gr*ppc,0.12*uH), hl2=min(gr*ppc*1.0*sh,0.16*uH); alpha*=smoothstep(1.8,3.0,depth)*(1.0-smoothstep(55.0,90.0,depth))*clamp(hw2/3.0,0.0,1.0);",
 "    vec2 s2=h0.xy/h0.w*q2+dr*(position.x*hl2+0.45*hl2)+vec2(-dr.y,dr.x)*(position.y*hw2);",
-"    vUv=vec2((position.x*0.5+0.5)*0.5+(aS.w>0.5?0.5:0.0),(fract(aS.w*7.0)>0.5?-1.0:1.0)*position.y*0.5+0.5); vCol=uSoil*(0.86+0.28*fract(aS.w*17.0)); vA=alpha; vLen=-1.0; vVP=mvPosition.xyz; mvPosition=vec4(mvPosition.xyz,1.0);",
+"    vUv=vec2((position.x*0.5+0.5)*0.5+(aS.w>0.5?0.5:0.0),(fract(aS.w*7.0)>0.5?-1.0:1.0)*position.y*0.5+0.5); vCol=uSoil*(0.62+0.30*fract(aS.w*17.0)); vA=alpha; vLen=-1.0; vVP=mvPosition.xyz; mvPosition=vec4(mvPosition.xyz,1.0);",
 "    gl_Position=vec4(s2/q2*h0.w,h0.z-0.0004*h0.w,h0.w);",
 "    #include <fog_vertex>",
 "    return; }",
@@ -227,13 +227,13 @@ GROUND_FN,
 "  alpha*=clamp(px/0.7,0.18,1.0);",                                                 /* ... a sub-pixel crumb fades instead of shimmering (m2: but not below 0.18: a far roost of hundreds still reads from the stands) */
 "  float cap=px*kw>uMaxPx?uMaxPx/(px*kw):1.0;",                                     /* near the lens a crumb never becomes a blob */
 "  float hw=px*kw*cap;",                                                            /* its half width on the screen (px) */
-"  if(aK.w>0.5){ float ph=aS.w*40.0+age*(9.0+15.0*fract(aS.w*13.7)); hw*=0.3+0.7*abs(cos(ph)); float g=abs(sin(ph)); vGlint=aS.w; } else vGlint=aS.w;",   /* a flat chip tumbling: it thins and flashes as it turns */
+"  if(aK.w>0.5&&aK.w<1.5){ float ph=aS.w*40.0+age*(9.0+15.0*fract(aS.w*13.7)); hw*=0.3+0.7*abs(cos(ph)); float g=abs(sin(ph)); vGlint=aS.w; } else vGlint=aS.w;",   /* a flat chip tumbling: it thins and flashes as it turns */
 "  vec3 vr=(modelViewMatrix*vec4(v-uCamV,0.0)).xyz; vec3 q=mvPosition.xyz-vr*uShutter; q.z=min(q.z,-0.1);",   /* THE SHUTTER (m2): where it was one shutter ago RELATIVE TO THE LENS (its flight minus the camera's motion) ... */
 "  vec4 c0=projectionMatrix*mvPosition, c1=projectionMatrix*vec4(q,1.0); vec2 sp=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.0)*(uH*0.5);",   /* ... both ends projected (clip -> square pixels): dirt the camera rushes past streaks, dirt flying along with it does not */
 "  vec2 d=c0.xy/c0.w*sp-c1.xy/c1.w*sp; float lp=length(d), lmax=min(uMaxTrail,1.6*hw); if(lp>lmax){ d*=lmax/max(lp,1e-4); lp=lmax; } vec2 dir=lp>1e-3?d/lp:vec2(1.0,0.0);",
 "  float hl=hw+0.5*lp; vLen=hl/max(hw,1e-3); vDir=dir;",
 "  alpha*=clamp(1.7*hw/hl,0.3,1.0);",                                               /* a long streak is fainter (the same dirt, spread out) */
-"  alpha*=smoothstep(0.3,1.1,depth)*(1.0-smoothstep(75.0,120.0,depth));",
+"  alpha*=smoothstep(1.3,2.2,depth)*(1.0-smoothstep(75.0,120.0,depth));",
 "  vec2 sc=c0.xy/c0.w*sp+dir*(position.x*hl-0.5*lp)+vec2(-dir.y,dir.x)*(position.y*hw);",   /* the quad in pixels, centred half a trail behind the crumb */
 "  vec3 wd=normalize(p-cameraPosition); float ce=clamp(0.868*sqrt(max(0.0,1.0-wd.y*wd.y))+0.497*wd.y,-1.0,1.0); vBank=uBank*0.64/pow(1.36-1.2*ce,1.5);",   /* seen against the ring of floodlight banks a crumb has a warm bright rim (forward scattering, as the dust) */
 "  vVP=mvPosition.xyz; vA=alpha;",
@@ -241,7 +241,7 @@ GROUND_FN,
 "  #include <fog_vertex>",
 "}"].join("\n");
 const SPK_FS=[
-"uniform float uGain; uniform float uCardA; uniform sampler2D uSpray; varying vec3 vLit;",
+"uniform float uGain; uniform float uCardA; uniform sampler2D uSpray; varying vec3 vLit; varying float vDrop;",
 "varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vGlint; varying vec3 vVP; varying float vBank; varying float vLen; varying vec2 vDir;",
 "#include <common>",
 "#include <fog_pars_fragment>",
@@ -253,7 +253,7 @@ const SPK_FS=[
 "  #else",
 "    if(a<0.004) discard;",
 "  #endif",
-"    gl_FragColor=vec4(vCol*vLit*uGain*sp.r*1.75,a);",
+"    gl_FragColor=vec4(vCol*vLit*uGain*sp.r*1.0,a);",
 "  } else {",
 "  float x=vUv.x*vLen, ex=max(abs(x)-(vLen-1.0),0.0)*sign(x); vec2 q=vec2(ex,vUv.y); float r=length(q); { float an=atan(q.y,q.x+1e-4); r*=1.12+0.20*sin(an*3.0+vGlint*31.0)+0.12*sin(an*5.0+vGlint*57.0); }",   /* m2: a capsule, not a stretched disc (a stretched disc read as a leaf or a coin) */
 "  #ifdef SPK_DEPTH",
@@ -265,6 +265,7 @@ const SPK_FS=[
 "  #endif",
 "  float side=0.80+0.30*(q.x*vDir.y+q.y*vDir.x);",   /* a lit upper side, a darker lower one */
 "  vec3 col=vCol*vLit*uGain*side*(1.0+vBank*0.5);",
+"  if(vDrop>0.5) col+=vec3(0.81,0.83,0.85)*smoothstep(0.5,0.15,length(q-vec2(-0.30,0.32)*(1.0+vLen))); ",
 "  gl_FragColor=vec4(col,a); }",
 "  #include <tonemapping_fragment>",
 "  #include <colorspace_fragment>",
@@ -344,7 +345,7 @@ export function createFx(opts){
   const rockG=rockGeometry(T.rock);
   /* m2: moist dark dirt. The high tiers: a physically based material (rough 0.55: a wet sheen catches the floodlights), the weak tiers Lambert; no warm emissive floor (it lifted every clod to tan) */
   const rockM=T.pbr?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.56,metalness:0,envMapIntensity:0.55}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:0x000000});
-  rockM.onBeforeCompile=function(sh){ sh.uniforms.uRH=rhU; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uRH;").replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { float dz=-(modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).z; float px=length(instanceMatrix[0].xyz)*uRH*0.5*projectionMatrix[1][1]/max(dz,0.3); transformed*=smoothstep(0.35,1.6,dz)*clamp(2.0/max(px,0.01),1.0,2.4); }   /* (number 31: a lump is never under 2 pixels across, at most 2.4x its size: far dirt still reads as dirt) */\n#endif");   sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>","{ vec3 gu=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz), gl=ambientLightColor;\n#if NUM_HEMI_LIGHTS > 0\n gl+=getHemisphereLightIrradiance(hemisphereLights[0],gu);\n#endif\n#if NUM_DIR_LIGHTS > 0\n#pragma unroll_loop_start\nfor(int i=0;i<NUM_DIR_LIGHTS;i++){ gl+=directionalLights[ i ].color*max(0.0,dot(gu,directionalLights[ i ].direction)); }\n#pragma unroll_loop_end\n#endif\n reflectedLight.indirectDiffuse=vec3(0.0); float sl=0.0;\n#if NUM_DIR_LIGHTS > 0\n sl=max(0.0,dot(normal,directionalLights[0].direction));\n#endif\n reflectedLight.directDiffuse=diffuseColor.rgb*RECIPROCAL_PI*gl*("+(T.pbr?"0.40+0.30":"0.58+0.42")+"*dot(normal,gu)+0.45*sl); }"); };   /* (m2: shrink inside 1.6 m of the lens, not 1.1: no clod is ever a blob on the lens) */
+  rockM.onBeforeCompile=function(sh){ sh.uniforms.uRH=rhU; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uRH;").replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { float dz=-(modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).z; float px=length(instanceMatrix[0].xyz)*uRH*0.5*projectionMatrix[1][1]/max(dz,0.3); transformed*=smoothstep(1.0,2.0,dz)*clamp(1.6/max(px,0.01),1.0,1.7); }   /* (number 31: a lump is never under 2 pixels across, at most 2.4x its size: far dirt still reads as dirt) */\n#endif");   sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>","{ vec3 gu=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz), gl=ambientLightColor;\n#if NUM_HEMI_LIGHTS > 0\n gl+=getHemisphereLightIrradiance(hemisphereLights[0],gu);\n#endif\n#if NUM_DIR_LIGHTS > 0\n#pragma unroll_loop_start\nfor(int i=0;i<NUM_DIR_LIGHTS;i++){ gl+=directionalLights[ i ].color*max(0.0,dot(gu,directionalLights[ i ].direction)); }\n#pragma unroll_loop_end\n#endif\n reflectedLight.indirectDiffuse=vec3(0.0); float sl=0.0;\n#if NUM_DIR_LIGHTS > 0\n sl=max(0.0,dot(normal,directionalLights[0].direction));\n#endif\n reflectedLight.directDiffuse=diffuseColor.rgb*RECIPROCAL_PI*gl*("+(T.pbr?"0.40+0.30":"0.58+0.42")+"*dot(normal,gu)+0.45*sl); }"); };   /* (m2: shrink inside 1.6 m of the lens, not 1.1: no clod is ever a blob on the lens) */
   const rhU={value:540}, NL=T.lay||0, LAYP=T.layp||0.4, NCL=NC+NL, rocks=new THREE.InstancedMesh(rockG,rockM,NCL); rocks.frustumCulled=false; rocks.receiveShadow=true; rocks.castShadow=false; rocks.name="fx-clods"; rocks.onBeforeRender=function(r){ rhU.value=targetH(r); };
   rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0,new THREE.Color(1,1,1)); rocks.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const cm=rocks.instanceMatrix.array, ccol=rocks.instanceColor.array;
@@ -398,15 +399,15 @@ export function createFx(opts){
     const q1=0.8+0.4*rnd(), q2=0.75+0.4*rnd(), q3=0.8+0.4*rnd();   /* (number 31: round lumps, no sticks: the three sides within 1.5 to 1) */ cSc[o]=q1; cSc[o+1]=q2; cSc[o+2]=q3;
     let ax=rnd()-0.5, ay=rnd()-0.5, az=rnd()-0.5; const al=Math.sqrt(ax*ax+ay*ay+az*az)||1; cAx[o]=ax/al; cAx[o+1]=ay/al; cAx[o+2]=az/al; cAng[k]=rnd()*6.28; cSpin[k]=(rnd()<0.5?-1:1)*(4+14*rnd());
     cS0[k]=s0; cL0[k]=lat0; cCs[k]=Math.cos(th0); cSn[k]=Math.sin(th0); cX0[k]=x; cZ0[k]=z; cG0[k]=gy;
-    const m=0.88+0.3*rnd(), tint=1+0.10*(rnd()-0.5); ccol[o]=col[0]*m*tint; ccol[o+1]=col[1]*m; ccol[o+2]=col[2]*m/tint; colDirty=true;
+    const m=0.78+0.22*rnd(), tint=1+0.10*(rnd()-0.5); ccol[o]=col[0]*m*tint; ccol[o+1]=col[1]*m; ccol[o+2]=col[2]*m/tint; colDirty=true;
     if(!cAlive[k]){ cAlive[k]=1; cLive++; }
   }
   /* m2: clod sizes are log-normal (radius about 1-3.4 cm, 4% big chunks of 3.2-6.5 cm: the first cut's 0.5-2 cm were under a pixel or two at the chase distance
      of 3-8 m and the storm did not show in the captures), clod colours from wet to the soil (moist chunks are darker) */
   const SZ=(T.size||1)*(T.csz||1)*PF.csz, WETK=clamp(+(look.wet||0),0,1);
   /* (number 31: the lumps' radius: most 0.5 to 2 cm (1 to 4 cm across), one in eight 2.2 to 4 cm (5 to 8 cm), one in fifty 4 to 6 cm (up to 12 cm)) */
-  const clodR=()=>{ const q=rnd(); return SZ*(q<0.02?logn(0.05,0.15,0.04,0.06):q<0.12?logn(0.03,0.25,0.022,0.04):logn(0.0105,0.42,0.005,0.02)); };
-  const DAMP=0.74*(1-0.2*WETK), clodC=()=>PF.stone>0&&rnd()<PF.stone?mul(STONE,0.8+0.5*rnd()):mul(mix3(COL.wet,COL.mid,0.35+0.65*rnd()),DAMP);   /* (number 31: the colour of the soil under that wheel, damp inside: about a third darker than the top of the ground) */
+  const clodR=()=>{ const q=rnd(); return Math.min(0.04,SZ*(q<0.10?logn(0.032,0.2,0.025,0.04):q<0.40?logn(0.016,0.3,0.01,0.025):logn(0.0072,0.4,0.0025,0.01))); };   /* (wave 2: 60% of 0.5 to 2 cm, 30% of 2 to 5, 10% of 5 to 8, none above 8 cm long) */
+  const DAMP=0.56*(1-0.2*WETK), clodC=()=>PF.stone>0&&rnd()<PF.stone?mul(STONE,0.8+0.5*rnd()):mul(mix3(COL.wet,COL.mid,0.35+0.65*rnd()),DAMP);   /* (number 31: the colour of the soil under that wheel, damp inside: about a third darker than the top of the ground) */
 
   /* ================= SPECKS: the storm of crumbs, ballistic on the GPU ================= */
   const NK=Math.max(16,T.specks), kP=new Float32Array(NK*4), kV=new Float32Array(NK*4), kS=new Float32Array(NK*4), kC=new Float32Array(NK*4);
@@ -443,16 +444,18 @@ export function createFx(opts){
     kP[o]=x; kP[o+1]=y; kP[o+2]=z; kP[o+3]=simT+stepDt-ago;
     kV[o]=vx; kV[o+1]=vy; kV[o+2]=vz; kV[o+3]=life;
     kS[o]=gy; kS[o+1]=rad; kS[o+2]=kd; kS[o+3]=rnd();
-    const m=0.82+0.36*rnd(); kC[o]=col[0]*m; kC[o+1]=col[1]*m; kC[o+2]=col[2]*m; kC[o+3]=kind;
+    const m=0.62+0.38*rnd(), sd=kS[o+3]; if(kind===1&&sd>0.4) kind=0;   /* (colour x 0.6 to 1.0 of the ground's; a flat chip is rare: lumps, not plates) */
+    if(RAINY&&kind===0&&sd<0.34){ kC[o]=DROP[0]*(0.8+0.4*rnd()); kC[o+1]=DROP[1]*(0.8+0.4*rnd()); kC[o+2]=DROP[2]*(0.8+0.4*rnd()); kC[o+3]=3; }   /* (rain: every third piece is a dark drop with a light point) */
+    else { kC[o]=col[0]*m; kC[o+1]=col[1]*m; kC[o+2]=col[2]*m; kC[o+3]=kind; }
   }
   /* a card of spray off a driving wheel: r = its half width at the wheel (m), (bvx, bvz) the bike's own speed, a = how thick */
   function spray(x,y,z,vx,vy,vz,r,life,bvx,bvz,a,gy,u){ const k=kNext; kNext=(kNext+1)%NK; const o=k*4; if(kFirst<0) kFirst=k; kNew++;
     kP[o]=x; kP[o+1]=y; kP[o+2]=z; kP[o+3]=simT+stepDt-(u||0)*stepDt; kV[o]=vx; kV[o+1]=vy; kV[o+2]=vz; kV[o+3]=life; kS[o]=gy; kS[o+1]=r; kS[o+2]=1.1; kS[o+3]=rnd(); kC[o]=bvx; kC[o+1]=bvz; kC[o+2]=a; kC[o+3]=2; }
   /* the colour of a crumb: 30% wet dark, 40% the soil, 30% light dry tan (airborne crumbs must read against the dark stands too) */
-  const speckC=()=>{ const r=rnd(); return r<0.35?COL.wet:r<0.8?COL.mid:COL.dry; };
+  const speckC=()=>{ const r=rnd(); return r<0.45?COL.wet:COL.mid; };   /* (the flying dirt is the ground's own colour or darker, never the pale dry tan) */
   /* radius (m): about 0.4-2.6 cm, median 1 cm (the cover's crumbs near the lead rider are 2-5 px at 720p, 2-3 m from the lens); the first cut's 1.3-10 mm drew
      sub-pixel dots that faded to nothing at the chase distance */
-  const SSZ=T.ssz||1, speckR=chip=>SZ*SSZ*(chip?logn(0.012,0.55,0.005,0.034):logn(0.009,0.6,0.003,0.03));
+  const RAINY=WETK>0.3, DROP=[0.0232,0.0144,0.0110], SSZ=T.ssz||1, speckR=chip=>SZ*SSZ*(chip?logn(0.012,0.55,0.005,0.034):logn(0.009,0.6,0.003,0.03));
 
   /* ================= SPRITES: dust puffs and haze, one instanced draw call ================= */
   const NPF=T.puffs, NHZ=T.haze, NR=T.roost||0, NS=NPF+NHZ+NR, H0=NPF, R0=NPF+NHZ;   /* (number 30 D: R0.. = the roost lumps: dark soil thrown off the rear wheel, drawn with the dust in the same call) */
@@ -495,7 +498,8 @@ export function createFx(opts){
   /* a puff of dust: radius r0 growing, a life, a peak alpha, a variant of the atlas; gy = the ground under it (the shader thins it with height) */
   function puff(x,y,z,vx,vy,vz,r0,grow,life,alpha,col,buoy,drag,gy){
     if(NPF<1) return; const k=nextPf; nextPf=(nextPf+1)%PCe; const m=0.88+0.24*rnd();
-    sprite(k,x,y,z,vx,vy,vz,r0*(T.dsz||1),grow,life,alpha*(T.dustA||1)*TUNE.dust,[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,drag==null?1.5:drag,buoy==null?0.2:buoy,gy==null?y-0.3:gy);
+    if(gy!=null&&y>gy+0.45) y=gy+0.45; if(vy>0.7) vy=0.7;
+    sprite(k,x,y,z,vx,vy,vz,r0*(T.dsz||1),grow,life,Math.min(0.17,alpha*(T.dustA||1)*TUNE.dust),[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,drag==null?1.5:drag,buoy==null?0.2:buoy,gy==null?y-0.3:gy);
   }
   /* a lump of roost: a small dark clump of soil in flight (one sprite of the lumpy atlas, falling under its own weight) */
   function roost(x,y,z,vx,vy,vz,r0,life,alpha,col,gy){
