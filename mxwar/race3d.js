@@ -761,6 +761,8 @@ function create0(host,hooks){
   // [/hook:motion]
   /* brief 91: THE REV: every engine goes up to the limiter over the last ms of the wait (the sound: mxsound.js reads ENG.rev; the riders crouch and bounce, a puff of exhaust at every silencer). The game / the booth call it ms before the drop; V.revState() -> {on, t, len} (seconds). Nothing in the race changes */
   V.revUp=function(ms){ if(!C||mode!=="gate"||drawHold) return false; if(revOn) return true; revLen=clamp(+ms||2200,800,4000); revT0=now(); revOn=true; return true; };
+  /* the line-up: about six in ten of the riders wait with one foot down, the bike leaned a few degrees toward it, each his own side and his own moment; at the revs both feet go up on the pegs (the audit of the start: every rider stood the same, upright, both feet up) */
+  function gateFoot(i,rv,tw){ const h=((Math.imul(i+7,2654435761)>>>0)%1009)/1009, sd=h<0.5?-1:1, has=((h*13)%1)<0.62; if(!has||rv>0.4) return 0; const b=0.78+0.18*Math.sin(tw*0.5+i*1.7); return sd*b*(1-sstep(0.04,0.4,rv)); }
   function revK(k,tw){ if(!revOn) return 0; const L=revLen/1000, tt=(now()-revT0)/1000-((k*0.6180339+0.37)%1)*0.3; return tt<=0?0:sstep(0,1,tt/(0.62*L)); }   /* the rider's rev: up over the first 62% of the window (his start up to 0.3 s after the others'), held on the limiter to the drop (mxsound.js uses the same shape) */
   V.setSafeFn=function(f){ safeFn=typeof f==="function"?f:null; safeV=null; safeT=-1e9; };
   V.revState=function(){ return {on:revOn&&mode==="gate",t:revOn?Math.max(0,(now()-revT0)/1000):0,len:revLen/1000}; };
@@ -1312,7 +1314,7 @@ function create0(host,hooks){
     let roll=r.lean+clamp(Math.atan((r.alF||0)/G)*0.7,-0.22,0.22), yaw=-hd, pz=pitch+r.pa;
     if(Math.abs(roll)>0.5){ const sg=roll<0?-1:1, cp=Math.min(leanCap(sg*gl0,Math.abs(r.dab||0),r.cmpA||0),Math.max(natLean(sg*gl0),Math.abs(r.lean))+0.05); roll=sg*satLean(Math.abs(roll),cp); }   /* (fix5: the lane-change term stacked on the lean was 67 deg: the same cap holds the sum) */
     const rv=isGate?revK(r.k,tw):0;   /* brief 91: this rider's rev (0 idle .. 1 on the limiter; his own start within 0.3 s of the others') */
-    if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004+rv*0.022*Math.sin(tw*23+i*2.1); }
+    if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.004+rv*0.022*Math.sin(tw*23+i*2.1); const gf=gateFoot(i,rv,tw); r.dab=gf; roll=gf*0.085; yaw+=(((Math.imul(i+3,40503)>>>0)%100)/100-0.5)*0.05*(1-rv); }
     /* brief 76 (defect 9): THE LANDING. The axles fly the arc with the suspension hung out, then the front lands first and compresses while the rear still flies: the bike touched down
        nose-down 7-14 deg against its landing (lab p50 10 deg). In the last 0.2 s of a flight (past 35% of it) the bike's pitch is brought to the landing's own slope (the dirt under both
        wheels at his touch point, read once per flight), held while the rear comes down, and handed back to the axles over about 0.1 s after the touch. Draw only (the replay ring records
