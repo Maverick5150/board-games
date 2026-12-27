@@ -1,0 +1,33 @@
+/* MOTOCROSS WAR - THE PICTURES BEHIND THE PRE-RACE SHOW (number 14, helper 14-pre): glue between show-ui.js and the view's V.pre (r3d-preshow.js).
+   MXWar.ShowPics.seg(V, G, api, seg, el) -> true when the 3D picture is on behind this segment (the words then sit as a lower third on a see-through card: class "is-3d" on the show's root), false = the dark card stays.
+   MXWar.ShowPics.off(V) ends the pictures (the gate shot returns). Nothing here touches the race. */
+(function(g){
+"use strict";
+var MX=g.MXWar=g.MXWar||{}, doc=g.document, CSSID="mxShowPicsCss";
+var CSS=[
+".mxs.is-3d .mxs-bg{background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 52%,rgba(0,0,0,.78) 100%)}",
+".mxs.is-3d .mxs-main{top:auto;bottom:11vh;left:4vh;right:4vh}",
+".mxs.is-3d .mxs-eye{display:inline-block;background:#d4111c;color:#fff;padding:.6vh 1.8vh;font-size:3vh;margin-bottom:1vh}",
+".mxs.is-3d .mxs-big,.mxs.is-3d .mxs-big.is-mid{font-size:8vh;line-height:1.02}",
+".mxs.is-3d .mxs-small{margin-top:1vh;font-size:3.6vh}",
+".mxs.is-3d .mxs-tag{display:none}",
+".mxs.is-3d .mxs-hint{bottom:2.2vh}",
+"@media (max-aspect-ratio:1/1){.mxs.is-3d .mxs-hint{bottom:auto;top:10vh}.mxs .mxs-cap{white-space:normal;max-width:94vw;font-size:2.3vh;overflow:visible}}"   /* (audit: on a phone the hint sat on the announcer's line) */
+].join("\n");
+function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
+function seatOf(api,G,id){ var r=(api&&api.race)||(G&&G.race); if(!r||!r.r) return -1; for(var s=0;s<r.r.length;s++) if(r.r[s].id===id) return s; return -1; }
+function seg(V,G,api,sg,el){
+  try{
+    if(!V||!V.pre||!V.preInfo||!el) return false; css();
+    var spec=null, ms=sg.ms||4000;
+    if(sg.k==="title") spec={k:"venue",ms:ms};
+    else if(sg.k==="spot"){ var seats=[], i; for(i=0;sg.ids&&i<sg.ids.length;i++){ var s=seatOf(api,G,sg.ids[i]); if(s>=0) seats.push(s); }
+      if(sg.cam==="crowd") spec={k:"crowd",ms:ms}; else if(sg.cam==="gate"||!seats.length&&sg.cam==="gate") spec={k:"gate",ms:ms}; else if(sg.cam==="pair"&&seats.length>1) spec={k:"pair",seats:seats,ms:ms}; else if(seats.length) spec={k:"rider",seats:seats,ms:ms}; else spec={k:"venue",ms:ms}; }
+    if(!spec) return false; if(sg.cv) spec.v=sg.cv|0;
+    var p=V.pre(spec); if(p&&p.then) p.then(function(){},function(){});
+    var on=!!V.preInfo(); el.classList.toggle("is-3d",on); MX.ShowPics.last={k:spec.k,seats:spec.seats||null,ids:sg.ids||null,on:on,mode:V.preInfo&&V.preInfo(),dbg:V.preDbg?V.preDbg():null}; return on;
+  }catch(e){ return false; }
+}
+function off(V){ try{ if(V&&V.preStop) V.preStop(); }catch(e){} }
+MX.ShowPics={seg:seg,off:off,css:CSS};
+})(typeof window!=="undefined"?window:this);

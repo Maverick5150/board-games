@@ -28,6 +28,9 @@
     var st = document.createElement("style"); st.id = "mxph-css";
     var Q = ".mxph ";
     st.textContent = [
+      /* the second look: no letter on a phone is under 12 px (the page's own scale made the small tokens 10 to 11.7 px) */
+      ".mxph,.mxr-bar,.mxph-say,.mxph-nst{--fs-micro:max(12px,.75rem);--fs-xs:max(12px,.8125rem);--fs-sm:max(12px,.875rem)}",
+      ".mxph-say summary small,.mxph-nst{font-size:13px}",
       ".mxph{width:100%;max-width:26rem;margin:0 auto;display:grid;gap:.7rem;text-align:center}",
       /* brief 95 B: this rider's rivals */
       Q + ".mxph-rvs{display:grid;gap:.5rem;text-align:left}",
@@ -274,7 +277,7 @@
         else if (R.gate) { title = "On the gate"; sub = R.label + " · " + R.n + " riders. The gate drops on the TV." + (R.cut && R.cut.rule ? " " + R.cut.rule + "." : ""); }
         else if (asking) { title = "Your turn"; sub = "Lap " + R.lap + " of " + R.len + "."; }   /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no war or card words */
         else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out"; sub = "Watch the rest of " + R.label + " on the TV."; }
-        else if (R.over) { title = ord(R.place) + " of " + R.n; sub = "Checkered flag. Watch the TV."; }
+        else if (R.over) { title = ord(R.place) + " of " + R.n; sub = st.iv ? "" : "Checkered flag. Watch the TV.";   /* (number 15: no race chip while the interview runs) */ }
         else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + (R.beat && R.head ? "" : " · lap " + R.lap + " of " + R.len) + (R.fast ? "" : isAuto ? " · Auto plays for you" : ""); }
       } else if (pn) {
         var mr = pn.res && pn.res.mine ? pn.res.mine[api.color()] : null;
@@ -286,12 +289,16 @@
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
         else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
       }
+      if (st.show) { title = st.show.k === "pre" ? "Coming up" : "Highlights"; sub = (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
       try { document.documentElement.setAttribute("data-mxw", "1"); } catch (e) { }
       try { document.body.classList.toggle("mxph-racing", !!(R && (st.ph === "race" || st.ph === "gate"))); } catch (e) { }
       var html = '<div class="pgph mxph">' + (st.afk ? api.afkHTML("mxTake") : "") + who;
-      if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
+      if (st.show) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxShowSkip">Skip<small>The TV goes straight on</small></button>';   /* number 14: any phone ends the show */
+      if (st.iv) html += '<div class="mxph-box" role="status" style="display:block"><b>Interview</b><br>' + esc(st.iv.w) + ": " + esc(st.iv.t) + '</div><button type="button" class="opt bg-btn bg-btn--block mxph-go" id="mxIvSkip">Skip<small>Straight to the results on the TV</small></button>';   /* number 15: the interview on the TV: its words and Skip */
+      if (st.iv) { /* number 15: during an interview the phone shows only its words and Skip (no race chips) */ }
+      else if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
       else if (R && (st.ph === "race" || st.ph === "gate")) {
         if (st.rg && R && R.inRace && !R.out && !R.over) html += rgHTML(st.rg, esc);   /* number 10: the person's choice */
         if (st.fly && st.ph === "gate") html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxFly">Skip the flight<small>Straight to the gate on the TV</small></button>';   /* brief 118: any phone ends the flight before the race */
@@ -312,7 +319,7 @@
         if (R.hs) html += '<p class="mxph-last">Holeshot: ' + esc(R.hs) + "</p>";
         if (st.cam && st.cam.on && st.cam.modes && st.cam.modes.length) html += camHTML(st.cam, esc);   /* fix46b: the TV camera (phones do not run 3D: this asks the TV) */
       } else if (se) {
-        if (!se.one) html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
+        if (!se.one) html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place && (se.pts > 0 || se.ri > 1) ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
         if (st.rvR) html += '<p class="mxph-last"><b>You and your rival:</b> ' + esc(st.rvR) + "</p>";
         html += rivHTML(st, api);   /* brief 95 B: this rider's rivals */
         if (se.leader && !se.one) html += '<p class="mxph-last">Red plate (the points leader): ' + esc(se.leader) + "</p>";
@@ -325,7 +332,9 @@
       if (st.carry && (st.carry.plate || st.carry.me)) html += '<p class="mxph-last">' + esc([st.carry.me, st.carry.plate].filter(Boolean).join(" ")) + "</p>";   /* the first round of a season handed on: this rider\'s career and the number 1 plate */
       if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
       else if (st.line && st.ph !== "signup" && !pn) html += '<p class="mxph-last">' + esc(st.line) + "</p>";
-      if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + (se.one ? (se.over ? " · one race" : " · one race · " + se.city) : " · round " + se.ri + " of " + se.nr + " · " + se.city)) + "</p>";
+      var tiled = !(st.ph === "signup" && st.su) && !(R && (st.ph === "race" || st.ph === "gate"));   /* (the audit: the tiles above already say the round of 17) */
+      if (se && se.pic && !se.over) html += '<img class="mxph-pic" alt="" decoding="async" src="' + esc(se.pic) + '" style="display:block;width:100%;max-width:26rem;aspect-ratio:16/9;object-fit:cover;border-radius:.7rem;margin:.6rem auto" onerror="this.style.display=\'none\'">';   /* the next round\'s photograph, the small one */
+      if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + (se.one ? (se.over ? " · one race" : " · one race · " + se.city) : (tiled ? "" : " · round " + se.ri + " of " + se.nr) + " · " + se.city)) + "</p>";
       html += "</div>";
       var act = document.activeElement, numFocus = act && act.id === "mxNum";
       api.put(html);
@@ -341,6 +350,8 @@
       var au = document.getElementById("mxAuto");
       if (au) au.onclick = function () { autoLocal = !isAuto; autoAt = Date.now(); api.view({ auto: autoLocal }); au.setAttribute("aria-checked", String(autoLocal)); au.querySelector("small").textContent = autoLocal ? "On: the TV plays your turn every lap" : "Off: you tap Go every lap"; };
       Array.prototype.forEach.call(document.querySelectorAll("[data-nx]"), function (b) { b.onclick = function () { api.view({ nx: b.getAttribute("data-nx") }); Array.prototype.forEach.call(document.querySelectorAll("[data-nx]"), function (x) { x.disabled = true; }); }; });
+      var ssk = document.getElementById("mxShowSkip"); if (ssk) ssk.onclick = function () { ssk.disabled = true; api.view({ show: "skip" }); };   /* number 14 */
+      var ivs = document.getElementById("mxIvSkip"); if (ivs) ivs.onclick = function () { ivs.disabled = true; api.view({ iv: "skip" }); };   /* number 15 */
       var fy = document.getElementById("mxFly"); if (fy) fy.onclick = function () { fy.disabled = true; api.view({ fly: "skip" }); setTimeout(function () { if (fy.isConnected) fy.disabled = false; }, 1500); };   /* brief 118 */
       var tk = document.getElementById("mxTake"); if (tk) tk.onclick = function () { api.take(); tk.disabled = true; };
       wireCam(api);
@@ -770,7 +781,7 @@
     var esc = fp.api.esc, ses = fq.d.s || [], me = r[0] === fp.st.mid, lap = function (t) { return t || "crashed"; };
     var l1 = x.laps ? (r[4] || "Privateer") + " · " + lap(r[5]) + " · " + lap(r[6]) : r[4] || "Privateer", l2 = r[9] === 2 ? r[10] + " \u00b7 going home" : r[9] === 1 ? "Provisional start" + (r[11] ? " · " + r[11] : "") : r[11] || (r[10] ? "From " + r[10] : "");
     return "<" + (x.btn ? 'button type="button" data-id="' + esc(r[0]) + '" aria-pressed="false"' : "div") + ' class="mxf-r' + (me ? " is-me" : "") + (r[9] === 2 ? " is-out" : "") + '"><span class="mxf-p">' + r[1] + "</span>" + plate(r[2], mkOf(r[4]), r[12]) +
-      '<span class="mxf-n"><b>' + esc(r[3]) + (me ? " (you)" : "") + "</b><small>" + esc(l1) + "</small>" + (l2 ? '<small class="' + (r[9] === 2 ? "" : "is-story") + '">' + esc(l2) + "</small>" : "") + '</span><span class="mxf-t"><b>' + esc(r[7]) + "</b><small>" + esc(r[8] || "fastest") + "</small></span></" + (x.btn ? "button" : "div") + ">";
+      '<span class="mxf-n"><b>' + esc(r[3]) + (me && String(r[3]).length < 14 ? " (you)" : "") + "</b><small>" + esc(l1) + "</small>" + (l2 ? '<small class="' + (r[9] === 2 ? "" : "is-story") + '">' + esc(l2) + "</small>" : "") + '</span><span class="mxf-t"><b>' + esc(r[7]) + "</b><small>" + esc(r[8] || "fastest") + "</small></span></" + (x.btn ? "button" : "div") + ">";
   }
   function fanRowsHTML() {   /* the list with its line at the cut */
     var d = fq.d, dw = fp.st.panel.dw || "today", esc = fp.api.esc;

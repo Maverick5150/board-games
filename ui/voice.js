@@ -12,7 +12,7 @@
      BGVoice.unlock()                       from a user tap (done automatically on the first tap or key: iOS needs it)
      BGVoice.voices() / BGVoice.setVoice(who, name) / BGVoice.configure({rate:{a,b}, pitch:{a,b}, names:{a,b}})   voices(): the English voices the device has, best first, each {name, label, lang, tier, tierLabel, q, male, local, net}; setVoice(who, "") = Auto
      BGVoice.useClips(fn)                   optional: fn(line) -> URL of a pre-recorded clip of that exact line (played first), or null
-     BGVoice.useEngine({play(line,done)->true if it took the line, stop()})   optional: a recorded-voice player (stitched clips); tried first,
+     BGVoice.useEngine({play(line,done,started)->true if it took the line, stop(), withVoice: true = started() is called when its sound begins and the words wait for it})   optional: a recorded-voice player (stitched clips); tried first,
                                             the device voices are the fallback for a line it declines
    Engines, in order: the Board Games app's bridge (window.AndroidTV on the Fire TV app, window.BoardGamesApp on the phone app: speak / stop /
    voices / ttsReady / ttsStatus / ttsChosen, Android's own text to speech), else the browser's Web Speech API (iPhone Safari, Android Chrome, desktop
@@ -529,12 +529,16 @@ function pump(){
   while(S.q.length){ var x=S.q.shift(); if(x.exp>t){ it=x; break; } drop(x); }
   if(!it) return;
   S.cur=it; it.t0=t;
-  caption(it,"start"); if(it.onStart) try{ it.onStart(it); }catch(e){} call(S.starts,it);
   var eng=S.mode==="captions"?"captions":S.engine, silent=S.mode==="captions";   /* a recorded-voice player works on a device that has no speech engine too */
-  if(!silent&&S.custom&&playCustom(it)) return;
+  /* THE WORDS COME WITH THE VOICE (the user, 2026-12-27: "I was reading their subtitles and it was coming up without them actually saying anything"): a player that says withVoice tells the moment its sound begins; the caption,
+     the page's onStart and the duck wait for it. A line that never sounds is never shown: it ends (cut) and the next one comes */
+  if(!silent&&S.custom&&S.custom.withVoice&&playCustom(it)) return;
+  begun(it);
+  if(!silent&&S.custom&&!S.custom.withVoice&&playCustom(it)) return;
   if(!silent&&S.clips&&playClip(it)) return;
   run(it,eng);
 }
+function begun(it){ if(it.begun||it.done) return; it.begun=true; it.t0=NOW(); caption(it,"start"); if(it.onStart) try{ it.onStart(it); }catch(e){} call(S.starts,it); }
 function arm(it,ms){ clearTimeout(it.guard); it.guard=setTimeout(function(){ if(S.cur===it) finish(it,false); },ms); }
 function chunkMs(c){ return Math.round(words(c.t)/(2.6*c.r)*1000+350); }
 function run(it,eng){
@@ -614,7 +618,7 @@ function playClip(it){
 function playCustom(it){
   var E=S.custom; if(!E||typeof E.play!=="function") return false;
   var line=it.line||{text:it.text,say:it.say,who:it.who,tier:it.tier}, took=false;
-  try{ took=!!E.play(line,function(){ if(S.cur===it) finish(it,false); }); }catch(e){ took=false; }
+  try{ took=!!E.play(line,function(){ if(S.cur===it) finish(it,!!E.withVoice&&!it.begun); },function(){ if(S.cur===it) begun(it); }); }catch(e){ took=false; }
   if(took){ it.custom=true; arm(it,estMs(it)*3+6000); }
   return took;
 }
@@ -632,9 +636,9 @@ function finish(it,cut){
   if(!cut&&it.u&&!it.alive&&!it.started){ S.silent++; if(S.blind&&S.silent>=3){ S.blind=false; S.blindGaveUp=true; S.level=""; S.lower=false; S.why="speech-silent"; setReady("captions"); } }
   if(cut) halt(it); else if(it.nid) delete S.native[it.nid];
   if(S.cur===it) S.cur=null;
-  caption(it,"end",cut);
-  if(it.onEnd) try{ it.onEnd(it,!!cut); }catch(e){} call(S.ends,it);
-  if(!cut) setTimeout(pump,0);
+  if(it.begun) caption(it,"end",cut);
+  if(it.onEnd) try{ it.onEnd(it,!!cut); }catch(e){} if(it.begun) call(S.ends,it);
+  if(!cut||!it.begun) setTimeout(pump,0);
 }
 function stop(){
   var c=S.cur, gone=S.q; S.q=[]; clearTimeout(S.cutT);

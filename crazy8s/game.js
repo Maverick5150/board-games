@@ -596,7 +596,7 @@ async function banner(title,sub,ms,kind){
   var b=$("czBanner"); if(!b) return; var tk=++bannerTok;
   if(b._a){ try{ b._a.cancel(); }catch(e){} b._a=null; }
   $("czBannerT").innerHTML=C.pipText(esc(title)); $("czBannerS").textContent=sub||"";
-  b.className="cz-banner is-on"+(kind?" is-"+kind:"");
+  b.className="cz-banner is-on"+(kind?" is-"+kind:""); { var bt=$("czBannerT"), over; bt.style.fontSize=""; over=bt.scrollWidth-bt.clientWidth; if(over>1) bt.style.fontSize=Math.max(11,Math.floor(parseFloat(getComputedStyle(bt).fontSize)*bt.clientWidth/(bt.clientWidth+2*over)*0.97))+"px"; }   /* the whole title: it was cut at both ends ("d 1: Megan plays") */
   if(!calm()&&b.animate){
     try{ var a=b.animate([{opacity:0,transform:"translate(-50%,-50%) scale(.6)"},{opacity:1,transform:"translate(-50%,-50%) scale(1.06)",offset:.16},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.26},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.84},{opacity:0,transform:"translate(-50%,-50%) scale(.96)"}],{duration:ms,easing:"ease-out"}); b._a=a; await a.finished; }
     catch(e){ if(tk!==bannerTok) return; await sleep(ms); }

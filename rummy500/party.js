@@ -47,8 +47,8 @@ function describe(G,a){
 var TVCSS=[
 ".rvtv{width:96vw;display:flex;flex-direction:column;align-items:center}",
 ".rvscore{display:flex;flex-wrap:wrap;gap:1vh;justify-content:center;margin:.4vh 0 1vh}",
-".rvchip{display:flex;align-items:center;gap:1vh;background:#00000060;border:.4vh solid #ffffff25;border-radius:99vh;padding:.7vh 1.8vh;font-size:2.5vh;font-weight:800}",
-".rvchip .rd{width:2.4vh;height:2.4vh;border-radius:50%}.rvchip b{color:#ffd84a}.rvchip small{opacity:.8;font-size:2vh}",
+".rvchip{display:flex;align-items:center;gap:1vh;background:#00000060;border:.4vh solid #ffffff25;border-radius:99vh;padding:.7vh 1.8vh;font-size:2.8vh;font-weight:800}",
+".rvchip .rd{width:2.4vh;height:2.4vh;border-radius:50%}.rvchip b{color:#ffd84a}.rvchip small{opacity:.8;font-size:2.8vh}",
 ".rvchip.act{border-color:var(--c);box-shadow:0 0 0 .4vh var(--c),0 0 3vh .5vh var(--c);background:#000000a0}",
 "#rtable{width:96vw;height:60vh;background:radial-gradient(120% 100% at 50% 20%,#1b7a4f,#0c4a2f);padding:1.4vh;position:relative;overflow:hidden;display:grid;box-sizing:border-box;gap:.4vh}",
 ".rvside{display:flex;min-width:0;min-height:0;gap:.8vh}.rvside.t,.rvside.b{flex-direction:row}.rvside.l,.rvside.r{flex-direction:column}",
@@ -124,6 +124,7 @@ function roundSheetHTML(G){
 
 /* ---------------- phone: private hand + controls ---------------- */
 var PCSS=[
+".rvp .sheet.bg-scorepad .bg-score th,.rvp .sheet.bg-scorepad .bg-score td{padding-left:.2rem;padding-right:.2rem}.rvp .sheet.bg-scorepad .bg-score th{letter-spacing:0;font-size:.75rem}.rvp .sheet.bg-scorepad .bg-score td{font-size:.8125rem}.rvp .sheet.bg-scorepad{padding-inline:.4rem}",
 /* the phone controller in Midnight Luxe: the felt table, tokens, buttons and sheets of ui/theme.css (text >= 12 px, targets >= 44 px, line icons) */
 ".rvp{width:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:.5rem;text-align:center;font-family:var(--font-ui,system-ui,sans-serif)}",
 ".rvp .head{width:100%;padding:.625rem .875rem;border-radius:var(--r-lg,14px);background:var(--panel-fill,rgba(0,0,0,.35));box-shadow:var(--panel-edge,inset 0 0 0 1px rgba(255,255,255,.2)),inset 0 0 0 2px var(--c,transparent);color:var(--text-1,#f3f7ee);font:var(--fw-ui-strong,800) var(--fs-md,16px)/1.25 var(--font-ui,system-ui)}",

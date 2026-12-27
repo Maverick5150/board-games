@@ -376,12 +376,12 @@
 <body class="bg-app bg-app--scene">
   <header class="bg-topbar" id="topbar">
     <div class="bg-topbar__start"><a id="homebtn" class="bg-btn bg-btn--icon" href="../index.html" aria-label="Back to all games" data-icon="home"></a><button id="lvbtn" class="bg-btn bg-btn--secondary bg-btn--sm pill" type="button" style="display:none"><span data-icon="close" aria-hidden="true"></span>Leave</button></div>
-    <div class="bg-topbar__title"><span class="bg-eyebrow" id="room">Room —</span><span class="bg-topbar__name" id="barName">Party Mode</span><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.55;font-size:11px;margin-left:6px"></small></div>
+    <div class="bg-topbar__title"><span class="bg-eyebrow" id="room">Room —</span><span class="bg-topbar__name" id="barName">Party Mode</span><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.75;font-size:12px;margin-left:6px"></small></div>
     <div class="bg-topbar__end"><button id="plbtn" class="bg-btn bg-btn--icon" type="button" style="display:none" aria-label="Players and holdings" data-icon="user"></button><button id="setbtn" class="bg-btn bg-btn--icon" type="button" aria-label="Settings" data-icon="gear"></button></div>
   </header>
   <main class="big" id="main"></main>
   <section class="bg-sheet" id="ov" aria-label="Details"><div class="bg-sheet__grip" aria-hidden="true"></div><div id="ovin" class="ph-sheet-body"></div></section>
-  <section class="bg-sheet" id="setsheet" aria-labelledby="setTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body"><h2 class="bg-sheet__title" id="setTitle">Settings</h2><div class="ph-effects" id="effRow"></div><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setrules" data-icon="info" style="display:none">Rules in play</button><a class="bg-btn bg-btn--ghost bg-btn--block" id="sethome" href="../index.html" data-icon="home">Back to all games</a><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setDone">Done</button></div></section>
+  <section class="bg-sheet" id="setsheet" aria-labelledby="setTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body"><h2 class="bg-sheet__title" id="setTitle">Settings</h2><div class="ph-effects" id="effRow"></div><div id="setExtra"></div><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setrules" data-icon="info" style="display:none">Rules in play</button><a class="bg-btn bg-btn--ghost bg-btn--block" id="sethome" href="../index.html" data-icon="home">Back to all games</a><button class="bg-btn bg-btn--secondary bg-btn--block" type="button" id="setDone">Done</button></div></section>
   <section class="bg-sheet" id="rlsheet" aria-labelledby="rlTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body" id="rlin"></div></section>
   <section class="bg-sheet" id="rkdsheet" aria-labelledby="rkdTitle"><div class="bg-sheet__grip" aria-hidden="true"></div><div class="ph-sheet-body" id="rkdin"></div></section><!-- Risk: "Defender chooses 1 or 2 dice" (brief 58) -->
 
@@ -586,7 +586,15 @@ function unSent(){ Array.prototype.forEach.call(main.querySelectorAll(".ph-sent"
 var rulesMsg=null;   // the rules in play the TV sent when this game started ({title, ref, desc, lines, rs}); null = none yet (Settings > Rules in play then says "Rules not available")
 var overStats=null;   // the game's numbers from the last "over" message (brief 57): Scattergories shows them under its own final table
 var overShown=false;   // the "X wins!" screen stays until the host is back in the lobby (a keep-alive re-join must not replace it)
+/* the second look: the TV went quiet (its page reloaded, its Wi-Fi dropped, the stick slept): a game that has started and no word from the TV for 25 s shows a plain notice instead of a frozen screen; it goes with the next word (the TV answers every keep-alive) */
+var lastHostAt=Date.now(), hostQuiet=false;
+window.__hq=function(){ return [Date.now()-lastHostAt,hostQuiet]; };
+function hostWord(){ lastHostAt=Date.now(); if(hostQuiet){ hostQuiet=false; var q=document.getElementById("hostQuiet"); if(q) q.hidden=true; } }
+setInterval(function(){ if(!(joined&&started)||Date.now()-lastHostAt<25000) return; var late=Date.now()-lastHostAt>75000; if(hostQuiet&&(!late||hostQuiet==="late")) return; hostQuiet=late?"late":true; var q=document.getElementById("hostQuiet");
+  if(!q){ q=document.createElement("div"); q.id="hostQuiet"; q.setAttribute("role","status"); q.style.cssText="position:fixed;left:.75rem;right:.75rem;bottom:.75rem;z-index:95;padding:.65rem .9rem;border-radius:14px;background:#3a2a10;color:#fff;box-shadow:inset 0 0 0 1px #e7ca90;text-align:center;font:600 14px/1.35 system-ui,sans-serif"; document.body.appendChild(q); }
+  q.textContent=late?"Still no TV. If its screen shows a new room code, press Leave and scan that code.":"The TV has gone quiet. Waiting for it to come back…"; q.hidden=false; },3000);
 function onMsg0(o){
+  hostWord();
   if(o.game) stageGame(o.game);
   if(o.pid===myPid&&/^(ask|rvs|rks|ups|pgs|scs|wait|first)$/.test(o.t)) viewSeen=true;   // this phone has a game screen from the TV
   if(o.t==="nojoin" && o.pid===myPid){ if(!joined){ if(o.rejoin){ if(joinTimer){ clearInterval(joinTimer); joinTimer=null; } seatCode=null; showRejoin(o); } else { var r=room; stopNet(); room=r; seatForget(); showNoJoin(o); } } else if(o.rejoin&&started){ var rn=room; seatForget(); stopNet(); room=rn; setRoom("Room "+room); showRejoin({bumped:1}); } }   // a started game: the seat code / the host's answer (the relays stay open)
@@ -605,7 +613,7 @@ function onMsg0(o){
   else if(o.t==="scs" && o.pid===myPid){ started=true; curReq=null; stageGame("scatter"); scShow(o.st,false,null); }
   else if(o.t==="scdl" && o.pid===myPid){ if(sc&&sc.ctrl) sc.ctrl.setDeadlineIn(o.sec); toast("STOP! "+o.sec+" seconds left"); }
   else if(o.t==="snap"){ lastSnap=o; $("plbtn").style.display=""; if($("ov").classList.contains("on") && ovMode==="players") showPlayers(); }
-  else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(rkDef) rkDefClose(); if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); rulesMsg=null; closeSheet($("rlsheet")); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); }
+  else if(o.t==="wait" && (o.pid===myPid || o.pid==="*")){ pgAsk=null; if(rkDef) rkDefClose(); if(o.pid==="*"){ Rummy.Party.resetUI(); firstBar(null); pgReset(); } curReq=null; started=(o.pid!=="*"); if(o.pid==="*"){ lastSnap=null; $("plbtn").style.display="none"; closeOv(); rulesMsg=null; closeSheet($("rlsheet")); } showWaiting(o.msg||"Waiting…", false, o.turn, o.card); if(o.pid==="*"&&/host continues it/.test(o.msg||"")){ main.insertAdjacentHTML("beforeend",'<button class="opt ghost bg-btn bg-btn--secondary bg-btn--block" type="button" id="newroom">Enter the new room code</button>'); $("newroom").onclick=function(){ seatCode=null; stopNet(); askRoom(); }; } }   /* (the audit: Save and quit closes the room: a phone had nothing to press, the continued game has a new code) */
   else if(o.t==="started"){ if(rkDef) rkDefClose(); if(overShown){ closeVictory(); overShown=false; } started=true; if(rulesMsg&&String(o.rs==null?"":o.rs)!==rulesMsg.rs) rulesMsg=null; if(!isAsking()) showWaiting("Game starting…", false); }   // Play again: the old end screen and its Victory go
   else if(o.t==="over"){ if(o.to&&(o.to!==myPid||overShown)) return; if(rkDef) rkDefClose(); firstBar(null); started=false; curReq=null; Rummy.Party.resetUI(); pgReset(); overStats=o.stats||null; showOver(o); overShown=true; }
   else if(o.t==="info" && (o.pid===myPid||!o.pid)){ toast(o.msg); }
@@ -835,6 +843,7 @@ $("lvbtn").onclick=function(){
 /* settings (the gear): Reduce effects, the way back to all games */
 $("setbtn").onclick=function(){
   var B=BG(); if(B&&B.mount&&B.mount.effectsRow&&!$("effRow").firstChild) B.mount.effectsRow($("effRow"));
+  try{ var pp=pgPhone(curGame); $("setExtra").innerHTML=""; if(pp&&pp.settings) pp.settings($("setExtra")); }catch(e){}   // a plugin game may add its own switch here
   openSheet($("setsheet"),{});
 };
 $("setDone").onclick=function(){ closeSheet($("setsheet")); };
