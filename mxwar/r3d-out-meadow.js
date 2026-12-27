@@ -155,13 +155,13 @@ const gdC=d=>d<2.4?0.10+0.90*sstep(1.1,2.4,d):d<5?1:d<7.5?1-0.75*(d-5)/2.5:d<10?
 const pick=(T,a)=>{ let k=0; for(;k<7;k++){ if(a<T[k]) break; a-=T[k]; } return k; };
 function lensGrass(L,V,look,gm,q,U0){
   if(!gm.grassAt||!L.hf||!L.df) return null;
-  const lo=!!q.lo, NW=28, NC=NW*NW, KC=6, K=KC+1, NS=NC*K, NMAX=q.lite?500:lo?800:q.rank>=2?2000:1300, BUD=lo?200:NC, AHEAD=8, RMAX=25, HMAX=14, HC=3.6, dK=q.rank>=2?1.25:1, mown=!V.y&&V.w<0.9?0.85:1, wetDay=((look.mood&&look.mood.wet)||0)>0.3, TA=V.y?0.20:0.30;
+  const lo=!!q.lo, NW=28, NC=NW*NW, KC=12, K=KC+1, NS=NC*K, NMAX=q.lite?500:lo?800:q.rank>=2?2000:1300, BUD=lo?200:NC, AHEAD=8, RMAX=25, HMAX=6.5, HC=3.6, dK=q.rank>=2?1.25:1, mown=!V.y&&V.w<0.9?0.85:1, wetDay=((look.mood&&look.mood.wet)||0)>0.3, TA=V.y?0.20:0.30;
   const SP=new Float32Array(NS*4), SQ=new Float32Array(NS*4), SC=new Float32Array(NS*4), CI=new Int32Array(NC).fill(-2147483647), CJ=new Int32Array(NC), o={w:0,s:0,d:0,f:0,r:0,l:1};
   const hs=(i,j,s)=>{ let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(s+7,83492791); h=Math.imul(h^(h>>>13),1274126177); h^=h>>>16; h=Math.imul(h,0x85ebca6b); h^=h>>>13; return (h>>>0)/4294967296; };
-  /* a cell of 1 m: six short tufts on a jittered 3 x 2 (even cover, no clumps and holes), one tall tuft now and then; each where it lies, what kind, how tall, how bent, its light */
+  /* a cell of 1 m: twelve short tufts on a jittered 4 x 3 (even cover, no clumps and holes), one tall tuft now and then; each where it lies, what kind, how tall, how bent, its light */
   const fill=(c,i,j)=>{ CI[c]=i; CJ[c]=j; const b=c*K; for(let s=0;s<K;s++) SP[(b+s)*4+3]=0; const cx=i+0.5, cz=j+0.5, df=L.df(cx,cz); if(df<-1.5) return;
     const y0=L.hf(cx,cz), yx=L.hf(cx+0.5,cz)-y0, yz=L.hf(cx,cz+0.5)-y0; let e0=99, ex=0, ez=0; if(df<4){ e0=gm.edge(cx,cz,4); if(e0<50){ ex=gm.edge(cx+0.5,cz,4)-e0; ez=gm.edge(cx,cz+0.5,4)-e0; if(Math.abs(ex)>2||Math.abs(ez)>2) ex=ez=0; } else e0=99; }
-    for(let s=0;s<K;s++){ const t=s*16, tall=s===KC; if(tall&&hs(i,j,t+13)>TA) continue; const u=tall?hs(i,j,t)-0.5:((s%3)+hs(i,j,t))/3-0.5, v=tall?hs(i,j,t+1)-0.5:(((s/3)|0)+hs(i,j,t+1))/2-0.5, x=cx+u, z=cz+v, e=e0+2*(ex*u+ez*v);
+    for(let s=0;s<K;s++){ const t=s*16, tall=s===KC; if(tall&&hs(i,j,t+13)>TA) continue; const u=tall?hs(i,j,t)-0.5:((s&3)+hs(i,j,t))/4-0.5, v=tall?hs(i,j,t+1)-0.5:((s>>2)+hs(i,j,t+1))/3-0.5, x=cx+u, z=cz+v, e=e0+2*(ex*u+ez*v);
       if(e<0.10+0.40*hs(i,j,t+2)) continue;   /* (the torn edge: the first blades stand 10 to 50 cm from the dirt) */
       gm.grassAt(x,z,o); const w=o.w, nz=(hs(i,j,t+3)-0.5)*0.24, p=(1-sstep(0.50,0.70,w+nz))*(1-sstep(0.38,0.58,o.s+nz))*(1-0.9*o.f)*(1-o.r); if(hs(i,j,t+4)>p) continue;   /* (as the shader: bare where it is worn through, soil where the dirt lies) */
       const fl=sstep(0.10,0.55,w), h5=hs(i,j,t+5), dry=clamp(o.d*0.7+(V.y?0.35:0)+fl*0.25,0,1); let kd;
