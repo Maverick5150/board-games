@@ -1677,7 +1677,8 @@
       if (!modelOn()) return null;
       var t = rv.clock(), k = ui.rc.tm.k;
       if (rowsMemo.rows && rowsMemo.t === t && rowsMemo.k === k) return rowsMemo.rows;
-      rowsMemo = { t: t, k: k, rows: rv.rows() }; return rowsMemo.rows;
+      var rws = rv.rows(), rm = rmap(); if (rws && rm && rws.length !== rm.length) rws = null;   /* the picture still holds the race before (a Main of 22, then a heat of 20): its rows are not this race's */
+      rowsMemo = { t: t, k: k, rows: rws }; return rowsMemo.rows;
     }
     /* THE CUT LINE (brief-47 F1): the advance line of a heat / semi / LCQ / qualifier in the live order (season.js cuts(G), the stage's own numbers), as the solo page */
     var cutK = "", cutV = null;
