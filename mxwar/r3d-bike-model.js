@@ -88,9 +88,9 @@ export const BARS={x:-0.18,y:0.10};
    3 solid team colour with no graphics (the fenders, the fork guards), 4 skid plate / under-side parts (they take the mud first), 5 the seat cover (gripper ribs), 6 the front number plate's face (the rider's number from the side-panel atlas), 7 the kick lever (brief 100: swung in the vertex shader by the code in the instance colour). Packed into aMat.z = tint + 4 * kind + 32 * (a wheel or shock part). */
 const K=(hex,mt,rg,tint,ao,kind)=>({c:lin(hex),mt:mt,rg:rg,tint:tint||0,ao:ao==null?1:ao,kind:kind||0});
 export const MAT={
-  alu:K("#94989f",0.92,0.36), aluD:K("#6c7078",0.88,0.42), aluB:K("#c4c7cd",0.95,0.26),
+  alu:K("#82868d",0.90,0.38), aluD:K("#6c7078",0.88,0.42), aluB:K("#c4c7cd",0.95,0.26),
   caseM:K("#363940",0.70,0.50), cover:K("#83878f",0.88,0.40), cyl:K("#202127",0.55,0.50), head:K("#4a4c54",0.75,0.42),
-  steel:K("#9a9da5",0.92,0.34), exh:K("#86684a",0.88,0.38), muff:K("#7e8187",0.86,0.44), cap:K("#18191c",0.35,0.42),
+  steel:K("#9a9da5",0.92,0.34), exh:K("#86684a",0.88,0.38), heat:K("#6f6486",0.85,0.36), muff:K("#7e8187",0.86,0.44), cap:K("#18191c",0.35,0.42),
   black:K("#111215",0.25,0.55), blackM:K("#0d0e10",0.0,0.82), seat:K("#17181b",0.0,0.82,0,1,5), rubber:K("#0c0c0e",0.0,0.90), tread:K("#1c1a1a",0.0,0.88,0,1,2), side:K("#17171a",0.0,0.84),
   gold:K("#b88f3e",0.92,0.34), upper:K("#8a6a2e",0.72,0.40), forkO:K("#5b5e63",0.45,0.52), anod:K("#17181c",0.85,0.38), anodG:K("#2a2c33",0.85,0.36), rimK:K("#2c2e35",0.80,0.42),
   rim:K("#c8cbd2",0.93,0.30), hub:K("#50535a",0.85,0.40), spoke:K("#8d9097",0.85,0.42,0,1,1), disc:K("#8a8d92",0.90,0.34), discD:K("#3c3e44",0.8,0.45),
@@ -369,6 +369,7 @@ function bodyBuild(d){
   B.mark('before-exhaust');
   /* ---- the exhaust: the header out of the front of the head, round the right of the engine, the silencer behind the right panel ---- */
   B.add(sweep(HDR.map(v3),t=>0.0195-0.002*t,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.exh,{ao:0.9}));
+  if(d>=1) B.add(sweep(HDR.slice(0,4).map(v3),0.0201,S(d,10,6,4),{per:S(d,3,1,1),caps:false}),withMat(MAT.heat,{ao:0.9}));   /* (the pipe's first hand span next to the head: heat-blued) */
   { const md=MUF.D, mp=MUF.P, mq=new THREE.Quaternion().setFromUnitVectors(V(0,1,0),md), me=mp.clone().addScaledVector(md,MUF.L), sc=a=>a.map(p=>[p[0]*MUF.R,p[1]*MUF.L/0.52]);
     B.add(lathe(sc(d>=2?[[0.001,0.0],[0.022,0.0],[0.040,0.05],[0.0520,0.12],[0.0545,0.20],[0.0545,0.44],[0.051,0.47],[0.041,0.505],[0.034,0.52],[0.001,0.52]]:[[0.020,0.0],[0.0530,0.13],[0.0545,0.44],[0.034,0.52],[0.001,0.52]]),S(d,24,8,6)),
       withMat(MAT.muff,{m:new THREE.Matrix4().compose(mp,mq,V(MUF.SX,1,MUF.SZ)),uv:"none",ao:1}));
