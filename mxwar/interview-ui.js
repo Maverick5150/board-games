@@ -53,13 +53,18 @@ function play(G,o){
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); st.timer=setTimeout(nextPlan,700); return; }
     st.si++; st.step=s; st.t0s=Date.now(); st.lvlSeed=hash(s.text)%100;
-    var rider=s.who.charAt(0)==="V"; elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); NOW.cur={who:who(s.who,p),text:s.text}; try{ if(o.onStep) o.onStep(NOW.cur); }catch(e){} st.tone=toneOf(s,p); if(!rider) say(0,false,st.tone,true); else say(0.4,true,st.tone,false);
+    var rider=s.who.charAt(0)==="V", over=false; st.tone=toneOf(s,p); if(!rider) say(0,false,st.tone,true); else say(0.4,true,st.tone,false);
     try{ if(o.V.interviewShot) o.V.interviewShot(st.si%2===0?"wide":"close"); }catch(e){}   /* the second angle for every second line */
     if(s.ev&&o.V.clip&&rider){ try{ o.V.clip({t0:s.ev.t0,t1:s.ev.t1,tm:s.ev.tm,a:s.ev.a,d:s.ev.d,k:s.ev.k}); }catch(e){} }
-    var over=false, adv=function(){ if(over||st.dead) return; over=true; st.timer=setTimeout(nextStep,rider?260:200); };
-    var played=false; try{ var B=MX.BoothClips; if(B&&B.play&&s.units&&s.units.every(function(u){ return B.has(s.who,u); })){ B.play({who:s.who,units:s.units,text:s.text},adv); played=true; } }catch(e){ played=false; }
-    if(!played) st.timer=setTimeout(adv,Math.max(900,s.ms));   /* captions only: the length of the words */
-    else st.timer=setTimeout(adv,s.ms+4000);   /* (a clip that never ends does not hold the show) */
+    var adv=function(){ if(over||st.dead) return; over=true; clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?260:200); };
+    /* the words with the voice (2026-12-27): they stand from the moment he is heard; a sentence that cannot be heard is left out */
+    var words=function(){ if(over||st.dead) return; elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); NOW.cur={who:who(s.who,p),text:s.text}; try{ if(o.onStep) o.onStep(NOW.cur); }catch(e){} };
+    var B=MX.BoothClips, V=g.BGVoice, line={who:s.who,units:s.units,text:s.text}, ok=false, md="voice"; try{ md=MX.Booth.stored().mode; }catch(e){}
+    if(md==="captions"){ words(); st.timer=setTimeout(adv,Math.max(900,s.ms)); return; }
+    try{ if(B&&B.on&&B.on()) ok=!!(s.units&&s.units.every(function(u){ return B.has(s.who,u); }))&&B.play(line,adv,words); else if(V&&V.speak) ok=V.speak(s.text,{who:rider?"b":"a",ttl:6000,onStart:words,onEnd:adv})!=null; }catch(e){ ok=false; }
+    if(!ok){ adv(); return; }
+    var nx=p.steps[st.si]||plans[st.pi+1]&&plans[st.pi+1].steps[0]; if(nx&&nx.units&&B&&B.warm) try{ B.warm({who:nx.who,units:nx.units,text:nx.text}); }catch(e){}
+    clearTimeout(st.timer); if(!over) st.timer=setTimeout(adv,s.ms+7000);   /* (a clip that never ends does not hold the show) */
   }
   st.tick=setInterval(levelTick,50);
   nextPlan();

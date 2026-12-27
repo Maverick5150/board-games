@@ -85,14 +85,15 @@ const thin=(a,on)=>on?a.filter((x,i)=>i===0||i===a.length-1||i%2===0):a;
 let LITE=false;   /* (set by buildRider while it builds the lite near rider) */
 
 /* ---------------- the colours (linear) ---------------- */
-const COL={white:lin("#dfe2e8"),boot:lin("#e6e8ee"),dark:lin("#15161b"),mid:lin("#2a2c33"),glove:lin("#1a1b20"),strap:lin("#e9eaee"),sole:lin("#101114"),metal:lin("#8a8e98"),belt:lin("#6d7078"),lens:lin("#1a2234")};
+const COL={white:lin("#dfe2e8"),boot:lin("#e6e8ee"),dark:lin("#15161b"),mid:lin("#2a2c33"),glove:lin("#1a1b20"),strap:lin("#e9eaee"),sole:lin("#101114"),metal:lin("#8a8e98"),belt:lin("#6d7078"),lens:lin("#1a2234"),buckle:lin("#d3d6dc")};
 const SKIN=lin("#a67b64");   /* number 30e: the face under the goggles */
 const K1=[1,1,1];
+const mix1=(a,b,t)=>a+(b-a)*t;
 /* bones along y: the weights blend between the stops (a stop = a bone's joint height, so a ring between two joints is shared by both) */
 function skinY(y,stops){ if(y>=stops[0][0]) return [stops[0][1],stops[0][1],0]; for(let i=1;i<stops.length;i++){ if(y>=stops[i][0]){ const a=stops[i-1], b=stops[i], t=(a[0]-y)/(a[0]-b[0]); return [a[1],b[1],t]; } } const l=stops[stops.length-1]; return [l[1],l[1],0]; }
 const SK_TORSO=[[0.62,BN.NECK],[0.50,BN.CHEST],[0.26,BN.CHEST],[0.10,BN.SPINE],[0.0,BN.PELVIS]];
 /* the jersey's surface at height y (the back number is laid on it) */
-const TORSO=[[0.000,-0.010,0.160,0.198],[0.060,-0.006,0.151,0.184],[0.120,0.000,0.139,0.172],[0.190,0.006,0.139,0.175],[0.280,0.018,0.156,0.204],[0.380,0.022,0.160,0.228],[0.455,0.012,0.142,0.243],[0.510,0.004,0.108,0.196],[0.545,0.004,0.076,0.112]];   /* (milestone 2: a loose hem, squarer shoulders over the chest protector's cups) */
+const TORSO=[[0.000,-0.010,0.160,0.198],[0.060,-0.006,0.151,0.184],[0.120,0.000,0.139,0.172],[0.190,0.006,0.139,0.175],[0.280,0.018,0.156,0.204],[0.380,0.022,0.160,0.228],[0.455,0.012,0.142,0.242],[0.500,0.006,0.118,0.232],[0.538,0.004,0.084,0.150]];   /* (the faces package: the shoulders fall 25 degrees from the collar to their point; they rose like a box at 35) */   /* (milestone 2: a loose hem, squarer shoulders over the chest protector's cups) */
 function torsoAt(y){ for(let i=1;i<TORSO.length;i++) if(y<=TORSO[i][0]||i===TORSO.length-1){ const a=TORSO[i-1], b=TORSO[i], t=Math.max(0,Math.min(1,(y-a[0])/(b[0]-a[0]))), s=t*t*(3-2*t); return {cx:a[1]+(b[1]-a[1])*s,rx:a[2]+(b[2]-a[2])*s,rz:a[3]+(b[3]-a[3])*s}; } }
 
 /* number 30f: SHADE BAKED INTO THE VERTEX COLOURS (read by the apparel shader on jersey, sleeves and pants: no extra pass): the places where cloth meets cloth stay dark, the way a real shirt has no light in its armpit, under the hem, at the collar and behind the knee */
@@ -116,10 +117,10 @@ function pantsAO(a,y,sd){ const ca=Math.cos(a), inner=Math.max(0,-Math.sin(a)*sd
 /* ---------------- the parts ---------------- */
 function addTorso(g,seg,lo){
   /* the rows (y) of the jersey: the key profile in TORSO, sampled finer where the bands and the number go */
-  const Y=lo?[0.0,0.07,0.15,0.25,0.33,0.40,0.46,0.51,0.545]:[-0.024,0.0,0.06,0.12,0.19,0.25,0.30,0.345,0.40,0.455,0.51,0.545];   /* (number 30e: the first row is the hem rolled under: a soft edge over the pants' waist, no flat plate) */
+  const Y=lo?[0.0,0.07,0.15,0.25,0.33,0.40,0.46,0.50,0.538]:[-0.024,0.0,0.06,0.12,0.19,0.25,0.30,0.345,0.40,0.455,0.50,0.538];   /* (number 30e: the first row is the hem rolled under: a soft edge over the pants' waist, no flat plate) */
   const rows=Y.map(y=>{ const t=torsoAt(y), sk=skinY(y,SK_TORSO); if(y<0){ t.rx*=0.93; t.rz*=0.94; }
     const cp=lo?0:sstp(0.22,0.32,y)*(1-sstp(0.44,0.50,y)), cu=lo?0:sstp(0.42,0.47,y)*(1-sstp(0.50,0.54,y));
-    return ring([t.cx,y,0],t.rx,t.rz,{bones:sk,fold:lo?0:(y<0.02?0.040:y<0.15?0.030:y<0.35?0.014:0.005),dy:y<0.02?(a=>-0.040*Math.max(0,-Math.cos(a))+0.010*Math.sin(3*a+0.9)):null,   /* (number 30: the hem hangs loose over the trousers, longer behind, never a clean cut) */
+    return ring([t.cx,y,0],t.rx,t.rz,{bones:sk,fold:lo?0:(y<0.02?0.040:y<0.15?0.030:y<0.35?0.014:0.005),dy:y<0.02?(a=>-0.018*Math.max(0,-Math.cos(a))+0.010*Math.sin(3*a+0.9)):null,   /* (number 30: the hem hangs loose over the trousers, longer behind, never a clean cut; the faces package: 2 cm shorter behind, the trousers' waistband, yoke and patch show over the seat) */
       flap:a=>(y<0.02?1.15:y<0.12?0.65:y<0.30?0.18:0)*(1+0.55*Math.max(0,-Math.cos(a))),mud:a=>Math.max(0,Math.cos(a))*0.42*(1-sstp(0.08,0.5,y)),
       k:(cp>0||cu>0)?(a=>1+0.045*cp*Math.pow(Math.max(0,Math.cos(a)),2)+0.05*cu*Math.pow(Math.abs(Math.sin(a)),4)):null,   /* the chest protector's plate and shoulder cups under the jersey */
       /* the jersey in the team colour; the side panels under the arms, a band across the chest and the shoulder yoke in the accent colour */
@@ -135,15 +136,15 @@ function addNeck(g,seg,lo){
   /* number 30: the jersey runs up to a thin collar (painted as jersey), then a hand's width of dark neck under the helmet; it was a black brace as wide as the shoulders: the helmet seemed to float over a bib */
   const nb=[[0.500,0.006,0.106,0.176],[0.548,0.007,0.074,0.102],[0.594,0.011,0.066,0.072]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.CHEST,BN.NECK,sstp(0.48,0.66,t[0])],col:K1,slot:1}));
   g.part=PART.JERSEY; loft(g,lo?nb.slice(1):nb,seg,"");
-  const nk=[[0.586,0.011,0.064,0.066],[0.636,0.014,0.062,0.063]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.NECK,BN.HEAD,sstp(0.54,0.64,t[0])],col:[0.020,0.021,0.026],slot:2}));   /* (number 30f: a dark neck brace and collar roll under the helmet, no bare tan stalk) */
+  const nk=[[0.586,0.011,0.062,0.0625],[0.636,0.014,0.060,0.061]].map(t=>ring([t[1],t[0],0],t[2],t[3],{bones:[BN.NECK,BN.HEAD,sstp(0.54,0.64,t[0])],col:[0.020,0.021,0.026],slot:2}));   /* (number 30f: a dark neck brace and collar roll under the helmet, no bare tan stalk) */
   g.part=PART.GEAR; loft(g,nk,lo?7:Math.max(7,seg-2),"");
 }
 function addArm(g,sd,seg,lo){
   const z=0.215*sd, UA=sd<0?BN.UAL:BN.UAR, FA=sd<0?BN.FAL:BN.FAR, HA=sd<0?BN.HAL:BN.HAR;
   /* the sleeve: shoulder cap, upper arm, elbow, forearm, cuff (the accent colour); the elbow gets a bulge so the bend doesn't pinch */
-  const S=[[0.575,0.012,0.012,[BN.CHEST,UA,0.4],0],[0.566,0.036,0.036,[BN.CHEST,UA,0.46],0],[0.549,0.054,0.053,[BN.CHEST,UA,0.52],0],[0.520,0.064,0.062,[BN.CHEST,UA,0.6],0.003],[0.470,0.070,0.068,[BN.CHEST,UA,0.72],0.008],[0.400,0.069,0.067,[UA,UA,0],0.028],[0.300,0.064,0.061,[UA,UA,0],0.042],[0.235,0.056,0.054,[UA,FA,0.18],0.036],
+  const S=[[0.548,0.022,0.020,[BN.CHEST,UA,0.30],0],[0.541,0.044,0.040,[BN.CHEST,UA,0.36],0],[0.528,0.058,0.054,[BN.CHEST,UA,0.46],0],[0.505,0.063,0.059,[BN.CHEST,UA,0.58],0.003],[0.470,0.064,0.061,[BN.CHEST,UA,0.72],0.008],[0.400,0.062,0.060,[UA,UA,0],0.028],[0.300,0.058,0.056,[UA,UA,0],0.042],[0.235,0.053,0.051,[UA,FA,0.18],0.036],   /* (the faces package: the cap is a shoulder pad lying on the shoulder's slope, 3 cm proud of it, it was a ball standing on top; the upper arm 12 cm across, it was 14) */
     [0.200,0.060,0.057,[UA,FA,0.5],0.026],[0.165,0.063,0.059,[UA,FA,0.82],0.038],[0.090,0.058,0.054,[FA,FA,0],0.046],[0.010,0.048,0.046,[FA,FA,0],0.036],[-0.030,0.043,0.042,[FA,HA,0.12],0.026],[-0.050,0.036,0.037,[FA,HA,0.3],0]];   /* (number 30f: the forearm tapers to a wrist: it was a balloon) */   /* (number 30e: a round shoulder that flows into the upper arm, the sleeve one size looser) */
-  const rows=thin(S,lo).map(t=>{ const y=t[0], rs=y>0.23?0.89:(y>0.5?0.92:1), ep=lo?0:(1-Math.min(1,Math.abs(y-0.200)/0.05)); return ring([0,y-0.036*sstp(0.50,0.575,y),z-sd*0.042*sstp(0.48,0.56,y)],t[1]*rs,t[2]*rs,{bones:t[3],fold:lo?0:t[4]*(y>0.08&&y<0.32?1.6:1.15),flap:y<-0.02?0.1:y<0.15?0.65:y<0.42?0.35:0,mud:y<0.1?0.35:0,slot:(y>0.29&&y<0.40)?3:y<0.03?1:0,col:lo?K1:(a=>{ const k=sleeveAO(a,y,sd); return [k,k,k]; }),
+  const rows=thin(S,lo).map(t=>{ const y=t[0], rs=y>0.23?0.89:(y>0.5?0.92:1), ep=lo?0:(1-Math.min(1,Math.abs(y-0.200)/0.05)); return ring([0,y-0.020*sstp(0.49,0.55,y),z-sd*0.030*sstp(0.47,0.55,y)],t[1]*rs,t[2]*rs,{bones:t[3],fold:lo?0:t[4]*(y>0.08&&y<0.32?1.6:1.15),flap:y<-0.02?0.1:y<0.15?0.65:y<0.42?0.35:0,mud:y<0.1?0.35:0,slot:(y>0.29&&y<0.40)?3:y<0.03?1:0,col:lo?K1:(a=>{ const k=sleeveAO(a,y,sd); return [k,k,k]; }),
     k:ep>0?(a=>1+0.20*ep*Math.pow(Math.max(0,-Math.cos(a)),3)):null}); });   /* (milestone 2: an elbow guard under the sleeve, a bulge at the back of the elbow) */
   g.part=PART.SLEEVE; loft(g,rows,seg,"tb");
   /* the glove (milestone 2: it was a mitten 12 cm across): the near rider's hand WRAPS THE GRIP. In the hand bone's rest frame the grip is a bar along z through
@@ -193,15 +194,15 @@ function addLeg(g,sd,seg,lo){
   g.part=PART.BOOT; loft(g,br,seg,"b");
   /* the foot: a loft along +x from the heel (rings stand in the y-z plane, the toe box and the dark sole) */
   const F=[[-0.086,-0.950,0.042,0.047],[-0.048,-0.942,0.050,0.058],[0.030,-0.953,0.043,0.061],[0.120,-0.962,0.035,0.063],[0.186,-0.967,0.029,0.058],[0.222,-0.972,0.018,0.040]];
-  const fr=thin(F,lo).map(t=>ring([t[0],t[1],z],t[2],t[3],{u:Y,v:Z,bones:[FT,FT,0],mud:0.9,n:2.4,col:a=>Math.cos(a)<-0.5?COL.sole:(t[0]>0.12&&Math.cos(a)>0.55?COL.mid:COL.boot),slot:2}));
+  const fr=thin(F,lo).map(t=>ring([t[0],t[1],z],t[2],t[3],{u:Y,v:Z,bones:[FT,FT,0],mud:0.9,n:2.4,col:a=>Math.cos(a)<-0.36?COL.sole:(t[0]>0.12&&Math.cos(a)>0.55?COL.mid:COL.boot),slot:2}));   /* (the sole: 3 cm of it, dark) */
   g.part=PART.BOOT; loft(g,fr,lo?8:Math.max(8,seg),"tb");
   if(!lo){ /* three slim grey straps on the outer side only, each with a buckle (number 30: four black ones right round the front read as the rungs of a ladder) */
     const so=sd;   /* the outer side */
-    [-0.640,-0.722,-0.806].forEach((y,i)=>{ const rr=B.find(b=>b[0]<=y)||B[B.length-1], rx=rr[2]+0.0045, rz=rr[3]+0.0045, cx=rr[1];
+    [-0.668,-0.786].forEach((y,i)=>{   /* (the faces package: two straps with light buckles, as the brief has the boots; the third paid for the face) */ const rr=B.find(b=>b[0]<=y)||B[B.length-1], rx=rr[2]+0.0045, rz=rr[3]+0.0045, cx=rr[1];
       const row=dy=>{ const pts=[]; for(let k=0;k<=4;k++){ const a=0.62+1.55*k/4; pts.push([cx+rx*Math.cos(a)*(1+0.07*Math.pow(Math.max(0,Math.cos(a)),4)),y+dy+0.012*(k/4-0.5),z+so*rz*Math.sin(a)]); } return pts; };
-      g.part=PART.GEAR; band(g,row(-0.0042),row(0.0042),false,COL.belt,2,[SH,SH,1,0],(m,n)=>n[0]*(m[0]-cx)+n[2]*(m[2]-z)>0);
+      g.part=PART.GEAR; band(g,row(-0.0048),row(0.0048),false,COL.mid,2,[SH,SH,1,0],(m,n)=>n[0]*(m[0]-cx)+n[2]*(m[2]-z)>0);
       const a=1.18, bx=cx+(rx+0.005)*Math.cos(a), bz=z+so*(rz+0.005)*Math.sin(a), ux=Math.cos(a), uz=so*Math.sin(a);
-      const bk=[-1,1].map(q=>ring([bx-uz*0.013*q,y,bz+ux*0.013*q],0.005,0.0105,{u:[ux,0,uz],v:Y,n:3,bones:[SH,SH,0],col:COL.metal,slot:2}));
+      const bk=[-1,1].map(q=>ring([bx-uz*0.014*q,y,bz+ux*0.014*q],0.0055,0.0115,{u:[ux,0,uz],v:Y,n:3,bones:[SH,SH,0],col:COL.buckle,slot:2}));
       loft(g,bk,5,"tb"); }); }
 }
 /* ---------------- milestone 2: THE HELMET, a real motocross shell (it was a ball with a flat 'duck bill' on top and a robot neck under it) ----------------
@@ -233,7 +234,7 @@ function band(g,A,B,closed,col,slot,sk,want){
     if(want([mx,my,mz],[nx,ny,nz])) g.I.push(a,b,c,b,d,c); else g.I.push(a,c,b,b,c,d); }
 }
 function addHelmet(g,hi){
-  const H=BN.HEAD, sk=[H,H,1,0], nlon=hi?(LITE?24:30):12, nlat=hi?(LITE?9:15):6, th0=-1.0, th1=Math.PI/2;
+  const H=BN.HEAD, sk=[H,H,1,0], nlon=hi?(LITE?24:30):12, nlat=hi?(LITE?8:14):6, th0=-1.0, th1=Math.PI/2;   /* (the faces package: one row of latitude fewer pays for the visor's 24-cornered edge) */
   /* the shell */
   const base=g.n; g.part=PART.SHELL;
   for(let j=0;j<=nlat;j++){ const th=th0+(th1-th0)*j/nlat;
@@ -255,14 +256,14 @@ function addHelmet(g,hi){
     for(let k=0;k<nlon;k++) g.I.push(ph0+k,ph0+(k+1)%nlon,ci); { const n0=g.I.length-nlon*3, P=g.P, a=g.I[n0]*3, b=g.I[n0+1]*3, cc=g.I[n0+2]*3; const ny=(P[b+2]-P[a+2])*(P[cc]-P[a])-(P[b]-P[a])*(P[cc+2]-P[a+2]); if(ny>0) for(let t=n0;t<g.I.length;t+=3){ const s2=g.I[t+1]; g.I[t+1]=g.I[t+2]; g.I[t+2]=s2; } } }
   /* the chin bar: rings round a horizontal arc that wraps the face, juts forward into a beak; a dark vent at its front */
   { const OP=OLD.cur().open;   /* (the old seasons: an open-face helmet: a thin mouth guard bar in place of the chin bar) */
-    g.part=hi?PART.CHIN:PART.SHELL; const nr=hi?(LITE?11:15):8, seg=hi?(LITE?8:10):7, rows=[], spine=f=>{ const cf=Math.cos(f), beak=Math.pow(Math.max(0,cf),6), Rx=0.150+0.042*beak; return [0.028+Rx*cf,0.652+0.024*(1-cf)-0.012*beak,0.114*Math.sin(f),beak]; };
+    g.part=hi?PART.CHIN:PART.SHELL; const nr=hi?(LITE?11:15):8, seg=hi?(LITE?7:10):7, rows=[], spine=f=>{ const cf=Math.cos(f), beak=Math.pow(Math.max(0,cf),6), Rx=0.150+0.042*beak; return [0.028+Rx*cf,0.626+0.030*(1-cf)-0.008*beak,0.114*Math.sin(f),beak]; };   /* (the faces package: 2.5 cm lower and slimmer: its top edge is at the mouth's line, the face shows above it) */
     for(let j=0;j<nr;j++){ const f=OP?-1.05+2.10*j/(nr-1):-1.70+3.40*j/(nr-1), P0=spine(f), Pa=spine(f-0.01), Pb=spine(f+0.01);
       let nx=Pb[2]-Pa[2], nz=-(Pb[0]-Pa[0]); const nl=Math.hypot(nx,nz)||1; nx/=nl; nz/=nl; if(nx*(P0[0]-0.028)+nz*P0[2]<0){ nx=-nx; nz=-nz; }
       const vent=!OP&&Math.abs(f)<0.22;   /* (a narrow vent: a wide black one read as a robot's mouth) */
-      rows.push(ring([P0[0],P0[1]+(OP?0.012:0),P0[2]],OP?0.009:0.020,OP?0.014:0.037+0.010*P0[3],{u:[nx,0,nz],v:Y,n:2.6,bones:[H,H,0],col:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?COL.mid:K1,slot:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?2:0,mud:0.45})); }
+      rows.push(ring([P0[0],P0[1]+(OP?0.038:0),P0[2]],OP?0.009:0.020,OP?0.014:0.032+0.006*P0[3],{u:[nx,0,nz],v:Y,n:2.6,bones:[H,H,0],col:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?COL.mid:K1,slot:a=>(vent&&Math.cos(a)>0.5&&Math.abs(Math.sin(a))<0.45)?2:0,mud:0.45})); }
     loft(g,rows,seg,"tb"); }
   /* the visor: grows out of the brow (on the shell) and runs back along the temples; a top sheet (team colour), a dark underside, a rim */
-  { g.part=PART.TRIM; const nu=hi?(LITE?3:6):2, nv=hi?(LITE?12:12):6, W=nv+1, p0=g.n;
+  { g.part=PART.TRIM; const nu=hi?(LITE?2:3):2, nv=hi?24:6, W=nv+1, p0=g.n;   /* (the faces package: the visor's edge has 24 corners; it was a polygon of 12 in every close-up) */
     for(let side=0;side<2;side++){ const off=side?0.0072:-0.0072;
       for(let i=0;i<=nu;i++){ const u=i/nu; for(let j=0;j<=nv;j++){ const v=-1+2*j/nv, ph=v*1.10, th=0.40, dx=Math.cos(th)*Math.cos(ph), dy=Math.sin(th), dz=Math.cos(th)*Math.sin(ph);
         shellPt(dx,dy,dz,SP); const ax=SP[0]+0.004*dx, ay=SP[1]+0.004*dy, az=SP[2]+0.004*dz;
@@ -291,18 +292,21 @@ function addHelmet(g,hi){
         if(uy*vz-uz*vy>0) g.I.push(a,b,ci); else g.I.push(a,ci,b); } }
     /* the strap: a band 4 cm wide round the back of the shell at the goggles' height, 3.5 mm proud of it */
     g.part=PART.STRAP;
-    const M2=LITE?20:30, row=yy=>{ const pts=[]; for(let k=0;k<=M2;k++){ const ph=0.62+(Math.PI*2-1.24)*k/M2; let th=Math.asin(Math.max(-0.9,Math.min(0.9,(yy-HC[1])/0.145)));
+    const M2=LITE?16:30, row=yy=>{ const pts=[]; for(let k=0;k<=M2;k++){ const ph=0.62+(Math.PI*2-1.24)*k/M2; let th=Math.asin(Math.max(-0.9,Math.min(0.9,(yy-HC[1])/0.145)));
         for(let it=0;it<4;it++){ shellPt(Math.cos(th)*Math.cos(ph),Math.sin(th),Math.cos(th)*Math.sin(ph),SP); th+=(yy-SP[1])/0.145; }
         const dx=SP[0]-HC[0], dy=SP[1]-HC[1], dz=SP[2]-HC[2], l=Math.hypot(dx,dy,dz)||1; pts.push([SP[0]+dx/l*0.0035,SP[1]+dy/l*0.0035,SP[2]+dz/l*0.0035]); } return pts; };
     band(g,row(gy-0.019),row(gy+0.021),false,K1,1,sk,(m,n)=>n[0]*(m[0]-HC[0])+n[1]*(m[1]-HC[1])+n[2]*m[2]>0); }
 }
 function addFace(g){
-  /* number 30e / 30h: a FACE in the helmet's shade (finished brightness 0.10 .. 0.18): throat, chin, a line for the mouth, the lip, a nose that stands out with its own shadow under it, cheeks that darken to the sides, the dark under the goggle frame; painted from its vertex colours (PART.GEAR) */
-  { g.part=PART.GEAR; const wr=a=>{ a=a%6.2832; return a>3.1416?a-6.2832:a; }, nose=a=>Math.exp(-Math.pow(wr(a),2)/0.05);
-    /* y, forward radius, side radius, brightness of the skin, nose bump */
-    const R=[[0.614,0.050,0.058,0.090,0],[0.636,0.070,0.074,0.150,0],[0.652,0.066,0.072,0.050,0],[0.668,0.080,0.080,0.185,0.012],[0.688,0.086,0.084,0.230,0.046],[0.704,0.084,0.084,0.150,0.036],[0.720,0.078,0.082,0.060,0]];
-    const fr=R.map((t,fi)=>ring([0.082,t[0],0],t[1],t[2],{bones:[BN.HEAD,BN.HEAD,0],slot:2,
-      col:a=>{ const ca=Math.cos(a), sd=0.62+0.38*ca*ca; let k=t[3]*sd; if(fi===3) k*=1-0.55*nose(a); if(fi===4) k*=1+0.30*nose(a)*Math.max(0,ca); if(fi===5) k*=1-0.35*nose(a); const q=0.94+0.12*Math.sin(a*3+fi*1.7); return [SKIN[0]*k*q,SKIN[1]*k*q*0.96,SKIN[2]*k*q*0.94]; },
+  /* number 30e / 30h, the faces package: a FACE in the helmet's shade: ten rings from the chin to the goggle frame, the nose a real bump of them, the cheek pads dark at both sides (PART.GEAR, vertex
+     colours); its mouth's line, the shadow under the nose, the nostrils, the nose's tip and bridge, the cheeks are painted sharp in the shader (r3d-rider-apparel.js), which also keeps most of the direct
+     light off it. The chin bar sits low enough that nose, cheeks and the mouth's line show between it and the goggles */
+  { g.part=PART.GEAR; const wr=a=>{ a=a%6.2832; return a>3.1416?a-6.2832:(a<-3.1416?a+6.2832:a); }, nose=a=>Math.exp(-Math.pow(wr(a),2)/0.05);
+    /* y, forward radius, side radius, the skin's brightness, the nose's bump (m) */
+    const R=[[0.628,0.066,0.063,0.24,0,0],[0.646,0.074,0.068,0.32,0,0],[0.657,0.074,0.069,0.34,0,0],[0.664,0.072,0.069,0.33,0,0],[0.672,0.077,0.071,0.36,0.006,0],[0.682,0.078,0.073,0.36,0.014,0],[0.692,0.078,0.075,0.38,0.024,0],[0.704,0.077,0.076,0.36,0.014,0],[0.714,0.074,0.076,0.24,0.006,0],[0.722,0.070,0.074,0.10,0,0]];
+    const fr=R.map((t,fi)=>ring([0.080,t[0],0],t[1],t[2],{bones:[BN.HEAD,BN.HEAD,0],slot:2,
+      col:a=>{ const ca=Math.cos(a), w=Math.abs(wr(a)), k=t[3]*(0.70+0.30*ca*ca), q=0.96+0.08*Math.sin(a*3+fi*1.7), pad=sstp(0.70,0.92,w);   /* (the features are painted in the shader, r3d-rider-apparel.js; the cheek pads close the face in at both sides: dark foam) */
+        return [mix1(SKIN[0]*k*q,0.020,pad),mix1(SKIN[1]*k*q*0.96,0.021,pad),mix1(SKIN[2]*k*q*0.94,0.024,pad)]; },
       k:t[4]>0?(a=>1+t[4]/t[1]*nose(a)*(wr(a)>-1.2&&wr(a)<1.2?1:0)):null}));
     loft(g,fr,LITE?8:12,"tb"); }
 }

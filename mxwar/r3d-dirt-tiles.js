@@ -69,10 +69,11 @@ function looseBuild(kind,W){
       else { x=rnd()*L; y=rnd()*L; tn=0.92+0.2*rnd(); }
       clod(h,tone,W,m,m,x,y,r,rnd,tn); } };
   /* a fist-sized clod here and there (a hand's width, rounded, its own tone, a few crumbs fallen round it) */
-  for(let q=0;q<P.fist;q++){ const x=rnd()*L, y=rnd()*L, r=(0.030+0.024*rnd()*rnd())*S; lump(h,tone,W,m,x,y,r,rnd,0.82+0.2*rnd());
+  for(let q=0;q<P.fist;q++){ const x=rnd()*L, y=rnd()*L, r=(0.020+0.010*rnd()*rnd())*Math.min(S,1.1); lump(h,tone,W,m,x,y,r,rnd,0.82+0.2*rnd());
     for(let k=0;k<9;k++){ const a=rnd()*6.283, d=r*(1.0+0.9*rnd()); clod(h,tone,W,m,m,wrap1(x+Math.cos(a)*d),wrap1(y+Math.sin(a)*d),0.004+0.009*rnd(),rnd,0.78+0.2*rnd()); } }
-  /* the lumps and clods a boot-print wide, 8 - 30 cm: what is still seen from 10 m, after the mip chain has taken the crumbs: rounded, dark in the gaps, their own tone */
-  for(let q=0;q<P.big;q++){ const x=rnd()*L, y=rnd()*L, r=(0.05+0.09*Math.pow(rnd(),1.6))*S*P.bs; lump(h,tone,W,m,x,y,r,rnd,0.80+0.28*rnd()); }
+  /* the lumps: 3 - 6 cm at most (difference 14 e: the old ones of 10 - 28 cm were potatoes, and side by side at a track's edge a reptile's skin), in uneven groups round the clusters, a few on their own */
+  for(let q=0;q<P.big*5;q++){ const r=(0.016+0.014*Math.pow(rnd(),1.3))*P.bs; let x,y; if(rnd()<0.80){ const c=(rnd()*NC)|0, a=rnd()*6.283, d=cr[c]*Math.sqrt(-Math.log(1-rnd()*0.97))*0.7; x=wrap1(cx[c]+Math.cos(a)*d); y=wrap1(cy[c]+Math.sin(a)*d); } else { x=rnd()*L; y=rnd()*L; }
+    lump(h,tone,W,m,x,y,r,rnd,0.80+0.28*rnd()); }
   /* the crumbs lie ON the lumps too (thrown last: they sit on whatever is below): no smooth pebbles */
   throwN(P.lump,0.0135,0.026,0.6); throwN(P.cr,0.0062,0.0135,0.55); throwN(P.dust,0.0030,0.0062,0.5);
   /* the grain between the crumbs: a texel-sized noise, so that nothing is a smooth cushion */
@@ -98,8 +99,12 @@ function packedBuild(kind,W){
   for(let t=0;t<P.g;t++){ const c0=rnd()*L, a1=0.04+0.30*rnd()*rnd(), a2=0.10*rnd(), p1=rnd()*TAU, p2=rnd()*TAU, w=0.035+0.060*rnd()*rnd()+0.012, dep=P.gd*(0.5+0.8*rnd()), fp=rnd()*TAU, fr=1+(rnd()*2|0), dk=P.pol-0.06*rnd(), tilt=(rnd()-0.5)*0.5;
     for(let i=0;i<W;i++){ const s=i*m, A=TAU*s/L, fade=0.35+0.65*(0.5+0.5*Math.sin(fr*A+fp)), c=c0+tilt*Math.sin(A+p1)*0+a1*Math.sin(A+p1)+a2*Math.sin(2*A+p2), W2=w*2.2, j0=Math.floor((c-W2)/m), j1=Math.ceil((c+W2)/m);
       for(let j=j0;j<=j1;j++){ const x=(j*m-c)/w, ax=Math.abs(x), k=ix(j)*W+i; if(ax<1){ const pr=(1-ax*ax)*fade; h[k]-=dep*pr*(0.75+0.25*(h[k]>-1?1:0)); tone[k]*=1-(1-dk)*pr; } else if(ax<2.2){ const e=Math.exp(-(ax-1)*(ax-1)*3)*fade; h[k]+=dep*0.30*e; tone[k]*=1+0.10*e; } } } }
-  /* tyre prints with their knob rows: a stamp along a short stretch, at a slight angle; the next one erases half of it */
-  for(let t=0;t<P.prints;t++){ const len=0.5+1.9*rnd(), x0=rnd()*L, y0=rnd()*L, ang=(rnd()-0.5)*0.34, ca=Math.cos(ang), sa=Math.sin(ang), w=0.032+0.012*rnd(), dep=P.pd*(0.6+0.7*rnd()), pitch=0.030+0.008*rnd(), ch=(rnd()<0.5?1:-1)*(0.5+0.4*rnd()), ph=rnd();
+  /* tyre tracks (difference 14 f): a line 12 cm wide without a gap, the whole way along (the tile wraps); six to a tile, swinging 0.2 - 0.9 m across and crossing, fading to a sixth and back (ten straight ones side by side were rails); the knobs only a faint ripple in it, not a doormat */
+  for(let t=0;t<Math.round(P.prints/15);t++){ const c0=rnd()*L, a1=0.12+0.33*rnd(), a2=0.04+0.10*rnd(), p1=rnd()*TAU, p2=rnd()*TAU, w=0.060, dep=P.pd*(0.5+0.5*rnd()), fp=rnd()*TAU, fr=1+(rnd()*3|0), pitch=0.034;
+    for(let i=0;i<W;i++){ const s=i*m, A=TAU*s/L, ef=0.15+0.85*Math.max(0,Math.min(1,Math.sin(fr*A+fp)*0.6+0.5)), c=c0+a1*Math.sin(A+p1)+a2*Math.sin(2*A+p2), j0=Math.floor((c-w*1.3)/m), j1=Math.ceil((c+w*1.3)/m);
+      for(let j=j0;j<=j1;j++){ const x=(j*m-c)/w, ax=Math.abs(x), k=ix(j)*W+i; if(ax<1){ const lug=0.5+0.5*Math.sin(TAU*(s/pitch+ax*0.6)); h[k]-=dep*(0.80+0.20*lug)*ef*(1-ax*ax*ax); tone[k]*=1-0.08*ef; } else if(ax<1.3){ h[k]+=dep*0.25*ef; } } } }
+  /* (the old stamps, 0.5 - 2.4 m with their knob rows, read as doormats: none any more) */
+  for(let t=0;t<0;t++){ const len=0.5+1.9*rnd(), x0=rnd()*L, y0=rnd()*L, ang=(rnd()-0.5)*0.34, ca=Math.cos(ang), sa=Math.sin(ang), w=0.032+0.012*rnd(), dep=P.pd*(0.6+0.7*rnd()), pitch=0.030+0.008*rnd(), ch=(rnd()<0.5?1:-1)*(0.5+0.4*rnd()), ph=rnd();
     for(let a=0;a<len;a+=m*0.7) for(let b=-w*1.15;b<=w*1.15;b+=m*0.7){ const ef=Math.min(1,a/0.15,(len-a)/0.15)*(0.7+0.3*Math.sin(a*3.1+t)), x=x0+a*ca-b*sa, y=y0+a*sa+b*ca, i=ix(Math.round(x/m)), j=ix(Math.round(y/m)), k=j*W+i, ab=Math.abs(b)/w;
       if(ab<1){ const q=((a+ch*Math.abs(b))/pitch+ph)%1, lug=Math.min(1,Math.max(0,Math.min(q/0.18,(0.62-q)/0.14,1))); h[k]-=dep*(0.35+0.65*lug)*ef*(1-ab*ab*ab); tone[k]*=1-0.10*lug*ef; } else if(ab<1.15){ h[k]+=dep*0.25*ef; } } }
   return bake2(h,tone,W,m,m,1.0,10,Math.max(2,Math.round(W/70)),6,Math.max(4,Math.round(W/28))); }
