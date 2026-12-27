@@ -1324,13 +1324,13 @@ function rpCss(){
   /* (brief 113, the CEO 2026-12-24: "don't have the words instant replay in the center of the screen because you can't see what's going on. Maybe have it up top or out of the way": one small word at the very top edge, in the place of the race clock while it plays; nothing else over the picture) */
   st.textContent=".mx-rp{position:absolute;top:.35rem;left:50%;z-index:8;pointer-events:none;opacity:0;transform:translateX(-50%);transition:opacity .22s ease}"+
     ".mx-rp.is-on{opacity:1}.is-rpon #lapChip,.is-rpon #yelChip{visibility:hidden}"+
-    ".mx-rp__b{font:800 .7rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.3rem .6rem;border-radius:.25rem;display:flex;align-items:center;gap:.4rem}"+
+    ".mx-rp__b{font:800 .75rem/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,0,24,.88);padding:.3rem .6rem;border-radius:.25rem;display:flex;align-items:center;gap:.4rem}"+
     ".mx-rp__b i{display:inline-block;width:0;height:0;border-style:solid;border-width:.36em 0 .36em .55em;border-color:transparent transparent transparent #fff;transform:scaleX(-1)}"+
     ".mx-rp__l{font:700 .78rem/1 system-ui,'Segoe UI',sans-serif;color:#fff;background:rgba(8,10,14,.84);padding:.32rem .55rem;border-radius:3px;display:flex;gap:.4rem;align-items:center;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}"+
     ".mx-rp__l b{color:#ff3b3b;letter-spacing:.08em}"+
     ".mx-rp__d{width:.5rem;height:.5rem;border-radius:50%;background:#ff2a2a;flex:none;animation:mxRpBl 1s steps(2,start) infinite}"+
     ".mx-rp__s{font:600 .7rem/1 system-ui,sans-serif;color:rgba(255,255,255,.82);background:rgba(8,10,14,.6);padding:.25rem .5rem;border-radius:3px}"+
-    ".mx-rp.is-tv{top:.9rem}.mx-rp.is-tv .mx-rp__b{font-size:.95rem;padding:.35rem .7rem}"+
+    ".mx-rp.is-tv{top:.9rem}.mx-rp.is-tv .mx-rp__b{font-size:1.25rem;padding:.3rem .8rem}"+
     "@keyframes mxRpBl{to{visibility:hidden}}@media (prefers-reduced-motion:reduce){.mx-rp{transition:none}.mx-rp__d{animation:none}}";
   document.head.appendChild(st);
 }
