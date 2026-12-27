@@ -205,7 +205,11 @@ export function createRiders(list,opts){
   });
   Object.values(M).forEach(m=>{ if(m.instanceColor) m.instanceColor.needsUpdate=true; });
   /* blob shadows: one quad under each bike and one under each rider (for crashes); a soft dark ellipse */
-  const sc=canvas(64,64), sx=sc.getContext("2d"), sg=sx.createRadialGradient(32,32,2,32,32,32); sg.addColorStop(0,"rgba(0,0,0,.74)"); sg.addColorStop(0.45,"rgba(0,0,0,.46)"); sg.addColorStop(0.8,"rgba(0,0,0,.16)"); sg.addColorStop(1,"rgba(0,0,0,0)"); sx.fillStyle=sg; sx.fillRect(0,0,64,64);
+  const sc=canvas(128,64), sx=sc.getContext("2d");
+  /* a contact shadow that reads as a bike, not a blob: a soft wide halo, a narrow dark strip under the frame, and two tight dark patches where the tyres touch */
+  { const sg=sx.createRadialGradient(64,32,2,64,32,32); sg.addColorStop(0,"rgba(0,0,0,.34)"); sg.addColorStop(0.55,"rgba(0,0,0,.20)"); sg.addColorStop(1,"rgba(0,0,0,0)"); sx.save(); sx.scale(2,1); sx.translate(-32,0); sx.fillStyle=sg; sx.fillRect(0,0,64,64); sx.restore();
+    const spot=(cx,cy,rx,ry,a)=>{ sx.save(); sx.translate(cx,cy); sx.scale(rx/ry,1); const g=sx.createRadialGradient(0,0,0,0,0,ry); g.addColorStop(0,"rgba(0,0,0,"+a+")"); g.addColorStop(0.5,"rgba(0,0,0,"+(a*0.55)+")"); g.addColorStop(1,"rgba(0,0,0,0)"); sx.fillStyle=g; sx.fillRect(-ry*3,-ry,ry*6,ry*2); sx.restore(); };
+    spot(64,32,38,9,0.50); spot(20,32,11,11,0.78); spot(108,32,11,11,0.78); spot(64,32,20,5,0.30); }
   const st=new THREE.CanvasTexture(sc);
   const shGeo=new THREE.PlaneGeometry(1,1); shGeo.rotateX(-Math.PI/2);
   const shMat=new THREE.MeshBasicMaterial({map:st,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});

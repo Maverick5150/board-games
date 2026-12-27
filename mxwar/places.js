@@ -79,7 +79,6 @@ unadilla:[
     "C||Unadilla is an Iroquois name. It means the place of meeting.",
     "A||The name is Iroquois. Unadilla: the place of meeting."]},
   {id:"un_cavity",y:0,L:[
-    "C||Gravity Cavity has been part of this track from the beginning.",
     "A||Everybody who comes here knows Gravity Cavity: down one side of the hole, straight up the other."]}],
 /* ---- Southwick, Massachusetts ---- */
 southwick:[
@@ -87,8 +86,6 @@ southwick:[
   {id:"sw_sand",y:1976,open:1,L:[
     "A||Southwick is the only sand track on the circuit. The ruts get deeper every moto.",
     "C||It is the only sand track in the series, and by the last moto it is all ruts and whoops."]},
-  {id:"sw_first",y:1976,open:1,n:{who:"Pierre Karsmakers"},L:[
-    "C||The first national here was in 1976. Pierre Karsmakers won it, his last win in America."]},
   {id:"sw_legion",y:0,open:1,s:{post:["338","three thirty-eight"]},L:[
     "C||American Legion Post {post} is right next door. Its members cut this track out of the woods.",
     "A||The members of the Legion post next door, number {post}, cleared these woods and built this track."]},
@@ -144,9 +141,6 @@ washougal:[
 /* ---- Spring Creek, Millville, Minnesota ---- */
 springcreek:[
   /* number 29 */
-  {id:"sc_monster",y:1995,u:2010,open:1,L:[
-    "C||That is the Whoop Monster, in tattered camouflage, standing at the whoops. He hands toy bikes to the kids.",
-    "A||The Whoop Monster stands right in the whoops, and he gives out toy bikes and stuffed animals."]},
   {id:"sc_climb",y:1976,open:1,L:[
     "C||This place started with a hill climb in 1967. The motocross track came in 1976.",
     "A||It was a hill climb first, in 1967. They built the motocross track in 1976."]},
@@ -164,9 +158,6 @@ springcreek:[
 thunder:[
   {id:"tv_first",y:2005,open:1,n:{who:"Ricky Carmichael"},L:[
     "C||The first national here was in 2005, and {who} won it."]},
-  {id:"tv_night",y:2008,open:1,L:[
-    "C||In 2008 they ran this national at night, under the lights. That had never been done before.",
-    "A||The first outdoor national ever run at night was right here, in 2008."]},
   {id:"tv_fuel",y:2008,L:[
     "C||In the first years here it was so hot and so high up that the fuel boiled in the bikes.",
     "A||The heat and the altitude used to make the fuel boil here. That's how hard this place was on a bike."]},
@@ -184,16 +175,12 @@ hangtown:[
     "C||This race moved to Prairie City in 1979, and it has stayed here ever since."]},
   {id:"ht_club",y:0,open:1,L:[
     "C||A motorcycle club puts this race on: the Dirt Diggers North.",
-    "A||This one is run by a motorcycle club, the Dirt Diggers North. They're volunteers."]},
-  {id:"ht_wood",y:1978,L:[
-    "C||In the seventies people called this race the Woodstock of motocross."]},
-  {id:"ht_old",y:2010,open:1,L:[
-    "C||There is no older race in this series than Hangtown."]}],
+    "A||This one is run by a motorcycle club, the Dirt Diggers North. They're volunteers."]}],
 /* ---- Ironman, Crawfordsville, Indiana ---- */
 ironman:[
   {id:"im_first",y:2014,open:1,n:{who:"Ken Roczen"},L:[
     "C||The first national here was in 2014, and {who} won it."]},
-  {id:"im_godzilla",y:2014,L:[
+  {id:"im_godzilla",y:2014,u:2024,L:[
     "C||The giant uphill jump at this track has a name: Godzilla.",
     "A||They call the big uphill jump here Godzilla. You know it when you see it."]},
   {id:"im_herlings",y:2017,n:{who:"Jeffrey Herlings"},L:[
@@ -234,11 +221,7 @@ pala:[
 daytona:[
   {id:"dy_week",y:1971,open:1,L:[
     "C||Racing here goes back to 1971. That is three years before there was a supercross championship.",
-    "A||Daytona is part of Bike Week, in March. The track is cut into the infield of the big speedway."]},
-  {id:"dy_rough",y:1985,L:[
-    "A||Daytona is rough and sandy. It has always been the roughest track of the year."]},
-  {id:"dy_start",y:1990,open:1,L:[
-    "C||They say supercross starts at Daytona. Most years the leader after this race has won the title."]}],
+    "A||Daytona is part of Bike Week, in March. The track is cut into the infield of the big speedway."]}],
 anaheim:[
   {id:"an_open",y:1999,open:1,L:[
     "C||Anaheim is where the year starts. No other stadium has hosted more openers.",
