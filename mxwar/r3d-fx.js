@@ -23,6 +23,7 @@
    FX.crashStart(f, gy, r), FX.crashStep(...), FX.stats(), FX.setBudget(0..1), FX.debug(x, z, r), FX.hash(), FX.dispose(), FX.part (the clods).
    The old module functions emit(P, ...) and stepParticles(P, dt) stay (r3d-riders.js re-exports them). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
+import {makeRain} from "./r3d-weather.js";
 const THREE=THREE_NS;
 import {canvas,clamp,sstep} from "./r3d-util.js";
 import {soilOf} from "./r3d-track.js";
@@ -335,7 +336,7 @@ export function createFx(opts){
   let sd=0x5EEDF00D|0; const rnd=()=>{ sd=(sd+0x6D2B79F5)|0; let t=Math.imul(sd^(sd>>>15),1|sd); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
   const gauss=()=>(rnd()+rnd()+rnd()+rnd()-2)*1.732;   /* about a unit normal (Irwin-Hall) */
   const logn=(med,s,a,b)=>clamp(med*Math.exp(s*gauss()),a,b);
-  const FX={group:grp,lo:lo,tier:T.n,budget:1,off:OFF,time:0}; GL.__mxfx=FX;   /* (tests: the live effects object) */
+  const FX={group:grp,lo:lo,tier:T.n,budget:1,off:OFF,time:0}; GL.__mxfx=FX; { const rn=makeRain(look,lo?"lo":"hi"); if(rn) grp.add(rn); }   /* (weather team: the rain, one draw call, r3d-weather.js) */   /* (tests: the live effects object) */
   const noop=()=>{};
   if(OFF){ FX.kickPuff=noop; FX.inputs=FX.rider=FX.step=FX.crashStart=FX.crashStep=FX.setBudget=FX.dispose=FX.focus=FX.debug=noop; FX.stats=()=>({tier:T.n,off:true}); FX.hash=()=>({off:true}); FX.emit=noop; FX.part={n:0,life:new Float32Array(0)}; return FX; }
 

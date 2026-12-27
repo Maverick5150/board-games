@@ -117,7 +117,7 @@ export function create(host,hooks){
   let safeFn=null, safeV=null, safeT=-1e9; const safeGet=()=>{ if(!safeFn) return null; const t=now(); if(t-safeT>150){ safeT=t; try{ safeV=safeFn(); }catch(e){ safeV=null; } } return safeV; };
   const VIEW={cam:cam,leaderIdx:leaderIdx,
     hurt:i=>{ const r=rs[i]; if(!r||!V.injOf) return false; const c=r.crash; if(c&&c.hq!==undefined) return c.hq; const q=V.injOf(r.seat), h=!!(q&&q.out&&q.sev>=3); if(c) c.hq=h; return h; },   /* number 9: a man the model has hurt in his fall: no replay of it, no close look at him later (the camera stays with the race) */
-    get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; },
+    get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; }, get scene(){ return scene; }, get renderer(){ return renderer; }, get list(){ return list; },   /* (the opening show before the gate: r3d-pyro.js, r3d-pregate.js) */
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
     /* (brief 84) is the leader, as he is drawn, on the race's real last lap? A timed race knows its number of laps only when its clock has run out (beat.js tm.Lf); lenLaps is the estimate it began with. null: not a race of the beat model */
     get finalLap(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4||!C) return null; if(tm.fmt&&tm.Lf==null) return false; const r=rs[leaderIdx()]; return !!r&&r.D>=MX.Course.lapStartD(C,tm.L); },
@@ -169,10 +169,26 @@ export function create(host,hooks){
     FGT.begin({a:a,b:b,st:o.st||0,bikes:bk,J0:J0,gate:g,place:place,rest:rest,seed:o.seed==null?0.37:o.seed,rollEnd:place==="pits"?0.34:0}); ra.fx=true; rb.fx=true; V.fightFx(1); return true; };
   /* the crowd and the noise of a fight (r3d-crowd.js: the people nearest get up; mxsound.js: the bed of the crowd stays up and swells) */
   V.fightFx=function(on){ const m=on&&FGT.mid(), cf=world&&world.ctx&&world.ctx.fight; if(cf){ cf.on=!!m; if(m){ cf.x=m.x; cf.z=m.z; } } try{ if(MX.Engine&&MX.Engine.fight) MX.Engine.fight(on&&FGT.on?Math.min(1,0.5+0.1*FGT.T):0); }catch(e){} };
-  let FIN=null; Object.defineProperty(VIEW,"show",{get:()=>!!(FIN&&FIN.on||DIR&&DIR.on),enumerable:true}); Object.defineProperty(VIEW,"finale",{get:()=>!!(FIN&&FIN.takes()),enumerable:true}); Object.defineProperty(VIEW,"flagger",{get:()=>flagger,enumerable:true}); V.finish=()=>FIN?FIN.info():null;
+  let FIN=null; Object.defineProperty(VIEW,"show",{get:()=>!!(FIN&&FIN.on||DIR&&DIR.on||SHOW&&SHOW.on),enumerable:true}); Object.defineProperty(VIEW,"finale",{get:()=>!!(FIN&&FIN.takes()),enumerable:true}); Object.defineProperty(VIEW,"flagger",{get:()=>flagger,enumerable:true}); V.finish=()=>FIN?FIN.info():null;
   import("./r3d-finish.js").then(m=>{ FIN=m.createFinish({view:VIEW,cams:CAMS,scene:scene,tm:()=>LIVE&&LIVE.G.tm||null,walk:()=>LIVE?LIVE.walk:null,tau:pr=>tauPr(pr),key:()=>raceKey(),rc:()=>LIVE&&LIVE.G||null,race:()=>lastRace,season:()=>lastRace&&lastRace.season?lastRace.season():null,motion:motion,onShot:n=>{ if(hooks.finShot) setTimeout(()=>{ try{ hooks.finShot(n); }catch(e){} },0); }}); if(C&&R) FIN.reset(); },()=>{});
   let DIR=null; Object.defineProperty(VIEW,"dir",{get:()=>DIR,enumerable:true}); V.dirInfo=()=>DIR?{on:DIR.on,log:DIR.log(),cuts:DIR.cuts(),home:DIR.arrivals()}:null; import("./r3d-director.js").then(m=>{ DIR=m.createDirector({view:VIEW,cams:CAMS,tm:()=>LIVE&&LIVE.G.tm||null,season:()=>lastRace&&lastRace.season?lastRace.season():null}); },()=>{});   /* number 38: the TV director */
   // [/hook:finish]
+  // [hook:clip]
+  /* number 14 (the post-race show): V.clip(spec) plays any piece of the race AGAIN from the model's own clock and a new camera (r3d-show.js); V.clipStop() ends it at once; V.seen() what the live picture showed (who was in the frame, 10 times a second);
+     V.clipInfo() where it is. While it runs the view's clock is the clip's (the game's own clock is still asked every frame and goes on as it did), nothing is told to the announcers or the replay ring, and when it ends every rider is placed where the game's clock has him. */
+  let SHOW=null; Object.defineProperty(VIEW,"clip",{get:()=>!!(SHOW&&SHOW.on),enumerable:true});
+  import("./r3d-show.js").then(m=>{ SHOW=m.createShow({view:VIEW,cams:CAMS,tm:()=>LIVE&&LIVE.G.tm||null,seek:(on,G)=>clipSeek(on,G),fits:G=>clipFits(G),motion:motion,now:()=>now(),fin:()=>FIN,where:(seat,ct,G)=>{ if(!LIVE||!C) return null; try{ const pr=(G?walkOf(G):LIVE.walk).at(seat,ct); if(pr==null||!isFinite(pr)) return null; return {D:MX.Course.dOfT(C,tauPr(pr)),pr:pr}; }catch(e){ return null; } }}); },()=>{});
+  V.clip=function(spec){ if(!SHOW||V.lost||!C||!R||!LIVE||V.disposed) return Promise.resolve(false); try{ return SHOW.clip(spec||{}); }catch(e){ try{ console.warn("mxwar: the clip",e); }catch(x){} return Promise.resolve(false); } };
+  /* number 14 (the pre-race show's pictures, r3d-preshow.js): V.pre(spec) -> promise, V.preStop(), V.preInfo(); and V.photo() a still of the picture for the look back */
+  let PRES=null; import("./r3d-preshow.js").then(m=>{ PRES=m.createPreshow({view:VIEW,cams:CAMS,motion:motion,now:()=>now()}); },()=>{});
+  V.pre=function(spec){ if(!PRES||V.lost||!C||!R||V.disposed) return Promise.resolve(false); try{ return PRES.pre(spec||{}); }catch(e){ try{ console.warn("mxwar: the pre show",e); }catch(x){} return Promise.resolve(false); } };
+  V.preStop=function(){ return PRES?PRES.stop("stop"):false; }; V.preInfo=()=>PRES?PRES.info():null; V.preDbg=()=>PRES&&PRES.dbg?PRES.dbg():null;
+  const PH={want:null,cv:null,busy:false};
+  V.photo=function(opt){ opt=opt||{}; if(V.lost||!C||PH.busy||PH.want) return Promise.resolve(null); return new Promise(res=>{ PH.want={res:res,w:clamp(+opt.w||640,160,1280),h:clamp(+opt.h||360,90,720),q:clamp(+opt.q||0.62,0.3,0.9)}; setTimeout(()=>{ if(PH.want&&PH.want.res===res){ PH.want=null; res(null); } },1500); }); };
+  function photoTake(){ const w=PH.want; PH.want=null; if(!w) return; try{ const cv=PH.cv||(PH.cv=document.createElement("canvas")); cv.width=w.w; cv.height=w.h; const g=cv.getContext("2d"), src=renderer.domElement, sa=src.width/src.height, da=w.w/w.h; let sx=0,sy=0,sw=src.width,sh=src.height; if(sa>da){ sw=src.height*da; sx=(src.width-sw)/2; } else { sh=src.width/da; sy=(src.height-sh)/2; } g.drawImage(src,sx,sy,sw,sh,0,0,w.w,w.h); PH.busy=true;
+      cv.toBlob(b=>{ if(!b){ PH.busy=false; w.res(null); return; } const fr=new FileReader(); fr.onload=()=>{ PH.busy=false; w.res(String(fr.result)); }; fr.onerror=()=>{ PH.busy=false; w.res(null); }; fr.readAsDataURL(b); },"image/jpeg",w.q); }catch(e){ PH.busy=false; w.res(null); } }
+  V.clipStop=function(){ return SHOW?SHOW.stop("stop"):false; }; V.clipInfo=()=>SHOW?SHOW.info():null; V.seen=()=>SHOW?SHOW.seen:null;
+  // [/hook:clip]
   // [hook:exit]
   /* number 13 (after the race the riders ride home and leave the track): r3d-exit.js, loaded by itself; without it they roll on as they always did. VIEW.exit = {place, on, st(i): 0 racing, 1 rolling home on the track, 2 on the way out, 3 gone; u(i): seconds since
      his flag; m(i): metres on the way out; next(): who is at the gate next, -1 nobody} for the cameras and the marshal. V.exit() -> where everybody is (the tests). r.ex on a rider = the same st: his place and speed come from there, not from the race's clock */
@@ -622,9 +638,9 @@ export function create(host,hooks){
      the pits, the laps, the yellow flag, the finish, the passes */
   function liveStep(dt){
     const tm=LIVE.G.tm, W=LIVE.walk; if(!tm||!W) return;
-    const ct=Math.max(0,+LIVE.clock()||0), jump=LIVE.ct>=0&&Math.abs(ct-LIVE.ct)>1500;   /* a jump of the clock (a race picked up again, reduced motion, a long pause): placed at once */
+    const gct=+LIVE.clock()||0, ct=Math.max(0,SHOW&&SHOW.on?SHOW.ct:gct), jump=!!LIVE.force||LIVE.ct>=0&&Math.abs(ct-LIVE.ct)>1500; LIVE.force=false;   /* (number 14: in a clip the clip's clock; the game's own is asked all the same) */   /* a jump of the clock (a race picked up again, reduced motion, a long pause): placed at once */
     if(dt>0&&LIVE.ct>=0&&!jump) LIVE.rate+=(clamp((ct-LIVE.ct)/(dt*1000),0,12)-LIVE.rate)*Math.min(1,dt/0.4);   /* the clock's rate (race s per wall s, smoothed): 1 in the game, 0 while it waits */
-    LIVE.ct=ct; T=ct/1000; if(FIN&&FIN.joy&&(tm.flag==null||ct<tm.flag)) FIN.joy.watch(tm,ct); if(FIN) FIN.clock(ct);   /* (the finish show: it knows the winner and his time about 4 s ahead) */
+    LIVE.ct=ct; T=ct/1000; const cl=!!(SHOW&&SHOW.on); if(!cl||SHOW.fin){ if(FIN&&FIN.joy&&(tm.flag==null||ct<tm.flag)) FIN.joy.watch(tm,ct); if(FIN) FIN.clock(ct); }   /* (the finish show: it knows the winner and his time about 4 s ahead) */
     let lp=-1;
     for(let i=0;i<N;i++){
       const r=rs[i], Rm=tm.r[r.seat]; if(!Rm) continue; r.fT=Rm.fin?Rm.fin.t:1e15;
@@ -656,16 +672,25 @@ export function create(host,hooks){
     const ord=rs.filter(r=>!r.gone&&!r.crash&&r.mpr!=null).sort((a,b)=>(b.mpr-a.mpr)||(a.k-b.k));
     rs.forEach(r=>{ r.cr=1e3; }); ord.forEach((r,j)=>{ r.cr=j; });
     /* the passes the tower shows (a rider moves up into the top 10 past a rider who is riding): the announcers' calls land with them */
-    if(!jump&&LIVE.ord&&dt>0){ const was=LIVE.ord; for(let j=0;j<Math.min(10,ord.length);j++){ const a=ord[j], ja=was.indexOf(a.seat), d=ord[j+1]; if(ja>j&&d&&was.indexOf(d.seat)>=0&&was.indexOf(d.seat)<ja){ shown("pass",{s:a.seat});
+    if(!jump&&!cl&&LIVE.ord&&dt>0){ const was=LIVE.ord; for(let j=0;j<Math.min(10,ord.length);j++){ const a=ord[j], ja=was.indexOf(a.seat), d=ord[j+1]; if(ja>j&&d&&was.indexOf(d.seat)>=0&&was.indexOf(d.seat)<ja){ shown("pass",{s:a.seat});
         if(j===0) CAMS.rpEvent("lead",a.k,{by:d.seat,place:1,lap:lapNo}); else if(j<=2&&lenLaps>1&&lapNo>=Math.ceil(lenLaps*0.6)) CAMS.rpEvent("podium",a.k,{by:d.seat,place:j+1,lap:lapNo}); } } }   /* brief 72: a pass for the lead, or for the podium late on: a replay of it */
-    if(DIR&&!jump&&LIVE.ord&&dt>0) DIR.order(LIVE.ord,ord,lapNo,lenLaps);   /* number 38: the other passes that mean something */
+    if(DIR&&!jump&&!cl&&LIVE.ord&&dt>0) DIR.order(LIVE.ord,ord,lapNo,lenLaps);   /* number 38: the other passes that mean something */
     LIVE.ord=ord.map(r=>r.seat);
     realLaps();
     if(lp>=0){ const nl=clamp(Math.floor(lp)+1,1,lenLaps); if(nl>lapNo||jump){ lapNo=nl; if(world.ctx.screen) world.ctx.screen(lapNo,lenLaps,null); } }   /* the leader's lap (the big screen) */
     liveYellow(ct);
-    if(!finished&&(tm.done||tm.v===4)&&tm.flag!=null&&ct>=tm.flag){ finished=true;   /* (mxbeat: a beat race knows its flag at the winner's line, long before the last rider is in) */ if(show) show.fire("done"); if(hooks.onFinish) setTimeout(()=>hooks.onFinish(),0); if(tm.win>=0){ shown("checkered",{s:tm.win}); CAMS.rpFinish(rs.findIndex(r=>r.seat===tm.win),{s:tm.win}); } }
+    if(!cl&&!finished&&(tm.done||tm.v===4)&&tm.flag!=null&&ct>=tm.flag){ finished=true;   /* (mxbeat: a beat race knows its flag at the winner's line, long before the last rider is in) */ if(show) show.fire("done"); if(hooks.onFinish) setTimeout(()=>hooks.onFinish(),0); if(tm.win>=0){ shown("checkered",{s:tm.win}); CAMS.rpFinish(rs.findIndex(r=>r.seat===tm.win),{s:tm.win}); } }
   }
   // [/hook:live]
+  /* number 14: put every rider where the clock now is, as a race picked up again is (setModel's own reset, without touching the race's flags): on = a clip begins (saves the clock's rate and the holeshot flag), off = it has ended */
+  let clipSv=null; const WK=typeof WeakMap!=="undefined"?new WeakMap():null;
+  /* a race that is not the live one (the pre-race show's look back at the race before, Show.keep): its walker, made once; clipFits(G): can the view's riders show it (the same seats, the same track) */
+  function walkOf(G){ let w=WK&&WK.get(G); if(!w){ w=MX.Time.walker(G); if(WK) WK.set(G,w); } return w; }
+  function clipFits(G){ if(!G||!G.tm||!G.tm.r||!MX.Time||!MX.Time.walker||!rs.length) return false; if(G===(LIVE&&LIVE.G)) return true; const n=G.tm.r.length; if(n!==rs.length) return false; for(let i=0;i<rs.length;i++) if(!(rs[i].seat>=0&&rs[i].seat<n&&G.tm.r[rs[i].seat])) return false; return true; }
+  function clipSeek(on,G){ if(!LIVE||!C||!R) return; if(on&&!clipSv) clipSv={rate:LIVE.rate,hs:shownHs,live:LIVE,rv:rvOf,flag:flag}; if(on&&G&&G!==clipSv.live.G&&clipSv.live===LIVE){ LIVE={G:G,walk:walkOf(G),clock:()=>0,ct:-1,rate:1,yk:-1,yw:[],ord:null}; { const L=G.tm&&G.tm.rv; rvOf=null; if(L&&L.length){ rvOf={}; L.forEach(x=>{ rvOf[x[0]+"|"+x[1]]=x[2]; }); } } try{ MX.Course.road(C,slOn()); realLaps(); }catch(e){} }
+    if(!on&&clipSv){ if(LIVE!==clipSv.live){ LIVE=clipSv.live; rvOf=clipSv.rv; try{ MX.Course.road(C,slOn()); realLaps(); }catch(e){} } LIVE.rate=clipSv.rate; shownHs=clipSv.hs; clipSv=null; } else if(on) LIVE.rate=1;
+    holdInfo=null; lapPlan=null; lappedK=[]; yellow=null; if(marshal) marshal.grp.visible=false; rs.forEach(r=>{ r.mpr=null; r.mst=null; r.lastH0=null; r.lastK=null; r.outSeen=false; r.rmt=null; r.init=false; r.tg=null; r.boot=null; r.crashPlan=null; r.livePlan=null; r.crash=null; r.gone=false; r.pt=0; });
+    if(EXIT) EXIT.reset(); LIVE.ord=null; LIVE.force=true; }
   /* a lap's result: every rider rides from where they are to the new standings over the rest of the lap */
   V.lap=function(req){
     const S=makeShow();
@@ -705,7 +730,7 @@ export function create(host,hooks){
   /* THE ANNOUNCERS' SEAM (milestone 2 merge): hooks.shown(kind, info) is called when the picture shows a moment the commentators call (the booth's booth.shown: the game
      wires it to annShown): "holeshot" {s} (the leader into turn 1 on lap 1), "pass" {s} (the lap winner's first pass), "crash" {s, kind} (the bike goes down), "lapped" {s, by}
      (the leader rides past a rider a lap down), "checkered" {s} (the winner takes the flag). s / by = the game's seats. Called after the frame (a timeout), never inside it. */
-  function shown(kind,info){ if(hooks.shown) setTimeout(()=>{ try{ hooks.shown(kind,info); }catch(e){} },0); }
+  function shown(kind,info){ if(SHOW&&SHOW.on) return; if(hooks.shown) setTimeout(()=>{ try{ hooks.shown(kind,info); }catch(e){} },0); }
   function makeShow(){ const S={fired:{},waits:{},ended:false}; S.at=n=>S.fired[n]?Promise.resolve():new Promise(r=>(S.waits[n]=S.waits[n]||[]).push(r)); S.fire=n=>{ if(S.fired[n]) return; S.fired[n]=true; (S.waits[n]||[]).splice(0).forEach(f=>{ try{ f(); }catch(e){} }); }; S.done=S.at("done"); return S; }
   function endShow(){ if(!show) return; show.ended=true; ["holeshot","pass","crash","yellow","line"].forEach(k=>show.fire(k)); show.fire("done"); }
   function leaderIdx(){ let b=-1, bd=-1e9; const home=finished&&LIVE&&EXIT&&EXIT.on; rs.forEach((r,i)=>{ if(r.gone||r.crash) return; const d=home&&r.mpr!=null?r.mpr*C.L:r.D; if(d>bd){ bd=d; b=i; } }); return b; }   /* (number 13: the winner stays the first man though others roll past him on the way out) */
@@ -800,7 +825,7 @@ export function create(host,hooks){
     raf=requestAnimationFrame(tick);
   }
   function start(){ if(running||V.lost||V.disposed) return; if(document.hidden) return; running=true; lastT=0; raf=requestAnimationFrame(tick); }
-  V.stop=function(){ FLY.stop("hidden"); running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); };   /* (brief 72: a replay ends with the view: the Menu, a hidden tab, the results, a lost context) */   /* (the engines fade and go: the Menu, the results, a hidden tab) */
+  V.stop=function(){ if(SHOW) SHOW.stop("stop"); if(PRES) PRES.stop("hidden"); FLY.stop("hidden"); running=false; if(raf){ cancelAnimationFrame(raf); raf=0; } if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); };   /* (brief 72: a replay ends with the view: the Menu, a hidden tab, the results, a lost context) */   /* (the engines fade and go: the Menu, the results, a hidden tab) */
   V.show=function(on){ want=!!on; rollT=-1; if(on) start(); else V.stop(); };
   /* number 13: THE RESULTS ARE UP, the picture behind them goes on until the last man has left the track (sec at most), without the engines; then it rests, as it always did at once. false: nobody is on his way home (or motion is off, or the view is not running): the caller rests it */
   V.rollOut=function(sec){ if(!running||V.lost||!C||!EXIT||motion()!=="full"||document.hidden||!EXIT.left()) return false; rollT=0; rollMax=sec>0?sec:25; if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); return true; }; let rollMax=25;
@@ -822,6 +847,7 @@ export function create(host,hooks){
   function releaseHold(){ drawHold=false; warmHold=null; if(V.lost||!C) return; try{ if(LOOK.envCapture) LOOK.envCapture(); }catch(e){} renderOnce(); }
   function render(){
     LOOK.render(scene,cam,now()/1000);   /* the frame (through the post-processing slot when one is set) */
+    if(PH.want) photoTake();   /* number 14: a still of this very frame (the buffer is valid until the task ends) */
     const inf=renderer.info.render; stats.calls=inf.calls; stats.tris=inf.triangles;
     stats.fpsN++; const tn=now(); if(tn-stats.fpsT0>1000){ stats.fps=stats.fpsN*1000/(tn-stats.fpsT0); stats.fpsN=0; stats.fpsT0=tn; }
   }
@@ -838,6 +864,7 @@ export function create(host,hooks){
     CAMS.preStep();   /* brief 72: the live riders' bone rows and drawn state a lite replay borrowed last frame are given back first */
     // [hook:live]
     const T0=T;   /* (the race clock before this frame: dtP below) */
+    if(SHOW) SHOW.pre(dt);   /* number 14: the clip's clock, or its camera search */
     if(LIVE&&racing) liveStep(dt);   /* a time-model race: the model's clock (the lap loop below is the view's own clock) */
     const dtM=LIVE&&racing?dt*LIVE.rate:dt;   /* the motion zone's time step: the race clock's (its rate: 1 in the game; a test's faster clock moves the pack as a sped-up race) */
     ENG.dt=dt;
@@ -1127,6 +1154,7 @@ export function create(host,hooks){
     // [hook:cams]
     CAMS.director(dt);   /* which shot next */
     CAMS.camera(dt);     /* the camera: position, look-at, field of view */
+    if(SHOW&&racing&&dtP>0&&!SHOW.on) SHOW.sample(cam);   /* number 14: who the live picture showed */
     // [/hook:cams]
     if(world.props){ const rt=CAMS.replayT; if(rt>=0) world.props.at(rt); else world.props.live(); }   /* brief 93: a replay shows the blocks as they were then */
     keepCam.copy(cam.position);   /* (where the director put the lens: the near-lens keep sphere below holds only for the director's own camera) */
