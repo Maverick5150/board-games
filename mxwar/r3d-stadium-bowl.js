@@ -170,7 +170,7 @@ export function stadium(C,look,q,root,ctx){
   (MID?[PR.rib1,PR.rim]:[PR.rim]).forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=RK; o.g=RK; o.b=RK; }); });
   { const rg=MR.geo(); if(gone) cutGeo(rg,gone,cutY); { const me=new THREE.Mesh(rg,softMap(new THREE.MeshBasicMaterial({map:rt,vertexColors:true,side:THREE.DoubleSide}))); me.name="mx-ribbons"; root.add(me); } }
   const st=suiteTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
-  if(MID) loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/st.userData.rep; o.v=t; { const k=(0.64+0.48*sk[Math.round(r*segs)%segs]/1.13)*1.32; const kk=OLDY?0.5*k:k; o.r=kk; o.g=kk; o.b=kk; } });
+  if(MID) loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/st.userData.rep; o.v=t; { const k=(0.64+0.48*sk[Math.round(r*segs)%segs]/1.13)*(lo?1.22:1.65); const kk=OLDY?0.5*k:k; o.r=kk; o.g=kk; o.b=kk; } });
   if(MID){ const wg=MW.geo(); if(gone) cutGeo(wg,gone,cutY); const sm2=softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})), sb=sm2.onBeforeCompile;
     sm2.onBeforeCompile=sh=>{ sb(sh); sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>",THREE.ShaderChunk.fog_fragment.replace("mix( gl_FragColor.rgb, fogColor, fogFactor )","mix( gl_FragColor.rgb, fogColor, fogFactor*0.9 )")); }; sm2.customProgramCacheKey=()=>"mx-soft-fog90";   /* (package 11: the glass shines through the haze: less of it on the suites, so the dark glass stays dark and the lit boxes stand out) */
     const me=new THREE.Mesh(wg,sm2); me.name="mx-suites"; root.add(me); }
@@ -221,7 +221,7 @@ export function stadium(C,look,q,root,ctx){
   /* (package 11, review 3: where the picture chain blooms (BLM: balanced, high, ultra) the glows are drawn 2.5 times and then spread by the bloom: there the big halos are a quarter
      as strong and the veils and the smoke less, or the stands and the sky over an open bowl were washed to 0.3-0.4 of white) */
   const LC=lin("#dfe9ff"), lampBanks=[], bankLight=(c0,bw)=>{ const kA=kind.roof==="open"?0.8:0.62, ax=cx+(c0.x-cx)*kA, az=cz+(c0.z-cz)*kA, dx=ax-c0.x, dy=1-c0.y, dz=az-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=35/dl;   /* (steep, toward the floor's edge on the bank's own side: a cone that comes at the lens is too short to see) */
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*11.5,r:LC[0],g:LC[1],b:LC[2],k:0,a:BLM?0.015:0.06}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:lo?0.085:0.04});   /* (high: the post chain's bloom draws the rays longer) */
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:BLM?0.015:0.05}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:lo?0.085:0.04});   /* (high: the post chain's bloom draws the rays longer) */
     /* (package 11, review 3: no flat core disc round the bank any more: it made the white dot 2.5 times the bank, so the glow read as only three times the lamp; the halo's own hot middle does that job) */
     glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*3.2,ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.06});   /* (0.03 was not seen in any picture. Package 11: in an open bowl the cone falls steeply over the stands in front of the lamp: aimed at the floor's edge it came at the floor's cameras and was a short stub) */
     { const ex=cx-c0.x, ey=1-c0.y, ez=cz-c0.z, el=35/(Math.hypot(ex,ey,ez)||1); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.6,ax:ex*el,ay:ey*el,az:ez*el,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.04}); }   /* (a second, fainter cone toward the middle of the floor: from the side the two fan apart, as the lamps of a bank do) */
@@ -271,8 +271,10 @@ export function stadium(C,look,q,root,ctx){
   ctx.lampBanks=lampBanks;   /* (package 11: every bank with its width, for the tests) */
   const discs=bulbs.map(b=>{ const g=new THREE.CircleGeometry(b.rim?0.52:0.8,lo?6:12); g.applyMatrix4(b.M); return paint(g,[4.2,4.0,3.5]); });
   const lamps=merge([(gone?cutGeo(open(MA.geo()),gone,cutY):open(MA.geo()))].concat(parts,discs));   /* (number 30 C: drawn with the video boards below: one draw call for both; the boards' texture has a white strip for whatever is plain) */
-  if(roofInfo){ const AIR=lin("#2a3240"); for(let k=0,na=lo?2:4;k<na;k++){ const an=(k+0.5)*Math.PI*2/na+0.4; glows.push({x:cx+Math.cos(an)*W*0.28,y:36,z:cz+Math.sin(an)*D*0.28,s:Math.max(W,D)*1.5,r:AIR[0],g:AIR[1],b:AIR[2],k:4,a:lo?0.04:0.02,p:0.5}); } }   /* (high: the HDR chain lifts a veil about four times: 0.07 lifted every black to 0.09) */
-  else { const AD=lin("#34425c"); for(let k=0;k<3;k++){ const an=(k+0.5)*Math.PI*2/3+0.4; glows.push({x:cx+Math.cos(an)*W*0.22,y:PR.cap[3]+(lo?12:4),z:cz+Math.sin(an)*D*0.22,s:Math.max(W,D)*1.0,r:AD[0],g:AD[1],b:AD[2],k:4,a:BLM?0.015:0.02,p:0.5}); } }   /* (an open bowl: the lit haze over the bowl, a soft blue dome. Review 2: on the TV too, the sky over the lamps had lost its glow) */   /* (package 11: under a roof only: over an open bowl the sprite lay on the whole picture, the night sky too; there the fog gives the air its blue) */   /* the air under the roof: the upper half of the bowl a little lighter (package 11: the sheet's even veil, not a glow with a hot middle) */
+  /* (package 11, after the lead's new film curve: on the TV the look itself now lays the bowl's air over the upper half (#2a3240, r3d-look.js), so these veils are for the chain's tiers only;
+     on the TV the roof was 0.13 of white between the lamps with both, 0.03-0.08 asked) */
+  if(roofInfo){ const AIR=lin("#2a3240"); for(let k=0,na=lo?0:4;k<na;k++){ const an=(k+0.5)*Math.PI*2/na+0.4; glows.push({x:cx+Math.cos(an)*W*0.28,y:36,z:cz+Math.sin(an)*D*0.28,s:Math.max(W,D)*1.5,r:AIR[0],g:AIR[1],b:AIR[2],k:4,a:lo?0.04:0.02,p:0.5}); } }   /* (high: the HDR chain lifts a veil about four times: 0.07 lifted every black to 0.09) */
+  else { const AD=lin("#34425c"); for(let k=0,nv=lo?0:3;k<nv;k++){ const an=(k+0.5)*Math.PI*2/3+0.4; glows.push({x:cx+Math.cos(an)*W*0.22,y:PR.cap[3]+(lo?12:4),z:cz+Math.sin(an)*D*0.22,s:Math.max(W,D)*1.0,r:AD[0],g:AD[1],b:AD[2],k:4,a:BLM?0.015:0.02,p:0.5}); } }   /* (an open bowl: the lit haze over the bowl, a soft blue dome. Review 2: on the TV too, the sky over the lamps had lost its glow) */   /* (package 11: under a roof only: over an open bowl the sprite lay on the whole picture, the night sky too; there the fog gives the air its blue) */   /* the air under the roof: the upper half of the bowl a little lighter (package 11: the sheet's even veil, not a glow with a hot middle) */
   /* package 11: the step lights of the aisles: a line of small dots up the middle of every aisle of every tier, a hand's breadth over the steps (kind 5 of the sprites: light only, in the glows' draw call) */
   { const nA=SEATS.aisles, R3=rngf(7411), WM=lin("#ffd9a8"), CM=lin("#cfe0ff"), FL=lin("#f2f6ff"), kO=OLDY?0.4:1, at2=(Q,kk)=>{ const f=((kk%nA)/nA)*segs, i=Math.floor(f)%segs, t=f-Math.floor(f), j=i+1; return [Q.X[i]+(Q.X[j]-Q.X[i])*t,Q.Z[i]+(Q.Z[j]-Q.Z[i])*t]; };
     bands.forEach((bd,bi)=>{ const pr=bd.pr, A=LV(pr[0]), B=LV(pr[2]);
@@ -285,12 +287,12 @@ export function stadium(C,look,q,root,ctx){
   { const SM=lin("#9aa8c4"), nP=lo?5:10, R2=rngf(5157), top=roofInfo?PR.cap[3]+6:PR.cap[3]-12, kS=roofInfo?1:0.35;   /* (an open bowl: the smoke stays in the bowl, below the rim, thinner: it was a grey film over the sky) */
     for(let k=0;k<nP;k++){ const an=(k+0.2+R2()*0.6)*Math.PI*2/nP, rr=0.25+0.6*R2(), x=cx+Math.cos(an)*(W/2+20)*rr, z=cz+Math.sin(an)*(D/2+20)*rr, y=top-4-R2()*12, sz=38+R2()*34;
       let nr=0; for(const b of lampBanks){ const d=Math.hypot(b.x-x,b.y-y,b.z-z); nr=Math.max(nr,1-d/55); }
-      glows.push({x:x,y:y,z:z,s:sz,r:SM[0],g:SM[1],b:SM[2],k:3,a:(0.011+0.012*nr)*(lo?1:0.8)*kS,p:R2()}); } }
+      glows.push({x:x,y:y,z:z,s:sz,r:SM[0],g:SM[1],b:SM[2],k:3,a:(0.011+0.012*nr)*(lo?0.6:0.8)*kS,p:R2()}); } }
   /* package 11: over an open bowl the smoke of the opening show drifts above the rim, thin and bluish, lighter where it passes a lamp: the night sky was one flat colour over a fifth of the picture */
   if(!roofInfo&&!dome){ const SK=lin("#8e9cba"), R6=rngf(6161), nQ=lo?7:12;
     for(let k=0;k<nQ;k++){ const an=(k+R6()*0.8)*Math.PI*2/nQ, rr=0.35+0.55*R6(), x=cx+Math.cos(an)*(W/2+30)*rr, z=cz+Math.sin(an)*(D/2+30)*rr, y=PR.cap[3]+6+R6()*22, sz=70+R6()*60;
       let nr=0; for(const b of lampBanks){ const d=Math.hypot(b.x-x,b.y-y,b.z-z); nr=Math.max(nr,1-d/80); }
-      glows.push({x:x,y:y,z:z,s:sz,r:SK[0],g:SK[1],b:SK[2],k:3,a:(0.006+0.014*nr)*(BLM?0.25:1),p:R6()}); } }
+      glows.push({x:x,y:y,z:z,s:sz,r:SK[0],g:SK[1],b:SK[2],k:3,a:(0.006+0.014*nr)*(BLM?0.25:0.6),p:R6()}); } }
   const sheet=glowBake(), gm=glowSprites(sheet,glows,U); gm.name="mx-glows"; root.add(gm); ctx.glowMesh=gm;
   /* ---- the roof of a dome ---- */
   /* (the old black dome is gone: every closed building has its own roof above) */
@@ -330,7 +332,8 @@ export function stadium(C,look,q,root,ctx){
   ctx.screen=function(lap,len,num){ board.lap=lap|0; board.len=len|0; if(num!=null) board.num=num; if(!lap) board.T=null; board.dirty=true; redraw(); };
   ctx.screen(0,0,null);
   /* the night sky and the haze of a big night */
-  if(lo){ ctx.sky(0x030407,0x090c14,0x1b1e28); ctx.fog(0x34508a,12,1900); CR.uFogK.value=0.85;   /* (package 11: the air lifts black to about 0.05 at the far wall, with a blue cast; it was 0.07-0.10 and grey) */ }   /* (number 30 C: the night over a lit stadium is black, not navy; the air inside is full of light and dust: what is far is paler and softer. On the Fire TV's tier the fog is the only haze there is) */
+  if(lo){ ctx.sky(0x030407,0x090c14,0x1b1e28); ctx.fog(0x1a2a48,12,1900); CR.uFogK.value=0.85;   /* (package 11: the air lifts black to about 0.05 at the far wall, with a blue cast; it was 0.07-0.10 and grey. After the lead's new film curve the look lays
+     its own air over the upper half (+0.05): with this fog at #34508a the roof read 0.11 between the lamps, 0.03-0.08 asked) */ }   /* (number 30 C: the night over a lit stadium is black, not navy; the air inside is full of light and dust: what is far is paler and softer. On the Fire TV's tier the fog is the only haze there is) */
   else { ctx.sky(0x04060e,0x101838,0x26253f); ctx.fog(0x141a2e,140,600); }
   /* per frame: the clock of the shaders, the ribbon's scroll, the board's clock */
   function frame(dt,tw,cam,T,lap,len,num,RST,Li,done){
