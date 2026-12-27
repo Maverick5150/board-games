@@ -123,8 +123,10 @@ vec3 bendArm(vec3 p,float j,float pv){ float R=step(4.5,j), sd=R*2.0-1.0, zs=sd*
   vec2 q=cr2(vec2(p.y-${SHO.toFixed(2)}*pv,(p.z-zs*pv)*sd),-a.y); p.y=${SHO.toFixed(2)}*pv+q.x; p.z=zs*pv+q.y*sd; vec2 o2=vec2(0.0,${SHO.toFixed(2)})*pv; p.xy=o2+cr2(p.xy-o2,a.x); return p; }
 vec3 bendTop(vec3 p,float pv){ p.xz=cr2(p.xz,iT.y); vec2 o=vec2(0.0,0.95)*pv; p.xy=o+cr2(p.xy-o,-iT.x); return p; }
 /* (2026-12-27) a point carried by joint j: the leg (hip, knee), the arm (shoulder, elbow) and the head, then the chest's lean and turn (pv 0: a normal) */
-vec3 chainJ(vec3 p,float j,float pv){
-  if(j>6.5&&j<10.5){ float R=step(8.5,j), h=mix(iL.x,iL.y,R), k=mix(iL.z,iL.w,R); vec2 kn=vec2(0.0,${KNEE.toFixed(2)})*pv, hp=vec2(0.0,${HIP.toFixed(2)})*pv; if(j==8.0||j==10.0) p.xy=kn+cr2(p.xy-kn,-k); p.xy=hp+cr2(p.xy-hp,h); return p; }
+vec3 chainJ(vec3 p,float j,float pv,float af){
+  if(j>6.5&&j<10.5){ float R=step(8.5,j), h=mix(iL.x,iL.y,R), k=mix(iL.z,iL.w,R); vec2 kn=vec2(0.0,${KNEE.toFixed(2)})*pv, hp=vec2(0.0,${HIP.toFixed(2)})*pv;
+    if(j==8.0||j==10.0){ if(af>0.0){ vec2 an=vec2(0.0,0.09)*pv; p.xy=an+cr2(p.xy-an,clamp(k-h,-0.35,0.60)*af); } p.xy=kn+cr2(p.xy-kn,-k); }   /* (the ankle: the foot keeps its sole on the ground as the shin leans, as far as an ankle goes; kneeling, the toes stay bent under) */
+    p.xy=hp+cr2(p.xy-hp,h); return p; }
   if(j>2.5&&j<11.5) p=bendArm(p,j,pv);
   if(j==2.0||j==12.0){ vec2 o=vec2(0.0,1.58)*pv; p.xy=o+cr2(p.xy-o,iT.w); p.xz=cr2(p.xz,iT.z); }
   if((j>0.5&&j<6.5)||j>10.5) p=bendTop(p,pv);
@@ -145,12 +147,12 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
   if(kd>11.5&&z==7.0) p.y=0.96+(p.y-0.96)*0.66;
   /* the cloth (60 x 75 cm): flying, two to three waves run along it; held ready (fl under 0.85 .. 1), it hangs from the pole with soft folds (worked out below, after the arm has moved the pole) */
   vec3 pa=vec3(0.0), pb=vec3(0.0), qa=vec3(0.0), qb=vec3(0.0); float zz=0.0, dz=0.0, fy=0.0; float hang=0.0, Lx=0.75, u=aJ.z, fold=0.0, sg=0.0;
-  if(cloth){ float a=iR.w, fs=1.0+4.0*(iQ.w-kd), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*14.5+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*23.0+iP.z*1.7+aJ.w*3.0; Lx=0.75*fs; hang=1.0-smoothstep(0.85,1.0,a);
-    zz=(sin(ph)*0.085+sin(ph2)*0.022)*u*w; dz=((-14.5*0.085*cos(ph)-23.0*0.022*cos(ph2))*u+sin(ph)*0.085+sin(ph2)*0.022)*w/Lx; fy=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a;
-    float fbg=clamp((fs-1.0)*4.0,0.0,1.0); zz*=1.0+1.4*fbg; dz*=1.0+1.4*fbg; fy-=fbg*u*u*(0.06+0.10*(1.0-A))*(1.0-aJ.w); sg=fbg*A*(0.80*sin(uT*6.0-1.57-1.9*u)+0.22*sin(uT*9.7-3.3*u+aJ.w*1.4));   /* (the finish's big checkered flag, r3d-finish.js: deeper waves, and it swings round the pole with the arm: sg, used below) */
+  if(cloth){ float a=iR.w, fs=1.0+4.0*(iQ.w-kd), fbg=clamp((fs-1.0)*4.0,0.0,1.0), K1=mix(9.5,14.5,fbg), K2=mix(15.5,23.0,fbg), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*K1+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*K2+iP.z*1.7+aJ.w*3.0; Lx=0.75*fs; hang=1.0-smoothstep(0.85,1.0,a);   /* (2026-12-27: one and a half waves along a marshal's flag, not a zigzag of two and a half) */
+    zz=(sin(ph)*0.085+sin(ph2)*0.022)*u*w; dz=((-K1*0.085*cos(ph)-K2*0.022*cos(ph2))*u+sin(ph)*0.085+sin(ph2)*0.022)*w/Lx; fy=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a;
+    zz*=1.0+1.4*fbg; dz*=1.0+1.4*fbg; fy-=fbg*u*u*(0.06+0.10*(1.0-A))*(1.0-aJ.w); sg=fbg*A*(0.80*sin(uT*6.0-1.57-1.9*u)+0.22*sin(uT*9.7-3.3*u+aJ.w*1.4));   /* (the finish's big checkered flag, r3d-finish.js: deeper waves, and it swings round the pole with the arm: sg, used below) */
     p.y=-0.48+(p.y+0.48)*fs; pa=vec3(0.0,-0.47+u*0.72,${SHZ.toFixed(3)}); pb=pa+vec3(0.0,0.1,0.0); qa=vec3(0.0,p.y,${SHZ.toFixed(3)}); qb=qa+vec3(0.0,0.1,0.0); p.x=u*Lx; p.z+=zz; p.y+=fy; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.70+0.30*clamp(0.5-0.8*dz,0.0,1.0); vSh*=mix(1.0,(0.80+0.20*cos(sg*2.0))*1.40,fbg); if(iC.w>1.5){ float ex=p.x; p.x=p.z-${SHZ.toFixed(3)}; p.z=${SHZ.toFixed(3)}+ex; n=n.zyx; } vFl=vec3(kd,u,aJ.w); }
   /* the body (every zone but the cloth, the camera and the shadows): a mix of two joints' ways, by the vertex's weight (the skin's elbows, knees, hips, shoulders and neck bend round) */
-  if(!cloth&&z!=8.0&&z!=13.0){ float j2=floor(aW.x+0.5); vec3 p1=chainJ(p,j,1.0), n1=chainJ(n,j,0.0); if(aW.y>0.002){ p=mix(p1,chainJ(p,j2,1.0),aW.y); n=normalize(mix(n1,chainJ(n,j2,0.0),aW.y)); } else { p=p1; n=n1; } }
+  if(!cloth&&z!=8.0&&z!=13.0){ float j2=floor(aW.x+0.5), af=z==17.0?smoothstep(0.125,0.05,position.y):0.0; vec3 p1=chainJ(p,j,1.0,af), n1=chainJ(n,j,0.0,af); if(aW.y>0.002){ p=mix(p1,chainJ(p,j2,1.0,af),aW.y); n=normalize(mix(n1,chainJ(n,j2,0.0,af),aW.y)); } else { p=p1; n=n1; } }
   else {
   if(j>6.5&&j<10.5){ float R=step(8.5,j), h=mix(iL.x,iL.y,R), k=mix(iL.z,iL.w,R); if(j==8.0||j==10.0){ p.xy=vec2(0.0,${KNEE.toFixed(2)})+cr2(p.xy-vec2(0.0,${KNEE.toFixed(2)}),-k); n.xy=cr2(n.xy,-k); } p.xy=vec2(0.0,${HIP.toFixed(2)})+cr2(p.xy-vec2(0.0,${HIP.toFixed(2)}),h); n.xy=cr2(n.xy,h); }
   else if(j>2.5&&j<11.5){ p=bendArm(p,j,1.0); n=bendArm(n,j,0.0); if(cloth){ pa=bendArm(pa,j,1.0); pb=bendArm(pb,j,1.0); qa=bendArm(qa,j,1.0); qb=bendArm(qb,j,1.0); } }
@@ -158,17 +160,20 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
   if(lw>0.001){ p=mix(p,bendArm(camP,6.0,1.0),lw); n=normalize(mix(n,bendArm(camN,6.0,0.0),lw)); }
   if((j>0.5&&j<6.5)||j>10.5){ p=bendTop(p,1.0); n=bendTop(n,0.0); if(cloth){ pa=bendTop(pa,1.0); pb=bendTop(pb,1.0); qa=bendTop(qa,1.0); qb=bendTop(qb,1.0); } } }
   /* (package 9) the flying cloth turns about its pole toward the lens: it flies back and out from the pole and swings, but never shows the lens its edge only (the owner's crumpled yellow flag, the flat green one). Smoothly: the way back and out is turned toward the side that faces the lens, by as much as it is off it */
-  vec3 cm=vec3(0.0); if(cloth){ float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.14, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; cm=cameraPosition-iP.xyz; cm.xz=cr2(cm.xz,-iP.w); cm.xz/=gs; cm.y/=hs; }
+  vec3 cm=vec3(0.0); if(cloth){ float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.10, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; cm=cameraPosition-iP.xyz; cm.xz=cr2(cm.xz,-iP.w); cm.xz/=gs; cm.y/=hs; }
   if(cloth&&hang<0.999){
     vec3 d=normalize(qa-qb), vd=normalize(cm-qa); float sw=0.55*sin(uT*1.9+iP.x*1.3+iP.z*0.7); vec3 pr=vec3(-0.70*cos(sw)-0.71*sin(sw),0.25,0.71*cos(sw)-0.70*sin(sw)); vec3 ep=normalize(pr-d*dot(pr,d)+vec3(0.0,0.0,1e-4)), bb=normalize(cross(d,vd)+vec3(0.0,1e-4,0.0)), e=normalize(ep+2.2*bb*dot(bb,ep)), nn=normalize(cross(d,e)); if(abs(sg)>1e-4){ e=e*cos(sg)+nn*sin(sg); nn=normalize(cross(d,e)); }   /* (nn: the side its triangles face, so that the side toward the light is the lit one) */
     p=qa+e*(u*Lx)+nn*zz-d*fy; n=normalize(nn-e*dz); }
   /* held ready, it hangs from the pole, square to it, swaying a little, turned toward the side that faces the lens (a breeze: it shows the lens its edge only in a narrow band); sd the side its triangles face.
      Its side away from the sun is lit as its lit side, 40 % darker in the finished picture (0.36 of the light: the film curve; in the fragment the normal is mirrored across the sun's plane, so no seam where the sun grazes it) */
   if(cloth&&hang>0.001){ vec3 d=normalize(pb-pa), g=vec3(0.0,-1.0,0.0), ep=g-d*dot(g,d); ep=dot(ep,ep)>0.0025?normalize(ep):normalize(cross(d,vec3(0.0,0.0,1.0))+vec3(1e-4,0.0,0.0)); float sw2=0.22*sin(uT*0.9+iP.x*1.1+iP.z*0.6); ep=normalize(ep*cos(sw2)+cross(d,ep)*sin(sw2));
-    vec3 bw=cross(d,normalize(cm-pa)), dn=normalize(ep+1.1*bw*clamp(dot(bw,ep)*6.0,-1.0,1.0)), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=u*17.3+uT*1.1+iP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+iP.z))*(0.30+0.70*v), f=sin(fph)*fa+0.010*sin(u*36.0+uT*1.7)*v, df=(cos(fph)*fa*17.3+0.010*36.0*cos(u*36.0+uT*1.7)*v)/0.72;
+    vec3 bw=cross(d,normalize(cm-pa)), dn=normalize(ep+1.1*bw*clamp(dot(bw,ep)*6.0,-1.0,1.0)), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=u*11.0+uT*1.1+iP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+iP.z))*(0.30+0.70*v), f=sin(fph)*fa+0.006*sin(u*22.0+uT*1.7)*v, df=(cos(fph)*fa*11.0+0.006*22.0*cos(u*22.0+uT*1.7)*v)/0.72;
     vec3 ph=pa+dn*(v*0.60*0.97)+sd*f+d*(0.03*v*v*sin(uT*1.6+iP.x)); vec3 nh=normalize(sd-d*df);
     p=mix(p,ph,hang); n=normalize(mix(n,nh,hang)); vSh=mix(vSh,0.52+0.48*clamp(0.5-0.75*df,0.0,1.0),hang); }
-  { float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.14, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; p.xz*=gs; p.y*=hs; }
+  { float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.10, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0;
+    if(cloth){ vec3 r=mix(qa,pa,hang), o=p-r; r.xz*=gs; r.y*=hs; p=r+o; }   /* (2026-12-27: the flag 75 x 60 cm whatever his build: only where his hand holds it moves with him) */
+    else if(j==2.0||j==12.0||z==9.0){ vec3 o=bendTop(vec3(0.0,1.58,0.0),1.0); p.xz=o.xz*gs+(p.xz-o.xz)*(1.0+(gs-1.0)*0.35); p.y*=hs; }   /* (a heavy man's head is not a wide head) */
+    else { p.xz*=gs; p.y*=hs; } }
   p.xz=cr2(p.xz,iP.w); n.xz=cr2(n.xz,iP.w); cwP=on?p+iP.xyz:vec3(0.0,-900.0,0.0); cwN=n; }
 `;
 /* the colours: vC1 the cloth's own, vC2 the second (the shirt under a vest, the dust on the trousers, the mud on the boots, bare skin under a short sleeve), silver for the bands; the sheet's
@@ -212,8 +217,8 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
       .replace("#include <color_vertex>","#include <color_vertex>\n"+VS_COL)
       .replace("#include <beginnormal_vertex>","crewBend();\nvec3 objectNormal=cwN;").replace("#include <begin_vertex>","vec3 transformed=cwP;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uCrewMap; uniform float uRdy;\nvarying vec3 vFl; varying float vAl; varying float vSh; varying vec3 vCU; varying vec3 vC1; varying vec3 vC2;\nvec3 flagC(vec3 f){ if(f.x<1.5) return vec3(0.92,0.62,0.02); if(f.x<2.5) return vec3(0.86,0.86,0.82); if(f.x<3.5) return vec3(0.02,0.26,0.06); if(f.x<4.5) return mod(floor(f.y*7.98)+floor(f.z*5.98),2.0)<0.5?vec3(0.86,0.84,0.78):vec3(0.008); return f.x<5.5?vec3(0.62,0.02,0.03):vec3(0.03,0.09,0.55); }")
-      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.a*=vAl;\nif(vFl.x>0.5) diffuseColor.rgb=flagC(vec3(floor(vFl.x+0.5),vFl.yz))*0.75*vSh;\nfloat tapeW=0.0; if(vCU.z>0.75){ vec3 tx=texture2D(uCrewMap,vCU.xy).rgb; tapeW=vCU.z>1.5?0.0:tx.b; diffuseColor.rgb*=vCU.z>1.5?pow(tx,vec3(2.2)):mix(mix(vC1,vC2,tx.g),vec3(0.46,0.47,0.45),tx.b)*(tx.r*2.0); } else if(vCU.z>0.25) diffuseColor.rgb*=vC1;")
+      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.a*=vAl;\nif(vFl.x>0.5) diffuseColor.rgb=flagC(vec3(floor(vFl.x+0.5),vFl.yz))*0.75*vSh*(1.0-0.24*max(smoothstep(0.93,0.995,vFl.y),max(smoothstep(0.07,0.01,vFl.z),smoothstep(0.93,0.99,vFl.z))));\nfloat tapeW=0.0; if(vCU.z>0.75){ vec3 tx=texture2D(uCrewMap,vCU.xy).rgb; tapeW=vCU.z>1.5?0.0:tx.b; diffuseColor.rgb*=vCU.z>1.5?pow(tx,vec3(2.2)):mix(mix(vC1,vC2,tx.g),vec3(0.46,0.47,0.45),tx.b)*(tx.r*2.0); } else if(vCU.z>0.25) diffuseColor.rgb*=vC1;")
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFl.x>0.5){ float kl=dot(normal,directionalLights[0].direction); diffuseColor.rgb*=mix(0.36,1.0,smoothstep(-0.12,0.12,kl)); if(kl<0.0) normal-=2.0*kl*directionalLights[0].direction; }\n#endif")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.022,0.022,0.021)*tapeW; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
-  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew5"; return m; }
+  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew6"; return m; }
