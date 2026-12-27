@@ -76,7 +76,7 @@ void main(){ vUv=uv; vK=aKind; vCol=instanceColor; vI=aAmp*(0.86+0.14*sin(uTime*
   if(aKind>1.5){   /* a beam of haze: fixed along its axis (column 1 = from the lamp bank to its far end), turned round the axis to face the eye; wider and fainter toward the far end */
     vec4 b=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0), t=modelViewMatrix*vec4(instanceMatrix[3].xyz+instanceMatrix[1].xyz,1.0), c=mix(b,t,uv.y);
     vec3 sd=normalize(cross(t.xyz-b.xyz,c.xyz)); c.xyz+=sd*position.x*s*(0.30+0.70*uv.y); vI*=smoothstep(8.0,34.0,-c.z); gl_Position=projectionMatrix*c; }
-  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.xy+=position.xy*s; c.z+=min(s*0.35,2.0); vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s)); gl_Position=projectionMatrix*c; } }`,
+  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.xy+=position.xy*s; c.z+=min(s*0.35,2.0)+min(s*0.12,9.0)*step(12.0,s);   /* (a big glow is pulled toward the eye so that the roof girders beside the lamp do not cut it) */ vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s)); gl_Position=projectionMatrix*c; } }`,
     fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI;
 void main(){ vec2 uv=vec2((vUv.x+vK)/uTiles,vUv.y); vec4 t=texture2D(map,uv); gl_FragColor=vec4(vCol*t.rgb*t.a*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold */
 #include <tonemapping_fragment>
@@ -167,7 +167,7 @@ export function stadium(C,look,q,root,ctx){
     const wg=MW.geo(); if(gone) cutGeo(wg,gone,cutY); root.add(new THREE.Mesh(wg,softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})))); }
   /* the ad boards round the floor: warm light under every bank (milestone 2: the wall was one flat level) */
   const bt=boardsTall(lo,look.year), MB=Mesher(), wallL=LV(-0.55).len, VB=WALL.m[0]/WALL.top;   /* (VB: the boards are the bottom third of the strip) */
-  loft(MB,LV,segs,[-0.55,0.0,-0.55,WALL.top],1,(t,r,Uu,o)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*Math.min(1,t/VB)); o.u=Uu/WALL.rep; o.v=t; o.r=k*(0.86+0.5*p); o.g=k*(0.88+0.4*p); o.b=k*(0.95+0.26*p); });
+  loft(MB,LV,segs,[-0.55,0.0,-0.55,WALL.top],1,(t,r,Uu,o)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*Math.min(1,t/VB))*(1+0.75*sstepJ(VB-0.02,VB+0.02,t)); o.u=Uu/WALL.rep; o.v=t; o.r=k*(0.86+0.5*p); o.g=k*(0.88+0.4*p); o.b=k*(0.95+0.26*p); });
   /* hero signs (milestone 2): big upright panels of the boards' art (6 x 2.25 m on two legs) on the floor's edge wherever the track leaves room, lit like the wall */
   let netOn=false; const heroLegs=[], signs=[], heroN=lo?0:(q.heroSigns!=null?q.heroSigns:22);
   for(let k=0;k<heroN;k++){ const f=(k+0.5)/heroN, p=ring.pts[Math.floor(f*segs)%segs], dd=-2.4, qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx, hw=3.0;
@@ -200,7 +200,7 @@ export function stadium(C,look,q,root,ctx){
   /* package 11: the light of a bank. A glow 11 times as wide as the bank (35 % in the middle, fading to 0, #dfe9ff), a six-pointed star 5 times as wide (25 %), a beam of haze 30 m long under it (the same draw call: the sprite sheet has a beam tile) */
   const LC=lin("#dfe9ff"), bankLight=(c0,bw)=>{ const dx=cx-c0.x, dy=-c0.y, dz=cz-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=30/dl;
     glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:0.35}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:0.25});
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:Math.max(5,bw*0.9),ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:0.8}); };
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:Math.max(5,bw*0.9),ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:1.5}); };
   const towers=kind.lamps==="ring"&&dome?0:nTow;   /* (under a closed roof the lamps hang from the roof: r3d-stadium-roof.js says where) */
   for(let k=0;k<towers;k++){
     const idx=Math.floor(((k+0.5)/nTow+0.037)*segs)%segs, p=ring.pts[idx], baseD=PR.rim[0]+1.8, hM=dome?3+(k%3)*1.2:13+(k%3)*2.5; if(gone&&gone(idx/segs)) continue;

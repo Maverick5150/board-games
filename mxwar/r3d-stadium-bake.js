@@ -80,7 +80,7 @@ export function suiteTex(lo){
 /* the sprite sheet of the lamps, three tiles side by side (u 0..1/3 soft glow, 1/3..2/3 six-pointed star, 2/3..1 beam of haze). The shader draws alpha * alpha (additive), so the profiles are plain falloffs. */
 export function glowBake(){
   const S=256, c=canvas(S*3,S), x=c.getContext("2d");
-  { const g=x.createRadialGradient(128,128,0,128,128,128); for(let i=0;i<=10;i++){ const r=i/10, a=Math.pow(1-r,2.6)*(r<0.05?1:1)+ (r<0.2?0.0:0); g.addColorStop(r,"rgba(223,233,255,"+Math.max(0,Math.min(1,a*0.92+(r<0.06?0.08:0)))+")"); } g.addColorStop(1,"rgba(223,233,255,0)"); x.fillStyle=g; x.fillRect(0,0,S,S); }
+  { const g=x.createRadialGradient(128,128,0,128,128,128); for(let i=0;i<=10;i++){ const r=i/10, a=Math.pow(1-r,1.9); g.addColorStop(r,"rgba(223,233,255,"+Math.max(0,Math.min(1,a*0.92+(r<0.06?0.08:0)))+")"); } g.addColorStop(1,"rgba(223,233,255,0)"); x.fillStyle=g; x.fillRect(0,0,S,S); }
   { x.save(); x.translate(S+128,128); let g=x.createRadialGradient(0,0,0,0,0,64); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(0.15,"rgba(230,238,255,0.55)"); g.addColorStop(1,"rgba(223,233,255,0)"); x.fillStyle=g; x.fillRect(-128,-128,256,256);
     for(let k=0;k<3;k++){ x.save(); x.rotate(k*Math.PI/3+0.1); const len=k===0?126:112, gg=x.createLinearGradient(-len,0,len,0); gg.addColorStop(0,"rgba(223,233,255,0)"); gg.addColorStop(0.45,"rgba(235,242,255,0.5)"); gg.addColorStop(0.5,"rgba(255,255,255,0.95)"); gg.addColorStop(0.55,"rgba(235,242,255,0.5)"); gg.addColorStop(1,"rgba(223,233,255,0)"); x.fillStyle=gg; x.beginPath(); x.ellipse(0,0,len,1.6+k*0.4,0,0,7); x.fill(); x.restore(); }
     x.restore(); }
