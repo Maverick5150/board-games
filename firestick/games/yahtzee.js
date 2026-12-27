@@ -305,6 +305,7 @@
     Q + ".yzt-tray{position:relative;display:grid;gap:.5rem;padding:.7rem .8rem .8rem;border-radius:var(--r-lg);background:radial-gradient(120% 120% at 50% 30%,var(--yz-felt-lite) 0%,var(--yz-felt) 58%,var(--yz-felt-deep) 100%);box-shadow:inset 0 0 0 2px rgba(97,200,227,.4),0 .5rem 1.2rem rgba(0,0,0,.42)}",
     Q + ".yzt-dice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem;padding-top:.95rem;align-items:end}",
     Q + ".yzt-slot{position:relative;display:grid;justify-items:center;gap:.1rem;min-width:0}",
+    Q + ".bg-fp__slot{flex-wrap:wrap}",   /* who goes first: five dice a player wrap inside the lane, never cut off */
     Q + ".yzt-die{position:relative;width:100%;aspect-ratio:1;transition:transform .2s ease-out;will-change:transform}",
     Q + ".yzt-die .yz-d{filter:drop-shadow(0 .22rem .18rem rgba(0,0,0,.5))}",
     Q + ".yzt-slot.is-held .yzt-die{transform:translateY(-.85rem)}",

@@ -546,8 +546,8 @@ function renderStrip() {
    a wide window shows everybody and scrolls inside the sheet box when it must */
 function sheetLayout() {
   var NC = nCols(), n = G.n, cells = NC * n, tv = onTV(), one = ui.one, how, lwTv = 0;
-  if (tv) {   // the sheet is about 46rem wide beside the dice: the how-to-score words only where the label column can be about 19.5rem or more
-    var room = 46 - cells * (NC > 1 ? 2.95 : 4.4) - .5;
+  if (tv) {   // the sheet is about 46rem wide beside the dice (42rem when it has four columns or fewer: the dice column is wider, the dice bigger): the how-to-score words only where the label column can be about 19.5rem or more
+    var room = (cells <= 4 ? 42 : 46) - cells * (NC > 1 ? 2.95 : 4.4) - .5;
     how = room >= 19.5 ? "inline" : "off"; lwTv = how === "inline" ? Math.min(22, room) : Math.max(9, Math.min(13, room));
   }
   else if (one) how = NC > 1 ? "short" : "full";
@@ -562,6 +562,7 @@ function sheetFont(lay) {
   var st = $("yzCard").style, cw = tv ? (NC > 1 ? "2.95rem" : "0px") : (ui.one ? (NC > 1 ? "0px" : "5.5rem") : (NC > 1 ? "3.4rem" : "0px"));
   var lw = tv ? lay.lwTv + "rem" : ui.one ? (NC > 1 ? "6.4rem" : "") : (lay.how === "inline" ? "16rem" : n * NC <= 3 ? "12rem" : "9.5rem");
   st.setProperty("--ys-f", f); st.setProperty("--ys-cw", cw); if (lw) st.setProperty("--ys-lw", lw); else st.removeProperty("--ys-lw");
+  $("game").classList.toggle("is-roomy", tv && n * NC <= 4);   // the TV: a wider dice column, bigger dice (index.html)
   if (tv) st.setProperty("--ys-rowh", "0px"); else st.removeProperty("--ys-rowh");
 }
 function renderCard() {

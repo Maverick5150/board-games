@@ -314,6 +314,10 @@
   html[data-tv] .yz-game{--yz-rowh:0px; width:auto; height:calc(100vh - var(--yz-bar,4.75rem)); grid-template-columns:minmax(0,27rem) minmax(0,1fr); grid-template-rows:minmax(0,1fr); grid-template-areas:"left right"; column-gap:2rem; row-gap:0;
     padding:.5rem var(--gutter) 1.6rem}
   html[data-tv] .yz-left{gap:.6rem; overflow:visible}
+  html[data-tv] .yz-game.is-roomy{grid-template-columns:minmax(0,31rem) minmax(0,1fr)}   /* four score columns or fewer: big dice (the CEO, 2026-12-27: "They should be bigger") */
+  html[data-tv] .yz-game.is-roomy .yz-dice{width:100%}
+  html[data-tv] .yz-card .ys-sheet.is-fit .ys-r--box .ys-v{font-size:1.3em; line-height:1}   /* the scores in the boxes: the biggest text on the pad */
+  .bg-fp__slot{flex-wrap:wrap}   /* who goes first: five dice a player wrap inside the lane, never cut off */
   html[data-tv] .yz-chips{display:flex}
   html[data-tv] #yzRnd{display:none}   /* the round is in the line under the name and in the top bar; the room goes to the sub line, which used to be cut short on Triple */
   html[data-tv] #yzHint{margin-bottom:.5rem}
