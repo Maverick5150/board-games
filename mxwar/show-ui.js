@@ -1,0 +1,229 @@
+/* MOTOCROSS WAR - THE SHOW SCREEN (MXWar.ShowUI; number 14, helper B): what the viewer sees of a show (show.js): real race TV, big and readable on a Fire TV (960x540: every size is in
+   vh, so it follows the picture), a bug ("HIGHLIGHTS"), titles, a lower third for every clip (number, name, what happened, how close), a slim ticker with the order, one hint.
+   ONE press ends the whole show: any key of the remote (OK / Back), a tap, a click. The press is eaten (it never reaches the results behind it).
+   Both pages call the same thing:   MXWar.ShowUI.run("pre" | "post", G, api) -> Promise("end" | "skip" | "none")
+     api = { V: view or null (V.clip / V.clipStop / V.seen when helper A's r3d-show.js is there), fast: bool (Game speed Fast: half as many clips), tv: bool,
+             seg(seg, i, n): the page's hook for every segment that goes on (announcers, phones), end(why): the page's hook when it is over, race: the race (pre) }
+   Without V.clip (or when it cannot play a moment) a clip is a STILL: the number and name big, the facts, and for a finish the gap between the two riders drawn to scale.
+   Nothing here touches the race: the live state, the results and the saves are exactly as before. No playing cards: the words here never speak of cards. */
+(function(g){
+"use strict";
+var MX=g.MXWar=g.MXWar||{};
+if(MX.ShowUI) return;
+var doc=g.document, root=null, st=null, CSSID="mxShowCss";
+var CSS=[
+".mxs{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9500;color:#fff;font-family:'MXW Barlow Condensed','Barlow Condensed','Arial Narrow',Arial,sans-serif;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}",
+".mxs *{box-sizing:border-box}",
+".mxs-bg{position:absolute;left:0;top:0;right:0;bottom:0;background:radial-gradient(120% 90% at 30% 35%,#1e2a44 0%,#0a0e18 60%,#05070c 100%);transition:opacity .35s}",
+".mxs.is-still .mxs-bg{background:radial-gradient(120% 90% at 30% 35%,#26334d 0%,#0c111c 60%,#05070c 100%)}",
+".mxs.is-clip:not(.is-still) .mxs-bg{background:linear-gradient(180deg,rgba(0,0,0,0) 62%,rgba(0,0,0,.62) 100%)}",
+".mxs-top{position:absolute;left:3vh;top:2.6vh;display:flex;align-items:stretch;height:6vh;transition:opacity .3s}",
+".mxs-bug{display:flex;align-items:center;padding:0 2.2vh;background:#d4111c;color:#fff;font-weight:800;font-size:3.6vh;letter-spacing:.12em;text-transform:uppercase}",
+".mxs-where{display:flex;align-items:center;padding:0 2.2vh;background:rgba(10,13,22,.9);font-weight:600;font-size:3.2vh;letter-spacing:.04em}",
+".mxs-tag{position:absolute;right:3vh;top:2.6vh;height:6vh;display:flex;align-items:center;padding:0 2.2vh;background:rgba(10,13,22,.9);border-bottom:.5vh solid #ffb300;font-weight:700;font-size:3.2vh;letter-spacing:.1em;text-transform:uppercase}",
+".mxs-main{position:absolute;left:6vh;right:6vh;top:22vh;transition:opacity .35s,transform .35s}",
+".mxs-eye{font-weight:700;font-size:3.4vh;letter-spacing:.14em;text-transform:uppercase;color:#ffb300;margin-bottom:1.2vh}",
+".mxs-big{font-weight:800;font-size:11vh;line-height:1.02;text-transform:uppercase;text-shadow:0 .5vh 2vh rgba(0,0,0,.6)}",
+".mxs-big.is-mid{font-size:8.6vh}",
+".mxs-small{margin-top:2.2vh;font-weight:600;font-size:4vh;line-height:1.25;color:#e8ecf5;max-width:84vw}",
+".mxs-pl{display:inline-flex;align-items:center;justify-content:center;min-width:8vh;height:6.4vh;padding:0 1.4vh;margin-right:2vh;border-radius:.8vh;font-weight:800;font-size:4.4vh;vertical-align:middle;box-shadow:0 .3vh 1vh rgba(0,0,0,.5)}",
+".mxs-lt{position:absolute;left:0;bottom:11.5vh;max-width:92vw;display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .38s cubic-bezier(.2,.8,.2,1)}",
+".mxs-lt.is-on{transform:none}",
+".mxs-lt1{display:flex;align-items:center;padding:1.2vh 3vh 1vh 3vh;background:rgba(255,255,255,.96);color:#0b1020;font-weight:800;font-size:6.2vh;text-transform:uppercase;line-height:1.05;white-space:nowrap}",
+".mxs-lt1 .mxs-pl{height:6vh;font-size:4.2vh;margin-right:2vh}",
+".mxs-lt2{padding:1vh 3vh 1.1vh;background:#d4111c;color:#fff;font-weight:700;font-size:4vh;letter-spacing:.02em;white-space:nowrap}",
+".mxs-still{position:absolute;left:6vh;right:6vh;top:17vh;bottom:30vh;display:none;align-items:center;justify-content:center;flex-direction:column}",
+".mxs.is-still .mxs-still{display:flex}",
+".mxs-sbig{font-weight:800;font-size:14vh;line-height:1;text-transform:uppercase;text-shadow:0 .6vh 2.4vh rgba(0,0,0,.7);text-align:center}",
+".mxs-sk{margin-top:1.6vh;font-weight:700;font-size:4.4vh;letter-spacing:.18em;text-transform:uppercase;color:#ffb300}",
+".mxs-gap{position:relative;width:100%;height:15vh;margin-top:3vh}",
+".mxs-gap i{position:absolute;top:0;bottom:0;width:.7vh;background:repeating-linear-gradient(180deg,#fff 0 1.6vh,#111 1.6vh 3.2vh)}",
+".mxs-gap b{position:absolute;top:50%;margin-top:-4vh}",
+".mxs-gap s{position:absolute;top:100%;font-style:normal;text-decoration:none;font-weight:800;font-size:4.6vh;color:#ffb300;margin-top:.6vh}",
+".mxs-tick{position:absolute;left:0;right:0;bottom:0;height:7.6vh;display:flex;align-items:center;gap:3vh;padding:0 3vh;background:rgba(8,11,19,.94);border-top:.5vh solid #d4111c;font-weight:700;font-size:3.3vh;white-space:nowrap;overflow:hidden}",
+".mxs-tick u{text-decoration:none;color:#ffb300;font-weight:800;letter-spacing:.1em;margin-right:.6vh}",
+".mxs-hint{position:absolute;right:3vh;bottom:9.2vh;font-weight:600;font-size:3.1vh;color:#cfd6e6;background:rgba(8,11,19,.7);padding:.5vh 1.6vh;border-radius:.8vh}",
+".mxs-prog{position:absolute;left:0;right:0;top:0;height:.9vh;display:flex;gap:.5vh}",
+".mxs-prog i{flex:1;background:rgba(255,255,255,.22)}",
+".mxs-prog i.is-on{background:#d4111c}.mxs-prog i.is-done{background:rgba(255,255,255,.8)}",
+".mxs-rows{margin-top:2.6vh;display:flex;flex-direction:column;gap:1vh}",
+".mxs-row{display:flex;align-items:center;font-weight:700;font-size:4.6vh;background:rgba(10,13,22,.82);padding:.5vh 2vh;max-width:78vw}",
+".mxs-row .mxs-pl{width:11vh;margin-right:2.4vh;height:5.4vh;font-size:3.8vh}",
+".mxs-main.is-pts{top:14vh}",
+".mxs-main.is-pts .mxs-rows{margin-top:1.4vh;gap:.6vh}",
+".mxs-row span{margin-left:auto;padding-left:4vh;color:#ffb300}",
+".mxs-row em{font-style:normal;width:6vh;color:#9fb0cf}",
+".mxs.is-photo .mxs-still{display:block;left:0;right:0;top:0;bottom:0}",
+".mxs-ph{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform-origin:60% 55%;animation:mxsPush 5s linear forwards}",
+"@keyframes mxsPush{from{transform:scale(1)}to{transform:scale(1.09)}}",
+".mxs.is-photo .mxs-bg{background:#05070c}",
+".mxs.is-quiet .mxs-main,.mxs.is-quiet .mxs-top{opacity:0}",
+".mxs.is-quiet .mxs-lt{transform:translateX(-102%)}",
+".mxs.is-reduced *{transition:none!important}",
+"body.mx-showing .bg-topbar,body.mx-showing #youBox,body.mx-showing #tower,body.mx-showing #towerHead,body.mx-showing #towerSub,body.mx-showing #camBtn,body.mx-showing #banner,body.mx-showing #flipBtn,body.mx-showing .mx-fly,body.mx-showing #mxpTower,body.mx-showing #mxpHead,body.mx-showing #mxpFly,body.mx-showing #v3hold,body.mx-showing .mx-rhead,body.mx-showing .mx-acts,body.mx-showing .mx-stat,body.mx-showing #capBand,body.mx-showing #mxpCap,body.mx-showing .bg-hintbar,body.mx-showing .mx-gate,body.mx-showing #gate,body.mx-showing #rivChip,body.mx-showing #lapChip,body.mx-showing #stdBtn,body.mx-showing #skipBtn,body.mx-showing #autoBtn,body.mx-showing .mx-tower,body.mx-showing .mx-chip,body.mx-showing .mx-dust,body.mx-showing .mxp-chip,body.mx-showing #mxpPip,body.mx-showing #mxpClock,body.mx-showing .mxp-bar{visibility:hidden!important}",
+"html body.mx-showing.mx-3d .mx-arena{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;z-index:9400!important}",
+"body.mx-showing.mx-3d .mx-v3{height:100%!important}",
+".mxs-cols{margin-top:2vh;display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:.8vh 5vh;font-weight:800;font-size:5.2vh;text-transform:uppercase;text-shadow:0 .4vh 1.6vh rgba(0,0,0,.8)}",
+".mxs-cols span{display:flex;align-items:baseline}",
+".mxs-cols em{font-style:normal;width:5vh;color:#ffb300;font-size:3.6vh}",
+".mxs.is-clip .mxs-main{text-shadow:0 .4vh 2vh rgba(0,0,0,.9)}",
+".mxs-cap{position:absolute;left:3vh;bottom:2.2vh;max-width:78vw;font-weight:600;font-size:3.2vh;line-height:1.2;color:#e8ecf5;background:rgba(8,11,19,.78);padding:.5vh 1.6vh;border-left:.6vh solid #ffb300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+".mxs-cap:empty{display:none}",
+".mxs.has-tick .mxs-cap{bottom:8.8vh}",
+".mxs.has-tick .mxs-lt{bottom:19vh}"
+].join("\n");
+
+function css(){ if(!doc||doc.getElementById(CSSID)) return; var s=doc.createElement("style"); s.id=CSSID; s.textContent=CSS; doc.head.appendChild(s); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function onTV(){ try{ return doc.documentElement.hasAttribute("data-tv"); }catch(e){ return false; } }
+function reduced(){ try{ return !!(g.matchMedia&&g.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){ return false; } }
+function chip(G,id){
+  var R=G&&G.riders&&G.riders[id]; if(!R) return "";
+  var bg="#f2f4f8", fg="#183a8c", A=MX.Art; try{ var c=A&&A.mk?A.mk(R.bike):null; if(c&&c[0]){ bg=c[0]; fg=bg==="#f2f4f8"?"#183a8c":"#f2f2f6"; } }catch(e){}
+  return '<span class="mxs-pl" style="background:'+bg+";color:"+fg+'">'+esc(R.plate)+"</span>";
+}
+
+/* ---------------- the show in progress ---------------- */
+function mount(kind,api){
+  css(); unmount();
+  root=doc.createElement("div"); root.id="mxShow"; root.className="mxs"+(reduced()?" is-reduced":""); root.setAttribute("data-show",kind); root.setAttribute("role","status"); root.setAttribute("aria-live","polite");
+  root.innerHTML='<div class="mxs-bg"></div><div class="mxs-still" id="mxsStill"></div><div class="mxs-top" id="mxsTop"></div><div class="mxs-tag" id="mxsTag" hidden></div><div class="mxs-main" id="mxsMain"></div>'+
+    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div>';
+  doc.body.appendChild(root); try{ doc.body.classList.add("mx-showing"); }catch(e){}
+  return root;
+}
+function unmount(){ if(root&&root.parentNode) root.parentNode.removeChild(root); root=null; try{ doc.body.classList.remove("mx-showing"); }catch(e){} }
+function $(id){ return doc.getElementById(id); }
+
+function tickHTML(G,order){
+  if(!order||!order.length) return "";
+  return '<u>'+(order.label||"RESULT")+'</u>'+order.slice(0,6).map(function(id,i){ var R=G.riders[id]; return R?(i+1)+" "+esc((R.name||"").split(" ").slice(-1)[0].toUpperCase()):""; }).join("&nbsp;&nbsp;");
+}
+
+function stillHTML(G,seg){
+  var m=seg.m, lt=seg.lt, h="", R=G.riders;
+  var k=m.k, word={finish:"The finish",near:"Photo finish",lead:"For the lead",pass:"The pass",fall:"Down",holeshot:"Holeshot",win:"The winner"}[k]||"";
+  h+='<div class="mxs-sbig">'+chip(G,lt.id)+esc(R[lt.id]?R[lt.id].name.split(" ").slice(-1)[0]:"")+"</div><div class=\"mxs-sk\">"+esc(word)+"</div>";
+  if((k==="finish"||k==="near")&&m.gap!=null&&lt.id2){
+    var pct=Math.min(34,Math.max(5,m.gap*34/Math.max(0.35,Math.min(1.4,m.gap*1.6))));   /* the gap, to scale up to a second and a bit */
+    h+='<div class="mxs-gap"><i style="left:88%"></i><b style="left:'+(88-2.5)+'%;transform:translateX(-100%)">'+chip(G,lt.id)+'</b><b style="left:'+(88-pct)+'%;transform:translateX(-100%)">'+chip(G,lt.id2)+'</b><s style="left:'+(88-pct/2)+'%;transform:translateX(-50%)">'+esc(window.MXWar.Show.fmtGap(m.gap))+"</s></div>";
+  }
+  return h;
+}
+
+/* ---------------- run ---------------- */
+function run(kind,G,api){
+  api=api||{};
+  var SH=MX.Show;
+  return new Promise(function(resolve){
+    if(!doc||!SH||!G){ resolve("none"); return; }
+    if(st){ resolve("none"); return; }
+    var V=api.V||null;
+    function go(segs){
+      if(!segs||!segs.length){ resolve("none"); return; }
+      start(kind,G,api,segs,resolve);
+    }
+    if(kind==="pre"){ var t0=Date.now(), W=function(){ var ok=true; try{ ok=!api.ready||api.ready(); }catch(e){ ok=true; } if(ok||Date.now()-t0>14000) go(SH.pre(G,G.ri,api.race||G.race,{fast:!!api.fast,flown:!!api.flown})); else setTimeout(W,150); }; W(); return; }   /* (the first picture of the 3D view stands before the show starts: never a dark empty screen) */
+    /* post: the scan of the finished race (started when the flag fell) may still be running: wait for it a few seconds at most, never longer */
+    var done=false, to=setTimeout(function(){ if(done) return; done=true; resolve("none"); },5000);
+    SH.prepare(G,false);
+    SH.ready(function(ms0){
+      if(done) return; done=true; clearTimeout(to);
+      if(ms0==null){ resolve("none"); return; }
+      var seen=null; try{ seen=V&&V.seen?V.seen():null; }catch(e){ seen=null; }
+      var ms=SH.moments(G,seen);
+      go(SH.post(G,ms||[],{fast:!!api.fast}));
+    });
+  });
+}
+
+function start(kind,G,api,segs,resolve){
+  var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last();
+  var order=null; try{ var lr=G.last; if(kind==="post"&&lr&&lr.order){ order=lr.order.slice(0,6); order.label="FINAL"; } }catch(e){}
+  var prog=$("mxsProg"); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join("");
+  var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}; where=(c.city||c.venue||"")+" · "+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}
+  if(kind==="post"&&MX.Photos){ try{ var cc=G.cal[kp&&kp.ri!=null?kp.ri:G.ri]||{}; MX.Photos.begin({key:(kp&&kp.key)||"",venue:cc.venue||cc.city||"",label:kp&&kp.label||"",year:G.year}); }catch(e){} }   /* number 14-pre: this race's stills for the next place's look back */
+  $("mxsTop").innerHTML='<b class="mxs-bug">'+(kind==="pre"?"Coming up":"Highlights")+'</b><span class="mxs-where">'+esc(where)+"</span>";
+  if(order&&order.length){ $("mxsTick").innerHTML=tickHTML(G,order); $("mxsTick").hidden=false; el.classList.add("has-tick"); }
+  st={ kind:kind, el:el, segs:segs, i:-1, end:end, V:V };
+
+  function end(why){
+    if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
+    try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
+    if(MX.ShowPics) MX.ShowPics.off(V);
+    g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true);
+    eatLater();
+    unmount();
+    try{ MX.Show.noteEnd(G,why,kind); }catch(e){}
+    if(api.end) try{ api.end(why,kind); }catch(e){}
+    resolve(why);
+  }
+  function onKey(e){ if(over) return; if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; if(Date.now()-born<350) return; end("skip"); }
+  function onTap(e){ e.preventDefault(); e.stopPropagation(); if(Date.now()-born<350) return; end("skip"); }
+  g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
+  el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
+
+  var inGame=false, capT=setInterval(function(){ try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+": ":"")+t.textContent).replace(/\s+/g," ").trim():""; if(cp.textContent!==v) cp.textContent=v; }catch(e){} },250);
+  function show(seg){
+    if(seg.ph==="game") inGame=true; else if(seg.ph==="back"||seg.ph==="fwd"||seg.ph==="race") inGame=false;
+    var main=$("mxsMain"), lt=$("mxsLt"), still=$("mxsStill"), tag=$("mxsTag");
+    el.classList.remove("is-clip","is-still","is-quiet","is-photo"); lt.classList.remove("is-on"); still.innerHTML="";
+    try{ var bg=el.querySelector(".mxs-bug"); if(bg) bg.textContent=kind==="post"?"Highlights":seg.back||seg.ph==="back"?"Look back":seg.ph==="game"||seg.ph==="picks"||inGame?"Pre-game":"Coming up"; }catch(e){}
+    tag.hidden=!seg.tag||seg.k==="title"||seg.k==="spot"||seg.k==="next"||seg.k==="points"; if(!tag.hidden) tag.textContent=seg.tag;
+    var h="";
+    if(seg.k==="title"){ h=(seg.eyebrow?'<div class="mxs-eye">'+esc(seg.eyebrow)+"</div>":"")+'<div class="mxs-big">'+esc(seg.big)+'</div><div class="mxs-small">'+esc(seg.small)+"</div>"; }
+    else if(seg.k==="spot"){ h='<div class="mxs-eye">'+esc(seg.tag)+'</div><div class="mxs-big is-mid">'+(seg.plate&&seg.ids&&seg.ids[0]?chip(G,seg.ids[0]):"")+esc(seg.big)+'</div><div class="mxs-small">'+esc(seg.small)+"</div>"; }
+    else if(seg.k==="points"){ h='<div class="mxs-eye">'+esc(seg.tag)+'</div><div class="mxs-big is-mid">'+esc(seg.big)+'</div><div class="mxs-rows">'+seg.rows.map(function(r){ return '<div class="mxs-row"><em>'+r.p+"</em>"+chip(G,r.id)+esc(r.n)+"<span>"+r.pts+(r.d?" · -"+r.d:"")+"</span></div>"; }).join("")+"</div>"; }
+    else if(seg.k==="next"){ h='<div class="mxs-eye">'+esc(seg.tag)+'</div><div class="mxs-big is-mid">'+esc(seg.big)+"</div>"+(seg.names&&seg.names.length?'<div class="mxs-cols">'+seg.names.map(function(n,q){ return "<span><em>"+(q+1)+"</em>"+esc(n)+"</span>"; }).join("")+"</div>":""); }
+    main.innerHTML=h; main.style.display=seg.k==="clip"?"none":""; main.className="mxs-main"+(seg.k==="points"?" is-pts":"");
+    if(seg.k==="title"&&kind==="pre") $("mxsTop").style.opacity="0"; else $("mxsTop").style.opacity="";
+    if(seg.k==="clip"||(seg.k==="next"&&seg.m)){ el.classList.add("is-clip"); }
+    el.classList.remove("is-3d"); if(kind==="pre"&&MX.ShowPics&&seg.k!=="clip") MX.ShowPics.seg(V,G,api,seg,el);   /* number 14-pre: the live 3D picture behind the words */
+    if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
+  }
+  function showLower(seg){
+    var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
+    void lt.offsetWidth; lt.classList.add("is-on");
+  }
+  function mark(){ var a=prog.children; for(var k=0;k<a.length;k++) a[k].className=k<i?"is-done":k===i?"is-on":""; }
+  function next(){
+    if(over) return; clearTimeout(T);
+    try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
+    i++; st&&(st.i=i);
+    if(i>=segs.length){ end("end"); return; }
+    var seg=segs[i]; mark(); show(seg);
+    var said=true; if(api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
+    var hold=seg.ms||4000;
+    if(said===false&&hold>3000&&seg.k!=="photo"){ hold=3000; if(seg.k==="clip"){ var cut=setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) next(); },3000); } }   /* (nobody says a word over it: at most 3 s, never a silence longer) */
+    if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
+    if(seg.k==="clip"||(seg.k==="next"&&seg.m&&V&&V.clip)){
+      var played=false, settled=false, tgo=null;
+      var fallback=function(){ if(settled||over) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
+      if(V&&V.clip){
+        var p=null; try{ p=V.clip({ t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, slow:seg.slow?1:0, rec:seg.rec||null, back:seg.back?1:0 }); }catch(e){ p=null; }
+        if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+1500){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
+        if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+4000);   /* (a clip that never ends) */
+          p.then(function(ok){ if(settled||over) return; if(ok){ settled=true; clearTimeout(T); setTimeout(function(){ next(); },250); } else fallback(); },function(){ fallback(); });
+          if(seg.lt) setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450);          return; }
+      }
+      fallback(); return;
+    }
+    T=setTimeout(next,hold);
+  }
+  /* the first segment: a beat after the overlay is on */
+  T=setTimeout(next,30);
+}
+
+/* a press that ended a show must not also press the button behind it: for a moment the keys, taps and clicks that follow are eaten */
+function eatLater(){
+  var until=Date.now()+420;
+  function eat(e){ if(Date.now()>until){ cleanup(); return; } e.preventDefault(); e.stopPropagation(); }
+  var evs=["keydown","keyup","keypress","click","touchend","pointerup","mouseup"];
+  function cleanup(){ evs.forEach(function(n){ g.removeEventListener(n,eat,true); }); }
+  evs.forEach(function(n){ g.addEventListener(n,eat,true); }); setTimeout(cleanup,460);
+}
+
+function active(){ return !!st; }
+function skip(){ if(st) { st.end("skip"); return true; } return false; }
+MX.ShowUI={ run:run, active:active, skip:skip, css:CSS };
+})(typeof window!=="undefined"?window:this);

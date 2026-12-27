@@ -23,13 +23,13 @@ export function era(year){
   /* the longest flight the picture lets a bike fly (m, lip to touch): the stadium's big double of 1974 to the triples of the nineties */
   o.flight=y<=1976?14:y<=1979?15:y<=1981?16:y<=1983?17.5:y<=1985?19.5:y<=1987?21:y<=1989?22.5:y<=1993?24:y<=1996?25:26;
   o.hk=clamp(o.flight/25,0.5,1);                                 /* how high the faces and the rhythm mounds stand compared with today's */
-  o.triple=y>=1987; o.rhythmMax=y<=1981?1:y<=1989?2:3;           /* the biggest way a rhythm lane's mounds are taken: 1 = rolled over, 2 = doubles, 3 = triples */
+  o.triple=y>=1986; o.rhythmMax=y<=1981?1:y<=1989?2:3;           /* the biggest way a rhythm lane's mounds are taken: 1 = rolled over, 2 = doubles, 3 = triples */
   o.whoopH=y<=1981?0.42:y<=1985?0.52:y<=1989?0.62:y<=1993?0.70:0.75; o.whoopSp=y<=1985?5.0:y<=1993?4.6:4.2;
   o.berm=y<=1979?0.45:y<=1985?0.8:y<=1991?1.05:y<=1996?1.3:1.5;  /* flat turns: the dirt was ridden where it lay */
   o.vtop=y<=1979?12.8:y<=1985?13.8:y<=1991?14.8:y<=1996?15.3:15.5; o.acc=y<=1979?0.50:y<=1985?0.58:y<=1991?0.64:y<=1996?0.69:0.72;
   /* the bike */
   o.twin=y<=1980; o.travel=y<=1974?0.12:y<=1977?0.16:y<=1980?0.19:y<=1981?0.24:y<=1984?0.27:y<=1989?0.29:0.30; o.sag=o.travel*0.33;
-  o.air=y<=1982; o.drumF=y<=1981; o.drumR=y<=1984; o.roundPlate=y<=1984; o.roundTank=y<=1982; o.longSeat=y<=1986; o.pipe=y<=2003;
+  o.air=y<=1981; o.drumF=y<=1981; o.drumR=y<=1984; o.roundPlate=y<=1984; o.roundTank=y<=1981; o.longSeat=y<=1986; o.pipe=y<=2003;
   o.open=y<=1980; o.mouth=y<=1980;                              /* open-face helmet, peak and mouth guard */
   /* the style (r3d-style.js carries the man; this is the time): how much he stands, how rarely he scrubs, when a whip is ridden at all */
   o.stand=y<=1979?0.45:y<=1985?0.62:y<=1991?0.8:0.95; o.scrub=y<=1989?0:y<=1994?0.35:y<=1997?0.7:1; o.whip=y<=1989?0:y<=1993?0.3:y<=1996?0.6:1; o.feet=y<=1985?1:y<=1992?0.7:0.5;
@@ -54,22 +54,24 @@ export const OLD={
 const J=o=>JSON.parse(JSON.stringify(o));
 /* layout(L, year) -> a new layout (never the picked one: it is cached by the layouts file) or L itself for a year without changes, a researched track (traced obstacles or measured ground) */
 export function layout(L,year){
-  const E=era(year); if(!E.old||!L||!L.features||L.shared||L.prof||L.pts) return L;
-  const out=J(L); out.berm=Math.min(out.berm||1.5,E.berm); out.vtop=Math.min(out.vtop||15.5,E.vtop); out.acc=Math.min(out.acc||0.72,E.acc); out.era=E.year;
-  const capGap=E.flight*0.9-1.4;
+  const E=era(year); if(!E.old||!L||!L.features||L.shared||L.prof) return L;
+  const out=J(L), outdoor=L.kind==="outdoor", fk=outdoor?1.15:1, cap=E.flight*fk, capGap=cap*0.9-1.4;
+  out.berm=Math.min(out.berm||1.5,E.berm); out.vtop=Math.min(out.vtop||(outdoor?23:15.5),outdoor?E.vtop*1.45:E.vtop); out.acc=Math.min(out.acc||0.72,E.acc); out.era=E.year;
+  const hk=E.hk, sc=(v,lo)=>v==null?v:v*lerp(lo,1,hk);
   out.features=out.features.map(f=>{
-    if(f.k==="jump"&&!f.table){ const g=f.peak-f.lip; if(g>capGap){ const k=capGap/g, hk=E.hk;
-        const down=f.s1-f.peak; f.peak=f.lip+g*k; f.touch=f.peak+1.4; f.s1=f.peak+down;   /* (the landing's down ramp keeps its length) */
-        if(f.mid&&!E.triple){ delete f.mid; f.name=/triple/i.test(f.name||"")?"The big double":f.name; } f.big=f.big&&E.flight>=19; f.h=(f.h||2)*lerp(0.6,1,hk); f.hl=(f.hl!=null?f.hl:f.h*1.05)*lerp(0.65,1,hk); }
-      else { f.h=(f.h||2)*lerp(0.7,1,E.hk); if(f.hl!=null) f.hl*=lerp(0.7,1,E.hk); }
-      if(!E.triple&&f.mid){ delete f.mid; }
-      return f; }
-    if(f.k==="jump"&&f.table){ const top=f.end-f.lip, cap=Math.max(5,E.flight-9); if(top>cap){ const d=top-cap; f.end-=d; f.s1-=d; if(f.touch!=null) f.touch-=d; } f.h=(f.h||1.7)*lerp(0.6,1,E.hk); return f; }
-    if(f.k==="rhythm"&&E.rhythmMax===1){ const n=Math.max(4,(f.combo||[2,2,3]).reduce((a,b)=>a+b,0)), sp=6.4; return {k:"rollers",from:f.from,to:f.from+n*sp,n:n,h:0.34+0.1*E.hk,name:"The rollers"}; }   /* (before 1982 a lane of mounds was a row of bumps, ridden through) */
-    if(f.k==="rhythm"){ f.h=(f.h||1.35)*lerp(0.55,1,E.hk); f.combo=(f.combo||[2,3,2]).map(c=>Math.min(c,E.rhythmMax)); if(E.rhythmMax===1) f.combo=f.combo.map(()=>1).concat([1,1]); f.sp=Math.max(f.sp||5.6,E.year<=1985?6.2:5.8); return f; }
-    if(f.k==="whoops"){ f.h=E.whoopH; f.sp=E.whoopSp; delete f.n; return f; }
-    if(f.k==="step"){ f.h1=(f.h1||1.1)*lerp(0.6,1,E.hk); f.h2=(f.h2||2.1)*lerp(0.5,1,E.hk); return f; }
-    if(f.k==="rollers"){ f.h=(f.h||0.8)*lerp(0.6,1,E.hk); return f; }
+    if(f.k==="jump"&&!f.table){
+      if(f.peak!=null){ const g=f.peak-f.lip; if(g>capGap){ const k=capGap/g, down=f.s1-f.peak; f.peak=f.lip+g*k; f.touch=f.peak+1.4; f.s1=f.peak+down; if(f.big&&cap<19) f.big=false; } }
+      else if(f.gap!=null&&f.gap>capGap){ f.gap=capGap; if(f.big&&cap<19) f.big=false; }
+      if(f.mid&&!E.triple){ delete f.mid; if(/triple/i.test(f.name||"")) f.name="The big double"; }
+      f.h=sc(f.h||2,0.6); if(f.hl!=null) f.hl=sc(f.hl,0.65); return f; }
+    if(f.k==="jump"&&f.table){ const tcap=Math.max(5,cap-9);
+      if(f.end!=null){ const d=(f.end-f.lip)-tcap; if(d>0){ f.end-=d; f.s1-=d; if(f.touch!=null) f.touch-=d; } } else if(f.top>tcap) f.top=tcap;
+      f.h=sc(f.h||1.7,0.6); return f; }
+    if(f.k==="rhythm"&&E.rhythmMax===1){ const n=Math.max(4,(f.combo||[2,2,3]).reduce((a,b)=>a+b,0)), sp=6.4; return {k:"rollers",from:f.from,to:f.from+n*sp,n:n,h:0.34+0.1*hk,name:"The rollers"}; }   /* (before 1982 a lane of mounds was a row of bumps, ridden through) */
+    if(f.k==="rhythm"){ f.h=sc(f.h||1.35,0.55); f.combo=(f.combo||[2,3,2]).map(c=>Math.min(c,E.rhythmMax)); f.sp=Math.max(f.sp||5.6,E.year<=1985?6.2:5.8); return f; }
+    if(f.k==="whoops"){ f.h=outdoor?Math.min(f.h||0.5,E.whoopH*0.75):E.whoopH; f.sp=Math.max(f.sp||0,E.whoopSp); delete f.n; return f; }
+    if(f.k==="step"){ f.h1=sc(f.h1||1.1,0.6); f.h2=sc(f.h2||2.1,0.5); return f; }
+    if(f.k==="rollers"){ f.h=sc(f.h||0.8,0.6); return f; }
     return f; });
   return out;
 }
@@ -110,8 +112,25 @@ export function dressDrum(K,B,rear,d,TV){
   const drum=lathe([[0.020,0],[R,0],[R+0.004,0.006],[R+0.004,0.034],[R-0.012,0.040],[R-0.030,0.040],[0.030,0.026],[0.020,0.020]],d>=2?24:12); drum.applyMatrix4(Zaxis); B.add(drum,withMat(MAT.hub,{m:Tm(0,0,z-0.002),uv:"none",noGrad:true}));
   B.add(rod(V(0.0,R*0.6,z+0.040),V(rear?-0.09:0.06,R*0.6+(rear?0.07:-0.20),z+0.040),0.0085,0.0085,5),withMat(MAT.aluD,{uv:"none"}));   /* the torque arm */
 }
+/* the expansion chamber of a two-stroke: the header swells into a fat tapered belly on the right of the engine (it lies over the thin header of the model, which stays inside it) */
+export function dressPipe(K,B,d,TV){
+  const {V,withMat,MAT,sweep}=K, H=K.HDR.map(p=>V(p[0],p[1],p[2]+0.012)), rad=t=>0.0185+0.036*Math.pow(Math.sin(Math.PI*Math.min(1,Math.max(0,(t-0.08)/0.78))),1.2)+0.004*t;
+  B.add(sweep(H,rad,d>=2?12:d===1&&!TV?8:6,{per:d>=2?3:1,caps:false}),withMat(MAT.exh,{ao:0.9}));
+}
 /* ---------------- 3. THE RIDER and the RIDING ---------------- */
 /* how a rider of this year rides: the multipliers r3d-air.js / r3d-riding.js may apply (1 = today); never a rule that moves the model */
 export function ride(year){ const E=era(year); return {stand:E.stand,scrub:E.scrub,whip:E.whip,feet:E.feet,heel:E.heel,nofoot:E.nofoot}; }
 /* ---------------- 4. THE PLACE ---------------- */
 export function place(year){ const E=era(year); return {wall:E.wall,bales:E.bales,rope:E.rope,snow:E.snow,banner:E.banner,old:E.old}; }
+/* the ad boards of the old seasons, drawn over the modern strip (8 panels of PW x PH): painted plywood in dull flat colours with one plain word each, a rope-and-stake look in the first years; fewer words the earlier the year (era().banner) */
+export function boards(x,PW,PH,year,R){
+  const E=era(year), W=PW*8, cols=[["#d9d2bd","#2a2a26"],["#7d1f1c","#e8e0cc"],["#1d2c4a","#e6dcc0"],["#4b5b3a","#ece6d2"],["#c9b27a","#2b2418"],["#2b2b2b","#d8d0b8"],["#a8452a","#efe6cf"],["#cfc8b4","#7a1d1d"]],
+    wd=["MX WAR","SUPERCROSS","MOTOCROSS","RACE DAY","PITS","MX WAR","FULL SEND","SUPERCROSS"], blank=Math.round((1-E.banner)*8*0.9);
+  x.save(); x.setTransform(1,0,0,1,0,0);
+  for(let k=0;k<8;k++){ const c=cols[(k*3+year)%8], x0=k*PW, plain=((k*5+year)%8)<blank;
+    x.fillStyle=plain?"#b9ae93":c[0]; x.fillRect(x0,0,PW,PH);
+    x.globalAlpha=0.22; x.fillStyle="#3a2e1c"; for(let i=0;i<14;i++) x.fillRect(x0,R()*PH,PW,0.8+R()*1.4); x.globalAlpha=1;   /* the plank joints and the grain */
+    if(!plain){ x.fillStyle=c[1]; x.font="bold "+Math.round(PH*0.42)+"px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(wd[(k+year)%8],x0+PW/2,PH*0.52,PW*0.9);
+      if(E.year>=1982){ x.fillRect(x0+PW*0.08,PH*0.10,PW*0.84,PH*0.06); x.fillRect(x0+PW*0.08,PH*0.84,PW*0.84,PH*0.06); } } }
+  x.restore();
+}

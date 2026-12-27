@@ -19,6 +19,7 @@ import {BIKE,KICK,CTL,kickTip,buildBike,buildFarBike,buildWheel,buildBlurDisc,tr
 export {BIKE,KICK,kickTip};
 
 import {PLATE} from "./r3d-bike-model.js";
+import {rimFS as KEY_RIM} from "./r3d-key.js";
 import {liveryTexture,hash,BREG,BL} from "./r3d-gear.js";   /* number 30: the printed graphics */
 
 /* ---------------- textures (made once per page, shared by every race) ---------------- */
@@ -233,7 +234,7 @@ function bikeMaterial(lo,D,U,year){
         " totalEmissiveRadiance+=bkEn*vMat.w*bkDry*(vMat.x*0.42*(0.35+0.65*vColor.rgb)+bkPl*(0.040+0.42*bkFr)); }",
         ""].join("\n")); }
     fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider) */
-    sh.fragmentShader=fs;
+    sh.fragmentShader=KEY_RIM(fs);   /* (light and shadow team: the bright edge toward the key light, r3d-key.js) */
   };
   m.customProgramCacheKey=()=>"mxbike5-"+(phys?"phys":std?"std":"lam");
   m.addEventListener("dispose",()=>{ D.t.dispose(); });

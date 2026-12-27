@@ -11,7 +11,9 @@ const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
 export function setFor(look){
-  const A=MXG.CrowdAtlas, yr=look&&look.year||2000; let ls=null; try{ ls=localStorage.getItem("mx_crowd"); }catch(e){} let name=ls?ls:look&&look.crowd||(look&&(look.rain||(look.wet||0)>=0.6||look.weather==="rain")&&A.sets.rain&&A.sets.rain.ok?"rain":yr<2008&&A.sets.old?"old":"modern");
+  const A=MXG.CrowdAtlas, yr=look&&look.year||2000; let ls=null; try{ ls=localStorage.getItem("mx_crowd"); }catch(e){}
+  const wet=look&&(look.rain||(look.wet||0)>=0.6||look.weather==="rain"), era=yr<1985?"e70":yr<2000?"e90":yr<2010?"e00":"modern";   /* (the clothes and the hair of the time: the seventies, the eighties and nineties, the two thousands, today) */
+  let name=ls?ls:look&&look.crowd||(wet&&A.sets.rain&&A.sets.rain.ok?"rain":A.sets[era]?era:"modern");
   if(!A.sets[name]) name="modern"; A.people=A.sets[name].people; A.setName=name; return name; }
 
 /* places: [x, y, z, look, person, random, scale, light] as r3d-outdoor.js found them -> the same, loosened up */
@@ -24,8 +26,13 @@ export function refine(P,ctx){
   /* 1. nobody inside a neighbour: push two that are too close apart, drop what still sits in somebody */
   const drop=new Uint8Array(n);
   for(let it=0;it<2;it++) for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; near(p,0.6,(q,j)=>{ if(j<=i||drop[j]) return; const dx=q[0]-p[0], dz=q[2]-p[2], d=Math.hypot(dx,dz), m=0.46+0.06*(p[5]+q[5]-1); if(d<m){ if(d<0.22){ drop[j]=1; return; } const s=(m-d)/2/d; p[0]-=dx*s; p[2]-=dz*s; q[0]+=dx*s; q[2]+=dz*s; } }); }
-  /* 2. gaps: where the crowd is thick, a few are not there (they went for a drink), never a hole bigger than a few */
-  for(let i=0;i<n;i++){ const p=P[i]; if(!drop[i]&&vnoise(p[0]/5.3+7,p[2]/5.3)<0.30&&R()<0.5) drop[i]=1; }
+  /* 2. where they gather: most of the crowd stands in a few places (the start, the big jump, the hill over the best turn); long stretches of fence have nobody or two or three, and a few stand in a clump of their own */
+  { const C=[], gs=14, cnt=new Map(); for(let i=0;i<n;i++){ if(drop[i]) continue; const k=key(Math.floor(P[i][0]/gs),Math.floor(P[i][2]/gs)); cnt.set(k,(cnt.get(k)||0)+1); }
+    const cells=[]; cnt.forEach((c,k)=>cells.push([c,k])); cells.sort((a,b)=>b[0]-a[0]); const K=Math.max(3,Math.min(8,Math.round(n/220))), top=cells.slice(0,Math.max(K*4,12));
+    for(let t=0;t<60&&C.length<K&&top.length;t++){ const e=top[(R()*R()*top.length)|0], ci=Math.floor(e[1]/8192)-4096, cj=e[1]-(ci+4096)*8192-4096, x=(ci+0.5)*gs, z=(cj+0.5)*gs; if(C.some(c=>Math.hypot(c[0]-x,c[1]-z)<70)) continue; C.push([x,z,26+R()*34,(C.length<2?1:0.8)+R()*0.2]); }
+    for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; let d=9; for(const c of C){ const e=Math.hypot(p[0]-c[0],p[2]-c[1])/c[2]; if(e<d) d=e; }
+      const clump=vnoise(p[0]/7.1+3,p[2]/7.1+9), keep=d<0.55?1:d<1?1-0.55*(d-0.55)/0.45:0.45*Math.exp(-(d-1)*1.8)+0.09, k=Math.min(1,keep*(0.35+1.3*clump));
+      if(R()>k) drop[i]=1; } }
   /* 3. who: the old pick is kept unless the same person stands near; seated ones stay seated; children now and then, one on a man's shoulders is a picture of its own (not here) */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], sitting=!!(pl[p[4]]&&pl[p[4]].sit), used=new Set(), c=[0,0]; near(p,3.6,(q,j)=>{ if(j!==i&&!drop[j]&&j<i) used.add(q[4]); if(j!==i&&Math.hypot(q[0]-p[0],q[2]-p[2])<1.6&&j<i) c[0]++; });
     const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7))){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)) break; } } p[4]=id; }
@@ -34,10 +41,19 @@ export function refine(P,ctx){
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
 
 /* ---------------- the mesh ---------------- */
-const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl;
+const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
 #include <common>
 #include <fog_pars_fragment>
-void main(){ vec4 t=texture2D(map,vUv); float a=t.a;
+void main(){
+  if(vS.z>0.5){ /* the soft contact shadow on the ground, stretched away from the sun: one dark blot, thinned by the picture's own dither */
+    float al=(1.0-smoothstep(0.08,1.0,length(vS.xy)))*vS.z*0.62; float dz=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+    if(uMs<0.5&&al<dz) discard; if(uMs>0.5&&al<0.03) discard;
+    gl_FragColor=vec4(vec3(0.028,0.024,0.020),uMs>0.5?al:1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+    return; }
+  vec4 t=texture2D(map,vUv); float a=t.a;
   float fl=vFl.z*(1.0-smoothstep(0.35,1.0,length((vQ-vFl.xy)*vec2(1.1,2.2)/vFl.w)));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
   vec3 c=min(t.rgb/max(t.a,0.02),vec3(1.0)); c=c*(c*(c*0.305306011+0.682171111)+0.012522878);
@@ -49,10 +65,19 @@ void main(){ vec4 t=texture2D(map,vUv); float a=t.a;
   #include <fog_fragment>
 }`;
 const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform vec4 uAt; uniform float uFlash; uniform float uHd[96];
-attribute vec4 aP; attribute vec4 aD; attribute float aV; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl;
+attribute vec4 aP; attribute vec4 aD; attribute float aV; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
+  vS=vec3(0.0);
+  if(position.z>0.5){ /* the shadow: a flat card on the ground, long away from the sun, as wide as the shoulders */
+    vec2 dir=-normalize(uSd+vec2(0.0001,0.0)); float dd=length(cameraPosition.xz-aP.xz), kk=aV*aD.z*step(1.7,dd), sl=0.95+0.5*fract(aD.y*3.1), sw=0.36+0.10*fract(aD.y*5.3);
+    vec3 pg=aP.xyz+vec3(dir.x*(0.30+position.y*sl*0.5)-dir.y*position.x*sw, 0.05, dir.y*(0.30+position.y*sl*0.5)+dir.x*position.x*sw);
+    vec4 mvg=viewMatrix*vec4(pg,1.0); gl_Position=projectionMatrix*mvg; if(kk<0.5) gl_Position=vec4(2.0,2.0,2.0,1.0);
+    vL=0.5; vUv=vec2(0.0); vCut=0.5; vQ=vec2(0.0); vFl=vec4(0.0); vT=vec3(aD.w); vS=vec3(position.x,position.y,clamp(aD.w*0.9,0.0,1.0)*step(0.3,aD.w));
+    vec4 mvPosition=mvg;
+    #include <fog_vertex>
+    return; }
   vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d;
   float id=aD.x, r=aD.y, r1=fract(r*7.31), r2=fract(r*5.37+0.17), r3=fract(r*13.7+0.41), r4=fract(r*29.3+0.07), r5=fract(r*3.9+0.6);
   vec2 lk=vec2(cos(aP.w),sin(aP.w));
@@ -76,7 +101,7 @@ void main(){
   float el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(1.7,d);
   float hop=(pose==3.0)?abs(sin(uT*(5.8+r2*1.6)+r3*40.0))*0.05:(pose==1.0?0.0:0.0), sway=sin(uT*(0.35+0.5*r2)+r3*30.0)*0.014*(1.0-0.6*step(1.0,pose));
   vec3 upv=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el));
-  vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1+sway)+upv*(position.y*2.2*(0.97+0.06*r5)+hop))*k;
+  vec3 p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1+sway)+upv*(position.y*2.2*(0.93+0.13*r5)+hop))*k;
   vL=0.48+0.34*dot(n,uSd)+dot(vec2(n.y,-n.x),uSd)*position.x*2.6+(position.y-0.4)*0.42;
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
   float u=mix(0.5+position.x,0.5-position.x,flip);
@@ -95,7 +120,7 @@ function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const a=r.getCo
 export function peopleMesh(tier,attrs,n,extra,flash){
   const A=MXG.CrowdAtlas, S=A.sets[A.setName||"modern"], T=S[tier], pl=S.people, rows=Math.ceil(pl.length/A.per), hd=new Float32Array(96);
   for(let i=0;i<pl.length&&i<96;i++) hd[i]=pl[i].h*0.945/2.2;
-  const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
+  const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0, -1,-1,1,1,-1,1,1,1,1,-1,1,1]),3)); g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
   for(const k in attrs) g.setAttribute(k,attrs[k]); g.instanceCount=n;
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo(T.src)},uGain:{value:new THREE.Vector3(1,1,1)},uMs:{value:0},uSd:{value:new THREE.Vector2(1,0)},uSh:{value:new THREE.Vector3(1,1,1)},uSn:{value:new THREE.Vector3(1,1,1)},uK:{value:new THREE.Vector3(1,0,0.4)},
     uAt:{value:new THREE.Vector4(A.cols,rows,0,0)},uFlash:{value:flash},uHd:{value:hd}},extra||{});
