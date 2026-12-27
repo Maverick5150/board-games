@@ -31,6 +31,7 @@ ASSETS3D.push("./r3d-startroad.js");   /* N1: a stretched old stadium's start ro
 ASSETS3D.push("./r3d-even.js");   /* N1: a speed plan a bike can ride: no spurt behind the finish line */
 ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like a bike (the drawn line, the back wheel on its line, the wheels' road speed; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-flow.js");   // the motion that is seen: a flight leaves the lip the way the bike goes (a line of its own)
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
 // a repeated address (Cache.addAll fails on a list that names one twice, and the visual pack's list names these files too)
 const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fonts/barlowcondensed-700-latin.woff2"];
