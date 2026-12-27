@@ -35,11 +35,11 @@ const TUNE=GL.__fxk=GL.__fxk||{lump:1,lumpS:1,dust:1,card:1,crumb:1,clod:1,wall:
    bank = how strongly the dust glows when it is seen against the ring of floodlight banks (forward scattering); size = crumbs and clods larger on the
    lower resolutions and smaller pools (FIRE TV draws 960x540: a 1 cm crumb there is under a pixel at 5 m) */
 const TIERS={
-  high:  {n:"high",   lay:900, specks:20000, spk:1.30, ssz:1.30, clods:1400, puffs:300, haze:36, motes:170, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.30, maxPx:12, bank:0.20, size:1.0},
-  medium:{n:"medium", lay:700, specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
-  low:   {n:"low",    minS:0.006, lay:300, specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
-  ultra: {n:"ultra",  lay:1000, specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
-  stick: {n:"stick",  minS:0.007, lay:480, csz:1.55, ssz:2.0, roost:140, cardA:1.7, dustA:1.5, specks:1800, spk:0.70, spray:1, shut:1/75, clods:150,  puffs:110, puffsRace:84, dsz:1.5, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.9}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
+  high:  {n:"high",   marks:900, lay:900, specks:20000, spk:1.30, ssz:1.30, clods:1400, puffs:300, haze:36, motes:170, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.30, maxPx:12, bank:0.20, size:1.0},
+  medium:{n:"medium", marks:700, lay:700, specks:5000, spk:0.90, ssz:1.15, clods:640,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, maxPx:11, bank:0.18, size:1.15},
+  low:   {n:"low",    minS:0.006, marks:200, lay:300, specks:1200, spk:0.55, clods:240,  puffs:64,  haze:0,  motes:0,   lens:0, rock:8,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, maxPx:9,  bank:0.10, size:1.5},
+  ultra: {n:"ultra",  marks:1200, lay:1000, specks:26000, spk:1.45, ssz:1.30, clods:2000, puffs:380, haze:44, motes:210, lens:6, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, maxPx:13, bank:0.20, size:1.0},
+  stick: {n:"stick",  minS:0.007, marks:360, mkA:0.9, lay:480, csz:1.55, ssz:2.0, roost:140, cardA:1.7, dustA:1.5, specks:1800, spk:0.70, spray:1, shut:1/75, clods:150,  puffs:110, puffsRace:84, dsz:1.5, haze:0,  motes:0,   lens:0, rock:8,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, maxPx:7,  bank:0.02, size:1.25, gain:0.9}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone; the crumbs and the spray are lit like the ground itself: vLit) */
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
 function tierOf(o){
@@ -367,6 +367,29 @@ export function createFx(opts){
     lm4[m]=(c+t*ax*ax)*sx; lm4[m+1]=(t*ax*ay+s*az)*sx; lm4[m+2]=(t*ax*az-s*ay)*sx; lm4[m+4]=(t*ax*ay-s*az)*sy; lm4[m+5]=(c+t*ay*ay)*sy; lm4[m+6]=(t*ay*az+s*ax)*sy; lm4[m+8]=(t*ax*az+s*ay)*sz; lm4[m+9]=(t*ay*az-s*ax)*sz; lm4[m+10]=(c+t*az*az)*sz;
     lm4[m+12]=x; lm4[m+13]=y-f*0.3; lm4[m+14]=z; lcol[j*3]=ccol[o]*1.08; lcol[j*3+1]=ccol[o+1]*1.08; lcol[j*3+2]=ccol[o+2]*1.08; lay.count=lN; layDirty=true;   /* (a little drier than it flew: a day on the ground) */
   }
+  /* ================= THE TYRE MARKS (number 30 D): where a back wheel spun, slid or locked, or a bike came down, the tyre leaves a dark, torn scuff on the ground that stays for the rest of the race (a fixed store, T.marks of them, the oldest give way); flat soft quads, one instanced draw call, 2 triangles each ================= */
+  const NM=T.marks||0; let mk=null, mkG=null, mkM=null, mkT=null, mm4=null, mcol=null, mNext=0, mN=0, mkDirty=false;
+  if(NM>0){
+    const cv=document.createElement("canvas"); cv.width=128; cv.height=32; const cx=cv.getContext("2d"), img=cx.createImageData(128,32); let sd=40503;
+    const lr=function(){ sd=(Math.imul(sd,1664525)+1013904223)>>>0; return sd/4294967296; };
+    for(let y=0;y<32;y++) for(let x=0;x<128;x++){
+      const u=x/127, v=(y+0.5)/16-1, av=Math.abs(v), fe=clamp(u/0.12,0,1)*clamp((1-u)/0.45,0,1), ce=clamp((1-av)/0.35,0,1), tr=0.62+0.38*Math.sin(u*70+(av>0.45?1.9:0)), nz=0.55+0.45*lr(), a=fe*fe*(3-2*fe)*ce*tr*nz, o=(y*128+x)*4;
+      img.data[o]=img.data[o+1]=img.data[o+2]=255; img.data[o+3]=Math.round(255*clamp(a*1.25,0,1)); }
+    cx.putImageData(img,0,0); mkT=new THREE.CanvasTexture(cv); mkT.anisotropy=2;
+    mkG=new THREE.BufferGeometry(); mkG.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,-0.5, 0.5,0,-0.5, 0.5,0,0.5, -0.5,0,0.5]),3));
+    mkG.setAttribute("normal",new THREE.BufferAttribute(new Float32Array([0,1,0, 0,1,0, 0,1,0, 0,1,0]),3)); mkG.setAttribute("uv",new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 1,1, 0,1]),2)); mkG.setIndex([0,2,1, 0,3,2]);
+    mkM=new THREE.MeshBasicMaterial({map:mkT,transparent:true,opacity:T.mkA||0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide});
+    mk=new THREE.InstancedMesh(mkG,mkM,NM); mk.frustumCulled=false; mk.count=0; mk.renderOrder=1; mk.name="fx-marks";
+    mk.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mk.setColorAt(0,new THREE.Color(1,1,1)); mk.instanceColor.setUsage(THREE.DynamicDrawUsage); mm4=mk.instanceMatrix.array; mcol=mk.instanceColor.array;
+    grp.add(mk);
+  }
+  /* one scuff: (x, y, z) its middle, yaw = its way along the ground, sp = the sine of the ground's pitch there, len, wid in metres, str 0..1 (how dark) */
+  function markPut(x,y,z,yaw,sp,len,wid,str){
+    const j=mNext; mNext=(mNext+1)%NM; if(j>=mN) mN=j+1;
+    const c=Math.cos(yaw), s=Math.sin(yaw), p=clamp(sp,-0.5,0.5), cp=Math.sqrt(1-p*p), fx=c*cp, fy=p, fz=s*cp, qx=-s, qz=c, m=j*16, k=COL.loose<0.9?0.5:0.62;
+    mm4[m]=fx*len; mm4[m+1]=fy*len; mm4[m+2]=fz*len; mm4[m+3]=0; mm4[m+4]=-qz*fy; mm4[m+5]=qz*fx-qx*fz; mm4[m+6]=qx*fy; mm4[m+7]=0; mm4[m+8]=qx*wid; mm4[m+9]=0; mm4[m+10]=qz*wid; mm4[m+11]=0; mm4[m+12]=x; mm4[m+13]=y+0.025; mm4[m+14]=z; mm4[m+15]=1;
+    const d=0.55+0.45*(1-str), w=COL.wet; mcol[j*3]=w[0]*d*k*1.6; mcol[j*3+1]=w[1]*d*k*1.6; mcol[j*3+2]=w[2]*d*k*1.6; mk.count=mN; mkDirty=true;
+  }
   const hwOf=C&&C.hw, shoulder=stadium?0.3:0.55, floorY=stadium?-0.16:-1e9;
   /* the dirt's height under a clod: its own course coordinates from where it left (s, lateral), the course's real ground(); the start pad is flat */
   function groundAt(k,x,z){
@@ -564,9 +587,12 @@ export function createFx(opts){
       for(let k=0,n=Math.round(nC*wt);k<n;k++){ const a=rnd()*6.283, sp=(0.9+2.6*rnd()+0.28*im)*(0.5+0.5*rnd()), up=1.4+0.4*im*rnd()+2.4*rnd();
         clod(px,gy+0.02,pz,Math.cos(a)*sp+cth*st.v*0.35,up,Math.sin(a)*sp+sth*st.v*0.35,clodR()*(1+0.4*big),1.0+0.9*rnd(),clodC(),gy,s0,st.lat,st.th); }
       for(let k=0,n=Math.round(nS*wt);k<n;k++){ const a=rnd()*6.283, sp=(1.4+4.2*rnd()+0.4*im)*(0.5+0.5*rnd()), chip=rnd()<0.3; speck(px,gy+0.04,pz,Math.cos(a)*sp+cth*st.v*0.4,1.2+3.2*rnd()+0.3*im,Math.sin(a)*sp+sth*st.v*0.4,speckR(chip),0.5+0.6*rnd(),speckC(),gy-0.04,chip?1:0,rnd()*0.5); }
+      /* the flat ring: a low sheet of soil pushed out from the tyre all the way round, a hand high, 2 to 4 m wide (spray cards, each a painted piece of it) */
+      for(let k=0,n=Math.round((6+1.6*im)*RATE*wt*2);k<n;k++){ const a=(k+rnd())/n*6.283, sp=(2.2+0.55*im)*(0.6+0.8*rnd()); spray(px+Math.cos(a)*0.15,gy+0.04,pz+Math.sin(a)*0.15,Math.cos(a)*sp+cth*st.v*0.25,0.5+1.2*rnd()+0.12*im,Math.sin(a)*sp+sth*st.v*0.25,(0.22+0.1*rnd())*(0.8+0.5*big),0.5+0.35*rnd(),0,0,0.5+0.3*big,gy-0.02,rnd()); }
       for(let k=0,n=Math.max(1,Math.round(nP*wt));k<n;k++){ const a=(k/n+rnd()*0.4)*6.283, sp=0.9+1.9*rnd()+0.25*im;
         puff(px+Math.cos(a)*0.2,gy+0.14,pz+Math.sin(a)*0.2,Math.cos(a)*sp+cth*st.v*0.45,0.2+0.4*rnd(),Math.sin(a)*sp+sth*st.v*0.45,(0.28+0.14*rnd()+0.03*im)*1.7,(0.7+0.35*rnd())*1.3,1.1+0.7*rnd()+0.12*im,(0.22+0.26*big+0.1*rnd())*(0.4+0.6*WETAIR),dc,0.15,1.7,gy); }   /* (polish, director note N4: 1.7x / 1.3x: the landing dust reads in mid and wide shots) */
     }
+    if(mk){ const sp=(st.tF-st.tR)/1.44; for(let w=0;w<2;w++){ const off=w?0.72:-0.72, gy=(w?st.tF:st.tR); markPut(st.x+cth*off,gy,st.z+sth*off,st.th,sp,0.8+0.1*im,0.3+0.03*im,0.5+0.5*big); if(im>4){ for(let q=0;q<2;q++) markPut(st.x+cth*off,gy,st.z+sth*off,st.th+(q?1.2:-1.2)+0.4*(rnd()-0.5),sp*0.5,0.5+0.07*im,0.2,0.4+0.5*big); } } }   /* (the tyres' prints where he came down) */
     if(burst.length>5) burst.shift(); burst.push([st.x,st.y,st.z,0.35+0.5*big]);
   }
 
@@ -630,6 +656,10 @@ export function createFx(opts){
     { const sl=e.tp!=null?(st.tR-e.tp)/dt:0; e.tp=st.tR; if(e.sl1>0.9&&sl<0.2&&v>7&&!brake&&!e.ls){ const k0=e.sl1; for(let q=0,m=Math.round(8*PF.fine*SPK*(T.spray?2:1));q<m;q++){ const up=0.8+1.8*rnd(); speck(st.x-cth*0.8+rx*(rnd()-0.5)*0.2,gR+0.05,st.z-sth*0.8+rz*(rnd()-0.5)*0.2,-cth*(0.5+2*rnd())+rx*(rnd()-0.5)*1.4,up,-sth*(0.5+2*rnd())+rz*(rnd()-0.5)*1.4,speckR(false),0.4+0.4*rnd(),speckC(),gR-0.05,0,rnd()); }
         puff(st.x-cth*0.9,gR+0.15,st.z-sth*0.9,cth*v*0.1-cth*0.4,0.35+0.4*rnd(),sth*v*0.1-sth*0.4,0.26+0.14*rnd(),1.0,1.0+0.5*rnd(),0.10*clamp(k0/2,0.5,1.4)*PF.dust*WETAIR,COL.dust,0.2,1.4,gR); }
       e.sl1=e.sl1==null?sl:e.sl1+(sl-e.sl1)*Math.min(1,dt*9); }
+    /* THE TYRE MARKS: the back wheel digging under power, sliding out of a berm, or locked on the brakes tears a scuff into the ground every couple of metres */
+    if(mk){ const mi=Math.max(clamp((pw-0.45)/0.45,0,1),bm>0.55&&v>6?clamp((bm-0.5)/0.4,0,1)*0.85:0,brake>0.55&&v>8?clamp((brake-0.45)*1.4,0,1):0)*(1-0.6*e.ls);
+      if(mi>0.1){ e.mkD=(e.mkD||0)+v*dt; const gap=2.0+1.6*rnd(); if(e.mkD>gap){ e.mkD=0; if(rnd()<0.35+0.65*care(st.x,st.z)){ const slide=-sgn*bm*0.3*(0.6+0.8*rnd()), L=(1.3+1.3*mi)*(0.8+0.5*rnd()), W=0.2+0.14*mi+0.05*rnd();
+        markPut(st.x-cth*0.72,st.tR,st.z-sth*0.72,st.th+slide,(st.tF-st.tR)/1.44,L,W,0.35+0.65*mi); } } } }
     /* the two-stroke's blue smoke: a thin wisp out of the pipe at every blip of the throttle (bikes before about 2003) */
     if(TWOSTROKE){ e.smA=(e.smA||0)+(1.5+8*Math.max(pw,bm*0.5)+3*(1-cruise))*dt*PS.p*RATE*SMOKEK; n=e.smA|0; e.smA-=n; if(n>2) n=2;
       while(n-->0) puff(st.x-cth*(0.95+v*dt*rnd())+rx*0.22,gR+0.5+0.15*rnd(),st.z-sth*(0.95+v*dt*rnd())+rz*0.22,cth*v*0.06-cth*0.5+rx*(rnd()-0.5)*0.4,0.2+0.3*rnd(),sth*v*0.06-sth*0.5+rz*(rnd()-0.5)*0.4,0.10+0.05*rnd(),1.4+0.6*rnd(),1.1+0.7*rnd(),0.17+0.09*rnd()+0.1*pw,[0.64,0.69,0.82],0.22,1.7,gR+0.3); }
@@ -722,6 +752,7 @@ export function createFx(opts){
     const sub=dt>0.034?Math.ceil(dt/0.0167):1, h=dt/sub;
     for(let s=0;s<sub;s++) stepOnce(h);
     rocks.instanceMatrix.needsUpdate=true; if(colDirty){ rocks.instanceColor.needsUpdate=true; colDirty=false; }
+    if(mkDirty){ mk.instanceMatrix.needsUpdate=true; mk.instanceColor.needsUpdate=true; mkDirty=false; }
     if(layDirty){ lay.instanceMatrix.needsUpdate=true; lay.instanceColor.needsUpdate=true; layDirty=false; }
     iA.needsUpdate=true; iB.needsUpdate=true; iC.needsUpdate=colDirtyS; iD.needsUpdate=colDirtyS; colDirtyS=false;
     /* the specks thrown this frame: only their slots go up to the GPU (one or two ranges of the ring) */
@@ -812,7 +843,7 @@ export function createFx(opts){
   };
   FX.setBudget=function(f){ FX.budget=clamp(f,0.05,1); FX.pinned=f<1; };   /* (a budget set from outside is kept: the self-adapting ladder only brings back what it took) */
   FX.emit=function(x,y,z,vx,vy,vz,size,life,dirt){ if(size>0.3) puff(x,y,z,vx,vy,vz,size,0.5,life,0.25,dirt||COL.dust,0.2,1.5,y-0.3); else clod(x,y,z,vx,vy,vz,Math.max(0.006,size*0.4),life,dirt||COL.clod,y-0.1,-1,0,0); };
-  FX.stats=function(){ return {tier:T.n,clods:cLive,clodPool:NC,specks:liveK,speckPool:NK,puffs:liveP,puffPool:NPF,haze:liveH,hazePool:NHZ,motes:T.motes,lens:T.lens,budget:FX.budget,veil:{cov:+veil.cov.toFixed(3),gain:+veil.gain.toFixed(3),cap:VEIL},regulator:{c:+PS.c.toFixed(2),k:+PS.k.toFixed(2),p:+PS.p.toFixed(2)},roost:liveR,roostPool:NR,lying:lN}; };
+  FX.stats=function(){ return {tier:T.n,clods:cLive,clodPool:NC,specks:liveK,speckPool:NK,puffs:liveP,puffPool:NPF,haze:liveH,hazePool:NHZ,motes:T.motes,lens:T.lens,budget:FX.budget,veil:{cov:+veil.cov.toFixed(3),gain:+veil.gain.toFixed(3),cap:VEIL},regulator:{c:+PS.c.toFixed(2),k:+PS.k.toFixed(2),p:+PS.p.toFixed(2)},roost:liveR,roostPool:NR,lying:lN,marks:mN,markPool:NM}; };
   FX.part={n:NC,pos:cPos,vel:cVel,life:cLife,max:cMax,get next(){ return cNext; }};
   /* brief 93: something struck a block beside the track (r3d-props.js): the crust of roost that lay on it bursts off, a puff of dust off the padding; a bale of hay sheds straw. (x, y, z) the place, (nx, nz) the way it was pushed, f how hard (m/s),
      kind 0 a riding bike, 1 a sliding bike, 2 a man, (vx, vz) the speed of what struck it */
@@ -823,6 +854,6 @@ export function createFx(opts){
     for(let k=0;k<nC;k++){ const s=(rnd()-0.5)*3; clod(x+(rnd()-0.5)*0.4,y,z+(rnd()-0.5)*0.4,nx*f*0.3*rnd()-nz*s,1.0+2.4*rnd()*(0.5+p),nz*f*0.3*rnd()+nx*s,clodR(),0.9+0.6*rnd(),clodC(),g,-1,0,0); }
     for(let k=0;k<nP;k++) puff(x+(rnd()-0.5)*0.5,y+0.1*rnd(),z+(rnd()-0.5)*0.5,nx*f*0.22*rnd()+vx*0.08,0.35+0.5*rnd(),nz*f*0.22*rnd()+vz*0.08,0.26+0.2*rnd()+0.14*p,0.8+0.5*rnd(),0.8+0.6*rnd(),0.16+0.16*p+0.06*rnd(),bale?STRAW:COL.dust,0.2,1.6,g);
     if(kind===0&&burst.length<5) burst.push([x,y,z,0.2+0.25*p]); };
-  FX.dispose=function(){ if(lay){ lay.dispose(); layG.dispose(); } if(GL.__mxfx===FX) GL.__mxfx=null; rocks.dispose(); rockG.dispose(); rockM.dispose(); kg.dispose(); km.dispose(); if(SPRAY){ SPRAY.dispose(); } sg.dispose(); sm.dispose(); atlasTex.dispose(); if(motes){ motes.geometry.dispose(); mm.dispose(); } if(lens){ lg.dispose(); lm.dispose(); } };
+  FX.dispose=function(){ if(mk){ mk.dispose(); mkG.dispose(); mkM.dispose(); mkT.dispose(); } if(lay){ lay.dispose(); layG.dispose(); } if(GL.__mxfx===FX) GL.__mxfx=null; rocks.dispose(); rockG.dispose(); rockM.dispose(); kg.dispose(); km.dispose(); if(SPRAY){ SPRAY.dispose(); } sg.dispose(); sm.dispose(); atlasTex.dispose(); if(motes){ motes.geometry.dispose(); mm.dispose(); } if(lens){ lg.dispose(); lm.dispose(); } };
   return FX;
 }
