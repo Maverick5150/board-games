@@ -332,6 +332,7 @@ function landMesh(L,V,look,gm,mask,q,SI){
   gr=mix(gr,uBare*lm*0.80,0.62*smoothstep(0.08,0.50,wr));   /* (what is left standing where people walk is flat, dusty and brown) */
   float cl=mix(1.0,d1.b*2.0,0.92); float ds=smoothstep(0.30,0.62,gm.r+n2*0.5+n1*0.45);
   vec3 so=mix(uBare*(0.90+0.5*n2),uSoil,ds*ins)*cl*1.10*mix(1.0,d1.a,0.8);
+  so*=mix(vec3(1.0),vec3(1.09,0.94,0.84),smoothstep(0.42,0.72,d2.g+n1*0.3))*(1.0-0.30*smoothstep(0.80,0.96,d1.g+n2*0.1)*(1.0-fr));   /* (number 30 outdoors: red and pale patches in the bare soil, stones and flecks near the lens) */
   float rd=smoothstep(0.50,0.78,min(gm.r,gm.a)+n1*0.45+n2*0.35);   /* (both full: a gravel road, its rim eaten by the grass) */
   so=mix(so,mix(uBare,vec3(0.17,0.16,0.145),0.5)*(0.35+0.65*cl)*(1.0+n2*0.5),rd);
   br=max(br,rd);
