@@ -53,14 +53,14 @@ void main(){
 
 const realNow=(GL.Performance&&GL.Performance.prototype&&GL.Performance.prototype.now&&GL.performance)?()=>GL.Performance.prototype.now.call(GL.performance):()=>Date.now();
 export const UP_VERSION="n3-up-1";   /* bump when the pass or the test changes: the stored answers of a device are asked again */
-const STORE="mxwar.up.v1", BUDGET_MS=400, EXTRA_MS=2.5, FRAME_MS=24;
+const STORE="mxwar.up.v1";   /* the limits of the self-test: at most 2.5 ms extra, the frame under 24 ms, the whole test under 400 ms (UP.lim; ?uplim=extra,frame,budget lets a test on a slow laptop use other ones) */
 const LEVELS={full:{samples:4,mode:2,maxW:1920},light:{samples:0,mode:3,maxW:1280}};
 /* the answer a device gave on this GPU in this version (null = never asked) */
 export function readUpStore(gpu){ try{ const j=JSON.parse(GL.localStorage.getItem(STORE)||"null"); return (j&&gpu&&j.gpu===gpu&&j.ver===UP_VERSION&&(LEVELS[j.level]||j.level==="off"))?j:null; }catch(e){ return null; } }
 
 export function createUpscaler(renderer,o){
   o=o||{};
-  const UP={on:false,tierOK:false,level:"off",forced:false,failed:"",why:"",upMs:0,tested:null,fake:o.fake||0,fakeLight:o.fakeLight||0,fromStore:false,failNext:0,modeForce:null,gpu:o.gpu||"",
+  const UP={on:false,tierOK:false,level:"off",forced:false,failed:"",why:"",upMs:0,tested:null,fake:o.fake||0,fakeLight:o.fakeLight||0,fromStore:false,lim:{extra:2.5,frame:24,budget:400},failNext:0,modeForce:null,gpu:o.gpu||"",
     sharp:o.sharp!=null?o.sharp:0.55,mode:2,samples:4,maxW:1920,ok:false,frames:0,rt:null,note:""};
   UP.ok=!!(renderer.capabilities&&renderer.capabilities.isWebGL2);
   if(!UP.ok){ UP.note="no WebGL2"; UP.why=UP.note; UP.active=()=>false; UP.render=(s,c)=>renderer.render(s,c); UP.frame=UP.render; UP.request=()=>{}; UP.setOn=()=>{}; UP.setLevel=()=>{}; UP.selfTest=()=>({ran:false,level:"off",why:UP.note});
@@ -178,7 +178,7 @@ export function createUpscaler(renderer,o){
       return r; };
     if(!UP.tierOK||UP.failed||!(W>0)){ remember=false; return done("off","no test here (tier, size or an earlier failure)"); }
     const px=new Uint8Array(4), sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
-    const med=(fn,n)=>{ fn(); sync(); const a=[]; for(let i=0;i<n;i++){ if(realNow()-t00>BUDGET_MS) return -1; const t0=realNow(); fn(); sync(); a.push(realNow()-t0); } a.sort((x,y)=>x-y); return a[a.length>>1]; };
+    const med=(fn,n)=>{ fn(); sync(); const a=[]; for(let i=0;i<n;i++){ if(realNow()-t00>UP.lim.budget) return -1; const t0=realNow(); fn(); sync(); a.push(realNow()-t0); } a.sort((x,y)=>x-y); return a[a.length>>1]; };
     try{
       setLevelNow("off","self-test"); const A=med(()=>plain(sc,cam),3); r.plain=A;
       if(A<0){ remember=false; return done("off","too slow to test"); }
@@ -188,7 +188,7 @@ export function createUpscaler(renderer,o){
         const B=med(()=>UP.render(sc,cam),3);
         if(B<0){ remember=false; return done("off","too slow to test"); }
         r[lv]=B;
-        if(B-A<=EXTRA_MS&&B<=FRAME_MS){ r.extra=B-A; return done(lv,lv+": +"+(B-A).toFixed(1)+" ms, frame "+B.toFixed(1)+" ms"); }
+        if(B-A<=UP.lim.extra&&B<=UP.lim.frame){ r.extra=B-A; return done(lv,lv+": +"+(B-A).toFixed(1)+" ms, frame "+B.toFixed(1)+" ms"); }
         if(lv==="full") r.extra=B-A;
       }
       return done("off","too dear: full +"+(r.full-A).toFixed(1)+" ms, light +"+(r.light-A).toFixed(1)+" ms over "+A.toFixed(1)+" ms");

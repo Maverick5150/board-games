@@ -416,6 +416,7 @@ export function createQuality(env){
   const UP=upWanted?createUpscaler(renderer,{gpu:gpu0.string,fake:parseFloat(urlParam("upfake"))||0,fakeLight:parseFloat(urlParam("upfakel"))||0}):null; Q.up=UP; renderer.__mxUp=UP;
   if(UP&&UP.ok){
     const sq=parseFloat(urlParam("sharp")); if(sq>=0&&sq<=1) UP.sharp=sq; const mq=urlParam("upmode"); if(mq!=null&&mq!=="") UP.modeForce=+mq|0;
+    { const ul=String(urlParam("uplim")||"").split(",").map(parseFloat); if(ul.length===3&&ul.every(x=>x>0)) UP.lim={extra:ul[0],frame:ul[1],budget:ul[2]}; }
     if(upQ==="1"){ UP.forced=true; UP.setLevel("full","forced by ?up=1"); }
     else if(upStored){ UP.fromStore=true; UP.setLevel(upStored.level,"remembered for this GPU: "+upStored.why); UP.upMs=upStored.extra||0; }
     else UP.why="not tested yet";
