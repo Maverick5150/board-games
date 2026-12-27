@@ -119,9 +119,12 @@
   .cd-art .cd-svg{position:absolute; inset:0; width:100%; height:100%; display:block; will-change:transform}   /* its own layer: the moving movers and banners above it never make the big board repaint */
   .cd-svg .cd-startlbl{font-family:var(--font-display); fill:#5c1532; letter-spacing:.02em}
   .cd-toks{position:absolute; inset:0; pointer-events:none}
-  .cd-tok{position:absolute; aspect-ratio:1; z-index:2; will-change:transform}
-  .cd-tok.is-turn{z-index:4}
-  .cd-tok.is-moving{z-index:5}
+  /* the movers have no layer of their own, so every letter (z 6) stands above every body (z 1; the one whose turn it is z 3): a neighbour
+     never hides a letter. A moving mover rises above all (z 7). */
+  .cd-tok{position:absolute; aspect-ratio:1}
+  .cd-tok .cd-gb{z-index:1}
+  .cd-tok.is-turn .cd-gb{z-index:3}
+  .cd-tok.is-moving{z-index:7}
   .cd-hopw{position:absolute; inset:0}
   .cd-gb{position:absolute; inset:0; width:100%; height:100%; display:block; overflow:visible}
   .cd-gb .cd-gbody{fill:var(--seat); stroke:#2a1208; stroke-width:4; stroke-linejoin:round}
@@ -129,7 +132,11 @@
   .cd-gb .cd-gring{fill:none; stroke:#fff3d1; stroke-width:5; opacity:0}
   .cd-tok.is-turn .cd-gring{opacity:1; stroke:var(--seat-hi)}
   .cd-tok.is-done .cd-gring{opacity:1; stroke:#e2bd72}
-  .cd-tok .cd-ini{position:absolute; left:0; right:0; top:52%; transform:translateY(-50%); text-align:center; font:800 max(var(--fs-micro), calc(var(--tw, 28px) * .36))/1 var(--font-ui); color:var(--seat-ink); pointer-events:none}
+  /* the mover's letter (board.js letter): white with a dark edge, half the mover high, never under 26 px in the TV picture or 16 px on a phone */
+  .cd-tok .cd-ini{position:absolute; inset:0; width:100%; height:100%; overflow:visible; z-index:6; pointer-events:none}
+  .cd-ini text{font:800 max(var(--cd-lt, 16px), calc(var(--tw, 28px) * .5))/1 var(--font-ui); fill:#fff; stroke:#1c0d06; stroke-width:.17em; stroke-linejoin:round; paint-order:stroke; text-anchor:middle; dominant-baseline:central}
+  .cd-ini.is-two text{font-size:max(var(--cd-lt, 16px), calc(var(--tw, 28px) * .42))}
+  html[data-tv] .cd-toks{--cd-lt:1.5rem}
   .cd-banner{position:absolute; left:50%; top:46%; z-index:8; display:grid; justify-items:center; gap:.3rem; width:max-content; max-width:88%; padding:.6rem 1.4rem .75rem; transform:translate(-50%,-50%);
     border-radius:var(--r-lg); background:linear-gradient(180deg,rgba(40,16,30,.95),rgba(12,8,16,.95)); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .8rem 2rem rgba(0,0,0,.6);
     text-align:center; pointer-events:none; opacity:0; visibility:hidden}
@@ -251,7 +258,13 @@
   html[data-tv] .cd-boardwrap{grid-area:board; --bw:inherit}
   html[data-tv] .cd-stand{grid-area:stand; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; padding:.75rem 0 .75rem}
   html[data-tv] .cd-stand .bg-player{padding:.55rem .9rem .7rem .5rem}
-  html[data-tv] .cd-stand .bg-token{width:2.25rem; height:2.25rem}
+  html[data-tv] .cd-stand .bg-token{width:2.6rem; height:2.6rem}
+  /* the players' tokens and places in the lists: 26 px letters and figures in the TV picture, 16 px type on a phone (the owner, Dec 2026) */
+  html[data-tv] .cd-stand .bg-token, html[data-tv] .cd-stand .cd-rk, html[data-tv] .cd-final .bg-token, html[data-tv] .cd-final .cd-fr, html[data-tv] .cd-say .bg-token, html[data-tv] .cd-seats__tokens .bg-token{font-size:1.55rem}
+  html[data-tv] .cd-say .bg-token, html[data-tv] .cd-final .bg-token, html[data-tv] .cd-seats__tokens .bg-token{width:2.6rem; height:2.6rem}
+  html:not([data-tv]) .cd-stand .bg-token, html:not([data-tv]) .cd-stand .cd-rk, html:not([data-tv]) .cd-final .bg-token, html:not([data-tv]) .cd-final .cd-fr, html:not([data-tv]) .cd-say .bg-token, html:not([data-tv]) .cd-seats__tokens .bg-token{font-size:17px}
+  html:not([data-tv]) .cd-say .bg-token, html:not([data-tv]) .cd-final .bg-token, html:not([data-tv]) .cd-seats__tokens .bg-token{width:2rem; height:2rem}
+  .cd-stand .bg-token, .cd-final .bg-token, .cd-say .bg-token, .cd-seats__tokens .bg-token{color:#fff; text-shadow:0 0 .1em #0b0a12, 0 0 .1em #0b0a12, 0 .05em .12em #0b0a12}   /* never a dark letter on a red token */
   html[data-tv] .cd-stand .bg-player__cpu{left:2.75rem}
   html[data-tv] .cd-side{grid-area:side; display:flex; flex-direction:column; gap:.75rem; margin:0; min-height:0; height:100%}
   html[data-tv] .cd-stat{text-align:left; font-size:var(--fs-lg)}
@@ -259,6 +272,12 @@
   html[data-tv] .cd-acts{--pw:5.25rem; justify-content:flex-start; gap:1.25rem 2rem; padding-top:1.9rem}
   html[data-tv] .cd-piles{gap:2rem}
   html[data-tv] .cd-pilelbl{top:-1.75rem}
+  /* the piles' counts: 26 px figures in the TV picture, 16 px on a phone, light on a dark badge (the owner, Dec 2026) */
+  html[data-tv] .cd-cnt{min-width:2.4rem; font-size:1.55rem}
+  html[data-tv] .cd-pilelbl{font-size:1.5rem; top:-2.1rem}
+  html:not([data-tv]) .cd-cnt{min-width:2rem; font-size:16px}
+  html:not([data-tv]) .cd-pilelbl{font-size:16px; top:-1.5rem}
+  html:not([data-tv]) .cd-piles{gap:1.75rem}   /* room for the two 16 px names */
   html[data-tv] #drawBtn{flex:1 1 auto; max-width:22rem}
   html[data-tv] .cd-pick{gap:1.5rem}
   html[data-tv] .cd-pickbtn{min-height:5.75rem; gap:1rem; padding-block:.4rem}
