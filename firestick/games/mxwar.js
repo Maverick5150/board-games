@@ -1077,7 +1077,6 @@
     fixSeason(c);
     var si = seasonInfo(c.sid), bits = [];
     if (si) bits.push(si.year + " " + SHORTS[si.series]);
-    if (c.one) bits.push(c.oneW || "One race");
     return bits.join(" · ");   /* (the audit: the top bar said "Motocross War · Room X · 2026 Supercross · Half length" and ran under the buttons at 15 px: the length is a Settings row, not a title) */
   }
 
@@ -1680,7 +1679,7 @@
     /* ---------- the Victory: the season's top 16 (places 1..N, never shared: season.js standings break every tie) ---------- */
     H.standings(function () {
       if (!G) return [];
-      return S.standings(G).slice(0, 16).map(function (r) { var R = G.riders[r.id], k = kOfId(r.id); return { name: "#" + R.plate + " " + R.name, color: k >= 0 ? hex(k) : A.mk(R.bike)[0], v: plural(r.pts, "pt"), s: [1000 - r.place], win: r.place === 1, k: r.place }; });
+      return S.standings(G).slice(0, 16).map(function (r) { var R = G.riders[r.id], k = kOfId(r.id); return { name: "#" + R.plate + " " + (k < 0 && R.name.length > 9 && A.initialName ? A.initialName(R.name) : R.name), color: k >= 0 ? hex(k) : A.mk(R.bike)[0], v: plural(r.pts, "pt"), s: [1000 - r.place], win: r.place === 1, k: r.place }; });
     });
     /* the record book (brief 107): the host records a game only when it ends (H.over), and its own rows carry the plate ("#77 Ann"), which it takes for computers.
        A season that goes on to the next one never ends there, so each finished season is entered here: the people (a person who is only away too) cpu:false, the table's computers and the pros cpu:true with the

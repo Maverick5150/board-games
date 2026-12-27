@@ -1751,7 +1751,7 @@ function psSaveQuit(){
   }
   var t=gameTitle(chosenGame), el=$("pmMenu"), qn=""; try{ qn=psHook&&psHook.quitNote?String(psHook.quitNote()||""):""; }catch(e){} if(el) el._quiet=true; closeMenu(); if(el) el._quiet=false;   // qn: what the game says about the round in progress (Scattergories)
   psStop(); runId++; settlePending(); lastAsk={}; seat={}; players={};
-  psQuitMsg="The host saved the game and left. Join again when the host continues it.";   // the phones hear it (screenSelect closes the room with it)
+  psQuitMsg="The host saved the game and left. When the host continues it, enter the new room code with the same name: you get your own seat back.";   // the phones hear it (screenSelect closes the room with it)
   screenSelect(); toast(t+" saved. Pick it again and press Continue last game."+(qn?" "+qn:""));
   return true;
 }
