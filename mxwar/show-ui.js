@@ -168,7 +168,7 @@ function run(kind,G,api){
 }
 
 function start(kind,G,api,segs,resolve){
-  var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last();
+  var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last(), slotOn=false;
   var order=null; try{ var lr=G.last; if(kind==="post"&&lr&&lr.order){ order=lr.order.slice(0,6); order.label="FINAL"; } }catch(e){}
   var prog=$("mxsProg"); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join("");
   var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}; where=(c.city||c.venue||"")+" · "+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}
@@ -187,6 +187,7 @@ function start(kind,G,api,segs,resolve){
   function end(why){
     if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
     try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
+    if(slotOn){ try{ var nwi=MX.InterviewUI&&MX.InterviewUI.NOW; if(nwi&&nwi.skip) nwi.skip(); }catch(e){} slotOn=false; }   /* (N5: Skip during the interview slot ends the interview too) */
     if(MX.ShowPics) MX.ShowPics.off(V);
     g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true); doc.removeEventListener("mxclipcut",onCut);
     eatLater();
@@ -233,6 +234,11 @@ function start(kind,G,api,segs,resolve){
     i++; st&&(st.i=i);
     if(i>=segs.length){ end("end"); return; }
     var seg=segs[i]; if(kind==="post"&&seg.k==="clip"&&seg.m) try{ MX.Show.noteShown(seg.m); }catch(e){}
+    if(seg.k==="slot"){   /* N5: a place in the running order for the rider interviews (the page's own interview call; nothing there = no time lost) */
+      mark(); var sd=false, fin=function(){ if(sd||over||segs[i]!==seg) return; sd=true; slotOn=false; clearTimeout(T); try{ el.style.visibility=""; }catch(e){} next(); };
+      var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
+      if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
+      T=setTimeout(fin,seg.max||240000); return; }
     mark(); show(seg); prepFrom(seg.k==='clip'?i+1:i);
     if(!took&&seg.k==='clip'&&i>0&&segs[i-1].k!=='clip') wipe('is-go');
     var said=true; if(api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
@@ -251,6 +257,10 @@ function start(kind,G,api,segs,resolve){
       }
       fallback(); return;
     }
+    /* N5: a segment that carries a conversation (seg.talk) lasts until the turns are said: at least seg.min, at most seg.max (show-talk.js hold), then the next picture; Skip ends it at any moment */
+    var idleFn=MX.ShowTalk&&MX.ShowTalk.idle;
+    if(seg.talk&&said!==false&&idleFn&&MX.ShowTalk.hold){ var hd=MX.ShowTalk.hold(seg), t0=Date.now();
+      (function poll(){ if(over||segs[i]!==seg) return; var el0=Date.now()-t0, idle=true; try{ idle=idleFn(); }catch(e){ idle=true; } if(el0>=hd.max||(el0>=hd.min&&idle)) next(); else T=setTimeout(poll,250); })(); return; }
     T=setTimeout(next,hold);
   }
   /* the first segment: a beat after the overlay is on */

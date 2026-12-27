@@ -2903,7 +2903,14 @@ function afterBatch(){
 function showDue(e){ var K=MX.Show&&MX.Show.last?MX.Show.last():null; return !!(MX.ShowUI&&K&&K.key===e.key&&K.ri===e.ri&&ui.showDone!==gen+"|"+e.key&&!ui.showBusy&&!setupShown()); }
 function showSeg(kind){ return function(seg,i,n){ if(BOOTH&&BOOTH.showSeg) try{ return BOOTH.showSeg(seg,i,n,kind); }catch(e){} return true; }; }
 function showEnd(kind){ return function(why){ if(BOOTH&&BOOTH.showEnd) try{ BOOTH.showEnd(why,kind); }catch(e){} }; }
-function postShow(){ return MX.ShowUI.run("post",G,{V:race3D()?V3:null,fast:cfg.speed==="fast",tv:onTV(),seg:showSeg("post"),end:showEnd("post")}); }
+/* N5: the interview slot of the long post-game show: the page's own interview call (number 15) runs INSIDE the show, between the result and the points; once it has run, openResults does not run it again (ui.showOwnsInterviews) */
+function showSlot(seg,done){
+  if(!(V3&&race3D()&&V3.interview&&MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G))) return false;
+  var cv=document.querySelector(".mx-v3__cv"), host=cv&&cv.parentNode, st=null;
+  try{ st=MX.InterviewUI.play(G,{V:V3,host:host,done:function(){ try{ MX.Interviews.forget(); }catch(x){} done(); }}); }catch(x){ st=null; }
+  if(st){ ui.showOwnsInterviews=true; return true; } return false;
+}
+function postShow(){ ui.showOwnsInterviews=false; return MX.ShowUI.run("post",G,{V:race3D()?V3:null,fast:cfg.speed==="fast",tv:onTV(),seg:showSeg("post"),end:showEnd("post"),slot:showSlot}); }
 function preWait(rc){   /* the gate waits (true) while the show before the race is due or on */
   var p=ui.pre; if(!p||p.rc!==rc) return false;
   if(p.s==="on") return true;

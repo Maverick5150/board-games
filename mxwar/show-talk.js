@@ -14,7 +14,7 @@ function last(){ try{ return MX.Show&&MX.Show.last?MX.Show.last():null; }catch(e
 /* the announcer's spec of one segment: {ph, k, ms, now, ...facts}; null = nothing is said over it */
 function spec(seg,n,kind,tNow){
   var pre=kind==="pre", sp={ph:pre?"pre":"post",ms:seg.ms,now:tNow}, m=seg.m||null, ids=seg.ids||[], K=last(), Mx=K&&K.moments?K.moments:[];
-  if(seg.talk) sp.talk=seg.talk;
+  if(seg.talk){ sp.talk=seg.talk; sp.k="talk"; sp.ph=pre?"pre":"post"; return sp; }
   if(pre&&seg.back&&seg.k==="clip"&&m){ sp.ph="post"; pre=false; }   /* (a clip of the look back is told like the post-race show's) */
   else if(pre&&seg.back&&seg.k==="photo") return null;
   if(pre){
@@ -50,6 +50,55 @@ function spec(seg,n,kind,tNow){
   return null;
 }
 
-MX.ShowTalk={ spec:spec };
+
+/* ---- the plan of the long shows: which conversation goes over which picture ---- */
+function T(a){ return a.map(function(x){ return typeof x==="string"?{sub:x}:x; }); }
+function scene(seed,not){ var L=["air","high","lap","crowd","crew","line"].filter(function(x){ return x!==not; }); try{ return MX.Show&&MX.Show.pickOf?MX.Show.pickOf(L,seed,"pre:"):L[0]; }catch(e){ return L[0]; } }
+function act(tag,big,small,cam,sc,talk,ph){ var sg={ k:"spot", ms:4500, min:2500, tag:tag, big:big, small:small, ids:[], cam:cam, talk:T(talk), act:1 }; if(sc) sg.scene=sc; if(ph) sg.ph=ph; return sg; }
+function find(segs,tag){ for(var i=0;i<segs.length;i++) if(segs[i].tag===tag) return i; return -1; }
+/* plan("pre"|"post", G, segs, info): info = {first, endRound, kind, final, ri, label, where, slot}; returns segs (changed in place) */
+function plan(kind,G,segs,info){
+  info=info||{}; var seed=(G&&G.year||"")+"|"+(info.ri||0)+"|"+(info.label||"")+"|"+kind, where=info.where||"", i, sg;
+  if(kind==="pre"){
+    if(info.first){
+      /* THE PRE-GAME SHOW (4:30 to 5:30 when the bank has the words): the place, the season, the day's qualifying, the picks, the rivalries, the gate. Every turn is a recorded line the season's own facts allow; a turn with nothing true to say is dropped. */
+      var a1=act("THE PLACE",info.venue||where||"The track",where,"venue",scene(seed+"|1"),["series_nth","venue_countHere","venue_lastHere","place","venue_mostHere","place2","venue_firstHere"],"game");
+      var a2=act("THE SEASON","The story so far","What the season has been","crowd",scene(seed+"|2"),["story_lead","story_second","career","series_defending","series_defendingIn","series_mostTitles","series_firstChamp"],"game");
+      var a3=act("THE QUALIFYING","Who was fast today","The sheet","gate",scene(seed+"|3"),["quali_open","quali_story","quali_story2","quali_you"],"game");
+      var a4=act("THE PICKS","The picks","Wes and Hutch","gate",scene(seed+"|4"),["wes_pick","analyst_pick"],"game");
+      var a5=act("THE RIVALS","Old scores","Who has a bill to settle","venue",scene(seed+"|5"),["rival_c","rival_a","intro_c","intro_a"],"game");
+      var ip=find(segs,"THE PLACE"), ic=find(segs,"THE CROWD");
+      if(ip>=0){ segs[ip].talk=a1.talk; segs[ip].min=2500; } if(ic>=0){ segs[ic].talk=a2.talk; segs[ic].min=2500; }
+      var ins=[]; if(ip<0) ins.push(a1); if(ic<0) ins.push(a2); ins.push(a3,a4,a5);
+      var ie=-1; for(i=0;i<segs.length;i++) if(segs[i].endGame) ie=i; if(ie<0) ie=segs.length-1;
+      var pos=ie; if(ip<0&&ic<0&&segs.length&&segs[0].k==="title") { segs.splice(1,0,ins.shift()); pos++; if(ins.length&&ic<0){ segs.splice(2,0,ins.shift()); pos++; } }
+      Array.prototype.splice.apply(segs,[pos,0].concat(ins));
+    } else if(info.hasGate!==false){
+      var ig=find(segs,"AT THE GATE"); var a6=act("THE FIELD",info.label||"Next race",where,"venue",scene(seed+"|6"),["intro_c","intro_a","rival_c","rival_a"]);
+      if(ig>=0) segs.splice(ig,0,a6);
+    }
+    return segs;
+  }
+  /* post: after the flag */
+  var iNext=-1, iPts=-1; for(i=0;i<segs.length;i++){ if(segs[i].k==="next") iNext=i; if(segs[i].k==="points") iPts=i; }
+  var res=act("THE RESULT",info.label||"The race",where,"podium",null,info.endRound?["winner","rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a"]:["rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a"]);
+  res.k="title"; res.tag="THE RESULT"; res.eyebrow=where; res.big=info.label||"The result"; res.small="How it finished"; delete res.cam;
+  var at=iPts>=0?iPts:(iNext>=0?iNext:segs.length);
+  var add=[res]; if(info.slot) add.push({ k:"slot", slot:"interview", ms:0, min:0, max:240000, tag:"INTERVIEW" });
+  if(info.endRound){
+    if(iPts>=0){ segs[iPts].talk=T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); segs[iPts].min=4000; }
+    else add.push({ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:info.label||"The round", small:"The night in the points", eyebrow:where, ids:[], talk:T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1 });
+    var wr={ k:"title", ms:4500, min:2500, tag:"THE WRAP", big:"The night in the season", small:"", eyebrow:where, ids:[], talk:T(["pick_good","wrap_story","pick_res","wrap_you"]), act:1 };
+    Array.prototype.splice.apply(segs,[at,0].concat(add)); var j2=-1; for(i=0;i<segs.length;i++) if(segs[i].k==="next") j2=i; if(j2<0) j2=segs.length; segs.splice(j2,0,wr);
+  } else {
+    Array.prototype.splice.apply(segs,[at,0].concat(add));
+  }
+  return segs;
+}
+
+/* the voice-driven hold of a talk segment (show-ui.js and the node tool): it lasts until the turns are said (the announcer's queue is empty and nobody speaks), at least min, at most max */
+function hold(seg){ var ms=+seg.ms||4000; return { min:seg.min!=null?seg.min:Math.min(ms,2500), max:seg.max!=null?seg.max:ms+60000 }; }
+var ALLSUBS=["story_lead","story_second","career","wes_pick","analyst_pick","rival_c","rival_a","intro_c","intro_a","quali_open","quali_story","quali_story2","quali_you","place","place2","venue_lastHere","venue_countHere","venue_firstHere","venue_mostHere","venue_earlierHere","venue_newHere","series_nth","series_firstChamp","series_defending","series_defendingIn","series_mostTitles","winner","rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ","pick_good","pick_res","wrap_story","wrap_you"];
+MX.ShowTalk={ spec:spec, hold:hold, plan:plan, ALLSUBS:ALLSUBS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.ShowTalk;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);

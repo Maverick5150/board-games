@@ -1195,7 +1195,7 @@ function create(o){
   var PRI={I:3,H:2,N:1,F:0};
   function q(ev,opt){
     var E=EV[ev]; if(!E) return null;
-    if(A.showUntil>A.now&&!/^show_/.test(ev)) return null;   /* number 14: while a show speaks the old chain (opening, winner talk) is silent */
+    if(A.showUntil>A.now&&!/^show_/.test(ev)&&!(opt&&opt.showT)) return null;   /* (N5: the talk of the long shows is the show's own) */   /* number 14: while a show speaks the old chain (opening, winner talk) is silent */
     if(A.G&&A.G.one&&/^(season_champion|championship_math|red_plate_change|points_update)$/.test(ev)) return null;   /* number 36: one race: no title, no points race */
     opt=opt||{};
     if(A.race&&A.race.hush&&A.now<A.race.hush&&/^(crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev)) return null;   /* number 9: nobody shouts about a fall while a man is hurt on the ground */
@@ -3847,6 +3847,7 @@ function create(o){
     function ch(ev,opt){ opt=opt||{}; opt.post=true; opt.stg=1; opt.after=after; opt.delay=opt.delay!=null?opt.delay:1300; opt.due=A.now; var it=q(ev,opt); if(it) after=it.id; return it; }
     var cls=e.cls.slice(), F=rc&&rc.F||(res&&Gs.formats[res.fmt]);
     var finals=res?res.races.filter(function(x){ return x.kind==="main"||x.kind==="moto"; }):[];
+    A.rdone={e:e,cls:cls,finals:finals,res:res};   /* N5: what the post-game show talks over */
     /* [fix61] whose fantasy sheet was the best of the round: right after the first line about the round (the overall; the podium line when there is one final), before Hutch's extra line and the
        points: at Game speed Fast, or when a person presses on, only the first lines are heard before the next screen */
     function chFan(){ var fb=!A.race||!A.race.sim?best61(e.ri):null; if(fb) ch("fan_best",{role:"any",ctx:fb,delay:600}); }
@@ -4102,8 +4103,44 @@ function create(o){
       return c;
     };
   }
+  /* N5: THE TALK OF THE LONG SHOWS. A segment carries seg.talk = [{sub, role?}], the turns of a conversation (mxwar/show-talk.js plans them); each turn is made from the season's own
+     builders (the story, the picks, the rivals, the qualifying, the place, the venue and the series, the result, the standings, the wrap) AT ITS TURN, in the state of the race that has just been
+     (or is about to be) run, and a builder with nothing true to say drops its turn: the next one follows. Only recorded lines are said; nothing is made up here. */
+  function showSubs(){
+    var r=A.race, ik=r?"race_intro_"+(r.kind==="qual"?"qual":r.kind):null, Gs=A.G, fin=r&&r.final, rd=A.rdone||null, de=r&&r.doneEv, S={};
+    function put(n,ev,role,ctx){ if(ctx&&EV[ev]) S[n]={ev:ev,role:role,ctx:ctx}; }
+    if(memOn()){ put("story_lead","season_story","A",storyCtx("lead")); put("story_second","season_story","C",storyCtx("second")); put("career","career_note","any",careerCtx());
+      if(fav61("cal")) put("wes_pick","wes_pick","C",wesCtx61()); put("analyst_pick","analyst_pick","A",pickCtx(false)); }
+    var rvg=rivalGate(); if(rvg){ put("rival_c","rival_gate","C",rivalCtx(rvg,null)); put("rival_a","rival_gate","A",rivalCtx(rvg,null)); }
+    if(ik&&EV[ik]){ put("intro_c",ik,"C",introCtx(ik)); put("intro_a",ik,"A",introCtx(ik)); }
+    if(q61(memRi())){ put("quali_open","quali_open","C",qOpenCtx61()); put("quali_story","quali_story","any",qStoryCtx61("story")); put("quali_story2","quali_story","any",qStoryCtx61("story")); put("quali_you","quali_story","any",qStoryCtx61("you")); }
+    var pf=facts61(); if(pf.length){ put("place","talk_place","any",placeCtx61(pf[0].id)); if(pf[1]) put("place2","talk_place","any",placeCtx61(pf[1].id)); }
+    ["lastHere","countHere","firstHere","mostHere","earlierHere","newHere"].forEach(function(v){ put("venue_"+v,"talk_venue","any",venueTalkCtx(v)); });
+    ["nth","firstChamp","defending","defendingIn","mostTitles"].forEach(function(v){ put("series_"+v,"talk_series","any",seriesTalkCtx(v)); });
+    if(fin&&fin.order&&fin.order.length){ put("winner","winner_line","C",winnerCtx(fin.order)); put("rundown_c","result_rundown","C",rundownCtx(fin.order,false)); put("rundown_a","result_rundown","A",rundownCtx(fin.order,true)); }
+    if(r&&de){ if(r.stage){ var kind=(r.kind==="lcq"||(r.stage&&!r.next))?"lcq_result":"heat_transfers"; put("transfers_c",kind,"C",transferDoneCtx(de,r)); put("transfers_a",kind,"A",transferDoneCtx(de,r)); }
+      else if(r.kind==="moto"&&Gs.round&&!Gs.round.done&&r.motos>1){ put("moto_c","moto_done","C",motoDoneCtx(de,r)); put("moto_a","moto_done","A",motoDoneCtx(de,r)); } }
+    if(rd){ var cls=rd.cls, finals=rd.finals, res=rd.res;
+      if(finals.length>1){ put("overall_c","overall","C",overallCtx(cls,finals,res)); put("overall_a","overall","A",overallCtx(cls,finals,res)); put("podium_c","round_podium","C",podiumCtx(cls)); put("podium_a","round_podium","A",podiumCtx(cls)); }
+      else put("podium_a","round_podium","A",podiumCtx(cls));
+      var fb=!r||!r.sim?best61(rd.e.ri):null; if(fb) put("fan_best","fan_best","any",fb);
+      if(res&&res.title){ put("points_c","points_update","C",pointsCtx(false)); put("points_a","points_update","A",pointsCtx(false)); if(Gs.humans&&Gs.humans.length) put("points_you","points_update","any",pointsCtx(true)); var cm=champCtx("after"); if(cm) put("champ","championship_math","C",cm); }
+      if(memOn()&&!Gs.over){ var hum=(Gs.humans||[]).length>0; put("pick_good","pick_result","A",pickResCtx(false,true)); put("pick_res","pick_result","A",pickResCtx(false)); put("wrap_story","round_wrap","any",wrapCtx("story")); if(hum) put("wrap_you","round_wrap","any",wrapCtx("you")); } }
+    return S;
+  }
+  function showTurns(seg,ph){
+    var S=showSubs(), prev=null, n=0, ttl=Math.max(20,Math.round((+seg.ms||8000)/1000)+40);
+    if(A.race) A.race.wrapN=0, A.race.wrapW=9;
+    seg.talk.forEach(function(tu){
+      var d=S[tu.sub]; if(!d) return;
+      var role=tu.role||d.role, it=q(d.ev,{role:role,ttl:ttl,pri:2,rank:40,stg:2,budget:false,followP:0,delay:prev?(tu.gap!=null?tu.gap:350):150,ctx:d.ctx,after:prev?prev.id:null,showT:1});
+      if(it){ it.showT=1; prev=it; n++; }
+    });
+    tick(A.now); return n>0;
+  }
   function showTalk(seg){
     seg=seg||{}; if(!A.G) return false; if(seg.now!=null) A.now=seg.now;
+    if(seg.talk&&seg.talk.length) return showTurns(seg,seg.ph==="pre"?"pre":"post");
     var m=seg.m||seg, ph=(seg.ph==="pre"||seg.show==="pre")?"pre":"post", k=String(seg.k||m.k||""); k=SHOWKIND[k]||k;
     var ev=k==="bridge"?"show_bridge":(k==="back"||k==="forward"||/^game_/.test(k))?"show_"+k:"show_"+ph+"_"+k;   /* (the look back, the way from it to the gate, the pre-game: events of their own) */
     if(!EV[ev]) return false;
@@ -4119,8 +4156,8 @@ function create(o){
     if(now!=null) A.now=now;
     if(!EV.show_bridge) return false;   /* (a bank without show lines, the device voice: nothing would speak, so the old chain is not cut) */
     A.showUntil=Math.max(A.showUntil||0,A.now+(+ms||8000)+6000);
-    var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&!/^show_/.test(c.ev));
-    dropQ(function(x){ return !/^show_/.test(x.ev); });
+    var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&!/^show_/.test(c.ev)&&!c.showT);
+    dropQ(function(x){ return !/^show_/.test(x.ev)&&!x.showT; });
     if(cut){ c.done=true; c.end=A.now; b.until=A.now; b.lastEnd=A.now; resolveAfter(c.id); }
     return cut;
   }
@@ -4128,8 +4165,8 @@ function create(o){
   function showStop(now){
     if(now!=null) A.now=now;
     A.showUntil=0;
-    var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&/^show_/.test(c.ev));
-    dropQ(function(x){ return /^show_/.test(x.ev); });
+    var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&(/^show_/.test(c.ev)||c.showT));
+    dropQ(function(x){ return /^show_/.test(x.ev)||x.showT; });
     if(cut){ c.done=true; c.end=A.now; b.until=A.now; b.lastEnd=A.now; resolveAfter(c.id); }
     return cut;
   }
@@ -4167,7 +4204,7 @@ function create(o){
      (the tests). */
   var warned=false;
   function safe(f,def){ return function(){ try{ return f.apply(null,arguments); }catch(e){ if(o.debug) throw e; if(!warned){ warned=true; try{ if(g.console&&g.console.warn) g.console.warn("announce.js:",e&&e.message); }catch(x){} } return def; } }; }
-  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showBegin:safe(showBegin,false),showOff:safe(showOff),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
+  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showProbe:safe(function(){ var S=showSubs(), out={}, k, ok; for(k in S){ ok=null; try{ ok=!!S[k].ctx(); }catch(e){ ok="ERR "+e.message; } out[k]=ok; } out._memOn=memOn(); out._ri=memRi(); out._rdone=!!A.rdone; return out; },{}),showBegin:safe(showBegin,false),showOff:safe(showOff),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
     state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),leave:safe(leave,true),liveLine:safe(liveLine,false),pause:safe(pause),resume:safe(resume),
     history:function(){ return A.hist.slice(); },queue:function(){ return A.q.map(function(x){ return {ev:x.ev,pri:x.pri,due:x.due,exp:x.exp,after:x.after}; }); },
     clockLeft:safe(clockLeft,null),   /* the seconds left on the race clock as the announcer knows them (a test compares it with the clock on the screen) */

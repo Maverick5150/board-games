@@ -286,7 +286,9 @@ function create(o){
   function showOrd(s){ var m=/(\d+)(?:st|nd|rd|th)/.exec(String(s||"")); return m?+m[1]:0; }
   function showNext(txt){ txt=String(txt||""); if(/last chance|lcq/i.test(txt)) return "lcq"; if(/semi/i.test(txt)) return "semi"; if(/heat/i.test(txt)) return "heat"; if(/moto/i.test(txt)) return "moto"; if(/main/i.test(txt)) return "main"; return "none"; }
   function showSpec(seg,n,kind,tNow){ return MX.ShowTalk&&MX.ShowTalk.spec?MX.ShowTalk.spec(seg,n,kind,tNow):null; }   /* (N5: the mapping lives in show-talk.js, shared by the solo page, the Party TV and the node tool) */
+  B.showIdle=function(){ try{ return B.queue().length===0&&!(V&&V.speaking&&V.speaking()); }catch(e){ return true; } };   /* N5: the talk of a long show is over (nothing waits, nobody speaks): show-ui.js moves to the next picture */
   B.showSeg=function(seg,i,n,kind){
+    try{ if(MX.ShowTalk) MX.ShowTalk.idle=B.showIdle; }catch(e){}
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}
     sync(); if(!ann||!on()||held||quiet||!seg) return true;
     var t=now(); try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
