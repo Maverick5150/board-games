@@ -1335,6 +1335,7 @@ function create(o){
     if(A.paused) return;
     var b=A.booth, t=A.now;
     lineScan();   /* n16: the inside and outside lines */
+    if(A.race&&A.race.gated&&!A.race.flagged&&!A.race.left) dropQ(function(x){ return /^show_/.test(x.ev); });   /* (announcers audit) the shows are before the gate and after the flag: a show line still waiting when the race is live is dropped, never said over the racing */
     homeScan();   /* number 41: second, third and the close ones as they cross the line */
     A.q.forEach(function(x){ if(!x.wait||x.after!=null) return; var w=inRace(x,x.wait); if(w>0){ x.wait=null; x.due=t; x.exp=t+x.ttlMs; } else if(w<0) x.exp=t; else { x.due=t+250; x.exp=t+x.ttlMs+250; } });   /* a line about a finish waits until it has happened (homeRows): > 0 = now, 0 = not yet, < 0 = it never will */
     A.q=A.q.filter(function(x){ if(x.after==null&&x.exp<=t){ resolveAfter(x.id); return false; } return true; });
@@ -1369,7 +1370,8 @@ function create(o){
   /* may an interrupt cut the line that is speaking? A BIG or HUGE line: never (unless it has run past 2.5 times its length: a stuck engine).
      A lively or calm line: when more than 0.9 s of it is left, or it has run long (1.4 times its length). A line chained after another
      (the post-race read-outs) waits for it instead of cutting it (INTENSITY.md 5.2, 6.3). */
-  function cutOK(cur,t,it){ if(it.post) return false; var lv=cur.lv|0, left=A.booth.until-t; if(lv>=2) return t>cur.at+cur.est*2.5; return left>900||t>cur.at+cur.est*1.4; }
+  function cutOK(cur,t,it){ if(it.post) return false; var lv=cur.lv|0, left=A.booth.until-t; if(lv<2&&t<cur.at+650&&cur.est>1200) return false;   /* (announcers audit) a line is heard for a moment before another cuts it: never chopped in its first word */
+    if(lv>=2) return t>cur.at+cur.est*2.5; return left>900||t>cur.at+cur.est*1.4; }
   /* the next line in the queue that will come due (a chained line waits for its predecessor and is not counted) */
   /* the lines whose facts are read live when they are said (the race clock, the view's own moment): one held back for the next cards may still be
      said early in the next lap; every other line is about its own lap and goes stale with it */
@@ -3528,7 +3530,7 @@ function create(o){
         if(x.sc>=3&&hash%2===0&&due-1500>A.now+300){ var lk=q("line_look",{role:"C",ctx:lineCtx("line_look",e,b,"look",lapR),due:due-1500,ttl:3,pri:1,subj:[x.s],story:"pass"}); if(lk) r.lineDue.push(due-1500); }
         var gi=null; if(x.sc>=2&&due>=A.now-200&&(e.res!==1||endDue-due>=1800||hash%3===0)){ gi=q("line_go",{role:"C",ctx:lineCtx("line_go",e,b,"go",lapR),due:due,ttl:4,pri:2,subj:[x.s],story:"pass"}); if(gi){ r.lineDue.push(due); hasGo=true; } }
         var ed=hasGo?Math.max(endDue,due+2600):Math.max(endDue,A.now);
-        var opt={role:"C",ctx:lineCtx("line_end",e,b,"end",lapR),due:ed,ttl:10,pri:2,subj:[x.s],story:"pass",followP:e.res===1?fp:0.15};
+        var opt={role:"C",ctx:lineCtx("line_end",e,b,"end",lapR),due:ed,ttl:6,pri:2,subj:[x.s],story:"pass",followP:e.res===1?fp:0.15};
         if(gi){ opt.after=gi.id; opt.delay=250; }
         if(tp) opt.alt={ev:"track_pass",role:"C",ctx:tp.ctx};
         it=q("line_end",opt); if(it){ r.lineDue.push(ed); if(tp){ it.passPos=tp.passPos; it.passD=tp.passD; dropQ(function(z){ return z===tp; }); } } }

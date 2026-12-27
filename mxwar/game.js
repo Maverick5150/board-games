@@ -2869,6 +2869,7 @@ function banner1(t,s,ms,cls,flagIcon,white){
 /* ================= after a race: results with who advances and the points; after a round: the podium; the season's champion ================= */
 function afterBatch(){
   var e=ui.lastDone; if(!e) return;
+  if(e.key&&G&&G.rkey&&e.key!==G.rkey&&ui.rc&&!ui.rc.over){ ui.lastDone=null; return; }   /* (announcers audit) a finished race's show and results are never opened over the race that began after it */
   ui.lastDone=null; save();
   if(showDue(e)){   /* number 14: the show after the flag: the highlights of this race, then the results (one press ends it) */
     var my=gen, again=function(){ ui.showBusy=false; if(my===gen&&G) openResults(e,false); };
