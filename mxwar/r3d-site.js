@@ -62,14 +62,16 @@ function straw(B,r){ const nx=2+((r()*2)|0), ny=2, c=lin(["#a08648","#8f783f","#
 function bin(B,r){ const c=r()<0.5?GRN:r()<0.5?GREY:lin("#1f3f6e"); B.box(-0.28,0.28,-0.3,0.3,0.05,0.95,c); B.box(-0.3,0.3,-0.32,0.32,0.95,1.02,lin("#25282b")); B.drum(0,-0.34,0.04,0.12,0.09,6,DARK,null); B.shadow(0,0,0.5,0.5,0.34); }
 function cableRamp(B,r){ B.box(-0.55,0.55,-0.25,0.25,0.0,0.09,lin("#d9aa12"),lin("#c89a10")); B.box(-0.5,0.5,-0.04,0.04,0.09,0.1,DARK); B.shadow(0,0,0.75,0.4,0.28); }
 function barrow(B,r){ B.box(-0.45,0.35,-0.28,0.28,0.3,0.58,lin("#a82a1f")); B.pole(B.w(0.35,-0.2,0.4),B.w(0.95,-0.22,0.55),0.02,DARK); B.pole(B.w(0.35,0.2,0.4),B.w(0.95,0.22,0.55),0.02,DARK); B.drum(-0.5,0,0.0,0.3,0.17,6,TYRE,null,1); B.shadow(0,0,0.8,0.4,0.3); }
-function stretcherStack(B,r){ B.box(-0.9,0.9,-0.3,0.3,0.0,0.06,ORG); B.box(-0.9,0.9,-0.3,0.3,0.06,0.12,lin("#d8d8d4")); B.shadow(0,0,1.1,0.5,0.28); }
+function stretcherStack(B,r){ B.box(-0.92,0.92,-0.21,0.21,0.0,0.05,ORG); for(const x of [-0.55,0.0,0.5]) B.box(x-0.03,x+0.03,-0.22,0.22,0.02,0.062,DARK); B.shadow(0,0,1.1,0.42,0.28); }   /* (one orange back board with its black straps: it was a white slab in the dirt) */
 function flagMast(B,r,col){ B.pole(B.w(0,0,0),B.w(0,0,3.6),0.03,STEEL); const a=B.w(0,0.02,3.5), b=B.w(1.1,0.02,3.5), c=B.w(1.1,0.02,2.8), d=B.w(0,0.02,2.8); B.quad(a,b,c,d,[0,1,0],col||BLUE); B.quad(b,a,d,c,[0,-1,0],col||BLUE); }
 
 /* ---------------- where they stand ---------------- */
 export function createSite(C,look,q,opt){
   opt=opt||{}; const ground=opt.ground, outd=C.kind==="outdoor", lo=!!q.lo, Co=CO(), o={}, L=C.L, r=rngf(9091+Math.round(L)), B=new Bag(), F=C.layout&&C.layout.floor, items=[]; B.hi=!lo;
   const people=opt.people||[], avoid=opt.avoid||[], exit=opt.exit, IT=[];
-  const free=(x,z,rad)=>{ if(F&&!outd&&(x<F[0]+rad+0.8||x>F[1]-rad-0.8||z<F[2]+rad+0.8||z>F[3]-rad-0.8)) return false; const g=ground(x,z); if(g.in>-(rad+1.6)) return false; if(exit&&exit.near&&exit.near(x,z)<rad+4) return false;
+  /* the start straight is the riders' ground too: nothing may lie on it or stick out from under its edge */
+  const SP=C.S, onStart=(x,z,rad)=>{ if(SP&&SP.n) for(let i=0;i<SP.n;i+=4) if(Math.hypot(SP.x[i]-x,SP.z[i]-z)<SP.hw[i]+rad+1.2) return true; return false; };
+  const free=(x,z,rad)=>{ if(onStart(x,z,rad)) return false; if(F&&!outd&&(x<F[0]+rad+0.8||x>F[1]-rad-0.8||z<F[2]+rad+0.8||z>F[3]-rad-0.8)) return false; const g=ground(x,z); if(g.in>-(rad+1.6)) return false; if(exit&&exit.near&&exit.near(x,z)<rad+4) return false;
     for(const p of items) if(Math.hypot(p.x-x,p.z-z)<p.r+rad+0.3) return false; for(const p of people) if(Math.hypot(p.x0-x,p.z0-z)<rad+1.0) return false; for(const p of avoid) if(Math.hypot(p.x-x,p.z-z)<(p.hw||0)+2.6+rad) return false;
     let a=g.y, b=g.y; for(let k=0;k<8;k++){ const aa=k/8*TAU, y=ground(x+Math.cos(aa)*rad*0.8,z+Math.sin(aa)*rad*0.8).y; if(y<a) a=y; if(y>b) b=y; } return b-a<0.22+rad*0.06; };
   const put=(fn,x,z,th,rad,extra)=>{ const g=ground(x,z); let y=g.y; for(let k=0;k<8;k++){ const aa=k/8*TAU, h=ground(x+Math.cos(aa)*rad*0.7,z+Math.sin(aa)*rad*0.7).y; if(h>y) y=h; } B.at(x,y-0.03,z,th); const v0=B.P.length/3; fn(B,r,extra); for(let i=v0;i<B.P.length/3;i++) IT.push(x,z,rad); items.push({x,z,r:rad}); };
@@ -84,7 +86,9 @@ export function createSite(C,look,q,opt){
   const plan=outd?[["tent",4,2.6],["gen",2,2],["truck",1,4.8],["tyre",4,1.3],["straw",3,1.4],["ramp",2,0.8],["quad",1,1.4],["stretch",1,1.1]]
     :[["ramp",2,0.8],["stretch",1,1.1]];
   const FN={tent:(B2,r2)=>tent(B2,r2,3.0),gen:generator,truck:waterTruck,tyre:tyreRow,straw:straw,bin:bin,ramp:cableRamp,quad:quadBike,flag:(B2,r2)=>flagMast(B2,r2,[BLUE,RED,GRN,ORG][(r2()*4)|0]),stretch:stretcherStack};
-  const spots=(outd?24:12); let si=0; for(const [kd,n,rad] of plan) for(let j=0;j<n;j++){ const s0=L*((si++*0.6180339+0.13)%1); const sp=spot(s0,40,kd==="truck"||kd==="gen"?[4,6,9]:[2.4,3.4,5,7],rad); if(sp) put(FN[kd],sp.x,sp.z,kd==="truck"?sp.th:sp.th+PI/2*(r()<0.3?1:0),rad); }
+  /* a back board lies ready behind a medic, or nowhere */
+  const byMedic=rad=>{ for(const m of meds) for(const k of [2.2,2.8,3.6]) for(const sg of [1,-1]){ const c=Math.cos(m.th0), n=Math.sin(m.th0), x=m.x0-c*k-n*sg*0.8, z=m.z0-n*k+c*sg*0.8; if(free(x,z,rad)) return {x,z,th:m.th0+PI/2+(r()-0.5)*0.5}; } return null; };
+  const spots=(outd?24:12); let si=0; for(const [kd,n,rad] of plan) for(let j=0;j<n;j++){ const s0=L*((si++*0.6180339+0.13)%1); const sp=kd==="stretch"?byMedic(rad):spot(s0,40,kd==="truck"||kd==="gen"?[4,6,9]:[2.4,3.4,5,7],rad); if(sp) put(FN[kd],sp.x,sp.z,kd==="truck"?sp.th:sp.th+PI/2*(r()<0.3?1:0),rad); }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(B.P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(B.N,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(B.C,4)); g.setAttribute("aIt",new THREE.Float32BufferAttribute(IT,3)); g.setIndex(B.I);
   const mat=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,transparent:true,forceSinglePass:true,side:THREE.DoubleSide,depthWrite:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}), mesh=new THREE.Mesh(g,mat); mat.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aIt;").replace("#include <project_vertex>","#include <project_vertex>\n{ vec2 dI=cameraPosition.xz-aIt.xy; if(dot(dI,dI)<(aIt.z+2.4)*(aIt.z+2.4)) gl_Position=vec4(2.0,2.0,2.0,1.0); }   /* (the lens stands in it or right beside it: a truck's side filled the whole picture) */"); }; mat.customProgramCacheKey=()=>"mx-site2"; mesh.name="mx-site"; mesh.frustumCulled=false; mesh.castShadow=!lo; mesh.receiveShadow=!lo; mesh.userData.tris=B.tris;
   return {mesh,items,stats:()=>({items:items.length,tris:B.tris})}; }

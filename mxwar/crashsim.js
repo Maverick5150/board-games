@@ -153,7 +153,7 @@ function tick(S){
   if(S.first<0&&t0<0.75){ const ex=mx-E.vmax, ey=my-E.umax; const ez=t0>K.t1?clamp(clamp((E.Z-cz)/0.8,-3.2,3.2)-mz,-1.6,1.6)*0.09:0; for(let b=0;b<NB;b++){ if(ex>0) v[b*3]-=ex*0.4; if(ey>0) v[b*3+1]-=ey*0.4; v[b*3+2]+=ez; } }
   if(S.first>=0&&my>2.0){ const e=(my-2.0)*0.45; for(let b=0;b<NB;b++) v[b*3+1]-=e; }   /* (a body is soft: a bump at speed takes the wind out of him, it does not throw him over the next one) */
   /* THE DIRT STOPS HIM where he should lie: what it must take from here (v2 / 2R): the friction (inside what dirt can do) and, for a body that rolls, the give of the ground under it (S.br, m/s2, only while he touches it) */
-  if(S.first>=0&&sp>0.02){ const dx=(E.X-cx)*(mx/sp)+(E.Z-cz)*(mz/sp), want=dx>0.3?Math.min(12,sp*sp/(2*dx)):12, mu=clamp(want/G*1.05,E.muMin!=null?E.muMin:0.22,0.95); S.mu+=(mu-S.mu)*0.3; const got=(S.sp0-sp)/DT; if(S.touch>0) S.br=clamp(S.br+(want-got)*0.22,0,want>4?8.5:4); else S.br*=0.8; }
+  if(S.first>=0&&sp>0.02){ const fm=E.muMax!=null, dx=(E.X-cx)*(mx/sp)+(E.Z-cz)*(mz/sp), want=dx>0.3?Math.min(12,sp*sp/(2*dx)):fm?E.muMax*G*0.9:12, mu=clamp(want/G*1.05,E.muMin!=null?E.muMin:0.22,fm?E.muMax:0.95); S.mu+=(mu-S.mu)*0.3; const got=(S.sp0-sp)/DT; if(S.touch>0) S.br=clamp(S.br+(want-got)*0.22,0,fm?2.5:want>4?8.5:4); else S.br*=0.8; }   /* (muMax: the dirt's own grip, 0.5..0.8 for a man in gear: the place he lies is where that stops him, never a brake beyond what dirt can do) */
   S.sp0=sp;
   /* the muscles: hold (on the bike), reach (thrown), curl (hit), loose (sliding out), slack (lying) */
   const th=sst(K.t0*0.4,K.t1+0.10,t0), hitT=S.first>=0?t0-S.first:-1, cu=hitT<0?0:sst(0,0.10,hitT)*(1-sst(0.35,0.9,hitT)*(1-0.7*sst(2.5,6,sp))), lo=hitT<0?0:sst(0.25,0.9,hitT)*(1-0.7*sst(2.5,6,sp));

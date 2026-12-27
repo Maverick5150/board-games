@@ -9,7 +9,7 @@
    createDirector({view, cams, tm, season}) -> D. Nothing is allocated per frame but at a decision (five times a second at most). */
 import {clamp,sstep} from "./r3d-util.js";
 import {lineRig,nextIn} from "./r3d-linecam.js";
-const GL=typeof window!=="undefined"?window:globalThis, PI=Math.PI, R2D=180/PI, lerp=(a,b,t)=>a+(b-a)*t;
+const GL=typeof window!=="undefined"?window:globalThis, PI=Math.PI;
 const FIGHT=1.6;   /* two riders within this many seconds of each other at the line are fighting */
 const LEAD=1.8, TAIL=0.75;   /* the picture at the line begins and ends (s before the first, after the last) */
 
@@ -49,7 +49,7 @@ export function createDirector(o){
   function home(S,t,api){ const told=api.told;
     if(!S||S.late||!S.c1) return false; if(!H||H.S!==S) H={S,on:false,m:[],F:[],nT:-1e9,end:0,t0:0,log:[],first:-1};
     if(!may()){ if(H.on) off(t,"camera",told); return false; }
-    if(t<0.45) return false;
+    if(t<0.45||!H.on&&api.hold&&api.hold(t)) return false;   /* (the winner's trick and his landing first: the lens is the same one, and it goes on to the next man by itself: r3d-linecam.js) */
     if(Math.abs(t-H.nT)>=0.2){ H.nT=t; H.F=fights(S,t); }
     const show=S.on&&!S.done, inLine=show&&S.shot==="finish";   /* (the lens at the line is on already: it simply stays) */
     let g=null, w=0, end=-1e9, wants=[]; for(const f of H.F){ if(f.b+TAIL<t) continue; if(show&&(f.w<5||f.w<8&&S.shot==="trick"&&S.go&&S.tl==null)&&!(inLine&&f.a<2.2)) continue; const lead=H.on||inLine?LEAD+2.4:f.w>=8?LEAD+0.3:LEAD; if(f.a-lead<=t){ wants.push(f); if(f.w>w){ w=f.w; g=f; } if(f.b+TAIL>end) end=f.b+TAIL; } }
@@ -63,19 +63,8 @@ export function createDirector(o){
     return true; }
   function near(W,t){ let b=-1, bt=1e9; for(const f of W) for(const i of f.m){ const p=P.find(x=>x.i===i); if(p&&p.t>t-0.3&&p.t<bt){ bt=p.t; b=i; } } return b>=0?b:CAMS.subject(); }
   function off(t,why,told){ H.on=false; H.log.push([+t.toFixed(2),"back",why]); const S=H.S; if(S.on&&!S.done) return; told(""); CAMS.pickShot(true); }
-  /* the lens beyond the line looks back up the road: everybody who is fighting, from his wheels to his helmet, and the line itself as they come near it; when they are across it stays on the line for the next */
-  const wr=a=>a>PI?a-2*PI:a<-PI?a+2*PI:a, K={x:0,y:0,z:0,f:0};
-  function rig(dt,snap,E,T,RG,sh){ lineRig(V,H.S.c1,dt,snap&&!H.soft,E,T,RG,null); }   /* (one lens for all of it: r3d-linecam.js) */
-  function rig0(dt,snap,E,T,RG,sh){
-    const S=H.S, c=S.c1, t=(S.ct-S.tf)/1000, asp=V.W/Math.max(1,V.H), hOfV=v=>2*Math.atan(Math.tan(v/2)*asp), vOfH=h=>2*Math.atan(Math.tan(clamp(h,0.02,2.6)/2)/asp);
-    E.set(c.x-c.fx*0.9,c.y+0.25,c.z-c.fz*0.9); const b=Math.atan2(c.lz-E.z,c.lx-E.x), dL=Math.max(3,Math.hypot(c.lx-E.x,c.lz-E.z)); let a0=9, a1=-9, e0=9, e1=-9, dn=1e9;
-    for(let q=0;q<H.m.length;q++){ const i=H.m[q], r=V.rs[i], p=r&&r.pos; if(!p||r.gone) continue; const R=S.tm.r[r.seat], ti=R&&R.fin?(R.fin.t-S.tf)/1000:t+1; if(t>ti+0.30) continue; const d=Math.max(2,Math.hypot(p.x-E.x,p.z-E.z)); if(d>75) continue; const a=wr(Math.atan2(p.z-E.z,p.x-E.x)-b), h=Math.atan(1.5/d); if(Math.abs(a)>1.1) continue; a0=Math.min(a0,a-h); a1=Math.max(a1,a+h); e0=Math.min(e0,Math.atan2(p.y-1.05-E.y,d)); e1=Math.max(e1,Math.atan2(p.y+1.0-E.y,d)); dn=Math.min(dn,d); }
-    const hl=Math.atan(3.0/dL), l0=Math.atan2(c.ly-0.4-E.y,dL), l1=Math.atan2(c.ly+2.6-E.y,dL), k=dn>1e8?1:0.65*sstep(dL+26,dL+5,dn);   /* (k: how much of the line is in it) */
-    if(dn>1e8){ a0=-hl; a1=hl; e0=l0; e1=l1; } else { a0=lerp(a0,Math.min(a0,-hl*0.7),k); a1=lerp(a1,Math.max(a1,hl*0.7),k); e0=lerp(e0,Math.min(e0,l0),k); e1=lerp(e1,Math.max(e1,l1),k*0.6); }
-    const v=clamp(Math.max(vOfH((a1-a0)*1.12),(e1-e0)*1.45),0.17,1.02), am=(a0+a1)/2, ep=(e0+e1)/2+0.05*v, ax=E.x+Math.cos(b+am)*dL, az=E.z+Math.sin(b+am)*dL, ay=E.y+Math.tan(clamp(ep,-0.9,0.7))*dL, want=v*R2D;
-    if(!H.k){ H.k=K; if(!snap&&H.soft&&V.cam){ const m=V.cam.matrixWorld.elements; K.x=E.x-m[8]*dL; K.y=E.y-m[9]*dL; K.z=E.z-m[10]*dL; K.f=V.cam.fov; } else snap=true; }   /* (from the winner's crossing it goes on without a cut: the lens swings to the next ones) */
-    if(snap){ K.x=ax; K.y=ay; K.z=az; K.f=want; } else if(dt>0){ const u=H.soft&&t-H.t0<1?0.26:0.14, f=1-Math.exp(-dt/u); K.x+=(ax-K.x)*f; K.y+=(ay-K.y)*f; K.z+=(az-K.z)*f; K.f+=(want-K.f)*(1-Math.exp(-dt/(u+0.08))); }
-    T.set(K.x,K.y,K.z); RG.fov=clamp(K.f,9.5,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
+  /* one lens for all of it: r3d-linecam.js */
+  function rig(dt,snap,E,T,RG,sh){ const S=H.S; lineRig(V,S.c1,dt,snap&&!H.soft,E,T,RG,S.ct-S.tf<7000&&S.w>=0?V.rs[S.w]:null); }
   /* is somebody about to be shown at the line within s seconds? (no replay is begun over him) */
   function soon(s){ if(!V.finished||!H||H.S.late) return false; const t=(H.S.ct-H.S.tf)/1000; if(H.on||nextIn(V)<2.6) return true; for(let i=0;i<P.length;i++) if(P[i].t>t&&P[i].t<t+s&&(isMe(P[i].i)||cuts().indexOf(P[i].place)>=0)) return true; return H.F.some(f=>f.w>=5&&f.a>t&&f.a<t+s); }
 

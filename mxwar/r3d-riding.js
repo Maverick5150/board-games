@@ -16,6 +16,7 @@ const S={
  "Robbie Reynard":"59667666554", "Ron Lechien":"09008000000", "Ryan Dungey":"49668528002", "Ryan Hughes":"66656556555", "Ryan Villopoto":"86679649004", "Shane McElrath":"00700000800", 
  "Steve Lamson":"78779668664", "Tony DiStefano":"70000000000", "Trey Canard":"90000000008", "Vince Friese":"90000000000", "Weston Peick":"83000000000"
 };
+export {startLeg} from "./r3d-rider-gate.js";   /* (package 4: the inside leg in the first turn; race3d.js calls it as RD.startLeg) */
 export const DIGITS=["aggression","smooth","starts","whoops","corners","scrub","whip","late","mud","sand","falls"];
 export function styleOf(name){ return name&&S[name]||null; }
 export function digit(s,i){ if(!s) return 0; const c=s.charCodeAt(i); return c===65?10:c-48; }
