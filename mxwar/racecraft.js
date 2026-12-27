@@ -74,7 +74,7 @@ function day(G,id){
 function info(G,ids,rts,tin){
   var q=G.ql&&G.ql[G.ri], d=ids.map(function(id){ return (q&&q.rows?(q.dy&&q.dy[id]||[0,0]):day(G,id)).slice(); });
   if(!q||!q.rows||q.dy) rts.map(function(x,i){ return i; }).sort(function(a,b){ return ((rts[b]||0)-(rts[a]||0))||(a-b); }).forEach(function(i,k){ d[i][0]+=Math.round(K.best*(2*k/Math.max(1,ids.length-1)-1)); });   /* (the best stay the best, a little: with all the rest left open) */
-  return { r2:1, tn:tin&&tin.tn&&tin.tn.length?tin.tn:null, day:d, br:ids.map(function(id,i){ return tilt(G,id,brain(G.riders[id].name,rts[i])); }), me:ids.map(function(id){ var m=G.cft&&G.cft[id]; return m?[m.w|0,m.x|0]:[0,0]; }) };
+  return { r2:G.o&&G.o.r2==="on"?1:0, tn:tin&&tin.tn&&tin.tn.length?tin.tn:null, day:d, br:ids.map(function(id,i){ return tilt(G,id,brain(G.riders[id].name,rts[i])); }), me:ids.map(function(id){ var m=G.cft&&G.cft[id]; return m?[m.w|0,m.x|0]:[0,0]; }) };
 }
 function init(G,x){ var n=G.n; if(!x||!x.day||x.day.length!==n) return;
   G.tm.P.DFW=Math.min(0.95,G.tm.P.DFW*K.dfw); var v2=x.tn&&x.tn.length>0; G.tm.rc={ v:v2?2:1, day:x.day.map(function(d){ return d[0]|0; }), st:x.day.map(function(d){ return d[1]|0; }), b:x.br, me:x.me, w:x.br.map(function(){ return [0,0]; }), du:[], n:{t:0,m:0,f:0,w:0,a:0,am:0,e:0,o:0,om:0,i:0,im:0,u:0,um:0}, L:[] }; if(v2) G.tm.rc.T=x.tn; if(x.r2){ G.tm.rc.r2=1; planEnd(G); } }   /* (number 16: v 2 = the new races: the choice of the line counts; tn = the turns of the course as the model counts them) */

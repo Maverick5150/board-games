@@ -35,6 +35,7 @@ export function createPreGate(env){
   return {
     reset(){ kind=-1; key=null; lastOn=false; back=false; show(0,0,0,null); lotShow(false); },
     back(){ if(back){ back=false; return true; } return false; },
+    held(){ return pyroOn||introIdx!==-1||lotOn; },   /* (the opening is on the screen: the camera left the gate shot, so reset() must end it) */
     rig(dt){
       const sh=env.shot(); if(bsh!==sh){ bsh=sh; base=0; sawShow=false; }
       const MXW=(typeof window!=="undefined"&&window.MXWar)||null, SU=MXW&&MXW.ShowUI, SW=MXW&&MXW.Show;
