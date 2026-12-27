@@ -46,7 +46,8 @@ import {createFx} from "./r3d-fx.js";
 import {createPhoneGfx} from "./r3d-phonegfx.js";   /* number 33: the phone's pieces (crumbs, grass blades, the shadows of blocks) */
 import {shoulderY} from "./r3d-surf.js";   /* the dirt beside the track as drawn: the fall rests on it */
 import {createFight,toWorld,findSpot} from "./r3d-fight.js";
-import {createFightProps} from "./r3d-fight-props.js";   /* N4 (2026-12-27): the bare heads, the helmets on the ground and the blood of a fight (one mesh) */   /* number 11: two riders come to blows after the flag, security pulls them apart */
+import {createFightProps} from "./r3d-fight-props.js";
+import {crewBody,crewSheet,SKIN as CREWSKIN} from "./r3d-crew-body.js";   /* N4 (2026-12-27): the bare heads, the helmets on the ground and the blood of a fight (one mesh) */   /* number 11: two riders come to blows after the flag, security pulls them apart */
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
@@ -161,7 +162,7 @@ function create0(host,hooks){
   /* number 12 (the finish line: the fire, the crowd up, the winner's trick, the action shot): r3d-finish.js, loaded by itself while the first race is prepared; without it a race ends as it always did.
      V.finish() -> where the show is (the tests). VIEW.show: the cameras know that it has the picture (a close finish's replay waits for it); VIEW.finale: that it is going to take it (the director leaves the line of the last lap to it). */
   let fgT0=-1, fgDone=false, fgA=0;   /* (fgA: the fight's own clock after the flag: the race clock stops at the flag) */
-  const fgGy=(x,z)=>{ const ex=world&&world.props&&world.props.ground&&world.props.ground.exact; if(ex){ const r=ex(x,z); if(r&&r.y===r.y&&r.y>-1e8) return r.y; } const y=CAMS.dirtTop(x,z); return y>-1e8?y:(world&&world.ctx&&world.ctx.hf?world.ctx.hf(x,z):0); }, FGT=createFight({gy:fgGy}), FGP=createFightProps(THREE_NS,{gy:fgGy}); scene.add(FGP.mesh); VIEW.fight=FGT; const fgJ0=new Float64Array(56), fgJ1=new Float64Array(56);
+  const fgGy=(x,z)=>{ const ex=world&&world.props&&world.props.ground&&world.props.ground.exact; if(ex){ const r=ex(x,z); if(r&&r.y===r.y&&r.y>-1e8) return r.y; } const y=CAMS.dirtTop(x,z); return y>-1e8?y:(world&&world.ctx&&world.ctx.hf?world.ctx.hf(x,z):0); }, FGT=createFight({gy:fgGy}), FGP=createFightProps(THREE_NS,{gy:fgGy,crew:{crewBody,crewSheet,SKIN:CREWSKIN}}); scene.add(FGP.mesh); VIEW.fight=FGT; const fgJ0=new Float64Array(56), fgJ1=new Float64Array(56);
   /* number 11: the two riders i and j get off their bikes and have it out (the view only: nothing of the race is read or changed). gate = where the security comes from */
   let fgLive=0; const fgSay=v=>{ try{ if(hooks.fight&&v&&v.names) hooks.fight(v.names[0]+" and "+v.names[1]+" are being pulled apart."); }catch(e){} };   /* (the one plain line: the log of the solo page, the phones of the Party) */
   /* number 11: two men who went down together for good (the race's record names them, fights.js) get up and have it out on the infield once both have been down a while; the same record keeps their getting up an easy one (nobody hurt) */
