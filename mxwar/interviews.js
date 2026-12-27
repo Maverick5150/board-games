@@ -44,10 +44,22 @@ function wanted(G){
 }
 
 /* ---------------- the voice of a rider ---------------- */
-function voiceOf(id,G){ var W=WD(), n=W&&W.voices?W.voices.length:12, R=G&&G.riders&&G.riders[id], c=R&&R.country?String(R.country):"", nm=R&&R.name?String(R.name):"";
-  /* number 15 (the lead): Australian riders (the Lawrence brothers and everybody the data marks as Australian) get voice 5, British ones voice 10 or 11 (by the rider's own hash), the rest by hash */
-  if(n>11){ if(c==="Australia"||/Lawrence$/.test(nm)&&c==="") return 5; if(c==="United Kingdom"||c==="England"||c==="Great Britain") return 10+(hashS("iv|uk|"+id)&1); }
-  return hashS("iv|"+id)%n; }
+/* the voices that fit a young racer (the lead, 2026-12-27): 0 Chris, 1 Liam, 2 Roger, 4 Will, 5 Charlie (the Australians), 3 Harry, 6 Callum; V7 to V11 stay in the index and are never given */
+var VOK=[0,1,2,4,5,3,6];
+function voiceOf(id,G){ var R=G&&G.riders&&G.riders[id], c=R&&R.country?String(R.country):"", nm=R&&R.name?String(R.name):"";
+  if(c==="Australia"||/Lawrence$/.test(nm)&&c==="") return (hashS("iv|au|"+id)&1)?5:4;
+  if(c==="United Kingdom"||c==="England"||c==="Great Britain") return (hashS("iv|uk|"+id)&1)?6:3;
+  return VOK[hashS("iv|"+id)%VOK.length]; }
+/* his own playback speed, 0.96 to 1.04, the same every time */
+function rateOf(id){ return Math.round((0.96+(hashS("iv|rate|"+id)%81)/1000)*1000)/1000; }
+
+/* THE REPORTER (the lead, 2026-12-27: a woman, her own voice): speaker "L", her clips are "L|the sentence". LADY_NAME is the name in the caption. While her clips are not in the index every question is Adam's or Eric's (a switch per interview, never mixed inside one):
+   Adam and Eric then only hand over to her and take back. */
+var LADY_NAME="SARAH";
+var LADYQ={"iv_open": ["L|w|I'm here with ~{last}~. Take a breath. Congratulations!", "L||~{last},~ over here! You must be exhausted. How are you feeling?", "L||{last} is with me now. Thanks for stopping, I know you just got off the bike.", "L||Okay, ~{last}~, catch your breath, then tell me everything.", "L|n|~{last},~ I know it's been a tough one. Can we talk for a moment?", "L||~{last},~ thanks for coming over. What a race that was.", "L|w|I'm here with the rider. Take a breath. Congratulations!", "L||Over here! You must be exhausted. How are you feeling?", "L||Okay, catch your breath, then tell me everything.", "L|n|I know it's been a tough one. Can we talk for a moment?", "L||Thanks for coming over. What a race that was."], "iv_q_win": ["L||You won! What was going through your head on that last lap?", "L||When did you know that this one was yours?", "L||Walk me through that race from where you were sitting.", "L||What do you say to the crowd right now? They are going wild.", "L||What won you this race?"], "iv_q_win_close": ["L||That was close! Could you hear him behind you?", "L||You held on by a whisker. What was that last lap like?"], "iv_q_win_wire": ["L||You led from start to finish. Did it feel as easy as it looked?", "L||Out front all race. How hard was it to stay there?"], "iv_q_win_back": ["L||You started way back and you won! How did you do it?", "L||From the back to the front. When did you start to believe?"], "iv_q_p2": ["L||Second place. Are you happy, or do you want more?", "L||So close to the win. Where did you lose it, or did you?"], "iv_q_p3": ["L||A podium finish! How does it feel to be up there?", "L||Third today. What was the highlight for you?"], "iv_q_p45": ["L||Just off the podium. What was missing today?", "L||So near, yet so far. How do you feel about it?"], "iv_q_mid": ["L||A tough one in the middle of the pack. What happened out there?", "L||It wasn't the day you wanted. What will you take from it?"], "iv_q_back": ["L||That was a hard day. What went wrong?", "L||Take your time. Tell me what happened out there."], "iv_q_dnf": ["L||I'm sorry about your race. What happened?", "L||That must be hard to take. Tell me what went wrong."], "iv_q_climb": ["L||You came through the field like it was nothing! How did you do that?", "L||You passed so many riders. Was there a plan?"], "iv_q_fall": ["L||I saw you go down. Are you okay?", "L||That looked like a hard fall. What happened?", "L||You got back up and kept going. What was in your head?"], "iv_q_battle": ["L||You and him went at it for so long. What was that like?", "L||That was quite a fight. Did you trust him in the corners?"], "iv_f_start": ["L||Tell me about your start. What did you see when the gate dropped?", "L||How was that first turn?", "L||How did you get off the line?"], "iv_f_pass": ["L||That pass! What were you thinking?", "L||Tell me about that move. Was it planned?", "L||You went up the inside there. Where did that come from?"], "iv_f_fall": ["L||Talk me through that crash. What did you feel?", "L||What went wrong in that corner?"], "iv_f_battle": ["L||You two swapped places so many times. Who was faster?"], "iv_f_last": ["L||Tell me about the last lap. How hard did you push?", "L||The last few laps were intense. What was going through your mind?"], "iv_f_fast": ["L||You set the fastest lap! Did you feel it?"], "iv_f_points": ["L||The points are important this year. How do you see the table?"], "iv_f_what": ["L||If you could change one thing about today, what would it be?", "L||What are you most proud of today?"], "iv_close": ["L|w|~{last},~ thank you. Go and celebrate with your crew.", "L|w|Thanks, ~{last}~. Get some rest, you earned it.", "L|n|~{last},~ thank you for talking to us. Better luck next time.", "L|w|~{last},~ thanks for your time. Enjoy the moment.", "L||All the best for the next round, ~{last}~.", "L||Take care of yourself, ~{last}~. Thank you.", "L|w|Thank you. Go and celebrate with your crew.", "L|w|Thanks. Get some rest, you earned it.", "L|n|Thank you for talking to us. Better luck next time.", "L|w|Thanks for your time. Enjoy the moment.", "L||All the best for the next round.", "L||Take care of yourself. Thank you."], "iv_go": ["L||Let's take a look at that moment.", "L||Let's go back and watch it.", "L||Here it is again."], "iv_back": ["L||Great stuff.", "L||And there's the moment."], "iv_out": ["L||Back to you in the booth.", "L||That's the word from the pits. Back to you."]}, LADYH={"handover": [["C", "Let's go down to Sarah in the pits. Sarah, who have you got?"], ["C", "Sarah is down there with the winner. Sarah, over to you."], ["A", "Sarah has been waiting by the fence. Sarah, what's the word?"], ["A", "We go down to the pits now, where Sarah has a rider with her."], ["C", "Sarah, it looks like you've caught somebody. Go ahead."], ["A", "Let's see who Sarah has found. Sarah?"]], "takeback": [["C", "Thank you, Sarah. Great stuff."], ["A", "Thanks, Sarah. Back to the booth."], ["C", "Well done, Sarah. That's the story from down there."], ["A", "Thank you, Sarah. We'll be right back."]]}, LADYR=["I bet!", "Oh, I can imagine.", "Tell me about it.", "I can only imagine.", "Wow!", "That sounds tough.", "That's great to hear.", "Really?", "I don't blame you.", "I'm sorry to hear that.", "Well, you earned it.", "That's incredible."];
+function ladyHand(kind,o,seed){ var A=LADYH[kind]||[], best=null; A.forEach(function(r){ if(!okHas(o&&o.has,r[0],r[1])) return; var h=hashS(seed+"|"+r[1]), age=ageQ(r[1]); if(!best||age>best.age||(age===best.age&&h<best.h)) best={r:r,age:age,h:h}; }); if(!best) return null; if(KEPT){ (KEPT.asked||(KEPT.asked={}))[best.r[1]]=1; } return { who:best.r[0], text:best.r[1], units:[best.r[1]], key:kind, ev:null, ms:estMs(best.r[0],best.r[1]) }; }
+function ladyInstall(){ var W=WD(); if(!W||!W.q||W.q.iv_open_L) return; W.q.iv_open_L=1; for(var k in LADYQ){ var A=W.q[k]||(W.q[k]=[]); LADYQ[k].forEach(function(l){ if(A.indexOf(l)<0) A.push(l); }); } }
+function ladyOn(o){ ladyInstall(); if(!o||typeof o.has!=="function") return false; var n=0; for(var k in LADYQ){ if(!/^iv_(q_|f_|open|close)/.test(k)) continue; LADYQ[k].forEach(function(l){ var q=parseQ(l); if(!/\{last\}/.test(q.text)&&q.units.every(function(u){ return okHas(o.has,"L",u); })) n++; }); } return n>=24; }
 
 /* ---------------- what he remembers ---------------- */
 function nm(G,id){ var R=G&&G.riders&&G.riders[id]; return R?R.name:""; }
@@ -237,14 +249,14 @@ function answer(G,key,v,o,seed,ctx,more){
   var text=out.map(strip).join(" "), role="V"+v;
   return { who:role, text:text, units:out, ks:ks, key:key, ev:null, ms:estMs(role,text) };
 }
-function newCtx(o){ return { used:{}, f3:{}, has:o&&o.has, qlast:store().lq||"", repeats:0 }; }
+function newCtx(o){ return { used:{}, f3:{}, has:o&&o.has, qlast:store().lq||"", repeats:0, lady:ladyOn(o) }; }
 function estMs(role,text){ var P=role.charAt(0)==="V"?K.rider:K.host; return Math.round(String(text).length/P.cps*1000+P.pause); }
 function parseQ(line){ var p=line.split("|"), role=p[0], tags=p[1]?p[1].split(" "):[], text=p.slice(2).join("|"); return {role:role,tags:tags,text:text,units:text.split("~").map(function(u){ return u.trim(); })}; }
 /* a question for the key: units with the rider's name ({last}) and the other man's ({other}) when they can be said; the one longest unheard; none of the type just asked */
 function question(G,key,m,o,seed,wantRole,other,ctx){
-  var W=WD(), L=W&&W.q&&W.q["iv_"+key]; if(!L) return null; ctx=ctx||newCtx(o);
-  var good=!m.dnf&&m.place<=3, un=nameUnit(G,m.id,o&&o.has,"C"), ou=other!=null&&KEPT&&KEPT.R.r[other]?nameUnit(G,KEPT.R.r[other].id,o&&o.has,"C"):null, best=null;
-  L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("n")>=0&&good) return;
+  var W=WD(), L=W&&W.q&&W.q["iv_"+key]; if(!L) return null; ctx=ctx||newCtx(o); if(ctx.lady&&wantRole) wantRole="L"; var qrole=ctx.lady?"L":"C";
+  var good=!m.dnf&&m.place<=3, un=nameUnit(G,m.id,o&&o.has,qrole), ou=other!=null&&KEPT&&KEPT.R.r[other]?nameUnit(G,KEPT.R.r[other].id,o&&o.has,qrole):null, best=null;
+  L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(!ctx.lady&&q.role==='L') return; if(ctx.lady&&!wantRole&&q.role!=='L') return; if(q.tags.indexOf("w")>=0&&!good) return; if(q.tags.indexOf("n")>=0&&good) return;
     var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return;
     var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
@@ -326,14 +338,15 @@ function plan(G,o){
     if(!o.two&&!(G.humans||[]).length&&Kp.kind!=="main"&&!Kp.fin&&!Kp.roundDone&&seats.length>1) seats.length=1;   /* a heat or an early moto: the winner only */
     var usedV={};
     seats.forEach(function(s,si){
-      var m=memory(G,s); if(!m) return; var v=voiceOf(m.id,G), W=WD(), nv=W&&W.voices?W.voices.length:12; while(usedV[v]) v=(v+1)%nv; usedV[v]=1;
+      var m=memory(G,s); if(!m) return; var v=voiceOf(m.id,G), W=WD(), nv=W&&W.voices?W.voices.length:12; while(usedV[v]) v=VOK[(VOK.indexOf(v)+1)%VOK.length]; usedV[v]=1;
       var t=talk(G,m,v,o,ctx); if(!t.steps.length) return;
       var tag=m.dnf?"Out of the race":m.place===1?(Kp.kind==="main"||Kp.fin?"Race winner":"Winner"):ord(m.place)+" place";
       if(m.falls.length&&!m.dnf&&m.place!==1) tag+=", fell and got back up";
       var rr=R.r[s], P=G.riders[rr.id];
-      out.push({ seat:s, id:rr.id, name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), voice:v, voiceName:W&&W.voices?W.voices[v].n:"", why:t.head, beats:t.beats, tag:tag, human:!!m.human,
+      out.push({ seat:s, id:rr.id, name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), voice:v, rate:rateOf(m.id), voiceName:W&&W.voices?W.voices[v].n:"", why:t.head, beats:t.beats, tag:tag, human:!!m.human,
         lt:{ name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), tag:tag }, steps:t.steps, ms:t.ms, second:si>0, repeats:0 }); });
-    var lp=out[out.length-1]; if(lp){ var lm=memory(G,lp.seat), so=lm?question(G,"out",lm,o,(Kp.key||"")+"|out",null,null,ctx):null; if(so){ lp.steps.push(so); lp.ms+=so.ms; } }   /* (E3: and signs off to the booth) */
+    var lp=out[out.length-1]; if(lp){ var lm=memory(G,lp.seat), so=lm?question(G,"out",lm,o,(Kp.key||"")+"|out",null,null,ctx):null; if(so){ lp.steps.push(so); lp.ms+=so.ms; } }
+    if(ctx.lady&&out.length){ var hv=ladyHand("handover",o,(Kp.key||"")+"|hv"), tb=ladyHand("takeback",o,(Kp.key||"")+"|tb"); if(hv){ out[0].steps.unshift(hv); out[0].ms+=hv.ms; } if(tb){ lp.steps.push(tb); lp.ms+=tb.ms; } out.forEach(function(p){ p.lady=true; }); }   /* (E3: and signs off to the booth) */
     out.repeats=ctx.repeats;
   }catch(e){ Kp.err=String(e&&e.message||e); out=[]; }
   Kp.plans=out; return out;
@@ -349,6 +362,6 @@ function heard(plans){
   Object.keys(S.s).forEach(function(v){ var a=S.s[v], lim=(S.vn[v]|0)-400; Object.keys(a).forEach(function(k){ if(a[k]<lim) delete a[k]; }); }); Object.keys(S.q).forEach(function(k){ if(S.q[k]<S.n-100000) delete S.q[k]; });
   persist(); }
 
-MX.Interviews={ heard:heard, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
+MX.Interviews={ ladyName:function(){ return LADY_NAME; }, rateOf:rateOf, ladyOn:ladyOn, ladyReact:function(o,seed){ var A=LADYR, b=null; A.forEach(function(t){ if(!okHas(o&&o.has,"L",t)) return; var h=hashS(seed+"|"+t); if(!b||h<b.h) b={t:t,h:h}; }); return b?b.t:null; }, heard:heard, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Interviews;
 })(typeof window!=="undefined"?window:globalThis);
