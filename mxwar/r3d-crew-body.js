@@ -22,7 +22,7 @@ const R_FACE=1, R_TOP=2, R_TROU=3, R_SLV=4, R_SKIN=5, R_HAND=6, R_BOOT=7, R_CAP=
    joints: 0 hips, 1 chest, 2 head, 3 / 4 left upper arm / forearm, 5 / 6 right, 7 / 8 left thigh / shin, 9 / 10 right; 11 what the right hand holds, 12 the camera at the eyes.
    zones: 1 top, 2 trousers, 3 flag cloth, 4 skin, 6 the board, 7 pole, 8 the camera, 9 the cap (aJ.w 1: its bill), 10 rake, 12 shovel, 13 contact shadow (aJ.w: 0 body, 1 / 2 left / right boot, 3 / 4 left / right knee),
    14 sleeves, 16 hands, 17 boots. Proportions of a man of 1.79 m: the head 23 cm with its cap, the hands 18 cm, the boots 30 cm. */
-export function crewBody(lo){
+export function crewBody(lo,card){
   const P=[], N=[], K=[], J=[], UV=[], I=[], W=[1,1,1];
   const vert=(x,y,z,nx,ny,nz,c,j,zone,u,v,s,t,r)=>{ const l=Math.hypot(nx,ny,nz)||1; P.push(x,y,z); N.push(nx/l,ny/l,nz/l); K.push(c[0],c[1],c[2]); J.push(j,zone,u||0,v||0); UV.push(s||0,t||0,r||0); return P.length/3-1; };
   /* the head's sheet is warped: the front 120 degrees take s 0.2 .. 0.8 (the face gets most of its cell) */
@@ -30,11 +30,14 @@ export function crewBody(lo){
   /* a lathe: rings [y, half depth (x), half width (z), colour (a number or [r, g, b]: a shade the shader multiplies onto the cloth), 1 = only on the better screens, x offset of the ring's middle];
      n + 1 columns from the back round to the back (the sheet's seam is there), s = 0.5 + angle / 2 pi (0.5 = the front; mir: mirrored, so that the inner side of a right limb lies where a left one's does),
      t = (o.y0 - y) / (o.y0 - o.y1); o.tilt(a, ring) -> a rise of that ring's vertex at angle a */
-  const lathe=(x,z,R,j,zone,o)=>{ o=o||{}; const n=o.n||(lo?8:12); R=R.filter(r=>!(lo&&r[4]===1)); const m=R.length, up=R[m-1][0]>=R[0][0], b=P.length/3, y0=o.y0==null?R[0][0]:o.y0, y1=o.y1==null?R[m-1][0]:o.y1, reg=o.reg||0;
+  const lathe=(x,z,R,j,zone,o)=>{ o=o||{}; const n=(o.n||(lo?8:12))*(card&&!(o.n<=3)?2:1); R=R.filter(r=>!(lo&&r[4]===1)); if(card&&R.length>2&&!o.tilt) R=smooth(R); const m=R.length, up=R[m-1][0]>=R[0][0], b=P.length/3, y0=o.y0==null?R[0][0]:o.y0, y1=o.y1==null?R[m-1][0]:o.y1, reg=o.reg||0;
     for(let q=0;q<m;q++){ const r=R[q], a0=R[Math.max(0,q-1)], a1=R[Math.min(m-1,q+1)], dy=(a1[0]-a0[0])||1e-3, ny=-((a1[1]+a1[2])-(a0[1]+a0[2]))*0.5/dy, c=r[3]==null?W:typeof r[3]==="number"?[r[3],r[3],r[3]]:r[3], xo=r[5]||0, zo=r[6]||0;
       for(let i=0;i<=n;i++){ const a=-PI+i/n*TAU, ca=Math.cos(a), sa=Math.sin(a), hx=ca*r[2], hz=sa*r[1], hl=Math.hypot(hx,hz)||1, s0=0.5+a/TAU, s=o.warp?WARP(s0):s0, yy=r[0]+(o.tilt?o.tilt(a,q):0); vert(x+xo+ca*r[1],yy,z+zo+sa*r[2],hx/hl,ny,hz/hl,c,j,zone,0,o.v||0,o.mir?1-s:s,(y0-yy)/((y0-y1)||1),reg); } }
     const st=n+1; for(let q=0;q<m-1;q++) for(let i=0;i<n;i++){ const a=b+q*st+i, d=a+1; if(up) I.push(a,a+st,d,d,a+st,d+st); else I.push(a,d,a+st,d,d+st,a+st); }
     if(o.cap){ const r=R[m-1], c=r[3]==null?W:typeof r[3]==="number"?[r[3],r[3],r[3]]:r[3], k=vert(x+(r[5]||0),r[0]+(up?0.004:-0.004),z,0,up?1:-1,0,c,j,zone,0,o.v||0,0.5,o.capT==null?(up?0:1):o.capT,reg), e=b+(m-1)*st; for(let i=0;i<n;i++) I.push(k,e+(up?i+1:i),e+(up?i:i+1)); } };
+  /* (the photo cards, r3d-crew-cards.js, are drawn offline from this body with twice the sides and a ring between every two) */
+  function smooth(R){ const m=R.length, out=[], at=i=>R[Math.max(0,Math.min(m-1,i))], mix=(k)=>{ const a=at(k-1), b=at(k), c=at(k+1), d=at(k+2), r=[]; for(const t of [0,1,2,5,6]){ const va=a[t]||0, vb=b[t]||0, vc=c[t]||0, vd=d[t]||0; r[t]=(9*(vb+vc)-(va+vd))/16; } r[3]=b[3]; return r; };
+    for(let i=0;i<m;i++){ out.push(R[i]); if(i<m-1){ const r=mix(i); for(const t of [0,1,2,5,6]) if(r[t]===0&&R[i][t]===undefined) delete r[t]; out.push(r); } } return out; }
   const box=(x0,x1,y0,y1,z0,z1,j,zone,c,reg,uv)=>{ const F=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]], X=[x0,x1], Y=[y0,y1], Z=[z0,z1]; uv=uv||[0.5,0.5,0.5,0.5];
     F.forEach(f=>{ const b=P.length/3, ax=f[0]?0:f[1]?1:2, s=f[ax]>0?1:0; for(let q=0;q<4;q++){ const a=q&1, d=q>>1; vert(ax===0?X[s]:X[a],ax===1?Y[s]:ax===0?Y[a]:Y[d],ax===2?Z[s]:Z[d],f[0],f[1],f[2],c,j,zone,0,0,uv[0]+(uv[2]-uv[0])*a,uv[1]+(uv[3]-uv[1])*d,reg||0); } const flip=(ax===0?1:ax===1?-1:1)*(s?1:-1); if(flip>0) I.push(b,b+1,b+3,b,b+3,b+2); else I.push(b,b+3,b+1,b,b+2,b+3); }); };
   /* a triangle with its own normals at its corners (the nose, the ears: smooth, not faceted), wound to face away from cen */
@@ -48,8 +51,9 @@ export function crewBody(lo){
     for(const s of [S[0],S[S.length-1]]) Q(pt(s,0,-1),pt(s,0,1),pt(s,1,1),pt(s,1,-1)); };
   const DU=[0.80,0.75,0.68];
   /* the trousers' seat, closed under the crotch; the top (it narrows to the waist, broadens at the chest and the shoulders); the shirt's collar under a vest */
-  lathe(0,0,[[1.01,0.108,0.158],[0.93,0.114,0.166],[0.86,0.110,0.160,1,1],[0.80,0.098,0.140],[0.776,0.062,0.072,0.8]],0,2,{reg:R_TROU,y0:1.01,y1:0.0,cap:true,capT:0.235});
-  lathe(0,0,[[0.975,0.110,0.158,0.85],[1.05,0.110,0.152,1,1],[1.12,0.114,0.156],[1.22,0.122,0.168,1,1],[1.32,0.128,0.180],[1.40,0.124,0.188,1,1],[1.452,0.108,0.180],[1.497,0.080,0.135],[1.535,0.054,0.060]],1,1,{reg:R_TOP,y0:1.535,y1:0.975,cap:true});
+  const TH=(a,keep)=>lo?keep.map(k=>a[k]):a;   /* (on the TV fewer rings along a limb: it bends at its joints, not along it; rings marked 1 in their fifth place are left out on the TV anyway) */
+  lathe(0,0,[[1.01,0.100,0.146],[0.93,0.114,0.166],[0.86,0.110,0.160,1,1],[0.80,0.098,0.140],[0.776,0.062,0.072,0.8]],0,2,{reg:R_TROU,y0:1.01,y1:0.0,cap:true,capT:0.235});
+  lathe(0,0,[[0.950,0.124,0.176,0.80],[1.00,0.118,0.166],[1.05,0.112,0.154,1,1],[1.12,0.114,0.156],[1.22,0.122,0.168,1,1],[1.32,0.128,0.180],[1.40,0.124,0.188,1,1],[1.452,0.108,0.180],[1.497,0.080,0.135],[1.535,0.054,0.060]],1,1,{reg:R_TOP,y0:1.535,y1:0.975,cap:true});
   if(!lo) lathe(0.004,0,[[1.482,0.082,0.092],[1.540,0.062,0.068]],1,14,{reg:R_SLV,y0:1.47,y1:0.70,n:10});
   /* the neck, the head (a jaw and a chin: the lower rings sit forward): one of the twelve faces */
   lathe(0.004,0,[[1.50,0.050,0.053],[1.60,0.049,0.051]],2,4,{reg:R_SKIN,n:lo?6:8,y0:1.60,y1:1.50});
@@ -74,14 +78,14 @@ export function crewBody(lo){
     for(let i=n0;i<P.length/3;i++) J[i*4+3]=1; }   /* (the bill: aJ.w 1) */
   for(const s of [-1,1]){ const u=s<0?3:5, t=s<0?7:9, zc=s*SHZ, zl=s*0.095, mir=s>0;
     /* the arm: the deltoid (closed at the top), the biceps, the elbow, the forearm, the cuff; then the hand (18 cm: palm, fingers, a thumb toward the front) */
-    lathe(0,zc,[[1.162,0.050,0.053],[1.22,0.054,0.057,1,1],[1.32,0.059,0.062],[1.405,0.064,0.067,1,1],[1.455,0.066,0.069],[1.482,0.050,0.052]],u,14,{n:lo?6:9,reg:R_SLV,y0:1.47,y1:0.70,mir,cap:true,capT:0});
-    lathe(0,zc,[[1.152,0.051,0.053],[1.11,0.050,0.052,1,1],[1.04,0.046,0.049],[0.97,0.041,0.044,1,1],[0.905,0.035,0.038],[0.892,0.032,0.035,0.8]],u+1,14,{n:lo?6:9,v:1,reg:R_SLV,y0:1.47,y1:0.70,mir});
-    lathe(0.004,zc,[[0.900,0.030,0.020],[0.862,0.044,0.019,1,1],[0.815,0.046,0.018],[0.772,0.042,0.016,1,1],[0.738,0.034,0.013],[0.722,0.020,0.009]],u+1,16,{n:lo?6:8,reg:R_HAND,y0:0.905,y1:0.72,mir,cap:true,capT:1});
+    lathe(0,zc,TH([[1.162,0.050,0.053],[1.22,0.054,0.057,1,1],[1.32,0.059,0.062],[1.405,0.064,0.067,1,1],[1.455,0.068,0.071],[1.497,0.060,0.063],[1.524,0.036,0.038]],[0,2,4,5,6]),u,14,{n:lo?6:9,reg:R_SLV,y0:1.47,y1:0.70,mir,cap:true,capT:0});
+    lathe(0,zc,TH([[1.152,0.051,0.053],[1.11,0.050,0.052,1,1],[1.04,0.046,0.049],[0.97,0.041,0.044,1,1],[0.905,0.035,0.038],[0.892,0.032,0.035,0.8]],[0,2,4,5]),u+1,14,{n:lo?6:9,v:1,reg:R_SLV,y0:1.47,y1:0.70,mir});
+    lathe(0.004,zc,TH([[0.900,0.030,0.020],[0.862,0.044,0.019,1,1],[0.815,0.046,0.018],[0.772,0.042,0.016,1,1],[0.738,0.034,0.013],[0.722,0.020,0.009]],[0,2,4,5]),u+1,16,{n:lo?5:8,reg:R_HAND,y0:0.905,y1:0.72,mir,cap:true,capT:1});
     { const tz=zc-s*0.016; box(0.026,0.050,0.792,0.862,tz-0.011,tz+0.011,u+1,16,W,R_HAND,[0.45,0.3,0.55,0.7]); }
     /* the leg: a thigh that starts inside the seat and tapers, the knee, a calf, the hem wide on the boot; the boot (30 cm, a sole) */
     const v0=P.length/3;
-    lathe(0,zl,[[0.975,0.094,0.078],[0.90,0.104,0.098,1,1],[0.80,0.102,0.102],[0.70,0.096,0.098,1,1],[0.60,0.090,0.092],[0.512,0.085,0.087,0.85]],t,2,{n:lo?7:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
-    lathe(0,zl,[[0.515,0.085,0.087,0.85],[0.46,0.083,0.085,1,1],[0.38,0.082,0.085],[0.29,0.082,0.085,1,1],[0.20,0.083,0.087],[0.135,0.086,0.090,DU],[0.098,0.090,0.094,[0.62,0.56,0.50]]],t+1,2,{n:lo?7:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
+    lathe(0,zl,TH([[0.975,0.094,0.078],[0.90,0.104,0.098,1,1],[0.80,0.102,0.102],[0.70,0.096,0.098,1,1],[0.60,0.090,0.092],[0.512,0.085,0.087,0.85]],[0,2,4,5]),t,2,{n:lo?7:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
+    lathe(0,zl,TH([[0.515,0.085,0.087,0.85],[0.46,0.083,0.085,1,1],[0.38,0.082,0.085],[0.29,0.082,0.085,1,1],[0.20,0.083,0.087],[0.135,0.086,0.090,DU],[0.098,0.090,0.094,[0.62,0.56,0.50]]],[0,2,4,5,6]),t+1,2,{n:lo?7:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
     hull(zl,lo?[[-0.078,0.050,0.0,0.128],[0.07,0.056,0.0,0.090],[0.226,0.034,0.0,0.040]]:[[-0.078,0.049,0.0,0.130],[-0.02,0.054,0.0,0.134],[0.07,0.057,0.0,0.086],[0.16,0.053,0.0,0.058],[0.226,0.034,0.0,0.036]],t+1,17,W);
     if(!lo) hull(zl,[[-0.082,0.051,0.0,0.024],[0.230,0.037,0.0,0.020]],t+1,17,[0.35,0.33,0.31],0.004);
     for(let i=v0;i<P.length/3;i++){ const y=P[i*3+1]; P[i*3+2]+=s*SPLAY*Math.min(1,Math.max(0,(HIP-y)/HIP)); } }   /* (the feet a little apart: he stands, not to attention) */
@@ -95,7 +99,7 @@ export function crewBody(lo){
   /* the soft shadow under him and the contact patches under each boot and each knee (zone 13; the shader keeps them on the ground whatever his hips do) */
   { const fan=(cx,cz,rx,rz,n,tag)=>{ const m=vert(cx,0.0,cz,0,1,0,W,0,13,0,tag), b=[]; for(let i=0;i<n;i++){ const a=i/n*TAU; b.push(vert(cx+Math.cos(a)*rx,0.0,cz+Math.sin(a)*rz,0,1,0,W,0,13,1,tag)); } for(let i=0;i<n;i++) I.push(m,b[(i+1)%n],b[i]); };
     const fz=0.095+SPLAY, kz=0.095+SPLAY*0.5; fan(0,0,0.50,0.42,lo?6:10,0); fan(0.07,-fz,0.19,0.085,lo?5:8,1); fan(0.07,fz,0.19,0.085,lo?5:8,2); fan(0.02,-kz,0.085,0.085,lo?4:6,3); fan(0.02,kz,0.085,0.085,lo?4:6,4); }
-  const dark=lin("#15161a"); box(0.10,lo?0.30:0.20,1.61,1.73,-0.075,0.075,12,8,dark); if(!lo) box(0.20,0.34,1.64,1.71,-0.035,0.035,12,8,dark);
+  const dark=lin("#17181b"), pale=lin("#c8c6bf"); box(0.10,0.21,1.615,1.725,-0.07,0.07,12,8,dark); box(0.21,0.40,1.643,1.707,-0.032,0.032,12,8,pale); if(!lo) box(0.40,0.425,1.640,1.710,-0.035,0.035,12,8,dark);   /* (a sports photographer's long lens is pale grey) */
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(N,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(K,3)); g.setAttribute("aJ",new THREE.Float32BufferAttribute(J,4)); g.setAttribute("aU",new THREE.Float32BufferAttribute(UV,3)); g.setIndex(I); g.userData.tris=I.length/3; return g; }
 
 /* ---------------- what a man wears: [face + 16 cap kind + 64 cap colour, top + 4 trousers + 16 sleeves + 64 gloves + 128 boots + 256 sleeve colour] (the shader reads them from iG.xy) ----------------
@@ -124,8 +128,9 @@ float legH(float h,float k){ return 0.43*cos(h)+0.41*cos(k-h)+0.09; }
 vec3 skinOf(float f){ ${SKIN.map((c,i)=>(i?"else ":"")+(i<11?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
 vec3 hairOf(float f){ ${HAIR.map((c,i)=>(i?"else ":"")+(i<11?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
 vec3 cwP; vec3 cwN;
-vec3 bendArm(vec3 p,float j,float pv){ float R=step(4.5,j), sd=R*2.0-1.0, zs=sd*${SHZ.toFixed(3)}; vec3 a=mix(iQ.xyz,iR.xyz,R);
-  if(j==4.0||j==6.0||j==11.0){ vec2 o=vec2(0.0,${ELB.toFixed(2)})*pv; p.xy=o+cr2(p.xy-o,a.z); }
+vec3 bendArm(vec3 p,float j,float pv){ float R=step(4.5,j), sd=R*2.0-1.0, zs=sd*${SHZ.toFixed(3)}; vec3 a=mix(iQ.xyz,iR.xyz,R); float k=floor(a.z/3.0), E=a.z-3.0*k, tw=k/40.0;
+  /* the elbow: a bend of E, in a plane turned by tw about the upper arm (0 forward, pi/2 in across the body, more: behind him): arms folded, hands on the hips, behind the back */
+  if(j==4.0||j==6.0||j==11.0){ vec3 e=vec3(0.0,${ELB.toFixed(2)},zs)*pv, q=p-e; q.xz=cr2(q.xz,tw*sd); q.xy=cr2(q.xy,E); q.xz=cr2(q.xz,-tw*sd); p=e+q; }
   vec2 q=cr2(vec2(p.y-${SHO.toFixed(2)}*pv,(p.z-zs*pv)*sd),-a.y); p.y=${SHO.toFixed(2)}*pv+q.x; p.z=zs*pv+q.y*sd; vec2 o2=vec2(0.0,${SHO.toFixed(2)})*pv; p.xy=o2+cr2(p.xy-o2,a.x); return p; }
 vec3 bendTop(vec3 p,float pv){ p.xz=cr2(p.xz,iT.y); vec2 o=vec2(0.0,0.95)*pv; p.xy=o+cr2(p.xy-o,-iT.x); return p; }
 void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.y+0.5), kd=floor(iQ.w+0.5); vFl=vec3(0.0); vAl=1.0; vSh=1.0;
@@ -138,24 +143,26 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
     else if(capT>0.5&&capT<1.5&&aU.y>0.6){ float f=smoothstep(0.6,1.0,aU.y); p.y+=0.040*pow(max(ca,0.0),1.5)*f-0.004*f; p.xz*=1.0-0.04*f; }   /* (hair: the line high on the forehead, close to the skull) */
     else if(capT>1.5&&capT<2.5&&aU.y>0.6){ float f=smoothstep(0.6,1.0,aU.y); p.y-=0.016*f*(1.0-0.5*max(ca,0.0)); p.xz*=1.0+0.03*f; }   /* (a beanie: down over the ears) */
     else if(capT>2.5&&aJ.w<0.5){ p.xz*=1.06; p.y=1.692+(p.y-1.692)*1.10; } }   /* (a hard hat: a little bigger) */
-  if(z==8.0){ float lw=1.0-clamp(iR.w,0.0,1.0); p.y-=lw*0.30; p.x+=lw*0.05; }
-  bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0;
+  /* the camera: at his eye while he shoots (fl 1); between the shots it hangs in his right hand at the waist, the long lens forward (fl 0) */
+  float lw=0.0; vec3 camP=vec3(0.0), camN=vec3(0.0); if(z==8.0){ lw=1.0-clamp(iR.w,0.0,1.0); vec3 c=p-vec3(0.20,1.67,0.0); camP=vec3(0.055+c.y,0.80-c.x,0.13+c.z); camN=vec3(n.y,-n.x,n.z); }
+  bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0; if(iD.w>1.5&&z!=13.0) on=false;   /* (a man drawn as a photo card, r3d-crew-cards.js: here only his shadow) */
   if(kd>11.5&&z==7.0) p.y=0.96+(p.y-0.96)*0.66;
-  /* the cloth (60 x 75 cm): flying, two to three waves run along it; held ready (fl under 0.55 .. 1), it hangs from the pole with soft folds (worked out below, after the arm has moved the pole) */
+  /* the cloth (60 x 75 cm): flying, two to three waves run along it; held ready (fl under 0.85 .. 1), it hangs from the pole with soft folds (worked out below, after the arm has moved the pole) */
   vec3 pa=vec3(0.0), pb=vec3(0.0); float hang=0.0, Lx=0.75, u=aJ.z, fold=0.0;
-  if(cloth){ float a=iR.w, fs=1.0+4.0*(iQ.w-kd), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*14.5+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*23.0+iP.z*1.7+aJ.w*3.0; Lx=0.75*fs; hang=1.0-smoothstep(0.55,1.0,a);
+  if(cloth){ float a=iR.w, fs=1.0+4.0*(iQ.w-kd), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*14.5+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*23.0+iP.z*1.7+aJ.w*3.0; Lx=0.75*fs; hang=1.0-smoothstep(0.85,1.0,a);
     float zz=(sin(ph)*0.085+sin(ph2)*0.022)*u*w, dz=((-14.5*0.085*cos(ph)-23.0*0.022*cos(ph2))*u+sin(ph)*0.085+sin(ph2)*0.022)*w/Lx;
     float big=clamp((fs-1.0)*4.0,0.0,1.0); zz*=1.0+1.4*big; dz*=1.0+1.4*big;   /* (the finish's big checkered flag, r3d-finish.js: deeper waves, and below it swings round the pole with the arm) */
-    p.y=-0.48+(p.y+0.48)*fs; pa=vec3(0.0,p.y,${SHZ.toFixed(3)}); pb=pa+vec3(0.0,0.1,0.0); p.x=u*Lx; p.z+=zz; p.y+=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.70+0.30*clamp(0.5-0.8*dz,0.0,1.0);
+    p.y=-0.48+(p.y+0.48)*fs; pa=vec3(0.0,-0.47+u*0.72,${SHZ.toFixed(3)}); pb=pa+vec3(0.0,0.1,0.0); p.x=u*Lx; p.z+=zz; p.y+=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.70+0.30*clamp(0.5-0.8*dz,0.0,1.0);
     if(big>0.0){ float sw=big*A*(0.80*sin(uT*6.0-1.57-1.9*u)+0.22*sin(uT*9.7-3.3*u+aJ.w*1.4)), cs=cos(sw), sn=sin(sw); vec2 q=vec2(p.x,p.z-${SHZ.toFixed(3)}); p.x=q.x*cs-q.y*sn; p.z=${SHZ.toFixed(3)}+q.x*sn+q.y*cs; n.xz=vec2(n.x*cs-n.z*sn,n.x*sn+n.z*cs); p.y-=big*u*u*(0.06+0.10*(1.0-A))*(1.0-aJ.w); vSh*=0.80+0.20*cos(sw*2.0); }
     if(iC.w>1.5){ float ex=p.x; p.x=p.z-${SHZ.toFixed(3)}; p.z=${SHZ.toFixed(3)}+ex; n=n.zyx; } vFl=vec3(kd,u,aJ.w); }
   if(j>6.5&&j<10.5){ float R=step(8.5,j), h=mix(iL.x,iL.y,R), k=mix(iL.z,iL.w,R); if(j==8.0||j==10.0){ p.xy=vec2(0.0,${KNEE.toFixed(2)})+cr2(p.xy-vec2(0.0,${KNEE.toFixed(2)}),-k); n.xy=cr2(n.xy,-k); } p.xy=vec2(0.0,${HIP.toFixed(2)})+cr2(p.xy-vec2(0.0,${HIP.toFixed(2)}),h); n.xy=cr2(n.xy,h); }
   else if(j>2.5&&j<11.5){ p=bendArm(p,j,1.0); n=bendArm(n,j,0.0); if(cloth){ pa=bendArm(pa,j,1.0); pb=bendArm(pb,j,1.0); } }
   if(j==2.0||j==12.0){ p.xy=vec2(0.0,1.58)+cr2(p.xy-vec2(0.0,1.58),iT.w); n.xy=cr2(n.xy,iT.w); p.xz=cr2(p.xz,iT.z); n.xz=cr2(n.xz,iT.z); }
+  if(lw>0.001){ p=mix(p,bendArm(camP,6.0,1.0),lw); n=normalize(mix(n,bendArm(camN,6.0,0.0),lw)); }
   if((j>0.5&&j<6.5)||j>10.5){ p=bendTop(p,1.0); n=bendTop(n,0.0); if(cloth){ pa=bendTop(pa,1.0); pb=bendTop(pb,1.0); } }
-  if(cloth&&hang>0.001){ vec3 d=normalize(pb-pa), dn=vec3(0.0,-1.0,0.0), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=v*15.7+uT*1.1+iP.x*2.0+u*1.3, fa=(0.040+0.012*sin(uT*0.7+iP.z))*(0.25+0.75*u), f=sin(fph)*fa+0.012*sin(v*31.0+uT*1.7)*u, df=(cos(fph)*fa*15.7+0.012*31.0*cos(v*31.0+uT*1.7)*u)/0.6;
-    vec3 ph=pa+dn*(u*Lx*0.97)+sd*f+d*(0.02*u*sin(uT*1.6+iP.x)); vec3 nh=normalize(sd-d*df);
-    p=mix(p,ph,hang); n=normalize(mix(n,nh,hang)); vSh=mix(vSh,0.70+0.30*clamp(0.5-0.6*df,0.0,1.0),hang); }
+  if(cloth&&hang>0.001){ vec3 d=normalize(pb-pa), dn=vec3(0.0,-1.0,0.0), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=u*17.3+uT*1.1+iP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+iP.z))*(0.30+0.70*v), f=sin(fph)*fa+0.010*sin(u*36.0+uT*1.7)*v, df=(cos(fph)*fa*17.3+0.010*36.0*cos(u*36.0+uT*1.7)*v)/0.72;
+    vec3 ph=pa+dn*(v*0.60*0.97)+sd*f+d*(0.03*v*v*sin(uT*1.6+iP.x)); vec3 nh=normalize(sd-d*df);
+    p=mix(p,ph,hang); n=normalize(mix(n,nh,hang)); vSh=mix(vSh,0.52+0.48*clamp(0.5-0.75*df,0.0,1.0),hang); }
   { float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.14, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; p.xz*=gs; p.y*=hs; }
   p.xz=cr2(p.xz,iP.w); n.xz=cr2(n.xz,iP.w); cwP=on?p+iP.xyz:vec3(0.0,-900.0,0.0); cwN=n; }
 `;
@@ -164,14 +171,14 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
 const VS_COL=`{ float z=floor(aJ.y+0.5), reg=floor(aU.z+0.5), lf=floor(iG.x+0.5), face=mod(lf,16.0), capT=mod(floor(lf/16.0),4.0), capC=floor(lf/64.0), lt=floor(iG.y+0.5), topT=mod(lt,4.0), trT=mod(floor(lt/4.0),4.0), slT=mod(floor(lt/16.0),4.0), glv=mod(floor(lt/64.0),2.0), bt=mod(floor(lt/128.0),2.0), slC=floor(lt/256.0);
   vec3 sk=skinOf(face), top=iC.rgb*0.78; float q8=mod(slC,8.0); vec4 cl=vec4(0.0); float md=1.0;
   vec3 shirt=q8<0.5?vec3(0.035,0.045,0.090):q8<1.5?vec3(0.110,0.110,0.105):q8<2.5?vec3(0.035,0.060,0.035):q8<3.5?vec3(0.140,0.040,0.035):q8<4.5?vec3(0.022,0.022,0.024):q8<5.5?vec3(0.40,0.39,0.37):q8<6.5?vec3(0.060,0.090,0.150):vec3(0.110,0.075,0.045);
-  if(iD.w>0.5) shirt=top*1.05;
+  if(mod(iD.w,2.0)>0.5) shirt=top*1.05;
   vC1=vec3(1.0); vC2=vec3(1.0); vColor=color;
   if(z==1.0){ vC1=top; vC2=shirt; }
   else if(z==13.0){ vColor=vec3(0.02,0.015,0.01); md=0.0; }
-  else if(z==2.0){ float q=mod(slC+trT,3.0); vC1=trT<0.5?(q<0.5?vec3(0.030,0.045,0.090):q<1.5?vec3(0.045,0.062,0.110):vec3(0.024,0.032,0.060)):trT<1.5?(q<0.5?vec3(0.150,0.118,0.072):q<1.5?vec3(0.115,0.098,0.062):vec3(0.085,0.080,0.055)):trT<2.5?vec3(0.020,0.020,0.022):(q<0.5?vec3(0.085,0.088,0.090):vec3(0.060,0.064,0.068)); vC2=vec3(0.150,0.115,0.078); }
+  else if(z==2.0){ float q=mod(slC+trT,3.0); vC1=trT<0.5?(q<0.5?vec3(0.034,0.042,0.066):q<1.5?vec3(0.046,0.052,0.068):vec3(0.026,0.031,0.048)):trT<1.5?(q<0.5?vec3(0.150,0.118,0.072):q<1.5?vec3(0.115,0.098,0.062):vec3(0.085,0.080,0.055)):trT<2.5?vec3(0.030,0.030,0.032):(q<0.5?vec3(0.085,0.088,0.090):vec3(0.060,0.064,0.068)); vC2=vec3(0.150,0.115,0.078); }
   else if(z==4.0){ vC1=sk; vC2=sk; }
   else if(z==16.0){ vC1=glv>0.5?vec3(0.060,0.050,0.040):sk; vC2=glv>0.5?vec3(0.030,0.026,0.022):min(sk*1.35,vec3(1.0)); }
-  else if(z==17.0){ vC1=bt<0.5?vec3(0.042,0.027,0.017):vec3(0.016,0.015,0.014); vC2=vec3(0.058,0.044,0.031); vColor*=1.0-0.45*max(normal.y,0.0); }   /* (the instep's top in the light from above: creased leather, not a lit shelf) */
+  else if(z==17.0){ vC1=bt<0.5?vec3(0.068,0.044,0.026):vec3(0.026,0.025,0.024); vC2=vec3(0.15,0.125,0.098); vColor*=1.0-0.35*max(normal.y,0.0); }   /* (the instep's top in the light from above: creased leather, not a lit shelf) */
   else if(z==9.0){ float q=mod(capC,8.0); vC1=capT>0.5&&capT<1.5?hairOf(face):capT>2.5?(q<3.5?vec3(0.42,0.33,0.02):vec3(0.55,0.20,0.03)):q<0.5?vec3(0.020,0.022,0.030):q<1.5?vec3(0.035,0.045,0.090):q<2.5?vec3(0.150,0.130,0.090):q<3.5?vec3(0.30,0.04,0.035):q<4.5?vec3(0.045,0.075,0.040):q<5.5?vec3(0.40,0.40,0.38):q<6.5?top:vec3(0.10,0.10,0.10); vC2=vC1*0.55; }
   else if(z==14.0){ vC1=shirt; vC2=slT>0.5&&slT<1.5?sk:shirt*0.6; }
   else if(z==3.0){ vC1=vec3(1.0); vC2=vec3(1.0); }
@@ -188,6 +195,9 @@ const VS_COL=`{ float z=floor(aJ.y+0.5), reg=floor(aU.z+0.5), lf=floor(iG.x+0.5)
   else if(reg<8.5) cl=vec4(0.75+mod(capT,2.0)*0.125,0.75+floor(capT/2.0)*0.0625,0.125,0.0625);
   else cl=vec4(0.0,0.875,0.25,0.125);
   vCU=vec3(cl.xy+(0.006+clamp(aU.xy,0.0,1.0)*0.988)*cl.zw,md); if(uRdy<0.5&&md>0.5){ vCU.z=0.5; if(md>1.5){ vC1=sk; } } }`;
+/* the crew's shadow (used when the photo cards are baked: the same joints, only the depth) */
+export function crewDepth(U){ const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+  m.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+VS_PARS).replace("#include <begin_vertex>","crewBend();\nvec3 transformed=cwP;"); }; m.customProgramCacheKey=()=>"mx-crew-depth"; return m; }
 export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map=crewSheet(lo), RD={value:0};
   const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,transparent:true,forceSinglePass:true});
   m.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT; sh.uniforms.uCrewMap={value:map}; sh.uniforms.uRdy=RD;
@@ -195,8 +205,8 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
       .replace("#include <color_vertex>","#include <color_vertex>\n"+VS_COL)
       .replace("#include <beginnormal_vertex>","crewBend();\nvec3 objectNormal=cwN;").replace("#include <begin_vertex>","vec3 transformed=cwP;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uCrewMap; uniform float uRdy;\nvarying vec3 vFl; varying float vAl; varying float vSh; varying vec3 vCU; varying vec3 vC1; varying vec3 vC2;\nvec3 flagC(vec3 f){ if(f.x<1.5) return vec3(0.92,0.62,0.02); if(f.x<2.5) return vec3(0.86,0.86,0.82); if(f.x<3.5) return vec3(0.03,0.40,0.09); if(f.x<4.5) return mod(floor(f.y*7.98)+floor(f.z*5.98),2.0)<0.5?vec3(0.86,0.84,0.78):vec3(0.008); return f.x<5.5?vec3(0.62,0.02,0.03):vec3(0.03,0.09,0.55); }")
-      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.a*=vAl;\nif(vFl.x>0.5) diffuseColor.rgb=flagC(vec3(floor(vFl.x+0.5),vFl.yz))*0.75*vSh;\nif(vCU.z>0.75){ vec3 tx=texture2D(uCrewMap,vCU.xy).rgb; diffuseColor.rgb*=vCU.z>1.5?pow(tx,vec3(2.2)):mix(mix(vC1,vC2,tx.g),vec3(0.30,0.31,0.30),tx.b)*(tx.r*2.0); } else if(vCU.z>0.25) diffuseColor.rgb*=vC1;")
+      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.a*=vAl;\nif(vFl.x>0.5) diffuseColor.rgb=flagC(vec3(floor(vFl.x+0.5),vFl.yz))*0.75*vSh;\nfloat tapeW=0.0; if(vCU.z>0.75){ vec3 tx=texture2D(uCrewMap,vCU.xy).rgb; tapeW=vCU.z>1.5?0.0:tx.b; diffuseColor.rgb*=vCU.z>1.5?pow(tx,vec3(2.2)):mix(mix(vC1,vC2,tx.g),vec3(0.66,0.67,0.65),tx.b)*(tx.r*2.0); } else if(vCU.z>0.25) diffuseColor.rgb*=vC1;")
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFl.x>0.5) diffuseColor.rgb*=mix(0.60,1.0,smoothstep(-0.12,0.12,dot(normal,directionalLights[0].direction)));\n#endif")
-      .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\nif(vFl.x>0.5) totalEmissiveRadiance+=diffuseColor.rgb*0.05;");
+      .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.05,0.05,0.048)*tapeW; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */   /* (the tape sends the floodlight back toward the lens) */
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
   m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew5"; return m; }
