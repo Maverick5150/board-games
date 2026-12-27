@@ -88,3 +88,16 @@ export function gateFeet(g,o,HL,HR,U,h0,v,dt,gate,gT){
     const y=yg+soleH(a), e=sst(0,1,w), eu=sst(0.05,1,w), ez=sst(0,0.45,w);   /* (up first, then in over the peg) */
     o.foot[f]=lerp(o.foot[f],x,e); o.foot[f+1]=lerp(o.foot[f+1],y,eu); o.foot[f+2]=lerp(o.foot[f+2],z,ez); o.toe[j]=lerp(o.toe[j],a,e); o.kg[j]=ez; }
   if(gate) g.moved=0; }
+/* THE FIRST TURN (race3d.js calls it once a frame for a rider who is still on the start's own piece of road): twenty men went through it leaning 25 to 40 degrees with both boots on the pegs (the race's own leg-out rule waits for the lap to begin), and
+   the first ones to reach the lap threw a leg out at the EXIT for half a second. Now about six in ten put the inside boot out as they tip the bike in, one after the other, none into a bike beside him, and at the end of the start the race's rule takes the
+   leg over as it is. View only: r.dab, r.dabH, r.dSide, r.dOn, r.dX are the picture's numbers (r3d-rider-pose.js draws them); no speed, line or clock reads them. */
+export function startLeg(r,rs,dt,inAir){
+  const q=r.sLeg||(r.sLeg={x:0,on:false,t:0,w:0,off:0,b:0}), ld=r.lean||0, al=Math.abs(ld), sd=ld<0?-1:1, k=r.fr&&r.fr.k||0, v=r.v||0, n=(r.seat|0)*1.618+(r.k|0)*0.37;
+  const turn=al>0.34&&Math.abs(k)>0.045&&(k<0)===(ld<0)&&v>3.5&&!inAir&&(r.stand||0)<0.45;
+  let blk=0; if(turn||q.x!==0){ const s1=q.on?q.sd:sd; for(let j=0;j<rs.length;j++){ const o=rs[j]; if(o===r||o.gone||o.crash||!o.init) continue; const dD=o.D-r.D; if(dD>-1.2&&dD<1.3){ const dl=((o.lat||0)-(r.lat||0))*s1; if(dl>0.2&&dl<1.35){ blk=1; break; } } } }
+  if(dt>0){ q.b+=(blk-q.b)*Math.min(1,dt*10);
+  if(!q.on){ if(turn&&!blk&&h1(n,51)<0.62){ if((q.w+=dt)>0.32*h1(n,52)){ q.on=true; q.sd=sd; q.t=0; q.off=0; } } else q.w=0; }
+  else { q.t+=dt; if(sd!==q.sd||v<2.5||inAir||q.t>0.5&&al<0.24) q.off+=dt; else q.off=0; if(q.off>0.10) q.on=false; }
+  const tg=q.on?q.sd*(0.80+0.20*h1(n,53))*(1-0.75*q.b):0, m=dt*(Math.abs(tg)>Math.abs(q.x)&&tg*q.x>=0?2.8:2.6); q.x+=clamp(tg-q.x,-m,m); }
+  r.dab=q.x; r.dabH=(r.dabH||0)+((q.on?0.35:0)-(r.dabH||0))*Math.min(1,dt*6); r.gFt=null;
+  if(q.on){ r.dOn=1; r.dSide=q.sd; r.dT=Math.max(0.5,q.t); r.dX=0; r.dLow=0; } else { r.dOn=0; r.dX=al>0.2?sd:0; } }
