@@ -75,6 +75,9 @@
       /* the audit: the "Phone graphics on the TV" bar (mxwar-remote.js) took a fifth of every screen with a long sentence; it is one slim row now, and while a race runs it is only there when the phone really draws */
       ".mxr-bar{margin:.35rem auto 0 !important;padding:.35rem .6rem !important;gap:.5rem !important}.mxr-bar .mxr-txt b{font-size:.95rem !important}.mxr-bar:not(.is-on) .mxr-say{display:none}",
       "body.mxph-racing .mxr-bar:not(.is-on){display:none}",
+      /* the audit: the page sat in the middle of the screen with a dead quarter above it; it starts at the top now */
+      "#main.big:has(.mxph){justify-content:flex-start;padding-top:.6rem}",
+      "html[data-mxw] .bg-motifs{display:none !important}",
       Q + ".mxph-doing{margin:0;padding:.5rem .7rem;border-radius:var(--r-md);background:rgba(231,202,144,.1);box-shadow:inset 0 0 0 1px rgba(231,202,144,.3);font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-1);text-align:left}",
       Q + ".mxph-stat{display:grid;gap:.15rem;padding:.55rem .4rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge)}",
       Q + ".mxph-stat b{font:400 var(--fs-2xl)/1 var(--font-display);color:var(--gold-100);font-variant-numeric:tabular-nums}",
@@ -273,6 +276,7 @@
       }
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
+      try { document.documentElement.setAttribute("data-mxw", "1"); } catch (e) { }
       try { document.body.classList.toggle("mxph-racing", !!(R && (st.ph === "race" || st.ph === "gate"))); } catch (e) { }
       var html = '<div class="pgph mxph">' + (st.afk ? api.afkHTML("mxTake") : "") + who;
       if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
@@ -334,7 +338,7 @@
       } else if (asking) api.focusFirst();
       beatDecorate(st, api, isAuto);   /* mxbeat: a beat race: the Flip button with its shot-clock ring (the TV's race clock), Auto at 0, stamped flips */
     },
-    reset: function () { sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "", say: null, sayOpen: false }; bReset(); fanStop(); fp = fanNew(); fq = null; }
+    reset: function () { try { document.documentElement.removeAttribute("data-mxw"); } catch (e) { } sentStep = ""; autoLocal = null; camLocal = null; camOpen = false; su = { key: "", num: "", bike: "", say: null, sayOpen: false }; bReset(); fanStop(); fp = fanNew(); fq = null; }
   });
 
   /* fix46b: TV camera: the button names the TV's camera now; it opens the list (the TV's own presets, from the TV: Director, Chase, Broadcast ...); a tap sends {cam: id}
