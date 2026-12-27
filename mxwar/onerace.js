@@ -9,7 +9,7 @@ function day(s){ var m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||"")); return m?MO
 function find(D,n){ var L=D&&D.rounds||[]; for(var i=0;i<L.length;i++) if(L[i].n===+n) return L[i]; return L[0]||null; }
 function name(D,r){ var mx=D.series==="mx", f=function(x){ return mx?(x.venue||x.city||x.name||""):(x.city||x.venue||x.name||""); }, t=f(r), k=0, q=0; (D.rounds||[]).forEach(function(x){ if(f(x)===t){ k++; if(x.n<=r.n) q++; } }); return k>1?t+" "+q:t; }   /* Anaheim 1, Anaheim 2 */
 function words(D,r){ var at=D.series==="mx"?[r.city,r.state].filter(Boolean).join(", "):r.venue||""; return {name:name(D,r),place:at,sub:["Round "+r.n+" of "+D.rounds.length,at,day(r.date)].filter(Boolean).join(" \u00b7 ")}; }
-function items(D){ return D.rounds.map(function(r){ var w=words(D,r); return {id:String(r.n),name:w.name,meta:"Round "+r.n+(r.date?" \u00b7 "+day(r.date):""),desc:w.place||"",detail:r.winner?"Real winner: "+r.winner:""}; }); }
+function items(D){ return D.rounds.map(function(r){ var w=words(D,r); return {id:String(r.n),name:w.name,meta:"Round "+r.n+(r.date?" \u00b7 "+day(r.date):""),desc:w.place||"",detail:""}; }); }
 /* the course of that round seen from above, drawn as a picture of the place (the audit: "a flat brown drawing instead of a picture of the track"): a stadium floor under the lights with the stands round it, or a field with its tree line;
    the track as groomed dirt with dark berms, the jumps lit on their faces, the way of the race marked, the start gate and the finish. Plain SVG (gradients and patterns, no filters): cheap to paint on a Fire TV. */
 var UID=0;
