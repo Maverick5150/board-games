@@ -83,20 +83,20 @@ function play(G,o){
   }
   function runClip(s,len){
     if(st.dead||!st.rider) return; var ev=s.ev, ok=false; elClip.textContent=(plans[st.pi].name||"")+(s.cap?"  \u00b7  "+s.cap:""); 
-    try{ var pr=o.V.clip({k:ev.k,t0:ev.t0,t1:ev.t1,tm:ev.tm,a:ev.a,d:ev.d,slow:0.6,why:"interview"}); if(pr&&pr.then) pr.then(function(v){ if(st.dead) return; if(v){ elClip.className="mxiv-clip on"; later(function(){ elClip.className="mxiv-clip"; try{ o.V.clipStop(); }catch(e){} },len); } else elClip.className="mxiv-clip"; }); ok=true; }catch(e){ ok=false; }
+    try{ var pr=o.V.clip({k:ev.k,t0:ev.t0,t1:ev.t1,tm:ev.tm,a:ev.a,d:ev.d,slow:0.6,why:"interview"}); elClip.className="mxiv-clip on"; var ct=later(function(){ elClip.className="mxiv-clip"; try{ o.V.clipStop(); }catch(e){} },len); if(pr&&pr.then) pr.then(function(){ clearTimeout(ct); elClip.className="mxiv-clip"; }); ok=true;   /* (the promise comes home when the moment is OVER, or at once when it cannot be shown) */ }catch(e){ ok=false; }
     void ok; }
   function levelTick(){ if(st.dead||!st.step) return; var s=st.step;
-    if(!st.rider){ return; }
+    if(!st.rider&&!st.on) return;   /* (her question: her lips follow her own voice, from its first sound on) */
     var v=-1; if(st.env){ var e=st.env, t=(e.cx&&e.cx.currentTime!=null?e.cx.currentTime-e.t0:(Date.now()-st.wall0)/1000), ix=Math.floor(t*20); if(ix>=0&&ix<e.env.length) v=Math.max(e.env[ix],e.env[Math.min(e.env.length-1,ix+1)]); else v=0; }
     if(v<0){ var tt=(Date.now()-st.wall0)/1000; v=0.5+0.5*Math.sin(tt*9.3)*Math.sin(tt*5.1)+0.25*Math.sin(tt*17.0); }
-    say(Math.max(0,Math.min(1,v)),true,st.tone,false,st.key); }
+    say(Math.max(0,Math.min(1,v)),st.rider,st.tone,!st.rider,st.key); }
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); try{ o.V.clipStop(); }catch(e){} st.timer=setTimeout(nextPlan,700); return; }
-    st.si++; st.step=s; st.env=null; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||"";
+    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||"";
     /* the next line is loaded while this one is spoken (the sound begins at once when its turn comes) */
     try{ if(B&&B.warm){ var n1=p.steps[st.si], n2=p.steps[st.si+1]; if(n1) B.warm(lineOf(n1)); if(n2&&n2.units) B.warm(lineOf(n2)); } }catch(e){}
     var over=false, shown=false, adv=function(){ if(over||st.dead) return; over=true; clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?240:150); };
-    var showIt=function(){ if(shown||st.dead) return; shown=true; st.wall0=Date.now(); st.env=envOf(B); var dur=st.env?st.env.total*1000:Math.max(900,s.ms);
+    var showIt=function(){ if(shown||st.dead) return; shown=true; st.on=true; st.wall0=Date.now(); st.env=envOf(B); var dur=st.env?st.env.total*1000:Math.max(900,s.ms);
       elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); NOW.cur={who:who(s.who,p),text:s.text}; try{ if(o.onStep) o.onStep(NOW.cur); }catch(e){}
       if(!rider) say(0,false,st.tone,true,st.key); else say(0.4,true,st.tone,false,st.key); cutsFor(p,s,rider,dur); };
     var md="voice", ok=false, V=g.BGVoice; try{ md=MX.Booth.stored().mode; }catch(e){}
