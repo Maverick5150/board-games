@@ -87,7 +87,7 @@ if(window.Sound&&Sound.addStyle&&!(Sound.hasStyle&&Sound.hasStyle(GAME))){
    published, only the reference the lobby counts the changes against; a saved season keeps the rules it was made with (season.js stores them) */
 var STD_WAR={version:"three",onlyTied:true,outLoses:false,noDown:false,deucesWild:false,acesWild:false,jokersWild:false,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};
 var DEF_WAR={version:"three",onlyTied:true,outLoses:true,noDown:false,deucesWild:true,acesWild:true,jokersWild:true,wildAs:"top",form:false,real:"real",fg:"on",cards:"auto"};   /* (real: "Real riders' strength", brief 65/77: Realistic for a new season; STD_WAR has it too, so it is not counted as a changed War rule) */
-var cfg={series:"sx",sid:null,one:false,oneN:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",rivals:"on",war:{}};
+var cfg={series:"sx",sid:null,one:false,oneN:null,humans:1,length:"real",speed:"medium",skill:"normal",auto:false,others:"ask",fill:"full",nonTitle:true,quali:"on",fantasy:"on",rivals:"on",rough:"on",war:{}};
 var G=null, gen=0, timer=null, busy=false, intent=0, skipQ=false;   /* skipQ: "Skip to the finish" confirmed while a battle plays (never lost) */
 var ui={view:"season",rc:null,finished:-1,winShown:-1,result:false,rulesOpen:false,cont:false,order:[],lap:0,lastCards:{},bikes:{},sayN:0,
   pendRound:null,pendSeason:null,lastDone:null,showAll:false,shown:false,sheetGo:null,log:[],flipBusy:false,newOk:false};
@@ -107,7 +107,7 @@ function warOpts(){ var o={}, k, w=cfg.war||{}; for(k in DEF_WAR) o[k]=DEF_WAR[k
   /* Real riders' strength: a setting saved before the row (it has the old "Real form" switch and no strength) keeps its meaning: form off = Off, form on = the old edges */
   if(w.real===undefined&&w.form!==undefined) o.real=w.form?"form":"off"; o.form=o.real==="form";
   return o; }
-function seasonOpts(){ return {one:cfg.one?cfg.oneN:null,length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill,quali:cfg.quali,fantasy:cfg.fantasy,rivals:cfg.rivals}; }
+function seasonOpts(){ return {one:cfg.one?cfg.oneN:null,length:cfg.length,war:warOpts(),fill:cfg.fill,nonTitle:cfg.nonTitle,skill:cfg.skill,quali:cfg.quali,fantasy:cfg.fantasy,rivals:cfg.rivals,rough:cfg.rough}; }
 function liveGame(){ return !!(G&&!G.over); }
 function setupShown(){ return $("setup").style.display!=="none"; }
 function paused(){ return !!G&&setupShown(); }
@@ -961,7 +961,7 @@ if(window.MutationObserver){
 function applySettings(s){
   s=s||{}; cfg.series=LONG[s.series]?s.series:"sx"; cfg.sid=s.sid||null; cfg.humans=s.humans!=null?clamp(+s.humans|0,0,8):1; cfg.length=RD.MODE_OF[s.length]||"real";
   cfg.one=!!s.one; cfg.oneN=+s.oneN||null; cfg.speed=normSpeed(s.speed); cfg.skill=normSkill(s.skill); cfg.auto=!!s.auto; cfg.others=s.others==="sim"?"sim":"ask"; cfg.fill=s.fill==="roster"?"roster":"full";
-  cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.rivals=s.rivals==="off"?"off":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
+  cfg.nonTitle=s.nonTitle!==false; cfg.quali=s.quali==="off"?"off":"on"; cfg.fantasy=s.fantasy==="off"?"off":"on"; cfg.rivals=s.rivals==="off"?"off":"on"; cfg.rough=s.rough==="off"?"off":"on"; cfg.war=(s.war&&typeof s.war==="object")?JSON.parse(JSON.stringify(s.war)):{};
   setSpeedSeg(); setSkillSeg(); setAuto(cfg.auto); drawSetup();
 }
 var saveBar=Saves.bar({game:GAME,el:$("svbar"),version:1,snapNote:"exactly as it is now",saveToast:"Season saved",
@@ -1034,9 +1034,10 @@ function myId(){ return G&&G.humans.length?G.humans[0]:null; }
 function plateHTML(R){ var red=R.id===redId(), gen=R.plateGen&&R.kind!=="human"; /* review fix: a person's number is theirs (picked, or picked for them), never "assigned" */
   return '<span class="mx-pl'+(gen?" is-gen":"")+(red?" is-red":"")+'" style="'+A.mkStyle(R.bike)+'" title="'+(red?"Red plate: the points leader. ":"")+(gen?"Number assigned for the game (no source gives it)":"")+'">'+(R.plate!=null?R.plate:"-")+"</span>"; }
 function nameHTML(R){ return esc(R.name)+(R.kind==="privateer"?' <span class="mx-priv">(privateer)</span>':""); }
+function suspTag(id){ var b=MX.Rough&&MX.Rough.back?MX.Rough.back(G,id):0; return b?'<span class="mx-tag mx-tag--dnf">suspended, back at round '+b+"</span>":""; }   /* number 10 */
 function stRow(r,meIds,top){
   var R=rider(r.id), me=meIds.indexOf(r.id)>=0;
-  return '<li class="'+(me?"is-me":"")+'"'+rvAttr(r.id)+'><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+nameHTML(R)+"</span>"+rvTag(r.id)+(me&&!(G.humans.length===1&&/^you$/i.test(R.name))?'<span class="mx-you">'+(G.humans.length>1?"P"+(R.seat+1):"You")+"</span>":"")+
+  return '<li class="'+(me?"is-me":"")+'"'+rvAttr(r.id)+'><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+nameHTML(R)+"</span>"+rvTag(r.id)+suspTag(r.id)+(me&&!(G.humans.length===1&&/^you$/i.test(R.name))?'<span class="mx-you">'+(G.humans.length>1?"P"+(R.seat+1):"You")+"</span>":"")+
     '<span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place===1?(r.wins?plural(r.wins,"win"):"leader"):"-"+(top-r.pts))+"</span></li>";
 }
 function standRows(L,max){
@@ -1369,6 +1370,22 @@ function rpExtras(){
   [head,seg,rn,btn].forEach(function(x){ par.insertBefore(x,nx); });
   btn.addEventListener("click",rpFromMenu);
 }
+/* number 10: THE ONE SWITCH, "Rough stuff", On / Off, in the Settings drop-down only (Players and race): nothing on the start screens. Off: no gestures, no take-outs on purpose, no fights (number 11 reads the same G.o.rough). A race under way keeps what it was made with; the next one follows the switch. */
+function roughExtras(){
+  if($("roughSeg")) return;
+  var ls=$("lengthSeg"); if(!ls||!ls.parentNode) return;
+  var par=ls.parentNode, nx=ls.nextSibling;
+  var head=document.createElement("div"); head.className="bg-section mx-subhead"; head.innerHTML='<h2 class="bg-eyebrow" id="roughHead" data-stage-text>Rough stuff</h2>';
+  var seg=document.createElement("div"); seg.className="bg-seg bg-seg--text"; seg.id="roughSeg"; seg.setAttribute("role","group"); seg.setAttribute("aria-labelledby","roughHead");
+  var rn=document.createElement("p"); rn.className="mx-legend"; rn.id="roughNote"; rn.setAttribute("data-stage-text",""); rn.setAttribute("aria-live","polite");
+  [head,seg,rn].forEach(function(x){ par.insertBefore(x,nx); });
+}
+function drawRough(){
+  if(!MX.Rough) return; roughExtras(); if(!$("roughSeg")) return;
+  var cur=cfg.rough==="off"?"off":"on";
+  annSeg("roughSeg","data-rg",[["on","On"],["off","Off"]],cur,function(x){ cfg.rough=x; if(G&&G.o) G.o.rough=x; save(); drawRough(); });
+  $("roughNote").textContent=cur==="on"?"Riders get rough with each other, and the officials rule on it. The game makes it all up from what happens in the race.":"A clean race: no rough riding on purpose, no gestures, no fights.";
+}
 function drawRp(){
   rpExtras(); var box=$("rpSeg"); if(!box) return;
   var cur=rpSet();
@@ -1387,6 +1404,7 @@ function drawGfx(){
   });
   $("gfxNote").textContent=gfxNote(cur);
   drawRp();   /* brief 72 */
+  drawRough();   /* number 10 */
 }
 function gfxNote(cur){
   var dev=onTV()?"TV":"device";
@@ -1860,6 +1878,18 @@ function legacyTower(mark){
   $("youBox").hidden=true;
 }
 setInterval(function(){ if(G&&ui.rc&&ui.view==="race"&&!setupShown()&&!document.hidden&&ui.rc.tm) try{ drawTower(); }catch(e){} },250);
+/* number 10: THE PERSON'S CHOICE: a strip with three big buttons for a few seconds (in the action area, nothing over the race); no answer = ride clean. The model takes the answer at its next beat (rough.js pick). */
+function roughStrip(){
+  var box=$("roughAsk"), rc=ui.rc, q=null, s;
+  if(G&&rc&&rc.tm&&ui.view==="race"&&!setupShown()&&!document.hidden&&MX.Rough&&MX.Rough.ask&&rc.tm.ro&&rc.tm.ro.of){ var ct=bClock(); for(s=0;s<rc.r.length&&!q;s++) if(rc.r[s].human){ var a=MX.Rough.ask(rc,s,ct); if(a) q=a; } }
+  if(!q){ if(box&&!box.hidden) box.hidden=true; return; }
+  if(!box){ var ac=$("acts"); if(!ac) return; box=document.createElement("div"); box.id="roughAsk"; box.className="mx-rough"; box.setAttribute("role","group"); box.setAttribute("aria-label","What do you do?"); ac.insertBefore(box,ac.firstChild); }
+  if(box.getAttribute("data-id")!==String(q.id)){ box.setAttribute("data-id",String(q.id)); box.hidden=false;
+    box.innerHTML='<p class="mx-rough__q">'+esc(q.why==="hit"?q.name+" hit you.":q.name+" is just ahead.")+'</p><div class="mx-rough__b"><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="0">Ride clean</button><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="1">Lean on him</button><button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" data-l="2">Take him out</button></div>';
+    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ MX.Rough.pick(ui.rc,q.id,+b.getAttribute("data-l")); box.hidden=true; }); }); }
+  else box.hidden=false;
+}
+setInterval(function(){ try{ roughStrip(); }catch(e){} },250);
 setInterval(function(){ if(G&&ui.rc&&ui.view==="race"&&!setupShown()&&!document.hidden&&restable()) try{ pipAvoid(); }catch(e){} },125);   /* mxfix1: the cards window keeps off the person's rider */
 
 /* mxtime: what each person's cards were worth, kept right after the battle (the battle's data is gone by the time the rider ends the lap) */
@@ -2808,6 +2838,7 @@ function resultTags(e,id,p){
   if(e.dnf&&e.dnf[id]&&e.dnf[id].why==="crash") t+='<span class="mx-tag mx-tag--dnf">DNF: crash, lap '+e.dnf[id].lap+"</span>";
   else if(e.crashes&&e.crashes[id]) t+='<span class="mx-tag mx-tag--cr">'+(e.crashes[id]>1?e.crashes[id]+" crashes":"crashed")+"</span>";
   var pts=racePoints(e,p); if(pts) t+='<span class="mx-tag mx-tag--pts">+'+pts+"</span>";
+  if(e.rough){ var rq=e.rough.filter(function(x){ return x.id===id&&x.txt; })[0]; if(rq) t+='<span class="mx-tag mx-tag--dnf">'+esc(rq.txt)+"</span>"; }   /* number 10: the officials' ruling, in plain words (rough.js) */
   return t;
 }
 function nextStageName(e){

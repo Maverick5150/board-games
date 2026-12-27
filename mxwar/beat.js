@@ -209,6 +209,7 @@ function init(G,info){
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
   if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
+  if(G.tm.P.few&&info.ro&&MX.Rough) MX.Rough.init(G,info.ro);   /* (number 10: rough stuff: the mark tm.ro and the planned take-out, rough.js; a race made without it, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rv) G.tm.rv=info.rv;   /* (brief 95 B: the rivals on this gate, [[seat, seat, heat 0..1] ...]; a race made without the rivalries, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rc&&MX.Craft&&G.o.craft!=="off") MX.Craft.init(G,info.rc);   /* (number 39: racecraft and the form of the day, racecraft.js: tm.rc; a race made without it, or saved before, has no key and rides as it did) */
   if(fast&&G.o&&G.o.fg==="on"){ G.tm.fg=1; var lc=info.lc; if(lc&&lc.T>1000&&lc.q&&lc.q.length>4) G.tm.lc={ T:lc.T, q:lc.q.slice() }; else P.K1=FG_K1; }   /* (brief 91: THE GATE START, above; a race saved before has no tm.fg and rides as it did) */
@@ -547,7 +548,7 @@ function beat(G){
   var fF=null;
   if(P.few){ fF={};   /* brief 110: his place in the hidden order sets how strong he rides today (smoothed over SPL laps); a fall leaves its mark */
     var kc={}; rankOrder(G,act).forEach(function(s,i){ kc[s]=(1-P.DFW)*i/Math.max(1,n-1)+P.DFW*(tm.r[s].df||0); });
-    act.slice().sort(function(a,c){ return (kc[a]-kc[c])||(a-c); }).forEach(function(s,i){ var R=tm.r[s], u=i/Math.max(1,n-1); R.pl=R.pl==null?r5(u):r5(R.pl+(u-R.pl)/Math.max(1,P.SPL*mB)); fF[s]=(1+lin(P.SPR,R.pl))*(R.cr>0?1+P.HRT+P.SHK*Math.max(0,1-(b-(R.fb|0))/(1.5*mB)):1); if(tm.rc) fF[s]*=1+tm.rc.day[s]/1e5; }); }   /* (tm.rc.day, number 39: the form of the day) */
+    act.slice().sort(function(a,c){ return (kc[a]-kc[c])||(a-c); }).forEach(function(s,i){ var R=tm.r[s], u=i/Math.max(1,n-1); R.pl=R.pl==null?r5(u):r5(R.pl+(u-R.pl)/Math.max(1,P.SPL*mB)); fF[s]=(1+lin(P.SPR,R.pl))*(R.cr>0?1+P.HRT+P.SHK*Math.max(0,1-(b-(R.fb|0))/(1.5*mB)):1); if(tm.rc){ fF[s]*=1+tm.rc.day[s]/1e5; if(tm.rc.v===2&&MX.Craft) fF[s]*=MX.Craft.pace(G,tm,s,X0[s],U*(E-S)/(tm.p*1000)); } }); }   /* (number 16: the lines through the turns, racecraft.js: tm.rc.v 2 = a race made with them) */   /* (tm.rc.day, number 39: the form of the day) */
   var z={}, rho={}, rho1={}, xv={};
   act.forEach(function(s){
     var R=tm.r[s], c=L0.c?L0.c[s]:null, x=xOf(G,c), r=res[s]||{ alone:true };
@@ -675,7 +676,7 @@ function beat(G){
   if(tm.lc&&b===1){   /* brief 91: the launch: nobody is held in the first window. Two riders from the gate never cross on the way to turn 1, and the traffic rule (fewRide) takes over gently with the next hand; the old holds put a whole gap into the tenths
        that were left of the window after turn 1 (Ironman: the last ten riders from 17 to 2 m/s on the open straight) */
     act.forEach(function(s){ PL[s].xEnd=Math.round(PL[s].xFree); heldBy[s]=null; }); crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); }); }
-  else if(P.few&&b>1){ if(tm.rc&&MX.Craft) MX.Craft.ride(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b,ev,stateAt,inSection); else fewRide(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b); crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); }); }   /* (brief 110) */
+  else if(P.few&&b>1){ if(tm.ro&&MX.Rough) MX.Rough.ride(G,tm,act,ord,PL,X0,b,S,E,ev); if(tm.rc&&MX.Craft) MX.Craft.ride(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b,ev,stateAt,inSection); else fewRide(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b); crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); }); }   /* (brief 110) */
   else if((rankOn(G)||(paceOn(G)&&tm.flag==null))&&b>1){   /* (one truth, o.rank "pace": the same steering, the bikes' order stays the truth; after the flag every rider rides home at his own pace) RANK BY CARDS: the track order is the card order (no pass rules: the cards decide who is ahead), every rider within his reach of one beat */
     rankPlace(G,tm,P,act,ord,PL,X0,E,crash,heldBy);
     crashers.forEach(function(s){ crash[s].xs=spotOf(s,PL[s].xEnd); });
@@ -814,7 +815,8 @@ function standings(G){
 /* what Round.record needs: order = rider ids (place 1 first), dnf = {id: {lap, why}}, hs = the holeshot rider's id; margin (the readouts) */
 function result(G){
   var st=standings(G), dnf={}; st.forEach(function(r){ if(r.dnf) dnf[G.r[r.s].id]={ lap:r.dnf.lap, why:r.dnf.why }; });
-  return { order:st.map(function(r){ return G.r[r.s].id; }), dnf:dnf, hs:G.tm.hs>=0?G.r[G.tm.hs].id:null, margin:st.length>1&&!st[1].dnf&&st[1].laps===st[0].laps&&G.tm.r[st[1].s].fin?(st[1].t-st[0].t)/1000:null };
+  var ord=st.map(function(r){ return G.r[r.s].id; }); if(G.tm.ro&&MX.Rough&&G.tm.done) ord=MX.Rough.order(G,ord,st);   /* (number 10: the officials' rulings are in the order: tm.ro.raw is how the bikes finished) */
+  return { order:ord, dnf:dnf, hs:G.tm.hs>=0?G.r[G.tm.hs].id:null, margin:st.length>1&&!st[1].dnf&&st[1].laps===st[0].laps&&G.tm.r[st[1].s].fin?(st[1].t-st[0].t)/1000:null };
 }
 /* the live tower at clock t (finish-aware). By distance; a rider who has taken the flag stands on his line (progress = his laps), and riders in at the
    same lap are in the order they crossed it (earlier first), ahead of anyone still riding to that line; DNFs last, as in standings(). After the last rider
