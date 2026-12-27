@@ -1153,7 +1153,7 @@ function create(o){
       if(SHOUTEV[ev]&&((REC&&role==="C"&&!ctx.follow&&RECCRY[ev])||shoutWanted(ev,ctx))){ var sl2=pref.filter(function(tp){ return tp.tags.indexOf("shout")>=0; }); if(sl2.length&&((REC&&/^(checkered|photo_finish|crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev))||chance(0.85))) pref=sl2; }   /* (recorded mode: the winner is always shouted) brief 71: a major call: the lines written to be shouted first */
       if(ctx.tags.you&&!pnHeld(ctx)){ var yl=pref.filter(function(tp){ return tp.tags.indexOf("you")>=0; }); if(yl.length&&chance(YOULOW[ev]?0.3:0.75)) pref=yl; }   /* mxann4: not when his name was just said */
       /* mxann4: the analyst answering the caller (the CEO, 2026-10-19 evening: "more natural"): a follow-up prefers the answers written for it (fol) */
-      if(ctx.follow){ var fl=pref.filter(function(tp){ return tp.tags.indexOf("fol")>=0; }); if(fl.length&&fl.length<pref.length&&chance(0.6)) pref=fl; }
+      if(ctx.follow){ var fl=pref.filter(function(tp){ return tp.tags.indexOf("fol")>=0; }); if(fl.length&&fl.length<pref.length&&chance(0.6)) pref=fl; if(ctx.tags.ask){ var al=P2.filter(function(tp){ return tp.tags.indexOf("ask")>=0; }); if(al.length) pref=al; } }
       var pools=pref.length<P2.length?[pref,P2.filter(function(tp){ return pref.indexOf(tp)<0; })]:[P2];
       for(var pi=0;pi<pools.length;pi++){
         /* least recently used first: never-used templates in random order, then the oldest (a little randomness among the three oldest) */
@@ -1166,7 +1166,7 @@ function create(o){
            (an interrupt) takes the one heard longest ago when every template it has was said that recently */
         while(tries.length){
           var tp=tries.shift();
-          { var bm2=BMM(); if(bm2&&EV[ev].p==="F"){ var tt2=bm2.tierOf(ev,role,tp.text); if((tt2>=4&&A.now-lastEnd()<4500)||(strict&&tt2>=3)) continue; } }   /* number 41: talk never says a phrase twice in a race; a phrase of the last 5 races only when nothing else is true */
+          { var bm2=BMM(); if(bm2&&EV[ev].p==="F"){ var tt2=bm2.tierOf(ev,role,tp.text); var gen2=tp.text.indexOf("{")<0; if((tt2>=4&&(gen2||A.now-lastEnd()<4500))||(strict&&tt2>=3)||(gen2&&tt2>=3&&A.now-lastEnd()<16000)) continue; } }   /* (a sentence that says nothing about this race and was heard in the last 5 races: the bikes are heard instead) */   /* number 41: talk never says a phrase twice in a race; a phrase of the last 5 races only when nothing else is true */
           var out=fill(tp.text,ctx.slots);
           if(!out) continue;
           if(!out.c||/undefined|null|NaN|\{|\}/.test(out.c+out.s)) continue;
@@ -1225,7 +1225,7 @@ function create(o){
     ctx.follow=it.follow; if(it.follow&&ctx.tags) ctx.tags.fol=1;   /* mxann4: an answer to the caller can take the answers written for it (fol) */
     if(REC&&ctx.tags&&A.race&&A.race.gated&&!A.race.isFinal) ["podium","toPodium","third","gap3","podiumrace"].forEach(function(k){ delete ctx.tags[k]; });   /* number 28: a heat and the last chance have no podium: the first four or nine go on */
     if(REC&&ctx.tags&&A.race&&A.race.isFinal&&A.race.kind!=="moto") ctx.tags.fnl=1;   /* number 41: words about the podium only where this very race has one */
-    if(REC&&it.call&&ctx.tags){ ctx.call=it.call; ctx.tags[it.call.n>2?"trio":it.call.n===2?"duo":"solo"]=1; }   /* number 28: what the caller said (its tags, its words, how many riders): the answer has to fit it */
+    if(REC&&it.call&&ctx.tags){ ctx.call=it.call; ctx.tags[it.call.n>2?"trio":it.call.n===2?"duo":"solo"]=1; if(/\?\s*$/.test(String(it.call.text||""))) ctx.tags.ask=1; }   /* number 41: a question is answered as a question */   /* number 28: what the caller said (its tags, its words, how many riders): the answer has to fit it */
     if(REC&&recFell(it.ev,ctx)) return useAlt(it)?prepare(it):null;
     var E=EV[it.ev], roles=it.role==="any"?(REC&&RECWES[it.ev]&&!it.follow?["C"]:roleOrder(E,it)):[it.role], out=null, role=null, i;
     for(i=0;i<roles.length&&!out;i++){ role=roles[i]; out=render(it.ev,role,ctx,true); }
@@ -1296,7 +1296,7 @@ function create(o){
     if(it.ev==="board_sideways"&&A.race) A.race.sideways=true;
     if(it.ev==="engines"&&A.race){ A.race.enginesSaid=true; A.q=A.q.filter(function(x){ return x.ev!=="engines"||x.follow; }); }
     /* the analyst's follow-up of a call (one line, about 1.2 s after an interrupt, 0.7 s after a pass) */
-    if(role==="C"&&it.followP&&chance(it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
+    var askQ=REC&&role==="C"&&EV[it.ev].p==="F"&&/\?\s*$/.test(String(out.text||"")); if(role==="C"&&(it.followP||askQ)&&chance(askQ?0.95:it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
     try{ say(line); }catch(e){}
     if(capt) try{ capt(line); }catch(e){}
     return true;
