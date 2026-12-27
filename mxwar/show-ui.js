@@ -110,7 +110,8 @@ function mount(kind,api){
   css(); unmount();
   root=doc.createElement("div"); root.id="mxShow"; root.className="mxs"+(reduced()?" is-reduced":""); root.setAttribute("data-show",kind); root.setAttribute("role","status"); root.setAttribute("aria-live","polite");
   root.innerHTML='<div class="mxs-bg"></div><div class="mxs-still" id="mxsStill"></div><div class="mxs-top" id="mxsTop"></div><div class="mxs-tag" id="mxsTag" hidden></div><div class="mxs-main" id="mxsMain"></div>'+
-    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div><div class="mxs-wipe" id="mxsWipe"></div>';
+    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div><div class="mxs-wipe" id="mxsWipe"><b>MXW</b></div>';
+  if(kind==="pre"&&api&&api.V&&api.V.pre&&MX.ShowPics) root.className+=" is-3d";   /* (the programme: the live picture from the first frame, never the dark card first; show-pics.js decides per segment) */
   doc.body.appendChild(root); try{ doc.body.classList.add("mx-showing"); }catch(e){}
   return root;
 }
@@ -176,7 +177,7 @@ function start(kind,G,api,segs,resolve){
   function keyOfSeg(seg){ var m=seg.m; return (m.k||"")+"|"+(m.tm|0)+"|"+m.a+"|"+m.d; }
   function prepFrom(j){ if(!V||!V.clipPrep) return; for(var q=j;q<segs.length;q++){ var sg=segs[q]; if(sg.k==="clip"&&sg.m){ try{ V.clipPrep(specOf(sg)); }catch(e){} return; } } }
   function wipe(cls){ var w=$("mxsWipe"); if(!w||reduced()) return; w.className="mxs-wipe"; void w.offsetWidth; w.className="mxs-wipe "+cls; }
-  function onCut(ev){ var d=ev&&ev.detail||{}; wipe(d.pass+1<d.of?"is-dip":"is-go"); }
+  function onCut(ev){ var d=ev&&ev.detail||{}, nx=segs[i+1]; wipe(d.pass+1<d.of||!(nx&&nx.k==="clip")?"is-cut":"is-st"); }   /* (the programme: a hard cut between two angles of a replay, the game's sign between two replays; show-look.js) */
   doc.addEventListener("mxclipcut",onCut);
   function end(why){
     if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
@@ -210,6 +211,7 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="title"&&kind==="pre") $("mxsTop").style.opacity="0"; else $("mxsTop").style.opacity="";
     if(seg.k==="clip"||(seg.k==="next"&&seg.m)){ el.classList.add("is-clip"); }
     el.classList.remove("is-3d"); if(kind==="pre"&&MX.ShowPics&&seg.k!=="clip") MX.ShowPics.seg(V,G,api,seg,el);   /* number 14-pre: the live 3D picture behind the words */
+    if(kind==="post"&&MX.ShowPics&&MX.ShowPics.post) MX.ShowPics.post(V,G,api,seg,el);   /* (the programme: the winner at his pit behind a table after the race; show-pics.js) */
     if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
   }
   function showLower(seg){

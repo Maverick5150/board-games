@@ -28,7 +28,7 @@ export function createPreGate(env){
     if(typeof document==="undefined") return; let el=document.getElementById("mxIntro");
     if(who==null||who<0){ if(el&&introIdx!==-1){ el.classList.remove("is-on"); introIdx=-1; } return; }
     if(who===introIdx) return; const host=document.getElementById("arena")||document.getElementById("mxpMain"); if(!host) return; if(!el){ el=document.createElement("div"); el.id="mxIntro"; el.className=document.getElementById("arena")?"mx-fly":"mxp-fly"; host.appendChild(el); }
-    const w=(V.list||[])[who]||{}; if(!w.name){ el.classList.remove("is-on"); return; } introIdx=who; el.innerHTML="<b>"+esc(w.name)+"</b><span>"+(w.num!=null?"#"+esc(w.num):"")+"</span>"; el.classList.add("is-on"); }
+    const w=(V.list||[])[who]||{}; if(!w.name){ el.classList.remove("is-on"); return; } introIdx=who; const SL=window.MXWar&&window.MXWar.ShowLook; el.innerHTML=(SL&&w.num!=null?SL.plate(w.color,w.num):"")+"<b>"+esc(w.name)+"</b><span>"+(w.num!=null?"#"+esc(w.num):"")+"</span>"; el.classList.add("is-on"); }   /* (the programme: the plate in his colours, show-look.js) */
   /* the lens shift that puts the subject in the middle of the free part of the picture (the timing table on the left of the solo page) */
   function frame(fov,sub){ RG.outside=false; const f=env.free(), asp=Math.max(0.2,V.W/Math.max(1,V.H)); RG.fov=fov; RG.roll=0; RG.near=0.4; RG.clr=1.0; RG.follow=false; RG.sx=sub?(f.l+f.r-1):0; RG.sy=sub?(1-f.t-f.b):0; }
   function place(ex,ey,ez,tx,ty,tz){ E.set(ex,ey,ez); T.set(tx,ty,tz); }

@@ -30,12 +30,12 @@ function lowerEvent(G){ var t=eventTitle(G).split(" - "); return t.length>1?t[1]
 function specOf(G,p,k){
   var h=hash(p.id), cl=null; try{ var kd=MX.Interviews.last(); cl=kd&&kd.R&&kd.R.r[p.seat]&&kd.R.r[p.seat].color; }catch(e){}
   var col=cl&&/^#/.test(cl)?parseInt(cl.slice(1),16):0xd8ff3d;
-  return { seat:p.seat, title:eventTitle(G), sub:eventSub(G), accent:"#d8ff3d", cap:col, skin:h%6, seed:h>>>8, id:String(p.id), dirt:p.why==="dnf"?0.5:0.35+0.5*((h>>>4)%100)/100, sweat:0.4+0.5*((h>>>12)%100)/100, voice:p.voice, brow:((h>>>3)%7)-3, len:Math.max(14,Math.round(p.ms/1000)), shot:"close" };
+  return { seat:p.seat, num:p.num, name:p.name, col:cl&&/^#/.test(cl)?cl:null, title:eventTitle(G), sub:eventSub(G), accent:cl&&/^#/.test(cl)?cl:"#e3262e", cap:col, skin:h%6, seed:h>>>8, id:String(p.id), dirt:p.why==="dnf"?0.5:0.35+0.5*((h>>>4)%100)/100, sweat:0.4+0.5*((h>>>12)%100)/100, voice:p.voice, brow:((h>>>3)%7)-3, len:Math.max(14,Math.round(p.ms/1000)), shot:"close" };
 }
 function play(G,o){
   o=o||{}; var IV=MX.Interviews; if(!IV||!doc||!o.V||!on()) return null; if(!IV.wanted(G)) return null;
   var plans=IV.plan(G,{has:o.has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
-  css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
+  css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.id="mxIv"; root.setAttribute("aria-live","polite");
   root.innerHTML='<div class="mxiv-bug">Interview</div><div class="mxiv-lt"><b></b><i></i></div><div class="mxiv-cap"></div><div class="mxiv-note">Made up by the game from the race results</div><div class="mxiv-sk">OK: skip</div>';
   host.appendChild(root); try{ doc.body.classList.add("mx-iv"); var hk=doc.getElementById("hintOk"); if(hk){ o.hk0=hk.textContent; hk.textContent="Skip"; } try{ g.dispatchEvent(new g.Event("resize")); }catch(e){} }catch(e){} var elLt=root.querySelector(".mxiv-lt"), elN=elLt.querySelector("b"), elT=elLt.querySelector("i"), elCap=root.querySelector(".mxiv-cap"), elSk=root.querySelector(".mxiv-sk");
   NOW.skip=function(){ finish(true); }; var st={ pi:0, si:0, dead:false, timer:0, tick:0, t0:0, shown:0, skipped:false, step:null, tEnd:0, lvlSeed:0 }, total=0; plans.forEach(function(p){ total+=p.ms; });

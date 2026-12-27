@@ -28,6 +28,19 @@ function seg(V,G,api,sg,el){
     var on=!!V.preInfo(); el.classList.toggle("is-3d",on); MX.ShowPics.last={k:spec.k,seats:spec.seats||null,ids:sg.ids||null,on:on,mode:V.preInfo&&V.preInfo(),dbg:V.preDbg?V.preDbg():null}; return on;
   }catch(e){ return false; }
 }
-function off(V){ try{ if(V&&V.preStop) V.preStop(); }catch(e){} }
-MX.ShowPics={seg:seg,off:off,css:CSS};
+/* the programme after the race (2026-12-27): behind a table (who goes through, the points) the winner stands at his team's pit, the interview's own set and close lens with no
+   microphone (V.interview quiet: r3d-interview.js, r3d-pits.js); a clip or the end of the show ends it. -> true when the pits are behind this segment (class "is-pits") */
+var PITS=false;
+function post(V,G,api,sg,el){
+  try{
+    if(!V||!V.interview||!el) return false;
+    if(sg.k==="clip"||sg.k==="photo"||(sg.k==="next"&&sg.m)){ if(PITS){ PITS=false; el.classList.remove("is-pits"); try{ V.interviewStop(); }catch(e){} } return false; }
+    if(sg.k!=="next"&&sg.k!=="points"){ if(PITS) el.classList.add("is-pits"); return PITS; }
+    var Kp=MX.Show&&MX.Show.last&&MX.Show.last(), seat=Kp&&Kp.rows&&Kp.rows.length?Kp.rows[0].s:-1; if(seat==null||seat<0) return false;
+    if(!PITS){ var r=V.interview({seat:seat,shot:"close",quiet:true,id:"pits|"+seat,len:40}); if(r===false) return false; PITS=true; }
+    el.classList.add("is-pits"); return true;
+  }catch(e){ return false; }
+}
+function off(V){ try{ if(V&&V.preStop) V.preStop(); }catch(e){} if(PITS){ PITS=false; try{ if(V&&V.interviewStop) V.interviewStop(); }catch(e){} } }
+MX.ShowPics={seg:seg,post:post,off:off,css:CSS};
 })(typeof window!=="undefined"?window:this);

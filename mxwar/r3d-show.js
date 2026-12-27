@@ -12,6 +12,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,clearDist} from "./r3d-util.js";
+import {pitsOf,setView} from "./r3d-pits.js";   /* (the programme's pits set: built in slices once the show after the race begins) */
 const GL=typeof window!=="undefined"?window:globalThis;
 const PI=Math.PI, R2D=180/PI, lerp=(a,b,t)=>a+(b-a)*t;
 const HZ=10, NMAX=24000, BUDGET=5;   /* the seen ring: 24,000 tenths of a second = 40 minutes of race; ms of lens search a frame */
@@ -19,7 +20,7 @@ const fol=(x,to,tau,dt)=>x+(to-x)*(1-Math.exp(-dt/Math.max(1e-3,tau)));
 const wr=a=>a>PI?a-2*PI:a<-PI?a+2*PI:a;
 
 export function createShow(o){
-  const V=o.view, CAMS=o.cams, Co=()=>GL.MXWar.Course, V3=THREE.Vector3;
+  const V=o.view, CAMS=o.cams, Co=()=>GL.MXWar.Course, V3=THREE.Vector3; setView(V);
   let CL=null;   /* the clip that is on or being prepared */
 
   /* ---------------- WHAT THE LIVE PICTURE SHOWED: bit i of word 2k / 2k+1 = rider i (the view's own order) was in the frame in the tenth of a second k ---------------- */
@@ -149,6 +150,7 @@ export function createShow(o){
   const mk=sp=>({sp,res:null,pr:null,key:keyOf(sp),phase:"prep",P:null,pi:0,ct:0,wall:0,rate:1,tm:o.tm(),gen:null,log:[],soon:-1});
   const can=sp=>!(V.mode!=="race"||o.motion()==="off"||!V.C||!V.world||!(sp&&sp.tm>=0)||!o.tm()||sp.G&&!(o.fits&&o.fits(sp.G)));
   function clip(sp){
+    if(V.finished) try{ pitsOf(THREE).warm(V); }catch(e){}   /* (the programme: the interview's pits set is built in slices while the race is shown again) */
     if(!can(sp)) return Promise.resolve(false); const key=keyOf(sp);
     if(CL) return CL.key===key&&CL.pr?CL.pr:Promise.resolve(false);   /* (a clip that took over by itself at the end of the one before is the one asked for) */
     let c=NX&&NX.key===key&&NX.tm===o.tm()?NX:null; NX=null; if(!c){ c=mk(sp); c.gen=planOf(c); } if(!c.pr) c.pr=new Promise(res=>{ c.res=res; }); CL=c; return c.pr; }
