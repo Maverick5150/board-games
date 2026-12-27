@@ -127,6 +127,26 @@ function table(F,ds,s0,lip,end,s1,h){ for(var s=s0;s<=s1;s+=ds*0.5){ var y; if(s
 
 /* a row of numbers spread evenly over a closed lap or an open path, read at the fraction u (brief 119) */
 function lerpA(a,u,closed){ var n=a.length, x=u*(closed?n:n-1), i=Math.floor(x), f=x-i, p=a[closed?i%n:clamp(i,0,n-1)], q=a[closed?(i+1)%n:clamp(i+1,0,n-1)]; return p+(q-p)*f; }
+/* ---------------- THE FINISH-LINE JUMP IS JUMPED (v134, the CEO, 2026-12-27: "you don't get to see the full bike trick at the finish line") ----------------
+   The official maps put a mound or a table under the finish line on 127 of the 156 real stadium tracks, but for 59 of them the tracing named no flight: the whole field rolled over the finish-line jump, lap after lap, and the
+   winner had no air for his trick. In a real Supercross main it is jumped every lap, and it is a table: from its lip over its own top (up to 17 m long); a mound that has the floor to itself behind it gets the table's top and the way down that the
+   map's little drawing leaves out (10 to 12 m from the lip to the touch: nobody lands on the flat); else the riders jump onto the next obstacle when it is one jump away (a table's top, the back of a mound). Lip, height and place stay the map's */
+function finishFlight(C,f,ar,VW){
+  var o=f.o, n=o.length, L=C.L, i, j, q=null, w=function(s){ s=((s%L)+L)%L; return s>L/2?s-L:s; };
+  for(i=0;i<n&&!q;i++) if(!o[i][5]&&o[i][4]>=1.2&&w(o[i][0])<=1.5&&w(o[i][0])>-24&&w(o[i][0])+(o[i][3]-o[i][0])>=-1.5) { q=o[i]; j=i; }
+  if(!q||(f.fl||[]).some(function(x){ return x[0]===j||x[1]===j; })) return;
+  var nx=o[(j+1)%n], sh=0; while(nx[0]+sh<q[1]) sh+=L; while(nx[0]+sh-L>q[1]) sh-=L;
+  var lip=q[1], top=q[2]-q[1], b, kind="double", on=nx[1]+sh, end=nx[2]+sh, foot=nx[0]+sh;
+  if(top>=4){ if(top>17) return; b=q[2]+Math.min(2.6,(q[3]-q[2])*0.5); kind="table"; }
+  else if(foot-lip>=17){ var D=foot-lip>=20.5?12:10, e=lip+D-1.8, s1=Math.max(q[3],e+5.2), h=q[4], x, y, k; b=lip+D; kind="table";
+    for(x=q[2];x<=s1+1e-6;x+=C.ds*0.5){ y=x<=e?h:h*(1-Math.pow(Math.min(1,(x-e)/(s1-e)),1.15)); k=((Math.round(x/C.ds)%C.N)+C.N)%C.N; if(y>C.F[k]) C.F[k]=y; } }
+  else if(on-lip>=6&&on-lip<=16.5&&!nx[5]&&nx[4]<=q[4]+0.7) b=end-on>=2.5?on+1.1:end+0.7;
+  else { b=foot-3; if(b-lip<6.5) return; }
+  /* what took off inside this flight does not any more (he lands on that obstacle and rolls off it) */
+  for(i=ar.length-1;i>=0;i--){ var a0=ar[i].a; while(a0<lip-0.5) a0+=L; while(a0-L>=lip-0.5) a0-=L; if(a0<b+1.5) ar.splice(i,1); }
+  var a=lip; if(a>=L){ a-=L; b-=L; } if(a<0){ a+=L; b+=L; }
+  C.finJump={a:a,b:b}; ar.push({a:a,b:b,kind:b-a>=16.5?"triple":kind,vw:VW,fin:1});
+}
 /* ---------------- a REAL Supercross track (brief 119, the CEO 2026-12-24: "I told you I wanted the real tracks. All the jumps, all the whoops, the same") ----------------
    f.o = every obstacle of the official map in driving order, [foot, top, end of the top, far foot, height, 1 = a rounded roller], metres from the finish line (one may lie over the line);
    f.fl = the flights the riders take, [from obstacle, to obstacle, metres past its top where they touch]; f.g = what a stretch is, [kind, first, last, name, big] for the cameras and the booth */
@@ -136,6 +156,7 @@ function realObs(C,f,ar){
     for(s=a;s<=d+1e-6;s+=ds*0.5){ y=q[5]?h*(s<b?sstep(a,b,s):s<=c?1:sstep(d,c,s)):s<b?h*ramp((s-a)/(b-a)):s<=c?h:h*(1-Math.pow(Math.min(1,(s-c)/(d-c)),1.15)); i=((Math.round(s/ds)%N)+N)%N; if(y>F[i]) F[i]=y; }
     C.mounds.push({s:(b+c)/2,h:h,w:d-a}); });
   (f.fl||[]).forEach(function(w){ var A=o[w[0]], B=o[w[1]], a=A[1], b=B[2]+w[2]; if(b<a) b+=L; if(a>=L){ a-=L; b-=L; } ar.push({a:a,b:b,kind:w[0]===w[1]?"table":b-a>=16.5?"triple":"double",vw:VW}); });
+  finishFlight(C,f,ar,VW);
   (f.g||[]).forEach(function(w){ var A=o[w[1]], B=o[w[2]], from=((A[0]%L)+L)%L, to=B[3]; while(to<from) to+=L; var hm=0, n=w[2]-w[1]+1; for(var i=w[1];i<=w[2];i++) hm=Math.max(hm,o[i][4]);
     if(w[0]==="rhythm") C.feats.push({k:"rhythm",from:from,to:to,n:n,combo:[2],h:hm,name:w[3]||"The rhythm lane"});
     else C.feats.push({k:w[0]==="step"?"step":"jump",from:from,to:to,lip:A[1],h:hm,table:n===1&&A[2]-A[1]>2,big:!!w[4],name:w[3]||(w[0]==="step"?"The step-up":n===1&&A[2]-A[1]>2?"The tabletop":n>2?"The triple":"The double")});
