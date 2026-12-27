@@ -78,7 +78,7 @@ void main(){ float k=aA.w, s=aB.z; vec3 p=aA.xyz, R=vec3(viewMatrix[0][0],viewMa
     fragmentShader:`uniform sampler2D uF; uniform sampler2D uN; uniform float uT; uniform float uHdr; uniform vec3 uAmb; uniform vec3 uSunC; uniform vec3 uPC[${NPL}]; uniform vec4 uJ[${NJ}]; varying vec3 vU; varying vec4 vF; varying float vK; varying vec4 vC; varying float vL;
 #include <common>
 ${RAMP}
-vec2 tile(float k,float u,float v){ float c=mod(k,8.0), r=floor(k/8.0+0.001); return vec2((c+clamp(u,0.004,0.996))/8.0,1.0-(r+1.0-clamp(v,0.003,0.997))/6.0); }
+vec2 tile(float k,float u,float v){ float kk=floor(k+0.5), r=floor((kk+0.5)/8.0), c=kk-r*8.0; return vec2((c+clamp(u,0.004,0.996))/8.0,1.0-(r+1.0-clamp(v,0.003,0.997))/6.0); }   /* (k comes interpolated: 7.9999995 must still be picture 8, never column 8 of row 0: rounded first, then split) */
 void main(){ vec3 col=vec3(0.0); float f=0.0, a=0.0;
   if(vK<0.5){ float u=vU.x*0.5+0.5, v=vU.y, af=vF.w, tc=max(0.0,vC.z-vC.w), kc=clamp(tc/1.1,0.0,1.0);
     vec2 nz=texture2D(uN,vec2(u*0.55+vU.z,v*0.45-uT*0.06)).rg-0.5; if(tc>0.0){ float k=min(1.0,tc*0.7); u+=nz.x*0.07*k; v+=nz.y*0.05*k; }   /* (the drifting cloud is never one still picture) */
@@ -231,7 +231,7 @@ export function createFinFx(o){
     const PL=FM.U.uP.value; for(const q of PL) q.set(0,-1,1,0); for(const u of P.plume){ PL[u.q].set(u.t0,u.dur,u.sz,u.q); FM.U.uPC.value[u.q].set(u.c[0],u.c[1],u.c[2]); }
     if(P.horn&&!horned&&t>0.15&&t<1.5&&dt>0){ horned=true; if(horns()) try{ const S=GL.Sound, st=S&&S.state||{}; if(S&&S.sfx&&!st.sm) S.sfx("mxHorn"); }catch(e){} }
     if(PM){ PM.me.visible=P.paper&&PM.g.instanceCount>0&&t>P.gl[0]; PM.U.uT.value=t; PM.U.uFire.value=Math.max(lev[0],lev[1])*0.8; }
-    if(lights){ for(let i=0;i<2;i++){ const q=jets[i], Lt=lights[i]; if(!q||!q.ok){ Lt.intensity=0; continue; } Lt.position.set(q.x,q.y+1.8,q.z); Lt.intensity=lev[i]*260; } } }
+    if(lights){ for(let i=0;i<2;i++){ const q=jets[i], Lt=lights[i]; if(!q||!q.ok){ Lt.intensity=0; continue; } Lt.position.set(q.x,q.y+1.8,q.z); Lt.intensity=lev[i]*160; } } }
   function lightsOff(){ if(lights) for(const L of lights) if(L.intensity!==0) L.intensity=0; }
   function hide(){ if(FM) FM.me.visible=false; if(PM){ PM.me.visible=false; PM.g.instanceCount=0; } lightsOff(); P=null; horned=false; }
   return {place,plan,frame,hide,get plan0(){ return P; },lev:j=>lev[j]||0,
