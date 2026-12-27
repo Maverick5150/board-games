@@ -19,6 +19,7 @@ var CSS=".mxiv{position:absolute;left:0;right:0;bottom:0;top:0;pointer-events:no
 ".mxiv-note{position:absolute;left:2%;top:.6rem;font-size:max(15px,.95rem);color:#aab4cf;text-shadow:0 1px 3px #000}.mxiv-sk{position:absolute;right:2%;bottom:1.2rem;font-size:max(15px,.85rem);opacity:.85;color:#fff;background:rgba(0,0,0,.45);padding:.2rem .6rem;pointer-events:auto;cursor:pointer}"+
 "body.mx-iv .mx-tower,body.mx-iv .mx-yc,body.mx-iv #acts,body.mx-iv #camBtn,body.mx-iv .mx-rhead,body.mx-iv .mx-banner,body.mx-iv #capBand,body.mx-iv #rivChip,body.mx-iv .mx-stat,body.mx-iv .mx-ychip,body.mx-iv .mx-rp{visibility:hidden!important}body.mx-iv .bg-topbar{display:none!important}body.mx-iv .mxp-chips,body.mx-iv #mxpBanner,body.mx-iv #mxpTower,body.mx-iv #mxpCtl,body.mx-iv #mxpPip,body.mx-iv #mxpBig,body.mx-iv #mxpCap,body.mx-iv #mxpCam,body.mx-iv #mxpDuel,body.mx-iv #mxpRpLive,body.mx-iv #mxpRound,body.mx-iv #mxpWar,body.mx-iv .mx-chip,body.mx-iv .mx-chips{visibility:hidden!important}body.mx-iv .mx-hints>span+span{display:none}body.mx-iv .mx-v3{position:fixed!important;left:0!important;top:0!important;right:0!important;width:100vw!important;height:100vh!important;z-index:40!important}body.mx-iv .mx-hints{display:none!important}"+
 ".mxiv-clip{position:absolute;left:4%;top:5%;background:rgba(8,12,22,.85);color:#fff;padding:.3rem .9rem;font-size:1.2rem;border-left:.4rem solid var(--acc,#d8ff3d)}";
+function tall(){ try{ return g.innerHeight>g.innerWidth*1.05; }catch(e){ return false; } }
 function css(){ if(!doc||doc.getElementById("mxivCss")) return; var s=doc.createElement("style"); s.id="mxivCss"; s.textContent=CSS; doc.head.appendChild(s); }
 var CAPS=["Adam","Eric"];
 function who(role,p){ return role==="C"?"Adam":role==="A"?"Eric":(p&&p.name||""); }
@@ -54,7 +55,7 @@ function play(G,o){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); st.timer=setTimeout(nextPlan,700); return; }
     st.si++; st.step=s; st.t0s=Date.now(); st.lvlSeed=hash(s.text)%100;
     var rider=s.who.charAt(0)==="V", over=false; st.tone=toneOf(s,p); if(!rider) say(0,false,st.tone,true); else say(0.4,true,st.tone,false);
-    try{ if(o.V.interviewShot) o.V.interviewShot(st.si%2===0?"wide":"close"); }catch(e){}   /* the second angle for every second line */
+    try{ if(o.V.interviewShot) o.V.interviewShot(rider&&!tall()?"close":"wide"); }catch(e){}   /* (the programme: the question over the wide shot, his answer in the close one with the microphone at his chin, as on television; a phone held upright keeps the wide one: the close one has him at its right edge) */
     if(s.ev&&o.V.clip&&rider){ try{ o.V.clip({t0:s.ev.t0,t1:s.ev.t1,tm:s.ev.tm,a:s.ev.a,d:s.ev.d,k:s.ev.k}); }catch(e){} }
     var adv=function(){ if(over||st.dead) return; over=true; clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?260:200); };
     /* the words with the voice (2026-12-27): they stand from the moment he is heard; a sentence that cannot be heard is left out */

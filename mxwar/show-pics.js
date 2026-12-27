@@ -23,6 +23,10 @@ function seg(V,G,api,sg,el){
     if(sg.k==="title") spec={k:"venue",ms:ms};
     else if(sg.k==="spot"){ var seats=[], i; for(i=0;sg.ids&&i<sg.ids.length;i++){ var s=seatOf(api,G,sg.ids[i]); if(s>=0) seats.push(s); }
       if(sg.cam==="crowd") spec={k:"crowd",ms:ms}; else if(sg.cam==="gate"||!seats.length&&sg.cam==="gate") spec={k:"gate",ms:ms}; else if(sg.cam==="pair"&&seats.length>1) spec={k:"pair",seats:seats,ms:ms}; else if(seats.length) spec={k:"rider",seats:seats,ms:ms}; else spec={k:"venue",ms:ms}; }
+    if(PRE){ PRE=false; try{ V.interviewStop(); }catch(e){} }
+    if(spec&&spec.k==="rider"&&spec.seats.length===1&&!PRE_DONE&&V.interview&&(MX.ShowLook||{}).pits!==false){   /* (the programme: the first rider of the show at his pit, earlier in the day; the interview's own set and wide lens, no microphone) */
+      PRE_DONE=true; try{ V.preStop(); }catch(e){} var r=null; try{ r=V.interview({seat:spec.seats[0],shot:"wide",quiet:true,id:"pre|"+spec.seats[0],len:30}); }catch(e){ r=false; }
+      if(r!==false){ PRE=true; el.classList.add("is-3d"); MX.ShowPics.last={k:"pits",seats:spec.seats,ids:sg.ids||null,on:true}; return true; } }
     if(!spec) return false; if(sg.cv) spec.v=sg.cv|0;
     var p=V.pre(spec); if(p&&p.then) p.then(function(){},function(){});
     var on=!!V.preInfo(); el.classList.toggle("is-3d",on); MX.ShowPics.last={k:spec.k,seats:spec.seats||null,ids:sg.ids||null,on:on,mode:V.preInfo&&V.preInfo(),dbg:V.preDbg?V.preDbg():null}; return on;
@@ -30,17 +34,17 @@ function seg(V,G,api,sg,el){
 }
 /* the programme after the race (2026-12-27): behind a table (who goes through, the points) the winner stands at his team's pit, the interview's own set and close lens with no
    microphone (V.interview quiet: r3d-interview.js, r3d-pits.js); a clip or the end of the show ends it. -> true when the pits are behind this segment (class "is-pits") */
-var PITS=false;
+var PITS=false, PRE=false, PRE_DONE=false;
 function post(V,G,api,sg,el){
   try{
     if(!V||!V.interview||!el) return false;
     if(sg.k==="clip"||sg.k==="photo"||(sg.k==="next"&&sg.m)){ if(PITS){ PITS=false; el.classList.remove("is-pits"); try{ V.interviewStop(); }catch(e){} } return false; }
     if(sg.k!=="next"&&sg.k!=="points"){ if(PITS) el.classList.add("is-pits"); return PITS; }
     var Kp=MX.Show&&MX.Show.last&&MX.Show.last(), seat=Kp&&Kp.rows&&Kp.rows.length?Kp.rows[0].s:-1; if(seat==null||seat<0) return false;
-    if(!PITS){ var r=V.interview({seat:seat,shot:"close",quiet:true,id:"pits|"+seat,len:40}); if(r===false) return false; PITS=true; }
+    if(!PITS){ var tall=false; try{ tall=g.innerHeight>g.innerWidth*1.05; }catch(e){} var r=V.interview({seat:seat,shot:tall?"wide":"close",quiet:true,id:"pits|"+seat,len:40}); if(r===false) return false; PITS=true; }
     el.classList.add("is-pits"); return true;
   }catch(e){ return false; }
 }
-function off(V){ try{ if(V&&V.preStop) V.preStop(); }catch(e){} if(PITS){ PITS=false; try{ if(V&&V.interviewStop) V.interviewStop(); }catch(e){} } }
+function off(V){ try{ if(V&&V.preStop) V.preStop(); }catch(e){} if(PITS||PRE){ PITS=false; PRE=false; try{ if(V&&V.interviewStop) V.interviewStop(); }catch(e){} } PRE_DONE=false; }
 MX.ShowPics={seg:seg,post:post,off:off,css:CSS};
 })(typeof window!=="undefined"?window:this);

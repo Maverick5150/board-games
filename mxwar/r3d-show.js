@@ -13,6 +13,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,clearDist} from "./r3d-util.js";
 import {pitsOf,setView} from "./r3d-pits.js";   /* (the programme's pits set: built in slices once the show after the race begins) */
+import {inTheWay} from "./r3d-props.js";   /* (the programme: what stands between a clip's lens and its riders is left out of that shot, as the live cameras do) */
 const GL=typeof window!=="undefined"?window:globalThis;
 const PI=Math.PI, R2D=180/PI, lerp=(a,b,t)=>a+(b-a)*t;
 const HZ=10, NMAX=24000, BUDGET=5;   /* the seen ring: 24,000 tenths of a second = 40 minutes of race; ms of lens search a frame */
@@ -151,6 +152,7 @@ export function createShow(o){
   const can=sp=>!(V.mode!=="race"||o.motion()==="off"||!V.C||!V.world||!(sp&&sp.tm>=0)||!o.tm()||sp.G&&!(o.fits&&o.fits(sp.G)));
   function clip(sp){
     if(V.finished) try{ pitsOf(THREE).warm(V); }catch(e){}   /* (the programme: the interview's pits set is built in slices while the race is shown again) */
+    try{ wrapAfter(); }catch(e){}
     if(!can(sp)) return Promise.resolve(false); const key=keyOf(sp);
     if(CL) return CL.key===key&&CL.pr?CL.pr:Promise.resolve(false);   /* (a clip that took over by itself at the end of the one before is the one asked for) */
     let c=NX&&NX.key===key&&NX.tm===o.tm()?NX:null; NX=null; if(!c){ c=mk(sp); c.gen=planOf(c); } if(!c.pr) c.pr=new Promise(res=>{ c.res=res; }); CL=c; return c.pr; }
@@ -181,6 +183,22 @@ export function createShow(o){
     if(CL.ct>=P.to-160*CL.rate&&CL.soon!==CL.pi){ CL.soon=CL.pi; try{ GL.document&&GL.document.dispatchEvent(new GL.CustomEvent("mxclipcut",{detail:{pass:CL.pi,of:CL.P.length}})); }catch(e){} }   /* (the page's wipe starts a moment before the cut) */
     if(CL.ct>=P.to){ if(CL.pi+1<CL.P.length) cut(CL.pi+1); else finish(true,true); } else if(CL.wall>(CL.sp.maxS||40)) finish(true); }
   const info=()=>CL?{vis:!!ST.vis,k:CL.sp.k||"",key:CL.key,phase:CL.phase,pass:CL.pi,of:CL.P?CL.P.length:0,name:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].name:"",ct:Math.round(CL.ct),t:+CL.wall.toFixed(2),rate:+CL.rate.toFixed(2),log:CL.log,fr:{n:ST.n,smin:+ST.s0.toFixed(3),smax:+ST.s1.toFixed(3),smean:ST.n?+(ST.sm/ST.n).toFixed(3):0,xmax:+ST.x1.toFixed(3),small:ST.small,edge:ST.edge,ny:ST.nn?+(ST.ny/ST.nn).toFixed(2):0,nyLo:ST.nn?+ST.nyLo.toFixed(2):0,nyHi:ST.nn?+ST.nyHi.toFixed(2):0,nx:+ST.nx1.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0}}:null;
+  /* THE THINGS IN FRONT OF A CLIP'S LENS (the programme: "never a picture blocked by a thing in front of the lens; then move the thing"). The live cameras hand the world the riders' way at
+     a cut and it leaves out the crew, the feather flags and the blocks in front of them (r3d-world.js after); a clip's lens rides along, so it hands none. Here, while a clip plays, the
+     world's own after() gets the clip's way (its riders now and the spot of its moment), again whenever the lens has moved 3 m; the flagger's stand goes too when it stands in that line
+     (with the flagger, who is crew). Everything comes back at the next cut of the live cameras. No camera value changes. */
+  const WY={n:0,exit:false,P:new Float32Array(3*8)}, clrE=new V3(1e9,0,0); let clrPi=-1, clrC=null, stand=null, standW=null, standHid=false;
+  function standOf(w){ if(standW===w) return stand; standW=w; stand=null; const g=w&&w.fin&&w.fin.grp; if(g) for(const c of g.children){ if(c.isGroup&&c.children.length===1&&c.children[0].isMesh&&Math.abs(c.position.x-0.9)<1e-3){ stand=c; break; } } return stand; }
+  function clipClear(e){ const w=V.world; if(!w||!CL||!CL.P) return; const P=CL.P[CL.pi]; if(!P) return; if(clrC===CL&&clrPi===CL.pi&&clrE.distanceToSquared(e)<9) return; clrC=CL; clrPi=CL.pi; clrE.copy(e);
+    let n=0; const put=(x,y,z)=>{ if(n<8){ WY.P[n*3]=x; WY.P[n*3+1]=y; WY.P[n*3+2]=z; n++; } };
+    if(P.subj) for(let k=0;k<P.subj.length&&k<3;k++){ const r=V.rs[P.subj[k]]; if(r&&r.pos) put(r.pos.x,r.pos.y,r.pos.z); }
+    if(P.lx!=null&&P.lz!=null) put(P.lx,P.ly!=null?P.ly:0,P.lz); WY.n=n;
+    try{ if(w.crew&&w.crew.clear) w.crew.clear(e,WY); if(w.fin&&w.fin.clear) w.fin.clear(e,WY); if(w.props&&w.props.clear) w.props.clear(e,WY); }catch(x){}
+    const st=standOf(w), fa=w.fin&&w.fin.flagAt; if(st&&fa){ const hid=inTheWay(e,WY,fa.x,fa.z,1.15,fa.y-2.6,fa.y+1.2); if(hid!==standHid){ standHid=hid; st.visible=!hid; } } }
+  function clipClearEnd(){ if(standHid&&stand){ stand.visible=true; } standHid=false; clrC=null; clrPi=-1; }
+  let afW=null;
+  function wrapAfter(){ const w=V.world; if(!w||afW===w||typeof w.after!=="function") return; afW=w; const orig=w.after;
+    w.after=function(cam,tgt,shot,way){ if(CL&&CL.phase==="play"&&shot&&shot.why==="clip"){ clipClear(cam.position); return; } if(standHid||clrC) clipClearEnd(); return orig.call(this,cam,tgt,shot,way); }; }
   function resetSt(){ ST.ny=0; ST.nn=0; ST.nx1=0; ST.nyLo=9; ST.nyHi=-9; ST.sz=0; ST.szN=0; ST.n=0; ST.s0=9; ST.s1=0; ST.sm=0; ST.x1=0; ST.xm=0; ST.small=0; ST.edge=0; }
   return {get on(){ return !!CL&&CL.phase==="play"; },get fin(){ return false; },get ct(){ return CL?CL.ct:0; },pre,sample,clip,prep,ready,resetSt,stop:why=>{ NX=null; if(!CL) return false; if(CL.phase==="prep"){ const c=CL; CL=null; try{ c.res&&c.res(false); }catch(e){} return true; } finish(true,false); return true; },info,seen};
 }
