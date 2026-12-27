@@ -209,7 +209,7 @@
   document.addEventListener("click", function (e) {
     var li = e.target.closest && e.target.closest("[data-rcn]"), RC = window.MXWar && window.MXWar.RCard; if (!li || !RC) return;
     var k = li.getAttribute("data-rck").split("|"), nm = li.getAttribute("data-rcn"), S = RC.state || {}, f = S.fm && S.fm[nm];
-    RC.overlay({ name: nm, num: li.getAttribute("data-rcp"), color: k[0], accent: RC.accent(k), year: S.yr || 0, form: f ? { w: f[0], t: f[1] } : null });
+    RC.overlay({ name: nm, num: li.getAttribute("data-rcp"), color: k[0], accent: RC.accent(k), year: S.yr || 0, form: f ? { w: f[0], t: f[1] } : null, duels: f && f[2] });
   });
   function mkOf(b) { return MXA && MXA.mk ? MXA.mk(b) : ["#3a3a44", "#fff"]; }
   function card(id, cls) { return '<div class="mx-card' + (id != null ? " is-up" : "") + (cls ? " " + cls : "") + '">' + (MXA && MXA.cardInner ? MXA.cardInner(id) : "") + "</div>"; }

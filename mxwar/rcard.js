@@ -23,6 +23,7 @@ var CSS=[
  ".mxc__t{position:relative;height:.5rem;border-radius:.1rem;background:rgba(255,255,255,.11);overflow:hidden;transform:skewX(-18deg)}.mxc__t i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--tc),color-mix(in srgb,var(--tc) 55%,#fff))}",
  ".mxc__form{grid-area:form;display:grid;gap:.25rem;align-content:end}.mxc__line{margin:0;padding:.35rem .5rem;border-left:.22rem solid var(--tc);background:rgba(255,255,255,.06);font:500 .84rem/1.3 var(--font-ui,system-ui);color:#e9edf7}",
  ".mxc__chip{display:flex;flex-wrap:wrap;gap:.1rem .5rem;align-items:baseline;font:600 .76rem/1.25 var(--font-ui,system-ui);color:#cfd6e6}.mxc__chip b{padding:.04rem .45rem;background:var(--tc);color:var(--ta);font:800 .72rem/1.3 var(--font-ui,system-ui);letter-spacing:.1em;text-transform:uppercase;transform:skewX(-12deg)}.mxc__chip b span{display:inline-block;transform:skewX(12deg)}",
+ ".mxc__duels{grid-column:1/-1;margin-top:.1rem}.mxc__duels h4{margin:0 0 .25rem;font:800 .74rem/1.2 var(--font-ui,system-ui);letter-spacing:.14em;text-transform:uppercase;color:#aab3c8}.mxc__duels ul{list-style:none;margin:0;padding:0;display:grid;gap:.25rem}.mxc__duels li{padding:.3rem .5rem;border-left:.22rem solid var(--ta);background:rgba(255,255,255,.05);font:500 .8rem/1.3 var(--font-ui,system-ui);color:#e3e8f4}",
  ".mxc__sub{grid-column:1/-1;margin:.05rem 0 0;font:500 .8rem/1.3 var(--font-ui,system-ui);color:#aab3c8}",
  ".mxc-ov{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:.7rem;overflow:auto;background:rgba(6,8,13,.975)}.mxc-ov__in{width:min(100%,36rem)}.mxc-ov__x{display:block;width:100%;min-height:3rem;margin-top:.4rem;border:0;border-radius:.7rem;background:#e7ca90;color:#1a1306;font:800 1.05rem/1 var(--font-ui,system-ui);cursor:pointer}",
  "@media (max-width:560px) and (orientation:portrait){.mxc{grid-template-columns:minmax(0,1fr);grid-template-areas:'pic' 'bars' 'form';gap:.55rem}.mxc__pic{min-height:0;aspect-ratio:16/10}.mxc__ph{font-size:5.2rem}}",
@@ -38,6 +39,7 @@ function html(c){
       '<div class="mxc__id"><span class="mxc__no">'+esc(c.num)+'</span><span class="mxc__nm"><span>'+esc(nm[0])+(c.bike?" · "+esc(c.bike):"")+'</span><b>'+esc(nm[1])+'</b></span></div></div>'+
     '<ul class="mxc__bars">'+k.bars.map(function(b){ return '<li><span>'+esc(b[0])+'</span><span class="mxc__t" role="img" aria-label="'+esc(b[0])+' '+b[1]+' of 100"><i style="width:'+Math.max(4,b[1])+'%"></i></span><b>'+b[1]+'</b></li>'; }).join("")+'</ul>'+
     '<div class="mxc__form"><p class="mxc__line">'+esc(k.line)+'</p>'+(f?'<p class="mxc__chip"><b><span>'+esc(f.w)+'</span></b>'+(f.t?'<span>'+esc(f.t)+'</span>':'')+'</p>':'')+'</div>'+
+    (c.duels&&c.duels.length?'<div class="mxc__duels"><h4>The duels</h4><ul>'+c.duels.map(function(d){ return '<li>'+esc(d)+'</li>'; }).join("")+'</ul></div>':'')+
     (c.sub?'<p class="mxc__sub">'+esc(c.sub)+'</p>':'')+'</div>';
 }
 var IMP=null;
