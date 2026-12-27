@@ -11,13 +11,15 @@ const sgn=v=>v<0?-1:1;
 export function speedwayStands(THREE,root,ctx,E){
   const {Mesher,loft,makeRing,levelFn,glowSprites}=stadiumParts, lo=!!E.lo, segs=lo?72:112, cx=E.cx, cz=E.cz;
   const A=E.A+30, B=E.B+30, ring=makeRing(cx,cz,A,B,3.2,segs), LV=levelFn(ring);
-  /* the stand: a lower rake, a cross aisle, a long upper rake; a band of suites; the roof over all of it; the back wall */
-  const PR={low:[2.0,1.6,24.0,12.0],aisle:[24.0,12.0,26.0,12.0],up:[26.0,12.0,56.0,34.0],suite:[56.0,34.0,56.0,39.0],roof:[56.0,39.0,22.0,43.0],back:[56.0,34.0,64.0,0.0],wall:[-1.0,0.0,-1.0,1.6]};
+  /* the stand: a lower rake, a cross aisle, a long upper rake; a band of suites; the roof over all of it; the back wall.
+     (the aisle stays under 1.8 m: a wider gap makes the upper rake an "upper tier" for r3d-crowd.js, at 22 % of the light on the TV, and most of this stand was black) */
+  const PR={low:[2.0,1.6,24.0,12.0],aisle:[24.0,12.0,25.6,12.0],up:[25.6,12.0,56.0,34.0],suite:[56.0,34.0,56.0,39.0],roof:[56.0,39.0,22.0,43.0],back:[56.0,34.0,64.0,0.0],wall:[-1.0,0.0,-1.0,1.6]};
   const keepAt=0.25, keepW=0.34, gone=rf=>{ const d=Math.abs((((rf-keepAt)%1)+1.5)%1-0.5); return d>keepW/2; };
   const poolAt=(rf,len)=>{ const n=18, f=((rf*n)%1+1)%1; return 0.55+0.5*Math.exp(-Math.pow((f-0.5)*len/n/20,2)); };
-  const lightAt=(band,t,rf,len)=>{ const p=poolAt(rf,len), w=0.9+0.1*Math.sin(rf*Math.PI*2*23), base=band===0?1.0+0.2*(1-t):0.78+0.12*t; return [w*base*(0.7+0.3*p),w*(band===0?0.5:0.7)*p]; };
+  const lightAt=(band,t,rf,len)=>{ const p=poolAt(rf,len), w=0.9+0.1*Math.sin(rf*Math.PI*2*23), base=band===0?1.0+0.2*(1-t):0.78+0.12*t; return [w*base*(0.05+1.05*p),w*(band===0?0.5:0.7)*p]; };
   const bands=[{pr:PR.low,sub:lo?3:6,k:1.5,cards:!lo},{pr:PR.up,sub:lo?4:8,k:1.05,cards:false}];
-  const CR=crowdState({fight:ctx.fight||{on:false,x:0,z:0},gain:lo?0.50:0.72,gainC:lo?0.60:0.86,far:lo?80:96,flash:!!E.night,still:false});
+  /* (gainC: this stand is 350 m off over a dark infield, so its far picture gets twice the light: on the TV a middle brightness of 0.13, it was 0.05) */
+  const CR=crowdState({fight:ctx.fight||{on:false,x:0,z:0},gain:lo?0.50:0.72,gainC:lo?1.20:1.90,far:lo?80:96,flash:!!E.night,still:false});
   const crowdObjs=[]; let tris=0;
   { const cr=crowdRows({ring:ring,LV:LV,segs:segs,bands:bands,light:lightAt,U:CR}); cutRows(cr.geometry,gone,0); root.add(cr); crowdObjs.push(cr); }
   if(!lo){ const sc=seatCards({year:E.year,ring:ring,LV:LV,segs:segs,bands:[{pr:PR.low,band:0}],light:lightAt,U:CR,hi:E.rank>=2,skip:(x,z)=>{ const rf=rfOf(x,z); return gone(rf); }}); root.add(sc); crowdObjs.push(sc); }

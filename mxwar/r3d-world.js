@@ -128,7 +128,7 @@ function gateBuild(C,look,n,year){
   if(!look.edge){ /* (the audit of the start: in a stadium the pad was a dark rectangle with hard edges under the riders: its rim now fades out into the floor's dirt) */ const P=pg.attributes.position, c=new Float32Array(P.count*4); for(let i=0;i<P.count;i++){ const ex=Math.max(0,(Math.abs(P.getX(i))-(2.1-1.5))/1.5), ey=Math.max(0,(Math.abs(P.getY(i))-((gw+1)/2-1.6))/1.6), k=sstep(0,1,Math.max(ex,ey)*0.97); c[i*4]=c[i*4+1]=c[i*4+2]=1; c[i*4+3]=1-k; } pg.setAttribute("color",new THREE.BufferAttribute(c,4)); }
   const conc=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:pm.map,normalMap:pm.normal,normalScale:new THREE.Vector2(0.6,0.6),color:new THREE.Color().setRGB(pc[0],pc[1],pc[2]),vertexColors:true,transparent:!look.edge,depthWrite:!!look.edge,polygonOffset:!look.edge,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   conc.material.userData.keepMaps=true;   /* shared: never freed with the gate */
-  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc);
+  conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; if(!(C.S&&C.S.n)) grp.add(conc);   /* (with a start path of its own the strip's soil runs on behind the gate: r3d-track.js startMesh) */
   if(GS.plates) grp.add(GS.plates); if(GS.board) grp.add(GS.board);
   /* the gate's steel: two end posts, a truss over the whole gate with a MOTOCROSS WAR START banner hung under it (both faces), lamps along it; one draw call */
   { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], span=gw+2.2, parts=[];
@@ -313,7 +313,7 @@ export function* buildWorldSteps(C,look,q){
     if(sun){ const s=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ctx.glowTex,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,color:0xfff3d0}));
       s.scale.set(420,420,1); ctx.sunMesh=s; root.add(s); }
   };
-  ctx.fog=function(col,near,far){ ctx.fogC=[col,near,far]; };
+  ctx.fog=function(col,near,far,cap){ ctx.fogC=[col,near,far,cap||0]; };   /* (cap: no air brighter than this in the finished picture: the sky over a grey day's horizon) */
   yield "world:around";   /* [live] */
   let info;
   if(C.kind==="stadium"){ info=stadiumBowl(C,look,q,root,ctx); ctx.bowlY=info.bowlY; ctx.signs=info.signs; }   /* ctx.signs: the hero sign panels on the floor's edge, [{x, z, hw, tx, tz, h}] (centre, half width, the panel's direction, height);   ctx.bowlY(x, z) -> {y, d}: the height of the stands at a place (for cameras) */

@@ -248,7 +248,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
     EX=L.exit=exitPlan(C,wayLand(G,L,SI,wet,mask,lane)),   /* (number 13: the lane out is chosen before the fences, the people, the trees and the pits: they leave it free) */
     E=edges(C,G,L,q), res=SI&&SI.park.length?[]:reserve(C,G,L,V,rnd), sites=campSites(SI,G,L,q,mask,wet,rnd,lane); yield "world:edges";
   const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); yield* treeVary(T,A,{L,C,KIND,V,res,lane}); sites.trees=T; yield "world:trees";   /* (r3d-out-things.js: its stall, stands and camps stand where no tree is) */
-  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people")),hf:L.hf,sun,free:(x,z)=>!(wet(x,z)>0.25||C.exit&&(C.exit.near(x,z)<3.3||C.exit.yard(x,z)))}); if(sites.folkAdd) sites.folkAdd(P); ctx.feet=P; yield "world:people";
+  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people")),hf:L.hf,sun,add:sites.folkAdd,trk:(x,z)=>G.d(x,z,6),free:(x,z)=>!(wet(x,z)>0.25||C.exit&&(C.exit.near(x,z)<3.3||C.exit.yard(x,z)))}); if(sites.folkAdd) sites.folkAdd(P); ctx.feet=P; yield "world:people";
   const S=new Soup(); S.lo=lo; ctx.feetPosts=S; fences(S,C,G,L,V,E,look,q); yield "world:fences"; props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane);
   if(EX&&EX.lane){ /* number 13: the track's own fence to either side of the gap, then the lane */ const R=E.side[EX.side>0?1:0], n=E.n; let k=0, bd=1e9; for(let i=0;i<n;i++){ const dx=R[i].x-EX.gate.x, dz=R[i].z-EX.gate.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; k=i; } } const end=dir=>{ for(let e=0;e<9;e++){ const r=R[(k+dir*e+n)%n]; if(r.ok) return Math.hypot(r.x-EX.gate.x,r.z-EX.gate.z)<13?r:null; } return null; }, up=end(-1), dn=end(1);
     EX.tris=laneParts(S,EX,L.hf,{car,tent,flag,FENCE},look.year||1998,rngf(4513),lo,EX.side>0?[dn,up]:[up,dn]); }
@@ -270,7 +270,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   yield "world:horizon";
   const far=panoMesh(G,V,vl.key,mixc(hor,top,0.10),{lo,hi:q.rank>=2}); root.add(far); root.add(hazeBand(G,mixc(hor,top,0.06),V.s[2])); const cl=MD.pano?null:clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);   /* (the sprite clouds only without the cloud picture) */
   const hex=c=>new THREE.Color().setRGB(clamp(c[0],0,1),clamp(c[1],0,1),clamp(c[2],0,1)).getHex();
-  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key),pano:MD.pano&&{kind:MD.pano,hi:tier==="hi",cov:MD.cov,tint:MD.tint}}); ctx.fog(hex(mixc(far.userData.foot,hh,MD.fogMix)),(70+190*(1-hz))*MD.fogK,(950+2300*Math.pow(1-hz,1.5))*MD.fogK);   /* (number 30 D: the distance goes blue) */
+  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key),pano:MD.pano&&{kind:MD.pano,hi:tier==="hi",cov:MD.cov,tint:MD.tint}}); ctx.fog(hex(mixc(far.userData.foot,hh,MD.fogMix)),(70+190*(1-hz))*MD.fogK,(950+2300*Math.pow(1-hz,1.5))*MD.fogK,MD.fogY);   /* (number 30 D: the distance goes blue) */
   sunRays(ctx,MD); ctx.day={disc:MD.disc,sun:sun,sunC:parseInt(MD.sunC.slice(1),16),key:(3.45-hz*0.5)*MD.key,hemi:(1.32+hz*0.25)*MD.hemi,exp:MD.exp,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
   yield "world:out";
 
