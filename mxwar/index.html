@@ -192,6 +192,9 @@
   .mx-prog{position:relative; height:.4rem; margin-top:.35rem; border-radius:var(--r-pill); background:rgba(255,255,255,.08); overflow:hidden}
   .mx-prog > i{position:absolute; left:0; top:0; bottom:0; width:100%; transform-origin:0 50%; background:linear-gradient(90deg,var(--gold-300),var(--gold-100))}
   .mx-next{display:grid; gap:.75rem; padding:1rem; border-radius:var(--r-xl); background:var(--panel-fill); box-shadow:var(--panel-edge),var(--elev-1)}
+  .mx-next__pic{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-lg,12px);background:#05060d}
+  .mx-next__pic[hidden]{display:none}
+  html[data-tv] .mx-next__pic{max-height:22vh}
   .mx-next__t{margin:0; font:400 var(--fs-2xl)/1.15 var(--font-display); color:var(--text-1)}
   .mx-next__s{margin:0; font:var(--fw-ui) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
   .mx-next__s b{color:var(--text-1)}
@@ -1461,6 +1464,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
     </div>
     <div class="mx-scol mx-scol--a">
       <section class="mx-next" aria-labelledby="nextTitle">
+        <img class="mx-next__pic" id="nextPic" hidden alt="" decoding="async">
         <span class="bg-eyebrow" id="nextEyebrow">Next race</span>
         <h2 class="mx-next__t" id="nextTitle"></h2>
         <p class="mx-next__s" id="nextSub"></p>
