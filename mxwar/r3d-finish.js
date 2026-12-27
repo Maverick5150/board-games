@@ -32,14 +32,14 @@ const NJ=4, NSP=13, NFL=40;
 function noiseTex(){ const n=96, d=new Uint8Array(n*n*4); for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const u=i/n*6, v=j/n*6, k=(j*n+i)*4; d[k]=clamp(pfbm(u,v,6,3)*255,0,255); d[k+1]=clamp(pfbm(u*2+3,v*2+7,12,2)*255,0,255); d[k+2]=0; d[k+3]=255; }
   const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.needsUpdate=true; t.name="mx-fire"; return t; }
 function fireMesh(){
-  const n=NJ*(2+1+NSP+1)+NFL, g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-1,0,0, 1,0,0, 1,1,0, -1,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
+  const n=NJ*(2+1+NSP+2)+NFL, g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-1,0,0, 1,0,0, 1,1,0, -1,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
   const A=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4), B=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4); g.setAttribute("aA",A); g.setAttribute("aB",B); g.instanceCount=n;
   const J=[]; for(let i=0;i<NJ;i++) J.push(new THREE.Vector4(0,0,0,0));
   const U={uN:{value:noiseTex()},uT:{value:0},uJ:{value:J},uFl:{value:0},uHdr:{value:1.0}};
   const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
     vertexShader:`attribute vec4 aA; attribute vec4 aB; uniform vec4 uJ[${NJ}]; uniform float uT; uniform float uFl; varying vec3 vU; varying vec4 vJ; varying float vK;
 float h1(float n){ return fract(sin(n)*43758.5453); }
-void main(){ float k=aA.w, s=aB.z; vec4 J=k<3.5?uJ[int(aB.w+0.5)]:vec4(0.0); vec3 p=aA.xyz, R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), U=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); bool off=false;
+void main(){ float k=aA.w, s=aB.z; vec4 J=(k<3.5||k>4.5)?uJ[int(aB.w+0.5)]:vec4(0.0); vec3 p=aA.xyz, R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), U=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); bool off=false;
   vU=vec3(position.xy,s); vJ=J; vK=k;
   if(k<0.5){ vec3 r=normalize(vec3(R.x,0.0,R.z)); p+=r*(position.x*aB.x); p.y+=position.y*aB.y; off=J.x<0.004; }               /* a sheet of flame, upright */
   else if(k<1.5){ p.y+=aB.y*0.42*J.x; p+=(R*position.x+U*(position.y*2.0-1.0))*aB.x*(0.55+0.45*J.x); off=J.z<0.01; }              /* the glow round it */
@@ -47,6 +47,7 @@ void main(){ float k=aA.w, s=aB.z; vec4 J=k<3.5?uJ[int(aB.w+0.5)]:vec4(0.0); vec
     vec3 vel=vec3(cos(a)*v,w-9.81*t,sin(a)*v); p+=vec3(cos(a)*v*t,w*t*dr-4.9*t*t+0.8,sin(a)*v*t); vec3 e=normalize((viewMatrix*vec4(vel,0.0)).xyz+vec3(0.0001)); vec3 al=R*e.x+U*e.y, ac=R*(-e.y)+U*e.x; float z=clamp(t/per,0.0,1.0);
     p+=al*((position.y-0.5)*aB.y)+ac*(position.x*aB.x); vU.z=1.0-z; off=J.z<0.25||p.y<aA.y-0.2; }
   else if(k<3.5){ vec3 r=normalize(vec3(R.x,0.0,R.z)); p+=r*(position.x*aB.x); p.y+=position.y*aB.y; off=J.w<0.5; }              /* the box it comes out of */
+  else if(k>4.5){ p.y+=0.1; p.x+=position.x*aB.x; p.z+=(position.y*2.0-1.0)*aB.x; off=J.z<0.01; }   /* the light of the fire on the dirt */
   else { float q=uT*1.9+h1(s)*31.0, c=floor(q), t=q-c; float on=step(1.0-0.30*uFl,h1(s*3.7+c*1.3))*(1.0-smoothstep(0.0,0.16,t)); off=on<0.02; p+=(R*position.x+U*(position.y*2.0-1.0))*aB.x*(0.7+0.6*on); vU.z=on; }   /* a flash bulb */
   if(off) p=vec3(0.0,-900.0,0.0); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`,
     fragmentShader:`uniform sampler2D uN; uniform float uT; uniform float uHdr; varying vec3 vU; varying vec4 vJ; varying float vK;
@@ -61,6 +62,7 @@ void main(){ vec3 col=vec3(0.0); float f=0.0, a=0.0;
   else if(vK<1.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),2.2)*0.34*vJ.z; col=vec3(1.0,0.40,0.08); a=0.0; }
   else if(vK<2.5){ f=(1.0-abs(vU.x))*smoothstep(0.0,0.25,vU.y)*(0.35+0.65*vU.z); col=mix(vec3(1.0,0.32,0.05),vec3(1.0,0.82,0.45),vU.z)*1.6; a=f*0.5; }
   else if(vK<3.5){ f=1.0; a=1.0; float e=step(0.86,vU.y); col=mix(vec3(0.018,0.019,0.023),vec3(0.060,0.062,0.070),e)+vec3(0.10,0.035,0.006)*vJ.z*e; }
+  else if(vK>4.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),2.0)*0.40*vJ.z*(0.88+0.12*sin(uT*23.0+vU.z*9.0)); col=vec3(1.0,0.40,0.09); a=0.0; }
   else { float r=length(vec2(vU.x,vU.y*2.0-1.0)), st=max(0.0,1.0-abs(vU.x*(vU.y*2.0-1.0))*26.0)*max(0.0,1.0-r); f=clamp(pow(max(0.0,1.0-r),3.0)*1.6+st*0.55,0.0,1.0)*vU.z; col=vec3(1.0,0.97,0.92)*1.8; a=f*0.4; }
   if(f<0.004) discard;
   gl_FragColor=vec4(col*uHdr,1.0);
@@ -85,7 +87,7 @@ export function createFinish(o){
       for(const da of [0,-1.6,-3.2,-5]) for(const off of [0.75,1.3,1.9]){ if(ok) break; f=K.frame(C,K.wrap(C,at+da),{}); l=sd*(f.hw+off); x=f.x-Math.sin(f.th)*l; z=f.z+Math.cos(f.th)*l; ok=clearDist(C,x,z)>0.45&&(sd!==fin.side||at+da<-1.2); }
       const edge=K.ground(C,K.wrap(C,at),sd*f.hw), y=Math.max(edge+((f.y||0)-(C.kind==="stadium"?0.3:0.55)-edge)*sstep(0,1,(Math.abs(l)-f.hw)/2.2),hf?hf(x,z):-1e9,C.kind==="stadium"?-0.16:-1e9);
       FL.jets.push({x,y,z,ok}); const gone=ok?0:-950;
-      add(x,y+0.34+gone,z,0,1.75*big,7.6*big,0.13+j*0.271,j); add(x,y+0.34+gone,z,0,1.20*big,6.0*big,0.61+j*0.177,j); add(x,y+0.4+gone,z,1,5.6*big,6.4*big,0,j); for(let q=0;q<NSP;q++) add(x,y+0.4+gone,z,2,0.026+R()*0.02,0.24+R()*0.22,1+j*17+q*1.37+R(),j); add(x,y-0.12+gone,z,3,0.27,0.48,0,j); }
+      add(x,y+0.34+gone,z,0,1.75*big,7.6*big,0.13+j*0.271,j); add(x,y+0.34+gone,z,0,1.20*big,6.0*big,0.61+j*0.177,j); add(x,y+0.4+gone,z,1,5.6*big,6.4*big,0,j); for(let q=0;q<NSP;q++) add(x,y+0.4+gone,z,2,0.026+R()*0.02,0.24+R()*0.22,1+j*17+q*1.37+R(),j); add(x,y-0.12+gone,z,3,0.27,0.48,0,j); add(x,y+0.12+gone,z,5,6.5*big,0,0.31*j,j); }
     /* the flash bulbs: heads in the stands round the line (a stadium's own seats), or along the fence outdoors (none on the speedway infield: nobody stands there) */
     const by=w.ctx&&w.ctx.bowlY, f0=K.frame(C,0,{}); let t=C.kind==="hybrid"?900:0; const n0=k; for(;k<n0+NFL&&t<900;t++){ let x, y, z; if(by){ const a=R()*6.283, r=16+R()*66; x=f0.x+Math.cos(a)*r; z=f0.z+Math.sin(a)*r; const b=by(x,z); if(!b||!(b.d>0.6&&b.d<27)) continue; y=b.y+1.25; } else { const f=K.frame(C,K.wrap(C,(R()-0.45)*70),{}), l=(R()<0.5?-1:1)*(f.hw+4.5+R()*9); x=f.x-Math.sin(f.th)*l; z=f.z+Math.cos(f.th)*l; if(clearDist(C,x,z)<2.5) continue; y=(hf?hf(x,z):f.y||0)+1.65; } add(x,y,z,4,by?0.85:0.42,1,R()*97,0); }
     for(;k<FL.n;k++) A[k*4+1]=-950;
