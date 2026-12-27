@@ -75,7 +75,7 @@ const AP_FS_COLOR=`
    else
   #endif
    if(part<6.5){ vec3 d=normalize(P-vec3(0.020,0.742,0.0)); float r=sqrt(max(0.0,1.0-abs(d.z))); vec2 q=0.5+0.5*r*normalize(vec2(d.x,-d.y)+1e-5);
-     c=mix(apMix(apTex(${v4(REG.HE)},q,dd,hel),HA,HB,HC),vc,dk); apGl=0.55; apGp=70.0; }
+     c=mix(apMix(apTex(${v4(REG.HE)},q,dd,hel),HA,HB,HC),vc,dk); apGl=0.95; apGp=120.0; }   /* number 30i: clear lacquer, a hard highlight */
    else if(part<7.5){ c=mix(apMix(apTex(${v4(REG.VI)},vec2(0.5+P.z*4.1,(0.295-P.x)/0.20),dd,hel),HA,HB,HC),vc,dk); apGl=0.30; apGp=44.0; }
    else if(part<8.5){ float a=atan(az,P.x-0.02)*0.3183099; if(P.z>0.0) a=1.0-a; c=apMix(apTex(${v4(REG.ST)},vec2(a,(0.7715-P.y)/0.0405),dd,hel),HA,HB,HC); }
    else if(part<9.5){ float g=clamp((P.y-0.712)/0.075,0.0,1.0); int k=(sty>>5)&3;   /* the lens: a mirror (orange, blue, green or red): the ground in its lower half, a bright band of sky */
@@ -95,11 +95,11 @@ const AP_FS_COLOR=`
   #ifdef MX_APPAREL_HELMET
    wgt=(part>7.5&&part<9.5)?0.07:((part>9.5&&part<10.5)||(part>6.5&&part<7.5))?0.34:0.20;
   #else
-   if(part<0.5) wgt=(1.0-smoothstep(0.04,0.34,P.y))*mix(0.35,0.80,step(P.x,0.0))+0.08;
+   if(part<0.5) wgt=(1.0-smoothstep(0.04,0.50,P.y))*mix(0.40,1.15,step(P.x,0.0))+0.08;   /* number 30j: mud up the back, from the hem to between the shoulder blades */
    else if(part<1.5) wgt=(1.0-smoothstep(-0.05,0.26,P.y))*0.45+0.06;
    else if(part<2.5) wgt=0.6;
-   else if(part<3.5) wgt=(1.0-smoothstep(-0.56,-0.10,P.y))*0.85+0.10;
-   else if(part<4.5) wgt=0.55+0.45*smoothstep(-0.60,-0.92,P.y);
+   else if(part<3.5) wgt=(1.0-smoothstep(-0.56,-0.02,P.y))*1.15+0.10;
+   else if(part<4.5) wgt=0.95+0.4*smoothstep(-0.60,-0.92,P.y);
    else wgt=0.22;
   #endif
   #ifdef MX_APPAREL_HI
@@ -138,7 +138,8 @@ const AP_FS_COLOR=`
    #endif
    /* the dirt, cheaply: one step of noise for the patches, crossed waves for the crumbs in them, a film of dust between them */
    { float md=clamp(mud,0.0,1.0)*wgt; if(md>0.004){ float n0=apN2(vec2(P.x*29.0+P.z*33.0,P.y*37.0-P.x*13.0+P.z*9.0)+vApI.w*1.7), n=n0*0.86+0.07+0.07*sin(P.y*131.0+P.x*57.0+n0*17.0), th=1.05-md*1.02;
-     float k=smoothstep(th-0.30,th+0.22,n); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),md*0.42); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.86); } }
+     float k=smoothstep(th-0.30,th+0.22,n); apMk=max(apMk,k); c=mix(c,vec3(0.165,0.108,0.064),min(md*0.55,0.8)); c=mix(c,vec3(0.092,0.053,0.027)*(0.7+0.6*n),k*0.88);
+     float sk2=apN2(vec2((P.x*61.0+P.z*67.0),P.y*7.0)+vApI.w*5.3); float dr=smoothstep(0.64,0.80,sk2)*smoothstep(0.15,0.6,md); c=mix(c,vec3(0.105,0.064,0.033),dr*0.75); apMk=max(apMk,dr*0.6); } }   /* number 30j: drips and streaks of thrown dirt */
   #endif
   diffuseColor.rgb=c;
 }
@@ -169,7 +170,7 @@ const AP_FS_GLOSS=`
  #if NUM_DIR_LIGHTS > 0
   vec3 aH=normalize(directionalLights[0].direction+aV); totalEmissiveRadiance+=directionalLights[0].color*(pow(max(dot(normal,aH),0.0),apGp)*apGl*0.34*(1.0-apMk));
  #endif
- totalEmissiveRadiance+=(diffuseColor.rgb*0.55+vec3(0.030,0.034,0.042)*(1.0+4.0*apGl))*fr*(1.0-0.7*apMk); }
+ totalEmissiveRadiance+=(diffuseColor.rgb*0.85+vec3(0.040,0.044,0.054)*(1.0+4.0*apGl))*fr*(1.0-0.7*apMk)*(1.0+0.6*smoothstep(0.0,0.7,normal.y)); }   /* number 30i: a brighter rim on shoulders, helmet and what faces up (light from low behind) */
 #endif
 `;
 
