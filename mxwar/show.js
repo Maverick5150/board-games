@@ -27,7 +27,7 @@ var K={
   minGap:4200,    /* two highlights are at least this far apart on the race clock (unless one is the finish) */
   maxFall:4,      /* falls in a show */
   pre:{ title:3000, spot:4200, gameTitle:6000, gameSpot:8000, gate:4200, back:2400, backClip:5400, photo:3600, full:true },
-  clipMs:{ finish:7600, near:6400, lead:6000, pass:5400, fall:6000, holeshot:5000, win:6400, you:5600 },
+  clipMs:{ finish:11500, near:6000, lead:7400, pass:5800, fall:8000, holeshot:5600, win:7000, you:5600 },   /* (the clip's own length with its slow motion: r3d-show.js plans) */
   shortF:0.72   /* a heat's clips are this share of a Main's */
 };
 function ord(n){ var v=n%100, s=["th","st","nd","rd"]; return n+(s[(v-20)%10]||s[v]||s[0]); }
@@ -39,7 +39,12 @@ function idOf(R,s){ return s>=0&&R.r[s]?R.r[s].id:null; }
 
 /* ---------------- the kept race ---------------- */
 var KEPT=null, PREV=null;   /* PREV: the race before the kept one (the look back of the pre-race show) */
+/* the moments the post-race show has played (the interviews tell nothing twice: they leave out a moment that was shown) */
+var SHOWN=[];
+function noteShown(m){ if(m&&m.tm!=null) SHOWN.push({ k:m.k, tm:m.tm, a:m.a, d:m.d }); }
+function wasShown(c){ if(!c||c.tm==null) return false; for(var i=0;i<SHOWN.length;i++){ var s=SHOWN[i]; if(Math.abs(s.tm-c.tm)<2500&&(s.a===c.a||s.a===c.d||s.d===c.a&&s.d>=0)) return true; } return false; }
 function keep(G,R,rdef){
+  SHOWN.length=0;
   if(KEPT&&KEPT.R) PREV=KEPT;
   KEPT=null;
   try{
@@ -117,17 +122,17 @@ function build(Kp,G,passes,endT){
   /* the finish and the close ones behind it */
   if(fin.length){
     var w=fin[0], sec=fin[1], mg=sec&&sec.laps===w.laps?(sec.t-w.t)/1000:null;
-    if(mg!=null&&mg<1.0) M.push({ k:"finish", t0:w.t-6000, t1:w.t+1800, tm:w.t, a:w.s, d:sec&&sec.laps===w.laps?sec.s:-1, place:1, gap:mg, why:"wins by "+fmtGap(mg), score:mg<0.3?150:95 });
-    else { winFirst=true; M.push({ k:"win", first:1, t0:w.t-5000, t1:w.t+4800, tm:w.t, a:w.s, d:sec&&sec.laps===w.laps?sec.s:-1, place:1, gap:mg, why:mg!=null?"wins by "+fmtGap(mg):"wins", score:140 }); }   /* (a win by a margin: the winner himself, in the picture before the line and after it, with the winner's words; "the live picture missed it" is only for a close finish) */
+    if(mg!=null&&mg<1.0) M.push({ k:"finish", t0:w.t-6000, t1:w.t+1800, tm:w.t, a:w.s, d:sec&&sec.laps===w.laps?sec.s:-1, place:1, gap:mg, lap:lapOf(R,w.s,w.t-400), why:"wins by "+fmtGap(mg), score:mg<0.3?150:95 });
+    else { winFirst=true; M.push({ k:"win", first:1, t0:w.t-5000, t1:w.t+4800, tm:w.t, lap:lapOf(R,w.s,w.t-400), a:w.s, d:sec&&sec.laps===w.laps?sec.s:-1, place:1, gap:mg, why:mg!=null?"wins by "+fmtGap(mg):"wins", score:140 }); }   /* (a win by a margin: the winner himself, in the picture before the line and after it, with the winner's words; "the live picture missed it" is only for a close finish) */
     var cut=0; try{ var lr=G.last||{}; cut=Math.max(0,((lr.toMain&&lr.toMain.length)||0)); }catch(e){ cut=0; }
-    for(i=1;i<fin.length&&i<12;i++){ var x=fin[i-1], y=fin[i]; if(x.laps!==y.laps) continue; var gp=(y.t-x.t)/1000;
+    for(i=1;i<fin.length&&i<10;i++){ var x=fin[i-1], y=fin[i]; if(x.laps!==y.laps) continue; var gp=(y.t-x.t)/1000;
       if(gp<0.6){ var atCut=qual&&cut>0&&i===cut;   /* i = the place of the man ahead (1 based: fin[i-1] is place i) */
         if(i===1) continue;   /* (the win is the finish moment) */
-        M.push({ k:"near", t0:y.t-5200, t1:y.t+1800, tm:y.t, a:x.s, d:y.s, place:i, gap:gp, cut:atCut?1:0,
+        M.push({ k:"near", t0:y.t-5200, t1:y.t+1800, tm:y.t, a:x.s, d:y.s, place:i, gap:gp, cut:atCut?1:0, lap:lapOf(R,x.s,x.t-400),
           why:ord(i)+" by "+fmtGap(gp)+(atCut?", the last spot in the Main":""), score:60+(0.6-gp)*80+(i<=3?25:0)+(atCut?45:0) }); } }
   }
   /* the holeshot */
-  if(tm.hs>=0&&R.r[tm.hs]){ var hs=tm.hs, h1=tm.r[hs].t1>0?tm.r[hs].t1:4500; M.push({ k:"holeshot", t0:Math.max(0,h1-3500), t1:h1+1600, tm:h1, a:hs, d:-1, place:1, gap:null, why:"takes the holeshot", score:(long?44:26) }); }
+  if(tm.hs>=0&&R.r[tm.hs]){ var hs=tm.hs, h1=tm.r[hs].t1>0?tm.r[hs].t1:4500; M.push({ k:"holeshot", t0:Math.max(0,h1-3500), t1:h1+1600, tm:h1, a:hs, d:-1, place:1, gap:null, lap:1, why:"takes the holeshot", score:(long?44:26) }); }
   /* passes and lead changes */
   passes.forEach(function(p){
     var late=endT-p.tm<Math.min(60000,endT*0.22), top=p.place<=1?100:p.place<=3?58:p.place<=6?30:p.place<=10?14:5, lap=lapOf(R,p.a,p.tm);
@@ -144,9 +149,19 @@ function build(Kp,G,passes,endT){
     M.push({ k:"fall", t0:t0-4200, t1:Math.min(t0+3800,endT+3000), tm:t0, a:s, d:con?h[5]:-1, place:pa, lap:lap, gap:null, why:"goes down"+(why?" ("+why+")":"")+", running "+ord(pa)+" on lap "+lap, out:out?1:0, cause:h[3]||"", score:sc });
   }); });
   /* the winner's celebration */
-  if(fin.length&&long&&!winFirst) M.push({ k:"win", t0:fin[0].t+900, t1:fin[0].t+7600, tm:fin[0].t+2400, a:fin[0].s, d:-1, place:1, gap:null, why:"takes the win", score:60 });
+  /* (no celebration clip after a close finish: the winner is in the finish clip and in the interviews) */
   M.sort(function(a,b){ return a.tm-b.tm; });
   return M;
+}
+
+/* the first moment of the post-race show (the winner, or the finish) from the record's standings alone, before the scan is done: the view searches its lens while the riders come in (ShowUI.warm) */
+function head(G){
+  var Kp=KEPT; if(!Kp||!Kp.R||!TM()) return null; var rows=Kp.rows, R=Kp.R;
+  if(!rows){ try{ rows=TM().standings(R); }catch(e){ return null; } }
+  if(!rows||!rows.length) return null; var fin=rows.filter(function(r){ return !r.dnf; }); if(!fin.length) return null;
+  var w=fin[0], sec=fin[1], same=sec&&sec.laps===w.laps, mg=same?(sec.t-w.t)/1000:null;
+  if(mg!=null&&mg<1.0) return { k:"finish", t0:w.t-6000, t1:w.t+1800, tm:w.t, a:w.s, d:sec.s, place:1, gap:mg };
+  return { k:"win", first:1, t0:w.t-5000, t1:w.t+4800, tm:w.t, a:w.s, d:same?sec.s:-1, place:1, gap:mg };
 }
 
 /* what the live picture showed: a function (t, seat) -> true, or an object with .at(t, seat); null = nothing known (nothing is "seen") */
@@ -174,6 +189,8 @@ function ready(fn,Gx){ var Kp=KEPT; if(!Kp){ fn(null); return; } if(Kp.ready){ f
 function pick(ms,count,fast){
   var cands=ms.map(function(m){ var c={}; for(var k in m) c[k]=m[k]; var s=m.score; if(m.seen&&m.k!=="finish"&&m.k!=="win"&&!m.first) s-=(m.k==="near"?60:34); c.rank=s; return c; });
   var chosen=[], must=cands.filter(function(m){ return m.k==="finish"||m.first; });
+  cands.filter(function(m){ return m.k==="near"&&m.gap<0.5&&m.place<=9; }).sort(function(a,b){ return a.gap-b.gap; }).slice(0,2).forEach(function(m){ must.push(m); });   /* (two men within half a second at the line: the clip from the line is always in the show, the live picture may have missed it) */
+  must=must.filter(function(m,i){ if(m.k!=="near") return true; for(var j=0;j<i;j++){ if(must[j].k==="near"&&Math.abs(must[j].tm-m.tm)<2500) return false; } return true; });   /* (two photo finishes from one crossing are one clip) */
   must.forEach(function(m){ chosen.push(m); });
   var wins=cands.filter(function(m){ return m.k==="win"&&!m.first; });
   /* the best people-moment (the person at home) is a candidate with a bonus */
@@ -195,12 +212,12 @@ function lower(G,R,m,qual){
   var id=idOf(R,m.a), rd=G.riders[id]||{}, id2=m.d>=0?idOf(R,m.d):null;
   var l1="#"+(rd.plate||"")+"  "+(rd.name||""), l2="";
   switch(m.k){
-    case "finish": l2=(m.d>=0&&m.gap!=null?"Wins by "+fmtGap(m.gap)+" over "+nm(G,id2):"Wins");break;
-    case "near": l2=ord(m.place)+" by "+fmtGap(m.gap)+" over "+nm(G,id2)+(m.cut?" · the last spot in the Main":"");break;
+    case "finish": l2=(m.d>=0&&m.gap!=null?"Wins by "+fmtGap(m.gap)+" over "+nm(G,id2):"Wins")+(m.lap?" \u00b7 lap "+m.lap:"");break;
+    case "near": l2=ord(m.place)+" by "+fmtGap(m.gap)+" over "+nm(G,id2)+(m.lap?" \u00b7 lap "+m.lap:"")+(m.cut?" · the last spot in the Main":"");break;
     case "lead": l2="Takes the lead from "+nm(G,id2)+" · lap "+m.lap;break;
     case "pass": l2="Passes "+nm(G,id2)+" for "+ord(m.place)+" · lap "+m.lap;break;
     case "fall": l2="Goes down"+(m.cause?" ("+reasonWords(m.cause,m.d,G,R)+")":"")+" · lap "+m.lap+", running "+ord(m.place);break;
-    case "holeshot": l2="Takes the holeshot";break;
+    case "holeshot": l2="Takes the holeshot \u00b7 lap 1";break;
     case "win": l2=m.first?(m.d>=0&&m.gap!=null?"Wins by "+fmtGap(m.gap)+" over "+nm(G,id2):"Wins"):"The winner's celebration";break;
   }
   return { n:rd.plate||"", name:rd.name||"", l1:l1, l2:l2, id:id, id2:id2 };
@@ -223,7 +240,7 @@ function post(G,ms,o){
   if(merged){ segs.length=0; }
   ch.forEach(function(m,mi){ var lt=lower(G,R,m);
     if(merged&&m===merged){ lt={ n:pl(G,winId), name:nm(G,winId)+" wins "+label, l2:(c.city||c.venue||"")+(m.gap!=null&&m.d>=0?" \u00b7 by "+fmtGap(m.gap)+" over "+nm(G,idOf(R,m.d)):""), id:winId, id2:null }; }
-    segs.push({ k:"clip", ms:Math.round((m.first?9200:(K.clipMs[m.k]||5400))*(long?1:(m.first?0.9:K.shortF))), m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall", seen:!!m.seen, title:(merged&&m===merged)?{big:label,small:(c.city||c.venue||"")+" \u00b7 "+nm(G,winId)+" wins"}:null }); });
+    segs.push({ k:"clip", ms:K.clipMs[m.k]||5400, m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall"||m.k==="win", seen:!!m.seen, title:(merged&&m===merged)?{big:label,small:(c.city||c.venue||"")+" \u00b7 "+nm(G,winId)+" wins"}:null }); });
   /* what it means: the places that moved on (a qualifier), the points (a championship), what is next */
   var after=null, tail="", names=null;
   if(lr&&lr.toMain&&lr.toMain.length&&(kind==="heat"||kind==="semi"||kind==="lcq")){ tail="Through to the Main"; names=lr.toMain.map(function(id){ var f=nm(G,id).split(" "); return f[f.length-1]; }); }
@@ -232,13 +249,19 @@ function post(G,ms,o){
     if(L&&L.length) segs.push({ k:"points", ms:long?5200:3000, tag:"STANDINGS", big:"Points after round "+(Kp.ri+1), rows:L.slice(0,5).map(function(r){ return { p:r.place, id:r.id, pts:r.pts, n:nm(G,r.id), plate:pl(G,r.id), d:r.place>1?L[0].pts-r.pts:0 }; }) });
   }
   var nx=null; try{ nx=SN().next(G); }catch(e){ nx=null; }
-  var nxt=tail||(nx&&nx.label?"Next: "+nx.label:"");
+  var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
   if(one&&long) nxt="";
-  if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(4600,Math.min(7500,2600+names.length*380)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:names&&fw?{ k:"win", t0:fw+900, t1:fw+7600, tm:fw+2400, a:rows[0].s, d:-1, place:1, gap:null }:null }); }
-  fit(segs,long?100000:35000);
+  if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(!tail&&nx&&nx.label)||"" });   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */ }
+  fit(segs,long?80000:34000);
   return segs;
 }
 
+/* the card after a round's last race: the next race is at another place, so it says where (never "Next: Heat 1" with no place) */
+function nextWords(G,nx,Kp){
+  var c0=G.cal&&G.cal[Kp.ri]||{}, c1=nx.round||(G.cal&&G.cal[G.ri])||{}, w1=c1.city||c1.venue||"";
+  if(nx.round&&G.cal&&G.cal.indexOf(nx.round)!==Kp.ri&&G.cal.indexOf(nx.round)>=0&&w1) return "Round "+(G.cal.indexOf(nx.round)+1)+" \u00b7 "+w1+" \u00b7 "+nx.label;
+  return nx.label;
+}
 /* ---------------- Show.pre(G, ri, race) ---------------- */
 function qualRow(G,ri,id){ var Q=G.ql&&G.ql[ri]; if(!Q||!Q.rows) return null; for(var i=0;i<Q.rows.length;i++) if(Q.rows[i].id===id) return Q.rows[i]; return null; }
 /* ---- the day: when everybody skips the first two shows of a day the next ones are short (a third of the length) that day ---- */
@@ -246,21 +269,6 @@ var DAY={ key:"", n:0, sk:0, short:false };
 function dayKey(G){ return (G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+(G&&G.one?1:0); }
 function dayShort(G){ return DAY.key===dayKey(G)&&DAY.short; }
 function noteEnd(G,why){ var k=dayKey(G); if(DAY.key!==k){ DAY.key=k; DAY.n=0; DAY.sk=0; DAY.short=false; } if(DAY.n<2){ DAY.n++; if(why==="skip") DAY.sk++; if(DAY.n===2&&DAY.sk===2) DAY.short=true; } }
-
-/* ---- the pictures of the last main / moto of a round (V.photo() while its post-race show played), kept in memory and in a small store of their own next to the save ---- */
-var PICKEY="bg_mxwar_showpics";
-function addPhoto(p){ var Kp=KEPT; if(!Kp||!p||!p.u) return false; if(Kp.photos.length>=6) return false; Kp.photos.push(p); return true; }
-function commitPhotos(G){
-  var Kp=KEPT; if(!Kp||!Kp.photos||!Kp.photos.length||!(Kp.kind==="main"||Kp.kind==="moto")) return false;
-  var c=G&&G.cal&&G.cal[Kp.ri]||{}, rec={ year:Kp.year, ri:Kp.ri, label:Kp.label, venue:c.city||c.venue||"", pics:Kp.photos.slice(0,4) };
-  Kp.pics=rec; try{ if(typeof localStorage!=="undefined") localStorage.setItem(PICKEY,JSON.stringify(rec)); }catch(e){ try{ rec.pics=rec.pics.slice(0,2); localStorage.setItem(PICKEY,JSON.stringify(rec)); }catch(x){} }
-  return true;
-}
-function photosOf(P){
-  if(!P) return null; if(P.pics&&P.pics.pics&&P.pics.pics.length) return P.pics;
-  try{ var r=typeof localStorage!=="undefined"?JSON.parse(localStorage.getItem(PICKEY)||"null"):null; if(r&&r.pics&&r.pics.length&&r.year===P.year&&r.ri===P.ri) return r; }catch(e){}
-  return null;
-}
 
 /* the look back of a pre-race show: the race before this one. The same day (same track): clips of its own record (V.clip with rec); another place: the stills taken while its show played, else its facts in words */
 function lookBack(G,ri,long,fast){
@@ -272,12 +280,6 @@ function lookBack(G,ri,long,fast){
   var PH=MX.Photos&&MX.Photos.last?MX.Photos.last():null;   /* (one store for the stills: photos.js, kept while the last race's post-race show played) */
   var hasPH=!!(PH&&PH.items&&PH.items.length&&(!PH.year||PH.year===G.year));
   /* (V.clip plays only the race on the screen: the race before has other riders on the gate, so its look back is its own stills, as a picture of the clip at its best moment) */
-  if(same&&!hasPH&&false){
-    var ms=P.ready&&P.moments?P.moments.filter(function(m){ return m.k!=="win"||m.first; }):null, ch=ms&&ms.length?pick(ms,long?(fast?2:3):2,fast):[];
-    ch.forEach(function(m){ var lt=lower(G,P.R,m); out.push({ k:"clip", ms:K.pre.backClip, m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall", seen:false, back:true, rec:P.R }); });
-    if(ch.length) return out;
-  } else {
-  }
   {
     if(hasPH){ PH.items.slice(0,long?4:3).forEach(function(q){ out.push({ k:"photo", ms:K.pre.photo, u:q.src, tag:same?"EARLIER TODAY":"LAST WEEK", lt:{ n:"", name:q.who||"", l1:q.who||"", l2:(q.cap?q.cap+" \u00b7 ":"")+(same?plabel:"Last week"+(PH.venue||where?" at "+(PH.venue||where):"")), id:null, id2:null }, back:true }); }); return out; }
   }
@@ -298,7 +300,7 @@ function pre(G,ri,race,o){
   var ids=[]; if(race&&race.r) race.r.forEach(function(p){ ids.push(p.id); });
   var Q=G.ql&&G.ql[ri], used={};
   function spotLeader(ms){ var L=null; if(!one&&G.results&&G.results.length){ try{ L=SN().standings(G); }catch(e){ L=null; } }
-    if(L&&L.length&&L[0].pts>0){ var ld=L[0]; segs.push({ k:"spot", ph:"game", ms:ms, tag:"POINTS LEADER", big:nm(G,ld.id), small:ld.pts+" points"+(L[1]?" \u00b7 "+(ld.pts-L[1].pts)+" clear of "+nm(G,L[1].id):""), ids:[ld.id], plate:pl(G,ld.id), cam:"rider" }); used[ld.id]=1; } }
+    if(L&&L.length&&L[0].pts>0){ var ld=L[0]; segs.push({ k:"spot", ph:"game", ms:ms, tag:"POINTS LEADER", big:nm(G,ld.id), small:ld.pts+" points"+(L[1]?(ld.pts-L[1].pts>0?" \u00b7 "+(ld.pts-L[1].pts)+" clear of "+nm(G,L[1].id):" \u00b7 level with "+nm(G,L[1].id)):""), ids:[ld.id], plate:pl(G,ld.id), cam:"rider" }); used[ld.id]=1; } }
   function spotQual(ms){ if(Q&&Q.best&&G.riders[Q.best]){ var qr=qualRow(G,ri,Q.best), F=QL(); segs.push({ k:"spot", ph:"game", ms:ms, tag:"FASTEST IN QUALIFYING", big:nm(G,Q.best), small:(qr&&qr.best&&F&&F.fmt?F.fmt(qr.best)+" \u00b7 ":"")+"fastest of "+(Q.n||ids.length)+" riders", ids:[Q.best], plate:pl(G,Q.best), cam:"rider" }); used[Q.best]=1; } }
   function spotRival(ms){ var Rv=RV(); if(Rv&&Rv.on&&Rv.on(G)&&ids.length){ try{ var tp=Rv.top(G,1,{ids:ids}); if(tp&&tp[0]){ var vw=Rv.view(G,tp[0],null,false); if(vw&&vw.why) segs.push({ k:"spot", ms:ms, tag:"RIVALS", big:vw.A+" and "+vw.B, small:vw.why, ids:[vw.a,vw.b], cam:"pair" }); } }catch(e){} } }
   function spotYou(ms){ if(race&&race.r&&G.humans&&G.humans.length){ var hs=-1; race.r.forEach(function(p,s){ if(hs<0&&p.human) hs=s; });
@@ -361,13 +363,13 @@ function fit(segs,maxMs){
   var guard=0;
   while(total(segs)>maxMs&&guard++<30){
     var best=-1, bs=1e9, i, sg, sc;
-    for(i=1;i<segs.length-1;i++){ sg=segs[i]; if(sg.title||sg.k==="title"||sg.k==="next"||sg.ph==="gate"||sg.tag==="AT THE GATE"||(sg.m&&sg.m.first)) continue;
+    for(i=1;i<segs.length-1;i++){ sg=segs[i]; if(sg.title||sg.k==="title"||sg.k==="next"||sg.ph==="gate"||sg.tag==="AT THE GATE"||(sg.m&&(sg.m.first||sg.m.k==="finish"))) continue;
       sc=sg.k==="clip"?(sg.m&&sg.m.score!=null?sg.m.score:50):(sg.k==="photo"?30:sg.k==="spot"?20:10);
       if(sc<bs){ bs=sc; best=i; } }
     if(best<0) break; segs.splice(best,1); }
   return segs; }
 function total(segs){ var s=0; (segs||[]).forEach(function(x){ s+=x.ms||0; }); return s; }
 
-MX.Show={ K:K, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, addPhoto:addPhoto, commitPhotos:commitPhotos, photosOf:photosOf, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
+MX.Show={ K:K, head:head, noteShown:noteShown, wasShown:wasShown, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Show;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);

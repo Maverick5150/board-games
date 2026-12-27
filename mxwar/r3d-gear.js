@@ -106,7 +106,7 @@ const S_NEW=[
   (p,W,r)=>{ p.fill("k"); for(let k=0;k<16;k++){ const x=r()*48,y=16+r()*90,s=6+r()*12; p.poly([1,2,3,1][k%4],[x,y,x+s,y-s*0.4,x+s*0.4,y+s*0.6]); } },
   p=>{ p.fill(1); for(let k=0;k<4;k++) p.poly(k%3===1?3:2,[8,26+k*11,38,16+k*11,38,20+k*11,8,33+k*10]); p.rect(2,0,0,48,14); },
   p=>{ p.fill(1); p.rect("k",0,48,48,64); p.rect(3,0,45,48,3); },
-  p=>{ p.fill(2); p.rect("w",0,38,48,3); for(let j=0;j<5;j++) for(let i=0;i<7;i++) if((i+j)%2) p.rect(1,i*7,44+j*6,7,6); },
+  p=>{ p.fill(2); p.rect("w",0,38,48,3); for(let k=0;k<3;k++) p.poly(1,[0,44+k*14,48,32+k*14,48,40+k*14,0,52+k*14]); },
   p=>{ p.fill(1); p.rect(3,22,8,4,98); p.rect("k",0,86,48,26); },
   p=>{ p.fill(1); p.rect(2,0,30,48,16); p.rect(3,0,34,48,8); p.rect("w",0,28,48,2); p.rect("w",0,46,48,2); }
 ];
@@ -128,7 +128,7 @@ const P_NEW=[
   (p,W,r)=>{ p.fill("k"); for(let k=0;k<30;k++){ const x=r()*112,y=10+r()*130,s=9+r()*17,a=0.9+r()*0.5; p.poly([1,2,3,1,"w"][k%5],[x,y,x+s*Math.cos(a),y+s*Math.sin(a),x+s*0.6,y+s*0.2]); } knee(p,"k",1); thigh(p,"w",W[6],{edge:"k",ew:9}); },
   (p,W)=>{ p.fill(1); for(let k=0;k<5;k++) p.poly(k%3===1?3:2,[34,20+k*15,80,8+k*15,80,14+k*15,34,30+k*14]); knee(p,"k",2); p.word("w",W[7],56,132,30,8,{edge:"k"}); },
   (p,W,r)=>{ p.fill(2); for(let k=0;k<16;k++){ const x=r()*112,y=r()*144,q=[]; for(let j=0;j<8;j++){ const a=j/8*6.283,d=(8+r()*9); q.push(x+Math.cos(a)*d,y+Math.sin(a)*d*1.6); } p.poly(k%3?1:"k",q); } knee(p,"k",3); thigh(p,3,W[8],{edge:"k",ew:7}); },
-  (p,W)=>{ p.fill(1); p.rect(2,40,0,32,144); for(let j=0;j<9;j++) for(let i=0;i<4;i++) if((i+j)%2) p.rect("k",40+i*8,86+j*7,8,7); thigh(p,"w",W[9],{h:18}); knee(p,"k",2); },
+  (p,W)=>{ p.fill(1); p.rect(2,40,0,32,144); for(let j=0;j<4;j++) p.rect("k",40,90+j*14,32,5); thigh(p,"w",W[9],{h:18}); knee(p,"k",2); },
   (p,W)=>{ p.fill("k"); p.poly(1,[24,0,88,0,80,70,76,144,36,144,32,70]); p.rect(3,45,8,3,130); p.rect(3,64,8,3,130); thigh(p,"w",W[10],{h:13}); knee(p,"k",3); },
   (p,W)=>{ p.fill(1); p.rect(2,38,0,36,144); p.rect(3,46,0,20,144); p.rect("w",36,0,2,144); p.rect("w",74,0,2,144); knee(p,2,"k"); }
 ];
@@ -172,8 +172,9 @@ const boot=(p,i,old)=>{ p.fill(1);
   p.fade("k",0,86,0,91,0,86,48,5,0,0.6); p.rect("k",0,91,48,5); };
 
 /* ---------------- light and dark baked once, laid over every layout: folds, seams, the shade under the arms, between the legs and under the helmet ---------------- */
+const FOLDK=0.30;   /* (the painted folds' strength: the simulated ones of the cloth sheet lie under them) */
 function shadeCell(p,ox,oy,n){
-  const r=rng(n*131+7), jit=(q,d)=>q.map(v=>v+(r()-0.5)*2*d), F=(L,al,d)=>L.forEach(c=>p.fold(jit(c.slice(0,8),d),c[8]*(0.85+0.4*r()),al*(c[9]||1)*(0.8+0.4*r())));   /* (every layout hangs a little differently) */
+  const r=rng(n*131+7), jit=(q,d)=>q.map(v=>v+(r()-0.5)*2*d), F=(L,al,d)=>L.forEach(c=>p.fold(jit(c.slice(0,8),d),c[8]*(0.85+0.4*r()),al*FOLDK*(c[9]||1)*(0.8+0.4*r())));   /* (every layout hangs a little differently; the cloth package: the folds come from the cloth sheet now, r3d-rider-cloth.js, a breath of the painted ones stays for the pack far away) */
   for(const k of ["JF","JB"]){ p.at(ox,oy,REG[k]); const b=k==="JB";
     p.fade("k",0,0,14,0,0,16,14,96,0.62,0); p.fade("k",104,0,90,0,90,16,14,96,0.62,0);           /* the sides, where the arms keep the light off */
     p.fade("k",0,4,0,b?9:14,24,4,56,b?5:10,b?0.35:0.60,0);                                       /* right under the chin and the helmet only */

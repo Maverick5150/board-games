@@ -194,7 +194,7 @@
     return { rects: out, region: { x0: l ? m + dO.pw + gp : m, x1: r ? W - m - dO.pw - gp : W - m, y0: y0, y1: y1 } };
   }
   function centreFit(region, rem, cwmax, o, relax) {
-    var W2 = region.x1 - region.x0, H2 = region.y1 - region.y0, lblH = Math.round(rem * 1.2), banH = Math.round(rem * (o.tv ? 2.3 : 1.9)), lo = Math.floor(rem * (relax === 2 ? 1.5 : relax === 1 ? 2.1 : o.tv ? 2.4 : 2.75)), hi = Math.floor(Math.min(rem * 6.2, cwmax));
+    var W2 = region.x1 - region.x0, H2 = region.y1 - region.y0, lblH = Math.round(rem * (o.tv ? 1.55 : 1.2)), banH = Math.round(rem * (o.tv ? 2.3 : 1.9)), lo = Math.floor(rem * (relax === 2 ? 1.5 : relax === 1 ? 2.1 : o.tv ? 2.4 : 2.75)), hi = Math.floor(Math.min(rem * 6.2, cwmax));
     var c = Math.min(hi, Math.floor((H2 - lblH - banH - rem * .3) / 1.42), Math.floor(W2 / 3.7));
     if (c < lo) return null;
     return { cwc: c, lblH: lblH, banH: banH };
