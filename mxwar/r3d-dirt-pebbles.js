@@ -1,14 +1,15 @@
 /* MOTOCROSS WAR 3D - THE LUMPS ON THE GROUND (owner: dirt). A few thousand small clods and stones that lie on the dirt beside and on the course, so that the ground has an outline against the light from a low camera.
-   One instanced mesh for the whole lap (one draw call, 8 triangles a lump). The lumps are not spread over the whole lap (that would be 100k of them): a pool of them follows the lens - the lap is cut in
+   One instanced mesh for the whole lap (one draw call, 6 triangles a lump). The lumps are not spread over the whole lap (that would be 100k of them): a pool of them follows the lens - the lap is cut in
    bands of 0.8 m, every band always has the same lumps (seeded by its number), and the bands within reach of the lens are laid into the pool, a few every frame as the lens moves along the lap; the lumps
    shrink away over the last quarter of the reach. The lens position is read in onBeforeRender (no change anywhere else); nothing is allocated per frame. Each lump sits on the dirt as drawn (Course.ground, wrapped:
    the relief), carries the night's wear like the clods do (aRutI, aThr) and is drawn by the clods' material. */
 import * as THREE from "../ui/vendor/three-0.160.0.module.min.js";
 export function pebbleGeo(){
-  const g=new THREE.OctahedronGeometry(1,0), P=g.attributes.position, N=new Float32Array(P.count*3), seen=new Map();
-  for(let i=0;i<P.count;i++){ const key=P.getX(i).toFixed(2)+P.getY(i).toFixed(2)+P.getZ(i).toFixed(2); let k=seen.get(key); if(k==null){ k=0.70+0.55*((Math.sin(i*12.9898+key.length*78.233)*43758.5453)%1+1)%1; seen.set(key,k); }
-    const x=P.getX(i)*k, y=P.getY(i)*k*0.62, z=P.getZ(i)*k; P.setXYZ(i,x,y,z); const l=Math.hypot(x,y*1.6,z)||1; N[i*3]=x/l; N[i*3+1]=y*1.6/l; N[i*3+2]=z/l; }
-  g.setAttribute("normal",new THREE.BufferAttribute(N,3)); return g;
+  /* a triangular bipyramid with its corners pulled about: 6 triangles, normals as of a sphere so that it reads as a rounded lump */
+  const E=[[1,0,0.15],[-0.5,0,0.87],[-0.5,0,-0.95]].map((p,i)=>[p[0]*(0.8+0.3*((i*0.7)%1)),0.05*(i-1),p[2]*(0.85+0.3*((i*0.45)%1))]), T=[0,0.72,0], B=[0.1,-0.4,-0.05], pos=[];
+  for(let i=0;i<3;i++){ const a=E[i], c=E[(i+1)%3]; pos.push(a,c,T, c,a,B); }
+  const P=new Float32Array(pos.length*3), N=new Float32Array(pos.length*3); pos.forEach((v,i)=>{ P[i*3]=v[0]; P[i*3+1]=v[1]; P[i*3+2]=v[2]; const l=Math.hypot(v[0],v[1]*1.6,v[2])||1; N[i*3]=v[0]/l; N[i*3+1]=v[1]*1.6/l; N[i*3+2]=v[2]/l; });
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(P,3)); g.setAttribute("normal",new THREE.BufferAttribute(N,3)); return g;
 }
 /* o: {C, Co (Course), R (relief), look, pool, reach, per (lumps a band), mat (the clods' material), lite, base (linear soil colours)} -> the InstancedMesh (add it to the world's root) */
 export function pebbleField(o){
@@ -38,8 +39,8 @@ export function pebbleField(o){
   m.onBeforeRender=function(renderer,scene,camera){
     const cp=camera.position, s=nearest(cp.x,cp.z), b=Math.floor(s/bl); if(b!==cur){ cur=b; work.length=0; const need=new Set(); for(let q=-(nbands>>1);q<(nbands>>1);q++) need.add(((b+q)%nbAll+nbAll)%nbAll);
       const have=new Set(); for(let i=0;i<nbands;i++) if(need.has(held[i])) have.add(held[i]); const free=[]; for(let i=0;i<nbands;i++) if(!need.has(held[i])) free.push(i);
-      need.forEach(bb=>{ if(!have.has(bb)&&free.length) work.push([free.pop(),bb]); }); }
-    let nw=0; while(work.length&&nw<5){ const w=work.pop(); fill(w[0],w[1]); nw++; }
+      need.forEach(bb=>{ if(!have.has(bb)&&free.length) work.push([free.pop(),bb]); }); work.sort((x,y)=>Math.abs(y[1]-b)-Math.abs(x[1]-b)); }   /* (the nearest band is laid first) */
+    let nw=0; while(work.length&&nw<16){ const w=work.pop(); fill(w[0],w[1]); nw++; }
     if(nw){ m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; aR.needsUpdate=true; aT.needsUpdate=true; }
   };
   m.userData.mxPebbles=n; return m;

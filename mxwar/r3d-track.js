@@ -169,10 +169,10 @@ float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+0.14+
 #endif
 float mxSl=vDir.z*8.0, mxBr=smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+vTm.x*0.07))+sin(vTm.x*0.19-mxSl*0.9)), mxTw=uTile.w*mix(0.62,1.0,mxBr);   /* (the tracks are not equally fresh everywhere: no even wood grain) */
 float mxK=smoothstep(0.36,0.62,mxLs), mxPk=(1.0-mxK)*mxTw;
-float mxCl=mxC.r*2.0; mxCl*=mix(1.0,sqrt(mxCl),0.75);
+float mxCl=mxC.r*2.0; mxCl*=mix(1.0,mxCl,0.55);
 float mxMc=sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)), mxMd=sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11));   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
 float mxLu=mix((1.0+(mxM.r*2.0-1.0)*mxTw)*(1.06-0.12*mxBr),mxCl,mxK); mxLu*=mix(sqrt(mxLu),mxLu,mxK); mxLu*=1.0+0.17*mxMd;
-float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
+float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a*mix(1.0,mxC.a,0.5),mxK);
 float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);   /* (rain: puddles lie in the hollows of the relief and of the crumbs, and mirror the sky and the lamps) */
 float mxWet=clamp(vWet+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*mxMc+uWetK.x+mxPud,0.0,1.0);
 #ifdef MX_START
@@ -219,7 +219,7 @@ function dirtMaterial(tier,tiles,look,start){
             :new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
   const k2=KEY2(); if(!night) k2.w=0;
   const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uWetK:{value:new THREE.Vector2(Math.max(0,Math.min(0.5,+(look&&(look.wet||look.rain))||0)),Math.max(0,Math.min(1,+(look&&(look.puddles||look.rain))||0)))},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look))},uKey2:{value:k2},
-    uTun:{value:new THREE.Vector4(1.0,0.95,hi?1.25:1.6,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
+    uTun:{value:new THREE.Vector4(1.1,1.2,hi?1.5:2.0,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
   const syncT=()=>{ U.uTile.value.x=1/tiles.Lm[0]; U.uTile.value.y=8/tiles.Lm[1]; U.uTile.value.z=1/tiles.Lc; }; if(tiles.cbs){ tiles.cbs.push(syncT); syncT(); }
   m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1});
   m.onBeforeCompile=sh=>{
@@ -265,7 +265,7 @@ function installMeshGround(R,G,list){
 
 /* ---------------- the track ribbon: a global grid, then chunks ---------------- */
 function trackBuild(C,look,q,tier,tiles){
-  const Co=CO(), hi=tier==="hi", S=trkOf(look), DKR=a=>{ const l=0.3*a[0]+0.59*a[1]+0.11*a[2], k=GROUND_DK; return [(a[0]*0.84+l*0.16)*k,(a[1]*0.84+l*0.16)*k,(a[2]*0.84+l*0.16)*k]; }, lite=DKR(lin(S[0])), base=DKR(lin(S[1])), dark=DKR(lin(S[2])), deep=DKR(lin(S[3])), sandc=look.trk?mixc(lin(SOIL.sand[1]),lite,0.6):C.kind==="stadium"?lin("#a08767"):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
+  const Co=CO(), hi=tier==="hi", S=trkOf(look), base0=lin(S[1]), DKR=a=>{ const l=0.3*a[0]+0.59*a[1]+0.11*a[2], k=GROUND_DK+0.16*sstep(0.10,0.30,0.3*base0[0]+0.59*base0[1]+0.11*base0[2]); return [(a[0]*0.84+l*0.16)*k,(a[1]*0.84+l*0.16)*k,(a[2]*0.84+l*0.16)*k]; }, lite=DKR(lin(S[0])), base=DKR(lin(S[1])), dark=DKR(lin(S[2])), deep=DKR(lin(S[3])), sandc=look.trk?mixc(lin(SOIL.sand[1]),lite,0.6):C.kind==="stadium"?lin("#a08767"):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
   const outdoor=C.kind!=="stadium", long=C.L>(outdoor||hi?800:1000);   /* (number 30 B: a stadium keeps a row every half metre: its lips and the feet of its jumps lie on them) */
   /* milestone 2: 61 columns on the near level (0.125 m across a 7.5 m track: a 20-28 cm rut is five to six vertices wide, not a crease); the TV's single mesh keeps 21 columns, so its ruts are
      drawn at 65% of the depth (a V that deep would read as a fold; the fine map's shading carries the rest) */
@@ -503,11 +503,11 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
     const rw=R.rows, RL=!!(C.layout&&C.layout.prof), shaped=i=>{ i=((i%R.ns)+R.ns)%R.ns; if(RL){ const a=(i-1+R.ns)%R.ns, b=(i+1)%R.ns; return Math.abs(rw.F[a]-2*rw.F[i]+rw.F[b])>0.055||rw.whoop[i]>0; } return rw.F[i]>0.004||rw.sand[i]>0.01||rw.whoop[i]>0; };   /* (brief 112: a measured course stands over its hill nearly everywhere: a row a metre only where the dirt really bends, under 3 cm off elsewhere; the wheels follow the same mesh) */
     const list=[0]; for(let i=1;i<R.ns;i++){ if(i%2===0||shaped(i)||shaped(i-1)||shaped(i+1)||shaped(i+2)) list.push(i); } list.push(R.ns);
     G.cut=!(C.kind!=="stadium"); G.S=trkOf(look).map(lin); installMeshGround(R,G,list);   /* fix11: the riders' wheels follow this mesh's own triangles (see installMeshGround) */
-    const L2=twice(list,G.crease), clods=clodList(G,C,C.kind==="stadium"?230:220), m=gridMesh(G,L2,1,0,0,0,false,mat,null,clods); info.tris=m.geometry.index.count/3; info.chunks=pieces(root,m,L2.length,Math.max(3,Math.min(8,Math.round(R.L/(C.L>1000?290:170)))),mat,L2,clods);   /* (brief 93: the same mesh in pieces along the lap: a piece out of the picture is not drawn) */
+    const L2=twice(list,G.crease), clods=clodList(G,C,C.kind==="stadium"?110:110), m=gridMesh(G,L2,1,0,0,0,false,mat,null,clods); info.tris=m.geometry.index.count/3; info.chunks=pieces(root,m,L2.length,Math.max(3,Math.min(8,Math.round(R.L/(C.L>1000?290:170)))),mat,L2,clods);   /* (brief 93: the same mesh in pieces along the lap: a piece out of the picture is not drawn) */
   }
-  /* (number 30 E) THE LUMPS: a pool of small clods and stones that follows the lens along the course (r3d-dirt-pebbles.js): one draw call, 8 triangles a lump */
+  /* (number 30 E) THE LUMPS: a pool of small clods and stones that follows the lens along the course (r3d-dirt-pebbles.js): one draw call, 6 triangles a lump */
   let pebMat=null; { const S2=trkOf(look), reach=hi?40:30; pebMat=hi&&!(q&&q.rank!=null&&q.rank<2)?new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,envMapIntensity:0.1}):new THREE.MeshLambertMaterial({color:0xffffff}); pebMat.userData.keepEnv=true; clodNight(pebMat,reach);
-    const pf=pebbleField({C,Co:G.Co,R,pool:0,reach:reach,per:hi?20:12,mat:pebMat,lite:lin(S2[0]),base:lin(S2[1])}); root.add(pf); info.pebbles=pf.count; info.tris+=pf.count*8; }
+    const pf=pebbleField({C,Co:G.Co,R,pool:0,reach:reach,per:hi?20:9,mat:pebMat,lite:lin(S2[0]),base:lin(S2[1])}); root.add(pf); info.pebbles=pf.count; info.tris+=pf.count*6; }
   root.traverse(o=>{ if(o.isMesh) o.geometry.addEventListener("dispose",()=>{ track.dispose(); if(wearT) wearT.dispose(); }); });
   info.meshMs=RT()-t2;
   R.m=1;   /* (built groomed; until the race sets the night (setNight), the ground is the worn track of milestone 2) */
