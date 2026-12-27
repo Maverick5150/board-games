@@ -14,6 +14,7 @@
 import {NJ,mixJ} from "./crashsim.js";
 import {_C as C,_body as body,turnOf,_rot as rot,_slerp as slerp,planRise,riseAt} from "./r3d-getup.js";
 import {makePlan,PUNCH} from "./r3d-brawl-plan.js";
+import {createBrawlCam} from "./r3d-brawl-cam.js";
 const PI=Math.PI, TAU=PI*2, clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, sst=(a,b,x)=>{ const t=clamp((x-a)/((b-a)||1e-9),0,1); return t*t*(3-2*t); };
 const wrap=a=>{ while(a>PI) a-=TAU; while(a<-PI) a+=TAU; return a; };
 const HIP=0.955;   /* the pelvis joint over the dirt when he stands straight */
@@ -37,7 +38,7 @@ function newMan(i){ return { i, P:{world:{gy:null},mem:null,mev:null,memT:null,G
   bike:{x:0,z:0,h:0,roll:0,y:0,m:new Float64Array(16)}, sx:0,sz:0,px0:0,pz0:0,b0x:0,b0z:0,sx0:0,sz0:0, held:-1, sec:-1, sw:0 }; }
 
 export function createBrawl(o){
-  const gyOf=o.gy, M=[newMan(0),newMan(1)], SEC=[];
+  const gyOf=o.gy, dirtOf=o.dirt||null, M=[newMan(0),newMan(1)], SEC=[];
   for(let k=0;k<3;k++) SEC.push({x:0,z:0,h:0,v:0,g:0,act:"stand",on:false,col:"s",ph:k*1.7+0.4,since:0,sx:0,sz:0,hide:true,t:0,who:-1,k:"wrap",px:0,pz:0});
   let S=null, T=0, on=false;
   M.forEach(m=>{ m.P.world.gy=gyOf; });
@@ -60,7 +61,7 @@ export function createBrawl(o){
     /* where each is led off at the end: the starter to the way out, the other the other way */
     S.eA=Math.atan2(S.uz,S.ux)+PI+0.75; S.eB=Math.atan2(S.uz,S.ux)-0.55;
     if(oo.gate){ const gx=oo.gate.x-S.ox, gz=oo.gate.z-S.oz, ang=Math.atan2(gz,gx); S.eA=ang; S.eB=ang+PI*0.78*(wrap(ang-Math.atan2(S.uz,S.ux))>0?1:-1); }
-    for(let k=0;k<2;k++){ const m=M[k]; m.x=T<0?m.px0:m.sx; m.z=T<0?m.pz0:m.sz; m.vx=m.vz=0; m.f=Math.atan2(k?-S.uz:S.uz,k?-S.ux:S.ux); m.h=m.f; m.y=gyOf(m.x,m.z)+HIP; for(const W of m.W){ W[0]=m.x; W[1]=m.y; W[2]=m.z; } }
+    for(let k=0;k<2;k++){ const m=M[k]; m.x=S.pre>0?m.px0:m.sx; m.z=S.pre>0?m.pz0:m.sz; m.vx=m.vz=0; m.f=Math.atan2(k?-S.uz:S.uz,k?-S.ux:S.ux); m.h=m.f; m.y=gyOf(m.x,m.z)+HIP; for(const W of m.W){ W[0]=m.x; W[1]=m.y; W[2]=m.z; } }
     for(const q of SEC){ q.on=false; q.hide=true; q.set=false; }
     S.plan.sec.forEach((s,j)=>{ const q=SEC[j]; if(!q) return; q.on=true; q.t=s.t; q.who=s.who; q.k=s.k; q.set=false; q.since=0; q.g=0; q.v=0; q.act="stand"; });
     T=-S.pre; }
@@ -114,7 +115,7 @@ export function createBrawl(o){
       /* the punches: his own drive him in, the other man's knock him back */
       let push=0;
       for(const b of PL.blows){ const u=T-b.t; if(u<-0.5||u>1.6) continue; if(b.who===r){ if(!b.air) push-=0.07*drive(b,u); } else if(b.land===1||b.land===2) push+=(0.22+0.20*b.pw)*knock(u); else if(b.land===3) push+=0.07*knock(u); }
-      for(const w of PL.shove){ const u=T-w.t; if(u<-0.3||u>1.8) continue; if(w.who===r) push-=0.12*sst(-0.25,0.05,u)*(1-sst(0.2,0.7,u)); else push+=0.75*sst(0.0,0.62,u)*(1-sst(0.9,1.8,u)); }
+      for(const w of PL.shove){ const u=T-w.t; if(u<-0.3||u>1.8) continue; if(w.who===r) push-=0.12*sst(-0.25,0.05,u)*(1-sst(0.2,0.7,u)); else push+=0.75*sst(0.0,0.62,u)*(1-sst(0.75,1.4,u)); }
       tx+=ux*sgS*push; tz+=uz*sgS*push;
       /* led off */
       if(T>PL.tWalk){ const e=k===manOf(0)?S.eA:S.eB, u=T-PL.tWalk, sp=1.25*sst(0,1.2,u), dist=sp*Math.max(0,u-0.6); tx+=Math.cos(e)*dist; tz+=Math.sin(e)*dist; walkDir=e; } }
@@ -126,7 +127,7 @@ export function createBrawl(o){
     const fw=T<0?0:sst(PL.tGuard-0.5,PL.tGuard+0.3,T)*(1-sst(PL.tWalk-0.6,PL.tWalk+0.6,T));   /* (in his fighting stance) */
     const held=m.held>=0&&T>=SEC[m.held].t?sst(SEC[m.held].t,SEC[m.held].t+0.5,T):0;
     /* ---- the body's turn and lean: the stance, the punches, the hits ---- */
-    let pY=0.42*st*fw, cY=0.30*st*fw, lean=0.06+0.10*fw, side=0, cLean=0.04+0.08*fw, cSide=0, crouch=0.035*fw, fwdP=0, hY=0, hP=0, hR=0, rearToe=0, rearPiv=0, leadPiv=0;
+    let pY=0.42*st*fw, cY=0.30*st*fw, lean=0.06+0.10*fw, side=0, cLean=0.04+0.08*fw, cSide=0, crouch=0.022*fw, fwdP=0, hY=0, hP=0, hR=0, rearToe=0, rearPiv=0, leadPiv=0;
     const tired=T>0?clamp((T-PL.tGuard)/16,0,1):0;
     crouch+=fw*(0.012*Math.sin(T*9.4+k*2)+0.008)*(1-0.5*tired);   /* (light on his feet: a small bounce) */
     cLean+=0.015*Math.sin(T*(2.2+1.4*tired)+k);                    /* (he breathes hard) */
@@ -195,11 +196,11 @@ export function createBrawl(o){
       cPt(0.06+swing,-0.36,hs*0.26,TG); const ex=-c*0.6, ez=-s*0.6;
       setArm(m,h,TG[0],TG[1],TG[2],ex-s*hs*0.3,-0.3,ez+c*hs*0.3,0,-1,0);
       /* the guard: fists up by the chin (the lead one a little forward), elbows in and down; lower as he tires */
-      if(gw>0){ const lw=isLead?1:0; cPt(0.21+0.10*lw,0.27-0.07*tired-0.05*lw,hs*(0.10+0.02*lw),TG); cDir(0.2,0.9,-hs*0.15,GD); cDir(-0.3,-1,hs*0.35,A3); mixArm(m,h,gw,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); }
+      if(gw>0){ const lw=isLead?1:0; cPt(0.20+0.10*lw,0.36-0.06*tired-0.03*lw,hs*(0.095+0.02*lw),TG); cDir(0.25,0.9,-hs*0.18,GD); cDir(-0.25,-1,hs*0.45,A3); mixArm(m,h,gw,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); }
       /* pointing and shouting (the right hand) */
       if(jaw>0&&h===1){ headOf(q.J,OH); const d0=Math.hypot(OH[0]-SH[h][0],OH[2]-SH[h][2])||1, rch=Math.min(0.52,d0-0.25); const dx=(OH[0]-SH[h][0])/d0, dz=(OH[2]-SH[h][2])/d0; mixArm(m,h,jaw*(1-0.3*held),SH[h][0]+dx*rch,SH[h][1]+0.05+0.04*Math.sin(T*6.1),SH[h][2]+dz*rch,-dz*hs*0.5,-1,dx*hs*0.5,dx,0.1,dz); }
       /* covering up: forearms in front of the face, fists at the temples */
-      if(cov>0){ cPt(0.20,0.30,hs*0.075,TG); cDir(0.6,-0.6,hs*0.2,A3); cDir(0.1,1,-hs*0.1,GD); mixArm(m,h,cov,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); }
+      if(cov>0){ cPt(0.18,0.40,hs*0.08,TG); cDir(0.6,-0.6,hs*0.2,A3); cDir(0.1,1,-hs*0.1,GD); mixArm(m,h,cov,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); }
     }
     /* a fistful of the other man's jersey, at his shoulder */
     for(const w of PL.hold){ if(w.who!==r) continue; const e=sst(w.t0,w.t0+0.25,T)*(1-sst(w.t1-0.2,w.t1,T)); if(e<=0) continue; const h=w.hand, hs=h?1:-1; chestPt(q.J,0.12,0.16,-hs*0.10,TG); cDir(0,-1,hs*0.4,A3); mixArm(m,h,e,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],q.J[7]-TG[0],0,q.J[9]-TG[2]); }
@@ -238,8 +239,8 @@ export function createBrawl(o){
       /* the wrist stops a fist's length short of it (the knuckles touch); a miss goes past */
       let dx=TG[0]-SH[h][0], dy=TG[1]-SH[h][1], dz=TG[2]-SH[h][2]; const dl=Math.hypot(dx,dy,dz)||1; dx/=dl; dy/=dl; dz/=dl; const back=b.land===0?-0.10:0.085; TG[0]-=dx*back; TG[1]-=dy*back; TG[2]-=dz*back;
       /* the cocked fist */
-      if(b.kind==="hook") cPt(0.10,0.17,hs*0.32,CK); else if(b.kind==="over"||b.kind==="down") cPt(-0.04,0.34,hs*0.26,CK); else if(b.kind==="upper") cPt(0.16,-0.18,hs*0.10,CK); else if(b.kind==="body") cPt(0.12,-0.10,hs*0.26,CK); else cPt(0.18,0.15,hs*0.11,CK);
-      cPt(h===lead?0.31:0.21,h===lead?0.22:0.27,hs*0.11,GD);   /* (the guard it comes back to) */
+      if(b.kind==="hook") cPt(0.08,0.26,hs*0.32,CK); else if(b.kind==="over"||b.kind==="down") cPt(-0.04,0.34,hs*0.26,CK); else if(b.kind==="upper") cPt(0.16,-0.18,hs*0.10,CK); else if(b.kind==="body") cPt(0.12,-0.10,hs*0.26,CK); else cPt(0.14,0.30,hs*0.12,CK);
+      cPt(h===lead?0.30:0.20,h===lead?0.33:0.36,hs*0.10,GD);   /* (the guard it comes back to) */
       let x,y,z; const sp=0.6*pre;
       if(u<-sp){ const g=sst(-pre,-sp,u); x=lerp(GD[0],CK[0],g); y=lerp(GD[1],CK[1],g); z=lerp(GD[2],CK[2],g); }
       else if(u<=0.05){ const g=u>=0?1:Math.pow((u+sp)/sp,1.35), a=Math.sin(PI*Math.min(1,g)); x=lerp(CK[0],TG[0],g); y=lerp(CK[1],TG[1],g); z=lerp(CK[2],TG[2],g);
@@ -358,15 +359,24 @@ export function createBrawl(o){
   function bikeStep(m,k){ const B=m.bike, u=T-S.drop[k], rl=S.rollEnd; let roll=0; if(u>0){ const a=sst(0,0.55,u); roll=rl*a+(u>0.55?0.05*Math.exp(-(u-0.55)*7)*Math.sin((u-0.55)*17):0); }
     const sl=S.place==="exit"?sst(-S.pre,-S.pre+1.1,T):sst(0,1.1,T); B.x=m.b0x+(m.sx0-m.b0x)*sl; B.z=m.b0z+(m.sz0-m.b0z)*sl; B.roll=roll; B.y=gyOf(B.x,B.z)+0.02; bikeMat(B); }
 
+  /* ---------------- a place to have it out (race3d.js fgOk asks): in a stadium 5 m inside the wall's round (room for the camera), and no dirt of a jump or a berm round it (the men would stand in it) ---------------- */
+  function spotOk(px,pz,F,kind){
+    if(F&&kind==="stadium"){ const cx=(F[0]+F[1])/2, cz=(F[2]+F[3])/2, rx=(F[1]-F[0])/2-7, rz=(F[3]-F[2])/2-7; if(rx<2||rz<2) return false; const dx=(px-cx)/rx, dz=(pz-cz)/rz; if(dx*dx*dx*dx+dz*dz*dz*dz>1) return false; }
+    if(!dirtOf) return true; const g=gyOf(px,pz); if(!(g>-1e8)) return false; if(dirtOf(px,pz)>g+0.35) return false;
+    let n=0; for(let k=0;k<4;k++){ const a=k*PI/2, y=dirtOf(px+Math.cos(a)*3.5,pz+Math.sin(a)*3.5); if(y<=g+0.45) n++; } return n>=3; }
+
   /* ---------------- the clock ---------------- */
   function frame(dt){ if(!on||!S) return; dt=Math.min(dt,0.1); if(dt>0) T+=dt; if(T>S.tEnd+1.5){ finish(); return; }
     stepSec(dt); frameMan(M[0],M[1],0,dt); frameMan(M[1],M[0],1,dt);
     for(let k=0;k<2;k++){ const m=M[k]; bikeStep(m,k); const u=S.pre>0?sst(0,1.4,T+S.pre-(k?0.3:0)):sst(0.0,1.2,T-(k?0.25:0)); if(m.J0&&u<1) mixJ(m.J0,0,m.J,0,u,m.Js); else m.Js.set(m.J); } }
   function finish(){ on=false; M[0].has=M[1].has=false; }
   function reset(){ on=false; S=null; T=0; M[0].has=M[1].has=false; }
-  return { begin:setup, frame, reset, sec, finish, v:2,
+  const api={ begin:setup, frame, reset, sec, finish, v:2, spotOk, gy:gyOf,
     get on(){ return on; }, get T(){ return T; }, set T(v){ T=v; }, get scene(){ return S; }, has:i=>on&&S&&(M[0].has&&S.a===i||M[1].has&&S.b===i), who:i=>S?(S.a===i?0:S.b===i?1:-1):-1,
     joints:i=>S?(S.a===i?M[0].Js:S.b===i?M[1].Js:null):null, bike:i=>S?(S.a===i?M[0].bike.m:S.b===i?M[1].bike.m:null):null,
     plan:()=>S?S.plan:null, role:k=>S?role(k):k, tEnd:()=>S?S.tEnd:0, men:()=>M, mid:()=>S?{x:S.ox,z:S.oz,ux:S.ux,uz:S.uz,gate:S.gate||null}:null, secs:()=>SEC,
     headOf:(k,out)=>headOf(M[k].Js,out) };
+  /* the camera of the fight (r3d-brawl-cam.js; r3d-cams.js rigFight hands it the frame) */
+  const CAM=createBrawlCam(api); api.camRig=CAM.rig; api.camState=CAM.state;
+  return api;
 }

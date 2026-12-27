@@ -39,7 +39,9 @@ export function makePlan(seed,opts){
   const own=(who,t0,k)=>{ const d=k==="slam"?1.15+0.2*r():1.05+0.25*r(); H.push({who:who,k:k,by:who,t0:t0,t1:t0+d,tr:t0+d*(k==="slam"?0.80:0.84),dir:(r()<0.5?-1:1)*(0.9+0.9*r()),sp:k==="slam"?1.2:2.4+1.6*r()}); return t0+d; };
   const yank=(who,t0)=>{ const d=1.35+0.3*r(); H.push({who:who,k:"yank",by:1-who,t0:t0,t1:t0+d,tr:t0+d*0.86,dir:(r()<0.5?-1:1)*(1.2+0.8*r()),sp:3.0+1.4*r()}); return t0+d; };
   let tH;
-  if(course===2||course===4){ key(t,0.95,0,0); const e1=yank(a0,t+0.1); key(e1,1.0,0,0); const e2=r()<0.5?yank(1-a0,e1+0.35):own(1-a0,e1+0.25,"own"); key(e2+0.1,1.45,0,turn()); tH=e2; }
+  if(course===2||course===4){ /* (a helmet is pulled at arm's length: the stagger of the last shove is over, they are 0.8 m apart) */
+    const ls=P.shove.length?P.shove[P.shove.length-1].t:-9; t=Math.max(t,ls+1.45); key(t,0.80,0,0); const e1=yank(a0,t+0.15); key(e1-0.3,0.82,0,0); key(e1,1.0,0,0);
+    let e2; if(r()<0.5){ key(e1+0.3,0.80,0,0); e2=yank(1-a0,e1+0.45); key(e2-0.3,0.82,0,0); } else e2=own(1-a0,e1+0.25,"own"); key(e2+0.1,1.45,0,turn()); tH=e2; }
   else if(course===3){ key(t,1.7,0,0); const e1=own(a0,t+0.1,"slam"), e2=own(1-a0,t+0.55+0.35*r(),"own"); tH=Math.max(e1,e2); key(tH+0.2,1.45,0,turn()); }
   else { key(t,1.75,0,0); const e1=own(a0,t+0.1,r()<0.3?"slam":"own"), e2=own(1-a0,t+0.35+0.6*r(),"own"); tH=Math.max(e1,e2); key(tH+0.2,1.45,0,turn()); }
   P.helmT=[9e9,9e9]; for(const h of H) P.helmT[h.who]=Math.min(P.helmT[h.who],h.t0+(h.k==="yank"?0.62:0.52)*(h.t1-h.t0));   /* (the moment it leaves his head) */
