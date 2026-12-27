@@ -11,7 +11,7 @@ const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
 export function setFor(look){
-  const A=MXG.CrowdAtlas, yr=look&&look.year||2000; let ls=null; try{ ls=localStorage.getItem("mx_crowd"); }catch(e){} let name=ls?ls:look&&look.crowd||(look&&(look.rain||look.wet||look.weather==="rain")&&A.sets.rain&&A.sets.rain.ok?"rain":yr<2008&&A.sets.old?"old":"modern");
+  const A=MXG.CrowdAtlas, yr=look&&look.year||2000; let ls=null; try{ ls=localStorage.getItem("mx_crowd"); }catch(e){} let name=ls?ls:look&&look.crowd||(look&&(look.rain||(look.wet||0)>=0.6||look.weather==="rain")&&A.sets.rain&&A.sets.rain.ok?"rain":yr<2008&&A.sets.old?"old":"modern");
   if(!A.sets[name]) name="modern"; A.people=A.sets[name].people; A.setName=name; return name; }
 
 /* places: [x, y, z, look, person, random, scale, light] as r3d-outdoor.js found them -> the same, loosened up */
