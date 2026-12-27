@@ -573,6 +573,8 @@
     Q + '#mxpPanel[data-kind="results"] .mxp-ph{position:relative}',
     Q + ".mxp-ph .mxp-rvl{position:absolute;top:0;right:0;left:45%;margin:0;font-size:1.17rem;line-height:1.25;text-align:right;text-wrap:balance;color:var(--text-1)}",
     Q + ".mxp-ph .mxp-rvl b{color:var(--gold-100)}",
+    Q + ".mxp-out{margin-left:.5rem;font-size:.72em;opacity:.8;white-space:nowrap}",   /* number 9: out, back at round N */
+    Q + ".mxp-out2{margin:.3rem 0 0;font-size:1.05rem;line-height:1.25;color:var(--text-1);opacity:.9}",
     Q + ".mxp-tower li.is-rival .mxp-tf::after," + Q + ".mxp-tower li.is-rival .mxp-ts::after{content:\" rival\";font-weight:800;color:#ff9d94}",
     Q + ".mxp-chip.is-rival{background:rgba(74,16,22,.9);box-shadow:inset 0 0 0 .1rem #ff8d86;color:#ffd3cf}",
     Q + ".mxp.is-full .mxp-chip.is-rival{background:rgba(74,16,22,.86);color:#ffe3e0}"
@@ -2440,7 +2442,7 @@
     /* number 9: a rider who is out for the next round (season sheet, gate list) */
     function outTagTV(id) { var I = MX.Injury, o = I && I.on(G) ? I.outOf(G, id) : null; return o ? '<span class="mxp-out">' + esc(I.outText(o)) + "</span>" : ""; }
     function outPlain() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; return L.length ? "Out: " + L.slice(0, 3).map(function (o) { return G.riders[o.id].name + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 3 ? " and " + (L.length - 3) + " more" : "") + "." : ""; }   /* (the same for the phones' one line) */
-    function outLineTV() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; if (!L.length) return ""; return '<p class="mxp-rvl mxp-out2">Out: ' + L.slice(0, 6).map(function (o) { return esc(G.riders[o.id].name) + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 6 ? " and " + (L.length - 6) + " more" : "") + ".</p>"; }
+    function outLineTV() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; if (!L.length) return ""; return '<p class="mxp-out2">Out: ' + L.slice(0, 6).map(function (o) { return esc(G.riders[o.id].name) + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 6 ? " and " + (L.length - 6) + " more" : "") + ".</p>"; }
     function resLi(id, place, extra) { var R = G.riders[id], k = kOfId(id); return '<li class="' + (k >= 0 ? "is-me" : "") + '"' + (k >= 0 ? ' style="--seat:' + hex(k) + '"' : "") + '><span class="mxp-rp">' + place + "</span>" + plateHTML(R) + '<span class="mxp-rn">' + nameHTML(R) + "</span>" + (extra && extra.indexOf("mxp-rx") >= 0 ? outTagTV(id) : "") + (extra || "") + "</li>"; }
     /* a long list: the rows that fit, then the table's riders below them (their real place kept) */
     function capRows(ids, max) {
