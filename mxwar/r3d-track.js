@@ -166,7 +166,8 @@ float mxHs(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); retu
    (straights 60 cm, turns 90 cm); in each cell two grooves on paths of their own that wander along the lap (5 - 9 m a sway), in pieces of 2 - 6 m staggered by half a piece: one fades while the other runs on beside it,
    so they braid and run into each other, never a ruled stripe. Straights: 12 - 19 cm wide; turns: 2 - 3 main ruts 20 - 30 cm with a wall thrown up on the outside of the turn (o = its side). Never thinner than 8 cm.
    Where a pixel grows to more than half a groove, the grooves melt into the darker band they are (fw = metres a pixel across): no ladder of dashes in the distance.
-   Out to 3 - 4.5 m from the line the older lines of the other riders, at six tenths: the outside of a turn was a smooth beach, no rut in sight.
+   Out to 3 - 4.5 m from the line the older lines of the other riders, at six tenths (sec): the outside of a turn was a smooth beach, no rut in sight. Not up a jump's face (steeper than 20 degrees):
+   they take it in a few lines, and ten grooves side by side up a face were corduroy.
    lx = how much the key light comes across the lane. -> (bottom 0..1, lip 0..1, the slope across in m/m, the wall's light: + toward the lamps, - away) */
 #ifdef MX_CLOD
 #define MXLAMPS 0.50
@@ -174,8 +175,8 @@ float mxHs(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); retu
 #define MXLAMPS 0.12
 #endif   /* (both walls of a groove catch some light: a stadium's lamp banks stand all round, outdoors the sky) */
 float mxN1(float x,float c){ float i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(fract(sin(i*12.9898+c*78.233)*43758.5453),fract(sin((i+1.0)*12.9898+c*78.233)*43758.5453),f); }
-vec4 mxGrooves(float s,float d,float k,float o,float lx,float fw){
-  float P=mix(0.60,0.90,k), W=mix(0.068,0.125,k), wp1=d*1.3+s*0.11+1.7, wp2=d*2.1-s*0.07+4.2, x=d/P+0.20*sin(wp1)+0.14*sin(wp2), xd=1.0+P*(0.26*cos(wp1)+0.294*cos(wp2)), c=floor(x), f=x-c, band=max(smoothstep(mix(1.9,1.4,k),mix(1.3,0.9,k),abs(d)),0.60*smoothstep(mix(4.6,3.8,k),mix(3.6,2.8,k),abs(d))), aa=1.0-smoothstep(0.30*W,0.85*W,fw);   /* (the lanes across are warped, so the grooves are 0.7 - 2 times P apart and draw together and apart over 50 - 90 m: no comb, no vinyl record in a turn; xd = how much the warp squeezes, to keep their width in metres) */
+vec4 mxGrooves(float s,float d,float k,float o,float lx,float fw,float sec){
+  float P=mix(0.60,0.90,k), W=mix(0.068,0.125,k), wp1=d*1.3+s*0.11+1.7, wp2=d*2.1-s*0.07+4.2, x=d/P+0.20*sin(wp1)+0.14*sin(wp2), xd=1.0+P*(0.26*cos(wp1)+0.294*cos(wp2)), c=floor(x), f=x-c, band=max(smoothstep(mix(1.9,1.4,k),mix(1.3,0.9,k),abs(d)),sec*smoothstep(mix(4.6,3.8,k),mix(3.6,2.8,k),abs(d))), aa=1.0-smoothstep(0.30*W,0.85*W,fw);   /* (the lanes across are warped, so the grooves are 0.7 - 2 times P apart and draw together and apart over 50 - 90 m: no comb, no vinyl record in a turn; xd = how much the warp squeezes, to keep their width in metres) */
   vec4 r=vec4(0.0);
   for(int l=0;l<2;l++){ float fl=float(l), cc=c*1.731+fl*9.17+2.3, h1=fract(sin(cc*12.9898+3.1)*43758.5453), L=2.0+4.0*h1, q=s/L+h1*3.7+fl*0.5, j=floor(q), u=q-j;
     float h3=fract(sin(j*37.719+cc*11.31)*24634.63), w=W*(0.82+0.36*mxN1(s*0.31,cc+5.0)), room=max(0.0,0.5-1.95*w*xd/P), m=0.5+room*(mxN1(s/(5.0+4.0*h1)+h1*7.0,cc)*2.0-1.0);
@@ -252,7 +253,7 @@ float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+0.14+
 #ifdef MX_CLOD
 mxLs-=0.35*mxSt*(1.0-0.6*smoothstep(0.35,0.0,vMy.y-vMx.z*0.05));   /* (a stadium's walls, the berms' backs and the lanes' sides, are cut by the dozer: packed patches between the clods) */
 #endif
-float mxDl=vDir.z*8.0; vec2 mxAc=vec2(-vDir.y,vDir.x)/max(length(vDir.xy),1e-3); vec4 mxRg=mxGrooves(vTm.x,mxDl,smoothstep(0.15,0.5,abs(vMy.z)),vMy.z>0.0?-1.0:1.0,dot(mxAc,uLh.xy)*uLh.z,fwidth(mxDl))*(0.75+0.25*min(uNight.x,1.0))*(1.0-smoothstep(0.10,0.28,abs(vMy.w)*0.5));   /* (where the racing line swings across faster than 1 m in 4 - 10, the grooves that follow it would fold into chevrons: they fade there) */   /* (the ruts: from practice they are there at the first gate, deeper as the night goes on) */
+float mxDl=vDir.z*8.0; vec2 mxAc=vec2(-vDir.y,vDir.x)/max(length(vDir.xy),1e-3); vec4 mxRg=mxGrooves(vTm.x,mxDl,smoothstep(0.15,0.5,abs(vMy.z)),vMy.z>0.0?-1.0:1.0,dot(mxAc,uLh.xy)*uLh.z,fwidth(mxDl),0.60*smoothstep(0.82,0.94,vMy.x))*(0.75+0.25*min(uNight.x,1.0))*(1.0-smoothstep(0.10,0.28,abs(vMy.w)*0.5));   /* (where the racing line swings across faster than 1 m in 4 - 10, the grooves that follow it would fold into chevrons: they fade there) */   /* (the ruts: from practice they are there at the first gate, deeper as the night goes on) */
 mxLs+=0.50*mxRg.y-0.5*mxRg.x;   /* (a groove's bottom is packed, its lips and walls loose) */   /* (the line goes over to loose dirt by the crumbs' own height and tone: a ragged edge, never a clean stripe) */   /* (number 30 E: the loose tile's own height (its cavity) lifts the clods out of the packed line) */
 #endif
 #ifdef MX_RUT
@@ -472,6 +473,7 @@ function trackBuild(C,look,q,tier,tiles){
       TF[k]=inner?R.at(R.traf,ss,latc)/255:0; PW[k]=inner?R.wearAt(ss,lat):0;
     }
   }
+  { const hr=Math.max(1,Math.round(5/R.ds)), T=new Float32Array(ns); for(let p=0;p<2;p++){ let a=0; for(let j=-hr;j<=hr;j++) a+=LN[((j%ns)+ns)%ns]; for(let i=0;i<ns;i++){ T[i]=a/(2*hr+1); a+=LN[(i+hr+1)%ns]-LN[((i-hr)%ns+ns)%ns]; } LN.set(T); } LN[ns]=LN[0]; }   /* (the ruts, the tyre marks and the packing follow the racing line smoothed over 10 m, twice: where the line turned about a point at an apex its grooves had sharp corners, a raked garden) */
   /* (number 30 E) the long shadows of the jumps, whoops and berms, baked into the ground's colour where there are no shadow maps (the TV): a cool, darker dirt behind every obstacle, away from the sun */
   if(!hi){ const sd=look.sunDir||[-78,50,36], hl=Math.hypot(sd[0],sd[2])||1, SO=shadowRows(PY,UVl,DX,DZ,ns,nc,nl,R.ds,R.rows.hw,[sd[0]/hl,sd[2]/hl,sd[1]/hl]);
     for(let k=0;k<SO.length;k++){ const o=SO[k]; if(o<=0.01) continue; const m=1-0.5*o; for(const A of [CR,CR0]){ A[k*3]*=m*0.95; A[k*3+1]*=m*0.98; A[k*3+2]*=m*1.06; } } }
