@@ -39,7 +39,7 @@ function isTV(){
 }
 function budgetAll(){ return D.opt.memBytes||(isTV()?8*1048576:16*1048576); }
 function budget(){ return sliced()?budgetAll()*0.5:budgetAll(); }   /* the decoded sound; the other half holds the packs as they came (MP3) when clips are decoded one by one */
-function W(w){ return w==="b"||w==="A"?"A":"C"; }
+function W(w){ if(typeof w==="string"&&/^V\d+$/.test(w)) return w; return w==="b"||w==="A"?"A":"C"; }   /* (number 15: a rider's own voice, "V3|the sentence", is a clip of its own role) */
 function hash(s){ var h=5381; s=String(s); for(var i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return Math.abs(h); }
 function clips(){ return D.idx&&D.idx.clips||{}; }
 
