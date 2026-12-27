@@ -230,7 +230,7 @@
   .mtk{display:inline-block;vertical-align:middle;}.mtk svg{display:block;width:3.4vh;height:3.4vh;}
   /* Trouble and Sorry! boards: the single-device Luxe boards (trouble/index.html, sorry/index.html) */
   #tboard .tb-lbl{font:800 16px/1 var(--font-ui);letter-spacing:.11em;pointer-events:none;}
-  #tboard .tb-nm{font:800 10.5px/1 var(--font-ui);letter-spacing:.05em;paint-order:stroke;stroke:#05060d;stroke-width:2.6px;stroke-linejoin:round;pointer-events:none;}
+  #tboard .tb-nm{font:800 16px/1 var(--font-ui);letter-spacing:.05em;paint-order:stroke;stroke:#05060d;stroke-width:2.6px;stroke-linejoin:round;pointer-events:none;}
   #tboard .tb-pn{font:800 14px/1 var(--font-ui);fill:#0b0a12;pointer-events:none;}
   #tboard .tb-pop{font:800 26px/1 var(--font-ui);letter-spacing:.14em;fill:#f1e8d4;opacity:.92;pointer-events:none;}
   #sboard .sr-lbl{font:800 15px/1 var(--font-ui);letter-spacing:.1em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
@@ -394,7 +394,8 @@ function hintBar(text,legend){ return '<div class="bg-hintbar" data-stage-text><
 /* a game is on: the top bar shows its name and room, and the status line takes the bar's middle */
 /* the rules in play, in one short line for the top bar and the Menu ("Hasbro 2022 · custom rules", "Standard rules"): the title of the summary frozen when the game started (RULES IN PLAY below). Trouble's words are unchanged */
 function rulesLine(){ try{ return rulesNow&&rulesNow.title?String(rulesNow.title):""; }catch(e){ return ""; } }
-function enterGame(){ screenState="game"; setBack("Quit",true); setMode("game"); var rl=rulesLine(); setBar(gameTitle(chosenGame)+" · Room "+room+(rl?" · "+rl:""),""); }
+function enterGame(){ screenState="game"; setBack("Quit",true); setMode("game"); var rl=rulesLine(); if(rl&&(gameTitle(chosenGame)+room+rl).length>24) rl="";   /* the bar holds about 34 letters: the rules line is in the Menu (Rules in play) */
+  setBar(gameTitle(chosenGame)+" · Room "+room+(rl?" · "+rl:""),""); }
 var SEATC={ /* the Luxe seat colours (ui/theme.css --seat-N, -hi, -lo, -tint), as the single-device Trouble and Sorry! boards draw them */
   red:{m:"#ff5d73",hi:"#ffa1ae",lo:"#802f3a",tint:"#44273d"}, blue:{m:"#5f95ff",hi:"#a2c2ff",lo:"#304b80",tint:"#243259"},
   green:{m:"#3fd391",hi:"#90e5bf",lo:"#206a49",tint:"#1d3e43"}, yellow:{m:"#ffcb4f",hi:"#ffe199",lo:"#806628",tint:"#443d36"}};
