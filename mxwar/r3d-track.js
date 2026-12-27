@@ -21,7 +21,7 @@ const MARKS_M=[PACKED_M,PACKED_M], CRUMB_M=LOOSE_M;   /* (the tiles are built at
 import {createBlocks,shoulderOf} from "./r3d-props.js";
 import {clodTile,clodTileSteps,CLOD_L,POOLL,POOLK,POOL_GLSL} from "./r3d-floor.js";
 import {createRuts} from "./r3d-ruts.js";
-import {groundU,groundRef,sunTurn,ROUGH_SOIL,LUMP_DK} from "./r3d-dirt-light.js";
+import {groundU,groundRef,sunTurn,ROUGH_SOIL,LUMP_DK,soilRich} from "./r3d-dirt-light.js";
 /* (number 20, brief 81: ruts that remember where every bike went; the TV tier's single mesh; race3d.js sets the switch before a world is built, the world key carries it) */
 const RUTS={want:true,gl:null};
 export function setRutsWanted(b){ RUTS.want=!!b; }
@@ -144,7 +144,8 @@ const GL_VS_NORMAL="{ vec3 mxN0=objectNormal/max(objectNormal.y,0.05), mxN1=aNw/
    Taken out again: on a tabletop 2 m high the same height times the bend of its shoulders combed the clods into feathers and the rungs of a ladder; the clods of 2 - 10 cm drawn out by 1 / cos of a berm's wall are not seen) */
 const GL_VS_BODY="transformed.y+=uNight.x*aRut*0.5;\n#ifdef MX_RUT\ntransformed.y+=aMem*0.5;\n#endif\nvWet=clamp(mix(aCol0.a,aWet,min(uNight.y,1.0)),0.0,1.0); vTraf=aTraf; vTm=uv; vDir=aDir; { vec4 mxWp=modelMatrix*vec4(transformed,1.0); vec3 mxNo=normalize(objectNormal); vWxz=mxWp.xz; vMy=vec4(mxNo.y,mxWp.y,aKs.x,aKs.y);\n\n#ifdef MX_STAD\n vPool=mix(1.0,mxPoolAt(mxWp.xz)*uPoolK.x,uPoolL.w);   /* (the pools of lamp light, the same as the floor's: r3d-floor.js) */\n#endif\n }\nvMx=vec3(sin(vWxz.x*0.071+1.9*sin(vWxz.y*0.043+0.6))*sin(vWxz.y*0.059+1.4*sin(vWxz.x*0.037+2.1)),sin(vWxz.x*0.23+vWxz.y*0.17+2.0*sin(vWxz.y*0.13))*sin(vWxz.x*0.19-vWxz.y*0.21+1.3*sin(vWxz.x*0.11)),sin(vWxz.x*1.7+2.1*sin(vWxz.y*0.71+1.3))*sin(vWxz.y*1.45+1.7*sin(vWxz.x*0.63+0.4))+0.5*sin(vWxz.x*0.93-vWxz.y*1.21+2.0));   /* (the third: damp and dry patches as big as a car, 2 - 6 m, per vertex too) (speed: the 25-90 m damp and dry patches are slower than the vertices, so they are made per vertex, not per pixel) */\n";
 const GL_VS_COLOR="#ifdef USE_COLOR\nvColor=mix(aCol0.rgb*aCol0.rgb,vColor,min(uNight.y,1.0));\n#endif\n";
-const GL_FS_PARS=`#ifdef MX_STAD
+const GL_FS_PARS=`#define MXIBL 0.30
+#ifdef MX_STAD
 varying float vPool;
 #else
 uniform vec2 uSd; uniform vec2 uGk;   /* (outdoors: where the sun stands, flat; the ground's gain and how hard the light on its lumps is: r3d-dirt-light.js) */
@@ -415,6 +416,7 @@ function dirtMaterial(tier,tiles,look,start){
       .replace("#include <color_fragment>","#include <color_fragment>\n"+GL_COLOR).replace("#include <normal_fragment_maps>",GL_NORMAL)
       .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n#ifdef MX_STAD\nreflectedLight.indirectDiffuse+=uFill*BRDF_Lambert(material.diffuseColor);\n#endif")
       .replace("#include <aomap_fragment>",hi?GL_AO_HI:GL_AO_LO);
+    if(hi) f=f.replace("#include <lights_fragment_maps>","#include <lights_fragment_maps>\n#ifndef MX_STAD\niblIrradiance*=MXIBL;\n#endif");   /* (part 8: outdoors the sky's light is the hemisphere's; the sky map gave it a second time, blue: the ground at "high" came out pale and grey) */
     if(hi) f=f.replace("#include <roughnessmap_fragment>",GL_ROUGH);
     sh.fragmentShader=wxFs(f,look);
   };
@@ -451,7 +453,7 @@ function installMeshGround(R,G,list){
 
 /* ---------------- the track ribbon: a global grid, then chunks ---------------- */
 function trackBuild(C,look,q,tier,tiles){
-  const Co=CO(), hi=tier==="hi", S=trkOf(look), DKR=a=>{ const l=0.3*a[0]+0.59*a[1]+0.11*a[2], k=GROUND_DK; return [(a[0]*0.84+l*0.16)*k,(a[1]*0.84+l*0.16)*k,(a[2]*0.84+l*0.16)*k]; }, lite=DKR(lin(S[0])), base=DKR(lin(S[1])), dark=DKR(lin(S[2])), deep=DKR(lin(S[3])), sandc=look.trk?(sb=>{ const lu=a=>0.3*a[0]+0.59*a[1]+0.11*a[2], k=1.12*lu(lite)/lu(sb); return mixc([sb[0]*k,sb[1]*k,sb[2]*k],lite,0.6); })(lin(SOIL.sand[1])):C.kind==="stadium"?(sb=>{ const lu=a=>0.3*a[0]+0.59*a[1]+0.11*a[2], k=Math.min(1,1.04*lu(base)/lu(sb)); return [sb[0]*k,sb[1]*k,sb[2]*k]; })(lin("#5e4a36")):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (difference 1 b: a stadium's sand is the hue of #5e4a36 at the lane's own brightness, 4 % over it: with its looser crumbs it comes out at most 12 % brighter than the lane beside it, not twice. Brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
+  const Co=CO(), hi=tier==="hi", S=trkOf(look), DKR=look.trk?(a,dry)=>soilRich(a,dry,GROUND_DK):a=>{ const l=0.3*a[0]+0.59*a[1]+0.11*a[2], k=GROUND_DK; return [(a[0]*0.84+l*0.16)*k,(a[1]*0.84+l*0.16)*k,(a[2]*0.84+l*0.16)*k]; }, lite=DKR(lin(S[0]),1), base=DKR(lin(S[1])), dark=DKR(lin(S[2])), deep=DKR(lin(S[3])), sandc=look.trk?(sb=>{ const lu=a=>0.3*a[0]+0.59*a[1]+0.11*a[2], k=1.12*lu(lite)/lu(sb); return mixc([sb[0]*k,sb[1]*k,sb[2]*k],lite,0.6); })(lin(SOIL.sand[1])):C.kind==="stadium"?(sb=>{ const lu=a=>0.3*a[0]+0.59*a[1]+0.11*a[2], k=Math.min(1,1.04*lu(base)/lu(sb)); return [sb[0]*k,sb[1]*k,sb[2]*k]; })(lin("#5e4a36")):lin(SOIL.sand[1]), grassEdge=edgeOf(look), shade=look.light||null;   /* (difference 1 b: a stadium's sand is the hue of #5e4a36 at the lane's own brightness, 4 % over it: with its looser crumbs it comes out at most 12 % brighter than the lane beside it, not twice. Brief 112: a national has its venue's own dirt, r3d-outdoor.js dress(); shade = the light its trees let through) */
   if(look.trk) groundRef(look,base);   /* (the light of the place is worked out against this: r3d-dirt-light.js) */
   const outdoor=C.kind!=="stadium", long=C.L>(outdoor||hi?800:1000);   /* (number 30 B: a stadium keeps a row every half metre: its lips and the feet of its jumps lie on them) */
   /* milestone 2: 61 columns on the near level (0.125 m across a 7.5 m track: a 20-28 cm rut is five to six vertices wide, not a crease); the TV's single mesh keeps 21 columns, so its ruts are
@@ -736,8 +738,8 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
     if(G.PM) rutsApi=rutsWire(R,G,L2,m,mat,info,look);
   }
   /* (number 30 E) THE LUMPS: a pool of small clods and stones that follows the lens along the course (r3d-dirt-pebbles.js): one draw call, 8 triangles a lump */
-  let pebMat=null; { const S2=trkOf(look), reach=hi?40:30, pk=c=>look.trk?c.map(x=>x*LUMP_DK):c;   /* (outdoors as dark as the ground they lie on: they were white chips) */ pebMat=hi&&!(q&&q.rank!=null&&q.rank<2)?new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,envMapIntensity:0.1}):new THREE.MeshLambertMaterial({color:0xffffff}); pebMat.userData.keepEnv=true; clodNight(pebMat,reach,look);
-    const pf=pebbleField({C,Co:G.Co,R,pool:0,reach:reach,per:hi?20:12,mat:pebMat,lite:pk(lin(S2[0])),base:pk(lin(S2[1]))}); root.add(pf); info.pebbles=pf.count; info.tris+=pf.count*12; }
+  let pebMat=null; { const S2=trkOf(look), reach=hi?40:30, pk=(c,d)=>look.trk?soilRich(c,d,LUMP_DK):c;   /* (outdoors as dark as the ground they lie on: they were white chips) */ pebMat=hi&&!(q&&q.rank!=null&&q.rank<2)?new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,envMapIntensity:0.1}):new THREE.MeshLambertMaterial({color:0xffffff}); pebMat.userData.keepEnv=true; clodNight(pebMat,reach,look);
+    const pf=pebbleField({C,Co:G.Co,R,pool:0,reach:reach,per:hi?20:12,mat:pebMat,lite:pk(lin(S2[0]),1),base:pk(lin(S2[1]))}); root.add(pf); info.pebbles=pf.count; info.tris+=pf.count*12; }
   root.traverse(o=>{ if(o.isMesh) o.geometry.addEventListener("dispose",()=>{ track.dispose(); if(wearT) wearT.dispose(); }); });
   info.meshMs=RT()-t2;
   R.m=1;   /* (built groomed; until the race sets the night (setNight), the ground is the worn track of milestone 2) */
@@ -746,7 +748,7 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
 
 /* ---------------- the start path (a flatter strip: the same material, neutral track texture) ---------------- */
 function startMesh(C,look,q,mat){
-  const Co=CO(), S=trkOf(look), base=lin(S[1]), dark=lin(S[2]), outdoor=C.kind!=="stadium", grassEdge=edgeOf(look), shade=look.light||null;
+  const Co=CO(), S=trkOf(look), RC=c=>look.trk?soilRich(c,0,1):c, base=RC(lin(S[1])), dark=RC(lin(S[2])), outdoor=C.kind!=="stadium", grassEdge=edgeOf(look), shade=look.light||null;   /* (part 8: the start field is the track's own rich brown) */
   if(!(C.S&&C.S.n)) return null;
   const P2=[], C2=[], U2=[], W2=[], I2=[], S2=C.S, fr2=[-1.5,-1,-0.75,-0.5,-0.25,0,0.25,0.5,0.75,1,1.5], nl2=fr2.length, st2=Math.max(1,Math.round((q.lo?2:1)*C.ds/S2.ds));
   let rows=0;
