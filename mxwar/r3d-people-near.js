@@ -27,14 +27,14 @@ export function assignNear(P,D,n,pl,set){
   return out; }
 
 const VS=`uniform vec2 uSd; uniform vec4 uSpot[6]; uniform vec4 uLead; uniform float uT; uniform float uMir; uniform float uFlash; uniform float uNr; uniform vec2 uRes; uniform vec2 uAt; uniform float uKind[10]; uniform vec2 uPh[40];
-attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aN; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec2 vH;
+attribute vec4 aP; attribute vec4 aD; attribute vec2 aN; varying float vL; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec2 vQ; varying vec4 vFl; varying vec2 vH;
 #include <common>
 #include <fog_pars_vertex>
 void main(){
   vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d;
   float r=aD.y, r1=fract(r*7.31), r2=fract(r*5.37+0.17), r3=fract(r*13.7+0.41), r4=fract(r*29.3+0.07), r5=fract(r*3.9+0.6);
   float rN=uNr*(0.86+0.28*fract(r*17.7)), dmin=max(3.2,projectionMatrix[1][1]*uRes.y*0.00269);
-  float k=aV*aD.z*step(dmin,d)*step(d,rN)*step(-0.5,aN.x);
+  float k=aD.z*step(dmin,d)*step(d,rN)*step(-0.5,aN.x);
   if(k<0.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); vUv=vec2(0.0); vL=0.0; vT=vec3(0.0); vCut=0.5; vQ=vec2(0.0); vFl=vec4(0.0); vH=vec2(0.0); vec4 mvPosition=viewMatrix*vec4(aP.xyz,1.0); 
     #include <fog_vertex>
     return; }
@@ -81,7 +81,7 @@ void main(){
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
   vec3 c=min(t.rgb/max(t.a,0.02),vec3(1.0)); c=c*(c*(c*0.305306011+0.682171111)+0.012522878);
   if(abs(vH.x)>0.01){ float mx=max(c.r,max(c.g,c.b)), mn=min(c.r,min(c.g,c.b)); float sk=smoothstep(0.03,0.12,(c.g-c.b)/max(mx,0.02))*step(c.g,c.r)*(1.0-smoothstep(0.55,0.85,(mx-mn)/max(mx,0.02)));
-    const vec3 kk=vec3(0.57735); float ca=cos(vH.x), sa=sin(vH.x); vec3 rc=c*ca+cross(kk,c)*sa+kk*dot(kk,c)*(1.0-ca); c=mix(rc,c,sk); }
+    const vec3 kk=vec3(0.57735); float ca=cos(vH.x), sa=sin(vH.x); vec3 rc=c*ca+cross(kk,c)*sa+kk*dot(kk,c)*(1.0-ca); rc=mix(vec3(dot(rc,vec3(0.3,0.59,0.11))),rc,0.72)*0.9; c=mix(rc,c,sk); }
   float lm=dot(c,vec3(0.3,0.59,0.11)); c=mix(vec3(lm),c,uK.x)*mix(uSh,uSn,smoothstep(0.12,0.88,vL+(sqrt(lm)-uK.z)*uK.y));
   c*=vT*uGain; float k=clamp(fl,0.0,1.0); c=mix(c,vec3(5.0,4.6,3.6),k); a=max(a,k);
   gl_FragColor=vec4(c,a);
@@ -93,17 +93,23 @@ const CARDM={fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.
 const MSC=new WeakMap(), V2=new THREE.Vector2();
 function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const a=r.getContext().getContextAttributes(); v=a&&a.antialias&&r.getContext().getParameter(0x80A9)>1?1:0; }catch(e){} MSC.set(r,v); } return v; }
 
-/* far: the far mesh (its uniforms are shared); attrs: its instanced attributes; returns the near mesh (a child of the far one) or null */
+/* far: the far mesh (its uniforms are shared); attrs: its instanced attributes; returns the near mesh (a child of the far one) or null.
+   Every picture the people within 21 m of the lens are packed into small buffers of its own (nothing allocated), so that the near mesh costs a few hundred triangles, not two for each of the thousands along the track. */
 export function nearMesh(far,attrs,n,pl,setName){
   const set=NEAR_SETS[setName]; if(!set||!n) return null;
-  const P=attrs.aP.array, D=attrs.aD.array, an=assignNear(P,D,n,pl,set);
-  const aN=new THREE.InstancedBufferAttribute(an,2);
+  const P=attrs.aP.array, D=attrs.aD.array, V=attrs.aV.array, an=assignNear(P,D,n,pl,set);
+  const aN=new THREE.InstancedBufferAttribute(an,2); far.geometry.setAttribute("aN",aN);
+  const CAP=Math.min(n,1600), pP=new Float32Array(CAP*4), pD=new Float32Array(CAP*4), pN=new Float32Array(CAP*2);
+  const bP=new THREE.InstancedBufferAttribute(pP,4), bD=new THREE.InstancedBufferAttribute(pD,4), bN=new THREE.InstancedBufferAttribute(pN,2); [bP,bD,bN].forEach(b=>b.setUsage(THREE.DynamicDrawUsage));
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,0,0.5,0,0,0.5,1,0,-0.5,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
-  g.setAttribute("aP",attrs.aP); g.setAttribute("aD",attrs.aD); g.setAttribute("aV",attrs.aV); g.setAttribute("aN",aN); g.instanceCount=n;
-  far.geometry.setAttribute("aN",aN);
+  g.setAttribute("aP",bP); g.setAttribute("aD",bD); g.setAttribute("aN",bN); g.instanceCount=0; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);
   const FU=far.material.uniforms, ph=[]; for(let c=0;c<40;c++){ const m=set.marks[c]; ph.push(new THREE.Vector2(m?m[0]:0.5,m?m[1]:0.8)); }
   const U=Object.assign({},FU,{map:{value:photo(set.src)},uNr:{value:18},uRes:{value:new THREE.Vector2(960,540)},uAt:{value:new THREE.Vector2(8,5)},uKind:{value:set.kind.slice()},uPh:{value:ph}});
   far.material.uniforms.uNr=U.uNr;
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people-near"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1;
-  me.onBeforeRender=r=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; const t=r.getRenderTarget(); if(t) V2.set(t.height*0+t.width,t.height); else r.getDrawingBufferSize(V2); U.uRes.value.y=V2.y; };
+  const up=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; };
+  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uRes.value.y=V2.y;
+    const cp=cam.position, cx=cp.x, cz=cp.z, R2=21*21; let c=0;
+    for(let i=0;i<n&&c<CAP;i++){ const o=i*4, x=P[o]-cx, z=P[o+2]-cz; if(x*x+z*z>R2||V[i]<1||an[i*2]<0) continue; const q=c*4; pP[q]=P[o]; pP[q+1]=P[o+1]; pP[q+2]=P[o+2]; pP[q+3]=P[o+3]; pD[q]=D[o]; pD[q+1]=D[o+1]; pD[q+2]=D[o+2]; pD[q+3]=D[o+3]; pN[c*2]=an[i*2]; pN[c*2+1]=an[i*2+1]; c++; }
+    g.instanceCount=c; if(c){ up(bP,c); up(bD,c); up(bN,c); } };
   return me; }
