@@ -454,7 +454,9 @@ export function createQuality(env){
   /* the names of the tiers; indexOf also knows the old names and "auto" (the capture harness checks DEMO.quality(name) against this list) */
   Q.names=function(){ const a=tierNames(); Object.defineProperty(a,"indexOf",{value:function(x){ const id=resolveTier(x)||(String(x).toLowerCase()==="auto"?this[0]:x); return Array.prototype.indexOf.call(this,id); }}); return a; };
   /* number 33: THE PHONE DRAWS FOR THE TV (or plays alone on a phone / laptop): Q.phoneDraw(true, {fps:30, w:1920}) puts the ladder on the phone's cuts (r3d-quality.js PCUTS) at the frame rate to hold and a picture of w wide at the most */
-  Q.phoneDraw=function(on,o){ o=o||{}; on=!!on; const ch=on!==phoneOn||(o.fps&&o.fps!==phoneFps)||(o.w&&o.w!==phoneW); phoneOn=on; if(o.fps) phoneFps=o.fps; if(o.w) phoneW=o.w; if(ch){ setRung(); if(lastW) Q.resize(lastW,lastH,env.W(),env.H(),LOcur); applyRung("phone",false); } return phoneOn; };
+  Q.phoneDraw=function(on,o){ o=o||{}; on=!!on; const ch=on!==phoneOn||(o.fps&&o.fps!==phoneFps)||(o.w&&o.w!==phoneW); phoneOn=on; if(o.fps) phoneFps=o.fps; if(o.w) phoneW=o.w; if(ch){ setRung(); if(o.k>=0&&on) ladder.k=Math.min(ladder.n-1,o.k|0); if(lastW) Q.resize(lastW,lastH,env.W(),env.H(),LOcur); applyRung("phone",false); } return phoneOn; };
+  /* a move the link asked for (the encoder, the line or the TV's decoder is the limit): d rungs cheaper (+) or dearer (-), at the next camera cut where it can wait */
+  Q.nudge=function(d,why){ const k=Math.max(0,Math.min(ladder.n-1,ladder.k+(d|0))); if(k===ladder.k) return false; ladder.k=k; applyRung(why||"nudge",true); if(ladder.restart) ladder.restart(); return true; };
   Object.defineProperty(Q,"phone",{get:()=>phoneOn});
   Q.resolve=resolveTier; Q.TIERS=TIERS;
   Q.label=name=>{ const id=resolveTier(name); return id?TIERS[id].label:null; };

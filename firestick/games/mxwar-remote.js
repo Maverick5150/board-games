@@ -16,6 +16,48 @@
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function warn(t, e) { try { console.warn("mxwar phone picture: " + t, e || ""); } catch (x) { } }
 
+  /* ---------------- THE LINK (number 33): how sharp a picture the phone sends, and how it learns what the line, the TV and the phone really carry. Plain functions: nothing here touches the page ---------------- */
+  /* bits a second for a picture w x h at fps: the dirt is the hardest thing to film (a thousand crumbs that all move a little), so a generous 0.17 bit a pixel for VP8 at 720p, 0.14 at 1080p; the hardware H.264 of a phone
+     keeps its rate worse and gets a tenth less; never under 3 and never over 12 Mbit/s (a home Wi-Fi carries that to a Fire Stick; the stick's decoder has 15 as its limit) */
+  function wantBits(w, h, fps, codec) { var px = w * h * (fps || 30), bpp = h > 800 ? 0.14 : 0.17; if (codec === "h264") bpp *= 0.9; return Math.round(Math.max(3e6, Math.min(12e6, px * bpp))); }
+  /* the answer's codecs, in the order the TV wants: caps = what the TV's own measure (MediaCapabilities) said {h264: hardware and smooth at 720p, hd: 1080p smooth}; mime lists of the receiver (name + fmtp line) -> the list's indexes in order */
+  function codecOrder(list, caps) {
+    var v = [], h = [], x = [], i, m, f; caps = caps || {};
+    for (i = 0; i < list.length; i++) { m = String(list[i].mimeType || "").toLowerCase(); f = String(list[i].sdpFmtpLine || "").toLowerCase();
+      if (m === "video/vp8") v.push(i); else if (m === "video/h264" && /profile-level-id=42e01f/.test(f) && /packetization-mode=1/.test(f)) h.push(i); else if (/\/(rtx|red|ulpfec)$/.test(m)) x.push(i); }
+    return (caps.h264 ? h.concat(v) : v).concat(x);
+  }
+  /* the phone's offer: H.264 first only on a phone (its encoder is the chip's own); the TV decides with the list it keeps */
+  function offerOrder(list, mobile) {
+    var v = [], h = [], x = [], i, m, f;
+    for (i = 0; i < list.length; i++) { m = String(list[i].mimeType || "").toLowerCase(); f = String(list[i].sdpFmtpLine || "").toLowerCase();
+      if (m === "video/vp8") v.push(i); else if (m === "video/h264" && /profile-level-id=42e01f/.test(f) && /packetization-mode=1/.test(f)) h.push(i); else if (/\/(rtx|red|ulpfec)$/.test(m)) x.push(i); }
+    return (mobile ? h.concat(v) : v).concat(x);
+  }
+  /* "x-google-start-bitrate" and "-min-bitrate" on the first video codec of the answer: the sending starts sharp instead of feeling its way up from 300 kbit/s, and does not fall under what the dirt needs */
+  function sharpen(sdp, startK, minK) {
+    var L = String(sdp).split("\r\n"), i, vi = -1, pt = null, at = -1, fm = -1, add = "x-google-start-bitrate=" + startK + ";x-google-min-bitrate=" + minK;
+    for (i = 0; i < L.length; i++) if (/^m=video /.test(L[i])) { vi = i; pt = (L[i].split(" ")[3] || ""); break; }
+    if (vi < 0 || !pt) return String(sdp);
+    for (i = vi + 1; i < L.length && !/^m=/.test(L[i]); i++) { if (L[i].indexOf("a=rtpmap:" + pt + " ") === 0) at = i; if (L[i].indexOf("a=fmtp:" + pt + " ") === 0) fm = i; }
+    if (at < 0) return String(sdp); if (fm >= 0) L[fm] += ";" + add; else L.splice(at + 1, 0, "a=fmtp:" + pt + " " + add);
+    return L.join("\r\n");
+  }
+  /* the first second-by-second reading of the link -> what to do: {bps: new rate | 0, down: 1 = one step cheaper (the ladder), up: 1 = the rate may climb, why}. Hysteresis: nothing twice within 8 s; a step down needs four bad seconds in a row;
+     the rate climbs 12 % after 20 good seconds. s = {fps, lim ("cpu" | "bandwidth" | "none"), loss (0..1), w, h, tvFps, tvDec (ms a picture takes to decode on the TV), bps (now), want (the rate this picture size and codec asks for), t (ms)} */
+  function linkStep(st, s) {
+    var o = { bps: 0, down: 0, why: "" }, bad, bw = s.lim === "bandwidth" || s.loss > 0.04;
+    bad = s.lim === "cpu" || (s.tvFps > 0 && s.tvFps < 26) || s.tvDec > 40 || (s.fps > 0 && s.fps < 26);
+    st.bad = bad ? (st.bad | 0) + 1 : 0; st.bw = bw ? (st.bw | 0) + 1 : 0; st.good = (!bad && !bw && s.fps >= 28 && s.loss < 0.01) ? (st.good | 0) + 1 : 0;
+    if (s.t - (st.t | 0) < 8000) return o;
+    var big = s.w > 1300;   /* only a picture bigger than 720p gets smaller for the line, the encoder or the TV's decoder: the pieces cost the phone's drawing, not the stream */
+    if (st.bw >= 3) { st.t = s.t; st.bw = 0; if (s.bps > 3.2e6) { o.bps = Math.max(3e6, Math.round(s.bps * 0.75)); o.why = "the line is full: less per picture"; } else if (big) { o.down = 1; o.why = "the line is full: a smaller picture"; } return o; }
+    if (st.bad >= 4) { st.t = s.t; st.bad = 0; o.why = s.lim === "cpu" ? "the phone's encoder is busy" : s.tvDec > 40 ? "the TV's decoder is busy" : "pictures are late";
+      if (big) o.down = 1; else if ((s.lim === "cpu" || s.tvDec > 40 || (s.tvFps > 0 && s.tvFps < 26)) && (st.floorN = (st.floorN | 0) + 1) >= 3) { o.hand = 1; o.why += " even at 720p: the TV draws"; } return o; }
+    if (st.good >= 20 && s.bps < s.want * 0.98) { st.t = s.t; st.good = 0; o.bps = Math.min(s.want, Math.round(s.bps * 1.12)); o.why = "the line is free: a sharper picture"; }
+    return o;
+  }
+
   /* ---------------- the race's copy: plain(v) = what a message can carry; diff(live, copy) = what changed (the copy is brought up to date); apply(target, patch) changes the target in place ---------------- */
   function plain(v) {
     if (v === null) return null; var t = typeof v, i, x, o, k;
@@ -103,23 +145,41 @@
       if (!GL.RTCPeerConnection) { reply({ k: "no", id: d.id, why: "This TV cannot show a picture from a phone: its browser is too old." }); return; }
       if (cur && cur.pid !== pid) { var old = cur; try { old.reply({ k: "bump", by: name }); } catch (e) { } drop(old, "bump"); }   /* the newest phone wins */
       else if (cur) drop(cur, "again");
-      var c = cur = { id: d.id, pid: pid, name: name, reply: reply, up: false, vis: true, has: false, stream: null, view: null, d: 0 };
+      var c = cur = { id: d.id, pid: pid, name: name, reply: reply, up: false, vis: true, has: false, stream: null, view: null, d: 0, caps: { hd: false, h264: false } };
       var pc = c.pc = new GL.RTCPeerConnection({ iceServers: STUN, bundlePolicy: "max-bundle" });
       pc.ontrack = function (e) { c.stream = e.streams && e.streams[0] || new MediaStream([e.track]); c.rx = e.receiver; /* (the CEO on his Fire Stick, 2026-12-26: "very choppy ... needs to be smoother": with no cushion every picture was shown the moment it came, and over Wi-Fi they come unevenly; 0.13 s of cushion evens them out, the phone draws that much ahead: lead()) */ try { e.receiver.jitterBufferTarget = 130; } catch (x) { } try { e.receiver.playoutDelayHint = 0.13; } catch (x) { } if (c.view) c.view.stream(); };
-      pc.ondatachannel = function (e) { var ch = e.channel; if (ch.label === "r") { c.r = ch; ch.onmessage = readBig(function (o) { if (!c.dead) from(c, o); }); ch.onclose = function () { drop(c, "gone"); }; ch.onopen = change; change(); } else { c.f = ch; ch.binaryType = "arraybuffer"; ch.onmessage = function (ev) { if (!c.dead && c.view) c.view.engine(ev.data); }; } };
+      pc.ondatachannel = function (e) { var ch = e.channel; if (ch.label === "r") { c.r = ch; ch.onmessage = readBig(function (o) { if (!c.dead) from(c, o); }); ch.onclose = function () { drop(c, "gone"); }; ch.onopen = function () { sendBig(ch, { k: "caps", hd: !!c.caps.hd, h264: !!c.caps.h264 }); change(); }; change(); } else { c.f = ch; ch.binaryType = "arraybuffer"; ch.onmessage = function (ev) { if (!c.dead && c.view) c.view.engine(ev.data); }; } };
       pc.onconnectionstatechange = function () { var s = pc.connectionState; if (s === "failed" || s === "closed") drop(c, "gone"); };
-      pc.setRemoteDescription({ type: "offer", sdp: d.sdp }).then(function () { c.has = true; add(c, orphans[d.id]); orphans = {}; return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
+      pc.setRemoteDescription({ type: "offer", sdp: d.sdp }).then(function () { c.has = true; add(c, orphans[d.id]); orphans = {}; return choose(pc, c); }).then(function () { return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
         .then(function () { return gathered(pc, 900, function (l) { if (!c.dead) reply({ k: "c", id: c.id, c: l }); }); }).then(function () { if (!c.dead) reply({ k: "a", id: c.id, sdp: pc.localDescription.sdp }); })
         .catch(function (e) { warn("the hand-shake", e); if (!c.dead) reply({ k: "no", id: c.id, why: "The TV could not take the phone's picture." }); drop(c, "error"); });
       c.iv = setInterval(function () { stats(c); }, 1000); change();
+    }
+    /* THE KIND OF VIDEO, decided by the TV from what it can really do (2026-12-26: "The Fire Stick keeps crashing when I use my phone graphics": a fixed H.264 level 4.2 at 14 Mbit/s did that).
+       MediaCapabilities says whether this TV decodes H.264 (constrained baseline, level 3.1) at 720p smoothly AND in hardware, and whether 1080p at 30 is smooth. VP8 is the way when it does not say so, and a Stick that has gone down
+       while H.264 was in use (the mark below is still set when the page starts again) never gets H.264 again. */
+    var CG = "bg_mxr_codec"; function cg(v) { try { if (v === undefined) return localStorage.getItem(CG) || ""; if (v === null) localStorage.removeItem(CG); else localStorage.setItem(CG, v); } catch (e) { } return ""; }
+    if (/^try/.test(cg())) cg("bad"); try { GL.addEventListener("pagehide", function () { if (/^try/.test(cg())) cg("ok"); }); } catch (e) { }
+    function ask(type, w, h, br) { var mc = GL.navigator && navigator.mediaCapabilities; if (!mc || !mc.decodingInfo) return Promise.resolve(null); try { return mc.decodingInfo({ type: "webrtc", video: { contentType: type, width: w, height: h, bitrate: br, framerate: 30 } }).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); } }
+    function choose(pc, c) {
+      var tr = null; try { pc.getTransceivers().forEach(function (t) { if (!tr && t.receiver && t.receiver.track && t.receiver.track.kind === "video") tr = t; }); } catch (e) { }
+      var force = ""; try { force = localStorage.getItem("bg_mxr_force") || ""; } catch (e) { }
+      return Promise.all([ask("video/H264;profile-level-id=42e01f", 1280, 720, 4e6), ask("video/VP8", 1920, 1080, 9e6), ask("video/H264;profile-level-id=42e01f", 1920, 1080, 8e6)]).then(function (r) {
+        var h = r[0] && r[0].supported && r[0].smooth && r[0].powerEfficient && cg() !== "bad" || force === "h264", hd = (r[1] && r[1].supported && r[1].smooth && r[1].powerEfficient) || (h && r[2] && r[2].smooth) || /hd/.test(force);
+        c.caps = { hd: !!hd, h264: !!h }; c.cap = { h264: r[0] && { s: r[0].smooth, p: r[0].powerEfficient }, vp8hd: r[1] && { s: r[1].smooth, p: r[1].powerEfficient } };
+        if (!tr || !tr.setCodecPreferences || !GL.RTCRtpReceiver || !RTCRtpReceiver.getCapabilities) return;
+        var all = RTCRtpReceiver.getCapabilities("video").codecs, ord = codecOrder(all, c.caps); if (ord.length) tr.setCodecPreferences(ord.map(function (i) { return all[i]; }));
+        if (c.caps.h264) cg("try" + Date.now());
+      }).catch(function (e) { warn("the kind of video", e); });
     }
     function add(c, l) { (l || []).forEach(function (x) { c.pc.addIceCandidate(x).catch(function () { }); }); }
     /* how long the picture is on its way inside the TV (waiting + decoding), for the phone's clock */
     function stats(c) {
       if (c.dead || !c.rx || !c.r || c.r.readyState !== "open") return;
       c.rx.getStats().then(function (rep) { rep.forEach(function (s) { if (s.type !== "inbound-rtp" || s.kind !== "video") return; var p = c.p || {}, n = (s.jitterBufferEmittedCount || 0) - (p.n || 0), m = (s.framesDecoded || 0) - (p.m || 0), j = (s.jitterBufferDelay || 0) - (p.j || 0), t = (s.totalDecodeTime || 0) - (p.t || 0);
-        c.p = { n: s.jitterBufferEmittedCount || 0, m: s.framesDecoded || 0, j: s.jitterBufferDelay || 0, t: s.totalDecodeTime || 0 }; if (n > 0) c.d = 1000 * (j / n + (m > 0 ? t / m : 0)); c.info = { fps: s.framesPerSecond || 0, w: s.frameWidth, h: s.frameHeight, dec: s.decoderImplementation, d: Math.round(c.d), lost: s.packetsLost };
-        sendBig(c.r, { k: "tvs", d: Math.round(c.d), fps: s.framesPerSecond || 0 }); }); }).catch(function () { });
+        var dc = m > 0 ? 1000 * t / m : (c.dc || 0), ls = (s.packetsLost || 0) - (p.l || 0), fz = (s.freezeCount || 0) - (p.z || 0); c.dc = dc;
+        c.p = { n: s.jitterBufferEmittedCount || 0, m: s.framesDecoded || 0, j: s.jitterBufferDelay || 0, t: s.totalDecodeTime || 0, l: s.packetsLost || 0, z: s.freezeCount || 0 }; if (n > 0) c.d = 1000 * (j / n + (m > 0 ? t / m : 0)); c.info = { fps: s.framesPerSecond || 0, w: s.frameWidth, h: s.frameHeight, dec: s.decoderImplementation, d: Math.round(c.d), lost: s.packetsLost, dc: Math.round(dc), caps: c.caps, cap: c.cap };
+        sendBig(c.r, { k: "tvs", d: Math.round(c.d), fps: s.framesPerSecond || 0, dc: Math.round(dc), ls: ls, fz: fz, w: s.frameWidth || 0, h: s.frameHeight || 0 }); }); }).catch(function () { });
     }
     function from(c, o) {
       if (o.k === "bye") { drop(c, "off"); say("The TV draws the picture itself again"); return; }
@@ -293,11 +353,13 @@
      THE FRAME ON THE PHONE THAT DRAWS (mxdraw.html)
      ===================================================================================================================== */
   /* how good: size of the picture and the view's own quality tier. A phone starts at LV0; what held or did not hold is remembered for its next race */
-  var LEVELS = [{ q: "firetv", h: 540 }, { q: "firetv", h: 720 }, { q: "balanced", h: 720 }, { q: "balanced", h: 1080 }, { q: "high", h: 1080 }], LV0 = 2, LKEY = "bg_mxwar_drawlevel";
+  /* what a phone starts with, by its graphics chip (r3d-quality.js gpuClass): the tier of the view and the width of the picture it films at the most. The view's own ladder (r3d-quality.js PCUTS) then moves it within that: the size of the picture
+     first (down to 1280 wide = 720p), then the dear pieces one by one; the TV's own measure (caps) decides whether 1920 is allowed at all. A level that a phone could not hold is not tried again (LKEY + "max") */
+  var LEVELS = [{ q: "balanced", w: 1280 }, { q: "high", w: 1280 }, { q: "high", w: 1920 }, { q: "ultra", w: 1920 }], LV0 = 1, LKEY = "bg_mxwar_drawlevel";
   function draw() {
     var up = GL.parent !== GL && GL.parent.__mxDrawHost || { say: function () { }, send: function () { }, dead: function () { } }, host = document.getElementById("v3"), V = null, pc = null, r = null, f = null, id = "", track = null, stopped = false, has = false, early = [], tries = 0, connT = 0, tx = null;
-    var E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
-    try { var l0 = localStorage.getItem(LKEY); if (l0 != null && +l0 >= 0 && +l0 < LEVELS.length) level = Math.min(2, +l0); } catch (e) { }
+    var fromStore = false, tvHd = false, tvH264 = false, tvdc = 0, bps = 0, link = {}, lastOut = null, codecs = {}, upN = 0, lastRung = -1, E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
+    try { var l0 = localStorage.getItem(LKEY); if (l0 != null && +l0 >= 0 && +l0 < LEVELS.length) level = Math.min(LEVELS.length - 1, +l0), fromStore = true; } catch (e) { }
     function say(t, k) { up.say(t, k); } function send(o) { return sendBig(r, o); }
     /* one frame at a time, 60 a second at most (a 120 Hz phone would draw twice as much for nothing), on the page's own clock: it runs wherever the frame lies on the page */
     (function () {
@@ -332,11 +394,13 @@
     function fast(ev) { if (typeof ev.data !== "string") return; var a; try { a = JSON.parse(ev.data); } catch (e) { return; } if (a[0] <= ctl.seq) return; var d = a[1] - ctl.t, s = d > 0 && d < 1000 ? (a[2] - ctl.ct) / d : null; if (s != null && s >= 0 && s < 50) ctl.slope = Math.abs(s - ctl.slope) > 0.2 ? s : ctl.slope * 0.7 + s * 0.3; ctl.seq = a[0]; ctl.t = a[1]; ctl.ct = a[2]; ctl.at = now(); ctl.gate = a[3]; }
 
     /* laid out at the TV page's own size (the number plates over the bikes are sized in its pixels), drawn at the level's */
-    function fit() { var h = Math.round(size.h), w = Math.round(size.w); host.style.width = w + "px"; host.style.height = h + "px"; var k = Math.min(document.documentElement.clientWidth / w, document.documentElement.clientHeight / h) || 0.1; host.style.transform = "scale(" + k + ")"; if (V) try { V.fixPR(LEVELS[level].h / h * scale); V.resize(); } catch (e) { warn("size", e); } }
+    function fit() { var h = Math.round(size.h), w = Math.round(size.w); host.style.width = w + "px"; host.style.height = h + "px"; var k = Math.min(document.documentElement.clientWidth / w, document.documentElement.clientHeight / h) || 0.1; host.style.transform = "scale(" + k + ")"; if (V) try { V.resize(); } catch (e) { warn("size", e); } }
     GL.addEventListener("resize", function () { var w = parseFloat(host.style.width) || 1280, h = parseFloat(host.style.height) || 720; host.style.transform = "scale(" + Math.min(document.documentElement.clientWidth / w, document.documentElement.clientHeight / h) + ")"; });
     function setShow() { try { V.show(shown && !document.hidden); } catch (e) { warn("show", e); } }
     function build(X) {
-      var Q = LEVELS[level], p = null; say("Building the track for the TV..."); try { if (V.quality().tier !== Q.q) V.setQuality(Q.q); } catch (e) { } scale = 1; fit();
+      var Q = LEVELS[level], p = null, k0 = -1; say("Building the track for the TV..."); try { if (V.quality().tier !== Q.q) V.setQuality(Q.q); } catch (e) { }
+      try { var rg = JSON.parse(localStorage.getItem(LKEY + "rung") || "null"); if (rg && rg.l === level) k0 = rg.k; } catch (e) { }   /* (where the ladder settled the last time at this level: the picture does not start at the top and fall) */
+      try { V.phoneDraw(true, { fps: 30, w: Math.min(Q.w, tvHd ? 1920 : 1280), k: k0 }); } catch (e) { warn("the phone's cuts", e); } fit();
       try { p = V.prepareWorld ? V.prepareWorld(X.o) : null; } catch (e) { p = null; }
       Promise.resolve(p).then(function () { return new Promise(function (z) { setTimeout(z, 0); }); }).then(function () {
         if (E !== X || stopped) return; ctl.C = ctl.ct; ctl.T = now(); kicks = []; V.setRace(X.o); if (X.rc) V.setModel(X.rc, { clock: clock }); X.built = true; var w = V.warm ? V.warm() : null; X.todo.splice(0).forEach(call); setShow(); return w;
@@ -359,7 +423,8 @@
         case "call": if (E.built) call(m); else E.todo.push(m); break;
         case "fly": try { if (!V.flight({ done: function (why) { send({ k: "flyEnd", why: why }); } })) send({ k: "flyEnd", why: "none" }); } catch (e) { send({ k: "flyEnd", why: "error" }); } break;
         case "black": useCopy(); break;
-        case "tvs": tvd = tvd * 0.6 + m.d * 0.4; tvf = m.fps; break;
+        case "tvs": tvd = tvd * 0.6 + m.d * 0.4; tvf = m.fps; tvdc = tvdc * 0.6 + (m.dc || 0) * 0.4; break;
+        case "caps": tvHd = !!m.hd; tvH264 = !!m.h264; break;   /* what the TV itself measured it can decode (MediaCapabilities): 1080p smooth, hardware H.264 */
         case "slow": if (m.why === "slow" || m.why === "nopic") { if (m.why === "slow") tooMuch(); say("The picture was too slow: the TV draws for now, this phone tries again with a lighter picture."); } break;
         case "idle": shown = false; setShow(); say("Ready: this phone draws the next race", "ready"); break;
       }
@@ -367,21 +432,37 @@
     function setLevel(l) { level = l; try { localStorage.setItem(LKEY, String(l)); } catch (e) { } }
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */
-    var hold = { n: 0, t: 0, bad: 0, was: 0, thirty: false }, pf = 0, pe = null, top = 2; /* (720p at most: LEVELS 3 and 4, 1080p, wait until a real Fire Stick has been seen to carry them) */ try { var l1 = localStorage.getItem(LKEY + "max"); if (l1 != null && +l1 >= 0) top = Math.min(top, +l1); } catch (e) { }
+    var hold = { n: 0, t: 0, low: 0 }, pf = 0, pe = null, top = LEVELS.length - 1; try { var l1 = localStorage.getItem(LKEY + "max"); if (l1 != null && +l1 >= 0) top = Math.min(top, +l1); } catch (e) { }
     function tooMuch() { top = Math.max(0, level - 1); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(top); }   /* (what this phone could not hold is not tried again) */
-    function steady() { hold.thirty = true; hold.bad = 0; try { V.hold30(true); } catch (e) { } if (scale !== 1) { scale = 1; fit(); } }
+    function steady() { try { V.hold30(true); } catch (e) { } }
+    function codecName() { var c = lastOut && codecs[lastOut.codec] || ""; return /h264/i.test(c) ? "h264" : /vp8/i.test(c) ? "vp8" : /vp9/i.test(c) ? "vp9" : ""; }
+    /* the rate the sender may use now: its own (the picture's size and the codec ask for a rate), moved by what the line says (linkStep) */
+    function setBits(b) { if (!tx || !b) return; bps = b; try { var q = tx.getParameters(); if (q.encodings && q.encodings[0]) { q.encodings[0].maxBitrate = b; q.encodings[0].maxFramerate = 30; tx.setParameters(q).catch(function () { }); } } catch (e) { } }
+    /* a phone that cannot hold 30 pictures a second even at its lightest: the TV draws this race (it keeps the last picture on screen meanwhile, never black), and the next race starts one level lighter */
+    function handBack() { tooMuch(); say("This phone could not hold 30 pictures a second: the TV draws this race. The next one starts with a lighter picture."); send({ k: "dead", why: "slow" }); shown = false; setShow(); }
+    function control(o) {
+      if (!shown || !E.built || document.hidden || now() < hold.t || !V) return; var Z = {}; try { Z = V.quality(); } catch (e) { }
+      say("Drawing for the TV: " + o.fps + " pictures a second" + (o.h ? " · " + o.h + "p" : ""), "live"); hold.n++; pf = pf ? pf * 0.8 + o.fps * 0.2 : o.fps;
+      /* the ladder is at its floor (720p, every dear piece off) and the pictures still come under 24 a second for ten seconds: this phone cannot do it */
+      if (o.fps < 24 && Z.rungs && Z.rung >= Z.rungs - 1) { if (++hold.low >= 10) { hold.low = 0; handBack(); return; } } else hold.low = 0;
+      var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!bps || Math.abs(want / bps - 1) > 0.3 && (!link.t || t - link.t > 8000) && o.w !== lastOut.pw) { setBits(want); }
+      var a = linkStep(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, bps: bps || want, want: want, t: t });
+      if (a.hand) { handBack(); return; } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
+      if (lastOut) lastOut.pw = o.w;
+      if (hold.n % 15 === 0 && Z.rungs) try { localStorage.setItem(LKEY + "rung", JSON.stringify({ l: level, k: Z.rung })); } catch (e) { }   /* (where the ladder has settled) */
+      if (hold.n === 90 && pf >= 29 && Z.rung === 0 && level < top && !(LEVELS[level + 1].w > 1280 && !tvHd)) { var ms = 99; try { ms = V.stats().jsMs; } catch (e) { } if (ms < 9) setLevel(level + 1); }   /* a minute and a half at full strength with room to spare: better from the next race */
+    }
     var iv = setInterval(function () {
       if (stopped || !pc || !tx) return; mirror();
-      tx.getStats().then(function (rep) { rep.forEach(function (s) {
-        if (s.type === "outbound-rtp" && s.kind === "video") { var q = pe || {}, n = (s.framesEncoded || 0) - (q.n || 0), t = (s.totalEncodeTime || 0) - (q.t || 0); fps = n; if (n > 0 && t > 0) enc = enc * 0.6 + 400 * t / n; pe = { n: s.framesEncoded || 0, t: s.totalEncodeTime || 0 }; D.out = { fps: s.framesPerSecond || n, w: s.frameWidth, h: s.frameHeight, enc: s.encoderImplementation, lim: s.qualityLimitationReason, codec: s.codecId }; }
-        if (s.type === "remote-inbound-rtp" && s.roundTripTime > 0) rtt = rtt * 0.6 + s.roundTripTime * 400;
-      }); }).catch(function () { });
-      if (!shown || !E.built || document.hidden || now() < hold.t) return;
-      say("Drawing for the TV: " + fps + " pictures a second" + (D.out && D.out.h ? " · " + D.out.h + "p" : ""), "live"); hold.n++; pf = pf ? pf * 0.8 + fps * 0.2 : fps;
-      /* smooth before sharp: 60 at an even beat, else (a smaller picture did not help, or the phone's battery saver holds it at 30 from the start) 30 at an even beat; never 35 to 55 up and down: that is what looks choppy on a TV */
-      if (!hold.thirty) { if (fps < 52) { hold.bad++; if (hold.bad >= 3 && scale === 1 && fps <= 33) steady(); else if (hold.bad >= 4) { hold.bad = 0; if (scale > 0.7) { scale = scale > 0.9 ? 0.85 : 0.7; fit(); } else steady(); } } else hold.bad = 0; }
-      else if (fps < 26) { if (++hold.bad >= 4) { hold.bad = 0; if (scale > 0.7) { scale = scale > 0.9 ? 0.85 : 0.7; fit(); } else if (level > 0) tooMuch(); } } else hold.bad = 0;   /* too slow for 30: a smaller picture now, a lighter one from the next race */
-      if (hold.n === 60 && pf > 57 && scale === 1 && level < top) { var ms = 99; try { ms = V.stats().jsMs; } catch (e) { } if (ms < 7) setLevel(level + 1); }   /* a minute at full speed with room to spare: better from the next race */
+      tx.getStats().then(function (rep) {
+        var o = { fps: 0, lim: "none", loss: 0, w: 0, h: 0, cn: "" };
+        rep.forEach(function (s) {
+          if (s.type === "codec") codecs[s.id] = s.mimeType;
+          if (s.type === "outbound-rtp" && s.kind === "video") { var q = pe || {}, n = (s.framesEncoded || 0) - (q.n || 0), t = (s.totalEncodeTime || 0) - (q.t || 0); fps = n; if (n > 0 && t > 0) enc = enc * 0.6 + 400 * t / n; pe = { n: s.framesEncoded || 0, t: s.totalEncodeTime || 0 }; o.fps = s.framesPerSecond || n; o.w = s.frameWidth; o.h = s.frameHeight; o.lim = s.qualityLimitationReason || "none"; o.codec = s.codecId; o.enc = s.encoderImplementation; o.ms = n > 0 ? Math.round(1000 * t / n) : 0; o.pli = s.pliCount; o.nack = s.nackCount; }
+          if (s.type === "remote-inbound-rtp" && s.kind === "video") { if (s.roundTripTime > 0) rtt = rtt * 0.6 + s.roundTripTime * 400; o.loss = s.fractionLost || 0; }
+        }); o.cn = codecName(); lastOut = Object.assign(lastOut || {}, o); D.out = { fps: o.fps, w: o.w, h: o.h, enc: o.enc, lim: o.lim, codec: o.codec, cn: o.cn, ms: o.ms, bps: bps, loss: o.loss, tvdc: tvdc };
+        control(lastOut);
+      }).catch(function () { });
     }, 1000);
 
     /* ---- the connection: the phone offers, the TV answers; again when it breaks ---- */
@@ -389,9 +470,10 @@
       if (stopped || document.hidden || !track) return; clearTimeout(connT); if (pc) { var o = pc; pc = null; try { o.close(); } catch (e) { } } has = false; early = []; id = Math.random().toString(36).slice(2, 10); var me = id, P = pc = new RTCPeerConnection({ iceServers: STUN, bundlePolicy: "max-bundle" }); tries++;
       say(tries > 1 ? "Looking for the TV again..." : "Connecting to the TV..."); r = P.createDataChannel("r", { ordered: true }); f = P.createDataChannel("f", { ordered: false, maxRetransmits: 0 }); f.binaryType = "arraybuffer"; f.onmessage = fast; r.onmessage = readBig(function (m) { if (pc === P) on(m); });
       r.onopen = function () { tries = 0; clearTimeout(connT); send({ k: "up", v: document.hidden ? 0 : 1 }); say("Ready: this phone draws the next race", "ready"); }; r.onclose = function () { lostNow(P); }; P.onconnectionstatechange = function () { if (P.connectionState === "failed") lostNow(P); };
-      var tr; try { tr = P.addTransceiver(track, { direction: "sendonly", sendEncodings: [{ maxBitrate: 6e6, maxFramerate: 30 }] }); } catch (e) { tr = P.addTransceiver(track, { direction: "sendonly" }); } plainVideo(tr); tx = tr.sender; pe = null;
+      var tr, b0 = bps || wantBits(Math.min(LEVELS[level].w, tvHd ? 1920 : 1280), Math.round(Math.min(LEVELS[level].w, tvHd ? 1920 : 1280) * 9 / 16), 30, ""); bps = b0;
+      try { tr = P.addTransceiver(track, { direction: "sendonly", sendEncodings: [{ maxBitrate: b0, maxFramerate: 30, priority: "high", networkPriority: "high" }] }); } catch (e) { try { tr = P.addTransceiver(track, { direction: "sendonly" }); } catch (x) { warn("the sender", x); return; } } plainVideo(tr); tx = tr.sender; pe = null;
 /* H.264: the Fire TV decodes it in hardware */
-      P.createOffer().then(function (o) { return P.setLocalDescription(o); }).then(function () { try { var p = tx.getParameters(); p.degradationPreference = "maintain-framerate"; if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 6e6; p.encodings[0].maxFramerate = 30; } tx.setParameters(p).catch(function () { }); } catch (e) { } return gathered(P, 1500, function (l) { if (pc === P) up.send({ k: "c", id: me, c: l }); }); })
+      P.createOffer().then(function (o) { return P.setLocalDescription(o); }).then(function () { try { var p = tx.getParameters(); p.degradationPreference = "maintain-framerate"; if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = bps; p.encodings[0].maxFramerate = 30; p.encodings[0].scaleResolutionDownBy = 1; } tx.setParameters(p).catch(function () { }); } catch (e) { } return gathered(P, 1500, function (l) { if (pc === P) up.send({ k: "c", id: me, c: l }); }); })
         .then(function () { if (pc === P) up.send({ k: "o", id: me, m: up.manual ? 1 : 0, sdp: P.localDescription.sdp }); }).catch(function (e) { warn("offer", e); });
       connT = setTimeout(function () { if (pc !== P || r.readyState === "open") return; say(tries >= 2 ? "Your phone and the Fire Stick must be on the same Wi-Fi. The TV draws the race itself; this phone keeps trying." : "No answer yet, trying again..."); connT = setTimeout(connect, tries > 3 ? 45000 : 6000); }, 25000);   /* (a Fire Stick busy with a race of its own takes its time) */
     }
@@ -399,8 +481,8 @@
     /* a sharp picture from the first second: the sending starts at 8 Mbit/s instead of feeling its way up from 0.3. And H.264 level 4.2 (1080p at 60): browsers name 3.1 out of habit (720p at 30), and an iPhone's encoder keeps to what it is told */
     /* THE KIND OF VIDEO (2026-12-26, "The Fire Stick keeps crashing when I use my phone graphics"): it was H.264 at level 4.2 with up to 14 Mbit/s, which a Fire Stick decodes in a chip of its own; when that chokes the whole app goes down.
        Now VP8 (the plain old one every browser can also do without that chip), 720p, 30 pictures a second at an even beat, at most 6 Mbit/s */
-    function plainVideo(tr) { try { var c = RTCRtpSender.getCapabilities("video").codecs, v = c.filter(function (x) { return /\/vp8$/i.test(x.mimeType); }), r = c.filter(function (x) { return /\/(rtx|red|ulpfec)$/i.test(x.mimeType); }); if (v.length && tr.setCodecPreferences) tr.setCodecPreferences(v.concat(r)); } catch (e) { warn("the kind of video", e); } }
-    function sharp(s) { return String(s); }
+    function plainVideo(tr) { try { var c = RTCRtpSender.getCapabilities("video").codecs, o = offerOrder(c, /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")); if (o.length && tr.setCodecPreferences) tr.setCodecPreferences(o.map(function (i) { return c[i]; })); } catch (e) { warn("the kind of video", e); } }
+    function sharp(s) { return sharpen(s, Math.round(bps / 1000 * 0.9), Math.round(Math.min(bps, 6e6) / 1000 * 0.55)); }   /* (the answer, as it comes: the sending starts at 90 % of the rate it may use and does not fall under half of it) */
     function signal(d) {
       if (d.k === "a" && d.id === id && pc && !has) { var P = pc; has = true; P.setRemoteDescription({ type: "answer", sdp: sharp(d.sdp) }).then(function () { early.splice(0).forEach(function (x) { P.addIceCandidate(x).catch(function () { }); }); }).catch(function (e) { warn("answer", e); }); }
       else if (d.k === "c" && d.id === id && pc) { if (has) (d.c || []).forEach(function (x) { pc.addIceCandidate(x).catch(function () { }); }); else early = early.concat(d.c || []); }
@@ -419,6 +501,7 @@
       (new Function("u", "return import(u)"))(new URL("../mxwar/race3d.js", location.href).href).then(function (m) {
         if (stopped) return; if (!m.supported || !m.supported()) { stop(); up.dead("This phone could not start its 3D graphics."); return; }
         V = m.create(host, { onLap: function () { }, onFinish: function () { }, slow: function () { }, lost: function () { send({ k: "dead", why: "context" }); stop(); up.dead("This phone's graphics stopped. Turn the switch on to try again."); }, shown: function (k, i) { var x; try { x = plain(i || {}); JSON.stringify(x); } catch (e) { x = {}; } if (k === "replay" || k === "replayEnd") mirror(); send({ k: "shown", n: k, i: x }); } });
+        try { if (!fromStore) { var gc = V.quality().gpuClass; level = Math.min(top, gc >= 3 ? 3 : gc === 2 ? 2 : gc === 1 ? 1 : 0); } } catch (e) { }   /* (a phone seen for the first time: by its chip) */
         try { V.replayGate(function () { return !!ctl.gate; }); } catch (e) { } steady(); fit(); var cv = V.renderer.domElement; track = cv.captureStream(30).getVideoTracks()[0]; try { track.contentHint = "motion"; } catch (e) { } connect();
       }).catch(function (e) { warn("race3d", e); stop(); up.dead("The 3D race did not load on this phone. Try again."); });
     }
@@ -441,5 +524,5 @@
       ".mxr-sw{flex:none;min-height:2.75rem}"
     ].join("\n"); document.head.appendChild(s);
   }
-  GL.MXRemote = { tv: tv, phone: phone, draw: draw, _: { plain: plain, revive: revive, diff: diff, apply: apply } };
+  GL.MXRemote = { tv: tv, phone: phone, draw: draw, _: { plain: plain, revive: revive, diff: diff, apply: apply, wantBits: wantBits, codecOrder: codecOrder, offerOrder: offerOrder, sharpen: sharpen, linkStep: linkStep } };
 })();
