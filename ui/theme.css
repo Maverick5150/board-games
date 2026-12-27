@@ -214,13 +214,14 @@ html[data-tv] {
 /* 10-foot floor (second look): a 960x540 WebView has a 12px root, so the lifted scale above still left text at 10.5-12 CSS px, too small from a sofa.
    For the board games (not Motocross War, not Monopoly) every token-sized text now starts at 16 CSS px (1.3334rem). Party plugin games are marked
    html[data-pgame]; a solo page in TV mode carries its own data-game. */
-html[data-tv][data-pgame]:not([data-pgame="mxwar"]):not([data-pgame="monopoly"]),
-html[data-tv][data-game]:not([data-game="party"]):not([data-game="mxwar"]):not([data-game="monopoly"]):not([data-game="bingo"]):not([data-game="trash"]):not([data-game="checkers"]):not([data-game="war"]):not([data-game="rummy500"]):not([data-game="yahtzee"]) {
+html[data-tv][data-pgame]:not([data-pgame="mxwar"]):not([data-pgame="monopoly"]):not([data-pgame="candy"]):not([data-pgame="trash"]):not([data-pgame="checkers"]),
+html[data-tv][data-game]:not([data-game="party"]):not([data-game="mxwar"]):not([data-game="monopoly"]):not([data-game="bingo"]):not([data-game="trash"]):not([data-game="checkers"]):not([data-game="war"]):not([data-game="rummy500"]):not([data-game="yahtzee"]):not([data-tvgame="risk"]):not([data-tvgame="scatter"]) {
   --fs-micro: 1.3334rem; --fs-xs: 1.3334rem; --fs-sm: 1.3334rem; --fs-md: 1.375rem; --fs-lg: 1.5rem; --fs-xl: 1.75rem;
   --fs-2xl: 2.1rem; --fs-3xl: 2.7rem; --fs-4xl: 3.4rem; --fs-5xl: 4.4rem;
 }
 /* these solo pages still have the tighter scale: with the bigger one their words ran into each other (Bingo's board of called numbers, the banner in Trash, the buttons in Checkers, ...). Monopoly's table is laid out for it. */
 html[data-tv][data-game="bingo"], html[data-tv][data-game="trash"], html[data-tv][data-game="checkers"], html[data-tv][data-game="war"], html[data-tv][data-game="rummy500"], html[data-tv][data-game="yahtzee"], html[data-tv][data-game="monopoly"],
+html[data-tv][data-tvgame="candy"], html[data-tv][data-tvgame="trash"], html[data-tv][data-tvgame="checkers"], html[data-tv][data-tvgame="risk"], html[data-tv][data-tvgame="scatter"], html[data-tv][data-tvgame="rummy500"], html[data-tv][data-tvgame="monopoly"],
 html[data-tv][data-pgame="monopoly"] {
   --fs-micro: .875rem; --fs-xs: .9375rem; --fs-sm: 1rem; --fs-md: 1.0625rem; --fs-lg: 1.25rem; --fs-xl: 1.5rem;
 }
