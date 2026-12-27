@@ -52,7 +52,7 @@ import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* numbe
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
 import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
 import {createSolid} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
-import {leapStep,leapOn,leapLand,leapAim} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
+import {leapStep,leapOn,leapLand,leapAim,whoopIn} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the ground: slow, round it, never over anybody */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
@@ -1548,7 +1548,7 @@ function create0(host,hooks){
   function ride(r,s,onStart,off,W){
     if(onStart) return startG(r,off);
     const g=W.g, v=r.v||0, w=r.roll?0:sstep(5,9,v), sk=w>0?skim(W.s):0;   /* (fix11: the wheel's own s and the dirt under its tyre) the skim line over the whoops' tops is a thing of speed: a rider at walking pace (a remount) rolls through the troughs */
-    if(sk<=0) return g;
+    if(sk<=0) return w>0?g+(whoopIn(C,MX.Course,W.s,off,v,W.lat,g,g,SKD)-g)*w:g;
     /* (scale, 2026-10-19: the CEO, "the suspension needs to be better") the chassis rides the skim line; a crest poking through it pushes the CHASSIS only SKF of its height (a
        real shock's high-speed compression blows off): the wheel takes the rest (wheelExt: the fork and shock work, the chassis stays calm, no pogo off every top). Below skimming
        speed the whole of it fades to the dirt itself (w: one blend, so a rider slowing through the whoops is never handed a crest's full height in one frame) */
@@ -1558,7 +1558,7 @@ function create0(host,hooks){
        are never far from the dirt. A SLOWER rider (below about 13 m/s, a lap-1 pack, one coming out of a turn, one after a fall) is given more of each whoop: the line sags deeper and the tops push
        harder, until at the pace the skim stops (5-9 m/s) he rides the dirt itself. */
     const base=MX.Course.frame(C,W.s,tmpO).y, fast=sstep(9,14,v), u=Math.min(1,sk/Math.max(0.05,skimH-SKD)),
-      sag=(WK_SAG+(1-fast)*WK_SAGS)*Math.max(0,skimH-clamp(g-base,0,skimH))*u, line=sk+base-sag, push=WK_PUSH+(1-fast)*WK_PUSHS, rs=g>line?line+(g-line)*push:line;
+      sag=(WK_SAG+(1-fast)*WK_SAGS)*Math.max(0,skimH-clamp(g-base,0,skimH))*u, line=sk+base-sag, push=WK_PUSH+(1-fast)*WK_PUSHS, rs=whoopIn(C,MX.Course,W.s,off,v,W.lat,g,g>line?line+(g-line)*push:line,SKD);   /* (the way in and out: r3d-leap.js) */
     return g+(rs-g)*w;
   }
   /* JUMP ARCS THAT FOLLOW THE SPEED (view side). course.js gives every jump ONE spatial arc, flown at its design speed (A.vx); the riders reach the

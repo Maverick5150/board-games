@@ -128,3 +128,22 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
   for(let k=0;k<sub;k++){ axle(F,null,gF,vgF,h,v,kg); axle(B,null,gR,vgR,h,v,kg); }
   return true;
 }
+/* THE WHOOPS' WAY IN AND OUT (second team; race3d.js ride(): rs = the skim line under this wheel as it was, g = its dirt, s = its place, off = where it sits on the bike, v = his speed).
+   IN: the skim line rose from the dirt onto the tops over the first whoop and a half; at the 10 to 12 m/s riders bring into a stadium's whoops that ramp threw the bike 40 cm over the tops with
+   the nose 22 to 27 degrees up, every rider, every lap (Anaheim). Now the bike leaves the first, lower whoop's face the way it leaves a lip, just steep enough that its middle tops out over the
+   tops' line, and floats onto it: one parabola of 9.81 (the face that stands above that line is taken by the springs and his legs, ABS at most; the rest of the face pushes as before).
+   OUT: it left the last top along a line that fell faster than any bike can, and dropped nose first; now it leaves the last top level and comes down on a parabola, both wheels together. */
+const ABS=0.16, FO={};
+export function whoopIn(C,Co,s,off,v,lat,g,rs,skd){
+  const L=C.feats; let f=null; for(let k=0;k<L.length;k++){ const q=L[k]; if(q.k==="whoops"&&q.crests&&q.crests.length>2&&s>q.from-3&&s<q.to+9){ f=q; break; } }
+  if(!f||!(v>5)) return rs;
+  const cr=f.crests, c1=cr[0], c2=cr[1], cn=cr[cr.length-1];
+  if(s<c2[0]+1.5){
+    const P=Co.frame(C,c2[0],FO).y+c2[1]-skd+0.05; let s0=c1[0]-1.2, y0=Co.ground(C,s0,lat), tn=0;
+    for(let it=0;it<2;it++){ tn=Math.sqrt(2*G*Math.max(0.05,P-y0))/v; let best=c1[0]-1.2, bs=-9;
+      for(let x=c1[0]-2.6;x<c1[0];x+=0.1){ const sl=(Co.ground(C,x+0.1,lat)-Co.ground(C,x-0.1,lat))/0.2; if(sl>bs){ bs=sl; best=x; } if(sl>=tn){ best=x; break; } }
+      s0=best; y0=Co.ground(C,s0,lat); }
+    if(s<s0) return s<c1[0]-2.6?rs:g;
+    const u=s-s0, E=y0+tn*u-G*u*u/(2*v*v); return u<=tn*v*v/G?Math.max(E,g-ABS):Math.max(E,rs); }
+  if(s>cn[0]-1){ const sm=s-off, u=Math.max(0,sm-cn[0]), X=Co.frame(C,cn[0],FO).y+cn[1]-skd+0.05-G*u*u/(2*v*v); return Math.max(X,g-ABS*clamp(1-(s-cn[0])/2.5,0,1)); }   /* (the last top's poke is the springs', as on the way in: it no longer kicks the rear up as he leaves) */
+  return rs; }
