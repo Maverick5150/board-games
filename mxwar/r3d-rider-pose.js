@@ -125,7 +125,8 @@ export function workStep(rig,st,dt){
     if(v>1.5){ bf=clamp((-aD-1.3)/4.2,0,1); br=clamp((-aD-0.8)/3.2,0,1); if(st.lean&&Math.abs(st.lean)>0.25&&aH<0.3&&v<13) br=Math.max(br,0.35*clamp((0.3-aH)/1.5,0,1)); }   /* (the rear brake is trailed into the turn) */
     cR=aD<-0.7||aP+hill<-1.4?1:(w.cov&&thr<0.7?1:0); if(kA>1/16||cL) cL=1;
     bk=sst(1.2,4.6,-aD); gas=sst(1.0,4.2,aD);
-    if(w.gT<3){ w.gT+=dt; const q=w.gT; thr=Math.max(thr,1-sst(1.6,2.6,q)); cL=1; cl=Math.max(clamp(1-(q-0.02)/0.22,0,1)*0.9,0.5*bump(q,0.20,0.34,0.52),0.3*bump(q,0.55,0.68,0.85)); bf=br=0; gas=1.7-0.7*sst(1.2,2.4,q); }   /* the drop: wide open, the clutch let go and felt twice */
+    if(w.gT<3){ w.gT+=dt; if(aD<-1.2&&w.gT>0.4||v>21) w.gT=3; }   /* (package 4: the launch is over once he brakes or is up to speed: the view's step is capped at 0.05 s, so at a low frame rate it ran on into the first turn, wide open with no brake and the chest over the bars as the bike slowed) */
+    if(w.gT<3){ const q=Math.max(w.gT,v/7.5); thr=Math.max(thr,1-sst(1.6,2.6,q)); cL=1; cl=Math.max(clamp(1-(q-0.02)/0.22,0,1)*0.9,0.5*bump(q,0.20,0.34,0.52),0.3*bump(q,0.55,0.68,0.85)); bf=br=0; gas=1.7-0.7*sst(1.2,2.4,q); }   /* the drop: wide open, the clutch let go and felt twice */
     else {
       if(kA>1/14&&v<10.5) w.hot=0.5; else if(w.hot>0) w.hot-=dt;
       if(w.slC>0) w.slC-=dt; if(w.hot>0&&w.slC<=0&&aH>1.0&&v<10.5){ w.slT=0; w.slC=2.0; }
@@ -210,8 +211,13 @@ function skeleton(Pp,Rpel,o){
            upright no lift is left and none is asked for: nothing flips (a rider's inside arm does in every deep turn) */
         const x=(LEN.UA*LEN.UA-LEN.FA*LEN.FA+d*d)/(2*d), h=Math.max(0.08,Math.sqrt(Math.max(1e-4,LEN.UA*LEN.UA-x*x))), ue=uy*ey+uz*ez, o0=-PT.eBk, o1=-sd*uz, o2=sd*uy, oe=o0*ex+o1*ey+o2*ez;
         let a0=o0-oe*ex, a1=o1-oe*ey, a2=o2-oe*ez; const la=Math.sqrt(a0*a0+a1*a1+a2*a2)||1; a0/=la; a1/=la; a2/=la; const au=a1*uy+a2*uz;
-        const m0=-ue*ex-au*a0, m1=uy-ue*ey-au*a1, m2=uz-ue*ez-au*a2, lm=m0*m0+m1*m1+m2*m2, b=PT.eMx*Math.tanh((-o.ed[sI]-x*ue-h*au)/(h*(lm+PT.eG))/PT.eMx);
-        pole[0]=a0+b*m0; pole[1]=a1+b*m1; pole[2]=a2+b*m2;
+        const m0=-ue*ex-au*a0, m1=uy-ue*ey-au*a1, m2=uz-ue*ez-au*a2, lm=m0*m0+m1*m1+m2*m2;
+        if(PT.eX){   /* package 4: the elbow EXACTLY at its height on the circle it can be on (the soft lift below reached about two thirds of it: the previous fix had to shrug the shoulders up to the helmet), on the circle's outer side;
+             where the arm's own line stands upright the height is not asked for (w): nothing flips */
+          const gW=-ue*d, eq=o.ed[sI], eb=gW-PT.eGw, edE=0.5*(eq+eb-Math.sqrt((eq-eb)*(eq-eb)+PT.eGk*PT.eGk));   /* (and never so low that the forearm climbs to its grip: the outside one in a deep turn, the bike laid over, stands up high in the world; eGw = the wrist at least that far under the elbow) */
+          const rm=Math.sqrt(lm), Rr=Math.sqrt(au*au+lm), T=(-edE-x*ue)/h, ph=sst(0.10,0.28,Rr)*clamp(Math.atan2(rm,au)-Math.acos(clamp(T/Math.max(1e-6,Rr),-1,1)),-PT.ePh,PT.ePh), c=Math.cos(ph), s=Math.sin(ph)/(rm||1);   /* (ePh: never round to the inside of the arm's line, into his own ribs) */
+          pole[0]=a0*c+m0*s; pole[1]=a1*c+m1*s; pole[2]=a2*c+m2*s; }
+        else { const b=PT.eMx*Math.tanh((-o.ed[sI]-x*ue-h*au)/(h*(lm+PT.eG))/PT.eMx); pole[0]=a0+b*m0; pole[1]=a1+b*m1; pole[2]=a2+b*m2; }
         if(rl>0.0005){ const p0=L?0:3; pole[0]=lerp(pole[0],o.relP[p0],ta); pole[1]=lerp(pole[1],o.relP[p0+1],ta); pole[2]=lerp(pole[2],o.relP[p0+2],ta); } else if(ta>0){ pole[0]=lerp(pole[0],0.05,ta); pole[1]=lerp(pole[1],-0.32,ta); pole[2]=lerp(pole[2],-1.05,ta); }   /* (brief 82: reaching the goggles the elbow goes out and down) */
         ik2(S,Wt,LEN.UA,LEN.FA,pole,E); if(pass) break;
         const fx=Wt[0]-E[0], fy=Wt[1]-E[1], fz=Wt[2]-E[2], fu=fx*by[0]+fy*by[1]+fz*by[2], ff=fx*bx[0]+fy*bx[1]+fz*bx[2], fl=fx*bz[0]+fy*bz[1]+fz*bz[2], fa=Math.atan2(fu,ff), df=al-fa;
@@ -299,6 +305,20 @@ function bikePts(){
 /* brief 116: THE RIDER ON THE NEW BIKE. Its bars are where a real 450's are: 18 cm nearer to him and 10 cm higher than the old ones, so he sits 10 cm further back (BIKE.SEAT) and more upright (bar: rad, for every stance), and stands with his hips
    back over the seat (sdx) and his chest as low as before (sdp gives the standing torso its lean back) */
 Object.assign(PT,{bar:-0.20,sdx:0.15,sdp:0.18});
+/* package 4 (the art director: "from behind, every rider holds his arms straight out like a scarecrow"): eX = the elbow's exact solve (skeleton), ePh its limit round the arm's line (rad), shUp / shFb = the shoulders' own place (was 0.10 / -0.11: shrugged),
+   tpUp / hipB = the torso a little more upright and the hips 5 cm further back (the arms were folded to 80 degrees without the shrug), eDr / eSt / eSy = the elbows' hang (m: seated, more standing, the style's spread), eOut / eIn / eTh = the turn's and the
+   throttle's share, rvX / rvY / rvP = the revs at the gate (forward on the seat, into its foam, the chest down), trK = the torso's roll against the bike's lean */
+Object.assign(PT,{eX:1,ePh:1.35,shUp:0.012,shFb:0.015,tpUp:0.40,hipB:0.10,eDr:0.232,eSt:0,eSy:0.05,eOut:0.025,eIn:0.03,eTh:0.035,rvX:0.06,rvY:0.01,rvP:0.12,trK:0.22});
+/* package 4: THE ARMS' REACH SETS HOW FAR HE LEANS. A man bends over the bars only as far as his arms let him keep them bent like a rider's: the shoulder stays rLo (rLoS standing) to rHi (rHb more on the brakes, the arms
+   braced) from the wrist on its grip, about 95 to 140 degrees at the elbow (a style that crouched deep with the chest far forward folded the arms to 50 degrees and put the shoulders at the grips' height; at the gate 64). shReach = that
+   distance for a pelvis at x, y (the bike frame's side view) and a torso pitch tp shared up the spine as skeleton() shares it; reachTp = the pitch that keeps it inside (three Newton steps, the target only: the springs smooth it) */
+Object.assign(PT,{rLo:0.44,rLoS:0.40,rHi:0.48,rHb:0,bkx:0.14,tpUs:0.12,sdy:-0.08,eGw:0.06,eGk:0.02,crS:0.05,eFl:0.04,gtX:0.05,gtP:0.12,rLoG:0.41,eGt:0.02});
+function shReach(x,y,tp,shF,shU){
+  const a=tp*0.28, b=tp*0.62, h=0.23+shU, sx=x+0.10*Math.sin(a)+0.16*Math.sin(b)+h*Math.sin(tp)+shF*Math.cos(tp), sy=y+0.10*Math.cos(a)+0.16*Math.cos(b)+h*Math.cos(tp)-shF*Math.sin(tp), g=BIKE.GRIP, dx=g.x-0.072-sx, dy=g.y+0.017-sy, dz=Math.abs(g.z)+0.01-0.215;
+  return Math.sqrt(dx*dx+dy*dy+dz*dz); }
+function reachTp(x,y,tp,shF,shU,lo,hi){
+  for(let it=0;it<4;it++){ const d=shReach(x,y,tp,shF,shU), e=d<lo?d-lo:d>hi?d-hi:0; if(e===0) break; const dd=(shReach(x,y,tp+0.02,shF,shU)-d)/0.02; tp-=dd<-0.05?clamp(e/dd,-0.35,0.35):e<0?0.35:-0.2; }   /* (a shoulder already past the wrist: no slope to follow, he sits up a step) */
+  return tp; }
 /* B = the bike's world matrix elements (column-major, 16), st = the per-rider state (CONTRACT.md section 5), dt the last step (s) */
 export function poseRide(rig,Bm,st,dt,out,base){
   DBG.id=rig.ph;
@@ -332,9 +352,9 @@ export function poseRide(rig,Bm,st,dt,out,base){
   const hb=air?0:sst(0.40,0.95,Math.abs(lean))*sit, lsg=lean<0?-1:1;
   /* targets in the bike frame */
   const airY=(st.tl!=null?lerp(PT.airM,PT.airL,(1-sst(0.12,0.42,st.tl))):0.05)+sy.airH*(st.tl!=null?sst(0.05,0.3,st.tl):1);   /* (number 19: a tall, safe man keeps his hips up in the air, an all-in one folds over the bike) */   /* (brief 115: in the air he draws the bike up under him, knees bent; the legs reach out again for the landing) */
-  let tx=lerp(bp.sx+0.10,-0.10-PT.sdx+sy.hip,stand)+sy.inF*turn*sit+0.03*adab+0.02*hb, ty=lerp(bp.sy+0.10,1.25-PT.sdy+sy.crouch,stand)-0.20*crouch*(0.5+0.5*stand)+(air?airY:0), tz=0.045*Math.sign(dab)*adab-sy.hbZ*hb*lsg;   /* (brief 115, the CEO 2026-12-24: natural turns: he sits on the outer edge of the seat and pushes the bike down under him, he does not hang off the inside) */   /* (fix5: hips a little further to the inside with the leg out; brief 82: and with the lean) */
+  let tx=lerp(bp.sx+0.10,-0.10-PT.sdx+sy.hip,stand)+sy.inF*turn*sit+0.03*adab+0.02*hb, ty=lerp(bp.sy+0.10,1.25-PT.sdy+sy.crouch,stand)-crouch*(PT.crS*sit+0.20*stand)+(air?airY:0), tz=0.045*Math.sign(dab)*adab-sy.hbZ*hb*lsg;   /* (brief 115, the CEO 2026-12-24: natural turns: he sits on the outer edge of the seat and pushes the bike down under him, he does not hang off the inside) */   /* (fix5: hips a little further to the inside with the leg out; brief 82: and with the lean) */
   tx-=sy.whB*wh; ty-=sy.whD*wh; tx-=PT.hipB;   /* (number 19: a man who skims them sits further back and lower) */
-  const rvv=st.gate?st.rev||0:0; if(rvv>0){ ty-=0.12*rvv; tx+=0.06*rvv; }   /* brief 91 round 1: on the revs he drops over the bars (hips 12 cm down, 6 cm forward, the chest pitched below) */
+  const rvv=st.gate?st.rev||0:0; if(rvv>0){ ty-=PT.rvY*rvv; tx+=PT.rvX*rvv; } if(st.gate) tx+=PT.gtX;   /* brief 91 round 1: on the revs he drops over the bars (package 4: forward onto the front of the seat and into its foam, 3 cm; the 12 cm of before sank him through the seat and folded his arms to 35 degrees) */
   /* brief 87: THE WEIGHT SWINGS WITH THE BIKE. Hard on the brakes: the hips are pushed back over the rear fender and the chest drops over the bars (the arms brace); on the gas: the chest drives forward over the bars, the hips are left behind a little (the arms take the pull). The passive part is the spring's own forcing below (aLx). */
   /* (brief 115: he does it himself and a little BEFORE the bike does (wk.bk, wk.gas): on the brakes the hips go back over the rear fender and the arms brace, nearly straight, the chest held up against the stop; with the power he slides up to
      the tank and puts his chest over the bars) */
@@ -342,11 +362,13 @@ export function poseRide(rig,Bm,st,dt,out,base){
   tx+=0.012*Math.sin(rig.tw*0.9+rig.ph*0.7)*sy.bob*(0.4+0.6*stand);   /* (the weight drifts a little back and forth) */   /* (fix5: the whoops: the hips back over the rear fender, the knees a little more bent, the weight off the front wheel) */
   tx-=st.mB||0; ty+=st.mU||0;   /* (brief 98: a mistake before a fall: his hips thrown back, up off the bike) */
   if(air&&pitchB<-0.05) tx-=Math.min(0.07,(-pitchB-0.05)*0.25);   /* nose down on the way down: the hips go back */
-  let tp=lerp(0.90,1.12+PT.sdp,stand)-PT.tpUp+sy.pitch+0.22*crouch*(st.gate?0.4:1)-PT.sitUp*sy.sitK*sst(0.12,0.50,Math.abs(lean))*(air?0:sit)+(PT.gp*wk.gas*(1-0.35*stand)*wk.push-PT.bkp*wk.bk)*sy.shift-clamp(rig.afx*0.005,-0.05,0.05)*(air?0.3:1)+pitchB*(air?0.78:0.5)+0.05*wh+0.012*Math.sin(rig.tw*2.45*sy.bob+rig.ph*1.9)+0.02*Math.sin(rig.tw*0.62+rig.ph*2.3)*sy.bob*(1-0.5*clamp(v/14,0,1))+clamp(rig.sfv*0.045,-0.08,0.10);   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
-  tp+=0.30*rvv; if(st.ges) tp-=st.ges.rx*(0.32*sit+(st.ges.hon?0.42*stand:0.10*stand));   /* (number 13: the race is over: he sits up) */
+  let tp=lerp(0.90-PT.tpUp,1.12+PT.sdp-PT.tpUs,stand)+sy.pitch+0.22*crouch*(st.gate?0.4:1)-PT.sitUp*sy.sitK*sst(0.12,0.50,Math.abs(lean))*(air?0:sit)+(PT.gp*wk.gas*(1-0.35*stand)*wk.push-PT.bkp*wk.bk)*sy.shift-clamp(rig.afx*0.005,-0.05,0.05)*(air?0.3:1)+pitchB*(air?0.78:0.5)+0.05*wh+0.012*Math.sin(rig.tw*2.45*sy.bob+rig.ph*1.9)+0.02*Math.sin(rig.tw*0.62+rig.ph*2.3)*sy.bob*(1-0.5*clamp(v/14,0,1))+clamp(rig.sfv*0.045,-0.08,0.10);   /* torso pitch forward (in the air he holds his body against the bike's pitch) */
+  tp+=PT.rvP*rvv+(st.gate?PT.gtP:0); if(st.ges) tp-=st.ges.rx*(0.32*sit+(st.ges.hon?0.42*stand:0.10*stand));   /* (number 13: the race is over: he sits up) */
   if(air&&Math.abs(pitchB)<0.02) tp-=0.06; tp+=st.mP||0; if(air) tp+=sy.airP;
+  const shFv=PT.shFb+0.012*stand+0.010*wk.gas-0.020*wk.bk+0.012*rvv, shUv=PT.shUp+0.004*stand+0.006*wk.gas+0.012*wk.bk;   /* (package 4: the shoulders' own place on the chest, below) */
+  if(!st.ges&&!st.trk) tp=reachTp(tx,ty,tp,shFv,shUv,st.gate?PT.rLoG:lerp(PT.rLo,PT.rLoS,stand),PT.rHi+PT.rHb*wk.bk);   /* (package 4: the arms' reach sets how far he leans, above) */
   const tnS=air?0:clamp(lean/0.62,-1,1);   /* (brief 115: how deep in a turn, + = to the right) */
-  let tr=-(air?0.62:0.36)*lean;   /* (brief 115: his shoulders stay about a third more upright than the bike in every turn, as a motocross rider's do; brief 82 had rolled them in past the bike) */   /* torso roll relative to the bike: more upright than the bike on the straights and in the air (he stays upright while the bike is whipped under him), brief 82: in a hard turn the shoulders go IN past the bike's own lean (+0.15 rad), was 26 deg more upright than the bike */
+  let tr=-(air?0.62:PT.trK)*lean;   /* (package 4: trK, a fifth more upright than the bike: with a third the outside shoulder sat so low against the outside grip that the outside arm stood level from behind) */   /* (brief 115: his shoulders stay about a third more upright than the bike in every turn, as a motocross rider's do; brief 82 had rolled them in past the bike) */   /* torso roll relative to the bike: more upright than the bike on the straights and in the air (he stays upright while the bike is whipped under him), brief 82: in a hard turn the shoulders go IN past the bike's own lean (+0.15 rad), was 26 deg more upright than the bike */
   /* idle life: the rider works on the bike: shifts a little, faster with speed */
   const sw=Math.sin(rig.tw*(2.3+0.05*v)+rig.ph)*0.7+Math.sin(rig.tw*(5.1+0.1*v)+rig.ph*2.1)*0.3, spd=clamp(v/14,0,1);
   const lz=sy.loose*(1+0.6*(st.tir||0)*sy.tire); tr+=sw*0.025*lz*(0.4+spd); tp+=Math.sin(rig.tw*3.7+rig.ph*1.3)*0.012*lz*(0.4+spd);   /* (number 19: a tired man is looser) */
@@ -416,9 +438,13 @@ export function poseRide(rig,Bm,st,dt,out,base){
   /* the elbows (milestone 2; they were a straight 'wing' out to the side from behind): OUT and a little BACK with the arm visibly bent, as the cover's
      riders: from behind the upper arm drops about 30 degrees from the shoulder to the elbow, the forearm comes back in and down to the grip; each rider
      carries them his own way (rig.sty.flare, rig.sty.up) */
-  o.toeOut=0.12+0.15*adab; o.kneeOut=0.20+0.06*stand; o.elbowOut=(0.62+0.06*turn)*sy.flare; o.elbowUp=(sy.up-1.0)*0.5-0.04+0.05*stand; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.022+0.026*stand+0.018*wk.gas-0.014*wk.bk+PT.shFb-0.05*wk.gas; o.shU=0.008+0.014*stand+PT.shUp+0.03*wk.gas;
+  o.toeOut=0.12+0.15*adab; o.kneeOut=0.20+0.06*stand; o.elbowOut=(0.62+0.06*turn)*sy.flare; o.elbowUp=(sy.up-1.0)*0.5-0.04+0.05*stand; o.elbowBack=0.30; o.elbowAdapt=false;
+  /* package 4: THE SHOULDERS where a man's are (they were shrugged 10 to 13 cm up the spine and back: the jersey's shoulders stood at the helmet's chin, the head sank between them and the arms came out level from behind): reaching for the bars they
+     come forward round the chest (shF), a little more standing and on the gas, back when the arms brace on the brakes, which lifts them a touch (shU) */
+  o.shF=shFv; o.shU=shUv;
   /* brief 115: the two elbows: about level with the shoulders, each rider his own way; the outside one comes up in a turn (he pushes the bars down with it), the inside one drops; the right one sinks as the wrist rolls the gas open and rises as it shuts */
-  { const ln=S[16], tn=clamp(ln/0.62,-1,1), a=tn*tn*(3-2*Math.abs(tn)), l=tn>0, b=PT.eDr-(sy.up-1)*0.22-0.02*wk.gas+0.025*(st.tir||0)*sy.tire;   /* (number 19: and his elbows sag) */ o.ed[0]=b+(l?-PT.eOut:PT.eIn)*a; o.ed[1]=b+(l?PT.eIn:-PT.eOut)*a+PT.eTh*(wk.thr-0.4); o.uy=Math.cos(ln); o.uz=-Math.sin(ln); }
+  /* (package 4: they HANG under the shoulders, seated 20 cm, standing 22 cm, each man 3 cm either way (sy.up: the ones who ride with them high); the exact solve in skeleton() puts them there) */
+  { const ln=S[16], tn=clamp(ln/0.62,-1,1), a=tn*tn*(3-2*Math.abs(tn)), l=tn>0, b=PT.eDr+PT.eSt*stand-PT.eSy*(sy.up-1)-PT.eFl*(sy.flare-1.1)-0.012*wk.gas+0.025*(st.tir||0)*sy.tire+(st.gate?PT.eGt:0);   /* (number 19: and his elbows sag) */ o.ed[0]=b+(l?-PT.eOut:PT.eIn)*a; o.ed[1]=b+(l?PT.eIn:-PT.eOut)*a+PT.eTh*(wk.thr-0.4); o.uy=Math.cos(ln); o.uz=-Math.sin(ln); }
   o.rel[0]=o.rel[1]=0; o.relS[0]=o.relS[1]=0; o.trk=0; o.kneeU=0; o.kneeB=0; if(st.trk&&TRK.fn) TRK.fn(P,Rp,o,st.trk); else if(st.ges&&st.ges.k) gesture(P,Rp,o,st.ges,stand);   /* (number 12: the winner's trick, his fist in the air) */
   /* the reach: the pelvis is pulled / pushed along the line to the pegs so the legs neither overstretch nor fold flat */
   { const hx=P[0], hy=P[1]-0.03, hz=P[2], ax=(o.foot[0]+o.foot[3])*0.5, ay=(o.foot[1]+o.foot[4])*0.5, az=(o.foot[2]+o.foot[5])*0.5;
