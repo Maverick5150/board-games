@@ -12,6 +12,15 @@
   "use strict";
   var P = window.PartyGames; if (!P) return;
   var ID = "mxwar", MXA = window.MXWar && window.MXWar.Art;
+  /* the stage behind this phone: helmets, wheels and the chequered flag, never the dice and cards of the Party default (the same registry line as games/mxwar.js) */
+  (function () {
+    try {
+      var B = window.BGUI; if (!B) return;
+      var G = { helmet: '<path d="M4 14a8 8 0 0 1 16-1.5V15h-6.5L12 18H6.5A2.5 2.5 0 0 1 4 15.5z"/><path d="M13.5 12.5H20"/><path d="M8 8.5l3 1"/>', wheel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4v5.8M12 14.2V20M4 12h5.8M14.2 12H20"/>', checkflag: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/><path d="M9 4v8M13 4v8M5 8h11"/>' };
+      if (B.icon && B.icon.add) Object.keys(G).forEach(function (k) { if (!B.icon.has || !B.icon.has(k)) B.icon.add(k, G[k]); });
+      if (B.stage && B.stage.register) B.stage.register(ID, { motifs: ["helmet", "wheel", "checkflag", "helmet"] });
+    } catch (e) { }
+  })();
   var sentStep = "", autoLocal = null, autoAt = 0, su = { key: "", num: "", bike: "" }, LKEY = "bg_mxwar_party";
   var camLocal = null, camAt = 0, camOpen = false;   /* fix46b: the "TV camera" control: the mode this phone just asked for (until the TV confirms it), the list open */
   function css() {
