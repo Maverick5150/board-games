@@ -16,7 +16,7 @@ const near=(T,grid,key,CS,x,z,r,skip)=>{ const gx=Math.floor(x/CS), gz=Math.floo
 export function* treeVary(T,A,o){ o=o||{};
   /* (the planting gives 0.7 to 1.2 of a kind's height: with this a wood runs from about 0.62 to 1.34, and every crown its own width; among the firs and pines one in six is young (0.42 to 0.68)
      and one in ten an old giant (1.18 to 1.4): a fir wood's top is never a comb) */
-  for(const t of T){ const u=h01(t.x,t.z,7), kh=t.b?0.94+0.12*u:t.con?(u<0.16?0.42+1.6*u:u>0.9?1.18+2.2*(u-0.9):0.86+0.3*(u-0.16)/0.74):0.885+0.23*u, kw=0.95+0.10*h01(t.x,t.z,13); t.h*=kh; t.w*=kh*kw; }
+  for(const t of T){ const u=h01(t.x,t.z,7), kh=t.b?0.94+0.12*u:t.con?(u<0.16?0.42+1.6*u:u>0.9?1.18+2.2*(u-0.9):0.86+0.3*(u-0.16)/0.74):(u<0.08?1.22+2.5*u:0.74+0.5*(u-0.08)/0.92), kw=0.95+0.10*h01(t.x,t.z,13); t.h*=kh; t.w*=kh*kw; if(!t.b&&!t.con){ const g=0.84+0.32*h01(t.x,t.z,19), hu=0.07*(h01(t.x,t.z,23)-0.5); t.t=[t.t[0]*g*(1+hu),t.t[1]*g,t.t[2]*g*(1-hu)]; } }   /* (a wood of broadleaf trees: some a third lower, one in twelve standing out over the rest; each its own shade of green) */
   const CS=20, key=(i,j)=>i*65536+j; let grid=new Map(); const build=()=>{ grid=new Map(); for(let i=0;i<T.length;i++){ const t=T[i], k=key(Math.floor(t.x/CS),Math.floor(t.z/CS)); let a=grid.get(k); if(!a) grid.set(k,a=[]); a.push(i); } }; build();
   /* the edge of a wood is not a row of trees: in front of a tree that stands at the edge (nothing between it and the track) a young one of its kind and a bush; paid for by the trees deep inside a wood
      far from the track, that no lens sees (one in three of those with four neighbours within 14 m) */
@@ -72,7 +72,7 @@ void main(){ vec4 mvPosition=modelViewMatrix*vec4(position,1.0); gl_Position=pro
 }`;
 /* (uSun, uSky: the scene's sun and sky as the picture's own light would have them; uRim: the light through the leaves at the edge of a crown with the sun behind it; uHz: the air: from x metres,
    y metres to two thirds, z at most, w its colour against the fog's; uTs: the sheet's size in texels (how small the picture is drawn here)) */
-const FS_TREE=`uniform sampler2D map; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uRim; uniform vec4 uHz; uniform vec4 uQ; uniform vec2 uTs; uniform float uMs; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec4 vF; varying float vIn;
+const FS_TREE=`uniform sampler2D map; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uRim; uniform vec4 uHz; uniform vec4 uQ; uniform vec2 uTs; uniform float uMs; uniform float uOv; uniform vec2 uEn; varying vec2 vUv; varying vec3 vT; varying float vCut; varying vec4 vF; varying float vIn;
 #include <common>
 #include <fog_pars_fragment>
 vec3 lin3(vec3 c){ c=min(c,vec3(1.0)); return c*(c*(c*0.305306011+0.682171111)+0.012522878); }
@@ -82,10 +82,11 @@ void main(){ vec4 t=texture2D(map,vUv); vec2 ts=vUv*uTs; float lod=max(0.0,0.5*l
   /* (tb: the crown round this point: its thickness (the edge) and its average colour (the light the leaves pass on to each other inside the crown); leaf: green over red (the wood has no light through it);
      low: the floor of a wood, in the shade of its roof) */
   vec4 tb=texture2D(map,vUv,2.0); vec3 cb=lin3(tb.rgb/max(tb.a,0.02));
-  float edge=(1.0-smoothstep(0.35,0.95,tb.a))*(1.0-smoothstep(0.8,2.2,lod))*(1.0-smoothstep(25.0,70.0,vF.w)), leaf=smoothstep(0.08,0.25,(c.g-max(c.r,c.b*1.1))/max(c.g,0.0005)),
+  float fe=(1.0-smoothstep(0.8,2.2,lod))*(1.0-smoothstep(25.0,70.0,vF.w)), eL=1.0-smoothstep(0.35,0.95,tb.a), edge=(1.0-smoothstep(0.42,0.82,texture2D(map,vUv,4.5).a))*(0.3+0.7*eL)*fe, leaf=smoothstep(0.08,0.25,(c.g-max(c.r,c.b*1.1))/max(c.g,0.0005)),
     back=smoothstep(0.25,-0.70,vF.x), side=clamp(vF.y,-1.0,1.0), lit=uQ.w*mix(1.0,mix(0.16,0.28,leaf),back)*(1.0+0.30*side), low=vIn*(1.0-smoothstep(0.12,0.62,vF.z));
-  vec3 col=(c+cb*uQ.x*(1.0+0.5*back))*vT*(uSun*lit*(1.0-0.8*low)+uSky*uQ.y*(1.0-0.18*side)*(1.0-0.45*low))+uRim*vT*leaf*back*(0.04+1.3*edge)*(1.0-low);
-  vec3 F=cb*vT*uSky*uQ.z*(1.0-0.25*low)*mix(0.5,1.0,leaf); col+=F*exp(-col/max(F,vec3(0.00001)));   /* (the sky's light the leaves pass on into the crown's own shade, cool, and only where it is dark: the film curve's deep blacks never swallow a crown, and the lit side keeps its sun) */
+  vec3 col=(c+cb*uQ.x*(1.0+0.5*back))*vT*(uSun*lit*(1.0-0.8*low)+uSky*uQ.y*(1.0-0.18*side)*(1.0-0.45*low))+uRim*vT*leaf*back*(0.03+1.2*edge)*(1.0-low);   /* (edge: the crown's outer edge only (a far smaller picture of it says where that is), not round every hole inside it) */
+  float kn=1.0-smoothstep(12.0,80.0,vF.w); col*=mix(1.0,uEn.x,kn);   /* (uEn: the better settings light every other thing with a picture of the sky too, and their film presses the dark of a near crown hard: a near tree gets that light back here) */
+  vec3 F=cb*vT*mix(vec3(dot(uSky,vec3(0.3333))),uSky,leaf)*uQ.z*mix(1.0,uEn.y,kn)*(1.0-0.25*low)*mix(0.35,1.0,leaf); F=mix(F,vec3(dot(F,vec3(0.3333))),0.55*kn*step(1.001,uEn.y)); col+=F*exp(-col/max(F,vec3(0.00001)));   /* (bark takes the sky's light grey, not blue: no pale blue pipes) */   /* (the sky's light the leaves pass on into the crown's own shade, cool, and only where it is dark: the film curve's deep blacks never swallow a crown, and the lit side keeps its sun) */
   gl_FragColor=vec4(col,a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -95,15 +96,15 @@ void main(){ vec4 t=texture2D(map,vUv); vec2 ts=vUv*uTs; float lod=max(0.0,0.5*l
     #else
       float fogF=smoothstep(fogNear,fogFar,vFogDepth);
     #endif
-    float ff=fogF*(1.0-0.5*low), hz=max(0.0,uHz.z*(1.0-exp(-max(vFogDepth-uHz.x,0.0)/uHz.y))*(1.0-0.8*low)-ff);   /* (the day's own fog first; the air of a clear day on top of it, a little darker than the fog) */
+    float ff=fogF*(1.0-0.5*low*(1.0-uOv)), hz=max(0.0,uHz.z*(1.0-exp(-max(vFogDepth-uHz.x,0.0)/uHz.y))*(1.0-0.8*low*(1.0-uOv))-ff);   /* (the day's own fog first; the air of a clear day on top of it, a little darker than the fog) */
     gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,fogColor*uHz.w,hz),fogColor,ff);
   #endif
 }`;
 /* the calibration: the bake's sun was 0.70 and its sky 0.58 of a white light; three.js lights a white surface with intensity / pi */
-const KS=1/(1.28*Math.PI), KK=1/(1.28*Math.PI), RIM=new THREE.Vector3(0.06,0.17,0.02);
+const EN=[1.0,3.0,9.0], KS=1/(1.28*Math.PI), KK=1/(1.28*Math.PI), RIM=new THREE.Vector3(0.072,0.19,0.018);
 export function treeLook(me,o){ if(!me) return me; o=o||{}; const m=me.material, U=m.uniforms;
   Object.assign(U,{uSun:{value:new THREE.Vector3(1.1,1.05,0.95)},uSky:{value:new THREE.Vector3(0.35,0.38,0.42)},uRim:{value:new THREE.Vector3(0.3,0.4,0.06)},uSd3:{value:new THREE.Vector3(-0.6,0.5,0.4)},
-    uTs:{value:new THREE.Vector2(o.tw||1024,o.th||1024)},uQ:{value:new THREE.Vector4(0.22,1.4,6.0,1.3)},uHz:{value:new THREE.Vector4(90,260,o.hz!=null?o.hz:0.5,0.8)}});
+    uTs:{value:new THREE.Vector2(o.tw||1024,o.th||1024)},uQ:{value:new THREE.Vector4(0.22,1.4,6.0,1.3)},uHz:{value:new THREE.Vector4(90,260,o.hz!=null?o.hz:0.5,0.8)},uOv:{value:0},uEn:{value:new THREE.Vector2(1,0)}}); const HZ0=U.uHz.value.clone();
   m.vertexShader=o.line?VS_LINE:VS_TREE; m.fragmentShader=FS_TREE; m.needsUpdate=true;
   if(o.T&&me.geometry.attributes.aT){ const at=me.geometry.attributes.aT, v=at.array, T=o.T; for(let i=0;i<T.length&&i*3+1<v.length;i++) v[i*3+1]+=Math.round(8*Math.max(0,Math.min(1,T[i].crowd||0))); at.needsUpdate=true; }   /* (how deep in the wood: the whole eighths over the tint's own -0.3 to 0.3) */
   if(o.line&&m.uniforms.map.value&&m.uniforms.map.value.image){ const im=m.uniforms.map.value.image; U.uTs.value.set(im.width||1024,im.height||96); }
@@ -111,7 +112,8 @@ export function treeLook(me,o){ if(!me) return me; o=o||{}; const m=me.material,
   me.onBeforeRender=function(r,s,c,g,mt,gr){ ob.call(this,r,s,c,g,mt,gr); if(s&&s!==sc&&s.isScene){ let a=null, b=null; for(const x of s.children){ if(!a&&x.isDirectionalLight) a=x; if(!b&&x.isHemisphereLight) b=x; } if(a||b){ sc=s; sun=a; hemi=b; } }
     if(sun){ const k=sun.intensity*KS; U.uSun.value.set(sun.color.r*k,sun.color.g*k,sun.color.b*k); U.uSd3.value.subVectors(sun.position,sun.target.position).normalize(); U.uRim.value.copy(RIM).multiply(U.uSun.value); }
     if(hemi){ const k=hemi.intensity*KK; U.uSky.value.set((hemi.color.r*0.75+hemi.groundColor.r*0.25)*k,(hemi.color.g*0.75+hemi.groundColor.g*0.25)*k,(hemi.color.b*0.75+hemi.groundColor.b*0.25)*k); }
-    U.uQ.value.z=s&&s.environment?9.0:6.0; };   /* (where the scene lights its things with a sky picture too (the better settings), the leaves' own shade gets that much more of it) */
+    { const a=U.uSun.value, b=U.uSky.value, q=Math.hypot(a.x,a.y,a.z)/Math.max(1e-4,Math.hypot(b.x,b.y,b.z)), d=Math.min(1,Math.max(0,(q-1.6)/2.6)); const e=d*d*(3-2*d), ov=1-e; U.uRim.value.multiplyScalar(e); U.uOv.value=ov; U.uHz.value.set(HZ0.x-30*ov,HZ0.y,Math.min(0.85,HZ0.z+0.12*ov),HZ0.w+0.1*ov); }   /* (and under it the air is thicker and paler: each row of a wood greyer than the one before it) */   /* (light through the leaves needs a sun to come through: under a grey sky (the sun hardly brighter than the sky) the edges of a crown get none, no lime fringes on the firs of a rain day) */
+    const en=!!(s&&s.environment); U.uQ.value.z=en?EN[2]:6.0; U.uEn.value.set(en?EN[0]:1,en?EN[1]:1); };   /* (EN: gain, the near crowns' lift, the shade's lift on the settings with the sky picture: measured against the Fire TV's picture of the same wood) */   /* (where the scene lights its things with a sky picture too (the better settings), the leaves' own shade gets that much more of it) */
   return me; }
 
 /* ---------------- the far edge of the woods as one picture (in place of r3d-outdoor.js lineTex): three rows of the venue's own trees, the back ones taller (the hill behind) and darker (deeper
