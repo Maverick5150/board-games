@@ -7,6 +7,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,clamp,rngf} from "./r3d-util.js";
+import {siteUp} from "./r3d-era-looks.js";   /* (the things of the time: no pop-up tent, quad or lamp tower in the old years) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const DIRT=lin("#5a4332"), DUST=lin("#7a6652");
 
@@ -68,7 +69,7 @@ function flagMast(B,r,col){ B.pole(B.w(0,0,0),B.w(0,0,3.6),0.03,STEEL); const a=
 /* ---------------- where they stand ---------------- */
 export function createSite(C,look,q,opt){
   opt=opt||{}; const ground=opt.ground, outd=C.kind==="outdoor", lo=!!q.lo, Co=CO(), o={}, L=C.L, r=rngf(9091+Math.round(L)), B=new Bag(), F=C.layout&&C.layout.floor, items=[]; B.hi=!lo;
-  const people=opt.people||[], avoid=opt.avoid||[], exit=opt.exit, IT=[];
+  const people=opt.people||[], avoid=opt.avoid||[], exit=opt.exit, IT=[], YR=look&&look.year;
   /* the start straight is the riders' ground too: nothing may lie on it or stick out from under its edge */
   const SP=C.S, onStart=(x,z,rad)=>{ if(SP&&SP.n) for(let i=0;i<SP.n;i+=4) if(Math.hypot(SP.x[i]-x,SP.z[i]-z)<SP.hw[i]+rad+1.2) return true; return false; };
   const free=(x,z,rad)=>{ if(onStart(x,z,rad)) return false; if(F&&!outd&&(x<F[0]+rad+0.8||x>F[1]-rad-0.8||z<F[2]+rad+0.8||z>F[3]-rad-0.8)) return false; const g=ground(x,z); if(g.in>-(rad+1.6)) return false; if(exit&&exit.near&&exit.near(x,z)<rad+4) return false;
@@ -79,12 +80,13 @@ export function createSite(C,look,q,opt){
   const spot=(s0,span,offs,rad)=>{ for(let t=0;t<8;t++){ const s=Co.wrap(C,s0+(t%4)*span/4); for(const off of offs) for(const sd of (t<4?[1,-1]:[-1,1])){ const f=Co.frame(C,s,o), lat=sd*(f.hw+off+rad), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(free(x,z,rad)) return {x,z,th:f.th+(sd>0?0:PI)+(r()-0.5)*0.4,s,sd}; } } return null; };
   /* the medics' post: next to the first medics, their quad and a tent; the track crew: a barrow and a bin */
   const meds=people.filter(p=>p.k==="med"), crews=people.filter(p=>p.k==="crew");
-  if(meds.length){ const m=meds[0], th=m.th0; for(const k of [3.4,4.4,5.4]) for(const sg of [1,-1]){ const dx=-Math.sin(th)*sg*1.8, dz=Math.cos(th)*sg*1.8, x=m.x0-Math.cos(th)*k+dx, z=m.z0-Math.sin(th)*k+dz; if(free(x,z,1.3)&&!items.length){ put(quadBike,x,z,th+PI/2+(sg>0?0:PI),1.3); } }
-    if(outd) for(const k of [3.0,4.5,6.0]) for(const sg of [1,-1,2,-2]){ const x=m.x0-Math.cos(th)*k-Math.sin(th)*sg*2.6, z=m.z0-Math.sin(th)*k+Math.cos(th)*sg*2.6; if(items.length<2&&free(x,z,2.1)){ put(tent,x,z,th,2.1,3.0); } } }   /* (2026-12-27: no tent and no bin on the floor of a stadium: they stand outdoors only) */
+  if(meds.length){ const m=meds[0], th=m.th0; for(const k of [3.4,4.4,5.4]) for(const sg of [1,-1]){ const dx=-Math.sin(th)*sg*1.8, dz=Math.cos(th)*sg*1.8, x=m.x0-Math.cos(th)*k+dx, z=m.z0-Math.sin(th)*k+dz; if(free(x,z,1.3)&&!items.length&&siteUp("quad",YR)){ put(quadBike,x,z,th+PI/2+(sg>0?0:PI),1.3); } }
+    if(outd) for(const k of [3.0,4.5,6.0]) for(const sg of [1,-1,2,-2]){ const x=m.x0-Math.cos(th)*k-Math.sin(th)*sg*2.6, z=m.z0-Math.sin(th)*k+Math.cos(th)*sg*2.6; if(items.length<2&&siteUp("tent",YR)&&free(x,z,2.1)){ put(tent,x,z,th,2.1,3.0); } } }   /* (2026-12-27: no tent and no bin on the floor of a stadium: they stand outdoors only) */
   for(const c of crews.slice(0,outd?4:3)){ const th=c.th0, k=2.6; const x=c.x0-Math.cos(th)*k, z=c.z0-Math.sin(th)*k; r(); if(free(x,z,0.7)) put(barrow,x,z,th+(r()-0.5)*1.0,0.7); }
   /* (package 9) no bin anywhere inside the course (a green bin stood at the top of the riders' introductions), and on a stadium floor only what a supercross floor has: cable ramps and the medics' stretchers (the tyre stacks read as bins) */
   const plan=outd?[["tent",4,2.6],["gen",2,2],["truck",1,4.8],["tyre",4,1.3],["straw",3,1.4],["ramp",2,0.8],["quad",1,1.4],["stretch",1,1.1]]
     :[["ramp",2,0.8],["stretch",1,1.1]];
+  for(let k=plan.length-1;k>=0;k--) if(!siteUp(plan[k][0],YR)) plan.splice(k,1);
   const FN={tent:(B2,r2)=>tent(B2,r2,3.0),gen:generator,truck:waterTruck,tyre:tyreRow,straw:straw,bin:bin,ramp:cableRamp,quad:quadBike,flag:(B2,r2)=>flagMast(B2,r2,[BLUE,RED,GRN,ORG][(r2()*4)|0]),stretch:stretcherStack};
   /* a back board lies ready behind a medic, or nowhere */
   const byMedic=rad=>{ for(const m of meds) for(const k of [2.2,2.8,3.6]) for(const sg of [1,-1]){ const c=Math.cos(m.th0), n=Math.sin(m.th0), x=m.x0-c*k-n*sg*0.8, z=m.z0-n*k+c*sg*0.8; if(free(x,z,rad)) return {x,z,th:m.th0+PI/2+(r()-0.5)*0.5}; } return null; };

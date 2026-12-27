@@ -8,7 +8,8 @@
      eraCrew(list,year) no hi-vis vest with its bands and no hard hat before 2000: shirts, polos and work jackets of the time (r3d-crew.js)
      gearWords(era)     the words printed on the jerseys, the trousers and the bikes' side panels, by the gear's era (r3d-gear.js)
      banWords(year)     the tall banners' words (r3d-stadium-art.js propsTex): the class of the time, no slang before its time
-     canopyUp()         pop-up canopies in the paddock camp only from 1985 (r3d-camp.js)
+     canopyUp()         pop-up canopies in the paddock camp only from 1988 (the instant shelter came in 1983) (r3d-camp.js)
+     siteUp(kind,year)  the furniture beside an outdoor track (r3d-site.js): pop-up tents from 1988, the medics' quad from 1985, the lamp towers from 1990
    Nothing random here, nothing the race model sees: what a saved race does is not changed. */
 import {OLD} from "./r3d-olddays.js";
 const since=(y,from)=>!(y>0)||y>=from;   /* (no year: today) */
@@ -39,9 +40,12 @@ export const gearWords=era=>GW[era|0]||GW[2];
 export function banWords(year){ const y=year|0, cg=since(y,2009)?2:since(y,2003)?1:0, sg=since(y,2012)?2:since(y,1990)?1:0;
   return {cls:["250","SX","450"][cg],a:["HOLE","BIG","SEND"][sg],b:["SHOT","AIR","IT"][sg],set:cg*3+sg}; }
 export const banNow=()=>banWords(yNow());
-export const canopyUp=()=>since(yNow(),1985);
+export const canopyUp=()=>since(yNow(),1988);
 /* the open-face helmet of the 1970s (r3d-rider-model.js addHelmet, when the old-days table says open): below the goggles the shell is painted as his bare jaw and cheeks
    (the front of the shell is already set back behind the face), the face takes more of the light, the chin bar is a mouth guard: a plate in front of the mouth that juts less */
 export const openJaw=(dx,dy,dz)=>dx>0.34&&dy<-0.17;
 export const openSkin=S=>[S[0]*0.46,S[1]*0.44,S[2]*0.42];
 export const openGuard={jut:0.022,ru:0.007,rv:0.020,lit:1.45};
+/* the furniture of an outdoor race day by its kind (r3d-site.js plan): what came later stays away from the older years */
+const SITE={tent:1988,quad:1985,gen:1990};
+export const siteUp=(kind,year)=>since(year|0,SITE[kind]||0);

@@ -31,7 +31,7 @@ export function era(year){
   /* the bike */
   o.twin=y<=1980; o.travel=y<=1974?0.12:y<=1977?0.16:y<=1980?0.19:y<=1981?0.24:y<=1984?0.27:y<=1989?0.29:0.30; o.sag=o.travel*0.33;
   o.air=y<=1981; o.drumF=y<=1981; o.drumR=y<=1984; o.roundPlate=y<=1984; o.roundTank=y<=1981; o.longSeat=y<=1986; o.pipe=y<=2003;
-  o.open=y<=1980; o.mouth=y<=1980;                              /* open-face helmet, peak and mouth guard */
+  o.open=y<=1977; o.mouth=y<=1977;                              /* open-face helmet, peak and mouth guard (by 1978-79 the full-face helmet had taken over at the front of the field) */
   /* the style (r3d-style.js carries the man; this is the time): how much he stands, how rarely he scrubs, when a whip is ridden at all */
   o.stand=y<=1979?0.45:y<=1985?0.62:y<=1991?0.8:0.95; o.scrub=y<=1989?0:y<=1994?0.35:y<=1997?0.7:1; o.whip=y<=1989?0:y<=1993?0.3:y<=1996?0.6:1; o.feet=y<=1985?1:y<=1992?0.7:0.5;
   /* the finish line tricks: heel-clickers in the seventies, no-footers in the early nineties (ridden over the last jump, only the winner, only in a stadium or on a straight) */
