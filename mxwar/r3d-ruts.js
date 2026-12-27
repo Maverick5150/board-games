@@ -13,7 +13,7 @@ const SIG=0.2, N0=8, LIP=0.7, LIPS=0.42, KEEP_HEAT=0.85, KEEP_MAIN=0.75, DL=0.12
 /* WHAT THE SOIL DOES (look.soil from layouts.js; a venue's name can refine it): dk the depth that a wheel can dig, nk how many passes it takes (higher = harder ground), lip how much of the dug dirt piles up, pol how fast the used line polishes
    (hard clay shines blue-black), wav the washboard waves of loose ground, bump the braking bumps. Sand (Southwick) digs deep and wavy, hard clay hardly digs and polishes, loam sits between, a stadium's watered clay is firm and shiny. */
 const SOIL={sand:{dk:1.5,nk:0.7,lip:0.65,pol:0.15,wav:1,bump:1.3},hardpack:{dk:0.5,nk:1.7,lip:0.3,pol:1,wav:0,bump:0.5},loam:{dk:1,nk:1,lip:0.5,pol:0.6,wav:0.3,bump:1},"stadium-dirt":{dk:1,nk:1,lip:0.5,pol:0.8,wav:0,bump:1}};
-const VENUE=[[/southwick|daytona/i,{dk:1.15,wav:1.3}],[/high ?point|budds|red ?bud|unadilla|washougal/i,{dk:1.1,nk:0.9,wav:0.5}],[/glen helen|pala|hangtown|fox|carlsbad/i,{dk:0.9,pol:1.1}],[/thunder|ironman|spring creek/i,{dk:1.05,nk:0.9}]];
+const VENUE=[[/southwick|wick|daytona/i,{dk:1.15,wav:1.3}],[/high.?point|budds|red.?bud|unadilla|washougal/i,{dk:1.1,nk:0.9,wav:0.5}],[/glen.?helen|pala|hangtown|fox|carlsbad/i,{dk:0.9,pol:1.1}],[/thunder|ironman|spring.?creek/i,{dk:1.05,nk:0.9}]];
 export function soilOf(look,id){ const b=SOIL[look&&look.soil]||SOIL[look&&look.around&&String(look.around).indexOf("stadium")===0?"stadium-dirt":"loam"], o=Object.assign({},b); for(let i=0;i<VENUE.length;i++) if(VENUE[i][0].test(id||"")){ const v=VENUE[i][1]; for(const k in v) o[k]=b[k]!=null&&k!=="wav"?b[k]*v[k]:v[k]; break; } return o; }
 const STORE=new Map();   /* the night's memory per track, kept while the page lives: {N, end (the laps the night had run when the last race left it), ns, nv} */
 export const nightM=p=>0.12+1.08*Math.pow(clamp(p,0,1),1.25);   /* r3d-track.js nightLevels' m, the old fixed ruts' depth over the night */
@@ -83,7 +83,7 @@ export function createRuts(R,o){
       data[p+3]=Math.round(clamp(0.5+h*1.25,0,1)*255); } }   /* the signed height: 0.5 = the groomed level, below = trench (0.4 m = 0), above = lip */
   /* up to `max` dirty rows a frame (or until ms is spent): the rows that changed are queued for the mesh (pub) */
   function process(max,ms){
-    let done=0; const t0=ms>0?now():0;
+    let done=0; const t0=ms>0?now():0; if(job) stepJob(ms>0?ms*0.5:1e9);
     while(nList>0&&done<max){ const i=list[--nList]; dirty[i]=0; heightRow(i); done++;
       for(let q=-1;q<=1;q++){ const t=(i+q+ns)%ns; if(!prow[t]){ prow[t]=1; pub[nPub++]=t; } }
       if(ms>0&&(done&7)===0&&now()-t0>ms) break; }
@@ -102,25 +102,34 @@ export function createRuts(R,o){
   /* every row again, over the next frames (not at once: process() does a few at a time, the picture never waits for a whole lap of them) */
   function all(){ for(let i=ns-1;i>=0;i--) mark(i); }
   function fresh(){ all(); }
-  /* the night: base = the laps the night ran before this race, total = the night's laps in all, len = this race's laps */
+  /* the night: base = the laps the night ran before this race, total = the night's laps in all, len = this race's laps.
+     The table is made over the next frames (a JOB: a few rows at a time, the picture never waits for a lap of them): zero = a new night, keep = the same night one race on (the crew grooms it first), merge = races of the night nobody watched
+     are filled in from the racing line's share, prior = a table that is not there at all, text = a saved night is read back first */
+  let job=null;
   function setNight(n){
-    n=n||{}; base=Math.max(0,+n.base||0); total=Math.max(1e-6,+n.total||2); len=Math.max(1,+n.len||1); laps=0; saved=false;
-    const k=base+len>=total-0.01?KEEP_MAIN:KEEP_HEAT;
-    if(base<0.05){ N.fill(0); BM.fill(0); st.end=0; }
-    else{ if(!(st.end>0)) load(base);   /* a saved night: the table the page wrote when its last race ended */
-      if(st.end>0&&Math.abs(st.end-base)<0.75){ for(let i=0;i<N.length;i++){ N[i]*=k; BM[i]*=k; } }
-      else if(st.end>0&&st.end<base){ const T=new Float32Array(N.length), U=new Float32Array(N.length); prior(base/total,T,U); for(let i=0;i<N.length;i++){ N[i]=Math.max(N[i]*k,T[i]); BM[i]=Math.max(BM[i]*k,U[i]); } }   /* (races of the night nobody watched: the racing line's share fills them in) */
-      else prior(base/total,N,BM); }
-    st.end=base; N0s.set(N); B0s.set(BM); pv.fill(0); nList=0; dirty.fill(0); all(); }
+    n=n||{}; base=Math.max(0,+n.base||0); total=Math.max(1e-6,+n.total||2); len=Math.max(1,+n.len||1); laps=0; saved=false; pv.fill(0); nList=0; dirty.fill(0);
+    const k=base+len>=total-0.01?KEEP_MAIN:KEEP_HEAT; let txt=null;
+    if(base<0.05){ N.fill(0); BM.fill(0); job={mode:"zero",i:0}; }
+    else{ if(!(st.end>0)) txt=saved0(base);   /* a saved night: the table the page wrote when its last race ended */
+      const e=txt?txt.end:st.end;
+      job={mode:e>0&&Math.abs(e-base)<0.75?"keep":e>0&&e<base?"merge":"prior",i:0,k:k,p:base/total,txt:txt,at:0,n:0,z:0}; }
+    st.end=base; if(job.mode==="zero"){ finishJob(); all(); } }
+  function finishJob(){ job=null; N0s.set(N); B0s.set(BM); }
+  function stepJob(ms){
+    const t0=now(); let J=job; if(!J) return;
+    if(J.txt){ const T=J.txt; if(!decode(T,J,N,"n")||!decode(T,J,BM,"b")) return; J.txt=null; }   /* (resumable: a few thousand bytes a call) */
+    const m=nightM(J.p), n0=N0*SO.nk;
+    while(J.i<ns){ const i=J.i++, b=i*nv;
+      if(J.mode==="keep"){ for(let j=0;j<nv;j++){ N[b+j]*=J.k; BM[b+j]*=J.k; } }
+      else{ const dm=DMAX[i], A=clamp(rows.A[i]||0,0,1), line=rows.line[i]||0, base0=0.2*A*m, st0=0.3*(1-A)*sstep(0,0.5,m), brk=BRK[i], mg=J.mode==="merge";
+        for(let j=0;j<nv;j++){ const lat=latOf(j); let t=0, u=0;
+          if(Math.abs(lat)<=EDGE[i]){ const g=Math.exp(-0.5*Math.pow((lat-line)/0.4,2)), w1=Math.exp(-0.5*Math.pow((lat-line-Math.sign(line||1)*0.6)/0.3,2)), g0=0.04*st0*(Math.exp(-0.5*Math.pow((lat+0.62)/0.3,2))+Math.exp(-0.5*Math.pow((lat-0.62)/0.3,2))),
+              d=Math.min(0.93*dm,base0*(g+0.35*w1)+g0); t=d>0&&dm>0?-n0*Math.log(1-d/dm):0; u=brk>0.15?brk*m*14*Math.exp(-0.5*Math.pow((lat-line)/0.9,2)):0; }
+          if(mg){ N[b+j]=Math.max(N[b+j]*J.k,t); BM[b+j]=Math.max(BM[b+j]*J.k,u); } else{ N[b+j]=t; BM[b+j]=u; } } }
+      mark(i); if((J.i&15)===0&&now()-t0>ms) break; }
+    if(J.i>=ns) finishJob(); }
   /* the same night again from its start (the gate of a race that is run over) */
-  function restart(){ N.set(N0s); BM.set(B0s); st.end=base; laps=0; saved=false; pv.fill(0); nList=0; dirty.fill(0); all(); }
-  /* a table that is not there: what the night's p has dug where the racing line runs (the old fixed ruts' place and depth), as a memory */
-  function prior(p,T,U){
-    const m=nightM(p), n0=N0*SO.nk;
-    for(let i=0;i<ns;i++){ const A=clamp(rows.A[i]||0,0,1), line=rows.line[i]||0, b=i*nv, dm=DMAX[i], base0=0.2*A*m, st0=0.3*(1-A)*sstep(0,0.5,m), brk=BRK[i];
-      for(let j=0;j<nv;j++){ const lat=latOf(j); if(Math.abs(lat)>EDGE[i]){ T[b+j]=0; U[b+j]=0; continue; }
-        const g=Math.exp(-0.5*Math.pow((lat-line)/0.4,2)), w1=Math.exp(-0.5*Math.pow((lat-line-Math.sign(line||1)*0.6)/0.3,2)), g0=0.04*st0*(Math.exp(-0.5*Math.pow((lat+0.62)/0.3,2))+Math.exp(-0.5*Math.pow((lat-0.62)/0.3,2))),
-          t=Math.min(0.93*dm,base0*(g+0.35*w1)+g0); T[b+j]=t>0&&dm>0?-n0*Math.log(1-t/dm):0; U[b+j]=brk>0.15?brk*m*14*Math.exp(-0.5*Math.pow((lat-line)/0.9,2)):0; } } }
+  function restart(){ if(job) return; N.set(N0s); BM.set(B0s); st.end=base; laps=0; saved=false; pv.fill(0); nList=0; dirty.fill(0); all(); }
   /* a fall: a gouge where the bike went down (a few passes' worth, at once) */
   function gouge(s,lat,w){ const i=Math.round(s/ds)%ns; stampRow(i,lat,w||4,0); stampRow((i+1)%ns,lat,(w||4)*0.7,0); stampRow((i+ns-1)%ns,lat,(w||4)*0.7,0); }
   /* THE SAVE: the night's table is written when a race ends (and when the page is left), and read back by setNight when this page has no table of it (a season saved between two races, a restarted TV).
@@ -128,11 +137,14 @@ export function createRuts(R,o){
   const SLOT="bg_mxwar_ruts1";
   function pack(a){ const out=[]; let z=0; for(let i=0;i<a.length;i++){ const q=Math.min(255,Math.round(Math.sqrt(a[i])*12)); if(q===0){ z++; if(z===255){ out.push(0,255); z=0; } } else{ if(z){ out.push(0,z); z=0; } out.push(q); } } if(z) out.push(0,z);
     let s=""; for(let i=0;i<out.length;i+=4096) s+=String.fromCharCode.apply(null,out.slice(i,i+4096)); return btoa(s); }
-  function unpack(t,a){ a.fill(0); const s=atob(t); let k=0; for(let i=0;i<s.length&&k<a.length;i++){ const c=s.charCodeAt(i); if(c===0){ k+=s.charCodeAt(++i)||0; } else{ const v=c/12; a[k++]=v*v; } } }
+  /* resumable: reads up to 6000 bytes into a (J.s = the text, J.at = where it stands, J.n the cell, J.z), true when the array is whole */
+  function decode(T,J,a,w){ if(J.w!==w){ J.w=w; J.s=atob(T[w]); J.at=0; J.n=0; a.fill(0); } const s=J.s, end=Math.min(s.length,J.at+6000);
+    while(J.at<end&&J.n<a.length){ const c=s.charCodeAt(J.at++); if(c===0){ J.n+=s.charCodeAt(J.at++)||0; } else{ const v=c/12; a[J.n++]=v*v; } }
+    if(J.at>=s.length||J.n>=a.length){ J.w=null; return true; } return false; }
   function persist(){ try{ if(!(st.end>0)||typeof localStorage==="undefined") return false; localStorage.setItem(SLOT,JSON.stringify({k:key,end:+st.end.toFixed(3),n:pack(N),b:pack(BM)})); return true; }catch(e){ return false; } }
-  function load(b){ try{ if(typeof localStorage==="undefined") return false; const j=JSON.parse(localStorage.getItem(SLOT)||"null"); if(!j||j.k!==key||!(j.end>0)||Math.abs(j.end-b)>0.75&&!(j.end<b)) return false; unpack(j.n,N); unpack(j.b,BM); st.end=j.end; return true; }catch(e){ return false; } }
+  function saved0(b){ try{ if(typeof localStorage==="undefined") return null; const j=JSON.parse(localStorage.getItem(SLOT)||"null"); if(!j||j.k!==key||!(j.end>0)||!(Math.abs(j.end-b)<0.75||j.end<b)) return null; return j; }catch(e){ return null; } }
   function stats(){ let mx=0, bm=0, cnt=0; for(let i=0;i<Hf.length;i++){ const h=-Hf[i]; if(h>mx) mx=h; } for(let i=0;i<N.length;i++){ if(N[i]>0.5) cnt++; if(BM[i]>bm) bm=BM[i]; } return {maxDepth:+mx.toFixed(3),cells:cnt,bump:+bm.toFixed(1),stamps:nStamps,nt:nt,nv:nv,bytes:data.length,end:+st.end.toFixed(2),soil:SO.dk+"/"+SO.nk}; }
   return {nt:nt,nv:nv,ns:ns,ds:ds,dl:dl,LATR:LATR,N:N,BM:BM,hf:Hf,data:data,frame:frame,process:process,publish:publish,heightAt:heightAt,depthAt:depthAt,setNight:setNight,restart:restart,gouge:gouge,stats:stats,all:all,persist:persist,
-    pending:()=>nList+nPub,busy:()=>nList>0,setEnabled:v=>{ enabled=!!v; },state:()=>st,edge:EDGE,soil:SO};
+    pending:()=>nList+nPub,busy:()=>nList>0||!!job,jobOn:()=>!!job,setEnabled:v=>{ enabled=!!v; },state:()=>st,edge:EDGE,soil:SO};
 }
 export function clearStore(){ STORE.clear(); }
