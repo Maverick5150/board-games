@@ -11,13 +11,13 @@ const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
 export function setFor(look){
-  const A=MXG.CrowdAtlas, yr=look&&look.year||2000; let name=look&&look.crowd||(look&&(look.rain||look.wet)&&A.sets.rain?"rain":yr<2008&&A.sets.old?"old":"modern");
+  const A=MXG.CrowdAtlas, yr=look&&look.year||2000; let ls=null; try{ ls=localStorage.getItem("mx_crowd"); }catch(e){} let name=ls?ls:look&&look.crowd||(look&&(look.rain||look.wet||look.weather==="rain")&&A.sets.rain?"rain":yr<2008&&A.sets.old?"old":"modern");
   if(!A.sets[name]) name="modern"; A.people=A.sets[name].people; A.setName=name; return name; }
 
 /* places: [x, y, z, look, person, random, scale, light] as r3d-outdoor.js found them -> the same, loosened up */
 export function refine(P,ctx){
   const A=MXG.CrowdAtlas, pl=A.sets[A.setName||"modern"].people, R=ctx.rnd, n=P.length, cell=2.2, H=new Map(), key=(i,j)=>(i+4096)*8192+(j+4096);
-  const stand=[], sit=[], kids=[]; for(let i=0;i<pl.length;i++){ (pl[i].sit?sit:stand).push(i); if(pl[i].child) kids.push(i); }
+  const stand=[], sit=[], kids=[], pairs=[]; for(let i=0;i<pl.length;i++){ if(pl[i].pair){ pairs.push(i); continue; } (pl[i].sit?sit:stand).push(i); if(pl[i].child) kids.push(i); }
   const grown=stand.filter(i=>!pl[i].child);
   for(let i=0;i<n;i++){ const p=P[i], k=key(Math.floor(p[0]/cell),Math.floor(p[2]/cell)); let L=H.get(k); if(!L) H.set(k,L=[]); L.push(i); }
   const near=(p,r,f)=>{ const ci=Math.floor(p[0]/cell), cj=Math.floor(p[2]/cell), c=Math.ceil(r/cell); for(let a=-c;a<=c;a++) for(let b=-c;b<=c;b++){ const L=H.get(key(ci+a,cj+b)); if(L) for(const j of L) f(P[j],j); } };
@@ -28,7 +28,7 @@ export function refine(P,ctx){
   for(let i=0;i<n;i++){ const p=P[i]; if(!drop[i]&&vnoise(p[0]/5.3+7,p[2]/5.3)<0.30&&R()<0.5) drop[i]=1; }
   /* 3. who: the old pick is kept unless the same person stands near; seated ones stay seated; children now and then, one on a man's shoulders is a picture of its own (not here) */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i], sitting=!!(pl[p[4]]&&pl[p[4]].sit), used=new Set(), c=[0,0]; near(p,3.6,(q,j)=>{ if(j!==i&&!drop[j]&&j<i) used.add(q[4]); if(j!==i&&Math.hypot(q[0]-p[0],q[2]-p[2])<1.6&&j<i) c[0]++; });
-    const L=sitting?sit:(R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||(pl[id]&&pl[id].child&&R()<0.5)){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)) break; } } p[4]=id; }
+    const L=sitting?sit:(R()<0.012&&pairs.length?pairs:R()<0.06&&kids.length?kids:grown); let id=p[4]; if(used.has(id)||!L.includes(id)||(pl[id]&&(pl[id].child&&R()<0.5||pl[id].pair&&R()<0.7))){ for(let t=0;t<8;t++){ id=L[(R()*L.length)|0]; if(!used.has(id)) break; } } p[4]=id; }
   /* 4. looks: a loose spread round the way they were turned, the ones in a group turn to each other now and then */
   for(let i=0;i<n;i++){ if(drop[i]) continue; const p=P[i]; p[3]+=(R()-0.5)*0.5; let best=null, bd=1.5; near(p,1.5,(q,j)=>{ if(j===i||drop[j]) return; const d=Math.hypot(q[0]-p[0],q[2]-p[2]); if(d<bd){ bd=d; best=q; } }); if(best&&R()<0.34) p[3]=Math.atan2(best[2]-p[2],best[0]-p[0])+(R()-0.5)*0.5; }
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
@@ -84,7 +84,7 @@ void main(){
   vT=vec3(aD.w)*vec3(1.0+0.10*(fract(aD.y*9.7)-0.5),1.0,1.0-0.10*(fract(aD.y*9.7)-0.5)); vCut=mix(0.5,0.22,smoothstep(14.0,110.0,d));
   /* a camera flash at a phone: now and then, the ones who film; at night two or three a second in the whole picture, by day hardly one */
   float fk=fract(uT*0.045+r3*17.0), fon=(pose==1.0&&vw<2.5)?step(fk,0.006)*step(r4,uFlash):0.0;
-  vQ=vec2(position.x+0.5,position.y); vFl=vec4(0.5+(flip>0.5?-1.0:1.0)*(0.03+0.04*r1)*step(0.5,vw),clamp(uHd[int(id)]+0.015,0.0,0.99),fon,0.075+0.03*r2);
+  vQ=vec2(position.x+0.5,position.y); vFl=vec4(0.5+(flip>0.5?-1.0:1.0)*(0.03+0.04*r1)*step(0.5,vw),clamp(uHd[int(id)]+0.015,0.0,0.99),fon,0.09+0.0045*d+0.03*r2);
   #include <fog_vertex>
 }`;
 const CARDM={fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor};
