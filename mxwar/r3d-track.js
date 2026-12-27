@@ -95,7 +95,7 @@ vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)), fC=texture2D(uClod,vFxz*${(
 fC=mix(fC,fD,clamp((fD.a-fC.a)*2.5+(pt.g-0.5)*5.0+0.5,0.0,1.0));   /* (the clods of 3 - 15 cm with their light baked in, r3d-floor.js clodTile: twice, at 3.2 and 4.4 m, the higher crown wins, so neither repeat shows and no blend averages them flat) */
 { float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), arc=pt.b*2.0-1.0;   /* (difference 1: the clods carry the light and dark; the loose tile's own blobs, squared and blown up to 7 m, were the floor's cells: it is not read here any more) */
   float fm=fC.r*3.0; fm+=${lo?0.45:0.36}*fm*max(fm-1.0,0.0)+${lo?0.10:0.22}*max(1.0-fm,0.0);   /* (the crowns brighter again, the mip chain averages the brightest texels away first; the gaps a little less black: #17110d, not #0d0a08. The lit tiers add their own shade in the gaps: a little less of both) */
-  diffuseColor.rgb*=vec3(${lo?"1.08,0.975,0.85":"1.05,0.985,0.90"})*fm*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${((dimOf(look,!lo)>0?0.80:1.0)*(lo?0.60:0.44)).toFixed(3)}; }`)   /* (the lit tiers: since version 129 the same film as the TV at exposure 1.42: as bright as the TV's floor, not a quarter more) */
+  diffuseColor.rgb*=vec3(${lo?"1.08,0.975,0.85":"1.05,0.985,0.90"})*fm*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${((dimOf(look,!lo)>0?0.80:1.0)*(lo?0.72:0.53)).toFixed(3)}; }`)   /* (the lit tiers: since version 129 the same film as the TV at exposure 1.42: as bright as the TV's floor, not a quarter more) */
       .replace("#include <normal_fragment_maps>",`{ vec2 g=(fC.gb*2.0-1.0)*0.45; normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
       .replace("#include <aomap_fragment>",GL_KEY2);
   };
@@ -158,19 +158,22 @@ uniform vec2 uWetK; uniform vec3 uLh; uniform vec4 uTm; uniform vec3 uSheen; uni
 varying vec3 vMy;
 float mxHs(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }   /* (a hash without sin: the finest grain) */
 /* THE RUTS THEY RIDE IN (difference 14: a motocross track lives from its ruts; there was not one). Grooves along the way they ride, across the racing line, no texture: the lateral distance d from the line is cut into cells
-   (straights 46 cm, turns 72 cm); in each cell two layers of pieces 2 - 6 m long, staggered by half a piece, each at its own place in the cell and drifting a little, so a groove ends while its neighbour runs on: they run into
-   each other, never a stripe from end to end. Straights: 12 - 18 cm wide; turns: 2 - 3 main ruts 20 - 30 cm wide with a wall thrown up on the outside of the turn (o = its side). Never thinner than 8 cm.
-   -> (bottom 0..1, lip 0..1, the slope across in m/m, wall 0..1) */
-vec4 mxGrooves(float s,float d,float k,float o){
-  float P=mix(0.60,0.90,k), W=mix(0.068,0.125,k), x=d/P, c=floor(x), f=x-c, band=smoothstep(mix(1.9,1.4,k),mix(1.3,0.9,k),abs(d));
+   (straights 60 cm, turns 90 cm); in each cell two grooves on paths of their own that wander along the lap (5 - 9 m a sway), in pieces of 2 - 6 m staggered by half a piece: one fades while the other runs on beside it,
+   so they braid and run into each other, never a ruled stripe. Straights: 12 - 19 cm wide; turns: 2 - 3 main ruts 20 - 30 cm with a wall thrown up on the outside of the turn (o = its side). Never thinner than 8 cm.
+   Where a pixel grows to more than half a groove, the grooves melt into the darker band they are (fw = metres a pixel across): no ladder of dashes in the distance.
+   lx = how much the key light comes across the lane. -> (bottom 0..1, lip 0..1, the slope across in m/m, the wall's light: + toward the lamps, - away) */
+float mxN1(float x,float c){ float i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(fract(sin(i*12.9898+c*78.233)*43758.5453),fract(sin((i+1.0)*12.9898+c*78.233)*43758.5453),f); }
+vec4 mxGrooves(float s,float d,float k,float o,float lx,float fw){
+  float P=mix(0.60,0.90,k), W=mix(0.068,0.125,k), x=d/P, c=floor(x), f=x-c, band=smoothstep(mix(1.9,1.4,k),mix(1.3,0.9,k),abs(d)), aa=1.0-smoothstep(0.30*W,0.85*W,fw);
   vec4 r=vec4(0.0);
-  for(int l=0;l<2;l++){ float fl=float(l), h1=fract(sin(c*12.9898+fl*4.13+3.1)*43758.5453), h2=fract(sin(c*78.233+fl*7.71+1.7)*12543.13), L=2.0+4.0*h1, q=s/L+h2+fl*0.5, j=floor(q), u=q-j;
-    float h3=fract(sin(j*37.719+c*11.31+fl*3.37)*24634.63), h4=fract(sin(j*91.173+c*5.71+fl*1.93)*8735.37), w=W*(0.82+0.36*h3);
-    float env=step(0.30+0.25*fl,h3)*smoothstep(0.0,0.22,u)*smoothstep(1.0,0.78,u)*band*(1.0-fl*k), room=max(0.0,0.5-2.35*w/P), m=0.5+(h4-0.5)*1.6*room+(h2-0.5)*0.4*room*(u-0.5)*2.0;
-    float t=(f-m)*P/w, a=abs(t), sg=sign(t), wk=env*k*step(0.0,t*o);
-    r.x=max(r.x,env*max(0.0,1.0-t*t)); r.y=max(r.y,env*max(0.0,1.0-abs(a-1.5)*1.9)); r.w=max(r.w,wk*max(0.0,1.0-abs(a-1.7)*1.6));
-    r.z+=(env*(a<1.0?0.20*t:(abs(a-1.5)<0.526?-0.076*sign(a-1.5)*sg:0.0))+wk*(abs(a-1.7)<0.625?-0.176*sign(a-1.7)*sg:0.0))/w; }   /* (the slopes: a bottom 10 cm deep, a lip 4 cm, a wall 11 cm) */
-  return r; }
+  for(int l=0;l<2;l++){ float fl=float(l), cc=c*1.731+fl*9.17+2.3, h1=fract(sin(cc*12.9898+3.1)*43758.5453), L=2.0+4.0*h1, q=s/L+h1*3.7+fl*0.5, j=floor(q), u=q-j;
+    float h3=fract(sin(j*37.719+cc*11.31)*24634.63), w=W*(0.82+0.36*mxN1(s*0.31,cc+5.0)), room=max(0.0,0.5-1.95*w/P), m=0.5+room*(mxN1(s/(5.0+4.0*h1)+h1*7.0,cc)*2.0-1.0);
+    float env=step(0.12+0.25*fl,h3)*smoothstep(0.0,0.30,u)*smoothstep(1.0,0.70,u)*band*(1.0-fl*k);
+    float t=(f-m)*P/w, a=abs(t), sg=sign(t), wk=env*k*step(0.0,t*o), wall=smoothstep(0.30,0.70,a)*(1.0-smoothstep(0.95,1.15,a));
+    r.x=max(r.x,env*smoothstep(0.80,0.25,a)); r.y=max(r.y,env*max(0.0,1.0-abs(a-1.40)*2.5)+wk*max(0.0,1.0-abs(a-1.75)*1.6));
+    r.w+=env*wall*clamp(-sg*lx*1.6,-1.0,1.0);
+    r.z+=(env*(a<1.0?0.20*t:(abs(a-1.40)<0.40?-0.10*sign(a-1.40)*sg:0.0))+wk*(abs(a-1.75)<0.625?-0.176*sign(a-1.75)*sg:0.0))/w; }   /* (the slopes: a bottom 10 cm deep, a lip 4 cm, a turn's wall 11 cm) */
+  return vec4(mix(0.20*band,r.x,aa),mix(0.12*band,r.y,aa),r.z*aa,clamp(r.w,-1.0,1.0)*aa); }
 varying float vWet; varying float vTraf; varying vec2 vTm; varying vec2 vWxz; varying vec4 vDir; varying vec3 vMx;
 #ifdef MX_HI
 uniform sampler2D uWearT;
@@ -213,7 +216,7 @@ mxFm+=0.36*mxFm*max(mxFm-1.0,0.0)+0.22*max(1.0-mxFm,0.0);   /* (as the floor's l
 #else
 mxFm+=0.45*mxFm*max(mxFm-1.0,0.0)+0.10*max(1.0-mxFm,0.0);
 #endif
- mxFm=mix(mxFm,1.0+(mxFm-1.0)*0.6,mxSt);   /* (softer on a wall: seen face on, a wall's black gaps join into a net) */
+ mxFm=mix(mxFm,1.0+(mxFm-1.0)*0.35,mxSt);   /* (softer on a wall: seen face on, a wall's black gaps join into a net) */
 mxC=vec4(clamp(0.5+(mxFm-1.0)*0.09,0.0,1.0),0.5+(mxC.g-0.5)*0.35,0.5+(mxC.b-0.5)*0.35,0.814+0.12*mxC.a);
 #endif
 #ifdef MX_START
@@ -236,10 +239,10 @@ float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)
 float mxWr=clamp(uWear.x*vTraf,0.0,1.0);
 float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+0.14+(mxC.r-0.5)*1.4+(mxC.a-0.85)*2.0;
 #ifdef MX_CLOD
-mxLs-=0.25*mxSt;   /* (a stadium's walls, the berms' backs and the lanes' sides, are cut by the dozer: packed patches between the clods) */
+mxLs-=0.55*mxSt*(1.0-0.6*smoothstep(0.35,0.0,vMy.y-vMx.z*0.05));   /* (a stadium's walls, the berms' backs and the lanes' sides, are cut by the dozer: packed patches between the clods) */
 #endif
-vec4 mxRg=mxGrooves(vTm.x,vDir.z*8.0,smoothstep(0.15,0.5,abs(vMy.z)),vMy.z>0.0?-1.0:1.0)*(0.75+0.25*min(uNight.x,1.0));   /* (the ruts: from practice they are there at the first gate, deeper as the night goes on) */
-mxLs+=0.45*mxRg.y+0.3*mxRg.w-0.9*mxRg.x;   /* (a groove's bottom is packed, its lips and walls loose) */   /* (the line goes over to loose dirt by the crumbs' own height and tone: a ragged edge, never a clean stripe) */   /* (number 30 E: the loose tile's own height (its cavity) lifts the clods out of the packed line) */
+float mxDl=vDir.z*8.0; vec2 mxAc=vec2(-vDir.y,vDir.x)/max(length(vDir.xy),1e-3); vec4 mxRg=mxGrooves(vTm.x,mxDl,smoothstep(0.15,0.5,abs(vMy.z)),vMy.z>0.0?-1.0:1.0,dot(mxAc,uLh.xy),fwidth(mxDl))*(0.75+0.25*min(uNight.x,1.0));   /* (the ruts: from practice they are there at the first gate, deeper as the night goes on) */
+mxLs+=0.50*mxRg.y-0.9*mxRg.x;   /* (a groove's bottom is packed, its lips and walls loose) */   /* (the line goes over to loose dirt by the crumbs' own height and tone: a ragged edge, never a clean stripe) */   /* (number 30 E: the loose tile's own height (its cavity) lifts the clods out of the packed line) */
 #endif
 #ifdef MX_RUT
 mxPo=smoothstep(0.1,0.9,mxUse)*uRt.w;   /* (the groomed dirt has hardly a track on it: the tyre tracks grow where the bikes ride) */
@@ -262,8 +265,7 @@ float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),1.0,mxK);   /* (
 #else
 float mxAO=mix(1.0,mxT.b,0.55*uNight.w)*mix(mix(1.0,mxM.a,mxTw),mxC.a,mxK);
 #endif
-{ vec2 ac=vec2(-vDir.y,vDir.x)/max(length(vDir.xy),1e-3); float lt=clamp(-mxRg.z*dot(ac,uLh.xy)*uLh.z,-1.0,1.0);   /* (the side of a groove that faces the key light is lit, the other in shade: on the TV's plain light the normals alone hardly showed it) */
-  mxLu*=(1.0-0.42*mxRg.x)*(1.0+0.45*mxRg.y+0.30*mxRg.w)*(1.0+0.45*lt); mxAO*=1.0-0.20*mxRg.x; }   /* (a rut's bottom is dark and damp, its lips and walls dry crumbs) */
+mxLu*=(1.0-0.66*mxRg.x)*(1.0+0.30*mxRg.y)*(1.0+1.45*max(mxRg.w,0.0)-0.50*max(-mxRg.w,0.0)); mxAO*=1.0-0.25*mxRg.x;   /* (a rut: its bottom dark and damp, its wall toward the lamps lit (the edge of 0.40 his pictures show), the other in shade, the lips dry crumbs; on the TV's plain light the normals alone did not show it at 2 - 6 pixels) */
 float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);   /* (rain: puddles lie in the hollows of the relief and of the crumbs, and mirror the sky and the lamps) */
 float mxWet=clamp(vWet+0.12*mxMp+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK*0.22+0.2*mxMc+uWetK.x+mxPud+0.35*mxRg.x,0.0,1.0);
 #ifdef MX_RUT
@@ -276,9 +278,9 @@ mxLu=mix(mxLu,1.0,0.25*(1.0-mxK))*(1.0+0.14*mxBl)*(1.0-0.46*mxG)*0.80; mxWet=cla
 const GL_COLOR=`float mxL0=dot(diffuseColor.rgb,vec3(0.30,0.59,0.11));   /* (the venue's palette, before the crumbs and tracks: what the pull below reads) */
 #ifdef MX_CLOD
 #ifdef MX_HI
-diffuseColor.rgb*=vPool*0.62*mix(vec3(1.0),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
+diffuseColor.rgb*=vPool*0.56*mix(vec3(1.0),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
 #else
-diffuseColor.rgb*=vPool*mix(vec3(1.0),vec3(1.08,0.975,0.85),mxK)*clamp(mxLu,0.06,3.6)*   /* (the clods' baked light keeps its black gaps and bright crowns: clamped to 0.3 - 1.7 they were flat pale flakes; the floor's warm brown) */
+diffuseColor.rgb*=vPool*0.90*mix(vec3(1.0),vec3(1.08,0.975,0.85),mxK)*clamp(mxLu,0.06,3.6)*   /* (the clods' baked light keeps its black gaps and bright crowns: clamped to 0.3 - 1.7 they were flat pale flakes; the floor's warm brown) */
 #endif
 #else
 diffuseColor.rgb*=clamp(mxLu,0.30,1.7)*
