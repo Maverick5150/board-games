@@ -201,7 +201,7 @@ function start(kind,G,api,segs,resolve){
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
-  var inGame=false, capT=setInterval(function(){ try{ var sl=$("mxsSlo"); if(sl&&V&&V.clipInfo){ var ci1=V.clipInfo(); sl.classList.toggle("is-on",!!(ci1&&ci1.phase==="play"&&ci1.rate<0.8)); } }catch(e){} try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+": ":"")+t.textContent).replace(/\s+/g," ").trim():""; if(cp.textContent!==v) cp.textContent=v; }catch(e){} },250);
+  var inGame=false, capT=setInterval(function(){ try{ var sl=$("mxsSlo"); if(sl&&V&&V.clipInfo){ var ci1=V.clipInfo(); sl.classList.toggle("is-on",!!(ci1&&ci1.phase==="play"&&ci1.rate<0.8&&segs[i]&&segs[i].k==="clip")); } }catch(e){} try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+": ":"")+t.textContent).replace(/\s+/g," ").trim():""; if(cp.textContent!==v) cp.textContent=v; }catch(e){} },250);
   function show(seg){
     if(seg.ph==="game") inGame=true; else if(seg.ph==="back"||seg.ph==="fwd"||seg.ph==="race") inGame=false;
     var main=$("mxsMain"), lt=$("mxsLt"), still=$("mxsStill"), tag=$("mxsTag");
