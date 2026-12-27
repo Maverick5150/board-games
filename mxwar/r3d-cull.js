@@ -138,10 +138,12 @@ function kindOf(o){
   if(!ms.every(BUILTIN)) return 0;
   if(o.frustumCulled===false&&ms.some(OWNBC)) return 0;   /* (culling off and a shader of its own: it may draw its points elsewhere) */
   return 1; }
-function scan(scene){ nScan++; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(CEM.has(o)) { const c=CEM.get(o); if(c) c.seen=nScan; return; } const k=kindOf(o); if(!k){ CEM.set(o,null); return; }
+function scan(scene){ nScan++; const RL=[]; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); }
+    if(CEM.has(o)) { const c=CEM.get(o); if(c) c.seen=nScan; return; } const k=kindOf(o); if(!k){ CEM.set(o,null); return; }
     const c={o:o,k:k,B:null,M:new Float64Array(16).fill(NaN),v:-1,moves:0,dead:false,seen:nScan}; CEM.set(o,c); CE.push(c); });
   for(let i=CE.length-1;i>=0;i--) if(CE[i].seen!==nScan){ CEM.delete(CE[i].o); CE.splice(i,1); }
-  for(let i=SPECIAL.length-1;i>=0;i--) if(nScan-SPECIAL[i].seen>10){ delete SPECIAL[i].o.userData.mxEach; SPECIAL.splice(i,1); } }   /* (a world that is gone: its things go too) */
+  for(let i=SPECIAL.length-1;i>=0;i--) if(nScan-SPECIAL[i].seen>10){ delete SPECIAL[i].o.userData.mxEach; SPECIAL.splice(i,1); }
+  runsScan(RL); }   /* (a world that is gone: its things go too) */
 /* instanced things tested one by one: the riders' floating tags (pulled up to 1.8 m toward the lens), the loose plates and fenders, the glow sprites */
 const SPECIAL=[];
 export function cullEach(mesh,test){ if(mesh.userData.mxEach) return mesh; const e={o:mesh,t:test,seen:nScan}; mesh.userData.mxEach=e; SPECIAL.push(e); return mesh; }
@@ -157,8 +159,8 @@ function hideOut(scene,cam,r){
   for(let i=0;i<SPECIAL.length;i++){ const s=SPECIAL[i], o=s.o; if(!o.visible||!o.parent||shadows&&o.castShadow) continue; if(!s.t(o)){ o.visible=false; HID[nHid++]=o; } } }
 export function frameCull(scene){ if(!scene||scene.userData.mxFrameCull) return; scene.userData.mxFrameCull=true;
   const b0=scene.onBeforeRender, a0=scene.onAfterRender;
-  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera&&!cullOff()) hideOut(s,cam,r); };
-  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; if(a0) a0.apply(this,arguments); }; }
+  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera){ const off=cullOff(); if(!off){ hideOut(s,cam,r); runsFrame(cam); } } };
+  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; runsAfter(); if(a0) a0.apply(this,arguments); }; }
 /* a glow sprite: a square of side s round its point, pulled toward the lens by up to 2 m (a big one slides along its line of sight: as big on the screen) (r3d-stadium-bowl.js);
    a beam or a line of step lights (kind 2, 5): along column 1 from its point, s wide; a section of seats where phones flash (aAmp below 0): columns 0 and 1 span it from its corner, column 2 = the flash */
 function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, P=m.geometry.attributes.aAmp, n=m.count; if(!K) return true; const k=K.array, a=P?P.array:null;
@@ -168,7 +170,7 @@ function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKin
     else if(k[i]>1.5&&k[i]<2.5||k[i]>4.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
     else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
   return false; }
-export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length}; }
+export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length,runs:RUNS.map(R=>R.P.length)}; }
 /* ---- CARDS NEAR FIRST (the Fire TV budget, step 5): the trees are thousands of cards in one draw call, in the order they were planted, so a far card is painted before the near
    one that hides it (mx-2025 round 7 at 14 s: 340k points shaded for the 55k that stay). The mesh draws them nearest first instead: a card behind a nearer one fails the depth test.
    The owner's attributes stay as they are (it writes them by index: which tree a shot hides, its tint); the mesh draws copies in that order, gathered again when the lens has moved
@@ -195,3 +197,41 @@ export function nearFirst(mesh){ const g=mesh&&mesh.geometry; if(!g||!g.isInstan
         else for(let j=0;j<names.length;j++) if(src[j].version!==ver[j]) gather(j); } }
     if(ob) ob.apply(this,arguments); };
   return mesh; }
+/* ---- RUNS (the Fire TV budget, draw calls): the track is one mesh cut in pieces that share its vertices and its material, each with its own culling sphere (r3d-track.js pieces(),
+   brief 93), one draw call each. The pieces in view that follow each other on the lap are drawn as one call instead: one index buffer holds every piece's triangles in their own order,
+   a run is a range of it. Opaque and depth-tested, the pieces make the same picture in any order; the runs are drawn nearest first, as the pieces were. Found by the scan (meshes on
+   one parent that share their vertices and material, plain: no hook, no groups, no shadow cast); off for a test (cullOff): the pieces themselves. */
+const RUNS=[], RUNK=new Map(), BR0=THREE.Object3D.prototype.onBeforeRender, AR0=THREE.Object3D.prototype.onAfterRender, _bx=new THREE.Box3(), _bv=new THREE.Vector3();
+function runOk(o){ const g=o.geometry, m=o.material; if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isBatchedMesh||o.children.length||!o.frustumCulled||o.castShadow||!g||!g.index||g.isInstancedBufferGeometry||!m||Array.isArray(m)||m.transparent) return false;
+  if(g.groups.length||g.drawRange.start!==0||g.drawRange.count!==Infinity||!g.boundingSphere||o.onBeforeRender!==BR0||o.onAfterRender!==AR0||(o.parent&&o.parent.isLOD)) return false;
+  for(const k in g.morphAttributes) return false; return true; }
+function sameRun(a,o){ const g=a.geometry, h=o.geometry; if(o.material!==a.material||o.parent!==a.parent||o.renderOrder!==a.renderOrder||o.layers.mask!==a.layers.mask||o.receiveShadow!==a.receiveShadow||!o.matrixWorld.equals(a.matrixWorld)) return false;
+  let n=0; for(const k in g.attributes){ if(h.attributes[k]!==g.attributes[k]) return false; n++; } for(const k in h.attributes) n--; return n===0&&h.index.array.constructor===g.index.array.constructor; }
+function makeRun(P){ const g0=P[0].geometry, C=g0.index.array.constructor, n=P.length; let t=0; for(const o of P) t+=o.geometry.index.array.length;
+  const ix=new C(t), S=new Uint32Array(n), N=new Uint32Array(n), V=new Int32Array(n); t=0; _bx.makeEmpty();
+  for(let i=0;i<n;i++){ const I=P[i].geometry.index, s=P[i].geometry.boundingSphere; ix.set(I.array,t); S[i]=t; N[i]=I.array.length; V[i]=I.version; t+=I.array.length;
+    _bx.expandByPoint(_bv.set(s.center.x-s.radius,s.center.y-s.radius,s.center.z-s.radius)); _bx.expandByPoint(_bv.set(s.center.x+s.radius,s.center.y+s.radius,s.center.z+s.radius)); }
+  const g=new THREE.BufferGeometry(); for(const k in g0.attributes) g.setAttribute(k,g0.attributes[k]); g.setIndex(new THREE.BufferAttribute(ix,1)); g.boundingSphere=_bx.getBoundingSphere(new THREE.Sphere());
+  const o=P[0], me=new THREE.Mesh(g,[o.material]); me.name="mx-runs"; me.frustumCulled=false; me.visible=false; me.renderOrder=o.renderOrder; me.receiveShadow=o.receiveShadow; me.castShadow=false; me.layers.mask=o.layers.mask;
+  me.matrixAutoUpdate=false; me.matrix.copy(o.matrix); me.matrixWorld.copy(o.matrixWorld); me.userData.mxRuns=true; o.parent.add(me);
+  const GA=[]; for(let i=0;i<n;i++) GA.push({start:0,count:0,materialIndex:0});
+  return {P:P,me:me,S:S,N:N,V:V,GA:GA,d:new Float64Array(n),q:new Int32Array(n),seen:nScan}; }
+function dropRun(R){ const i=RUNS.indexOf(R); if(i>=0) RUNS.splice(i,1); RUNK.delete(R.P[0].geometry.attributes.position); const g=R.me.geometry; if(R.me.parent) R.me.parent.remove(R.me);
+  for(const k in R.P[0].geometry.attributes) g.deleteAttribute(k); g.dispose(); }   /* (the pieces' own vertices stay: only the run's index goes) */
+function runsScan(L){ const by=new Map();
+  for(const o of L){ const k=o.geometry.attributes.position; let a=by.get(k); if(!a){ a=[]; by.set(k,a); } a.push(o); }
+  for(const [k,a] of by){ if(a.length<2) continue; let ok=true; for(let i=1;i<a.length&&ok;i++) ok=sameRun(a[0],a[i]); if(!ok) continue;
+    let R=RUNK.get(k); if(R){ let same=R.P.length===a.length; for(let i=0;i<a.length&&same;i++) same=R.P[i]===a[i]&&R.V[i]===a[i].geometry.index.version; if(!same){ dropRun(R); R=null; } }
+    if(!R){ R=makeRun(a); RUNK.set(k,R); RUNS.push(R); } R.seen=nScan; }
+  for(let i=RUNS.length-1;i>=0;i--) if(RUNS[i].seen!==nScan) dropRun(RUNS[i]); }
+function runsFrame(cam){ const F=viewFrustum(cam), e=cam.matrixWorld.elements, ex=e[12], ey=e[13], ez=e[14];
+  for(let r=0;r<RUNS.length;r++){ const R=RUNS[r], P=R.P, g=R.me.geometry, G=g.groups; let k=0, last=-2;
+    if(!R.me.parent) continue;
+    for(let i=0;i<P.length;i++){ const o=P[i]; if(!o.visible||!o.layers.test(cam.layers)||!F.intersectsObject(o)) continue;
+      const c=o.geometry.boundingSphere.center, d=(c.x-ex)*(c.x-ex)+(c.y-ey)*(c.y-ey)+(c.z-ez)*(c.z-ez);
+      if(last===i-1&&k>0){ R.GA[R.q[k-1]].count+=R.N[i]; if(d<R.d[k-1]) R.d[k-1]=d; }
+      else { const A=R.GA[k]; A.start=R.S[i]; A.count=R.N[i]; R.q[k]=k; R.d[k]=d; k++; }
+      last=i; o.visible=false; HID[nHid++]=o; }
+    for(let i=1;i<k;i++){ const qi=R.q[i], di=R.d[i]; let j=i-1; while(j>=0&&R.d[j]>di){ R.d[j+1]=R.d[j]; R.q[j+1]=R.q[j]; j--; } R.d[j+1]=di; R.q[j+1]=qi; }   /* (nearest run first) */
+    G.length=0; for(let i=0;i<k;i++) G.push(R.GA[R.q[i]]); R.me.visible=k>0; } }
+function runsAfter(){ for(let r=0;r<RUNS.length;r++) RUNS[r].me.visible=false; }
