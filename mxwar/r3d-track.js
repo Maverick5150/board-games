@@ -134,7 +134,7 @@ const GL_MAP=`vec2 mxUv=vec2(vTm.x*uTm.x,(vTm.y+uTm.y)*uTm.z);
 vec4 mxT=texture2D(uTrack,mxUv);
 #ifdef MX_RUT
 vec4 mxQ=texture2D(uRuts,vec2(mxUv.y,mxUv.x-uRt.x));
-float mxDp=clamp((0.5-mxQ.a)*8.0,0.0,1.0), mxLp=clamp((mxQ.a-0.5)*18.0,0.0,1.0), mxPo=0.0;   /* the trench (1 = 10 cm), the loose lip, the polish (r3d-ruts.js texRow) */
+float mxDp=clamp((0.5-mxQ.a)*8.0,0.0,1.0), mxLp=clamp((mxQ.a-0.5)*18.0,0.0,1.0), mxPo=0.0, mxUse=mxQ.b;   /* the trench (1 = 10 cm), the loose lip, the polish (r3d-ruts.js texRow) */
 #endif
 vec4 mxM=texture2D(uMarks,vec2(vTm.x*uTile.x,vDir.z*uTile.y));
 vec4 mxC=texture2D(uCrumb,vWxz*uTile.z);
@@ -161,7 +161,7 @@ float mxWr=clamp(uWear.x*vTraf,0.0,1.0);
 float mxLs=mxT.a*0.62*(0.55+0.45*min(uNight.y,1.0))*(1.0-0.65*mxWr)+vDir.w+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
 #endif
 #ifdef MX_RUT
-float mxUse=mxQ.b; mxPo=smoothstep(0.1,0.9,mxUse)*uRt.w;   /* (the groomed dirt has hardly a track on it: the tyre tracks grow where the bikes ride) */
+mxPo=smoothstep(0.1,0.9,mxUse)*uRt.w;   /* (the groomed dirt has hardly a track on it: the tyre tracks grow where the bikes ride) */
 #endif
 float mxSl=vDir.z*8.0, mxBr=smoothstep(-0.9,0.8,sin(vTm.x*0.33+2.1*sin(mxSl*0.8+vTm.x*0.07))+sin(vTm.x*0.19-mxSl*0.9)), mxTw=uTile.w*mix(0.62,1.0,mxBr);
 #ifdef MX_RUT
@@ -186,7 +186,7 @@ diffuseColor.rgb*=mix(vec3(1.0),vec3(0.74,0.82,1.04),clamp(mxPo*(1.0-mxLp)*uRt.z
 const GL_NORMAL=`vec3 mxNg=normal;
 { vec2 d=normalize(vDir.xy), gt=(mxT.rg*2.0-1.0)*uTun.x*(1.0-0.35*mxWr)*uNight.z+(mxM.gb*2.0-1.0)*uTun.y*mxPk+mxGw*uTun.x;
 #ifdef MX_RUT
-  gt+=(mxQ.rg*2.0-1.0)*uTun.x*uRt.y+(mxC.gb*2.0-1.0)*uTun.z*0.5*mxLp*uRt.y;
+  gt+=(mxQ.rg*2.0-1.0)*uTun.x*uRt.y+(mxC.gb*2.0-1.0)*uTun.z*uRt.y*(0.5*mxLp+0.22*smoothstep(0.35,1.0,mxUse));   /* (loose lips and the most ridden ground are chewed up: roost, clods) */
 #endif
 #ifdef MX_START
   gt.y+=mxGe*0.55;
@@ -472,7 +472,7 @@ function rutsWire(R,G,L2,m,mat,info,look){
   const ruts=createRuts(R,{look:look}), {PM,UVl,nc}=G, ns=R.ns, nt=ruts.nt, nv=ruts.nv, D0=ruts.data;
   for(let p=0;p<D0.length;p+=4){ D0[p]=128; D0[p+1]=128; D0[p+2]=0; D0[p+3]=128; }   /* neutral until the night is set */
   const tex=new THREE.DataTexture(D0,nv,nt,THREE.RGBAFormat); tex.colorSpace=THREE.NoColorSpace; tex.wrapS=THREE.ClampToEdgeWrapping; tex.wrapT=THREE.RepeatWrapping; tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearFilter; tex.generateMipmaps=false; tex.needsUpdate=true;
-  const U=mat.userData.mx; U.uRuts={value:tex}; U.uRt={value:new THREE.Vector4(0.5/nt,2.6,1.0,ruts.soil.pol)}; mat.defines=Object.assign({},mat.defines,{MX_RUT:1});   /* uRt: half a row (the rows sit on whole steps), the slopes' gain, the strength of the look */
+  const U=mat.userData.mx; U.uRuts={value:tex}; U.uRt={value:new THREE.Vector4(0.5/nt,2.6*ruts.soil.gain,ruts.soil.ink,ruts.soil.pol)}; mat.defines=Object.assign({},mat.defines,{MX_RUT:1});   /* uRt: half a row (the rows sit on whole steps), the slopes' gain, the strength of the look */
   const am=m.geometry.attributes.aMem, mem=am.array, mr1=new Int32Array(ns+1).fill(-1), mr2=new Int32Array(ns+1).fill(-1);
   L2.forEach((r,ri)=>{ if(mr1[r]<0) mr1[r]=ri; else mr2[r]=ri; });
   let acc=0, sent=0, sendMs=0, maxBytes=0, procMs=0, procMax=0, sendMax=0;

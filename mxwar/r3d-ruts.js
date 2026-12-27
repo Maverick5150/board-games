@@ -11,8 +11,8 @@ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const sstep=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
 const SIG=0.2, N0=8, LIP=0.7, LIPS=0.42, KEEP_HEAT=0.85, KEEP_MAIN=0.75, DL=0.125;   /* (N0 16: a Main's twenty riders dig a corner to most of its depth in ten laps; DL: a cell is 12.5 cm, a rut wall is four cells) */
 /* WHAT THE SOIL DOES (look.soil from layouts.js; a venue's name can refine it): dk the depth that a wheel can dig, nk how many passes it takes (higher = harder ground), lip how much of the dug dirt piles up, pol how fast the used line polishes
-   (hard clay shines blue-black), wav the washboard waves of loose ground, bump the braking bumps. Sand (Southwick) digs deep and wavy, hard clay hardly digs and polishes, loam sits between, a stadium's watered clay is firm and shiny. */
-const SOIL={sand:{dk:1.5,nk:0.7,lip:0.65,pol:0.15,wav:1,bump:1.3},hardpack:{dk:0.5,nk:1.7,lip:0.3,pol:1,wav:0,bump:0.5},loam:{dk:1,nk:1,lip:0.5,pol:0.6,wav:0.3,bump:1},"stadium-dirt":{dk:1,nk:1,lip:0.5,pol:0.8,wav:0,bump:1}};
+   (hard clay shines blue-black), wav the washboard waves of loose ground, bump the braking bumps, ink how dark the ruts are drawn (sand keeps its colour, it is shape there), gain how steep the light and shade of the walls. Sand (Southwick) digs deep and wavy, hard clay hardly digs and polishes, loam sits between, a stadium's watered clay is firm and shiny. */
+const SOIL={sand:{dk:1.5,nk:0.7,lip:0.65,pol:0.15,wav:1,bump:1.3,ink:0.5,gain:1.25},hardpack:{dk:0.5,nk:1.7,lip:0.3,pol:1,wav:0,bump:0.5,ink:1,gain:1.1},loam:{dk:1,nk:1,lip:0.5,pol:0.6,wav:0.3,bump:1,ink:0.85,gain:1},"stadium-dirt":{dk:1,nk:1,lip:0.5,pol:0.8,wav:0,bump:1,ink:1,gain:1}};
 const VENUE=[[/southwick|wick|daytona/i,{dk:1.15,wav:1.3}],[/high.?point|budds|red.?bud|unadilla|washougal/i,{dk:1.1,nk:0.9,wav:0.5}],[/glen.?helen|pala|hangtown|fox|carlsbad/i,{dk:0.9,pol:1.1}],[/thunder|ironman|spring.?creek/i,{dk:1.05,nk:0.9}]];
 export function soilOf(look,id){ const b=SOIL[look&&look.soil]||SOIL[look&&look.around&&String(look.around).indexOf("stadium")===0?"stadium-dirt":"loam"], o=Object.assign({},b); for(let i=0;i<VENUE.length;i++) if(VENUE[i][0].test(id||"")){ const v=VENUE[i][1]; for(const k in v) o[k]=b[k]!=null&&k!=="wav"?b[k]*v[k]:v[k]; break; } return o; }
 const STORE=new Map();   /* the night's memory per track, kept while the page lives: {N, end (the laps the night had run when the last race left it), ns, nv} */
@@ -22,7 +22,7 @@ export function createRuts(R,o){
   o=o||{}; const SO=soilOf(o.look,R.C&&R.C.id);
   const ns=R.ns, ds=R.ds, L=R.L, LATR=R.LATR, rows=R.rows, nv=clamp(Math.round(2*LATR/DL),32,128), dl=2*LATR/nv, nt=ns;
   const key=(R.C&&R.C.id||"")+"|"+ns+"|"+nv+"|"+Math.round(L*10);
-  let st=STORE.get(key); if(!st||st.N.length!==ns*nv){ st={N:new Float32Array(ns*nv),B:new Float32Array(ns*nv),end:0,key:key}; STORE.set(key,st); }
+  let st=STORE.get(key); if(!st||st.N.length!==ns*nv){ st={N:new Float32Array(ns*nv),B:new Float32Array(ns*nv),end:0,key:key}; STORE.delete(key); STORE.set(key,st); while(STORE.size>2) STORE.delete(STORE.keys().next().value); }   /* (the night of this track and the last one: a page that runs a whole season does not keep them all) */
   const N=st.N, BM=st.B, N0s=new Float32Array(ns*nv), B0s=new Float32Array(ns*nv), Hf=new Float32Array(ns*nv), D=new Float32Array(nv), TMP=new Float32Array(64);
   /* the texture is laid across-fast (width nv, one image row per track row): a run of rows is one contiguous piece of it (r3d-track.js sends only the runs that changed) */
   const data=new Uint8Array(nt*nv*4), dirty=new Uint8Array(ns), list=new Int32Array(ns), prow=new Uint8Array(ns);   /* dirty: rows to recompute; prow: rows whose texture and mesh must be sent */
@@ -108,7 +108,7 @@ export function createRuts(R,o){
   let job=null;
   function setNight(n){
     n=n||{}; base=Math.max(0,+n.base||0); total=Math.max(1e-6,+n.total||2); len=Math.max(1,+n.len||1); laps=0; saved=false; pv.fill(0); nList=0; dirty.fill(0);
-    const k=base+len>=total-0.01?KEEP_MAIN:KEEP_HEAT; let txt=null;
+    const k=R.C&&R.C.kind==='outdoor'?0.96:base+len>=total-0.01?KEEP_MAIN:KEEP_HEAT; let txt=null;   /* (a stadium's crew drags and waters the track between races; outdoors the second moto starts on the first one's ruts) */
     if(base<0.05){ N.fill(0); BM.fill(0); job={mode:"zero",i:0}; }
     else{ if(!(st.end>0)) txt=saved0(base);   /* a saved night: the table the page wrote when its last race ended */
       const e=txt?txt.end:st.end;
@@ -117,7 +117,7 @@ export function createRuts(R,o){
   function finishJob(){ job=null; N0s.set(N); B0s.set(BM); }
   function stepJob(ms){
     const t0=now(); let J=job; if(!J) return;
-    if(J.txt){ const T=J.txt; if(!decode(T,J,N,"n")||!decode(T,J,BM,"b")) return; J.txt=null; }   /* (resumable: a few thousand bytes a call) */
+    if(J.txt){ const T=J.txt; if(!J.st){ if(!decode(T,J,N,"n")) return; J.st=1; } if(!decode(T,J,BM,"b")) return; J.txt=null; }   /* (resumable: a few thousand bytes a call) */
     const m=nightM(J.p), n0=N0*SO.nk;
     while(J.i<ns){ const i=J.i++, b=i*nv;
       if(J.mode==="keep"){ for(let j=0;j<nv;j++){ N[b+j]*=J.k; BM[b+j]*=J.k; } }
@@ -137,8 +137,8 @@ export function createRuts(R,o){
   const SLOT="bg_mxwar_ruts1";
   function pack(a){ const out=[]; let z=0; for(let i=0;i<a.length;i++){ const q=Math.min(255,Math.round(Math.sqrt(a[i])*12)); if(q===0){ z++; if(z===255){ out.push(0,255); z=0; } } else{ if(z){ out.push(0,z); z=0; } out.push(q); } } if(z) out.push(0,z);
     let s=""; for(let i=0;i<out.length;i+=4096) s+=String.fromCharCode.apply(null,out.slice(i,i+4096)); return btoa(s); }
-  /* resumable: reads up to 6000 bytes into a (J.s = the text, J.at = where it stands, J.n the cell, J.z), true when the array is whole */
-  function decode(T,J,a,w){ if(J.w!==w){ J.w=w; J.s=atob(T[w]); J.at=0; J.n=0; a.fill(0); } const s=J.s, end=Math.min(s.length,J.at+6000);
+  /* resumable: reads up to 30000 bytes into a (J.s = the text, J.at = where it stands, J.n the cell, J.z), true when the array is whole */
+  function decode(T,J,a,w){ if(J.w!==w){ J.w=w; J.s=atob(T[w]); J.at=0; J.n=0; a.fill(0); } const s=J.s, end=Math.min(s.length,J.at+30000);
     while(J.at<end&&J.n<a.length){ const c=s.charCodeAt(J.at++); if(c===0){ J.n+=s.charCodeAt(J.at++)||0; } else{ const v=c/12; a[J.n++]=v*v; } }
     if(J.at>=s.length||J.n>=a.length){ J.w=null; return true; } return false; }
   function persist(){ try{ if(!(st.end>0)||typeof localStorage==="undefined") return false; localStorage.setItem(SLOT,JSON.stringify({k:key,end:+st.end.toFixed(3),n:pack(N),b:pack(BM)})); return true; }catch(e){ return false; } }
