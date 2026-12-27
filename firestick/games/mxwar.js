@@ -425,9 +425,9 @@
     Q + ".mxp-cap .bgv-cap__who{font-size:var(--fs-micro)}",
     /* the 15 px floor on this TV: every size of this game's screens starts at 15 px at 960x540 (the shared TV scale starts at 10.5) */
     "html[data-pgame=\"mxwar\"][data-tv]{--fs-micro:1.25rem;--fs-xs:1.25rem;--fs-sm:1.25rem;--fs-md:1.3rem;--fs-lg:1.45rem}",
-    Q + ".mxp-capidle{position:absolute;left:.8rem;right:.8rem;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);opacity:.75;transition:opacity 180ms ease-out}",
-    Q + ".mxp-cap .bgv-cap.is-on ~ .mxp-capidle{opacity:0}",
-    Q + ".mxp-cap.is-spk .mxp-capidle{opacity:0}",   /* (the caption element can be made after the idle line, so the sibling rule above misses: the cap box says it is speaking) */
+    Q + ".mxp-capidle{position:absolute;left:.8rem;right:.8rem;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);opacity:.75;transition:opacity 220ms ease-out 420ms}",
+    Q + ".mxp-cap .bgv-cap.is-on ~ .mxp-capidle{opacity:0;transition:none}",
+    Q + ".mxp-cap.is-spk .mxp-capidle{opacity:0;transition:none}",   /* (the caption element can be made after the idle line, so the sibling rule above misses: the cap box says it is speaking) */
     /* THE RACE FILLS THE TV (brief 113; the CEO, 2026-12-24: "on the TV, the race should take up the entire screen. And then the rider's seconds, the rider's time and everything, all the other information
        should be displayed on everybody's phone ... make this look like a legit motocross race that you could watch on TV"): from the gate to the flag the picture has the whole screen; only a small race
        clock and, for a moment, a line at the bottom left, as on TV. Any key of the remote brings the buttons and the top bar for a few seconds (.mx-ctl). The old split screen: "Times on the TV" */
