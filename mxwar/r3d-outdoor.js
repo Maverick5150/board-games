@@ -343,12 +343,12 @@ float mxvn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(m
   br=max(br,rd);
   vec3 c=mix(gr,uLit*(0.55+0.55*bl)*(1.0+n2*0.6),gm.a*0.85*(1.0-br));
   c=mix(c,so,br);
-  { float dist=length(vViewPosition), open=(1.0-br)*(1.0-gm.a*0.85), near=smoothstep(10.0,26.0,dist), far2=1.0-smoothstep(380.0,1100.0,dist);
+  { float dist=length(vViewPosition), open=(1.0-br)*(1.0-gm.a*0.85), near=smoothstep(34.0,70.0,dist)*smoothstep(0.42,0.20,abs(dot(normalize(vViewPosition),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)))), far2=1.0-smoothstep(380.0,1100.0,dist);
     float slp=clamp((1.0-vSl.y)*3.4-0.18,0.0,1.0);
     /* the hillsides: rain runs down them: bare, darker streaks along the fall of the land, ragged */
     if(slp>0.01){ vec2 fl=normalize(vSl.xz+vec2(1e-4)), pr=vec2(-fl.y,fl.x); float u=dot(vGx,fl), v=dot(vGx,pr); float st=mxvn(vec2(v*0.55,u*0.045))*0.65+mxvn(vec2(v*1.7+9.0,u*0.13))*0.35; float gu=smoothstep(0.50,0.80,st)*slp*uScr.w*(0.45+0.55*far2); c=mix(c,mix(uBare,uSoil,0.4)*(0.72+0.5*n1),gu*0.65*open); }
     /* the bushes and clumps: two sizes, each a lit side and a shadow on the other, each its own size and tone; fewer where the ground is worn, none close under the lens (the grass tufts are its own) */
-    for(int k=0;k<2;k++){ float cs=k==0?2.6:6.3; vec2 cp=vGx/cs, ci=floor(cp), cf=cp-ci; vec4 h=mxh4(ci+float(k)*17.0); if(h.x<uScr.x*(k==0?1.0:0.55)*(0.35+0.65*smoothstep(0.1,0.7,mxvn(vGx*0.021+float(k)*5.0)))){ vec2 ce=0.28+0.44*h.yz; float rr=(0.17+0.20*h.w)*(k==0?1.0:1.25); vec2 dv=(cf-ce)/rr; float dd=length(dv); float bl=1.0-smoothstep(0.78,1.08,dd), sd=1.0-smoothstep(0.9,1.35,length(dv+uSun2*0.55))*0.0;
+    for(int k=0;k<2;k++){ float cs=k==0?2.6:6.3; vec2 cp=vGx/cs, ci=floor(cp), cf=cp-ci; vec4 h=mxh4(ci+float(k)*17.0); if(h.x<uScr.x*(k==0?1.0:0.55)*(0.35+0.65*smoothstep(0.1,0.7,mxvn(vGx*0.021+float(k)*5.0)))){ vec2 ce=0.28+0.44*h.yz; float rr=(0.17+0.20*h.w)*(k==0?1.0:1.25); vec2 dv=(cf-ce)/rr; float dd=length(dv)*(0.72+0.75*mxvn(vGx*2.3+h.xy*9.0)); float bl=1.0-smoothstep(0.78,1.08,dd), sd=1.0-smoothstep(0.9,1.35,length(dv+uSun2*0.55))*0.0;
         float lit=clamp(0.78-0.30*dot(dv,uSun2)+0.18*(h.w-0.5),0.35,1.25); vec3 bc=uScrC*(0.7+0.8*h.z)*lit*mix(vec3(1.0),vec3(1.12,1.0,0.82),h.w*0.7); float shd=(1.0-smoothstep(0.7,1.3,length(dv+uSun2*0.75)))*0.40*(1.0-bl);
         float a=near*far2*open; c=mix(c*(1.0-shd*a),bc,bl*a*0.92); } } }
   diffuseColor.rgb*=c*mix(uShd,vec3(1.0),li); }`); };
