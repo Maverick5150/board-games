@@ -30,6 +30,7 @@ import {MXG,CO,PI,TAU,sat,mul,v3of,hashS,photo,dress,survey,siteOf,inPoly,sheetO
 import {KIND,plant,groundMapSteps,landMesh,waterMesh} from "./r3d-out-meadow.js";
 import {campSites,car,tent,chair,cooler,life,reserve,props,tooBig} from "./r3d-out-things.js";
 import {Soup,FENCE,fences,flag,shadeFences} from "./r3d-out-fence.js";
+import {nearFirst} from "./r3d-cull.js";   /* the Fire TV budget: the tree cards drawn nearest first */
 import {treeVary,treeLook,treeLine} from "./r3d-trees.js";   /* number 33: the trees' own light, cut and air, and no picture twice among five neighbours (r3d-trees.js) */
 export {photo,dress} from "./r3d-out-base.js";   /* (other files ask for them here) */
 /* ---------------- the land: heights on an uneven grid (fine round the track, coarse to the horizon) ---------------- */
@@ -247,7 +248,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
     EX=L.exit=exitPlan(C,wayLand(G,L,SI,wet,mask,lane)),   /* (number 13: the lane out is chosen before the fences, the people, the trees and the pits: they leave it free) */
     E=edges(C,G,L,q), res=SI&&SI.park.length?[]:reserve(C,G,L,V,rnd), sites=campSites(SI,G,L,q,mask,wet,rnd,lane); yield "world:edges";
   const T=yield* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane); yield* treeVary(T,A,{L,C,KIND,V,res,lane}); sites.trees=T; yield "world:trees";   /* (r3d-out-things.js: its stall, stands and camps stand where no tree is) */
-  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people"))}); if(sites.folkAdd) sites.folkAdd(P); ctx.feet=P; yield "world:people";
+  setFor(look); const P=refine(crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,PL),{rnd:rngf(hashS(vl.key+"|people")),hf:L.hf,sun,add:sites.folkAdd,trk:(x,z)=>G.d(x,z,6),free:(x,z)=>!(wet(x,z)>0.25||C.exit&&(C.exit.near(x,z)<3.3||C.exit.yard(x,z)))}); if(sites.folkAdd) sites.folkAdd(P); ctx.feet=P; yield "world:people";
   const S=new Soup(); S.lo=lo; ctx.feetPosts=S; fences(S,C,G,L,V,E,look,q); yield "world:fences"; props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane);
   if(EX&&EX.lane){ /* number 13: the track's own fence to either side of the gap, then the lane */ const R=E.side[EX.side>0?1:0], n=E.n; let k=0, bd=1e9; for(let i=0;i<n;i++){ const dx=R[i].x-EX.gate.x, dz=R[i].z-EX.gate.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; k=i; } } const end=dir=>{ for(let e=0;e<9;e++){ const r=R[(k+dir*e+n)%n]; if(r.ok) return Math.hypot(r.x-EX.gate.x,r.z-EX.gate.z)<13?r:null; } return null; }, up=end(-1), dn=end(1);
     EX.tris=laneParts(S,EX,L.hf,{car,tent,flag,FENCE},look.year||1998,rngf(4513),lo,EX.side>0?[dn,up]:[up,dn]); }
@@ -258,7 +259,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   /* the trees: one instanced card mesh */
   const tf=TA[tier].src, tmap=photo(tf), TW=TA[tier].w, TH=TA[tier].h, nT=T.length, aP=new Float32Array(nT*4), aU=new Float32Array(nT*4), aT=new Float32Array(nT*3), tV=new Uint8Array(nT).fill(1);
   T.forEach((t,i)=>{ aP.set([t.x,t.y,t.z,t.h],i*4); const u0=(t.c[0]+0.5)/TW, u1=(t.c[0]+t.c[2]-0.5)/TW; aU.set([t.m?u1:u0,(t.c[1]+(t.b?0.5:t.c[3]*0.012))/TH,t.m?u0:u1,(t.c[1]+t.c[3]-0.5)/TH],i*4); const g=t.t[1]*(t.b?0.62+0.38*gm.light(t.x-160/184*t.w,t.z+90/184*t.w):1); aT.set([g,clamp((t.t[0]-t.t[2])/(2*t.t[1])-0.02,-0.3,0.3),t.w/(u1-u0)],i*3); });
-  const vT=new THREE.InstancedBufferAttribute(tV,1); let trees=null; if(nT){ trees=cardMesh("trees",VS_TREE,tmap,{aP:new THREE.InstancedBufferAttribute(aP,4),aU:new THREE.InstancedBufferAttribute(aU,4),aT:new THREE.InstancedBufferAttribute(aT,3),aV:vT},nT,Object.assign({uT:WIND.uT},GREEN)); trees.renderOrder=1; trees.material.uniforms.uGain.value.set(1.16,1.12,1.0); treeLook(trees,{tw:TW,th:TH,T}); root.add(trees); }
+  const vT=new THREE.InstancedBufferAttribute(tV,1); let trees=null; if(nT){ trees=cardMesh("trees",VS_TREE,tmap,{aP:new THREE.InstancedBufferAttribute(aP,4),aU:new THREE.InstancedBufferAttribute(aU,4),aT:new THREE.InstancedBufferAttribute(aT,3),aV:vT},nT,Object.assign({uT:WIND.uT},GREEN)); trees.renderOrder=1; trees.material.uniforms.uGain.value.set(1.16,1.12,1.0); treeLook(trees,{tw:TW,th:TH,T}); root.add(nearFirst(trees)); }
   if(V.w>=0.15&&V.t.length){ const fl=farLine(G,L,V,treeLine(V,tf,A,lo,hashS(vl.key),KIND),mask,lo,SI,gm.sun,GREEN); if(fl) root.add(treeLook(fl,{line:1})); }
   yield "world:cards";
   /* the people: one instanced card mesh */

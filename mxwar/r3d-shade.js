@@ -40,7 +40,10 @@ float cap(vec2 a,vec2 b,float r){ vec2 e=b-a, w=vQ-a; w-=e*clamp(dot(w,e)/(dot(e
 float disc(vec2 c){ vec2 p=vQ-c; float q=sqrt(vW.x*p.x*p.x+2.0*vW.y*p.x*p.y+vW.z*p.y*p.y)+1e-3; return length(p)*(1.0-1.0/q); }
 void main(){
   if(vM>0.5){ /* THE SOFT PATCH (a stadium, sky team): forty banks of light from all round leave one soft dark patch under a bike, a little wider than it: hub to hub, 0.40 m either side, 60 % dark in the middle, fading out over a quarter of a metre */
-    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS; if(a<0.004) discard; gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); return; }
+    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS;
+    /* (review 2: "the bikes seem to hover": under the tyres and the engine, where no lamp reaches, a narrow darker core, hub to hub, 0.10 m either side, soft over 0.15 m) */
+    float c=smoothstep(0.15+0.5*vW.w,-0.06,cap(v0.xy,v0.zw,0.10))*min(0.62,vS*1.05); a=1.0-(1.0-a)*(1.0-c);
+    if(a<0.004) discard; gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); return; }
   float d=min(disc(v0.xy),disc(v0.zw));   /* the wheels */
   d=min(d,min(cap(v1.xy,v1.zw,0.12),cap(v2.xy,v1.zw,0.19))); d=min(d,cap(v2.xy,v1.xy,0.13));   /* seat and tank, engine, side panels */
   d=min(d,min(cap(v0.zw,v1.zw,0.07),cap(v0.xy,v2.xy,0.07)));   /* fork, swingarm */
@@ -115,7 +118,8 @@ export function createShade(cap){
     const put=o=>{ const ge=o.geometry, id=ge.index, p=ge.attributes.position, rt=ge.attributes.aRut, dr=ge.drawRange; if(!id||!p||seen.has(id)) return; seen.add(id); o.updateWorldMatrix(true,false); const e=o.matrixWorld.elements, n=p.count, X=new Float32Array(n), Y=new Float32Array(n), Z=new Float32Array(n), ia=id.array;
       for(let v=0;v<n;v++){ const x=p.getX(v), y=p.getY(v)+(rt?rt.getX(v)*0.5*wear:0), z=p.getZ(v); X[v]=(e[0]*x+e[4]*y+e[8]*z+e[12]-hx)/hs; Y[v]=e[1]*x+e[5]*y+e[9]*z+e[13]; Z[v]=(e[2]*x+e[6]*y+e[10]*z+e[14]-hz)/hs; }
       for(let t=0,m=ia.length;t+2<m;t+=3){ const a=ia[t], b=ia[t+1], c=ia[t+2]; if(a===b||b===c||a===c) continue; tri(X[a],Y[a],Z[a],X[b],Y[b],Z[b],X[c],Y[c],Z[c]); } };
-    const idx=new Set(); world.root.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.index) return; if(o.name==="land"||o.material===world.matTrack){ if(o.parent&&o.parent.isLOD&&o.parent.levels.length&&o.parent.levels[0].object!==o) return; const ix=o.geometry.index; if(idx.has(ix)) return; idx.add(ix); put(o); } });
+    const idx=new Set(); world.root.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.index) return; if(o.name==="land"||o.material===world.matTrack||world.dirt&&world.dirt.startMat&&o.material===world.dirt.startMat){   /* (the start straight has a material of its own: without it the shadows at the gate were laid 10 - 18 cm too low, beside the wheels: every bike hovered) */
+      if(o.parent&&o.parent.isLOD&&o.parent.levels.length&&o.parent.levels[0].object!==o) return; const ix=o.geometry.index; if(idx.has(ix)) return; idx.add(ix); put(o); } });
     /* a place nothing covers takes its neighbour's height */
     if(!stad){ for(let q=0;q<2;q++) for(let j=0;j<hh;j++){ let l=-999; for(let i=0;i<hw;i++){ const k=j*hw+(q?hw-1-i:i); if(A[k]>-900) l=A[k]; else if(l>-900) A[k]=l; } } for(let k=0;k<A.length;k++) if(A[k]<-900) A[k]=0; }
     const H=new Uint16Array(A.length), hf=THREE.DataUtils.toHalfFloat; for(let k=0;k<A.length;k++) H[k]=hf(A[k]);

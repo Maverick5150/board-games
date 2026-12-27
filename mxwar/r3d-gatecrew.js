@@ -9,8 +9,8 @@ export function gateFolk(C,Co,ground,steep){
   const put=(kind,a,l,face,fc)=>{ for(const dl of [0,1.6,3.2,-1.6]){ const lat=l+Math.sign(l)*dl, x=f.x+fx*a+rx*lat, z=f.z+fz*a+rz*lat, g=ground(x,z); if(g.in>-0.7||steep(ground,x,z)) continue; if(out.some(p=>Math.hypot(p.x-x,p.z-z)<1.6)) continue;
       const cx=f.x+fx*(face?face[0]:0)+rx*(face?face[1]:0), cz=f.z+fz*(face?face[0]:0)+rz*(face?face[1]:0); out.push({k:kind,x,z,th:Math.atan2(cz-z,cx-x),sd:Math.sign(l)||1,fc}); return true; } return false; };
   const e=hw+1.3, w=hw+2.4;
-  /* photographers: on one knee ahead of the row, a lens each, at the strip's two edges and one far out */
-  put("photo",9,-e,[0,-2]); put("photo",13,e+0.6,[0,2]); put("photo",16+k,-(e+2.8),[0,0]);
+  /* photographers: on one knee ahead of the row, a lens each, at the strip's two edges (package 9: two, not three: the third stood within 10 m of the first, the same man twice, and cost a figure in the busiest picture of the race) */
+  put("photo",9,-e,[0,-2]); put("photo",13,e+0.6,[0,2]);
   /* the officials in their vests at the two ends of the gate, watching the row */
   put("usher",0.4,-w,[0,0]); put("usher",0.4,w,[0,0]);
   /* the crew a few metres behind the riders, in their team's colour, the gloves on a rail, nothing in their hands */
