@@ -33,9 +33,9 @@
       /* the table: the stock, the top of the discard pile, the suit in force */
       ".c8ph-tbl{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.75rem;padding:.45rem .75rem;border-radius:var(--r-lg);background:radial-gradient(120% 120% at 50% 40%,#1f7a4d 0%,#0f5132 60%,#06261a 100%);box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.45),0 .4rem .9rem rgba(0,0,0,.4)}",
       ".c8ph-piles{display:flex;align-items:center;gap:.6rem}",
-      ".c8ph-stock{position:relative;--cw:2.7rem}",
+      ".c8ph-stock{position:relative;--cw:3.6rem}",
       ".c8ph-stock b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:1.7rem;padding:.05rem .4rem;border-radius:var(--r-pill);background:rgba(3,14,9,.9);box-shadow:0 0 0 1.5px #f0d48a;font:400 var(--fs-lg)/1.15 var(--font-display);color:#f0d48a;font-variant-numeric:tabular-nums}",
-      ".c8ph-top{--cw:3.3rem}",
+      ".c8ph-top{--cw:4.6rem}",
       ".c8ph-info{display:grid;gap:.35rem;justify-items:start;min-width:0}",
       ".c8ph-suit{display:inline-flex;align-items:center;gap:.4rem;max-width:100%;padding:.25rem .7rem;border-radius:var(--r-pill);background:rgba(3,14,9,.88);box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.5);font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap}",
       ".c8ph-suit.is-named{box-shadow:inset 0 0 0 2.5px #f0d48a;color:#ffe6a8}",
@@ -45,10 +45,10 @@
       ".c8ph-chip.is-bad{box-shadow:inset 0 0 0 1.5px #ff8a78;color:#ffd2c6}",
       ".c8ph-chip svg{width:1.1em;height:1.1em;flex:none}",
       ".c8ph-oth{display:flex;flex-wrap:wrap;gap:.3rem;justify-content:center}",
-      ".c8ph-o{display:inline-flex;align-items:center;gap:.35rem;min-width:0;max-width:49%;padding:.15rem .6rem .15rem .2rem;border-radius:var(--r-pill);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-1)}",
+      ".c8ph-o{display:inline-flex;align-items:center;gap:.35rem;min-width:0;max-width:49%;padding:.15rem .6rem .15rem .2rem;border-radius:var(--r-pill);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui-strong) var(--fs-md)/1.3 var(--font-ui);color:var(--text-1)}",
       ".c8ph-o i{flex:none;display:grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--seat,#888);color:var(--seat-ink,#111);font:700 var(--fs-micro)/1 var(--font-ui);font-style:normal}",
       ".c8ph-o span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-      ".c8ph-o b{flex:none;font:700 var(--fs-sm)/1 var(--font-ui);color:var(--gold-100);font-variant-numeric:tabular-nums}",
+      ".c8ph-o b{flex:none;font:400 var(--fs-xl)/1 var(--font-display);color:var(--gold-100);font-variant-numeric:tabular-nums}",
       ".c8ph-o.is-turn{box-shadow:inset 0 0 0 2px var(--seat,#fff3d1)}",
       ".c8ph-o.is-last b{color:#ffd166}",
       /* the box above the hand: the last move, what a picked card does, or the four suit buttons */
@@ -72,6 +72,7 @@
       /* the hand: a row of cards, sorted by suit and rank, sideways scroll when it is long */
       ".c8ph-hand{display:flex;align-items:flex-end;gap:.25rem;overflow-x:auto;overflow-y:hidden;height:calc(var(--cw,3.3rem) * 1.42 + 1.1rem);padding:.7rem .2rem .1rem;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
       ".c8ph-hand.is-few{justify-content:center}",
+      ".c8ph-hand.is-ov{gap:0}.c8ph-hand.is-ov > .c8ph-c + .c8ph-c{margin-left:var(--ov)}.c8ph-hand.is-ov > .c8ph-c.is-sel{z-index:2}.c8ph-hand.is-ov > .c8ph-c.is-dim{opacity:1;filter:brightness(.5) saturate(.6)}",
       ".c8ph-c{position:relative;flex:none;display:block;width:var(--cw);height:calc(var(--cw) * 1.42);padding:0;margin:0;border:0;border-radius:calc(var(--cw) * .115);background:transparent;color:inherit;font:inherit;cursor:pointer;scroll-snap-align:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s ease-out}",
       ".c8ph-c .c8f{box-shadow:inset 0 0 0 calc(var(--cw) * .035) var(--paper-50,#fbf6ea),inset 0 0 0 calc(var(--cw) * .035 + 1px) rgba(107,81,36,.4),0 2px 5px #0009}",
       ".c8ph-c:disabled{cursor:default}",
@@ -218,8 +219,9 @@
     var h = document.getElementById("c8Hand"); if (!h) return;
     var n = h.querySelectorAll(".c8ph-c").length, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, W = h.clientWidth - 6, gap = .25 * rem;
     if (!n || W <= 0) return;
-    var cw = Math.max(2.75 * rem, Math.min(3.9 * rem, (W - (n - 1) * gap) / n));
-    h.style.setProperty("--cw", cw.toFixed(1) + "px"); h.classList.toggle("is-few", n * cw + (n - 1) * gap <= W + 1);
+    var cw = Math.max(2.75 * rem, Math.min(5.25 * rem, (W - 4 * gap) / 5)), few = n * cw + (n - 1) * gap <= W + 1, ov = n > 1 && !few;   // big cards, five across; a longer hand overlaps (every corner stays in sight)
+    h.style.setProperty("--cw", cw.toFixed(1) + "px"); h.classList.toggle("is-few", few); h.classList.toggle("is-ov", ov);
+    if (ov) h.style.setProperty("--ov", (Math.max(cw * .56, (W - cw) / (n - 1)) - cw).toFixed(1) + "px");
   }
   function paintSel(st) {
     var lg = st.lg || {}, pl = playable(st), mode = modeOf(st), asking = live.asking, i;
