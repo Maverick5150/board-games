@@ -121,7 +121,7 @@
   .sn-board{position:relative; width:var(--bw); padding:.3rem; border-radius:1rem; background:linear-gradient(145deg,#f6e2ac,#b88a45 40%,#e9cb87 62%,#7d5523); box-shadow:0 .75rem 2rem rgba(0,0,0,.55)}
   .sn-art{position:relative; width:100%; aspect-ratio:1000 / 1070; border-radius:.75rem; overflow:hidden; background:#0b0a12; touch-action:manipulation; user-select:none; -webkit-user-select:none}
   .sn-art .sn-svg{position:absolute; inset:0; width:100%; height:100%; display:block; will-change:transform}   /* its own layer: the moving pieces and banners above it never make the big board repaint */
-  .sn-svg .sn-num{font-family:var(--font-ui); font-weight:800; fill:#f8efd8; stroke:#0b0a12; stroke-opacity:.72; stroke-width:5px; paint-order:stroke; stroke-linejoin:round}
+  .sn-svg .sn-num{font-family:var(--font-ui); font-weight:800; fill:#fff6e0; stroke:#0b0a12; stroke-opacity:.92; stroke-width:5px; paint-order:stroke; stroke-linejoin:round}
   .sn-svg .sn-num.is-100{fill:#3a2408; stroke:#fff3cf; stroke-opacity:.5}
   .sn-svg .sn-num.is-mid{text-anchor:middle}
   /* ---------- Choose your board: the Board row and its sheet (every classic board, with its year) ---------- */
@@ -179,8 +179,13 @@
   .sn-tok.is-moving{z-index:5}
   .sn-hopw{position:absolute; inset:0}
   .sn-tok .bg-token{width:100%; height:100%; font-size:max(var(--fs-micro), calc(var(--tw, 24px) * .44)); box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 2px #0b0a12, 0 .2rem .45rem rgba(0,0,0,.6)}
+  /* the pawn's letter (board.js pawnFace): white with a dark edge, .7 of the pawn high, so it scales with the pawn */
+  .sn-tok .sn-face{position:absolute; inset:0; width:100%; height:100%; overflow:visible}
+  .sn-face text{font-family:var(--font-ui); font-weight:800; fill:#fff; stroke:#0b0a12; stroke-width:9px; stroke-linejoin:round; paint-order:stroke; text-anchor:middle}
   .sn-tok.is-turn .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 2px #0b0a12, 0 0 0 4px var(--seat), 0 0 0 6px #fff3d1}
   .sn-tok.is-done .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 2px #0b0a12, 0 0 0 4px #e2bd72}
+  .sn-tok.is-shared.is-turn .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 1px #0b0a12, 0 0 0 3px #fff3d1}
+  .sn-tok.is-shared.is-done .bg-token{box-shadow:inset 0 -3px 6px rgba(0,0,0,.35), 0 0 0 1px #0b0a12, 0 0 0 3px #e2bd72}
   .sn-banner{position:absolute; left:50%; top:46%; z-index:8; display:grid; justify-items:center; gap:.3rem; width:max-content; max-width:88%; padding:.6rem 1.4rem .75rem; transform:translate(-50%,-50%);
     border-radius:var(--r-lg); background:linear-gradient(180deg,rgba(18,14,32,.95),rgba(8,10,21,.95)); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .8rem 2rem rgba(0,0,0,.6);
     text-align:center; pointer-events:none; opacity:0; visibility:hidden}
@@ -286,7 +291,13 @@
   html[data-tv] .sn-stand{grid-area:stand; grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.75rem 0 1rem}
   html[data-tv] .sn-game.is-multi .sn-stand{grid-template-columns:repeat(2,minmax(0,1fr))}
   html[data-tv] .sn-stand .bg-player{padding:.55rem .9rem .7rem .5rem}
-  html[data-tv] .sn-stand .bg-token{width:2.25rem; height:2.25rem}
+  html[data-tv] .sn-stand .bg-token{width:2.6rem; height:2.6rem}
+  /* the players' tokens and places in the lists: 26 px letters and figures in the TV picture, 16 px type on a phone (the owner, Dec 2026) */
+  html[data-tv] .sn-stand .bg-token, html[data-tv] .sn-stand .sn-rk, html[data-tv] .sn-final .bg-token, html[data-tv] .sn-final .sn-fr, html[data-tv] .sn-say .bg-token, html[data-tv] .sn-seats__tokens .bg-token{font-size:1.55rem}
+  html[data-tv] .sn-say .bg-token, html[data-tv] .sn-final .bg-token, html[data-tv] .sn-seats__tokens .bg-token{width:2.6rem; height:2.6rem}
+  html:not([data-tv]) .sn-stand .bg-token, html:not([data-tv]) .sn-stand .sn-rk{font-size:17px}
+  html:not([data-tv]) .sn-stand .bg-token, html:not([data-tv]) .sn-final .bg-token, html:not([data-tv]) .sn-final .sn-fr, html:not([data-tv]) .sn-say .bg-token, html:not([data-tv]) .sn-seats__tokens .bg-token{font-size:16px}
+  html:not([data-tv]) .sn-say .bg-token, html:not([data-tv]) .sn-final .bg-token, html:not([data-tv]) .sn-seats__tokens .bg-token, html:not([data-tv]) .sn-game.is-multi .sn-stand .bg-token{width:2rem; height:2rem}
   html[data-tv] .sn-stand .bg-player__cpu{left:2.75rem}
   html[data-tv] .sn-side{grid-area:side; display:flex; flex-direction:column; gap:1rem; margin:0; min-height:0; height:100%}
   html[data-tv] .sn-stat{text-align:left; font-size:var(--fs-lg)}
