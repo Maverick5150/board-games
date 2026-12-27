@@ -217,7 +217,7 @@ function speedway(C,look,q,root,ctx){
   const EX=exitPlace(C,{hf:(x,z)=>hf(x,z)-0.15});   /* number 13: the pit road the riders leave by (part of this mesh) */
   root.add(new THREE.Mesh(EX?merge([og].concat(roadParts(EX))):og,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
   /* the grandstand along the front stretch (south), with the crowd */
-  const ST=speedwayStands(THREE,root,ctx,{cx:cx,cz:cz+40,A:A,B:B,lo:!!q.lo,night:look.night!==false,year:look.year,rank:q.rank|0});   /* (package 11: the grandstand with its rows, suites, roof and lamps: r3d-stadium-speedway.js; it was one flat sheet of a crowd) */
+  const ST=speedwayStands(THREE,root,ctx,{cx:cx,cz:cz+40,A:A,B:B,lo:!!q.lo,night:look.night!==false,year:look.year,rank:q.rank|0,look:look});   /* (package 11: the grandstand with its rows, suites, roof and lamps: r3d-stadium-speedway.js; it was one flat sheet of a crowd) */
   /* the infield ground */
   const W=1500, D=900, cs=q.lo?40:24, nx=Math.ceil(W/cs), nz=Math.ceil(D/cs);
   const g=new THREE.PlaneGeometry(W,D,nx,nz); g.rotateX(-Math.PI/2); g.translate(cx,0,cz+40);
