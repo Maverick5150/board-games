@@ -389,7 +389,7 @@ export function create(host,hooks){
   function flagT(k){ return texFlags[k]||(texFlags[k]=flagTex(k)); }
   /* free a world or a rider set: geometries, materials and every texture they hold (normal and glow maps, shader uniforms too: a new
      layout each round must not leave the old one's textures on the GPU) */
-  function disposeTree(o){ o.traverse(m=>{ if(m.geometry) m.geometry.dispose(); if(m.material){ const ms=Array.isArray(m.material)?m.material:[m.material]; ms.forEach(x=>{
+  function disposeTree(o){ o.traverse(m=>{ if(m.isInstancedMesh) m.dispose(); if(m.geometry) m.geometry.dispose(); if(m.material){ const ms=Array.isArray(m.material)?m.material:[m.material]; ms.forEach(x=>{
     if(!x.userData||!x.userData.keepMaps) ["map","normalMap","emissiveMap","alphaMap"].forEach(k=>{ if(x[k]) x[k].dispose(); });
     if(x.uniforms) Object.values(x.uniforms).forEach(u=>{ if(u&&u.value&&u.value.isTexture) u.value.dispose(); });
     x.dispose(); }); } }); }
@@ -764,7 +764,7 @@ export function create(host,hooks){
   /* number 13: THE RESULTS ARE UP, the picture behind them goes on until the last man has left the track (sec at most), without the engines; then it rests, as it always did at once. false: nobody is on his way home (or motion is off, or the view is not running): the caller rests it */
   V.rollOut=function(sec){ if(!running||V.lost||!C||!EXIT||motion()!=="full"||document.hidden||!EXIT.left()) return false; rollT=0; rollMax=sec>0?sec:25; if(MX.Engine) MX.Engine.stop(); CAMS.replayCancel("stop"); return true; }; let rollMax=25;
   V.rolling=()=>rollT>=0&&running;
-  document.addEventListener("visibilitychange",()=>{ if(document.hidden) V.stop(); else if(want) start(); });
+  const onVis=()=>{ if(document.hidden) V.stop(); else if(want) start(); }; document.addEventListener("visibilitychange",onVis);
   V.resize=function(){
     const w=Math.max(1,Math.round(host.clientWidth)), h=Math.max(1,Math.round(host.clientHeight));
     // [hook:perf]
@@ -2088,7 +2088,7 @@ export function create(host,hooks){
     }
   }
   // [/hook:live]
-  V.dispose=function(){ V.stop(); if(world) disposeTree(world.root); if(R) disposeTree(R.grp); if(FX) disposeTree(FX.group); LOOK.dispose(); renderer.dispose(); V.disposed=true; try{ renderer.forceContextLoss(); }catch(e){} cv.remove(); };   /* (forceContextLoss: the chip gives the memory back at once and not when the browser gets round to it: a Fire Stick that turns to a phone's picture needs it now) */
+  V.dispose=function(){ V.stop(); want=false; document.removeEventListener("visibilitychange",onVis); if(world) disposeTree(world.root); if(R) disposeTree(R.grp); if(FX) disposeTree(FX.group); LOOK.dispose(); renderer.dispose(); V.disposed=true; try{ renderer.forceContextLoss(); }catch(e){} cv.remove(); };   /* (forceContextLoss: the chip gives the memory back at once and not when the browser gets round to it: a Fire Stick that turns to a phone's picture needs it now) */
   V.renderer=renderer; V.scene=scene; V.camera=cam;
   V._dbg={lines:LN,exitP:()=>VIEW.exit.place,exit:()=>EXIT,kickForce:n=>CR.kickForce(n),b76all:x=>{B76ALL=!!x;},forceCk:k=>{FORCE_CK=k||null;},course:()=>C,rigs:()=>rs,crashOf:k=>{ const r=rs.find(x=>x.seat===k); const c=r&&r.crash; return c?{ck:c.ck,sev:+(c.sev||0).toFixed(2),pack:c.pack,kind:c.kind,side:c.side,v0:+c.v0.toFixed(2),down:c.down>1e8?null:+c.down.toFixed(2),t:+(T-c.T).toFixed(2),lay:c.P&&c.P._l?{rest:+c.P._l.rest.toFixed(2),t1:+c.P._l.t1.toFixed(2),t2:+c.P._l.t2.toFixed(2),t3:+c.P._l.t3.toFixed(2),t4:+c.P._l.t4.toFixed(2),t5:+c.P._l.t5.toFixed(2),t6:+c.P._l.t6.toFixed(2),style:c.P._l.name,tS:+(c.P._l.tS<1e8?c.P._l.tS:0).toFixed(3),n:c.P._l.n,tf:+(c.P._l.tf<1e8?c.P._l.tf:0).toFixed(3),kBt:c.P._l.kBt.slice(0,c.P._l.n),kDn:c.P._l.kDn.slice(0,c.P._l.n),kSt:c.P._l.kSt.slice(0,c.P._l.n),post:+(c.P._l.post||0).toFixed(3)}:null}:null; },crashMod:()=>CR,riders:()=>R,fx:()=>FX,look:()=>LOOK,quality:()=>QUAL,cams:()=>CAMS,state:()=>RST,gate:()=>gate,world:()=>world,marshal:()=>marshal,target:()=>CAMS.target.clone(),sees:(a,b)=>CAMS.sees(a,b),dirt:(x,z)=>CAMS.dirtTop(x,z),hf:(x,z)=>world.ctx.hf?world.ctx.hf(x,z):null,yellow:()=>yellow,shot:()=>CAMS.shot,pos:k=>{ const r=rs.find(x=>x.seat===k); return r&&r.pos?{x:+r.pos.x.toFixed(2),y:+r.pos.y.toFixed(2),z:+r.pos.z.toFixed(2),crash:r.crash?r.crash.kind:null,gy:r.gy!=null?+r.gy.toFixed(2):null,bike:r.bikeP?{x:+r.bikeP.x.toFixed(2),y:+r.bikeP.y.toFixed(2),z:+r.bikeP.z.toFixed(2)}:null}:null; },
     clearance:(k,full)=>{ const r=rs.find(x=>x.seat===k); if(!r||!r.crash||!r.pos) return null; const P=[r.pos,r.bikeP].filter(Boolean); let m=1e9, who=null;
