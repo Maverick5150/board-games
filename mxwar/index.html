@@ -1031,6 +1031,8 @@
   html[data-tv] #winBox .bg-win__card{row-gap:.15rem}
   html[data-tv] #winBox .mx-wgo, html[data-tv] #winBox #winOther{grid-column:auto}
   html[data-tv] #winBox .bg-win__actions .bg-btn{padding-left:.5rem; padding-right:.5rem}
+  html[data-tv] #winBox .bg-win__actions .bg-btn{white-space:normal; line-height:1.1; height:auto; min-height:42px; padding-top:.2rem; padding-bottom:.2rem; text-align:center}   /* (audit: "The 2024 SMX playoffs season" ran out of its button on one line) */
+  #winBox .bg-win__actions .bg-btn{white-space:normal; min-width:0; max-width:100%; line-height:1.15; text-align:center}   /* (second look: "The 2025 SMX playoffs season" ran out of its button on the TV; the label wraps in its button) */
   html[data-tv] #fullBox .mx-res li{scroll-margin:1rem}
   /* fix49 on the TV: the qualifying list in two columns (the fastest at once, the remote's Up and Down go through the rest), the picks with the six places on the left and the riders on the right */
   html[data-tv] #qualBox, html[data-tv] #pickBox{width:min(100%,78rem); max-height:96vh}
@@ -1437,6 +1439,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
         <div id="svbar"></div>
       </section>
           </div>
+          <button class="mx-g__h mx-g__link bg-focus" type="button" id="mxRecBtn"><span class="mx-g__m"><b>Records</b><small>Who raced, who won, which day</small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
           <button class="mx-g__h mx-g__link bg-focus" type="button" id="getGame"><span class="mx-g__m"><b>Get this game on a phone</b><small>iPhone or Android</small></span><span class="mx-chev" data-icon="chevron" aria-hidden="true"></span></button>
         </div>
         </div>
