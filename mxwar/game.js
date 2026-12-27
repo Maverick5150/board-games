@@ -853,6 +853,7 @@ function showSetup(on,resume){
     else if(ui.pendRound){ setTimeout(function(){ if(G&&ui.pendRound&&!busy&&!ui.lastDone&&!setupShown()&&!sheetUp()) openPodium(); },250); }   /* the Menu shut the results sheet: the podium is still due */
     armBack();
     if(!busy) drive();
+    if(onTV()) setTimeout(function(){ var a=document.activeElement; if(G&&!setupShown()&&!sheetUp()&&(!a||a===document.body)) focusTV(ui.view==="race"?mainControl():$("goBtn")); },140);   /* back from the Menu: the D-pad's mark returns (audit: it was nowhere) */
   }
   barTitle(); trackShow(); annSync();
   var B=BG(); if(luxe()&&B.toast&&B.toast.place) B.toast.place();
