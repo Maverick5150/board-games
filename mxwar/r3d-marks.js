@@ -33,7 +33,8 @@ export function paint(x,R){
 
 /* ---------------- placing ---------------- */
 const wrapA=a=>{ while(a>PI) a-=TAU; while(a<-PI) a+=TAU; return a; };
-export function place(S,env){ const {C,G,L,E,SI,Co,key,yr,rnd,flag,FENCE,lin}=env, list=marksFor(key,yr); if(!list.length) return 0; const o={}, y=(x,z)=>L.hf(x,z)-0.04, white=[1,1,1]; SPOTS.length=0; SPOTS.miss.length=0; let tris0=S.P.length/9, TAUc=TAU;
+export function place(S,env){ const {C,G,L,E,SI,Co,key,yr,rnd,flag,FENCE,lin}=env, list=marksFor(key,yr); if(typeof window!=="undefined") window.__mxEmpty=false;   /* (an outdoor world: the stadium's empty house of r3d-culture.js is over) */
+  if(!list.length) return 0; const o={}, y=(x,z)=>L.hf(x,z)-0.04, white=[1,1,1]; SPOTS.length=0; SPOTS.miss.length=0; let tris0=S.P.length/9, TAUc=TAU;
   const sides=(m)=>m.side?[m.side>0?1:0]:[(C.finSide||-1)>0?0:1];   /* (the side across from the flagger: the cameras at the line look at it) */
   const lapS=m=>{ if(m.at==="fin") return (m.d||0); if(m.at==="share") return m.n*C.L+(m.d||0); if(m.at==="jump"){ let b=null; for(const A of C.arcs||[]) if(!b||A.b-A.a>b.b-b.a) b=A; return b?b.a+(m.d||0):null; } if(m.at==="whoops"){ const F=C.feats||[], f=F.find(q=>q.k==="whoops")||F.find(q=>q.k==="rhythm")||F.find(q=>q.k==="rollers"); SPOTS.kinds=F.map(q=>q.k).join(","); if(f) return (f.from!=null&&f.to!=null?(f.from+f.to)/2:f.from!=null?f.from:(f.f0!=null?(f.f0+f.f1)/2*C.L:C.L*0.5))+(m.d||0); { const J=F.filter(q=>q.k==="jump"||q.k==="step").map(q=>q.lip!=null?q.lip:q.s0!=null?q.s0:q.f!=null?q.f*C.L:null).filter(v=>v!=null); let b=-1, bs=C.L*0.55; for(const a of J){ let n=0; for(const c of J){ const d=Math.abs(c-a); if(Math.min(d,C.L-d)<70) n++; } if(n>b){ b=n; bs=a; } } return bs+30+(m.d||0); } } return null; };
   /* a spot outside the fence: [x, z, away (the angle looking from the track outward), fence point] or null */

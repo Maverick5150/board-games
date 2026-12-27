@@ -12,15 +12,15 @@ export const MARKS={
     {t:"bunting",from:1978,at:"fin",d:-95,n:7,off:3.2},
     {t:"bunting",from:1978,at:"fin",d:20,n:5,off:3.2,side:-1},
     {t:"flags",from:1978,at:"fin",d:-60,n:9,off:5.5},
-    {t:"sign",from:1991,at:"jump",d:-14,off:3.4,r:"leap",w:5.6},
-    {t:"sign",from:1985,at:"fin",d:-135,off:4.4,r:"redbud",w:5.6,h:1.7}],
+    {t:"sign",from:1991,at:"jump",d:-14,off:3.4,r:"leap",w:7.4,h:2.3},
+    {t:"sign",from:1985,at:"fin",d:-135,off:4.4,r:"redbud",w:7.4,h:2.2}],
   /* Unadilla: a dairy farm in a valley (sure 2, places.js: "a dairy farm once"): a silo beside the barns and round bales in the fields */
   unadilla:[
     {t:"silo",from:1969},
     {t:"bales",from:1969,n:16}],
   /* Budds Creek: Henry Hill (sure 3); white painted tyres marked the corners in the early years (sure 2) */
   budds:[
-    {t:"sign",from:1996,at:"share",n:0.18,off:3.6,r:"henry",w:5.2},
+    {t:"sign",from:1996,at:"share",n:0.18,off:3.6,r:"henry",w:7.4,h:2.3},
     {t:"tyres",from:1989,to:1995,n:6}],
   /* High Point: the name sign (the plywood letters, sure 2) at the start; from 2021 a big collage behind the gate (sure 2); the fans' green slopes are the ground itself */
   highpoint:[
@@ -32,9 +32,9 @@ export const MARKS={
     {t:"sign",from:1976,at:"hall",r:"post338",w:5.4,h:1.6}],
   /* Washougal: the climb everybody talks about (places.js) */
   washougal:[
-    {t:"sign",from:1980,at:"share",n:0.36,off:3.6,r:"hill",w:5.6}],
+    {t:"sign",from:1980,at:"share",n:0.36,off:3.6,r:"hill",w:7.4,h:2.3}],
   /* Spring Creek: the Whoop Monster at the whoops, 1995 to 2010 (sure 2, a second source: the Star Tribune) */
   springcreek:[
     {t:"monster",from:1995,to:2010,at:"whoops"},
-    {t:"sign",from:1995,to:2010,at:"whoops",d:-22,off:3.6,r:"whoop",w:5.4}]
+    {t:"sign",from:1995,to:2010,at:"whoops",d:-22,off:3.6,r:"whoop",w:7,h:2.2}]
 };
