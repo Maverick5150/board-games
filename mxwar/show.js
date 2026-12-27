@@ -235,6 +235,7 @@ function post(G,ms,o){
   var nxt=tail||(nx&&nx.label?"Next: "+nx.label:"");
   if(one&&long) nxt="";
   if(nxt){ var fw=rows.length&&rows[0].t!=null?rows[0].t:0; segs.push({ k:"next", ms:names?Math.max(4600,Math.min(7500,2600+names.length*380)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:names&&fw?{ k:"win", t0:fw+900, t1:fw+7600, tm:fw+2400, a:rows[0].s, d:-1, place:1, gap:null }:null }); }
+  fit(segs,long?100000:35000);
   return segs;
 }
 
@@ -268,13 +269,17 @@ function lookBack(G,ri,long,fast){
   var lr=G.last&&G.last.key===P.key?G.last:null, winId=P.rows&&P.rows.length?idOf(P.R,P.rows[0].s):(lr&&lr.order&&lr.order[0])||null;
   var plabel=P.label||(lr&&lr.label)||"The last race";
   out.push({ k:"title", ph:"back", ms:K.pre.back, tag:"LOOK BACK", eyebrow:same?"Earlier today":"Last time out", big:plabel, small:where+(winId?" \u00b7 "+nm(G,winId)+" wins":""), ids:winId?[winId]:[] });
-  if(same){
+  var PH=MX.Photos&&MX.Photos.last?MX.Photos.last():null;   /* (one store for the stills: photos.js, kept while the last race's post-race show played) */
+  var hasPH=!!(PH&&PH.items&&PH.items.length&&(!PH.year||PH.year===G.year));
+  /* (V.clip plays only the race on the screen: the race before has other riders on the gate, so its look back is its own stills, as a picture of the clip at its best moment) */
+  if(same&&!hasPH&&false){
     var ms=P.ready&&P.moments?P.moments.filter(function(m){ return m.k!=="win"||m.first; }):null, ch=ms&&ms.length?pick(ms,long?(fast?2:3):2,fast):[];
     ch.forEach(function(m){ var lt=lower(G,P.R,m); out.push({ k:"clip", ms:K.pre.backClip, m:m, tag:TAG[m.k]||"", lt:lt, slow:m.k==="finish"||m.k==="near"||m.k==="lead"||m.k==="pass"||m.k==="fall", seen:false, back:true, rec:P.R }); });
     if(ch.length) return out;
   } else {
-    var PH=MX.Photos&&MX.Photos.last?MX.Photos.last():null;   /* (one store for the stills: photos.js, kept while the last race's post-race show played) */
-    if(PH&&PH.items&&PH.items.length&&(!PH.year||PH.year===G.year)){ PH.items.slice(0,long?4:3).forEach(function(q){ out.push({ k:"photo", ms:K.pre.photo, u:q.src, tag:"LAST WEEK", lt:{ n:"", name:q.who||"", l1:q.who||"", l2:(q.cap?q.cap+" \u00b7 ":"")+"Last week"+(PH.venue||where?" at "+(PH.venue||where):""), id:null, id2:null }, back:true }); }); return out; }
+  }
+  {
+    if(hasPH){ PH.items.slice(0,long?4:3).forEach(function(q){ out.push({ k:"photo", ms:K.pre.photo, u:q.src, tag:same?"EARLIER TODAY":"LAST WEEK", lt:{ n:"", name:q.who||"", l1:q.who||"", l2:(q.cap?q.cap+" \u00b7 ":"")+(same?plabel:"Last week"+(PH.venue||where?" at "+(PH.venue||where):"")), id:null, id2:null }, back:true }); }); return out; }
   }
   /* no clip, no picture: the facts */
   var gp=null; if(P.rows&&P.rows.length>1&&P.rows[1].laps===P.rows[0].laps) gp=(P.rows[1].t-P.rows[0].t)/1000;
@@ -342,10 +347,21 @@ function pre(G,ri,race,o){
     segs.push({ k:"spot", ms:K.pre.gate, tag:"AT THE GATE", big:(race&&race.n?race.n:ids.length)+" riders", small:label+" \u00b7 "+(c.city||c.venue||""), ids:[], cam:"gate" });
     if(!sh) stretch(segs,gStart,segs.length,36000);   /* (35 to 60 s) */
   }
+  if(!startOfDay&&!firstOfRound&&!long) fit(segs,25000);
   segs.raceLabel=label;
   return segs;
 }
 
+/* the longest a show may be (the CEO's wish for a TV evening): a heat's pre-race show 25 s, after a heat 35 s, after the Main 100 s. Over it, the least valuable middle segment goes (clips by their score, then cards), the rest keeps its order. */
+function fit(segs,maxMs){
+  var guard=0;
+  while(total(segs)>maxMs&&guard++<30){
+    var best=-1, bs=1e9, i, sg, sc;
+    for(i=1;i<segs.length-1;i++){ sg=segs[i]; if(sg.title||sg.k==="title"||sg.k==="next"||sg.ph==="gate"||sg.tag==="AT THE GATE"||(sg.m&&sg.m.first)) continue;
+      sc=sg.k==="clip"?(sg.m&&sg.m.score!=null?sg.m.score:50):(sg.k==="photo"?30:sg.k==="spot"?20:10);
+      if(sc<bs){ bs=sc; best=i; } }
+    if(best<0) break; segs.splice(best,1); }
+  return segs; }
 function total(segs){ var s=0; (segs||[]).forEach(function(x){ s+=x.ms||0; }); return s; }
 
 MX.Show={ K:K, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, addPhoto:addPhoto, commitPhotos:commitPhotos, photosOf:photosOf, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };

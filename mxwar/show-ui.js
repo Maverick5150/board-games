@@ -189,8 +189,9 @@ function start(kind,G,api,segs,resolve){
     i++; st&&(st.i=i);
     if(i>=segs.length){ end("end"); return; }
     var seg=segs[i]; mark(); show(seg);
-    if(api.seg) try{ api.seg(seg,i,segs.length); }catch(e){}
+    var said=true; if(api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
     var hold=seg.ms||4000;
+    if(said===false&&hold>3000&&seg.k!=="photo"){ hold=3000; if(seg.k==="clip"){ var cut=setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) next(); },3000); } }   /* (nobody says a word over it: at most 3 s, never a silence longer) */
     if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
     if(seg.k==="clip"||(seg.k==="next"&&seg.m&&V&&V.clip)){
       var played=false, settled=false, tgo=null;

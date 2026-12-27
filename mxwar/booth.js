@@ -322,10 +322,12 @@ function create(o){
   }
   B.showSeg=function(seg,i,n,kind){
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}
-    sync(); if(!ann||!on()||held||quiet||!seg) return;
+    sync(); if(!ann||!on()||held||quiet||!seg) return true;
     var t=now(); try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
     var sp=null; try{ sp=showSpec(seg,n,kind,t); }catch(e){ sp=null; }
+    var q0=0; try{ q0=B.queue().length; }catch(e){}
     if(sp){ try{ if(sp.first) ann.show(sp.first); ann.show(sp); if(seg.endGame) ann.show({ ph:"pre", k:"game_close", ms:seg.ms, now:t }); }catch(e){} }
+    try{ return B.queue().length>q0||sp&&V&&V.speaking&&V.speaking(); }catch(e){ return true; }   /* (false: nothing will be said over this segment: the show cuts it to 3 s, no silence over 3 s) */
   };
   B.showEnd=function(why,kind){
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(1); }catch(e){}
