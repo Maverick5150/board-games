@@ -396,7 +396,7 @@ function drawSeasonCard(){
   var F=IDX.formats[si.format];
   c.innerHTML='<span class="mx-scard__y">'+si.year+'</span><span class="mx-scard__n">'+esc(LONG[si.series])+" · "+esc(si.cls)+'</span>'+
     '<span class="mx-scard__go">'+icon("chevron")+"Change year</span>"+
-    '<span class="mx-scard__m">'+esc(plural(si.rounds,"round")+" · "+si.riders+" real riders · champion "+si.champion)+"</span>"+
+    '<span class="mx-scard__m">'+esc(plural(si.rounds,"round")+" · "+si.riders+" real riders")+"</span>"+
     '<span class="mx-scard__t"><span class="bg-tag '+(si.status==="VERIFIED"?"bg-tag--official":"bg-tag--paper")+'">'+(si.status==="VERIFIED"?"verified":"partly inferred")+"</span></span>";
   c.setAttribute("aria-label","Season "+si.year+" "+LONG[si.series]+". Change the year");
   $("seasonDesc").innerHTML="<b>A night"+(si.series==="mx"?" outdoors":" in the stadium")+":</b> "+esc(progWords(F))+". "+esc(pointsWords(F));
@@ -427,7 +427,7 @@ function openYearPicker(){
   if(!B||!B.picker){ toast("The year list needs the page to finish loading."); return; }
   var list=seasonsOf(cfg.series), groups=[], byDec={};
   list.forEach(function(s){ var d=Math.floor(s.year/10)*10; if(!byDec[d]){ byDec[d]={head:d+"s",items:[]}; groups.push(byDec[d]); }
-    byDec[d].items.push({id:s.id,name:String(s.year),meta:s.cls+" · "+plural(s.rounds,"round"),desc:"Champion "+s.champion,detail:s.riders+" riders",
+    byDec[d].items.push({id:s.id,name:String(s.year),meta:s.cls+" · "+plural(s.rounds,"round"),desc:"The real calendar and riders",detail:s.riders+" riders",
       tags:[s.status==="VERIFIED"?{text:"verified",kind:"official"}:{text:"partly inferred",kind:"paper"}]}); });
   B.picker.open({eyebrow:"Choose the year",title:LONG[cfg.series],sub:"Every season from "+list[list.length-1].year+" to "+list[0].year+": the real calendar and the real "+(list[0].cls||"premier")+" riders of that year.",
     groups:groups,chosen:cfg.sid,aspect:4/3,render:function(id){ return preview(id); },fit:function(pic,id,o){ pic._fit=o; fitPreview(pic,o); },
@@ -555,14 +555,14 @@ function realLine(x){
   var lapNote=esc(lapFrom(x.lsrc,x.lapS,c));
   if(x.src==="time"&&R){
     var how=x.b>0?" at "+lapFrom(x.bs,x.b,c):"";
-    return "<b>"+lab+" in real life:</b> "+esc("won in "+raceTime(R.t)+(R.w?" by "+R.w:"")+(R.u?" ("+R.u+")":""))+"; no lap chart survives. "+
+    return "<b>"+lab+" in real life:</b> "+esc("won in "+raceTime(R.t)+(R.u?" ("+R.u+")":""))+"; no lap chart survives. "+
       esc((half?"Half length: ":"")+plural(x.len,"lap")+", "+lapWords(x.lapS)+" a lap: the laps worked out from that time"+how+".");
   }
-  if(x.src==="min"&&R&&R.mr) return "<b>"+lab+" in real life:</b> "+esc((R.u||R.m+" min")+(R.w?", won by "+R.w:""))+" (no lap count or times survive): "+esc(plural(x.len,"lap"))+" at "+lapNote+".";
+  if(x.src==="min"&&R&&R.mr) return "<b>"+lab+" in real life:</b> "+esc(R.u||R.m+" min")+" (no lap count or times survive): "+esc(plural(x.len,"lap"))+" at "+lapNote+".";
   if(x.src==="real"&&R){
     var ev=evWords(R), t=[plural(R.l,"lap")+(ev?" ("+ev+")":"")];
     if(R.p&&!(x.px>0)) t.push(lapWords(R.p)+" a lap"+(R.pk==="m"?"":" (average)"));
-    if(R.w) t.push((R.t?wonIn(R)+" by ":"won by ")+R.w);
+    if(R.t) t.push(wonIn(R));
     return "<b>"+lab+" in real life:</b> "+esc(t.join(", "))+"."+(half?" Half length: "+esc(plural(x.len,"lap"))+".":"")+(x.px>0?" "+esc(pxWords(x,c).replace(/^i/,"I"))+".":R.p?"":" No lap times survive: "+lapNote+".")+(R.f&&!half?" First lap "+esc(lapWords(R.f))+".":"");
   }
   if(x.src==="min"&&R) return "<b>"+lab+" in real life:</b> "+esc(R.m+" minutes"+(R.pl?" + "+plural(R.pl,"lap"):""))+" (no lap count survives): "+esc(plural(x.len,"lap"))+" at "+lapNote+".";
@@ -577,9 +577,9 @@ function openTimes(){
   var rows=list.map(function(x){
     var R=x.real, top="<b>"+esc(x.label)+"</b> · "+esc(plural(x.len,"lap"))+" · "+esc(lapWords(x.lap))+" a lap"+(x.fl?" · first lap "+esc(lapWords(x.fl)):"")+(x.done?" · raced":x.live?" · on now":"");
     var sub;
-    if(x.src==="real"&&R) sub="Real: "+(R.u?R.u+(evWords(R)?" ("+evWords(R)+")":"")+", ":evWords(R)?evWords(R)+", ":"")+plural(R.l,"lap")+" run"+(R.w?", "+(R.t?wonIn(R)+" ":"won ")+"by "+R.w:"")+(R.b?"; best lap "+lapWords(R.b)+(R.bb?" by "+R.bb:""):"")+(x.px>0?"; "+pxWords(x,c):R.p?"":"; no lap times survive ("+lapFrom(x.lsrc,x.lap,c)+")")+(half?"; half length":"")+".";
-    else if(x.src==="time"&&R) sub="Real: won in "+raceTime(R.t)+(R.w?" by "+R.w:"")+(R.u?" ("+R.u+")":"")+"; no lap chart survives: the laps worked out from that time"+(x.b>0?" at "+lapFrom(x.bs,x.b,c):"")+(half?"; half length":"")+".";
-    else if(x.src==="min"&&R) sub="Real: "+(R.u||R.m+" minutes")+(R.w?", won by "+R.w:"")+"; no lap count"+(R.mr?" or times survive":" survives")+": laps at "+lapFrom(x.lsrc,x.lap,c)+".";
+    if(x.src==="real"&&R) sub="Real: "+(R.u?R.u+(evWords(R)?" ("+evWords(R)+")":"")+", ":evWords(R)?evWords(R)+", ":"")+plural(R.l,"lap")+" run"+(R.t?", "+wonIn(R):"")+(R.b?"; best lap "+lapWords(R.b)+"":"")+(x.px>0?"; "+pxWords(x,c):R.p?"":"; no lap times survive ("+lapFrom(x.lsrc,x.lap,c)+")")+(half?"; half length":"")+".";
+    else if(x.src==="time"&&R) sub="Real: won in "+raceTime(R.t)+(R.u?" ("+R.u+")":"")+"; no lap chart survives: the laps worked out from that time"+(x.b>0?" at "+lapFrom(x.bs,x.b,c):"")+(half?"; half length":"")+".";
+    else if(x.src==="min"&&R) sub="Real: "+(R.u||R.m+" minutes")+"; no lap count"+(R.mr?" or times survive":" survives")+": laps at "+lapFrom(x.lsrc,x.lap,c)+".";
     else sub="No researched times for this race: "+specWords(x.rule)+" by the "+G.year+" rules"+(x.lsrc==="night"?", at the night's real lap":x.lsrc==="era"?", at the era's typical lap":x.lsrc==="venue"?", a lap estimated":"")+".";
     return '<li class="mx-tt'+(x.live?" is-me":"")+(onTV()?" bg-focus":"")+'"'+(onTV()?' data-focus tabindex="-1"':"")+'><span class="mx-tt__t">'+top+'</span><span class="mx-tt__s">'+esc(sub)+"</span></li>";
   }).join("");
@@ -1923,7 +1923,7 @@ function drawYou(rows){
   var pos=pre?"On the gate":c.tag==="out"?"DNF":c.tag==="pits"?"out":T.ordText(row.place)+" of "+n;
   var gap=pre?"the gate drops on your tap":c.tag==="down"?"down: getting going again":c.tag==="out"?"crashed out of the race":c.tag==="pits"?"pulled off":row.place===1?"leading the race":c.gap+(tv?" leader":" to the leader")+(row.int!=null?" · "+T.secText(row.int,1)+(tv?" ahead":" to the rider ahead"):"");
   var rid=redId(), RR=rid?G.riders[rid]:null;
-  var redT=RR?plateHTML(RR)+" Red plate: "+esc(RR.name)+(rid===seatId(s)?" (you)":""):"Red plate: nobody yet", rvY=rivYou(s,rows,pre);   /* (the points leader: season.js redPlate; the first race has none) */
+  var rpW=(G.year||2012)>=2012?"Red plate":"Points leader", redT=RR?plateHTML(RR)+" "+rpW+": "+esc(RR.name)+(rid===seatId(s)?" (you)":""):rpW+": nobody yet", rvY=rivYou(s,rows,pre);   /* (the points leader: season.js redPlate; the first race has none) */
   $("youRed").classList.toggle("has-rv",!!rvY); $("youRed").innerHTML=rvY?"<span>"+redT+"</span>"+rvY:redT;   /* brief 95 B: your rival and where he is, beside the red plate, or under it where the card is narrow */
   $("youTag").innerHTML=plateHTML(R)+" "+esc(who); $("youPos").textContent=pos; $("youGap").textContent=gap; $("youLaps").hidden=pre;   /* no laps to show on the gate */
   $("youLast").textContent="Previous lap "+(row.last!=null?T.fmtLap(row.last):"-");   /* (brief 70: the time of the lap just ridden; "Last lap" read as the final lap) */ $("youBest").textContent="Best "+(row.best!=null?T.fmtLap(row.best):"-")+(row.fl?" · fastest of the race":"");
