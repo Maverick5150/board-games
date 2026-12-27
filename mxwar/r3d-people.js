@@ -84,7 +84,7 @@ void main(){
   vT=vec3(aD.w)*vec3(1.0+0.10*(fract(aD.y*9.7)-0.5),1.0,1.0-0.10*(fract(aD.y*9.7)-0.5)); vCut=mix(0.5,0.22,smoothstep(14.0,110.0,d));
   /* a camera flash at a phone: now and then, the ones who film; at night two or three a second in the whole picture, by day hardly one */
   float fk=fract(uT*0.045+r3*17.0), fon=(pose==1.0&&vw<2.5)?step(fk,0.006)*step(r4,uFlash):0.0;
-  vQ=vec2(position.x+0.5,position.y); vFl=vec4(0.5+(flip>0.5?-1.0:1.0)*(0.03+0.04*r1)*step(0.5,vw),clamp(uHd[int(id)]+0.015,0.0,0.99),fon,0.075+0.03*r2);
+  vQ=vec2(position.x+0.5,position.y); vFl=vec4(0.5+(flip>0.5?-1.0:1.0)*(0.03+0.04*r1)*step(0.5,vw),clamp(uHd[int(id)]+0.015,0.0,0.99),fon,0.09+0.0045*d+0.03*r2);
   #include <fog_vertex>
 }`;
 const CARDM={fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor};
