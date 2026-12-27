@@ -244,7 +244,8 @@
       wins: S.winners.slice(), ev: X.ev || null, say: X.say || null
     };
     if (X.solo) V.solo = X.solo;   // one player alone: the words under the final score
-    if (tri) { V.nc = 3; V.mc = mine && mine.cols ? mine.cols.map(function (c) { return { up: c.up, ub: c.ub, yb: c.yb, tot: c.tot }; }) : []; if (X.pv) V.pv = X.pv; }
+    if (tri) { V.nc = 3; V.mc = mine && mine.cols ? mine.cols.map(function (c) { return { up: c.up, ub: c.ub, yb: c.yb, tot: c.tot }; }) : []; }
+    if (X.pv) V.pv = X.pv;
     return V;
   }
   var PURE = { publicOf: publicOf, copyPub: copyPub, pubDiff: pubDiff, applyStep: applyStep, stepsFor: stepsFor, viewFor: viewFor, lineFor: lineFor, sheetModel: sheetModel, prevCells: prevCells, factsFor: factsFor,
@@ -694,7 +695,7 @@
       var i = ixOf(c); if (i < 0) return null;
       if (!snaps[i]) snaps[i] = E.snapshot(G, i);
       var X = xFor(); X.k = epoch + ":" + askSeq; X.ask = kind || null; X.wait = fpShow;
-      if (tri && pv && pv.s === i && pv.k === stepKey && !busy) X.pv = { h: pv.h.slice(), c: pv.c, col: pv.col || 0 };   // Triple: the live holds and pick come back with a reloaded phone
+      if (pv && pv.s === i && pv.k === stepKey && !busy) X.pv = { h: pv.h.slice(), c: pv.c, col: pv.col || 0 };   // the live holds and pick come back with a reloaded phone
       return viewFor(snaps[i], X);
     }
     function pushNow() { clearTimeout(pushT); pushT = 0; if (!G || !H.live()) return; stats.pushes++; H.pushAll(function (c) { return phoneSt(c, null); }); }

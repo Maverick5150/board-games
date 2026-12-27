@@ -268,7 +268,7 @@ export function* buildWorldSteps(C,look,q){
     const g=new THREE.SphereGeometry(2600,24,12), P=g.attributes.position, c=new Float32Array(P.count*3), t=lin("#"+top.toString(16).padStart(6,"0")), m=lin("#"+mid.toString(16).padStart(6,"0")), h=lin("#"+hor.toString(16).padStart(6,"0"));
     for(let i=0;i<P.count;i++){ const y=P.getY(i)/2600; const col=y>0.25?mixc(m,t,clamp((y-0.25)/0.6,0,1)):mixc(h,m,clamp(y/0.25+0.15,0,1)); c[i*3]=col[0]; c[i*3+1]=col[1]; c[i*3+2]=col[2]; }
     g.setAttribute("color",new THREE.BufferAttribute(c,3));
-    const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); sky.renderOrder=-10; root.add(sky); ctx.skyMesh=sky;
+    const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); sky.renderOrder=900; root.add(sky);   /* (speed: drawn AFTER the opaque world, the depth test keeps it out of every pixel the world covers: the cloud shader is paid only where the sky is seen) */ ctx.skyMesh=sky;
     if(sun){ const s=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ctx.glowTex,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,color:0xfff3d0}));
       s.scale.set(420,420,1); ctx.sunMesh=s; root.add(s); }
   };
