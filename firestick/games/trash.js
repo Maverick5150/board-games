@@ -239,7 +239,7 @@
     Q + ".trt-gd{flex:1;min-height:0}",
     Q + ".trt-ft{flex:none;display:flex;align-items:center;justify-content:space-between;gap:.4rem;min-width:0;overflow:hidden;padding:0 .45rem}",
     Q + ".trt-left{flex:none;font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;font-variant-numeric:tabular-nums}",
-    Q + ".trt-sub{min-width:0;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}",
+    Q + ".trt-sub{min-width:0;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-align:right}",
     Q + ".trt-sub:empty{display:none}",
     Q + ".trt-seat.is-out .trt-sub{color:#ffd166;font-weight:var(--fw-ui-strong)}",
     Q + ".trt-sl{position:absolute;z-index:4;box-sizing:border-box;text-align:center;font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui);font-style:normal;color:var(--gold-100);white-space:nowrap;overflow:hidden;pointer-events:none}",
@@ -484,7 +484,7 @@
        of the bottom row, then the seats run clockwise: along the bottom to the left, up the left side, along the top to the right, down the right side. */
     var CWG = [4.6, 4.2, 3.85, 3.5, 3.2, 2.95, 2.7, 2.5, 2.3, 2.1, 1.95];   // layout card widths, in rem
     function plateDims(cwgRem, rem) {
-      var cwg = Math.round(cwgRem * rem), gap = Math.max(3, Math.round(cwg * .07)), pad = Math.max(3, Math.round(cwg * .07)), hd = Math.round(rem * 1.75), ft = Math.round(rem * 1.5), lbl = Math.round(rem * 1.1);
+      var cwg = Math.round(cwgRem * rem), gap = Math.max(3, Math.round(cwg * .07)), pad = Math.max(3, Math.round(cwg * .07)), hd = Math.round(rem * 1.9), ft = Math.round(rem * 1.6), lbl = Math.round(rem * 1.4);   // the 16 px TV text needs the room
       var gw = COLS * cwg + (COLS - 1) * gap, chg = Math.round(cwg * 1.42), rowh = chg + lbl, gh = ROWS * rowh + (ROWS - 1) * gap;
       return { cwg: cwg, gap: gap, pad: pad, gw: gw, gh: gh, chg: chg, lbl: lbl, rowh: rowh, hd: hd, ft: ft, pw: Math.max(gw + 2 * pad + 2, Math.round(rem * 10.2)), ph: hd + gh + ft + 2 * pad };
     }
@@ -705,7 +705,7 @@
     }
     function newLabel(s, i) {
       var p = cellPose(s, i), el = document.createElement("i"); el.className = "trt-sl"; el.textContent = PURE.slotLabel(i);
-      el.style.left = Math.round(p.x) + "px"; el.style.top = Math.round(p.y + GEO.d.chg + 1) + "px"; el.style.width = GEO.cwg + "px"; el.style.height = GEO.d.lbl + "px"; el.setAttribute("aria-hidden", "true");
+      el.style.left = Math.round(p.x) + "px"; el.style.top = Math.round(p.y + GEO.d.chg + 1) + "px"; el.style.width = GEO.cwg + "px"; el.style.height = GEO.d.lbl + "px"; el.style.lineHeight = GEO.d.lbl + "px"; el.style.fontSize = Math.min(15, GEO.d.lbl) + "px"; el.setAttribute("aria-hidden", "true");
       $("trLbls").appendChild(el); return el;
     }
     function paintLabels() { lblEls.forEach(function (a, s) { (a || []).forEach(function (el, i) { if (el) el.classList.toggle("is-up", DB.g[s][i] >= 0); }); }); }

@@ -4117,6 +4117,7 @@ function create(o){
      a line of it that is being said is cut (true = the voice has to stop); until showOff / showStop nothing but show_* lines is made */
   function showBegin(now,ms){
     if(now!=null) A.now=now;
+    if(!EV.show_bridge) return false;   /* (a bank without show lines, the device voice: nothing would speak, so the old chain is not cut) */
     A.showUntil=Math.max(A.showUntil||0,A.now+(+ms||8000)+6000);
     var b=A.booth, c=b.cur, cut=!!(c&&!c.done&&!/^show_/.test(c.ev));
     dropQ(function(x){ return !/^show_/.test(x.ev); });
@@ -4160,7 +4161,7 @@ function create(o){
   }
   /* a call from inside the race is being said (not the flag, not a result): the booth cuts it when the race is over */
   function liveLine(){ var c=A.booth.cur; return !!(c&&!c.done&&!c.post&&A.race&&A.race.gated&&c.ev!=="checkered"&&c.ev!=="photo_finish"&&(A.booth.fb||A.now<A.booth.until)); }
-  function reset(){ A.q=[]; A.race=null; A.R=null; A.rmap=null; A.rounds={}; var b=A.booth; b.until=0; b.cur=null; }
+  function reset(){ A.showUntil=0; A.q=[]; A.race=null; A.R=null; A.rmap=null; A.rounds={}; var b=A.booth; b.until=0; b.cur=null; }
 
   /* the booth must never break the game: a bug in here is swallowed (and logged once), the race goes on. create({debug:true}) throws instead
      (the tests). */
