@@ -457,8 +457,15 @@ function evenArcs(C){
   }
 }
 /* time from the finish line to loop distance s on a flying lap, and its inverse */
-function tAt(C,s){ s=wrap(C,s); var f=s/C.ds, i=Math.floor(f); if(i>=C.N) return C.Tlap; return C.t[i]+(C.t[i+1]-C.t[i])*(f-i); }
-function sAt(C,t){ t=((t%C.Tlap)+C.Tlap)%C.Tlap; var T=C.t, lo=0, hi=C.N; while(hi-lo>1){ var m=(lo+hi)>>1; if(T[m]<=t) lo=m; else hi=m; } return (lo+(t-T[lo])/Math.max(1e-9,T[lo+1]-T[lo]))*C.ds; }
+/* E4 (2026-12-27, "smooth as silk"): the leader's clock between the table's nodes is a monotone cubic (Fritsch-Carlson tangents), not a straight line: a straight line made the SPEED a staircase (it stepped at
+   every node: -0.28 m/s every 0.9 m while braking at 18 m/s, a 20 Hz spike of acceleration the bike's springs and the rider's body felt as a buzz). The times AT the nodes are exactly the table's: the same race, the
+   same lap times; between them the clock bends by millimetres. tAt and sAt are exact inverses (Newton on the cell). */
+function hSl(A,i,ds,n,per,T){ var a=i>0?A[i-1]:(per?A[n-1]-T:A[0]-(A[1]-A[0])), b=A[i], c=i+1<=n?A[i+1]:(per?T+A[1]:A[n]+(A[n]-A[n-1])), s0=(b-a)/ds, s1=(c-b)/ds; if(!(s0>0&&s1>0)) return 0; var m=(s0+s1)/2, lim=3*Math.min(s0,s1); return m>lim?lim:m; }
+function hCell(A,i,u,ds,n,per,T){ var m0=hSl(A,i,ds,n,per,T), m1=hSl(A,i+1,ds,n,per,T), u2=u*u, u3=u2*u; return (2*u3-3*u2+1)*A[i]+(u3-2*u2+u)*ds*m0+(-2*u3+3*u2)*A[i+1]+(u3-u2)*ds*m1; }
+function hInv(A,i,t,ds,n,per,T){ var a=A[i], b=A[i+1], u=(t-a)/Math.max(1e-9,b-a), lo=0, hi=1, k, v; if(u<0) u=0; if(u>1) u=1; for(k=0;k<7;k++){ v=hCell(A,i,u,ds,n,per,T)-t; if(v>0) hi=u; else lo=u; var e=1e-4, d=(hCell(A,i,Math.min(1,u+e),ds,n,per,T)-hCell(A,i,Math.max(0,u-e),ds,n,per,T))/(Math.min(1,u+e)-Math.max(0,u-e)), nu=d>1e-9?u-v/d:(lo+hi)/2; if(!(nu>lo&&nu<hi)) nu=(lo+hi)/2; if(Math.abs(nu-u)<1e-7){ u=nu; break; } u=nu; } return u; }
+function tAt(C,s){ s=wrap(C,s); var f=s/C.ds, i=Math.floor(f); if(i>=C.N) return C.Tlap; return hCell(C.t,i,f-i,C.ds,C.N,true,C.Tlap); }
+function sAt(C,t){ t=((t%C.Tlap)+C.Tlap)%C.Tlap; var T=C.t, lo=0, hi=C.N; while(hi-lo>1){ var m=(lo+hi)>>1; if(T[m]<=t) lo=m; else hi=m; } return (lo+hInv(T,lo,t,C.ds,C.N,true,C.Tlap))*C.ds; }
+
 function vAt(C,s){ return sample(C,C.v,s); }
 
 /* ---------------- the start: from the gate to where it joins the loop ---------------- */
@@ -546,17 +553,17 @@ function evenStart(St){
    -> {T: ms from the drop to turn 1, q: the share (of 10000) of the road's time to turn 1 that is ridden after every T / (q.length - 1) ms}. It is the SHAPE of the front rider's start in the race model (beat.js lcF);
    the view turns the share back into metres with dOfT, so what is drawn, timed and called is this one ride. The road's profile (v1, t1) is not touched: races saved before ride and look as they did */
 var LA0=7.6, LA1=0.17;
-function launch(C,rate,th){
+function launch(C,rate,th,ek){
   var was=C.t1; road(C,true); if(C.ridden) th=Math.max(0.05*C.T1,Math.min(0.6*C.T1,tOfD(C,C.hsD)));   /* (the share of the road that is ridden: race3d.js draws a race with the gate start by it) */
-  try{ return launch1(C,rate,th); } finally { road(C,was!==C.traced.t); }
+  try{ return launch1(C,rate,th,ek>0?ek:1); } finally { road(C,was!==C.traced.t); }
 }
-function launch1(C,rate,th){
+function launch1(C,rate,th,ek){   /* (ek: the bike of the year, 1 = today's: a bike of 1985 leaves the gate at 0.84 of the push; layouts.js eraK, a race made from now on) */
   var ds=C.ds, t1=C.t1, kh=1, k, q=rate>0?rate:1, h=0.005; while(kh<t1.length-1&&t1[kh]<th) kh++;
   var cap=new Float64Array(kh+1); cap[kh]=C.v1[kh]; for(k=kh-1;k>=0;k--) cap[k]=Math.min(C.vm1[k],Math.sqrt(cap[k+1]*cap[k+1]+2*BRAKE*ds));
   function capAt(D){ var f=D/ds, i=Math.floor(f); return i>=kh?cap[kh]:cap[i]+(cap[i+1]-cap[i])*(f-i); }
   var v, D, tau, off, n, T, vm, e, cor=1e9;   /* (cor: the first real corner: a bend that takes more than a fifth of his speed) */
   function ride(first){ v=0; D=0; tau=[0]; off=false; n=0; T=0; vm=0; e=0;
-    while(n<12000){ var a=off?q*q*accel(v/q,0,C.acc1)*1.15:Math.max(1.5,LA0-LA1*v), w=v+a*h, c=q*capAt(D+v*h); if(w>c){ if(c<v-1e-9) off=true; w=c; }   /* (off: he is on the brakes for turn 1: from there the lap's own drive) */
+    while(n<12000){ var a=off?q*q*accel(v/q,0,C.acc1)*1.15:Math.max(1.5*ek,ek*(LA0-LA1*v)), w=v+a*h, c=q*capAt(D+v*h); if(w>c){ if(c<v-1e-9) off=true; w=c; }   /* (off: he is on the brakes for turn 1: from there the lap's own drive) */
       D+=(v+w)/2*h; v=w; n++; if(D<cor){ if(v>vm) vm=v; if(v>=0.985*vm) e=D; else if(first&&v<0.8*vm) cor=D; } var x=tOfD(C,D); tau.push(x); if(x>=th){ T=(n-1+(th-tau[n-1])/Math.max(1e-9,x-tau[n-1]))*h; break; } } }
   ride(true);
   /* THE SPEED ONLY CLIMBS up to the brakes for turn 1, or for a real corner before it (e): a mild bend in the start road before them (Ironman: one long right-hander, 20 m/s allowed at its start, 17.7 in its middle, 21 behind it) is ridden at the speed of its
@@ -587,12 +594,12 @@ function vOfD(C,D){
 var GCELL=80;
 function tOfD(C,D){
   if(D<=0) return 0;
-  if(D<C.D1){ var f=D/C.ds, i=Math.floor(f), u=f-i; if(i<GCELL){ var a=C.v1[i], b=C.v1[i+1]; u=u*(a+b)/Math.max(1e-9,a+Math.sqrt(a*a+(b*b-a*a)*u)); } return C.t1[i]+(C.t1[Math.min(i+1,C.t1.length-1)]-C.t1[i])*u; }
+  if(D<C.D1){ var f=D/C.ds, i=Math.floor(f), u=f-i; if(i<GCELL){ var a=C.v1[i], b=C.v1[i+1]; u=u*(a+b)/Math.max(1e-9,a+Math.sqrt(a*a+(b*b-a*a)*u)); } if(i>=GCELL&&i+1<C.t1.length) return hCell(C.t1,i,u,C.ds,C.t1.length-1,false,0); return C.t1[i]+(C.t1[Math.min(i+1,C.t1.length-1)]-C.t1[i])*u; }
   var x=D-C.D1, n=Math.floor(x/C.L); return C.T1+n*C.Tlap+tAt(C,x-n*C.L);
 }
 function dOfT(C,T){
   if(T<=0) return 0;
-  if(T<C.T1){ var A=C.t1, lo=0, hi=A.length-1; while(hi-lo>1){ var m=(lo+hi)>>1; if(A[m]<=T) lo=m; else hi=m; } var u=(T-A[lo])/Math.max(1e-9,A[lo+1]-A[lo]); if(lo<GCELL){ var a=C.v1[lo], b=C.v1[lo+1]; u=u*(2*a+(b-a)*u)/Math.max(1e-9,a+b); } return (lo+u)*C.ds; }
+  if(T<C.T1){ var A=C.t1, lo=0, hi=A.length-1; while(hi-lo>1){ var m=(lo+hi)>>1; if(A[m]<=T) lo=m; else hi=m; } var u=(T-A[lo])/Math.max(1e-9,A[lo+1]-A[lo]); if(lo<GCELL){ var a=C.v1[lo], b=C.v1[lo+1]; u=u*(2*a+(b-a)*u)/Math.max(1e-9,a+b); } if(lo>=GCELL&&lo+2<A.length) u=hInv(A,lo,T,C.ds,A.length-1,false,0); return (lo+u)*C.ds; }
   var x=T-C.T1, n=Math.floor(x/C.Tlap); return C.D1+n*C.L+sAt(C,x-n*C.Tlap);
 }
 /* lap n (1-based) starts at race distance: 0 for lap 1 (the gate), D1 + (n - 2) L after */

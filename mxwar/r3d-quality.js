@@ -417,6 +417,9 @@ export function createQuality(env){
     if(Q.probe.ok){ const ms=Q.probe.ms, r=ORDER.indexOf(tierId); let nr=r; if(ms>30) nr=Math.max(0,r-2); else if(ms>12) nr=Math.max(0,r-1); else if(ms<3&&gpu0.cls>=2&&!dev.mobile) nr=Math.min(3,r+1); tierId=ORDER[nr]; if(nr!==r) source="probe"; else source="gpu+probe"; }
   } else if(!want&&!tvStick&&gpu0.cls<=0) source="gpu";
   let tier=TIERS[tierId];
+  /* number 33: a software rasteriser (a test bench: no phone and no TV draws HIGH in software) asked for a tier with the phone's pieces by the address keeps the picture that tier promises:
+     its ladder stays at the top (?ladder=on: it moves as on a phone) */
+  const benchHold=!!gpu0.software&&!!want&&source==="url"&&urlParam("ladder")!=="on";
   const autoTier=want?(tvStick?"firetv":prior):tierId, autoSource=want?(tvStick?"tv-class":"gpu"):source;   /* what the system alone would choose here ("auto") */
   Q.source=source; Q.autoTier=autoTier;
   /* anisotropy follows the tier (r3d-util caps it at 8) */
@@ -580,7 +583,7 @@ export function createQuality(env){
     else if(!Q.fixed&&gl2){ try{ const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); }catch(e){ fence=null; } }
     if(view){ try{ if(view.lodList){ const l=view.lodList(); lod.update(view.cam,l,view.count(),view.H(),eff()); for(let i=0;i<l.length&&i<64;i++){ l[i].lod=lod.level[i]; } } }catch(e){} }
     if(Q.bench) Q.bench.frame(dt,ms,work);
-    if(Q.fixed) return;
+    if(Q.fixed||(benchHold&&tier.pieces)) return;
     watchCut(); if(pendPR) pendT+=dt;
     const a=ladder.frame(dt,work,ms,late);
     if(a){ if(a.why.indexOf("revert")===0) Q.stats.reverts++; else if(a.to>a.from) Q.stats.sheds++; else Q.stats.upMoves++; applyRung(a.why,true); calmSince=0; }   /* sheds = every step down the chain (resolution or an effect), upMoves = every step back up, reverts = a try up that was undone */
@@ -623,7 +626,7 @@ export function createQuality(env){
     if(!id) throw new Error("no quality '"+name+"' (tiers: "+ORDER.join(", ")+", auto; aliases stick, low, medium)");
     const buildChanged=Q.buildKey(LOcur)!==(TIERS[id].id+(LOcur?"+lo":""));
     const changed=id!==tierId;
-    if(!dev.tv&&!phoneOn&&TIERS[id].pieces){ phoneOn=true; phoneW=0; phoneFps=targetFps(); }   /* (number 33: a phone or laptop that plays alone gets the phone's cuts when it moves up to HIGH / ULTRA) */
+    if(!phoneOn&&TIERS[id].pieces){ phoneOn=true; phoneW=dev.tv?1280:0; phoneFps=dev.tv?30:targetFps(); }   /* (number 33: a phone or laptop that plays alone gets the phone's cuts when it moves up to HIGH / ULTRA; a TV page draws as the phone does for it) */
     tierId=id; tier=TIERS[id]; source=src||"manual"; Q.source=source; applyAniso(); setRung();
     shadowSizeApplied=0; applyShadowMap();
     if(env.shadowsOn()!==(live.shadows&&!LOcur)) env.setShadows(live.shadows&&!LOcur);

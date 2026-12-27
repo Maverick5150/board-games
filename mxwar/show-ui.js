@@ -65,7 +65,7 @@ var CSS=[
 "@keyframes mxsWipe{0%{opacity:1;transform:translateX(-100%) skewX(-12deg)}37%{opacity:1;transform:translateX(0) skewX(-12deg)}100%{opacity:1;transform:translateX(100%) skewX(-12deg)}}",
 "@keyframes mxsDip{0%{opacity:0}45%{opacity:.75}100%{opacity:0}}",
 ".mxs.is-reduced *{transition:none!important}.mxs.is-reduced .mxs-wipe{display:none}",
-"body.mx-showing .bg-topbar,body.mx-showing #youBox,body.mx-showing #tower,body.mx-showing #towerHead,body.mx-showing #towerSub,body.mx-showing #camBtn,body.mx-showing #banner,body.mx-showing #flipBtn,body.mx-showing .mx-fly,body.mx-showing #mxpTower,body.mx-showing #mxpHead,body.mx-showing #mxpFly,body.mx-showing #v3hold,body.mx-showing .mx-rhead,body.mx-showing .mx-acts,body.mx-showing .mx-stat,body.mx-showing #capBand,body.mx-showing #mxpCap,body.mx-showing .bg-hintbar,body.mx-showing .mx-gate,body.mx-showing #gate,body.mx-showing #rivChip,body.mx-showing #lapChip,body.mx-showing #stdBtn,body.mx-showing #skipBtn,body.mx-showing #autoBtn,body.mx-showing .mx-tower,body.mx-showing .mx-chip,body.mx-showing .mx-dust,body.mx-showing .mxp-chip,body.mx-showing #mxpPip,body.mx-showing #mxpClock,body.mx-showing .mxp-bar{visibility:hidden!important}",
+"body.mx-showing .bg-topbar,body.mx-showing #youBox,body.mx-showing #tower,body.mx-showing #towerHead,body.mx-showing #towerSub,body.mx-showing #camBtn,body.mx-showing #banner,body.mx-showing #flipBtn,body.mx-showing .mx-fly,body.mx-showing #mxpTower,body.mx-showing #mxpHead,body.mx-showing #mxpFly,body.mx-showing #v3hold,body.mx-showing .mx-rhead,body.mx-showing .mx-acts,body.mx-showing .mx-stat,body.mx-showing #capBand,body.mx-showing #mxpCap,body.mx-showing .bg-hintbar,body.mx-showing .mx-gate,body.mx-showing #gate,body.mx-showing #rivChip,body.mx-showing #lapChip,body.mx-showing #stdBtn,body.mx-showing #skipBtn,body.mx-showing #autoBtn,body.mx-showing .mx-tower,body.mx-showing .mx-chip,body.mx-showing .mx-dust,body.mx-showing .mxp-chip,body.mx-showing .mxp-fam,body.mx-showing #mxpPip,body.mx-showing #mxpClock,body.mx-showing .mxp-bar{visibility:hidden!important}",
 "html body.mx-showing.mx-3d .mx-arena{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:0!important;z-index:9400!important}",
 "body.mx-showing.mx-3d .mx-v3{height:100%!important}",
 ".mxs-cols{margin-top:2vh;display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:.8vh 5vh;font-weight:800;font-size:5.2vh;text-transform:uppercase;text-shadow:0 .4vh 1.6vh rgba(0,0,0,.8)}",
@@ -119,7 +119,9 @@ function $(id){ return doc.getElementById(id); }
 
 function tickHTML(G,order){
   if(!order||!order.length) return "";
-  return '<u>'+(order.label||"RESULT")+'</u>'+order.slice(0,6).map(function(id,i){ var R=G.riders[id]; return R?(i+1)+" "+esc((R.name||"").split(" ").slice(-1)[0].toUpperCase()):""; }).join("&nbsp;&nbsp;");
+  var six=order.slice(0,6), last=function(id){ var R=G.riders[id]; return R?(R.name||"").split(" ").slice(-1)[0]:""; }, cnt={};
+  six.forEach(function(id){ var k=last(id).toUpperCase(); cnt[k]=(cnt[k]|0)+1; });   /* (two of one family name in the six: the first name's letter stands before it) */
+  return '<u>'+(order.label||"RESULT")+'</u>'+six.map(function(id,i){ var R=G.riders[id], n=last(id); if(!R) return ""; if(cnt[n.toUpperCase()]>1&&R.name) n=R.name.charAt(0)+". "+n; return (i+1)+" "+esc(n.toUpperCase()); }).join("&nbsp;&nbsp;");
 }
 
 function stillHTML(G,seg){
@@ -187,8 +189,8 @@ function start(kind,G,api,segs,resolve){
     if(api.end) try{ api.end(why,kind); }catch(e){}
     resolve(why);
   }
-  function onKey(e){ if(over) return; if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; if(Date.now()-born<350) return; end("skip"); }
-  function onTap(e){ e.preventDefault(); e.stopPropagation(); if(Date.now()-born<350) return; end("skip"); }
+  function onKey(e){ if(over) return; if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; if(Date.now()-born<280) return; end("skip"); }
+  function onTap(e){ e.preventDefault(); e.stopPropagation(); if(Date.now()-born<280) return; end("skip"); }
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
@@ -233,7 +235,7 @@ function start(kind,G,api,segs,resolve){
       var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
         var p=null; try{ p=V.clip(specOf(seg)); }catch(e){ p=null; }
-        if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+1500){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
+        if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+2600){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
         if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+2500);   /* (a clip that never ends) */
           p.then(function(ok){ if(settled||over||segs[i]!==seg) return; if(ok){ settled=true; clearTimeout(T); next(); } else fallback(); },function(){ fallback(); });
           if(seg.lt) setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450);          return; }
@@ -244,7 +246,7 @@ function start(kind,G,api,segs,resolve){
   }
   /* the first segment: a beat after the overlay is on */
   var s0=null; for(var q0=0;q0<segs.length;q0++){ if(segs[q0].k==="clip"&&segs[q0].m){ s0=segs[q0]; break; } if(segs[q0].k!=="title") break; }
-  if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ var w0=Date.now(); try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }
+  if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ el.classList.add("is-clip"); var w0=Date.now();   /* (the picture of the finish stays on the screen while the first clip's lens is searched: never an empty dark card) */ try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }
   else T=setTimeout(next,30);
 }
 
