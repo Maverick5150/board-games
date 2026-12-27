@@ -446,7 +446,7 @@ function srgb(c){ return "rgb("+Math.round(c[0])+","+Math.round(c[1])+","+Math.r
 function paintFace(ctx,X,Y,S,head,rnd){
   const {rows,cols,S:secs,R,C}=head, img=ctx.createImageData(S,S), d=img.data;
   const rowY=v=>{ const f=v*(R-1), i=Math.min(R-2,Math.floor(f)), u=f-i; return lerp(rows[i],rows[i+1],u); }, colT=u=>{ const f=u*C, i=Math.floor(f)%C, j=(i+1)%C, uu=f-Math.floor(f); let a=cols[i], b=cols[j]; if(b<a) b+=TAU; return lerp(a,b,uu); };
-  const SK0=[226,178,152], CHEEK=[222,148,132], LIP=[184,104,100], LIPD=[140,72,70], BROW=[74,52,38], HAIRC=[44,30,20], SHAD=[150,105,88];
+  const SK0=[210,158,132], CHEEK=[206,128,112], LIP=[188,116,110], LIPD=[150,86,82], BROW=[74,52,38], HAIRC=[44,30,20], SHAD=[150,105,88];
   const noise=new Float32Array(64*64); for(let i=0;i<noise.length;i++) noise[i]=rnd()-0.5;
   const nz=(x,y)=>{ const xi=Math.floor(x)&63, yi=Math.floor(y)&63, xf=x-Math.floor(x), yf=y-Math.floor(y), a=noise[yi*64+xi], b=noise[yi*64+((xi+1)&63)], c=noise[((yi+1)&63)*64+xi], e=noise[((yi+1)&63)*64+((xi+1)&63)]; return lerp(lerp(a,b,xf),lerp(c,e,xf),yf); };
   for(let py=0;py<S;py++){ const y=rowY((py+0.5)/S), sec=secAt(y), sn=neckAt(y);
@@ -474,6 +474,15 @@ function paintFace(ctx,X,Y,S,head,rnd){
         /* the brows: hairs that run out from the middle */
         const bc=0.0182+0.0048*Math.pow(Math.max(0,1-Math.pow((az-0.036)/0.026,2)),1)-0.0040*sst(0.046,0.062,az), bt=lerp(0.0046,0.0019,sst(0.014,0.060,az));
         if(az>0.010&&az<0.064){ const db=Math.abs(y-bc), on=1-sst(bt*0.30,bt*1.15,db), st=0.80+0.20*Math.sin((az*1700)+(y-bc)*900+nz(px*0.6,py*0.6)*6); c=mix3(c,BROW,on*0.80*clamp(st,0,1)*sst(0.010,0.019,az)*(1-0.35*sst(0.045,0.064,az))); }
+        { let ao=0; const ez=az-EYE_Z;
+          ao+=0.20*g1(y-0.004,0.010)*g1(ez+0.010,0.010);                 /* the inner corner of the eye, by the nose */
+          ao+=0.14*g1(y-0.010,0.0045)*g1(ez,0.016);                       /* the fold over the lid */
+          ao+=0.16*g1(y+0.0495,0.0035)*g1(z,0.014);                       /* under the nose */
+          ao+=0.12*g1(y+0.040,0.010)*g1(az-0.016,0.004);                  /* beside the nose's wings */
+          ao+=0.18*g1(y+0.0855,0.0030)*g1(z,0.016);                       /* under the lower lip */
+          ao+=0.10*g1(y+0.058,0.012)*g1(az-0.030,0.005);                  /* the fold from the nose to the mouth */
+          ao+=0.10*sst(0.040,0.070,az)*sst(-0.02,-0.09,y)*fr;             /* the sides of the face turn away */
+          c=mul(c,1-Math.min(0.35,ao)); }
         /* the eye's hole (seen only past the lids' edges): dark */
         if(Math.abs(th)<1.2){ const ep=eyePush(y,z); c=mix3(c,[60,40,38],sst(0.3,0.9,ep)); }
       }
@@ -525,7 +534,7 @@ async function paintBody(S,head,lite){
     return k; }}); }
   await tick();
   /* the hands: skin, the nails, creases over the knuckles */
-  { const [X0,Y0,w,h]=px("hand"); fabric(ctx,X0,Y0,w,h,[222,172,146],{seed:6,fn:(u,v,c,nz,x,y)=>{ let k=1+nz(x*0.4,y*0.4)*0.04;
+  { const [X0,Y0,w,h]=px("hand"); fabric(ctx,X0,Y0,w,h,[206,154,128],{seed:6,fn:(u,v,c,nz,x,y)=>{ let k=1+nz(x*0.4,y*0.4)*0.04;
       if(u<0.5){ const a=u*2*TAU, back=Math.cos(a)>0.3; if(v>0.84&&back&&Math.abs(Math.sin(a))<0.55){ c[0]=232; c[1]=192; c[2]=180; k=1.02; }   /* the nail */
         if(back&&(Math.abs(v-0.48)<0.01||Math.abs(v-0.72)<0.008)) k*=0.9;
         c[0]+=6*g1(v-0.95,0.06); }
@@ -536,18 +545,18 @@ async function paintBody(S,head,lite){
       const mud=sst(0.55,0.85,nz(x*0.15+3,y*0.15)*2+0.5)*(u>0.5?sst(0.3,-0.2,Math.sin((u-0.5)*2*TAU)):0.2); c=mix3(c,[78,62,48],mud*0.7); return k; }}); }
   /* the eyes: the white, the iris (hazel, its darker rim), the pupil, a light spot */
   { const [X0,Y0,w,h]=px("eye"); const img=ctx.createImageData(w,h), d=img.data; for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const u=(x+0.5)/w*2-1, v=(y+0.5)/h*2-1, r=Math.hypot(u,v)/0.98;
-      let c=[236,230,224]; c=mix3(c,[226,180,170],0.35*sst(0.55,0.95,r));   /* the white, pinker toward the sides */
+      let c=[214,204,196]; c=mix3(c,[200,160,150],0.45*sst(0.50,0.95,r));   /* the white, pinker toward the sides */
       const ri=Math.sin(29*PI/180), rp=Math.sin(10.5*PI/180); const rr=r;
       if(rr<ri*1.06){ const t=rr/ri, an=Math.atan2(v,u); let ic=mix3([128,98,58],[86,72,46],sst(0.35,0.95,t)); ic=mul(ic,0.85+0.3*(0.5+0.5*Math.sin(an*23+t*7))*0.5+0.1*Math.sin(an*57)); ic=mix3(ic,[40,32,26],sst(0.82,1.0,t)); if(rr<rp) ic=[12,10,10]; else ic=mix3(ic,[22,18,16],1-sst(rp,rp*1.25,rr)); c=mix3(c,ic,1-sst(0.98,1.06,t)); }
       const hl=g1(u+0.18,0.06)*g1(v+0.20,0.07); c=mix3(c,[255,255,255],0.85*hl);
       const o=(y*w+x)*4; d[o]=c[0]; d[o+1]=c[1]; d[o+2]=c[2]; d[o+3]=255; } ctx.putImageData(img,X0,Y0); }
   /* the lids: skin, the lash line at the edge */
-  { const [X0,Y0,w,h]=px("lid"); fabric(ctx,X0,Y0,w,h,[220,170,146],{seed:9,fn:(u,v,c)=>{ const up=v<0.5, e=up?v:1-v; let col=null;
-      if(up){ if(e<0.072) col=[44,30,26]; else if(e<0.13) col=mix3([150,104,90],[214,164,140],sst(0.072,0.13,e)); }
-      else { if(e<0.050) col=[206,146,134]; else if(e<0.072) col=[132,88,78]; else if(e<0.16) col=mix3([196,146,128],[220,170,146],sst(0.072,0.16,e)); }
+  { const [X0,Y0,w,h]=px("lid"); fabric(ctx,X0,Y0,w,h,[206,154,130],{seed:9,fn:(u,v,c)=>{ const up=v<0.5, e=up?v:1-v; let col=null;
+      if(up){ if(e<0.072) col=[44,30,26]; else if(e<0.13) col=mix3([140,96,82],[204,152,128],sst(0.072,0.13,e)); }
+      else { if(e<0.050) col=[206,146,134]; else if(e<0.072) col=[132,88,78]; else if(e<0.16) col=mix3([186,134,116],[206,154,130],sst(0.072,0.16,e)); }
       if(col){ c[0]=col[0]; c[1]=col[1]; c[2]=col[2]; } return 1; }}); }
   /* the ears: skin, the hollow darker */
-  { const [X0,Y0,w,h]=px("ear"); fabric(ctx,X0,Y0,w,h,[220,165,142],{seed:10,fn:(u,v,c)=>{ const r=Math.hypot(u-0.5,v-0.5)*2; let k=1-0.35*sst(0.35,0.05,r); c[0]+=10*sst(0.6,1,r); return k; }}); }
+  { const [X0,Y0,w,h]=px("ear"); fabric(ctx,X0,Y0,w,h,[204,146,124],{seed:10,fn:(u,v,c)=>{ const r=Math.hypot(u-0.5,v-0.5)*2; let k=1-0.35*sst(0.35,0.05,r); c[0]+=10*sst(0.6,1,r); return k; }}); }
   /* the mouth inside: dark, the upper teeth's edge */
   { const [X0,Y0,w,h]=px("mouth"); fabric(ctx,X0,Y0,w,h,[70,30,30],{seed:11,fn:(u,v,c)=>{ const fr=Math.cos(u*TAU); if(v>0.28&&v<0.48&&fr>0.4){ c[0]=205; c[1]=196; c[2]=184; return 0.9; } if(v>0.55&&v<0.66&&fr>0.5){ c[0]=170; c[1]=160; c[2]=150; return 0.7; } return 1-0.4*sst(0.2,-0.8,fr); }}); }
   /* the pass: white card, a red band with MEDIA, a grey picture square, lines */
@@ -582,8 +591,11 @@ async function paintHair(W,H,lite){
 
 /* ================= THE MATERIALS: soft skin light (the light wraps round the skin and turns warm where it fades), the shine by vertex ================= */
 function skinPatch(sh,phong){
+  sh.fragmentShader=sh.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\ndiffuseColor.rgb*=mix(1.0,"+(phong?"0.72":"0.92")+",vMat.x);");
+  /* (the cheap picture has no tone curve: the skin's light is bent softly before it would burn white, its colour kept) */
+  if(phong) sh.fragmentShader=sh.fragmentShader.replace("#include <tonemapping_fragment>","{ float mxL=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722)); float mxK=mxL<0.42?mxL:0.42+0.40*(1.0-exp(-(mxL-0.42)/0.40)); gl_FragColor.rgb*=mix(1.0,mxK/max(mxL,1e-4),vMat.x); }\n#include <tonemapping_fragment>");
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec2 aMat; varying vec2 vMat;").replace("#include <begin_vertex>","#include <begin_vertex>\nvMat=aMat;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vMat;\nvec3 mxSkinIrr(vec3 n,vec3 l,vec3 col,vec3 irr){ float nl=dot(n,l); float w=clamp((nl+0.42)/1.42,0.0,1.0); vec3 tint=mix(vec3(1.0),vec3(1.0,0.58,0.46),clamp(1.0-abs(nl-0.02)*2.6,0.0,1.0)*0.75); return mix(irr,w*col*tint*0.94,vMat.x); }")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vMat;\nvec3 mxSkinIrr(vec3 n,vec3 l,vec3 col,vec3 irr){ float nl=dot(n,l); float w=clamp((nl+0.28)/1.28,0.0,1.0); vec3 tint=mix(vec3(1.0),vec3(1.0,0.58,0.46),clamp(1.0-abs(nl-0.02)*2.6,0.0,1.0)*0.75); return mix(irr,w*col*tint*0.94,vMat.x); }")
     .split("reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );").join("reflectedLight.directDiffuse += mxSkinIrr( geometryNormal, directLight.direction, directLight.color, irradiance ) * BRDF_Lambert( material.diffuseColor );");
   if(phong) sh.fragmentShader=sh.fragmentShader.replace("#include <specularmap_fragment>","float specularStrength=vMat.y;").replace("#include <lights_phong_fragment>","#include <lights_phong_fragment>\nmaterial.specularShininess=mix(10.0,90.0,vMat.y);");
   else sh.fragmentShader=sh.fragmentShader.replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(0.92,0.10,vMat.y);");
@@ -649,19 +661,117 @@ export async function createLady(o){
 
 /* ================= HER LIFE: the weight on one leg, the breath, the look, the blink, the lips, the microphone ================= */
 function animator(THREE,L,hf,arms,mic){
-  const bn=n=>L.bones[BI[n]], q=new THREE.Quaternion(), q2=new THREE.Quaternion(), e=new THREE.Euler(), v=new THREE.Vector3(), v2=new THREE.Vector3();
-  const R=rng(20261227);
-  const st0={t:0,blinkT:2.2,blink:0,jaw:0,lk:0,lkT:0,shift:0,shiftT:6,lean:0,nodT:-9};
-  function setE(b,x,y,z,ord){ e.set(x,y,z,ord||"XYZ"); b.quaternion.setFromEuler(e); }
-  function update(dt,t,st){ st=st||{}; dt=clamp(dt||0,0,0.1); const S=st0; S.t=t;
-    /* the blink: every 3 to 6 s; quick down, slower up */
+  const V3=THREE.Vector3, Q4=THREE.Quaternion, M4=THREE.Matrix4, bones=L.bones, NB=bones.length, PAR=SK.B.map(q=>q[1]?BI[q[1]]:-1);
+  const MP=[], MQ=[]; for(let i=0;i<NB;i++){ MP.push(new V3()); MQ.push(new Q4()); }
+  const BPv=i=>new V3(SK.B[i][2],SK.B[i][3],SK.B[i][4]), HIP0=bones[BI.hips].position.clone();
+  /* model space (her own: on the ground, looking along +x): position and turn of every bone, parents first */
+  const fk=i=>{ const b=bones[i], p=PAR[i]; if(p<0){ MP[i].copy(b.position); MQ[i].copy(b.quaternion); return; } MP[i].copy(b.position).applyQuaternion(MQ[p]).add(MP[p]); MQ[i].multiplyQuaternions(MQ[p],b.quaternion); };
+  const qi=new Q4(), e=new THREE.Euler(0,0,0,"YZX");
+  const setModelQ=(i,q)=>{ qi.copy(MQ[PAR[i]]).invert(); bones[i].quaternion.multiplyQuaternions(qi,q); fk(i); };
+  const setE=(i,x,y,z)=>{ e.set(x,y,z,"YZX"); bones[i].quaternion.setFromEuler(e); fk(i); };
+  /* the turn that carries one pair of directions (a main one and a side one) onto another */
+  const ba0=new V3(), bb0=new V3(), bc0=new V3(), ba1=new V3(), bb1=new V3(), bc1=new V3(), m0=new M4(), m1=new M4();
+  function basisQ(out,a0,b0,a1,b1){ ba0.copy(a0).normalize(); bb0.copy(b0).addScaledVector(ba0,-b0.dot(ba0)).normalize(); bc0.crossVectors(ba0,bb0);
+    ba1.copy(a1).normalize(); bb1.copy(b1).addScaledVector(ba1,-b1.dot(ba1)).normalize(); bc1.crossVectors(ba1,bb1);
+    m0.makeBasis(ba0,bb0,bc0).transpose(); m1.makeBasis(ba1,bb1,bc1).multiply(m0); return out.setFromRotationMatrix(m1); }
+  /* two bones reaching a point (the knee or the elbow bends toward the pole) */
+  function chain(a,b,c,bend){ const A=BPv(BI[a]), B_=BPv(BI[b]), C=BPv(BI[c]), U0=B_.clone().sub(A), F0=C.clone().sub(B_), d0=C.clone().sub(A).normalize();
+    let B0=bend?new V3(bend[0],bend[1],bend[2]):U0.clone().addScaledVector(d0,-U0.dot(d0)); B0.addScaledVector(d0,-B0.dot(d0)).normalize();
+    return {a:BI[a],b:BI[b],c:BI[c],U0,F0,B0,l1:U0.length(),l2:F0.length()}; }
+  const LEG={L:chain("thighL","shinL","footL",[1,0,0]),R:chain("thighR","shinR","footR",[1,0,0])}, ARM=chain("armR","foreR","handR",null);
+  const kd=new V3(), kh=new V3(), kp=new V3(), kE=new V3(), kU=new V3(), kF=new V3(), qa=new Q4(), qb=new Q4();
+  function ik2(c,T,pole){ const S=MP[c.a]; kd.copy(T).sub(S); let dl=kd.length(); const mx=(c.l1+c.l2)*0.9992, mn=Math.abs(c.l1-c.l2)+0.02; dl=clamp(dl,mn,mx); kh.copy(kd).normalize();
+    kp.copy(pole).addScaledVector(kh,-pole.dot(kh)); if(kp.lengthSq()<1e-8) kp.set(1,0,0); kp.normalize();
+    const ca=clamp((c.l1*c.l1+dl*dl-c.l2*c.l2)/(2*c.l1*dl),-1,1), sa=Math.sqrt(1-ca*ca);
+    kE.copy(S).addScaledVector(kh,c.l1*ca).addScaledVector(kp,c.l1*sa); kU.copy(kE).sub(S); kF.copy(S).addScaledVector(kh,dl).sub(kE);
+    basisQ(qa,c.U0,c.B0,kU,kp); setModelQ(c.a,qa); basisQ(qb,c.F0,c.B0,kF,kp); setModelQ(c.b,qb); return dl; }
+  /* the microphone in the hand: its axis and where its ball sits (from the wrist, at rest) */
+  const F=hf.R, MAX=new V3(), MBK=new V3(), MOFF=new V3();
+  { const ax=nrm(add(add(mul(F[1],MA[0]),mul(F[2],MA[1])),mul(F[3],MA[2]))), g0=add(add(mul(F[1],mic.g0[0]),mul(F[2],mic.g0[1])),mul(F[3],mic.g0[2]));
+    MAX.set(ax[0],ax[1],ax[2]); MBK.set(F[2][0],F[2][1],F[2][2]); MOFF.set(g0[0]+ax[0]*0.098,g0[1]+ax[1]*0.098,g0[2]+ax[2]*0.098); }
+  const FEET={L:BPv(BI.footL).add(new V3(-0.012,0,-0.012)),R:BPv(BI.footR).add(new V3(0.055,0,0.030))};
+  const MOUTH=new V3(0.095,-0.0065,0), EYEM=new V3(HO[0]+EYE_X-SK.B[BI.head][2],HO[1]-SK.B[BI.head][3],0);
+  /* the things she looks at, in her own space */
+  const inv=new M4(), rider=new V3(0.77,1.66,0), camW=new V3(), camL=new V3(), camPrev=new V3(), gaze=new V3(), gazeS=new V3(0.77,1.70,0), t1=new V3(), t2=new V3(), t3=new V3(), t4=new V3(), t5=new V3(), up=new V3(0,1,0), qh=new Q4();
+  let camSeen=false, camNew=false;
+  L.body.onBeforeRender=function(r,s,cam){ if(cam&&cam.isPerspectiveCamera){ camW.setFromMatrixPosition(cam.matrixWorld); camSeen=true; camNew=true; } };
+  const R=rng(20261227), LR=["L","R"], TG=[0,0,0], VEL=[0,0,0], EYB=[BI.eyeL,BI.eyeR], LUB=[BI.lidUL,BI.lidUR], LDB=[BI.lidDL,BI.lidDR];
+  const S={blinkT:1.6,blinkS:-9,jaw:0,w:-1,wT:-1,wNext:9+R()*6,cheat:0,go:0,idle:1,nodS:-9,nodNext:1.5,tilt:0,lensOn:-9,lensEnd:-9,lensNext:5+R()*5,pv:[0,0,0],ps:[0,0,0],hp:[0,0,0],first:true,talk:0};
+  function update(dt,t,st){ st=st||{}; dt=clamp(dt||0,0,0.1);
+    /* ---- what is round her ---- */
+    L.root.updateWorldMatrix(true,false); inv.copy(L.root.matrixWorld).invert();
+    if(st.mouth&&st.mouth.length===3){ rider.set(st.mouth[0],st.mouth[1],st.mouth[2]).applyMatrix4(inv); if(!(rider.x>0.2&&rider.x<2.5)) rider.set(0.77,1.66,0); }
+    let cut=false, ac=0; if(camSeen){ camL.copy(camW).applyMatrix4(inv); if(camNew){ cut=camL.distanceTo(camPrev)>0.35; camPrev.copy(camL); camNew=false; } ac=Math.atan2(-camL.z,camL.x); }
+    const ask=st.ask?1:0, talk=st.talk?1:0; S.talk+=(talk-S.talk)*Math.min(1,dt*3);
+    /* ---- the weight: on one leg, now and then onto the other ---- */
+    if(t>S.wNext){ S.wT=-S.wT; S.wNext=t+10+R()*8; }
+    S.w+=(S.wT-S.w)*Math.min(1,dt*1.6); const w=S.w;
+    /* ---- open to the lens a little (the turn jumps with a cut, else it follows slowly) ---- */
+    const want=camSeen?clamp(ac,-1.0,1.0)*0.36:0; if(cut||S.first) S.cheat=want; else S.cheat+=(want-S.cheat)*Math.min(1,dt*0.8);
+    const yawR=clamp(Math.atan2(-rider.z,rider.x),-0.6,0.6), yaw=yawR*0.7+S.cheat;
+    /* ---- the hips: over the leg that carries her, the other side lower; a slow sway ---- */
+    const sw=0.005*Math.sin(t*0.37)+0.003*Math.sin(t*0.91+1), sz=0.004*Math.sin(t*0.53+2);
+    bones[BI.root].quaternion.identity(); fk(BI.root);
+    const hb=bones[BI.hips]; hb.position.set(HIP0.x+sw,HIP0.y-0.008*Math.abs(w),HIP0.z+0.026*w+sz); e.set(-0.050*w,yaw*0.55,0.010,"YZX"); hb.quaternion.setFromEuler(e); fk(BI.hips);
+    /* (the leg that carries her stays straight: if the hips went past its reach they come down) */
+    { let over=0; for(let j=0;j<2;j++){ const k=LR[j], c=LEG[k]; t1.copy(bones[c.a].position).applyQuaternion(MQ[BI.hips]).add(MP[BI.hips]); over=Math.max(over,t1.distanceTo(FEET[k])-(c.l1+c.l2)*0.997); }
+      if(over>0){ hb.position.y-=over; fk(BI.hips); } }
+    /* ---- the back: the other way, the breath ---- */
+    const br=Math.sin(t*TAU/4.3), u=sst(0,1,S.go);
+    setE(BI.spine1,0.030*w,yaw*0.25,0.004*br-0.004);
+    setE(BI.spine2,0.018*w,yaw*0.20+0.12*u,0.010*br+0.012);
+    /* ---- the look: the rider's eyes, now and then the lens while she asks ---- */
+    if(ask&&camSeen&&Math.abs(ac)<1.75&&t>S.lensNext){ S.lensOn=t; S.lensEnd=t+1.1+R()*0.7; S.lensNext=t+8+R()*7; S.blinkT=t; }
+    const lens=t<S.lensEnd&&ask&&camSeen; if(!lens&&t>=S.lensEnd&&S.lensEnd>0&&t-S.lensEnd<dt*1.5) S.blinkT=t;
+    if(lens) gaze.copy(camL); else gaze.set(rider.x,rider.y+0.075,rider.z);
+    if(S.first) gazeS.copy(gaze); else gazeS.lerp(gaze,Math.min(1,dt*(lens?5:4)));
+    t1.copy(gazeS).sub(MP[BI.spine2]).applyQuaternion(qi.copy(MQ[BI.spine2]).invert()); t1.y-=0.36;
+    let ly=Math.atan2(-t1.z,t1.x), lp=Math.atan2(t1.y,Math.hypot(t1.x,t1.z)); ly=clamp(ly,-1.1,1.1); lp=clamp(lp,-0.45,0.40);
+    /* nods while he talks, a tilt of the head; a little with her own words */
+    if(talk&&t>S.nodNext){ S.nodS=t; S.nodNext=t+2.0+R()*2.6; }
+    const nu=(t-S.nodS)/0.6, nod=nu>0&&nu<1?-0.085*Math.sin(nu*PI):0;
+    S.tilt+=((talk?0.075:0.02)-S.tilt)*Math.min(1,dt*1.2);
+    setE(BI.neck,-0.012*w,ly*0.38,lp*0.35-0.02);
+    setE(BI.head,S.tilt*(yawR>=0?1:-1)*0.8,ly*0.62,lp*0.65+nod-0.03*S.jaw+0.02);
+    /* ---- the eyes: straight at the point (they lead the head), the lids follow the eyes ---- */
+    t2.copy(EYEM).applyQuaternion(MQ[BI.head]).add(MP[BI.head]); t1.copy(gaze).sub(t2).applyQuaternion(qi.copy(MQ[BI.head]).invert());
+    const ey=clamp(Math.atan2(-t1.z,t1.x),-0.42,0.42), ep=clamp(Math.atan2(t1.y,Math.hypot(t1.x,t1.z)),-0.30,0.26);
     if(t>=S.blinkT){ S.blinkS=t; S.blinkT=t+3+R()*3; }
-    const bu=t-(S.blinkS==null?-9:S.blinkS), bl=bu<0.07?bu/0.07:bu<0.20?1-(bu-0.07)/0.13:0;
-    for(const k of ["L","R"]){ setE(bn("lidU"+k),0,0,0); bn("lidU"+k).rotation.z=-0.62*bl; bn("lidD"+k).rotation.z=0.10*bl; }
-    /* the jaw: her voice */
-    const want=(st.ask?clamp(st.level||0,0,1):0); S.jaw+=(want-S.jaw)*Math.min(1,dt*(want>S.jaw?22:12)); bn("jaw").rotation.z=-0.006-0.068*S.jaw;
-    /* the breath */
-    const br=Math.sin(t*1.45); bn("spine2").rotation.z=0.012*br; bn("spine1").rotation.z=0.004*br;
-    /* the right arm: the microphone in front of her chest for now */
-    return; }
+    const bu=t-S.blinkS, bl=bu<0.075?bu/0.075:bu<0.23?1-(bu-0.075)/0.155:0;
+    for(let k=0;k<2;k++){ setE(EYB[k],0,ey,ep); setE(LUB[k],0,ey*0.15,-0.62*bl+(ep<0?0.75*ep:0.35*ep)); setE(LDB[k],0,ey*0.1,0.10*bl+0.30*ep); }
+    /* ---- the lips: her voice ---- */
+    const jw=ask?clamp(st.level||0,0,1):0; S.jaw+=(jw-S.jaw)*Math.min(1,dt*(jw>S.jaw?22:12)); setE(BI.jaw,0,0,-0.006-0.068*S.jaw);
+    /* ---- the shoulders: the breath, the right one up a little with the arm ---- */
+    const raise=0.4+0.6*u; setE(BI.clavL,0.010*br+0.01,0,0); setE(BI.clavR,-0.010*br-0.035*raise,-0.04*u,0);
+    /* ---- the left arm hangs, a little away from the hip ---- */
+    setE(BI.armL,0.075+0.020*Math.max(0,-w)+0.008*Math.sin(t*0.6),0,0.05+0.01*Math.sin(t*0.45)); setE(BI.foreL,0,0,0.16); setE(BI.handL,0.05,0,0.04);
+    /* ---- the microphone: at her own mouth while she asks, at his while he answers, one smooth way between ---- */
+    const gt=typeof st.go==="number"?clamp(st.go,0,1):talk; S.go+=(gt-S.go)*Math.min(1,dt*4.5);
+    S.idle+=(((!ask&&!talk)?1:0)-S.idle)*Math.min(1,dt*2.0);
+    const fwd=t3.set(1,0,0).applyQuaternion(MQ[BI.spine2]); fwd.y=0; fwd.normalize();
+    const rgt=t4.set(0,0,1).applyQuaternion(MQ[BI.spine2]); rgt.y=0; rgt.normalize();
+    const mth=t2.copy(MOUTH).applyQuaternion(MQ[BI.head]).add(MP[BI.head]);
+    /* her end: in front of her chin, a hand below the mouth */
+    const her=t5.copy(mth).addScaledVector(fwd,0.125).addScaledVector(rgt,0.035); her.y-=0.060+0.13*S.idle;
+    /* his end: a hand from his mouth toward her, a little below */
+    t1.copy(mth).sub(rider); t1.y=0; t1.normalize();
+    kU.copy(rider).addScaledVector(t1,0.125); kU.y-=0.055;
+    const M=kF.copy(her).lerp(kU,u); M.y-=0.035*Math.sin(PI*u);
+    /* the ball looks at the mouth that speaks */
+    t1.copy(mth).sub(her).normalize(); t2.copy(rider).sub(kU).normalize(); const A=t1.lerp(t2,u).normalize();
+    const back=t2.copy(rgt).addScaledVector(up,0.35).addScaledVector(fwd,0.1);
+    basisQ(qh,MAX,MBK,A,back);
+    /* the wrist from the ball; the arm reaches it (the elbow down and out) */
+    fk(BI.armR); kE.copy(MOFF).applyQuaternion(qh); const Wt=kd.copy(M).sub(kE);
+    kp.set(-0.35,-1,0.55).applyQuaternion(MQ[BI.spine2]);
+    t1.copy(Wt); ik2(ARM,t1,kp); setModelQ(BI.handR,qh);
+    /* ---- the legs: the feet stay where they stand ---- */
+    for(let k=0;k<2;k++){ const s=LR[k], c=LEG[s]; fk(c.a); t1.set(Math.cos(yaw*0.5),0.0,-Math.sin(yaw*0.5)+(k?0.18:-0.12)); ik2(c,FEET[s],t1); setModelQ(c.c,qi.identity()); }
+    /* ---- the tail: it hangs, it swings behind the head's moves ---- */
+    t1.set(1,0,0).applyQuaternion(MQ[BI.head]); t2.set(0,1,0).applyQuaternion(MQ[BI.head]);
+    const hp=Math.asin(clamp(t1.y,-1,1)), hy=Math.atan2(-t1.z,t1.x), hr=Math.atan2(-t2.z*Math.cos(hy)-t2.x*Math.sin(hy),t2.y);
+    const tg=TG, vel=VEL, idt=1/(dt||1/60); tg[0]=-0.75*hp; tg[1]=0; tg[2]=-0.6*hr; vel[0]=(hp-S.hp[0])*idt; vel[1]=(hy-S.hp[1])*idt; vel[2]=(hr-S.hp[2])*idt; S.hp[0]=hp; S.hp[1]=hy; S.hp[2]=hr;
+    for(let k=0;k<3;k++){ const tgt=tg[k]-(S.first?0:0.05*clamp(vel[k],-3,3)); if(S.first){ S.ps[k]=tgt; S.pv[k]=0; } else { const acc=(tgt-S.ps[k])*80-2*0.35*9*S.pv[k]; S.pv[k]+=acc*dt; S.ps[k]+=S.pv[k]*dt; } }
+    setE(BI.pony0,S.ps[2]*0.5,S.ps[1]*0.4,S.ps[0]*0.55); setE(BI.pony1,S.ps[2]*0.35,0,S.ps[0]*0.30+0.02*Math.sin(t*0.8)); setE(BI.pony2,S.ps[2]*0.2,0,S.ps[0]*0.15);
+    S.first=false; }
   return {update}; }
