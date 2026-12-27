@@ -22,6 +22,7 @@ const ASSETS3D = [/*3d:assets*/ "./r3d-iv-man.js", "./r3d-iv-folk.js", "./r3d-iv
 
 ASSETS3D.push("./r3d-rider-cloth.js", "./art/rider-cloth.webp");   // the cloth package: the riders' folds baked from a cloth simulation (a line of its own: the list above is synced)
 ASSETS3D.push("./art/grass-blades.webp", "./art/grass-blades-lo.webp");   // the meadow package: the grass by the lens (r3d-out-meadow.js), offline from the first visit (a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-dirt-light.js");   // the dirt outdoors: its brightness and its sun (a line of its own)
 ASSETS3D.push("./r3d-rider-seat.js");   // the trousers: hips, buttocks and legs as one skin (a line of its own)
 ASSETS3D.push("./r3d-rider-skin.js");   // team E7: the sculpted rider skin (a line of its own)
 ASSETS3D.push("./r3d-phone-shadow.js");   // the phone's picture: its soft shadows (r3d-phone-post.js imports it; a line of its own: the list above is synced)

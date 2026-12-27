@@ -22,6 +22,7 @@ import {createShade} from "./r3d-shade.js";
 import {moodOf} from "./r3d-mood.js";
 import * as KEY from "./r3d-key.js";
 import {frameCull} from "./r3d-cull.js";   /* the Fire TV budget: what the lens does not see is not drawn */
+import {groundLight} from "./r3d-dirt-light.js";   /* dirt team: the outdoor ground's brightness follows the light and the film */
 import {createFeet} from "./r3d-feet.js";   /* the spectators' shadows (light and shadow team) */   /* the one key light of a place and its shade (light and shadow team) */   /* the round's hour and weather (light and air team) */
 
 /* THE FILM (number 30 C): the curve of a TV camera for every picture drawn straight to the canvas (the Fire TV; the post chain keeps its own). three.js' ACES crushes the darks and turns bright orange dirt into glowing amber; a broadcast
@@ -192,7 +193,7 @@ export function createLook(renderer,opts){
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
     sun.intensity=base.key; hemi.intensity=base.hemi*(full?1:1.5); fill.intensity=base.fill*(full?1:1.3); amb.intensity=base.amb+(full?0:0.16);
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
-    KEY.apply(L,keyPlan,full);   /* (the key's make-up over the flat ground's own light: r3d-key.js) */
+    KEY.apply(L,keyPlan,full); if(LOOKC&&!venueNight) groundLight(LOOKC,L,filmRGB,venueExp*e,full);   /* (the key's make-up over the flat ground's own light: r3d-key.js) */
     renderer.toneMappingExposure=venueExp*e;
     { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u) u.uK.value=Math.pow(Math.max(0.5,e),-0.55); }   /* (the lead, 133: the film lifts the lights to the double: the sky keeps its place and gains depth between its clouds; sky team: done per picture by SKY_FILM in lensFrame, exact on the film and none under the phone's ACES grade, which the new film never reached: a flat 0.66 here as well made the TV's sky 0.36 to 0.43 and the phone's 0.35 to 0.41) */   /* (sky team: a tier whose exposure lifts the lit world to the TV's sunlight lifts the sky with it: the sky is brought back to what the TV shows, measured: the post chain's own grade takes the rest) */
   }
