@@ -21,15 +21,19 @@ export function createFightProps(THREE,o){
     for(let i=0;i<pos.length;i+=3){ const x=pos[i]*sx, y=pos[i+1]*sy, z=pos[i+2]*sz; let nx=nor[i]/sx, ny=nor[i+1]/sy, nz=nor[i+2]/sz; const nl=Math.hypot(nx,ny,nz)||1; nx/=nl; ny/=nl; nz/=nl;
       T.p.push(x*cr-y*sr+ox,x*sr+y*cr+oy,z+oz); T.n.push(nx*cr-ny*sr,nx*sr+ny*cr,nz); T.c.push(c[0],c[1],c[2]); } }
   /* the plain head (local frame: origin the helmet's middle, +x forward, +y up, +z right) */
-  function headT(skinHex,hairHex,longHair,flush){
-    const T=newT(), sk=rgb(skinHex,0.78), fl=[lerp(sk[0],0.62,flush),lerp(sk[1],0.20,flush),lerp(sk[2],0.16,flush)], dk=rgb(0x2a1a14), hr=rgb(hairHex), lip=[lerp(fl[0],0.55,0.5),lerp(fl[1],0.16,0.5),lerp(fl[2],0.16,0.5)], ear=[fl[0]*0.94,fl[1]*0.86,fl[2]*0.84];
+  function headT(skinHex,hairHex,longHair,flush,stub){
+    const T=newT(), RG={}, mark=(nm,f)=>{ const a=T.p.length/3; f(); (RG[nm]=RG[nm]||[]).push(a,T.p.length/3); T.rg=RG; }, sk=rgb(skinHex,0.78), fl=[lerp(sk[0],0.62,flush),lerp(sk[1],0.20,flush),lerp(sk[2],0.16,flush)], dk=rgb(0x2a1a14), hr=rgb(hairHex), lip=[lerp(fl[0],0.55,0.5),lerp(fl[1],0.16,0.5),lerp(fl[2],0.16,0.5)], ear=[fl[0]*0.94,fl[1]*0.86,fl[2]*0.84];
     add(T,sph,0.098,0.115,0.082,0.004,-0.012,0,0,fl);                       /* the skull */
     add(T,sph,0.062,0.050,0.058,0.046,-0.078,0,0,fl);                       /* the jaw and chin */
-    add(T,sphS,0.020,0.024,0.018,0.098,-0.020,0,0,[fl[0]*0.97,fl[1]*0.90,fl[2]*0.88]);   /* the nose */
-    add(T,sphS,0.011,0.011,0.011,0.086,0.016,0.034,0,dk); add(T,sphS,0.011,0.011,0.011,0.086,0.016,-0.034,0,dk);   /* the eyes */
-    add(T,box,0.005,0.005,0.020,0.090,0.038,0.034,0.10,hr); add(T,box,0.005,0.005,0.020,0.090,0.038,-0.034,-0.10,hr);   /* the brows */
+    const sh=[fl[0]*0.50,fl[1]*0.44,fl[2]*0.46], bs=[fl[0]*0.62,fl[1]*0.66,fl[2]*0.72];
+    add(T,sph,stub?0.0645:0.0001,stub?0.0525:0.0001,stub?0.0605:0.0001,0.0465,-0.0785,0,0,bs);   /* (the beard shadow on some: the jaw and chin a shade darker and bluer, a little over it) */
+    mark("cheek",()=>{ add(T,sph,0.034,0.036,0.026,0.062,-0.040,0.050,0.15,fl); add(T,sph,0.034,0.036,0.026,0.062,-0.040,-0.050,-0.15,fl); });   /* the cheeks (redden under the punches) */
+    mark("nose",()=>add(T,sphS,0.020,0.024,0.018,0.098,-0.020,0,0,[fl[0]*0.97,fl[1]*0.90,fl[2]*0.88]));   /* the nose */
+    add(T,sphS,0.020,0.016,0.024,0.083,0.016,0.034,0,sh); add(T,sphS,0.020,0.016,0.024,0.083,0.016,-0.034,0,sh);   /* (the eye sockets in shadow) */
+    add(T,sphS,0.011,0.009,0.011,0.090,0.016,0.034,0,dk); add(T,sphS,0.011,0.009,0.011,0.090,0.016,-0.034,0,dk);   /* the eyes */
+    mark("brow",()=>{ add(T,box,0.005,0.005,0.020,0.090,0.038,0.034,0.10,hr); add(T,box,0.005,0.005,0.020,0.090,0.038,-0.034,-0.10,hr); });   /* the brows */
     add(T,box,0.006,0.007,0.030,0.090,-0.054,0,0,lip);                       /* the mouth */
-    add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,0.080,0,ear); add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,-0.080,0,ear);   /* the ears */
+    mark("ear",()=>{ add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,0.080,0,ear); add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,-0.080,0,ear); });   /* the ears */
     add(T,sph,0.078,0.115,0.074,-0.014,-0.150,0,0,[fl[0]*0.96,fl[1]*0.88,fl[2]*0.86]);   /* the neck (wide enough to cover the dark neck brace of the rider's own body under it) */
     add(T,cap,0.104,0.119,0.088,-0.012,0.006,0,0.30,hr);                     /* the hair: a cap, the front lifted, the back down to the nape */
     add(T,sphS,0.040,0.030,0.036,0.030,0.108,0.020,0.0,hr); add(T,sphS,0.040,0.030,0.036,-0.040,0.100,-0.030,0.0,hr); add(T,sphS,0.036,0.030,0.040,0.0,0.090,0.062,0.0,hr); add(T,sphS,0.036,0.030,0.040,-0.010,0.090,-0.062,0.0,hr);   /* (tufts: the hair is not a smooth cap) */
@@ -93,13 +97,18 @@ export function createFightProps(THREE,o){
   function hashStr(s){ let h=2166136261>>>0; s=String(s||""); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
   /* ----- the helmets: carried, thrown, lying ----- */
   function newHelm(){ return {on:false,h:null,idx:-1,carrier:0,owner:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,spin:0,ax:0,ay:0,az:1,ang:0,landed:false,rest:false,e0:new Float64Array(9),acc:0,lift0:0}; }
-  const HL=[newHelm(),newHelm()];
+  const HL=[newHelm(),newHelm()], HB=[null,null];
+  /* the bruises: ears, nose, cheeks and brows go darker red as the punches land on his bare head */
+  const BRU=[0.62,0.10,0.09];
+  function bruise(k,lv){ const H=HB[k]; if(!H||Math.abs(lv-H.lv)<0.03) return; H.lv=lv; const R=H.T.rg, cc=HD[k].B.colr, base=H.c0, s=HD[k].s*3, wt={ear:1.0,nose:0.95,cheek:0.65,brow:0.5};
+    for(const nm in wt){ const a=R[nm]; if(!a) continue; for(let q=0;q<a.length;q+=2) for(let v=a[q];v<a[q+1];v++){ const i=v*3, f=Math.min(0.9,lv*wt[nm]); for(let c=0;c<3;c++) cc[s+i+c]=base[i+c]+(BRU[c]-base[i+c])*f; } }
+    HD[k].B.aC.needsUpdate=true; }
   let lastS=null, off=[0,0];
   function begin(F,R){
     const S=F.scene; lastS=S; const PL=F.plan(); makeSpots(F,R);
     for(let k=0;k<2;k++){ const i=k?S.b:S.a, nm=R&&R.list&&R.list[i]?R.list[i].name+"|"+(R.list[i].num||R.list[i].n||""):String(i), hs=hashStr(nm), sk=SKIN[hs%5], hr=HAIR[(hs>>>4)%6], lg=((hs>>>9)&3)===0;
       const hc=rgb(hr,0.72); hc[0]*=1.12; hc[1]*=0.92; hc[2]*=0.86;   /* (the hair dark and wet, a little red from the heat) */
-      const T2=headT(sk,hr,lg,0.18); applyHair(T2,hc,hr); setBase(HD[k],T2); HD[k].on=false; hide(HD[k]); }
+      const T2=headT(sk,hr,lg,0.18,((hs>>>12)&3)<2?1:0); applyHair(T2,hc,hr); setBase(HD[k],T2); HB[k]={T:T2,c0:Float32Array.from(T2.c),lv:0}; HD[k].on=false; hide(HD[k]); }
     for(let n=0;n<2;n++){ const H=HL[n], h=PL.helm[n]||null; H.h=h; H.on=false; H.landed=false; H.rest=false; H.acc=0; H.idx=-1; if(h){ const man=F.role(0)===h.who?0:1; H.owner=man; H.carrier=h.k==="pulled"?(F.role(0)===h.by?0:1):man; H.idx=man?S.b:S.a; const tc=R&&R.team?[R.team[H.idx*3],R.team[H.idx*3+1],R.team[H.idx*3+2]]:[0.6,0.1,0.1]; const rr=rng(PL.seed*3.1+n*5.3+1); H.ang0=rr()*TAU; H.dirA=rr()*TAU; H.sp=2.6+1.6*rr(); setBase(HM[n],helmT(tc)); }
       hide(HM[n]); }
     for(const P of SP) hide(P); off[0]=off[1]=0; if(R&&R.helmOff){ R.helmOff[S.a]=0; R.helmOff[S.b]=0; } mesh.visible=true; }
@@ -121,7 +130,7 @@ export function createFightProps(THREE,o){
       basisQ(J,14,HE[k]); mv(HE[k],0.010,0.212,0,V2); HC[k][0]=CP[k][0]+V2[0]; HC[k][1]=CP[k][1]+V2[1]; HC[k][2]=CP[k][2]+V2[2];
       if(R&&R.helmOff) R.helmOff[idx]=isOff?1:0;
       if(R&&R.pinHi) R.pinHi[idx]=1;
-      if(isOff) put(HD[k],HE[k],HC[k][0],HC[k][1],HC[k][2]); else hide(HD[k]); }
+      if(isOff){ let lv=0; for(const w of PL.blows){ if(w.who===r||w.land!==1||w.t<tOff) continue; lv+=0.22*sst(w.t,w.t+1.6,T); } bruise(k,Math.min(1,lv)); put(HD[k],HE[k],HC[k][0],HC[k][1],HC[k][2]); } else hide(HD[k]); }
     /* the helmets that are off: carried to the hand, then thrown or dropped, then lying */
     for(let n=0;n<2;n++){ const H=HL[n], h=H.h; if(!h){ continue; } const P=HM[n], tOff=PL.helmT[h.who]-0.10;
       if(T<tOff){ hide(P); continue; }
