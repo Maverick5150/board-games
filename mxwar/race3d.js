@@ -57,7 +57,7 @@ import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the gr
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
 import {createHome} from "./r3d-home.js";   /* number 29: the home crowd's signs */
 import {OLD,layout as oldLayout} from "./r3d-olddays.js";   /* the old seasons (1972-1999): the era table, the picture's own track of the time */
-import {startRoad} from "./r3d-startroad.js";   /* N1: a stretched old stadium's start road runs into its lap again */
+import {startRoad,closing} from "./r3d-startroad.js";   /* N1: a stretched old stadium's start road runs into its lap again */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
 const FIT_LO=0.70, FIT_HI=1.15;
@@ -401,9 +401,10 @@ function create0(host,hooks){
     if(e>C.hsD-12&&C.kind==="outdoor"){ const v0=MX.Course.vOfD(C,C.hsD); while(e<C.hsD+90&&MX.Course.vOfD(C,e+1)>=0.985*v0) e+=1; }   /* (a start that runs flat out into the lap, Glen Helen: on to the first brakes there. Not in a stadium: the lap's lane is 7 m wide, the pack sorts itself out in it as everywhere on the lap) */
     const e0=e>0?e:Math.max(10,C.hsD-30); let l=e0; if(C.S&&C.S.n){ const hE=MX.Course.startFrame(C,C.Ls-0.5,slF).hw; l=C.Ls; while(l>e0&&MX.Course.startFrame(C,l-1,slF).hw<=hE*1.03) l-=1; if(l<e0) l=e0; }
     const m=N*(N-1)/2; SLN={n:N,C:C,e:e0,l:l,y:new Float64Array(N),d:new Float64Array(N),v:new Float64Array(N),h:new Float64Array(N),g:new Float64Array(N),q:new Float64Array(N),on:new Uint8Array(N),pa:new Uint8Array(m),pb:new Uint8Array(m),pw:new Float64Array(m)}; }
-  function slHw(D){ if(C.S&&C.S.n>1&&D<C.Ls){ const W=C.S.hw, q=clamp(D/C.S.ds,0,C.S.n-1.001), i=q|0; return W[i]+(W[i+1]-W[i])*(q-i); }   /* (N1: evenly between two places of the road: it came in by steps of up to 31 cm and shoved whoever rode at the edge) */
+  let RW=null;
+  function slHw(D){ if(C.S&&C.S.n>1&&D<C.Ls){ const u=GRID?GRID.use:8; if(!RW||RW.C!==C||RW.use!==u) RW=closing(C,u); const W=RW.w, q=clamp(D/C.S.ds,0,C.S.n-1.001), i=q|0; return W[i]+(W[i+1]-W[i])*(q-i); }   /* (N1: the room the lanes have: it closes in evenly from the gate on and evenly between two places of the road; it came in by steps of up to 31 cm and shoved whoever rode at the edge) */
     return MX.Course.frame(C,MX.Course.wrap(C,C.join+D-(C.S&&C.S.n?C.Ls:0)),slF).hw; }
-  function slLim(D,e){ if(LG&&LG.C===C&&LG.hi&&D<C.Ls){ const a=e?LG.hi:LG.lo, q=clamp(D,0,a.length-1.001), i=q|0; return a[i]+(a[i+1]-a[i])*(q-i); } const h=slHw(D)-0.55; return e?h:-h; }   /* how far out his line may go at D (e: 1 = to the right) */
+  function slLim(D,e){ const h=slHw(D)-0.55; if(LG&&LG.C===C&&LG.hi&&D<C.Ls){ const a=e?LG.hi:LG.lo, q=clamp(D,0,a.length-1.001), i=q|0, v=a[i]+(a[i+1]-a[i])*(q-i); return e?Math.min(v,h):Math.max(v,-h); } return e?h:-h; }   /* how far out his line may go at D (e: 1 = to the right) */
   function startLanes(){
     if(!SLN||SLN.n!==N||SLN.C!==C) slInit(); const S=SLN, use=GRID?GRID.use:8; let any=0, np=0;
     for(let i=0;i<N;i++){ const r=rs[i], on=!r.gone&&!r.crash&&r.fr&&r.lapN<=1&&r.D<S.l+20; S.on[i]=on?1:0; if(!on) continue; any=1; const v=Math.max(0,r.v||0);
@@ -429,10 +430,10 @@ function create0(host,hooks){
   /* brief 110: the field strings out as a real one does, so the leaders come up on riders they lap: two riders a lap (or more) apart meet on the track like any two others. The distance between two riders is
      taken round the loop (before, a lapped rider and a fallen one of another lap were air: they were ridden straight through) */
   /* THE LINE IS THE TRUTH (2026-12-26): a rider is drawn up to 6 m behind his place on the race clock (traffic) or 2 m ahead of it (jumps), so two men 0.002 s apart were drawn the wrong way round at the flag.
-     Over the last 1.9 s of his race a rider with another one within 0.45 s of him comes back to his real place (who still has a man in front of him in his own lane stays behind him, if that man really finishes first) */
-  function lineW(r){ const tm=LIVE&&LIVE.G.tm, R=tm&&tm.r[r.seat]; if(!R||!R.fin||R.dnf||r.crash||r.ex) return 0; const left=(R.fin.t-LIVE.ct)/1000; if(!(left<1.9&&left>-0.3)) return 0;
+     Over the last 3.2 s of his race a rider with another one within 0.45 s of him comes back to his real place (who still has a man in front of him in his own lane stays behind him, if that man really finishes first) */
+  function lineW(r){ const tm=LIVE&&LIVE.G.tm, R=tm&&tm.r[r.seat]; if(!R||!R.fin||R.dnf||r.crash||r.ex) return 0; const left=(R.fin.t-LIVE.ct)/1000; if(!(left<3.2&&left>-0.3)) return 0;   /* (N1: 3.2 s, it was 1.9: six metres made up in 1.9 s are 5 m/s more than the others and a pull of 1 g on top of the bike's own) */
     if(r.lwT!==R.fin.t){ let n=false; for(let i=0;i<rs.length&&!n;i++){ const o=rs[i], Q=o!==r&&tm.r[o.seat]; if(!Q||Q.dnf||o.gone||o.crash) continue; n=Q.fin?Q.fin.laps===R.fin.laps&&Math.abs(Q.fin.t-R.fin.t)<450:o.Dl!=null&&Math.abs(apart(o.Dl-r.Dl))<0.45*Math.max(8,r.v||0); } if(!n) return 0; r.lwT=R.fin.t; }
-    return 1-sstep(0.05,1.9,left); }
+    return 1-sstep(0.05,3.2,left); }
   function apart(d){ const L=C&&C.L>0?C.L:0; return L&&(d>L*0.5||d<-L*0.5)?d-L*Math.round(d/L):d; }
   const SEP=1.2;
   const LN=createLines({Co:MX.Course,walk:(s,t)=>LIVE?LIVE.walk.at(s,t):null,ct:()=>LIVE?LIVE.ct:0,key:()=>raceKey(),name:k=>list[k]?list[k].name:"",len:()=>lenLaps,apart:d=>apart(d),tm:()=>LIVE&&LIVE.G&&LIVE.G.tm||null,G:()=>LIVE?LIVE.G:null,craft:()=>MX.Craft||null,dOf:pr=>MX.Course.dOfT(C,tauPr(pr)),room:(c,r,s,l)=>LA.land(c,r,s,l),rutAt:(s,lat)=>{ const w=world&&world.dirt&&world.dirt.ruts; return w?w.ruts.depthAt(s,lat):0; }});   /* (number 20: rutAt = the depth of the dirt he reads) */   /* (the lines through the turns: r3d-lines.js; number 16: the model's own tries, tm.rc.v===2) */
@@ -1163,7 +1164,7 @@ function create0(host,hooks){
       if(gP) PIL.hold(r,dtM,ia,ib);
       /* (hotfix) RIDERS ARE SOLID SIDEWAYS TOO: two riders level along the track (within 2 m) never slide into each other's footprint (0.76 m across): the one placed later stops at the
          other's edge, on his own side (most overlaps began as such a merge, which the old setback then stopped dead); his line waits while the speed plan drops him in behind */
-      if(dt>0&&(r.init||r.rem)){ for(let b2=0;b2<a;b2++){ const o=ordB[b2]; if(!(o.onStart&&r.onStart)||o.crash||o.gone||Math.abs(apart(o.D-r.D))>=2.0) continue;   /* (N1: on the start's lanes only; everywhere else r3d-solid.js keeps them apart, at a pace a bike can have: this rule threw a slow man 5 cm aside in one picture) */
+      if(dt>0&&T<2.5&&(r.init||r.rem)){ for(let b2=0;b2<a;b2++){ const o=ordB[b2]; if(!(o.onStart&&r.onStart)||o.crash||o.gone||Math.abs(apart(o.D-r.D))>=2.0) continue;   /* (N1: in the first moments after the gate only; from then on r3d-solid.js keeps them apart, at a pace a bike can have: this rule threw a slow man 5 cm aside in one picture) */
           const dp=lat0-(o.latP!=null?o.latP:o.lat); if(Math.abs(dp)<0.76||Math.abs(r.lat-o.lat)>=0.76) continue;   /* (inside each other already last frame: left to the speed plan) */
           const sg=dp>0?1:-1, nl=o.lat+sg*0.76; if(nl<ia-0.15||nl>ib+0.15) continue; const lm=Math.max(0.02,vSide*dtM); r.lat+=clamp(nl-r.lat,-lm,lm); if(r.vl*sg<0) r.vl=0; } }   /* (brief 74: at most vSide sideways, never a jump; the speed plan takes the rest) */
       r.vlD=dtM>0&&(r.init||r.rem)?(r.lat-lat0)/dtM:(r.vl||0);   /* (brief 74, defect 4) how fast he is REALLY drawn moving sideways this frame, every limit included: the heading follows it (rider(): the bike points where it goes) */
