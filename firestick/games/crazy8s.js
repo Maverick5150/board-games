@@ -233,6 +233,7 @@
     Q + ".c8t-seat.is-mini .c8t-who{display:none}",
     Q + ".c8t-seat.is-mini .c8t-tkm{display:grid;position:absolute;left:-.3rem;top:-.55rem;width:1.5rem;height:1.5rem;font-size:var(--fs-micro);box-shadow:0 0 0 2px rgba(3,22,13,.9)}",
     Q + ".c8t-lbl{position:absolute;z-index:2;transform:translateX(-50%);font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--gold-100);white-space:nowrap;pointer-events:none}",
+    Q + "#c8Table.no-prop::before{content:none}",
     Q + ".c8t-chips{position:absolute;z-index:2;transform:translateX(-50%);display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:.5rem;pointer-events:none}",
     Q + ".c8t-sc{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .8rem;border-radius:var(--r-pill);background:rgba(3,14,9,.88);box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.5);font:var(--fw-ui-strong) var(--fs-md)/1.25 var(--font-ui);color:var(--text-1);white-space:nowrap}",
     Q + ".c8t-sc .c8-ipip{width:1.35em;height:1.35em;margin:0}",
@@ -546,8 +547,9 @@
     // ---- the table geometry: a ring of seat plates (seat 0 at the bottom, then clockwise), the biggest centre that fits between them ----
     var SIZES = [[13.2, 4.4, 0, 6], [12.2, 4.3, 0, 5], [11.6, 4.4, 0, 6], [10.6, 4.1, 0, 5], [9.6, 4.1, 0, 5], [8.4, 3.8, 0, 4], [7.4, 3.5, 0, 3], [5.4, 3.3, 1, 3], [4.4, 3, 1, 2], [3.6, 2.8, 1, 2]];   // plate width, height (rem), mini (no name), the most backs in the fan
     function ring(cnt, Wd, Ht, pw, ph, pad) {
-      var rx = (Wd - pw) / 2 - pad, ry = (Ht - ph) / 2 - pad, out = [], i;
-      for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * Math.sin(a), y = Ht / 2 - ry * Math.cos(a); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }
+      var ov = remPx() * .8, rx = (Wd - pw) / 2 - pad, ry = (Ht - ph - ov) / 2 - pad, out = [], i;   // ov: the card count hangs under a plate: the bottom plate keeps it on the felt
+      var sq = function (v) { return (v < 0 ? -1 : 1) * Math.pow(Math.abs(v), .3); };   // a squarer ring: the plates stand nearer the corners, the middle stays free for big piles
+      for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * sq(Math.sin(a)), y = (Ht - ov) / 2 - ry * sq(Math.cos(a)); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }
       return out;
     }
     function hits(a, b, gp) { return a.x < b.x + b.w + gp && b.x < a.x + a.w + gp && a.y < b.y + b.h + gp && b.y < a.y + a.h + gp; }
@@ -594,6 +596,7 @@
         el.style.setProperty("--sw", ((r.h - rem * .6) / 1.42).toFixed(1) + "px"); el.classList.toggle("is-mini", L.mini);
         var fan = el.querySelector(".c8t-fan"); if (fan) fan._c = -1; el._kfit = 0;
       });
+      var pz = Math.min(Wd * .23, rem * 8.5); t.classList.toggle("no-prop", L.rects.some(function (r) { return hits(r, { x: Wd * .988 - pz, y: Ht * .985 - pz, w: pz, h: pz }, 0); }));   // the chips in the corner (ui/cards-photo.js) never show through a plate
       $("c8Cards").style.setProperty("--cw", d.cw + "px");
       var ls = $("c8LblS"), ld = $("c8LblD"), ch = $("c8Chips"), bn = $("c8Banner");
       ls.style.left = Math.round(GEO.pStock.x + d.cw / 2) + "px"; ls.style.top = Math.round(d.y0) + "px";
@@ -654,7 +657,7 @@
         if (G.ph === "name") return "Names the suit";
         if (away) return "Away · the computer plays";
         if (DB.pend > 0) return "Draw " + DB.pend + " or play a Two";
-        return "Plays next";
+        return "Plays now";
       }
       if (away) return "Away";
       return s === G.dealer && G.turns === 0 ? "Dealer" : "";
@@ -670,7 +673,7 @@
     /* the whole name on a seat plate (never "Kathle..."): fewer backs in its fan until the name and the line under it fit (the badge still counts the cards) */
     function fitSeat(s) {
       var el = seatEls[s], fan = el && el.querySelector(".c8t-fan"); if (!fan) return;
-      var over = function () { return [].some.call(el.querySelectorAll(".c8t-name,.c8t-sub"), function (t) { return t.textContent && t.scrollWidth > t.clientWidth + 1; }); };
+      var over = function () { return [].some.call(el.querySelectorAll(".c8t-name,.c8t-sub"), function (t) { return t.textContent && t.scrollWidth > t.clientWidth; }); };   // (even one pixel over shows the dots)
       while (fan._k > 1 && over()) { el._kfit = fan._k - 1; fan._c = -1; paintFan(s); }
     }
     function bumpCount(s) { var el = seatEls[s] && seatEls[s].querySelector(".c8t-n"); if (!el || calm() || !el.animate) return; try { el.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)", offset: .4 }, { transform: "scale(1)" }], { duration: sp(300), easing: "ease-out" }); } catch (e) { } }
@@ -807,7 +810,7 @@
     function startDots(s) { thinking = s; dots = 0; clearInterval(dotsT); dotsT = setInterval(function () { if (!H.live() || thinking < 0) { clearInterval(dotsT); return; } dots++; renderSeats(); }, 380); renderSeats(); }
     function stopDots() { thinking = -1; clearInterval(dotsT); dotsT = 0; }
     function clearTags() { tags = {}; Object.keys(tagT).forEach(function (k) { clearTimeout(tagT[k]); }); tagT = {}; }
-    function repaintTable() { layout(); buildStock(); renderPile(); G.players.forEach(function (p, s) { paintFan(s); }); sync(); }
+    function repaintTable() { layout(); buildStock(); renderPile(); G.players.forEach(function (p, s) { paintFan(s); fitSeat(s); }); sync(); }
 
     // ---- flights and steps ----
     function flipDown(el, ms) {
@@ -1184,7 +1187,7 @@
     }
 
     // ---- start: the table, who deals, then the moves ----
-    buildSeats(); layout(); buildStock(); renderPile(); G.players.forEach(function (p, s) { paintFan(s); }); renderRail(); chips(); sync();
+    buildSeats(); layout(); buildStock(); renderPile(); G.players.forEach(function (p, s) { paintFan(s); fitSeat(s); }); renderRail(); chips(); sync();
     await H.sleep(30);   // the table is laid out on screen first
     if (!H.live()) return;
     repaintTable();

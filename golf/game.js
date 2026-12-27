@@ -520,7 +520,7 @@ function subText(s){
   if(cur===s){
     if(thinking===s) return "Thinking"+"...".slice(0,dots%4);
     if(DB.hold&&DB.hold.s===s){ var hc=DB.hold.card>=0?DB.hold.card:holdSeen; return hc>=0?"Holds the "+sn(hc):"Holds a card"; }
-    return isHuman(s)&&youish(s)?"Your turn":"Plays next";
+    return isHuman(s)&&youish(s)?"Your turn":"Plays now";
   }
   return s===G.dealer?"Dealer":"";
 }

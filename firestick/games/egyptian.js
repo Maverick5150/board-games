@@ -503,7 +503,7 @@
       var bt = GEO.banY - banH / 2, bb = GEO.banY + banH / 2, lo2 = 0, hi2 = Wd;
       L.rects.forEach(function (r) { if (r.y < bb + 2 && r.y + r.h > bt - 2) { if (r.x + r.w / 2 < cx) lo2 = Math.max(lo2, r.x + r.w + rem * .25); else hi2 = Math.min(hi2, r.x - rem * .25); } });
       var bwid = Math.round(Math.max(rem * 9, Math.min(Wd * .94, rem * 27, 2 * Math.min(cx - lo2, hi2 - cx))));
-      bn.style.left = Math.round(cx) + "px"; bn.style.top = Math.round(bt) + "px";   // the banner hangs from the top of its band: a second line grows down, never over the pile line bn.style.maxWidth = bwid + "px"; bn.style.setProperty("--bw", bwid + "px");
+      bn.style.left = Math.round(cx) + "px"; bn.style.top = Math.round(bt) + "px"; bn.style.maxWidth = bwid + "px"; bn.style.setProperty("--bw", bwid + "px");   // the banner hangs from the top of its band: a second line grows down, never over the pile line
       sizeRail();
       return true;
     }
@@ -555,7 +555,7 @@
       if (G.over) return G.winners.indexOf(s) >= 0 ? "Winner" : "";
       var need = E.need(G)[0];
       if (need === s) {
-        if (G.phase === "play") return (G.chal && G.chal.s !== s) ? "Answer · " + G.chal.left + " left" : "Plays next";
+        if (G.phase === "play") return (G.chal && G.chal.s !== s) ? G.chal.left + (G.chal.left === 1 ? " chance" : " chances") : "Plays now";   // short: one line on the plate beside its stack
         return G.phase === "collect" ? "Collects the pile" : "Take over?";
       }
       if (G.chal && G.chal.s === s) return "Challenger";

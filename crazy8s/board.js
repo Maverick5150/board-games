@@ -155,8 +155,9 @@
   /* plate width, height (rem), mini (no name), the most backs in the fan; big to small */
   var SIZES = [[13.2, 4.4, 0, 6], [12.2, 4.3, 0, 5], [11.6, 4.4, 0, 6], [10.6, 4.1, 0, 5], [9.6, 4.1, 0, 5], [8.4, 3.8, 0, 4], [7.4, 3.5, 0, 3], [5.4, 3.3, 1, 3], [4.4, 3, 1, 2], [3.6, 2.8, 1, 2], [3.1, 2.5, 1, 2], [2.6, 2.2, 1, 1]];
   function ring(cnt, Wd, Ht, pw, ph, pad) {
-    var rx = (Wd - pw) / 2 - pad, ry = (Ht - ph) / 2 - pad, out = [], i;
-    for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * Math.sin(a), y = Ht / 2 - ry * Math.cos(a); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }
+    var ov = Math.min(ph * .2, 12), rx = (Wd - pw) / 2 - pad, ry = (Ht - ph - ov) / 2 - pad, out = [], i;   // ov: the card count hangs under a plate: the bottom plate keeps it on the felt
+    var sq = function (v) { return (v < 0 ? -1 : 1) * Math.pow(Math.abs(v), .3); };   // a squarer ring: the plates stand nearer the corners, the middle stays free for big piles
+    for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * sq(Math.sin(a)), y = (Ht - ov) / 2 - ry * sq(Math.cos(a)); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }
     return out;
   }
   function hits(a, b, gp) { return a.x < b.x + b.w + gp && b.x < a.x + a.w + gp && a.y < b.y + b.h + gp && b.y < a.y + a.h + gp; }

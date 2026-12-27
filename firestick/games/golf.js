@@ -630,7 +630,7 @@
         if (thinking === s) return (away ? "Away, thinking" : "Thinking") + "...".slice(0, dots % 4);
         if (DB.hold && DB.hold.s === s) return DB.hold.from === "discard" ? "Holds the " + sn(DB.hold.card) : "Holds a card";
         if (away) return "Away: computer plays";
-        return "Plays next";
+        return "Plays now";
       }
       if (away) return "Away";
       return s === G.dealer ? "Dealer" : "";   // the dealer's token also wears a gold ring

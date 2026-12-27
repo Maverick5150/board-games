@@ -72,11 +72,11 @@
       /* the hand: a row of cards, sorted by suit and rank, sideways scroll when it is long */
       ".c8ph-hand{display:flex;align-items:flex-end;gap:.25rem;overflow-x:auto;overflow-y:hidden;height:calc(var(--cw,3.3rem) * 1.42 + 1.1rem);padding:.7rem .2rem .1rem;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}",
       ".c8ph-hand.is-few{justify-content:center}",
-      ".c8ph-hand.is-ov{gap:0}.c8ph-hand.is-ov > .c8ph-c + .c8ph-c{margin-left:var(--ov)}.c8ph-hand.is-ov > .c8ph-c.is-sel{z-index:2}.c8ph-hand.is-ov > .c8ph-c.is-dim{opacity:1;filter:brightness(.5) saturate(.6)}",
+      ".c8ph-hand.is-ov{gap:0}.c8ph-hand.is-ov > .c8ph-c + .c8ph-c{margin-left:var(--ov)}.c8ph-hand.is-ov > .c8ph-c.is-sel{z-index:2}.c8ph-hand.is-ov > .c8ph-c.is-dim{opacity:1;filter:brightness(.72) saturate(.5)}",
       ".c8ph-c{position:relative;flex:none;display:block;width:var(--cw);height:calc(var(--cw) * 1.42);padding:0;margin:0;border:0;border-radius:calc(var(--cw) * .115);background:transparent;color:inherit;font:inherit;cursor:pointer;scroll-snap-align:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s ease-out}",
       ".c8ph-c .c8f{box-shadow:inset 0 0 0 calc(var(--cw) * .035) var(--paper-50,#fbf6ea),inset 0 0 0 calc(var(--cw) * .035 + 1px) rgba(107,81,36,.4),0 2px 5px #0009}",
       ".c8ph-c:disabled{cursor:default}",
-      ".c8ph-c.is-dim{opacity:.42;filter:saturate(.6)}",
+      ".c8ph-c.is-dim{opacity:.72;filter:saturate(.5)}",   /* set back, its figures still dark on a light card (42% was dark on dark) */
       ".c8ph-c.is-ok::after{content:'';position:absolute;left:18%;right:18%;bottom:-.3rem;height:.2rem;border-radius:.1rem;background:#f0d48a}",
       ".c8ph-c.is-sel{transform:translateY(-.6rem)}",
       ".c8ph-c.is-sel .c8f{box-shadow:0 0 0 3px #f0d48a,0 0 .8rem .1rem rgba(255,230,150,.85),0 3px 8px #000a}",

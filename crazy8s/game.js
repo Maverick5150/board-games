@@ -499,7 +499,7 @@ function subText(s){
     if(thinking===s) return "Thinking"+".....".slice(0,dots%4);
     if(G.ph==="name") return "Names the suit";
     if(DB.pend>0) return "Draw "+DB.pend+" or a Two";
-    return isHuman(s)&&youish(s)?"Your turn":"Plays next";
+    return isHuman(s)&&youish(s)?"Your turn":"Plays now";
   }
   return s===G.dealer&&G.turns===0?"Dealer":"";
 }
@@ -514,7 +514,7 @@ function paintFan(s){
 /* the whole name on a seat plate (never "Sa..."): fewer backs in its fan until the name and the line under it fit (the badge still counts the cards) */
 function fitSeat(s){
   var el=seatEls[s], fan=el&&el.querySelector(".cz-fan"); if(!fan) return;
-  var over=function(){ return [].some.call(el.querySelectorAll(".cz-name,.cz-sub"),function(t){ return t.textContent&&t.scrollWidth>t.clientWidth+1; }); };
+  var over=function(){ return [].some.call(el.querySelectorAll(".cz-name,.cz-sub"),function(t){ return t.textContent&&t.scrollWidth>t.clientWidth; }); };   // (even one pixel over shows the dots)
   while(fan._k>1&&over()){ el._kfit=fan._k-1; fan._c=-1; paintFan(s); }
 }
 function bumpCount(s){ var el=seatEls[s]&&seatEls[s].querySelector(".cz-n"); if(!el||calm()||!el.animate) return; try{ el.animate([{transform:"scale(1)"},{transform:"scale(1.35)",offset:.4},{transform:"scale(1)"}],{duration:sp(300),easing:"ease-out"}); }catch(e){} }
@@ -593,7 +593,7 @@ function repaintTable(){
   if(!layoutTable()) return;
   buildStock(); renderPile();
   if(!busy&&!dealing&&!fpShow){ DB=PB.publicOf(G); DT=G.tot.slice(); }
-  G.players.forEach(function(p,s){ paintFan(s); }); paintStock();
+  G.players.forEach(function(p,s){ paintFan(s); fitSeat(s); }); paintStock();   // the layout gave every fan its full size back: the names are fitted again
 }
 
 /* ---------- banners and effects (never a toast over the table) ---------- */
@@ -906,7 +906,7 @@ function paintTray(){
     if(T.armed&&T.armed!==sec.k) clearArm();
     var armed=T.armed===sec.k;
     sb.hidden=false; sb.setAttribute("data-k",sec.k); sb.classList.toggle("is-armed",armed);
-    var sh=esc(armed?(sec.k==="pass"?"Pass: tap again":"Draw: tap again"):sec.l)+"<small>"+(armed?"to confirm":"tap twice")+"</small>"; if(sb._h!==sh){ sb._h=sh; sb.innerHTML=sh; }
+    var tap=onTV()?"press OK":"tap", sh=esc(armed?(sec.k==="pass"?"Pass: "+tap+" again":"Draw: "+tap+" again"):sec.l)+"<small>"+(armed?"to confirm":tap+" twice")+"</small>"; if(sb._h!==sh){ sb._h=sh; sb.innerHTML=sh; }   // the TV's words: OK on the remote
   } else { sb.hidden=true; clearArm(); }
   sizeHand(); keepVisible();
   var hint=$("hintOk"); if(hint) hint.textContent=T.sel>=0?(pickMode&&T.sx<0?"Pick a suit":"Play it"):(inf.my?(go.k==="draw"?"Draw":go.k==="pass"?"Pass":"Lift a card"):"Select");
@@ -1111,7 +1111,7 @@ async function intro(my){
   await sleep(30);
   if(!alive(my)) return;
   dealing=true; fpShow=false; skipDeal=false; measureBar(); layoutTable(); clearPile();
-  DB=PB.emptyPub(G); G.players.forEach(function(p,s){ paintFan(s); }); sync(); layoutTable(); buildStock(); G.players.forEach(function(p,s){ paintFan(s); }); calibrate();
+  DB=PB.emptyPub(G); G.players.forEach(function(p,s){ paintFan(s); }); sync(); layoutTable(); buildStock(); G.players.forEach(function(p,s){ paintFan(s); fitSeat(s); }); calibrate();
   var B=BG(), f=E.firstPlayer(G);
   if(f.mode==="card"&&B&&B.firstPlayer&&luxe()){ fpShow=true; renderSeats(); setStatus(); try{ await firstShow(f); }catch(e){} fpShow=false; if(!alive(my)) return; }
   await roundStart(PB.inferStart(G),my);

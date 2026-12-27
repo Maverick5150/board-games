@@ -529,7 +529,7 @@ function subText(s){
   if(G.over) return G.winners.indexOf(s)>=0?"Winner":"";
   var need=E.need(G)[0];
   if(need===s){
-    if(G.phase==="play") return (G.chal&&G.chal.s!==s)?"Answer · "+G.chal.left+" left":"Plays next";
+    if(G.phase==="play") return (G.chal&&G.chal.s!==s)?G.chal.left+(G.chal.left===1?" chance":" chances"):"Plays now";   // short: one line on the plate beside its stack
     return G.phase==="collect"?"Collects the pile":"Take over?";
   }
   if(G.chal&&G.chal.s===s) return "Challenger";

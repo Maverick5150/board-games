@@ -123,6 +123,8 @@
   .cz-meta, .cz-log, .cz-hints{display:none}
   .cz-rail{grid-area:rail; display:flex; gap:.35rem; margin:0; padding:.1rem 0; list-style:none; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; min-height:0}
   .cz-rail::-webkit-scrollbar{display:none}
+  /* an upright phone: up to four players in two rows instead of the last one scrolling off the edge ("Cher..." was cut by the screen) */
+  @media (orientation: portrait) and (max-width: 36em){ html:not([data-tv]) .cz-rail:not(:has(> li:nth-child(6))){flex-wrap:wrap; overflow:visible} }
   .cz-rail li{position:relative; flex:1 0 auto; display:flex; align-items:center; gap:.4rem; min-width:0; height:2.3rem; padding:0 .55rem 0 .3rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); overflow:hidden}
   .cz-rail li.is-turn{box-shadow:inset 0 0 0 2px var(--seat)}
   .cz-rk{font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui); font-variant-numeric:lining-nums; color:var(--gold-100); min-width:.9rem; text-align:center; font-variant-numeric:tabular-nums}
@@ -251,11 +253,11 @@
   .cz-hand{display:flex;align-items:flex-end;gap:.25rem;overflow-x:auto;overflow-y:hidden;height:calc(var(--cw,3.3rem) * 1.42 + 1.1rem);padding:.7rem .2rem .1rem;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .cz-hand.is-few{justify-content:center}
   .cz-hand.is-ov{gap:0} .cz-hand.is-ov > .cz-c + .cz-c{margin-left:var(--ov)} .cz-hand.is-ov > .cz-c.is-sel{z-index:2}   /* a long hand overlaps (sizeHand): the corners stay in sight */
-  .cz-hand.is-ov > .cz-c.is-dim{opacity:1;filter:brightness(.5) saturate(.6)}   /* (a see-through card would show the one under it) */
+  .cz-hand.is-ov > .cz-c.is-dim{opacity:1;filter:brightness(.72) saturate(.5)}   /* (a see-through card would show the one under it) */
   .cz-c{position:relative;flex:none;display:block;width:var(--cw);height:calc(var(--cw) * 1.42);padding:0;margin:0;border:0;border-radius:calc(var(--cw) * .115);background:transparent;color:inherit;font:inherit;cursor:pointer;scroll-snap-align:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s ease-out}
   .cz-c .c8f{box-shadow:inset 0 0 0 calc(var(--cw) * .035) var(--paper-50,#fbf6ea),inset 0 0 0 calc(var(--cw) * .035 + 1px) rgba(107,81,36,.4),0 2px 5px #0009}
   .cz-c:disabled{cursor:default}
-  .cz-c.is-dim{opacity:.42;filter:saturate(.6)}
+  .cz-c.is-dim{opacity:.72;filter:saturate(.5)}   /* a card that cannot be played now: set back, its figures still dark on a light card (it was 42%: dark on dark) */
   .cz-c.is-ok::after{content:'';position:absolute;left:18%;right:18%;bottom:-.3rem;height:.2rem;border-radius:.1rem;background:#f0d48a}
   .cz-c.is-sel{transform:translateY(-.6rem)}
   .cz-c.is-sel .c8f{box-shadow:0 0 0 3px #f0d48a,0 0 .8rem .1rem rgba(255,230,150,.85),0 3px 8px #000a}

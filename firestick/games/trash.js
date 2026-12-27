@@ -615,7 +615,7 @@
         if (thinking === s) return (away ? "Away, thinking" : "Thinking") + "...".slice(0, dots % 4);
         if (DB.hold && DB.hold.s === s) return "Holds the " + sn(DB.hold.card);
         if (away) return "Away: computer plays";
-        return DB.out >= 0 ? "Last turn" : "Plays next";
+        return DB.out >= 0 ? "Last turn" : "Plays now";
       }
       if (away) return "Away";
       return "";
