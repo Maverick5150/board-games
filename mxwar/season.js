@@ -195,6 +195,7 @@ function startRound(G){
   if(q0&&!F.direct){ var qp={}; q0.rows.forEach(function(r){ qp[r.id]=r.place; }); entry.sort(function(a,b){ return qp[a]-qp[b]; }); }
   var team={}; entry.forEach(function(id){ team[id]=G.riders[id].bike||"Privateer"; });
   G.round=Round.newRound(F,G.ri,entry,G.o,team,{series:G.series,year:G.year,cal:cal});
+  G.round.rl=1;   /* (audit: a round made now rides its REAL lap times, beat.js paceOf; a round saved before has no rl and keeps its quicker laps) */
   log(G,"Round "+(G.ri+1)+": "+(cal.city||cal.venue)+(cal.title?"":" (no points)")+".","round");
   return G.round;
 }
@@ -267,6 +268,8 @@ function attachTiming(G,season){
   return n;
 }
 /* the lap time of the round on now (seconds; mxlaps): the race's, the round's, else the track's */
+/* audit: does the round under way (or the next one, a new round) ride real lap times? a round saved before has no rl */
+function rlOf(G){ return G&&G.round&&!G.round.done?(G.round.rl?1:0):1; }
 function lapOf(G){ if(G.race&&G.race.lapS>0) return G.race.lapS; var cr=G.round&&!G.round.done?Round.current(G.round):null; if(cr&&cr.lap>0) return cr.lap; if(G.round&&G.round.lapS>0) return G.round.lapS; var c=G.cal[Math.min(G.ri,G.cal.length-1)]; return Round.lapTime(G.series,G.year,c); }
 /* an old save (before real lengths): the options' length mapped (short -> half, standard / long -> real), the round gets its lap time and
    its races still to run their real lengths; a race under way keeps its laps run and ends at its real length (never before the lap on now).
@@ -341,7 +344,7 @@ function startRace(G){
    (0 = none) and the night's researched best lap (0 = none) */
 function timeInfo(G,RG,r){
   var R=null; try{ R=Round.realRace(G.cal[G.ri],RG.F,r.kind,r.i); }catch(e){ R=null; }
-  var info={series:G.series,year:G.year,kind:r.kind,L:r.len,p:r.lap>0?r.lap:(RG.lapS||lapOf(G)),fl:r.fl>0?r.fl:0,b:R&&R.b>0?R.b:0,beat:true,fmt:raceFmt(G,RG,r,R),keepLen:!!(G.o.len&&+G.o.len[r.kind]>=1)};   /* (keepLen: a lap count the player or a test chose is never scaled to the quicker laps, beat.js PACE_SX) */
+  var info={series:G.series,year:G.year,kind:r.kind,L:r.len,p:r.lap>0?r.lap:(RG.lapS||lapOf(G)),fl:r.fl>0?r.fl:0,b:R&&R.b>0?R.b:0,beat:true,rl:RG.rl?1:0,pace:RG.rl?1:0,fmt:raceFmt(G,RG,r,R),keepLen:!!(G.o.len&&+G.o.len[r.kind]>=1)};   /* (keepLen: a lap count the player or a test chose is never scaled to the quicker laps, beat.js PACE_SX) */
   try{ firstLap(G,info); }catch(e){}   /* (fix19: the first lap on this round's course; nothing when the course scripts are not loaded) */
   if(info.hz&&RG.races&&RG.races.length){ var b0=0, tot=0, me=0; RG.races.forEach(function(x){ var l=Math.max(0,+x.len||0); tot+=l; if(x===r){ me=l; b0=tot-l; } }); if(tot>0) info.wr=[Math.round(b0/tot*1000)/1000,Math.round((b0+me)/tot*1000)/1000]; }   /* (brief 98: how worn the track is when this race starts and ends: the share of the round's laps, as the 3D dirt counts it (race3d.js nightOf): the ruts get deeper) */
   return info;
@@ -358,8 +361,8 @@ function timeInfo(G,RG,r){
 var FL_BAND=0.05;   /* lap 1 after turn 1 may ride this much quicker / slower than lap 2 and still keep the researched first lap */
 function firstLap(G,info){
   var Ly=MX.Layouts, B=MX.Beat; if(!Ly||!Ly.startInfo||!B||!B.paceOf||!(info.p>0)||!G.cal||!G.cal.length) return;
-  var c=G.cal[Math.min(G.ri,G.cal.length-1)], pace=B.paceOf(G.series), p=info.p*pace;   /* (the fast hands' pace: the model's lap is p x pace, the lap the 3D view fits its course to) */
-  var si=Ly.startInfo(G.series,G.year,c.n||(G.ri+1),c,p); if(!si) return;
+  var c=G.cal[Math.min(G.ri,G.cal.length-1)], pace=B.paceOf(G.series,info.rl), p=info.p*pace;   /* (the fast hands' pace: the model's lap is p x pace, the lap the 3D view fits its course to) */
+  var si=Ly.startInfo(G.series,G.year,c.n||(G.ri+1),c,p,info.rl); if(!si) return;
   var rate2=si.Tlap/p, flG=si.T1/rate2, tau=si.th/si.T1;   /* flG: lap 1's road at the later laps' pace (model seconds); tau: the standing start's share of it */
   var lo=flG*(tau+(1-tau)/(1+FL_BAND)), hi=flG*(tau+(1-tau)/(1-FL_BAND));   /* the first laps whose ride after turn 1 is within the band of lap 2 */
   var fl=info.fl>0?info.fl*pace:flG; fl=Math.max(lo,Math.min(hi,fl));
@@ -727,7 +730,7 @@ function check(G){
   return err;
 }
 
-MX.Season={timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
+MX.Season={timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,rlOf:rlOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
   standings:standings,rename:rename,nextSeason:nextSeason,addHumans:addHumans,nextChoices:nextChoices,nextWords:nextWords,careerLine:careerLine,carryWords:carryWords,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Season;
 })(typeof window!=="undefined"?window:globalThis);

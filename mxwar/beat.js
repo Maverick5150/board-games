@@ -48,7 +48,7 @@ var HAND_MS=1250, START_MS=10000, LOCK_MS=4000, PACE=0.85;   /* (HAND_MS 1250: a
    0.85 -> 24 at 0.72, the same 16 minutes). A race made before (no tm.pace in its state, or tm.p0 / tm.pace saved by v39 = 0.85) keeps its own numbers: all of it is read from G.tm. info.pace (tests) sets one pace for
    every class; info.keepLen (a lap count the player or a test chose) is never scaled. */
 var PACE_SX=0.72, PACE_MX=0.80;
-function paceOf(ser){ return ser==="mx"?PACE_MX:PACE_SX; }
+function paceOf(ser,rl){ return rl?1:ser==="mx"?PACE_MX:PACE_SX; }   /* (audit: rl = a race made with real lap times, tm.rl: the researched lap is the lap) */
 function dOf(tm){ return tm&&tm.D>0?tm.D:D; }                      /* a hand's window (ms) */
 function w1Of(tm){ return tm&&tm.w1>0?tm.w1:dOf(tm); }             /* the first window (the gate's hand) */
 function lkOf(tm){ return tm&&tm.lk>0?tm.lk:1000; }               /* ms before its window that a hand's cards turn */
@@ -183,7 +183,7 @@ function init(G,info){
   var p=+info.p||55;
   if(+info.b>0&&info.b<p) P.a=Math.max(0.03,Math.min(0.09,(1-info.b/p)*1.12));
   var fl=+info.fl>0?+info.fl:p, bb=+info.b>0?+info.b:0;
-  var hand=+info.hand>0?+info.hand:HAND_MS, fast=hand<D, pace=fast?(+info.pace>0?+info.pace:paceOf(ser)):1;
+  var hand=+info.hand>0?+info.hand:HAND_MS, fast=hand<D, pace=fast?(+info.pace>0?+info.pace:paceOf(ser,info.rl)):1;
   var p0=p;
   if(fast){   /* the fast hands: every per-hand constant that was a share of a 10 s beat becomes the same share of this hand (a rate per second stays the same) */
     var kD=hand/D;
@@ -207,7 +207,7 @@ function init(G,info){
   G.tm={ v:4, D:hand, ser:ser, yr:info.year|0, kind:kind, cls:cls, E:r3(E), L:L0, Lr:L0, fmt:fmt, Lf:null, p:p, fl:fl, b:bb, t1:(+info.t1>0.015&&+info.t1<0.62?+info.t1:P.T1), P:P,
     k:0, flag:null, done:false, win:-1, hs:-1, lead:-1, best:null, bt:{}, lapped:{}, start:null, yz:[], ev:[], white:null, two:null,
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
-  if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
+  if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(info.rl&&pace===1) G.tm.rl=1; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
   if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
   if(G.tm.P.few&&info.rv) G.tm.rv=info.rv;   /* (brief 95 B: the rivals on this gate, [[seat, seat, heat 0..1] ...]; a race made without the rivalries, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rc&&MX.Craft&&G.o.craft!=="off") MX.Craft.init(G,info.rc);   /* (number 39: racecraft and the form of the day, racecraft.js: tm.rc; a race made without it, or saved before, has no key and rides as it did) */

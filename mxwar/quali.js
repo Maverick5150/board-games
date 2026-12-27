@@ -132,9 +132,9 @@ function build(G,entry,F){
   var q0=entry.slice().sort(function(a,b){ return (rt[b]-rt[a])||(ix(a)-ix(b)); }), sc={}; q0.forEach(function(id,k){ sc[id]=wr*k/Math.max(1,n-1)+(1-wr)*f[id]; });
   var ord=q0.slice().sort(function(a,b){ return (sc[a]-sc[b])||(ix(a)-ix(b)); }), u={}; ord.forEach(function(id,k){ u[id]=k/Math.max(1,n-1); });
   /* the round's lap */
-  var cls=B.classOf(G.series,F.finals.kind), spr=B.FEW.spr[cls], lapS=Rd.nightLap(cal)||Rd.lapTime(G.series,G.year,cal), lp=1e9, base;
+  var rl=!G.round||!!G.round.rl, cls=B.classOf(G.series,F.finals.kind), spr=B.FEW.spr[cls], lapS=Rd.nightLap(cal)||Rd.lapTime(G.series,G.year,cal), lp=1e9, base;
   for(i=0;i<F.finals.races;i++) lp=Math.min(lp,Rd.raceInfo(F,F.finals.kind,i,G.o,lapS,G.year,cal).lap);   /* (two motos of one day can have different researched laps: the quicker one) */
-  base=lp*B.paceOf(G.series)*(K.pole[G.series]||K.pole.sx)*1000;
+  base=lp*B.paceOf(G.series,rl)*(K.pole[G.series]||K.pole.sx)*1000;
   var old=G.year<2007, ses=old?["Practice 1","Practice 2"]:["Qualifying 1","Qualifying 2"], sh=(2*hu(sd,ri,3,402)-1)*K.shift, used={};
   function lap(x,luck,s){ var t=Math.round(base*(1+x+luck+(s===1?Math.max(0,sh):Math.max(0,-sh)))); while(used[t]) t++; used[t]=1; return t; }   /* (every time its own thousandth) */
   function row(id,x,h){   /* two sessions; one of them can be lost to a crash */
