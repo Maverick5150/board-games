@@ -48,7 +48,7 @@ export function refine(P,ctx){
   const O=[]; for(let i=0;i<n;i++) if(!drop[i]) O.push(P[i]); return O; }
 
 /* ---------------- the mesh ---------------- */
-const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; uniform float uNear; uniform vec2 uFd; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vS; varying float vD;
+const FS=`uniform sampler2D map; uniform vec3 uGain; uniform vec3 uSh; uniform vec3 uSn; uniform vec3 uK; uniform float uMs; varying vec2 vUv; varying vec3 vT; varying float vCut; varying float vL; varying vec2 vQ; varying vec4 vFl; varying vec3 vS;
 #include <common>
 #include <fog_pars_fragment>
 void main(){
@@ -60,7 +60,7 @@ void main(){
     #include <colorspace_fragment>
     #include <fog_fragment>
     return; }
-  if(uNear>0.5&&smoothstep(uFd.x,uFd.y,vD)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard;   /* (nearer than 15 m the fine sheet draws him; up to 19 m the two sheets share the dither) */
+
   vec4 t=texture2D(map,vUv); float a=t.a;
   float fl=vFl.z*(1.0-smoothstep(0.35,1.0,length((vQ-vFl.xy)*vec2(1.1,2.2)/vFl.w)));
   if(uMs>0.5){ a=clamp((a-vCut)/max(fwidth(a),0.002)+0.5,0.0,1.0); if(a<0.03&&fl<0.02) discard; } else { if(a<vCut&&fl<0.05) discard; a=1.0; }
@@ -77,7 +77,7 @@ attribute vec4 aP; attribute vec4 aD; attribute float aV; attribute vec2 aN; var
 #include <common>
 #include <fog_pars_vertex>
 void main(){
-  vS=vec3(0.0); vD=0.0;
+  vS=vec3(0.0);
   if(position.z>0.5){ /* the shadow: a flat card on the ground, long away from the sun, as wide as the shoulders */
     vec2 dir=-normalize(uSd+vec2(0.0001,0.0)); float dd=length(cameraPosition.xz-aP.xz), kk=aV*aD.z*step(1.7,dd), sl=0.95+0.5*fract(aD.y*3.1), sw=0.36+0.10*fract(aD.y*5.3);
     vec3 pg=aP.xyz+vec3(dir.x*(0.30+position.y*sl*0.5)-dir.y*position.x*sw, 0.05, dir.y*(0.30+position.y*sl*0.5)+dir.x*position.x*sw);
@@ -86,7 +86,7 @@ void main(){
     vec4 mvPosition=mvg;
     #include <fog_vertex>
     return; }
-  vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d; vD=d;
+  vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d;
   float id=aD.x, r=fract(aD.y), r1=fract(r*7.31), r2=fract(r*5.37+0.17), r3=fract(r*13.7+0.41), r4=fract(r*29.3+0.07), r5=fract(r*3.9+0.6);
   vec2 lk=vec2(cos(aP.w),sin(aP.w));
   /* the noise here (the leader, whoever is in the air, a crash, the flag): how strong, and where it is */
