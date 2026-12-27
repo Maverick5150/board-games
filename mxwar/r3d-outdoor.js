@@ -21,6 +21,7 @@ import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,canvas,rngf,getAniso} from "./r3d-u
 import {WIND,GLSL_WIND,windKnock} from "./r3d-props.js";   /* brief 93: the wind, the gusts of the pack, the knocks */
 import {exitPlan,laneParts} from "./r3d-exitgate.js";   /* number 13: the lane the riders leave by */
 import {soilTiles} from "./r3d-track.js";   /* number 30 D: the same loose dirt beside the track as on its edge */
+import {skyShade} from "./r3d-sky.js";   /* number 30 E: the day sky (clouds, sun light, a hazy foot) */
 import {pitches,campSteps,campers} from "./r3d-camp.js";   /* brief 118: the campground the lens flies over before the race */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
@@ -209,12 +210,12 @@ function drawPitches(S,L,lane,yr){ const a=(S.tall||[]).length, rnd=rngf(911); f
 function crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,lane){
   const lo=!!q.lo, P=[], den=V.p, cap=q.lite?1800:lo?5600:q.rank>=2?8600:6400, step=(lo?0.86:0.66)/(0.72+0.42*den), NP=16, sit=[], stand=[]; const At=MXG.CrowdAtlas, pl=At&&At.people||[];
   for(let p=0;p<NP;p++) (pl[p]&&(pl[p].sit||/sit|chair|cooler/i.test(String(pl[p].kind||"")))?sit:stand).push(p); const any=stand.length?stand:[0];
-  const EX=C.exit, put=(x,z,look,hillside)=>{ if(wet(x,z)>0.25||EX&&(EX.near(x,z)<3.3||EX.yard(x,z))) return; const y=L.hf(x,z)-0.02, S=hillside&&sit.length&&rnd()<0.34?sit:any; P.push([x,y,z,look+(rnd()-0.5)*0.9,S[(rnd()*S.length)|0],rnd(),0.94+rnd()*0.12,0.84+rnd()*0.3]); };
+  const EX=C.exit, put=(x,z,look,hillside)=>{ if(wet(x,z)>0.25||EX&&(EX.near(x,z)<3.3||EX.yard(x,z))) return; const y=L.hf(x,z)-0.02, S=hillside&&sit.length&&rnd()<0.34?sit:any; P.push([x,y,z,look+(rnd()-0.5)*0.9,S[(rnd()*S.length)|0],rnd(),0.90+rnd()*0.17,0.72+rnd()*0.44]); };
   const Co=CO(), o={};
   for(let sd=0;sd<2;sd++){ const sg=sd?1:-1, R=E.side[sd];
     for(let s=0;s<C.L;s+=step){ const fi=s/E.st, i=Math.floor(fi)%E.n, u=fi-Math.floor(fi), a=R[i], b=R[(i+1)%E.n]; if(!a.ok||!b.ok) continue; const hot=E.hot[i], cl=vnoise(s/8.5+sd*61,3.7), f=Co.frame(C,s,o), ext=a.e+(b.e-a.e)*u;
       const p=clamp((0.26+0.92*hot)*(0.45+1.05*cl)*(0.6+0.5*den),0,0.97), rows=hot>0.85?3:hot>0.6?2:1, back=Math.atan2(-Math.cos(f.th)*sg,Math.sin(f.th)*sg);   /* (toward the dirt: minus the side's own direction) */
-      for(let r=0;r<rows;r++){ if(rnd()>p*(r===0?1:r===1?0.82:0.6)) continue; const lat=sg*(f.hw+ext+0.8+r*0.78+rnd()*0.4), ds=(rnd()-0.5)*step, x=f.x-Math.sin(f.th)*lat+Math.cos(f.th)*ds, z=f.z+Math.cos(f.th)*lat+Math.sin(f.th)*ds;
+      for(let r=0;r<rows;r++){ if(rnd()>p*(r===0?1:r===1?0.82:0.6)) continue; const lat=sg*(f.hw+ext+0.8+r*0.78+rnd()*rnd()*1.5), ds=(rnd()-0.5)*step*1.25, x=f.x-Math.sin(f.th)*lat+Math.cos(f.th)*ds, z=f.z+Math.cos(f.th)*lat+Math.sin(f.th)*ds;
         if(G.d(x,z,9,s)<2.6||G.d(x,z,5)<1.9) continue; put(x,z,back-sg*0.35); }   /* (a little up the track, where the riders come from) */
       /* groups on the bank behind: where the land lets them see */
       if(!(SI&&SI.crowd.length)&&rnd()<(V.f==="flat"||V.f==="basin"?0.16:0.34)*den*(0.35+0.65*hot)){ const lat0=ext+5+rnd()*rnd()*(V.f==="mount"?52:38), lat=sg*(f.hw+lat0), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(L.inn(x,z)&&rnd()<0.6) continue; const up=L.hf(x,z)-f.y; if(vnoise(x/11,z/11)<0.42||up<-3||(V.f==="flat"&&lat0>16)) continue;
@@ -319,10 +320,16 @@ function landMesh(L,V,look,gm,mask,q,SI){
   /* (number 30 D: the greens of a real field on television: olive, not emerald: the venue's hue pulled toward it, a third darker; straw where it is dry or trodden) */
   const oliv=(c,s)=>{ const q3=sat(c,s); return [q3[0]*1.10,q3[1]*0.92,q3[2]*0.90]; }, k=V.y?0.80:0.72, straw=V.y?sat(mixc(lin("#a89562"),lin(V.g[0]),0.35),0.82):lin("#87824c"), c1=mul(V.y?sat(mixc(lin(V.g[1]),lin("#7d7a48"),0.3),0.85):oliv(lin(V.g[0]),0.60),k), c2=mul(V.y?sat(lin(V.g[0]),0.85):oliv(mixc(lin(V.g[0]),lin(V.g[1]),lum(lin(V.g[1]))>lum(lin(V.g[0]))*1.6?0.22:0.8),0.80),k*0.86), c3=V.y?mul(straw,0.82):V.w>0.85?mixc(mul(straw,0.60),c1,0.5):mul(straw,0.66), bare=mul(look.worn,0.84), soil=look.edge, wd=V.w>0.6&&V.t.some(s=>/pine|loblolly|fir/.test(s[0])), lit=mul(V.t.some(s=>s[0]==="douglas-fir")?lin("#454c30"):wd?lin("#5f4f38"):lin("#4a4a30"),0.8);   /* (ferns and moss under firs, needles under pines) */
   const mow=(hashS(L.key)%180)*PI/180, m=new THREE.MeshLambertMaterial({map:detailTex(!!q.lo),vertexColors:true}); m.userData.keepMaps=true; const U={uGm:{value:gm.tex},uGr:{value:gm.rect},uGf:{value:gm.fine},uFr:{value:gm.frect},uC1:{value:v3of(c1)},uC2:{value:v3of(c2)},uC3:{value:v3of(c3)},uBare:{value:v3of(bare)},uSoil:{value:v3of(soil)},uLit:{value:v3of(lit)},uShd:{value:new THREE.Vector3(0.16,0.19,0.265)},uMow:{value:new THREE.Vector3(Math.cos(mow)*0.95,Math.sin(mow)*0.95,V.y||V.w>0.9?0:0.055)}}; m.userData.mx=U;
+  /* (number 30 E: the far land was smooth: bushes, clumps and the gullies of the hillsides, drawn in the shader beyond twelve metres: the venue's own bushes (venues.js u) set how many and what colour) */
+  { const BC={"chaparral":[0.085,0.100,0.050],"sage":[0.150,0.165,0.110],"willow-shrub":[0.075,0.130,0.050],"palmetto":[0.050,0.105,0.045],"dry-grass":[0.300,0.250,0.120]}; let dn=0, cc=[0,0,0]; for(const u of (V.u||[])){ const k=BC[u[0]]||BC["chaparral"], w2=Math.min(1,u[1]); dn+=w2; cc=[cc[0]+k[0]*w2,cc[1]+k[1]*w2,cc[2]+k[2]*w2]; } if(dn>0) cc=cc.map(x=>x/dn); else cc=[0.08,0.10,0.05];
+    const hillK=(V.f==="mount"||V.f==="slope"||V.f==="basin")?1:V.f==="roll"||V.f==="valley"?0.55:0.25; Object.assign(U,{uScr:{value:new THREE.Vector4(Math.min(0.62,0.14+0.34*dn+0.12*V.w),0,0,hillK)},uScrC:{value:v3of(cc)},uSun2:{value:new THREE.Vector2(gm.sun[0],gm.sun[1])}}); }
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec2 vGx;").replace("#include <begin_vertex>","#include <begin_vertex>\nvGx=position.xz;");
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec2 vGx; varying vec3 vSl;").replace("#include <begin_vertex>","#include <begin_vertex>\nvGx=position.xz; vSl=normal;");
     /* four reads a pixel, as before: the two sheets, the tile near and far */
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vGx; uniform sampler2D uGm; uniform sampler2D uGf; uniform vec4 uGr; uniform vec4 uFr; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uBare; uniform vec3 uSoil; uniform vec3 uLit; uniform vec3 uShd; uniform vec3 uMow;")
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
+varying vec2 vGx; uniform sampler2D uGm; uniform sampler2D uGf; uniform vec4 uGr; uniform vec4 uFr; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uBare; uniform vec3 uSoil; uniform vec3 uLit; uniform vec3 uShd; uniform vec3 uMow; varying vec3 vSl; uniform vec4 uScr; uniform vec3 uScrC; uniform vec2 uSun2;
+vec4 mxh4(vec2 p){ vec4 q=fract(vec4(p.xyxy)*vec4(0.1031,0.1030,0.0973,0.1099)); q+=dot(q,q.wzxy+33.33); return fract((q.xxyz+q.yzzw)*q.zywx); }
+float mxvn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mxh4(i).x,mxh4(i+vec2(1.0,0.0)).x,f.x),mix(mxh4(i+vec2(0.0,1.0)).x,mxh4(i+vec2(1.0,1.0)).x,f.x),f.y); }`)
       .replace("#include <map_fragment>",`{ vec2 fu=(vGx-uFr.xy)*uFr.zw, fe=min(fu,1.0-fu); vec4 gm=texture2D(uGm,(vGx-uGr.xy)*uGr.zw), d1=texture2D(map,vGx*0.4166667,-0.35), d2=texture2D(map,vec2(0.82*vGx.x-0.57*vGx.y,0.57*vGx.x+0.82*vGx.y)*0.0613+vec2(0.31,0.17),-0.9); vec2 fn=texture2D(uGf,fu).rg;
   float ins=smoothstep(0.004,0.03,min(fe.x,fe.y)), fr=smoothstep(60.0,260.0,length(vViewPosition)), li=mix(gm.b,fn.r,ins), wr=mix(gm.r,fn.g,ins), n2=d2.g-0.5, n1=d1.g-0.5;
   float dry=smoothstep(0.10,1.05,gm.g+n2*0.60+n1*0.45+(d1.r-0.5)*0.35), br=smoothstep(0.42-0.12*fr,0.60+0.12*fr,wr+n2*0.62+n1*0.62-(d1.r-0.5)*0.36);
@@ -336,6 +343,14 @@ function landMesh(L,V,look,gm,mask,q,SI){
   br=max(br,rd);
   vec3 c=mix(gr,uLit*(0.55+0.55*bl)*(1.0+n2*0.6),gm.a*0.85*(1.0-br));
   c=mix(c,so,br);
+  { float dist=length(vViewPosition), open=(1.0-br)*(1.0-gm.a*0.85), near=smoothstep(34.0,70.0,dist)*smoothstep(0.42,0.20,abs(dot(normalize(vViewPosition),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)))), far2=1.0-smoothstep(380.0,1100.0,dist);
+    float slp=clamp((1.0-vSl.y)*3.4-0.18,0.0,1.0);
+    /* the hillsides: rain runs down them: bare, darker streaks along the fall of the land, ragged */
+    if(slp>0.01){ vec2 fl=normalize(vSl.xz+vec2(1e-4)), pr=vec2(-fl.y,fl.x); float u=dot(vGx,fl), v=dot(vGx,pr); float st=mxvn(vec2(v*0.55,u*0.045))*0.65+mxvn(vec2(v*1.7+9.0,u*0.13))*0.35; float gu=smoothstep(0.50,0.80,st)*slp*uScr.w*(0.45+0.55*far2); c=mix(c,mix(uBare,uSoil,0.4)*(0.72+0.5*n1),gu*0.65*open); }
+    /* the bushes and clumps: two sizes, each a lit side and a shadow on the other, each its own size and tone; fewer where the ground is worn, none close under the lens (the grass tufts are its own) */
+    for(int k=0;k<2;k++){ float cs=k==0?2.6:6.3; vec2 cp=vGx/cs, ci=floor(cp), cf=cp-ci; vec4 h=mxh4(ci+float(k)*17.0); if(h.x<uScr.x*(k==0?1.0:0.55)*(0.35+0.65*smoothstep(0.1,0.7,mxvn(vGx*0.021+float(k)*5.0)))){ vec2 ce=0.28+0.44*h.yz; float rr=(0.17+0.20*h.w)*(k==0?1.0:1.25); vec2 dv=(cf-ce)/rr; float dd=length(dv)*(0.72+0.75*mxvn(vGx*2.3+h.xy*9.0)); float bl=1.0-smoothstep(0.78,1.08,dd), sd=1.0-smoothstep(0.9,1.35,length(dv+uSun2*0.55))*0.0;
+        float lit=clamp(0.78-0.30*dot(dv,uSun2)+0.18*(h.w-0.5),0.35,1.25); vec3 bc=uScrC*(0.7+0.8*h.z)*lit*mix(vec3(1.0),vec3(1.12,1.0,0.82),h.w*0.7); float shd=(1.0-smoothstep(0.7,1.3,length(dv+uSun2*0.75)))*0.40*(1.0-bl);
+        float a=near*far2*open; c=mix(c*(1.0-shd*a),bc,bl*a*0.92); } } }
   diffuseColor.rgb*=c*mix(uShd,vec3(1.0),li); }`); };
   m.customProgramCacheKey=()=>"mx-land30"; const me=new THREE.Mesh(g,m); me.name="land"; me.receiveShadow=true; g.addEventListener("dispose",()=>{ gm.tex.dispose(); gm.fine.dispose(); }); return me; }
 
@@ -373,7 +388,7 @@ void main(){ vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d; 
   for(int i=0;i<6;i++) ex=max(ex,uSpot[i].w*(1.0-smoothstep(uSpot[i].z*0.4,uSpot[i].z,distance(uSpot[i].xy,aP.xz))));
   float on=step(fract(aD.y*7.31)*0.86+0.08,ex)*step(-0.35,sin(uT*(2.0+aD.y*2.4)+aD.y*41.0)), flip=(vw>0.5&&vw<3.5)?(sa>0.0?uMir:1.0-uMir):step(0.5,fract(aD.y*3.7));
   float col=mod(aD.x,2.0)*10.0+on*5.0+vw, row=floor(aD.x*0.5+0.01), el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(1.7,d), hop=on*abs(sin(uT*6.6+aD.y*40.0))*0.06;
-  vec3 up=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el)), p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1)+up*(position.y*2.2+hop))*k;
+  vec3 up=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el)), p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1)+up*(position.y*2.2*(0.95+0.10*fract(aD.y*13.1))+hop))*k;
   vL=0.48+0.34*dot(n,uSd)+dot(vec2(n.y,-n.x),uSd)*position.x*2.6+(position.y-0.4)*0.42;
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
   float u=mix(0.5+position.x,0.5-position.x,flip); vUv=vec2((col+0.012+u*0.976)/20.0,(row+1.0-0.004-position.y*0.972)/8.0);
@@ -581,12 +596,12 @@ export function* outdoorSteps(C,look,q,root,ctx){
   /* the people: one instanced card mesh */
   const nP=P.length, pP=new Float32Array(nP*4), pD=new Float32Array(nP*4), pV=new Uint8Array(nP).fill(1); const sL=Math.hypot(sun[0],sun[2]), sX=sun[0]/sL, sZ=sun[2]/sL; P.forEach((p,i)=>{ pP.set([p[0],p[1],p[2],p[3]],i*4); pD.set([p[4],p[5],p[6],p[7]*(0.58+0.42*gm.light(p[0]+sX*2.2,p[2]+sZ*2.2))],i*4); });   /* (who stands under the trees stands in their shade) */
   const vP=new THREE.InstancedBufferAttribute(pV,1), spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const lead=new THREE.Vector4(0,0,70,0), uT={value:0};
-  if(nP){ const pm=cardMesh("people",VS_MAN,photo((CA[tier]&&CA[tier].src)||"art/crowd-"+tier+".webp"),{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.40,0.45,0.56)},uSn:{value:new THREE.Vector3(1.22,1.14,1.0)},uK:{value:new THREE.Vector3(0.74,0,0.4)}}); pm.renderOrder=1; pm.material.uniforms.uGain.value.set(1.12,1.08,1.02); root.add(pm); }
+  if(nP){ const pm=cardMesh("people",VS_MAN,photo((CA[tier]&&CA[tier].src)||"art/crowd-"+tier+".webp"),{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.30,0.35,0.48)},uSn:{value:new THREE.Vector3(1.24,1.12,0.94)},uK:{value:new THREE.Vector3(0.88,0,0.4)}}); pm.renderOrder=1; { const yr0=look.year||2000, E=yr0<1985?[1.10,0.96,0.78]:yr0<2005?[1.02,1.0,1.06]:[0.93,0.96,1.0]; pm.material.uniforms.uGain.value.set(1.02*E[0],0.98*E[1],0.93*E[2]); }   /* (the age's cloth: the seventies rust and brown, the nineties loud, today dark and cool) */   /* (number 30 E: deeper shade, warmer sun, richer cloth, each person his own height and brightness) */ root.add(pm); }
   const CAMP=lane?yield* campSteps({plan:lane,hf:L.hf,q:q,sun:sun,uT:uT}):null; if(CAMP) root.add(CAMP.group);   /* (hidden: only the flight shows it) */
   yield "world:horizon";
   const far=ridges(G,V,mixc(hor,top,0.10),lo); root.add(far); const cl=clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);
   const hex=c=>new THREE.Color().setRGB(clamp(c[0],0,1),clamp(c[1],0,1),clamp(c[2],0,1)).getHex();
-  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); ctx.fog(hex(far.userData.foot),70+190*(1-hz),950+2300*Math.pow(1-hz,1.5));   /* (number 30 D: the distance goes blue) */
+  const t2=sat(top,1.22), mid=mixc(t2,hor,0.10+0.26*hz), hh=mixc(hor,top,0.10); ctx.sky(hex(mul(t2,0.74)),hex(mul(mid,0.92)),hex(hh),true); skyShade(ctx.skyMesh,{sun:sun,cloud:V.c,haze:hz,hor:hh,seed:hashS(L.key)}); ctx.fog(hex(far.userData.foot),70+190*(1-hz),950+2300*Math.pow(1-hz,1.5));   /* (number 30 D: the distance goes blue) */
   ctx.day={sun:sun,sunC:V.y?0xfff0d6:0xfff3e2,key:3.45-hz*0.5,hemi:1.32+hz*0.25,sky:hex(mixc(top,[1,1,1],0.45)),ground:hex(mul(mixc(look.worn,lin(V.g[0]),0.5),1.5))};
   yield "world:out";
 

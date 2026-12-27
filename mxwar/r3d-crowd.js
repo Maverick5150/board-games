@@ -67,6 +67,10 @@ export function crowdState(o){
 
 /* ---------------- 1. one card for every seat ---------------- */
 const pickI=(L,R,a,b)=>{ let s=0; for(let i=a;i<b;i++) s+=L[i][3]; let x=R()*s; for(let i=a;i<b;i++){ x-=L[i][3]; if(x<=0) return i; } return a; };
+/* (number 30 E: what people wore: the shirt colours, by their index in PAL.shirt, weigh differently in each age: the seventies in rust, mustard, brown, tan and denim; the nineties in loud and light colours, white and bright blue; today dark, grey and black with the team colours) */
+const ERA=[[.25,.3,.3,.5,.5,1,1,1.4,.8,1.2,1.4,.6,1.2,3,3,3,3,.5,.2,.2],[.6,.7,.8,1,1.5,2,2,1.5,1,1.5,1.6,1,.8,2,1.5,.6,.5,2,2.5,2.5],[2.2,2,1.4,1.4,.9,.7,.6,1.1,1,1,1,1,1,.5,.5,.5,.5,.5,.5,.5]];
+const eraOf=y=>y<1985?0:y<2005?1:2;
+const pickE=(L,R,a,b,E)=>{ if(!E) return pickI(L,R,a,b); let s=0; for(let i=a;i<b;i++) s+=L[i][3]*E[i]; let x=R()*s; for(let i=a;i<b;i++){ x-=L[i][3]*E[i]; if(x<=0) return i; } return a; };
 /* o: {ring, LV, segs, pr: [d0, y0, d1, y1] (the slope), band, light(band, t, ringFrac, len) -> [base, pool], U, hi} */
 const SIX=6;
 export function seatCards(o){
@@ -82,7 +86,7 @@ export function seatCards(o){
         /* who: never the same as his neighbour or the one in front of him; a child one time in fourteen */
         const fr=front?front[Math.min(front.length-1,line.length)]:-1; let id=0; for(let k=0;k<6;k++){ id=R()<0.07?PPL.kid[(R()*2)|0]:(R()*14)|0; if(id!==prev&&id!==fr) break; } prev=id; line.push(id);
         if(grp>0) grp--; else { col=-1; if(R()<0.07){ grp=1+((R()*4)|0); col=[7,9,5,0,3,2,10,7,13,14][(R()*10)|0]; } }   /* friends who came in the same colour */
-        const sh=col>=0?col:pickI(PAL.shirt,R,0,PAL.shirt.length), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(o.band,t,rf,L.len);
+        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(o.band,t,rf,L.len);
         if(o.skip&&o.skip(x,z)) continue;   /* (number 13: the mouth of the riders' tunnel) */
         const P=PS[Math.min(SIX-1,rf*SIX|0)], D=DS[Math.min(SIX-1,rf*SIX|0)]; P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
     front=line; }
@@ -175,7 +179,7 @@ void main(){
   vec4 acc=vec4(0.0); float ln=max(length(E.xz),0.01), rc=reach(abs(go)/ln), bk=dir<0.0?1.0:0.0, show=vRow.w>0.5?smoothstep(uFar.x+rc,mix(uFar.x,uFar.y,0.6)+rc,D):1.0;   /* (the lower tier: near the lens the people are cards) */
   if(show>0.003){
     /* sq: seen from the side a row's picture is as narrow as the row looks, but people are not: every group of ten seats shows fewer of them, each as wide as he is (they were thin strokes in the corners of the bowl) */
-    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-0.15)+uBlur, i0=floor(2.15/kap-d0);
+    float sq=clamp(ag/(0.85*ln),0.28,1.0), r0=dir>0.0?floor(vf-0.5):ceil(vf-0.5), d0=abs(vf-(r0+0.5)), lod=max(0.0,log2(max(mpp*29.1,1e-4))+0.25*log2(max(sq*ln/ag,1.0))-0.40)+uBlur, i0=floor(2.15/kap-d0);
     /* from below the line of sight clears ten or more rows: it starts at the first row whose HEADS reach it (sitting 1.36 m, on their feet 1.95 m), not at the knees of the nearest five; and never in front of the first row */
     if(i0>5.0) i0=max(5.0,floor(mix(1.36,1.95,smoothstep(0.12,0.55,vEx))/kap-d0)); int m0=int(clamp(min(i0,dir>0.0?r0:rows-1.0-r0),-1.0,48.0)), m1=max(0,m0-5);
     for(int i=m0;i>=m1;i--){ float q=d0+float(i), h=q*kap, r=r0-dir*float(i); if(r<-0.5||r>rows-0.5) continue;

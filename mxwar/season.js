@@ -125,7 +125,7 @@ function newSeason(season,index,opts,humans,seed){
   function need(id){ if(!fm[id]) throw new Error("Unknown format "+id); G.formats[id]=clone(fm[id]); }
   need(season.format);
   season.rounds.forEach(function(r){
-    if(!r.title&&!o.nonTitle) return;
+    if(!r.title&&!o.nonTitle&&r.n!==o.one) return;   /* (one race: the round the person picked stays in the calendar, also a night that paid no points) */
     if(r.format) need(r.format);
     G.cal.push({n:r.n,date:r.date,city:r.city,state:r.state,country:r.country,venue:r.venue,name:r.name,stage:r.stage||null,title:!!r.title,tc:!!r.tc,mult:r.mult||1,motos:r.motos||null,format:r.format||null,winner:r.winner||null,
       entry:(r.entry||[]).map(function(k){ return "r"+k; }),tm:r.tm?clone(r.tm):null});   /* mxtimewire: that night's researched races (round.js raceInfo) */
@@ -634,7 +634,8 @@ function nextSeason(G,D2,index,o){
     }
     return {name:R.name,num:n,bike:R.bike}; });
   var seed=((G.rs^Math.imul(+D2.year||1,0x9E3779B1))+0x7F4A7C15)>>>0;
-  var G2=newSeason(D2c,index,gateStart(clone(o||G.o)),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
+  var o2=clone(o||G.o); o2.one=null;   /* (the next season of a season is a whole season: the Menu's One race switch, left on, is not a rule of it) */
+  var G2=newSeason(D2c,index,gateStart(o2),hl.slice(0,MAXH),seed);   /* (o: the settings as they stand in the Menu now; none given: the old season's) */
   if(hl.length>MAXH) addHumans(G2,hl.slice(MAXH));
   /* every person keeps his own number (it comes back when he loses #1) and his seasons, titles and wins */
   var people={}, lines=[];
