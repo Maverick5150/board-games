@@ -9,7 +9,7 @@ const wrap=a=>{ while(a>PI) a-=TAU; while(a<-PI) a+=TAU; return a; };
 const FOV=31, EYE=1.4, NEAR=4.0, WALK=1.5, TURN=0.32;
 
 export function createBrawlCam(F){
-  const O={ok:false,S:null,x:0,z:0,vx:0,vz:0,y:0,tx:0,ty:0,tz:0,ux:1,uz:0,az:0,want:0,d:NEAR,dw:NEAR,chk:0,bad:0,hold:-1,t:0,n:0,cut:-9};
+  const O={ok:false,S:null,x:0,z:0,vx:0,vz:0,y:0,tx:0,ty:0,tz:0,ux:1,uz:0,az:0,want:0,d:NEAR,dw:NEAR,chk:0,bad:0,hid:0,hold:-1,t:0,n:0,cut:-9};
   const HA=new Float64Array(3), HB=new Float64Array(3), PA={x:0,y:0,z:0}, PB={x:0,y:0,z:0}, QA={x:0,y:0,z:0}, QB={x:0,y:0,z:0}, PE={x:0,y:0,z:0}, BEST={a:0,d:0,s:0};
   /* the ground he stands on (a hole: no lower than half a metre under the men) and whether it is a place for him: inside a stadium's wall, not up on a jump */
   const eyeY=(X,x,z,gy)=>Math.max(F.gy(x,z),gy-0.5)+EYE;
@@ -43,6 +43,10 @@ export function createBrawlCam(F){
     else if(!led){
       /* he walks round them slowly toward where he wants to be */
       O.az+=clamp(wrap(goal-O.az),-TURN*dt,TURN*dt);
+      /* one man stands in front of the other (he looks along the line between them, as after they got up facing a new way): more than half a second of it and a long way round: a cut to the side */
+      const pa=Math.atan2(O.z-cz,O.x-cx); O.hid=gap>0.5&&Math.abs(Math.sin(pa-base))<0.42?O.hid+dt:0;
+      if(O.hid>0.6&&t-O.cut>2.5&&Math.abs(wrap(goal-pa))>0.8&&search(X,cx,cz,gy,goal,NEAR,false)){ O.az=O.want=BEST.a; O.dw=BEST.d; O.d=Math.max(NEAR,BEST.d); O.x=cx+Math.cos(O.az)*O.d; O.z=cz+Math.sin(O.az)*O.d; O.y=eyeY(X,O.x,O.z,gy); O.vx=O.vz=0;
+        O.hid=0; O.hold=t+2; O.cut=t; O.n++; snap=true; cutNow=true; }
       /* four times a second: is something between him and them? half a second blocked: the best place round them from here (walk there; a cut if it is far) */
       O.chk-=dt; if(O.chk<=0){ O.chk=0.25; if(clear(X,O.x,O.z,gy)){ O.bad=0; if(O.dw>NEAR&&clear(X,cx+Math.cos(O.az)*NEAR,cz+Math.sin(O.az)*NEAR,gy)) O.dw=NEAR; } else O.bad+=0.25;
         if(O.bad>0.5){ O.bad=0; if(search(X,cx,cz,gy,O.az,NEAR,true)){ O.want=BEST.a; O.dw=BEST.d; O.hold=t+3.5;

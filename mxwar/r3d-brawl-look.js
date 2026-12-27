@@ -78,60 +78,72 @@ function headGeo(o,lo){
 /* THE NECK: base ring on the chest (round the neck bone), top ring in the head; v from 0 (collar) to 1 (in the skull) */
 const NN=14, NRV=[0,0.25,0.5,0.75,1];
 function neckGeo(o){ const g=geo(), sk=o.skin; g.v=[]; g.bl=[]; g.tl=[];
-  for(const v of NRV){ for(let i=0;i<NN;i++){ const a=i/NN*TAU, c=Math.cos(a), s=Math.sin(a), rb=lerp(0.080,0.068,sst(0,0.6,v)), rt=0.064, ft=c>0?1:0;
+  const nb=o.nb||1, nz=o.nb?1.08:1.22;   /* (nb: a narrower neck where no jersey collar hides it: the security) */
+  for(const v of NRV){ for(let i=0;i<NN;i++){ const a=i/NN*TAU, c=Math.cos(a), s=Math.sin(a), rb=lerp(0.080*nb,0.068*Math.sqrt(nb),sst(0,0.6,v)), rt=0.064*(o.nb?0.96:1), ft=c>0?1:0;
       /* base (chest frame, from the neck bone) and top (head frame, from the eye-level middle) */
-      const bx=-0.016+c*rb*1.0, by=-0.012+0.014*Math.max(0,-c), bz=s*rb*lerp(1.22,1.10,v), tx=-0.028+c*rt, ty=-0.058-0.020*ft, tz=s*rt*1.06, w=v*v*(3-2*v); g.bl.push(bx,by,bz); g.tl.push(tx,ty,tz);
+      const bx=-0.016+c*rb*1.0, by=-0.012+0.014*Math.max(0,-c), bz=s*rb*lerp(nz,1.10,v), tx=-0.028+c*rt, ty=-0.058-0.020*ft, tz=s*rt*1.06, w=v*v*(3-2*v); g.bl.push(bx,by,bz); g.tl.push(tx,ty,tz);
       const ao=0.30*(1-sst(0,0.3,v))+0.25*ft*sst(0.55,0.95,v); vtx(g,lerp(bx,tx+0.012,w),lerp(by,ty+0.22,w),lerp(bz,tz,w),[sk[0]*(1-ao),sk[1]*(1-ao),sk[2]*(1-ao)]); g.v.push(v); } }
   for(let j=0;j<NRV.length-1;j++) for(let i=0;i<NN;i++){ const a=j*NN+i, b=j*NN+(i+1)%NN, c=a+NN, d=b+NN; g.ix.push(a,b,c, b,d,c); }
   return g; }
 
 /* A HELMET (frame: its middle, +x forward): the shell in the team's colour, a stripe over the top, the chin bar a beak with two vents, the peak, the goggles in the eye port, the strap, the dark lining at the opening */
-function helmGeo(cA,cB,cG){
-  const g=geo(), dk=[0.02,0.02,0.022], lens=[0.05,0.06,0.07], pad=[0.025,0.025,0.03], top=vtx(g,0,0.140,0,cA), i0=g.p.length/3;
+function helmGeo(cA,cB,cG,pt){   /* (pt(x, y, z, part): the colour the rider's own helmet has there (part 0 the shell, 1 the chin bar, 2 the peak), or nothing: the plain colours) */
+  const g=geo(), dk=[0.02,0.02,0.022], lens=[0.05,0.06,0.07], pad=[0.025,0.025,0.03], top=vtx(g,0,0.140,0,pt?pt(0,0.140,0,0):cA), i0=g.p.length/3;
   for(const y of MY){ const xf=tab(MP,y,1), xb=tab(MP,y,2), w=tab(MP,y,3), nf=tab(MP,y,4);
     for(let i=0;i<NS;i++){ const th=TH[i], c=Math.cos(th), s=Math.sin(th), at=Math.abs(th); sup(c,s,xf,xb,w,nf,2.1,SO); let X=SO[0], Z=SO[1]; const rl=Math.hypot(X,Z)||1;
       const port=(1-sst(0.78,0.92,at))*sst(-0.030,-0.018,y)*(1-sst(0.040,0.052,y)), frame=(1-sst(0.86,0.98,at))*sst(-0.040,-0.028,y)*(1-sst(0.050,0.062,y));
       const inn=0.026*port; X-=X/rl*inn; Z-=Z/rl*inn*0.4;
       const strap=sst(0.88,1.02,at)*sst(-0.006,0.0,y)*(1-sst(0.030,0.036,y)); X+=X/rl*0.004*strap; Z+=Z/rl*0.004*strap;
-      let col=cA; const stripe=G(Math.sin(th)*0.3,0.025)*sst(0.03,0.07,y)*(c>-0.95?1:0); if(stripe>0.5) col=cB;
-      if(c>0.55&&y<-0.070) col=cB; if(c>0.80&&y<-0.050&&y>-0.080&&G(Math.abs(th)-0.20,0.07)>0.5) col=dk;   /* (the chin bar, its vents) */
+      let col=cA; const stripe=G(Math.sin(th)*0.3,0.025)*sst(0.03,0.07,y)*(c>-0.95?1:0); if(stripe>0.5) col=cB; if(pt) col=pt(X,y,Z,0);
+      if(c>0.55&&y<-0.070) col=pt?pt(X,y,Z,1):cB; if(c>0.80&&y<-0.050&&y>-0.080&&G(Math.abs(th)-0.20,0.07)>0.5) col=dk;   /* (the chin bar, its vents) */
       if(y<-0.128) col=dk; if(strap>0.5) col=dk; if(frame>0.5) col=cG; if(port>0.5) col=lens;
       vtx(g,X,y,Z,col); } }
   stitch(g,i0,MY.length,top,null);
   /* the lining at the opening: a ring inside, a little up */
-  const l0=g.p.length/3; for(const q of [[-0.134,0.84],[-0.105,0.74]]){ const y=q[0]; for(let i=0;i<NS;i++){ const th=TH[i]; sup(Math.cos(th),Math.sin(th),tab(MP,y,1)*q[1],tab(MP,y,2)*q[1],tab(MP,y,3)*q[1],1.9,2.1,SO); vtx(g,SO[0],y,SO[1],pad); } }
+  const l0=g.p.length/3, LN=[[-0.134,0.84],[-0.105,0.74],[-0.050,0.78],[0.030,0.74],[0.080,0.52]]; for(const q of LN){ const y=q[0]; for(let i=0;i<NS;i++){ const th=TH[i]; sup(Math.cos(th),Math.sin(th),tab(MP,y,1)*q[1],tab(MP,y,2)*q[1],tab(MP,y,3)*q[1],1.9,2.1,SO); vtx(g,SO[0],y,SO[1],pad); } }
   const last=i0+(MY.length-1)*NS; for(let i=0;i<NS;i++){ const a=last+i, b=last+(i+1)%NS, c=l0+i, d=l0+(i+1)%NS; g.ix.push(a,c,b, b,c,d); }
-  for(let i=0;i<NS;i++){ const a=l0+i, b=l0+(i+1)%NS, c=a+NS, d=b+NS; g.ix.push(a,c,b, b,c,d); }
+  for(let j=0;j<LN.length-1;j++) for(let i=0;i<NS;i++){ const a=l0+j*NS+i, b=l0+j*NS+(i+1)%NS, c=a+NS, d=b+NS; g.ix.push(a,c,b, b,c,d); }
+  { const cp=vtx(g,0,0.098,0,pad), lt=l0+(LN.length-1)*NS; for(let i=0;i<NS;i++) g.ix.push(lt+i,cp,lt+(i+1)%NS); }   /* (the padding goes all the way up inside: no paint is seen through the opening) */
   /* the peak: from the forehead, forward and up */
-  const p0=g.p.length/3, NPK=9; for(let r=0;r<3;r++) for(let i=0;i<NPK;i++){ const th=-0.95+1.9*i/(NPK-1), c=Math.cos(th), s=Math.sin(th), f=r*0.045, y=0.070+r*0.018+0.012*s*s; sup(c,s,tab(MP,0.07,1)+0.004+f,0.1,tab(MP,0.07,3)+0.004+f*0.4,2.2,2.1,SO); vtx(g,SO[0],y,SO[1],r===2?cB:cA); }
+  const p0=g.p.length/3, NPK=9; for(let r=0;r<3;r++) for(let i=0;i<NPK;i++){ const th=-0.95+1.9*i/(NPK-1), c=Math.cos(th), s=Math.sin(th), f=r*0.045, y=0.070+r*0.018+0.012*s*s; sup(c,s,tab(MP,0.07,1)+0.004+f,0.1,tab(MP,0.07,3)+0.004+f*0.4,2.2,2.1,SO); vtx(g,SO[0],y,SO[1],pt?pt(SO[0],y,SO[1],2):r===2?cB:cA); }
   for(let r=0;r<2;r++) for(let i=0;i<NPK-1;i++){ const a=p0+r*NPK+i, b=a+1, c=a+NPK, d=c+1; g.ix.push(a,c,b, b,c,d); }
   return g; }
+
+/* THE RIDER'S OWN HELMET PAINT: read from the gear atlas the riders' shader reads (r3d-gear.js, r3d-rider-apparel.js: the same disc round the ear, the same mix of the three colours and white), once when a fight starts */
+const RHE=[112,112,96,96], RCH=[208,232,48,24], RVI=[112,208,48,48], GQ=[0,0,0,0];
+function gearTap(I,hel,reg,qx,qy){ const S=I.width/1024, W=I.width, D=I.data, cx=reg[0]+clamp(qx*reg[2],1,reg[2]-1)+(hel%4)*256, cy=reg[1]+clamp(qy*reg[3],1,reg[3]-1)+Math.floor(hel/4)*256; GQ[0]=GQ[1]=GQ[2]=GQ[3]=0;
+  for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){ const k=(Math.round((cy+j*0.8)*S)*W+Math.round((cx+i*0.8)*S))*4; GQ[0]+=D[k]; GQ[1]+=D[k+1]; GQ[2]+=D[k+2]; GQ[3]+=D[k+3]; }
+  for(let i=0;i<4;i++) GQ[i]/=2295; return GQ; }
+function gearHelm(I,hel,A,B,C){ return (x,y,z,part)=>{ let q;
+    if(part===0){ const l=Math.hypot(x,y,z)||1, dx=x/l, dy=y/l, dz=z/l, r=Math.sqrt(Math.max(0,1-Math.abs(dz))), n=Math.hypot(dx,dy)||1; q=gearTap(I,hel,RHE,0.5+0.5*r*dx/n,0.5-0.5*r*dy/n); }
+    else if(part===1) q=gearTap(I,hel,RCH,x*5.0,(-0.063-y)*10.8); else q=gearTap(I,hel,RVI,0.5+z*4.1,(0.275-x)/0.20);
+    const o=[]; for(let k=0;k<3;k++) o.push((A[k]*q[0]+B[k]*q[1]+C[k]*q[2])*0.84+[0.70,0.71,0.73][k]*q[3]+0.0085); return o; }; }
 
 /* A SECURITY MAN'S BODY (his head and his neck are a head's parts): a black long-sleeved top under a bright vest with two light bands, dark trousers, black boots, bare hands. Every vertex is a RECIPE
    (10 numbers) posed each frame from his joints (r3d-getup.js body(), the riders' chain): the trunk between the frames of the pelvis and the chest, arms and legs as round tubes from joint to joint, the hands, the boots */
 const TOR=[[0,-0.135,0.088,0.094,0.146,0],[0,-0.055,0.104,0.114,0.168,0],[0,0.012,0.108,0.112,0.166,0],[0,0.017,0.110,0.114,0.168,1],[0,0.072,0.108,0.110,0.164,1],[0,0.077,0.108,0.110,0.164,2],[0.5,0.122,0.103,0.105,0.156,2],[0.5,0.127,0.103,0.105,0.156,1],
-  [1,0.000,0.112,0.108,0.164,1],[1,0.072,0.122,0.113,0.180,1],[1,0.077,0.122,0.113,0.181,2],[1,0.122,0.124,0.112,0.188,2],[1,0.127,0.124,0.112,0.189,1],[1,0.180,0.118,0.106,0.198,1],[1,0.232,0.094,0.090,0.206,1],[1,0.262,0.078,0.074,0.168,1],[1,0.290,0.062,0.060,0.105,1]];   /* (which frame 0 .. 1, height, front, back, half width, 0 trousers 1 vest 2 band; a pair of rings at every edge: the bands are sharp) */
-const NTS=16, SEGR=[[[-0.14,0.068],[0.25,0.063],[0.6,0.057],[1.08,0.051]],[[-0.10,0.053],[0.4,0.049],[1.0,0.038]],[[-0.10,0.104],[0.45,0.090],[1.07,0.074]],[[-0.08,0.074],[0.35,0.072],[0.75,0.068],[1.02,0.066]]];   /* (upper arm, forearm, thigh, shin: along, radius; sleeves and trouser legs hang loose, each runs into the next joint) */
+  [1,0.000,0.112,0.108,0.164,1],[1,0.072,0.122,0.113,0.180,1],[1,0.077,0.122,0.113,0.181,2],[1,0.122,0.124,0.112,0.188,2],[1,0.127,0.124,0.112,0.189,1],[1,0.180,0.118,0.108,0.198,1],[1,0.232,0.100,0.098,0.202,1],[1,0.262,0.090,0.098,0.160,1],[1,0.286,0.080,0.096,0.110,3,0.012],[1,0.314,0.074,0.090,0.088,3,0.030]];   /* (3: the dark top's collar, round the neck, higher at the back) */   /* (which frame 0 .. 1, height, front, back, half width, 0 trousers 1 vest 2 band; a pair of rings at every edge: the bands are sharp) */
+const NTS=16, SEGR=[[[-0.03,0.044],[0.10,0.060],[0.35,0.059],[0.70,0.055],[1.10,0.050]],[[-0.10,0.053],[0.4,0.049],[1.0,0.038]],[[-0.10,0.104],[0.45,0.090],[1.07,0.074]],[[-0.08,0.074],[0.35,0.072],[0.75,0.068],[1.02,0.066]]];   /* (upper arm, forearm, thigh, shin: along, radius; sleeves and trouser legs hang loose, each runs into the next joint) */
 const BOOT=[[-0.080,0.038,0.040],[-0.035,0.047,0.075],[0.04,0.050,0.040],[0.12,0.047,0.002],[0.190,0.034,-0.040]], RK=10;   /* (along, half width, top; the sole at -0.088) */
 function stitchN(g,i0,nr,n){ for(let j=0;j<nr-1;j++) for(let i=0;i<n;i++){ const a=i0+j*n+i, b=i0+j*n+(i+1)%n, c=a+n, d=b+n; g.ix.push(a,c,b, b,c,d); } }
 function secGeo(o){
   const g=geo(); g.rk=[]; const R=(a,b,c,d,e,f,h,i,j,k)=>{ g.rk.push(a,b||0,c||0,d||0,e||0,f||0,h||0,i||0,j||0,k||0); }, ao=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
   /* the trunk */
   const t0=g.p.length/3;
-  for(let r=0;r<TOR.length;r++){ const T=TOR[r], w=T[0], y=T[1], yp=w===1?y+0.26:y, yc=w===1?y:y-0.26;
-    for(let i=0;i<NTS;i++){ const a=i/NTS*TAU, c=Math.cos(a), s=Math.sin(a); sup(c,s,T[2],T[3],T[4],2.5,2.3,SO); const x=SO[0], z=SO[1]; let nx=x/(T[2]*T[2]), nz=z/(T[4]*T[4]), ny=r===TOR.length-1?0.9*Math.hypot(nx,nz):r===0?-0.4*Math.hypot(nx,nz):0; const nl=Math.hypot(nx,ny,nz)||1;
-      let cl=T[5]===0?o.trou:T[5]===2?o.band:o.vest; if(r>=TOR.length-2&&c>0.80) cl=o.top;   /* (the vest's V at the neck: the black top) */
+  for(let r=0;r<TOR.length;r++){ const T=TOR[r], w=T[0], y0=T[1];
+    for(let i=0;i<NTS;i++){ const a=i/NTS*TAU, c=Math.cos(a), s=Math.sin(a); sup(c,s,T[2],T[3],T[4],2.5,2.3,SO); const x=SO[0], z=SO[1], y=y0+(T[6]||0)*(c<0?c*c:0), yp=w===1?y+0.26:y, yc=w===1?y:y-0.26; let nx=x/(T[2]*T[2]), nz=z/(T[4]*T[4]), ny=r===TOR.length-1?0.9*Math.hypot(nx,nz):r===0?-0.4*Math.hypot(nx,nz):0; const nl=Math.hypot(nx,ny,nz)||1;
+      let cl=T[5]===0?o.trou:T[5]===2?o.band:T[5]===3?o.top:o.vest; if(r>=TOR.length-3&&c>0.86) cl=o.top;   /* (the vest's V at the neck: the dark top) */
       vtx(g,x,y,z,ao(cl,r===0?0.55:r===1?0.85:1)); R(0,w,x,yp,yc,z,nx/nl,ny/nl,nz/nl); } }
   stitchN(g,t0,TOR.length,NTS);
   { const b=vtx(g,0,-0.15,0,ao(o.trou,0.4)); R(0,0,0,-0.15,-0.41,0,0,-1,0); for(let i=0;i<NTS;i++) g.ix.push(b,t0+(i+1)%NTS,t0+i);
-    const t=vtx(g,0.004,0.29,0,o.top), l=t0+(TOR.length-1)*NTS; R(0,1,0.004,0.55,0.29,0,0,1,0); for(let i=0;i<NTS;i++) g.ix.push(t,l+i,l+(i+1)%NTS); }
+    const t=vtx(g,-0.008,0.320,0,o.top), l=t0+(TOR.length-1)*NTS; R(0,1,-0.008,0.580,0.320,0,0,1,0); for(let i=0;i<NTS;i++) g.ix.push(t,l+i,l+(i+1)%NTS); }
   /* arms and legs: four tubes a side (sleeves black, trousers dark), the hands, the boots */
   for(let sd=0;sd<2;sd++){
     for(let q=0;q<4;q++){ const rings=SEGR[q], n=q<2?10:12, i0=g.p.length/3, seg=(q<2?q:q+2)+sd*2, cl=q<2?o.top:o.trou;
       for(let r=0;r<rings.length;r++){ for(let i=0;i<n;i++){ const a=i/n*TAU; vtx(g,0,0,0,ao(cl,q===3&&r===rings.length-1?0.8:1)); R(1,seg,rings[r][0],rings[r][1],Math.cos(a),Math.sin(a)); } }
       stitchN(g,i0,rings.length,n); }
-    { const i0=g.p.length/3, nl=6, nt=5; for(let j=0;j<=nt;j++){ const v=j/nt*PI, sv=Math.sin(v), cv=Math.cos(v); for(let i=0;i<nl;i++){ const u=i/nl*TAU, x=0.050*cv, y=0.024*sv*Math.cos(u), z=0.043*sv*Math.sin(u);
-          const nx=x/0.0025, ny=y/0.000576, nz=z/0.00185, l=Math.hypot(nx,ny,nz)||1; vtx(g,x,y,z,o.skin); R(2,sd,x,y,z,nx/l,ny/l,nz/l); } }
+    { const i0=g.p.length/3, nl=6, nt=5; for(let j=0;j<=nt;j++){ const v=j/nt*PI, sv=Math.sin(v), cv=Math.cos(v); for(let i=0;i<nl;i++){ const u=i/nl*TAU, x=0.066*cv, y=0.021*sv*Math.cos(u), z=0.043*sv*Math.sin(u);   /* (an open hand: palm and fingers) */
+          const nx=x/0.004356, ny=y/0.000441, nz=z/0.00185, l=Math.hypot(nx,ny,nz)||1; vtx(g,x,y,z,o.skin); R(2,sd,x,y,z,nx/l,ny/l,nz/l); } }
       for(let j=0;j<nt;j++) for(let i=0;i<nl;i++){ const a=i0+j*nl+i, b=i0+j*nl+(i+1)%nl, c=a+nl, d=b+nl; g.ix.push(a,b,c, b,d,c); } }
     { const i0=g.p.length/3, n=8; for(const B of BOOT){ const yc=(B[2]-0.088)/2, hy=(B[2]+0.088)/2; for(let i=0;i<n;i++){ const a=i/n*TAU, c=Math.cos(a), s=Math.sin(a); sup(c,s,hy,hy,B[1],3,3,SO); const y=yc+SO[0], z=SO[1], ny=(y-yc)/(hy*hy), nz=z/(B[1]*B[1]), l=Math.hypot(ny,nz)||1;
           vtx(g,B[0],y,z,y<-0.072?[0.06,0.055,0.05]:o.boot); R(3,sd,B[0],y,z,0,ny/l,nz/l); } }
@@ -150,7 +162,7 @@ export function createBrawlLook(THREE,o){
   const lin=(hex,k)=>{ col.setHex(hex); return [col.r*(k||1),col.g*(k||1),col.b*(k||1)]; };
   /* the sizes: built once with a neutral man, rebuilt (same counts) for each fight */
   const neutral={skin:lin(SKIN[1]),hair:lin(HAIR[1]),lip:lin(0x8a4a3e),ws:1,ls:1,js:1,ns:1,hT:0.005,hO:1,hf:0.068,ht:0.052,nape:-0.055,stub:0};
-  const SECL=(o,v)=>({skin:o.skin,top:lin(0x2e3138),vest:lin(v||0xd6e63c),band:lin(0xb4b6b4),trou:lin(0x2a2f3a),boot:lin(0x121212)});   /* (the security: bright vests over black) */
+  const SECL=(o,v)=>({skin:o.skin,top:lin(0x3b4049),vest:lin(v||0xd6e63c),band:lin(0xb4b6b4),trou:lin(0x343a45),boot:lin(0x161616)});   /* (the security: bright vests over black) */
   const h0=headGeo(neutral), h2=headGeo(neutral,true), n0=neckGeo(neutral), m0=helmGeo([0.5,0.1,0.1],[0.9,0.9,0.9],[0.02,0.02,0.02]), b0=secGeo(SECL(neutral));
   const HV=h0.p.length/3, HV2=h2.p.length/3, NV0=n0.p.length/3, MV=m0.p.length/3, BV=b0.p.length/3, DV=7, NV=2*HV+3*HV2+5*NV0+2*MV+3*BV+NSP*DV;
   const pos=new Float32Array(NV*3), nor=new Float32Array(NV*3), colr=new Float32Array(NV*3);
@@ -196,7 +208,7 @@ export function createBrawlLook(THREE,o){
       /* the hand: along the way it points, its back square to the forearm */
       let hx=J[e+6], hy=J[e+7], hz=J[e+8]; const hl=Math.hypot(hx,hy,hz)||1; hx/=hl; hy/=hl; hz/=hl; const fo=(sd*2+1)*13, fx=SG[fo+3], fy=SG[fo+4], fz=SG[fo+5];
       let zx=hy*fz-hz*fy, zy=hz*fx-hx*fz, zz=hx*fy-hy*fx, zl=Math.hypot(zx,zy,zz); if(zl<0.2){ zx=hy*EC[5]-hz*EC[4]; zy=hz*EC[3]-hx*EC[5]; zz=hx*EC[4]-hy*EC[3]; zl=Math.hypot(zx,zy,zz)||1; } zx/=zl; zy/=zl; zz/=zl;
-      const o=sd*12; HF[o]=J[e+3]+hx*0.050; HF[o+1]=J[e+4]+hy*0.050; HF[o+2]=J[e+5]+hz*0.050; HF[o+3]=hx; HF[o+4]=hy; HF[o+5]=hz; HF[o+6]=zy*hz-zz*hy; HF[o+7]=zz*hx-zx*hz; HF[o+8]=zx*hy-zy*hx; HF[o+9]=zx*sg; HF[o+10]=zy*sg; HF[o+11]=zz*sg;
+      const o=sd*12; HF[o]=J[e+3]+hx*0.058; HF[o+1]=J[e+4]+hy*0.058; HF[o+2]=J[e+5]+hz*0.058; HF[o+3]=hx; HF[o+4]=hy; HF[o+5]=hz; HF[o+6]=zy*hz-zz*hy; HF[o+7]=zz*hx-zx*hz; HF[o+8]=zx*hy-zy*hx; HF[o+9]=zx*sg; HF[o+10]=zy*sg; HF[o+11]=zz*sg;
       basisQ(J,kk+6,EB[sd]); }
     let j=P.s*3; for(let i=0;i<P.n;i++,j+=3){ const o=i*RK, kd=rk[o];
       if(kd===0){ const w=rk[o+1], x=rk[o+2], yp=rk[o+3], yc=rk[o+4], z=rk[o+5], nx=rk[o+6], ny=rk[o+7], nz=rk[o+8];
@@ -276,12 +288,12 @@ export function createBrawlLook(THREE,o){
           if(sp<0.07&&Math.abs(H.vy)<0.05){ H.rest=true; H.restT=0; } }
         /* the turn */ const wx=H.w[0], wy=H.w[1], wz=H.w[2], q=H.q, x=q[0], y=q[1], z=q[2], w=q[3];
         q[0]+=0.5*d*(wx*w+wy*z-wz*y); q[1]+=0.5*d*(wy*w+wz*x-wx*z); q[2]+=0.5*d*(wz*w+wx*y-wy*x); q[3]+=0.5*d*(-wx*x-wy*y-wz*z); const l=Math.hypot(q[0],q[1],q[2],q[3])||1; for(let k=0;k<4;k++) q[k]/=l; } q2e(H.q,H.e); }
-    else if(H.restT<1){ /* it settles the way it lies best: on its side, or on its chin bar and the back of its rim, or upside down */
-      H.restT=Math.min(1,H.restT+dt*2.2); const e=H.e, uy=e[4], zy=e[7]; let tx=0, ty=1, tz=0; if(Math.abs(zy)>Math.abs(uy)){ ty=0; tz=zy>0?1:-1; } else ty=uy>0?1:-1;
-      /* rotate the axis that is nearest up onto up (a little each frame) */ const ax=ty?e[3]:e[6], az=ty?e[5]:e[8], sg=ty?ty:tz; void tx;
+    else if(H.restT<1){ /* it settles the way it lies best: on its side, or on its chin bar and the back of its rim (tipped forward); on its crown it rolls over onto a side */
+      H.restT=Math.min(1,H.restT+dt*2.2); const e=H.e, uy=e[4], zy=e[7]; let ty=1, tz=0; if(Math.abs(zy)>Math.abs(uy)||uy<0){ ty=0; tz=zy>=0?1:-1; }
+      /* rotate the axis that is nearest up onto up (a little each frame) */ const TC=0.96, TS=0.28, ax=ty?e[3]*TC-e[0]*TS:e[6], az=ty?e[5]*TC-e[2]*TS:e[8], sg=ty?1:tz;
       const kx=-az*sg, kz=ax*sg, kl=Math.hypot(kx,kz); if(kl>1e-5){ const ang=Math.asin(clamp(kl,0,1))*Math.min(1,dt*4), qa=Q4; qa[0]=kx/kl*Math.sin(ang/2); qa[1]=0; qa[2]=kz/kl*Math.sin(ang/2); qa[3]=Math.cos(ang/2);
         const q=H.q, x=q[0], y=q[1], z=q[2], w=q[3]; q[0]=qa[3]*x+qa[0]*w+qa[1]*z-qa[2]*y; q[1]=qa[3]*y-qa[0]*z+qa[1]*w+qa[2]*x; q[2]=qa[3]*z+qa[0]*y-qa[1]*x+qa[2]*w; q[3]=qa[3]*w-qa[0]*x-qa[1]*y-qa[2]*z; q2e(H.q,H.e); }
-      const lieY=gy(H.px,H.pz)+(ty?0.135:0.128); H.py=lerp(H.py,lieY,Math.min(1,dt*5)); }
+      const lieY=gy(H.px,H.pz)+(ty?0.150:0.128); H.py=lerp(H.py,lieY,Math.min(1,dt*5)); }
     put(P,H.e,H.px,H.py,H.pz); }
   /* ---------------- one fight ---------------- */
   let lastF=null;
@@ -295,9 +307,9 @@ export function createBrawlLook(THREE,o){
       setBase(HD[k],headGeo(man)); HD[k].painted=false; const ng=neckGeo(man); NG[k]=ng; setBase(NK[k],ng); hide(HD[k]); hide(NK[k]); }
     /* the security men: everyday faces, short or shaved hair (from the fight's seed) */
     for(let j=0;j<3;j++){ const r=rng(PL.seed*5.77+j*1.913+0.31), si=Math.floor(r()*5)%5, sk=lin(SKIN[si],0.92), hr=lin(si>=3?HAIR[3]:HAIR[Math.floor(r()*6)%6],0.80);
-      const man={skin:sk,hair:hr,lip:[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50],ws:0.98+0.08*r(),ls:0.98+0.05*r(),js:1.0+0.10*r(),ns:0.95+0.25*r(),hT:0.002+0.003*r(),hO:0.55+0.40*r(),hf:0.062+0.014*r(),ht:0.046+0.012*r(),nape:-0.060+0.014*r(),stub:r()<0.5?0.25:0};
+      const man={skin:sk,hair:hr,lip:[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50],ws:0.98+0.08*r(),ls:0.98+0.05*r(),js:1.0+0.10*r(),ns:0.95+0.25*r(),hT:0.003+0.003*r(),hO:0.84+0.14*r(),hf:0.062+0.014*r(),ht:0.046+0.012*r(),nape:-0.060+0.014*r(),stub:r()<0.5?0.25:0,nb:0.86};
       setBase(HD[2+j],headGeo(man,true)); const ng=neckGeo(man); NG[2+j]=ng; setBase(NK[2+j],ng); const bg=secGeo(SECL(man,j===2?0xe2cf3a:0xd6e63c)); setBase(SB[j],bg); SB[j].rk=Float32Array.from(bg.rk); hide(HD[2+j]); hide(NK[2+j]); hide(SB[j]); }
-    F.secOwn=true;   /* (r3d-brawl.js: the crew's figures are not wanted now) */
+    F.secOwn=true; F.look=API;   /* (r3d-brawl.js: the crew's figures are not wanted now; F.look: for the tests) */
     makeSpots(F);
     for(let n=0;n<2;n++){ const H=HL[n], h=PL.helm[n]||null; H.h=h; H.stage=0; H.rest=false; H.n=n; if(!h){ H.tL=H.tS=H.tR=9e9; hide(HM[n]); continue; }
       const d=h.t1-h.t0, own=F.role(0)===h.who?0:1; H.owner=own; H.carrier=F.role(0)===h.by?0:1; H.k=h.k; H.dir=h.dir>0?1:-1; H.sp=h.sp||2.4; H.seed=PL.seed*3.1+n*5.3+1;
@@ -306,7 +318,8 @@ export function createBrawlLook(THREE,o){
       const idx=own?S.b:S.a, c1=R&&R.team?[R.team[idx*3],R.team[idx*3+1],R.team[idx*3+2]]:[0.6,0.1,0.1], c2=R&&R.acc?[R.acc[idx*3],R.acc[idx*3+1],R.acc[idx*3+2]]:[0.8,0.8,0.8], c3=R&&R.third?unpack(R.third[idx]):[0.85,0.85,0.85];
       const sty=R&&R.style?R.style[idx]:0, hel=(sty>>4)&15, hp=(sty>>10)&3, HA=hp===0?c1:hp===1?c2:c3, HB=hp===0?c2:c1, KK=[0.025,0.025,0.03];   /* (r3d-rider-apparel.js: the helmet's slots HA, HB) */
       const cA=hel===3||hel===11?HB:hel===8?KK:HA, cB=hel===3||hel===11||hel===8?HA:HB, lum=0.3*cA[0]+0.59*cA[1]+0.11*cA[2], cG=lum>0.35?KK:[0.80,0.80,0.78];
-      setBase(HM[n],helmGeo(cA,cB,cG)); hide(HM[n]); }
+      const GT=R&&R.G&&R.G.gear&&R.G.gear.value, GI=GT&&GT.image&&GT.image.data&&GT.image.width>=1024?GT.image:null, HC=hp===2?c2:c3;   /* (the gear atlas the riders wear: its pixels are kept) */
+      setBase(HM[n],helmGeo(cA,cB,cG,GI?gearHelm(GI,hel,HA,HB,HC):null)); hide(HM[n]); }
     for(const P of SP) hide(P); if(R&&R.helmOff){ R.helmOff[S.a]=0; R.helmOff[S.b]=0; } paintT=0; mesh.visible=true; }
   function reset(R){ for(const P of HD.concat(NK,HM,SB,SP)) hide(P); if(R&&lastS){ if(R.helmOff){ R.helmOff[lastS.a]=0; R.helmOff[lastS.b]=0; } if(R.pinHi){ R.pinHi[lastS.a]=0; R.pinHi[lastS.b]=0; } } lastS=null; lastF=null; mesh.visible=false; SPOTS=[]; nSp=0; }
   const WR=new Float64Array(6), EW=new Float64Array(9);
@@ -332,5 +345,5 @@ export function createBrawlLook(THREE,o){
       EW[0]=tx*rw; EW[1]=ty*rw; EW[2]=tz*rw; EW[3]=nx*rt; EW[4]=ny*rt; EW[5]=nz*rt; EW[6]=bx*rw*(s.kind===1&&s.rw>0.02?0.4:1); EW[7]=by*rw*(s.kind===1&&s.rw>0.02?0.4:1); EW[8]=bz*rw*(s.kind===1&&s.rw>0.02?0.4:1);
       put(P,EW,cx,cy,cz); }
     for(let i=nSp;i<NSP;i++) if(SP[i].on) hide(SP[i]); }
-  return {mesh,update,reset,begin,stats:()=>({spots:nSp,verts:NV,tris:idx.length/3}),dbg:()=>HL};
+  const API={mesh,update,reset,begin,stats:()=>({spots:nSp,verts:NV,tris:idx.length/3}),dbg:()=>HL}; return API;
 }
