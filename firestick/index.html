@@ -3227,7 +3227,7 @@ function playUno(){
   } else G=UE.newGame(fpRes?{names:names,humans:humans,opts:opts,dealer:(fpRes.winner-1+active.length)%active.length}:{names:names,humans:humans,opts:opts});
   G.skill=CPU_SKILL; skInto(G,active); skillHooks.push(function(k){ G.skill=k; skInto(G,active); });
   if(PAu) psRegister({gv:PAu.gv,snapshot:function(){ return G&&!G.over&&G.round>=1?PAu.pack(G,{cols:active,played:gs.played}):null; },text:function(){ return PAu.progress({G:G}); }});   // the live game is kept after every move (at most one write every 1.5 s) and at the round table; the log keeps what the computers' brains have not read yet
-  standFn=function(){ var wn=G.roundOver&&G.roundOver.gameWinnerName; return G.players.map(function(p,i){ return {name:p.name,color:cols[i],k:i,win:!!wn&&(wn===p.name||String(wn).split(" & ").indexOf(p.name)>=0),s:[p.alive===false?0:1,p.score|0],v:(p.score|0)+" pts"}; }); };   // step 10: uno/brain.js reads G.skill
+  standFn=function(){ var wn=G.roundOver&&G.roundOver.gameWinnerName; return G.players.map(function(p,i){ return {name:p.name,color:cols[i],k:i,win:!!wn&&(wn===p.name||String(wn).split(" & ").indexOf(p.name)>=0),s:[p.alive===false?0:1,(G.o&&G.o.scoring==="tally")?-(p.score|0):(p.score|0)],v:(p.score|0)+" pts"}; }); };   // step 10 (a Tally game: the lowest total is first): uno/brain.js reads G.skill
   var afk={}, askingIdx=-1;
   enterGame(); Skins.apply("uno");
   if(window.__unCtl){ try{ window.__unCtl.destroy(); }catch(e){} window.__unCtl=null; }   // the Luxe controller's sheet of an earlier game

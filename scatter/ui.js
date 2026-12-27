@@ -205,7 +205,7 @@ function create(cfg){
   function ctxOf(inp){ var s=(S&&S.slots[+inp.dataset.s])||{}; return {cat:s.cat||null,letter:s.letter}; }
   function paintMsgs(){
     var RF=RFE(), ins=allInputs(); if(!S||!ins.length) return;
-    var marks=RF&&RF.usedMarks?RF.usedMarks(ins.map(function(i){ return {raw:i.value,s:+i.dataset.s,k:+i.dataset.k}; }),S.o):[];
+    var marks=RF&&RF.usedMarks?RF.usedMarks(ins.map(function(i){ return {raw:i.value,s:+i.dataset.s,k:+i.dataset.k,letter:(S.slots[+i.dataset.s]||{}).letter}; }),S.o):[];
     ins.forEach(function(inp,i){
       var v=inp.value.trim(), lt=(S.slots[+inp.dataset.s]||{}).letter, ok=!!v&&E.startsWith(v,lt), bad=!!v&&S.o.startRule==="must"&&!ok, mk=marks[i], m=cellOf(inp).querySelector(".scMsg"), txt="", cls="";
       inp.classList.toggle("good",ok&&!mk); inp.classList.toggle("bad",bad); inp.classList.toggle("used",!!mk); inp.setAttribute("aria-invalid",(bad||mk)?"true":"false");
