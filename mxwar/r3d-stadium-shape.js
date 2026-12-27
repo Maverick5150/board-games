@@ -41,9 +41,11 @@ export function cutRows(geo,gone,bandMin){
 }
 /* the empty seats' colour: the crowd rows' step is a dark blue-grey; here it takes the building's seat colours, one for each tier (linear light, about a twentieth of the colour's own strength: a dark seat in the gaps between people) */
 export function seatTint(mesh,kind,lin){
-  const m=mesh&&mesh.material; if(!m||!m.fragmentShader||!kind||!kind.seat) return;
-  const c=kind.seat.map(h=>{ const v=lin(h), l=Math.max(0.0001,0.3*v[0]+0.59*v[1]+0.11*v[2]), k=0.07/Math.max(l,0.02)*Math.min(1,l*8+0.2); return [Math.min(0.5,v[0]*k),Math.min(0.5,v[1]*k),Math.min(0.5,v[2]*k)]; });
+  const m=mesh&&mesh.material; if(!m||!m.fragmentShader) return;
+  /* package 11: an empty seat is #1a1c22 (the lowest tier) to #23262e (the highest) whatever the building's own colour is; the building's seat colour is only a hint (15 %) */
+  const N=["#1a1c22","#1f2228","#23262e"].map(h=>lin(h)), hint=kind&&kind.seat?kind.seat:null;
+  const c=N.map((n,i)=>{ if(!hint) return n; const v=lin(hint[i]), l=Math.max(0.0001,0.2126*v[0]+0.7152*v[1]+0.0722*v[2]), ln=0.2126*n[0]+0.7152*n[1]+0.0722*n[2], k=ln/l; return [0,1,2].map(j=>n[j]*0.85+Math.min(0.06,v[j]*k)*0.15); });
   const f=a=>"vec3("+a.map(q=>q.toFixed(4)).join(",")+")";
-  m.fragmentShader=m.fragmentShader.replace("vec3 base=vec3(0.012,0.013,0.020)+vec3(0.010,0.012,0.022)*","vec3 sw=band<0.5?"+f(c[0])+":(band<1.5?"+f(c[1])+":"+f(c[2])+"); vec3 base=sw*0.55+sw*0.55*");
+  m.fragmentShader=m.fragmentShader.replace("vec3 base=vec3(0.012,0.013,0.020)+vec3(0.010,0.012,0.022)*","vec3 sw=band<0.5?"+f(c[0])+":(band<1.5?"+f(c[1])+":"+f(c[2])+"); vec3 base=sw+sw*0.5*");
   m.needsUpdate=true;
 }

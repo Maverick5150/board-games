@@ -410,6 +410,7 @@ function drawSeasonCard(){
     '<span class="mx-scard__go">'+icon("chevron")+"Change year</span>"+
     '<span class="mx-scard__m">'+esc(plural(si.rounds,"round")+" · "+si.riders+" real riders")+"</span>";
   c.setAttribute("aria-label","Season "+si.year+" "+LONG[si.series]+". Change the year");
+  if(MX.TrackPick&&MX.TrackPick.ready) MX.TrackPick.ready().then(function(ix){ var q=ix&&MX.TrackPick.info(cfg.sid,0); if(q&&c.isConnected&&!c.__ph) { c.style.backgroundImage="linear-gradient(90deg,rgba(8,10,21,.94) 0,rgba(8,10,21,.72) 55%,rgba(8,10,21,.35) 100%),url("+q.small+")"; c.style.backgroundSize="cover"; c.style.backgroundPosition="center"; } },function(){});   /* (the second look: the card shows a photograph of the opening round's track) */
   $("seasonDesc").innerHTML="<b>A night"+(si.series==="mx"?" outdoors":" in the stadium")+":</b> "+esc(progWords(F))+". "+esc(pointsWords(F));
   loadSeason(si.id).then(function(){ if(cfg.sid===si.id){ refreshBikeSelects(); drawRiders(); drawLength(); } },function(){});
   drawOne();
@@ -3476,7 +3477,8 @@ function rivChip(rows,K){
 }
 
 /* ================= sheets ================= */
-function sheetOpen(el,o){ var B=BG(); el.classList.add("show"); if(luxe()&&!B.sheet.isOpen(el)) B.sheet.open(el,o); else if(!luxe()){ var f=el.querySelector((o&&o.focus)||"button"); if(f) try{ f.focus(); }catch(e){} } }
+function sheetOpen(el,o){ var B=BG(); if(el.id==="resBox"||el.id==="podBox") ["skipBox","boardBox"].forEach(function(id){ var q=$(id); if(q&&q!==el&&(q.classList.contains("show")||(B&&B.sheet&&B.sheet.isOpen(q)))) sheetClose(q); });   /* the race ended while "Skip to the finish?" or the board was open: they do not stay stacked under the result (audit) */
+  el.classList.add("show"); if(luxe()&&!B.sheet.isOpen(el)) B.sheet.open(el,o); else if(!luxe()){ var f=el.querySelector((o&&o.focus)||"button"); if(f) try{ f.focus(); }catch(e){} } }
 function sheetClose(el,reason){ var B=BG(); el.classList.remove("show"); if(B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el,reason); }
 function closeSheets(){ ["resBox","podBox","fullBox","newBox","boardBox","lineBox","skipBox","timesBox","qualBox","pickBox","fanBox","rivBox"].forEach(function(id){ var el=$(id); if(el.classList.contains("show")||(BG()&&BG().sheet&&BG().sheet.isOpen(el))) sheetClose(el,"go"); }); }
 function hintSync(){

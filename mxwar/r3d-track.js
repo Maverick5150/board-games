@@ -19,7 +19,7 @@ import {buildRelief,buildStartFine,shadowRows} from "./r3d-dirt-relief.js";
 import {wantSoil,soilKinds,hasHi,LOOSE_M,PACKED_M} from "./r3d-dirt-soil.js";
 const MARKS_M=[PACKED_M,PACKED_M], CRUMB_M=LOOSE_M;   /* (the tiles are built at the sizes of r3d-dirt-soil.js now: the stand-ins are the real ones) */
 import {createBlocks,shoulderOf} from "./r3d-props.js";
-import {clodTile} from "./r3d-floor.js";
+import {clodTile,clodTileSteps,CLOD_L} from "./r3d-floor.js";
 import {createRuts} from "./r3d-ruts.js";
 /* (number 20, brief 81: ruts that remember where every bike went; the TV tier's single mesh; race3d.js sets the switch before a world is built, the world key carries it) */
 const RUTS={want:true,gl:null};
@@ -91,14 +91,15 @@ vFxz=(modelMatrix*vec4(transformed,1.0)).xz;`);
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
 uniform sampler2D uPatch; uniform sampler2D uCrumb; uniform sampler2D uClod; uniform vec4 uKey2; varying vec2 vFxz;`)
       .replace("#include <map_fragment>",`#include <map_fragment>
-vec4 fA=texture2D(uCrumb,vFxz*0.4167), fB=texture2D(uCrumb,vec2(0.8253*vFxz.x-0.5646*vFxz.y,0.5646*vFxz.x+0.8253*vFxz.y)*0.137+vec2(0.37,0.11));
-vec4 fC=texture2D(uClod,vFxz*0.625+vec2(0.13,0.41));   /* (the floor team: clods and crumbs of 3 - 25 cm, one tile every 1.6 m) */
-{ vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)); float fq=0.30+0.70*smoothstep(0.40,0.66,pt.g); diffuseColor.rgb*=mix(0.78,0.31+1.1*fC.r,fq); float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), t=fA.r*2.0*mix(1.0,fB.r*2.0,0.8); t*=t;
-  float arc=pt.b*2.0-1.0; diffuseColor.rgb*=t*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${dimOf(look,!lo)>0?"0.80":"1.0"}; }`)
-      .replace("#include <normal_fragment_maps>",`{ vec2 g=(fA.gb*2.0-1.0)*0.75+(fC.gb*2.0-1.0)*1.3; float c8=0.8253, s8=0.5646; vec2 h=(fB.gb*2.0-1.0)*0.6; g+=vec2(c8*h.x+s8*h.y,-s8*h.x+c8*h.y); normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
-      .replace("#include <aomap_fragment>",GL_KEY2+`reflectedLight.directDiffuse*=0.25+0.75*fA.a*fB.a; reflectedLight.indirectDiffuse*=fA.a*fB.a;`);
+vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)), fC=texture2D(uClod,vFxz*${(1/CLOD_L).toFixed(5)}+vec2(0.13,0.41)), fD=texture2D(uClod,vFxz*${(1/(CLOD_L*1.37)).toFixed(5)}+vec2(0.57,0.29));
+fC=mix(fC,fD,clamp((fD.a-fC.a)*2.5+(pt.g-0.5)*5.0+0.5,0.0,1.0));   /* (the clods of 3 - 15 cm with their light baked in, r3d-floor.js clodTile: twice, at 3.2 and 4.4 m, the higher crown wins, so neither repeat shows and no blend averages them flat) */
+{ float damp=smoothstep(0.46,0.68,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), arc=pt.b*2.0-1.0;   /* (difference 1: the clods carry the light and dark; the loose tile's own blobs, squared and blown up to 7 m, were the floor's cells: it is not read here any more) */
+  float fm=fC.r*3.0; fm+=${lo?0.45:0.20}*fm*max(fm-1.0,0.0)+${lo?0.10:0.60}*max(1.0-fm,0.0);   /* (the crowns brighter again, the mip chain averages the brightest texels away first; the gaps a little less black: #17110d, not #0d0a08. The lit tiers' lamps are warmer and harder: less of both, a cooler soil) */
+  diffuseColor.rgb*=vec3(${lo?"1.08,0.975,0.85":"0.98,1.0,1.10"})*fm*(1.0-0.42*damp)*(1.0+0.22*dry)*(1.0+arc*0.95)*${(dimOf(look,!lo)>0?0.80:1.0)*0.60}; }`)
+      .replace("#include <normal_fragment_maps>",`{ vec2 g=(fC.gb*2.0-1.0)*0.45; normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
+      .replace("#include <aomap_fragment>",GL_KEY2);
   };
-  m.customProgramCacheKey=()=>"mx-floor31"+(dimOf(look,!lo)>0?"d":"");
+  m.customProgramCacheKey=()=>"mx-floor33"+(dimOf(look,!lo)>0?"d":"");
   return m;
 }
 
@@ -131,7 +132,7 @@ export function kindTiles(look,tier){
 }
 ['tilled','line','loam','clay','sand','clayline','sandline'].forEach(k=>{ try{ wantSoil(k,512); }catch(e){} });   /* (all seven at once, 0.4 MB: the page keeps them) */
 /* [live] the soil tiles a world of quality q needs, in steps (race3d.js V.prepareWorld warms them before the world) */
-export function* soilWarmSteps(q){ yield* soilTilesSteps(); }
+export function* soilWarmSteps(q){ yield* soilTilesSteps(); yield* clodTileSteps(); }
 
 /* ---------------- the dirt shader (injected into three's standard / Lambert material), number 30 B ----------------
    Three reads on the TV: uTrack (track space: the slopes of the relief the mesh cannot carry, its hollows, where dirt lies loose), uMarks (the packed clay with its tyre tracks, laid along the way they ride and from the racing line, so the tracks
@@ -180,11 +181,11 @@ if(vTraf+(mxC.r-0.5)*0.7+0.16*sin(vWxz.x*2.3+vWxz.y*1.1)>0.22) discard;
 float mxU=abs(vDir.w), mxS=vTm.x, mxLat=vTm.y, mxWr=0.0;
 float mxBl=sin(vWxz.x*0.23+1.4*sin(vWxz.y*0.15))*sin(vWxz.y*0.19+1.2*sin(vWxz.x*0.12+0.7));
 float mxX=(mxLat+uGt.y*(uGt.z-1.0)*0.5)/uGt.y, mxKs=floor(mxX+0.5), mxDl=(mxX-mxKs)*uGt.y, mxIn=step(-0.5,mxKs)*step(mxKs,uGt.z-0.5), mxH=fract(sin(mxKs*12.9898+4.1)*43758.5), mxQ=mxS-uGt.x, mxLn=2.0+1.1*mxH, mxWb=0.035*sin(mxQ*2.3+mxH*20.0);
-float mxRu=mxIn*(1.0-smoothstep(0.030,0.075,abs(mxDl-mxWb)))*smoothstep(-0.5,0.3,mxQ)*(1.0-smoothstep(mxLn-1.0,mxLn,mxQ)), mxGe=sign(mxDl-mxWb)*mxRu*(1.0-mxRu)*4.0;
+float mxRu=mxIn*(1.0-smoothstep(0.075,0.125,abs(mxDl-mxWb)))*smoothstep(-0.5,0.3,mxQ)*(1.0-smoothstep(mxLn-1.0,mxLn,mxQ)), mxGe=sign(mxDl-mxWb)*mxRu*(1.0-mxRu)*4.0;
 float mxFn=1.0-0.80*smoothstep(uGt.x+7.0,max(uGt.x+30.0,uGt.w),mxS), mxHw=uGt.y*uGt.z*0.5, mxMs=smoothstep(uGt.x+5.0,uGt.x+13.0,mxS), mxMe=0.0;
-for(int mi=0;mi<5;mi++){ float fi=float(mi), h1=fract(sin(fi*7.13+1.3)*4375.85), h2=fract(sin(fi*3.77+5.1)*2918.3), c1=(h1*2.0-1.0)*mxHw*mxFn+1.1*sin(mxS*0.045*(0.7+h2)+h1*30.0)*mxFn, dl=mxLat-c1, g=(1.0-smoothstep(0.035,0.095,abs(dl)))*smoothstep(-0.25,0.55,sin(mxS*0.11*(0.6+h2)+h2*50.0))*mxMs*(0.45+0.4*h2);
+for(int mi=0;mi<7;mi++){ float fi=float(mi), h1=fract(sin(fi*7.13+1.3)*4375.85), h2=fract(sin(fi*3.77+5.1)*2918.3), c1=(h1*2.0-1.0)*mxHw*mxFn+1.1*sin(mxS*0.045*(0.7+h2)+h1*30.0)*mxFn, dl=mxLat-c1, g=(1.0-smoothstep(0.07,0.13,abs(dl)))*smoothstep(-0.25,0.55,sin(mxS*0.11*(0.6+h2)+h2*50.0))*mxMs*(0.45+0.4*h2);
   mxRu=max(mxRu,g); mxMe+=sign(dl)*g*(1.0-g)*4.0; }
-mxGe+=mxMe*0.6;
+mxGe+=mxMe*0.9;
 float mxG=mxRu;
 float mxLs=mxT.a*0.40+0.42*smoothstep(0.80,1.0,mxU)+0.4*smoothstep(1.0,1.25,mxU)+0.16*mxBl+0.10-0.55*mxG+(mxC.r-0.5)*1.5+(mxC.a-0.94)*0.3;
 #else
@@ -210,7 +211,7 @@ float mxWet=clamp(vWet+0.12*mxMp+(1.0-mxT.b)*0.4*uNight.w+mxWr*0.22+mxGd*0.5-mxK
 mxWet=clamp(mxWet+uRt.z*(0.65*mxDp+0.5*mxPo)*(1.0-0.7*mxLp),0.0,1.0); mxAO*=1.0-uRt.z*0.72*smoothstep(0.03,0.6,mxDp); mxLu*=(1.0-uRt.z*(0.36*mxDp+0.30*mxPo))*(1.0+uRt.z*0.30*mxLp);
 #endif
 #ifdef MX_START
-mxLu=mix(mxLu,1.0,0.25*(1.0-mxK))*(1.0+0.14*mxBl)*(1.0-0.34*mxG)*0.80; mxWet=clamp(mxWet+0.30*mxG-0.10*mxBl,0.0,1.0);
+mxLu=mix(mxLu,1.0,0.25*(1.0-mxK))*(1.0+0.14*mxBl)*(1.0-0.46*mxG)*0.80; mxWet=clamp(mxWet+0.30*mxG-0.10*mxBl,0.0,1.0);
 #endif
 `;
 const GL_COLOR=`diffuseColor.rgb*=clamp(mxLu,0.30,1.7)*(1.0+1.3*uWetK.x)*(1.0-0.22*smoothstep(0.35,1.0,mxWet))*mix(vec3(1.0),vec3(1.12,0.97,0.82),smoothstep(0.3,1.0,mxWet))*(1.0-0.42*mxPud)*(1.0+0.16*mxK*(1.0-vWet))*mix(1.0-uWear.z,1.0-0.35*uWear.z,mxK*(1.0-vWet));
@@ -523,6 +524,7 @@ function rutsWire(R,G,L2,m,mat,info,look){
   const ruts=createRuts(R,{look:look}), {PM,UVl,nc}=G, ns=R.ns, nt=ruts.nt, nv=ruts.nv, D0=ruts.data;
   for(let p=0;p<D0.length;p+=4){ D0[p]=128; D0[p+1]=128; D0[p+2]=0; D0[p+3]=128; }   /* neutral until the night is set */
   const tex=new THREE.DataTexture(D0,nv,nt,THREE.RGBAFormat); tex.colorSpace=THREE.NoColorSpace; tex.wrapS=THREE.ClampToEdgeWrapping; tex.wrapT=THREE.RepeatWrapping; tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearFilter; tex.generateMipmaps=false; tex.needsUpdate=true;
+  mat.addEventListener("dispose",()=>{ tex.dispose(); }); m.geometry.addEventListener("dispose",()=>{ tex.dispose(); });   /* (audit: the ruts' texture was left on the GPU after every race: one more a race, 48 x the track's rows) */
   const U=mat.userData.mx; U.uRuts={value:tex}; U.uRt={value:new THREE.Vector4(0.5/nt,2.6*ruts.soil.gain,ruts.soil.ink,ruts.soil.pol)}; mat.defines=Object.assign({},mat.defines,{MX_RUT:1});   /* uRt: half a row (the rows sit on whole steps), the slopes' gain, the strength of the look */
   const am=m.geometry.attributes.aMem, mem=am.array, mr1=new Int32Array(ns+1).fill(-1), mr2=new Int32Array(ns+1).fill(-1);
   L2.forEach((r,ri)=>{ if(mr1[r]<0) mr1[r]=ri; else mr2[r]=ri; });

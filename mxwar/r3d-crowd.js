@@ -20,11 +20,13 @@ export const SEATS={w:0.55,row:0.85,aisles:44,aisle:0.66};   /* a seat 0.55 m wi
 const PPL=/*[people]*/{sit:[[1.017,1.017],[1.007,1.007],[1.05,1.05],[1.067,1.067],[1.114,1.114],[1.114,1.114],[1.058,1.058],[1.105,1.105],[1.12,1.12],[1.048,1.048],[1.028,1.028],[1.052,1.052],[1.081,1.081],[0.992,0.992],[0.889,0.889],[0.869,0.869]],up:[[1.41,1.41],[1.392,1.392],[1.468,1.468],[1.498,1.498],[1.581,1.581],[1.58,1.58],[1.481,1.481],[1.566,1.566],[1.592,1.592],[1.464,1.464],[1.429,1.429],[1.471,1.471],[1.523,1.523],[1.366,1.366],[1.194,1.194],[1.159,1.159]],hw:[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1],curly:[1,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0],kid:[14,15]}/*[/people]*/;
 /* what a crowd wears on a night at the races (linear light; the last number = how often): mostly dark, denim, grey and white; the bright ones are rare and washed out (stand/pack.js colours the far rows from the same list) */
 const PAL={
-  shirt:[[.012,.012,.014,13],[.030,.031,.035,11],[.019,.024,.051,9],[.086,.088,.094,8],[.231,.235,.239,8],[.481,.477,.460,8],[.552,.559,.566,4],[.282,.037,.035,6],[.129,.020,.023,4],[.041,.085,.233,5],[.103,.159,.271,5],[.044,.068,.048,4],[.090,.094,.054,3],[.390,.143,.053,2],[.430,.311,.107,2],[.188,.132,.084,5],[.102,.062,.041,3],[.382,.190,.206,2],[.049,.145,.145,1],[.111,.055,.159,1]],
+  shirt:[[.012,.012,.014,16],[.030,.031,.035,14],[.019,.024,.051,12],[.052,.054,.058,10],[.110,.112,.116,6],[.200,.198,.190,3],[.260,.262,.266,1],[.150,.022,.024,2],[.080,.014,.016,3],[.030,.060,.150,3],[.060,.095,.160,4],[.044,.068,.048,8],[.090,.094,.054,7],[.190,.090,.040,1],[.250,.190,.075,1],[.120,.085,.056,9],[.070,.045,.030,7],[.230,.120,.130,1],[.035,.100,.100,1],[.080,.040,.110,1]],
   pants:[[.055,.090,.180,9],[.020,.030,.065,5],[.014,.014,.017,7],[.240,.180,.105,3],[.110,.115,.125,3]],
   skin:[[.610,.370,.255,9],[.520,.295,.185,8],[.360,.185,.100,5],[.165,.075,.038,4],[.075,.034,.019,2]],
   head:[[.012,.010,.010,8],[.040,.022,.013,9],[.110,.060,.028,6],[.330,.215,.090,4],[.330,.320,.310,4],[.170,.050,.016,1],   /* hair: 0-5 */
         [.014,.014,.016,8],[.480,.480,.472,4],[.243,.032,.030,4],[.024,.041,.123,5],[.100,.100,.104,4],[.089,.089,.053,2],[.317,.252,.161,2],[.377,.140,.049,1]]};   /* caps and hats: 6-13 */
+/* (package 12: the stands are a calm dark mass, the track is what the eye goes to: the light on the people x 0.45, the top tier darker still, dull clothes) */
+const DIM=0.45, UPPER=0.6;
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(3)+","+c[1].toFixed(3)+","+c[2].toFixed(3)+")").join(",")+");\n";
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
 const HASH=`uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
@@ -49,7 +51,7 @@ const REACH=`float reach(float c){ return 44.0*(1.0-smoothstep(0.18,0.55,c)); }`
 /* the uniforms both share, and the per-frame work: frame(dt, tw, clk (race seconds or null), lap, len, RST (the riders' states) or null, Li (the leader), done) */
 export function crowdState(o){
   const spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const key=new Int16Array(6).fill(-1), want=new Float32Array(6), hold=new Float32Array(6);
-  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain},uGainC:{value:o.gainC},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
+  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain*DIM},uGainC:{value:o.gainC*DIM},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
   let doneT=-1; const FG=o.fight||null;   /* number 11: a fight (r3d-fight.js): { on, x, z }: the people nearest to it get up, point and film */
   /* a place that keeps following its rider until he is down again; then it fades (the people sit down one after the other) */
   const put=(k,x,z,r,w)=>{ let f=-1; for(let i=1;i<6;i++) if(key[i]===k){ f=i; break; } if(f<0) for(let i=1;i<6;i++) if(spots[i].w<0.06&&want[i]<=0){ f=i; key[i]=k; spots[i].w=0; break; } if(f<0) return; const s=spots[f]; s.x=x; s.y=z; s.z=r; want[f]=w; hold[f]=0.5; };
@@ -88,7 +90,7 @@ export function seatCards(o){
         /* who: never the same as his neighbour or the one in front of him; a child one time in fourteen */
         const fr=front?front[Math.min(front.length-1,line.length)]:-1; let id=0; for(let k=0;k<6;k++){ id=R()<0.07?PPL.kid[(R()*2)|0]:(R()*14)|0; if(id!==prev&&id!==fr) break; } prev=id; line.push(id);
         if(grp>0) grp--; else { col=-1; if(R()<0.07){ grp=1+((R()*4)|0); col=[7,9,5,0,3,2,10,7,13,14][(R()*10)|0]; } }   /* friends who came in the same colour */
-        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(bd.band,t,rf,L.len);
+        const sh=col>=0?col:pickE(PAL.shirt,R,0,PAL.shirt.length,o.year?ERA[eraOf(o.year)]:null), sk=PPL.curly[id]?2+((R()*3)|0):pickI(PAL.skin,R,0,5), hd=PPL.hw[id]?pickI(PAL.head,R,6,14):sk>2?0:pickI(PAL.head,R,0,6), pt=pickI(PAL.pants,R,0,5), lt=o.light(bd.band,t,rf,L.len).map(v=>v*(bd.band>=2?UPPER:1));
         if(o.skip&&o.skip(x,z)) continue;   /* (number 13: the mouth of the riders' tunnel) */
         const P=PS[Math.min(SIX-1,rf*SIX|0)], D=DS[Math.min(SIX-1,rf*SIX|0)]; P.push(x,y,z,Math.atan2(-nz,-nx)); D.push(id+16*sk+128*hd+2048*pt+16384*sh,0.001+R()*0.998,lt[0],lt[1]); } }
     front=line; } }
@@ -156,7 +158,7 @@ export function crowdRows(o){
        would have HERE. (With the row's average the people were half as wide on the straights, three times as wide in the corners, and leaned when seen along the stand.) */
     const A=o.LV(pr[0]), B=o.LV(pr[2]), met=(Q,i)=>{ const j=i%segs, u=j?Q.U[j]-Q.U[j-1]:Q.U[segs]-Q.U[segs-1], v=Q.U[j+1]-Q.U[j]; return (u+v)*0.5*segs; };
     for(let s=0;s<=b.sub;s++){ const t=s/b.sub, L=o.LV(pr[0]+(pr[2]-pr[0])*t), y=pr[1]+(pr[3]-pr[1])*t;
-      for(let i=0;i<=segs;i++){ const p=o.ring.pts[i%segs], c=o.light(bi,t,i/segs,L.len); P.push(L.X[i],y,L.Z[i]); RX.push(i/segs); LN.push(A.U[i],(B.U[i]-A.U[i])/rows,met(A,i),(met(B,i)-met(A,i))/rows); RW.push(t*rows,bi,rows,b.cards?1:0); N.push(p.nx,p.nz,da,db); C.push(c[0]*(b.k||1),c[1]*(b.k||1)); } }
+      for(let i=0;i<=segs;i++){ const p=o.ring.pts[i%segs], c=o.light(bi,t,i/segs,L.len); P.push(L.X[i],y,L.Z[i]); RX.push(i/segs); LN.push(A.U[i],(B.U[i]-A.U[i])/rows,met(A,i),(met(B,i)-met(A,i))/rows); RW.push(t*rows,bi,rows,b.cards?1:0); N.push(p.nx,p.nz,da,db); C.push(c[0]*(b.k||1)*(bi>=2?UPPER:1),c[1]*(b.k||1)*(bi>=2?UPPER:1)); } }
     for(let s=0;s<b.sub;s++) for(let i=0;i<segs;i++){ const a=base+s*(segs+1)+i, e=a+segs+1; I.push(a,a+1,e,a+1,e+1,e); } });
   const g=new THREE.BufferGeometry(), at=(k,A,n)=>g.setAttribute(k,new THREE.Float32BufferAttribute(A,n)); at("position",P,3); at("aRing",RX,1); at("aLen",LN,4); at("aRow",RW,4); at("aOut",N,4); at("aLt",C,2); g.setIndex(I);
   const U=Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog),{map:{value:photo("art/stand-rows.webp")},uGain:o.U.uGain,uFogK:o.U.uFogK,uSpot:o.U.uSpot,uAll:o.U.uAll,uT:o.U.uT,uFar:o.U.uFar,uFlash:o.U.uFlash,uBlur:LENS.blur}); U.map.value.wrapS=THREE.RepeatWrapping;

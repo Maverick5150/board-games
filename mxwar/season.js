@@ -64,6 +64,7 @@ function defaultOpts(){
     injuries:"on",       // on | off: a rider who falls hard may miss a round or two and comes back a little slow (injury.js); no key = off
     worst:"off",          // on | off: the very worst, super rare (injury.js); needs injuries on; Off until the stopped-race picture exists
     r2:"on",             // race realism, second pass: on | off: how races end and start, the gate pick of the second moto, a noisier qualifying, the person's rider by the computer skill (racecraft.js); a season saved before has no key = off
+    era:"on",            // on | off: the bike of the year leaves the gate as it did then (layouts.js eraK, course.js launch); a season saved before has no key = off
     ruts:"on"            // number 20: on | off: the track remembers where every bike went (r3d-ruts.js, view only); a season saved before has no key = off (the old fixed ruts)
   };
 }
@@ -85,6 +86,7 @@ function normalize(o){
   d.worst=d.worst==="on"||d.worst===true?"on":"off";
   d.ruts=d.ruts==="off"||d.ruts===false?"off":"on";
   d.r2=d.r2==="off"||d.r2===false?"off":"on";
+  d.era=d.era==="off"||d.era===false?"off":"on";
   return d;
 }
 
@@ -386,7 +388,7 @@ var FL_BAND=0.05;   /* lap 1 after turn 1 may ride this much quicker / slower th
 function firstLap(G,info){
   var Ly=MX.Layouts, B=MX.Beat; if(!Ly||!Ly.startInfo||!B||!B.paceOf||!(info.p>0)||!G.cal||!G.cal.length) return;
   var c=G.cal[Math.min(G.ri,G.cal.length-1)], pace=B.paceOf(G.series,info.rl), p=info.p*pace;   /* (the fast hands' pace: the model's lap is p x pace, the lap the 3D view fits its course to) */
-  var si=Ly.startInfo(G.series,G.year,c.n||(G.ri+1),c,p,info.rl); if(!si) return;
+  var si=Ly.startInfo(G.series,G.year,c.n||(G.ri+1),c,p,info.rl,G.o&&G.o.era==="on"); if(!si) return;
   var rate2=si.Tlap/p, flG=si.T1/rate2, tau=si.th/si.T1;   /* flG: lap 1's road at the later laps' pace (model seconds); tau: the standing start's share of it */
   var lo=flG*(tau+(1-tau)/(1+FL_BAND)), hi=flG*(tau+(1-tau)/(1-FL_BAND));   /* the first laps whose ride after turn 1 is within the band of lap 2 */
   var fl=info.fl>0?info.fl*pace:flG; fl=Math.max(lo,Math.min(hi,fl));
