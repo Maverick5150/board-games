@@ -151,7 +151,7 @@ function make(X){
       return 1;
     }
     if(!closing()) return k==="crash"&&(s.told.crash|0)>=5?0.2:k==="top5"&&A.now-(s.told.top5At||-1e9)<120000?0.12:k==="points"&&((s.told.points|0)>=4||A.now-(s.told.pointsAt||-1e9)<90000)?0.1:1;   /* (a review: the top three read 12 times in a Main, the points 16 times: the order every 2 minutes at most, the points 4 times a race) */
-    if(k==="pack"||k==="stats"||k==="points") return k==="points"&&r.isFinal?0.6:0;
+    if(k==="pack"||k==="stats"||k==="points") return k==="points"&&r.isFinal?0.6:k==="pack"&&A.tk&&A.tk.relax?0.6:0;   /* (2026-12-27: the last resort before a silence (relax): a real fight in the pack rather than 14 s of nothing on the last lap of a moto) */
     if(k==="top5") return 0.25;
     if(k==="recap") return 2;
     if(k==="you") return 1.4;
