@@ -74,6 +74,7 @@ function play(G,o){
     var lady=false; try{ lady=!!(o.V.interviewLady&&o.V.interviewLady()); }catch(e){}
     /* she asks: the two-shot (waist up, both in three-quarter profile, he bigger); one short close shot of her for a single question; with no woman on the stage the picture stays on him, listening */
     if(!rider){ st.ex2=0; var ask=s.who==="L"||lady;
+      if(!lady&&s.who==="L"){ shot("two"); later(function(){ shot("two"); },1300); later(function(){ shot("two"); },2800); return; }   /* (she is still being made: the picture stays on him and goes over to her as soon as she is there) */
       if(lady){ if(s.key==="open"||s.key==="handover"){ shot("two"); } else if(dur<3600&&(st.ex%2===0)){ shot("lady"); later(function(){ shot("two"); },Math.min(2300,dur*0.7)); } else shot("two"); return; }
       if(s.key==="open"){ shot("wide"); later(function(){ shot("close"); },Math.min(2200,dur*0.6)); } else { shot(dur>3400?"react":"close"); if(dur>3400) later(function(){ shot("close"); },dur*0.55); } void ask; return; }
     st.ex++; shot("close"); var cut=[];
