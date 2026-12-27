@@ -39,6 +39,7 @@ var K={
   luck:0.002,                     /* a session's own luck: up to this share of a lap lost */
   shift:0.006,                    /* the track gets quicker or rougher for everybody between the sessions (+- this share) */
   crash:0.028, sore:[0.003,0.009],/* a session lost to a crash, per rider and session; the other one is then a little slower too (sore, a spare bike): a good man can stand far down the list for it */
+  q2:{sx:0.006,mx:0.016},          /* race realism, second pass (G.o.r2): how far a rider's qualifying can be off his race form (a share of a lap, at most) */
   pole:{sx:0.970,smx:0.970,mx:0.950}   /* the fastest lap of the day against the round's typical race lap (an open track, one hard lap: about as quick as the best lap of the race, measured) */
 };
 
@@ -143,6 +144,7 @@ function build(G,entry,F){
   var old=G.year<2007, ses=old?["Practice 1","Practice 2"]:["Qualifying 1","Qualifying 2"], sh=(2*hu(sd,ri,3,402)-1)*K.shift, used={};
   function lap(x,luck,s){ var t=Math.round(base*(1+x+luck+(s===1?Math.max(0,sh):Math.max(0,-sh)))); while(used[t]) t++; used[t]=1; return t; }   /* (every time its own thousandth) */
   function row(id,x,h){   /* two sessions; one of them can be lost to a crash */
+    if(G.o.r2==="on") x+=(K.q2[G.series==='mx'?'mx':'sx'])*(2*hu(sd,ri*4+5,h,407)-1)*(0.4+1.2*hu(sd,ri*4+6,h,408));   /* (race realism, second pass: the sessions do not show the race's order to the place: a man is quick in one, tight in the other) */
     var c1=hu(sd,ri*4+1,h,403)<K.crash, c2=!c1&&hu(sd,ri*4+2,h,403)<K.crash, l1=K.luck*hu(sd,ri*4+1,h,404), l2=K.luck*hu(sd,ri*4+2,h,404);
     if(c1||c2) x+=K.sore[0]+(K.sore[1]-K.sore[0])*hu(sd,ri*4+3,h,406);
     var t1=c1?null:lap(x,l1,0), t2=c2?null:lap(x,l2,1);

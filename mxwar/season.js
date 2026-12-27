@@ -63,6 +63,7 @@ function defaultOpts(){
     rough:"on",           // number 10: on | clean | off: rough riding, take-outs, gestures and the officials' rulings (rough.js); "clean" = clean fights only; no key = off
     injuries:"on",       // on | off: a rider who falls hard may miss a round or two and comes back a little slow (injury.js); no key = off
     worst:"off",          // on | off: the very worst, super rare (injury.js); needs injuries on; Off until the stopped-race picture exists
+    r2:"on",             // race realism, second pass: on | off: how races end and start, the gate pick of the second moto, a noisier qualifying, the person's rider by the computer skill (racecraft.js); a season saved before has no key = off
     ruts:"on"            // number 20: on | off: the track remembers where every bike went (r3d-ruts.js, view only); a season saved before has no key = off (the old fixed ruts)
   };
 }
@@ -83,6 +84,7 @@ function normalize(o){
   d.injuries=d.injuries==="off"||d.injuries===false?"off":"on";
   d.worst=d.worst==="on"||d.worst===true?"on":"off";
   d.ruts=d.ruts==="off"||d.ruts===false?"off":"on";
+  d.r2=d.r2==="off"||d.r2===false?"off":"on";
   return d;
 }
 
@@ -221,11 +223,12 @@ function posKey(r){ return r.pos!=null?r.pos:500; }
    so a rider who started 3 rounds is not rated like a full season) and his wins per start (x2, at most 1; the same prior). 45 / 35 / 20 per cent. A generated
    privateer is 0. The people (and the seats they fill) all ride at one rating: that of a good top-10 rider of THAT year (the average of the year's 2nd to 5th): anybody's race,
    never the champion's level, never the back of the field. + - * / only (every device the same bits); read from the riders' own data, so a season saved before needs nothing new. */
-var RT={hLo:2,hHi:5,hK:1};
+var RT={hLo:2,hHi:5,hK:1,sk:{easy:[1,1],hard:[6,10]}};
 function ratingOf(G,id){
   var r=G.riders[id]; if(!r) return 0;
   if(r.kind==="human"){   /* a person: the average rating of that year's real riders who finished RT.hLo..RT.hHi (2nd to 5th) in the championship, x RT.hK */
-    var sum=0, c=0; G.roster.forEach(function(x){ var R=G.riders[x]; if(R.kind==="pro"&&R.pos!=null&&R.pos>=RT.hLo&&R.pos<=RT.hHi){ sum+=proRating(G,R); c++; } });
+    var lo=RT.hLo, hi=RT.hHi, sk=G.o&&G.o.r2==="on"&&RT.sk[G.o.skill]; if(sk){ lo=sk[0]; hi=sk[1]; }   /* (race realism, second pass: the computer skill sets how good a person's rider is among the real ones: Easy a front runner, Hard a mid-pack man) */
+    var sum=0, c=0; G.roster.forEach(function(x){ var R=G.riders[x]; if(R.kind==="pro"&&R.pos!=null&&R.pos>=lo&&R.pos<=hi){ sum+=proRating(G,R); c++; } });
     var h=c?RT.hK*sum/c:0.5; return Math.round((h>1?1:h)*1000)/1000; }
   if(r.kind!=="pro") return 0;
   return proRating(G,r);
@@ -341,6 +344,7 @@ function startRace(G){
   if(G.race) return [];
   if(!G.round) startRound(G);
   var RG=G.round, r=Round.current(RG), ent=Round.entrants(RG);
+  if(G.o.r2==="on"&&MX.Craft&&MX.Craft.gateOrder) try{ ent=MX.Craft.gateOrder(G,RG,r,ent)||ent; }catch(x){}   /* (race realism, second pass: the gate pick of a second moto is the first moto's finish, racecraft.js) */
   gateStart(G.o);
   var o=clone(G.o.war); o.len=r.len;   /* (len: the round's laps, the season screen's estimate; a timed race finds its own laps on the clock) */
   if(o.cards==null) o.cards="auto";    /* mxbeat: every race is a beat race: 52 cards per rider whatever the House row says (race.js deals them; the row's value is kept as o.house) */
