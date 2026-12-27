@@ -2001,6 +2001,16 @@ export function createCams(VIEW){
     { const me=VIEW.mode==="race"&&!RP?meList():null; if(me&&me.length){ const q=VIEW.rs[me[0]]; if(q&&q.pos){ cam.updateMatrixWorld(); tv3.copy(q.pos).project(cam); youOut=(shot.type==="onboard"&&shot.subj===me[0])||(tv3.z<1&&Math.abs(tv3.x)<1&&Math.abs(tv3.y)<1)?0:youOut+Math.max(0,dt); } } }   /* (his own onboard: his eyes are the picture) */
   }
 
+  /* ---------------- E1 (v131): WHO IS IN THE PICTURE (the announcers talk about what the camera shows) ----------------
+     see(i, hide): rider index i is in the live picture: in the frame (inside 96 % of both half-sides), at least a tenth of the picture high and, with hide, not behind anything solid or another rider (seenNow >= 0.5).
+     0 = no; -1 = unknown (an instant replay is on: the frame holds other moments). seeSeat(seat, hide) the same by the game's seat. Cheap (no allocation): the announcers ask it for a handful of riders. */
+  function seeIdx(i,hide){
+    const r=VIEW.rs[i]; if(!r||!r.pos) return 0; if(RP) return -1; if(r.gone&&!r.crash) return 0;
+    cam.updateMatrixWorld(); const m=cam.matrixWorldInverse.elements, p=r.pos, tn=Math.tan(cam.fov*PI/360), as=cam.aspect||1.78, z=-(m[2]*p.x+m[6]*p.y+m[10]*p.z+m[14]); if(z<0.8) return 0;
+    const x=(m[0]*p.x+m[4]*p.y+m[8]*p.z+m[12])/(z*tn*as), y=(m[1]*p.x+m[5]*p.y+m[9]*p.z+m[13])/(z*tn); if(Math.abs(x)>0.96||Math.abs(y)>0.96||1.85/(2*z*tn)<0.10) return 0;
+    return hide&&!(seenNow(cam.position.x,cam.position.y,cam.position.z,i)>=0.5)?0:1; }
+  const seeSeat=(seat,hide)=>{ const i=VIEW.rs.findIndex(x=>x.seat===seat); return i<0?0:seeIdx(i,hide); };
+  function seeAll(out,hide){ const n=VIEW.rs.length; for(let i=0;i<n;i++) out[i]=seeIdx(i,hide); return n; }
   /* ---------------- the presets and the tools ---------------- */
   function setMode(m){ if(!m) return mode; if(!MODES.some(x=>x.id===m)) return mode; if(m===mode) return mode; mode=m; camS.snap=true; replayCancel("camera"); if(shot&&shot.type!=="gate"&&VIEW.mode==="race") pickShot(true); return mode; }
   function nextMode(){ const i=MODES.findIndex(x=>x.id===mode); return setMode(MODES[(i+1)%MODES.length].id); }
@@ -2029,6 +2039,7 @@ export function createCams(VIEW){
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },
     solidList:()=>{ for(let i=0;i<8&&!(SOL&&SOL.w===VIEW.world&&SOL.m>=SOL.M.length);i++) solids(); return SOL&&SOL.m>=SOL.M.length?SOL.L:null; },   /* (number 14: the things that stand on the ground, for the show's lenses) */
+     see:seeSeat, seeIdx:seeIdx, seeAll:seeAll,   /* E1 */
      sees:sees, safeCam:safeCam, safeWith:safeWith, dirtTop:dirtTop, terrainAt:terrainAt, inFloor:inFloor, corners:()=>CORN,
     trackCam:trackCam, featCam:featCam, cornerCam:cornerCam, lineCam:lineCam, crashCam:crashCam, yellowCam:yellowCam, gateCam:gateCam, turn1Cam:turn1Cam, spotCam:spotCam, secPt:secPt
   };
