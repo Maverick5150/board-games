@@ -210,12 +210,12 @@ function drawPitches(S,L,lane,yr){ const a=(S.tall||[]).length, rnd=rngf(911); f
 function crowdPlaces(C,G,L,V,E,q,res,SI,wet,sites,rnd,lane){
   const lo=!!q.lo, P=[], den=V.p, cap=q.lite?1800:lo?5600:q.rank>=2?8600:6400, step=(lo?0.86:0.66)/(0.72+0.42*den), NP=16, sit=[], stand=[]; const At=MXG.CrowdAtlas, pl=At&&At.people||[];
   for(let p=0;p<NP;p++) (pl[p]&&(pl[p].sit||/sit|chair|cooler/i.test(String(pl[p].kind||"")))?sit:stand).push(p); const any=stand.length?stand:[0];
-  const EX=C.exit, put=(x,z,look,hillside)=>{ if(wet(x,z)>0.25||EX&&(EX.near(x,z)<3.3||EX.yard(x,z))) return; const y=L.hf(x,z)-0.02, S=hillside&&sit.length&&rnd()<0.34?sit:any; P.push([x,y,z,look+(rnd()-0.5)*0.9,S[(rnd()*S.length)|0],rnd(),0.94+rnd()*0.12,0.84+rnd()*0.3]); };
+  const EX=C.exit, put=(x,z,look,hillside)=>{ if(wet(x,z)>0.25||EX&&(EX.near(x,z)<3.3||EX.yard(x,z))) return; const y=L.hf(x,z)-0.02, S=hillside&&sit.length&&rnd()<0.34?sit:any; P.push([x,y,z,look+(rnd()-0.5)*0.9,S[(rnd()*S.length)|0],rnd(),0.90+rnd()*0.17,0.72+rnd()*0.44]); };
   const Co=CO(), o={};
   for(let sd=0;sd<2;sd++){ const sg=sd?1:-1, R=E.side[sd];
     for(let s=0;s<C.L;s+=step){ const fi=s/E.st, i=Math.floor(fi)%E.n, u=fi-Math.floor(fi), a=R[i], b=R[(i+1)%E.n]; if(!a.ok||!b.ok) continue; const hot=E.hot[i], cl=vnoise(s/8.5+sd*61,3.7), f=Co.frame(C,s,o), ext=a.e+(b.e-a.e)*u;
       const p=clamp((0.26+0.92*hot)*(0.45+1.05*cl)*(0.6+0.5*den),0,0.97), rows=hot>0.85?3:hot>0.6?2:1, back=Math.atan2(-Math.cos(f.th)*sg,Math.sin(f.th)*sg);   /* (toward the dirt: minus the side's own direction) */
-      for(let r=0;r<rows;r++){ if(rnd()>p*(r===0?1:r===1?0.82:0.6)) continue; const lat=sg*(f.hw+ext+0.8+r*0.78+rnd()*0.4), ds=(rnd()-0.5)*step, x=f.x-Math.sin(f.th)*lat+Math.cos(f.th)*ds, z=f.z+Math.cos(f.th)*lat+Math.sin(f.th)*ds;
+      for(let r=0;r<rows;r++){ if(rnd()>p*(r===0?1:r===1?0.82:0.6)) continue; const lat=sg*(f.hw+ext+0.8+r*0.78+rnd()*rnd()*1.5), ds=(rnd()-0.5)*step*1.25, x=f.x-Math.sin(f.th)*lat+Math.cos(f.th)*ds, z=f.z+Math.cos(f.th)*lat+Math.sin(f.th)*ds;
         if(G.d(x,z,9,s)<2.6||G.d(x,z,5)<1.9) continue; put(x,z,back-sg*0.35); }   /* (a little up the track, where the riders come from) */
       /* groups on the bank behind: where the land lets them see */
       if(!(SI&&SI.crowd.length)&&rnd()<(V.f==="flat"||V.f==="basin"?0.16:0.34)*den*(0.35+0.65*hot)){ const lat0=ext+5+rnd()*rnd()*(V.f==="mount"?52:38), lat=sg*(f.hw+lat0), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(L.inn(x,z)&&rnd()<0.6) continue; const up=L.hf(x,z)-f.y; if(vnoise(x/11,z/11)<0.42||up<-3||(V.f==="flat"&&lat0>16)) continue;
@@ -388,7 +388,7 @@ void main(){ vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d; 
   for(int i=0;i<6;i++) ex=max(ex,uSpot[i].w*(1.0-smoothstep(uSpot[i].z*0.4,uSpot[i].z,distance(uSpot[i].xy,aP.xz))));
   float on=step(fract(aD.y*7.31)*0.86+0.08,ex)*step(-0.35,sin(uT*(2.0+aD.y*2.4)+aD.y*41.0)), flip=(vw>0.5&&vw<3.5)?(sa>0.0?uMir:1.0-uMir):step(0.5,fract(aD.y*3.7));
   float col=mod(aD.x,2.0)*10.0+on*5.0+vw, row=floor(aD.x*0.5+0.01), el=clamp((cameraPosition.y-aP.y-1.0)/d,0.0,1.2), k=aV*aD.z*step(1.7,d), hop=on*abs(sin(uT*6.6+aD.y*40.0))*0.06;
-  vec3 up=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el)), p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1)+up*(position.y*2.2+hop))*k;
+  vec3 up=normalize(vec3(-n.x*0.4*el,1.0,-n.y*0.4*el)), p=aP.xyz+(vec3(n.y,0.0,-n.x)*(position.x*1.1)+up*(position.y*2.2*(0.95+0.10*fract(aD.y*13.1))+hop))*k;
   vL=0.48+0.34*dot(n,uSd)+dot(vec2(n.y,-n.x),uSd)*position.x*2.6+(position.y-0.4)*0.42;
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
   float u=mix(0.5+position.x,0.5-position.x,flip); vUv=vec2((col+0.012+u*0.976)/20.0,(row+1.0-0.004-position.y*0.972)/8.0);
@@ -596,7 +596,7 @@ export function* outdoorSteps(C,look,q,root,ctx){
   /* the people: one instanced card mesh */
   const nP=P.length, pP=new Float32Array(nP*4), pD=new Float32Array(nP*4), pV=new Uint8Array(nP).fill(1); const sL=Math.hypot(sun[0],sun[2]), sX=sun[0]/sL, sZ=sun[2]/sL; P.forEach((p,i)=>{ pP.set([p[0],p[1],p[2],p[3]],i*4); pD.set([p[4],p[5],p[6],p[7]*(0.58+0.42*gm.light(p[0]+sX*2.2,p[2]+sZ*2.2))],i*4); });   /* (who stands under the trees stands in their shade) */
   const vP=new THREE.InstancedBufferAttribute(pV,1), spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const lead=new THREE.Vector4(0,0,70,0), uT={value:0};
-  if(nP){ const pm=cardMesh("people",VS_MAN,photo((CA[tier]&&CA[tier].src)||"art/crowd-"+tier+".webp"),{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.40,0.45,0.56)},uSn:{value:new THREE.Vector3(1.22,1.14,1.0)},uK:{value:new THREE.Vector3(0.74,0,0.4)}}); pm.renderOrder=1; pm.material.uniforms.uGain.value.set(1.12,1.08,1.02); root.add(pm); }
+  if(nP){ const pm=cardMesh("people",VS_MAN,photo((CA[tier]&&CA[tier].src)||"art/crowd-"+tier+".webp"),{aP:new THREE.InstancedBufferAttribute(pP,4),aD:new THREE.InstancedBufferAttribute(pD,4),aV:vP},nP,{uSpot:{value:spots},uLead:{value:lead},uT:uT,uMir:{value:1},uSd:{value:SD},uSh:{value:new THREE.Vector3(0.30,0.35,0.48)},uSn:{value:new THREE.Vector3(1.24,1.12,0.94)},uK:{value:new THREE.Vector3(0.88,0,0.4)}}); pm.renderOrder=1; pm.material.uniforms.uGain.value.set(1.02,0.98,0.93);   /* (number 30 E: deeper shade, warmer sun, richer cloth, each person his own height and brightness) */ root.add(pm); }
   const CAMP=lane?yield* campSteps({plan:lane,hf:L.hf,q:q,sun:sun,uT:uT}):null; if(CAMP) root.add(CAMP.group);   /* (hidden: only the flight shows it) */
   yield "world:horizon";
   const far=ridges(G,V,mixc(hor,top,0.10),lo); root.add(far); const cl=clouds(G,V,hor,lo,rnd); if(cl) root.add(cl);
