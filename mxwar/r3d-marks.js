@@ -13,7 +13,7 @@ export function marksFor(key,yr){ return (MARKS[key]||[]).filter(m=>yr>=m.from&&
 /* ---------------- the pictures ---------------- */
 export function paint(x,R){
   const T=(t,cx,cy,s,f,o,fo)=>{ x.font=(fo||"italic 900 ")+s+"px 'Arial Black',Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; if(o){ x.lineWidth=s*0.16; x.strokeStyle=o; x.lineJoin="round"; x.strokeText(t,cx,cy); } x.fillStyle=f; x.fillText(t,cx,cy); },
-    board=(r,bg,fg,t,s,o)=>{ const w=r[2]-r[0], h=r[3]-r[1]; bg=mixh(bg,"#5a5650",0.32); fg=fg==="#ffffff"?"#d4d0c6":fg; x.fillStyle="#9a968c"; x.fillRect(r[0],r[1],w,h); x.fillStyle=bg; x.fillRect(r[0]+2,r[1]+2,w-4,h-4); x.fillStyle="rgba(255,255,255,.05)"; x.fillRect(r[0]+2,r[1]+2,w-4,4); T(t,r[0]+w/2,r[1]+h/2+1,s,fg,o); };   /* (package 6: a board after some seasons: a third of its colour gone, the white frame and letters grey, no shine) */
+    board=(r,bg,fg,t,s,o)=>{ const w=r[2]-r[0], h=r[3]-r[1]; bg=mixh(bg,"#5a5650",0.45); fg=fg==="#ffffff"?"#bcb8ae":fg; x.fillStyle="#9a968c"; x.fillRect(r[0],r[1],w,h); x.fillStyle=bg; x.fillRect(r[0]+2,r[1]+2,w-4,h-4); x.fillStyle="rgba(255,255,255,.05)"; x.fillRect(r[0]+2,r[1]+2,w-4,4); T(t,r[0]+w/2,r[1]+h/2+1,s,fg,o); };   /* (package 6: a board after some seasons: a third of its colour gone, the white frame and letters grey, no shine) */
   board(RECT.leap,"#b81c24","#ffffff","LAROCCO'S LEAP",17,"#3a0509");
   board(RECT.henry,"#1f5a2e","#ffffff","HENRY HILL",21,"#0a2a14");
   board(RECT.whoop,"#5d6a3a","#ffffff","WHOOP MONSTER",17,"#1c2410"); { const r=RECT.whoop, q=(function(){ let a=77; return ()=>(a=(a*16807)%2147483647)/2147483647; })(); for(let i=0;i<46;i++){ x.fillStyle=["#3c4426","#7a6a3e","#2b3219","#8b8f5a"][i&3]; x.beginPath(); x.ellipse(r[0]+4+q()*(r[2]-r[0]-8),r[1]+3+q()*(r[3]-r[1]-6),5+q()*9,3+q()*5,q()*3,0,7); x.fill(); } T("WHOOP MONSTER",(r[0]+r[2])/2,r[1]+17,17,"#ffffff","#1c2410"); }
@@ -29,7 +29,7 @@ export function paint(x,R){
     body("#4a5230"); x.save(); x.beginPath(); x.rect(r[0],r[1],68,84); x.clip(); blot(r[0],r[1]+20,r[2],r[3]); x.restore(); body("rgba(0,0,0,0)");
     x.fillStyle="#4a5230"; for(let i=0;i<9;i++){ const a=q()*6.28, d=10+q()*16; x.beginPath(); x.moveTo(cx+Math.cos(a)*d,r[1]+60+Math.sin(a)*8); x.lineTo(cx+Math.cos(a)*(d+4),r[1]+66+q()*8); x.lineTo(cx+Math.cos(a)*(d-2),r[1]+62); x.fill(); }   /* (rags) */
     x.fillStyle="#c9a47c"; x.beginPath(); x.ellipse(cx,r[1]+13,6.2,8,0,0,7); x.fill(); x.fillStyle="#3c4426"; x.beginPath(); x.ellipse(cx,r[1]+7,8,4.5,0,Math.PI,0); x.fill(); x.fillStyle="#d8d2c0"; x.fillRect(cx-1,r[1]+22,2,6); x.fillStyle="#e8453c"; x.fillRect(cx+29,r[1]+37,8,4); x.fillStyle="#17171a"; x.fillRect(cx+29,r[1]+40,2,2); x.fillRect(cx+35,r[1]+40,2,2); }
-  x.globalCompositeOperation="multiply"; x.fillStyle="rgb(172,169,162)"; x.fillRect(0,384,512,128); x.globalCompositeOperation="source-over";   /* (package 6: weathered: the boards take the light of their place, they do not glow; shadeFences lays the shade on) */
+  x.globalCompositeOperation="multiply"; x.fillStyle="rgb(152,149,142)"; x.fillRect(0,384,512,128); x.globalCompositeOperation="source-over";   /* (package 6: weathered: the boards take the light of their place, they do not glow; shadeFences lays the shade on) */
 }
 
 /* ---------------- placing ---------------- */

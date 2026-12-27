@@ -95,8 +95,9 @@ function packedBuild(kind,W){
   for(let q=0;q<P.cr;q++){ const r=0.004+0.010*Math.pow(rnd(),1.8), x=rnd()*L, y=rnd()*L; clod(h,tone,W,m,m,x,y,r,rnd,0.78+0.3*rnd()); }
   for(let k=0;k<N;k++){ h[k]=h[k]*0.8; }   /* (flattened: they were walked and ridden on) */
   for(let k=0;k<N;k++){ h[k]+=0.0009*(rnd()-0.5); tone[k]*=1+0.10*(rnd()-0.5); }
-  /* the long shallow grooves: they wander (periodic along u), cross, some fade in and out */
-  for(let t=0;t<P.g;t++){ const c0=rnd()*L, a1=0.04+0.30*rnd()*rnd(), a2=0.10*rnd(), p1=rnd()*TAU, p2=rnd()*TAU, w=0.035+0.060*rnd()*rnd()+0.012, dep=P.gd*(0.5+0.8*rnd()), fp=rnd()*TAU, fr=1+(rnd()*2|0), dk=P.pol-0.06*rnd(), tilt=(rnd()-0.5)*0.5;
+  /* the long shallow grooves: they wander (periodic along u), cross, some fade in and out. (difference 14: at 30 % darker with a swing of 2 m they were the hair cracks and ink squiggles down a start straight
+     seen from above; now they swing gently over the 4 m, at most 17 cm, 9 - 19 cm wide, 13 - 17 % darker: the depth draws them) */
+  for(let t=0;t<P.g;t++){ const c0=rnd()*L, a1=0.03+0.14*rnd()*rnd(), a2=0.025*rnd(), p1=rnd()*TAU, p2=rnd()*TAU, w=0.047+0.050*rnd()*rnd(), dep=P.gd*(0.5+0.8*rnd()), fp=rnd()*TAU, fr=1+(rnd()*2|0), dk=1-(1-P.pol)*0.45-0.03*rnd(), tilt=(rnd()-0.5)*0.5;
     for(let i=0;i<W;i++){ const s=i*m, A=TAU*s/L, fade=0.35+0.65*(0.5+0.5*Math.sin(fr*A+fp)), c=c0+tilt*Math.sin(A+p1)*0+a1*Math.sin(A+p1)+a2*Math.sin(2*A+p2), W2=w*2.2, j0=Math.floor((c-W2)/m), j1=Math.ceil((c+W2)/m);
       for(let j=j0;j<=j1;j++){ const x=(j*m-c)/w, ax=Math.abs(x), k=ix(j)*W+i; if(ax<1){ const pr=(1-ax*ax)*fade; h[k]-=dep*pr*(0.75+0.25*(h[k]>-1?1:0)); tone[k]*=1-(1-dk)*pr; } else if(ax<2.2){ const e=Math.exp(-(ax-1)*(ax-1)*3)*fade; h[k]+=dep*0.30*e; tone[k]*=1+0.10*e; } } } }
   /* tyre tracks (difference 14 f): a line 12 cm wide without a gap, the whole way along (the tile wraps); six to a tile, swinging 0.2 - 0.9 m across and crossing, fading to a sixth and back (ten straight ones side by side were rails); the knobs only a faint ripple in it, not a doormat */
