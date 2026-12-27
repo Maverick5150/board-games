@@ -22,7 +22,9 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,now,clear,clearDist} from "./r3d-util.js";
 import {motionMode} from "./r3d-quality.js";
-import {createPreGate} from "./r3d-pregate.js";   /* the gate's own cameras of the wait (the walk, the faces, the place) */
+import {createPreGate} from "./r3d-pregate.js";
+import {createPyro} from "./r3d-pyro.js";
+import {createLot} from "./r3d-lot.js";   /* the party in the lot outside the stadium */   /* the flames and the dark house of the opening show */   /* the gate's own cameras of the wait (the walk, the faces, the place) */
 import {commit,PB,NB,BIKE} from "./r3d-riders.js";   /* brief 72: the LITE replay ring re-poses the live riders' meshes from its samples */
 import {poseBike,hideBike} from "./r3d-bike.js";
 import {createGuard} from "./r3d-camfix.js";   /* the audit of broken pictures: the framing guard (the rider out from under the page's panels) */
@@ -1424,7 +1426,7 @@ export function createCams(VIEW){
       if(!slab(ex,px-ex,b.x0,b.x1,lfT)||!slab(ey,py-ey,0,b.y1,lfT)||!slab(ez,pz-ez,b.z0,b.z1,lfT)) continue;
       if(lfT[1]>=lfT[0]&&lfT[1]>=0&&lfT[0]<=1) return false; }
     return true; }
-  const PG=createPreGate({view:VIEW,E:E,T:T,RG:RG,shot:()=>shot,cut:()=>{ camS.snap=true; },terrainAt:terrainAt,safeCam:(p,c)=>safeCam(p,c),free:()=>freeRect()});
+  const PG=createPreGate({view:VIEW,E:E,T:T,RG:RG,pyro:createPyro(THREE,VIEW),lot:createLot(VIEW),shot:()=>shot,cut:()=>{ camS.snap=true; },terrainAt:terrainAt,safeCam:(p,c)=>safeCam(p,c),free:()=>freeRect()});
   function rigStart(dt,snap){
     const g=VIEW.gate, K=shot.k, rs=VIEW.rs, asp=VIEW.W/Math.max(1,VIEW.H), port=asp<1, racing=VIEW.mode==="race";
     let n=0, minD=1e9, leadD=-1e9, d1=-1e9, d2=-1e9, d3=-1e9;
@@ -1780,12 +1782,14 @@ export function createCams(VIEW){
     if(!sv.lite){ sv.vis=copyTo(sv.vis,R.vis); sv.pos=copyTo(sv.pos,R.pos); sv.mud=copyTo(sv.mud,R.mud); sv.lens=copyTo(sv.lens,R.lens); sv.fa=fa?copyTo(sv.fa,fa):null; sv.wind=copyTo(sv.wind,R.wind); sv.sm=copyTo(sv.sm,sm); sv.sc=sc?copyTo(sv.sc,sc):null; sv.lite=true; }   /* (the live riders' drawn state: put back by preStep) */
     const th2=Math.tan(cam.fov*PI/360), dtE=Math.max(1e-3,P.e1T-P.e0T);
     cam.updateMatrixWorld(); lCQ.copy(cam.quaternion).invert();
+    const rpf=GLB.MXWar&&GLB.MXWar.Engine&&GLB.MXWar.Engine.rpFeed;   /* the bikes' sound in a slow-motion replay: the engines play the ring's riders (mxsound.js rpFeed) */
     for(let i=0;i<n;i++){ const o=i*LR, Bn=f<0.5?b0:b1;
       if(!(Bn[o+14]>0.5)||!(b0[o+14]>0.5)&&!(b1[o+14]>0.5)){ hideBike(R.M,i); R.vis[i]=0; sm.fill(0,i*32,i*32+32); continue; }
       const A=b0[o+14]>0.5?b0:b1, Z=b1[o+14]>0.5?b1:b0, L=k=>A[o+k]+(Z[o+k]-A[o+k])*f;   /* (a rider shown in only one of the two samples: that one) */
       lP.set(L(0),L(1),L(2)); lQ0.set(A[o+3],A[o+4],A[o+5],A[o+6]); lQ1.set(Z[o+3],Z[o+4],Z[o+5],Z[o+6]); lQ0.slerp(lQ1,f); lBM.compose(lP,lQ0,lS1);
       lS.compF=L(7); lS.compR=L(8); lS.spinF=L(9); lS.spinR=L(10); lS.mud=Bn[o+11]>=0?L(11):null; lS.steer=L(12); lS.red=Bn[o+13]>0.5; lS.kc=Bn[o+68]|0;
       { const q=R.pb, ob=i*24, e=lBM.elements; if(q){ for(let k=0;k<16;k++) q[ob+k]=e[k]; q[ob+16]=lS.compF; q[ob+17]=lS.compR; q[ob+18]=lS.spinF; q[ob+19]=lS.spinR; q[ob+20]=lS.mud!=null?lS.mud:-1; q[ob+21]=lS.steer; q[ob+22]=lS.red?1:0; q[ob+23]=lS.kc|0; } }   /* brief 99: the bike's pose as R.pb has it, so the level of detail is worked out again from the lens as drawn (r3d-riders.js relod) */
+      if(rpf){ const gi=REC.ghOff+i*GH; rpf(i,lP.x,lP.y,lP.z,A[gi+6]+(Z[gi+6]-A[gi+6])*f,A[gi+9]>0.5&&Z[gi+9]>0.5,A[gi+11]>0.5||Z[gi+11]>0.5,P.style?0.4:0.7); }
       const dx=lP.x-cam.position.x, dy=lP.y-cam.position.y, dz=lP.z-cam.position.z, dd=Math.sqrt(dx*dx+dy*dy+dz*dz);   /* the level of detail as from the replay's lens (race3d.js rider(): the same rule) */
       lV.set(dx,dy+0.6,dz).applyQuaternion(lCQ); const dz2=-lV.z, off=dz2<-1||Math.abs(lV.x)>th2*cam.aspect*dz2+4||Math.abs(lV.y)>th2*dz2+4;
       lS.lodD=(dz2>0.5?Math.min(dd,dz2*1.02):dd)*(th2/0.577)*(off?2.6:1); lS.lodCut=!!P.cut;
@@ -1833,7 +1837,7 @@ export function createCams(VIEW){
   function rpLimits(){ const often=RPX.set==="often", est=(+VIEW.lenLaps||0)*((VIEW.C&&VIEW.C.Tlap)||60), long=est>480; return {gap:often?30:45,max:often?(long?8:5):(long?5:3),long:long}; }
   function isMeI(i){ const r=VIEW.rs[i]; return !!(r&&VIEW.meSeats&&VIEW.meSeats.indexOf(r.seat)>=0); }
   function rpEvent(k,i,info){
-    if(VIEW.mode!=="race"||i==null||i<0||!VIEW.rs[i]) return;
+    if(VIEW.mode!=="race"||i==null||i<0||!VIEW.rs[i]||VIEW.clip) return;   /* (number 14: nothing is kept while a clip plays the race again) */
     info=info||{}; const T=+VIEW.T||0, rank=info.rank!=null?info.rank:-1, me=isMeI(i);
     RPX.dbg["e_"+k]=(RPX.dbg["e_"+k]|0)+1;
     let sc=0;
@@ -1945,7 +1949,7 @@ export function createCams(VIEW){
   function camera(dt){
     if(!shot) return;
     const sh=shot.type, off=motion()==="off"; if(SG.i>=0&&SG.G&&!off) sightFill(VIEW.mode==="race"?14:60); else if(VIEW.mode!=="race"&&VIEW.C&&VIEW.world&&VIEW.world.fin&&!VIEW.world.fin.__line) lineCam();
-    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off"){ if(!RPX.keep){ record(); if(mode==="auto"&&!VIEW.finished) missStep(); keepStep(); } }   /* (brief 72: nothing with Instant replays Off) */
+    if(!RP&&VIEW.mode==="race"&&!off&&VIEW.R&&RPX.set!=="off"&&!VIEW.clip){ if(!RPX.keep){ record(); if(mode==="auto"&&!VIEW.finished) missStep(); keepStep(); } }   /* (brief 72: nothing with Instant replays Off) */
     else if(REC&&!RP&&RPX.set==="off") recDispose();
     let snap=camS.snap||dt<=0;
     const j=shot.subj>=0?shot.subj:VIEW.leaderIdx();
@@ -1978,7 +1982,7 @@ export function createCams(VIEW){
     /* never inside the dirt, a berm or a wall: the fixed spots are kept above the grid's dirt, the followers above the exact ground under them */
     if(!RG.follow){ safeCam(E,RG.clr); if(VIEW.C.kind==="stadium"&&sh!=="wide"&&sh!=="heli"&&sh!=="gate"&&!(sh==="bcast"&&!RP)) inFloor(E); }   /* (the broadcast stands in the stands, like the stadium-wide) */
     /* never inside the stands (the stadium's real seats, not the base profile): at least 2.5 m above whatever the bowl has under the eye; on the floor (d < 0) nothing changes */
-    { const BY=VIEW.world&&VIEW.world.ctx&&VIEW.world.ctx.bowlY; if(BY){ const b=BY(E.x,E.z); if(b&&b.d>-0.5&&E.y<b.y+2.5) E.y=b.y+2.5; } }
+    { const BY=VIEW.world&&VIEW.world.ctx&&VIEW.world.ctx.bowlY; if(BY&&!RG.outside){ const b=BY(E.x,E.z); if(b&&b.d>-0.5&&E.y<b.y+2.5) E.y=b.y+2.5; } }
     cTarget.copy(T);
     cam.position.copy(E); cam.lookAt(T);
     if(RG.roll) cam.rotateZ(-ROLL.x);
@@ -1988,7 +1992,7 @@ export function createCams(VIEW){
     if(RG.sx||RG.sy||camShifted){ cam.updateProjectionMatrix(); const pe=cam.projectionMatrix.elements; pe[8]=-RG.sx; pe[9]=-RG.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); camShifted=!!(RG.sx||RG.sy); }   /* (round 2: the lens shift: the picture's centre moves to (sx, sy) in NDC, the camera is not turned) */
     camS.roll=ROLL.x;
     if(RP) liteApply(RP);   /* brief 72: the replay's frame onto the live meshes, from the lens just placed */
-    else if(VIEW.mode==="race"&&VIEW.dir&&RPX.set!=="off") VIEW.dir.saw(cam,null);
+    else if(VIEW.mode==="race"&&VIEW.dir&&RPX.set!=="off"&&!VIEW.clip) VIEW.dir.saw(cam,null);
     /* is the person's rider in the frame? (the director brings him back after 5 s out of it: milestone 2) */
     /* is the shot's subject in the frame? (shot.out: seconds he has been out of it: the director ends a shot whose subject is gone, and the tests read it) */
     if(!RP&&VIEW.mode==="race"&&shot.subj>=0&&!shot.free&&sh!=="gate"&&sh!=="wide"&&(sh!=="bcast"||shot.cam)&&(sh!=="line"||rolledOn())&&sh!=="onboard"){ const q=VIEW.rs[shot.subj]; if(q&&q.pos){ cam.updateMatrixWorld(); tv3.copy(q.pos).project(cam); shot.out=(tv3.z<1&&Math.abs(tv3.x)<0.98&&Math.abs(tv3.y)<0.98)?0:(shot.out||0)+Math.max(0,dt);
@@ -2023,7 +2027,8 @@ export function createCams(VIEW){
     setShot:setShot, pickShot:pickShot, director:director, camera:camera, force:force, focus:focus,
     /* the director's decision log (every cut: race time, shot, subject, why) and the story now on: the tests read them */
     get dirLog(){ return dLog; }, clearLog:function(){ dLog.length=0; }, story:function(){ return story?{kind:story.kind,seats:story.seats.slice(),src:story.src,until:+story.until.toFixed(2),applied:story.applied}:null; },
-    sees:sees, safeCam:safeCam, safeWith:safeWith, dirtTop:dirtTop, terrainAt:terrainAt, inFloor:inFloor, corners:()=>CORN,
+    solidList:()=>{ for(let i=0;i<8&&!(SOL&&SOL.w===VIEW.world&&SOL.m>=SOL.M.length);i++) solids(); return SOL&&SOL.m>=SOL.M.length?SOL.L:null; },   /* (number 14: the things that stand on the ground, for the show's lenses) */
+     sees:sees, safeCam:safeCam, safeWith:safeWith, dirtTop:dirtTop, terrainAt:terrainAt, inFloor:inFloor, corners:()=>CORN,
     trackCam:trackCam, featCam:featCam, cornerCam:cornerCam, lineCam:lineCam, crashCam:crashCam, yellowCam:yellowCam, gateCam:gateCam, turn1Cam:turn1Cam, spotCam:spotCam, secPt:secPt
   };
 }

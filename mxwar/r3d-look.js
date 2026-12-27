@@ -206,7 +206,7 @@ export function createLook(renderer,opts){
     }catch(e){ capRT=null; L._envError="capture: "+String(e&&e.stack||e).slice(0,400); }
   }
   function setTier(name){ if(!TIERS[name]) return false; forced=name; tierName=name; setFlags(TIERS[name]); return true; }
-  L.setFlags=setFlags; L.setTier=setTier;
+  L.setFlags=setFlags; L.setTier=setTier; try{ if(typeof window!=="undefined") window.__mxLook=L; }catch(e){}   /* (the test bench reaches the look from the page) */
   function cssVigOn(on){
     if(!opts.host) return;
     if(on&&!cssVig){ cssVig=document.createElement("div"); cssVig.className="mx-v3__vig"; cssVig.setAttribute("aria-hidden","true");
