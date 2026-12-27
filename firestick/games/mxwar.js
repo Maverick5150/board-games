@@ -2860,7 +2860,7 @@
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
         return '<div class="mxp-suc' + (p.ready ? " is-ready" : "") + '" style="' + H.seatStyle(hex(j)) + '"><span class="mxp-tok" aria-hidden="true">' + tok + "</span><b>" + esc(p.name) + (cpu ? cpuIco() : "") + "</b>" +
-          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing on the phone...") + "</span></div>";
+          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing on the phone" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "") + "...") + "</span></div>";
       }).join("");
       var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike) cnt[p.bike] = (cnt[p.bike] || 0) + 1; }); t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
     }
@@ -2896,11 +2896,12 @@
         sub: esc("On your phones: a team (the makes of " + D.year + ") and a number free that season (the real riders keep theirs). Then the season's real riders fill the gate" + (si ? ": " + si.riders + " of them" : "") + "."),
         body: '<div class="mxp-su" id="mxpSu"></div><p class="mxp-teams" id="mxpTeams"></p>', buttons: [{ id: "go", label: "Start the season", sub: phonesN ? "It starts by itself when every rider is ready" : "" }],
         hint: "Players: pick your number and team on your phones", info: { kind: "signup" } });
+      var suEnd = Date.now() + (window.__mxpSuTO || 90000), suIv = setInterval(function () { if (done || ui.ph !== "signup") { clearInterval(suIv); return; } var l = Math.max(0, Math.ceil((suEnd - Date.now()) / 1000)); if (l !== ui.suLeft) { ui.suLeft = l; renderSignup(); } }, 1000);   /* (the audit: a phone that never answers kept "Choosing on the phone..." with no end in sight: the seconds that are left show) */
       renderSignup();
       SEATS.forEach(function (s, j) { if (H.isPhone(s.color)) askSeat(j); });
       check();
       var why = await Promise.race([pr, allIn]);
-      done = true; ui.step = null;
+      done = true; ui.step = null; clearInterval(suIv); ui.suLeft = null;
       SEATS.forEach(function (s, j) { if (!ui.picks[j].ready) { H.interrupt(s.color); autoPick(j); } });
       renderSignup();
       try { localStorage.setItem("bg_mxwar_party_last", JSON.stringify({ sid: cfg.sid, n: n })); } catch (e) { }
