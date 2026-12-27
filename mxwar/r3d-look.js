@@ -135,6 +135,7 @@ export function createLook(renderer,opts){
     rim.intensity=full?base.rim:0; kick.intensity=full?base.kick:0; bounce.intensity=full?base.bounce:0; rim.visible=kick.visible=bounce.visible=full;
     KEY.apply(L,keyPlan,full);   /* (the key's make-up over the flat ground's own light: r3d-key.js) */
     renderer.toneMappingExposure=venueExp*e;
+    { const sk=L._world&&L._world.ctx&&L._world.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u) u.uK.value=Math.pow(Math.max(0.5,e),-0.55); }   /* (sky team: a tier whose exposure lifts the lit world to the TV's sunlight lifts the sky with it: the sky is brought back to what the TV shows, measured: the post chain's own grade takes the rest) */
   }
   /* ---- tiers and flags ---- */
   /* the tier nobody asked for: Reduce effects, a weak GPU or ANY TV (the Fire TV Stick model is not measured yet: design for the weakest) = no post chain at all (low / stick); a touch phone = the
