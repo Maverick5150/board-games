@@ -285,6 +285,7 @@ var nameUI=null;
 function humanNames(n){ var B=BG(); if(!n) return []; if(nameUI&&B&&B.names) return B.names.list(n,nameUI.values()); var a=[]; for(var i=0;i<n;i++) a.push(n===1?"You":"Player "+(i+1)); return a; }
 function bikeOptions(cur){
   var list=A.MODERN.slice(), si=seasonInfo(cfg.sid), D=si&&DATA[si.id];
+  if(D) list=list.filter(function(m){ return D.riders.some(function(r){ return r.bike===m; }); });   /* (facts audit: only makes that raced that season: no GasGas in 1980) */
   if(D) D.riders.forEach(function(r){ if(r.bike&&list.indexOf(r.bike)<0) list.push(r.bike); });
   if(cur&&list.indexOf(cur)<0) list.push(cur);
   return list.map(function(b){ return '<option value="'+esc(b)+'"'+(b===cur?" selected":"")+">"+esc(b)+"</option>"; }).join("");
@@ -424,7 +425,7 @@ function drawOne(){
 function openRoundPicker(){
   var B=BG(), O=MX.OneRace, id=cfg.sid; if(!B||!B.picker||!O){ toast("The race list needs the page to finish loading."); return; }
   loadSeason(id).then(function(D){ var r=O.find(D,cfg.oneN);
-    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race on its real track, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
+    B.picker.open({eyebrow:"Choose the race",title:D.year+" "+LONG[D.series],sub:"One race of that season, with the real riders of that year.",groups:[{head:plural(D.rounds.length,"race"),items:O.items(D)}],chosen:String(r.n),aspect:4/3,
       render:function(n){ return O.pic(D,n); },pickLabel:"Race here",keepLabel:"Keep this race",refocus:"#roundCard",onPick:function(n){ cfg.oneN=+n; drawOne(); }}); },function(){ toast("Couldn't load that season (offline?)."); });
 }
 function pointsWords(F){

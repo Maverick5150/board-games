@@ -6,7 +6,7 @@
   "style": "pins it and keeps pinning it",
   "facts": [
    {
-    "y0": 1999,
+    "y0": 2002,
     "y1": 2007,
     "text": "Ricky Carmichael is called the GOAT, the greatest of all time."
    },
@@ -52,12 +52,12 @@
   "style": "tidy and steady",
   "facts": [
    {
-    "y0": 2008,
+    "y0": 2010,
     "y1": 2017,
     "text": "Ryan Dungey is called Diesel, because he just keeps going."
    },
    {
-    "y0": 2015,
+    "y0": 2016,
     "y1": 2016,
     "text": "Dungey stood on the supercross podium 31 times in a row."
    }
@@ -137,11 +137,6 @@
     "y1": 1996,
     "text": "Jeff Ward is called Wardy."
    },
-   {
-    "y0": 1979,
-    "y1": 1996,
-    "text": "Ward never lost at the Motocross of Nations, in the 125, 250 and 500 classes."
-   }
   ]
  },
  "cooper-webb": {
@@ -209,16 +204,11 @@
   "home": "California",
   "style": "tall and stylish",
   "facts": [
-   {
-    "y0": 1982,
-    "y1": 1986,
-    "text": "David Bailey was one of the most loved American heroes of his time."
-   }
-  ]
+   ]
  },
  "jeff-emig": {
   "name": "Jeff Emig",
-  "home": "Kansas City, Missouri",
+  "home": "Kansas City, Kansas",
   "style": "carried momentum, all or nothing",
   "facts": [
    {
@@ -253,7 +243,7 @@
  },
  "jason-anderson": {
   "name": "Jason Anderson",
-  "home": "",
+  "home": "Edgewood, New Mexico",
   "style": "wild-looking, loose and busy",
   "facts": [
    {
@@ -363,11 +353,6 @@
     "y1": 1988,
     "text": "Johnny O'Mara is called the O'Show."
    },
-   {
-    "y0": 1984,
-    "y1": 1988,
-    "text": "The O'Show name comes from his 1984 supercross title."
-   }
   ]
  },
  "chuck-sun": {
@@ -402,7 +387,7 @@
  },
  "hunter-lawrence": {
   "name": "Hunter Lawrence",
-  "home": "Maleny, Australia",
+  "home": "Landsborough, Australia",
   "style": "steady and adaptable",
   "facts": []
  },
