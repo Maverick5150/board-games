@@ -447,8 +447,8 @@ function bodyBuild(d){
       withMat(MAT.muff,{m:new THREE.Matrix4().compose(mp,mq,V(MUF.SX,1,MUF.SZ)),uv:"none",ao:1}));
     /* the end cap (milestone 2): a bright machined ring round a dark face and a short outlet pipe, the first thing the chase camera sees */
     const mcm=new THREE.Matrix4().compose(me,mq,V(MUF.SX,1,MUF.SZ));
-    B.add(lathe(d>=1&&!TV?[[0.0300,-0.002],[0.0362,0.0],[0.0376,0.006],[0.0376,0.017],[0.0330,0.023],[0.0215,0.023],[0.0205,0.019]]:[[0.03,0],[0.0376,0.006],[0.0376,0.017],[0.021,0.023]],S(d,18,12,10)),withMat(MAT.capR,{m:mcm,uv:"none",ao:1}));
-    B.add(lathe([[0.0215,0.019],[0.0215,0.010],[0.001,0.010]],S(d,14,10,8)),withMat(MAT.cap,{m:mcm,uv:"none"}));
+    B.add(lathe(d>=1&&!TV?[[0.0300,-0.002],[0.0362,0.0],[0.0376,0.006],[0.0376,0.017],[0.0330,0.023],[0.0215,0.023],[0.0205,0.019]]:[[0.03,0],[0.0376,0.006],[0.0376,0.017],[0.021,0.023]],S(d,18,12,8)),withMat(MAT.capR,{m:mcm,uv:"none",ao:1}));
+    B.add(lathe([[0.0215,0.019],[0.0215,0.010],[0.001,0.010]],S(d,14,10,6)),withMat(MAT.cap,{m:mcm,uv:"none"}));
     if(d>=1&&!TV){ B.add(lathe([[0.0168,0.008],[0.0168,0.040],[0.0150,0.041]],S(d,14,8,6)),withMat(MAT.steel,{m:mcm,uv:"none"})); B.add(lathe([[0.0150,0.041],[0.0150,0.012],[0.001,0.012]],S(d,12,8,6)),withMat(MAT.outlet,{m:mcm,uv:"none"})); }
     if(d>=2) B.add(lathe([[0.0552,0.150],[0.0566,0.152],[0.0566,0.166],[0.0552,0.168]],24),withMat(MAT.aluD,{m:new THREE.Matrix4().compose(mp,mq,V(MUF.SX,1,MUF.SZ)),uv:"none"})); }   /* its strap */
   B.mark('before-hoses');
@@ -636,7 +636,7 @@ function swingBuild(d){
   /* the rear brake line (milestone 2): from the caliper along the top of the right arm toward the pivot */
   if(d>=1) B.add(sweep([V(-L+0.030,-0.060,0.094),V(-L+0.070,0.002,0.108),V(-L+0.15,0.036,0.110),V(-0.30,0.038,0.110),V(-0.12,0.046,0.112),V(-0.06,0.030,0.124)],0.0046,TV?3:S(d,6,5,5),{per:S(d,3,1,1),caps:!TV}),withMat(MAT.hose,{uv:"none",ao:0.85}));   /* (round 12: three-sided on the TV, a 9 mm black hose) */
   /* (round 12) two clips hold it to the arm's top */
-  if(d>=1) for(const x of [0.22,0.40]) B.add(new THREE.BoxGeometry(0.011,0.016,0.015),withMat(MAT.blackM,{m:Tm(-x,hh(x)+0.0045,0.1065),uv:"none",ao:0.8}));
+  if(d>=1&&!TV) for(const x of [0.22,0.40]) B.add(new THREE.BoxGeometry(0.011,0.016,0.015),withMat(MAT.blackM,{m:Tm(-x,hh(x)+0.0045,0.1065),uv:"none",ao:0.8}));
   /* the linkage: a rocker and two dog-bones under the arms in front of the shock */
   if(d>=2){ B.add(blob(0.055,0.025,0.012,3,4,8),withMat(MAT.alu,{m:Tm(-0.105,-0.098,0.0),ao:0.7,uv:"none"})); B.addM(rod(V(-0.10,-0.098,0.045),V(-0.27,-0.075,0.045),0.0075,0.0075,5),withMat(MAT.aluD,{uv:"none"})); }
   return B.geometry();
@@ -715,9 +715,9 @@ function farBuild(){
   B.add(plateFace(1,3,1),withMat(MAT.plateF,{m:PLATE_M,uv:"none"}));
   /* swingarm (two arms at the riding angle) and the shock */
   /* (round 12: the arms were four-sided rods, the shock a square post in the accent colour: planks at 20 m) */
-  { const am=new THREE.Matrix4().compose(PIVOT,new THREE.Quaternion().setFromAxisAngle(V(0,0,1),Math.atan2(PIVOT.y-RA.y,PIVOT.x-RA.x)),V(1,1,1)); [-1,1].forEach(sd=>B.add(boxLoft(pick(SWST,[0,2,5]).map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2])),withMat(MAT.swingA,{m:am}))); }   /* (tapered, deep at the pivot) */
+  { const am=new THREE.Matrix4().compose(PIVOT,new THREE.Quaternion().setFromAxisAngle(V(0,0,1),Math.atan2(PIVOT.y-RA.y,PIVOT.x-RA.x)),V(1,1,1)); [-1,1].forEach(sd=>B.add(boxLoft(pick(SWST,[0,5]).map(p=>[-p[0],sd*0.088,0,0.0165,p[1]/2])),withMat(MAT.swingA,{m:am}))); }   /* (tapered, deep at the pivot) */
   B.add(rod(BIKE.SHOCK_BOT.clone(),BIKE.SHOCK_TOP.clone(),0.029,0.029,6,true),withMat(MAT.spring));
-  [-1,1].forEach(sd=>B.add(new THREE.BoxGeometry(0.056,0.106,0.046),withMat(MAT.anodG,{m:new THREE.Matrix4().compose(forkPt(0.008).addScaledVector(NF,-0.004).setZ(sd*zf),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,RAKE)),V(1,1,1))})));   /* the fork's feet */
+  [-1,1].forEach(sd=>B.add(new THREE.PlaneGeometry(0.056,0.106),withMat(MAT.anodG,{m:new THREE.Matrix4().compose(forkPt(0.008).addScaledVector(NF,-0.004).setZ(sd*(zf+0.023)),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,sd>0?0:PI,RAKE*sd)),V(1,1,1))})));   /* the fork's feet: their outer faces (dark cast metal; at 20 m nothing else of them shows) */
   return B.geometry();
 }
 /* the spinning wheel's blur disc (milestone 2): two thin annuli (the two planes of spokes) from the hub to the rim at unit radius; r3d-bike.js scales them to the rim and draws them translucent */
