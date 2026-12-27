@@ -132,7 +132,7 @@ export function propsUV(r){ return [r[0]/PROPS.w,1-(r[1]+r[3])/PROPS.h,(r[0]+r[2
 function loMode(){ try{ const d=document.documentElement; return d.getAttribute("data-effects")==="reduced"||d.getAttribute("data-motion")==="reduce"; }catch(e){ return false; } }
 const PTEX=[null,null];
 export function propsTex(){
-  const lo=loMode()?1:0, BW=banNow(), bk=lo+2*BW.set; if(PTEX[bk]) return PTEX[bk];   /* (the banners' words are of the season: one atlas a set of words) */
+  const lo=loMode()?1:0, BW=banNow(); if(PTEX[lo]&&PTEX[lo].userData.bset===BW.set) return PTEX[lo];   /* (the banners' words are of the season: another season repaints the same texture) */
   const sc=lo?0.5:1, c=canvas(PROPS.w*sc,PROPS.h*sc), x=c.getContext("2d"), B=BRAND, R=rngf(88); x.scale(sc,sc);
   x.fillStyle="#ffffff"; x.fillRect(0,0,PROPS.w,PROPS.h);   /* white everywhere but the art: the plain steel samples it (uv 0,0 is its bottom-left corner) */
   /* the gate banner: deep red with the black slash, MOTOCROSS, the gold START */
@@ -160,5 +160,6 @@ export function propsTex(){
     else if(k===2){ words(x,"FLAT",60,64,48,B.night,null,0.18,null,112); words(x,"OUT",60,122,52,B.red,B.white,0.18,null,112); x.fillStyle=B.night; x.fillRect(10,160,100,4); words(x,"MOTOCROSS",60,192,13,B.night,null,0.2,null,110); }
     else { for(let i=0;i<8;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?B.night:B.white; x.fillRect(i*15,j*15,15,15); x.fillRect(i*15,170+j*15,15,15); } words(x,"RACE",60,86,44,B.red,B.night,0.18,null,112); words(x,"DAY",60,134,48,B.night,B.red,0.18,null,112); }
     worn(x,120,230,R,26,"#1c120c"); x.restore(); });
-  const t=tex(c,false); t.anisotropy=getAniso(); PTEX[bk]=t; return t;
+  if(PTEX[lo]){ const t0=PTEX[lo], im=t0.image; let c2=c; if(im&&im.width&&im.width!==c.width){ c2=canvas(im.width,im.height); c2.getContext("2d").drawImage(c,0,0,im.width,im.height); } t0.image=c2; t0.needsUpdate=true; t0.userData.bset=BW.set; return t0; }   /* (at the size the quality tier fitted it to) */
+  const t=tex(c,false); t.anisotropy=getAniso(); t.userData.bset=BW.set; PTEX[lo]=t; return t;
 }
