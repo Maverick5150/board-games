@@ -27,11 +27,11 @@ function css() {
   o.push(H + ".sc-die.is-rolling," + H + ".scDie.is-rolling{animation:sc-ph-txt .8s step-end 1}@keyframes sc-ph-txt{0%{color:transparent;text-shadow:none}99.9%{color:transparent;text-shadow:none}100%{color:#ffeab4}}");
   o.push(H + ".sc-die.is-rolling:not(.is-kw)::before," + H + ".scDie.is-rolling:not(.is-kw)::before{background:url(" + u("roll") + ") 0 0/700% 100% no-repeat;animation:sc-ph-roll .8s steps(6) 1}@keyframes sc-ph-roll{to{background-position:100% 0}}");
   /* the timer: the hourglass and the number */
-  o.push(H + ".scT .scRing{display:flex;align-items:center;justify-content:flex-end;gap:.15rem;width:5.1rem;height:4.3rem}");
+  o.push(H + ".scT .scRing{display:flex;align-items:center;justify-content:flex-end;gap:.15rem;width:6.3rem;height:4.3rem}");   // room for the bigger number
   o.push(H + ".scT .scRing>svg:not(.scHg){display:none}");
-  o.push(H + ".scT .scRing .bg-countdown__num{position:static;order:2;min-width:2.3rem;text-align:left;text-shadow:0 .05em .12em rgba(0,0,0,.85)}");
+  o.push(H + ".scT .scRing .bg-countdown__num{position:static;order:2;min-width:3.3rem;text-align:left;text-shadow:0 .05em .12em rgba(0,0,0,.85)}");
   o.push(H + ".scT .scRing>svg.scHg{display:block;position:static;inset:auto;transform:none;order:1;flex:none;width:2.1rem;height:4.1rem;overflow:visible}");
-  o.push("html[data-tv][data-photo='scatter'] .scT .scRing{width:4.4rem;height:3.7rem}html[data-tv][data-photo='scatter'] .scT .scRing>svg.scHg{width:1.8rem;height:3.5rem}");
+  o.push("html[data-tv][data-photo='scatter'] .scT .scRing{width:6.6rem;height:3.7rem}html[data-tv][data-photo='scatter'] .scT .scRing>svg.scHg{width:1.8rem;height:3.5rem}");
   /* the Party TV draws its own die (.scL in the head, .scBig for the roll) and timer (#scTm) */
   [".scL", ".scBig"].forEach(function (c) {
     o.push(H + "" + ".bg-die.bg-die--gold" + c + "{background:none;box-shadow:none;color:#ffeab4;text-shadow:0 .04em .05em rgba(30,0,50,.9),0 0 .22em rgba(255,200,120,.45);overflow:visible;position:relative;isolation:isolate}");

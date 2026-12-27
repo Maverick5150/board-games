@@ -66,7 +66,7 @@ var LX=[
 "html:not([data-tv]) .scHead.is-kw .scDie{grid-area:die;justify-self:start}html:not([data-tv]) .scHead.is-kw .scRing{grid-area:ring}html:not([data-tv]) .scHead.is-kw .scHeadTxt{grid-area:txt}",
 ".scRule b{color:var(--gold-100);font:400 var(--fs-xl)/1 var(--font-display)}",
 ".scBody>*{position:relative}",
-".scT .scRing{width:4rem;height:4rem}.scT .scRing .bg-countdown__num{font-size:var(--fs-lg)}",
+".scT .scRing{width:4rem;height:4rem}.scT .scRing .bg-countdown__num{font-size:var(--fs-xl)}",   /* the time left: a big number (it was the size of a label) */
 ".scBody{position:relative;padding:.25rem .875rem .5rem 0;border-radius:0 0 var(--r-lg) var(--r-lg);box-shadow:inset 0 1px 0 rgba(90,66,32,.35)}",
 ".scBody::before{content:\"\";position:absolute;top:0;bottom:0;left:2.75rem;width:1px;background:rgba(196,72,72,.4);pointer-events:none}",
 ".scNote{margin:0;padding:.625rem 0 .125rem 3.5rem;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-on-paper-muted)}",
@@ -132,7 +132,7 @@ var LX=[
 "html[data-tv] .scHead{gap:1.25rem;padding:1rem 1.25rem .625rem}",
 "html[data-tv] .scT .scDie:not(.is-kw){width:3rem;height:3rem;font-size:1.875rem}",
 "html[data-tv] .scT .scDie.is-kw{height:2.75rem;font-size:1.25rem}",
-"html[data-tv] .scT .scRing{width:3.5rem;height:3.5rem}",
+"html[data-tv] .scT .scRing{width:3.5rem;height:3.5rem}","html[data-tv] .scT .scRing .bg-countdown__num{font-size:var(--fs-2xl)}",
 "html[data-tv] .scBody{padding-right:1.5rem}",
 "html[data-tv] .scRow{padding:.3rem 0}",
 "html[data-tv] .scRow .lb{font-size:var(--fs-sm);line-height:1.2}",

@@ -202,7 +202,7 @@
   html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
   html[data-tv] .sc-who{gap:1.5rem}
   /* TV in game: the pad on the left, the players and the remote's keys in a column on the right */
-  html[data-tv] .sc-game{display:grid; grid-template-columns:minmax(0,1fr) 26rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"pad strip" "pad hints";
+  html[data-tv] .sc-game{display:grid; grid-template-columns:minmax(0,1fr) 19rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"pad strip" "pad hints";
     column-gap:2.5rem; row-gap:0; align-items:start; width:auto; padding:.75rem var(--gutter) .25rem}
   html[data-tv] #legend{grid-area:strip; display:grid; grid-template-columns:1fr 1fr; width:auto; padding:.25rem 0 .5rem; overflow:visible}
   html[data-tv] #legend.bg-players--scroll > .bg-player{width:auto; padding:.25rem .6rem .25rem .3rem}
@@ -210,7 +210,19 @@
   html[data-tv] #legend.bg-players--scroll .bg-player__cpu{left:1.6rem}
   html[data-tv] #legend.bg-players--scroll::after{content:none}
   html[data-tv] #legend .bg-player__meta{white-space:normal}
+  html[data-tv] #legend.bg-players--scroll > .bg-player{padding-top:.6rem}   /* the TURN tag sits above the name, not on it */
+  /* an upright phone: up to four players in two rows instead of the last ones scrolling off the edge (the sheet under them scrolls anyway) */
+  @media (orientation: portrait) and (max-width: 36em){
+    html:not([data-tv]) #legend.bg-players--scroll:not(:has(> .bg-player:nth-child(5))){flex-wrap:wrap; overflow:visible}
+    html:not([data-tv]) #legend.bg-players--scroll:not(:has(> .bg-player:nth-child(5))) > .bg-player{flex:1 1 40%; min-width:0; width:auto}
+    html:not([data-tv]) #legend.bg-players--scroll:not(:has(> .bg-player:nth-child(5)))::after{content:none}
+  }
   html[data-tv] #sframe{grid-area:pad}
+  /* the TV: a wider sheet, slimmer rows, and the I'm done button in the right column under the players, so all twelve items stay on the screen
+     (items 6 and 12 were under the button). The focused answer is kept clear of the header only: the button covers no part of the list */
+  html[data-tv] .sc-game .scRow{padding:.1rem 0}
+  html[data-tv] .sc-game .scRow input{min-height:2rem}
+  html[data-tv] .sc-game .scPad > .scDock{position:fixed; right:var(--gutter); bottom:1.5rem; width:19rem; padding:0; background:none}
   html[data-tv] .sc-hints{grid-area:hints; align-self:start; position:sticky; top:calc(var(--scTop,4.625rem) + 1rem); justify-content:flex-start; margin:1rem 0 0}
   /* TV toasts in game sit in the right-hand column, never on the pad */
   html[data-tv] body:not(.sc-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 14rem); max-width:26rem}
