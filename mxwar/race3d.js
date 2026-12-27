@@ -34,7 +34,8 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {clamp,sstep,now,clear,MX_KEEP} from "./r3d-util.js";
 import {isTV,motionMode,createQuality} from "./r3d-quality.js";
 import {createLook} from "./r3d-look.js";
-import * as MEM from "./r3d-mem.js";   /* 2026-12-27: everything a view made is given back (disposeTree, V.dispose) */
+import * as MEM from "./r3d-mem.js";
+import {createGuard} from "./r3d-guard.js";   /* 2026-12-27: frames > 60 ms for 5 s, or the heap near its limit: FIRE TV LITE for this visit, quietly */   /* 2026-12-27: everything a view made is given back (disposeTree, V.dispose) */
 import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
 import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,looseAt,NB,setRed as atlasRed} from "./r3d-riders.js";
 import {BIKE,kickCode,gripAt} from "./r3d-bike.js";
@@ -66,6 +67,7 @@ export function create(host,hooks){
   /* ---------------- renderer, look, quality ---------------- */
   // [hook:perf]
   const QUAL=createQuality({host:host,lo:LO,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,W:()=>W,H:()=>H,resized:(w,h,p)=>LOOK.resize(w,h,p),redraw:()=>{ if(C&&!V.lost) LOOK.render(scene,cam); }});   /* the renderer, the tier (GPU class + probe + ?quality=), anisotropy, the adaptive ladder (r3d-quality.js) */
+  const GUARD=createGuard({tier:()=>QUAL.tierName,step:n=>{ QUAL.set(n,"guard"); QUAL.pendingBuild=true; },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
   const renderer=QUAL.renderer;
   /* THE FRAME CAP: a 30 fps target (FIRE TV always; BALANCED on a TV) draws every second vsync (an even 33 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time: a Fire TV Stick throttles when it
      runs hot). Done by shadowing requestAnimationFrame inside this view: the loop (tick, start) calls this one; QUAL.skipFrame(t) says "not this time" and the request is simply renewed. 60 fps targets, tests (fixed ratio) and the harness are untouched. */
@@ -88,7 +90,7 @@ export function create(host,hooks){
   V.camHook=null;   /* the capture harness (demo.js) sets V.camHook=function(dt,riders,T){ return null | {eye:[x,y,z],target:[x,y,z],fov} } to place the camera; null = the director's */
   // [/hook:harness]
   Object.defineProperty(V,"prFixed",{get:()=>QUAL.fixed,set:v=>{ QUAL.fixed=!!v; },enumerable:true});   /* (tests freeze the pixel-ratio ladder with V.prFixed = true; V.fixPR(p) does it too) */
-  cv.addEventListener("webglcontextlost",e=>{ if(V.disposed) return; e.preventDefault(); V.lost=true; V.stop(); if(hooks.lost) hooks.lost(); },false);
+  cv.addEventListener("webglcontextlost",e=>{ if(V.disposed) return; e.preventDefault(); V.lost=true; V.stop(); GUARD.lostContext(); if(hooks.lost) hooks.lost(); },false);   /* (the owner makes the view again at FIRE TV LITE: game.js lost3D, the Party TV make()) */
   const cam=new THREE.PerspectiveCamera(50,1,0.5,4200);
   let W=0,H=0;
   /* ---------------- state ---------------- */
@@ -391,7 +393,7 @@ export function create(host,hooks){
   function flagT(k){ return texFlags[k]||(texFlags[k]=flagTex(k)); }
   /* free a world or a rider set: geometries, materials and every texture they hold (normal and glow maps, shader uniforms too: a new
      layout each round must not leave the old one's textures on the GPU) */
-  function disposeTree(o){ MEM.disposeTree(o,MEM.views()>1); }
+  function disposeTree(o,keepImg){ MEM.disposeTree(o,keepImg||MEM.views()>1); }
   function letGo(){ try{ if(CAMS.recFree) CAMS.recFree(); if(R) disposeTree(R.grp); if(FX) disposeTree(FX.group); if(gate) disposeTree(gate.grp); if(world) disposeTree(world.root); }catch(e){} }   /* (the old race's GPU and instance buffers, at once; the CPU side goes with commit() or setRace) */   /* (r3d-mem.js: geometries, materials, EVERY texture slot, the instance buffers, skeletons; the decoded picture files go with the last view) */
 
   /* ---------------- the clock, the laps, the gaps ---------------- */
@@ -746,6 +748,7 @@ export function create(host,hooks){
        sub-steps); timeScale: tests only (never in the game) */
     const dt=Math.min(1.0,(lastT?Math.min(0.5,(t-lastT)/1000):1/60)*(V.timeScale||1)); lastT=t;
     if(drawHold){ raf=requestAnimationFrame(tick); return; }   /* the warm hold (perf): nothing moves and nothing is drawn until the race's shaders are ready */
+    GUARD.frame(dt);
     const c0=now();
     const off=motion()==="off";
     step(dt);
@@ -1955,9 +1958,9 @@ export function create(host,hooks){
           let C2=null, it=null, w2=null, n=0, sit=SWS?SWS(q):null, wb=false, wp=false;   /* (first the soil tiles the world needs: once a page, in steps) */
           const fail=e=>{ try{ console.warn("mxwar 3D: prepareWorld",e); }catch(x){} res(false); };   /* (setRace then builds it the old way) */
           const commit=()=>{
-            if(R){ disposeTree(R.grp); scene.remove(R.grp); R=null; }   /* the old race's riders, particles and gate go with the old world (setRace makes new ones) */
-            if(FX){ if(FX.dispose) FX.dispose(); disposeTree(FX.group); scene.remove(FX.group); FX=null; }
-            if(world){ disposeTree(world.root); scene.remove(world.root); } gate=null;
+            if(R){ disposeTree(R.grp,true); scene.remove(R.grp); R=null; }   /* the old race's riders, particles and gate go with the old world (setRace makes new ones) */
+            if(FX){ if(FX.dispose) FX.dispose(); disposeTree(FX.group,true); scene.remove(FX.group); FX=null; }
+            if(world){ disposeTree(world.root,true); scene.remove(world.root); } gate=null;   /* (the new world is built already and uses the same picture files: they stay) */
             C=C2; look=pick.look; world=w2; worldKey=key; gap=true;
             scene.add(world.root); builtTier=QUAL.buildKey(LO); QUAL.fitTextures(world.root);
             CAMS.buildGrid();
@@ -2089,7 +2092,8 @@ export function create(host,hooks){
     }
   }
   // [/hook:live]
-  MEM.viewUp();
+  V.guard=()=>GUARD.info();
+    MEM.viewUp();
   V.dispose=function(){   /* the whole view given back (r3d-mem.js freeView): the loop, the listener, the GPU, and what the closure would keep (a phone that begins and ends drawing used to cost the TV a dead view every time) */
     if(V.disposed) return; V.disposed=true; MEM.viewDown(); FLY.stop("dispose");
     MEM.freeView({stop:()=>V.stop(), off:[()=>document.removeEventListener("visibilitychange",onVis)],

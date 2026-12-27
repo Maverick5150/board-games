@@ -1162,14 +1162,28 @@
         show(); if (is3()) try { V3.resize(); } catch (e) { }
       }).catch(function (e) { if (far()) return; st3 = "failed"; diag("off", "the 3D view did not load (" + String(e && e.message || e).slice(0, 80) + ")"); try { console.warn("mxwar party: the 3D race did not load", e); } catch (x) { } released(); });
     }
-    function setTier() { var g = gfx(), de = document.documentElement; de.setAttribute("data-quality", g === "auto" ? "firetv" : g);   /* the TV: the FIRE TV quality unless this TV picked one */
+    function setTier() { var g = gfx(), de = document.documentElement; de.setAttribute("data-quality", g === "auto" ? (lowered ? "lite" : "firetv") : g);   /* the TV: the FIRE TV quality unless this TV picked one */
       if (g === "auto") de.setAttribute("data-quality-src", "auto"); else de.removeAttribute("data-quality-src"); }   /* (fix2: an automatic FIRE TV may step down to FIRE TV LITE) */
+    /* 2026-12-27 (the Fire Stick: "The entire app just shut off"): a lost graphics context is no longer the end of the 3D picture. The dead view is let go (its canvas, its textures, the page's
+       caches' hold on it) and one is made again, twice at most, at FIRE TV LITE (smaller picture, fewer spectators; mxwar/r3d-guard.js); the race rides on in 2D until it is there. `lowered` also
+       holds for the next view of this evening (the guard stepped down, or a context was lost): the memory that ran out once is not asked for again */
+    var lowered = false, lostN = 0;
+    function gone(v) {
+      if (v && far()) { if (L3 === v) { L3 = null; lRace = null; } try { v.dispose(); } catch (e) { } return; }
+      lowered = true; lostN++;
+      if (dead || lostN > 2) { st3 = "failed"; diag("off", "the TV's graphics chip dropped the 3D picture (WebGL context lost)"); released(); return; }
+      if (V3 === v) V3 = null; if (L3 === v) L3 = null; if (window.__mxpv3 === v) window.__mxpv3 = null; try { v.dispose(); } catch (e) { }
+      st3 = "off"; diag("loading", "the graphics chip dropped the 3D picture: made again, smaller"); released(); show();
+      setTimeout(function () { if (!dead && st3 === "off" && !far()) { load(); show(); } }, 400);
+    }
     function make(m) {
-        return m.create(host3, { onLap: nop, onFinish: nop, lost: function () { if (far()) { L3 = null; lRace = null; return; } st3 = "failed"; diag("off", "the TV's graphics chip dropped the 3D picture (WebGL context lost)"); released(); },
+        var mv = m.create(host3, { onLap: nop, onFinish: nop, lost: function () { gone(mv); },
+          guard: function (i) { lowered = true; diag("on", "stepped down quietly: " + ((i && i.why) || "")); },   /* (the view's own guard: frames over 60 ms for 5 s, or the heap near its limit) */
           /* fix2: TOO SLOW NEVER LEAVES 3D ON THE TV. The quality ladder has already stepped down to FIRE TV LITE; the view keeps drawing at its lowest cost and the
              race clock stays on real time (the clock is the 2D track's, never the frame rate): only the diagnostic records it */
           slow: function (info) { DG.slow = (info && info.why) || "frames run long"; diag("on", "slow: " + DG.slow); },
           shown: function (k, i) { if (shownFn && is3() && !far()) try { shownFn(k, i); } catch (e) { } } });
+        return mv;
     }
     if (RM && RM.usable()) { pick(); if (!far()) load(); else released(); } else load();
     var diagIv = setInterval(function () { if (!dead && st3 === "on") try { localStorage.setItem("bg_mxwar_tvdiag", JSON.stringify({ t: Date.now(), text: diagText() })); } catch (e) { } }, 15000);   /* (the lobby's line shows the latest numbers) */

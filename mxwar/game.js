@@ -1199,7 +1199,7 @@ function safeRect(){
 }
 function race3D(){ return use3D()&&!!(ui.rc&&ui.rc.tm&&MX.Time&&MX.Time.walker); }
 /* the quality the view starts at (r3d-quality.js reads html[data-quality] when the view is made): the Menu's tier, or Auto (a TV: FIRE TV) */
-function qualityAttr(){ var g=gfx(), h=document.documentElement, q=g!=="auto"&&g!=="2d"?g:(tvLike()?"firetv":null); if(q) h.setAttribute("data-quality",q); else h.removeAttribute("data-quality"); }
+function qualityAttr(){ var g=gfx(), h=document.documentElement, q=g!=="auto"&&g!=="2d"?g:(tvLike()?(lostN>0?"lite":"firetv"):null); if(lostN>0&&g==="auto") q="lite";   /* (a lost graphics context: made again at FIRE TV LITE) */ if(q) h.setAttribute("data-quality",q); else h.removeAttribute("data-quality"); }
 function loadScript(src){ return new Promise(function(res,rej){ var s=document.createElement("script"); s.src=src; s.async=false; s.onload=function(){ res(); }; s.onerror=function(){ s.remove(); rej(new Error("load "+src)); }; document.head.appendChild(s); }); }
 function load3D(){
   if(v3state!=="off"||!want3D()) return;
@@ -1276,7 +1276,14 @@ function holdUI(){
 function driveSoon(){ var my=gen; setTimeout(function(){ if(my===gen&&G&&!busy&&!setupShown()&&ui.view==="race") drive(); },0); }   /* (after the current task: never inside a render) */
 /* the GPU went away (a lost WebGL context) or the device is too slow at the lowest quality: the race goes on on the 2D track, from where the clock is */
 function to2D(){ if(V3) try{ V3.show(false); }catch(e){} mode3D(); drawGfx(); if(ui.view==="race"&&ui.rc){ layoutArena(); trackRiders(); trackShow(); if(!busy) renderRace(); driveSoon(); } }
-function lost3D(){ v3state="failed"; to2D(); }
+var lostN=0;
+/* 2026-12-27 (the Fire Stick): a lost graphics context no longer ends the 3D for the visit. The view is let go and made again once or twice at FIRE TV LITE (the smaller picture, fewer spectators: mxwar/r3d-guard.js); the race rides on in 2D meanwhile and comes back to 3D by itself (load3D) */
+function lost3D(){
+  if(lostN++>=2||!want3D()||!window.__mxwar){ v3state="failed"; to2D(); return; }
+  var v=V3; V3=null; v3state="off"; if(window.__mxv3===v) window.__mxv3=null; try{ if(v&&v.dispose) v.dispose(); }catch(e){}
+  try{ document.documentElement.setAttribute("data-quality","lite"); }catch(e){}
+  to2D(); setTimeout(function(){ if(v3state==="off"&&want3D()) load3D(); },400);
+}
 function slow3D(info){
   if(v3state!=="on") return;
   try{ console.warn("mxwar: the 3D race is too slow on this device: the 2D view",info&&info.why); }catch(e){}
