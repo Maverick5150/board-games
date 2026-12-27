@@ -55,6 +55,7 @@ import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small roller
 import {createHome} from "./r3d-home.js";   /* number 29: the home crowd's signs */
 import {shockPlace} from "./r3d-era-bike.js";   /* the bikes of the older seasons: where their shocks sit */
 import {OLD,layout as oldLayout} from "./r3d-olddays.js";   /* the old seasons (1972-1999): the era table, the picture's own track of the time */
+import {crispBegin} from "./r3d-crisp.js";   /* crystal clear surfaces: the tier the lettering pictures are drawn for */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
 const FIT_LO=0.70, FIT_HI=1.15;
@@ -250,7 +251,7 @@ function create0(host,hooks){
       /* the round's real average lap (the timing research), when it differs: the speeds tuned to it, within believable bounds */
       if(o.lapT>0&&Math.abs(C.Tlap/o.lapT-1)>0.04){ const want=clamp(o.lapT,C.Tlap*FIT_LO,C.Tlap*FIT_HI); C=courseOf(Object.assign({},pick.layout,{vavg:C.L/want}),o.lapT); }
       // [hook:perf]
-      world=buildWorld(C,look,QUAL.options(LO)); scene.add(world.root); builtTier=QUAL.buildKey(LO); QUAL.fitTextures(world.root);   /* the quality options (r3d-quality.js); canvas textures over the tier's size are shrunk */
+      crispBegin(QUAL.options(LO),renderer); world=buildWorld(C,look,QUAL.options(LO)); scene.add(world.root); builtTier=QUAL.buildKey(LO); QUAL.fitTextures(world.root);   /* the quality options (r3d-quality.js); canvas textures over the tier's size are shrunk */
       // [/hook:perf]
       // [hook:cams]
       CAMS.buildGrid();   /* the grid of the dirt's heights: no camera ever sits inside a jump */
@@ -2147,6 +2148,7 @@ function create0(host,hooks){
           raceGen++; drawHold=holdWanted(); warmHold=null;   /* nothing draws while the world is replaced (a warm in flight for the old race stops) */
           if(!running||!want) letGo();   /* (2026-12-27) the old race goes BEFORE the new one is built, not after: two worlds at once were the page's highest point */
           const q=QUAL.options(LO), alive=()=>tok===prepTok&&!V.lost&&!V.disposed;
+          crispBegin(q,renderer);   /* (r3d-crisp.js: the lettering pictures are drawn for this tier) */
           let C2=null, it=null, w2=null, n=0, sit=SWS?SWS(q):null, wb=false, wp=false;   /* (first the soil tiles the world needs: once a page, in steps) */
           const fail=e=>{ try{ console.warn("mxwar 3D: prepareWorld",e); }catch(x){} res(false); };   /* (setRace then builds it the old way) */
           const commit=()=>{

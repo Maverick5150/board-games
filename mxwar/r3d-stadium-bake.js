@@ -6,6 +6,7 @@
    Original art, no logo, no brand. Pure canvas drawing, nothing per frame. ES module. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {canvas,tex,rngf,getAniso,sstep} from "./r3d-util.js";
+import {crispScale,crispMark} from "./r3d-crisp.js";   /* (crystal clear surfaces: the wall is drawn at its tier's size, 2048 px on the Fire TV, 4096 on the phones) */
 const THREE=THREE_NS;
 const FONT="'Arial Black', Impact, 'Helvetica Neue', Arial, system-ui, sans-serif";
 
@@ -24,7 +25,7 @@ function leaner(x,cx,top,h,R){
 }
 /* the wall strip: one canvas, three rows. PW = width of one board panel (the old strip is 8 of them) */
 export function wallTex(lo,paintBoards){
-  const sc=lo?0.5:1, W=2048*sc, PH=96*sc, P1=88*sc, H=PH*2+P1, c=canvas(W,H), x=c.getContext("2d"), R=rngf(9137);
+  const sc=crispScale("wall",lo), W=2048*sc, PH=96*sc, P1=88*sc, H=PH*2+P1, c=canvas(W,H), x=c.getContext("2d"), R=rngf(9137);
   x.fillStyle="#08090c"; x.fillRect(0,0,W,H);
   /* the boards at the bottom: the caller's picture, in its own coordinates (8 panels of 256 x 96) */
   x.save(); x.translate(0,PH+P1); paintBoards(x,PH); x.restore();
@@ -55,7 +56,7 @@ export function wallTex(lo,paintBoards){
   x.fillStyle="#1e2026"; for(let b=0;b<2048;b+=128) x.fillRect(b,10,5,86);
   x.fillStyle="#2c2f38"; x.fillRect(0,92,2048,4);
   x.restore();
-  const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; return t;
+  const t=tex(c,true); t.anisotropy=getAniso(); t.wrapS=THREE.RepeatWrapping; return crispMark(t);
 }
 
 /* the glass of the suites: 12 boxes in 48 m (4 m each; the Fire TV 6 boxes in 24 m, so that its 512 px keep a person's head and shoulders in every lit box: the tier shrinks a bigger picture to 512, r3d-quality.js fitTextures).
