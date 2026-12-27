@@ -244,7 +244,7 @@ function speedway(C,look,q,root,ctx){
   for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, x=cx+Math.cos(a)*150, z=cz+Math.sin(a)*95; if(!clear(C,x,z,8)||EX&&(EX.near(x,z)<6||EX.yard(x,z))) continue; towers.push([x,z]); glows.push([x,31,z,10]); }
   const tg=paint(new THREE.CylinderGeometry(0.35,0.5,30,6),lin("#3a3c44")); tg.translate(0,15,0);
   const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
-  { const PD=stadiumPits(root,{C,look,lo:!!q.lo,rank:q.rank|0,plane:[cx,cz+40,W,D,nx,nz],hf,free:(x,z,r)=>clear(C,x,z,r)&&!(EX&&(EX.near(x,z)<r+2||EX.yard(x,z)))&&!palms.some(p=>Math.hypot(p[0]-x,p[1]-z)<r+1.2)&&!towers.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+1.5)}); if(PD) ctx.paddock=PD; }   /* (2026-12-27: the teams' trucks, motorhomes and pop-ups on the infield, r3d-paddock.js) */
+  { const PD=stadiumPits(root,{C,look,lo:!!q.lo,rank:q.rank|0,plane:[cx,cz+40,W,D,nx,nz],geo:g,hf,free:(x,z,r)=>clear(C,x,z,r)&&!(EX&&(EX.near(x,z)<r+2||EX.yard(x,z)))&&!palms.some(p=>Math.hypot(p[0]-x,p[1]-z)<r+1.2)&&!towers.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+1.5)}); if(PD) ctx.paddock=PD; }   /* (2026-12-27: the teams' trucks, motorhomes and pop-ups on the infield, r3d-paddock.js) */
   /* stadium-style lights along the far grandstand roof */
   if(look.night!==false) ST.lamps(glows);   /* (package 11: the towers' lamps as the stadium's, with the grandstand's in one draw call) */   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */
   ctx.hf=hf;
