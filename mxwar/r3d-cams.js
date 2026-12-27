@@ -669,7 +669,7 @@ export function createCams(VIEW){
     if(VIEW.T<st.applyAt) return;
     let c=storyShot(st); if(!c){ st.applied=true; return; }
     const pk=x=>x.victim!=null&&x.subj>=0?pairKey(x.subj,x.victim):null, kk=pk(shot);
-    const samePair=!shot.bad&&(shot.type==="act"||shot.type==="chase")&&(c.type==="act"||c.type==="chase")&&shot.t>=0.8&&((kk&&kk===pk(c))||(!kk&&pk(c)==null&&shot.subj===c.subj));   /* the picture already shows this pair (a long lens or the chase): the line keeps it, no second cut of the same two riders */
+    const samePair=!shot.bad&&(shot.type==="act"||shot.type==="chase")&&(c.type==="act"||c.type==="chase")&&shot.t>=0.8&&(c.stage==null||c.stage<0)&&((kk&&kk===pk(c))||(!kk&&pk(c)==null&&shot.subj===c.subj));   /* the picture already shows this pair (a long lens or the chase): the line keeps it, no second cut of the same two riders */
     const same=!shot.bad&&((shot.story===st&&(c.stage==null||shot.stage===c.stage))||samePair||(shot.type===c.type&&shot.subj===c.subj&&(c.victim==null||shot.victim===c.victim)&&(shot.why===c.why||c.type==="crash")));   /* (bad: the director is leaving this shot because he cannot be seen in it, brief 84: without that the line kept the very picture that had lost him) */
     if(same){ shot.story=st; st.applied=true; if(shot.type!=="crash") shot.max=Math.max(shot.max,Math.min(shot.t+(st.until-VIEW.T)+1,samePair&&shot.type==="act"?10:1e9)); return; }
     if(startKeeps(c)){ st.applyAt=VIEW.T+0.4; return; }   /* (brief 91 round 1: the start shot follows the front group until the holeshot is past) */

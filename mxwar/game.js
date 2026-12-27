@@ -137,7 +137,7 @@ function annFeed(ev){ if(BOOTH&&G) try{ BOOTH.feed(G,ev); }catch(e){} }
 function annShown(kind,info){ if(BOOTH) try{ BOOTH.shown(kind,info); }catch(e){} }
 /* the camera goes where the announcers talk: the booth tells the 3D director what each line is about (the story: kind, the riders' seats, how long) the moment the line starts (r3d-cams.js focus) */
 /* E1: what the picture can show (the announcer begins no filler about a rider the camera cannot show, and is quiet in an instant replay) */
-var annPicture={ reach:function(seats){ if(!(V3&&V3.canSeat&&race3D())) return 1; var all=2; for(var i=0;i<seats.length;i++){ var c=V3.canSeat(seats[i]); if(c<0) return 0; if(!c) return 0; if(!V3.see(seats[i])) all=1; } return all; }, replaying:function(){ try{ return !!(V3&&V3.replaying&&race3D()&&V3.replaying()); }catch(e){ return false; } } };
+var annPicture={ reach:function(seats){ if(!(V3&&V3.canSeat&&race3D())) return 1; var all=2; for(var i=0;i<seats.length;i++){ var c=V3.canSeat(seats[i]); if(c<0) return 0; if(!c) return 0; if(!V3.see(seats[i])) all=1; } return all; }, replaying:function(){ try{ return !!(V3&&V3.replaying&&race3D()&&V3.replaying()); }catch(e){ return false; } }, age:function(){ try{ return V3&&V3.shotAge&&race3D()?V3.shotAge():99; }catch(e){ return 99; } } };
 function annCut(id){ if(!(V3&&V3.storyReady&&race3D())) return true; try{ return V3.storyReady(id); }catch(e){ return true; } }
 function annVoice(id){ if(V3&&V3.voiceStart&&race3D()) try{ V3.voiceStart(id); }catch(e){} }
 function annStory(st){ if(V3&&V3.focus&&race3D()) try{ V3.focus(st); }catch(e){} }
