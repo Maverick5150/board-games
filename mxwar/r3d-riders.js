@@ -14,7 +14,7 @@ const THREE=THREE_NS;
 import {LENS,RIM_FS,canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
 import {rimFS as KEY_RIM} from "./r3d-key.js";
 import {BIKE,createBike,colorBike,poseBike,hideBike,cullBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
-import {cullOff,viewFrustum,sphereOut} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
+import {cullOff,viewFrustum,sphereOut,cullEach,instancesIn} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
 import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
@@ -231,6 +231,7 @@ export function createRiders(list,opts){
     vertexShader:"attribute vec2 aCell; uniform vec2 uGrid; varying vec2 vUv; void main(){ vUv=vec2((aCell.x+uv.x)*uGrid.x,1.0-(aCell.y+1.0-uv.y)*uGrid.y); vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float s=length(instanceMatrix[0].xyz); c.xyz+=normalize(-c.xyz)*min(1.8,0.25*length(c.xyz)); c.xy+=position.xy*s; gl_Position=projectionMatrix*c; }",
     fragmentShader:"uniform sampler2D map; varying vec2 vUv; void main(){ vec4 t=texture2D(map,vUv); if(t.a<0.05) discard; gl_FragColor=t; }"});
   M.tag=new THREE.InstancedMesh(tagG,tagMat,n); M.tag.frustumCulled=false; M.tag.renderOrder=20; grp.add(M.tag);
+  cullEach(M.tag,m=>instancesIn(m,0.75,1.8)); cullEach(M.plate,m=>instancesIn(m,0.75,0.3));   /* (the Fire TV budget: no tag, no loose plate in the picture: not drawn) */
   /* brief 82 THE TEAR-OFF FILM: the dirty sheet a rider pulls off his goggles, one slot a rider (his next tear-off is 3.6 s after the last, the film lives 2.4 s: never two), 7 cm square, grey-brown (number 8: in the loose things' mesh, above);
      the slots are zero-scaled while idle; at most R.filmCap of them fly at once (4 on the Fire TV tier, 12 elsewhere); nothing is allocated per frame (R.fl holds the state) */
   const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,third,wear,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),fg:new Float32Array(n*2),fgK:new Int32Array(n).fill(-1),film:M.plate,fl:new Float32Array(n*16),dmg:new Int32Array(n),slotK:new Int8Array(n).fill(-1),looseM:new Float32Array(n*2*16),looseF:new Uint8Array(n*2),   /* (number 8: what is broken on each bike (r3d-bike.js DMG); what each flying slot shows (-1 the film, 0 a plate, 1 a fender's end); where the lost pieces are) */

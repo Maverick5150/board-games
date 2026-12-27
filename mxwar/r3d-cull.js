@@ -61,7 +61,7 @@ vec2 mxGlowAt(float rc){ return rc>1.5?sign(position.xy)*0.5:position.xy*rc; }`;
   return GVS; }
 /* each frame: the exposure, the frame's height, and the cut where it is allowed (r3d-look.js: userData.cutOn) and not switched off for a test (nothing allocated) */
 const _vs=new THREE.Vector2();
-export function glowFrame(m){ const ob=m.onBeforeRender; m.onBeforeRender=function(r,s,c,g,mt){ const u=mt.uniforms;
+export function glowFrame(m){ cullEach(m,glowIn); const ob=m.onBeforeRender; m.onBeforeRender=function(r,s,c,g,mt){ const u=mt.uniforms;
     if(u&&u.uExp){ u.uExp.value=r.toneMappingExposure; r.getDrawingBufferSize(_vs); u.uVH.value=_vs.y;
       u.uCut.value=m.userData.cutOn&&!cullOff()&&r.getRenderTarget()===null&&r.toneMapping===THREE.CustomToneMapping&&mt.toneMapped!==false?1:0; }   /* (only straight into the 8-bit screen through the film's curve) */
     if(ob) ob.apply(this,arguments); }; return m; }
@@ -87,3 +87,81 @@ export function eyeOrder(mesh){ const g=mesh.geometry, I=g.index; if(!I||!g.attr
     if(ob) ob.apply(this,arguments); };
   return mesh; }
 
+/* ---- WHAT THE LENS DOES NOT SEE IS NOT DRAWN, part 2: boxes (installed once on the scene, r3d-look.js createLook: frameCull(scene)). three.js tests one sphere a mesh,
+   and a stand, a roof, the bowl's walls or a lane of the track is a ring or a long arc round the whole place: its sphere always holds the lens, so all of it was drawn in every
+   picture, even with the lens on the dirt looking down. Here every such mesh gets boxes, one for each part of it (a grid of up to 8 x 8 cells over its ground plan, each box
+   round the triangles whose middle lies in that cell: made once, from the triangles themselves), and right before each picture a mesh none of whose boxes reaches into the
+   lens' view is left out of that picture, and put back right after it (three.js' scene.onBeforeRender / onAfterRender: nobody else's visible flag changes between frames).
+   Only meshes whose points the GPU draws where their geometry puts them: the built-in materials (a margin of 1.5 m for the ruts and the wind that shaders add), and by name
+   the stand's people (their cards stand on points of their own) and rows; the riders' tags, the loose plates and fenders, and the glow sprites by each of their instances.
+   With real shadows on (the better settings) nothing that throws a shadow is left out: what stands behind the lens may throw one into the picture. Nothing is allocated per
+   picture; a mesh that moves gets new boxes when it has moved (the gate's plates when they drop), one that keeps moving is left to three.js. ---- */
+const CE=[], CEM=new WeakMap(), HID=[], PLN=new Float32Array(24); let nHid=0, nScan=0, inst=null, scanN=-1;
+const BUILTIN=m=>!!m&&(m.isMeshBasicMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial||m.isMeshToonMaterial||m.isMeshMatcapMaterial)&&!m.displacementMap;
+const OWNBC=m=>Object.prototype.hasOwnProperty.call(m,"onBeforeCompile");
+function planesOf(cam){ const F=viewFrustum(cam); for(let k=0;k<6;k++){ const p=F.planes[k]; PLN[k*4]=p.normal.x; PLN[k*4+1]=p.normal.y; PLN[k*4+2]=p.normal.z; PLN[k*4+3]=p.constant; } }
+/* a box (x0 y0 z0 x1 y1 z1 at B[o]) wholly outside the view: its corner furthest in along some plane is still behind it */
+function boxOut(B,o){ for(let k=0;k<6;k++){ const nx=PLN[k*4], ny=PLN[k*4+1], nz=PLN[k*4+2]; if(nx*(nx>0?B[o+3]:B[o])+ny*(ny>0?B[o+4]:B[o+1])+nz*(nz>0?B[o+5]:B[o+2])+PLN[k*4+3]<0) return true; } return false; }
+function ballOut(x,y,z,r){ for(let k=0;k<6;k++) if(PLN[k*4]*x+PLN[k*4+1]*y+PLN[k*4+2]*z+PLN[k*4+3]<-r) return true; return false; }
+/* boxes round a set of triangles (or points): pts(i) gives point i in the world into _p; tri: the point indices of a triangle, or null (points, each its own) */
+const _p=new THREE.Vector3(), _q=new THREE.Vector3();
+function gridBoxes(n,pts,tri,nT,pad,padY){
+  let x0=1e30,z0=1e30,x1=-1e30,z1=-1e30; for(let i=0;i<n;i++){ pts(i); if(_p.x<x0) x0=_p.x; if(_p.x>x1) x1=_p.x; if(_p.z<z0) z0=_p.z; if(_p.z>z1) z1=_p.z; }
+  if(!(x1>=x0)) return null; const span=Math.max(x1-x0,z1-z0), G=span<24?1:8, cs=span/G+1e-6, B=new Float32Array(G*G*6);
+  for(let c=0;c<G*G;c++){ B[c*6]=B[c*6+1]=B[c*6+2]=1e30; B[c*6+3]=B[c*6+4]=B[c*6+5]=-1e30; }
+  const add=(c,v)=>{ const o=c*6; if(v.x<B[o]) B[o]=v.x; if(v.y<B[o+1]) B[o+1]=v.y; if(v.z<B[o+2]) B[o+2]=v.z; if(v.x>B[o+3]) B[o+3]=v.x; if(v.y>B[o+4]) B[o+4]=v.y; if(v.z>B[o+5]) B[o+5]=v.z; };
+  const cellOf=(x,z)=>Math.min(G-1,Math.max(0,((z-z0)/cs)|0))*G+Math.min(G-1,Math.max(0,((x-x0)/cs)|0));
+  if(tri){ const T=[0,0,0]; for(let t=0;t<nT;t++){ tri(t,T); let cx=0, cz=0; for(let k=0;k<3;k++){ pts(T[k]); cx+=_p.x; cz+=_p.z; } const c=cellOf(cx/3,cz/3); for(let k=0;k<3;k++){ pts(T[k]); add(c,_p); } } }
+  else for(let i=0;i<n;i++){ pts(i); add(cellOf(_p.x,_p.z),_p); }
+  let m=0; for(let c=0;c<G*G;c++){ const o=c*6; if(B[o]>B[o+3]) continue; B[m*6]=B[o]-pad; B[m*6+1]=B[o+1]-pad-padY; B[m*6+2]=B[o+2]-pad; B[m*6+3]=B[o+3]+pad; B[m*6+4]=B[o+4]+pad+padY; B[m*6+5]=B[o+5]+pad; m++; }
+  return B.slice(0,m*6); }
+/* the boxes of one mesh, from its own triangles (world = the mesh's matrix, or the positions themselves when the shader ignores it) */
+function meshBoxes(o,world,pad){ const g=o.geometry, P=g.attributes.position, I=g.index, e=o.matrixWorld.elements, A=P.array, st=P.isInterleavedBufferAttribute?P.data.stride:3, of=P.isInterleavedBufferAttribute?P.offset:0;
+  if(!A||P.itemSize<3) return null;
+  const pts=world?i=>_p.set(A[i*st+of],A[i*st+of+1],A[i*st+of+2]):i=>{ const x=A[i*st+of], y=A[i*st+of+1], z=A[i*st+of+2]; _p.set(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]); };
+  const ia=I?I.array:null, nT=((ia?ia.length:P.count)/3)|0;
+  return gridBoxes(P.count,pts,(t,T)=>{ if(ia){ T[0]=ia[t*3]; T[1]=ia[t*3+1]; T[2]=ia[t*3+2]; } else { T[0]=t*3; T[1]=t*3+1; T[2]=t*3+2; } },nT,pad,0); }
+/* the stand's people: a card on each point of aP (x, y, z, turn), two metres wide and high at most */
+function cardBoxes(o){ const a=o.geometry.attributes.aP; if(!a||!a.array) return null; const A=a.array, n=Math.min(a.count,o.geometry.instanceCount|0);
+  return gridBoxes(n,i=>_p.set(A[i*4],A[i*4+1]+1,A[i*4+2]),null,0,2.5,0); }
+/* has the mesh moved or changed since its boxes were made (its world matrix, its points, its cards) */
+function changed(c){ const o=c.o, e=o.matrixWorld.elements, g=o.geometry, P=g.attributes.position, aP=g.attributes.aP, M=c.M; let d=false;
+  for(let k=0;k<16;k++) if(M[k]!==e[k]){ M[k]=e[k]; d=true; }
+  const v=(P?P.version:0)*7+(g.index?g.index.count:0)*3+(aP?aP.version:0)*11+(g.instanceCount|0); if(v!==c.v){ c.v=v; d=true; } return d; }
+/* which meshes, and how: kind 1 the mesh's boxes, 2 world positions (the stand rows), 3 cards, 4 instances one by one (fn: a test that returns true if one of them may be in view) */
+function kindOf(o){
+  if(!o.isMesh||o.isSkinnedMesh||o.children.length||!o.geometry||!o.geometry.attributes.position||(o.parent&&o.parent.isLOD)) return 0;
+  const g=o.geometry, M=o.material, ms=Array.isArray(M)?M:[M];
+  if(o.name==="mx-stand-rows"&&!g.isInstancedBufferGeometry) return 2;
+  if(o.name==="mx-stand-people"&&g.isInstancedBufferGeometry&&g.attributes.aP) return 3;
+  if(o.isInstancedMesh||g.isInstancedBufferGeometry||g.morphAttributes&&Object.keys(g.morphAttributes).length) return 0;
+  if(!ms.every(BUILTIN)) return 0;
+  if(o.frustumCulled===false&&ms.some(OWNBC)) return 0;   /* (culling off and a shader of its own: it may draw its points elsewhere) */
+  return 1; }
+function scan(scene){ nScan++; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(CEM.has(o)) { const c=CEM.get(o); if(c) c.seen=nScan; return; } const k=kindOf(o); if(!k){ CEM.set(o,null); return; }
+    const c={o:o,k:k,B:null,M:new Float64Array(16).fill(NaN),v:-1,moves:0,dead:false,seen:nScan}; CEM.set(o,c); CE.push(c); });
+  for(let i=CE.length-1;i>=0;i--) if(CE[i].seen!==nScan){ CEM.delete(CE[i].o); CE.splice(i,1); }
+  for(let i=SPECIAL.length-1;i>=0;i--) if(nScan-SPECIAL[i].seen>10){ delete SPECIAL[i].o.userData.mxEach; SPECIAL.splice(i,1); } }   /* (a world that is gone: its things go too) */
+/* instanced things tested one by one: the riders' floating tags (pulled up to 1.8 m toward the lens), the loose plates and fenders, the glow sprites */
+const SPECIAL=[];
+export function cullEach(mesh,test){ if(mesh.userData.mxEach) return mesh; const e={o:mesh,t:test,seen:nScan}; mesh.userData.mxEach=e; SPECIAL.push(e); return mesh; }
+export function instancesIn(mesh,rad,pull){ const A=mesh.instanceMatrix.array, n=mesh.count;
+  for(let i=0;i<n;i++){ const o=i*16, s=Math.hypot(A[o],A[o+1],A[o+2]); if(!(s>1e-6)) continue; if(!ballOut(A[o+12],A[o+13],A[o+14],s*rad+pull)) return true; } return false; }
+function hideOut(scene,cam,r){
+  if(nScan===0||(++scanN%30)===0) scan(scene);
+  planesOf(cam); const shadows=r.shadowMap&&r.shadowMap.enabled;
+  for(let i=0;i<CE.length;i++){ const c=CE[i], o=c.o; if(c.dead||!o.visible||shadows&&o.castShadow) continue;
+    if(changed(c)){ if(c.B&&++c.moves>8){ c.dead=true; c.B=null; continue; } c.B=c.k===3?cardBoxes(o):meshBoxes(o,c.k===2,c.k===1?1.5:0.5); }
+    const B=c.B; if(!B) continue; let out=true; for(let b=0;b<B.length;b+=6) if(!boxOut(B,b)){ out=false; break; }
+    if(out){ o.visible=false; HID[nHid++]=o; } }
+  for(let i=0;i<SPECIAL.length;i++){ const s=SPECIAL[i], o=s.o; if(!o.visible||!o.parent||shadows&&o.castShadow) continue; if(!s.t(o)){ o.visible=false; HID[nHid++]=o; } } }
+export function frameCull(scene){ if(!scene||scene.userData.mxFrameCull) return; scene.userData.mxFrameCull=true;
+  const b0=scene.onBeforeRender, a0=scene.onAfterRender;
+  scene.onBeforeRender=function(r,s,cam){ if(b0) b0.apply(this,arguments); if(cam&&cam.isPerspectiveCamera&&!cullOff()) hideOut(s,cam,r); };
+  scene.onAfterRender=function(){ for(let i=0;i<nHid;i++){ HID[i].visible=true; HID[i]=null; } nHid=0; if(a0) a0.apply(this,arguments); }; }
+/* a glow sprite: a square of side s round its point, pulled toward the lens by up to 11 m (r3d-stadium-bowl.js); a beam: along column 1 from its point, s wide */
+function glowIn(m){ const A=m.instanceMatrix.array, K=m.geometry.attributes.aKind, n=m.count; if(!K) return true; const k=K.array;
+  for(let i=0;i<n;i++){ const o=i*16, s=Math.hypot(A[o],A[o+1],A[o+2]); if(k[i]>1.5&&k[i]<2.5){ const ax=A[o+4], ay=A[o+5], az=A[o+6]; if(!ballOut(A[o+12]+ax*0.5,A[o+13]+ay*0.5,A[o+14]+az*0.5,Math.hypot(ax,ay,az)*0.5+s+1)) return true; }
+    else if(!ballOut(A[o+12],A[o+13],A[o+14],s*0.75+Math.min(s*0.35,2)+(s>=12?Math.min(s*0.12,9):0)+0.5)) return true; }
+  return false; }
+export function cullStats(){ let b=0; for(const c of CE) b+=c.B?c.B.length/6:0; return {meshes:CE.length,boxes:b,each:SPECIAL.length}; }

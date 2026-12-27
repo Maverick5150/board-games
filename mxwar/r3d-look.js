@@ -20,6 +20,7 @@ import {createPost,postSupported} from "./r3d-lead-post.js";
 import {createShade} from "./r3d-shade.js";
 import {moodOf} from "./r3d-mood.js";
 import * as KEY from "./r3d-key.js";
+import {frameCull} from "./r3d-cull.js";   /* the Fire TV budget: what the lens does not see is not drawn */
 import {createFeet} from "./r3d-feet.js";   /* the spectators' shadows (light and shadow team) */   /* the one key light of a place and its shade (light and shadow team) */   /* the round's hour and weather (light and air team) */
 
 /* THE FILM (number 30 C): the curve of a TV camera for every picture drawn straight to the canvas (the Fire TV; the post chain keeps its own). three.js' ACES crushes the darks and turns bright orange dirt into glowing amber; a broadcast
@@ -74,7 +75,7 @@ export function createLook(renderer,opts){
   renderer.shadowMap.enabled=SHADOWS; renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.setClearColor(0x03040a,1);
   /* the scene and its lights */
-  const scene=new THREE.Scene();
+  const scene=new THREE.Scene(); frameCull(scene);   /* (the Fire TV budget, r3d-cull.js: boxes tested once a picture) */
   const hemi=new THREE.HemisphereLight(0x4f68b0,0x8a5a34,0.9); scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xeef3ff,4.4); sun.position.set(-78,50,36); scene.add(sun); scene.add(sun.target);
   sun.castShadow=SHADOWS; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.025;
