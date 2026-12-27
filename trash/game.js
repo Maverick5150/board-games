@@ -580,7 +580,7 @@ function renderRail(){
   rows.forEach(function(r,i){
     var li=railEls[r.s];
     li.querySelector(".tr-rk").textContent=String(r.place);
-    li.querySelector(".tr-rv").textContent=plural(r.z,"card")+(r.w?" · "+r.w+" won":"");
+    var rvh=r.z+'<span class="tr-rvw"> '+(r.z===1?"card":"cards")+"</span>"+(r.w?" · "+r.w+'<span class="tr-rvw"> won</span>':""), rv=li.querySelector(".tr-rv"); if(rv._h!==rvh){ rv._h=rvh; rv.innerHTML=rvh; }   // an upright phone shows the figures only (the words are in the label)
     li.classList.toggle("is-turn",need.indexOf(r.s)>=0); if(need.indexOf(r.s)>=0&&!turnLi) turnLi=li;
     li.setAttribute("aria-label",r.place+": "+G.players[r.s].name+", "+plural(r.z,"card")+", "+plural(r.w,"round")+" won");
     if(ul.children[i+1]!==li){ ul.insertBefore(li,ul.children[i+1]||null); moved=true; }

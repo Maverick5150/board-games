@@ -412,12 +412,19 @@
     var big = Math.max(44, Math.min(5.2 * rem, Math.floor((W - (cols - 1) * gap) / cols))), mine = $("trpMine"), lv, lblH = 1.1 * rem;
     function setCw(v) { mine.style.setProperty("--cwg", v.toFixed(1) + "px"); mine.style.setProperty("--gg", gap.toFixed(1) + "px"); }
     function over() { return go.getBoundingClientRect().bottom + (window.pageYOffset || 0) + 10 - window.innerHeight; }
+    var oth = $("trpOth"); root.style.removeProperty("--cwo");
     for (lv = 0; lv < 6; lv++) {   // the layout shrinks first (never below 44 px), then the extras fold away (the last step hides the round chip, never the OUT warning)
       root.classList.remove("is-tight", "is-tighter", "is-tightest", "is-bare", "is-micro"); if (lv >= 1) root.classList.add("is-tight"); if (lv >= 2) root.classList.add("is-tighter"); if (lv >= 3) root.classList.add("is-tightest"); if (lv >= 4) root.classList.add("is-bare"); if (lv >= 5) root.classList.add("is-micro");
       setCw(big);
       var o = over(); if (o <= 0) break;
       setCw(Math.max(44, Math.floor(big - o / (rows * 1.42))));
       if (over() <= 0) break;
+    }
+    // room to spare: the other players' little layouts grow (up to 2.6rem; they were 1.7rem) while the big button stays on the screen and the strip does not scroll
+    var wide = function () { return oth && !oth.hidden && oth.scrollWidth > oth.clientWidth + 1; };
+    if (lv === 0 && oth && !oth.hidden && over() < 0 && !wide()) {
+      for (var cwo = Math.floor(2.6 * rem); cwo > Math.floor(1.7 * rem); cwo -= 2) { root.style.setProperty("--cwo", cwo + "px"); if (over() <= 0 && !wide()) break; }
+      if (over() > 0 || wide()) root.style.removeProperty("--cwo");
     }
     var left = over(); if (left > 0 && st.step !== autoStep) { autoStep = st.step; try { window.scrollBy(0, Math.ceil(left)); } catch (e) { } }
   }
