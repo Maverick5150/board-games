@@ -19,6 +19,7 @@ import {createCrew} from "./r3d-crew.js";
 import {createSite} from "./r3d-site.js";
 import {gateSteel} from "./r3d-gatesteel.js";
 import {exitPlace,roadParts} from "./r3d-exitgate.js";   /* number 13: the way out after the flag */
+import {speedwayStands} from "./r3d-stadium-speedway.js";   /* package 11: the speedway's grandstand */
 import {moodOf} from "./r3d-mood.js"; import {moodSky} from "./r3d-sky.js";   /* light and air team: the day of the round, the dusk sky over a stadium */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course, PI=Math.PI;
@@ -211,9 +212,7 @@ function speedway(C,look,q,root,ctx){
   const EX=exitPlace(C,{hf:(x,z)=>hf(x,z)-0.15});   /* number 13: the pit road the riders leave by (part of this mesh) */
   root.add(new THREE.Mesh(EX?merge([og].concat(roadParts(EX))):og,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
   /* the grandstand along the front stretch (south), with the crowd */
-  const gsW=900, gs=new THREE.Mesh(new THREE.PlaneGeometry(gsW,60),new THREE.MeshLambertMaterial({map:(()=>{ const t=crowdTex(q.lo,true); t.repeat.set(gsW/(CROWD.cols*CROWD.seat),60/(CROWD.rows*CROWD.row)); return t; })(),side:THREE.DoubleSide}));
-  gs.position.set(cx,22,cz+B+40+28); gs.rotation.x=-0.78; root.add(gs);
-  const gsBack=new THREE.Mesh(new THREE.BoxGeometry(gsW,4,4),new THREE.MeshLambertMaterial({color:0x22222a})); gsBack.position.set(cx,44,cz+B+40+50); root.add(gsBack);
+  const ST=speedwayStands(THREE,root,ctx,{cx:cx,cz:cz+40,A:A,B:B,lo:!!q.lo,night:look.night!==false,year:look.year,rank:q.rank|0});   /* (package 11: the grandstand with its rows, suites, roof and lamps: r3d-stadium-speedway.js; it was one flat sheet of a crowd) */
   /* the infield ground */
   const W=1500, D=900, cs=q.lo?40:24, nx=Math.ceil(W/cs), nz=Math.ceil(D/cs);
   const g=new THREE.PlaneGeometry(W,D,nx,nz); g.rotateX(-Math.PI/2); g.translate(cx,0,cz+40);
@@ -236,12 +235,11 @@ function speedway(C,look,q,root,ctx){
   const tg=paint(new THREE.CylinderGeometry(0.35,0.5,30,6),lin("#3a3c44")); tg.translate(0,15,0);
   const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
   /* stadium-style lights along the far grandstand roof */
-  for(let i=0;i<14;i++) glows.push([cx-gsW/2+gsW*(i+0.5)/14,48,cz+B+40+52,9]);
-  if(look.night!==false) ctx.glow(glows,0xfff1d6);   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */
+  if(look.night!==false) ST.lamps(glows);   /* (package 11: the towers' lamps as the stadium's, with the grandstand's in one draw call) */   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */
   ctx.hf=hf;
   if(look.night===false){ ctx.sky(0x3f78c4,0x7fb0e0,0xc9e0ee,true); ctx.fog(0xb8d0e4,260,1500); }
   else { ctx.sky(0x0a1024,0x2b3a66,0x6a4a5a); ctx.fog(0x101626,220,1100); }
-  return {cx:cx,cz:cz};
+  return {cx:cx,cz:cz,frame:ST.frame};
 }
 
 /* ---------------- the whole world ---------------- */

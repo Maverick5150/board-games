@@ -61,21 +61,21 @@ export function wallTex(lo,paintBoards){
 /* the glass of the suites: 12 boxes in 48 m (4 m each; the Fire TV 6 boxes in 24 m, so that its 512 px keep a person's head and shoulders in every lit box: the tier shrinks a bigger picture to 512, r3d-quality.js fitTextures).
    Dark glass #12161c, every third box warm #ffcf8f at about 40 %, never two neighbours with the same light. userData.rep: the metres of one repeat */
 export function suiteTex(lo){
-  const nB=lo?6:12, sc=lo?0.5:1, W=Math.round(nB*2048/12*sc), H=128*sc, c=canvas(W,H), x=c.getContext("2d"), R=rngf(6107); x.scale(sc,sc);
+  const nB=12, W=lo?512:2048, H=lo?64:128, c=canvas(W,H), x=c.getContext("2d"), R=rngf(6107); x.scale(W/2048,H/128);   /* (review 2: the TV's 6 boxes in 24 m lined up as a string of lamps: 12 boxes in 48 m on every tier, drawn at the TV's own 512 px) */
   const bw=2048/12, y0=18, y1=108;
   x.fillStyle="#0a0c10"; x.fillRect(0,0,2048,128);
-  const plan=[1,0,4,3,4,0,1,0,4,3,4,0];   /* every third box warm (1 warm, 3 a little dimmer), between them two kinds of dark glass that take turns, so no two neighbours are alike: 0 dark glass #12161c with a reflection, 4 dark glass with drawn blinds and a faint screen */
+  const plan=[1,0,4,0,3,4,0,1,4,0,3,0];   /* (review 2: the lit ones at gaps of 3, 2, 2 and 1 box, not one every third box like a string of lamps) */   /* every third box warm (1 warm, 3 a little dimmer), between them two kinds of dark glass that take turns, so no two neighbours are alike: 0 dark glass #12161c with a reflection, 4 dark glass with drawn blinds and a faint screen */
   for(let b=0;b<nB;b++){ const bx=b*bw, kind=plan[b], wx=bx+9, ww=bw-18;
     if(kind===0){ const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,"#161b24"); g.addColorStop(0.45,"#12161c"); g.addColorStop(1,"#0b0e13"); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
       x.fillStyle="rgba(120,150,200,0.10)"; x.beginPath(); x.moveTo(wx,y0); x.lineTo(wx+ww*0.38,y0); x.lineTo(wx+ww*0.1,y1); x.lineTo(wx,y1); x.fill();   /* a faint reflection in the glass */
       x.fillStyle="#1d222c"; for(let m=1;m<4;m++) x.fillRect(wx+ww*m/4-1,y0,2.5,y1-y0); x.fillRect(wx,y0+(y1-y0)*0.62,ww,2); }   /* the mullions and the rail inside: the glass is never one flat colour */
     else if(kind===4){ x.fillStyle="#0e1116"; x.fillRect(wx,y0,ww,y1-y0); x.fillStyle="rgba(60,70,90,0.35)"; for(let s=y0+4;s<y1;s+=7) x.fillRect(wx,s,ww,2);   /* blinds */
       const sx=wx+ww*(0.15+R()*0.5); x.fillStyle="rgba(90,130,190,0.22)"; x.fillRect(sx,y0+30,ww*0.22,16); }   /* the cold light of a screen through them */
-    else { const k=kind===3?0.40+R()*0.05:0.47+R()*0.07, tone=[[255,200,135],[255,214,168],[246,222,190]][(R()*3)|0], C=(f,al)=>"rgba("+(tone[0]*k*f|0)+","+(tone[1]*k*f|0)+","+(tone[2]*k*f|0)+","+(al==null?1:al)+")";
+    else { const k=kind===3?0.30+R()*0.12:0.42+R()*0.14, tone=[[255,194,120],[255,207,143],[252,212,158]][(R()*3)|0], C=(f,al)=>"rgba("+(tone[0]*k*f|0)+","+(tone[1]*k*f|0)+","+(tone[2]*k*f|0)+","+(al==null?1:al)+")";
       /* a lit box is a room: the back wall lit from the ceiling, three spots, maybe a screen, people at the front over the counter, a sheen on the glass and a mullion (it was a blank cream card in the long lenses) */
       const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,C(1.3)); g.addColorStop(0.35,C(1.0)); g.addColorStop(0.75,C(0.62)); g.addColorStop(1,C(0.35)); x.fillStyle=g; x.fillRect(wx,y0,ww,y1-y0);
-      for(let q=0;q<3;q++){ const sx=wx+ww*(0.18+0.32*q)+(R()-0.5)*8, gg=x.createRadialGradient(sx,y0+3,0,sx,y0+3,26); gg.addColorStop(0,"rgba(255,246,225,"+(0.5+0.2*k).toFixed(2)+")"); gg.addColorStop(1,"rgba(255,240,215,0)"); x.fillStyle=gg; x.fillRect(sx-26,y0,52,30); }
-      if(R()<0.6){ const sx=wx+ww*(0.12+R()*0.55); x.fillStyle="rgba(20,22,30,0.9)"; x.fillRect(sx-1,y0+15,ww*0.2+2,15); x.fillStyle="rgba(110,160,225,0.6)"; x.fillRect(sx,y0+16,ww*0.2,13); }
+      for(let q=0;q<3;q++){ const sx=wx+ww*(0.18+0.32*q)+(R()-0.5)*8, gg=x.createRadialGradient(sx,y0+3,0,sx,y0+3,26); gg.addColorStop(0,"rgba(255,226,178,"+(0.38+0.2*k).toFixed(2)+")"); gg.addColorStop(1,"rgba(255,222,170,0)"); x.fillStyle=gg; x.fillRect(sx-26,y0,52,30); }
+      if(R()<0.35){ const sx=wx+ww*(0.12+R()*0.55); x.fillStyle="rgba(20,22,30,0.9)"; x.fillRect(sx-1,y0+15,ww*0.2+2,15); x.fillStyle="rgba(110,160,225,0.6)"; x.fillRect(sx,y0+16,ww*0.2,13); }
       for(let p=0,np=2+((R()*4)|0);p<np;p++){ const px=wx+ww*(0.08+R()*0.84), h=40+R()*12, top=y1-26-h*0.42+R()*4; x.fillStyle="rgba(16,12,14,0.92)"; x.beginPath(); x.ellipse(px,top,h*0.1,h*0.12,0,0,7); x.fill(); x.beginPath(); x.ellipse(px,top+h*0.3,h*0.2,h*0.2,0,Math.PI,0); x.fill(); x.fillRect(px-h*0.2,top+h*0.3,h*0.4,h*0.3); }
       x.fillStyle="#120f10"; x.fillRect(wx,y1-26,ww,26); x.fillStyle=C(0.9,0.5); x.fillRect(wx,y1-27,ww,1.5);
       x.fillStyle="rgba(255,255,255,0.05)"; x.beginPath(); x.moveTo(wx+ww*0.55,y0); x.lineTo(wx+ww*0.8,y0); x.lineTo(wx+ww*0.5,y1); x.lineTo(wx+ww*0.25,y1); x.fill();
@@ -106,7 +106,7 @@ export function glowBake(){
         if(along<len) s=Math.max(s,(Math.exp(-across*across/(2*2.4*2.4))+0.25*Math.exp(-across*across/(2*8*8)))*Math.pow(1-along/len,2.4)); }   /* (short rays: long spikes looked like a filter) */
       const core=r<0.14?Math.pow(1-r/0.14,2):0; put(1,i,j,Math.min(1,s*0.85+core)); }
     /* 2: the cone of haze: soft across (u), brightest just below the bank (v 0) and gone at the far end; a soft start so it never begins with an edge */
-    { const ac=Math.exp(-(px/0.6)*(px/0.6))*Math.sqrt(Math.max(0,1-px*px)), t=Math.min(1,v/0.06), al=Math.pow(1-v,0.9)*t*t*(3-2*t); put(2,i,j,ac*al); }
+    { const ac=Math.exp(-(px/0.45)*(px/0.45))*Math.max(0,1-px*px), t=Math.min(1,v/0.08), al=Math.pow(1-v,1.6)*t*t*(3-2*t); put(2,i,j,ac*al*1.25); }   /* (review 2: the cones read as hard grey slabs where their far end cut into the stands: softer at the sides, little left at the far end) */
     /* 3: a puff of smoke and dust: soft round, its inside gently torn by the noise */
     { const n=0.55*vn(u,v,4)+0.30*vn(u+0.37,v+0.61,8)+0.15*vn(u+0.11,v+0.83,16), m=r>=1?0:Math.pow(1-r*r,2.0), k=Math.min(1,Math.max(0,(n-0.25)/0.5)); put(3,i,j,m*(0.25+0.75*k*k*(3-2*k))); }
     /* 4: the veil: broad and even, soft to its edge */
