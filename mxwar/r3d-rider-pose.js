@@ -138,7 +138,7 @@ export function workStep(rig,st,dt){
   w.clu=clamp(spring(S,12,cl,27,0.95,dt,0),0,1); w.cvL=clamp(spring(S,14,cl>0.02?1:cL,17,1,dt,0),0,1); w.bk=clamp(spring(S,16,bk,8.6/w.lag,0.9,dt,0),0,1.1); w.gas=clamp(spring(S,18,gas,8.0/w.lag,0.85,dt,0),0,1.8);
   return w;
 }
-export const DBG={on:false,rows:[],err:[],id:0};   /* test bench only */
+export const DBG={on:false,rows:[],err:[],errf:[],id:0};   /* test bench only */
 export const TRK={fn:null};   /* number 12: the winner's trick after the flag (r3d-finish.js puts it here): fn(P, Rp, o, st.trk) moves the pelvis, its frame and the targets of the hands and feet, all in the bike's frame; o.rel [L, R] = how far a hand is off its grip, o.relT its place, o.relP its elbow's side */
 /* number 13: THE MEN RIDE HOME (r3d-exit.js says what and when; view only). g = {k: 1 a wave to the stands, 2 a fist, 3 the arm hangs and is shaken out, 4 a look back over a shoulder (s: + right), 5 he hangs his head, 6 a hand over to the man beside him on the
    left, 7 the left hand rests on his thigh; e 0..1 how far; t its seconds; rx 0..1 he has sat up; hon: the winner on the pegs}. The left hand: the right one stays on the gas. Up and sideways are the world's (o.uy, o.uz: the leaned bike's own view of it) */
@@ -246,6 +246,7 @@ function skeleton(Pp,Rpel,o){
     if(o.kneeAim>0){ const kx=o.knee[0]-H[0], ky=o.knee[1]-H[1], kz=sd*o.knee[2]-H[2], kl=Math.sqrt(kx*kx+ky*ky+kz*kz)||1, w=o.kneeAim*(dsd?1-o.kneeRel:1), pm=Math.sqrt(pole[0]*pole[0]+pole[1]*pole[1]+pole[2]*pole[2])||1;   /* the pole turns toward the bike's knee point */
       pole[0]=pole[0]*(1-w)+kx/kl*pm*w; pole[1]=pole[1]*(1-w)+ky/kl*pm*w; pole[2]=pole[2]*(1-w)+kz/kl*pm*w; }
     ik2(H,A,LEN.TH,LEN.SH,pole,Kn);
+    if(DBG.on){ const ex=A[0]-H[0], ey=A[1]-H[1], ez=A[2]-H[2]; DBG.errf.push(Math.max(0,Math.sqrt(ex*ex+ey*ey+ez*ez)-(LEN.TH+LEN.SH))); }
     let dx=Kn[0]-H[0], dy=Kn[1]-H[1], dz=Kn[2]-H[2];
     /* brief 87: the knee is a hinge too (see the elbow): the thigh's X looks to the front of the knee (away from where the shin goes), the shin's X is the thigh's direction turned back */
     const tl=Math.sqrt(dx*dx+dy*dy+dz*dz)||1, tux=dx/tl, tuy=dy/tl, tuz=dz/tl;
