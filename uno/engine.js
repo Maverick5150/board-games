@@ -214,6 +214,7 @@ function holdsColor(G,p,color,exceptId){
 function wildDrawLegal(G,p,card){ return !holdsColor(G,p,G.color,card.id); }
 function canPlay(G,p,card){
   var f=fc(G,card), top=G.discard[G.discard.length-1], tf=fc(G,top);
+  if(G.o.noWildFinish&&G.players[p].hand.length===1&&DRAWN[f.v]&&f.c==="W") return false;   // the same word as play(): not as the last card
   if(G.pen) return stackable(G,card);
   if(G.o.edition==="allwild") return true;
   if(f.c==="W"){
