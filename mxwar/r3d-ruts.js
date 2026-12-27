@@ -9,7 +9,7 @@
 const now=()=>(typeof performance!=="undefined"?performance.now():Date.now());
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const sstep=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
-const SIG=0.2, N0=8, LIP=0.7, LIPS=0.42, KEEP_HEAT=0.85, KEEP_MAIN=0.75, DL=0.125;   /* (N0 16: a Main's twenty riders dig a corner to most of its depth in ten laps; DL: a cell is 12.5 cm, a rut wall is four cells) */
+const SIG=0.2, N0=12, LIP=0.7, LIPS=0.42, KEEP_HEAT=0.85, KEEP_MAIN=0.75, DL=0.125;   /* (N0 16: a Main's twenty riders dig a corner to most of its depth in ten laps; DL: a cell is 12.5 cm, a rut wall is four cells) */
 /* WHAT THE SOIL DOES (look.soil from layouts.js; a venue's name can refine it): dk the depth that a wheel can dig, nk how many passes it takes (higher = harder ground), lip how much of the dug dirt piles up, pol how fast the used line polishes
    (hard clay shines blue-black), wav the washboard waves of loose ground, bump the braking bumps, ink how dark the ruts are drawn (sand keeps its colour, it is shape there), gain how steep the light and shade of the walls. Sand (Southwick) digs deep and wavy, hard clay hardly digs and polishes, loam sits between, a stadium's watered clay is firm and shiny. */
 const SOIL={sand:{dk:1.5,nk:0.7,lip:0.65,pol:0.15,wav:1,bump:1.3,ink:0.5,gain:1.25},hardpack:{dk:0.5,nk:1.7,lip:0.3,pol:1,wav:0,bump:0.5,ink:1,gain:1.1},loam:{dk:1,nk:1,lip:0.5,pol:0.6,wav:0.3,bump:1,ink:0.85,gain:1},"stadium-dirt":{dk:1,nk:1,lip:0.5,pol:0.8,wav:0,bump:1,ink:1,gain:1}};
@@ -23,7 +23,7 @@ export function createRuts(R,o){
   const ns=R.ns, ds=R.ds, L=R.L, LATR=R.LATR, rows=R.rows, nv=clamp(Math.round(2*LATR/DL),32,128), dl=2*LATR/nv, nt=ns;
   const key=(R.C&&R.C.id||"")+"|"+ns+"|"+nv+"|"+Math.round(L*10);
   let st=STORE.get(key); if(!st||st.N.length!==ns*nv){ st={N:new Float32Array(ns*nv),B:new Float32Array(ns*nv),end:0,key:key}; STORE.delete(key); STORE.set(key,st); while(STORE.size>2) STORE.delete(STORE.keys().next().value); }   /* (the night of this track and the last one: a page that runs a whole season does not keep them all) */
-  const N=st.N, BM=st.B, N0s=new Float32Array(ns*nv), B0s=new Float32Array(ns*nv), Hf=new Float32Array(ns*nv), Hm=new Float32Array(ns*nv), D=new Float32Array(nv), TMP=new Float32Array(64);
+  const N=st.N, BM=st.B, N0s=new Float32Array(ns*nv), B0s=new Float32Array(ns*nv), Hf=new Float32Array(ns*nv), Hm=new Float32Array(ns*nv), D=new Float32Array(nv), TMP=new Float32Array(96);
   /* the texture is laid across-fast (width nv, one image row per track row): a run of rows is one contiguous piece of it (r3d-track.js sends only the runs that changed) */
   const data=new Uint8Array(nt*nv*4), dirty=new Uint8Array(ns), list=new Int32Array(ns), prow=new Uint8Array(ns);   /* dirty: rows to recompute; prow: rows whose texture and mesh must be sent */
   let nList=0, nPub=0; const pub=new Int32Array(ns);
@@ -58,8 +58,8 @@ export function createRuts(R,o){
       if(q.onStart||q.gate||q.air||q.fallen||q.crash||q.rem){ pv[k]=0; continue; }   /* (a bike in the air or on the ground leaves no groove; the start strip is the crew's) */
       const s=q.s, lat=q.lat;
       if(pv[k]){ let d=s-ps[k]; if(d<-L/2) d+=L; else if(d>L/2) d-=L;
-        if(d>0.001&&d<6){ const i0=Math.floor(ps[k]/ds), i1=Math.floor(s/ds), n=((i1-i0)%ns+ns)%ns;
-          if(n>0&&n<10){ const v=q.v||0, sp=clamp(0.5+v/20,0.5,1.45), bs=clamp(v/14,0.3,1.2);
+        if(d>0.001&&d<24){ const i0=Math.floor(ps[k]/ds), i1=Math.floor(s/ds), n=((i1-i0)%ns+ns)%ns;
+          if(n>0&&n<48){ const v=q.v||0, sp=clamp(0.5+v/20,0.5,1.45), bs=clamp(v/14,0.3,1.2);
             for(let t=1;t<=n;t++){ const i=(i0+t)%ns, f=clamp(((i0+t)*ds-ps[k])/d,0,1), lt=pl[k]+(lat-pl[k])*f; stampRow(i,lt,sp*WROW[i],BRK[i]>0.15?BRK[i]*bs:0); } } } }
       ps[k]=s; pl[k]=lat; pv[k]=1; }
     laps=Dm/L; const e=base+Math.min(len,laps); if(e>st.end) st.end=e;
