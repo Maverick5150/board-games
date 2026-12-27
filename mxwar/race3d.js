@@ -53,7 +53,7 @@ import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js"; 
 import {fly as flyPath,on as flyOn} from "./r3d-flow.js";   /* the motion that is seen: the way through the air leaves the lip the way the bike goes */
 import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
 import {createSolid} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
-import {leapStep,leapOn,leapLand,leapAim,whoopIn} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
+import {leapStep,leapOn,leapLand,leapAim,leapNear,whoopIn} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the ground: slow, round it, never over anybody */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
@@ -1607,9 +1607,9 @@ function create0(host,hooks){
     if(H.k==="long") return Math.min(L.room-1.2,Math.max(L.foot,so+0.8)+0.3+1.8*H.sev);
     if(H.k==="perfect") return so; return clamp(so+(-0.9+1.7*H.u),sl>0.6?L.edge+0.35:d-0.6,Math.max(so,L.foot)); }
   /* (17b: too slow for this one, in the pack of the first lap or after a fall: he does not try it: he comes down on the back of a mound on the way that he can reach, and rides on from there) */
-  function jumpNear(A,v,to){ const g=u=>MX.Course.ground(C,A.a+u,0), ya=g(0), w=u=>(g(u)-ya)/u+G*u/(2*v*v); if(!(to>5)||w(to)<A.tan+0.13) return to; let best=to, bc=0.9; for(let u=to-0.5;u>=3.5;u-=0.5){ const t=w(u); if(t>A.tan+0.10) continue; const c=Math.abs(Math.atan((g(u+0.4)-g(u-0.4))/0.8)-Math.atan(Math.max(t,A.tan-0.11)-G*u/(v*v)))+0.012*(to-u); if(c<bc-0.002){ bc=c; best=u; } } return best; }
+  function jumpNear(A,v,to,lat,fl){ return leapNear(A,v,to,u=>MX.Course.ground(C,A.a+u,lat),fl); }   /* (the place is tried with the flight he would really fly: r3d-leap.js leapNear) */
   /* his flight, planned (on the way to the ramp: the speed he needs; at the lip: the flight itself) */
-  function jumpPlan(r,A,H,v,lo,hi){ return flightOf(C,A,r.lat,v,jumpNear(A,v,leapAim(A,H,v,jumpTo(H,A,v),u=>MX.Course.ground(C,A.a+u,0))),H.pop,lo,hi); }   /* (leapAim: a good landing's tyres on the slope, not its top: r3d-leap.js) */
+  function jumpPlan(r,A,H,v,lo,hi){ const fl=u=>flightOf(C,A,r.lat,v,u,H.pop,lo,hi); return fl(jumpNear(A,v,leapAim(A,H,v,jumpTo(H,A,v),u=>MX.Course.ground(C,A.a+u,0)),r.lat,fl)); }   /* (leapAim: a good landing's tyres on the slope, not its top: r3d-leap.js) */
   /* what his body does with it: hips up / back (U / B), chest (P, + = down over the bars), the bars (st): through mistake()'s own channel, eased over a tenth of a second */
   function jumpBody(r,dt){ const m=MK, H=r.jH, b=r.jb||(r.jb={U:0,B:0,P:0,st:0}); m.p=m.r=m.y=m.l=m.st=m.U=m.B=m.P=m.h=0; m.gas=0; m.on=false; let U=0,B=0,P=0,st=0;
     if(H){ const z=0.35+0.45*H.q, c=0.5+0.5*H.sev;
