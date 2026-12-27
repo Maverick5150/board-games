@@ -47,6 +47,7 @@
   body.ps-ingame #barEyebrow{letter-spacing:.06em;}   /* the audit: "MOTOCROSS WAR · ROOM ABCDE · 2026 SUPER…" was cut */
   .status{display:flex;align-items:center;justify-content:center;gap:.6rem;min-height:1.6rem;max-width:100%;font:var(--fw-ui-strong) var(--fs-lg)/1.2 var(--font-ui);color:var(--text-1);text-align:center;}
   .status:empty, body:not(.ps-ingame) .status{display:none;}
+  .status.is-long{display:block;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* setStatus: words for two lines go smaller on one line: the bar keeps its height (it grew by 18 px and pushed the table down) */
   .dot{width:.85rem;height:.85rem;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.2);}
   /* remote legend + the live hint */
   .bg-hintbar{width:100%;margin-top:1vh;}
@@ -72,8 +73,12 @@
   body.ps-mono-side .bg-toast{left:var(--ps-toast-x,50%);max-width:var(--ps-toast-w,calc(100vw - 2 * var(--gutter)));}
   /* review step 10: the standings on the Victory card (leader first) */
   .ps-stand{list-style:none;margin:.25rem 0 .5rem;padding:0;display:grid;gap:.35rem;width:100%;text-align:left;}
-  .ps-stand.is-two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1rem;grid-auto-flow:column;grid-template-rows:repeat(5,auto);}
-  .ps-stand.is-many{grid-template-rows:repeat(8,auto);}   /* 11-16 players (Party plugins): two columns of 8 */
+  .ps-stand.is-two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1rem;grid-auto-flow:column;}   /* 5 and more: two columns (standHTML gives the number of rows), the card wider so that the names stay whole */
+  html[data-tv] .bg-win.ps-two .bg-win__card{width:min(100%,56rem);}
+  /* 4 players: a smaller trophy and tighter rows, so the card fits the screen without a scroll bar */
+  .bg-win.ps-some{padding-block:1rem;}
+  .bg-win.ps-some .bg-win__medal{width:7rem;height:5.95rem;margin-bottom:.35rem;}
+  .bg-win.ps-some .bg-win__stats, .bg-win.ps-some .bg-win__actions{margin-top:.75rem;}
   /* 11-16 players: the Victory card stays on a 1920x1080 / 960x540 screen (tighter rows, a smaller medal; the same look, text size kept) */
   .bg-win.ps-many .ps-stand{gap:.2rem;margin:.1rem 0 .25rem;}
   .bg-win.ps-many .ps-stand li{padding:.1rem .75rem;}
@@ -233,18 +238,34 @@
   .mcenter{display:flex;align-items:center;justify-content:center;width:100%;height:100%;}
   .mtk{display:inline-block;vertical-align:middle;}.mtk svg{display:block;width:3.4vh;height:3.4vh;}
   /* Trouble and Sorry! boards: the single-device Luxe boards (trouble/index.html, sorry/index.html) */
+  /* (the words and numbers on the boards are in board units, 600 to a side: 21 = 16 px) */
   #tboard .tb-lbl{font:800 21px/1 var(--font-ui);letter-spacing:.04em;pointer-events:none;}
   #tboard .tb-nm{font:800 16px/1 var(--font-ui);letter-spacing:.05em;paint-order:stroke;stroke:#05060d;stroke-width:2.6px;stroke-linejoin:round;pointer-events:none;}
   /* the numbered pegs (ui/tokens.js; as on trouble/index.html): a bold white figure on a round badge in the seat's darker colour */
   #tboard .bgt{transition:transform .2s ease-out;}
   #tboard .peg.is-fin .tb-body{transform:scale(.78);}
+  #tboard .tb-home.is-off, #sboard .peg.is-in .sr-tag{display:none;}
   #tboard .tb-pop{font:800 26px/1 var(--font-ui);letter-spacing:.14em;fill:#f1e8d4;opacity:.92;pointer-events:none;}
-  #sboard .sr-lbl{font:800 15px/1 var(--font-ui);letter-spacing:.1em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
-  #sboard .sr-pn{font:800 8.5px/1 var(--font-ui);fill:#0b0a12;pointer-events:none;}
+  #sboard .sr-lbl{font:800 21px/1 var(--font-ui);letter-spacing:.04em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
+  #sboard .sr-pn{font:800 17.5px/1 var(--font-ui);fill:#fffaf0;pointer-events:none;}
   #sboard .sr-title{font:400 42px/1 var(--font-display);letter-spacing:.03em;pointer-events:none;}
   #sboard .sr-cbig{font-family:var(--font-display);font-weight:400;letter-spacing:.02em;}
-  #sboard .sr-cwho{font:800 13px/1 var(--font-ui);}
-  #sboard .sr-ctxt{font:700 13.5px/1 var(--font-ui);}
+  #sboard .sr-cwho{font:800 21px/1 var(--font-ui);}
+  #sboard .sr-ctxt{font:700 21px/1 var(--font-ui);}
+  /* the board at the full height under the bar on the left; the players (who, how far, whose turn) and the keys beside it: .ps-duo (gameFrame, duoSeats) */
+  .ps-duo{display:grid;grid-template-columns:auto 29rem;column-gap:3.5rem;justify-content:center;align-items:start;width:100%;}
+  .ps-duo #boardWrap{width:min(calc(100vh - 6rem),50vw);}
+  .ps-side{display:grid;gap:1.75rem;min-width:0;padding-top:1.25rem;}
+  #psSeats{grid-template-columns:minmax(0,1fr);gap:1.25rem;padding:0;}
+  #psSeats .bg-player{gap:1.1rem;padding:.6rem 1.5rem .6rem .75rem;}
+  #psSeats .bg-token{width:3.5rem;height:3.5rem;font-size:var(--fs-xl);}
+  #psSeats .bg-player__cpu{left:3.1rem;bottom:.35rem;}
+  #psSeats .bg-player__name{font-size:var(--fs-xl);}
+  #psSeats .is-turn .bg-player__name{font-size:var(--fs-2xl);}
+  #psSeats .bg-player__meta{font-size:var(--fs-md);}
+  .ps-side .bg-hintbar{justify-content:flex-start;gap:.75rem 1.75rem;margin:0;}
+  .ps-side .bg-hintbar #hint{flex:1 0 100%;max-width:none;white-space:normal;}
+  html[data-tvgame="trouble"] .bg-toast, html[data-tvgame="sorry"] .bg-toast{left:calc(50% + (min(100vh - 6rem, 50vw) + 3.5rem) / 2);max-width:29rem;}
   #tboard .peg, #sboard .peg{transition:transform .2s ease-out;}
   html[data-effects="reduced"] #tboard .peg, html[data-effects="reduced"] #sboard .peg, html[data-motion="reduce"] #tboard .peg, html[data-motion="reduce"] #sboard .peg{transition:none;}
   @media (prefers-reduced-motion: reduce){ #tboard .peg, #sboard .peg{transition:none;} }
@@ -301,6 +322,8 @@
   .ps-again{margin-top:1vh;}
   .ps-endrow{display:flex;flex-wrap:wrap;gap:1.5vw;justify-content:center;align-items:center;margin-top:1vh;}   /* Play again + New Game side by side: one row of the height the single button had */
   .ps-endrow .ps-again,.ps-endrow .ps-rematch{margin-top:0;}
+  .ps-side .ps-endrow{justify-content:flex-start;gap:1.5rem;margin:0;}
+  #psSeats[data-over] .bg-player.is-turn::before{content:"Winner";}
   .bg-win .ps-winact{display:flex;flex-wrap:wrap;gap:1.5rem;justify-content:center;}
   .ps-rule .bg-row[disabled]{opacity:.55;cursor:not-allowed;}   /* Uno Partners with more than 4 phones seated: the row says why, and cannot be switched on */
 </style>
@@ -972,7 +995,7 @@ function standRows(){ try{ var r=standFn&&standFn(); if(!Array.isArray(r)) retur
 function standCmp(a,b){ if(!!b.win!==!!a.win) return b.win?1:-1; var as=a.s||[], bs=b.s||[]; for(var i=0;i<Math.max(as.length,bs.length);i++){ var d=(bs[i]||0)-(as[i]||0); if(d) return d; }
   var aa=a.at==null?Infinity:+a.at, ba=b.at==null?Infinity:+b.at; if(aa!==ba) return aa<ba?-1:1; return (a.k||0)-(b.k||0); }
 function standHTML(rows){ if(!rows||!rows.length) return "";
-  return '<ol class="ps-stand'+(rows.length>5?" is-two":"")+(rows.length>10?" is-many":"")+'" aria-label="Standings">'+rows.map(function(r,i){ return '<li><span class="ps-stand__n">'+(i+1)+'</span><span class="dot" style="background:'+attr(r.color)+'" aria-hidden="true"></span><span class="ps-stand__nm">'+esc(r.name)+'</span><span class="ps-stand__v">'+esc(r.v)+'</span></li>'; }).join("")+'</ol>'; }
+  return '<ol class="ps-stand'+(rows.length>4?" is-two":"")+(rows.length>10?" is-many":"")+'"'+(rows.length>4?' style="grid-template-rows:repeat('+Math.ceil(rows.length/2)+',auto)"':'')+' aria-label="Standings">'+rows.map(function(r,i){ return '<li><span class="ps-stand__n">'+(i+1)+'</span><span class="dot" style="background:'+attr(r.color)+'" aria-hidden="true"></span><span class="ps-stand__nm">'+esc(r.name)+'</span><span class="ps-stand__v">'+esc(r.v)+'</span></li>'; }).join("")+'</ol>'; }
 /* the record book (records.js; the TV is the record keeper, the phones keep none): one entry per finished game, old games and plugins alike, called from announceOver only.
    Places come from the standings (winner first); a name in the standings that is not a seated phone is a computer; a "A & B" team row (500 Rummy, Uno) becomes its members on one place;
    several winners named in "A & B" (Scattergories ties) all take place 1. gid = game + start time, so a repeated announce records nothing twice. Never throws. */
@@ -1787,10 +1810,22 @@ function startGame(){
 }
 
 /* status helper */
-function setStatus(html){ var s=$("status"); if(s) s.innerHTML=html; }
+function setStatus(html){ var s=$("status"); if(!s) return; s.classList.remove("is-long"); s.innerHTML=html; if(chosenGame!=="monopoly"&&chosenGame!=="mxwar"&&s.offsetHeight>s.closest(".bg-topbar").offsetHeight*.55) s.classList.add("is-long"); }   // one line, always
 function gameFrame(boardId,extra){
   enterGame();
-  wrap.innerHTML='<div id="boardWrap" data-toast-avoid><svg id="'+boardId+'" viewBox="0 0 600 600"></svg>'+(extra||"")+'</div>'+hintBar("");
+  wrap.innerHTML='<div class="ps-duo"><div id="boardWrap"><svg id="'+boardId+'" viewBox="0 0 600 600"></svg>'+(extra||"")+'</div><div class="ps-side"><ul class="bg-players" id="psSeats" aria-label="Players"></ul>'+hintBar("")+'</div></div>';
+}
+/* Trouble and Sorry!: the players beside the board, large enough for the other end of the room. cols: the colours in play, meta(c): how far that player is, cur: whose turn (left out: as it was) */
+function duoSeats(cols,meta,cur){
+  var el=$("psSeats"), B=BG(); if(!el) return;
+  var nm=function(c){ return String(seat[c]&&players[seat[c]]?players[seat[c]].name:cpuName(c)); }, key=cols.map(function(c){ return c+nm(c); }).join("|");
+  if(el.getAttribute("data-k")!==key){
+    el.setAttribute("data-k",key); el.removeAttribute("data-t");
+    el.innerHTML=cols.map(function(c){ var n=esc(nm(c)); return '<li class="bg-player" data-seat="'+seatNo(c)+'"><span class="bg-token" aria-hidden="true">'+esc((nm(c).trim().charAt(0)||"?").toUpperCase())+'</span>'+(seat[c]?"":'<span class="bg-player__cpu" aria-hidden="true">'+(B&&B.icon?B.icon("cpu"):"")+'</span>')+
+      '<span class="bg-player__txt"><span class="bg-player__name" data-name="'+n.replace(/"/g,"&quot;")+'">'+n+'</span><span class="bg-player__meta"></span></span></li>'; }).join("");
+  }
+  cols.forEach(function(c,i){ var m=el.children[i].querySelector(".bg-player__meta"), t=meta(c); if(m.textContent!==t) m.textContent=t; });
+  if(cur&&el.getAttribute("data-t")!==cur){ el.setAttribute("data-t",cur); if(B&&B.setTurn) B.setTurn(el.children[cols.indexOf(cur)]); if(B&&B.names&&B.names.fit) B.names.fit(el); }
 }
 
 /* ============================================================
@@ -1863,7 +1898,7 @@ function playTrouble(){
     return window.TroublePhoto?TroublePhoto.rest(ox,oy,size,rot,rs):rs;
   }
   function holeDeep(x,y,c,r){ return '<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+(r+1.6)+'" fill="#03040a" opacity=".6"/><circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="url(#tbDeep)" stroke="'+SEATC[c].m+'" stroke-width="2.4"/><path d="M'+f1(x-r*0.62)+' '+f1(y+r*0.62)+'A'+f1(r*0.88)+' '+f1(r*0.88)+' 0 0 0 '+f1(x+r*0.62)+' '+f1(y+r*0.62)+'" fill="none" stroke="'+SEATC[c].hi+'" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/>'; }
-  function lbl(c,txt,pos){ return '<text '+pos+' class="tb-lbl" fill="'+SEATC[c].hi+'">'+txt+'</text>'; }
+  function lbl(c,txt,pos,extra){ return '<text '+pos+' class="tb-lbl'+(extra||"")+'" fill="'+SEATC[c].hi+'">'+txt+'</text>'; }
   function build(){
     lastMv=null;
     var s='<defs>'+
@@ -1904,16 +1939,15 @@ function playTrouble(){
         s+='<path d="M'+f1(bx+tx*10)+' '+f1(by+ty*10)+'L'+f1(bx-tx*5+ux*6)+' '+f1(by-ty*5+uy*6)+'L'+f1(bx-tx*5-ux*6)+' '+f1(by-ty*5-uy*6)+'Z" fill="'+K.hi+'"/>';
       } else s+='<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+(spaceR+1.8)+'" fill="#02030a" opacity=".5"/><circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+spaceR+'" fill="url(#tbHole)" stroke="#8d7a52" stroke-width="1.2"/>';
     }
-    // per colour: finish holes, home pad (a rounded tray with four peg holes), and its labels (the player's name under the holes)
+    // per colour: finish holes, home pad (a rounded tray with four peg holes), and its labels (the players' names stand beside the board: duoSeats)
     COLORS4.forEach(function(c){
       var K=SEATC[c], a=ang(START[c]), pc=PADC[c], px0=pc[0], py0=pc[1];
       for(var j=0;j<4;j++){ var fp=pegXY(c,28+j); s+=holeDeep(fp[0],fp[1],c,holeR); }
       s+='<rect x="'+(px0-PADW/2-2.5)+'" y="'+(py0-PADH/2-2.5)+'" width="'+(PADW+5)+'" height="'+(PADH+5)+'" rx="23" fill="#02030a" opacity=".45"/>'+
          '<rect x="'+(px0-PADW/2)+'" y="'+(py0-PADH/2)+'" width="'+PADW+'" height="'+PADH+'" rx="21" fill="'+K.tint+'" stroke="'+K.m+'" stroke-width="2.4"/>'+
          '<rect x="'+(px0-PADW/2+4)+'" y="'+(py0-PADH/2+4)+'" width="'+(PADW-8)+'" height="'+(PADH-8)+'" rx="17" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>';
-      s+=lbl(c,"HOME",'x="'+px0+'" y="'+(py0-38)+'" text-anchor="middle"');
+      s+=lbl(c,"HOME",'x="'+px0+'" y="'+(py0-38)+'" text-anchor="middle" data-home="'+c+'"'," tb-home");
       for(var k=0;k<4;k++){ var hp=homeSlotXY(c,k); s+=holeDeep(hp[0],hp[1],c,holeR); }
-      if(active.indexOf(c)>=0) s+='<text x="'+(px0+(px0<300?62:-62))+'" y="'+(py0+5)+'" text-anchor="'+(px0<300?"start":"end")+'" class="tb-nm" fill="'+K.hi+'">'+esc(nmOf(c).toUpperCase().slice(0,11))+'</text>';
       // START label on the plate beside the start space, and FINISH beside the lane
       var side=SIDE[c], W=CNAME[c].toUpperCase()+" START";
       if(side==="top") s+=lbl(c,W,'x="300" y="30" text-anchor="middle"');
@@ -1951,12 +1985,14 @@ function playTrouble(){
       var key=c+k, g=pegEls[key], fresh=false;
       if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-k",k); g.setAttribute("data-c",c); g.setAttribute("class","peg"); g.innerHTML='<g class="tb-hopw">'+pegMarkup(c,k)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }
       var d=pegs[c][k], xy=d===null?homeSlotXY(c,k):pegXY(c,d), fin=d!==null&&d>27, bd=g.querySelector(".tb-bd");
-      g.setAttribute("class","peg"+(d===null?" is-in":"")+(fin?" is-fin":""));
+      g.setAttribute("class","peg"+(d===null?" is-in":"")+(fin?" is-fin":""));   // is-in: at home
       if(bd) bd.style.transform="translate(0px,"+(photoOn&&d!==null?(fin?-26:-33):0)+"px) scale("+(fin?.78:1)+")";
       g.setAttribute("transform","translate("+xy[0].toFixed(1)+","+xy[1].toFixed(1)+")");
       g.style.transform="translate("+xy[0].toFixed(1)+"px,"+xy[1].toFixed(1)+"px)";
       if(fresh) requestAnimationFrame(function(){ g.style.transition=""; });
     } });
+    [].forEach.call(svg.querySelectorAll(".tb-home"),function(t){ var c=t.getAttribute("data-home"); t.classList.toggle("is-off",active.indexOf(c)>=0&&(pegs[c][0]===null||pegs[c][1]===null)); });   // HOME shows where no peg stands in front of it
+    duoSeats(active,trMeta);
     // the last move: a gold ring on the space it left and the one it reached
     var h="";
     if(lastMv){
@@ -1973,7 +2009,9 @@ function playTrouble(){
     if(pulseEl){ pulseEl.hidden=over; if(!over) pulseEl.style.color=SEATC[active[turn]].m; }   // the turn ring: the current player's colour
   }
 
-  function tvTurn(){ var c=active[turn]; setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+(seat[c]?players[seat[c]].name:cpuName(c)+" (CPU)")+(human[c]?" — check your phone":"")); $("hint").textContent = human[c]? "Controller: pop the die on your phone" : ""; }
+  function trMeta(c){ var p=pegs[c], fin=p.filter(function(d){ return d!==null&&d>=28; }).length, out=p.filter(function(d){ return d!==null&&d<28; }).length;   // the solo page's words (trouble/index.html metaFor)
+    return fin===4?"All four in finish":fin?fin+"/4 in finish":out?out+(out===1?" peg out":" pegs out"):"All at home"; }
+  function tvTurn(){ var c=active[turn]; duoSeats(active,trMeta,c); setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+(seat[c]?players[seat[c]].name:cpuName(c)+" (CPU)")+(human[c]?" — check your phone":"")); $("hint").textContent = human[c]? "Controller: pop the die on your phone" : ""; }
 
   var popHold=false;   // the who-goes-first result is on the dome: a tumble still running from the show stops
   async function rollAnim(){ Sound.sfx("dice"); for(var i=0;i<8;i++){ if(popHold) return; die=1+Math.floor(Math.random()*6); tilt=(Math.random()-.5)*80; jig=[(Math.random()-.5)*14,(Math.random()-.5)*14]; renderDome(); await sleep(70); } }   // the die tumbles in the dome
@@ -2245,7 +2283,7 @@ function playSorry(){
       '<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="url(#srGloss)"/><circle cy="-8.6" r="5.9" fill="url(#srGloss)"/>'+
       '<ellipse cx="-2" cy="-10.6" rx="2.3" ry="1.4" transform="rotate(-30 -2 -10.6)" fill="#fff" opacity=".6"/>'+
       (window.SorryPhoto?SorryPhoto.pawn(c):'')+
-      '<text y="6" text-anchor="middle" class="sr-pn">'+(id+1)+'</text>';
+      '<g class="sr-tag"><circle cx="6.5" cy="6" r="9.4" fill="#0a0c1e" stroke="'+K.m+'" stroke-width="2.4"/><text x="6.5" y="12.2" text-anchor="middle" class="sr-pn">'+(id+1)+'</text></g>';   // the number: a badge at its foot, on the track only
   }
   function hintRing(x,y,r,color){ return '<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="none" stroke="#06070f" stroke-opacity=".6" stroke-width="6"/><circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="3"/>'; }
   function renderHints(){
@@ -2258,13 +2296,16 @@ function playSorry(){
     active.forEach(function(c){ pawns[c].forEach(function(p){
       var key=c+p.id, g=pegEls[key], fresh=false;
       if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-c",c); g.setAttribute("data-id",p.id); g.setAttribute("data-pawn",key); g.setAttribute("class","peg pawn"); g.innerHTML='<g class="sr-hopw">'+pawnMarkup(c,p.id)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }
+      g.setAttribute("class",(g.getAttribute("class")||"peg pawn").replace(/ ?is-in/g,"")+(p.loc.t==="start"||p.loc.t==="home"?" is-in":""));
       var xy=pawnXY(p), sc=(p.loc.t==="ring"||p.loc.t==="safe")?1.2:1;   // a pawn is a little larger on the track, and fits its well in Start and Home
       g.setAttribute("transform","translate("+xy[0].toFixed(1)+","+xy[1].toFixed(1)+") scale("+sc+")");
       g.style.transform="translate("+xy[0].toFixed(1)+"px,"+xy[1].toFixed(1)+"px) scale("+sc+")";
       if(fresh) requestAnimationFrame(function(){ g.style.transition=""; });
     }); });
-    renderHints();
+    renderHints(); duoSeats(active,srMeta);
   }
+  function srMeta(c){ var ps=pawns[c], home=ps.filter(function(p){ return p.loc.t==="home"; }).length, out=ps.filter(function(p){ return p.loc.t==="ring"||p.loc.t==="safe"; }).length, a=[];   // the solo page's words (sorry/index.html metaFor)
+    if(home===4) return "All four Home"; if(out) a.push(out+" out"); if(home) a.push(home+" Home"); return a.length?a.join(" · "):"All in Start"; }
   function snapLocs(){ var m=new Map(); allP().forEach(function(p){ m.set(p,Object.assign({},p.loc)); }); return m; }
   function recordLast(a,before){   // a ring on the space each mover left and the one it reached
     var movers=[a.p,a.A,a.B,a.target].filter(Boolean);
@@ -2332,21 +2373,21 @@ function playSorry(){
     if(!back) Sound.sfx("card");
     var old=svg.querySelector("#cardc"); if(old) old.remove();
     var g=document.createElementNS("http://www.w3.org/2000/svg","g"); g.setAttribute("id","cardc");
-    var K=SEATC[c], cx0=300, cy0=300, w=160, h=222, x0=cx0-w/2, y0=cy0-h/2;
+    var K=SEATC[c], cx0=300, cy0=300, w=180, h=250, x0=cx0-w/2, y0=cy0-h/2, B=BG(), nw=B&&B.names&&B.names.short?B.names.short(who,12):who;   // the name as short as the card is wide
     var t='<rect x="'+(x0+5)+'" y="'+(y0+9)+'" width="'+w+'" height="'+h+'" rx="14" fill="#02030a" opacity=".55"/>';
     if(back){   // the card back: night lacquer, a gold hairline and a diamond lattice, in the drawing player's colour
       t+='<rect x="'+x0+'" y="'+y0+'" width="'+w+'" height="'+h+'" rx="14" fill="url(#srMed)" stroke="url(#srGold)" stroke-width="4"/>'+
          '<rect x="'+(x0+10)+'" y="'+(y0+10)+'" width="'+(w-20)+'" height="'+(h-20)+'" rx="8" fill="none" stroke="'+K.m+'" stroke-width="2.4"/>'+
          '<path d="M300 '+(y0+34)+'L'+(x0+w-30)+' 300L300 '+(y0+h-34)+'L'+(x0+30)+' 300Z" fill="none" stroke="#e7ca90" stroke-opacity=".5" stroke-width="1.6"/>';
-      t+='<text x="300" y="'+(cy0+2)+'" text-anchor="middle" class="sr-cbig" fill="url(#srGold)" style="font-size:30px">SORRY!</text>';
-      t+='<text x="300" y="'+(cy0+30)+'" text-anchor="middle" class="sr-cwho" fill="'+K.hi+'">'+esc(who)+' draws…</text>';
+      t+='<text x="300" y="'+(cy0+2)+'" text-anchor="middle" class="sr-cbig" fill="url(#srGold)" style="font-size:36px">SORRY!</text>';
+      t+='<text x="300" y="'+(cy0+34)+'" text-anchor="middle" class="sr-cwho" fill="'+K.hi+'">'+esc(nw)+'</text>';
     } else {   // an ivory face: the number large in the player's deep colour, the rule below
       t+='<rect x="'+x0+'" y="'+y0+'" width="'+w+'" height="'+h+'" rx="14" fill="#fbf6ea" stroke="'+K.m+'" stroke-width="7"/>'+
          '<rect x="'+(x0+9)+'" y="'+(y0+9)+'" width="'+(w-18)+'" height="'+(h-18)+'" rx="8" fill="none" stroke="'+K.lo+'" stroke-opacity=".35" stroke-width="1.2"/>';
-      t+='<text x="300" y="'+(y0+30)+'" text-anchor="middle" class="sr-cwho" fill="#3a3347">'+esc(who)+' drew</text>';
+      t+='<text x="300" y="'+(y0+36)+'" text-anchor="middle" class="sr-cwho" fill="#3a3347">'+esc(nw)+'</text>';
       var big=(v==="sorry")?"SORRY!":String(v);
-      t+='<text x="300" y="'+(v==="sorry"?cy0+8:cy0+26)+'" text-anchor="middle" class="sr-cbig" fill="'+K.lo+'" style="font-size:'+(v==="sorry"?38:92)+'px">'+big+'</text>';
-      wrapTxt(CARD_TEXT[v],19).forEach(function(L,i){ t+='<text x="300" y="'+(cy0+56+i*17)+'" text-anchor="middle" class="sr-ctxt" fill="#241f30">'+esc(L)+'</text>'; });
+      t+='<text x="300" y="'+(v==="sorry"?cy0-8:cy0+10)+'" text-anchor="middle" class="sr-cbig" fill="'+K.lo+'" style="font-size:'+(v==="sorry"?44:92)+'px">'+big+'</text>';
+      wrapTxt(CARD_TEXT[v],14).forEach(function(L,i){ t+='<text x="300" y="'+(cy0+48+i*25)+'" text-anchor="middle" class="sr-ctxt" fill="#241f30">'+esc(L)+'</text>'; });
     }
     g.innerHTML=t; svg.appendChild(g);
   }
@@ -2365,7 +2406,7 @@ function playSorry(){
       if(!live()) return;
     }
     while(!over && live()){
-      var c=active[turn]; srKeep(); psNote(); if(!again2) gs.turns++; again2=false; waitAllExcept(c,c);
+      var c=active[turn]; srKeep(); psNote(); if(!again2) gs.turns++; again2=false; waitAllExcept(c,c); duoSeats(active,srMeta,c);
       setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+(seat[c]?players[seat[c]].name:cpuName(c)+" (CPU)")+" — "+(human[c]?"draw on your phone":"drawing…"));
       centerCard(null,c,(seat[c]?players[seat[c]].name:cpuName(c)),true);
       if(human[c]){ await ask(c,"Your turn","Draw a card",[{id:"draw",label:"🂠 DRAW A CARD"}],{card:{back:true,color:c,who:(seat[c]?players[seat[c]].name:cpuName(c))}}); }
@@ -3687,7 +3728,7 @@ function openVictory(){
   var B=BG(); if(!B||!B.win||winShown||!gameOver) return false;
   if(menuOpen()) return false;   // a win while the Menu is open: its See the result opens the Victory screen
   var wn=winnerName||"Someone", team=/ & /.test(wn), rm=canPlayAgain();
-  winShown=true; winEl=document.createElement("div"); winEl.className="bg-win"+(lastStand&&(lastStand.length>10||lastStand.length>4&&lastStats)?" ps-many":""); winEl.id="winBox"; winEl.setAttribute("aria-labelledby","winTitle");
+  winShown=true; winEl=document.createElement("div"); var sn=lastStand&&!lastSolo?lastStand.length:0; winEl.className="bg-win"+(sn>10||sn>4&&lastStats?" ps-many":sn>3?" ps-some":"")+(sn>4?" ps-two":""); winEl.id="winBox"; winEl.setAttribute("aria-labelledby","winTitle");
   winEl.innerHTML='<div class="bg-win__scrim"></div><div class="bg-win__rays"></div><div class="bg-win__card"><div class="bg-win__medal"></div><p class="bg-eyebrow">Game over · '+esc(gameTitle(chosenGame))+'</p><h2 class="bg-win__title" id="winTitle">'+(lastSolo?esc(lastSolo.title):"Victory")+'</h2>'+
     '<p class="bg-win__sub">'+(lastSolo?esc(lastSolo.sub):'<b>'+esc(wn)+'</b> '+(team?"win":"wins")+' the game.')+'</p>'+(lastSolo?"":standHTML(lastStand))+'<ul class="bg-stats bg-win__stats">'+statPills(lastStats)+(gamePlayers>1?'<li class="bg-stat"><b>'+gamePlayers+'</b><span>'+(gamePhones?"players":"computers")+'</span></li>':'')+(gamePhones&&gamePlayers>1?'<li class="bg-stat"><b>'+gamePhones+'</b><span>'+(gamePhones===1?"phone":"phones")+'</span></li>':'')+'<li class="bg-stat"><b>'+fmtTime(Date.now()-gameStartedAt)+'</b><span>time</span></li></ul>'+
     '<div class="bg-win__actions"><button class="bg-btn bg-btn--secondary bg-btn--lg" type="button" id="winBoard">See the board</button><button class="bg-btn '+(rm?'bg-btn--secondary':'bg-btn--primary')+' bg-btn--lg" type="button" id="winAgain"><span data-icon="play" aria-hidden="true"></span>New game</button>'+
@@ -3723,7 +3764,8 @@ function showPlayAgain(){
   var r=null;
   if(canPlayAgain()){ r=document.createElement("button"); r.className="big bg-btn bg-btn--primary ps-rematch"; r.type="button"; r.textContent="Play again"; r.setAttribute("aria-label","Play again: the same players and rules"); r.onclick=function(){ playAgain(); }; row.appendChild(r); }
   else b.className="big bg-btn bg-btn--primary ps-again";
-  row.appendChild(b); wrap.appendChild(row); (r||b).focus();
+  row.appendChild(b); var sd=wrap.querySelector(".ps-side"), hb=sd&&sd.querySelector(".bg-hintbar"); if(hb) hb.style.display="none"; if(sd&&$("psSeats")) $("psSeats").setAttribute("data-over","");   /* Trouble, Sorry!: the board fills the height, so the buttons take the keys' place beside it */
+  (sd||wrap).appendChild(row); (r||b).focus();
   var myRun=runId; setTimeout(function(){ if(myRun===runId&&gameOver) openVictory(); },1400);
 }
 
