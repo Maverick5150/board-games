@@ -304,7 +304,7 @@
   <header class="bg-topbar" id="topbar">
     <div class="bg-topbar__start"><button class="bg-btn bg-btn--secondary" id="backbtn" type="button" style="display:none"><span id="backicon" data-icon="back" aria-hidden="true"></span><span id="backlbl">Back</span></button></div>
     <div class="bg-topbar__title"><span class="bg-eyebrow" id="barEyebrow">Party Mode</span><span class="bg-topbar__name" id="barName">Pick a game</span><div class="status" id="status" role="status"></div></div>
-    <div class="bg-topbar__end"><button class="bg-btn bg-btn--secondary" id="recbtn" type="button" style="display:none" aria-label="Records: every game's date, who played, wins and losses"><span data-icon="trophy" aria-hidden="true"></span><span>Records</span></button><button class="bg-btn bg-btn--secondary" id="menubtn" type="button" style="display:none" aria-label="Menu: invite a player back"><span data-icon="menu" aria-hidden="true"></span><span>Menu</span></button><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.55;font-size:11px;margin-left:6px"></small></div>
+    <div class="bg-topbar__end"><button class="bg-btn bg-btn--secondary" id="recbtn" type="button" style="display:none" aria-label="Records: every game's date, who played, wins and losses"><span data-icon="trophy" aria-hidden="true"></span><span>Records</span></button><button class="bg-btn bg-btn--secondary" id="menubtn" type="button" style="display:none" aria-label="Menu: invite a player back"><span data-icon="menu" aria-hidden="true"></span><span>Menu</span></button><span class="bg-chip" id="conn" role="status">connecting…</span><small id="relayhint" style="opacity:.75;font-size:15px;margin-left:6px"></small></div>
   </header>
   <main class="wrap" id="wrap"></main>
   <div class="bg-sr" id="toast" aria-hidden="true"></div>
@@ -579,9 +579,9 @@ var gone={}, invites={}, ivOld={}, rjAsks={}, rjQ=[], lastSeen={}, badTries={}, 
 var INVITE_MS=5*60*1000, QUIET_MS=25000, ASK_MS=60000;
 
 function send(o,retain){ if(net){ if(o&&o.game===undefined&&chosenGame) o.game=chosenGame; net.send(o,retain); } }   // every message says which game this room is, so a phone can theme itself (older phones ignore it)
-function showConn(s){ connEl.textContent = s==="online"?"relay connected":(s==="connecting"?"connecting…":"reconnecting…"); connEl.setAttribute("data-state",s); }
+function showConn(s){ connEl.textContent = s==="online"?"connected":(s==="connecting"?"connecting…":"reconnecting…"); connEl.setAttribute("data-state",s); }
 /* step 10 smoothness: the next room's relays open while the game picker is up (its code is new and shown nowhere yet, so
-   nobody can talk to it), and picking a game takes it over: the lobby is "relay connected" at once instead of seconds later */
+   nobody can talk to it), and picking a game takes it over: the lobby is "connected" at once instead of seconds later */
 var pre=null;   // {room, net, st}
 function prepRoom(){
   if(pre||!window.BGNet) return;

@@ -47,7 +47,7 @@
     function remember(id){ seen[id]=1; seenQ.push(id); if(seenQ.length>500){ delete seen[seenQ.shift()]; } }
     function report(){
       var up = entries.filter(function(e){ return e.up; }).length;
-      try{ var h=document.getElementById("relayhint"); if(h) h.textContent = "relays: "+up+" of "+BROKERS.length+" up"; }catch(x){}
+      try{ var h=document.getElementById("relayhint"); if(h) h.textContent = up===0 ? "Looking for the connection…" : ""; }catch(x){}
       handlers.status && handlers.status(up>0 ? "online" : (closed ? "offline" : "connecting"));
     }
     function open(b){
