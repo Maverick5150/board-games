@@ -194,6 +194,8 @@
       Q + ".mxph-tw .mxph-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       Q + ".mxph-tw .mxph-g{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}",
       Q + ".mxph-tw li.is-down .mxph-g{color:#ffb4a3;font-weight:800}",
+      Q + ".mxph-tw li.is-fight{background:#4a1418;box-shadow:inset 0 0 0 1.5px #d9453b}",
+      Q + ".mxph-tw li.is-fight .mxph-g{color:#ffb4a3;font-weight:800;letter-spacing:.04em}",
       Q + ".mxph-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}",
       Q + ".mxph-team{display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:3rem;padding:.4rem .5rem;border:0;border-radius:var(--r-md);background:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);cursor:pointer}",
       Q + ".mxph-team[aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--gold-300);background:var(--ink-3)}",
@@ -434,7 +436,7 @@
   function rivLine(st, api) {
     var R = st.race, esc = api.esc, r = st.rv && st.rv[0], tw = R && R.tw, a = null, b = null, i; if (!r || !tw || st.rvS == null || !R.inRace) return "";
     for (i = 0; i < tw.length; i++) { if (tw[i][0] === R.meS) a = i; if (tw[i][0] === st.rvS) b = i; } if (a == null || b == null) return "";
-    var tag = tw[b][5], n = Math.abs(a - b), t = R.gate ? r[7] : tag === "out" || tag === "pits" ? "Out of the race." : tag === "down" ? "He is down." : ord(tw[b][1]) + ", " + (n === 1 ? "right " + (b < a ? "ahead of" : "behind") + " you" : plural(n, "place") + (b < a ? " ahead" : " behind")) + ".";
+    var tag = tw[b][5], n = Math.abs(a - b), t = R.gate ? r[7] : tag === "out" || tag === "pits" ? "Out of the race." : tag === "fight" ? "He is fighting: his clock is stopped." : tag === "down" ? "He is down." : ord(tw[b][1]) + ", " + (n === 1 ? "right " + (b < a ? "ahead of" : "behind") + " you" : plural(n, "place") + (b < a ? " ahead" : " behind")) + ".";
     return '<div class="mxph-rv1' + (r[5] ? " is-blood" : "") + (n === 1 && !R.gate ? " is-near" : "") + '" role="status">' + plate(r[1], r[2], r[3]) + "<span><b>Your rival " + esc(r[0]) + ":</b> " + esc(t) + "</span></div>";
   }
   function warHTML(w) {
@@ -473,7 +475,7 @@
   function youHTML(R, api) {
     var y = R.you; if (!y) return "";
     var esc = api.esc;
-    var gap = R.gate ? "the gate drops on the TV" : y.tag === "down" ? "down: getting going again" : y.tag === "out" ? "crashed out of the race" : y.tag === "pits" ? "pulled off the track" : y.place === 1 ? "leading the race" : (y.gap || "") + " to the leader" + (y.int != null ? " · " + secT(y.int) + " to the rider ahead" : "");
+    var gap = R.gate ? "the gate drops on the TV" : y.tag === "fight" ? "fighting: his clock is stopped" : y.tag === "down" ? "down: getting going again" : y.tag === "out" ? "crashed out of the race" : y.tag === "pits" ? "pulled off the track" : y.place === 1 ? "leading the race" : (y.gap || "") + " to the leader" + (y.int != null ? " · " + secT(y.int) + " to the rider ahead" : "");
     return '<div class="mxph-you' + (y.tag === "down" ? " is-down" : "") + (y.tag === "out" || y.tag === "pits" ? " is-out" : "") + '" role="status"><div class="mxph-you__top"><b>' + (R.gate ? "On the gate" : ord(y.place) + " of " + y.of) + "</b><span>" + esc(gap) + "</span></div>" +
       '<p class="mxph-you__laps">Previous lap ' + esc(y.last || "-") + " · Best " + esc(y.best || "-") + (y.fl ? " · fastest of the race" : "") + "</p>" +
       (y.line ? '<p class="mxph-you__line">' + esc(y.line) + "</p>" : "") +
@@ -490,7 +492,7 @@
     var cutAt = {}; if (R.cut && R.cut.ls) R.cut.ls.forEach(function (l) { cutAt[l[0]] = l; });   /* brief-47 F1: the advance line falls under the row at the cut, in the live order */
     tw.forEach(function (r, i) {
       var short = r[11] || (mine ? mine[i] : String(r[3] || "").split(" ").pop()), tag = r[5], gap = two && typeof r[10] === "string" ? r[10] : r[4], cl = cutAt[i + 1];
-      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + rcAt(r[3], r[2], r[8]) + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
+      h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "fight" ? " is-fight" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + rcAt(r[3], r[2], r[8]) + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" || tag === "fight" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
     });
     return h + "</ol>" + (R.cut && R.cut.rule ? '<p class="mxph-cutrule">' + esc(R.cut.rule) + "</p>" : "");
   }
