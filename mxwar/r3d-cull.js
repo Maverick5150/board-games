@@ -138,12 +138,12 @@ function kindOf(o){
   if(!ms.every(BUILTIN)) return 0;
   if(o.frustumCulled===false&&ms.some(OWNBC)) return 0;   /* (culling off and a shader of its own: it may draw its points elsewhere) */
   return 1; }
-function scan(scene){ nScan++; const RL=[]; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); if(o.name==="ridges"||o.name==="haze"){ let R=null; for(const q of RING) if(q.o===o) R=q; if(R) R.seen=nScan; else { R=ringOf(o); if(R) RING.push(R); } } }
+function scan(scene){ nScan++; const RL=[]; scene.traverse(o=>{ if(o.userData.mxEach) o.userData.mxEach.seen=nScan; if(o.isMesh&&!o.userData.mxRuns){ if(runOk(o)) RL.push(o); if(o.material&&o.material.transparent){ let R=null; for(const q of RING) if(q.o===o) R=q; if(R) R.seen=nScan; else { R=ringOf(o); if(R) RING.push(R); } } }
     if(CEM.has(o)) { const c=CEM.get(o); if(c) c.seen=nScan; return; } const k=kindOf(o); if(!k){ CEM.set(o,null); return; }
     const c={o:o,k:k,B:null,M:new Float64Array(16).fill(NaN),v:-1,moves:0,dead:false,seen:nScan}; CEM.set(o,c); CE.push(c); });
   for(let i=CE.length-1;i>=0;i--) if(CE[i].seen!==nScan){ CEM.delete(CE[i].o); CE.splice(i,1); }
   for(let i=SPECIAL.length-1;i>=0;i--) if(nScan-SPECIAL[i].seen>10){ delete SPECIAL[i].o.userData.mxEach; SPECIAL.splice(i,1); }
-  runsScan(RL); for(let i=RING.length-1;i>=0;i--) if(RING[i].seen!==nScan){ RING[i].m.forceSinglePass=false; RING.splice(i,1); } }   /* (a world that is gone: its things go too) */
+  runsScan(RL); for(let i=RING.length-1;i>=0;i--) if(RING[i].seen!==nScan){ ringUse(RING[i],false); RING.splice(i,1); } }   /* (a world that is gone: its things go too) */
 /* instanced things tested one by one: the riders' floating tags (pulled up to 1.8 m toward the lens), the loose plates and fenders, the glow sprites */
 const SPECIAL=[];
 export function cullEach(mesh,test){ if(mesh.userData.mxEach) return mesh; const e={o:mesh,t:test,seen:nScan}; mesh.userData.mxEach=e; SPECIAL.push(e); return mesh; }
@@ -235,15 +235,24 @@ function runsFrame(cam){ const F=viewFrustum(cam), e=cam.matrixWorld.elements, e
     for(let i=1;i<k;i++){ const qi=R.q[i], di=R.d[i]; let j=i-1; while(j>=0&&R.d[j]>di){ R.d[j+1]=R.d[j]; R.q[j+1]=R.q[j]; j--; } R.d[j+1]=di; R.q[j+1]=qi; }   /* (nearest run first) */
     G.length=0; for(let i=0;i<k;i++) G.push(R.GA[R.q[i]]); R.me.visible=k>0; } }
 function runsAfter(){ for(let r=0;r<RUNS.length;r++) RUNS[r].me.visible=false; }
-/* ---- ONE PASS FOR A RING ROUND THE LENS (the Fire TV budget, draw calls): three.js draws a see-through two-sided mesh twice, its back faces and then its front ones, so that a mesh
-   that lies over itself blends in order. The far country's painted ring and the haze band (r3d-land.js, r3d-outdoor.js) are each one ring of quads round the course: from inside it
-   a line of sight meets one face of it at most, so one pass of both sides paints the same. Only while the lens is inside the ring (a lens outside it would see both sides). */
-const RING=[];
-function ringOf(o){ const m=o.material, g=o.geometry; if(!o.isMesh||Array.isArray(m)||!m||!m.transparent||m.side!==THREE.DoubleSide||m.forceSinglePass||!g||!g.attributes.position) return null;
-  const A=g.attributes.position.array, n=A.length/3; let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9; for(let i=0;i<n;i++){ const x=A[i*3], z=A[i*3+2]; if(x<x0) x0=x; if(x>x1) x1=x; if(z<z0) z0=z; if(z>z1) z1=z; }
-  const cx=(x0+x1)/2, cz=(z0+z1)/2;
-  let r0=1e9, r1=0; for(let i=0;i<n;i++){ const r=Math.hypot(A[i*3]-cx,A[i*3+2]-cz); if(r<r0) r0=r; if(r>r1) r1=r; }
-  return r0>50&&r1-r0<r0*0.03?{o:o,m:m,x:cx,z:cz,r:r0*Math.cos(Math.PI/8)*0.98,seen:nScan}:null; }   /* (one ring only: every corner as far from its middle; inside the polygon of its corners, with room) */
-function ringFrame(cam,off){ const e=cam.matrixWorld.elements;
-  for(let i=0;i<RING.length;i++){ const R=RING[i], dx=e[12]-R.x, dz=e[14]-R.z; R.m.forceSinglePass=!off&&dx*dx+dz*dz<R.r*R.r; } }
-function ringAfter(){ for(let i=0;i<RING.length;i++) RING[i].m.forceSinglePass=false; }
+/* ---- ONE PASS FOR A SEE-THROUGH TWO-SIDED MESH (the Fire TV budget, draw calls): three.js draws such a mesh twice, all its faces turned away from the lens first, then all
+   that face it, each pass in the order of its triangles, so that a mesh that lies over itself blends in that order (the far country's painted ring and the haze band outdoors,
+   the city behind the open end and its glass wall in a stadium: r3d-land.js, r3d-outdoor.js, r3d-stadium-view.js, r3d-stadium-bowl.js). The same order in ONE pass: its triangles
+   are put in that order for the lens of the picture (which face looks at the lens: the side of its plane the lens is on, as the rasterizer finds it) and drawn with both sides on;
+   the order is made again only when a face turns. Unlit meshes only (their colour does not depend on the side). Off for a test (cullOff): the owner's own index, two passes. */
+const RING=[], _mi=new THREE.Matrix4(), _ev=new THREE.Vector3();
+function ringOf(o){ const m=o.material, g=o.geometry; if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(m)||!m||!m.isMeshBasicMaterial||!m.transparent||m.side!==THREE.DoubleSide||m.forceSinglePass) return null;
+  if(!g||g.isInstancedBufferGeometry||!g.index||!g.attributes.position||g.groups.length||g.drawRange.start!==0||g.drawRange.count!==Infinity||g.index.count>24576||g.attributes.position.isInterleavedBufferAttribute) return null;
+  for(const k in g.morphAttributes) return null; const n=g.index.count/3|0;
+  return {o:o,m:m,g:g,src:g.index,ix:new THREE.BufferAttribute(new (g.index.array.constructor)(g.index.array.length),1),f:new Uint8Array(n).fill(2),n:n,v:-1,on:false,seen:nScan}; }
+function ringUse(R,on){ if(R.on===on) return; R.g.setIndex(on?R.ix:R.src); R.m.forceSinglePass=on; R.on=on; if(!on) R.v=-1; }
+function ringFrame(cam,off){ const ce=cam.matrixWorld.elements;
+  for(let r=0;r<RING.length;r++){ const R=RING[r], o=R.o; if(off||!o.visible){ ringUse(R,false); continue; }
+    _ev.set(ce[12],ce[13],ce[14]).applyMatrix4(_mi.copy(o.matrixWorld).invert()); const ex=_ev.x, ey=_ev.y, ez=_ev.z, P=R.g.attributes.position.array, I=R.src.array, F=R.f, flip=o.matrixWorld.determinant()<0;
+    let moved=R.v!==R.src.version, nb=0;
+    for(let t=0;t<R.n;t++){ const a=I[t*3]*3, b=I[t*3+1]*3, c=I[t*3+2]*3, ax=P[a], ay=P[a+1], az=P[a+2], ux=P[b]-ax, uy=P[b+1]-ay, uz=P[b+2]-az, vx=P[c]-ax, vy=P[c+1]-ay, vz=P[c+2]-az;
+      const s=(uy*vz-uz*vy)*(ex-ax)+(uz*vx-ux*vz)*(ey-ay)+(ux*vy-uy*vx)*(ez-az), fr=(s>0)!==flip?1:0; if(F[t]!==fr){ F[t]=fr; moved=true; } if(!fr) nb++; }
+    if(moved){ const D=R.ix.array; let q=0, w=nb*3; for(let t=0;t<R.n;t++){ const o3=t*3; if(F[t]){ D[w]=I[o3]; D[w+1]=I[o3+1]; D[w+2]=I[o3+2]; w+=3; } else { D[q]=I[o3]; D[q+1]=I[o3+1]; D[q+2]=I[o3+2]; q+=3; } }
+      R.ix.needsUpdate=true; R.v=R.src.version; }
+    ringUse(R,true); } }
+function ringAfter(){}
