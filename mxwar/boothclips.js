@@ -39,7 +39,7 @@ function isTV(){
 }
 function budgetAll(){ return D.opt.memBytes||(isTV()?8*1048576:16*1048576); }
 function budget(){ return sliced()?budgetAll()*0.5:budgetAll(); }   /* the decoded sound; the other half holds the packs as they came (MP3) when clips are decoded one by one */
-function W(w){ if(typeof w==="string"&&/^V\d+$/.test(w)) return w; return w==="b"||w==="A"?"A":"C"; }   /* (number 15: a rider's own voice, "V3|the sentence", is a clip of its own role) */
+function W(w){ if(typeof w==="string"&&/^V\d+$/.test(w)) return w; if(w==="L") return "L";   /* (E3: the reporter, speaker L, her clips are "L|the sentence") */ return w==="b"||w==="A"?"A":"C"; }   /* (number 15: a rider's own voice, "V3|the sentence", is a clip of its own role) */
 function hash(s){ var h=5381; s=String(s); for(var i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return Math.abs(h); }
 function clips(){ return D.idx&&D.idx.clips||{}; }
 
@@ -409,11 +409,11 @@ function schedule(c,dest,items,t0,vol){
   var master=c.createGain(); master.gain.value=vol; master.connect(dest); var nodes=[],last=null;
   for(var k=0;k<items.length;k++){
     var it=items[k], p=D.packs[it.piece||it.pack]; if(!p||p.state!=="ready") throw new Error("pack not ready");
-    var rate=p.rate, n=Math.max(1,Math.round(it.dur*rate)), s0=Math.round(it.off/1000*rate)+p.shift, b=c.createBuffer(1,n,rate), ch=b.getChannelData(0), pcm=p.pcm;
+    var rate=p.rate, pr=it.pr||1, n=Math.max(1,Math.round(it.dur*rate)), s0=Math.round(it.off/1000*rate)+p.shift, b=c.createBuffer(1,n,rate), ch=b.getChannelData(0), pcm=p.pcm;
     for(var j=0;j<n;j++){ var q=s0+j; ch[j]=q>=0&&q<pcm.length?pcm[q]/32768:0; }
-    var src=c.createBufferSource(); src.buffer=b; var gn=c.createGain(), w=t0+it.at, amp=Math.pow(10,(it.gain||0)/20), fi=0.006, fo=Math.min(0.012,it.dur/3);
-    gn.gain.setValueAtTime(0,w); gn.gain.linearRampToValueAtTime(amp,w+fi); gn.gain.setValueAtTime(amp,w+it.dur-fo); gn.gain.linearRampToValueAtTime(0,w+it.dur);
-    src.connect(gn); gn.connect(master); src.start(w); src.stop(w+it.dur+0.02); nodes.push(src,gn); last=src;
+    var src=c.createBufferSource(); src.buffer=b; if(pr!==1) src.playbackRate.value=pr; var dd=it.dur/pr, gn=c.createGain(), w=t0+it.at/pr, amp=Math.pow(10,(it.gain||0)/20), fi=0.006, fo=Math.min(0.012,dd/3);
+    gn.gain.setValueAtTime(0,w); gn.gain.linearRampToValueAtTime(amp,w+fi); gn.gain.setValueAtTime(amp,w+dd-fo); gn.gain.linearRampToValueAtTime(0,w+dd);
+    src.connect(gn); gn.connect(master); src.start(w); src.stop(w+dd+0.02); nodes.push(src,gn); last=src;
   }
   nodes.push(master); return {master:master,nodes:nodes,last:last};
 }
@@ -461,6 +461,27 @@ function fetchFor(me,cx,need,n){
 /* A timer that counts only the time the page was alive. While a race is being built the page stands still for seconds; afterwards every timer is due at once, and the one that gives up came before the sound that was a moment
    away: a line only written, not heard (measured: every line asked for in such a moment) */
 function alive(ms,f,me){ var left=Math.ceil(ms/250); (function w(){ var t=setTimeout(function(){ if(--left>0) w(); else f(); },250); if(me) me.timers.push(t); })(); }
+/* E3 (the lead, 2026-12-27): a rider's or the reporter's words sound like a live hand microphone in a full stadium: high-pass 120 Hz, a presence lift at 3 kHz, a compressor, a touch of saturation, low-pass 9 kHz, a short stadium slap echo at about -24 dB, and under it the crowd bed and a far bike now and then
+   at about -26 dB, ducked while they talk. Everything is disconnected with the line. A rider's playback rate is his own (0.96 to 1.04 by his id: line.rate). */
+var noiseBuf=null;
+function crowdNoise(cx){ if(noiseBuf&&noiseBuf.sampleRate===cx.sampleRate) return noiseBuf; var n=Math.round(cx.sampleRate*2), b=cx.createBuffer(1,n,cx.sampleRate), d=b.getChannelData(0), y=0, z=0; for(var i=0;i<n;i++){ var r=Math.random()*2-1; y+=0.06*(r-y); z+=0.02*(y-z); d[i]=z*6; } noiseBuf=b; return b; }
+function handMic(cx,line){
+  var N=[], node=function(n){ N.push(n); return n; }, inp=node(cx.createGain()), hp=node(cx.createBiquadFilter()), pk=node(cx.createBiquadFilter()), cp=node(cx.createDynamicsCompressor()), ws=node(cx.createWaveShaper()), lp=node(cx.createBiquadFilter()), dry=node(cx.createGain()), sum=node(cx.createGain());
+  hp.type="highpass"; hp.frequency.value=120; pk.type="peaking"; pk.frequency.value=3000; pk.Q.value=0.9; pk.gain.value=3.5;
+  cp.threshold.value=-22; cp.knee.value=12; cp.ratio.value=3.2; cp.attack.value=0.004; cp.release.value=0.14;
+  var cv=new Float32Array(257); for(var i=0;i<257;i++){ var x=i/128-1; cv[i]=Math.tanh(x*1.6)/Math.tanh(1.6); } ws.curve=cv;
+  lp.type="lowpass"; lp.frequency.value=9000; dry.gain.value=1;
+  inp.connect(hp); hp.connect(pk); pk.connect(cp); cp.connect(ws); ws.connect(lp); lp.connect(dry); dry.connect(sum);
+  var dl=node(cx.createDelay(0.5)), dg=node(cx.createGain()), dlp=node(cx.createBiquadFilter()); dl.delayTime.value=0.13; dg.gain.value=Math.pow(10,-24/20); dlp.type="lowpass"; dlp.frequency.value=3200; lp.connect(dl); dl.connect(dlp); dlp.connect(dg); dg.connect(sum);
+  var bed=node(cx.createBufferSource()), bg=node(cx.createGain()), bl=node(cx.createBiquadFilter()); bed.buffer=crowdNoise(cx); bed.loop=true; bl.type="lowpass"; bl.frequency.value=1500; bg.gain.value=0; bed.connect(bl); bl.connect(bg); bg.connect(sum);
+  var bike=node(cx.createOscillator()), bkg=node(cx.createGain()), bkl=node(cx.createBiquadFilter()); bike.type="sawtooth"; bike.frequency.value=70; bkl.type="lowpass"; bkl.frequency.value=420; bkg.gain.value=0; bike.connect(bkl); bkl.connect(bkg); bkg.connect(sum);
+  var master=node(cx.createGain()); sum.connect(master); master.connect(cx.destination);
+  var rt=Number(line&&line.rate)||1; rt=Math.max(0.96,Math.min(1.04,rt));
+  return { input:inp, nodes:N, rate:rt, start:function(t,total){
+    var lv=Math.pow(10,-26/20), g0=bg.gain, g1=bkg.gain; try{ g0.setValueAtTime(lv*1.6,t); g0.linearRampToValueAtTime(lv*0.35,t+0.08); g0.setValueAtTime(lv*0.35,t+Math.max(0.1,total-0.1)); g0.linearRampToValueAtTime(lv*1.6,t+total+0.5); g0.linearRampToValueAtTime(0,t+total+0.9);
+      var at=t+0.4+Math.random()*Math.max(0.2,total-1.2); g1.setValueAtTime(0,t); g1.setValueAtTime(0,at); g1.linearRampToValueAtTime(lv*0.5,at+0.5); g1.linearRampToValueAtTime(0,at+1.4); bike.frequency.setValueAtTime(70,at); bike.frequency.linearRampToValueAtTime(110,at+1.2);
+      bed.start(t); bed.stop(t+total+1); bike.start(t); bike.stop(t+total+1.6); }catch(e){} } };
+}
 function begin(me,cx){
   if(cx.state!=="running"){   /* (asleep: woken and looked at again until the line's time is up) */
     me.why="asleep"; try{ cx.resume&&cx.resume(); }catch(e){}
@@ -473,7 +494,8 @@ function begin(me,cx){
   if(!pl){ me.started=false; letGo(me,"pack"); return; }
   var t=Math.max(cx.currentTime+0.02,D.busy||0);   /* on the AUDIO clock: never before the previous line has really ended (a slow device's clock may run behind the wall clock) */
   try{
-    me.plan=pl; me.t=t; me.snd=schedule(cx,cx.destination,pl.items,t,level(me.line)); me.cx=cx;
+    var mic=/^(V\d+|L)$/.test(W(me.line.who))?handMic(cx,me.line):null, pr=mic?mic.rate:1; if(pr!==1){ pl.items.forEach(function(x){ x.pr=pr; }); pl.total/=pr; }
+    me.plan=pl; me.t=t; me.snd=schedule(cx,mic?mic.input:cx.destination,pl.items,t,level(me.line)); me.cx=cx; if(mic){ me.snd.nodes.push.apply(me.snd.nodes,mic.nodes); mic.start(t,pl.total); }
     D.st.played++; var first=now()-me.t0; D.st.firstMs.push(Math.round(first)); if(D.st.firstMs.length>200) D.st.firstMs.shift();
     D.last={units:me.line.units.slice(),plan:pl.items.map(function(x){ return {unit:x.unit,at:x.at,dur:x.dur,take:x.take}; }),t0:t,total:pl.total,who:W(me.line.who)};
     D.busy=t+pl.total+0.03; me.wall=now()+(pl.total+1.5)*2000;
