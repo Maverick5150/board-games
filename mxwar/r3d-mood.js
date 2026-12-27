@@ -36,9 +36,9 @@ const ODDS={
 };
 /* a stadium or a speedway in the evening: "dusk" = the lamps are on and the sky still glows, "night" = full dark; a dome has its roof shut */
 const STAD={
-  night:{el:[0,0],sunC:"#fff2e2",key:1.0,hemi:1.0,top:"#04060e",hor:"#26253f",skyTop:"#151b27",skyHor:"#2a3644",haze:0.45,pano:null,cov:0,tint:[1,1,1],wet:0,dirtK:1,exp:1.0,hemiC:"#5a76c8",fogC:"#0b1226",fogD:1.0},
+  night:{el:[0,0],sunC:"#fff2e2",key:1.0,hemi:1.0,top:"#04060e",hor:"#26253f",skyTop:"#151b27",skyHor:"#2a3644",haze:0.45,pano:null,cov:0,tint:[1,1,1],wet:0,dirtK:1,exp:1.0,hemiC:"#5a76c8",fogC:"#1a2131",fogD:1.25},
   dusk: {el:[3,8],sunC:"#ffd9b0",key:0.92,hemi:1.34,top:"#101c4c",hor:"#e08a58",haze:0.70,pano:"dusk",cov:0.85,tint:[0.55,0.62,0.95],wet:0,dirtK:1,exp:1.04,hemiC:"#7388c9",fogC:"#2a3558",fogD:0.80},
-  dome: {el:[0,0],sunC:"#fff0dc",key:1.0,hemi:1.0,top:"#040508",hor:"#15161d",haze:0.55,pano:null,cov:0,tint:[1,1,1],wet:0,dirtK:1,exp:1.0,hemiC:"#6a7ab0",fogC:"#171a26",fogD:1.15}
+  dome: {el:[0,0],sunC:"#fff0dc",key:1.0,hemi:1.0,top:"#040508",hor:"#15161d",haze:0.55,pano:null,cov:0,tint:[1,1,1],wet:0,dirtK:1,exp:1.0,hemiC:"#6a7ab0",fogC:"#1c2030",fogD:1.3}
 };
 
 export function moodOf(look){

@@ -169,7 +169,8 @@ export function createLook(renderer,opts){
         filmRGB((dc[0]*0.55+0.45*fc.r)*sc.r*1.25,(dc[1]*0.55+0.45*fc.g)*sc.g*1.25,(dc[2]*0.55+0.45*fc.b)*sc.b*1.25,renderer.toneMappingExposure); AIRU.mxDustW.value.set(FO[0],FO[1],FO[2]);
         filmRGB((dc[0]*0.5+0.5*fc.r)*0.62,(dc[1]*0.5+0.5*fc.g)*0.62,(dc[2]*0.5+0.5*fc.b)*0.66,renderer.toneMappingExposure); AIRU.mxDustC.value.set(FO[0],FO[1],FO[2]); }
       else AIRU.mxDustR.value.w=0; }
-    if(night){ AIRU.mxAirS.value.w=0; AIRU.mxDustR.value.w=0; }
+    if(night){ AIRU.mxDustR.value.w=0; const MS=moodOf(look), k=MS.stadium?(MS.lampAir!=null?MS.lampAir:0.9):0;   /* (a stadium: the air glows toward the key bank of lamps, r3d-key.js: their light in the haze) */
+      AIRU.mxAirS.value.set(SUN.x,SUN.y,SUN.z,k); AIRU.mxAirW.value.set(1.55,1.45,1.28); AIRU.mxAirC.value.set(0.86,0.90,1.0); }
     /* who throws the shadows under the bikes: the sun and the sky by day; at night the sky's place is taken by all the banks together, and the three nearest each throw a faint one of their own */
     /* (the key light and its neighbours: r3d-key.js. A stadium: the nearest corner 100 %, the opposite one 60 %, a faint third; by day the sun, and under every wheel, boot and block the sky's contact shadow: 60 % in the middle) */
     if(night){ const B=KEY.backDir(SUN,V1), ox=B.x, oz=B.z, oy=B.y;
