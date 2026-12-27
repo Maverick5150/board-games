@@ -30,7 +30,7 @@ export function createFightProps(THREE,o){
     add(T,box,0.005,0.005,0.020,0.090,0.038,0.034,0.10,hr); add(T,box,0.005,0.005,0.020,0.090,0.038,-0.034,-0.10,hr);   /* the brows */
     add(T,box,0.006,0.007,0.030,0.090,-0.054,0,0,lip);                       /* the mouth */
     add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,0.080,0,ear); add(T,sphS,0.012,0.026,0.019,-0.004,-0.004,-0.080,0,ear);   /* the ears */
-    add(T,sphS,0.046,0.070,0.044,-0.010,-0.135,0,0,[fl[0]*0.96,fl[1]*0.88,fl[2]*0.86]);   /* the neck */
+    add(T,sph,0.078,0.115,0.074,-0.014,-0.150,0,0,[fl[0]*0.96,fl[1]*0.88,fl[2]*0.86]);   /* the neck (wide enough to cover the dark neck brace of the rider's own body under it) */
     add(T,cap,0.104,0.119,0.088,-0.012,0.006,0,0.30,hr);                     /* the hair: a cap, the front lifted, the back down to the nape */
     add(T,sphS,0.040,0.030,0.036,0.030,0.108,0.020,0.0,hr); add(T,sphS,0.040,0.030,0.036,-0.040,0.100,-0.030,0.0,hr); add(T,sphS,0.036,0.030,0.040,0.0,0.090,0.062,0.0,hr); add(T,sphS,0.036,0.030,0.040,-0.010,0.090,-0.062,0.0,hr);   /* (tufts: the hair is not a smooth cap) */
     add(T,sph,longHair?0.056:0.0001,longHair?0.075:0.0001,longHair?0.074:0.0001,-0.058,-0.050,0,0,hr);   /* (longer at the back) */
@@ -72,7 +72,10 @@ export function createFightProps(THREE,o){
   let SPOTS=[], nSp=0, cur=null, helm=[null,null], HP=[null,null];
   function spot(kind,man,t,x,y,z,nx,ny,nz,rw,rt,extra){ if(SPOTS.length>=NSPOT) return null; const s={kind:kind,man:man,t:t,x:x,y:y,z:z,nx:nx,ny:ny,nz:nz,rw:rw,rt:rt,hand:0,wx:0,wz:0,set:false}; if(extra) for(const k in extra) s[k]=extra[k]; SPOTS.push(s); return s; }
   /* a point on the skull's ellipsoid by azimuth (0 forward, + towards the right) and elevation */
-  function faceSpot(man,t,az,el,rw,rt){ const a=0.098, b=0.115, c=0.082, ce=Math.cos(el), x=a*ce*Math.cos(az)+0.004, y=b*Math.sin(el)-0.012, z=c*ce*Math.sin(az); let nx=(x-0.004)/(a*a), ny=(y+0.012)/(b*b), nz=z/(c*c); const l=Math.hypot(nx,ny,nz)||1; return spot(0,man,t,x+nx/l*0.002,y+ny/l*0.002,z+nz/l*0.002,nx/l,ny/l,nz/l,rw,rt); }
+  function faceSpot(man,t,az,el,rw,rt){ let x,y,z,nx,ny,nz;
+    if(el<-0.5){ const e=Math.max(-1.25,(el+0.5)*1.2), ce=Math.cos(e), A=0.062, B=0.050, C=0.058; x=0.046+A*ce*Math.cos(az); y=-0.078+B*Math.sin(e); z=C*ce*Math.sin(az); nx=(x-0.046)/(A*A); ny=(y+0.078)/(B*B); nz=z/(C*C); }   /* (the jaw and chin) */
+    else { const a=0.098, b=0.115, c=0.082, ce=Math.cos(el); x=a*ce*Math.cos(az)+0.004; y=b*Math.sin(el)-0.012; z=c*ce*Math.sin(az); nx=(x-0.004)/(a*a); ny=(y+0.012)/(b*b); nz=z/(c*c); }
+    const l=Math.hypot(nx,ny,nz)||1; return spot(0,man,t,x+nx/l*0.003,y+ny/l*0.003,z+nz/l*0.003,nx/l,ny/l,nz/l,rw,rt); }
   function makeSpots(F,R){
     SPOTS=[]; const PL=F.plan(), r=rng(PL.seed*7.31+3.7);
     for(const b of PL.bleed){ const man=F.role(0)===b.who?0:1, other=1-man, ro=b.who, sd=b.side;
