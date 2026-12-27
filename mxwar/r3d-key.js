@@ -51,3 +51,17 @@ export function apply(S,plan,full){
   }
   if(full){ S.kick.intensity*=0.35; }   /* (the cool fill from behind the lens would fill the shade: a third of it) */
 }
+
+/* how much of the light on flat ground is the key's own (0..1): a clear day about 0.66, a grey one a half of that: it sets how dark and how sharp every cast shadow is */
+export function share(plan,sy){
+  if(!plan||plan.stadium) return 1;
+  C1.set(plan.sh); const m=Math.max(C1.r,C1.g,C1.b)||1; C1.multiplyScalar(1/m); const sh=plan.f*LUM(C1); C2.set(plan.key); const k=Math.max(0.05,sy)*LUM(C2);
+  return k/(k+sh);
+}
+/* THE EDGE OF THE LIGHT: where a body turns away from the lens and still faces the key, its edge catches the light (helmet, shoulder, forearm, fender). Added to the colour a Lambert / Phong body has
+   just worked out, before it is written: the first directional light is the key. A fifth of the key on a bright surface, gone on the side away from the key and in the middle of a face. */
+const RIM=`#if NUM_DIR_LIGHTS > 0
+{ vec3 mxN=normalize(normal), mxV=normalize(vViewPosition); float mxE=pow(1.0-clamp(dot(mxN,mxV),0.0,1.0),2.6), mxL=smoothstep(0.05,0.6,dot(mxN,directionalLights[0].direction));
+  outgoingLight+=directionalLights[0].color*(mxE*mxL*0.11)*mix(diffuseColor.rgb,vec3(1.0),0.55); }
+#endif`;
+export function rimFS(src){ return src.indexOf("#include <opaque_fragment>")<0?src:src.replace("#include <opaque_fragment>",RIM+"\n#include <opaque_fragment>"); }

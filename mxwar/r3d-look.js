@@ -121,12 +121,13 @@ export function createLook(renderer,opts){
     /* (the key light and its neighbours: r3d-key.js. A stadium: the nearest corner 100 %, the opposite one 60 %, a faint third; by day the sun, and under every wheel, boot and block the sky's contact shadow: 60 % in the middle) */
     if(night){ const ox=-SUN.x, oz=-SUN.z, oy=SUN.y;
       shade.lamps([{down:true,s:0.66},{x:SUN.x,y:SUN.y,z:SUN.z,s:0.72,w:0.04,far:true},{x:ox,y:oy,z:oz,s:0.42,w:0.06,far:true}],[0.96,1.0,1.02]); }
-    else shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.64,w:0.012,far:true},{down:true,s:0.66}],[1.0,0.95,0.86]);
-    feet.lamp(SUN,night&&keyPlan&&keyPlan.stadium?0.0:1);   /* (the spectators' shadows: by day only; a stadium's floor has crew, drawn with the bikes' shadows) */
+    else { const k=KEY.share(keyPlan,SUN.y), q=Math.max(0.25,Math.min(1.15,k/0.66));   /* (a grey day: the shadows of the sun are paler and softer) */
+      shade.lamps([{x:SUN.x,y:Math.max(0.25,SUN.y),z:SUN.z,s:0.64*q,w:0.012+0.05*(1-Math.min(1,q)),far:true},{down:true,s:0.66}],[1.0,0.95,0.86]); keyQ=q; }
+    feet.lamp(SUN,night&&keyPlan&&keyPlan.stadium?0.0:keyQ);   /* (the spectators' shadows: by day only; a stadium's floor has crew, drawn with the bikes' shadows) */
     LENS.rim.value=night?0.85:0.30;
     applyIntensities();
   }
-  let rigWas="", LOOKC=null, keyPlan=null;
+  let rigWas="", LOOKC=null, keyPlan=null, keyQ=1;
   function applyIntensities(){
     if(LC&&LOOKC&&L._world&&rigWas&&(rigWas==="full")!==(F.rig==="full")){ rigWas=F.rig; lights(LC,LOOKC,L._world); return; }   /* (the tier changed after the venue was lit: the stadium's light is another one with the light rig) */
     const full=F.rig==="full", e=F.exposure!=null?F.exposure:1;
