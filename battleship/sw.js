@@ -1,5 +1,5 @@
 // Offline cache for Battleship (bump VERSION to force update)
-const VERSION = "battleship-v6";
+const VERSION = "battleship-v7";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./engine.js", "./brain.js", "./board.js", "./music.js", "./game.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js", "../ui/photo.js", "./photo.js", "../ui/photo/battleship/table-ph.webp", "../ui/photo/battleship/sea.webp", "../ui/photo/battleship/peg-w.webp", "../ui/photo/battleship/peg-r.webp", "../ui/photo/battleship/ship-carrier.webp", "../ui/photo/battleship/ship-battleship.webp", "../ui/photo/battleship/ship-cruiser.webp", "../ui/photo/battleship/ship-submarine.webp", "../ui/photo/battleship/ship-destroyer.webp",
