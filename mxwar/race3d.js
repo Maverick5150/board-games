@@ -81,7 +81,7 @@ function create0(host,hooks){
   /* ---------------- renderer, look, quality ---------------- */
   // [hook:perf]
   const QUAL=createQuality({host:host,lo:LO,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,W:()=>W,H:()=>H,resized:(w,h,p)=>LOOK.resize(w,h,p),redraw:()=>{ if(C&&!V.lost) LOOK.render(scene,cam); }});   /* the renderer, the tier (GPU class + probe + ?quality=), anisotropy, the adaptive ladder (r3d-quality.js) */
-  if(!QUAL.dev.tv&&QUAL.tier.pieces) QUAL.phoneDraw(true,{fps:QUAL.targetFps,w:0});   /* number 33: a phone or laptop that plays alone on HIGH / ULTRA gets the same pieces and cuts, sized to its own screen */
+  if(QUAL.tier.pieces) QUAL.phoneDraw(true,QUAL.dev.tv?{fps:30,w:1280}:{fps:QUAL.targetFps,w:0});   /* number 33: a phone or laptop that plays alone on HIGH / ULTRA gets the same pieces and cuts, sized to its own screen; a TV page on those tiers (a strong box, ?tv=1&quality=high) draws as a phone draws for the TV */
   const GUARD=createGuard({tier:()=>QUAL.tierName,step:n=>{ QUAL.set(n,"guard"); QUAL.pendingBuild=true; },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
   const renderer=QUAL.renderer; BOOT.r=renderer; setRutsGL(renderer);
   /* THE FRAME CAP: a 30 fps target (FIRE TV always; BALANCED on a TV) draws every second vsync (an even 33 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time: a Fire TV Stick throttles when it
@@ -1200,11 +1200,12 @@ function create0(host,hooks){
   const sjF=new THREE.Vector3();
   function subjectDist(){
     if(!LOOK.flags.dof) return 0;
-    if(QUAL.tier.pieces&&!(CAMS.replaying()||FLY.on||finished||mode==='gate')) return 0;   /* number 33: the depth of field is for replays and shows, never the live chase */
-    cam.getWorldDirection(sjF); let best=0, bs=1e9;
+    const lng=!!(LOOK.post&&LOOK.post.phone)&&cam.fov<32;   /* number 33: the phone's picture: a long lens (the broadcast cameras) focuses on its rider, the background goes soft (r3d-phone-post.js) */
+    if(QUAL.tier.pieces&&!lng&&!(CAMS.replaying()||FLY.on||finished||mode==='gate')) return 0;   /* number 33: the depth of field is for replays and shows, never the live chase */
+    cam.getWorldDirection(sjF); let best=0, bs=1e9; const cmin=lng?Math.cos(cam.fov*Math.PI/180*0.75):0.62;
     for(let i=0;i<rs.length;i++){ const r=rs[i]; if((r.gone&&!r.crash)||!r.pos) continue;
-      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>34||d<1.2) continue;
-      const ca=(dx*sjF.x+dy*sjF.y+dz*sjF.z)/d; if(ca<0.62) continue;
+      const dx=r.pos.x-cam.position.x, dy=r.pos.y-cam.position.y, dz=r.pos.z-cam.position.z, d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>(lng?160:34)||d<1.2) continue;
+      const ca=(dx*sjF.x+dy*sjF.y+dz*sjF.z)/d; if(ca<cmin) continue;
       const sc=d*(1.9-ca); if(sc<bs){ bs=sc; best=d; } }
     return best;
   }
@@ -1999,7 +2000,7 @@ function create0(host,hooks){
      compiles nothing. V.warm() -> Promise of the report (one slice per task: game.js calls it right after setRace), V.warmSync() -> the report (tools; the capture page warms inside setRace). */
   function warmCtx(){
     const P=QUAL.warmPlan(), base=(LOOK.tiers&&LOOK.tiers[LOOK.tier])||null, g=raceGen, u=a=>a.filter((x,i)=>a.indexOf(x)===i);
-    const lookSet=lv=>Object.assign({post:(lv.post.on&&base)?base.post:"off",dof:!!(base&&lv.post.dof&&base.dof),bloom:(lv.post.bloom&&base)?base.bloom*(lv.post.bloomScale<1?0.6:1):0},QUAL.phone&&lv.pieces&&base?{motionBlur:lv.pieces.mb?base.motionBlur:0,haze:lv.pieces.shafts?base.haze:0,ao:lv.pieces.ao?base.ao:0,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2)}:null);   /* (number 33: the phone's pieces change the post chain: every state its ladder can reach is compiled at the gate) */   /* = driveLive() */
+    const lookSet=lv=>Object.assign({post:(lv.post.on&&base)?base.post:"off",dof:!!(base&&lv.post.dof&&base.dof),bloom:(lv.post.bloom&&base)?base.bloom*(lv.post.bloomScale<1?0.6:1):0},QUAL.phone&&lv.pieces&&base?{phone:true,motionBlur:lv.pieces.mb?base.motionBlur:0,haze:lv.pieces.shafts?base.haze:0,ao:lv.pieces.ao?base.ao:0,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2)}:null);   /* (number 33: the phone's pieces change the post chain: every state its ladder can reach is compiled at the gate) */   /* = driveLive() */
     const sets=[], keys=[]; P.lives.forEach(lv=>{ const f=lookSet(lv), k=JSON.stringify(f); if(f.post!=="off"&&keys.indexOf(k)<0){ keys.push(k); sets.push(f); } });
     const wf=world&&world.frame;
     return {scene:scene,cam:cam,look:LOOK,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,shadowStates:u(P.shadows.map(x=>!!x&&!LO)),
@@ -2033,7 +2034,7 @@ function create0(host,hooks){
     if(!LOOK.setFlags||!LOOK.tiers) return;
     try{ const base=LOOK.tiers[LOOK.tier], lv=QUAL.live; if(!base) return;
       LOOK.setFlags(Object.assign({post:lv.post.on?base.post:"off",dof:!!(lv.post.dof&&base.dof),bloom:lv.post.bloom?base.bloom*(lv.post.bloomScale<1?0.6:1):0},
-        QUAL.phone&&lv.pieces?{softShadow:!!QUAL.tier.pieces,half:true,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2),motionBlur:lv.pieces.mb?base.motionBlur:0,ao:lv.pieces.ao?base.ao:0,haze:lv.pieces.shafts?base.haze:0,shadowRes:lv.pieces.shsize||base.shadowRes}:null)); if(PG) PG.apply(lv.pieces); }catch(e){}
+        QUAL.phone&&lv.pieces?{phone:true,softShadow:!!QUAL.tier.pieces,half:true,bloomDiv:lv.post.bloomScale<1?Math.max(4,base.bloomDiv||4):(base.bloomDiv||2),motionBlur:lv.pieces.mb?base.motionBlur:0,ao:lv.pieces.ao?base.ao:0,haze:lv.pieces.shafts?base.haze:0,shadowRes:lv.pieces.shsize||base.shadowRes}:null)); if(PG) PG.apply(lv.pieces); }catch(e){}
   }
   QUAL.onChange((what)=>{ if(what==="tier") driveLook(); else if(what==="rung") driveLive(); });
   QUAL.bindLook(LOOK); driveLook();
