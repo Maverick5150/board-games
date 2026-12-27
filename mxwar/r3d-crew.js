@@ -36,7 +36,7 @@ function figure(lo){
     for(const s of [S[0],S[S.length-1]]) qd(pt(s,0,-1),pt(s,0,1),pt(s,1,1),pt(s,1,-1),cen,c,j,zone); };
   const DU=[0.74,0.68,0.60], DU2=[0.88,0.84,0.78];
   /* the trousers' top and belt, the vest (it narrows to the waist, broadens at the chest and the shoulders, a dusty hem), the collar, the reflective band */
-  lathe(0,0,[[0.80,0.098,0.148,DU2],[0.90,0.112,0.160],[1.01,0.104,0.150,0.40]],0,2);
+  lathe(0,0,[[0.80,0.098,0.148,DU2],[0.90,0.112,0.160,1,1],[1.01,0.104,0.150,0.40]],0,2);
   lathe(0,0,[[0.975,0.110,0.158,DU],[1.08,0.114,0.164,DU2,1],[1.20,0.124,0.182,0.96],[1.32,0.132,0.204,1,1],[1.42,0.124,0.222],[1.49,0.088,0.150],[1.53,0.052,0.060]],1,1,{cap:!lo});
   lathe(0,0,[[1.168,0.127,0.185],[1.228,0.127,0.186]],1,5); if(!lo) lathe(0,0,[[1.045,0.116,0.168],[1.085,0.116,0.170]],1,5);
   if(!lo) lathe(0.005,0,[[1.482,0.080,0.090],[1.535,0.062,0.068]],1,14);
@@ -50,11 +50,11 @@ function figure(lo){
   for(const s of [-1,1]){ const u=s<0?3:5, t=s<0?7:9, zc=s*SHZ, zl=s*0.095;
     /* the arm: shoulder, elbow with its crease, a cuff, then the hand: palm, fingers, thumb (18 cm) */
     lathe(0,zc,[[1.468,0.064,0.068],[1.405,0.058,0.062,1,1],[1.30,0.053,0.057],[1.19,0.047,0.051,1,1],[1.156,0.046,0.049,0.66]],u,14,{n:lo?5:7});
-    lathe(0,zc,[[1.150,0.046,0.049,0.66],[1.125,0.045,0.049,1,1],[1.04,0.040,0.043,1,1],[0.95,0.034,0.037],[0.895,0.031,0.034,0.74]],u+1,14,{n:lo?5:7,v:1});
+    lathe(0,zc,[[1.150,0.046,0.049,0.66],[1.125,0.045,0.049,1,1],[1.04,0.040,0.043,1,1],[0.95,0.034,0.037,1,1],[0.895,0.031,0.034,0.74]],u+1,14,{n:lo?5:7,v:1});
     if(lo) box(-0.022,0.034,0.728,0.898,zc-0.032,zc+0.032,u+1,16,W); else { box(-0.024,0.028,0.800,0.898,zc-0.036,zc+0.036,u+1,16,W); box(-0.020,0.038,0.724,0.802,zc-0.033,zc+0.033,u+1,16,W); const tz=zc-s*0.035; box(0.014,0.042,0.774,0.856,tz-0.012,tz+0.012,u+1,16,W); }
     /* the leg: a thigh that tapers, a crease at the knee, a calf, the hem bunched on the boot with dust; the boot (30 cm, a sole) */
-    lathe(0,zl,[[0.975,0.108,0.111],[0.86,0.100,0.104,1,1],[0.70,0.086,0.090],[0.58,0.072,0.075,1,1],[0.508,0.066,0.068,0.70]],t,2,{n:lo?5:7});
-    lathe(0,zl,[[0.508,0.066,0.068,0.70],[0.46,0.064,0.066,1,1],[0.36,0.068,0.072],[0.24,0.054,0.058,[0.90,0.85,0.78],1],[0.135,0.050,0.054,[0.66,0.60,0.52]],[0.094,0.055,0.061,[0.52,0.46,0.40]]],t+1,2,{n:lo?5:7});
+    lathe(0,zl,[[0.975,0.108,0.111],[0.86,0.100,0.104,1,1],[0.70,0.086,0.090,1,1],[0.58,0.072,0.075,1,1],[0.508,0.066,0.068,0.70]],t,2,{n:lo?5:7});
+    lathe(0,zl,[[0.508,0.066,0.068,0.70],[0.46,0.064,0.066,1,1],[0.36,0.068,0.072,1,1],[0.24,0.054,0.058,[0.90,0.85,0.78],1],[0.135,0.050,0.054,[0.66,0.60,0.52]],[0.094,0.055,0.061,[0.52,0.46,0.40]]],t+1,2,{n:lo?5:7});
     hull(zl,lo?[[-0.075,0.052,0.0,0.095],[0.225,0.036,0.0,0.034]]:[[-0.075,0.050,0.0,0.097],[-0.02,0.054,0.0,0.102],[0.07,0.057,0.0,0.078],[0.17,0.053,0.0,0.050],[0.225,0.036,0.0,0.032]],t+1,0,BOOT);
     if(!lo) hull(zl,[[-0.078,0.050,0.0,0.026],[0.225,0.036,0.0,0.020]],t+1,0,SOLE,0.004); }
   /* in the right hand: the pole and the cloth (they go on along the forearm), or the pit board */
@@ -75,6 +75,7 @@ vec3 cwP; vec3 cwN;
 void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.y+0.5), kd=floor(iQ.w+0.5); vFl=vec3(0.0); vAl=1.0; vSh=1.0;
   if(z==13.0){ float tag=floor(aJ.w+0.5); p.y=0.03+iD.x; vAl=0.36*(1.0-aJ.z);
     if(tag>0.5){ bool lf=tag==1.0||tag==3.0; float h=lf?iL.x:iL.y, k=lf?iL.z:iL.w; if(tag<2.5){ p.x+=0.43*sin(h)+0.41*sin(h-k); vAl=0.62*(1.0-aJ.z)*(1.0-smoothstep(0.0,0.10,iD.z-legH(h,k))); } else { p.x+=0.43*sin(h); vAl=0.55*(1.0-aJ.z)*(1.0-smoothstep(0.02,0.09,iD.z-0.43*cos(h))); } } }
+  if(z==8.0){ float lw=1.0-clamp(iR.w,0.0,1.0); p.y-=lw*0.30; p.x+=lw*0.05; }
   bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0;
   if(kd>11.5&&z==7.0) p.y=0.96+(p.y-0.96)*0.66;
   if(cloth){ float a=iR.w, u=aJ.z, fs=1.0+4.0*(iQ.w-kd), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*14.5+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*23.0+iP.z*1.7+aJ.w*3.0, Lx=(0.30+0.45*A)*fs;
@@ -125,7 +126,7 @@ function posts(C,look,q,ground,avoid,exit){
   const KC={crew:["#c9541c","#a89a2c","#3a3d46","#22543a","#c9541c","#7a1f24"],sec:["#a89a2c","#a89a2c","#9c9428"],med:["#a8362c","#a8362c","#b8b6ae"],photo:["#c9541c","#1d2a4a","#3a3d46","#a89a2c","#7a1f24","#e8e6e0","#22543a"]};
   try{ for(const d of gateFolk(C,Co,ground,steep)) add(d.k,d.x,d.z,d.th,{s:0,sd:d.sd,fc:d.fc}); }catch(e){}
   /* (2026-12-27) no two neighbours alike: each man's colour, build, pose and stance differ from the one placed before him (a group of two or three stands within a few metres) */
-  let lc=-1, lb=0, lv=0; out.forEach((p,i)=>{ const L2=KC[p.k]?KC[p.k].length:SHIRT.length; let ci=(R()*L2)|0; if(ci===lc) ci=(ci+1)%L2; lc=ci; p.jk=p.fc||p.k==="photo"?1:0; p.c=lin(p.fc||(p.k==="usher"?VEST[i%2?2:0]:p.k==="post"?VEST[i%3]:p.k==="crew"?VEST[(i+ci)%3]:KC[p.k]?KC[p.k][ci]:SHIRT[ci])); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; p.sk=(R()*45)|0;
+  let lc=-1, lb=0, lv=0; out.forEach((p,i)=>{ const L2=KC[p.k]?KC[p.k].length:SHIRT.length; let ci=(R()*L2)|0; if(ci===lc) ci=(ci+1)%L2; lc=ci; p.jk=p.fc||p.k==="photo"?1:0; p.c=lin(p.fc||(p.k==="usher"?VEST[i%2?2:0]:p.k==="post"?VEST[i%3]:p.k==="crew"?VEST[i%2?0:2]:KC[p.k]?KC[p.k][ci]:SHIRT[ci])); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; p.sk=(R()*45)|0;
     p.b=(lb+1+((R()*3)|0))%4; lb=p.b; p.pv=(lv+1+((R()*5)|0))%6; lv=p.pv; p.wt=(i%2?1:-1)*(0.45+0.55*R()); p.kn=0; }); return out; }
 /* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */
 const NAID=12, AIDC={m:lin("#c9541c"),d:lin("#b4b6b0"),s:lin("#a89a2c")};   /* (s: number 11, security in plain bright vests) */
@@ -208,7 +209,7 @@ export function createCrew(C,look,q,opt){
       if(blue&&p.item===col){ const t=tw*3.6+p.ph; aP=2.05+0.10*Math.sin(t*0.5); aA=0.30+0.62*Math.sin(t); aE=0.30+0.16*Math.sin(t+0.8); fl=1.1; bP=0.2; lean=0.12; ST.blue=(ST.blue||0)+1; }
       if(fallen&&!walk||danger&&!walk){ const t=tw*5.1+p.ph; aP=2.75+0.12*Math.sin(t*0.5); aA=0.18+0.78*Math.sin(t); aE=0.22+0.18*Math.sin(t+0.8); fl=1.15; bP=1.0+0.5*Math.sin(t*0.6+1); bA=0.55; bE=0.5; if(fallen&&wd<0.3) cr=0.16; lean=0.10; }
       else if(st&&d<9&&!walk) lean=-0.05; }
-    else if(p.k==="photo"){ const close=st&&d<26; cr=0.03; kn=close?1:0; aP=close?1.42:0.55; aE=close?1.78:1.5; aA=0.10; bP=close?1.50:0.6; bE=close?1.62:1.4; bA=-0.10; lean=close?0.20:0.10; p.hp*=0.8; }
+    else if(p.k==="photo"){ const close=st&&d<26; cr=0.03; kn=close?1:0; fl=close?1:0; aP=close?1.42:0.55; aE=close?1.78:1.5; aA=0.10; bP=close?1.50:0.6; bE=close?1.62:1.4; bA=-0.10; lean=close?0.20:0.10; p.hp*=0.8; }
     else if(p.k==="board"){ if(st&&!st.crash&&d<24&&d>3) p.up=2.2; if(p.up>0) p.up-=dt; const u=p.up>0; aP=u?2.72+0.10*Math.sin(tw*3.1+p.ph):0.12; aE=u?0.20:0.22; aA=u?0.05:0.12; bP=u?0.5:0.9; bE=u?1.0:1.3; bA=0.25; lean=u?0.10:0.03; if(p.run===1&&!walk&&wd<0.4){ const t=tw*7.3+p.ph; aP=2.62+0.22*Math.sin(t); aE=0.25; bP=1.30+0.30*Math.sin(t*0.8); bA=0.10; bE=0.30; lean=0.16; } }   /* (number 31: his rider has won: r3d-joy.js sent him; the board up, a hand on his man's back) */
     else if(p.k==="usher"&&p.go&&d<46&&!walk){ /* the near arm sweeps from the rider to the mouth: this way, in; the other one is up and keeps them coming */ const u0=(tw*0.78+p.ph)%1, u=u0<0.62?sstep(0,0.62,u0):1-sstep(0.62,1,u0), sP=1.62*(1-u)+0.12, sA=0.16+1.28*u, sE=0.14+0.55*Math.sin(u*PI)*(u0<0.62?0.5:1), w=tw*4.4+p.ph, hP=2.35+0.35*Math.sin(w), hA=0.28+0.16*Math.sin(w*0.5), hE=0.45+0.40*Math.sin(w+0.9); if(p.sd>0){ aP=sP; aA=sA; aE=sE; bP=hP; bA=hA; bE=hE; } else { bP=sP; bA=sA; bE=sE; aP=hP; aA=hA; aE=hE; } lean=0.05+0.05*u; p.tw=E(p.tw,(p.sd>0?1:-1)*0.45*u,k6); }
     else if(p.fx&&p.fx.ph===1){ const u=Math.sin(Math.min(1,p.fx.t/1.9)*PI); lean=0.18+0.5*u; cr=0.45*u; aP=0.9+0.4*u; bP=0.9+0.4*u; aE=bE=0.25; aA=bA=0.02; p.hy=0; p.hp=-0.4; }   /* (bent over the block) */
