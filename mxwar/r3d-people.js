@@ -16,7 +16,7 @@ import {nearMesh,nearAssign} from "./r3d-people-near.js";   /* (the old years' c
 import {FOLK} from "./r3d-folk-sets.js";   /* (the folk: who, where on the sheets, their actions) */
 import {nearMesh as fineMesh} from "./r3d-people-fine.js";   /* (?fine=1: another close sheet, r3d-people-fine.js, on the old far crowd, instead of the folk) */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar;
-try{ if(GL.location&&/[?&]fine=1/.test(GL.location.search)) MXG.fineCrowd=1; }catch(e){}   /* (?fine=1: my finer sheet instead of the other team's near sheet) */
+try{ if(GL.location&&/[?&]fine=1/.test(GL.location.search)) MXG.fineCrowd=1; }catch(e){}   /* (?fine=1: the other close sheet, r3d-people-fine.js; without it the folk are drawn) */
 
 /* which set of people this race day has: rain (hoods, ponchos, umbrellas), the old years (no phones: cameras and cans), or today's */
 function folkIn(A){ if(MXG.fineCrowd||!A||!A.sets||A._folk) return; A._folk=1; for(const k in FOLK){ const F=FOLK[k]; if(F&&F.P&&F.P.length) A.sets[k]=Object.assign({},A.sets[k]||{},{ok:true,folk:F,people:F.P}); } if(A.setName&&A.sets[A.setName]) A.people=A.sets[A.setName].people; }
@@ -334,6 +334,6 @@ export function peopleMesh(tier,attrs,n,extra,flash){
     for(let i=0;i<n;i++){ if(sV[i]<1) continue; const o=i*4, dx=sP[o]-cx, dy=sP[o+1]-cy, dz=sP[o+2]-cz, dep=dx*fx+dy*fy+dz*fz; if(dep<-3) continue; const lat=dx*rx+dy*ry+dz*rz; if((lat<0?-lat:lat)>(dep+4)*xs+2.5) continue;
       const q=c*4; pP[q]=sP[o]; pP[q+1]=sP[o+1]; pP[q+2]=sP[o+2]; pP[q+3]=sP[o+3]; pD[q]=sD[o]; pD[q+1]=sD[o+1]; pD[q+2]=sD[o+2]; pD[q+3]=sD[o+3]; pV[c]=1; if(an){ kN2[c*2]=an[i*2]; kN2[c*2+1]=an[i*2+1]; } c++; }
     g.instanceCount=c; if(c){ upd(kP,c); upd(kD,c); upd(kV,c); if(an) upd(kN,c); } };   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */   /* (nobody is drawn larger than 1.6 times his own pixels: nearer than that the card is left out) */
-  const nm=MXG.fineCrowd?(S.near&&attrs.aV&&attrs.aV.array?fineMesh(me,attrs,S.near):null):nearMesh(me,attrs,n,pl,A.setName,an); if(nm) me.add(nm);   /* (MXWar.fineCrowd: my finer sheet instead of the other one; one near mesh either way) */
+  const nm=MXG.fineCrowd?(S.near&&attrs.aV&&attrs.aV.array?fineMesh(me,attrs,S.near):null):nearMesh(me,attrs,n,pl,A.setName,an); if(nm) me.add(nm);   /* (?fine=1: r3d-people-fine.js; one near mesh either way) */
   me.userData.crowd={n:n,places:sP,near:an};   /* (for the tests) */
   return me; }
